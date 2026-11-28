@@ -1,0 +1,151 @@
+"""Celebraciones C1: las nueve escenas de CELEBRA, su tarjeta (abrir, repetir, cerrar, reducir movimiento) y el catálogo (node, DOM mínimo)."""
+import json
+import re
+import subprocess
+
+from dashboard import i18n
+from test_sitio_arte import DOM, SITE, con_node
+from web.sitio import ESTATICOS_SITE
+
+TIPOS = ["sesion", "semana", "plan", "record", "carrera", "grasa", "musculo", "ambas", "prime"]
+
+# Reloj de mentira: rAF y setTimeout avanzan con avanza(ms); los oyentes de clic se guardan en `on`.
+RELOJ = """
+Nodo.prototype.addEventListener = function (e, f) { (this.on = this.on || {})[e] = f; };
+let ahora = 0, raf = [], timers = [], quieto = false;
+globalThis.matchMedia = () => ({ matches: quieto });
+globalThis.requestAnimationFrame = (f) => { raf.push(f); return raf.length; };
+globalThis.cancelAnimationFrame = () => { raf = []; };
+globalThis.setTimeout = (f, ms) => { timers.push({ f, en: ahora + ms }); return timers.length; };
+globalThis.clearTimeout = () => { timers = []; };
+const avanza = (ms) => { const fin = ahora + ms; while (ahora < fin) { ahora += 50;
+  const listos = timers.filter((t) => t.en <= ahora); timers = timers.filter((t) => t.en > ahora); listos.forEach((t) => t.f());
+  const q = raf; raf = []; q.forEach((f) => f(ahora)); } };
+const clase = (n) => ((n.attrs || {}).class || "").split(" ");
+const boton = (nodo, c) => todos(nodo).find((n) => n.tag === "button" && clase(n).includes(c));
+const DATOS = { record: { antes_s: 1720, ahora_s: 1675 } };
+const tarjetaDe = (tipo, extra = {}) => CELEBRA.tarjeta({ titulo: "T " + tipo, lineas: ["a", "b"], escena: CELEBRA.escena(tipo, DATOS[tipo]), ...extra });
+"""
+
+
+def _node(js):
+    fuente = "".join((SITE / f).read_text(encoding="utf-8") for f in ("base.js", "iconos.js", "componentes.js", "celebraciones.js"))
+    return json.loads(subprocess.run(["node", "-e", DOM + fuente + RELOJ + js], capture_output=True, text=True, check=True).stdout)
+
+
+@con_node
+def test_cada_escena_pinta_inicio_mitad_y_final_sin_valores_rotos():
+    r = _node("""
+const malos = [], info = {};
+for (const tipo of %s) {
+  const e = CELEBRA.escena(tipo, DATOS[tipo]);
+  const revisa = (ms) => { e.pinta(ms); for (const n of todos(e.svg)) {
+    for (const [k, v] of Object.entries(n.attrs || {})) if (/NaN|undefined|null|Infinity/.test(v)) malos.push([tipo, ms, n.tag, k, v]);
+    if (n.textContent !== undefined && /NaN|undefined/.test(n.textContent)) malos.push([tipo, ms, "texto", n.textContent]); } };
+  [0, e.dura / 2, e.dura, e.dura + 2000].forEach(revisa);
+  e.pinta(0);
+  const colores = todos(e.svg).flatMap((n) => [(n.attrs || {}).fill, (n.attrs || {}).stroke]).filter(Boolean);
+  info[tipo] = { aria: e.svg.attrs["aria-hidden"], caja: e.svg.attrs.viewBox, dura: e.dura, cruzo: e.cruzo, colores };
+}
+console.log(JSON.stringify([malos, info]));
+""" % json.dumps(TIPOS))
+    malos, info = r
+    assert not malos, malos[:5]
+    assert list(info) == TIPOS
+    for tipo, i in info.items():
+        assert i["aria"] == "true" and re.fullmatch(r"0 -?\d+ 340 \d+", i["caja"]), tipo
+        assert 0 < i["cruzo"] <= i["dura"], tipo
+        assert all(c == "none" or c.startswith("var(--") for c in i["colores"]), (tipo, i["colores"])
+
+
+@con_node
+def test_el_record_cuenta_del_tiempo_anterior_al_nuevo():
+    r = _node("""
+const e = CELEBRA.escena("record", { antes_s: 3725, ahora_s: 3600 });
+const hora = () => todos(e.svg).filter((n) => n.tag === "text").map((n) => n.textContent);
+e.pinta(0); const antes = hora(); e.pinta(e.dura + 2000);
+console.log(JSON.stringify([antes, hora()]));
+""")
+    antes, final = r
+    assert antes[0] == "1:02:05" and antes[1] == "1:02:05"   # el cronómetro y el «antes» tachado
+    assert final[0] == "1:00:00" and final[1] == "1:02:05" and "sitio.celebra.menos" in final[2]
+
+
+@con_node
+def test_abrir_juega_una_vez_y_repetir_no_avisa_otra_vez():
+    r = _node("""
+let fines = 0, cierres = 0;
+const t = tarjetaDe("sesion", { onFin: () => fines++, onCerrar: () => cierres++ });
+const detalle = todos(t.nodo).find((n) => clase(n).includes("cel-lineas")), titulo = todos(t.nodo).find((n) => clase(n).includes("cel-t"));
+const estado = () => ({ falta: clase(detalle).includes("falta"), pop: clase(titulo).includes("pop"), cerrado: clase(t.nodo).includes("cerrado"), fines });
+const pasos = [estado()];                       // al crearse: abierta, en su cuadro final
+t.abrir(); pasos.push(estado());                // desplegándose: líneas escondidas
+avanza(450 + 100); pasos.push(estado());        // ya corre, aún no llega
+const cruzo = CELEBRA.escena("sesion").cruzo; avanza(cruzo); pasos.push(estado());   // llegó: título con pop y líneas
+avanza(5000); pasos.push(estado());             // acabó: una sola vez
+boton(t.nodo, "cel-otra").on.click(); avanza(100); pasos.push(estado());   // Repetir: vuelve a esconder las líneas
+avanza(5000); pasos.push(estado());             // y no avisa otra vez
+const estatus = todos(t.nodo).find((n) => (n.attrs || {}).role === "status");
+console.log(JSON.stringify([pasos, estatus.textContent, boton(t.nodo, "cel-otra").attrs["aria-label"], cierres]));
+""")
+    pasos, anuncio, etiqueta, cierres = r
+    assert pasos[0] == {"falta": False, "pop": False, "cerrado": False, "fines": 0}
+    assert pasos[1]["falta"] and not pasos[1]["pop"] and pasos[1]["fines"] == 0
+    assert pasos[2]["falta"] and not pasos[2]["pop"]
+    assert not pasos[3]["falta"] and pasos[3]["pop"] and pasos[3]["fines"] == 0
+    assert pasos[4]["fines"] == 1 and not pasos[4]["falta"]
+    assert pasos[5]["falta"] and pasos[5]["fines"] == 1
+    assert pasos[6]["fines"] == 1 and not pasos[6]["cerrado"]
+    assert anuncio == "T sesion" and etiqueta == "sitio.celebra.repetir_aria" and cierres == 0
+
+
+@con_node
+def test_x_cierra_y_avisa_una_sola_vez_aunque_siga_la_animacion():
+    r = _node("""
+let fines = 0, cierres = 0;
+const t = tarjetaDe("plan", { onFin: () => fines++, onCerrar: () => cierres++ });
+t.abrir(); avanza(1000);
+const x = boton(t.nodo, "boton-ico");
+x.on.click(); x.on.click(); avanza(10000);
+console.log(JSON.stringify([cierres, fines, clase(t.nodo).includes("cerrado"), x.attrs["aria-label"]]));
+""")
+    assert r == [1, 0, True, "sitio.celebra.cerrar"]   # cerrada a medio camino: no cuenta como vista
+
+
+@con_node
+def test_reducir_movimiento_cuadro_final_sin_repetir_y_fin_enseguida():
+    r = _node("""
+quieto = true;
+let fines = 0;
+const t = tarjetaDe("semana", { onFin: () => fines++ });
+t.abrir(); t.jugar();
+const sin = [timers.length, raf.length];
+console.log(JSON.stringify([fines, sin, boton(t.nodo, "cel-otra") === undefined, clase(t.nodo).includes("cerrado"),
+  clase(todos(t.nodo).find((n) => clase(n).includes("cel-lineas"))).includes("falta"), todos(t.nodo).find((n) => (n.attrs || {}).role === "status").textContent]));
+""")
+    assert r == [1, [0, 0], True, False, False, "T semana"]
+
+
+def test_catalogo_trae_las_nueve_y_el_archivo_esta_dado_de_alta():
+    cat = (SITE / "catalogo.js").read_text(encoding="utf-8")
+    bloque = cat[cat.index("const CELEBRACIONES"):cat.index("const raiz")]
+    assert re.findall(r'^  \["(\w+)", "', bloque, re.M) == TIPOS
+    for pagina in ("index.html", "catalogo.html"):
+        html = (SITE / pagina).read_text(encoding="utf-8")
+        assert html.index("arte.js") < html.index("celebraciones.js") < html.index("catalogo.js" if "catalogo" in pagina else "app.js")
+    assert "celebraciones.js" in ESTATICOS_SITE and '"/celebraciones.js"' in (SITE / "sw.js").read_text(encoding="utf-8")
+
+
+@con_node
+def test_catalogo_arma_cada_tarjeta_en_su_cuadro_final_y_los_textos_existen():
+    cat = (SITE / "catalogo.js").read_text(encoding="utf-8")
+    bloque = cat[cat.index("const CELEBRACIONES"):cat.index("const raiz")]
+    r = _node("const salida = []; const def = (g, nombre, fn, que, ...ej) => salida.push([g, fn, ej.map((n) => clase(n))]);\n" + bloque
+              + "console.log(JSON.stringify(salida));")
+    assert [x[1] for x in r] == [f"CELEBRA.tarjeta() · {t}" for t in TIPOS] and {x[0] for x in r} == {"Celebraciones"}
+    assert all(x[2] == [["cel-hueco"]] for x in r)   # abiertas, sin animar al cargar
+    es, en = i18n.cargar("es"), i18n.cargar("en")
+    usadas = set(re.findall(r"sitio\.celebra\.(\w+)", (SITE / "celebraciones.js").read_text(encoding="utf-8") + bloque))
+    usadas = (usadas - {"t_"}) | {f"t_{t}" for t in TIPOS}
+    faltan = [k for k in usadas if f"sitio.celebra.{k}" not in es or f"sitio.celebra.{k}" not in en]
+    assert not faltan, faltan

@@ -1,0 +1,331 @@
+// Celebraciones de logros: nueve escenas dibujadas a mano en SVG (el monito, la meta, el confeti) y la tarjeta que las abre.
+// Aquí solo se dibuja; qué se celebra y con qué datos lo decide Python. Colores de tokens.css, movimiento de pinta(ms) (sin CSS).
+// Necesita base.js (sv, h, T). Referencia visual: docs/prototipos/celebraciones.html.
+const CELEBRA = (() => {
+  const el = (tag, attrs, padre) => { const n = sv(tag, attrs); if (padre) padre.append(n); return n; };
+  const poner = (n, attrs) => { for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v); };
+  const entre = (v) => Math.min(Math.max(v, 0), 1);
+  const suave = (k) => (k < .5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2);
+  const brinco = (ms, dur, alto) => (ms > 0 && ms < dur ? -alto * Math.sin(Math.PI * ms / dur) : 0);
+  const tramo = (ms, desde, dura) => entre((ms - desde) / dura);
+  const mezcla = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
+  const sinMov = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  /** Escala que se pasa de largo y vuelve (para lo que «pop» al aparecer); 0 antes de empezar. */
+  const pop = (s) => (s ? Math.min(s * 2, 1) + .35 * Math.sin(Math.PI * s) : 0);
+  /** Segundos como m:ss (o h:mm:ss). */
+  const reloj = (s) => {
+    const t = Math.round(s), m = Math.floor(t / 60) % 60, ss = String(t % 60).padStart(2, "0");
+    return t >= 3600 ? `${Math.floor(t / 3600)}:${String(m).padStart(2, "0")}:${ss}` : `${m}:${ss}`;
+  };
+
+  /** El monito: trazos redondos como el ícono de correr. Pies en (0,0), mira a la derecha. modo: quieto | corre | salto | gana. */
+  const monito = (svg) => {
+    const g = el("g", { fill: "none", stroke: "var(--ink)", "stroke-width": 3, "stroke-linecap": "round", "stroke-linejoin": "round" }, svg);
+    const atras = el("path", { opacity: .5 }, g), torso = el("path", {}, g), banda = el("path", { stroke: "var(--accent)", "stroke-width": 2.2 }, g);
+    const frente = el("path", {}, g), cabeza = el("circle", { r: 4.3, fill: "var(--ink)", stroke: "none" }, g);
+    return (modo, fase, x, y, escala, opacidad = 1) => {
+      const rebote = modo === "corre" ? -2 * Math.abs(Math.sin(fase)) : 0;
+      const cadera = [-1.5, -13.5 + rebote], hombro = [1.2, -21.5 + rebote];
+      const punta = (p, a, l) => [p[0] + l * Math.sin(a), p[1] + l * Math.cos(a)];
+      const linea = (...p) => "M" + p.map((q) => q.map((v) => v.toFixed(1)).join(" ")).join(" L");
+      const pierna = (m, f) => {
+        let muslo = m ? -.3 : .3, doblez = 0;
+        if (modo === "corre") { muslo = .15 + .75 * Math.sin(f); doblez = .2 + 1.35 * Math.max(0, Math.cos(f)); }
+        if (modo === "salto") { muslo = m ? -.35 : .9; doblez = 1.5; }
+        const rodilla = punta(cadera, muslo, 7);
+        return linea(cadera, rodilla, punta(rodilla, muslo - doblez, 7));
+      };
+      const brazo = (m, f) => {
+        let a = m ? -.35 : .35, b = a + .5;
+        if (modo === "corre") { a = -.85 * Math.sin(f); b = a + 1.5; }
+        if (modo === "salto" || modo === "gana") { a = m ? -2.45 : 2.45; b = m ? -2.9 : 2.9; }
+        const codo = punta(hombro, a, 5.5);
+        return linea(hombro, codo, punta(codo, b, 5));
+      };
+      frente.setAttribute("d", pierna(false, fase) + brazo(false, fase));
+      atras.setAttribute("d", pierna(true, fase + Math.PI) + brazo(true, fase + Math.PI));
+      torso.setAttribute("d", linea(cadera, hombro));
+      banda.setAttribute("d", `M-.6 ${-29 + rebote}Q3 ${-31.5 + rebote} 6.8 ${-29.4 + rebote}M-.6 ${-29 + rebote}l-5 ${modo === "corre" ? -.5 + Math.sin(fase * 1.7) : 2}`);
+      poner(cabeza, { cx: 3, cy: -27.5 + rebote });
+      poner(g, { transform: `translate(${x} ${y}) scale(${escala})`, opacity: opacidad });
+    };
+  };
+
+  /** Meta en perspectiva: poste de atrás, listón de lado a lado (el monito pasa por en medio) y poste de adelante. */
+  const porteria = (svg, o) => {
+    const A = [o.x + o.ancho, o.piso - 8 - o.alto], B = [o.x - o.ancho, o.piso + 8 - o.alto], M = [o.x, o.piso - o.alto];
+    const poste = (x, y1, y2) => el("path", { d: `M${x} ${y1}V${y2}`, stroke: "var(--muted)", "stroke-width": 3.5, "stroke-linecap": "round" }, svg);
+    const liston = () => el("path", { fill: "none", stroke: o.color, "stroke-width": o.grueso, "stroke-linejoin": "round" }, svg);
+    poste(A[0], o.piso - 8, o.techo ? o.techo[0] : A[1] - 8);
+    const atras = liston(), corre = monito(svg), frente = liston();
+    poste(B[0], o.piso + 8, o.techo ? o.techo[1] : B[1] - 8);
+    const mitad = (n, P, lado, ms) => {
+      const k = entre(ms / 600), s = suave(k), vuelo = Math.sin(Math.PI * k);
+      const fin = [M[0] + (P[0] + 5 * lado - M[0]) * s + 22 * vuelo, M[1] + (o.piso + (lado > 0 ? -12 : 6) - M[1]) * s - 10 * vuelo];
+      const c = [(P[0] + fin[0]) / 2 + 10 * vuelo, (P[1] + fin[1]) / 2 - 12 * vuelo];
+      n.setAttribute("d", ms <= 0 ? `M${P}L${M}` : `M${P}Q${c} ${fin}`);
+    };
+    return { corre, rompe(ms) { mitad(atras, A, 1, ms); mitad(frente, B, -1, ms); } };
+  };
+
+  const azar = (i) => { const s = Math.sin(i * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
+  const COLORES = ["var(--accent)", "var(--oro)", "var(--liston)", "var(--serie-1)", "var(--morado)"];
+  /** Confeti: 24 papelitos salen de (x, piso - 60) y el resto de las esquinas; caen y se quedan en el piso. */
+  const confeti = (svg, x, piso) => {
+    const papeles = Array.from({ length: 70 }, (_, i) => {
+      const desde = i % 2 ? [8, piso] : [332, piso];
+      return { n: el("rect", { x: -2.5, y: -1.5, width: i % 3 ? 5 : 3, height: i % 3 ? 3 : 6, rx: .6, fill: COLORES[i % 5], opacity: 0 }, svg),
+        x0: i < 24 ? x : desde[0], y0: i < 24 ? piso - 60 : desde[1],
+        vx: i < 24 ? (azar(i) - .5) * 220 : (i % 2 ? 1 : -1) * (40 + azar(i) * 190), vy: -(130 + azar(i + 99) * 150),
+        suelo: piso + 2 + azar(i + 7) * 12, giro: (azar(i + 3) - .5) * 900, tarda: azar(i + 5) * 350 };
+    });
+    return (ms) => papeles.forEach((p) => {
+      const t = Math.max(ms - p.tarda, 0) / 1000, sube = -p.vy / 260, freno = (1 - Math.exp(-1.4 * t)) / 1.4;
+      const cae = t < sube ? p.vy * t + 130 * t * t : -p.vy * p.vy / 520 + 55 * (t - sube) ** 1.5;
+      const y = Math.min(p.y0 + cae, p.suelo), abajo = y >= p.suelo;
+      poner(p.n, { opacity: t > 0 ? (abajo ? .8 : 1) : 0, transform: `translate(${p.x0 + p.vx * freno} ${y}) rotate(${abajo ? p.giro : p.giro * t})` });
+    });
+  };
+  const chispas = (svg, x, y) => {
+    const rayos = Array.from({ length: 9 }, (_, i) => el("path", { stroke: i % 2 ? "var(--oro)" : "var(--accent)", "stroke-width": 3, "stroke-linecap": "round", opacity: 0 }, svg));
+    return (ms) => rayos.forEach((r, i) => {
+      const k = entre(ms / 600), a = Math.PI * (.05 + i * .1125), d = 24 + 22 * k, l = 9 * (1 - k);
+      poner(r, { d: `M${x - d * Math.cos(a)} ${y - d * Math.sin(a)}l${-l * Math.cos(a)} ${-l * Math.sin(a)}`, opacity: k > 0 && k < 1 ? 1 : 0 });
+    });
+  };
+
+  /** Lienzo de 340 de ancho con su piso a `piso`. */
+  const lienzo = (caja, piso) => {
+    const svg = el("svg", { viewBox: caja, "aria-hidden": "true", focusable: "false" });
+    el("path", { d: `M6 ${piso + 2}H334`, stroke: "var(--grid)", "stroke-width": 4, "stroke-linecap": "round" }, svg);
+    return svg;
+  };
+  const texto = (svg, t, attrs) => { const n = el("text", { "text-anchor": "middle", "font-weight": 700, fill: "var(--ink)", ...attrs }, svg); n.textContent = t; return n; };
+
+  // --- sesión y semana: el monito corre a la meta (en la semana, más grande, con listón rojo y confeti) ---
+  const CORREDOR = {
+    sesion: { alto: 92, corrida: 1500, dura: 2500, meta: 232, final: 284 },
+    semana: { alto: 158, corrida: 1800, dura: 4000, meta: 205, final: 262 },
+  };
+  const escenaCorredor = (tipo) => {
+    const c = CORREDOR[tipo], grande = tipo === "semana", piso = c.alto - 20;
+    const svg = lienzo(`0 0 340 ${c.alto}`, piso), estela = el("path", { stroke: "var(--muted)", "stroke-width": 2, "stroke-linecap": "round" }, svg);
+    if (grande) {
+      el("path", { d: `M${c.meta - 26} 30L${c.meta + 26} 14`, stroke: "var(--liston)", "stroke-width": 18, "stroke-linecap": "round" }, svg);
+      texto(svg, T("sitio.celebra.meta"), { x: c.meta, y: 26.5, "font-size": 12, "letter-spacing": 2, fill: "var(--on-bad)", transform: `rotate(-17 ${c.meta} 22)` });
+    }
+    const p = porteria(svg, { x: c.meta, piso, techo: grande && [14, 30], ancho: grande ? 26 : 15, alto: grande ? 38 : 24, grueso: grande ? 7 : 4, color: grande ? "var(--liston)" : "var(--accent)" });
+    const fiesta = grande ? confeti(svg, c.meta, piso) : chispas(svg, c.final, piso - 22);
+    const caritas = grande ? [["🎉", 34], ["🥳", 312]].map(([e, x]) => { const t = texto(svg, e, { "font-size": 30, "font-weight": 400 }); return { t, x }; }) : [];
+    const inicio = 24, donde = (ms) => inicio + (c.final - inicio) * suave(entre(ms / c.corrida));
+    let cruce = 0;
+    while (cruce < c.corrida && donde(cruce) < c.meta - 4) cruce += 10;
+    const pinta = (ms) => {
+      const x = donde(ms), despues = ms - c.corrida;
+      const y = grande ? brinco(despues, 520, 34) + brinco(despues - 600, 460, 24) : brinco(despues, 560, 24);
+      const modo = ms <= 0 ? "quieto" : ms < c.corrida ? "corre" : y < -1 ? "salto" : "gana";
+      p.corre(modo, ms / 60, x, piso + y, grande ? 1.75 : 1.4);
+      p.rompe(ms - cruce);
+      fiesta(grande ? ms - cruce : despues - 100);
+      estela.setAttribute("d", modo === "corre" && x > 60 ? [10, 20, 30].map((h, i) => `M${x - 22 - i % 2 * 6} ${piso - h}h-${12 + i % 2 * 8}`).join("") : "");
+      caritas.forEach((k, i) => {
+        const s = entre((despues - i * 150) / 450), r = s ? 1 + .5 * Math.sin(Math.PI * s) : 0;
+        k.t.setAttribute("transform", `translate(${k.x} ${64 + 8 * brinco(despues - 600, 460, 1)}) scale(${s ? r * Math.min(s * 3, 1) : 0})`);
+      });
+    };
+    return { svg, pinta, dura: c.dura, cruzo: cruce, grande };
+  };
+
+  // --- InBody: monito de frente. panza y músculo van de 0 a 1; codo y mano son [separación desde el hombro, altura] ---
+  const fuerte = (svg, x) => {
+    const g = el("g", {}, svg);
+    const trazo = () => el("path", { fill: "none", stroke: "var(--ink)", "stroke-linecap": "round", "stroke-linejoin": "round" }, g);
+    const piernas = trazo(), brazos = trazo(), biceps = [-1, 1].map(() => el("circle", { fill: "var(--ink)" }, g));
+    const torso = el("path", { fill: "var(--ink)" }, g);
+    el("circle", { cx: x, cy: 38, r: 15, fill: "var(--ink)" }, g);
+    el("path", { d: `M${x - 14} 32Q${x} 23 ${x + 14} 32`, stroke: "var(--accent)", "stroke-width": 5, fill: "none", "stroke-linecap": "round" }, g);
+    el("path", { d: `M${x - 6} 39h.1M${x + 6} 39h.1M${x - 6} 44Q${x} 50 ${x + 6} 44`, stroke: "var(--surface)", "stroke-width": 3, fill: "none", "stroke-linecap": "round" }, g);
+    const ombligo = el("circle", { cx: x, cy: 93, r: 2, fill: "var(--surface)" }, g);
+    return (panza, mus, codo, mano) => {
+      const ancho = 14 + 14 * mus, b = 30 * panza, hombro = [ancho - 3, 64];
+      const E = [ancho + codo[0], codo[1]], M = [ancho + mano[0], mano[1]], B = mezcla(hombro, E, .55);
+      poner(torso, { d: `M${x - ancho} 58Q${x} 51 ${x + ancho} 58Q${x + 8 + b * 1.5} 88 ${x + 11} 107H${x - 11}Q${x - 8 - b * 1.5} 88 ${x - ancho} 58Z` });
+      poner(piernas, { d: `M${x - 7} 104L${x - 17} 136M${x + 7} 104L${x + 17} 136`, "stroke-width": 9 + 2 * mus });
+      poner(brazos, { d: [-1, 1].map((s) => `M${x + s * hombro[0]} ${hombro[1]}L${x + s * E[0]} ${E[1]}L${x + s * M[0]} ${M[1]}`).join(""), "stroke-width": 6 + 4 * mus });
+      biceps.forEach((c, i) => poner(c, { cx: x + (i ? 1 : -1) * B[0], cy: B[1] - 3 * mus, r: 2 + 8.5 * mus }));
+      ombligo.setAttribute("opacity", entre((panza - .35) * 3));
+    };
+  };
+
+  const escenaCuerpo = (grasa, musculo) => {
+    const svg = lienzo("0 0 340 150", 138), humo = Array.from({ length: 6 }, () => el("circle", { fill: "var(--muted)", opacity: 0 }, svg));
+    const dibuja = fuerte(svg, 170), destello = chispas(svg, 170, 62);
+    const pinta = (ms) => {
+      const k = suave(tramo(ms, 600, 1400)), flex = suave(tramo(ms, 1900, 450)) * (1 - .3 * Math.max(0, Math.sin(2 * Math.PI * tramo(ms, 2450, 800))));
+      dibuja(grasa ? 1 - k : .12, musculo ? .08 + .92 * k : .2, mezcla([8, 85], [20, 66], flex), mezcla([10, 105], [8, 38], flex));
+      humo.forEach((c, i) => {
+        const v = grasa ? tramo(ms, 650 + i * 170, 700) : 0, s = i % 2 ? 1 : -1;
+        poner(c, { cx: 170 + s * (30 + 46 * v), cy: 92 - (i % 3) * 8 - 22 * v, r: 3 + 6 * v, opacity: v > 0 && v < 1 ? .55 * (1 - v) : 0 });
+      });
+      destello(ms - 2300);
+    };
+    return { svg, pinta, dura: 3400, cruzo: 1900 };
+  };
+
+  const escenaPrime = () => {
+    const svg = lienzo("0 -14 340 164", 138), dibuja = fuerte(svg, 170), barra = el("g", {}, svg);
+    el("path", { d: "M92 0H248", stroke: "var(--muted)", "stroke-width": 5, "stroke-linecap": "round" }, barra);
+    for (const [x, w, h, c] of [[96, 10, 36, "var(--liston)"], [108, 8, 26, "var(--serie-1)"], [224, 8, 26, "var(--serie-1)"], [234, 10, 36, "var(--liston)"]]) {
+      el("rect", { x, y: -h / 2, width: w, height: h, rx: 3, fill: c }, barra);
+    }
+    const fiesta = confeti(svg, 170, 138);
+    const estrella = el("path", { d: "M0-22L6.5-7 22-6 10 5 13.500 20 0 12-13.500 20-10 5-22-6-6.500-7Z", fill: "var(--oro)" }, svg);
+    const pinta = (ms) => {
+      const sube = suave(tramo(ms, 500, 1100)), tiembla = ms > 1000 && ms < 1900 ? Math.sin(ms / 22) * 2.2 * (1 - sube * .6) : 0;
+      const y = 112 - 108 * sube + tiembla;
+      dibuja(0, 1, mezcla([14, 90], [18, 40], sube), [8, y]);
+      barra.setAttribute("transform", `translate(0 ${y})`);
+      const s = tramo(ms, 1800, 600);
+      estrella.setAttribute("transform", `translate(293 ${40 - 50 * (1 - s)}) rotate(${360 * s}) scale(${pop(s)})`);
+      fiesta(ms - 1700);
+    };
+    return { svg, pinta, dura: 3800, cruzo: 1600 };
+  };
+
+  /** Récord: el cronómetro da tres vueltas mientras baja de antes_s a ahora_s (segundos). */
+  const escenaRecord = ({ antes_s: antes, ahora_s: ahora }) => {
+    const svg = lienzo("0 0 340 142", 128);
+    el("rect", { x: 163, y: 0, width: 14, height: 7, rx: 2, fill: "var(--accent)" }, svg);
+    el("circle", { cx: 170, cy: 42, r: 34, fill: "none", stroke: "var(--accent)", "stroke-width": 5 }, svg);
+    const punto = el("circle", { r: 4.5, fill: "var(--oro)" }, svg), hora = texto(svg, "", { x: 170, y: 49, "font-size": 19 });
+    const anterior = texto(svg, reloj(antes), { x: 268, y: 48, "font-size": 17, fill: "var(--muted)", "text-decoration": "line-through" });
+    const menos = el("g", {}, svg);
+    el("rect", { x: -32, y: -15, width: 64, height: 30, rx: 15, fill: "var(--accent)" }, menos);
+    texto(menos, T("sitio.celebra.menos", { s: Math.round(antes - ahora) }), { y: 5, "font-size": 14, fill: "var(--on-accent)" });
+    const corre = monito(svg), destello = chispas(svg, 288, 104);
+    const pinta = (ms) => {
+      const t = tramo(ms, 400, 1500), k = suave(t), despues = ms - 1900, y = brinco(despues, 520, 22);
+      hora.textContent = reloj(antes - (antes - ahora) * t);
+      const a = 6 * Math.PI * k;
+      poner(punto, { cx: 170 + 34 * Math.sin(a), cy: 42 - 34 * Math.cos(a) });
+      corre(ms < 400 ? "quieto" : t < 1 ? "corre" : y < -1 ? "salto" : "gana", ms / 42, 24 + 264 * k, 128 + y, 1.4);
+      anterior.setAttribute("opacity", entre(despues / 300));
+      menos.setAttribute("transform", `translate(70 42) scale(${pop(tramo(ms, 2100, 450))})`);
+      destello(despues - 80);
+    };
+    return { svg, pinta, dura: 3000, cruzo: 1900 };
+  };
+
+  const escenaCarrera = () => {
+    const svg = lienzo("0 0 340 138", 124), corre = monito(svg), medalla = el("g", {}, svg);
+    el("path", { d: "M170 75L176 90L182 76", fill: "none", stroke: "var(--liston)", "stroke-width": 4, "stroke-linejoin": "round" }, medalla);
+    el("circle", { cx: 176, cy: 96, r: 9, fill: "var(--oro)" }, medalla);
+    el("circle", { cx: 176, cy: 96, r: 4.5, fill: "none", stroke: "var(--surface)", "stroke-width": 1.5 }, medalla);
+    const destello = chispas(svg, 176, 66), fiesta = confeti(svg, 170, 124);
+    const pinta = (ms) => {
+      const t = tramo(ms, 200, 1200), m = tramo(ms, 1500, 800), y = brinco(ms - 2450, 520, 14);
+      const cae = 1 - Math.abs(Math.cos(m * Math.PI * 2.5)) * (1 - m);
+      corre(ms < 200 ? "quieto" : t < 1 ? "corre" : ms < 2300 ? "quieto" : y < -1 ? "salto" : "gana", ms / 60, -24 + 194 * suave(t), 124 + y, 2.2);
+      poner(medalla, { transform: `translate(0 ${-130 * (1 - cae) + y})`, opacity: m ? 1 : 0 });
+      destello(ms - 2250);
+      fiesta(ms - 2450);
+    };
+    return { svg, pinta, dura: 4000, cruzo: 2200 };
+  };
+
+  const escenaPlan = () => {
+    const svg = lienzo("0 0 340 188", 174);
+    for (const [x, y, n] of [[68, 142, "2"], [136, 126, "1"], [206, 154, "3"]]) {
+      el("rect", { x, y, width: 66, height: 174 - y, rx: 5, fill: n === "1" ? "var(--accent)" : "var(--grid)" }, svg);
+      texto(svg, n, { x: x + 33, y: (y + 174) / 2 + 6, "font-size": 16, fill: n === "1" ? "var(--on-accent)" : "var(--muted)" });
+    }
+    const fiesta = confeti(svg, 170, 174), corre = monito(svg), copa = el("g", {}, svg);
+    el("path", { d: "M-14-16H14V-6Q14 6 0 8Q-14 6-14-6Z", fill: "var(--oro)" }, copa);
+    el("path", { d: "M-14-12h-7q0 12 10 12M14-12h7q0 12-10 12M0 8v8M-9 18h18", fill: "none", stroke: "var(--oro)", "stroke-width": 3.5, "stroke-linecap": "round" }, copa);
+    const pinta = (ms) => {
+      const t = tramo(ms, 200, 900), j = tramo(ms, 1100, 650), y = brinco(ms - 2600, 500, 12);
+      const x = j ? 40 + 130 * j : -24 + 64 * t, suelo = 174 - 48 * j - 55 * Math.sin(Math.PI * j);
+      corre(ms < 200 ? "quieto" : t < 1 ? "corre" : j < 1 ? "salto" : y < -1 ? "salto" : "gana", ms / 60, x, (j ? suelo : 174) + y, 2.1);
+      copa.setAttribute("transform", `translate(172.5 ${40 + 20 * (1 - tramo(ms, 1850, 600)) + y}) scale(${1.15 * pop(tramo(ms, 1850, 600))})`);
+      fiesta(ms - 1900);
+    };
+    return { svg, pinta, dura: 4200, cruzo: 1900, grande: true };
+  };
+
+  const ESCENAS = {
+    sesion: () => escenaCorredor("sesion"), semana: () => escenaCorredor("semana"), plan: escenaPlan, record: escenaRecord, carrera: escenaCarrera,
+    grasa: () => escenaCuerpo(true, false), musculo: () => escenaCuerpo(false, true), ambas: () => escenaCuerpo(true, true), prime: escenaPrime,
+  };
+
+  /** Dibujo de un logro. tipo: sesion | semana | plan | record | carrera | grasa | musculo | ambas | prime. `datos` solo lo usa
+   *  record ({ antes_s, ahora_s }: segundos). Devuelve { svg, dura (ms), cruzo (ms en que se «llega»: sale el título), pinta(ms), grande }. */
+  const escena = (tipo, datos = {}) => ESCENAS[tipo](datos);
+
+  /** Tarjeta que se abre arriba con la escena: { titulo, lineas: [texto], escena, onCerrar, onFin } → { nodo, jugar(), abrir() }.
+   *  Al crearse está abierta y en su cuadro final (así se repinta sin animar). `abrir()` la despliega y juega una vez; `jugar()` solo
+   *  repite la animación. onFin: una vez, al acabar la primera animación. Con «reducir movimiento»: cuadro final, sin ↻, sin transición. */
+  const tarjeta = ({ titulo, lineas = [], escena: e, onCerrar, onFin } = {}) => {
+    const quieto = sinMov();
+    let cuadro = 0, espera = 0, terminada = false, cerrada = false;
+    const anuncio = h("p", { class: "sr", role: "status" });
+    const t = h("h2", { class: "cel-t" }, titulo);
+    const detalle = h("div", { class: "cel-lineas" }, lineas.map((l) => h("p", {}, l)));
+    const cuerpo = h("article", { class: `card cel-tarjeta${e.grande ? " grande" : ""}` },
+      DS.botonIco("cerrar", T("sitio.celebra.cerrar"), { onclick: () => cerrar() }),
+      t, h("div", { class: "cel-escena" }, e.svg), detalle,
+      quieto ? null : h("button", { type: "button", class: "boton texto chico cel-otra", "aria-label": T("sitio.celebra.repetir_aria"), onclick: () => jugar() }, `↻ ${T("sitio.celebra.repetir")}`),
+      anuncio);
+    const nodo = h("div", { class: "cel-hueco" }, h("div", {}, cuerpo));
+
+    const parar = () => { cancelAnimationFrame(cuadro); clearTimeout(espera); };
+    const final = () => { e.pinta(e.dura + 2000); detalle.classList.remove("falta"); };
+    const fin = () => { if (!terminada) { terminada = true; if (onFin) onFin(); } };
+    const cruzar = () => {
+      detalle.classList.remove("falta");
+      t.classList.remove("pop");
+      void t.offsetHeight;   // reinicia el pop
+      t.classList.add("pop");
+      anuncio.textContent = titulo;
+    };
+    const jugar = () => {
+      parar();
+      if (quieto) return final();
+      e.pinta(0);
+      detalle.classList.add("falta");
+      t.classList.remove("pop");
+      let t0 = null, cruzado = false;
+      const paso = (ahora) => {
+        if (t0 === null) t0 = ahora;
+        const ms = Math.max(ahora - t0, 0);
+        e.pinta(ms);
+        if (!cruzado && ms >= e.cruzo) { cruzado = true; cruzar(); }
+        if (ms < e.dura) cuadro = requestAnimationFrame(paso);
+        else fin();
+      };
+      cuadro = requestAnimationFrame(paso);
+    };
+    const abrir = () => {
+      parar();
+      if (quieto) { final(); nodo.classList.remove("cerrado"); anuncio.textContent = titulo; return fin(); }
+      e.pinta(0);
+      detalle.classList.add("falta");
+      nodo.classList.add("cerrado");   // cerrada de golpe (sin transición) y a la siguiente se despliega
+      nodo.classList.add("instante");
+      void nodo.offsetHeight;
+      nodo.classList.remove("instante");
+      nodo.classList.remove("cerrado");
+      espera = setTimeout(jugar, 450);
+    };
+    function cerrar() {
+      if (cerrada) return;
+      cerrada = true;
+      parar();
+      nodo.classList.add("cerrado");
+      if (onCerrar) onCerrar();
+    }
+    final();
+    return { nodo, jugar, abrir };
+  };
+
+  return { escena, tarjeta };
+})();

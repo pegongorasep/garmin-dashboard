@@ -784,3 +784,25 @@ html:not(.js) dialog.dialogo-pagina [data-cierra] { display: none; }
 .auth-nota { color: var(--muted); font-size: 0.85em; }
 .dialogo-autorizar .acciones { display: flex; gap: var(--space-8); flex-wrap: wrap; }
 html:not(.js) dialog.dialogo-autorizar:not([open]) { display: none; }
+
+/* Celebraciones (CELEBRA.tarjeta): la tarjeta se abre arriba (única vez que cambia el alto), el dibujo vive en su caja y el título y las líneas
+   ya tienen su lugar (las líneas aparecen al llegar a la meta). Con «reducir movimiento» no hay transición, pop ni ↻. */
+.cel-hueco { display: grid; grid-template-rows: 1fr; transition: grid-template-rows .4s ease; }
+.cel-hueco > div { overflow: hidden; min-height: 0; }
+.cel-hueco.cerrado { grid-template-rows: 0fr; visibility: hidden; transition: grid-template-rows .4s ease, visibility 0s .4s; }
+.cel-hueco.instante, .cel-hueco.instante.cerrado { transition: none; }
+.cel-tarjeta { position: relative; text-align: center; justify-items: center; margin-bottom: var(--space-12); padding: var(--space-16) var(--space-14); gap: var(--space-4); }
+.cel-tarjeta .boton-ico { position: absolute; top: var(--space-2); right: var(--space-2); }
+.cel-t { margin: 0 var(--space-24); font: 600 20px/26px var(--font-sans); }
+.cel-tarjeta.grande .cel-t { font-size: 23px; line-height: 28px; }
+.cel-escena { width: 100%; }
+.cel-escena svg { display: block; width: 100%; height: auto; font-family: var(--font-sans); }
+.cel-lineas { font-size: 14px; line-height: 20px; transition: opacity .3s; }
+.cel-lineas p { margin: 0; }
+.cel-lineas.falta { opacity: 0; }
+.cel-otra { color: var(--accent); }
+@media (prefers-reduced-motion: no-preference) {
+  .cel-t.pop { animation: cel-pop .5s cubic-bezier(.3, 1.7, .5, 1); }
+}
+@media (prefers-reduced-motion: reduce) { .cel-hueco, .cel-hueco.cerrado, .cel-lineas { transition: none; } }
+@keyframes cel-pop { from { transform: scale(.6); } }
