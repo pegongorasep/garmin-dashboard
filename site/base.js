@@ -6,6 +6,12 @@ let TEXTOS = {};
 const MESES = [];      // se llenan en cargarIdioma (T("sitio.meses"))
 const DIAS_LARGO = []; // idem (T("sitio.dias"))
 
+/* Lo mínimo para la pantalla de error cuando no hay ningún catálogo (sin él se verían las claves). Igual que en i18n/*.yaml (lo vigila una prueba). */
+const TEXTOS_ERROR = {
+  es: { "sitio.ds.error_t": "No pudimos cargar tus datos", "sitio.ds.reintentar": "Volver a intentar", "sitio.ds.detalle": "Detalle" },
+  en: { "sitio.ds.error_t": "We couldn't load your data", "sitio.ds.reintentar": "Try again", "sitio.ds.detalle": "Details" },
+};
+
 function T(clave, vars) {
   let t = TEXTOS[clave];
   if (t === undefined) t = clave;
@@ -21,18 +27,34 @@ function idiomaInicial() {
   try { const g = localStorage.getItem("idioma"); if (g) return idiomaDe(g); } catch (e) {}
   return idiomaDe(navigator.language);   // solo antes de tener data.json (pantalla de carga)
 }
-/** Carga i18n/<idioma>.json; si falla deja lo que había (las claves se ven tal cual, nunca se rompe). */
+const ESPERAS_TEXTOS = [0, 400, 1200];   // ms antes de cada intento
+/** El catálogo de un idioma: de la red (con reintentos) o, si no llega, la última copia de este teléfono (no se borra al cambiar de versión). null si no hay. */
+async function traerTextos(idioma) {
+  const llave = `textos-${idioma}`;
+  for (const ms of ESPERAS_TEXTOS) {
+    if (ms) await new Promise((sigue) => setTimeout(sigue, ms));
+    try {
+      const r = await fetch(`${window.RUTA_I18N || ""}i18n/${idioma}.json`);   // RUTA_I18N = "/" en las páginas de la web que no cuelgan de la raíz
+      if (!r.ok) continue;
+      const textos = await r.json();
+      try { localStorage.setItem(llave, JSON.stringify(textos)); } catch (e) {}
+      return textos;
+    } catch (e) {}
+  }
+  try { return JSON.parse(localStorage.getItem(llave)); } catch (e) { return null; }
+}
+/** Pone el idioma. Si no hay textos (ni copia) no cambia nada y devuelve false: quien llama no debe pintar claves. */
 async function cargarIdioma(idioma) {
   idioma = idiomaDe(idioma);
-  try {
-    const r = await fetch(`${window.RUTA_I18N || ""}i18n/${idioma}.json`);   // RUTA_I18N = "/" en las páginas de la web que no cuelgan de la raíz
-    if (r.ok) TEXTOS = await r.json();
-  } catch (e) {}
+  const textos = await traerTextos(idioma);
+  if (!textos) return false;
+  TEXTOS = textos;
   IDIOMA = idioma;
   document.documentElement.lang = idioma;
   MESES.splice(0, MESES.length, ...T("sitio.meses").split(","));
   DIAS_LARGO.splice(0, DIAS_LARGO.length, ...T("sitio.dias").split(","));
   try { localStorage.setItem("idioma", idioma); } catch (e) {}
+  return true;
 }
 /** Plural simple: Tn("sitio.corrida", 3) usa sitio.corrida_1 o sitio.corrida_n con {n}. */
 const Tn = (base, n, vars) => T(`${base}_${n === 1 ? "1" : "n"}`, { n, ...(vars || {}) });

@@ -257,7 +257,13 @@ function aviso(id, msg) {
 }
 
 async function iniciar() {
-  await cargarIdioma(idiomaInicial());   // el último idioma visto o el del navegador; con data.json se corrige si hace falta
+  // El último idioma visto o el del navegador; con data.json se corrige si hace falta. Sin ningún texto no se pinta la app (saldrían las claves).
+  if (!(await cargarIdioma(idiomaInicial()))) {
+    TEXTOS = TEXTOS_ERROR[idiomaInicial()];
+    $("app").hidden = true;
+    $("carga").replaceChildren(DS.errorCarga({ onReintentar: () => location.reload() }));
+    return;
+  }
   $("tabs").replaceChildren(DS.tabs({ items: tabsDef(), actual: null }));
   pintarEncabezado();
   document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && menuAbierto) ponerMenu(false); });
@@ -277,7 +283,7 @@ async function iniciar() {
     // Idioma: el de data.json (lo manda la web); sin él, el del navegador.
     const idioma = idiomaDe(datos.idioma || navigator.language);
     if (idioma !== IDIOMA) {
-      await cargarIdioma(idioma);
+      await cargarIdioma(idioma);   // si falla, se queda en el idioma que sí cargó
       $("tabs").replaceChildren(DS.tabs({ items: tabsDef(), actual: null }));
     }
   } catch (e) {

@@ -6,7 +6,7 @@
   const raiz = document.getElementById("pn-prev"), crudo = document.getElementById("pn-datos");
   if (!raiz || !crudo) return;
   window.RUTA_I18N = "/";
-  await cargarIdioma(document.documentElement.lang);
+  if (!(await cargarIdioma(document.documentElement.lang))) return;   // sin textos: se queda lo del servidor
   const $ = (id) => document.getElementById(id);
   let datos = JSON.parse(crudo.textContent);
   let sel = null;              // semana que se está viendo en la tarjeta
