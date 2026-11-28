@@ -507,10 +507,10 @@ def test_sesion_de_calidad_en_el_json():
 def test_carreras_y_mejores_marcas_en_data_json():
     data = fixture()
     carrera = _act(50, "2026-11-01", "running", minutos=41, distance=5050.0, averageHR=145.0, maxHR=176.0,
-                   activityName="Carrera de la Calle Secreta", fastestSplit_1000=409.0, fastestSplit_5000=2422.0,
+                   activityName="Carrera de la Calle Secreta", eventType={"typeKey": "race"}, fastestSplit_1000=409.0, fastestSplit_5000=2422.0,
                    hrTimeInZone_3=240)
     anterior = _act(51, "2026-10-04", "running", minutos=44, distance=5100.0, averageHR=150.0, activityName="Carrera 5K",
-                    fastestSplit_1000=420.0)
+                    eventType={"typeKey": "race"}, fastestSplit_1000=420.0)
     data["activities"] = [*data["activities"], carrera, anterior]
     data["details"] = {**data["details"], "50": {"rpe": 4, "ritmos_km": [500, 510, 490, 480, 420]}}
     out = build.build(data, build.load(ROOT / "plan" / "plan.example.json"), CONFIG_FIXTURE, AHORA)

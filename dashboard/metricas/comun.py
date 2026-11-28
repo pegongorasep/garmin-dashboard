@@ -47,3 +47,8 @@ def nombre_intensa(config: dict):
 def id_de(a: dict):
     """Id de una actividad: el `id` opaco del paquete (web) o el `activityId` de Garmin (datos locales)."""
     return a.get("id") or a.get("activityId")
+
+
+def carrera_de(a: dict) -> bool:
+    """¿Es carrera esta corrida? Lo decide `carreras.marcar` al inicio del build (aquí solo se lee)."""
+    return bool(a.get("carrera"))

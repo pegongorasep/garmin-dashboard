@@ -18,6 +18,7 @@ from plan.nivel import NIVELES as NIVELES_V6, PISO_NIVEL, UMBRALES as UMBRALES_N
 from . import ajustes_web as aw
 from .deps import actual, doble, formulario, get_db, render
 from . import calculo, cambios
+from .plan_vivo import soltar_meta
 from .errores import ErrorT, texto
 from .onboarding import DIAS, ZONAS, proximo_lunes
 
@@ -198,6 +199,9 @@ def crudo_nuevo(crudo: dict | None, plan: dict, v: dict, sensor: str | None) -> 
     nuevo.setdefault("corrida", {}).update({"inicio": plan["start"], "semanas": semanas})
     nuevo["corrida"].pop("semanas_repetidas", None)
     metas = [x for x in nuevo["corrida"].get("metas") or [] if not x.get("en_plan")]
+    for x in nuevo["corrida"].get("metas") or []:
+        if x.get("en_plan"):   # la meta del plan anterior se suelta: su carrera se guarda aparte para no perderla
+            soltar_meta(nuevo["corrida"], x)
     if plan["meta"].get("carrera"):
         km = plan["meta"]["carrera"]["km"]
         metas.append({"id": secrets.token_hex(4), "tipo": "carrera", "fecha": v["fecha"], "distancia_km": km, "nombre": f"{km}K", "en_plan": True})

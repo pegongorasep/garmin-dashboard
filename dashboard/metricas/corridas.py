@@ -3,8 +3,7 @@
 from datetime import date, datetime, timedelta
 
 from dashboard.i18n import tt
-from dashboard.metricas.carreras import es_carrera
-from dashboard.metricas.comun import classify, day_of, id_de
+from dashboard.metricas.comun import carrera_de, classify, day_of, id_de
 from dashboard.metricas.zonas import fc_referencia, pulso_de, zonas_de, zone_minutes
 
 
@@ -221,7 +220,7 @@ def run_rows(activities: list, details: dict, config: dict) -> list:
         fila = {"fecha": day_of(a).isoformat(), "minutos": a["duration"] / 60,
                 "km": (a.get("distance") or 0) / 1000, "fc_prom": a.get("averageHR"),
                 "pct_z1z2": (zm["Z1"] + zm["Z2"]) / total * 100 if total else None,
-                "caminadora": a["activityType"]["typeKey"] == "treadmill_running", "carrera": es_carrera(a, config), **rw}
+                "caminadora": a["activityType"]["typeKey"] == "treadmill_running", "carrera": carrera_de(a), **rw}
         # con pulso de muñeca la deriva no es confiable (pide banda de pecho): no se calcula
         pulso = pulso_de(a, details, config)
         d = {"pct": None, "ok": None} if pulso == "muñeca" else deriva_de(a, details, zonas)

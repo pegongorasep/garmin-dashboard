@@ -1,12 +1,14 @@
 """Pruebas, carreras y mejores marcas."""
 
+import hashlib
 import re
 import unicodedata
 from datetime import date
 
 from dashboard.i18n import tt
 from dashboard.metricas.carga import esfuerzo_de, rpe_de
-from dashboard.metricas.comun import day_of, id_de
+from dashboard.metricas.comun import carrera_de, day_of, id_de
+from dashboard.metricas.corridas import ritmos_por_km
 from dashboard.metricas.zonas import zone_minutes
 
 
@@ -73,8 +75,9 @@ def _sin_acentos(texto: str) -> str:
 
 
 def es_carrera(activity: dict, config: dict) -> bool:
-    """¿Es carrera una corrida? Si Garmin la marcó (eventType race), si su nombre lo dice (sin importar
-    mayúsculas ni acentos) o si su fecha está en `corrida.carreras`. El nombre nunca se publica."""
+    """Solo para el tubo (`paquete.py`, `garmin_connect.py`: decide qué detalle baja y qué bandera sube): Garmin la marcó
+    (eventType race), su nombre lo dice (sin importar mayúsculas ni acentos) o su fecha está en `corrida.carreras`.
+    El nombre nunca se publica. La web y el motor NO la usan: deciden con `marcar`."""
     tipo = (activity.get("activityType") or {}).get("typeKey")
     if tipo not in config.get("run_types", []):
         return False
@@ -84,6 +87,61 @@ def es_carrera(activity: dict, config: dict) -> bool:
             "es_carrera" not in activity and _NOMBRE_CARRERA.search(_sin_acentos(activity.get("activityName") or ""))):
         return True
     return activity["startTimeLocal"][:10] in config.get("carreras", [])
+
+
+TOLERANCIA_KM = 0.10   # una corrida es la carrera agregada si su distancia difiere de la meta a lo más 10 %
+
+
+def inicio_de(a: dict) -> str:
+    """El inicio de una actividad como llave de `corrida.marcas_carrera`: AAAA-MM-DDTHH:MM."""
+    return a["startTimeLocal"][:16].replace(" ", "T")
+
+
+def ref_de(a: dict) -> str:
+    """Identificador opaco de una corrida para el sitio (hash corto del inicio; nunca el id de Garmin)."""
+    return hashlib.sha256(inicio_de(a).encode()).hexdigest()[:10]
+
+
+def _elegida(corridas: list, km):
+    """La corrida del día que cuenta como la carrera agregada de `km` (sin distancia: la más larga; con ella: la más cercana
+    dentro de ±10 %); None si ninguna alcanza."""
+    if km is None:
+        return max(corridas, key=lambda a: (a.get("distance") or 0, a["startTimeLocal"]))
+    dentro = [a for a in corridas if a.get("distance") and abs(a["distance"] - km * 1000) <= TOLERANCIA_KM * km * 1000 + 1e-6]
+    return min(dentro, key=lambda a: abs(a["distance"] - km * 1000), default=None)
+
+
+def marcar(actividades: list, historial, config: dict):
+    """Decide `carrera` (sí/no) en cada corrida de `actividades` e `historial` y devuelve las dos listas copiadas; ignora la
+    bandera `es_carrera` del tubo (que sale del nombre). Es carrera: la marca a mano `marcas_carrera` (gana a todo); si no,
+    lo que Garmin tiene como evento de carrera, o la corrida del día de una carrera agregada (`carreras_def`: la más larga
+    si no tiene distancia; si la tiene, la más cercana dentro de ±10 %)."""
+    corridas = {}
+    for a in [*(historial or []), *actividades]:   # una por inicio; las recientes mandan sobre el historial
+        if (a.get("activityType") or {}).get("typeKey") in config.get("run_types", []):
+            corridas[a["startTimeLocal"]] = a
+    agregadas = config.get("carreras_def")
+    if agregadas is None:   # config de mano sin `carreras_def`: fechas sueltas
+        agregadas = [{"fecha": f, "distancia_km": None} for f in config.get("carreras", [])]
+    por_dia = {}
+    for a in corridas.values():
+        por_dia.setdefault(a["startTimeLocal"][:10], []).append(a)
+    si = {k for k, a in corridas.items() if (a.get("eventType") or {}).get("typeKey") == "race"}
+    for e in agregadas:
+        a = _elegida(por_dia[e["fecha"]], e["distancia_km"]) if e["fecha"] in por_dia else None
+        if a:
+            si.add(a["startTimeLocal"])
+    manual = config.get("marcas_carrera") or {}
+
+    def con_marca(lista):
+        return [{**a, "carrera": manual.get(inicio_de(a), a["startTimeLocal"] in si)} if a["startTimeLocal"] in corridas else a
+                for a in lista]
+    return con_marca(actividades), None if historial is None else con_marca(historial)
+
+
+def ritmos_de(det: dict) -> list:
+    """Ritmo de cada km de una corrida: el guardado o, si falta, el que sale de su serie [seg, metros, fc]."""
+    return det.get("ritmos_km") or ritmos_por_km([(m, s) for s, m, _ in det.get("serie") or []])
 
 
 def stats_carrera(activity: dict, details: dict, config: dict) -> dict:
@@ -103,7 +161,7 @@ def stats_carrera(activity: dict, details: dict, config: dict) -> dict:
            "desnivel_m": round(activity["elevationGain"]) if activity.get("elevationGain") is not None else None,
            "caminadora": activity["activityType"]["typeKey"] == "treadmill_running",
            "esfuerzo": esfuerzo_de(activity, details, config), "rpe": rpe_de(activity, details),
-           "km": det.get("ritmos_km") or None}
+           "km": ritmos_de(det) or None}
     return out
 
 
@@ -125,7 +183,7 @@ MARCAS = [("1k", "1 km", 1000), ("1mi", "1 milla", 1609), ("5k", "5K", 5000), ("
           ("21k", "Medio maratón", 21098), ("42k", "Maratón", 42195)]
 
 
-def mejores_marcas(historial: list, hoy=None, config=None) -> list:
+def mejores_marcas(historial: list, hoy=None) -> list:
     """Mejores marcas como las de Garmin, solo las que ya hizo: el menor `fastestSplit_<m>` de cada distancia
     y la corrida más larga. `nuevo` = el récord es de los últimos 30 días (si se da `hoy`)."""
     def marca(clave, nombre, a, tiempo, metros):
@@ -133,7 +191,7 @@ def mejores_marcas(historial: list, hoy=None, config=None) -> list:
         return {"clave": clave, "nombre": nombre, "tiempo_s": round(tiempo), "ritmo_s": round(tiempo / (metros / 1000)),
                 "fecha": fecha, "distancia_km": round(metros / 1000, 2),
                 "nuevo": bool(hoy and 0 <= (hoy - date.fromisoformat(fecha)).days <= 30),
-                "icono": "medalla" if config and es_carrera(a, config) else None}
+                "icono": "medalla" if carrera_de(a) else None}
     out = []
     for clave, nombre, metros in MARCAS:
         con = [a for a in historial if a.get(f"fastestSplit_{metros}")]

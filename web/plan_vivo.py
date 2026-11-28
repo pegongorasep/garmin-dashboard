@@ -154,11 +154,19 @@ def agregar_carrera(crudo: dict, fecha: str, distancia_km, nombre: str) -> dict:
     return _validado(nuevo)
 
 
+def soltar_meta(corrida: dict, meta: dict) -> None:
+    """La carrera de una meta que se suelta (plan nuevo o meta ya pasada) se guarda en `corrida.carreras` con su distancia: no se pierde."""
+    fecha, km = str(meta["fecha"]), meta.get("distancia_km")
+    corrida["carreras"] = [*(corrida.get("carreras") or []), {"fecha": fecha, "distancia_km": km} if km else fecha]
+
+
 def quitar_meta_en_plan(crudo: dict, plan: dict | None, cfg: dict, meta_id: str, hoy: date) -> tuple[dict, dict | None]:
     """(ajustes, plan nuevo o None). Una carrera de paso solo se quita de las metas. Solo las metas viejas con `en_plan` (carrera construida
     dentro de un plan v6 por la versión anterior) rehacen la cola del plan sin ella (misma duración)."""
     nuevo = quitar_meta(crudo, meta_id)
     meta = next((x for x in cfg["metas"] if x["id"] == meta_id), None)
+    if meta and meta["fecha"] < hoy.isoformat():   # una carrera que ya pasó sigue contando como carrera
+        soltar_meta(nuevo["corrida"], meta)
     if not meta or not meta.get("en_plan") or not plan or not motor_v6.es_v6(plan) or not (plan.get("meta") or {}).get("carrera"):
         return nuevo, None
     try:

@@ -52,6 +52,7 @@ def build_ui(config: dict, plan: dict, cats: list | None = None) -> dict:
         "coach": None,   # solo en la web: {nombre, volver} cuando un coach ve a su atleta (la web lo pone al servir; nunca en la caché)
         "grupos": int(config.get("grupos") or 0),   # solo en la web: en cuántos grupos está la persona (la pestaña Grupos la pone ui.vacios.grupos, que agrega la web)
         "editar_manual": {},   # solo en la web: {"m<id>": ruta} para editar cada actividad a mano (la pone calculo.calcular, fuera de la caché; solo si puede editar)
+        "carrera_url": None,   # solo en la web (calculo.calcular, fuera de la caché y solo si puede editar): POST de «Marcar / Quitar como carrera»
         "editar_urls": {str(k): str(v) for k, v in (config.get("editar_urls") or {}).items()},   # solo en la web: {"<n>/<id>": url} de las sesiones editables
         "menu": [{"texto": i["texto"], "url": i["url"]} for i in config.get("menu") or []],   # solo en la web: [{texto, url relativa}]
         "textos": {

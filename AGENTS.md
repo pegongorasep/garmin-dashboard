@@ -48,7 +48,7 @@ Imports: siempre de paquete (`from dashboard import metrics as m`, `from plan im
   - `metricas/recuperacion.py`: FC en reposo, HRV, sueño, semáforo, motivos, ayer duro.
   - `metricas/semana.py`: secuencia de semanas, asignar sesiones, tarjeta de hoy, plan vs real.
   - `metricas/corridas.py`: detalle, run/walk, ritmos, deriva, progreso, encadenadas.
-  - `metricas/carreras.py`: pruebas, carreras, mejores marcas.
+  - `metricas/carreras.py`: pruebas, carreras, mejores marcas. `marcar` decide una vez (al inicio de `_build`) qué corrida es carrera (evento de Garmin, día de una carrera agregada con distancia ±10 %, o `corrida.marcas_carrera` a mano); el resto lee `carrera` (`comun.carrera_de`). `es_carrera` (por nombre) queda solo para el tubo.
   - `metricas/inbody.py`: composición y hoja InBody.
 - `semanal.py`: cifras de la semana y del plan (cumplimiento, ritmo, volumen, rachas) para Hoy, Plan y Progreso.
 - `fechas.py`: `lunes(d)`, única definición del lunes de la semana (`monday` de `construir/comun.py` es alias).

@@ -1,6 +1,6 @@
 """Semanas del plan y de la vista: marcas, asignación, tarjetas de semana, resumen y retomar."""
 from dashboard import i18n, plan_i18n, semanal
-from dashboard.metricas import carga as mt_carga, carreras as mt_carreras, comun as mt_comun, semana as mt_semana
+from dashboard.metricas import carga as mt_carga, comun as mt_comun, semana as mt_semana
 from dashboard.i18n import tt
 from datetime import date, timedelta
 from dashboard.construir.actividades import actividades_del_dia, corrida_de_sesion, corrida_plana, historial_corridas, otras_del_dia
@@ -145,7 +145,7 @@ def dia_de_semana(d: date, hoy: date, runs: list, sesiones: list, data: dict, co
         a = max(del_dia, key=lambda a: a["duration"])
         e = next((e for e in sesiones if e["fecha"] == d.isoformat() and e["minutos"] == a["duration"] / 60), None)
         corrida = {"minutos": r1(a["duration"] / 60), "sesion_nombre": e["name"] if e else tt("motor.extra"),
-                   "estado": e["estado"] if e else "extra", "carrera": mt_carreras.es_carrera(a, config)}
+                   "estado": e["estado"] if e else "extra", "carrera": mt_comun.carrera_de(a)}
         corrida["icono"] = "medalla" if corrida["carrera"] else "correr"
     otras = otras_del_dia(d, data, config)
     return {"fecha": d.isoformat(), "dia_semana": i18n.csv("motor.dias_cortos")[d.weekday()],
@@ -295,7 +295,7 @@ def entrenos_semana(ini: date, data, config) -> list:
     for a in data["activities"]:
         c = mt_comun.classify(a, config)
         if c and ini <= mt_comun.day_of(a) < ini + timedelta(days=7):
-            k = ("carrera" if mt_carreras.es_carrera(a, config) else "run") if c == "run" else c
+            k = ("carrera" if mt_comun.carrera_de(a) else "run") if c == "run" else c
             cuenta[k] = cuenta.get(k, 0) + 1
     tipos = [("run", "correr", tt("motor.entreno.run")), ("carrera", "medalla", tt("motor.entreno.carrera"))] + \
         [(c["id"], c["icono"], c["nombre"]) for c in config["categorias"]]

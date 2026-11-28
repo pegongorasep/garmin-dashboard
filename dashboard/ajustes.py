@@ -4,6 +4,7 @@ USER_DIR: variable de entorno GARMIN_USER_DIR si existe; si no, la raíz del rep
 De ahí salen config.yaml y plan/, y ahí se escribe data/.
 """
 import os
+import re
 from datetime import date
 from pathlib import Path
 
@@ -133,6 +134,28 @@ def _metas(brutas: list) -> list:
     return sorted(out, key=lambda x: x["fecha"])
 
 
+def _carreras(brutas: list, metas: list) -> list:
+    """Carreras agregadas [{fecha, distancia_km}] de `corrida.carreras` (una fecha suelta, o `{fecha, distancia_km}`) y de las metas,
+    sin repetir. Sin distancia (o con una que no sirve) = cualquier corrida de ese día cuenta, la más larga."""
+    out = []
+    for x in brutas:
+        fecha, km = (x.get("fecha"), x.get("distancia_km")) if isinstance(x, dict) else (x, None)
+        try:
+            km = float(km) if km not in (None, "") else None
+        except (TypeError, ValueError):
+            km = None
+        out.append({"fecha": _fecha(fecha, "corrida.carreras"), "distancia_km": km if km and 0 < km <= 400 else None})
+    out += [{"fecha": m["fecha"], "distancia_km": m["distancia_km"]} for m in metas]
+    return sorted({(x["fecha"], x["distancia_km"]): x for x in out}.values(), key=lambda x: (x["fecha"], x["distancia_km"] or 0))
+
+
+def _marcas_carrera(brutas) -> dict:
+    """`corrida.marcas_carrera` {"AAAA-MM-DDTHH:MM": true|false}: lo marcado a mano gana a todo. Lo que no tenga esa forma se ignora."""
+    if not isinstance(brutas, dict):
+        return {}
+    return {str(k): v for k, v in brutas.items() if isinstance(v, bool) and re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d", str(k))}
+
+
 def _eventos(brutos: list) -> list:
     """Eventos [{id, tipo, desde, hasta, correr}]: viaje (con fechas; `correr` dice si podrás correr) y enfermedad o
     lesión (`hasta` vacío = sigue vigente)."""
@@ -229,6 +252,7 @@ def normalizar_config(crudo: dict) -> dict:
         raise ConfigError(f"perfil.sensor '{sensor}' no válido; usa: {', '.join(SENSORES)}")
     escalon = corrida.get("escalon") if corrida.get("escalon") in ESCALERA else None
     metas = _metas(corrida.get("metas") or [])
+    carreras = _carreras(corrida.get("carreras") or [], metas)
     eventos = _eventos(corrida.get("eventos") or [])
     caminatas = bool(corrida.get("caminatas", False)) if escalon is None else escalon != "continuo"
 
@@ -248,7 +272,8 @@ def normalizar_config(crudo: dict) -> dict:
         "timezone": tz, "edad": edad,
         "max_hr": max_hr, "max_hr_floor": perfil.get("fc_max_piso", max_hr),
         "fc_max_correa_desde": _fecha(desde, "perfil.fc_max_correa_desde") if desde else None,
-        "carreras": sorted({_fecha(f, "corrida.carreras") for f in corrida.get("carreras") or []} | {m["fecha"] for m in metas}),
+        "carreras": sorted({c["fecha"] for c in carreras}),   # solo fechas: lo lee el tubo (`es_carrera`)
+        "carreras_def": carreras, "marcas_carrera": _marcas_carrera(corrida.get("marcas_carrera")),
         "sensor": sensor, "escalon": escalon, "escalera": list(ESCALERA), "metas": metas, "eventos": eventos,
         "pausas": sorted({_fecha(p, "pausas") for p in cfg.get("pausas") or []}),   # solo la web (salen de `eventos` y de hoy)
         "plan_start": inicio, "semanas_repetidas": list(corrida.get("semanas_repetidas") or []),

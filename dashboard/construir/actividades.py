@@ -44,7 +44,7 @@ def datos_serie(a: dict, data: dict, config: dict) -> dict:
 def corrida_json(a: dict, plan_ses, data: dict, config: dict) -> dict:
     """Lo común de una corrida: minutos, km, caminadora, '¿lo hice bien?' y trote/caminata."""
     return {"minutos": r1(a["duration"] / 60), "km": r2((a.get("distance") or 0) / 1000),
-            "caminadora": a["activityType"]["typeKey"] == "treadmill_running", "carrera": mt_carreras.es_carrera(a, config),
+            "caminadora": a["activityType"]["typeKey"] == "treadmill_running", "carrera": mt_comun.carrera_de(a),
             **mt_semana.run_check(a, plan_ses, config, mt_zonas.zona_minutos(a, data["details"], mt_zonas.zonas_de(config)),
                           light_on(mt_comun.day_of(a), data, config)["color"] in ("amarillo", "rojo")), "trote": rw_json(mt_corridas.run_walk(a, data["details"])),
             **registro_esfuerzo(a, data["details"], config), **datos_serie(a, data, config)}
@@ -122,7 +122,7 @@ def detalle_actividad(a: dict, details: dict, config: dict) -> dict:
               "alto": r1(alto / total * 100)} if total > 0 else None)
     etiqueta = str(a.get("trainingEffectLabel") or "").lower()
     ae, an = a.get("aerobicTrainingEffect"), a.get("anaerobicTrainingEffect")
-    ritmos = det.get("ritmos_km") if corrida else None
+    ritmos = (mt_carreras.ritmos_de(det) if mt_comun.carrera_de(a) else det.get("ritmos_km")) if corrida else None
     # a mano: el ritmo (por km, o por 100 m en natación) sale de la distancia y el tiempo que la persona anotó, sea cual sea el tipo
     mano = bool(a.get("manual")) and km >= 0.05 and seg
     nado = mano and (a.get("activityType") or {}).get("typeKey") == "lap_swimming"
@@ -156,7 +156,7 @@ def actividades_del_dia(d: date, acts: list, config: dict, sesiones=None, detail
     out = []
     for a in sorted((x for x in acts if mt_comun.day_of(x) == d and mt_comun.classify(x, config)), key=lambda x: x["startTimeLocal"]):
         c = mt_comun.classify(a, config)
-        carrera = c == "run" and mt_carreras.es_carrera(a, config)
+        carrera = c == "run" and mt_comun.carrera_de(a)
         k = ("carrera" if carrera else "run") if c == "run" else c
         e = next((e for e in sesiones or [] if c == "run" and e["fecha"] == d.isoformat()
                   and e["minutos"] == a["duration"] / 60), None)
@@ -164,7 +164,7 @@ def actividades_del_dia(d: date, acts: list, config: dict, sesiones=None, detail
         a_mano = {"manual": True, "id": str(a["id"])} if a.get("manual") else {}   # las de a mano llevan la marca y su id (la liga de editar la pone la web)
         out.append({**a_mano, "cat": c, "nombre": nombres[k][0], "icono": nombres[k][1], "minutos": round(a["duration"] / 60),
                     "km": r2(km) if km >= 0.05 else None, "fc_prom": round(a["averageHR"]) if a.get("averageHR") else None,
-                    "carrera": carrera, "sesion": {"nombre": e["name"], "estado": e["estado"]} if e else None,
+                    "carrera": carrera, **({"ref": mt_carreras.ref_de(a)} if c == "run" else {}), "sesion": {"nombre": e["name"], "estado": e["estado"]} if e else None,
                     **registro_esfuerzo(a, details or {}, config),
                     "trote": _trote_corto(a, details or {}) if c == "run" else None,
                     "partes": [{"nombre": p["nombre"], "minutos": p["minutos"]} for p in a.get("partes") or []],
@@ -216,7 +216,7 @@ def build_carreras(hoy: date, data: dict, config: dict) -> list:
     Las de las actividades recientes traen todo; las más viejas, del historial, solo distancia, tiempo y ritmo."""
     recientes = {a["startTimeLocal"]: a for a in data["activities"] if mt_comun.classify(a, config) == "run"}
     todas = {**{h["startTimeLocal"]: h for h in historial_corridas(data, config)}, **recientes}
-    stats = [mt_carreras.stats_carrera(a, data["details"], config) for _, a in sorted(todas.items()) if mt_carreras.es_carrera(a, config)]
+    stats = [mt_carreras.stats_carrera(a, data["details"], config) for _, a in sorted(todas.items()) if mt_comun.carrera_de(a)]
     out = []
     for i, s in enumerate(stats):
         dias = (hoy - date.fromisoformat(s["fecha"])).days

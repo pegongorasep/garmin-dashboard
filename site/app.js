@@ -396,6 +396,22 @@ function diaCalendario(x, hoyIso, seleccionado, alTocar) {
   return DS.diaCal({ nombre: x.dia_semana, numero: parseFecha(x.fecha).getDate(), hoy: x.fecha === hoyIso, titulo: diaTexto(x), numeroEnMarca: marca.length > 0, hijos: [...marca, ...cfMarca], seleccionado, alTocar });
 }
 
+/** ⋯ al fondo del detalle de una corrida: «Marcar / Quitar como carrera». Solo si Python mandó `ref` (la corrida) y `ui.carrera_url` (puede editar);
+ *  de alto fijo: el botón flota sobre el ⋯. Al guardar se recarga para que todo (Progreso, calendario) se repinte con lo nuevo. */
+function menuCarrera(a) {
+  const url = ui().carrera_url, csrf = $("app").dataset.csrf;
+  if (!url || !csrf || !a.ref) return null;
+  const mandar = async () => {
+    try {
+      const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({ csrf, ref: a.ref, valor: a.carrera ? "no" : "si" }) });
+      if (r.ok) location.reload(); else boton.textContent = T("sitio.act.carrera_err");
+    } catch (e) { boton.textContent = T("sitio.act.carrera_err"); }
+  };
+  const boton = DS.boton(T(a.carrera ? "sitio.act.quitar_carrera" : "sitio.act.marcar_carrera"), { variante: "sec", chico: true, onclick: mandar });
+  return h("details", { class: "act-mas" }, h("summary", { "aria-label": T("sitio.act.mas") }, "⋯"), boton);
+}
+
 /** El detalle de una actividad (todo viene calculado de Python; lo que falta no se pinta). */
 function detalleActividad(dt, a) {
   const tile = (k, valor, unidad) => (valor == null ? null : DS.tile({ k: T(`sitio.act.${k}`), valor, unidad }));
@@ -412,7 +428,8 @@ function detalleActividad(dt, a) {
   return h("div", { class: "act-cuerpo" }, partes, DS.tiles({ etiqueta: a.nombre, clase: "act-tiles" }, ...tiles), pulso,
     dt.zonas ? h("div", {}, h("p", { class: "nota" }, T("sitio.act.zonas")), DS.barraZonas(dt.zonas, { compacta: true, sinMeta: true, leyenda: true })) : null, te,
     dt.ritmos_km ? h("p", { class: "nota" }, `${T("sitio.act.por_km")}: ${dt.ritmos_km.map(mmss).join(" · ")}`) : null,
-    dt.curva_fc ? h("div", {}, h("p", { class: "nota" }, T("sitio.act.curva_t")), DS.curvaFc(dt.curva_fc)) : null);
+    dt.curva_fc ? h("div", {}, h("p", { class: "nota" }, T("sitio.act.curva_t")), DS.curvaFc(dt.curva_fc)) : null,
+    a.cat === "run" ? menuCarrera(a) : null);
 }
 
 /** Una actividad del día: tipo, minutos, km y FC prom.; en corridas, la sesión del plan y si se hizo. Al tocarla se abre su detalle. */

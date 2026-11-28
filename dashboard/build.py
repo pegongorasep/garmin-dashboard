@@ -126,6 +126,9 @@ def _build(data: dict, plan: dict, config: dict, ahora: datetime) -> dict:
     config = {**config, "max_hr": reloj or config["max_hr"]}
     # La FC en reposo solo cuenta si esa noche hubo sueño registrado (señal, promedio 7 días, zonas y gráfica).
     data = {**data, "daily_summaries": m.rhr_con_sueno(data["daily_summaries"], data["sleep"])}
+    # Una sola vez se decide qué corrida es carrera (ignora la bandera por nombre del tubo): todo lo demás lo lee ya decidido.
+    actividades, historial = m.marcar(data["activities"], data.get("historial"), config)
+    data = {**data, "activities": actividades, "historial": historial}
     fc_max = m.max_hr_progress(data["activities"], config, data["details"])
     # Una sesión grabada en varias partes seguidas (fuerza + hiit) es UNA para todo lo que cuenta sesiones.
     data = {**data, "activities": m.unir_encadenadas(data["activities"], config)}
@@ -220,7 +223,7 @@ def _build(data: dict, plan: dict, config: dict, ahora: datetime) -> dict:
                  "estado_sesiones": [{**e, "minutos": r1(e["minutos"]),
                                          "corrida": corrida_de_sesion(e, semana_plan, data, config)} for e in estado]},
         "carreras": build_carreras(hoy, data, config),
-        "mejores_marcas": m.mejores_marcas(historial_corridas(data, config), hoy, config),
+        "mejores_marcas": m.mejores_marcas(historial_corridas(data, config), hoy),
         "progreso": {"fc_ref": m.fc_referencia(zonas),
                      "periodos": periodos_p,
                      "resumen": {str(k): m.progress_summary(filas, hoy, k, m.fc_referencia(zonas)) for k in (4, 8, 12)},

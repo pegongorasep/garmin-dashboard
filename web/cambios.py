@@ -326,6 +326,8 @@ def _resumen_ajustes(antes, despues) -> list[str]:
     for k in sorted(set(a) | set(b)):
         if a.get(k) != b.get(k):
             etiqueta = ETIQ_AJUSTE.get(k) or k.split(".")[-1].replace("_", " ")
+            if k.startswith("corrida.marcas_carrera."):   # una corrida marcada o quitada como carrera a mano
+                etiqueta = f"carrera del {etiqueta[:10]}"
             if isinstance(a.get(k), list) or isinstance(b.get(k), list):
                 out.append(f"{etiqueta}: {len(a.get(k) or [])} → {len(b.get(k) or [])}")
             else:

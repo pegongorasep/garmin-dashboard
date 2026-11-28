@@ -71,6 +71,7 @@ from dashboard.metricas.carreras import (  # noqa: F401
     _NOMBRE_CARRERA,
     _sin_acentos,
     es_carrera,
+    marcar,
     stats_carrera,
     comparar_carrera,
     MARCAS,
