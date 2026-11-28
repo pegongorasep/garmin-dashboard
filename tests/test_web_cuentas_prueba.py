@@ -149,3 +149,29 @@ def test_cada_historial_se_ve_en_su_data_json(web_ctx):
         assert suyo.get("/data.json").status_code == 200
     r = cl.post("/admin/prueba/crear", data={"csrf": csrf_de(cl.get("/admin").text), "nombre": "z", "datos": "1", "historial": "otro"})
     assert r.status_code == 422 and cuenta_de(web_ctx, "z@prueba.test") is None
+
+
+def test_una_cuenta_de_prueba_se_distingue(web_ctx):
+    _, cl = admin_listo(web_ctx)
+    r = cl.post("/admin/prueba/crear", data={"csrf": csrf_de(cl.get("/admin").text), "nombre": "ana"})
+    ruta = liga_en(r.text)
+    # con la sesión propia abierta, la liga avisa que se va a cerrar (y abrirla no la gasta)
+    aviso = cl.get(ruta).text
+    assert "pedro@example.com" in aviso and "ana@prueba.test" in aviso and "Cambiar de cuenta" in aviso
+    assert "Cuenta de prueba ·" not in cl.get("/").text
+    otro = web_ctx.cliente()
+    assert "Cambiar de cuenta" not in otro.get(ruta).text   # sin otra sesión (incógnito), como siempre
+    assert post(otro, ruta).status_code == 303
+    perfil = otro.get("/perfil").text
+    assert 'value="Ana"' in perfil and 'value="Prueba"' in perfil and "given-name" not in perfil
+    assert "Cuenta de prueba · ana@prueba.test" in perfil
+    assert post(otro, "/perfil", nombre="Ana", apellido="Prueba", acepto="on").status_code == 303
+    assert 'id="barra-prueba"' in otro.get("/").text
+
+
+def test_liga_de_la_misma_cuenta_no_avisa(web_ctx):
+    uid, cl = admin_listo(web_ctx)
+    with web_ctx.sesiones() as db:
+        token = auth.crear_liga(db, db.get(Usuario, uid))
+    assert "Cambiar de cuenta" not in cl.get(f"/entrar/liga/{token}").text
+    assert "given-name" in cl.get("/perfil").text

@@ -6,6 +6,7 @@ from dashboard import i18n
 
 from . import auth, oauth, onboarding
 from .deps import actual, formulario, get_db, poner_sesion, render
+from .modelos import Usuario
 from .privacidad import VERSION_AVISO
 
 router = APIRouter()
@@ -52,9 +53,13 @@ async def entrar_codigo(request: Request, db=Depends(get_db)):
     return resp
 
 @router.get("/entrar/liga/{token}")
-def liga_form(request: Request, token: str, db=Depends(get_db)):
+def liga_form(request: Request, token: str, usuario=Depends(actual), db=Depends(get_db)):
     # GET solo muestra el botón: los escáneres de correo abren las ligas y gastarían el token
-    return render(request, "liga.html", no_valida=auth.liga_vigente(db, token) is None)
+    vigente = auth.liga_vigente(db, token)
+    destino = db.get(Usuario, vigente.usuario_id) if vigente else None
+    # con otra cuenta abierta se avisa: entrar la cierra (en Android la app instalada comparte la sesión del navegador)
+    otra = {"actual": usuario.correo, "nuevo": destino.correo} if usuario and destino and usuario.id != destino.id else None
+    return render(request, "liga.html", no_valida=vigente is None, otra=otra)
 
 @router.post("/entrar/liga/{token}")
 async def liga(request: Request, token: str, db=Depends(get_db)):

@@ -24,8 +24,11 @@ def get_db(request: Request):
 
 
 def actual(request: Request, db=Depends(get_db)):
-    """El usuario de la sesión, o None."""
-    return auth.usuario_de_sesion(db, request.cookies.get(auth.COOKIE_SESION))
+    """El usuario de la sesión, o None. Si es una cuenta de prueba lo anota: las páginas muestran la franja."""
+    u = auth.usuario_de_sesion(db, request.cookies.get(auth.COOKIE_SESION))
+    if u is not None and auth.es_correo_prueba(u.correo):
+        request.state.cuenta_prueba = u.correo
+    return u
 
 
 def render(request: Request, nombre: str, status: int = 200, **ctx) -> Response:
@@ -35,7 +38,8 @@ def render(request: Request, nombre: str, status: int = 200, **ctx) -> Response:
     cookie = cookie or secrets.token_urlsafe(24)
     resp = request.app.state.plantillas.TemplateResponse(
         request, nombre, {"csrf": auth.campo_csrf(cfg.secret_key, cookie), "t": request.state.t,
-                          "idioma": request.state.idioma, "settings": cfg, **ctx}, status_code=status)
+                          "idioma": request.state.idioma, "settings": cfg,
+                          "cuenta_prueba": getattr(request.state, "cuenta_prueba", None), **ctx}, status_code=status)
     if nueva:
         resp.set_cookie(auth.COOKIE_CSRF, cookie, httponly=True, secure=cfg.cookie_segura, samesite="lax", path="/")
     return resp

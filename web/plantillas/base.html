@@ -17,6 +17,7 @@
 </head>
 <body class="pagina">
 {% if pref and atleta %}<div class="barra-coach" role="status"><span>{{ t("sitio.coach.barra", nombre=atleta.apodo or atleta.correo) }}</span><a href="/coach">{{ t("sitio.coach.volver") }}</a></div>{% endif %}
+{% if cuenta_prueba %}<div class="barra-coach" role="status"><span>{{ t("prueba.barra", correo=cuenta_prueba) }}</span><a href="/salir">{{ t("prueba.salir") }}</a></div>{% endif %}
 {% from "componentes.html" import pie %}
 <main class="caja {% block clase %}{% endblock %}">
 {% block contenido %}{% endblock %}

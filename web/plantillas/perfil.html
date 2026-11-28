@@ -10,8 +10,8 @@
 <form class="pila" method="post" enctype="multipart/form-data" action="/perfil">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <div class="acciones">{{ avatar(atleta, foto, "g") }}</div>
-  {{ campo(t("perfil.nombre"), "nombre", valor=v.nombre, requerido=True, extra={"maxlength": 60, "autocomplete": "given-name"}) }}
-  {{ campo(t("perfil.apellido"), "apellido", valor=v.apellido, requerido=True, extra={"maxlength": 60, "autocomplete": "family-name"}) }}
+  {{ campo(t("perfil.nombre"), "nombre", valor=v.nombre, requerido=True, extra={"maxlength": 60, "autocomplete": "off" if prueba else "given-name"}) }}
+  {{ campo(t("perfil.apellido"), "apellido", valor=v.apellido, requerido=True, extra={"maxlength": 60, "autocomplete": "off" if prueba else "family-name"}) }}
   <label class="campo">
     <span class="campo-t">{{ t("perfil.foto") }} <small>({{ t("comun.opcional") }})</small></span>
     <input type="file" name="foto" accept="image/jpeg,image/png,image/webp">

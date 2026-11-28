@@ -37,6 +37,12 @@ def negritas(texto) -> Markup:
     return Markup(re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", str(escape(texto))))
 
 
+def barra_prueba(correo: str, idioma: str) -> str:
+    """Franja fija de las cuentas de prueba, con su correo y «Salir»: para no confundirlas con la propia."""
+    return (f'<div id="barra-prueba"><div class="barra-coach" role="status"><span>{escape(i18n.t("prueba.barra", idioma, correo=correo))}</span>'
+            f'<a href="/salir">{escape(i18n.t("prueba.salir", idioma))}</a></div></div>')
+
+
 def pie_sitio(idioma: str, csrf: str = "", ruta: str = "/") -> str:
     """Pie y registro del service worker que la web agrega al sitio, en el idioma de quien lo ve."""
     opciones = "".join(
@@ -75,6 +81,8 @@ def inicio(request: Request, usuario=Depends(actual), db=Depends(get_db)):
     attrs = {"data-nombre": usuario.nombre or "", "data-avisos-ocultos": json.dumps(ocultos), "data-csrf": campo,
              "data-grupos": str(calculo.contar_grupos(db, usuario))}
     html = html.replace('<main id="app">', '<main id="app" ' + " ".join(f'{k}="{escape(v, quote=True)}"' for k, v in attrs.items()) + ">", 1)
+    if auth.es_correo_prueba(usuario.correo):
+        html = html.replace("<body>", "<body>" + barra_prueba(usuario.correo, request.state.idioma), 1)
     resp = HTMLResponse(html, headers={"Cache-Control": "no-store"})
     if nueva:
         resp.set_cookie(auth.COOKIE_CSRF, cookie, httponly=True, secure=request.app.state.settings.cookie_segura, samesite="lax", path="/")

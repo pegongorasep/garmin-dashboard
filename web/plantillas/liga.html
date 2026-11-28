@@ -8,9 +8,13 @@
 <div class="acciones">{{ boton(t("liga.otra"), href="/entrar") }}</div>
 {% else %}
 <h1 class="pag-t">{{ t("entrar.titulo") }}</h1>
+{% if otra %}{% call aviso("warn") %}{{ t("liga.otra_sesion", actual=otra.actual, nuevo=otra.nuevo) }}{% endcall %}{% endif %}
 <form class="pila" method="post">
   <input type="hidden" name="csrf" value="{{ csrf }}">
-  {{ boton(t("liga.entrar"), tipo="submit") }}
+  <div class="acciones">
+    {{ boton(t("liga.cambiar") if otra else t("liga.entrar"), tipo="submit") }}
+    {% if otra %}{{ boton(t("comun.cancelar"), "sec", href="/") }}{% endif %}
+  </div>
 </form>
 {% endif %}
 {% endblock %}

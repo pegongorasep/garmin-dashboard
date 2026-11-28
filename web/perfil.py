@@ -10,7 +10,7 @@ from fastapi.responses import RedirectResponse, Response
 from PIL import Image, ImageOps, UnidentifiedImageError
 from sqlalchemy.orm import Session
 
-from . import onboarding, permisos
+from . import auth, onboarding, permisos
 from .deps import actual, formulario, get_db, render
 from .modelos import Ajustes, Consentimiento, FotoPerfil, ahora
 from .privacidad import VERSION_AVISO
@@ -80,8 +80,12 @@ router = APIRouter()
 
 
 def pantalla(request, usuario, db, status=200, error=None, valores=None):
-    return render(request, "perfil.html", status=status, atleta=usuario, pref="", error=error,
-                  v=valores or {"nombre": usuario.nombre or "", "apellido": usuario.apellido or ""},
+    prueba = auth.es_correo_prueba(usuario.correo)
+    if valores is None:
+        valores = {"nombre": usuario.nombre or "", "apellido": usuario.apellido or ""}
+        if prueba and not usuario.nombre:   # llega lleno: así el navegador no mete el nombre de quien la está probando
+            valores = {"nombre": usuario.correo.partition("@")[0].capitalize(), "apellido": request.state.t("perfil.apellido_prueba")}
+    return render(request, "perfil.html", status=status, atleta=usuario, pref="", error=error, v=valores, prueba=prueba,
                   foto=tiene_foto(db, usuario.id), primera_vez=not onboarding.completo(db, usuario),
                   falta_aviso=not onboarding.tiene_aviso(db, usuario), version=VERSION_AVISO)
 
