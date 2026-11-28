@@ -385,6 +385,8 @@ function pintarPersona(p) {
       pr && pr.racha !== null ? h("p", { class: "pers-dato" }, pr.racha > 0 ? `🔥 ${T("sitio.gr.racha", { n: pr.racha })}` : T("sitio.gr.p.sin_racha")) : null,
       pr && pr.carreras ? (pr.carreras.length ? h("ul", { class: "pers-lista" }, pr.carreras.map((c) => h("li", {}, `🏁 ${c.distancia_km ? T("sitio.gr.p.carrera", { km: fmt(c.distancia_km, 1), fecha: fechaCorta(c.fecha) }) : T("sitio.gr.p.carrera_sola", { fecha: fechaCorta(c.fecha) })}`)))
         : h("p", { class: "pers-dato" }, T("sitio.gr.p.sin_carreras"))) : null));
+    const lg = textoLogros(p.logros);   // solo lo que comparte (Python manda las claves permitidas)
+    if (lg) partes.push(sec(T("sitio.lg.titulo"), h("p", { class: "pers-dato" }, lg)));
     // Actividades recientes
     if (p.actividades) {
       const lista = h("div", { class: "pers-acts" }), aviso = h("div", { "aria-live": "polite" });

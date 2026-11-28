@@ -119,3 +119,25 @@ def test_sin_la_clave_nueva_sale_la_tarjeta_de_antes(vacios):
     r = _pintado(vacios)
     assert r["o"]["titulo"] == "sitio.cp.titulo"
     assert r["x"] == {"icono": None, "titulo": "sitio.cp.vacio_t", "texto": "sitio.cp.vacio_x"}
+
+
+def _logros(ui):
+    """Lo que arma tarjetaLogros() (node, con stubs) con ese ui.logros; el texto de cada logro sale de T."""
+    src = (SITE / "vista_progreso.js").read_text(encoding="utf-8")
+    fuente = src[src.index("function textoLogros("):src.index("// --- Composición corporal")]
+    js = """
+const T=(k,v)=>k+JSON.stringify(v||{}); const ui=()=>(%s); const h=(t,a,x)=>x; const DS={tarjeta:(o,x)=>({o,x})};
+%s
+console.log(JSON.stringify(tarjetaLogros({})));
+""" % (json.dumps(ui), fuente)
+    return json.loads(subprocess.run(["node", "-e", js], capture_output=True, text=True, check=True).stdout)
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="sin node")
+def test_tarjeta_tus_logros():
+    assert _logros({}) is None   # sin la clave (datos viejos o build local): no sale
+    t = _logros({"logros": {"semanas": 12, "planes": 1, "carreras": 3}})
+    assert t["o"]["titulo"] == "sitio.lg.titulo{}"
+    assert t["x"] == 'sitio.lg.semanas_n{"n":12} · sitio.lg.carreras_n{"n":3} · sitio.lg.planes_uno{"n":1}'
+    assert _logros({"logros": {"semanas": 0, "planes": 0, "carreras": 0}})["x"] == "sitio.lg.vacio{}"   # sin logros: el texto de ánimo
+    assert _logros({"logros": {"semanas": 1, "planes": None, "carreras": None}})["x"] == 'sitio.lg.semanas_uno{"n":1}'

@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from . import auth, grupos
 from .deps import actual, formulario, get_db, render
-from .modelos import (ActividadManual, FotoPerfil, Ajustes, CacheData, Cambio, ClienteOAuth, CodigoOAuth, Coach, Consentimiento, DatoGarmin, InBody,
+from .modelos import (ActividadManual, FotoPerfil, Logro, Ajustes, CacheData, Cambio, ClienteOAuth, CodigoOAuth, Coach, Consentimiento, DatoGarmin, InBody,
                       CodigoLogin, Invitacion, LigaLogin, Plan, Sesion, CuentaBorrada, Subida, TokenOAuth, Usuario, AvisoOculto, Sincronizacion)
 
 PALABRA = "BORRAR"
@@ -46,6 +46,8 @@ def datos_de(db: Session, u: Usuario) -> dict[str, object]:
         "historial_cambios.json": [{"fecha": _fecha(c.fecha), "via": c.via, "hecho_por_ti": c.autor_id == u.id,
                                     "descripcion": c.descripcion, "antes": c.antes, "despues": c.despues}
                                    for c in db.scalars(select(Cambio).where(Cambio.atleta_id == u.id).order_by(Cambio.id))],
+        "logros.json": [{"tipo": g.tipo, "clave": g.clave, "fecha": g.fecha.isoformat(), "detalle": g.detalle}
+                        for g in db.scalars(select(Logro).where(Logro.usuario_id == u.id).order_by(Logro.tipo, Logro.clave))],
         "consentimientos.json": [{"version_aviso": c.version_aviso, "fecha": _fecha(c.fecha)} for c in
                                  db.scalars(select(Consentimiento).where(Consentimiento.usuario_id == u.id))],
         "accesos_coach.json": {"coaches_con_acceso_a_tus_datos": [{"desde": _fecha(c.creado)} for c in coaches],
@@ -78,7 +80,7 @@ def borrar_cuenta(db: Session, u: Usuario) -> None:
     grupos.quitar_de_todos(db, uid)
     db.execute(sa.delete(Invitacion).where(Invitacion.creada_por == uid))
     for modelo in (CacheData, LigaLogin, CodigoLogin, Sesion, Consentimiento, DatoGarmin, FotoPerfil, Subida, Ajustes, Plan, InBody, ActividadManual,
-                   AvisoOculto, Sincronizacion):
+                   AvisoOculto, Sincronizacion, Logro):
         db.execute(sa.delete(modelo).where(modelo.usuario_id == uid))
     db.delete(u)
     db.add(CuentaBorrada())

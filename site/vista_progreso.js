@@ -88,6 +88,7 @@ function renderProgreso(d) {
       tarjetaCorridasProgreso(d),
       tarjetaIntensidadSemanas(d),
       tarjetaMarcasYCarreras(d),
+      tarjetaLogros(d),
       d.detalles && d.detalles.carga ? tarjetaCarga(d.detalles) : null]).filter(Boolean)),
     h("div", { class: "sub", id: "prog-cuerpo", hidden: subProgreso !== "cuerpo" },
       ...[cabCuerpo(), tarjetaRecuperacion(d), tarjetaComposicion(d.composicion)].filter(Boolean)));
@@ -304,6 +305,19 @@ function tarjetaMarcasYCarreras(d) {
   const lista = r.querySelector(".carreras");
   if (lista) { lista.id = "prog-carreras"; lista.before(h("h3", { class: "sub-carreras" }, T("sitio.mr.carreras"))); }
   return DS.tarjeta({ titulo: T("sitio.mr.titulo"), clase: "ancha" }, r);
+}
+
+/** «12 semanas completas · 3 carreras · 1 plan»: solo lo que sea ≥ 1 (las claves nulas o ausentes no cuentan). Sin nada, null. */
+function textoLogros(l) {
+  const partes = ["semanas", "carreras", "planes"].filter((k) => (l || {})[k] > 0).map((k) => T(`sitio.lg.${k}_${l[k] === 1 ? "uno" : "n"}`, { n: l[k] }));
+  return partes.length ? partes.join(" · ") : null;
+}
+
+/** «Tus logros» (ui.logros: {semanas, planes, carreras}, lo cuenta Python). Altura fija: dos líneas, haya logros o no. Sin la clave, no sale. */
+function tarjetaLogros(d) {
+  const l = ui().logros;
+  if (!l) return null;
+  return DS.tarjeta({ titulo: T("sitio.lg.titulo"), clase: "ancha" }, h("p", { class: "logros" }, textoLogros(l) || T("sitio.lg.vacio")));
 }
 
 // --- Composición corporal estilo InBody ---

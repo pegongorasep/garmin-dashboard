@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 
 from dashboard import semanal
 
-from . import calculo, feed, grupos, permisos, semana_plan
+from . import calculo, feed, grupos, logros, permisos, semana_plan
 from .deps import actual, get_db, settings as get_settings
 from .modelos import Grupo, MiembroGrupo, Plan, Usuario
 
@@ -73,7 +73,7 @@ def perfil(db: Session, viewer: Usuario, dueno_id: int, secret: str) -> dict | N
            "nivel": _nivel(db, dueno.id), "grupos": _en_comun(db, viewer, dueno),
            "comparte": {"plan": ver_plan, "actividades": ver_act},
            "interruptores": {"plan": bool(dueno.compartir_plan), "actividades": bool(dueno.compartir_actividades)},
-           "semana": None, "plan": None, "progreso": None, "actividades": None}
+           "semana": None, "plan": None, "progreso": None, "logros": None, "actividades": None}
     data = None if pausa else _datos(db, dueno)
     if data and (data.get("plan") or {}).get("nivel") in NIVELES:
         out["nivel"] = data["plan"]["nivel"]   # misma fuente que el sitio; sin data.json (pausa) queda el de la base
@@ -99,6 +99,8 @@ def perfil(db: Session, viewer: Usuario, dueno_id: int, secret: str) -> dict | N
             prog["carreras"] = [{"fecha": e["desde"][:10], "distancia_km": e.get("distancia_km")}
                                 for e in (data.get("plan") or {}).get("eventos") or [] if e["tipo"] == "carrera" and e["desde"][:10] >= hoy][:MAX_CARRERAS]
         out["progreso"] = prog
+        if ver_plan or ver_act:   # semanas y planes siguen «compartir plan»; carreras, «compartir actividades»
+            out["logros"] = {k: v for k, v in logros.resumen(db, dueno.id, data, ver_plan, ver_act).items() if v is not None}
     if ver_act:
         f = feed.feed(db, viewer, secret, None, persona=dueno.id, por_pagina=ACTIVIDADES_PERFIL)
         out["actividades"] = {"items": f["items"], "siguiente": f["siguiente"]}

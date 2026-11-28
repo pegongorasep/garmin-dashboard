@@ -136,7 +136,7 @@ def test_perfil_sin_campos_prohibidos(web_ctx, monkeypatch):
                           "correo", "a@x.com", "peso", "80.1", "hrv", "rhr", "composicion", "inbody", "fecha_nacimiento", "latitud", "gps"):
             assert prohibido.lower() not in crudo.lower(), prohibido
         assert set(json.loads(crudo)) <= {"usuario_id", "nombre", "mia", "pausa", "foto", "nivel", "grupos", "comparte", "interruptores", "semana",
-                                          "plan", "progreso", "actividades", "emojis", "yo"}
+                                          "plan", "progreso", "logros", "actividades", "emojis", "yo"}
 
 
 # ---- S6: tarjetas del grupo con semana vs plan y mini calendario ----

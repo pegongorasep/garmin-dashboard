@@ -80,6 +80,20 @@ class AvisoOculto(Base):
     creado: Mapped[datetime] = mapped_column(default=ahora)
 
 
+class Logro(Base):
+    """Un logro que la persona ya tiene: `semana` (clave = lunes AAAA-MM-DD) o `plan` (clave = inicio del plan). Una fila por usuario+tipo+clave.
+    Las carreras no se guardan: se cuentan en vivo de `data.json`. Ver `logros.py`."""
+    __tablename__ = "logros"
+    __table_args__ = (sa.UniqueConstraint("usuario_id", "tipo", "clave", name="uq_logros_usuario_tipo_clave"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    usuario_id: Mapped[int] = mapped_column(sa.ForeignKey("usuarios.id"), index=True)
+    tipo: Mapped[str] = mapped_column(sa.String(20))
+    clave: Mapped[str] = mapped_column(sa.String(40))
+    fecha: Mapped[date] = mapped_column(sa.Date)
+    detalle: Mapped[dict] = mapped_column(sa.JSON, default=dict)
+    creado: Mapped[datetime] = mapped_column(default=ahora)
+
+
 class ReaccionActividad(Base):
     """Social S3: emoji de una persona (`de_id`) a una actividad de otra (`dueno_id`). `clave` es opaca (HMAC con la SECRET_KEY),
     nunca un ID de Garmin. Si la actividad cambia (sesión encadenada que crece), su clave cambia y las reacciones no la siguen."""

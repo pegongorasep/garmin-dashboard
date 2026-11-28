@@ -16,7 +16,7 @@ from dashboard import i18n
 from dashboard import validar
 from dashboard.ajustes import normalizar_config
 
-from . import cambios, datos, manual, plan_vivo, primer_inicio, tubo
+from . import cambios, datos, logros, manual, plan_vivo, primer_inicio, tubo
 from .modelos import ActividadManual, Ajustes, CacheData, DatoGarmin, InBody, MiembroGrupo, Plan, Usuario, ahora
 
 log = logging.getLogger("web.calculo")
@@ -190,10 +190,13 @@ def contar_grupos(db: Session, usuario: Usuario, pref: str = "") -> int:
 
 
 def calcular(db: Session, usuario: Usuario, ahora_utc: datetime | None = None, pref: str = "", idioma: str | None = None,
-             sync: dict | None = None, editable: bool = True) -> dict:
+             sync: dict | None = None, editable: bool = True, registrar: bool = False) -> dict:
     """data.json de la persona (con el aviso de repo atrasado, que no se guarda en la caché porque depende de la hora).
+    `registrar`: solo cuando la propia persona lo pide, anota sus logros nuevos (`logros.py`); `ui.logros` (contadores) va siempre.
     Truena con SinConfig o DataInvalido."""
     base = _calcular_cacheado(db, usuario, ahora_utc, idioma)
+    if registrar:
+        logros.registrar(db, usuario.id, base)
     ahora_naive = ahora_utc or ahora()
     # `grupos` también va fuera de la caché: la huella no cuenta las membresías. Al coach que ve a su atleta no se le muestra.
     n_grupos = contar_grupos(db, usuario, pref)
@@ -210,6 +213,7 @@ def calcular(db: Session, usuario: Usuario, ahora_utc: datetime | None = None, p
         fecha = ahora_naive.replace(tzinfo=ZoneInfo("UTC")).astimezone(ZoneInfo(cfg["timezone"])).date().isoformat()
         recordatorio = {"fecha": fecha, "url": f"{pref}/actividad/nueva?tipo=correr&fecha={fecha}"}
     salida["ui"]["recordatorio_corrida"] = recordatorio
+    salida["ui"]["logros"] = logros.resumen(db, usuario.id, base)   # fuera de la caché: los contadores no quedan viejos
     salida["ui"].update(_ui_saltos(db, usuario, salida["ui"], ahora_naive, idioma, editable))
     # También fuera de la caché: se van al marcarlos vistos. El coach no los ve: son del atleta y siguen pendientes.
     avisos = [] if pref else cambios.avisos_de(db, usuario.id)

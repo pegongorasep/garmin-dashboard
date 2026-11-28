@@ -208,6 +208,7 @@ def test_regla_de_oro_por_el_tubo(ctx):
     web["ui"].pop("primer_inicio")   # solo la web (E3); se prueba en test_web_primer_inicio
     web["ui"].pop("vacios", None)   # solo la web (Animaciones A1)
     web["ui"].pop("recordatorio_corrida")
+    web["ui"].pop("logros")   # solo la web, fuera de la caché (Celebraciones C4)
     web["ui"].update(propuesta_url=None, plan_nuevo_url=None, retomar_url=None, retomar_opciones=[], carrera_url=None)   # solo la web, fuera de la caché (P3)
     assert json.dumps(web, sort_keys=True) == json.dumps(esp, sort_keys=True)
     assert validar.problemas(web) == []
