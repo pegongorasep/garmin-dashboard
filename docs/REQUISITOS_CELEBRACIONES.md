@@ -1,6 +1,6 @@
 # Requisitos: celebraciones de logros
 
-Fecha: 2026-11-28. Estado: **requisitos escritos; plan aprobado en `PLAN_CELEBRACIONES.md`, en construcción.**
+Fecha: 2026-11-28. Estado: **requisitos escritos; plan aprobado en `PLAN_CELEBRACIONES.md`; construido (C1 a C6), pendiente de publicar C3 a C6.**
 
 Marcas:
 - **[P]** lo decidió Pedro.

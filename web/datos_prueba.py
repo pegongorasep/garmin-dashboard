@@ -183,10 +183,15 @@ def nuevo_inbody(db: Session, u: Usuario, hoy: date, tipo: str) -> str:
     return "lista"
 
 
-def _poner_plan(db: Session, u: Usuario, historial: str, hoy: date) -> None:
+def _poner_plan(db: Session, u: Usuario, historial: str, hoy: date, terminado: bool = False) -> None:
+    """Plan nuevo para la cuenta: con `SEMANAS_DE_PLAN` semanas ya pasadas o, con `terminado`, con hoy en su última semana."""
     persona = simulador.persona_por_id(HISTORIALES[historial])
+    entrada = simulador.entrada_v6(persona)
     inicio = lunes(hoy) - timedelta(weeks=SEMANAS_DE_PLAN)
-    plan = motor_v6.generar_v6({**simulador.entrada_v6(persona), "inicio": inicio.isoformat()})
+    plan = motor_v6.generar_v6({**entrada, "inicio": inicio.isoformat()})
+    if terminado:
+        inicio = lunes(hoy) - timedelta(weeks=len(plan["weeks"]) - 1)
+        plan = motor_v6.generar_v6({**entrada, "inicio": inicio.isoformat()})
     carrera = plan["meta"].get("carrera")
     fecha = (inicio + timedelta(weeks=carrera["semanas"], days=-1)).isoformat() if carrera else ""
     crudo = plan_nuevo.crudo_nuevo(None, plan, {"edad": str(persona["edad"]), "zona": "America/Merida", "fecha": fecha}, u.sensor)
@@ -324,3 +329,61 @@ def completa_semana(db: Session, u: Usuario, hoy: date, pasada: bool = False) ->
     db.execute(sa.delete(CacheData).where(CacheData.usuario_id == u.id))
     db.commit()
     return ("lista" if all(e["estado"] == "hecha" for e in estado) else "incompleta"), len(nuevas)
+
+
+def _guardar_corrida(db: Session, u: Usuario, *nuevas: dict) -> None:
+    datos.guardar_paquete(db, u.id, {"archivos": {"activities": list(nuevas)}})
+    db.execute(sa.delete(CacheData).where(CacheData.usuario_id == u.id))
+    db.commit()
+
+
+def _corrida_suelta(dia: date, hora: int, **campos) -> dict:
+    """Una corrida de 5 km en 30 min, con los campos que se pidan encima (`fastestSplit_1000`, `eventType`...)."""
+    a = _actividad(secrets.token_hex(8), f"{dia.isoformat()} {hora:02d}:00:00", "running", 1800, random.Random())
+    return {**a, "distance": 5000, **campos}
+
+
+def _corridas_de(db: Session, u: Usuario) -> list:
+    todo = datos.leer_archivos(db, u.id)
+    config = config_por_defecto()
+    return [a for a in [*todo["activities"], *(todo["historial"] or [])] if mt_comun.classify(a, config) == "run"]
+
+
+def nuevo_record(db: Session, u: Usuario, hoy: date) -> str:
+    """Una corrida de hoy con el km más rápido de la cuenta (12 s menos que el mejor). Sin tiempo anterior, antes agrega una corrida
+    vieja que lo da (el primer tiempo de una distancia no es récord). Devuelve "lista" o "sin_corridas". Hace commit."""
+    corridas = _corridas_de(db, u)
+    if not corridas:
+        return "sin_corridas"
+    previos = [a["fastestSplit_1000"] for a in corridas if a.get("fastestSplit_1000")]
+    nuevas = [] if previos else [_corrida_suelta(hoy - timedelta(days=40), 7, fastestSplit_1000=330)]
+    mejor = min(previos or [330])
+    hora = min(6 + 2 * sum(1 for a in corridas if a["startTimeLocal"][:10] == hoy.isoformat()), 23)
+    _guardar_corrida(db, u, *nuevas, _corrida_suelta(hoy, hora, fastestSplit_1000=mejor - 12))
+    return "lista"
+
+
+def nueva_carrera(db: Session, u: Usuario, hoy: date) -> str:
+    """Una corrida de hoy que Garmin marca como carrera (5 km). Devuelve "lista" o "sin_corridas". Hace commit."""
+    corridas = _corridas_de(db, u)
+    if not corridas:
+        return "sin_corridas"
+    hora = min(6 + 2 * sum(1 for a in corridas if a["startTimeLocal"][:10] == hoy.isoformat()), 23)
+    _guardar_corrida(db, u, _corrida_suelta(hoy, hora, eventType={"typeKey": "race"}))
+    return "lista"
+
+
+def termina_plan(db: Session, u: Usuario, hoy: date) -> tuple[str, int]:
+    """Cambia el plan por uno cuya última semana es esta, con todo hecho (corridas de las semanas pasadas y de esta hasta hoy).
+    Devuelve (resultado, corridas de la semana actual): "lista", "sin_plan" o "incompleta". Hace commit."""
+    if _plan_de_la_cuenta(db, u, hoy) is None:
+        return "sin_plan", 0
+    _poner_plan(db, u, "constante", hoy, terminado=True)
+    _borrar_actividades(db, u.id, de_correr=True)
+    db.execute(sa.delete(DatoGarmin).where(DatoGarmin.usuario_id == u.id, DatoGarmin.tipo == "historial"))
+    acts, detalles = corridas(db, u, "constante", hoy)
+    datos.guardar_paquete(db, u.id, {"archivos": {"activities": acts, "activity_details": detalles}})
+    db.execute(sa.delete(CacheData).where(CacheData.usuario_id == u.id))
+    db.commit()
+    resultado, n = completa_semana(db, u, hoy)
+    return ("incompleta" if resultado == "incompleta" else "lista"), n

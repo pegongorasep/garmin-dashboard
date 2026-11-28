@@ -84,6 +84,20 @@ def test_la_semana_en_curso_se_quita_si_deja_de_estar_completa_y_las_pasadas_no(
         assert [c for _, c, _ in filas(web_ctx, uid, "semana")] == [sem(-1, 3)["inicio"]]
 
 
+def test_registrar_sin_cambios_no_escribe_nada(web_ctx):
+    uid, _ = listo(web_ctx, "a@x.com")
+    d = datos(sem(-1, 3), sem(0, 3))
+    sentencias = []
+    with web_ctx.sesiones() as db:
+        logros.registrar(db, uid, d)
+        sa.event.listen(db.get_bind(), "before_cursor_execute", lambda c, cur, st, *a: sentencias.append(st.split(None, 1)[0].upper()))
+        logros.registrar(db, uid, d)
+        logros.registrar(db, uid, datos(sem(-1, 3), sem(0, 3), plan="2026-10-26"))
+        assert not {"INSERT", "DELETE", "UPDATE", "COMMIT"} & set(sentencias) and "SELECT" in sentencias
+        logros.registrar(db, uid, datos(sem(-1, 3), sem(0, 1)))   # ahora sí hay algo que quitar
+        assert "DELETE" in sentencias
+
+
 def test_dos_registros_a_la_vez_no_chocan_y_un_fallo_no_truena(web_ctx):
     uid, _ = listo(web_ctx, "a@x.com")
     d = datos(sem(-1, 3))

@@ -1,6 +1,6 @@
 # Plan: celebraciones de logros (2026-11-28)
 
-**Estado: aprobado por Pedro el 2026-11-28; en construcción.**
+**Estado: C1 a C6 construidas (commits locales, 2026-11-28); pendiente de publicar C3 a C6 (Opus revisa, publica y mueve `stable` solo si cambia un archivo suyo).**
 
 Requisitos: `REQUISITOS_CELEBRACIONES.md` (manda en el qué; lo [S] se da por bueno al aprobar este plan).
 Referencia visual: `docs/prototipos/celebraciones.html` (dibujos, tiempos y curvas; los colores y textos, de los tokens y de i18n).

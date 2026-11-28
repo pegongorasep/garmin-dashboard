@@ -90,6 +90,7 @@ from dashboard.construir.actividades import (  # noqa: F401
     session_names,
     build_runs,
     historial_corridas,
+    corridas_todas,
     build_carreras,
 )
 from dashboard.construir.progreso import (  # noqa: F401
@@ -199,6 +200,7 @@ def _build(data: dict, plan: dict, config: dict, ahora: datetime) -> dict:
     # Sin Garmin conectado no hay reloj donde configurar la FC máx: el aviso no aplica.
     aviso_fc = m.max_hr_above_watch(fc_max["estimacion"], reloj, fc_max.get("pulso_pico") or "banda", fc_max.get("pico")) \
         if config.get("garmin_conectado", True) else None
+    carreras_json = build_carreras(hoy, data, config)
     return {
         "generado": ahora.isoformat(timespec="minutes"),
         "datos_al": datos_al,
@@ -213,7 +215,8 @@ def _build(data: dict, plan: dict, config: dict, ahora: datetime) -> dict:
         "semanas_hoy": semanas_hoy, "semana_hoy_idx": semana_hoy_idx,
         **({"semana_libre": build_semana_libre(hoy, data, config)} if config.get("sin_plan") else {}),
         "racha": racha_json,
-        "celebraciones": celebraciones(hoy, semanas_hoy, data.get("inbody") if config.get("inbody", True) else None),
+        "celebraciones": celebraciones(hoy, semanas_hoy, data.get("inbody") if config.get("inbody", True) else None,
+                                       list(corridas_todas(data, config).values()), carreras_json, plan["start"]),
         "plan": {"inicio": plan["start"], "semana_actual": n, "semanas_repetidas": repetidas,
                  "nivel": (plan.get("meta") or {}).get("nivel"), "largo": len(plan["weeks"]),
                  "bloques": sorted({w["block"] for w in plan["weeks"] if w.get("block") is not None}),
@@ -222,7 +225,7 @@ def _build(data: dict, plan: dict, config: dict, ahora: datetime) -> dict:
                  "semanas": semanas_plan(plan, zonas_plan, hoy, semanas_hoy, config, semanal.ritmo_facil(filas, hoy)),
                  "estado_sesiones": [{**e, "minutos": r1(e["minutos"]),
                                          "corrida": corrida_de_sesion(e, semana_plan, data, config)} for e in estado]},
-        "carreras": build_carreras(hoy, data, config),
+        "carreras": carreras_json,
         "mejores_marcas": m.mejores_marcas(historial_corridas(data, config), hoy),
         "progreso": {"fc_ref": m.fc_referencia(zonas),
                      "periodos": periodos_p,

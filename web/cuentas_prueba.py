@@ -1,5 +1,5 @@
 """Cuentas de prueba (`algo@prueba.test`) desde /admin: crear, entrar con una liga, llenar con datos inventados,
-reiniciar, «llega una corrida», completar la semana (actual o pasada) y borrar. Solo el admin, y solo sobre cuentas `.test`: ninguna de estas rutas toca la cuenta
+reiniciar, «llega una corrida», completar la semana (actual o pasada), disparar un récord, una carrera o el fin del plan, y borrar. Solo el admin, y solo sobre cuentas `.test`: ninguna de estas rutas toca la cuenta
 de una persona real (a lo demás, 404). Lo inventado lo arma `datos_prueba`."""
 import re
 
@@ -133,6 +133,33 @@ async def inbody(request: Request, usuario=Depends(actual), db: Session = Depend
     if resultado == "lista":
         return admin.pagina(request, db, quien, prueba_mensaje=t("admin.prueba_inbody_lista", correo=u.correo))
     return admin.pagina(request, db, quien, prueba_error=t(f"admin.prueba_inbody_{resultado}", correo=u.correo))
+
+
+async def _logro(request, usuario, db, settings, nombre: str, hacer):
+    """Dispara un logro: `hacer(db, u, hoy)` devuelve "lista" o el motivo del error (clave `admin.prueba_<nombre>_<motivo>`)."""
+    form = await formulario(request)
+    quien = admin.admin_de(usuario, settings)
+    u = de_prueba(db, form.get("id"), settings)
+    resultado = hacer(db, u, _hoy(request, db, u))
+    t = request.state.t
+    if resultado == "lista":
+        return admin.pagina(request, db, quien, prueba_mensaje=t(f"admin.prueba_{nombre}_lista", correo=u.correo))
+    return admin.pagina(request, db, quien, prueba_error=t(f"admin.prueba_{nombre}_{resultado}", correo=u.correo))
+
+
+@router.post("/admin/prueba/record")
+async def record(request: Request, usuario=Depends(actual), db: Session = Depends(get_db), settings=Depends(get_settings)):
+    return await _logro(request, usuario, db, settings, "record", datos_prueba.nuevo_record)
+
+
+@router.post("/admin/prueba/carrera")
+async def carrera(request: Request, usuario=Depends(actual), db: Session = Depends(get_db), settings=Depends(get_settings)):
+    return await _logro(request, usuario, db, settings, "carrera", datos_prueba.nueva_carrera)
+
+
+@router.post("/admin/prueba/termina_plan")
+async def termina_plan(request: Request, usuario=Depends(actual), db: Session = Depends(get_db), settings=Depends(get_settings)):
+    return await _logro(request, usuario, db, settings, "plan", lambda *a: datos_prueba.termina_plan(*a)[0])
 
 
 @router.post("/admin/prueba/borrar")

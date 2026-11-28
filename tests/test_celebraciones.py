@@ -1,6 +1,6 @@
 """Celebraciones C2 (Python): qué sesiones y semanas están a la vista, con sus ids y su orden."""
 import json
-from datetime import date
+from datetime import date, timedelta
 
 from dashboard import validar
 from dashboard.celebraciones import celebraciones
@@ -164,3 +164,88 @@ def test_cuerpo_en_el_data_json_y_con_inbody_apagado_o_viejo(tmp_path):
     texto = json.dumps(cuerpo(BASE, med("2026-11-01", 19.0, 35.0)))
     assert "nota" not in texto and "peso" not in texto   # solo lo que ya se publica
     assert celebraciones(HOY, [])["cuerpo"] is None      # sin el dato (datos viejos o InBody apagado)
+
+
+# --- récord, carrera y plan terminado (C6) ---
+
+def corrida(dia, s1k=None, **extra):
+    return {"startTimeLocal": f"{dia} 07:00:00", **({"fastestSplit_1000": s1k} if s1k else {}), **extra}
+
+
+def todo(corridas=(), carreras=(), semanas=(), inicio=None, dia=HOY):
+    return celebraciones(dia, list(semanas), None, list(corridas), list(carreras), inicio)["hoy"]
+
+
+def test_record_solo_con_un_tiempo_previo_y_dentro_de_la_ventana():
+    antes = corrida("2026-11-01", 330)
+    r = todo([antes, corrida("2026-11-24", 318.4)])
+    assert [(x["id"], x["tipo"], x["antes_s"], x["ahora_s"], x["fecha"]) for x in r] == [("record:1000:2026-11-24", "record", 330, 318, "2026-11-24")]
+    assert r[0]["nombre"]
+    assert todo([corrida("2026-11-25", 300)]) == []                           # el primer tiempo de una distancia no celebra
+    assert todo([antes, corrida("2026-11-23", 300)]) == []                    # antier ya no
+    assert todo([antes, corrida("2026-11-25", 330)]) == [] and todo([antes, corrida("2026-11-25", 335)]) == []   # igual o peor
+    assert todo([corrida("2026-11-24", 340), corrida("2026-11-25", 330)]) == []   # ayer y hoy: sin ellos no había tiempo previo
+    # contra el mejor de antes (no contra el de ayer): hoy 322 no baja el 320 de la semana pasada
+    assert todo([corrida("2026-11-10", 320), corrida("2026-11-25", 322)]) == []
+
+
+def test_varios_records_van_de_la_distancia_mas_larga_a_la_mas_corta_y_la_corrida_larga_no_cuenta():
+    antes = corrida("2026-11-01", 330, fastestSplit_5000=1700, distance=8000)
+    hoy = corrida("2026-11-25", 320, fastestSplit_5000=1650, distance=15000)   # la más larga de su vida, pero eso no se celebra
+    assert [x["id"] for x in todo([antes, hoy])] == ["record:5000:2026-11-25", "record:1000:2026-11-25"]
+    assert "distance" not in json.dumps(todo([antes, hoy]))
+
+
+def test_carrera_de_hoy_o_ayer_con_k_por_dia():
+    nuevas_primero = [{"fecha": "2026-11-25", "distancia_km": 10.0, "tiempo_s": 3000}, {"fecha": "2026-11-25", "distancia_km": 5.0, "tiempo_s": 1500},
+                      {"fecha": "2026-11-24", "distancia_km": 5.0, "tiempo_s": 1600}, {"fecha": "2026-11-23", "distancia_km": 5.0, "tiempo_s": 1700}]
+    r = todo(carreras=nuevas_primero)
+    assert [(x["id"], x["km"], x["tiempo_s"]) for x in r] == [("carrera:2026-11-24:0", 5.0, 1600), ("carrera:2026-11-25:0", 5.0, 1500),
+                                                              ("carrera:2026-11-25:1", 10.0, 3000)]
+
+
+def semanas_plan(*hechas, ultima="pasada", n=None):
+    """Semanas de 3 sesiones que terminan el 2026-11-16 (la última, 'pasada') o el 2026-11-23 (completa, 'actual')."""
+    fin = date(2026, 11, 16 if ultima == "pasada" else 23)
+    return [semana((fin - timedelta(weeks=len(hechas) - 1 - i)).isoformat(), [sesion(str(j), fecha="2026-01-01" if j < h else None) for j in range(3)],
+                   ultima if i == len(hechas) - 1 else "pasada") for i, h in enumerate(hechas)]
+
+
+def test_plan_terminado_con_dos_tercios_en_la_semana_que_termino_o_la_siguiente():
+    llega = semanas_plan(3, 3, 3, 0)      # 9 de 12: más de 2/3 y la última pasó sin hacerse
+    r = todo(semanas=llega, inicio="2026-10-26", dia=date(2026, 11, 25))
+    assert [(x["id"], x["tipo"], x["semanas"], x["hechas"], x["total"]) for x in r if x["tipo"] == "plan"] == [("plan:2026-10-26", "plan", 4, 9, 12)]
+    justo = semanas_plan(3, 3, 0, 0, 3, 3)   # 12 de 18 = 2/3 justo
+    assert any(x["tipo"] == "plan" for x in todo(semanas=justo, inicio="x", dia=date(2026, 11, 25)))
+    assert not any(x["tipo"] == "plan" for x in todo(semanas=semanas_plan(3, 3, 0, 0, 0, 3), inicio="x", dia=date(2026, 11, 25)))   # 9 de 18
+    assert not any(x["tipo"] == "plan" for x in todo(semanas=llega, inicio="2026-10-26", dia=date(2026, 12, 2)))   # ya pasó la ventana
+
+
+def test_plan_terminado_al_completar_la_ultima_semana_y_sin_plan():
+    completa = semanas_plan(3, 3, 3, ultima="actual")
+    assert [x["id"] for x in todo(semanas=completa, inicio="p", dia=date(2026, 11, 25)) if x["tipo"] == "plan"] == ["plan:p"]
+    en_curso = semanas_plan(3, 3, 2, ultima="actual")
+    assert not any(x["tipo"] == "plan" for x in todo(semanas=en_curso, inicio="p"))
+    assert todo(semanas=completa, inicio=None) == [x for x in todo(semanas=completa) if x["tipo"] != "plan"] and todo() == []
+    pausa = [semana("2026-11-23", [], "actual", plan=False)]
+    assert todo(semanas=pausa, inicio="p") == []
+
+
+def test_logros_y_hoy_comparten_la_regla_del_plan():
+    from dashboard.celebraciones import plan_logrado
+    from web import logros
+    s = semanas_plan(3, 3, 0, 0, 3, 3)
+    assert plan_logrado(s, "p")[0] == {"semanas": 6, "hechas": 12, "total": 18}
+    assert logros.completos({"semanas_hoy": s, "plan": {"inicio": "p"}})[1] == {"p": {"semanas": 6, "hechas": 12, "total": 18}}
+
+
+def test_orden_de_prioridad_con_todo_junto():
+    semanas = semanas_plan(3, 3, 3, ultima="actual")
+    semanas[-1]["sesiones"] = [sesion(str(j), fecha="2026-11-25") for j in range(3)]
+    r = todo([corrida("2026-11-01", 330), corrida("2026-11-25", 300)], [{"fecha": "2026-11-25", "distancia_km": 5.0, "tiempo_s": 1500}], semanas, "p")
+    assert [x["tipo"] for x in r] == ["plan", "carrera", "semana", "semana", "record", "sesion", "sesion", "sesion"]
+    assert json.dumps(r).count("Garmin") == 0
+
+
+def test_los_datos_viejos_sin_corridas_ni_carreras_siguen_valiendo():
+    assert celebraciones(HOY, []) == {"hoy": [], "cuerpo": None}

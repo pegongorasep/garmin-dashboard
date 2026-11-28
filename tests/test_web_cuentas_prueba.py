@@ -276,7 +276,7 @@ def test_las_acciones_nuevas_solo_sobre_cuentas_de_prueba(web_ctx):
     real, cl_real = listo(web_ctx, "b@x.com")
     prueba, _ = listo(web_ctx, "c@prueba.test")
     csrf, csrf_real = csrf_de(cl.get("/admin").text), csrf_de(cl_real.get("/privacidad/mis-datos").text)
-    for ruta in ("llenar", "reiniciar", "corrida"):
+    for ruta in ("llenar", "reiniciar", "corrida", "record", "carrera", "termina_plan"):
         datos = {"historial": "constante", **TODAS}
         for ident in (admin_id, real):
             assert cl.post(f"/admin/prueba/{ruta}", data={"csrf": csrf, "id": ident, **datos}).status_code == 404
@@ -374,3 +374,39 @@ def test_nuevo_inbody_de_prueba_deja_la_celebracion_de_cuerpo(web_ctx, tipo, esp
     cuerpo = suyo.get("/data.json").json()["celebraciones"]["cuerpo"]
     assert cuerpo["tipo"] == esperado and cuerpo["fecha"] > antes["fecha"] and cuerpo["id"] == f"inbody:{cuerpo['fecha']}"
     assert accion(cl, "inbody", u, tipo="otra").status_code == 422
+
+
+def test_record_de_prueba_deja_un_record_de_hoy(web_ctx):
+    _, cl = admin_listo(web_ctx)
+    u, suyo = cuenta_nueva(web_ctx, cl)
+    assert "no tiene corridas" in accion(cl, "record", u).text
+    accion(cl, "llenar", u, historial="constante", **TODAS)
+    assert [x for x in suyo.get("/data.json").json()["celebraciones"]["hoy"] if x["tipo"] == "record"] == []
+    assert "su km más rápido" in accion(cl, "record", u).text
+    hoy = [x for x in suyo.get("/data.json").json()["celebraciones"]["hoy"] if x["tipo"] == "record"]
+    assert [(x["id"], x["antes_s"], x["ahora_s"]) for x in hoy] == [(f"record:1000:{HOY.date().isoformat()}", 330, 318)]
+
+
+def test_carrera_de_prueba_deja_una_carrera_de_hoy(web_ctx):
+    _, cl = admin_listo(web_ctx)
+    u, suyo = cuenta_nueva(web_ctx, cl)
+    assert "no tiene corridas" in accion(cl, "carrera", u).text
+    accion(cl, "llenar", u, historial="constante", **TODAS)
+    assert "carrera de 5 km" in accion(cl, "carrera", u).text
+    hoy = [x for x in suyo.get("/data.json").json()["celebraciones"]["hoy"] if x["tipo"] == "carrera"]
+    assert [(x["id"], x["km"]) for x in hoy] == [(f"carrera:{HOY.date().isoformat()}:0", 5.0)]
+
+
+@pytest.mark.parametrize("dia", [23, 25, 29])
+def test_termina_el_plan_de_prueba_deja_el_plan_terminado_en_hoy(web_ctx, dia):
+    _, cl = admin_listo(web_ctx)
+    web_ctx.app.state.reloj = lambda: HOY.replace(day=dia)
+    u, suyo = cuenta_nueva(web_ctx, cl)
+    assert "no tiene plan" in accion(cl, "termina_plan", u).text
+    accion(cl, "llenar", u, historial="constante", **TODAS)
+    assert not [x for x in suyo.get("/data.json").json()["celebraciones"]["hoy"] if x["tipo"] == "plan"]
+    r = accion(cl, "termina_plan", u)
+    assert "última semana" in r.text, r.text[r.text.find("prueba"):][:400]
+    d = suyo.get("/data.json").json()
+    plan = [x for x in d["celebraciones"]["hoy"] if x["tipo"] == "plan"]
+    assert len(plan) == 1 and plan[0]["hechas"] == plan[0]["total"] > 0 and d["celebraciones"]["hoy"][0]["tipo"] == "plan"

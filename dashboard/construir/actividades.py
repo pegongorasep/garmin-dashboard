@@ -211,12 +211,17 @@ def historial_corridas(data: dict, config: dict) -> list:
     return [a for a in data["activities"] if mt_comun.classify(a, config) == "run"]
 
 
+def corridas_todas(data: dict, config: dict) -> dict:
+    """{inicio: corrida} de todas las corridas: el historial y, encima, las actividades recientes."""
+    recientes = {a["startTimeLocal"]: a for a in data["activities"] if mt_comun.classify(a, config) == "run"}
+    return {**{h["startTimeLocal"]: h for h in historial_corridas(data, config)}, **recientes}
+
+
 def build_carreras(hoy: date, data: dict, config: dict) -> list:
     """Carreras (de la más nueva a la más vieja) con sus stats y la comparación con la anterior parecida.
     Las de las actividades recientes traen todo; las más viejas, del historial, solo distancia, tiempo y ritmo."""
-    recientes = {a["startTimeLocal"]: a for a in data["activities"] if mt_comun.classify(a, config) == "run"}
-    todas = {**{h["startTimeLocal"]: h for h in historial_corridas(data, config)}, **recientes}
-    stats = [mt_carreras.stats_carrera(a, data["details"], config) for _, a in sorted(todas.items()) if mt_comun.carrera_de(a)]
+    stats = [mt_carreras.stats_carrera(a, data["details"], config) for _, a in sorted(corridas_todas(data, config).items())
+             if mt_comun.carrera_de(a)]
     out = []
     for i, s in enumerate(stats):
         dias = (hoy - date.fromisoformat(s["fecha"])).days

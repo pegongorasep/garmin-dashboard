@@ -5,7 +5,7 @@ se cuentan en vivo de `data["carreras"]` (los datos de Garmin no se borran). Tod
 - Semana completa = todas las sesiones de una semana con plan hechas (una semana en pausa o sin sesiones no cuenta). La clave es el lunes:
   una semana repetida que se completa de nuevo es otra semana. Una semana ya pasada no se borra nunca; la actual (o futura) se quita si
   deja de estar completa.
-- Plan terminado = la última semana del plan está completa o ya pasó, y se hicieron 2/3 o más de las sesiones del plan.
+- Plan terminado = `celebraciones.plan_logrado` (la misma regla que la celebración de Hoy): la última semana está completa o ya pasó y se hizo 2/3 o más.
 - Hacia atrás se recuperan las semanas del plan actual y las carreras reconocibles del historial.
 `registrar` es idempotente y no tumba al que llama; solo lo corre la propia persona (no un coach ni el grupo).
 """
@@ -17,12 +17,11 @@ from sqlalchemy import select
 from sqlalchemy.dialects import postgresql, sqlite
 from sqlalchemy.orm import Session
 
+from dashboard.celebraciones import plan_logrado
+
 from .modelos import Logro, ahora
 
 log = logging.getLogger("web.logros")
-
-FRACCION_PLAN = 2 / 3
-
 
 def completos(data: dict) -> tuple[dict, dict]:
     """({lunes: detalle}, {inicio del plan: detalle}) de lo que `data` ya muestra como logrado. Puro."""
@@ -34,14 +33,8 @@ def completos(data: dict) -> tuple[dict, dict]:
         plan_sem.append(s)
         if p["hechas"] >= p["total"]:
             semanas[s["inicio"]] = {"sesiones": p["total"], "minutos": round((s.get("stats") or {}).get("minutos") or 0)}
-    planes = {}
-    inicio = (data.get("plan") or {}).get("inicio")
-    if inicio and plan_sem:
-        ultima = max(plan_sem, key=lambda s: s["inicio"])
-        hechas, total = sum(s["plan"]["hechas"] for s in plan_sem), sum(s["plan"]["total"] for s in plan_sem)
-        terminado = ultima["estado"] == "pasada" or ultima["inicio"] in semanas
-        if terminado and hechas >= FRACCION_PLAN * total:
-            planes[str(inicio)] = {"semanas": len(plan_sem), "hechas": hechas, "total": total}
+    logrado = plan_logrado(plan_sem, (data.get("plan") or {}).get("inicio"))
+    planes = {str(data["plan"]["inicio"]): logrado[0]} if logrado else {}
     return semanas, planes
 
 
@@ -54,18 +47,24 @@ def _insertar(db: Session, filas: list[dict]) -> None:
 
 
 def registrar(db: Session, uid: int, data: dict) -> None:
-    """Agrega los logros que falten y quita la semana en curso si dejó de estar completa. Hace commit; un fallo solo se registra en el log."""
+    """Agrega los logros que falten y quita la semana en curso si dejó de estar completa. Lee antes: sin cambios no escribe ni hace
+    commit. Un fallo solo se registra en el log."""
     try:
         semanas, planes = completos(data)
         hoy = date.fromisoformat((data.get("generado") or "")[:10])
         tabla = Logro.__table__
-        propios = sa.and_(tabla.c.usuario_id == uid, tabla.c.tipo == "semana")
+        existentes = {(t, c) for t, c in db.execute(select(Logro.tipo, Logro.clave).where(Logro.usuario_id == uid))}
         # La semana en curso o futura que ya no está completa se quita; las pasadas no se tocan nunca.
         vigentes = [s["inicio"] for s in data.get("semanas_hoy") or [] if s.get("estado") != "pasada"]
-        db.execute(sa.delete(tabla).where(propios, tabla.c.clave.in_(vigentes), tabla.c.clave.not_in(list(semanas))))
+        sobran = [c for c in vigentes if ("semana", c) in existentes and c not in semanas]
         base = {"usuario_id": uid, "creado": ahora()}
         filas = [{**base, "tipo": "semana", "clave": c, "fecha": date.fromisoformat(c), "detalle": d} for c, d in semanas.items()]
         filas += [{**base, "tipo": "plan", "clave": c, "fecha": hoy, "detalle": d} for c, d in planes.items()]
+        filas = [f for f in filas if (f["tipo"], f["clave"]) not in existentes]
+        if not sobran and not filas:
+            return   # nada que agregar ni quitar: ni escribe ni hace commit
+        if sobran:
+            db.execute(sa.delete(tabla).where(tabla.c.usuario_id == uid, tabla.c.tipo == "semana", tabla.c.clave.in_(sobran)))
         _insertar(db, filas)
         db.commit()
     except Exception:

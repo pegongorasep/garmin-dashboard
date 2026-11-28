@@ -58,6 +58,7 @@ Imports: siempre de paquete (`from dashboard import metrics as m`, `from plan im
 - `validar.py`: revisa `data.json` (claves permitidas/prohibidas, URLs, íconos); también CLI.
 - `i18n.py`: catálogo de textos es/en compartido por motor y web (`t`, `tt`, `usar`, `catalogo_sitio`, `escribir_json`).
 - `plan_i18n.py`: textos del plan (nombres de sesión, notas de paso) en el idioma en curso.
+- `celebraciones.py`: qué logros están a la vista en Hoy (plan, carrera, semana, récord, sesión; hoy o ayer) y la última medición InBody contra la anterior (`data.json` › `celebraciones`); `plan_logrado` es la regla de plan terminado (2/3) que comparte `web/logros.py`. Puro.
 - `ayuda.py`: página de ayuda armada con config y plan de cada persona.
 - `tipos.py`: catálogo de tipos de entreno y silueta de cada sesión.
 - `reloj_plan.py`: arma los entrenamientos del plan en el formato de Garmin (sin red).
@@ -81,7 +82,7 @@ Cuentas y entrada
 - `onboarding.py`: guía de Garmin `/bienvenida`. Rutas. `primer_inicio.py`: lo que Hoy ofrece a quien llega sin nada. Lógica.
 - `perfil.py`: nombre, apellido y foto. Rutas. `privacidad.py`: versión del aviso y rutas públicas. Constantes.
 - `cuenta.py`: descargar mis datos (ZIP) y borrar cuenta. Rutas. `admin.py`: `/admin` (invitaciones; solo admin). Rutas.
-- `cuentas_prueba.py`: `/admin/prueba/*`: cuentas `@prueba.test` sin correo real (crear, liga de entrada, llenar con datos inventados, reiniciar, «llega una corrida», borrar; solo admin y solo `.test`). Rutas. `datos_prueba.py`: genera esos datos; solo lo importa `cuentas_prueba`. Lógica.
+- `cuentas_prueba.py`: `/admin/prueba/*`: cuentas `@prueba.test` sin correo real (crear, liga de entrada, llenar con datos inventados, reiniciar, «llega una corrida», completar la semana, InBody nuevo, récord, carrera, terminar el plan, borrar; solo admin y solo `.test`). Rutas. `datos_prueba.py`: genera esos datos; solo lo importa `cuentas_prueba`. Lógica.
 - `cli.py`: `python -m web.cli crear-admin|invitar|importar`. `importar.py`: carga los archivos personales de una carpeta a la base.
 
 Conexión con Garmin y GitHub
@@ -99,7 +100,7 @@ Plan, ajustes y datos propios
 - `cambios.py`: TODA escritura a `ajustes`, `planes` o `inbody` pasa por `aplicar_cambio` (quién, vía, antes/después, deshacer). Lógica.
 - `actividad_web.py`: `/actividad/nueva|{id}|borrar`. Rutas. `manual.py`: validación y forma Garmin de las actividades a mano. Lógica.
 - `semana_plan.py`: semana contra el plan, compartida por perfil y tarjetas de grupo. Lógica.
-- `logros.py`: tabla `logros` (semanas completas y planes terminados; carreras en vivo de `data.json`); `registrar` (idempotente, solo la propia persona) y `resumen` (`ui.logros`, perfil de grupo). Lógica.
+- `logros.py`: tabla `logros` (semanas completas y planes terminados; carreras en vivo de `data.json`); `registrar` (idempotente: lee antes y no escribe si no hay cambios; solo la propia persona) y `resumen` (`ui.logros`, perfil de grupo). Lógica.
 
 Social
 - `grupos.py`: crear, unirse con liga, salir, pausar lo compartido. Rutas. `grupos_resumen.py`: tarjetas de avance (solo campos de lista blanca). Lógica.
@@ -120,7 +121,7 @@ Páginas varias
 - `index.html`: página del dashboard. `catalogo.html`: catálogo del sistema de diseño (en la web, `/diseno`, solo admin).
 - `base.js`: utilidades compartidas, `T("sitio.clave")` de i18n. `app.js`: Hoy, ayuda, grupo y la navegación.
 - `vista_comun.js` (tarjeta con vistas, unidad min/km), `vista_plan.js`, `vista_progreso.js` (Corridas, Cuerpo), `vista_grupo.js` (Juntos) y `vistas.js` (ayuda, tema, rutas, menú y arranque; va al final). Scripts clásicos con globales: el orden de carga es el de `index.html`, `plan_nuevo.html` y `sw.js`. `charts.js`: gráficas SVG a mano.
-- `componentes.js` (objeto `DS`) y `componentes.css`: componentes del sistema de diseño. `arte.js` (objeto `ARTE`): dibujos SVG de los estados vacíos. `styles.css`: layout propio de la app.
+- `componentes.js` (objeto `DS`) y `componentes.css`: componentes del sistema de diseño. `arte.js` (objeto `ARTE`): dibujos SVG de los estados vacíos. `celebraciones.js` (objeto `CELEBRA`): las nueve escenas de celebración y su tarjeta. `celebra_hoy.js` (`CELEBRA_HOY`): qué hay de nuevo para este teléfono (`localStorage` `celebrado-<llave>`), qué dice la tarjeta y cuándo sale (Hoy y Progreso › Cuerpo). `styles.css`: layout propio de la app.
 - `franja.js`: franja de sincronización (`window.Franja`). `actualizar.js`: registra el service worker y ofrece la versión nueva.
 - `sw.js`: service worker (`VERSION`, lista `ESTATICOS`). `manifest.webmanifest` e íconos PNG: la PWA.
 - `tokens.css` e `iconos.js`: GENERADOS por `scripts/tokens.py`; no se editan a mano. `fuentes/`, `dibujo-github.svg`: recursos.
@@ -172,7 +173,7 @@ Páginas varias
 **Archivo nuevo de `site/`**
 1. Agrégalo a `ESTATICOS_SITE` en `web/sitio.py` (si no, `/archivo` da 404) y, si carga en las páginas, a `ESTATICOS` en `site/sw.js`.
 2. Cárgalo en `site/index.html` (y en `catalogo.html` si aplica); orden: `base.js` primero.
-3. Sube `VERSION` en `site/sw.js` (`"v82"` -> `"v83"`) y actualiza la aserción en `tests/test_autorizar.py` (busca `VERSION = "v`). Es lo que hace que la app abierta ofrezca actualizar.
+3. Sube `VERSION` en `site/sw.js` (`"v97"` -> `"v98"`) y actualiza la aserción en `tests/test_autorizar.py` (busca `VERSION = "v`). Es lo que hace que la app abierta ofrezca actualizar.
 4. Colores y espacios solo con variables de `tokens.css`; los valores crudos permitidos están en `tests/test_componentes.py`. `tokens.css` e `iconos.js` se generan: edita `diseno/tokens.json` o `diseno/iconos/*.svg` y corre `.venv/bin/python scripts/tokens.py`.
 5. Si el archivo entra a la imagen: `COPY site/` ya lo cubre. Si es un directorio nuevo de la raíz, agrégalo al `Dockerfile`.
 

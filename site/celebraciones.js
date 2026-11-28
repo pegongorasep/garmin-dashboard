@@ -327,5 +327,5 @@ const CELEBRA = (() => {
     return { nodo, jugar, abrir };
   };
 
-  return { escena, tarjeta };
+  return { escena, tarjeta, reloj };
 })();

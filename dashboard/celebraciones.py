@@ -1,16 +1,34 @@
 """Celebraciones de Hoy: qué logros están a la vista (función pura, sin saber qué vio cada teléfono).
 
-Entrada: `hoy` y `semanas` (las de `build_semanas`: inicio, estado, plan{hechas,total}, sesiones[{id, name, estado, fecha, minutos}]).
+Entrada: `hoy`, `semanas` (las de `build_semanas`: inicio, estado, plan{hechas,total}, sesiones[{id, name, estado, fecha, minutos}]),
+`corridas` (historial + recientes, para los récords), `carreras` (las de `build_carreras`) e `inicio_plan`.
 Salida: {"hoy": [...], "cuerpo": {...} | None}. Cada logro de `hoy` lleva {id, tipo, fecha, ...datos}; los ids son estables y no traen nada de Garmin.
-La lista ya va en el orden de prioridad (`PRIORIDAD`); el teléfono decide qué es nuevo. Hoy hay `sesion` y `semana`; `plan`, `carrera` y
-`record` (C6) entran aquí con su propia función en `_DE`. `cuerpo` (InBody) es la última medición contra la anterior.
+La lista ya va en el orden de prioridad (`PRIORIDAD`); el teléfono decide qué es nuevo. Cada tipo tiene su función en `_DE`.
+`cuerpo` (InBody) es la última medición contra la anterior.
 """
 from datetime import date, timedelta
 
 from dashboard.fechas import lunes
+from dashboard.i18n import tt
+from dashboard.metricas.carreras import MARCAS
 from dashboard.metricas.inbody import composicion
 
 PRIORIDAD = ("plan", "carrera", "semana", "record", "sesion")   # el mayor primero
+FRACCION_PLAN = 2 / 3   # un plan cuenta como terminado con al menos esta parte de sus sesiones hechas
+
+
+def plan_logrado(semanas: list, inicio) -> tuple[dict, str] | None:
+    """Plan terminado (la regla de Hoy y de `web/logros`): la última semana del plan está completa o ya pasó y se hicieron 2/3 o más
+    de sus sesiones. Devuelve ({semanas, hechas, total}, lunes de la última semana) o None. `semanas` son las de `build_semanas`."""
+    con_plan = [s for s in semanas or [] if s.get("plan") and not s.get("antes_plan") and (s["plan"].get("total") or 0) > 0]
+    if not inicio or not con_plan:
+        return None
+    ultima = max(con_plan, key=lambda s: s["inicio"])
+    hechas, total = sum(s["plan"]["hechas"] for s in con_plan), sum(s["plan"]["total"] for s in con_plan)
+    terminado = ultima["estado"] == "pasada" or ultima["plan"]["hechas"] >= ultima["plan"]["total"]
+    if not terminado or hechas < FRACCION_PLAN * total:
+        return None
+    return {"semanas": len(con_plan), "hechas": hechas, "total": total}, ultima["inicio"]
 
 
 def _hechas(semanas: list) -> list:
@@ -24,16 +42,22 @@ def _hechas(semanas: list) -> list:
     return out
 
 
-def _sesiones(hoy: date, semanas: list) -> list:
+def _ventana(hoy: date) -> set:
+    """Las fechas (ISO) en que un logro todavía se celebra: hoy y ayer."""
+    return {hoy.isoformat(), (hoy - timedelta(days=1)).isoformat()}
+
+
+def _sesiones(hoy: date, c: dict) -> list:
     """Sesión hecha hoy o ayer (ayer puede caer en la semana pasada)."""
-    ventana = {hoy.isoformat(), (hoy - timedelta(days=1)).isoformat()}
+    semanas, ventana = c["semanas"], _ventana(hoy)
     return [{"id": i, "tipo": "sesion", "fecha": e["fecha"], "nombre": e["name"], "minutos": round(e["minutos"] or 0)}
             for _, e, i in _hechas(semanas) if e["fecha"] in ventana]
 
 
-def _semanas(hoy: date, semanas: list) -> list:
+def _semanas(hoy: date, c: dict) -> list:
     """Semana con todas sus sesiones hechas, la actual o la anterior. Sin plan (pausa) o sin sesiones no cuenta.
     `cubre`: ids de las sesiones de esa semana, para que el teléfono las dé por vistas con ella."""
+    semanas = c["semanas"]
     actual = lunes(hoy)
     ids = {}
     for s, e, i in _hechas(semanas):
@@ -49,6 +73,43 @@ def _semanas(hoy: date, semanas: list) -> list:
         out.append({"id": f"semana:{s['inicio']}", "tipo": "semana", "fecha": propias[-1][0] if propias else s["inicio"],
                     "inicio": s["inicio"], "sesiones": plan["total"], "minutos": round(sum(e["minutos"] or 0 for e in hechas)),
                     "pasada": ini < actual, "cubre": [i for _, i in propias]})
+    return out
+
+
+def _planes(hoy: date, c: dict) -> list:
+    """Plan terminado, la semana en que terminó o la siguiente."""
+    logrado = plan_logrado(c["semanas"], c["inicio_plan"])
+    if not logrado:
+        return []
+    detalle, ultima = logrado
+    u = date.fromisoformat(ultima)
+    if lunes(hoy) not in (u, u + timedelta(days=7)):
+        return []
+    return [{"id": f"plan:{c['inicio_plan']}", "tipo": "plan", "fecha": min(hoy, u + timedelta(days=6)).isoformat(), **detalle}]
+
+
+def _carreras(hoy: date, c: dict) -> list:
+    """Carrera reconocida (C3) de hoy o ayer; k = la k-ésima de ese día (de la más vieja a la más nueva)."""
+    ventana, por_dia, out = _ventana(hoy), {}, []
+    for r in reversed(c["carreras"]):   # build_carreras va de la más nueva a la más vieja
+        k = por_dia[r["fecha"]] = por_dia.get(r["fecha"], -1) + 1
+        if r["fecha"] in ventana:
+            out.append({"id": f"carrera:{r['fecha']}:{k}", "tipo": "carrera", "fecha": r["fecha"], "km": r["distancia_km"], "tiempo_s": r["tiempo_s"]})
+    return out
+
+
+def _records(hoy: date, c: dict) -> list:
+    """Mejor tiempo de una distancia (`fastestSplit_<m>`) hecho hoy o ayer que baja el de antes. Sin tiempo previo no hay récord (el primero
+    de una distancia no se celebra) y la corrida más larga nunca cuenta. Va de la distancia más larga a la más corta."""
+    ventana, out = _ventana(hoy), []
+    for clave, _, metros in reversed(MARCAS):
+        campo = f"fastestSplit_{metros}"
+        viejas = [a[campo] for a in c["corridas"] if a.get(campo) and a["startTimeLocal"][:10] < min(ventana)]
+        nuevas = [(a[campo], a["startTimeLocal"][:10]) for a in c["corridas"] if a.get(campo) and a["startTimeLocal"][:10] in ventana]
+        if viejas and nuevas and round(min(nuevas)[0]) < round(min(viejas)):
+            ahora, fecha = min(nuevas)
+            out.append({"id": f"record:{metros}:{fecha}", "tipo": "record", "fecha": fecha, "nombre": tt(f"motor.marca.{clave}"),
+                        "antes_s": round(min(viejas)), "ahora_s": round(ahora)})
     return out
 
 
@@ -85,9 +146,10 @@ def _cuerpo(inbody) -> dict | None:
     return out
 
 
-_DE = {"sesion": _sesiones, "semana": _semanas}
+_DE = {"plan": _planes, "carrera": _carreras, "semana": _semanas, "record": _records, "sesion": _sesiones}
 
 
-def celebraciones(hoy: date, semanas: list, inbody=None) -> dict:
-    lista = [x for tipo in PRIORIDAD if tipo in _DE for x in _DE[tipo](hoy, semanas)]
+def celebraciones(hoy: date, semanas: list, inbody=None, corridas=(), carreras=(), inicio_plan=None) -> dict:
+    c = {"semanas": semanas, "corridas": corridas, "carreras": carreras, "inicio_plan": inicio_plan}
+    lista = [x for tipo in PRIORIDAD for x in _DE[tipo](hoy, c)]
     return {"hoy": lista, "cuerpo": _cuerpo(inbody)}

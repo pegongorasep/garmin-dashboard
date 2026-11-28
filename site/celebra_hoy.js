@@ -27,29 +27,34 @@ const CELEBRA_HOY = (() => {
   /** Lo de la lista que este teléfono no ha visto (el id de una semana vista no hace falta: sus sesiones van en `cubre`). */
   const nuevas = (lista, vistos) => lista.filter((x) => !(x.id in vistos));
 
-  /** Lo que dice la tarjeta: { escena, titulo, lineas, marcas } o null si no hay nada. `nuevas` ya viene en orden de prioridad.
-   *  Semana > sesiones. Las sesiones que cubre una semana nueva no se repiten como líneas; las de otra semana sí. */
+  /** Lo que dice la tarjeta: { escena, titulo, lineas, marcas, datos } o null si no hay nada. `nuevas` ya viene en orden de prioridad
+   *  (plan > carrera > semana > récord > sesión): la escena es la del mayor (con varios récords, el primero: el de la distancia más
+   *  larga) y los demás van como líneas. Las sesiones que cubre una semana nueva no se repiten; las de otra semana sí. */
   const contenido = (nuevas_) => {
-    if (!nuevas_.length) return null;
-    const semanas = nuevas_.filter((x) => x.tipo === "semana");
-    const cubiertas = new Set(semanas.flatMap((x) => x.cubre || []));
-    const sesiones = nuevas_.filter((x) => x.tipo === "sesion" && !cubiertas.has(x.id));
-    const linea = (s) => T("sitio.celebra.l_hecha", { nombre: s.nombre, min: s.minutos });
+    const cubiertas = new Set(nuevas_.filter((x) => x.tipo === "semana").flatMap((x) => x.cubre || []));
+    const lista = nuevas_.filter((x) => !(x.tipo === "sesion" && cubiertas.has(x.id)));   // las cubiertas igual se anotan (marcas)
+    if (!lista.length) return null;
     const tituloSemana = (x) => T(x.pasada ? "sitio.celebra.t_semana_pasada" : "sitio.celebra.t_semana");
-    let titulo, lineas, escena = "sesion";
-    if (semanas.length) {
-      const [mayor, ...otras] = semanas;
-      escena = "semana";
-      titulo = tituloSemana(mayor);
-      lineas = [T(mayor.sesiones === 1 ? "sitio.celebra.l_cumpliste_uno" : "sitio.celebra.l_cumpliste", { n: mayor.sesiones }),
-        ...otras.map(tituloSemana), ...sesiones.map(linea)];
-    } else if (sesiones.length) {
-      titulo = sesiones.length === 1 ? T("sitio.celebra.t_sesion") : T("sitio.celebra.t_sesiones", { n: sesiones.length });
-      lineas = sesiones.map(linea);
-    } else {
-      return null;   // solo había sesiones ya cubiertas: nada que decir (se anotan igual al pintar)
-    }
-    return { escena, titulo, lineas, marcas: marcas(nuevas_) };
+    const tituloRecord = (x) => T("sitio.celebra.t_record", { dist: x.nombre });
+    const detalle = {   // las líneas de la escena del mayor
+      plan: (x) => [T("sitio.celebra.l_plan", { semanas: x.semanas, hechas: x.hechas, total: x.total })],
+      carrera: (x) => [T("sitio.celebra.l_carrera", { km: fmt(x.km, 2), tiempo: CELEBRA.reloj(x.tiempo_s) })],
+      semana: (x) => [T(x.sesiones === 1 ? "sitio.celebra.l_cumpliste_uno" : "sitio.celebra.l_cumpliste", { n: x.sesiones })],
+      record: (x) => [T("sitio.celebra.l_tiempo", { tiempo: CELEBRA.reloj(x.ahora_s) }), T("sitio.celebra.l_antes", { tiempo: CELEBRA.reloj(x.antes_s) })],
+      sesion: (x) => [T("sitio.celebra.l_hecha", { nombre: x.nombre, min: x.minutos })],
+    };
+    const resumen = {   // una línea por logro que no es el mayor
+      plan: () => T("sitio.celebra.t_plan"), carrera: (x) => detalle.carrera(x)[0], semana: tituloSemana, record: tituloRecord,
+      sesion: (x) => detalle.sesion(x)[0],
+    };
+    const [mayor, ...otros] = lista;
+    const titulo = {
+      plan: () => T("sitio.celebra.t_plan"), carrera: () => T("sitio.celebra.t_carrera"), semana: () => tituloSemana(mayor),
+      record: () => tituloRecord(mayor),
+      sesion: () => (lista.length === 1 ? T("sitio.celebra.t_sesion") : T("sitio.celebra.t_sesiones", { n: lista.length })),
+    }[mayor.tipo]();
+    return { escena: mayor.tipo, titulo, lineas: [...detalle[mayor.tipo](mayor), ...otros.map((x) => resumen[x.tipo](x))],
+      marcas: marcas(nuevas_), datos: mayor };
   };
 
   /** Lo que dice la tarjeta de InBody (ya sabemos que es nueva): { escena, titulo, lineas, marcas } o null sin mejora.

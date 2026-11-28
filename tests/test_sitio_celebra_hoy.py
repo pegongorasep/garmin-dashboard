@@ -73,6 +73,46 @@ console.log(JSON.stringify([c(), c(s1), c(s2, s1), c(w, s2, s1), c(wp, s1), c(wp
 
 
 @con_node
+def test_prioridad_y_escena_con_plan_carrera_y_record():
+    r = _node("""
+const c = (...x) => { const r = CELEBRA_HOY.contenido(x); return r && { escena: r.escena, titulo: r.titulo, lineas: r.lineas, ids: Object.keys(r.marcas), datos: r.datos && r.datos.id }; };
+const plan = { id: "plan:p", tipo: "plan", fecha: "2026-11-25", semanas: 12, hechas: 30, total: 36 };
+const carrera = { id: "carrera:2026-11-25:0", tipo: "carrera", fecha: "2026-11-25", km: 10, tiempo_s: 3000 };
+const r10 = { id: "record:10000:2026-11-25", tipo: "record", fecha: "2026-11-25", nombre: "10K", antes_s: 3100, ahora_s: 3000 };
+const r1 = { id: "record:1000:2026-11-25", tipo: "record", fecha: "2026-11-25", nombre: "1 km", antes_s: 330, ahora_s: 318 };
+const s1 = ses("sesion:2026-11-25:0"), w = sem("2026-11-23", ["sesion:2026-11-25:0"]), s2 = ses("sesion:2026-11-24:0", "2026-11-24", "Larga", 65);
+console.log(JSON.stringify([c(plan, carrera, w, r10, r1, s1, s2), c(r10, r1, s1), c(carrera, s1), c(w, r1, s1), c(r1), c(plan), c(s1, s2)]));
+""")
+    todo, records, carrera, semana_record, solo_record, solo_plan, sesiones = r
+    assert todo["escena"] == "plan" and todo["titulo"] == "t_plan" and todo["datos"] == "plan:p"
+    assert todo["lineas"] == ['l_plan{"semanas":12,"hechas":30,"total":36}', 'l_carrera{"km":"10","tiempo":"50:00"}', "t_semana",
+                              't_record{"dist":"10K"}', 't_record{"dist":"1 km"}', 'l_hecha{"nombre":"Larga","min":65}']   # la sesión de la semana no se repite
+    assert todo["ids"][:3] == ["plan:p", "carrera:2026-11-25:0", "semana:2026-11-23"] and "sesion:2026-11-25:0" in todo["ids"]
+    assert records["escena"] == "record" and records["titulo"] == 't_record{"dist":"10K"}' and records["datos"] == "record:10000:2026-11-25"
+    assert records["lineas"] == ['l_tiempo{"tiempo":"50:00"}', 'l_antes{"tiempo":"51:40"}', 't_record{"dist":"1 km"}', 'l_hecha{"nombre":"Fácil","min":30}']
+    assert carrera["escena"] == "carrera" and carrera["titulo"] == "t_carrera" and carrera["lineas"][1] == 'l_hecha{"nombre":"Fácil","min":30}'   # la corrida de la carrera puede salir como sesión
+    assert semana_record["escena"] == "semana" and semana_record["lineas"] == ['l_cumpliste_uno{"n":1}', 't_record{"dist":"1 km"}']
+    assert solo_record["lineas"] == ['l_tiempo{"tiempo":"5:18"}', 'l_antes{"tiempo":"5:30"}'] and solo_plan["escena"] == "plan"
+    assert sesiones["titulo"] == 't_sesiones{"n":2}'
+
+
+@con_node
+def test_record_pinta_la_escena_con_sus_tiempos_y_plan_y_carrera_se_anotan():
+    r = _node("""
+primera();
+repintar(datos({ id: "plan:p", tipo: "plan", fecha: "2026-11-25", semanas: 4, hechas: 9, total: 12 },
+               { id: "record:1000:2026-11-25", tipo: "record", fecha: "2026-11-25", nombre: "1 km", antes_s: 330, ahora_s: 318 }));
+avanza(1100);
+const antes = guardado().hoy;
+avanza(8000);
+console.log(JSON.stringify([tarjetas().length, textos(hoyNodo).slice(0, 1), antes, guardado().hoy]));
+""")
+    n, titulo, antes, despues = r
+    assert n == 1 and titulo == ["t_plan"] and antes == {}
+    assert sorted(despues) == ["plan:p", "record:1000:2026-11-25"]
+
+
+@con_node
 def test_poda_a_21_dias_y_las_marcas_llevan_las_sesiones_cubiertas():
     r = _node("""
 const p = CELEBRA_HOY.podar({ a: "2026-11-04", b: "2026-11-03", c: "2026-11-25" }, "2026-11-25");
