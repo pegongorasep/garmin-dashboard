@@ -29,29 +29,54 @@
 
 {% call tarjeta(t("admin.prueba_titulo"), id="prueba") %}
 <p>{{ t("admin.prueba_nota") }}</p>
-{% if prueba_liga %}{% call aviso("ok") %}{{ t("admin.prueba_liga_nueva", correo=prueba_para) }}<br><code>{{ prueba_liga }}</code>{% endcall %}{% endif %}
+<div id="prueba-liga" class="pila">
+{%- if prueba_liga %}{% call aviso("ok") %}{{ t("admin.prueba_liga_nueva", correo=prueba_para) }}<br><code data-liga>{{ prueba_liga }}</code>
+  <div class="acciones"><button type="button" class="boton sec chico" data-copiar data-copiada="{{ t('admin.prueba_copiada') }}" hidden>{{ t("admin.prueba_copiar") }}</button></div>{% endcall %}{% endif %}
+</div>
+{% if prueba_mensaje %}{% call aviso("ok") %}{{ prueba_mensaje }}{% endcall %}{% endif %}
 {% if prueba_error %}{% call aviso("warn") %}{{ prueba_error }}{% endcall %}{% endif %}
 <form class="pila" method="post" action="/admin/prueba/crear">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   {{ campo(t("admin.prueba_nombre"), "nombre", ayuda=t("admin.prueba_nombre_ayuda"), requerido=True, extra={"maxlength": "30", "autocomplete": "off", "autocapitalize": "none"}) }}
-  {{ opcion("datos", t("admin.prueba_datos"), valor="1", nota=t("admin.prueba_datos_nota")) }}
-  {{ seleccion(t("admin.prueba_historial"), "historial", [("constante", t("admin.prueba_hist_constante")),
-       ("empezando", t("admin.prueba_hist_empezando")), ("crossfit", t("admin.prueba_hist_crossfit"))], "constante", ayuda=t("admin.prueba_historial_ayuda")) }}
   <div class="acciones">{{ boton(t("admin.prueba_crear"), tipo="submit") }}</div>
 </form>
 {% for u in usuarios if u.prueba %}
-<div class="acciones">
-  <span>{{ u.correo }}</span>
-  <form method="post" action="/admin/prueba/liga">
-    <input type="hidden" name="csrf" value="{{ csrf }}">
-    <input type="hidden" name="id" value="{{ u.id }}">
-    {{ boton(t("admin.prueba_entrar"), "texto", chico=True, tipo="submit") }}
-  </form>
-  <form method="post" action="/admin/prueba/borrar" data-confirmar="{{ t('admin.prueba_confirmar', correo=u.correo) }}">
-    <input type="hidden" name="csrf" value="{{ csrf }}">
-    <input type="hidden" name="id" value="{{ u.id }}">
-    {{ boton(t("comun.borrar"), "texto", chico=True, tipo="submit") }}
-  </form>
+<div class="prueba-cuenta pila">
+  <strong>{{ u.correo }}</strong>
+  <div class="acciones">
+    <form method="post" action="/admin/prueba/liga" data-copiar-liga>
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="id" value="{{ u.id }}">
+      {{ boton(t("admin.prueba_entrar"), "texto", chico=True, tipo="submit") }}
+    </form>
+    <form method="post" action="/admin/prueba/corrida#prueba">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="id" value="{{ u.id }}">
+      {{ boton(t("admin.prueba_corrida"), "texto", chico=True, tipo="submit") }}
+    </form>
+    <form method="post" action="/admin/prueba/reiniciar#prueba" data-confirmar="{{ t('admin.prueba_confirmar_reiniciar', correo=u.correo) }}">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="id" value="{{ u.id }}">
+      {{ boton(t("admin.prueba_reiniciar"), "texto", chico=True, tipo="submit") }}
+    </form>
+    <form method="post" action="/admin/prueba/borrar#prueba" data-confirmar="{{ t('admin.prueba_confirmar', correo=u.correo) }}">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="id" value="{{ u.id }}">
+      {{ boton(t("comun.borrar"), "texto", chico=True, tipo="submit") }}
+    </form>
+  </div>
+  <details>
+    <summary>{{ t("admin.prueba_llenar") }}</summary>
+    <form class="pila" method="post" action="/admin/prueba/llenar#prueba" data-confirmar="{{ t('admin.prueba_confirmar_llenar', correo=u.correo) }}">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="id" value="{{ u.id }}">
+      {{ seleccion(t("admin.prueba_historial"), "historial", [("constante", t("admin.prueba_hist_constante")),
+           ("empezando", t("admin.prueba_hist_empezando")), ("crossfit", t("admin.prueba_hist_crossfit"))], "constante") }}
+      {% for parte in ("corridas", "entrenos", "salud", "plan", "inbody") %}{{ opcion(parte, t("admin.prueba_parte_" ~ parte), valor="1", marcado=True) }}{% endfor %}
+      <p>{{ t("admin.prueba_llenar_nota") }}</p>
+      <div class="acciones">{{ boton(t("admin.prueba_llenar_boton"), tipo="submit") }}</div>
+    </form>
+  </details>
 </div>
 {% endfor %}
 {% endcall %}
@@ -75,4 +100,5 @@
 </table></div>
 {% endcall %}
 <script src="/estaticos/confirmar.js"></script>
+<script src="/estaticos/admin_prueba.js"></script>
 {% endblock %}

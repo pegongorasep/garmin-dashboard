@@ -1,14 +1,16 @@
 """Cuentas de prueba (`@prueba.test`) desde /admin."""
 import re
 from datetime import date
+from pathlib import Path
 
 import httpx
+import pytest
+import sqlalchemy as sa
 
 from dashboard import paquete
-from web import auth, correo, cuentas_prueba
+from web import auth, correo, datos_prueba
 from web.config import Settings
-from web.modelos import Consentimiento, DatoGarmin, LigaLogin, Usuario
-from web.privacidad import VERSION_AVISO
+from web.modelos import AvisoOculto, Base, DatoGarmin, LigaLogin, Plan, Sincronizacion, Usuario
 from ayudas import HOY, csrf_de, listo, post
 
 
@@ -111,9 +113,9 @@ def test_no_admin_recibe_404(web_ctx):
 
 def test_historial_inventado():
     hoy = date(2026, 11, 26)   # jueves
-    for nombre in cuentas_prueba.HISTORIALES:
-        acts, detalles = cuentas_prueba.inventar_historial(nombre, hoy, "a@prueba.test")
-        assert (acts, detalles) == cuentas_prueba.inventar_historial(nombre, hoy, "a@prueba.test")
+    for nombre in datos_prueba.HISTORIALES:
+        acts, detalles = datos_prueba.inventar_historial(nombre, hoy, "a@prueba.test")
+        assert (acts, detalles) == datos_prueba.inventar_historial(nombre, hoy, "a@prueba.test")
         assert len({a["id"] for a in acts}) == len(acts) > 5
         fechas = [a["startTimeLocal"][:10] for a in acts]
         assert max(fechas) < "2026-11-26" and max(fechas) >= "2026-11-23" and min(fechas) >= "2026-09-28"
@@ -123,32 +125,9 @@ def test_historial_inventado():
         for a in acts:
             assert sum(a[f"hrTimeInZone_{z}"] for z in range(1, 6)) <= a["duration"]
             assert a["activityType"]["typeKey"] != "running" or a["distance"] > 0
-    tipos = {a["activityType"]["typeKey"] for a in cuentas_prueba.inventar_historial("crossfit", hoy, "a")[0]}
+    tipos = {a["activityType"]["typeKey"] for a in datos_prueba.inventar_historial("crossfit", hoy, "a")[0]}
     assert tipos == {"running", "hiit"}
-    assert cuentas_prueba.inventar_historial("empezando", hoy, "a")[1]   # trae tramos de trote y caminata
-
-
-def test_cada_historial_se_ve_en_su_data_json(web_ctx):
-    _, cl = admin_listo(web_ctx)
-    web_ctx.app.state.reloj = lambda: HOY
-    for nombre in ("vacia", *cuentas_prueba.HISTORIALES):
-        # el selector siempre viaja con el formulario; solo la casilla decide si hay datos
-        campos = {"historial": "constante"} if nombre == "vacia" else {"datos": "1", "historial": nombre}
-        r = cl.post("/admin/prueba/crear", data={"csrf": csrf_de(cl.get("/admin").text), "nombre": nombre, **campos})
-        u = cuenta_de(web_ctx, f"{nombre}@prueba.test")
-        with web_ctx.sesiones() as db:
-            filas = db.query(DatoGarmin).filter(DatoGarmin.usuario_id == u.id).count()
-            assert (filas == 0) == (nombre == "vacia")
-            fila = db.get(Usuario, u.id)
-            fila.nombre, fila.apellido = "Ana", "Prueba"
-            db.add(Consentimiento(usuario_id=u.id, version_aviso=VERSION_AVISO))
-            db.commit()
-        suyo = web_ctx.cliente()
-        post(suyo, liga_en(r.text))
-        assert suyo.get("/").status_code == 200
-        assert suyo.get("/data.json").status_code == 200
-    r = cl.post("/admin/prueba/crear", data={"csrf": csrf_de(cl.get("/admin").text), "nombre": "z", "datos": "1", "historial": "otro"})
-    assert r.status_code == 422 and cuenta_de(web_ctx, "z@prueba.test") is None
+    assert datos_prueba.inventar_historial("empezando", hoy, "a")[1]   # trae tramos de trote y caminata
 
 
 def test_una_cuenta_de_prueba_se_distingue(web_ctx):
@@ -175,3 +154,158 @@ def test_liga_de_la_misma_cuenta_no_avisa(web_ctx):
         token = auth.crear_liga(db, db.get(Usuario, uid))
     assert "Cambiar de cuenta" not in cl.get(f"/entrar/liga/{token}").text
     assert "given-name" in cl.get("/perfil").text
+
+
+# --- llenar, reiniciar y «llega una corrida» ---
+
+TODAS = {p: "1" for p in datos_prueba.PARTES}
+
+
+def cuenta_nueva(ctx, cl, nombre="ana"):
+    """(usuario, cliente con la sesión de esa cuenta de prueba)."""
+    r = cl.post("/admin/prueba/crear", data={"csrf": csrf_de(cl.get("/admin").text), "nombre": nombre})
+    suyo = ctx.cliente()
+    post(suyo, liga_en(r.text))
+    return cuenta_de(ctx, f"{nombre}@prueba.test"), suyo
+
+
+def accion(cl, ruta, u, **campos):
+    return cl.post(f"/admin/prueba/{ruta}", data={"csrf": csrf_de(cl.get("/admin").text), "id": u.id, **campos})
+
+
+def semana_actual(cl):
+    d = cl.get("/data.json").json()
+    return d, d["semanas_hoy"][d["semana_hoy_idx"]]
+
+
+@pytest.mark.parametrize("historial", list(datos_prueba.HISTORIALES))
+@pytest.mark.parametrize("dia", [23, 25, 29])   # lunes, miércoles y domingo
+def test_llenar_todo_deja_una_semana_a_medias(web_ctx, historial, dia):
+    _, cl = admin_listo(web_ctx)
+    web_ctx.app.state.reloj = lambda: HOY.replace(day=dia)
+    u, suyo = cuenta_nueva(web_ctx, cl)
+    r = accion(cl, "llenar", u, historial=historial, **TODAS)
+    assert "datos listos" in r.text
+    assert suyo.get("/").status_code == 200   # el perfil quedó completo: directo a Hoy
+    d, semana = semana_actual(suyo)
+    assert not d["ui"]["sin_plan"] and semana["n"] == 4 and d["composicion"]["mediciones"]
+    barras = d["ui"]["primer_inicio"]["barras"]
+    assert barras["llave"] == u.id and barras["vista"] == "compacta"   # con llave hay celebración; compacta: la semana se ve
+    assert d["hoy"]["semaforo"]["color"] != "sin_datos"
+    pasadas = [s for s in d["semanas_hoy"] if s.get("n") in (1, 2, 3)]
+    assert [s["plan"]["hechas"] for s in pasadas] == [s["plan"]["total"] for s in pasadas]
+    assert semana["plan"]["hechas"] < semana["plan"]["total"]
+
+
+@pytest.mark.parametrize("historial", list(datos_prueba.HISTORIALES))
+def test_llega_una_corrida_cumple_sesiones_hasta_completar(web_ctx, historial):
+    _, cl = admin_listo(web_ctx)
+    web_ctx.app.state.reloj = lambda: HOY
+    u, suyo = cuenta_nueva(web_ctx, cl)
+    accion(cl, "llenar", u, historial=historial, **TODAS)
+    _, semana = semana_actual(suyo)
+    hechas, total = semana["plan"]["hechas"], semana["plan"]["total"]
+    for n in range(hechas + 1, total + 1):
+        assert "llegó la corrida" in accion(cl, "corrida", u).text
+        assert semana_actual(suyo)[1]["plan"]["hechas"] == n
+    assert "ya completó la semana" in accion(cl, "corrida", u).text
+
+
+def test_llenar_solo_lo_marcado(web_ctx):
+    _, cl = admin_listo(web_ctx)
+    web_ctx.app.state.reloj = lambda: HOY
+    u, suyo = cuenta_nueva(web_ctx, cl)
+    assert "no tiene plan" in accion(cl, "corrida", u).text
+    assert "Marca al menos" in accion(cl, "llenar", u, historial="constante").text
+    assert accion(cl, "llenar", u, historial="otro", inbody="1").status_code == 422
+
+    def tipos():
+        with web_ctx.sesiones() as db:
+            return {t for (t,) in db.query(DatoGarmin.tipo).filter(DatoGarmin.usuario_id == u.id).distinct()}
+
+    accion(cl, "llenar", u, historial="constante", inbody="1")
+    assert tipos() == set()
+    accion(cl, "llenar", u, historial="constante", salud="1")
+    assert tipos() == {"dia", "sueno", "hrv"}
+    accion(cl, "llenar", u, historial="constante", corridas="1")
+    accion(cl, "llenar", u, historial="crossfit", entrenos="1")
+    d = suyo.get("/data.json").json()
+    assert d["ui"]["sin_plan"] and d["composicion"]["mediciones"]
+
+    def actividades():
+        with web_ctx.sesiones() as db:
+            return sorted(f.contenido["activityType"]["typeKey"] for f in
+                          db.query(DatoGarmin).filter(DatoGarmin.usuario_id == u.id, DatoGarmin.tipo == "actividad"))
+
+    antes = actividades()
+    assert set(antes) == {"running", "hiit"}
+    accion(cl, "llenar", u, historial="constante", entrenos="1")   # reemplaza los entrenos y no toca las corridas
+    assert actividades().count("running") == antes.count("running") and set(actividades()) == {"running", "strength_training"}
+    accion(cl, "llenar", u, historial="constante", plan="1")   # plan sin tocar las corridas
+    assert not suyo.get("/data.json").json()["ui"]["sin_plan"]
+
+
+def test_reiniciar_no_deja_nada_y_conserva_la_sesion(web_ctx):
+    _, cl = admin_listo(web_ctx)
+    web_ctx.app.state.reloj = lambda: HOY
+    u, suyo = cuenta_nueva(web_ctx, cl)
+    accion(cl, "llenar", u, historial="constante", **TODAS)
+    suyo.get("/data.json")
+    assert post(suyo, "/grupos/nuevo", nombre="Prueba").status_code == 303
+    with web_ctx.sesiones() as db:
+        db.add(Sincronizacion(usuario_id=u.id, tipo="normal"))
+        assert db.query(AvisoOculto).filter(AvisoOculto.usuario_id == u.id).count() == 1
+        db.commit()
+    assert "como recién creada" in accion(cl, "reiniciar", u).text
+    assert suyo.get("/").headers["location"] == "/perfil"   # misma sesión, como quien llega
+    with web_ctx.sesiones() as db:
+        # ninguna tabla guarda ya algo suyo (si aparece una tabla nueva con datos de persona, reiniciar debe borrarla)
+        for tabla in Base.metadata.sorted_tables:
+            if tabla.name == "sesiones":
+                continue
+            for col in tabla.columns:
+                if any(fk.column.table.name == "usuarios" for fk in col.foreign_keys):
+                    n = db.execute(sa.select(sa.func.count()).select_from(tabla).where(col == u.id)).scalar()
+                    assert n == 0, f"{tabla.name}.{col.name}"
+        limpio = db.get(Usuario, u.id)
+        assert limpio.correo == "ana@prueba.test" and limpio.nombre is None and limpio.sensor == "banda" and not limpio.sin_plan
+
+
+def test_las_acciones_nuevas_solo_sobre_cuentas_de_prueba(web_ctx):
+    admin_id, cl = admin_listo(web_ctx)
+    real, cl_real = listo(web_ctx, "b@x.com")
+    prueba, _ = listo(web_ctx, "c@prueba.test")
+    csrf, csrf_real = csrf_de(cl.get("/admin").text), csrf_de(cl_real.get("/privacidad/mis-datos").text)
+    for ruta in ("llenar", "reiniciar", "corrida"):
+        datos = {"historial": "constante", **TODAS}
+        for ident in (admin_id, real):
+            assert cl.post(f"/admin/prueba/{ruta}", data={"csrf": csrf, "id": ident, **datos}).status_code == 404
+        assert cl_real.post(f"/admin/prueba/{ruta}", data={"csrf": csrf_real, "id": prueba, **datos}).status_code == 404
+        assert cl.post(f"/admin/prueba/{ruta}", data={"id": prueba, **datos}).status_code == 403   # sin CSRF
+    with web_ctx.sesiones() as db:
+        assert db.get(Usuario, real).nombre == "Ana" and db.query(Plan).count() == 3
+
+
+def test_solo_las_cuentas_de_prueba_usan_el_generador():
+    raiz = Path(__file__).parent.parent
+    lo_importan = [f.relative_to(raiz).as_posix() for carpeta in ("web", "dashboard", "plan", "scripts")
+                   for f in sorted((raiz / carpeta).rglob("*.py"))
+                   if f.name != "datos_prueba.py" and re.search(r"^\s*(from|import)\b.*\bdatos_prueba\b", f.read_text(), re.M)]
+    assert lo_importan == ["web/cuentas_prueba.py"]
+
+
+def test_borrar_una_cuenta_con_datos_respeta_las_llaves_foraneas(web_ctx):
+    """Postgres no deja borrar a alguien mientras otra tabla lo apunte; SQLite solo lo exige si se le pide."""
+    _, cl = admin_listo(web_ctx)
+    web_ctx.app.state.reloj = lambda: HOY
+    u, suyo = cuenta_nueva(web_ctx, cl)
+    accion(cl, "llenar", u, historial="constante", **TODAS)
+    suyo.get("/data.json")
+    assert post(suyo, "/grupos/nuevo", nombre="Prueba").status_code == 303
+    with web_ctx.sesiones() as db:
+        db.add(Sincronizacion(usuario_id=u.id, tipo="normal"))
+        db.commit()
+    with web_ctx.motor.connect() as con:
+        con.exec_driver_sql("PRAGMA foreign_keys=ON")
+    assert "borrada" in accion(cl, "borrar", u).text
+    assert cuenta_de(web_ctx, "ana@prueba.test") is None
