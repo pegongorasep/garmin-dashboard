@@ -1,0 +1,365 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Celebraciones de logros</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;700&display=swap">
+<style>
+/* Una pantalla de Hoy simulada: control de caso, la tarjeta que se abre arriba y el contenido que baja */
+:root { --page:#eef3f7; --surface:#fff; --ink:#1d2a3a; --muted:#5e6e80; --grid:#d8e1ea; --accent:#177e75; --on-accent:#fff; --rojo:#c42f34; --oro:#d9780f; --azul:#2a78d6; --morado:#6250d6; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --page:#111a24; --surface:#1a2532; --ink:#e9eef4; --muted:#95a4b5; --grid:#2a3746; --accent:#52cfc2; --on-accent:#111a24; --rojo:#ee5a54; --oro:#fab219; --azul:#4590e8; --morado:#b79df2; color-scheme:dark } }
+:root[data-theme="dark"] { --page:#111a24; --surface:#1a2532; --ink:#e9eef4; --muted:#95a4b5; --grid:#2a3746; --accent:#52cfc2; --on-accent:#111a24; --rojo:#ee5a54; --oro:#fab219; --azul:#4590e8; --morado:#b79df2; color-scheme:dark }
+body { background:var(--page); color:var(--ink); font-family:Lexend,system-ui,sans-serif; line-height:1.45; }
+main { max-width:420px; margin:0 auto; padding-block:20px 48px; padding-left:max(16px,env(safe-area-inset-left,0px)); padding-right:max(16px,env(safe-area-inset-right,0px)); display:flex; flex-direction:column; gap:14px; }
+h1 { font-size:22px; margin:0; } p { margin:0; }
+.nota { color:var(--muted); font-size:13px; }
+.casos { display:grid; grid-template-columns:repeat(3,1fr); gap:4px; background:var(--surface); padding:4px; border-radius:12px; }
+button { font:500 14px Lexend,system-ui,sans-serif; color:var(--ink); background:none; border:0; border-radius:9px; padding:10px 6px; cursor:pointer; }
+button[aria-pressed="true"], .repetir { background:var(--accent); color:var(--on-accent); }
+button:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+.barra { display:flex; justify-content:space-between; align-items:center; gap:12px; }
+.pantalla { display:flex; flex-direction:column; }
+.hueco { display:grid; grid-template-rows:1fr; transition:grid-template-rows .4s ease; }
+.hueco > div { overflow:hidden; min-height:0; }
+.hueco.cerrado { grid-template-rows:0fr; }
+.tarjeta { position:relative; background:var(--surface); border-radius:20px; padding:16px 14px; margin-bottom:12px; text-align:center; }
+.tarjeta h2 { margin:0 30px 2px; font-size:20px; }
+.tarjeta.grande h2 { font-size:23px; }
+.otravez { margin-top:8px; color:var(--accent); }
+.tarjeta h2.pop { animation:pop .5s cubic-bezier(.3,1.7,.5,1); }
+@keyframes pop { from { transform:scale(.6); } }
+.x { position:absolute; top:6px; right:6px; width:36px; height:36px; padding:0; color:var(--muted); }
+svg { display:block; width:100%; height:auto; }
+.detalle { font-size:14px; transition:opacity .3s; } .detalle.falta { opacity:0; }
+.detalle b { color:var(--accent); }
+.otro { background:var(--surface); border-radius:20px; padding:14px 16px; margin-bottom:12px; }
+.otro i { display:block; height:8px; border-radius:4px; background:var(--grid); margin-top:10px; }
+@media (prefers-reduced-motion: reduce) { .hueco, .detalle { transition:none; } .tarjeta h2.pop { animation:none; } }
+</style>
+<main>
+  <h1>Celebraciones de logros</h1>
+  <div class="casos" role="group" aria-label="Logro">
+    <button data-caso="sesion" aria-pressed="true">Sesión</button>
+    <button data-caso="semana" aria-pressed="false">Semana</button>
+    <button data-caso="plan" aria-pressed="false">Plan</button>
+    <button data-caso="record" aria-pressed="false">Récord</button>
+    <button data-caso="carrera" aria-pressed="false">Carrera</button>
+    <button data-caso="prime" aria-pressed="false">Prime</button>
+    <button data-caso="grasa" aria-pressed="false">InBody grasa</button>
+    <button data-caso="musculo" aria-pressed="false">InBody músculo</button>
+    <button data-caso="ambas" aria-pressed="false">InBody ambas</button>
+  </div>
+  <div class="barra"><p class="nota" id="fase" aria-live="polite"></p><button class="repetir" id="repetir">Abrir la app otra vez</button></div>
+  <div class="pantalla">
+    <div class="hueco" id="hueco"><div><article class="tarjeta" id="tarjeta">
+      <button class="x" id="cerrar" aria-label="Cerrar">✕</button>
+      <h2 id="titulo"></h2>
+      <div id="escena"></div>
+      <p class="detalle" id="detalle"></p>
+      <button class="otravez" id="otravez">↻ Repetir</button>
+    </article></div></div>
+    <div class="otro"><b id="o1">Hoy</b><i style="width:70%"></i><i style="width:45%"></i></div>
+    <div class="otro"><b id="o2">Esta semana</b><i style="width:90%"></i><i style="width:60%"></i></div>
+  </div>
+  <p class="nota">Ejemplo con datos inventados.</p>
+</main>
+<script>
+const quieto = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const NS = "http://www.w3.org/2000/svg";
+const poner = (n, a) => { for (const [k, v] of Object.entries(a)) n.setAttribute(k, v); };
+const el = (tag, a = {}, padre) => { const n = document.createElementNS(NS, tag); poner(n, a); if (padre) padre.appendChild(n); return n; };
+const entre = (v) => Math.min(Math.max(v, 0), 1);
+const suave = (k) => (k < .5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2);
+const brinco = (ms, dur, alto) => (ms > 0 && ms < dur ? -alto * Math.sin(Math.PI * ms / dur) : 0);
+
+/* El monito: trazos redondos como el ícono de correr. Pies en (0,0), mira a la derecha. */
+function monito(svg) {
+  const g = el("g", { fill: "none", stroke: "var(--ink)", "stroke-width": 3, "stroke-linecap": "round", "stroke-linejoin": "round" }, svg);
+  const atras = el("path", { opacity: .5 }, g), torso = el("path", {}, g), banda = el("path", { stroke: "var(--accent)", "stroke-width": 2.2 }, g);
+  const frente = el("path", {}, g), cabeza = el("circle", { r: 4.3, fill: "var(--ink)", stroke: "none" }, g);
+  return (modo, fase, x, y, escala, opacidad = 1) => {
+    const rebote = modo === "corre" ? -2 * Math.abs(Math.sin(fase)) : 0;
+    const cadera = [-1.5, -13.5 + rebote], hombro = [1.2, -21.5 + rebote];
+    const tramo = (p, a, l) => [p[0] + l * Math.sin(a), p[1] + l * Math.cos(a)];
+    const linea = (...p) => "M" + p.map((q) => q.map((v) => v.toFixed(1)).join(" ")).join(" L");
+    const pierna = (m, f) => {
+      let muslo = m ? -.3 : .3, doblez = 0;
+      if (modo === "corre") { muslo = .15 + .75 * Math.sin(f); doblez = .2 + 1.35 * Math.max(0, Math.cos(f)); }
+      if (modo === "salto") { muslo = m ? -.35 : .9; doblez = 1.5; }
+      const rodilla = tramo(cadera, muslo, 7);
+      return linea(cadera, rodilla, tramo(rodilla, muslo - doblez, 7));
+    };
+    const brazo = (m, f) => {
+      let a = m ? -.35 : .35, b = a + .5;
+      if (modo === "corre") { a = -.85 * Math.sin(f); b = a + 1.5; }
+      if (modo === "salto" || modo === "gana") { a = m ? -2.45 : 2.45; b = m ? -2.9 : 2.9; }
+      const codo = tramo(hombro, a, 5.5);
+      return linea(hombro, codo, tramo(codo, b, 5));
+    };
+    frente.setAttribute("d", pierna(false, fase) + brazo(false, fase));
+    atras.setAttribute("d", pierna(true, fase + Math.PI) + brazo(true, fase + Math.PI));
+    torso.setAttribute("d", linea(cadera, hombro));
+    banda.setAttribute("d", `M-.6 ${-29 + rebote}Q3 ${-31.5 + rebote} 6.8 ${-29.4 + rebote}M-.6 ${-29 + rebote}l-5 ${modo === "corre" ? -.5 + Math.sin(fase * 1.7) : 2}`);
+    poner(cabeza, { cx: 3, cy: -27.5 + rebote });
+    poner(g, { transform: `translate(${x} ${y}) scale(${escala})`, opacity: opacidad });
+  };
+}
+
+/* Meta en perspectiva: poste de atrás, listón de lado a lado (el monito pasa por en medio) y poste de adelante */
+function porteria(svg, o) {
+  const A = [o.x + o.ancho, o.piso - 8 - o.alto], B = [o.x - o.ancho, o.piso + 8 - o.alto], M = [o.x, o.piso - o.alto];
+  const poste = (x, y1, y2) => el("path", { d: `M${x} ${y1}V${y2}`, stroke: "var(--muted)", "stroke-width": 3.5, "stroke-linecap": "round" }, svg);
+  const liston = () => el("path", { fill: "none", stroke: o.color, "stroke-width": o.grueso, "stroke-linejoin": "round" }, svg);
+  poste(A[0], o.piso - 8, o.techo ? o.techo[0] : A[1] - 8);
+  const atras = liston(), corre = monito(svg), frente = liston();
+  poste(B[0], o.piso + 8, o.techo ? o.techo[1] : B[1] - 8);
+  const mitad = (n, P, lado, ms) => {
+    const k = entre(ms / 600), s = suave(k), vuelo = Math.sin(Math.PI * k);
+    const fin = [M[0] + (P[0] + 5 * lado - M[0]) * s + 22 * vuelo, M[1] + (o.piso + (lado > 0 ? -12 : 6) - M[1]) * s - 10 * vuelo];
+    const c = [(P[0] + fin[0]) / 2 + 10 * vuelo, (P[1] + fin[1]) / 2 - 12 * vuelo + (ms > 0 ? 0 : 0)];
+    n.setAttribute("d", ms <= 0 ? `M${P}L${M}` : `M${P}Q${c} ${fin}`);
+  };
+  return { corre, rompe(ms) { mitad(atras, A, 1, ms); mitad(frente, B, -1, ms); } };
+}
+
+const azar = (i) => { const s = Math.sin(i * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
+function confeti(svg, x, piso) {
+  const colores = ["var(--accent)", "var(--oro)", "var(--rojo)", "var(--azul)", "var(--morado)"];
+  const papeles = Array.from({ length: 70 }, (_, i) => {
+    const desde = i % 2 ? [8, piso] : [332, piso];
+    return { n: el("rect", { x: -2.5, y: -1.5, width: i % 3 ? 5 : 3, height: i % 3 ? 3 : 6, rx: .6, fill: colores[i % 5], opacity: 0 }, svg),
+      x0: i < 24 ? x : desde[0], y0: i < 24 ? piso - 60 : desde[1],
+      vx: i < 24 ? (azar(i) - .5) * 220 : (i % 2 ? 1 : -1) * (40 + azar(i) * 190), vy: -(130 + azar(i + 99) * 150),
+      suelo: piso + 2 + azar(i + 7) * 12, giro: (azar(i + 3) - .5) * 900, tarda: azar(i + 5) * 350 };
+  });
+  return (ms) => papeles.forEach((p) => {
+    const t = Math.max(ms - p.tarda, 0) / 1000, sube = -p.vy / 260, freno = (1 - Math.exp(-1.4 * t)) / 1.4;
+    const cae = t < sube ? p.vy * t + 130 * t * t : -p.vy * p.vy / 520 + 55 * (t - sube) ** 1.5;
+    const y = Math.min(p.y0 + cae, p.suelo), abajo = y >= p.suelo;
+    poner(p.n, { opacity: t > 0 ? (abajo ? .8 : 1) : 0,
+      transform: `translate(${p.x0 + p.vx * freno} ${y}) rotate(${abajo ? p.giro : p.giro * t})` });
+  });
+}
+function chispas(svg, x, y) {
+  const rayos = Array.from({ length: 9 }, (_, i) => el("path", { stroke: i % 2 ? "var(--oro)" : "var(--accent)", "stroke-width": 3, "stroke-linecap": "round", opacity: 0 }, svg));
+  return (ms) => rayos.forEach((r, i) => {
+    const k = entre(ms / 600), a = Math.PI * (.05 + i * .1125), d = 24 + 22 * k, l = 9 * (1 - k);
+    poner(r, { d: `M${x - d * Math.cos(a)} ${y - d * Math.sin(a)}l${-l * Math.cos(a)} ${-l * Math.sin(a)}`, opacity: k > 0 && k < 1 ? 1 : 0 });
+  });
+}
+
+const CASOS = {
+  sesion: { titulo: "¡Llegaste a la meta!", detalle: "<b>✓</b> Fácil · 32 min<br>Llevas 3 de 4 esta semana", alto: 92,
+    corrida: 1500, dura: 2500, meta: 232, final: 284 },
+  semana: { titulo: "🎉 ¡Semana completa! 🎉", detalle: "<b>✓</b> Larga · 65 min<br>Cumpliste tus 4 sesiones", alto: 158,
+    corrida: 1800, dura: 4000, meta: 205, final: 262 },
+};
+function montarCorredor(nombre) {
+  const c = CASOS[nombre], grande = nombre === "semana", piso = c.alto - 20;
+  const svg = el("svg", { viewBox: `0 0 340 ${c.alto}`, "aria-hidden": "true" });
+  el("path", { d: `M6 ${piso + 2}H334`, stroke: "var(--grid)", "stroke-width": 4, "stroke-linecap": "round" }, svg);
+  const estela = el("path", { stroke: "var(--muted)", "stroke-width": 2, "stroke-linecap": "round" }, svg);
+  if (grande) {
+    el("path", { d: `M${c.meta - 26} 30L${c.meta + 26} 14`, stroke: "var(--rojo)", "stroke-width": 18, "stroke-linecap": "round" }, svg);
+    el("text", { x: c.meta, y: 26.5, "text-anchor": "middle", "font-size": 12, "font-weight": 700, "letter-spacing": 2, fill: "#fff", transform: `rotate(-17 ${c.meta} 22)` }, svg).textContent = "META";
+  }
+  const p = porteria(svg, { x: c.meta, piso, techo: grande && [14, 30], ancho: grande ? 26 : 15, alto: grande ? 38 : 24, grueso: grande ? 7 : 4, color: grande ? "var(--rojo)" : "var(--accent)" });
+  const fiesta = grande ? confeti(svg, c.meta, piso) : chispas(svg, c.final, piso - 22);
+  const caritas = grande ? [["🎉", 34], ["🥳", 312]].map(([e, x]) => { const t = el("text", { x: 0, y: 0, "text-anchor": "middle", "font-size": 30 }, svg); t.textContent = e; return { t, x }; }) : [];
+  const inicio = 24, donde = (ms) => inicio + (c.final - inicio) * suave(entre(ms / c.corrida));
+  let cruce = 0; while (cruce < c.corrida && donde(cruce) < c.meta - 4) cruce += 10;
+  const pinta = (ms) => {
+    const x = donde(ms), despues = ms - c.corrida;
+    const y = grande ? brinco(despues, 520, 34) + brinco(despues - 600, 460, 24) : brinco(despues, 560, 24);
+    const modo = ms <= 0 ? "quieto" : ms < c.corrida ? "corre" : y < -1 ? "salto" : "gana";
+    p.corre(modo, ms / 60, x, piso + y, grande ? 1.75 : 1.4);
+    p.rompe(ms - cruce);
+    fiesta(grande ? ms - cruce : despues - 100);
+    estela.setAttribute("d", modo === "corre" && x > 60 ? [10, 20, 30].map((h, i) => `M${x - 22 - i % 2 * 6} ${piso - h}h-${12 + i % 2 * 8}`).join("") : "");
+    caritas.forEach((k, i) => { const s = entre((despues - i * 150) / 450), r = s ? 1 + .5 * Math.sin(Math.PI * s) : 0; k.t.setAttribute("transform", `translate(${k.x} ${64 - 8 * brinco(despues - 600, 460, 1) * -1}) scale(${s ? r * Math.min(s * 3, 1) : 0})`); });
+    return { cruzo: ms >= cruce };
+  };
+  return { svg, pinta, c };
+}
+
+const mezcla = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
+const tramoMs = (ms, desde, dura) => entre((ms - desde) / dura);
+const lienzo = (caja, piso) => {
+  const svg = el("svg", { viewBox: caja, "aria-hidden": "true" });
+  el("path", { d: `M6 ${piso + 2}H334`, stroke: "var(--grid)", "stroke-width": 4, "stroke-linecap": "round" }, svg);
+  return svg;
+};
+const texto = (svg, t, a) => { const n = el("text", { "text-anchor": "middle", "font-weight": 700, fill: "var(--ink)", ...a }, svg); n.textContent = t; return n; };
+
+/* Monito de frente (InBody): panza y músculo van de 0 a 1; codo y mano son [separación desde el hombro, altura] */
+function fuerte(svg, x) {
+  const g = el("g", {}, svg);
+  const trazo = () => el("path", { fill: "none", stroke: "var(--ink)", "stroke-linecap": "round", "stroke-linejoin": "round" }, g);
+  const piernas = trazo(), brazos = trazo(), biceps = [-1, 1].map(() => el("circle", { fill: "var(--ink)" }, g));
+  const torso = el("path", { fill: "var(--ink)" }, g);
+  el("circle", { cx: x, cy: 38, r: 15, fill: "var(--ink)" }, g);
+  el("path", { d: `M${x - 14} 32Q${x} 23 ${x + 14} 32`, stroke: "var(--accent)", "stroke-width": 5, fill: "none", "stroke-linecap": "round" }, g);
+  el("path", { d: `M${x - 6} 39h.1M${x + 6} 39h.1M${x - 6} 44Q${x} 50 ${x + 6} 44`, stroke: "var(--surface)", "stroke-width": 3, fill: "none", "stroke-linecap": "round" }, g);
+  const ombligo = el("circle", { cx: x, cy: 93, r: 2, fill: "var(--surface)" }, g);
+  return (panza, mus, codo, mano) => {
+    const h = 14 + 14 * mus, b = 30 * panza, hombro = [h - 3, 64];
+    const E = [h + codo[0], codo[1]], M = [h + mano[0], mano[1]], B = mezcla(hombro, E, .55);
+    poner(torso, { d: `M${x - h} 58Q${x} 51 ${x + h} 58Q${x + 8 + b * 1.5} 88 ${x + 11} 107H${x - 11}Q${x - 8 - b * 1.5} 88 ${x - h} 58Z` });
+    poner(piernas, { d: `M${x - 7} 104L${x - 17} 136M${x + 7} 104L${x + 17} 136`, "stroke-width": 9 + 2 * mus });
+    poner(brazos, { d: [-1, 1].map((s) => `M${x + s * hombro[0]} ${hombro[1]}L${x + s * E[0]} ${E[1]}L${x + s * M[0]} ${M[1]}`).join(""), "stroke-width": 6 + 4 * mus });
+    biceps.forEach((c, i) => poner(c, { cx: x + (i ? 1 : -1) * B[0], cy: B[1] - 3 * mus, r: 2 + 8.5 * mus }));
+    ombligo.style.opacity = entre((panza - .35) * 3);
+  };
+}
+
+function escenaCuerpo(grasa, musculo) {
+  const svg = lienzo("0 0 340 150", 138), humo = Array.from({ length: 6 }, () => el("circle", { fill: "var(--muted)", opacity: 0 }, svg));
+  const dibuja = fuerte(svg, 170), destello = chispas(svg, 170, 62);
+  const filas = [grasa ? "<b>↓</b> Grasa 18.9 % → 17.6 %" : "", musculo ? "<b>↑</b> Músculo 35.4 → 36.1 kg" : ""].filter(Boolean);
+  const pinta = (ms) => {
+    const k = suave(tramoMs(ms, 600, 1400)), flex = suave(tramoMs(ms, 1900, 450)) * (1 - .3 * Math.max(0, Math.sin(2 * Math.PI * tramoMs(ms, 2450, 800))));
+    dibuja(grasa ? 1 - k : .12, musculo ? .08 + .92 * k : .2, mezcla([8, 85], [20, 66], flex), mezcla([10, 105], [8, 38], flex));
+    humo.forEach((c, i) => {
+      const v = grasa ? tramoMs(ms, 650 + i * 170, 700) : 0, s = i % 2 ? 1 : -1;
+      poner(c, { cx: 170 + s * (30 + 46 * v), cy: 92 - (i % 3) * 8 - 22 * v, r: 3 + 6 * v, opacity: v > 0 && v < 1 ? .55 * (1 - v) : 0 });
+    });
+    destello(ms - 2300);
+    return { cruzo: ms >= 1900 };
+  };
+  const titulo = grasa && musculo ? "¡Menos grasa y más músculo!" : grasa ? "¡Bajaste grasa!" : "¡Ganaste músculo!";
+  return { svg, pinta, c: { titulo, detalle: filas.join("<br>"), dura: 3400 } };
+}
+
+function escenaPrime() {
+  const svg = lienzo("0 -14 340 164", 138), dibuja = fuerte(svg, 170);
+  const barra = el("g", {}, svg);
+  el("path", { d: "M92 0H248", stroke: "var(--muted)", "stroke-width": 5, "stroke-linecap": "round" }, barra);
+  for (const [x, w, h, c] of [[96, 10, 36, "var(--rojo)"], [108, 8, 26, "var(--azul)"], [224, 8, 26, "var(--azul)"], [234, 10, 36, "var(--rojo)"]]) el("rect", { x, y: -h / 2, width: w, height: h, rx: 3, fill: c }, barra);
+  const fiesta = confeti(svg, 170, 138);
+  const estrella = el("path", { d: "M0-22L6.5-7 22-6 10 5 13.500 20 0 12-13.500 20-10 5-22-6-6.500-7Z", fill: "var(--oro)" }, svg);
+  const pinta = (ms) => {
+    const sube = suave(tramoMs(ms, 500, 1100)), tiembla = ms > 1000 && ms < 1900 ? Math.sin(ms / 22) * 2.2 * (1 - sube * .6) : 0;
+    const y = 112 - 108 * sube + tiembla;
+    dibuja(0, 1, mezcla([14, 90], [18, 40], sube), [8, y]);
+    barra.setAttribute("transform", `translate(0 ${y})`);
+    const s = tramoMs(ms, 1800, 600);
+    estrella.setAttribute("transform", `translate(293 ${40 - 50 * (1 - s)}) rotate(${360 * s}) scale(${s ? Math.min(s * 2, 1) + .35 * Math.sin(Math.PI * s) : 0})`);
+    fiesta(ms - 1700);
+    return { cruzo: ms >= 1600 };
+  };
+  return { svg, pinta, c: { titulo: "¡Superaste tu prime!", detalle: "<b>★</b> Grasa 16.8 %<br>Tu prime anterior era 17.2 %", dura: 3800 } };
+}
+
+function escenaRecord() {
+  const svg = lienzo("0 0 340 142", 128);
+  el("rect", { x: 163, y: 0, width: 14, height: 7, rx: 2, fill: "var(--accent)" }, svg);
+  el("circle", { cx: 170, cy: 42, r: 34, fill: "none", stroke: "var(--accent)", "stroke-width": 5 }, svg);
+  const punto = el("circle", { r: 4.5, fill: "var(--oro)" }, svg), hora = texto(svg, "", { x: 170, y: 49, "font-size": 19 });
+  const antes = texto(svg, "28:40", { x: 268, y: 48, "font-size": 17, fill: "var(--muted)", "text-decoration": "line-through" });
+  const menos = el("g", {}, svg);
+  el("rect", { x: -32, y: -15, width: 64, height: 30, rx: 15, fill: "var(--accent)" }, menos);
+  texto(menos, "−45 s", { y: 5, "font-size": 14, fill: "var(--on-accent)" });
+  const corre = monito(svg), destello = chispas(svg, 288, 104);
+  const pinta = (ms) => {
+    const t = tramoMs(ms, 400, 1500), k = suave(t), seg = Math.round(1720 - 45 * t), despues = ms - 1900, y = brinco(despues, 520, 22);
+    hora.textContent = `${Math.floor(seg / 60)}:${String(seg % 60).padStart(2, "0")}`;
+    const a = 6 * Math.PI * k;
+    poner(punto, { cx: 170 + 34 * Math.sin(a), cy: 42 - 34 * Math.cos(a) });
+    corre(ms < 400 ? "quieto" : t < 1 ? "corre" : y < -1 ? "salto" : "gana", ms / 42, 24 + 264 * k, 128 + y, 1.4);
+    antes.style.opacity = entre(despues / 300);
+    const s = tramoMs(ms, 2100, 450);
+    menos.setAttribute("transform", `translate(70 42) scale(${s ? Math.min(s * 2, 1) + .35 * Math.sin(Math.PI * s) : 0})`);
+    destello(despues - 80);
+    return { cruzo: ms >= 1900 };
+  };
+  return { svg, pinta, c: { titulo: "¡Nuevo récord en 5 km!", detalle: "<b>✓</b> 27:55<br>Antes: 28:40", dura: 3000 } };
+}
+
+function escenaCarrera() {
+  const svg = lienzo("0 0 340 138", 124), corre = monito(svg);
+  const medalla = el("g", {}, svg);
+  el("path", { d: "M170 75L176 90L182 76", fill: "none", stroke: "var(--rojo)", "stroke-width": 4, "stroke-linejoin": "round" }, medalla);
+  el("circle", { cx: 176, cy: 96, r: 9, fill: "var(--oro)" }, medalla);
+  el("circle", { cx: 176, cy: 96, r: 4.5, fill: "none", stroke: "var(--surface)", "stroke-width": 1.5 }, medalla);
+  const destello = chispas(svg, 176, 66), fiesta = confeti(svg, 170, 124);
+  const pinta = (ms) => {
+    const t = tramoMs(ms, 200, 1200), m = tramoMs(ms, 1500, 800), y = brinco(ms - 2450, 520, 14);
+    const cae = 1 - Math.abs(Math.cos(m * Math.PI * 2.5)) * (1 - m);
+    corre(ms < 200 ? "quieto" : t < 1 ? "corre" : ms < 2300 ? "quieto" : y < -1 ? "salto" : "gana", ms / 60, -24 + 194 * suave(t), 124 + y, 2.2);
+    poner(medalla, { transform: `translate(0 ${-130 * (1 - cae) + y})`, opacity: m ? 1 : 0 });
+    destello(ms - 2250);
+    fiesta(ms - 2450);
+    return { cruzo: ms >= 2200 };
+  };
+  return { svg, pinta, c: { titulo: "¡Carrera terminada!", detalle: "<b>✓</b> 10 km · 58:12<br>Llevas 3 carreras", dura: 4000 } };
+}
+
+function escenaPlan() {
+  const svg = lienzo("0 0 340 188", 174);
+  for (const [x, y, n] of [[68, 142, "2"], [136, 126, "1"], [206, 154, "3"]]) {
+    el("rect", { x, y, width: 66, height: 174 - y, rx: 5, fill: n === "1" ? "var(--accent)" : "var(--grid)" }, svg);
+    texto(svg, n, { x: x + 33, y: (y + 174) / 2 + 6, "font-size": 16, fill: n === "1" ? "var(--on-accent)" : "var(--muted)" });
+  }
+  const fiesta = confeti(svg, 170, 174), corre = monito(svg), copa = el("g", {}, svg);
+  el("path", { d: "M-14-16H14V-6Q14 6 0 8Q-14 6-14-6Z", fill: "var(--oro)" }, copa);
+  el("path", { d: "M-14-12h-7q0 12 10 12M14-12h7q0 12-10 12M0 8v8M-9 18h18", fill: "none", stroke: "var(--oro)", "stroke-width": 3.5, "stroke-linecap": "round" }, copa);
+  const pinta = (ms) => {
+    const t = tramoMs(ms, 200, 900), j = tramoMs(ms, 1100, 650), y = brinco(ms - 2600, 500, 12);
+    const x = j ? 40 + 130 * j : -24 + 64 * t, suelo = 174 - 48 * j - 55 * Math.sin(Math.PI * j);
+    corre(ms < 200 ? "quieto" : t < 1 ? "corre" : j < 1 ? "salto" : y < -1 ? "salto" : "gana", ms / 60, x, (j ? suelo : 174) + y, 2.1);
+    const s = tramoMs(ms, 1850, 600);
+    copa.setAttribute("transform", `translate(172.5 ${40 + 20 * (1 - s) + y}) scale(${s ? 1.15 * Math.min(s * 2, 1) + .4 * Math.sin(Math.PI * s) : 0})`);
+    fiesta(ms - 1900);
+    return { cruzo: ms >= 1900 };
+  };
+  return { svg, pinta, c: { titulo: "🏆 ¡Terminaste tu plan!", detalle: "<b>✓</b> 12 semanas · 31 de 36 sesiones<br>Prueba 5 km: 31:10 → 27:55", dura: 4200, grande: true } };
+}
+
+const ESCENAS = {
+  plan: escenaPlan, record: escenaRecord, carrera: escenaCarrera, prime: escenaPrime,
+  grasa: () => escenaCuerpo(true, false), musculo: () => escenaCuerpo(false, true), ambas: () => escenaCuerpo(true, true),
+};
+const montar = (n) => (ESCENAS[n] ? ESCENAS[n]() : montarCorredor(n));
+
+const $ = (id) => document.getElementById(id);
+let elegido = "sesion", escena = null, cuadro = 0, relojes = [];
+const parar = () => { cancelAnimationFrame(cuadro); relojes.forEach(clearTimeout); relojes = []; };
+const luego = (ms, fn) => relojes.push(setTimeout(fn, ms));
+function jugar() {
+  parar();
+  const e = escena, titulo = $("titulo"), detalle = $("detalle");
+  e.pinta(0); detalle.classList.add("falta"); titulo.classList.remove("pop");
+  $("fase").textContent = "Animando…";
+  let festejado = false; const t0 = performance.now();
+  const paso = (t) => {
+    const ms = Math.max(t - t0, 0), r = e.pinta(ms);
+    if (r.cruzo && !festejado) { festejado = true; detalle.classList.remove("falta"); titulo.offsetHeight; titulo.classList.add("pop"); }
+    if (ms < e.c.dura) cuadro = requestAnimationFrame(paso);
+    else $("fase").textContent = "Quieta, hasta que salgas";
+  };
+  cuadro = requestAnimationFrame(paso);
+}
+function abrir() {
+  parar();
+  escena = montar(elegido);
+  const hueco = $("hueco"), cuerpo = ["grasa", "musculo", "ambas", "prime"].includes(elegido);
+  $("escena").replaceChildren(escena.svg);
+  $("tarjeta").classList.toggle("grande", elegido === "semana" || !!escena.c.grande);
+  $("titulo").textContent = escena.c.titulo; $("detalle").innerHTML = escena.c.detalle;
+  $("o1").textContent = cuerpo ? "Progreso · Cuerpo" : "Hoy";
+  $("o2").textContent = cuerpo ? "Composición" : "Esta semana";
+  if (quieto) { escena.pinta(escena.c.dura + 2000); $("detalle").classList.remove("falta"); hueco.classList.remove("cerrado"); $("fase").textContent = "Sin movimiento"; return; }
+  hueco.style.transition = "none"; hueco.classList.add("cerrado"); hueco.offsetHeight; hueco.style.transition = "";
+  escena.pinta(0); $("detalle").classList.add("falta"); $("fase").textContent = "Cargando…";
+  luego(1000, () => { hueco.classList.remove("cerrado"); luego(450, jugar); });
+}
+$("repetir").onclick = abrir;
+$("otravez").onclick = () => { if (!quieto) jugar(); };
+$("cerrar").onclick = () => { parar(); $("hueco").classList.add("cerrado"); $("fase").textContent = "Cerrada"; };
+for (const b of document.querySelectorAll("[data-caso]")) b.onclick = () => {
+  elegido = b.dataset.caso;
+  document.querySelectorAll("[data-caso]").forEach((x) => x.setAttribute("aria-pressed", x === b));
+  abrir();
+};
+abrir();
+</script>
