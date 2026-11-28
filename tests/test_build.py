@@ -10,6 +10,7 @@ ROOT = Path(__file__).parent.parent
 from dashboard import build
 from dashboard import semanal
 from dashboard import validar
+from dashboard.construir import semanas as construir_semanas
 
 from dashboard.ajustes import cargar_config
 
@@ -289,6 +290,15 @@ def test_semanas_antes_del_plan_sin_actividad_y_tope():
     assert not any(s["inicio"] < "2026-10-05" for s in out["semanas_hoy"] if s.get("antes_plan"))
     out = _antes([_act(1, "2026-10-05", "running")])                                       # justo 13 semanas
     assert len([s for s in out["semanas_hoy"] if s.get("antes_plan")]) == 13
+
+
+def test_sin_semanas_de_plan_con_inicio_futuro_no_truena():
+    # quitar el plan antes de que empiece deja cero semanas y una fecha de inicio futura (daba 500 en la web)
+    hoy = datetime(2026, 11, 27, 21, 33, tzinfo=ZoneInfo("America/Merida"))
+    semanas, i = construir_semanas.build_semanas(hoy.date(), {"activities": [], "details": {}},
+                                                 {**CONFIG_FIXTURE, "plan_start": "2026-11-30"}, {"start": "2026-11-30", "weeks": []})
+    assert [s["inicio"] for s in semanas] == ["2026-11-23"] and i == 0
+    assert "plan_empieza" not in semanas[0]
 
 
 def test_semana_con_cuatro_corridas_trae_un_extra():

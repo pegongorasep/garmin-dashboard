@@ -266,7 +266,7 @@ def build_semanas(hoy: date, data: dict, config: dict, plan: dict):
     inicios = sorted({inicio + timedelta(weeks=i) for i in range(total)} | {monday(hoy)} | antes)
     # Siempre se abre en la semana de hoy; antes de que empiece el plan, esa semana liga a la semana 1.
     hoy_i = inicios.index(monday(hoy))
-    empieza = {"plan_empieza": {"texto": texto_inicio_plan(inicio), "idx": inicios.index(inicio)}} if monday(hoy) < inicio else {}
+    empieza = {"plan_empieza": {"texto": texto_inicio_plan(inicio), "idx": inicios.index(inicio)}} if total and monday(hoy) < inicio else {}
     semanas = [{**build_semana(i, hoy, data, config, plan), **({"antes_plan": True} if i in antes else {}),
                 **(empieza if i == monday(hoy) else {})} for i in inicios]
     return semanas, hoy_i

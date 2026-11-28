@@ -337,3 +337,16 @@ def test_entendido_marca_solo_ese_y_lo_visto_de_la_ia_no_se_deshace(web_ctx):
         assert not cambios.puede_deshacer(db.get(Cambio, c1)) and cambios.puede_deshacer(db.get(Cambio, c2))
         with pytest.raises(cambios.NoSeDeshace):
             cambios.deshacer(db, db.get(Usuario, uid), c1)
+
+
+def test_quitar_el_plan_antes_de_que_empiece_no_rompe_el_inicio(web_ctx):
+    uid, cl = listo(web_ctx)   # hoy es 2026-11-25
+    with web_ctx.sesiones() as db:
+        a = db.get(Ajustes, uid)
+        config = copy.deepcopy(a.config)
+        config["corrida"]["inicio"] = "2026-11-30"
+        a.config = config
+        db.commit()
+    assert cl.post("/ajustes/plan", data={"csrf": tok(cl), "accion": "quitar"}).status_code == 303
+    r = cl.get("/data.json")
+    assert r.status_code == 200 and r.json()["ui"]["sin_plan"]
