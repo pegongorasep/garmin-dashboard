@@ -120,6 +120,21 @@ async def semana_pasada(request: Request, usuario=Depends(actual), db: Session =
     return await _completa(request, usuario, db, settings, True)
 
 
+@router.post("/admin/prueba/inbody")
+async def inbody(request: Request, usuario=Depends(actual), db: Session = Depends(get_db), settings=Depends(get_settings)):
+    form = await formulario(request)
+    quien = admin.admin_de(usuario, settings)
+    u = de_prueba(db, form.get("id"), settings)
+    tipo = str(form.get("tipo", ""))
+    if tipo not in datos_prueba.TIPOS_INBODY:
+        raise HTTPException(422)
+    resultado = datos_prueba.nuevo_inbody(db, u, _hoy(request, db, u), tipo)
+    t = request.state.t
+    if resultado == "lista":
+        return admin.pagina(request, db, quien, prueba_mensaje=t("admin.prueba_inbody_lista", correo=u.correo))
+    return admin.pagina(request, db, quien, prueba_error=t(f"admin.prueba_inbody_{resultado}", correo=u.correo))
+
+
 @router.post("/admin/prueba/borrar")
 async def borrar(request: Request, usuario=Depends(actual), db: Session = Depends(get_db), settings=Depends(get_settings)):
     form = await formulario(request)

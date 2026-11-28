@@ -213,7 +213,7 @@ def _build(data: dict, plan: dict, config: dict, ahora: datetime) -> dict:
         "semanas_hoy": semanas_hoy, "semana_hoy_idx": semana_hoy_idx,
         **({"semana_libre": build_semana_libre(hoy, data, config)} if config.get("sin_plan") else {}),
         "racha": racha_json,
-        "celebraciones": celebraciones(hoy, semanas_hoy),
+        "celebraciones": celebraciones(hoy, semanas_hoy, data.get("inbody") if config.get("inbody", True) else None),
         "plan": {"inicio": plan["start"], "semana_actual": n, "semanas_repetidas": repetidas,
                  "nivel": (plan.get("meta") or {}).get("nivel"), "largo": len(plan["weeks"]),
                  "bloques": sorted({w["block"] for w in plan["weeks"] if w.get("block") is not None}),

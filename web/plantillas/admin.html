@@ -76,6 +76,16 @@
     </form>
   </div>
   <details>
+    <summary>{{ t("admin.prueba_inbody") }}</summary>
+    <form class="pila" method="post" action="/admin/prueba/inbody#prueba">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="id" value="{{ u.id }}">
+      {{ seleccion(t("admin.prueba_inbody_tipo"), "tipo", [("grasa", t("admin.prueba_inbody_grasa")), ("musculo", t("admin.prueba_inbody_musculo")),
+           ("ambas", t("admin.prueba_inbody_ambas")), ("prime", t("admin.prueba_inbody_prime")), ("sin_mejora", t("admin.prueba_inbody_sin_mejora"))], "grasa") }}
+      <div class="acciones">{{ boton(t("admin.prueba_inbody"), tipo="submit") }}</div>
+    </form>
+  </details>
+  <details>
     <summary>{{ t("admin.prueba_llenar") }}</summary>
     <form class="pila" method="post" action="/admin/prueba/llenar#prueba" data-confirmar="{{ t('admin.prueba_confirmar_llenar', correo=u.correo) }}">
       <input type="hidden" name="csrf" value="{{ csrf }}">

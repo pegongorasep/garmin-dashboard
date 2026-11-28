@@ -16,9 +16,9 @@ globalThis.localStorage = new Almacen();
 Object.defineProperty(Nodo.prototype, "isConnected", { get() { return !!this.padre; } });
 Nodo.prototype.prepend = function (n) { n.padre = this; this.hijos.unshift(n); };
 Nodo.prototype.replaceWith = function (n) { const i = this.padre.hijos.indexOf(this); this.padre.hijos[i] = n; n.padre = this.padre; this.padre = null; };
-const hoyNodo = new Nodo("div"), appNodo = new Nodo("div");
-hoyNodo.hidden = false; appNodo.hidden = false;
-const $ = (id) => ({ "vista-hoy": hoyNodo, app: appNodo })[id];
+const hoyNodo = new Nodo("div"), appNodo = new Nodo("div"), progNodo = new Nodo("div"), cuerpoNodo = new Nodo("div");
+hoyNodo.hidden = false; appNodo.hidden = false; progNodo.hidden = false; cuerpoNodo.hidden = false;
+const $ = (id) => ({ "vista-hoy": hoyNodo, app: appNodo, "vista-progreso": progNodo, "prog-cuerpo": cuerpoNodo })[id];
 let llave = 7;
 const ui = () => ({ primer_inicio: llave === null ? {} : { barras: { llave } } });
 let nid = 0;   // temporizadores con su id (el reloj de RELOJ borra todos al cancelar uno)
@@ -33,6 +33,10 @@ const ses = (id, fecha = "2026-11-25", nombre = "Fácil", minutos = 30) => ({ id
 const sem = (inicio, cubre, extra = {}) => ({ id: `semana:${inicio}`, tipo: "semana", fecha: "2026-11-25", inicio, sesiones: cubre.length, minutos: 90, pasada: false, cubre, ...extra });
 const datos = (...hoy) => ({ generado: "2026-11-25T18:00-06:00", celebraciones: { hoy, cuerpo: null } });
 const primera = () => { repintar(datos()); };   // un teléfono que ya conoce esta cuenta: registro vacío
+const rec = (fecha, tipo, extra = {}) => ({ id: `inbody:${fecha}`, fecha, tipo, superado: false, datos: { pgc_antes: 18.9, pgc: 17.6, mme_antes: 35.4, mme: 36.1, mejora: tipo, ...extra } });
+const datosC = (cuerpo, ...hoy) => ({ generado: "2026-11-25T18:00-06:00", celebraciones: { hoy, cuerpo } });
+const repintarCuerpo = (d) => { cuerpoNodo.hijos.forEach((n) => { n.padre = null; }); cuerpoNodo.hijos = []; cuerpoNodo.append(new Nodo("section")); CELEBRA_HOY.pintarCuerpo(d); };
+const tarjetasC = () => cuerpoNodo.hijos.filter((n) => clase(n).includes("cel-hueco"));
 const tarjetas = () => hoyNodo.hijos.filter((n) => clase(n).includes("cel-hueco"));
 """
 
@@ -95,7 +99,7 @@ avanza(6000);
 console.log(JSON.stringify([primeraVez, conocido, antes, tarjetas().length, pos, textos(tarjetas()[0]).slice(0, 2), sin_fin, guardado().hoy]));
 """)
     primera, conocido, antes, despues, pos, textos, sin_fin, con_fin = r
-    assert primera == [0, {"hoy": {"sesion:2026-11-25:0": "2026-11-25"}}] and conocido == 0
+    assert primera == [0, {"hoy": {"sesion:2026-11-25:0": "2026-11-25"}, "cuerpo": ""}] and conocido == 0
     assert antes == 0 and despues == 1 and pos == 0   # espera ~1 s y entra arriba de todo
     assert textos == ['t_sesion', 'l_hecha{"nombre":"Larga","min":60}']
     assert "sesion:2026-11-25:1" not in sin_fin and "sesion:2026-11-25:1" in con_fin   # se anota al terminar, no antes
@@ -226,7 +230,7 @@ falla.guardar = false; localStorage.setItem("celebrado-7", "{"); repintar(datos(
 repintar({ generado: "2026-11-25T18:00-06:00" }); res.push(tarjetas().length);   // datos viejos, sin la clave
 console.log(JSON.stringify(res));
 """)
-    assert r == [0, [], 0, 0, None, 0, {"hoy": {"sesion:2026-11-25:0": "2026-11-25"}}, 0]
+    assert r == [0, [], 0, 0, None, 0, {"hoy": {"sesion:2026-11-25:0": "2026-11-25"}, "cuerpo": ""}, 0]
 
 
 @con_node
@@ -251,3 +255,100 @@ def test_textos_nuevos_y_lo_anterior_ya_no_esta():
         texto = (SITE / ruta).read_text(encoding="utf-8")
         assert not re.search(r"sesionCumplida|semanaVista|semana-vista|animar\.logro|logro:|logro-onda|logro-marca|logroDemo", texto), ruta
     assert "unaVez" in (SITE / "componentes.js").read_text(encoding="utf-8")
+
+
+# --- InBody en Cuerpo ---
+
+@con_node
+def test_titulo_y_lineas_de_inbody_prime_antes_que_mejora():
+    r = _node("""
+const c = (x) => { const r = CELEBRA_HOY.contenidoCuerpo(x); return r && { escena: r.escena, titulo: r.titulo, lineas: r.lineas, marcas: r.marcas }; };
+const d = { pgc_antes: 18.9, pgc: 17.6, mme_antes: 35.4, mme: 36.1, prime_pgc: 17.2, prime_mme: 35.9 };
+console.log(JSON.stringify([c(rec("2026-11-20", "grasa")), c(rec("2026-11-20", "musculo")), c(rec("2026-11-20", "ambas")),
+  c({ ...rec("2026-11-20", "prime", { ...d, mejora: "ambas" }), superado: true }), c({ ...rec("2026-11-20", "prime", { ...d, mejora: null }), superado: false }),
+  c(rec("2026-11-20", null)), c(null)]));
+""")
+    grasa, musculo, ambas, superado, alcanzado, sin, nada = r
+    assert grasa["titulo"] == "t_grasa" and grasa["lineas"] == ['l_grasa{"antes":"18.9","ahora":"17.6"}'] and grasa["marcas"] == {"inbody:2026-11-20": "2026-11-20"}
+    assert musculo["titulo"] == "t_musculo" and musculo["lineas"] == ['l_musculo{"antes":"35.4","ahora":"36.1"}']
+    assert ambas["titulo"] == "t_ambas" and len(ambas["lineas"]) == 2
+    assert superado["escena"] == "prime" and superado["titulo"] == "t_prime"
+    assert superado["lineas"] == ['l_prime{"ahora":"17.6"}', 'l_prime_antes{"antes":"17.2"}', 'l_grasa{"antes":"18.9","ahora":"17.6"}',
+                                  'l_musculo{"antes":"35.4","ahora":"36.1"}']   # prime primero, la mejora como línea
+    assert alcanzado["titulo"] == "t_prime_alcanzado" and len(alcanzado["lineas"]) == 2
+    assert sin is None and nada is None
+
+
+@con_node
+def test_inbody_nuevo_sale_al_ver_cuerpo_una_vez_y_se_anota_al_terminar():
+    r = _node("""
+localStorage.setItem("celebrado-7", JSON.stringify({ hoy: {}, cuerpo: "2026-11-01" }));
+const d = datosC(rec("2026-11-20", "grasa"));
+repintarCuerpo(d); avanza(900); const antes = tarjetasC().length; avanza(200);
+const nodo = tarjetasC()[0], pos = cuerpoNodo.hijos.indexOf(nodo), sin_fin = guardado().cuerpo;
+avanza(6000);
+const con_fin = guardado().cuerpo;
+repintarCuerpo(d); avanza(3000);   // repintar: mismo nodo, sin animar
+console.log(JSON.stringify([antes, pos, textos(nodo).slice(0, 2), sin_fin, con_fin, tarjetasC()[0] === nodo, tarjetasC().length, raf.length, timers.length, guardado().hoy]));
+""")
+    assert r == [0, 0, ["t_grasa", 'l_grasa{"antes":"18.9","ahora":"17.6"}'], "2026-11-01", "2026-11-20", True, 1, 0, 0, {}]
+
+
+@con_node
+def test_inbody_x_anota_viejo_o_sin_mejora_no_celebra_y_sin_llave_nada():
+    r = _node("""
+localStorage.setItem("celebrado-7", JSON.stringify({ hoy: {}, cuerpo: "2026-11-10" }));
+repintarCuerpo(datosC(rec("2026-11-05", "grasa"))); avanza(3000); const vieja = [tarjetasC().length, guardado().cuerpo];   // capturó una vieja
+repintarCuerpo(datosC(rec("2026-11-20", null))); avanza(3000); const sin = [tarjetasC().length, guardado().cuerpo];       // medición nueva sin mejora: solo anota
+repintarCuerpo(datosC(rec("2026-11-22", "musculo"))); avanza(1100); boton(tarjetasC()[0], "boton-ico").on.click();
+const x = [guardado().cuerpo, clase(tarjetasC()[0]).includes("cerrado")];
+repintarCuerpo(datosC(rec("2026-11-22", "musculo"))); avanza(3000);
+llave = null; localStorage.removeItem("celebrado-7"); repintarCuerpo(datosC(rec("2026-11-30", "grasa"))); avanza(3000);
+console.log(JSON.stringify([vieja, sin, x, tarjetasC().length, Object.keys(localStorage)]));
+""")
+    assert r == [[0, "2026-11-10"], [0, "2026-11-20"], ["2026-11-22", True], 0, []]
+
+
+@con_node
+def test_inbody_primera_vez_solo_anota_con_registro_de_c2_sin_cuerpo_o_sin_registro():
+    r = _node("""
+const res = [];
+localStorage.setItem("celebrado-7", JSON.stringify({ hoy: { a: "2026-11-25" } }));   // lo que guardó C2: sin `cuerpo`
+repintarCuerpo(datosC(rec("2026-11-20", "grasa"))); avanza(3000); res.push(tarjetasC().length, guardado());
+repintarCuerpo(datosC(rec("2026-11-24", "grasa"))); avanza(1100); avanza(6000); res.push(tarjetasC().length);   // la siguiente sí
+localStorage.removeItem("celebrado-7");                                  // abrió directo en Cuerpo
+repintarCuerpo(datosC(rec("2026-11-20", "grasa"))); avanza(3000); res.push(tarjetasC().length, guardado());
+repintar(datos(ses("sesion:2026-11-25:0"))); avanza(3000); res.push(tarjetas().length, guardado());   // y luego Hoy: primera vez de Hoy
+console.log(JSON.stringify(res));
+""")
+    assert r == [0, {"hoy": {"a": "2026-11-25"}, "cuerpo": "2026-11-20"}, 1, 0, {"cuerpo": "2026-11-20"}, 0,
+                 {"cuerpo": "2026-11-20", "hoy": {"sesion:2026-11-25:0": "2026-11-25"}}]
+
+
+@con_node
+def test_hoy_anota_inbody_la_primera_vez_pero_no_adelanta_lo_que_cuerpo_aun_no_vio():
+    r = _node("""
+const res = [];
+localStorage.setItem("celebrado-7", JSON.stringify({ hoy: {} }));   // registro de C2, abre Hoy
+repintar(datosC(rec("2026-11-20", "grasa"))); res.push(guardado().cuerpo);
+repintar(datosC(rec("2026-11-24", "grasa"))); avanza(3000); res.push(guardado().cuerpo, tarjetas().length);   // Hoy no celebra InBody ni lo anota
+repintarCuerpo(datosC(rec("2026-11-24", "grasa"))); avanza(1100); res.push(tarjetasC().length);   // al volver a Cuerpo (tras registrar y recargar), sale
+localStorage.removeItem("celebrado-7"); repintar(datosC(null)); res.push(guardado().cuerpo);   // sin InBody: "" (cualquier medición será nueva)
+repintarCuerpo(datosC(rec("2026-11-24", "ambas"))); avanza(1100); res.push(tarjetasC().length);
+console.log(JSON.stringify(res));
+""")
+    assert r == ["2026-11-20", "2026-11-20", 0, 1, "", 1]
+
+
+@con_node
+def test_cuerpo_escondido_espera_y_la_tarjeta_de_hoy_y_la_de_cuerpo_son_independientes():
+    r = _node("""
+localStorage.setItem("celebrado-7", JSON.stringify({ hoy: {}, cuerpo: "2026-11-01" }));
+cuerpoNodo.hidden = true;                                         // Corridas a la vista
+const d = datosC(rec("2026-11-20", "grasa"), ses("sesion:2026-11-25:0"));
+repintar(d); repintarCuerpo(d); avanza(1100);
+const solo_hoy = [tarjetas().length, tarjetasC().length];
+cuerpoNodo.hidden = false; CELEBRA_HOY.revisar(); avanza(1100);
+console.log(JSON.stringify([solo_hoy, tarjetas().length, tarjetasC().length]));
+""")
+    assert r == [[1, 0], 1, 1]

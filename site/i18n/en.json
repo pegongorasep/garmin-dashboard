@@ -105,6 +105,7 @@
 "sitio.celebra.t_musculo": "You gained muscle!",
 "sitio.celebra.t_plan": "🏆 You finished your plan!",
 "sitio.celebra.t_prime": "You beat your prime!",
+"sitio.celebra.t_prime_alcanzado": "You reached your prime!",
 "sitio.celebra.t_record": "New record at {dist}!",
 "sitio.celebra.t_semana": "You completed the week!",
 "sitio.celebra.t_semana_pasada": "You completed last week!",

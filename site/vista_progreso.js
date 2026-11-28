@@ -75,7 +75,7 @@ function renderProgreso(d) {
   if (!periodoTodo && ![4, 8, 12].includes(periodo)) periodo = 8;
   if (periodoTodo) periodo = ops.find((p) => p.todo).n;   // para los textos y los números del periodo
   PINTAR.progreso = [];
-  PINTAR.cuerpo = [];
+  PINTAR.cuerpo = [() => CELEBRA_HOY.pintarCuerpo(d)];   // la tarjeta de InBody sale al ver Cuerpo
   const raiz = $("vista-progreso");
   const prog = d.progreso || {};
   const hayCorridas = (prog.corridas || []).length || (prog.semanas || []).some((x) => (x.minutos || 0) > 0);

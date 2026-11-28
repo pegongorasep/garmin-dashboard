@@ -22,6 +22,7 @@ from .modelos import (ActividadManual, Ajustes, AvisoOculto, CacheData, Cambio, 
 from .privacidad import VERSION_AVISO
 
 PARTES = ("corridas", "entrenos", "salud", "plan", "inbody")
+TIPOS_INBODY = ("grasa", "musculo", "ambas", "prime", "sin_mejora")
 # tipo de datos de prueba que se puede elegir -> persona del simulador de la que salen sus semanas y su plan
 HISTORIALES = {"constante": "base_intermedia", "empezando": "novata_trota_camina", "crossfit": "pedro_like"}
 RITMO_TROTE = {"empezando": (8.0, 9.5), "constante": (6.2, 7.2), "crossfit": (5.8, 6.8)}   # min/km
@@ -152,11 +153,34 @@ def salud(hoy: date, semilla: str) -> dict:
 
 
 def mediciones(hoy: date) -> list:
-    """Tres InBody inventados que van mejorando."""
+    """Tres InBody inventados: mejoran y la última retrocede un poco (el prime queda en la de en medio, así «Nuevo InBody» puede
+    dar mejora sin prime)."""
     return [{"fecha": (hoy - timedelta(days=hace)).isoformat(), "peso_kg": peso, "mme_kg": mme, "pgc": pgc,
              "puntuacion": puntos, "grasa_visceral": visceral}
-            for hace, peso, mme, pgc, puntos, visceral in ((84, 74.8, 31.2, 24.6, 72, 9), (42, 73.9, 31.6, 23.1, 74, 8),
-                                                           (7, 73.2, 32.0, 21.8, 77, 7))]
+            for hace, peso, mme, pgc, puntos, visceral in ((84, 74.8, 31.2, 24.6, 72, 9), (42, 73.0, 33.0, 21.0, 79, 7),
+                                                           (7, 73.9, 32.0, 22.5, 75, 8))]
+
+
+def nuevo_inbody(db: Session, u: Usuario, hoy: date, tipo: str) -> str:
+    """Agrega una medición InBody que mejora grasa / músculo / ambas, que es prime o que no mejora nada (`TIPOS_INBODY`), contra la
+    última. Va de hoy (o el día siguiente a la última si ya hay una de hoy). Devuelve "lista" o "sin_inbody". Hace commit."""
+    meds = cambios.instantanea(db, u.id, ("inbody",))["inbody"]
+    if not meds:
+        return "sin_inbody"
+    ult = meds[-1]
+    pgc, mme = ult["pgc"], ult["mme_kg"]
+    if tipo == "prime":   # el prime es la de menos grasa (sin marca): menos grasa que todas y más músculo que todas
+        pgc, mme = min(m["pgc"] for m in meds) - 0.3, max(m["mme_kg"] for m in meds) + 0.2
+    else:
+        pgc -= 0.8 if tipo in ("grasa", "ambas") else 0
+        mme += 0.5 if tipo in ("musculo", "ambas") else 0
+    fecha = max(hoy, date.fromisoformat(ult["fecha"]) + timedelta(days=1)).isoformat()
+    nueva = {**ult, "fecha": fecha, "pgc": round(pgc, 1), "mme_kg": round(mme, 1), "peso_kg": round(ult["peso_kg"] - 0.4, 1)}
+    nueva.pop("masa_grasa_kg", None)
+    cambios.aplicar_cambio(db, u, None, "sistema", f"InBody de prueba ({tipo})", {"inbody": [*meds, nueva]})
+    db.execute(sa.delete(CacheData).where(CacheData.usuario_id == u.id))
+    db.commit()
+    return "lista"
 
 
 def _poner_plan(db: Session, u: Usuario, historial: str, hoy: date) -> None:

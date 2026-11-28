@@ -360,3 +360,17 @@ def test_completa_la_semana_pasada_cuando_le_faltaban(web_ctx):
     d, hechas, total, _ = _hechas(suyo, -1)
     assert hechas == total > 0
     assert [x["pasada"] for x in d["celebraciones"]["hoy"] if x["tipo"] == "semana"] == [True]
+
+
+@pytest.mark.parametrize("tipo, esperado", [("grasa", "grasa"), ("musculo", "musculo"), ("ambas", "ambas"), ("prime", "prime"), ("sin_mejora", None)])
+def test_nuevo_inbody_de_prueba_deja_la_celebracion_de_cuerpo(web_ctx, tipo, esperado):
+    _, cl = admin_listo(web_ctx)
+    u, suyo = cuenta_nueva(web_ctx, cl)
+    assert "no tiene mediciones" in accion(cl, "inbody", u, tipo=tipo).text
+    accion(cl, "llenar", u, historial="constante", **TODAS)
+    antes = suyo.get("/data.json").json()["celebraciones"]["cuerpo"]
+    assert antes["tipo"] is None   # la última de las tres de prueba retrocede: no celebra por sí sola
+    assert "se agregó la medición" in accion(cl, "inbody", u, tipo=tipo).text
+    cuerpo = suyo.get("/data.json").json()["celebraciones"]["cuerpo"]
+    assert cuerpo["tipo"] == esperado and cuerpo["fecha"] > antes["fecha"] and cuerpo["id"] == f"inbody:{cuerpo['fecha']}"
+    assert accion(cl, "inbody", u, tipo="otra").status_code == 422

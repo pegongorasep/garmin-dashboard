@@ -89,3 +89,78 @@ def test_huella_del_codigo_incluye_subcarpetas_y_rutas(tmp_path):
     (tmp_path / "dashboard" / "metricas" / "b.py").rename(tmp_path / "dashboard" / "metricas" / "c.py")
     assert len({inicial, con_sub, cambiada, _huella_codigo(tmp_path)}) == 4   # agregar, editar o renombrar un archivo de una subcarpeta la mueve
     assert _huella_codigo() == __import__("web.calculo", fromlist=["CODIGO"]).CODIGO
+
+
+# --- InBody (C5) ---
+
+def med(fecha, pgc, mme, peso=75.0):
+    return {"fecha": fecha, "peso_kg": peso, "mme_kg": mme, "pgc": pgc}
+
+
+def cuerpo(*meds, prime=None):
+    return celebraciones(HOY, [], {"nota": None, "prime": prime, "mediciones": list(meds)})["cuerpo"]
+
+
+BASE = med("2026-10-01", 20.0, 35.0)
+
+
+def test_cuerpo_umbrales_en_el_borde_y_flotantes():
+    prima = med("2026-09-01", 15.0, 40.0)   # un prime lejano: lo que sigue se mide solo contra la medición anterior
+    tipo = lambda g, m: cuerpo(prima, BASE, med("2026-11-01", g, m))["tipo"]   # noqa: E731
+    assert tipo(19.5, 35.0) == "grasa" and tipo(19.6, 35.0) is None   # 0.5 puntos justos sí, 0.4 no
+    assert tipo(20.0, 35.3) == "musculo" and tipo(20.0, 35.2) is None
+    assert tipo(19.5, 35.3) == "ambas"
+    assert cuerpo(prima, med("2026-10-01", 18.9, 35.4), med("2026-11-01", 18.4, 35.4))["tipo"] == "grasa"   # 18.9 - 18.4 = 0.4999... en flotante
+    assert cuerpo(prima, med("2026-10-01", 20.0, 35.1), med("2026-11-01", 20.0, 35.4))["tipo"] == "musculo"   # 35.4 - 35.1 = 0.2999...
+    r = cuerpo(BASE, med("2026-11-01", 19.0, 35.0))
+    assert r["id"] == "inbody:2026-11-01" and r["fecha"] == "2026-11-01" and r["datos"]["pgc_antes"] == 20.0 and r["datos"]["mejora"] == "grasa"
+
+
+def test_cuerpo_sin_datos_una_sola_medicion_o_sin_mejora_va_con_la_fecha():
+    assert cuerpo() is None and celebraciones(HOY, [], None)["cuerpo"] is None
+    assert cuerpo(BASE) == {"id": "inbody:2026-10-01", "fecha": "2026-10-01", "tipo": None, "superado": False, "datos": {}}
+    assert cuerpo(BASE, med("2026-11-01", 20.5, 34.0))["tipo"] is None and cuerpo(BASE, med("2026-11-01", 20.5, 34.0))["fecha"] == "2026-11-01"
+
+
+def test_cuerpo_prime_sin_marca_es_la_de_menos_grasa_y_exige_las_dos_cosas():
+    pasado = med("2026-09-01", 17.0, 36.0)   # el prime (menos grasa)
+    medio = med("2026-10-01", 19.0, 35.5)
+    # más músculo y menos grasa que el prime: superado
+    r = cuerpo(pasado, medio, med("2026-11-01", 16.5, 36.5))
+    assert (r["tipo"], r["superado"], r["datos"]["prime_pgc"], r["datos"]["prime_mme"]) == ("prime", True, 17.0, 36.0)
+    # igual en las dos: alcanzado
+    r = cuerpo(pasado, medio, med("2026-11-01", 17.0, 36.0))
+    assert (r["tipo"], r["superado"]) == ("prime", False)
+    # menos grasa que el prime pero con menos músculo: no es prime, cuenta como mejora de grasa
+    r = cuerpo(pasado, medio, med("2026-11-01", 16.0, 35.0))
+    assert r["tipo"] == "grasa" and r["datos"]["mejora"] == "grasa"
+    # mejora contra la anterior pero sin llegar al prime (17.5 % > 17.0 %): solo mejora
+    assert cuerpo(pasado, medio, med("2026-11-01", 17.5, 36.5))["tipo"] == "ambas"
+
+
+def test_cuerpo_prime_marcado_y_el_prime_anterior_a_la_medicion_nueva():
+    marcada = med("2026-09-01", 21.0, 33.0)   # marcada a mano aunque no sea la de menos grasa
+    mejor = med("2026-10-01", 17.0, 36.0)
+    nueva = med("2026-11-01", 20.0, 33.5)
+    r = cuerpo(marcada, mejor, nueva, prime="2026-09-01")
+    assert r["tipo"] == "prime" and r["datos"]["prime_pgc"] == 21.0   # contra el prime marcado, no contra el de menos grasa
+    assert cuerpo(marcada, mejor, nueva)["tipo"] is None              # sin marca el prime es `mejor`: no lo alcanza
+    # sin marca la nueva medición puede volverse el prime sola
+    assert cuerpo(mejor, med("2026-11-01", 16.8, 36.0))["tipo"] == "prime"
+    # marcar la medición nueva como prime no la compara consigo misma
+    assert cuerpo(marcada, mejor, nueva, prime="2026-11-01")["tipo"] is None
+
+
+def test_cuerpo_varias_mediciones_de_golpe_y_una_vieja_capturada_no_celebran_otra_vez():
+    a, b, c = med("2026-09-01", 22.0, 33.0), med("2026-10-01", 21.0, 33.5), med("2026-11-01", 20.0, 34.0)
+    r = cuerpo(a, b, c)   # solo la más reciente contra la anterior
+    assert r["id"] == "inbody:2026-11-01" and r["datos"]["pgc_antes"] == 21.0
+    vieja = med("2026-08-01", 25.0, 31.0)
+    assert cuerpo(vieja, a, b, c) == r   # capturar una vieja deja lo mismo: misma fecha, misma tarjeta
+    assert cuerpo(c, a, b) == r          # el orden de captura no importa
+
+
+def test_cuerpo_en_el_data_json_y_con_inbody_apagado_o_viejo(tmp_path):
+    texto = json.dumps(cuerpo(BASE, med("2026-11-01", 19.0, 35.0)))
+    assert "nota" not in texto and "peso" not in texto   # solo lo que ya se publica
+    assert celebraciones(HOY, [])["cuerpo"] is None      # sin el dato (datos viejos o InBody apagado)
