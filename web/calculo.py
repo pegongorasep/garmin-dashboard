@@ -108,13 +108,15 @@ def plan_de(db: Session, usuario: Usuario) -> dict:
     return p.plan if p else cargar.load(build.ROOT / "plan" / "plan.example.json")
 
 
-def _huella_codigo() -> str:
-    """Huella del código del motor: si cambia (un deploy), el data.json guardado en caché deja de valer."""
+def _huella_codigo(raiz=None) -> str:
+    """Huella del código del motor: si cambia (un deploy), el data.json guardado en caché deja de valer. Incluye las subcarpetas
+    (`dashboard/metricas/`, `dashboard/construir/`) con su ruta relativa en el hash."""
+    raiz = raiz or build.ROOT
     h = hashlib.sha256()
     for carpeta in ("dashboard", "plan", "i18n"):
-        for f in sorted((build.ROOT / carpeta).glob("*")):
+        for f in sorted((raiz / carpeta).rglob("*")):
             if f.is_file() and f.suffix in (".py", ".csv", ".yaml", ".json"):
-                h.update(f.name.encode() + f.read_bytes())
+                h.update(f.relative_to(raiz).as_posix().encode() + f.read_bytes())
     return h.hexdigest()[:16]
 
 

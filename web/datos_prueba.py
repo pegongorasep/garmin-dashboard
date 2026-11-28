@@ -265,3 +265,38 @@ def llega_corrida(db: Session, u: Usuario, hoy: date) -> tuple[str, dict | None]
     db.execute(sa.delete(CacheData).where(CacheData.usuario_id == u.id))
     db.commit()
     return "lista", {**sesion, "name": pendiente["name"]}
+
+
+def completa_semana(db: Session, u: Usuario, hoy: date, pasada: bool = False) -> tuple[str, int]:
+    """Deja hechas TODAS las sesiones de la semana actual (corridas hasta hoy) o de la pasada. Devuelve (resultado, corridas agregadas):
+    "lista", "sin_plan", "sin_semana" (esa semana no está en el plan), "completa" (ya estaba) o "incompleta" (la asignación no las
+    cuenta todas). Cada corrida va el día que le toca a su sesión, o el último día válido; varias el mismo día salen con horas
+    separadas (2 h) y, al ser corridas, nunca se encadenan. Hace commit."""
+    con_plan = _plan_de_la_cuenta(db, u, hoy)
+    if con_plan is None:
+        return "sin_plan", 0
+    cfg, plan = con_plan
+    lun = lunes(hoy) - timedelta(days=7 * pasada)
+    limite = min(lun + timedelta(days=6), hoy)
+    data = calculo.datos_de(db, u, db.get(Ajustes, u.id).config)
+    semana, estado = week_assignment(lun, data, cfg, plan, hasta=limite)
+    if semana is None or limite < lun:
+        return "sin_semana", 0
+    nuevas = []
+    for _ in range(len(semana["sessions"])):
+        pendiente = next((e for e in estado if e["estado"] != "hecha"), None)
+        if pendiente is None:
+            break
+        j = next(i for i, s in enumerate(semana["sessions"]) if s["id"] == pendiente["id"])
+        dia = min(lun + timedelta(days=DIAS_CORRIDA[j % len(DIAS_CORRIDA)]), limite)
+        antes = sum(1 for a in data["activities"] if a["startTimeLocal"][:10] == dia.isoformat())
+        a = corrida_de_sesion(semana["sessions"][j], dia, min(6 + 2 * antes, 23), "constante", secrets.token_hex(8))
+        data["activities"].append(a)
+        nuevas.append(a)
+        _, estado = week_assignment(lun, data, cfg, plan, hasta=limite)
+    if not nuevas:
+        return "completa", 0
+    datos.guardar_paquete(db, u.id, {"archivos": {"activities": nuevas}})
+    db.execute(sa.delete(CacheData).where(CacheData.usuario_id == u.id))
+    db.commit()
+    return ("lista" if all(e["estado"] == "hecha" for e in estado) else "incompleta"), len(nuevas)

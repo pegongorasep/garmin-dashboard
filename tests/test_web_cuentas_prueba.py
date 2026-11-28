@@ -309,3 +309,54 @@ def test_borrar_una_cuenta_con_datos_respeta_las_llaves_foraneas(web_ctx):
         con.exec_driver_sql("PRAGMA foreign_keys=ON")
     assert "borrada" in accion(cl, "borrar", u).text
     assert cuenta_de(web_ctx, "ana@prueba.test") is None
+
+
+# --- «Completa la semana» y «Completa la semana pasada» ---
+
+def _hechas(suyo, idx_extra=0):
+    d = suyo.get("/data.json").json()
+    s = d["semanas_hoy"][d["semana_hoy_idx"] + idx_extra]
+    return d, s["plan"]["hechas"], s["plan"]["total"], s
+
+
+@pytest.mark.parametrize("historial", list(datos_prueba.HISTORIALES))
+@pytest.mark.parametrize("dia", [23, 24, 25, 29])   # lunes (solo cabe hoy), martes, miércoles y domingo
+def test_completa_la_semana_actual_con_corridas_hasta_hoy(web_ctx, historial, dia):
+    _, cl = admin_listo(web_ctx)
+    web_ctx.app.state.reloj = lambda: HOY.replace(day=dia)
+    u, suyo = cuenta_nueva(web_ctx, cl)
+    assert "no tiene plan" in accion(cl, "semana", u).text
+    accion(cl, "llenar", u, historial=historial, **TODAS)
+    r = accion(cl, "semana", u)
+    assert "la semana quedó completa" in r.text, r.text[r.text.find("prueba"):][:400]
+    d, hechas, total, semana = _hechas(suyo)
+    assert hechas == total > 0
+    assert all(e["fecha"] <= HOY.replace(day=dia).date().isoformat() for e in semana["sesiones"])
+    assert f"semana:{semana['inicio']}" in [x["id"] for x in d["celebraciones"]["hoy"]]
+    assert "ya completó la semana" in accion(cl, "semana", u).text
+
+
+def test_completa_la_semana_pasada_y_los_errores(web_ctx):
+    _, cl = admin_listo(web_ctx)
+    web_ctx.app.state.reloj = lambda: HOY
+    u, suyo = cuenta_nueva(web_ctx, cl)
+    assert "no tiene plan" in accion(cl, "semana_pasada", u).text
+    accion(cl, "llenar", u, historial="constante", **TODAS)
+    assert "ya tenía completa la semana pasada" in accion(cl, "semana_pasada", u).text   # llenar deja cumplidas las pasadas
+    web_ctx.app.state.reloj = lambda: HOY.replace(day=4)   # semana 1: la pasada es anterior al plan
+    assert "no está en su plan" in accion(cl, "semana_pasada", u).text
+
+
+def test_completa_la_semana_pasada_cuando_le_faltaban(web_ctx):
+    _, cl = admin_listo(web_ctx)
+    web_ctx.app.state.reloj = lambda: HOY   # semana 4 del plan
+    u, suyo = cuenta_nueva(web_ctx, cl)
+    accion(cl, "llenar", u, historial="constante", **TODAS)
+    # sin ninguna corrida del plan: la semana pasada (3) queda vacía
+    with web_ctx.sesiones() as db:
+        db.execute(sa.delete(DatoGarmin).where(DatoGarmin.usuario_id == u.id, DatoGarmin.tipo == "activities"))
+        db.commit()
+    assert "ya completó" not in accion(cl, "semana_pasada", u).text
+    d, hechas, total, _ = _hechas(suyo, -1)
+    assert hechas == total > 0
+    assert [x["pasada"] for x in d["celebraciones"]["hoy"] if x["tipo"] == "semana"] == [True]

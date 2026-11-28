@@ -234,6 +234,7 @@ function mostrarVista() {
   }
   mostrarSubvista();
   REDIBUJAR[v]();
+  CELEBRA_HOY.revisar();
   if (v === "grupo") { if (nGrupos() > 0 && sub === "persona" && /^\d+$/.test(sub2 || "")) cargarPersona(sub2); else cargarGrupo(sub && sub !== "persona" ? sub : null); }
   DS.animar.unaVez();
   window.scrollTo(0, 0);
@@ -307,7 +308,7 @@ async function recargarDatos() {
 const ES_SITIO = !!$("app");
 if (ES_SITIO) {
 window.addEventListener("franja:lista", recargarDatos);
-document.addEventListener("visibilitychange", () => { if (!document.hidden) DS.animar.unaVez(); });   // lo que esperaba a que se viera
+document.addEventListener("visibilitychange", () => { if (!document.hidden) DS.animar.unaVez(); CELEBRA_HOY.revisar(); });   // lo que esperaba a que se viera
 window.addEventListener("franja:sin_app", (ev) => { ev.preventDefault(); recargarDatos(); });   // desinstalaron la app: el encabezado vuelve a ofrecer autorizar
 window.addEventListener("franja:estado", (ev) => { const b = $("sync-btn"); if (b && b.tagName === "BUTTON") b.disabled = !!(ev.detail && ev.detail.viva); });
 }
