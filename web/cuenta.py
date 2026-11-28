@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from . import auth, grupos
 from .deps import actual, formulario, get_db, render
 from .modelos import (ActividadManual, FotoPerfil, Ajustes, CacheData, Cambio, ClienteOAuth, CodigoOAuth, Coach, Consentimiento, DatoGarmin, InBody,
-                      CodigoLogin, Invitacion, LigaLogin, Plan, Sesion, CuentaBorrada, Subida, TokenOAuth, Usuario)
+                      CodigoLogin, Invitacion, LigaLogin, Plan, Sesion, CuentaBorrada, Subida, TokenOAuth, Usuario, AvisoOculto, Sincronizacion)
 
 PALABRA = "BORRAR"
 
@@ -77,7 +77,8 @@ def borrar_cuenta(db: Session, u: Usuario) -> None:
     db.execute(sa.delete(Cambio).where(Cambio.atleta_id == uid))
     grupos.quitar_de_todos(db, uid)
     db.execute(sa.delete(Invitacion).where(Invitacion.creada_por == uid))
-    for modelo in (CacheData, LigaLogin, CodigoLogin, Sesion, Consentimiento, DatoGarmin, FotoPerfil, Subida, Ajustes, Plan, InBody, ActividadManual):
+    for modelo in (CacheData, LigaLogin, CodigoLogin, Sesion, Consentimiento, DatoGarmin, FotoPerfil, Subida, Ajustes, Plan, InBody, ActividadManual,
+                   AvisoOculto, Sincronizacion):
         db.execute(sa.delete(modelo).where(modelo.usuario_id == uid))
     db.delete(u)
     db.add(CuentaBorrada())
