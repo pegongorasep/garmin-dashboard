@@ -197,12 +197,12 @@ const VIAJE = (() => {
       if (x.en_curso) return h("em", { class: "v-ins" }, T("sitio.viaje.aqui"));
       if (x.recomendada) return h("em", { class: "v-ins" }, T("sitio.viaje.recomendada"));
       if (x.avance_km > 0) return h("em", { class: "v-ins suave" }, T("sitio.viaje.guardado", { km: Math.floor(x.avance_km) }));
-      return h("i", { class: "v-ins" });
+      return null;
     }
     const fila = (x) => {
       const actual = vacio ? x.id === sel : x.en_curso;
       const b = h("button", { type: "button", class: "v-ruta", id: "v-fila-" + x.id, [vacio ? "aria-pressed" : "aria-current"]: String(actual) },
-        svgDib(x.dibujo), h("span", { class: "v-ruta-t" }, x.nombre, h("small", {}, x.detalle)), insignia(x));
+        svgDib(x.dibujo), h("span", { class: "v-ruta-t" }, x.nombre, h("small", {}, x.detalle), h("span", { class: "v-slot" }, insignia(x))));
       b.addEventListener("click", () => elegirFila(x, b));
       return b;
     };

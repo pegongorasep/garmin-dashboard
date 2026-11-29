@@ -1,8 +1,8 @@
 /* Tu viaje (Progreso › Tu viaje). Se pide solo al abrir el segmento. Colores y espacios solo con variables de tokens.css.
    Altura fija: elegir una ruta no cambia lo alto de nada (el mapa tiene proporción fija y los textos, ranuras reservadas). */
-.v-raiz { display: grid; gap: var(--space-12); }
+.v-raiz { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-12); }
 .v-card { position: relative; background: var(--surface); border-radius: var(--radius-card); box-shadow: var(--shadow-card); overflow: hidden; }
-.v-cuerpo { padding: var(--space-16); display: grid; gap: var(--space-8); }
+.v-cuerpo { padding: var(--space-16); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-8); }
 .v-cuerpo h2 { margin: 0; font-size: 15px; }
 .v-cuerpo h2:focus-visible, .v-llego h2:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
@@ -33,15 +33,16 @@
 .v-mini { color: var(--muted); font-size: 12.5px; min-height: 2.9em; }
 .v-aviso { margin: 0; min-height: 1.5em; color: var(--bad); font-size: 13px; }
 
-.v-rutas { display: grid; gap: var(--space-8); }
-.v-ruta { display: grid; grid-template-columns: 46px 1fr auto; gap: var(--space-12); align-items: center; width: 100%; min-height: 62px; padding: var(--space-8) var(--space-12);
+.v-rutas { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-8); }
+.v-ruta { display: grid; grid-template-columns: 46px minmax(0, 1fr); gap: var(--space-12); align-items: center; width: 100%; min-height: 62px; padding: var(--space-8) var(--space-12);
   text-align: left; cursor: pointer; color: var(--ink); background: var(--surface); border: 0; border-radius: var(--radius-inner); box-shadow: inset 0 0 0 1px var(--grid); font: 600 14px/1.25 var(--font-sans); }
-.v-ruta small { display: block; font-weight: 400; font-size: 12.5px; color: var(--ink-2); }
+.v-ruta-t { min-width: 0; display: block; overflow-wrap: anywhere; }
+.v-slot { display: block; min-height: 22px; margin-top: var(--space-4); }
+.v-ruta small { display: block; min-height: 2.5em; font-weight: 400; font-size: 12.5px; color: var(--ink-2); }
 .v-ruta[aria-pressed="true"], .v-ruta[aria-current="true"] { box-shadow: inset 0 0 0 2px var(--accent); }
-.v-ins { font: 700 10.5px var(--font-sans); font-style: normal; color: var(--accent); background: var(--accent-bg); border-radius: var(--radius-pill); padding: 5px 9px; white-space: nowrap; }
+.v-ins { display: inline-block; font: 700 10.5px var(--font-sans); font-style: normal; color: var(--accent); background: var(--accent-bg); border-radius: var(--radius-pill); padding: 5px 9px; white-space: nowrap; }
 .v-ins.suave { color: var(--ink-2); background: var(--page); }
 .v-ins.ok { color: var(--ok); background: var(--ok-bg); }
-i.v-ins { background: none; padding: 0; width: 0; }
 .v-raiz { transition: opacity 0.15s; }
 .ocupado .v-raiz { opacity: 0.6; pointer-events: none; }
 

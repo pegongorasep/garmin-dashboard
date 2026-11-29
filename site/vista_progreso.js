@@ -57,8 +57,13 @@ function cargarViaje() {
   if (diferidos.viaje) return diferidos.viaje;
   const js = document.getElementById("dif-viaje-js"), css = document.getElementById("dif-viaje-css");
   if (!js) return Promise.reject(new Error("sin viaje.js"));
-  if (css && !document.getElementById("viaje-css")) document.head.append(h("link", { rel: "stylesheet", href: css.getAttribute("href"), id: "viaje-css" }));
-  diferidos.viaje = new Promise((ok, mal) => document.head.append(h("script", { src: js.getAttribute("href"), onload: ok, onerror: () => { diferidos.viaje = null; mal(new Error("viaje.js")); } })));
+  const hoja = css && !document.getElementById("viaje-css")
+    ? new Promise((ok) => document.head.append(h("link", { rel: "stylesheet", href: css.getAttribute("href"), id: "viaje-css", onload: ok, onerror: ok })))
+    : Promise.resolve();
+  diferidos.viaje = hoja.then(() => new Promise((ok, mal) => {
+    const sc = h("script", { src: js.getAttribute("href"), onload: ok, onerror: () => { sc.remove(); diferidos.viaje = null; mal(new Error("viaje.js")); } });
+    document.head.append(sc);
+  }));
   return diferidos.viaje;
 }
 
