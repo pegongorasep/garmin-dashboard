@@ -46,3 +46,15 @@ Decidido con Pedro: W1 a W4. Luego (no ahora): cambiar la región. Todavía no: 
 
 ## W5. Publicar y medir
 Opus revisa, prueba en Chrome (primera visita, refresh, deploy simulado, coach), publica y repite la medición.
+
+Hecho (2026-11-29, v105, 33b5c30). `stable` no se movió.
+| | Antes | Después |
+|---|---|---|
+| Peticiones en un refresh | 25 | 6 (ningún .js/.css; solo `sw.js`) |
+| Consultas: `/` | 7 | 4 |
+| `data.json` con caché / al recalcular | 26 / 36 | 11 / 21 |
+| `/api/juntos/feed` (1 persona / grupo de 10) | 48 / 323 | 8 / 37 |
+| `/api/grupos/<id>` (grupo de 10) | 198 | 32 |
+
+Probado en Chrome: de v104 a v105, refresh, un archivo que cambia y regresa, otras páginas y sin sesión (sin pedir `data.json`). Respuestas
+idénticas a las de antes en 432 casos. En producción: `v` buena `immutable` y 304; mala o sin `v`, `no-store`.
