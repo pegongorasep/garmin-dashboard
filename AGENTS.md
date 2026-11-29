@@ -60,6 +60,7 @@ Imports: siempre de paquete (`from dashboard import metrics as m`, `from plan im
 - `plan_i18n.py`: textos del plan (nombres de sesión, notas de paso) en el idioma en curso.
 - `celebraciones.py`: qué logros están a la vista en Hoy (plan, carrera, semana, récord, sesión; hoy o ayer) y la última medición InBody contra la anterior (`data.json` › `celebraciones`); `plan_logrado` es la regla de plan terminado (2/3) que comparte `web/logros.py`. Puro.
 - `cuenta_regresiva.py`: la próxima carrera por venir (renglón con más de 7 días, tarjeta con 7 o menos; se esconde al detectarla o al pasar el día) para Hoy (`data.json` › `cuenta_regresiva`). Puro.
+- `viaje.py`: Tu viaje, cuentas puras (`avance`, `llegada`, `reparto`, `recomendada`, `km_tramo`, `ritmo_semanal`); las rutas están en `viaje/<pais>.yaml` (lector `viaje/__init__.py`: `cargar`, `ruta_de`). Puro.
 - `ayuda.py`: página de ayuda armada con config y plan de cada persona.
 - `tipos.py`: catálogo de tipos de entreno y silueta de cada sesión.
 - `reloj_plan.py`: arma los entrenamientos del plan en el formato de Garmin (sin red).
@@ -118,6 +119,7 @@ Coach y MCP
 - `mcp_servidor.py`: servidor MCP en `/mcp` con las herramientas del coach. Rutas.
 
 Páginas varias
+- `viaje_estado.py`: Tu viaje personal (lógica): `empezar`, `elegir`, `revisar` (detecta la llegada, idempotente), `km_actual`, `sobrante`, `borrar_viaje`. `viaje_km.py`: km (fecha, km) por SQL de correr y caminar (Garmin + a mano, sin duplicar). Tablas `viajes`, `viaje_tramos`, `sellos`. Rutas HTTP en V2. Lógica.
 - `aprende.py`: «Aprende»: lecturas `aprende/es/<slug>.yaml` (solo `titulo`/`resumen` obligatorios; `puntos`, `en_tu_plan`, `mito`, `dibujo` de `aprende/dibujos/`, `interactivo`, `importante`, `publicado`, `actualizado`, `reemplaza`) ordenadas en temas por `aprende/temas.yaml`; «Ya lo leí» (`POST /aprende/<slug>/leida`, tabla `lecturas`, privada). Un `interactivo` (lista `INTERACTIVOS`) incluye `plantillas/_aprende_<nombre>.html` y carga `estaticos/aprende_<nombre>.js`; sin JS se lee como lista (`zonas` muestra las zonas de quien mira, `mis_zonas`). Rutas.
 - `plantillas/`: Jinja2 (una por página; las `_x.html` son parciales; `base.html`, `componentes.html`, `_nav.html` compartidas). `_nav.html` pone «← Inicio» y, si la plantilla hace `{% set seccion = "…" %}` antes del include, la barra de secciones de Ajustes. El ☰ del sitio sale de `calculo.menu_de` (y `menu_admin`, solo admin).
 - `estaticos/`: `dialogos.js`, `instalar.js`, `paginas.css` de las páginas con Jinja (se sirven en `/estaticos`).
@@ -174,7 +176,7 @@ Páginas varias
 
 **Migración Alembic**
 1. Edita la tabla en `web/modelos.py` (fechas en UTC naive; JSON con `sa.JSON`).
-2. Crea `web/alembic/versions/00NN_nombre.py` con la siguiente numeración (hoy la última es `0027`); `revision = "00NN"`, `down_revision = "00NN-1"`, con `upgrade()` y `downgrade()`.
+2. Crea `web/alembic/versions/00NN_nombre.py` con la siguiente numeración (hoy la última es `0028`); `revision = "00NN"`, `down_revision = "00NN-1"`, con `upgrade()` y `downgrade()`.
 3. Aplícala en local: `.venv/bin/alembic -c web/alembic.ini upgrade head`. En producción corre sola al arrancar (el `CMD` del Dockerfile; máximo 1 instancia).
 4. Columnas nuevas con `nullable=True` o valor por defecto. Si la tabla guarda algo de una persona, revisa `web/cuenta.py` (descarga y borrado de cuenta).
 

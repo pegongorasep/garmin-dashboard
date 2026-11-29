@@ -16,7 +16,7 @@ from dashboard.metricas import comun as mt_comun
 from dashboard.metricas import semana as mt_semana
 from plan import motor_v6, simulador
 
-from . import calculo, cambios, datos, grupos, manual, onboarding, plan_nuevo, plan_vivo, primer_inicio
+from . import calculo, cambios, datos, grupos, manual, onboarding, plan_nuevo, plan_vivo, primer_inicio, viaje_estado
 from .modelos import (ActividadManual, Ajustes, AvisoOculto, CacheData, Cambio, Coach, CodigoLogin, CodigoOAuth, Consentimiento,
                       DatoGarmin, FotoPerfil, InBody, LigaLogin, Logro, Lectura, NotificacionApagada, NotificacionEnviada, Plan, Sincronizacion,
                       Subida, SuscripcionPush, TokenOAuth, Usuario)
@@ -261,6 +261,7 @@ def reiniciar(db: Session, u: Usuario) -> None:
     """Como recién creada: borra todo lo suyo menos el correo y las sesiones abiertas (basta recargar). Hace commit."""
     uid = u.id
     grupos.quitar_de_todos(db, uid)
+    viaje_estado.borrar_viaje(db, uid)
     db.execute(sa.delete(Coach).where(sa.or_(Coach.atleta_id == uid, Coach.coach_id == uid)))
     db.execute(sa.delete(Cambio).where(Cambio.atleta_id == uid))
     db.execute(sa.update(Cambio).where(Cambio.autor_id == uid).values(autor_id=None))

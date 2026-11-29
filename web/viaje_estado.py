@@ -1,0 +1,131 @@
+"""Tu viaje personal: empezar, cambiar de ruta y detectar la llegada (lógica; las rutas HTTP son de V2).
+La llegada se detecta al abrir (`revisar`): es idempotente, pues sale de las actividades y de filas con restricción única."""
+from datetime import date
+
+import sqlalchemy as sa
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+import viaje as datos_viaje
+from dashboard import viaje as v
+
+from . import viaje_km
+from .modelos import Sello, Viaje, ViajeTramo, Usuario
+
+
+def viaje_de(db: Session, usuario: Usuario) -> Viaje | None:
+    return db.scalar(sa.select(Viaje).where(Viaje.usuario_id == usuario.id))
+
+
+def _ultimo(db: Session, viaje: Viaje) -> ViajeTramo | None:
+    return db.scalar(sa.select(ViajeTramo).where(ViajeTramo.viaje_id == viaje.id).order_by(ViajeTramo.id.desc()))
+
+
+def tramo_abierto(db: Session, viaje: Viaje) -> ViajeTramo | None:
+    t = _ultimo(db, viaje)
+    return t if t is not None and not t.cerrado else None
+
+
+def _abrir(db: Session, viaje: Viaje, usuario_id: int, ruta: str, hoy: date) -> ViajeTramo:
+    """Tramo nuevo. Si hubo uno antes, sigue su `desde` y su descuento más lo ya gastado: así pasa lo que sobra a la ruta siguiente
+    y no se pierde una corrida que Garmin mandó tarde."""
+    ant = _ultimo(db, viaje)
+    desde, descuento = (hoy, 0.0) if ant is None else (ant.desde, (ant.descuento_km or 0.0) + (ant.km_fijo or 0.0))
+    t = ViajeTramo(viaje_id=viaje.id, ruta=ruta, usuario_id=viaje.usuario_id or usuario_id, desde=desde, descuento_km=descuento)
+    db.add(t)
+    db.flush()
+    return t
+
+
+def empezar(db: Session, usuario: Usuario, pais: str, ruta: str, hoy: date) -> Viaje:
+    """Empieza el viaje (cuentan las actividades de `hoy` en adelante). ValueError si ya empezó o la ruta no existe."""
+    if viaje_de(db, usuario) is not None:
+        raise ValueError("ya empezó")
+    if datos_viaje.ruta_de(pais, ruta) is None:
+        raise ValueError("ruta desconocida")
+    viaje = Viaje(usuario_id=usuario.id, pais=pais, ruta=ruta, desde=hoy)
+    db.add(viaje)
+    db.flush()
+    _abrir(db, viaje, usuario.id, ruta, hoy)
+    db.commit()
+    return viaje
+
+
+def km_actual(db: Session, usuario: Usuario, viaje: Viaje) -> float:
+    t = tramo_abierto(db, viaje)
+    if t is None:
+        return 0.0
+    return v.km_tramo(viaje_km.de_persona(db, usuario.id, t.desde), t.desde, t.descuento_km, t.km_fijo)
+
+
+def elegir(db: Session, usuario: Usuario, ruta: str, hoy: date) -> None:
+    """Cambia de ruta (o elige la siguiente tras llegar). El avance de la anterior se guarda en su tramo. ValueError si no existe."""
+    viaje = viaje_de(db, usuario)
+    if viaje is None or datos_viaje.ruta_de(viaje.pais, ruta) is None:
+        raise ValueError("ruta desconocida")
+    revisar(db, usuario, hoy)
+    abierto = tramo_abierto(db, viaje)
+    if abierto is not None:
+        if abierto.ruta == ruta:
+            return
+        abierto.km_fijo = round(km_actual(db, usuario, viaje), 3)
+        abierto.cerrado = True
+    viaje.ruta = ruta
+    _abrir(db, viaje, usuario.id, ruta, hoy)
+    db.commit()
+    revisar(db, usuario, hoy)
+
+
+def _sello(db: Session, usuario_id: int, pais: str, ruta: str, fecha: date) -> None:
+    """Un sello por persona y ruta; si ya existe (otra pestaña, otro cálculo) no hace nada."""
+    if db.scalar(sa.select(Sello.id).where(Sello.usuario_id == usuario_id, Sello.ruta == ruta, Sello.clave == "p")) is not None:
+        return
+    try:
+        with db.begin_nested():
+            db.add(Sello(usuario_id=usuario_id, pais=pais, ruta=ruta, clave="p", fecha=fecha))
+    except IntegrityError:
+        pass
+
+
+def revisar(db: Session, usuario: Usuario, hoy: date) -> dict | None:
+    """Si con sus actividades ya cruzó la meta: cierra el tramo con los km de la ruta, pone el sello (con la fecha de la actividad
+    que cruzó) y deja el viaje sin ruta hasta que elija otra. Devuelve la llegada ({ruta, fecha, sobrante}) o None. Idempotente."""
+    viaje = viaje_de(db, usuario)
+    if viaje is None:
+        return None
+    t = tramo_abierto(db, viaje)
+    if t is None:
+        return None
+    ruta = datos_viaje.ruta_de(viaje.pais, t.ruta)
+    if ruta is None:
+        return None
+    acts = viaje_km.de_persona(db, usuario.id, t.desde)
+    ll = v.llegada(acts, ruta["km"], t.desde, t.descuento_km)
+    if ll is None:
+        return None
+    t.km_fijo = ruta["km"]
+    t.cerrado = True
+    viaje.ruta = None
+    _sello(db, usuario.id, viaje.pais, ruta["id"], ll["fecha"])
+    db.commit()
+    return {"ruta": ruta["id"], "fecha": ll["fecha"], "sobrante": ll["sobrante"]}
+
+
+def sobrante(db: Session, usuario: Usuario) -> float:
+    """Lo que sobra tras llegar (pasará a la ruta que elija). 0 si el viaje sigue en camino."""
+    viaje = viaje_de(db, usuario)
+    t = _ultimo(db, viaje) if viaje is not None else None
+    if t is None or not t.cerrado or viaje.ruta is not None:
+        return 0.0
+    acts = viaje_km.de_persona(db, usuario.id, t.desde)
+    return round(v.km_tramo(acts, t.desde, (t.descuento_km or 0.0) + (t.km_fijo or 0.0)), 1)
+
+
+def borrar_viaje(db: Session, uid: int) -> None:
+    """Borra lo de «Tu viaje» de una persona: su viaje personal con sus tramos y sus sellos. Sus tramos en viajes de grupo se quedan
+    (sus km cuentan para el grupo) sin su nombre."""
+    propio = sa.select(Viaje.id).where(Viaje.usuario_id == uid)
+    db.execute(sa.delete(ViajeTramo).where(ViajeTramo.viaje_id.in_(propio)))
+    db.execute(sa.update(ViajeTramo).where(ViajeTramo.usuario_id == uid).values(usuario_id=None))
+    db.execute(sa.delete(Viaje).where(Viaje.usuario_id == uid))
+    db.execute(sa.delete(Sello).where(Sello.usuario_id == uid))

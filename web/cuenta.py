@@ -9,11 +9,11 @@ from fastapi.responses import RedirectResponse, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import auth, grupos, push
+from . import auth, grupos, push, viaje_estado
 from .deps import actual, formulario, get_db, render
 from .modelos import (ActividadManual, FotoPerfil, Logro, Ajustes, CacheData, Cambio, ClienteOAuth, CodigoOAuth, Coach, Consentimiento, DatoGarmin, InBody,
                       CodigoLogin, Invitacion, LigaLogin, Plan, Sesion, CuentaBorrada, Subida, TokenOAuth, Usuario, AvisoOculto, Sincronizacion,
-                      NotificacionApagada, NotificacionEnviada, SuscripcionPush, Lectura)
+                      NotificacionApagada, NotificacionEnviada, SuscripcionPush, Lectura, Sello, Viaje, ViajeTramo)
 
 PALABRA = "BORRAR"
 
@@ -60,8 +60,20 @@ def datos_de(db: Session, u: Usuario) -> dict[str, object]:
                                                  db.scalars(select(SuscripcionPush).where(SuscripcionPush.usuario_id == u.id).order_by(SuscripcionPush.creada))]},
         "lecturas.json": [{"articulo": l.articulo, "leida": l.leida, "fecha": _fecha(l.fecha)} for l in
                           db.scalars(select(Lectura).where(Lectura.usuario_id == u.id).order_by(Lectura.articulo))],
+        "viaje.json": _viaje_json(db, u),
         "conexiones_ia.json": [{"nombre": n, "creada": _fecha(t.creado), "ultimo_uso": _fecha(t.ultimo_uso)} for t, n in conex],
     }
+
+
+def _viaje_json(db: Session, u: Usuario) -> dict:
+    """Tu viaje (solo km por tramo y sellos; nunca actividades) para la descarga de datos."""
+    viaje = db.scalar(select(Viaje).where(Viaje.usuario_id == u.id))
+    tramos = db.scalars(select(ViajeTramo).where(ViajeTramo.usuario_id == u.id).order_by(ViajeTramo.id))
+    return {"viaje": None if viaje is None else {"pais": viaje.pais, "ruta": viaje.ruta, "desde": viaje.desde.isoformat()},
+            "tramos": [{"ruta": t.ruta, "desde": t.desde.isoformat(), "descuento_km": t.descuento_km, "km_fijo": t.km_fijo,
+                        "cerrado": t.cerrado} for t in tramos],
+            "sellos": [{"pais": x.pais, "ruta": x.ruta, "origen": x.clave, "grupo": x.grupo_nombre, "fecha": x.fecha.isoformat()}
+                       for x in db.scalars(select(Sello).where(Sello.usuario_id == u.id).order_by(Sello.fecha, Sello.id))]}
 
 
 def zip_de(db: Session, u: Usuario) -> bytes:
@@ -86,6 +98,7 @@ def borrar_cuenta(db: Session, u: Usuario) -> None:
     db.execute(sa.delete(Coach).where(sa.or_(Coach.atleta_id == uid, Coach.coach_id == uid)))
     db.execute(sa.delete(Cambio).where(Cambio.atleta_id == uid))
     grupos.quitar_de_todos(db, uid)
+    viaje_estado.borrar_viaje(db, uid)
     db.execute(sa.delete(Invitacion).where(Invitacion.creada_por == uid))
     for modelo in (CacheData, LigaLogin, CodigoLogin, Sesion, Consentimiento, DatoGarmin, FotoPerfil, Subida, Ajustes, Plan, InBody, ActividadManual,
                    AvisoOculto, Sincronizacion, Logro, SuscripcionPush, NotificacionApagada, NotificacionEnviada, Lectura):

@@ -373,3 +373,45 @@ class Lectura(Base):
     articulo: Mapped[str] = mapped_column(sa.String(60), primary_key=True)
     leida: Mapped[bool] = mapped_column(default=True)
     fecha: Mapped[datetime] = mapped_column(default=ahora)
+
+
+class Viaje(Base):
+    """Tu viaje: el recorrido de una persona o de un grupo (uno de los dos). `ruta` = la actual (None al llegar); `desde` = el día que empezó."""
+    __tablename__ = "viajes"
+    __table_args__ = (sa.CheckConstraint("(usuario_id IS NULL) <> (grupo_id IS NULL)", name="ck_viajes_uno"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    usuario_id: Mapped[int | None] = mapped_column(sa.ForeignKey("usuarios.id"), unique=True)
+    grupo_id: Mapped[int | None] = mapped_column(sa.ForeignKey("grupos.id"), unique=True)
+    pais: Mapped[str] = mapped_column(sa.String(20))
+    ruta: Mapped[str | None] = mapped_column(sa.String(30))
+    desde: Mapped[date] = mapped_column(sa.Date)
+    creado: Mapped[datetime] = mapped_column(default=ahora)
+
+
+class ViajeTramo(Base):
+    """Un tramo de un viaje. Sus km = `km_fijo` o, mientras sigue sumando (`km_fijo` nulo), las actividades con fecha >= `desde` menos
+    `descuento_km` (nunca menos de 0). `usuario_id` nulo = la cuenta se borró."""
+    __tablename__ = "viaje_tramos"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    viaje_id: Mapped[int] = mapped_column(sa.ForeignKey("viajes.id"), index=True)
+    ruta: Mapped[str] = mapped_column(sa.String(30))
+    usuario_id: Mapped[int | None] = mapped_column(sa.ForeignKey("usuarios.id"), index=True)
+    desde: Mapped[date] = mapped_column(sa.Date)
+    descuento_km: Mapped[float] = mapped_column(default=0.0)
+    km_fijo: Mapped[float | None] = mapped_column()
+    cerrado: Mapped[bool] = mapped_column(default=False)
+    creado: Mapped[datetime] = mapped_column(default=ahora)
+
+
+class Sello(Base):
+    """Sello del pasaporte: uno por persona, ruta y origen (`clave` = «p» personal o «g<id>» de grupo). Se conserva para siempre:
+    sin llave foránea al grupo (`grupo_nombre` se copia)."""
+    __tablename__ = "sellos"
+    __table_args__ = (sa.UniqueConstraint("usuario_id", "ruta", "clave"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    usuario_id: Mapped[int] = mapped_column(sa.ForeignKey("usuarios.id"), index=True)
+    pais: Mapped[str] = mapped_column(sa.String(20))
+    ruta: Mapped[str] = mapped_column(sa.String(30))
+    clave: Mapped[str] = mapped_column(sa.String(20))
+    grupo_nombre: Mapped[str | None] = mapped_column(sa.String(60))
+    fecha: Mapped[date] = mapped_column(sa.Date)

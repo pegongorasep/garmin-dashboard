@@ -1,0 +1,78 @@
+# Ruta de «Tu viaje»: Península de Yucatán. Agregar una ruta = agregar un bloque a `rutas` (personales) o `grupo`.
+# Cada parada: [nombre, longitud, latitud, km desde el inicio, dibujo]. La última parada = km de la ruta.
+# Distancias por carretera verificadas (aprox.) en fuentes públicas; ver docs/PLAN_VIAJE.md.
+pais: yucatan
+nombre: Península de Yucatán
+corto: Yucatán
+inicio: [Mérida, -89.62, 20.97, merida]
+costa: [[-93, 17], [-92.5, 18.6], [-91.8, 18.65], [-91.2, 18.9], [-90.75, 19.3], [-90.72, 19.6], [-90.56, 19.84], [-90.49, 20.3], [-90.4, 20.7], [-90.3, 21], [-90, 21.16], [-89.66, 21.3], [-89.2, 21.36], [-88.7, 21.46], [-88.2, 21.59], [-87.6, 21.5], [-87.2, 21.58], [-86.92, 21.42], [-86.83, 21.2], [-86.78, 21.1], [-86.88, 20.88], [-87.05, 20.62], [-87.4, 20.25], [-87.48, 19.9], [-87.5, 19.3], [-87.7, 18.7], [-87.8, 18.2], [-88.3, 17]]
+agua: null
+isla: [-86.92, 20.42, 0.1, 0.24]
+deco: [ceiba, agave]
+mar: [flamenco, lancha]
+rutas:
+  - id: progreso
+    nombre: Progreso
+    km: 43
+    paradas:
+      - [Dzibilchaltún, -89.6, 21.09, 17, templo]
+      - [Progreso, -89.66, 21.28, 43, faro]
+    dato: Su muelle es de los más largos del mundo.
+  - id: izamal
+    nombre: Izamal
+    km: 70
+    paradas:
+      - [Tixkokob, -89.39, 21, 25, pueblo]
+      - [Izamal, -89.02, 20.93, 70, convento]
+    dato: La ciudad amarilla.
+  - id: chichen
+    nombre: Chichén Itzá
+    km: 120
+    paradas:
+      - [Hoctún, -89.2, 20.86, 48, pueblo]
+      - [Chichén Itzá, -88.57, 20.68, 120, piramide]
+    dato: Su pirámide es un calendario de piedra.
+  - id: campeche
+    nombre: Campeche
+    km: 170
+    paradas:
+      - [Hunucmá, -89.87, 21.02, 30, pueblo]
+      - [Calkiní, -90.05, 20.37, 95, pueblo]
+      - [Campeche, -90.53, 19.85, 170, baluarte]
+    dato: Amurallada para defenderse de los piratas.
+  - id: cancun
+    nombre: Cancún
+    km: 310
+    paradas:
+      - [Chichén Itzá, -88.57, 20.68, 120, piramide]
+      - [Valladolid, -88.2, 20.69, 160, cenote]
+      - [Cancún, -86.85, 21.16, 310, playa]
+    dato: De lado a lado de la península, con tus piernas.
+grupo:
+  - id: cancun
+    nombre: Cancún
+    km: 310
+    paradas:
+      - [Chichén Itzá, -88.57, 20.68, 120, piramide]
+      - [Valladolid, -88.2, 20.69, 160, cenote]
+      - [Cancún, -86.85, 21.16, 310, playa]
+    dato: De lado a lado, entre todos.
+  - id: bacalar
+    nombre: Bacalar
+    km: 370
+    paradas:
+      - [Izamal, -89.02, 20.93, 70, convento]
+      - [Valladolid, -88.2, 20.69, 160, cenote]
+      - [Bacalar, -88.39, 18.68, 370, laguna]
+    dato: La laguna de los siete colores.
+  - id: vuelta
+    nombre: Vuelta a la península
+    km: 1300
+    paradas:
+      - [Campeche, -90.53, 19.85, 170, baluarte]
+      - [Bacalar, -88.39, 18.68, 570, laguna]
+      - [Tulum, -87.46, 20.21, 800, templo]
+      - [Cancún, -86.85, 21.16, 930, playa]
+      - [Chichén Itzá, -88.57, 20.68, 1130, piramide]
+      - [Mérida, -89.61, 20.96, 1300, merida]
+    dato: Le dieron la vuelta completa.

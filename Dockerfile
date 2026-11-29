@@ -8,6 +8,7 @@ RUN pip install --no-cache-dir -r requirements.txt -r web/requirements.txt
 COPY dashboard/ dashboard/
 COPY i18n/ i18n/
 COPY aprende/ aprende/
+COPY viaje/ viaje/
 COPY plan/*.py plan/*.yaml plan/plan.example.json plan/
 COPY site/ site/
 COPY web/ web/

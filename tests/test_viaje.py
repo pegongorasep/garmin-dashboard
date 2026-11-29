@@ -1,0 +1,73 @@
+"""Tu viaje V1: rutas en yaml y cuentas puras (dashboard/viaje.py)."""
+from datetime import date
+
+import pytest
+
+import viaje
+from dashboard import viaje as v
+
+D = date
+
+
+def test_el_yaml_de_yucatan_vale():
+    y = viaje.cargar("yucatan")
+    assert [r["id"] for r in y["rutas"]] == ["progreso", "izamal", "chichen", "campeche", "cancun"]
+    assert [r["id"] for r in y["grupo"]] == ["cancun", "bacalar", "vuelta"]
+    assert viaje.ruta_de("yucatan", "cancun", grupo=True)["km"] == 310
+    assert viaje.ruta_de("yucatan", "nada") is None
+
+
+def test_el_lector_rechaza_rutas_mal_armadas():
+    base = {"pais": "x", "inicio": ["A", 0, 0, "a"], "costa": [], "rutas": [], "grupo": []}
+    ruta = lambda **k: {"id": "r", "nombre": "R", "km": 20, "paradas": [["P", 0, 0, 10, "a"], ["Q", 0, 0, 20, "a"]], **k}  # noqa: E731
+    viaje.validar({**base, "rutas": [ruta()], "grupo": [ruta()]}, "x")
+    for mala, texto in [(ruta(km=25), "última parada"), (ruta(paradas=[["P", 0, 0, 10, "a"], ["Q", 0, 0, 10, "a"]], km=10), "creciendo"),
+                        (ruta(paradas=[]), "sin paradas")]:
+        with pytest.raises(viaje.ViajeError, match=texto):
+            viaje.validar({**base, "rutas": [mala], "grupo": [ruta()]}, "x")
+    with pytest.raises(viaje.ViajeError, match="repetido"):
+        viaje.validar({**base, "rutas": [ruta(), ruta()], "grupo": [ruta()]}, "x")
+
+
+def test_avance_y_sobrante():
+    r = viaje.ruta_de("yucatan", "izamal")
+    a = v.avance(r, 30)
+    assert a["actual"]["nombre"] == "Tixkokob" and a["siguiente"]["nombre"] == "Izamal" and a["pct"] == 42.9 and not a["llego"]
+    assert v.avance(r, 5)["actual"] is None
+    z = v.avance(r, 75)
+    assert z["llego"] and z["pct"] == 100 and z["sobrante"] == 5 and z["km"] == 70 and z["siguiente"] is None
+
+
+def test_llegada_encuentra_la_actividad_que_cruza():
+    acts = [(D(2026, 12, 3), 30.0), (D(2026, 12, 1), 25.0), (D(2026, 12, 5), 20.0), (D(2026, 12, 9), 10.0)]
+    ll = v.llegada(acts, 70, D(2026, 12, 1))
+    assert ll == {"fecha": D(2026, 12, 5), "km_al_cruzar": 75.0, "sobrante": 5.0}
+    assert v.llegada(acts, 70, D(2026, 12, 1)) == ll   # idempotente
+    assert v.llegada(acts[:2], 70, D(2026, 12, 1)) is None
+    assert v.llegada(acts, 70, D(2026, 12, 4)) is None   # antes de `desde` no cuenta
+    assert v.llegada(acts, 70, D(2026, 12, 1), descuento_km=10)["fecha"] == D(2026, 12, 9)
+
+
+def test_km_tramo_descuento_y_fijo():
+    acts = [(D(2026, 12, 1), 10.0), (D(2026, 12, 2), 5.0)]
+    assert v.km_tramo(acts, D(2026, 12, 2)) == 5
+    assert v.km_tramo(acts, D(2026, 12, 1), descuento_km=4) == 11
+    assert v.km_tramo(acts, D(2026, 12, 1), descuento_km=99) == 0   # nunca menos de 0
+    assert v.km_tramo([], D(2026, 12, 1), 0, km_fijo=7) == 7
+
+
+def test_reparto_alfabetico_grises_sin_nombre():
+    tramos = [{"usuario_id": 2, "nombre": "Zoe", "km": 30, "cerrado": False}, {"usuario_id": 1, "nombre": "Ana", "km": 20, "cerrado": False},
+              {"usuario_id": 1, "nombre": "Ana", "km": 10, "cerrado": True},
+              {"usuario_id": 3, "nombre": "Beto", "km": 40, "cerrado": True}, {"usuario_id": None, "nombre": None, "km": 5, "cerrado": True}]
+    r = v.reparto(tramos, 100)
+    assert [(f["nombre"], f["km"], f["gris"]) for f in r] == [("Ana", 30, False), ("Zoe", 30, False), (None, 5, True), (None, 40, True)]
+    assert r[0]["pct"] == 30 and all("Beto" not in str(f) for f in r)
+
+
+def test_ruta_recomendada_cerca_de_seis_semanas():
+    rutas = viaje.cargar("yucatan")["rutas"]
+    assert v.recomendada(rutas, 20) == "chichen"    # 120/20 = 6
+    assert v.recomendada(rutas, 40) == "campeche"   # 170/40 = 4.25 y 310/40 = 7.75 distan 1.75 de 6: gana la más corta
+    assert v.recomendada(rutas, 0) == "progreso"
+    assert v.ritmo_semanal([(D(2026, 12, 1), 28.0), (D(2026, 10, 1), 99.0)], D(2026, 12, 10)) == 7.0
