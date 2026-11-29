@@ -13,10 +13,10 @@ mar: [flamenco, lancha]
 rutas:
   - id: progreso
     nombre: Progreso
-    km: 43
+    km: 35
     paradas:
       - [Dzibilchaltún, -89.6, 21.09, 17, templo]
-      - [Progreso, -89.66, 21.28, 43, faro]
+      - [Progreso, -89.66, 21.28, 35, faro]
     dato: Su muelle es de los más largos del mundo.
   - id: izamal
     nombre: Izamal
@@ -34,11 +34,11 @@ rutas:
     dato: Su pirámide es un calendario de piedra.
   - id: campeche
     nombre: Campeche
-    km: 170
+    km: 250
     paradas:
-      - [Hunucmá, -89.87, 21.02, 30, pueblo]
-      - [Calkiní, -90.05, 20.37, 95, pueblo]
-      - [Campeche, -90.53, 19.85, 170, baluarte]
+      - [Uxmal, -89.77, 20.36, 80, uxmal]
+      - [Hopelchén, -89.84, 19.75, 165, pueblo]
+      - [Campeche, -90.53, 19.85, 250, baluarte]
     dato: Amurallada para defenderse de los piratas.
   - id: cancun
     nombre: Cancún
@@ -59,11 +59,11 @@ grupo:
     dato: De lado a lado, entre todos.
   - id: bacalar
     nombre: Bacalar
-    km: 370
+    km: 390
     paradas:
       - [Izamal, -89.02, 20.93, 70, convento]
       - [Valladolid, -88.2, 20.69, 160, cenote]
-      - [Bacalar, -88.39, 18.68, 370, laguna]
+      - [Bacalar, -88.39, 18.68, 390, laguna]
     dato: La laguna de los siete colores.
   - id: vuelta
     nombre: Vuelta a la península

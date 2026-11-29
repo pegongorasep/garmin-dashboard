@@ -16,7 +16,7 @@ Regla de fondo: módulos aislados; se puede quitar sin tocar lo demás. Un commi
 
 | | Personales | De grupo |
 |---|---|---|
-| Yucatán (desde Mérida) | Progreso 35, Izamal 70, Chichén Itzá 120, Campeche 230, Cancún 310 | Cancún 310, Bacalar 390, Vuelta a la península 1300 |
+| Yucatán (desde Mérida) | Progreso 35, Izamal 70, Chichén Itzá 120, Campeche 250, Cancún 310 | Cancún 310, Bacalar 390, Vuelta a la península 1300 |
 | Holanda (desde La Haya) | Keukenhof 32, Kinderdijk 45, Ámsterdam 67, Giethoorn 165, Maastricht 225 | Maastricht 225, Groninga 270, Vuelta a Holanda 825 |
 
 La ruta recomendada sale del ritmo semanal (de la persona o del grupo): la que tomaría cerca de 6 semanas. El grupo puede elegir también una ruta personal.

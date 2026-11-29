@@ -60,21 +60,21 @@ def test_llegada_idempotente_sello_y_sobrante(web_ctx):
     uid = con_usuario(web_ctx)
     with web_ctx.sesiones() as db:
         u = db.get(Usuario, uid)
-        viaje_estado.empezar(db, u, "yucatan", "progreso", HOY)   # 43 km
+        viaje_estado.empezar(db, u, "yucatan", "progreso", HOY)   # 35 km
         garmin(db, uid, "a", "2026-12-02", 30)
         assert viaje_estado.revisar(db, u, D(2026, 12, 3)) is None
         assert viaje_estado.km_actual(db, u, viaje_estado.viaje_de(db, u)) == 30
-        garmin(db, uid, "b", "2026-12-04", 20)
+        garmin(db, uid, "b", "2026-12-04", 20)   # 50 en total
         ll = viaje_estado.revisar(db, u, D(2026, 12, 5))
-        assert ll == {"ruta": "progreso", "fecha": D(2026, 12, 4), "sobrante": 7.0}
+        assert ll == {"ruta": "progreso", "fecha": D(2026, 12, 4), "sobrante": 15.0}
         assert viaje_estado.revisar(db, u, D(2026, 12, 6)) is None   # ya no hay nada que detectar
         assert viaje_estado.revisar(db, u, D(2026, 12, 6)) is None
         assert db.scalar(sa.select(sa.func.count()).select_from(Sello)) == 1
         assert viaje_estado.viaje_de(db, u).ruta is None
-        assert viaje_estado.sobrante(db, u) == 7.0
+        assert viaje_estado.sobrante(db, u) == 15.0
         # lo que sobra pasa a la siguiente ruta
         viaje_estado.elegir(db, u, "izamal", D(2026, 12, 6))
-        assert viaje_estado.km_actual(db, u, viaje_estado.viaje_de(db, u)) == 7.0
+        assert viaje_estado.km_actual(db, u, viaje_estado.viaje_de(db, u)) == 15.0
         # repetir la misma ruta no duplica el sello
         viaje_estado.elegir(db, u, "progreso", D(2026, 12, 6))
         garmin(db, uid, "c", "2026-12-07", 60)
@@ -87,7 +87,7 @@ def test_corrida_que_llega_tarde_cuenta_con_su_fecha(web_ctx):
     with web_ctx.sesiones() as db:
         u = db.get(Usuario, uid)
         viaje_estado.empezar(db, u, "yucatan", "progreso", HOY)
-        garmin(db, uid, "a", "2026-12-05", 40)
+        garmin(db, uid, "a", "2026-12-05", 25)
         garmin(db, uid, "b", "2026-12-06", 10)
         assert viaje_estado.revisar(db, u, D(2026, 12, 6))["fecha"] == D(2026, 12, 6)
         garmin(db, uid, "tarde", "2026-12-03", 10)   # Garmin la manda después, pero es de antes
@@ -95,7 +95,7 @@ def test_corrida_que_llega_tarde_cuenta_con_su_fecha(web_ctx):
         assert elegidos is None
         # el sello conserva la fecha de cuando cruzó; la corrida tardía suma a lo que sobra
         assert db.scalar(sa.select(Sello.fecha)) == D(2026, 12, 6)
-        assert viaje_estado.km_actual(db, u, viaje_estado.viaje_de(db, u)) == 17.0
+        assert viaje_estado.km_actual(db, u, viaje_estado.viaje_de(db, u)) == 10.0
 
 
 def test_borrar_una_corrida_baja_los_km_pero_no_quita_el_sello(web_ctx):
@@ -109,7 +109,7 @@ def test_borrar_una_corrida_baja_los_km_pero_no_quita_el_sello(web_ctx):
         db.execute(sa.delete(DatoGarmin).where(DatoGarmin.clave == "b"))
         db.commit()
         assert db.scalar(sa.select(sa.func.count()).select_from(Sello)) == 1
-        assert db.scalar(sa.select(ViajeTramo.km_fijo)) == 43   # el tramo cerrado no cambia
+        assert db.scalar(sa.select(ViajeTramo.km_fijo)) == 35   # el tramo cerrado no cambia
     with web_ctx.sesiones() as db:
         u = db.get(Usuario, uid)
         viaje_estado.elegir(db, u, "izamal", D(2026, 12, 5))
@@ -145,7 +145,7 @@ def test_descarga_y_borrado_de_cuenta(web_ctx):
         garmin(db, uid, "a", "2026-12-02", 50)
         viaje_estado.revisar(db, u, D(2026, 12, 3))
         j = cuenta.datos_de(db, u)["viaje.json"]
-        assert j["sellos"][0]["ruta"] == "progreso" and j["tramos"][0]["km_fijo"] == 43 and "secreto" not in str(j)
+        assert j["sellos"][0]["ruta"] == "progreso" and j["tramos"][0]["km_fijo"] == 35 and "secreto" not in str(j)
         # un tramo suyo en un viaje de grupo se queda, sin su nombre
         g = Viaje(grupo_id=None, usuario_id=otro, pais="yucatan", ruta="cancun", desde=HOY)
         db.add(g)
@@ -174,3 +174,62 @@ def test_migracion_0028(tmp_path):
         assert {"viajes", "viaje_tramos", "sellos"} <= set(sa.inspect(con).get_table_names())
         command.downgrade(cfg, "0027")
         assert not {"viajes", "viaje_tramos", "sellos"} & set(sa.inspect(con).get_table_names())
+
+
+def _total(db, uid, viaje):
+    """Suma de km de los tramos cerrados más el abierto (sin previos), contra el total de actividades."""
+    t = db.scalars(sa.select(ViajeTramo).order_by(ViajeTramo.id)).all()
+    cerrados = sum(x.km_fijo for x in t if x.cerrado)
+    ab = viaje_estado.tramo_abierto(db, viaje)
+    return cerrados + (viaje_estado._km_del_tramo(db, db.get(Usuario, uid), ab) if ab else 0.0)
+
+
+def test_ida_y_vuelta_de_ruta_conserva_el_avance_y_llega(web_ctx):
+    uid = con_usuario(web_ctx)
+    with web_ctx.sesiones() as db:
+        u = db.get(Usuario, uid)
+        viaje_estado.empezar(db, u, "yucatan", "izamal", HOY)   # 70 km
+        garmin(db, uid, "a", "2026-12-02", 30)
+        viaje_estado.elegir(db, u, "progreso", D(2026, 12, 3))
+        assert viaje_estado.km_actual(db, u, viaje_estado.viaje_de(db, u)) == 0.0
+        garmin(db, uid, "b", "2026-12-04", 5)
+        viaje_estado.elegir(db, u, "izamal", D(2026, 12, 5))
+        viaje = viaje_estado.viaje_de(db, u)
+        assert viaje_estado.km_actual(db, u, viaje) == 30.0   # continúa donde iba
+        assert _total(db, uid, viaje) == 35.0
+        garmin(db, uid, "c", "2026-12-06", 50)   # 30 + 50 = 80: llega con 10 de sobra
+        ll = viaje_estado.revisar(db, u, D(2026, 12, 7))
+        assert ll == {"ruta": "izamal", "fecha": D(2026, 12, 6), "sobrante": 10.0}
+        assert db.scalar(sa.select(Sello.ruta)) == "izamal"
+        assert viaje_estado.sobrante(db, u) == 10.0
+        assert _total(db, uid, viaje) + viaje_estado.sobrante(db, u) == 85.0   # 30 + 5 + 40 cerrados + 10 de sobrante
+        viaje_estado.elegir(db, u, "progreso", D(2026, 12, 8))   # el sobrante pasa a la siguiente
+        assert viaje_estado.km_actual(db, u, viaje_estado.viaje_de(db, u)) == 15.0   # 5 que ya llevaba en Progreso + 10 de sobrante
+
+
+def test_repetir_una_ruta_llegada_empieza_de_cero_mas_el_sobrante(web_ctx):
+    uid = con_usuario(web_ctx)
+    with web_ctx.sesiones() as db:
+        u = db.get(Usuario, uid)
+        viaje_estado.empezar(db, u, "yucatan", "progreso", HOY)   # 35
+        garmin(db, uid, "a", "2026-12-02", 40)
+        assert viaje_estado.revisar(db, u, D(2026, 12, 3))["sobrante"] == 5.0
+        viaje_estado.elegir(db, u, "progreso", D(2026, 12, 4))
+        viaje = viaje_estado.viaje_de(db, u)
+        assert viaje_estado.km_actual(db, u, viaje) == 5.0   # de cero, más el sobrante
+        assert _total(db, uid, viaje) == 40.0
+        garmin(db, uid, "b", "2026-12-05", 30)
+        assert viaje_estado.revisar(db, u, D(2026, 12, 6))["sobrante"] == 0.0
+        assert db.scalar(sa.select(sa.func.count()).select_from(Sello)) == 1
+
+
+def test_consultas_de_km_compilan_en_postgresql(web_ctx):
+    from sqlalchemy.dialects import postgresql
+    from sqlalchemy import select
+    from web.modelos import DatoGarmin as DG
+    c = DG.contenido
+    tipo = c[("activityType", "typeKey")].as_string()
+    texto = str(select(c["startTimeLocal"].as_string(), tipo, c["distance"].as_float()).where(
+        tipo.in_(viaje_km.CORRER + viaje_km.CAMINAR)).compile(dialect=postgresql.dialect()))
+    assert "datos_garmin" in texto and "->" in texto or "#>" in texto or "json" in texto.lower()
+    assert "indoor_running" in viaje_km.CORRER and "ultra_run" in viaje_km.CORRER and "indoor_walking" in viaje_km.CAMINAR

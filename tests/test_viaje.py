@@ -71,3 +71,12 @@ def test_ruta_recomendada_cerca_de_seis_semanas():
     assert v.recomendada(rutas, 40) == "campeche"   # 170/40 = 4.25 y 310/40 = 7.75 distan 1.75 de 6: gana la más corta
     assert v.recomendada(rutas, 0) == "progreso"
     assert v.ritmo_semanal([(D(2026, 12, 1), 28.0), (D(2026, 10, 1), 99.0)], D(2026, 12, 10)) == 7.0
+
+
+def test_previos_acumula_y_vuelve_a_cero_al_llegar():
+    assert v.previos([], 70) == 0
+    assert v.previos([30], 70) == 30
+    assert v.previos([30, 25], 70) == 55
+    assert v.previos([30, 40], 70) == 0      # 30 + 40 = ruta: ya llegó
+    assert v.previos([70, 20], 70) == 20     # repetirla empieza de cero
+    assert v.previos([69.995], 70) == 0      # tolerancia

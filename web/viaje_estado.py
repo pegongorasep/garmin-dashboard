@@ -51,11 +51,26 @@ def empezar(db: Session, usuario: Usuario, pais: str, ruta: str, hoy: date) -> V
     return viaje
 
 
+def _previos(db: Session, viaje: Viaje, ruta: dict) -> float:
+    """Km que esta persona ya llevaba en esta ruta en tramos cerrados (al cambiar de ruta y volver, continúa ahí)."""
+    fijos = db.scalars(sa.select(ViajeTramo.km_fijo).where(
+        ViajeTramo.viaje_id == viaje.id, ViajeTramo.ruta == ruta["id"], ViajeTramo.cerrado.is_(True)).order_by(ViajeTramo.id)).all()
+    return v.previos(list(fijos), ruta["km"])
+
+
+def _km_del_tramo(db: Session, usuario: Usuario, t: ViajeTramo) -> float:
+    """Solo los km del tramo (sin los previos de la ruta)."""
+    return v.km_tramo(viaje_km.de_persona(db, usuario.id, t.desde), t.desde, t.descuento_km, t.km_fijo)
+
+
 def km_actual(db: Session, usuario: Usuario, viaje: Viaje) -> float:
+    """Km en la ruta en curso: lo de tramos anteriores de esa misma ruta más lo del tramo abierto."""
     t = tramo_abierto(db, viaje)
     if t is None:
         return 0.0
-    return v.km_tramo(viaje_km.de_persona(db, usuario.id, t.desde), t.desde, t.descuento_km, t.km_fijo)
+    ruta = datos_viaje.ruta_de(viaje.pais, t.ruta)
+    previos = _previos(db, viaje, ruta) if ruta else 0.0
+    return previos + _km_del_tramo(db, usuario, t)
 
 
 def elegir(db: Session, usuario: Usuario, ruta: str, hoy: date) -> None:
@@ -68,7 +83,7 @@ def elegir(db: Session, usuario: Usuario, ruta: str, hoy: date) -> None:
     if abierto is not None:
         if abierto.ruta == ruta:
             return
-        abierto.km_fijo = round(km_actual(db, usuario, viaje), 3)
+        abierto.km_fijo = round(_km_del_tramo(db, usuario, abierto), 3)
         abierto.cerrado = True
     viaje.ruta = ruta
     _abrir(db, viaje, usuario.id, ruta, hoy)
@@ -99,11 +114,12 @@ def revisar(db: Session, usuario: Usuario, hoy: date) -> dict | None:
     ruta = datos_viaje.ruta_de(viaje.pais, t.ruta)
     if ruta is None:
         return None
+    previos = _previos(db, viaje, ruta)
     acts = viaje_km.de_persona(db, usuario.id, t.desde)
-    ll = v.llegada(acts, ruta["km"], t.desde, t.descuento_km)
+    ll = v.llegada(acts, ruta["km"] - previos, t.desde, t.descuento_km)
     if ll is None:
         return None
-    t.km_fijo = ruta["km"]
+    t.km_fijo = round(ruta["km"] - previos, 3)
     t.cerrado = True
     viaje.ruta = None
     _sello(db, usuario.id, viaje.pais, ruta["id"], ll["fecha"])

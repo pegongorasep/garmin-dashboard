@@ -10,6 +10,16 @@ def km_tramo(actividades: list, desde: date, descuento_km: float = 0.0, km_fijo:
     return max(0.0, sum(km for f, km in actividades if f >= desde) - (descuento_km or 0.0))
 
 
+def previos(km_fijos: list, ruta_km: float) -> float:
+    """Km ya hechos en una ruta por tramos cerrados (en orden): al llegar a `ruta_km` (±0.01) la ruta se completó y se vuelve a 0."""
+    acumulado = 0.0
+    for km in km_fijos:
+        acumulado += max(0.0, km or 0.0)
+        if acumulado >= ruta_km - 0.01:
+            acumulado = 0.0
+    return round(acumulado, 3)
+
+
 def avance(ruta: dict, km: float) -> dict:
     """Dónde va quien lleva `km` en la ruta: parada actual (la inicial si aún no pasa la primera) y siguiente, % (0-100) y sobrante."""
     total = ruta["km"]

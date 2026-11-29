@@ -8,8 +8,8 @@ from sqlalchemy.orm import Session
 from .modelos import ActividadManual, DatoGarmin
 
 # typeKey de Garmin que suman: correr (los `run_types` del motor) y caminar. Los de a mano: correr, caminar y senderismo.
-CORRER = ("running", "treadmill_running", "trail_running", "track_running", "virtual_run")
-CAMINAR = ("walking", "casual_walking", "speed_walking", "hiking")
+CORRER = ("running", "treadmill_running", "trail_running", "track_running", "virtual_run", "indoor_running", "ultra_run")
+CAMINAR = ("walking", "casual_walking", "speed_walking", "hiking", "indoor_walking")
 MANUAL = ("correr", "caminar", "senderismo")
 TOLERANCIA = 0.05   # una a mano repite una de Garmin si es del mismo día y clase y su distancia difiere menos de 5 %
 
