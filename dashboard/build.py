@@ -139,9 +139,14 @@ def _build(data: dict, plan: dict, config: dict, ahora: datetime) -> dict:
     rhr = m.rhr_7d(data["daily_summaries"], hoy) or 60
     # Las zonas son las que Garmin dice (running, o DEFAULT); sin ellas, las calculadas con Karvonen como siempre.
     zonas_g = m.zonas_garmin(data["hr_zones"])
-    zonas = zonas_g or m.zones(config["max_hr"], rhr, config["zone_pcts"])
-    zonas_origen = "garmin" if zonas_g else "calculadas"
-    zonas_plan = zonas_g or []
+    # Sin Garmin: las que la persona eligió (edad, reserva, manual); sin Garmin conectado y con edad, por edad.
+    zp = None if zonas_g else config.get("zonas_perfil")
+    if not zonas_g and not zp and config.get("garmin_conectado", True) is False and config.get("edad") is not None:
+        zp = {"metodo": "edad"}
+    zonas_p = m.zonas_de_perfil(zp, config.get("edad"), config["zone_pcts"]) if zp else None
+    zonas = zonas_g or zonas_p or m.zones(config["max_hr"], rhr, config["zone_pcts"])
+    zonas_origen = "garmin" if zonas_g else zp["metodo"] if zonas_p else "calculadas"
+    zonas_plan = zonas_g or (zonas_p if zonas_origen in ("reserva", "manual") else [])
     # El aviso «configura tus zonas en Garmin» sale con zonas calculadas o con las de fábrica de Garmin.
     sugerir_zonas = (zonas_origen == "calculadas" or m.zonas_de_fabrica(data["hr_zones"])) and config.get("garmin_conectado", True)
     config = {**config, "zonas": zonas}   # derivadas de este día: esfuerzo, ritmo a FC ref y plan vs real las leen de aquí

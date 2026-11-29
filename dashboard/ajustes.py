@@ -10,6 +10,8 @@ from pathlib import Path
 
 import yaml
 
+from dashboard.metricas.zonas import fc_max_de_perfil, normalizar_zonas
+
 ROOT = Path(__file__).parent.parent
 USER_DIR = Path(os.environ.get("GARMIN_USER_DIR") or ROOT)
 DIAS = ["lun", "mar", "mié", "jue", "vie", "sáb", "dom"]
@@ -230,6 +232,10 @@ def normalizar_config(crudo: dict) -> dict:
     if fc_max is None and edad is None:
         raise ConfigError("Falta `fc_max` o `edad` en la sección `perfil` de config.yaml")
     max_hr = fc_max if fc_max is not None else 220 - edad
+    # Zonas elegidas por la persona (sin Garmin): la FC máxima del resto del motor sigue al método elegido.
+    zonas_perfil = normalizar_zonas(perfil.get("zonas"), edad)
+    if zonas_perfil and fc_max_de_perfil(zonas_perfil, edad) is not None:
+        max_hr = fc_max_de_perfil(zonas_perfil, edad)
     inicio = _fecha(_requerido(corrida, "inicio", "corrida"), "corrida.inicio")
     if date.fromisoformat(inicio).weekday() != 0:
         raise ConfigError(f"corrida.inicio ({inicio}) debe ser lunes")
@@ -270,7 +276,7 @@ def normalizar_config(crudo: dict) -> dict:
         **umbrales,
         "titulo": perfil.get("titulo") or "Mi entreno",
         "timezone": tz, "edad": edad,
-        "max_hr": max_hr, "max_hr_floor": perfil.get("fc_max_piso", max_hr),
+        "max_hr": max_hr, "max_hr_floor": perfil.get("fc_max_piso", max_hr), "zonas_perfil": zonas_perfil,
         "fc_max_correa_desde": _fecha(desde, "perfil.fc_max_correa_desde") if desde else None,
         "carreras": sorted({c["fecha"] for c in carreras}),   # solo fechas: lo lee el tubo (`es_carrera`)
         "carreras_def": carreras, "marcas_carrera": _marcas_carrera(corrida.get("marcas_carrera")),

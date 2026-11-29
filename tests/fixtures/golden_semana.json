@@ -28214,7 +28214,7 @@
     "lista": [
      {
       "t": "Z2 #1 y Z2 #2",
-      "x": "corridas suaves en Z2 (138–151 lpm): puedes platicar mientras corres. Si te pasas del techo, camina hasta bajar."
+      "x": "corridas suaves en Z2 (115–134 lpm): puedes platicar mientras corres. Si te pasas del techo, camina hasta bajar."
      },
      {
       "t": "Larga",
@@ -28249,8 +28249,8 @@
    {
     "lista": [
      {
-      "t": "Ritmo a 144 lpm",
-      "x": "llevamos el ritmo de cada corrida al aire libre a 144 lpm (la mitad de tu Z2): ritmo × FC que llevaste ÷ 144. Es tu eficiencia aeróbica: si mejoras, a la misma FC vas más rápido. Solo cuentan corridas cuyo trote cayó en Z2; no carreras ni caminadora. El calor y el cansancio suben la FC: mira la tendencia, no una corrida suelta. En Progreso ves el promedio de tus últimas 4 corridas válidas contra tus semanas 1–2."
+      "t": "Ritmo a 124 lpm",
+      "x": "llevamos el ritmo de cada corrida al aire libre a 124 lpm (la mitad de tu Z2): ritmo × FC que llevaste ÷ 124. Es tu eficiencia aeróbica: si mejoras, a la misma FC vas más rápido. Solo cuentan corridas cuyo trote cayó en Z2; no carreras ni caminadora. El calor y el cansancio suben la FC: mira la tendencia, no una corrida suelta. En Progreso ves el promedio de tus últimas 4 corridas válidas contra tus semanas 1–2."
      },
      {
       "t": "Deriva cardiaca",
@@ -28268,23 +28268,23 @@
     "lista": [
      {
       "t": "Z1",
-      "x": "125–138 lpm · recuperación y calentar"
+      "x": "96–115 lpm · recuperación y calentar"
      },
      {
       "t": "Z2",
-      "x": "138–151 lpm · tu base aeróbica: el grueso de tus corridas"
+      "x": "115–134 lpm · tu base aeróbica: el grueso de tus corridas"
      },
      {
       "t": "Z3",
-      "x": "151–164 lpm · medio, “el limbo”"
+      "x": "134–153 lpm · medio, “el limbo”"
      },
      {
       "t": "Z4",
-      "x": "164–177 lpm · fuerte"
+      "x": "153–172 lpm · fuerte"
      },
      {
       "t": "Z5",
-      "x": "177–190 lpm · máximo"
+      "x": "172–191 lpm · máximo"
      }
     ],
     "parrafos": [
@@ -28295,6 +28295,18 @@
    }
   ],
   "carreras": [],
+  "celebraciones": {
+   "cuerpo": null,
+   "hoy": [
+    {
+     "fecha": "2026-11-03",
+     "id": "sesion:2026-11-03:0",
+     "minutos": 30,
+     "nombre": "Z2 #1",
+     "tipo": "sesion"
+    }
+   ]
+  },
   "composicion": null,
   "datos_al": null,
   "detalles": {
@@ -28520,6 +28532,7 @@
     "esfuerzo": 3.8,
     "rpe": null
    },
+   "retomar": null,
    "semaforo": {
     "color": "verde",
     "fuera": 0,
@@ -28548,6 +28561,7 @@
      "corridas": 1,
      "km": 4.5,
      "min_camina": 10.0,
+     "min_sin_desglose": 0,
      "min_trote": 20.0,
      "minutos": 30.0,
      "pct_trote": 66.7
@@ -28582,6 +28596,7 @@
     }
    ],
    "tarjeta": {
+    "arriba_id": "z2b",
     "aviso": null,
     "motivo": null,
     "opciones": [
@@ -28709,7 +28724,7 @@
         "zona": "Z2"
        }
       ],
-      "ritmo_ref_s": 403,
+      "ritmo_ref_s": null,
       "ritmo_trote_s": 400,
       "rpe": 4.0,
       "techo_ok": false,
@@ -29329,7 +29344,7 @@
      "pct_trote": 66.7,
      "pct_z1z2": 80.0,
      "ritmo_ref_prom_s": null,
-     "ritmo_ref_s": 403,
+     "ritmo_ref_s": null,
      "ritmo_trote_s": 400,
      "rpe": 4.0,
      "sesion": "Z2 #1",
@@ -30262,7 +30277,7 @@
      "sueño_h": 6.94
     }
    ],
-   "fc_ref": 144,
+   "fc_ref": 124,
    "intensidad_semanas": [
     {
      "actual": false,
@@ -30443,15 +30458,15 @@
     "modo": "trote",
     "prueba": null,
     "ritmo": {
-     "actual_s": 403,
-     "cambio": "= igual que al inicio",
-     "dif_s": 0,
-     "fc_ref": 144,
-     "inicio_s": 403,
+     "actual_s": null,
+     "cambio": null,
+     "dif_s": null,
+     "fc_ref": 124,
+     "inicio_s": null,
      "mejora": null,
-     "motivo": "Tu última corrida válida",
-     "n": 1,
-     "valor": "6:43 /km"
+     "motivo": "Aún no hay corridas al aire libre con el trote en Z2 (a 124 lpm)",
+     "n": 0,
+     "valor": null
     }
    },
    "numeros": {
@@ -30606,9 +30621,9 @@
     }
    ],
    "resumen": {
-    "12": "Sin corridas en Z2 en las 12 semanas anteriores para comparar el ritmo",
-    "4": "Sin corridas en Z2 en las 4 semanas anteriores para comparar el ritmo",
-    "8": "Sin corridas en Z2 en las 8 semanas anteriores para comparar el ritmo"
+    "12": "Aún no hay corridas suficientes para comparar",
+    "4": "Aún no hay corridas suficientes para comparar",
+    "8": "Aún no hay corridas suficientes para comparar"
    },
    "semanas": [
     {
@@ -30617,6 +30632,7 @@
      "inicio": "2026-08-17",
      "km": 0,
      "min_camina": 0,
+     "min_sin_desglose": 0,
      "min_trote": 0,
      "minutos": 0,
      "plan_min": null
@@ -30627,6 +30643,7 @@
      "inicio": "2026-08-24",
      "km": 0,
      "min_camina": 0,
+     "min_sin_desglose": 0,
      "min_trote": 0,
      "minutos": 0,
      "plan_min": null
@@ -30637,6 +30654,7 @@
      "inicio": "2026-08-31",
      "km": 0,
      "min_camina": 0,
+     "min_sin_desglose": 0,
      "min_trote": 0,
      "minutos": 0,
      "plan_min": null
@@ -30647,6 +30665,7 @@
      "inicio": "2026-09-07",
      "km": 0,
      "min_camina": 0,
+     "min_sin_desglose": 0,
      "min_trote": 0,
      "minutos": 0,
      "plan_min": null
@@ -30657,6 +30676,7 @@
      "inicio": "2026-09-14",
      "km": 0,
      "min_camina": 0,
+     "min_sin_desglose": 0,
      "min_trote": 0,
      "minutos": 0,
      "plan_min": null
@@ -30667,6 +30687,7 @@
      "inicio": "2026-09-21",
      "km": 0,
      "min_camina": 0,
+     "min_sin_desglose": 0,
      "min_trote": 0,
      "minutos": 0,
      "plan_min": null
@@ -30677,6 +30698,7 @@
      "inicio": "2026-09-28",
      "km": 0,
      "min_camina": 0,
+     "min_sin_desglose": 0,
      "min_trote": 0,
      "minutos": 0,
      "plan_min": null
@@ -30687,6 +30709,7 @@
      "inicio": "2026-10-05",
      "km": 0,
      "min_camina": 0,
+     "min_sin_desglose": 0,
      "min_trote": 0,
      "minutos": 0,
      "plan_min": null
@@ -30697,6 +30720,7 @@
      "inicio": "2026-10-12",
      "km": 0,
      "min_camina": 0,
+     "min_sin_desglose": 0,
      "min_trote": 0,
      "minutos": 0,
      "plan_min": null
@@ -30707,6 +30731,7 @@
      "inicio": "2026-10-19",
      "km": 0,
      "min_camina": 0,
+     "min_sin_desglose": 0,
      "min_trote": 0,
      "minutos": 0,
      "plan_min": null
@@ -30723,6 +30748,7 @@
      "inicio": "2026-10-26",
      "km": 4.5,
      "min_camina": 10.0,
+     "min_sin_desglose": 0,
      "min_trote": 20.0,
      "minutos": 30.0,
      "plan_min": 80
@@ -30744,6 +30770,7 @@
      "inicio": "2026-11-02",
      "km": 4.5,
      "min_camina": 10.0,
+     "min_sin_desglose": 0,
      "min_trote": 20.0,
      "minutos": 30.0,
      "plan_min": 100
@@ -30885,6 +30912,7 @@
         "minutos": 30,
         "nombre": "Corrida",
         "partes": [],
+        "ref": "12d66579d1",
         "rpe": null,
         "sesion": {
          "estado": "hecha",
@@ -31039,6 +31067,7 @@
      "corridas": 1,
      "km": 4.5,
      "min_camina": 10.0,
+     "min_sin_desglose": 0,
      "min_trote": 20.0,
      "minutos": 30.0,
      "pct_trote": 66.7
@@ -31156,6 +31185,7 @@
         "minutos": 30,
         "nombre": "Corrida",
         "partes": [],
+        "ref": "69fc2fcacc",
         "rpe": 4.0,
         "sesion": {
          "estado": "hecha",
@@ -31333,7 +31363,7 @@
          "zona": "Z2"
         }
        ],
-       "ritmo_ref_s": 403,
+       "ritmo_ref_s": null,
        "ritmo_trote_s": 400,
        "rpe": 4.0,
        "techo_ok": false,
@@ -31372,6 +31402,7 @@
      "corridas": 1,
      "km": 4.5,
      "min_camina": 10.0,
+     "min_sin_desglose": 0,
      "min_trote": 20.0,
      "minutos": 30.0,
      "pct_trote": 66.7
@@ -31913,7 +31944,7 @@
      "zona": "Z2"
     }
    ],
-   "ritmo_ref_s": 403,
+   "ritmo_ref_s": null,
    "rpe": 4.0,
    "sesion": {
     "id": "z2a",
@@ -31937,28 +31968,28 @@
   },
   "zonas": [
    {
-    "piso": 125,
-    "techo": 138,
+    "piso": 96,
+    "techo": 115,
     "zona": "Z1"
    },
    {
-    "piso": 138,
-    "techo": 151,
+    "piso": 115,
+    "techo": 134,
     "zona": "Z2"
    },
    {
-    "piso": 151,
-    "techo": 164,
+    "piso": 134,
+    "techo": 153,
     "zona": "Z3"
    },
    {
-    "piso": 164,
-    "techo": 177,
+    "piso": 153,
+    "techo": 172,
     "zona": "Z4"
    },
    {
-    "piso": 177,
-    "techo": 190,
+    "piso": 172,
+    "techo": 191,
     "zona": "Z5"
    }
   ]

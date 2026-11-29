@@ -43,7 +43,7 @@ Imports: siempre de paquete (`from dashboard import metrics as m`, `from plan im
   - `construir/ui.py`: textos y categorías de la interfaz, eventos del plan, huellas/avisos, titular de hoy.
 - `metrics.py`: fachada que re-exporta `metricas/`; sin I/O ni reloj. El código nuevo importa de `dashboard.metricas.*`.
   - `metricas/comun.py`: clasificar actividades, `day_of`, `id_de`, `ZONAS`.
-  - `metricas/zonas.py`: zonas de FC, perfil Garmin, minutos por zona, FC máxima.
+  - `metricas/zonas.py`: zonas de FC, perfil Garmin, minutos por zona, FC máxima. También las zonas que elige la persona sin Garmin (`perfil.zonas` -> `config["zonas_perfil"]`): `validar_zonas` (errores por campo), `normalizar_zonas`, `zonas_de_perfil`, `fc_max_de_perfil`; `ui.zonas_origen` ∈ garmin|edad|reserva|manual|calculadas.
   - `metricas/carga.py`: esfuerzo, RPE, carga de sesión/semana, distribución.
   - `metricas/recuperacion.py`: FC en reposo, HRV, sueño, semáforo, motivos, ayer duro.
   - `metricas/semana.py`: secuencia de semanas, asignar sesiones, tarjeta de hoy, plan vs real.

@@ -13,6 +13,86 @@ def zones(max_hr: float, rhr: float, pcts: list) -> list:
     return [(f"Z{i + 1}", pisos[i], techos[i]) for i in range(len(pcts))]
 
 
+METODOS_ZONAS = ("edad", "reserva", "manual")
+EDAD_RANGO, FC_MAX_RANGO, FC_REPOSO_RANGO = (10, 99), (120, 230), (30, 110)
+
+
+def _num(v):
+    """Número (int/float, no bool) o None."""
+    return v if isinstance(v, (int, float)) and not isinstance(v, bool) else None
+
+
+def validar_zonas(datos) -> dict:
+    """Valida lo que una persona escribe para sus zonas: {metodo, edad, fc_max, fc_reposo, pisos}. Devuelve
+    {campo: código de error} (vacío si todo está bien); solo revisa lo que el método pide. Códigos: `metodo`,
+    `edad`, `fc_max`, `fc_reposo` (el rango del reposo, 30–110, ya queda bajo la máxima mínima de 120), `pisos` (5 números),
+    `pisos_orden` (no crecen), `pisos_max` (alguno no queda bajo la máxima)."""
+    d = datos if isinstance(datos, dict) else {}
+    err = {}
+    metodo = d.get("metodo")
+    if metodo not in METODOS_ZONAS:
+        return {"metodo": "metodo"}
+
+    def fuera(v, rango):
+        return _num(v) is None or not rango[0] <= v <= rango[1]
+
+    if metodo == "edad":
+        if fuera(d.get("edad"), EDAD_RANGO):
+            err["edad"] = "edad"
+        return err
+    if fuera(d.get("fc_max"), FC_MAX_RANGO):
+        err["fc_max"] = "fc_max"
+    if metodo == "reserva":
+        if fuera(d.get("fc_reposo"), FC_REPOSO_RANGO):
+            err["fc_reposo"] = "fc_reposo"
+        return err
+    pisos = d.get("pisos")
+    if not isinstance(pisos, (list, tuple)) or len(pisos) != 5 or any(_num(x) is None for x in pisos):
+        err["pisos"] = "pisos"
+    elif any(a >= b for a, b in zip(pisos, pisos[1:])):
+        err["pisos"] = "pisos_orden"
+    elif "fc_max" not in err and pisos[-1] >= d["fc_max"]:
+        err["pisos"] = "pisos_max"
+    return err
+
+
+def normalizar_zonas(crudo, edad=None):
+    """`perfil.zonas` de la config ya limpio ({metodo, fc_max, fc_reposo, pisos}) o None si falta o no sirve
+    (un valor viejo o raro cae al default, nunca truena)."""
+    if not isinstance(crudo, dict):
+        return None
+    d = {"metodo": crudo.get("metodo"), "edad": edad, "fc_max": crudo.get("fc_max"),
+         "fc_reposo": crudo.get("fc_reposo"), "pisos": crudo.get("pisos")}
+    if validar_zonas(d):
+        return None
+    return {"metodo": d["metodo"], "fc_max": d["fc_max"] if d["metodo"] != "edad" else None,
+            "fc_reposo": d["fc_reposo"] if d["metodo"] == "reserva" else None,
+            "pisos": [round(x) for x in d["pisos"]] if d["metodo"] == "manual" else None}
+
+
+def fc_max_de_perfil(perfil, edad=None):
+    """FC máxima que implica el método: 220 − edad (edad), la escrita (reserva y manual); None si no hay perfil usable."""
+    if not perfil:
+        return None
+    if perfil["metodo"] == "edad":
+        return 220 - edad if _num(edad) is not None else None
+    return perfil.get("fc_max")
+
+
+def zonas_de_perfil(perfil, edad=None, pcts=(50, 60, 70, 80, 90)):
+    """Zonas [(zona, piso, techo)] (forma de `zones`) del perfil elegido por la persona, o None si no sirve.
+    Edad: % de la máxima (220 − edad). Reserva: Karvonen con su máxima y su reposo. Manual: sus 5 pisos y su máxima."""
+    if not perfil or validar_zonas({**perfil, "edad": edad}):
+        return None
+    if perfil["metodo"] == "edad":
+        return zones(220 - edad, 0, list(pcts))
+    if perfil["metodo"] == "reserva":
+        return zones(perfil["fc_max"], perfil["fc_reposo"], list(pcts))
+    pisos = list(perfil["pisos"])
+    techos = pisos[1:] + [round(perfil["fc_max"])]
+    return [(f"Z{i + 1}", round(pisos[i]), techos[i]) for i in range(5)]
+
+
 PCTS_DEFECTO_GARMIN = (50, 60, 70, 80, 90)   # los pisos de fábrica de Garmin (% de FC máx o de la reserva)
 
 
