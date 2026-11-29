@@ -1,5 +1,6 @@
 """Carga V1: el idioma no bloquea el event loop ni abre la base en estáticos, y gzip solo donde va."""
 import asyncio
+import re
 import threading
 
 from web import app as app_mod, sitio
@@ -108,3 +109,32 @@ def test_index_trae_la_pantalla_de_carga(web_ctx):
     assert '<body class="cargando-app">' in html
     assert '<div id="carga" aria-live="polite"><div class="cargando pagina" role="status"><svg' in html
     assert html.count('fill="var(--z') == 5 and '<p class="frase"></p>' in html
+
+
+def test_pronto_js_pedido_unico_de_data_json():
+    """W2: solo index.html carga pronto.js (primer script del head); iniciar() lo consume una vez, con respaldo."""
+    import re
+    from pathlib import Path
+    raiz = Path(__file__).resolve().parent.parent
+    index = (raiz / "site/index.html").read_text()
+    cabeza = index.split("</head>")[0]
+    assert cabeza.index("<script") == cabeza.index('<script src="pronto.js">')
+    assert cabeza.index('<script src="pronto.js">') < cabeza.index('rel="stylesheet"')
+    for pagina in [*(raiz / "site").glob("*.html"), *(raiz / "web/plantillas").glob("*.html")]:
+        if pagina.name != "index.html":
+            assert "pronto.js" not in pagina.read_text(), pagina
+    vistas = (raiz / "site/vistas.js").read_text()
+    assert "window.PEDIDO_DATOS ||" in vistas and "window.PEDIDO_DATOS = null" in vistas
+    pronto = (raiz / "site/pronto.js").read_text()
+    assert 'fetch("data.json"' in pronto and "PEDIDO_DATOS.catch" in pronto
+    # Pedidos de data.json: pronto.js, el respaldo de iniciar() y franja:lista (recargarDatos); ningún otro.
+    for js in (raiz / "site").glob("*.js"):
+        n = len(re.findall(r'fetch\("data\.json"', js.read_text()))
+        assert n == {"pronto.js": 1, "vistas.js": 2}.get(js.name, 0), js.name
+    assert "pronto.js" in sitio.ESTATICOS_SITE
+
+
+def test_index_servido_lleva_pronto_primero_y_data_json_relativo(web_ctx):
+    _, cl = listo(web_ctx, "p@x.com")
+    html = cl.get("/").text
+    assert re.search(r'<head>(?:(?!<script).)*?<script src="/pronto\.js\?v=[0-9a-f]{10}">', html, re.S)

@@ -270,8 +270,10 @@ function quitarCarga() {
 }
 
 async function iniciar() {
-  // data.json se pide ya, en paralelo con los textos; el error se maneja más abajo (el .catch vacío evita unhandledrejection).
-  const pedido = fetch("data.json", { cache: "no-cache" });
+  // data.json se pide ya, en paralelo con los textos: el que dejó pronto.js (se toma una sola vez) o, sin él, uno propio.
+  // El error se maneja más abajo (el .catch vacío evita unhandledrejection).
+  const pedido = window.PEDIDO_DATOS || fetch("data.json", { cache: "no-cache" });
+  window.PEDIDO_DATOS = null;
   pedido.catch(() => {});
   try {
     // El último idioma visto o el del navegador; con data.json se corrige si hace falta. Sin ningún texto no se pinta la app (saldrían las claves).

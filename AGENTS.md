@@ -127,6 +127,7 @@ Páginas varias
 - `base.js`: utilidades compartidas, `T("sitio.clave")` de i18n. `app.js`: Hoy, ayuda, grupo y la navegación.
 - `vista_comun.js` (tarjeta con vistas, unidad min/km), `vista_plan.js`, `vista_progreso.js` (Corridas, Cuerpo), `vista_grupo.js` (Juntos) y `vistas.js` (ayuda, tema, rutas, menú y arranque; va al final). Scripts clásicos con globales: el orden de carga es el de `index.html`, `plan_nuevo.html` y `sw.js`. `charts.js`: gráficas SVG a mano.
 - `componentes.js` (objeto `DS`) y `componentes.css`: componentes del sistema de diseño. `arte.js` (objeto `ARTE`): dibujos SVG de los estados vacíos. `celebraciones.js` (objeto `CELEBRA`): las nueve escenas de celebración y su tarjeta. `celebra_hoy.js` (`CELEBRA_HOY`): qué hay de nuevo para este teléfono (`localStorage` `celebrado-<llave>`), qué dice la tarjeta y cuándo sale (Hoy y Progreso › Cuerpo). `styles.css`: layout propio de la app.
+- `pronto.js`: primer `<script>` del `<head>` de `index.html` (solo ahí): pide `data.json` de inmediato (`window.PEDIDO_DATOS`); `iniciar()` de `vistas.js` lo toma una sola vez.
 - `franja.js`: franja de sincronización (`window.Franja`). `actualizar.js`: registra el service worker y ofrece la versión nueva.
 - `sw.js`: service worker (`VERSION`, lista `ESTATICOS` solo con lo que no lleva versión; no intercepta nada con `?v=`). `manifest.webmanifest` e íconos PNG: la PWA.
 - `tokens.css` e `iconos.js`: GENERADOS por `scripts/tokens.py`; no se editan a mano. `fuentes/`, `dibujo-github.svg`: recursos.
