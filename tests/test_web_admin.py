@@ -16,7 +16,7 @@ def test_no_admin_recibe_404(web_ctx):
     assert cl.get("/admin").status_code == 404
     assert web_ctx.cliente().get("/admin").status_code == 404
     assert cl.get("/privacidad/mis-datos").status_code == 200
-    assert 'href="/admin"' not in cl.get("/privacidad/mis-datos").text
+    assert "menu_admin" not in cl.get("/data.json").json()["ui"]
     csrf = csrf_de(cl.get("/privacidad/mis-datos").text)
     assert cl.post("/admin/invitar", data={"csrf": csrf, "nota": "x"}).status_code == 404
     with web_ctx.sesiones() as db:
@@ -25,7 +25,7 @@ def test_no_admin_recibe_404(web_ctx):
 
 def test_admin_crea_y_revoca_invitacion(web_ctx):
     _, cl = admin_listo(web_ctx)
-    assert 'href="/admin"' in cl.get("/privacidad/mis-datos").text
+    assert "/admin" in [i["url"] for i in cl.get("/data.json").json()["ui"]["menu_admin"]["items"]]
     html = cl.get("/admin").text
     r = cl.post("/admin/invitar", data={"csrf": csrf_de(html), "nota": "para Luis"})
     assert r.status_code == 200 and "https://ahilallevas.test/invitacion/" in r.text

@@ -9,7 +9,7 @@
   {% for k, val in v.items() if k != "nivel" and k != salvo %}<input type="hidden" name="{{ k }}" value="{{ val }}">{% endfor %}
 {% endmacro %}
 {% block contenido %}
-{% include "_nav.html" %}
+{% set seccion = "plan" %}{% include "_nav.html" %}
 <h1 class="pag-t">{{ t("pn.titulo") }}</h1>
 {{ barra_pasos(t("pn.pasos").split(","), paso, t("pn.paso", n=paso, total=3), t("pn.avance")) }}
 {% if error %}{% call aviso("bad", rol="alert") %}{{ error }}{% endcall %}{% endif %}

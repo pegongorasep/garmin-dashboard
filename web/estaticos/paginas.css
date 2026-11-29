@@ -17,6 +17,14 @@ form.pila { display: grid; gap: var(--space-12); }
 .caja .pie { padding-inline: 0; }
 .texto h2 { margin-top: var(--space-16); }
 
+/* Barra de arriba (_nav.html): «← Inicio» y las secciones de Ajustes en varios renglones; elegir no cambia tamaños ni grosor de letra. */
+.nav-pag { display: grid; gap: var(--space-8); }
+.nav-secciones { display: flex; flex-wrap: wrap; gap: var(--space-8); list-style: none; margin: 0; padding: 0; }
+.caja .nav-secciones a:not(.boton) { display: flex; align-items: center; min-height: 44px; padding: 0 var(--space-12); border-radius: var(--radius-pill); background: var(--surface); box-shadow: var(--shadow-card); color: var(--ink-2); font: 400 14px/1 var(--font-sans); text-decoration: none; }
+.caja .nav-secciones a:not(.boton):hover { color: var(--ink); }
+.caja .nav-secciones a:not(.boton)[aria-current="page"] { background: var(--accent-bg); box-shadow: inset 0 0 0 1px var(--accent); color: var(--accent); }
+.nav-secciones a:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
 /* Ajustes, historial, cuerpo y plan (D3b-3). */
 .caja form.acciones, .acciones form { display: block; margin: 0; }
 .filas-pasos td .campo { min-width: 5.5em; }

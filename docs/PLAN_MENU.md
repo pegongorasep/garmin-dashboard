@@ -28,6 +28,7 @@ Marcas: **[P]** decidido por Pedro, **[S]** detalle que fijó Claude.
 - [P] Salen de la barra Aprende, Admin y Sistema de diseño (están en el ☰) y Grupos (es pestaña del inicio). Sin `seccion`, solo «← Inicio»
   (`aprende`, `aprende_articulo`, `grupos`, `grupo`, `grupo_nuevo`, `actividad_form`, `admin`, `simulador`).
 - [S] Modo coach: solo General, Plan, InBody e Historial, con `/a/<id>`.
+- [S] «Plan» lleva a `/plan/acciones` (`/plan` redirige a la pestaña Plan del inicio).
 - Nombres: `nav.ajustes` → «General» solo en la barra (clave nueva; `nav.ajustes` la usa también `coach.html` y ahí sigue «Ajustes»),
   `nav.cuerpo` → «InBody», `nav.conexiones` → «Conectar IA», `nav.dashboard` → «← Inicio». El título de `/cuerpo` también dice «InBody»
   (la pestaña Progreso › Cuerpo no cambia). Revisar textos que digan «Cuerpo» o «Conexiones» refiriéndose a esas páginas.

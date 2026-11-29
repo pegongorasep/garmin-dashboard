@@ -3,7 +3,7 @@
 {% block titulo %}{{ t("datos.titulo_pagina") }}{% endblock %}
 {% block clase %}ancha{% endblock %}
 {% block contenido %}
-{% include "_nav.html" %}
+{% set seccion = "datos" %}{% include "_nav.html" %}
 <h1 class="pag-t">{{ t("datos.titulo") }}</h1>
 <p>{{ t("datos.intro")|safe }}</p>
 

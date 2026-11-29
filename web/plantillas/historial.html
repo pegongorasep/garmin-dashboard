@@ -3,7 +3,7 @@
 {% block titulo %}{{ t("hist.titulo_pagina") }}{% endblock %}
 {% block clase %}ancha{% endblock %}
 {% block contenido %}
-{% include "_nav.html" %}
+{% set seccion = "historial" %}{% include "_nav.html" %}
 <h1 class="pag-t">{{ t("hist.titulo") }}</h1>
 {% if ok == "deshecho" %}{% call aviso("ok") %}{{ t("hist.deshecho") }}{% endcall %}{% endif %}
 {% if ok == "visto" %}{% call aviso("ok") %}{{ t("hist.visto") }}{% endcall %}{% endif %}

@@ -3,7 +3,7 @@
 {% block titulo %}{{ t("conex.titulo_pagina") }}{% endblock %}
 {% block clase %}ancha{% endblock %}
 {% block contenido %}
-{% include "_nav.html" %}
+{% set seccion = "ia" %}{% include "_nav.html" %}
 <h1 class="pag-t">{{ t("conex.titulo") }}</h1>
 {% if error %}{% call aviso("bad", rol="alert") %}{{ error }}{% endcall %}{% endif %}
 {% if ok == "revocada" %}{% call aviso("ok") %}{{ t("conex.revocada") }}{% endcall %}{% endif %}

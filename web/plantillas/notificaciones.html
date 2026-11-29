@@ -3,7 +3,7 @@
 {% block titulo %}{{ t("notif.titulo_pagina") }}{% endblock %}
 {% block clase %}ancha{% endblock %}
 {% block contenido %}
-{% include "_nav.html" %}
+{% set seccion = "notificaciones" %}{% include "_nav.html" %}
 <h1 class="pag-t">{{ t("notif.titulo") }}</h1>
 <p class="pag-s">{{ t("notif.intro") }}</p>
 {% if ok == "tipos" %}{% call aviso("ok") %}{{ t("notif.ok_tipos") }}{% endcall %}{% endif %}

@@ -3,7 +3,7 @@
 {% block titulo %}{{ t("coach.titulo_pagina") }}{% endblock %}
 {% block clase %}ancha{% endblock %}
 {% block contenido %}
-{% include "_nav.html" %}
+{% set seccion = "coach" %}{% include "_nav.html" %}
 <h1 class="pag-t">{{ t("coach.titulo") }}</h1>
 <p class="pag-s">{{ t("coach.intro") }}</p>
 {% if ok == "1" %}{% call aviso("ok") %}{{ t("coach.ok_dar") }}{% endcall %}{% endif %}

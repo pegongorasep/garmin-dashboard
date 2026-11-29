@@ -3,7 +3,7 @@
 {% block titulo %}{{ t("sesion.titulo_pagina") }}{% endblock %}
 {% block clase %}ancha{% endblock %}
 {% block contenido %}
-{% include "_nav.html" %}
+{% set seccion = "plan" %}{% include "_nav.html" %}
 <h1 class="pag-t">{{ t("sesion.titulo", nombre=s.name, n=n) }}</h1>
 <p class="pag-s">{{ t("sesion.ayuda", min=minutos) }}</p>
 {% if error %}{% call aviso("bad", rol="alert") %}{{ error }}{% endcall %}{% endif %}

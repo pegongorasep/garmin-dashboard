@@ -2,7 +2,7 @@
 {% from "componentes.html" import boton, tarjeta %}
 {% block titulo %}{{ t("aj.titulo_pagina") }}{% endblock %}
 {% block contenido %}
-{% include "_nav.html" %}
+{% set seccion = "general" %}{% include "_nav.html" %}
 <h1 class="pag-t">{{ t("aj.titulo") }}</h1>
 <p class="acciones pag-s">{{ ((atleta.nombre or "") ~ " " ~ (atleta.apellido or ""))|trim }} {{ boton(t("perfil.editar"), "texto", chico=True, href="/perfil") }}</p>
 {% call tarjeta() %}
@@ -13,8 +13,6 @@
   <p class="pag-s">{{ t("aj.sp_vacio") }}</p>
   </div>
 {% endcall %}
-<h2 class="pag-h">{{ t("aj.notificaciones") }}</h2>
-<p class="pag-s">{{ t("aj.notificaciones_x") }} {{ boton(t("aj.ir_notificaciones"), "sec", chico=True, href="/notificaciones") }}</p>
 {% include "_garmin.html" %}
 {% include "_compartir.html" %}
 <div class="acciones">{{ boton(t("comun.volver"), "sec", href="/") }}</div>

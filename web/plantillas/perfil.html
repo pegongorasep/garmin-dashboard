@@ -2,7 +2,7 @@
 {% from "componentes.html" import boton, campo, aviso, avatar, opcion, tarjeta %}
 {% block titulo %}{{ t("perfil.titulo_pagina") }}{% endblock %}
 {% block contenido %}
-{% if not primera_vez %}{% include "_nav.html" %}{% endif %}
+{% if not primera_vez %}{% set seccion = "general" %}{% include "_nav.html" %}{% endif %}
 <h1 class="pag-t">{{ t("perfil.titulo") }}</h1>
 <p class="pag-s">{{ t("perfil.ayuda") }}</p>
 {% if request.query_params.get("ok") == "1" %}{% call aviso("ok") %}{{ t("perfil.guardado") }}{% endcall %}{% endif %}

@@ -4,7 +4,7 @@
 {% block clase %}ancha{% endblock %}
 {% block contenido %}
 <script src="/estaticos/js.js"></script>
-{% include "_nav.html" %}
+{% set seccion = "plan" %}{% include "_nav.html" %}
 <h1 class="pag-t">{{ t("plan.titulo") }}</h1>
 {% if ok == "1" %}{% call aviso("ok") %}{{ t("plan.ok", liga=pref ~ "/historial")|safe }}{% endcall %}{% endif %}
 {% if ok == "nuevo" %}{% call aviso("ok") %}{{ t("pn.ok_nuevo", liga=pref ~ "/historial")|safe }}{% endcall %}{% endif %}

@@ -2,7 +2,7 @@
 {% from "componentes.html" import boton, campo, aviso %}
 {% block titulo %}{{ t("cform.titulo_pagina") }}{% endblock %}
 {% block contenido %}
-{% include "_nav.html" %}
+{% set seccion = "inbody" %}{% include "_nav.html" %}
 <h1 class="pag-t">{{ t("cform.editar") if editando else t("cform.nueva") }}</h1>
 {% if error %}{% call aviso("bad", rol="alert") %}{{ error }}{% endcall %}{% endif %}
 <p class="pag-s">{{ t("cform.ayuda") }}</p>
