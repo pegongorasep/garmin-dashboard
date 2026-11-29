@@ -213,7 +213,8 @@ def _fila(minutos=30, km=5.2, estado="hecha", cat="run"):
 
 @pytest.mark.parametrize("data, si", [
     (_data(_fila()), True),
-    (_data(_fila(), _fila(minutos=45, km=8.0, estado=None), _fila(cat="fuerza")), True),
+    (_data(_fila(), _fila(minutos=45, km=8.0), _fila(cat="fuerza", estado=None)), True),
+    (_data(_fila(), _fila(minutos=20, km=3.0, estado=None)), False),   # semana llena: pudo quitarle la sesión a otra corrida
     (_data(_fila(estado="incompleta")), False),
     (_data(_fila(estado=None)), False),
     (_data(_fila(), _fila(km=6.0)), False),          # dos corridas de los mismos minutos: no se sabe cuál cumplió

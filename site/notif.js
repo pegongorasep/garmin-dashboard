@@ -14,7 +14,7 @@ const NOTIF = (function () {
     } catch (e) { return "no_soporta"; }
   }
 
-  /** Qué tarjeta toca en Hoy: "invitar" | "aqui" («Actívalas en este teléfono») | "iphone" (cómo instalar) | null.
+  /** Qué tarjeta toca en Hoy: "invitar" | "aqui" («Actívalas en este dispositivo») | "iphone" (cómo instalar) | null.
    *  `toque`: hay permiso, pero el navegador no dejó suscribirse sin que la persona toque algo. */
   function tarjeta(estado, toque) {
     if (!estado || estado === "apagadas") return null;

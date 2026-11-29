@@ -134,14 +134,20 @@ def corridas_nuevas(db, u: Usuario, actividades: list, previas: set, hoy) -> lis
 def cumple_sesion(data: dict, actividad: dict) -> bool:
     """¿Esa corrida completa con certeza una sesión del plan? Solo lee el `data.json` ya calculado (sin ids): en su día tiene que
     haber exactamente una corrida con esos minutos (el motor asigna las sesiones por fecha y minutos), con esos km, y con una
-    sesión «hecha». Ante cualquier duda, no."""
+    sesión «hecha»; y ninguna otra corrida de esa semana sin sesión (pudo quitársela). Ante cualquier duda, no."""
     dia = str(actividad.get("startTimeLocal") or "")[:10]
     minutos = round(actividad["duration"] / 60)
     km = (actividad.get("distance") or 0) / 1000
     km = round(km, 2) if km >= 0.05 else None   # como `actividades_del_dia`
-    iguales = [x for s in data.get("semanas_hoy") or [] for d in s.get("dias") or [] if d.get("fecha") == dia
-               for x in d.get("actividades") or [] if x.get("cat") == "run" and x.get("minutos") == minutos]
-    return len(iguales) == 1 and iguales[0].get("km") == km and (iguales[0].get("sesion") or {}).get("estado") == "hecha"
+    semana = next((s for s in data.get("semanas_hoy") or [] if any(d.get("fecha") == dia for d in s.get("dias") or [])), None)
+    if semana is None:
+        return False
+    corridas = [(d.get("fecha"), x) for d in semana.get("dias") or [] for x in d.get("actividades") or [] if x.get("cat") == "run"]
+    iguales = [x for f, x in corridas if f == dia and x.get("minutos") == minutos]
+    if len(iguales) != 1 or iguales[0].get("km") != km or (iguales[0].get("sesion") or {}).get("estado") != "hecha":
+        return False
+    # Con la semana llena, una corrida nueva puede quedarse la sesión de otra (que pasa a extra): no cumplió nada nuevo.
+    return all(x.get("sesion") for _, x in corridas if x is not iguales[0])
 
 
 def _sesion_cumplida(db, settings, u: Usuario, actividad: dict, ahora_utc) -> bool:

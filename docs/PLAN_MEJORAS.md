@@ -31,7 +31,7 @@ Un commit y un despliegue por fase. No se toca nada de `stable`.
 - [P] «Quiero notificaciones» se guarda en la cuenta (migración 0026) al encenderlas en cualquier dispositivo. Llegan a todos los
   dispositivos con la sesión abierta. [S] Tres estados: nunca elegido (Hoy invita, como ahora), encendidas, apagadas.
 - [P] Al salir dejan de llegar a ese dispositivo. Al volver a entrar se reactivan solas si ahí ya se había dado permiso.
-- Límite del navegador: en un dispositivo sin permiso, Hoy muestra «Actívalas en este teléfono» (un toque). En iPhone sin instalar,
+- Límite del navegador: en un dispositivo sin permiso, Hoy muestra «Actívalas en este dispositivo» (un toque). En iPhone sin instalar,
   [S] la tarjeta explica cómo agregar la app a inicio.
 - [P] Un solo interruptor «Notificaciones», de la cuenta: reemplaza «Activar en este dispositivo» y «Desactivar aquí». Apagado no llega
   a ningún aparato; encendido llega a todos los que tengan sesión y permiso. No se puede silenciar uno solo. [S] No se borran las suscripciones al apagar:
