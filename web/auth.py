@@ -2,6 +2,8 @@
 import hashlib
 import hmac
 import secrets
+import threading
+import time
 from datetime import timedelta
 
 from sqlalchemy import delete, func, select
@@ -175,19 +177,70 @@ def crear_sesion(db: Session, usuario: Usuario) -> str:
 
 
 def usuario_de_sesion(db: Session, valor: str | None) -> Usuario | None:
-    """Usuario de la cookie; renueva la sesión (60 días desde el último uso, anotado a lo más cada hora)."""
+    """Usuario de la cookie; renueva la sesión (60 días desde el último uso, anotado a lo más cada hora). Una sola consulta."""
     if not valor:
         return None
-    s = db.get(Sesion, hash_token(valor))
-    if s is None or s.expira < ahora():
+    fila = db.execute(select(Sesion, Usuario).join(Usuario, Usuario.id == Sesion.usuario_id)
+                      .where(Sesion.id == hash_token(valor))).first()
+    if fila is None:
         return None
-    u = db.get(Usuario, s.usuario_id)
-    if u is None or u.borrado is not None:
+    s, u = fila
+    if s.expira < ahora() or u.borrado is not None:
         return None
     if ahora() - s.ultima_vez > timedelta(hours=1):
         s.ultima_vez, s.expira = ahora(), ahora() + timedelta(days=DIAS_SESION)
         db.commit()
     return u
+
+
+class MemoriaIdioma:
+    """Idioma de la cuenta de cada sesión, en memoria (la guarda `app.state.memoria_idioma`; una por app). SOLO guarda el idioma: nunca
+    autoriza (las rutas siguen pidiendo la sesión a la base). La clave es el hash del token, no el token; solo se guardan sesiones
+    válidas; dura 5 minutos y, al llenarse (500), se vacía. Se olvida al cambiar el idioma, salir y borrar la cuenta."""
+    MINUTOS = 5
+    TOPE = 500
+
+    def __init__(self, reloj=time.monotonic):
+        self._reloj = reloj
+        self._candado = threading.Lock()
+        self._datos: dict[str, tuple[int, str | None, float]] = {}   # hash -> (usuario_id, idioma, vence)
+        self._version = 0   # sube con cada olvido: una lectura que empezó antes no guarda su valor viejo
+
+    def version(self) -> int:
+        return self._version
+
+    def leer(self, valor: str) -> tuple[bool, str | None]:
+        """(está, idioma). `idioma` None = la cuenta no tiene uno válido."""
+        h = hash_token(valor)
+        with self._candado:
+            e = self._datos.get(h)
+            if e is None:
+                return False, None
+            if e[2] <= self._reloj():
+                del self._datos[h]
+                return False, None
+            return True, e[1]
+
+    def guardar(self, valor: str, usuario_id: int, idioma: str | None, version: int) -> None:
+        with self._candado:
+            if version != self._version:
+                return
+            if len(self._datos) >= self.TOPE:
+                self._datos.clear()
+            self._datos[hash_token(valor)] = (usuario_id, idioma, self._reloj() + self.MINUTOS * 60)
+
+    def olvidar_persona(self, usuario_id: int) -> None:
+        """Todas las sesiones de esa persona."""
+        with self._candado:
+            self._version += 1
+            for h in [h for h, e in self._datos.items() if e[0] == usuario_id]:
+                del self._datos[h]
+
+    def olvidar_sesion(self, valor: str | None) -> None:
+        if valor:
+            with self._candado:
+                self._version += 1
+                self._datos.pop(hash_token(valor), None)
 
 
 def cerrar_sesion(db: Session, valor: str | None) -> None:

@@ -21,11 +21,21 @@ CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline';
 
 
 def _idioma_de_cuenta(app, cookie: str) -> str | None:
-    """Idioma guardado en la cuenta de esta sesión (síncrona: va en un hilo). Siempre cierra su sesión de base."""
+    """Idioma guardado en la cuenta de esta sesión (síncrona: va en un hilo). Lo recuerda `app.state.memoria_idioma` (5 min), solo
+    para el idioma: la sesión se valida y renueva en `actual`. Una sesión que no vale no se guarda. Siempre cierra su sesión de base."""
+    memoria = app.state.memoria_idioma
+    esta, idioma = memoria.leer(cookie)
+    if esta:
+        return idioma
+    version = memoria.version()
     db = app.state.sesiones()
     try:
         u = auth.usuario_de_sesion(db, cookie)
-        return u.idioma if u and u.idioma in i18n.idiomas() else None
+        if u is None:
+            return None
+        idioma = u.idioma if u.idioma in i18n.idiomas() else None
+        memoria.guardar(cookie, u.id, idioma, version)
+        return idioma
     finally:
         db.close()
 
@@ -103,6 +113,7 @@ def crear_app(settings: Settings | None = None, motor=None, enviar=None, reloj=N
     app.state.settings, app.state.motor, app.state.sesiones = settings, motor, crear_sesiones(motor)
     app.state.enviar = enviar or correo.enviar
     app.state.mandar_push = mandar_push or push.mandar_http   # las pruebas lo cambian: jamás tocan la red
+    app.state.memoria_idioma = auth.MemoriaIdioma()   # idioma por sesión (solo eso; ver auth.MemoriaIdioma)
     app.state.push_prueba = {}   # usuario_id -> último «mándame una de prueba» (límite de una cada 30 s)
     app.state.reloj = reloj or (lambda: datetime.now(timezone.utc))   # las pruebas lo cambian para fijar «hoy»
     app.state.plantillas = Jinja2Templates(directory=str(WEB / "plantillas"))

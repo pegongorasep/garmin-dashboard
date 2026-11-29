@@ -117,7 +117,9 @@ async def borrar(request: Request, usuario=Depends(actual), db: Session = Depend
     if str(form.get("confirmar", "")).strip() != PALABRA:
         return render(request, "mis_datos.html", status=400, atleta=usuario, pref="", palabra=PALABRA,
                       error=request.state.t("err.palabra", palabra=PALABRA))
+    uid = usuario.id
     borrar_cuenta(db, usuario)
+    request.app.state.memoria_idioma.olvidar_persona(uid)
     resp = render(request, "cuenta_borrada.html")
     resp.delete_cookie(auth.COOKIE_SESION, path="/")
     resp.headers["Clear-Site-Data"] = '"cache"'

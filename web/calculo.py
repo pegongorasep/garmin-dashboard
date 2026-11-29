@@ -19,7 +19,7 @@ from dashboard import validar
 from dashboard.ajustes import normalizar_config
 
 from . import cambios, datos, logros, manual, plan_vivo, primer_inicio, tubo
-from .modelos import ActividadManual, Ajustes, CacheData, DatoGarmin, InBody, MiembroGrupo, Plan, Usuario, ahora
+from .modelos import ActividadManual, Ajustes, CacheData, DatoGarmin, InBody, MiembroGrupo, Plan, Subida, Usuario, ahora
 
 log = logging.getLogger("web.calculo")
 MINUTOS_CACHE = 30
@@ -60,9 +60,14 @@ def acciones_url(usuario: Usuario) -> str | None:
     return f"https://github.com/{usuario.repo}/actions/workflows/deploy.yml" if usuario.repo else None
 
 
-def config_de(db: Session, usuario: Usuario, menu: list | None = None, idioma: str | None = None, crudo_nuevo: dict | None = None) -> dict:
-    """Config de la persona; `crudo_nuevo` (una propuesta) sustituye a los ajustes guardados."""
-    aj = db.get(Ajustes, usuario.id)
+_CARGAR = object()   # «lee los ajustes de la base» (None sí vale: la persona no tiene)
+
+
+def config_de(db: Session, usuario: Usuario, menu: list | None = None, idioma: str | None = None, crudo_nuevo: dict | None = None,
+              aj=_CARGAR) -> dict:
+    """Config de la persona; `crudo_nuevo` (una propuesta) sustituye a los ajustes guardados. `aj`: sus `Ajustes` ya leídos (o None)."""
+    if aj is _CARGAR:
+        aj = db.get(Ajustes, usuario.id)
     idioma = idioma or usuario.idioma or "es"
     # sin ajustes (nadie los tiene al registrarse): el motor usa los de fábrica y la persona queda sin plan, con o sin copia
     base = crudo_nuevo if crudo_nuevo is not None else aj.config if aj else {"perfil": {"zona_horaria": "America/Merida", "fc_max": 190}, "corrida": {"inicio": "2026-01-05"}}   # los de fábrica (config_por_defecto)
@@ -130,15 +135,23 @@ CODIGO = _huella_codigo()
 
 
 def huella(db: Session, usuario: Usuario, hoy_local: str, idioma: str = "es") -> str:
-    n, ultimo = db.execute(select(func.count(DatoGarmin.id), func.max(DatoGarmin.actualizado))
-                           .where(DatoGarmin.usuario_id == usuario.id)).one()
-    man = db.execute(select(func.count(ActividadManual.id), func.max(ActividadManual.actualizada))
-                     .where(ActividadManual.usuario_id == usuario.id)).one()
-    aj, pl = db.get(Ajustes, usuario.id), db.get(Plan, usuario.id)
-    ib = db.execute(select(func.count(InBody.id), func.max(InBody.actualizado)).where(InBody.usuario_id == usuario.id)).one()
-    partes = [hoy_local, idioma, json.dumps([menu_de(idioma), plan_acciones(idioma), PLAN_URL]), n, str(ultimo), aj.version if aj else 0, str(aj.actualizado) if aj else "",
-              pl.version if pl else 0, str(pl.actualizado) if pl else "", tuple(map(str, ib)),
-              usuario.repo, usuario.repo_id, usuario.historial_pendiente, str(tubo.ultima_subida(db, usuario.id)), usuario.sensor, bool(usuario.sin_plan), CODIGO, tuple(map(str, man))]
+    """Hash de todo lo que hace cambiar el `data.json`: una sola consulta (subconsultas escalares; sin traer el JSON de ajustes ni del plan)."""
+    n, ultimo, man_n, man_ult, ib_n, ib_ult, aj_v, aj_act, pl_v, pl_act, subida = db.execute(select(
+        select(func.count(DatoGarmin.id)).where(DatoGarmin.usuario_id == usuario.id).scalar_subquery(),
+        select(func.max(DatoGarmin.actualizado)).where(DatoGarmin.usuario_id == usuario.id).scalar_subquery(),
+        select(func.count(ActividadManual.id)).where(ActividadManual.usuario_id == usuario.id).scalar_subquery(),
+        select(func.max(ActividadManual.actualizada)).where(ActividadManual.usuario_id == usuario.id).scalar_subquery(),
+        select(func.count(InBody.id)).where(InBody.usuario_id == usuario.id).scalar_subquery(),
+        select(func.max(InBody.actualizado)).where(InBody.usuario_id == usuario.id).scalar_subquery(),
+        select(Ajustes.version).where(Ajustes.usuario_id == usuario.id).scalar_subquery(),
+        select(Ajustes.actualizado).where(Ajustes.usuario_id == usuario.id).scalar_subquery(),
+        select(Plan.version).where(Plan.usuario_id == usuario.id).scalar_subquery(),
+        select(Plan.actualizado).where(Plan.usuario_id == usuario.id).scalar_subquery(),
+        select(func.max(Subida.fecha)).where(Subida.usuario_id == usuario.id, Subida.ok.is_(True)).scalar_subquery())).one()
+    partes = [hoy_local, idioma, json.dumps([menu_de(idioma), plan_acciones(idioma), PLAN_URL]), n, str(ultimo), aj_v or 0, str(aj_act) if aj_act else "",
+              pl_v or 0, str(pl_act) if pl_act else "", (str(ib_n), str(ib_ult)),
+              usuario.repo, usuario.repo_id, usuario.historial_pendiente, str(subida), usuario.sensor, bool(usuario.sin_plan), CODIGO,
+              (str(man_n), str(man_ult))]
     return hashlib.sha256(json.dumps(partes, default=str).encode()).hexdigest()
 
 
@@ -181,17 +194,21 @@ def con_prefijo(salida: dict, pref: str) -> dict:
     return out
 
 
-def editar_manual(db: Session, usuario: Usuario, pref: str = "", editable: bool = True) -> dict:
-    """{"m<id>": ruta} para editar cada actividad a mano; vacío si quien mira no puede editar (un coach sin permiso). Sin la nota."""
+def editar_manual(db: Session, usuario: Usuario, pref: str = "", editable: bool = True, filas: list | None = None) -> dict:
+    """{"m<id>": ruta} para editar cada actividad a mano; vacío si quien mira no puede editar (un coach sin permiso). Sin la nota.
+    `filas`: las actividades a mano ya leídas (`manual.de_persona`)."""
     if pref and not editable:
         return {}
-    return {f"m{f.id}": f"{pref}/actividad/{f.id}" for f in manual.de_persona(db, usuario.id)}
+    filas = manual.de_persona(db, usuario.id) if filas is None else filas
+    return {f"m{f.id}": f"{pref}/actividad/{f.id}" for f in filas}
 
 
-def contar_grupos(db: Session, usuario: Usuario, pref: str = "") -> int:
-    """Cuántos grupos tiene la persona; 0 cuando un coach ve a su atleta (no se le muestra)."""
+def contar_grupos(db: Session, usuario: Usuario, pref: str = "", grupos: list | None = None) -> int:
+    """Cuántos grupos tiene la persona; 0 cuando un coach ve a su atleta (no se le muestra). `grupos`: sus ids ya leídos."""
     if pref:
         return 0
+    if grupos is not None:
+        return len(grupos)
     return db.scalar(select(func.count()).select_from(MiembroGrupo).where(MiembroGrupo.usuario_id == usuario.id)) or 0
 
 
@@ -200,27 +217,33 @@ def calcular(db: Session, usuario: Usuario, ahora_utc: datetime | None = None, p
     """data.json de la persona (con el aviso de repo atrasado, que no se guarda en la caché porque depende de la hora).
     `registrar`: solo cuando la propia persona lo pide, anota sus logros nuevos (`logros.py`); `ui.logros` (contadores) va siempre.
     Truena con SinConfig o DataInvalido."""
-    base = _calcular_cacheado(db, usuario, ahora_utc, idioma)
-    if registrar:
-        logros.registrar(db, usuario.id, base)
+    # Todo lo que se reparte por la petición se lee una vez: los ajustes y la config (valores: la caché hace commit y expira los objetos),
+    # las actividades a mano y lo que Hoy necesita de grupos, avisos y pasos (`primer_inicio.hechos_de`).
+    aj = db.get(Ajustes, usuario.id)
+    cfg = config_de(db, usuario, idioma=idioma, aj=aj)
+    uid, repo_id = usuario.id, usuario.repo_id
+    base = _calcular_cacheado(db, usuario, ahora_utc, idioma, aj=aj, cfg=cfg)
+    conteo = logros.registrar(db, uid, base) if registrar else None
     ahora_naive = ahora_utc or ahora()
+    leer_manual = not (pref and not editable)
+    a_mano = manual.de_persona(db, uid) if leer_manual else []
+    hechos = primer_inicio.hechos_de(db, usuario, a_mano, tiene_plan=not cfg["sin_plan"])
     # `grupos` también va fuera de la caché: la huella no cuenta las membresías. Al coach que ve a su atleta no se le muestra.
-    n_grupos = contar_grupos(db, usuario, pref)
+    n_grupos = contar_grupos(db, usuario, pref, hechos.grupos)
     # `coach`: solo cuando un coach ve a su atleta, con el mismo nombre que le muestra su página de atletas (nada más).
     coach = {"nombre": usuario.apodo or usuario.correo, "volver": "/coach"} if pref else None
     salida = {**base, "ui": {**base["ui"], "repo_estado": estado_repo(db, usuario, ahora_naive, base.get("idioma") or "es"),
-                             "grupos": n_grupos, "coach": coach, "editar_manual": editar_manual(db, usuario, pref, editable),
-                             "carrera_url": f"{pref}/actividad/carrera" if editable else None, "primer_inicio": primer_inicio.de(db, usuario, pref, editable),
-                             "vacios": primer_inicio.vacios(db, usuario, base["ui"]["sin_plan"], pref, editable),
+                             "grupos": n_grupos, "coach": coach, "editar_manual": editar_manual(db, usuario, pref, editable, a_mano),
+                             "carrera_url": f"{pref}/actividad/carrera" if editable else None, "primer_inicio": primer_inicio.de(db, usuario, pref, editable, hechos),
+                             "vacios": primer_inicio.vacios(db, usuario, base["ui"]["sin_plan"], pref, editable, hechos),
                              **({"sync": sync} if sync is not None and not pref else {})}}
     recordatorio = None
-    if editable and not usuario.repo_id:
-        cfg = config_de(db, usuario, idioma=idioma)
+    if editable and not repo_id:
         fecha = ahora_naive.replace(tzinfo=ZoneInfo("UTC")).astimezone(ZoneInfo(cfg["timezone"])).date().isoformat()
         recordatorio = {"fecha": fecha, "url": f"{pref}/actividad/nueva?tipo=correr&fecha={fecha}"}
     salida["ui"]["recordatorio_corrida"] = recordatorio
-    salida["ui"]["logros"] = logros.resumen(db, usuario.id, base)   # fuera de la caché: los contadores no quedan viejos
-    salida["ui"].update(_ui_saltos(db, usuario, salida["ui"], ahora_naive, idioma, editable))
+    salida["ui"]["logros"] = logros.resumen(db, uid, base, conteo=conteo)   # fuera de la caché: los contadores no quedan viejos
+    salida["ui"].update(_ui_saltos(cfg, salida["ui"], ahora_naive, editable))
     # También fuera de la caché: se van al marcarlos vistos. El coach no los ve: son del atleta y siguen pendientes.
     avisos = [] if pref else cambios.avisos_de(db, usuario.id, base.get("idioma") or "es")
     if avisos:
@@ -232,13 +255,12 @@ def calcular(db: Session, usuario: Usuario, ahora_utc: datetime | None = None, p
     return con_prefijo(salida, pref) if pref else salida
 
 
-def _ui_saltos(db: Session, usuario: Usuario, ui: dict, ahora_naive: datetime, idioma: str | None, editable: bool) -> dict:
+def _ui_saltos(cfg: dict, ui: dict, ahora_naive: datetime, editable: bool) -> dict:
     """«Repetir o retomar»: las ligas y las semanas 1..N-1 con sus fechas (según la secuencia actual). Vacío sin semana en curso,
     sin plan o si quien mira no puede editar. Va fuera de la caché: depende de hoy y de quién mira."""
     vacio = {"propuesta_url": None, "plan_nuevo_url": None, "retomar_url": None, "retomar_opciones": []}
     if not editable or not ui.get("repetir_url"):
         return vacio
-    cfg = config_de(db, usuario, idioma=idioma)
     hoy = ahora_naive.replace(tzinfo=ZoneInfo("UTC")).astimezone(ZoneInfo(cfg["timezone"])).date()
     cfg = plan_vivo.con_pausas(cfg, hoy)
     inicio = date.fromisoformat(cfg["plan_start"])
@@ -257,22 +279,23 @@ def _ui_saltos(db: Session, usuario: Usuario, ui: dict, ahora_naive: datetime, i
     return {**ligas, "retomar_opciones": opciones}
 
 
-def _calcular_cacheado(db: Session, usuario: Usuario, ahora_utc: datetime | None = None, idioma: str | None = None) -> dict:
+def _calcular_cacheado(db: Session, usuario: Usuario, ahora_utc: datetime | None = None, idioma: str | None = None,
+                       aj=_CARGAR, cfg: dict | None = None) -> dict:
     """De la caché si la huella no cambió y tiene menos de 30 min; si no, recalcula.
     Con AHI_SIN_CACHE (la web local, `./run_web.sh`) ni la lee ni la escribe: la huella no cubre web/, así que verías datos
-    viejos y producción podría servir los calculados con código a medias."""
-    cfg = config_de(db, usuario, idioma=idioma)
+    viejos y producción podría servir los calculados con código a medias. `aj` y `cfg`: los ajustes y la config ya leídos por `calcular`."""
+    if aj is _CARGAR:
+        aj = db.get(Ajustes, usuario.id)
+    cfg = config_de(db, usuario, idioma=idioma, aj=aj) if cfg is None else cfg
     idioma = cfg["idioma"]   # el de la petición, o el de la cuenta, o es: la caché lo lleva en su huella
     tz = ZoneInfo(cfg["timezone"])
     local = (ahora_utc.replace(tzinfo=ZoneInfo("UTC")) if ahora_utc else datetime.now(ZoneInfo("UTC"))).astimezone(tz)
     if os.environ.get("AHI_SIN_CACHE"):
-        aj = db.get(Ajustes, usuario.id)
         return _armar(db, usuario, aj.config if aj else {}, cfg, local, bool(aj))
     h = huella(db, usuario, local.date().isoformat(), idioma)
     cache = db.get(CacheData, usuario.id)
     if cache and cache.huella == h and ahora() - cache.calculado < timedelta(minutes=MINUTOS_CACHE):
         return cache.contenido
-    aj = db.get(Ajustes, usuario.id)
     salida = _armar(db, usuario, aj.config if aj else {}, cfg, local, bool(aj))
     try:
         with db.begin_nested():   # dos peticiones a la vez: si la otra ya guardó (o borró) la fila, esta sirve lo suyo sin guardarlo

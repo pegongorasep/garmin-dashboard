@@ -100,6 +100,7 @@ async def cambiar_idioma(request: Request, usuario=Depends(actual), db=Depends(g
     if usuario:
         usuario.idioma = nuevo
         db.commit()
+        request.app.state.memoria_idioma.olvidar_persona(usuario.id)   # todas sus sesiones ven el idioma nuevo en la siguiente petición
     resp = RedirectResponse(oauth.ruta_relativa(str(form.get("siguiente", "/"))), 303)
     resp.set_cookie("idioma", nuevo, max_age=365 * 86400, httponly=True, secure=request.app.state.settings.cookie_segura, samesite="lax", path="/")
     return resp
@@ -112,6 +113,7 @@ def salir_form(request: Request):
 async def salir(request: Request, db=Depends(get_db)):
     await formulario(request)
     auth.cerrar_sesion(db, request.cookies.get(auth.COOKIE_SESION))
+    request.app.state.memoria_idioma.olvidar_sesion(request.cookies.get(auth.COOKIE_SESION))
     resp = RedirectResponse("/", 303)
     resp.delete_cookie(auth.COOKIE_SESION, path="/")
     resp.headers["Clear-Site-Data"] = '"cache"'   # el service worker guarda el último data.json: no dejarlo en un equipo compartido
