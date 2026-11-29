@@ -58,3 +58,7 @@ Hecho (2026-11-29, v105, 33b5c30). `stable` no se movió.
 
 Probado en Chrome: de v104 a v105, refresh, un archivo que cambia y regresa, otras páginas y sin sesión (sin pedir `data.json`). Respuestas
 idénticas a las de antes en 432 casos. En producción: `v` buena `immutable` y 304; mala o sin `v`, `no-store`.
+
+Medido en producción con tráfico real (mediana, en segundos; antes = 3 días previos; después = pocas muestras, 4 a 7 por ruta, sin errores 5xx):
+`/` 0.35 → 0.19; `data.json` 1.42 → 0.59; `/api/sync` 0.46 → 0.17; `/api/juntos/feed` 3.10 → 0.78; `/api/grupos/<id>` 2.26 → 0.67;
+`/api/juntos/nuevo` 0.77 → 0.28.
