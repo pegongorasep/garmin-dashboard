@@ -17,6 +17,7 @@ from dashboard import metrics as m
 from dashboard import plan_i18n  # noqa: F401
 from dashboard import semanal
 from dashboard.celebraciones import celebraciones
+from dashboard.cuenta_regresiva import cuenta_regresiva
 from dashboard import tipos
 from dashboard.i18n import tt
 from dashboard.ajustes import CLASES, USER_DIR, cargar_config  # noqa: F401
@@ -217,6 +218,7 @@ def _build(data: dict, plan: dict, config: dict, ahora: datetime) -> dict:
         "racha": racha_json,
         "celebraciones": celebraciones(hoy, semanas_hoy, data.get("inbody") if config.get("inbody", True) else None,
                                        list(corridas_todas(data, config).values()), carreras_json, plan["start"]),
+        **({"cuenta_regresiva": cr} if (cr := cuenta_regresiva(hoy, config, carreras_json, semanas_hoy, semana_hoy_idx)) else {}),
         "plan": {"inicio": plan["start"], "semana_actual": n, "semanas_repetidas": repetidas,
                  "nivel": (plan.get("meta") or {}).get("nivel"), "largo": len(plan["weeks"]),
                  "bloques": sorted({w["block"] for w in plan["weeks"] if w.get("block") is not None}),

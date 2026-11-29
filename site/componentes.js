@@ -91,6 +91,16 @@ const DS = (() => {
       lista.length && mientras ? h("p", { class: "pi-mientras" }, mientras) : null, lista.length ? listaPasos(lista) : null);
   };
 
+  /** Cuenta regresiva de la carrera en Hoy (toda la pieza es una liga al Plan). Recibe { modo: "renglon"|"tarjeta", titulo («Faltan 12 días»),
+   *  nombre (texto de la persona: va como texto, nunca HTML), fecha, linea (frase de abajo, solo en tarjeta), href }. */
+  const cuentaRegresiva = ({ modo = "renglon", titulo, nombre, fecha, linea, href = "/plan" } = {}) => modo === "tarjeta"
+    ? h("a", { class: "card cuenta cuenta-tarjeta ancha", href },
+      h("span", { class: "cuenta-t" }, ico("medalla"), h("span", {}, titulo)),
+      h("span", { class: "cuenta-n" }, nombre, h("span", { class: "cuenta-f" }, ` · ${fecha}`)),
+      linea ? h("span", { class: "cuenta-l" }, linea) : null)
+    : h("a", { class: "card cuenta cuenta-renglon ancha", href },
+      ico("medalla"), h("span", { class: "cuenta-n" }, nombre), h("span", { class: "cuenta-d" }, titulo), h("span", { class: "cuenta-f" }, fecha));
+
   /** Avatar: foto (`foto` = url) o iniciales con color estable. Recibe { iniciales, color (0..5), foto, grande }. */
   const avatar = ({ iniciales = "?", color = 0, foto, grande = false } = {}) =>
     h("span", { class: `avatar ${["av-0", "av-1", "av-2", "av-3", "av-4", "av-5"][color % 6]}${grande ? " g" : ""}`, "aria-hidden": "true" },
@@ -718,7 +728,7 @@ const DS = (() => {
     segmento({ etiqueta, modo: "grupo", clase: "unidad", activo, opciones: [{ id: "min", texto: textos.min }, { id: "km", texto: textos.km }], onCambio });
 
   return {
-    animar, barrasPasos, listaPasos, primerosPasos, ico, logo, marca, avatar, tarjeta, pie, cargando, errorCarga, estadoVacio, aviso, dialogoVersion, avisoCoach, confirmacion, bannerCambio, filaHistorial,
+    animar, barrasPasos, listaPasos, primerosPasos, cuentaRegresiva, ico, logo, marca, avatar, tarjeta, pie, cargando, errorCarga, estadoVacio, aviso, dialogoVersion, avisoCoach, confirmacion, bannerCambio, filaHistorial,
     boton, botonIco, dialogo, filaMuestra, burbuja, campo, opciones, chip, copiar, formulario, filaCampos, insignia, punto, estado,
     encabezado, menu, pasos, segmento, desplegable, senales, tabla, ranking, hojaInBody, filaSesion, barraTroteCaminata,
     leyenda, graficaLinea, graficaBarras, tabs, selectorSemana, anilloPlan, diaCal, calendario, curvaFc, tile, tiles, barraZonas, ibGrupo, ibPuntuacion,

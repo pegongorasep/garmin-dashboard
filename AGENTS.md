@@ -59,6 +59,7 @@ Imports: siempre de paquete (`from dashboard import metrics as m`, `from plan im
 - `i18n.py`: catálogo de textos es/en compartido por motor y web (`t`, `tt`, `usar`, `catalogo_sitio`, `escribir_json`).
 - `plan_i18n.py`: textos del plan (nombres de sesión, notas de paso) en el idioma en curso.
 - `celebraciones.py`: qué logros están a la vista en Hoy (plan, carrera, semana, récord, sesión; hoy o ayer) y la última medición InBody contra la anterior (`data.json` › `celebraciones`); `plan_logrado` es la regla de plan terminado (2/3) que comparte `web/logros.py`. Puro.
+- `cuenta_regresiva.py`: la próxima carrera por venir (renglón con más de 7 días, tarjeta con 7 o menos; se esconde al detectarla o al pasar el día) para Hoy (`data.json` › `cuenta_regresiva`). Puro.
 - `ayuda.py`: página de ayuda armada con config y plan de cada persona.
 - `tipos.py`: catálogo de tipos de entreno y silueta de cada sesión.
 - `reloj_plan.py`: arma los entrenamientos del plan en el formato de Garmin (sin red).
@@ -173,7 +174,7 @@ Páginas varias
 **Archivo nuevo de `site/`**
 1. Agrégalo a `ESTATICOS_SITE` en `web/sitio.py` (si no, `/archivo` da 404) y, si carga en las páginas, a `ESTATICOS` en `site/sw.js`.
 2. Cárgalo en `site/index.html` (y en `catalogo.html` si aplica); orden: `base.js` primero.
-3. Sube `VERSION` en `site/sw.js` (`"v99"` -> `"v100"`) y actualiza la aserción en `tests/test_autorizar.py` (busca `VERSION = "v`). Es lo que hace que la app abierta ofrezca actualizar.
+3. Sube `VERSION` en `site/sw.js` (`"v100"` -> `"v101"`) y actualiza la aserción en `tests/test_autorizar.py` (busca `VERSION = "v`). Es lo que hace que la app abierta ofrezca actualizar.
 4. Colores y espacios solo con variables de `tokens.css`; los valores crudos permitidos están en `tests/test_componentes.py`. `tokens.css` e `iconos.js` se generan: edita `diseno/tokens.json` o `diseno/iconos/*.svg` y corre `.venv/bin/python scripts/tokens.py`.
 5. Si el archivo entra a la imagen: `COPY site/` ya lo cubre. Si es un directorio nuevo de la raíz, agrégalo al `Dockerfile`.
 

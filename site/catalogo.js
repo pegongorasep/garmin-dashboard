@@ -88,6 +88,9 @@ const pasosConRepetir = (props) => {
   return h("div", {}, nodo, DS.boton("Ver otra vez", { variante: "sec", chico: true, onclick: () => { nodo.classList.remove("anim"); void nodo.offsetWidth; nodo.classList.add("anim"); } }));
 };
 const otrosPasos = [{ texto: "Unirme a un grupo", href: "#" }, { texto: "Agregar mi InBody", href: "#" }];
+def("Contenedores", "Cuenta regresiva", "DS.cuentaRegresiva()", "La próxima carrera en Hoy. Con más de 7 días, un renglón de altura fija (ícono, nombre, «Faltan N días», fecha); con 7 o menos, una tarjeta con el número grande. Toda la pieza lleva al Plan.",
+  DS.cuentaRegresiva({ modo: "renglon", titulo: "Faltan 31 días", nombre: "10K de Mérida", fecha: "Dom 10 ene" }),
+  DS.cuentaRegresiva({ modo: "tarjeta", titulo: "Faltan 5 días", nombre: "10K de Mérida", fecha: "Dom 10 ene", linea: "Te quedan 2 sesiones antes de la carrera" }));
 def("Contenedores", "Primeros pasos", "DS.primerosPasos() · DS.barrasPasos() · DS.listaPasos()", "Las 5 barras del logo en Hoy: una encendida por paso hecho. Grande mientras falte Garmin o llegue el historial; después, compacta de altura fija. La barra nueva sube una vez y con 5 de 5 brincan. Con «reducir movimiento», todo quieto.",
   pasosConRepetir({ vista: "garmin", barras: { hechos: 1, desde: 0, sigue: true, etiqueta: "1 de 5 primeros pasos" }, cuenta: "1 de 5 · ya tienes cuenta", titulo: "Conecta tu Garmin",
     texto: "Tus corridas y tu sueño llegan solos. Necesitas una computadora.",

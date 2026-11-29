@@ -770,6 +770,17 @@ function primerInicio() {
       DS.listaPasos(pi.pasos.map((p) => ({ texto: T(`sitio.pi.paso_${p.id}`), href: p.url })))) : null].filter(Boolean);
 }
 
+/** Cuenta regresiva de la carrera (la decide Python: `cuenta_regresiva`; sin la clave, nada). El nombre lo escribe la persona: va como texto. */
+function cuentaRegresiva(d) {
+  const c = d.cuenta_regresiva;
+  if (!c || typeof c.dias !== "number" || !c.fecha) return null;
+  const co = deCoach(), nombre = String(c.nombre || ""), fecha = fechaLarga(c.fecha);
+  const titulo = c.dias === 0 ? T("sitio.cr.hoy_t") : T(c.dias === 1 ? "sitio.cr.faltan_1" : "sitio.cr.faltan_n", { n: c.dias });
+  const linea = c.dias === 0 ? T(`sitio.cr.${co}hoy`, { nombre }) : c.dias === 1 ? T(`sitio.cr.${co}manana`, { nombre })
+    : c.quedan ? T(`sitio.cr.${co}quedan_${c.quedan === 1 ? "1" : "n"}`, { n: c.quedan }) : null;
+  return DS.cuentaRegresiva({ modo: c.modo === "tarjeta" ? "tarjeta" : "renglon", titulo, nombre, fecha, linea, href: ui().plan_url || "/plan" });
+}
+
 function recordatorioCorrida() {
   const r = ui().recordatorio_corrida;
   return h("div", { class: "ancha" }, r ? DS.boton(T("sitio.recordatorio_corrida"), { variante: "sec", href: r.url }) : null);
@@ -790,6 +801,7 @@ function renderHoySinPlan(d) {
     ...primerInicio(),
     recordatorioCorrida(),
     avisoKeyRechazada(),
+    cuentaRegresiva(d),
     nada ? null : DS.tarjeta({ titulo: T("sitio.sl.titulo"), clase: "ancha" },
       sl.actividades ? DS.tiles({ etiqueta: T("sitio.sl.titulo") },
         DS.tile({ k: T("sitio.sl.minutos"), valor: fmt(sl.minutos, 0), unidad: T("sitio.sl.min"), deltas: dif(sl.minutos, sl.promedio_minutos, T("sitio.sl.min")) }),
@@ -820,6 +832,7 @@ function renderHoy(d) {
       ? avisoCerrable("repetir", { clase: "bad", simbolo: "✕", extra: "ancha", texto: [h("strong", {}, T("sitio.rep.t")), T("sitio.rep.d")] })
       : null,
     avisoRetomar(d),
+    cuentaRegresiva(d),
     tarjetaPlanTerminado(d), resumenSemanaPasada(d), h("div", { id: "hoy-semana" }),
     d.aviso_zonas ? avisoCerrable("zonas", { clase: "warn", simbolo: "!", extra: "ancha", texto: d.aviso_zonas }) : null].filter(Boolean));
   pintarSemana(d);
