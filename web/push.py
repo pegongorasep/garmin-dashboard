@@ -3,6 +3,8 @@
 - La llave VAPID sale de `SECRET_KEY` (HKDF con etiqueta fija): sin secretos nuevos. Si se rota, las suscripciones viejas fallan y se borran solas.
 - El `sub` del JWT es `settings.base_url`, nunca el correo de una persona.
 - Solo se manda a servidores de push conocidos (`host_permitido`), por https, sin redirecciones y con 3 s de tope en total.
+- El interruptor es de la cuenta (`usuarios.notificaciones`, ver `estado`): solo con él encendido sale algo, a todos los
+  dispositivos con una sesión vigente. Apagarlo no borra suscripciones.
 - `notificar` nunca lanza. No guarda en logs endpoints, llaves ni cuerpos. No mantiene una transacción abierta mientras espera la red.
 - En local (`BASE_URL` http://localhost) no manda nada, igual que no se mandan correos.
 """
@@ -190,6 +192,11 @@ def mandar_http(envios: list[Envio]) -> list[int | None]:
         pool.shutdown(wait=False, cancel_futures=True)
 
 
+def estado(usuario) -> str:
+    """El interruptor «Notificaciones» de la cuenta: "sin_elegir" | "encendidas" | "apagadas"."""
+    return {None: "sin_elegir", True: "encendidas", False: "apagadas"}[usuario.notificaciones]
+
+
 def idioma_de(usuario) -> str:
     return usuario.idioma if usuario.idioma in i18n.idiomas() else i18n.DEFECTO
 
@@ -208,7 +215,8 @@ class Aviso:
 def notificar(db, settings, usuario, tipo: str, texto_de, url: str, tag: str, clave: str | None = None, mandar=None) -> int:
     """Avisa a los dispositivos de `usuario` y devuelve cuántos aceptaron el aviso. Nunca lanza. Hace commit.
 
-    - `tipo`: social | coach | corrida | semana (respeta el interruptor de la persona) o "prueba" (la ignora).
+    - Con las notificaciones de la cuenta apagadas (o nunca encendidas) no sale nada, tampoco la de prueba.
+    - `tipo`: social | coach | corrida | semana (respeta el interruptor de ese tipo) o "prueba" (no tiene tipo).
     - `texto_de(idioma) -> (titulo, cuerpo)`: arma el texto en el idioma de la cuenta de quien lo recibe.
     - `url`: ruta propia a la que lleva el toque; `tag`: agrupa o reemplaza avisos del mismo asunto.
     - `clave`: si se da, el aviso sale una sola vez por persona (inserción única); sin ella no se deduplica.
@@ -255,6 +263,24 @@ def _falla(db, e) -> None:
             pass
 
 
+def _quiere(db, usuario, tipo: str) -> bool:
+    """¿La persona recibe ese tipo? Cuenta viva, interruptor de la cuenta encendido y el tipo sin apagar."""
+    if usuario.borrado is not None or usuario.notificaciones is not True:
+        return False
+    return tipo == "prueba" or db.get(NotificacionApagada, (usuario.id, tipo)) is None
+
+
+def _vigentes(usuario_id: int):
+    """Sus suscripciones ligadas a una sesión suya que no ha vencido."""
+    return select(SuscripcionPush).join(Sesion, Sesion.id == SuscripcionPush.sesion_id).where(
+        SuscripcionPush.usuario_id == usuario_id, Sesion.usuario_id == usuario_id, Sesion.expira > ahora())
+
+
+def puede_recibir(db, usuario, tipo: str) -> bool:
+    """¿Un aviso de ese tipo tendría a quién llegar? Para no calcular un texto caro en balde."""
+    return _quiere(db, usuario, tipo) and db.scalars(_vigentes(usuario.id).limit(1)).first() is not None
+
+
 def _preparar(db, settings, a: Aviso):
     """Todo lo de la base antes de la red: (destinos, envios) o None si no hay a quién mandar. Hace commit."""
     if not settings.cookie_segura:   # local (http://localhost): nada sale de esta compu
@@ -263,12 +289,9 @@ def _preparar(db, settings, a: Aviso):
         raise ValueError("tipo desconocido")
     usuario = a.usuario
     uid, idioma = usuario.id, idioma_de(usuario)
-    if usuario.borrado is not None:
+    if not _quiere(db, usuario, a.tipo):
         return None
-    if a.tipo != "prueba" and db.get(NotificacionApagada, (uid, a.tipo)) is not None:
-        return None
-    filas = db.execute(select(SuscripcionPush).join(Sesion, Sesion.id == SuscripcionPush.sesion_id)
-                       .where(SuscripcionPush.usuario_id == uid, Sesion.usuario_id == uid, Sesion.expira > ahora())).scalars().all()
+    filas = db.execute(_vigentes(uid)).scalars().all()
     destinos = [(f.id, f.endpoint, f.p256dh, f.auth) for f in filas]
     malos = [d[0] for d in destinos if not host_permitido(d[1])]
     destinos = [d for d in destinos if d[0] not in malos]
@@ -303,7 +326,8 @@ def _preparar(db, settings, a: Aviso):
 # --- suscripciones ---
 
 def suscribir(db, usuario_id: int, sesion_id: str, endpoint: str, p256dh: str, auth: str) -> None:
-    """Valida y guarda (upsert por endpoint: si era de otra cuenta, cambia de dueño). Máximo 10 por persona. Hace commit. ValueError si algo es inválido."""
+    """Valida y guarda (upsert por endpoint: si era de otra cuenta, cambia de dueño; si ya estaba igual, no escribe).
+    Máximo 10 por persona. Hace commit. ValueError si algo es inválido."""
     if not host_permitido(endpoint):
         raise ValueError("endpoint no permitido")
     llave_publica_valida(p256dh)
@@ -311,7 +335,7 @@ def suscribir(db, usuario_id: int, sesion_id: str, endpoint: str, p256dh: str, a
     fila = db.scalar(select(SuscripcionPush).where(SuscripcionPush.endpoint == endpoint))
     if fila is None:
         db.add(SuscripcionPush(usuario_id=usuario_id, sesion_id=sesion_id, endpoint=endpoint, p256dh=p256dh, auth=auth))
-    else:
+    elif (fila.usuario_id, fila.sesion_id, fila.p256dh, fila.auth) != (usuario_id, sesion_id, p256dh, auth):
         fila.usuario_id, fila.sesion_id, fila.p256dh, fila.auth, fila.creada = usuario_id, sesion_id, p256dh, auth, ahora()
     db.flush()
     todas = db.scalars(select(SuscripcionPush).where(SuscripcionPush.usuario_id == usuario_id)
@@ -321,17 +345,8 @@ def suscribir(db, usuario_id: int, sesion_id: str, endpoint: str, p256dh: str, a
     db.commit()
 
 
-def religar(db, usuario_id: int, sesion_id: str, endpoint: str) -> bool:
-    """¿El endpoint es de esta persona? Si sí, lo liga a su sesión en curso: con la sesión vieja vencida ya no le llegaría nada."""
-    fila = db.scalar(select(SuscripcionPush).where(SuscripcionPush.usuario_id == usuario_id, SuscripcionPush.endpoint == endpoint))
-    if fila is None:
-        return False
-    if fila.sesion_id != sesion_id:
-        fila.sesion_id = sesion_id
-        db.commit()
-    return True
-
-
-def quitar(db, usuario_id: int, endpoint: str) -> None:
-    db.execute(delete(SuscripcionPush).where(SuscripcionPush.usuario_id == usuario_id, SuscripcionPush.endpoint == endpoint))
+def liberar(db, usuario_id: int, endpoint: str) -> None:
+    """Equipo compartido: este navegador ahora lo usa `usuario_id` sin notificaciones encendidas; si su suscripción era de otra
+    cuenta, deja de recibir aquí. Las propias se conservan. Hace commit."""
+    db.execute(delete(SuscripcionPush).where(SuscripcionPush.endpoint == endpoint, SuscripcionPush.usuario_id != usuario_id))
     db.commit()

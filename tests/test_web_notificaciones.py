@@ -7,11 +7,14 @@ from pathlib import Path
 import httpx
 import jwt
 import pytest
+import sqlalchemy as sa
+from alembic import command
+from alembic.config import Config
 from cryptography.hazmat.primitives.asymmetric import ec
 
 from ayudas import csrf_de, listo
 from web import auth, push
-from web.modelos import NotificacionApagada, NotificacionEnviada, Sesion, SuscripcionPush, Usuario, ahora
+from web.modelos import Coach, NotificacionApagada, NotificacionEnviada, Sesion, SuscripcionPush, Usuario, ahora
 
 ENDPOINT = "https://fcm.googleapis.com/fcm/send/abc123"
 SITE = Path(__file__).resolve().parent.parent / "site"
@@ -146,30 +149,174 @@ def test_endpoint_cambia_de_dueno_y_maximo_diez(web_ctx):
         assert len(mios) == 10 and mios[-1].endswith("n11") and not any(e.endswith(("n0", "n1")) for e in mios)
 
 
-def test_estado_y_baja_solo_de_la_dueña(web_ctx):
-    _, a = listo(web_ctx, "a@x.com")
-    _, b = listo(web_ctx, "b@x.com")
-    suscribir_http(a)
-    tok = lambda cl: {"csrf": csrf_de(cl.get("/notificaciones").text), "endpoint": ENDPOINT}
-    assert a.post("/notificaciones/estado", data=tok(a)).json() == {"activa": True}
-    assert b.post("/notificaciones/estado", data=tok(b)).json() == {"activa": False}
-    b.post("/notificaciones/baja", data=tok(b))
-    with web_ctx.sesiones() as db:
-        assert db.query(SuscripcionPush).count() == 1
-    a.post("/notificaciones/baja", data=tok(a))
-    with web_ctx.sesiones() as db:
-        assert db.query(SuscripcionPush).count() == 0
+def cuenta_de(ctx, uid):
+    with ctx.sesiones() as db:
+        return db.get(Usuario, uid).notificaciones
 
 
-def test_estado_liga_el_dispositivo_a_la_sesion_en_curso(web_ctx):
+def poner(cl, si):
+    return cl.post("/notificaciones/cuenta", data={"csrf": csrf_de(cl.get("/notificaciones").text), **({"encendidas": "1"} if si else {})})
+
+
+def automatica(cl, endpoint=ENDPOINT):
+    """Lo que manda la app al abrirse, sin tocar nada."""
+    p, a = llaves()
+    return cl.post("/notificaciones/suscribir", data={"csrf": csrf_de(cl.get("/notificaciones").text), "endpoint": endpoint, "p256dh": p, "auth": a, "auto": "1"})
+
+
+def filas(ctx):
+    with ctx.sesiones() as db:
+        return [(f.usuario_id, f.endpoint, f.sesion_id) for f in db.query(SuscripcionPush).order_by(SuscripcionPush.id)]
+
+
+# --- el interruptor de la cuenta ---
+
+def test_interruptor_tres_estados_y_apagar_no_borra(web_ctx):
+    uid, cl = listo(web_ctx)
+    assert cuenta_de(web_ctx, uid) is None and 'data-notif="sin_elegir"' in cl.get("/").text
+    assert suscribir_http(cl).status_code == 200   # un toque: suscribe y enciende la cuenta
+    assert cuenta_de(web_ctx, uid) is True and 'data-notif="encendidas"' in cl.get("/").text
+    assert poner(cl, False).headers["location"] == "/notificaciones?ok=cuenta"
+    assert cuenta_de(web_ctx, uid) is False and len(filas(web_ctx)) == 1 and 'data-notif="apagadas"' in cl.get("/").text
+    with web_ctx.sesiones() as db:
+        mandar, visto = mandar_con([])
+        for tipo in (*push.TIPOS, "prueba"):
+            assert push.notificar(db, web_ctx.settings, db.get(Usuario, uid), tipo, texto, "/", "t", mandar=mandar) == 0
+        assert not visto
+    assert cl.post("/notificaciones/prueba", data={"csrf": csrf_de(cl.get("/notificaciones").text)}).headers["location"] == "/notificaciones?error=apagadas"
+    assert web_ctx.push_enviados == [] and "Enciende las notificaciones" in cl.get("/notificaciones?error=apagadas").text
+    assert poner(cl, True).status_code == 303
+    with web_ctx.sesiones() as db:
+        mandar, visto = mandar_con([])
+        assert push.notificar(db, web_ctx.settings, db.get(Usuario, uid), "social", texto, "/", "t", mandar=mandar) == 1   # la fila seguía ahí
+
+
+def test_nunca_elegido_no_recibe_nada(web_ctx):
     uid, cl = preparar(web_ctx)
     with web_ctx.sesiones() as db:
-        db.execute(push.SuscripcionPush.__table__.update().values(sesion_id="vieja"))
+        db.get(Usuario, uid).notificaciones = None
         db.commit()
-    tok = cl.get("/notificaciones").text.split('name="csrf" value="')[1].split('"')[0]
-    assert cl.post("/notificaciones/estado", data={"csrf": tok, "endpoint": ENDPOINT}).json() == {"activa": True}
+        mandar, visto = mandar_con([])
+        assert push.notificar(db, web_ctx.settings, db.get(Usuario, uid), "prueba", texto, "/", "t", mandar=mandar) == 0 and not visto
+
+
+def test_llega_a_todos_los_dispositivos_con_sesion(web_ctx):
+    from ayudas import entrar
+    uid, cl = listo(web_ctx)
+    otra = entrar(web_ctx, web_ctx.cliente(), "a@x.com")
+    suscribir_http(cl)
+    assert automatica(otra, "https://fcm.googleapis.com/fcm/send/otra").json() == {"ok": True, "activa": True}
     with web_ctx.sesiones() as db:
-        assert db.scalar(push.select(push.SuscripcionPush.sesion_id)) == sesion_de(cl)
+        mandar, visto = mandar_con([])
+        assert push.notificar(db, web_ctx.settings, db.get(Usuario, uid), "social", texto, "/", "t", mandar=mandar) == 2
+
+
+def test_interruptor_exige_sesion_y_csrf_y_responde_json(web_ctx):
+    uid, cl = listo(web_ctx)
+    assert cl.post("/notificaciones/cuenta", data={"encendidas": "1"}).status_code == 403
+    anon = web_ctx.cliente()
+    token = csrf_de(anon.get("/entrar").text)
+    assert anon.post("/notificaciones/cuenta", data={"csrf": token, "encendidas": "1"}).headers["location"] == "/entrar"
+    json_ = {"Accept": "application/json"}
+    assert anon.post("/notificaciones/cuenta", data={"csrf": token}, headers=json_).status_code == 401
+    r = cl.post("/notificaciones/cuenta", data={"csrf": csrf_de(cl.get("/notificaciones").text), "encendidas": "1"}, headers=json_)
+    assert r.json() == {"ok": True, "estado": "encendidas"}
+    r = cl.post("/notificaciones/cuenta", data={"csrf": csrf_de(cl.get("/notificaciones").text), "encendidas": "0"}, headers=json_)
+    assert r.json() == {"ok": True, "estado": "apagadas"}
+
+
+def test_suscripcion_invalida_no_enciende(web_ctx):
+    uid, cl = listo(web_ctx)
+    assert suscribir_http(cl, auth_="AAAA").status_code == 422
+    assert cuenta_de(web_ctx, uid) is None
+
+
+@pytest.mark.parametrize("antes", [None, False])
+def test_automatica_sin_encender_no_guarda_ni_enciende(web_ctx, antes):
+    uid, cl = listo(web_ctx)
+    with web_ctx.sesiones() as db:
+        db.get(Usuario, uid).notificaciones = antes
+        db.commit()
+    assert automatica(cl).json() == {"ok": True, "activa": False}
+    assert filas(web_ctx) == [] and cuenta_de(web_ctx, uid) is antes
+
+
+@pytest.mark.parametrize("antes", [None, False])
+def test_equipo_compartido_sin_encender_libera_la_de_otra_cuenta(web_ctx, antes):
+    uid_a, a = preparar(web_ctx, "a@x.com")
+    uid_b, b = listo(web_ctx, "b@x.com")
+    suscribir_http(a, endpoint="https://fcm.googleapis.com/fcm/send/otro-aparato")
+    with web_ctx.sesiones() as db:
+        db.get(Usuario, uid_b).notificaciones = antes
+        db.commit()
+    assert automatica(b).json()["activa"] is False
+    assert [f[:2] for f in filas(web_ctx)] == [(uid_a, "https://fcm.googleapis.com/fcm/send/otro-aparato")]
+    assert cuenta_de(web_ctx, uid_a) is True and cuenta_de(web_ctx, uid_b) is antes
+
+
+def test_automatica_apagada_conserva_las_propias(web_ctx):
+    uid, cl = preparar(web_ctx)
+    poner(cl, False)
+    antes = filas(web_ctx)
+    assert automatica(cl).json()["activa"] is False and filas(web_ctx) == antes
+
+
+def test_equipo_compartido_encendida_se_queda_el_endpoint(web_ctx):
+    uid_a, a = preparar(web_ctx, "a@x.com")
+    uid_b, b = listo(web_ctx, "b@x.com")
+    poner(b, True)
+    assert automatica(b).json()["activa"] is True
+    assert filas(web_ctx) == [(uid_b, ENDPOINT, sesion_de(b))]
+
+
+def test_automatica_repara_sesion_vencida_y_fila_borrada(web_ctx):
+    uid, cl = preparar(web_ctx)
+    with web_ctx.sesiones() as db:
+        db.execute(SuscripcionPush.__table__.update().values(sesion_id="vieja"))
+        db.commit()
+    assert automatica(cl).json()["activa"] is True and filas(web_ctx) == [(uid, ENDPOINT, sesion_de(cl))]
+    with web_ctx.sesiones() as db:
+        db.query(SuscripcionPush).delete()
+        db.commit()
+    assert automatica(cl).json()["activa"] is True and filas(web_ctx) == [(uid, ENDPOINT, sesion_de(cl))]
+
+
+def test_repetir_la_misma_suscripcion_no_escribe(web_ctx):
+    uid, cl = listo(web_ctx)
+    p, a = llaves()
+    suscribir_http(cl, p256dh=p, auth_=a)
+    with web_ctx.sesiones() as db:
+        antes = db.query(SuscripcionPush).one().creada
+    suscribir_http(cl, p256dh=p, auth_=a)
+    with web_ctx.sesiones() as db:
+        assert db.query(SuscripcionPush).one().creada == antes
+
+
+def test_salir_y_volver_a_entrar_se_resuscribe_sin_tocar_el_interruptor(web_ctx):
+    from ayudas import entrar
+    uid, cl = preparar(web_ctx)
+    cl.post("/salir", data={"csrf": csrf_de(cl.get("/salir").text)})
+    assert filas(web_ctx) == [] and cuenta_de(web_ctx, uid) is True
+    otra = entrar(web_ctx, web_ctx.cliente(), "a@x.com")
+    assert automatica(otra).json()["activa"] is True and filas(web_ctx) == [(uid, ENDPOINT, sesion_de(otra))]
+
+
+def test_el_coach_no_ve_la_cuenta_en_la_pagina_de_su_atleta(web_ctx):
+    uid_a, atleta = listo(web_ctx, "atleta@x.com")
+    uid_c, coach = listo(web_ctx, "coach@x.com")
+    with web_ctx.sesiones() as db:
+        db.add(Coach(atleta_id=uid_a, coach_id=uid_c))
+        db.commit()
+    r = coach.get(f"/a/{uid_a}/")
+    assert r.status_code == 200 and "data-notif" not in r.text and "data-csrf" not in r.text
+
+
+def test_las_rutas_de_un_solo_dispositivo_ya_no_existen(web_ctx):
+    _, cl = preparar(web_ctx)
+    tok = {"csrf": csrf_de(cl.get("/notificaciones").text), "endpoint": ENDPOINT}
+    for ruta in ("/notificaciones/baja", "/notificaciones/estado"):
+        assert cl.post(ruta, data=tok).status_code in (404, 405)
+    assert len(filas(web_ctx)) == 1
 
 
 def test_salir_borra_las_suscripciones_de_esa_sesion(web_ctx):
@@ -336,6 +483,10 @@ def test_pagina_y_liga_desde_ajustes(web_ctx):
     _, cl = listo(web_ctx)
     r = cl.get("/notificaciones")
     assert r.status_code == 200 and f'data-clave="{push.clave_publica(web_ctx.settings)}"' in r.text and "/estaticos/notificaciones.js" in r.text
+    assert r.text.index("/notif.js") < r.text.index("/estaticos/notificaciones.js") and cl.get("/notif.js").status_code == 200
+    assert 'id="notif-encendidas"' in r.text and 'action="/notificaciones/cuenta"' in r.text and 'data-estado="sin_elegir"' in r.text
+    assert "Activar en este dispositivo" not in r.text and "Desactivar aquí" not in r.text and "Actívalas en este teléfono" in r.text
+    assert f'data-notif-clave="{push.clave_publica(web_ctx.settings)}"' in cl.get("/").text
     assert 'href="/notificaciones"' in cl.get("/ajustes").text
     assert web_ctx.cliente().get("/notificaciones").status_code == 303
     assert "Content-Security-Policy" in r.headers and "script-src 'self'" in r.headers["Content-Security-Policy"]
@@ -373,7 +524,7 @@ def test_descarga_y_borrado_de_cuenta(web_ctx):
     z = zipfile.ZipFile(io.BytesIO(cl.get("/privacidad/mis-datos/descargar").content))
     crudo = z.read("notificaciones.json").decode()
     d = json.loads(crudo)
-    assert d["apagadas"] == ["social"] and len(d["dispositivos"]) == 1
+    assert d["preferencia"] == "encendidas" and d["apagadas"] == ["social"] and len(d["dispositivos"]) == 1
     assert "fcm.googleapis" not in crudo and "p256dh" not in crudo
     cl.post("/privacidad/mis-datos/borrar", data={"csrf": csrf_de(cl.get("/privacidad/mis-datos").text), "confirmar": "BORRAR"})
     with web_ctx.sesiones() as db:
@@ -386,8 +537,10 @@ def test_reiniciar_cuenta_de_prueba_borra_lo_de_notificaciones(web_ctx):
     with web_ctx.sesiones() as db:
         db.add(NotificacionApagada(usuario_id=uid, tipo="coach"))
         db.commit()
+        assert db.get(Usuario, uid).notificaciones is True
         datos_prueba.reiniciar(db, db.get(Usuario, uid))
         assert db.query(SuscripcionPush).count() == db.query(NotificacionApagada).count() == 0
+        assert db.get(Usuario, uid).notificaciones is None
 
 
 def test_privacidad_menciona_notificaciones_sin_subir_la_version(web_ctx):
@@ -406,3 +559,30 @@ def test_sw_push_y_click_seguros():
     click = sw[sw.index('addEventListener("notificationclick"'):]
     assert "PROPIA" in click and "openWindow" in click
     assert "(?!\\/)" in sw   # nada de «//»
+
+
+# --- la migración ---
+
+def test_migracion_0026_marca_encendidas_a_quien_tenia_suscripcion(tmp_path):
+    raiz = SITE.parent
+    eng = sa.create_engine(f"sqlite:///{tmp_path / 'm.db'}")
+    cfg = Config(str(raiz / "web" / "alembic.ini"))
+    cfg.set_main_option("script_location", str(raiz / "web" / "alembic"))
+    with eng.begin() as con:
+        cfg.attributes["connection"] = con
+        command.upgrade(cfg, "0025")
+        for correo in ("con@x.com", "sin@x.com", "dos@x.com"):
+            con.execute(sa.text("INSERT INTO usuarios (correo, es_admin, creado, sensor) VALUES (:c, 0, '2026-11-01', 'banda')"), {"c": correo})
+        for uid, e in ((1, "a"), (3, "b"), (3, "c")):
+            con.execute(sa.text("INSERT INTO suscripciones_push (usuario_id, sesion_id, endpoint, p256dh, auth, creada) VALUES (:u, 's', :e, 'p', 'a', '2026-11-01')"),
+                        {"u": uid, "e": e})
+        command.upgrade(cfg, "0026")
+        leer = lambda: con.execute(sa.text("SELECT notificaciones FROM usuarios ORDER BY id")).scalars().all()
+        assert leer() == [1, None, 1]
+        columna = next(c for c in sa.inspect(con).get_columns("usuarios") if c["name"] == "notificaciones")
+        assert columna["nullable"] is True
+        command.downgrade(cfg, "0025")
+        assert "notificaciones" not in [c["name"] for c in sa.inspect(con).get_columns("usuarios")]
+        assert con.execute(sa.text("SELECT count(*) FROM suscripciones_push")).scalar() == 3
+        command.upgrade(cfg, "head")
+        assert leer() == [1, None, 1]

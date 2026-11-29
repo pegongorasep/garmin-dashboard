@@ -40,6 +40,7 @@ class Usuario(Base):
     historial_pendiente: Mapped[bool] = mapped_column(default=False, server_default=sa.false())   # Conexión: la comprobación salió bien y falta bajar el historial
     key_rechazada_desde: Mapped[datetime | None] = mapped_column()   # Conexión C11: Garmin rechazó la key desde este momento (None = bien); una subida buena lo limpia
     borrado: Mapped[datetime | None] = mapped_column()
+    notificaciones: Mapped[bool | None] = mapped_column()   # R5: el interruptor de la cuenta. None = nunca elegido | True = encendidas | False = apagadas
 
 
 class FotoPerfil(Base):

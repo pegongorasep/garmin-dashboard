@@ -152,6 +152,6 @@ form:has(input[name="objetivo"][value="carrera"]:checked) .pn-carrera { display:
 #prueba-liga:empty { display: none; }
 #prueba-liga code { overflow-wrap: anywhere; }
 
-/* /notificaciones: el estado y los botones tienen su lugar fijo */
-.notif-estado { min-height: 1.5em; margin: 0 0 var(--space-8); }
+/* /notificaciones: cómo va este dispositivo y su botón tienen su lugar fijo (cambiar el interruptor no mueve nada) */
+.notif-estado { min-height: 3lh; margin: var(--space-8) 0; }
 .notif-acciones { min-height: 44px; }

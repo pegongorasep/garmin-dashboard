@@ -777,17 +777,47 @@ function primerInicio(hayTarjeta = true) {
       DS.listaPasos(pi.pasos.map((p) => ({ texto: T(`sitio.pi.paso_${p.id}`), href: p.url })))) : null].filter(Boolean);
 }
 
-/** Tarjeta «Activa las notificaciones»: solo en tu cuenta de la web, si el navegador puede y aún no se ha pedido el permiso; se cierra una vez por teléfono
- *  (`localStorage` `notif-tarjeta`). Nunca pide el permiso aquí: el botón lleva a /notificaciones, donde se toca para pedirlo. */
+/** La cuenta para `NOTIF`: la web la pone en <main> solo en tu propia página; el coach viendo a su atleta nunca suscribe ni invita. */
+function cuentaNotif() {
+  const ds = $("app").dataset;
+  return deCoach() || !ds.csrf || !ds.notif ? null : { estado: ds.notif, clave: ds.notifClave, csrf: ds.csrf };
+}
+let notifToque = false;   // hay permiso, pero este navegador solo deja suscribirse tras un toque
+
+/** Al abrir la app (vistas.js): mantiene la suscripción de este navegador sin tocar nada; si pide un toque, repinta Hoy con la tarjeta. */
+async function sincronizarNotificaciones() {
+  if ((await NOTIF.sincronizar(cuentaNotif())) !== "toque") return;
+  notifToque = true;
+  renderHoy(datos);
+}
+
+/** La tarjeta de notificaciones de Hoy; cuál toca lo dice `NOTIF.tarjeta` según la cuenta y este aparato. Cerrarla la quita en este teléfono.
+ *  "invitar" (nunca elegido) lleva a /notificaciones sin pedir nada aquí; "aqui" (encendidas, falta este aparato) las activa con un toque;
+ *  "iphone" solo explica cómo agregar la app a inicio. */
 function tarjetaNotificaciones() {
-  if (deCoach() || !$("app").dataset.csrf) return null;
-  try {
-    if (!("PushManager" in window) || !("Notification" in window) || Notification.permission !== "default") return null;
-    if (localStorage.getItem("notif-tarjeta")) return null;
-  } catch (e) { return null; }
-  const recordar = () => { try { localStorage.setItem("notif-tarjeta", "1"); } catch (e) { /* sin almacén: volverá a salir */ } };
-  const el = DS.aviso({ clase: "ok", simbolo: "✓", titulo: T("sitio.notif.card_t"), texto: T("sitio.notif.card_x"), extra: "ancha",
-    accion: { texto: T("sitio.notif.card_boton"), onclick: () => { recordar(); location.href = "/notificaciones"; } },
+  const cuenta = cuentaNotif();
+  const cual = cuenta && NOTIF.tarjeta(cuenta.estado, notifToque);
+  if (!cual) return null;
+  const llave = { invitar: "notif-tarjeta", aqui: "notif-aqui", iphone: "notif-iphone" }[cual];
+  try { if (localStorage.getItem(llave)) return null; } catch (e) { return null; }
+  const recordar = () => { try { localStorage.setItem(llave, "1"); } catch (e) { /* sin almacén: volverá a salir */ } };
+  const textos = { invitar: ["card_t", "card_x"], aqui: ["aqui_t", "aqui_x"], iphone: ["iphone_t", "iphone_x"] }[cual];
+  let ocupado = false;
+  const tocar = {
+    invitar: () => { recordar(); location.href = "/notificaciones"; },
+    aqui: async () => {
+      if (ocupado) return;
+      ocupado = true;
+      try {
+        await NOTIF.activar(cuenta);
+        notifToque = false;
+        if (NOTIF.tarjeta(cuenta.estado, false) !== "aqui") el.remove();   // activadas o bloqueadas: ya no toca; sin responder, se queda
+      } catch (e) { /* sin red o no se pudo: la tarjeta se queda para intentar otra vez */ }
+      ocupado = false;
+    },
+  }[cual];
+  const el = DS.aviso({ clase: "ok", simbolo: "✓", titulo: T(`sitio.notif.${textos[0]}`), texto: T(`sitio.notif.${textos[1]}`), extra: "ancha",
+    accion: tocar ? { texto: T("sitio.notif.card_boton"), onclick: tocar } : null,
     onEntendido: () => { recordar(); el.remove(); } });
   return el;
 }

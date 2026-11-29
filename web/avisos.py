@@ -6,7 +6,7 @@ del comentario ni el nombre de la actividad. Cada aviso va en el idioma de la cu
 """
 import hashlib
 import logging
-from datetime import timedelta
+from datetime import timedelta, timezone
 
 from sqlalchemy import select
 
@@ -131,9 +131,38 @@ def corridas_nuevas(db, u: Usuario, actividades: list, previas: set, hoy) -> lis
     return nuevas
 
 
-def corrida(db, settings, u: Usuario, nuevas: list, mandar=None) -> int:
-    """Un solo aviso por subida con las corridas nuevas («Ya llegó tu corrida: 5.2 km»; varias: «2 corridas nuevas»).
-    La clave es un hash de sus ids (sin ids de Garmin en claro). Nunca lanza."""
+def cumple_sesion(data: dict, actividad: dict) -> bool:
+    """¿Esa corrida completa con certeza una sesión del plan? Solo lee el `data.json` ya calculado (sin ids): en su día tiene que
+    haber exactamente una corrida con esos minutos (el motor asigna las sesiones por fecha y minutos), con esos km, y con una
+    sesión «hecha». Ante cualquier duda, no."""
+    dia = str(actividad.get("startTimeLocal") or "")[:10]
+    minutos = round(actividad["duration"] / 60)
+    km = (actividad.get("distance") or 0) / 1000
+    km = round(km, 2) if km >= 0.05 else None   # como `actividades_del_dia`
+    iguales = [x for s in data.get("semanas_hoy") or [] for d in s.get("dias") or [] if d.get("fecha") == dia
+               for x in d.get("actividades") or [] if x.get("cat") == "run" and x.get("minutos") == minutos]
+    return len(iguales) == 1 and iguales[0].get("km") == km and (iguales[0].get("sesion") or {}).get("estado") == "hecha"
+
+
+def _sesion_cumplida(db, settings, u: Usuario, actividad: dict, ahora_utc) -> bool:
+    """`cumple_sesion` con el data.json recién calculado. Un fallo del cálculo deja el aviso simple."""
+    from . import calculo   # aquí adentro: calculo -> cambios -> avisos
+    try:
+        if not settings.cookie_segura or not push.puede_recibir(db, u, "corrida"):   # nadie lo recibiría: no se calcula
+            return False
+        return cumple_sesion(calculo.calcular_base(db, u, ahora_utc), actividad)
+    except Exception as e:   # noqa: BLE001
+        log.warning("avisos: sesión de la corrida (%s)", type(e).__name__)
+        try:
+            db.rollback()
+        except Exception:   # noqa: BLE001
+            pass
+        return False
+
+
+def corrida(db, settings, u: Usuario, nuevas: list, mandar=None, ahora_utc=None) -> int:
+    """Un solo aviso por subida con las corridas nuevas («Ya llegó tu corrida: 5.2 km»; si es una y completa una sesión, agrega
+    «sesión cumplida»; varias: «Llegaron 2 corridas nuevas»). La clave es un hash de sus ids (sin ids de Garmin en claro). Nunca lanza."""
     try:
         if not nuevas:
             return 0
@@ -145,9 +174,13 @@ def corrida(db, settings, u: Usuario, nuevas: list, mandar=None) -> int:
         else:
             metros = nuevas[0].get("distance")
             km = f"{metros / 1000:.1f}" if isinstance(metros, (int, float)) and not isinstance(metros, bool) and metros > 0 else None
+            if _sesion_cumplida(db, settings, u, nuevas[0], ahora_utc):
+                k = "notif.corrida_sesion_km_x" if km else "notif.corrida_sesion_x"
+            else:
+                k = "notif.corrida_km_x" if km else "notif.corrida_x"
 
             def texto(idioma):
-                return i18n.t("notif.prueba_t", idioma), i18n.t("notif.corrida_km_x" if km else "notif.corrida_x", idioma, km=km)
+                return i18n.t("notif.prueba_t", idioma), i18n.t(k, idioma, km=km)
         return push.notificar(db, settings, u, "corrida", texto, URL_HOY, "corrida", clave=clave, mandar=mandar)
     except Exception as e:   # noqa: BLE001
         log.warning("avisos: corrida (%s)", type(e).__name__)
@@ -162,7 +195,8 @@ def corrida_llegada(db, request, u: Usuario, actividades: list, previas: set, av
         if not avisar:
             return
         hoy = ajustes_web.hoy_de(request.app.state.reloj, ajustes_web.crudo_de(db, u) or {})
-        corrida(db, request.app.state.settings, u, corridas_nuevas(db, u, actividades, previas, hoy), request.app.state.mandar_push)
+        corrida(db, request.app.state.settings, u, corridas_nuevas(db, u, actividades, previas, hoy), request.app.state.mandar_push,
+                request.app.state.reloj().astimezone(timezone.utc).replace(tzinfo=None))
     except Exception as e:   # noqa: BLE001
         log.warning("avisos: corrida llegada (%s)", type(e).__name__)
 
@@ -197,7 +231,7 @@ def aviso_semana(u: Usuario, lunes: str, n: int) -> push.Aviso:
 
 def semana(db, settings, ahora_utc=None, ensayo: bool = False, mandar=None) -> dict:
     """Aviso semanal «Te faltan N sesiones». Devuelve SOLO cuentas: revisadas, con_pendientes, avisadas, errores.
-    Primero filtra por suscripción vigente (consulta barata) y solo calcula a esas personas. Con `ensayo` no manda ni guarda nada.
+    Primero filtra por notificaciones encendidas y suscripción vigente (consulta barata) y solo calcula a esas personas. Con `ensayo` no manda ni guarda nada.
     Idempotente: la clave `semana:<lunes>` impide repetir. Una persona que falla (log solo con el tipo de error) no detiene a las demás."""
     from . import calculo
     from .modelos import NotificacionApagada, Sesion, SuscripcionPush
@@ -206,7 +240,7 @@ def semana(db, settings, ahora_utc=None, ensayo: bool = False, mandar=None) -> d
     ids = sorted(set(db.scalars(
         select(Usuario.id).join(SuscripcionPush, SuscripcionPush.usuario_id == Usuario.id)
         .join(Sesion, Sesion.id == SuscripcionPush.sesion_id)
-        .where(Usuario.borrado.is_(None), Sesion.usuario_id == Usuario.id, Sesion.expira > ahora())
+        .where(Usuario.borrado.is_(None), Usuario.notificaciones.is_(True), Sesion.usuario_id == Usuario.id, Sesion.expira > ahora())
         .where(~select(NotificacionApagada.usuario_id).where(NotificacionApagada.usuario_id == Usuario.id, NotificacionApagada.tipo == "semana").exists()))))
     for uid in ids:
         cuentas["revisadas"] += 1

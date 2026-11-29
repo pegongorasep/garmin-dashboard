@@ -6,22 +6,25 @@
 {% set seccion = "notificaciones" %}{% include "_nav.html" %}
 <h1 class="pag-t">{{ t("notif.titulo") }}</h1>
 <p class="pag-s">{{ t("notif.intro") }}</p>
-{% if ok == "tipos" %}{% call aviso("ok") %}{{ t("notif.ok_tipos") }}{% endcall %}{% endif %}
+{% if ok in ("tipos", "cuenta") %}{% call aviso("ok") %}{{ t("notif.ok_tipos") }}{% endcall %}{% endif %}
 {% if ok == "prueba" %}{% call aviso("ok") %}{{ t("notif.ok_prueba") }}{% endcall %}{% endif %}
 {% if error == "prueba" %}{% call aviso("bad", rol="alert") %}{{ t("notif.err_prueba") }}{% endcall %}{% endif %}
+{% if error == "apagadas" %}{% call aviso("warn") %}{{ t("notif.err_apagadas") }}{% endcall %}{% endif %}
 {% if error == "espera" %}{% call aviso("warn") %}{{ t("notif.err_espera") }}{% endcall %}{% endif %}
 
-{% call tarjeta(t("notif.este")) %}
-<div id="notif-app" data-clave="{{ clave_publica }}">
-  <p class="notif-estado" id="notif-estado" aria-live="polite">{{ t("notif.estado_cargando") }}</p>
-  <div class="acciones notif-acciones">
-    <button type="button" class="boton" id="notif-activar" hidden>{{ t("notif.activar") }}</button>
-    <button type="button" class="boton sec" id="notif-desactivar" hidden>{{ t("notif.desactivar") }}</button>
-  </div>
-  <p class="pag-s" id="notif-nosoporta" hidden>{{ t("notif.nosoporta") }}</p>
-  <p class="pag-s" id="notif-iphone" hidden>{{ t("notif.iphone") }}</p>
-  <p class="pag-s" id="notif-bloqueado" hidden>{{ t("notif.bloqueado") }}</p>
-  <p class="pag-s" id="notif-error" role="alert" hidden>{{ t("notif.error") }}</p>
+{% call tarjeta() %}
+<div id="notif-app" data-clave="{{ clave_publica }}" data-estado="{{ estado }}"
+  {%- for k in ("cargando", "aqui", "falta", "apagadas", "nosoporta", "iphone", "bloqueado", "error") %} data-{{ k }}="{{ t('notif.estado_' ~ k) }}"{% endfor %}>
+  <form class="pila" method="post" action="/notificaciones/cuenta">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label class="opcion">
+      <input type="checkbox" role="switch" id="notif-encendidas" name="encendidas" value="1" autocomplete="off"{% if estado == "encendidas" %} checked{% endif %}>
+      <span>{{ t("notif.interruptor") }}<small>{{ t("notif.interruptor_n") }}</small></span>
+    </label>
+    <noscript><div class="acciones">{{ boton(t("comun.guardar"), tipo="submit") }}</div></noscript>
+  </form>
+  <p class="notif-estado" id="notif-estado" aria-live="polite"></p>
+  <div class="acciones notif-acciones"><button type="button" class="boton" id="notif-aqui" hidden>{{ t("notif.aqui_boton") }}</button></div>
 </div>
 {% endcall %}
 
@@ -44,5 +47,6 @@
 {% endcall %}
 {% endblock %}
 {% block scripts %}
-<script src="{{ '/estaticos/notificaciones.js'|est }}" data-csrf="{{ csrf }}" data-activa="{{ t('notif.estado_activa') }}" data-inactiva="{{ t('notif.estado_inactiva') }}"></script>
+<script src="{{ '/notif.js'|est }}"></script>
+<script src="{{ '/estaticos/notificaciones.js'|est }}" data-csrf="{{ csrf }}"></script>
 {% endblock %}

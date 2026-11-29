@@ -321,6 +321,7 @@ async function iniciar() {
     $("tabs").replaceChildren(DS.tabs({ items: tabsDef(), actual: null }));
     repintarVistas();
     precargarGrupo();
+    sincronizarNotificaciones();   // R5: con las notificaciones encendidas, este navegador queda suscrito sin tocar nada
   } finally {
     document.body.classList.remove("cargando-app");   // cualquier excepción inesperada también deja ver la página
   }

@@ -1,6 +1,7 @@
-"""/notificaciones: activar o quitar los avisos en este dispositivo, elegir de qué y mandarse una de prueba (N1). Rutas.
+"""/notificaciones: el interruptor de la cuenta, la suscripción de cada navegador, elegir de qué avisar y la de prueba (N1, R5). Rutas.
 
-Solo la cuenta propia (no hay versión `/a/<id>` para el coach). La suscripción queda ligada a la sesión con la que se hizo."""
+Solo la cuenta propia (no hay versión `/a/<id>` para el coach). El interruptor es de la cuenta (`usuarios.notificaciones`); no se
+puede silenciar un solo dispositivo. La suscripción queda ligada a la sesión con la que se hizo."""
 import time
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -12,7 +13,7 @@ from dashboard import i18n
 
 from . import auth, push
 from .deps import actual, formulario, get_db, render, settings
-from .modelos import NotificacionApagada, SuscripcionPush
+from .modelos import NotificacionApagada
 
 router = APIRouter()
 
@@ -28,9 +29,8 @@ def ver(request: Request, usuario=Depends(actual), db: Session = Depends(get_db)
     if usuario is None:
         return RedirectResponse("/entrar", 303)
     apagados = _apagados(db, usuario.id)
-    n = db.scalar(select(SuscripcionPush.id).where(SuscripcionPush.usuario_id == usuario.id).limit(1))
     return render(request, "notificaciones.html", atleta=usuario, pref="", clave_publica=push.clave_publica(cfg), tipos=push.TIPOS,
-                  prendidos={t: t not in apagados for t in push.TIPOS}, hay_dispositivos=n is not None,
+                  prendidos={t: t not in apagados for t in push.TIPOS}, estado=push.estado(usuario),
                   ok=request.query_params.get("ok"), error=request.query_params.get("error"))
 
 
@@ -47,40 +47,49 @@ def tipos(request: Request, form=Depends(formulario), usuario=Depends(actual), d
     return RedirectResponse("/notificaciones?ok=tipos", 303)
 
 
+@router.post("/notificaciones/cuenta")
+def cuenta(request: Request, form=Depends(formulario), usuario=Depends(actual), db: Session = Depends(get_db)):
+    """El interruptor «Notificaciones» de la cuenta. Apagar no borra ninguna suscripción: solo deja de mandarse."""
+    json_pedido = "application/json" in request.headers.get("accept", "")
+    if usuario is None:
+        if json_pedido:
+            raise HTTPException(401)
+        return RedirectResponse("/entrar", 303)
+    usuario.notificaciones = form.get("encendidas") == "1"
+    db.commit()
+    if json_pedido:
+        return JSONResponse({"ok": True, "estado": push.estado(usuario)})
+    return RedirectResponse("/notificaciones?ok=cuenta", 303)
+
+
 @router.post("/notificaciones/suscribir")
 def suscribir(request: Request, form=Depends(formulario), usuario=Depends(actual), db: Session = Depends(get_db)):
+    """Guarda la suscripción de este navegador, ligada a la sesión en curso. Tras un toque, además enciende la cuenta.
+    Con `auto=1` (al abrir la app, sin tocar nada) no cambia el interruptor: encendido, repara o toma la suscripción; si no,
+    solo quita de este navegador la de otra cuenta. `activa` dice si quedó recibiendo."""
     if usuario is None:
         raise HTTPException(401)
+    endpoint, automatica = str(form.get("endpoint", "")), form.get("auto") == "1"
+    if automatica and usuario.notificaciones is not True:
+        push.liberar(db, usuario.id, endpoint)
+        return JSONResponse({"ok": True, "activa": False})
+    if not automatica:
+        usuario.notificaciones = True   # lo guarda el commit de `suscribir`; si la suscripción no vale, no se guarda nada
     try:
         push.suscribir(db, usuario.id, auth.hash_token(request.cookies.get(auth.COOKIE_SESION, "")),
-                       str(form.get("endpoint", "")), str(form.get("p256dh", "")), str(form.get("auth", "")))
+                       endpoint, str(form.get("p256dh", "")), str(form.get("auth", "")))
     except ValueError:
         raise HTTPException(422, "Suscripción inválida") from None
-    return JSONResponse({"ok": True})
-
-
-@router.post("/notificaciones/estado")
-def estado(request: Request, form=Depends(formulario), usuario=Depends(actual), db: Session = Depends(get_db)):
-    """¿Este endpoint ya es mío? Si lo es, queda ligado a la sesión en curso (la de antes pudo vencer). (La página decide entre «Activar» y «Desactivar aquí»)."""
-    if usuario is None:
-        raise HTTPException(401)
-    sesion = auth.hash_token(request.cookies.get(auth.COOKIE_SESION, ""))
-    return JSONResponse({"activa": push.religar(db, usuario.id, sesion, str(form.get("endpoint", "")))})
-
-
-@router.post("/notificaciones/baja")
-def baja(request: Request, form=Depends(formulario), usuario=Depends(actual), db: Session = Depends(get_db)):
-    if usuario is None:
-        raise HTTPException(401)
-    push.quitar(db, usuario.id, str(form.get("endpoint", "")))
-    return JSONResponse({"ok": True})
+    return JSONResponse({"ok": True, "activa": True})
 
 
 @router.post("/notificaciones/prueba")
 def prueba(request: Request, form=Depends(formulario), usuario=Depends(actual), db: Session = Depends(get_db), cfg=Depends(settings)):
-    """Una de prueba, solo a los dispositivos de esta persona; una cada 30 s."""
+    """Una de prueba, solo a los dispositivos de esta persona; una cada 30 s. Con las notificaciones apagadas no sale."""
     if usuario is None:
         return RedirectResponse("/entrar", 303)
+    if usuario.notificaciones is not True:
+        return RedirectResponse("/notificaciones?error=apagadas", 303)
     ultimo = request.app.state.push_prueba
     ahora = time.monotonic()
     if ahora - ultimo.get(usuario.id, -ESPERA_PRUEBA_S) < ESPERA_PRUEBA_S:

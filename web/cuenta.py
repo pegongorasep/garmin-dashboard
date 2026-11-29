@@ -9,7 +9,7 @@ from fastapi.responses import RedirectResponse, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import auth, grupos
+from . import auth, grupos, push
 from .deps import actual, formulario, get_db, render
 from .modelos import (ActividadManual, FotoPerfil, Logro, Ajustes, CacheData, Cambio, ClienteOAuth, CodigoOAuth, Coach, Consentimiento, DatoGarmin, InBody,
                       CodigoLogin, Invitacion, LigaLogin, Plan, Sesion, CuentaBorrada, Subida, TokenOAuth, Usuario, AvisoOculto, Sincronizacion,
@@ -53,7 +53,8 @@ def datos_de(db: Session, u: Usuario) -> dict[str, object]:
                                  db.scalars(select(Consentimiento).where(Consentimiento.usuario_id == u.id))],
         "accesos_coach.json": {"coaches_con_acceso_a_tus_datos": [{"desde": _fecha(c.creado)} for c in coaches],
                                "personas_cuyos_datos_ves_como_coach": [{"desde": _fecha(c.creado)} for c in atletas]},
-        "notificaciones.json": {"apagadas": [n.tipo for n in db.scalars(select(NotificacionApagada).where(NotificacionApagada.usuario_id == u.id)
+        "notificaciones.json": {"preferencia": push.estado(u),   # sin_elegir | encendidas | apagadas
+                                "apagadas": [n.tipo for n in db.scalars(select(NotificacionApagada).where(NotificacionApagada.usuario_id == u.id)
                                                                          .order_by(NotificacionApagada.tipo))],
                                 "dispositivos": [{"desde": _fecha(s.creada)} for s in
                                                  db.scalars(select(SuscripcionPush).where(SuscripcionPush.usuario_id == u.id).order_by(SuscripcionPush.creada))]},

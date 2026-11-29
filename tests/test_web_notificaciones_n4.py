@@ -14,6 +14,7 @@ from web.modelos import NotificacionApagada, NotificacionEnviada, Sesion, Suscri
 def suscribir(ctx, uid, sid="s"):
     k = ec.generate_private_key(ec.SECP256R1())
     with ctx.sesiones() as db:
+        db.get(Usuario, uid).notificaciones = True
         db.add(Sesion(id=sid * 64, usuario_id=uid, expira=ahora() + timedelta(days=5)))
         db.add(SuscripcionPush(usuario_id=uid, sesion_id=sid * 64, endpoint=f"https://fcm.googleapis.com/fcm/send/{sid}",
                                p256dh=push.b64(push._punto(k.public_key())), auth=push.b64(os.urandom(16))))
@@ -183,3 +184,13 @@ def test_workflow_yaml_valido():
     assert "${{ github.event" not in paso["run"] and "${{" not in paso["run"] and paso["env"]["ENSAYO"]
     assert "--args=\"${ARGS}\"" in paso["run"] and "--wait" in paso["run"]
     assert "ensayo" not in w["jobs"]["notificar"]["steps"][-1]["run"].split("if [")[0]   # sin ensayo por defecto fuera del if
+
+
+@pytest.mark.parametrize("preferencia", [None, False])
+def test_con_las_notificaciones_sin_encender_ni_se_calcula(ctx, preferencia):
+    uid, _ = con_plan(ctx)
+    suscribir(ctx, uid)
+    with ctx.sesiones() as db:
+        db.get(Usuario, uid).notificaciones = preferencia
+        db.commit()
+    assert correr(ctx) == {"revisadas": 0, "con_pendientes": 0, "avisadas": 0, "errores": 0} and ctx.push_enviados == []

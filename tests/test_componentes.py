@@ -125,7 +125,7 @@ def test_catalogo_no_es_estatico_y_los_nuevos_si():
 
 def test_orden_de_scripts_del_sitio():
     html = (ROOT / "site" / "index.html").read_text()
-    assert re.findall(r'<script src="([^"]+)"', html) == ["pronto.js", "tema.js", "base.js", "iconos.js", "charts.js", "componentes.js", "arte.js", "celebraciones.js", "celebra_hoy.js", "app.js", "vista_comun.js", "vista_plan.js", "vista_progreso.js", "vista_grupo.js", "vistas.js"]
+    assert re.findall(r'<script src="([^"]+)"', html) == ["pronto.js", "tema.js", "base.js", "iconos.js", "charts.js", "componentes.js", "arte.js", "celebraciones.js", "celebra_hoy.js", "notif.js", "app.js", "vista_comun.js", "vista_plan.js", "vista_progreso.js", "vista_grupo.js", "vistas.js"]
 
 
 def test_filas_de_botones_y_textos_largos_no_desbordan():

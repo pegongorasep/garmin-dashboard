@@ -15,7 +15,7 @@ from sqlalchemy import select
 from dashboard import i18n
 from dashboard.ajustes import ConfigError
 
-from . import ROOT, auth, calculo, oauth, onboarding, sync_web, version
+from . import ROOT, auth, calculo, oauth, onboarding, push, sync_web, version
 from .admin import es_admin
 from .deps import actual, formulario, get_db, render
 from .modelos import AvisoOculto, Usuario
@@ -26,7 +26,7 @@ router = APIRouter()
 SITE = ROOT / "site"
 # Archivos del sitio que se sirven tal cual. `data.json` NO está aquí a propósito: sale de /data.json, por usuario.
 # `catalogo.html` tampoco está aquí: solo sale por /diseno, para el admin.
-ESTATICOS_SITE = {"base.js": "text/javascript", "app.js": "text/javascript", "charts.js": "text/javascript",
+ESTATICOS_SITE = {"base.js": "text/javascript", "app.js": "text/javascript", "notif.js": "text/javascript", "charts.js": "text/javascript",
                   "iconos.js": "text/javascript", "componentes.js": "text/javascript", "arte.js": "text/javascript", "celebraciones.js": "text/javascript", "celebra_hoy.js": "text/javascript", "actualizar.js": "text/javascript", "franja.js": "text/javascript", "vista_comun.js": "text/javascript", "vista_plan.js": "text/javascript", "vista_progreso.js": "text/javascript", "vista_grupo.js": "text/javascript", "vistas.js": "text/javascript", "tema.js": "text/javascript", "pronto.js": "text/javascript", "catalogo.js": "text/javascript",
                   "styles.css": "text/css", "tokens.css": "text/css", "componentes.css": "text/css",
                   "sw.js": "text/javascript", "manifest.webmanifest": "application/manifest+json",
@@ -98,11 +98,12 @@ def inicio(request: Request, usuario=Depends(actual), db=Depends(get_db)):
     cookie = cookie or secrets.token_urlsafe(24)
     campo = auth.campo_csrf(request.app.state.settings.secret_key, cookie)
     html = version.versionar_html((SITE / "index.html").read_text()).replace("</main>", "</main>" + pie_sitio(request.state.idioma, campo, "/"), 1)
-    # Nombre, avisos ya entendidos y token CSRF van solo en esta página (nunca en data.json). Las páginas no se
+    # Nombre, avisos ya entendidos, el interruptor de notificaciones y token CSRF van solo en esta página (nunca en data.json). Las páginas no se
     # guardan en el service worker; no-store por si acaso.
     ocultos = {a.aviso_id: a.huella for a in db.scalars(select(AvisoOculto).where(AvisoOculto.usuario_id == usuario.id))}
     attrs = {"data-nombre": usuario.nombre or "", "data-avisos-ocultos": json.dumps(ocultos), "data-csrf": campo,
-             "data-grupos": str(calculo.contar_grupos(db, usuario))}
+             "data-grupos": str(calculo.contar_grupos(db, usuario)),
+             "data-notif": push.estado(usuario), "data-notif-clave": push.clave_publica(request.app.state.settings)}
     html = html.replace('<main id="app">', '<main id="app" ' + " ".join(f'{k}="{escape(v, quote=True)}"' for k, v in attrs.items()) + ">", 1)
     if auth.es_correo_prueba(usuario.correo):
         html = html.replace('<body class="cargando-app">', '<body class="cargando-app">' + barra_prueba(usuario.correo, request.state.idioma), 1)
