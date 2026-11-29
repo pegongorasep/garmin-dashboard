@@ -13,15 +13,16 @@ from datetime import timedelta
 import httpx
 import jwt
 from fastapi import APIRouter, Depends, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from dashboard import paquete as paquete_mod
 
-from . import cambios, datos, importar
+from . import avisos, cambios, datos, importar
 from .deps import get_db
-from .modelos import Ajustes, Cambio, Sincronizacion, Subida, Usuario, ahora
+from .modelos import Ajustes, Cambio, DatoGarmin, Sincronizacion, Subida, Usuario, ahora
 
 log = logging.getLogger("web.tubo")
 ISSUER = "https://token.actions.githubusercontent.com"
@@ -238,6 +239,18 @@ def autenticar(request: Request, db: Session) -> Usuario:
 def error(e: TuboError):
     return JSONResponse({"error": e.mensaje, **e.extra}, status_code=e.status)
 
+def _contexto_aviso(db, u: Usuario, request: Request):
+    """(¿aplica el aviso de corrida?, ids de actividades que ya estaban). No aplica en la primera subida buena ni si la
+    sincronización la pidió la persona desde la web (solo las programadas, o ninguna conocida, avisan)."""
+    if not tuvo_subida_ok(db, u.id):
+        return False, set()
+    sinc = sinc_del_run(db, u, request.state.claims)
+    if sinc is not None and sinc.tipo != "programada":
+        return False, set()
+    previas = set(db.scalars(select(DatoGarmin.clave).where(DatoGarmin.usuario_id == u.id, DatoGarmin.tipo == "actividad")))
+    return True, previas
+
+
 def _cerrar_sinc(db, u, request, ok, nuevas=None):
     from . import sincronizar
     settings = request.app.state.settings
@@ -326,6 +339,11 @@ async def subida(request: Request, db=Depends(get_db)):
         _cerrar_sinc(db, u, request, False)
         return JSONResponse({"error": "paquete no válido", "problemas": problemas}, status_code=422)
     try:
+        # N3: lo previo a guardar (qué corridas ya estaban, si hubo una subida buena, si la pidió la persona desde la web)
+        avisar, previas = _contexto_aviso(db, u, request)
+    except Exception:   # noqa: BLE001
+        avisar, previas = False, set()
+    try:
         cuentas = datos.guardar_paquete(db, u.id, pq)
     except Exception as e:   # no se guarda a medias
         db.rollback()
@@ -340,5 +358,9 @@ async def subida(request: Request, db=Depends(get_db)):
     u.key_rechazada_desde = None   # una subida buena: la key vuelve a servir
     u.historial_desde = None   # el pedido pendiente se cumplió con esta subida
     db.commit()
+    try:   # N3: «ya llegó tu corrida»; pase lo que pase, la respuesta al tubo es la misma
+        await run_in_threadpool(avisos.corrida_llegada, db, request, u, (pq.get("archivos") or {}).get("activities"), previas, avisar)
+    except Exception:   # noqa: BLE001
+        log.warning("no se avisó la corrida de %s", u.id, exc_info=True)
     _cerrar_sinc(db, u, request, True, (cuentas.get("actividad") or {}).get("nuevos"))
     return {"ok": True}

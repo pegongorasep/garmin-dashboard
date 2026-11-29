@@ -1,9 +1,10 @@
-"""N2: avisos push de Juntos (reacciones y comentarios) y de cambios hechos por otra persona o por la IA. Lógica sin rutas.
+"""N2 y N3: avisos push de Juntos (reacciones y comentarios) y de cambios hechos por otra persona o por la IA. Lógica sin rutas.
 
 Todo corre DESPUÉS de que la acción principal ya se guardó (commit) y nunca lanza: si algo falla, la acción no cambia.
 Los nombres son los mismos que ya se ven en Juntos (`grupos.nombre_de`, solo si quien recibe ve a esa persona). Nunca sale el texto
 del comentario ni el nombre de la actividad. Cada aviso va en el idioma de la cuenta de quien lo recibe.
 """
+import hashlib
 import logging
 from datetime import timedelta
 
@@ -108,3 +109,59 @@ def _cambio(db, settings, cambio_id: int, mandar) -> None:
         k = "notif.coach_x_coach"
     texto = lambda idioma: (i18n.t("notif.coach_t", idioma), i18n.t(k, idioma, nombre=nombre))   # noqa: E731
     push.notificar(db, settings, atleta, "coach", texto, f"/historial#c{c.id}", "coach", clave=f"{CLAVE_COACH}{c.id}", mandar=mandar)
+
+
+# --- N3: ya llegó tu corrida ---
+
+RUN_TYPES = ("running", "treadmill_running", "trail_running", "track_running")   # los de `defaults.yaml`
+URL_HOY = "/"
+
+
+def corridas_nuevas(db, u: Usuario, actividades: list, previas: set, hoy) -> list:
+    """Las corridas del paquete que no estaban en la base y cuya fecha local es hoy o ayer (en la zona de la persona)."""
+    dias = {hoy.isoformat(), (hoy - timedelta(days=1)).isoformat()}
+    vistas, nuevas = set(), []
+    for a in actividades or []:
+        i = str(a.get("id"))
+        if i in previas or i in vistas or (a.get("activityType") or {}).get("typeKey") not in RUN_TYPES:
+            continue
+        vistas.add(i)
+        if str(a.get("startTimeLocal") or "")[:10] in dias:
+            nuevas.append(a)
+    return nuevas
+
+
+def corrida(db, settings, u: Usuario, nuevas: list, mandar=None) -> int:
+    """Un solo aviso por subida con las corridas nuevas («Ya llegó tu corrida: 5.2 km»; varias: «2 corridas nuevas»).
+    La clave es un hash de sus ids (sin ids de Garmin en claro). Nunca lanza."""
+    try:
+        if not nuevas:
+            return 0
+        ids = sorted(str(a["id"]) for a in nuevas)
+        clave = "corrida:" + hashlib.sha256("|".join(ids).encode()).hexdigest()[:24]
+        if len(nuevas) > 1:
+            def texto(idioma):
+                return i18n.t("notif.prueba_t", idioma), i18n.t("notif.corrida_varias_x", idioma, n=len(nuevas))
+        else:
+            metros = nuevas[0].get("distance")
+            km = f"{metros / 1000:.1f}" if isinstance(metros, (int, float)) and not isinstance(metros, bool) and metros > 0 else None
+
+            def texto(idioma):
+                return i18n.t("notif.prueba_t", idioma), i18n.t("notif.corrida_km_x" if km else "notif.corrida_x", idioma, km=km)
+        return push.notificar(db, settings, u, "corrida", texto, URL_HOY, "corrida", clave=clave, mandar=mandar)
+    except Exception as e:   # noqa: BLE001
+        log.warning("avisos: corrida (%s)", type(e).__name__)
+        return 0
+
+
+def corrida_llegada(db, request, u: Usuario, actividades: list, previas: set, avisar: bool) -> None:
+    """Lo que llama el tubo tras guardar la subida. `avisar` ya dice si aplica (no es la primera ni la pidió la persona).
+    Nunca lanza."""
+    from . import ajustes_web   # aquí adentro: ajustes_web -> onboarding -> tubo -> avisos
+    try:
+        if not avisar:
+            return
+        hoy = ajustes_web.hoy_de(request.app.state.reloj, ajustes_web.crudo_de(db, u) or {})
+        corrida(db, request.app.state.settings, u, corridas_nuevas(db, u, actividades, previas, hoy), request.app.state.mandar_push)
+    except Exception as e:   # noqa: BLE001
+        log.warning("avisos: corrida llegada (%s)", type(e).__name__)
