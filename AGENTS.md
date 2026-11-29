@@ -76,6 +76,7 @@ Imports: siempre de paquete (`from dashboard import metrics as m`, `from plan im
 Cuentas y entrada
 - `app.py`: `crear_app()` solo configura: settings, `app.state`, middlewares (idioma, cabeceras/`CSP`, gzip por ruta con `sitio.es_comprimible`; el idioma de la cuenta se consulta en un hilo y nunca en rutas estáticas, `sitio.es_estatico`) y `include_router` en orden. Sin rutas.
 - `entrada.py`: `/salud`, entrar (código y liga), invitaciones, `/idioma`, `/salir`, `/privacidad`. Rutas. `sitio.py`: `/`, `/data.json`, `/a/<id>/` (sitio del coach), `/i18n/*.json`, `/fuentes`, `/diseno`, `/{archivo}` (estáticos de `site/`, `ESTATICOS_SITE`; siempre al final). Rutas.
+- `version.py`: `version_de`/`con_version`/`versionar_html`: `?v=<hash del contenido>` en .js/.css; con la versión correcta `_cabeceras` (`app.py`) responde `immutable` + ETag débil + 304; si no, `no-store`.
 - `auth.py`: invitaciones, ligas de entrada, sesiones y CSRF (tokens solo como hash). Lógica.
 - `google.py`: login con Google (OIDC + PKCE; sigue exigiendo invitación). Rutas.
 - `correo.py`: envío con Resend. `config.py`: `Settings` desde variables de entorno. `db.py`: motor y sesiones SQLAlchemy.
@@ -127,7 +128,7 @@ Páginas varias
 - `vista_comun.js` (tarjeta con vistas, unidad min/km), `vista_plan.js`, `vista_progreso.js` (Corridas, Cuerpo), `vista_grupo.js` (Juntos) y `vistas.js` (ayuda, tema, rutas, menú y arranque; va al final). Scripts clásicos con globales: el orden de carga es el de `index.html`, `plan_nuevo.html` y `sw.js`. `charts.js`: gráficas SVG a mano.
 - `componentes.js` (objeto `DS`) y `componentes.css`: componentes del sistema de diseño. `arte.js` (objeto `ARTE`): dibujos SVG de los estados vacíos. `celebraciones.js` (objeto `CELEBRA`): las nueve escenas de celebración y su tarjeta. `celebra_hoy.js` (`CELEBRA_HOY`): qué hay de nuevo para este teléfono (`localStorage` `celebrado-<llave>`), qué dice la tarjeta y cuándo sale (Hoy y Progreso › Cuerpo). `styles.css`: layout propio de la app.
 - `franja.js`: franja de sincronización (`window.Franja`). `actualizar.js`: registra el service worker y ofrece la versión nueva.
-- `sw.js`: service worker (`VERSION`, lista `ESTATICOS`). `manifest.webmanifest` e íconos PNG: la PWA.
+- `sw.js`: service worker (`VERSION`, lista `ESTATICOS` solo con lo que no lleva versión; no intercepta nada con `?v=`). `manifest.webmanifest` e íconos PNG: la PWA.
 - `tokens.css` e `iconos.js`: GENERADOS por `scripts/tokens.py`; no se editan a mano. `fuentes/`, `dibujo-github.svg`: recursos.
 - `data.json` (generado por build; no se versiona) e `i18n/{es,en}.json` (generados por build; sí se versionan).
 
@@ -175,7 +176,7 @@ Páginas varias
 4. Columnas nuevas con `nullable=True` o valor por defecto. Si la tabla guarda algo de una persona, revisa `web/cuenta.py` (descarga y borrado de cuenta).
 
 **Archivo nuevo de `site/`**
-1. Agrégalo a `ESTATICOS_SITE` en `web/sitio.py` (si no, `/archivo` da 404) y, si carga en las páginas, a `ESTATICOS` en `site/sw.js`.
+1. Agrégalo a `ESTATICOS_SITE` en `web/sitio.py` (si no, `/archivo` da 404) y, si carga en las páginas, ponlo en las plantillas con `{{ "/x.js"|est }}` (versión por contenido, `web/version.py`; el HTML de `site/` se reescribe solo). `ESTATICOS` de `site/sw.js` es solo para lo que no lleva versión.
 2. Cárgalo en `site/index.html` (y en `catalogo.html` si aplica); orden: `base.js` primero.
 3. Sube `VERSION` en `site/sw.js` (`"v102"` -> `"v103"`) y actualiza la aserción en `tests/test_autorizar.py` (busca `VERSION = "v`). Es lo que hace que la app abierta ofrezca actualizar.
 4. Colores y espacios solo con variables de `tokens.css`; los valores crudos permitidos están en `tests/test_componentes.py`. `tokens.css` e `iconos.js` se generan: edita `diseno/tokens.json` o `diseno/iconos/*.svg` y corre `.venv/bin/python scripts/tokens.py`.

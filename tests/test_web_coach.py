@@ -54,7 +54,7 @@ def test_f5b_coach_ve_y_edita_a_su_atleta_con_via_coach_y_aviso(web_ctx):
     assert "Mis atletas" in pag and f"/a/{uid_a}/" in pag and "otro@x.com" not in pag
     assert coach.get(f"/a/{uid_o}/").status_code == 404 and coach.get(f"/a/{uid_o}/data.json").status_code == 404
     sitio = coach.get(f"/a/{uid_a}/")
-    assert sitio.status_code == 200 and 'src="/app.js"' in sitio.text
+    assert sitio.status_code == 200 and 'src="/app.js?v=' in sitio.text
     ui = coach.get(f"/a/{uid_a}/data.json").json()["ui"]
     assert all(a["url"].startswith(f"/a/{uid_a}/plan") for a in ui["plan_acciones"])
     assert all(v.startswith(f"/a/{uid_a}/plan/sesion/") for v in ui["editar_urls"].values())

@@ -2,7 +2,7 @@
 {% from "componentes.html" import boton, campo, seleccion, opciones, opcion, aviso, tarjeta, pasos as barra_pasos %}
 {% block titulo %}{{ t("pn.titulo_pagina") }}{% endblock %}
 {% block clase %}ancha{% endblock %}
-{% block estilos %}{% if paso == 3 %}<link rel="stylesheet" href="/styles.css">{% endif %}{% endblock %}
+{% block estilos %}{% if paso == 3 %}<link rel="stylesheet" href="{{ '/styles.css'|est }}">{% endif %}{% endblock %}
 {% macro ocultos(v, salvo="") %}
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <input type="hidden" name="nivel" value="{{ nivel }}">
@@ -110,5 +110,5 @@
 <script type="application/json" id="pn-datos">{{ prev|tojson }}</script>
 {% endif %}
 {% endblock %}
-{% block scripts %}{% if paso == 3 %}{% for f in ("base", "iconos", "charts", "componentes", "app", "vista_comun", "vista_plan", "vista_progreso", "vista_grupo", "vistas") %}<script src="/{{ f }}.js"></script>
-{% endfor %}<script src="/estaticos/plan_nuevo.js"></script>{% endif %}{% endblock %}
+{% block scripts %}{% if paso == 3 %}{% for f in ("base", "iconos", "charts", "componentes", "app", "vista_comun", "vista_plan", "vista_progreso", "vista_grupo", "vistas") %}<script src="{{ ('/' ~ f ~ '.js')|est }}"></script>
+{% endfor %}<script src="{{ '/estaticos/plan_nuevo.js'|est }}"></script>{% endif %}{% endblock %}

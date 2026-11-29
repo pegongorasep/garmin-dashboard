@@ -119,22 +119,22 @@
 {% endblock %}
 {% block scripts %}
 {% if guia %}
-<script src="/estaticos/bienvenida_celular.js" data-csrf="{{ csrf }}" data-texto="{{ t('bv.g_liga') }}"></script>
+<script src="{{ '/estaticos/bienvenida_celular.js'|est }}" data-csrf="{{ csrf }}" data-texto="{{ t('bv.g_liga') }}"></script>
 {% endif %}
 {% if guia and paso == 4 %}
-<script src="/base.js"></script>
-<script src="/iconos.js"></script>
-<script src="/componentes.js"></script>
+<script src="{{ '/base.js'|est }}"></script>
+<script src="{{ '/iconos.js'|est }}"></script>
+<script src="{{ '/componentes.js'|est }}"></script>
 <script type="application/json" id="bv-datos">{{ {"T": {"falta": t("bv.g4_falta"), "nombre_mal": t("bv.g4_nombre_mal", nombre="{n}"), "esperando": t("bv.g4_esperando"),
               "corriendo": t("bv.g4_corriendo"), "ok": t("bv.g4_ok"), "key_rechazada": t("bv.g4_key_rechazada"),
               "sin_key": t("bv.g4_sin_key"), "otra": t("bv.g4_otra"), "red": t("bv.g4_red"),
               "b_poner": t("bv.g4_b_poner"), "b_corregir": t("bv.g4_b_corregir"), "b_garmin": t("bv.g4_b_garmin"),
               "b_otra": t("bv.g4_b_otra")}, "LIGAS": {"secreto": liga.secreto, "key": liga.key}}|tojson }}</script>
-<script src="/estaticos/bienvenida_guia.js" data-copiar="{{ t('bv.copiar') }}"></script>
+<script src="{{ '/estaticos/bienvenida_guia.js'|est }}" data-copiar="{{ t('bv.copiar') }}"></script>
 {% elif paso == 4 and not guia %}
-<script src="/base.js"></script>
-<script src="/iconos.js"></script>
-<script src="/componentes.js"></script>
-<script src="/estaticos/bienvenida_copiar.js" data-copiar="{{ t('bv.copiar') }}"></script>
+<script src="{{ '/base.js'|est }}"></script>
+<script src="{{ '/iconos.js'|est }}"></script>
+<script src="{{ '/componentes.js'|est }}"></script>
+<script src="{{ '/estaticos/bienvenida_copiar.js'|est }}" data-copiar="{{ t('bv.copiar') }}"></script>
 {% endif %}
 {% endblock %}

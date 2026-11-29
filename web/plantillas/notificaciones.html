@@ -44,5 +44,5 @@
 {% endcall %}
 {% endblock %}
 {% block scripts %}
-<script src="/estaticos/notificaciones.js" data-csrf="{{ csrf }}" data-activa="{{ t('notif.estado_activa') }}" data-inactiva="{{ t('notif.estado_inactiva') }}"></script>
+<script src="{{ '/estaticos/notificaciones.js'|est }}" data-csrf="{{ csrf }}" data-activa="{{ t('notif.estado_activa') }}" data-inactiva="{{ t('notif.estado_inactiva') }}"></script>
 {% endblock %}

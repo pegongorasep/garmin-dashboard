@@ -48,7 +48,7 @@ def test_sync_ui_con_app(ctx, gh):
 def test_base_incluye_la_franja(ctx, gh):
     cl, _ = sesion(ctx)
     html = cl.get("/perfil").text
-    assert '<script src="/franja.js" data-campo="' in html
+    assert '<script src="/franja.js?v=' in html and 'data-campo="' in html
     assert cl.get("/franja.js").status_code == 200
 
 

@@ -7,11 +7,12 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.concurrency import run_in_threadpool
 from starlette.middleware.gzip import GZipMiddleware
+from starlette.responses import Response
 
 from dashboard import i18n
 
 from . import (actividad_web, admin, aprende, ajustes_web, auth, coach, conexion, correo, cuenta, cuentas_prueba, entrada, feed,
-               garmin_key, google, grupos, mcp_servidor, notificaciones, oauth, onboarding, perfil, persona, plan_nuevo, plan_web, push, sitio, sync_web, tubo)
+               garmin_key, google, grupos, mcp_servidor, notificaciones, oauth, onboarding, perfil, persona, plan_nuevo, plan_web, push, sitio, sync_web, tubo, version)
 from .config import WEB, Settings, desde_entorno
 from .db import crear_motor, crear_sesiones
 
@@ -59,8 +60,31 @@ class _GzipPorRuta:
             await self.app(scope, receive, send)
 
 
+def _coincide(si_ninguna: str, etag: str) -> bool:
+    """`If-None-Match` contra un ETag débil: comparación débil (sin `W/`), lista separada por comas y `*`."""
+    sin_w = lambda e: e.strip().removeprefix("W/")
+    return any(c.strip() == "*" or sin_w(c) == sin_w(etag) for c in si_ninguna.split(","))
+
+
 async def _cabeceras(request: Request, call_next):
-    resp = await call_next(request)
+    ruta = request.url.path
+    versionado = request.method in ("GET", "HEAD") and (ruta.startswith("/estaticos/") or ruta[1:] in sitio.ESTATICOS_SITE) \
+        and version.es_version_buena(ruta, request.query_params.get("v"))
+    if versionado:   # la versión es el hash de su contenido: el archivo no cambia nunca con esa URL
+        etag = f'W/"{request.query_params["v"]}"'   # débil: el gzip cambia el cuerpo
+        if _coincide(request.headers.get("if-none-match", ""), etag):
+            resp = Response(status_code=304)
+        else:
+            resp = await call_next(request)
+        if resp.status_code in (200, 304):
+            resp.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+            resp.headers["ETag"] = etag
+            resp.headers["Vary"] = "Accept-Encoding"
+            for k in ("set-cookie", "content-disposition", "last-modified"):
+                if k in resp.headers:
+                    del resp.headers[k]
+    else:
+        resp = await call_next(request)
     resp.headers.setdefault("X-Content-Type-Options", "nosniff")
     resp.headers.setdefault("X-Frame-Options", "DENY")
     resp.headers.setdefault("Referrer-Policy", "same-origin")
@@ -68,8 +92,7 @@ async def _cabeceras(request: Request, call_next):
     # HSTS solo por https (Cloud Run termina TLS y avisa con x-forwarded-proto); en local/http no
     if request.url.scheme == "https" or request.headers.get("x-forwarded-proto", "").split(",")[0].strip() == "https":
         resp.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
-    if not request.url.path.startswith("/estaticos"):
-        resp.headers.setdefault("Cache-Control", "no-store")
+    resp.headers.setdefault("Cache-Control", "no-store")   # un 404/500 o un archivo sin versión buena nunca se guarda
     return resp
 
 
@@ -84,6 +107,7 @@ def crear_app(settings: Settings | None = None, motor=None, enviar=None, reloj=N
     app.state.reloj = reloj or (lambda: datetime.now(timezone.utc))   # las pruebas lo cambian para fijar «hoy»
     app.state.plantillas = Jinja2Templates(directory=str(WEB / "plantillas"))
     app.state.plantillas.env.filters["negritas"] = sitio.negritas
+    app.state.plantillas.env.filters["est"] = version.con_version   # {{ "/base.js"|est }}: el archivo con su versión
     app.mount("/estaticos", StaticFiles(directory=str(WEB / "estaticos")), name="estaticos")
     app.middleware("http")(_idioma_de_la_peticion)
     app.middleware("http")(_cabeceras)

@@ -21,4 +21,4 @@
 <div class="acciones">{{ boton(t("instalar.ahora_no"), "sec", href=siguiente) }}</div>
 </div>
 {% endblock %}
-{% block scripts %}<script src="/estaticos/instalar.js" data-siguiente="{{ siguiente }}"></script>{% endblock %}
+{% block scripts %}<script src="{{ '/estaticos/instalar.js'|est }}" data-siguiente="{{ siguiente }}"></script>{% endblock %}

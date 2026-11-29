@@ -31,11 +31,11 @@
 {% endblock %}
 {% block scripts %}
 {% if incidente and con_app %}
-<script src="/base.js"></script>
-<script src="/iconos.js"></script>
-<script src="/componentes.js"></script>
+<script src="{{ '/base.js'|est }}"></script>
+<script src="{{ '/iconos.js'|est }}"></script>
+<script src="{{ '/componentes.js'|est }}"></script>
 <script type="application/json" id="gk-datos">{{ {"espera": t("gk.espera"), "esperando": t("bv.g4_esperando"), "corriendo": t("bv.g4_corriendo"), "ok": t("gk.ok"),
               "otra": t("bv.g4_otra"), "red": t("bv.g4_red"), "rechazada": t("gk.rechazada"), "b_otra": t("bv.g4_b_otra")}|tojson }}</script>
-<script src="/estaticos/garmin_key.js" data-copiar="{{ t('bv.copiar') }}"></script>
+<script src="{{ '/estaticos/garmin_key.js'|est }}" data-copiar="{{ t('bv.copiar') }}"></script>
 {% endif %}
 {% endblock %}

@@ -15,7 +15,7 @@ from sqlalchemy import select
 from dashboard import i18n
 from dashboard.ajustes import ConfigError
 
-from . import ROOT, auth, calculo, oauth, onboarding, sync_web
+from . import ROOT, auth, calculo, oauth, onboarding, sync_web, version
 from .admin import es_admin
 from .deps import actual, formulario, get_db, render
 from .modelos import AvisoOculto, Usuario
@@ -77,10 +77,10 @@ def pie_sitio(idioma: str, csrf: str = "", ruta: str = "/") -> str:
             f'<noscript><button type="submit">{i18n.t("idioma.guardar", idioma)}</button></noscript></form>') if csrf else ""
     return (f'<footer class="pie"><p>{i18n.t("pie.consejo", idioma)}</p>'
             f'<div class="pie-fila">{form}<p>{i18n.t("pie.datos", idioma)} · <a href="/privacidad">{i18n.t("pie.privacidad", idioma)}</a></p></div></footer>'
-            f'<script src="/actualizar.js" data-texto="{i18n.t("sitio.version_nueva", idioma)}" data-accion="{i18n.t("sitio.version_actualizar", idioma)}" '
+            f'<script src="{version.con_version("/actualizar.js")}" data-texto="{i18n.t("sitio.version_nueva", idioma)}" data-accion="{i18n.t("sitio.version_actualizar", idioma)}" '
             f'data-cuerpo="{i18n.t("sitio.version_cuerpo", idioma)}" data-luego="{i18n.t("sitio.version_luego", idioma)}" '
             f'data-actualizando="{i18n.t("sitio.version_actualizando", idioma)}"></script>'
-            f'<script src="/franja.js" data-campo="{escape(csrf, quote=True)}" data-solicitando="{escape(i18n.t("sync.solicitando", idioma), quote=True)}" data-fallo="{escape(i18n.t("sync.solicitud_error", idioma), quote=True)}"></script>')
+            f'<script src="{version.con_version("/franja.js")}" data-campo="{escape(csrf, quote=True)}" data-solicitando="{escape(i18n.t("sync.solicitando", idioma), quote=True)}" data-fallo="{escape(i18n.t("sync.solicitud_error", idioma), quote=True)}"></script>')
 
 
 @router.get("/instalar")
@@ -97,7 +97,7 @@ def inicio(request: Request, usuario=Depends(actual), db=Depends(get_db)):
     nueva = cookie is None
     cookie = cookie or secrets.token_urlsafe(24)
     campo = auth.campo_csrf(request.app.state.settings.secret_key, cookie)
-    html = (SITE / "index.html").read_text().replace("</main>", "</main>" + pie_sitio(request.state.idioma, campo, "/"), 1)
+    html = version.versionar_html((SITE / "index.html").read_text()).replace("</main>", "</main>" + pie_sitio(request.state.idioma, campo, "/"), 1)
     # Nombre, avisos ya entendidos y token CSRF van solo en esta página (nunca en data.json). Las páginas no se
     # guardan en el service worker; no-store por si acaso.
     ocultos = {a.aviso_id: a.huella for a in db.scalars(select(AvisoOculto).where(AvisoOculto.usuario_id == usuario.id))}
@@ -133,7 +133,7 @@ def diseno(request: Request, usuario=Depends(actual)):
     """Catálogo del sistema de diseño: solo el admin; a los demás (y sin sesión) un 404 como si no existiera."""
     if not es_admin(usuario, request.app.state.settings):
         raise HTTPException(404)
-    return FileResponse(SITE / "catalogo.html", media_type="text/html")
+    return HTMLResponse(version.versionar_html((SITE / "catalogo.html").read_text()))
 
 def data_de(request: Request, db, usuario, atleta_id: int, pref: str = "") -> Response:
     if not puede_ver(db, usuario, atleta_id):
@@ -179,8 +179,7 @@ def sitio_atleta(atleta_id: int, request: Request, usuario=Depends(actual), db=D
     nueva = cookie is None
     cookie = cookie or secrets.token_urlsafe(24)
     pie = pie_sitio(request.state.idioma, auth.campo_csrf(request.app.state.settings.secret_key, cookie), request.url.path)
-    html = (SITE / "index.html").read_text().replace("</main>", "</main>" + pie, 1)
-    html = re.sub(r'(href|src)="([\w.-]+\.(?:css|js))"', r'\1="/\2"', html)
+    html = version.versionar_html((SITE / "index.html").read_text()).replace("</main>", "</main>" + pie, 1)   # rutas absolutas y con versión
     resp = HTMLResponse(html)
     if nueva:
         resp.set_cookie(auth.COOKIE_CSRF, cookie, httponly=True, secure=request.app.state.settings.cookie_segura, samesite="lax", path="/")

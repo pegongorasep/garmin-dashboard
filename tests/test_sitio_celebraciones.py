@@ -133,7 +133,7 @@ def test_catalogo_trae_las_nueve_y_el_archivo_esta_dado_de_alta():
     for pagina in ("index.html", "catalogo.html"):
         html = (SITE / pagina).read_text(encoding="utf-8")
         assert html.index("arte.js") < html.index("celebraciones.js") < html.index("catalogo.js" if "catalogo" in pagina else "app.js")
-    assert "celebraciones.js" in ESTATICOS_SITE and '"/celebraciones.js"' in (SITE / "sw.js").read_text(encoding="utf-8")
+    assert "celebraciones.js" in ESTATICOS_SITE and '"/celebraciones.js"' not in (SITE / "sw.js").read_text(encoding="utf-8")   # lleva versión: lo guarda el navegador
 
 
 @con_node

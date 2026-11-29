@@ -1,9 +1,8 @@
 /* Service worker mínimo: datos, textos y código primero de la red y, sin red, la última copia; fuentes e íconos, primero la copia.
-   Nunca toca POST ni /api, /oauth, /mcp, /admin, ni las páginas (llevan datos de la sesión). Sube VERSION con cada cambio del
+   Nunca toca POST, archivos con `?v=` (los guarda el navegador) ni /api, /oauth, /mcp, /admin, ni las páginas (llevan datos de la sesión). Sube VERSION con cada cambio del
    sitio: así la app que ya estaba abierta ofrece actualizar. */
-const VERSION = "v104";
-const ESTATICOS = ["/tokens.css", "/componentes.css", "/styles.css", "/base.js", "/app.js", "/charts.js", "/iconos.js",
-  "/componentes.js", "/arte.js", "/celebraciones.js", "/celebra_hoy.js", "/actualizar.js", "/vista_comun.js", "/vista_plan.js", "/vista_progreso.js", "/vista_grupo.js", "/vistas.js", "/tema.js", "/franja.js", "/dibujo-github.svg", "/i18n/es.json", "/i18n/en.json", "/fuentes/Lexend-latin.woff2", "/icono-192.png", "/icono-512.png"];
+const VERSION = "v105";
+const ESTATICOS = ["/dibujo-github.svg", "/i18n/es.json", "/i18n/en.json", "/fuentes/Lexend-latin.woff2", "/icono-192.png", "/icono-512.png"];   // solo lo que no lleva versión
 const PROHIBIDO = /^\/(api|oauth|mcp|admin)(\/|$)/;
 const FIJOS = /^\/(fuentes\/|icono-)/;
 
@@ -42,6 +41,7 @@ self.addEventListener("fetch", (e) => {
   const r = e.request;
   const url = new URL(r.url);
   if (r.method !== "GET" || url.origin !== location.origin || PROHIBIDO.test(url.pathname)) return;
+  if (url.searchParams.has("v")) return;   // archivo con versión: lo guarda solo el caché del navegador (no se baja dos veces)
   const dato = url.pathname.endsWith("/data.json") || /\/i18n\/\w+\.json$/.test(url.pathname);
   if (!dato && !ESTATICOS.includes(url.pathname)) return;
   if (FIJOS.test(url.pathname)) {   // fuentes e íconos casi no cambian: primero la copia

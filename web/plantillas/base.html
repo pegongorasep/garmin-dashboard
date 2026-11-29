@@ -5,15 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark light">
 <meta name="robots" content="noindex">
-<script src="/estaticos/tema.js"></script>
+<script src="{{ '/estaticos/tema.js'|est }}"></script>
 <title>{% block titulo %}{{ t("base.titulo") }}{% endblock %}</title>
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <meta name="theme-color" content="#111a24">
-<link rel="stylesheet" href="/tokens.css">
-<link rel="stylesheet" href="/componentes.css">
+<link rel="stylesheet" href="{{ '/tokens.css'|est }}">
+<link rel="stylesheet" href="{{ '/componentes.css'|est }}">
 {% block estilos %}{% endblock %}
-<link rel="stylesheet" href="/estaticos/paginas.css">
+<link rel="stylesheet" href="{{ '/estaticos/paginas.css'|est }}">
 </head>
 <body class="pagina">
 {% if pref and atleta %}<div class="barra-coach" role="status"><span>{{ t("sitio.coach.barra", nombre=atleta.apodo or atleta.correo) }}</span><a href="/coach">{{ t("sitio.coach.volver") }}</a></div>{% endif %}
@@ -23,8 +23,8 @@
 {% block contenido %}{% endblock %}
 </main>
 <div class="caja {% block clase_pie %}{% endblock %}">{{ pie(t, idioma, csrf, request.url.path) }}</div>
-<script src="/actualizar.js" data-texto="{{ t('sitio.version_nueva') }}" data-accion="{{ t('sitio.version_actualizar') }}" data-cuerpo="{{ t('sitio.version_cuerpo') }}" data-luego="{{ t('sitio.version_luego') }}" data-actualizando="{{ t('sitio.version_actualizando') }}"></script>
-<script src="/franja.js" data-campo="{{ csrf }}" data-solicitando="{{ t('sync.solicitando') }}" data-fallo="{{ t('sync.solicitud_error') }}"></script>
+<script src="{{ '/actualizar.js'|est }}" data-texto="{{ t('sitio.version_nueva') }}" data-accion="{{ t('sitio.version_actualizar') }}" data-cuerpo="{{ t('sitio.version_cuerpo') }}" data-luego="{{ t('sitio.version_luego') }}" data-actualizando="{{ t('sitio.version_actualizando') }}"></script>
+<script src="{{ '/franja.js'|est }}" data-campo="{{ csrf }}" data-solicitando="{{ t('sync.solicitando') }}" data-fallo="{{ t('sync.solicitud_error') }}"></script>
 {% block scripts %}{% endblock %}
 </body>
 </html>

@@ -21,7 +21,7 @@
         {{ boton(t("aj.g_si"), tipo="submit", chico=True) }}
         {{ boton(t("aj.g_no"), "texto", chico=True, nombre="g-no") }}
       </form>
-      <script src="/estaticos/garmin_botones.js"></script>
+      <script src="{{ '/estaticos/garmin_botones.js'|est }}"></script>
     {% elif garmin.estado == "sin_app" %}
       <p>{{ t("aj.g_autoriza") }}</p>
       <div class="acciones"><a class="boton" href="/conectar/github?para=ajustes" data-abre="dlg-autorizar">{{ t("aj.g_autorizar") }}</a></div>

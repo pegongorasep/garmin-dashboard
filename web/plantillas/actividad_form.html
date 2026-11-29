@@ -72,6 +72,6 @@
   {{ boton(t("comun.borrar"), "sec", chico=True, tipo="submit") }}
 </form>
 {% endif %}
-<script src="/estaticos/actividad_form.js"></script>
-<script src="/estaticos/confirmar.js"></script>
+<script src="{{ '/estaticos/actividad_form.js'|est }}"></script>
+<script src="{{ '/estaticos/confirmar.js'|est }}"></script>
 {% endblock %}
