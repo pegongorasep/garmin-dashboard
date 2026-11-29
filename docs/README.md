@@ -21,6 +21,7 @@ Vigentes:
 - `PLAN_I18N.md`: español e inglés con catálogo de textos.
 - `PLAN_DISENO.md`: sistema de diseño «Anillo».
 - `PLAN_LOGIN.md`: login con Google, código por correo e invitación.
+- `PLAN_APRENDE2.md`: Aprende nuevo y Mis zonas (Z1, Z2, A1 a A8). `PLAN_VIAJE.md`: Tu viaje, mapa personal y de grupo (V1 a V6).
 - `PLAN_APRENDE.md` y `PLAN_CAMBIOS.md`: sección «Aprende» y pestaña de cambios con resumen de la IA.
 
 `historial/` son planes y requisitos ya ejecutados (v1 a v4.5, «solo cuerpo»); se guardan solo como registro.
