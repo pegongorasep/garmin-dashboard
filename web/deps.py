@@ -29,6 +29,7 @@ def get_db(request: Request):
 def actual(request: Request, db=Depends(get_db)):
     """El usuario de la sesión, o None. Si es una cuenta de prueba lo anota: las páginas muestran la franja."""
     u = auth.usuario_de_sesion(db, request.cookies.get(auth.COOKIE_SESION))
+    request.state.sin_sesion = u is None   # `render` lo usa: una página sin sesión borra la copia de data.json
     if u is not None and auth.es_correo_prueba(u.correo):
         request.state.cuenta_prueba = u.correo
     return u
@@ -39,10 +40,13 @@ def render(request: Request, nombre: str, status: int = 200, **ctx) -> Response:
     cookie = request.cookies.get(auth.COOKIE_CSRF)
     nueva = cookie is None
     cookie = cookie or secrets.token_urlsafe(24)
+    # sin cookie de sesión, o con una que `actual` ya vio que no vale
+    sin_sesion = not request.cookies.get(auth.COOKIE_SESION) or getattr(request.state, "sin_sesion", False)
     resp = request.app.state.plantillas.TemplateResponse(
         request, nombre, {"csrf": auth.campo_csrf(cfg.secret_key, cookie), "t": request.state.t,
                           "idioma": request.state.idioma, "settings": cfg,
-                          "cuenta_prueba": getattr(request.state, "cuenta_prueba", None), **ctx}, status_code=status)
+                          "cuenta_prueba": getattr(request.state, "cuenta_prueba", None),
+                          "sin_sesion": sin_sesion, **ctx}, status_code=status)
     if nueva:
         resp.set_cookie(auth.COOKIE_CSRF, cookie, httponly=True, secure=cfg.cookie_segura, samesite="lax", path="/")
     return resp

@@ -110,7 +110,9 @@ def salir(request: Request, form=Depends(formulario), db=Depends(get_db)):
     request.app.state.memoria_idioma.olvidar_sesion(request.cookies.get(auth.COOKIE_SESION))
     resp = RedirectResponse("/", 303)
     resp.delete_cookie(auth.COOKIE_SESION, path="/")
-    resp.headers["Clear-Site-Data"] = '"cache"'   # el service worker guarda el último data.json: no dejarlo en un equipo compartido
+    # Limpia la caché HTTP, no la copia de data.json del service worker (Cache Storage): esa la borran sw.js al ver este POST
+    # y actualizar.js en la página sin sesión que sigue. Sin "storage": quitaría el worker, las notificaciones y localStorage.
+    resp.headers["Clear-Site-Data"] = '"cache"'
     return resp
 
 @router.get("/privacidad")

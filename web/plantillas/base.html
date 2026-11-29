@@ -23,7 +23,7 @@
 {% block contenido %}{% endblock %}
 </main>
 <div class="caja {% block clase_pie %}{% endblock %}">{{ pie(t, idioma, csrf, request.url.path) }}</div>
-<script src="{{ '/actualizar.js'|est }}" data-texto="{{ t('sitio.version_nueva') }}" data-accion="{{ t('sitio.version_actualizar') }}" data-cuerpo="{{ t('sitio.version_cuerpo') }}" data-luego="{{ t('sitio.version_luego') }}" data-actualizando="{{ t('sitio.version_actualizando') }}"></script>
+<script src="{{ '/actualizar.js'|est }}" data-texto="{{ t('sitio.version_nueva') }}" data-accion="{{ t('sitio.version_actualizar') }}" data-cuerpo="{{ t('sitio.version_cuerpo') }}" data-luego="{{ t('sitio.version_luego') }}" data-actualizando="{{ t('sitio.version_actualizando') }}"{% if sin_sesion %} data-olvidar="1"{% endif %}></script>
 <script src="{{ '/franja.js'|est }}" data-campo="{{ csrf }}" data-solicitando="{{ t('sync.solicitando') }}" data-fallo="{{ t('sync.solicitud_error') }}"></script>
 {% block scripts %}{% endblock %}
 </body>

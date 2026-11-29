@@ -1,15 +1,28 @@
 /* Service worker mínimo: datos, textos y código primero de la red y, sin red, la última copia; fuentes e íconos, primero la copia.
-   Nunca toca POST, archivos con `?v=` (los guarda el navegador) ni /api, /oauth, /mcp, /admin, ni las páginas (llevan datos de la sesión). Sube VERSION con cada cambio del
-   sitio: así la app que ya estaba abierta ofrece actualizar. */
-const VERSION = "v107";
+   La copia de data.json se borra al salir, al borrar la cuenta, al entrar y cuando la sesión ya no vale (`olvidar`).
+   Nunca responde un POST (los de entrar y salir solo los mira), ni toca archivos con `?v=`
+   (los guarda el navegador) ni /api, /oauth, /mcp, /admin, ni las páginas (llevan datos de la sesión). Sube VERSION con cada cambio del sitio: así la app que ya estaba abierta ofrece actualizar. */
+const VERSION = "v108";
 const ESTATICOS = ["/dibujo-github.svg", "/i18n/es.json", "/i18n/en.json", "/fuentes/Lexend-latin.woff2", "/icono-192.png", "/icono-512.png"];   // solo lo que no lleva versión
 const PROHIBIDO = /^\/(api|oauth|mcp|admin)(\/|$)/;
 const FIJOS = /^\/(fuentes\/|icono-)/;
+// Peticiones que cierran o abren una sesión (todas por POST, salvo la vuelta de Google).
+const CAMBIA_SESION = /^\/(salir|privacidad\/mis-datos\/borrar|entrar\/codigo|entrar\/liga\/[^/]+|entrar\/google\/vuelta)$/;
+let borrados = 0;   // sube con cada borrado: un data.json pedido antes ya no se guarda
+// Borra todas las copias de data.json (la propia y las del coach).
+function olvidar() {
+  borrados++;
+  return caches.keys().then((ks) => Promise.all(ks.map((k) => caches.open(k).then((c) => c.keys().then((rs) =>
+    Promise.all(rs.filter((x) => new URL(x.url).pathname.endsWith("/data.json")).map((x) => c.delete(x))))))));
+}
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(VERSION).then((c) => Promise.allSettled(ESTATICOS.map((u) => c.add(u)))).then(() => { /* sin skipWaiting aquí: la versión nueva espera el aviso de la página (actualizar.js) */ }));
 });
-self.addEventListener("message", (e) => { if (e.data === "SKIP_WAITING") self.skipWaiting(); });
+self.addEventListener("message", (e) => {
+  if (e.data === "SKIP_WAITING") self.skipWaiting();
+  if (e.data === "OLVIDAR") e.waitUntil(olvidar().catch(() => {}));   // lo manda una página sin sesión (actualizar.js)
+});
 self.addEventListener("activate", (e) => {
   e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== VERSION).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
 });
@@ -40,6 +53,10 @@ self.addEventListener("notificationclick", (e) => {
 self.addEventListener("fetch", (e) => {
   const r = e.request;
   const url = new URL(r.url);
+  if (url.origin === location.origin && CAMBIA_SESION.test(url.pathname) && (r.method === "POST" || url.pathname === "/entrar/google/vuelta")) {
+    e.waitUntil(olvidar().catch(() => {}));
+    return;   // sin respondWith: la petición sigue tal cual al servidor
+  }
   if (r.method !== "GET" || url.origin !== location.origin || PROHIBIDO.test(url.pathname)) return;
   if (url.searchParams.has("v")) return;   // archivo con versión: lo guarda solo el caché del navegador (no se baja dos veces)
   const dato = url.pathname.endsWith("/data.json") || /\/i18n\/\w+\.json$/.test(url.pathname);
@@ -49,9 +66,16 @@ self.addEventListener("fetch", (e) => {
     return;
   }
   // Datos, textos y código: red primero (al abrir o refrescar llega lo último); sin red, la última copia.
+  const esData = url.pathname.endsWith("/data.json");
+  const antes = borrados;
   e.respondWith(fetch(r).then((resp) => {
-    if (resp.ok) { const copia = resp.clone(); caches.open(VERSION).then((c) => c.put(r, copia)); }
+    if (resp.ok) {
+      const copia = resp.clone();
+      const vieja = () => esData && antes !== borrados;   // se borró mientras llegaba o se guardaba
+      caches.open(VERSION).then((c) => vieja() ? null : c.put(r, copia).then(() => vieja() ? c.delete(r) : null));
+    } else if (esData && resp.status === 401) return olvidar().catch(() => {}).then(() => resp);   // la sesión ya no vale
+    else if (esData && (resp.status === 403 || resp.status === 404)) return caches.open(VERSION).then((c) => c.delete(r)).catch(() => {}).then(() => resp);   // ya no puede verlo
     else if (!url.pathname.endsWith("/data.json") && resp.status >= 500) return caches.match(r).then((hit) => hit || resp);   // el servidor falla (p. ej. al desplegar): sirve la copia
     return resp;
-  }).catch(() => caches.match(r)));
+  }).catch(() => caches.match(r, esData ? { cacheName: VERSION } : {})));
 });

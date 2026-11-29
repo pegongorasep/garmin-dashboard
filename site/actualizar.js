@@ -5,8 +5,18 @@
     const sel = e.target;
     if (sel && sel.matches && sel.matches(".pie-idioma select") && sel.form) sel.form.requestSubmit ? sel.form.requestSubmit() : sel.form.submit();
   });
-  if (!("serviceWorker" in navigator)) return;
   const yo = document.currentScript;
+  // Página sin sesión (lo dice el servidor con data-olvidar): borra las copias de data.json. Las borra la página misma (vale
+  // aunque aún controle un service worker viejo) y avisa al worker para que no guarde las que vengan en camino.
+  if (yo && yo.dataset.olvidar) {
+    try {
+      const sw = navigator.serviceWorker && navigator.serviceWorker.controller;
+      if (sw) sw.postMessage("OLVIDAR");
+      caches.keys().then((ks) => Promise.all(ks.map((k) => caches.open(k).then((c) => c.keys().then((rs) =>
+        Promise.all(rs.filter((r) => new URL(r.url).pathname.endsWith("/data.json")).map((r) => c.delete(r)))))))).catch(() => {});
+    } catch (_) {}   // sin Cache Storage no hay copia que borrar
+  }
+  if (!("serviceWorker" in navigator)) return;
   const texto = yo && yo.dataset.texto, accion = yo && yo.dataset.accion;
   let pidio = false, recargando = false, linea = null;
 

@@ -119,7 +119,7 @@ def borrar(request: Request, form=Depends(formulario), usuario=Depends(actual), 
     uid = usuario.id
     borrar_cuenta(db, usuario)
     request.app.state.memoria_idioma.olvidar_persona(uid)
-    resp = render(request, "cuenta_borrada.html")
+    resp = render(request, "cuenta_borrada.html", sin_sesion=True)   # la página borra la copia de data.json (actualizar.js)
     resp.delete_cookie(auth.COOKIE_SESION, path="/")
-    resp.headers["Clear-Site-Data"] = '"cache"'
+    resp.headers["Clear-Site-Data"] = '"cache"'   # solo la caché HTTP (ver `salir` en entrada.py)
     return resp
