@@ -1,6 +1,7 @@
 """F3: ajustes, historial y deshacer, avisos, InBody."""
 import copy
 import json
+from dataclasses import replace
 
 import pytest
 
@@ -231,10 +232,26 @@ def test_inbody_de_otro_usuario_404(web_ctx):
     assert "2026-11-20" not in cl_b.get("/cuerpo").text
 
 
-def test_el_menu_de_la_web_trae_las_nuevas_paginas(web_ctx):
+def test_el_menu_de_la_web_es_corto(web_ctx):
     _, cl = listo(web_ctx)
     urls = [i["url"] for i in cl.get("/data.json").json()["ui"]["menu"]]
-    assert urls == ["/ajustes", "/historial", "/cuerpo", "/coach", "/aprende", "/privacidad", "/salir"]
+    assert urls == ["/ajustes", "/aprende", "/salir"]
+    assert "menu_admin" not in cl.get("/data.json").json()["ui"]
+
+
+@pytest.mark.parametrize("por_correo", [False, True])
+def test_el_bloque_de_admin_solo_sale_a_quien_es_admin(web_ctx, por_correo):
+    uid, cl = listo(web_ctx)
+    with web_ctx.sesiones() as db:
+        u = db.get(Usuario, uid)
+        if por_correo:
+            web_ctx.app.state.settings = replace(web_ctx.app.state.settings, admin_correo=u.correo)
+        else:
+            u.es_admin = True
+            db.commit()
+    bloque = cl.get("/data.json").json()["ui"]["menu_admin"]
+    assert bloque["titulo"] == "Solo admin" and [i["url"] for i in bloque["items"]] == ["/admin", "/diseno"]
+    assert cl.get("/diseno").status_code == 200
 
 
 def test_ajustes_de_pedro_sin_tocar_no_cambian_nada(web_ctx):

@@ -275,7 +275,7 @@ button.dia:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px;
 .menu a[aria-current="page"] { background: var(--accent-bg); font-weight: 600; }
 .menu a[aria-current="page"] .ico { color: var(--accent); }
 .menu hr { border: 0; border-top: 1px solid var(--grid); margin: var(--space-4) var(--space-6); }
-.menu .menu-quien { padding: 8px 12px 6px; font-size: 12px; color: var(--muted); }
+.menu .menu-quien, .menu .menu-grupo { padding: 8px 12px 6px; font-size: 12px; color: var(--muted); }
 
 /* Pestañas secundarias (segmento) */
 .segmento { display: flex; gap: 2px; padding: 3px; border-radius: var(--radius-pill); background: var(--surface); box-shadow: var(--shadow-card); width: fit-content; max-width: 100%; overflow-x: auto; }

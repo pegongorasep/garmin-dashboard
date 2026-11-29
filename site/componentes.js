@@ -283,11 +283,12 @@ const DS = (() => {
         conMenu ? botonIco("menu", T("sitio.ds.menu"), { expandido: menuAbierto, onclick: onMenu }) : null),
       actualizado ? h("p", { class: "act" }, actualizado) : null);
 
-  /** Menú del ☰. Recibe { quien, items:[{texto, icono, href, actual, onclick} | {separador:true}] } (sin href = botón). */
+  /** Menú del ☰. Recibe { quien, items:[{texto, icono, href, actual, onclick} | {separador:true} | {titulo}] } (sin href = botón). */
   const menu = ({ quien, items = [] } = {}) =>
     h("nav", { class: "menu", "aria-label": T("sitio.ds.cuenta") }, quien ? h("p", { class: "menu-quien" }, quien) : null,
       items.map((it) => {
         if (it.separador) return h("hr");
+        if (it.titulo) return h("p", { class: "menu-grupo" }, it.titulo);
         const hijos = [it.icono ? ico(it.icono) : null, it.texto];
         return it.href !== undefined
           ? h("a", { href: it.href, "aria-current": it.actual ? "page" : null, onclick: it.onclick }, ...hijos)

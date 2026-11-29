@@ -16,6 +16,7 @@ from dashboard import i18n
 from dashboard.ajustes import ConfigError
 
 from . import ROOT, auth, calculo, oauth, onboarding, sync_web
+from .admin import es_admin
 from .deps import actual, formulario, get_db, render
 from .modelos import AvisoOculto, Usuario
 from .permisos import puede_editar, puede_ver
@@ -106,9 +107,9 @@ async def ocultar_aviso(request: Request, usuario=Depends(actual), db=Depends(ge
     return JSONResponse({"ok": True})
 
 @router.get("/diseno")
-def diseno(usuario=Depends(actual)):
+def diseno(request: Request, usuario=Depends(actual)):
     """Catálogo del sistema de diseño: solo el admin; a los demás (y sin sesión) un 404 como si no existiera."""
-    if usuario is None or not usuario.es_admin:
+    if not es_admin(usuario, request.app.state.settings):
         raise HTTPException(404)
     return FileResponse(SITE / "catalogo.html", media_type="text/html")
 
@@ -122,6 +123,8 @@ def data_de(request: Request, db, usuario, atleta_id: int, pref: str = "") -> Re
                                   sync=sync_web.sync_ui(request.app.state.settings, atleta) if atleta.id == getattr(usuario, 'id', None) else None,
                                   editable=puede_editar(db, usuario, atleta_id),
                                   registrar=atleta.id == getattr(usuario, 'id', None))   # el coach no escribe logros de su atleta
+        if es_admin(usuario, request.app.state.settings):
+            salida = {**salida, "ui": {**salida["ui"], "menu_admin": calculo.menu_admin(request.state.idioma)}}
         return JSONResponse({**salida, "idioma": request.state.idioma})   # el sitio se pinta en el idioma de quien lo ve
     except calculo.SinConfig:
         raise HTTPException(404)

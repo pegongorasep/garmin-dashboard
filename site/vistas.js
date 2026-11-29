@@ -110,7 +110,14 @@ const pintarPuntoJuntos = () => { const a = document.querySelector('#tabs [data-
 const selBotonMenu = () => `#encabezado [aria-label="${T("sitio.ds.menu")}"]`;
 
 /** Ícono de cada liga del menú ☰ (si ui.menu trae `icono`, gana el suyo). */
-const ICONO_MENU = { "/ajustes": "editar", "/plan": "plan", "/cuerpo": "progreso", "/historial": "deshacer", "/coach": "medalla", "/privacidad": "check", "/salir": "flecha", "/diseno": "hoy" };
+const ICONO_MENU = { "/ajustes": "editar", "/aprende": "ayuda", "/salir": "flecha", "/admin": "personas", "/diseno": "hoy" };
+
+/** Las ligas de ui.menu y, aparte y con su letrero, las de ui.menu_admin (Python solo la manda a quien es admin). */
+function itemsMenu() {
+  const liga = (i) => ({ texto: i.texto, href: i.url, icono: i.icono || ICONO_MENU[i.url.replace(/^\/a\/\d+/, "")] || "punto" });
+  const adm = ui().menu_admin;
+  return [...(ui().menu || []).map(liga), ...(adm ? [{ separador: true }, { titulo: adm.titulo }, ...adm.items.map(liga)] : [])];
+}
 
 let menuAbierto = false;
 
@@ -121,7 +128,7 @@ function ponerMenu(abrir, foco = true) {
   pop.hidden = !abrir;
   if (btn) btn.setAttribute("aria-expanded", String(abrir));
   if (abrir) {
-    pop.replaceChildren(DS.menu({ quien: ui().usuario || null, items: (ui().menu || []).map((i) => ({ texto: i.texto, href: i.url, icono: i.icono || ICONO_MENU[i.url] || "punto" })) }));
+    pop.replaceChildren(DS.menu({ quien: ui().usuario || null, items: itemsMenu() }));
     const primera = pop.querySelector("a, button");
     if (primera) primera.focus();
   } else if (foco && btn) btn.focus();

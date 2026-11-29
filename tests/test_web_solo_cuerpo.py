@@ -30,7 +30,7 @@ def test_persona_solo_cuerpo_migrada_conserva_mediciones_y_ve_todo(web_ctx):
     assert validar.problemas(d) == []
     assert not d["ui"].get("solo_cuerpo") and d["ui"]["sin_plan"] is True
     assert len(d["composicion"]["mediciones"]) == 1
-    assert {m["url"] for m in d["ui"]["menu"]} >= {"/ajustes", "/historial", "/cuerpo", "/coach", "/privacidad", "/salir"}
+    assert {m["url"] for m in d["ui"]["menu"]} == {"/ajustes", "/aprende", "/salir"}
     assert cl.get("/ajustes").status_code == 200 and cl.get("/cuerpo").status_code == 200
 
 

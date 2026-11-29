@@ -28,8 +28,13 @@ MINUTOS_CACHE = 30
 def menu_de(idioma: str = "es") -> list[dict]:
     """Lo que pinta el JS junto al ?; el plan vive en la pestaña Plan."""
     return [{"texto": i18n.t(f"web.menu.{k}", idioma), "url": u} for k, u in
-            (("ajustes", "/ajustes"), ("historial", "/historial"), ("inbody", "/cuerpo"),
-             ("coach", "/coach"), ("aprende", "/aprende"), ("privacidad", "/privacidad"), ("salir", "/salir"))]
+            (("ajustes", "/ajustes"), ("aprende", "/aprende"), ("salir", "/salir"))]
+
+
+def menu_admin(idioma: str = "es") -> dict:
+    """El bloque aparte del ☰ (ui.menu_admin); lo agrega `sitio.data_de` según quien mira, así que no entra a la caché."""
+    return {"titulo": i18n.t("web.menu.solo_admin", idioma),
+            "items": [{"texto": i18n.t(f"web.menu.{k}", idioma), "url": u} for k, u in (("admin", "/admin"), ("diseno", "/diseno"))]}
 
 
 def plan_acciones(idioma: str = "es") -> list[dict]:
@@ -160,11 +165,11 @@ PREFIJABLES = ("/ajustes", "/historial", "/cuerpo", "/plan")   # rutas que exist
 
 
 def con_prefijo(salida: dict, pref: str) -> dict:
-    """Cuando el coach ve a su atleta: las ligas de edición, el menú y los avisos llevan /a/<id>. Sin Coach en el menú."""
+    """Cuando el coach ve a su atleta: las ligas de edición, el menú y los avisos llevan /a/<id>."""
     def f(url):
         return pref + url if isinstance(url, str) and url.startswith(PREFIJABLES) else url
     ui = salida["ui"]
-    ui = {**ui, "menu": [{**m, "url": f(m["url"])} for m in ui.get("menu") or [] if m["url"] != "/coach"],
+    ui = {**ui, "menu": [{**m, "url": f(m["url"])} for m in ui.get("menu") or []],
           "plan_acciones": [{**a, "url": f(a["url"])} for a in ui.get("plan_acciones") or []],
           "plan_url": f(ui.get("plan_url")), "repetir_url": f(ui.get("repetir_url")),
           "propuesta_url": f(ui.get("propuesta_url")), "plan_nuevo_url": f(ui.get("plan_nuevo_url")), "retomar_url": f(ui.get("retomar_url")),

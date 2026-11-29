@@ -163,12 +163,11 @@ def("Navegación", "Encabezado", "DS.encabezado()", "Logo, actualizado hace…, 
   DS.encabezado({ actualizado: "Actualizado hace 2 h", conMenu: true }),
   DS.encabezado({ actualizado: h("span", {}, "Actualizado hace 3 días · ", h("a", { href: "#" }, "Jalar datos de Garmin")), tema: "claro" }),
   DS.avisoCoach({ nombre: "Ana" }));
-def("Navegación", "Menú", "DS.menu()", "El desplegable del ☰: secciones, coach, admin y salir.",
+def("Navegación", "Menú", "DS.menu()", "El desplegable del ☰: Ajustes, Aprende y Salir; solo para admin, un bloque aparte con su letrero.",
   DS.menu({ quien: "pedro@ejemplo.com", items: [
-    { texto: "Ajustes", icono: "editar", href: "#" }, { texto: "Historial", icono: "deshacer", href: "#", actual: true },
-    { texto: "InBody", icono: "progreso", href: "#" }, { texto: "Coach", icono: "rayo", href: "#" },
-    { texto: "Privacidad", icono: "check", href: "#" }, { texto: "Sistema de diseño", icono: "hoy", href: "/diseno" },
-    { separador: true }, { texto: "Salir", icono: "flecha" }] }));
+    { texto: "Ajustes", icono: "editar", href: "#", actual: true }, { texto: "Aprende", icono: "ayuda", href: "#" },
+    { texto: "Salir", icono: "flecha", href: "#" }, { separador: true }, { titulo: "Solo admin" },
+    { texto: "Admin", icono: "personas", href: "#" }, { texto: "Sistema de diseño", icono: "hoy", href: "/diseno" }] }));
 def("Navegación", "Pasos", "DS.pasos()", "Avance del onboarding: hechos, actual y pendientes.",
   DS.tarjeta({}, DS.pasos({ pasos: ["Cuenta", "Tu repo", "Llave de Garmin", "Tu plan"], actual: 2, texto: "Paso 3 de 4 · unos 5 min" })));
 def("Navegación", "Pestañas (segmento)", "DS.segmento()", "Pestañas secundarias dentro de una tarjeta, o un grupo de opciones.",
