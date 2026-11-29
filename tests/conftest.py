@@ -31,7 +31,13 @@ def web_ctx():
     Base.metadata.create_all(c.motor)
     c.sesiones = crear_sesiones(c.motor)
     c.enviados = []
-    c.app = crear_app(c.settings, c.motor, enviar=lambda s, para, asunto, texto: c.enviados.append((para, asunto, texto)))
+    c.push_enviados = []   # los `Envio` que habría mandado el push (la red nunca se toca en pruebas)
+    c.push_codigos = []    # códigos que devuelve el push falso, uno por envío (vacío = 201 para todos)
+
+    def mandar_push(envios):
+        c.push_enviados.extend(envios)
+        return [c.push_codigos.pop(0) if c.push_codigos else 201 for _ in envios]
+    c.app = crear_app(c.settings, c.motor, enviar=lambda s, para, asunto, texto: c.enviados.append((para, asunto, texto)), mandar_push=mandar_push)
 
     def cliente():
         return TestClient(c.app, base_url="https://ahilallevas.test", follow_redirects=False)

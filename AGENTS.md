@@ -84,6 +84,8 @@ Cuentas y entrada
 - `perfil.py`: nombre, apellido y foto. Rutas. `privacidad.py`: versión del aviso y rutas públicas. Constantes.
 - `cuenta.py`: descargar mis datos (ZIP) y borrar cuenta. Rutas. `admin.py`: `/admin` (invitaciones; solo admin). Rutas.
 - `cuentas_prueba.py`: `/admin/prueba/*`: cuentas `@prueba.test` sin correo real (crear, liga de entrada, llenar con datos inventados, reiniciar, «llega una corrida», completar la semana, InBody nuevo, récord, carrera, terminar el plan, borrar; solo admin y solo `.test`). Rutas. `datos_prueba.py`: genera esos datos; solo lo importa `cuentas_prueba`. Lógica.
+- `push.py`: Web Push (N1): cifrado aes128gcm (RFC 8291), VAPID derivado de `SECRET_KEY`, lista blanca de servidores, `notificar(db, settings, usuario, tipo, texto_de, url, tag, clave=None, mandar=None)` (nunca lanza; interruptor, dedupe, 3 s de tope; en local no manda) y `suscribir`. Lógica. En pruebas se sustituye con `app.state.mandar_push`.
+- `notificaciones.py`: `/notificaciones` (activar este dispositivo, interruptores, «mandarme una de prueba»; JS en `estaticos/notificaciones.js`). Rutas. Tablas `suscripciones_push` (ligada a la sesión), `notificaciones_apagadas`, `notificaciones_enviadas`.
 - `cli.py`: `python -m web.cli crear-admin|invitar|importar`. `importar.py`: carga los archivos personales de una carpeta a la base.
 
 Conexión con Garmin y GitHub
@@ -167,14 +169,14 @@ Páginas varias
 
 **Migración Alembic**
 1. Edita la tabla en `web/modelos.py` (fechas en UTC naive; JSON con `sa.JSON`).
-2. Crea `web/alembic/versions/00NN_nombre.py` con la siguiente numeración (hoy la última es `0024`); `revision = "00NN"`, `down_revision = "00NN-1"`, con `upgrade()` y `downgrade()`.
+2. Crea `web/alembic/versions/00NN_nombre.py` con la siguiente numeración (hoy la última es `0025`); `revision = "00NN"`, `down_revision = "00NN-1"`, con `upgrade()` y `downgrade()`.
 3. Aplícala en local: `.venv/bin/alembic -c web/alembic.ini upgrade head`. En producción corre sola al arrancar (el `CMD` del Dockerfile; máximo 1 instancia).
 4. Columnas nuevas con `nullable=True` o valor por defecto. Si la tabla guarda algo de una persona, revisa `web/cuenta.py` (descarga y borrado de cuenta).
 
 **Archivo nuevo de `site/`**
 1. Agrégalo a `ESTATICOS_SITE` en `web/sitio.py` (si no, `/archivo` da 404) y, si carga en las páginas, a `ESTATICOS` en `site/sw.js`.
 2. Cárgalo en `site/index.html` (y en `catalogo.html` si aplica); orden: `base.js` primero.
-3. Sube `VERSION` en `site/sw.js` (`"v101"` -> `"v102"`) y actualiza la aserción en `tests/test_autorizar.py` (busca `VERSION = "v`). Es lo que hace que la app abierta ofrezca actualizar.
+3. Sube `VERSION` en `site/sw.js` (`"v102"` -> `"v103"`) y actualiza la aserción en `tests/test_autorizar.py` (busca `VERSION = "v`). Es lo que hace que la app abierta ofrezca actualizar.
 4. Colores y espacios solo con variables de `tokens.css`; los valores crudos permitidos están en `tests/test_componentes.py`. `tokens.css` e `iconos.js` se generan: edita `diseno/tokens.json` o `diseno/iconos/*.svg` y corre `.venv/bin/python scripts/tokens.py`.
 5. Si el archivo entra a la imagen: `COPY site/` ya lo cubre. Si es un directorio nuevo de la raíz, agrégalo al `Dockerfile`.
 

@@ -12,7 +12,8 @@ from sqlalchemy.orm import Session
 from . import auth, grupos
 from .deps import actual, formulario, get_db, render
 from .modelos import (ActividadManual, FotoPerfil, Logro, Ajustes, CacheData, Cambio, ClienteOAuth, CodigoOAuth, Coach, Consentimiento, DatoGarmin, InBody,
-                      CodigoLogin, Invitacion, LigaLogin, Plan, Sesion, CuentaBorrada, Subida, TokenOAuth, Usuario, AvisoOculto, Sincronizacion)
+                      CodigoLogin, Invitacion, LigaLogin, Plan, Sesion, CuentaBorrada, Subida, TokenOAuth, Usuario, AvisoOculto, Sincronizacion,
+                      NotificacionApagada, NotificacionEnviada, SuscripcionPush)
 
 PALABRA = "BORRAR"
 
@@ -52,6 +53,10 @@ def datos_de(db: Session, u: Usuario) -> dict[str, object]:
                                  db.scalars(select(Consentimiento).where(Consentimiento.usuario_id == u.id))],
         "accesos_coach.json": {"coaches_con_acceso_a_tus_datos": [{"desde": _fecha(c.creado)} for c in coaches],
                                "personas_cuyos_datos_ves_como_coach": [{"desde": _fecha(c.creado)} for c in atletas]},
+        "notificaciones.json": {"apagadas": [n.tipo for n in db.scalars(select(NotificacionApagada).where(NotificacionApagada.usuario_id == u.id)
+                                                                         .order_by(NotificacionApagada.tipo))],
+                                "dispositivos": [{"desde": _fecha(s.creada)} for s in
+                                                 db.scalars(select(SuscripcionPush).where(SuscripcionPush.usuario_id == u.id).order_by(SuscripcionPush.creada))]},
         "conexiones_ia.json": [{"nombre": n, "creada": _fecha(t.creado), "ultimo_uso": _fecha(t.ultimo_uso)} for t, n in conex],
     }
 
@@ -80,7 +85,7 @@ def borrar_cuenta(db: Session, u: Usuario) -> None:
     grupos.quitar_de_todos(db, uid)
     db.execute(sa.delete(Invitacion).where(Invitacion.creada_por == uid))
     for modelo in (CacheData, LigaLogin, CodigoLogin, Sesion, Consentimiento, DatoGarmin, FotoPerfil, Subida, Ajustes, Plan, InBody, ActividadManual,
-                   AvisoOculto, Sincronizacion, Logro):
+                   AvisoOculto, Sincronizacion, Logro, SuscripcionPush, NotificacionApagada, NotificacionEnviada):
         db.execute(sa.delete(modelo).where(modelo.usuario_id == uid))
     db.delete(u)
     db.add(CuentaBorrada())

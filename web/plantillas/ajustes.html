@@ -23,6 +23,10 @@
   <p class="pag-s">{{ t("aj.rehace") }} {{ boton(t("aj.ir_plan"), "texto", chico=True, href=pref ~ "/plan/acciones") }}</p>
   <div class="acciones">{{ boton(t("comun.guardar"), tipo="submit") }}</div>
 </form>
+{% if not pref %}
+<h2 class="pag-h">{{ t("aj.notificaciones") }}</h2>
+<p class="pag-s">{{ t("aj.notificaciones_x") }} {{ boton(t("aj.ir_notificaciones"), "sec", chico=True, href="/notificaciones") }}</p>
+{% endif %}
 {% include "_garmin.html" %}
 {% include "_compartir.html" %}
 {% if not pref %}

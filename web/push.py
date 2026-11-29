@@ -1,0 +1,293 @@
+"""Web Push (N1): cifrado aes128gcm (RFC 8291), VAPID (RFC 8292) y envío. Lógica sin rutas.
+
+- La llave VAPID sale de `SECRET_KEY` (HKDF con etiqueta fija): sin secretos nuevos. Si se rota, las suscripciones viejas fallan y se borran solas.
+- El `sub` del JWT es `settings.base_url`, nunca el correo de una persona.
+- Solo se manda a servidores de push conocidos (`host_permitido`), por https, sin redirecciones y con 3 s de tope en total.
+- `notificar` nunca lanza. No guarda en logs endpoints, llaves ni cuerpos. No mantiene una transacción abierta mientras espera la red.
+- En local (`BASE_URL` http://localhost) no manda nada, igual que no se mandan correos.
+"""
+import base64
+import json
+import logging
+import os
+import re
+from concurrent.futures import ThreadPoolExecutor, wait
+from dataclasses import dataclass
+from datetime import timedelta
+from urllib.parse import urlsplit
+
+import httpx
+import jwt
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import ec
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+from cryptography.hazmat.primitives.kdf.hkdf import HKDF
+from sqlalchemy import delete, select
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
+
+from dashboard import i18n
+
+from .modelos import NotificacionApagada, NotificacionEnviada, Sesion, SuscripcionPush, ahora
+
+log = logging.getLogger("web.push")
+
+TIPOS = ("social", "coach", "corrida", "semana")
+MAX_POR_PERSONA = 10
+TOPE_S = 3.0                 # tiempo total de un envío (todos los dispositivos en paralelo)
+VIDA_JWT = timedelta(hours=11)   # RFC 8292: máximo 24 h; aquí menos de 12
+TTL_S = 86400
+MAX_PAYLOAD = 3000           # bytes del JSON antes de cifrar
+ETIQUETA_VAPID = b"ahilallevas/vapid/v1"
+ORDEN_P256 = 0xFFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632551
+_HOST_RE = re.compile(r"https://([a-z0-9.-]+)(/[\x21-\x7e]*)?")   # sin usuario, puerto, espacios, barras invertidas ni mayúsculas
+_B64_RE = re.compile(r"[A-Za-z0-9_-]+")
+_FIJOS = {"fcm.googleapis.com", "updates.push.services.mozilla.com"}
+_SUFIJOS = (".push.apple.com", ".notify.windows.com")
+_ESTADOS_BORRAR = (403, 404, 410)
+
+
+# --- utilerías ---
+
+def b64(datos: bytes) -> str:
+    return base64.urlsafe_b64encode(datos).rstrip(b"=").decode()
+
+
+def desb64(texto: str) -> bytes:
+    """base64url sin relleno (o con él). Lanza ValueError si trae caracteres ajenos."""
+    texto = (texto or "").rstrip("=")
+    if not texto or not _B64_RE.fullmatch(texto):
+        raise ValueError("base64 inválido")
+    try:
+        return base64.urlsafe_b64decode(texto + "=" * (-len(texto) % 4))
+    except Exception as e:   # noqa: BLE001
+        raise ValueError("base64 inválido") from e
+
+
+def host_permitido(endpoint: str) -> bool:
+    """https, sin puerto ni usuario, <= 1000 caracteres y solo servidores de push conocidos (`*.push.apple.com` pide el punto)."""
+    if not isinstance(endpoint, str) or len(endpoint) > 1000:
+        return False
+    m = _HOST_RE.fullmatch(endpoint)
+    if not m:
+        return False
+    host = m.group(1)
+    if urlsplit(endpoint).hostname != host or host.endswith(".") or ".." in host:
+        return False
+    return host in _FIJOS or any(host.endswith(s) for s in _SUFIJOS)
+
+
+def llave_publica_valida(p256dh: str) -> bytes:
+    """65 bytes, punto sin comprimir y en la curva P-256. Devuelve los bytes; ValueError si no."""
+    b = desb64(p256dh)
+    if len(b) != 65 or b[0] != 4:
+        raise ValueError("llave pública inválida")
+    try:
+        ec.EllipticCurvePublicKey.from_encoded_point(ec.SECP256R1(), b)
+    except Exception as e:   # noqa: BLE001
+        raise ValueError("llave pública inválida") from e
+    return b
+
+
+def auth_valido(auth: str) -> bytes:
+    b = desb64(auth)
+    if len(b) != 16:
+        raise ValueError("auth inválido")
+    return b
+
+
+# --- VAPID (RFC 8292) ---
+
+def llave_vapid(secret_key: str) -> ec.EllipticCurvePrivateKey:
+    """Llave P-256 derivada de SECRET_KEY: HKDF-SHA256 con etiqueta fija -> 48 bytes -> escalar en 1..n-1."""
+    b = HKDF(algorithm=hashes.SHA256(), length=48, salt=None, info=ETIQUETA_VAPID).derive(secret_key.encode())
+    return ec.derive_private_key(int.from_bytes(b, "big") % (ORDEN_P256 - 1) + 1, ec.SECP256R1())
+
+
+def _punto(llave: ec.EllipticCurvePublicKey) -> bytes:
+    return llave.public_bytes(serialization.Encoding.X962, serialization.PublicFormat.UncompressedPoint)
+
+
+def clave_publica(settings) -> str:
+    """La llave pública VAPID (applicationServerKey) en base64url, para el navegador."""
+    return b64(_punto(llave_vapid(settings.secret_key).public_key()))
+
+
+def origen_de(endpoint: str) -> str:
+    p = urlsplit(endpoint)
+    return f"{p.scheme}://{p.netloc}"
+
+
+def cabecera_vapid(settings, endpoint: str, ahora_ts: int | None = None) -> str:
+    """`Authorization: vapid t=<JWT ES256>, k=<llave pública>` con aud = origen del endpoint, exp < 12 h y sub = base_url."""
+    import time
+    llave = llave_vapid(settings.secret_key)
+    t = int(time.time()) if ahora_ts is None else ahora_ts
+    token = jwt.encode({"aud": origen_de(endpoint), "exp": t + int(VIDA_JWT.total_seconds()), "sub": settings.base_url}, llave, algorithm="ES256")
+    return f"vapid t={token}, k={b64(_punto(llave.public_key()))}"
+
+
+# --- cifrado aes128gcm (RFC 8291) ---
+
+def cifrar(payload: bytes, p256dh: bytes, auth: bytes, *, sal: bytes | None = None, efimera: ec.EllipticCurvePrivateKey | None = None) -> bytes:
+    """Cuerpo cifrado de un mensaje de Web Push. `sal` y `efimera` solo se inyectan en las pruebas (vector del apéndice A)."""
+    sal = sal if sal is not None else os.urandom(16)
+    efimera = efimera or ec.generate_private_key(ec.SECP256R1())
+    ua = ec.EllipticCurvePublicKey.from_encoded_point(ec.SECP256R1(), p256dh)
+    como = _punto(efimera.public_key())
+    compartido = efimera.exchange(ec.ECDH(), ua)
+    ikm = HKDF(algorithm=hashes.SHA256(), length=32, salt=auth, info=b"WebPush: info\x00" + p256dh + como).derive(compartido)
+    cek = HKDF(algorithm=hashes.SHA256(), length=16, salt=sal, info=b"Content-Encoding: aes128gcm\x00").derive(ikm)
+    nonce = HKDF(algorithm=hashes.SHA256(), length=12, salt=sal, info=b"Content-Encoding: nonce\x00").derive(ikm)
+    cifrado = AESGCM(cek).encrypt(nonce, payload + b"\x02", None)   # 0x02: último registro, sin relleno
+    return sal + (4096).to_bytes(4, "big") + bytes([len(como)]) + como + cifrado
+
+
+def _ruta_propia(url: str) -> str:
+    """Solo rutas propias: empiezan con / y no con //, sin barras invertidas ni espacios."""
+    ok = isinstance(url, str) and 1 <= len(url) <= 200 and url.startswith("/") and not url.startswith("//") and "\\" not in url \
+        and not any(c.isspace() or ord(c) < 32 for c in url)
+    return url if ok else "/"
+
+
+def armar_payload(titulo: str, cuerpo: str, url: str, tag: str) -> bytes:
+    """JSON corto {titulo, cuerpo, url, tag}, siempre < 3 KB."""
+    d = {"titulo": str(titulo)[:80], "cuerpo": str(cuerpo)[:200], "url": _ruta_propia(url), "tag": str(tag or "")[:60]}
+    b = json.dumps(d, ensure_ascii=False, separators=(",", ":")).encode()
+    if len(b) > MAX_PAYLOAD:
+        d["cuerpo"] = ""
+        b = json.dumps(d, ensure_ascii=False, separators=(",", ":")).encode()
+    return b[:MAX_PAYLOAD] if len(b) > MAX_PAYLOAD else b
+
+
+# --- envío ---
+
+@dataclass
+class Envio:
+    endpoint: str
+    cabeceras: dict
+    cuerpo: bytes
+
+
+def _uno(cliente: httpx.Client, e: Envio) -> int | None:
+    try:
+        return cliente.post(e.endpoint, content=e.cuerpo, headers=e.cabeceras).status_code
+    except Exception:   # noqa: BLE001  (red, TLS, tiempo: nunca truena; sin detalles en el log)
+        return None
+
+
+def mandar_http(envios: list[Envio]) -> list[int | None]:
+    """Manda todos en paralelo, sin redirecciones, con `TOPE_S` en total. Código HTTP de cada uno (None = no llegó)."""
+    if not envios:
+        return []
+    pool = ThreadPoolExecutor(max_workers=min(len(envios), MAX_POR_PERSONA))
+    try:
+        with httpx.Client(follow_redirects=False, timeout=TOPE_S) as cliente:
+            futuros = [pool.submit(_uno, cliente, e) for e in envios]
+            wait(futuros, timeout=TOPE_S)
+            return [f.result() if f.done() else None for f in futuros]
+    finally:
+        pool.shutdown(wait=False, cancel_futures=True)
+
+
+def idioma_de(usuario) -> str:
+    return usuario.idioma if usuario.idioma in i18n.idiomas() else i18n.DEFECTO
+
+
+def notificar(db, settings, usuario, tipo: str, texto_de, url: str, tag: str, clave: str | None = None, mandar=None) -> int:
+    """Avisa a los dispositivos de `usuario` y devuelve cuántos aceptaron el aviso. Nunca lanza. Hace commit.
+
+    - `tipo`: social | coach | corrida | semana (respeta el interruptor de la persona) o "prueba" (la ignora).
+    - `texto_de(idioma) -> (titulo, cuerpo)`: arma el texto en el idioma de la cuenta de quien lo recibe.
+    - `url`: ruta propia a la que lleva el toque; `tag`: agrupa o reemplaza avisos del mismo asunto.
+    - `clave`: si se da, el aviso sale una sola vez por persona (inserción única); sin ella no se deduplica.
+    - `mandar(envios) -> [códigos]`: cámbialo en pruebas (`app.state.mandar_push`); por defecto `mandar_http`.
+    """
+    try:
+        return _notificar(db, settings, usuario, tipo, texto_de, url, tag, clave, mandar or mandar_http)
+    except Exception as e:   # noqa: BLE001
+        log.warning("push: no se pudo avisar (%s)", type(e).__name__)
+        if isinstance(e, SQLAlchemyError):
+            try:
+                db.rollback()
+            except Exception:   # noqa: BLE001
+                pass
+        return 0
+
+
+def _notificar(db, settings, usuario, tipo, texto_de, url, tag, clave, mandar) -> int:
+    if not settings.cookie_segura:   # local (http://localhost): nada sale de esta compu
+        return 0
+    if tipo not in TIPOS and tipo != "prueba":
+        raise ValueError("tipo desconocido")
+    uid, idioma = usuario.id, idioma_de(usuario)
+    if usuario.borrado is not None:
+        return 0
+    if tipo != "prueba" and db.get(NotificacionApagada, (uid, tipo)) is not None:
+        return 0
+    filas = db.execute(select(SuscripcionPush).join(Sesion, Sesion.id == SuscripcionPush.sesion_id)
+                       .where(SuscripcionPush.usuario_id == uid, Sesion.usuario_id == uid, Sesion.expira > ahora())).scalars().all()
+    destinos = [(f.id, f.endpoint, f.p256dh, f.auth) for f in filas]
+    malos = [d[0] for d in destinos if not host_permitido(d[1])]
+    destinos = [d for d in destinos if d[0] not in malos]
+    if malos:
+        db.execute(delete(SuscripcionPush).where(SuscripcionPush.id.in_(malos)))
+    if not destinos:
+        db.commit()
+        return 0
+    if clave:
+        try:
+            with db.begin_nested():
+                db.add(NotificacionEnviada(usuario_id=uid, clave=clave[:120]))
+        except IntegrityError:
+            db.commit()
+            return 0
+    titulo, cuerpo = texto_de(idioma)
+    payload = armar_payload(titulo, cuerpo, url, tag)
+    db.commit()   # se suelta la transacción antes de tocar la red
+
+    envios = []
+    for _, endpoint, p256dh, auth in destinos:
+        try:
+            envios.append(Envio(endpoint, {"Authorization": cabecera_vapid(settings, endpoint), "Content-Encoding": "aes128gcm",
+                                            "Content-Type": "application/octet-stream", "TTL": str(TTL_S), "Urgency": "normal"},
+                                cifrar(payload, desb64(p256dh), desb64(auth))))
+        except Exception:   # noqa: BLE001  (llaves guardadas dañadas: ese dispositivo se salta)
+            envios.append(None)
+    validos = [e for e in envios if e is not None]
+    codigos = iter(mandar(validos) if validos else [])
+    resultado = [next(codigos, None) if e is not None else None for e in envios]
+    muertos = [d[0] for d, c in zip(destinos, resultado) if c in _ESTADOS_BORRAR]
+    if muertos:
+        db.execute(delete(SuscripcionPush).where(SuscripcionPush.id.in_(muertos)))
+        db.commit()
+    return sum(1 for c in resultado if c is not None and 200 <= c < 300)
+
+
+# --- suscripciones ---
+
+def suscribir(db, usuario_id: int, sesion_id: str, endpoint: str, p256dh: str, auth: str) -> None:
+    """Valida y guarda (upsert por endpoint: si era de otra cuenta, cambia de dueño). Máximo 10 por persona. Hace commit. ValueError si algo es inválido."""
+    if not host_permitido(endpoint):
+        raise ValueError("endpoint no permitido")
+    llave_publica_valida(p256dh)
+    auth_valido(auth)
+    fila = db.scalar(select(SuscripcionPush).where(SuscripcionPush.endpoint == endpoint))
+    if fila is None:
+        db.add(SuscripcionPush(usuario_id=usuario_id, sesion_id=sesion_id, endpoint=endpoint, p256dh=p256dh, auth=auth))
+    else:
+        fila.usuario_id, fila.sesion_id, fila.p256dh, fila.auth, fila.creada = usuario_id, sesion_id, p256dh, auth, ahora()
+    db.flush()
+    todas = db.scalars(select(SuscripcionPush).where(SuscripcionPush.usuario_id == usuario_id)
+                       .order_by(SuscripcionPush.creada.desc(), SuscripcionPush.id.desc())).all()
+    for vieja in todas[MAX_POR_PERSONA:]:
+        db.delete(vieja)
+    db.commit()
+
+
+def tiene(db, usuario_id: int, endpoint: str) -> bool:
+    return db.scalar(select(SuscripcionPush.id).where(SuscripcionPush.usuario_id == usuario_id, SuscripcionPush.endpoint == endpoint)) is not None
+
+
+def quitar(db, usuario_id: int, endpoint: str) -> None:
+    db.execute(delete(SuscripcionPush).where(SuscripcionPush.usuario_id == usuario_id, SuscripcionPush.endpoint == endpoint))
+    db.commit()

@@ -334,3 +334,32 @@ class CuentaBorrada(Base):
     __tablename__ = "cuentas_borradas"
     id: Mapped[int] = mapped_column(primary_key=True)
     fecha: Mapped[datetime] = mapped_column(default=ahora)
+
+
+class SuscripcionPush(Base):
+    """N1: un dispositivo suscrito a notificaciones. Va ligado a la sesión con la que se suscribió (hash, como en `sesiones`)."""
+    __tablename__ = "suscripciones_push"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    usuario_id: Mapped[int] = mapped_column(sa.ForeignKey("usuarios.id"), index=True)
+    sesion_id: Mapped[str] = mapped_column(sa.String(64), index=True)
+    endpoint: Mapped[str] = mapped_column(sa.String(1000), unique=True)
+    p256dh: Mapped[str] = mapped_column(sa.String(100))
+    auth: Mapped[str] = mapped_column(sa.String(40))
+    creada: Mapped[datetime] = mapped_column(default=ahora)
+
+
+class NotificacionApagada(Base):
+    """N1: tipos de aviso que la persona apagó (social, coach, corrida, semana). Sin fila = prendido."""
+    __tablename__ = "notificaciones_apagadas"
+    usuario_id: Mapped[int] = mapped_column(sa.ForeignKey("usuarios.id"), primary_key=True)
+    tipo: Mapped[str] = mapped_column(sa.String(20), primary_key=True)
+
+
+class NotificacionEnviada(Base):
+    """N1: lo que ya se avisó (clave única por persona) para no repetir."""
+    __tablename__ = "notificaciones_enviadas"
+    __table_args__ = (sa.UniqueConstraint("usuario_id", "clave"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    usuario_id: Mapped[int] = mapped_column(sa.ForeignKey("usuarios.id"), index=True)
+    clave: Mapped[str] = mapped_column(sa.String(120))
+    fecha: Mapped[datetime] = mapped_column(default=ahora)

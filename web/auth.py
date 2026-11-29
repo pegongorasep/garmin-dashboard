@@ -4,12 +4,12 @@ import hmac
 import secrets
 from datetime import timedelta
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from dashboard import i18n
 
-from .modelos import CodigoLogin, Invitacion, LigaLogin, Sesion, Usuario, ahora
+from .modelos import CodigoLogin, Invitacion, LigaLogin, Sesion, SuscripcionPush, Usuario, ahora
 
 COOKIE_SESION = "sesion"
 COOKIE_CSRF = "csrf"
@@ -193,9 +193,10 @@ def usuario_de_sesion(db: Session, valor: str | None) -> Usuario | None:
 def cerrar_sesion(db: Session, valor: str | None) -> None:
     if valor:
         s = db.get(Sesion, hash_token(valor))
+        db.execute(delete(SuscripcionPush).where(SuscripcionPush.sesion_id == hash_token(valor)))   # los avisos se van con la sesión
         if s:
             db.delete(s)
-            db.commit()
+        db.commit()
 
 
 # --- CSRF (cookie aleatoria + campo = HMAC de la cookie con la SECRET_KEY) ---

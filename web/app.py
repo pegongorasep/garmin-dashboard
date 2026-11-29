@@ -9,7 +9,7 @@ from fastapi.templating import Jinja2Templates
 from dashboard import i18n
 
 from . import (actividad_web, admin, aprende, ajustes_web, auth, coach, conexion, correo, cuenta, cuentas_prueba, entrada, feed,
-               garmin_key, google, grupos, mcp_servidor, oauth, onboarding, perfil, persona, plan_nuevo, plan_web, sitio, sync_web, tubo)
+               garmin_key, google, grupos, mcp_servidor, notificaciones, oauth, onboarding, perfil, persona, plan_nuevo, plan_web, push, sitio, sync_web, tubo)
 from .config import WEB, Settings, desde_entorno
 from .db import crear_motor, crear_sesiones
 
@@ -50,12 +50,14 @@ async def _cabeceras(request: Request, call_next):
     return resp
 
 
-def crear_app(settings: Settings | None = None, motor=None, enviar=None, reloj=None) -> FastAPI:
+def crear_app(settings: Settings | None = None, motor=None, enviar=None, reloj=None, mandar_push=None) -> FastAPI:
     settings = settings or desde_entorno()
     motor = motor or crear_motor(settings.database_url)
     app = FastAPI(title="Ahí la Llevas", docs_url=None, redoc_url=None, openapi_url=None)
     app.state.settings, app.state.motor, app.state.sesiones = settings, motor, crear_sesiones(motor)
     app.state.enviar = enviar or correo.enviar
+    app.state.mandar_push = mandar_push or push.mandar_http   # las pruebas lo cambian: jamás tocan la red
+    app.state.push_prueba = {}   # usuario_id -> último «mándame una de prueba» (límite de una cada 30 s)
     app.state.reloj = reloj or (lambda: datetime.now(timezone.utc))   # las pruebas lo cambian para fijar «hoy»
     app.state.plantillas = Jinja2Templates(directory=str(WEB / "plantillas"))
     app.state.plantillas.env.filters["negritas"] = sitio.negritas
@@ -65,7 +67,7 @@ def crear_app(settings: Settings | None = None, motor=None, enviar=None, reloj=N
 
     # El orden importa: /plan/nuevo antes de /plan/{...}; el sitio (`/{archivo}`) siempre al final.
     for modulo in (entrada, tubo, onboarding, ajustes_web, actividad_web, plan_nuevo, plan_web, coach, oauth, perfil, grupos, feed,
-                   persona, aprende, cuenta, admin, cuentas_prueba, google, conexion, sync_web, garmin_key):
+                   persona, notificaciones, aprende, cuenta, admin, cuentas_prueba, google, conexion, sync_web, garmin_key):
         app.include_router(modulo.router)
     mcp_servidor.montar_mcp(app, settings)
     app.include_router(sitio.router)

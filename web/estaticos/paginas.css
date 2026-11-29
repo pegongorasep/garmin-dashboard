@@ -139,3 +139,7 @@ form:has(input[name="objetivo"][value="carrera"]:checked) .pn-carrera { display:
 .prueba-cuenta details[open] > summary { margin-bottom: var(--space-8); }
 #prueba-liga:empty { display: none; }
 #prueba-liga code { overflow-wrap: anywhere; }
+
+/* /notificaciones: el estado y los botones tienen su lugar fijo */
+.notif-estado { min-height: 1.5em; margin: 0 0 var(--space-8); }
+.notif-acciones { min-height: 44px; }

@@ -13,6 +13,8 @@
   <p class="pag-s">{{ t("aj.sp_vacio") }}</p>
   </div>
 {% endcall %}
+<h2 class="pag-h">{{ t("aj.notificaciones") }}</h2>
+<p class="pag-s">{{ t("aj.notificaciones_x") }} {{ boton(t("aj.ir_notificaciones"), "sec", chico=True, href="/notificaciones") }}</p>
 {% include "_garmin.html" %}
 {% include "_compartir.html" %}
 <div class="acciones">{{ boton(t("comun.volver"), "sec", href="/") }}</div>

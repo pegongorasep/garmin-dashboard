@@ -777,6 +777,21 @@ function primerInicio(hayTarjeta = true) {
       DS.listaPasos(pi.pasos.map((p) => ({ texto: T(`sitio.pi.paso_${p.id}`), href: p.url })))) : null].filter(Boolean);
 }
 
+/** Tarjeta «Activa las notificaciones»: solo en tu cuenta de la web, si el navegador puede y aún no se ha pedido el permiso; se cierra una vez por teléfono
+ *  (`localStorage` `notif-tarjeta`). Nunca pide el permiso aquí: el botón lleva a /notificaciones, donde se toca para pedirlo. */
+function tarjetaNotificaciones() {
+  if (deCoach() || !$("app").dataset.csrf) return null;
+  try {
+    if (!("PushManager" in window) || !("Notification" in window) || Notification.permission !== "default") return null;
+    if (localStorage.getItem("notif-tarjeta")) return null;
+  } catch (e) { return null; }
+  const recordar = () => { try { localStorage.setItem("notif-tarjeta", "1"); } catch (e) { /* sin almacén: volverá a salir */ } };
+  const el = DS.aviso({ clase: "ok", simbolo: "✓", titulo: T("sitio.notif.card_t"), texto: T("sitio.notif.card_x"), extra: "ancha",
+    accion: { texto: T("sitio.notif.card_boton"), onclick: () => { recordar(); location.href = "/notificaciones"; } },
+    onEntendido: () => { recordar(); el.remove(); } });
+  return el;
+}
+
 /** Cuenta regresiva de la carrera (la decide Python: `cuenta_regresiva`; sin la clave, nada). El nombre lo escribe la persona: va como texto. */
 function cuentaRegresiva(d) {
   const c = d.cuenta_regresiva;
@@ -812,6 +827,7 @@ function renderHoySinPlan(d) {
     recordatorioCorrida(true),
     avisoKeyRechazada(),
     cuentaRegresiva(d),
+    tarjetaNotificaciones(),
     nada ? null : DS.tarjeta({ titulo: T("sitio.sl.titulo"), clase: "ancha", accion },
       sl.actividades ? DS.tiles({ etiqueta: T("sitio.sl.titulo") },
         DS.tile({ k: T("sitio.sl.minutos"), valor: fmt(sl.minutos, 0), unidad: T("sitio.sl.min"), deltas: dif(sl.minutos, sl.promedio_minutos, T("sitio.sl.min")) }),
@@ -843,6 +859,7 @@ function renderHoy(d) {
       : null,
     avisoRetomar(d),
     cuentaRegresiva(d),
+    tarjetaNotificaciones(),
     tarjetaPlanTerminado(d), resumenSemanaPasada(d), h("div", { id: "hoy-semana" }),
     d.aviso_zonas ? avisoCerrable("zonas", { clase: "warn", simbolo: "!", extra: "ancha", texto: d.aviso_zonas }) : null].filter(Boolean));
   pintarSemana(d);
