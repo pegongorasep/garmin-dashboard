@@ -58,6 +58,57 @@ def _mapa(pais: dict) -> dict:
             "deco": pais["deco"], "mar": pais["mar"]}
 
 
+def _fecha(request: Request, d: date) -> str:
+    """«28 nov 2026» / «Nov 28, 2026»: la fecha de un sello, ya escrita por Python."""
+    meses = i18n.t("motor.meses_cortos", request.state.idioma).split(",")
+    return _t(request, "viaje.fecha", d=d.day, m=meses[d.month - 1], a=d.year)
+
+
+def _sello(request: Request, pais: str, ruta: dict | None, ruta_id: str, fila: Sello | None, hoy: date, grupo: bool = False) -> dict:
+    """Un hueco del pasaporte. `ruta` es None si la ruta ya no está en el yaml (el sello se conserva igual, sin dibujo). Sin `fila`
+    es un hueco pendiente (silueta). La fecha sale formateada: solo la ve la propia persona."""
+    nombre = ruta["nombre"] if ruta else ruta_id
+    km = ruta["km"] if ruta else 0
+    hecho = fila is not None
+    grupo_nombre = (fila.grupo_nombre or "") if fila is not None and grupo else ""
+    fecha = _fecha(request, fila.fecha) if hecho else ""
+    if not hecho:
+        detalle = _t(request, "viaje.sello_falta", ruta=nombre, km=_num(km))
+    else:
+        sufijo = "_grupo" if grupo else ""
+        detalle = (_t(request, f"viaje.sello_hecho{sufijo}", ruta=nombre, km=_num(km), fecha=fecha, grupo=grupo_nombre) if km
+                   else _t(request, f"viaje.sello_viejo{sufijo}", ruta=nombre, fecha=fecha, grupo=grupo_nombre))
+    return {"id": f"{pais}/{ruta_id}/{fila.clave if fila is not None else 'p'}", "ruta": ruta_id, "nombre": nombre,
+            "dibujo": ruta["paradas"][-1]["dibujo"] if ruta else "", "km": km, "hecho": hecho, "fecha": fecha,
+            "grupo": bool(grupo and hecho), "grupo_nombre": grupo_nombre, "detalle": detalle,
+            "reciente": bool(hecho and (hoy - fila.fecha).days <= 1)}
+
+
+def pasaporte(db: Session, request: Request, usuario: Usuario, hoy: date) -> dict:
+    """El pasaporte: una hoja por país con un hueco por ruta personal (sello si hay fila en `sellos`, silueta si no) y, después, los
+    sellos de grupo de ese país. Los sellos salen de la tabla, nunca se recalculan."""
+    filas = list(db.scalars(select(Sello).where(Sello.usuario_id == usuario.id).order_by(Sello.fecha, Sello.id)))
+    hojas, todos = [], []
+    for pid in datos_viaje.PAISES:
+        pais = datos_viaje.cargar(pid)
+        propios = {f.ruta: f for f in filas if f.pais == pid and f.clave == "p"}
+        slots = [_sello(request, pid, r, r["id"], propios.get(r["id"]), hoy) for r in pais["rutas"]]
+        for f in filas:
+            if f.pais == pid and f.clave != "p":
+                slots.append(_sello(request, pid, datos_viaje.ruta_de(pid, f.ruta, grupo=True) or datos_viaje.ruta_de(pid, f.ruta), f.ruta, f, hoy, grupo=True))
+        # un sello personal de una ruta que ya no existe también se conserva
+        conocidas = {r["id"] for r in pais["rutas"]}
+        for f in filas:
+            if f.pais == pid and f.clave == "p" and f.ruta not in conocidas:
+                slots.append(_sello(request, pid, None, f.ruta, f, hoy))
+        hechos = sum(1 for x in slots if x["hecho"])
+        hojas.append({"pais": pid, "nombre": pais["nombre"], "cuenta": _t(request, "viaje.pas_cuenta", n=hechos, m=len(slots)), "sellos": slots})
+        todos += [x for x in slots if x["hecho"]]
+    orden = [f"{f.pais}/{f.ruta}/{f.clave}" for f in filas if f.pais in datos_viaje.PAISES]
+    return {"total": len(todos), "texto_total": _t(request, "viaje.pas_total_uno" if len(todos) == 1 else "viaje.pas_total", n=len(todos)),
+            "hojas": hojas, "orden": orden}
+
+
 def armar(db: Session, request: Request, usuario: Usuario, pais_id: str | None = None) -> dict:
     """El estado de «Tu viaje» de esta persona (revisa la llegada primero). Es lo único que sale por la API."""
     hoy = ajustes_web.hoy_de(request.app.state.reloj, ajustes_web.crudo_de(db, usuario))
@@ -117,7 +168,8 @@ def armar(db: Session, request: Request, usuario: Usuario, pais_id: str | None =
             "paises": [{"id": p, "corto": datos_viaje.cargar(p)["corto"]} for p in datos_viaje.PAISES],
             "mapa": _mapa(pais), "ruta": _ruta(ruta) if ruta else None,
             "km": av["km"] if av else 0.0, "pct": av["pct"] if av else 0.0, "faltan": av["faltan"] if av else 0.0, "sobrante": sobrante,
-            "parada": parada, "siguiente": siguiente, "textos": textos, "rutas": filas, "recomendada": recomendada}
+            "parada": parada, "siguiente": siguiente, "textos": textos, "rutas": filas, "recomendada": recomendada,
+            "pasaporte": pasaporte(db, request, usuario, hoy)}
 
 
 @router.get("/api/viaje")

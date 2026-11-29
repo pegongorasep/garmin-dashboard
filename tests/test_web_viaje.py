@@ -240,7 +240,7 @@ import re
 
 from ayudas import listo
 
-CLAVES_API = {"estado", "pais", "paises", "mapa", "ruta", "km", "pct", "faltan", "sobrante", "parada", "siguiente", "textos", "rutas", "recomendada"}
+CLAVES_API = {"pasaporte", "estado", "pais", "paises", "mapa", "ruta", "km", "pct", "faltan", "sobrante", "parada", "siguiente", "textos", "rutas", "recomendada"}
 CLAVES_RUTA = {"id", "nombre", "km", "dato", "dibujo", "paradas"}
 CLAVES_FILA = CLAVES_RUTA | {"avance_km", "pct", "hecha", "recomendada", "en_curso", "detalle"}
 
@@ -357,3 +357,55 @@ def test_recomendada_sigue_el_ritmo(web_ctx):
     for i, dia in enumerate(("2026-11-10", "2026-11-14", "2026-11-18", "2026-11-22")):   # 4 semanas: 25 km por semana
         corrida(web_ctx, uid, f"r{i}", dia, 25)
     assert cl.get("/api/viaje").json()["recomendada"] == "chichen"   # 100 km en 4 semanas = 25 por semana; 6 semanas serían 150: Chichén (120) es la más cercana
+
+
+# --- V3: pasaporte ------------------------------------------------------------------------------------------------------------
+CLAVES_PAS = {"total", "texto_total", "hojas", "orden"}
+CLAVES_HOJA = {"pais", "nombre", "cuenta", "sellos"}
+CLAVES_SELLO = {"id", "ruta", "nombre", "dibujo", "km", "hecho", "fecha", "grupo", "grupo_nombre", "detalle", "reciente"}
+
+
+def test_pasaporte_vacio_trae_un_hueco_por_ruta_personal_y_lista_blanca(web_ctx):
+    uid, cl = listo(web_ctx)
+    p = cl.get("/api/viaje").json()["pasaporte"]
+    assert set(p) == CLAVES_PAS and p["total"] == 0 and p["texto_total"] == "0 sellos" and p["orden"] == []
+    [hoja] = p["hojas"]
+    assert set(hoja) == CLAVES_HOJA and hoja["pais"] == "yucatan" and hoja["cuenta"] == "0 de 5"
+    assert [x["ruta"] for x in hoja["sellos"]] == ["progreso", "izamal", "chichen", "campeche", "cancun"]
+    assert all(set(x) == CLAVES_SELLO and not x["hecho"] and x["fecha"] == "" and "termina la ruta" in x["detalle"] for x in hoja["sellos"])
+
+
+def test_pasaporte_sello_hecho_con_fecha_y_sello_de_grupo_y_ruta_perdida(web_ctx):
+    uid, cl = listo(web_ctx)
+    elegir(cl, "progreso")
+    corrida(web_ctx, uid, "a", "2026-11-25", 40)
+    with web_ctx.sesiones() as db:   # un sello de grupo inventado, otro de una ruta que ya no existe y uno personal viejo
+        db.add_all([Sello(usuario_id=uid, pais="yucatan", ruta="bacalar", clave="g9", grupo_nombre="Los del domingo", fecha=date(2026, 11, 28)),
+                    Sello(usuario_id=uid, pais="yucatan", ruta="ruta_vieja", clave="g9", grupo_nombre="Los del domingo", fecha=date(2026, 11, 27)),
+                    Sello(usuario_id=uid, pais="yucatan", ruta="fantasma", clave="p", fecha=date(2026, 11, 20))])
+        db.commit()
+    p = cl.get("/api/viaje").json()["pasaporte"]
+    [hoja] = p["hojas"]
+    por = {(x["ruta"], x["grupo"]): x for x in hoja["sellos"]}
+    prog = por[("progreso", False)]
+    assert prog["hecho"] and prog["fecha"] == "25 nov 2026" and prog["detalle"] == "Progreso: 35 km. Lo ganaste el 25 nov 2026." and prog["dibujo"]
+    bac = por[("bacalar", True)]
+    assert bac["grupo_nombre"] == "Los del domingo" and bac["km"] == 390 and "con Los del domingo" in bac["detalle"] and bac["dibujo"]
+    viejo = por[("ruta_vieja", True)]
+    assert viejo["hecho"] and viejo["dibujo"] == "" and viejo["nombre"] == "ruta_vieja" and viejo["km"] == 0
+    assert por[("fantasma", False)]["hecho"]
+    assert p["total"] == 4 and hoja["cuenta"] == f"4 de {len(hoja['sellos'])}" and p["texto_total"] == "4 sellos"
+    assert p["orden"][-1] == "yucatan/bacalar/g9" and len(p["orden"]) == 4
+    assert por[("fantasma", False)]["reciente"] is False and por[("bacalar", True)]["reciente"] is True   # hoy es 29 nov: ayer cuenta
+
+
+def test_pasaporte_en_ingles_y_otra_persona_no_ve_mis_sellos(web_ctx):
+    uid, cl = listo(web_ctx)
+    elegir(cl, "progreso")
+    corrida(web_ctx, uid, "a", "2026-11-25", 40)
+    cl.cookies.set("idioma", "en")
+    x = cl.get("/api/viaje").json()["pasaporte"]
+    assert x["texto_total"] == "1 stamp" and x["hojas"][0]["sellos"][0]["fecha"] == "Nov 25, 2026"
+    assert x["hojas"][0]["sellos"][0]["detalle"] == "Progreso: 35 km. You earned it on Nov 25, 2026."
+    _, otro = listo(web_ctx, "b@x.com")
+    assert otro.get("/api/viaje").json()["pasaporte"]["total"] == 0
