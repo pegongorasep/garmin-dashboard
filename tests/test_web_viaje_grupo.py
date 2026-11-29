@@ -454,3 +454,25 @@ def test_quien_llega_con_el_viaje_sin_ruta_sale_en_cero_al_empezar_la_siguiente(
     m.dia(25)
     r = m.elegir("izamal").json()
     assert por_nombre(r)["Nico P"]["km"] == 0.0 and len(r["personas"]) == 4
+
+
+# --- V5b: el resumen en /api/grupos/<id> ---------------------------------------------------------------------------------------
+
+def test_resumen_en_la_pagina_del_grupo(m, web_ctx):
+    def viaje(quien):
+        r = m.cl[quien].get(f"/api/grupos/{m.gid}")
+        assert r.status_code == 200
+        return r.json()["viaje"]
+    assert viaje("Ana") == {"estado": "sin_empezar", "ruta": None}   # solo el admin ve la invitación
+    assert viaje("Beto") is None
+    m.elegir("progreso")
+    for q in ("Ana", "Beto"):
+        v = viaje(q)
+        assert set(v) == {"estado", "ruta"} and v["estado"] == "en_camino" and v["ruta"] == "Progreso"
+    llegar(m)
+    m.ver()   # la llegada se detecta al abrir el viaje, no en la página del grupo
+    assert viaje("Beto") == {"estado": "llego", "ruta": "Progreso"}   # el nombre sale del último tramo
+    with web_ctx.sesiones() as db:
+        m.nuevo(db, "Fuera", unir=False)
+        db.commit()
+    assert m.cl["Fuera"].get(f"/api/grupos/{m.gid}").status_code == 404

@@ -36,6 +36,17 @@ function grupoDialogo(titulo, cuerpo) {
   return d;
 }
 
+/** El renglón de «Viaje del grupo» (el servidor manda `g.viaje` {estado, ruta}; sin él, o sin viaje para quien no administra, no hay tarjeta). */
+function tarjetaViajeGrupo(g) {
+  const v = g.viaje;
+  if (!v || !["en_camino", "llego", "sin_empezar"].includes(v.estado)) return null;
+  const texto = v.estado === "sin_empezar" ? T("sitio.viaje.g_tarjeta_empezar")
+    : !v.ruta ? T("sitio.viaje.g_tarjeta_sola")
+    : T(v.estado === "llego" ? "sitio.viaje.g_tarjeta_llego" : "sitio.viaje.g_tarjeta_camino", { ruta: v.ruta });
+  return h("a", { class: "card viaje-hoy ancha", href: `#juntos/${g.grupo.id}/viaje`, "aria-label": `${T("sitio.viaje.g_abrir")}: ${texto}` },
+    DS.ico("globo"), h("span", { class: "vh-n vh-llego" }, texto));
+}
+
 function pintarGrupo(g) {
   const raiz = $("vista-grupo"), porId = Object.fromEntries(g.miembros.map((m) => [m.usuario_id, m]));
   const catEmoji = (c) => (g.emoji_cat || {})[c] || (g.emoji_cat || {}).otra || "🤸";
@@ -86,11 +97,49 @@ function pintarGrupo(g) {
     h("div", { class: "grupo-cab ancha" }, h("h2", {}, g.grupo.nombre), h("a", { href: g.admin_url }, T("sitio.gr.administrar"))),
     h("div", { class: "ancha" }, DS.boton(T("sitio.gr.todos"), { variante: "texto", chico: true, onclick: () => { location.hash = "#juntos"; } })),
     h("p", { class: "grupo-total ancha" }, T("sitio.gr.juntos", { km: fmt(g.total.km, 1), tiempo: grupoTiempo(g.total.minutos) })),
+    tarjetaViajeGrupo(g),
     nov.length ? DS.tarjeta({ titulo: T("sitio.gr.novedades"), clase: "ancha" }, h("ul", { class: "novedades" }, nov.map((n) => {
       const m = porId[n.usuario_id];
       return h("li", { class: "nov-fila" }, h("span", {}, `${NOV_EMOJI[n.tipo] || "•"} ${grupoTextoNovedad(n, m.nombre)}`));
     }))) : null,
     ...g.miembros.map(tarjeta)].filter(Boolean));
+}
+
+/** #juntos/<id>/viaje: Tu viaje del grupo. Todo lo arma el servidor; aquí se pide viaje.js (el mismo `cargarViaje` de Progreso) y se pinta. */
+async function cargarViajeGrupo(id) {
+  const turno = ++grupoTurno, raiz = $("vista-grupo");
+  if (!(nGrupos() > 0)) { pintarSinGrupos(); return; }
+  const nombreConocido = () => {
+    const g = grupoCache.grupos[id], l = (grupoCache.lista || []).find((x) => String(x.id) === String(id));
+    return g ? g.grupo.nombre : l ? l.nombre : null;
+  };
+  const csrf = ($("app") && $("app").dataset.csrf) || "";
+  const pintar = async (mensaje) => {
+    raiz.replaceChildren(DS.cargando(T("sitio.viaje.cargando"), { pagina: true }));
+    try {
+      await cargarViaje();
+      const pedidos = [grupoGet(`/api/grupos/${encodeURIComponent(id)}/viaje`)];
+      if (!nombreConocido()) pedidos.push(grupoBajar(id));
+      const [d] = await Promise.all(pedidos);
+      if (turno !== grupoTurno) return;
+      const nombre = nombreConocido() || T("sitio.tab.grupo");
+      const caja = h("div", { class: "ancha", id: "grupo-viaje" });
+      raiz.replaceChildren(
+        h("div", { class: "grupo-cab ancha" }, h("h2", {}, T("sitio.viaje.g_titulo", { grupo: nombre }))),
+        h("div", { class: "ancha" }, DS.boton(`← ${nombre}`, { variante: "texto", chico: true, onclick: () => { location.hash = `#juntos/${id}`; } })),
+        caja);
+      VIAJE.pintarGrupo(caja, d, { csrf, url: `/api/grupos/${encodeURIComponent(id)}/viaje/elegir`, mensaje,
+        alElegir: () => { delete grupoCache.grupos[id]; },   // la tarjeta de la página del grupo se vuelve a pedir
+        recargar: (m) => { setTimeout(() => { if (turno === grupoTurno) pintar(m); }, 1200); } });
+    } catch (e) {
+      if (turno !== grupoTurno) return;
+      const fuera = e && /: 404$/.test(e.message || "");
+      raiz.replaceChildren(DS.errorCarga(fuera
+        ? { titulo: T("sitio.viaje.g_fuera_t"), texto: T("sitio.viaje.g_fuera_x"), onReintentar: () => { location.hash = "#juntos"; } }
+        : { titulo: T("sitio.viaje.g_error_t"), texto: T("sitio.viaje.error_x"), onReintentar: () => pintar() }));
+    }
+  };
+  pintar();
 }
 
 // ---- Feed de actividades de Juntos: lo que entrenan las personas con las que compartes un grupo (el servidor decide quién aparece) ----

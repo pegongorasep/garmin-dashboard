@@ -129,7 +129,8 @@ def api_lista(usuario=Depends(actual), db: Session = Depends(get_db)):
 def api_grupo(gid: int, usuario=Depends(actual), db: Session = Depends(get_db)):
     if usuario is None:
         return JSONResponse({"error": "Entra primero."}, status_code=401)
-    if propio(None, usuario, db, gid) is None:
+    p = propio(None, usuario, db, gid)
+    if p is None:
         return JSONResponse({"error": "No encontrado."}, status_code=404)
     miembros = miembros_de(db, gid)
     res = grupos_resumen.resumen(db, miembros)
@@ -141,7 +142,8 @@ def api_grupo(gid: int, usuario=Depends(actual), db: Session = Depends(get_db)):
                           "tarjeta": res["tarjetas"][u.id]}
                          for m, u in miembros],
             "total": res["total"], "insignias": res["insignias"], "novedades": res["novedades"],
-            "emoji_cat": grupos_resumen.EMOJI_CATEGORIA, "admin_url": f"/grupos/{gid}"}
+            "emoji_cat": grupos_resumen.EMOJI_CATEGORIA, "admin_url": f"/grupos/{gid}",
+            "viaje": _viaje().resumen(db, gid, p[1].rol == "admin")}
 
 
 @router.get("/grupos/nuevo")

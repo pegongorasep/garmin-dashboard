@@ -267,6 +267,20 @@ def _personas(d: _Datos, tramos: list[ViajeTramo], ruta_km: float, yo: int, tota
     return personas, {"km": kms[-1], "pct": pcts[-1]}
 
 
+def resumen(db: Session, grupo_id: int, admin: bool) -> dict | None:
+    """Lo mínimo para la tarjeta de la página del grupo: {estado, ruta: nombre|None}. Una consulta (dos al llegar, para el nombre).
+    Sin viaje solo el admin lo ve (para empezarlo); a los demás sale None y no hay tarjeta. No cuenta km ni revisa la llegada."""
+    viaje = viaje_de(db, grupo_id)
+    if viaje is None:
+        return {"estado": "sin_empezar", "ruta": None} if admin else None
+    if viaje.ruta:
+        r = ruta_de(viaje.pais, viaje.ruta)
+        return {"estado": "en_camino", "ruta": r["nombre"] if r else None}
+    ultima = db.scalar(select(ViajeTramo.ruta).where(ViajeTramo.viaje_id == viaje.id).order_by(ViajeTramo.id.desc()).limit(1))
+    r = ruta_de(viaje.pais, ultima)
+    return {"estado": "llego", "ruta": r["nombre"] if r else None}
+
+
 def armar(db: Session, request: Request, usuario, grupo: Grupo, admin: bool) -> dict:
     """El estado del viaje del grupo, para quien lo mira (revisa la llegada primero). Es lo único que sale por la API."""
     hoy = hoy_de(request, db, usuario)
