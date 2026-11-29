@@ -1,12 +1,14 @@
 """F3: ajustes, historial y deshacer, avisos, InBody."""
 import copy
 import json
+import re
 from dataclasses import replace
 
 import pytest
 
 from dashboard import validar
 from web import cambios
+from web.plan_web import fecha_larga
 from web.modelos import Ajustes, Cambio, Coach, InBody, Usuario
 from ayudas import CONFIG, crudo, csrf_de, form_ajustes, guardar, listo, plan_de, tok
 
@@ -283,13 +285,43 @@ def test_descargar_plan_para_el_reloj(web_ctx):
     uid_o, cl_o = listo(web_ctx, "otro@x.com")
     r = cl_a.get("/plan/reloj.json")
     assert r.status_code == 200 and "attachment" in r.headers["content-disposition"]
-    assert r.json()["weeks"] and "Descargar plan para el reloj" in cl_a.get("/plan/acciones").text
+    assert r.json()["weeks"]
     assert cl_o.get(f"/a/{uid_a}/plan/reloj.json").status_code == 404
     with web_ctx.sesiones() as db:
         db.add(Coach(atleta_id=uid_a, coach_id=uid_c))
         db.commit()
     assert cl_c.get(f"/a/{uid_a}/plan/reloj.json").json() == r.json()
     assert web_ctx.cliente().get("/plan/reloj.json", follow_redirects=False).status_code == 303
+    # el botón y las instrucciones de reloj.py: solo si quien MIRA es admin
+    ve = lambda cl, url: [x in cl.get(url).text for x in ("Descargar plan para el reloj", "reloj.py")]   # noqa: E731
+    assert ve(cl_a, "/plan/acciones") == [False, False] and ve(cl_c, f"/a/{uid_a}/plan/acciones") == [False, False]
+    with web_ctx.sesiones() as db:
+        db.get(Usuario, uid_c).es_admin = True
+        db.commit()
+    assert ve(cl_c, f"/a/{uid_a}/plan/acciones") == [True, True] and ve(cl_a, "/plan/acciones") == [False, False]
+    with web_ctx.sesiones() as db:
+        db.get(Usuario, uid_c).es_admin, db.get(Usuario, uid_a).es_admin = False, True
+        db.commit()
+    assert ve(cl_a, "/plan/acciones") == [True, True] and ve(cl_c, f"/a/{uid_a}/plan/acciones") == [False, False]
+
+
+def test_plan_fechas_legibles_iconos_y_editar(web_ctx):
+    uid, cl = listo(web_ctx)
+    with web_ctx.sesiones() as db:
+        aj = db.get(Ajustes, uid)
+        c = copy.deepcopy(aj.config)
+        c["corrida"]["eventos"] = [{"id": "v1", "tipo": "viaje", "desde": "2030-12-27", "hasta": "2030-12-29", "modo": "igual"}]
+        c["corrida"]["metas"] = [{"id": "m1", "tipo": "carrera", "fecha": "2031-01-10", "nombre": "10K", "de_paso": True}]
+        aj.config = c
+        db.commit()
+    html = cl.get("/plan/acciones").text
+    assert "vie 27 dic al dom 29 dic" in html and "vie 10 ene" in html and "2030-12-27" not in html and "2031-01-10" not in html
+    assert not re.search(r"Hoy es \d{4}-", html) and re.search(r"Hoy es \w{3} \d{1,2} \w{3}", html)
+    for ico in ("avion", "termometro", "medalla"):
+        assert f'data-ico="{ico}"' in html
+    assert not any(e in html for e in ("✈", "🤒", "🏁")) and 'class="ses-editar"' in html
+    assert "/iconos.js" in html and "dashboard" not in html.split("<main", 1)[1].split("</main>")[0]
+    assert fecha_larga("2030-12-27", "en") == "Fri 27 Dec"
 
 
 def test_ajustes_ya_no_edita_fc_max_ni_edad(web_ctx):

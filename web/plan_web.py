@@ -10,9 +10,11 @@ from dashboard.construir import comun as c_comun
 from dashboard.metricas import semana as mt_semana
 from plan import pasos
 from dashboard.ajustes import ConfigError, normalizar_config
+from dashboard import i18n
 from .errores import ErrorT, texto
 
 from . import ajustes_web as aw
+from .admin import es_admin
 from .deps import actual, doble, formulario, get_db, render
 from . import calculo, cambios, plan_vivo
 from .modelos import Usuario
@@ -29,6 +31,13 @@ def _fecha(valor, campo: str) -> str:
 
 
 router = APIRouter()
+
+
+def fecha_larga(iso: str, idioma: str) -> str:
+    """«dom 27 dic» / «Sun 27 Dec»: lo mismo que `fechaLarga` del sitio."""
+    d = date.fromisoformat(iso)
+    dias, meses = (i18n.t(f"motor.{k}", idioma).split(",") for k in ("dias_cortos", "meses_cortos"))
+    return f"{dias[d.weekday()]} {d.day} {meses[d.month - 1]}"
 
 
 def contexto(db, atleta, crudo, hoy, idioma=None):
@@ -50,7 +59,9 @@ def pagina(request, usuario, db, atleta_id, status=200, **extra):
         return RedirectResponse("/bienvenida", 303)
     hoy = aw.hoy_de(request.app.state.reloj, crudo)
     ctx = {**aw.contexto_ajustes(db, atleta, usuario, crudo), **contexto(db, atleta, crudo, hoy, request.state.idioma), **extra}
-    return render(request, "plan.html", status=status, ok=request.query_params.get("ok"), **ctx)
+    return render(request, "plan.html", status=status, ok=request.query_params.get("ok"),
+                  admin=es_admin(usuario, request.app.state.settings),   # lo del reloj es de quien mira, no del atleta
+                  fecha=lambda iso: fecha_larga(iso, request.state.idioma), **ctx)
 
 def ver_acciones(request: Request, atleta_id: int | None = None, usuario=Depends(actual), db=Depends(get_db)):
     return pagina(request, usuario, db, atleta_id)

@@ -9,7 +9,7 @@
 {% if ok == "1" %}{% call aviso("ok") %}{{ t("plan.ok", liga=pref ~ "/historial")|safe }}{% endcall %}{% endif %}
 {% if ok == "nuevo" %}{% call aviso("ok") %}{{ t("pn.ok_nuevo", liga=pref ~ "/historial")|safe }}{% endcall %}{% endif %}
 {% if error %}{% call aviso("bad", rol="alert") %}{{ error }}{% endcall %}{% endif %}
-<p class="pag-s">{{ t("plan.hoy", hoy=hoy, semana=(t("plan.semana_de", n=n) if n else "")) }}</p>
+<p class="pag-s">{{ t("plan.hoy", hoy=fecha(hoy), semana=(t("plan.semana_de", n=n) if n else "")) }}</p>
 
 {% if atleta.sin_plan %}{% call tarjeta(t("aj.sp_t")) %}
   <p>{{ t("plan.quiero_a") }}</p>
@@ -30,7 +30,7 @@
   {% if not hay %}<p class="pag-s">{{ t("plan.sin_eventos") }}</p>{% endif %}
   {% for e in cfg.eventos %}
     <p><strong>{{ t('plan.ev_' ~ e.tipo) }}</strong>
-      · {{ e.desde }}{% if e.hasta %} {{ t("plan.al") }} {{ e.hasta }}{% else %} · {{ t("plan.sigue") }}{% endif %}
+      · {{ fecha(e.desde) }}{% if e.hasta %} {{ t("plan.al") }} {{ fecha(e.hasta) }}{% else %} · {{ t("plan.sigue") }}{% endif %}
       {% if e.tipo == 'viaje' %}· {{ t('plan.modo_' ~ e.modo) }}{% else %}· {{ t("plan.espera") }}{% endif %}</p>
     <div class="acciones">
       {% if not e.hasta %}<form method="post" action="{{ pref }}/plan/evento/{{ e.id }}/cerrar"><input type="hidden" name="csrf" value="{{ csrf }}">
@@ -42,15 +42,15 @@
     </div>
   {% endfor %}
   {% for x in cfg.metas %}
-    <p><strong>{{ t("plan.carrera_n", nombre=x.nombre) }}</strong> · {{ x.fecha }}{% if x.distancia_km %} · {{ x.distancia_km }} km{% endif %}</p>
+    <p><strong>{{ t("plan.carrera_n", nombre=x.nombre) }}</strong> · {{ fecha(x.fecha) }}{% if x.distancia_km %} · {{ x.distancia_km }} km{% endif %}</p>
     <div class="acciones"><form method="post" action="{{ pref }}/plan/meta/{{ x.id }}/quitar"><input type="hidden" name="csrf" value="{{ csrf }}">
       {{ boton(t("comun.quitar"), "sec", chico=True, tipo="submit") }}</form></div>
   {% endfor %}
   <p class="pag-s">{{ t("plan.reanuda") }}</p>
   <div class="botones-grandes">
-    <button class="boton sec grande" type="button" data-abre="viaje">✈️ {{ t("plan.viaje_t") }}</button>
-    <button class="boton sec grande" type="button" data-abre="enfermo">🤒 {{ t("plan.enfermo_t") }}</button>
-    <button class="boton sec grande" type="button" data-abre="carrera">🏁 {{ t("plan.agregar_carrera") }}</button>
+    <button class="boton sec grande" type="button" data-abre="viaje"><span class="ico" data-ico="avion"></span>{{ t("plan.viaje_t") }}</button>
+    <button class="boton sec grande" type="button" data-abre="enfermo"><span class="ico" data-ico="termometro"></span>{{ t("plan.enfermo_t") }}</button>
+    <button class="boton sec grande" type="button" data-abre="carrera"><span class="ico" data-ico="medalla"></span>{{ t("plan.agregar_carrera") }}</button>
   </div>
 {% endcall %}
 
@@ -112,14 +112,16 @@
 {% endcall %}
 
 {% call tarjeta(t("plan.sesiones")) %}
+  {% if admin %}
   <div class="acciones">{{ boton(t("plan.descargar"), "sec", href=pref ~ "/plan/reloj.json") }}</div>
   <p class="pag-s">{{ t("plan.reloj_nota")|safe }}</p>
+  {% endif %}
   <p class="pag-s">{{ t("plan.edita") }}</p>
   <div class="filas">
   {% for w in plan.weeks %}
   <details class="fila-ses{{ ' hoy' if w.n == n }}" {{ 'open' if w.n == n }}><summary><span class="fs-n">{{ t("plan.sem_resumen", n=w.n, foco=w.focus) }}</span></summary>
     <div class="fs-cuerpo">{% for s in w.sessions %}
-      <p>{{ s.name }} · {{ s.minutes }}'{% if s.tipo in editables %} · <a href="{{ pref }}/plan/sesion/{{ w.n }}/{{ s.id }}">{{ t("comun.editar") }}</a>{% endif %}</p>
+      <p class="ses-linea"><span>{{ s.name }} · {{ s.minutes }}'</span>{% if s.tipo in editables %}<a class="ses-editar" href="{{ pref }}/plan/sesion/{{ w.n }}/{{ s.id }}">{{ t("comun.editar") }}</a>{% endif %}</p>
     {% endfor %}</div></details>
   {% endfor %}
   </div>
@@ -137,4 +139,6 @@
 </form>
 {% endif %}
 {% endblock %}
-{% block scripts %}<script src="{{ '/estaticos/dialogos.js'|est }}"></script>{% endblock %}
+{% block scripts %}<script src="{{ '/base.js'|est }}"></script>
+<script src="{{ '/iconos.js'|est }}"></script>
+<script src="{{ '/estaticos/dialogos.js'|est }}"></script>{% endblock %}

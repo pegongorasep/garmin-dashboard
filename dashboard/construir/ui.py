@@ -61,7 +61,7 @@ def build_ui(config: dict, plan: dict, cats: list | None = None) -> dict:
             "incluye": tt("motor.ui.incluye", lista=lista_es([c["nombre"] for c in cats] + [tt("motor.ui.corridas")])),
             "fcmax_vacia": (tt("motor.ui.fcmax_vacia_n", nombre=nombre) if nombre else tt("motor.ui.fcmax_vacia"))
             if config["fc_max_correa_desde"] else
-            tt("motor.ui.fcmax_sin_fecha", donde=tt("motor.ui.donde_web")),
+            tt("motor.ui.fcmax_sin_fecha"),
         },
     }
 

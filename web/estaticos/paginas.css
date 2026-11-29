@@ -32,6 +32,10 @@ form.pila { display: grid; gap: var(--space-12); }
 .card.nuevo { box-shadow: var(--shadow-card), inset 4px 0 0 var(--accent); }
 .card.deshecho { opacity: .65; }
 .caja details > .fs-cuerpo p { margin: 0; }
+/* Sesiones de «Ajustar mi plan»: «Editar» con al menos 44 px de toque */
+.ses-linea { display: flex; align-items: center; justify-content: space-between; gap: var(--space-12); min-height: 44px; }
+.ses-linea > span { min-width: 0; overflow-wrap: anywhere; }
+.caja a.ses-editar { display: inline-flex; flex: none; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; padding-inline: var(--space-8); }
 
 /* Editor de sesión en pantalla angosta: cada paso es una tarjeta con los campos en rejilla (sin scroll lateral) */
 @media (max-width: 640px) {

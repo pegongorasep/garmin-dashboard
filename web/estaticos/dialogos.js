@@ -2,6 +2,8 @@
    Se abre solo si la URL trae #id o si el dialog tiene data-abierto (p. ej. tras un error de validación). */
 (function () {
   document.documentElement.classList.add("js");
+  // <span class="ico" data-ico="nombre">: el ícono del sistema (las páginas que lo usan cargan antes base.js e iconos.js)
+  if (typeof icono === "function") document.querySelectorAll("[data-ico]").forEach((n) => n.replaceChildren(icono(n.dataset.ico, 20)));
   const dialogos = () => Array.from(document.querySelectorAll("dialog.dialogo"));
   function abrir(d, vuelta) {
     if (!d || d.open) return;

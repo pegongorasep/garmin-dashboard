@@ -229,7 +229,7 @@ function listaEventos(eventos) {
   if (!(eventos || []).length) return [];
   return [h("h3", { class: "titular" }, T("sitio.ev.titulo")),
     ...eventos.map((e) => h("p", { class: "nota" },
-      `${nombreEvento(e.tipo)}${e.nombre ? ` «${e.nombre}»` : ""} · ${e.desde}${e.hasta && e.hasta !== e.desde ? T("sitio.ev.al", { h: e.hasta }) : e.hasta ? "" : T("sitio.ev.sigue")}${e.distancia_km ? ` · ${e.distancia_km} km` : ""}`))];
+      `${nombreEvento(e.tipo)}${e.nombre ? ` «${e.nombre}»` : ""} · ${fechaLarga(e.desde)}${e.hasta && e.hasta !== e.desde ? T("sitio.ev.al", { h: fechaLarga(e.hasta) }) : e.hasta ? "" : T("sitio.ev.sigue")}${e.distancia_km ? ` · ${e.distancia_km} km` : ""}`))];
 }
 
 /** Contexto del periodo elegido: corridas al aire libre dentro del periodo y el dominio del eje x. */
