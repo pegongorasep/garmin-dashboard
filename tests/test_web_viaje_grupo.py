@@ -180,7 +180,7 @@ def test_llegada_con_tres_recorta_la_que_cruza_y_da_sellos(m):
         db.commit()
     llegar(m)
     r = m.ver().json()
-    assert r["estado"] == "llego" and r["km"] == 35 and r["pct"] == 100 and r["textos"]["llego_t"] == "¡Llegaron a Progreso!"
+    assert r["estado"] == "llego" and r["km"] == 35 and r["pct"] == 100 and r["textos"]["llego_t"] == "¡Llegaron! Progreso"
     assert {p["nombre"]: p["km"] for p in r["personas"]} == {"Ana P": 10.0, "Beto P": 20.0, "Carla P": 5.0, "Dora P": 0.0}
     assert sum(p["km"] for p in r["personas"]) == 35
     ids = m.ids

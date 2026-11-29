@@ -393,7 +393,6 @@ const VIAJE = (() => {
   function pintarGrupo(raiz, d, ops = {}) {
     const url = ops.url || "";
     const vacio = d.estado === "sin_empezar", llego = d.estado === "llego", puede = !!d.puede_elegir;
-    const est = ops.estado || (ops.estado = {});
     let sel = vacio ? ((d.rutas.find((x) => x.recomendada) || d.rutas[0] || {}).id || null) : null, todo = false, enviando = false;
     const aviso = h("p", { class: "v-aviso", role: "alert" }, ops.mensaje || "");
     const rutaVista = () => (vacio ? d.rutas.find((x) => x.id === sel) : d.ruta);
