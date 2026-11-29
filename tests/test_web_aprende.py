@@ -1,8 +1,15 @@
 """«Aprende»: artículos de teoría en aprende/es/*.yaml (carga, índice, página, 404, login, slug seguro)."""
 import pytest
 
-from web import aprende
-from ayudas import crear_usuario, entrar
+from datetime import date
+
+import sqlalchemy as sa
+from alembic import command
+from alembic.config import Config
+
+from web import aprende, cuenta
+from web.modelos import Lectura, Usuario, ahora
+from ayudas import crear_usuario, csrf_de, entrar, uid_de
 
 SLUGS = ["zonas", "zona-2", "long-run", "volumen", "semana", "calidad", "trote-caminata", "fuerza",
          "recuperacion", "dolor", "carrera"]
@@ -13,8 +20,22 @@ def sesion(ctx, correo="a@x.com"):
     return entrar(ctx, ctx.cliente(), correo)
 
 
-def test_estan_los_once_articulos_en_orden():
-    assert aprende.slugs() == SLUGS
+def test_estan_los_once_articulos_y_cada_uno_tiene_tema():
+    assert sorted(aprende.slugs()) == sorted(SLUGS)
+    assert sorted(aprende.slugs_todos()) == sorted(SLUGS)   # ninguno queda sin tema
+    assert [t["id"] for t in aprende.temas()][0] == "empieza"
+
+
+def test_una_lectura_que_falta_en_un_tema_no_rompe(monkeypatch):
+    monkeypatch.setattr(aprende.yaml, "safe_load", lambda txt: {"temas": [{"id": "x", "titulo": "X", "lecturas": ["no-existe", "zonas"]},
+                                                                            {"id": "y", "titulo": "Y", "lecturas": ["tampoco"]}]})
+    aprende.temas.cache_clear()
+    try:
+        t = aprende.temas()
+        assert [x["id"] for x in t] == ["x"] and [a["slug"] for a in t[0]["lecturas"]] == ["zonas"]
+    finally:
+        monkeypatch.undo()
+        aprende.temas.cache_clear()
 
 
 @pytest.mark.parametrize("slug", SLUGS)
@@ -23,7 +44,10 @@ def test_cada_articulo_carga_con_sus_campos(slug):
     assert a and a["titulo"] and a["resumen"] and a["minutos"] >= 1
     assert a["secciones"] and all(s["titulo"] and (s["parrafos"] or s["lista"]) for s in a["secciones"])
     palabras = sum(len(p.split()) for s in a["secciones"] for p in s["parrafos"] + s["lista"])
-    assert 300 <= palabras <= 700, palabras
+    if a["publicado"]:   # el formato nuevo: 300 a 400 palabras
+        assert 300 <= palabras <= 400, palabras
+    else:
+        assert 300 <= palabras <= 700, palabras
 
 
 def test_el_indice_los_lista_todos(web_ctx):
@@ -68,3 +92,102 @@ def test_en_ingles_muestra_el_articulo_en_espanol_con_aviso(web_ctx):
     assert aprende.articulo("zonas")["titulo"] in r.text
     assert "only available in Spanish for now" in r.text
     assert "only available in Spanish for now" in cl.get("/aprende").text
+
+
+def test_el_indice_trae_temas_plegables_y_solo_el_primero_abierto(web_ctx):
+    t = sesion(web_ctx).get("/aprende").text
+    assert t.count("<details") == len(aprende.temas())
+    assert t.count("<details class=\"aprende-tema\" open") == 1
+    assert t.index("Empieza aquí") < t.index("Tus zonas")
+    assert "0 de 11 leídas" in t
+
+
+def post_leida(cl, slug, valor, ir="/aprende"):
+    return cl.post(f"/aprende/{slug}/leida", data={"csrf": csrf_de(cl.get(f"/aprende/{slug}").text), "valor": valor})
+
+
+def test_marcar_leida_es_idempotente_y_se_deshace(web_ctx):
+    cl = sesion(web_ctx)
+    for _ in range(2):
+        assert post_leida(cl, "zonas", "si").status_code == 303
+    uid = uid_de(web_ctx, "a@x.com")
+    with web_ctx.sesiones() as db:
+        assert db.scalars(sa.select(Lectura).where(Lectura.usuario_id == uid)).all()[0].leida is True
+        assert db.scalar(sa.select(sa.func.count()).select_from(Lectura)) == 1
+    assert "Leída · Quitar marca" in cl.get("/aprende/zonas").text
+    assert "1 de 11 leídas" in cl.get("/aprende").text
+    post_leida(cl, "zonas", "no"); post_leida(cl, "zonas", "no")
+    assert "Ya lo leí" in cl.get("/aprende/zonas").text
+    assert "0 de 11 leídas" in cl.get("/aprende").text
+
+
+def test_marcar_leida_valida_slug_valor_y_csrf(web_ctx):
+    cl = sesion(web_ctx)
+    tok = csrf_de(cl.get("/aprende/zonas").text)
+    assert cl.post("/aprende/zonas/leida", data={"valor": "si"}).status_code == 403
+    assert cl.post("/aprende/no-existe/leida", data={"csrf": tok, "valor": "si"}).status_code == 404
+    assert cl.post("/aprende/zonas/leida", data={"csrf": tok, "valor": "quizas"}).status_code == 400
+    assert web_ctx.cliente().post("/aprende/zonas/leida", data={"valor": "si"}).status_code == 403
+
+
+def test_la_lectura_es_de_cada_quien(web_ctx):
+    a = sesion(web_ctx, "a@x.com")
+    b = sesion(web_ctx, "b@x.com")
+    post_leida(a, "zonas", "si")
+    assert "Ya lo leí" in b.get("/aprende/zonas").text
+    assert "0 de 11 leídas" in b.get("/aprende").text
+
+
+def test_el_indice_abre_el_tema_de_la_ultima_lectura_con_pendientes(web_ctx):
+    cl = sesion(web_ctx)
+    post_leida(cl, "volumen", "si")
+    t = cl.get("/aprende").text
+    assert t.count(" open>") + t.count(" open ") >= 1
+    i = t.index("Cómo se arma tu plan")
+    assert "open" in t[t.rfind("<details", 0, i):i]
+
+
+def test_siguiente_lectura_y_etiquetas(web_ctx):
+    cl = sesion(web_ctx)
+    primero = aprende.slugs()[0]
+    t = cl.get(f"/aprende/{primero}").text
+    assert "Siguiente lectura" in t and f'href="/aprende/{aprende.slugs()[1]}"' in t
+    u = Usuario(correo="z@x.com", creado=ahora())
+    a = {"importante": True, "publicado": date.today(), "actualizado": None}
+    assert aprende.etiquetas(a, None, u) == ["importante", "nueva"]
+    ya = Lectura(usuario_id=1, articulo="x", leida=True, fecha=ahora())
+    assert aprende.etiquetas({**a, "actualizado": date(2099, 1, 1)}, ya, u) == ["importante", "leida", "actualizada"]
+    # una lectura publicada antes de crearse la cuenta, o hace más de 30 días, no es «nueva»
+    assert aprende.etiquetas({**a, "publicado": date(2020, 1, 1)}, None, u) == ["importante"]
+
+
+def test_el_slug_viejo_redirige_301(web_ctx, monkeypatch):
+    monkeypatch.setattr(aprende, "reemplazos", lambda idioma="es": {"viejo": "zonas"})
+    r = sesion(web_ctx).get("/aprende/viejo")
+    assert r.status_code == 301 and r.headers["location"] == "/aprende/zonas"
+
+
+def test_las_lecturas_van_en_la_descarga_y_se_borran_con_la_cuenta(web_ctx):
+    cl = sesion(web_ctx)
+    post_leida(cl, "zonas", "si")
+    uid = uid_de(web_ctx, "a@x.com")
+    with web_ctx.sesiones() as db:
+        u = db.get(Usuario, uid)
+        assert cuenta.datos_de(db, u)["lecturas.json"][0]["articulo"] == "zonas"
+        cuenta.borrar_cuenta(db, u)
+        assert db.scalar(sa.select(sa.func.count()).select_from(Lectura)) == 0
+
+
+def test_migracion_0027_crea_y_quita_lecturas(tmp_path):
+    raiz = aprende.ROOT
+    eng = sa.create_engine(f"sqlite:///{tmp_path / 'm.db'}")
+    cfg = Config(str(raiz / "web" / "alembic.ini"))
+    cfg.set_main_option("script_location", str(raiz / "web" / "alembic"))
+    with eng.begin() as con:
+        cfg.attributes["connection"] = con
+        command.upgrade(cfg, "0026")
+        assert "lecturas" not in sa.inspect(con).get_table_names()
+        command.upgrade(cfg, "0027")
+        assert {c["name"] for c in sa.inspect(con).get_columns("lecturas")} == {"usuario_id", "articulo", "leida", "fecha"}
+        command.downgrade(cfg, "0026")
+        assert "lecturas" not in sa.inspect(con).get_table_names()

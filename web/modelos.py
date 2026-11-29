@@ -364,3 +364,12 @@ class NotificacionEnviada(Base):
     usuario_id: Mapped[int] = mapped_column(sa.ForeignKey("usuarios.id"), index=True)
     clave: Mapped[str] = mapped_column(sa.String(120))
     fecha: Mapped[datetime] = mapped_column(default=ahora)
+
+
+class Lectura(Base):
+    """Aprende: lo que cada persona marcó como leído (privado; una fila por persona y artículo). `fecha` = cuándo se marcó."""
+    __tablename__ = "lecturas"
+    usuario_id: Mapped[int] = mapped_column(sa.ForeignKey("usuarios.id"), primary_key=True)
+    articulo: Mapped[str] = mapped_column(sa.String(60), primary_key=True)
+    leida: Mapped[bool] = mapped_column(default=True)
+    fecha: Mapped[datetime] = mapped_column(default=ahora)

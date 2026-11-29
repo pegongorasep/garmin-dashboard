@@ -118,7 +118,7 @@ Coach y MCP
 - `mcp_servidor.py`: servidor MCP en `/mcp` con las herramientas del coach. Rutas.
 
 Páginas varias
-- `aprende.py`: «Aprende», artículos de `aprende/es/<slug>.yaml`. Rutas.
+- `aprende.py`: «Aprende»: lecturas `aprende/es/<slug>.yaml` (solo `titulo`/`resumen` obligatorios; `puntos`, `en_tu_plan`, `mito`, `dibujo` de `aprende/dibujos/`, `interactivo`, `importante`, `publicado`, `actualizado`, `reemplaza`) ordenadas en temas por `aprende/temas.yaml`; «Ya lo leí» (`POST /aprende/<slug>/leida`, tabla `lecturas`, privada). Rutas.
 - `plantillas/`: Jinja2 (una por página; las `_x.html` son parciales; `base.html`, `componentes.html`, `_nav.html` compartidas). `_nav.html` pone «← Inicio» y, si la plantilla hace `{% set seccion = "…" %}` antes del include, la barra de secciones de Ajustes. El ☰ del sitio sale de `calculo.menu_de` (y `menu_admin`, solo admin).
 - `estaticos/`: `dialogos.js`, `instalar.js`, `paginas.css` de las páginas con Jinja (se sirven en `/estaticos`).
 - `alembic/`, `alembic.ini`: migraciones. `requirements.txt`: dependencias de la web.
@@ -174,7 +174,7 @@ Páginas varias
 
 **Migración Alembic**
 1. Edita la tabla en `web/modelos.py` (fechas en UTC naive; JSON con `sa.JSON`).
-2. Crea `web/alembic/versions/00NN_nombre.py` con la siguiente numeración (hoy la última es `0026`); `revision = "00NN"`, `down_revision = "00NN-1"`, con `upgrade()` y `downgrade()`.
+2. Crea `web/alembic/versions/00NN_nombre.py` con la siguiente numeración (hoy la última es `0027`); `revision = "00NN"`, `down_revision = "00NN-1"`, con `upgrade()` y `downgrade()`.
 3. Aplícala en local: `.venv/bin/alembic -c web/alembic.ini upgrade head`. En producción corre sola al arrancar (el `CMD` del Dockerfile; máximo 1 instancia).
 4. Columnas nuevas con `nullable=True` o valor por defecto. Si la tabla guarda algo de una persona, revisa `web/cuenta.py` (descarga y borrado de cuenta).
 

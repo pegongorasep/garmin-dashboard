@@ -8,7 +8,7 @@ secciones:
       - "El error más común de quien empieza es correr siempre «más o menos fuerte». Las zonas te ayudan a separar los días fáciles de los días duros. Si todos los días son medio duros, ninguno es realmente fácil y ninguno es realmente duro."
   - titulo: "Las cinco zonas"
     parrafos:
-      - "Los porcentajes son de tu frecuencia cardiaca máxima. Es la división que usa Garmin por defecto, y cada fuente la mueve un poquito:"
+      - "Los porcentajes de abajo son solo un ejemplo, sobre la frecuencia máxima. Tus zonas reales salen, en este orden, de las que tengas en Garmin, de las que calcules en Ajustes › Mis zonas (por reserva o con tus propios números) o, si no hay nada más, de una estimación por edad:"
     lista:
       - "Z1, 50 a 60 %: muy suave. Calentar, caminar, recuperarte."
       - "Z2, 60 a 70 %: fácil y conversable. Es la base de casi todo tu plan."

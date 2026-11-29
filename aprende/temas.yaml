@@ -1,0 +1,21 @@
+# Temas de Aprende, en orden. Cada tema lista los slugs de sus lecturas (aprende/es/<slug>.yaml), en orden.
+# Una lectura que falte (o que aún no exista) se salta sin romper nada. Una lectura sin tema no sale en el índice.
+temas:
+  - id: empieza
+    titulo: "Empieza aquí"
+    lecturas: [trote-caminata, dolor]
+  - id: zonas
+    titulo: "Tus zonas"
+    lecturas: [zonas]
+  - id: plan
+    titulo: "Cómo se arma tu plan"
+    lecturas: [zona-2, semana, volumen, long-run]
+  - id: rapido
+    titulo: "Ir más rápido"
+    lecturas: [calidad]
+  - id: cuidarte
+    titulo: "Cuidarte"
+    lecturas: [recuperacion, fuerza]
+  - id: carrera
+    titulo: "Tu carrera"
+    lecturas: [carrera]

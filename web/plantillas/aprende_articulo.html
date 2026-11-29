@@ -4,10 +4,18 @@
 {% block contenido %}
 {% include "_nav.html" %}
 <article class="articulo">
-  <p class="pag-s"><a href="/aprende">{{ t("aprende.volver") }}</a> · {{ t("aprende.minutos", n=a.minutos) }}</p>
+  <p class="pag-s"><a href="/aprende">{{ t("aprende.volver") }}</a> · {{ t("aprende.minutos", n=a.minutos) }}
+    {% for e in etiquetas %}<span class="chip suave">{{ t("aprende.etiqueta_" ~ e) }}</span>{% endfor %}</p>
   <h1 class="pag-t">{{ a.titulo }}</h1>
   {% if en_ingles %}{% call aviso("warn") %}{{ t("aprende.solo_es") }}{% endcall %}{% endif %}
   <p class="articulo-res">{{ a.resumen }}</p>
+  {% if a.dibujo %}<figure class="articulo-dibujo" role="img" aria-label="{{ t('aprende.dibujo') }}">{{ a.dibujo }}</figure>{% endif %}
+  {% if a.puntos %}
+  <section>
+    <h2 class="pag-h">{{ t("aprende.puntos") }}</h2>
+    <ul>{% for p in a.puntos %}<li>{{ p }}</li>{% endfor %}</ul>
+  </section>
+  {% endif %}
   {% for s in a.secciones %}
   <section>
     <h2 class="pag-h">{{ s.titulo }}</h2>
@@ -15,8 +23,29 @@
     {% if s.lista %}<ul>{% for i in s.lista %}<li>{{ i }}</li>{% endfor %}</ul>{% endif %}
   </section>
   {% endfor %}
+  {% if a.en_tu_plan %}
+  <section>
+    <h2 class="pag-h">{{ t("aprende.en_tu_plan") }}</h2>
+    <p>{{ a.en_tu_plan }}</p>
+  </section>
+  {% endif %}
+  {% if a.mito %}
+  <section>
+    <h2 class="pag-h">{{ t("aprende.mito") }}</h2>
+    <p>{{ t("aprende.mito_dice", texto=a.mito.dice) }}</p>
+    <p>{{ t("aprende.mito_es", texto=a.mito.es) }}</p>
+  </section>
+  {% endif %}
   {% if a.fuentes %}<p class="pag-s">{{ t("aprende.fuentes") }}: {{ a.fuentes|join(", ") }}.</p>{% endif %}
   <p class="pag-s"><strong>{{ t("pie.consejo") }}</strong></p>
-  <div class="acciones">{{ boton(t("aprende.volver"), "sec", href="/aprende") }}</div>
+  <form class="acciones" method="post" action="/aprende/{{ a.slug }}/leida">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="valor" value="{{ 'no' if leida else 'si' }}">
+    {{ boton(t("aprende.quitar_leida") if leida else t("aprende.ya_lei"), "sec" if leida else "", tipo="submit") }}
+  </form>
+  <div class="acciones">
+    {% if siguiente %}{{ boton(t("aprende.siguiente") ~ ": " ~ siguiente.titulo, href="/aprende/" ~ siguiente.slug) }}{% endif %}
+    {{ boton(t("aprende.volver"), "sec", href="/aprende") }}
+  </div>
 </article>
 {% endblock %}
