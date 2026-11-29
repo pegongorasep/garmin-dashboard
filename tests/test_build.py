@@ -189,6 +189,8 @@ def test_fc_max_viene_del_reloj(salida):
 
 def test_hoy_motivo_y_semana_nueva(salida):
     assert salida["hoy"]["tarjeta"]["motivo"] is None          # verde
+    pendiente = next((e["id"] for e in salida["plan"]["estado_sesiones"] if e["estado"] == "pendiente"), None)
+    assert salida["hoy"]["tarjeta"]["arriba_id"] == pendiente   # la sesión que Hoy deja arriba
     data, plan = fixture(), build.load(ROOT / "plan" / "plan.example.json")
     data["sleep"] = [{**r, "sleepTimeSeconds": 18000} if r["calendarDate"] == "2026-11-04" else r
                      for r in data["sleep"]]
@@ -779,7 +781,7 @@ AHORA_FIN = datetime(2026, 11, 25, 12, 0, tzinfo=ZoneInfo("America/Merida"))
 def test_plan_terminado_sin_la_prueba_dice_que_falta():
     plan, cfg = _plan_corto()
     t = build.build(fixture(), plan, cfg, AHORA_FIN)["hoy"]["tarjeta"]
-    assert t["tipo"] == "plan_terminado" and t["prueba"] is None
+    assert t["tipo"] == "plan_terminado" and t["prueba"] is None and t["arriba_id"] is None
 
 
 def test_plan_no_terminado_no_muestra_la_prueba():

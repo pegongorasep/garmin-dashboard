@@ -1,4 +1,4 @@
-"""Animaciones A4: lo que pinta Hoy con ui.primer_inicio (node, DOM mínimo): vistas, barras, saltar y el 5 de 5."""
+"""Lo que pinta Hoy con ui.primer_inicio (node, DOM mínimo): vistas, barras, saltar, el 5 de 5 y la única invitación."""
 import json
 import shutil
 
@@ -17,7 +17,7 @@ def barras(vista, hechos, siguiente=None, lista=()):
 
 
 def correr(js, *, guardado=None, quieto=False, sin_almacen=False, ok=True):
-    """Corre `js` con primerInicio() y sus ayudas; `guardado` = lo que el teléfono recuerda."""
+    """Corre `js` con botonRegistrar(), invitaciones() y sus ayudas; `guardado` = lo que el teléfono recuerda."""
     src = (SITE / "app.js").read_text(encoding="utf-8")
     fuente = src[src.index("function barrasVistas("):src.index("function recordatorioCorrida(")]
     stubs = """
@@ -34,13 +34,13 @@ const clases = (n) => todos(n).map((x) => (x.attrs || {}).class || "").filter(Bo
 const botones = (n) => todos(n).filter((x) => ["a", "button"].includes(x.tag));
 const barra = (n) => { const gs = todos(n).filter((x) => x.tag === "g"); return gs.map((g) => g.hijos.map((r) => r.attrs.class || r.attrs.fill)); };
 """ % (json.dumps(guardado or {}), json.dumps(sin_almacen), json.dumps(sin_almacen), json.dumps(quieto), json.dumps(ok))
-    return _node(stubs + fuente + js)
+    return _node(stubs + fuente + 'tarjetaNotificaciones = () => h("div", { class: "notif" }, "notif");\n' + js)
 
 
 def pintar(b, **kw):
     return correr("""
 PI = { registrar: "/actividad/nueva", barras: %s };
-const out = primerInicio(), c = out.length > 1 ? out[0] : null;
+const pasos = tarjetaPrimerosPasos(), out = [pasos, botonRegistrar()].filter(Boolean), c = pasos;
 let visto = null;
 if (c) { c.alVerse(); visto = { ...guardado }; }
 console.log(JSON.stringify({ n: out.length, una: c && c.attrs["data-una-vez"], texto: c && texto(c), clases: c && clases(c), barras: c && barra(c),
@@ -99,7 +99,7 @@ def test_sin_almacenamiento_no_rompe():
 def test_saltar_manda_el_aviso_y_vuelve_a_pedir_los_datos(ok, recargas):
     r = correr("""
 PI = { barras: %s };
-const c = primerInicio()[0], b = botones(c).find((x) => texto(x) === "sitio.pi.saltar");
+const c = tarjetaPrimerosPasos(), b = botones(c).find((x) => texto(x) === "sitio.pi.saltar");
 (async () => { await b.al.click(); console.log(JSON.stringify({ posts, recargas, disabled: b.disabled })); })();
 """ % json.dumps(barras("compacta", ["cuenta", "garmin"], "plan")), ok=ok)
     assert r["posts"] == [["/ocultar", {"csrf": "c", "id": "salta_plan", "huella": "0"}]]
@@ -108,14 +108,15 @@ const c = primerInicio()[0], b = botones(c).find((x) => texto(x) === "sitio.pi.s
 
 def test_coach_ve_la_lista_sin_barras_y_sin_clave_no_hay_nada():
     r = correr("""
+const pintado = () => [tarjetaPrimerosPasos(), botonRegistrar()].filter(Boolean);
 PI = { registrar: "/a/3/actividad/nueva", pasos: [{ id: "plan", url: "/a/3/plan/nuevo" }] };
-const coach = primerInicio();
-PI = { registrar: null, pasos: [] }; const solo = primerInicio().length;
+const coach = pintado();
+PI = { registrar: null, pasos: [] }; const solo = pintado().length;
 PI = undefined;
-console.log(JSON.stringify({ clases: coach.flatMap(clases), texto: coach.map(texto), solo, sin: primerInicio().length }));
+console.log(JSON.stringify({ clases: coach.flatMap(clases), texto: coach.map(texto), solo, sin: pintado().length }));
 """)
     assert not any(c.startswith("pi-tarjeta") or "pi-barras" in c for c in r["clases"]) and "pi-paso" in r["clases"]
-    assert "sitio.pi.pasos_t" in r["texto"][1] and r["solo"] == 0 and r["sin"] == 0
+    assert "sitio.pi.pasos_t" in r["texto"][0] and r["solo"] == 0 and r["sin"] == 0
 
 
 def test_la_barra_se_marca_vista_solo_a_la_vista():
@@ -135,7 +136,7 @@ def test_hoy_sin_plan_esconde_las_tarjetas_vacias(sin_actividad, rec, esperado):
     r = _node("""
 const raiz = new Nodo("section"); raiz.replaceChildren = (...x) => { raiz.hijos = x; };
 const $ = () => raiz; const ui = () => ({ primer_inicio: { sin_actividad: %s } });
-const nada = () => null; const accionRegistrar = () => null; const saludoHoy = nada, recordatorioCorrida = nada, avisoKeyRechazada = nada, cuentaRegresiva = nada, tarjetaNotificaciones = nada, calendarioTocable = () => [], primerInicio = () => [], zonaBar = nada;
+const nada = () => null; const accionRegistrar = () => null; const saludoHoy = nada, recordatorioCorrida = nada, avisoKeyRechazada = nada, cuentaRegresiva = nada, botonRegistrar = nada, calendarioTocable = () => [], invitaciones = () => ({ arriba: null, abajo: null }), zonaBar = nada;
 DS.tarjeta = (o) => o.titulo + (o.accion ? "+" : ""); DS.tiles = nada; DS.estadoVacio = nada;
 %s
 renderHoySinPlan({ semana_libre: { actividades: 0, recuperacion: %s } });
@@ -147,7 +148,7 @@ console.log(JSON.stringify(raiz.hijos));
 def _registrar(pi, tiene_tarjeta=True):
     return correr("""
 PI = %s;
-const out = primerInicio(%s);
+const out = [botonRegistrar(%s)].filter(Boolean);
 console.log(JSON.stringify({ grande: out.filter((x) => (x.attrs || {}).class === "pi-registrar ancha").length, accion: accionRegistrar() }));
 """ % (json.dumps(pi), json.dumps(tiene_tarjeta)))
 
@@ -188,3 +189,89 @@ const a = todos(t).find((x) => x.tag === "a");
 console.log(JSON.stringify({ href: a.attrs.href, aria: a.attrs["aria-label"], texto: a.hijos[0].texto ?? a.hijos[0], sin: todos(s).some((x) => x.tag === "a") }));
 """)
     assert r["href"] == "/r" and r["aria"] == "Registrar" and r["sin"] is False
+
+
+@pytest.mark.parametrize("pi,arriba,abajo", [
+    ({"sin_actividad": False, "barras": barras("compacta", ["cuenta", "garmin"], "plan")}, None, "pasos"),
+    ({"sin_actividad": True, "barras": barras("garmin", ["cuenta"], "garmin")}, "pasos", None),
+    ({"sin_actividad": False, "barras": barras("completa", IDS)}, None, "notif"),   # terminados o saltados y ya despedidos
+    ({"sin_actividad": True, "barras": barras("completa", IDS)}, None, "notif"),    # sin pasos que ofrecer, nada sube
+    ({"pasos": [{"id": "plan", "url": "/a/3/plan/nuevo"}]}, None, "pasos"),         # coach: su lista
+    ({}, None, "notif")])
+def test_hoy_invita_a_una_sola_cosa(pi, arriba, abajo):
+    r = correr("""
+PI = %s;
+const cual = (n) => n && (clases(n).includes("notif") || (n.attrs || {}).class === "notif" ? "notif" : "pasos");
+const i = invitaciones();
+console.log(JSON.stringify({ arriba: cual(i.arriba), abajo: cual(i.abajo) }));
+""" % json.dumps(pi))
+    assert r == {"arriba": arriba, "abajo": abajo}
+
+
+# --- el orden de Hoy y la sesión de arriba ---
+
+def _hoy(js, *, tarjeta=None, estado="actual", sesiones=None, extras=()):
+    """renderHoy y lo de la sesión, con cada pieza de mentiras que devuelve su nombre."""
+    src = (SITE / "app.js").read_text(encoding="utf-8")
+    trozo = lambda a, b: src[src.index(a):src.index(b)]   # noqa: E731
+    fuente = trozo("const sesionPendiente = ", "// --- cómo vas mejorando ---") + trozo("function renderHoy(d)", "function bloqueCarga(")
+    sesiones = [{"id": "a", "estado": "hecha"}, {"id": "b", "estado": "pendiente"}, {"id": "c", "estado": "pendiente"}] if sesiones is None else sesiones
+    d = {"semana_hoy_idx": 1, "semanas_hoy": [{"n": 1, "estado": "pasada", "sesiones": [{"id": "b", "estado": "no_hecha"}]},
+                                              {"n": 2, "estado": estado, "sesiones": sesiones, "extras": list(extras)}],
+         "plan": {"semanas": []}, "hoy": {"semaforo": {}, "tarjeta": {"tipo": "sesion", "sesion_id": "b", "arriba_id": "b"} if tarjeta is None else tarjeta}}
+    return _node("""
+const raiz = new Nodo("section"); raiz.replaceChildren = (...x) => { raiz.hijos = x; };
+const $ = () => raiz; const ui = () => ({}); const semanasHoy = (d) => d.semanas_hoy; const PINTAR = {}; let semIdx = null; const semInicial = 0;
+const pieza = (n) => () => n;
+const saludoHoy = pieza("saludo"), avisoKeyRechazada = pieza("key"), avisoRetomar = pieza("retomar"), botonRegistrar = pieza("registrar"), recordatorioCorrida = pieza(null),
+  cuentaRegresiva = pieza("cuenta"), resumenSemanaPasada = pieza("pasada"), carreraReciente = pieza(1), tarjetaCarreraHoy = pieza("carrera"), pintarSemana = pieza(null),
+  invitaciones = () => ({ arriba: null, abajo: "invita" }), CELEBRA_HOY = { pintar: pieza(null) };
+const tarjetaPlanTerminado = (d) => (d.hoy.tarjeta.tipo === "plan_terminado" ? "terminado" : null);
+const filaHoy = (e) => `hoy:${e.id}`, filaPendiente = (e, s, abierta) => `pend:${e.id}:${!!abierta}`, filaHecha = (e) => `hecha:${e.id}`,
+  filaNoHecha = (e) => `no:${e.id}`, filaExtra = () => "extra";
+DS.tarjeta = (o, ...x) => ({ titulo: o.titulo, accion: o.accion || null, filas: x }); DS.estadoVacio = () => "vacia"; DS.animar = { entrada() {} };
+%s
+const d = %s;
+%s
+""" % (fuente, json.dumps(d), js))
+
+
+ORDEN = """const out = renderHoy(d); console.log(JSON.stringify(raiz.hijos.map((x) => typeof x === "string" ? x : x.titulo || x.attrs.id)));"""
+LISTA = """const c = tarjetaTusCorridas(d, d.semanas_hoy[%d], "mas"); console.log(JSON.stringify({ arriba: tarjetaSigue(d), lista: c }));"""
+
+
+def test_orden_de_hoy():
+    assert _hoy(ORDEN) == ["saludo", "key", "retomar", "sitio.hoy.sigue_t", "registrar", "hoy-semana", "cuenta", "carrera", "pasada", "invita"]
+
+
+def test_la_sesion_de_arriba_no_se_repite_y_las_demas_van_cerradas():
+    r = _hoy(LISTA % 1)
+    assert r["arriba"]["filas"] == ["hoy:b"]
+    assert r["lista"] == {"titulo": "sitio.otras_corridas", "accion": "mas", "filas": ["hecha:a", "pend:c:false"]}
+
+
+def test_ya_corriste_o_algo_intenso_arriba_va_la_siguiente():
+    r = _hoy(LISTA % 1, tarjeta={"tipo": "hecha_hoy", "sesion_id": None, "arriba_id": "b"})
+    assert r["arriba"]["filas"] == ["pend:b:true"]
+
+
+def test_otra_semana_muestra_todas_y_arriba_no_cambia():
+    r = _hoy(LISTA % 0)
+    assert r["arriba"]["filas"] == ["hoy:b"] and r["lista"]["titulo"] == "sitio.tus_corridas" and r["lista"]["filas"] == ["no:b"]
+
+
+@pytest.mark.parametrize("tarjeta", [{"tipo": "completa", "arriba_id": None}, {"tipo": "pausa", "arriba_id": None}])
+def test_semana_completa_o_en_pausa_no_hay_tarjeta_arriba(tarjeta):
+    r = _hoy(LISTA % 1, tarjeta=tarjeta, sesiones=[{"id": "a", "estado": "hecha"}])
+    assert r["arriba"] is None and r["lista"]["titulo"] == "sitio.tus_corridas" and r["lista"]["filas"] == ["hecha:a"]
+    assert _hoy(ORDEN, tarjeta=tarjeta)[3] == "registrar"
+
+
+def test_plan_terminado_ocupa_el_lugar_de_la_sesion():
+    assert _hoy(ORDEN, tarjeta={"tipo": "plan_terminado", "arriba_id": None})[3:5] == ["terminado", "registrar"]
+
+
+def test_sin_mas_corridas_no_hay_lista_y_datos_viejos_sin_la_clave():
+    r = _hoy(LISTA % 1, sesiones=[{"id": "b", "estado": "pendiente"}], tarjeta={"tipo": "sesion", "sesion_id": "b"})
+    assert r["arriba"]["filas"] == ["hoy:b"] and r["lista"] is None
+    assert _hoy(LISTA % 1, tarjeta={"tipo": "hecha_hoy", "sesion_id": None, "proxima_id": "c"})["arriba"]["filas"] == ["pend:c:true"]

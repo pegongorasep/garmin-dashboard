@@ -195,6 +195,15 @@ def today_card(day: date, light: dict, status: list, activities: list, config: d
             "version": version, "sesion_id": sesion["id"], "aviso": aviso, "proxima_id": None}
 
 
+def sesion_arriba(tarjeta: dict, status: list) -> str | None:
+    """Id de la sesión que Hoy deja a la vista arriba: la siguiente pendiente de la semana en el orden del plan, toque lo que
+    toque hoy (también si ya corriste o hiciste algo intenso). None con la semana completa, el plan en pausa, antes de que
+    empiece o ya terminado."""
+    if tarjeta["tipo"] in ("pausa", "plan_terminado"):
+        return None
+    return next((s["id"] for s in status if s["estado"] == "pendiente"), None)
+
+
 def opciones_hoy(version: str | None, sesion: dict | None) -> list[str]:
     """Versiones que se pueden elegir hoy, en orden. Sin versión suave en el plan no hay nada que elegir."""
     if version not in ("normal", "suave", "descanso") or not sesion or not sesion.get("easy") or sesion.get("carrera"):

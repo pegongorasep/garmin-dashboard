@@ -544,11 +544,13 @@ const DS = (() => {
    *  nace en el botón (sin la API, cambia al instante). `entrada()`: la primera vez que se pinta Hoy, anillo y barras se
    *  llenan (clase en <html> que se quita sola); las repintadas posteriores no animan. `unaVez()`: lo que lleva `data-una-vez="<pantalla>"`
    *  se anima (clase `anim`) la primera vez que está a la vista en esta apertura de la app (y entonces se llama su `alVerse()`, si lo trae); al volver a la pestaña o repintar sale quieto.
+   *  Con `data-en-pantalla` espera además a que entre en la pantalla (IntersectionObserver; sin él, igual que los demás).
    *  Con la app en segundo plano nada cuenta como visto. Se llama al cambiar de vista, al volver a la app y al pintar algo que llega tarde. */
   const animar = (() => {
     const sinMov = () => window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
     let hecha = false;
     const yaAnimadas = new Set();
+    const mostrar = (el) => { yaAnimadas.add(el.dataset.unaVez); el.classList.add("anim"); if (el.alVerse) el.alVerse(); };
     return {
       tema(aplicar, boton) {
         if (!document.startViewTransition || sinMov()) return aplicar();
@@ -577,7 +579,18 @@ const DS = (() => {
       unaVez() {
         for (const el of document.querySelectorAll("[data-una-vez]")) {
           if (el.closest("[hidden]")) el.classList.remove("anim");   // al esconderse la pierde: si no, el CSS la repetiría al volver
-          else if (!document.hidden && !yaAnimadas.has(el.dataset.unaVez)) { yaAnimadas.add(el.dataset.unaVez); el.classList.add("anim"); if (el.alVerse) el.alVerse(); }
+          else if (!document.hidden && !yaAnimadas.has(el.dataset.unaVez)) {
+            if (el.dataset.enPantalla !== undefined && window.IntersectionObserver) {   // espera a estar dentro de la pantalla
+              if (el.mirando) el.mirando.disconnect();   // uno nuevo vuelve a avisar si ya está a la vista (p. ej. al volver a la app)
+              el.mirando = new IntersectionObserver((vistas, o) => {
+                if (!vistas.some((v) => v.isIntersecting) || document.hidden || el.closest("[hidden]")) return;
+                o.disconnect();
+                el.mirando = null;
+                if (!yaAnimadas.has(el.dataset.unaVez)) mostrar(el);
+              }, { threshold: 0.6 });
+              el.mirando.observe(el);
+            } else mostrar(el);
+          }
         }
       },
     };

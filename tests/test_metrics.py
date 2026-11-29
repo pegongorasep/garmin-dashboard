@@ -286,6 +286,16 @@ def ses(id_, tipo, estado="pendiente"):
 VERDE = {"color": "verde", "repetir_semana": False}
 
 
+def test_sesion_arriba_es_la_siguiente_pendiente():
+    estado = [ses("z2a", "z2", "hecha"), ses("z2b", "z2"), ses("larga", "larga")]
+    for tipo in ("sesion", "hecha_hoy", "otra", "primera_sync"):
+        assert m.sesion_arriba({"tipo": tipo}, estado) == "z2b"
+    for tipo in ("pausa", "plan_terminado"):
+        assert m.sesion_arriba({"tipo": tipo}, estado) is None
+    assert m.sesion_arriba({"tipo": "completa"}, [ses("z2a", "z2", "hecha"), ses("z2b", "z2", "incompleta")]) is None
+    assert m.sesion_arriba({"tipo": "sin_plan"}, []) is None   # antes de que empiece el plan
+
+
 def test_today_card_ramas():
     pend = [ses("z2a", "z2"), ses("z2b", "z2"), ses("larga", "larga")]
     hecha = [ses("z2a", "z2", "hecha"), ses("z2b", "z2"), ses("larga", "larga")]

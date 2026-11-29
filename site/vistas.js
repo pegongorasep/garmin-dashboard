@@ -349,10 +349,12 @@ window.addEventListener("franja:estado", (ev) => { const b = $("sync-btn"); if (
 /** Pinta todas las vistas con `datos` (al arrancar y cuando cambia algo local, como dar un aviso por «Entendido»). */
 function repintarVistas() {
   const vistas = { hoy: renderHoy, plan: renderPlan, progreso: renderProgreso, ayuda: renderAyuda };
+  const y = window.scrollY;
   for (const [id, fn] of Object.entries(vistas)) {
     try { fn(datos); } catch (e) { console.error(`Vista ${id}:`, e); aviso(id, T("sitio.err.vista")); }
   }
   mostrarVista();
+  if (y) window.scrollTo(0, y);   // repintar no es navegar: «Saltar» o «Entendido» abajo en Hoy no brincan al inicio
 }
 
 if (ES_SITIO) iniciar();

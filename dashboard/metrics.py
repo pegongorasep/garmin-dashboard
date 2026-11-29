@@ -127,6 +127,7 @@ from dashboard.metricas.semana import (  # noqa: F401
     faltan_texto,
     today_card,
     opciones_hoy,
+    sesion_arriba,
     _tiene_opcionales,
     _min_z3_planeados,
     minutos_planeados,

@@ -179,6 +179,7 @@ def _build(data: dict, plan: dict, config: dict, ahora: datetime) -> dict:
     tarjeta["motivo"] = m.motivo(sigs, config, ayer_dato) if tarjeta["version"] in ("suave", "descanso") else None
     tarjeta["opciones"] = m.opciones_hoy(tarjeta["version"], tarjeta.get("sesion"))
     tarjeta["recomendada"] = tarjeta["version"] if tarjeta["opciones"] else None
+    tarjeta["arriba_id"] = m.sesion_arriba(tarjeta, estado)
     manana_id = tarjeta.get("proxima_id") or ((m._elegir_pendiente(hoy + timedelta(days=1), estado)[0] or {}).get("id")
                                               if estado and tarjeta["version"] == "descanso" else None)
 

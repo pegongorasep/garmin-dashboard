@@ -341,9 +341,9 @@ function anilloSemanaPlan(s) {
     etiqueta: T("sitio.plan.min_de", { a: fmt(min, 0), b: fmt(p.plan_min, 0) }) });
 }
 
-function tarjetaEstaSemana(d, s) {
+function tarjetaEstaSemana(d, s, accion) {
   const st = s.stats || {};
-  const c = DS.tarjeta({ titulo: tituloSemana(d, s), clase: "ancha" }, lineaSemana(st, T(s.estado === "futura" ? "sitio.aun_no" : "sitio.sin_corridas")), intensidadCompacta(s));
+  const c = DS.tarjeta({ titulo: tituloSemana(d, s), clase: "ancha", accion }, lineaSemana(st, T(s.estado === "futura" ? "sitio.aun_no" : "sitio.sin_corridas")), intensidadCompacta(s));
   if (s.plan_empieza) {   // antes del plan: la semana de hoy liga a la semana 1
     const e = s.plan_empieza;
     c.append(h("p", { class: "nota" }, `${e.texto} · `, DS.boton(T("sitio.sel.ver_s1"), { variante: "texto", chico: true, onclick: () => { semIdx = e.idx; pintarSemana(d); } })));
@@ -606,22 +606,48 @@ function filaPendiente(e, s, abierta) {
     cuerpo: s ? [bloqueSilueta(s), ...cuerpoPlan(s)].filter(Boolean) : [] });
 }
 
-function tarjetaTusCorridas(d, s, ancha) {
-  const plan = d.plan || {}, t = d.hoy.tarjeta;
-  const w = s.n != null ? (plan.semanas || []).find((x) => x.n === s.n) : null;
-  const esHoy = (e) => s.estado === "actual" && t.tipo === "sesion" && t.sesion_id === e.id && e.estado !== "hecha" && e.estado !== "incompleta" && e.estado !== "no_hecha";
-  const pend = (e) => e.estado !== "hecha" && e.estado !== "incompleta" && e.estado !== "no_hecha";
-  // Solo se abre la que sigue: la de hoy si está pendiente; si no, la primera pendiente. Si no hay, todas cerradas.
-  const sig = (s.sesiones || []).find(esHoy) || (s.sesiones || []).find(pend);
-  const filas = (s.sesiones || []).map((e) => {
-    const ses = w ? (w.sessions || []).find((x) => x.id === e.id) : null;
+const sesionPendiente = (e) => e.estado !== "hecha" && e.estado !== "incompleta" && e.estado !== "no_hecha";
+
+/** La sesión del plan (pasos, minutos, silueta) detrás de una sesión de la semana `s`. */
+function sesionDelPlan(d, s, id) {
+  const w = s.n != null ? ((d.plan || {}).semanas || []).find((x) => x.n === s.n) : null;
+  return w ? (w.sessions || []).find((x) => x.id === id) : null;
+}
+
+/** La sesión que va arriba, a la vista: la elige Python (`hoy.tarjeta.arriba_id`) en la semana en curso. {s: semana, e: sesión} o null
+ *  (semana completa, plan en pausa, antes de empezar o terminado). Navegar con las flechas no la cambia. */
+function sesionArriba(d) {
+  const s = semanasHoy(d)[d.semana_hoy_idx ?? 0], t = (d.hoy || {}).tarjeta || {};
+  const id = "arriba_id" in t ? t.arriba_id : t.sesion_id || t.proxima_id;   // datos de antes de la clave
+  if (!s || s.estado !== "actual" || !id) return null;
+  const e = (s.sesiones || []).find((x) => x.id === id);
+  return e && sesionPendiente(e) ? { s, e } : null;
+}
+
+/** «Lo que sigue»: la sesión de arriba, abierta. Con la de hoy lleva sus versiones, motivo y aviso; si hoy ya corriste o hiciste algo
+ *  intenso (lo dice el saludo), la siguiente tal cual. */
+function tarjetaSigue(d) {
+  const a = sesionArriba(d);
+  if (!a) return null;
+  const t = d.hoy.tarjeta, ses = sesionDelPlan(d, a.s, a.e.id);
+  const fila = t.tipo === "sesion" && t.sesion_id === a.e.id ? filaHoy(a.e, t.sesion || ses, t, true) : filaPendiente(a.e, ses, true);
+  return DS.tarjeta({ titulo: T("sitio.hoy.sigue_t"), clase: "filas ancha hoy-sigue" }, fila);
+}
+
+/** Las corridas de la semana elegida. En la semana en curso, sin la que ya va arriba («Otras corridas», todas cerradas; null si no
+ *  queda ninguna); sin tarjeta arriba o en otra semana, todas y abierta la primera pendiente. `accion`: el «+» de registrar. */
+function tarjetaTusCorridas(d, s, accion) {
+  const a = sesionArriba(d), arriba = a && a.s === s ? a.e.id : null;
+  const sig = arriba ? null : (s.sesiones || []).find(sesionPendiente);
+  const filas = (s.sesiones || []).filter((e) => e.id !== arriba).map((e) => {
+    const ses = sesionDelPlan(d, s, e.id);
     if (e.estado === "hecha" || e.estado === "incompleta") return filaHecha(e);
     if (e.estado === "no_hecha") return filaNoHecha(e, ses);
-    if (s.estado === "actual" && t.tipo === "sesion" && t.sesion_id === e.id) return filaHoy(e, t.sesion || ses, t, e === sig);
     return filaPendiente(e, ses, e === sig);
   });
   filas.push(...(s.extras || []).map(filaExtra));
-  return DS.tarjeta({ titulo: T("sitio.tus_corridas"), clase: `filas${ancha ? " ancha" : ""}`, accion: accionRegistrar() },
+  if (arriba && !filas.length) return null;
+  return DS.tarjeta({ titulo: T(arriba ? "sitio.otras_corridas" : "sitio.tus_corridas"), clase: "filas ancha", accion },
     ...(filas.length ? filas : [DS.estadoVacio({ icono: null, titulo: T("sitio.sin_corridas_sem") })]));
 }
 
@@ -670,8 +696,8 @@ function pintarSemana(d) {
   const sems = semanasHoy(d), s = sems[semIdx];
   const caja = $("hoy-semana");
   if (!s) { caja.replaceChildren(); return; }
-  const reciente = carreraReciente(d), semana = tarjetaEstaSemana(d, s), corridas = tarjetaTusCorridas(d, s, !reciente);
-  caja.replaceChildren(...[selectorSemana(d), semana, corridas, reciente ? tarjetaCarreraHoy(reciente) : null].filter(Boolean));
+  const accion = accionRegistrar(), corridas = tarjetaTusCorridas(d, s, accion);   // el «+» va en la lista; sin lista, en la semana
+  caja.replaceChildren(...[selectorSemana(d), tarjetaEstaSemana(d, s, corridas ? null : accion), corridas].filter(Boolean));
   DS.animar.unaVez();   // el selector repinta sin cambiar de vista
 }
 
@@ -688,7 +714,7 @@ const tiempoLargo = (seg) => {
 
 function tarjetaCarreraHoy(c) {
   const num = (valor, etiqueta) => h("div", {}, h("div", { class: "big" }, valor), h("div", { class: "k" }, etiqueta));
-  return DS.tarjeta({ titulo: [DS.ico(c.icono || "medalla"), T("sitio.carr.titulo", { f: fechaLarga(c.fecha) })], clase: "carrera carrera-hoy" },
+  return DS.tarjeta({ titulo: [DS.ico(c.icono || "medalla"), T("sitio.carr.titulo", { f: fechaLarga(c.fecha) })], clase: "carrera ancha" },
     h("div", { class: "nums4" },
       num(`${fmt(c.distancia_km, 2)} km`, T("sitio.carr.dist")), num(tiempoLargo(c.tiempo_s), T("sitio.carr.tiempo")),
       num(c.ritmo_s ? `${mmss(c.ritmo_s)} /km` : "—", T("sitio.carr.ritmo")), num(c.fc_prom != null ? `${fmt(c.fc_prom, 0)} ${T("sitio.lpm")}` : "—", T("sitio.carr.fc"))),
@@ -751,6 +777,7 @@ function tarjetaPasos(b) {
       acciones: [DS.boton(T(`sitio.pi.paso_${paso.id}`), { href: paso.url }), saltar(T("sitio.pi.saltar"))].filter(Boolean) });
   } else props.titulo = T("sitio.pi.n_de", { n });
   const ranura = h("div", { class: "pi-ranura ancha", "data-una-vez": `pasos-${llave}-${vista}-${n}` }, h("div", { class: "pi-colapsa" }, DS.primerosPasos(props)));
+  ranura.setAttribute("data-en-pantalla", "");   // abajo en Hoy: se anima (y se despide) cuando de veras se ve
   ranura.alVerse = () => {   // mientras llega el historial las barras no muestran cuántas van: no se dan por vistas
     guardarBarrasVistas(llave, vista === "historial" ? Math.min(antes ?? 0, n) : n);
     if (completa) setTimeout(() => { ranura.classList.add("cerrada"); setTimeout(() => ranura.remove(), 400); }, 2200);
@@ -759,22 +786,35 @@ function tarjetaPasos(b) {
 }
 
 /** «+» de «Registrar actividad» para el encabezado de una tarjeta, solo con Garmin (`ui.primer_inicio.discreto`) y si se puede registrar; si no, null.
- *  Con Garmin el botón grande de `primerInicio` se va, salvo que Hoy no tenga ninguna tarjeta donde ponerlo (`hayTarjeta` = false). */
+ *  Con Garmin el botón grande (`botonRegistrar`) se va, salvo que Hoy no tenga ninguna tarjeta donde ponerlo. */
 function accionRegistrar() {
   const pi = ui().primer_inicio || {};
   return pi.discreto === true && pi.registrar ? { href: pi.registrar, etiqueta: T("sitio.pi.registrar_a") } : null;
 }
 
-/** Primer inicio (lo decide Python, ui.primer_inicio): en tu cuenta, las barras (`barras`); al coach, la lista «Primeros pasos»
- *  (`pasos`). «+ Registrar actividad» no se va nunca. Sin la clave, nada. */
-function primerInicio(hayTarjeta = true) {
-  const pi = ui().primer_inicio;
-  if (!pi) return [];
-  return [
-    pi.barras ? tarjetaPasos(pi.barras) : null,
-    pi.registrar && !(pi.discreto === true && hayTarjeta) ? h("div", { class: "pi-registrar ancha" }, DS.boton(T("sitio.pi.registrar"), { variante: "sec", href: pi.registrar })) : null,
-    (pi.pasos || []).length ? DS.tarjeta({ titulo: T("sitio.pi.pasos_t"), clase: "ancha" },
-      DS.listaPasos(pi.pasos.map((p) => ({ texto: T(`sitio.pi.paso_${p.id}`), href: p.url })))) : null].filter(Boolean);
+/** «+ Registrar actividad» grande, bajo la sesión (lo decide Python, ui.primer_inicio): sin Garmin, o con Garmin si Hoy no tiene
+ *  ninguna tarjeta donde poner el «+» (`hayTarjeta` = false). Sin la clave o sin permiso, null. */
+function botonRegistrar(hayTarjeta = true) {
+  const pi = ui().primer_inicio || {};
+  return pi.registrar && !(pi.discreto === true && hayTarjeta)
+    ? h("div", { class: "pi-registrar ancha" }, DS.boton(T("sitio.pi.registrar"), { variante: "sec", href: pi.registrar })) : null;
+}
+
+/** Los primeros pasos: en tu cuenta, las barras (`barras`); al coach, la lista «Primeros pasos» (`pasos`). null si no hay nada
+ *  que ofrecer (terminados o saltados, y ya despedidos en este teléfono). */
+function tarjetaPrimerosPasos() {
+  const pi = ui().primer_inicio || {};
+  if (pi.barras) return tarjetaPasos(pi.barras);
+  return (pi.pasos || []).length ? DS.tarjeta({ titulo: T("sitio.pi.pasos_t"), clase: "ancha" },
+    DS.listaPasos(pi.pasos.map((p) => ({ texto: T(`sitio.pi.paso_${p.id}`), href: p.url })))) : null;
+}
+
+/** Hoy invita a UNA sola cosa: primero los primeros pasos; al terminarlos o saltarlos, las notificaciones. Va al final;
+ *  sin ni una actividad todavía (`sin_actividad`), los primeros pasos van arriba. Devuelve {arriba, abajo}: a lo más uno. */
+function invitaciones() {
+  const pasos = tarjetaPrimerosPasos();
+  if (pasos && (ui().primer_inicio || {}).sin_actividad) return { arriba: pasos, abajo: null };
+  return { arriba: null, abajo: pasos || tarjetaNotificaciones() };
 }
 
 /** La cuenta para `NOTIF`: la web la pone en <main> solo en tu propia página; el coach viendo a su atleta nunca suscribe ni invita. */
@@ -850,14 +890,11 @@ function renderHoySinPlan(d) {
       : marcasVarias(x.actividades.map((a) => h("span", { class: "cf" }, DS.ico(a.icono || "punto")))), seleccionado: sel, alTocar: tocar }));
   const rec = sl.recuperacion, nada = !!(ui().primer_inicio || {}).sin_actividad;   // sin ni una actividad: fuera las tarjetas vacías
   const accion = accionRegistrar(), enSemana = !nada;   // el «+» va en la tarjeta de la semana; si no sale, en Recuperación; si tampoco, botón grande
-  const racha = sl.racha_semanas || 0;
+  const racha = sl.racha_semanas || 0, invita = invitaciones();
   $("vista-hoy").replaceChildren(...[
     saludoHoy(d),
-    ...primerInicio(enSemana || !!rec),
-    recordatorioCorrida(true),
     avisoKeyRechazada(),
-    cuentaRegresiva(d),
-    tarjetaNotificaciones(),
+    invita.arriba,
     nada ? null : DS.tarjeta({ titulo: T("sitio.sl.titulo"), clase: "ancha", accion },
       sl.actividades ? DS.tiles({ etiqueta: T("sitio.sl.titulo") },
         DS.tile({ k: T("sitio.sl.minutos"), valor: fmt(sl.minutos, 0), unidad: T("sitio.sl.min"), deltas: dif(sl.minutos, sl.promedio_minutos, T("sitio.sl.min")) }),
@@ -865,33 +902,44 @@ function renderHoySinPlan(d) {
         DS.tile({ k: T("sitio.sl.racha"), valor: String(racha), unidad: T(racha === 1 ? "sitio.sl.semana_1" : "sitio.sl.semana_n") }))
         : DS.estadoVacio({ icono: null, titulo: T("sitio.sl.vacia"), texto: T("sitio.sl.vacia_x") }),
       h("div", { class: "cal-caja" }, ...dias)),
+    botonRegistrar(enSemana || !!rec),
+    recordatorioCorrida(true),
     sl.intensidad ? zonaBar(sl.intensidad) : null,
     rec ? DS.tarjeta({ titulo: T("sitio.sl.recup"), accion: enSemana ? null : accion },
       rec.hrv_7d != null ? h("div", { class: "kv" }, h("span", {}, T("sitio.sl.hrv")), h("span", {}, `${fmt(rec.hrv_7d, 0)} ms`)) : null,
       rec.rhr_7d != null ? h("div", { class: "kv" }, h("span", {}, T("sitio.sl.rhr")), h("span", {}, `${fmt(rec.rhr_7d, 0)} ${T("sitio.lpm")}`)) : null,
       rec["sueño_7d"] != null ? h("div", { class: "kv" }, h("span", {}, T("sitio.sl.sueno")), h("span", {}, T("sitio.sl.horas", { n: fmt(rec["sueño_7d"], 1) }))) : null)
       : nada ? null : DS.tarjeta({ titulo: T("sitio.sl.recup") }, DS.estadoVacio({ icono: null, titulo: T("sitio.sl.recup_vacia"), texto: T("sitio.sl.recup_vacia_x") })),
-    d.aviso_zonas ? avisoCerrable("zonas", { clase: "warn", simbolo: "!", extra: "ancha", texto: d.aviso_zonas }) : null].filter(Boolean));
+    cuentaRegresiva(d),
+    d.aviso_zonas ? avisoCerrable("zonas", { clase: "warn", simbolo: "!", extra: "ancha", texto: d.aviso_zonas }) : null,
+    invita.abajo].filter(Boolean));
 }
 
+/** Hoy, en orden: saludo y avisos urgentes, la sesión que sigue (o el plan terminado), la semana y sus días, las otras corridas,
+ *  la carrera (cuenta regresiva y resultado reciente), la semana pasada y una sola invitación. */
 function renderHoy(d) {
   PINTAR.hoy = [];
   if (ui().sin_plan && d.semana_libre) return renderHoySinPlan(d);
   const sems = semanasHoy(d);
   if (semIdx === null) semIdx = Math.min(Math.max((d.semana_hoy_idx ?? 0) + semInicial, 0), Math.max(sems.length - 1, 0));
+  const invita = invitaciones(), reciente = carreraReciente(d);
   $("vista-hoy").replaceChildren(...[
     saludoHoy(d),
-    ...primerInicio(sems.length > 0),
-    recordatorioCorrida(true),
     avisoKeyRechazada(),
     d.hoy.semaforo.repetir_semana
       ? avisoCerrable("repetir", { clase: "bad", simbolo: "✕", extra: "ancha", texto: [h("strong", {}, T("sitio.rep.t")), T("sitio.rep.d")] })
       : null,
     avisoRetomar(d),
+    invita.arriba,
+    tarjetaPlanTerminado(d) || tarjetaSigue(d),
+    botonRegistrar(sems.length > 0),
+    recordatorioCorrida(true),
+    h("div", { id: "hoy-semana" }),
     cuentaRegresiva(d),
-    tarjetaNotificaciones(),
-    tarjetaPlanTerminado(d), resumenSemanaPasada(d), h("div", { id: "hoy-semana" }),
-    d.aviso_zonas ? avisoCerrable("zonas", { clase: "warn", simbolo: "!", extra: "ancha", texto: d.aviso_zonas }) : null].filter(Boolean));
+    reciente ? tarjetaCarreraHoy(reciente) : null,
+    resumenSemanaPasada(d),
+    d.aviso_zonas ? avisoCerrable("zonas", { clase: "warn", simbolo: "!", extra: "ancha", texto: d.aviso_zonas }) : null,
+    invita.abajo].filter(Boolean));
   pintarSemana(d);
   DS.animar.entrada();
   CELEBRA_HOY.pintar(d);

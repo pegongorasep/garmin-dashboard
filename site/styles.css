@@ -23,7 +23,8 @@ body > .pie { margin-top: auto; padding-inline: 0; }   /* pie al fondo si el con
 @media (min-width: 900px) {
   .top, #carga, #app, body > .pie { max-width: 1080px; }
   .vista { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: row dense; gap: 14px 16px; }
-  .semana-pasada { grid-column: 1 / -1; width: calc(50% - 8px); }   /* fila propia arriba (nada se cuela a su lado); la tarjeta mide media columna */
+  .semana-pasada { grid-column: 1 / -1; }
+  #vista-hoy > .card { align-content: start; }   /* dos tarjetas lado a lado: la corta no reparte sus filas */
 }
 
 /* Hoy: saludo grande de dos líneas; la segunda siempre ocupa su lugar (elegir no cambia el alto) */
@@ -50,7 +51,6 @@ body > .pie { margin-top: auto; padding-inline: 0; }   /* pie al fondo si el con
 .titulo-sil { margin: 0; font-size: 12px; font-weight: 600; color: var(--ink-2); }
 .leyenda b { font-weight: 600; }
 .leyenda small { color: var(--muted); font-size: 11.5px; }
-.carrera-hoy { align-self: start; }
 .nums4 > div { min-width: 0; }
 @media (min-width: 560px) { .nums4 { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 @media (min-width: 700px) { .tiles.mejora { grid-template-columns: repeat(3, minmax(0, 1fr)); } .tiles.ancha { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
