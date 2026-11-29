@@ -105,7 +105,7 @@ def inicio(request: Request, usuario=Depends(actual), db=Depends(get_db)):
              "data-grupos": str(calculo.contar_grupos(db, usuario))}
     html = html.replace('<main id="app">', '<main id="app" ' + " ".join(f'{k}="{escape(v, quote=True)}"' for k, v in attrs.items()) + ">", 1)
     if auth.es_correo_prueba(usuario.correo):
-        html = html.replace("<body>", "<body>" + barra_prueba(usuario.correo, request.state.idioma), 1)
+        html = html.replace('<body class="cargando-app">', '<body class="cargando-app">' + barra_prueba(usuario.correo, request.state.idioma), 1)
     resp = HTMLResponse(html, headers={"Cache-Control": "no-store"})
     if nueva:
         resp.set_cookie(auth.COOKIE_CSRF, cookie, httponly=True, secure=request.app.state.settings.cookie_segura, samesite="lax", path="/")

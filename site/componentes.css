@@ -146,14 +146,18 @@ button.dia:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px;
 
 /* Cargando: el logo se arma */
 .cargando { display: grid; place-items: center; gap: 12px; min-height: 200px; }
-.cargando.pagina { position: fixed; align-content: center; inset: 0; min-height: 100dvh; padding-block: env(safe-area-inset-top, 0px) env(safe-area-inset-bottom, 0px); pointer-events: none; }   /* carga de página completa: al centro exacto de la pantalla, sin hacer scroll */
+.cargando.pagina { animation: ahi-pantalla-aparece .3s .3s backwards; position: fixed; align-content: center; inset: 0; min-height: 100dvh; padding-block: env(safe-area-inset-top, 0px) env(safe-area-inset-bottom, 0px); pointer-events: none; }   /* carga de página completa: al centro exacto de la pantalla, sin hacer scroll */
 .cargando svg { width: 96px; height: 96px; overflow: visible; }
 .cargando rect { transform-box: fill-box; transform-origin: 50% 100%; animation: ahi-sube 2.6s cubic-bezier(.3, 1.4, .5, 1) infinite; }
 .cargando rect:nth-child(2) { animation-delay: .1s; } .cargando rect:nth-child(3) { animation-delay: .2s; }
 .cargando rect:nth-child(4) { animation-delay: .3s; } .cargando rect:nth-child(5) { animation-delay: .4s; }
 .cargando .frase { font: 600 13.5px/19px var(--font-sans); min-height: 19px; }
 @keyframes ahi-sube { 0% { transform: scaleY(0) } 14% { transform: scaleY(1) } 72% { transform: scaleY(1) } 86%, 100% { transform: scaleY(0) } }
-@media (prefers-reduced-motion: reduce) { .cargando rect { animation: none; } }
+@keyframes ahi-pantalla-aparece { from { opacity: 0 } }   /* con retraso de .3 s: en una carga rápida el logo no llega a verse */
+@media (prefers-reduced-motion: reduce) { .cargando rect { animation: none; } .cargando.pagina { animation-duration: .001s; } }   /* mismo retraso, sin transición */
+/* Carga inicial del sitio: hasta que la app está pintada solo se ve #carga (los diálogos no se esconden) */
+body.cargando-app > :not(#carga):not(dialog) { visibility: hidden; }
+body.cargando-app > :not(#carga):not(dialog) * { visibility: hidden !important; }
 
 /* Botón principal (web) */
 .boton { display: inline-block; font: 600 14px/1 var(--font-sans); padding: 14px 20px; min-height: 44px; border: 0; border-radius: var(--radius-pill); background: var(--accent); color: var(--on-accent); cursor: pointer; text-decoration: none; }
@@ -472,7 +476,7 @@ button.dia:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px;
 @keyframes ahi-trazo { from { stroke-dashoffset: var(--largo, 345); } }
 @keyframes ahi-redibuja { 0% { stroke-dashoffset: var(--largo, 345); } 60%, 85% { stroke-dashoffset: 0; } 100% { stroke-dashoffset: calc(var(--largo, 345) * -1); } }
 @keyframes ahi-pop { from { transform: scale(0); opacity: 0; } }
-@keyframes ahi-aparece { from { opacity: 0; transform: translateY(8px); } }
+@keyframes ahi-carga-aparece { from { opacity: 0; transform: translateY(8px); } }
 @keyframes ahi-flota { 50% { transform: translateY(-5px); } }
 @keyframes ahi-late { 50% { opacity: .35; } }
 @keyframes ahi-barra { from { transform: scaleY(0); } }

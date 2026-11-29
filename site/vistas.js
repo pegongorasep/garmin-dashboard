@@ -263,48 +263,65 @@ function aviso(id, msg) {
   $(`vista-${id}`).replaceChildren(DS.estadoVacio({ icono: null, titulo: msg }));
 }
 
-async function iniciar() {
-  // El último idioma visto o el del navegador; con data.json se corrige si hace falta. Sin ningún texto no se pinta la app (saldrían las claves).
-  if (!(await cargarIdioma(idiomaInicial()))) {
-    TEXTOS = TEXTOS_ERROR[idiomaInicial()];
-    $("app").hidden = true;
-    $("carga").replaceChildren(DS.errorCarga({ onReintentar: () => location.reload() }));
-    return;
-  }
-  $("tabs").replaceChildren(DS.tabs({ items: tabsDef(), actual: null }));
-  pintarEncabezado();
-  document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && menuAbierto) ponerMenu(false); });
-  document.addEventListener("pointerdown", (ev) => { if (menuAbierto && !ev.target.closest(`#menu-pop, ${selBotonMenu()}`)) ponerMenu(false, false); });
-  leerSemanaInicial();
-  window.addEventListener("hashchange", mostrarVista);
-  let resizeT;
-  window.addEventListener("resize", () => { clearTimeout(resizeT); resizeT = setTimeout(() => { for (const f of Object.values(REDIBUJAR)) f(); }, 150); });
-  $("app").hidden = true;   // antes de pintar: nada cuenta como «a la vista» (ni gasta su animación) hasta que llegue data.json
-  mostrarVista();
-  // Mientras llega data.json: el logo que se arma; si falla, el error con «Volver a intentar».
-  $("carga").replaceChildren(DS.cargando(T("sitio.carga_frase"), { pagina: true }));
-  try {
-    const resp = await fetch("data.json", { cache: "no-cache" });
-    if (!resp.ok) throw new Error(`data.json: ${resp.status}`);
-    datos = await resp.json();
-    // Idioma: el de data.json (lo manda la web); sin él, el del navegador.
-    const idioma = idiomaDe(datos.idioma || navigator.language);
-    if (idioma !== IDIOMA) {
-      await cargarIdioma(idioma);   // si falla, se queda en el idioma que sí cargó
-      $("tabs").replaceChildren(DS.tabs({ items: tabsDef(), actual: null }));
-    }
-  } catch (e) {
-    $("carga").replaceChildren(DS.errorCarga({ texto: T("sitio.err.texto"),
-      detalle: e && e.message ? e.message : String(e), onReintentar: () => location.reload() }));
-    return;
-  }
+/** Quita la pantalla de carga inicial: la clase que esconde el sitio y el logo de `#carga` (también lo usan los errores). */
+function quitarCarga() {
+  document.body.classList.remove("cargando-app");
   $("carga").replaceChildren();
-  $("app").hidden = false;
-  pintarEncabezado();
-  setInterval(actualizarEncabezado, 60000);
-  $("tabs").replaceChildren(DS.tabs({ items: tabsDef(), actual: null }));
-  repintarVistas();
-  precargarGrupo();
+}
+
+async function iniciar() {
+  // data.json se pide ya, en paralelo con los textos; el error se maneja más abajo (el .catch vacío evita unhandledrejection).
+  const pedido = fetch("data.json", { cache: "no-cache" });
+  pedido.catch(() => {});
+  try {
+    // El último idioma visto o el del navegador; con data.json se corrige si hace falta. Sin ningún texto no se pinta la app (saldrían las claves).
+    if (!(await cargarIdioma(idiomaInicial()))) {
+      TEXTOS = TEXTOS_ERROR[idiomaInicial()];
+      $("app").hidden = true;
+      quitarCarga();
+      $("carga").replaceChildren(DS.errorCarga({ onReintentar: () => location.reload() }));
+      return;
+    }
+    // El logo ya viene escrito en index.html (no se recrea: no reinicia su animación); aquí solo va la frase.
+    const frase = document.querySelector("#carga .frase");
+    if (frase) frase.textContent = T("sitio.carga_frase");
+    $("tabs").replaceChildren(DS.tabs({ items: tabsDef(), actual: null }));
+    pintarEncabezado();
+    document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && menuAbierto) ponerMenu(false); });
+    document.addEventListener("pointerdown", (ev) => { if (menuAbierto && !ev.target.closest(`#menu-pop, ${selBotonMenu()}`)) ponerMenu(false, false); });
+    leerSemanaInicial();
+    window.addEventListener("hashchange", mostrarVista);
+    let resizeT;
+    window.addEventListener("resize", () => { clearTimeout(resizeT); resizeT = setTimeout(() => { for (const f of Object.values(REDIBUJAR)) f(); }, 150); });
+    $("app").hidden = true;   // antes de pintar: nada cuenta como «a la vista» (ni gasta su animación) hasta que llegue data.json
+    mostrarVista();
+    try {
+      const resp = await pedido;
+      if (!resp.ok) throw new Error(`data.json: ${resp.status}`);
+      datos = await resp.json();
+      // Idioma: el de data.json (lo manda la web); sin él, el del navegador.
+      const idioma = idiomaDe(datos.idioma || navigator.language);
+      if (idioma !== IDIOMA) {
+        await cargarIdioma(idioma);   // si falla, se queda en el idioma que sí cargó
+        $("tabs").replaceChildren(DS.tabs({ items: tabsDef(), actual: null }));
+      }
+    } catch (e) {
+      quitarCarga();
+      $("carga").replaceChildren(DS.errorCarga({ texto: T("sitio.err.texto"),
+        detalle: e && e.message ? e.message : String(e), onReintentar: () => location.reload() }));
+      return;
+    }
+    // Todo en un mismo turno síncrono: la app se muestra y se pinta sin que quede nada a medias en pantalla.
+    quitarCarga();
+    $("app").hidden = false;
+    pintarEncabezado();
+    setInterval(actualizarEncabezado, 60000);
+    $("tabs").replaceChildren(DS.tabs({ items: tabsDef(), actual: null }));
+    repintarVistas();
+    precargarGrupo();
+  } finally {
+    document.body.classList.remove("cargando-app");   // cualquier excepción inesperada también deja ver la página
+  }
 }
 
 /** Al terminar una sincronización (franja:lista): vuelve a pedir data.json y repinta sin recargar la página. */

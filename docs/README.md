@@ -6,6 +6,7 @@ Vigentes:
 - `PLAN_ANIMACIONES.md`: estados vacíos, primeros pasos y animaciones (fases A1 a A5, construidas).
 - `REQUISITOS_CELEBRACIONES.md` y `PLAN_CELEBRACIONES.md`: celebraciones de logros (fases C1 a C6, publicadas).
 - `PLAN_NOTIFICACIONES.md`: cuenta regresiva, botón de actividad y notificaciones (F1, F2, N1 a N4; construido).
+- `PLAN_CARGA.md`: carga más rápida y una sola pantalla de carga (V1 a V3).
 - `PLAN_MENU.md`: menú ☰ corto y barra de Ajustes más clara (M1 a M3, construidas).
 - `DUDAS.md`: decisiones y hallazgos por versión.
 - `REQUISITOS_V5.md` y `PLAN_V5.md`: la web Ahí la Llevas (cuentas, repos-tubo, coach).

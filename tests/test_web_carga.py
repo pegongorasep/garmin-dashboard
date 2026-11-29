@@ -100,3 +100,11 @@ def test_consulta_de_idioma_no_corre_en_el_hilo_del_event_loop_y_cierra_su_sesio
     assert cl.get("/ajustes").status_code == 200
     assert hechos and hechos[0][0] is False   # no corrió en el hilo del event loop
     assert hechos[0][1] == 1 and hechos[0][2] >= 1   # abrió una sesión y ya estaba cerrada al volver
+
+
+def test_index_trae_la_pantalla_de_carga(web_ctx):
+    _, cl = listo(web_ctx, "d@x.com")
+    html = cl.get("/").text
+    assert '<body class="cargando-app">' in html
+    assert '<div id="carga" aria-live="polite"><div class="cargando pagina" role="status"><svg' in html
+    assert html.count('fill="var(--z') == 5 and '<p class="frase"></p>' in html

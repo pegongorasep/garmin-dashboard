@@ -13,7 +13,7 @@
 <link rel="stylesheet" href="componentes.css">
 <link rel="stylesheet" href="styles.css">
 </head>
-<body>
+<body class="cargando-app">
 <div id="barra-coach" hidden></div>
 <header class="top">
   <div class="enc-caja">
@@ -24,7 +24,8 @@
   <div id="avisos-web" role="status" hidden></div>
 </header>
 
-<div id="carga" aria-live="polite"></div>
+<!-- Pantalla de carga escrita aquí para que salga en el primer pintado; el JS solo escribe la frase y la vacía al terminar. -->
+<div id="carga" aria-live="polite"><div class="cargando pagina" role="status"><svg viewBox="0 0 64 64" aria-hidden="true"><rect x="6" y="38" width="8" height="16" rx="4" fill="var(--z1)"/><rect x="17" y="30" width="8" height="24" rx="4" fill="var(--z2)"/><rect x="28" y="22" width="8" height="32" rx="4" fill="var(--z3)"/><rect x="39" y="15" width="8" height="39" rx="4" fill="var(--z4)"/><rect x="50" y="8" width="8" height="46" rx="4" fill="var(--z5)"/></svg><p class="frase"></p></div></div>
 <main id="app">
   <section id="vista-hoy" class="vista" hidden></section>
   <section id="vista-plan" class="vista" hidden></section>

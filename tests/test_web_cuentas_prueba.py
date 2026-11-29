@@ -146,6 +146,7 @@ def test_una_cuenta_de_prueba_se_distingue(web_ctx):
     assert "Cuenta de prueba · ana@prueba.test" in perfil
     assert post(otro, "/perfil", nombre="Ana", apellido="Prueba", acepto="on").status_code == 303
     assert 'id="barra-prueba"' in otro.get("/").text
+    assert otro.get("/").text.count('<body class="cargando-app"><div id="barra-prueba">') == 1   # la franja convive con la pantalla de carga
 
 
 def test_liga_de_la_misma_cuenta_no_avisa(web_ctx):
