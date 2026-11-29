@@ -1,6 +1,6 @@
 # Plan: mejoras tras la revisión del 2026-11-29
 
-Estado: aprobado por Pedro el 2026-11-29 («Si»); en construcción. Marcas: **[P]** decidido por Pedro, **[S]** detalle que fijó Claude (se puede cambiar).
+Estado: aprobado por Pedro el 2026-11-29 («Si»); R1 a R7 publicadas el 2026-11-29 (SW v111). Marcas: **[P]** decidido por Pedro, **[S]** detalle que fijó Claude (se puede cambiar).
 Reglas: AGENTS.md (Python decide, i18n es/en, altura fija, CSP sin scripts en línea, `VERSION` del SW, lista blanca).
 Un commit y un despliegue por fase. No se toca nada de `stable`.
 

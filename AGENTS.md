@@ -124,7 +124,7 @@ Páginas varias
 
 ### `site/` (el JS solo pinta; sin librerías)
 - `index.html`: página del dashboard. `catalogo.html`: catálogo del sistema de diseño (en la web, `/diseno`, solo admin).
-- `base.js`: utilidades compartidas, `T("sitio.clave")` de i18n. `app.js`: Hoy, ayuda, grupo y la navegación.
+- `base.js`: utilidades compartidas, `T("sitio.clave")` de i18n. `app.js`: Hoy (la sesión de arriba la elige Python: `hoy.tarjeta.arriba_id`), ayuda, grupo y la navegación.
 - `vista_comun.js` (tarjeta con vistas, unidad min/km), `vista_plan.js`, `vista_progreso.js` (Corridas, Cuerpo), `vista_grupo.js` (Juntos) y `vistas.js` (ayuda, tema, rutas, menú y arranque; va al final). Scripts clásicos con globales: el orden de carga es el de `index.html`, `plan_nuevo.html` y `sw.js`. `charts.js`: gráficas SVG a mano.
 - `componentes.js` (objeto `DS`) y `componentes.css`: componentes del sistema de diseño. `arte.js` (objeto `ARTE`): dibujos SVG de los estados vacíos. `celebraciones.js` (objeto `CELEBRA`): las nueve escenas de celebración y su tarjeta. `celebra_hoy.js` (`CELEBRA_HOY`): qué hay de nuevo para este teléfono (`localStorage` `celebrado-<llave>`), qué dice la tarjeta y cuándo sale (Hoy y Progreso › Cuerpo). `styles.css`: layout propio de la app.
 - `pronto.js`: primer `<script>` del `<head>` de `index.html` (solo ahí): pide `data.json` de inmediato (`window.PEDIDO_DATOS`); `iniciar()` de `vistas.js` lo toma una sola vez.
@@ -180,7 +180,7 @@ Páginas varias
 **Archivo nuevo de `site/`**
 1. Agrégalo a `ESTATICOS_SITE` en `web/sitio.py` (si no, `/archivo` da 404) y, si carga en las páginas, ponlo en las plantillas con `{{ "/x.js"|est }}` (versión por contenido, `web/version.py`; el HTML de `site/` se reescribe solo). `ESTATICOS` de `site/sw.js` es solo para lo que no lleva versión.
 2. Cárgalo en `site/index.html` (y en `catalogo.html` si aplica); orden: `base.js` primero.
-3. Sube `VERSION` en `site/sw.js` (`"v102"` -> `"v103"`) y actualiza la aserción en `tests/test_autorizar.py` (busca `VERSION = "v`). Es lo que hace que la app abierta ofrezca actualizar.
+3. Sube `VERSION` en `site/sw.js` (hoy `"v111"` -> `"v112"`) y actualiza la aserción en `tests/test_autorizar.py` (busca `VERSION = "v`). Es lo que hace que la app abierta ofrezca actualizar.
 4. Colores y espacios solo con variables de `tokens.css`; los valores crudos permitidos están en `tests/test_componentes.py`. `tokens.css` e `iconos.js` se generan: edita `diseno/tokens.json` o `diseno/iconos/*.svg` y corre `.venv/bin/python scripts/tokens.py`.
 5. Si el archivo entra a la imagen: `COPY site/` ya lo cubre. Si es un directorio nuevo de la raíz, agrégalo al `Dockerfile`.
 
