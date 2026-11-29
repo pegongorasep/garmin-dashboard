@@ -117,7 +117,7 @@ Coach y MCP
 
 Páginas varias
 - `aprende.py`: «Aprende», artículos de `aprende/es/<slug>.yaml`. Rutas.
-- `plantillas/`: Jinja2 (una por página; las `_x.html` son parciales; `base.html`, `componentes.html`, `_nav.html` compartidas).
+- `plantillas/`: Jinja2 (una por página; las `_x.html` son parciales; `base.html`, `componentes.html`, `_nav.html` compartidas). `_nav.html` pone «← Inicio» y, si la plantilla hace `{% set seccion = "…" %}` antes del include, la barra de secciones de Ajustes. El ☰ del sitio sale de `calculo.menu_de` (y `menu_admin`, solo admin).
 - `estaticos/`: `dialogos.js`, `instalar.js`, `paginas.css` de las páginas con Jinja (se sirven en `/estaticos`).
 - `alembic/`, `alembic.ini`: migraciones. `requirements.txt`: dependencias de la web.
 
