@@ -198,6 +198,7 @@ def api_estado(request: Request, usuario=Depends(actual), db=Depends(get_db), se
     out = {"conectado": _gh_listo(usuario), "secreto": None, "nombre": None, "sinc": sinc_json(sinc),
            "viva": viva is not None, "error": None}
     if out["conectado"]:
+        db.commit()   # suelta la conexión mientras responde GitHub
         try:
             out["secreto"], out["nombre"] = estado_secreto(
                 app_de(request.app, settings).secretos(usuario.gh_instalacion, usuario.repo))
@@ -210,13 +211,13 @@ def api_estado(request: Request, usuario=Depends(actual), db=Depends(get_db), se
     return out
 
 @router.post("/api/conexion/comprobar")
-async def api_comprobar(request: Request, usuario=Depends(actual), db=Depends(get_db), settings=Depends(get_settings)):
-    await formulario(request)   # CSRF
+def api_comprobar(request: Request, form=Depends(formulario), usuario=Depends(actual), db=Depends(get_db), settings=Depends(get_settings)):
     if usuario is None:
         return JSONResponse({"error": "Entra primero."}, status_code=401)
     if not _gh_listo(usuario):
         return JSONResponse({"error": "sin_conexion"}, status_code=409)
     gh = app_de(request.app, settings)
+    db.commit()   # suelta la conexión mientras responde GitHub
     try:
         secreto, _ = estado_secreto(gh.secretos(usuario.gh_instalacion, usuario.repo))
     except InstalacionPerdida:
@@ -236,9 +237,8 @@ async def api_comprobar(request: Request, usuario=Depends(actual), db=Depends(ge
     return {"sinc": sinc_json(sinc), "nueva": sinc is not None and sinc.id != antes}
 
 @router.post("/bienvenida/liga")
-async def liga_por_correo(request: Request, usuario=Depends(actual), db=Depends(get_db), settings=Depends(get_settings)):
+def liga_por_correo(request: Request, form=Depends(formulario), usuario=Depends(actual), db=Depends(get_db), settings=Depends(get_settings)):
     """Celular: manda por correo la liga a la guía para abrirla en la computadora (3 por hora)."""
-    await formulario(request)
     if usuario is None:
         return RedirectResponse("/entrar", 303)
     desde = ahora() - timedelta(hours=1)

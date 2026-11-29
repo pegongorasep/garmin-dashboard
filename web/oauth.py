@@ -5,6 +5,7 @@ import hashlib
 import hmac
 import json
 import secrets
+import threading
 from datetime import timedelta
 from urllib.parse import urlencode, urlsplit
 
@@ -14,7 +15,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .auth import hash_token, nuevo_token
-from .deps import actual, formulario, get_db, render
+from .deps import actual, campos, cuerpo, formulario, get_db, render
 from .onboarding import ERRORES_CONEXION
 from .modelos import ClienteOAuth, CodigoOAuth, TokenOAuth, Usuario
 
@@ -139,9 +140,9 @@ def meta_servidor(request: Request):
 # --- registro dinámico ---
 
 @router.post("/oauth/registro")
-async def registro(request: Request, db=Depends(get_db)):
+def registro(request: Request, db=Depends(get_db)):
     try:
-        datos = json.loads(await request.body())
+        datos = json.loads(cuerpo(request))
     except ValueError:
         datos = None
     if not isinstance(datos, dict):
@@ -214,8 +215,7 @@ def autorizar_form(request: Request, usuario=Depends(actual), db=Depends(get_db)
     return pagina(request, p, c, campos=[(k, p[k]) for k in CAMPOS if p[k]])
 
 @router.post(ENTRADA)
-async def autorizar(request: Request, usuario=Depends(actual), db=Depends(get_db)):
-    form = await formulario(request)
+def autorizar(request: Request, form=Depends(formulario), usuario=Depends(actual), db=Depends(get_db)):
     if usuario is None:
         return RedirectResponse("/entrar", 303)
     p = {k: str(form.get(k) or "") for k in CAMPOS}
@@ -240,11 +240,18 @@ async def autorizar(request: Request, usuario=Depends(actual), db=Depends(get_db
 
 # --- tokens ---
 
+_TURNO_TOKEN = threading.Lock()   # código y refresh son de un solo uso: los canjes van de uno en uno (solo base, sin red)
+
+
 @router.post("/oauth/token")
-async def token(request: Request, db=Depends(get_db)):
+def token(request: Request, f=Depends(campos), db=Depends(get_db)):
+    with _TURNO_TOKEN:
+        return _canjear(request, f, db)
+
+
+def _canjear(request: Request, f, db: Session):
     base = _base(request)
     recurso = f"{base}/mcp"
-    f = await request.form()
     tipo, cid = f.get("grant_type"), str(f.get("client_id") or "")
     if db.get(ClienteOAuth, cid) is None:
         return error_token("invalid_client", "client_id desconocido.", 401)
@@ -298,8 +305,7 @@ def conexiones(request: Request, usuario=Depends(actual), db: Session = Depends(
                          if request.query_params.get("error") in ERRORES_CONEXION else None))
 
 @router.post("/conexiones/{token_id}/revocar")
-async def revocar_conexion(request: Request, token_id: int, usuario=Depends(actual), db: Session = Depends(get_db)):
-    await formulario(request)
+def revocar_conexion(request: Request, token_id: int, form=Depends(formulario), usuario=Depends(actual), db: Session = Depends(get_db)):
     revocar(db, token_id, usuario.id)
     return RedirectResponse("/conexiones?ok=revocada", 303)
 

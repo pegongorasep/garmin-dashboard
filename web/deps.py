@@ -5,6 +5,7 @@ Todos los módulos con rutas usan estas funciones con `router = APIRouter()`.
 """
 import secrets
 
+import anyio
 from fastapi import Depends, HTTPException, Request
 from fastapi.responses import Response
 
@@ -47,9 +48,23 @@ def render(request: Request, nombre: str, status: int = 200, **ctx) -> Response:
     return resp
 
 
+# Las rutas son `def` (corren en un hilo). Lo único que necesita el event loop, leer el cuerpo de la petición, va en estas
+# dependencias `async` (o en `cuerpo`): no tocan la base ni hacen trabajo pesado.
+
+async def campos(request: Request):
+    """Campos del formulario POST sin verificar nada (solo para APIs sin cookies, como `/oauth/token`)."""
+    return await request.form()
+
+
+def cuerpo(request: Request) -> bytes:
+    """El cuerpo crudo de la petición, desde una ruta `def`. Se llama cuando la ruta ya decidió aceptarlo."""
+    return anyio.from_thread.run(request.body)
+
+
 async def formulario(request: Request):
-    """Campos del formulario POST, con el token CSRF ya verificado (403 si falla)."""
-    form = await request.form()
+    """Campos del formulario POST, con el token CSRF ya verificado (403 si falla). Se usa como `form=Depends(formulario)`,
+    antes de `usuario`/`db` (así no se retiene una conexión mientras llega el cuerpo)."""
+    form = await campos(request)
     if not auth.csrf_valido(request.app.state.settings.secret_key, request.cookies.get(auth.COOKIE_CSRF), form.get("csrf")):
         raise HTTPException(403, "Token CSRF inválido")
     return form

@@ -13,7 +13,6 @@ from datetime import timedelta
 import httpx
 import jwt
 from fastapi import APIRouter, Depends, Request
-from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -21,7 +20,7 @@ from sqlalchemy.orm import Session
 from dashboard import paquete as paquete_mod
 
 from . import avisos, cambios, datos, importar
-from .deps import get_db
+from .deps import cuerpo, get_db
 from .modelos import Ajustes, Cambio, DatoGarmin, Sincronizacion, Subida, Usuario, ahora
 
 log = logging.getLogger("web.tubo")
@@ -234,7 +233,9 @@ def autenticar(request: Request, db: Session) -> Usuario:
         log.exception("no se pudo verificar el token")
         raise TuboError(503, "no se pudo verificar el token") from None
     request.state.claims = claims
-    return usuario_del_token(db, claims)
+    u = usuario_del_token(db, claims)
+    db.commit()   # suelta la conexión: lo que sigue es leer el cuerpo, que llega por la red
+    return u
 
 def error(e: TuboError):
     return JSONResponse({"error": e.mensaje, **e.extra}, status_code=e.status)
@@ -267,16 +268,16 @@ def _cerrar_sinc(db, u, request, ok, nuevas=None):
         log.warning("no se cerró la sincronización de %s", u.id, exc_info=True)
 
 @router.post("/api/tubo/instrucciones")
-async def instrucciones(request: Request, db=Depends(get_db)):
+def instrucciones(request: Request, db=Depends(get_db)):
     try:
         u = autenticar(request, db)
         v2 = request.headers.get("x-motor-version", "").strip() == "2"
         if not v2:
             try:
-                cuerpo = json.loads(await request.body() or b"null")
+                pedido = json.loads(cuerpo(request) or b"null")
             except ValueError:
-                cuerpo = None
-            v2 = isinstance(cuerpo, dict) and cuerpo.get("motor_version") == 2
+                pedido = None
+            v2 = isinstance(pedido, dict) and pedido.get("motor_version") == 2
         if not v2:
             return instrucciones_de(db, u)   # motor viejo: exactamente lo de siempre
         return instrucciones_v2(db, u, request.state.claims)
@@ -284,12 +285,12 @@ async def instrucciones(request: Request, db=Depends(get_db)):
         return error(e)
 
 @router.post("/api/tubo/avance")
-async def avance(request: Request, db=Depends(get_db)):
+def avance(request: Request, db=Depends(get_db)):
     from . import sincronizar
     try:
         u = autenticar(request, db)
         try:
-            c = json.loads(await request.body() or b"null")
+            c = json.loads(cuerpo(request) or b"null")
         except ValueError:
             c = None
         if not isinstance(c, dict) or c.get("paso") not in PASOS:
@@ -321,10 +322,10 @@ async def avance(request: Request, db=Depends(get_db)):
     return {"ok": True}
 
 @router.post("/api/tubo/subida")
-async def subida(request: Request, db=Depends(get_db)):
+def subida(request: Request, db=Depends(get_db)):
     try:
         u = autenticar(request, db)
-        crudo = _descomprimir(await request.body(), request.headers.get("content-encoding", ""))
+        crudo = _descomprimir(cuerpo(request), request.headers.get("content-encoding", ""))
         try:
             pq = json.loads(crudo)
         except ValueError:
@@ -359,7 +360,7 @@ async def subida(request: Request, db=Depends(get_db)):
     u.historial_desde = None   # el pedido pendiente se cumplió con esta subida
     db.commit()
     try:   # N3: «ya llegó tu corrida»; pase lo que pase, la respuesta al tubo es la misma
-        await run_in_threadpool(avisos.corrida_llegada, db, request, u, (pq.get("archivos") or {}).get("activities"), previas, avisar)
+        avisos.corrida_llegada(db, request, u, (pq.get("archivos") or {}).get("activities"), previas, avisar)
     except Exception:   # noqa: BLE001
         log.warning("no se avisó la corrida de %s", u.id, exc_info=True)
     _cerrar_sinc(db, u, request, True, (cuentas.get("actividad") or {}).get("nuevos"))

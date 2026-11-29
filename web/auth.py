@@ -66,6 +66,12 @@ def aceptar_invitacion(db: Session, token: str, correo: str) -> Usuario | None:
     correo = normalizar_correo(correo)
     if inv is None or not correo_valido(correo) or buscar_por_correo(db, correo):
         return None
+    # un solo uso aun con dos envíos a la vez: solo gana quien la marca
+    tomada = db.execute(Invitacion.__table__.update().where(
+        Invitacion.token_hash == inv.token_hash, Invitacion.usada_en.is_(None)).values(usada_en=ahora()))
+    if tomada.rowcount != 1:
+        db.rollback()
+        return None
     usuario = Usuario(correo=correo)
     db.add(usuario)
     db.flush()
@@ -131,12 +137,21 @@ def gastar_liga(db: Session, token: str) -> Usuario | None:
 
 # --- código de 6 dígitos por correo ---
 
+_TURNO_CODIGO = threading.Lock()   # las rutas corren en hilos: sin él, una ráfaga a la vez se saltaría el límite por hora
+
+
 def _hash_codigo(secret_key: str, usuario_id: int, codigo: str) -> str:
     return hmac.new(secret_key.encode(), f"{usuario_id}:{codigo}".encode(), hashlib.sha256).hexdigest()
 
 
 def crear_codigo(db: Session, secret_key: str, usuario: Usuario) -> str | None:
-    """Código de 6 dígitos (10 min, un uso, 5 intentos). None si ya pidió 5 en la última hora."""
+    """Código de 6 dígitos (10 min, un uso, 5 intentos). None si ya pidió 5 en la última hora. Hace commit."""
+    db.commit()   # nada retenido mientras se espera el turno
+    with _TURNO_CODIGO:
+        return _crear_codigo(db, secret_key, usuario)
+
+
+def _crear_codigo(db: Session, secret_key: str, usuario: Usuario) -> str | None:
     pedidos = db.scalar(select(func.count()).select_from(CodigoLogin).where(
         CodigoLogin.usuario_id == usuario.id, CodigoLogin.creada > ahora() - timedelta(hours=1)))
     if pedidos >= LIGAS_POR_HORA:

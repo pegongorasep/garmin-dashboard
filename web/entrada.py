@@ -32,16 +32,14 @@ def entrar_form(request: Request, usuario=Depends(actual)):
     return render(request, "entrar.html")
 
 @router.post("/entrar")
-async def entrar(request: Request, db=Depends(get_db)):
-    form = await formulario(request)
+def entrar(request: Request, form=Depends(formulario), db=Depends(get_db)):
     u = auth.buscar_por_correo(db, str(form.get("correo", "")))
     if u:
         _mandar_codigo(request, db, u, u.idioma or request.state.idioma)
     return render(request, "entrar.html", mensaje=request.state.t("entrar.mensaje_liga"), correo=auth.normalizar_correo(str(form.get("correo", ""))))   # siempre lo mismo
 
 @router.post("/entrar/codigo")
-async def entrar_codigo(request: Request, db=Depends(get_db)):
-    form = await formulario(request)
+def entrar_codigo(request: Request, form=Depends(formulario), db=Depends(get_db)):
     correo_in = str(form.get("correo", ""))
     u = auth.gastar_codigo(db, request.app.state.settings.secret_key, correo_in, str(form.get("codigo", "")))
     if u is None:
@@ -62,8 +60,7 @@ def liga_form(request: Request, token: str, usuario=Depends(actual), db=Depends(
     return render(request, "liga.html", no_valida=vigente is None, otra=otra)
 
 @router.post("/entrar/liga/{token}")
-async def liga(request: Request, token: str, db=Depends(get_db)):
-    await formulario(request)
+def liga(request: Request, token: str, form=Depends(formulario), db=Depends(get_db)):
     u = auth.gastar_liga(db, token)
     if u is None:
         return render(request, "liga.html", status=400, no_valida=True)
@@ -79,8 +76,7 @@ def invitacion_form(request: Request, token: str, db=Depends(get_db)):
     return render(request, "invitacion.html", no_valida=inv is None, nota=inv.nota if inv else None, token=token)
 
 @router.post("/invitacion/{token}")
-async def invitacion(request: Request, token: str, db=Depends(get_db)):
-    form = await formulario(request)
+def invitacion(request: Request, token: str, form=Depends(formulario), db=Depends(get_db)):
     correo_in = str(form.get("correo", ""))
     if auth.invitacion_vigente(db, token) is None:
         return render(request, "invitacion.html", status=400, no_valida=True)
@@ -92,8 +88,7 @@ async def invitacion(request: Request, token: str, db=Depends(get_db)):
     return render(request, "invitacion.html", mensaje=request.state.t("entrar.mensaje_liga"), correo=auth.normalizar_correo(correo_in))   # igual exista o no la cuenta
 
 @router.post("/idioma")
-async def cambiar_idioma(request: Request, usuario=Depends(actual), db=Depends(get_db)):
-    form = await formulario(request)
+def cambiar_idioma(request: Request, form=Depends(formulario), usuario=Depends(actual), db=Depends(get_db)):
     nuevo = str(form.get("idioma", ""))
     if nuevo not in i18n.idiomas():
         raise HTTPException(400, "Idioma no válido")
@@ -110,8 +105,7 @@ def salir_form(request: Request):
     return render(request, "salir.html")
 
 @router.post("/salir")
-async def salir(request: Request, db=Depends(get_db)):
-    await formulario(request)
+def salir(request: Request, form=Depends(formulario), db=Depends(get_db)):
     auth.cerrar_sesion(db, request.cookies.get(auth.COOKIE_SESION))
     request.app.state.memoria_idioma.olvidar_sesion(request.cookies.get(auth.COOKIE_SESION))
     resp = RedirectResponse("/", 303)

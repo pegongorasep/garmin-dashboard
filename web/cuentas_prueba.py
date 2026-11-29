@@ -34,8 +34,7 @@ def _con_liga(request, db, quien_admin, u: Usuario, settings, **extra):
 
 
 @router.post("/admin/prueba/crear")
-async def crear(request: Request, usuario=Depends(actual), db: Session = Depends(get_db), settings=Depends(get_settings)):
-    form = await formulario(request)
+def crear(request: Request, form=Depends(formulario), usuario=Depends(actual), db: Session = Depends(get_db), settings=Depends(get_settings)):
     quien = admin.admin_de(usuario, settings)
     nombre = str(form.get("nombre", "")).strip().lower()
     if not RE_NOMBRE.fullmatch(nombre):
@@ -50,8 +49,7 @@ async def crear(request: Request, usuario=Depends(actual), db: Session = Depends
 
 
 @router.post("/admin/prueba/liga")
-async def liga(request: Request, usuario=Depends(actual), db: Session = Depends(get_db), settings=Depends(get_settings)):
-    form = await formulario(request)
+def liga(request: Request, form=Depends(formulario), usuario=Depends(actual), db: Session = Depends(get_db), settings=Depends(get_settings)):
     quien = admin.admin_de(usuario, settings)
     return _con_liga(request, db, quien, de_prueba(db, form.get("id"), settings), settings)
 
@@ -61,8 +59,7 @@ def _hoy(request: Request, db: Session, u: Usuario):
 
 
 @router.post("/admin/prueba/llenar")
-async def llenar(request: Request, usuario=Depends(actual), db: Session = Depends(get_db), settings=Depends(get_settings)):
-    form = await formulario(request)
+def llenar(request: Request, form=Depends(formulario), usuario=Depends(actual), db: Session = Depends(get_db), settings=Depends(get_settings)):
     quien = admin.admin_de(usuario, settings)
     u = de_prueba(db, form.get("id"), settings)
     historial = str(form.get("historial", ""))
@@ -77,8 +74,7 @@ async def llenar(request: Request, usuario=Depends(actual), db: Session = Depend
 
 
 @router.post("/admin/prueba/reiniciar")
-async def reiniciar(request: Request, usuario=Depends(actual), db: Session = Depends(get_db), settings=Depends(get_settings)):
-    form = await formulario(request)
+def reiniciar(request: Request, form=Depends(formulario), usuario=Depends(actual), db: Session = Depends(get_db), settings=Depends(get_settings)):
     quien = admin.admin_de(usuario, settings)
     u = de_prueba(db, form.get("id"), settings)
     datos_prueba.reiniciar(db, u)
@@ -86,8 +82,7 @@ async def reiniciar(request: Request, usuario=Depends(actual), db: Session = Dep
 
 
 @router.post("/admin/prueba/corrida")
-async def corrida(request: Request, usuario=Depends(actual), db: Session = Depends(get_db), settings=Depends(get_settings)):
-    form = await formulario(request)
+def corrida(request: Request, form=Depends(formulario), usuario=Depends(actual), db: Session = Depends(get_db), settings=Depends(get_settings)):
     quien = admin.admin_de(usuario, settings)
     u = de_prueba(db, form.get("id"), settings)
     resultado, sesion = datos_prueba.llega_corrida(db, u, _hoy(request, db, u))
@@ -98,8 +93,7 @@ async def corrida(request: Request, usuario=Depends(actual), db: Session = Depen
     return admin.pagina(request, db, quien, prueba_error=t(f"admin.prueba_corrida_{resultado}", correo=u.correo))
 
 
-async def _completa(request, usuario, db, settings, pasada: bool):
-    form = await formulario(request)
+def _completa(request, form, usuario, db, settings, pasada: bool):
     quien = admin.admin_de(usuario, settings)
     u = de_prueba(db, form.get("id"), settings)
     resultado, n = datos_prueba.completa_semana(db, u, _hoy(request, db, u), pasada)
@@ -111,18 +105,17 @@ async def _completa(request, usuario, db, settings, pasada: bool):
 
 
 @router.post("/admin/prueba/semana")
-async def semana(request: Request, usuario=Depends(actual), db: Session = Depends(get_db), settings=Depends(get_settings)):
-    return await _completa(request, usuario, db, settings, False)
+def semana(request: Request, form=Depends(formulario), usuario=Depends(actual), db: Session = Depends(get_db), settings=Depends(get_settings)):
+    return _completa(request, form, usuario, db, settings, False)
 
 
 @router.post("/admin/prueba/semana_pasada")
-async def semana_pasada(request: Request, usuario=Depends(actual), db: Session = Depends(get_db), settings=Depends(get_settings)):
-    return await _completa(request, usuario, db, settings, True)
+def semana_pasada(request: Request, form=Depends(formulario), usuario=Depends(actual), db: Session = Depends(get_db), settings=Depends(get_settings)):
+    return _completa(request, form, usuario, db, settings, True)
 
 
 @router.post("/admin/prueba/inbody")
-async def inbody(request: Request, usuario=Depends(actual), db: Session = Depends(get_db), settings=Depends(get_settings)):
-    form = await formulario(request)
+def inbody(request: Request, form=Depends(formulario), usuario=Depends(actual), db: Session = Depends(get_db), settings=Depends(get_settings)):
     quien = admin.admin_de(usuario, settings)
     u = de_prueba(db, form.get("id"), settings)
     tipo = str(form.get("tipo", ""))
@@ -135,9 +128,8 @@ async def inbody(request: Request, usuario=Depends(actual), db: Session = Depend
     return admin.pagina(request, db, quien, prueba_error=t(f"admin.prueba_inbody_{resultado}", correo=u.correo))
 
 
-async def _logro(request, usuario, db, settings, nombre: str, hacer):
+def _logro(request, form, usuario, db, settings, nombre: str, hacer):
     """Dispara un logro: `hacer(db, u, hoy)` devuelve "lista" o el motivo del error (clave `admin.prueba_<nombre>_<motivo>`)."""
-    form = await formulario(request)
     quien = admin.admin_de(usuario, settings)
     u = de_prueba(db, form.get("id"), settings)
     resultado = hacer(db, u, _hoy(request, db, u))
@@ -148,23 +140,22 @@ async def _logro(request, usuario, db, settings, nombre: str, hacer):
 
 
 @router.post("/admin/prueba/record")
-async def record(request: Request, usuario=Depends(actual), db: Session = Depends(get_db), settings=Depends(get_settings)):
-    return await _logro(request, usuario, db, settings, "record", datos_prueba.nuevo_record)
+def record(request: Request, form=Depends(formulario), usuario=Depends(actual), db: Session = Depends(get_db), settings=Depends(get_settings)):
+    return _logro(request, form, usuario, db, settings, "record", datos_prueba.nuevo_record)
 
 
 @router.post("/admin/prueba/carrera")
-async def carrera(request: Request, usuario=Depends(actual), db: Session = Depends(get_db), settings=Depends(get_settings)):
-    return await _logro(request, usuario, db, settings, "carrera", datos_prueba.nueva_carrera)
+def carrera(request: Request, form=Depends(formulario), usuario=Depends(actual), db: Session = Depends(get_db), settings=Depends(get_settings)):
+    return _logro(request, form, usuario, db, settings, "carrera", datos_prueba.nueva_carrera)
 
 
 @router.post("/admin/prueba/termina_plan")
-async def termina_plan(request: Request, usuario=Depends(actual), db: Session = Depends(get_db), settings=Depends(get_settings)):
-    return await _logro(request, usuario, db, settings, "plan", lambda *a: datos_prueba.termina_plan(*a)[0])
+def termina_plan(request: Request, form=Depends(formulario), usuario=Depends(actual), db: Session = Depends(get_db), settings=Depends(get_settings)):
+    return _logro(request, form, usuario, db, settings, "plan", lambda *a: datos_prueba.termina_plan(*a)[0])
 
 
 @router.post("/admin/prueba/borrar")
-async def borrar(request: Request, usuario=Depends(actual), db: Session = Depends(get_db), settings=Depends(get_settings)):
-    form = await formulario(request)
+def borrar(request: Request, form=Depends(formulario), usuario=Depends(actual), db: Session = Depends(get_db), settings=Depends(get_settings)):
     quien = admin.admin_de(usuario, settings)
     u = de_prueba(db, form.get("id"), settings)
     correo = u.correo

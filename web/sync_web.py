@@ -120,6 +120,7 @@ def revisar_corrida(app, settings, cache: dict, db: Session, u: Usuario, viva: S
     """Viva sin avisos del motor: si la corrida ya terminó mal, la sincronización termina en `otra`."""
     if (ahora() - viva.actualizada).total_seconds() <= SIN_AVISOS_S or not conexion._gh_listo(u):
         return
+    db.commit()   # suelta la conexión mientras responde GitHub
     try:
         r = _corrida(cache, conexion.app_de(app, settings), u, viva)
     except InstalacionPerdida:
@@ -174,8 +175,7 @@ def api_sync_estado(request: Request, usuario=Depends(actual), db=Depends(get_db
 
 
 @router.post("/api/sync")
-async def api_sync_pedir(request: Request, usuario=Depends(actual), db=Depends(get_db), settings=Depends(get_settings)):
-    form = await formulario(request)   # CSRF
+def api_sync_pedir(request: Request, form=Depends(formulario), usuario=Depends(actual), db=Depends(get_db), settings=Depends(get_settings)):
     if usuario is None:
         return JSONResponse({"error": "Entra primero."}, status_code=401)
     t = request.state.t
@@ -193,6 +193,7 @@ async def api_sync_pedir(request: Request, usuario=Depends(actual), db=Depends(g
     if hechos >= DISPAROS_POR_HORA:
         return JSONResponse({"error": "limite", "texto": t("sync.limite")}, status_code=429)
     gh = conexion.app_de(request.app, settings)
+    db.commit()   # suelta la conexión mientras responde GitHub
     try:
         secreto, _ = conexion.estado_secreto(gh.secretos(usuario.gh_instalacion, usuario.repo))
     except InstalacionPerdida:

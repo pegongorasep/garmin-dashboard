@@ -384,8 +384,7 @@ def paso1(request: Request, atleta_id: int | None = None, usuario=Depends(actual
     return pantalla(request, ctx, 1, preset=preset_carrera(request.query_params, ctx["hoy"]))
 doble(router, "get", "/plan/nuevo", paso1)
 
-async def volver_nivel(request: Request, atleta_id: int | None = None, usuario=Depends(actual), db=Depends(get_db)):
-    form = await formulario(request)
+def volver_nivel(request: Request, atleta_id: int | None = None, form=Depends(formulario), usuario=Depends(actual), db=Depends(get_db)):
     atleta, ctx = contexto(request, db, usuario, atleta_id)
     if atleta is None:
         return ctx
@@ -395,9 +394,8 @@ async def volver_nivel(request: Request, atleta_id: int | None = None, usuario=D
     return pantalla(request, ctx, 1, nivel, v, nivel_previo=nivel)
 doble(router, "post", "/plan/nuevo/nivel", volver_nivel)
 
-async def paso2(request: Request, atleta_id: int | None = None, usuario=Depends(actual), db=Depends(get_db)):
+def paso2(request: Request, atleta_id: int | None = None, form=Depends(formulario), usuario=Depends(actual), db=Depends(get_db)):
     """Paso 2: las preguntas del nivel elegido. Llega desde el paso 1 (solo trae el nivel) o desde «Cambiar respuestas» (trae todo)."""
-    form = await formulario(request)
     atleta, ctx = contexto(request, db, usuario, atleta_id)
     if atleta is None:
         return ctx
@@ -454,9 +452,8 @@ def paquete(request, db, atleta, ctx, plan, v) -> dict:
     prev = vista_previa(plan, request.state.t, ctx["ajuste"])
     return {**prev, "ajuste_pct": ctx["ajuste"]["pct"], "plan": tarjeta_del_plan(request, db, atleta, ctx, plan, v)}
 
-async def vista(request: Request, atleta_id: int | None = None, usuario=Depends(actual), db=Depends(get_db)):
+def vista(request: Request, atleta_id: int | None = None, form=Depends(formulario), usuario=Depends(actual), db=Depends(get_db)):
     """Paso 3: la vista previa. No guarda nada."""
-    form = await formulario(request)
     atleta, ctx = contexto(request, db, usuario, atleta_id)
     if atleta is None:
         return ctx
@@ -472,9 +469,8 @@ async def vista(request: Request, atleta_id: int | None = None, usuario=Depends(
     return pantalla(request, ctx, 3, nivel, v, prev=paquete(request, db, atleta, ctx, plan, v), avisos_extra=avisos_calidad(nivel, v, ctx, t))
 doble(router, "post", "/plan/nuevo/vista", vista)
 
-async def vista_json(request: Request, atleta_id: int | None = None, usuario=Depends(actual), db=Depends(get_db)):
+def vista_json(request: Request, atleta_id: int | None = None, form=Depends(formulario), usuario=Depends(actual), db=Depends(get_db)):
     """Los botones de volumen sin recargar: lo mismo que pinta el paso 3 para otro `ajuste_pct`. No guarda nada (ni caché ni base)."""
-    form = await formulario(request)
     atleta, ctx = contexto(request, db, usuario, atleta_id)
     if atleta is None:
         return ctx
@@ -486,9 +482,8 @@ async def vista_json(request: Request, atleta_id: int | None = None, usuario=Dep
     return JSONResponse(paquete(request, db, atleta, ctx, plan, v), headers=sin_cache)
 doble(router, "post", "/plan/nuevo/vista.json", vista_json)
 
-async def confirmar(request: Request, atleta_id: int | None = None, usuario=Depends(actual), db=Depends(get_db)):
+def confirmar(request: Request, atleta_id: int | None = None, form=Depends(formulario), usuario=Depends(actual), db=Depends(get_db)):
     """Guarda el plan como el plan vivo (queda en el historial, se puede deshacer) y manda a la pestaña Plan."""
-    form = await formulario(request)
     atleta, ctx = contexto(request, db, usuario, atleta_id)
     if atleta is None:
         return ctx

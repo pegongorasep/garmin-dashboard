@@ -232,6 +232,8 @@ def notificar_varios(db, settings, avisos: list, mandar=None) -> int:
             preparados.append(p)
     todos = [e for _, envios in preparados for e in envios if e is not None]
     try:
+        if todos:
+            db.commit()   # nada abierto mientras se espera la red (un destinatario con el aviso apagado deja su lectura abierta)
         codigos = iter(mandar(todos) if todos else [])
         resultado = [[next(codigos, None) if e is not None else None for e in envios] for _, envios in preparados]
         muertos = [d[0] for (destinos, _), cs in zip(preparados, resultado) for d, c in zip(destinos, cs) if c in _ESTADOS_BORRAR]

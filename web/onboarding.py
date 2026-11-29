@@ -136,8 +136,7 @@ def bienvenida(request: Request, usuario=Depends(actual), db=Depends(get_db), se
 
 
 @router.post("/bienvenida/github")
-async def github(request: Request, usuario=Depends(actual), db=Depends(get_db), settings=Depends(get_settings)):
-    form = await formulario(request)
+def github(request: Request, form=Depends(formulario), usuario=Depends(actual), db=Depends(get_db), settings=Depends(get_settings)):
     if usuario is None:
         return RedirectResponse("/entrar", 303)
     e = estado(db, usuario)

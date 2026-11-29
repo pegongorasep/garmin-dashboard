@@ -11,6 +11,7 @@ from datetime import date, timezone
 
 from dashboard.ajustes import ConfigError, normalizar_config
 from sqlalchemy import select
+from starlette.concurrency import run_in_threadpool
 
 from dashboard.metricas import semana as mt_semana
 
@@ -338,15 +339,18 @@ def montar_mcp(app, settings) -> None:
     interna = srv.streamable_http_app(streamable_http_path="/", stateless_http=True, transport_security=seguridad)
     reto = f'Bearer resource_metadata="{base}/.well-known/oauth-protected-resource"'
 
+    def quien(token) -> int | None:
+        with app.state.sesiones() as db:
+            u = oauth.usuario_de_token(db, token, app.state.reloj().astimezone(timezone.utc).replace(tzinfo=None))
+            return u.id if u else None
+
     async def con_token(scope, receive, send):
         if scope["type"] != "http":
             return await interna(scope, receive, send)
         cab = {k.decode().lower(): v.decode("latin-1") for k, v in scope["headers"]}
         partes = cab.get("authorization", "").split(" ", 1)
         token = partes[1].strip() if len(partes) == 2 and partes[0].lower() == "bearer" else None
-        with app.state.sesiones() as db:
-            u = oauth.usuario_de_token(db, token, app.state.reloj().astimezone(timezone.utc).replace(tzinfo=None))
-            uid = u.id if u else None
+        uid = await run_in_threadpool(quien, token)
         if uid is None:
             cuerpo = b'{"error":"invalid_token"}'
             await send({"type": "http.response.start", "status": 401, "headers": [

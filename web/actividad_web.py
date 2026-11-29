@@ -46,8 +46,7 @@ def ver(request, usuario, db, atleta_id, actividad_id=None):
     fecha = q.get("fecha") or hoy.isoformat()
     return pantalla(request, db, usuario, atleta, {"tipo": tipo, "fecha": fecha})
 
-async def guardar(request, usuario, db, atleta_id, actividad_id=None):
-    form = await formulario(request)
+def guardar(request, form, usuario, db, atleta_id, actividad_id=None):
     atleta, redir = resolver(db, usuario, atleta_id)
     if redir:
         return redir
@@ -69,8 +68,7 @@ async def guardar(request, usuario, db, atleta_id, actividad_id=None):
     db.commit()
     return RedirectResponse(f"{prefijo(usuario, atleta)}/#hoy", 303)
 
-async def borrar(request, usuario, db, atleta_id, actividad_id):
-    await formulario(request)
+def borrar(request, form, usuario, db, atleta_id, actividad_id):
     atleta, redir = resolver(db, usuario, atleta_id)
     if redir:
         return redir
@@ -79,10 +77,9 @@ async def borrar(request, usuario, db, atleta_id, actividad_id):
     return RedirectResponse(f"{prefijo(usuario, atleta)}/#hoy", 303)
 
 
-async def carrera(request: Request, atleta_id: int | None = None, usuario=Depends(actual), db=Depends(get_db)):
+def carrera(request: Request, atleta_id: int | None = None, form=Depends(formulario), usuario=Depends(actual), db=Depends(get_db)):
     """Marcar o quitar a mano una corrida como carrera (`corrida.marcas_carrera`; lo manual gana a lo automático).
     Recibe `ref` (el identificador opaco que mandó el motor) y `valor` (`si` o `no`); la corrida debe ser de la persona."""
-    form = await formulario(request)
     atleta, redir = resolver(db, usuario, atleta_id)
     if redir:
         return redir
@@ -110,20 +107,20 @@ def _nueva(request: Request, atleta_id: int | None = None, usuario=Depends(actua
     return ver(request, usuario, db, atleta_id)
 
 
-async def _nueva_post(request: Request, atleta_id: int | None = None, usuario=Depends(actual), db=Depends(get_db)):
-    return await guardar(request, usuario, db, atleta_id)
+def _nueva_post(request: Request, atleta_id: int | None = None, form=Depends(formulario), usuario=Depends(actual), db=Depends(get_db)):
+    return guardar(request, form, usuario, db, atleta_id)
 
 
 def _editar(request: Request, actividad_id: int, atleta_id: int | None = None, usuario=Depends(actual), db=Depends(get_db)):
     return ver(request, usuario, db, atleta_id, actividad_id)
 
 
-async def _editar_post(request: Request, actividad_id: int, atleta_id: int | None = None, usuario=Depends(actual), db=Depends(get_db)):
-    return await guardar(request, usuario, db, atleta_id, actividad_id)
+def _editar_post(request: Request, actividad_id: int, atleta_id: int | None = None, form=Depends(formulario), usuario=Depends(actual), db=Depends(get_db)):
+    return guardar(request, form, usuario, db, atleta_id, actividad_id)
 
 
-async def _borrar(request: Request, actividad_id: int, atleta_id: int | None = None, usuario=Depends(actual), db=Depends(get_db)):
-    return await borrar(request, usuario, db, atleta_id, actividad_id)
+def _borrar(request: Request, actividad_id: int, atleta_id: int | None = None, form=Depends(formulario), usuario=Depends(actual), db=Depends(get_db)):
+    return borrar(request, form, usuario, db, atleta_id, actividad_id)
 
 
 for _base in ("", "/a/{atleta_id}"):   # la misma pantalla para la persona y, bajo /a/<id>, para su coach

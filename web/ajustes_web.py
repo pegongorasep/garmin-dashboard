@@ -173,9 +173,8 @@ def ajustes_get_atleta(request: Request, atleta_id: int, usuario=Depends(actual)
     return pantalla_ajustes(request, usuario, db, atleta_id)
 
 @router.post("/ajustes/garmin/desconectar")
-async def ajustes_garmin_desconectar(request: Request, usuario=Depends(actual), db=Depends(get_db)):
+def ajustes_garmin_desconectar(request: Request, form=Depends(formulario), usuario=Depends(actual), db=Depends(get_db)):
     """«Sí, desconectar»: solo la propia persona. Los datos se quedan; se pierde el vínculo con la copia y la app."""
-    await formulario(request)
     if usuario is None:
         return RedirectResponse("/entrar", 303)
     if usuario.repo_id or usuario.gh_instalacion:
@@ -184,9 +183,8 @@ async def ajustes_garmin_desconectar(request: Request, usuario=Depends(actual), 
     return RedirectResponse("/ajustes?garmin=desconectado", 303)
 
 @router.post("/ajustes/compartir")
-async def ajustes_compartir(request: Request, usuario=Depends(actual), db=Depends(get_db)):
+def ajustes_compartir(request: Request, form=Depends(formulario), usuario=Depends(actual), db=Depends(get_db)):
     """Los dos interruptores sociales (actividades y plan). Solo la propia persona: un coach no los cambia."""
-    form = await formulario(request)
     if usuario is None:
         return RedirectResponse("/entrar", 303)
     usuario.compartir_actividades = form.get("compartir_actividades") == "1"
@@ -195,10 +193,9 @@ async def ajustes_compartir(request: Request, usuario=Depends(actual), db=Depend
     return RedirectResponse("/ajustes?ok=1", 303)
 
 @router.post("/ajustes/plan")
-async def ajustes_plan(request: Request, usuario=Depends(actual), db=Depends(get_db)):
+def ajustes_plan(request: Request, form=Depends(formulario), usuario=Depends(actual), db=Depends(get_db)):
     """«Quiero un plan de running» (lleva a /plan/nuevo) o «Quitar mi plan» (sin_plan=True;
     el plan guardado se queda). Solo la propia persona."""
-    form = await formulario(request)
     if usuario is None:
         return RedirectResponse("/entrar", 303)
     if form.get("accion") == "quitar":
@@ -207,9 +204,8 @@ async def ajustes_plan(request: Request, usuario=Depends(actual), db=Depends(get
         return RedirectResponse("/", 303)
     return RedirectResponse("/plan/nuevo", 303)   # el plan se arma ahí; sin_plan pasa a False al confirmar
 
-async def guardar_ajustes(request: Request, usuario, db, atleta_id):
+def guardar_ajustes(request: Request, form, usuario, db, atleta_id):
     """Guardar los ajustes generales: nunca rehace el plan ni pide confirmación."""
-    form = await formulario(request)
     atleta, redir = resolver(db, usuario, atleta_id)
     if redir:
         return redir
@@ -237,12 +233,12 @@ async def guardar_ajustes(request: Request, usuario, db, atleta_id):
     return RedirectResponse(f"{pref}/ajustes?ok=1", 303)
 
 @router.post("/ajustes")
-async def ajustes_post(request: Request, usuario=Depends(actual), db=Depends(get_db)):
-    return await guardar_ajustes(request, usuario, db, None)
+def ajustes_post(request: Request, form=Depends(formulario), usuario=Depends(actual), db=Depends(get_db)):
+    return guardar_ajustes(request, form, usuario, db, None)
 
 @router.post("/a/{atleta_id}/ajustes")
-async def ajustes_post_atleta(request: Request, atleta_id: int, usuario=Depends(actual), db=Depends(get_db)):
-    return await guardar_ajustes(request, usuario, db, atleta_id)
+def ajustes_post_atleta(request: Request, atleta_id: int, form=Depends(formulario), usuario=Depends(actual), db=Depends(get_db)):
+    return guardar_ajustes(request, form, usuario, db, atleta_id)
 
 # ---------- historial ----------
 def fila_historial(db, c, tz, crudo, hoy, snaps, pendientes, idioma="es"):
@@ -273,8 +269,7 @@ def historial_get(request: Request, usuario=Depends(actual), db=Depends(get_db))
 def historial_get_atleta(request: Request, atleta_id: int, usuario=Depends(actual), db=Depends(get_db)):
     return pantalla_historial(request, usuario, db, atleta_id, ok=request.query_params.get("ok"))
 
-async def historial_accion(request: Request, usuario, db, atleta_id, accion: str, cambio_id: int | None = None):   # accion: visto | deshacer
-    await formulario(request)
+def historial_accion(request: Request, form, usuario, db, atleta_id, accion: str, cambio_id: int | None = None):   # accion: visto | deshacer
     atleta, redir = resolver(db, usuario, atleta_id)
     if redir:
         return redir
@@ -296,28 +291,28 @@ async def historial_accion(request: Request, usuario, db, atleta_id, accion: str
     return RedirectResponse(f"{pref}/historial?ok=deshecho", 303)
 
 @router.post("/historial/visto")
-async def historial_visto(request: Request, usuario=Depends(actual), db=Depends(get_db)):
-    return await historial_accion(request, usuario, db, None, "visto")
+def historial_visto(request: Request, form=Depends(formulario), usuario=Depends(actual), db=Depends(get_db)):
+    return historial_accion(request, form, usuario, db, None, "visto")
 
 @router.post("/historial/{cambio_id}/visto")
-async def historial_visto_uno(request: Request, cambio_id: int, usuario=Depends(actual), db=Depends(get_db)):
-    return await historial_accion(request, usuario, db, None, "visto", cambio_id)
+def historial_visto_uno(request: Request, cambio_id: int, form=Depends(formulario), usuario=Depends(actual), db=Depends(get_db)):
+    return historial_accion(request, form, usuario, db, None, "visto", cambio_id)
 
 @router.post("/a/{atleta_id}/historial/{cambio_id}/visto")
-async def historial_visto_uno_atleta(request: Request, atleta_id: int, cambio_id: int, usuario=Depends(actual), db=Depends(get_db)):
-    return await historial_accion(request, usuario, db, atleta_id, "visto", cambio_id)
+def historial_visto_uno_atleta(request: Request, atleta_id: int, cambio_id: int, form=Depends(formulario), usuario=Depends(actual), db=Depends(get_db)):
+    return historial_accion(request, form, usuario, db, atleta_id, "visto", cambio_id)
 
 @router.post("/historial/{cambio_id}/deshacer")
-async def historial_deshacer(request: Request, cambio_id: int, usuario=Depends(actual), db=Depends(get_db)):
-    return await historial_accion(request, usuario, db, None, "deshacer", cambio_id)
+def historial_deshacer(request: Request, cambio_id: int, form=Depends(formulario), usuario=Depends(actual), db=Depends(get_db)):
+    return historial_accion(request, form, usuario, db, None, "deshacer", cambio_id)
 
 @router.post("/a/{atleta_id}/historial/visto")
-async def historial_visto_atleta(request: Request, atleta_id: int, usuario=Depends(actual), db=Depends(get_db)):
-    return await historial_accion(request, usuario, db, atleta_id, "visto")
+def historial_visto_atleta(request: Request, atleta_id: int, form=Depends(formulario), usuario=Depends(actual), db=Depends(get_db)):
+    return historial_accion(request, form, usuario, db, atleta_id, "visto")
 
 @router.post("/a/{atleta_id}/historial/{cambio_id}/deshacer")
-async def historial_deshacer_atleta(request: Request, atleta_id: int, cambio_id: int, usuario=Depends(actual), db=Depends(get_db)):
-    return await historial_accion(request, usuario, db, atleta_id, "deshacer", cambio_id)
+def historial_deshacer_atleta(request: Request, atleta_id: int, cambio_id: int, form=Depends(formulario), usuario=Depends(actual), db=Depends(get_db)):
+    return historial_accion(request, form, usuario, db, atleta_id, "deshacer", cambio_id)
 
 
 
@@ -389,8 +384,7 @@ def formulario_get(request, usuario, db, atleta_id, fecha=None):
     return render(request, "cuerpo_form.html", med=med or {"fecha": date.today().isoformat()}, editando=bool(fecha), orig=fecha,
                   error=None, **ctx(db, usuario, atleta))
 
-async def guardar(request, usuario, db, atleta_id, fecha=None):
-    form = await formulario(request)
+def guardar(request, form, usuario, db, atleta_id, fecha=None):
     atleta, redir = resolver(db, usuario, atleta_id)
     if redir:
         return redir
@@ -412,8 +406,7 @@ async def guardar(request, usuario, db, atleta_id, fecha=None):
                            f"{verbo} la medición InBody del {med['fecha']} (peso {med['peso_kg']} kg)", {"inbody": nuevas})
     return RedirectResponse(f"{prefijo(usuario, atleta)}/cuerpo?ok=1", 303)
 
-async def borrar(request, usuario, db, atleta_id, fecha):
-    await formulario(request)
+def borrar(request, form, usuario, db, atleta_id, fecha):
     atleta, redir = resolver(db, usuario, atleta_id)
     if redir:
         return redir
@@ -433,20 +426,20 @@ def cuerpo_nuevo(request: Request, atleta_id: int | None = None, usuario=Depends
     return formulario_get(request, usuario, db, atleta_id)
 
 
-async def cuerpo_nuevo_post(request: Request, atleta_id: int | None = None, usuario=Depends(actual), db=Depends(get_db)):
-    return await guardar(request, usuario, db, atleta_id)
+def cuerpo_nuevo_post(request: Request, atleta_id: int | None = None, form=Depends(formulario), usuario=Depends(actual), db=Depends(get_db)):
+    return guardar(request, form, usuario, db, atleta_id)
 
 
 def cuerpo_editar(request: Request, fecha: str, atleta_id: int | None = None, usuario=Depends(actual), db=Depends(get_db)):
     return formulario_get(request, usuario, db, atleta_id, fecha)
 
 
-async def cuerpo_editar_post(request: Request, fecha: str, atleta_id: int | None = None, usuario=Depends(actual), db=Depends(get_db)):
-    return await guardar(request, usuario, db, atleta_id, fecha)
+def cuerpo_editar_post(request: Request, fecha: str, atleta_id: int | None = None, form=Depends(formulario), usuario=Depends(actual), db=Depends(get_db)):
+    return guardar(request, form, usuario, db, atleta_id, fecha)
 
 
-async def cuerpo_borrar(request: Request, fecha: str, atleta_id: int | None = None, usuario=Depends(actual), db=Depends(get_db)):
-    return await borrar(request, usuario, db, atleta_id, fecha)
+def cuerpo_borrar(request: Request, fecha: str, atleta_id: int | None = None, form=Depends(formulario), usuario=Depends(actual), db=Depends(get_db)):
+    return borrar(request, form, usuario, db, atleta_id, fecha)
 
 
 for base in ("", "/a/{atleta_id}"):

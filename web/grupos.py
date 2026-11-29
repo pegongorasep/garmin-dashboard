@@ -142,8 +142,7 @@ def nuevo_get(request: Request, usuario=Depends(actual), db: Session = Depends(g
 
 
 @router.post("/grupos/nuevo")
-async def nuevo_post(request: Request, usuario=Depends(actual), db: Session = Depends(get_db)):
-    form = await formulario(request)
+def nuevo_post(request: Request, form=Depends(formulario), usuario=Depends(actual), db: Session = Depends(get_db)):
     if usuario is None:
         return sin_sesion()
     nombre = str(form.get("nombre", "")).strip()[:60]
@@ -176,8 +175,7 @@ def unirse_get(token: str, request: Request, usuario=Depends(actual), db: Sessio
 
 
 @router.post("/grupos/unirse/{token}")
-async def unirse_post(token: str, request: Request, usuario=Depends(actual), db: Session = Depends(get_db)):
-    await formulario(request)
+def unirse_post(token: str, request: Request, form=Depends(formulario), usuario=Depends(actual), db: Session = Depends(get_db)):
     if usuario is None:
         return sin_sesion()
     inv = liga_vigente(db, token)
@@ -211,9 +209,8 @@ def ver(gid: int, request: Request, usuario=Depends(actual), db: Session = Depen
 
 
 @router.post("/grupos/{gid}/invitar")
-async def invitar(gid: int, request: Request, usuario=Depends(actual), db: Session = Depends(get_db),
+def invitar(gid: int, request: Request, form=Depends(formulario), usuario=Depends(actual), db: Session = Depends(get_db),
                   settings=Depends(get_settings)):
-    await formulario(request)
     if usuario is None:
         return sin_sesion()
     p = propio(request, usuario, db, gid)
@@ -225,8 +222,7 @@ async def invitar(gid: int, request: Request, usuario=Depends(actual), db: Sessi
 
 
 @router.post("/grupos/{gid}/pausar")
-async def pausar(gid: int, request: Request, usuario=Depends(actual), db: Session = Depends(get_db)):
-    form = await formulario(request)
+def pausar(gid: int, request: Request, form=Depends(formulario), usuario=Depends(actual), db: Session = Depends(get_db)):
     if usuario is None:
         return sin_sesion()
     p = propio(request, usuario, db, gid)
@@ -238,8 +234,7 @@ async def pausar(gid: int, request: Request, usuario=Depends(actual), db: Sessio
 
 
 @router.post("/grupos/{gid}/salir")
-async def salir(gid: int, request: Request, usuario=Depends(actual), db: Session = Depends(get_db)):
-    await formulario(request)
+def salir(gid: int, request: Request, form=Depends(formulario), usuario=Depends(actual), db: Session = Depends(get_db)):
     if usuario is None:
         return sin_sesion()
     if propio(request, usuario, db, gid) is None:
@@ -250,8 +245,7 @@ async def salir(gid: int, request: Request, usuario=Depends(actual), db: Session
 
 
 @router.post("/grupos/{gid}/quitar/{uid}")
-async def quitar(gid: int, uid: int, request: Request, usuario=Depends(actual), db: Session = Depends(get_db)):
-    await formulario(request)
+def quitar(gid: int, uid: int, request: Request, form=Depends(formulario), usuario=Depends(actual), db: Session = Depends(get_db)):
     if usuario is None:
         return sin_sesion()
     p = propio(request, usuario, db, gid)

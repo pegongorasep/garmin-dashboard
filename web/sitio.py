@@ -112,9 +112,8 @@ def inicio(request: Request, usuario=Depends(actual), db=Depends(get_db)):
     return resp
 
 @router.post("/avisos/ocultar")
-async def ocultar_aviso(request: Request, usuario=Depends(actual), db=Depends(get_db)):
+def ocultar_aviso(request: Request, form=Depends(formulario), usuario=Depends(actual), db=Depends(get_db)):
     """«Entendido»: la persona da por visto un aviso hasta que cambie su huella. Solo en su propia cuenta."""
-    form = await formulario(request)
     if usuario is None or not puede_editar(db, usuario, usuario.id):
         raise HTTPException(403)
     aviso_id, huella = str(form.get("id", "")), str(form.get("huella", ""))

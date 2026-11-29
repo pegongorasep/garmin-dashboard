@@ -12,7 +12,6 @@ from datetime import date, timedelta
 
 import sqlalchemy as sa
 from fastapi import APIRouter, Depends, Request
-from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -230,8 +229,7 @@ def api_feed(antes: str | None = None, persona: int | None = None, usuario=Depen
 
 
 @router.post("/api/juntos/reaccionar")
-async def api_reaccionar(request: Request, usuario=Depends(actual), db: Session = Depends(get_db), settings=Depends(get_settings)):
-    form = await formulario(request)
+def api_reaccionar(request: Request, form=Depends(formulario), usuario=Depends(actual), db: Session = Depends(get_db), settings=Depends(get_settings)):
     if usuario is None:
         return JSONResponse({"error": "Entra primero."}, status_code=401)
     try:
@@ -261,7 +259,7 @@ async def api_reaccionar(request: Request, usuario=Depends(actual), db: Session 
         nueva = True
     db.commit()
     if nueva:   # N2: solo la reacción nueva avisa (quitar no); ya guardada, y si el aviso falla nada cambia
-        await run_in_threadpool(avisos.reaccion, db, settings, usuario, dueno_id, clave, request.app.state.mandar_push)
+        avisos.reaccion(db, settings, usuario, dueno_id, clave, request.app.state.mandar_push)
     return {"clave": clave, "reacciones": reacciones_de(db, usuario, [clave]).get(clave, {})}
 
 
@@ -287,8 +285,7 @@ def api_comentarios(dueno: int = 0, clave: str = "", usuario=Depends(actual), db
 
 
 @router.post("/api/juntos/comentar")
-async def api_comentar(request: Request, usuario=Depends(actual), db: Session = Depends(get_db), settings=Depends(get_settings)):
-    form = await formulario(request)
+def api_comentar(request: Request, form=Depends(formulario), usuario=Depends(actual), db: Session = Depends(get_db), settings=Depends(get_settings)):
     if usuario is None:
         return JSONResponse({"error": "Entra primero."}, status_code=401)
     try:
@@ -309,13 +306,12 @@ async def api_comentar(request: Request, usuario=Depends(actual), db: Session = 
         return JSONResponse({"error": "Demasiados comentarios. Espera unos minutos."}, status_code=429)
     db.add(Comentario(clave=clave, dueno_id=dueno_id, autor_id=usuario.id, texto=texto))
     db.commit()
-    await run_in_threadpool(avisos.comentario, db, settings, usuario, dueno_id, clave, request.app.state.mandar_push)   # N2
+    avisos.comentario(db, settings, usuario, dueno_id, clave, request.app.state.mandar_push)   # N2
     return comentarios_de(db, usuario, dueno_id, clave)
 
 
 @router.post("/api/juntos/comentario/borrar")
-async def api_borrar_comentario(request: Request, usuario=Depends(actual), db: Session = Depends(get_db)):
-    form = await formulario(request)
+def api_borrar_comentario(request: Request, form=Depends(formulario), usuario=Depends(actual), db: Session = Depends(get_db)):
     if usuario is None:
         return JSONResponse({"error": "Entra primero."}, status_code=401)
     try:
@@ -342,8 +338,7 @@ def api_nuevo(usuario=Depends(actual), db: Session = Depends(get_db), settings=D
 
 
 @router.post("/api/juntos/visto")
-async def api_visto(request: Request, usuario=Depends(actual), db: Session = Depends(get_db)):
-    await formulario(request)
+def api_visto(request: Request, form=Depends(formulario), usuario=Depends(actual), db: Session = Depends(get_db)):
     if usuario is None:
         return JSONResponse({"error": "Entra primero."}, status_code=401)
     usuario.juntos_visto = ahora()

@@ -93,8 +93,7 @@ def simulador_pagina(request: Request, usuario=Depends(actual), settings=Depends
 
 
 @router.post("/admin/invitar")
-async def invitar(request: Request, usuario=Depends(actual), db: Session = Depends(get_db), settings=Depends(get_settings)):
-    form = await formulario(request)
+def invitar(request: Request, form=Depends(formulario), usuario=Depends(actual), db: Session = Depends(get_db), settings=Depends(get_settings)):
     admin = admin_de(usuario, settings)
     nota = str(form.get("nota", "")).strip()[:200] or None
     token = auth.crear_invitacion(db, admin.id, nota)
@@ -103,8 +102,7 @@ async def invitar(request: Request, usuario=Depends(actual), db: Session = Depen
 
 
 @router.post("/admin/revocar")
-async def revocar(request: Request, usuario=Depends(actual), db: Session = Depends(get_db), settings=Depends(get_settings)):
-    form = await formulario(request)
+def revocar(request: Request, form=Depends(formulario), usuario=Depends(actual), db: Session = Depends(get_db), settings=Depends(get_settings)):
     admin = admin_de(usuario, settings)
     ok = revocar_invitacion(db, str(form.get("id", "")))
     return pagina(request, db, admin, mensaje=request.state.t("admin.revocada" if ok else "admin.no_pendiente"))

@@ -48,8 +48,7 @@ def coach_ver(request: Request, usuario=Depends(actual), db=Depends(get_db)):
 
 
 @router.post("/coach/dar")
-async def coach_dar(request: Request, usuario=Depends(actual), db=Depends(get_db)):
-    form = await formulario(request)
+def coach_dar(request: Request, form=Depends(formulario), usuario=Depends(actual), db=Depends(get_db)):
     if usuario is None:
         return RedirectResponse("/entrar", 303)
     correo = str(form.get("correo", ""))
@@ -64,8 +63,7 @@ async def coach_dar(request: Request, usuario=Depends(actual), db=Depends(get_db
 
 
 @router.post("/coach/quitar/{coach_id}")
-async def coach_quitar(request: Request, coach_id: int, usuario=Depends(actual), db=Depends(get_db)):
-    await formulario(request)
+def coach_quitar(request: Request, coach_id: int, form=Depends(formulario), usuario=Depends(actual), db=Depends(get_db)):
     if usuario is None:
         return RedirectResponse("/entrar", 303)
     fila = db.get(Coach, coach_id)

@@ -107,8 +107,7 @@ def perfil_get(request: Request, usuario=Depends(actual), db: Session = Depends(
 
 
 @router.post("/perfil")
-async def perfil_post(request: Request, usuario=Depends(actual), db: Session = Depends(get_db)):
-    form = await formulario(request)
+def perfil_post(request: Request, form=Depends(formulario), usuario=Depends(actual), db: Session = Depends(get_db)):
     if usuario is None:
         return RedirectResponse("/entrar", 303)
     nombre, apellido = str(form.get("nombre", "")).strip()[:60], str(form.get("apellido", "")).strip()[:60]
@@ -122,7 +121,7 @@ async def perfil_post(request: Request, usuario=Depends(actual), db: Session = D
     archivo = form.get("foto")
     nueva = None
     if archivo is not None and getattr(archivo, "filename", ""):
-        crudo = await archivo.read(MAX_BYTES + 1)
+        crudo = archivo.file.read(MAX_BYTES + 1)
         if crudo:
             try:
                 nueva = procesar_foto(crudo)

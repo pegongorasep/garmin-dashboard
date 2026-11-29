@@ -102,8 +102,7 @@ def volver(usuario, atleta) -> str:
 
 def accion(nombre: str, hacer, desc_de=None):
     """Registra POST /plan/<nombre>. `hacer(crudo, cfg, plan, form, hoy, data)` devuelve (crudo, plan o None, descripción)."""
-    async def ruta(request: Request, atleta_id: int | None = None, usuario=Depends(actual), db=Depends(get_db)):
-        form = await formulario(request)
+    def ruta(request: Request, atleta_id: int | None = None, form=Depends(formulario), usuario=Depends(actual), db=Depends(get_db)):
         atleta, redir = aw.resolver(db, usuario, atleta_id)
         if redir:
             return redir
@@ -204,8 +203,7 @@ doble(router, "get", "/plan/propuesta.json", propuesta)
 
 # rutas con id en la ruta: se registran aparte para leer el parámetro
 def con_id(sufijo, que, descripcion, con_plan=False):
-    async def ruta(request: Request, ident: str, atleta_id: int | None = None, usuario=Depends(actual), db=Depends(get_db)):
-        form = await formulario(request)  # noqa: F841 -- se llama por efecto (valida el CSRF)
+    def ruta(request: Request, ident: str, atleta_id: int | None = None, form=Depends(formulario), usuario=Depends(actual), db=Depends(get_db)):
         atleta, redir = aw.resolver(db, usuario, atleta_id)
         if redir:
             return redir
@@ -265,8 +263,7 @@ def sesion_get(request: Request, n: int, sid: str, atleta_id: int | None = None,
     return editor(request, usuario, db, atleta_id, n, sid)
 doble(router, "get", "/plan/sesion/{n}/{sid}", sesion_get)
 
-async def sesion_post(request: Request, n: int, sid: str, atleta_id: int | None = None, usuario=Depends(actual), db=Depends(get_db)):
-    form = await formulario(request)
+def sesion_post(request: Request, n: int, sid: str, atleta_id: int | None = None, form=Depends(formulario), usuario=Depends(actual), db=Depends(get_db)):
     atleta, redir = aw.resolver(db, usuario, atleta_id)
     if redir:
         return redir

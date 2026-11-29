@@ -201,3 +201,9 @@ def test_sin_texto_en_espanol_fuera_del_catalogo():
     hallazgos = {f.name: [c for c in _literales_con_espanol(f) if c not in PERMITIDAS_ESPANOL] for f in archivos}
     hallazgos = {k: v for k, v in hallazgos.items() if v}
     assert not hallazgos, f"texto en español fuera de i18n/*.yaml: {hallazgos}"
+
+
+def test_idiomas_en_memoria_nadie_puede_cambiarlos():
+    primera = i18n.idiomas()
+    primera.append("xx")
+    assert i18n.idiomas() == ["en", "es"]

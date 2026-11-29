@@ -22,7 +22,7 @@ Local de Pedro: `garmin_connect.py` -> `dashboard/build.py` -> `site/data.json` 
 
 ## 2. Mapa de módulos
 
-Convención: todo módulo con rutas es `router = APIRouter()` con funciones de primer nivel y dependencias de `web/deps.py` (`get_db`, `actual`, `render`, `formulario`, `settings`, `doble`; leen `request.app.state`), registrado con `app.include_router(x.router)` en `crear_app()`. Sin `router` = lógica pura o utilería. Única excepción: `mcp_servidor.montar_mcp(app, settings)` (monta una sub-app ASGI en `/mcp` y su lifespan; no cabe en un router).
+Convención: todo módulo con rutas es `router = APIRouter()` con funciones de primer nivel y dependencias de `web/deps.py` (`get_db`, `actual`, `render`, `formulario`, `campos`, `cuerpo`, `settings`, `doble`; leen `request.app.state`), registrado con `app.include_router(x.router)` en `crear_app()`. Sin `router` = lógica pura o utilería. Única excepción: `mcp_servidor.montar_mcp(app, settings)` (monta una sub-app ASGI en `/mcp` y su lifespan; no cabe en un router).
 
 Imports: siempre de paquete (`from dashboard import metrics as m`, `from plan import pasos`, `from scripts import subir`); nada de `sys.path` ni imports planos. Solo los puntos de entrada que se corren como archivo (`garmin_connect.py`, `reloj.py`, `dashboard/build.py`, `scripts/subir.py`, `scripts/web_local.py`) insertan la raíz del repo en `sys.path` una vez; `pytest` usa `pythonpath = ["."]` (`pyproject.toml`).
 
@@ -164,7 +164,7 @@ Páginas varias
 
 **Ruta nueva de la web**
 1. Crea `web/<tema>.py` con `router = APIRouter()` y funciones de primer nivel que importan de `web/deps.py` (copia `web/coach.py`); regístralo con `app.include_router(<tema>.router)` en `crear_app()` de `web/app.py` (la tupla de módulos; el orden importa: `plan_nuevo` antes de `plan_web` porque `/plan/nuevo` no debe chocar con `/plan/{...}`; `sitio` va siempre al final por su `/{archivo}`).
-2. Todo POST empieza con `form = await formulario(request)` (verifica el CSRF, 403 si falla); en plantillas el campo es `csrf` (viene de `render`). Sin sesión: `RedirectResponse("/entrar", 303)`.
+2. **Ninguna ruta es `async def`**: la web es un solo proceso con un solo event loop, y una ruta `async` que espera un correo, a GitHub, a la base o calcula frena a todos. Con `def` corre en un hilo. Todo POST declara `form=Depends(formulario)` antes de `usuario`/`db` (verifica el CSRF, 403 si falla); en plantillas el campo es `csrf` (viene de `render`). Sin cookies (APIs): `campos` (formulario sin CSRF) o `cuerpo(request)` (bytes), de `deps.py`; son lo único que usa el loop. En un middleware o app ASGI, lo síncrono va con `run_in_threadpool`. Nunca la misma Session en dos hilos a la vez. Antes de una llamada de red lenta con la base ya consultada, `db.commit()` (suelta la conexión). `tests/test_web_velocidad.py` lo vigila. Las escrituras de un mismo remitente van de una en una (`_UnoALaVez`, `app.py`); lo que sea de un solo uso o con límite entre remitentes distintos debe aguantar hilos a la vez. Sin sesión: `RedirectResponse("/entrar", 303)`.
 3. Toda consulta de datos de una persona pasa por `permisos.puede_ver` / `puede_editar` (si no puede: 404). Páginas de edición: `ajustes_web.resolver(db, usuario, atleta_id)`; la ruta se repite bajo `/a/{atleta_id}/...` para el coach.
 4. Toda escritura a `ajustes`, `planes` o `inbody` va por `cambios.aplicar_cambio`.
 5. Textos por i18n, plantilla en `web/plantillas/`. Rutas públicas o de API que no deba cachear el service worker: `sw.js` ya ignora `/api`, `/oauth`, `/mcp`, `/admin`.

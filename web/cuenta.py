@@ -110,8 +110,7 @@ def descargar(usuario=Depends(actual), db: Session = Depends(get_db)):
 
 
 @router.post("/privacidad/mis-datos/borrar")
-async def borrar(request: Request, usuario=Depends(actual), db: Session = Depends(get_db)):
-    form = await formulario(request)
+def borrar(request: Request, form=Depends(formulario), usuario=Depends(actual), db: Session = Depends(get_db)):
     if usuario is None:
         return RedirectResponse("/entrar", 303)
     if str(form.get("confirmar", "")).strip() != PALABRA:

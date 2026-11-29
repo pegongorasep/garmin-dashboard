@@ -4,7 +4,6 @@ Solo la cuenta propia (no hay versión `/a/<id>` para el coach). La suscripción
 import time
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse, RedirectResponse
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
@@ -36,9 +35,8 @@ def ver(request: Request, usuario=Depends(actual), db: Session = Depends(get_db)
 
 
 @router.post("/notificaciones/tipos")
-async def tipos(request: Request, usuario=Depends(actual), db: Session = Depends(get_db)):
+def tipos(request: Request, form=Depends(formulario), usuario=Depends(actual), db: Session = Depends(get_db)):
     """Los interruptores: lo marcado queda prendido, lo demás se apaga (sin fila = prendido)."""
-    form = await formulario(request)
     if usuario is None:
         return RedirectResponse("/entrar", 303)
     db.execute(delete(NotificacionApagada).where(NotificacionApagada.usuario_id == usuario.id))
@@ -50,8 +48,7 @@ async def tipos(request: Request, usuario=Depends(actual), db: Session = Depends
 
 
 @router.post("/notificaciones/suscribir")
-async def suscribir(request: Request, usuario=Depends(actual), db: Session = Depends(get_db)):
-    form = await formulario(request)
+def suscribir(request: Request, form=Depends(formulario), usuario=Depends(actual), db: Session = Depends(get_db)):
     if usuario is None:
         raise HTTPException(401)
     try:
@@ -63,9 +60,8 @@ async def suscribir(request: Request, usuario=Depends(actual), db: Session = Dep
 
 
 @router.post("/notificaciones/estado")
-async def estado(request: Request, usuario=Depends(actual), db: Session = Depends(get_db)):
+def estado(request: Request, form=Depends(formulario), usuario=Depends(actual), db: Session = Depends(get_db)):
     """¿Este endpoint ya es mío? Si lo es, queda ligado a la sesión en curso (la de antes pudo vencer). (La página decide entre «Activar» y «Desactivar aquí»)."""
-    form = await formulario(request)
     if usuario is None:
         raise HTTPException(401)
     sesion = auth.hash_token(request.cookies.get(auth.COOKIE_SESION, ""))
@@ -73,8 +69,7 @@ async def estado(request: Request, usuario=Depends(actual), db: Session = Depend
 
 
 @router.post("/notificaciones/baja")
-async def baja(request: Request, usuario=Depends(actual), db: Session = Depends(get_db)):
-    form = await formulario(request)
+def baja(request: Request, form=Depends(formulario), usuario=Depends(actual), db: Session = Depends(get_db)):
     if usuario is None:
         raise HTTPException(401)
     push.quitar(db, usuario.id, str(form.get("endpoint", "")))
@@ -82,9 +77,8 @@ async def baja(request: Request, usuario=Depends(actual), db: Session = Depends(
 
 
 @router.post("/notificaciones/prueba")
-async def prueba(request: Request, usuario=Depends(actual), db: Session = Depends(get_db), cfg=Depends(settings)):
+def prueba(request: Request, form=Depends(formulario), usuario=Depends(actual), db: Session = Depends(get_db), cfg=Depends(settings)):
     """Una de prueba, solo a los dispositivos de esta persona; una cada 30 s."""
-    await formulario(request)
     if usuario is None:
         return RedirectResponse("/entrar", 303)
     ultimo = request.app.state.push_prueba
@@ -92,6 +86,6 @@ async def prueba(request: Request, usuario=Depends(actual), db: Session = Depend
     if ahora - ultimo.get(usuario.id, -ESPERA_PRUEBA_S) < ESPERA_PRUEBA_S:
         return RedirectResponse("/notificaciones?error=espera", 303)
     ultimo[usuario.id] = ahora
-    n = await run_in_threadpool(push.notificar, db, cfg, usuario, "prueba", lambda idioma: (i18n.t("notif.prueba_t", idioma), i18n.t("notif.prueba_x", idioma)), "/notificaciones", "prueba",
+    n = push.notificar(db, cfg, usuario, "prueba", lambda idioma: (i18n.t("notif.prueba_t", idioma), i18n.t("notif.prueba_x", idioma)), "/notificaciones", "prueba",
                        mandar=request.app.state.mandar_push)
     return RedirectResponse("/notificaciones?" + ("ok=prueba" if n else "error=prueba"), 303)

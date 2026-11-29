@@ -54,6 +54,7 @@ def estado(request: Request, usuario=Depends(actual), db=Depends(get_db), settin
     if out["resuelta"]:
         return out
     if con_app(usuario, settings):
+        db.commit()   # suelta la conexión mientras responde GitHub
         try:
             out["cambiada"] = secreto_cambiado(
                 conexion.app_de(request.app, settings).secretos(usuario.gh_instalacion, usuario.repo), usuario.key_rechazada_desde)
@@ -63,15 +64,15 @@ def estado(request: Request, usuario=Depends(actual), db=Depends(get_db), settin
 
 
 @router.post("/api/garmin/key/comprobar")
-async def comprobar(request: Request, usuario=Depends(actual), db=Depends(get_db), settings=Depends(get_settings)):
+def comprobar(request: Request, form=Depends(formulario), usuario=Depends(actual), db=Depends(get_db), settings=Depends(get_settings)):
     """Corre una sincronización normal (trae también los días que faltaron). Sin `forzar` exige que el secreto haya cambiado."""
-    form = await formulario(request)
     if usuario is None:
         return JSONResponse({"error": "Entra primero."}, status_code=401)
     if not con_app(usuario, settings):
         return JSONResponse({"error": "sin_conexion"}, status_code=409)
     gh = conexion.app_de(request.app, settings)
     if not (form or {}).get("forzar"):
+        db.commit()   # suelta la conexión mientras responde GitHub
         try:
             cambiada = secreto_cambiado(gh.secretos(usuario.gh_instalacion, usuario.repo), usuario.key_rechazada_desde)
         except Exception:   # noqa: BLE001

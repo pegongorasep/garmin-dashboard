@@ -1,7 +1,9 @@
 """Arranque de la web: `crear_app()` solo configura (settings, `app.state`, middlewares, errores y el orden de los routers).
 Las rutas viven en cada módulo (`router = APIRouter()`, dependencias en `deps.py`); las pruebas le pasan su propia base y su propio correo."""
+import asyncio
 from datetime import datetime, timezone
 
+import jwt
 from fastapi import FastAPI, Request
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
@@ -54,6 +56,43 @@ async def _idioma_de_la_peticion(request: Request, call_next):
     request.state.idioma = elegido
     request.state.t = lambda clave, **vars: i18n.t(clave, elegido, **vars)
     return await call_next(request)
+
+
+def _de_quien(peticion: Request) -> str | None:
+    """La llave del turno: quién manda (repo del tubo, sesión o cookie CSRF). None: sin identidad, no hace fila."""
+    permiso = peticion.headers.get("authorization", "")
+    if peticion.url.path.startswith("/api/tubo/"):
+        try:   # sin verificar: solo ordena; la ruta es la que verifica el token
+            return f"repo:{jwt.decode(permiso[7:].strip(), options={'verify_signature': False}).get('repository_id')}"
+        except jwt.PyJWTError:
+            pass
+    return peticion.cookies.get(auth.COOKIE_SESION) or peticion.cookies.get(auth.COOKIE_CSRF)
+
+
+class _UnoALaVez:
+    """Las escrituras de un mismo remitente van de una en una (un doble toque no corre dos veces a la vez: las rutas corren en
+    hilos y casi todas leen, deciden y escriben). Espera en el event loop, sin ocupar hilos; los demás no se frenan.
+    `/mcp` queda fuera."""
+
+    def __init__(self, app):
+        self.app = app
+        self.turnos: dict[str, list] = {}   # llave -> [candado, peticiones que lo usan]; solo mientras haya alguna
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http" or scope["method"] in ("GET", "HEAD", "OPTIONS") or scope["path"].startswith("/mcp"):
+            return await self.app(scope, receive, send)
+        llave = _de_quien(Request(scope))
+        if llave is None:
+            return await self.app(scope, receive, send)
+        turno = self.turnos.setdefault(llave, [asyncio.Lock(), 0])
+        turno[1] += 1
+        try:
+            async with turno[0]:
+                await self.app(scope, receive, send)
+        finally:
+            turno[1] -= 1
+            if not turno[1]:
+                del self.turnos[llave]
 
 
 class _GzipPorRuta:
@@ -120,6 +159,7 @@ def crear_app(settings: Settings | None = None, motor=None, enviar=None, reloj=N
     app.state.plantillas.env.filters["negritas"] = sitio.negritas
     app.state.plantillas.env.filters["est"] = version.con_version   # {{ "/base.js"|est }}: el archivo con su versión
     app.mount("/estaticos", StaticFiles(directory=str(WEB / "estaticos")), name="estaticos")
+    app.add_middleware(_UnoALaVez)   # el primero que se agrega queda pegado a las rutas
     app.middleware("http")(_idioma_de_la_peticion)
     app.middleware("http")(_cabeceras)
     app.add_middleware(_GzipPorRuta)   # el último que se agrega queda por fuera de todos

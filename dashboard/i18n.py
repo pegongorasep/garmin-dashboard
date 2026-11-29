@@ -17,8 +17,14 @@ ESTRICTO = False
 _VARS = re.compile(r"\{(\w+)\}")
 
 
+@lru_cache(maxsize=None)
+def _idiomas() -> tuple[str, ...]:
+    return tuple(sorted(p.stem for p in DIR.glob("*.yaml")))
+
+
 def idiomas() -> list[str]:
-    return sorted(p.stem for p in DIR.glob("*.yaml"))
+    """Los idiomas con catálogo. El disco se mira una vez (`t()` lo pregunta en cada texto); cada llamada da su propia lista."""
+    return list(_idiomas())
 
 
 @lru_cache(maxsize=None)
@@ -34,7 +40,7 @@ def variables(texto: str) -> set[str]:
 
 
 def t(clave: str, idioma: str = DEFECTO, **vars) -> str:
-    cat = cargar(idioma if idioma in idiomas() else DEFECTO)
+    cat = cargar(idioma if idioma in _idiomas() else DEFECTO)
     texto = cat.get(clave)
     if texto is None:
         if ESTRICTO:
