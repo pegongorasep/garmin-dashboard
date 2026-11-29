@@ -1,0 +1,100 @@
+# Ruta de «Tu viaje»: Países Bajos (Holanda). Mismo formato que yucatan.yaml. Agregar una ruta = agregar un bloque a `rutas` (personales) o `grupo`.
+# Cada parada: [nombre, longitud, latitud, km desde el inicio, dibujo, nombre en inglés (opcional)]. La última parada = km de la ruta.
+# Opcionales en inglés: `nombre_en` y `corto_en` del país, `nombre_en` y `dato_en` de cada ruta, 5.º elemento de `inicio`. Sin ellos sale el español.
+# Distancias por carretera desde La Haya, verificadas (aprox.) en fuentes públicas; ver docs/PLAN_VIAJE.md.
+pais: holanda
+nombre: Países Bajos
+nombre_en: The Netherlands
+corto: Holanda
+corto_en: Holland
+inicio: [La Haya, 4.30, 52.07, binnenhof, The Hague]
+costa: [[3.1, 51.28], [3.37, 51.38], [3.43, 51.53], [3.55, 51.6], [3.7, 51.68], [3.85, 51.74], [3.95, 51.82], [4.07, 51.88], [4.0, 51.95], [4.12, 51.99], [4.2, 52.06], [4.27, 52.12], [4.37, 52.22], [4.43, 52.28], [4.52, 52.37], [4.58, 52.46], [4.62, 52.58], [4.66, 52.72], [4.69, 52.84], [4.74, 52.97], [4.9, 52.93], [5.04, 52.95], [5.34, 53.085], [5.41, 53.19], [5.6, 53.27], [5.89, 53.39], [6.2, 53.42], [6.5, 53.4], [6.83, 53.46], [6.93, 53.34], [7.2, 53.27], [7.7, 53.2], [8.6, 52.4], [8.6, 49.4], [3.0, 49.4], [2.4, 50.7]]
+agua: [[5.06, 52.915], [5.32, 53.055], [5.39, 53.035], [5.43, 52.97], [5.38, 52.92], [5.36, 52.885], [5.45, 52.82], [5.68, 52.83], [5.62, 52.7], [5.55, 52.62], [5.44, 52.52], [5.3, 52.4], [5.22, 52.345], [5.07, 52.335], [5.04, 52.4], [5.07, 52.5], [5.05, 52.59], [5.06, 52.635], [5.18, 52.665], [5.28, 52.685], [5.33, 52.7], [5.29, 52.72], [5.2, 52.745], [5.1, 52.79]]
+isla: [4.81, 53.09, 0.055, 0.1]
+deco: [tulipan, vaca]
+mar: [velero, lancha]
+rutas:
+  - id: keukenhof
+    nombre: Keukenhof
+    km: 32
+    paradas:
+      - [Leiden, 4.48, 52.16, 20, pueblo]
+      - [Keukenhof, 4.55, 52.27, 32, tulipanes]
+    dato: Cada año se plantan unos 7 millones de bulbos.
+    dato_en: About 7 million bulbs are planted here every year.
+  - id: kinderdijk
+    nombre: Kinderdijk
+    km: 47
+    paradas:
+      - [Delft, 4.36, 52.01, 11, torre]
+      - [Róterdam, 4.48, 51.92, 25, puente, Rotterdam]
+      - [Kinderdijk, 4.64, 51.88, 47, molino]
+    dato: Sus 19 molinos son Patrimonio de la Humanidad desde 1997.
+    dato_en: Its 19 windmills have been a World Heritage Site since 1997.
+  - id: amsterdam
+    nombre: Ámsterdam
+    nombre_en: Amsterdam
+    km: 67
+    paradas:
+      - [Leiden, 4.48, 52.16, 20, pueblo]
+      - [Haarlem, 4.65, 52.39, 48, torre]
+      - [Ámsterdam, 4.9, 52.37, 67, canal, Amsterdam]
+    dato: Sus canales suman unos 100 km.
+    dato_en: Its canals add up to about 100 km.
+  - id: giethoorn
+    nombre: Giethoorn
+    km: 165
+    paradas:
+      - [Utrecht, 5.12, 52.09, 62, torre]
+      - [Amersfoort, 5.39, 52.16, 85, pueblo]
+      - [Zwolle, 6.08, 52.52, 138, pueblo]
+      - [Giethoorn, 6.08, 52.74, 165, barca]
+    dato: "En el centro del pueblo casi no hay calles: se recorre en barca."
+    dato_en: "The village center has almost no streets: you get around by boat."
+  - id: maastricht
+    nombre: Maastricht
+    km: 225
+    paradas:
+      - [Róterdam, 4.48, 51.92, 25, puente, Rotterdam]
+      - [Eindhoven, 5.47, 51.44, 135, pueblo]
+      - [Maastricht, 5.69, 50.85, 225, puente]
+    dato: Hace unos 2000 años los romanos ya cruzaban aquí el río Mosa.
+    dato_en: About 2,000 years ago the Romans were already crossing the Meuse here.
+grupo:
+  - id: maastricht
+    nombre: Maastricht
+    km: 225
+    paradas:
+      - [Róterdam, 4.48, 51.92, 25, puente, Rotterdam]
+      - [Eindhoven, 5.47, 51.44, 135, pueblo]
+      - [Maastricht, 5.69, 50.85, 225, puente]
+    dato: Hace unos 2000 años los romanos ya cruzaban aquí el río Mosa.
+    dato_en: About 2,000 years ago the Romans were already crossing the Meuse here.
+  - id: groninga
+    nombre: Groninga
+    nombre_en: Groningen
+    km: 240
+    paradas:
+      - [Utrecht, 5.12, 52.09, 62, torre]
+      - [Amersfoort, 5.39, 52.16, 85, pueblo]
+      - [Zwolle, 6.08, 52.52, 138, pueblo]
+      - [Groninga, 6.57, 53.22, 240, torre, Groningen]
+    dato: La torre Martini mide unos 97 metros.
+    dato_en: The Martini tower is about 97 meters tall.
+  - id: vuelta_holanda
+    nombre: Vuelta a Holanda
+    nombre_en: Around Holland
+    km: 825
+    paradas:
+      - [Eindhoven, 5.47, 51.44, 135, pueblo]
+      - [Maastricht, 5.69, 50.85, 225, puente]
+      - [Arnhem, 5.9, 51.99, 385, puente]
+      - [Zwolle, 6.08, 52.52, 455, pueblo]
+      - [Groninga, 6.57, 53.22, 560, torre, Groningen]
+      - [Leeuwarden, 5.8, 53.2, 623, torre]
+      - [Den Oever, 5.04, 52.93, 695, dique]
+      - [Alkmaar, 4.75, 52.63, 740, pueblo]
+      - [Haarlem, 4.65, 52.39, 780, torre]
+      - [La Haya, 4.3, 52.07, 825, binnenhof, The Hague]
+    dato: Cerca de una cuarta parte del país está bajo el nivel del mar.
+    dato_en: About a quarter of the country lies below sea level.

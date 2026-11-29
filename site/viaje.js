@@ -24,6 +24,15 @@ const VIAJE = (() => {
     cenote: `<ellipse cx="0" cy="-7" rx="22" ry="10" fill="${col("i2")}"/><ellipse cx="0" cy="-5" rx="17" ry="7" fill="${col("i5")}"/>` + linea("M-15 -12V-5M-9 -15V-7M10 -15V-6M15 -12V-7", "i7", 2.5),
     pueblo: r(-14, -12, 14, 12, "i6") + p("M-16 -12L-7 -20L2 -12Z", "i4") + r(2, -9, 11, 9, "i1") + p("M0 -9L7.5 -16L15 -9Z", "i8") + r(-9, -7, 4, 7, "i8"),
     laguna: `<ellipse cx="0" cy="-6" rx="26" ry="8" fill="${col("i5")}"/>` + r(-16, -9, 24, 2, "i8") + r(-15, -9, 2, 7, "i8") + r(5, -9, 2, 7, "i8") + palma(17, -5, 1.1),
+    // Holanda
+    binnenhof: r(-12, -12, 24, 12, "i1") + p("M-14 -12L0 -29L14 -12Z", "i8") + r(-21, -22, 6, 22, "i2") + r(15, -22, 6, 22, "i2") + p("M-22 -22L-18 -34L-14 -22ZM14 -22L18 -34L22 -22Z", "i4") + puerta(0) + c(0, -17, 2.5, "i3"),
+    molino: p("M-8 0L-5 -22H5L8 0Z", "i1") + p("M-6 -22L0 -29L6 -22Z", "i4") + linea("M-18 -40L18 -8M18 -40L-18 -8", "i8", 2.4) + c(0, -24, 3, "i2") + puerta(0),
+    tulipanes: [[-11, 22, "i4"], [0, 27, "i3"], [11, 20, "i4"]].map(([x, a, f]) => linea(`M${x} 0V-${a}`, "i7", 2.2) + p(`M${x - 5} -${a} Q${x - 5} -${a + 10} ${x} -${a + 10} Q${x + 5} -${a + 10} ${x + 5} -${a} Q${x} -${a - 4} ${x - 5} -${a}Z`, f)).join("") + p("M0 -2Q-9 -9 -17 -7Q-9 -2 0 -2Z", "i7"),
+    canal: [[-21, 9, 24, "i4"], [-11, 10, 31, "i1"], [0, 9, 21, "i2"], [10, 11, 28, "i8"]].map(([x, w, a, f]) => r(x, -a, w, a, f) + p(`M${x - 1} -${a}L${x + w / 2} -${a + 6}L${x + w + 1} -${a}Z`, "i6") + r(x + w / 2 - 1.5, -a + 6, 3, 4, "i6")).join("") + r(-23, -3, 46, 3, "i5"),
+    barca: `<ellipse cx="0" cy="-3" rx="24" ry="5" fill="${col("i5")}"/>` + r(-7, -22, 14, 12, "i6") + p("M-10 -22L0 -33L10 -22Z", "i3") + p("M-17 -9H17L12 -2Q0 1 -12 -2Z", "i8") + linea("M11 -8L17 -30", "i8", 2),
+    puente: r(-24, -13, 48, 6, "i2") + r(-24, -7, 48, 7, "i1") + [-20, -5, 10].map((x) => p(`M${x} 0V-3A5 5 0 0 1 ${x + 10} -3V0Z`, "i5")).join("") + r(14, -30, 7, 17, "i2") + p("M13 -30L17.5 -39L22 -30Z", "i4"),
+    torre: r(-6, -26, 12, 26, "i4") + r(-5, -34, 10, 8, "i1") + p("M-6 -34L0 -50L6 -34Z", "i8") + c(0, -14, 3, "i6") + p("M-3 0V-6A3 3 0 0 1 3 -6V0Z", "i8"),
+    dique: `<path d="M-24 -3Q-18 -8 -12 -3T0 -3T12 -3T24 -3" fill="none" stroke="${col("i5")}" stroke-width="2" stroke-linecap="round"/>` + p("M-24 0H24L21 -8H-21Z", "i2") + r(-21, -10, 42, 2, "i1") + r(-4, -26, 8, 16, "i1") + p("M-6 -26L0 -34L6 -26Z", "i4"),
   };
   const dib = (nombre) => DIB[nombre] || "";
   const DECO = {
@@ -31,6 +40,9 @@ const VIAJE = (() => {
     agave: () => linea("M0 0L-7 -7M0 0L-3 -10M0 0L3 -10M0 0L7 -7", "mata2", 2.5),
     flamenco: () => linea("M0 0V-11M3 0V-11", "rosa", 1.3) + `<ellipse cx="3" cy="-14" rx="8" ry="5" fill="${col("rosa")}"/>` + linea("M-3 -15Q-9 -18 -5 -23Q-2 -27 -6 -28", "rosa", 2.4),
     lancha: () => p("M-14 -5H14L9 2H-9Z", "i6") + p("M-8 -5V-10H3V-5Z", "i4"),
+    tulipan: () => linea("M0 0V-9", "i7", 2) + p("M-4.5 -9Q-4.5 -18 0 -18Q4.5 -18 4.5 -9Q0 -6 -4.5 -9Z", "rosa") + p("M0 -3Q-6 -8 -10 -6Q-5 -2 0 -3Z", "mata2"),
+    vaca: () => `<ellipse cx="0" cy="-9" rx="10" ry="5.5" fill="${col("i6")}"/>` + c(-11, -11, 3.6, "i6") + c(3, -10, 2.6, "i8") + c(-4, -7, 1.8, "i8") + linea("M-6 -4V0M6 -4V0", "i8", 2),
+    velero: () => p("M-12 -1H12L8 5H-8Z", "i8") + linea("M0 -1V-23", "i8", 1.6) + p("M2 -22V-4H13Z", "i6") + p("M-2 -19V-4H-10Z", "i6"),
   };
 
   // ── geometría ──
@@ -307,6 +319,23 @@ const VIAJE = (() => {
     b.addEventListener("click", () => onclick(b));
     return b;
   }
+  /** El país (Yucatán | Holanda): solo con el viaje sin empezar o recién terminado y si hay más de uno. Mide siempre lo mismo (un segmento).
+   *  Elegir pide `GET <urlVer>?pais=<id>` y repinta con la respuesta (`previa`: se ven las rutas de ese país antes de elegir). */
+  function paisNodo(d, urlVer, repintar, falla) {
+    if (!(d.paises || []).length || d.paises.length < 2 || !(d.estado === "sin_empezar" || d.estado === "llego")) return null;
+    const caja = DS.segmento({ id: "v-pais", etiqueta: T("sitio.viaje.pais_etq"), activo: d.pais.id, clase: "ancha", modo: "grupo",
+      opciones: d.paises.map((x) => ({ id: x.id, texto: x.corto })),
+      onCambio: async (id) => {
+        if (id === d.pais.id) return;
+        try {
+          const resp = await fetch(`${urlVer}?pais=${encodeURIComponent(id)}`, { credentials: "same-origin", headers: { Accept: "application/json" } });
+          if (!resp.ok) throw new Error(String(resp.status));
+          repintar(await resp.json(), "v-pais-" + id);
+        } catch (e) { falla(); caja.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.id === d.pais.id))); }
+      } });
+    caja.querySelectorAll("button").forEach((b) => { b.id = "v-pais-" + b.dataset.id; });
+    return caja;
+  }
   function barraNodo(pct, etiqueta) {
     const barra = h("div", { class: "v-barra", role: "progressbar", "aria-valuemin": "0", "aria-valuemax": "100", "aria-valuenow": String(Math.round(pct)), "aria-label": etiqueta }, h("i", {}));
     barra.firstChild.style.width = pct + "%";
@@ -314,11 +343,12 @@ const VIAJE = (() => {
   }
 
   /** Pinta Tu viaje en `raiz` con la respuesta de /api/viaje. `ops`: { csrf, url } para elegir ruta. */
-  function pintar(raiz, d, ops = {}) {
+  function pintar(raiz, d, ops = {}, foco0 = null) {
     const url = ops.url || "/api/viaje/elegir";
     let sel = d.estado === "sin_empezar" ? d.recomendada : null, todo = false, enviando = false;
     const est = ops.estado || (ops.estado = { nivel: "mapa", hoja: 0 });
-    const ruta = d.ruta, llego = d.estado === "llego", vacio = d.estado === "sin_empezar";
+    const ruta = d.ruta, llego = d.estado === "llego", vacio = d.estado === "sin_empezar", previa = !!d.previa;
+    const urlVer = url.replace(/\/elegir$/, "");
     const rutaVista = () => (vacio ? d.rutas.find((x) => x.id === sel) : ruta);
     const aviso = h("p", { class: "v-aviso", role: "alert" });
 
@@ -340,13 +370,14 @@ const VIAJE = (() => {
     function confirmarCambio(x, boton) {
       dialogoCambio(T("sitio.viaje.cambiar_t"), T("sitio.viaje.cambiar_x"), T("sitio.viaje.cambiar_si"), T("sitio.viaje.cambiar_no"), () => enviar(x.id, boton), () => boton.focus());
     }
+    const elige = vacio && !previa;   // `previa` (otro país tras llegar) se comporta como «llegó»: tocar una ruta la elige, sin botón aparte
     function elegirFila(x, boton) {
-      if (vacio) { sel = x.id; dibujar("v-fila-" + x.id); return; }
+      if (elige) { sel = x.id; dibujar("v-fila-" + x.id); return; }
       if (x.en_curso) return;
-      if (llego) enviar(x.id, boton); else confirmarCambio(x, boton);
+      if (llego || previa) enviar(x.id, boton); else confirmarCambio(x, boton);
     }
 
-    const fila = (x) => filaRuta(x, [vacio ? "aria-pressed" : "aria-current", String(vacio ? x.id === sel : x.en_curso)], (b) => elegirFila(x, b));
+    const fila = (x) => filaRuta(x, [elige ? "aria-pressed" : "aria-current", String(elige ? x.id === sel : x.en_curso)], (b) => elegirFila(x, b));
 
     function dibujar(foco) {
       const vista = rutaVista();
@@ -370,9 +401,9 @@ const VIAJE = (() => {
       const sec = d.estado === "en_camino" ? d.textos.siguiente : d.textos.ritmo, mini = d.estado === "en_camino" ? d.textos.ritmo : "";
       const tarjetaMapa = h("section", { class: "v-card" }, mapa,
         h("div", { class: "v-cuerpo" }, h("div", { class: "v-num" }, num), barra, h("p", { class: "v-sec" }, sec), h("p", { class: "v-mini" }, mini)));
-      const titulo = llego ? T("sitio.viaje.siguiente_t") : vacio ? T("sitio.viaje.empezar_t") : T("sitio.viaje.rutas_t");
-      const sub = llego ? T("sitio.viaje.siguiente_x") : T("sitio.viaje.rutas_x");
-      const boton = vacio ? DS.boton(T("sitio.viaje.empezar"), { onclick: () => enviar(sel) }) : null;
+      const titulo = llego || previa ? T("sitio.viaje.siguiente_t") : vacio ? T("sitio.viaje.empezar_t") : T("sitio.viaje.rutas_t");
+      const sub = llego || previa ? T("sitio.viaje.siguiente_x") : T("sitio.viaje.rutas_x");
+      const boton = elige ? DS.boton(T("sitio.viaje.empezar"), { onclick: () => enviar(sel) }) : null;
       const tarjetaRutas = h("section", { class: "v-card" }, h("div", { class: "v-cuerpo" },
         h("h2", { id: "v-rutas-t", tabindex: "-1" }, titulo), h("p", { class: "v-mini" }, sub),
         h("div", { class: "v-rutas" }, d.rutas.map(fila)), boton, aviso));
@@ -380,19 +411,21 @@ const VIAJE = (() => {
         opciones: [{ id: "mapa", texto: T("sitio.viaje.nivel_mapa") }, { id: "pasaporte", texto: T("sitio.viaje.nivel_pas") }],
         onCambio: (id) => { est.nivel = id; dibujar("v-nivel-" + (id === "mapa" ? "mapa" : "pas")); } }) : null;
       if (nivel) nivel.querySelectorAll("button").forEach((b) => { b.id = "v-nivel-" + (b.dataset.id === "mapa" ? "mapa" : "pas"); });
-      const cuerpo = d.pasaporte && est.nivel === "pasaporte" ? [pasaporteNodo(d.pasaporte, est)] : [tarjetaMapa, tarjetaRutas];
+      const pais = paisNodo(d, urlVer, (nuevo, foco) => pintar(raiz, nuevo, { ...ops, estado: est }, foco), () => { aviso.textContent = T("sitio.viaje.fallo"); });
+      const cuerpo = d.pasaporte && est.nivel === "pasaporte" ? [pasaporteNodo(d.pasaporte, est)] : [pais, tarjetaMapa, tarjetaRutas];
       raiz.replaceChildren(h("div", { class: "v-raiz" }, nivel, ...cuerpo));
       if (foco) { const e = raiz.querySelector("#" + foco); if (e) e.focus({ preventScroll: true }); }
     }
-    dibujar(null);
+    dibujar(foco0);
     celebrar(raiz, d.pasaporte);
   }
 
   /** Tu viaje de grupo (#juntos/<id>/viaje) con la respuesta de /api/grupos/<id>/viaje. `ops`: { csrf, url (POST), alElegir(), recargar(mensaje), mensaje, estado }.
    *  Sin pasaporte ni celebración. Quien no administra ve las rutas como renglones que solo se leen (sin botones). */
-  function pintarGrupo(raiz, d, ops = {}) {
+  function pintarGrupo(raiz, d, ops = {}, foco0 = null) {
     const url = ops.url || "";
-    const vacio = d.estado === "sin_empezar", llego = d.estado === "llego", puede = !!d.puede_elegir;
+    const vacio = d.estado === "sin_empezar", llego = d.estado === "llego", puede = !!d.puede_elegir, previa = !!d.previa;
+    const urlVer = url.replace(/\/elegir$/, "");
     let sel = vacio ? ((d.rutas.find((x) => x.recomendada) || d.rutas[0] || {}).id || null) : null, todo = false, enviando = false;
     const aviso = h("p", { class: "v-aviso", role: "alert" }, ops.mensaje || "");
     const rutaVista = () => (vacio ? d.rutas.find((x) => x.id === sel) : d.ruta);
@@ -413,13 +446,14 @@ const VIAJE = (() => {
         if (boton) boton.focus();
       }
     }
+    const elige = vacio && !previa;   // `previa` (otro país tras llegar) se comporta como «llegaron»: tocar una ruta la elige, sin botón aparte
     function elegirFila(x, boton) {
-      if (vacio) { sel = x.id; dibujar("v-fila-" + x.id); return; }
+      if (elige) { sel = x.id; dibujar("v-fila-" + x.id); return; }
       if (x.en_curso) return;
-      if (llego) enviar(x.id, boton);
+      if (llego || previa) enviar(x.id, boton);
       else dialogoCambio(T("sitio.viaje.cambiar_t"), T("sitio.viaje.g_cambiar_x"), T("sitio.viaje.cambiar_si"), T("sitio.viaje.cambiar_no"), () => enviar(x.id, boton), () => boton.focus());
     }
-    const fila = (x) => filaRuta(x, [vacio ? "aria-pressed" : "aria-current", String(vacio ? x.id === sel : x.en_curso)], puede ? (b) => elegirFila(x, b) : null);
+    const fila = (x) => filaRuta(x, [elige ? "aria-pressed" : "aria-current", String(elige ? x.id === sel : x.en_curso)], puede ? (b) => elegirFila(x, b) : null);
 
     function leyenda() {
       const filas = d.personas.map((p) => ({ clase: "v-c" + p.color, nombre: p.yo ? T("sitio.viaje.g_tu") : p.nombre, km: p.km, pct: p.pct }));
@@ -444,16 +478,17 @@ const VIAJE = (() => {
       const tarjetaMapa = h("section", { class: "v-card" }, mapa,
         h("div", { class: "v-cuerpo" }, h("div", { class: "v-num" }, num), barraNodo(pct, d.textos.resumen || vista.nombre),
           vacio ? null : leyenda(), h("p", { class: "v-sec" }, sec), h("p", { class: "v-mini" }, mini)));
-      const titulo = vacio ? T("sitio.viaje.g_empezar_t") : llego ? T("sitio.viaje.g_siguiente_t") : T("sitio.viaje.rutas_t");
-      const sub = !puede ? T("sitio.viaje.g_rutas_miembro") : llego ? T("sitio.viaje.g_siguiente_x") : T("sitio.viaje.g_rutas_x");
-      const boton = vacio && puede ? DS.boton(T("sitio.viaje.g_empezar"), { onclick: () => enviar(sel) }) : null;
+      const titulo = previa || llego ? T("sitio.viaje.g_siguiente_t") : vacio ? T("sitio.viaje.g_empezar_t") : T("sitio.viaje.rutas_t");
+      const sub = !puede ? T("sitio.viaje.g_rutas_miembro") : llego || previa ? T("sitio.viaje.g_siguiente_x") : T("sitio.viaje.g_rutas_x");
+      const boton = elige && puede ? DS.boton(T("sitio.viaje.g_empezar"), { onclick: () => enviar(sel) }) : null;
       const tarjetaRutas = h("section", { class: "v-card" }, h("div", { class: "v-cuerpo" },
         h("h2", { id: "v-rutas-t", tabindex: "-1" }, titulo), h("p", { class: "v-mini" }, sub),
         h("div", { class: "v-rutas" }, d.rutas.map(fila)), boton, aviso));
-      raiz.replaceChildren(h("div", { class: "v-raiz" }, tarjetaMapa, tarjetaRutas));
+      const pais = paisNodo(d, urlVer, (nuevo, f) => pintarGrupo(raiz, nuevo, { ...ops, mensaje: "" }, f), () => { aviso.textContent = T("sitio.viaje.fallo"); });
+      raiz.replaceChildren(h("div", { class: "v-raiz" }, pais, tarjetaMapa, tarjetaRutas));
       if (foco) { const e = raiz.querySelector("#" + foco); if (e) e.focus({ preventScroll: true }); }
     }
-    dibujar(null);
+    dibujar(foco0);
   }
 
   return { pintar, pintarGrupo, nuevos, celebrar };

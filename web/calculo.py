@@ -249,7 +249,7 @@ def calcular(db: Session, usuario: Usuario, ahora_utc: datetime | None = None, p
     if viaje and not pref:
         # fuera de la caché y solo de la propia persona; sin Hoy en modo inicial (`hechos.actividad`). Nunca tumba el data.json.
         hoy_viaje = ahora_naive.replace(tzinfo=ZoneInfo("UTC")).astimezone(ZoneInfo(cfg["timezone"])).date()
-        estado_viaje = viaje_estado.para_hoy(db, usuario, hoy_viaje, hechos.saltados, hechos.actividad)
+        estado_viaje = viaje_estado.para_hoy(db, usuario, hoy_viaje, hechos.saltados, hechos.actividad, cfg["idioma"])
         if estado_viaje is not None:
             salida["ui"]["viaje"] = estado_viaje
     salida["ui"]["logros"] = logros.resumen(db, uid, base, conteo=conteo)   # fuera de la caché: los contadores no quedan viejos

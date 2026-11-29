@@ -60,7 +60,7 @@ Imports: siempre de paquete (`from dashboard import metrics as m`, `from plan im
 - `plan_i18n.py`: textos del plan (nombres de sesión, notas de paso) en el idioma en curso.
 - `celebraciones.py`: qué logros están a la vista en Hoy (plan, carrera, semana, récord, sesión; hoy o ayer) y la última medición InBody contra la anterior (`data.json` › `celebraciones`); `plan_logrado` es la regla de plan terminado (2/3) que comparte `web/logros.py`. Puro.
 - `cuenta_regresiva.py`: la próxima carrera por venir (renglón con más de 7 días, tarjeta con 7 o menos; se esconde al detectarla o al pasar el día) para Hoy (`data.json` › `cuenta_regresiva`). Puro.
-- `viaje.py`: Tu viaje, cuentas puras (`avance`, `llegada`, `reparto`, `recomendada`, `km_tramo`, `ritmo_semanal`); las rutas están en `viaje/<pais>.yaml` (lector `viaje/__init__.py`: `cargar`, `ruta_de`). Puro.
+- `viaje.py`: Tu viaje, cuentas puras (`avance`, `llegada`, `reparto`, `recomendada`, `km_tramo`, `ritmo_semanal`); las rutas están en `viaje/<pais>.yaml` (yucatan, holanda; lector `viaje/__init__.py`: `cargar(pais, idioma)`, `ruta_de(..., idioma=)`; `nombre_en`/`dato_en`/6.º elemento de la parada son opcionales y sin ellos sale el español; los ids de ruta no se repiten entre países). Puro.
 - `ayuda.py`: página de ayuda armada con config y plan de cada persona.
 - `tipos.py`: catálogo de tipos de entreno y silueta de cada sesión.
 - `reloj_plan.py`: arma los entrenamientos del plan en el formato de Garmin (sin red).
@@ -118,7 +118,7 @@ Coach y MCP
 - `oauth.py`: OAuth 2.1 del conector MCP (metadatos, registro dinámico, PKCE) y `/conexiones`. Rutas.
 - `mcp_servidor.py`: servidor MCP en `/mcp` con las herramientas del coach. Rutas.
 
-- `viaje.py`: «Tu viaje» (V2), `GET /api/viaje` y `POST /api/viaje/elegir`; solo la propia persona (sin ruta `/a/<id>`), lista blanca de claves, `armar()` revisa la llegada y arma estado (sin_empezar|en_camino|llego), mapa, rutas con avance guardado y recomendada. Rutas. Lógica en `viaje_estado.py`, km en `viaje_km.py`; datos de rutas en `viaje/<pais>.yaml`. Pasaporte (V3): `pasaporte()` arma `pasaporte` {total, texto_total, hojas[{pais, nombre, cuenta, sellos[]}], orden} desde la tabla `sellos` (un hueco por ruta personal, más los sellos de grupo; la fecha sale ya escrita).
+- `viaje.py`: «Tu viaje» (V2), `GET /api/viaje` y `POST /api/viaje/elegir`; solo la propia persona (sin ruta `/a/<id>`), lista blanca de claves, `armar()` revisa la llegada y arma estado (sin_empezar|en_camino|llego), mapa, rutas con avance guardado y recomendada. Rutas. Lógica en `viaje_estado.py`, km en `viaje_km.py`; datos de rutas en `viaje/<pais>.yaml`. Pasaporte (V3): `pasaporte()` arma `pasaporte` {total, texto_total, hojas[{pais, nombre, cuenta, sellos[]}], orden} desde la tabla `sellos` (un hueco por ruta personal, más los sellos de grupo; la fecha sale ya escrita). Países (V6): `GET /api/viaje?pais=<id>` (lista blanca; uno raro = el primer país) solo para mirar; el país se elige al empezar y, tras llegar, se puede pasar a otro (`viaje_estado.cambiar_pais`; en camino, 400): con `?pais=` distinto tras llegar la respuesta trae `previa: true` y se ve como «sin empezar» de ese país; igual en el viaje de grupo (`viaje_grupo.elegir`). Los textos salen en el idioma de la petición (`request.state.idioma`).
 
 Páginas varias
 - `viaje_estado.py`: Tu viaje personal (lógica): `empezar`, `elegir`, `revisar` (detecta la llegada, idempotente), `km_actual`, `sobrante`, `borrar_viaje`. `viaje_km.py`: km (fecha, km) por SQL de correr y caminar (Garmin + a mano, sin duplicar). Tablas `viajes`, `viaje_tramos`, `sellos`. Rutas HTTP en V2. Lógica. Hoy (V4): `viaje_estado.para_hoy` arma `ui.viaje` (invitar|en_camino|llego; 1 consulta sin viaje, 4 con él; nunca tumba el data.json) y `calculo.calcular(..., viaje=True)` lo agrega fuera de la caché solo en el `/data.json` de la propia persona (`sitio.data_de`); `POST /api/viaje/ocultar` guarda «Ahora no» en `avisos_ocultos` (`viaje_hoy`). JS: `tarjetaViajeInvita` (entre las invitaciones, nunca junto a otra) y `lineaViaje` en `app.js`.
@@ -187,7 +187,7 @@ Páginas varias
 **Archivo nuevo de `site/`**
 1. Agrégalo a `ESTATICOS_SITE` en `web/sitio.py` (si no, `/archivo` da 404) y, si carga en las páginas, ponlo en las plantillas con `{{ "/x.js"|est }}` (versión por contenido, `web/version.py`; el HTML de `site/` se reescribe solo). `ESTATICOS` de `site/sw.js` es solo para lo que no lleva versión.
 2. Cárgalo en `site/index.html` (y en `catalogo.html` si aplica); orden: `base.js` primero.
-3. Sube `VERSION` en `site/sw.js` (hoy `"v118"` -> `"v119"`) y actualiza la aserción en `tests/test_autorizar.py` (busca `VERSION = "v`). Es lo que hace que la app abierta ofrezca actualizar.
+3. Sube `VERSION` en `site/sw.js` (hoy `"v119"` -> `"v120"`) y actualiza la aserción en `tests/test_autorizar.py` (busca `VERSION = "v`). Es lo que hace que la app abierta ofrezca actualizar.
 4. Colores y espacios solo con variables de `tokens.css`; los valores crudos permitidos están en `tests/test_componentes.py`. `tokens.css` e `iconos.js` se generan: edita `diseno/tokens.json` o `diseno/iconos/*.svg` y corre `.venv/bin/python scripts/tokens.py`.
 5. Si el archivo entra a la imagen: `COPY site/` ya lo cubre. Si es un directorio nuevo de la raíz, agrégalo al `Dockerfile`.
 

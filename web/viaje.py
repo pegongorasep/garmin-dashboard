@@ -89,13 +89,14 @@ def pasaporte(db: Session, request: Request, usuario: Usuario, hoy: date) -> dic
     sellos de grupo de ese país. Los sellos salen de la tabla, nunca se recalculan."""
     filas = list(db.scalars(select(Sello).where(Sello.usuario_id == usuario.id).order_by(Sello.fecha, Sello.id)))
     hojas, todos = [], []
+    idioma = request.state.idioma
     for pid in datos_viaje.PAISES:
-        pais = datos_viaje.cargar(pid)
+        pais = datos_viaje.cargar(pid, idioma)
         propios = {f.ruta: f for f in filas if f.pais == pid and f.clave == "p"}
         slots = [_sello(request, pid, r, r["id"], propios.get(r["id"]), hoy) for r in pais["rutas"]]
         for f in filas:
             if f.pais == pid and f.clave != "p":
-                slots.append(_sello(request, pid, datos_viaje.ruta_de(pid, f.ruta, grupo=True) or datos_viaje.ruta_de(pid, f.ruta), f.ruta, f, hoy, grupo=True))
+                slots.append(_sello(request, pid, datos_viaje.ruta_de(pid, f.ruta, grupo=True, idioma=idioma) or datos_viaje.ruta_de(pid, f.ruta, idioma=idioma), f.ruta, f, hoy, grupo=True))
         # un sello personal de una ruta que ya no existe también se conserva
         conocidas = {r["id"] for r in pais["rutas"]}
         for f in filas:
@@ -110,12 +111,18 @@ def pasaporte(db: Session, request: Request, usuario: Usuario, hoy: date) -> dic
 
 
 def armar(db: Session, request: Request, usuario: Usuario, pais_id: str | None = None) -> dict:
-    """El estado de «Tu viaje» de esta persona (revisa la llegada primero). Es lo único que sale por la API."""
+    """El estado de «Tu viaje» de esta persona (revisa la llegada primero). Es lo único que sale por la API. `pais_id` (de `?pais=`, lista
+    blanca; uno raro se ignora) solo se mira para ver las rutas de un país antes de empezar o, tras llegar, antes de elegir la siguiente
+    (`previa`: se ve como «sin empezar» de ese país, con lo que sobró). Con el viaje en camino manda el país del viaje."""
     hoy = ajustes_web.hoy_de(request.app.state.reloj, ajustes_web.crudo_de(db, usuario))
+    idioma = request.state.idioma
     viaje_estado.revisar(db, usuario, hoy)
-    viaje = viaje_estado.viaje_de(db, usuario)
-    pais_id = viaje.pais if viaje is not None else (pais_id if pais_id in datos_viaje.PAISES else datos_viaje.PAISES[0])
-    pais = datos_viaje.cargar(pais_id)
+    viaje_real = viaje_estado.viaje_de(db, usuario)
+    pedido = pais_id if pais_id in datos_viaje.PAISES else None
+    previa = viaje_real is not None and viaje_real.ruta is None and pedido is not None and pedido != viaje_real.pais
+    viaje = None if previa else viaje_real
+    pais_id = pedido if previa or viaje is None and pedido else viaje.pais if viaje is not None else datos_viaje.PAISES[0]
+    pais = datos_viaje.cargar(pais_id, idioma)
     rutas = pais["rutas"]
     ritmo = v.ritmo_semanal(viaje_km.de_persona(db, usuario.id, hoy - timedelta(days=27)), hoy)
     hechas = set(db.scalars(select(Sello.ruta).where(Sello.usuario_id == usuario.id, Sello.pais == pais_id, Sello.clave == "p")))
@@ -126,9 +133,9 @@ def armar(db: Session, request: Request, usuario: Usuario, pais_id: str | None =
     en_curso = viaje.ruta if viaje is not None else None
     terminada = viaje_estado.ultima_ruta(db, viaje) if viaje is not None and en_curso is None else None
     estado = "sin_empezar" if viaje is None else "en_camino" if en_curso else "llego"
-    ruta = datos_viaje.ruta_de(pais_id, en_curso or terminada) if viaje is not None else None
+    ruta = datos_viaje.ruta_de(pais_id, en_curso or terminada, idioma=idioma) if viaje is not None else None
     km = (guardado.get(en_curso, 0.0) if en_curso else ruta["km"] if ruta else 0.0)
-    sobrante = viaje_estado.sobrante(db, usuario) if estado == "llego" else 0.0
+    sobrante = viaje_estado.sobrante(db, usuario) if estado == "llego" or previa else 0.0
     av = v.avance(ruta, km) if ruta else None
 
     siguiente = parada = None
@@ -154,7 +161,8 @@ def armar(db: Session, request: Request, usuario: Usuario, pais_id: str | None =
     if estado == "llego":
         textos["ritmo"] = _t(request, "viaje.sobrante", km=_num(sobrante)) if sobrante >= 0.1 else _t(request, "viaje.sin_sobrante")
     if estado == "sin_empezar":
-        textos["ritmo"] = _t(request, "viaje.empezar_x")
+        textos["ritmo"] = (_t(request, "viaje.sobrante", km=_num(sobrante)) if sobrante >= 0.1 else _t(request, "viaje.sin_sobrante")) if previa \
+            else _t(request, "viaje.empezar_x")
 
     filas = []
     for r in rutas:
@@ -165,7 +173,7 @@ def armar(db: Session, request: Request, usuario: Usuario, pais_id: str | None =
                       "en_curso": r["id"] == en_curso,
                       "detalle": _t(request, "viaje.fila", km=_num(r["km"]), dur=dur) if dur else _t(request, "viaje.fila_sin_ritmo", km=_num(r["km"]))})
     return {"estado": estado, "pais": {"id": pais_id, "nombre": pais["nombre"], "corto": pais["corto"]},
-            "paises": [{"id": p, "corto": datos_viaje.cargar(p)["corto"]} for p in datos_viaje.PAISES],
+            "paises": [{"id": p, "corto": datos_viaje.cargar(p, idioma)["corto"]} for p in datos_viaje.PAISES], "previa": previa,
             "mapa": _mapa(pais), "ruta": _ruta(ruta) if ruta else None,
             "km": av["km"] if av else 0.0, "pct": av["pct"] if av else 0.0, "faltan": av["faltan"] if av else 0.0, "sobrante": sobrante,
             "parada": parada, "siguiente": siguiente, "textos": textos, "rutas": filas, "recomendada": recomendada,
@@ -173,10 +181,10 @@ def armar(db: Session, request: Request, usuario: Usuario, pais_id: str | None =
 
 
 @router.get("/api/viaje")
-def ver(request: Request, usuario=Depends(actual), db=Depends(get_db)):
+def ver(request: Request, pais: str | None = None, usuario=Depends(actual), db=Depends(get_db)):
     if usuario is None:
         return JSONResponse({"error": "Entra primero."}, status_code=401, headers=_SIN_CACHE)
-    return JSONResponse(armar(db, request, usuario), headers=_SIN_CACHE)
+    return JSONResponse(armar(db, request, usuario, pais), headers=_SIN_CACHE)
 
 
 @router.post("/api/viaje/elegir")
@@ -186,10 +194,13 @@ def elegir(request: Request, form=Depends(formulario), usuario=Depends(actual), 
         return JSONResponse({"error": "Entra primero."}, status_code=401, headers=_SIN_CACHE)
     pais, ruta = str(form.get("pais") or ""), str(form.get("ruta") or "")
     viaje = viaje_estado.viaje_de(db, usuario)
-    if pais not in datos_viaje.PAISES or (viaje is not None and viaje.pais != pais) or datos_viaje.ruta_de(pais, ruta) is None:
+    if pais not in datos_viaje.PAISES or datos_viaje.ruta_de(pais, ruta) is None:
         return JSONResponse({"error": "ruta"}, status_code=400, headers=_SIN_CACHE)
     hoy: date = ajustes_web.hoy_de(request.app.state.reloj, ajustes_web.crudo_de(db, usuario))
     try:
+        if viaje is not None and viaje.pais != pais:
+            viaje_estado.cambiar_pais(db, usuario, pais, hoy)   # solo si ya llegó (sin ruta en curso); si no, ValueError -> 400
+            viaje = viaje_estado.viaje_de(db, usuario)
         if viaje is None:
             try:
                 viaje_estado.empezar(db, usuario, pais, ruta, hoy)

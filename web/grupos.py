@@ -126,7 +126,7 @@ def api_lista(usuario=Depends(actual), db: Session = Depends(get_db)):
 
 
 @router.get("/api/grupos/{gid}")
-def api_grupo(gid: int, usuario=Depends(actual), db: Session = Depends(get_db)):
+def api_grupo(gid: int, request: Request, usuario=Depends(actual), db: Session = Depends(get_db)):
     if usuario is None:
         return JSONResponse({"error": "Entra primero."}, status_code=401)
     p = propio(None, usuario, db, gid)
@@ -143,7 +143,7 @@ def api_grupo(gid: int, usuario=Depends(actual), db: Session = Depends(get_db)):
                          for m, u in miembros],
             "total": res["total"], "insignias": res["insignias"], "novedades": res["novedades"],
             "emoji_cat": grupos_resumen.EMOJI_CATEGORIA, "admin_url": f"/grupos/{gid}",
-            "viaje": _viaje().resumen(db, gid, p[1].rol == "admin")}
+            "viaje": _viaje().resumen(db, gid, p[1].rol == "admin", request.state.idioma)}
 
 
 @router.get("/grupos/nuevo")

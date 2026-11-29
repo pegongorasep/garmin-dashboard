@@ -35,15 +35,15 @@ def viaje_de(db: Session, grupo_id: int, bloquear: bool = False) -> Viaje | None
     return db.scalar(q.with_for_update().execution_options(populate_existing=True) if bloquear else q)
 
 
-def ruta_de(pais: str, ruta_id: str | None) -> dict | None:
+def ruta_de(pais: str, ruta_id: str | None, idioma: str = "es") -> dict | None:
     """Una ruta de grupo o, si no, una personal del país (el grupo puede elegir las dos). Las de grupo mandan si el id se repite."""
     if not ruta_id or pais not in datos_viaje.PAISES:
         return None
-    return datos_viaje.ruta_de(pais, ruta_id, grupo=True) or datos_viaje.ruta_de(pais, ruta_id)
+    return datos_viaje.ruta_de(pais, ruta_id, grupo=True, idioma=idioma) or datos_viaje.ruta_de(pais, ruta_id, idioma=idioma)
 
 
-def _rutas_del_pais(pais: str) -> list[dict]:
-    p = datos_viaje.cargar(pais)
+def _rutas_del_pais(pais: str, idioma: str = "es") -> list[dict]:
+    p = datos_viaje.cargar(pais, idioma)
     ids = {r["id"] for r in p["grupo"]}
     return list(p["grupo"]) + [r for r in p["rutas"] if r["id"] not in ids]
 
@@ -193,8 +193,6 @@ def elegir(db: Session, grupo_id: int, pais: str, ruta_id: str, hoy: date) -> No
     if ruta is None:
         raise ValueError("ruta desconocida")
     viaje = viaje_de(db, grupo_id, bloquear=True)
-    if viaje is not None and viaje.pais != pais:
-        raise ValueError("otro país")
     miembros = grupos.miembros_de(db, grupo_id)
     activos = [u.id for m, u in miembros if not m.pausado]
     if viaje is None:
@@ -206,6 +204,10 @@ def elegir(db: Session, grupo_id: int, pais: str, ruta_id: str, hoy: date) -> No
         return
     d = _Datos(db, viaje, grupo_id)
     _revisar(db, viaje, d, hoy)
+    if viaje.pais != pais:   # otro país solo al llegar (sin ruta en curso): lo hecho y los sellos de antes se quedan donde estaban
+        if viaje.ruta is not None:
+            raise ValueError("otro país")
+        viaje.pais = pais
     if viaje.ruta == ruta_id:
         return
     seguir: dict[int, ViajeTramo] = {}
@@ -267,31 +269,37 @@ def _personas(d: _Datos, tramos: list[ViajeTramo], ruta_km: float, yo: int, tota
     return personas, {"km": kms[-1], "pct": pcts[-1]}
 
 
-def resumen(db: Session, grupo_id: int, admin: bool) -> dict | None:
+def resumen(db: Session, grupo_id: int, admin: bool, idioma: str = "es") -> dict | None:
     """Lo mínimo para la tarjeta de la página del grupo: {estado, ruta: nombre|None}. Una consulta (dos al llegar, para el nombre).
     Sin viaje solo el admin lo ve (para empezarlo); a los demás sale None y no hay tarjeta. No cuenta km ni revisa la llegada."""
     viaje = viaje_de(db, grupo_id)
     if viaje is None:
         return {"estado": "sin_empezar", "ruta": None} if admin else None
     if viaje.ruta:
-        r = ruta_de(viaje.pais, viaje.ruta)
+        r = ruta_de(viaje.pais, viaje.ruta, idioma)
         return {"estado": "en_camino", "ruta": r["nombre"] if r else None}
     ultima = db.scalar(select(ViajeTramo.ruta).where(ViajeTramo.viaje_id == viaje.id).order_by(ViajeTramo.id.desc()).limit(1))
-    r = ruta_de(viaje.pais, ultima)
+    r = ruta_de(viaje.pais, ultima, idioma)
     return {"estado": "llego", "ruta": r["nombre"] if r else None}
 
 
-def armar(db: Session, request: Request, usuario, grupo: Grupo, admin: bool) -> dict:
-    """El estado del viaje del grupo, para quien lo mira (revisa la llegada primero). Es lo único que sale por la API."""
+def armar(db: Session, request: Request, usuario, grupo: Grupo, admin: bool, pais_id: str | None = None) -> dict:
+    """El estado del viaje del grupo, para quien lo mira (revisa la llegada primero). Es lo único que sale por la API. `pais_id` (`?pais=`, lista
+    blanca) solo cambia lo que se ve antes de empezar o tras llegar (`previa`); con el viaje en camino manda el país del viaje."""
     hoy = hoy_de(request, db, usuario)
+    idioma = request.state.idioma
     viaje = viaje_de(db, grupo.id)
     d = _Datos(db, viaje, grupo.id, hoy, miembros=True)
     if viaje is not None:
         _revisar(db, viaje, d, hoy)
         db.commit()
-    pais_id = viaje.pais if viaje is not None else datos_viaje.PAISES[0]
-    pais = datos_viaje.cargar(pais_id)
-    rutas = _rutas_del_pais(pais_id)
+    viaje_real = viaje
+    pedido = pais_id if pais_id in datos_viaje.PAISES else None
+    previa = viaje_real is not None and viaje_real.ruta is None and pedido is not None and pedido != viaje_real.pais
+    viaje = None if previa else viaje_real
+    pais_id = pedido if previa or viaje is None and pedido else viaje.pais if viaje is not None else datos_viaje.PAISES[0]
+    pais = datos_viaje.cargar(pais_id, idioma)
+    rutas = _rutas_del_pais(pais_id, idioma)
     ritmo = sum(v.ritmo_semanal(d.acts.get(u.id, []), hoy) for m, u in d.miembros if not m.pausado)
     en_curso = viaje.ruta if viaje is not None else None
     avance = {r["id"]: sum(d.km_vivo(t) for t in _de_la_ruta(d.tramos, r["id"])) for r in rutas}
@@ -300,7 +308,7 @@ def armar(db: Session, request: Request, usuario, grupo: Grupo, admin: bool) -> 
     recomendada = v.recomendada(pendientes, ritmo, SEMANAS_META)
     terminada = d.tramos[-1].ruta if viaje is not None and en_curso is None and d.tramos else None
     estado = "sin_empezar" if viaje is None else "en_camino" if en_curso else "llego"
-    ruta = ruta_de(pais_id, en_curso or terminada) if viaje is not None else None
+    ruta = ruta_de(pais_id, en_curso or terminada, idioma) if viaje is not None else None
     km = (min(avance.get(en_curso, 0.0), ruta["km"]) if en_curso and ruta else ruta["km"] if ruta else 0.0)
     av = v.avance(ruta, km) if ruta else None
 
@@ -326,7 +334,8 @@ def armar(db: Session, request: Request, usuario, grupo: Grupo, admin: bool) -> 
     if estado == "llego":
         textos["ritmo"] = _t(request, "viaje.g_llego_admin" if admin else "viaje.g_llego_miembro")
     if estado == "sin_empezar":
-        textos["ritmo"] = _t(request, "viaje.g_empezar_admin" if admin else "viaje.g_empezar_miembro")
+        textos["ritmo"] = _t(request, "viaje.g_llego_admin" if admin else "viaje.g_llego_miembro") if previa \
+            else _t(request, "viaje.g_empezar_admin" if admin else "viaje.g_empezar_miembro")
 
     filas = []
     for r in rutas:
@@ -337,20 +346,20 @@ def armar(db: Session, request: Request, usuario, grupo: Grupo, admin: bool) -> 
                       "en_curso": r["id"] == en_curso,
                       "detalle": _t(request, "viaje.g_fila", km=_num(r["km"]), dur=dur) if dur else _t(request, "viaje.fila_sin_ritmo", km=_num(r["km"]))})
     return {"estado": estado, "puede_elegir": admin, "pais": {"id": pais_id, "nombre": pais["nombre"], "corto": pais["corto"]},
-            "paises": [{"id": p, "corto": datos_viaje.cargar(p)["corto"]} for p in datos_viaje.PAISES],
+            "paises": [{"id": p, "corto": datos_viaje.cargar(p, idioma)["corto"]} for p in datos_viaje.PAISES], "previa": previa,
             "mapa": _mapa(pais), "ruta": _ruta(ruta) if ruta else None,
             "km": av["km"] if av else 0.0, "pct": av["pct"] if av else 0.0, "faltan": av["faltan"] if av else 0.0,
             "textos": textos, "rutas": filas, "personas": personas, "otros": otros}
 
 
 @router.get("/api/grupos/{gid}/viaje")
-def ver(gid: int, request: Request, usuario=Depends(actual), db=Depends(get_db)):
+def ver(gid: int, request: Request, pais: str | None = None, usuario=Depends(actual), db=Depends(get_db)):
     if usuario is None:
         return JSONResponse({"error": "Entra primero."}, status_code=401, headers=_SIN_CACHE)
     p = grupos.propio(None, usuario, db, gid)
     if p is None:
         return JSONResponse({"error": "No encontrado."}, status_code=404, headers=_SIN_CACHE)
-    return JSONResponse(armar(db, request, usuario, p[0], p[1].rol == "admin"), headers=_SIN_CACHE)
+    return JSONResponse(armar(db, request, usuario, p[0], p[1].rol == "admin", pais), headers=_SIN_CACHE)
 
 
 @router.post("/api/grupos/{gid}/viaje/elegir")

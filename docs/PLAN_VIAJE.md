@@ -17,7 +17,7 @@ Regla de fondo: módulos aislados; se puede quitar sin tocar lo demás. Un commi
 | | Personales | De grupo |
 |---|---|---|
 | Yucatán (desde Mérida) | Progreso 35, Izamal 70, Chichén Itzá 120, Campeche 250, Cancún 310 | Cancún 310, Bacalar 390, Vuelta a la península 1300 |
-| Holanda (desde La Haya) | Keukenhof 32, Kinderdijk 45, Ámsterdam 67, Giethoorn 165, Maastricht 225 | Maastricht 225, Groninga 270, Vuelta a Holanda 825 |
+| Holanda (desde La Haya) | Keukenhof 32, Kinderdijk 47, Ámsterdam 67, Giethoorn 165, Maastricht 225 | Maastricht 225, Groninga 240, Vuelta a Holanda 825 |
 
 La ruta recomendada sale del ritmo semanal (de la persona o del grupo): la que tomaría cerca de 6 semanas. El grupo puede elegir también una ruta personal.
 
@@ -38,4 +38,4 @@ La ruta recomendada sale del ritmo semanal (de la persona o del grupo): la que t
 - **V3. Pasaporte** en la misma vista (portada, una hoja por país) y celebración al llegar (una vez por teléfono).
 - **V4. Hoy.** `ui.viaje` (fuera de la caché, solo para la propia persona): invitar, en camino o llegaste. La invitación solo sale cuando no hay otra (primeros pasos, notificaciones).
 - **V5. Grupo.** `web/viaje_grupo.py`: ver, iniciar y cambiar (solo admin); ganchos en salir, pausar, quitar, borrar grupo y borrar cuenta; tarjeta en el grupo, mapa por tramos, sellos con distintivo.
-- **V6. Holanda.** `viaje/holanda.yaml` y sus dibujos, textos en inglés repasados.
+- **V6. Holanda.** `viaje/holanda.yaml` y sus dibujos, textos en inglés repasados. Distancias verificadas por carretera desde La Haya (2026-11-29): Kinderdijk 45 -> 47 (fuentes 47-52) y Groninga 270 -> 240 (fuentes 230-236, con paradas por Utrecht y Zwolle); las demás cuadran (Keukenhof 29-35, Ámsterdam 60-65, Giethoorn 168, Maastricht 225-235); la vuelta (825) suma tramos verificados. Id de la vuelta: `vuelta_holanda` (para no chocar con `vuelta` de Yucatán).

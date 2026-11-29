@@ -110,6 +110,21 @@ def elegir(db: Session, usuario: Usuario, ruta: str, hoy: date) -> None:
     revisar(db, usuario, hoy)
 
 
+def cambiar_pais(db: Session, usuario: Usuario, pais: str, hoy: date) -> None:
+    """Pasa el viaje a otro país, solo cuando no hay ruta en curso (al llegar): los km y los sellos de lo anterior se quedan como están y lo que
+    sobró pasa a la ruta que se elija en el país nuevo. ValueError si no hay viaje, el país no existe o aún va en camino."""
+    viaje = viaje_de(db, usuario)
+    if viaje is None or pais not in datos_viaje.PAISES:
+        raise ValueError("país desconocido")
+    if viaje.pais == pais:
+        return
+    revisar(db, usuario, hoy)
+    if viaje.ruta is not None:
+        raise ValueError("va en camino")
+    viaje.pais = pais
+    db.commit()
+
+
 def _sello(db: Session, usuario_id: int, pais: str, ruta: str, fecha: date) -> None:
     """Un sello por persona y ruta; si ya existe (otra pestaña, otro cálculo) no hace nada."""
     if db.scalar(sa.select(Sello.id).where(Sello.usuario_id == usuario_id, Sello.ruta == ruta, Sello.clave == "p")) is not None:
@@ -166,7 +181,7 @@ def borrar_viaje(db: Session, uid: int) -> None:
     db.execute(sa.delete(Sello).where(Sello.usuario_id == uid))
 
 
-def para_hoy(db: Session, usuario: Usuario, hoy: date, saltados: set, con_actividad: bool) -> dict | None:
+def para_hoy(db: Session, usuario: Usuario, hoy: date, saltados: set, con_actividad: bool, idioma: str = "es") -> dict | None:
     """Lo que Hoy sabe de Tu viaje (`ui.viaje`), barato: 1 consulta sin viaje; con viaje, 4 (viaje, tramos y los km de Garmin y a mano).
     Lista blanca exacta y sin fechas: invitar {estado, ocultar} | en_camino {estado, ruta, km, total, pct} | llego {estado, ruta}.
     `invitar` solo con actividades y si no dijo «Ahora no» (`saltados` = sus `avisos_ocultos` ya leídos). Si algo truena, None y se
@@ -179,7 +194,7 @@ def para_hoy(db: Session, usuario: Usuario, hoy: date, saltados: set, con_activi
         if not tramos:
             return None
         ult = tramos[-1]
-        ruta = datos_viaje.ruta_de(viaje.pais, ult.ruta)
+        ruta = datos_viaje.ruta_de(viaje.pais, ult.ruta, idioma=idioma)
         if ruta is None:
             return None
         if ult.cerrado:

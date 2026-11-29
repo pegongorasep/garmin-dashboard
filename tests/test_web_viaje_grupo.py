@@ -13,7 +13,7 @@ from ayudas import csrf_de, liga, post_grupos
 
 D = date
 DIA = lambda n: datetime(2026, 11, n, 18, 0, tzinfo=timezone.utc)   # noqa: E731
-CLAVES = {"estado", "puede_elegir", "pais", "paises", "mapa", "ruta", "km", "pct", "faltan", "textos", "rutas", "personas", "otros"}
+CLAVES = {"estado", "puede_elegir", "pais", "paises", "mapa", "ruta", "km", "pct", "faltan", "textos", "rutas", "personas", "otros", "previa"}
 CLAVES_PERSONA = {"nombre", "color", "km", "pct", "yo"}
 
 
@@ -476,3 +476,41 @@ def test_resumen_en_la_pagina_del_grupo(m, web_ctx):
         m.nuevo(db, "Fuera", unir=False)
         db.commit()
     assert m.cl["Fuera"].get(f"/api/grupos/{m.gid}").status_code == 404
+
+
+# --- V6: Holanda ---------------------------------------------------------------------------------------------------------------
+
+def test_grupo_en_holanda_ver_pais_y_cambiar_al_llegar(m):
+    a = m.ver("Ana").json()
+    assert a["pais"]["id"] == "yucatan" and [p["id"] for p in a["paises"]] == ["yucatan", "holanda"] and a["previa"] is False
+    h = m.cl["Beto"].get(f"/api/grupos/{m.gid}/viaje?pais=holanda").json()   # un miembro también puede mirar
+    ids = [r["id"] for r in h["rutas"]]
+    assert h["pais"]["id"] == "holanda" and ids[:3] == ["maastricht", "groninga", "vuelta_holanda"] and len(ids) == len(set(ids)) == 7
+    assert m.ver("Ana").json()["pais"]["id"] == "yucatan"   # solo mirar
+    for raro in ("atlantida", "", "x" * 400):
+        r = m.cl["Ana"].get(f"/api/grupos/{m.gid}/viaje", params={"pais": raro})
+        assert r.status_code == 200 and r.json()["pais"]["id"] == "yucatan"
+    assert m.cl["Ana"].get(f"/api/grupos/{m.gid}/viaje?pais=holanda").status_code == 200
+    m.elegir("progreso")
+    assert m.elegir("maastricht", pais="holanda").status_code == 400   # en camino: no cambia de país
+    llegar(m)
+    d = m.ver("Ana").json()
+    assert d["estado"] == "llego" and d["previa"] is False
+    p = m.cl["Ana"].get(f"/api/grupos/{m.gid}/viaje?pais=holanda").json()
+    assert p["previa"] is True and p["estado"] == "sin_empezar" and p["pais"]["id"] == "holanda" and p["personas"] == [] and "Escoge" in p["textos"]["ritmo"]
+    assert m.elegir("maastricht", "Beto", pais="holanda").status_code == 403
+    r = m.elegir("maastricht", pais="holanda")
+    d = r.json()
+    assert r.status_code == 200 and d["estado"] == "en_camino" and d["pais"]["id"] == "holanda" and d["ruta"]["km"] == 225
+    assert d["ruta"]["paradas"][1]["nombre"] == "Eindhoven"
+    assert ("progreso" in [s[1] for s in m.sellos()]) and all(s[1] == "progreso" for s in m.sellos())   # sello de Yucatán intacto
+
+
+def test_grupo_resumen_del_viaje_usa_el_idioma(m):
+    r = m.elegir("vuelta_holanda", pais="holanda")
+    assert r.status_code == 200 and r.json()["ruta"]["nombre"] == "Vuelta a Holanda"
+    cl = m.cl["Ana"]
+    assert cl.get(f"/api/grupos/{m.gid}").json()["viaje"] == {"estado": "en_camino", "ruta": "Vuelta a Holanda"}
+    cl.cookies.set("idioma", "en")
+    assert cl.get(f"/api/grupos/{m.gid}").json()["viaje"] == {"estado": "en_camino", "ruta": "Around Holland"}
+    assert cl.get(f"/api/grupos/{m.gid}/viaje").json()["ruta"]["nombre"] == "Around Holland"
