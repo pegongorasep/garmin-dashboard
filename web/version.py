@@ -8,7 +8,7 @@ import re
 from . import ROOT
 from .config import WEB
 
-_MEMORIA: dict[tuple, str] = {}
+_MEMORIA: dict[str, tuple[tuple, str]] = {}
 _ES_VERSION = re.compile(r"[0-9a-f]{10}")
 _ATRIBUTO = re.compile(r'(href|src)="/?([\w.-]+\.(?:css|js))"')
 ESTATICOS_WEB = WEB / "estaticos"
@@ -39,12 +39,11 @@ def version_de(ruta: str) -> str | None:
     if arch is None:
         return None
     est = arch.stat()
-    clave = (ruta, est.st_mtime_ns, est.st_size)
-    if clave not in _MEMORIA:
-        for k in [k for k in _MEMORIA if k[0] == ruta]:
-            del _MEMORIA[k]
-        _MEMORIA[clave] = hashlib.sha256(arch.read_bytes()).hexdigest()[:10]
-    return _MEMORIA[clave]
+    sello = (est.st_mtime_ns, est.st_size)
+    previa = _MEMORIA.get(ruta)
+    if previa is None or previa[0] != sello:   # una sola entrada por ruta (sin recorrer ni borrar: hay varios hilos)
+        previa = _MEMORIA[ruta] = (sello, hashlib.sha256(arch.read_bytes()).hexdigest()[:10])
+    return previa[1]
 
 
 def con_version(ruta: str) -> str:
