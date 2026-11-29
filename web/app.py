@@ -5,6 +5,8 @@ from datetime import datetime, timezone
 from fastapi import FastAPI, Request
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+from starlette.concurrency import run_in_threadpool
+from starlette.middleware.gzip import GZipMiddleware
 
 from dashboard import i18n
 
@@ -17,23 +19,44 @@ CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline';
        "img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'")
 
 
+def _idioma_de_cuenta(app, cookie: str) -> str | None:
+    """Idioma guardado en la cuenta de esta sesión (síncrona: va en un hilo). Siempre cierra su sesión de base."""
+    db = app.state.sesiones()
+    try:
+        u = auth.usuario_de_sesion(db, cookie)
+        return u.idioma if u and u.idioma in i18n.idiomas() else None
+    finally:
+        db.close()
+
+
 async def _idioma_de_la_peticion(request: Request, call_next):
-    """Idioma: cuenta (si hay sesión) > cookie `idioma` > Accept-Language > es."""
+    """Idioma: cuenta (si hay sesión) > cookie `idioma` > Accept-Language > es. Los estáticos nunca tocan la base;
+    en las demás rutas la consulta corre en un hilo y su sesión ya está cerrada antes de seguir la petición."""
     disp = i18n.idiomas()
     elegido = None
-    if request.cookies.get(auth.COOKIE_SESION):
-        db = request.app.state.sesiones()
-        try:
-            u = auth.usuario_de_sesion(db, request.cookies.get(auth.COOKIE_SESION))
-            elegido = u.idioma if u and u.idioma in disp else None
-        finally:
-            db.close()
+    cookie = request.cookies.get(auth.COOKIE_SESION)
+    if cookie and not sitio.es_estatico(request.url.path):
+        elegido = await run_in_threadpool(_idioma_de_cuenta, request.app, cookie)
     if elegido is None and request.cookies.get("idioma") in disp:
         elegido = request.cookies["idioma"]
     elegido = elegido or i18n.elegir(request.headers.get("accept-language")) or i18n.DEFECTO
     request.state.idioma = elegido
     request.state.t = lambda clave, **vars: i18n.t(clave, elegido, **vars)
     return await call_next(request)
+
+
+class _GzipPorRuta:
+    """Comprime (gzip, desde 1000 bytes) solo las rutas de `sitio.es_comprimible`; lo demás pasa sin tocarse."""
+
+    def __init__(self, app):
+        self.app = app
+        self.gzip = GZipMiddleware(app, minimum_size=1000)
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] == "http" and sitio.es_comprimible(scope["path"]):
+            await self.gzip(scope, receive, send)
+        else:
+            await self.app(scope, receive, send)
 
 
 async def _cabeceras(request: Request, call_next):
@@ -64,6 +87,7 @@ def crear_app(settings: Settings | None = None, motor=None, enviar=None, reloj=N
     app.mount("/estaticos", StaticFiles(directory=str(WEB / "estaticos")), name="estaticos")
     app.middleware("http")(_idioma_de_la_peticion)
     app.middleware("http")(_cabeceras)
+    app.add_middleware(_GzipPorRuta)   # el último que se agrega queda por fuera de todos
 
     # El orden importa: /plan/nuevo antes de /plan/{...}; el sitio (`/{archivo}`) siempre al final.
     for modulo in (entrada, tubo, onboarding, ajustes_web, actividad_web, plan_nuevo, plan_web, coach, oauth, perfil, grupos, feed,

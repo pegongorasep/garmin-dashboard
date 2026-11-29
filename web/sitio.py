@@ -33,6 +33,28 @@ ESTATICOS_SITE = {"base.js": "text/javascript", "app.js": "text/javascript", "ch
                   "icono-192.png": "image/png", "icono-512.png": "image/png", "icono-maskable-512.png": "image/png",
                   "apple-touch-icon.png": "image/png", "dibujo-github.svg": "image/svg+xml"}
 FUENTES = {"Lexend-latin.woff2"}
+_PREFIJOS_ESTATICOS = ("/estaticos/", "/fuentes/", "/i18n/")
+_TEXTO = (".js", ".css", ".svg", ".webmanifest", ".json")
+_RUTA_I18N_COACH = re.compile(r"^/a/\d+/i18n/[^/]+\.json$")
+_RUTA_DATA_COACH = re.compile(r"^/a/\d+/data\.json$")
+
+
+def es_estatico(ruta: str) -> bool:
+    """Rutas que no necesitan saber quién eres (ni tocar la base): archivos de `site/`, estáticos, fuentes, textos y /salud."""
+    return (ruta == "/salud" or ruta.startswith(_PREFIJOS_ESTATICOS) or ruta[1:] in ESTATICOS_SITE
+            or bool(_RUTA_I18N_COACH.match(ruta)))
+
+
+def es_comprimible(ruta: str) -> bool:
+    """Rutas que se sirven con gzip: texto de estáticos, textos i18n y data.json. Nunca páginas HTML (CSRF, BREACH),
+    /mcp, /oauth, /api, fuentes ni imágenes."""
+    if ruta == "/data.json" or _RUTA_DATA_COACH.match(ruta) or _RUTA_I18N_COACH.match(ruta):
+        return True
+    if ruta.startswith("/i18n/") or ruta.startswith("/estaticos/"):
+        return ruta.endswith(_TEXTO)
+    return ruta[1:] in ESTATICOS_SITE and ruta.endswith(_TEXTO)
+
+
 def negritas(texto) -> Markup:
     """Escapa el texto y convierte **x** en <strong>x</strong> (para los textos de i18n que llevan negritas)."""
     return Markup(re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", str(escape(texto))))

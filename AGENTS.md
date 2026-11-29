@@ -74,7 +74,7 @@ Imports: siempre de paquete (`from dashboard import metrics as m`, `from plan im
 
 ### `web/`
 Cuentas y entrada
-- `app.py`: `crear_app()` solo configura: settings, `app.state`, middlewares (idioma, cabeceras/`CSP`) y `include_router` en orden. Sin rutas.
+- `app.py`: `crear_app()` solo configura: settings, `app.state`, middlewares (idioma, cabeceras/`CSP`, gzip por ruta con `sitio.es_comprimible`; el idioma de la cuenta se consulta en un hilo y nunca en rutas estáticas, `sitio.es_estatico`) y `include_router` en orden. Sin rutas.
 - `entrada.py`: `/salud`, entrar (código y liga), invitaciones, `/idioma`, `/salir`, `/privacidad`. Rutas. `sitio.py`: `/`, `/data.json`, `/a/<id>/` (sitio del coach), `/i18n/*.json`, `/fuentes`, `/diseno`, `/{archivo}` (estáticos de `site/`, `ESTATICOS_SITE`; siempre al final). Rutas.
 - `auth.py`: invitaciones, ligas de entrada, sesiones y CSRF (tokens solo como hash). Lógica.
 - `google.py`: login con Google (OIDC + PKCE; sigue exigiendo invitación). Rutas.
