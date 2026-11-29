@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from dashboard.fechas import lunes as _lunes
 
+from . import avisos
 from .modelos import Ajustes, Cambio, InBody, Plan, Usuario, ahora
 from .permisos import puede_editar
 
@@ -88,6 +89,7 @@ def aplicar_cambio(db: Session, atleta: Usuario, autor: Usuario | None, via: str
                     antes=antes, despues=despues, nota=(nota or "").strip() or None, visto=propio or via == "sistema")
     db.add(cambio)
     db.commit()
+    avisos.anotar_cambio(db, cambio)   # solo anota (sin red): el aviso sale al cerrar la sesión (`avisos.enviar_pendientes`)
     return cambio
 
 

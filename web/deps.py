@@ -16,10 +16,12 @@ def settings(request: Request):
 
 
 def get_db(request: Request):
+    from . import avisos   # aquí adentro: avisos -> grupos -> calculo -> tubo -> deps
     db = request.app.state.sesiones()
     try:
         yield db
     finally:
+        avisos.enviar_pendientes(db, request.app.state.settings, request.app.state.mandar_push)   # avisos de cambios del coach: nunca lanza
         db.close()
 
 

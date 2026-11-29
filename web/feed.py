@@ -12,11 +12,12 @@ from datetime import date, timedelta
 
 import sqlalchemy as sa
 from fastapi import APIRouter, Depends, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import calculo, grupos, grupos_resumen, permisos
+from . import avisos, calculo, grupos, grupos_resumen, permisos
 from .deps import actual, formulario, get_db, settings as get_settings
 from .modelos import Comentario, DatoGarmin, MiembroGrupo, ReaccionActividad, Usuario, ahora
 
@@ -232,6 +233,7 @@ async def api_reaccionar(request: Request, usuario=Depends(actual), db: Session 
         return JSONResponse({"error": "No encontrado."}, status_code=404)
     if emoji not in EMOJIS:
         return JSONResponse({"error": "Emoji no válido."}, status_code=400)
+    nueva = False
     previa = db.scalar(select(ReaccionActividad).where(ReaccionActividad.clave == clave, ReaccionActividad.dueno_id == dueno_id,
                                                        ReaccionActividad.de_id == usuario.id, ReaccionActividad.emoji == emoji))
     if previa is not None:
@@ -242,7 +244,10 @@ async def api_reaccionar(request: Request, usuario=Depends(actual), db: Session 
         if recientes >= MAX_REACCIONES_HORA:
             return JSONResponse({"error": "Demasiadas reacciones."}, status_code=429)
         db.add(ReaccionActividad(clave=clave, dueno_id=dueno_id, de_id=usuario.id, emoji=emoji))
+        nueva = True
     db.commit()
+    if nueva:   # N2: solo la reacción nueva avisa (quitar no); ya guardada, y si el aviso falla nada cambia
+        await run_in_threadpool(avisos.reaccion, db, settings, usuario, dueno_id, clave, request.app.state.mandar_push)
     return {"clave": clave, "reacciones": reacciones_de(db, usuario, [clave]).get(clave, {})}
 
 
@@ -290,6 +295,7 @@ async def api_comentar(request: Request, usuario=Depends(actual), db: Session = 
         return JSONResponse({"error": "Demasiados comentarios. Espera unos minutos."}, status_code=429)
     db.add(Comentario(clave=clave, dueno_id=dueno_id, autor_id=usuario.id, texto=texto))
     db.commit()
+    await run_in_threadpool(avisos.comentario, db, settings, usuario, dueno_id, clave, request.app.state.mandar_push)   # N2
     return comentarios_de(db, usuario, dueno_id, clave)
 
 

@@ -15,7 +15,7 @@ from sqlalchemy import select
 from dashboard.metricas import semana as mt_semana
 
 from . import ajustes_web as aw
-from . import calculo, cambios, oauth, plan_vivo
+from . import avisos, calculo, cambios, oauth, plan_vivo
 from .modelos import Cambio, Coach, Usuario
 from .permisos import puede_editar, puede_ver
 from .plan_web import _fecha
@@ -307,7 +307,10 @@ def construir(app):
                 if actor is None:
                     raise Rechazo("Sin sesión.")
                 ahora = app.state.reloj().astimezone(timezone.utc).replace(tzinfo=None)
-                return json.dumps(fn(db, actor, ahora, kw.pop("atleta", None), **kw), ensure_ascii=False, default=str)
+                try:
+                    return json.dumps(fn(db, actor, ahora, kw.pop("atleta", None), **kw), ensure_ascii=False, default=str)
+                finally:
+                    avisos.enviar_pendientes(db, app.state.settings, app.state.mandar_push)   # corre en un hilo: no bloquea el event loop
         herramienta.__signature__ = firma
         herramienta.__annotations__ = {p.name: p.annotation for p in firma.parameters.values()}
         herramienta.__name__ = nombre

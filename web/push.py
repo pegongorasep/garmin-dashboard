@@ -33,6 +33,7 @@ log = logging.getLogger("web.push")
 
 TIPOS = ("social", "coach", "corrida", "semana")
 MAX_POR_PERSONA = 10
+DIAS_CLAVES = 60             # `notificaciones_enviadas` se poda al insertar
 TOPE_S = 3.0                 # tiempo total de un envío (todos los dispositivos en paralelo)
 VIDA_JWT = timedelta(hours=11)   # RFC 8292: máximo 24 h; aquí menos de 12
 TTL_S = 86400
@@ -193,6 +194,17 @@ def idioma_de(usuario) -> str:
     return usuario.idioma if usuario.idioma in i18n.idiomas() else i18n.DEFECTO
 
 
+@dataclass
+class Aviso:
+    """Un aviso para una persona: lo que `notificar` recibe, en un solo objeto (para mandar varios en un lote)."""
+    usuario: object
+    tipo: str
+    texto_de: object
+    url: str
+    tag: str
+    clave: str | None = None
+
+
 def notificar(db, settings, usuario, tipo: str, texto_de, url: str, tag: str, clave: str | None = None, mandar=None) -> int:
     """Avisa a los dispositivos de `usuario` y devuelve cuántos aceptaron el aviso. Nunca lanza. Hace commit.
 
@@ -202,28 +214,57 @@ def notificar(db, settings, usuario, tipo: str, texto_de, url: str, tag: str, cl
     - `clave`: si se da, el aviso sale una sola vez por persona (inserción única); sin ella no se deduplica.
     - `mandar(envios) -> [códigos]`: cámbialo en pruebas (`app.state.mandar_push`); por defecto `mandar_http`.
     """
+    return notificar_varios(db, settings, [Aviso(usuario, tipo, texto_de, url, tag, clave)], mandar)
+
+
+def notificar_varios(db, settings, avisos: list, mandar=None) -> int:
+    """Como `notificar` para varias personas: prepara todo (interruptor, sesión, dedupe) y manda UN solo lote en paralelo,
+    con `TOPE_S` en total (no 3 s por persona). Devuelve cuántos envíos aceptaron. Nunca lanza. Hace commit."""
+    mandar = mandar or mandar_http
+    preparados = []   # (destinos, envios) de cada aviso
+    for a in avisos:
+        try:
+            p = _preparar(db, settings, a)
+        except Exception as e:   # noqa: BLE001
+            _falla(db, e)
+            continue
+        if p:
+            preparados.append(p)
+    todos = [e for _, envios in preparados for e in envios if e is not None]
     try:
-        return _notificar(db, settings, usuario, tipo, texto_de, url, tag, clave, mandar or mandar_http)
+        codigos = iter(mandar(todos) if todos else [])
+        resultado = [[next(codigos, None) if e is not None else None for e in envios] for _, envios in preparados]
+        muertos = [d[0] for (destinos, _), cs in zip(preparados, resultado) for d, c in zip(destinos, cs) if c in _ESTADOS_BORRAR]
+        if muertos:
+            db.execute(delete(SuscripcionPush).where(SuscripcionPush.id.in_(muertos)))
+            db.commit()
+        return sum(1 for cs in resultado for c in cs if c is not None and 200 <= c < 300)
     except Exception as e:   # noqa: BLE001
-        log.warning("push: no se pudo avisar (%s)", type(e).__name__)
-        if isinstance(e, SQLAlchemyError):
-            try:
-                db.rollback()
-            except Exception:   # noqa: BLE001
-                pass
+        _falla(db, e)
         return 0
 
 
-def _notificar(db, settings, usuario, tipo, texto_de, url, tag, clave, mandar) -> int:
+def _falla(db, e) -> None:
+    log.warning("push: no se pudo avisar (%s)", type(e).__name__)
+    if isinstance(e, SQLAlchemyError):
+        try:
+            db.rollback()
+        except Exception:   # noqa: BLE001
+            pass
+
+
+def _preparar(db, settings, a: Aviso):
+    """Todo lo de la base antes de la red: (destinos, envios) o None si no hay a quién mandar. Hace commit."""
     if not settings.cookie_segura:   # local (http://localhost): nada sale de esta compu
-        return 0
-    if tipo not in TIPOS and tipo != "prueba":
+        return None
+    if a.tipo not in TIPOS and a.tipo != "prueba":
         raise ValueError("tipo desconocido")
+    usuario = a.usuario
     uid, idioma = usuario.id, idioma_de(usuario)
     if usuario.borrado is not None:
-        return 0
-    if tipo != "prueba" and db.get(NotificacionApagada, (uid, tipo)) is not None:
-        return 0
+        return None
+    if a.tipo != "prueba" and db.get(NotificacionApagada, (uid, a.tipo)) is not None:
+        return None
     filas = db.execute(select(SuscripcionPush).join(Sesion, Sesion.id == SuscripcionPush.sesion_id)
                        .where(SuscripcionPush.usuario_id == uid, Sesion.usuario_id == uid, Sesion.expira > ahora())).scalars().all()
     destinos = [(f.id, f.endpoint, f.p256dh, f.auth) for f in filas]
@@ -233,16 +274,17 @@ def _notificar(db, settings, usuario, tipo, texto_de, url, tag, clave, mandar) -
         db.execute(delete(SuscripcionPush).where(SuscripcionPush.id.in_(malos)))
     if not destinos:
         db.commit()
-        return 0
-    if clave:
+        return None
+    if a.clave:
         try:
             with db.begin_nested():
-                db.add(NotificacionEnviada(usuario_id=uid, clave=clave[:120]))
+                db.execute(delete(NotificacionEnviada).where(NotificacionEnviada.fecha < ahora() - timedelta(days=DIAS_CLAVES)))
+                db.add(NotificacionEnviada(usuario_id=uid, clave=a.clave[:120]))
         except IntegrityError:
             db.commit()
-            return 0
-    titulo, cuerpo = texto_de(idioma)
-    payload = armar_payload(titulo, cuerpo, url, tag)
+            return None
+    titulo, cuerpo = a.texto_de(idioma)
+    payload = armar_payload(titulo, cuerpo, a.url, a.tag)
     db.commit()   # se suelta la transacción antes de tocar la red
 
     envios = []
@@ -253,14 +295,7 @@ def _notificar(db, settings, usuario, tipo, texto_de, url, tag, clave, mandar) -
                                 cifrar(payload, desb64(p256dh), desb64(auth))))
         except Exception:   # noqa: BLE001  (llaves guardadas dañadas: ese dispositivo se salta)
             envios.append(None)
-    validos = [e for e in envios if e is not None]
-    codigos = iter(mandar(validos) if validos else [])
-    resultado = [next(codigos, None) if e is not None else None for e in envios]
-    muertos = [d[0] for d, c in zip(destinos, resultado) if c in _ESTADOS_BORRAR]
-    if muertos:
-        db.execute(delete(SuscripcionPush).where(SuscripcionPush.id.in_(muertos)))
-        db.commit()
-    return sum(1 for c in resultado if c is not None and 200 <= c < 300)
+    return destinos, envios
 
 
 # --- suscripciones ---

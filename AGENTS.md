@@ -86,6 +86,7 @@ Cuentas y entrada
 - `cuentas_prueba.py`: `/admin/prueba/*`: cuentas `@prueba.test` sin correo real (crear, liga de entrada, llenar con datos inventados, reiniciar, «llega una corrida», completar la semana, InBody nuevo, récord, carrera, terminar el plan, borrar; solo admin y solo `.test`). Rutas. `datos_prueba.py`: genera esos datos; solo lo importa `cuentas_prueba`. Lógica.
 - `push.py`: Web Push (N1): cifrado aes128gcm (RFC 8291), VAPID derivado de `SECRET_KEY`, lista blanca de servidores, `notificar(db, settings, usuario, tipo, texto_de, url, tag, clave=None, mandar=None)` (nunca lanza; interruptor, dedupe, 3 s de tope; en local no manda) y `suscribir`. Lógica. En pruebas se sustituye con `app.state.mandar_push`.
 - `notificaciones.py`: `/notificaciones` (activar este dispositivo, interruptores, «mandarme una de prueba»; JS en `estaticos/notificaciones.js`). Rutas. Tablas `suscripciones_push` (ligada a la sesión), `notificaciones_apagadas`, `notificaciones_enviadas`.
+- `avisos.py`: N2, avisos de reacciones, comentarios (`push.notificar_varios`: un solo lote de 3 s) y cambios del coach/IA: `aplicar_cambio` solo anota (`db.info`) y `get_db`/MCP mandan al cerrar la sesión (`enviar_pendientes`; un aviso por atleta cada 10 min). Lógica.
 - `cli.py`: `python -m web.cli crear-admin|invitar|importar`. `importar.py`: carga los archivos personales de una carpeta a la base.
 
 Conexión con Garmin y GitHub
