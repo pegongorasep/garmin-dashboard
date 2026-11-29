@@ -196,3 +196,6 @@ body > .pie { margin-top: auto; padding-inline: 0; }   /* pie al fondo si el con
 .pi-colapsa { overflow: hidden; min-height: 0; }
 .pi-registrar > .boton { width: 100%; }
 @media (prefers-reduced-motion: reduce) { .pi-ranura { transition: none; } }
+
+/* Tu viaje: el contenedor reserva la altura mientras se pide el mapa (el resto lo pone viaje.css, que solo se carga al abrirlo). */
+#prog-viaje.sub:not([hidden]) { display: block; min-height: 34rem; }

@@ -37,13 +37,49 @@ function filaNumeros(d) {
   }));
 }
 
-let subProgreso = "corridas";   // "corridas" | "cuerpo", lo decide la ruta (#progreso o #progreso/cuerpo)
+let subProgreso = "corridas";   // "corridas" | "cuerpo" | "viaje", lo decide la ruta (#progreso, #progreso/cuerpo o #progreso/viaje)
 
-/** Control segmentado Corridas | Cuerpo. Cambia la ruta; mostrarVista hace el resto. */
+/** ¿Hay «Tu viaje»? Es privado: no en el sitio del coach. */
+const hayViaje = () => !ui().coach;
+
+/** Control segmentado Corridas | Cuerpo | Tu viaje. Cambia la ruta; mostrarVista hace el resto. */
 function selectorProgreso() {
-  return DS.segmento({ id: "prog-subtabs", clase: "ancha", etiqueta: T("sitio.prog.titulo"), activo: subProgreso,
-    opciones: [{ id: "corridas", texto: T("sitio.prog.corridas") }, { id: "cuerpo", texto: T("sitio.prog.cuerpo") }],
-    onCambio: (id) => { location.hash = id === "cuerpo" ? "#progreso/cuerpo" : "#progreso"; } });
+  const opciones = [{ id: "corridas", texto: T("sitio.prog.corridas") }, { id: "cuerpo", texto: T("sitio.prog.cuerpo") }];
+  if (hayViaje()) opciones.push({ id: "viaje", texto: T("sitio.prog.viaje") });
+  return DS.segmento({ id: "prog-subtabs", clase: "ancha", etiqueta: T("sitio.prog.titulo"), activo: subProgreso, opciones,
+    onCambio: (id) => { location.hash = id === "cuerpo" ? "#progreso/cuerpo" : id === "viaje" ? "#progreso/viaje" : "#progreso"; } });
+}
+
+/** Pide el script y los estilos de Tu viaje (solo al abrir el segmento). Las ligas `<link rel="x-diferido">` de index.html traen la versión. */
+const diferidos = {};
+function cargarViaje() {
+  if (typeof VIAJE !== "undefined") return Promise.resolve();
+  if (diferidos.viaje) return diferidos.viaje;
+  const js = document.getElementById("dif-viaje-js"), css = document.getElementById("dif-viaje-css");
+  if (!js) return Promise.reject(new Error("sin viaje.js"));
+  if (css && !document.getElementById("viaje-css")) document.head.append(h("link", { rel: "stylesheet", href: css.getAttribute("href"), id: "viaje-css" }));
+  diferidos.viaje = new Promise((ok, mal) => document.head.append(h("script", { src: js.getAttribute("href"), onload: ok, onerror: () => { diferidos.viaje = null; mal(new Error("viaje.js")); } })));
+  return diferidos.viaje;
+}
+
+/** Abre Tu viaje: pide el código y /api/viaje, y lo pinta. Si falla, un error con «Reintentar». Una sola carga a la vez. */
+async function abrirViaje() {
+  const caja = $("prog-viaje");
+  if (!caja || subProgreso !== "viaje" || caja.dataset.listo || caja.dataset.cargando) return;
+  caja.dataset.cargando = "1";
+  caja.replaceChildren(DS.cargando(T("sitio.viaje.cargando")));
+  try {
+    await cargarViaje();
+    const resp = await fetch("/api/viaje", { credentials: "same-origin", headers: { Accept: "application/json" } });
+    if (!resp.ok) throw new Error(String(resp.status));
+    const json = await resp.json();
+    VIAJE.pintar(caja, json, { csrf: ($("app") && $("app").dataset.csrf) || "" });
+    caja.dataset.listo = "1";
+  } catch (e) {
+    caja.replaceChildren(DS.errorCarga({ titulo: T("sitio.viaje.error_t"), texto: T("sitio.viaje.error_x"), onReintentar: () => { abrirViaje(); } }));
+  } finally {
+    delete caja.dataset.cargando;
+  }
 }
 
 /** Cabecera de Progreso > Cuerpo: «Agregar medición» (solo si la web trae ui.cuerpo_nuevo; en el sitio local no hay botón). */
@@ -77,10 +113,11 @@ function renderProgreso(d) {
   if (periodoTodo) periodo = ops.find((p) => p.todo).n;   // para los textos y los números del periodo
   PINTAR.progreso = [];
   PINTAR.cuerpo = [() => CELEBRA_HOY.pintarCuerpo(d)];   // la tarjeta de InBody sale al ver Cuerpo
+  PINTAR.viaje = [abrirViaje];   // Tu viaje se pide al verlo (no con data.json)
   const raiz = $("vista-progreso");
   const prog = d.progreso || {};
   const hayCorridas = (prog.corridas || []).length || (prog.semanas || []).some((x) => (x.minutos || 0) > 0);
-  raiz.replaceChildren(selectorProgreso(),
+  raiz.replaceChildren(...[selectorProgreso(),
     h("div", { class: "sub", id: "prog-corridas", hidden: subProgreso !== "corridas" }, ...(!hayCorridas ? [progresoVacio()] : [   // sin una sola corrida: un estado vacío que dice cómo llenarlo
       DS.segmento({ etiqueta: T("sitio.prog.periodo"), modo: "grupo", clase: "ancha", activo: periodoTodo ? "todo" : periodo, opciones: opcionesPeriodo(d).map((p) => ({ id: p.todo ? "todo" : p.n, texto: p.todo ? T("sitio.prog.todo") : T("sitio.prog.n_sem", { n: p.n }) })),
         onCambio: (n) => { periodoTodo = n === "todo"; periodo = periodoTodo ? periodo : Number(n); renderProgreso(d); mostrarSubvista(); REDIBUJAR.progreso(); } }),
@@ -92,15 +129,17 @@ function renderProgreso(d) {
       tarjetaLogros(d),
       d.detalles && d.detalles.carga ? tarjetaCarga(d.detalles) : null]).filter(Boolean)),
     h("div", { class: "sub", id: "prog-cuerpo", hidden: subProgreso !== "cuerpo" },
-      ...[cabCuerpo(), tarjetaRecuperacion(d), tarjetaComposicion(d.composicion)].filter(Boolean)));
+      ...[cabCuerpo(), tarjetaRecuperacion(d), tarjetaComposicion(d.composicion)].filter(Boolean)),
+    hayViaje() ? h("div", { class: "sub", id: "prog-viaje", hidden: subProgreso !== "viaje" }) : null].filter(Boolean));
 }
 
 /** Muestra Corridas o Cuerpo según `subProgreso` y marca el botón elegido. */
 function mostrarSubvista() {
-  const corr = $("prog-corridas"), cue = $("prog-cuerpo");
+  const corr = $("prog-corridas"), cue = $("prog-cuerpo"), via = $("prog-viaje");
   if (!corr || !cue) return;
   corr.hidden = subProgreso !== "corridas";
   cue.hidden = subProgreso !== "cuerpo";
+  if (via) via.hidden = subProgreso !== "viaje";
   document.querySelectorAll("#prog-subtabs button").forEach((b) => {
     const on = b.dataset.id === subProgreso;
     b.setAttribute("aria-selected", String(on));

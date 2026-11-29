@@ -71,6 +71,23 @@
   --bad-bg: #3a1717;
   --bien: #4cc47a;
   --mal: #f0b43c;
+  --viaje-mar: #153a4d;
+  --viaje-mar2: #25566c;
+  --viaje-tierra: #2c5348;
+  --viaje-orilla: #6f6a45;
+  --viaje-mata: #3f7358;
+  --viaje-mata2: #4f8a66;
+  --viaje-camino: #f2f5e6;
+  --viaje-falta: #86a78f;
+  --viaje-rosa: #f08ab2;
+  --viaje-i1: #d8cba8;
+  --viaje-i2: #a08c64;
+  --viaje-i3: #f0b63a;
+  --viaje-i4: #e0614f;
+  --viaje-i5: #5a9be0;
+  --viaje-i6: #eef2f5;
+  --viaje-i7: #58ac66;
+  --viaje-i8: #8a6548;
   --shadow-card: 0 0 0 1px rgba(180, 200, 230, 0.10);
 }
 @media (prefers-color-scheme: light) {
@@ -117,6 +134,23 @@
     --bad-bg: #fae3e3;
     --bien: #0b7a35;
     --mal: #8a5300;
+    --viaje-mar: #b9e0ea;
+    --viaje-mar2: #8ecadb;
+    --viaje-tierra: #d3e8b4;
+    --viaje-orilla: #f6e7b6;
+    --viaje-mata: #8dbb72;
+    --viaje-mata2: #6fa15d;
+    --viaje-camino: #ffffff;
+    --viaje-falta: #7f9a68;
+    --viaje-rosa: #b0305f;
+    --viaje-i1: #e8dcc0;
+    --viaje-i2: #bda77c;
+    --viaje-i3: #f2b632;
+    --viaje-i4: #d9503f;
+    --viaje-i5: #3b7fc4;
+    --viaje-i6: #ffffff;
+    --viaje-i7: #4b9a56;
+    --viaje-i8: #6b4a35;
     --shadow-card: 0 1px 2px rgba(29, 42, 58, 0.06), 0 0 0 1px rgba(29, 42, 58, 0.07);
   }
 }
@@ -163,6 +197,23 @@
   --bad-bg: #fae3e3;
   --bien: #0b7a35;
   --mal: #8a5300;
+  --viaje-mar: #b9e0ea;
+  --viaje-mar2: #8ecadb;
+  --viaje-tierra: #d3e8b4;
+  --viaje-orilla: #f6e7b6;
+  --viaje-mata: #8dbb72;
+  --viaje-mata2: #6fa15d;
+  --viaje-camino: #ffffff;
+  --viaje-falta: #7f9a68;
+  --viaje-rosa: #b0305f;
+  --viaje-i1: #e8dcc0;
+  --viaje-i2: #bda77c;
+  --viaje-i3: #f2b632;
+  --viaje-i4: #d9503f;
+  --viaje-i5: #3b7fc4;
+  --viaje-i6: #ffffff;
+  --viaje-i7: #4b9a56;
+  --viaje-i8: #6b4a35;
   --shadow-card: 0 1px 2px rgba(29, 42, 58, 0.06), 0 0 0 1px rgba(29, 42, 58, 0.07);
 }
 .t-marca { font: 600 19px/1 var(--font-sans); letter-spacing: -0.01em; }

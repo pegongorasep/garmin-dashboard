@@ -2,7 +2,7 @@
 const VISTAS = ["hoy", "plan", "progreso", "ayuda", "grupo"];   // Progreso tiene dos subvistas: Corridas (#progreso) y Cuerpo (#progreso/cuerpo)
 let datos = null;
 // Lo que cada vista vuelve a dibujar cuando ya tiene ancho (gráficas) o cambia el tamaño; lo llena su render.
-const PINTAR = { hoy: [], plan: [], progreso: [], cuerpo: [] };   // `cuerpo` = subvista Cuerpo de Progreso
+const PINTAR = { hoy: [], plan: [], progreso: [], cuerpo: [], viaje: [] };   // `cuerpo` = subvista Cuerpo de Progreso
 
 // --- utilidades (h, fmt, parseFecha y MESES viven en base.js) ---
 

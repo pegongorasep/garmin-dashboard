@@ -1,0 +1,243 @@
+// Tu viaje (Progreso › Tu viaje): el mapa, la ruta y la lista de rutas. Se pide solo al abrir el segmento (vista_progreso.js).
+// Python decide el estado y los textos (GET /api/viaje); aquí solo se dibuja. Sin librerías. Colores solo con variables de tokens.css.
+const VIAJE = (() => {
+  const W = 400, H = 390;
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+  // ── dibujos: base en (0,0), hacia arriba; los colores son variables --viaje-* ──
+  const col = (f) => "var(--" + "viaje-" + f + ")";   // --viaje-i1…i8, mar, tierra… (tokens.css)
+  const r = (x, y, w, hh, f) => `<rect x="${x}" y="${y}" width="${w}" height="${hh}" fill="${col(f)}"/>`;
+  const p = (d, f) => `<path d="${d}" fill="${col(f)}"/>`;
+  const c = (x, y, q, f) => `<circle cx="${x}" cy="${y}" r="${q}" fill="${col(f)}"/>`;
+  const linea = (d, f, w = 2) => `<path d="${d}" fill="none" stroke="${col(f)}" stroke-width="${w}" stroke-linecap="round"/>`;
+  const palma = (x, y, k = 1) => `<g transform="translate(${x} ${y}) scale(${k})">${linea("M0 0Q3 -10 0 -20", "i8", 3)}${linea("M0 -20Q-9 -27 -13 -17M0 -20Q9 -27 13 -17M0 -20Q-5 -32 -12 -28M0 -20Q5 -32 12 -28", "i7", 3)}</g>`;
+  const puerta = (x) => p(`M${x - 4} 0V-8A4 4 0 0 1 ${x + 4} -8V0Z`, "i8");
+  const DIB = {
+    merida: r(-16, -18, 32, 18, "i1") + r(-16, -32, 9, 32, "i1") + r(7, -32, 9, 32, "i1") + p("M-17 -32L-11.5 -39L-6 -32ZM6 -32L11.5 -39L17 -32Z", "i4") + puerta(0) + c(0, -16, 3, "i2"),
+    faro: p("M-8 0L-5 -34H5L8 0Z", "i6") + p("M-7.3 -8L-6.6 -16H6.6L7.3 -8ZM-5.9 -24L-5.2 -31H5.2L5.9 -24Z", "i4") + r(-5, -40, 10, 7, "i3") + p("M-7 -40L0 -47L7 -40Z", "i4"),
+    templo: r(-18, -6, 36, 6, "i2") + r(-14, -12, 28, 6, "i1") + r(-9, -26, 18, 14, "i1") + r(-3, -22, 6, 10, "i8") + r(-11, -29, 22, 4, "i2") + c(0, -36, 5, "i3"),
+    convento: r(-20, -16, 40, 16, "i3") + r(-9, -28, 18, 28, "i3") + p("M-10 -28L0 -38L10 -28Z", "i6") + [-17, -9, 3, 11].map((x) => p(`M${x} 0V-7A3 3 0 0 1 ${x + 6} -7V0Z`, "i6")).join("") + c(0, -20, 3, "i6"),
+    piramide: [[-24, 0], [-20, -7], [-16, -14], [-12, -21], [-8, -28]].map(([x, y], i) => r(x, y - 7, -2 * x, 7, i % 2 ? "i1" : "i2")).join("") + r(-4, -35, 8, 35, "i6") + r(-7, -43, 14, 8, "i1") + r(-2.5, -41, 5, 6, "i8"),
+    uxmal: p("M-22 0Q-20 -32 -9 -36H9Q20 -32 22 0Z", "i2") + p("M-5 0L-3 -36H3L5 0Z", "i1") + r(-9, -45, 18, 9, "i1") + r(-2.5, -43, 5, 7, "i8"),
+    baluarte: p("M-24 0L-20 -18H20L24 0Z", "i2") + [-20, -11, -2, 7, 15].map((x) => r(x, -23, 5, 6, "i2")).join("") + r(-5, -34, 10, 14, "i1") + p("M-6 -34Q0 -43 6 -34Z", "i4") + puerta(0),
+    playa: p("M-24 0Q0 -9 24 0Z", "i3") + palma(-11, -3, 1.2) + linea("M9 -3L13 -22", "i6", 2) + p("M0 -19Q11 -35 26 -15Q13 -22 0 -19Z", "i4") + p("M9 -21Q12 -28 15 -27Q19 -24 18 -18Q13 -21 9 -21Z", "i6"),
+    cenote: `<ellipse cx="0" cy="-7" rx="22" ry="10" fill="${col("i2")}"/><ellipse cx="0" cy="-5" rx="17" ry="7" fill="${col("i5")}"/>` + linea("M-15 -12V-5M-9 -15V-7M10 -15V-6M15 -12V-7", "i7", 2.5),
+    pueblo: r(-14, -12, 14, 12, "i6") + p("M-16 -12L-7 -20L2 -12Z", "i4") + r(2, -9, 11, 9, "i1") + p("M0 -9L7.5 -16L15 -9Z", "i8") + r(-9, -7, 4, 7, "i8"),
+    laguna: `<ellipse cx="0" cy="-6" rx="26" ry="8" fill="${col("i5")}"/>` + r(-16, -9, 24, 2, "i8") + r(-15, -9, 2, 7, "i8") + r(5, -9, 2, 7, "i8") + palma(17, -5, 1.1),
+  };
+  const dib = (nombre) => DIB[nombre] || "";
+  const DECO = {
+    ceiba: () => linea("M0 0V-9", "i8", 2.5) + c(0, -12, 7, "mata2") + c(-5, -9, 5, "mata") + c(5, -9, 5, "mata"),
+    agave: () => linea("M0 0L-7 -7M0 0L-3 -10M0 0L3 -10M0 0L7 -7", "mata2", 2.5),
+    flamenco: () => linea("M0 0V-11M3 0V-11", "rosa", 1.3) + `<ellipse cx="3" cy="-14" rx="8" ry="5" fill="${col("rosa")}"/>` + linea("M-3 -15Q-9 -18 -5 -23Q-2 -27 -6 -28", "rosa", 2.4),
+    lancha: () => p("M-14 -5H14L9 2H-9Z", "i6") + p("M-8 -5V-10H3V-5Z", "i4"),
+  };
+
+  // ── geometría ──
+  const azar = (s) => () => (s = Math.imul(s ^ (s >>> 15), 1 | s), s ^= s + Math.imul(s ^ (s >>> 7), 61 | s), ((s ^ (s >>> 14)) >>> 0) / 4294967296);
+  function cat(P, n, cerr) {   // curva suave (Catmull-Rom) por los puntos P
+    const o = [], L = P.length, g = (i) => (cerr ? P[(i + L) % L] : P[Math.max(0, Math.min(L - 1, i))]);
+    for (let i = 0; i < (cerr ? L : L - 1); i++) {
+      const [a, b, q, d] = [g(i - 1), g(i), g(i + 1), g(i + 2)];
+      for (let k = 0; k < n; k++) {
+        const t = k / n, f = (j) => 0.5 * (2 * b[j] + (q[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * q[j] - d[j]) * t * t + (3 * b[j] - a[j] - 3 * q[j] + d[j]) * t * t * t);
+        o.push([f(0), f(1)]);
+      }
+    }
+    if (!cerr) o.push(P[L - 1]);
+    return o;
+  }
+  const dd = (P) => "M" + P.map((q) => q[0].toFixed(1) + " " + q[1].toFixed(1)).join("L");
+  const dentro = (x, y, P) => {
+    let z = false;
+    for (let i = 0, j = P.length - 1; i < P.length; j = i++) {
+      const [a, b] = P[i], [e, f] = P[j];
+      if ((b > y) !== (f > y) && x < ((e - a) * (y - b)) / (f - b) + a) z = !z;
+    }
+    return z;
+  };
+  function proy(pts, lat, mx, my) {   // longitud/latitud -> el cuadro del mapa
+    const k = Math.cos((lat * Math.PI) / 180), X = pts.map((q) => q[0] * k), Y = pts.map((q) => -q[1]);
+    const a = Math.min(...X), b = Math.max(...X), e = Math.min(...Y), f = Math.max(...Y);
+    const s = Math.min((W - 2 * mx) / Math.max(b - a, 0.05), (H - 2 * my) / Math.max(f - e, 0.05));
+    return (x, y) => [W / 2 + (x * k - (a + b) / 2) * s, H / 2 + 16 + (-y - (e + f) / 2) * s];
+  }
+  function camino(R, ini, pr) {   // el trazo de la ruta (curvo) y cómo ubicar un km sobre él
+    const N = [ini, ...R.paradas].map((q) => pr(q.lon, q.lat)), P = [N[0]];
+    for (let i = 0; i < N.length - 1; i++) {
+      const [a, b] = [N[i], N[i + 1]], dx = b[0] - a[0], dy = b[1] - a[1];
+      [[0.3, 0.1], [0.68, -0.09]].forEach(([t, o]) => { o *= i % 2 ? -1 : 1; P.push([a[0] + dx * t - dy * o, a[1] + dy * t + dx * o]); });
+      P.push(b);
+    }
+    const n = 10, S = cat(P, n), ks = [0, ...R.paradas.map((q) => q.km)], paso = 3 * n;
+    return { S, N, en: (k) => {
+      k = Math.min(Math.max(k, 0), R.km);
+      let i = 0;
+      while (i < ks.length - 2 && k > ks[i + 1]) i++;
+      const u = (i + (k - ks[i]) / (ks[i + 1] - ks[i])) * paso, j = Math.min(Math.floor(u), S.length - 2), t = u - j;
+      const q = [S[j][0] + (S[j + 1][0] - S[j][0]) * t, S[j][1] + (S[j + 1][1] - S[j][1]) * t];
+      return { q, hecho: [...S.slice(0, j + 1), q] };
+    } };
+  }
+
+  /** El mapa en SVG. `rs` = rutas que se dibujan, `ruta` = la de la persona, `km` = lo que lleva, `todo` = todas las rutas del país. */
+  function mapaSVG(d, rs, ruta, km, todo, alt) {
+    const mp = d.mapa, ini = mp.inicio;
+    const pts = [[ini.lon, ini.lat], ...rs.flatMap((x) => x.paradas.map((s) => [s.lon, s.lat]))];
+    const pr = proy(pts, ini.lat, todo ? 48 : 66, todo ? 64 : 84);
+    const T = cat(mp.costa.map((q) => pr(...q)), 6, true), A = mp.agua && cat(mp.agua.map((q) => pr(...q)), 6, true);
+    const cams = rs.map((x) => camino(x, ini, pr)), C = todo ? null : cams[0];
+    const tierra = (x, y) => dentro(x, y, T) && !(A && dentro(x, y, A));
+    const obst = [...cams.flatMap((q) => q.S), ...cams.flatMap((q) => q.N.flatMap((n) => [n, [n[0], n[1] - 24], [n[0] - 24, n[1] + 12], [n[0] + 24, n[1] + 12]]))];
+    const sem = (ruta ? ruta.id : "x"), a = azar(sem.charCodeAt(0) * 977 + (sem.charCodeAt(1) || 0) * 31 + (todo ? 5 : 0) + 7);
+    let deco = "", mar = "", nm = 0;
+    const pu = [pr(mp.isla[0], mp.isla[1])];
+    for (let i = 0; i < 260; i++) {
+      const x = 14 + a() * (W - 28), y = 62 + a() * (H - 76), u = a();
+      if (obst.some((o) => Math.hypot(o[0] - x, o[1] - y) < 26) || pu.some((o) => Math.hypot(o[0] - x, o[1] - y) < 30)) continue;
+      if (tierra(x, y)) {
+        if ([[18, 0], [-18, 0], [0, 12]].some(([m, n]) => !tierra(x + m, y + n))) continue;
+        pu.push([x, y]);
+        const f = DECO[mp.deco[u < 0.6 ? 0 : 1]];
+        if (f) deco += `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${(0.8 + u * 0.4).toFixed(2)})">${f()}</g>`;
+      } else if (x > 26 && x < W - 26 && ![[24, 0], [-24, 0], [0, 18], [0, -26]].some(([m, n]) => tierra(x + m, y + n))) {
+        pu.push([x, y]);
+        const f = nm < 2 ? DECO[mp.mar[nm++]] : null;
+        mar += f ? `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><g class="v-flota">${f()}</g></g>`
+          : `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><path class="v-ola" d="M-11 0q5.5 -6 11 0t11 0" fill="none" stroke="${col("mar2")}" stroke-width="2.5" stroke-linecap="round"/></g>`;
+      }
+    }
+    const [ix, iy] = pr(mp.isla[0], mp.isla[1]), [jx, jy] = pr(mp.isla[0] + mp.isla[2], mp.isla[1] + mp.isla[3]);
+    let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(alt)}"><rect width="${W}" height="${H}" fill="${col("mar")}"/>`
+      + `<path d="${dd(T)}Z" fill="${col("tierra")}" stroke="${col("mar2")}" stroke-opacity=".45" stroke-width="22" stroke-linejoin="round"/>`
+      + `<path d="${dd(T)}Z" fill="${col("tierra")}" stroke="${col("orilla")}" stroke-width="9" stroke-linejoin="round"/><path d="${dd(T)}Z" fill="${col("tierra")}"/>`
+      + `<ellipse cx="${ix.toFixed(1)}" cy="${iy.toFixed(1)}" rx="${Math.abs(jx - ix).toFixed(1)}" ry="${Math.abs(jy - iy).toFixed(1)}" fill="${col("tierra")}" stroke="${col("orilla")}" stroke-width="4"/>`
+      + (A ? `<path d="${dd(A)}Z" fill="${col("mar")}" stroke="${col("orilla")}" stroke-width="3"/>` : "") + mar + deco;
+    cams.forEach((q, i) => {
+      const hecha = todo && rs[i].hecha;
+      s += `<path d="${dd(q.S)}" fill="none" stroke="${col(hecha ? "camino" : "falta")}" stroke-width="${hecha ? 6 : 5}" stroke-linecap="round"${hecha ? "" : ' stroke-dasharray="1 11"'}/>`;
+    });
+    if (C) {
+      const hecho = C.en(km).hecho;
+      s += `<path d="${dd(hecho)}" fill="none" stroke="${col("camino")}" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>`
+        + `<path d="${dd(hecho)}" fill="none" stroke="var(--accent)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>`;
+    }
+    // lugares: la etiqueta busca un sitio donde no choque con otra
+    const cajas = [], choca = (x, y, w) => cajas.some((b) => Math.abs(b[0] - x) < (b[2] + w) / 2 + 2 && Math.abs(b[1] - y) < 13);
+    rs.forEach((x, i) => cams[i].N.forEach((n, j) => { if (!todo || !j || j === cams[i].N.length - 1) cajas.push([n[0], n[1] - 9, 26], [n[0], n[1] - 20, 26]); }));
+    const ya = new Set();
+    const lug = (nombre, [x, y], dibujo, k, on, grande) => {
+      if (ya.has(nombre)) return "";
+      ya.add(nombre);
+      const tx = nombre + (todo || !k ? "" : ` · ${k}`), aw = tx.length * 6.4, es = todo ? 0.62 : grande ? 1.15 : 0.82;
+      const [lx, ly] = [[x, y + 20], [x + aw / 2 + 14, y + 4], [x - aw / 2 - 14, y + 4], [x, y + 32], [x + aw / 2 + 20, y + 16], [x - aw / 2 - 20, y + 16], [x, y - 44]]
+        .map(([m, o]) => [Math.min(Math.max(m, aw / 2 + 5), W - aw / 2 - 5), o]).find(([m, o]) => o < H - 6 && !choca(m, o - 4, aw)) || [x, y + 20];
+      cajas.push([lx, ly - 4, aw]);
+      return `<g><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="6" fill="${on ? "var(--accent)" : "var(--surface)"}" stroke="var(--surface)" stroke-width="2.5"/>`
+        + `<g transform="translate(${x.toFixed(1)} ${(y - 7).toFixed(1)}) scale(${es})"><g opacity="${on ? 1 : 0.82}">${dib(dibujo)}</g></g>`
+        + `<text class="v-lbl${on ? "" : " v-no"}" x="${lx.toFixed(1)}" y="${ly.toFixed(1)}">${esc(tx)}</text></g>`;
+    };
+    s += lug(ini.nombre, cams[0].N[0], ini.dibujo, 0, true, false);
+    rs.forEach((x, i) => x.paradas.forEach((q, j) => {
+      const ultima = j === x.paradas.length - 1;
+      if (!todo || ultima) s += lug(q.nombre, cams[i].N[j + 1], q.dibujo, q.km, todo ? !!x.hecha : km >= q.km, ultima && !todo);
+    }));
+    if (C) {
+      const [qx, qy] = C.en(km).q;
+      s += `<g transform="translate(${qx.toFixed(1)} ${qy.toFixed(1)})"><circle class="v-late" r="13" fill="var(--accent)"/><path d="M0 0L-9 -13A15 15 0 1 1 9 -13Z" fill="var(--surface)"/><circle cy="-25" r="12" fill="var(--accent)"/></g>`;
+    }
+    return s + "</svg>";
+  }
+
+  // ── pantalla ──
+  const svgDib = (nombre) => { const e = h("span", { class: "v-dib", "aria-hidden": "true" }); e.innerHTML = `<svg viewBox="-30 -52 60 60" focusable="false">${dib(nombre)}</svg>`; return e; };
+  const enlazar = (cb) => (ev) => { ev.preventDefault(); cb(); };
+
+  /** Pinta Tu viaje en `raiz` con la respuesta de /api/viaje. `ops`: { csrf, url } para elegir ruta. */
+  function pintar(raiz, d, ops = {}) {
+    const url = ops.url || "/api/viaje/elegir";
+    let sel = d.estado === "sin_empezar" ? d.recomendada : null, todo = false, enviando = false;
+    const ruta = d.ruta, llego = d.estado === "llego", vacio = d.estado === "sin_empezar";
+    const rutaVista = () => (vacio ? d.rutas.find((x) => x.id === sel) : ruta);
+    const aviso = h("p", { class: "v-aviso", role: "alert" });
+
+    async function enviar(id, boton) {
+      if (enviando) return;
+      enviando = true; aviso.textContent = ""; raiz.classList.add("ocupado");
+      try {
+        const resp = await fetch(url, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" },
+          body: new URLSearchParams({ csrf: ops.csrf || "", pais: d.pais.id, ruta: id }) });
+        if (!resp.ok) throw new Error(String(resp.status));
+        const nuevo = await resp.json();
+        enviando = false; raiz.classList.remove("ocupado");
+        pintar(raiz, nuevo, ops);
+        const t = raiz.querySelector("#v-rutas-t"); if (t) t.focus();
+      } catch (e) {
+        enviando = false; raiz.classList.remove("ocupado");
+        aviso.textContent = T("sitio.viaje.fallo");
+        if (boton) boton.focus();
+      }
+    }
+    function confirmarCambio(x, boton) {
+      const dl = DS.dialogo({ titulo: T("sitio.viaje.cambiar_t"), cuerpo: [
+        h("p", {}, T("sitio.viaje.cambiar_x")),
+        h("div", { class: "botones" }, DS.boton(T("sitio.viaje.cambiar_si"), { onclick: () => { dl.close(); enviar(x.id, boton); } }),
+          DS.boton(T("sitio.viaje.cambiar_no"), { variante: "sec", onclick: () => dl.close() }))] });
+      dl.addEventListener("close", () => { dl.remove(); boton.focus(); });
+      document.body.append(dl); dl.showModal();
+    }
+    function elegirFila(x, boton) {
+      if (vacio) { sel = x.id; dibujar("v-fila-" + x.id); return; }
+      if (x.en_curso) return;
+      if (llego) enviar(x.id, boton); else confirmarCambio(x, boton);
+    }
+
+    function insignia(x) {
+      if (x.hecha) return h("em", { class: "v-ins ok" }, T("sitio.viaje.hecha"));
+      if (x.en_curso) return h("em", { class: "v-ins" }, T("sitio.viaje.aqui"));
+      if (x.recomendada) return h("em", { class: "v-ins" }, T("sitio.viaje.recomendada"));
+      if (x.avance_km > 0) return h("em", { class: "v-ins suave" }, T("sitio.viaje.guardado", { km: Math.floor(x.avance_km) }));
+      return h("i", { class: "v-ins" });
+    }
+    const fila = (x) => {
+      const actual = vacio ? x.id === sel : x.en_curso;
+      const b = h("button", { type: "button", class: "v-ruta", id: "v-fila-" + x.id, [vacio ? "aria-pressed" : "aria-current"]: String(actual) },
+        svgDib(x.dibujo), h("span", { class: "v-ruta-t" }, x.nombre, h("small", {}, x.detalle)), insignia(x));
+      b.addEventListener("click", () => elegirFila(x, b));
+      return b;
+    };
+
+    function dibujar(foco) {
+      const vista = rutaVista();
+      const rs = todo ? d.rutas : [vista];
+      const km = vacio ? 0 : d.km;
+      const mapa = h("div", { class: "v-mapa" });
+      mapa.innerHTML = mapaSVG(d, rs, vista, km, todo, d.textos.mapa_alt);
+      const chips = h("div", { class: "v-chips" },
+        llego ? h("span", {}) : h("button", { type: "button", id: "v-zoom", onclick: () => { todo = !todo; dibujar("v-zoom"); } }, T(todo ? "sitio.viaje.ver_ruta" : "sitio.viaje.ver_todo")),
+        h("span", { class: "v-etq" }, todo ? d.pais.nombre : T("sitio.viaje.de_a", { inicio: d.mapa.inicio.nombre, ruta: vista.nombre })));
+      mapa.append(chips);
+      if (llego) {
+        mapa.append(h("div", { class: "v-llego" }, svgDib(ruta.dibujo), h("h2", { id: "v-llego-t", tabindex: "-1" }, d.textos.llego_t), h("p", {}, d.textos.llego_x)));
+      }
+      const pct = vacio ? 0 : d.pct;
+      const barra = h("div", { class: "v-barra", role: "progressbar", "aria-valuemin": "0", "aria-valuemax": "100", "aria-valuenow": String(Math.round(pct)), "aria-label": d.textos.resumen || vista.nombre }, h("i", {}));
+      barra.firstChild.style.width = pct + "%";
+      const num = vacio ? `0 / ${vista.km} km` : d.textos.resumen;
+      const sec = d.estado === "en_camino" ? d.textos.siguiente : d.textos.ritmo, mini = d.estado === "en_camino" ? d.textos.ritmo : "";
+      const tarjetaMapa = h("section", { class: "v-card" }, mapa,
+        h("div", { class: "v-cuerpo" }, h("div", { class: "v-num" }, num), barra, h("p", { class: "v-sec" }, sec), h("p", { class: "v-mini" }, mini)));
+      const titulo = llego ? T("sitio.viaje.siguiente_t") : vacio ? T("sitio.viaje.empezar_t") : T("sitio.viaje.rutas_t");
+      const sub = llego ? T("sitio.viaje.siguiente_x") : T("sitio.viaje.rutas_x");
+      const boton = vacio ? DS.boton(T("sitio.viaje.empezar"), { onclick: () => enviar(sel) }) : null;
+      const tarjetaRutas = h("section", { class: "v-card" }, h("div", { class: "v-cuerpo" },
+        h("h2", { id: "v-rutas-t", tabindex: "-1" }, titulo), h("p", { class: "v-mini" }, sub),
+        h("div", { class: "v-rutas" }, d.rutas.map(fila)), boton, aviso));
+      raiz.replaceChildren(h("div", { class: "v-raiz" }, tarjetaMapa, tarjetaRutas));
+      if (foco) { const e = raiz.querySelector("#" + foco); if (e) e.focus({ preventScroll: true }); }
+    }
+    dibujar(null);
+  }
+
+  return { pintar };
+})();

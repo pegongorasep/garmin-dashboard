@@ -233,3 +233,127 @@ def test_consultas_de_km_compilan_en_postgresql(web_ctx):
         tipo.in_(viaje_km.CORRER + viaje_km.CAMINAR)).compile(dialect=postgresql.dialect()))
     assert "datos_garmin" in texto and "->" in texto or "#>" in texto or "json" in texto.lower()
     assert "indoor_running" in viaje_km.CORRER and "ultra_run" in viaje_km.CORRER and "indoor_walking" in viaje_km.CAMINAR
+
+
+# --- V2: API de Tu viaje -----------------------------------------------------------------------------------------------------
+import re
+
+from ayudas import listo
+
+CLAVES_API = {"estado", "pais", "paises", "mapa", "ruta", "km", "pct", "faltan", "sobrante", "parada", "siguiente", "textos", "rutas", "recomendada"}
+CLAVES_RUTA = {"id", "nombre", "km", "dato", "dibujo", "paradas"}
+CLAVES_FILA = CLAVES_RUTA | {"avance_km", "pct", "hecha", "recomendada", "en_curso", "detalle"}
+
+
+def token(cl):
+    return cl.get("/").text.split('data-csrf="')[1].split('"')[0]
+
+
+def elegir(cl, ruta, pais="yucatan", csrf=None):
+    return cl.post("/api/viaje/elegir", data={"csrf": csrf or token(cl), "pais": pais, "ruta": ruta})
+
+
+def corrida(ctx, uid, clave, dia, km):
+    with ctx.sesiones() as db:
+        garmin(db, uid, clave, dia, km)
+
+
+def test_api_exige_sesion_y_csrf(web_ctx):
+    cl = web_ctx.cliente()
+    assert cl.get("/api/viaje").status_code == 401
+    uid, cl = listo(web_ctx)
+    assert cl.post("/api/viaje/elegir", data={"pais": "yucatan", "ruta": "progreso"}).status_code == 403   # sin token CSRF
+    assert cl.post("/api/viaje/elegir", data={"csrf": "malo", "pais": "yucatan", "ruta": "progreso"}).status_code == 403
+    assert cl.get("/api/viaje").json()["estado"] == "sin_empezar"   # nada se guardó
+
+
+def test_sin_empezar_lista_blanca_exacta_y_sin_datos_privados(web_ctx):
+    uid, cl = listo(web_ctx)
+    corrida(web_ctx, uid, "x", "2026-11-20", 8)   # antes de empezar: ni cuenta ni sale
+    r = cl.get("/api/viaje")
+    assert r.status_code == 200 and r.headers["cache-control"] == "no-store"
+    d = r.json()
+    assert set(d) == CLAVES_API and d["estado"] == "sin_empezar" and d["ruta"] is None and d["km"] == 0
+    assert {x["id"] for x in d["rutas"]} == {"progreso", "izamal", "chichen", "campeche", "cancun"}
+    assert all(set(x) == CLAVES_FILA for x in d["rutas"])
+    assert all(set(x) == {"nombre", "lon", "lat", "km", "dibujo"} for x in d["rutas"][0]["paradas"])
+    assert set(d["mapa"]) == {"inicio", "costa", "agua", "isla", "deco", "mar"} and d["recomendada"] in {x["id"] for x in d["rutas"]}
+    texto = r.text
+    assert not re.search(r"\d{4}-\d{2}-\d{2}", texto) and "secreto" not in texto and "activityName" not in texto
+    assert sum(x["recomendada"] for x in d["rutas"]) == 1
+
+
+def test_empezar_cambiar_de_ruta_guarda_el_avance(web_ctx):
+    uid, cl = listo(web_ctx)
+    r = elegir(cl, "chichen")
+    d = r.json()
+    assert r.status_code == 200 and set(d) == CLAVES_API and d["estado"] == "en_camino" and d["ruta"]["id"] == "chichen"
+    assert d["km"] == 0 and d["siguiente"]["nombre"] == "Hoctún" and d["siguiente"]["faltan"] == 48
+    corrida(web_ctx, uid, "a", "2026-11-25", 20)
+    d = cl.get("/api/viaje").json()
+    assert d["km"] == 20 and d["faltan"] == 100 and d["parada"] is None and d["siguiente"]["faltan"] == 28
+    assert "Te faltan 28 km para Hoctún" in d["textos"]["siguiente"]
+    d = elegir(cl, "izamal").json()   # cambiar: lo hecho se guarda en la ruta anterior y la nueva sigue desde cero
+    assert d["ruta"]["id"] == "izamal" and d["km"] == 0
+    por = {x["id"]: x for x in d["rutas"]}
+    assert por["chichen"]["avance_km"] == 20 and por["izamal"]["en_curso"] and not por["chichen"]["en_curso"]
+    d = elegir(cl, "chichen").json()   # volver: sigue donde iba
+    assert d["km"] == 20 and d["estado"] == "en_camino"
+    assert elegir(cl, "chichen").json()["km"] == 20   # elegir la misma no cambia nada
+
+
+def test_ruta_o_pais_invalidos_son_400(web_ctx):
+    uid, cl = listo(web_ctx)
+    assert elegir(cl, "no-existe").status_code == 400
+    assert elegir(cl, "progreso", pais="holanda").status_code == 400
+    assert elegir(cl, "").status_code == 400
+    assert elegir(cl, "gca").status_code == 400   # una ruta de grupo no es personal
+    assert cl.get("/api/viaje").json()["estado"] == "sin_empezar"
+    elegir(cl, "progreso")
+    assert elegir(cl, "nada").status_code == 400
+    assert cl.get("/api/viaje").json()["ruta"]["id"] == "progreso"
+
+
+def test_sin_actividad_no_hay_ritmo_ni_error(web_ctx):
+    uid, cl = listo(web_ctx)
+    d = elegir(cl, "progreso").json()
+    assert d["km"] == 0 and d["pct"] == 0 and d["textos"]["ritmo"] == "" and "35" in d["rutas"][0]["detalle"]
+    assert "a tu ritmo" not in d["rutas"][0]["detalle"]
+
+
+def test_la_llegada_se_detecta_al_abrir_y_dos_get_son_iguales(web_ctx):
+    uid, cl = listo(web_ctx)
+    elegir(cl, "progreso")   # 35 km
+    corrida(web_ctx, uid, "a", "2026-11-25", 40)
+    a = cl.get("/api/viaje").json()
+    b = cl.get("/api/viaje").json()
+    assert a == b
+    assert a["estado"] == "llego" and a["ruta"]["id"] == "progreso" and a["km"] == 35 and a["sobrante"] == 5
+    assert a["textos"]["llego_t"] == "¡Llegaste a Progreso!" and a["textos"]["llego_x"] and a["siguiente"] is None
+    por = {x["id"]: x for x in a["rutas"]}
+    assert por["progreso"]["hecha"] and not por["progreso"]["recomendada"] and a["recomendada"] != "progreso"
+    with web_ctx.sesiones() as db:
+        assert db.scalar(sa.select(sa.func.count()).select_from(Sello)) == 1
+    d = elegir(cl, "izamal").json()   # lo que sobró pasa a la siguiente
+    assert d["estado"] == "en_camino" and d["km"] == 5
+    with web_ctx.sesiones() as db:
+        assert db.scalar(sa.select(sa.func.count()).select_from(Sello)) == 1
+
+
+def test_otra_persona_no_ve_lo_tuyo_ni_el_coach(web_ctx):
+    a, cla = listo(web_ctx, "a@x.com")
+    elegir(cla, "izamal")
+    corrida(web_ctx, a, "a", "2026-11-25", 12)
+    b, clb = listo(web_ctx, "b@x.com")
+    d = clb.get("/api/viaje").json()
+    assert d["estado"] == "sin_empezar" and d["km"] == 0 and all(not x["en_curso"] and x["avance_km"] == 0 for x in d["rutas"])
+    assert clb.get(f"/a/{a}/api/viaje").status_code == 404   # no hay ruta de coach
+    assert clb.post(f"/a/{a}/api/viaje/elegir", data={"csrf": token(clb), "pais": "yucatan", "ruta": "progreso"}).status_code in (404, 405)
+    assert cla.get("/api/viaje").json()["km"] == 12
+
+
+def test_recomendada_sigue_el_ritmo(web_ctx):
+    uid, cl = listo(web_ctx)
+    for i, dia in enumerate(("2026-11-10", "2026-11-14", "2026-11-18", "2026-11-22")):   # 4 semanas: 25 km por semana
+        corrida(web_ctx, uid, f"r{i}", dia, 25)
+    assert cl.get("/api/viaje").json()["recomendada"] == "chichen"   # 100 km en 4 semanas = 25 por semana; 6 semanas serían 150: Chichén (120) es la más cercana

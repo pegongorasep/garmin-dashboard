@@ -1,0 +1,56 @@
+/* Tu viaje (Progreso › Tu viaje). Se pide solo al abrir el segmento. Colores y espacios solo con variables de tokens.css.
+   Altura fija: elegir una ruta no cambia lo alto de nada (el mapa tiene proporción fija y los textos, ranuras reservadas). */
+.v-raiz { display: grid; gap: var(--space-12); }
+.v-card { position: relative; background: var(--surface); border-radius: var(--radius-card); box-shadow: var(--shadow-card); overflow: hidden; }
+.v-cuerpo { padding: var(--space-16); display: grid; gap: var(--space-8); }
+.v-cuerpo h2 { margin: 0; font-size: 15px; }
+.v-cuerpo h2:focus-visible, .v-llego h2:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+.v-mapa { position: relative; background: var(--viaje-mar); aspect-ratio: 400 / 390; }
+.v-mapa svg { display: block; width: 100%; height: 100%; }
+.v-chips { position: absolute; top: var(--space-8); left: var(--space-8); right: var(--space-8); display: flex; justify-content: space-between; gap: var(--space-8); pointer-events: none; }
+.v-chips > * { pointer-events: auto; background: var(--surface); color: var(--ink); border-radius: var(--radius-pill); min-height: 40px; padding: 0 var(--space-12); box-shadow: var(--shadow-card); font: 600 12.5px/40px var(--font-sans); border: 0; }
+.v-chips > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.v-chips button { cursor: pointer; }
+.v-chips button:focus-visible, .v-ruta:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.v-lbl { font: 600 11px var(--font-sans); fill: var(--ink); paint-order: stroke; stroke: var(--viaje-tierra); stroke-width: 4px; stroke-linejoin: round; text-anchor: middle; }
+.v-lbl.v-no { fill: var(--ink-2); font-weight: 600; }
+
+.v-llego { position: absolute; inset: 0; display: grid; align-content: center; justify-items: center; gap: var(--space-8); padding: var(--space-16); text-align: center;
+  background: color-mix(in srgb, var(--surface) 92%, transparent); }
+.v-llego h2 { margin: 0; font-size: 20px; }
+.v-llego p { margin: 0; color: var(--ink-2); }
+.v-llego .v-dib { width: 96px; height: 96px; }
+
+.v-dib { display: block; width: 46px; height: 46px; }
+.v-dib svg { display: block; width: 100%; height: 100%; }
+
+.v-num { font: 600 30px/1.1 var(--font-sans); font-variant-numeric: tabular-nums; }
+.v-barra { height: 10px; border-radius: var(--radius-pill); background: var(--grid); overflow: hidden; }
+.v-barra i { display: block; height: 100%; background: var(--accent); border-radius: var(--radius-pill); }
+.v-sec, .v-mini { margin: 0; }
+.v-sec { color: var(--ink-2); min-height: 2.9em; }
+.v-mini { color: var(--muted); font-size: 12.5px; min-height: 2.9em; }
+.v-aviso { margin: 0; min-height: 1.5em; color: var(--bad); font-size: 13px; }
+
+.v-rutas { display: grid; gap: var(--space-8); }
+.v-ruta { display: grid; grid-template-columns: 46px 1fr auto; gap: var(--space-12); align-items: center; width: 100%; min-height: 62px; padding: var(--space-8) var(--space-12);
+  text-align: left; cursor: pointer; color: var(--ink); background: var(--surface); border: 0; border-radius: var(--radius-inner); box-shadow: inset 0 0 0 1px var(--grid); font: 600 14px/1.25 var(--font-sans); }
+.v-ruta small { display: block; font-weight: 400; font-size: 12.5px; color: var(--ink-2); }
+.v-ruta[aria-pressed="true"], .v-ruta[aria-current="true"] { box-shadow: inset 0 0 0 2px var(--accent); }
+.v-ins { font: 700 10.5px var(--font-sans); font-style: normal; color: var(--accent); background: var(--accent-bg); border-radius: var(--radius-pill); padding: 5px 9px; white-space: nowrap; }
+.v-ins.suave { color: var(--ink-2); background: var(--page); }
+.v-ins.ok { color: var(--ok); background: var(--ok-bg); }
+i.v-ins { background: none; padding: 0; width: 0; }
+.v-raiz { transition: opacity 0.15s; }
+.ocupado .v-raiz { opacity: 0.6; pointer-events: none; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .v-ola { animation: v-ola 4s ease-in-out infinite alternate; }
+  .v-flota { animation: v-flota 2.6s ease-in-out infinite alternate; }
+  .v-late { animation: v-late 1.8s ease-out infinite; }
+}
+@keyframes v-ola { to { transform: translateX(7px); } }
+@keyframes v-flota { to { transform: translateY(-4px); } }
+@keyframes v-late { from { r: 13px; opacity: 0.6; } to { r: 27px; opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .v-raiz { transition: none; } }

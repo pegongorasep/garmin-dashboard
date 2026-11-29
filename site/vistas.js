@@ -88,7 +88,7 @@ function cambiarTema(ev) {
 const REDIBUJAR = {
   hoy: () => PINTAR.hoy.forEach((f) => f()),
   plan: () => PINTAR.plan.forEach((f) => f()),
-  progreso: () => PINTAR[subProgreso === "cuerpo" ? "cuerpo" : "progreso"].forEach((f) => f()),
+  progreso: () => PINTAR[subProgreso === "cuerpo" ? "cuerpo" : subProgreso === "viaje" ? "viaje" : "progreso"].forEach((f) => f()),
   ayuda: () => {},
   grupo: () => {},   // se baja de la red al entrar (cargarGrupo), no al cambiar el tamaño
 };
@@ -231,7 +231,7 @@ function mostrarVista() {
   const nombre = nombre0 === "juntos" ? "grupo" : nombre0;
   if (/^grupo(\/|$)/.test(ruta)) history.replaceState(null, "", `#${ruta.replace(/^grupo/, "juntos")}`);
   const v = nombre === "grupo" && !hayGrupos() ? "hoy" : VISTAS.includes(nombre) ? nombre : "hoy";
-  subProgreso = v === "progreso" && sub === "cuerpo" ? "cuerpo" : "corridas";
+  subProgreso = v === "progreso" && sub === "cuerpo" ? "cuerpo" : v === "progreso" && sub === "viaje" && hayViaje() ? "viaje" : "corridas";   // Tu viaje no existe en el sitio del coach
   if (v === "grupo" && sub === "persona" && !/^#juntos\/persona\//.test(rutaPrevia)) personaVolver = /^#juntos(\/\d+)?$/.test(rutaPrevia) ? rutaPrevia : "#juntos";   // el «volver» del perfil; sin historial, a Juntos
   if (v !== "ayuda") rutaPrevia = `#${ruta.replace(/^grupo(?=\/|$)/, "juntos") || "hoy"}`;
   vistaActual = v;

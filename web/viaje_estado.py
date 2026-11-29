@@ -73,6 +73,21 @@ def km_actual(db: Session, usuario: Usuario, viaje: Viaje) -> float:
     return previos + _km_del_tramo(db, usuario, t)
 
 
+def km_por_ruta(db: Session, usuario: Usuario, viaje: Viaje, rutas: list) -> dict:
+    """Avance guardado en cada ruta ({id: km}): lo de sus tramos cerrados y, en la ruta en curso, también el tramo abierto."""
+    abierto = tramo_abierto(db, viaje)
+    out = {}
+    for r in rutas:
+        out[r["id"]] = _previos(db, viaje, r) + (_km_del_tramo(db, usuario, abierto) if abierto is not None and abierto.ruta == r["id"] else 0.0)
+    return out
+
+
+def ultima_ruta(db: Session, viaje: Viaje) -> str | None:
+    """La ruta del último tramo (la que acaba de terminarse cuando el viaje no tiene ruta en curso)."""
+    t = _ultimo(db, viaje)
+    return t.ruta if t is not None else None
+
+
 def elegir(db: Session, usuario: Usuario, ruta: str, hoy: date) -> None:
     """Cambia de ruta (o elige la siguiente tras llegar). El avance de la anterior se guarda en su tramo. ValueError si no existe."""
     viaje = viaje_de(db, usuario)

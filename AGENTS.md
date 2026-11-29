@@ -118,6 +118,8 @@ Coach y MCP
 - `oauth.py`: OAuth 2.1 del conector MCP (metadatos, registro dinámico, PKCE) y `/conexiones`. Rutas.
 - `mcp_servidor.py`: servidor MCP en `/mcp` con las herramientas del coach. Rutas.
 
+- `viaje.py`: «Tu viaje» (V2), `GET /api/viaje` y `POST /api/viaje/elegir`; solo la propia persona (sin ruta `/a/<id>`), lista blanca de claves, `armar()` revisa la llegada y arma estado (sin_empezar|en_camino|llego), mapa, rutas con avance guardado y recomendada. Rutas. Lógica en `viaje_estado.py`, km en `viaje_km.py`; datos de rutas en `viaje/<pais>.yaml`.
+
 Páginas varias
 - `viaje_estado.py`: Tu viaje personal (lógica): `empezar`, `elegir`, `revisar` (detecta la llegada, idempotente), `km_actual`, `sobrante`, `borrar_viaje`. `viaje_km.py`: km (fecha, km) por SQL de correr y caminar (Garmin + a mano, sin duplicar). Tablas `viajes`, `viaje_tramos`, `sellos`. Rutas HTTP en V2. Lógica.
 - `aprende.py`: «Aprende»: lecturas `aprende/es/<slug>.yaml` (solo `titulo`/`resumen` obligatorios; `puntos`, `en_tu_plan`, `mito`, `dibujo` de `aprende/dibujos/`, `interactivo`, `importante`, `publicado`, `actualizado`, `reemplaza`) ordenadas en temas por `aprende/temas.yaml`; «Ya lo leí» (`POST /aprende/<slug>/leida`, tabla `lecturas`, privada). Un `interactivo` (lista `INTERACTIVOS`) incluye `plantillas/_aprende_<nombre>.html` y carga `estaticos/aprende_<nombre>.js`; sin JS se lee como lista (`zonas` muestra las zonas de quien mira, `mis_zonas`). Rutas.
@@ -130,6 +132,7 @@ Páginas varias
 - `base.js`: utilidades compartidas, `T("sitio.clave")` de i18n. `app.js`: Hoy (la sesión de arriba la elige Python: `hoy.tarjeta.arriba_id`), ayuda, grupo y la navegación.
 - `vista_comun.js` (tarjeta con vistas, unidad min/km), `vista_plan.js`, `vista_progreso.js` (Corridas, Cuerpo), `vista_grupo.js` (Juntos) y `vistas.js` (ayuda, tema, rutas, menú y arranque; va al final). Scripts clásicos con globales: el orden de carga es el de `index.html`, `plan_nuevo.html` y `sw.js`. `charts.js`: gráficas SVG a mano.
 - `componentes.js` (objeto `DS`) y `componentes.css`: componentes del sistema de diseño. `arte.js` (objeto `ARTE`): dibujos SVG de los estados vacíos. `celebraciones.js` (objeto `CELEBRA`): las nueve escenas de celebración y su tarjeta. `celebra_hoy.js` (`CELEBRA_HOY`): qué hay de nuevo para este teléfono (`localStorage` `celebrado-<llave>`), qué dice la tarjeta y cuándo sale (Hoy y Progreso › Cuerpo). `styles.css`: layout propio de la app.
+- `viaje.js` (objeto `VIAJE`) y `viaje.css`: mapa y rutas de Tu viaje (Progreso › `#progreso/viaje`). Se piden solo al abrir el segmento: `vista_progreso.js` (`cargarViaje`/`abrirViaje`) toma sus URLs con versión de las `<link rel="x-diferido" id="dif-viaje-js|css">` de `index.html`; no van como `<script>`. Colores `--viaje-*` en `tokens.css`.
 - `pronto.js`: primer `<script>` del `<head>` de `index.html` (solo ahí): pide `data.json` de inmediato (`window.PEDIDO_DATOS`); `iniciar()` de `vistas.js` lo toma una sola vez.
 - `notif.js` (objeto `NOTIF`): notificaciones en este navegador (qué puede el aparato, qué tarjeta toca en Hoy, suscribir y reparar); lo usan Hoy y `/notificaciones`.
 - `franja.js`: franja de sincronización (`window.Franja`). `actualizar.js`: registra el service worker y ofrece la versión nueva.
@@ -183,7 +186,7 @@ Páginas varias
 **Archivo nuevo de `site/`**
 1. Agrégalo a `ESTATICOS_SITE` en `web/sitio.py` (si no, `/archivo` da 404) y, si carga en las páginas, ponlo en las plantillas con `{{ "/x.js"|est }}` (versión por contenido, `web/version.py`; el HTML de `site/` se reescribe solo). `ESTATICOS` de `site/sw.js` es solo para lo que no lleva versión.
 2. Cárgalo en `site/index.html` (y en `catalogo.html` si aplica); orden: `base.js` primero.
-3. Sube `VERSION` en `site/sw.js` (hoy `"v114"` -> `"v115"`) y actualiza la aserción en `tests/test_autorizar.py` (busca `VERSION = "v`). Es lo que hace que la app abierta ofrezca actualizar.
+3. Sube `VERSION` en `site/sw.js` (hoy `"v115"` -> `"v116"`) y actualiza la aserción en `tests/test_autorizar.py` (busca `VERSION = "v`). Es lo que hace que la app abierta ofrezca actualizar.
 4. Colores y espacios solo con variables de `tokens.css`; los valores crudos permitidos están en `tests/test_componentes.py`. `tokens.css` e `iconos.js` se generan: edita `diseno/tokens.json` o `diseno/iconos/*.svg` y corre `.venv/bin/python scripts/tokens.py`.
 5. Si el archivo entra a la imagen: `COPY site/` ya lo cubre. Si es un directorio nuevo de la raíz, agrégalo al `Dockerfile`.
 
