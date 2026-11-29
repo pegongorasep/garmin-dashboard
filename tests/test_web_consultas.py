@@ -37,7 +37,7 @@ def test_consultas_de_las_peticiones_calientes(web_ctx):
     cl.cookies.set(auth.COOKIE_SESION, valor)
     for ruta in ("/data.json", "/data.json", "/", "/api/sync"):   # la primera calcula y guarda la caché; el idioma ya queda en memoria
         cl.get(ruta)
-    assert _contar(web_ctx, cl, "/data.json") <= 11
+    assert _contar(web_ctx, cl, "/data.json") <= 12   # +1 de Tu viaje (viaje_de); con viaje en camino son 4 en total
     assert _contar(web_ctx, cl, "/") <= 4
     assert _contar(web_ctx, cl, "/api/sync") <= 4
 

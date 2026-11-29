@@ -15,7 +15,7 @@ from dashboard import viaje as v
 
 from . import ajustes_web, viaje_estado, viaje_km
 from .deps import actual, formulario, get_db
-from .modelos import Sello, Usuario
+from .modelos import AvisoOculto, Sello, Usuario
 
 router = APIRouter()
 
@@ -201,3 +201,17 @@ def elegir(request: Request, form=Depends(formulario), usuario=Depends(actual), 
     except ValueError:
         return JSONResponse({"error": "ruta"}, status_code=400, headers=_SIN_CACHE)
     return JSONResponse(armar(db, request, usuario), headers=_SIN_CACHE)
+
+
+@router.post("/api/viaje/ocultar")
+def ocultar(form=Depends(formulario), usuario=Depends(actual), db=Depends(get_db)):
+    """«Ahora no» a la invitación de Hoy: ya no vuelve (el segmento Tu viaje sigue). Idempotente; solo en la cuenta propia."""
+    if usuario is None:
+        return JSONResponse({"error": "Entra primero."}, status_code=401, headers=_SIN_CACHE)
+    if db.get(AvisoOculto, (usuario.id, viaje_estado.AVISO_HOY)) is None:
+        db.add(AvisoOculto(usuario_id=usuario.id, aviso_id=viaje_estado.AVISO_HOY, huella="0"))
+        try:
+            db.commit()
+        except IntegrityError:   # otra pestaña lo guardó al mismo tiempo: ya está
+            db.rollback()
+    return JSONResponse({"ok": True}, headers=_SIN_CACHE)

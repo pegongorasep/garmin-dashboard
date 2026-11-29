@@ -145,7 +145,8 @@ def data_de(request: Request, db, usuario, atleta_id: int, pref: str = "") -> Re
                                   request.state.idioma,
                                   sync=sync_web.sync_ui(request.app.state.settings, atleta) if atleta.id == getattr(usuario, 'id', None) else None,
                                   editable=puede_editar(db, usuario, atleta_id),
-                                  registrar=atleta.id == getattr(usuario, 'id', None))   # el coach no escribe logros de su atleta
+                                  registrar=atleta.id == getattr(usuario, 'id', None),   # el coach no escribe logros de su atleta
+                                  viaje=atleta.id == getattr(usuario, 'id', None))   # Tu viaje en Hoy: solo la propia persona
         if es_admin(usuario, request.app.state.settings):
             salida = {**salida, "ui": {**salida["ui"], "menu_admin": calculo.menu_admin(request.state.idioma)}}
         return JSONResponse({**salida, "idioma": request.state.idioma})   # el sitio se pinta en el idioma de quien lo ve

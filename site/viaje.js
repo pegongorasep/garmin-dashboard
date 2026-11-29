@@ -279,6 +279,7 @@ const VIAJE = (() => {
           body: new URLSearchParams({ csrf: ops.csrf || "", pais: d.pais.id, ruta: id }) });
         if (!resp.ok) throw new Error(String(resp.status));
         const nuevo = await resp.json();
+        window.dispatchEvent(new Event("viaje:cambio"));   // Hoy se pone al día (línea de Tu viaje)
         enviando = false; raiz.classList.remove("ocupado");
         pintar(raiz, nuevo, { ...ops, estado: est });
         const t = raiz.querySelector("#v-rutas-t"); if (t) t.focus();

@@ -67,6 +67,11 @@ def problemas(datos: dict) -> list:
         elif not re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(recordatorio["fecha"])) or not re.fullmatch(
                 rf"(/a/\d+)?/actividad/nueva\?tipo=correr&fecha={re.escape(str(recordatorio['fecha']))}", str(recordatorio["url"])):
             out.append("recordatorio_corrida no vale")
+    viaje = (datos.get("ui") or {}).get("viaje")   # Tu viaje en Hoy: tres formas exactas, sin fechas
+    if viaje is not None:
+        formas = {"invitar": {"estado", "ocultar"}, "en_camino": {"estado", "ruta", "km", "total", "pct"}, "llego": {"estado", "ruta"}}
+        if not isinstance(viaje, dict) or set(viaje) != formas.get(viaje.get("estado"), None):
+            out.append("ui.viaje no vale")
     for w in (datos.get("plan") or {}).get("semanas") or []:   # km estimados del plan: número o nulo, nunca texto ni ritmo
         for ruta, v in [("plan_km", w.get("plan_km"))] + [("km_est", x.get("km_est")) for x in w.get("sessions") or []]:
             if v is not None and (isinstance(v, bool) or not isinstance(v, (int, float))):

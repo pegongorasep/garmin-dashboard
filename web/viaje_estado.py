@@ -1,5 +1,6 @@
 """Tu viaje personal: empezar, cambiar de ruta y detectar la llegada (lógica; las rutas HTTP son de V2).
 La llegada se detecta al abrir (`revisar`): es idempotente, pues sale de las actividades y de filas con restricción única."""
+import logging
 from datetime import date
 
 import sqlalchemy as sa
@@ -11,6 +12,9 @@ from dashboard import viaje as v
 
 from . import viaje_km
 from .modelos import Sello, Viaje, ViajeTramo, Usuario
+
+log = logging.getLogger(__name__)
+AVISO_HOY = "viaje_hoy"   # `avisos_ocultos`: dijo «Ahora no» a la invitación de Hoy
 
 
 def viaje_de(db: Session, usuario: Usuario) -> Viaje | None:
@@ -160,3 +164,34 @@ def borrar_viaje(db: Session, uid: int) -> None:
     db.execute(sa.update(ViajeTramo).where(ViajeTramo.usuario_id == uid).values(usuario_id=None))
     db.execute(sa.delete(Viaje).where(Viaje.usuario_id == uid))
     db.execute(sa.delete(Sello).where(Sello.usuario_id == uid))
+
+
+def para_hoy(db: Session, usuario: Usuario, hoy: date, saltados: set, con_actividad: bool) -> dict | None:
+    """Lo que Hoy sabe de Tu viaje (`ui.viaje`), barato: 1 consulta sin viaje; con viaje, 4 (viaje, tramos y los km de Garmin y a mano).
+    Lista blanca exacta y sin fechas: invitar {estado, ocultar} | en_camino {estado, ruta, km, total, pct} | llego {estado, ruta}.
+    `invitar` solo con actividades y si no dijo «Ahora no» (`saltados` = sus `avisos_ocultos` ya leídos). Si algo truena, None y se
+    registra: Hoy nunca se cae por el viaje. Solo llega a la llegada con `revisar` (idempotente)."""
+    try:
+        viaje = viaje_de(db, usuario)
+        if viaje is None:
+            return {"estado": "invitar", "ocultar": "/api/viaje/ocultar"} if con_actividad and AVISO_HOY not in saltados else None
+        tramos = list(db.scalars(sa.select(ViajeTramo).where(ViajeTramo.viaje_id == viaje.id).order_by(ViajeTramo.id)))
+        if not tramos:
+            return None
+        ult = tramos[-1]
+        ruta = datos_viaje.ruta_de(viaje.pais, ult.ruta)
+        if ruta is None:
+            return None
+        if ult.cerrado:
+            return {"estado": "llego", "ruta": ruta["nombre"]}
+        previos = v.previos([t.km_fijo for t in tramos if t.cerrado and t.ruta == ruta["id"]], ruta["km"])
+        km = previos + v.km_tramo(viaje_km.de_persona(db, usuario.id, ult.desde), ult.desde, ult.descuento_km, ult.km_fijo)
+        if km >= ruta["km"] - 0.01 and revisar(db, usuario, hoy) is not None:
+            return {"estado": "llego", "ruta": ruta["nombre"]}
+        km = min(km, ruta["km"])
+        return {"estado": "en_camino", "ruta": ruta["nombre"], "km": round(km, 1), "total": ruta["km"],
+                "pct": round(km / ruta["km"] * 100, 1)}
+    except Exception:   # noqa: BLE001 - Hoy no depende del viaje
+        log.exception("ui.viaje de usuario %s", usuario.id)
+        db.rollback()
+        return None

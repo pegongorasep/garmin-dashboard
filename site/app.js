@@ -808,7 +808,38 @@ function tarjetaPrimerosPasos() {
 function invitaciones() {
   const pasos = tarjetaPrimerosPasos();
   if (pasos && (ui().primer_inicio || {}).sin_actividad) return { arriba: pasos, abajo: null };
-  return { arriba: null, abajo: pasos || tarjetaNotificaciones() };
+  return { arriba: null, abajo: pasos || tarjetaNotificaciones() || tarjetaViajeInvita() };
+}
+
+/** Tu viaje en Hoy (`ui.viaje`, solo en tu propia página; Python decide el estado y ya no la manda si la cerraste). Sin la clave, nada.
+ *  «invitar»: una tarjeta que NO empieza el viaje, solo abre Progreso > Tu viaje; va entre las invitaciones y nunca junto a otra. */
+function tarjetaViajeInvita() {
+  const v = ui().viaje;
+  if (!v || v.estado !== "invitar" || deCoach()) return null;
+  const el = DS.aviso({ clase: "ok", simbolo: "✓", titulo: T("sitio.viaje.hoy_inv_t"), texto: T("sitio.viaje.hoy_inv_x"), extra: "ancha viaje-inv",
+    accion: { texto: T("sitio.viaje.hoy_inv_boton"), onclick: () => { location.hash = "#progreso/viaje"; } }, textoEntendido: T("sitio.viaje.hoy_inv_no"),
+    onEntendido: async () => {
+      el.remove();   // se va al instante; si no se pudo guardar, vuelve en la siguiente carga
+      try {
+        await fetch(v.ocultar, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+          body: new URLSearchParams({ csrf: $("app").dataset.csrf || "" }) });
+        delete datos.ui.viaje;
+      } catch (e) { /* sin red: vuelve a salir */ }
+    } });
+  return el;
+}
+
+/** La línea delgada de Tu viaje (en camino o llegaste): un renglón de altura fija que abre el segmento. */
+function lineaViaje() {
+  const v = ui().viaje;
+  if (!v || deCoach() || (v.estado !== "en_camino" && v.estado !== "llego")) return null;
+  const en = v.estado === "en_camino";
+  const texto = en ? T("sitio.viaje.hoy_km", { km: fmt(v.km, v.km % 1 ? 1 : 0), total: fmt(v.total, 0) }) : "";
+  return h("a", { class: "card viaje-hoy ancha", href: "#progreso/viaje", "aria-label": `${T("sitio.viaje.hoy_abrir")}: ${v.ruta}${texto ? `, ${texto}` : ""}` },
+    DS.ico("globo"),
+    en ? h("span", { class: "vh-n" }, v.ruta) : h("span", { class: "vh-n vh-llego" }, T("sitio.viaje.hoy_llego", { ruta: v.ruta })),
+    en ? h("span", { class: "vh-k" }, texto) : null,
+    en ? h("span", { class: "vh-barra", "aria-hidden": "true" }, h("span", { style: `width:${Math.max(0, Math.min(100, v.pct))}%` })) : null);
 }
 
 /** La cuenta para `NOTIF`: la web la pone en <main> solo en tu propia página; el coach viendo a su atleta nunca suscribe ni invita. */
@@ -910,6 +941,7 @@ function renderHoySinPlan(d) {
       rec["sueño_7d"] != null ? h("div", { class: "kv" }, h("span", {}, T("sitio.sl.sueno")), h("span", {}, T("sitio.sl.horas", { n: fmt(rec["sueño_7d"], 1) }))) : null)
       : nada ? null : DS.tarjeta({ titulo: T("sitio.sl.recup") }, DS.estadoVacio({ icono: null, titulo: T("sitio.sl.recup_vacia"), texto: T("sitio.sl.recup_vacia_x") })),
     cuentaRegresiva(d),
+    lineaViaje(),
     d.aviso_zonas ? avisoCerrable("zonas", { clase: "warn", simbolo: "!", extra: "ancha", texto: d.aviso_zonas }) : null,
     invita.abajo].filter(Boolean));
 }
@@ -935,6 +967,7 @@ function renderHoy(d) {
     recordatorioCorrida(),
     h("div", { id: "hoy-semana" }),
     cuentaRegresiva(d),
+    lineaViaje(),
     reciente ? tarjetaCarreraHoy(reciente) : null,
     resumenSemanaPasada(d),
     d.aviso_zonas ? avisoCerrable("zonas", { clase: "warn", simbolo: "!", extra: "ancha", texto: d.aviso_zonas }) : null,

@@ -1,0 +1,136 @@
+"""Tu viaje V4: `ui.viaje` en Hoy (invitar, en camino, llegaste), cerrar, privacidad, prioridad y errores."""
+import re
+
+import sqlalchemy as sa
+
+from dashboard import validar
+from web import calculo, viaje_estado
+from web.modelos import AvisoOculto, DatoGarmin, Sello
+from ayudas import dar, listo
+
+
+def garmin(ctx, uid, clave, dia, km, tipo="running"):
+    with ctx.sesiones() as db:
+        db.add(DatoGarmin(usuario_id=uid, tipo="actividad", clave=clave,
+                          contenido={"id": clave, "startTimeLocal": f"{dia}T07:00:00", "activityType": {"typeKey": tipo},
+                                     "distance": km * 1000, "duration": 1800, "activityName": "secreto"}))
+        db.commit()
+
+
+def token(cl):
+    return cl.get("/").text.split('data-csrf="')[1].split('"')[0]
+
+
+def viaje(cl):
+    d = cl.get("/data.json").json()
+    assert validar.problemas(d) == []
+    return d["ui"].get("viaje")
+
+
+def empezar(cl, ruta="progreso"):
+    assert cl.post("/api/viaje/elegir", data={"csrf": token(cl), "pais": "yucatan", "ruta": ruta}).status_code == 200
+
+
+def test_sin_actividades_no_invita(web_ctx):
+    uid, cl = listo(web_ctx)
+    assert viaje(cl) is None   # Hoy en modo inicial: ni invitación
+
+
+def test_invita_con_actividades_y_cerrar_no_vuelve(web_ctx):
+    uid, cl = listo(web_ctx)
+    garmin(web_ctx, uid, "a", "2026-11-20", 5)
+    assert viaje(cl) == {"estado": "invitar", "ocultar": "/api/viaje/ocultar"}
+    assert cl.post("/api/viaje/ocultar", data={"csrf": "malo"}).status_code == 403
+    assert viaje(cl)["estado"] == "invitar"
+    for _ in range(2):   # idempotente
+        assert cl.post("/api/viaje/ocultar", data={"csrf": token(cl)}).json() == {"ok": True}
+    assert viaje(cl) is None
+    with web_ctx.sesiones() as db:
+        assert db.scalar(sa.select(sa.func.count()).select_from(AvisoOculto).where(AvisoOculto.aviso_id == viaje_estado.AVISO_HOY)) == 1
+    assert cl.get("/api/viaje").json()["estado"] == "sin_empezar"   # el segmento sigue
+
+
+def test_ocultar_exige_sesion(web_ctx):
+    assert web_ctx.cliente().post("/api/viaje/ocultar", data={"csrf": "x"}).status_code in (401, 403)
+
+
+def test_empezar_quita_la_invitacion_y_en_camino_y_llegaste(web_ctx):
+    uid, cl = listo(web_ctx)
+    garmin(web_ctx, uid, "a", "2026-11-20", 5)
+    assert viaje(cl)["estado"] == "invitar"
+    empezar(cl)   # Progreso, 35 km, desde hoy (25 nov)
+    assert viaje(cl) == {"estado": "en_camino", "ruta": "Progreso", "km": 0.0, "total": 35, "pct": 0.0}
+    garmin(web_ctx, uid, "b", "2026-11-26", 10)
+    v = viaje(cl)
+    assert v["estado"] == "en_camino" and v["km"] == 10.0 and v["pct"] == 28.6 and not re.search(r"\d{4}-\d{2}", str(v))
+    garmin(web_ctx, uid, "c", "2026-11-27", 30)
+    assert viaje(cl) == {"estado": "llego", "ruta": "Progreso"}
+    with web_ctx.sesiones() as db:
+        assert db.scalar(sa.select(sa.func.count()).select_from(Sello)) == 1
+    assert viaje(cl) == {"estado": "llego", "ruta": "Progreso"}   # idempotente
+    empezar(cl, "izamal")
+    assert viaje(cl)["estado"] == "en_camino"
+
+
+def test_costo_en_consultas(web_ctx):
+    uid, cl = listo(web_ctx)
+    garmin(web_ctx, uid, "a", "2026-11-20", 5)
+    empezar(cl)
+    cuenta = []
+
+    def contar(conn, cursor, statement, *a):
+        cuenta.append(statement)
+    with web_ctx.sesiones() as db:
+        usuario = db.get(__import__("web.modelos", fromlist=["Usuario"]).Usuario, uid)
+        sa.event.listen(db.get_bind(), "before_cursor_execute", contar)
+        try:
+            from datetime import date
+            assert viaje_estado.para_hoy(db, usuario, date(2026, 11, 25), set(), True)["estado"] == "en_camino"
+        finally:
+            sa.event.remove(db.get_bind(), "before_cursor_execute", contar)
+    assert len(cuenta) <= 4, cuenta
+
+
+def test_privacidad_coach_y_grupo_no_lo_ven(web_ctx):
+    uid, cl = listo(web_ctx, "atleta@x.com")
+    garmin(web_ctx, uid, "a", "2026-11-20", 5)
+    empezar(cl)
+    uid_c, coach = listo(web_ctx, "coach@x.com", con_plan=False)
+    dar(cl, "coach@x.com")
+    d = coach.get(f"/a/{uid}/data.json").json()
+    assert "viaje" not in d["ui"]   # sin la clave
+    assert viaje(cl)["estado"] == "en_camino"
+    with web_ctx.sesiones() as db:   # el cálculo sin `viaje=True` (MCP, avisos, coach en general) nunca lo trae
+        u = db.get(__import__("web.modelos", fromlist=["Usuario"]).Usuario, uid)
+        assert "viaje" not in calculo.calcular(db, u)["ui"]
+        assert "viaje" not in calculo.calcular_base(db, u)["ui"]
+
+
+def test_un_error_del_viaje_no_tumba_hoy(web_ctx, monkeypatch):
+    uid, cl = listo(web_ctx)
+    garmin(web_ctx, uid, "a", "2026-11-20", 5)
+    empezar(cl)
+
+    def truena(*a, **k):
+        raise RuntimeError("falló")
+    monkeypatch.setattr("web.viaje_estado.viaje_km.de_persona", truena)
+    r = cl.get("/data.json")
+    assert r.status_code == 200 and "viaje" not in r.json()["ui"] and r.json()["hoy"]
+
+
+def test_la_cache_no_mezcla_personas(web_ctx):
+    a, cla = listo(web_ctx, "a@x.com")
+    b, clb = listo(web_ctx, "b@x.com")
+    garmin(web_ctx, a, "a", "2026-11-20", 5)
+    garmin(web_ctx, b, "b", "2026-11-20", 5)
+    empezar(cla, "izamal")
+    assert viaje(cla)["ruta"] == "Izamal"
+    assert viaje(clb)["estado"] == "invitar"
+    assert viaje(cla)["ruta"] == "Izamal"
+
+
+def test_validar_exige_la_forma_exacta():
+    base = {"ui": {"viaje": {"estado": "llego", "ruta": "X"}}}
+    assert not any("viaje" in p for p in validar.problemas({"ui": {"viaje": {"estado": "llego", "ruta": "X"}}}))
+    mal = validar.problemas({**base, "ui": {"viaje": {"estado": "llego", "ruta": "X", "desde": "2026-11-25"}}})
+    assert any("ui.viaje" in p for p in mal)

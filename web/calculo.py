@@ -18,7 +18,7 @@ from dashboard import i18n
 from dashboard import validar
 from dashboard.ajustes import normalizar_config
 
-from . import cambios, datos, logros, manual, plan_vivo, primer_inicio, tubo
+from . import cambios, datos, logros, manual, plan_vivo, primer_inicio, tubo, viaje_estado
 from .modelos import ActividadManual, Ajustes, CacheData, DatoGarmin, InBody, MiembroGrupo, Plan, Subida, Usuario, ahora
 
 log = logging.getLogger("web.calculo")
@@ -216,9 +216,10 @@ def contar_grupos(db: Session, usuario: Usuario, pref: str = "", grupos: list | 
 
 
 def calcular(db: Session, usuario: Usuario, ahora_utc: datetime | None = None, pref: str = "", idioma: str | None = None,
-             sync: dict | None = None, editable: bool = True, registrar: bool = False) -> dict:
+             sync: dict | None = None, editable: bool = True, registrar: bool = False, viaje: bool = False) -> dict:
     """data.json de la persona (con el aviso de repo atrasado, que no se guarda en la caché porque depende de la hora).
     `registrar`: solo cuando la propia persona lo pide, anota sus logros nuevos (`logros.py`); `ui.logros` (contadores) va siempre.
+    `viaje`: solo el `data.json` de la propia persona en el sitio (`ui.viaje`, Tu viaje en Hoy); nunca coach, grupo ni MCP.
     Truena con SinConfig o DataInvalido."""
     # Todo lo que se reparte por la petición se lee una vez: los ajustes y la config (valores: la caché hace commit y expira los objetos),
     # las actividades a mano y lo que Hoy necesita de grupos, avisos y pasos (`primer_inicio.hechos_de`).
@@ -245,6 +246,12 @@ def calcular(db: Session, usuario: Usuario, ahora_utc: datetime | None = None, p
         fecha = ahora_naive.replace(tzinfo=ZoneInfo("UTC")).astimezone(ZoneInfo(cfg["timezone"])).date().isoformat()
         recordatorio = {"fecha": fecha, "url": f"{pref}/actividad/nueva?tipo=correr&fecha={fecha}"}
     salida["ui"]["recordatorio_corrida"] = recordatorio
+    if viaje and not pref:
+        # fuera de la caché y solo de la propia persona; sin Hoy en modo inicial (`hechos.actividad`). Nunca tumba el data.json.
+        hoy_viaje = ahora_naive.replace(tzinfo=ZoneInfo("UTC")).astimezone(ZoneInfo(cfg["timezone"])).date()
+        estado_viaje = viaje_estado.para_hoy(db, usuario, hoy_viaje, hechos.saltados, hechos.actividad)
+        if estado_viaje is not None:
+            salida["ui"]["viaje"] = estado_viaje
     salida["ui"]["logros"] = logros.resumen(db, uid, base, conteo=conteo)   # fuera de la caché: los contadores no quedan viejos
     salida["ui"].update(_ui_saltos(cfg, salida["ui"], ahora_naive, editable))
     # También fuera de la caché: se van al marcarlos vistos. El coach no los ve: son del atleta y siguen pendientes.

@@ -328,11 +328,18 @@ async function iniciar() {
   }
 }
 
-/** Al terminar una sincronización (franja:lista): vuelve a pedir data.json y repinta sin recargar la página. */
-async function recargarDatos() {
+/** Al terminar una sincronización (franja:lista): vuelve a pedir data.json y repinta sin recargar la página.
+ *  `soloViaje` (elegiste ruta en Tu viaje): toma solo `ui.viaje` y repinta Hoy, sin tocar Progreso. */
+async function recargarDatos(soloViaje = false) {
   try {
     const resp = await fetch("data.json", { cache: "no-cache" });
     if (!resp.ok) return;
+    if (soloViaje === true) {
+      const nuevo = await resp.json();
+      if (nuevo.ui && nuevo.ui.viaje) datos.ui.viaje = nuevo.ui.viaje; else delete datos.ui.viaje;
+      renderHoy(datos);
+      return;
+    }
     datos = await resp.json();
     pintarEncabezado();
     repintarVistas();
@@ -341,7 +348,8 @@ async function recargarDatos() {
 // Otras páginas de la web (p. ej. la vista previa de «Quiero un plan») cargan estos scripts solo para pintar piezas (tarjetaPlan): sin #app no arranca nada.
 const ES_SITIO = !!$("app");
 if (ES_SITIO) {
-window.addEventListener("franja:lista", recargarDatos);
+window.addEventListener("viaje:cambio", () => recargarDatos(true));
+window.addEventListener("franja:lista", () => recargarDatos());
 document.addEventListener("visibilitychange", () => { if (!document.hidden) DS.animar.unaVez(); CELEBRA_HOY.revisar(); });   // lo que esperaba a que se viera
 window.addEventListener("franja:sin_app", (ev) => { ev.preventDefault(); recargarDatos(); });   // desinstalaron la app: el encabezado vuelve a ofrecer autorizar
 window.addEventListener("franja:estado", (ev) => { const b = $("sync-btn"); if (b && b.tagName === "BUTTON") b.disabled = !!(ev.detail && ev.detail.viva); });
