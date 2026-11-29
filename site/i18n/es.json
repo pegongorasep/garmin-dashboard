@@ -610,6 +610,7 @@
 "sitio.plan.bur_prueba": "Semana de medición",
 "sitio.plan.bur_prueba_n": "Semana de medición: {n}",
 "sitio.plan.bur_viaje": "Viaje: {f}",
+"sitio.plan.cambiar": "Cambiar algo",
 "sitio.plan.carga": "carga",
 "sitio.plan.cump_baja": "por debajo del plan",
 "sitio.plan.cump_casi": "{hechas} de {total} sesiones",

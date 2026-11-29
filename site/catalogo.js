@@ -180,6 +180,10 @@ def("Navegación", "Desplegable", "DS.desplegable()", "Abrir más detalle: fila 
   DS.tarjeta({}, h("p", { class: "b-t" }, DS.chip("HOY"), "Z2 #2 · 30 min"),
     DS.desplegable({ titulo: "Ver pasos", liga: true }, h("p", { class: "mu" }, "5 min calentar · 20 min Z2 138–150 lpm · 5 min enfriar"))));
 
+def("Controles", "Botón que despliega acciones", "DS.botonDespliega()", "Un solo botón con varias acciones debajo (Plan: «Cambiar algo»). Lleva aria-expanded; Esc cierra y regresa al botón. Desplegar sí cambia la altura.",
+  ...[false, true].map((abierto) => DS.botonDespliega({ texto: "Cambiar algo", abierto },
+    DS.boton("Voy de viaje", { variante: "sec", href: "#" }), DS.boton("Agregar carrera", { variante: "sec", href: "#" }), DS.boton("Repetir o retomar", { variante: "sec" }))));
+
 // Datos
 def("Datos", "Señales", "DS.senales()", "Las señales de recuperación con su estado.",
   DS.tarjeta({}, DS.senales({ estado: { clase: "ok", simbolo: "✓", titulo: "Recuperación: verde", texto: "ver señales" }, senales: [

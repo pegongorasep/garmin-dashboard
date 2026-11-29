@@ -52,10 +52,27 @@ function entraUnaVez(nodo, nombre) {
   return nodo;
 }
 
+let cambiarAbierto = false;   // «Cambiar algo» sigue como lo dejó la persona aunque la vista se repinte
+
+/** Todo lo que cambia el plan, bajo un solo botón «Cambiar algo». Python decide qué opciones hay (`recordatorio_corrida`, `plan_acciones`,
+ *  `plan_url`, `propuesta_url`); con una sola va directa y sin ninguna no hay nada. */
+function cambiarAlgo() {
+  const u = ui();
+  const liga = (texto, href) => DS.boton(texto, { variante: "sec", href });
+  const opciones = [
+    botonCorrida(),
+    ...(u.plan_acciones || []).map((a) => liga(a.texto, a.url)),
+    u.plan_url ? liga(T("sitio.plan.ajustar"), u.plan_url) : null,
+    botonRepetirRetomar(),
+  ].filter(Boolean);
+  if (!opciones.length) return null;
+  if (opciones.length === 1) return h("div", { class: "botones ancha" }, opciones[0]);
+  return DS.botonDespliega({ texto: T("sitio.plan.cambiar"), abierto: cambiarAbierto, clase: "ancha", onAlternar: (on) => { cambiarAbierto = on; } }, ...opciones);
+}
+
 function renderPlan(d) {
   PINTAR.plan = [];
   const det = d.detalles || {};
-  const acciones = ui().plan_acciones || [];
   const ok = new URLSearchParams(location.search).get("ok");
   const guardado = ok === "plan" || ok === "plan_nuevo";   // viene de guardar un formulario del plan
   if (guardado) {
@@ -67,14 +84,10 @@ function renderPlan(d) {
     return;
   }
   $("vista-plan").replaceChildren(...[
-    recordatorioCorrida(),
     guardado || planRecien ? DS.aviso({ clase: "ok", simbolo: "✔", titulo: T("sitio.plan.listo"), texto: T("sitio.plan.guardado") }) : null,
+    cambiarAlgo(),
     planRecien ? entraUnaVez(anilloRecien(d), "plan-anillo") : null,
-    planRecien ? entraUnaVez(tarjetaDoceSemanas(d), "plan-semanas") : null,   // recién creado: las semanas van arriba, a la vista en el celular
-    acciones.length ? h("div", { class: "botones ancha" }, acciones.map((a) => DS.boton(a.texto, { variante: "sec", href: a.url }))) : null,
-    ui().plan_url ? h("div", { class: "botones ancha" }, DS.boton(T("sitio.plan.ajustar"), { variante: "sec", href: ui().plan_url })) : null,
-    botonRepetirRetomar(),
-    planRecien ? null : tarjetaDoceSemanas(d),
+    entraUnaVez(tarjetaDoceSemanas(d), "plan-semanas"),   // solo entra animada si el plan es recién creado
     tarjetaTipos(d),
     tarjetaFcMax(d),
     (ui().avisos || {}).zonas_garmin ? avisoCerrable("zonas_garmin", { clase: "warn", simbolo: "!", extra: "ancha", titulo: T("sitio.zonas.sugerir_t"), texto: T("sitio.zonas.sugerir") }) : null,
@@ -195,9 +208,9 @@ function abrirRepetirRetomar(inicial = null) {
   if (inicial) previa(inicial.accion, inicial.semana);
 }
 
-/** La tarjeta de la pestaña Plan: botón «Repetir o retomar» (solo si el servidor dio `propuesta_url`) y el bloque de semanas. */
+/** La opción «Repetir o retomar» de «Cambiar algo» (solo si el servidor dio `propuesta_url`). */
 const botonRepetirRetomar = () => (ui().propuesta_url && $("app").dataset.csrf
-  ? h("div", { class: "botones ancha" }, DS.boton(T("sitio.plan.rr_boton"), { variante: "sec", onclick: () => abrirRepetirRetomar() })) : null);
+  ? DS.boton(T("sitio.plan.rr_boton"), { variante: "sec", onclick: () => abrirRepetirRetomar() }) : null);
 
 const nombreEvento = (t) => (["viaje", "enfermedad", "lesion", "carrera"].includes(t) ? T(`sitio.ev.${t}`) : t);
 const tipoSemana = (k) => (k === "descarga" || k === "carga" ? T(`sitio.plan.${k}`) : k);

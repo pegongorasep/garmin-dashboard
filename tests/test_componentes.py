@@ -18,6 +18,7 @@ COMPONENTES = {
     "BarraTroteCaminata": ("barra-rw", "barraTroteCaminata"),
     "Avatar": ("avatar", "avatar"),
     "Boton": ("boton", "boton"),
+    "BotonDespliega": ("despliega", "botonDespliega"),
     "Campo": ("campo", "campo"),
     "Casilla": ("opcion", "opciones"),
     "Chip": ("chip", "chip"),

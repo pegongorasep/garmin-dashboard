@@ -610,6 +610,7 @@
 "sitio.plan.bur_prueba": "Test week",
 "sitio.plan.bur_prueba_n": "Test week: {n}",
 "sitio.plan.bur_viaje": "Trip: {f}",
+"sitio.plan.cambiar": "Change something",
 "sitio.plan.carga": "load",
 "sitio.plan.cump_baja": "below plan",
 "sitio.plan.cump_casi": "{hechas} of {total} sessions",

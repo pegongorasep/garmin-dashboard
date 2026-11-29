@@ -314,6 +314,13 @@ body.cargando-app > :not(#carga):not(dialog) * { visibility: hidden !important; 
 .desplegable.liga-d summary .ico { margin-left: 0; color: var(--accent); }
 @media (prefers-reduced-motion: reduce) { .desplegable summary .ico { transition: none; } }
 
+/* Un botón que despliega acciones (DS.botonDespliega) */
+.despliega { display: grid; gap: var(--space-8); width: 100%; max-width: 420px; }
+.despliega > .boton > .ico { transition: transform 150ms; }
+.despliega > .boton[aria-expanded="true"] > .ico { transform: rotate(180deg); }
+.bd-panel { display: grid; gap: var(--space-8); }
+@media (prefers-reduced-motion: reduce) { .despliega > .boton > .ico { transition: none; } }
+
 /* Pasos del onboarding */
 .pasos { display: flex; gap: var(--space-4); list-style: none; padding: 0; margin: 0; counter-reset: paso; }
 .pasos li { flex: 1; min-width: 0; display: grid; justify-items: center; gap: var(--space-4); counter-increment: paso; font-size: 11px; line-height: 14px; color: var(--muted); text-align: center; position: relative; }

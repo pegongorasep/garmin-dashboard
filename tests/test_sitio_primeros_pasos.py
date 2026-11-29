@@ -169,16 +169,16 @@ def test_sin_garmin_datos_viejos_o_sin_permiso(pi, grande, accion):
     assert r["grande"] == grande and (r["accion"] is not None) == accion
 
 
-@pytest.mark.parametrize("pi,enhoy,sale", [({"registrar": "/r", "discreto": True}, True, False), ({"registrar": "/r", "discreto": False}, True, False),
-                                           ({"registrar": "/r"}, True, True), ({"registrar": "/r", "discreto": True}, False, True)])
-def test_recordatorio_sale_de_hoy_pero_se_queda_en_plan(pi, enhoy, sale):
+@pytest.mark.parametrize("pi,sale", [({"registrar": "/r", "discreto": True}, False), ({"registrar": "/r", "discreto": False}, False),
+                                     ({"registrar": "/r"}, True)])
+def test_recordatorio_en_hoy_solo_con_datos_viejos(pi, sale):
     src = (SITE / "app.js").read_text(encoding="utf-8")
     fuente = src[src.index("function recordatorioCorrida("):src.index("function renderHoySinPlan(")]
     r = _node("""
 const ui = () => ({ primer_inicio: %s, recordatorio_corrida: { url: "/x" } });
 %s
-const x = recordatorioCorrida(%s); console.log(JSON.stringify(x === null ? 0 : x.hijos.length));
-""" % (json.dumps(pi), fuente, json.dumps(enhoy)))
+const x = recordatorioCorrida(); console.log(JSON.stringify(x === null ? 0 : x.hijos.length));
+""" % (json.dumps(pi), fuente))
     assert (r == 1) == sale
 
 

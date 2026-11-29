@@ -328,6 +328,17 @@ const DS = (() => {
     h("details", { class: `desplegable${liga ? " liga-d" : ""}${clase ? ` ${clase}` : ""}`, open: !!abierto },
       h("summary", {}, titulo, sub ? " " : null, sub ? h("small", {}, `· ${sub}`) : null, ico("flecha-abajo")), ...hijos);
 
+  /** Un solo botón que despliega varias acciones debajo (Enter o espacio abren y cierran; Esc cierra y regresa al botón). Recibe
+   *  { texto, abierto, clase, onAlternar(abierto) } y las acciones (botones o ligas). */
+  const botonDespliega = ({ texto, abierto = false, clase, onAlternar } = {}, ...acciones) => {
+    const id = uid("bd");
+    const panel = h("div", { class: "bd-panel", id, hidden: !abierto }, ...acciones);
+    const poner = (on) => { cab.setAttribute("aria-expanded", String(on)); panel.hidden = !on; if (onAlternar) onAlternar(on); };
+    const cab = boton(texto, { variante: "sec", "aria-expanded": String(!!abierto), "aria-controls": id, onclick: () => poner(cab.getAttribute("aria-expanded") !== "true") });
+    cab.append(ico("flecha-abajo"));
+    return h("div", { class: `despliega${clase ? ` ${clase}` : ""}`, onkeydown: (e) => { if (e.key === "Escape" && !panel.hidden) { poner(false); cab.focus(); } } }, cab, panel);
+  };
+
   /** Barra de navegación inferior. Recibe { items:[{id, texto, icono, href, punto, nuevo}], actual (id) }.
    *  `punto`: la pestaña reserva su puntito de «nuevo» (fuera del flujo: no mueve nada); `nuevo` lo enciende (también con data-nuevo="true"). */
   const tabs = ({ items = [], actual } = {}) =>
@@ -748,7 +759,7 @@ const DS = (() => {
   return {
     animar, barrasPasos, listaPasos, primerosPasos, cuentaRegresiva, ico, logo, marca, avatar, tarjeta, pie, cargando, errorCarga, estadoVacio, aviso, dialogoVersion, avisoCoach, confirmacion, bannerCambio, filaHistorial,
     boton, botonIco, dialogo, filaMuestra, burbuja, campo, opciones, chip, copiar, formulario, filaCampos, insignia, punto, estado,
-    encabezado, menu, pasos, segmento, desplegable, senales, tabla, ranking, hojaInBody, filaSesion, barraTroteCaminata,
+    encabezado, menu, pasos, segmento, desplegable, botonDespliega, senales, tabla, ranking, hojaInBody, filaSesion, barraTroteCaminata,
     leyenda, graficaLinea, graficaBarras, tabs, selectorSemana, anilloPlan, diaCal, calendario, curvaFc, tile, tiles, barraZonas, ibGrupo, ibPuntuacion,
     anilloMini, barraFina, puntosSemana, miniSemana, semanaPlanTarjeta, chipReaccion, botonReaccion, selectorReaccion, tarjetaMiembro, filaActividad, botonComentarios, panelComentarios, cabeceraPersona, selectorUnidad,
     /** Silueta de sesión (envoltorio de siluetaSesion): [[min, zona, opcional?]], rachas con lpm, y { alto, conTip, con_calentamiento… }. */

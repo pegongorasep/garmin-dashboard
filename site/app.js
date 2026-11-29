@@ -873,11 +873,16 @@ function cuentaRegresiva(d) {
   return DS.cuentaRegresiva({ modo: c.modo === "tarjeta" ? "tarjeta" : "renglon", titulo, nombre, fecha, linea, href: "#plan" });
 }
 
-/** «¿Corriste? Anótalo». En Hoy (`enHoy`) sale solo con datos viejos (sin `discreto`): ahí lo reemplaza «+ Registrar actividad»; en Plan se queda. */
-function recordatorioCorrida(enHoy = false) {
+/** «¿Corriste? Anótalo» en Hoy: solo con datos viejos (sin `discreto`); ahí lo reemplaza «+ Registrar actividad». */
+function recordatorioCorrida() {
+  if (typeof (ui().primer_inicio || {}).discreto === "boolean") return null;
+  return h("div", { class: "ancha" }, botonCorrida());
+}
+
+/** El botón «¿Corriste? Anótalo» (Hoy y «Cambiar algo» de Plan); null si Python no lo manda. */
+function botonCorrida() {
   const r = ui().recordatorio_corrida;
-  if (enHoy && typeof (ui().primer_inicio || {}).discreto === "boolean") return null;
-  return h("div", { class: "ancha" }, r ? DS.boton(T("sitio.recordatorio_corrida"), { variante: "sec", href: r.url }) : null);
+  return r ? DS.boton(T("sitio.recordatorio_corrida"), { variante: "sec", href: r.url }) : null;
 }
 
 function renderHoySinPlan(d) {
@@ -903,7 +908,7 @@ function renderHoySinPlan(d) {
         : DS.estadoVacio({ icono: null, titulo: T("sitio.sl.vacia"), texto: T("sitio.sl.vacia_x") }),
       h("div", { class: "cal-caja" }, ...dias)),
     botonRegistrar(enSemana || !!rec),
-    recordatorioCorrida(true),
+    recordatorioCorrida(),
     sl.intensidad ? zonaBar(sl.intensidad) : null,
     rec ? DS.tarjeta({ titulo: T("sitio.sl.recup"), accion: enSemana ? null : accion },
       rec.hrv_7d != null ? h("div", { class: "kv" }, h("span", {}, T("sitio.sl.hrv")), h("span", {}, `${fmt(rec.hrv_7d, 0)} ms`)) : null,
@@ -933,7 +938,7 @@ function renderHoy(d) {
     invita.arriba,
     tarjetaPlanTerminado(d) || tarjetaSigue(d),
     botonRegistrar(sems.length > 0),
-    recordatorioCorrida(true),
+    recordatorioCorrida(),
     h("div", { id: "hoy-semana" }),
     cuentaRegresiva(d),
     reciente ? tarjetaCarreraHoy(reciente) : null,

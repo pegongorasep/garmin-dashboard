@@ -109,3 +109,52 @@ def test_textos_de_los_estados_vacios_para_el_coach():
     for idioma in ("es", "en"):
         textos = json.loads((SITE / "i18n" / f"{idioma}.json").read_text(encoding="utf-8"))
         assert [c for c in claves if c not in textos] == []
+
+
+TODAS = {"recordatorio_corrida": {"url": "/actividad/nueva"}, "plan_url": "/plan/acciones", "propuesta_url": "/plan/propuesta.json",
+         "plan_acciones": [{"texto": "viaje", "url": "/plan/acciones#viaje"}, {"texto": "enfermo", "url": "/plan/acciones#enfermo"}]}
+
+
+@pytest.mark.parametrize("ui,csrf,forma,textos", [
+    (TODAS, "c", "despliega", ["sitio.recordatorio_corrida", "viaje", "enfermo", "sitio.plan.ajustar", "sitio.plan.rr_boton"]),
+    ({**TODAS, "recordatorio_corrida": None, "propuesta_url": None}, "c", "despliega", ["viaje", "enfermo", "sitio.plan.ajustar"]),
+    (TODAS, None, "despliega", ["sitio.recordatorio_corrida", "viaje", "enfermo", "sitio.plan.ajustar"]),   # sin CSRF no hay repetir
+    ({"recordatorio_corrida": {"url": "/r"}}, None, "directa", ["sitio.recordatorio_corrida"]),
+    ({"plan_acciones": []}, None, None, None),   # build local: nada que cambiar
+])
+def test_cambiar_algo_junta_las_opciones_del_plan(ui, csrf, forma, textos):
+    fuente = _trozo("app.js", "function botonCorrida(") + _trozo("vista_plan.js", "function cambiarAlgo(") + _trozo("vista_plan.js", "const botonRepetirRetomar", ";\n")
+    r = _node("""
+const T=(k)=>k; const ui=()=>(%s); const $=()=>({dataset:{csrf:%s}}); let cambiarAbierto=false; const h=(t,a,...x)=>({directa:x});
+const DS={boton:(t)=>t, botonDespliega:(o,...x)=>({despliega:x, o:[o.texto,o.abierto]})};
+%s
+console.log(JSON.stringify(cambiarAlgo()));
+""" % (json.dumps(ui), json.dumps(csrf), fuente))
+    if forma is None:
+        assert r is None
+        return
+    assert r[forma] == textos
+    if forma == "despliega":
+        assert r["o"] == ["sitio.plan.cambiar", False]   # nace cerrado: el plan se ve de inmediato
+
+
+def test_boton_despliega_abre_cierra_y_esc_regresa_al_boton():
+    from test_sitio_arte import _node as con_dom
+    r = con_dom("""
+Nodo.prototype.append = function (...x) { this.hijos.push(...x); };
+Nodo.prototype.focus = function () { this.enfocado = true; };
+Nodo.prototype.getAttribute = function (k) { return this.attrs[k] ?? null; };
+Nodo.prototype.addEventListener = function (e, f) { (this.al = this.al || {})[e] = f; };
+const cambios = [];
+const c = DS.botonDespliega({ texto: "Cambiar", onAlternar: (on) => cambios.push(on) }, DS.boton("a", { href: "/a" }));
+const [btn, panel] = c.hijos, ver = () => [btn.attrs["aria-expanded"], !!panel.hidden];
+const out = { controla: btn.attrs["aria-controls"] === panel.attrs.id, tipo: [btn.tag, btn.attrs.type], inicial: [btn.attrs["aria-expanded"], "hidden" in panel.attrs] };
+panel.hidden = true;
+btn.al.click(); out.abierto = ver();
+c.al.keydown({ key: "Escape" }); out.esc = [...ver(), !!btn.enfocado];
+btn.al.click(); btn.al.click(); out.cerrado = ver(); out.cambios = cambios;
+console.log(JSON.stringify(out));
+""")
+    assert r["controla"] and r["tipo"] == ["button", "button"] and r["inicial"] == ["false", True]
+    assert r["abierto"] == ["true", False] and r["esc"] == ["false", True, True] and r["cerrado"] == ["false", True]
+    assert r["cambios"] == [True, False, True, False]
