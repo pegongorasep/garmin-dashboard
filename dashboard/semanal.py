@@ -9,15 +9,18 @@ from dashboard.fechas import lunes as _lunes
 # --- cifras de la semana: una sola fuente (Unificar U2) ---
 
 def resumen_corridas(filas: list) -> dict:
-    """Totales de las corridas (filas de run_rows): minutos, km, trote/caminata y % trote."""
+    """Totales de las corridas (filas de run_rows): minutos, km, trote/caminata y % trote. `min_sin_desglose` son los minutos
+    de las corridas sin trote ni caminata (p. ej. anotadas a mano); no cuentan en `pct_trote`."""
     min_trote, min_camina = (sum(f[k] or 0 for f in filas) for k in ("trote_min", "camina_min"))
+    sin = sum(f["minutos"] for f in filas if f.get("trote_min") is None and f.get("camina_min") is None)
     return {"corridas": len(filas), "minutos": round(sum(f["minutos"] for f in filas), 1),
             "km": round(sum(f["km"] for f in filas), 1), "min_trote": round(min_trote, 1), "min_camina": round(min_camina, 1),
+            "min_sin_desglose": round(sin, 1),
             "pct_trote": round(min_trote / (min_trote + min_camina) * 100, 1) if min_trote + min_camina else None}
 
 
 def resumen_semana(ini: date, hasta: date, data: dict, config: dict, todas: bool = False) -> dict:
-    """Volumen de las corridas de ini..hasta (inclusive): {corridas, minutos, km, min_trote, min_camina, pct_trote}.
+    """Volumen de las corridas de ini..hasta (inclusive): {corridas, minutos, km, min_trote, min_camina, min_sin_desglose, pct_trote}.
     Única fuente de minutos y km de una semana: Hoy, Plan, Progreso y la web leen esto.
     Con `todas=True` (modo sin plan) los minutos cuentan todas las categorías y el km solo las corridas: {actividades, minutos, km}."""
     if todas:

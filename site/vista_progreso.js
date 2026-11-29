@@ -18,20 +18,20 @@ let planSel = null;
 
 const NUMEROS = () => ({
   corridas: [T("sitio.num.corridas"), (v) => fmt(v, 1), ""], minutos: [T("sitio.num.minutos"), (v) => fmt(v, 0), "min"],
-  km: [T("sitio.num.km"), (v) => fmt(v, 1), "km"], ritmo_ref: [T("sitio.num.ritmo_ref"), (v) => mmss(v), "/km"], pct_trote: [T("sitio.num.pct_trote"), (v) => fmt(v, 0), "%"],
+  km: [T("sitio.num.km"), (v) => fmt(v, 1), "km"], pct_trote: [T("sitio.num.pct_trote"), (v) => fmt(v, 0), "%"],
 });
 
 /** Fila de números del periodo (ya calculados en Python) con el cambio contra el periodo anterior. */
 function filaNumeros(d) {
   const prog = d.progreso || {};
-  const items = ((prog.numeros || {}).periodos || {})[String(periodo)] || [];
-  return DS.tiles({ etiqueta: T("sitio.num.etiqueta", { n: periodo }), clase: "ancha" }, ...items.map((x) => {
-    let [nombre, fv, unidad] = NUMEROS()[x.id] || [x.id, (v) => fmt(v, 1), ""];
-    if (x.id === "ritmo_ref" && prog.fc_ref) nombre = T("sitio.mej.ritmo", { fc: prog.fc_ref });
+  // Python decide qué cuadros van; un data.json guardado de antes puede traer uno que ya no existe y no se pinta
+  const items = (((prog.numeros || {}).periodos || {})[String(periodo)] || []).filter((x) => NUMEROS()[x.id]);
+  return DS.tiles({ etiqueta: T("sitio.num.etiqueta", { n: periodo }), clase: `ancha numeros${items.length === 3 ? " tres" : ""}` }, ...items.map((x) => {
+    const [nombre, fv, unidad] = NUMEROS()[x.id];
     const cambio = x.valor == null ? T("sitio.num.sin_corridas")
       : x.anterior == null ? T("sitio.num.sin_anterior")
         : x.delta === 0 || x.delta == null ? T("sitio.num.igual")
-          : T("sitio.num.vs", { f: x.delta > 0 ? "▲" : "▼", v: fv(Math.abs(x.delta)), u: x.id === "ritmo_ref" ? "/km" : unidad && unidad !== "/km" ? " " + unidad : "" });
+          : T("sitio.num.vs", { f: x.delta > 0 ? "▲" : "▼", v: fv(Math.abs(x.delta)), u: unidad ? " " + unidad : "" });
     return DS.tile({ k: nombre, valor: x.valor == null ? "—" : fv(x.valor), unidad: x.valor != null && unidad ? unidad : null, delta: cambio, deltaClase: x.bueno ? "" : "neutro" });
   }));
 }
@@ -149,14 +149,21 @@ function graficaVolumen(d, ancho) {
   const semanas = ventanaSemanas(prog.semanas || [], prog.periodos);
   const hay = semanas.some((s) => (s.minutos || 0) > 0 || s.plan_min);
   if (!hay) return DS.estadoVacio({ icono: null, titulo: T("sitio.vol.sin") });
-  const barras = semanas.map((s) => ({ inicio: s.inicio, actual: s.actual, valores: [s.min_trote || 0, s.min_camina || 0], meta: s.plan_min || 0, s }));
+  // minutos de corridas sin trote ni caminata (a mano, p. ej.): segmento «Corrida»; leyenda y columna solo si hay
+  const sueltas = semanas.some((s) => (s.min_sin_desglose || 0) > 0);
+  const barras = semanas.map((s) => ({ inicio: s.inicio, actual: s.actual, valores: [s.min_trote || 0, s.min_camina || 0, s.min_sin_desglose || 0], meta: s.plan_min || 0, s }));
+  const partes = (s) => [["sitio.vol.txt_trote", s.min_trote], ["sitio.vol.txt_camina", s.min_camina], ["sitio.vol.txt_corrida", s.min_sin_desglose]]
+    .filter(([, v]) => v > 0).map(([k, v]) => T(k, { n: fmt(v, 0) })).join("");
+  const cols = T("sitio.vol.cols").split(",");
   return h("div", {}, h("p", { class: "nota" }, T("sitio.vol.nota")),
-    barChart({ ancho, semanas: barras, clases: ["s1", "walk"], etiqueta: T("sitio.vol.et"),
+    barChart({ ancho, semanas: barras, clases: ["s1", "walk", "s2"], etiqueta: T("sitio.vol.et"),
       entrenos: semanas.some((s) => (s.entrenos || []).length) ? (b) => b.s.entrenos || [] : null,
-      texto: (b) => T("sitio.vol.txt", { f: fechaLarga(b.inicio), m: fmt(b.s.minutos, 0), plan: b.s.plan_min ? T("sitio.vol.plan", { p: b.s.plan_min }) : "", k: fmt(b.s.km), t: fmt(b.s.min_trote, 0), e: textoEntrenos(b.s.entrenos) }) }),
-    leyendaIconos(semanas, [[COLOR_CLASE.s1, T("sitio.vol.trote")], [COLOR_CLASE.walk, T("sitio.vol.camina")], ["raya", T("sitio.vol.plan_l")]]),
-    tablaDatos(T("sitio.vol.cols").split(","), semanas.slice().reverse().map((s) =>
-      [fechaLarga(s.inicio), fmt(s.minutos, 0), s.plan_min ?? "—", fmt(s.km), fmt(s.min_trote, 0), fmt(s.min_camina, 0)]), T("sitio.vol.tabla")));
+      texto: (b) => T("sitio.vol.txt", { f: fechaLarga(b.inicio), m: fmt(b.s.minutos, 0), plan: b.s.plan_min ? T("sitio.vol.plan", { p: b.s.plan_min }) : "", k: fmt(b.s.km), p: partes(b.s), e: textoEntrenos(b.s.entrenos) }) }),
+    leyendaIconos(semanas, [[COLOR_CLASE.s1, T("sitio.vol.trote")], [COLOR_CLASE.walk, T("sitio.vol.camina")],
+      ...(sueltas ? [[COLOR_CLASE.s2, T("sitio.vol.corrida")]] : []), ["raya", T("sitio.vol.plan_l")]]),
+    tablaDatos(sueltas ? [...cols, T("sitio.vol.corrida")] : cols, semanas.slice().reverse().map((s) =>
+      [fechaLarga(s.inicio), fmt(s.minutos, 0), s.plan_min ?? "—", fmt(s.km), fmt(s.min_trote, 0), fmt(s.min_camina, 0),
+        ...(sueltas ? [fmt(s.min_sin_desglose || 0, 0)] : [])]), T("sitio.vol.tabla")));
 }
 
 function graficaKm(d, ancho) {

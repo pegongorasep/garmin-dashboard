@@ -1,7 +1,7 @@
 /* Service worker mínimo: datos, textos y código primero de la red y, sin red, la última copia; fuentes e íconos, primero la copia.
    Nunca toca POST, archivos con `?v=` (los guarda el navegador) ni /api, /oauth, /mcp, /admin, ni las páginas (llevan datos de la sesión). Sube VERSION con cada cambio del
    sitio: así la app que ya estaba abierta ofrece actualizar. */
-const VERSION = "v106";
+const VERSION = "v107";
 const ESTATICOS = ["/dibujo-github.svg", "/i18n/es.json", "/i18n/en.json", "/fuentes/Lexend-latin.woff2", "/icono-192.png", "/icono-512.png"];   // solo lo que no lleva versión
 const PROHIBIDO = /^\/(api|oauth|mcp|admin)(\/|$)/;
 const FIJOS = /^\/(fuentes\/|icono-)/;

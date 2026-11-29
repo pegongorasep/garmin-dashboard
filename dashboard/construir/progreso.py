@@ -125,31 +125,26 @@ def build_mejora(hoy: date, filas: list, zonas: list, data=None, config=None, pl
 
 
 def build_numeros(hoy: date, filas: list, modo: str, periodos=(4, 8, 12)) -> dict:
-    """Fila de números de Progreso por periodo (4, 8 o 12 semanas): corridas, minutos y km por semana y ritmo a la FC de
-    referencia (modo "ritmo") o % trote (modo "trote"), con el valor del periodo anterior y el cambio. `filas` es run_rows;
-    usa el mismo conjunto de corridas por periodo que la frase del periodo (mt_corridas.periodo_filas)."""
+    """Fila de números de Progreso por periodo (4, 8 o 12 semanas): corridas, minutos y km por semana y, en modo "trote",
+    % trote, con el valor del periodo anterior y el cambio. El ritmo a la FC de referencia va solo en «Cómo vas mejorando».
+    `filas` es run_rows; usa el mismo conjunto de corridas por periodo que la frase del periodo (mt_corridas.periodo_filas)."""
     def periodo(k, atras):
         g = mt_corridas.periodo_filas(filas, hoy, k, atras)
         if not g:
             return None
-        clave = "ritmo_ref_s" if modo == "ritmo" else "pct_trote"
         return {"corridas": len(g) / k, "minutos": sum(f["minutos"] for f in g) / k, "km": sum(f["km"] for f in g) / k,
-                "extra": mt_corridas.promedio([f.get(clave) for f in g])}
-    campos = [("corridas", "corridas"), ("minutos", "minutos"), ("km", "km"), ("extra", "ritmo_ref" if modo == "ritmo" else "pct_trote")]
+                "pct_trote": mt_corridas.promedio([f.get("pct_trote") for f in g])}
+    campos = ["corridas", "minutos", "km"] + (["pct_trote"] if modo == "trote" else [])
     out = {}
     for k in periodos:
         ahora, antes = periodo(k, 0), periodo(k, 1)
         items = []
-        for campo, id_ in campos:
-            v = None if ahora is None else ahora[campo]
-            a = None if antes is None else antes[campo]
+        for id_ in campos:
+            v = None if ahora is None else ahora[id_]
+            a = None if antes is None else antes[id_]
             delta = None if v is None or a is None else v - a
-            if id_ == "ritmo_ref":
-                v, a, delta = (None if x is None else round(x) for x in (v, a, delta))
-            else:
-                v, a, delta = (None if x is None else round(x, 1) for x in (v, a, delta))
-            mejor = None if not delta else (delta < 0 if id_ == "ritmo_ref" else delta > 0)
-            items.append({"id": id_, "valor": v, "anterior": a, "delta": delta, "bueno": mejor})
+            v, a, delta = (None if x is None else round(x, 1) for x in (v, a, delta))
+            items.append({"id": id_, "valor": v, "anterior": a, "delta": delta, "bueno": None if not delta else delta > 0})
         out[str(k)] = items
     caminatas = {str(k): any((f["caminatas"] or 0) > 0 for f in mt_corridas.periodo_filas(filas, hoy, k)) for k in periodos}
     return {"modo": modo, "periodos": out, "caminatas": caminatas}

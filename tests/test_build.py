@@ -537,17 +537,36 @@ def test_historial_viejo_aporta_carrera_y_marcas():
 
 
 def test_numeros_de_progreso():
-    filas = [{"fecha": f, "minutos": mi, "km": km, "pct_trote": pt, "caminatas": 0, "ritmo_ref_s": rz}
-             for f, mi, km, pt, rz in [("2026-11-01", 40.0, 5.0, 100.0, 500), ("2026-11-03", 30.0, 3.0, 100.0, None),
-                                       ("2026-09-20", 20.0, 2.0, 100.0, 540)]]
+    filas = [{"fecha": f, "minutos": mi, "km": km, "pct_trote": pt, "caminatas": 0}
+             for f, mi, km, pt in [("2026-11-01", 40.0, 5.0, 90.0), ("2026-11-03", 30.0, 3.0, None), ("2026-09-20", 20.0, 2.0, 100.0)]]
     out = build.build_numeros(date(2026, 11, 4), filas, "ritmo")
+    assert [i["id"] for i in out["periodos"]["4"]] == ["corridas", "minutos", "km"]   # el ritmo va solo en «Cómo vas mejorando»
     it = {i["id"]: i for i in out["periodos"]["4"]}
     assert it["corridas"]["valor"] == 0.5 and it["minutos"]["valor"] == 17.5 and it["km"]["valor"] == 2.0
-    assert it["ritmo_ref"]["valor"] == 500 and it["ritmo_ref"]["anterior"] == 540 and it["ritmo_ref"]["delta"] == -40
+    assert it["minutos"]["anterior"] == 5.0 and it["minutos"]["delta"] == 12.5 and it["minutos"]["bueno"] is True
     assert out["caminatas"] == {"4": False, "8": False, "12": False}
-    ritmo = {i["id"]: i for i in build.build_numeros(date(2026, 11, 4), filas[:1] + [{**filas[2], "fecha": "2026-10-05", "ritmo_ref_s": 530}], "ritmo")["periodos"]["4"]}
-    assert ritmo["ritmo_ref"]["delta"] == -30 and ritmo["ritmo_ref"]["bueno"] is True
+    trote = build.build_numeros(date(2026, 11, 4), filas, "trote")["periodos"]["4"]
+    assert [i["id"] for i in trote] == ["corridas", "minutos", "km", "pct_trote"]
+    assert trote[3] == {"id": "pct_trote", "valor": 90.0, "anterior": 100.0, "delta": -10.0, "bueno": False}
     assert build.build_numeros(date(2026, 11, 4), [], "trote")["periodos"]["4"][3] == {"id": "pct_trote", "valor": None, "anterior": None, "delta": None, "bueno": None}
+
+
+def test_volumen_de_corridas_sin_desglose():
+    data = fixture()
+    antes = build.build(data, build.load(ROOT / "plan" / "plan.example.json"), CONFIG_FIXTURE, AHORA)
+    base = next(s for s in antes["progreso"]["semanas"] if s["actual"])
+    assert base["min_sin_desglose"] == 0
+    # anotada a mano (web/manual.py `a_actividad`): sin tramos de trote y caminata
+    data["activities"].append({"id": "m1", "es_carrera": False, "manual": True, "startTimeLocal": "2026-11-03T12:00:00",
+                               "activityType": {"typeKey": "running"}, "distance": 3000, "duration": 1500})
+    out = build.build(data, build.load(ROOT / "plan" / "plan.example.json"), CONFIG_FIXTURE, AHORA)
+    assert validar.problemas(out) == []
+    s = next(x for x in out["progreso"]["semanas"] if x["actual"])
+    assert s["min_sin_desglose"] == 25 and s["minutos"] == base["minutos"] + 25
+    assert (s["min_trote"], s["min_camina"]) == (base["min_trote"], base["min_camina"])
+    hoy = next(x for x in out["semanas_hoy"] if x["inicio"] == s["inicio"])
+    antes_hoy = next(x for x in antes["semanas_hoy"] if x["inicio"] == s["inicio"])
+    assert hoy["stats"]["pct_trote"] == antes_hoy["stats"]["pct_trote"]   # `pct_trote` sigue saliendo solo de las que traen desglose
 
 
 # --- v4.2 F2: catálogo, forma y silueta ---

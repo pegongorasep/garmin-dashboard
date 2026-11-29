@@ -141,3 +141,54 @@ def test_tarjeta_tus_logros():
     assert t["x"] == 'sitio.lg.semanas_n{"n":12} · sitio.lg.carreras_n{"n":3} · sitio.lg.planes_uno{"n":1}'
     assert _logros({"logros": {"semanas": 0, "planes": 0, "carreras": 0}})["x"] == "sitio.lg.vacio{}"   # sin logros: el texto de ánimo
     assert _logros({"logros": {"semanas": 1, "planes": None, "carreras": None}})["x"] == 'sitio.lg.semanas_uno{"n":1}'
+
+
+def _volumen(semanas):
+    """Lo que arma graficaVolumen() (node, con stubs): barras, texto al tocar la primera, leyenda y tabla."""
+    src = (SITE / "vista_progreso.js").read_text(encoding="utf-8")
+    fuente = src[src.index("function graficaVolumen("):src.index("function graficaKm(")]
+    js = """
+const T=(k,v)=>k+(v&&v.n!==undefined?"="+v.n:v&&v.p!==undefined?v.p:""); const fmt=(v)=>v; const fechaLarga=(x)=>x; const textoEntrenos=()=>"";
+const COLOR_CLASE={s1:"s1",s2:"s2",walk:"walk"}; const ventanaSemanas=(s)=>s; const DS={estadoVacio:(o)=>o};
+let g; const barChart=(c)=>{g={clases:c.clases,valores:c.semanas.map((b)=>b.valores),texto:c.texto(c.semanas[0])};return null;};
+const leyendaIconos=(s,base)=>base.map(([,n])=>n); const tablaDatos=(cols,filas)=>({cols,filas}); const h=(t,a,...x)=>x;
+%s
+const x=graficaVolumen({progreso:{semanas:%s}},300); console.log(JSON.stringify({...g,leyenda:x[2],tabla:x[3]}));
+""" % (fuente, json.dumps(semanas))
+    return json.loads(subprocess.run(["node", "-e", js], capture_output=True, text=True, check=True).stdout)
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="sin node")
+def test_volumen_pinta_las_corridas_sin_desglose():
+    s = {"inicio": "2026-11-02", "minutos": 55, "km": 7, "min_trote": 20, "min_camina": 10, "min_sin_desglose": 25}
+    r = _volumen([s])
+    assert r["clases"] == ["s1", "walk", "s2"] and r["valores"] == [[20, 10, 25]]
+    assert r["texto"] == "sitio.vol.txtsitio.vol.txt_trote=20sitio.vol.txt_camina=10sitio.vol.txt_corrida=25"
+    assert r["leyenda"] == ["sitio.vol.trote", "sitio.vol.camina", "sitio.vol.corrida", "sitio.vol.plan_l"]
+    assert r["tabla"]["cols"][-1] == "sitio.vol.corrida" and r["tabla"]["filas"][0][-3:] == [20, 10, 25]
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="sin node")
+@pytest.mark.parametrize("extra", [{}, {"min_sin_desglose": 0}])   # datos viejos (sin la clave) o sin corridas sueltas
+def test_volumen_sin_corridas_sueltas_queda_como_antes(extra):
+    r = _volumen([{"inicio": "2026-11-02", "minutos": 30, "km": 4, "min_trote": 20, "min_camina": 10, **extra}])
+    assert r["valores"] == [[20, 10, 0]] and "sitio.vol.corrida" not in r["leyenda"]
+    assert "sitio.vol.txt_corrida" not in r["texto"] and "sitio.vol.corrida" not in r["tabla"]["cols"]
+    assert len(r["tabla"]["filas"][0]) == 6
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="sin node")
+@pytest.mark.parametrize("ids,clase", [(["corridas", "minutos", "km"], "ancha numeros tres"),
+                                       (["corridas", "minutos", "km", "pct_trote"], "ancha numeros"),
+                                       (["corridas", "minutos", "km", "ritmo_ref"], "ancha numeros tres")])   # data.json guardado de antes
+def test_fila_de_numeros_pinta_los_cuadros_que_manda_python(ids, clase):
+    src = (SITE / "vista_progreso.js").read_text(encoding="utf-8")
+    fuente = src[src.index("const NUMEROS = "):src.index("let subProgreso")]
+    items = [{"id": i, "valor": 2, "anterior": 1, "delta": 1, "bueno": True} for i in ids]
+    js = """
+const T=(k)=>k; const fmt=(v)=>String(v); let periodo=4; const DS={tile:(o)=>o.k,tiles:(o,...x)=>({clase:o.clase,x})};
+%s
+console.log(JSON.stringify(filaNumeros({progreso:{numeros:{periodos:{"4":%s}}}})));
+""" % (fuente, json.dumps(items))
+    r = json.loads(subprocess.run(["node", "-e", js], capture_output=True, text=True, check=True).stdout)
+    assert r == {"clase": clase, "x": [f"sitio.num.{i}" for i in ids if i != "ritmo_ref"]}

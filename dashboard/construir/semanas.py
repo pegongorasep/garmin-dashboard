@@ -273,14 +273,15 @@ def build_semanas(hoy: date, data: dict, config: dict, plan: dict):
 
 
 def build_weeks(hoy: date, data: dict, config: dict, plan: dict) -> list:
-    """Serie de semanas (`semanal.serie_semanas`): minutos, km y trote/caminata de las corridas, los minutos del plan y los entrenos."""
+    """Serie de semanas (`semanal.serie_semanas`): minutos, km y trote/caminata de las corridas (y los minutos sin ese desglose),
+    los minutos del plan y los entrenos."""
     out = []
     for ini in semanal.serie_semanas(hoy, plan, config):
         r = semanal.resumen_semana(ini, ini + timedelta(days=6), data, config)
         n = mt_semana.semana_del_plan(ini, config)
         semana = next((w for w in plan["weeks"] if w["n"] == n), None)
         out.append({"inicio": ini.isoformat(), "actual": ini == monday(hoy), "minutos": r["minutos"], "km": r["km"],
-                    "min_trote": r["min_trote"], "min_camina": r["min_camina"],
+                    "min_trote": r["min_trote"], "min_camina": r["min_camina"], "min_sin_desglose": r["min_sin_desglose"],
                     "plan_min": semanal.minutos_plan(semana),
                     "entrenos": entrenos_semana(ini, data, config)})
     return out
