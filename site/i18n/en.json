@@ -858,6 +858,13 @@
 "sitio.zb.tip": "{k} · {m} min · {p} %",
 "sitio.zc.titulo": "Minutes per zone",
 "sitio.zona_objetivo": "Target zone: {z}{lpm} · {min} min of work",
+"sitio.zonas.cambiar": "My zones",
+"sitio.zonas.origen_calculadas": "Your zones are an estimate from your data. You can set your own.",
+"sitio.zonas.origen_edad": "Your zones come from your age (220 minus your age). It is a rough estimate.",
+"sitio.zonas.origen_garmin": "Your zones are the ones from your watch (Garmin).",
+"sitio.zonas.origen_manual": "Your zones are the ones you entered.",
+"sitio.zonas.origen_reserva": "Your zones come from your max and resting heart rate.",
 "sitio.zonas.sugerir": "In Garmin Connect: User Settings, Heart Rate Zones, and adjust your zones (or your max HR). After your next sync the plan uses your zones.",
-"sitio.zonas.sugerir_t": "Set your zones in Garmin Connect so the plan uses yours"
+"sitio.zonas.sugerir_t": "Set your zones in Garmin Connect so the plan uses yours",
+"sitio.zonas.ver": "See how"
 }

@@ -858,6 +858,13 @@
 "sitio.zb.tip": "{k} · {m} min · {p} %",
 "sitio.zc.titulo": "Minutos por zona",
 "sitio.zona_objetivo": "Zona objetivo: {z}{lpm} · {min} min de trabajo",
+"sitio.zonas.cambiar": "Mis zonas",
+"sitio.zonas.origen_calculadas": "Tus zonas son una estimación con tus datos. Puedes poner las tuyas.",
+"sitio.zonas.origen_edad": "Tus zonas salen de tu edad (220 menos tu edad). Es una estimación gruesa.",
+"sitio.zonas.origen_garmin": "Tus zonas son las de tu reloj (Garmin).",
+"sitio.zonas.origen_manual": "Tus zonas son las que escribiste.",
+"sitio.zonas.origen_reserva": "Tus zonas salen de tu pulso máximo y tu pulso en reposo.",
 "sitio.zonas.sugerir": "En Garmin Connect: Configuración del usuario, Zonas de frecuencia cardiaca, y ajusta tus zonas (o tu FC máx). La próxima vez que sincronices, el plan usa tus zonas.",
-"sitio.zonas.sugerir_t": "Configura tus zonas en Garmin Connect para que el plan use las tuyas"
+"sitio.zonas.sugerir_t": "Configura tus zonas en Garmin Connect para que el plan use las tuyas",
+"sitio.zonas.ver": "Ver cómo"
 }

@@ -6,7 +6,7 @@ import pytest
 from web.modelos import Coach, Usuario
 from ayudas import crear_usuario, entrar, listo
 
-SECCIONES = ["/ajustes", "/plan/acciones", "/cuerpo", "/historial", "/coach", "/conexiones", "/notificaciones", "/privacidad/mis-datos"]
+SECCIONES = ["/ajustes", "/ajustes/zonas", "/plan/acciones", "/cuerpo", "/historial", "/coach", "/conexiones", "/notificaciones", "/privacidad/mis-datos"]
 
 
 def barra(html):
@@ -49,4 +49,4 @@ def test_el_coach_ve_solo_las_secciones_de_su_atleta(web_ctx):
         db.commit()
     cl = entrar(web_ctx, web_ctx.cliente(), "coach@x.com")
     ligas, activa, _ = barra(cl.get(f"/a/{uid}/historial").text)
-    assert ligas == [f"/a/{uid}/{s}" for s in ("ajustes", "plan/acciones", "cuerpo", "historial")] and activa == [f"/a/{uid}/historial"]
+    assert ligas == [f"/a/{uid}/{s}" for s in ("ajustes", "ajustes/zonas", "plan/acciones", "cuerpo", "historial")] and activa == [f"/a/{uid}/historial"]

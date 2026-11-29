@@ -90,7 +90,8 @@ function renderPlan(d) {
     entraUnaVez(tarjetaDoceSemanas(d), "plan-semanas"),   // solo entra animada si el plan es recién creado
     tarjetaTipos(d),
     tarjetaFcMax(d),
-    (ui().avisos || {}).zonas_garmin ? avisoCerrable("zonas_garmin", { clase: "warn", simbolo: "!", extra: "ancha", titulo: T("sitio.zonas.sugerir_t"), texto: T("sitio.zonas.sugerir") }) : null,
+    (ui().avisos || {}).zonas_garmin ? avisoCerrable("zonas_garmin", { clase: "warn", simbolo: "!", extra: "ancha", titulo: T("sitio.zonas.sugerir_t"), texto: T("sitio.zonas.sugerir"),
+      accion: ui().zonas_url ? { texto: T("sitio.zonas.ver"), onclick: () => { location.href = ui().zonas_url; } } : undefined }) : null,
     det.distribucion ? zonaBar(det.distribucion) : null].filter(Boolean));
 }
 

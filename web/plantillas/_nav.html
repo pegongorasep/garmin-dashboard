@@ -6,7 +6,7 @@
   {% if seccion %}
   <ul class="nav-secciones">
     {% for id, ruta, clave, del_atleta in [
-        ("general", "/ajustes", "nav.general", True), ("plan", "/plan/acciones", "nav.plan", True), ("inbody", "/cuerpo", "nav.cuerpo", True),
+        ("general", "/ajustes", "nav.general", True), ("zonas", "/ajustes/zonas", "nav.zonas", True), ("plan", "/plan/acciones", "nav.plan", True), ("inbody", "/cuerpo", "nav.cuerpo", True),
         ("historial", "/historial", "nav.historial", True), ("coach", "/coach", "nav.coach", False), ("ia", "/conexiones", "nav.conexiones", False),
         ("notificaciones", "/notificaciones", "nav.notificaciones", False), ("datos", "/privacidad/mis-datos", "nav.mis_datos", False)]
         if del_atleta or not pref %}

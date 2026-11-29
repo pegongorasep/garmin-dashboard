@@ -18,6 +18,7 @@ function tarjetaFcMax(d) {
   const zonas = d.zonas || [];
   return DS.tarjeta({ titulo: T("sitio.fcz.titulo") }, ...cuerpo,
     zonas.length ? h("div", { class: "zonas-fc" }, h("p", { class: "nota" }, T("sitio.fcz.uso", { v: fmt(f.config, 0), f: T(f.fuente === "reloj" ? "sitio.fcz.reloj" : "sitio.fcz.respaldo"), r: fmt(d.rhr_promedio_7d, 0) })),
+      h("p", { class: "nota" }, `${T(`sitio.zonas.origen_${ui().zonas_origen || "calculadas"}`)} `, ui().zonas_url ? h("a", { href: ui().zonas_url }, T("sitio.zonas.cambiar")) : null),
       DS.tabla({ etiqueta: T("sitio.fcz.tabla"), columnas: [{ texto: T("sitio.fcz.zona") }, { texto: T("sitio.fcz.rango"), num: true }],
         filas: zonas.map((z) => ({ celdas: [h("span", { class: "zchip" }, h("i", { style: `background:var(--${z.zona.toLowerCase()})`, "aria-hidden": "true" }), z.zona), `${z.piso}–${z.techo}`] })) }))
       : DS.estadoVacio({ icono: null, titulo: T("sitio.fcz.sin") }));

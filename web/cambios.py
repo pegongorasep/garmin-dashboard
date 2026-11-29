@@ -272,7 +272,9 @@ def marcar_vistos(db: Session, atleta_id: int, cambio_id: int | None = None) -> 
 
 MAX_LINEAS = 6
 ETIQ_AJUSTE = {"perfil.titulo": "el título", "perfil.zona_horaria": "la zona horaria", "perfil.edad": "la edad",
-               "perfil.fc_max": "la FC máxima", "perfil.sensor": "el sensor", "inbody": "InBody",
+               "perfil.fc_max": "la FC máxima", "perfil.zonas.metodo": "cómo se calculan tus zonas",
+               "perfil.zonas.fc_max": "la FC máxima de tus zonas", "perfil.zonas.fc_reposo": "la FC en reposo de tus zonas",
+               "perfil.zonas.pisos": "dónde empieza cada zona", "perfil.sensor": "el sensor", "inbody": "InBody",
                "corrida.inicio": "el inicio del plan", "corrida.nivel": "el nivel", "corrida.dias": "los días de corrida"}
 ETIQ_CAMPO = {"peso_kg": "peso (kg)", "mme_kg": "masa muscular (kg)", "pgc": "% de grasa", "grasa_kg": "grasa (kg)"}
 NOMBRE_PASO = {"run": "trote", "walk": "caminata"}

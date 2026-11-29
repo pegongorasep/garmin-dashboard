@@ -155,3 +155,24 @@ form:has(input[name="objetivo"][value="carrera"]:checked) .pn-carrera { display:
 /* /notificaciones: cómo va este dispositivo y su botón tienen su lugar fijo (cambiar el interruptor no mueve nada) */
 .notif-estado { min-height: 3lh; margin: var(--space-8) 0; }
 .notif-acciones { min-height: 44px; }
+
+/* Mis zonas: los tres paneles de campos comparten celda, así la caja mide lo del más alto y elegir un método no cambia la altura.
+   Sin JS el método elegido se ve por el estado del radio (:has). Los otros quedan ocultos (y fuera del orden de Tab). */
+.zonas-radio { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+.zonas-elegir { display: grid; gap: var(--space-4); }
+.zonas-elegir .opcion { border-radius: var(--radius-control); padding-inline: var(--space-12); box-shadow: inset 0 0 0 1px var(--grid); }
+.zonas-elegir .opcion small { display: block; color: var(--muted); font-weight: 400; }
+.zonas-metodos:has(#m-edad:checked) label[for="m-edad"], .zonas-metodos:has(#m-reserva:checked) label[for="m-reserva"],
+.zonas-metodos:has(#m-manual:checked) label[for="m-manual"] { background: var(--accent-bg); box-shadow: inset 0 0 0 1px var(--accent); }
+.zonas-metodos:has(.zonas-radio:focus-visible) .zonas-elegir { outline: 2px solid var(--focus); outline-offset: 2px; }
+.zonas-paneles { display: grid; margin-top: var(--space-12); }
+.zonas-panel { grid-area: 1 / 1; display: grid; gap: var(--space-12); align-content: start; visibility: hidden; }
+.zonas-metodos:has(#m-edad:checked) .zonas-panel[data-m="edad"], .zonas-metodos:has(#m-reserva:checked) .zonas-panel[data-m="reserva"],
+.zonas-metodos:has(#m-manual:checked) .zonas-panel[data-m="manual"] { visibility: visible; }
+.zonas-pisos { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5em, 1fr)); gap: var(--space-12); }
+.zonas-tabla { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.zonas-tabla th, .zonas-tabla td { text-align: left; padding: var(--space-8) 0; border-bottom: 1px solid var(--grid); font-weight: 400; }
+.zonas-tabla thead th { color: var(--muted); font-size: 13px; }
+.zonas-tabla td { text-align: right; }
+.zonas-tabla thead th:last-child { text-align: right; }
+.zonas-nota { min-height: 2lh; }

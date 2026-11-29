@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% from "componentes.html" import boton, campo, aviso, tarjeta %}
+{% block titulo %}{{ t("zonas.titulo_pagina") }}{% endblock %}
+{% block clase %}ancha{% endblock %}
+{% block contenido %}
+{% set seccion = "zonas" %}{% include "_nav.html" %}
+<h1 class="pag-t">{{ t("zonas.titulo") }}</h1>
+<p class="pag-s">{{ t("zonas.intro") }} <a href="/aprende/zonas">{{ t("zonas.aprende") }}</a></p>
+{% if ok == "1" %}{% call aviso("ok") %}{{ t("aj.guardado", liga=pref ~ "/historial")|safe }}{% endcall %}{% endif %}
+{% if ok == "sin" %}{% call aviso("warn") %}{{ t("aj.sin") }}{% endcall %}{% endif %}
+{% if error %}{% call aviso("bad", rol="alert") %}{{ error }}{% endcall %}{% endif %}
+
+{% if garmin %}
+{% call tarjeta(t("zonas.garmin_t")) %}
+  <div class="texto">
+    <p>{{ t("zonas.garmin_a") }}</p>
+    {% if de_fabrica %}<p>{{ t("zonas.garmin_fabrica") }}</p>{% endif %}
+    <table class="zonas-tabla" aria-label="{{ t('zonas.previa_t') }}">
+      <thead><tr><th scope="col">{{ t("zonas.col_zona") }}</th><th scope="col">{{ t("zonas.col_rango") }}</th></tr></thead>
+      <tbody>{% for z in garmin %}<tr><th scope="row">{{ z.zona }}</th><td>{{ z.piso }}–{{ z.techo }}</td></tr>{% endfor %}</tbody>
+    </table>
+    <h2 class="pag-h">{{ t("zonas.garmin_como_t") }}</h2>
+    <ol class="pasos-lista"><li>{{ t("zonas.garmin_p1") }}</li><li>{{ t("zonas.garmin_p2") }}</li><li>{{ t("zonas.garmin_p3") }}</li></ol>
+    {% if guardadas %}<p class="pag-s">{{ t("zonas.garmin_guardadas", metodo=t("zonas.m." ~ guardadas.metodo)) }}</p>{% endif %}
+  </div>
+{% endcall %}
+{% else %}
+<form class="pila" method="post" action="{{ pref }}/ajustes/zonas" id="zonas-form" data-previa="{{ pref }}/ajustes/zonas/previa" data-vacia="{{ t('zonas.previa_vacia') }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <fieldset class="opciones zonas-metodos">
+    <legend class="campo-t">{{ t("zonas.como") }}</legend>
+    {% for m in ("edad", "reserva", "manual") %}
+    <input class="zonas-radio" type="radio" name="metodo" id="m-{{ m }}" value="{{ m }}"{% if v.metodo == m %} checked{% endif %}>
+    {% endfor %}
+    <div class="zonas-elegir">
+      {% for m in ("edad", "reserva", "manual") %}
+      <label class="opcion" for="m-{{ m }}"><span>{{ t("zonas.m." ~ m) }}<small>{{ t("zonas.m." ~ m ~ "_n") }}</small></span></label>
+      {% endfor %}
+    </div>
+    {# Los tres paneles ocupan la misma celda: la caja mide lo del más alto y elegir no mueve nada. Sin JS, el CSS muestra el elegido. #}
+    <div class="zonas-paneles">
+      <div class="zonas-panel" data-m="edad">
+        {{ campo(t("zonas.f.edad"), "edad", "text", v.edad, corto=True, error=errores.get("edad"), extra={"inputmode": "numeric", "autocomplete": "off"}) }}
+      </div>
+      <div class="zonas-panel" data-m="reserva">
+        {{ campo(t("zonas.f.fc_max"), "fc_max", "text", v.fc_max, corto=True, error=errores.get("fc_max") if v.metodo == "reserva" else None, extra={"inputmode": "numeric", "autocomplete": "off"}) }}
+        {{ campo(t("zonas.f.fc_reposo"), "fc_reposo", "text", v.fc_reposo, corto=True, error=errores.get("fc_reposo"), extra={"inputmode": "numeric", "autocomplete": "off"}) }}
+      </div>
+      <div class="zonas-panel" data-m="manual">
+        {{ campo(t("zonas.f.fc_max"), "fc_max", "text", v.fc_max, corto=True, error=errores.get("fc_max") if v.metodo == "manual" else None, extra={"inputmode": "numeric", "autocomplete": "off"}) }}
+        <div class="zonas-pisos">
+          {% for k in pisos %}{{ campo(t("zonas.f.piso", z=zonas_nombres[loop.index0]), k, "text", v[k], corto=True, extra={"inputmode": "numeric", "autocomplete": "off"}) }}{% endfor %}
+        </div>
+        {% if errores.get("pisos") %}<span class="error-t" role="alert"><span class="badge bad">✕</span>{{ errores.pisos }}</span>{% endif %}
+      </div>
+    </div>
+  </fieldset>
+
+  <section class="card zonas-previa" aria-live="polite">
+    <h3 class="card-t">{{ t("zonas.previa_t") }}</h3>
+    <table class="zonas-tabla" aria-label="{{ t('zonas.previa_t') }}">
+      <thead><tr><th scope="col">{{ t("zonas.col_zona") }}</th><th scope="col">{{ t("zonas.col_rango") }}</th></tr></thead>
+      <tbody>{% for n in zonas_nombres %}<tr><th scope="row">{{ n }}</th><td data-zona="{{ n }}">{% if p.zonas %}{{ p.zonas[loop.index0].piso }}–{{ p.zonas[loop.index0].techo }}{% else %}—{% endif %}</td></tr>{% endfor %}</tbody>
+    </table>
+    <p class="pag-s zonas-nota" id="zonas-nota">{% if p.zonas %}{{ p.nota }}{% else %}{{ t("zonas.previa_vacia") }}{% endif %}</p>
+  </section>
+  <div class="acciones">{{ boton(t("comun.guardar"), tipo="submit") }}</div>
+</form>
+<script src="{{ '/estaticos/zonas.js'|est }}"></script>
+{% endif %}
+{% endblock %}
