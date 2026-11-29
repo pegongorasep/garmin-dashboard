@@ -24,3 +24,5 @@ Decidido con Pedro: V1, V2 y la opción A. No se toca el arranque en frío. Pint
 
 ## V3. Publicar y medir
 Opus revisa, publica, repite la medición con cookie falsa y revisa los registros. `stable` no se mueve (no cambian sus archivos).
+
+Publicado el 2026-11-29 (v104). 19 archivos con cookie: de 2.6–2.9 s a 0.31–0.40 s; de 400 KB a 126 KB. Pendiente: probar en el teléfono y decidir la opción B.
