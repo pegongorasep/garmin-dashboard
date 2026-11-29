@@ -308,7 +308,7 @@ def test_el_coach_no_ve_la_cuenta_en_la_pagina_de_su_atleta(web_ctx):
         db.add(Coach(atleta_id=uid_a, coach_id=uid_c))
         db.commit()
     r = coach.get(f"/a/{uid_a}/")
-    assert r.status_code == 200 and "data-notif" not in r.text and "data-csrf" not in r.text
+    assert r.status_code == 200 and "data-notif" not in r.text   # el token CSRF sí va: el sitio nunca suscribe al coach (ver notif.js)
 
 
 def test_las_rutas_de_un_solo_dispositivo_ya_no_existen(web_ctx):

@@ -179,7 +179,7 @@ function avisoCerrable(id, props) {
   let ocultos = {};
   try { ocultos = JSON.parse(app.dataset.avisosOcultos || "{}"); } catch (e) { /* sin mapa: nada oculto */ }
   if (huella && ocultos[id] === huella) return null;
-  if (!huella || !app.dataset.csrf) return DS.aviso(props);
+  if (!huella || ui().coach || !app.dataset.csrf) return DS.aviso(props);   // al coach, sin «Entendido»: se guardaría en su cuenta
   const entendido = async () => {
     try {
       const r = await fetch("/avisos/ocultar", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },

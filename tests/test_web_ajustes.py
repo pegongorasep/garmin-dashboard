@@ -372,8 +372,8 @@ def test_avisos_entendido_requiere_csrf_y_sesion_y_se_guarda_por_cuenta(web_ctx)
     # otra cuenta no ve lo de esta
     _, otra = listo(web_ctx, correo="b@x.com")
     assert 'data-avisos-ocultos="{}"' in otra.get("/").text
-    # el coach que mira /a/<id>/ no recibe botón ni mapa
-    assert "data-csrf" not in cl.get(f"/a/{uid}/").text
+    # en /a/<id>/ (la vista del coach) no va el mapa de avisos entendidos
+    assert "data-avisos-ocultos" not in cl.get(f"/a/{uid}/").text
 
 
 def test_resumen_del_plan_ajustes_e_inbody_sin_ids_internos():

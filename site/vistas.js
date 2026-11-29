@@ -214,7 +214,7 @@ function pintarEncabezado() {
     requestAnimationFrame(() => { caja.style.height = "0px"; });
     setTimeout(() => { caja.remove(); av.hidden = !av.children.length; }, 300);
   };
-  av.replaceChildren(...lista.map((a) => DS.bannerCambio({ texto: a.texto, verHref: a.url, verTexto: T("sitio.ds.ver"), onCerrar: a.cerrable && csrf ? cerrar(a) : undefined })));
+  av.replaceChildren(...lista.map((a) => DS.bannerCambio({ texto: a.texto, verHref: a.url, verTexto: T("sitio.ds.ver"), onCerrar: a.cerrable && csrf && !u.coach ? cerrar(a) : undefined })));
 }
 
 function actualizarEncabezado() {
