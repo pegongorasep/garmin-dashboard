@@ -29,8 +29,10 @@ def hoy_de(request: Request, db: Session, usuario) -> date:
     return ajustes_web.hoy_de(request.app.state.reloj, ajustes_web.crudo_de(db, usuario))
 
 
-def viaje_de(db: Session, grupo_id: int) -> Viaje | None:
-    return db.scalar(select(Viaje).where(Viaje.grupo_id == grupo_id))
+def viaje_de(db: Session, grupo_id: int, bloquear: bool = False) -> Viaje | None:
+    """`bloquear`: toma la fila hasta el commit (todo lo que abre o cierra tramos), para que dos a la vez no dejen dos abiertos."""
+    q = select(Viaje).where(Viaje.grupo_id == grupo_id)
+    return db.scalar(q.with_for_update().execution_options(populate_existing=True) if bloquear else q)
 
 
 def ruta_de(pais: str, ruta_id: str | None) -> dict | None:
@@ -147,7 +149,7 @@ def _km_de_hoy(db: Session, uids, hoy: date) -> dict[int, float]:
 
 def entra(db: Session, grupo_id: int, usuario_id: int, hoy: date) -> None:
     """Entró al grupo o volvió de una pausa: si el viaje está en camino y no tiene tramo abierto, abre uno desde hoy con lo ya hecho hoy."""
-    viaje = viaje_de(db, grupo_id)
+    viaje = viaje_de(db, grupo_id, bloquear=True)
     if viaje is None or viaje.ruta is None:
         return
     if db.scalar(select(ViajeTramo.id).where(ViajeTramo.viaje_id == viaje.id, ViajeTramo.usuario_id == usuario_id,
@@ -160,7 +162,7 @@ def entra(db: Session, grupo_id: int, usuario_id: int, hoy: date) -> None:
 
 def cierra(db: Session, grupo_id: int, usuario_id: int) -> None:
     """Va a salir, pausar o lo quitan (o borra su cuenta): primero se mira si el grupo ya llegó y luego se fijan sus km, antes de quitarlo."""
-    viaje = viaje_de(db, grupo_id)
+    viaje = viaje_de(db, grupo_id, bloquear=True)
     if viaje is None:
         return
     revisar(db, grupo_id, commit=False)
@@ -190,7 +192,7 @@ def elegir(db: Session, grupo_id: int, pais: str, ruta_id: str, hoy: date) -> No
     ruta = ruta_de(pais, ruta_id)
     if ruta is None:
         raise ValueError("ruta desconocida")
-    viaje = viaje_de(db, grupo_id)
+    viaje = viaje_de(db, grupo_id, bloquear=True)
     if viaje is not None and viaje.pais != pais:
         raise ValueError("otro país")
     miembros = grupos.miembros_de(db, grupo_id)
