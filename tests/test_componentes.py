@@ -210,3 +210,11 @@ def test_replacechildren_no_recibe_null_sin_filtrar():
             if tern_null and ".filter(" not in args:
                 malos.append(f"{js.name}: {args[:60]!r}")
     assert not malos, malos
+
+
+def test_toda_animacion_usada_tiene_sus_keyframes():
+    css = "".join((ROOT / "site" / n).read_text() for n in ("componentes.css", "styles.css"))
+    definidas = re.findall(r"@keyframes\s+([\w-]+)", css)
+    usadas = set(re.findall(r"\b(ahi-[\w-]+)", "".join(re.findall(r"animation(?:-name)?:([^;}]+)", css))))
+    assert usadas <= set(definidas), usadas - set(definidas)
+    assert len(definidas) == len(set(definidas))   # sin nombres repetidos: la segunda definición ganaría en silencio

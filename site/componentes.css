@@ -476,7 +476,7 @@ body.cargando-app > :not(#carga):not(dialog) * { visibility: hidden !important; 
 @keyframes ahi-trazo { from { stroke-dashoffset: var(--largo, 345); } }
 @keyframes ahi-redibuja { 0% { stroke-dashoffset: var(--largo, 345); } 60%, 85% { stroke-dashoffset: 0; } 100% { stroke-dashoffset: calc(var(--largo, 345) * -1); } }
 @keyframes ahi-pop { from { transform: scale(0); opacity: 0; } }
-@keyframes ahi-carga-aparece { from { opacity: 0; transform: translateY(8px); } }
+@keyframes ahi-aparece { from { opacity: 0; transform: translateY(8px); } }
 @keyframes ahi-flota { 50% { transform: translateY(-5px); } }
 @keyframes ahi-late { 50% { opacity: .35; } }
 @keyframes ahi-barra { from { transform: scaleY(0); } }
