@@ -7,16 +7,17 @@ from datetime import date
 DIAS_TARJETA = 7   # a esta distancia o menos, el renglón crece a tarjeta
 
 
-def _quedan(hoy: date, fecha: date, semanas: list, idx: int) -> int | None:
-    """Sesiones pendientes de la semana en curso (hasta la carrera). None si no hay dato (sin plan, pausa, datos viejos)."""
+def _quedan(fecha: date, de_paso: bool, semanas: list, idx: int) -> int | None:
+    """Sesiones pendientes antes de la carrera, solo si cae en la semana en curso (si no, faltarían las de la que sigue). None si no hay dato.
+    La carrera de paso ocupa una sesión del plan (no cuenta); la de un plan de carrera no va en el plan."""
     try:
         sem = semanas[idx]
     except (IndexError, TypeError):
         return None
-    if not sem or not sem.get("plan") or sem.get("estado") != "actual":
+    if not sem or not sem.get("plan") or sem.get("estado") != "actual" or fecha.isoformat() > (sem.get("fin") or ""):
         return None
     pendientes = sum(1 for s in sem.get("sesiones") or [] if s.get("estado") == "pendiente")
-    if fecha.isoformat() <= (sem.get("fin") or ""):   # la carrera es una de las sesiones de esta semana
+    if de_paso:
         pendientes -= 1
     return pendientes if pendientes > 0 else None
 
@@ -24,16 +25,16 @@ def _quedan(hoy: date, fecha: date, semanas: list, idx: int) -> int | None:
 def cuenta_regresiva(hoy: date, config: dict, carreras=(), semanas=(), idx: int = 0) -> dict | None:
     """{nombre, fecha, dias, modo: "renglon"|"tarjeta", quedan?} de la carrera más próxima por venir, o None."""
     hechas = {c.get("fecha") for c in carreras or []}
-    futuras = sorted((m["fecha"], m.get("nombre") or "") for m in config.get("metas") or []
+    futuras = sorted((m["fecha"], m.get("nombre") or "", bool(m.get("de_paso"))) for m in config.get("metas") or []
                      if m.get("fecha") and m["fecha"] >= hoy.isoformat() and m["fecha"] not in hechas)
     if not futuras:
         return None
-    iso, nombre = futuras[0]   # dos metas el mismo día: una sola
+    iso, nombre, de_paso = futuras[0]   # dos metas el mismo día: una sola
     fecha = date.fromisoformat(iso[:10])
     dias = (fecha - hoy).days
     out = {"nombre": nombre, "fecha": iso[:10], "dias": dias, "modo": "tarjeta" if dias <= DIAS_TARJETA else "renglon"}
     if 2 <= dias <= DIAS_TARJETA:
-        quedan = _quedan(hoy, fecha, list(semanas or []), idx or 0)
+        quedan = _quedan(fecha, de_paso, list(semanas or []), idx or 0)
         if quedan:
             out["quedan"] = quedan
     return out

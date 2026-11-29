@@ -26,15 +26,17 @@ def test_mas_de_7_dias_es_renglon_sin_quedan():
     assert r == {"nombre": "Carrera 0", "fecha": "2026-12-20", "dias": 25, "modo": "renglon"}
 
 
-def test_siete_dias_es_tarjeta_con_las_sesiones_que_quedan():
+def test_siete_dias_es_tarjeta_y_en_otra_semana_no_dice_cuantas_quedan():
     r = cuenta_regresiva(HOY, metas("2026-12-02"), semanas=[semana(2)])
-    assert (r["dias"], r["modo"], r["quedan"]) == (7, "tarjeta", 2)
+    assert (r["dias"], r["modo"]) == (7, "tarjeta") and "quedan" not in r
 
 
-def test_la_carrera_de_esta_semana_no_cuenta_como_sesion_pendiente():
+def test_quedan_la_de_paso_no_cuenta_como_sesion_y_la_del_plan_no_esta_en_el_plan():
     r = cuenta_regresiva(HOY, metas("2026-11-29"), semanas=[semana(3)])
-    assert (r["dias"], r["modo"], r["quedan"]) == (4, "tarjeta", 2)
-    assert "quedan" not in cuenta_regresiva(HOY, metas("2026-11-29"), semanas=[semana(1)])
+    assert (r["dias"], r["modo"], r["quedan"]) == (4, "tarjeta", 3)
+    de_paso = {"metas": [{"fecha": "2026-11-29", "nombre": "x", "de_paso": True}]}
+    assert cuenta_regresiva(HOY, de_paso, semanas=[semana(3)])["quedan"] == 2
+    assert "quedan" not in cuenta_regresiva(HOY, de_paso, semanas=[semana(1)])
 
 
 def test_un_dia_y_hoy_son_tarjeta_sin_quedan():
