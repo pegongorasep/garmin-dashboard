@@ -553,6 +553,7 @@
 "sitio.num.pct_trote": "% trote",
 "sitio.num.sin_anterior": "Sin periodo anterior",
 "sitio.num.sin_corridas": "Sin corridas",
+"sitio.num.sin_desglose": "Sin trote ni caminata medidos",
 "sitio.num.vs": "{f} {v}{u} vs periodo anterior",
 "sitio.paso.cooldown": "enfriamiento",
 "sitio.paso.opcional": "(opcional)",

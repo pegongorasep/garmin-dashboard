@@ -28,7 +28,8 @@ function filaNumeros(d) {
   const items = (((prog.numeros || {}).periodos || {})[String(periodo)] || []).filter((x) => NUMEROS()[x.id]);
   return DS.tiles({ etiqueta: T("sitio.num.etiqueta", { n: periodo }), clase: `ancha numeros${items.length === 3 ? " tres" : ""}` }, ...items.map((x) => {
     const [nombre, fv, unidad] = NUMEROS()[x.id];
-    const cambio = x.valor == null ? T("sitio.num.sin_corridas")
+    const hubo = items.some((o) => o.id === "corridas" && o.valor != null);   // % trote vacío con corridas: no traían desglose
+    const cambio = x.valor == null ? T(hubo ? "sitio.num.sin_desglose" : "sitio.num.sin_corridas")
       : x.anterior == null ? T("sitio.num.sin_anterior")
         : x.delta === 0 || x.delta == null ? T("sitio.num.igual")
           : T("sitio.num.vs", { f: x.delta > 0 ? "▲" : "▼", v: fv(Math.abs(x.delta)), u: unidad ? " " + unidad : "" });
