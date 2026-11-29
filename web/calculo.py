@@ -7,7 +7,9 @@ from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
+from sqlalchemy.orm.exc import StaleDataError
 
 from dashboard import build
 from dashboard.construir import cargar
@@ -216,7 +218,7 @@ def calcular(db: Session, usuario: Usuario, ahora_utc: datetime | None = None, p
     salida["ui"]["logros"] = logros.resumen(db, usuario.id, base)   # fuera de la caché: los contadores no quedan viejos
     salida["ui"].update(_ui_saltos(db, usuario, salida["ui"], ahora_naive, idioma, editable))
     # También fuera de la caché: se van al marcarlos vistos. El coach no los ve: son del atleta y siguen pendientes.
-    avisos = [] if pref else cambios.avisos_de(db, usuario.id)
+    avisos = [] if pref else cambios.avisos_de(db, usuario.id, base.get("idioma") or "es")
     if avisos:
         salida["avisos"] = avisos
     problemas = validar.problemas(salida)
@@ -268,10 +270,14 @@ def _calcular_cacheado(db: Session, usuario: Usuario, ahora_utc: datetime | None
         return cache.contenido
     aj = db.get(Ajustes, usuario.id)
     salida = _armar(db, usuario, aj.config if aj else {}, cfg, local, bool(aj))
-    if cache is None:
-        db.add(CacheData(usuario_id=usuario.id, contenido=salida, huella=h))
-    else:
-        cache.contenido, cache.huella, cache.calculado = salida, h, ahora()
+    try:
+        with db.begin_nested():   # dos peticiones a la vez: si la otra ya guardó (o borró) la fila, esta sirve lo suyo sin guardarlo
+            if cache is None:
+                db.add(CacheData(usuario_id=usuario.id, contenido=salida, huella=h))
+            else:
+                cache.contenido, cache.huella, cache.calculado = salida, h, ahora()
+    except (IntegrityError, StaleDataError):
+        log.info("caché de usuario %s: otra petición la guardó primero", usuario.id)
     db.commit()
     return salida
 

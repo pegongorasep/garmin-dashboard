@@ -206,25 +206,25 @@ def nombre_de(db: Session, usuario_id: int | None) -> str:
     return (u.apodo or u.correo.split("@")[0]) if u else "Alguien"
 
 
-def autor_texto(db: Session, c: Cambio) -> str:
+def autor_texto(db: Session, c: Cambio, idioma: str = "es") -> str:
+    from dashboard import i18n
     if c.via == "sistema":
-        return "Sistema"
+        return i18n.t("cambios.autor_sistema", idioma)
+    propio = c.autor_id == c.atleta_id
     if c.via == "ia":
-        return "Tu IA" if c.autor_id == c.atleta_id else f"La IA de {nombre_de(db, c.autor_id)}"
-    return "Tú" if c.autor_id == c.atleta_id else nombre_de(db, c.autor_id)
+        return i18n.t("cambios.autor_tu_ia", idioma) if propio else i18n.t("cambios.autor_ia_de", idioma, nombre=nombre_de(db, c.autor_id))
+    return i18n.t("cambios.autor_tu", idioma) if propio else nombre_de(db, c.autor_id)
 
 
-def avisos_de(db: Session, atleta_id: int) -> list[dict]:
+def avisos_de(db: Session, atleta_id: int, idioma: str = "es") -> list[dict]:
     """Cambios del coach o de la IA que el atleta aún no marca como vistos y siguen vigentes (para el banner del dashboard).
     `cerrable` (solo si es verdad): un cambio que solo toca InBody y se puede aceptar ya (la ✕ del banner)."""
     from dashboard import i18n
     pend = pendientes_de(db, atleta_id)
     out = []
     for c in list(reversed(pend))[:MAX_AVISOS]:
-        quien = "Tu IA" if c.via == "ia" and c.autor_id == atleta_id else (
-            f"La IA de {nombre_de(db, c.autor_id)}" if c.via == "ia" else nombre_de(db, c.autor_id))
-        que = [i18n.t(f"cambios.de_{k}", "es") for k in areas(c)]
-        aviso = {"id": c.id, "texto": i18n.t("cambios.aviso", "es", quien=quien, que=" y ".join(que) or i18n.t("cambios.de_algo", "es")),
+        que = [i18n.t(f"cambios.de_{k}", idioma) for k in areas(c)] or [i18n.t("cambios.de_algo", idioma)]
+        aviso = {"id": c.id, "texto": i18n.t("cambios.aviso", idioma, quien=autor_texto(db, c, idioma), que=i18n.t("cambios.y", idioma).join(que)),
                  "fecha": c.fecha.date().isoformat(), "url": f"/historial#c{c.id}"}
         if areas(c) == ["inbody"] and puede_aceptar(c, pend):
             aviso["cerrable"] = True

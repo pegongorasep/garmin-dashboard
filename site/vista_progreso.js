@@ -65,7 +65,7 @@ function progresoVacio() {
   const espera = v.estado === "esperando";
   const conectar = v.conectar ? { texto: T("sitio.prog.conectar"), href: v.conectar } : null;
   const registrar = v.registrar ? { texto: T("sitio.prog.registrar"), href: v.registrar } : null;
-  return DS.tarjeta({ clase: "ancha" }, DS.estadoVacio({ arte: ARTE.grafica({ espera }), titulo: T(`sitio.prog.${v.estado}_t`), texto: T(`sitio.prog.${v.estado}_x`),
+  return DS.tarjeta({ clase: "ancha" }, DS.estadoVacio({ arte: ARTE.grafica({ espera }), titulo: T(`sitio.prog.${v.estado}_${deCoach()}t`), texto: T(`sitio.prog.${v.estado}_${deCoach()}x`),
     accion: conectar || registrar, secundaria: conectar ? registrar : null, espera, unaVez: espera ? null : "progreso" }));
 }
 

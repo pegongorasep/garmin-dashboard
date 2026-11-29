@@ -89,7 +89,7 @@ def _pintado(vacios):
     src = (SITE / "vista_progreso.js").read_text(encoding="utf-8")
     fuente = src[src.index("function progresoVacio("):src.index("function renderProgreso(")]
     js = """
-const T=(k)=>k; const ui=()=>(%s); const DS={tarjeta:(o,x)=>({o,x}),estadoVacio:(o)=>o}; const ARTE={grafica:(o)=>o};
+const T=(k)=>k; const ui=()=>(%s); const deCoach=()=>(ui().coach?"coach_":""); const DS={tarjeta:(o,x)=>({o,x}),estadoVacio:(o)=>o}; const ARTE={grafica:(o)=>o};
 %s
 console.log(JSON.stringify(progresoVacio()));
 """ % (json.dumps({"vacios": vacios} if vacios is not None else {}), fuente)

@@ -6,6 +6,9 @@ function fechaLarga(iso) {
   return `${DIAS_LARGO[f.getDay()].slice(0, 3)} ${f.getDate()} ${MESES[f.getMonth()]}`;
 }
 
+/** "coach_" cuando un coach ve a su atleta: los estados vacíos hablan del atleta, no de «tú». */
+const deCoach = () => (ui().coach ? "coach_" : "");
+
 function horasMin(hh) {
   const min = Math.floor(hh * 60 + 1e-6);
   return T("sitio.h_min", { h: Math.floor(min / 60), m: String(min % 60).padStart(2, "0") });

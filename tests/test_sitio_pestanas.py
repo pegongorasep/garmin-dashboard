@@ -91,7 +91,7 @@ pintarFeed(sec); const suelta=veces; sec.isConnected=true; pintarFeed(sec); cons
 ])
 def test_plan_vacio(plan, texto, accion):
     js = """
-const T=(k)=>k; const ui=()=>(%s); const DS={tarjeta:(o,...x)=>({o,x}),estadoVacio:(o)=>o}; const ARTE={anillo:(o)=>o};
+const T=(k)=>k; const ui=()=>(%s); const deCoach=()=>(ui().coach?"coach_":""); const DS={tarjeta:(o,...x)=>({o,x}),estadoVacio:(o)=>o}; const ARTE={anillo:(o)=>o};
 %s
 console.log(JSON.stringify(planVacio()));
 """ % (json.dumps({"vacios": {"plan": plan}} if plan else {}), _trozo("vista_plan.js", "function planVacio("))
@@ -100,3 +100,12 @@ console.log(JSON.stringify(planVacio()));
     assert r["x"][0]["titulo"] == "sitio.sl.sin_plan_t" and r["x"][0]["texto"] == texto and r["x"][0]["accion"] == accion
     espera = (plan or {}).get("estado") == "esperando"   # esperando: se repite; sin plan: entra una vez
     assert r["x"][0]["arte"] == {"espera": espera} and r["x"][0]["espera"] is espera and r["x"][0]["unaVez"] == (None if espera else "plan")
+
+
+def test_textos_de_los_estados_vacios_para_el_coach():
+    """Las claves de coach se arman al vuelo: aquí se revisa que existan todas en los dos idiomas."""
+    claves = ["sitio.sl.coach_armar", *(f"sitio.sl.sin_plan_coach_{x}" for x in ("t", "x", "espera")),
+              *(f"sitio.prog.{e}_coach_{x}" for e in ("sin_garmin", "esperando", "sin_corridas") for x in ("t", "x"))]
+    for idioma in ("es", "en"):
+        textos = json.loads((SITE / "i18n" / f"{idioma}.json").read_text(encoding="utf-8"))
+        assert [c for c in claves if c not in textos] == []

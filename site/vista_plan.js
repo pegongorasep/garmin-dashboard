@@ -31,9 +31,9 @@ function tarjetaTipos(d) {
 /** Plan sin plan. Python decide (ui.vacios.plan) si espera el historial y si hay botón y a dónde lleva (`armar`, con /a/<id> para el coach). */
 function planVacio() {
   const v = (ui().vacios || {}).plan || {}, espera = v.estado === "esperando";   // esperando: el botón va deshabilitado en la misma ranura
-  const accion = !v.armar ? null : espera ? { texto: T("sitio.sync.espera"), deshabilitado: true } : { texto: T("sitio.sl.armar"), href: v.armar };
-  return DS.tarjeta({ clase: "ancha" }, DS.estadoVacio({ arte: ARTE.anillo({ espera }), titulo: T("sitio.sl.sin_plan_t"),
-    texto: T(espera ? "sitio.sl.sin_plan_espera" : "sitio.sl.sin_plan_x"), accion, espera, unaVez: espera ? null : "plan" }));
+  const accion = !v.armar ? null : espera ? { texto: T("sitio.sync.espera"), deshabilitado: true } : { texto: T(`sitio.sl.${deCoach()}armar`), href: v.armar };
+  return DS.tarjeta({ clase: "ancha" }, DS.estadoVacio({ arte: ARTE.anillo({ espera }), titulo: T(`sitio.sl.sin_plan_${deCoach()}t`),
+    texto: T(`sitio.sl.sin_plan_${deCoach()}${espera ? "espera" : "x"}`), accion, espera, unaVez: espera ? null : "plan" }));
 }
 
 let planRecien = false;   // en esta apertura se acaba de crear el plan (?ok=plan_nuevo): el aviso, el anillo y las semanas arriba se quedan al repintar

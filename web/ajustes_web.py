@@ -245,10 +245,10 @@ async def ajustes_post_atleta(request: Request, atleta_id: int, usuario=Depends(
     return await guardar_ajustes(request, usuario, db, atleta_id)
 
 # ---------- historial ----------
-def fila_historial(db, c, tz, crudo, hoy, snaps, pendientes):
+def fila_historial(db, c, tz, crudo, hoy, snaps, pendientes, idioma="es"):
     base = cambios.puede_deshacer_base(c, crudo, hoy)
     orden = cambios.orden_ok(c, snaps)
-    return {"c": c, "quien": cambios.autor_texto(db, c), "cuando": c.fecha.replace(tzinfo=ZoneInfo("UTC")).astimezone(tz).strftime("%d/%m/%Y %H:%M"),
+    return {"c": c, "quien": cambios.autor_texto(db, c, idioma), "cuando": c.fecha.replace(tzinfo=ZoneInfo("UTC")).astimezone(tz).strftime("%d/%m/%Y %H:%M"),
             "puede": base and orden, "espera_deshacer": base and not orden, "via": c.via,
             "pendiente": cambios.es_pendiente(c), "puede_aceptar": cambios.puede_aceptar(c, pendientes),
             "resumen": cambios.resumen(c, tope=None), "lineas_nota": len((c.nota or "").splitlines())}
@@ -261,7 +261,7 @@ def pantalla_historial(request, usuario, db, atleta_id, **extra):
     tz = ZoneInfo((crudo.get("perfil") or {}).get("zona_horaria") or "America/Merida")
     hoy = hoy_de(request.app.state.reloj, crudo)
     snaps, pendientes = cambios.instantanea(db, atleta.id, cambios.CAMPOS), cambios.pendientes_de(db, atleta.id)
-    filas = [fila_historial(db, c, tz, crudo, hoy, snaps, pendientes) for c in cambios.historial(db, atleta.id)]
+    filas = [fila_historial(db, c, tz, crudo, hoy, snaps, pendientes, request.state.idioma) for c in cambios.historial(db, atleta.id)]
     return render(request, "historial.html", atleta=atleta, pref=prefijo(usuario, atleta), filas=filas,
                   es_atleta=usuario.id == atleta.id, **extra)
 

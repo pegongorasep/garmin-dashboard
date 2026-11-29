@@ -149,6 +149,27 @@ def test_avisos_de_la_ia_los_ve_el_atleta(web_ctx):
         cambios.aplicar_cambio(db, u, u, "ia", "Agregó un viaje", {"ajustes": {**CONFIG, "perfil": {**CONFIG["perfil"], "titulo": "IA"}}})
     d = cl.get("/data.json").json()
     assert d["avisos"][0]["texto"] == "Tu IA cambió tus ajustes"
+    with web_ctx.sesiones() as db:
+        assert cambios.avisos_de(db, uid, "en")[0]["texto"] == "Your AI changed your settings"
+
+
+def test_cache_que_otra_peticion_guardo_primero_no_truena(web_ctx, monkeypatch):
+    uid, _ = listo(web_ctx)
+    from web import calculo
+    from web.modelos import CacheData
+    armar = calculo._armar
+
+    def armar_y_ganan(*a, **k):
+        with web_ctx.sesiones() as otra:
+            otra.add(CacheData(usuario_id=uid, contenido={"otra": 1}, huella="x"))
+            otra.commit()
+        return armar(*a, **k)
+    monkeypatch.setattr(calculo, "_armar", armar_y_ganan)
+    with web_ctx.sesiones() as db:
+        db.query(CacheData).delete()
+        db.commit()
+        assert calculo._calcular_cacheado(db, db.get(Usuario, uid))["ui"]
+        assert db.query(CacheData).count() == 1
 
 
 # --- InBody ---
