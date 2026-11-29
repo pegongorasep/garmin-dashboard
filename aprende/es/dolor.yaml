@@ -1,35 +1,40 @@
-titulo: "Dolor normal vs. dolor de parar"
-resumen: "Cómo distinguir las agujetas de una señal de alarma, y cuándo buscar ayuda."
+titulo: "Dolor normal o de parar"
+resumen: "Cómo distinguir el dolor muscular de una señal de alarma, y qué hacer si algo duele."
 minutos: 3
+publicado: 2026-11-29
+actualizado: 2026-11-29
+dibujo: dolor
+puntos:
+  - "El dolor muscular de después suele ser parejo y se va solo."
+  - "Un dolor en un punto, que crece o te cambia la pisada, es de parar."
+  - "Ante la duda, para. Perder una sesión sale barato."
 secciones:
-  - titulo: "No todo dolor es lo mismo"
+  - titulo: "Lo que suele ser normal"
     parrafos:
-      - "Entrenar incomoda: se cansan las piernas, la respiración se agita y al día siguiente puede haber molestia muscular. Eso es normal y es parte de adaptarse. Lo difícil es distinguir esa incomodidad buena de la señal de que algo se está lastimando."
-  - titulo: "El dolor normal"
+      - "Después de algo nuevo o más pesado, los músculos pueden doler y sentirse tiesos. Suele aparecer al otro día o a los dos días. Son las famosas agujetas."
     lista:
-      - "Agujetas: dolor general y parejo en el músculo, 1 o 2 días después de algo nuevo o duro. Suele ser parecido en las dos piernas, y mejora al moverte."
-      - "Cansancio en las piernas: pesadez, sin dolor puntual."
-      - "Molestias que se aflojan al calentar y no empeoran durante la sesión."
-  - titulo: "El dolor de parar"
+      - "Es parejo por el músculo y parecido en las dos piernas."
+      - "Va bajando con los días hasta irse."
+      - "No te obliga a caminar chueco ni a cambiar cómo pisas."
+  - titulo: "Señales para parar"
     lista:
-      - "Agudo, como piquete, punzada o ardor."
-      - "Localizado: lo puedes señalar con un dedo, en un hueso, un tendón o una articulación."
-      - "Que empeora mientras corres, o te hace cojear o cambiar la forma de pisar."
-      - "Que aparece siempre en el mismo lugar, o se queda y va a más de un día a otro."
-      - "Con hinchazón, calor, moretón o una sensación de inestabilidad."
-      - "Que te despierta en la noche o duele en reposo."
-  - titulo: "La regla de 2 sobre 10"
+      - "Es agudo, como un piquete o una punzada."
+      - "Lo señalas con un dedo: en un hueso, un tendón o una articulación."
+      - "Aumenta mientras corres, o te hace cojear."
+      - "Hay hinchazón, o te duele aun sin moverte."
+  - titulo: "Qué hacer"
     parrafos:
-      - "Una guía práctica: califica tu dolor de 0 (nada) a 10 (insoportable). Si es de 2 o menos, no empeora mientras corres y desaparece o baja en las siguientes 24 horas, probablemente puedes seguir con precaución. Si pasa de 3 o 4, si te cambia la pisada o si al día siguiente está peor, para."
-      - "Es una regla de dedo, no un diagnóstico. Otros profesionales usan umbrales un poco distintos. La idea de fondo es la misma: lo que empeora, no se corre."
-  - titulo: "Qué hacer si algo duele"
-    lista:
-      - "Para esa sesión. Terminar «nada más el kilómetro» es como se convierten molestias en lesiones largas."
-      - "Camina, o haz algo que no duela (bici suave, nadar), si eso no lo empeora."
-      - "Baja o suspende el volumen unos días y observa. Si el dolor se va rápido, regresa con menos y sube de nuevo."
-      - "El plan no se ajusta solo con el dolor: tú decides. Si algo duele, usa «Repetir esta semana» en tu Plan, o cuéntaselo a tu coach si tienes uno."
-  - titulo: "Cuándo ver a alguien"
+      - "Para ahí mismo. No termines «nada más este kilómetro». Si caminar también duele, pide que pasen por ti."
+      - "Después, descansa. No pruebes a correr encima del dolor para ver si aguanta."
+      - "Si vuelve cada vez, no se quita en unos días o no puedes apoyar el pie, ve con un médico o un fisioterapeuta. Un dolor en un punto exacto del hueso, que molesta al apretarlo, puede ser una fractura por estrés. No siempre se ve en una radiografía."
+  - titulo: "Esto es urgente"
     parrafos:
-      - "Busca a un médico o a un fisioterapeuta del deporte si el dolor dura más de una semana o dos pese a descansar, si no puedes cargar peso sobre la pierna, si hay hinchazón evidente, o si sospechas de una fractura por estrés (dolor en un punto del hueso que se agrava con el impacto)."
-      - "Y de inmediato, o urgencias, si hay dolor en el pecho, falta de aire raro, mareo fuerte o desmayo durante el ejercicio. No esperes a ver si se quita."
-fuentes: ["guías generales de manejo de dolor en corredores (escala 0 a 10)", "recomendaciones de fisioterapia deportiva"]
+      - "Si sientes dolor en el pecho, mareo fuerte o te falta el aire de forma rara, deja de correr y llama a emergencias. Igual si alguien se desmaya."
+en_tu_plan: "La app no sabe si algo te duele. El semáforo solo mira tu sueño, tu pulso en reposo y la variación entre tus latidos (HRV). Un verde no te da permiso de correr con dolor. Si te lastimaste, en tu Plan toca «Estoy enfermo o lastimado»: las sesiones quedan en pausa hasta que toques «Ya estoy bien». Si solo perdiste unos días y ya no duele, puedes usar «Repetir esta semana»."
+mito:
+  dice: "si no duele, no estás entrenando."
+  es: "esforzarte cuesta, pero el dolor no es parte del trato. Parar a tiempo es lo que te deja seguir corriendo."
+fuentes:
+  - "Armstrong, 1984 (MSSE): dolor muscular después del ejercicio"
+  - "NHS Gloucestershire: fracturas por estrés"
+  - "NHS: dolor en el pecho y desmayos"

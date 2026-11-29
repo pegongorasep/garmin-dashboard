@@ -1,7 +1,8 @@
 """«Aprende»: artículos de teoría en aprende/es/*.yaml (carga, índice, página, 404, login, slug seguro)."""
-import pytest
-
+import re
 from datetime import date
+
+import pytest
 
 import sqlalchemy as sa
 from alembic import command
@@ -12,7 +13,7 @@ from web.modelos import Lectura, Usuario, ahora
 from ayudas import crear_usuario, csrf_de, entrar, uid_de
 
 SLUGS = ["zonas", "zona-2", "long-run", "volumen", "semana", "calidad", "trote-caminata", "fuerza",
-         "recuperacion", "dolor", "carrera", "tendones", "primera-vez"]
+         "recuperacion", "dolor", "carrera", "tendones", "primera-vez", "ir-despacio"]
 
 
 def sesion(ctx, correo="a@x.com"):
@@ -102,7 +103,7 @@ def test_el_indice_trae_temas_plegables_y_solo_el_primero_abierto(web_ctx):
     assert t.count("<details") == len(aprende.temas())
     assert t.count("<details class=\"aprende-tema\" open") == 1
     assert t.index("Empieza aquí") < t.index("Tus zonas")
-    assert "0 de 13 leídas" in t
+    assert "0 de 14 leídas" in t
 
 
 def post_leida(cl, slug, valor, ir="/aprende"):
@@ -118,10 +119,10 @@ def test_marcar_leida_es_idempotente_y_se_deshace(web_ctx):
         assert db.scalars(sa.select(Lectura).where(Lectura.usuario_id == uid)).all()[0].leida is True
         assert db.scalar(sa.select(sa.func.count()).select_from(Lectura)) == 1
     assert "Leída · Quitar marca" in cl.get("/aprende/zonas").text
-    assert "1 de 13 leídas" in cl.get("/aprende").text
+    assert "1 de 14 leídas" in cl.get("/aprende").text
     post_leida(cl, "zonas", "no"); post_leida(cl, "zonas", "no")
     assert "Ya lo leí" in cl.get("/aprende/zonas").text
-    assert "0 de 13 leídas" in cl.get("/aprende").text
+    assert "0 de 14 leídas" in cl.get("/aprende").text
 
 
 def test_marcar_leida_valida_slug_valor_y_csrf(web_ctx):
@@ -138,7 +139,7 @@ def test_la_lectura_es_de_cada_quien(web_ctx):
     b = sesion(web_ctx, "b@x.com")
     post_leida(a, "zonas", "si")
     assert "Ya lo leí" in b.get("/aprende/zonas").text
-    assert "0 de 13 leídas" in b.get("/aprende").text
+    assert "0 de 14 leídas" in b.get("/aprende").text
 
 
 def test_el_indice_abre_el_tema_de_la_ultima_lectura_con_pendientes(web_ctx):
@@ -237,6 +238,26 @@ def test_las_tres_lecturas_nuevas_estan_en_su_tema():
     assert (donde["zonas"], donde["tendones"], donde["primera-vez"]) == ("zonas", "plan", "empieza")
     assert aprende.slugs()[0] == "primera-vez"
     assert aprende.articulo("tendones")["interactivo"] == "tendones" and aprende.articulo("primera-vez")["interactivo"] is None
+
+
+def test_empieza_aqui_tiene_sus_cuatro_lecturas_con_dibujo_propio(web_ctx):
+    empieza = ["primera-vez", "trote-caminata", "ir-despacio", "dolor"]
+    tema = aprende.temas()[0]
+    assert tema["id"] == "empieza" and [a["slug"] for a in tema["lecturas"]] == empieza
+    tokens = set(re.findall(r"(--[a-z0-9-]+)\s*:", (aprende.ROOT / "site" / "tokens.css").read_text(encoding="utf-8")))
+    cl = sesion(web_ctx)
+    indice = cl.get("/aprende").text
+    for slug in empieza:
+        a = aprende.articulo(slug)
+        assert a["publicado"] and a["interactivo"] is None   # formato nuevo; en este tema ninguna es interactiva
+        svg = (aprende.CARPETA / "dibujos" / f"{slug}.svg").read_text(encoding="utf-8")
+        assert str(a["dibujo"]) == svg
+        usadas = set(re.findall(r"var\((--[a-z0-9-]+)\)", svg))
+        assert usadas and usadas <= tokens, usadas - tokens
+        assert not re.search(r"#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(", svg)   # colores solo por variables
+        assert indice.index("Empieza aquí") < indice.index(f'href="/aprende/{slug}"') < indice.index("Tus zonas")
+        pagina = cl.get(f"/aprende/{slug}")
+        assert pagina.status_code == 200 and a["titulo"] in pagina.text and "<svg" in pagina.text and "En tu plan" in pagina.text
 
 
 def _calculadas(monkeypatch):

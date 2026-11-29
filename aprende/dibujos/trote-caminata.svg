@@ -1,0 +1,20 @@
+<svg viewBox="0 0 320 130" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+  <g style="fill:var(--z2)">
+    <rect x="76" y="8" width="35" height="22" rx="4"/><rect x="195" y="8" width="35" height="22" rx="4"/>
+    <rect x="76" y="44" width="83" height="22" rx="4"/><rect x="195" y="44" width="83" height="22" rx="4"/>
+    <rect x="76" y="80" width="232" height="22" rx="4"/>
+    <rect x="76" y="114" width="12" height="12" rx="3"/>
+  </g>
+  <g style="fill:var(--caminata)">
+    <rect x="115" y="8" width="76" height="22" rx="4"/><rect x="234" y="8" width="74" height="22" rx="4"/>
+    <rect x="163" y="44" width="28" height="22" rx="4"/><rect x="282" y="44" width="26" height="22" rx="4"/>
+    <rect x="156" y="114" width="12" height="12" rx="3"/>
+  </g>
+  <g font-family="inherit" font-size="11" style="fill:var(--ink-2)">
+    <text x="12" y="23">al inicio</text>
+    <text x="12" y="59">después</text>
+    <text x="12" y="95">al final</text>
+    <text x="94" y="124">trotas</text>
+    <text x="174" y="124">caminas</text>
+  </g>
+</svg>

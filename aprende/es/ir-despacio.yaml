@@ -1,0 +1,37 @@
+titulo: "Por qué ir tan despacio"
+resumen: "La mayoría de tus salidas van suaves a propósito. Esto ganas cuando no te aceleras."
+minutos: 3
+publicado: 2026-11-29
+dibujo: ir-despacio
+puntos:
+  - "La mayor parte de tu entrenamiento va suave a propósito."
+  - "Suave quiere decir que puedes hablar con frases completas."
+  - "Si para ir suave tienes que caminar, camina."
+secciones:
+  - titulo: "Qué ganas"
+    parrafos:
+      - "Correr suave enseña a tu corazón y a tus músculos a usar mejor el oxígeno. Además, cansa mucho menos que correr fuerte. Por eso puedes repetirlo varias veces por semana, y la constancia es lo que más te hace avanzar."
+      - "Con las semanas, mucha gente nota que con el mismo pulso avanza un poco más rápido. Es una de las mejores señales de que vas bien."
+  - titulo: "Qué pasa si te aceleras"
+    parrafos:
+      - "Apretar un poco se siente productivo, pero te cansa más y puedes llegar pesado a la siguiente salida. En un estudio con casi 1700 principiantes, correr más intenso una semana se asoció con más lesiones después. Es una asociación: no prueba que esa sea la causa."
+  - titulo: "Cómo saber si vas suave"
+    lista:
+      - "Di una frase completa en voz alta. Si no puedes, baja el paso."
+      - "Si usas reloj, suave es Z1 o Z2. Si el reloj y tu respiración no coinciden, créele a tu respiración."
+      - "Al arrancar, el sensor de la muñeca puede marcar de más. Dale unos minutos."
+      - "Con calor, el pulso sube aunque vayas igual. Hazle caso a tu respiración."
+      - "En las subidas, acorta el paso o camina."
+  - titulo: "Si se siente lentísimo"
+    parrafos:
+      - "Es normal sentirte raro, o que otros te rebasen. Hoy no estás compitiendo. Terminar con ganas de más es justo la idea."
+      - "Compárate contigo, no con quien pasa a tu lado. Su paso fácil no tiene por qué ser el tuyo."
+      - "Si algo duele, ir despacio no lo arregla: para y descansa."
+en_tu_plan: "Tus sesiones fáciles piden Z2 o un ritmo en el que puedas platicar. En el nivel «Empezando» todo es suave. Con más base, el plan puede sumar una sola sesión con partes rápidas por semana, y nunca en las semanas de descarga. Si tu corrida trae pulso, al abrirla ves cuántos minutos pasaste arriba de Z2 y cuántos se toleran."
+mito:
+  dice: "si no terminas agotado, el entrenamiento no sirvió."
+  es: "las salidas suaves son buena parte de lo que te hace mejorar. Lo fuerte, cuando toca, es solo un pedazo."
+fuentes:
+  - "Persinger et al., 2004 (MSSE): la prueba de hablar"
+  - "Kluitenberg et al., 2016 (NLstart2run): intensidad y lesiones en novatos"
+  - "Gillinov et al., 2017 (MSSE): precisión de los relojes en la muñeca"

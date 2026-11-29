@@ -3,7 +3,7 @@
 temas:
   - id: empieza
     titulo: "Empieza aquí"
-    lecturas: [primera-vez, trote-caminata, dolor]
+    lecturas: [primera-vez, trote-caminata, ir-despacio, dolor]
   - id: zonas
     titulo: "Tus zonas"
     lecturas: [zonas]
