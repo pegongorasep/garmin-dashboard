@@ -50,6 +50,25 @@ def puede_ver_social(db: Session, actor: Usuario | None, dueno_id: int) -> bool:
     return mismo_grupo(db, actor, dueno_id)
 
 
+def ve_social(db: Session, actor: Usuario | None, ids) -> dict[int, Usuario]:
+    """`puede_ver_social` para muchos a la vez: {id: Usuario} solo de los que sí (dos consultas, no una por persona)."""
+    ids = set(ids)
+    if actor is None or actor.borrado is not None or not ids:
+        return {}
+    mios = select(MiembroGrupo.grupo_id).where(MiembroGrupo.usuario_id == actor.id)
+    si = set(db.scalars(select(MiembroGrupo.usuario_id).where(MiembroGrupo.usuario_id.in_(ids), MiembroGrupo.grupo_id.in_(mios))))
+    si |= ids & {actor.id}
+    return {u.id: u for u in db.scalars(select(Usuario).where(Usuario.id.in_(si), Usuario.borrado.is_(None)))} if si else {}
+
+
+def atletas_de(db: Session, actor: Usuario | None, ids) -> set[int]:
+    """De `ids`, de quiénes `actor` es coach (con `ve_social`, la parte en lote de `puede_ver_actividades` y `puede_ver_plan`)."""
+    ids = set(ids)
+    if actor is None or actor.borrado is not None or not ids:
+        return set()
+    return set(db.scalars(select(Coach.atleta_id).where(Coach.coach_id == actor.id, Coach.atleta_id.in_(ids))))
+
+
 def puede_ver_actividades(db: Session, actor: Usuario | None, dueno_id: int) -> bool:
     """Sus actividades una por una: él mismo, su coach, o alguien de un grupo en común si compartir_actividades está encendido."""
     if puede_ver(db, actor, dueno_id):

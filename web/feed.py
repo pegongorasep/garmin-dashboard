@@ -19,7 +19,7 @@ from sqlalchemy.orm import Session
 
 from . import avisos, calculo, grupos, grupos_resumen, permisos
 from .deps import actual, formulario, get_db, settings as get_settings
-from .modelos import Coach, Comentario, DatoGarmin, MiembroGrupo, ReaccionActividad, Usuario, ahora
+from .modelos import Comentario, DatoGarmin, MiembroGrupo, ReaccionActividad, Usuario, ahora
 
 log = logging.getLogger("web.feed")
 
@@ -45,8 +45,7 @@ def clave_actividad(secret: str, uid: int, fecha: str, cat: str, minutos, n: int
 
 def _visibles(db: Session, viewer: Usuario) -> tuple[list[Usuario], set[int]]:
     """(quiénes aparecen en el feed de `viewer`, de ellos a quiénes asiste como coach). Mismas reglas que
-    `permisos.puede_ver_social` y `puede_ver_actividades`, pero con una consulta por cosa y no por persona: los candidatos ya
-    comparten grupo con él por construcción, así que solo falta que no estén borrados y que compartan (o sea su coach)."""
+    `permisos.puede_ver_social` y `puede_ver_actividades`, pero en lote (`permisos.ve_social` y `atletas_de`)."""
     mios = select(MiembroGrupo.grupo_id).where(MiembroGrupo.usuario_id == viewer.id)
     filas = db.execute(select(MiembroGrupo.usuario_id, MiembroGrupo.pausado)
                        .where(MiembroGrupo.grupo_id.in_(mios), MiembroGrupo.usuario_id != viewer.id)).all()
@@ -54,10 +53,7 @@ def _visibles(db: Session, viewer: Usuario) -> tuple[list[Usuario], set[int]]:
     for uid, pausado in filas:
         activos[uid] = activos.get(uid, False) or not pausado
     ids = [uid for uid, ok in sorted(activos.items()) if ok][:MAX_PERSONAS]
-    if viewer.borrado is not None or not ids:
-        return [viewer], set()
-    por_id = {u.id: u for u in db.scalars(select(Usuario).where(Usuario.id.in_(ids), Usuario.borrado.is_(None))).all()}
-    coach = set(db.scalars(select(Coach.atleta_id).where(Coach.coach_id == viewer.id, Coach.atleta_id.in_(ids))).all())
+    por_id, coach = permisos.ve_social(db, viewer, ids), permisos.atletas_de(db, viewer, ids)
     out = [viewer] + [por_id[uid] for uid in ids if uid in por_id and (uid in coach or por_id[uid].compartir_actividades)]
     return out, coach
 
@@ -124,13 +120,8 @@ def _tras(it: dict, cursor: str | None) -> bool:
 def _nombres_visibles(db: Session, viewer: Usuario, ids: set[int]) -> dict[int, str]:
     """{id: nombre} de quienes `viewer` ve en lo social (él mismo o comparten grupo; sin borrados) y "" de los demás: la regla de
     `permisos.puede_ver_social`, con dos consultas para todos."""
-    if not ids:
-        return {}
-    mios = select(MiembroGrupo.grupo_id).where(MiembroGrupo.usuario_id == viewer.id)
-    comparten = set(db.scalars(select(MiembroGrupo.usuario_id).where(MiembroGrupo.usuario_id.in_(ids), MiembroGrupo.grupo_id.in_(mios))).all())
-    users = {u.id: u for u in db.scalars(select(Usuario).where(Usuario.id.in_(ids), Usuario.borrado.is_(None))).all()}
-    ve = viewer.borrado is None
-    return {i: (grupos.nombre_de(users[i]) if ve and i in users and (i == viewer.id or i in comparten) else "") for i in ids}
+    ve = permisos.ve_social(db, viewer, ids)
+    return {i: grupos.nombre_de(ve[i]) if i in ve else "" for i in ids}
 
 
 def reacciones_de(db: Session, viewer: Usuario, claves: list[str]) -> dict:

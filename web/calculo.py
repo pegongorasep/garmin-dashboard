@@ -134,21 +134,22 @@ def _huella_codigo(raiz=None) -> str:
 CODIGO = _huella_codigo()
 
 
-def huella(db: Session, usuario: Usuario, hoy_local: str, idioma: str = "es") -> str:
-    """Hash de todo lo que hace cambiar el `data.json`: una sola consulta (subconsultas escalares; sin traer el JSON de ajustes ni del plan)."""
-    n, ultimo, man_n, man_ult, ib_n, ib_ult, aj_v, aj_act, pl_v, pl_act, subida = db.execute(select(
+def huella(db: Session, usuario: Usuario, hoy_local: str, idioma: str = "es", aj=_CARGAR) -> str:
+    """Hash de todo lo que hace cambiar el `data.json`: una sola consulta (subconsultas escalares; sin traer el JSON del plan). `aj`: los
+    ajustes con los que se va a calcular; así, si alguien los cambia justo ahora, lo calculado no queda guardado con la huella nueva."""
+    if aj is _CARGAR:
+        aj = db.get(Ajustes, usuario.id)
+    n, ultimo, man_n, man_ult, ib_n, ib_ult, pl_v, pl_act, subida = db.execute(select(
         select(func.count(DatoGarmin.id)).where(DatoGarmin.usuario_id == usuario.id).scalar_subquery(),
         select(func.max(DatoGarmin.actualizado)).where(DatoGarmin.usuario_id == usuario.id).scalar_subquery(),
         select(func.count(ActividadManual.id)).where(ActividadManual.usuario_id == usuario.id).scalar_subquery(),
         select(func.max(ActividadManual.actualizada)).where(ActividadManual.usuario_id == usuario.id).scalar_subquery(),
         select(func.count(InBody.id)).where(InBody.usuario_id == usuario.id).scalar_subquery(),
         select(func.max(InBody.actualizado)).where(InBody.usuario_id == usuario.id).scalar_subquery(),
-        select(Ajustes.version).where(Ajustes.usuario_id == usuario.id).scalar_subquery(),
-        select(Ajustes.actualizado).where(Ajustes.usuario_id == usuario.id).scalar_subquery(),
         select(Plan.version).where(Plan.usuario_id == usuario.id).scalar_subquery(),
         select(Plan.actualizado).where(Plan.usuario_id == usuario.id).scalar_subquery(),
         select(func.max(Subida.fecha)).where(Subida.usuario_id == usuario.id, Subida.ok.is_(True)).scalar_subquery())).one()
-    partes = [hoy_local, idioma, json.dumps([menu_de(idioma), plan_acciones(idioma), PLAN_URL]), n, str(ultimo), aj_v or 0, str(aj_act) if aj_act else "",
+    partes = [hoy_local, idioma, json.dumps([menu_de(idioma), plan_acciones(idioma), PLAN_URL]), n, str(ultimo), aj.version if aj else 0, str(aj.actualizado) if aj else "",
               pl_v or 0, str(pl_act) if pl_act else "", (str(ib_n), str(ib_ult)),
               usuario.repo, usuario.repo_id, usuario.historial_pendiente, str(subida), usuario.sensor, bool(usuario.sin_plan), CODIGO,
               (str(man_n), str(man_ult))]
@@ -304,7 +305,7 @@ def _calcular_cacheado(db: Session, usuario: Usuario, ahora_utc: datetime | None
     local = (ahora_utc.replace(tzinfo=ZoneInfo("UTC")) if ahora_utc else datetime.now(ZoneInfo("UTC"))).astimezone(tz)
     if os.environ.get("AHI_SIN_CACHE"):
         return _armar(db, usuario, aj.config if aj else {}, cfg, local, bool(aj))
-    h = huella(db, usuario, local.date().isoformat(), idioma)
+    h = huella(db, usuario, local.date().isoformat(), idioma, aj)
     cache = db.get(CacheData, usuario.id)
     if cache and cache.huella == h and ahora() - cache.calculado < timedelta(minutes=MINUTOS_CACHE):
         return cache.contenido
