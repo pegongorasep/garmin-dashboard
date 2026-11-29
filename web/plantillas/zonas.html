@@ -29,12 +29,12 @@
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <fieldset class="opciones zonas-metodos">
     <legend class="campo-t">{{ t("zonas.como") }}</legend>
-    {% for m in ("edad", "reserva", "manual") %}
-    <input class="zonas-radio" type="radio" name="metodo" id="m-{{ m }}" value="{{ m }}"{% if v.metodo == m %} checked{% endif %}>
-    {% endfor %}
     <div class="zonas-elegir">
       {% for m in ("edad", "reserva", "manual") %}
-      <label class="opcion" for="m-{{ m }}"><span>{{ t("zonas.m." ~ m) }}<small>{{ t("zonas.m." ~ m ~ "_n") }}</small></span></label>
+      <div class="zonas-op">
+        <input class="zonas-radio" type="radio" name="metodo" id="m-{{ m }}" value="{{ m }}"{% if v.metodo == m %} checked{% endif %}>
+        <label class="opcion" for="m-{{ m }}"><span>{{ t("zonas.m." ~ m) }}<small>{{ t("zonas.m." ~ m ~ "_n") }}</small></span></label>
+      </div>
       {% endfor %}
     </div>
     {# Los tres paneles ocupan la misma celda: la caja mide lo del más alto y elegir no mueve nada. Sin JS, el CSS muestra el elegido. #}
@@ -47,7 +47,7 @@
         {{ campo(t("zonas.f.fc_reposo"), "fc_reposo", "text", v.fc_reposo, corto=True, error=errores.get("fc_reposo"), extra={"inputmode": "numeric", "autocomplete": "off"}) }}
       </div>
       <div class="zonas-panel" data-m="manual">
-        {{ campo(t("zonas.f.fc_max"), "fc_max", "text", v.fc_max, corto=True, error=errores.get("fc_max") if v.metodo == "manual" else None, extra={"inputmode": "numeric", "autocomplete": "off"}) }}
+        {{ campo(t("zonas.f.fc_max"), "fc_max_m", "text", v.fc_max_m, corto=True, error=errores.get("fc_max") if v.metodo == "manual" else None, extra={"inputmode": "numeric", "autocomplete": "off"}) }}
         <div class="zonas-pisos">
           {% for k in pisos %}{{ campo(t("zonas.f.piso", z=zonas_nombres[loop.index0]), k, "text", v[k], corto=True, extra={"inputmode": "numeric", "autocomplete": "off"}) }}{% endfor %}
         </div>

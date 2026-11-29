@@ -242,7 +242,7 @@
 "sitio.fcz.sin": "No zones calculated.",
 "sitio.fcz.tabla": "HR zones",
 "sitio.fcz.titulo": "Max HR and zones",
-"sitio.fcz.uso": "Max HR in use: {v} bpm ({f}) · 7-day average resting HR: {r} bpm (Karvonen)",
+"sitio.fcz.uso": "Max HR in use: {v} bpm ({f}) · 7-day average resting HR: {r} bpm",
 "sitio.fcz.zona": "Zone",
 "sitio.fin.armar": "Set up the next block",
 "sitio.fin.comp": "{mag} {dir} than {donde} ({v})",

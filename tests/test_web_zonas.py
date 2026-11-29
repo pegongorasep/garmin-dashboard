@@ -42,11 +42,40 @@ def test_reserva_y_manual(web_ctx):
     assert enviar(cl, metodo="reserva", fc_max="185", fc_reposo="52").status_code == 303
     z = crudo(web_ctx, uid)["perfil"]
     assert z["zonas"] == {"metodo": "reserva", "fc_max": 185, "fc_reposo": 52} and z["fc_max"] == 185
-    r = enviar(cl, metodo="manual", fc_max="186", p1="100", p2="120", p3="140", p4="156", p5="172")
+    r = enviar(cl, metodo="manual", fc_max_m="186", p1="100", p2="120", p3="140", p4="156", p5="172")
     assert r.status_code == 303
     z = crudo(web_ctx, uid)["perfil"]["zonas"]
     assert z == {"metodo": "manual", "fc_max": 186, "pisos": [100, 120, 140, 156, 172]}
     assert "100–120" in cl.get("/ajustes/zonas").text
+
+
+def test_formulario_de_navegador_con_todos_los_campos(web_ctx):
+    """Un navegador manda todos los campos, también los de los paneles ocultos (vacíos o con otro valor)."""
+    uid, cl = listo(web_ctx)
+    base = {"edad": "", "fc_max": "", "fc_max_m": "", "fc_reposo": "", "p1": "", "p2": "", "p3": "", "p4": "", "p5": ""}
+    assert enviar(cl, **{**base, "metodo": "edad", "edad": "40", "fc_max": "170", "fc_max_m": "171", "fc_reposo": "50",
+                         "p1": "90", "p2": "100", "p3": "110", "p4": "120", "p5": "130"}).status_code == 303
+    assert crudo(web_ctx, uid)["perfil"]["zonas"] == {"metodo": "edad"}
+    assert enviar(cl, **{**base, "metodo": "reserva", "fc_max": "185", "fc_reposo": "52", "fc_max_m": "199", "edad": "33",
+                         "p1": "90"}).status_code == 303
+    assert crudo(web_ctx, uid)["perfil"]["zonas"] == {"metodo": "reserva", "fc_max": 185, "fc_reposo": 52}
+    r = enviar(cl, **{**base, "metodo": "manual", "fc_max": "150", "fc_max_m": "186", "fc_reposo": "52", "p1": "100",
+                      "p2": "120", "p3": "140", "p4": "156", "p5": "172"})
+    assert r.status_code == 303
+    assert crudo(web_ctx, uid)["perfil"]["zonas"] == {"metodo": "manual", "fc_max": 186, "pisos": [100, 120, 140, 156, 172]}
+    # el error de cada método sale en su campo y cada campo conserva lo suyo al volver a pintar
+    r = enviar(cl, **{**base, "metodo": "reserva", "fc_max": "300", "fc_max_m": "186", "fc_reposo": "52"})
+    assert r.status_code == 400 and 'name="fc_max" value="300"' in r.text and 'name="fc_max_m" value="186"' in r.text
+    assert r.text.count("entre 120 y 230") == 1
+    r = enviar(cl, **{**base, "metodo": "manual", "fc_max": "185", "fc_max_m": "170", "p1": "100", "p2": "120", "p3": "140",
+                      "p4": "156", "p5": "172"})
+    assert r.status_code == 400 and 'name="fc_max" value="185"' in r.text and 'name="fc_max_m" value="170"' in r.text
+    # la previa lee el campo del método elegido
+    j = cl.get("/ajustes/zonas/previa", params={**base, "metodo": "reserva", "fc_max": "185", "fc_max_m": "", "fc_reposo": "52"}).json()
+    assert j["zonas"] and not j["errores"]
+    j = cl.get("/ajustes/zonas/previa", params={**base, "metodo": "manual", "fc_max": "", "fc_max_m": "186", "p1": "100", "p2": "120",
+                                                "p3": "140", "p4": "156", "p5": "172"}).json()
+    assert j["zonas"] and not j["errores"]
 
 
 def test_errores_por_campo_sin_guardar(web_ctx):
@@ -56,11 +85,11 @@ def test_errores_por_campo_sin_guardar(web_ctx):
     assert r.status_code == 400 and "entre 10 y 99" in r.text and 'value="5"' in r.text
     r = enviar(cl, metodo="reserva", fc_max="300", fc_reposo="20")
     assert r.status_code == 400 and "entre 120 y 230" in r.text and "entre 30 y 110" in r.text
-    r = enviar(cl, metodo="manual", fc_max="180", p1="100", p2="90", p3="140", p4="156", p5="172")
+    r = enviar(cl, metodo="manual", fc_max_m="180", p1="100", p2="90", p3="140", p4="156", p5="172")
     assert r.status_code == 400 and "más arriba que la anterior" in r.text
-    r = enviar(cl, metodo="manual", fc_max="170", p1="100", p2="120", p3="140", p4="156", p5="172")
+    r = enviar(cl, metodo="manual", fc_max_m="170", p1="100", p2="120", p3="140", p4="156", p5="172")
     assert r.status_code == 400 and "por debajo de tu pulso máximo" in r.text
-    assert enviar(cl, metodo="manual", fc_max="180", p1="100").status_code == 400
+    assert enviar(cl, metodo="manual", fc_max_m="180", p1="100").status_code == 400
     assert enviar(cl, metodo="raro").status_code == 400
     assert crudo(web_ctx, uid) == antes
     with web_ctx.sesiones() as db:

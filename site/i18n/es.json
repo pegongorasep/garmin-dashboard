@@ -242,7 +242,7 @@
 "sitio.fcz.sin": "Sin zonas calculadas.",
 "sitio.fcz.tabla": "Zonas de FC",
 "sitio.fcz.titulo": "FC máxima y zonas",
-"sitio.fcz.uso": "FC máx en uso: {v} lpm ({f}) · reposo promedio 7 días: {r} lpm (Karvonen)",
+"sitio.fcz.uso": "FC máx en uso: {v} lpm ({f}) · reposo promedio 7 días: {r} lpm",
 "sitio.fcz.zona": "Zona",
 "sitio.fin.armar": "Armar siguiente bloque",
 "sitio.fin.comp": "{mag} {dir} que {donde} ({v})",

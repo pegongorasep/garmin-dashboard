@@ -45,7 +45,9 @@ def _entero(v):
 def datos_de_form(f) -> dict:
     """Lo escrito en el formulario con la forma de `mz.validar_zonas`: {metodo, edad, fc_max, fc_reposo, pisos}."""
     pisos = [_entero(f.get(p)) for p in PISOS]
-    return {"metodo": str(f.get("metodo", "")).strip(), "edad": _entero(f.get("edad")), "fc_max": _entero(f.get("fc_max")),
+    metodo = str(f.get("metodo", "")).strip()
+    # Reserva y manual tienen cada una su campo de FC máxima (`fc_max` y `fc_max_m`): se lee el del método elegido
+    return {"metodo": metodo, "edad": _entero(f.get("edad")), "fc_max": _entero(f.get("fc_max_m" if metodo == "manual" else "fc_max")),
             "fc_reposo": _entero(f.get("fc_reposo")), "pisos": pisos if all(p is not None for p in pisos) else None}
 
 
@@ -55,8 +57,8 @@ def valores_iniciales(crudo: dict | None) -> dict:
     z = mz.normalizar_zonas(perfil.get("zonas"), perfil.get("edad")) or {}
     fc_max = z.get("fc_max") or (perfil.get("fc_max") if perfil.get("fc_max") != FC_MAX_INVENTADA else None)
     pisos = z.get("pisos") or [None] * 5
-    return {"metodo": z.get("metodo") or "edad", "edad": perfil.get("edad"), "fc_max": fc_max, "fc_reposo": z.get("fc_reposo"),
-            **dict(zip(PISOS, pisos))}
+    return {"metodo": z.get("metodo") or "edad", "edad": perfil.get("edad"), "fc_max": fc_max, "fc_max_m": fc_max,
+            "fc_reposo": z.get("fc_reposo"), **dict(zip(PISOS, pisos))}
 
 
 def errores_texto(datos: dict, t) -> dict:
@@ -113,8 +115,7 @@ def contexto(db, usuario, atleta, request, valores=None, errores=None, **extra) 
     guardadas = mz.normalizar_zonas(((crudo or {}).get("perfil") or {}).get("zonas"), ((crudo or {}).get("perfil") or {}).get("edad"))
     p = None
     if not garmin:
-        p = previa({"metodo": v["metodo"], "edad": _entero(v.get("edad")), "fc_max": _entero(v.get("fc_max")),
-                    "fc_reposo": _entero(v.get("fc_reposo")), "pisos": [_entero(v.get(k)) for k in PISOS]}, request.state.t)
+        p = previa(datos_de_form(v), request.state.t)
     return {"atleta": atleta, "pref": aw.prefijo(usuario, atleta), "garmin": tabla(garmin) if garmin else None,
             "de_fabrica": bool(garmin) and de_fabrica(db, atleta), "guardadas": guardadas, "v": v, "errores": errores or {},
             "p": p, "pisos": PISOS, "zonas_nombres": ZONAS, "ok": request.query_params.get("ok"),
@@ -138,7 +139,7 @@ def guardar(request, form, usuario, db, atleta_id):
     datos = datos_de_form(form)
     errores = errores_texto(datos, request.state.t)
     valores = {"metodo": datos["metodo"] if datos["metodo"] in mz.METODOS_ZONAS else "edad",
-               **{k: str(form.get(k, "")).strip() for k in ("edad", "fc_max", "fc_reposo", *PISOS)}}
+               **{k: str(form.get(k, "")).strip() for k in ("edad", "fc_max", "fc_max_m", "fc_reposo", *PISOS)}}
     if errores:
         return pantalla(request, usuario, db, atleta_id, valores, errores, status=400)
     crudo = aw.crudo_de(db, atleta)
