@@ -4,6 +4,7 @@ Solo la cuenta propia (no hay versión `/a/<id>` para el coach). La suscripción
 import time
 
 from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse, RedirectResponse
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
@@ -63,11 +64,12 @@ async def suscribir(request: Request, usuario=Depends(actual), db: Session = Dep
 
 @router.post("/notificaciones/estado")
 async def estado(request: Request, usuario=Depends(actual), db: Session = Depends(get_db)):
-    """¿Este endpoint ya es mío? (la página decide entre «Activar» y «Desactivar aquí»)."""
+    """¿Este endpoint ya es mío? Si lo es, queda ligado a la sesión en curso (la de antes pudo vencer). (La página decide entre «Activar» y «Desactivar aquí»)."""
     form = await formulario(request)
     if usuario is None:
         raise HTTPException(401)
-    return JSONResponse({"activa": push.tiene(db, usuario.id, str(form.get("endpoint", "")))})
+    sesion = auth.hash_token(request.cookies.get(auth.COOKIE_SESION, ""))
+    return JSONResponse({"activa": push.religar(db, usuario.id, sesion, str(form.get("endpoint", "")))})
 
 
 @router.post("/notificaciones/baja")
@@ -90,6 +92,6 @@ async def prueba(request: Request, usuario=Depends(actual), db: Session = Depend
     if ahora - ultimo.get(usuario.id, -ESPERA_PRUEBA_S) < ESPERA_PRUEBA_S:
         return RedirectResponse("/notificaciones?error=espera", 303)
     ultimo[usuario.id] = ahora
-    n = push.notificar(db, cfg, usuario, "prueba", lambda idioma: (i18n.t("notif.prueba_t", idioma), i18n.t("notif.prueba_x", idioma)), "/notificaciones", "prueba",
+    n = await run_in_threadpool(push.notificar, db, cfg, usuario, "prueba", lambda idioma: (i18n.t("notif.prueba_t", idioma), i18n.t("notif.prueba_x", idioma)), "/notificaciones", "prueba",
                        mandar=request.app.state.mandar_push)
     return RedirectResponse("/notificaciones?" + ("ok=prueba" if n else "error=prueba"), 303)

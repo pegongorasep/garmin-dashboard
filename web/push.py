@@ -284,8 +284,15 @@ def suscribir(db, usuario_id: int, sesion_id: str, endpoint: str, p256dh: str, a
     db.commit()
 
 
-def tiene(db, usuario_id: int, endpoint: str) -> bool:
-    return db.scalar(select(SuscripcionPush.id).where(SuscripcionPush.usuario_id == usuario_id, SuscripcionPush.endpoint == endpoint)) is not None
+def religar(db, usuario_id: int, sesion_id: str, endpoint: str) -> bool:
+    """¿El endpoint es de esta persona? Si sí, lo liga a su sesión en curso: con la sesión vieja vencida ya no le llegaría nada."""
+    fila = db.scalar(select(SuscripcionPush).where(SuscripcionPush.usuario_id == usuario_id, SuscripcionPush.endpoint == endpoint))
+    if fila is None:
+        return False
+    if fila.sesion_id != sesion_id:
+        fila.sesion_id = sesion_id
+        db.commit()
+    return True
 
 
 def quitar(db, usuario_id: int, endpoint: str) -> None:

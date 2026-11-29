@@ -161,6 +161,17 @@ def test_estado_y_baja_solo_de_la_dueña(web_ctx):
         assert db.query(SuscripcionPush).count() == 0
 
 
+def test_estado_liga_el_dispositivo_a_la_sesion_en_curso(web_ctx):
+    uid, cl = preparar(web_ctx)
+    with web_ctx.sesiones() as db:
+        db.execute(push.SuscripcionPush.__table__.update().values(sesion_id="vieja"))
+        db.commit()
+    tok = cl.get("/notificaciones").text.split('name="csrf" value="')[1].split('"')[0]
+    assert cl.post("/notificaciones/estado", data={"csrf": tok, "endpoint": ENDPOINT}).json() == {"activa": True}
+    with web_ctx.sesiones() as db:
+        assert db.scalar(push.select(push.SuscripcionPush.sesion_id)) == sesion_de(cl)
+
+
 def test_salir_borra_las_suscripciones_de_esa_sesion(web_ctx):
     uid, cl = listo(web_ctx)
     otra = web_ctx.cliente()

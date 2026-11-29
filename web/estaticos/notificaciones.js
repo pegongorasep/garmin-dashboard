@@ -23,7 +23,7 @@
   function estado(texto) { $("notif-estado").textContent = texto; }
   function falla() { mostrar("notif-error", true); mostrar("notif-activar", true); }
 
-  var iphone = /iPhone|iPad|iPod/.test(navigator.userAgent);
+  var iphone = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);   // el iPad se presenta como Mac
   var soporta = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
   if (!soporta) {
     estado("");
