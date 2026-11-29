@@ -3,6 +3,7 @@
 Solo miembros ven un grupo (a los demás, 404). La liga de invitación se guarda como hash y vale hasta que expira.
 Aquí NO se muestran datos de entrenamiento: G3 agrega las tarjetas de avance, que respetan `MiembroGrupo.pausado`.
 """
+import threading
 from datetime import timedelta
 
 import sqlalchemy as sa
@@ -16,6 +17,7 @@ from .deps import actual, formulario, get_db, render, settings as get_settings
 from .modelos import Grupo, InvitacionGrupo, MiembroGrupo, Comentario, ReaccionActividad, Usuario, ahora
 
 MAX_MIEMBROS = 12
+_TURNO_CUPO = threading.Lock()
 MAX_GRUPOS = 5          # por persona (los que crea o a los que se une)
 DIAS_LIGA = 7
 
@@ -189,12 +191,15 @@ def unirse_post(token: str, request: Request, form=Depends(formulario), usuario=
         return render(request, "grupo_unirse.html", status=403, atleta=usuario, pref="", estado=estado, grupo=grupo, token=token)
     if not (usuario.nombre and usuario.apellido):
         return RedirectResponse("/perfil", 303)
-    if len(miembros_de(db, grupo.id)) >= MAX_MIEMBROS:
-        return rechazo("lleno")
-    if len(grupos_de(db, usuario.id)) >= MAX_GRUPOS:
-        return rechazo("muchos")
-    db.add(MiembroGrupo(grupo_id=grupo.id, usuario_id=usuario.id))
-    db.commit()
+    db.commit()   # nada retenido mientras se espera el turno
+    with _TURNO_CUPO:   # dos entradas a la vez a un grupo casi lleno: cuenta y alta de una en una
+        db.expire_all()
+        if len(miembros_de(db, grupo.id)) >= MAX_MIEMBROS:
+            return rechazo("lleno")
+        if len(grupos_de(db, usuario.id)) >= MAX_GRUPOS:
+            return rechazo("muchos")
+        db.add(MiembroGrupo(grupo_id=grupo.id, usuario_id=usuario.id))
+        db.commit()
     return RedirectResponse(f"/grupos/{grupo.id}", 303)
 
 

@@ -1,6 +1,8 @@
 """Historial de cambios. TODA escritura a `ajustes`, `planes` o `inbody` pasa por `aplicar_cambio`: guarda quién, por qué
 vía y el antes/después, y permite deshacer (el `antes` se aplica como un cambio nuevo)."""
 import copy
+import threading
+from contextlib import contextmanager
 from datetime import date
 from zoneinfo import ZoneInfo
 
@@ -67,6 +69,19 @@ def _escribir(db: Session, atleta_id: int, campo: str, valor) -> None:
             db.add(InBody(usuario_id=atleta_id, fecha=med["fecha"], valores=med))
 
 
+_TURNO = threading.RLock()   # las rutas corren en hilos: coach y atleta guardando a la vez no se pisan el `antes`
+
+
+@contextmanager
+def _turno(db: Session):
+    """Leer el estado, escribir y registrar, de uno en uno (un proceso: Cloud Run con 1 instancia). Antes de esperar se hace
+    commit (nada retenido: sin abrazos con candados de la base) y, ya con el turno, se olvida lo leído para ver lo último."""
+    db.commit()
+    with _TURNO:
+        db.expire_all()
+        yield
+
+
 def aplicar_cambio(db: Session, atleta: Usuario, autor: Usuario | None, via: str, descripcion: str, nuevo: dict,
                    nota: str | None = None) -> Cambio:
     """Escribe `nuevo` ({"ajustes"?, "plan"?, "inbody"?}) y registra el cambio. `autor` None solo con via "sistema".
@@ -80,15 +95,16 @@ def aplicar_cambio(db: Session, atleta: Usuario, autor: Usuario | None, via: str
     claves = [c for c in CAMPOS if c in nuevo]
     if not claves:
         raise ValueError("el cambio no trae nada que guardar")
-    antes = instantanea(db, atleta.id, claves)
     despues = {c: copy.deepcopy(nuevo[c]) for c in claves}
-    for c in claves:
-        _escribir(db, atleta.id, c, despues[c])
-    propio = autor is not None and autor.id == atleta.id and via == "web"
-    cambio = Cambio(atleta_id=atleta.id, autor_id=autor.id if autor else None, via=via, descripcion=descripcion,
-                    antes=antes, despues=despues, nota=(nota or "").strip() or None, visto=propio or via == "sistema")
-    db.add(cambio)
-    db.commit()
+    with _turno(db):
+        antes = instantanea(db, atleta.id, claves)
+        for c in claves:
+            _escribir(db, atleta.id, c, despues[c])
+        propio = autor is not None and autor.id == atleta.id and via == "web"
+        cambio = Cambio(atleta_id=atleta.id, autor_id=autor.id if autor else None, via=via, descripcion=descripcion,
+                        antes=antes, despues=despues, nota=(nota or "").strip() or None, visto=propio or via == "sistema")
+        db.add(cambio)
+        db.commit()
     avisos.anotar_cambio(db, cambio)   # solo anota (sin red): el aviso sale al cerrar la sesión (`avisos.enviar_pendientes`)
     return cambio
 
@@ -123,24 +139,25 @@ def deshacer(db: Session, actor: Usuario, cambio_id: int, via: str | None = None
     """Aplica el `antes` de un cambio como un cambio nuevo y marca el original. Truena con SinPermiso (el actor no puede
     editar a ese atleta o el cambio no existe: se trata igual para no confirmar nada) o NoSeDeshace. `hoy` (fecha local de
     la persona) activa la regla de que repetir / retomar solo se deshace la misma semana."""
-    c = db.get(Cambio, cambio_id)
-    if c is None or not puede_editar(db, actor, c.atleta_id):
-        raise SinPermiso()
-    if c.deshecho_por is not None:
-        raise NoSeDeshace("err.ya_deshecho")
-    if _visto_de_ia(c):
-        raise NoSeDeshace("err.visto")
-    if not c.antes or any(v is None for v in c.antes.values()):
-        raise NoSeDeshace("err.creado")
-    if _salto_fijo(c, _actuales(db, c.atleta_id), hoy):
-        raise NoSeDeshace("err.salto_fijo")
-    if not orden_ok(c, instantanea(db, c.atleta_id, areas(c))):
-        raise NoSeDeshace("err.orden_deshacer")
-    atleta = db.get(Usuario, c.atleta_id)
-    nuevo = aplicar_cambio(db, atleta, actor, via or via_de(actor, atleta), f"Deshacer: {c.descripcion}", c.antes, nota=nota)
-    c.deshecho_por, c.visto = nuevo.id, True
-    db.commit()
-    return nuevo
+    with _turno(db):   # dos «deshacer» a la vez: solo uno pasa (el otro ve deshecho_por)
+        c = db.get(Cambio, cambio_id)
+        if c is None or not puede_editar(db, actor, c.atleta_id):
+            raise SinPermiso()
+        if c.deshecho_por is not None:
+            raise NoSeDeshace("err.ya_deshecho")
+        if _visto_de_ia(c):
+            raise NoSeDeshace("err.visto")
+        if not c.antes or any(v is None for v in c.antes.values()):
+            raise NoSeDeshace("err.creado")
+        if _salto_fijo(c, _actuales(db, c.atleta_id), hoy):
+            raise NoSeDeshace("err.salto_fijo")
+        if not orden_ok(c, instantanea(db, c.atleta_id, areas(c))):
+            raise NoSeDeshace("err.orden_deshacer")
+        atleta = db.get(Usuario, c.atleta_id)
+        nuevo = aplicar_cambio(db, atleta, actor, via or via_de(actor, atleta), f"Deshacer: {c.descripcion}", c.antes, nota=nota)
+        c.deshecho_por, c.visto = nuevo.id, True
+        db.commit()
+        return nuevo
 
 
 def _visto_de_ia(c: Cambio) -> bool:
