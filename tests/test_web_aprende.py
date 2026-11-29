@@ -237,3 +237,37 @@ def test_las_tres_lecturas_nuevas_estan_en_su_tema():
     assert (donde["zonas"], donde["tendones"], donde["primera-vez"]) == ("zonas", "plan", "empieza")
     assert aprende.slugs()[0] == "primera-vez"
     assert aprende.articulo("tendones")["interactivo"] == "tendones" and aprende.articulo("primera-vez")["interactivo"] is None
+
+
+def _calculadas(monkeypatch):
+    monkeypatch.setattr(aprende.calculo, "calcular_base", lambda db, u, *a, **k: {
+        "zonas": [{"zona": f"Z{i}", "piso": 90 + i, "techo": 100 + i} for i in range(1, 6)], "ui": {"zonas_origen": "calculadas"}})
+
+
+@pytest.mark.parametrize("perfil,esperado", [({"fc_max": 190}, False), ({}, False), ({"fc_max": 185}, True), ({"edad": 40, "fc_max": 190}, True)])
+def test_mis_zonas_calculadas_solo_con_fc_maxima_real(web_ctx, monkeypatch, perfil, esperado):
+    from web.modelos import Ajustes
+    sesion(web_ctx)
+    uid = uid_de(web_ctx, "a@x.com")
+    _calculadas(monkeypatch)
+    with web_ctx.sesiones() as db:
+        fila = db.get(Ajustes, uid)
+        if fila is None:
+            db.add(Ajustes(usuario_id=uid, config={"perfil": perfil}))
+        else:
+            fila.config = {"perfil": perfil}
+        db.commit()
+        assert (aprende.mis_zonas(db, db.get(Usuario, uid)) is not None) is esperado
+
+
+def test_mis_zonas_sin_ajustes_no_inventa_zonas(web_ctx, monkeypatch):
+    sesion(web_ctx, "z@x.com")
+    uid = uid_de(web_ctx, "z@x.com")
+    _calculadas(monkeypatch)
+    with web_ctx.sesiones() as db:
+        from web.modelos import Ajustes
+        fila = db.get(Ajustes, uid)
+        if fila:
+            db.delete(fila)
+            db.commit()
+        assert aprende.mis_zonas(db, db.get(Usuario, uid)) is None

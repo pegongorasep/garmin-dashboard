@@ -11,8 +11,8 @@ puntos:
 secciones:
   - titulo: "Por qué pasa"
     parrafos:
-      - "Cuando empiezas a correr, lo primero que cambia es lo que más sangre recibe: el corazón y los pulmones. Por eso a las pocas semanas ya te falta menos el aire."
-      - "Los tendones y los huesos reciben poca sangre y se adaptan despacio, durante meses. Mientras tanto, tú ya te sientes capaz de más. Ese desfase es donde se lastima la gente que empieza."
+      - "Cuando empiezas a correr, el corazón y los músculos responden en pocas semanas. Por eso a las pocas semanas ya te falta menos el aire."
+      - "El tendón y el hueso se renuevan más despacio, durante meses. Mientras tanto, tú ya te sientes capaz de más. Ese desfase es donde se lastima la gente que empieza."
   - titulo: "Lo que sí sabemos"
     parrafos:
       - "Los novatos se lesionan más que quienes ya corren: más del doble por hora de carrera. Subir demasiado de golpe también pesa. Subir más de 30 % en dos semanas se ha asociado con más lesiones."
@@ -28,7 +28,7 @@ secciones:
   - titulo: "Qué hacer con la prisa"
     parrafos:
       - "Cuando te sientas muy bien, aguanta. Es la señal de que tu corazón va adelantado, no de que tus tendones lo alcanzaron. Repite una semana si hace falta. Tu plan no tiene prisa."
-en_tu_plan: "Tu plan sube por tiempo, de poco en poco, y ninguna sesión pasa de 110 % de la más larga de las últimas cuatro semanas. Si empiezas de cero, arranca con trote y caminata. El plan no cambia solo: si algo duele, repite la semana en tu Plan."
+en_tu_plan: "Tu plan sube por tiempo, de poco en poco, y ninguna sesión pasa de 110 % de la más larga de las últimas cuatro semanas. Si empiezas de cero, arranca con trote y caminata. El plan no cambia solo: si algo duele, para y descansa; cuando ya no duela, retoma con «Repetir esta semana» en tu Plan."
 mito:
   dice: "si ya no te falta el aire, ya puedes correr más."
   es: "el aire lo arreglas en semanas, pero tus tendones tardan meses. Aguanta aunque te sientas fuerte."

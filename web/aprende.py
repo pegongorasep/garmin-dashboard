@@ -13,6 +13,8 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from . import ROOT, calculo
+from . import ajustes_web as aw
+from .zonas_web import FC_MAX_INVENTADA
 from .deps import actual, formulario, get_db, render
 from .modelos import Lectura, ahora
 
@@ -138,6 +140,12 @@ def siguiente_de(slug: str, leidas: dict[str, Lectura]) -> dict | None:
     return next((a for a in despues if a["slug"] not in leidas and a["slug"] != slug), None)
 
 
+def _fc_max_real(db: Session, usuario) -> bool:
+    """¿Hay una FC máxima de la persona (edad o FC máxima propia distinta de la de fábrica)? Garmin ya cubre `origen == "garmin"`."""
+    perfil = (aw.crudo_de(db, usuario) or {}).get("perfil") or {}
+    return bool(perfil.get("edad")) or perfil.get("fc_max") not in (None, FC_MAX_INVENTADA)
+
+
 def mis_zonas(db: Session, usuario) -> dict | None:
     """Las zonas de ESTA persona tal como las usa su plan: {zonas: [{zona, piso, techo}], origen} o None si aún no hay (sin ajustes
     ni datos). Sale del mismo cálculo que Hoy (`calcular_base`, con caché), nunca de otra cuenta."""
@@ -149,6 +157,8 @@ def mis_zonas(db: Session, usuario) -> dict | None:
     origen = (base.get("ui") or {}).get("zonas_origen")
     if not zonas or origen not in ("garmin", "edad", "reserva", "manual", "calculadas"):
         return None
+    if origen == "calculadas" and not _fc_max_real(db, usuario):
+        return None   # la FC máxima de fábrica (190) no es de ella: esas zonas no serían suyas
     return {"zonas": [{"zona": z["zona"], "piso": z["piso"], "techo": z["techo"]} for z in zonas], "origen": origen}
 
 
