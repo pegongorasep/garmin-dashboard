@@ -80,3 +80,30 @@ def test_previos_acumula_y_vuelve_a_cero_al_llegar():
     assert v.previos([30, 40], 70) == 0      # 30 + 40 = ruta: ya llegó
     assert v.previos([70, 20], 70) == 20     # repetirla empieza de cero
     assert v.previos([69.995], 70) == 0      # tolerancia
+
+
+# --- V5a: piezas puras del viaje de grupo --------------------------------------------------------------------------------------
+def test_eventos_netos_quitan_el_descuento_de_lo_primero():
+    acts = [(D(2026, 12, 2), 4.0), (D(2026, 12, 1), 3.0), (D(2026, 11, 30), 9.0)]
+    assert v.eventos_netos(acts, D(2026, 12, 1), 0) == [(D(2026, 12, 1), 3.0), (D(2026, 12, 2), 4.0)]
+    assert v.eventos_netos(acts, D(2026, 12, 1), 5) == [(D(2026, 12, 2), 2.0)]
+    assert v.eventos_netos(acts, D(2026, 12, 1), 99) == []
+    assert sum(k for _, k in v.eventos_netos(acts, D(2026, 12, 1), 2.5)) == v.km_tramo(acts, D(2026, 12, 1), 2.5)
+
+
+def test_llegada_grupo_recorta_la_que_cruza_y_ordena_por_fecha_y_usuario():
+    ev = [(D(2026, 12, 3), 1, 11, 10.0), (D(2026, 12, 2), 3, 13, 12.0), (D(2026, 12, 2), 2, 12, 12.0), (D(2026, 12, 4), 1, 11, 9.0)]
+    r = v.llegada_grupo(5.0, ev, 35.0)
+    assert r["fecha"] == D(2026, 12, 3) and r["aportes"] == {12: 12.0, 13: 12.0, 11: 6.0}   # 5 fijos + 12 + 12 + 6 = 35
+    assert sum(r["aportes"].values()) == 30.0
+    assert v.llegada_grupo(5.0, ev, 100.0) is None
+    assert v.llegada_grupo(40.0, ev, 35.0) == {"fecha": None, "aportes": {}}
+    assert v.llegada_grupo(0.0, [(D(2026, 12, 1), 1, 1, 35.0)], 35.0)["aportes"] == {1: 35.0}
+    assert v.llegada_grupo(0.0, ev, 35.0) == v.llegada_grupo(0.0, list(reversed(ev)), 35.0)   # determinista
+
+
+def test_redondear_reparto_suma_exacto():
+    r = v.redondear_reparto([33.333, 33.333, 33.333], 100.0)
+    assert round(sum(r), 1) == 100.0 and sorted(r) == [33.3, 33.3, 33.4]
+    assert round(sum(v.redondear_reparto([1.04, 1.04, 1.04], 3.1)), 1) == 3.1
+    assert v.redondear_reparto([0.0, 0.0], 0.0) == [0.0, 0.0]

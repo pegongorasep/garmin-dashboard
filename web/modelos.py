@@ -400,6 +400,7 @@ class ViajeTramo(Base):
     descuento_km: Mapped[float] = mapped_column(default=0.0)
     km_fijo: Mapped[float | None] = mapped_column()
     cerrado: Mapped[bool] = mapped_column(default=False)
+    terminado: Mapped[bool] = mapped_column(default=False)   # de grupo: la vuelta a esa ruta ya se completó (ya no suma al avance)
     creado: Mapped[datetime] = mapped_column(default=ahora)
 
 

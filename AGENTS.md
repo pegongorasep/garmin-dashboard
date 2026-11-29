@@ -122,6 +122,7 @@ Coach y MCP
 
 Páginas varias
 - `viaje_estado.py`: Tu viaje personal (lógica): `empezar`, `elegir`, `revisar` (detecta la llegada, idempotente), `km_actual`, `sobrante`, `borrar_viaje`. `viaje_km.py`: km (fecha, km) por SQL de correr y caminar (Garmin + a mano, sin duplicar). Tablas `viajes`, `viaje_tramos`, `sellos`. Rutas HTTP en V2. Lógica. Hoy (V4): `viaje_estado.para_hoy` arma `ui.viaje` (invitar|en_camino|llego; 1 consulta sin viaje, 4 con él; nunca tumba el data.json) y `calculo.calcular(..., viaje=True)` lo agrega fuera de la caché solo en el `/data.json` de la propia persona (`sitio.data_de`); `POST /api/viaje/ocultar` guarda «Ahora no» en `avisos_ocultos` (`viaje_hoy`). JS: `tarjetaViajeInvita` (entre las invitaciones, nunca junto a otra) y `lineaViaje` en `app.js`.
+- `viaje_grupo.py`: Tu viaje de grupo (V5a), `GET /api/grupos/<id>/viaje` (miembros) y `POST .../viaje/elegir` (solo rol admin; inicia, cambia o empieza la siguiente, nunca sola). Un tramo por persona (`ViajeTramo.terminado` = vuelta ya completada, no suma); llegada al abrir bajo `with_for_update` (`_revisar`, idempotente; la actividad que cruza se recorta; sello `g<id>` a quien aportó ≥ 1 km, también a quien salió). Respuesta: `personas` (alfabético, color estable, sin ranking) y `otros` en gris. Ganchos que llaman `grupos.py` y `cuenta.py` (`entra`, `cierra`, `borrar`; sin viaje no hacen nada). Rutas y lógica.
 - `aprende.py`: «Aprende»: lecturas `aprende/es/<slug>.yaml` (solo `titulo`/`resumen` obligatorios; `puntos`, `en_tu_plan`, `mito`, `dibujo` de `aprende/dibujos/`, `interactivo`, `importante`, `publicado`, `actualizado`, `reemplaza`) ordenadas en temas por `aprende/temas.yaml`; «Ya lo leí» (`POST /aprende/<slug>/leida`, tabla `lecturas`, privada). Un `interactivo` (lista `INTERACTIVOS`) incluye `plantillas/_aprende_<nombre>.html` y carga `estaticos/aprende_<nombre>.js`; sin JS se lee como lista (`zonas` muestra las zonas de quien mira, `mis_zonas`). Rutas.
 - `plantillas/`: Jinja2 (una por página; las `_x.html` son parciales; `base.html`, `componentes.html`, `_nav.html` compartidas). `_nav.html` pone «← Inicio» y, si la plantilla hace `{% set seccion = "…" %}` antes del include, la barra de secciones de Ajustes. El ☰ del sitio sale de `calculo.menu_de` (y `menu_admin`, solo admin).
 - `estaticos/`: `dialogos.js`, `instalar.js`, `paginas.css` de las páginas con Jinja (se sirven en `/estaticos`).
@@ -179,7 +180,7 @@ Páginas varias
 
 **Migración Alembic**
 1. Edita la tabla en `web/modelos.py` (fechas en UTC naive; JSON con `sa.JSON`).
-2. Crea `web/alembic/versions/00NN_nombre.py` con la siguiente numeración (hoy la última es `0028`); `revision = "00NN"`, `down_revision = "00NN-1"`, con `upgrade()` y `downgrade()`.
+2. Crea `web/alembic/versions/00NN_nombre.py` con la siguiente numeración (hoy la última es `0029`); `revision = "00NN"`, `down_revision = "00NN-1"`, con `upgrade()` y `downgrade()`.
 3. Aplícala en local: `.venv/bin/alembic -c web/alembic.ini upgrade head`. En producción corre sola al arrancar (el `CMD` del Dockerfile; máximo 1 instancia).
 4. Columnas nuevas con `nullable=True` o valor por defecto. Si la tabla guarda algo de una persona, revisa `web/cuenta.py` (descarga y borrado de cuenta).
 

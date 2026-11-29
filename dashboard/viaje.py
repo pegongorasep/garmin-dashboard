@@ -56,7 +56,7 @@ def reparto(tramos: list, ruta_km: float) -> list:
     filas = []
     for p in por.values():
         gris = not p["abierto"] or p["usuario_id"] is None
-        filas.append({"usuario_id": p["usuario_id"], "nombre": None if gris else p["nombre"], "km": round(p["km"], 1),
+        filas.append({"usuario_id": p["usuario_id"], "nombre": None if gris else p["nombre"], "km": round(p["km"], 1), "bruto": p["km"],
                       "pct": round(min(100.0, p["km"] / ruta_km * 100), 1) if ruta_km else 0.0, "gris": gris})
     filas.sort(key=lambda f: (f["gris"], (f["nombre"] or "").casefold(), f["usuario_id"] or 0))
     return filas
@@ -75,3 +75,52 @@ def recomendada(rutas: list, km_semana: float, semanas: int = 6) -> str:
     if km_semana <= 0:
         return min(rutas, key=lambda r: r["km"])["id"]
     return min(rutas, key=lambda r: (abs(r["km"] / km_semana - semanas), r["km"]))["id"]
+
+
+def eventos_netos(actividades: list, desde: date, descuento_km: float = 0.0) -> list:
+    """Las actividades de un tramo (fecha >= `desde`, en orden) sin los primeros `descuento_km`: lo que de verdad suma el tramo.
+    La que cae a medias se recorta. Su suma es `km_tramo` sin cerrar."""
+    resto = descuento_km or 0.0
+    salida = []
+    for f, km in sorted((a for a in actividades if a[0] >= desde), key=lambda a: a[0]):
+        quitar = min(km, resto)
+        resto -= quitar
+        if km - quitar > 1e-9:
+            salida.append((f, km - quitar))
+    return salida
+
+
+def llegada_grupo(fijos_km: float, eventos: list, ruta_km: float) -> dict | None:
+    """Llegada de un viaje de grupo. `fijos_km` = lo ya fijado en la ruta; `eventos` = [(fecha, orden, tramo, km)] de todos los tramos
+    abiertos (km netos). Se recorren por fecha (y, el mismo día, por `orden`: el usuario) y cuenta la que cruza la meta, recortada para
+    que la suma sea exactamente la ruta; las posteriores no cuentan. Los km de un día anterior al cruce van antes por ser de fecha menor.
+    -> {fecha (None si la meta ya estaba cubierta por lo fijo), aportes {tramo: km}} o None si aún no llega. Determinista."""
+    acumulado = fijos_km
+    aportes: dict = {}
+    if acumulado >= ruta_km - 1e-9:
+        return {"fecha": None, "aportes": aportes}
+    for f, _orden, tramo, km in sorted(eventos, key=lambda e: (e[0], e[1])):
+        if acumulado + km >= ruta_km - 1e-9:
+            aportes[tramo] = aportes.get(tramo, 0.0) + (ruta_km - acumulado)
+            ajuste = round(ruta_km - fijos_km, 3) - sum(round(x, 3) for x in aportes.values())
+            aportes = {t: round(x, 3) for t, x in aportes.items()}
+            aportes[tramo] = round(aportes[tramo] + ajuste, 3)   # que la suma sea exacta pese al redondeo
+            return {"fecha": f, "aportes": aportes}
+        acumulado += km
+        aportes[tramo] = aportes.get(tramo, 0.0) + km
+    return None
+
+
+def redondear_reparto(valores: list, total: float, decimales: int = 1) -> list:
+    """Redondea `valores` (>= 0) a `decimales` de modo que sumen exactamente `total` (redondeado; el método del mayor resto).
+    Si la suma real no llega a `total` no inventa nada: redondea cada uno sin más."""
+    f = 10 ** decimales
+    objetivo = round(total * f)
+    base = [int(x * f + 1e-9) for x in valores]
+    if abs(sum(valores) - total) > 1.0 / f:
+        return [round(x, decimales) for x in valores]
+    faltan = objetivo - sum(base)
+    orden = sorted(range(len(valores)), key=lambda i: (-(valores[i] * f - base[i]), i))
+    for i in orden[:max(0, faltan)]:
+        base[i] += 1
+    return [b / f for b in base]

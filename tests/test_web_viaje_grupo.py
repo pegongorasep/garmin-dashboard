@@ -1,0 +1,456 @@
+"""Tu viaje V5a: viaje de grupo (API, tramos por persona, ganchos, llegada, sellos y privacidad)."""
+import json
+from datetime import date, datetime, timezone
+
+import pytest
+import sqlalchemy as sa
+from alembic import command
+from alembic.config import Config
+
+from web import auth, cuenta, viaje_grupo
+from web.modelos import DatoGarmin, Grupo, MiembroGrupo, Sello, Usuario, Viaje, ViajeTramo
+from ayudas import csrf_de, liga, post_grupos
+
+D = date
+DIA = lambda n: datetime(2026, 11, n, 18, 0, tzinfo=timezone.utc)   # noqa: E731
+CLAVES = {"estado", "puede_elegir", "pais", "paises", "mapa", "ruta", "km", "pct", "faltan", "textos", "rutas", "personas", "otros"}
+CLAVES_PERSONA = {"nombre", "color", "km", "pct", "yo"}
+
+
+class Mundo:
+    """Un grupo (el primero es admin) con personas que tienen sesión; `dia(n)` mueve el reloj al día n de noviembre de 2026."""
+
+    def __init__(self, ctx, nombres=("Ana", "Beto", "Carla"), dia_ini=20):
+        self.ctx, self.ids, self.cl, self.ck = ctx, {}, {}, {}
+        self.dia(dia_ini)
+        with ctx.sesiones() as db:
+            g = Grupo(nombre="Los Fieras")
+            db.add(g)
+            db.flush()
+            self.gid = g.id
+            for i, n in enumerate(nombres):
+                self.nuevo(db, n, admin=i == 0)
+            db.commit()
+
+    def dia(self, n):
+        self.ctx.app.state.reloj = lambda: DIA(n)
+
+    def nuevo(self, db, nombre, admin=False, apellido="P", unir=True):
+        u = Usuario(correo=f"{nombre.lower()}{len(self.ids)}@x.com", nombre=nombre.split("#")[0], apellido=apellido)   # «Ana#2» = otra Ana
+        db.add(u)
+        db.flush()
+        if unir:
+            db.add(MiembroGrupo(grupo_id=self.gid, usuario_id=u.id, rol="admin" if admin else "miembro"))
+        db.flush()
+        self.ids[nombre] = u.id
+        cl = self.ctx.cliente()
+        cl.cookies.set(auth.COOKIE_SESION, auth.crear_sesion(db, u))
+        self.cl[nombre] = cl
+        return u.id
+
+    def corre(self, quien, dia, km, clave=None, tipo="running"):
+        with self.ctx.sesiones() as db:
+            n = db.scalar(sa.select(sa.func.count()).select_from(DatoGarmin))
+            db.add(DatoGarmin(usuario_id=self.ids[quien], tipo="actividad", clave=clave or f"a{n}",
+                              contenido={"startTimeLocal": f"2026-11-{dia:02d}T07:00:00", "activityType": {"typeKey": tipo}, "distance": km * 1000}))
+            db.commit()
+
+    def ver(self, quien="Ana", gid=None):
+        return self.cl[quien].get(f"/api/grupos/{gid or self.gid}/viaje")
+
+    def elegir(self, ruta, quien="Ana", gid=None, pais="yucatan"):
+        cl = self.cl[quien]
+        csrf = csrf_de(cl.get("/grupos/nuevo").text)
+        return cl.post(f"/api/grupos/{gid or self.gid}/viaje/elegir", data={"csrf": csrf, "pais": pais, "ruta": ruta})
+
+    def post(self, quien, url, **campos):
+        return post_grupos(self.cl[quien], url, **campos)
+
+    def sellos(self):
+        with self.ctx.sesiones() as db:
+            return sorted((s.usuario_id, s.ruta, s.clave, s.grupo_nombre, s.fecha) for s in db.scalars(sa.select(Sello)))
+
+
+@pytest.fixture
+def m(web_ctx):
+    return Mundo(web_ctx)
+
+
+def por_nombre(r):
+    return {p["nombre"]: p for p in r["personas"]}
+
+
+# --- migración y puras --------------------------------------------------------------------------------------------------------
+
+def test_migracion_0029_sube_y_baja(tmp_path):
+    from web import aprende
+    raiz = aprende.ROOT
+    eng = sa.create_engine(f"sqlite:///{tmp_path / 'm.db'}")
+    cfg = Config(str(raiz / "web" / "alembic.ini"))
+    cfg.set_main_option("script_location", str(raiz / "web" / "alembic"))
+    with eng.begin() as con:
+        cfg.attributes["connection"] = con
+        command.upgrade(cfg, "0028")
+        assert "terminado" not in {c["name"] for c in sa.inspect(con).get_columns("viaje_tramos")}
+        command.upgrade(cfg, "0029")
+        cols = {c["name"]: c for c in sa.inspect(con).get_columns("viaje_tramos")}
+        assert "terminado" in cols and not cols["terminado"]["nullable"]
+        command.downgrade(cfg, "0028")
+        assert "terminado" not in {c["name"] for c in sa.inspect(con).get_columns("viaje_tramos")}
+        command.upgrade(cfg, "0029")
+
+
+# --- API: permisos y forma ----------------------------------------------------------------------------------------------------
+
+def test_permisos_y_validaciones(m, web_ctx):
+    assert web_ctx.cliente().get(f"/api/grupos/{m.gid}/viaje").status_code == 401
+    with web_ctx.sesiones() as db:
+        m.nuevo(db, "Fuera", unir=False)
+        db.commit()
+    assert m.ver("Fuera").status_code == 404
+    assert m.elegir("progreso", "Fuera").status_code == 404
+    assert m.ver("Beto").status_code == 200
+    assert m.elegir("progreso", "Beto").status_code == 403   # miembro sin rol admin
+    assert m.elegir("nada").status_code == 400
+    assert m.elegir("progreso", pais="atlantida").status_code == 400
+    assert m.cl["Ana"].post(f"/api/grupos/{m.gid}/viaje/elegir", data={"csrf": "malo", "pais": "yucatan", "ruta": "progreso"}).status_code == 403
+    with web_ctx.sesiones() as db:
+        assert db.scalar(sa.select(sa.func.count()).select_from(Viaje)) == 0   # nada empieza solo
+
+
+def test_sin_empezar_lista_blanca_y_puede_elegir(m):
+    a, b = m.ver("Ana").json(), m.ver("Beto").json()
+    assert set(a) == CLAVES and a["estado"] == "sin_empezar" and a["puede_elegir"] is True and b["puede_elegir"] is False
+    assert a["personas"] == [] and a["otros"] == {"km": 0.0, "pct": 0.0} and a["ruta"] is None
+    ids = [r["id"] for r in a["rutas"]]
+    assert ids[:3] == ["cancun", "bacalar", "vuelta"] and "progreso" in ids and len(ids) == len(set(ids))   # de grupo y personales, sin repetir
+    assert a["textos"]["ritmo"] != b["textos"]["ritmo"]
+    assert set(a["rutas"][0]) == {"id", "nombre", "km", "dato", "dibujo", "paradas", "avance_km", "pct", "hecha", "recomendada", "en_curso", "detalle"}
+
+
+def test_iniciar_reparto_alfabetico_sin_ranking_y_privacidad(m):
+    r = m.elegir("progreso").json()   # 35 km, desde el 20
+    assert r["estado"] == "en_camino" and r["ruta"]["id"] == "progreso" and [p["nombre"] for p in r["personas"]] == ["Ana P", "Beto P", "Carla P"]
+    m.corre("Carla", 21, 3.0)
+    m.corre("Ana", 21, 10.0)
+    m.corre("Beto", 22, 4.5)
+    m.corre("Ana", 19, 99.0)   # antes de empezar: no cuenta
+    r = m.ver("Beto").json()
+    assert set(r) == CLAVES
+    assert [(p["nombre"], p["km"], p["yo"]) for p in r["personas"]] == [("Ana P", 10.0, False), ("Beto P", 4.5, True), ("Carla P", 3.0, False)]
+    assert all(set(p) == CLAVES_PERSONA for p in r["personas"]) and sorted(p["color"] for p in r["personas"]) == [1, 2, 3]
+    assert r["km"] == 17.5 and r["otros"] == {"km": 0.0, "pct": 0.0}
+    assert sum(p["pct"] for p in r["personas"]) + r["otros"]["pct"] == pytest.approx(r["pct"])
+    assert sum(p["km"] for p in r["personas"]) == pytest.approx(r["km"])
+    texto = json.dumps(r)
+    assert "2026-" not in texto and "@" not in texto   # nunca fechas, correos ni ids
+    en_curso = [x for x in r["rutas"] if x["en_curso"]]
+    assert [x["id"] for x in en_curso] == ["progreso"] and en_curso[0]["avance_km"] == 17.5
+
+
+def test_nombres_repetidos_y_mismo_nombre_en_tarjetas(web_ctx):
+    m = Mundo(web_ctx, ("Ana", "Ana#2"))
+    m.elegir("progreso")
+    assert [p["nombre"] for p in m.ver().json()["personas"]] == ["Ana P", "Ana P (2)"]
+
+
+def test_pct_suman_el_total_con_redondeos_feos(web_ctx):
+    m = Mundo(web_ctx, ("Ana", "Beto", "Carla", "Dani", "Eli", "Fer", "Gus", "Hugo"))
+    m.elegir("izamal")   # 70 km
+    for i, n in enumerate(m.ids):
+        m.corre(n, 21, 3.33 + i * 0.07)
+    r = m.ver().json()
+    assert sum(p["pct"] for p in r["personas"]) + r["otros"]["pct"] == pytest.approx(r["pct"], abs=1e-9)
+    assert sum(p["km"] for p in r["personas"]) + r["otros"]["km"] == pytest.approx(r["km"], abs=1e-9)
+
+
+# --- llegada y sellos -----------------------------------------------------------------------------------------------------------
+
+def llegar(m):
+    m.elegir("progreso")   # 35 km desde el 20
+    m.corre("Ana", 21, 10.0)
+    m.corre("Beto", 22, 20.0)
+    m.corre("Carla", 23, 8.0)   # cruza: solo 5 cuentan
+    m.corre("Ana", 24, 10.0)    # después de la meta: no cuenta
+
+
+def test_llegada_con_tres_recorta_la_que_cruza_y_da_sellos(m):
+    with m.ctx.sesiones() as db:
+        m.nuevo(db, "Dora")   # no aportó nada
+        db.commit()
+    llegar(m)
+    r = m.ver().json()
+    assert r["estado"] == "llego" and r["km"] == 35 and r["pct"] == 100 and r["textos"]["llego_t"] == "¡Llegaron a Progreso!"
+    assert {p["nombre"]: p["km"] for p in r["personas"]} == {"Ana P": 10.0, "Beto P": 20.0, "Carla P": 5.0, "Dora P": 0.0}
+    assert sum(p["km"] for p in r["personas"]) == 35
+    ids = m.ids
+    assert m.sellos() == sorted([(ids[n], "progreso", f"g{m.gid}", "Los Fieras", D(2026, 11, 23)) for n in ("Ana", "Beto", "Carla")])   # fecha = la que cruzó
+    with m.ctx.sesiones() as db:
+        fijos = sorted(t.km_fijo for t in db.scalars(sa.select(ViajeTramo)))
+        assert fijos == [0.0, 5.0, 10.0, 20.0] and all(t.cerrado and t.terminado for t in db.scalars(sa.select(ViajeTramo)))
+        assert db.scalar(sa.select(Viaje.ruta)) is None
+    assert m.ver().json() == r and len(m.sellos()) == 3   # abrir otra vez no cambia nada
+
+
+def test_km_de_un_dia_antes_del_cruce_van_primero_y_mismo_dia_por_usuario(m):
+    m.elegir("progreso")
+    m.corre("Carla", 22, 30.0)
+    m.corre("Beto", 21, 4.0)   # un día antes aunque Carla tenga más
+    m.corre("Ana", 22, 30.0)   # mismo día que Carla: orden por usuario (Ana antes que Carla)
+    r = m.ver().json()
+    assert {p["nombre"]: p["km"] for p in r["personas"]} == {"Ana P": 30.0, "Beto P": 4.0, "Carla P": 1.0}
+
+
+def test_dos_aperturas_a_la_vez_dan_un_solo_sello(m):
+    llegar_antes = m.elegir("progreso")
+    assert llegar_antes.status_code == 200
+    m.corre("Ana", 21, 40.0)
+    with m.ctx.sesiones() as a, m.ctx.sesiones() as b:
+        va, vb = viaje_grupo.viaje_de(a, m.gid), viaje_grupo.viaje_de(b, m.gid)
+        da, db_ = viaje_grupo._Datos(a, va, m.gid), viaje_grupo._Datos(b, vb, m.gid)   # las dos leyeron antes de que llegara
+        assert viaje_grupo._revisar(a, va, da, None) is not None
+        a.commit()
+        assert viaje_grupo._revisar(b, vb, db_, None) is None   # la segunda ve la fila ya cambiada
+        b.commit()
+    assert len(m.sellos()) == 1
+    with m.ctx.sesiones() as db:
+        assert sorted(t.km_fijo for t in db.scalars(sa.select(ViajeTramo))) == [0.0, 0.0, 35.0]
+
+
+def test_vuelta_repetida_empieza_de_cero_y_no_duplica_el_sello(m):
+    llegar(m)
+    m.ver()
+    antes = m.sellos()
+    m.dia(25)
+    r = m.elegir("progreso").json()   # otra vez la misma ruta, desde hoy
+    assert r["estado"] == "en_camino" and r["km"] == 0 and all(p["km"] == 0 for p in r["personas"])
+    assert [x for x in r["rutas"] if x["id"] == "progreso"][0]["hecha"] is True
+    m.corre("Beto", 26, 36.0)
+    r = m.ver().json()
+    assert r["estado"] == "llego" and {p["nombre"]: p["km"] for p in r["personas"]}["Beto P"] == 35.0
+    assert m.sellos() == antes   # mismo sello, misma fecha, sin duplicados
+
+
+def test_tras_llegar_no_suma_hasta_que_el_admin_elija(m):
+    llegar(m)
+    assert m.ver().json()["estado"] == "llego"
+    m.corre("Ana", 25, 7.0)
+    m.dia(25)
+    assert m.elegir("progreso", "Beto").status_code == 403
+    r = m.ver().json()
+    assert r["estado"] == "llego" and r["km"] == 35
+    r = m.elegir("izamal").json()   # empieza la siguiente: lo ya hecho hoy (el 25) no cuenta
+    assert r["estado"] == "en_camino" and r["km"] == 0
+    m.corre("Ana", 26, 2.0)
+    assert m.ver().json()["km"] == 2.0
+
+
+def test_cambiar_y_volver_conserva_el_avance(m):
+    m.elegir("progreso")
+    m.corre("Ana", 21, 10.0)
+    m.corre("Beto", 21, 5.0)
+    r = m.elegir("izamal").json()
+    assert r["km"] == 0 and r["ruta"]["id"] == "izamal"
+    m.corre("Ana", 22, 4.0)
+    r = m.ver().json()
+    assert r["km"] == 4.0
+    por = {x["id"]: x for x in r["rutas"]}
+    assert por["progreso"]["avance_km"] == 15.0 and por["izamal"]["avance_km"] == 4.0
+    r = m.elegir("progreso").json()
+    assert r["km"] == 15.0 and {p["nombre"]: p["km"] for p in r["personas"]}["Ana P"] == 10.0
+    m.corre("Ana", 23, 3.0)
+    assert m.ver().json()["km"] == 18.0
+
+
+# --- ganchos --------------------------------------------------------------------------------------------------------------------
+
+def test_salir_fija_los_km_en_gris_y_sin_nombre_pero_conserva_el_sello(m):
+    m.elegir("progreso")
+    m.corre("Beto", 21, 12.0)
+    m.corre("Ana", 21, 5.0)
+    assert m.post("Beto", f"/grupos/{m.gid}/salir").status_code == 303
+    r = m.ver().json()
+    assert [p["nombre"] for p in r["personas"]] == ["Ana P", "Carla P"] and r["otros"]["km"] == 12.0 and r["km"] == 17.0
+    assert "Beto" not in json.dumps(r)
+    m.corre("Beto", 22, 50.0)   # fuera: ya no suma
+    m.corre("Carla", 22, 25.0)  # 17 + 25 = 42: llegan
+    r = m.ver().json()
+    assert r["estado"] == "llego" and r["otros"]["km"] == 12.0
+    assert (m.ids["Beto"], "progreso", f"g{m.gid}", "Los Fieras", D(2026, 11, 22)) in m.sellos()   # quien ya salió también lo tiene
+
+
+def test_pausar_y_volver_recupera_nombre_y_color_y_suma_desde_ese_dia(m):
+    m.elegir("progreso")
+    m.corre("Carla", 21, 6.0)
+    color = por_nombre(m.ver().json())["Carla P"]["color"]
+    m.dia(22)
+    assert m.post("Carla", f"/grupos/{m.gid}/pausar", pausado="1").status_code == 303
+    r = m.ver("Ana").json()
+    assert "Carla P" not in por_nombre(r) and r["otros"]["km"] == 6.0
+    assert "Carla" not in json.dumps(m.ver("Carla").json())   # ni ella misma sale con nombre mientras está en pausa
+    m.corre("Carla", 22, 9.0)   # en pausa: no suma
+    m.dia(23)
+    m.corre("Carla", 23, 2.0)   # el mismo día en que vuelve: ya hecho, no cuenta
+    m.post("Carla", f"/grupos/{m.gid}/pausar", pausado="0")
+    m.corre("Carla", 24, 4.0)
+    r = m.ver("Ana").json()
+    assert por_nombre(r)["Carla P"]["color"] == color and por_nombre(r)["Carla P"]["km"] == 10.0   # 6 de antes + 4 de después
+    assert r["otros"]["km"] == 0.0
+
+
+def test_entrar_al_grupo_cuenta_desde_hoy_menos_lo_ya_hecho_hoy(m):
+    m.elegir("progreso")
+    m.dia(22)
+    with m.ctx.sesiones() as db:
+        m.nuevo(db, "Eli", unir=False)
+        db.commit()
+    m.corre("Eli", 22, 6.0)   # antes de entrar, hoy
+    m.corre("Eli", 21, 50.0)
+    tok = liga(m.cl["Ana"], m.gid)
+    assert post_grupos(m.cl["Eli"], f"/grupos/unirse/{tok}").status_code == 303
+    assert por_nombre(m.ver("Ana").json())["Eli P"]["km"] == 0.0
+    m.corre("Eli", 23, 4.0)
+    assert por_nombre(m.ver("Ana").json())["Eli P"]["km"] == 4.0
+
+
+def test_quitar_a_alguien_fija_sus_km_y_el_admin_pasa_si_sale(m):
+    m.elegir("progreso")
+    m.corre("Carla", 21, 8.0)
+    assert m.post("Ana", f"/grupos/{m.gid}/quitar/{m.ids['Carla']}").status_code == 303
+    r = m.ver().json()
+    assert r["otros"]["km"] == 8.0 and [p["nombre"] for p in r["personas"]] == ["Ana P", "Beto P"]
+    m.corre("Carla", 22, 8.0)
+    assert m.ver().json()["otros"]["km"] == 8.0
+    m.post("Ana", f"/grupos/{m.gid}/salir")   # Beto queda de admin y puede elegir
+    assert m.elegir("izamal", "Beto").status_code == 200
+
+
+def test_borrar_cuenta_fija_km_deja_tramos_sin_dueno_y_sin_sello_para_ella(m):
+    m.elegir("progreso")
+    m.corre("Beto", 21, 12.0)
+    with m.ctx.sesiones() as db:
+        cuenta.borrar_cuenta(db, db.get(Usuario, m.ids["Beto"]))
+    r = m.ver().json()
+    assert r["otros"]["km"] == 12.0 and "Beto" not in json.dumps(r)
+    with m.ctx.sesiones() as db:
+        assert db.scalar(sa.select(sa.func.count()).select_from(ViajeTramo).where(ViajeTramo.usuario_id.is_(None), ViajeTramo.km_fijo == 12.0)) == 1
+    m.corre("Ana", 22, 30.0)
+    r = m.ver().json()
+    assert r["estado"] == "llego"
+    assert {s[0] for s in m.sellos()} == {m.ids["Ana"]}   # Carla no aportó 1 km y la cuenta borrada no tiene sello
+
+
+def test_borrar_el_grupo_borra_viaje_y_tramos_pero_nunca_sellos(m):
+    llegar(m)
+    m.ver()
+    for n in ("Beto", "Carla", "Ana"):
+        m.post(n, f"/grupos/{m.gid}/salir")
+    with m.ctx.sesiones() as db:
+        assert db.get(Grupo, m.gid) is None
+        assert db.scalar(sa.select(sa.func.count()).select_from(Viaje)) == 0 and db.scalar(sa.select(sa.func.count()).select_from(ViajeTramo)) == 0
+    assert len(m.sellos()) == 3
+
+
+def test_grupo_sin_viaje_los_ganchos_no_hacen_nada(m):
+    m.post("Carla", f"/grupos/{m.gid}/pausar", pausado="1")
+    m.post("Carla", f"/grupos/{m.gid}/pausar", pausado="0")
+    m.post("Beto", f"/grupos/{m.gid}/salir")
+    with m.ctx.sesiones() as db:
+        assert db.scalar(sa.select(sa.func.count()).select_from(Viaje)) == 0 and db.scalar(sa.select(sa.func.count()).select_from(ViajeTramo)) == 0
+        viaje_grupo.entra(db, m.gid, m.ids["Ana"], D(2026, 11, 20))
+        viaje_grupo.cierra(db, m.gid, m.ids["Ana"])
+        viaje_grupo.borrar(db, m.gid)
+        assert db.scalar(sa.select(sa.func.count()).select_from(ViajeTramo)) == 0
+
+
+def test_un_miembro_en_dos_grupos_cuenta_en_los_dos_y_la_pausa_es_por_grupo(web_ctx):
+    m = Mundo(web_ctx, ("Ana", "Beto"))
+    with web_ctx.sesiones() as db:
+        g2 = Grupo(nombre="Otros")
+        db.add(g2)
+        db.flush()
+        db.add_all([MiembroGrupo(grupo_id=g2.id, usuario_id=m.ids["Ana"], rol="admin"), MiembroGrupo(grupo_id=g2.id, usuario_id=m.ids["Beto"])])
+        db.commit()
+        g2 = g2.id
+    m.elegir("progreso")
+    m.elegir("izamal", gid=g2)
+    m.corre("Beto", 21, 9.0)
+    assert m.ver(gid=g2).json()["km"] == 9.0 and m.ver().json()["km"] == 9.0   # la misma corrida en los dos
+    m.post("Beto", f"/grupos/{g2}/pausar", pausado="1")
+    m.corre("Beto", 22, 3.0)
+    assert m.ver(gid=g2).json()["km"] == 9.0 and m.ver().json()["km"] == 12.0
+    assert m.ver("Beto", gid=g2).json()["otros"]["km"] == 9.0
+
+
+def test_no_se_ve_el_viaje_de_otro_grupo(web_ctx):
+    m = Mundo(web_ctx, ("Ana", "Beto"))
+    with web_ctx.sesiones() as db:
+        g2 = Grupo(nombre="Ajeno")
+        db.add(g2)
+        db.flush()
+        m.gid2 = g2.id
+        u = Usuario(correo="z@x.com", nombre="Zoe", apellido="Q")
+        db.add(u)
+        db.flush()
+        db.add(MiembroGrupo(grupo_id=g2.id, usuario_id=u.id, rol="admin"))
+        m.ids["Zoe"] = u.id
+        m.cl["Zoe"] = web_ctx.cliente()
+        m.cl["Zoe"].cookies.set(auth.COOKIE_SESION, auth.crear_sesion(db, u))
+        db.commit()
+    m.elegir("progreso")
+    assert m.ver("Zoe").status_code == 404 and m.ver("Ana", gid=m.gid2).status_code == 404
+    assert m.elegir("progreso", "Zoe", gid=m.gid).status_code == 404
+    assert m.elegir("izamal", "Ana", gid=m.gid2).status_code == 404
+    assert "Zoe" not in json.dumps(m.ver("Ana").json())
+
+
+# --- consultas ------------------------------------------------------------------------------------------------------------------
+
+def _consultas(ctx, cl, url):
+    n = []
+    f = lambda *a: n.append(1)   # noqa: E731
+    sa.event.listen(ctx.motor, "before_cursor_execute", f)
+    try:
+        r = cl.get(url)
+    finally:
+        sa.event.remove(ctx.motor, "before_cursor_execute", f)
+    assert r.status_code == 200
+    return len(n)
+
+
+def test_las_consultas_no_crecen_con_los_miembros(web_ctx):
+    nombres = ("Ana", "Beto", "Carla", "Dani", "Eli", "Fer", "Gus", "Hugo")
+    m = Mundo(web_ctx, nombres[:2])
+    m.elegir("izamal")
+    for n in nombres[:2]:
+        m.corre(n, 21, 3.0)
+    m.ver()
+    pocas = _consultas(web_ctx, m.cl["Ana"], f"/api/grupos/{m.gid}/viaje")
+    with web_ctx.sesiones() as db:
+        for n in nombres[2:]:
+            m.nuevo(db, n)
+        db.commit()
+    with web_ctx.sesiones() as db:   # los nuevos también entran al viaje (como si se hubieran unido ya)
+        for n in nombres[2:]:
+            viaje_grupo.entra(db, m.gid, m.ids[n], D(2026, 11, 20))
+        db.commit()
+    for n in nombres[2:]:
+        m.corre(n, 21, 2.0)
+    m.ver()
+    muchas = _consultas(web_ctx, m.cl["Ana"], f"/api/grupos/{m.gid}/viaje")
+    assert len(m.ver().json()["personas"]) == 8
+    assert muchas == pocas, (pocas, muchas)
+    print("consultas con 8 miembros:", muchas)
+
+
+def test_quien_llega_con_el_viaje_sin_ruta_sale_en_cero_al_empezar_la_siguiente(m):
+    llegar(m)
+    m.ver()
+    with m.ctx.sesiones() as db:
+        m.nuevo(db, "Nico")   # entra tras llegar: no hay tramo abierto
+        db.commit()
+        assert db.scalar(sa.select(sa.func.count()).select_from(ViajeTramo).where(ViajeTramo.usuario_id == m.ids["Nico"])) == 0
+    assert "Nico P" in por_nombre(m.ver().json())   # sale en cero, con color
+    m.dia(25)
+    r = m.elegir("izamal").json()
+    assert por_nombre(r)["Nico P"]["km"] == 0.0 and len(r["personas"]) == 4

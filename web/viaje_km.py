@@ -18,28 +18,37 @@ def _clase(type_key: str) -> str:
     return "correr" if type_key in CORRER else "caminar"
 
 
+def de_personas(db: Session, ids, desde: date) -> dict[int, list[tuple[date, float]]]:
+    """{usuario_id: [(fecha, km)]} de varias personas con DOS consultas en total (una de Garmin y una de a mano), sin importar cuántas
+    sean. Misma regla que `de_persona`; cada persona sale con su lista (vacía si no tiene)."""
+    ids = list(dict.fromkeys(ids))
+    if not ids:
+        return {}
+    c = DatoGarmin.contenido
+    tipo = c[("activityType", "typeKey")].as_string()
+    inicio = c["startTimeLocal"].as_string()
+    filas = db.execute(select(DatoGarmin.usuario_id, inicio, tipo, c["distance"].as_float()).where(
+        DatoGarmin.usuario_id.in_(ids), DatoGarmin.tipo == "actividad", tipo.in_(CORRER + CAMINAR),
+        inicio >= desde.isoformat())).all()
+    garmin: dict[int, list] = {i: [] for i in ids}
+    for uid, ini, t, dist in filas:
+        if ini and dist and dist > 0:
+            garmin[uid].append((date.fromisoformat(ini[:10]), _clase(t), dist / 1000))
+    manuales = db.execute(select(ActividadManual.usuario_id, ActividadManual.fecha, ActividadManual.tipo, ActividadManual.distancia_m).where(
+        ActividadManual.usuario_id.in_(ids), ActividadManual.fecha >= desde, ActividadManual.tipo.in_(MANUAL),
+        ActividadManual.distancia_m > 0)).all()
+    salida = {i: [(f, km) for f, _, km in garmin[i]] for i in ids}
+    for uid, f, t, dist in manuales:
+        km = dist / 1000
+        clase = "correr" if t == "correr" else "caminar"
+        if any(gf == f and gc == clase and abs(gk - km) <= TOLERANCIA * max(gk, km) for gf, gc, gk in garmin[uid]):
+            continue
+        salida[uid].append((f, km))
+    return {i: sorted(a, key=lambda x: x[0]) for i, a in salida.items()}
+
+
 def de_persona(db: Session, usuario_id: int, desde: date) -> list[tuple[date, float]]:
     """[(fecha, km)] ordenada, de las actividades con fecha >= `desde`. El motor no quita duplicados entre Garmin y a mano; aquí,
     para no contar dos veces una corrida que se anotó a mano y luego llegó de Garmin, una a mano se descarta si hay una de Garmin
     el mismo día, de la misma clase (correr/caminar) y con distancia parecida (±5 %)."""
-    c = DatoGarmin.contenido
-    tipo = c[("activityType", "typeKey")].as_string()
-    inicio = c["startTimeLocal"].as_string()
-    filas = db.execute(select(inicio, tipo, c["distance"].as_float()).where(
-        DatoGarmin.usuario_id == usuario_id, DatoGarmin.tipo == "actividad", tipo.in_(CORRER + CAMINAR),
-        inicio >= desde.isoformat())).all()
-    garmin = []
-    for ini, t, dist in filas:
-        if ini and dist and dist > 0:
-            garmin.append((date.fromisoformat(ini[:10]), _clase(t), dist / 1000))
-    manuales = db.execute(select(ActividadManual.fecha, ActividadManual.tipo, ActividadManual.distancia_m).where(
-        ActividadManual.usuario_id == usuario_id, ActividadManual.fecha >= desde, ActividadManual.tipo.in_(MANUAL),
-        ActividadManual.distancia_m > 0)).all()
-    salida = [(f, km) for f, _, km in garmin]
-    for f, t, dist in manuales:
-        km = dist / 1000
-        clase = "correr" if t == "correr" else "caminar"
-        if any(gf == f and gc == clase and abs(gk - km) <= TOLERANCIA * max(gk, km) for gf, gc, gk in garmin):
-            continue
-        salida.append((f, km))
-    return sorted(salida, key=lambda a: a[0])
+    return de_personas(db, [usuario_id], desde)[usuario_id]

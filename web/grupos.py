@@ -38,14 +38,22 @@ def grupos_de(db: Session, usuario_id: int) -> list[Grupo]:
                            .where(MiembroGrupo.usuario_id == usuario_id).order_by(Grupo.creado, Grupo.id)))
 
 
+def _viaje():
+    from . import viaje_grupo   # import tardío: viaje_grupo usa este módulo
+    return viaje_grupo
+
+
 def _borrar_grupo(db: Session, grupo_id: int) -> None:
+    _viaje().borrar(db, grupo_id)   # el viaje y sus tramos se van; los sellos nunca
     db.execute(sa.delete(InvitacionGrupo).where(InvitacionGrupo.grupo_id == grupo_id))
     db.execute(sa.delete(MiembroGrupo).where(MiembroGrupo.grupo_id == grupo_id))
     db.execute(sa.delete(Grupo).where(Grupo.id == grupo_id))
 
 
 def _salir(db: Session, grupo_id: int, usuario_id: int) -> None:
-    """Quita a la persona; si era la única se borra el grupo; si era la admin, la más antigua pasa a admin."""
+    """Quita a la persona; si era la única se borra el grupo; si era la admin, la más antigua pasa a admin.
+    Antes fija sus km del viaje del grupo (si lo hay): se quedan en gris y sin su nombre."""
+    _viaje().cierra(db, grupo_id, usuario_id)
     db.execute(sa.delete(MiembroGrupo).where(MiembroGrupo.grupo_id == grupo_id, MiembroGrupo.usuario_id == usuario_id))
     db.flush()
     resto = db.scalars(select(MiembroGrupo).where(MiembroGrupo.grupo_id == grupo_id)
@@ -199,6 +207,8 @@ def unirse_post(token: str, request: Request, form=Depends(formulario), usuario=
         if len(grupos_de(db, usuario.id)) >= MAX_GRUPOS:
             return rechazo("muchos")
         db.add(MiembroGrupo(grupo_id=grupo.id, usuario_id=usuario.id))
+        db.flush()
+        _viaje().entra(db, grupo.id, usuario.id, _viaje().hoy_de(request, db, usuario))
         db.commit()
     return RedirectResponse(f"/grupos/{grupo.id}", 303)
 
@@ -233,7 +243,12 @@ def pausar(gid: int, request: Request, form=Depends(formulario), usuario=Depends
     p = propio(request, usuario, db, gid)
     if p is None:
         return Response(status_code=404)
-    p[1].pausado = form.get("pausado") == "1"
+    pausa = form.get("pausado") == "1"
+    if pausa and not p[1].pausado:
+        _viaje().cierra(db, gid, usuario.id)   # sus km quedan fijos (en gris) mientras está en pausa
+    p[1].pausado = pausa
+    if not pausa:
+        _viaje().entra(db, gid, usuario.id, _viaje().hoy_de(request, db, usuario))   # vuelve a sumar desde hoy
     db.commit()
     return RedirectResponse(f"/grupos/{gid}", 303)
 
