@@ -227,7 +227,8 @@ const saludoHoy = pieza("saludo"), avisoKeyRechazada = pieza("key"), avisoRetoma
   cuentaRegresiva = pieza("cuenta"), resumenSemanaPasada = pieza("pasada"), carreraReciente = pieza(1), tarjetaCarreraHoy = pieza("carrera"), pintarSemana = pieza(null),
   invitaciones = () => ({ arriba: null, abajo: "invita" }), CELEBRA_HOY = { pintar: pieza(null) };
 const tarjetaPlanTerminado = (d) => (d.hoy.tarjeta.tipo === "plan_terminado" ? "terminado" : null);
-const filaHoy = (e) => `hoy:${e.id}`, filaPendiente = (e, s, abierta) => `pend:${e.id}:${!!abierta}`, filaHecha = (e) => `hecha:${e.id}`,
+const avisoCerrable = (id, p) => `aviso:${id}:${p.texto}`, accionRepetir = pieza(null);
+const filaHoy = (e) => `hoy:${e.id}`, filaPendiente = (e) => `pend:${e.id}`, filaHecha = (e) => `hecha:${e.id}`,
   filaNoHecha = (e) => `no:${e.id}`, filaExtra = () => "extra";
 DS.tarjeta = (o, ...x) => ({ titulo: o.titulo, accion: o.accion || null, filas: x }); DS.estadoVacio = () => "vacia"; DS.animar = { entrada() {} };
 %s
@@ -247,12 +248,17 @@ def test_orden_de_hoy():
 def test_la_sesion_de_arriba_no_se_repite_y_las_demas_van_cerradas():
     r = _hoy(LISTA % 1)
     assert r["arriba"]["filas"] == ["hoy:b"]
-    assert r["lista"] == {"titulo": "sitio.otras_corridas", "accion": "mas", "filas": ["hecha:a", "pend:c:false"]}
+    assert r["lista"] == {"titulo": "sitio.otras_corridas", "accion": "mas", "filas": ["hecha:a", "pend:c"]}
+
+
+def test_el_aviso_de_hoy_queda_a_la_vista_fuera_de_la_fila_cerrada():
+    t = {"tipo": "sesion", "sesion_id": "b", "arriba_id": "b", "aviso": "ojo"}
+    assert _hoy(LISTA % 1, tarjeta=t)["arriba"]["filas"] == ["hoy:b", "aviso:hoy:ojo"]
 
 
 def test_ya_corriste_o_algo_intenso_arriba_va_la_siguiente():
     r = _hoy(LISTA % 1, tarjeta={"tipo": "hecha_hoy", "sesion_id": None, "arriba_id": "b"})
-    assert r["arriba"]["filas"] == ["pend:b:true"]
+    assert r["arriba"]["filas"] == ["pend:b"]
 
 
 def test_otra_semana_muestra_todas_y_arriba_no_cambia():
@@ -274,4 +280,4 @@ def test_plan_terminado_ocupa_el_lugar_de_la_sesion():
 def test_sin_mas_corridas_no_hay_lista_y_datos_viejos_sin_la_clave():
     r = _hoy(LISTA % 1, sesiones=[{"id": "b", "estado": "pendiente"}], tarjeta={"tipo": "sesion", "sesion_id": "b"})
     assert r["arriba"]["filas"] == ["hoy:b"] and r["lista"] is None
-    assert _hoy(LISTA % 1, tarjeta={"tipo": "hecha_hoy", "sesion_id": None, "proxima_id": "c"})["arriba"]["filas"] == ["pend:c:true"]
+    assert _hoy(LISTA % 1, tarjeta={"tipo": "hecha_hoy", "sesion_id": None, "proxima_id": "c"})["arriba"]["filas"] == ["pend:c"]

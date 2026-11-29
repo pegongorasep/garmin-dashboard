@@ -54,6 +54,10 @@ Un commit y un despliegue por fase. No se toca nada de `stable`.
 - [P] Un solo botón «Cambiar algo» arriba que despliega las opciones de hoy; el plan se ve de inmediato.
 - Se enseñan capturas antes de publicar.
 
+## Después de publicar
+- [P] 2026-11-29: en Hoy y en Plan las sesiones llegan cerradas, también la de «Lo que sigue», y se abren a mano. En Plan la silueta
+  se ve al abrir. [S] El aviso de hoy queda a la vista debajo de la fila.
+
 ## Cierre
 `AGENTS.md` (última migración, `VERSION`), `docs/README.md`, `docs/DUDAS.md`. Probar en teléfono: salir y entrar con notificaciones.
 

@@ -133,22 +133,18 @@ function detallePasos(ses) {
   return DS.desplegable({ titulo: T("sitio.ver_pasos"), liga: true }, h("ul", { class: "pasos-ses" }, pasos.map(pasoLi)));
 }
 
-/** Cuerpo desplegable de una sesión del plan (la silueta ya se ve en la fila): pasos y versión suave. */
+/** Cuerpo de una sesión del plan, lo que se ve al abrirla: silueta, pasos y versión suave. */
 function cuerpoPlan(s) {
-  return [bloqueCalidad(s), s.nota ? h("p", { class: "nota" }, s.nota) : null, detallePasos(s), versionSuave(s)].filter(Boolean);
+  return [bloqueSilueta(s), bloqueCalidad(s), s.nota ? h("p", { class: "nota" }, s.nota) : null, detallePasos(s), versionSuave(s)].filter(Boolean);
 }
 
 function versionSuave(s) {
   return s.easy ? DS.desplegable({ titulo: T("sitio.version_suave", { min: s.easy.minutes }), liga: true }, bloqueSilueta(s.easy), detallePasos(s.easy)) : null;
 }
 
-/** Silueta a color dentro de la fila cerrada (sin globito: tocarla abre la fila), con su leyenda si es compacta. */
-const silFila = (s) => (s && s.silueta && s.silueta.length
-  ? h("span", { class: "sil-fila" }, DS.silueta(s.silueta, { alto: 36, conTip: false, rachas: s.rachas, con_calentamiento: s.con_calentamiento, con_enfriamiento: s.con_enfriamiento }), leyendaRachas(s.rachas)) : null);
-
-/** Fila compacta de una sesión del plan: nombre, minutos, estado y su silueta; al abrirla, pasos y versión suave. */
+/** Fila de una sesión del plan, cerrada: nombre, minutos y estado; al abrirla, silueta, pasos y versión suave. */
 function filaSesion(s, est, extra = {}) {
-  return DS.filaSesion({ nombre: s.name, minutos: s.minutes, estado: estadoSesion(est), silueta: silFila(s), titulo: s.titulo, cuerpo: cuerpoPlan(s), ...extra });
+  return DS.filaSesion({ nombre: s.name, minutos: s.minutes, estado: estadoSesion(est), cuerpo: cuerpoPlan(s), ...extra });
 }
 
 const nombreSesion = (estado, id) => ((estado || []).find((e) => e.id === id) || {}).name;
@@ -530,7 +526,7 @@ function lineaDeriva(c) {
   return c.deriva_ok ? DS.estado("ok", "✓", `${txt} ✓`, T("sitio.deriva.baja")) : DS.estado("nd", "!", T("sitio.deriva.buena", { t: txt }), T("sitio.deriva.alta"));
 }
 
-/** Fila de una corrida hecha o extra: estado + título, y al abrirla (ya viene abierta) datos, techo y detalle de trote/caminata. */
+/** Fila de una corrida hecha o extra: estado + título, y al abrirla datos, techo y detalle de trote/caminata. */
 function filaCorrida(estado, titulo, c, extra = {}) {
   c = c || {};
   const datos = [c.minutos != null ? `${fmt(c.minutos, 0)}'` : null, c.km != null ? T("sitio.km_n", { n: fmt(c.km) }) : null,
@@ -558,7 +554,7 @@ function filaNoHecha(e, s) {
 
 /** Hoy con selector de versión (normal / suave / descanso). Solo pinta: Python manda `opciones` y `recomendada`.
  *  Todas las versiones viven en la misma celda (alto fijo); elegir solo cambia cuál se ve. No se guarda la elección. */
-function filaHoyElegir(e, s, t, abierta) {
+function filaHoyElegir(e, s, t) {
   const rec = t.recomendada, ops = t.opciones;
   const sesDe = (v) => (v === "suave" ? s.easy : s);
   const cuerpoDe = (v) => (v === "descanso" ? [h("p", {}, T("sitio.descanso"))]
@@ -580,30 +576,27 @@ function filaHoyElegir(e, s, t, abierta) {
   const seg = DS.segmento({ etiqueta: T("sitio.hoy.aria"), modo: "botones", activo: rec,
     opciones: ops.map((v) => ({ id: v, texto: v === "descanso" ? T("sitio.hoy.v_descanso") : T(`sitio.hoy.v_${v}`, { min: sesDe(v).minutes }) })),
     onCambio: (v) => { nom.textContent = nombreDe(v); mi.textContent = minDe(v); por.textContent = textoPor(v); mostrar(v); } });
-  const cuerpo = [seg, por, cont];
-  { const av = t.aviso ? avisoCerrable("hoy", { clase: "warn", simbolo: "!", texto: t.aviso, accion: accionRepetir(t) }) : null; if (av) cuerpo.push(av); }
-  return DS.filaSesion({ nombre: h("span", {}, nom, " ", mi), hoy: true, abierta,
-    estado: { clase: "nd", simbolo: "—", texto: T("sitio.ses.pendiente"), etiqueta: T("sitio.ses.pendiente_e") }, cuerpo });
+  return DS.filaSesion({ nombre: h("span", {}, nom, " ", mi), hoy: true,
+    estado: { clase: "nd", simbolo: "—", texto: T("sitio.ses.pendiente"), etiqueta: T("sitio.ses.pendiente_e") }, cuerpo: [seg, por, cont] });
 }
 
-function filaHoy(e, s, t, abierta) {
-  if (s && s.easy && Array.isArray(t.opciones) && t.opciones.length && t.opciones.includes(t.recomendada)) return filaHoyElegir(e, s, t, abierta);
+function filaHoy(e, s, t) {
+  if (s && s.easy && Array.isArray(t.opciones) && t.opciones.length && t.opciones.includes(t.recomendada)) return filaHoyElegir(e, s, t);
   const suave = t.version === "suave";
   const ses = s && suave ? s.easy : s;
   const cuerpo = [];
   if (t.motivo) cuerpo.push(h("p", { class: "nota" }, T("sitio.por", { m: t.motivo })));
   if (t.version === "descanso") cuerpo.push(h("p", {}, T("sitio.descanso")));
   else if (ses) cuerpo.push(...[bloqueSilueta(ses), bloqueCalidad(ses), detallePasos(ses), suave ? null : versionSuave(s)].filter(Boolean));
-  { const av = t.aviso ? avisoCerrable("hoy", { clase: "warn", simbolo: "!", texto: t.aviso, accion: accionRepetir(t) }) : null; if (av) cuerpo.push(av); }
   return DS.filaSesion({ nombre: t.version === "descanso" ? e.name : `${e.name}${suave ? T("sitio.suave_par") : ""}`, minutos: t.version === "descanso" || !ses ? null : ses.minutes,
-    hoy: true, abierta, estado: { clase: "nd", simbolo: "—", texto: T("sitio.ses.pendiente"), etiqueta: T("sitio.ses.pendiente_e") }, cuerpo });
+    hoy: true, estado: { clase: "nd", simbolo: "—", texto: T("sitio.ses.pendiente"), etiqueta: T("sitio.ses.pendiente_e") }, cuerpo });
 }
 
-function filaPendiente(e, s, abierta) {
+function filaPendiente(e, s) {
   const larga = e.tipo === "larga";
-  return DS.filaSesion({ nombre: e.name, sub: `${s ? T("sitio.min_n", { n: s.minutes }) : ""}${larga ? `${s ? " · " : ""}${T("sitio.sab_dom")}` : ""}` || null, abierta,
+  return DS.filaSesion({ nombre: e.name, sub: `${s ? T("sitio.min_n", { n: s.minutes }) : ""}${larga ? `${s ? " · " : ""}${T("sitio.sab_dom")}` : ""}` || null,
     estado: { clase: "nd", simbolo: "—", texto: T("sitio.ses.pendiente"), etiqueta: T("sitio.ses.pendiente_e") },
-    cuerpo: s ? [bloqueSilueta(s), ...cuerpoPlan(s)].filter(Boolean) : [] });
+    cuerpo: s ? cuerpoPlan(s) : [] });
 }
 
 const sesionPendiente = (e) => e.estado !== "hecha" && e.estado !== "incompleta" && e.estado !== "no_hecha";
@@ -624,26 +617,27 @@ function sesionArriba(d) {
   return e && sesionPendiente(e) ? { s, e } : null;
 }
 
-/** «Lo que sigue»: la sesión de arriba, abierta. Con la de hoy lleva sus versiones, motivo y aviso; si hoy ya corriste o hiciste algo
- *  intenso (lo dice el saludo), la siguiente tal cual. */
+/** «Lo que sigue»: la sesión de arriba, cerrada como todas. La de hoy trae adentro sus versiones y motivo, y su aviso queda a la
+ *  vista debajo; si hoy ya corriste o hiciste algo intenso (lo dice el saludo), va la siguiente tal cual. */
 function tarjetaSigue(d) {
   const a = sesionArriba(d);
   if (!a) return null;
   const t = d.hoy.tarjeta, ses = sesionDelPlan(d, a.s, a.e.id);
-  const fila = t.tipo === "sesion" && t.sesion_id === a.e.id ? filaHoy(a.e, t.sesion || ses, t, true) : filaPendiente(a.e, ses, true);
-  return DS.tarjeta({ titulo: T("sitio.hoy.sigue_t"), clase: "filas ancha hoy-sigue" }, fila);
+  const esHoy = t.tipo === "sesion" && t.sesion_id === a.e.id;
+  const fila = esHoy ? filaHoy(a.e, t.sesion || ses, t) : filaPendiente(a.e, ses);
+  const aviso = esHoy && t.aviso ? avisoCerrable("hoy", { clase: "warn", simbolo: "!", texto: t.aviso, accion: accionRepetir(t) }) : null;
+  return DS.tarjeta({ titulo: T("sitio.hoy.sigue_t"), clase: "filas ancha hoy-sigue" }, ...[fila, aviso].filter(Boolean));
 }
 
-/** Las corridas de la semana elegida. En la semana en curso, sin la que ya va arriba («Otras corridas», todas cerradas; null si no
- *  queda ninguna); sin tarjeta arriba o en otra semana, todas y abierta la primera pendiente. `accion`: el «+» de registrar. */
+/** Las corridas de la semana elegida, todas cerradas. En la semana en curso, sin la que ya va arriba («Otras corridas»; null si no
+ *  queda ninguna); sin tarjeta arriba o en otra semana, todas. `accion`: el «+» de registrar. */
 function tarjetaTusCorridas(d, s, accion) {
   const a = sesionArriba(d), arriba = a && a.s === s ? a.e.id : null;
-  const sig = arriba ? null : (s.sesiones || []).find(sesionPendiente);
   const filas = (s.sesiones || []).filter((e) => e.id !== arriba).map((e) => {
     const ses = sesionDelPlan(d, s, e.id);
     if (e.estado === "hecha" || e.estado === "incompleta") return filaHecha(e);
     if (e.estado === "no_hecha") return filaNoHecha(e, ses);
-    return filaPendiente(e, ses, e === sig);
+    return filaPendiente(e, ses);
   });
   filas.push(...(s.extras || []).map(filaExtra));
   if (arriba && !filas.length) return null;
