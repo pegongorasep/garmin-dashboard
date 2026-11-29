@@ -1,0 +1,41 @@
+titulo: "Si nunca has corrido"
+resumen: "Qué esperar de tu primer día, a qué ritmo ir y cuándo parar."
+minutos: 3
+publicado: 2026-11-29
+dibujo: primera-vez
+puntos:
+  - "Empiezas con trote y caminata, no con correr sin parar."
+  - "Vas a ritmo de plática: si no puedes hablar, vas rápido."
+  - "Que te cueste es normal. Que algo duela, no."
+secciones:
+  - titulo: "Qué esperar"
+    parrafos:
+      - "Las primeras salidas se sienten raras. Te vas a cansar pronto, aunque estés en forma por otro deporte. Es normal: correr pega distinto, sobre todo en las piernas."
+      - "También es normal que la primera semana tengas agujetas. Si es parejo en las dos piernas y mejora al moverte, va bien."
+      - "No tienes que correr sin parar. Los programas para empezar, como el Couch to 5K del servicio de salud británico, alternan trote y caminata durante semanas, y llegan a 30 minutos seguidos."
+  - titulo: "Tu primer día"
+    lista:
+      - "Camina unos 5 minutos para calentar."
+      - "Trota poquito y camina otro poco, de nuevo y de nuevo. Al inicio, un minuto de trote y dos de caminata, unas ocho veces."
+      - "Camina 5 minutos más para enfriar."
+      - "Termina con ganas de otra. Eso es hacerlo bien."
+  - titulo: "Ritmo de plática"
+    parrafos:
+      - "Trota tan despacio que puedas decir una frase completa. Casi todos empiezan demasiado rápido. Si te cuesta hablar, camina hasta que se te pase y vuelve a trotar."
+      - "Ir lento no es perder tiempo. Es lo que te deja volver a salir mañana."
+      - "Y no te compares. Quien hoy corre rápido empezó igual de lento que tú."
+  - titulo: "Cuándo parar"
+    lista:
+      - "Dolor agudo o que se queda en un punto, como un hueso o un tendón."
+      - "Que cambies tu forma de pisar para evitar el dolor."
+      - "Mareo, dolor en el pecho o falta de aire raro. Para y busca ayuda médica."
+    parrafos:
+      - "Si algo duele, descansa y deja pasar unos días. Esto no sustituye a un médico."
+en_tu_plan: "Si no sueles correr, tu plan arranca con trote y caminata, máximo tres días por semana. El escalón de entrada depende de cuánto puedes trotar hoy. Cada escalón dura unas tres sesiones, y después sube un poco el trote. Nada cambia solo: si una semana no salió, la repites tú en tu Plan, con «Repetir esta semana»."
+mito:
+  dice: "si caminas, no estás corriendo de verdad."
+  es: "caminar entre trotes es justo cómo se aprende. Es lo que usan los programas de salud para llegar a trotar 30 minutos seguidos."
+fuentes:
+  - "NHS, Couch to 5K (programa de 9 semanas)"
+  - "Persinger et al., 2004 (MSSE): la prueba de hablar"
+  - "Videbæk et al., 2015 (Sports Medicine): lesiones en novatos"

@@ -118,7 +118,7 @@ Coach y MCP
 - `mcp_servidor.py`: servidor MCP en `/mcp` con las herramientas del coach. Rutas.
 
 Páginas varias
-- `aprende.py`: «Aprende»: lecturas `aprende/es/<slug>.yaml` (solo `titulo`/`resumen` obligatorios; `puntos`, `en_tu_plan`, `mito`, `dibujo` de `aprende/dibujos/`, `interactivo`, `importante`, `publicado`, `actualizado`, `reemplaza`) ordenadas en temas por `aprende/temas.yaml`; «Ya lo leí» (`POST /aprende/<slug>/leida`, tabla `lecturas`, privada). Rutas.
+- `aprende.py`: «Aprende»: lecturas `aprende/es/<slug>.yaml` (solo `titulo`/`resumen` obligatorios; `puntos`, `en_tu_plan`, `mito`, `dibujo` de `aprende/dibujos/`, `interactivo`, `importante`, `publicado`, `actualizado`, `reemplaza`) ordenadas en temas por `aprende/temas.yaml`; «Ya lo leí» (`POST /aprende/<slug>/leida`, tabla `lecturas`, privada). Un `interactivo` (lista `INTERACTIVOS`) incluye `plantillas/_aprende_<nombre>.html` y carga `estaticos/aprende_<nombre>.js`; sin JS se lee como lista (`zonas` muestra las zonas de quien mira, `mis_zonas`). Rutas.
 - `plantillas/`: Jinja2 (una por página; las `_x.html` son parciales; `base.html`, `componentes.html`, `_nav.html` compartidas). `_nav.html` pone «← Inicio» y, si la plantilla hace `{% set seccion = "…" %}` antes del include, la barra de secciones de Ajustes. El ☰ del sitio sale de `calculo.menu_de` (y `menu_admin`, solo admin).
 - `estaticos/`: `dialogos.js`, `instalar.js`, `paginas.css` de las páginas con Jinja (se sirven en `/estaticos`).
 - `alembic/`, `alembic.ini`: migraciones. `requirements.txt`: dependencias de la web.

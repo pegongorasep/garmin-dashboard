@@ -1,0 +1,9 @@
+<svg viewBox="0 0 320 120" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+  <g font-family="inherit" font-size="12" text-anchor="middle" style="fill:var(--ink-2)">
+    <rect x="16" y="80" width="52" height="24" rx="4" style="fill:var(--z1)"/><text x="42" y="118">Z1</text>
+    <rect x="76" y="64" width="52" height="40" rx="4" style="fill:var(--z2)"/><text x="102" y="118">Z2</text>
+    <rect x="136" y="48" width="52" height="56" rx="4" style="fill:var(--z3)"/><text x="162" y="118">Z3</text>
+    <rect x="196" y="30" width="52" height="74" rx="4" style="fill:var(--z4)"/><text x="222" y="118">Z4</text>
+    <rect x="256" y="12" width="52" height="92" rx="4" style="fill:var(--z5)"/><text x="282" y="118">Z5</text>
+  </g>
+</svg>

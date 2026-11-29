@@ -3,13 +3,13 @@
 temas:
   - id: empieza
     titulo: "Empieza aquí"
-    lecturas: [trote-caminata, dolor]
+    lecturas: [primera-vez, trote-caminata, dolor]
   - id: zonas
     titulo: "Tus zonas"
     lecturas: [zonas]
   - id: plan
     titulo: "Cómo se arma tu plan"
-    lecturas: [zona-2, semana, volumen, long-run]
+    lecturas: [zona-2, semana, volumen, tendones, long-run]
   - id: rapido
     titulo: "Ir más rápido"
     lecturas: [calidad]

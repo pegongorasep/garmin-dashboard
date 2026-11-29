@@ -1,0 +1,17 @@
+<section class="inter" id="inter-zonas" data-grupo="{{ t('aprende.zonas.grupo') }}">
+  <h2 class="pag-h">{{ t("aprende.zonas.titulo") }}</h2>
+  {% if mias %}
+  <p>{{ t("sitio.zonas.origen_" ~ mias.origen) }}</p>
+  <table class="zonas-tabla" aria-label="{{ t('aprende.zonas.titulo') }}">
+    <thead><tr><th scope="col">{{ t("zonas.col_zona") }}</th><th scope="col">{{ t("zonas.col_rango") }}</th></tr></thead>
+    <tbody>{% for z in mias.zonas %}<tr data-zona="{{ z.zona }}"><th scope="row">{{ z.zona }} · {{ t("aprende.zonas." ~ z.zona|lower) }}</th><td>{{ z.piso }}–{{ z.techo }}</td></tr>{% endfor %}</tbody>
+  </table>
+  {% else %}
+  <p>{{ t("aprende.zonas.sin_datos") }}</p>
+  {% endif %}
+  <p><a href="/ajustes/zonas">{{ t("aprende.zonas.liga") }}</a></p>
+  <p class="pag-s inter-ayuda">{{ t("aprende.zonas.toca") }}</p>
+  <ul class="inter-notas">
+    {% for z in ("z1", "z2", "z3", "z4", "z5") %}<li data-zona="{{ z|upper }}"><strong>{{ z|upper }} · {{ t("aprende.zonas." ~ z) }}.</strong> {{ t("aprende.zonas." ~ z ~ "_n") }}</li>{% endfor %}
+  </ul>
+</section>

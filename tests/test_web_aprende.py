@@ -12,7 +12,7 @@ from web.modelos import Lectura, Usuario, ahora
 from ayudas import crear_usuario, csrf_de, entrar, uid_de
 
 SLUGS = ["zonas", "zona-2", "long-run", "volumen", "semana", "calidad", "trote-caminata", "fuerza",
-         "recuperacion", "dolor", "carrera"]
+         "recuperacion", "dolor", "carrera", "tendones", "primera-vez"]
 
 
 def sesion(ctx, correo="a@x.com"):
@@ -20,7 +20,7 @@ def sesion(ctx, correo="a@x.com"):
     return entrar(ctx, ctx.cliente(), correo)
 
 
-def test_estan_los_once_articulos_y_cada_uno_tiene_tema():
+def test_estan_los_articulos_y_cada_uno_tiene_tema():
     assert sorted(aprende.slugs()) == sorted(SLUGS)
     assert sorted(aprende.slugs_todos()) == sorted(SLUGS)   # ninguno queda sin tema
     assert [t["id"] for t in aprende.temas()][0] == "empieza"
@@ -44,8 +44,11 @@ def test_cada_articulo_carga_con_sus_campos(slug):
     assert a and a["titulo"] and a["resumen"] and a["minutos"] >= 1
     assert a["secciones"] and all(s["titulo"] and (s["parrafos"] or s["lista"]) for s in a["secciones"])
     palabras = sum(len(p.split()) for s in a["secciones"] for p in s["parrafos"] + s["lista"])
-    if a["publicado"]:   # el formato nuevo: 300 a 400 palabras
-        assert 300 <= palabras <= 400, palabras
+    if a["publicado"]:   # el formato nuevo: 300 a 400 palabras en total (puntos, secciones, «en tu plan» y mito)
+        total = palabras + sum(len(p.split()) for p in a["puntos"]) + len(a["en_tu_plan"].split())
+        total += len(a["mito"]["dice"].split()) + len(a["mito"]["es"].split()) if a["mito"] else 0
+        assert 300 <= total <= 400, total
+        assert a["puntos"] and a["en_tu_plan"] and a["mito"] and a["dibujo"] and a["fuentes"]
     else:
         assert 300 <= palabras <= 700, palabras
 
@@ -99,7 +102,7 @@ def test_el_indice_trae_temas_plegables_y_solo_el_primero_abierto(web_ctx):
     assert t.count("<details") == len(aprende.temas())
     assert t.count("<details class=\"aprende-tema\" open") == 1
     assert t.index("Empieza aquí") < t.index("Tus zonas")
-    assert "0 de 11 leídas" in t
+    assert "0 de 13 leídas" in t
 
 
 def post_leida(cl, slug, valor, ir="/aprende"):
@@ -115,10 +118,10 @@ def test_marcar_leida_es_idempotente_y_se_deshace(web_ctx):
         assert db.scalars(sa.select(Lectura).where(Lectura.usuario_id == uid)).all()[0].leida is True
         assert db.scalar(sa.select(sa.func.count()).select_from(Lectura)) == 1
     assert "Leída · Quitar marca" in cl.get("/aprende/zonas").text
-    assert "1 de 11 leídas" in cl.get("/aprende").text
+    assert "1 de 13 leídas" in cl.get("/aprende").text
     post_leida(cl, "zonas", "no"); post_leida(cl, "zonas", "no")
     assert "Ya lo leí" in cl.get("/aprende/zonas").text
-    assert "0 de 11 leídas" in cl.get("/aprende").text
+    assert "0 de 13 leídas" in cl.get("/aprende").text
 
 
 def test_marcar_leida_valida_slug_valor_y_csrf(web_ctx):
@@ -135,7 +138,7 @@ def test_la_lectura_es_de_cada_quien(web_ctx):
     b = sesion(web_ctx, "b@x.com")
     post_leida(a, "zonas", "si")
     assert "Ya lo leí" in b.get("/aprende/zonas").text
-    assert "0 de 11 leídas" in b.get("/aprende").text
+    assert "0 de 13 leídas" in b.get("/aprende").text
 
 
 def test_el_indice_abre_el_tema_de_la_ultima_lectura_con_pendientes(web_ctx):
@@ -191,3 +194,46 @@ def test_migracion_0027_crea_y_quita_lecturas(tmp_path):
         assert {c["name"] for c in sa.inspect(con).get_columns("lecturas")} == {"usuario_id", "articulo", "leida", "fecha"}
         command.downgrade(cfg, "0026")
         assert "lecturas" not in sa.inspect(con).get_table_names()
+
+
+def _zonas_falsas(por_uid):
+    def f(db, u, *a, **k):
+        z = por_uid.get(u.id)
+        if z is None:
+            raise aprende.calculo.SinConfig()
+        return {"zonas": [{"zona": f"Z{i + 1}", "piso": lo, "techo": hi} for i, (lo, hi) in enumerate(z)], "ui": {"zonas_origen": "reserva"}}
+    return f
+
+
+def test_zonas_muestra_las_zonas_de_cada_quien(web_ctx, monkeypatch):
+    a = sesion(web_ctx, "a@x.com")
+    b = sesion(web_ctx, "b@x.com")
+    sin = sesion(web_ctx, "c@x.com")
+    por_uid = {uid_de(web_ctx, "a@x.com"): [(100, 111), (112, 131), (132, 141), (142, 151), (152, 175)],
+               uid_de(web_ctx, "b@x.com"): [(90, 101), (102, 121), (122, 131), (132, 141), (142, 165)]}
+    monkeypatch.setattr(aprende.calculo, "calcular_base", _zonas_falsas(por_uid))
+    ta, tb, tc = (c.get("/aprende/zonas").text for c in (a, b, sin))
+    assert "112–131" in ta and "102–121" not in ta
+    assert "102–121" in tb and "112–131" not in tb
+    assert "Tus zonas salen de tu pulso máximo y tu pulso en reposo" in ta
+    assert 'href="/ajustes/zonas"' in ta
+    assert "112–131" not in tc and "Todavía no tenemos zonas tuyas" in tc and 'href="/ajustes/zonas"' in tc
+
+
+@pytest.mark.parametrize("slug,marca", [("zonas", "inter-notas"), ("tendones", "inter-notas")])
+def test_los_interactivos_se_leen_sin_js_y_cargan_su_script(web_ctx, monkeypatch, slug, marca):
+    monkeypatch.setattr(aprende.calculo, "calcular_base", _zonas_falsas({}))
+    t = sesion(web_ctx).get(f"/aprende/{slug}").text
+    assert marca in t and f"/estaticos/aprende_{slug}.js" in t
+    assert "onclick" not in t and "<script>" not in t   # CSP: nada en línea
+    if slug == "zonas":
+        assert all(f"data-zona=\"Z{i}\"" in t for i in range(1, 6))
+    else:
+        assert t.count("data-c=") == 4
+
+
+def test_las_tres_lecturas_nuevas_estan_en_su_tema():
+    donde = {a["slug"]: t["id"] for t in aprende.temas() for a in t["lecturas"]}
+    assert (donde["zonas"], donde["tendones"], donde["primera-vez"]) == ("zonas", "plan", "empieza")
+    assert aprende.slugs()[0] == "primera-vez"
+    assert aprende.articulo("tendones")["interactivo"] == "tendones" and aprende.articulo("primera-vez")["interactivo"] is None

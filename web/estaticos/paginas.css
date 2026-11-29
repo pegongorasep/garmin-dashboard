@@ -186,3 +186,20 @@ form:has(input[name="objetivo"][value="carrera"]:checked) .pn-carrera { display:
 .articulo-dibujo { margin: 0; }
 .articulo-dibujo svg { max-width: 100%; height: auto; }
 .articulo .acciones form, form.acciones { margin: 0; }
+
+/* Aprende: lecturas interactivas. Todas las notas comparten una celda: la altura es la de la más larga y elegir no la cambia. Sin JS son una lista. */
+.inter { display: grid; gap: var(--space-12); }
+.articulo .inter-notas { list-style: none; padding-left: 0; display: grid; gap: var(--space-8); }
+.articulo .inter.js .inter-notas > li { grid-area: 1 / 1; visibility: hidden; }
+.articulo .inter.js .inter-notas > li.on { visibility: visible; }
+.inter-botones { display: flex; flex-wrap: wrap; gap: var(--space-8); }
+.inter-zona { min-height: 2.75em; min-width: 2.75em; padding-inline: var(--space-12); border: 0; border-radius: var(--radius-control); background: var(--surface); color: var(--ink); font: inherit; box-shadow: inset 0 0 0 1px var(--grid); cursor: pointer; }
+.inter-zona[aria-pressed="true"] { background: var(--accent-bg); box-shadow: inset 0 0 0 2px var(--accent); }
+.inter-zona:focus-visible, .inter-control:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.zonas-tabla tr.on th, .zonas-tabla tr.on td { color: var(--accent); }
+.inter-barras { display: grid; gap: var(--space-8); }
+.inter-barra { display: grid; grid-template-columns: minmax(7em, 11em) 1fr; align-items: center; gap: var(--space-12); }
+.inter-pista { height: var(--space-12); border-radius: var(--radius-bar); background: var(--grid); overflow: hidden; }
+.inter-pista > div { height: 100%; border-radius: var(--radius-bar); transition: width .3s ease; }
+.inter-control { width: 100%; min-height: 2.75em; accent-color: var(--accent); }
+@media (prefers-reduced-motion: reduce) { .inter-pista > div { transition: none; } }

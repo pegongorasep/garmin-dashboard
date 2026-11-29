@@ -1,0 +1,38 @@
+titulo: "Tu corazón va más rápido que tus tendones"
+resumen: "Te sientes listo mucho antes de que tus tendones lo estén. Por eso el plan sube poco a poco."
+minutos: 3
+publicado: 2026-11-29
+dibujo: tendones
+interactivo: tendones
+puntos:
+  - "Tu corazón y tus pulmones mejoran en pocas semanas. Se nota: respiras mejor."
+  - "Los músculos se adaptan después. Los tendones y los huesos son los más lentos, y no avisan."
+  - "Sentirte bien no quiere decir que tus tendones ya estén listos."
+secciones:
+  - titulo: "Por qué pasa"
+    parrafos:
+      - "Cuando empiezas a correr, lo primero que cambia es lo que más sangre recibe: el corazón y los pulmones. Por eso a las pocas semanas ya te falta menos el aire."
+      - "Los tendones y los huesos reciben poca sangre y se adaptan despacio, durante meses. Mientras tanto, tú ya te sientes capaz de más. Ese desfase es donde se lastima la gente que empieza."
+  - titulo: "Lo que sí sabemos"
+    parrafos:
+      - "Los novatos se lesionan más que quienes ya corren: más del doble por hora de carrera. Subir demasiado de golpe también pesa. Subir más de 30 % en dos semanas se ha asociado con más lesiones."
+      - "Y ojo: ninguna regla mágica te protege. Un estudio con más de 500 novatos no encontró menos lesiones con la regla del 10 %. Lo que sí ayuda es no dar saltos grandes y no hacer de una sola sesión algo mucho más largo que lo que ya habías hecho."
+  - titulo: "Calentamiento con saltitos"
+    parrafos:
+      - "Antes de correr, prepara tus tendones con saltitos suaves, como de cuerda sin cuerda. Se llaman pogos."
+    lista:
+      - "Haz 2 o 3 tandas de 30 a 60 segundos, con descanso entre ellas."
+      - "Salta chiquito, sobre la parte delantera del pie, con las rodillas casi rectas."
+      - "Debe sentirse ligero. Si algo duele, para y no sigas."
+      - "Hazlos antes de correr, no al terminar."
+  - titulo: "Qué hacer con la prisa"
+    parrafos:
+      - "Cuando te sientas muy bien, aguanta. Es la señal de que tu corazón va adelantado, no de que tus tendones lo alcanzaron. Repite una semana si hace falta. Tu plan no tiene prisa."
+en_tu_plan: "Tu plan sube por tiempo, de poco en poco, y ninguna sesión pasa de 110 % de la más larga de las últimas cuatro semanas. Si empiezas de cero, arranca con trote y caminata. El plan no cambia solo: si algo duele, repite la semana en tu Plan."
+mito:
+  dice: "si ya no te falta el aire, ya puedes correr más."
+  es: "el aire lo arreglas en semanas, pero tus tendones tardan meses. Aguanta aunque te sientas fuerte."
+fuentes:
+  - "Videbæk et al., 2015 (Sports Medicine): lesiones por hora de carrera en novatos"
+  - "Nielsen et al., 2014 (JOSPT): subir más de 30 % en dos semanas"
+  - "Buist et al., 2008 (GRONORUN): la regla del 10 % en novatos"

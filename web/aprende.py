@@ -12,7 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from . import ROOT
+from . import ROOT, calculo
 from .deps import actual, formulario, get_db, render
 from .modelos import Lectura, ahora
 
@@ -20,7 +20,7 @@ CARPETA = ROOT / "aprende"
 SLUG = re.compile(r"[a-z0-9-]+")
 IDIOMA_CONTENIDO = "es"   # por ahora solo hay artículos en español
 DIAS_NUEVA = 30
-INTERACTIVOS: tuple[str, ...] = ()   # nombres permitidos de `interactivo` (lista fija; cada uno trae su JS en web/estaticos/)
+INTERACTIVOS: tuple[str, ...] = ("zonas", "tendones")   # nombres permitidos de `interactivo` (lista fija; cada uno trae su JS en web/estaticos/)
 
 
 def slug_valido(slug: str) -> bool:
@@ -138,6 +138,20 @@ def siguiente_de(slug: str, leidas: dict[str, Lectura]) -> dict | None:
     return next((a for a in despues if a["slug"] not in leidas and a["slug"] != slug), None)
 
 
+def mis_zonas(db: Session, usuario) -> dict | None:
+    """Las zonas de ESTA persona tal como las usa su plan: {zonas: [{zona, piso, techo}], origen} o None si aún no hay (sin ajustes
+    ni datos). Sale del mismo cálculo que Hoy (`calcular_base`, con caché), nunca de otra cuenta."""
+    try:
+        base = calculo.calcular_base(db, usuario)
+    except (calculo.SinConfig, calculo.DataInvalido):
+        return None
+    zonas = base.get("zonas") or []
+    origen = (base.get("ui") or {}).get("zonas_origen")
+    if not zonas or origen not in ("garmin", "edad", "reserva", "manual", "calculadas"):
+        return None
+    return {"zonas": [{"zona": z["zona"], "piso": z["piso"], "techo": z["techo"]} for z in zonas], "origen": origen}
+
+
 router = APIRouter()
 
 
@@ -165,7 +179,8 @@ def aprende_articulo(request: Request, slug: str, usuario=Depends(actual), db: S
             return RedirectResponse(f"/aprende/{nuevo}", 301)
         raise HTTPException(404, "Artículo no encontrado")
     leidas = leidas_de(db, usuario)
-    return render(request, "aprende_articulo.html", atleta=usuario, pref="", a=a, leida=slug in leidas,
+    mias = mis_zonas(db, usuario) if a["interactivo"] == "zonas" else None
+    return render(request, "aprende_articulo.html", atleta=usuario, pref="", a=a, leida=slug in leidas, mias=mias,
                   etiquetas=etiquetas(a, leidas.get(slug), usuario), siguiente=siguiente_de(slug, leidas),
                   en_ingles=request.state.idioma != IDIOMA_CONTENIDO)
 
