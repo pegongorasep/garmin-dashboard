@@ -86,8 +86,8 @@ Cuentas y entrada
 - `cuentas_prueba.py`: `/admin/prueba/*`: cuentas `@prueba.test` sin correo real (crear, liga de entrada, llenar con datos inventados, reiniciar, «llega una corrida», completar la semana, InBody nuevo, récord, carrera, terminar el plan, borrar; solo admin y solo `.test`). Rutas. `datos_prueba.py`: genera esos datos; solo lo importa `cuentas_prueba`. Lógica.
 - `push.py`: Web Push (N1): cifrado aes128gcm (RFC 8291), VAPID derivado de `SECRET_KEY`, lista blanca de servidores, `notificar(db, settings, usuario, tipo, texto_de, url, tag, clave=None, mandar=None)` (nunca lanza; interruptor, dedupe, 3 s de tope; en local no manda) y `suscribir`. Lógica. En pruebas se sustituye con `app.state.mandar_push`.
 - `notificaciones.py`: `/notificaciones` (activar este dispositivo, interruptores, «mandarme una de prueba»; JS en `estaticos/notificaciones.js`). Rutas. Tablas `suscripciones_push` (ligada a la sesión), `notificaciones_apagadas`, `notificaciones_enviadas`.
-- `avisos.py`: N2 y N3, avisos de reacciones, comentarios (`push.notificar_varios`: un solo lote de 3 s) y cambios del coach/IA: `aplicar_cambio` solo anota (`db.info`) y `get_db`/MCP mandan al cerrar la sesión (`enviar_pendientes`; un aviso por atleta cada 10 min); N3 «ya llegó tu corrida» lo llama `tubo.subida` tras guardar (`corrida_llegada`). Lógica.
-- `cli.py`: `python -m web.cli crear-admin|invitar|importar`. `importar.py`: carga los archivos personales de una carpeta a la base.
+- `avisos.py`: N2 y N3, avisos de reacciones, comentarios (`push.notificar_varios`: un solo lote de 3 s) y cambios del coach/IA: `aplicar_cambio` solo anota (`db.info`) y `get_db`/MCP mandan al cerrar la sesión (`enviar_pendientes`; un aviso por atleta cada 10 min); N3 «ya llegó tu corrida» lo llama `tubo.subida` tras guardar (`corrida_llegada`); N4 `semana()`: aviso «Te faltan N sesiones» (solo personas con suscripción vigente; lee el `data.json` de `calculo.calcular`: plan en curso, sin pausa ni enfermedad/viaje; clave `semana:<lunes>`; devuelve solo cuentas). Lógica.
+- `cli.py`: `python -m web.cli crear-admin|invitar|importar|notificar-semana [--ensayo]` (este imprime solo cuentas: los logs de Actions son públicos). `importar.py`: carga los archivos personales de una carpeta a la base.
 
 Conexión con Garmin y GitHub
 - `tubo.py`: `/api/tubo/*`: recibe el paquete con token OIDC y da instrucciones al workflow. Rutas.
@@ -135,7 +135,7 @@ Páginas varias
 - `i18n/`: `es.yaml` (referencia) y `en.yaml`. `aprende/es/`: artículos. `diseno/`: `tokens.json`, `iconos/*.svg`, `LEEME.md`.
 - `scripts/`: `subir.py` (lo corre `motor.yml` en el tubo), `tokens.py` (genera `tokens.css` e `iconos.js`), `iconos_pwa.py` (íconos PNG).
 - `plantilla_v5/`: solo el README de la plantilla de repos-tubo nuevos (repo destino `PLANTILLA_V5_URL` en `web/config.py`).
-- `.github/workflows/`: `web.yml` (pruebas, imagen, Cloud Run), `deploy.yml` (tubo de Pedro), `motor.yml` (tubo de todos, vía `stable`), `respaldo.yml`, `keepalive.yml`.
+- `.github/workflows/`: `web.yml` (pruebas, imagen, Cloud Run), `deploy.yml` (tubo de Pedro), `motor.yml` (tubo de todos, vía `stable`), `respaldo.yml`, `notificar.yml` (jueves 16:00 UTC: corre el Job `ahi-cli` con `notificar-semana`; a mano, con `ensayo`), `keepalive.yml`.
 - `tests/`: pytest (`conftest.py` trae `web_ctx`); `docs/`: planes y requisitos (`docs/README.md` dice qué está vigente).
 
 ## 3. Recetas

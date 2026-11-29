@@ -1,0 +1,54 @@
+name: Notificar
+
+# Aviso semanal «te faltan sesiones» (jueves 10:00 de Mérida = 16:00 UTC). Corre el Cloud Run Job `ahi-cli`, que ya trae
+# `--command python`: por eso los argumentos empiezan en `-m,web.cli,...` (no lleva «python»). El Job tiene SECRET_KEY,
+# DATABASE_URL y BASE_URL; el comando no necesita nada más. Imprime solo cuentas: los logs de este repo son públicos.
+# El cron NUNCA va en ensayo; a mano, `ensayo` (por defecto activo) solo cuenta a quién avisaría, sin mandar ni guardar nada.
+# Variables del repo: GCP_PROYECTO, GCP_PROVEEDOR_WIF, GCP_CUENTA_SERVICIO.
+on:
+  workflow_dispatch:
+    inputs:
+      ensayo:
+        description: "Ensayo: solo cuenta, no manda nada"
+        type: boolean
+        default: true
+  schedule:
+    - cron: "0 16 * * 4"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: notificar
+  cancel-in-progress: false
+
+env:
+  REGION: us-central1   # la misma de web.yml
+
+jobs:
+  notificar:
+    if: github.repository == 'pegongorasep/garmin-dashboard'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - id: auth
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_PROVEEDOR_WIF }}
+          service_account: ${{ vars.GCP_CUENTA_SERVICIO }}
+
+      - uses: google-github-actions/setup-gcloud@v2
+
+      - name: Correr notificar-semana en el Job
+        env:
+          PROYECTO: ${{ vars.GCP_PROYECTO }}
+          EVENTO: ${{ github.event_name }}
+          ENSAYO: ${{ github.event.inputs.ensayo }}
+        run: |
+          ARGS="-m,web.cli,notificar-semana"
+          if [ "${EVENTO}" = "workflow_dispatch" ] && [ "${ENSAYO}" = "true" ]; then
+            ARGS="${ARGS},--ensayo"
+          fi
+          gcloud run jobs execute ahi-cli --project "${PROYECTO}" --region "${REGION}" --args="${ARGS}" --wait

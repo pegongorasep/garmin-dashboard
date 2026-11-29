@@ -1,6 +1,6 @@
 # Plan: cuenta regresiva, botón de actividad y notificaciones
 
-Fecha: 2026-11-28. Aprobado por Pedro («ya puedes planear y ejecutar»). Un commit y un despliegue por fase; Sonnet ejecuta, Opus revisa.
+Estado: construido (F1, F2, N1 a N4 y Cierre). Fecha: 2026-11-28. Aprobado por Pedro («ya puedes planear y ejecutar»). Un commit y un despliegue por fase; Sonnet ejecuta, Opus revisa.
 Reglas: AGENTS.md (Python decide, i18n es/en, altura fija, CSP sin scripts en línea, VERSION del SW, lista blanca). Sin probar en el navegador.
 No se toca nada de `stable` (motor.yml, scripts/subir.py, garmin_connect.py, dashboard/paquete.py).
 Marcas: **[P]** decidido por Pedro, **[S]** detalle que fijó Claude.

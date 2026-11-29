@@ -37,6 +37,8 @@ def main(argv=None, settings=None, motor=None) -> int:
     p.add_argument("--carrera", default="2027-01-10", help="fecha de la carrera de 10 km (meta con fecha; no cambia las sesiones)")
     p.add_argument("--km", type=int, default=10)
     p.add_argument("--si", action="store_true", help="sin esto solo imprime el resumen y no escribe nada")
+    p = sub.add_parser("notificar-semana", help="aviso semanal «te faltan sesiones» (idempotente por semana); imprime solo cuentas")
+    p.add_argument("--ensayo", action="store_true", help="no manda ni guarda nada: solo cuenta a quién avisaría")
     args = ap.parse_args(argv)
 
     settings = settings or desde_entorno()
@@ -72,6 +74,10 @@ def main(argv=None, settings=None, motor=None) -> int:
             db.query(CacheData).filter(CacheData.usuario_id == c.atleta_id).delete()
             db.commit()
             print(f"Cambio #{c.id} deshecho")
+        elif args.cmd == "notificar-semana":
+            from . import avisos   # los logs de Actions son públicos: solo cuentas, nunca nombres, correos ni ids
+            c = avisos.semana(db, settings, ensayo=args.ensayo)
+            print(("Ensayo: " if args.ensayo else "") + ", ".join(f"{k}={v}" for k, v in c.items()))
         elif args.cmd == "cargar-plan-viejo":
             return _cargar_plan_viejo(db, args)
         else:

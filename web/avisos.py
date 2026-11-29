@@ -165,3 +165,64 @@ def corrida_llegada(db, request, u: Usuario, actividades: list, previas: set, av
         corrida(db, request.app.state.settings, u, corridas_nuevas(db, u, actividades, previas, hoy), request.app.state.mandar_push)
     except Exception as e:   # noqa: BLE001
         log.warning("avisos: corrida llegada (%s)", type(e).__name__)
+
+
+# --- N4: te faltan sesiones (una vez por semana, lo dispara `python -m web.cli notificar-semana`) ---
+
+MARCAS_SIN_AVISO = ("enfermedad", "viaje")   # `lesion` ya llega como «enfermedad» (`construir/semanas.marcas_semana`)
+TARJETAS_SIN_AVISO = ("sin_plan", "plan_terminado", "pausa")
+
+
+def pendientes_semana(data: dict):
+    """(lunes ISO, sesiones pendientes) de la semana en curso, o None si no toca avisar: sin plan, plan terminado o en pausa,
+    semana marcada con enfermedad/lesión/viaje, o nada pendiente. Solo lee el `data.json` ya calculado (las reglas viven en el motor)."""
+    if ((data.get("hoy") or {}).get("tarjeta") or {}).get("tipo") in TARJETAS_SIN_AVISO:
+        return None
+    semanas, idx = data.get("semanas_hoy") or [], data.get("semana_hoy_idx") or 0
+    actual = semanas[idx] if 0 <= idx < len(semanas) else None
+    if not actual or not actual.get("plan") or actual.get("estado") != "actual":
+        return None
+    marcada = next((w for w in (data.get("plan") or {}).get("semanas") or [] if w.get("n") == actual.get("n")), None) or {}
+    if set(marcada.get("marcas") or [marcada.get("marca")]) & set(MARCAS_SIN_AVISO):
+        return None
+    n = sum(1 for s in actual.get("sesiones") or [] if s.get("estado") == "pendiente")
+    return (actual["inicio"], n) if n else None
+
+
+def aviso_semana(u: Usuario, lunes: str, n: int) -> push.Aviso:
+    def texto(idioma):
+        return i18n.t("notif.prueba_t", idioma), i18n.t("notif.semana_uno_x" if n == 1 else "notif.semana_x", idioma, n=n)
+    return push.Aviso(u, "semana", texto, URL_HOY, "semana", clave=f"semana:{lunes}")
+
+
+def semana(db, settings, ahora_utc=None, ensayo: bool = False, mandar=None) -> dict:
+    """Aviso semanal «Te faltan N sesiones». Devuelve SOLO cuentas: revisadas, con_pendientes, avisadas, errores.
+    Primero filtra por suscripción vigente (consulta barata) y solo calcula a esas personas. Con `ensayo` no manda ni guarda nada.
+    Idempotente: la clave `semana:<lunes>` impide repetir. Una persona que falla (log solo con el tipo de error) no detiene a las demás."""
+    from . import calculo
+    from .modelos import NotificacionApagada, Sesion, SuscripcionPush
+    cuentas = {"revisadas": 0, "con_pendientes": 0, "avisadas": 0, "errores": 0}
+    ahora_utc = ahora_utc or ahora()
+    ids = sorted(set(db.scalars(
+        select(Usuario.id).join(SuscripcionPush, SuscripcionPush.usuario_id == Usuario.id)
+        .join(Sesion, Sesion.id == SuscripcionPush.sesion_id)
+        .where(Usuario.borrado.is_(None), Sesion.usuario_id == Usuario.id, Sesion.expira > ahora())
+        .where(~select(NotificacionApagada.usuario_id).where(NotificacionApagada.usuario_id == Usuario.id, NotificacionApagada.tipo == "semana").exists()))))
+    for uid in ids:
+        cuentas["revisadas"] += 1
+        try:
+            u = db.get(Usuario, uid)
+            p = pendientes_semana(calculo.calcular(db, u, ahora_utc))
+            if p is None:
+                continue
+            cuentas["con_pendientes"] += 1
+            if not ensayo and push.notificar_varios(db, settings, [aviso_semana(u, *p)], mandar):
+                cuentas["avisadas"] += 1
+        except Exception as e:   # noqa: BLE001
+            log.warning("avisos: semana (%s)", type(e).__name__)
+            cuentas["errores"] += 1
+            try:
+                db.rollback()
+            except Exception:   # noqa: BLE001
+                pass
+    return cuentas

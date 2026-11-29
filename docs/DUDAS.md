@@ -450,3 +450,11 @@ Decisiones que se apartan del plan o que el plan dejaba abiertas:
 - `/plan/nuevo` no usa el nombre de la carrera (solo fecha y km).
 - Las metas viejas con `en_plan` siguen usando `motor_v6.con_carrera` al quitarlas.
 - El coach ve la vista previa desde el sitio del atleta (`/a/<id>/plan/propuesta.json`).
+
+## Notificaciones (2026-11-28)
+
+- `VERSION_AVISO` no cambia: el párrafo nuevo del aviso de privacidad no obliga a todos a aceptar de nuevo.
+- FastAPI cierra `get_db` después de responder, así que el aviso de cambios del coach sale tras la respuesta (no antes ni dentro de ella).
+- N3 («ya llegó tu corrida») solo avisa en sincronizaciones programadas: si la persona pidió la sincronización desde la web, no se manda.
+- Los tipos de aviso son fijos: social, coach, corrida y semana. Cada uno tiene su interruptor, prendido de inicio.
+- N4 corre los jueves 10:00 de Mérida desde `notificar.yml` (Job `ahi-cli`; solo necesita SECRET_KEY, DATABASE_URL y BASE_URL). Idempotente por semana; el ensayo (`--ensayo`) cuenta sin mandar. Los logs son públicos: solo cuentas.
