@@ -83,14 +83,14 @@ def test_validar_acepta_la_clave_y_el_nombre_de_la_persona():
 con_node = pytest.mark.skipif(not shutil.which("node"), reason="sin node")
 
 
-def pintar(c, coach=False, plan_url=None):
+def pintar(c, coach=False):
     src = (SITE / "app.js").read_text(encoding="utf-8")
     fuente = src[src.index("function cuentaRegresiva("):src.index("function recordatorioCorrida(")]
     stubs = """
-const ui = () => ({ coach: %s, plan_url: %s }); const deCoach = () => (ui().coach ? "coach_" : "");
+const ui = () => ({ coach: %s, plan_url: "/plan/acciones" }); const deCoach = () => (ui().coach ? "coach_" : "");
 const fechaLarga = (f) => "L:" + f; globalThis.T = (k, v) => k + (v ? JSON.stringify(v) : "");
 const texto = (n) => n.texto !== undefined ? n.texto : (n.hijos || []).map(texto).join("|");
-""" % (json.dumps(coach), json.dumps(plan_url))
+""" % json.dumps(coach)
     return _node(stubs + fuente + """
 const d = %s; const x = cuentaRegresiva(d);
 console.log(JSON.stringify(x && { clase: x.attrs.class, href: x.attrs.href, texto: texto(x) }));
@@ -100,9 +100,9 @@ console.log(JSON.stringify(x && { clase: x.attrs.class, href: x.attrs.href, text
 @con_node
 def test_renglon_y_tarjeta_con_sus_textos():
     r = pintar({"nombre": "10K", "fecha": "2027-01-10", "dias": 30, "modo": "renglon"})
-    assert "cuenta-renglon" in r["clase"] and r["href"] == "/plan"
+    assert "cuenta-renglon" in r["clase"] and r["href"] == "#plan"
     assert r["texto"].endswith('10K|sitio.cr.faltan_n{"n":30}|L:2027-01-10')
-    r = pintar({"nombre": "10K", "fecha": "2027-01-10", "dias": 5, "modo": "tarjeta", "quedan": 2}, plan_url="/plan")
+    r = pintar({"nombre": "10K", "fecha": "2027-01-10", "dias": 5, "modo": "tarjeta", "quedan": 2})
     assert "cuenta-tarjeta" in r["clase"] and 'sitio.cr.faltan_n{"n":5}' in r["texto"] and 'sitio.cr.quedan_n{"n":2}' in r["texto"]
     assert "sitio.cr.quedan_1" in pintar({"nombre": "x", "fecha": "2027-01-10", "dias": 3, "modo": "tarjeta", "quedan": 1})["texto"]
     assert "quedan" not in pintar({"nombre": "x", "fecha": "2027-01-10", "dias": 3, "modo": "tarjeta"})["texto"]
@@ -112,9 +112,9 @@ def test_renglon_y_tarjeta_con_sus_textos():
 
 
 @con_node
-def test_coach_usa_sus_textos_y_la_liga_del_plan_del_atleta():
-    r = pintar({"nombre": "x", "fecha": "2027-01-10", "dias": 4, "modo": "tarjeta", "quedan": 2}, coach=True, plan_url="/a/7/plan")
-    assert r["href"] == "/a/7/plan" and "sitio.cr.coach_quedan_n" in r["texto"]
+def test_coach_usa_sus_textos_y_tambien_abre_la_pestana_plan():
+    r = pintar({"nombre": "x", "fecha": "2027-01-10", "dias": 4, "modo": "tarjeta", "quedan": 2}, coach=True)
+    assert r["href"] == "#plan" and "sitio.cr.coach_quedan_n" in r["texto"]
     assert "sitio.cr.coach_hoy" in pintar({"nombre": "x", "fecha": "2027-01-10", "dias": 0, "modo": "tarjeta"}, coach=True)["texto"]
 
 

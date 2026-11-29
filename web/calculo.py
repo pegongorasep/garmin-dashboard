@@ -40,11 +40,10 @@ def menu_admin(idioma: str = "es") -> dict:
 def plan_acciones(idioma: str = "es") -> list[dict]:
     """Botones de la pestaña Plan (ui.plan_acciones): llevan a los formularios del plan vivo."""
     return [{"texto": i18n.t(f"web.accion.{k}", idioma), "url": u} for k, u in
-            (("viaje", "/plan/acciones#viaje"), ("enfermo", "/plan/acciones#enfermo"),
-             ("carrera", "/plan/acciones#carrera"), ("repetir", "/plan/acciones"))]
+            (("viaje", "/plan/acciones#viaje"), ("enfermo", "/plan/acciones#enfermo"), ("carrera", "/plan/acciones#carrera"))]
 
 
-PLAN_URL = "/plan"   # la página del plan (ajustes en el camino, eventos, rehacer): botón «Ajustar mi plan»
+PLAN_URL = "/plan/acciones"   # la página del plan (ajustes en el camino, eventos, rehacer): botón «Ajustar mi plan»
 MENU = menu_de("es")
 PLAN_ACCIONES = plan_acciones("es")
 

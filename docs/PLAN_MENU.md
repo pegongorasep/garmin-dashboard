@@ -47,3 +47,8 @@ actual en cada página; modo coach; Ajustes sin selector de idioma. Actualizar l
 ## Cierre
 
 `VERSION` de `site/sw.js` y su aserción, `site/i18n/*.json` generados, `docs/README.md`, AGENTS.md si cambia el mapa.
+
+## B1. «Ajustar mi plan»
+
+- [P] El botón de la pestaña Plan abre `/plan/acciones` (antes `/plan`, que regresaba a la misma pestaña). La cuenta regresiva abre `#plan`.
+- [P] Se quita «Repetir semana y eventos», que llevaba a la misma página.

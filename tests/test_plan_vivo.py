@@ -417,7 +417,9 @@ def test_plan_redirige_a_la_pestana_y_el_menu_no_trae_plan_vivo(web_ctx):
     assert ui["editar_urls"] and ui["plan_acciones"]
     assert all(a["url"].startswith("/plan/acciones") for a in ui["plan_acciones"])
     assert "Plan vivo" not in [i["texto"] for i in ui["menu"]]
-    assert cl.get("/plan/acciones").status_code == 200
+    r = cl.get(ui["plan_url"], follow_redirects=False)   # «Ajustar mi plan» abre una página, no regresa a la pestaña
+    assert r.status_code == 200 and "Ajustar mi plan" in r.text
+    assert [a["url"] for a in ui["plan_acciones"]] == [f"/plan/acciones#{x}" for x in ("viaje", "enfermo", "carrera")]
     assert cl.post("/plan/repetir", data={"csrf": tok(cl)}).headers["location"] in ("/?ok=plan#plan", "/plan/acciones?ok=1")
 
 

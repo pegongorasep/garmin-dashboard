@@ -800,7 +800,7 @@ function cuentaRegresiva(d) {
   const titulo = c.dias === 0 ? T("sitio.cr.hoy_t") : T(c.dias === 1 ? "sitio.cr.faltan_1" : "sitio.cr.faltan_n", { n: c.dias });
   const linea = c.dias === 0 ? T(`sitio.cr.${co}hoy`, { nombre }) : c.dias === 1 ? T(`sitio.cr.${co}manana`, { nombre })
     : c.quedan ? T(`sitio.cr.${co}quedan_${c.quedan === 1 ? "1" : "n"}`, { n: c.quedan }) : null;
-  return DS.cuentaRegresiva({ modo: c.modo === "tarjeta" ? "tarjeta" : "renglon", titulo, nombre, fecha, linea, href: ui().plan_url || "/plan" });
+  return DS.cuentaRegresiva({ modo: c.modo === "tarjeta" ? "tarjeta" : "renglon", titulo, nombre, fecha, linea, href: "#plan" });
 }
 
 /** «¿Corriste? Anótalo». En Hoy (`enHoy`) sale solo con datos viejos (sin `discreto`): ahí lo reemplaza «+ Registrar actividad»; en Plan se queda. */

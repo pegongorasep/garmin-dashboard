@@ -235,8 +235,8 @@ def test_la_huella_del_cache_incluye_el_codigo_del_motor(web_ctx, monkeypatch):
 def test_plan_url_con_prefijo_del_coach():
     from web import calculo
     s = {"ui": {"menu": [], "plan_acciones": [], "plan_url": calculo.PLAN_URL, "editar_urls": {}}}
-    assert calculo.con_prefijo(s, "/a/7")["ui"]["plan_url"] == "/a/7/plan"
-    assert calculo.con_prefijo(s, "")["ui"]["plan_url"] == "/plan"
+    assert calculo.con_prefijo(s, "/a/7")["ui"]["plan_url"] == "/a/7/plan/acciones"
+    assert calculo.con_prefijo(s, "")["ui"]["plan_url"] == "/plan/acciones"
 
 
 def test_migracion_compartir_sube_y_baja_y_los_usuarios_quedan_en_si(tmp_path):
