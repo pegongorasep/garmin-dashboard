@@ -42,9 +42,13 @@ const DS = (() => {
   /** Marca: logo + nombre. Recibe el nombre (por defecto «ahí la llevas»). */
   const marca = (nombre = "ahí la llevas") => h("span", { class: "marca" }, logo(), h("span", { class: "nombre" }, nombre));
 
-  /** Tarjeta. Recibe { titulo, clase, tag } y los hijos; el título va en <h3 class="card-t">. */
-  const tarjeta = ({ titulo, clase, tag = "section" } = {}, ...hijos) =>
-    h(tag, { class: `card${clase ? ` ${clase}` : ""}` }, titulo ? h("h3", { class: "card-t" }, titulo) : null, ...hijos);
+  /** Tarjeta. Recibe { titulo, clase, tag, accion } y los hijos; el título va en <h3 class="card-t">. `accion` = { href, etiqueta } pone un «+» en el
+   *  encabezado (liga de 44 px de toque que no cambia la altura de la tarjeta; `etiqueta` es su aria-label) y solo se pinta si hay título. */
+  const tarjeta = ({ titulo, clase, tag = "section", accion = null } = {}, ...hijos) =>
+    h(tag, { class: `card${clase ? ` ${clase}` : ""}` },
+      titulo && accion && accion.href ? h("div", { class: "card-cab" }, h("h3", { class: "card-t" }, titulo),
+        h("a", { class: "card-mas", href: accion.href, "aria-label": accion.etiqueta, title: accion.etiqueta }, "+"))
+        : titulo ? h("h3", { class: "card-t" }, titulo) : null, ...hijos);
 
   /** Pie de página. Recibe { aviso, fuente, enlace: {texto, href}, idiomas: [{ id, texto }], actual } (idiomas: selector nativo con globo; el JS de actualizar.js envía el formulario al cambiar). */
   const pie = ({ idiomas = null, actual = "", aviso = T("sitio.ds.pie_aviso"), fuente = T("sitio.ds.pie_fuente"), enlace = { texto: T("sitio.ds.pie_privacidad"), href: "/privacidad" } } = {}) =>

@@ -82,13 +82,14 @@ def _barras(db: Session, u: Usuario) -> dict:
 def de(db: Session, u: Usuario, pref: str = "", editable: bool = True) -> dict:
     """En la cuenta propia: {registrar, sin_actividad, barras} (ver `_barras`); `sin_actividad` = ni una actividad todavía
     (Hoy sin plan esconde sus tarjetas vacías). Con `pref` = "/a/<id>" (un coach ve a su atleta): {registrar, pasos: [{id, url}]},
-    la lista de lo que falta, sin Garmin ni grupos y vacía si no puede editar."""
+    la lista de lo que falta, sin Garmin ni grupos y vacía si no puede editar. En ambos, `discreto` = el atleta tiene Garmin: Hoy deja un «+»
+    chico en una tarjeta en vez del botón grande."""
     if not pref:
         sin_actividad = not (_hay(db, DatoGarmin.id, DatoGarmin.usuario_id == u.id, DatoGarmin.tipo == "actividad")
                              or _hay(db, ActividadManual.id, ActividadManual.usuario_id == u.id))
-        return {"registrar": "/actividad/nueva", "sin_actividad": sin_actividad, "barras": _barras(db, u)}
+        return {"registrar": "/actividad/nueva", "discreto": bool(u.repo_id), "sin_actividad": sin_actividad, "barras": _barras(db, u)}
     if not editable:
-        return {"registrar": None, "pasos": []}
+        return {"registrar": None, "discreto": bool(u.repo_id), "pasos": []}
     cumplidos = _cumplidos(db, u)
     pasos = [{"id": p, "url": f"{pref}{ruta}"} for p, ruta in (("plan", "/plan/nuevo"), ("inbody", "/cuerpo")) if not cumplidos[p]]
-    return {"registrar": f"{pref}/actividad/nueva", "pasos": pasos}
+    return {"registrar": f"{pref}/actividad/nueva", "discreto": bool(u.repo_id), "pasos": pasos}

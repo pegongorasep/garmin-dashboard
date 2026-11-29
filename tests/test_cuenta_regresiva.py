@@ -85,7 +85,7 @@ con_node = pytest.mark.skipif(not shutil.which("node"), reason="sin node")
 
 def pintar(c, coach=False, plan_url=None):
     src = (SITE / "app.js").read_text(encoding="utf-8")
-    fuente = src[src.index("function cuentaRegresiva("):src.index("function recordatorioCorrida()")]
+    fuente = src[src.index("function cuentaRegresiva("):src.index("function recordatorioCorrida(")]
     stubs = """
 const ui = () => ({ coach: %s, plan_url: %s }); const deCoach = () => (ui().coach ? "coach_" : "");
 const fechaLarga = (f) => "L:" + f; globalThis.T = (k, v) => k + (v ? JSON.stringify(v) : "");

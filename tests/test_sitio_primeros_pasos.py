@@ -19,7 +19,7 @@ def barras(vista, hechos, siguiente=None, lista=()):
 def correr(js, *, guardado=None, quieto=False, sin_almacen=False, ok=True):
     """Corre `js` con primerInicio() y sus ayudas; `guardado` = lo que el teléfono recuerda."""
     src = (SITE / "app.js").read_text(encoding="utf-8")
-    fuente = src[src.index("function barrasVistas("):src.index("function recordatorioCorrida()")]
+    fuente = src[src.index("function barrasVistas("):src.index("function recordatorioCorrida(")]
     stubs = """
 const guardado = %s, posts = [], timers = []; let recargas = 0, PI = null;
 globalThis.localStorage = { getItem: (k) => { if (%s) throw new Error("no"); return guardado[k] ?? null; }, setItem: (k, v) => { if (%s) throw new Error("no"); guardado[k] = v; } };
@@ -135,10 +135,56 @@ def test_hoy_sin_plan_esconde_las_tarjetas_vacias(sin_actividad, rec, esperado):
     r = _node("""
 const raiz = new Nodo("section"); raiz.replaceChildren = (...x) => { raiz.hijos = x; };
 const $ = () => raiz; const ui = () => ({ primer_inicio: { sin_actividad: %s } });
-const nada = () => null; const saludoHoy = nada, recordatorioCorrida = nada, avisoKeyRechazada = nada, cuentaRegresiva = nada, calendarioTocable = () => [], primerInicio = () => [], zonaBar = nada;
-DS.tarjeta = (o) => o.titulo; DS.tiles = nada; DS.estadoVacio = nada;
+const nada = () => null; const accionRegistrar = () => null; const saludoHoy = nada, recordatorioCorrida = nada, avisoKeyRechazada = nada, cuentaRegresiva = nada, calendarioTocable = () => [], primerInicio = () => [], zonaBar = nada;
+DS.tarjeta = (o) => o.titulo + (o.accion ? "+" : ""); DS.tiles = nada; DS.estadoVacio = nada;
 %s
 renderHoySinPlan({ semana_libre: { actividades: 0, recuperacion: %s } });
 console.log(JSON.stringify(raiz.hijos));
 """ % (json.dumps(sin_actividad), fuente, json.dumps(rec)))
     assert r == esperado
+
+
+def _registrar(pi, tiene_tarjeta=True):
+    return correr("""
+PI = %s;
+const out = primerInicio(%s);
+console.log(JSON.stringify({ grande: out.filter((x) => (x.attrs || {}).class === "pi-registrar ancha").length, accion: accionRegistrar() }));
+""" % (json.dumps(pi), json.dumps(tiene_tarjeta)))
+
+
+def test_con_garmin_el_boton_grande_se_va_y_queda_el_mas():
+    r = _registrar({"registrar": "/actividad/nueva", "discreto": True})
+    assert r == {"grande": 0, "accion": {"href": "/actividad/nueva", "etiqueta": "sitio.pi.registrar_a"}}
+
+
+def test_con_garmin_sin_tarjeta_donde_ponerlo_queda_el_boton_grande():
+    assert _registrar({"registrar": "/actividad/nueva", "discreto": True}, tiene_tarjeta=False)["grande"] == 1
+
+
+@pytest.mark.parametrize("pi,grande,accion", [({"registrar": "/r", "discreto": False}, 1, False), ({"registrar": "/r"}, 1, False),
+                                              ({"registrar": None, "discreto": True}, 0, False), ({"registrar": None, "discreto": False}, 0, False)])
+def test_sin_garmin_datos_viejos_o_sin_permiso(pi, grande, accion):
+    r = _registrar(pi)
+    assert r["grande"] == grande and (r["accion"] is not None) == accion
+
+
+@pytest.mark.parametrize("pi,enhoy,sale", [({"registrar": "/r", "discreto": True}, True, False), ({"registrar": "/r", "discreto": False}, True, False),
+                                           ({"registrar": "/r"}, True, True), ({"registrar": "/r", "discreto": True}, False, True)])
+def test_recordatorio_sale_de_hoy_pero_se_queda_en_plan(pi, enhoy, sale):
+    src = (SITE / "app.js").read_text(encoding="utf-8")
+    fuente = src[src.index("function recordatorioCorrida("):src.index("function renderHoySinPlan(")]
+    r = _node("""
+const ui = () => ({ primer_inicio: %s, recordatorio_corrida: { url: "/x" } });
+%s
+const x = recordatorioCorrida(%s); console.log(JSON.stringify(x === null ? 0 : x.hijos.length));
+""" % (json.dumps(pi), fuente, json.dumps(enhoy)))
+    assert (r == 1) == sale
+
+
+def test_tarjeta_con_accion_pone_el_mas_con_aria_label():
+    r = _node("""
+const t = DS.tarjeta({ titulo: "T", accion: { href: "/r", etiqueta: "Registrar" } }), s = DS.tarjeta({ titulo: "T" });
+const a = todos(t).find((x) => x.tag === "a");
+console.log(JSON.stringify({ href: a.attrs.href, aria: a.attrs["aria-label"], texto: a.hijos[0].texto ?? a.hijos[0], sin: todos(s).some((x) => x.tag === "a") }));
+""")
+    assert r["href"] == "/r" and r["aria"] == "Registrar" and r["sin"] is False

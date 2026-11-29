@@ -152,10 +152,10 @@ def test_coach_ve_la_lista_sin_barras(web_ctx):
     _, coach = listo(web_ctx, "coach@x.com", con_plan=False)
     dar(atleta, "coach@x.com")
     saltar(atleta, "paso_inbody")   # saltar es de la tarjeta del atleta: al coach le sigue saliendo lo que falta
-    assert pi(coach, f"/a/{uid_a}/data.json") == {"registrar": f"/a/{uid_a}/actividad/nueva",
+    assert pi(coach, f"/a/{uid_a}/data.json") == {"registrar": f"/a/{uid_a}/actividad/nueva", "discreto": False,
                                                   "pasos": [{"id": "inbody", "url": f"/a/{uid_a}/cuerpo"}]}
     with web_ctx.sesiones() as db:
-        assert primer_inicio.de(db, db.get(Usuario, uid_a), f"/a/{uid_a}", editable=False) == {"registrar": None, "pasos": []}
+        assert primer_inicio.de(db, db.get(Usuario, uid_a), f"/a/{uid_a}", editable=False) == {"registrar": None, "discreto": False, "pasos": []}
 
 
 def test_conexiones_de_ajustes_muestra_conectar_sin_copia(web_ctx):
@@ -170,3 +170,12 @@ def test_guia_activa_ya_no_exige_sin_ajustes():
     from web.onboarding import guia_activa
     e = {"consentimiento": True, "datos": False, "vinculado": False, "ajustes": True}
     assert guia_activa(S(app_github=True), S(gh_instalacion=None), e)
+
+
+def test_discreto_es_si_la_persona_tiene_garmin(web_ctx):
+    uid, cl = nuevo(web_ctx)
+    assert pi(cl)["discreto"] is False
+    with web_ctx.sesiones() as db:
+        db.get(Usuario, uid).repo_id = 123
+        db.commit()
+    assert pi(cl)["discreto"] is True

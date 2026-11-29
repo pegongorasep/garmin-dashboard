@@ -621,7 +621,7 @@ function tarjetaTusCorridas(d, s, ancha) {
     return filaPendiente(e, ses, e === sig);
   });
   filas.push(...(s.extras || []).map(filaExtra));
-  return DS.tarjeta({ titulo: T("sitio.tus_corridas"), clase: `filas${ancha ? " ancha" : ""}` },
+  return DS.tarjeta({ titulo: T("sitio.tus_corridas"), clase: `filas${ancha ? " ancha" : ""}`, accion: accionRegistrar() },
     ...(filas.length ? filas : [DS.estadoVacio({ icono: null, titulo: T("sitio.sin_corridas_sem") })]));
 }
 
@@ -758,14 +758,21 @@ function tarjetaPasos(b) {
   return ranura;
 }
 
+/** «+» de «Registrar actividad» para el encabezado de una tarjeta, solo con Garmin (`ui.primer_inicio.discreto`) y si se puede registrar; si no, null.
+ *  Con Garmin el botón grande de `primerInicio` se va, salvo que Hoy no tenga ninguna tarjeta donde ponerlo (`hayTarjeta` = false). */
+function accionRegistrar() {
+  const pi = ui().primer_inicio || {};
+  return pi.discreto === true && pi.registrar ? { href: pi.registrar, etiqueta: T("sitio.pi.registrar_a") } : null;
+}
+
 /** Primer inicio (lo decide Python, ui.primer_inicio): en tu cuenta, las barras (`barras`); al coach, la lista «Primeros pasos»
  *  (`pasos`). «+ Registrar actividad» no se va nunca. Sin la clave, nada. */
-function primerInicio() {
+function primerInicio(hayTarjeta = true) {
   const pi = ui().primer_inicio;
   if (!pi) return [];
   return [
     pi.barras ? tarjetaPasos(pi.barras) : null,
-    pi.registrar ? h("div", { class: "pi-registrar ancha" }, DS.boton(T("sitio.pi.registrar"), { variante: "sec", href: pi.registrar })) : null,
+    pi.registrar && !(pi.discreto === true && hayTarjeta) ? h("div", { class: "pi-registrar ancha" }, DS.boton(T("sitio.pi.registrar"), { variante: "sec", href: pi.registrar })) : null,
     (pi.pasos || []).length ? DS.tarjeta({ titulo: T("sitio.pi.pasos_t"), clase: "ancha" },
       DS.listaPasos(pi.pasos.map((p) => ({ texto: T(`sitio.pi.paso_${p.id}`), href: p.url })))) : null].filter(Boolean);
 }
@@ -781,8 +788,10 @@ function cuentaRegresiva(d) {
   return DS.cuentaRegresiva({ modo: c.modo === "tarjeta" ? "tarjeta" : "renglon", titulo, nombre, fecha, linea, href: ui().plan_url || "/plan" });
 }
 
-function recordatorioCorrida() {
+/** «¿Corriste? Anótalo». En Hoy (`enHoy`) sale solo con datos viejos (sin `discreto`): ahí lo reemplaza «+ Registrar actividad»; en Plan se queda. */
+function recordatorioCorrida(enHoy = false) {
   const r = ui().recordatorio_corrida;
+  if (enHoy && typeof (ui().primer_inicio || {}).discreto === "boolean") return null;
   return h("div", { class: "ancha" }, r ? DS.boton(T("sitio.recordatorio_corrida"), { variante: "sec", href: r.url }) : null);
 }
 
@@ -795,14 +804,15 @@ function renderHoySinPlan(d) {
     hijos: x.actividades.length === 1 ? [h("span", { class: "cf" }, DS.ico(x.actividades[0].icono || "punto"), h("span", {}, fmt(x.actividades[0].minutos, 0)))]
       : marcasVarias(x.actividades.map((a) => h("span", { class: "cf" }, DS.ico(a.icono || "punto")))), seleccionado: sel, alTocar: tocar }));
   const rec = sl.recuperacion, nada = !!(ui().primer_inicio || {}).sin_actividad;   // sin ni una actividad: fuera las tarjetas vacías
+  const accion = accionRegistrar(), enSemana = !nada;   // el «+» va en la tarjeta de la semana; si no sale, en Recuperación; si tampoco, botón grande
   const racha = sl.racha_semanas || 0;
   $("vista-hoy").replaceChildren(...[
     saludoHoy(d),
-    ...primerInicio(),
-    recordatorioCorrida(),
+    ...primerInicio(enSemana || !!rec),
+    recordatorioCorrida(true),
     avisoKeyRechazada(),
     cuentaRegresiva(d),
-    nada ? null : DS.tarjeta({ titulo: T("sitio.sl.titulo"), clase: "ancha" },
+    nada ? null : DS.tarjeta({ titulo: T("sitio.sl.titulo"), clase: "ancha", accion },
       sl.actividades ? DS.tiles({ etiqueta: T("sitio.sl.titulo") },
         DS.tile({ k: T("sitio.sl.minutos"), valor: fmt(sl.minutos, 0), unidad: T("sitio.sl.min"), deltas: dif(sl.minutos, sl.promedio_minutos, T("sitio.sl.min")) }),
         DS.tile({ k: T("sitio.sl.km"), valor: fmt(sl.km, 1), unidad: "km", deltas: dif(sl.km, sl.promedio_km, "km") }),
@@ -810,7 +820,7 @@ function renderHoySinPlan(d) {
         : DS.estadoVacio({ icono: null, titulo: T("sitio.sl.vacia"), texto: T("sitio.sl.vacia_x") }),
       h("div", { class: "cal-caja" }, ...dias)),
     sl.intensidad ? zonaBar(sl.intensidad) : null,
-    rec ? DS.tarjeta({ titulo: T("sitio.sl.recup") },
+    rec ? DS.tarjeta({ titulo: T("sitio.sl.recup"), accion: enSemana ? null : accion },
       rec.hrv_7d != null ? h("div", { class: "kv" }, h("span", {}, T("sitio.sl.hrv")), h("span", {}, `${fmt(rec.hrv_7d, 0)} ms`)) : null,
       rec.rhr_7d != null ? h("div", { class: "kv" }, h("span", {}, T("sitio.sl.rhr")), h("span", {}, `${fmt(rec.rhr_7d, 0)} ${T("sitio.lpm")}`)) : null,
       rec["sueño_7d"] != null ? h("div", { class: "kv" }, h("span", {}, T("sitio.sl.sueno")), h("span", {}, T("sitio.sl.horas", { n: fmt(rec["sueño_7d"], 1) }))) : null)
@@ -825,8 +835,8 @@ function renderHoy(d) {
   if (semIdx === null) semIdx = Math.min(Math.max((d.semana_hoy_idx ?? 0) + semInicial, 0), Math.max(sems.length - 1, 0));
   $("vista-hoy").replaceChildren(...[
     saludoHoy(d),
-    ...primerInicio(),
-    recordatorioCorrida(),
+    ...primerInicio(sems.length > 0),
+    recordatorioCorrida(true),
     avisoKeyRechazada(),
     d.hoy.semaforo.repetir_semana
       ? avisoCerrable("repetir", { clase: "bad", simbolo: "✕", extra: "ancha", texto: [h("strong", {}, T("sitio.rep.t")), T("sitio.rep.d")] })

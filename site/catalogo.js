@@ -48,7 +48,8 @@ def("Contenedores", "Avatar", "DS.avatar()", "Foto de la persona, o un círculo 
   DS.avatar({ iniciales: "AL", color: 1, grande: true }));
 def("Contenedores", "Tarjeta", "DS.tarjeta()", "Contenedor base con título.",
   DS.tarjeta({ titulo: "Tu semana" }, h("p", { class: "mu" }, "Todo lo demás se arma dentro de tarjetas.")),
-  DS.tarjeta({ titulo: "Carrera de hoy", clase: "carrera" }, h("p", { class: "mu" }, "Con raya de color a la izquierda.")));
+  DS.tarjeta({ titulo: "Carrera de hoy", clase: "carrera" }, h("p", { class: "mu" }, "Con raya de color a la izquierda.")),
+  DS.tarjeta({ titulo: "Tus corridas", accion: { href: "#", etiqueta: "Registrar actividad" } }, h("p", { class: "mu" }, "Con «+» en el encabezado: 44 px de toque sin cambiar la altura.")));
 def("Contenedores", "Aviso", "DS.aviso()", "Aviso con fondo: atención, bien o problema.",
   DS.aviso({ clase: "warn", titulo: "Duerme un poco más", texto: "Tu recuperación viene baja hace 3 días." }),
   DS.aviso({ clase: "ok", texto: "Plan al día." }), DS.aviso({ clase: "warn", simbolo: "!", texto: "Con botón «Entendido» cuando se puede cerrar.", onEntendido: () => {} }), DS.aviso({ clase: "bad", titulo: "No se pudo guardar", texto: "Intenta otra vez." }));

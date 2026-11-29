@@ -21,6 +21,9 @@ a:focus-visible, summary:focus-visible, .tabla-scroll:focus-visible, .zbar div:f
 /* Tarjeta */
 .card { background: var(--surface); border-radius: var(--radius-card); padding: 13px var(--space-14); box-shadow: var(--shadow-card); display: grid; gap: var(--space-8); min-width: 0; }
 .card-t { margin: 0; font: 600 14px/18px var(--font-sans); color: var(--ink); display: flex; align-items: center; gap: var(--space-6); }
+.card-cab { display: flex; align-items: center; justify-content: space-between; gap: var(--space-8); }
+.card-mas { flex: none; display: grid; place-items: center; min-width: 44px; min-height: 44px; margin: -13px calc(-1 * var(--space-8)) -13px 0; border-radius: var(--radius-pill); color: var(--accent); font: 600 22px/1 var(--font-sans); text-decoration: none; }
+.card-mas:hover, .card-mas:focus-visible { background: var(--accent-bg); }
 .titular { font: 600 17px/22px var(--font-sans); }
 .mu { color: var(--muted); font-size: 12.5px; line-height: 17px; }
 .card.carrera { box-shadow: var(--shadow-card), inset 4px 0 0 var(--z4); }
