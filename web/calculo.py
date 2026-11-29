@@ -255,6 +255,18 @@ def calcular(db: Session, usuario: Usuario, ahora_utc: datetime | None = None, p
     return con_prefijo(salida, pref) if pref else salida
 
 
+def calcular_base(db: Session, usuario: Usuario, ahora_utc: datetime | None = None, idioma: str | None = None) -> dict:
+    """Solo lo común del data.json de la persona (la parte con caché): sin lo que `calcular` agrega a `ui` de la propia persona
+    (primer inicio, vacíos, logros, avisos, menú, ligas de edición...). Para quien lee a otra persona (tarjetas, feed, perfil).
+    Misma validación y mismas excepciones que `calcular` (SinConfig, DataInvalido); nunca registra logros. No se modifica."""
+    base = _calcular_cacheado(db, usuario, ahora_utc, idioma)
+    problemas = validar.problemas(base)
+    if problemas:
+        log.error("data.json de usuario %s no cumple la lista blanca: %s", usuario.id, problemas)
+        raise DataInvalido(problemas)
+    return base
+
+
 def _ui_saltos(cfg: dict, ui: dict, ahora_naive: datetime, editable: bool) -> dict:
     """«Repetir o retomar»: las ligas y las semanas 1..N-1 con sus fechas (según la secuencia actual). Vacío sin semana en curso,
     sin plan o si quien mira no puede editar. Va fuera de la caché: depende de hoy y de quién mira."""

@@ -175,7 +175,7 @@ def test_perfil_de_grupo_solo_muestra_lo_que_comparte(web_ctx, monkeypatch):
     a, web_ctx.b, c, gid = tres(web_ctx)
     falso(monkeypatch, {})
     calcular = persona.calculo.calcular
-    monkeypatch.setattr(persona.calculo, "calcular", lambda db, u, *x, **k: {**calcular(db, u), "carreras": [{}, {}, {}]})
+    monkeypatch.setattr(persona.calculo, "calcular_base", lambda db, u, *x, **k: {**calcular(db, u), "carreras": [{}, {}, {}]})
     esperado = {(True, True): {"semanas": 2, "planes": 1, "carreras": 3}, (True, False): {"semanas": 2, "planes": 1},
                 (False, True): {"carreras": 3}, (False, False): None}
     for (plan, act), logros_ in esperado.items():

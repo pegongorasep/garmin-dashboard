@@ -40,7 +40,7 @@ def datos_falsos(uid, acts):
 def falso(monkeypatch, por_usuario):
     def f(db, u, *a, **k):
         return datos_falsos(u.id, por_usuario.get(u.id, []))
-    monkeypatch.setattr(feed.calculo, "calcular", f)
+    monkeypatch.setattr(feed.calculo, "calcular_base", f)
 
 
 def get(cl, uid, **q):
@@ -153,7 +153,7 @@ def _tarjeta(web_ctx, monkeypatch, *, act_on=True, plan_on=True, sesiones=None):
     data = {"generado": (ini + timedelta(days=2)).isoformat(), "semana_hoy_idx": 0, "plan": {"eventos": []},
             "semanas_hoy": [{"estado": "actual", "inicio": ini.isoformat(), "n": 3, "stats": {"minutos": 30.0, "km": 4},
                              "plan": {"total": 3, "hechas": 1, "plan_min": 95}, "sesiones": ses, "dias": dias}]}
-    monkeypatch.setattr(grupos_resumen.calculo, "calcular", lambda db, u: data)
+    monkeypatch.setattr(grupos_resumen.calculo, "calcular_base", lambda db, u: data)
     with web_ctx.sesiones() as db:
         u = db.get(Usuario, ua)
         u.compartir_actividades, u.compartir_plan = act_on, plan_on

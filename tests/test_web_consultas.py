@@ -144,3 +144,68 @@ def test_borrar_cuenta_olvida_el_idioma(web_ctx):
     r = cl.get("/privacidad/mis-datos")
     cl.post("/privacidad/mis-datos/borrar", data={"csrf": csrf_de(r.text), "confirmar": "BORRAR"})
     assert len(mem._datos) == 0
+
+
+def _miembro(db, gid, i, **kw):
+    from web.modelos import MiembroGrupo
+    u = Usuario(correo=f"m{i}@prueba.test", nombre=f"M{i}", **kw)
+    db.add(u)
+    db.commit()
+    datos_prueba.completar_perfil(db, u, "P")
+    datos_prueba.llenar(db, u, "constante", set(datos_prueba.PARTES), date.today(), "P")
+    db.add(MiembroGrupo(grupo_id=gid, usuario_id=u.id))
+    db.commit()
+
+
+def _grupo_con(ctx, n):
+    """Ana (con datos) en un grupo con `n` miembros más, todos con datos; devuelve su cookie y el id del grupo."""
+    from web.modelos import Grupo, MiembroGrupo
+    with ctx.sesiones() as db:
+        ana = Usuario(correo="ana@prueba.test", nombre="Ana")
+        db.add(ana)
+        db.commit()
+        datos_prueba.completar_perfil(db, ana, "P")
+        datos_prueba.llenar(db, ana, "constante", set(datos_prueba.PARTES), date.today(), "P")
+        g = Grupo(nombre="G", creado_por=ana.id)
+        db.add(g)
+        db.flush()
+        db.add(MiembroGrupo(grupo_id=g.id, usuario_id=ana.id, rol="admin"))
+        db.commit()
+        for i in range(n):
+            _miembro(db, g.id, i)
+        return auth.crear_sesion(db, ana), g.id
+
+
+def _consultas_grupo(ctx, cl, gid):
+    rutas = (f"/api/grupos/{gid}", "/api/juntos/feed")
+    for ruta in rutas:   # la primera vez calcula y guarda la caché de cada miembro
+        cl.get(ruta)
+    return [_contar(ctx, cl, r) for r in rutas]
+
+
+def test_grupo_y_feed_cuestan_poco_por_miembro(web_ctx):
+    valor, gid = _grupo_con(web_ctx, 2)
+    cl = web_ctx.cliente()
+    cl.cookies.set(auth.COOKIE_SESION, valor)
+    chico = _consultas_grupo(web_ctx, cl, gid)
+    with web_ctx.sesiones() as db:
+        for i in range(2, 6):
+            _miembro(db, gid, i)
+    grande = _consultas_grupo(web_ctx, cl, gid)
+    for antes, despues in zip(chico, grande):   # 4 miembros más
+        assert despues - antes <= 4 * 4, (chico, grande)
+
+
+def test_feed_no_crece_con_las_publicaciones(web_ctx):
+    valor, gid = _grupo_con(web_ctx, 2)
+    cl = web_ctx.cliente()
+    cl.cookies.set(auth.COOKIE_SESION, valor)
+    pocas = _consultas_grupo(web_ctx, cl, gid)
+    with web_ctx.sesiones() as db:   # más publicaciones: actividades a mano de todos
+        from web.modelos import ActividadManual
+        for u in db.scalars(sa.select(Usuario)).all():
+            for d in range(1, 15):
+                db.add(ActividadManual(usuario_id=u.id, fecha=date.today() - timedelta(days=d), tipo="correr", distancia_m=3000, duracion_s=1200))
+        db.commit()
+    muchas = _consultas_grupo(web_ctx, cl, gid)
+    assert muchas == pocas, (pocas, muchas)

@@ -143,7 +143,7 @@ def test_garmin_y_a_mano_el_mismo_dia_no_se_juntan(web_ctx):
 
 def test_tarjeta_del_grupo_cuenta_la_manual(web_ctx, monkeypatch):
     original = calculo.calcular   # reloj fijo: la tarjeta calcula «ahora» con el miércoles de AHORA_UTC
-    monkeypatch.setattr(calculo, "calcular", lambda db, u, ahora_utc=None, *a, **k: original(db, u, AHORA_UTC, *a, **k))
+    monkeypatch.setattr(calculo, "calcular_base", lambda db, u, ahora_utc=None, *a, **k: original(db, u, AHORA_UTC, *a, **k))
     uid, cl = listo(web_ctx, con_plan=False)   # el reloj de `listo` es el miércoles 2026-11-25
     with web_ctx.sesiones() as db:
         u = db.get(Usuario, uid)

@@ -85,7 +85,7 @@ def pagina(request, usuario, db, grupo, settings, status=200, liga=None, error=N
     miembros = miembros_de(db, grupo.id)
     yo = next((m for m, u in miembros if u.id == usuario.id), None)
     res = grupos_resumen.resumen(db, miembros)
-    fotos = {u.id for _, u in miembros if perfil_tiene_foto(db, u.id)}
+    fotos = con_foto(db, [u.id for _, u in miembros])
     return render(request, "grupo.html", status=status, atleta=usuario, pref="", grupo=grupo, miembros=miembros,
                   yo=yo, fotos=fotos, por_id={u.id: u for _, u in miembros}, tarjetas=res["tarjetas"], total=res["total"], insignias=res["insignias"], novedades=res["novedades"], liga=(f"{settings.base_url.rstrip('/')}/grupos/unirse/{liga}" if liga else None),
                   error=error, lleno=len(miembros) >= MAX_MIEMBROS)
@@ -124,9 +124,10 @@ def api_grupo(gid: int, usuario=Depends(actual), db: Session = Depends(get_db)):
     miembros = miembros_de(db, gid)
     res = grupos_resumen.resumen(db, miembros)
     nombres = {u.id: nombre_de(u) for _, u in miembros}
+    fotos = con_foto(db, [u.id for _, u in miembros])
     return {"grupo": {"id": gid, "nombre": db.get(Grupo, gid).nombre}, "yo": usuario.id,
             "miembros": [{"usuario_id": u.id, "nombre": nombres[u.id],
-                          "foto": f"/perfil/foto/{u.id}" if perfil_tiene_foto(db, u.id) else None,
+                          "foto": f"/perfil/foto/{u.id}" if u.id in fotos else None,
                           "tarjeta": res["tarjetas"][u.id]}
                          for m, u in miembros],
             "total": res["total"], "insignias": res["insignias"], "novedades": res["novedades"],
@@ -268,3 +269,8 @@ async def quitar(gid: int, uid: int, request: Request, usuario=Depends(actual), 
 def perfil_tiene_foto(db: Session, uid: int) -> bool:
     from .perfil import tiene_foto
     return tiene_foto(db, uid)
+
+
+def con_foto(db: Session, ids) -> set[int]:
+    from .perfil import con_foto as _con_foto
+    return _con_foto(db, ids)

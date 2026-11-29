@@ -39,7 +39,7 @@ def borrar(cl, cid, csrf=True):
 def preparar(web_ctx, monkeypatch):
     a, b, c, gid = tres(web_ctx)
     ua, ub = uid_de(web_ctx, "a@x.com"), uid_de(web_ctx, "b@x.com")
-    monkeypatch.setattr(feed.calculo, "calcular", falso_calcular({ua: [(1, act())], ub: [(2, act())]}))
+    monkeypatch.setattr(feed.calculo, "calcular_base", falso_calcular({ua: [(1, act())], ub: [(2, act())]}))
     clave = next(x["clave"] for x in ids_feed(a)["items"] if x["usuario_id"] == ua)
     return a, b, c, gid, ua, ub, clave
 
@@ -170,7 +170,7 @@ def test_punto_de_nuevo(web_ctx, monkeypatch):
         for u in db.query(Usuario):
             u.juntos_visto = ahora() - timedelta(hours=2)
         db.commit()
-    monkeypatch.setattr(feed.calculo, "calcular", falso_calcular({ua: [(0, act())], ub: [(0, act())]}))
+    monkeypatch.setattr(feed.calculo, "calcular_base", falso_calcular({ua: [(0, act())], ub: [(0, act())]}))
     clave = next(i["clave"] for i in ids_feed(a)["items"] if i["usuario_id"] == ua)
     assert nuevo(a) is False and nuevo(b) is False                     # sin subidas ni comentarios
     # b sube actividad (su última subida es posterior a la visita de a)
@@ -188,7 +188,7 @@ def test_punto_de_nuevo(web_ctx, monkeypatch):
     comentar(a, ub, next(i["clave"] for i in ids_feed(a)["items"] if i["usuario_id"] == ub), "mío")
     assert nuevo(b) is True
     # actividad vieja (anterior a la visita) no enciende aunque la subida sea nueva
-    monkeypatch.setattr(feed.calculo, "calcular", falso_calcular({ua: [(30, act())], ub: [(30, act())]}))
+    monkeypatch.setattr(feed.calculo, "calcular_base", falso_calcular({ua: [(30, act())], ub: [(30, act())]}))
     assert b.post("/api/juntos/visto", data={"csrf": csrf_de(b.get("/grupos/nuevo").text)}).status_code == 200
     with web_ctx.sesiones() as db:
         db.query(DatoGarmin).update({"actualizado": ahora() + timedelta(seconds=5)})

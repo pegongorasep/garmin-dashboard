@@ -143,7 +143,7 @@ def test_tarjeta_con_plan_solo_campos_permitidos(web_ctx, monkeypatch):
             "plan": {"eventos": [{"tipo": "carrera", "desde": "2027-01-10", "nombre": "10K"}]},
             "semanas_hoy": [{"estado": "actual", "n": 5, "plan": {"total": 3, "hechas": 2},
                              "dias": [{"fecha": f"2026-11-{23 + i}", "corrida": {"minutos": 30} if i in (1, 3) else None} for i in range(7)]}]}
-    monkeypatch.setattr(grupos_resumen.calculo, "calcular", lambda db, u: data)
+    monkeypatch.setattr(grupos_resumen.calculo, "calcular_base", lambda db, u: data)
     with web_ctx.sesiones() as db:
         from web.modelos import Ajustes, Plan
         u = db.query(Usuario).filter_by(correo="a@x.com").one()
@@ -164,7 +164,7 @@ def test_tarjeta_sin_plan_usa_semana_libre(web_ctx, monkeypatch):
     gid = crear(a)
     sl = {"actividades": 3, "minutos": 95.4, "racha_semanas": 4, "km": 9, "nombre": "Ruta secreta",
           "dias": [{"actividades": [{"nombre": "Correr", "minutos": 30}] if i in (0, 2, 3) else [], "futuro": i > 3} for i in range(7)]}
-    monkeypatch.setattr(grupos_resumen.calculo, "calcular", lambda db, u: {"semana_libre": sl})
+    monkeypatch.setattr(grupos_resumen.calculo, "calcular_base", lambda db, u: {"semana_libre": sl})
     with web_ctx.sesiones() as db:
         u = db.query(Usuario).filter_by(correo="a@x.com").one()
         u.sin_plan = True
@@ -227,7 +227,7 @@ def test_tarjeta_nuevos_campos_racha_record_carrera(web_ctx, monkeypatch):
             "racha": {"semanas": 2, "modo": "plan"},
             "progreso": {"corridas": [{"fecha": "2026-11-05", "km": 5.0}, {"fecha": "2026-11-24", "km": 7.0}]},
             "semanas_hoy": [sem("pasada", 1, 1), sem("pasada", 2, 3), sem("pasada", 3, 2), sem("actual", 4, 3, inicio="2026-11-23")]}
-    monkeypatch.setattr(grupos_resumen.calculo, "calcular", lambda db, u: data)
+    monkeypatch.setattr(grupos_resumen.calculo, "calcular_base", lambda db, u: data)
     with web_ctx.sesiones() as db:
         from web.modelos import Ajustes, Plan
         u = db.query(Usuario).filter_by(correo="a@x.com").one()

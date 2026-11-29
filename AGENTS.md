@@ -98,7 +98,7 @@ Conexión con Garmin y GitHub
 - `garmin_key.py`: `/garmin/key`, guía cuando Garmin rechaza la key. Rutas.
 
 Plan, ajustes y datos propios
-- `calculo.py`: arma el `data.json` de una persona con el motor a partir de la base (`calcular`, `calcular_propuesta`). Lógica.
+- `calculo.py`: arma el `data.json` de una persona con el motor a partir de la base (`calcular`; `calcular_base` = solo lo común con caché, para tarjetas, feed y perfil; `calcular_propuesta`). Lógica.
 - `plan_vivo.py`: metas, eventos, repetir/retomar, escalera y edición de sesiones (`plan_efectivo`). Lógica pura.
 - `plan_web.py`: `/plan` y `/plan/sesion/<n>/<id>`. Rutas. `plan_nuevo.py`: `/plan/nuevo` (Motor v6, guiado). Rutas.
 - `ajustes_web.py`: `/ajustes`, `/historial` (deshacer) y `/cuerpo` (InBody); `resolver` decide con `puede_editar`. Rutas.

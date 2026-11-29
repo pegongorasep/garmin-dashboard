@@ -8,6 +8,7 @@ import io
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import RedirectResponse, Response
 from PIL import Image, ImageOps, UnidentifiedImageError
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from . import auth, onboarding, permisos
@@ -42,6 +43,14 @@ def color_de(usuario_id: int) -> int:
 
 def tiene_foto(db: Session, usuario_id: int) -> bool:
     return db.get(FotoPerfil, usuario_id) is not None
+
+
+def con_foto(db: Session, ids) -> set[int]:
+    """Cuáles de `ids` tienen foto, con una sola consulta (sin traer los bytes)."""
+    ids = list(ids)
+    if not ids:
+        return set()
+    return set(db.scalars(select(FotoPerfil.usuario_id).where(FotoPerfil.usuario_id.in_(ids))).all())
 
 
 def procesar_foto(datos: bytes) -> bytes:

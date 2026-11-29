@@ -52,7 +52,7 @@ def _nivel(db: Session, uid: int) -> str | None:
 
 def _datos(db: Session, dueno: Usuario) -> dict | None:
     try:
-        return calculo.calcular(db, dueno)
+        return calculo.calcular_base(db, dueno)
     except Exception:   # sin ajustes, sin datos o data.json inválido: el perfil sale sin esas secciones
         log.info("persona: usuario %s sin data.json", dueno.id, exc_info=True)
         return None
@@ -102,7 +102,7 @@ def perfil(db: Session, viewer: Usuario, dueno_id: int, secret: str) -> dict | N
         if ver_plan or ver_act:   # semanas y planes siguen «compartir plan»; carreras, «compartir actividades»
             out["logros"] = {k: v for k, v in logros.resumen(db, dueno.id, data, ver_plan, ver_act).items() if v is not None}
     if ver_act:
-        f = feed.feed(db, viewer, secret, None, persona=dueno.id, por_pagina=ACTIVIDADES_PERFIL)
+        f = feed.feed(db, viewer, secret, None, persona=dueno.id, por_pagina=ACTIVIDADES_PERFIL, datos=data)
         out["actividades"] = {"items": f["items"], "siguiente": f["siguiente"]}
         out["emojis"] = f["emojis"]
     return out

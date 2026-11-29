@@ -55,7 +55,7 @@ def escena(web_ctx, monkeypatch):
     a, b, c, gid = tres(web_ctx)
     ua, ub = uid_de(web_ctx, "a@x.com"), uid_de(web_ctx, "b@x.com")
     nombrar(web_ctx, a="Ana", b="Beto")
-    monkeypatch.setattr(feed.calculo, "calcular", falso_calcular({ua: [(1, act())], ub: [(2, act())]}))
+    monkeypatch.setattr(feed.calculo, "calcular_base", falso_calcular({ua: [(1, act())], ub: [(2, act())]}))
     for cl, n in ((a, "a"), (b, "b")):
         suscribir(cl, n)
     clave = next(x["clave"] for x in ids_feed(a)["items"] if x["usuario_id"] == ua)

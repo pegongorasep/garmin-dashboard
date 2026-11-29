@@ -35,7 +35,7 @@ def test_feed_matriz_de_visibilidad(web_ctx, monkeypatch):
         db.add(Coach(atleta_id=ua, coach_id=ue))
         db.get(Usuario, ud).compartir_actividades = False   # d apaga el interruptor
         db.commit()
-    monkeypatch.setattr(feed.calculo, "calcular", falso_calcular({u: [(1, act())] for u in (ua, ub, uc, ud, ue)}))
+    monkeypatch.setattr(feed.calculo, "calcular_base", falso_calcular({u: [(1, act())] for u in (ua, ub, uc, ud, ue)}))
     quienes = lambda cl: sorted(x["usuario_id"] for x in ids_feed(cl)["items"])   # noqa: E731
     assert quienes(a) == sorted([ua, ub])                # sí: grupo; no: d (interruptor apagado)
     assert quienes(b) == sorted([ua, ub])
@@ -48,7 +48,7 @@ def test_feed_matriz_de_visibilidad(web_ctx, monkeypatch):
 def test_feed_pausa_en_todos_los_grupos_oculta(web_ctx, monkeypatch):
     a, b, c, gid = tres(web_ctx)
     ua, ub = uid_de(web_ctx, "a@x.com"), uid_de(web_ctx, "b@x.com")
-    monkeypatch.setattr(feed.calculo, "calcular", falso_calcular({ua: [(1, act())], ub: [(1, act())]}))
+    monkeypatch.setattr(feed.calculo, "calcular_base", falso_calcular({ua: [(1, act())], ub: [(1, act())]}))
     post(b, f"/grupos/{gid}/pausar", pausado="1")
     assert [x["usuario_id"] for x in ids_feed(a)["items"]] == [ua]
     assert sorted(x["usuario_id"] for x in ids_feed(b)["items"]) == sorted([ua, ub])   # pausar es lo que ella comparte, no lo que ve
@@ -57,7 +57,7 @@ def test_feed_pausa_en_todos_los_grupos_oculta(web_ctx, monkeypatch):
 def test_feed_orden_paginas_sin_duplicados_y_campos(web_ctx, monkeypatch):
     a, b, c, gid = tres(web_ctx)
     ua, ub = uid_de(web_ctx, "a@x.com"), uid_de(web_ctx, "b@x.com")
-    monkeypatch.setattr(feed.calculo, "calcular", falso_calcular({
+    monkeypatch.setattr(feed.calculo, "calcular_base", falso_calcular({
         ua: [(i, act(minutos=30 + i)) for i in range(1, 15)] + [(1, act("fuerza", 45, None))],
         ub: [(i, act(minutos=60 + i)) for i in range(1, 12)]}))
     p1 = ids_feed(a)
@@ -80,7 +80,7 @@ def test_feed_sesion_del_plan_solo_si_comparte_el_plan(web_ctx, monkeypatch):
     a, b, c, gid = tres(web_ctx)
     ua = uid_de(web_ctx, "a@x.com")
     s = {"nombre": "Fácil 1", "estado": "hecha"}
-    monkeypatch.setattr(feed.calculo, "calcular", falso_calcular({ua: [(1, act(sesion=s))]}))
+    monkeypatch.setattr(feed.calculo, "calcular_base", falso_calcular({ua: [(1, act(sesion=s))]}))
     assert ids_feed(b)["items"][0]["sesion"] == {"nombre": "Fácil 1", "n": 3}
     with web_ctx.sesiones() as db:
         db.get(Usuario, ua).compartir_plan = False
@@ -94,7 +94,7 @@ def test_e7_actividad_manual_lleva_marca_y_conserva_reacciones_sin_nota(web_ctx,
     ua = uid_de(web_ctx, "a@x.com")
     secreta = "NOTA-PRIVADA-E7"
     actividad = {**act(manual=True), "nota": secreta}
-    monkeypatch.setattr(feed.calculo, "calcular", falso_calcular({ua: [(1, actividad)]}))
+    monkeypatch.setattr(feed.calculo, "calcular_base", falso_calcular({ua: [(1, actividad)]}))
     item = ids_feed(b)["items"][0]
     assert item["manual"] is True and secreta not in json.dumps(item)
     assert reaccionar(b, ua, item["clave"]).status_code == 200
@@ -136,7 +136,7 @@ def reaccionar(cl, uid, clave, emoji="🔥", csrf=True):
 def test_reacciones_toggle_conteo_y_404(web_ctx, monkeypatch):
     a, b, c, gid = tres(web_ctx)
     ua, ub, uc = (uid_de(web_ctx, f"{x}@x.com") for x in "abc")
-    monkeypatch.setattr(feed.calculo, "calcular", falso_calcular({ua: [(1, act())], uc: [(1, act())]}))
+    monkeypatch.setattr(feed.calculo, "calcular_base", falso_calcular({ua: [(1, act())], uc: [(1, act())]}))
     clave = ids_feed(a)["items"][0]["clave"]
     r = reaccionar(b, ua, clave)
     assert r.status_code == 200 and r.json()["reacciones"] == {"🔥": {"n": 1, "quienes": ["Ana Prueba"], "mia": True}}
@@ -164,7 +164,7 @@ def test_reacciones_toggle_conteo_y_404(web_ctx, monkeypatch):
 def test_reaccion_exige_csrf(web_ctx, monkeypatch):
     a, b, c, gid = tres(web_ctx)
     ua = uid_de(web_ctx, "a@x.com")
-    monkeypatch.setattr(feed.calculo, "calcular", falso_calcular({ua: [(1, act())]}))
+    monkeypatch.setattr(feed.calculo, "calcular_base", falso_calcular({ua: [(1, act())]}))
     clave = ids_feed(a)["items"][0]["clave"]
     assert reaccionar(b, ua, clave, csrf=False).status_code == 403
     assert b.post("/api/juntos/reaccionar", data={"csrf": "malo", "dueno": ua, "clave": clave, "emoji": "🔥"}).status_code == 403
