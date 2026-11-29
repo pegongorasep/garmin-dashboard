@@ -1,0 +1,274 @@
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Tu viaje</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;600;700&display=swap">
+<style>
+/* Pantalla de la app en una columna; los controles del boceto van aparte, al lado o abajo. */
+:root{--page:#eef3f7;--surface:#fff;--ink:#1d2a3a;--ink2:#44546a;--muted:#5e6e80;--grid:#d8e1ea;--accent:#177e75;--on-accent:#fff;--accent-bg:rgba(23,126,117,.12);
+--mar:#b9e0ea;--mar2:#8ecadb;--tierra:#d3e8b4;--orilla:#f6e7b6;--mata:#8dbb72;--mata2:#6fa15d;--camino:#fff;--falta:#7f9a68;
+--papel:#eaf1ee;--papel2:#cfdedb;--tinta1:#1f5fae;--tinta2:#b0305f;--tinta3:#1b7a4b;--tinta4:#6a3fb0;--tinta5:#b8501b;--hueco:#8fa39f;
+--i1:#e8dcc0;--i2:#bda77c;--i3:#f2b632;--i4:#d9503f;--i5:#3b7fc4;--i6:#fff;--i7:#4b9a56;--i8:#6b4a35;
+--p1:#2a78d6;--p2:#d9780f;--p3:#a8326e;--p4:#6250d6;--tapa:#134a52;--on-tapa:#f3d58a;--sombra:0 1px 2px rgba(29,42,58,.06),0 0 0 1px rgba(29,42,58,.07);--f:Lexend,system-ui,-apple-system,"Segoe UI",sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--page:#111a24;--surface:#1a2532;--ink:#e9eef4;--ink2:#c0cbd8;--muted:#95a4b5;--grid:#2a3746;--accent:#52cfc2;--on-accent:#111a24;--accent-bg:rgba(82,207,194,.18);
+--mar:#153a4d;--mar2:#25566c;--tierra:#2c5348;--orilla:#6f6a45;--mata:#3f7358;--mata2:#4f8a66;--camino:#f2f5e6;--falta:#86a78f;
+--papel:#22323a;--papel2:#33474f;--tinta1:#7fb4f5;--tinta2:#f08ab2;--tinta3:#66d19a;--tinta4:#bda2f5;--tinta5:#f2a066;--hueco:#6f858b;
+--i1:#d8cba8;--i2:#a08c64;--i3:#f0b63a;--i4:#e0614f;--i5:#5a9be0;--i6:#eef2f5;--i7:#58ac66;--i8:#8a6548;
+--p1:#4d9bf5;--p2:#fab219;--p3:#f06aa5;--p4:#b79df2;--tapa:#0d3840;--on-tapa:#f3d58a;--sombra:0 0 0 1px rgba(180,200,230,.1)}}
+:root[data-theme="dark"]{color-scheme:dark;--page:#111a24;--surface:#1a2532;--ink:#e9eef4;--ink2:#c0cbd8;--muted:#95a4b5;--grid:#2a3746;--accent:#52cfc2;--on-accent:#111a24;--accent-bg:rgba(82,207,194,.18);
+--mar:#153a4d;--mar2:#25566c;--tierra:#2c5348;--orilla:#6f6a45;--mata:#3f7358;--mata2:#4f8a66;--camino:#f2f5e6;--falta:#86a78f;
+--papel:#22323a;--papel2:#33474f;--tinta1:#7fb4f5;--tinta2:#f08ab2;--tinta3:#66d19a;--tinta4:#bda2f5;--tinta5:#f2a066;--hueco:#6f858b;
+--i1:#d8cba8;--i2:#a08c64;--i3:#f0b63a;--i4:#e0614f;--i5:#5a9be0;--i6:#eef2f5;--i7:#58ac66;--i8:#8a6548;
+--p1:#4d9bf5;--p2:#fab219;--p3:#f06aa5;--p4:#b79df2;--tapa:#0d3840;--on-tapa:#f3d58a;--sombra:0 0 0 1px rgba(180,200,230,.1)}
+*{box-sizing:border-box}
+body{background:var(--page);color:var(--ink);font:400 14px/1.45 var(--f);padding-block:16px 40px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.todo{display:grid;gap:20px;max-width:440px;margin:0 auto}
+@media(min-width:860px){.todo{grid-template-columns:440px 320px;max-width:780px;align-items:start}}
+.app,.lado{display:grid;gap:12px;min-width:0}
+h1{font-size:22px;line-height:1.2;margin:0}h2{font-size:15px;margin:0}p{margin:0}
+button{font:600 14px/1.2 var(--f);color:var(--ink);background:var(--surface);border:0;box-shadow:inset 0 0 0 1px var(--grid);border-radius:12px;min-height:44px;padding:8px 14px;cursor:pointer}
+button:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.pri{background:var(--accent);color:var(--on-accent);box-shadow:none}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--grid);border-radius:14px;padding:4px}
+.tabs button{background:transparent;box-shadow:none;min-height:40px;border-radius:11px}
+.tabs button[aria-selected="true"]{background:var(--surface);color:var(--accent)}
+.card{background:var(--surface);border-radius:20px;box-shadow:var(--sombra);overflow:hidden}
+.cuerpo{padding:14px 16px;display:grid;gap:10px}
+.mapa{position:relative;background:var(--mar)}
+.mapa svg{display:block;width:100%;height:auto}
+.chips{position:absolute;top:10px;left:10px;right:10px;display:flex;justify-content:space-between;gap:8px;pointer-events:none}
+.chips>*{pointer-events:auto;background:var(--surface);border-radius:999px;min-height:40px;padding:8px 14px;font:600 12.5px/1.6 var(--f);box-shadow:var(--sombra)}
+.num{font:600 34px/1.1 var(--f);font-variant-numeric:tabular-nums}.num small{font-size:15px;color:var(--muted);font-weight:400}
+.barra{height:10px;border-radius:9px;background:var(--grid);overflow:hidden}.barra i{display:block;height:100%;background:var(--accent);border-radius:9px}
+.sec{color:var(--ink2);min-height:2.9em}.mini{color:var(--muted);font-size:12.5px}
+.fila{display:flex;gap:8px;flex-wrap:wrap}.fila>button{flex:1 1 auto}
+.lbl{font:600 11px var(--f);fill:var(--ink);paint-order:stroke;stroke:var(--tierra);stroke-width:4px;stroke-linejoin:round;text-anchor:middle}
+.lbl.no{fill:var(--ink2);font-weight:400}
+.ola{animation:ola 4s ease-in-out infinite alternate}@keyframes ola{to{transform:translateX(7px)}}
+.flota{animation:flota 2.6s ease-in-out infinite alternate}@keyframes flota{to{transform:translateY(-4px)}}
+.aspas{animation:gira 7s linear infinite}@keyframes gira{to{transform:rotate(360deg)}}
+.nube{animation:nube 26s ease-in-out infinite alternate}@keyframes nube{to{transform:translateX(60px)}}
+.brinca{animation:brinca .6s}@keyframes brinca{35%{transform:scale(1.4)}65%{transform:scale(.92)}}
+.late{animation:late 1.8s ease-out infinite}@keyframes late{from{r:13px;opacity:.6}to{r:27px;opacity:0}}
+.caja{transform-box:fill-box;transform-origin:50% 100%}
+.mas{position:absolute;left:50%;top:40%;transform:translateX(-50%);font:700 30px var(--f);color:var(--accent);paint-order:stroke;-webkit-text-stroke:6px var(--surface);pointer-events:none;opacity:0}
+.mas.va{animation:sube 1.5s}@keyframes sube{0%{opacity:0;top:48%}20%{opacity:1}80%{opacity:1}100%{opacity:0;top:26%}}
+.llego{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:10px;background:color-mix(in srgb,var(--papel) 94%,transparent);padding:16px;text-align:center}
+.llego .sello{width:170px}
+.golpe{animation:golpe .5s cubic-bezier(.2,1.3,.4,1) both}@keyframes golpe{from{transform:scale(2.6) rotate(18deg);opacity:0}60%{transform:scale(.94) rotate(0);opacity:1}to{transform:none}}
+.rutas{display:grid;gap:8px}
+.ruta{display:grid;grid-template-columns:46px 1fr auto;gap:10px;align-items:center;text-align:left;width:100%;padding:8px 12px}
+.ruta svg{width:46px;height:46px}.ruta span{display:block;font-weight:400;font-size:12.5px;color:var(--ink2)}
+.ruta em{font:700 10.5px var(--f);font-style:normal;color:var(--accent);background:var(--accent-bg);border-radius:99px;padding:5px 9px}
+.ruta[aria-current="true"]{box-shadow:inset 0 0 0 2px var(--accent)}
+.libro{perspective:1400px}
+.hoja{background:var(--papel);border-radius:20px;box-shadow:var(--sombra);padding:14px 14px 12px;position:relative;overflow:hidden;height:540px;display:grid;grid-template-rows:auto 1fr auto;gap:8px;transform-origin:0 50%}
+.hoja.pasa{animation:pasa .45s ease-out}@keyframes pasa{from{transform:rotateY(-38deg);opacity:.4}}
+.hoja>svg.agua{position:absolute;inset:0;width:100%;height:100%;color:var(--papel2)}
+.hoja>*{position:relative}
+.cab{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.cab span{font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+.sellos{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;align-content:space-evenly}
+.sellos button{background:none;box-shadow:none;padding:0;display:grid;justify-items:center;border-radius:14px;min-width:0;font-weight:400}
+.sellos .sello{width:min(100%,118px)}
+.sellos.dos{grid-template-columns:repeat(2,1fr)}.dos .sello{width:min(100%,142px)}.dos button:nth-child(5){grid-column:1/-1;justify-self:center;width:142px}
+.tapa{background:var(--tapa);color:var(--on-tapa)}
+.tapa .centro{display:grid;place-content:center;justify-items:center;gap:18px;text-align:center}
+.tapa .cab,.tapa .cab span,.tapa .det{color:var(--on-tapa)}
+.det{min-height:3.1em;font-size:13px;color:var(--ink2);display:grid;align-content:center;text-align:center}
+.pag{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center;text-align:center;color:var(--muted);font-size:12.5px}
+.lado .card{padding:16px;display:grid;gap:12px;overflow:visible}
+label{display:grid;gap:4px;font-weight:600}input[type=range]{width:100%;accent-color:var(--accent);min-height:32px}
+ul{margin:0;padding-left:18px;display:grid;gap:6px;color:var(--ink2)}
+.nav{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;background:var(--surface);border-radius:20px;padding:6px;box-shadow:var(--sombra);position:sticky;bottom:max(8px,env(safe-area-inset-bottom,0px));z-index:3}
+.nav button{background:none;box-shadow:none;font-size:12.5px;color:var(--ink2);padding:8px 2px}.nav button[aria-current="true"]{background:var(--accent-bg);color:var(--accent)}.nav button:disabled{opacity:.45;cursor:default}
+.tabs.tres{grid-template-columns:repeat(3,1fr)}.tabs button:disabled{opacity:.5;cursor:default}
+.linea{display:grid;grid-template-columns:46px 1fr auto;gap:12px;align-items:center;width:100%;text-align:left;border-radius:20px;padding:12px 16px;background:var(--surface);box-shadow:var(--sombra)}
+.linea svg{width:46px;height:46px}.linea span{display:block;font-weight:400;font-size:12.5px;color:var(--ink2);margin-bottom:6px}.linea .barra{height:6px}
+.falso{padding:16px;color:var(--muted);min-height:92px;display:grid;align-content:center;gap:4px}.falso b{color:var(--ink2)}
+.gente{display:grid;gap:6px}.gente button{display:grid;grid-template-columns:34px 1fr auto;gap:10px;align-items:center;text-align:left;width:100%}
+.gente i{width:30px;height:30px;border-radius:50%;display:grid;place-content:center;font-style:normal;color:var(--surface);font-weight:700}
+.gente span{font-weight:400;font-size:12.5px;color:var(--ink2);font-variant-numeric:tabular-nums}.gente [aria-pressed="true"]{box-shadow:inset 0 0 0 2px var(--accent)}
+.multi{display:flex;gap:0}.multi i{border-radius:0}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}.mas{display:none}}
+</style>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="tinta" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".55" numOctaves="2" seed="4" result="r"/><feDisplacementMap in="SourceGraphic" in2="r" scale="1.8" result="d"/><feColorMatrix in="r" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -3 2.6" result="m"/><feComposite in="d" in2="m" operator="in"/></filter></svg>
+<div class="todo">
+<main class="app">
+  <h1 id="tit"></h1>
+  <div id="vista"></div>
+  <nav class="nav" aria-label="Secciones"><button id="n-hoy">Hoy</button><button id="n-plan" disabled>Plan</button><button id="n-viaje">Progreso</button><button id="n-grupo">Grupos</button></nav>
+</main>
+<aside class="lado">
+  <div class="card"><h2>Controles del boceto</h2>
+    <p class="mini">Esto no iría en la app. Los datos son de ejemplo.</p>
+    <div class="fila"><button id="c3">Correr 3 km</button><button id="c6">Correr 6 km</button><button id="c15">Correr 15 km</button></div>
+    <button id="cfin">Correr hasta llegar</button>
+    <label for="ritmo"><span>Corres <b id="rv">20</b> km por semana</span><input id="ritmo" type="range" min="5" max="60" step="5" value="20"></label>
+    <button id="cero">Empezar desde cero</button>
+  </div>
+  <div class="card"><h2>Qué probar</h2><ul><li>Empieza en Hoy y toca la tarjeta del viaje.</li><li>En Grupos, corre varias veces: cada quien pinta su tramo. Toca a una persona para ver el suyo.</li><li>Corre hasta llegar y mira caer el sello.</li><li>Escoge otra ruta, o vuelve a correr sin escoger: empieza sola la recomendada.</li><li>Cambia de destino a Holanda.</li><li>Pasa las hojas del pasaporte y toca un sello.</li></ul><p class="mini">Distancias por carretera aproximadas; la costa es un dibujo simplificado.</p></div>
+</aside>
+</div>
+<script>
+(()=>{
+const $=s=>document.querySelector(s), W=400,H=390;
+// ── dibujos: base en (0,0), hacia arriba ──
+const r=(x,y,w,h,f)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="var(--${f})"/>`, p=(d,f)=>`<path d="${d}" fill="var(--${f})"/>`, c=(x,y,q,f)=>`<circle cx="${x}" cy="${y}" r="${q}" fill="var(--${f})"/>`;
+const linea=(d,f,w=2)=>`<path d="${d}" fill="none" stroke="var(--${f})" stroke-width="${w}" stroke-linecap="round"/>`;
+const aspas=(y,q)=>`<g transform="translate(0 ${y})"><g class="aspas">${[0,90,180,270].map(a=>`<g transform="rotate(${a+20})">${r(-1,-q,2,q,"i8")}${r(1,-q,5,q-6,"i6")}</g>`).join("")}</g>${c(0,0,2.6,"i8")}</g>`;
+const palma=(x,y,k=1)=>`<g transform="translate(${x} ${y}) scale(${k})">${linea("M0 0Q3 -10 0 -20","i8",3)}${linea("M0 -20Q-9 -27 -13 -17M0 -20Q9 -27 13 -17M0 -20Q-5 -32 -12 -28M0 -20Q5 -32 12 -28","i7",3)}</g>`;
+const DIB={
+ merida:r(-16,-18,32,18,"i1")+r(-16,-32,9,32,"i1")+r(7,-32,9,32,"i1")+p("M-17 -32L-11.500 -39L-6 -32ZM6 -32L11.500 -39L17 -32Z","i4")+p("M-4 0V-8A4 4 0 0 1 4 -8V0Z","i8")+c(0,-16,3,"i2"),
+ faro:p("M-8 0L-5 -34H5L8 0Z","i6")+p("M-7.300 -8L-6.600 -16H6.600L7.300 -8ZM-5.900 -24L-5.200 -31H5.200L5.900 -24Z","i4")+r(-5,-40,10,7,"i3")+p("M-7 -40L0 -47L7 -40Z","i4"),
+ templo:r(-18,-6,36,6,"i2")+r(-14,-12,28,6,"i1")+r(-9,-26,18,14,"i1")+r(-3,-22,6,10,"i8")+r(-11,-29,22,4,"i2")+c(0,-36,5,"i3"),
+ convento:r(-20,-16,40,16,"i3")+r(-9,-28,18,28,"i3")+p("M-10 -28L0 -38L10 -28Z","i6")+[-17,-9,3,11].map(x=>p(`M${x} 0V-7A3 3 0 0 1 ${x+6} -7V0Z`,"i6")).join("")+c(0,-20,3,"i6"),
+ piramide:[[-24,0],[-20,-7],[-16,-14],[-12,-21],[-8,-28]].map(([x,y],i)=>r(x,y-7,-2*x,7,i%2?"i1":"i2")).join("")+r(-4,-35,8,35,"i6")+r(-7,-43,14,8,"i1")+r(-2.500,-41,5,6,"i8"),
+ uxmal:p("M-22 0Q-20 -32 -9 -36H9Q20 -32 22 0Z","i2")+p("M-5 0L-3 -36H3L5 0Z","i1")+r(-9,-45,18,9,"i1")+r(-2.500,-43,5,7,"i8"),
+ baluarte:p("M-24 0L-20 -18H20L24 0Z","i2")+[-20,-11,-2,7,15].map(x=>r(x,-23,5,6,"i2")).join("")+r(-5,-34,10,14,"i1")+p("M-6 -34Q0 -43 6 -34Z","i4")+p("M-4 0V-8A4 4 0 0 1 4 -8V0Z","i8"),
+ playa:p("M-24 0Q0 -9 24 0Z","i3")+palma(-11,-3,1.2)+linea("M9 -3L13 -22","i6",2)+p("M0 -19Q11 -35 26 -15Q13 -22 0 -19Z","i4")+p("M9 -21Q12 -28 15 -27Q19 -24 18 -18Q13 -21 9 -21Z","i6"),
+ cenote:`<ellipse cx="0" cy="-7" rx="22" ry="10" fill="var(--i2)"/><ellipse cx="0" cy="-5" rx="17" ry="7" fill="var(--i5)"/>`+linea("M-15 -12V-5M-9 -15V-7M10 -15V-6M15 -12V-7","i7",2.5),
+ pueblo:r(-14,-12,14,12,"i6")+p("M-16 -12L-7 -20L2 -12Z","i4")+r(2,-9,11,9,"i1")+p("M0 -9L7.500 -16L15 -9Z","i8")+r(-9,-7,4,7,"i8"),
+ haya:r(-20,-18,40,18,"i4")+p("M-8 -18L0 -30L8 -18Z","i4")+r(-21,-28,7,28,"i4")+r(14,-28,7,28,"i4")+p("M-22 -28L-17.500 -42L-13 -28ZM13 -28L17.500 -42L22 -28Z","i5")+p("M-5 0V-9A5 5 0 0 1 5 -9V0Z","i6")+c(0,-20,3,"i6"),
+ tulipan:[[-14,"i4"],[-5,"i3"],[5,"tinta2"],[14,"i4"]].map(([x,f],i)=>linea(`M${x} 0V-${14+i%2*5}`,"i7",2.5)+p(`M${x-5} -${25+i%2*5}L${x-2} -${21+i%2*5}L${x} -${27+i%2*5}L${x+2} -${21+i%2*5}L${x+5} -${25+i%2*5}V-${19+i%2*5}A5 6 0 0 1 ${x-5} -${19+i%2*5}Z`,f)).join(""),
+ molino:p("M-10 0L-6 -28H6L10 0Z","i8")+p("M-7 -28Q0 -38 7 -28Z","i2")+r(-3,-8,6,8,"i6")+r(-12,-10,24,2,"i6")+aspas(-29,21),
+ torre:r(-8,-30,16,30,"i1")+r(-6,-40,12,10,"i1")+p("M-6 -40L0 -56L6 -40Z","i5")+c(0,-35,3.5,"i6")+p("M-3 0V-7A3 3 0 0 1 3 -7V0Z","i8")+r(-20,-13,12,13,"i4")+p("M-21 -13L-14 -20L-8 -13Z","i5"),
+ puente:linea("M-2 -42L4 0M-2 -42L10 -4M-2 -42L17 -4M-2 -42L24 -4M-2 -42L-20 -4","i6",2)+r(-25,-6,50,5,"i5")+linea("M-2 -44L3 0","i6",4),
+ canal:[[-22,"i4",0],[-7,"i8",6],[8,"i5",2]].map(([x,f,e])=>r(x,-24-e,14,24+e,f)+p(`M${x} -${24+e}V-${29+e}H${x+3}V-${33+e}H${x+11}V-${29+e}H${x+14}V-${24+e}Z`,f)+[0,1].map(i=>r(x+2.500,-(21+e-i*8),3.500,5,"i6")+r(x+8,-(21+e-i*8),3.500,5,"i6")).join("")+r(x+5,-7,4,7,"i6")).join(""),
+ laguna:`<ellipse cx="0" cy="-6" rx="26" ry="8" fill="var(--i5)"/>`+r(-16,-9,24,2,"i8")+r(-15,-9,2,7,"i8")+r(5,-9,2,7,"i8")+palma(17,-5,1.1),
+ aldea:r(-16,-11,26,11,"i6")+p("M-20 -10Q-14 -30 -3 -30Q8 -30 14 -10Z","i2")+r(-6,-8,6,8,"i7")+p("M8 -1H26L22 6H12Z","i8")+linea("M17 -1V-10","i8",2),
+ arcos:r(-26,-15,52,15,"i2")+[-21,-7,7].map(x=>p(`M${x} 0V-4A7 7 0 0 1 ${x+14} -4V0Z`,"i5")).join("")+r(-28,-18,56,4,"i1"),
+};
+// ── datos: agregar un destino es agregar un bloque como estos ──
+const D={
+yuc:{n:"Península de Yucatán",corto:"Yucatán",ini:["Mérida",-89.62,20.97,"merida"],
+ tierra:[[-93,17],[-92.5,18.6],[-91.8,18.65],[-91.2,18.9],[-90.75,19.3],[-90.72,19.6],[-90.56,19.84],[-90.49,20.3],[-90.4,20.7],[-90.3,21],[-90,21.16],[-89.66,21.3],[-89.2,21.36],[-88.7,21.46],[-88.2,21.59],[-87.6,21.5],[-87.2,21.58],[-86.92,21.42],[-86.83,21.2],[-86.78,21.1],[-86.88,20.88],[-87.05,20.62],[-87.4,20.25],[-87.48,19.9],[-87.5,19.3],[-87.7,18.7],[-87.8,18.2],[-88.3,17]],
+ agua:null,isla:[-86.92,20.42,.1,.24],deco:["ceiba","agave"],mar:["flamenco","lancha"],
+ rutas:[
+ {id:"pro",n:"Progreso",km:35,s:[["Dzibilchaltún",-89.6,21.09,17,"templo"],["Progreso",-89.66,21.28,35,"faro"]],dato:"Su muelle mide unos 6.5 km: casi una corrida tuya."},
+ {id:"iza",n:"Izamal",km:70,s:[["Tixkokob",-89.39,21,25,"pueblo"],["Izamal",-89.02,20.93,70,"convento"]],dato:"La ciudad amarilla."},
+ {id:"chi",n:"Chichén Itzá",km:120,s:[["Hoctún",-89.2,20.86,48,"pueblo"],["Chichén Itzá",-88.57,20.68,120,"piramide"]],dato:"La pirámide tiene 365 escalones."},
+ {id:"cam",n:"Campeche",km:230,s:[["Uxmal",-89.77,20.36,80,"uxmal"],["Hopelchén",-89.84,19.75,145,"pueblo"],["Campeche",-90.53,19.85,230,"baluarte"]],dato:"Amurallada para defenderse de los piratas."},
+ {id:"can",n:"Cancún",km:310,s:[["Chichén Itzá",-88.57,20.68,120,"piramide"],["Valladolid",-88.2,20.69,160,"cenote"],["Cancún",-86.85,21.16,310,"playa"]],dato:"De lado a lado de la península, con tus piernas."}],
+ grupo:[{id:"gca",n:"Cancún",km:310,s:[["Chichén Itzá",-88.57,20.68,120,"piramide"],["Valladolid",-88.2,20.69,160,"cenote"],["Cancún",-86.85,21.16,310,"playa"]],dato:"De lado a lado, entre todos."},
+ {id:"gba",n:"Bacalar",km:390,s:[["Izamal",-89.02,20.93,70,"convento"],["Valladolid",-88.2,20.69,165,"cenote"],["Bacalar",-88.39,18.68,390,"laguna"]],dato:"La laguna de los siete colores."},
+ {id:"gvu",n:"Vuelta a la península",km:1300,s:[["Campeche",-90.53,19.85,180,"baluarte"],["Bacalar",-88.39,18.68,580,"laguna"],["Tulum",-87.46,20.21,800,"templo"],["Cancún",-86.85,21.16,930,"playa"],["Chichén Itzá",-88.57,20.68,1130,"piramide"],["Mérida",-89.61,20.96,1300,"merida"]],dato:"Le dieron la vuelta completa."}]},
+hol:{n:"Holanda",corto:"Holanda",ini:["La Haya",4.3,52.08,"haya"],
+ tierra:[[2.4,50.2],[2.6,51.05],[3.2,51.35],[3.55,51.5],[3.8,51.75],[4.02,51.96],[4.22,52.1],[4.4,52.24],[4.52,52.42],[4.6,52.65],[4.7,52.92],[4.95,52.95],[5.35,53.12],[5.45,53.25],[6,53.42],[6.8,53.46],[7.1,53.35],[8.5,53.6],[8.5,50.2]],
+ agua:[[5.02,52.88],[5.35,53.03],[5.42,52.86],[5.75,52.8],[5.72,52.62],[5.45,52.48],[5.05,52.42],[5.12,52.62]],isla:[4.85,53.08,.1,.07],deco:["arbol","tulip"],mar:["velero","pato"],
+ rutas:[
+ {id:"keu",n:"Keukenhof",km:32,s:[["Leiden",4.49,52.16,18,"torre"],["Keukenhof",4.55,52.27,32,"tulipan"]],dato:"Siete millones de bulbos cada primavera."},
+ {id:"kin",n:"Kinderdijk",km:45,s:[["Delft",4.36,52.01,11,"torre"],["Róterdam",4.48,51.92,28,"puente"],["Kinderdijk",4.64,51.88,45,"molino"]],dato:"Diecinueve molinos de viento en fila."},
+ {id:"ams",n:"Ámsterdam",km:67,s:[["Leiden",4.49,52.16,18,"torre"],["Haarlem",4.64,52.38,47,"pueblo"],["Ámsterdam",4.9,52.37,67,"canal"]],dato:"Tiene más bicicletas que personas."},
+ {id:"gie",n:"Giethoorn",km:165,s:[["Utrecht",5.12,52.09,65,"torre"],["Zwolle",6.09,52.51,145,"pueblo"],["Giethoorn",6.08,52.72,165,"aldea"]],dato:"El pueblo donde las calles son canales."},
+ {id:"maa",n:"Maastricht",km:225,s:[["Róterdam",4.48,51.92,28,"puente"],["Eindhoven",5.48,51.44,140,"pueblo"],["Maastricht",5.69,50.85,225,"arcos"]],dato:"De las playas del norte a las colinas del sur."}],
+ grupo:[{id:"gma",n:"Maastricht",km:225,s:[["Róterdam",4.48,51.92,28,"puente"],["Eindhoven",5.48,51.44,140,"pueblo"],["Maastricht",5.69,50.85,225,"arcos"]],dato:"Del mar a las colinas."},
+ {id:"ggr",n:"Groninga",km:270,s:[["Ámsterdam",4.9,52.37,67,"canal"],["Giethoorn",6.08,52.72,187,"aldea"],["Groninga",6.57,53.22,270,"torre"]],dato:"De mar a mar, por los canales."},
+ {id:"gvh",n:"Vuelta a Holanda",km:825,s:[["Ámsterdam",4.9,52.37,67,"canal"],["Giethoorn",6.08,52.72,187,"aldea"],["Groninga",6.57,53.22,270,"torre"],["Maastricht",5.69,50.85,600,"arcos"],["La Haya",4.31,52.07,825,"haya"]],dato:"El país entero."}]}};
+const SV=[
+ ["30'","Sin parar","30 minutos seguidos trotando. El siguiente es de 60; tu mejor, 42","12 OCT",1],["10","Sin prisa","10 corridas fáciles seguidas sin pasarte de Z2","3 NOV",3],["100","Kilómetros","Tus primeros 100 km. El siguiente es 250; llevas 219","18 NOV",5],
+ ["II","Bien informado","Nivel 2 de Aprende; te faltan 4 lecturas para el 3","21 NOV",4],["12","De fierro","12 semanas seguidas corriendo al menos 2 veces. Llevas 7",0,5],["↩","De vuelta","Volver tras 2 semanas sin correr y sostenerlo 4",0,4],
+ ["10K","Meta","Terminar una carrera. Hay uno por distancia",0,2],["+1","Más rápido que yo","Mejorar tu marca en una distancia",0,5],["FIN","Hasta el final","Terminar un plan",0,3]];
+let E; const nuevo=()=>({d:"yuc",r:"pro",km:0,sobra:0,llego:false,sel:{},vista:"ruta",tab:"mapa",hoja:0,det:""});
+E={...nuevo(),r:"chi",km:74,sel:{pro:"26 SEP",iza:"30 OCT"}};
+const PER=E,GEN=[["Ana",1],["Beto",2],["Pedro",3],["Sofi",4]].map(([n,p])=>({n,p,km:0}));
+[52,31,74,18].forEach((k,i)=>GEN[i].km=k);const GR={...nuevo(),gr:true,tab:"grupo",r:"gca",km:175,sel:{},foco:null,turno:0};E.tab="hoy";
+let ritmo=20,corre=0;const rutas=d=>E.gr?D[d].grupo:D[d].rutas,rit=()=>E.gr?ritmo*GEN.length:ritmo;
+const ruta=()=>rutas(E.d).find(x=>x.id===E.r), todas=()=>Object.keys(D).flatMap(rutas);
+const sem=km=>{const s=km/rit();return s<1.5?"como una semana":s<7?`unas ${Math.round(s)} semanas`:`unos ${Math.max(2,Math.round(s/4.3))} meses`};
+const recom=d=>{const l=rutas(d).filter(x=>!E.sel[x.id]);const q=l.length?l:rutas(d);return q.reduce((a,b)=>Math.abs(b.km/rit()-6)<Math.abs(a.km/rit()-6)?b:a)};
+// ── geometría ──
+const azar=s=>()=>(s=Math.imul(s^s>>>15,1|s),s^=s+Math.imul(s^s>>>7,61|s),((s^s>>>14)>>>0)/4294967296);
+function cat(P,n,cerr){const o=[],L=P.length,g=i=>cerr?P[(i+L)%L]:P[Math.max(0,Math.min(L-1,i))];for(let i=0;i<(cerr?L:L-1);i++){const[a,b,q,d]=[g(i-1),g(i),g(i+1),g(i+2)];for(let k=0;k<n;k++){const t=k/n,f=j=>.5*(2*b[j]+(q[j]-a[j])*t+(2*a[j]-5*b[j]+4*q[j]-d[j])*t*t+(3*b[j]-a[j]-3*q[j]+d[j])*t*t*t);o.push([f(0),f(1)])}}if(!cerr)o.push(P[L-1]);return o}
+const dd=P=>"M"+P.map(q=>q[0].toFixed(1)+" "+q[1].toFixed(1)).join("L");
+const dentro=(x,y,P)=>{let z=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const[a,b]=P[i],[e,f]=P[j];if((b>y)!==(f>y)&&x<(e-a)*(y-b)/(f-b)+a)z=!z}return z};
+function camino(R,des,pr){const N=[des.ini,...R.s].map(q=>pr(q[1],q[2])),P=[N[0]];for(let i=0;i<N.length-1;i++){const[a,b]=[N[i],N[i+1]],dx=b[0]-a[0],dy=b[1]-a[1];[[.3,.1],[.68,-.09]].forEach(([t,o])=>{o*=i%2?-1:1;P.push([a[0]+dx*t-dy*o,a[1]+dy*t+dx*o])});P.push(b)}
+ const n=10,S=cat(P,n),ks=[0,...R.s.map(q=>q[3])],paso=3*n;
+ return{S,N,en:k=>{k=Math.min(Math.max(k,0),R.km);let i=0;while(i<ks.length-2&&k>ks[i+1])i++;const u=(i+(k-ks[i])/(ks[i+1]-ks[i]))*paso,j=Math.min(Math.floor(u),S.length-2),t=u-j;const q=[S[j][0]+(S[j+1][0]-S[j][0])*t,S[j][1]+(S[j+1][1]-S[j][1])*t];return{q,hecho:[...S.slice(0,j+1),q]}}}}
+function proy(pts,lat,mx,my){const k=Math.cos(lat*Math.PI/180),X=pts.map(q=>q[0]*k),Y=pts.map(q=>-q[1]);const a=Math.min(...X),b=Math.max(...X),e=Math.min(...Y),f=Math.max(...Y);const s=Math.min((W-2*mx)/Math.max(b-a,.05),(H-2*my)/Math.max(f-e,.05));return(x,y)=>[W/2+(x*k-(a+b)/2)*s,H/2+16+(-y-(e+f)/2)*s]}
+const DECO={ceiba:()=>linea("M0 0V-9","i8",2.5)+c(0,-12,7,"mata2")+c(-5,-9,5,"mata")+c(5,-9,5,"mata"),agave:()=>linea("M0 0L-7 -7M0 0L-3 -10M0 0L3 -10M0 0L7 -7","mata2",2.5),arbol:()=>linea("M0 0V-8","i8",2)+p("M0 -24Q8 -8 0 -5Q-8 -8 0 -24Z","mata2"),tulip:()=>[-8,0,8].map((x,i)=>linea(`M${x} 0V-5`,"mata2",1.5)+c(x,-7,2.6,["i4","i3","tinta2"][i])).join(""),
+ flamenco:()=>linea("M0 0V-11M3 0V-11","tinta2",1.3)+`<ellipse cx="3" cy="-14" rx="8" ry="5" fill="var(--tinta2)"/>`+linea("M-3 -15Q-9 -18 -5 -23Q-2 -27 -6 -28","tinta2",2.4),
+ lancha:()=>p("M-14 -5H14L9 2H-9Z","i6")+p("M-8 -5V-10H3V-5Z","i4"),velero:()=>p("M-13 -3H13L8 4H-8Z","i8")+p("M-1 -5V-26L-12 -5Z","i6")+p("M1 -5V-22L10 -5Z","i4"),pato:()=>`<ellipse cx="0" cy="-3" rx="8" ry="5" fill="var(--i6)"/>`+c(-7,-9,4,"i6")+p("M-11 -10L-15 -8L-11 -7Z","i3")};
+let ctx;
+function mapaSVG(){const des=D[E.d],todo=E.vista==="todo",R=ruta(),rs=todo?rutas(E.d):[R];
+ const pts=[[des.ini[1],des.ini[2]],...rs.flatMap(x=>x.s.map(s=>[s[1],s[2]]))];
+ const pr=proy(pts,des.ini[2],todo?48:66,todo?64:84);
+ const T=cat(des.tierra.map(q=>pr(...q)),6,true),A=des.agua&&cat(des.agua.map(q=>pr(...q)),6,true);
+ const cams=rs.map(x=>camino(x,des,pr)), C=todo?null:cams[0];
+ const tierra=(x,y)=>dentro(x,y,T)&&!(A&&dentro(x,y,A));
+ const obst=[...cams.flatMap(q=>q.S),...cams.flatMap(q=>q.N.flatMap(n=>[n,[n[0],n[1]-24],[n[0]-24,n[1]+12],[n[0]+24,n[1]+12]]))];
+ const a=azar(E.r.charCodeAt(0)*977+E.r.charCodeAt(1)*31+(todo?5:0)+7);let deco="",mar="",nm=0;const pu=[pr(des.isla[0],des.isla[1])];
+ for(let i=0;i<260;i++){const x=14+a()*(W-28),y=62+a()*(H-76),u=a();if(obst.some(o=>Math.hypot(o[0]-x,o[1]-y)<26)||pu.some(o=>Math.hypot(o[0]-x,o[1]-y)<30))continue;
+  if(tierra(x,y)){if([[18,0],[-18,0],[0,12]].some(([m,n])=>!tierra(x+m,y+n)))continue;pu.push([x,y]);deco+=`<g transform="translate(${x} ${y}) scale(${.8+u*.4})">${DECO[des.deco[u<.6?0:1]]()}</g>`}
+  else if(x>26&&x<W-26&&![[24,0],[-24,0],[0,18],[0,-26]].some(([m,n])=>tierra(x+m,y+n))){pu.push([x,y]);mar+=nm<2?`<g transform="translate(${x} ${y})"><g class="flota">${DECO[des.mar[nm++]]()}</g></g>`:`<g transform="translate(${x} ${y})"><path class="ola" d="M-11 0q5.500 -6 11 0t11 0" fill="none" stroke="var(--mar2)" stroke-width="2.500" stroke-linecap="round"/></g>`}}
+ const[ix,iy]=pr(des.isla[0],des.isla[1]),[jx,jy]=pr(des.isla[0]+des.isla[2],des.isla[1]+des.isla[3]);
+ let s=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Mapa de ${des.n}"><rect width="${W}" height="${H}" fill="var(--mar)"/>
+ <path d="${dd(T)}Z" fill="var(--tierra)" stroke="var(--mar2)" stroke-opacity=".45" stroke-width="22" stroke-linejoin="round"/><path d="${dd(T)}Z" fill="var(--tierra)" stroke="var(--orilla)" stroke-width="9" stroke-linejoin="round"/><path d="${dd(T)}Z" fill="var(--tierra)"/>
+ <ellipse cx="${ix}" cy="${iy}" rx="${Math.abs(jx-ix)}" ry="${Math.abs(jy-iy)}" fill="var(--tierra)" stroke="var(--orilla)" stroke-width="4"/>${A?`<path d="${dd(A)}Z" fill="var(--mar)" stroke="var(--orilla)" stroke-width="3"/>`:""}${mar}${deco}`;
+ cams.forEach((q,i)=>{const x=rs[i];s+=`<path d="${dd(q.S)}" fill="none" stroke="${todo&&E.sel[x.id]?"var(--accent)":"var(--falta)"}" stroke-width="5" stroke-linecap="round" ${todo&&E.sel[x.id]?"":'stroke-dasharray="1 11"'}/>`});
+ if(C)s+=`<path id="h0" fill="none" stroke="var(--camino)" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/><g id="hs"></g><path id="h1" fill="none" stroke="var(--accent)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>`;
+ const cajas=[],choca=(x,y,w)=>cajas.some(b=>Math.abs(b[0]-x)<(b[2]+w)/2+2&&Math.abs(b[1]-y)<13);
+ rs.forEach((x,i)=>cams[i].N.forEach((n,j)=>{if(!todo||!j||j===cams[i].N.length-1)cajas.push([n[0],n[1]-9,26],[n[0],n[1]-20,26])}));
+ const ya=new Set(),lug=(n,[x,y],di,k,fin,izq)=>{if(ya.has(n))return"";ya.add(n);const on=k===0||(todo?fin&&E.sel[fin]:E.km>=k),tx=n+(todo||!k?"":` · ${k}`),aw=tx.length*6.4,es=todo?.62:k===0||!fin?.82:1.15,[lx,ly]=([[x,y+20],[x+aw/2+14,y+4],[x-aw/2-14,y+4],[x,y+32],[x+aw/2+20,y+16],[x-aw/2-20,y+16],[x,y-44]].map(([m,o])=>[Math.min(Math.max(m,aw/2+5),W-aw/2-5),o]).find(([m,o])=>o<H-6&&!choca(m,o-4,aw))||[x,y+20]);cajas.push([lx,ly-4,aw]);return`<g class="lugar" data-k="${k}"><circle cx="${x}" cy="${y}" r="6" fill="${on?"var(--accent)":"var(--surface)"}" stroke="var(--surface)" stroke-width="2.500"/><g transform="translate(${x} ${y-7}) scale(${todo&&E.d==="hol"?.5:es})"><g class="caja" opacity="${on?1:.82}">${DIB[di]}</g></g><text class="lbl ${on?"":"no"}" x="${lx}" y="${ly}">${tx}</text></g>`};
+ s+=lug(des.ini[0],cams[0].N[0],des.ini[3],0);
+ rs.forEach((x,i)=>x.s.forEach((q,j)=>{const u=j===x.s.length-1;if(!todo||u)s+=lug(q[0],cams[i].N[j+1],q[4],q[3],u?x.id:"")}));
+ if(C)s+=`<g id="pin"><circle class="late" r="13" fill="var(--accent)"/><path d="M0 0L-9 -13A15 15 0 1 1 9 -13Z" fill="var(--surface)"/><circle cy="-25" r="12" fill="var(--accent)"/><text y="-20.500" text-anchor="middle" style="font:700 13px var(--f);fill:var(--on-accent)">${E.gr?GEN.length:"P"}</text></g>`;
+ s+=`<g class="nube" opacity=".75"><path d="M30 82a11 11 0 0 1 20 -7a13 13 0 0 1 24 4a9 9 0 0 1 0 14H36a8 8 0 0 1 -6 -11Z" fill="var(--i6)" opacity=".7"/></g></svg>`;ctx={C,R};return s}
+function pinta(){if(!ctx?.C)return;const{q,hecho}=ctx.C.en(E.km);$("#pin")?.setAttribute("transform",`translate(${q[0]} ${q[1]})`);["#h0",E.gr?"":"#h1"].filter(Boolean).forEach(i=>$(i)?.setAttribute("d",dd(hecho)));if(E.gr){tramos();gente()}
+ document.querySelectorAll(".lugar").forEach(g=>{const k=+g.dataset.k,ci=g.querySelector("circle");if(k&&E.km>=k&&ci.getAttribute("fill")!=="var(--accent)"){ci.setAttribute("fill","var(--accent)");const j=g.querySelector(".caja");j.setAttribute("opacity",1);j.classList.add("brinca");g.querySelector("text").classList.remove("no")}});
+ const R=ctx.R;$("#kmv").innerHTML=`${Math.floor(E.km)} <small>de ${R.km} km</small>`;$("#bar").style.width=E.km/R.km*100+"%";
+ const sig=R.s.find(x=>x[3]>E.km),f=sig?Math.ceil(sig[3]-E.km):0;$("#sig").textContent=sig?`Faltan ${f} km para ${sig[0]}. ${E.gr?"A su ritmo":"A tu ritmo"}, ${sem(R.km-E.km)} para terminar la ruta.`:`Terminaste la ruta a ${R.n}.`}
+function tramos(){let ac=0;const T=GEN.map(g=>{const a=ac;ac+=g.km;return[g,a,ac]});$("#hs").innerHTML=T.reverse().map(([g,,b])=>g.km?`<path d="${dd(ctx.C.en(b).hecho)}" fill="none" stroke="${E.foco&&E.foco!==g.n?"var(--falta)":`var(--p${g.p})`}" stroke-width="7" stroke-linejoin="round"/>`:"").join("")}
+function gente(){const R=ctx.R;GEN.forEach(g=>{const e=$("#g-"+g.n);if(e)e.textContent=`${Math.round(g.km)} km · ${Math.round(g.km/R.km*100)} % de la ruta`});const b=$("#bar");if(b&&b.parentNode.classList.contains("multi"))b.parentNode.innerHTML=`<i id="bar" style="display:none"></i>`+GEN.map(g=>`<i style="width:${g.km/R.km*100}%;background:${E.foco&&E.foco!==g.n?"var(--falta)":`var(--p${g.p})`}"></i>`).join("")}
+// ── sellos ──
+let uid=0;
+function sello(t,arte,fecha,tinta,on,forma,giro){const id="s"+(++uid),col=on?`var(--tinta${tinta})`:"var(--hueco)";
+ const F={c:q=>`<circle cx="60" cy="60" r="${q}"/>`,h:q=>`<path d="M${[0,1,2,3,4,5,6,7].map(i=>{const a=(i+.5)*Math.PI/4;return(60+(q+3)*Math.cos(a)).toFixed(1)+" "+(60+(q+3)*Math.sin(a)).toFixed(1)}).join("L")}Z"/>`,r:q=>`<rect x="${60-q}" y="${60-q*.86}" width="${2*q}" height="${q*1.72}" rx="9"/>`}[forma];
+ const arco=forma==="c", tx=t.toUpperCase();
+ return`<svg class="sello" viewBox="0 0 120 120" aria-hidden="true" style="color:${col};transform:rotate(${on?giro:0}deg)"><g ${on?'filter="url(#tinta)"':""}><g fill="none" stroke="currentColor" stroke-width="${on?3:1.8}" ${on?"":'stroke-dasharray="4 5"'}>${F(52)}${on&&arco?F(35):""}</g>${on&&!arco?`<g fill="none" stroke="currentColor" stroke-width="1">${F(47)}</g>`:""}
+ ${arco?`<path id="${id}" d="M60 60m-40.500 0a40.500 40.500 0 1 1 81 0a40.500 40.500 0 1 1 -81 0" fill="none"/><text style="font:700 10px var(--f);letter-spacing:.08em" fill="currentColor" text-anchor="middle"><textPath href="#${id}" startOffset="25%">${tx}</textPath></text>`:titulo(tx)}
+ ${arte}${on&&fecha?`<text x="60" y="${arco?86:90}" text-anchor="middle" style="font:600 9px var(--f)" fill="currentColor">${fecha}</text>`:""}</g></svg>`}
+function titulo(t){const w=t.split(" "),l=[""];w.forEach(x=>{if((l[l.length-1]+" "+x).length>13&&l[l.length-1])l.push(x);else l[l.length-1]=(l[l.length-1]+" "+x).trim()});return l.map((x,i)=>`<text x="60" y="${(l.length>1?28:33)+i*11}" text-anchor="middle" style="font:700 9px var(--f);letter-spacing:.03em" fill="currentColor">${x}</text>`).join("")}
+const mono=[1,2,3,4,5,6,7,8].map(i=>`--i${i}:color-mix(in srgb,currentColor ${[0,28,55,42,75,62,14,50,88][i]}%,transparent)`).join(";")+";--tinta2:currentColor";
+const sLugar=(x,on,g)=>sello(x.n.replace("Vuelta a la península","La península").replace("Vuelta a Holanda","Holanda"),`<g transform="translate(60 75) scale(.82)" style="${mono}" opacity="${on?1:.5}">${DIB[x.s.at(-1)[4]]}</g>`,on&&on!==true?on:"",[1,5,3,4,2][(x.id.charCodeAt(0)+x.id.charCodeAt(1))%5],on,"c",g);
+const sViaj=(v,i)=>sello(v[1].replace("Sello sorpresa",""),`<text x="60" y="${v[0].length>3?73:75}" text-anchor="middle" style="font:700 ${v[0].length>3?24:29}px var(--f)" fill="currentColor">${v[0]}</text>`,v[3],v[4],!!v[3],i%2?"r":"h",[-9,6,-4,8,-6,5][i%6]);
+// ── vistas ──
+function fila(x,d){const rec=recom(d).id===x.id&&!E.sel[x.id];return`<button class="ruta" data-ir="${x.id}" data-d="${d}" aria-current="${x.id===E.r&&!E.llego}"><svg viewBox="-30 -52 60 60" aria-hidden="true">${DIB[x.s.at(-1)[4]]}</svg><div>${x.n}<span>${x.km} km · ${sem(x.km)} ${E.gr?"al ritmo del grupo":"a tu ritmo"}</span></div>${E.sel[x.id]?"<em>✓ Sello</em>":rec?"<em>Recomendada</em>":"<i></i>"}</button>`}
+function vMapa(){const des=D[E.d],R=ruta();return`<div style="display:grid;gap:12px"><section class="card"><div class="mapa">${mapaSVG()}<div class="chips"><button id="zoom">${E.vista==="todo"?"Ver mi ruta":"Ver todo"}</button><span>${E.vista==="todo"?des.n:`${des.ini[0]} → ${R.n}`}</span></div><div class="mas" id="mas" aria-live="polite"></div>
+ ${E.llego&&E.vista==="ruta"?`<div class="llego"><div class="golpe">${sLugar(R,E.sel[R.id],-8)}</div><h2>${E.gr?"¡Llegaron! "+R.n:"¡Llegaste a "+R.n+"!"}</h2><p class="sec" style="min-height:0">${R.dato}</p><div class="fila"><button id="verpas">Ver en mi pasaporte</button></div></div>`:""}</div>
+ <div class="cuerpo"><div class="num" id="kmv"></div><div class="barra ${E.gr?"multi":""}"><i id="bar"></i></div><p class="sec" id="sig"></p>${E.gr&&E.vista==="ruta"?`<div class="gente">${GEN.map(g=>`<button data-g="${g.n}" aria-pressed="${E.foco===g.n}"><i style="background:var(--p${g.p})">${g.n[0]}</i>${g.n}<span id="g-${g.n}"></span></button>`).join("")}</div><p class="mini">En orden alfabético. Toca a alguien para ver su tramo.</p>`:""}</div></section>
+ <section class="card"><div class="cuerpo"><h2>${E.llego?"¿A dónde vas ahora?":"Rutas"}</h2><p class="mini" style="min-height:2.9em">${E.llego?`Si no escoges, ${E.gr?"en la siguiente corrida salen":"en tu siguiente corrida sales"} hacia ${recom(E.d).n}. Ningún kilómetro se pierde.`:"Puedes cambiar cuando quieras; cada ruta guarda dónde ibas."}</p>
+ <div class="tabs">${Object.entries(D).map(([k,v])=>`<button data-dest="${k}" aria-selected="${(E.verD||E.d)===k}">${v.corto}</button>`).join("")}</div><div class="rutas">${rutas(E.verD||E.d).map(x=>fila(x,E.verD||E.d)).join("")}</div></div></section></div>`}
+const agua=`<svg class="agua" viewBox="0 0 400 540" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width=".8">${Array.from({length:30},(_,i)=>`<path d="M-20 ${i*20-30}C80 ${i*20+40} 160 ${i*20-90} 250 ${i*20} S400 ${i*20+50} 430 ${i*20-30}"/>`).join("")}</g></svg>`;
+function hojas(){const dst=k=>({t:D[k].n,s:D[k].rutas.map((x,i)=>({h:sLugar(x,E.sel[x.id],[-8,5,-3,9,-6][i]),d:E.sel[x.id]?`${x.n}: ${x.km} km desde ${D[k].ini[0]}. ${x.dato}`:`${x.n}: termina la ruta de ${x.km} km para ganarlo.`,on:!!E.sel[x.id]}))});
+ const v=SV.map((x,i)=>({h:sViaj(x,i),d:`${x[1]}. ${x[2]}.`,on:!!x[3]}));const gs=Object.keys(D).flatMap(k=>D[k].grupo).map((x,i)=>({h:sLugar(x,GR.sel[x.id],[-7,5,-4,8,-6,3][i]),d:GR.sel[x.id]?`${x.n}: ${x.km} km entre todos. ${x.dato}`:`${x.n}: termínenla entre todos, ${x.km} km.`,on:!!GR.sel[x.id]}));
+ return[{tapa:1},dst("yuc"),dst("hol"),{t:"En grupo",s:gs},{t:"De viajero",s:v}]}
+function vPas(){const hs=hojas(),h=hs[E.hoja],lug=Object.keys(E.sel).length,vi=SV.filter(x=>x[3]).length;
+ return`<div class="libro" style="display:grid;gap:12px">${h.tapa?`<div class="hoja tapa pasa"><div class="cab"><span>Ahí la Llevas</span></div><div class="centro"><svg width="120" height="104" viewBox="0 0 120 104" aria-hidden="true">${[20,38,56,74,92].map((a,i)=>`<rect x="${4+i*23}" y="${100-a}" width="17" height="${a}" rx="5" fill="currentColor" opacity="${.55+i*.11}"/>`).join("")}</svg><div style="font:700 30px/1.1 var(--f);letter-spacing:.06em">Pasaporte</div><div>Pedro</div></div><div class="det">${lug+vi} sellos: ${lug} de lugar y ${vi} de viajero</div></div>`
+ :`<div class="hoja pasa">${agua}<div class="cab"><h2>${h.t}</h2><span>${h.s.filter(x=>x.on).length} de ${h.s.length}</span></div><div class="sellos ${h.s.length===5?"dos":""}">${h.s.map((x,i)=>`<button data-s="${i}" aria-label="${x.d}">${x.h}</button>`).join("")}</div><p class="det" id="det" aria-live="polite">Toca un sello para ver cómo se gana.</p></div>`}
+ <div class="pag"><button id="ant" aria-label="Hoja anterior">←</button><span>${E.hoja?`Hoja ${E.hoja} de ${hs.length-1}`:"Portada"}</span><button id="sigte" aria-label="Hoja siguiente">→</button></div></div>`}
+function vHoy(){const R=ruta();return`<div style="display:grid;gap:12px"><div class="card falso"><b>Tu sesión de hoy</b>Igual que ahora, siempre primero.</div><div class="card falso"><b>Tu semana</b>Igual que ahora.</div>
+ <button class="linea" id="abre"><svg viewBox="-30 -52 60 60" aria-hidden="true">${DIB[R.s.at(-1)[4]]}</svg><div>${E.llego?`¡Llegaste a ${R.n}!`:`Rumbo a ${R.n}`}<span>${E.llego?"Escoge a dónde vas ahora":`Vas en el km ${Math.floor(E.km)} de ${R.km}`}</span><div class="barra"><i style="width:${E.km/R.km*100}%"></i></div></div><b aria-hidden="true">›</b></button>
+ <div class="card falso"><b>Cómo te recuperaste</b>Igual que ahora.</div></div>`}
+function render(){const t=E.tab,g=t==="grupo",h=t==="hoy";$("#tit").textContent=h?"Hoy":g?"Grupos › Los del domingo":"Progreso";$("#n-hoy").setAttribute("aria-current",h);$("#n-viaje").setAttribute("aria-current",!h&&!g);$("#n-grupo").setAttribute("aria-current",g);
+ const sub=`<div class="tabs tres"><button disabled>Corridas</button><button disabled>Cuerpo</button><button aria-selected="true">Tu viaje</button></div><div class="tabs" role="tablist"><button id="t-mapa" role="tab" aria-selected="${t==="mapa"}">Mapa</button><button id="t-pas" role="tab" aria-selected="${t==="pas"}">Pasaporte</button></div>`;
+ $("#vista").innerHTML=h?vHoy():g?vMapa():`<div style="display:grid;gap:12px">${sub}${t==="mapa"?vMapa():vPas()}</div>`;
+ if(h){$("#abre").onclick=()=>{E.tab="mapa";E.vista="ruta";render();scrollTo(0,0)};return}
+ if(!g){$("#t-mapa").onclick=()=>{E.tab="mapa";render()};$("#t-pas").onclick=()=>{E.tab="pas";E.hoja=0;render()}}
+ if(t==="pas")conectaP();else{pintaTodo();conecta()}
+ document.querySelectorAll("[data-g]").forEach(b=>b.onclick=()=>{if(corre)return;E.foco=E.foco===b.dataset.g?null:b.dataset.g;document.querySelectorAll("[data-g]").forEach(x=>x.setAttribute("aria-pressed",x.dataset.g===E.foco));tramos();gente()})}
+function pintaTodo(){if(E.vista==="todo"){const R=ruta();ctx={C:null,R};$("#kmv").innerHTML=`${Object.keys(E.sel).length} <small>de ${todas().length} lugares</small>`;$("#bar").style.width=Object.keys(E.sel).length/todas().length*100+"%";$("#sig").textContent="Las rutas terminadas se ven completas; las demás, punteadas."}else pinta()}
+const guarda=()=>{if(E.gr)E.avg={...(E.avg||{}),[E.r]:E.llego?null:GEN.map(g=>g.km)};E.av={...(E.av||{}),[E.r]:E.llego?0:E.km}};
+function empieza(id,d){guarda();E.d=d;E.r=id;if(E.gr){const q=E.avg?.[id];GEN.forEach((g,i)=>g.km=q?q[i]:0);const u=GEN[E.ult||0];u.km+=Math.min(E.sobra,ruta().km-1)}E.km=E.gr?GEN.reduce((a,g)=>a+g.km,0):Math.min((E.av?.[id]||0)+E.sobra,ruta().km-.01);E.foco=null;E.sobra=0;E.llego=false;E.vista="ruta";E.verD=null;render()}
+function conecta(){$("#zoom").onclick=()=>{E.vista=E.vista==="todo"?"ruta":"todo";render()};const vp=$("#verpas");if(vp)vp.onclick=()=>{const g=E.gr,y=E.d==="yuc";E=PER;E.tab="pas";E.hoja=g?3:y?1:2;render()};
+ document.querySelectorAll("[data-dest]").forEach(b=>b.onclick=()=>{E.verD=b.dataset.dest;render()});document.querySelectorAll("[data-ir]").forEach(b=>b.onclick=()=>{if(corre)return;if(b.dataset.ir===E.r&&!E.llego)return;empieza(b.dataset.ir,b.dataset.d);$("#tit").scrollIntoView({block:"nearest"})})}
+function conectaP(){const n=hojas().length;$("#ant").onclick=()=>{E.hoja=(E.hoja+n-1)%n;render()};$("#sigte").onclick=()=>{E.hoja=(E.hoja+1)%n;render()};const h=hojas()[E.hoja];document.querySelectorAll("[data-s]").forEach(b=>b.onclick=()=>{$("#det").textContent=h.s[+b.dataset.s].d})}
+function correr(k){if(corre)return;if(E.llego){const x=recom(E.d);empieza(x.id,E.d)}if(E.vista!=="ruta"||(!E.gr&&E.tab!=="mapa")){if(!E.gr)E.tab="mapa";E.vista="ruta";render()}
+ const R=ruta(),a=E.km;let b=a+k;if(k===Infinity){b=R.km;k=Math.ceil(R.km-a)}const fin=Math.min(b,R.km);const gq=E.gr?GEN[E.turno]:null,gi=E.gr?GEN.map(g=>g.km):null,tod=E.gr&&b-a>40;if(E.gr){E.ult=E.turno;E.turno=(E.turno+1)%GEN.length}const m=$("#mas");m.textContent=gq&&!tod?`${gq.n} +${k} km`:`+${k} km`;m.classList.remove("va");void m.offsetWidth;m.classList.add("va");
+ const t0=performance.now(),dur=matchMedia("(prefers-reduced-motion:reduce)").matches?1:1600;
+ corre=setInterval(()=>{const t=Math.min(1,(performance.now()-t0)/dur),e=t<.5?2*t*t:1-(2-2*t)**2/2;E.km=a+(fin-a)*e;if(gq){if(tod)GEN.forEach((g,i)=>g.km=gi[i]+(E.km-a)*[.3,.2,.35,.15][i]);else gq.km=gi[GEN.indexOf(gq)]+E.km-a}pinta();if(t===1){clearInterval(corre);corre=0;if(b>=R.km){E.sobra=b-R.km;E.sel[R.id]=E.sel[R.id]||"29 NOV";E.llego=true;setTimeout(render,500)}}},16)}
+[["hoy","hoy"],["viaje","mapa"],["grupo",""]].forEach(([i,t])=>$("#n-"+i).onclick=()=>{if(corre)return;E=t?PER:GR;if(t)E.tab=t;render()});
+[["#c3",3],["#c6",6],["#c15",15],["#cfin",Infinity]].forEach(([i,k])=>$(i).onclick=()=>correr(k));
+$("#cero").onclick=()=>{if(corre)return;if(E.gr){Object.assign(GR,nuevo(),{tab:"grupo",r:"gca",av:{},avg:{},foco:null,turno:0});GEN.forEach(g=>g.km=0)}else{const t=E.tab;Object.keys(PER).forEach(k=>delete PER[k]);Object.assign(PER,nuevo(),{tab:t});SV.forEach(v=>v[3]=0)}render()};
+$("#ritmo").oninput=e=>{ritmo=+e.target.value;$("#rv").textContent=ritmo;if(!corre)render()};
+render();
+})();
+</script>
