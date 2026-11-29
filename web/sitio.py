@@ -31,6 +31,7 @@ ESTATICOS_SITE = {"base.js": "text/javascript", "app.js": "text/javascript", "no
                   "styles.css": "text/css", "tokens.css": "text/css", "componentes.css": "text/css",
                   "sw.js": "text/javascript", "manifest.webmanifest": "application/manifest+json",
                   "icono-192.png": "image/png", "icono-512.png": "image/png", "icono-maskable-512.png": "image/png",
+                  "icono-aviso.png": "image/png",
                   "apple-touch-icon.png": "image/png", "dibujo-github.svg": "image/svg+xml"}
 FUENTES = {"Lexend-latin.woff2"}
 _PREFIJOS_ESTATICOS = ("/estaticos/", "/fuentes/", "/i18n/")

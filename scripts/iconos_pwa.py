@@ -42,15 +42,37 @@ def pintar(tam, escala):
     return filas
 
 
-def png(tam, escala):
+def silueta(tam, escala):
+    """Ícono chico de la barra de notificaciones: Android usa solo la transparencia, así que van las barras en blanco sin fondo."""
+    ss = 4
+    lado = 52 / escala   # las barras miden 52 de ancho, centradas en (32, 31)
+    filas = []
+    for j in range(tam):
+        fila = bytearray()
+        for i in range(tam):
+            n = 0
+            for sj in range(ss):
+                for si in range(ss):
+                    px = (i * ss + si + .5) / (tam * ss) * lado + 32 - lado / 2
+                    py = (j * ss + sj + .5) / (tam * ss) * lado + 31 - lado / 2
+                    n += any(dentro(px, py, x, y, 8, h, 4) for x, y, h, _ in BARRAS)
+            fila += bytes((255, 255, 255, n * 255 // (ss * ss)))
+        filas.append(b"\x00" + bytes(fila))
+    return filas
+
+
+def png(tam, filas, tipo_color=2):
+    """tipo_color: 2 = RGB, 6 = RGBA."""
     def trozo(t, d):
         return struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d))
-    datos = zlib.compress(b"".join(pintar(tam, escala)), 9)
-    return b"\x89PNG\r\n\x1a\n" + trozo(b"IHDR", struct.pack(">IIBBBBB", tam, tam, 8, 2, 0, 0, 0)) + trozo(b"IDAT", datos) + trozo(b"IEND", b"")
+    datos = zlib.compress(b"".join(filas), 9)
+    return b"\x89PNG\r\n\x1a\n" + trozo(b"IHDR", struct.pack(">IIBBBBB", tam, tam, 8, tipo_color, 0, 0, 0)) + trozo(b"IDAT", datos) + trozo(b"IEND", b"")
 
 
 if __name__ == "__main__":
     for nombre, tam, esc in [("icono-192.png", 192, .8), ("icono-512.png", 512, .8),
                              ("icono-maskable-512.png", 512, .55), ("apple-touch-icon.png", 180, .8)]:
-        (SITE / nombre).write_bytes(png(tam, esc))
+        (SITE / nombre).write_bytes(png(tam, pintar(tam, esc)))
         print("escrito", nombre, file=sys.stderr)
+    (SITE / "icono-aviso.png").write_bytes(png(96, silueta(96, .92), 6))
+    print("escrito icono-aviso.png", file=sys.stderr)
