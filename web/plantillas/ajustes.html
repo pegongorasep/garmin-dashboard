@@ -13,11 +13,9 @@
 <form class="pila" method="post" action="{{ pref }}/ajustes">
   <input type="hidden" name="csrf" value="{{ csrf }}">
 
-  <h2 class="pag-h">{{ t("aj.perfil") }}</h2>
+  <h2 class="pag-h">{{ t("aj.prefs") }}</h2>
   {{ campo(t("aj.t_pagina"), "titulo", valor=v.titulo, extra={"maxlength": 60}) }}
   {{ seleccion(t("aj.zona_h"), "zona", zs, valor=v.zona, error=errores.get("zona")) }}
-
-  <h2 class="pag-h">{{ t("aj.cuerpo") }}</h2>
   {{ opcion("inbody", t("aj.inbody", liga=pref ~ "/cuerpo"), marcado=v.inbody, html=True) }}
 
   <p class="pag-s">{{ t("aj.rehace") }} {{ boton(t("aj.ir_plan"), "texto", chico=True, href=pref ~ "/plan/acciones") }}</p>
@@ -25,13 +23,4 @@
 </form>
 {% include "_garmin.html" %}
 {% include "_compartir.html" %}
-{% if not pref %}
-<form class="pila" method="post" action="/idioma">
-  <input type="hidden" name="csrf" value="{{ csrf }}">
-  <input type="hidden" name="siguiente" value="/ajustes">
-  <h2 class="pag-h">{{ t("idioma.titulo") }}</h2>
-  {{ seleccion(t("idioma.titulo"), "idioma", [("es", t("idioma.es")), ("en", t("idioma.en"))], valor=idioma) }}
-  <div class="acciones">{{ boton(t("idioma.guardar"), "sec", tipo="submit") }}</div>
-</form>
-{% endif %}
 {% endblock %}

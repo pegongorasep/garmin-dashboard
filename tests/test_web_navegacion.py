@@ -33,6 +33,13 @@ def test_fuera_de_ajustes_solo_inicio(web_ctx, pagina):
     assert ligas == [] and 'href="/">← Inicio' in nav
 
 
+def test_ajustes_junta_preferencias_y_el_idioma_solo_va_en_el_pie(web_ctx):
+    _, cl = listo(web_ctx)
+    html = cl.get("/ajustes").text
+    assert ">Preferencias</h2>" in html and ">Perfil</h2>" not in html and ">Cuerpo</h2>" not in html
+    assert html.count('action="/idioma"') == 1 and 'class="pie-idioma"' in html
+
+
 def test_el_coach_ve_solo_las_secciones_de_su_atleta(web_ctx):
     uid, _ = listo(web_ctx)
     coach = crear_usuario(web_ctx, "coach@x.com")
