@@ -268,3 +268,21 @@ form:has(input[name="objetivo"][value="carrera"]:checked) .pn-carrera { display:
 .dia-fig[data-en="inicio"] .dia-marca { transform: translateX(204px); }
 .dia-fig[data-en="meta"] .dia-marca { transform: translateX(272px); }
 @media (prefers-reduced-motion: reduce) { .dia-marca { transition: none; } }
+
+/* Foto de perfil (perfil.html + foto.js): botones junto a la foto y ventana de recorte; sin JS, el selector de archivo. */
+.foto-fila { display: flex; flex-wrap: wrap; gap: var(--space-16); align-items: center; }
+.foto-vista { display: flex; }
+.foto-vista .avatar.g { font-size: 30px; }
+.foto-lado { display: grid; gap: var(--space-4); flex: 1; min-width: 9.5em; }
+.foto-estado { margin: 0; min-height: 2lh; font-size: 12.5px; line-height: 17px; color: var(--muted); }
+.foto-lado .boton[hidden], .foto-fila.lista .foto-sin-js, .foto-fila:not(.lista) .foto-con-js { display: none; }
+.dialogo.recorte { width: min(92vw, 380px); max-height: 94dvh; box-sizing: border-box; }
+.dialogo.recorte[open] { display: grid; gap: var(--space-12); }
+.recorte-marco { position: relative; width: min(100%, 56dvh); aspect-ratio: 1; margin-inline: auto; overflow: hidden; border-radius: var(--radius-control); background: var(--page); }
+.recorte-marco canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+.recorte-marco canvas:active { cursor: grabbing; }
+.recorte-marco canvas:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.recorte-circulo { position: absolute; inset: 8%; border-radius: var(--radius-pill); pointer-events: none; box-shadow: 0 0 0 2px var(--ink), 0 0 0 100vmax color-mix(in srgb, var(--page) 70%, transparent); }
+.recorte-zoom { display: flex; gap: var(--space-12); align-items: center; font: 600 20px/1 var(--font-sans); color: var(--ink-2); }
+.recorte-zoom input { flex: 1; min-width: 0; min-height: 44px; accent-color: var(--accent); }
+.recorte-botones { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-8); }

@@ -73,7 +73,7 @@ def procesar_foto(datos: bytes) -> bytes:
     except (UnidentifiedImageError, Image.DecompressionBombError, OSError, ValueError):
         raise FotoInvalida("perfil.err_formato")
     salida = io.BytesIO()
-    im.save(salida, "WEBP", quality=85)   # sin pasar exif=: no se guarda ningún metadato
+    im.save(salida, "WEBP", quality=80, method=6)   # sin pasar exif=: no se guarda ningún metadato
     return salida.getvalue()
 
 

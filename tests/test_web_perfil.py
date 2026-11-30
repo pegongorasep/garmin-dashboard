@@ -157,3 +157,24 @@ def test_aviso_nuevo_pide_aceptar_otra_vez_con_los_datos_puestos(web_ctx, monkey
     with web_ctx.sesiones() as db:
         assert sorted(c.version_aviso for c in db.query(Consentimiento)) == ["2026-12.2", "2099-01.1"]
     assert cl.get("/").status_code == 200
+
+
+def test_perfil_trae_la_ventana_de_recorte_y_funciona_sin_js(web_ctx):
+    uid, cl = usuario_sin_nombre(web_ctx)
+    html = cl.get("/perfil").text
+    assert 'id="recorte"' in html and "/estaticos/foto.js?v=" in html
+    assert html.count('name="foto"') == 1 and 'name="quitar_foto"' not in html   # sin foto no hay qué quitar
+    assert "Subir foto" in html and "«Continuar»" in html
+    assert cl.get("/estaticos/foto.js").status_code == 200
+    enviar(cl, foto=con_exif_gps())
+    html = cl.get("/perfil").text
+    assert "Cambiar foto" in html and 'name="quitar_foto"' in html and "«Guardar»" in html
+
+
+def test_la_foto_guardada_es_ligera(web_ctx):
+    uid, cl = usuario_sin_nombre(web_ctx)
+    buf = io.BytesIO()
+    Image.effect_noise((1600, 1200), 40).convert("RGB").save(buf, "JPEG", quality=95)   # el peor caso: puro detalle
+    assert enviar(cl, foto=buf.getvalue()).status_code == 303
+    with web_ctx.sesiones() as db:
+        assert len(db.get(FotoPerfil, uid).contenido) < 40_000

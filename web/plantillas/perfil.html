@@ -9,17 +9,31 @@
 {% if error %}{% call aviso("bad", rol="alert") %}{{ error }}{% endcall %}{% endif %}
 <form class="pila" method="post" enctype="multipart/form-data" action="/perfil">
   <input type="hidden" name="csrf" value="{{ csrf }}">
-  <div class="acciones">{{ avatar(atleta, foto, "g") }}</div>
+  {% set boton_guardar = t("comun.guardar") if not primera_vez else t("bv.continuar") %}
+  {# Con JS (foto.js): botones junto a la foto y ventana para recortar; sin JS: el selector de archivo y la casilla. #}
+  <div class="foto-fila" id="foto-fila" data-pendiente="{{ t('perfil.foto_pendiente', boton=boton_guardar) }}" data-quitada="{{ t('perfil.foto_quitada', boton=boton_guardar) }}" data-error="{{ t('perfil.err_abrir') }}">
+    <span class="foto-vista">{{ avatar(atleta, foto, "g") }}</span>
+    <template class="foto-iniciales">{{ avatar(atleta, False, "g") }}</template>
+    <div class="foto-lado foto-con-js">
+      <div class="acciones">
+        <button class="boton sec chico" type="button" data-foto="elegir" data-subir="{{ t('perfil.foto_subir') }}" data-cambiar="{{ t('perfil.foto_cambiar') }}">{{ t("perfil.foto_cambiar") if foto else t("perfil.foto_subir") }}</button>
+        <button class="boton texto chico" type="button" data-foto="otra" data-quitar="{{ t('perfil.foto_quitar') }}" data-deshacer="{{ t('perfil.foto_deshacer') }}"{% if not foto %} hidden{% endif %}>{{ t("perfil.foto_quitar") }}</button>
+      </div>
+      <p class="foto-estado" role="status"></p>
+    </div>
+    <div class="foto-lado foto-sin-js">
+      <label class="campo">
+        <span class="campo-t">{{ t("perfil.foto") }} <small>({{ t("comun.opcional") }})</small></span>
+        <input type="file" name="foto" accept="image/jpeg,image/png,image/webp">
+        <span class="ayuda">{{ t("perfil.foto_ayuda") }}</span>
+      </label>
+      {% if foto %}
+      <label class="opcion"><input type="checkbox" name="quitar_foto"><span>{{ t("perfil.quitar_foto") }}</span></label>
+      {% endif %}
+    </div>
+  </div>
   {{ campo(t("perfil.nombre"), "nombre", valor=v.nombre, requerido=True, extra={"maxlength": 60, "autocomplete": "off" if prueba else "given-name"}) }}
   {{ campo(t("perfil.apellido"), "apellido", valor=v.apellido, requerido=True, extra={"maxlength": 60, "autocomplete": "off" if prueba else "family-name"}) }}
-  <label class="campo">
-    <span class="campo-t">{{ t("perfil.foto") }} <small>({{ t("comun.opcional") }})</small></span>
-    <input type="file" name="foto" accept="image/jpeg,image/png,image/webp">
-    <span class="ayuda">{{ t("perfil.foto_ayuda") }}</span>
-  </label>
-  {% if foto %}
-  <label class="opcion"><input type="checkbox" name="quitar_foto"><span>{{ t("perfil.quitar_foto") }}</span></label>
-  {% endif %}
   {% if falta_aviso %}
   <h2 class="pag-h">{{ t("bv.p1_t") }}</h2>
   {% call tarjeta() %}
@@ -37,7 +51,22 @@
   {{ opcion("acepto", t("bv.acepto"), requerido=True, html=True) }}
   {% endif %}
   <div class="acciones">
-    {{ boton(t("comun.guardar") if not primera_vez else t("bv.continuar"), tipo="submit") }}
+    {{ boton(boton_guardar, tipo="submit") }}
   </div>
 </form>
+<dialog class="dialogo recorte" id="recorte" aria-labelledby="recorte-t">
+  <h2 class="pag-h" id="recorte-t">{{ t("perfil.recorte_t") }}</h2>
+  <p class="pag-s">{{ t("perfil.recorte_ayuda") }}</p>
+  <div class="recorte-marco">
+    <canvas width="600" height="600" tabindex="0" role="img" aria-label="{{ t('perfil.recorte_ayuda') }}"></canvas>
+    <span class="recorte-circulo" aria-hidden="true"></span>
+  </div>
+  <label class="recorte-zoom"><span aria-hidden="true">−</span><input type="range" min="1" max="4" step="0.01" value="1" aria-label="{{ t('perfil.recorte_zoom') }}"><span aria-hidden="true">+</span></label>
+  <div class="recorte-botones">
+    <button class="boton sec" type="button" data-recorte="cancelar">{{ t("comun.cancelar") }}</button>
+    <button class="boton" type="button" data-recorte="usar">{{ t("perfil.recorte_usar") }}</button>
+  </div>
+</dialog>
+{% endblock %}
+{% block scripts %}<script src="{{ '/estaticos/foto.js'|est }}"></script>
 {% endblock %}
