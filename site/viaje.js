@@ -1,5 +1,5 @@
-// Tu viaje (Progreso › Tu viaje): el mapa, la ruta, el corredor (dibujado en corredor.js) y la fila de rutas. Se pide solo al abrir el
-// segmento (vista_progreso.js).
+// Tu viaje (Progreso › Tu viaje): el mapa, la ruta, el corredor (dibujado en corredor.js), la fila de rutas y cuándo salen las escenas
+// (que se dibujan en escenas.js). Se pide solo al abrir el segmento (vista_progreso.js).
 // Python decide el estado y los textos (GET /api/viaje); aquí solo se dibuja. Sin librerías. Colores solo con variables de tokens.css.
 const VIAJE = (() => {
   const W = 400, H = 390;
@@ -118,10 +118,23 @@ const VIAJE = (() => {
   const ocupa = ([x, y], c) => ({ x0: x + c.x0, x1: x + c.x1, y0: y + c.y0, y1: y + c.y1 });
   const chocan = (a, b) => a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0;
 
+  /** La esquina para `n` botones de 44 px: abajo a la izquierda o a la derecha, o bajo las etiquetas de arriba. La que no tape a los
+   *  corredores y tape menos lugares y camino. -> {id: "ai" | "ad" | "si" | "sd", x0, y0, x1, y1} */
+  function esquina({ n, k }, cuerpo, cam) {
+    const w = (n * 44 + (n - 1) * 4) * k, alto = 44 * k, m = 8 * k, arriba = 60 * k;
+    const cajas = [["ai", m, H - m - alto], ["ad", W - m - w, H - m - alto], ["si", m, arriba], ["sd", W - m - w, arriba]]
+      .map(([id, x0, y0]) => ({ id, x0, y0, x1: x0 + w, y1: y0 + alto }));
+    const peso = (b) => (cuerpo && chocan(b, cuerpo) ? 1000 : 0)
+      + 10 * cam.N.filter(([x, y]) => chocan(b, { x0: x - 16, x1: x + 16, y0: y - 40, y1: y + 8 })).length
+      + cam.S.filter(([x, y]) => x > b.x0 && x < b.x1 && y > b.y0 && y < b.y1).length;
+    return cajas.reduce((a, b) => (peso(b) < peso(a) ? b : a));
+  }
+
   /** El mapa en SVG. `rs` = rutas que se dibujan, `ruta` = la de la persona, `km` = lo que lleva, `todo` = todas las rutas del país.
    *  `tramos` (grupo, opcional) = [{km, color: "g1"…"g12"|"g0"}]: lo recorrido se pinta por tramos seguidos, cada uno de su largo.
    *  `geo` (solo con una ruta): {cuerpo} = lo que ocupan los corredores, para que las etiquetas no queden debajo; aquí se le pone `C`,
-   *  el camino. Los corredores se dibujan aparte (`ponerCorredor`). */
+   *  el camino. Los corredores se dibujan aparte (`ponerCorredor`). Con `geo.rep` ({n, k}: cuántos botones de repetir y unidades del mapa por
+   *  px) aquí se escoge su esquina (`geo.esquina`) y las etiquetas tampoco quedan debajo. */
   function mapaSVG(d, rs, ruta, km, todo, alt, tramos, geo = {}) {
     const mp = d.mapa, ini = mp.inicio;
     const pts = [[ini.lon, ini.lat], ...rs.flatMap((x) => x.paradas.map((s) => [s.lon, s.lat]))];
@@ -161,6 +174,8 @@ const VIAJE = (() => {
     geo.C = C;
     if (C) s += `<g class="v-hecho">${hechoSVG(C, km, tramos)}</g>`;
     const cuerpo = C && geo.cuerpo ? ocupa(ancla(C.en(km).q, geo.cuerpo), geo.cuerpo) : null;
+    const rep = C && geo.rep ? esquina(geo.rep, cuerpo, cams[0]) : null;
+    if (rep) geo.esquina = rep.id;
     // lugares: la etiqueta busca un sitio donde no choque con otra
     const cajas = [], choca = (x, y, w) => cajas.some((b) => Math.abs(b[0] - x) < (b[2] + w) / 2 + 2 && Math.abs(b[1] - y) < 13);
     rs.forEach((x, i) => cams[i].N.forEach((n, j) => { if (!todo || !j || j === cams[i].N.length - 1) cajas.push([n[0], n[1] - 9, 26], [n[0], n[1] - 20, 26]); }));
@@ -173,7 +188,7 @@ const VIAJE = (() => {
         [x, y + 46], [x + aw / 2 + 30, y - 18], [x - aw / 2 - 30, y - 18], [x, y - 76],
         [x + aw / 2 + 12, y - 10], [x - aw / 2 - 12, y - 10], [x + aw / 2 + 50, y + 4], [x - aw / 2 - 50, y + 4], [x, y + 60], [x, y - 58], [x + 30, y - 44], [x - 30, y - 44]]
         .map(([m, o]) => [Math.min(Math.max(m, aw / 2 + 5), W - aw / 2 - 5), o]);
-      const libre = ([m, o]) => o > 10 && o < H - 6 && !(cuerpo && chocan(cuerpo, { x0: m - aw / 2, x1: m + aw / 2, y0: o - 10, y1: o + 3 }));
+      const libre = ([m, o]) => o > 10 && o < H - 6 && ![cuerpo, rep].some((b) => b && chocan(b, { x0: m - aw / 2, x1: m + aw / 2, y0: o - 10, y1: o + 3 }));
       // el primer sitio sin choques; si no hay, el libre del corredor que menos se encime (pesa más tapar otra etiqueta que un dibujo)
       const estorba = ([m, o]) => cajas.reduce((a, b) => a + (Math.abs(b[1] - o + 4) < 13 ? Math.max(0, (b[2] + aw) / 2 + 2 - Math.abs(b[0] - m)) * (b[3] || 1) : 0), 0);
       const [lx, ly] = sitios.find((q) => libre(q) && !choca(q[0], q[1] - 4, aw)) || sitios.filter(libre).sort((a, b) => estorba(a) - estorba(b))[0] || sitios[0];
@@ -193,6 +208,7 @@ const VIAJE = (() => {
 
   // ── el corredor en el mapa: va donde va la ruta y, con km nuevos, corre desde lo último que se vio en este teléfono ──
   const ESPERA = 600, CARRERA = 2800, LETRERO = 1400;   // ms: antes de salir, corriendo y lo que se queda el nombre del último lugar
+  const EN_META = 700;   // ms festejando en la meta antes de que se abra la escena de llegada
   /** Desde dónde corre: lo guardado si va atrás de donde va hoy; si no (nada guardado, roto o por delante), ya está ahí. */
   const desdeDe = (guardado, km) => (typeof guardado === "number" && guardado >= 0 && km - guardado >= 0.05 ? guardado : km);
   const leerKm = (llave) => {   // número | null (no hay o está roto) | undefined (el teléfono no deja leer)
@@ -211,7 +227,7 @@ const VIAJE = (() => {
   const suave = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 
   /** Pone los corredores sobre el mapa ya pintado. `o`: { C (camino), cuerpo, lista, resto, k, ruta, km, tramos, llave (null = quieto y sin
-   *  guardar nada), paso (clave del letrero) }. Deja en `mapa.parar()` cómo cancelar. La animación solo avanza con el mapa a la vista y se
+   *  guardar nada), paso (clave del letrero), alMeta() (una vez, con el mapa a la vista: ya llegó, corriendo o porque ya estaba) }. Deja en `mapa.parar()` cómo cancelar. La animación solo avanza con el mapa a la vista y se
    *  cancela sola si el mapa sale de la página. Los dibujos de los lugares que quedan debajo se esconden. */
   function ponerCorredor(mapa, o) {
     const svg = mapa.querySelector("svg");
@@ -239,7 +255,8 @@ const VIAJE = (() => {
     const anima = desde < km;
     const letrero = anima ? h("div", { class: "v-paso", role: "status" }, h("span", { hidden: true })) : null;
     const pasos = ruta.paradas.filter((s) => s.km > desde && s.km <= km), pasados = new Set();
-    let cuadro = 0, ojo = null, ms = 0, antes = null, ultimo = 0, anotado = false;
+    let cuadro = 0, ojo = null, ms = 0, antes = null, ultimo = 0, anotado = false, avisado = false;
+    const alMeta = () => { if (o.alMeta && !avisado && mapa.isConnected !== false) { avisado = true; o.alMeta(); } };
     function parar() {
       if (cuadro) cancelAnimationFrame(cuadro);
       cuadro = 0;
@@ -269,16 +286,17 @@ const VIAJE = (() => {
       ms += antes === null ? 0 : Math.min(t - antes, 64);   // tras una pausa sigue donde iba, sin saltos
       antes = t;
       escena();
+      if (o.alMeta && ms >= ESPERA + CARRERA + EN_META) { parar(); alMeta(); return; }
       if (ms < ESPERA + CARRERA + LETRERO) cuadro = requestAnimationFrame(tic); else parar();
     }
     mapa.parar = parar;
     if (anima) { mapa.append(letrero); escena(); } else pinta(km, 0, false);
     if (visto === undefined) return;   // mirando otra ruta (o sin almacenamiento): quieto y sin tocar lo guardado
-    if (typeof IntersectionObserver === "undefined") { guardarKm(o.llave, km); return; }
+    if (typeof IntersectionObserver === "undefined") { guardarKm(o.llave, km); if (o.alMeta) setTimeout(alMeta); return; }
     ojo = new IntersectionObserver((v) => {   // «visto» = el mapa a la vista; escondido, se detiene
       const e = v[v.length - 1], alto = e.intersectionRect.height;   // medio mapa o media pantalla, lo que sea menos (mapas muy altos)
       const seVe = alto > 0 && alto >= Math.min(e.boundingClientRect.height, innerHeight) * 0.49;
-      if (seVe && !anima) { guardarKm(o.llave, km); parar(); }
+      if (seVe && !anima) { guardarKm(o.llave, km); parar(); alMeta(); }
       else if (seVe && !cuadro) { antes = null; cuadro = requestAnimationFrame(tic); }
       else if (!seVe && cuadro) { cancelAnimationFrame(cuadro); cuadro = 0; }
     }, { threshold: [0, 0.25, 0.5] });
@@ -358,42 +376,111 @@ const VIAJE = (() => {
     return h("section", { class: "v-card p-card" }, libro, h("div", { class: "p-pag" }, ant, pagina, sig));
   }
 
-  // ── celebración al llegar: una sola, por teléfono y cuenta ──
+  // ── escenas: cuáles salen solas (una vez por teléfono) y repetirlas ──
   /** ids de los sellos que este teléfono no ha visto. `visto`: arreglo guardado, o null (primera vez en este teléfono: solo cuentan los
    *  de hoy o ayer, así un teléfono nuevo no celebra los sellos viejos). `slots`: {id: sello}. */
   const nuevos = (orden, slots, visto) =>
     orden.filter((id) => slots[id] && (visto === null ? slots[id].reciente : !visto.includes(id)));
-  const llaveCel = () => {
+  const llaveCuenta = () => {
     const l = ((((typeof ui === "function" ? ui() : {}).primer_inicio || {}).barras) || {}).llave;
-    return l === undefined || l === null ? null : `viaje-sellos-${l}`;
+    return l === undefined ? null : l;
   };
+  const llaveSellos = () => (llaveCuenta() === null ? null : `viaje-sellos-${llaveCuenta()}`);
   const leerVistos = (llave) => {   // arreglo | null (no hay o está roto) | undefined (el teléfono no deja leer)
     let t;
     try { t = localStorage.getItem(llave); } catch (e) { return undefined; }
     try { const v = JSON.parse(t); return Array.isArray(v) ? v : null; } catch (e) { return null; }
   };
-  const guardarVistos = (llave, ids) => { try { localStorage.setItem(llave, JSON.stringify(ids)); } catch (e) { /* sin almacenamiento: se vuelve a ofrecer */ } };
-  const mostrados = new Set();   // en esta carga: no repetir la tarjeta al repintar
-  function celebrar(caja, pas) {
-    const llave = llaveCel();
-    if (!llave || !pas || typeof CELEBRA === "undefined") return;
+  const guardarVistos = (llave, ids) => { try { localStorage.setItem(llave, JSON.stringify(ids)); } catch (e) { /* sin almacenamiento: no salen solas */ } };
+  /** Una escena de una ruta en un viaje (`quien` = "p" el personal, "g<id>" el de un grupo), en este teléfono. */
+  const llaveEscena = (quien, ruta, tipo) => (llaveCuenta() === null ? null : `viaje-escena-${llaveCuenta()}-${quien}-${ruta}-${tipo}`);
+  /** ¿Puede salir sola? No se ha visto y el teléfono sí puede recordarlo (si no deja leer o escribir, nunca salen solas). */
+  const sinVer = (llave) => {
+    if (!llave) return false;
+    try {
+      if (localStorage.getItem(llave) === "1") return false;
+      localStorage.setItem(llave, "0");
+      return true;
+    } catch (e) { return false; }
+  };
+  const anotarEscena = (llave) => { try { if (llave) localStorage.setItem(llave, "1"); } catch (e) { /* sin almacenamiento */ } };
+
+  /** La llegada del pasaporte que este teléfono todavía no ha visto: {sello (el más reciente), anotar()} o null (y entonces anota los sellos
+   *  que no necesitan escena). `anotar` deja vistos todos los nuevos: nunca salen en cadena. Lo ya visto en el mapa de un grupo no cuenta. */
+  function llegadaPendiente(pas) {
+    const llave = llaveSellos();
+    if (!llave || !pas) return null;
     const vistos = leerVistos(llave);
-    if (vistos === undefined) return;
+    if (vistos === undefined) return null;
     const slots = {};
     pas.hojas.forEach((x) => x.sellos.forEach((q) => { if (q.hecho) slots[q.id] = q; }));
     const orden = pas.orden.filter((id) => slots[id]);
-    const nuevo = nuevos(orden, slots, vistos);
-    const anotar = () => guardarVistos(llave, orden);
-    if (!nuevo.length) { if (vistos === null || orden.some((id) => !vistos.includes(id))) anotar(); return; }
-    if (nuevo.every((id) => mostrados.has(id))) return;
-    nuevo.forEach((id) => mostrados.add(id));
-    const ultimo = slots[nuevo[nuevo.length - 1]];   // varios a la vez: una sola tarjeta que nombra el último
-    const t = CELEBRA.tarjeta({ titulo: T("sitio.viaje.cel_t", { ruta: ultimo.nombre }),
-      lineas: [T("sitio.viaje.cel_l1"), ...(ultimo.grupo ? [T("sitio.viaje.cel_l2", { grupo: ultimo.grupo_nombre })] : []), ultimo.fecha].filter(Boolean),
-      escena: CELEBRA.escena("sello", { arte: dib(ultimo.dibujo) }), onFin: anotar, onCerrar: anotar });
-    const raiz = caja.querySelector(".v-raiz");
-    if (raiz) raiz.prepend(t.nodo);
-    t.abrir();
+    const deSello = (id) => llaveEscena(id.split("/")[2], slots[id].ruta, "llegada");
+    const faltan = nuevos(orden, slots, vistos).filter((id) => (slots[id].escenas || {}).llegada && sinVer(deSello(id)));
+    if (!faltan.length) { if (vistos === null || orden.some((id) => !vistos.includes(id))) guardarVistos(llave, orden); return null; }
+    return { sello: slots[faltan[faltan.length - 1]], anotar: () => { guardarVistos(llave, orden); faltan.forEach((id) => anotarEscena(deSello(id))); } };
+  }
+
+  /** Abre la escena `tipo` de la ruta `x` ({id, nombre, km, dibujo, escenas}); al verla (terminar, saltar o cerrar) queda anotada.
+   *  `o`: { quien, grupo, lista y resto (los corredores), volver, alVer(), alCerrar() }. false si no se pudo abrir. */
+  function verEscena(tipo, x, o) {
+    return typeof ESCENAS !== "undefined" && ESCENAS.abrir({ tipo, id: x.escenas[tipo], nombre: x.nombre, km: x.km, arte: dib(x.dibujo),
+      grupo: !!o.grupo, corredores: o.lista, resto: o.resto, volver: o.volver, onCerrar: o.alCerrar,
+      onVisto: () => { anotarEscena(llaveEscena(o.quien, x.id, tipo)); if (o.alVer) o.alVer(); } });
+  }
+  /** La que sale sola en esta pintada (nunca más de una). `s`: { tipo, x (la ruta), quien, grupo, lista, resto, enMapa (antes corre en el
+   *  mapa hasta la meta), alVer }. `listo`: ya se cerró (o no hizo falta) y el mapa queda como siempre. */
+  const escenaSola = (s) => Object.assign(s, { lanzada: false, listo: false,
+    lanzar(alCerrar) {
+      if (s.lanzada) return;
+      s.lanzada = true;
+      const cerrar = () => { s.listo = true; if (alCerrar) alCerrar(); };
+      if (!sinVer(llaveEscena(s.quien, s.x.id, s.tipo)) || !verEscena(s.tipo, s.x, { ...s, alCerrar: cerrar })) cerrar();
+    } });
+  const hayEscenas = () => typeof ESCENAS !== "undefined" && !ESCENAS.abierta();
+  /** La salida de la ruta en curso, si este teléfono no la ha visto. */
+  function salidaSola(d, de) {
+    const x = d.estado === "en_camino" && d.ruta ? d.rutas.find((r) => r.id === d.ruta.id) : null;
+    return x && (x.escenas || {}).salida && sinVer(llaveEscena(de.quien, x.id, "salida")) ? escenaSola({ tipo: "salida", x, ...de, ...de.quienes(x) }) : null;
+  }
+  /** Tu viaje: primero una llegada nueva de tu pasaporte (aunque ya vayas en otra ruta o sea de un grupo); si no, la salida. */
+  function solaPersonal(d, quienes) {
+    if (!hayEscenas()) return null;
+    const p = llegadaPendiente(d.pasaporte);
+    if (!p) return salidaSola(d, { quien: "p", grupo: false, quienes });
+    const q = p.sello, aqui = d.estado === "llego" && !!d.ruta && q.id === `${d.pais.id}/${d.ruta.id}/p`;
+    const x = aqui ? d.rutas.find((r) => r.id === d.ruta.id) : { id: q.ruta, nombre: q.nombre, km: q.km, dibujo: q.dibujo, escenas: q.escenas };
+    return escenaSola({ tipo: "llegada", x, quien: q.id.split("/")[2], grupo: !!q.grupo, ...quienes(x), enMapa: aqui, alVer: p.anotar });
+  }
+  /** El viaje del grupo: la llegada de la ruta recién terminada (o de una que este teléfono venía siguiendo y ya cambiaron); si no, la salida. */
+  function solaGrupo(d, quien, quienes) {
+    if (!hayEscenas()) return null;
+    const vistos = (llaveSellos() && leerVistos(llaveSellos())) || [];   // un sello de grupo ya visto en el viaje personal no se repite
+    const nueva = (x) => !!(x.escenas || {}).llegada && !vistos.includes(`${d.pais.id}/${x.id}/${quien}`) && sinVer(llaveEscena(quien, x.id, "llegada"));
+    const aqui = d.estado === "llego" && d.ruta ? d.rutas.find((r) => r.id === d.ruta.id) : null;
+    const seguida = (x) => { const l = llaveKm(quien, x.id), km = l ? leerKm(l) : null; return typeof km === "number" && km < x.km; };
+    const x = aqui && nueva(aqui) ? aqui : d.rutas.find((r) => !(d.ruta && r.id === d.ruta.id) && seguida(r) && nueva(r));
+    if (!x) return salidaSola(d, { quien, grupo: true, quienes });
+    return escenaSola({ tipo: "llegada", x, quien, grupo: true, ...quienes(x), enMapa: x === aqui });
+  }
+  /** Llama `fn` una vez cuando `nodo` se ve (si ya te fuiste a otra pantalla, al regresar). Devuelve cómo cancelarlo. */
+  function cuandoSeVea(nodo, fn) {
+    if (typeof IntersectionObserver === "undefined") { const t = setTimeout(() => { if (nodo.isConnected !== false) fn(); }); return () => clearTimeout(t); }
+    const ojo = new IntersectionObserver((v) => { if (v[v.length - 1].isIntersecting && nodo.isConnected) { ojo.disconnect(); fn(); } });
+    ojo.observe(nodo);
+    return () => ojo.disconnect();
+  }
+  const ICONO_ESCENA = { salida: '<path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/>',
+    llegada: '<path d="M6 21V4M6 5h12l-3 4 3 4H6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>' };
+  /** Los botones para repetir lo desbloqueado de la ruta `x` (de lo bloqueado no hay botón). */
+  function botonesRepetir(x, alTocar) {
+    return ["salida", "llegada"].filter((t) => typeof ESCENAS !== "undefined" && (x.escenas || {})[t]).map((t) => {
+      const icono = h("span", { "aria-hidden": "true" });
+      icono.innerHTML = `<svg viewBox="0 0 24 24" focusable="false">${ICONO_ESCENA[t]}</svg>`;
+      const b = h("button", { type: "button", class: "v-rep-b", id: "v-rep-" + t, "data-tipo": t, "aria-label": T("sitio.viaje.esc_rep_" + t), onclick: () => alTocar(t, b) },
+        icono, h("small", {}, T("sitio.viaje.esc_corto_" + t)));
+      return b;
+    });
   }
 
   // ── pantalla ──
@@ -475,8 +562,9 @@ const VIAJE = (() => {
    *  `mira` ({id, todo}) = lo que se está viendo; `est.fila` guarda el desplazamiento entre repintados.
    *  `o`: { tramos(x), leyenda(x), llegada() (tapa el mapa en la ruta recién terminada), boton(x) -> {texto, alTocar(boton)}, menu() (el ⋯ de
    *  la ruta en curso; sin él no hay), corredores(x) -> {lista: [{foto, color}], resto, k} (quién va en el mapa), quien ("p" | "g<id>", para
-   *  recordar lo visto), paso (clave del letrero al pasar por un lugar), titulo, sub, aviso }; todo menos `sub` y `aviso` puede faltar.
-   *  Devuelve {nodo, montar()}: `montar` va ya puesta en la página. */
+   *  recordar lo visto), paso (clave del letrero al pasar por un lugar), repetir(tipo, x, boton) (los botones junto al mapa; `llegada` los
+   *  recibe para ponerlos en su pantalla), sola (la escena que sale sola, ver `escenaSola`), titulo, sub, aviso }; todo menos `sub` y `aviso`
+   *  puede faltar. Devuelve {nodo, montar(), cierraSola()}: `montar` va ya puesta en la página; `cierraSola`, al cerrarse `sola`. */
   function tarjetaViaje(d, mira, est, o) {
     const solo = d.estado === "en_camino";
     const elegida = () => d.rutas.find((x) => x.id === mira.id);
@@ -491,20 +579,35 @@ const VIAJE = (() => {
     const accion = o.boton && !solo ? DS.boton("", { id: "v-accion", onclick: () => o.boton(elegida()).alTocar(accion) }) : null;
 
     function pintarMapa() {
-      const x = elegida(), v = x.vista, tapa = !!o.llegada && !!d.ruta && x.id === d.ruta.id && !mira.todo;
+      const x = elegida(), v = x.vista, sola = o.sola && !o.sola.listo && o.sola.x.id === x.id ? o.sola : null;
+      const corre = !!sola && !!sola.enMapa;   // recién terminada: antes corre hasta la meta, sin la pantalla de «llegaste» encima
+      const tapa = !!o.llegada && !!d.ruta && x.id === d.ruta.id && !mira.todo && !corre;
       if (mapa.parar) mapa.parar();
+      mapa.parar = null;
       const van = !mira.todo && o.corredores && typeof CORREDOR !== "undefined" ? o.corredores(x) : null;
       const geo = van && van.lista.length ? { cuerpo: CORREDOR.caja(van.lista.length, van.resto, van.k) } : {};
       const tramos = !mira.todo && o.tramos ? o.tramos(x) : null;
+      const reps = o.repetir && !mira.todo ? botonesRepetir(x, (t, b) => o.repetir(t, x, b)) : [];
+      if (reps.length && !tapa && !solo) geo.rep = { n: reps.length, k: W / (mapa.clientWidth || 288) };
       mapa.innerHTML = mapaSVG(d, mira.todo ? d.rutas : [x], x, v.km, mira.todo, mira.todo ? d.textos.mapa_alt : v.mapa_alt, tramos, geo);
       const zoom = T(!mira.todo ? "sitio.viaje.ver_todo" : d.ruta && x.id === d.ruta.id ? "sitio.viaje.ver_ruta" : "sitio.viaje.ver_una");
       mapa.append(h("div", { class: "v-chips" },
-        tapa || solo ? h("span", {}) : h("button", { type: "button", id: "v-zoom", onclick: () => { mira.todo = !mira.todo; pintarMapa(); mapa.querySelector("#v-zoom").focus({ preventScroll: true }); } }, zoom),
+        solo && !tapa && reps.length ? h("div", { class: "v-rep" }, reps) : tapa || solo ? h("span", {}) : h("button", { type: "button", id: "v-zoom", onclick: () => { mira.todo = !mira.todo; pintarMapa(); mapa.querySelector("#v-zoom").focus({ preventScroll: true }); } }, zoom),
         h("span", { class: "v-etq" }, mira.todo ? d.pais.nombre : T("sitio.viaje.de_a", { inicio: d.mapa.inicio.nombre, ruta: x.nombre }))));
-      if (tapa) mapa.append(o.llegada());
-      // solo corre (y recuerda) el mapa de la ruta en curso
+      if (geo.esquina) mapa.append(h("div", { class: "v-rep en-" + geo.esquina }, reps));
+      if (tapa) mapa.append(o.llegada(reps));
+      // solo corre (y recuerda) el mapa de la ruta en curso o recién terminada; mientras sale la escena de salida, espera quieto
+      const recuerda = (corre || (solo && !(sola && sola.tipo === "salida"))) && d.ruta && x.id === d.ruta.id;
+      const alMeta = corre ? () => sola.lanzar(cierraSola) : null;
       if (geo.cuerpo) ponerCorredor(mapa, { ...van, C: geo.C, cuerpo: geo.cuerpo, ruta: x, km: v.km, tramos, paso: o.paso,
-        llave: solo && d.ruta && x.id === d.ruta.id ? llaveKm(o.quien, x.id) : null });
+        llave: recuerda ? llaveKm(o.quien, x.id) : null, alMeta });
+      else if (corre) mapa.parar = cuandoSeVea(mapa, alMeta);
+    }
+    function cierraSola() {   // se repinta el mapa: queda la pantalla de «llegaste» o el corredor sale desde lo último visto
+      if (mapa.isConnected === false) return;
+      pintarMapa();
+      const t = o.sola && o.sola.enMapa ? mapa.querySelector("#v-llego-t") : null;
+      if (t) t.focus({ preventScroll: true });
     }
     function mostrar() {
       const x = elegida(), i = d.rutas.indexOf(x);
@@ -531,7 +634,7 @@ const VIAJE = (() => {
     const nodo = h("section", { class: "v-card" }, mapa, fila, h("div", { class: "v-cuerpo" },
       o.titulo && !solo ? h("h2", {}, o.titulo) : null, datos, accion, o.aviso,
       solo ? null : h("p", { class: "v-mini" }, o.sub), solo && o.menu ? o.menu() : null));
-    return { nodo, montar };
+    return { nodo, montar, cierraSola };
   }
   /** El país (Yucatán | Holanda): solo con el viaje sin ruta (sin empezar, abandonada o recién terminada) y si hay más de uno. Mide siempre
    *  lo mismo (un segmento). Elegir pide `GET <urlVer>?pais=<id>` y repinta con la respuesta (`previa`: se ven las rutas de ese país antes de elegir). */
@@ -565,6 +668,8 @@ const VIAJE = (() => {
     const ruta = d.ruta, llego = d.estado === "llego", vacio = d.estado === "sin_empezar", suelto = d.estado === "sin_ruta", previa = !!d.previa;
     const urlVer = url.replace(/\/elegir$/, "");
     const aviso = h("p", { class: "v-aviso", role: "alert" });
+    const quienes = () => ({ lista: [{ foto: d.foto }], resto: 0 });
+    const sola = solaPersonal(d, quienes);
 
     async function guardar(destino, campos, boton, enfocar) {
       if (enviando) return;
@@ -588,35 +693,49 @@ const VIAJE = (() => {
       const texto = elige ? T("sitio.viaje.empezar") : suelto ? textoSinRuta(x) : T(x.hecha ? "sitio.viaje.otra_vez" : "sitio.viaje.elegir_esta");
       return { texto, alTocar: (b) => enviar(x.id, b) };
     }
-    function llegada() {
+    function llegada(reps) {
       const verPas = d.pasaporte ? DS.boton(T("sitio.viaje.ver_pas"), { variante: "sec", onclick: () => {
         est.nivel = "pasaporte"; est.hoja = 1 + Math.max(0, d.pasaporte.hojas.findIndex((x) => x.pais === d.pais.id)); dibujar("v-nivel-pas");
       } }) : null;
-      return h("div", { class: "v-llego" }, svgDib(ruta.dibujo), h("h2", { id: "v-llego-t", tabindex: "-1" }, d.textos.llego_t), h("p", {}, d.textos.llego_x), verPas);
+      return pantallaLlego(d, reps, verPas);
     }
 
     function dibujar(foco) {
       soltarCorredor(raiz);
+      soltarEspera(raiz);
       const nivel = d.pasaporte ? DS.segmento({ id: "v-nivel", etiqueta: T("sitio.viaje.nivel_etq"), activo: est.nivel, clase: "ancha",
         opciones: [{ id: "mapa", texto: T("sitio.viaje.nivel_mapa") }, { id: "pasaporte", texto: T("sitio.viaje.nivel_pas") }],
         onCambio: (id) => { est.nivel = id; dibujar("v-nivel-" + (id === "mapa" ? "mapa" : "pas")); } }) : null;
       if (nivel) nivel.querySelectorAll("button").forEach((b) => { b.id = "v-nivel-" + (b.dataset.id === "mapa" ? "mapa" : "pas"); });
       const pasaporte = d.pasaporte && est.nivel === "pasaporte";
       const tarjeta = pasaporte ? null : tarjetaViaje(d, mira, est, { llegada: llego ? llegada : null, boton: accion, aviso, menu: () => menuAbandonar(false, abandonar),
-        corredores: () => ({ lista: [{ foto: d.foto }], resto: 0, k: 0.95 }), quien: "p", paso: "sitio.viaje.paso",
+        corredores: () => ({ ...quienes(), k: 0.95 }), quien: "p", paso: "sitio.viaje.paso", sola,
+        repetir: (t, x, volver) => verEscena(t, x, { quien: "p", ...quienes(), volver }),
         titulo: T(llego || previa ? "sitio.viaje.siguiente_t" : suelto ? "sitio.viaje.sin_ruta_t" : "sitio.viaje.empezar_t"),
         sub: T(llego || previa ? "sitio.viaje.siguiente_x" : suelto ? "sitio.viaje.sin_ruta_x" : "sitio.viaje.rutas_x") });
       const pais = pasaporte ? null : paisNodo(d, urlVer, (nuevo, foco) => pintar(raiz, nuevo, { ...ops, estado: est }, foco), () => { aviso.textContent = T("sitio.viaje.fallo"); });
       raiz.replaceChildren(h("div", { class: "v-raiz" }, nivel, pasaporte ? pasaporteNodo(d.pasaporte, est) : [pais, tarjeta.nodo]));
       if (tarjeta) tarjeta.montar();
       if (foco) { const e = raiz.querySelector("#" + foco); if (e) e.focus({ preventScroll: true }); }
+      esperarSola(raiz, sola, tarjeta);
     }
     dibujar(foco0);
-    celebrar(raiz, d.pasaporte);
   }
 
+  /** La pantalla de «llegaste» sobre el mapa; los botones de repetir van a los lados del dibujo (no le suman alto). */
+  function pantallaLlego(d, reps = [], extra = null) {
+    const de = (t) => reps.find((b) => b.dataset.tipo === t) || h("span", {});
+    return h("div", { class: "v-llego" }, h("div", { class: "v-llego-fila" }, reps.length ? de("salida") : null, svgDib(d.ruta.dibujo), reps.length ? de("llegada") : null),
+      h("h2", { id: "v-llego-t", tabindex: "-1" }, d.textos.llego_t), h("p", {}, d.textos.llego_x), extra);
+  }
+  /** La escena pendiente sale al verse la pantalla; si antes toca correr en el mapa, la tarjeta del mapa la lanza al llegar. */
+  function esperarSola(raiz, sola, tarjeta) {
+    if (sola && !sola.lanzada && !(sola.enMapa && tarjeta)) raiz.espera = cuandoSeVea(raiz, () => sola.lanzar(tarjeta ? tarjeta.cierraSola : null));
+  }
+  const soltarEspera = (raiz) => { if (raiz.espera) raiz.espera(); raiz.espera = null; };
+
   /** Tu viaje de grupo (#juntos/<id>/viaje) con la respuesta de /api/grupos/<id>/viaje. `ops`: { csrf, url (POST), alElegir(), recargar(mensaje), mensaje, estado }.
-   *  Sin pasaporte ni celebración. Quien no administra puede tocar y mirar las rutas, sin el botón de elegir. */
+   *  Sin pasaporte. Quien no administra puede tocar y mirar las rutas, sin el botón de elegir; las escenas las ve igual, una vez cada quien. */
   function pintarGrupo(raiz, d, ops = {}, foco0 = null) {
     const url = ops.url || "";
     const vacio = d.estado === "sin_empezar", llego = d.estado === "llego", suelto = d.estado === "sin_ruta", puede = !!d.puede_elegir, previa = !!d.previa;
@@ -655,7 +774,12 @@ const VIAJE = (() => {
       const pel = x.vista.peloton;
       return pel ? { lista: pel.corredores.filter((q) => q.mapa).map((q) => ({ foto: q.foto, color: col("g" + q.color) })), resto: pel.mas_mapa, k: 0.8 } : null;
     }
-    const grupo = (url.match(/grupos\/([^/]+)\//) || [])[1] || "";
+    const quien = "g" + ((url.match(/grupos\/([^/]+)\//) || [])[1] || "");
+    function enEscena(x) {   // en las escenas salen hasta cinco, y «+N» por el resto
+      const pel = x.vista.peloton || {};
+      return { lista: (pel.corredores || []).map((q) => ({ foto: q.foto, color: col("g" + q.color) })), resto: pel.mas || 0 };
+    }
+    const sola = solaGrupo(d, quien, enEscena);
 
     function leyenda(x) {
       const { personas, otros } = x.vista;
@@ -668,10 +792,12 @@ const VIAJE = (() => {
 
     function dibujar(foco) {
       soltarCorredor(raiz);
+      soltarEspera(raiz);
       const tarjeta = tarjetaViaje(d, mira, est, { tramos: vacio ? null : tramos, leyenda: vacio ? null : leyenda, boton: puede ? accion : null, aviso,
-        corredores, quien: "g" + grupo, paso: "sitio.viaje.g_paso",
+        corredores, quien, paso: "sitio.viaje.g_paso", sola,
+        repetir: (t, x, volver) => verEscena(t, x, { quien, grupo: true, ...enEscena(x), volver }),
         menu: puede ? () => menuAbandonar(true, abandonar) : null,
-        llegada: llego ? () => h("div", { class: "v-llego" }, svgDib(d.ruta.dibujo), h("h2", { id: "v-llego-t", tabindex: "-1" }, d.textos.llego_t), h("p", {}, d.textos.llego_x)) : null,
+        llegada: llego ? (reps) => pantallaLlego(d, reps) : null,
         titulo: T(previa || llego ? "sitio.viaje.g_siguiente_t" : suelto ? "sitio.viaje.g_sin_ruta_t" : "sitio.viaje.g_empezar_t"),
         sub: T(!puede ? (suelto ? "sitio.viaje.g_sin_ruta_miembro" : "sitio.viaje.g_rutas_miembro")
           : llego || previa ? "sitio.viaje.g_siguiente_x" : suelto ? "sitio.viaje.g_sin_ruta_x" : "sitio.viaje.g_rutas_x") });
@@ -679,9 +805,10 @@ const VIAJE = (() => {
       raiz.replaceChildren(h("div", { class: "v-raiz" }, pais, tarjeta.nodo));
       tarjeta.montar();
       if (foco) { const e = raiz.querySelector("#" + foco); if (e) e.focus({ preventScroll: true }); }
+      esperarSola(raiz, sola, tarjeta);
     }
     dibujar(foco0);
   }
 
-  return { pintar, pintarGrupo, nuevos, celebrar, desdeDe };
+  return { pintar, pintarGrupo, nuevos, llegadaPendiente, desdeDe };
 })();

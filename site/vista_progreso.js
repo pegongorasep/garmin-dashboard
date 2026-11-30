@@ -56,6 +56,7 @@ function cargarViaje() {
   if (typeof VIAJE !== "undefined") return Promise.resolve();
   if (diferidos.viaje) return diferidos.viaje;
   const js = document.getElementById("dif-viaje-js"), css = document.getElementById("dif-viaje-css"), mono = document.getElementById("dif-corredor-js");
+  const escenas = document.getElementById("dif-escenas-js");
   if (!js) return Promise.reject(new Error("sin viaje.js"));
   const hoja = css && !document.getElementById("viaje-css")
     ? new Promise((ok) => document.head.append(h("link", { rel: "stylesheet", href: css.getAttribute("href"), id: "viaje-css", onload: ok, onerror: ok })))
@@ -64,8 +65,9 @@ function cargarViaje() {
     const sc = h("script", { src: liga.getAttribute("href"), onload: ok, onerror: () => { sc.remove(); diferidos.viaje = null; mal(new Error(liga.id)); } });
     document.head.append(sc);
   });
-  // el corredor primero (viaje.js lo usa); al reintentar no se pide dos veces: su `const` no se puede declarar de nuevo
-  diferidos.viaje = hoja.then(() => (mono && typeof CORREDOR === "undefined" ? guion(mono) : null)).then(() => guion(js));
+  // el corredor y las escenas primero (viaje.js los usa); al reintentar no se piden dos veces: su `const` no se puede declarar de nuevo
+  diferidos.viaje = hoja.then(() => (mono && typeof CORREDOR === "undefined" ? guion(mono) : null))
+    .then(() => (escenas && typeof ESCENAS === "undefined" ? guion(escenas) : null)).then(() => guion(js));
   return diferidos.viaje;
 }
 

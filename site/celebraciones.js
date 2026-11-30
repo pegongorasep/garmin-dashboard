@@ -1,4 +1,4 @@
-// Celebraciones de logros: diez escenas dibujadas a mano en SVG (el monito, la meta, el confeti) y la tarjeta que las abre.
+// Celebraciones de logros: nueve escenas dibujadas a mano en SVG (el monito, la meta, el confeti) y la tarjeta que las abre.
 // Aquí solo se dibuja; qué se celebra y con qué datos lo decide Python. Colores de tokens.css, movimiento de pinta(ms) (sin CSS).
 // Necesita base.js (sv, h, T). Referencia visual: docs/prototipos/celebraciones.html.
 const CELEBRA = (() => {
@@ -252,31 +252,12 @@ const CELEBRA = (() => {
     return { svg, pinta, dura: 4200, cruzo: 1900, grande: true };
   };
 
-  /** Sello nuevo de Tu viaje: el sello cae sobre la hoja, suena una onda y salta el confeti. `arte`: el dibujo de la ruta (SVG interior). */
-  const escenaSello = ({ arte = "" } = {}) => {
-    const svg = lienzo("0 0 340 156", 142);
-    const onda = el("circle", { cx: 170, cy: 76, r: 10, fill: "none", stroke: "var(--accent)", "stroke-width": 4, opacity: 0 }, svg);
-    const sello = el("g", {}, svg);
-    el("circle", { r: 56, fill: "var(--surface)", stroke: "var(--accent)", "stroke-width": 5 }, sello);
-    el("circle", { r: 48, fill: "none", stroke: "var(--accent)", "stroke-width": 1.5 }, sello);
-    const dib = el("g", { transform: "translate(0 26) scale(1.15)", style: [28, 55, 42, 75, 62, 14, 50, 88].map((p, i) => `--viaje-i${i + 1}:color-mix(in srgb,var(--accent) ${p}%,transparent)`).join(";") }, sello);
-    dib.innerHTML = arte;
-    const fiesta = confeti(svg, 170, 142);
-    const pinta = (ms) => {
-      const k = tramo(ms, 200, 500), p = suave(k), v = tramo(ms, 700, 700);
-      poner(sello, { transform: `translate(170 76) rotate(${(1 - p) * 18 - 5}) scale(${2.6 - 1.6 * p + .06 * Math.sin(Math.PI * tramo(ms, 700, 500))})`, opacity: entre(k * 2) });
-      poner(onda, { r: 56 + 60 * v, opacity: v > 0 && v < 1 ? .7 * (1 - v) : 0 });
-      fiesta(ms - 700);
-    };
-    return { svg, pinta, dura: 2800, cruzo: 700 };
-  };
-
   const ESCENAS = {
-    sello: escenaSello, sesion: () => escenaCorredor("sesion"), semana: () => escenaCorredor("semana"), plan: escenaPlan, record: escenaRecord, carrera: escenaCarrera,
+    sesion: () => escenaCorredor("sesion"), semana: () => escenaCorredor("semana"), plan: escenaPlan, record: escenaRecord, carrera: escenaCarrera,
     grasa: () => escenaCuerpo(true, false), musculo: () => escenaCuerpo(false, true), ambas: () => escenaCuerpo(true, true), prime: escenaPrime,
   };
 
-  /** Dibujo de un logro. tipo: sello | sesion | semana | plan | record | carrera | grasa | musculo | ambas | prime. `datos` solo lo usa
+  /** Dibujo de un logro. tipo: sesion | semana | plan | record | carrera | grasa | musculo | ambas | prime. `datos` solo lo usa
    *  record ({ antes_s, ahora_s }: segundos). Devuelve { svg, dura (ms), cruzo (ms en que se «llega»: sale el título), pinta(ms), grande }. */
   const escena = (tipo, datos = {}) => ESCENAS[tipo](datos);
 
