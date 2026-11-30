@@ -18,10 +18,10 @@ def test_el_yaml_de_yucatan_vale():
 
 
 def test_el_lector_rechaza_rutas_mal_armadas():
-    base = {"pais": "x", "inicio": ["A", 0, 0, "a"], "costa": [], "rutas": [], "grupo": []}
-    ruta = lambda **k: {"id": "r", "nombre": "R", "km": 20, "paradas": [["P", 0, 0, 10, "a"], ["Q", 0, 0, 20, "a"]], **k}  # noqa: E731
+    base = {"pais": "x", "inicio": ["a", "A", 0, 0, "a"], "costa": [], "rutas": [], "grupo": []}
+    ruta = lambda **k: {"id": "r", "nombre": "R", "km": 20, "paradas": [["p", "P", 0, 0, 10, "a"], ["q", "Q", 0, 0, 20, "a"]], **k}  # noqa: E731
     viaje.validar({**base, "rutas": [ruta()], "grupo": [ruta()]}, "x")
-    for mala, texto in [(ruta(km=25), "última parada"), (ruta(paradas=[["P", 0, 0, 10, "a"], ["Q", 0, 0, 10, "a"]], km=10), "creciendo"),
+    for mala, texto in [(ruta(km=25), "última parada"), (ruta(paradas=[["p", "P", 0, 0, 10, "a"], ["q", "Q", 0, 0, 10, "a"]], km=10), "creciendo"),
                         (ruta(paradas=[]), "sin paradas")]:
         with pytest.raises(viaje.ViajeError, match=texto):
             viaje.validar({**base, "rutas": [mala], "grupo": [ruta()]}, "x")

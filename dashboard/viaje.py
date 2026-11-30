@@ -124,3 +124,71 @@ def redondear_reparto(valores: list, total: float, decimales: int = 1) -> list:
     for i in orden[:max(0, faltan)]:
         base[i] += 1
     return [b / f for b in base]
+
+
+def escenas(inicio_id: str, destino_id: str, inscrita: bool, terminada: bool) -> dict:
+    """Las escenas desbloqueadas de una ruta, por su id: la de salida (la ciudad de salida) al inscribirse y la de llegada (el destino)
+    al terminarla. Las bloqueadas no salen."""
+    out = {}
+    if inscrita or terminada:
+        out["salida"] = f"salida-{inicio_id}"
+    if terminada:
+        out["llegada"] = f"llegada-{destino_id}"
+    return out
+
+
+def estado_hueco(inscrita: bool, con_sello: bool) -> str:
+    """Un hueco del pasaporte: `candado` (sin inscribirse), `en_camino` (inscrito) o `sello` (ruta terminada)."""
+    return "sello" if con_sello else "en_camino" if inscrita else "candado"
+
+
+def eventos_de_tramo(actividades: list, desde: date, descuento_km: float = 0.0, km_fijo: float | None = None) -> list:
+    """[(fecha, km)] de lo que sumó un tramo. Abierto (`km_fijo` None): sus `eventos_netos`. Cerrado: solo los primeros `km_fijo`; lo que
+    las corridas guardadas ya no explican (se borraron, o la cuenta) va al principio sin fecha (None)."""
+    eventos = eventos_netos(actividades, desde, descuento_km)
+    if km_fijo is None:
+        return eventos
+    salida, resto = [], km_fijo
+    for f, km in eventos:
+        if resto <= 1e-9:
+            break
+        salida.append((f, min(km, resto)))
+        resto -= salida[-1][1]
+    if resto > 0.01 or (resto > 1e-9 and not salida):
+        salida.insert(0, (None, resto))
+    elif resto > 1e-9:   # puro redondeo de `km_fijo`
+        salida[-1] = (salida[-1][0], salida[-1][1] + resto)
+    return salida
+
+
+def vueltas(tramos: list, ruta_km: float) -> list:
+    """Los tramos de una misma ruta (en orden, con `cerrado` y `km_fijo`) separados por vuelta: al completar la ruta con lo fijo
+    (la misma tolerancia de `previos`) empieza otra."""
+    salida, vuelta, acumulado = [], [], 0.0
+    for t in tramos:
+        vuelta.append(t)
+        if t.cerrado:
+            acumulado += max(0.0, t.km_fijo or 0.0)
+        if acumulado >= ruta_km - 0.01:
+            salida.append(vuelta)
+            vuelta, acumulado = [], 0.0
+    return salida + [vuelta] if vuelta else salida
+
+
+def pasos_por_lugar(paradas: list, aportes: list) -> list:
+    """Cuándo se pasó por cada lugar en una vuelta. `aportes` = [(fecha|None, persona|None, km)] de todos sus tramos; se recorren por fecha
+    (lo sin fecha, primero). -> [(id del lugar, fecha de la actividad que lo cruzó, [personas que llevaban 1 km o más a esa fecha])].
+    Un lugar cruzado por km sin fecha no sale."""
+    orden = sorted(aportes, key=lambda a: (a[0] or date.min, a[1] or 0))
+    salida, acumulado, i = [], 0.0, 0
+    for fecha, _, km in orden:
+        acumulado += km
+        while i < len(paradas) and paradas[i]["km"] <= acumulado + 1e-6:
+            if fecha is not None:
+                por: dict = {}
+                for f, quien, k in orden:
+                    if quien is not None and (f is None or f <= fecha):
+                        por[quien] = por.get(quien, 0.0) + k
+                salida.append((paradas[i]["id"], fecha, sorted(q for q, k in por.items() if k >= 1.0)))
+            i += 1
+    return salida

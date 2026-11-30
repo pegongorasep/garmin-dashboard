@@ -64,8 +64,8 @@ def test_cada_lugar_tiene_su_nombre_en_ingles_o_cae_al_espanol(pais):
             assert a["id"] == b["id"] and b["nombre"] and b["dato"] and b["dato"] != a["dato"], (pais, a["id"])   # todas las rutas traen dato_en
             assert [q["km"] for q in a["paradas"]] == [q["km"] for q in b["paradas"]]
     assert viaje.cargar("holanda", "fr") is viaje.cargar("holanda")   # idioma sin traducción: el español
-    base = {"pais": "x", "inicio": ["A", 0, 0, "a"], "costa": [], "rutas": [], "grupo": []}
-    ruta = {"id": "r", "nombre": "R", "km": 20, "paradas": [["P", 0, 0, 10, "a"], ["Q", 0, 0, 20, "a", "Que"]]}
+    base = {"pais": "x", "inicio": ["a", "A", 0, 0, "a"], "costa": [], "rutas": [], "grupo": []}
+    ruta = {"id": "r", "nombre": "R", "km": 20, "paradas": [["p", "P", 0, 0, 10, "a"], ["q", "Q", 0, 0, 20, "a", "Que"]]}
     x = viaje.validar({**base, "rutas": [ruta], "grupo": [ruta]}, "x")
     assert x["rutas"][0]["paradas"][0]["nombre_en"] == "" and x["rutas"][0]["paradas"][1]["nombre_en"] == "Que"
     en_x = viaje._en_idioma(x, "en")

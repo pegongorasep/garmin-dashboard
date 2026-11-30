@@ -1,4 +1,6 @@
-"""Rutas de «Tu viaje» como datos: `viaje/<pais>.yaml`. Agregar una ruta = editar ese archivo (y su prueba de distancias)."""
+"""Rutas de «Tu viaje» como datos: `viaje/<pais>.yaml`. Agregar una ruta = editar ese archivo (y su prueba de distancias).
+Cada lugar (paradas y ciudad de salida) lleva un `id` fijo: el mismo en todas las rutas; nunca se cambia (está en la base)."""
+import re
 from pathlib import Path
 
 import yaml
@@ -8,20 +10,30 @@ PAISES = ("yucatan", "holanda")   # el primero es el que se ve si nadie ha elegi
 IDIOMA_BASE = "es"   # los textos del yaml están en español; `nombre_en` y `dato_en` son opcionales (sin ellos, sale el español)
 
 
+ID_LUGAR = re.compile(r"[a-z][a-z0-9_]{0,29}")
+
+
 class ViajeError(ValueError):
     """El archivo de un país está mal armado (mensaje en español)."""
 
 
+def _id_lugar(x, donde: str) -> str:
+    if not isinstance(x, str) or not ID_LUGAR.fullmatch(x):
+        raise ViajeError(f"{donde}: «{x}» no es un id de lugar (minúsculas, números y guion bajo)")
+    return x
+
+
 def _parada(p, donde: str) -> dict:
-    if not isinstance(p, (list, tuple)) or len(p) not in (5, 6):
-        raise ViajeError(f"{donde}: cada parada es [nombre, longitud, latitud, km, dibujo] (y, si quieres, su nombre en inglés)")
-    nombre, lon, lat, km, dibujo = p[:5]
+    if not isinstance(p, (list, tuple)) or len(p) not in (6, 7):
+        raise ViajeError(f"{donde}: cada parada es [id, nombre, longitud, latitud, km, dibujo] (y, si quieres, su nombre en inglés)")
+    lid, nombre, lon, lat, km, dibujo = p[:6]
+    lid = _id_lugar(lid, donde)
     if not all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in (lon, lat, km)):
         raise ViajeError(f"{donde}: longitud, latitud y km de «{nombre}» deben ser números")
     if km <= 0:
         raise ViajeError(f"{donde}: el km de «{nombre}» debe ser mayor que 0")
-    return {"nombre": str(nombre), "nombre_en": str(p[5]) if len(p) == 6 and p[5] else "", "lon": float(lon), "lat": float(lat), "km": float(km),
-            "dibujo": str(dibujo)}
+    return {"id": lid, "nombre": str(nombre), "nombre_en": str(p[6]) if len(p) == 7 and p[6] else "", "lon": float(lon), "lat": float(lat),
+            "km": float(km), "dibujo": str(dibujo)}
 
 
 def _ruta(r: dict, ids: set, donde: str) -> dict:
@@ -49,12 +61,12 @@ def validar(crudo: dict, pais: str) -> dict:
     if not isinstance(crudo, dict) or crudo.get("pais") != pais:
         raise ViajeError(f"{pais}: el archivo no declara pais: {pais}")
     ini = crudo.get("inicio")
-    if not isinstance(ini, (list, tuple)) or len(ini) not in (4, 5):
-        raise ViajeError(f"{pais}: inicio es [nombre, longitud, latitud, dibujo] (y, si quieres, su nombre en inglés)")
+    if not isinstance(ini, (list, tuple)) or len(ini) not in (5, 6):
+        raise ViajeError(f"{pais}: inicio es [id, nombre, longitud, latitud, dibujo] (y, si quieres, su nombre en inglés)")
     out = {"pais": pais, "nombre": str(crudo.get("nombre") or pais), "corto": str(crudo.get("corto") or crudo.get("nombre") or pais),
            "nombre_en": str(crudo.get("nombre_en") or ""), "corto_en": str(crudo.get("corto_en") or ""),
-           "inicio": {"nombre": str(ini[0]), "nombre_en": str(ini[4]) if len(ini) == 5 and ini[4] else "", "lon": float(ini[1]), "lat": float(ini[2]),
-                      "dibujo": str(ini[3])},
+           "inicio": {"id": _id_lugar(ini[0], f"{pais}.inicio"), "nombre": str(ini[1]), "nombre_en": str(ini[5]) if len(ini) == 6 and ini[5] else "",
+                      "lon": float(ini[2]), "lat": float(ini[3]), "dibujo": str(ini[4])},
            "costa": [[float(x), float(y)] for x, y in crudo.get("costa") or []],
            "agua": [[float(x), float(y)] for x, y in crudo["agua"]] if crudo.get("agua") else None,
            "isla": list(crudo["isla"]) if crudo.get("isla") else None,
@@ -103,3 +115,13 @@ def cargar(pais: str, idioma: str = IDIOMA_BASE) -> dict:
 def ruta_de(pais: str, ruta_id: str, grupo: bool = False, idioma: str = IDIOMA_BASE) -> dict | None:
     """La ruta con ese id (personal, o de grupo si `grupo`); None si no existe."""
     return next((r for r in cargar(pais, idioma)["grupo" if grupo else "rutas"] if r["id"] == ruta_id), None)
+
+
+def buscar_ruta(ruta_id: str, grupo: bool = False) -> tuple[str, dict] | tuple[None, None]:
+    """(país, ruta) de un id en cualquier país (los ids no se repiten entre países). Con `grupo` miran primero las de grupo y después las
+    personales (un grupo puede elegir las dos). (None, None) si ya no existe."""
+    for pais in PAISES:
+        r = (ruta_de(pais, ruta_id, grupo=True) if grupo else None) or ruta_de(pais, ruta_id)
+        if r is not None:
+            return pais, r
+    return None, None

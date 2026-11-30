@@ -10,8 +10,8 @@ from sqlalchemy.orm import Session
 import viaje as datos_viaje
 from dashboard import viaje as v
 
-from . import viaje_km
-from .modelos import Sello, Viaje, ViajeTramo, Usuario
+from . import viaje_km, viaje_lugares
+from .modelos import PasoLugar, Sello, Viaje, ViajeTramo, Usuario
 
 log = logging.getLogger(__name__)
 AVISO_HOY = "viaje_hoy"   # `avisos_ocultos`: dijo «Ahora no» a la invitación de Hoy
@@ -28,6 +28,17 @@ def _ultimo(db: Session, viaje: Viaje) -> ViajeTramo | None:
 def tramo_abierto(db: Session, viaje: Viaje) -> ViajeTramo | None:
     t = _ultimo(db, viaje)
     return t if t is not None and not t.cerrado else None
+
+
+def _tramos(db: Session, viaje: Viaje) -> list[ViajeTramo]:
+    return list(db.scalars(sa.select(ViajeTramo).where(ViajeTramo.viaje_id == viaje.id).order_by(ViajeTramo.id)))
+
+
+def rutas_inscritas(db: Session, viaje: Viaje | None) -> set:
+    """Las rutas a las que esta persona se ha inscrito (tiene un tramo; no se borran al cambiar de ruta ni al repetirla)."""
+    if viaje is None:
+        return set()
+    return set(db.scalars(sa.select(ViajeTramo.ruta).where(ViajeTramo.viaje_id == viaje.id).distinct()))
 
 
 def _abrir(db: Session, viaje: Viaje, usuario_id: int, ruta: str, hoy: date) -> ViajeTramo:
@@ -138,27 +149,30 @@ def _sello(db: Session, usuario_id: int, pais: str, ruta: str, fecha: date) -> N
 
 def revisar(db: Session, usuario: Usuario, hoy: date) -> dict | None:
     """Si con sus actividades ya cruzó la meta: cierra el tramo con los km de la ruta, pone el sello (con la fecha de la actividad
-    que cruzó) y deja el viaje sin ruta hasta que elija otra. Devuelve la llegada ({ruta, fecha, sobrante}) o None. Idempotente."""
+    que cruzó) y deja el viaje sin ruta hasta que elija otra. Devuelve la llegada ({ruta, fecha, sobrante}) o None. Idempotente.
+    También anota por qué lugares ha pasado (`viaje_lugares`)."""
     viaje = viaje_de(db, usuario)
     if viaje is None:
         return None
-    t = tramo_abierto(db, viaje)
-    if t is None:
-        return None
-    ruta = datos_viaje.ruta_de(viaje.pais, t.ruta)
-    if ruta is None:
-        return None
-    previos = _previos(db, viaje, ruta)
-    acts = viaje_km.de_persona(db, usuario.id, t.desde)
-    ll = v.llegada(acts, ruta["km"] - previos, t.desde, t.descuento_km)
-    if ll is None:
-        return None
-    t.km_fijo = round(ruta["km"] - previos, 3)
-    t.cerrado = True
-    viaje.ruta = None
-    _sello(db, usuario.id, viaje.pais, ruta["id"], ll["fecha"])
-    db.commit()
-    return {"ruta": ruta["id"], "fecha": ll["fecha"], "sobrante": ll["sobrante"]}
+    tramos = _tramos(db, viaje)
+    t = tramos[-1] if tramos and not tramos[-1].cerrado else None
+    ruta = datos_viaje.ruta_de(viaje.pais, t.ruta) if t is not None else None
+    llegada, km = None, 0.0
+    if ruta is not None:
+        previos = v.previos([x.km_fijo for x in tramos if x.cerrado and x.ruta == ruta["id"]], ruta["km"])
+        acts = viaje_km.de_persona(db, usuario.id, t.desde)
+        ll = v.llegada(acts, ruta["km"] - previos, t.desde, t.descuento_km)
+        if ll is None:
+            km = previos + v.km_tramo(acts, t.desde, t.descuento_km, t.km_fijo)
+        else:
+            t.km_fijo = round(ruta["km"] - previos, 3)
+            t.cerrado = True
+            viaje.ruta = None
+            _sello(db, usuario.id, viaje.pais, ruta["id"], ll["fecha"])
+            db.commit()
+            llegada = {"ruta": ruta["id"], "fecha": ll["fecha"], "sobrante": ll["sobrante"]}
+    viaje_lugares.revisar(db, tramos, "p", ruta, km, commit=True)
+    return llegada
 
 
 def sobrante(db: Session, usuario: Usuario) -> float:
@@ -172,17 +186,19 @@ def sobrante(db: Session, usuario: Usuario) -> float:
 
 
 def borrar_viaje(db: Session, uid: int) -> None:
-    """Borra lo de «Tu viaje» de una persona: su viaje personal con sus tramos y sus sellos. Sus tramos en viajes de grupo se quedan
-    (sus km cuentan para el grupo) sin su nombre."""
+    """Borra lo de «Tu viaje» de una persona: su viaje personal con sus tramos, sus sellos y sus fechas de paso. Sus tramos en viajes de
+    grupo se quedan (sus km cuentan para el grupo) sin su nombre."""
     propio = sa.select(Viaje.id).where(Viaje.usuario_id == uid)
     db.execute(sa.delete(ViajeTramo).where(ViajeTramo.viaje_id.in_(propio)))
     db.execute(sa.update(ViajeTramo).where(ViajeTramo.usuario_id == uid).values(usuario_id=None))
     db.execute(sa.delete(Viaje).where(Viaje.usuario_id == uid))
     db.execute(sa.delete(Sello).where(Sello.usuario_id == uid))
+    db.execute(sa.delete(PasoLugar).where(PasoLugar.usuario_id == uid))
 
 
 def para_hoy(db: Session, usuario: Usuario, hoy: date, saltados: set, con_actividad: bool, idioma: str = "es") -> dict | None:
-    """Lo que Hoy sabe de Tu viaje (`ui.viaje`), barato: 1 consulta sin viaje; con viaje, 4 (viaje, tramos y los km de Garmin y a mano).
+    """Lo que Hoy sabe de Tu viaje (`ui.viaje`), barato: 1 consulta sin viaje; con viaje, 4 (viaje, tramos y los km de Garmin y a mano)
+    mientras no haya un lugar nuevo que anotar.
     Lista blanca exacta y sin fechas: invitar {estado, ocultar} | en_camino {estado, ruta, km, total, pct} | llego {estado, ruta}.
     `invitar` solo con actividades y si no dijo «Ahora no» (`saltados` = sus `avisos_ocultos` ya leídos). Si algo truena, None y se
     registra: Hoy nunca se cae por el viaje. Solo llega a la llegada con `revisar` (idempotente)."""
@@ -190,7 +206,7 @@ def para_hoy(db: Session, usuario: Usuario, hoy: date, saltados: set, con_activi
         viaje = viaje_de(db, usuario)
         if viaje is None:
             return {"estado": "invitar", "ocultar": "/api/viaje/ocultar"} if con_actividad and AVISO_HOY not in saltados else None
-        tramos = list(db.scalars(sa.select(ViajeTramo).where(ViajeTramo.viaje_id == viaje.id).order_by(ViajeTramo.id)))
+        tramos = _tramos(db, viaje)
         if not tramos:
             return None
         ult = tramos[-1]
@@ -198,11 +214,13 @@ def para_hoy(db: Session, usuario: Usuario, hoy: date, saltados: set, con_activi
         if ruta is None:
             return None
         if ult.cerrado:
+            viaje_lugares.revisar(db, tramos, "p", None, 0.0, commit=True)   # un viaje ya terminado: se anota una vez
             return {"estado": "llego", "ruta": ruta["nombre"]}
         previos = v.previos([t.km_fijo for t in tramos if t.cerrado and t.ruta == ruta["id"]], ruta["km"])
         km = previos + v.km_tramo(viaje_km.de_persona(db, usuario.id, ult.desde), ult.desde, ult.descuento_km, ult.km_fijo)
         if km >= ruta["km"] - 0.01 and revisar(db, usuario, hoy) is not None:
             return {"estado": "llego", "ruta": ruta["nombre"]}
+        viaje_lugares.revisar(db, tramos, "p", ruta, km, commit=True)
         km = min(km, ruta["km"])
         return {"estado": "en_camino", "ruta": ruta["nombre"], "km": round(km, 1), "total": ruta["km"],
                 "pct": round(km / ruta["km"] * 100, 1)}

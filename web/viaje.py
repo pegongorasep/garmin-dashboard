@@ -54,8 +54,8 @@ def _ruta(r: dict) -> dict:
 
 
 def _mapa(pais: dict) -> dict:
-    return {"inicio": dict(pais["inicio"]), "costa": pais["costa"], "agua": pais["agua"], "isla": pais["isla"],
-            "deco": pais["deco"], "mar": pais["mar"]}
+    return {"inicio": {k: pais["inicio"][k] for k in ("nombre", "nombre_en", "lon", "lat", "dibujo")},   # sin el id del lugar
+            "costa": pais["costa"], "agua": pais["agua"], "isla": pais["isla"], "deco": pais["deco"], "mar": pais["mar"]}
 
 
 def _fecha(request: Request, d: date) -> str:
@@ -64,9 +64,15 @@ def _fecha(request: Request, d: date) -> str:
     return _t(request, "viaje.fecha", d=d.day, m=meses[d.month - 1], a=d.year)
 
 
-def _sello(request: Request, pais: str, ruta: dict | None, ruta_id: str, fila: Sello | None, hoy: date, grupo: bool = False) -> dict:
+def _escenas(pais: dict, ruta: dict | None, inscrita: bool, terminada: bool) -> dict:
+    """Las escenas que se pueden ver de una ruta (`{salida?, llegada?}`): de una bloqueada no sale ni el id."""
+    return v.escenas(pais["inicio"]["id"], ruta["paradas"][-1]["id"], inscrita, terminada) if ruta else {}
+
+
+def _sello(request: Request, pais: dict, ruta: dict | None, ruta_id: str, fila: Sello | None, hoy: date, grupo: bool = False,
+           inscrita: bool = False) -> dict:
     """Un hueco del pasaporte. `ruta` es None si la ruta ya no está en el yaml (el sello se conserva igual, sin dibujo). Sin `fila`
-    es un hueco pendiente (silueta). La fecha sale formateada: solo la ve la propia persona."""
+    es un hueco pendiente: `candado` o, si ya se inscribió a la ruta, `en_camino`. La fecha sale formateada: solo la ve la propia persona."""
     nombre = ruta["nombre"] if ruta else ruta_id
     km = ruta["km"] if ruta else 0
     hecho = fila is not None
@@ -78,13 +84,14 @@ def _sello(request: Request, pais: str, ruta: dict | None, ruta_id: str, fila: S
         sufijo = "_grupo" if grupo else ""
         detalle = (_t(request, f"viaje.sello_hecho{sufijo}", ruta=nombre, km=_num(km), fecha=fecha, grupo=grupo_nombre) if km
                    else _t(request, f"viaje.sello_viejo{sufijo}", ruta=nombre, fecha=fecha, grupo=grupo_nombre))
-    return {"id": f"{pais}/{ruta_id}/{fila.clave if fila is not None else 'p'}", "ruta": ruta_id, "nombre": nombre,
+    return {"id": f"{pais['pais']}/{ruta_id}/{fila.clave if fila is not None else 'p'}", "ruta": ruta_id, "nombre": nombre,
+            "estado": v.estado_hueco(inscrita, hecho), "escenas": _escenas(pais, ruta, inscrita, hecho),
             "dibujo": ruta["paradas"][-1]["dibujo"] if ruta else "", "km": km, "hecho": hecho, "fecha": fecha,
             "grupo": bool(grupo and hecho), "grupo_nombre": grupo_nombre, "detalle": detalle,
             "reciente": bool(hecho and (hoy - fila.fecha).days <= 1)}
 
 
-def pasaporte(db: Session, request: Request, usuario: Usuario, hoy: date) -> dict:
+def pasaporte(db: Session, request: Request, usuario: Usuario, hoy: date, inscritas: set) -> dict:
     """El pasaporte: una hoja por país con un hueco por ruta personal (sello si hay fila en `sellos`, silueta si no) y, después, los
     sellos de grupo de ese país. Los sellos salen de la tabla, nunca se recalculan."""
     filas = list(db.scalars(select(Sello).where(Sello.usuario_id == usuario.id).order_by(Sello.fecha, Sello.id)))
@@ -93,15 +100,16 @@ def pasaporte(db: Session, request: Request, usuario: Usuario, hoy: date) -> dic
     for pid in datos_viaje.PAISES:
         pais = datos_viaje.cargar(pid, idioma)
         propios = {f.ruta: f for f in filas if f.pais == pid and f.clave == "p"}
-        slots = [_sello(request, pid, r, r["id"], propios.get(r["id"]), hoy) for r in pais["rutas"]]
+        slots = [_sello(request, pais, r, r["id"], propios.get(r["id"]), hoy, inscrita=r["id"] in inscritas) for r in pais["rutas"]]
         for f in filas:
             if f.pais == pid and f.clave != "p":
-                slots.append(_sello(request, pid, datos_viaje.ruta_de(pid, f.ruta, grupo=True, idioma=idioma) or datos_viaje.ruta_de(pid, f.ruta, idioma=idioma), f.ruta, f, hoy, grupo=True))
+                r = datos_viaje.ruta_de(pid, f.ruta, grupo=True, idioma=idioma) or datos_viaje.ruta_de(pid, f.ruta, idioma=idioma)
+                slots.append(_sello(request, pais, r, f.ruta, f, hoy, grupo=True))
         # un sello personal de una ruta que ya no existe también se conserva
         conocidas = {r["id"] for r in pais["rutas"]}
         for f in filas:
             if f.pais == pid and f.clave == "p" and f.ruta not in conocidas:
-                slots.append(_sello(request, pid, None, f.ruta, f, hoy))
+                slots.append(_sello(request, pais, None, f.ruta, f, hoy))
         hechos = sum(1 for x in slots if x["hecho"])
         hojas.append({"pais": pid, "nombre": pais["nombre"], "cuenta": _t(request, "viaje.pas_cuenta", n=hechos, m=len(slots)), "sellos": slots})
         todos += [x for x in slots if x["hecho"]]
@@ -148,6 +156,7 @@ def armar(db: Session, request: Request, usuario: Usuario, pais_id: str | None =
     ritmo = v.ritmo_semanal(viaje_km.de_persona(db, usuario.id, hoy - timedelta(days=27)), hoy)
     hechas = set(db.scalars(select(Sello.ruta).where(Sello.usuario_id == usuario.id, Sello.pais == pais_id, Sello.clave == "p")))
     guardado = viaje_estado.km_por_ruta(db, usuario, viaje_real, rutas) if viaje_real is not None else {}   # también al mirar otro país
+    inscritas = viaje_estado.rutas_inscritas(db, viaje_real)
     pendientes = [r for r in rutas if r["id"] not in hechas] or rutas
     recomendada = v.recomendada(pendientes, ritmo, SEMANAS_META)
 
@@ -194,13 +203,14 @@ def armar(db: Session, request: Request, usuario: Usuario, pais_id: str | None =
             else vista_otra(request, pais, r, gk, r["id"] in hechas, detalle, estado, textos["ritmo"])
         filas.append({**_ruta(r), "avance_km": round(min(gk, r["km"]), 1), "pct": round(min(100.0, gk / r["km"] * 100), 1),
                       "hecha": r["id"] in hechas, "recomendada": r["id"] == recomendada and r["id"] not in hechas,
-                      "en_curso": r["id"] == en_curso, "detalle": detalle, "vista": vista})
+                      "en_curso": r["id"] == en_curso, "detalle": detalle, "vista": vista,
+                      "escenas": _escenas(pais, r, r["id"] in inscritas, r["id"] in hechas)})
     return {"estado": estado, "pais": {"id": pais_id, "nombre": pais["nombre"], "corto": pais["corto"]},
             "paises": [{"id": p, "corto": datos_viaje.cargar(p, idioma)["corto"]} for p in datos_viaje.PAISES], "previa": previa,
             "mapa": _mapa(pais), "ruta": _ruta(ruta) if ruta else None,
             "km": av["km"] if av else 0.0, "pct": av["pct"] if av else 0.0, "faltan": av["faltan"] if av else 0.0, "sobrante": sobrante,
             "parada": parada, "siguiente": siguiente, "textos": textos, "rutas": filas, "recomendada": recomendada,
-            "pasaporte": pasaporte(db, request, usuario, hoy)}
+            "pasaporte": pasaporte(db, request, usuario, hoy, inscritas)}
 
 
 @router.get("/api/viaje")

@@ -15,10 +15,10 @@ from sqlalchemy.orm import Session
 import viaje as datos_viaje
 from dashboard import viaje as v
 
-from . import ajustes_web, grupos, viaje_km
+from . import ajustes_web, grupos, viaje_km, viaje_lugares
 from .deps import actual, formulario, get_db
 from .modelos import Grupo, Sello, Viaje, ViajeTramo
-from .viaje import SEMANAS_META, _duracion, _mapa, _num, _ruta, _t, vista_otra, vista_propia
+from .viaje import SEMANAS_META, _duracion, _escenas, _mapa, _num, _ruta, _t, vista_otra, vista_propia
 
 router = APIRouter()
 _SIN_CACHE = {"Cache-Control": "no-store"}
@@ -130,12 +130,21 @@ def _revisar(db: Session, viaje: Viaje, d: _Datos, hoy: date | None) -> dict | N
     return {"ruta": ruta, "fecha": fecha}
 
 
+def _lugares(db: Session, viaje: Viaje, d: _Datos) -> None:
+    """Anota por qué lugares ha pasado cada quien (ver `viaje_lugares`). Sin nada nuevo no consulta ni escribe."""
+    ruta = ruta_de(viaje.pais, viaje.ruta)
+    km = sum(d.km_vivo(t) for t in _de_la_ruta(d.tramos, viaje.ruta)) if ruta else 0.0
+    viaje_lugares.revisar(db, d.tramos, f"g{viaje.grupo_id}", ruta, km)
+
+
 def revisar(db: Session, grupo_id: int, hoy: date | None = None, commit: bool = True) -> dict | None:
-    """Detecta la llegada del grupo (idempotente). Devuelve {ruta, fecha} la primera vez y None después."""
+    """Detecta la llegada del grupo (idempotente) y anota los lugares. Devuelve {ruta, fecha} la primera vez y None después."""
     viaje = viaje_de(db, grupo_id)
-    if viaje is None or viaje.ruta is None:
+    if viaje is None:
         return None
-    r = _revisar(db, viaje, _Datos(db, viaje, grupo_id), hoy)
+    d = _Datos(db, viaje, grupo_id)
+    r = _revisar(db, viaje, d, hoy)
+    _lugares(db, viaje, d)
     if commit:
         db.commit()
     return r
@@ -175,7 +184,8 @@ def cierra(db: Session, grupo_id: int, usuario_id: int) -> None:
 
 
 def borrar(db: Session, grupo_id: int) -> None:
-    """Se borra el grupo: se va su viaje con sus tramos. Los sellos NO se tocan."""
+    """Se borra el grupo: se va su viaje con sus tramos. Los sellos y las fechas de paso NO se tocan (son de cada persona; antes de borrar,
+    `cierra` ya las anotó)."""
     viaje = viaje_de(db, grupo_id)
     if viaje is None:
         return
@@ -184,6 +194,13 @@ def borrar(db: Session, grupo_id: int) -> None:
 
 
 # --- iniciar y cambiar de ruta --------------------------------------------------------------------------------------------------
+
+def _marca(viaje: Viaje, ruta_id: str, hoy: date) -> ViajeTramo:
+    """Si al elegir la ruta nadie está compartiendo, no se abre ningún tramo: este, vacío y sin persona, deja dicho que el grupo la empezó
+    (su escena de salida no se vuelve a esconder al cambiar de ruta)."""
+    return ViajeTramo(viaje_id=viaje.id, ruta=ruta_id, usuario_id=None, desde=hoy, descuento_km=0.0, km_fijo=0.0, cerrado=True,
+                      lugares_km=viaje_lugares.CERRADO)
+
 
 def elegir(db: Session, grupo_id: int, pais: str, ruta_id: str, hoy: date) -> None:
     """Inicia el viaje, cambia de ruta o empieza la siguiente tras llegar (nunca empieza sola). ValueError si el país o la ruta no existen.
@@ -200,6 +217,8 @@ def elegir(db: Session, grupo_id: int, pais: str, ruta_id: str, hoy: date) -> No
         db.add(viaje)
         db.flush()
         db.add_all(ViajeTramo(viaje_id=viaje.id, ruta=ruta_id, usuario_id=u, desde=hoy, descuento_km=0.0) for u in activos)
+        if not activos:
+            db.add(_marca(viaje, ruta_id, hoy))
         db.flush()
         return
     d = _Datos(db, viaje, grupo_id)
@@ -221,6 +240,8 @@ def elegir(db: Session, grupo_id: int, pais: str, ruta_id: str, hoy: date) -> No
         ant = seguir.get(u)
         desde, descuento = (ant.desde, (ant.descuento_km or 0.0) + (ant.km_fijo or 0.0)) if ant else (hoy, hechos.get(u, 0.0))
         db.add(ViajeTramo(viaje_id=viaje.id, ruta=ruta_id, usuario_id=u, desde=desde, descuento_km=descuento))
+    if not activos:
+        db.add(_marca(viaje, ruta_id, hoy))
     viaje.ruta = ruta_id
     db.flush()
     revisar(db, grupo_id, hoy, commit=False)
@@ -292,6 +313,7 @@ def armar(db: Session, request: Request, usuario, grupo: Grupo, admin: bool, pai
     d = _Datos(db, viaje, grupo.id, hoy, miembros=True)
     if viaje is not None:
         _revisar(db, viaje, d, hoy)
+        _lugares(db, viaje, d)
         db.commit()
     viaje_real = viaje
     pedido = pais_id if pais_id in datos_viaje.PAISES else None
@@ -304,6 +326,7 @@ def armar(db: Session, request: Request, usuario, grupo: Grupo, admin: bool, pai
     en_curso = viaje.ruta if viaje is not None else None
     avance = {r["id"]: sum(d.km_vivo(t) for t in _de_la_ruta(d.tramos, r["id"])) for r in rutas}
     hechas = {t.ruta for t in d.tramos if t.terminado}
+    empezadas = {t.ruta for t in d.tramos} | ({viaje_real.ruta} if viaje_real is not None and viaje_real.ruta else set())
     pendientes = [r for r in rutas if r["id"] not in hechas] or rutas
     recomendada = v.recomendada(pendientes, ritmo, SEMANAS_META)
     terminada = d.tramos[-1].ruta if viaje is not None and en_curso is None and d.tramos else None
@@ -351,7 +374,8 @@ def armar(db: Session, request: Request, usuario, grupo: Grupo, admin: bool, pai
             vista |= {"personas": quienes, "otros": resto}
         filas.append({**_ruta(r), "avance_km": round(min(gk, r["km"]), 1), "pct": round(min(100.0, gk / r["km"] * 100), 1),
                       "hecha": r["id"] in hechas, "recomendada": r["id"] == recomendada and r["id"] not in hechas,
-                      "en_curso": r["id"] == en_curso, "detalle": detalle, "vista": vista})
+                      "en_curso": r["id"] == en_curso, "detalle": detalle, "vista": vista,
+                      "escenas": _escenas(pais, r, r["id"] in empezadas, r["id"] in hechas)})
     return {"estado": estado, "puede_elegir": admin, "pais": {"id": pais_id, "nombre": pais["nombre"], "corto": pais["corto"]},
             "paises": [{"id": p, "corto": datos_viaje.cargar(p, idioma)["corto"]} for p in datos_viaje.PAISES], "previa": previa,
             "mapa": _mapa(pais), "ruta": _ruta(ruta) if ruta else None,

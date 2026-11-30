@@ -390,7 +390,8 @@ class Viaje(Base):
 
 class ViajeTramo(Base):
     """Un tramo de un viaje. Sus km = `km_fijo` o, mientras sigue sumando (`km_fijo` nulo), las actividades con fecha >= `desde` menos
-    `descuento_km` (nunca menos de 0). `usuario_id` nulo = la cuenta se borró."""
+    `descuento_km` (nunca menos de 0). `usuario_id` nulo = la cuenta se borró (o, de grupo, nadie compartía al elegir la ruta).
+    `lugares_km` es la marca de `viaje_lugares`: abierto, hasta qué km de la vuelta ya se anotaron los lugares; -1 = cerrado y ya anotado."""
     __tablename__ = "viaje_tramos"
     id: Mapped[int] = mapped_column(primary_key=True)
     viaje_id: Mapped[int] = mapped_column(sa.ForeignKey("viajes.id"), index=True)
@@ -401,6 +402,7 @@ class ViajeTramo(Base):
     km_fijo: Mapped[float | None] = mapped_column()
     cerrado: Mapped[bool] = mapped_column(default=False)
     terminado: Mapped[bool] = mapped_column(default=False)   # de grupo: la vuelta a esa ruta ya se completó (ya no suma al avance)
+    lugares_km: Mapped[float | None] = mapped_column()
     creado: Mapped[datetime] = mapped_column(default=ahora)
 
 
@@ -415,4 +417,18 @@ class Sello(Base):
     ruta: Mapped[str] = mapped_column(sa.String(30))
     clave: Mapped[str] = mapped_column(sa.String(20))
     grupo_nombre: Mapped[str | None] = mapped_column(sa.String(60))
+    fecha: Mapped[date] = mapped_column(sa.Date)
+
+
+class PasoLugar(Base):
+    """La fecha en que una persona pasó por un lugar de Tu viaje (id del yaml), una por lugar, ruta y origen (`clave` como en `Sello`).
+    Se conserva aunque se borre la corrida o el grupo. Hoy no se muestra ni sale por la API (solo en «descargar mis datos»)."""
+    __tablename__ = "pasos_lugar"
+    __table_args__ = (sa.UniqueConstraint("usuario_id", "ruta", "clave", "lugar"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    usuario_id: Mapped[int] = mapped_column(sa.ForeignKey("usuarios.id"), index=True)
+    pais: Mapped[str] = mapped_column(sa.String(20))
+    ruta: Mapped[str] = mapped_column(sa.String(30))
+    clave: Mapped[str] = mapped_column(sa.String(20))
+    lugar: Mapped[str] = mapped_column(sa.String(30))
     fecha: Mapped[date] = mapped_column(sa.Date)
