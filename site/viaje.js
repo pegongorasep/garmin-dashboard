@@ -416,10 +416,10 @@ const VIAJE = (() => {
   const llaveEscena = (quien, ruta, tipo, sentido) =>
     (llaveCuenta() === null ? null : `viaje-escena-${llaveCuenta()}-${quien}-${ruta}${deSentido(sentido)}-${tipo}`);
   /** La ruta (o el hueco del pasaporte) `x` como se ve en ese sentido: en el regreso la meta es la ciudad de inicio (`ini`) y las escenas
-   *  son las suyas. */
+   *  son las suyas; el sello que cae es el de la ruta (`sello`), que es uno solo. */
   function lado(x, sentido, ini) {
     const s = sentido === "regreso" ? "regreso" : "ida", y = { ...x, sentido: s, vista: (x.sentidos || {})[s] || x.vista };
-    return s === "ida" ? y : { ...y, nombre: ini.nombre, dibujo: ini.dibujo, escenas: x.escenas_regreso || {} };
+    return s === "ida" ? y : { ...y, nombre: ini.nombre, dibujo: ini.dibujo, sello: x.dibujo, escenas: x.escenas_regreso || {} };
   }
   const REGRESO = "#regreso";   // en lo visto del pasaporte, el regreso de un sello se anota aparte
   /** ¿Puede salir sola? No se ha visto y el teléfono sí puede recordarlo (si no deja leer o escribir, nunca salen solas). */
@@ -461,7 +461,7 @@ const VIAJE = (() => {
    *  Solo trae lo desbloqueado: de lo demás el botón sale apagado. `o`: { quien, grupo, lista y resto (los corredores), volver, hasta (ver
    *  ESCENAS.abrir), alVer(), alCerrar() }. false si no se pudo abrir. */
   function verEscena(tipo, x, o) {
-    const datos = (t) => (x.escenas[t] ? { tipo: t, id: x.escenas[t], nombre: x.nombre, km: x.km, arte: dib(x.dibujo),
+    const datos = (t) => (x.escenas[t] ? { tipo: t, id: x.escenas[t], nombre: x.nombre, km: x.km, arte: dib(x.dibujo), sello: dib(x.sello || x.dibujo),
       grupo: !!o.grupo, corredores: o.lista, resto: o.resto } : null);
     return typeof ESCENAS !== "undefined" && !!ESCENAS.abrir({ salida: datos("salida"), llegada: datos("llegada"), desde: tipo, hasta: o.hasta,
       volver: o.volver, onCerrar: o.alCerrar, onVisto: () => { anotarEscena(llaveEscena(o.quien, x.id, tipo, x.sentido)); if (o.alVer) o.alVer(); } });
@@ -582,6 +582,8 @@ const VIAJE = (() => {
     });
   }
   function insignia(x) {
+    if (x.puede_regreso && x.regreso_km >= 1 && x.regreso_km < x.km)   // un regreso a medias (abandonado): sus km siguen guardados
+      return h("em", { class: "v-ins suave" }, T("sitio.viaje.guardado_regreso", { km: Math.floor(x.regreso_km) }));
     if (x.hecha) return h("em", { class: "v-ins ok" }, T("sitio.viaje.hecha"));
     if (x.avance_km > 0) return h("em", { class: "v-ins suave" }, T("sitio.viaje.guardado", { km: Math.floor(x.avance_km) }));
     if (x.recomendada) return h("em", { class: "v-ins" }, T("sitio.viaje.recomendada"));

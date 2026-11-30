@@ -816,7 +816,9 @@ const volviendo = (d, extra = {}) => { const e = conEscenas(d, "izamal", ambas);
 @con_node
 def test_con_el_regreso_abierto_hay_dos_botones_que_mandan_el_sentido():
     r = _pantalla("""
-const e = { ...d, estado: "sin_ruta", ruta: null, rutas: d.rutas.map((x) => ({ ...x, en_curso: false, puede_regreso: x.id === "izamal" })) };
+const e = { ...d, estado: "sin_ruta", ruta: null, rutas: d.rutas.map((x) => ({ ...x, en_curso: false, puede_regreso: x.id === "izamal", hecha: x.id === "izamal",
+  regreso_km: 12.6 })) };
+const insignia = (id) => el("v-fila-" + id).querySelector(".v-slot").hijos.map((n) => n.hijos.map((m) => m.textContent || m.texto).join("")).join("");
 const ve = () => [el("v-accion").hidden, el("v-hacer-ida").hidden, el("v-hacer-regreso").hidden];
 (async () => {
   VIAJE.pintar(raiz, e, { csrf: "c" });
@@ -826,16 +828,19 @@ const ve = () => [el("v-accion").hidden, el("v-hacer-ida").hidden, el("v-hacer-r
   el("v-fila-izamal").toca("click");
   el("v-hacer-regreso").toca("click"); await espera();
   el("v-hacer-ida").toca("click"); await espera();
+  VIAJE.pintar(raiz, e, { csrf: "c" });
+  const insignias = [insignia("izamal"), insignia("progreso")];   // el regreso a medias se ve aunque la ida esté hecha
   VIAJE.pintarGrupo(raiz, { ...e, puede_elegir: false }, {});
   const miembro = [!!el("v-accion"), !!el("v-hacer-ida"), !!el("v-hacer-regreso")];
   VIAJE.pintarGrupo(raiz, { ...e, puede_elegir: true }, { url: "/api/grupos/3/viaje/elegir", csrf: "c" });
   el("v-hacer-regreso").toca("click"); await espera();
   VIAJE.pintar(raiz, d, {});
-  console.log(JSON.stringify({ abierta, cerrada, miembro, posts, sin: !!el("v-hacer-ida") }));
+  console.log(JSON.stringify({ abierta, cerrada, miembro, posts, insignias, sin: !!el("v-hacer-ida") }));
 })();
 """)
     assert r["abierta"] == [True, False, False] and r["cerrada"] == [False, True, True]
     assert r["miembro"] == [False, False, False] and r["sin"] is False
+    assert r["insignias"][0] == "guardado_regreso" and r["insignias"][1] != "guardado_regreso"
     base = {"csrf": "c", "pais": "yucatan", "ruta": "izamal"}
     assert r["posts"] == [["/api/viaje/elegir", {**base, "sentido": "regreso"}], ["/api/viaje/elegir", {**base, "sentido": "ida"}],
                           ["/api/grupos/3/viaje/elegir", {**base, "sentido": "regreso"}]]
@@ -895,7 +900,7 @@ const q = sello("yucatan/izamal/p", "Izamal", { ruta: "izamal", km: 67, escenas:
 localStorage.setItem("viaje-sellos-7", JSON.stringify(["yucatan/izamal/p"]));   // la ida ya se vio
 const e = { ...volviendo(d, { escenas_regreso: q.escenas_regreso }), estado: "llego", pasaporte: pas(q) };
 VIAJE.pintar(raiz, e, {}); await reloj();
-const abre = [resumen(), abiertas[0].llegada.nombre, abiertas[0].salida.id];
+const abre = [resumen(), abiertas[0].llegada.nombre, abiertas[0].salida.id, abiertas[0].llegada.sello === VIAJE.dib(e.rutas.find((x) => x.id === "izamal").dibujo)];
 cerrar();
 const queda = [llego(), guardado(), localStorage["viaje-escena-7-p-izamal-regreso-llegada"], localStorage["viaje-escena-7-p-izamal-llegada"] || null];
 VIAJE.pintar(raiz, e, {}); await reloj();
@@ -904,7 +909,7 @@ for (const k of Object.keys(localStorage)) delete localStorage[k];
 const nuevo = [VIAJE.llegadaPendiente(e.pasaporte), guardado()];   // teléfono nuevo: el regreso no se celebra
 console.log(JSON.stringify({ abre, queda, unaVez, nuevo }));
 """)
-    assert r["abre"] == [[["llegada", "llegada-merida", False]], "Mérida", "salida-izamal"]
+    assert r["abre"] == [[["llegada", "llegada-merida", False]], "Mérida", "salida-izamal", True]   # cae el sello de la ruta, no el de Mérida
     todos = ["yucatan/izamal/p", "yucatan/izamal/p#regreso"]
     assert r["queda"] == [True, todos, "1", None] and r["unaVez"] == 1 and r["nuevo"] == [None, todos]
 

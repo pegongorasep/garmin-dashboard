@@ -906,6 +906,7 @@
 "sitio.viaje.g_titulo": "{grupo}'s trip",
 "sitio.viaje.g_tu": "You",
 "sitio.viaje.guardado": "{km} km so far",
+"sitio.viaje.guardado_regreso": "Way back: {km} km",
 "sitio.viaje.hacer_ida": "Head out",
 "sitio.viaje.hacer_regreso": "Head back",
 "sitio.viaje.hecha": "✓ Done",

@@ -906,6 +906,7 @@
 "sitio.viaje.g_titulo": "Viaje de {grupo}",
 "sitio.viaje.g_tu": "Tú",
 "sitio.viaje.guardado": "Llevas {km} km",
+"sitio.viaje.guardado_regreso": "Regreso: {km} km",
 "sitio.viaje.hacer_ida": "Hacer la ida",
 "sitio.viaje.hacer_regreso": "Hacer el regreso",
 "sitio.viaje.hecha": "✓ Hecha",

@@ -152,7 +152,7 @@ const ESCENAS = (() => {
     el("circle", { r: 56, fill: "var(--surface)", stroke: tinta, "stroke-width": 5 }, sello);
     el("circle", { r: 48, fill: "none", stroke: tinta, "stroke-width": 1.5 }, sello);
     const dibujo = el("g", { transform: "translate(0 26) scale(1.15)", style: [28, 55, 42, 75, 62, 14, 50, 88].map((p, i) => `--viaje-i${i + 1}:color-mix(in srgb,${tinta} ${p}%,transparent)`).join(";") }, sello);
-    dibujo.innerHTML = o.arte || "";
+    dibujo.innerHTML = o.sello || o.arte || "";
     return (ms) => {
       const u = tramo(ms, 300, 1500), salta = ms > 1900 && ms < 3300 ? Math.abs(Math.sin(((ms - 1900) / 700) * Math.PI)) * 16 : 0;
       quienes.coloca(afuera + (parado - afuera) * suave(u), PISO - salta - (u < 1 ? Math.abs(Math.sin(ms / 100)) * 4 : 0), k, 1);
@@ -165,7 +165,7 @@ const ESCENAS = (() => {
   }
 
   /** La escena sin el diálogo: {svg, dura, cruzo (ms en que sale el texto), pinta(ms)}. `o`: { tipo ("salida" | "llegada"), id, nombre, km,
-   *  arte (dibujo de la ruta, SVG interior), corredores: [{foto, color}], resto («+N»), grupo }. */
+   *  arte (dibujo de la ruta, SVG interior), sello (el del sello; sin él, `arte`), corredores: [{foto, color}], resto («+N»), grupo }. */
   function armar(o) {
     const tipo = o.tipo === "llegada" ? "llegada" : "salida";
     const svg = el("svg", { viewBox: `0 0 ${ANCHO} ${ALTO}`, class: "v-esc-svg", "aria-hidden": "true", focusable: "false" });
