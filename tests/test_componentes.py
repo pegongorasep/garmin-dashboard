@@ -1,8 +1,11 @@
 """Sistema de diseño en código (D2): componentes.css sin valores sueltos, cada componente con su bloque y su ejemplo
 en el catálogo, y /diseno solo para el admin."""
+import json
 import re
+from html import unescape
 from pathlib import Path
 
+import viaje
 from web.sitio import ESTATICOS_SITE
 from web.modelos import Usuario
 from ayudas import crear_usuario, entrar
@@ -117,6 +120,8 @@ def test_diseno_solo_para_admin(web_ctx):
         db.commit()
     r = entrar(web_ctx, web_ctx.cliente(), "admin@x.com").get("/diseno")
     assert r.status_code == 200 and "Sistema de diseño" in r.text and "catalogo.js" in r.text
+    lista = json.loads(unescape(re.search(r'<main id="catalogo" data-ciudades="([^"]*)"', r.text)[1]))   # las escenas de Tu viaje
+    assert lista == viaje.ciudades()
 
 
 def test_catalogo_no_es_estatico_y_los_nuevos_si():

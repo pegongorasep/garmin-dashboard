@@ -14,6 +14,7 @@ from sqlalchemy import select
 
 from dashboard import i18n
 from dashboard.ajustes import ConfigError
+from viaje import ciudades
 
 from . import ROOT, auth, calculo, oauth, onboarding, push, sync_web, version
 from .admin import es_admin
@@ -134,7 +135,10 @@ def diseno(request: Request, usuario=Depends(actual)):
     """Catálogo del sistema de diseño: solo el admin; a los demás (y sin sesión) un 404 como si no existiera."""
     if not es_admin(usuario, request.app.state.settings):
         raise HTTPException(404)
-    return HTMLResponse(version.versionar_html((SITE / "catalogo.html").read_text()))
+    html = (SITE / "catalogo.html").read_text()
+    lista = escape(json.dumps(ciudades(), ensure_ascii=False), quote=True)   # las escenas de Tu viaje, de los datos de las rutas
+    html = html.replace('<main id="catalogo"', f'<main id="catalogo" data-ciudades="{lista}"', 1)
+    return HTMLResponse(version.versionar_html(html))
 
 def data_de(request: Request, db, usuario, atleta_id: int, pref: str = "") -> Response:
     if not puede_ver(db, usuario, atleta_id):

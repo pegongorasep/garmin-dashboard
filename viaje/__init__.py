@@ -125,3 +125,23 @@ def buscar_ruta(ruta_id: str, grupo: bool = False) -> tuple[str, dict] | tuple[N
         if r is not None:
             return pais, r
     return None, None
+
+
+def ciudades(idioma: str = IDIOMA_BASE) -> list:
+    """Las ciudades con escenas: por país, la de inicio y los destinos de sus rutas (los lugares de paso no llevan escena; una vuelta
+    completa termina donde empieza). Cada una: {id, nombre, dibujo, salida, llegada}, y cada escena con los datos que mostraría
+    ({nombre del destino, km, dibujo}); las del regreso van de la ciudad al inicio. La usa /diseno."""
+    muestra = lambda lugar, km: {"nombre": lugar["nombre"], "km": km, "dibujo": lugar["dibujo"]}
+    ciudad = lambda c, a, b, km: {"id": c["id"], "nombre": c["nombre"], "dibujo": c["dibujo"], "salida": muestra(a, km), "llegada": muestra(b, km)}
+    out = []
+    for pais in PAISES:
+        d = cargar(pais, idioma)
+        inicio, destinos = d["inicio"], {}
+        for r in d["rutas"] + d["grupo"]:
+            fin = r["paradas"][-1]
+            if fin["id"] != inicio["id"]:
+                destinos.setdefault(fin["id"], (fin, r["km"]))   # la primera ruta que llega ahí
+        primero, km = next(iter(destinos.values()))
+        out.append(ciudad(inicio, primero, inicio, km))
+        out += [ciudad(fin, inicio, fin, km) for fin, km in destinos.values()]
+    return out

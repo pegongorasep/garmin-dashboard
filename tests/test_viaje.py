@@ -17,6 +17,18 @@ def test_el_yaml_de_yucatan_vale():
     assert viaje.ruta_de("yucatan", "nada") is None
 
 
+def test_las_ciudades_con_escenas_son_el_inicio_y_los_destinos():
+    lista = viaje.ciudades()
+    assert [c["id"] for c in lista] == ["merida", "progreso", "izamal", "chichen_itza", "campeche", "cancun", "bacalar",
+                                        "la_haya", "keukenhof", "kinderdijk", "amsterdam", "giethoorn", "maastricht", "groninga"]
+    por = {c["id"]: c for c in lista}
+    # ida: sale de Mérida y llega al destino; regreso: sale del destino hacia Mérida
+    assert por["merida"]["salida"] == {"nombre": "Progreso", "km": 35, "dibujo": "faro"}
+    assert por["merida"]["llegada"] == {"nombre": "Mérida", "km": 35, "dibujo": "merida"}
+    assert por["izamal"]["salida"] == {"nombre": "Mérida", "km": 70, "dibujo": "merida"}
+    assert por["izamal"]["llegada"] == {"nombre": "Izamal", "km": 70, "dibujo": "convento"}
+
+
 def test_el_lector_rechaza_rutas_mal_armadas():
     base = {"pais": "x", "inicio": ["a", "A", 0, 0, "a"], "costa": [], "rutas": [], "grupo": []}
     ruta = lambda **k: {"id": "r", "nombre": "R", "km": 20, "paradas": [["p", "P", 0, 0, 10, "a"], ["q", "Q", 0, 0, 20, "a"]], **k}  # noqa: E731
