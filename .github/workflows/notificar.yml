@@ -39,7 +39,7 @@ jobs:
           workload_identity_provider: ${{ vars.GCP_PROVEEDOR_WIF }}
           service_account: ${{ vars.GCP_CUENTA_SERVICIO }}
 
-      - uses: google-github-actions/setup-gcloud@v2
+      - uses: google-github-actions/setup-gcloud@v3
 
       - name: Correr notificar-semana en el Job
         env:
