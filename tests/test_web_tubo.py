@@ -426,3 +426,114 @@ def test_paquete_personales_lee_archivos(tmp_path):
     (tmp_path / "plan" / "inbody.json").write_text('{"mediciones": []}')
     assert set(paquete.personales(tmp_path)) == {"config", "inbody"}
     assert paquete.personales(tmp_path / "nada") == {}
+
+
+# --- F2: registros técnicos (un renglón JSON a la salida estándar) ---
+
+def _renglones(capsys):
+    return [json.loads(x) for x in capsys.readouterr().out.splitlines() if x.startswith("{")]
+
+
+def _registrar(ctx, cuerpo, tok=None, **claims):
+    crudo = cuerpo if isinstance(cuerpo, bytes) else json.dumps(cuerpo).encode()
+    return ctx.cliente().post("/api/tubo/registro", content=crudo, headers=auth(tok or token(ctx, **claims)))
+
+
+def test_registro_escribe_un_renglon_con_la_lista_blanca(ctx, capsys):
+    uid = usuario_amigo(ctx, repo_id=777)
+    capsys.readouterr()
+    r = _registrar(ctx, {"resultado": "error", "paso": "detalles", "error": "HTTPError", "http": 429, "faltan": 4,
+                         "ruta": "/activity-service/activity/N", "lugar": "garmin_connect.py:77", "motor": 3,
+                         "subida": "fallo", "bloque_hasta": "2026-10-31"}, run_id="55", event_name="workflow_dispatch")
+    assert r.status_code == 200 and r.json() == {"ok": True}
+    [fila] = _renglones(capsys)
+    assert fila["severity"] == "ERROR" and fila["message"] == "tubo: corrida error"
+    assert fila["tubo"] == {"usuario": uid, "run_id": 55, "evento": "workflow_dispatch", "resultado": "error", "paso": "detalles",
+                            "error": "HTTPError", "http": 429, "faltan": 4, "ruta": "/activity-service/activity/N",
+                            "lugar": "garmin_connect.py:77", "motor": 3, "subida": "fallo", "bloque_hasta": "2026-10-31"}
+    _registrar(ctx, {"resultado": "ok"})
+    assert _renglones(capsys)[0]["severity"] == "INFO"
+
+
+def test_registro_descarta_lo_que_no_pasa_y_no_filtra_nada(ctx, capsys):
+    usuario_amigo(ctx, repo_id=777)
+    capsys.readouterr()
+    sucio = {"resultado": "ok\nERROR falso", "error": "Mala\nClase", "ruta": "https://x.test/a/123?k=SECRETO", "lugar": "/home/runner/x.py:3",
+             "http": True, "faltan": 10 ** 9, "paso": "otro", "bloque_hasta": "2026-13-40", "dias": "31", "motor": -1,
+             "key": "SECRETO", "correo": "a@x.com", "repo": "amigo/garmin-prueba", "token": "abc", "mensaje": "ñ" * 500,
+             "esperas_429": 2, "segundos": 12}
+    assert _registrar(ctx, sucio, event_name="evil\nevento").status_code == 200
+    salida = capsys.readouterr().out
+    assert salida.count("\n") == 1   # un solo renglón: ningún salto de línea se coló
+    fila = json.loads(salida)["tubo"]
+    assert fila == {"usuario": fila["usuario"], "esperas_429": 2, "segundos": 12}
+    for prohibido in ("SECRETO", "a@x.com", "amigo/", "abc", "ñ"):
+        assert prohibido not in salida
+
+
+def test_registro_ignora_cuerpos_raros_pero_exige_json(ctx, capsys):
+    usuario_amigo(ctx, repo_id=777)
+    capsys.readouterr()
+    assert _registrar(ctx, [1, 2]).status_code == 200 and _registrar(ctx, {}).status_code == 200
+    assert _registrar(ctx, b"{no").status_code == 400
+    assert [f["message"] for f in _renglones(capsys)] == ["tubo: corrida sin resultado"] * 2
+
+
+def test_registro_pide_token_vinculo_y_tope_de_4_kb(ctx, capsys):
+    assert ctx.cliente().post("/api/tubo/registro", content=b"{}").status_code == 401
+    assert _registrar(ctx, {"resultado": "ok"}).status_code == 403   # repo sin vincular
+    usuario_amigo(ctx, repo_id=777)
+    capsys.readouterr()
+    grande = _registrar(ctx, {"resultado": "ok", "relleno": "x" * 5000})
+    assert grande.status_code == 413 and _renglones(capsys) == []
+    assert _registrar(ctx, {"resultado": "ok"}, tok=token(ctx, job_workflow_ref="otro/repo/.github/workflows/motor.yml@refs/tags/stable")).status_code == 403
+
+
+def test_registro_no_escribe_en_la_base(ctx, capsys):
+    usuario_amigo(ctx, repo_id=777)
+    with ctx.sesiones() as db:
+        antes = (db.query(Subida).count(), db.query(Cambio).count())
+    _registrar(ctx, {"resultado": "ok"})
+    with ctx.sesiones() as db:
+        assert (db.query(Subida).count(), db.query(Cambio).count()) == antes
+
+
+def test_subida_rechazada_deja_renglon_solo_con_la_cuenta(ctx, capsys):
+    uid = usuario_amigo(ctx, repo_id=777)
+    capsys.readouterr()
+    pq = paquete_chico()
+    pq["archivos"]["activities"][0]["activityName"] = "Mi carrera secreta"
+    assert subir(ctx.cliente(), token(ctx), pq).status_code == 422
+    salida = capsys.readouterr().out
+    [fila] = [json.loads(x) for x in salida.splitlines() if "rechazada" in x]
+    assert fila["severity"] == "WARNING" and fila["tubo"]["usuario"] == uid and fila["tubo"]["problemas"] >= 1
+    assert "secreta" not in salida and "activityName" not in salida
+
+
+def test_sincronizacion_en_error_y_caducada_dejan_renglon(ctx, capsys):
+    from datetime import timedelta
+    from web import sincronizar
+    from web.modelos import Sincronizacion
+    uid = usuario_amigo(ctx, repo_id=777)
+    capsys.readouterr()
+    with ctx.sesiones() as db:
+        s = Sincronizacion(usuario_id=uid, tipo="normal", estado="corriendo", paso="detalles")
+        db.add(s)
+        db.commit()
+        sincronizar.terminar(db, s, ok=False, error="key_rechazada")
+        sincronizar.terminar(db, s, ok=True)   # un éxito no escribe nada
+    [fila] = _renglones(capsys)
+    assert fila["severity"] == "ERROR" and fila["tubo"] == {"usuario": uid, "tipo": "normal", "paso": "detalles", "error": "key_rechazada"}
+    with ctx.sesiones() as db:
+        db.add(Sincronizacion(usuario_id=uid, tipo="historial", estado="corriendo", paso="salud", actualizada=ahora() - timedelta(minutes=20)))
+        db.commit()
+        assert sincronizar.actual(db, uid) is None
+        assert sincronizar.actual(db, uid) is None   # la segunda vez ya no hay nada que caducar: no repite
+    [fila] = _renglones(capsys)
+    assert fila["tubo"] == {"usuario": uid, "tipo": "historial", "paso": "salud", "causa": "caduco"}
+
+
+def test_renglon_nunca_lanza(ctx):
+    from web import registro
+    registro.renglon("ERROR", "x", object(), {"error": object()}, {"run_id": "no"})
+    registro.renglon("ERROR", "x", 1, None, {"run_id": object()})

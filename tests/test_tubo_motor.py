@@ -204,3 +204,164 @@ def test_detalles_otro_error_si_truena(aislado):
 
     with pytest.raises(requests.HTTPError):
         gc.main([], cliente=Truena(2))
+
+
+# --- F2: registro técnico del tubo ---
+
+URL_CON_ID = "https://personal.connectapi.garmin.com/activity-service/activity/123456789?token=SECRETO"
+
+
+@pytest.fixture
+def temporal(tmp_path, monkeypatch):
+    monkeypatch.setenv("RUNNER_TEMP", str(tmp_path))
+    return tmp_path
+
+
+def _anotado(temporal):
+    return json.loads((temporal / "ahi-registro.json").read_text())
+
+
+def _postear(http):
+    return [json.loads(kw["data"]) for m, u, kw in http.llamadas if m == "post" and u.endswith("/registro")]
+
+
+def test_ruta_limpia_quita_consulta_y_digitos():
+    assert gc.ruta_limpia("/activity-service/activity/123456/details?maxChartSize=5000") == "/activity-service/activity/N/details"
+    assert gc.ruta_limpia("/hrv-service/hrv/daily/2026-01-01/2026-01-28") == "/hrv-service/hrv/daily/N-N-N/N-N-N"
+
+
+def test_resumen_de_garmin_cuenta_esperas_y_faltantes(aislado):
+    class Frena(ClienteFalso):
+        def get(self, path, params=None):
+            if "/activity-service/activity/" in path and "details" not in path:
+                resp = type("R", (), {"status_code": 429})()
+                raise gc.requests.HTTPError("429 " + URL_CON_ID, response=resp)
+            return super().get(path, params)
+    gc.main([], cliente=Frena(3))
+    assert gc.RESUMEN["paso"] == "salud" and gc.RESUMEN["actividades"] == 3 and gc.RESUMEN["faltan"] == 3
+    gc.main([], cliente=ClienteFalso(2))   # main reinicia el resumen
+    assert "faltan" not in gc.RESUMEN and gc.RESUMEN["actividades"] == 2
+
+
+def test_bajar_anota_la_clase_http_y_lugar_sin_el_mensaje(temporal):
+    class E(Exception):
+        response = type("R", (), {"status_code": 500})()
+    def g(a, avance=None):
+        gc.RESUMEN.clear()
+        gc.RESUMEN.update(paso="detalles", ruta=gc.ruta_limpia(URL_CON_ID))
+        raise E("boom " + URL_CON_ID + "\nKEY=abc")
+    assert sub.bajar([], g, {**ENTORNO, "PERSONAL_API_KEY": "x"}, _http()) == 1
+    a = _anotado(temporal)
+    assert a["error"] == "E" and a["http"] == 500 and a["paso"] == "detalles" and a["lugar"].startswith("test_tubo_motor.py:")
+    assert "SECRETO" not in json.dumps(a) and "123456789" not in json.dumps(a) and "KEY" not in json.dumps(a)
+
+
+@pytest.mark.parametrize("excepcion,codigo,error", [
+    (KeyError("k"), "otra", "KeyError"),
+    (gc.KeyRechazada("ERROR: Garmin rechazó la key (401)"), "key_rechazada", "KeyRechazada"),
+    (SystemExit("texto"), "otra", "SystemExit"),
+])
+def test_bajar_conserva_codigos_con_excepciones_reales(temporal, excepcion, codigo, error):
+    def g(a, avance=None):
+        raise excepcion
+    http = _http()
+    assert sub.bajar([], g, {**ENTORNO, "PERSONAL_API_KEY": "x"}, http) == 1
+    assert _cuerpos(http)[-1]["error"] == codigo and _anotado(temporal)["error"] == error
+    assert (temporal / "ahi-error-avisado").read_text() == codigo   # la marca de error avisado sigue igual
+
+
+def test_bajar_http_error_real_de_requests(temporal):
+    def g(a, avance=None):
+        r = RespuestaFalsa(429, {})
+        raise sub.requests.HTTPError("429 Client Error for url: " + URL_CON_ID, response=r)
+    assert sub.bajar([], g, {**ENTORNO, "PERSONAL_API_KEY": "x"}, _http()) == 1
+    a = _anotado(temporal)
+    assert a["error"] == "HTTPError" and a["http"] == 429
+
+
+def test_bajar_ok_y_systemexit_vacio_siguen_en_cero(temporal):
+    assert sub.bajar([], lambda a, avance=None: None, {**ENTORNO, "PERSONAL_API_KEY": "x"}, _http()) == 0
+    assert "error" not in _anotado(temporal)
+    def sale(a, avance=None):
+        raise SystemExit(0)
+    assert sub.bajar([], sale, {**ENTORNO, "PERSONAL_API_KEY": "x"}, _http()) == 0
+
+
+def test_anotar_nunca_lanza_aunque_no_se_pueda_leer_ni_escribir(temporal, monkeypatch):
+    (temporal / "ahi-registro.json").write_text("{no es json")
+    sub.anotar(paso="busca")   # ilegible: se empieza de nuevo
+    assert _anotado(temporal) == {"paso": "busca"}
+    monkeypatch.setenv("RUNNER_TEMP", str(temporal / "archivo"))
+    (temporal / "archivo").write_text("x")   # un archivo donde debería haber carpeta: no se puede escribir
+    sub.anotar(paso="salud")
+    # la bajada y su código de salida no cambian
+    assert sub.bajar([], lambda a, avance=None: None, {**ENTORNO, "PERSONAL_API_KEY": "x"}, _http()) == 0
+    def g(a, avance=None):
+        raise ValueError("x")
+    assert sub.bajar([], g, {**ENTORNO, "PERSONAL_API_KEY": "x"}, _http()) == 1
+
+
+def test_anotar_descarta_lo_que_no_pasa_la_lista_blanca(temporal):
+    sub.anotar(error="Mala\nClase", ruta=URL_CON_ID, lugar="/Users/x/motor.py:3", http=True, paso="otro", segundos=10 ** 9,
+               bloque_hasta="2026-13-40", key="abc", correo="a@b.c", subida="subido", dias=31)
+    assert _anotado(temporal) == {"subida": "subido", "dias": 31}
+    sub.anotar(error="X" * 500, ruta="/a/" + "b" * 500)
+    assert _anotado(temporal) == {"subida": "subido", "dias": 31}
+
+
+def test_instrucciones_anota_el_rango_y_no_ensucia_stdout(temporal, monkeypatch, capsys):
+    monkeypatch.setenv("ACTIONS_ID_TOKEN_REQUEST_URL", "https://actions.example/t")
+    monkeypatch.setenv("ACTIONS_ID_TOKEN_REQUEST_TOKEN", "tok")
+    http = _http(200, {"dias_actividades": 31, "semanas_salud": 0, "actividades_hasta": "2026-10-31"})
+    assert sub.main(["instrucciones"]) == 0   # imprime SOLO los argumentos
+    capsys.readouterr()
+    assert sub.instrucciones(http, lambda s: None) == "--dias-actividades 31 --semanas-salud 0 --actividades-hasta 2026-10-31"
+    salida = capsys.readouterr()
+    assert salida.out == "" and _anotado(temporal) == {"dias": 31, "semanas": 0, "bloque_hasta": "2026-10-31"}
+    monkeypatch.setenv("RUNNER_TEMP", "/proc/no-se-puede")   # no se puede escribir: igual responde lo de siempre
+    assert sub.instrucciones(http, lambda s: None) == "--dias-actividades 31 --semanas-salud 0 --actividades-hasta 2026-10-31"
+
+
+def test_subir_anota_el_resultado(temporal, tmp_path):
+    http = HttpFalso(lambda url, **kw: RespuestaFalsa(403, {"error": "repo no vinculado"}),
+                     lambda url, **kw: RespuestaFalsa(200, {"value": "jwt"}))
+    assert sub.subir(tmp_path, ENTORNO, http, lambda s: None) == sub.NO_VINCULADO
+    assert _anotado(temporal)["subida"] == "no_vinculado" and _anotado(temporal)["subida_http"] == 403
+
+
+def test_registro_manda_solo_la_lista_blanca(temporal):
+    sub.anotar(paso="detalles", faltan=4, esperas_429=2, ruta="/activity-service/activity/N")
+    (temporal / "ahi-registro.json").write_text(json.dumps({**_anotado(temporal), "correo": "a@b.c", "key": "k", "error": "Mala\nClase"}))
+    http = _http()
+    assert sub.registro({**ENTORNO, "RESULTADO": "failure"}, http, lambda s: None) is True
+    assert _postear(http) == [{"paso": "detalles", "faltan": 4, "esperas_429": 2, "ruta": "/activity-service/activity/N",
+                               "resultado": "error", "motor": sub.VERSION_MOTOR}]
+    assert http.llamadas[-1][2]["timeout"] == sub.TIMEOUT_AVISO
+
+
+def test_registro_sin_archivo_manda_resultado_y_motor(temporal):
+    http = _http()
+    sub.registro({**ENTORNO, "RESULTADO": "cancelled"}, http, lambda s: None)
+    assert _postear(http) == [{"resultado": "cancelado", "motor": sub.VERSION_MOTOR}]
+    http = _http()
+    sub.registro({**ENTORNO, "RESULTADO": "raro"}, http, lambda s: None)
+    assert _postear(http) == [{"motor": sub.VERSION_MOTOR}]
+
+
+def test_registro_nunca_falla(temporal):
+    assert sub.registro({**ENTORNO}, _http(404), lambda s: None) is True   # web vieja: en silencio
+    esperas = []
+    caido = HttpFalso(lambda u, **kw: (_ for _ in ()).throw(sub.requests.ConnectionError()), lambda u, **kw: RespuestaFalsa(200, {"value": "j"}))
+    assert sub.registro(ENTORNO, caido, esperas.append) is False and len(esperas) == 1   # un reintento
+    assert len([c for c in caido.llamadas if c[0] == "post"]) == 2
+    assert sub.registro({}, _http(), lambda s: None) is False   # sin token OIDC
+    assert sub.main(["registro"]) == 0
+
+
+def test_motor_yml_termina_con_el_registro():
+    import yaml
+    pasos = yaml.safe_load((ROOT / ".github" / "workflows" / "motor.yml").read_text())["jobs"]["build"]["steps"]
+    ultimo = pasos[-1]
+    assert "subir.py registro || true" in ultimo["run"] and ultimo["if"] == "always()"
+    assert ultimo["env"]["RESULTADO"] == "${{ job.status }}" and "GARMIN_USER_DIR" in ultimo["env"]
+    assert pasos[-2]["if"] == "failure()"

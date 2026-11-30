@@ -78,3 +78,12 @@ jobs:
         run: python motor/scripts/subir.py fallo || true
         env:
           GARMIN_USER_DIR: ${{ github.workspace }}
+
+      # Registro técnico de la corrida (solo números, nombres de error y el camino de Garmin sin ids; nada de datos personales).
+      # Siempre, el último; si el motor no llegó a bajarse, no pasa nada.
+      - name: Mandar el registro a la web
+        if: always()
+        run: python motor/scripts/subir.py registro || true
+        env:
+          GARMIN_USER_DIR: ${{ github.workspace }}
+          RESULTADO: ${{ job.status }}

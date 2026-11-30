@@ -19,7 +19,7 @@ from sqlalchemy.orm import Session
 
 from dashboard import paquete as paquete_mod
 
-from . import avisos, cambios, datos, importar
+from . import avisos, cambios, datos, importar, registro
 from .deps import cuerpo, get_db
 from .modelos import Ajustes, Cambio, DatoGarmin, Sincronizacion, Subida, Usuario, ahora
 
@@ -121,6 +121,7 @@ def instrucciones_de(db: Session, u: Usuario) -> dict:
 PASOS = ("arranca", "prepara", "busca", "encuentra", "detalles", "salud", "sube", "termina")
 ERRORES = ("sin_key", "nombre_mal", "key_rechazada", "otra")
 MAX_CUENTA = 100000
+MAX_REGISTRO = 4096   # bytes del registro que manda el workflow al terminar
 
 
 def _entero_acotado(v):
@@ -271,9 +272,12 @@ def _cerrar_sinc(db, u, request, ok, nuevas=None):
             sincronizar.terminar(db, sinc, ok=ok, error=None if ok else "otra", nuevas=nuevas)
             # tras la comprobación se pide el primer bloque del historial y tras cada bloque, el siguiente (si falta);
             # si uno falla queda en error y lo retoma la siguiente corrida (programada o el botón Sincronizar)
-            if ok and tipo in ("comprobacion", "historial") and u.historial_pendiente and settings.app_github and u.gh_instalacion:
-                from . import conexion
-                conexion.disparar(db, u, "historial", conexion.app_de(request.app, settings))
+            if ok and tipo in ("comprobacion", "historial") and u.historial_pendiente:
+                if settings.app_github and u.gh_instalacion:
+                    from . import conexion
+                    conexion.disparar(db, u, "historial", conexion.app_de(request.app, settings))
+                else:
+                    registro.renglon("WARNING", "historial sin siguiente mes: no hay GitHub App", u.id, {"tipo": tipo, "causa": "sin_app"})
     except Exception:   # noqa: BLE001  cerrar la sincronización nunca tumba la subida
         db.rollback()
         log.warning("no se cerró la sincronización de %s", u.id, exc_info=True)
@@ -348,6 +352,8 @@ def subida(request: Request, db=Depends(get_db)):
     if problemas:
         db.add(Subida(usuario_id=u.id, motor=motor, bytes=len(crudo), ok=False, error="; ".join(problemas)[:2000]))
         db.commit()
+        registro.renglon("WARNING", "tubo: subida rechazada", u.id, {"problemas": len(problemas), "motor": _entero(motor)},
+                         request.state.claims)   # solo la cuenta: el texto de los problemas puede nombrar claves del paquete
         _cerrar_sinc(db, u, request, False)
         return JSONResponse({"error": "paquete no válido", "problemas": problemas}, status_code=422)
     try:
@@ -375,4 +381,25 @@ def subida(request: Request, db=Depends(get_db)):
     except Exception:   # noqa: BLE001
         log.warning("no se avisó la corrida de %s", u.id, exc_info=True)
     _cerrar_sinc(db, u, request, True, (cuentas.get("actividad") or {}).get("nuevos"))
+    return {"ok": True}
+
+
+@router.post("/api/tubo/registro")
+def registro_del_tubo(request: Request, db=Depends(get_db)):
+    """El registro técnico que manda el workflow al terminar: solo campos de la lista blanca, a un renglón de log.
+    No escribe en la base. Nunca falla por el contenido: lo raro se descarta."""
+    try:
+        u = autenticar(request, db)
+        if _entero(request.headers.get("content-length")) is not None and int(request.headers["content-length"]) > MAX_REGISTRO:
+            raise TuboError(413, "registro demasiado grande")
+        crudo = cuerpo(request)
+        if len(crudo) > MAX_REGISTRO:
+            raise TuboError(413, "registro demasiado grande")
+        try:
+            c = json.loads(crudo or b"null")
+        except ValueError:
+            raise TuboError(400, "JSON no válido") from None
+    except TuboError as e:
+        return error(e)
+    registro.del_tubo(u.id, request.state.claims, c)
     return {"ok": True}

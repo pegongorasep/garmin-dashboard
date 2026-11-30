@@ -6,6 +6,7 @@ Auth: POST con 'Authorization: ApiKey <key>' devuelve un JWT en texto plano
 import argparse
 import json
 import os
+import re
 import sys
 import time
 from datetime import date, datetime, timedelta, timezone
@@ -32,6 +33,29 @@ except ConfigError:
     CONFIG = config_por_defecto()   # repo nuevo que solo es tubo de datos: no hay config.yaml
 RUN_TYPES = CONFIG["run_types"]
 CROSSFIT_TYPES = [t for t in CONFIG["tipos_con_detalle"] if t not in RUN_TYPES]
+
+
+RESUMEN: dict = {}   # lo que `scripts/subir.py` anota para el registro técnico (solo números y el camino limpio); `main()` lo reinicia
+
+
+def _anota(**campos) -> None:
+    """Llena RESUMEN. Anotar nunca lanza ni cambia lo que hace la bajada."""
+    try:
+        RESUMEN.update(campos)
+    except Exception:   # noqa: BLE001
+        pass
+
+
+def _suma(campo: str) -> None:
+    try:
+        RESUMEN[campo] = RESUMEN.get(campo, 0) + 1
+    except Exception:   # noqa: BLE001
+        pass
+
+
+def ruta_limpia(path: str) -> str:
+    """El camino propio de Garmin sin consulta y con todo dígito vuelto N (ids y fechas), apto para un log."""
+    return re.sub(r"[0-9]+", "N", str(path).split("?")[0])
 
 
 class KeyRechazada(SystemExit):
@@ -71,11 +95,13 @@ class Client:
 
     def get(self, path: str, params: dict | None = None):
         """GET con reintentos: un 429 (demasiadas peticiones) o un 5xx esperan y se reintentan; luego, el error."""
+        _anota(ruta=ruta_limpia(path))
         for intento in range(len(ESPERAS_429) + 1):
             resp = self.session.get(f"{BASE_URL}{path}", params=params or {}, timeout=60)
             if (resp.status_code == 429 or resp.status_code >= 500) and intento < len(ESPERAS_429):
                 espera = _espera(resp, intento)
                 print(f"[garmin] HTTP {resp.status_code}: espero {espera:.0f} s y reintento", flush=True)
+                _suma("esperas_429" if resp.status_code == 429 else "esperas_5xx")
                 self.dormir(espera)
                 continue
             break
@@ -203,6 +229,7 @@ def pull_activity_details(c: Client, activities: list, avance=None) -> dict:
             out[key] = cache[key]
             continue
         if frenado:
+            _suma("faltan")
             if key in cache:
                 out[key] = cache[key]   # lo que ya había, aunque esté incompleto
             continue
@@ -212,6 +239,7 @@ def pull_activity_details(c: Client, activities: list, avance=None) -> dict:
             if not es_429(e):
                 raise
             frenado = True
+            _suma("faltan")
             print(f"[garmin] Garmin sigue frenando: faltan detalles de {n - i + 1} actividades, van en la siguiente corrida", flush=True)
             if key in cache:
                 out[key] = cache[key]
@@ -255,16 +283,21 @@ def main(argv=None, cliente=None, avance=None) -> None:
         date.fromisoformat(args.historial_desde)   # falla claro si no es fecha
     hasta = date.fromisoformat(args.actividades_hasta) if args.actividades_hasta else None
 
+    RESUMEN.clear()
+    _anota(paso="arranca")
     today = date.today()
     aviso = avance or (lambda *a, **k: None)
     c = cliente or Client(get_access_token())
     DATA_DIR.mkdir(exist_ok=True)
 
     aviso("busca")
+    _anota(paso="busca")
     activities = pull_activities(c, (hasta or today) - timedelta(days=activity_days), hasta)
     aviso("encuentra", total=len(activities))
+    _anota(paso="detalles", actividades=len(activities))
     details = pull_activity_details(c, activities, avance)
     aviso("salud")
+    _anota(paso="salud", detalles=len(details))
     historial = pull_historial(c, args.historial_desde)
     (DATA_DIR / "historial_corridas.json").write_text(json.dumps(historial, indent=1))
     datasets = {

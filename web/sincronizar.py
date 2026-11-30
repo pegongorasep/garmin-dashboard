@@ -5,7 +5,7 @@ from datetime import date, datetime, timedelta
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import tubo
+from . import registro, tubo
 from .modelos import Sincronizacion, Usuario, ahora
 
 VIVA_MIN = 15
@@ -26,8 +26,10 @@ def actual(db: Session, usuario_id: int, incluir_programadas: bool = False) -> S
     viva = None
     for s in _vivas(db, usuario_id, incluir_programadas):
         if s.actualizada < limite:
+            campos = {"tipo": s.tipo, "paso": s.paso, "causa": "caduco"}   # antes del commit: no se vuelve a leer la fila
             s.estado, s.error, s.terminada = "error", "otra", ahora()
             db.commit()
+            registro.renglon("ERROR", "sincronización caducada sin noticias", usuario_id, campos)
         elif viva is None:
             viva = s
     return viva
@@ -137,6 +139,7 @@ def marcar_key_rechazada(u: Usuario) -> bool:
 
 
 def terminar(db: Session, sinc: Sincronizacion, ok: bool, error: str | None = None, nuevas: int | None = None) -> None:
+    usuario_id, campos = sinc.usuario_id, {"tipo": sinc.tipo, "paso": sinc.paso, "error": error or "otra"}
     sinc.estado = "ok" if ok else "error"
     sinc.error = None if ok else (error or "otra")
     if nuevas is not None:
@@ -154,3 +157,5 @@ def terminar(db: Session, sinc: Sincronizacion, ok: bool, error: str | None = No
             u.historial_hasta = siguiente_bloque(sinc.hasta, ahora().date())
             u.historial_pendiente = u.historial_hasta is not None
     db.commit()
+    if not ok:
+        registro.renglon("ERROR", "sincronización terminó en error", usuario_id, campos)
