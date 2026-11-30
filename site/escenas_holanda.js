@@ -1,5 +1,5 @@
-// Los fondos propios de las escenas de Holanda (ver `registrar` en escenas.js): La Haya y Keukenhof (salida = de mañana; llegada = de
-// tarde), acomodados a las zonas que el reproductor necesita libres. Aquí no van corredores, letrero, cuenta, sello ni confeti. Todo sale
+// Los fondos propios de las escenas de Holanda (ver `registrar` en escenas.js): La Haya, Keukenhof, Kinderdijk y Ámsterdam (salida = de
+// mañana; llegada = de tarde o de noche), acomodados a las zonas que el reproductor necesita libres. Aquí no van corredores, letrero, cuenta, sello ni confeti. Todo sale
 // de pinta(ms): sin relojes propios. Colores solo con las variables `--viaje-esc-*` de tokens.css. Se pide con Tu viaje, después de
 // escenas.js; si no llega, salen las escenas genéricas.
 (() => {
@@ -21,18 +21,22 @@
     for (let x = 8; x < 400; x += 40) caja(x, 376, 22, 4, "crema", svg, { rx: 2 });
   }
 
-  /** Un molino quieto, con la base en [x, base] y de tamaño `k`. */
-  function molino(p, x, base, k, cuerpo, aspas) {
+  /** Un molino con la base en [x, base] y de tamaño `k`; devuelve su giro(grados), que mueve las aspas (sin llamarlo quedan quietas).
+   *  `adorno(g)` dibuja sobre el cuerpo, debajo de las aspas. */
+  function molino(p, x, base, k, cuerpo, aspas, adorno) {
     const g = el("g", { transform: `translate(${x} ${base}) scale(${k})` }, p);
     el("path", { d: "M-22 0L-13 -62H13L22 0Z", fill: col(cuerpo) }, g);
     el("path", { d: "M-16 -60Q0 -84 16 -60Z", fill: col(aspas) }, g);
     el("path", { d: "M-6 0V-13A6 6 0 0 1 6 -13V0Z", fill: col(aspas) }, g);
+    if (adorno) adorno(g);
+    const giro = el("g", { class: "v-esc-aspas", transform: "translate(0 -64)" }, g);
     [45, 135, 225, 315].forEach((a) => {
-      const aspa = el("g", { transform: `translate(0 -64) rotate(${a})` }, g);
+      const aspa = el("g", { transform: `rotate(${a})` }, giro);
       el("path", { d: "M0 0H54", stroke: col(aspas), "stroke-width": 3, "stroke-linecap": "round" }, aspa);
       el("path", { d: "M16 2H52V13H16ZM28 2V13M40 2V13", fill: "none", stroke: col(aspas), "stroke-width": 1.6 }, aspa);
     });
     el("circle", { cy: -64, r: 4, fill: col(aspas) }, g);
+    return (grados) => pon(giro, { transform: `translate(0 -64) rotate(${grados})` });
   }
 
   /** Un tulipán grande con la base del tallo en [x, base]; devuelve su pinta(ms), que lo mece. */
@@ -216,8 +220,174 @@
     };
   }
 
+  /** Salida: de mañana en Kinderdijk; los molinos junto al canal despiertan, sus aspas toman vuelo y la neblina se va abriendo. */
+  function neblina(svg) {
+    cielo(svg, "v-esc-cielo-kinderdijk", ["manana1", "manana2", "manana3", "alba4"]);
+    const sol = el("circle", { cx: 160, cy: 232, r: 26, fill: col("sol") }, svg);
+    [[-4, 16], [24, 11], [132, 12], [154, 17], [178, 11], [278, 13], [378, 15], [402, 20]].forEach(([cx, r]) => el("circle", { cx, cy: 244, r, fill: col("selva2"), opacity: 0.7 }, svg));
+    const donde = [[80, 1.2], [232, 0.86], [330, 0.56]];
+    caja(0, 246, 400, 76, "mar1", svg);
+    const espejo = el("g", { transform: "translate(0 500) scale(1 -1)", opacity: 0.26 }, svg);
+    const reflejados = donde.map(([x, k]) => molino(espejo, x, 250, k, "piedra5", "oscuro"));
+    caja(0, 244, 400, 6, "hoja", svg);
+    const molinos = donde.map(([x, k]) => molino(svg, x, 247, k, "piedra5", "oscuro"));
+    const ondas = [[150, 262, 60], [300, 276, 76], [56, 292, 52], [196, 304, 44], [352, 300, 40]]
+      .map(([x, y, w], i) => caja(x - w / 2, y, w, 2.6, i % 2 ? "blanco" : "manana2", svg, { rx: 1.3, opacity: 0.6 }));
+    const bancos = [[56, 242, 108, 10], [262, 256, 130, 12], [178, 224, 92, 7], [372, 232, 84, 9], [96, 280, 116, 8], [300, 298, 100, 7]]
+      .map(([x, y, rx, ry], i) => ({ n: el("ellipse", { class: "v-esc-neblina", cx: x, cy: y, rx, ry, fill: col("blanco") }, svg), i }));
+    el("path", { d: "M0 318Q100 308 200 320T400 316V346H0Z", fill: col("hoja") }, svg);
+    const juncos = [[12, 34], [24, 46], [36, 28], [252, 30], [264, 42], [372, 38], [386, 26]].map(([x, alto], i) => {
+      const g = el("g", {}, svg);
+      el("path", { d: `M0 0V${-alto}`, stroke: col("selva2"), "stroke-width": 2.6, "stroke-linecap": "round" }, g);
+      caja(-3, -alto - 4, 6, 14, "madera", g, { rx: 3 });
+      return (ms) => pon(g, { transform: `translate(${x} 332) rotate(${Math.sin(ms / 520 + i * 1.2) * 6})` });
+    });
+    calle(svg);
+    return (ms) => {
+      pon(sol, { cy: 232 - 94 * suave(tramo(ms, 0, 3600)) });
+      // arrancan despacio y en 2 s ya van parejas
+      const vuelta = ms < 2000 ? (ms * ms) / 80000 : 50 + (ms - 2000) / 20;
+      molinos.forEach((m, i) => { m(vuelta + i * 31); reflejados[i](vuelta + i * 31); });
+      ondas.forEach((o, i) => pon(o, { transform: `translate(${Math.sin(ms / 600 + i * 1.7) * 8} 0)` }));
+      bancos.forEach((b) => pon(b.n, { opacity: 0.72 - 0.4 * tramo(ms, 600, 4800), transform: `translate(${(b.i % 2 ? -1 : 1) * (ms / 190 + Math.sin(ms / 900 + b.i) * 6)} 0)` }));
+      juncos.forEach((j) => j(ms));
+    };
+  }
+
+  /** Llegada: atardece en Kinderdijk; los molinos se recortan contra el cielo y en el agua, prenden sus ventanas y pasan los gansos. */
+  function reflejo(svg) {
+    cielo(svg, "v-esc-cielo-kinderdijk-tarde", ["tarde1", "tarde2", "tarde3", "tarde4"]);
+    const sol = el("circle", { cx: 160, cy: 198, r: 40, fill: col("sol") }, svg);
+    const donde = [[74, 1.15], [236, 0.9], [320, 0.62], [378, 0.46]];
+    caja(0, 250, 400, 96, "mar3", svg);
+    const espejo = el("g", { transform: "translate(0 500) scale(1 -1)", opacity: 0.5 }, svg);
+    // dos ventanas por molino, y las mismas en el agua
+    const ventanas = [], enAgua = [];
+    const prende = (lista, extra) => (g) => [30, 48].forEach((alto) => lista.push(caja(-3.5, -alto, 7, 9, "oro", g, { rx: 1.5, opacity: 0, ...extra })));
+    const reflejados = donde.map(([x, k]) => molino(espejo, x, 250, k, "oscuro2", "oscuro2", prende(enAgua, {})));
+    const brillos = [[257, 78], [268, 54], [281, 66], [296, 38], [309, 50]].map(([y, w]) => caja(160 - w / 2, y, w, 2.8, "oro", svg, { rx: 1.4 }));
+    caja(0, 247, 400, 5, "selva", svg);
+    const molinos = donde.map(([x, k]) => molino(svg, x, 250, k, "oscuro2", "oscuro2", prende(ventanas, { class: "v-esc-ventana" })));
+    const gansos = [[196, 116], [176, 108], [172, 128], [154, 102], [148, 138], [132, 110], [126, 146]]
+      .map(([x, y], i) => ({ n: el("path", { class: "v-esc-ganso", fill: "none", stroke: col("oscuro2"), "stroke-width": 2.4, "stroke-linecap": "round", "stroke-linejoin": "round" }, svg), x, y, i }));
+    el("path", { d: "M0 320Q100 310 200 322T400 318V346H0Z", fill: col("selva") }, svg);
+    calle(svg);
+    return (ms) => {
+      pon(sol, { cy: 198 + 40 * tramo(ms, 0, 6000) });
+      molinos.forEach((m, i) => { m(ms / 38 + i * 27); reflejados[i](ms / 38 + i * 27); });
+      brillos.forEach((b, i) => pon(b, { opacity: 0.45 + 0.4 * Math.sin(ms / 290 + i * 1.8), transform: `translate(${Math.sin(ms / 560 + i * 1.3) * 7} 0)` }));
+      ventanas.forEach((v, i) => { const luz = tramo(ms, 1100 + i * 420, 400); pon(v, { opacity: luz }); pon(enAgua[i], { opacity: luz }); });
+      gansos.forEach((g) => {
+        const s = suave(tramo(ms, 300 + g.i * 120, 4600)), ala = Math.sin(ms / 140 + g.i * 1.1) * 6;
+        pon(g.n, { d: `M-8 ${-ala}Q-3 -3 0 0Q3 -3 8 ${-ala}`, transform: `translate(${g.x - 230 * (1 - s)} ${g.y + 24 * (1 - s) + Math.sin(ms / 400 + g.i) * 2})` });
+      });
+    };
+  }
+
+  /** Las casas angostas de Ámsterdam sobre la línea `base`; `alto` las achica y `muros` las pinta. Devuelve sus ventanas. */
+  function casas(p, base, alto, muros, ventana) {
+    const ventanas = [];
+    [[-8, 50, 88], [42, 46, 106], [88, 52, 80], [140, 44, 110], [184, 50, 90], [234, 46, 102], [280, 52, 82], [332, 44, 108], [376, 42, 88]].forEach(([x, w, h], i) => {
+      const y = base - h * alto, m = x + w / 2;
+      const remate = [
+        `M${x} ${y}L${m} ${y - 22}L${x + w} ${y}Z`,
+        `M${x} ${y}V${y - 7}H${x + 8}V${y - 14}H${x + 15}V${y - 21}H${x + w - 15}V${y - 14}H${x + w - 8}V${y - 7}H${x + w}V${y}Z`,
+        `M${x} ${y}C${x + w * 0.34} ${y} ${x + w * 0.12} ${y - 22} ${m} ${y - 22}C${x + w * 0.88} ${y - 22} ${x + w * 0.66} ${y} ${x + w} ${y}Z`,
+      ][i % 3];
+      const color = muros[i % muros.length];
+      el("path", { d: remate, fill: col(color), stroke: col("crema"), "stroke-width": 2, "stroke-linejoin": "round" }, p);
+      caja(x, y, w, base - y, color, p);
+      caja(x, y, 1.5, base - y, "sombra", p, { opacity: 0.35 });
+      caja(m - 2, y - 14, 4, 8, "oscuro2", p);
+      for (let v = y + 7; v < base - 14; v += 21) [m - 15, m + 4].forEach((vx) => ventanas.push(caja(vx, v, 11, 14, ventana, p, { class: "v-esc-ventana", rx: 1 })));
+    });
+    return ventanas;
+  }
+
+  /** Salida: de mañana en Ámsterdam; sale el sol tras las casas angostas y las bicis cruzan el puente. */
+  function bicis(svg) {
+    cielo(svg, "v-esc-cielo-amsterdam", ["manana1", "manana2", "manana3"]);
+    const sol = el("circle", { cx: 206, cy: 202, r: 24, fill: col("sol") }, svg);
+    casas(svg, 248, 1, ["vino", "ocre", "rojo2", "caliza", "oscuro", "piedra5", "turquesa"], "manana2").forEach((v) => pon(v, { stroke: col("crema"), "stroke-width": 1.6 }));
+    caja(0, 248, 400, 74, "mar2", svg);
+    // el barandal va detrás de las bicis
+    el("path", { d: "M0 247H400", stroke: col("oscuro2"), "stroke-width": 2.4 }, svg);
+    for (let x = 6; x < 400; x += 14) el("path", { d: `M${x} 247V262`, stroke: col("oscuro2"), "stroke-width": 1.4 }, svg);
+    // el puente de tres arcos
+    el("path", { d: "M0 262H400V318H376A46 46 0 0 0 284 318H246A46 46 0 0 0 154 318H116A46 46 0 0 0 24 318H0Z", fill: col("rojo2"), stroke: col("crema"), "stroke-width": 3, "stroke-linejoin": "round" }, svg);
+    caja(0, 260, 400, 7, "crema", svg);
+    const ondas = [[70, 296, 46], [58, 308, 30], [200, 292, 52], [212, 306, 34], [330, 298, 44], [322, 311, 28]]
+      .map(([x, y, w], i) => caja(x - w / 2, y, w, 2.6, i % 2 ? "manana2" : "blanco", svg, { rx: 1.3, opacity: 0.6 }));
+    caja(0, 318, 400, 28, "plaza", svg); caja(0, 318, 400, 5, "piedra2", svg);
+    // las bicis: [de dónde sale, dónde queda, color, cuándo arranca]
+    const ruedan = [[-40, 216, "amarillo", 300], [-70, 50, "turquesa", 900], [440, 128, "morado", 600]].map(([x0, x1, color, ini]) => {
+      const g = el("g", { class: "v-esc-bici" }, svg), lado = x1 > x0 ? 1 : -1;
+      const rayos = [-16, 16].map((cx) => {
+        el("circle", { cx, cy: -11, r: 11, fill: "none", stroke: col("oscuro2"), "stroke-width": 2.8 }, g);
+        return { cx, n: el("path", { d: "M-10 0H10M0 -10V10", stroke: col("oscuro2"), "stroke-width": 1.1 }, g) };
+      });
+      const linea = (d, c, ancho) => el("path", { d, fill: "none", stroke: col(c), "stroke-width": ancho, "stroke-linecap": "round", "stroke-linejoin": "round" }, g);
+      linea("M-16 -11L-6 -25H10L16 -11M-16 -11H1L-6 -25M1 -11L10 -25L8 -31H13M-10 -26H-2", color, 2.8);
+      linea("M-6 -28L1 -14", "oscuro2", 4); linea("M-6 -28L2 -41L10 -31", "oscuro2", 5);
+      el("circle", { cx: 5, cy: -47, r: 5.5, fill: col("crema"), stroke: col("oscuro2"), "stroke-width": 2 }, g);
+      caja(13, -33, 10, 8, "madera", g, { rx: 2 });
+      [[15, -35], [21, -36]].forEach(([cx, cy]) => el("circle", { cx, cy, r: 3, fill: col("rosa2") }, g));
+      return (ms) => {
+        const x = x0 + (x1 - x0) * suave(tramo(ms, ini, 4200));
+        pon(g, { transform: `translate(${x} 262) scale(${lado} 1)` });
+        rayos.forEach((r) => pon(r.n, { transform: `translate(${r.cx} -11) rotate(${(Math.abs(x - x0) / 11) * (180 / Math.PI)})` }));
+      };
+    });
+    calle(svg);
+    return (ms) => {
+      pon(sol, { cy: 202 - 80 * suave(tramo(ms, 0, 3600)) });
+      ondas.forEach((o, i) => pon(o, { transform: `translate(${Math.sin(ms / 560 + i * 1.6) * 6} 0)` }));
+      ruedan.forEach((r) => r(ms));
+    };
+  }
+
+  /** Llegada: de noche en Ámsterdam; las casas prenden sus ventanas, el puente enciende sus focos y una barca cruza el canal. */
+  function barca(svg) {
+    cielo(svg, "v-esc-cielo-amsterdam-tarde", ["noche1", "noche2", "noche3"]);
+    [[22, 108], [66, 124], [128, 102], [222, 116], [262, 103], [352, 112], [388, 128]].forEach(([cx, cy]) => el("circle", { cx, cy, r: 1.6, fill: col("blanco"), opacity: 0.8 }, svg));
+    const ventanas = casas(svg, 208, 0.76, ["oscuro2", "vino", "oscuro"], "oro");
+    caja(0, 208, 400, 138, "mar3", svg);
+    // los focos: la orilla del puente y la curva de cada arco, de izquierda a derecha
+    const puntos = Array.from({ length: 17 }, (_, i) => [8 + i * 24, 207]);
+    [66, 200, 334].forEach((c) => { for (let i = 0; i <= 8; i++) { const a = Math.PI * (1 + i / 8); puntos.push([c + Math.cos(a) * 41, 250 + Math.sin(a) * 38]); } });
+    puntos.sort((a, b) => a[0] - b[0]);
+    el("path", { d: "M0 206H400V250H370A36 34 0 0 0 298 250H236A36 34 0 0 0 164 250H102A36 34 0 0 0 30 250H0Z", fill: col("vino") }, svg);
+    const focos = puntos.map(([x, y], i) => ({
+      agua: el("ellipse", { cx: x, cy: 500 - y, rx: 3.4, ry: 1.5, fill: col("oro"), opacity: 0 }, svg),
+      n: el("circle", { class: "v-esc-foco", cx: x, cy: y, r: 2.8, fill: col("oro"), opacity: 0.15 }, svg), i }));
+    const estela = [0, 1, 2].map(() => caja(-9, -1, 18, 2.4, "blanco", svg, { rx: 1.2, opacity: 0 }));
+    const lancha = el("g", { class: "v-esc-barca" }, svg);
+    el("path", { d: "M-42 0H44L32 13H-34Z", fill: col("rojo2"), stroke: col("crema"), "stroke-width": 2, "stroke-linejoin": "round" }, lancha);
+    el("path", { d: "M-30 0V-10Q-30 -16 -22 -16H16Q26 -16 28 0Z", fill: col("sol"), stroke: col("crema"), "stroke-width": 2.4, "stroke-linejoin": "round" }, lancha);
+    el("path", { d: "M-18 -15V0M-5 -15V0M8 -15V0", stroke: col("madera"), "stroke-width": 2 }, lancha);
+    el("path", { d: "M37 0V-12", stroke: col("crema"), "stroke-width": 1.6 }, lancha);
+    el("circle", { cx: 37, cy: -14, r: 3.2, fill: col("oro") }, lancha);
+    caja(0, 320, 400, 26, "oscuro2", svg); caja(0, 320, 400, 4, "piedra6", svg);
+    calle(svg);
+    return (ms) => {
+      ventanas.forEach((v, i) => pon(v, { opacity: 0.12 + 0.88 * tramo(ms, 400 + ((i * 7) % ventanas.length) * 90, 400) * (i % 5 ? 1 : 0.25) }));
+      focos.forEach((f) => {
+        const luz = tramo(ms, 700 + f.i * 80, 350) * (0.85 + 0.15 * Math.sin(ms / 220 + f.i * 2));
+        pon(f.n, { opacity: 0.15 + 0.85 * luz });
+        pon(f.agua, { opacity: 0.45 * luz, transform: `translate(${Math.sin(ms / 340 + f.i) * 3} 0)` });
+      });
+      const t = tramo(ms, 500, 5400), x = -60 + 272 * suave(t), y = 256 + Math.sin(ms / 340) * 1.4;
+      pon(lancha, { transform: `translate(${x} ${y})` });
+      estela.forEach((e, i) => pon(e, { opacity: t > 0 ? (0.55 - i * 0.15) * (1 - 0.6 * t) : 0, transform: `translate(${x - 54 - i * 24 + Math.sin(ms / 200 + i) * 3} ${y + 13 + i * 3})` }));
+    };
+  }
+
   ESCENAS.registrar("salida-la_haya", binnenhof);
   ESCENAS.registrar("llegada-la_haya", rueda);
   ESCENAS.registrar("salida-keukenhof", franjas);
   ESCENAS.registrar("llegada-keukenhof", petalos);
+  ESCENAS.registrar("salida-kinderdijk", neblina);
+  ESCENAS.registrar("llegada-kinderdijk", reflejo);
+  ESCENAS.registrar("salida-amsterdam", bicis);
+  ESCENAS.registrar("llegada-amsterdam", barca);
 })();

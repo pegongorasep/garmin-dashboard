@@ -582,7 +582,8 @@ console.log(JSON.stringify({ vacio, todos: slots().length }));
 PROPIAS = ["salida-merida", "llegada-merida", "salida-progreso", "llegada-progreso", "salida-izamal", "llegada-izamal",
            "salida-chichen_itza", "llegada-chichen_itza", "salida-campeche", "llegada-campeche",
            "salida-cancun", "llegada-cancun", "salida-bacalar", "llegada-bacalar",
-           "salida-la_haya", "llegada-la_haya", "salida-keukenhof", "llegada-keukenhof"]
+           "salida-la_haya", "llegada-la_haya", "salida-keukenhof", "llegada-keukenhof",
+           "salida-kinderdijk", "llegada-kinderdijk", "salida-amsterdam", "llegada-amsterdam"]
 
 def _propios(js):
     fondos = "".join((SITE / n).read_text(encoding="utf-8") for n in ("escenas_yucatan.js", "escenas_holanda.js"))
@@ -636,7 +637,12 @@ console.log(JSON.stringify({ sale, fuegos: de(noche, "v-esc-fuego").map((x) => N
   luciernagas: de(mira({ id: "llegada-bacalar", tipo: "llegada" }), "v-esc-luciernaga").map((x) => Number(x.attrs.opacity)),
   gotas: de(mira({ id: "salida-la_haya" }), "v-esc-gota").map((x) => [Number(x.attrs.cx), Number(x.attrs.cy)]),
   cabinas: de(mira({ id: "llegada-la_haya", tipo: "llegada" }), "v-esc-cabina").map(en), mariposas: de(mira({ id: "salida-keukenhof" }), "v-esc-mariposa").map(en),
-  petalos: de(mira({ id: "llegada-keukenhof", tipo: "llegada" }), "v-esc-petalo").map(en) }));
+  petalos: de(mira({ id: "llegada-keukenhof", tipo: "llegada" }), "v-esc-petalo").map(en),
+  aspas: [900, 4800].map((ms) => { const e = ESCENAS.armar(o({ id: "salida-kinderdijk" })); e.pinta(ms); return de(e, "v-esc-aspas").map((x) => x.attrs.transform); }),
+  ventanas: de(mira({ id: "llegada-kinderdijk", tipo: "llegada" }), "v-esc-ventana").map((x) => Number(x.attrs.opacity)),
+  gansos: de(mira({ id: "llegada-kinderdijk", tipo: "llegada" }), "v-esc-ganso").map(en), bicis: de(mira({ id: "salida-amsterdam" }), "v-esc-bici").map(en),
+  barca: en(de(mira({ id: "llegada-amsterdam", tipo: "llegada" }), "v-esc-barca")[0]),
+  puente: de(mira({ id: "llegada-amsterdam", tipo: "llegada" }), "v-esc-foco").map((x) => Number(x.attrs.opacity)) }));
 """)
     assert [x["id"] for x in r["sale"]] == PROPIAS
     for x in r["sale"]:
@@ -657,6 +663,14 @@ console.log(JSON.stringify({ sale, fuegos: de(noche, "v-esc-fuego").map((x) => N
     assert len(r["cabinas"]) == 8 and all(90 < x < 230 and 110 <= y <= 240 for x, y in r["cabinas"])
     assert len(r["mariposas"]) == 7 and all(0 < x < 270 and 100 <= y < 245 for x, y in r["mariposas"])
     assert len(r["petalos"]) == 30 and all(-10 < x < 410 and 108 <= y < 310 for x, y in r["petalos"])
+    # las aspas (y su reflejo) giran; las ventanas y los focos quedan encendidos; los gansos, en el cielo bajo el texto; las bicis, sobre
+    # el puente, arriba de los corredores (cabezas desde y = 268) y antes del letrero; la barca, arriba de ellos y a la izquierda del sello
+    antes, despues = r["aspas"]
+    assert len(antes) == 6 and all(a != b for a, b in zip(antes, despues))
+    assert r["ventanas"] == [1] * 8 and len(r["puente"]) == 44 and min(r["puente"]) >= 0.7
+    assert len(r["gansos"]) == 7 and all(0 < x < 256 and 100 <= y < 150 for x, y in r["gansos"])
+    assert len(r["bicis"]) == 3 and all(20 < x < 250 and y == 262 for x, y in r["bicis"])
+    assert 170 <= r["barca"][0] <= 218 and r["barca"][1] + 13 <= 273
 
 
 @con_node
