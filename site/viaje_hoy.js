@@ -86,7 +86,7 @@ const VIAJE_HOY = (() => {
     function pinta(k, ms, corre, fiesta, letrero) {
       ultimo = [k, ms, corre, fiesta, letrero];
       const llego = k >= v.total, quieto = !corre && !fiesta && k === v.km;
-      titulo.textContent = quieto ? finales[0] : T(llego ? "sitio.viaje.hoy_llego_t" : "sitio.viaje.hoy_t", { ruta: v.ruta });
+      titulo.textContent = quieto ? finales[0] : T(llego ? "sitio.viaje.hoy_llego_t" : v.sentido === "regreso" ? "sitio.viaje.hoy_regreso_t" : "sitio.viaje.hoy_t", { ruta: v.ruta });
       const sigue = v.lugares.find((s) => s.km > k);
       falta.textContent = letrero || (quieto ? finales[1] : sigue ? T("sitio.viaje.hoy_falta", { n: num(sigue.km - k), lugar: sigue.nombre }) : "");
       kms.textContent = quieto ? finales[2] : T("sitio.viaje.hoy_km", { km: num(k), total: fmt(v.total, 0) });

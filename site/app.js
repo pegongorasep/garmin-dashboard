@@ -842,7 +842,7 @@ function tarjetaViajeHoy() {
   const v = ui().viaje;
   if (!v || deCoach() || (v.estado !== "en_camino" && v.estado !== "llego")) return null;
   const llego = v.estado === "llego", num = (n) => fmt(n, n % 1 ? 1 : 0);
-  const titulo = T(llego ? "sitio.viaje.hoy_llego_t" : "sitio.viaje.hoy_t", { ruta: v.ruta });
+  const titulo = T(llego ? "sitio.viaje.hoy_llego_t" : v.sentido === "regreso" ? "sitio.viaje.hoy_regreso_t" : "sitio.viaje.hoy_t", { ruta: v.ruta });
   const falta = llego ? T("sitio.viaje.hoy_sigue") : v.falta ? T("sitio.viaje.hoy_falta", { n: num(v.falta.km), lugar: v.falta.lugar }) : "";
   const km = typeof v.km === "number" ? T("sitio.viaje.hoy_km", { km: num(v.km), total: fmt(v.total, 0) }) : "";
   const el = h("a", { class: "card viaje-ruta ancha", href: "#progreso/viaje", "aria-label": [titulo, falta, km, T("sitio.viaje.hoy_abrir")].filter(Boolean).join(". ") },

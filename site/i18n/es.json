@@ -912,6 +912,7 @@
 "sitio.viaje.hoy_llegaste": "¡Llegaste a {ruta}!",
 "sitio.viaje.hoy_llego_t": "Llegaste a {ruta}",
 "sitio.viaje.hoy_paso": "¡Pasaste {lugar}!",
+"sitio.viaje.hoy_regreso_t": "Regreso a {ruta}",
 "sitio.viaje.hoy_sigue": "Elige tu siguiente ruta",
 "sitio.viaje.hoy_t": "Tu viaje a {ruta}",
 "sitio.viaje.hoy_ver": "Ver mapa ›",
