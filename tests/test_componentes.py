@@ -156,6 +156,11 @@ console.log(JSON.stringify(main.hijos.filter((g) => g.hijos[1].hijos.length).map
                  ["details", False, 2, [["details", False, "c-ds-uno"], ["details", False, "c-ds-dos"]]]]
 
 
+def test_catalogo_ensena_los_botones_grandes_sin_la_clase_js():
+    html = (ROOT / "site" / "catalogo.html").read_text(encoding="utf-8")
+    assert "html:not(.js) .muestra .botones-grandes { display: grid; }" in html
+
+
 def test_orden_de_scripts_del_sitio():
     html = (ROOT / "site" / "index.html").read_text()
     assert re.findall(r'<script src="([^"]+)"', html) == ["pronto.js", "tema.js", "base.js", "iconos.js", "charts.js", "componentes.js", "arte.js", "celebraciones.js", "celebra_hoy.js", "notif.js", "app.js", "vista_comun.js", "vista_plan.js", "vista_progreso.js", "vista_grupo.js", "vistas.js"]
