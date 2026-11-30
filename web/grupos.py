@@ -93,7 +93,7 @@ def liga_vigente(db: Session, token: str) -> InvitacionGrupo | None:
 
 def cabezas_de(db: Session, yo: int, miembros: dict[int, list[tuple[MiembroGrupo, Usuario]]], hoy: date) -> dict[int, list[dict]]:
     """Los circulitos de cada grupo en «Tus grupos»: {grupo_id: [{foto, color}]}, máximo `CABEZAS`. La persona que mira va primero y le
-    siguen quienes más km llevan esta semana (correr y caminar, 1 km o más), en orden alfabético para que no se lea un ranking. Solo
+    siguen quienes más km llevan esta semana (correr y caminar; sin km también salen, hasta llenar), en orden alfabético para que no se lea un ranking. Solo
     miembros sin pausa; si quien mira está en pausa en un grupo, ahí sale solo. El color es el del viaje del grupo
     (`viaje_grupo.colores_de`); sin viaje, el orden de membresía de todos (una pausa no recorre los de los demás). Los km de todos los
     grupos se piden de una vez."""
@@ -106,7 +106,7 @@ def cabezas_de(db: Session, yo: int, miembros: dict[int, list[tuple[MiembroGrupo
         orden = lambda u: (nombre_de(a[u]).casefold(), u)   # noqa: E731
         top = []
         if yo in a:
-            top = sorted((u for u in a if u != yo and km[u] >= 1.0), key=lambda u: (-km[u], orden(u)))[:CABEZAS - 1]
+            top = sorted((u for u in a if u != yo), key=lambda u: (-km[u], orden(u)))[:CABEZAS - 1]
             top.sort(key=orden)
         elegidos[gid] = [yo, *top]
     fotos = con_foto(db, {u for ids in elegidos.values() for u in ids})

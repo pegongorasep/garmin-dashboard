@@ -304,10 +304,12 @@ def test_cabezas_la_propia_primero_y_las_dos_con_mas_km_de_la_semana(web_ctx):
     assert [c["color"] for c in lista(m)[m.gid]["cabezas"]] == [1, 2, 5]
 
 
-def test_cabezas_sin_km_salen_menos_y_en_pausa_solo_la_propia(m):
-    assert lista(m)[m.gid]["cabezas"] == [{"foto": None, "color": 1}]
-    m.corre("Beto", 20, 3.0)
+def test_cabezas_sin_km_tambien_salen_y_en_pausa_solo_la_propia(m):
+    assert [c["color"] for c in lista(m)[m.gid]["cabezas"]] == [1, 2, 3]   # lunes sin km: salen igual
+    pausa(m, "Carla")
     assert [c["color"] for c in lista(m)[m.gid]["cabezas"]] == [1, 2]
+    pausa(m, "Ana")
+    assert lista(m)[m.gid]["cabezas"] == [{"foto": None, "color": 1}]
     pausa(m, "Ana")
     assert lista(m)[m.gid]["cabezas"] == [{"foto": None, "color": 1}]
 
@@ -318,7 +320,7 @@ def test_cabezas_con_viaje_usan_su_color_y_cada_grupo_el_suyo(m):
     m.corre("Carla", 21, 4.0)
     c = colores(m)
     todos = lista(m)
-    assert [q["color"] for q in todos[m.gid]["cabezas"]] == [c["Ana"], c["Carla"]]
+    assert [q["color"] for q in todos[m.gid]["cabezas"]] == [c["Ana"], c["Beto"], c["Carla"]]
     assert [q["color"] for q in todos[otro]["cabezas"]] == [2, 1]   # Ana primero, con su lugar en la membresía
     pausa(m, "Ana")   # con tramo, en pausa conserva su color
     assert lista(m)[m.gid]["cabezas"] == [{"foto": None, "color": c["Ana"]}]
