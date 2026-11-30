@@ -41,7 +41,7 @@ fijen la falla (se justifican en el commit).
 
 ## R2. Viajes y carreras de paso en su vuelta (arregla 3)
 
-- `plan_efectivo` decide por semana real. `weeks` lleva lo de la última vuelta de cada número; si una vuelta anterior es distinta, va en
+- `plan_efectivo` decide por semana real. `weeks` lleva la vuelta que toca hoy (en curso o la última ya empezada); si otra vuelta es distinta, va en
   `plan["por_lunes"] = {lunes ISO: semana}`. Sin semanas repetidas, el resultado es idéntico a hoy (y sin la clave).
 - Un solo lector, `semana_en(plan, n, lunes)`, en `dashboard/construir/comun.py`; lo usan los que hoy buscan por `n` sabiendo la fecha:
   `construir/comun.py:27`, `construir/semanas.py` (`build_semana` ~132 y ~290). El resto queda por `n`.

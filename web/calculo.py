@@ -357,7 +357,7 @@ def _armar(db: Session, usuario: Usuario, crudo: dict, cfg: dict, local: datetim
     if cfg["sin_plan"]:   # sin plan: el motor corre con un plan vacío (nadie edita sesiones que no hay)
         plan = {"start": cfg["plan_start"], "weeks": []}
     else:
-        plan = plan_vivo.plan_efectivo(plan_propuesto if plan_propuesto is not None else plan_de(db, usuario), cfg)
+        plan = plan_vivo.plan_efectivo(plan_propuesto if plan_propuesto is not None else plan_de(db, usuario), cfg, local.date())
     ultima = tubo.ultima_subida(db, usuario.id)
     cfg = {**cfg, "editar_urls": editar_urls(plan) if con_ajustes else {},
            "garmin_conectado": bool(usuario.repo_id), "garmin_ultima_subida": ultima if usuario.repo_id else None,

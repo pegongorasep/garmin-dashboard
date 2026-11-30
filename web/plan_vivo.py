@@ -95,7 +95,7 @@ def _sesion_carrera(w: dict, meta: dict) -> dict:
     return {**w, "sessions": [nueva if s is reemplazada else s for s in ses]}
 
 
-def plan_efectivo(plan: dict, cfg: dict) -> dict:
+def plan_efectivo(plan: dict, cfg: dict, hoy: date | None = None) -> dict:
     """El plan guardado con los viajes y las carreras de paso aplicados a sus semanas, por fecha y sobre la secuencia ya con saltos y pausas
     (las carreras de un plan v6 ya vienen dentro del plan). `cfg` ya trae `pausas`. El plan guardado no se toca: sin viajes ni carreras de
     paso devuelve el mismo plan (idéntico). Una carrera de paso reemplaza la larga de su semana; si esa semana está en pausa o la fecha cae
@@ -106,27 +106,36 @@ def plan_efectivo(plan: dict, cfg: dict) -> dict:
         return plan
     inicio = date.fromisoformat(cfg["plan_start"])
     sec = mt_semana.secuencia_de(cfg)
-    ligera, igual = set(), set()   # n de semanas de viaje con correr menos / «sigo igual» (solo se marca)
+    ligera, igual = set(), set()   # lugares (semana real, 0 = la del inicio) de viaje con correr menos / «sigo igual» (solo se marca)
     for e in viajes:
         for d in semanas_de(e, date.fromisoformat(e["hasta"])):
             i = (d - inicio).days // 7
             if 0 <= i < len(sec) and sec[i] is not None:
-                (ligera if e["modo"] == "menos" else igual).add(sec[i])
-    carreras: dict[int, dict] = {}   # n de semana -> carrera de paso (la primera por fecha)
+                (ligera if e["modo"] == "menos" else igual).add(i)
+    carreras: dict[int, dict] = {}   # lugar de la semana real -> carrera de paso (la primera por fecha)
     for x in de_paso:
         i = (lunes(date.fromisoformat(x["fecha"])) - lunes(inicio)).days // 7
         if 0 <= i < len(sec) and sec[i] is not None:
-            carreras.setdefault(sec[i], x)
-    semanas = []
-    for w in plan["weeks"]:
-        if w["n"] in ligera:
+            carreras.setdefault(i, x)
+    por_n = {w["n"]: w for w in plan["weeks"]}
+    vueltas: dict[int, list] = {}   # n -> [(lunes real, la semana con lo que le toca en esa fecha)], por fecha
+    for i, n in enumerate(sec):
+        w = por_n.get(n)
+        if w is None:
+            continue
+        if i in ligera:
             w = {**w, "kind": "descarga", "evento": "viaje", "focus": "Viaje · 2 Z2 cortas", "sessions": _z2_cortas(w, 2)}
-        elif w["n"] in igual:
+        elif i in igual:
             w = {**w, "evento": "viaje_igual"}
-        if w["n"] in carreras and w["sessions"]:
-            w = _sesion_carrera(w, carreras[w["n"]])
-        semanas.append(w)
-    return {**plan, "weeks": semanas}
+        if i in carreras and w["sessions"]:
+            w = _sesion_carrera(w, carreras[i])
+        vueltas.setdefault(n, []).append((lunes(inicio) + timedelta(weeks=i), w))
+    # `weeks` lleva la vuelta en curso (o la última que ya empezó; si ninguna, la primera); sin `hoy`, la última
+    toca = {n: ([w for d, w in vs if hoy is None or d <= hoy] or [vs[0][1]])[-1] for n, vs in vueltas.items()}
+    # las demás vueltas, si salieron distintas, se leen por su lunes
+    por_lunes = {d.isoformat(): w for n, vs in vueltas.items() for d, w in vs if w != toca[n]}
+    semanas = [toca.get(w["n"], w) for w in plan["weeks"]]
+    return {**plan, "weeks": semanas, **({"por_lunes": por_lunes} if por_lunes else {})}
 
 
 # --- cambios al crudo de los ajustes (cada uno devuelve un crudo nuevo ya validado) ---

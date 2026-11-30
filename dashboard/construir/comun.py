@@ -21,13 +21,20 @@ def week_runs(week_start: date, hasta: date, data: dict, config: dict) -> list:
              "luz": light_on(comun.day_of(a), data, config)["color"]} for a in runs]
 
 
+def semana_en(plan: dict, n, lunes: date):
+    """La semana `n` del plan tal como toca en el `lunes` real: una vuelta anterior de una semana repetida puede traer sus propios
+    viajes o carrera de paso (`plan["por_lunes"]`); si no, la de `weeks`. None si no hay."""
+    propia = (plan.get("por_lunes") or {}).get(lunes.isoformat())
+    return propia or next((w for w in plan["weeks"] if w["n"] == n), None)
+
+
 def week_assignment(day: date, data: dict, config: dict, plan: dict, hasta=None):
     """(semana del plan, asignación de sus sesiones) para la semana que contiene `day`; (None, []) si no hay."""
     n = mt_semana.semana_del_plan(day, config)
-    semana = next((w for w in plan["weeks"] if w["n"] == n), None)
+    ini = monday(day)
+    semana = semana_en(plan, n, ini)
     if semana is None:
         return None, []
-    ini = monday(day)
     return semana, mt_semana.assign_sessions(semana, week_runs(ini, hasta or day, data, config), config)
 
 

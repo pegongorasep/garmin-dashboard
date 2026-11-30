@@ -4,7 +4,7 @@ from dashboard.metricas import carga as mt_carga, comun as mt_comun, semana as m
 from dashboard.i18n import tt
 from datetime import date, timedelta
 from dashboard.construir.actividades import actividades_del_dia, corrida_de_sesion, corrida_plana, historial_corridas, otras_del_dia
-from dashboard.construir.comun import _total_semanas, light_on, monday, plan_terminado, r1, week_assignment
+from dashboard.construir.comun import _total_semanas, light_on, monday, plan_terminado, r1, semana_en, week_assignment
 from dashboard.construir.progreso import build_days
 from dashboard.construir.sesiones import convert_week
 from dashboard.construir.ui import texto_inicio_plan
@@ -129,7 +129,7 @@ def build_week(hoy: date, data: dict, config: dict, estado: list, plan: dict) ->
     r = semanal.resumen_semana(ini, hoy, data, config)
     previas = semanal.resumen_semana(ini - timedelta(days=7), ini - timedelta(days=1), data, config)
     n = mt_semana.semana_del_plan(hoy, config)
-    semana = next((w for w in plan["weeks"] if w["n"] == n), None)
+    semana = semana_en(plan, n, ini)
     c = semanal.conteo(estado)
     return {"dias": dias, "sesiones_total": c["total"], "hechas": c["hechas"], "incompletas": c["incompletas"],
             "minutos": r["minutos"], "km": r["km"], "min_trote": r["min_trote"], "min_camina": r["min_camina"],
@@ -287,7 +287,7 @@ def build_weeks(hoy: date, data: dict, config: dict, plan: dict) -> list:
     for ini in semanal.serie_semanas(hoy, plan, config):
         r = semanal.resumen_semana(ini, ini + timedelta(days=6), data, config)
         n = mt_semana.semana_del_plan(ini, config)
-        semana = next((w for w in plan["weeks"] if w["n"] == n), None)
+        semana = semana_en(plan, n, ini)
         out.append({"inicio": ini.isoformat(), "actual": ini == monday(hoy), "minutos": r["minutos"], "km": r["km"],
                     "min_trote": r["min_trote"], "min_camina": r["min_camina"], "min_sin_desglose": r["min_sin_desglose"],
                     "plan_min": semanal.minutos_plan(semana),

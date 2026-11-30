@@ -44,7 +44,7 @@ def contexto(db, atleta, crudo, hoy, idioma=None):
     """Lo que muestra /plan: config con pausas, plan guardado y estado de hoy."""
     cfg = plan_vivo.con_pausas(normalizar_config(crudo), hoy)
     plan = aw.plan_guardado(db, atleta) or {"start": cfg["plan_start"], "weeks": []}
-    efectivo = plan_vivo.plan_efectivo(plan, cfg)
+    efectivo = plan_vivo.plan_efectivo(plan, cfg, hoy)
     n = mt_semana.semana_del_plan(hoy, cfg)
     terminado = bool(plan["weeks"]) and c_comun.plan_terminado(hoy, cfg, efectivo)
     return {"cfg": cfg, "plan": plan, "n": n, "terminado": terminado, "hoy": hoy.isoformat(),
@@ -82,7 +82,8 @@ def plan_reloj(request: Request, atleta_id: int | None = None, usuario=Depends(a
         raise HTTPException(404)
     hoy = aw.hoy_de(request.app.state.reloj, crudo)
     cfg = plan_vivo.con_pausas(normalizar_config(crudo), hoy)
-    cuerpo = json.dumps(plan_vivo.plan_efectivo(plan, cfg), ensure_ascii=False, indent=1)
+    efectivo = {k: v for k, v in plan_vivo.plan_efectivo(plan, cfg, hoy).items() if k != "por_lunes"}   # `por_lunes` no sale del cálculo
+    cuerpo = json.dumps(efectivo, ensure_ascii=False, indent=1)
     return Response(cuerpo, media_type="application/json",
                     headers={"Content-Disposition": 'attachment; filename="plan.json"', "Cache-Control": "no-store"})
 doble(router, "get", "/plan/reloj.json", plan_reloj)
