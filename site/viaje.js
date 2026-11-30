@@ -836,5 +836,5 @@ const VIAJE = (() => {
     dibujar(foco0);
   }
 
-  return { pintar, pintarGrupo, nuevos, llegadaPendiente, desdeDe };
+  return { pintar, pintarGrupo, nuevos, llegadaPendiente, desdeDe, dib };   // `dib`: también el catálogo (/diseno)
 })();

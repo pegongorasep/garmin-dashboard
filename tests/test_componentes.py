@@ -101,7 +101,8 @@ def test_cada_componente_tiene_bloque_y_ejemplo_en_el_catalogo():
 def test_catalogo_solo_carga_tokens_y_componentes():
     assert 'href="tokens.css"' in CATALOGO and 'href="componentes.css"' in CATALOGO and "styles.css" not in CATALOGO
     scripts = re.findall(r'<script src="([^"]+)"', CATALOGO)
-    assert scripts == ["tema.js", "base.js", "iconos.js", "charts.js", "componentes.js", "arte.js", "celebraciones.js"]
+    assert scripts == ["tema.js", "base.js", "iconos.js", "charts.js", "componentes.js", "arte.js", "celebraciones.js",
+                       "corredor.js", "escenas.js", "escenas_yucatan.js", "viaje.js"]   # los cuatro últimos: las escenas de Tu viaje
     assert "Sistema de diseño" in CATALOGO and "data-theme" in CATALOGO
 
 

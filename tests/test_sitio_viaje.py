@@ -210,7 +210,7 @@ def test_el_corredor_se_pide_solo_al_abrir_tu_viaje_y_sin_colores_sueltos():
     assert "corredor.js" in ESTATICOS_SITE
     assert 'id="dif-escenas-js" href="escenas.js"' in indice and '<script src="escenas.js"' not in indice
     assert "escenas.js" in ESTATICOS_SITE and indice.index("dif-corredor-js") < indice.index("dif-escenas-js") < indice.index("dif-viaje-js")
-    for nombre in ("corredor.js", "escenas.js", "viaje.js"):
+    for nombre in ("corredor.js", "escenas.js", "escenas_yucatan.js", "viaje.js"):
         assert not re.search(r"#[0-9a-fA-F]{6}\b|\brgba?\(", (SITE / nombre).read_text(encoding="utf-8")), nombre
 
 
@@ -463,3 +463,105 @@ el("p-todos").toca("click");
 console.log(JSON.stringify({ vacio, todos: slots().length }));
 """)
     assert r["vacio"][0] == [] and "pas_vacio" in r["vacio"][1] and r["vacio"][2] and r["todos"] == 2
+
+
+# ── fondos propios (escenas_yucatan.js) ──
+
+def _yucatan(js):
+    return _reproductor((SITE / "escenas_yucatan.js").read_text(encoding="utf-8") + """
+const mira = (extra) => { const e = ESCENAS.armar(o(extra)); [0, 700, 2500, 3950, 4600, 5300, 6100, e.dura].forEach((ms) => e.pinta(ms)); return e; };
+const de = (e, clase) => todos(e.svg).filter((x) => x.attrs && x.attrs.class === clase);
+const equis = (e) => de(e, "v-corredor").map((x) => Number(/translate\\(([-\\d.]+)/.exec(x.attrs.transform)[1]));
+""" + js)
+
+
+@con_node
+def test_merida_y_chichen_tienen_su_fondo_con_colores_de_variables_que_existen():
+    r = _yucatan("""
+const colores = (e) => todos(e.svg).flatMap((x) => (x.attrs ? [x.attrs.fill, x.attrs.stroke, x.attrs["stop-color"]] : [])).filter(Boolean);
+const m = mira({}), c = mira({ tipo: "llegada", id: "llegada-chichen_itza" });
+const palomas = de(m, "v-esc-paloma").map((x) => /translate\\(([-\\d.]+) ([-\\d.]+)/.exec(x.attrs.transform).slice(1).map(Number));
+const quieta = (() => { const antes = JSON.stringify(todos(c.svg).map((x) => x.attrs)); c.pinta(c.dura); return antes === JSON.stringify(todos(c.svg).map((x) => x.attrs)); })();
+console.log(JSON.stringify({ propias: ESCENAS.propias(), colores: [...colores(m), ...colores(c)], palomas, banderas: de(m, "v-esc-bandera").length,
+  luces: de(c, "v-esc-luz").map((x) => Number(x.attrs.opacity)), serpiente: Number(de(c, "v-esc-serpiente")[0].attrs.opacity),
+  estrellas: de(c, "v-esc-estrella").map((x) => Number(x.attrs.cy)), quieta, generica: de(mira({ id: "salida-la_haya" }), "v-esc-paloma").length }));
+""")
+    assert r["propias"] == ["salida-merida", "llegada-chichen_itza"] and r["generica"] == 0 and r["quieta"]
+    definidas = set(re.findall(r"--([\w-]+):", (SITE / "tokens.css").read_text(encoding="utf-8")))
+    for c in r["colores"]:
+        m = re.fullmatch(r"var\(--([\w-]+)\)|none|url\(#v-esc-cielo-\w+\)", c)
+        assert m and (not m.group(1) or m.group(1) in definidas), c
+    usadas = {c[len("var(--"):-1] for c in r["colores"] if c.startswith("var(--viaje-esc-")}
+    assert usadas == {d for d in definidas if d.startswith("viaje-esc-")}   # ningún color de escena sobra ni falta
+    # cuadro final: las palomas ya volaron fuera, la luz bajó, la serpiente está y las estrellas quedan bajo el texto
+    assert len(r["palomas"]) == 7 and all(x < -10 or x > 410 or y < -10 for x, y in r["palomas"]) and r["banderas"] == 28
+    assert r["luces"] == [1] * 7 and r["serpiente"] == 1 and min(r["estrellas"]) >= 100
+
+
+@con_node
+def test_en_chichen_los_corredores_dejan_ver_la_serpiente_y_las_genericas_no_cambian():
+    r = _yucatan("""
+const sello = (e) => /translate\\(([-\\d.]+) ([-\\d.]+)/.exec(todos(e.svg).find((x) => x.attrs && x.attrs.class === "v-esc-sello").attrs.transform).slice(1).map(Number);
+const ve = (id, n, resto) => { const e = mira({ tipo: "llegada", id, corredores: Array.from({ length: n }, () => ({})), resto });
+  const k = Number(/scale\\(([-\\d.]+)/.exec(de(e, "v-corredor")[0].attrs.transform)[1]), c = CORREDOR.caja(n, resto, k), x = equis(e), medio = (x[0] + x.at(-1)) / 2;
+  return { de: medio + c.x0, a: medio + c.x1, k, sello: sello(e) }; };
+const casos = [[1, 0], [2, 0], [3, 0], [5, 0], [5, 3]];
+console.log(JSON.stringify({ chichen: casos.map(([n, r]) => ve("llegada-chichen_itza", n, r)), generica: casos.map(([n, r]) => ve("llegada-izamal", n, r)) }));
+""")
+    solo, *grupos = r["chichen"]
+    assert solo["a"] < 98 and solo["de"] >= 6 and solo["k"] == 1.5 and solo["sello"] == [318, 300]   # antes de la lengua de la serpiente
+    for g in grupos:   # el pelotón, a la derecha del ojo; el sello, arriba
+        assert g["de"] >= 164.9 and g["a"] <= 394.1 and 1 < g["k"] <= 1.5 and g["sello"] == [312, 194], g
+    assert [x["sello"] for x in r["generica"]] == [[318, 300], [318, 300], [318, 300], [312, 194], [312, 194]]
+    assert round((r["generica"][0]["de"] + r["generica"][0]["a"]) / 2) == 112 and r["generica"][-1]["k"] == 1.5
+
+
+@con_node
+def test_si_los_fondos_no_llegan_tu_viaje_abre_igual():
+    vista = (SITE / "vista_progreso.js").read_text(encoding="utf-8")
+    carga = vista[vista.index("const diferidos = {};"):vista.index("/** Abre Tu viaje")]
+    js = """
+let pedidos = [], falla = new Set();
+const nombres = { "dif-corredor-js": "CORREDOR", "dif-escenas-js": "ESCENAS", "dif-viaje-js": "VIAJE" };
+const document = { getElementById: (id) => (id === "viaje-css" || id === "dif-viaje-css" ? null : { id, getAttribute: () => id }),
+  head: { append: (sc) => { pedidos.push(sc.src); setTimeout(() => { if (falla.has(sc.src)) return sc.onerror(); if (nombres[sc.src]) globalThis[nombres[sc.src]] = {}; sc.onload(); }); } } };
+const h = (tag, at) => ({ ...at, remove() {} });
+""" + carga + """
+const una = async (...rotos) => { pedidos = []; falla = new Set(rotos); delete diferidos.viaje; for (const n of Object.values(nombres)) delete globalThis[n];
+  return cargarViaje().then(() => [true, pedidos], () => [false, pedidos]); };
+(async () => console.log(JSON.stringify([await una(), await una("dif-escenas-yucatan-js"), await una("dif-escenas-js")])))();
+"""
+    r = subprocess.run(["node", "-"], input=js, capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr[-1500:]
+    bien, sin_fondos, sin_reproductor = json.loads(r.stdout)
+    todos = ["dif-corredor-js", "dif-escenas-js", "dif-escenas-yucatan-js", "dif-viaje-js"]
+    assert bien == [True, todos] and sin_fondos == [True, todos] and sin_reproductor == [False, todos[:2]]
+    indice = (SITE / "index.html").read_text(encoding="utf-8")
+    assert 'id="dif-escenas-yucatan-js" href="escenas_yucatan.js"' in indice and '<script src="escenas_yucatan.js"' not in indice
+    assert "escenas_yucatan.js" in ESTATICOS_SITE
+
+
+@con_node
+def test_el_catalogo_abre_cada_escena_con_datos_inventados_y_sin_guardar_nada():
+    cat = (SITE / "catalogo.js").read_text(encoding="utf-8")
+    bloque = cat[cat.index("// Escenas de Tu viaje"):cat.index("// Celebraciones")]
+    js = """
+const abiertas = [], botones = [];
+const ESCENAS = { propias: () => ["salida-merida", "llegada-chichen_itza", "llegada-otro_lugar"], abrir: (o) => abiertas.push(o) };
+const VIAJE = { dib: (n) => "dibujo:" + n };
+const h = () => ({}), def = () => {}, DS = { tarjeta: () => ({}), boton: (texto, p) => { botones.push(p); return {}; } };
+""" + bloque + """
+botones.forEach((b) => b.onclick({ currentTarget: b.id }));
+console.log(JSON.stringify(abiertas));
+"""
+    r = subprocess.run(["node", "-"], input=js, capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr[-1500:]
+    abiertas = json.loads(r.stdout)
+    ids = ["salida-merida", "llegada-chichen_itza", "llegada-otro_lugar", "salida-generica", "llegada-generica"]
+    assert [x["id"] for x in abiertas] == [i for i in ids for _ in range(2)]
+    for uno, grupo in zip(abiertas[::2], abiertas[1::2]):
+        assert uno["tipo"] == uno["id"].split("-")[0] and not uno["grupo"] and len(uno["corredores"]) == 1 and uno["resto"] == 0
+        assert grupo["grupo"] and len(grupo["corredores"]) == 5 and grupo["resto"] == 3
+        assert uno["nombre"] and uno["km"] > 0 and uno["arte"].startswith("dibujo:") and uno["volver"] == f"cat-{uno['id']}-uno"
+        assert "onVisto" not in uno and "onCerrar" not in uno
+    assert "localStorage" not in bloque

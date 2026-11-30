@@ -23,6 +23,9 @@ const ESCENAS = (() => {
   // mueve (pinta(ms), de 0 a 6400 en la salida y a 7400 en la llegada). Se registra por el id de la escena (`salida-<lugar>`,
   // `llegada-<lugar>`); un id sin fondo propio usa el genérico de su tipo. Lo demás (corredores, letrero, cuenta, sello, confeti) va encima
   // solo. Dejar libre arriba (y < 100: ahí va el texto); en la salida, a la derecha (x > 270, y de 190 a 260) va el letrero del destino.
+  // En una llegada, si el fondo tiene abajo algo que no se debe tapar, `pinta.deja = [x0, x1]`: los corredores paran antes de x0 si caben a su
+  // tamaño (y el sello cae abajo); si no, de x1 a la derecha, más chicos si hace falta (y el sello cae arriba).
+  // Los fondos de cada país van en su archivo (escenas_yucatan.js), con las piezas de `ESCENAS.util`.
   function suelo(svg) {
     el("path", { d: "M0 300Q62 232 132 292Q196 252 266 294Q334 238 400 282V390H0Z", fill: col("mata") }, svg);
     el("path", { d: "M0 318Q86 284 176 312Q282 288 400 310V390H0Z", fill: col("tierra") }, svg);
@@ -71,13 +74,19 @@ const ESCENAS = (() => {
   };
   /** Pone (o cambia) el fondo propio de un lugar: `registrar("llegada-chichen_itza", (svg, o) => pinta)`. */
   const registrar = (id, fondo) => { FONDOS[id] = fondo; };
+  /** Los ids con fondo propio (sin los dos genéricos): lo usa el catálogo (/diseno). */
+  const propias = () => Object.keys(FONDOS).filter((id) => id !== "salida" && id !== "llegada");
   const fondoDe = (id, tipo) => (Object.prototype.hasOwnProperty.call(FONDOS, id) ? FONDOS[id] : FONDOS[tipo]);
 
   // ── lo común de cada tipo ──
-  /** Los corredores de la escena (uno, o el pelotón con su «+N»), a un tamaño que cabe a lo ancho. */
-  function equipo(svg, o, grande) {
-    const lista = o.corredores && o.corredores.length ? o.corredores : [{}], resto = o.resto || 0;
-    const uno = CORREDOR.caja(lista.length, resto, 1), k = Math.min(grande, 372 / (uno.x1 - uno.x0)), c = CORREDOR.caja(lista.length, resto, k);
+  const losDe = (o) => (o.corredores && o.corredores.length ? o.corredores : [{}]);
+  /** Lo ancho que ocupan los corredores de la escena a escala 1. */
+  const anchoDe = (o) => { const c = CORREDOR.caja(losDe(o).length, o.resto || 0, 1); return c.x1 - c.x0; };
+
+  /** Los corredores de la escena (uno, o el pelotón con su «+N»), a un tamaño que cabe en `ancho`. */
+  function equipo(svg, o, grande, ancho = 372) {
+    const lista = losDe(o), resto = o.resto || 0;
+    const k = Math.min(grande, ancho / anchoDe(o)), c = CORREDOR.caja(lista.length, resto, k);
     const quienes = CORREDOR.peloton(svg, lista, resto);
     return { quienes, k, c, medio: -(c.x0 + c.x1) / 2, solo: lista.length === 1 && !resto };
   }
@@ -131,10 +140,11 @@ const ESCENAS = (() => {
       transform: `translate(${t.x + Math.sin(ms / 300 + i) * 14} ${-14 + Math.max(0, ms - t.r) * t.v}) rotate(${ms / 5 + i * 47}) scale(${Math.cos(ms / 170 + i) * 0.5 + 0.6} 1)` }));
   }
 
-  function llegada(svg, o) {
-    const { quienes, k, c, medio } = equipo(svg, o, 1.5);
-    const abajo = c.x1 - c.x0 <= 220;   // caben a la izquierda del sello; si no, van al centro y el sello cae arriba
-    const parado = abajo ? Math.max(6 - c.x0, 112 + medio) : 200 + medio, afuera = -c.x1 - 12;
+  function llegada(svg, o, deja) {
+    const antes = !!deja && anchoDe(o) * 1.5 <= deja[0] - 6;   // `deja`: lo que el fondo pide no tapar
+    const { quienes, k, c, medio } = equipo(svg, o, 1.5, deja && !antes ? 394 - deja[1] : 372);
+    const abajo = deja ? antes : c.x1 - c.x0 <= 220;   // caben a la izquierda del sello; si no, van al centro (o a la derecha) y el sello cae arriba
+    const parado = deja ? medio + (antes ? 6 + deja[0] : deja[1] + 394) / 2 : abajo ? Math.max(6 - c.x0, 112 + medio) : 200 + medio, afuera = -c.x1 - 12;
     const [sx, sy] = abajo ? [318, 300] : [312, 194];
     const papel = confeti(svg), tinta = o.grupo ? "var(--morado)" : "var(--accent)";
     const onda = el("circle", { cx: sx, cy: sy, r: 58, fill: "none", stroke: col("mono-halo"), "stroke-width": 4, opacity: 0 }, svg);
@@ -159,7 +169,7 @@ const ESCENAS = (() => {
   function armar(o) {
     const tipo = o.tipo === "llegada" ? "llegada" : "salida";
     const svg = el("svg", { viewBox: `0 0 ${ANCHO} ${ALTO}`, class: "v-esc-svg", "aria-hidden": "true", focusable: "false" });
-    const fondo = fondoDe(o.id, tipo)(svg, o), encima = (tipo === "salida" ? salida : llegada)(svg, o);
+    const fondo = fondoDe(o.id, tipo)(svg, o), encima = (tipo === "salida" ? salida : llegada)(svg, o, fondo.deja);
     return { svg, dura: DURA[tipo], cruzo: LETRERO[tipo], pinta(ms) { fondo(ms); encima(ms); } };
   }
 
@@ -231,5 +241,5 @@ const ESCENAS = (() => {
     return true;
   }
 
-  return { abrir, armar, registrar, abierta: () => !!actual };
+  return { abrir, armar, registrar, propias, abierta: () => !!actual, util: { el, pon, entre, tramo, suave } };
 })();

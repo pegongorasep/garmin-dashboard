@@ -29,7 +29,7 @@ const fechaIso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(
 const semana = (i, desde = new Date(2026, 8, 7)) => { const f = new Date(desde); f.setDate(f.getDate() + 7 * i); return f; };
 
 // --- armado por grupos ---
-const GRUPOS = { "Marca": [], "Contenedores": [], "Controles": [], "Navegación": [], "Datos": [], "Gráficas": [], "Grupo": [], "Celebraciones": [] };
+const GRUPOS = { "Tu viaje": [], "Marca": [], "Contenedores": [], "Controles": [], "Navegación": [], "Datos": [], "Gráficas": [], "Grupo": [], "Celebraciones": [] };   // Tu viaje, arriba: se revisa en el teléfono
 /** Una sección del catálogo: grupo, nombre, función de DS, qué es y los ejemplos. */
 function def(grupo, nombre, fn, que, ...ejemplos) {
   GRUPOS[grupo].push(h("section", { class: "comp", id: `c-${fn.toLowerCase().replace(/[^a-z]+/g, "-").replace(/^-|-$/g, "")}` },
@@ -324,6 +324,28 @@ def("Grupo", "Comentarios de una actividad", "DS.panelComentarios()", "Dentro de
     return p;
   })(),
   h("div", { class: "reacciones" }, DS.botonReaccion({ onclick: () => {} }), DS.botonComentarios({ n: 2, etiqueta: "Comentarios (2)", onclick: () => {} })));
+
+// Escenas de Tu viaje: cada fondo propio registrado (escenas_<país>.js) y las dos genéricas, con datos inventados y sin guardar nada.
+// Un lugar nuevo: agrega aquí sus datos de muestra (sin ellos sale con su id).
+const LUGARES = {
+  "salida-merida": { titulo: "Salida de Mérida", nombre: "Izamal", km: 67, dibujo: "templo" },
+  "llegada-chichen_itza": { titulo: "Llegada a Chichén Itzá", nombre: "Chichén Itzá", km: 120, dibujo: "piramide" },
+  "salida-generica": { titulo: "Salida genérica", nombre: "Vuelta a la península", km: 1130, dibujo: "playa" },
+  "llegada-generica": { titulo: "Llegada genérica", nombre: "Izamal", km: 67, dibujo: "templo" },
+};
+/** Con quién se ve: una persona, o el pelotón del grupo (5 y «+3»). */
+const VARIANTES = [
+  ["uno", "Una persona", { grupo: false, corredores: [{}], resto: 0 }],
+  ["grupo", "Grupo", { grupo: true, corredores: ["var(--viaje-g1)", "var(--viaje-g2)", "var(--viaje-g3)", "var(--viaje-g4)", "var(--viaje-g5)"].map((color) => ({ color })), resto: 3 }],
+];
+const filaEscena = (id) => {
+  const tipo = id.split("-")[0], x = LUGARES[id] || { titulo: id, nombre: id.slice(tipo.length + 1), km: 100, dibujo: "templo" };
+  return h("div", { class: "cat-esc", "data-escena": id }, h("h4", {}, x.titulo), ...VARIANTES.map(([v, texto, quienes]) =>
+    DS.boton(texto, { variante: "sec", id: `cat-${id}-${v}`, "aria-label": `${x.titulo}: ${texto}`,
+      onclick: (ev) => ESCENAS.abrir({ tipo, id, nombre: x.nombre, km: x.km, arte: VIAJE.dib(x.dibujo), ...quienes, volver: ev.currentTarget }) })));
+};
+def("Tu viaje", "Escenas de Tu viaje", "ESCENAS.abrir()", "Cada escena con fondo propio y las dos genéricas (las de los lugares que aún no tienen la suya). Se abren a pantalla, como en la app, con datos inventados. Con «reducir movimiento»: el cuadro final.",
+  DS.tarjeta({}, ...[...ESCENAS.propias(), "salida-generica", "llegada-generica"].map(filaEscena)));
 
 // Celebraciones: la misma tarjeta que usará la app. Cada una carga en su cuadro final; ↻ Repetir la anima (una a la vez).
 const CELEBRACIONES = [

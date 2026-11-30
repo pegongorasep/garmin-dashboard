@@ -9,6 +9,7 @@
 <title>Sistema de diseño · Ahí la Llevas</title>
 <link rel="stylesheet" href="tokens.css">
 <link rel="stylesheet" href="componentes.css">
+<link rel="stylesheet" href="viaje.css">
 <style>
   body { padding-inline: 16px; padding-block: 8px 48px; }
   main { max-width: 720px; margin-inline: auto; display: grid; gap: var(--space-24); }
@@ -20,6 +21,8 @@
   .comp > h3 code { margin-left: var(--space-8); font: 400 12px/16px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--muted); }
   .comp > .que { margin: 0; color: var(--ink-2); font-size: 12.5px; line-height: 17px; }
   .muestra { display: grid; gap: var(--space-12); min-width: 0; align-content: start; }
+  .cat-esc { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-8); }
+  .cat-esc h4 { grid-column: 1 / -1; margin: 0; font: 600 13px/18px var(--font-sans); }
 </style>
 </head>
 <body>
@@ -32,6 +35,10 @@
 <script src="componentes.js"></script>
 <script src="arte.js"></script>
 <script src="celebraciones.js"></script>
+<script src="corredor.js"></script>
+<script src="escenas.js"></script>
+<script src="escenas_yucatan.js"></script>
+<script src="viaje.js"></script>
 <script type="module" src="catalogo.js"></script>
 </body>
 </html>
