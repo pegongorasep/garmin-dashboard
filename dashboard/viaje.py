@@ -73,16 +73,15 @@ def reparto(tramos: list, ruta_km: float) -> list:
     return filas
 
 
-def peloton(filas: list, maximo: int = 5, en_mapa: int = 3) -> tuple[list, int]:
-    """Quiénes corren por un grupo en una ruta. `filas`: quienes comparten, en orden alfabético: [{km, yo, ...}]. Corren quienes llevan 1 km
-    o más (y si nadie llega, todos pueden): tú primero y los lugares que quedan para quienes más km llevan (sin km, en orden alfabético).
-    -> (los `maximo` elegidos con `mapa` en los `en_mapa` primeros lugares, cuántos podían salir). La lista sale en el orden de `filas`,
-    nunca por km: no es una clasificación."""
-    con_km = [f for f in filas if f["km"] >= 1.0]
-    pueden = con_km or filas
-    turno = sorted(range(len(pueden)), key=lambda i: (not pueden[i]["yo"], -pueden[i]["km"] if con_km else 0, i))
+def peloton(filas: list, maximo: int = 3, en_mapa: int = 3) -> tuple[list, int]:
+    """Quiénes corren por un grupo. `filas`: quienes comparten, en orden alfabético: [{km, yo, ...}]. Tú siempre (aunque lleves 0 km),
+    luego quienes más km llevan (1 km o más) y, si faltan, quienes no llevan (menos de 1 km cuenta como nada), en orden alfabético, hasta
+    llenar `maximo`. -> (los elegidos con `mapa` en los `en_mapa` primeros lugares, cuántos hay en total). La lista sale en el orden de
+    `filas`, nunca por km: no es una clasificación."""
+    lleva = lambda f: f["km"] if f["km"] >= 1.0 else 0.0   # noqa: E731
+    turno = sorted(range(len(filas)), key=lambda i: (not filas[i]["yo"], -lleva(filas[i]), i))
     lugar = {i: n for n, i in enumerate(turno[:maximo])}
-    return [{**f, "mapa": lugar[i] < en_mapa} for i, f in enumerate(pueden) if i in lugar], len(pueden)
+    return [{**f, "mapa": lugar[i] < en_mapa} for i, f in enumerate(filas) if i in lugar], len(filas)
 
 
 def ritmo_semanal(actividades: list, hoy: date, dias: int = 28) -> float:

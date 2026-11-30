@@ -31,7 +31,7 @@ log = logging.getLogger(__name__)
 router = APIRouter()
 _SIN_CACHE = {"Cache-Control": "no-store"}
 COLORES = 12   # tantos como miembros caben en un grupo (`grupos.MAX_MIEMBROS`)
-EN_ESCENAS, EN_MAPA = 5, 3   # cuántos corredores salen como máximo en las escenas y en el mapa
+EN_ESCENAS, EN_MAPA = 3, 3   # cuántos corredores salen como máximo en las escenas y en el mapa (la regla de 3 de todo el viaje)
 EN_HOY = 3       # cuántas cabecitas salen en la tarjeta de Hoy
 DIAS_LLEGO = 3   # en Hoy, «¡Llegaron!» se quita solo pasados estos días desde la última llegada
 

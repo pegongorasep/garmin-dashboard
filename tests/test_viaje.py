@@ -125,16 +125,16 @@ def _filas(*km, yo=None):
     return [{"n": i, "km": k, "yo": i == yo} for i, k in enumerate(km)]
 
 
-def test_peloton_tu_siempre_con_1_km_y_despues_quienes_mas_llevan_en_el_orden_recibido():
-    salen, pueden = v.peloton(_filas(3, 9, 1, 0.9, 8, 7, 6, yo=2))
-    assert [f["n"] for f in salen] == [1, 2, 4, 5, 6] and pueden == 6
-    assert [f["n"] for f in salen if f["mapa"]] == [1, 2, 4]
-    salen, pueden = v.peloton(_filas(3, 9, 0.9, yo=2))   # tú sin 1 km: no sales
-    assert [f["n"] for f in salen] == [0, 1] and pueden == 2 and all(f["mapa"] for f in salen)
+def test_peloton_tu_siempre_y_despues_quienes_mas_llevan_en_el_orden_recibido():
+    salen, pueden = v.peloton(_filas(3, 9, 1, 0.9, 8, 7, 6, yo=3))   # tú sin 1 km: sales igual
+    assert [f["n"] for f in salen] == [1, 3, 4] and pueden == 7 and all(f["mapa"] for f in salen)
+    salen, _ = v.peloton(_filas(3, 9, 1, 0.9, 8, 7, 6, yo=2), 5, 3)
+    assert [f["n"] for f in salen] == [1, 2, 4, 5, 6] and [f["n"] for f in salen if f["mapa"]] == [1, 2, 4]
 
 
-def test_peloton_sin_nadie_con_1_km_tu_y_los_demas_por_orden():
-    salen, pueden = v.peloton(_filas(0, 0.5, 0, 0.9, 0, 0, yo=5))
-    assert [f["n"] for f in salen] == [0, 1, 2, 3, 5] and pueden == 6
-    assert [f["n"] for f in salen if f["mapa"]] == [0, 1, 5]
-    assert v.peloton([]) == ([], 0)
+def test_peloton_llena_con_quienes_no_llevan_km_por_orden():
+    salen, pueden = v.peloton(_filas(0, 5, 0.9, 0, yo=3))   # 0.9 cuenta como nada: gana el orden
+    assert [f["n"] for f in salen] == [0, 1, 3] and pueden == 4
+    salen, _ = v.peloton(_filas(0, 0.5, 0, 0.9, 0, 0, yo=5))
+    assert [f["n"] for f in salen] == [0, 1, 5]
+    assert v.peloton(_filas(0, yo=0))[0][0]["n"] == 0 and v.peloton([]) == ([], 0)

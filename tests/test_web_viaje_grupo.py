@@ -303,9 +303,9 @@ def test_peloton_en_la_salida_tu_y_los_demas_por_nombre_con_su_foto(web_ctx):
     m = Mundo(web_ctx, ("Ana", "Beto", "Carla", "Dani", "Eli", "Fer", "Gus"))
     _foto(m, "Ana", "Gus")
     p = _peloton(m, quien="Gus")   # sin viaje: tú y los primeros por nombre; la lista sale en orden alfabético
-    assert [q["color"] for q in p["corredores"]] == [1, 2, 3, 4, 7] and p["mas"] == 2 and p["mas_mapa"] == 4
-    assert [q["mapa"] for q in p["corredores"]] == [True, True, False, False, True]
-    assert [q["foto"] for q in p["corredores"]] == [f"/perfil/foto/{m.ids['Ana']}", None, None, None, f"/perfil/foto/{m.ids['Gus']}"]
+    assert [q["color"] for q in p["corredores"]] == [1, 2, 7] and p["mas"] == 4 and p["mas_mapa"] == 4
+    assert all(q["mapa"] for q in p["corredores"])
+    assert [q["foto"] for q in p["corredores"]] == [f"/perfil/foto/{m.ids['Ana']}", None, f"/perfil/foto/{m.ids['Gus']}"]
     assert all(set(q) == {"color", "foto", "mapa"} for q in p["corredores"])
 
 
@@ -317,13 +317,13 @@ def test_peloton_en_camino_quienes_mas_llevan_sin_orden_por_km(web_ctx):
         m.corre(n, 21, km)
     color = {x["nombre"].split()[0]: x["color"] for x in m.ver().json()["personas"]}
     de = lambda p, solo_mapa=False: [n for c in p["corredores"] for n in nombres if color[n] == c["color"] and (c["mapa"] or not solo_mapa)]  # noqa: E731
-    p = _peloton(m, quien="Beto")   # Beto lleva 1 km: sale siempre; Ana (0.5) no cuenta
-    assert de(p) == ["Beto", "Dani", "Eli", "Fer", "Gus"] and de(p, True) == ["Beto", "Dani", "Eli"]
-    assert p["mas"] == 1 and p["mas_mapa"] == 3
-    p = _peloton(m, quien="Ana")    # quien no llega a 1 km no se mete
-    assert de(p) == ["Carla", "Dani", "Eli", "Fer", "Gus"]
-    assert de(p, True) == ["Dani", "Eli", "Fer"]
-    assert _peloton(m, "izamal", "Beto")["mas"] == 2   # otra ruta, nadie ha corrido ahí: vuelven a poder salir los siete
+    p = _peloton(m, quien="Beto")   # tú y las dos que más llevan, en orden alfabético
+    assert de(p) == ["Beto", "Dani", "Eli"] and de(p, True) == de(p)
+    assert p["mas"] == 4 and p["mas_mapa"] == 4
+    p = _peloton(m, quien="Ana")    # con 0.5 km también sales tú
+    assert de(p) == ["Ana", "Dani", "Eli"]
+    p = _peloton(m, "izamal", "Gus")   # otra ruta, nadie ha corrido ahí: tú y los primeros por nombre
+    assert de(p) == ["Ana", "Beto", "Gus"] and p["mas"] == 4
 
 
 def test_peloton_nunca_trae_a_quien_salio_o_pauso(m):
