@@ -9,6 +9,7 @@ Vigentes:
 - `PLAN_CARGA.md`: carga más rápida y una sola pantalla de carga (V1 a V3).
 - `PLAN_CARGA2.md`: archivos con versión, `data.json` antes y menos consultas (W1 a W5).
 - `PLAN_MEJORAS.md`: mejoras tras la revisión de código y experiencia (R1 a R7; publicado el 2026-11-29).
+- `PLAN_REPETIR.md`: repetir semanas: cuenta, bloques por semana real y un solo lenguaje (R1 a R4; aprobado).
 - `PLAN_MENU.md`: menú ☰ corto y barra de Ajustes más clara (M1 a M3, construidas).
 - `DUDAS.md`: decisiones y hallazgos por versión.
 - `REQUISITOS_V5.md` y `PLAN_V5.md`: la web Ahí la Llevas (cuentas, repos-tubo, coach).
