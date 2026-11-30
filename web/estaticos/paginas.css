@@ -225,3 +225,25 @@ form:has(input[name="objetivo"][value="carrera"]:checked) .pn-carrera { display:
 .reloj-leyenda .de-corazon::before { border-top: 3px dashed var(--z2); }
 .reloj-leyenda .de-paso::before { border-top: 2px dotted var(--ink-2); }
 .reloj-leyenda small { flex-basis: 100%; }
+/* Aprende: barras y perfiles con un dibujo por caso (reparto 80/20, intervalos). Solo se ve el elegido y crece al entrar. */
+.caso-fig { margin: 0; display: grid; gap: var(--space-8); }
+.caso-fig svg { width: 100%; max-width: 420px; height: auto; }
+.caso-fig g[data-caso] { visibility: hidden; }
+.caso-fig g[data-caso].on { visibility: visible; }
+.caso-fig g[data-caso].on rect { transform-box: view-box; transform-origin: 0 108px; animation: caso-alto .5s ease; }
+.caso-fig.de-ancho g[data-caso].on rect { transform-origin: 8px 0; animation-name: caso-ancho; }
+@keyframes caso-alto { from { transform: scaleY(0); } }
+@keyframes caso-ancho { from { transform: scaleX(0); } }
+@media (prefers-reduced-motion: reduce) { .caso-fig g[data-caso].on rect, .caso-fig.de-ancho g[data-caso].on rect { animation: none; } }
+.caso-fig rect { stroke: var(--surface); stroke-width: 1; }
+.caso-fig .f-suave { fill: var(--z2); }
+.caso-fig .f-medio { fill: var(--z3); }
+.caso-fig .f-fuerte { fill: var(--z5); }
+.caso-fig .f-rapido { fill: var(--z4); }
+.caso-fig .caso-eje { stroke: var(--grid); stroke-width: 1; }
+.caso-fig text { fill: var(--ink); font-size: 12px; text-anchor: middle; }
+.caso-leyenda { display: flex; flex-wrap: wrap; gap: var(--space-4) var(--space-12); }
+.caso-leyenda span::before { content: ""; display: inline-block; width: var(--space-12); height: var(--space-12); margin-inline-end: var(--space-6); vertical-align: middle; border-radius: var(--radius-bar); background: var(--z2); }
+.caso-leyenda .de-medio::before { background: var(--z3); }
+.caso-leyenda .de-fuerte::before { background: var(--z5); }
+.caso-leyenda .de-rapido::before { background: var(--z4); }

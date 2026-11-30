@@ -1,0 +1,10 @@
+<svg viewBox="0 0 320 112" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+  <line x1="20" y1="22" x2="300" y2="22" stroke-width="2" stroke-dasharray="6 5" style="stroke:var(--z5)"/>
+  <path d="M20 88 C90 76 150 24 220 22 H300" fill="none" stroke-width="3" stroke-linecap="round" style="stroke:var(--z2)"/>
+  <path d="M20 92 H300 M20 92 V12" fill="none" stroke-width="1" style="stroke:var(--axis)"/>
+  <g font-family="inherit" font-size="11" text-anchor="middle" style="fill:var(--ink-2)">
+    <text x="262" y="14">tu tope</text>
+    <text x="212" y="60">oxígeno que usas</text>
+    <text x="160" y="108">cada vez más fuerte</text>
+  </g>
+</svg>

@@ -1,0 +1,33 @@
+titulo: "VO2 máx e intervalos"
+resumen: "Qué mide ese número famoso, qué hacen los intervalos y cuándo aparecen en tu plan."
+minutos: 3
+publicado: 2026-11-29
+dibujo: vo2max
+interactivo: intervalos
+puntos:
+  - "El VO2 máx es lo máximo de oxígeno que tu cuerpo logra usar."
+  - "Los intervalos lo suben, y correr suave también."
+  - "En tu plan los intervalos llegan tarde, y no a todos."
+secciones:
+  - titulo: "Qué es"
+    parrafos:
+      - "En un esfuerzo muy fuerte llega un punto en que tu cuerpo ya no puede usar más oxígeno. Ese tope es el VO2 máx. Depende mucho de cuánto oxígeno logran llevar tu corazón y tu sangre hasta los músculos."
+      - "El número del reloj es una estimación, no una prueba de laboratorio. Míralo como tendencia."
+  - titulo: "Qué son los intervalos"
+    parrafos:
+      - "Son tramos fuertes separados por ratos suaves. La pausa te deja repetir el esfuerzo varias veces y juntar más minutos fuertes que de un solo jalón."
+  - titulo: "Qué dicen los estudios"
+    parrafos:
+      - "Un análisis de 28 estudios en adultos de 18 a 45 años encontró que el entrenamiento continuo y los intervalos fuertes suben bastante el VO2 máx, los intervalos un poco más."
+      - "En otro, 40 hombres entrenaron tres días por semana durante ocho semanas. Los dos grupos de intervalos (uno hacía cuatro tramos de 4 minutos fuertes) mejoraron más que quienes hicieron un trabajo equivalente seguido, suave o moderado."
+  - titulo: "Antes de probarlos"
+    parrafos:
+      - "Primero va la base. Fuerte no significa a tope. Si algo duele, para. Si tienes un problema del corazón o dudas de salud, pregunta antes a tu médico."
+en_tu_plan: "Los intervalos salen con la meta «Velocidad y VO2max», en «Base» o «Corredor», con partes rápidas y al menos tres días. Son 5 o 6 tramos de 2 minutos en Z4, con 2 suaves, tras 10 minutos fáciles. Son el último paso: en un plan de 12 semanas, un «Corredor» que no cambia nada suele verlos desde la semana 10, y en «Base» normalmente no llegan. Con tres días intensos o más fuera de correr vas un paso atrás."
+mito:
+  dice: "sin intervalos el VO2 máx no sube."
+  es: "correr continuo también lo sube. Los intervalos son una herramienta más, y piden más cuidado."
+fuentes:
+  - "Bassett y Howley, 1997 (MSSE): qué limita el consumo máximo de oxígeno"
+  - "Milanović et al., 2015 (Sports Medicine): intervalos y entrenamiento continuo"
+  - "Helgerud et al., 2007 (MSSE): intervalos y VO2 máx"

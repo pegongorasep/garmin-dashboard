@@ -1,30 +1,31 @@
-titulo: "Por qué tanta zona 2"
-resumen: "Correr fácil construye la base aeróbica, y por eso la mayor parte de tu plan va despacio."
+titulo: "80/20: casi todo suave"
+resumen: "La mayor parte del tiempo suave y un poco fuerte. De dónde sale la idea y cómo se ve en tu plan."
 minutos: 3
+publicado: 2026-11-29
+actualizado: 2026-11-29
+dibujo: zona-2
+interactivo: reparto
+puntos:
+  - "La mayor parte de tu tiempo de carrera va suave."
+  - "Lo fuerte es poco y tiene su momento."
+  - "80/20 es una guía, no una ley."
 secciones:
-  - titulo: "Se siente demasiado fácil, y está bien"
+  - titulo: "De dónde sale"
     parrafos:
-      - "Si tu plan trae mucha zona 2, es normal sentir que «no estás haciendo nada». Esa sensación es parte del diseño: la zona 2 es el esfuerzo que puedes repetir muchas veces por semana sin quedar destruido, y la constancia es lo que de verdad te hace mejor corredor."
-      - "Cómo saber que vas bien: puedes hablar con frases completas, respiras por la nariz o casi, y al terminar sientes que podrías seguir otro rato. Es la «prueba de la plática»."
-  - titulo: "Qué pasa por dentro, a grandes rasgos"
+      - "El investigador Stephen Seiler revisó cómo entrenan deportistas de resistencia de nivel nacional e internacional, con 10 a 13 sesiones por semana. Cerca del 80 % de sus sesiones eran suaves y el resto, sobre todo trabajo fuerte, como intervalos. Ojo: cuenta sesiones, y son atletas de otro nivel."
+  - titulo: "Qué pasó al compararlo"
     parrafos:
-      - "Correr fácil durante semanas hace que tu cuerpo se vuelva más eficiente en usar oxígeno. Sin entrar en detalles de laboratorio, los cambios principales son:"
-    lista:
-      - "Tus músculos fabrican más mitocondrias, que son las «plantas de energía» de cada célula, y mejores."
-      - "Se forman más capilares, los vasitos que llevan oxígeno al músculo."
-      - "Aprendes a quemar más grasa a un mismo ritmo, lo que ahorra el azúcar para cuando la necesitas."
-      - "Tu corazón bombea más sangre por latido, así que al mismo ritmo late menos."
-      - "Tendones, huesos y articulaciones se adaptan, y eso toma más tiempo que el corazón. Es la razón de no apurarse."
-  - titulo: "La regla del 80/20"
+      - "En un estudio de cinco meses con 12 corredores de buen nivel, un grupo pasó cerca del 80 % de su tiempo suave y otro cerca del 67 %. La parte más fuerte era parecida; cambiaba cuánto iba a medias. Los dos mejoraron en una carrera de 10.4 km: el primero bajó unos 157 segundos y el segundo unos 122."
+      - "En otro, con 30 corredores aficionados durante 10 semanas, ambas formas de repartir mejoraron el tiempo en 10 km. Son grupos chicos: dan una pista, no una receta."
+  - titulo: "El terreno de en medio"
     parrafos:
-      - "Al estudiar a corredores de alto nivel, el investigador Stephen Seiler vio que pasan alrededor del 80 % de sus sesiones en esfuerzo fácil y solo cerca del 20 % en esfuerzo duro. Se llama entrenamiento polarizado, o 80/20."
-      - "Es una guía, no una ley. Para quien está empezando, el porcentaje fácil suele ser todavía mayor, y lo importante es la idea: la mayor parte, suave; un poco, duro; y casi nada en el medio gris de la Z3."
-  - titulo: "Por qué no conviene hacerlo «un poquito más fuerte»"
-    parrafos:
-      - "Correr siempre en Z3 se siente productivo, pero cansa lo suficiente para que llegues mal al siguiente entrenamiento y no es lo bastante duro para dar el estímulo de la calidad. Terminas fatigado sin haber mejorado tanto."
-      - "Los días fáciles protegen a los días duros. Si haces tu zona 2 de verdad fácil, llegas con piernas frescas a la sesión de calidad y a tu long run, y esas sí salen bien."
-  - titulo: "Qué hacer cuando el paso se siente lentísimo"
-    parrafos:
-      - "Al principio, para mantenerte en Z2 quizá tengas que caminar o trotar muy despacio. Es común y no significa que estés mal. Con las semanas, el mismo pulso te da un paso más rápido. Eso es la base aeróbica creciendo, y es la mejor señal de progreso que hay."
-      - "Si el pulso se dispara a los pocos minutos, mira si es calor, poco sueño o un sensor mal puesto, y baja el paso o alterna con caminata. Mejor terminar fácil que terminar fundido."
-fuentes: ["Seiler, distribución de intensidad en atletas de resistencia", "consenso general de entrenamiento aeróbico"]
+      - "Es fácil terminar todas las salidas a medias: ni suave ni fuerte. Se siente productivo, pero cansa más y puede quitarte fuerza para el día que sí toca apretar. Deja que lo suave sea suave."
+      - "La prueba más sencilla es hablar. Si puedes decir una frase completa, vas bien. Si no, baja el paso o camina un rato."
+en_tu_plan: "Tu plan es incluso más suave que 80/20. En «Empezando» todo es suave. En «Base» y «Corredor» hay como mucho una sesión con partes rápidas por semana. Esos minutos rápidos llegan, como máximo, a cerca del 10 % de la semana en Base y del 15 % en Corredor. Las aceleraciones cortas cuentan como suaves. En las semanas de descarga no hay partes rápidas."
+mito:
+  dice: "si entrenas suave, no te haces más rápido."
+  es: "en aquel estudio de cinco meses, el grupo que pasó más tiempo suave fue el que más mejoró."
+fuentes:
+  - "Seiler, 2010 (IJSPP): cómo reparten la intensidad los atletas de resistencia"
+  - "Esteve-Lanao et al., 2007 (JSCR): reparto de intensidad en corredores"
+  - "Muñoz et al., 2014 (IJSPP): corredores aficionados y 10 km"

@@ -12,7 +12,7 @@ temas:
     lecturas: [zona-2, semana, volumen, tendones, long-run]
   - id: rapido
     titulo: "Ir más rápido"
-    lecturas: [calidad]
+    lecturas: [vo2max, calidad]
   - id: cuidarte
     titulo: "Cuidarte"
     lecturas: [recuperacion, fuerza]

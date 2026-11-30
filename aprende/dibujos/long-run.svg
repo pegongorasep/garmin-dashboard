@@ -1,0 +1,11 @@
+<svg viewBox="0 0 320 108" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+  <rect x="40" y="52" width="54" height="30" rx="6" style="fill:var(--z2)"/>
+  <rect x="110" y="52" width="54" height="30" rx="6" style="fill:var(--z2)"/>
+  <rect x="180" y="16" width="100" height="66" rx="6" style="fill:var(--z2)"/>
+  <line x1="24" y1="84" x2="296" y2="84" stroke-width="1" style="stroke:var(--axis)"/>
+  <g font-family="inherit" font-size="11" text-anchor="middle" style="fill:var(--ink-2)">
+    <text x="67" y="100">fácil</text>
+    <text x="137" y="100">fácil</text>
+    <text x="230" y="100">larga y suave</text>
+  </g>
+</svg>

@@ -10,13 +10,16 @@ from alembic import command
 from alembic.config import Config
 
 from web import aprende, cuenta
+from web.plan_nuevo import CALIDAD_DESDE_DEFECTO
+from plan import motor_v6
+from plan.nivel import PISO_NIVEL
 from dashboard.metricas import zonas as mz
 from web.modelos import Ajustes, DatoGarmin, Lectura, Usuario, ahora
 from ayudas import crear_usuario, csrf_de, entrar, uid_de
 
 SLUGS = ["zonas", "zona-2", "long-run", "volumen", "semana", "calidad", "trote-caminata", "fuerza",
          "recuperacion", "dolor", "carrera", "tendones", "primera-vez", "ir-despacio",
-         "zonas-garmin", "zonas-calcular", "reloj-pulso"]
+         "zonas-garmin", "zonas-calcular", "reloj-pulso", "vo2max"]
 
 
 def sesion(ctx, correo="a@x.com"):
@@ -106,7 +109,7 @@ def test_el_indice_trae_temas_plegables_y_solo_el_primero_abierto(web_ctx):
     assert t.count("<details") == len(aprende.temas())
     assert t.count("<details class=\"aprende-tema\" open") == 1
     assert t.index("Empieza aquí") < t.index("Tus zonas")
-    assert "0 de 17 leídas" in t
+    assert "0 de 18 leídas" in t
 
 
 def post_leida(cl, slug, valor, ir="/aprende"):
@@ -122,10 +125,10 @@ def test_marcar_leida_es_idempotente_y_se_deshace(web_ctx):
         assert db.scalars(sa.select(Lectura).where(Lectura.usuario_id == uid)).all()[0].leida is True
         assert db.scalar(sa.select(sa.func.count()).select_from(Lectura)) == 1
     assert "Leída · Quitar marca" in cl.get("/aprende/zonas").text
-    assert "1 de 17 leídas" in cl.get("/aprende").text
+    assert "1 de 18 leídas" in cl.get("/aprende").text
     post_leida(cl, "zonas", "no"); post_leida(cl, "zonas", "no")
     assert "Ya lo leí" in cl.get("/aprende/zonas").text
-    assert "0 de 17 leídas" in cl.get("/aprende").text
+    assert "0 de 18 leídas" in cl.get("/aprende").text
 
 
 def test_marcar_leida_valida_slug_valor_y_csrf(web_ctx):
@@ -142,7 +145,7 @@ def test_la_lectura_es_de_cada_quien(web_ctx):
     b = sesion(web_ctx, "b@x.com")
     post_leida(a, "zonas", "si")
     assert "Ya lo leí" in b.get("/aprende/zonas").text
-    assert "0 de 17 leídas" in b.get("/aprende").text
+    assert "0 de 18 leídas" in b.get("/aprende").text
 
 
 def test_el_indice_abre_el_tema_de_la_ultima_lectura_con_pendientes(web_ctx):
@@ -225,7 +228,7 @@ def test_zonas_muestra_las_zonas_de_cada_quien(web_ctx, monkeypatch):
 
 
 @pytest.mark.parametrize("slug,marca", [("zonas", "inter-notas"), ("tendones", "inter-notas"), ("reloj-pulso", "inter-notas"),
-                                        ("zonas-calcular", "calc-panel")])
+                                        ("zonas-calcular", "calc-panel"), ("zona-2", "inter-notas"), ("vo2max", "inter-notas")])
 def test_los_interactivos_se_leen_sin_js_y_cargan_su_script(web_ctx, monkeypatch, slug, marca):
     monkeypatch.setattr(aprende.calculo, "calcular_base", _zonas_falsas({}))
     t = sesion(web_ctx).get(f"/aprende/{slug}").text
@@ -235,9 +238,11 @@ def test_los_interactivos_se_leen_sin_js_y_cargan_su_script(web_ctx, monkeypatch
         assert all(f"data-zona=\"Z{i}\"" in t for i in range(1, 6))
     elif slug == "tendones":
         assert t.count("data-c=") == 4
-    elif slug == "reloj-pulso":
+    elif slug in ("reloj-pulso", "zona-2", "vo2max"):
         casos = re.findall(r'<li data-caso="([a-z]+)">', t)
-        assert casos == ["arranque", "pasos", "calor", "correa"]
+        assert casos == {"reloj-pulso": ["arranque", "pasos", "calor", "correa"], "zona-2": ["suave", "medio", "plan"],
+                         "vo2max": ["plan", "cuatro", "seguido"]}[slug]
+        assert casos == re.findall(r'data-caso="([a-z]+)" aria-pressed', t)
         assert casos == re.findall(r'<g data-caso="([a-z]+)">', t)
 
 
@@ -379,3 +384,59 @@ def test_la_calculadora_valida_pide_sesion_y_sirve_con_garmin(web_ctx):
                           contenido=[{"sport": "DEFAULT", "maxHeartRateUsed": 190, **{f"zone{i}Floor": 90 + 15 * i for i in range(1, 6)}}]))
         db.commit()
     assert cl.get("/aprende/calcular/zonas", params={"metodo": "edad", "edad": 40}).json()["zonas"] == _motor("edad", edad=40)
+
+
+# --- «Cómo se arma tu plan» e «Ir más rápido» ---
+
+def test_plan_y_rapido_tienen_sus_lecturas_con_dibujo_propio(web_ctx):
+    por_id = {t["id"]: t["lecturas"] for t in aprende.temas()}
+    assert [a["slug"] for a in por_id["plan"]] == ["zona-2", "semana", "volumen", "tendones", "long-run"]
+    assert [a["slug"] for a in por_id["rapido"]] == ["vo2max", "calidad"]
+    assert [a["interactivo"] for a in por_id["plan"] + por_id["rapido"]] == ["reparto", None, None, "tendones", None, "intervalos", None]
+    tokens = set(re.findall(r"(--[a-z0-9-]+)\s*:", (aprende.ROOT / "site" / "tokens.css").read_text(encoding="utf-8")))
+    cl = sesion(web_ctx)
+    for a in por_id["plan"] + por_id["rapido"]:
+        assert a["publicado"]
+        svg = (aprende.CARPETA / "dibujos" / f"{a['slug']}.svg").read_text(encoding="utf-8")
+        usadas = set(re.findall(r"var\((--[a-z0-9-]+)\)", svg))
+        assert usadas and usadas <= tokens and not re.search(r"#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(", svg)
+        pagina = cl.get(f"/aprende/{a['slug']}")
+        assert pagina.status_code == 200 and "<svg" in pagina.text and "En tu plan" in pagina.text
+
+
+def test_las_cifras_del_plan_son_las_del_motor():
+    """Si cambian los umbrales del motor v6, estas lecturas hay que reescribirlas."""
+    u = motor_v6.UMBRALES
+    pct = lambda x: round(100 * x)
+    vol = aprende.articulo("volumen")
+    texto = " ".join(p for s in vol["secciones"] for p in s["parrafos"] + s["lista"])
+    piso, tope = PISO_NIVEL, u["tope_semana_min"]
+    assert f"un mínimo: {piso['empezando']}, {piso['base']} y {piso['corredor']} minutos" in texto
+    assert f"hasta un {pct(u['progresion_pct'])} % más" in texto
+    assert f"es {tope['empezando']} minutos en «Empezando», {tope['base']} en «Base» y {tope['corredor']} en «Corredor»" in texto
+    assert f"del {100 + pct(u['sesion_pct'])} % de la más larga" in texto
+    assert (u["ciclo"], u["ciclo_mayor"], u["mayor_edad"], u["intensos_dias"]) == (4, 3, 50, 3)
+    assert f"bajas un {pct(1 - u['descarga_pct'])} %" in texto and f"baja un {pct(1 - u['descarga_pct_mayor'])} %" in texto
+    larga = aprende.articulo("long-run")["en_tu_plan"]
+    r, t, c = u["larga_reparto"], u["tope_larga_min"], u["tope_larga_carrera"]
+    assert f"cerca del {pct(r[2])} % de la semana con dos días, {pct(r[3])} % con tres, {pct(r[4])} % con cuatro y {pct(r[5])} % con cinco" in larga
+    assert f"son {t['empezando']} minutos en «Empezando», {t['base']} en «Base» y {t['corredor']} en «Corredor»" in larga
+    assert f"{c[5]} para 5 km, {c[10]} para 10, {c[21]} para 21 y {c[42]} para 42" in larga
+    assert f"trote seguido más {u['tope_larga_base_sin_calidad']} minutos (o de {u['tope_larga_base_sin_calidad_min']}" in larga
+    nivel = u["calidad_tope_nivel"]
+    assert f"{pct(nivel['base'])} % de la semana en Base y del {pct(nivel['corredor'])} % en Corredor" in aprende.articulo("zona-2")["en_tu_plan"]
+    calidad = aprende.articulo("calidad")["en_tu_plan"]
+    assert f"la {CALIDAD_DESDE_DEFECTO['base']} en Base y la {CALIDAD_DESDE_DEFECTO['corredor']} en Corredor" in calidad
+
+
+@pytest.mark.parametrize("nivel,desde,semana", [("corredor", 2, 10), ("base", 4, None)])
+def test_cuando_salen_los_intervalos_en_un_plan_de_12_semanas(nivel, desde, semana):
+    """Lo que cuenta «VO2 máx e intervalos»: 5 o 6 × 2' en Z4; Corredor desde la semana 10, Base no llega."""
+    plan = motor_v6.generar_v6({"nivel": nivel, "dias": 3, "meta": "velocidad", "inicio": "2026-11-30", "inicio_minutos": 120,
+                                "calidad_desde": desde})
+    con = [(w["n"], s) for w in plan["weeks"] for s in w["sessions"] if s.get("calidad_tipo") == "intervalos"]
+    assert (con[0][0] if con else None) == semana
+    for _, s in con:
+        bloque = next(p for p in s["steps"] if p["kind"] == "repeat")
+        assert bloque["times"] in (5, 6) and [(p["minutes"], p["zone"]) for p in bloque["steps"]] == [(2, "Z4"), (2, "Z2")]
+        assert s["steps"][0]["minutes"] == motor_v6.CALENTAR_MIN

@@ -1,0 +1,35 @@
+{# Sin JS: las tres sesiones como lista. Con JS: el perfil de cada una y un botón por sesión (comparten celda: altura fija). 40 min = 300 de ancho. #}
+<section class="inter" id="inter-intervalos">
+  <h2 class="pag-h">{{ t("aprende.intervalos.titulo") }}</h2>
+  <div class="inter-botones solo-js" role="group" aria-label="{{ t('aprende.intervalos.grupo') }}">
+    {% for c in ("plan", "cuatro", "seguido") %}<button type="button" class="inter-op" data-caso="{{ c }}" aria-pressed="false">{{ t("aprende.intervalos." ~ c) }}</button>{% endfor %}
+  </div>
+  <figure class="caso-fig solo-js">
+    <svg viewBox="0 0 320 128" role="img" aria-label="{{ t('aprende.intervalos.dibujo') }}">
+      <path class="caso-eje" d="M8 108H312"/>
+      <g data-caso="plan">
+        <rect class="f-suave" x="10" y="72" width="75" height="36"/>
+        {% for i in range(6) %}<rect class="f-rapido" x="{{ 85 + i * 30 }}" y="24" width="15" height="84"/><rect class="f-suave" x="{{ 100 + i * 30 }}" y="72" width="15" height="36"/>{% endfor %}
+        <rect class="f-suave" x="265" y="72" width="45" height="36"/>
+        <text x="160" y="124">40 min</text>
+      </g>
+      <g data-caso="cuatro">
+        {% for i in range(4) %}<rect class="f-fuerte" x="{{ 10 + i * 52.5 }}" y="18" width="30" height="90"/><rect class="f-suave" x="{{ 40 + i * 52.5 }}" y="78" width="22.5" height="30"/>{% endfor %}
+        <text x="115" y="124">28 min</text>
+      </g>
+      <g data-caso="seguido">
+        <rect class="f-suave" x="10" y="72" width="300" height="36"/>
+        <text x="160" y="124">40 min</text>
+      </g>
+    </svg>
+    <figcaption class="caso-leyenda pag-s">
+      <span class="de-suave">{{ t("aprende.intervalos.l_suave") }}</span>
+      <span class="de-rapido">{{ t("aprende.intervalos.l_plan") }}</span>
+      <span class="de-fuerte">{{ t("aprende.intervalos.l_estudio") }}</span>
+    </figcaption>
+  </figure>
+  <ul class="inter-notas">
+    {% for c in ("plan", "cuatro", "seguido") %}<li data-caso="{{ c }}"><strong>{{ t("aprende.intervalos." ~ c) }}.</strong> {{ t("aprende.intervalos." ~ c ~ "_n") }}</li>{% endfor %}
+  </ul>
+  <p class="pag-s">{{ t("aprende.intervalos.nota") }}</p>
+</section>
