@@ -524,6 +524,7 @@ console.log(JSON.stringify({ vacio, todos: slots().length }));
 
 
 # ── fondos propios (escenas_yucatan.js) ──
+PROPIAS = ["salida-merida", "llegada-merida", "salida-progreso", "llegada-progreso", "salida-izamal", "llegada-chichen_itza"]
 
 def _yucatan(js):
     return _reproductor((SITE / "escenas_yucatan.js").read_text(encoding="utf-8") + """
@@ -538,22 +539,47 @@ def test_merida_y_chichen_tienen_su_fondo_con_colores_de_variables_que_existen()
     r = _yucatan("""
 const colores = (e) => todos(e.svg).flatMap((x) => (x.attrs ? [x.attrs.fill, x.attrs.stroke, x.attrs["stop-color"]] : [])).filter(Boolean);
 const m = mira({}), c = mira({ tipo: "llegada", id: "llegada-chichen_itza" });
+const todas = ESCENAS.propias().map((id) => mira({ id, tipo: id.split("-")[0] }));
 const palomas = de(m, "v-esc-paloma").map((x) => /translate\\(([-\\d.]+) ([-\\d.]+)/.exec(x.attrs.transform).slice(1).map(Number));
 const quieta = (() => { const antes = JSON.stringify(todos(c.svg).map((x) => x.attrs)); c.pinta(c.dura); return antes === JSON.stringify(todos(c.svg).map((x) => x.attrs)); })();
-console.log(JSON.stringify({ propias: ESCENAS.propias(), colores: [...colores(m), ...colores(c)], palomas, banderas: de(m, "v-esc-bandera").length,
+console.log(JSON.stringify({ propias: ESCENAS.propias(), colores: todas.flatMap(colores), palomas, banderas: de(m, "v-esc-bandera").length,
   luces: de(c, "v-esc-luz").map((x) => Number(x.attrs.opacity)), serpiente: Number(de(c, "v-esc-serpiente")[0].attrs.opacity),
   estrellas: de(c, "v-esc-estrella").map((x) => Number(x.attrs.cy)), quieta, generica: de(mira({ id: "salida-la_haya" }), "v-esc-paloma").length }));
 """)
-    assert r["propias"] == ["salida-merida", "llegada-chichen_itza"] and r["generica"] == 0 and r["quieta"]
+    assert r["propias"] == PROPIAS and r["generica"] == 0 and r["quieta"]
     definidas = set(re.findall(r"--([\w-]+):", (SITE / "tokens.css").read_text(encoding="utf-8")))
     for c in r["colores"]:
-        m = re.fullmatch(r"var\(--([\w-]+)\)|none|url\(#v-esc-cielo-\w+\)", c)
+        m = re.fullmatch(r"var\(--([\w-]+)\)|none|url\(#v-esc-cielo-[\w-]+\)", c)
         assert m and (not m.group(1) or m.group(1) in definidas), c
     usadas = {c[len("var(--"):-1] for c in r["colores"] if c.startswith("var(--viaje-esc-")}
     assert usadas == {d for d in definidas if d.startswith("viaje-esc-")}   # ningún color de escena sobra ni falta
     # cuadro final: las palomas ya volaron fuera, la luz bajó, la serpiente está y las estrellas quedan bajo el texto
     assert len(r["palomas"]) == 7 and all(x < -10 or x > 410 or y < -10 for x, y in r["palomas"]) and r["banderas"] == 28
     assert r["luces"] == [1] * 7 and r["serpiente"] == 1 and min(r["estrellas"]) >= 100
+
+
+@con_node
+def test_cada_escena_propia_pinta_se_mueve_y_su_cuadro_final_queda_quieto():
+    r = _yucatan("""
+const atributos = (e) => JSON.stringify(todos(e.svg).map((x) => x.attrs));
+const sale = ESCENAS.propias().map((id) => { const tipo = id.split("-")[0], e = ESCENAS.armar(o({ id, tipo }));
+  e.pinta(900); const a = atributos(e); e.pinta(4800); const b = atributos(e); e.pinta(e.dura); const fin = atributos(e); e.pinta(e.dura);
+  const nums = todos(e.svg).flatMap((x) => Object.values(x.attrs || {})).map(String).filter((v) => /NaN|undefined|Infinity/.test(v));
+  const ids = todos(e.svg).filter((x) => x.attrs && x.attrs.id && String(x.attrs.id).startsWith("v-esc-cielo")).map((x) => x.attrs.id);
+  return { id, mueve: a !== b, quieta: fin === atributos(e), nums, ids }; });
+const noche = mira({ id: "llegada-merida", tipo: "llegada" }), puerto = mira({ id: "salida-progreso" }), luz = mira({ id: "llegada-progreso", tipo: "llegada" }), amarilla = mira({ id: "salida-izamal" });
+const en = (x) => /translate\\(([-\\d.]+) ([-\\d.]+)/.exec(x.attrs.transform).slice(1).map(Number);
+console.log(JSON.stringify({ sale, fuegos: de(noche, "v-esc-fuego").map((x) => Number(x.attrs.opacity)), faroles: de(noche, "v-esc-farol").map((x) => Number(x.attrs.opacity)),
+  pelicanos: de(puerto, "v-esc-pelicano").map(en), haz: Number(de(luz, "v-esc-haz")[0].attrs.opacity), calesa: en(de(amarilla, "v-esc-calesa")[0]) }));
+""")
+    assert [x["id"] for x in r["sale"]] == PROPIAS
+    for x in r["sale"]:
+        assert x["mueve"] and x["quieta"] and not x["nums"] and len(x["ids"]) == 1, x
+    assert len({x["ids"][0] for x in r["sale"]}) == len(PROPIAS)   # ningún degradado repite id
+    # cuadro final: fuegos abiertos, faroles y haz encendidos, pelícanos en el cielo bajo el texto y la calesa dentro del cuadro
+    assert r["fuegos"] == [1] * 4 and r["faroles"] == [1] * 4 and r["haz"] == 1
+    assert len(r["pelicanos"]) == 4 and all(0 < x < 270 and 110 <= y < 190 for x, y in r["pelicanos"])
+    assert 66 <= r["calesa"][0] <= 346
 
 
 @con_node

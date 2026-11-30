@@ -148,6 +148,16 @@
   --viaje-esc-calle: #7d7078;
   --viaje-esc-selva: #233d2e;
   --viaje-esc-selva2: #2f5238;
+  --viaje-esc-noche1: #141a42;
+  --viaje-esc-noche2: #2b2d66;
+  --viaje-esc-noche3: #5a4583;
+  --viaje-esc-manana1: #7cc1e8;
+  --viaje-esc-manana2: #bfe3f2;
+  --viaje-esc-manana3: #fdecc8;
+  --viaje-esc-mar1: #4fb3bf;
+  --viaje-esc-mar2: #35959f;
+  --viaje-esc-mar3: #2d3a6e;
+  --viaje-esc-arena: #ecd09a;
   --shadow-card: 0 0 0 1px rgba(180, 200, 230, 0.10);
 }
 @media (prefers-color-scheme: light) {
