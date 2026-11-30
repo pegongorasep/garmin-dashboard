@@ -157,3 +157,15 @@ def test_dibujos_de_github_en_pantallas_2_3_4(ctx, gh):
         src = Path(f"web/plantillas/_dibujo_paso{n}.html").read_text()
         assert not re.search(r"#[0-9a-fA-F]{3,8}\b", src) and "rgb(" not in src, n
         assert 'aria-label="' in src and "var(--" in src
+
+
+@pytest.mark.parametrize("historial", ["corriendo", "error"])
+def test_la_guia_sigue_solo_la_prueba_de_un_dia(ctx, gh, historial):
+    cl, uid = conectada(ctx, gh)
+    gh.secs = ["PERSONAL_API_KEY"]
+    with ctx.sesiones() as db:
+        db.add(Sincronizacion(usuario_id=uid, tipo="comprobacion", estado="ok"))
+        db.add(Sincronizacion(usuario_id=uid, tipo="historial", estado=historial, error="otra" if historial == "error" else None))
+        db.commit()
+    j = cl.get("/api/conexion/estado").json()   # el historial va después, en Hoy: la guía ve la prueba y manda a Hoy
+    assert j["sinc"]["tipo"] == "comprobacion" and j["sinc"]["estado"] == "ok" and j["viva"] is False

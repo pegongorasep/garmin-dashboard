@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 from . import onboarding, sincronizar, tubo
 from .deps import actual, formulario, get_db, render, settings as get_settings
 from .github_app import GitHubApp, GitHubError, InstalacionPerdida
-from .modelos import Cambio, Usuario, ahora
+from .modelos import Cambio, Sincronizacion, Usuario, ahora
 
 log = logging.getLogger("web.conexion")
 COOKIE = "gh_estado"
@@ -189,12 +189,22 @@ def vuelta(request: Request, state: str = "", code: str = "", installation_id: s
     resp.delete_cookie(COOKIE, path="/conectar/github")
     return resp
 
+def _ultima_comprobacion(db: Session, usuario_id: int) -> Sincronizacion | None:
+    return db.scalar(select(Sincronizacion).where(Sincronizacion.usuario_id == usuario_id, Sincronizacion.tipo == "comprobacion")
+                     .order_by(Sincronizacion.id.desc()).limit(1))
+
+
 @router.get("/api/conexion/estado")
 def api_estado(request: Request, usuario=Depends(actual), db=Depends(get_db), settings=Depends(get_settings)):
     if usuario is None:
         return JSONResponse({"error": "Entra primero."}, status_code=401)
     viva = sincronizar.actual(db, usuario.id)
     sinc = viva or sincronizar.ultima_terminada(db, usuario.id)
+    prueba = _ultima_comprobacion(db, usuario.id)
+    if prueba is not None and (sinc is None or sinc.tipo != "comprobacion"):
+        # la guía sigue solo la prueba de un día: el historial se baja después y se ve en Hoy
+        sinc = prueba
+        viva = prueba if prueba.estado in sincronizar.VIVAS else None
     out = {"conectado": _gh_listo(usuario), "secreto": None, "nombre": None, "sinc": sinc_json(sinc),
            "viva": viva is not None, "error": None}
     if out["conectado"]:
