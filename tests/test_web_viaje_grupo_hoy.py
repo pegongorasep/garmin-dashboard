@@ -145,6 +145,17 @@ def test_regreso_a_donde_se_regresa_y_lugares_al_reves(m):
     assert t["falta"] == {"lugar": "Dzibilchaltún", "km": 13.0}
 
 
+def test_la_segunda_llegada_tambien_sale_aunque_el_sello_sea_viejo(m):
+    llegar(m)
+    assert hoy(m, dia=23)[0]["estado"] == "llego"
+    m.dia(24)
+    assert m.elegir("progreso", sentido="regreso").status_code == 200
+    m.corre("Ana", 27, 36.0)   # el sello es del 23 (más de 3 días); esta llegada, del 27
+    [t] = hoy(m, dia=28)
+    assert (t["estado"], t["sentido"], t["ruta"]) == ("llego", "regreso", "Mérida")
+    assert hoy(m, dia=30) == [t]
+
+
 def test_abandonado_no_sale(m):
     m.elegir("progreso")
     m.corre("Ana", 21, 5.0)

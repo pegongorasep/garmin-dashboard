@@ -33,7 +33,7 @@ _SIN_CACHE = {"Cache-Control": "no-store"}
 COLORES = 12   # tantos como miembros caben en un grupo (`grupos.MAX_MIEMBROS`)
 EN_ESCENAS, EN_MAPA = 5, 3   # cuántos corredores salen como máximo en las escenas y en el mapa
 EN_HOY = 3       # cuántas cabecitas salen en la tarjeta de Hoy
-DIAS_LLEGO = 3   # en Hoy, «¡Llegaron!» se quita solo pasados estos días desde la fecha del sello del grupo
+DIAS_LLEGO = 3   # en Hoy, «¡Llegaron!» se quita solo pasados estos días desde la última llegada
 
 
 def hoy_de(request: Request, db: Session, usuario) -> date:
@@ -147,6 +147,7 @@ def _revisar(db: Session, viaje: Viaje, d: _Datos, hoy: date | None) -> dict | N
             km_de[t.usuario_id] = km_de.get(t.usuario_id, 0.0) + (t.km_fijo or 0.0)
     bloq.ruta = bloq.sentido = None
     fecha = cr["fecha"] or hoy or bloq.desde
+    bloq.llegada = fecha   # la de esta vuelta (el sello guarda la primera)
     clave = f"g{bloq.grupo_id}"
     uids = [u for u, km in km_de.items() if km >= 1.0]
     ya = set(db.scalars(select(Sello.usuario_id).where(Sello.ruta == ruta, Sello.clave == clave, Sello.usuario_id.in_(uids)))) if uids else set()
@@ -420,7 +421,7 @@ def _tarjeta_hoy(db: Session, grupo_id: int, yo: int, hoy: date, idioma: str) ->
         if viaje.abandonado or not d.tramos:
             return None
         ruta_id, sentido = d.tramos[-1].ruta, sentido_de(d.tramos[-1])
-        fecha = db.scalar(select(func.max(Sello.fecha)).where(Sello.clave == f"g{grupo_id}", Sello.ruta == ruta_id))
+        fecha = viaje.llegada or db.scalar(select(func.max(Sello.fecha)).where(Sello.clave == f"g{grupo_id}", Sello.ruta == ruta_id))
         if fecha is None or fecha < hoy - timedelta(days=DIAS_LLEGO):
             return None
     else:
@@ -441,7 +442,7 @@ def para_hoy(db: Session, usuario, hoy: date, idioma: str = "es") -> list[dict]:
     viaje en curso o recién llegado, ordenadas por nombre de grupo. Abrirla revisa la llegada (`_revisar`, idempotente): los sellos salen al
     abrir Hoy. En el regreso, `ruta` es el lugar al que se regresa y `lugares` van en ese orden.
     Lista blanca exacta y sin fechas: en_camino {estado, grupo_id, grupo, ruta_id, ruta, sentido, km, total, lugares, corredores, pct,
-    falta: {lugar, km}} | llego (lo mismo sin pct ni falta, con km = total; hasta `DIAS_LLEGO` días tras la fecha del sello del grupo).
+    falta: {lugar, km}} | llego (lo mismo sin pct ni falta, con km = total; hasta `DIAS_LLEGO` días tras la última llegada, `viajes.llegada`; sin ella, la fecha del sello del grupo).
     Un grupo que truena se omite y se registra: Hoy nunca se cae por el viaje."""
     yo = usuario.id
     try:

@@ -12,7 +12,7 @@ Estado: aprobado por Pedro el 2026-11-30.
   si no hay, salen menos). Sin «+N». Foto o color con aro del color de su tramo, como en el mapa del grupo. Corren juntas (pelotón).
 - Tocarla abre `#juntos/<id>/viaje`.
 - No sale: sin viaje, sin ruta (abandonado), grupo en pausa para ti, en el sitio del coach. «¡Llegaron!» se quita solo 3 días después
-  de la fecha del sello del grupo (aunque la persona administradora no haya elegido otra ruta).
+  de la fecha de la última llegada del grupo (`viajes.llegada`, migración 0035; aunque la persona administradora no haya elegido otra ruta).
 - **Arreglo de paso:** armar la tarjeta revisa la llegada del grupo (`_revisar`, idempotente), así los sellos salen al abrir Hoy y no
   hasta que alguien abre el mapa del grupo.
 
