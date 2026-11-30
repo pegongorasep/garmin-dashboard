@@ -51,7 +51,8 @@ function tarjetaViajeGrupo(g) {
 
 /** Los monitos grandes del grupo (`g.monitos`: quiénes y en qué orden lo decide Python). Tocar uno lo pone a bailar. El corredor se pide
  *  aparte (corredor.js); mientras llega, cada lugar ya tiene su tamaño, así que nada brinca. */
-const MONITO_CAJA = "-28 -76 56 82";
+// caja angosta: brazos y brinco salen por fuera (overflow visible) para que la cara se vea más grande
+const MONITO_CAJA = "-22 -76 44 82";
 function tarjetaMonitosGrupo(g) {
   const lista = g.monitos || [];
   if (!lista.length) return null;
@@ -62,15 +63,15 @@ function tarjetaMonitosGrupo(g) {
     svg.setAttribute("aria-hidden", "true");
     const nombre = q.yo ? T("sitio.gr.monito_tu") : q.nombre;
     const boton = h("button", { type: "button", class: "gm-uno", "aria-label": T("sitio.gr.monito_baila", { nombre }) }, svg, h("span", { class: "gm-n" }, nombre));
-    return { q, svg, boton, mono: null, baila: 0 };
+    return { q, svg, boton, mono: null, baila: 0, llega: false };
   });
   const bailar = (l) => {
-    if (!l.mono || l.baila) return;
+    if (!l.mono || l.baila || l.llega) return;
     const ini = performance.now(), dura = quieto ? 900 : 1800;
     l.boton.classList.toggle("gm-baila", !quieto);
     const paso = (t) => {
       const ms = t - ini;
-      if (ms >= dura) { l.mono.pose("corre", 0.6); l.boton.classList.remove("gm-baila"); l.baila = 0; return; }
+      if (ms >= dura) { l.mono.pose("quieto"); l.boton.classList.remove("gm-baila"); l.baila = 0; return; }
       // brazos arriba y abajo al ritmo: alterna «gana» y «festeja»; sin movimiento, solo «gana» quieto
       if (quieto) l.mono.pose("gana", 0); else l.mono.pose(Math.floor(ms / 225) % 2 ? "festeja" : "gana", ms / 90);
       l.baila = requestAnimationFrame(paso);
@@ -78,15 +79,39 @@ function tarjetaMonitosGrupo(g) {
     l.baila = requestAnimationFrame(paso);
   };
   lugares.forEach((l) => l.boton.addEventListener("click", () => bailar(l)));
+  // llegan corriendo desde la izquierda, uno tras otro, y se quedan parados
+  const llegar = () => {
+    const ini = performance.now(), sale = (l) => -(l.boton.offsetLeft + l.boton.offsetWidth + 8);
+    lugares.forEach((l) => { l.llega = true; l.desde = sale(l); });
+    const paso = (t) => {
+      let falta = false;
+      lugares.forEach((l, i) => {
+        if (!l.llega) return;
+        const k = Math.min(1, Math.max(0, (t - ini - i * 130) / 750)), x = l.desde * Math.pow(1 - k, 2);
+        l.svg.style.transform = k < 1 ? `translateX(${x.toFixed(1)}px)` : "";
+        if (k < 1) { l.mono.pose("corre", (t - ini) / 70); falta = true; } else { l.mono.pose("quieto"); l.llega = false; }
+      });
+      if (falta) requestAnimationFrame(paso);
+    };
+    requestAnimationFrame(paso);
+  };
   const liga = document.getElementById("dif-corredor-js");
   Promise.resolve(typeof CORREDOR === "undefined" && liga ? pedirGuion(liga) : null).then(() => {
     if (typeof CORREDOR === "undefined") return;
     lugares.forEach((l) => {
       l.mono = CORREDOR.monito(l.svg, { foto: l.q.foto, color: "var(--" + "viaje-g" + l.q.color + ")" });
-      l.mono.pose("corre", 0.6);
+      l.mono.pose("quieto");
+      if (!quieto) l.svg.style.transform = "translateX(-200vw)";   // fuera de la tarjeta hasta que se vea
     });
+    if (quieto) return;
+    if (!window.IntersectionObserver) return llegar();
+    const ojo = new IntersectionObserver((vistas) => {
+      if (vistas.some((v) => v.isIntersecting)) { ojo.disconnect(); llegar(); }
+    }, { threshold: 0.5 });
+    ojo.observe(fila);
   }).catch(() => {});
-  return DS.tarjeta({ titulo: T("sitio.gr.monitos"), clase: "ancha" }, h("div", { class: "gm-fila" }, lugares.map((l) => l.boton)));
+  const fila = h("div", { class: "gm-fila" }, lugares.map((l) => l.boton));
+  return DS.tarjeta({ titulo: T("sitio.gr.monitos"), clase: "ancha" }, fila);
 }
 
 function pintarGrupo(g) {

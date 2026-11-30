@@ -1176,7 +1176,7 @@ def test_monitos_del_grupo_pinta_los_que_manda_python_y_bailan_al_tocar():
     trozo = fuente[fuente.index("const MONITO_CAJA"):fuente.index("function pintarGrupo(g)")]
     js = """
 const poses = [], cuadros = [];
-const nodo = (tag) => ({ tag, attrs: {}, hijos: [], oye: {}, classList: { toggle() {}, remove() {} }, setAttribute(k, v) { this.attrs[k] = v; },
+const nodo = (tag) => ({ tag, attrs: {}, hijos: [], oye: {}, style: {}, offsetLeft: 40, offsetWidth: 60, classList: { toggle() {}, remove() {} }, setAttribute(k, v) { this.attrs[k] = v; },
   addEventListener(e, f) { this.oye[e] = f; } });
 globalThis.window = globalThis;
 globalThis.document = { createElementNS: (_, t) => nodo(t), getElementById: () => ({}) };
@@ -1191,10 +1191,17 @@ const pedirGuion = () => Promise.resolve();
 const t = tarjetaMonitosGrupo({ monitos: [{ nombre: "Ana", foto: "/perfil/foto/1", color: 2, yo: false }, { nombre: "Beto", foto: null, color: 1, yo: true }] });
 const botones = t.hijos[0].hijos;
 setTimeout(() => {
+  const lejos = botones.map((b) => b.hijos[0].style.transform);
+  let ms = 0;
+  cuadros.shift()(ms += 100);
+  const corriendo = botones.map((b) => b.hijos[0].style.transform);
+  botones[0].oye.click();   // mientras llegan, tocar no hace nada
+  while (cuadros.length) cuadros.shift()(ms += 100);
+  const llegaron = [...poses], quietos = botones.map((b) => b.hijos[0].style.transform);
   botones[0].oye.click();
-  for (let ms = 100; cuadros.length; ms += 100) cuadros.shift()(ms);
+  while (cuadros.length) cuadros.shift()(ms += 100);
   console.log(JSON.stringify({ titulo: t.titulo, nombres: botones.map((b) => b.hijos[1].hijos[0]), aria: botones[0].attrs["aria-label"],
-    caras: botones.map((b) => b.hijos[0].quien), poses, vacio: tarjetaMonitosGrupo({}) }));
+    caras: botones.map((b) => b.hijos[0].quien), lejos, corriendo, llegaron, quietos, baile: poses.slice(llegaron.length), vacio: tarjetaMonitosGrupo({}) }));
 }, 0);
 """
     r = subprocess.run(["node", "-"], input=js, capture_output=True, text=True)
@@ -1202,5 +1209,7 @@ setTimeout(() => {
     r = json.loads(r.stdout)
     assert r["titulo"] == "sitio.gr.monitos" and r["nombres"] == ["Ana", "sitio.gr.monito_tu"] and r["aria"] == "sitio.gr.monito_baila Ana"
     assert r["caras"] == [{"foto": "/perfil/foto/1", "color": "var(--viaje-g2)"}, {"foto": None, "color": "var(--viaje-g1)"}]
-    assert r["poses"][:2] == ["corre", "corre"] and {"gana", "festeja"} <= set(r["poses"]) and r["poses"][-1] == "corre"
+    assert r["lejos"] == ["translateX(-200vw)"] * 2 and all(x.startswith("translateX(-") for x in r["corriendo"]) and r["quietos"] == ["", ""]
+    assert "corre" in r["llegaron"] and r["llegaron"][-1] == "quieto" and r["llegaron"].count("quieto") == 4   # parados al cargar y al llegar
+    assert {"gana", "festeja"} <= set(r["baile"]) and "corre" not in r["baile"] and r["baile"][-1] == "quieto"
     assert r["vacio"] is None
