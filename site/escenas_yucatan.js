@@ -1,5 +1,5 @@
-// Los fondos propios de las escenas de Yucatán (ver `registrar` en escenas.js): Mérida, Progreso, la salida de Izamal y la llegada a Chichén
-// Itzá (salida = de mañana; llegada = de tarde o de noche), acomodados a las zonas que el reproductor necesita libres. Aquí no van corredores,
+// Los fondos propios de las escenas de Yucatán (ver `registrar` en escenas.js): Mérida, Progreso, Izamal, Chichén Itzá y Campeche
+// (salida = de mañana; llegada = de tarde o de noche), acomodados a las zonas que el reproductor necesita libres. Aquí no van corredores,
 // letrero, cuenta, sello ni confeti. Todo sale de pinta(ms): sin relojes propios. Colores solo con las variables `--viaje-esc-*` de
 // tokens.css. Se pide con Tu viaje, después de escenas.js; si no llega, salen las escenas genéricas.
 (() => {
@@ -16,6 +16,49 @@
 
   const caja = (x, y, w, h, color, p, extra = {}) => el("rect", { x, y, width: w, height: h, fill: col(color), ...extra }, p);
   const arco = (x, base, w, h, color, p) => el("path", { d: `M${x} ${base}V${base - h + w / 2}A${w / 2} ${w / 2} 0 0 1 ${x + w} ${base - h + w / 2}V${base}Z`, fill: col(color) }, p);
+
+  /** Cordones de papel picado ([alto en las orillas, alto en medio]) que se mecen; devuelve su pinta(ms). */
+  function picado(svg, cordones) {
+    const banderas = [];
+    cordones.forEach(([borde, medio], j) => {
+      el("path", { d: `M-10 ${borde}Q200 ${medio} 410 ${borde}`, fill: "none", stroke: col("oscuro"), "stroke-width": 1.3 }, svg);
+      for (let i = 0; i < 14; i++) {
+        const t = (i + 0.5 + j * 0.2) / 14.5, x = -10 + 420 * t, y = borde + 2 * t * (1 - t) * (medio - borde);
+        const g = el("g", { class: "v-esc-bandera" }, svg);
+        el("path", { d: "M-9 0H9V15L6 12L3 16L0 12L-3 16L-6 12L-9 15Z", fill: col(["rojo", "amarillo", "turquesa", "rosa2", "morado"][(i + j * 2) % 5]) }, g);
+        el("path", { d: "M0 3L3 6L0 9L-3 6Z", fill: col("blanco"), opacity: 0.75 }, g);
+        banderas.push({ g, x, y, i: i + j * 5 });
+      }
+    });
+    return (ms) => banderas.forEach((b) => pon(b.g, { transform: `translate(${b.x} ${b.y}) rotate(${Math.sin(ms / 330 + b.i * 0.8) * 9}) skewX(${Math.sin(ms / 260 + b.i) * 7})` }));
+  }
+
+  /** La iglesia del convento de Izamal, con su espadaña (de y = 102 a 240). */
+  function iglesia(p) {
+    caja(128, 152, 124, 88, "amarillo", p);
+    el("path", { d: "M142 153V134H160V122H174Q190 106 206 122H220V134H238V153Z", fill: col("amarillo"), stroke: col("crema"), "stroke-width": 3, "stroke-linejoin": "round" }, p);
+    [[146, 150], [165, 142], [183, 138], [201, 142], [220, 150]].forEach(([x, y]) => arco(x, y, 14, 19, "oscuro", p));
+    el("path", { d: "M190 114V102M185 106H195", stroke: col("oscuro"), "stroke-width": 2.4, "stroke-linecap": "round" }, p);
+    caja(124, 153, 132, 5, "crema", p);
+    el("circle", { cx: 190, cy: 179, r: 11, fill: col("madera"), stroke: col("crema"), "stroke-width": 3 }, p);
+    arco(168, 232, 44, 36, "crema", p); arco(173, 232, 34, 30, "madera", p);
+  }
+
+  /** La pirámide de Chichén Itzá, con su templo y la escalinata (de y = 100 a 330, centrada en x = 200). */
+  function piramide(svg) {
+    const g = el("g", {}, svg);
+    for (let i = 0; i < 9; i++) {
+      const abajo = 330 - i * 20, medio = 150 - i * 12.5, arriba = medio - 7;
+      el("path", { d: `M${200 - medio} ${abajo}L${200 - arriba} ${abajo - 20}H${200 + arriba}L${200 + medio} ${abajo}Z`, fill: col(i % 2 ? "caliza" : "piedra5") }, g);
+      el("path", { d: `M200 ${abajo}V${abajo - 20}H${200 + arriba}L${200 + medio} ${abajo}Z`, fill: col("sombra"), opacity: 0.22 }, g);
+    }
+    el("path", { d: "M162 150V112H238V150Z", fill: col("caliza") }, g);
+    el("path", { d: "M154 112H246L238 100H162Z", fill: col("ocre") }, g);
+    el("path", { d: "M188 150V124H212V150Z", fill: col("oscuro2") }, g);
+    el("path", { d: "M184 150H216L238 330H162Z", fill: col("caliza2") }, g);
+    for (let y = 158; y < 330; y += 9) { const m = 16 + ((y - 150) / 180) * 22; el("path", { d: `M${200 - m} ${y}H${200 + m}`, stroke: col("ocre"), "stroke-width": 1.6 }, g); }
+    return g;
+  }
 
   /** Salida: amanece en la Plaza Grande de Mérida (catedral, casonas, flamboyán, papel picado y palomas que vuelan al arrancar). */
   function merida(svg) {
@@ -58,17 +101,7 @@
     caja(0, 346, 400, 44, "calle", svg);
     for (let x = 8; x < 400; x += 40) caja(x, 376, 22, 4, "crema", svg, { rx: 2 });
     // papel picado: dos cordones, a la altura de las torres
-    const banderas = [];
-    [[118, 150, 0], [92, 114, 1]].forEach(([borde, medio, j]) => {
-      el("path", { d: `M-10 ${borde}Q200 ${medio} 410 ${borde}`, fill: "none", stroke: col("oscuro"), "stroke-width": 1.3 }, svg);
-      for (let i = 0; i < 14; i++) {
-        const t = (i + 0.5 + j * 0.2) / 14.5, x = -10 + 420 * t, y = borde + 2 * t * (1 - t) * (medio - borde);
-        const g = el("g", { class: "v-esc-bandera" }, svg);
-        el("path", { d: "M-9 0H9V15L6 12L3 16L0 12L-3 16L-6 12L-9 15Z", fill: col(["rojo", "amarillo", "turquesa", "rosa2", "morado"][(i + j * 2) % 5]) }, g);
-        el("path", { d: "M0 3L3 6L0 9L-3 6Z", fill: col("blanco"), opacity: 0.75 }, g);
-        banderas.push({ g, x, y, i: i + j * 5 });
-      }
-    });
+    const ondea = picado(svg, [[118, 150], [92, 114]]);
     // palomas
     const palomas = [[96, 330], [118, 341], [178, 322], [206, 336], [232, 326], [64, 340], [254, 342]].map(([x, y], i) => {
       const g = el("g", { class: "v-esc-paloma" }, svg);
@@ -79,7 +112,7 @@
     });
     return (ms) => {
       pon(sol, { cy: 232 - 98 * suave(tramo(ms, 0, 3000)) });
-      banderas.forEach((b) => pon(b.g, { transform: `translate(${b.x} ${b.y}) rotate(${Math.sin(ms / 330 + b.i * 0.8) * 9}) skewX(${Math.sin(ms / 260 + b.i) * 7})` }));
+      ondea(ms);
       palomas.forEach((p) => {
         const t = Math.max(0, ms - 3900 - p.i * 60) / 1000, lado = p.x < 150 ? -1 : 1;
         pon(p.g, { transform: `translate(${p.x + lado * t * (60 + p.i * 12)} ${p.y - t * (150 + (p.i % 3) * 40)}) scale(${lado} 1)` });
@@ -226,22 +259,17 @@
   function izamal(svg) {
     cielo(svg, "v-esc-cielo-izamal", ["manana1", "manana2", "manana3"]);
     const sol = el("circle", { cx: 56, cy: 220, r: 24, fill: col("sol") }, svg);
-    // la iglesia, con su espadaña
-    caja(128, 152, 124, 88, "amarillo", svg);
-    el("path", { d: "M142 153V134H160V122H174Q190 106 206 122H220V134H238V153Z", fill: col("amarillo"), stroke: col("crema"), "stroke-width": 3, "stroke-linejoin": "round" }, svg);
-    [[146, 150], [165, 142], [183, 138], [201, 142], [220, 150]].forEach(([x, y]) => arco(x, y, 14, 19, "oscuro", svg));
-    el("path", { d: "M190 114V102M185 106H195", stroke: col("oscuro"), "stroke-width": 2.4, "stroke-linecap": "round" }, svg);
-    caja(124, 153, 132, 5, "crema", svg);
-    el("circle", { cx: 190, cy: 179, r: 11, fill: col("madera"), stroke: col("crema"), "stroke-width": 3 }, svg);
-    arco(168, 232, 44, 36, "crema", svg); arco(173, 232, 34, 30, "madera", svg);
-    // los arcos del atrio
-    caja(0, 232, 400, 68, "amarillo", svg); caja(0, 228, 400, 7, "crema", svg);
-    for (let x = 6; x < 400; x += 22) el("path", { d: `M${x} 229L${x + 5} 218L${x + 10} 229Z`, fill: col("crema") }, svg);
-    for (let x = 4; x < 400; x += 36) { arco(x, 300, 28, 54, "crema", svg); arco(x + 4, 300, 20, 49, "ocre", svg); }
-    caja(0, 300, 400, 10, "ocre", svg);
+    // la iglesia y los arcos del atrio van altos: abajo pasa la calesa, por encima de las cabezas de los corredores
+    iglesia(el("g", { transform: "translate(190 196) scale(.72) translate(-190 -232)" }, svg));
+    const atrio = el("g", { transform: "translate(0 -36)" }, svg);
+    caja(0, 232, 400, 68, "amarillo", atrio); caja(0, 228, 400, 7, "crema", atrio);
+    for (let x = 6; x < 400; x += 22) el("path", { d: `M${x} 229L${x + 5} 218L${x + 10} 229Z`, fill: col("crema") }, atrio);
+    for (let x = 4; x < 400; x += 36) { arco(x, 300, 28, 54, "crema", atrio); arco(x + 4, 300, 20, 49, "ocre", atrio); }
+    caja(0, 300, 400, 10, "ocre", atrio);
     // la plaza y la calle
-    caja(0, 310, 400, 80, "plaza", svg); caja(0, 310, 400, 4, "plaza2", svg);
-    el("path", { d: "M0 325H400", stroke: col("junta"), "stroke-width": 1.4 }, svg);
+    caja(0, 274, 400, 116, "plaza", svg); caja(0, 274, 400, 4, "plaza2", svg);
+    for (let i = -6; i <= 6; i++) el("path", { d: `M${200 + i * 28} 278L${200 + i * 52} 346`, stroke: col("junta"), "stroke-width": 1.4 }, svg);
+    el("path", { d: "M0 296H400M0 322H400", stroke: col("junta"), "stroke-width": 1.4 }, svg);
     caja(0, 346, 400, 44, "calle", svg);
     for (let x = 8; x < 400; x += 40) caja(x, 376, 22, 4, "crema", svg, { rx: 2 });
     // la calesa
@@ -269,10 +297,159 @@
     });
     return (ms) => {
       pon(sol, { cy: 220 - 90 * suave(tramo(ms, 0, 3200)) });
-      const t = tramo(ms, 0, 6400), x = 342 - 272 * t, anda = t < 1 ? 1 : 0;
-      pon(calesa, { transform: `translate(${x} ${340 - anda * Math.abs(Math.sin(ms / 130)) * 1.5})` });
+      const t = tramo(ms, 0, 6400), x = 342 - 250 * t, anda = t < 1 ? 1 : 0;
+      pon(calesa, { transform: `translate(${x} ${264 - anda * Math.abs(Math.sin(ms / 130)) * 1.5})` });
       patas.forEach((p, i) => pon(p.n, { transform: `translate(${p.x} -19) rotate(${anda * Math.sin(ms / 130 + (i % 2) * Math.PI + (i > 1 ? 1 : 0)) * 22})` }));
       ruedas.forEach((r) => pon(r.g, { transform: `translate(${r.x} ${r.y}) rotate(${((x - 342) / r.r) * (180 / Math.PI)})` }));
+    };
+  }
+
+  /** Llegada: de noche en Izamal; los faroles de los arcos del convento se prenden uno por uno y el papel picado se mece. */
+  function arcos(svg) {
+    cielo(svg, "v-esc-cielo-izamal-noche", ["noche1", "noche2", "noche3"]);
+    [[28, 168], [74, 182], [112, 160], [284, 170], [374, 178]].forEach(([cx, cy]) => el("circle", { cx, cy, r: 1.6, fill: col("blanco"), opacity: 0.8 }, svg));
+    el("circle", { cx: 346, cy: 168, r: 15, fill: col("crema") }, svg); el("circle", { cx: 339, cy: 163, r: 13, fill: col("noche2") }, svg);
+    const templo = el("g", { transform: "translate(190 198) scale(.7) translate(-190 -232)" }, svg);
+    iglesia(templo);
+    el("path", { d: "M128 240V153H142V134H160V122H174Q190 106 206 122H220V134H238V153H252V240Z", fill: col("sombra"), opacity: 0.28 }, templo);
+    caja(0, 196, 400, 104, "amarillo", svg); caja(0, 196, 400, 104, "sombra", svg, { opacity: 0.3 });
+    caja(0, 192, 400, 7, "crema", svg);
+    for (let x = 6; x < 400; x += 22) el("path", { d: `M${x} 193L${x + 5} 182L${x + 10} 193Z`, fill: col("crema") }, svg);
+    const vanos = Array.from({ length: 7 }, (_, i) => {
+      const x = 3 + i * 57;
+      arco(x, 300, 52, 94, "crema", svg); arco(x + 5, 300, 42, 89, "oscuro", svg);
+      const luz = arco(x + 5, 300, 42, 89, "oro", svg);
+      const g = el("g", { class: "v-esc-farol" }, svg);
+      const halo = el("circle", { cx: 0, cy: 27, r: 20, fill: col("sol"), opacity: 0.35 }, g);
+      el("path", { d: "M0 0V17", stroke: col("oscuro2"), "stroke-width": 1.8 }, g);
+      el("path", { d: "M-6 17H6L10 27L6 37H-6L-10 27Z", fill: col("sol"), stroke: col("rojo"), "stroke-width": 2.4, "stroke-linejoin": "round" }, g);
+      el("path", { d: "M0 37V45", stroke: col("rojo"), "stroke-width": 2.6, "stroke-linecap": "round" }, g);
+      return { g, halo, luz, x: x + 26, i };
+    });
+    caja(0, 300, 400, 10, "ocre", svg);
+    caja(0, 310, 400, 80, "piedra6", svg); caja(0, 310, 400, 80, "sombra", svg, { opacity: 0.35 });
+    caja(0, 346, 400, 44, "calle", svg); caja(0, 346, 400, 4, "piedra4", svg);
+    for (let x = 8; x < 400; x += 40) caja(x, 376, 22, 4, "crema", svg, { rx: 2 });
+    const ondea = picado(svg, [[104, 130], [134, 166]]);
+    return (ms) => {
+      ondea(ms);
+      vanos.forEach((v) => {
+        // se prenden del centro hacia las orillas
+        const luz = tramo(ms, 900 + Math.abs(v.i - 3) * 650, 450);
+        pon(v.g, { opacity: 0.35 + 0.65 * luz, transform: `translate(${v.x} 208) rotate(${Math.sin(ms / 420 + v.i * 1.3) * 6})` });
+        pon(v.halo, { opacity: luz * (0.35 + 0.1 * Math.sin(ms / 190 + v.i)) });
+        pon(v.luz, { opacity: 0.4 * luz });
+      });
+    };
+  }
+
+  /** Salida: amanece en Chichén Itzá; la neblina se mueve y los pájaros salen volando de la pirámide. */
+  function pajaros(svg) {
+    cielo(svg, "v-esc-cielo-chichen-alba", ["alba1", "alba2", "alba3", "alba4"]);
+    const sol = el("circle", { cx: 52, cy: 262, r: 30, fill: col("sol") }, svg);
+    el("path", { d: "M0 300Q36 262 74 292Q108 270 146 304H400V390H0Z", fill: col("selva") }, svg);
+    el("path", { d: "M250 306Q290 262 330 292Q366 264 400 290V310Z", fill: col("selva") }, svg);
+    piramide(svg).setAttribute("transform", "translate(160 330) scale(.92) translate(-200 -330)");
+    el("path", { d: "M0 326Q60 316 130 328T270 324T400 322V390H0Z", fill: col("selva2") }, svg);
+    const neblina = [[50, 316, 92, 11], [236, 326, 118, 10], [356, 308, 80, 12]]
+      .map(([x, y, rx, ry]) => ({ x, n: el("ellipse", { cx: x, cy: y, rx, ry, fill: col("blanco"), opacity: 0.4 }, svg) }));
+    caja(0, 346, 400, 44, "piedra", svg); caja(0, 346, 400, 5, "piedra4", svg);
+    for (let x = 22; x < 400; x += 46) el("path", { d: `M${x} 351L${x - 8} 390`, stroke: col("junta"), "stroke-width": 1.4 }, svg);
+    // de dónde salen (el templo y los escalones) y a dónde llegan (el cielo, bajo el texto)
+    const bandada = [[134, 120, 34, 150], [160, 120, 78, 120], [188, 120, 262, 122], [106, 191, 30, 206], [214, 191, 330, 144], [72, 265, 96, 168], [246, 265, 372, 120], [150, 120, 230, 160]]
+      .map(([x0, y0, x1, y1], i) => {
+        const g = el("g", { class: "v-esc-pajaro" }, svg);
+        const ala = el("path", { d: "M-12 -4Q-6 -11 0 0Q6 -11 12 -4Q6 -6 0 4Q-6 -6 -12 -4Z", fill: col("oscuro2") }, g);
+        el("ellipse", { cy: 1, rx: 3.5, ry: 4.5, fill: col("oscuro2") }, g);
+        return { g, ala, x0, y0: y0 - 6, x1, y1, i };
+      });
+    return (ms) => {
+      pon(sol, { cy: 262 - 100 * suave(tramo(ms, 0, 3200)) });
+      neblina.forEach((n, i) => pon(n.n, { cx: n.x + Math.sin(ms / 900 + i * 2) * 18 }));
+      bandada.forEach((p) => {
+        const t = tramo(ms, 1500 + p.i * 170, 2600), s = suave(t), vuela = t > 0 && t < 1, aleteo = Math.cos(ms / 80 + p.i * 1.7);
+        pon(p.g, { transform: `translate(${p.x0 + (p.x1 - p.x0) * s} ${p.y0 + (p.y1 - p.y0) * s + Math.sin(Math.PI * t) * 14 + (vuela ? aleteo * 2 : 0)})` });
+        pon(p.ala, { transform: t === 0 ? "scale(.45 .5)" : vuela ? `scale(1.15 ${aleteo})` : "scale(1)" });
+      });
+    };
+  }
+
+  /** Salida: de mañana en Campeche; las casas de colores asoman sobre la muralla y ondean los banderines. */
+  function murallas(svg) {
+    cielo(svg, "v-esc-cielo-campeche", ["manana1", "manana2", "manana3"]);
+    const sol = el("circle", { cx: 70, cy: 214, r: 26, fill: col("sol") }, svg);
+    [[-6, 196, 62, "rosa"], [56, 178, 56, "amarillo"], [112, 202, 52, "turquesa"], [164, 184, 60, "coral"], [224, 206, 54, "morado"], [278, 180, 64, "naranja"], [342, 194, 64, "turquesa"]]
+      .forEach(([x, y, w, color]) => {
+        caja(x, y, w, 270 - y, color, svg); caja(x - 1, y - 6, w + 2, 8, "crema", svg);
+        [x + 9, x + w - 23].forEach((v) => { caja(v - 2, y + 12, 18, 30, "crema", svg); caja(v, y + 14, 14, 28, "madera", svg); });
+      });
+    // la muralla, con sus almenas, la puerta y dos garitas
+    for (let x = 2; x < 400; x += 28) el("path", { d: `M${x} 263V253L${x + 9} 247L${x + 18} 253V263Z`, fill: col("caliza") }, svg);
+    caja(0, 262, 400, 68, "caliza", svg); caja(0, 262, 400, 6, "ocre", svg);
+    for (let y = 286; y < 330; y += 20) el("path", { d: `M0 ${y}H400`, stroke: col("junta"), "stroke-width": 1.4 }, svg);
+    caja(146, 242, 88, 88, "caliza2", svg); caja(142, 238, 96, 7, "ocre", svg);
+    el("path", { d: "M156 239L190 218L224 239Z", fill: col("caliza2"), stroke: col("ocre"), "stroke-width": 3, "stroke-linejoin": "round" }, svg);
+    arco(164, 330, 52, 72, "ocre", svg); arco(170, 330, 40, 65, "oscuro", svg);
+    [30, 322].forEach((x) => {
+      caja(x - 12, 232, 24, 38, "caliza2", svg); caja(x - 15, 268, 30, 6, "ocre", svg); arco(x - 4, 258, 8, 18, "oscuro", svg);
+      el("path", { d: `M${x - 15} 233Q${x} 208 ${x + 15} 233Z`, fill: col("ocre") }, svg);
+    });
+    el("path", { d: "M190 219V158", stroke: col("oscuro"), "stroke-width": 2.6, "stroke-linecap": "round" }, svg);
+    const bandera = el("path", { class: "v-esc-bandera-alta", fill: col("rojo") }, svg);
+    caja(0, 330, 400, 16, "plaza", svg); caja(0, 330, 400, 4, "plaza2", svg);
+    caja(0, 346, 400, 44, "calle", svg);
+    for (let x = 8; x < 400; x += 40) caja(x, 376, 22, 4, "crema", svg, { rx: 2 });
+    // banderines: dos cordones de triángulos
+    const banderines = [];
+    [[104, 134], [128, 164]].forEach(([borde, medio], j) => {
+      el("path", { d: `M-10 ${borde}Q200 ${medio} 410 ${borde}`, fill: "none", stroke: col("oscuro"), "stroke-width": 1.3 }, svg);
+      for (let i = 0; i < 12; i++) {
+        const t = (i + 0.5 + j * 0.3) / 12.6, x = -10 + 420 * t, y = borde + 2 * t * (1 - t) * (medio - borde);
+        const n = el("path", { class: "v-esc-banderin", d: "M-8 0H8L0 18Z", fill: col(["rojo", "turquesa", "amarillo", "rosa2", "blanco"][(i + j * 2) % 5]) }, svg);
+        banderines.push({ n, x, y, i: i + j * 4 });
+      }
+    });
+    return (ms) => {
+      pon(sol, { cy: 214 - 80 * suave(tramo(ms, 0, 3200)) });
+      const a = Math.sin(ms / 220) * 5, b = Math.cos(ms / 220) * 5;
+      pon(bandera, { d: `M191 160Q204 ${160 + a} 216 162T240 ${162 + b}V${180 + b}Q228 ${180 - a} 216 180T191 180Z` });
+      banderines.forEach((v) => pon(v.n, { transform: `translate(${v.x} ${v.y}) rotate(${Math.sin(ms / 280 + v.i * 0.9) * 16})` }));
+    };
+  }
+
+  /** Llegada: atardece en Campeche; el sol se mete en el mar junto al baluarte. */
+  function baluarte(svg) {
+    cielo(svg, "v-esc-cielo-campeche-tarde", ["noche3", "tarde1", "tarde2", "tarde3", "tarde4"]);
+    const sol = el("circle", { class: "v-esc-ocaso", cx: 92, cy: 150, r: 34, fill: col("sol") }, svg);
+    caja(0, 240, 400, 150, "mar3", svg);
+    const brillos = [[247, 78], [258, 56], [271, 66], [286, 38], [303, 48], [321, 26]].map(([y, w]) => caja(92 - w / 2, y, w, 3, "oro", svg, { rx: 1.5 }));
+    // el baluarte: muro inclinado que avanza al mar, con almenas, cañones y su garita
+    for (let x = 226; x < 400; x += 32) el("path", { d: `M${x} 233V220L${x + 10} 214L${x + 20} 220V233Z`, fill: col("piedra4") }, svg);
+    [250, 282].forEach((x) => caja(x - 4, 224, 20, 6, "oscuro2", svg, { rx: 3 }));
+    el("path", { d: "M170 330L196 232H400V330Z", fill: col("piedra4") }, svg);
+    el("path", { d: "M170 330L196 232H246L232 330Z", fill: col("piedra5") }, svg);
+    el("path", { d: "M232 330L246 232H400V330Z", fill: col("sombra"), opacity: 0.24 }, svg);
+    caja(192, 230, 208, 7, "ocre", svg);
+    for (let y = 262; y < 330; y += 30) el("path", { d: `M${196 - ((y - 232) / 98) * 26} ${y}H400`, stroke: col("ocre"), "stroke-width": 1.6 }, svg);
+    caja(188, 190, 28, 40, "piedra", svg); caja(202, 190, 14, 40, "sombra", svg, { opacity: 0.2 });
+    el("path", { d: "M183 230H221L214 240H190Z", fill: col("ocre") }, svg);
+    el("path", { d: "M184 191Q202 160 220 191Z", fill: col("ocre") }, svg);
+    el("circle", { cx: 202, cy: 172, r: 4, fill: col("oscuro2") }, svg);
+    arco(196, 218, 11, 20, "oscuro2", svg);
+    const ventana = arco(196, 218, 11, 20, "sol", svg);
+    el("path", { d: "M0 330H400V390H0Z", fill: col("piedra6") }, svg); caja(0, 330, 400, 60, "sombra", svg, { opacity: 0.3 });
+    caja(0, 346, 400, 44, "calle", svg); caja(0, 346, 400, 5, "piedra4", svg);
+    for (let x = 8; x < 400; x += 40) caja(x, 376, 22, 4, "crema", svg, { rx: 2 });
+    const gaviotas = [[40, 126, 1], [126, 146, 0.8], [250, 120, 0.7]].map(([x, y, k], i) => {
+      const n = el("path", { class: "v-esc-gaviota", d: "M-13 -3Q-6 -10 0 0Q6 -10 13 -3", fill: "none", stroke: col("oscuro2"), "stroke-width": 2.6, "stroke-linecap": "round" }, svg);
+      return { n, x, y, k, i };
+    });
+    return (ms) => {
+      const t = tramo(ms, 0, 6400);
+      pon(sol, { cy: 150 + 90 * t });
+      brillos.forEach((b, i) => pon(b, { opacity: entre((0.25 + 0.75 * t) * (0.7 + 0.3 * Math.sin(ms / 250 + i * 1.8))), transform: `translate(${Math.sin(ms / 480 + i * 1.4) * 8} 0)` }));
+      pon(ventana, { opacity: tramo(ms, 4200, 600) });
+      gaviotas.forEach((g) => pon(g.n, { transform: `translate(${g.x + ms * 0.006 * g.k} ${g.y + Math.sin(ms / 700 + g.i * 2) * 6}) scale(${g.k} ${g.k * (0.65 + 0.35 * Math.sin(ms / 200 + g.i))})` }));
     };
   }
 
@@ -284,17 +461,7 @@
     const sol = el("circle", { cx: 70, cy: 150, r: 30, fill: col("sol") }, svg);
     el("path", { d: "M0 306Q40 276 78 300Q110 280 140 306H400V390H0Z", fill: col("selva") }, svg);
     el("path", { d: "M268 306Q300 270 332 296Q366 272 400 298V310Z", fill: col("selva") }, svg);
-    const piramide = el("g", {}, svg);
-    for (let i = 0; i < 9; i++) {
-      const abajo = 330 - i * 20, medio = 150 - i * 12.5, arriba = medio - 7;
-      el("path", { d: `M${200 - medio} ${abajo}L${200 - arriba} ${abajo - 20}H${200 + arriba}L${200 + medio} ${abajo}Z`, fill: col(i % 2 ? "caliza" : "piedra5") }, piramide);
-      el("path", { d: `M200 ${abajo}V${abajo - 20}H${200 + arriba}L${200 + medio} ${abajo}Z`, fill: col("sombra"), opacity: 0.22 }, piramide);
-    }
-    el("path", { d: "M162 150V112H238V150Z", fill: col("caliza") }, piramide);
-    el("path", { d: "M154 112H246L238 100H162Z", fill: col("ocre") }, piramide);
-    el("path", { d: "M188 150V124H212V150Z", fill: col("oscuro2") }, piramide);
-    el("path", { d: "M184 150H216L238 330H162Z", fill: col("caliza2") }, piramide);
-    for (let y = 158; y < 330; y += 9) { const m = 16 + ((y - 150) / 180) * 22; el("path", { d: `M${200 - m} ${y}H${200 + m}`, stroke: col("ocre"), "stroke-width": 1.6 }, piramide); }
+    piramide(svg);
     // triángulos de luz sobre el borde de la escalinata
     const luces = Array.from({ length: 7 }, (_, i) => {
       const y = 152 + i * 23, x = 184 - ((y - 150) / 180) * 22;
@@ -322,5 +489,9 @@
   ESCENAS.registrar("salida-progreso", muelle);
   ESCENAS.registrar("llegada-progreso", faro);
   ESCENAS.registrar("salida-izamal", izamal);
+  ESCENAS.registrar("llegada-izamal", arcos);
+  ESCENAS.registrar("salida-chichen_itza", pajaros);
   ESCENAS.registrar("llegada-chichen_itza", chichen);
+  ESCENAS.registrar("salida-campeche", murallas);
+  ESCENAS.registrar("llegada-campeche", baluarte);
 })();
