@@ -1,6 +1,6 @@
 name: Web
 
-# Despliegue manual de la web (Ahí la Llevas) a Google Cloud Run: pruebas e imagen a la vez -> `gcloud run deploy`.
+# Despliegue manual de la web (Ahí la Llevas) a Google Cloud Run: revisión, pruebas e imagen a la vez -> `gcloud run deploy`.
 # Entra a Google con Workload Identity Federation (sin llaves JSON). Variables del repo (no secretos):
 # GCP_PROYECTO, GCP_PROVEEDOR_WIF, GCP_CUENTA_SERVICIO, ADMIN_CORREO (opcional: contacto del aviso de privacidad).
 on:
@@ -13,8 +13,28 @@ env:
   REGION: us-central1
   SERVICIO: ahi-la-llevas
   REPOSITORIO: web   # repo de Artifact Registry
+  UV_VERSION: "0.13.10"   # instalador de `revision` y `pruebas` (la imagen y los repos-tubo siguen con pip)
 
 jobs:
+  # Fallas de seguridad conocidas en las dependencias y estilo: máquina aparte para no retrasar las pruebas
+  revision:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: false
+      # Solo las dos herramientas, en la versión de requirements-dev.txt
+      - run: |
+          grep -E '^(pip-audit|ruff)==' requirements-dev.txt > "$RUNNER_TEMP/revision.txt"
+          uv pip install --system -r "$RUNNER_TEMP/revision.txt"
+      - run: pip-audit -r requirements.txt -r web/requirements.txt
+      - run: ruff check .
+
   # Las pruebas se reparten entre las máquinas de `matrix.parte`, una y una (`--parte i/n`, tests/conftest.py).
   # Para agregar una máquina solo se agrega su número a la lista; el último paso avisa cuándo conviene.
   pruebas:
@@ -22,20 +42,20 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        parte: [1, 2, 3]
+        parte: [1, 2, 3, 4, 5, 6]
     env:
-      LIMITE_PRUEBAS_S: 60   # si pytest tarda más que esto en una máquina, sale el aviso
+      LIMITE_PRUEBAS_S: 50   # si pytest tarda más que esto en una máquina, sale el aviso
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-          cache: pip
-      - run: pip install -r requirements.txt -r web/requirements.txt -r requirements-dev.txt
-      - run: pip-audit -r requirements.txt -r web/requirements.txt
-        if: matrix.parte == 1
-      - run: ruff check .
-        if: matrix.parte == 1
+      # Sin caché: en las mediciones, guardarla y bajarla no ahorró nada
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: false
+      - run: uv pip install --system -r requirements.txt -r web/requirements.txt -r requirements-dev.txt
       # Con `bash -e`, si pytest falla el paso termina ahí (sin aviso)
       - name: Pruebas
         run: |
@@ -87,7 +107,7 @@ jobs:
           cache-to: type=gha,mode=max,ignore-error=true
 
   desplegar:
-    needs: [pruebas, imagen]
+    needs: [revision, pruebas, imagen]
     if: github.repository == 'pegongorasep/garmin-dashboard' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
