@@ -1,0 +1,513 @@
+<title>Animaciones de Tu viaje</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;600;700&display=swap">
+<style>
+/*TOKENS*/
+body { background: var(--bg); color: var(--ink); font: 400 14px/20px var(--font-sans); }
+main { max-width: 440px; margin: 0 auto; padding-block: 16px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+h1 { margin: 0; font-size: 17px; line-height: 22px; }
+p { margin: 0; color: var(--muted); }
+.card { background: var(--surface); border-radius: 18px; overflow: hidden; }
+.esc { position: relative; aspect-ratio: 400 / 390; background: var(--viaje-mar); }
+.esc > svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.v-lbl { font: 600 11px var(--font-sans); fill: var(--ink); paint-order: stroke; stroke: var(--viaje-tierra); stroke-width: 4px; stroke-linejoin: round; text-anchor: middle; }
+.v-lbl.v-no { fill: var(--ink-2, var(--ink)); }
+.v-late { opacity: .35; }
+.letrero { position: absolute; left: 12px; right: 12px; top: 12px; text-align: center; pointer-events: none; }
+.letrero span { display: inline-block; background: var(--surface); color: var(--ink); border-radius: 999px; padding: 8px 16px; font-weight: 700; box-shadow: 0 4px 14px rgb(0 0 0 / .28); }
+.saltar { position: absolute; right: 10px; bottom: 10px; }
+button { font: 600 13px var(--font-sans); color: var(--ink); background: var(--surface); border: 1.5px solid color-mix(in srgb, var(--muted) 45%, transparent); border-radius: 999px; min-height: 40px; padding: 0 16px; cursor: pointer; }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.piezas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 12px 12px 4px; }
+.piezas button { height: 52px; padding: 0 8px; line-height: 17px; }
+.corredores { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; padding: 12px 12px 0; }
+.corredores button { height: 118px; padding: 4px 2px; border-radius: 14px; display: grid; grid-template-rows: 76px 32px; align-items: center; font-size: 12px; line-height: 16px; background: var(--viaje-tierra); }
+.corredores svg { width: 100%; height: 76px; }
+.corredores button[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 2px var(--accent); }
+.fotos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; padding: 8px 12px 0; }
+.fotos > * { height: 40px; padding: 0 4px; font-size: 12px; }
+.fotos label { display: grid; place-items: center; font-weight: 600; border: 1.5px solid color-mix(in srgb, var(--muted) 45%, transparent); border-radius: 999px; cursor: pointer; }
+.fotos label:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.fotos [aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--surface); }
+.piezas button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--surface); }
+.datos { padding: 8px 14px 14px; }
+.datos p { height: 2lh; overflow: hidden; }
+.v-num { font: 700 28px var(--font-sans); text-anchor: middle; fill: #23306b; }
+.v-letrero-camino { font: 700 13px var(--font-sans); text-anchor: middle; fill: #174f3d; }
+</style>
+
+<main>
+  <h1>Muestra: el corredor</h1>
+  <div class="card">
+    <div class="esc" id="esc">
+      <div id="capaMapa" style="position:absolute;inset:0"></div>
+      <div id="capaEscena" style="position:absolute;inset:0;opacity:0;pointer-events:none"></div>
+      <div class="letrero" id="letrero" aria-live="polite" hidden><span></span></div>
+      <button class="saltar" id="saltar" type="button" hidden>Saltar</button>
+    </div>
+    <div class="corredores" id="corredores" role="group" aria-label="Corredor"></div>
+    <div class="fotos" role="group" aria-label="Foto">
+      <button type="button" data-foto="no">Sin foto</button>
+      <button type="button" data-foto="ejemplo">Foto de ejemplo</button>
+      <label tabindex="0" role="button" data-foto="mia">Mi foto<input type="file" id="archivo" accept="image/*" hidden></label>
+    </div>
+    <div class="piezas" id="piezas" role="group" aria-label="Qué ver"></div>
+    <div class="datos"><p id="dato"></p></div>
+  </div>
+  <p>Escoge corredor y foto: la animación se repite con ellos. Tu foto se queda en tu navegador; no se sube a ningún lado.</p>
+</main>
+
+<script>
+/*VIAJE*/
+</script>
+<script>
+(() => {
+  const DATOS = /*DATOS*/;
+  const NS = "http://www.w3.org/2000/svg";
+  const $ = (id) => document.getElementById(id);
+  const capaMapa = $("capaMapa"), capaEscena = $("capaEscena"), letrero = $("letrero"), saltar = $("saltar");
+  const quieto = matchMedia("(prefers-reduced-motion: reduce)");
+  const entre = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+  const tramo = (ms, ini, dur) => entre((ms - ini) / dur);
+  const suave = (t) => 1 - Math.pow(1 - t, 3);
+  const vaiven = (t) => (t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+  const brinco = (t) => (t <= 0 || t >= 1 ? 0 : Math.sin(Math.PI * t) * .45);
+  const el = (tag, at = {}, padre) => { const n = document.createElementNS(NS, tag); for (const k in at) n.setAttribute(k, at[k]); if (padre) padre.appendChild(n); return n; };
+  const pon = (n, at) => { for (const k in at) n.setAttribute(k, at[k]); };
+  let cuadro = 0, fin = null;
+
+  // ── el mapa real de la app, con sus piezas a la mano ──
+  function armarMapa(d) {
+    const R = d.ruta, ini = d.mapa.inicio;
+    capaMapa.innerHTML = VIAJE.mapaSVG(d, [R], R, 0, false, "Mapa de " + d.sub);
+    const svg = capaMapa.firstChild;
+    const pr = VIAJE.proy([[ini.lon, ini.lat], ...R.paradas.map((s) => [s.lon, s.lat])], ini.lat, 66, 84);
+    const C = VIAJE.camino(R, ini, pr);
+    const lugares = [...svg.querySelectorAll("text.v-lbl")].map((t) => {
+      const g = t.parentNode, c = g.querySelector("circle");
+      return { g, c, t, x: +c.getAttribute("cx"), y: +c.getAttribute("cy") };
+    });
+    const yo = svg.querySelector(".v-late").parentNode;
+    const punteada = svg.querySelector('path[stroke-dasharray="1 11"]');
+    const trazo = el("g", {});
+    svg.insertBefore(trazo, lugares[0].g);
+    const base = el("path", { fill: "none", stroke: "var(--viaje-camino)", "stroke-width": 11, "stroke-linecap": "round", "stroke-linejoin": "round" }, trazo);
+    const hecho = el("path", { fill: "none", stroke: "var(--accent)", "stroke-width": 6, "stroke-linecap": "round", "stroke-linejoin": "round" }, trazo);
+    return { R, C, lugares, yo, punteada, base, hecho, kms: [0, ...R.paradas.map((s) => s.km)] };
+  }
+  function lugar(L, ver, salto, ganado) {
+    pon(L.g, { opacity: entre(ver * 1.6), transform: `translate(${L.x} ${L.y}) scale(${(.3 + .7 * suave(ver)) * (1 + brinco(salto))}) translate(${-L.x} ${-L.y})` });
+    pon(L.c, { fill: ganado ? "var(--accent)" : "var(--surface)" });
+    L.t.classList.toggle("v-no", !ganado);
+  }
+  function corredor(M, km, alto = 0, ver = 1) {
+    const [x, y] = M.C.en(km).q;
+    pon(M.yo, { transform: `translate(${x} ${y - alto})`, opacity: ver });
+  }
+  const aviso = (texto) => { letrero.hidden = !texto; letrero.firstChild.textContent = texto || ""; };
+
+  // ── el corredor: cuatro opciones. Origen en los pies, mira a la derecha ──
+  const OSCURO = "#2b3358", TENIS = "#e0503c";
+  const EJEMPLO = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#8fd0e8"/><path d="M14 100Q18 74 50 74T86 100Z" fill="#f5b52e"/><circle cx="50" cy="50" r="27" fill="#c98d68"/><path d="M22 50Q16 14 52 17Q86 16 78 52Q70 32 56 32Q40 42 28 37Q25 42 22 50Z" fill="#3a251c"/><circle cx="40" cy="50" r="3.4" fill="#2b1d15"/><circle cx="61" cy="50" r="3.4" fill="#2b1d15"/><path d="M38 61Q50 74 63 61Z" fill="#fff" stroke="#7a3b2c" stroke-width="2.4" stroke-linejoin="round"/></svg>');
+  let ESTILO = "cabezon", FOTO = EJEMPLO, recorte = 0;
+
+  // la cabeza: la foto recortada en círculo; sin foto, un color con banda (o «TÚ» en las opciones sin cuerpo)
+  function cabeza(padre, r, letras) {
+    const fuera = el("g", {}, padre), g = el("g", {}, fuera);
+    el("circle", { r: r + 2.4, fill: "#fff" }, g);
+    if (FOTO) {
+      const id = "cara" + (++recorte);
+      el("circle", { r }, el("clipPath", { id }, g));
+      el("image", { href: FOTO, x: -r, y: -r, width: 2 * r, height: 2 * r, preserveAspectRatio: "xMidYMid slice", "clip-path": `url(#${id})` }, g);
+      el("circle", { r, fill: "none", stroke: "var(--accent)", "stroke-width": 2.2 }, g);
+    } else {
+      el("circle", { r, fill: "var(--accent)" }, g);
+      if (letras) el("text", { y: r * .31, "text-anchor": "middle", "font-size": r * .85, "font-weight": 700, "font-family": "var(--font-sans)", fill: "var(--surface)" }, g).textContent = "TÚ";
+      else el("path", { d: `M${-r * .93} ${-r * .3}Q0 ${-r * .75} ${r * .93} ${-r * .3}`, fill: "none", stroke: "#fff", "stroke-width": r * .22 }, g);
+    }
+    // la cara no se voltea cuando el corredor mira a la izquierda
+    return { pon: (x, y) => pon(fuera, { transform: `translate(${x} ${y})` }), mira: (lado) => pon(g, { transform: `scale(${lado} 1)` }) };
+  }
+
+  const mas = (p, a, l) => [p[0] + Math.sin(a) * l, p[1] + Math.cos(a) * l];
+  const pt = (p) => p[0].toFixed(1) + " " + p[1].toFixed(1);
+  function huesos(modo, fase, M) {
+    const corre = modo === "corre", cadera = [0, M.cadera], hombro = [corre ? M.inclina : 0, M.hombro];
+    return { cadera, hombro, lados: [0, Math.PI].map((o, i) => {
+      const pierna = corre ? Math.sin(fase + o) * .8 : (i ? -.22 : .22), dobla = corre ? Math.max(0, Math.cos(fase + o)) * 1.25 + .1 : 0; // la rodilla se dobla al llevar la pierna adelante
+      const rodilla = mas(cadera, pierna, M.muslo), pie = mas(rodilla, pierna - dobla, M.muslo);
+      const brazo = corre ? -Math.sin(fase + o) * .85 : modo === "festeja" ? (i ? -1 : 1) * 2.35 : (i ? -.45 : .45);
+      const codo = mas(hombro, brazo, M.brazo), mano = mas(codo, corre ? brazo + 1.45 : modo === "festeja" ? brazo + (i ? -.35 : .35) : brazo, M.brazo);
+      return { rodilla, pie, codo, mano };
+    }) };
+  }
+  const trazo = (padre, color, ancho) => el("path", { fill: "none", stroke: color, "stroke-width": ancho, "stroke-linecap": "round", "stroke-linejoin": "round" }, padre);
+
+  // cuerpo completo (A y D)
+  function cuerpo(g, M) {
+    const halo = trazo(g, "#fff", M.g.torso * .55 + 6);
+    const haloT = trazo(g, "#fff", M.g.torso + 5);
+    const lado = (frente) => {
+      const c = el("g", { opacity: 1 }, g);
+      return { muslo: trazo(c, frente ? OSCURO : "#1b2140", M.g.muslo), pierna: trazo(c, frente ? OSCURO : "#1b2140", M.g.pierna), tenis: trazo(c, TENIS, M.g.tenis), brazo: trazo(c, frente ? OSCURO : "#1b2140", M.g.brazo) };
+    };
+    const atras = lado(false), torso = trazo(g, "var(--accent)", M.g.torso), delante = lado(true);
+    const c = cabeza(g, M.r, false);
+    return { mira: c.mira, pose(modo, fase) {
+      const H = huesos(modo, fase, M);
+      let todo = "";
+      [atras, delante].forEach((p, i) => {
+        const s = H.lados[i], dedo = [s.pie[0] + M.g.tenis * .7, s.pie[1]];
+        p.muslo.setAttribute("d", `M${pt(H.cadera)}L${pt(s.rodilla)}`);
+        p.pierna.setAttribute("d", `M${pt(s.rodilla)}L${pt(s.pie)}`);
+        p.tenis.setAttribute("d", `M${pt(s.pie)}L${pt(dedo)}`);
+        p.brazo.setAttribute("d", `M${pt(H.hombro)}L${pt(s.codo)}L${pt(s.mano)}`);
+        todo += `M${pt(H.cadera)}L${pt(s.rodilla)}L${pt(s.pie)}L${pt(dedo)}M${pt(H.hombro)}L${pt(s.codo)}L${pt(s.mano)}`;
+      });
+      const t = `M${pt(H.cadera)}L${pt(H.hombro)}`;
+      halo.setAttribute("d", todo); haloT.setAttribute("d", t); torso.setAttribute("d", t);
+      c.pon(H.hombro[0] + M.cuello, M.cy);
+    } };
+  }
+
+  const CORREDORES = {
+    cabezon: { nombre: "A · Cabezón", arma: (g) => cuerpo(g, { cadera: -18, hombro: -29, inclina: 3, muslo: 9, brazo: 8, r: 15, cy: -47, cuello: 1.5, g: { torso: 12, muslo: 7, pierna: 5.5, tenis: 6.5, brazo: 5 } }) },
+    piernas: { nombre: "B · Foto con patitas", arma: (g) => {
+      const halo = trazo(g, "#fff", 10), patas = trazo(g, OSCURO, 5), tenis = trazo(g, TENIS, 7), sube = el("g", {}, g);
+      const haloB = trazo(sube, "#fff", 9), brazos = trazo(sube, OSCURO, 4.5), c = cabeza(sube, 19, true);
+      return { mira: c.mira, pose(modo, fase) {
+        const H = huesos(modo, fase, { cadera: -16, hombro: -34, inclina: 0, muslo: 8, brazo: 7 });
+        let d = "", z = "";
+        H.lados.forEach((s) => { d += `M${pt(H.cadera)}L${pt(s.rodilla)}L${pt(s.pie)}`; z += `M${pt(s.pie)}l5 0`; });
+        patas.setAttribute("d", d); halo.setAttribute("d", d + z); tenis.setAttribute("d", z);
+        const y = modo === "corre" ? -Math.abs(Math.cos(fase)) * 3 : 0, v = modo === "corre" ? Math.sin(fase) * 7 : 0;
+        const br = modo === "festeja" ? "M-18 -40L-27 -50L-27 -59M18 -40L27 -50L27 -59" : `M-19 -32L-26 ${-26 + v}L-24 ${-19 + v}M19 -32L26 ${-26 - v}L28 ${-33 - v}`;
+        brazos.setAttribute("d", br); haloB.setAttribute("d", br);
+        pon(sube, { transform: `translate(0 ${y})` }); c.pon(0, -34);
+      } };
+    } },
+    globito: { nombre: "C · Globito", arma: (g) => {
+      const sombra = el("ellipse", { rx: 12, ry: 3.5, fill: "#000", opacity: .25 }, g), viento = trazo(g, "#fff", 3.5), sube = el("g", {}, g);
+      el("path", { d: "M0 0L-12 -17A22 22 0 1 1 12 -17Z", fill: "#fff", stroke: "var(--accent)", "stroke-width": 2.5, "stroke-linejoin": "round" }, sube);
+      const c = cabeza(sube, 17, true);
+      c.pon(0, -34.5);
+      return { mira: c.mira, pose(modo, fase) {
+        const brinca = modo === "corre" ? Math.abs(Math.sin(fase * .8)) * 8 : modo === "festeja" ? Math.abs(Math.sin(fase * .45)) * 14 : 0;
+        pon(sube, { transform: `translate(0 ${-brinca}) rotate(${modo === "corre" ? 9 : 0})` });
+        pon(sombra, { rx: 12 - brinca * .5 });
+        const k = (fase * 3) % 8;
+        viento.setAttribute("d", modo === "corre" ? `M${-24 - k} -44h-12M${-27 - k} -33h-17M${-21 - k} -22h-10` : "M0 0");
+      } };
+    } },
+    atleta: { nombre: "D · Atleta", arma: (g) => cuerpo(el("g", { transform: "scale(.88)" }, g), { cadera: -26, hombro: -45, inclina: 6, muslo: 13, brazo: 10, r: 11.5, cy: -60.5, cuello: 2, g: { torso: 10, muslo: 6.5, pierna: 4.5, tenis: 5.5, brazo: 4 } }) },
+  };
+  function monito(padre, estilo = ESTILO) {
+    const g = el("g", { class: "corredor" }, padre), C = CORREDORES[estilo].arma(g);
+    C.pose("quieto", 0);
+    return { g, pose: (modo, fase = 0) => C.pose(modo, fase), mira: C.mira };
+  }
+  const coloca = (m, x, y, k = 1, lado = 1) => { pon(m.g, { transform: `translate(${x} ${y}) scale(${k * lado} ${k})` }); m.mira(lado); };
+
+  // ── en el mapa: el monito avanza de un km a otro ──
+  function avance(d, desde, hasta) {
+    capaEscena.style.opacity = 0; capaEscena.replaceChildren();
+    const M = armarMapa(d), t0 = 800, viaja = 2800, llega = t0 + viaja;
+    M.yo.style.display = "none"; // el monito reemplaza el punto de «aquí vas»
+    const onda = el("circle", { r: 12, fill: "none", stroke: "var(--accent)", "stroke-width": 3, opacity: 0 }, M.yo.parentNode);
+    const m = monito(M.yo.parentNode);
+    const inverso = (f) => (f < .5 ? Math.cbrt(f / 4) : 1 - Math.cbrt(2 * (1 - f)) / 2);
+    const pasos = M.R.paradas.map((s) => ({ nombre: s.nombre, km: s.km, t: s.km > desde && s.km <= hasta ? t0 + viaja * inverso((s.km - desde) / (hasta - desde)) : null }));
+    const meta = hasta >= M.R.km;
+    return { dura: llega + 1400, pinta(ms) {
+      const u = tramo(ms, t0, viaja), km = desde + (hasta - desde) * vaiven(u), mueve = u > 0 && u < 1;
+      const P = VIAJE.dd(M.C.en(km).hecho);
+      M.base.setAttribute("d", P); M.hecho.setAttribute("d", P); M.punteada.style.display = "";
+      M.lugares.forEach((L, i) => {
+        const s = i ? pasos[i - 1] : null;
+        lugar(L, 1, s && s.t ? tramo(ms, s.t, 650) : 0, !i || s.km <= desde || (s.t !== null && ms >= s.t));
+      });
+      const [x, y] = M.C.en(km).q, ax = M.C.en(Math.min(km + 2, M.R.km)).q[0], bx = M.C.en(Math.max(km - 2, 0)).q[0];
+      coloca(m, x, y - (mueve ? Math.abs(Math.sin(ms / 95)) * 2.5 : 0), .95, ax >= bx ? 1 : -1);
+      m.pose(mueve ? "corre" : meta && u >= 1 ? "festeja" : "quieto", ms / 95);
+      const v = ((ms - llega) % 900) / 900;
+      pon(onda, { cx: x, cy: y - 28, r: 20 + 26 * Math.max(0, v), opacity: ms > llega ? .7 * (1 - v) : 0 });
+      const paso = pasos.filter((s) => s.t !== null && ms >= s.t && s.km < M.R.km).at(-1);
+      aviso(ms >= llega ? (meta ? "¡Llegaste a la meta!" : `+${hasta - desde} km · llevas ${hasta} de ${M.R.km}`) : paso ? `Pasaste por ${paso.nombre}` : "");
+    } };
+  }
+
+  function confeti(svg) {
+    const trozos = Array.from({ length: 44 }, (_, i) => ({ n: el("rect", { x: -3, y: -5, width: 6, height: 10, rx: 1.5, fill: ["#ffd75e", "#e0503c", "#4fb3a9", "#ea6fa4", "#ffffff"][i % 5], opacity: 0 }, svg), x: (i * 97) % 400, v: .09 + ((i * 13) % 10) / 120, r: (i * 41) % 700 }));
+    return (ms) => trozos.forEach((c, i) => pon(c.n, { opacity: ms > c.r ? 1 : 0, transform: `translate(${c.x + Math.sin(ms / 300 + i) * 14} ${-14 + Math.max(0, ms - c.r) * c.v}) rotate(${ms / 5 + i * 47}) scale(${Math.cos(ms / 170 + i) * .5 + .6} 1)` }));
+  }
+
+  // ── llegada: sin mapa; el monito llega, la luz baja por la pirámide y cae el sello ──
+  function escenaLlegada(d) {
+    const escena = ESCENAS.chichen();
+    const m = monito(escena.svg), papel = confeti(escena.svg);
+    const capaSello = el("g", {}, escena.svg);
+    const onda = el("circle", { cx: 322, cy: 300, r: 40, fill: "none", stroke: "#fff", "stroke-width": 4, opacity: 0 }, capaSello);
+    const sello = el("g", {}, capaSello);
+    el("circle", { r: 57, fill: "var(--surface)" }, sello);
+    const hoy = new Date().toLocaleDateString("es-MX", { day: "numeric", month: "short", year: "numeric" });
+    const arte = el("svg", { x: -56, y: -56, width: 112, height: 112, viewBox: "0 0 120 120" }, sello);
+    const tmp = document.createElement("div");
+    tmp.innerHTML = VIAJE.selloSVG({ hecho: true, grupo: false, nombre: d.ruta.nombre, dibujo: d.ruta.paradas.at(-1).dibujo, fecha: hoy }, 0);
+    arte.innerHTML = tmp.firstChild.innerHTML;
+    arte.style.color = "var(--accent)";
+    return { svg: escena.svg, dura: 7400, pinta(ms) {
+      escena.pinta(ms);
+      const u = tramo(ms, 300, 1500), salta = ms > 1900 && ms < 3300 ? Math.abs(Math.sin((ms - 1900) / 700 * Math.PI)) * 16 : 0;
+      coloca(m, -30 + 92 * suave(u), 374 - salta - (u < 1 ? Math.abs(Math.sin(ms / 100)) * 4 : 0), 1.5);
+      m.pose(u < 1 ? "corre" : ms > 1880 ? "festeja" : "quieto", ms / 100);
+      const cae = tramo(ms, 5600, 520), p = suave(cae), v = tramo(ms, 6080, 750);
+      pon(sello, { transform: `translate(322 300) rotate(${-8 + (1 - p) * 26}) scale(${2.7 - 1.7 * p})`, opacity: entre(cae * 2.2) });
+      pon(onda, { r: 58 + 55 * v, opacity: v > 0 && v < 1 ? .8 * (1 - v) : 0 });
+      papel(ms - 5900);
+    } };
+  }
+  function llegada(d) {
+    capaMapa.replaceChildren();
+    const E = escenaLlegada(d);
+    capaEscena.replaceChildren(E.svg); capaEscena.style.opacity = 1;
+    return { dura: E.dura, pinta(ms) { E.pinta(ms); aviso(ms >= 2000 ? `¡Llegaste a ${d.ruta.nombre}! · ${d.ruta.km} km` : ""); } };
+  }
+
+  // ── el día que terminas: llega en el mapa y se abre la escena ──
+  function meta(d) {
+    const A = avance(d, 98, d.ruta.km), E = escenaLlegada(d), corte = A.dura - 200;
+    capaEscena.replaceChildren(E.svg);
+    return { dura: corte + E.dura, pinta(ms) {
+      A.pinta(Math.min(ms, A.dura));
+      capaEscena.style.opacity = suave(tramo(ms, corte, 700));
+      E.pinta(Math.max(0, ms - corte));
+      if (ms >= corte) aviso(ms >= corte + 2000 ? `¡Llegaste a ${d.ruta.nombre}! · ${d.ruta.km} km` : "");
+    } };
+  }
+
+  // ── salida: sin mapa; mañana en Mérida ──
+  function salida(d) {
+    capaMapa.replaceChildren();
+    const E = ESCENAS.merida(d);
+    capaEscena.replaceChildren(E.svg); capaEscena.style.opacity = 1;
+    return { dura: E.dura, pinta(ms) { E.pinta(ms); aviso(ms >= 4100 ? `¡Arrancas! Rumbo a ${d.ruta.nombre}` : ""); } };
+  }
+
+  // ── escenas propias ──
+  const lienzo = () => el("svg", { viewBox: "0 0 400 390", role: "img", preserveAspectRatio: "xMidYMid slice" });
+  const cielo = (svg, id, colores) => {
+    const g = el("linearGradient", { id, x1: 0, y1: 0, x2: 0, y2: 1 }, el("defs", {}, svg));
+    colores.forEach((c, i) => el("stop", { offset: i / (colores.length - 1), "stop-color": c }, g));
+    el("rect", { width: 400, height: 390, fill: `url(#${id})` }, svg);
+  };
+  const ESCENAS = {
+    // Amanece en la Plaza Grande: catedral, casonas, papel picado y palomas
+    merida(d) {
+      const svg = lienzo(); cielo(svg, "cielo-m", ["#4457a6", "#c9799a", "#f9ab78", "#ffe3a8"]);
+      const sol = el("circle", { cx: 322, r: 34, fill: "#fff0b8" }, svg);
+      const ciudad = el("g", {}, svg);
+      const caja = (x, y, w, h, fill, p = ciudad, extra = {}) => el("rect", { x, y, width: w, height: h, fill, ...extra }, p);
+      const arco = (x, base, w, h, fill) => el("path", { d: `M${x} ${base}V${base - h + w / 2}A${w / 2} ${w / 2} 0 0 1 ${x + w} ${base - h + w / 2}V${base}Z`, fill }, ciudad);
+      // casonas
+      [[-8, 194, 64, "#f2b640"], [54, 218, 62, "#e2707f"], [284, 212, 62, "#46a79b"], [344, 188, 64, "#ee8a58"]].forEach(([x, y, w, color]) => {
+        caja(x, y, w, 300 - y, color); caja(x - 2, y - 7, w + 4, 9, "#fdf3e0"); caja(x, y + 40, w, 4, "#fdf3e0");
+        [x + 10, x + w - 24].forEach((v) => {
+          arco(v - 2, y + 36, 18, 28, "#fdf3e0"); arco(v, y + 36, 14, 24, "#4a3346");
+          arco(v - 3, 300, 20, 44, "#fdf3e0"); arco(v, 300, 14, 40, "#6b3f2e");
+        });
+      });
+      // catedral de San Ildefonso
+      [112, 252].forEach((x) => {
+        caja(x, 106, 36, 194, "#e9d3a6"); caja(x + 18, 106, 18, 194, "#000", ciudad, { opacity: .1 });
+        [130, 168].forEach((y) => { arco(x + 8, y + 8, 8, 22, "#5b4636"); arco(x + 20, y + 8, 8, 22, "#5b4636"); caja(x - 3, y + 12, 42, 4, "#c9ae7c"); });
+        caja(x - 3, 102, 42, 6, "#c9ae7c"); caja(x + 7, 88, 22, 14, "#e9d3a6");
+        el("path", { d: `M${x + 5} 89Q${x + 18} 66 ${x + 31} 89Z`, fill: "#b9955f" }, ciudad);
+        el("path", { d: `M${x + 18} 77V62M${x + 13} 67H${x + 23}`, stroke: "#5b4636", "stroke-width": 2.4, "stroke-linecap": "round" }, ciudad);
+      });
+      caja(148, 152, 104, 148, "#f1dfb8"); el("path", { d: "M146 153Q172 150 182 136Q200 118 218 136Q228 150 254 153Z", fill: "#f1dfb8", stroke: "#c9ae7c", "stroke-width": 3 }, ciudad);
+      el("circle", { cx: 200, cy: 145, r: 8, fill: "#fff8e6", stroke: "#8f6d43", "stroke-width": 2.5 }, ciudad);
+      el("path", { d: "M200 145V140M200 145H204", stroke: "#5b4636", "stroke-width": 1.6 }, ciudad);
+      arco(162, 300, 76, 134, "#d6bc8a"); arco(180, 300, 40, 70, "#c9ae7c"); arco(185, 300, 30, 62, "#5b3a28");
+      el("path", { d: "M200 300V244", stroke: "#c9ae7c", "stroke-width": 2 }, ciudad);
+      [152, 241].forEach((x) => [206, 250].forEach((y) => arco(x, y, 7, 18, "#a98a5c")));
+      el("circle", { cx: 200, cy: 196, r: 11, fill: "#a98a5c" }, ciudad); el("circle", { cx: 200, cy: 196, r: 6, fill: "#5b4636" }, ciudad);
+      // árboles
+      const arbol = el("g", {}, svg);
+      el("path", { d: "M30 306Q36 282 28 264M32 284Q42 274 50 268", stroke: "#6b4630", "stroke-width": 7, fill: "none", "stroke-linecap": "round" }, arbol);
+      [[8, 256, 22, "#c9412f"], [34, 242, 25, "#e0503c"], [56, 262, 19, "#c9412f"], [22, 268, 17, "#ee6a45"], [44, 254, 14, "#ee6a45"]].forEach(([x, y, r, f]) => el("circle", { cx: x, cy: y, r, fill: f }, arbol));
+      // plaza y calle
+      caja(0, 300, 400, 90, "#cbb59a", svg); caja(0, 300, 400, 6, "#e6d6bd", svg);
+      for (let i = -6; i <= 6; i++) el("path", { d: `M${200 + i * 24} 306L${200 + i * 52} 346`, stroke: "#b59d80", "stroke-width": 1.4 }, svg);
+      el("path", { d: "M0 324H400", stroke: "#b59d80", "stroke-width": 1.4 }, svg);
+      caja(0, 346, 400, 44, "#7d7078", svg);
+      for (let x = 8; x < 400; x += 40) caja(x, 376, 22, 4, "#f3e6c8", svg, { rx: 2 });
+      // letrero del destino: cambia según la ruta
+      const poste = el("g", {}, svg);
+      caja(336, 292, 7, 52, "#6b4630", poste);
+      el("path", { d: "M278 256H382L397 275L382 294H278Z", fill: "#fffaf0", stroke: "#1f6f55", "stroke-width": 3, "stroke-linejoin": "round" }, poste);
+      el("text", { x: 332, y: 272, class: "v-letrero-camino" }, poste).textContent = d.ruta.nombre;
+      el("text", { x: 332, y: 287, class: "v-letrero-camino" }, poste).textContent = `${d.ruta.km} km`;
+      // papel picado
+      const banderas = [];
+      [[56, 104, 0], [22, 66, 1]].forEach(([borde, medio, j]) => {
+        el("path", { d: `M-10 ${borde}Q200 ${medio} 410 ${borde}`, fill: "none", stroke: "#5b4636", "stroke-width": 1.3 }, svg);
+        for (let i = 0; i < 14; i++) {
+          const t = (i + .5 + j * .2) / 14.5, x = -10 + 420 * t, y = borde + 2 * t * (1 - t) * (medio - borde);
+          const g = el("g", {}, svg);
+          el("path", { d: "M-9 0H9V15L6 12L3 16L0 12L-3 16L-6 12L-9 15Z", fill: ["#e0503c", "#f5b52e", "#4fb3a9", "#ea6fa4", "#7d6bd0"][(i + j * 2) % 5] }, g);
+          el("path", { d: "M0 3L3 6L0 9L-3 6Z", fill: "#fff", opacity: .75 }, g);
+          banderas.push({ g, x, y, i: i + j * 5 });
+        }
+      });
+      // palomas
+      const palomas = [[96, 330], [118, 341], [178, 322], [206, 336], [232, 326], [64, 340], [254, 342]].map(([x, y], i) => {
+        const g = el("g", {}, svg);
+        el("ellipse", { rx: 9, ry: 5.5, fill: "#f7f5f2" }, g); el("circle", { cx: 8, cy: -5, r: 3.6, fill: "#f7f5f2" }, g);
+        el("path", { d: "M11 -5L15 -3.5L11 -3Z", fill: "#e8963c" }, g); el("path", { d: "M-8 0L-15 -3L-14 3Z", fill: "#d8d4d0" }, g);
+        const ala = el("path", { d: "M-4 -1Q0 -17 8 -14Q5 -5 3 -1Z", fill: "#e4e0db" }, g);
+        return { g, ala, x, y, i };
+      });
+      const polvo = [0, 1, 2, 3].map(() => el("circle", { fill: "#efe3d0", opacity: 0 }, svg));
+      const m = monito(svg);
+      const cuenta = el("g", {}, svg);
+      el("circle", { r: 25, fill: "#fffaf0" }, cuenta);
+      const num = el("text", { y: 10, class: "v-num" }, cuenta);
+      return { svg, dura: 6400, pinta(ms) {
+        const sube = suave(tramo(ms, 0, 3000));
+        pon(sol, { cy: 232 - 130 * sube });
+        banderas.forEach((b) => pon(b.g, { transform: `translate(${b.x} ${b.y}) rotate(${Math.sin(ms / 330 + b.i * .8) * 9}) skewX(${Math.sin(ms / 260 + b.i) * 7})` }));
+        palomas.forEach((p) => {
+          const t = Math.max(0, ms - 3900 - p.i * 60) / 1000, lado = p.x < 150 ? -1 : 1;
+          pon(p.g, { transform: `translate(${p.x + lado * t * (60 + p.i * 12)} ${p.y - t * (150 + (p.i % 3) * 40)}) scale(${lado} 1)` });
+          pon(p.ala, { transform: t > 0 ? `scale(1 ${Math.cos(ms / 60 + p.i)})` : "scale(.7 .35)" });
+        });
+        const entra = tramo(ms, 700, 1700), sale = tramo(ms, 3950, 1500);
+        const x = -30 + 180 * suave(entra) + 80 * vaiven(sale), corre = (entra > 0 && entra < 1) || sale > 0;
+        coloca(m, x, 372 - (corre ? Math.abs(Math.sin(ms / 100)) * 4 : 0), 1.6);
+        m.pose(corre ? "corre" : "quieto", ms / 100);
+        polvo.forEach((c, i) => { const t = tramo(ms, 3950 + i * 130, 700); pon(c, { cx: 140 + i * 14 - t * 30, cy: 368 - t * 12, r: 4 + 9 * t, opacity: t > 0 && t < 1 ? .85 * (1 - t) : 0 }); });
+        const n = ms >= 2500 && ms < 3950 ? 3 - Math.floor((ms - 2500) / 484) : 0, dentro = ((ms - 2500) % 484) / 484;
+        num.textContent = n > 0 ? n : "";
+        pon(cuenta, { opacity: n > 0 ? 1 : 0, transform: `translate(150 248) scale(${n > 0 ? 1 + .35 * (1 - suave(entre(dentro * 2.5))) : 1})` });
+        pon(poste, { transform: `translate(337 344) rotate(${Math.sin(tramo(ms, 4300, 800) * Math.PI * 3) * 5}) translate(-337 -344)` });
+      } };
+    },
+    // La serpiente de luz del equinoccio baja por la escalinata
+    chichen() {
+      const svg = lienzo(); cielo(svg, "cielo-c", ["#1c2150", "#7a3f6d", "#f08a4b", "#ffd27a"]);
+      const estrellas = [[40, 90], [88, 62], [150, 96], [262, 70], [318, 104], [362, 66], [206, 56]].map(([x, y]) => el("circle", { cx: x, cy: y, r: 1.8, fill: "#fff" }, svg));
+      const sol = el("circle", { cx: 70, r: 30, fill: "#ffe9a8" }, svg);
+      el("path", { d: "M0 306Q40 276 78 300Q110 280 140 306H400V390H0Z", fill: "#233d2e" }, svg);
+      el("path", { d: "M268 306Q300 270 332 296Q366 272 400 298V310Z", fill: "#233d2e" }, svg);
+      const pir = el("g", {}, svg);
+      for (let i = 0; i < 9; i++) {
+        const abajo = 330 - i * 20, medio = 150 - i * 12.5, arriba = medio - 7;
+        el("path", { d: `M${200 - medio} ${abajo}L${200 - arriba} ${abajo - 20}H${200 + arriba}L${200 + medio} ${abajo}Z`, fill: i % 2 ? "#c9a574" : "#b8935f" }, pir);
+        el("path", { d: `M${200} ${abajo}V${abajo - 20}H${200 + arriba}L${200 + medio} ${abajo}Z`, fill: "#000", opacity: .22 }, pir);
+      }
+      el("path", { d: "M162 150V112H238V150Z", fill: "#c9a574" }, pir);
+      el("path", { d: "M154 112H246L238 100H162Z", fill: "#8f6d43" }, pir);
+      el("path", { d: "M188 150V124H212V150Z", fill: "#3a2a1c" }, pir);
+      el("path", { d: "M184 150H216L238 330H162Z", fill: "#e3c696" }, pir);
+      for (let y = 158; y < 330; y += 9) { const m = 16 + (y - 150) / 180 * 22; el("path", { d: `M${200 - m} ${y}H${200 + m}`, stroke: "#8f6d43", "stroke-width": 1.6 }, pir); }
+      // triángulos de luz sobre el borde de la escalinata
+      const luces = Array.from({ length: 7 }, (_, i) => {
+        const y = 152 + i * 23, x = 184 - (y - 150) / 180 * 22;
+        return el("path", { d: `M${x} ${y}L${x - 17} ${y + 15}L${x - 2.8} ${y + 23}Z`, fill: "#fff3b0", stroke: "#ffcf4d", "stroke-width": 1.5, "stroke-linejoin": "round" }, svg);
+      });
+      const cabeza = el("g", {}, svg);
+      el("circle", { cx: 150, cy: 326, r: 28, fill: "#ffd75e", opacity: .3 }, cabeza);
+      el("path", { d: "M165 316Q143 305 128 320L110 326L128 330L112 340Q140 346 165 333Z", fill: "#ffd75e", stroke: "#a8641d", "stroke-width": 2, "stroke-linejoin": "round" }, cabeza);
+      el("circle", { cx: 140, cy: 320, r: 3.4, fill: "#5a2a10" }, cabeza);
+      el("path", { d: "M112 333l-14-4M112 333l-13 6", stroke: "#e0503c", "stroke-width": 2.6, "stroke-linecap": "round" }, cabeza);
+      el("path", { d: "M0 330H400V390H0Z", fill: "#2f5238" }, svg);
+      svg.appendChild(cabeza);
+      return { svg, pinta(ms) {
+        pon(sol, { cy: 150 + 130 * tramo(ms, 0, 5600) });
+        estrellas.forEach((s, i) => pon(s, { opacity: tramo(ms, 2600 + i * 240, 900) * (.65 + .35 * Math.sin(ms / 260 + i)) }));
+        luces.forEach((l, i) => pon(l, { opacity: tramo(ms, 2400 + i * 320, 380) }));
+        const c = tramo(ms, 4700, 600), e = suave(c);
+        pon(cabeza, { opacity: c, transform: `translate(150 326) scale(${.5 + .5 * e + brinco(tramo(ms, 5200, 500)) * .5}) translate(-150 -326)` });
+      } };
+    },
+  };
+
+  // ── reproducir ──
+  const D = DATOS[0];
+  const PIEZAS = [
+    { id: "salida", boton: "Salida: Mérida", dato: "Sale al inscribirte a la ruta. La puedes repetir cuando quieras.", hacer: () => salida(D) },
+    { id: "mapa", boton: "En el mapa: avanzas", dato: "Abres el mapa después de correr y el monito avanza hasta donde vas.", hacer: () => avance(D, 31, 62) },
+    { id: "meta", boton: "En el mapa: terminas", dato: "El día que completas la ruta: llega a la meta y se abre la escena.", hacer: () => meta(D) },
+    { id: "llegada", boton: "Llegada: Chichén Itzá", dato: "Se abre al terminar la ruta. La puedes repetir las veces que quieras.", hacer: () => llegada(D) },
+  ];
+  function parar() { cancelAnimationFrame(cuadro); saltar.hidden = true; fin = null; }
+  function preparar(i) {
+    parar(); aviso("");
+    [...$("piezas").children].forEach((b, j) => b.setAttribute("aria-pressed", String(i === j)));
+    $("dato").textContent = PIEZAS[i].dato;
+    return PIEZAS[i].hacer();
+  }
+  let pieza = 1;
+  function reproducir(i) {
+    pieza = i;
+    const A = preparar(i);
+    if (quieto.matches) { A.pinta(A.dura); return; }
+    fin = () => { cancelAnimationFrame(cuadro); A.pinta(A.dura); saltar.hidden = true; };
+    saltar.hidden = false;
+    let t0 = null;
+    const paso = (t) => { t0 ??= t; const ms = Math.min(t - t0, A.dura); A.pinta(ms); if (ms < A.dura) cuadro = requestAnimationFrame(paso); else saltar.hidden = true; };
+    A.pinta(0);
+    cuadro = requestAnimationFrame(paso);
+  }
+  PIEZAS.forEach((p, i) => { const b = document.createElement("button"); b.type = "button"; b.textContent = p.boton; b.addEventListener("click", () => reproducir(i)); $("piezas").appendChild(b); });
+  saltar.addEventListener("click", () => fin && fin());
+  // elegir corredor y foto
+  let vistas = [];
+  function tarjetas() {
+    vistas = [];
+    [...$("corredores").children].forEach((b) => {
+      const svg = el("svg", { viewBox: "-38 -70 76 76", "aria-hidden": "true" });
+      b.firstChild.replaceWith(svg);
+      const m = monito(svg, b.dataset.id);
+      m.pose("corre", 1);
+      vistas.push(m);
+      b.setAttribute("aria-pressed", String(b.dataset.id === ESTILO));
+    });
+  }
+  Object.entries(CORREDORES).forEach(([id, c]) => {
+    const b = document.createElement("button"); b.type = "button"; b.dataset.id = id;
+    b.append(document.createElement("i"), Object.assign(document.createElement("span"), { textContent: c.nombre }));
+    b.addEventListener("click", () => { ESTILO = id; tarjetas(); reproducir(pieza); });
+    $("corredores").appendChild(b);
+  });
+  let modoFoto = "ejemplo", mia = null;
+  function ponFoto(modo) {
+    modoFoto = modo; FOTO = modo === "no" ? null : modo === "mia" ? mia : EJEMPLO;
+    document.querySelectorAll(".fotos [data-foto]").forEach((n) => n.setAttribute("aria-pressed", String(n.dataset.foto === modo)));
+    tarjetas(); reproducir(pieza);
+  }
+  document.querySelectorAll(".fotos button").forEach((b) => b.addEventListener("click", () => ponFoto(b.dataset.foto)));
+  const archivo = $("archivo"), mio = archivo.parentNode;
+  mio.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); archivo.click(); } });
+  archivo.addEventListener("change", () => {
+    const f = archivo.files[0];
+    if (!f) return;
+    const lector = new FileReader();
+    lector.onload = () => {
+      const img = new Image();
+      img.onload = () => {   // recorte cuadrado al centro, como la foto de perfil de la app
+        const c = Object.assign(document.createElement("canvas"), { width: 256, height: 256 }), l = Math.min(img.width, img.height);
+        c.getContext("2d").drawImage(img, (img.width - l) / 2, (img.height - l) / 2, l, l, 0, 0, 256, 256);
+        mia = c.toDataURL("image/jpeg", .85); ponFoto("mia");
+      };
+      img.src = lector.result;
+    };
+    lector.readAsDataURL(f);
+    archivo.value = "";
+  });
+  const trota = (t) => { vistas.forEach((m) => m.pose("corre", t / 95)); requestAnimationFrame(trota); };
+  if (!quieto.matches) requestAnimationFrame(trota);
+  ponFoto("ejemplo");
+  // para revisar cuadros sueltos en pruebas
+  window.MUESTRA = { piezas: PIEZAS.map((p) => p.id), corredores: Object.keys(CORREDORES), elige(c, f) { ESTILO = c; ponFoto(f); }, cuadro(id, ms) { const A = preparar(PIEZAS.findIndex((p) => p.id === id)); A.pinta(ms ?? A.dura); return A.dura; } };
+})();
+</script>
