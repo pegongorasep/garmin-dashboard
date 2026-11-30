@@ -49,6 +49,46 @@ function tarjetaViajeGrupo(g) {
     DS.ico("globo"), h("span", { class: "vh-n vh-llego" }, texto));
 }
 
+/** Los monitos grandes del grupo (`g.monitos`: quiénes y en qué orden lo decide Python). Tocar uno lo pone a bailar. El corredor se pide
+ *  aparte (corredor.js); mientras llega, cada lugar ya tiene su tamaño, así que nada brinca. */
+const MONITO_CAJA = "-28 -76 56 82";
+function tarjetaMonitosGrupo(g) {
+  const lista = g.monitos || [];
+  if (!lista.length) return null;
+  const quieto = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const lugares = lista.map((q) => {
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("viewBox", MONITO_CAJA);
+    svg.setAttribute("aria-hidden", "true");
+    const nombre = q.yo ? T("sitio.gr.monito_tu") : q.nombre;
+    const boton = h("button", { type: "button", class: "gm-uno", "aria-label": T("sitio.gr.monito_baila", { nombre }) }, svg, h("span", { class: "gm-n" }, nombre));
+    return { q, svg, boton, mono: null, baila: 0 };
+  });
+  const bailar = (l) => {
+    if (!l.mono || l.baila) return;
+    const ini = performance.now(), dura = quieto ? 900 : 1800;
+    l.boton.classList.toggle("gm-baila", !quieto);
+    const paso = (t) => {
+      const ms = t - ini;
+      if (ms >= dura) { l.mono.pose("corre", 0.6); l.boton.classList.remove("gm-baila"); l.baila = 0; return; }
+      // brazos arriba y abajo al ritmo: alterna «gana» y «festeja»; sin movimiento, solo «gana» quieto
+      if (quieto) l.mono.pose("gana", 0); else l.mono.pose(Math.floor(ms / 225) % 2 ? "festeja" : "gana", ms / 90);
+      l.baila = requestAnimationFrame(paso);
+    };
+    l.baila = requestAnimationFrame(paso);
+  };
+  lugares.forEach((l) => l.boton.addEventListener("click", () => bailar(l)));
+  const liga = document.getElementById("dif-corredor-js");
+  Promise.resolve(typeof CORREDOR === "undefined" && liga ? pedirGuion(liga) : null).then(() => {
+    if (typeof CORREDOR === "undefined") return;
+    lugares.forEach((l) => {
+      l.mono = CORREDOR.monito(l.svg, { foto: l.q.foto, color: "var(--" + "viaje-g" + l.q.color + ")" });
+      l.mono.pose("corre", 0.6);
+    });
+  }).catch(() => {});
+  return DS.tarjeta({ titulo: T("sitio.gr.monitos"), clase: "ancha" }, h("div", { class: "gm-fila" }, lugares.map((l) => l.boton)));
+}
+
 function pintarGrupo(g) {
   const raiz = $("vista-grupo"), porId = Object.fromEntries(g.miembros.map((m) => [m.usuario_id, m]));
   const catEmoji = (c) => (g.emoji_cat || {})[c] || (g.emoji_cat || {}).otra || "🤸";
@@ -99,6 +139,7 @@ function pintarGrupo(g) {
     h("div", { class: "grupo-cab ancha" }, h("h2", {}, g.grupo.nombre), h("a", { href: g.admin_url }, T("sitio.gr.administrar"))),
     h("div", { class: "ancha" }, DS.boton(T("sitio.gr.todos"), { variante: "texto", chico: true, onclick: () => { location.hash = "#juntos"; } })),
     h("p", { class: "grupo-total ancha" }, T("sitio.gr.juntos", { km: fmt(g.total.km, 1), tiempo: grupoTiempo(g.total.minutos) })),
+    tarjetaMonitosGrupo(g),
     tarjetaViajeGrupo(g),
     nov.length ? DS.tarjeta({ titulo: T("sitio.gr.novedades"), clase: "ancha" }, h("ul", { class: "novedades" }, nov.map((n) => {
       const m = porId[n.usuario_id];

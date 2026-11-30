@@ -239,3 +239,12 @@ body > .pie { margin-top: auto; padding-inline: 0; }   /* pie al fondo si el con
 .rr-opcion { display: grid; gap: var(--space-4); margin-block-end: var(--space-12); }
 .rr-opcion .nota, .rr-antes .nota { margin: 0; }
 .rr-antes summary { cursor: pointer; margin-block-end: var(--space-8); }
+
+/* Monitos grandes de la página del grupo (vista_grupo.js): hasta 5 en una fila, del mismo tamaño siempre; tocar uno lo hace bailar. */
+.gm-fila { display: flex; justify-content: center; gap: var(--space-6); }
+.gm-uno { flex: 0 1 96px; display: grid; justify-items: center; gap: var(--space-4); min-width: 0; padding: 0; border: 0; background: none; color: var(--ink); cursor: pointer; font: inherit; -webkit-tap-highlight-color: transparent; }
+.gm-uno svg { display: block; width: 100%; aspect-ratio: 56 / 82; overflow: visible; }
+.gm-uno:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: var(--radius-inner); }
+.gm-n { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 13px/18px var(--font-sans); }
+.gm-baila svg > g { animation: gm-brinca .45s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 100%; }
+@keyframes gm-brinca { 0%, 100% { transform: translateY(0) rotate(0); } 25% { transform: translateY(-6px) rotate(-6deg); } 75% { transform: translateY(-6px) rotate(6deg); } }
