@@ -37,7 +37,7 @@ Imports: siempre de paquete (`from dashboard import metrics as m`, `from plan im
   - `construir/cargar.py`: leer `data/`, el plan y los JSON personales.
   - `construir/comun.py`: `r1`/`r2`, `monday`, `light_on`, `week_assignment`, `rw_json`, fin del plan.
   - `construir/sesiones.py`: pasos, rampas, rachas, estructura de calidad y etiquetas de sesión.
-  - `construir/semanas.py`: marcas, semanas del plan y de la vista, resumen de la semana pasada, retomar.
+  - `construir/semanas.py`: marcas, semanas del plan y de la vista, resumen de la semana pasada, retomar; `calendario_plan` (`plan.calendario`, un cuadro por semana real, solo si la secuencia no es 1..N; `plan_visible` lo comparte sin fechas).
   - `construir/actividades.py`: corridas, detalle y curva de FC, actividades del día, historial, carreras.
   - `construir/progreso.py`: pruebas, mejora, números, días y detalles.
   - `construir/ui.py`: textos y categorías de la interfaz, eventos del plan, huellas/avisos, titular de hoy.
@@ -194,7 +194,7 @@ Páginas varias
 **Archivo nuevo de `site/`**
 1. Agrégalo a `ESTATICOS_SITE` en `web/sitio.py` (si no, `/archivo` da 404) y, si carga en las páginas, ponlo en las plantillas con `{{ "/x.js"|est }}` (versión por contenido, `web/version.py`; el HTML de `site/` se reescribe solo). `ESTATICOS` de `site/sw.js` es solo para lo que no lleva versión.
 2. Cárgalo en `site/index.html` (y en `catalogo.html` si aplica); orden: `base.js` primero.
-3. Sube `VERSION` en `site/sw.js` (hoy `"v161"` -> `"v162"`) y actualiza la aserción en `tests/test_autorizar.py` (y en `tests/test_web_version.py`; busca `VERSION = "v`). Es lo que hace que la app abierta ofrezca actualizar.
+3. Sube `VERSION` en `site/sw.js` (hoy `"v162"` -> `"v163"`) y actualiza la aserción en `tests/test_autorizar.py` (y en `tests/test_web_version.py`; busca `VERSION = "v`). Es lo que hace que la app abierta ofrezca actualizar.
 4. Colores y espacios solo con variables de `tokens.css`; los valores crudos permitidos están en `tests/test_componentes.py`. `tokens.css` e `iconos.js` se generan: edita `diseno/tokens.json` o `diseno/iconos/*.svg` y corre `.venv/bin/python scripts/tokens.py`.
 5. Si el archivo entra a la imagen: `COPY site/` ya lo cubre. Si es un directorio nuevo de la raíz, agrégalo al `Dockerfile`.
 

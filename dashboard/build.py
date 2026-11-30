@@ -59,6 +59,7 @@ from dashboard.construir.semanas import (  # noqa: F401
     marca_semana,
     marcas_semana,
     detalle_marcas,
+    calendario_plan,
     semanas_plan,
     signals_list,
     day_type,
@@ -232,6 +233,8 @@ def _build(data: dict, plan: dict, config: dict, ahora: datetime) -> dict:
                  **({"faltan": m.faltan_texto(estado)} if m.faltan_texto(estado) else {}),
                  **eventos_plan(config),
                  "semanas": semanas_plan(plan, zonas_plan, hoy, semanas_hoy, config, semanal.ritmo_facil(filas, hoy)),
+                 **({"calendario": cal[0], "calendario_titulo": cal[1]} if (cal := calendario_plan(
+                     plan, zonas_plan, hoy, semanas_hoy, config, semanal.ritmo_facil(filas, hoy))) else {}),
                  "estado_sesiones": [{**e, "minutos": r1(e["minutos"]),
                                          "corrida": corrida_de_sesion(e, semana_plan, data, config)} for e in estado]},
         "carreras": carreras_json,

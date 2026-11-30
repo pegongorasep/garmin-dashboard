@@ -174,34 +174,42 @@ def serie_semanas(hoy: date, plan: dict = None, config: dict = None) -> list:
 
 SEMANA_PUBLICA = ("n", "block", "kind", "etiqueta", "focus", "sessions", "plan_min")
 SEMANA_AVANCE = ("progreso", "cumplimiento", "estados", "minutos", "km", "plan_km")   # salen de sus actividades
+CUADRO_PUBLICO = SEMANA_PUBLICA + ("repetida", "actual", "pasada", "quitada")   # lo que más trae un cuadro del calendario
 EVENTOS_PUBLICOS = ("carrera", "prueba")   # viajes y enfermedades son privados
+
+
+def _semana_visible(w: dict, nivel, con_actividades: bool, claves=SEMANA_PUBLICA) -> dict:
+    """Una semana (o un cuadro del calendario) del plan que se comparte: lista blanca, marcas públicas y, sin actividades, km con el ritmo del nivel."""
+    x = {k: w[k] for k in claves if k in w}
+    marcas = [k for k in ([w.get("marca")] + list(w.get("marcas") or [])) if k in EVENTOS_PUBLICOS]
+    if marcas:
+        x["marca"] = marcas[0]
+        if len(marcas) > 1:
+            x["marcas"] = marcas
+    if con_actividades:
+        x.update({k: w[k] for k in SEMANA_AVANCE if k in w})
+    else:   # el km estimado con el ritmo real lo delata: sin actividades se recalcula con el ritmo genérico del nivel
+        ritmo = ritmo_o_nivel(None, nivel)
+        if "plan_km" in w or any("km_est" in ses for ses in x.get("sessions", [])):
+            x["plan_km"] = volumen_plan(x.get("plan_min"), "km", ritmo)
+        x["sessions"] = [{**{k: v for k, v in ses.items() if k != "km_est"},
+                          **({"km_est": volumen_plan(ses.get("minutes"), "km", ritmo)} if "km_est" in ses else {})}
+                         for ses in x.get("sessions", [])]
+    return x
 
 
 def plan_visible(plan: dict, con_actividades: bool) -> dict | None:
     """El `plan` de data.json tal como lo ve otra persona: el mismo objeto que usa la pestaña Plan, sin lo privado.
     Sin `con_actividades` no lleva marcas ni avance (hechas, cumplimiento, minutos y km reales, faltan). Nunca lleva
-    eventos (viajes, enfermedades), ajustes ni ligas de edición (esas viven en `ui`, que no se comparte)."""
+    eventos (viajes, enfermedades), ajustes ni ligas de edición (esas viven en `ui`, que no se comparte). El `calendario`
+    (si hay) pasa con su propia lista blanca: sin fechas (`inicio`; el orden es la llave) ni `editable`."""
     if not plan or not plan.get("semanas"):
         return None
     out = {k: plan[k] for k in ("inicio", "semana_actual", "nivel", "largo", "bloques") if k in plan}
-    out["semanas"] = []
-    for w in plan["semanas"]:
-        x = {k: w[k] for k in SEMANA_PUBLICA if k in w}
-        marcas = [k for k in ([w.get("marca")] + list(w.get("marcas") or [])) if k in EVENTOS_PUBLICOS]
-        if marcas:
-            x["marca"] = marcas[0]
-            if len(marcas) > 1:
-                x["marcas"] = marcas
-        if con_actividades:
-            x.update({k: w[k] for k in SEMANA_AVANCE if k in w})
-        else:   # el km estimado con el ritmo real lo delata: sin actividades se recalcula con el ritmo genérico del nivel
-            ritmo = ritmo_o_nivel(None, plan.get("nivel"))
-            if "plan_km" in w or any("km_est" in ses for ses in x.get("sessions", [])):
-                x["plan_km"] = volumen_plan(x.get("plan_min"), "km", ritmo)
-            x["sessions"] = [{**{k: v for k, v in ses.items() if k != "km_est"},
-                              **({"km_est": volumen_plan(ses.get("minutes"), "km", ritmo)} if "km_est" in ses else {})}
-                             for ses in x.get("sessions", [])]
-        out["semanas"].append(x)
+    out["semanas"] = [_semana_visible(w, plan.get("nivel"), con_actividades) for w in plan["semanas"]]
+    if plan.get("calendario"):
+        out["calendario"] = [_semana_visible(w, plan.get("nivel"), con_actividades, CUADRO_PUBLICO) for w in plan["calendario"]]
+        out["calendario_titulo"] = plan.get("calendario_titulo")
     if con_actividades:
         if plan.get("faltan"):
             out["faltan"] = plan["faltan"]

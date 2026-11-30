@@ -87,7 +87,8 @@ def problemas(datos: dict) -> list:
                 or not all(lectura(porques[k]) for k in ("semaforo", "zonas", "descarga"))
                 or not all(re.fullmatch(r"\d+/[\w-]+", str(k)) and lectura(v) for k, v in sesiones.items())):
             out.append("ui.porques no vale")
-    for w in (datos.get("plan") or {}).get("semanas") or []:   # km estimados del plan: número o nulo, nunca texto ni ritmo
+    plan_ = datos.get("plan") or {}
+    for w in (plan_.get("semanas") or []) + (plan_.get("calendario") or []):   # km estimados del plan: número o nulo, nunca texto ni ritmo
         for ruta, v in [("plan_km", w.get("plan_km"))] + [("km_est", x.get("km_est")) for x in w.get("sessions") or []]:
             if v is not None and (isinstance(v, bool) or not isinstance(v, (int, float))):
                 out.append(f"{ruta} debe ser un número o nulo (semana {w.get('n')})")

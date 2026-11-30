@@ -30,7 +30,7 @@ def test_repetir_del_coach_pide_la_vista_previa_y_aplica_en_la_ruta_del_atleta()
     js = """
 const datos = { plan: { semana_actual: 3 } };
 const ui = () => ({ coach: { nombre: "Ana" }, propuesta_url: "/a/7/plan/propuesta.json", retomar_opciones: [] });
-const $ = () => ({ dataset: { csrf: "tok" } }); const tarjetaPlan = () => null;
+const $ = () => ({ dataset: { csrf: "tok" } }); const tarjetaPlan = () => null; const seleccionNueva = () => null;
 let botones = [], recargas = 0; const pedidos = [];
 DS.boton = (texto, o) => { const b = { texto, ...o }; botones.push(b); return b; };
 DS.dialogo = () => ({ querySelector: () => ({ replaceChildren() {} }), addEventListener() {}, showModal() {}, close() {}, remove() {} });

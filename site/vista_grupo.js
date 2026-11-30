@@ -427,7 +427,7 @@ function pintarPersona(p) {
       p.comparte.plan && s && s.objetivo ? h("p", { class: "pers-faltan" }, s.faltan.length ? T("sitio.gr.p.faltan", { lista: personaFaltan(s.faltan) }) : T("sitio.gr.p.al_dia")) : null,
       !p.comparte.plan ? oculto("sitio.gr.p.no_plan") : null));
     // El plan: el mismo bloque de la pestaña Plan (sin días de la semana: no los asignamos), con lo que su dueña comparte
-    if (p.plan) partes.push(tarjetaPlan(p.plan, { titulo: T("sitio.gr.p.plan_n", { n: p.plan.largo || (p.plan.semanas || []).length }), clase: "pers-sec ancha" }));
+    if (p.plan) partes.push(tarjetaPlan(p.plan, { titulo: p.plan.calendario_titulo || T("sitio.gr.p.plan_n", { n: p.plan.largo || (p.plan.semanas || []).length }), clase: "pers-sec ancha" }));
     // Progreso
     const pr = p.progreso;
     partes.push(sec(T("sitio.gr.p.prog_t"),

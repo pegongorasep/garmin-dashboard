@@ -97,7 +97,7 @@ function renderPlan(d) {
 
 /** Líneas del «?» de las 12 semanas: cada una con su muestra dibujada con las mismas piezas que los cuadritos reales.
  *  `porqueDescarga`: la lectura de «¿Por qué?» junto a la semana de descarga (null = sin liga). */
-function ayudaSemanas(porqueDescarga = null) {
+function ayudaSemanas(porqueDescarga = null, conRepetida = false) {
   const mini = (c) => h("span", { class: `mini-sem ${c}` });
   const ev = (k) => h("span", { class: "sem-ev", "data-ev": k }, DS.ico(ICONO_MARCA[k]));
   const marca = (c, t) => h("span", { class: "sem-prog", "data-cump": c }, t);
@@ -106,6 +106,7 @@ function ayudaSemanas(porqueDescarga = null) {
     [["anillo-actual", "anillo-carrera", "anillo-prueba"].map((c) => mini(c)), "anillos"],
     [["carrera", "prueba", "viaje", "enfermedad"].map(ev), "iconos"],
     [[marca("completa", "✓✓"), marca("casi", "✓"), marca("baja", "–")], "marcas"],
+    ...(conRepetida ? [[[h("span", { class: "sem-rep" }, "↻")], "rep"]] : []),
   ].map(([m, k]) => DS.filaMuestra(m, k === "desc" && porqueDescarga
     ? [T("sitio.plan.ayuda_desc"), " ", h("a", { class: "liga", href: porqueDescarga }, T("sitio.porque"))] : T(`sitio.plan.ayuda_${k}`)));
 }
@@ -118,37 +119,59 @@ function ayudaSemanas(porqueDescarga = null) {
  */
 function tarjetaPlan(plan, { editarUrls = {}, textoDescarga = "", sel = null, alElegir = null, titulo = null, clase = "ancha", porques = {} } = {}) {
   const semanas = (plan || {}).semanas || [];
+  const cal = (plan || {}).calendario || null;   // con semanas repetidas o quitadas: un cuadro por semana real (si no, `semanas`, como siempre)
+  const cuadros = cal || semanas;
   const largo = plan.largo || semanas.length;
-  const ayuda = DS.dialogo({ titulo: T("sitio.plan.ayuda_t", { n: largo }), cuerpo: ayudaSemanas(porques.descarga) });
-  const c = DS.tarjeta({ titulo: [titulo || T("sitio.plan.n_sem", { n: largo }), DS.botonIco("ayuda", T("sitio.plan.ayuda_btn"), { onclick: () => ayuda.showModal() })], clase }, ayuda);
-  if (!semanas.length) { c.append(DS.estadoVacio({ icono: null, titulo: T("sitio.plan.sin_plan") })); return c; }
+  const clave = (x, i) => (!cal ? x.n : x.inicio || `#${i}`);   // la semana real: su fecha de inicio (en lo compartido, sin fechas: el orden)
+  const ayuda = DS.dialogo({ titulo: T("sitio.plan.ayuda_t", { n: largo }), cuerpo: ayudaSemanas(porques.descarga, !!cal) });
+  const c = DS.tarjeta({ titulo: [titulo || plan.calendario_titulo || T("sitio.plan.n_sem", { n: largo }), DS.botonIco("ayuda", T("sitio.plan.ayuda_btn"), { onclick: () => ayuda.showModal() })], clase }, ayuda);
+  if (!cuadros.length) { c.append(DS.estadoVacio({ icono: null, titulo: T("sitio.plan.sin_plan") })); return c; }
   const actual = plan.semana_actual ?? null;
-  if (sel === null || !semanas.some((w) => w.n === sel)) sel = actual ?? semanas[0].n;
-  const w = semanas.find((x) => x.n === sel);
-  const bloques = plan.bloques || [...new Set(semanas.map((x) => x.block))];
+  const iActual = cal ? cal.findIndex((x) => x.actual) : -1;
+  if (sel === null || !cuadros.some((x, i) => clave(x, i) === sel)) {
+    const k = cal ? (iActual >= 0 ? iActual : cal.findIndex((x) => !x.quitada)) : cuadros.findIndex((x) => x.n === actual);
+    sel = clave(cuadros[Math.max(k, 0)], Math.max(k, 0));
+  }
+  const iSel = cuadros.findIndex((x, i) => clave(x, i) === sel);
+  const w = cuadros[iSel];
+  const esActual = cal ? !!w.actual : actual === w.n;   // solo la semana de hoy lleva faltan y plan.estado_sesiones
   const vols = [];
   const linea = h("div", { class: "linea" });
-  for (const bloque of bloques) {
-    const del = semanas.filter((x) => x.block === bloque);
-    if (!del.length) continue;
-    linea.append(h("div", { class: "bloque" }, h("div", { class: "nota" }, T("sitio.plan.bloque", { n: bloque })),
-      h("div", { class: "semanas" }, del.map((x) => {
+  const grupos = [];   // [{bloque, items: [[cuadro, lugar]]}]
+  if (cal) {   // en orden de fecha: el bloque se corta donde cambia, aunque «Bloque 1» salga dos veces
+    cuadros.forEach((x, i) => {
+      const ultimo = grupos[grupos.length - 1];
+      if (ultimo && ultimo.bloque === x.block) ultimo.items.push([x, i]); else grupos.push({ bloque: x.block, items: [[x, i]] });
+    });
+  } else {
+    for (const bloque of plan.bloques || [...new Set(semanas.map((x) => x.block))]) {
+      const items = semanas.map((x, i) => [x, i]).filter(([x]) => x.block === bloque);
+      if (items.length) grupos.push({ bloque, items });
+    }
+  }
+  for (const g of grupos) {
+    linea.append(h("div", { class: "bloque" }, h("div", { class: "nota" }, T("sitio.plan.bloque", { n: g.bloque })),
+      h("div", { class: "semanas" }, g.items.map(([x, i]) => {
         const vol = h("span", { class: "sem-vol", "aria-hidden": "true" }, textoVolumen(x) || " ");
         vols.push([vol, x]);
-        return h("button", { type: "button", class: `sem ${x.kind === "descarga" ? "desc" : ""} ${x.n === actual ? "actual" : ""} ${anilloSemana(x, actual)}`,
-          "aria-pressed": x.n === sel ? "true" : "false",
-          "aria-label": T("sitio.plan.aria", { n: x.n, e: etiquetaSemana(x), act: (x.n === actual ? T("sitio.plan.act_aria") : "") + textoMarca(x) }),
-          onclick: () => { if (alElegir) alElegir(x.n); const n = tarjetaPlan(plan, { editarUrls, textoDescarga, sel: x.n, alElegir, titulo, clase, porques }); c.replaceWith(n); const b = n.querySelector('.sem[aria-pressed="true"]'); if (b) b.focus({ preventScroll: true }); } },
-          x.n === actual ? h("em", {}, T("sitio.plan.actual")) : null,
+        const esta = cal ? !!x.actual : x.n === actual;
+        const extra = (x.repetida ? T("sitio.plan.rep_aria") : "") + (x.pasada ? T("sitio.plan.pas_aria") : "") + (x.quitada ? T("sitio.plan.quitada_aria") : "");
+        return h("button", { type: "button", class: `sem ${x.kind === "descarga" ? "desc" : ""} ${esta ? "actual" : ""} ${x.quitada ? "quitada" : ""} ${anilloSemana(x, esta ? x.n : null)}`,
+          "aria-pressed": clave(x, i) === sel ? "true" : "false",
+          "aria-label": T("sitio.plan.aria", { n: x.n, e: etiquetaSemana(x), act: (esta ? T("sitio.plan.act_aria") : "") + extra + textoMarca(x) }),
+          onclick: () => { if (alElegir) alElegir(clave(x, i)); const n = tarjetaPlan(plan, { editarUrls, textoDescarga, sel: clave(x, i), alElegir, titulo, clase, porques }); c.replaceWith(n); const b = n.querySelector('.sem[aria-pressed="true"]'); if (b) b.focus({ preventScroll: true }); } },
+          esta ? h("em", {}, T("sitio.plan.actual")) : null,
           h("span", { class: "sem-cab" }, h("strong", {}, x.n),
+            cal ? h("span", { class: "sem-rep", "aria-hidden": "true" }, x.repetida ? "↻" : " ") : null,
             iconosSemana(x).map((k) => DS.burbuja(h("span", { class: "sem-ev", "data-ev": k }, DS.ico(ICONO_MARCA[k])), textoBurbuja(x, k)))),
           h("span", {}, tipoSemana(x.etiqueta || x.kind)),
-          marcaProgreso(x, actual), vol);
+          marcaProgreso(x, esta ? x.n : null), vol);
       }))));
   }
-  const est = actual === w.n ? plan.estado_sesiones ?? [] : w.estados ?? [];   // el estado de cada semana lo calcula Python
+  const est = esActual ? plan.estado_sesiones ?? [] : w.estados ?? [];   // el estado de cada semana lo calcula Python
+  const puedeEditar = !cal || w.editable !== false;   // la vuelta pasada y la quitada no se editan
   const filas = h("div", { class: "filas" }, (w.sessions || []).map((s) => {
-    const clave = `${w.n}/${s.id}`, editar = editarUrls[clave];
+    const clave = `${w.n}/${s.id}`, editar = puedeEditar ? editarUrls[clave] : null;
     return filaSesion(s, est.find((e) => e.id === s.id), { cuerpo: [...cuerpoPlan(s), ligaPorque((porques.sesiones || {})[clave]),
       editar ? DS.boton(T("sitio.plan.editar"), { variante: "sec", chico: true, href: editar }) : null].filter(Boolean) });
   }));
@@ -159,13 +182,22 @@ function tarjetaPlan(plan, { editarUrls = {}, textoDescarga = "", sel = null, al
   c.append(h("div", { class: "unidad-fila" }, selectorUnidad(), h("p", { class: "nota" }, T("sitio.u.nota"))), linea,
     h("p", { class: "nota" }, T("sitio.plan.nota", { d: textoDescarga || T("sitio.plan.descarga_nota") })),
     h("h3", { class: "titular" }, T("sitio.plan.titulo_sem", { n: w.n, b: w.block, k: tipoSemana(w.kind) })),
-    h("p", { class: "nota" }, w.focus || ""),
-    ...(actual === w.n && plan.faltan ? [h("p", { class: "nota" }, plan.faltan)] : []),
+    ...(w.quitada ? [h("p", { class: "nota" }, T("sitio.plan.quitada"))] : [h("p", { class: "nota" }, w.focus || "")]),
+    ...(esActual && plan.faltan ? [h("p", { class: "nota" }, plan.faltan)] : []),
     filas,
-    ...((plan.semanas_repetidas || []).length ? [h("p", { class: "nota" }, T("sitio.plan.repetidas", { l: plan.semanas_repetidas.join(", ") }))] : []),
+    ...(!cal && (plan.semanas_repetidas || []).length ? [h("p", { class: "nota" }, T("sitio.plan.repetidas", { l: plan.semanas_repetidas.join(", ") }))] : []),
     ...listaEventos(plan.eventos));
   pintarSesiones();
   return c;
+}
+
+/** Donde abre la vista previa de repetir: la semana nueva (la primera repetida desde la de hoy); null = la de hoy. */
+function seleccionNueva(plan) {
+  const cal = plan.calendario;
+  if (!cal) return null;
+  const desde = Math.max(cal.findIndex((x) => x.actual), 0);
+  const i = cal.findIndex((x, k) => k >= desde && x.repetida);
+  return i < 0 ? null : cal[i].inicio || `#${i}`;
 }
 
 /** La tarjeta de la pestaña Plan: el bloque con las opciones propias de quien lo ve (ligas de editar, texto de descarga, semana elegida). */
@@ -199,7 +231,7 @@ function abrirRepetirRetomar(inicial = null) {
       cuerpo.replaceChildren(
         ...(resp.aviso ? [DS.aviso({ clase: "warn", simbolo: "!", texto: resp.aviso })] : []),
         ...(fin ? [h("p", { class: "nota" }, T("sitio.plan.rr_fin", { f: fin }))] : []),
-        tarjetaPlan(resp.plan, { titulo: T("sitio.plan.rr_propuesta"), sel: resp.plan.semana_actual ?? null, clase: "" }),
+        tarjetaPlan(resp.plan, { titulo: [T("sitio.plan.rr_propuesta"), resp.plan.calendario_titulo].filter(Boolean).join(" · "), sel: seleccionNueva(resp.plan), clase: "" }),
         h("div", { class: "botones" }, DS.boton(T("sitio.plan.rr_aplicar"), { onclick: () => aplicar(resp.aplicar) }),
           DS.boton(T("sitio.plan.rr_no"), { variante: "sec", onclick: () => d.close() })));
     } catch (e) { error(T("sitio.plan.rr_error")); }

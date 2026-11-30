@@ -57,6 +57,34 @@ def detalle_marcas(w: dict, ini: date | None, config: dict, marcas: list) -> dic
     return out
 
 
+def _cuadro(w: dict, ini, zonas: list, hoy: date, por_inicio: dict, config: dict, ritmo) -> dict:
+    """El cuadro de una semana del plan puesta en el lunes `ini` (None = no le toca fecha): sesiones, marcas, avance y estados."""
+    cw = convert_week(w, zonas)
+    marca = marca_semana(w, ini, config)
+    if marca:
+        cw["marca"] = marca
+        todas = marcas_semana(w, ini, config)
+        cw["marcas_det"] = detalle_marcas(w, ini, config, todas)   # fechas para la burbuja de cada ícono
+        if len(todas) > 1:
+            cw["marcas"] = todas   # dos eventos en la semana: la página muestra los dos íconos, en este orden
+    if ini is not None and ini <= monday(hoy):
+        sem = por_inicio[ini.isoformat()]
+        cw["progreso"] = {"hechas": sem["plan"]["hechas"], "total": sem["plan"]["total"], "pct": sem["plan"]["pct"]}
+        cw["minutos"], cw["km"] = sem["stats"]["minutos"], sem["stats"]["km"]   # lo hecho de la semana (volumen), en las dos unidades
+        if ini < monday(hoy):
+            cw["cumplimiento"] = semanal.cumplimiento(cw["progreso"]["hechas"], cw["progreso"]["total"])
+            # pasada: lo que no se hizo es «no_hecha» (la actual lleva el suyo en plan.estado_sesiones)
+            cw["estados"] = [{"id": e["id"], "estado": e["estado"], "ajustada": e["ajustada"]} for e in sem["sesiones"]]
+    if "estados" not in cw and (ini is None or ini > monday(hoy)):
+        cw["estados"] = [{"id": s["id"], "estado": "pendiente", "ajustada": False} for s in w["sessions"]]   # futura
+    cw["plan_min"] = semanal.minutos_plan(w)   # el objetivo del plan solo existe en minutos
+    if ini is None or ini >= monday(hoy):   # km estimados (minutos ÷ ritmo fácil, o el del nivel) de la semana actual y las futuras
+        cw["plan_km"] = semanal.volumen_plan(cw["plan_min"], "km", ritmo) if ini is None or ini > monday(hoy) else None
+        for ses in cw["sessions"]:
+            ses["km_est"] = semanal.volumen_plan(ses.get("minutes"), "km", ritmo)
+    return cw
+
+
 def semanas_plan(plan: dict, zonas: list, hoy: date, semanas_hoy: list, config: dict, ritmo=None) -> list:
     ritmo = semanal.ritmo_o_nivel(ritmo, (plan.get("meta") or {}).get("nivel"))
     """Las semanas del plan para el Plan: `etiqueta` (carga/descarga), `marca` (evento del ícono) y `progreso`
@@ -70,33 +98,45 @@ def semanas_plan(plan: dict, zonas: list, hoy: date, semanas_hoy: list, config: 
     for i, n in enumerate(sec):
         if n is not None and (n not in lunes or monday(inicio) + timedelta(weeks=i) <= monday(hoy)):
             lunes[n] = monday(inicio) + timedelta(weeks=i)   # una semana repetida: la última que ya empezó
-    out = []
-    for w in plan["weeks"]:
-        ini, cw = lunes.get(w["n"]), convert_week(w, zonas)
-        marca = marca_semana(w, ini, config)
-        if marca:
-            cw["marca"] = marca
-            todas = marcas_semana(w, ini, config)
-            cw["marcas_det"] = detalle_marcas(w, ini, config, todas)   # fechas para la burbuja de cada ícono
-            if len(todas) > 1:
-                cw["marcas"] = todas   # dos eventos en la semana: la página muestra los dos íconos, en este orden
-        if ini is not None and ini <= monday(hoy):
-            sem = por_inicio[ini.isoformat()]
-            cw["progreso"] = {"hechas": sem["plan"]["hechas"], "total": sem["plan"]["total"], "pct": sem["plan"]["pct"]}
-            cw["minutos"], cw["km"] = sem["stats"]["minutos"], sem["stats"]["km"]   # lo hecho de la semana (volumen), en las dos unidades
-            if ini < monday(hoy):
-                cw["cumplimiento"] = semanal.cumplimiento(cw["progreso"]["hechas"], cw["progreso"]["total"])
-                # pasada: lo que no se hizo es «no_hecha» (la actual lleva el suyo en plan.estado_sesiones)
-                cw["estados"] = [{"id": e["id"], "estado": e["estado"], "ajustada": e["ajustada"]} for e in sem["sesiones"]]
-        if "estados" not in cw and (ini is None or ini > monday(hoy)):
-            cw["estados"] = [{"id": s["id"], "estado": "pendiente", "ajustada": False} for s in w["sessions"]]   # futura
-        cw["plan_min"] = semanal.minutos_plan(w)   # el objetivo del plan solo existe en minutos
-        if ini is None or ini >= monday(hoy):   # km estimados (minutos ÷ ritmo fácil, o el del nivel) de la semana actual y las futuras
-            cw["plan_km"] = semanal.volumen_plan(cw["plan_min"], "km", ritmo) if ini is None or ini > monday(hoy) else None
-            for ses in cw["sessions"]:
-                ses["km_est"] = semanal.volumen_plan(ses.get("minutes"), "km", ritmo)
-        out.append(cw)
-    return out
+    return [_cuadro(w, lunes.get(w["n"]), zonas, hoy, por_inicio, config, ritmo) for w in plan["weeks"]]
+
+
+def calendario_plan(plan: dict, zonas: list, hoy: date, semanas_hoy: list, config: dict, ritmo=None):
+    """(cuadros, título) de `plan.calendario`: un cuadro por semana real, en orden de fecha, con el avance, las marcas y las sesiones de
+    SUS fechas (`inicio`, `repetida` = ya se había vivido su número, `actual`, `pasada` = una vuelta posterior ya empezó, `editable`).
+    Las semanas en pausa no llevan cuadro; las que un plan de carrera quitó van en su lugar con `quitada`. None si la secuencia es
+    1..N (solo pausas o nada que repetir): ahí `plan.semanas` ya lo dice todo."""
+    if not plan.get("weeks"):
+        return None
+    sec = mt_semana.secuencia_de({**config, "plan_semanas": len(plan["weeks"])})
+    reales = [(i, n) for i, n in enumerate(sec) if n is not None]
+    quitadas = [w for w in plan["weeks"] if w["n"] not in {n for _, n in reales}]
+    if [n for _, n in reales] == list(range(1, len(reales) + 1)) and not quitadas:
+        return None
+    ritmo = semanal.ritmo_o_nivel(ritmo, (plan.get("meta") or {}).get("nivel"))
+    por_inicio = {s["inicio"]: s for s in semanas_hoy}
+    primero = monday(date.fromisoformat(config["plan_start"]))
+    lunes_de = lambda i: primero + timedelta(weeks=i)   # noqa: E731
+    out, vistas = [], set()
+    for i, n in reales:
+        ini = lunes_de(i)
+        w = semana_en(plan, n, ini)
+        if w is None:
+            continue
+        pasada = any(m == n and lunes_de(j) <= monday(hoy) for j, m in reales if j > i)   # otra vuelta de su número ya empezó
+        out.append({**_cuadro(w, ini, zonas, hoy, por_inicio, config, ritmo), "inicio": ini.isoformat(), "repetida": n in vistas,
+                    "actual": ini == monday(hoy), "pasada": pasada, "editable": not pasada})
+        vistas.add(n)
+    for q in sorted(quitadas, key=lambda w: w["n"]):   # en su lugar: tras la última semana de número menor
+        c = convert_week(q, zonas)
+        lugar = max((k for k, x in enumerate(out) if x["n"] < q["n"]), default=-1) + 1
+        out.insert(lugar, {**{k: c[k] for k in ("n", "block", "kind", "etiqueta")}, "quitada": True, "sessions": []})
+    reps, quit_ = sum(1 for x in out if x.get("repetida")), len(quitadas)
+    partes = [tt("motor.cal.semanas", n=len(out) - quit_)]
+    for cuenta, clave in ((reps, "repetida"), (quit_, "quitada")):
+        if cuenta:
+            partes.append(tt(f"motor.cal.{clave}.{'uno' if cuenta == 1 else 'otras'}", n=cuenta))
+    return out, " · ".join(partes)
 
 
 # --- bloques del JSON ---
