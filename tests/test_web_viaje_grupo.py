@@ -527,7 +527,7 @@ def test_cada_ruta_del_grupo_trae_su_avance_y_su_reparto(m):
     r = m.ver().json()
     por = {x["id"]: x["vista"] for x in r["rutas"]}
     assert por["izamal"]["personas"] == r["personas"] and por["izamal"]["otros"] == r["otros"] and por["izamal"]["linea"] == r["textos"]["siguiente"]
-    assert por["progreso"]["km"] == 15.0 and por["progreso"]["mini"] == "Si el grupo cambia a esta ruta, sigue desde el km 15."
+    assert por["progreso"]["km"] == 15.0 and por["progreso"]["mini"] == "Si la escogen, siguen desde el km 15."
     assert {p["nombre"]: p["km"] for p in por["progreso"]["personas"]} == {"Ana P": 10.0, "Beto P": 5.0, "Carla P": 0.0}
-    assert por["bacalar"]["km"] == 0 and por["bacalar"]["mini"] == "Si el grupo cambia a esta ruta, empieza desde cero."
+    assert por["bacalar"]["km"] == 0 and por["bacalar"]["mini"] == "Si la escogen, la empiezan desde cero."
     assert m.ver("Beto").json()["rutas"][0]["vista"]["personas"][1]["yo"] is True

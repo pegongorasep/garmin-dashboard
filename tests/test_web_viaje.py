@@ -488,8 +488,8 @@ def test_cada_ruta_trae_lo_que_se_ve_al_mirarla(web_ctx):
     por = {x["id"]: x["vista"] for x in d["rutas"]}
     assert por["izamal"] == {"km": d["km"], "pct": d["pct"], "resumen": d["textos"]["resumen"], "linea": d["textos"]["siguiente"],
                              "mini": d["textos"]["ritmo"], "mapa_alt": d["textos"]["mapa_alt"]}
-    assert por["chichen"]["km"] == 20 and por["chichen"]["mini"] == "Si te cambias, sigues desde el km 20."
-    assert por["progreso"]["km"] == 0 and por["progreso"]["mini"] == "Si te cambias, la empiezas desde cero."
+    assert por["chichen"]["km"] == 20 and por["chichen"]["mini"] == "Si la escoges, sigues desde el km 20."
+    assert por["progreso"]["km"] == 0 and por["progreso"]["mini"] == "Si la escoges, la empiezas desde cero."
     elegir(cl, "progreso")
     corrida(web_ctx, uid, "b", "2026-11-26", 40)   # llega a Progreso
     d = cl.get("/api/viaje").json()

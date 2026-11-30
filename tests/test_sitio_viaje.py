@@ -1,8 +1,12 @@
-"""Tu viaje V3 (teléfono): qué sellos son nuevos y cuándo sale la celebración, una por teléfono y cuenta (node, DOM mínimo)."""
+"""Tu viaje en el teléfono: qué sellos son nuevos y cuándo sale la celebración (una por teléfono y cuenta), y que con una ruta en curso
+solo se vea esa, con «Abandonar ruta» en el ⋯ (node, DOM mínimo)."""
 import json
 import subprocess
 
 from test_sitio_arte import DOM, SITE, con_node
+
+import viaje as v
+from web.viaje import _mapa, _ruta
 
 TELEFONO = """
 class Almacen { getItem(k) { if (globalThis.falla) throw new Error("no"); return k in this ? this[k] : null; } setItem(k, v) { this[k] = String(v); } }
@@ -70,3 +74,105 @@ VIAJE.celebrar(caja, pas(sello("y/z/p", "Z", { reciente: true })));   // registr
 console.log(JSON.stringify({ sinCeleb, anotado, n: tarjetas.length, titulo: tarjetas[0] && tarjetas[0].titulo }));
 """)
     assert r["sinCeleb"] == 0 and r["anotado"] == ["y/a/p"] and r["n"] == 1 and r["titulo"] == 'cel_t{"ruta":"Z"}'
+
+# Un DOM con lo justo para pintar la tarjeta, tocar botones y salir de la pantalla.
+PANTALLA = """
+Object.assign(Nodo.prototype, {
+  addEventListener(t, f) { ((this.oyen ||= {})[t] ||= []).push(f); },
+  toca(t, ev = {}) { ((this.oyen || {})[t] || []).forEach((f) => f({ target: this, preventDefault() {}, ...ev })); },
+  replaceChildren(...x) { this.hijos = x.flat().filter(Boolean); }, prepend() {}, remove() {}, showModal() {},
+  close() { this.toca("close"); }, focus() { globalThis.foco = this.attrs.id || null; },
+  querySelectorAll(s) { return todos(this).slice(1).filter((n) => n.attrs && (s[0] === "#" ? n.attrs.id === s.slice(1)
+    : s[0] === "." ? n.classList.contains(s.slice(1)) : n.tag === s)); },
+  querySelector(s) { return this.querySelectorAll(s)[0] || null; },
+  contains(n) { return todos(this).includes(n); },
+});
+for (const [k, f] of Object.entries({ firstChild() { return this.hijos[0]; }, style() { return (this._style ||= {}); } }))
+  Object.defineProperty(Nodo.prototype, k, { get: f });
+Object.defineProperty(Nodo.prototype, "hidden", { get() { return "hidden" in this.attrs; }, set(si) { if (si) this.attrs.hidden = ""; else delete this.attrs.hidden; } });
+globalThis.foco = null;
+const crear = document.createElement;
+document.createElement = (t) => { const x = crear(t); x.classList.toggle = (c, si) => x.classList[si ? "add" : "remove"](c); return x; };
+const ventana = {};
+globalThis.window = { addEventListener(t, f) { (ventana[t] ||= new Set()).add(f); }, removeEventListener(t, f) { (ventana[t] || new Set()).delete(f); },
+  dispatchEvent() {} };
+const salir = () => [...(ventana.hashchange || [])].forEach((f) => f({}));
+Object.assign(document, { body: new Nodo("body"), addEventListener() {}, removeEventListener() {} });
+T = (k) => k.replace("sitio.viaje.", "");
+let posts = 0;
+globalThis.fetch = async () => { posts++; return { ok: false, status: 500 }; };
+const raiz = new Nodo("div");
+const el = (id) => raiz.querySelector("#" + id);
+const foto = () => ({ rutas: raiz.querySelectorAll(".v-ruta").length, accion: !!el("v-accion"), zoom: !!el("v-zoom"), seguir: !!el("v-seguir"),
+  mas: !!el("v-mas"), paneles: raiz.querySelectorAll(".v-panel").length, titulo: raiz.querySelectorAll("h2").length, sub: raiz.querySelectorAll("p").length });
+const abandonar = (si) => { el("v-mas").toca("click"); el("v-abandonar").toca("click");
+  const dl = document.body.hijos.at(-1); dl.querySelector(".botones").hijos[si ? 0 : 1].toca("click"); };
+"""
+
+
+def _datos(**extra):
+    pais = v.cargar("yucatan")
+    vista = {"km": 5, "pct": 10, "resumen": "r", "linea": "l", "mini": "m", "mapa_alt": "a", "personas": [], "otros": {"km": 0, "pct": 0}}
+    rutas = [{**_ruta(r), "vista": vista, "en_curso": r["id"] == "izamal", "hecha": False, "recomendada": False, "avance_km": 0} for r in pais["rutas"]]
+    return {"estado": "en_camino", "pais": {"id": "yucatan", "nombre": "Yucatán"}, "paises": [], "mapa": _mapa(pais),
+            "ruta": next(_ruta(r) for r in pais["rutas"] if r["id"] == "izamal"), "rutas": rutas, "recomendada": "izamal", "textos": {}, **extra}
+
+
+def _pantalla(js, **extra):
+    return _node(PANTALLA + f"const d = {json.dumps(_datos(**extra))};\n" + js)
+
+
+@con_node
+def test_en_camino_solo_tu_ruta_y_abandonar_abre_la_fila_sin_guardar():
+    r = _pantalla("""
+VIAJE.pintar(raiz, d, {});
+const antes = foto();
+el("v-mas").toca("click");
+const menu = [el("v-menu").hidden, el("v-mas").attrs["aria-expanded"], el("v-mas").attrs["aria-haspopup"], foco];
+raiz.querySelector(".v-pie").toca("keydown", { key: "Escape" });
+const cerrado = [el("v-menu").hidden, el("v-mas").attrs["aria-expanded"], foco];
+abandonar(false);
+const noQuiso = [foto(), foco];
+abandonar(true);
+const escoge = [foto(), foco];
+el("v-fila-progreso").toca("click");
+const mirando = [foto(), el("v-accion").hijos.length > 0];
+el("v-seguir").toca("click");
+const volvio = [foto(), foco, ventana.hashchange.size];
+abandonar(true); salir();
+const fuera = [foto(), ventana.hashchange.size];
+console.log(JSON.stringify({ antes, menu, cerrado, noQuiso, escoge, mirando, volvio, fuera, posts }));
+""")
+    solo = {"rutas": 0, "accion": False, "zoom": False, "seguir": False, "mas": True, "paneles": 1, "titulo": 0}
+    sin_sub = {k: val for k, val in r["antes"].items() if k != "sub"}
+    assert sin_sub == solo
+    assert r["menu"] == [False, "true", "menu", "v-abandonar"] and r["cerrado"] == [True, "false", "v-mas"]
+    assert r["noQuiso"] == [r["antes"], "v-mas"]
+    foto, foco = r["escoge"]
+    assert foto["rutas"] == len(v.cargar("yucatan")["rutas"]) == foto["paneles"] and foco == "v-fila-izamal"
+    assert foto["accion"] and foto["zoom"] and foto["seguir"] and not foto["mas"] and foto["titulo"] == 1
+    assert r["mirando"][0] == foto
+    assert r["volvio"] == [r["antes"], "v-mas", 0] and r["fuera"] == [r["antes"], 0] and r["posts"] == 0
+
+
+@con_node
+def test_grupo_en_camino_el_menu_solo_para_quien_administra():
+    r = _pantalla("""
+VIAJE.pintarGrupo(raiz, { ...d, puede_elegir: false }, {});
+const miembro = foto();
+VIAJE.pintarGrupo(raiz, { ...d, puede_elegir: true }, {});
+const admin = foto();
+abandonar(true);
+console.log(JSON.stringify({ miembro, admin, escoge: foto(), posts }));
+""")
+    assert not r["miembro"]["mas"] and r["miembro"]["rutas"] == 0 and not r["miembro"]["accion"] and not r["miembro"]["zoom"]
+    assert r["admin"]["mas"] and r["admin"]["rutas"] == 0 and r["escoge"]["rutas"] > 1 and r["escoge"]["seguir"] and r["posts"] == 0
+
+
+@con_node
+def test_sin_ruta_en_curso_la_fila_sigue_igual_y_sin_menu():
+    r = _pantalla("""
+VIAJE.pintar(raiz, d, {});
+console.log(JSON.stringify(foto()));
+""", estado="sin_empezar", ruta=None)
+    assert r["rutas"] > 1 and r["accion"] and r["zoom"] and not r["mas"] and not r["seguir"]
