@@ -3,14 +3,15 @@ import re
 from datetime import timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import JSONResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from plan import motor_v6
 from plan import simulador
-from . import auth, permisos
+from . import auth, conexion, permisos, sincronizar, sync_web
 from .deps import actual, formulario, get_db, render, settings as get_settings
-from .modelos import Invitacion, Subida, Usuario, ahora
+from .modelos import Invitacion, Sincronizacion, Subida, Usuario, ahora
 
 DIAS_ATRASADO = 2
 
@@ -44,6 +45,10 @@ def usuarios_de(db: Session, admin: Usuario) -> list[dict]:
     for s in subidas:
         ultima.setdefault(s.usuario_id, s)
     actual = subidas[0].motor if subidas else None   # la versión "vigente" es la de la subida más reciente de todos
+    sincs: dict[int, Sincronizacion] = {}
+    for x in db.scalars(select(Sincronizacion).order_by(Sincronizacion.id.desc())):
+        sincs.setdefault(x.usuario_id, x)
+    hoy = ahora().date()
     limite = ahora() - timedelta(days=DIAS_ATRASADO)
     filas = []
     for u in db.scalars(select(Usuario).where(Usuario.borrado.is_(None)).order_by(Usuario.id)):
@@ -53,8 +58,19 @@ def usuarios_de(db: Session, admin: Usuario) -> list[dict]:
                       "ultima_subida": s.fecha.strftime("%Y-%m-%d %H:%M") if s else None,
                       "motor": s.motor if s else None, "atrasado": atrasado,
                       "prueba": auth.es_correo_prueba(u.correo) and not u.es_admin,
+                      "sinc": sinc_de(sincs.get(u.id)), "meses": sincronizar.meses(u, hoy), "puede_sinc": conexion._gh_listo(u),
                       "liga": f"/a/{u.id}/ajustes" if permisos.puede_ver(db, admin, u.id) and u.id != admin.id else None})
     return filas
+
+
+def sinc_de(s: Sincronizacion | None) -> dict | None:
+    """Cómo va la última sincronización de alguien (también las programadas): solo estado, error y fecha; nada de sus datos."""
+    if s is None:
+        return None
+    viva = s.estado in sincronizar.VIVAS
+    error = (s.error if s.error in sync_web.ACCIONES else "otra") if s.estado == "error" else None
+    cuando = s.actualizada if viva else (s.terminada or s.actualizada)
+    return {"estado": "viva" if viva else s.estado, "error": error, "fecha": cuando.strftime("%Y-%m-%d %H:%M") if cuando else ""}
 
 
 USADAS_A_LA_VISTA = 10
@@ -148,3 +164,33 @@ def permiso_diseno(request: Request, form=Depends(formulario), usuario=Depends(a
     db.commit()
     clave = "admin.diseno_dado" if persona.ve_diseno else "admin.diseno_quitado"
     return pagina(request, db, admin, diseno_mensaje=request.state.t(clave, correo=persona.correo))
+
+
+def _persona(db: Session, ident: int, settings) -> Usuario:
+    persona = db.get(Usuario, ident)
+    if persona is None or persona.borrado is not None:
+        raise HTTPException(404)
+    return persona
+
+
+def _para_admin(respuesta):
+    """La franja del admin no ofrece los botones de la persona (poner su key, ir a Garmin): solo «Reintentar»."""
+    if isinstance(respuesta, dict) and respuesta.get("sinc") and (respuesta["sinc"].get("accion") or {}).get("url"):
+        respuesta["sinc"]["accion"] = None
+    return respuesta
+
+
+@router.get("/admin/sync/{ident}")
+def sync_estado(ident: int, request: Request, usuario=Depends(actual), db: Session = Depends(get_db), settings=Depends(get_settings)):
+    """La franja de la persona `ident` en el panel: lo mismo que ve ella en /api/sync."""
+    admin_de(usuario, settings)
+    return _para_admin(sync_web.estado_de(request, db, settings, _persona(db, ident, settings)))
+
+
+@router.post("/admin/sync/{ident}")
+def sync_pedir(ident: int, request: Request, form=Depends(formulario), usuario=Depends(actual), db: Session = Depends(get_db), settings=Depends(get_settings)):
+    """El admin pide una sincronización de otra persona: como su botón (el siguiente mes del historial o lo normal), sin el tope por hora."""
+    admin_de(usuario, settings)
+    persona = _persona(db, ident, settings)
+    sin_app = JSONResponse({"error": "sin_app", "texto": request.state.t("admin.sync_sin_app")}, status_code=409)
+    return _para_admin(sync_web.pedir_de(request, db, settings, persona, "normal", limite=False, sin_app=sin_app))

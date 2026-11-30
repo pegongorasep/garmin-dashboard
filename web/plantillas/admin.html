@@ -155,16 +155,25 @@
 {% call tarjeta(t("admin.personas")) %}
 <p>{{ t("admin.atrasado_nota", dias=dias) }}</p>
 <div style="overflow-x:auto"><table>
-  <thead><tr><th>{{ t("comun.correo") }}</th><th>{{ t("admin.apodo") }}</th><th>{{ t("admin.repo") }}</th><th>{{ t("admin.ultima") }}</th><th>{{ t("admin.motor") }}</th><th></th></tr></thead>
+  <thead><tr><th>{{ t("comun.correo") }}</th><th>{{ t("admin.apodo") }}</th><th>{{ t("admin.repo") }}</th><th>{{ t("admin.ultima") }}</th><th>{{ t("admin.motor") }}</th><th></th><th>{{ t("admin.sync_col") }}</th></tr></thead>
   <tbody>
   {% for u in usuarios %}
   <tr><td>{% if u.liga %}<a href="{{ u.liga }}">{{ u.correo }}</a>{% else %}{{ u.correo }}{% endif %}</td>
     <td>{{ u.apodo or "—" }}</td><td>{{ u.repo or "—" }}</td><td>{{ u.ultima_subida or t("admin.sin_subidas") }}</td>
-    <td>{{ u.motor or "—" }}</td><td>{% if u.atrasado %}<strong>{{ t("admin.atrasado") }}</strong>{% endif %}</td></tr>
+    <td>{{ u.motor or "—" }}</td><td>{% if u.atrasado %}<strong>{{ t("admin.atrasado") }}</strong>{% endif %}</td>
+    <td><span class="admin-sync">
+      {%- if not u.sinc %}{{ t("admin.sync_nunca") }}
+      {%- elif u.sinc.estado == "viva" %}{{ t("admin.sync_viva", fecha=u.sinc.fecha) }}
+      {%- elif u.sinc.estado == "ok" %}{{ t("admin.sync_ok", fecha=u.sinc.fecha) }}
+      {%- else %}{{ t("admin.sync_error", motivo=t("sync.err_" ~ u.sinc.error), fecha=u.sinc.fecha) }}{% endif %}
+      {%- if u.meses %} · {{ t("admin.sync_meses", hechos=u.meses.hechos, total=u.meses.total) }}{% endif %}</span>
+      {% if u.puede_sinc %}<button class="boton texto chico" type="button" data-sync="{{ u.id }}">{{ t("admin.sync_boton") }}</button>{% endif %}</td></tr>
+  {% if u.puede_sinc %}<tr data-sync-fila="{{ u.id }}" hidden><td colspan="7"><div data-sync-caja></div></td></tr>{% endif %}
   {% endfor %}
   </tbody>
 </table></div>
 {% endcall %}
 <script src="{{ '/estaticos/confirmar.js'|est }}"></script>
 <script src="{{ '/estaticos/copiar_liga.js'|est }}"></script>
+<script src="{{ '/estaticos/admin_sync.js'|est }}"></script>
 {% endblock %}

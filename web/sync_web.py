@@ -158,10 +158,8 @@ def _historial_fallido(db: Session, u: Usuario) -> Sincronizacion | None:
 router = APIRouter()
 
 
-@router.get("/api/sync")
-def api_sync_estado(request: Request, usuario=Depends(actual), db=Depends(get_db), settings=Depends(get_settings)):
-    if usuario is None:
-        return JSONResponse({"error": "Entra primero."}, status_code=401)
+def estado_de(request: Request, db: Session, settings, usuario: Usuario) -> dict:
+    """Lo que pinta la franja de `usuario`: {"sinc": {...} | None}. Lo usan /api/sync (la propia) y /admin/sync/<id>."""
     viva = sincronizar.actual(db, usuario.id)
     if viva is not None:
         cache = request.app.state.__dict__.setdefault("sync_cache", {})   # uno por app
@@ -175,23 +173,22 @@ def api_sync_estado(request: Request, usuario=Depends(actual), db=Depends(get_db
     return {"sinc": a_json(s, request.state.t) if s is not None else None}
 
 
-@router.post("/api/sync")
-def api_sync_pedir(request: Request, form=Depends(formulario), usuario=Depends(actual), db=Depends(get_db), settings=Depends(get_settings)):
-    if usuario is None:
-        return JSONResponse({"error": "Entra primero."}, status_code=401)
+def pedir_de(request: Request, db: Session, settings, usuario: Usuario, pedido: str | None, limite: bool = True, sin_app=None):
+    """Pide una sincronización de `usuario` (botón propio o el admin). `limite=False` (admin): sin el tope de 6 por hora.
+    `sin_app` = la respuesta cuando no hay GitHub App (la propia manda a autorizar)."""
     t = request.state.t
+    sin_app = sin_app or JSONResponse({"error": "sin_app", "url": URL_APP}, status_code=409)
     if not conexion._gh_listo(usuario):
-        return JSONResponse({"error": "sin_app", "url": URL_APP}, status_code=409)
+        return sin_app
     viva = sincronizar.actual(db, usuario.id)
     if viva is not None:
         return {"sinc": a_json(viva, t), "nueva": False}
-    pedido = form.get("tipo")
     tipo = "historial" if usuario.historial_pendiente else "treinta" if pedido == "treinta" else "normal"
     desde = ahora() - timedelta(hours=1)
     hechos = db.scalar(select(func.count()).select_from(Sincronizacion).where(
         Sincronizacion.usuario_id == usuario.id, Sincronizacion.tipo != "programada", Sincronizacion.creada > desde,
         ~((Sincronizacion.tipo == "historial") & (Sincronizacion.estado == "ok"))))   # los meses del historial que llegan solos no cuentan
-    if hechos >= DISPAROS_POR_HORA:
+    if limite and hechos >= DISPAROS_POR_HORA:
         return JSONResponse({"error": "limite", "texto": t("sync.limite")}, status_code=429)
     gh = conexion.app_de(request.app, settings)
     db.commit()   # suelta la conexión mientras responde GitHub
@@ -199,7 +196,7 @@ def api_sync_pedir(request: Request, form=Depends(formulario), usuario=Depends(a
         secreto, _ = conexion.estado_secreto(gh.secretos(usuario.gh_instalacion, usuario.repo))
     except InstalacionPerdida:
         conexion.soltar_instalacion(db, usuario)
-        return JSONResponse({"error": "sin_app", "url": URL_APP}, status_code=409)
+        return sin_app
     except Exception as e:   # noqa: BLE001
         log.warning("no se pudieron leer los secretos de %s: %s", usuario.id, getattr(e, "status", type(e).__name__))
         secreto = "otra"
@@ -209,5 +206,19 @@ def api_sync_pedir(request: Request, form=Depends(formulario), usuario=Depends(a
         return {"sinc": a_json(sinc, t), "nueva": True}
     sinc = conexion.disparar(db, usuario, tipo, gh)
     if sinc is None:   # desinstalaron la app: disparar soltó la instalación
-        return JSONResponse({"error": "sin_app", "url": URL_APP}, status_code=409)
+        return sin_app
     return {"sinc": a_json(sinc, t), "nueva": True}
+
+
+@router.get("/api/sync")
+def api_sync_estado(request: Request, usuario=Depends(actual), db=Depends(get_db), settings=Depends(get_settings)):
+    if usuario is None:
+        return JSONResponse({"error": "Entra primero."}, status_code=401)
+    return estado_de(request, db, settings, usuario)
+
+
+@router.post("/api/sync")
+def api_sync_pedir(request: Request, form=Depends(formulario), usuario=Depends(actual), db=Depends(get_db), settings=Depends(get_settings)):
+    if usuario is None:
+        return JSONResponse({"error": "Entra primero."}, status_code=401)
+    return pedir_de(request, db, settings, usuario, form.get("tipo"))

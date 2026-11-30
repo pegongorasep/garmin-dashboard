@@ -5,7 +5,7 @@ import pytest
 
 from web import sincronizar, sync_web
 from web.modelos import Sincronizacion, ahora
-from ayudas import conectada, sesion, token_guia as token
+from ayudas import conectada, csrf_de, sesion, token_guia as token
 
 
 @pytest.fixture
@@ -235,3 +235,60 @@ def test_cliente_github_distingue_instalacion_perdida():
         with pytest.raises(GitHubError) as e:
             g.secretos(7, "a/b")
         assert not isinstance(e.value, InstalacionPerdida)
+
+
+# --- /admin/sync/<id>: el admin sincroniza a otra persona con la misma franja
+def _admin(ctx):
+    from ayudas import listo as con_cuenta
+    _, cl = con_cuenta(ctx, "pedro@example.com")   # ADMIN_CORREO de la prueba
+    return cl, csrf_de(cl.get("/admin").text)
+
+
+def test_admin_sincroniza_a_otra_persona_sin_limite(ctx, gh):
+    _, uid, _ = listo(ctx, gh)
+    adm, tk = _admin(ctx)
+    html = adm.get("/admin").text
+    assert f'data-sync="{uid}"' in html and f'data-sync-fila="{uid}"' in html and "nunca" in html
+    j = adm.post(f"/admin/sync/{uid}", data={"csrf": tk}).json()
+    assert j["nueva"] is True and j["sinc"]["tipo"] == "normal" and len(gh.disparos) == 1
+    assert adm.get(f"/admin/sync/{uid}").json()["sinc"]["estado"] in ("esperando", "corriendo")
+    assert "corriendo" in adm.get("/admin").text
+    with ctx.sesiones() as db:
+        db.add_all([Sincronizacion(usuario_id=uid, tipo="normal", estado="ok") for _ in range(8)])
+        db.commit()
+        for s in db.query(Sincronizacion).filter_by(estado="esperando"):
+            sincronizar.terminar(db, s, ok=True, nuevas=0)
+    assert adm.post(f"/admin/sync/{uid}", data={"csrf": tk}).json()["nueva"] is True   # sin el tope de 6 por hora
+
+
+def test_admin_pide_el_mes_que_sigue_del_historial(ctx, gh):
+    _, uid, _ = listo(ctx, gh)
+    with ctx.sesiones() as db:
+        from web.modelos import Usuario
+        db.get(Usuario, uid).historial_pendiente = True
+        db.commit()
+    adm, tk = _admin(ctx)
+    assert adm.post(f"/admin/sync/{uid}", data={"csrf": tk}).json()["sinc"]["tipo"] == "historial"
+
+
+def test_admin_no_ve_botones_de_la_persona(ctx, gh):
+    _, uid, _ = listo(ctx, gh)
+    gh.secs = []
+    adm, tk = _admin(ctx)
+    j = adm.post(f"/admin/sync/{uid}", data={"csrf": tk}).json()["sinc"]
+    assert j["error"] == "sin_key" and j["accion"] is None
+    assert "error: Todavía no veo tu key" in adm.get("/admin").text
+
+
+def test_admin_sync_solo_admin_y_sin_app(ctx, gh):
+    cl, uid, tk = listo(ctx, gh)
+    assert cl.get(f"/admin/sync/{uid}").status_code == 404
+    assert cl.post(f"/admin/sync/{uid}", data={"csrf": tk}).status_code == 404
+    adm, atk = _admin(ctx)
+    assert adm.post(f"/admin/sync/{uid}").status_code == 403
+    assert adm.get("/admin/sync/999999").status_code == 404
+    from ayudas import crear_usuario
+    sin_id = crear_usuario(ctx, "sinapp@x.com")
+    r = adm.post(f"/admin/sync/{sin_id}", data={"csrf": atk})
+    assert r.status_code == 409 and r.json()["texto"] == "No tiene la GitHub App conectada." and "url" not in r.json()
+    assert gh.disparos == []
