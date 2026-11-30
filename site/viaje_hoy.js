@@ -1,9 +1,11 @@
-// La tarjeta de Tu viaje en Hoy (objeto `VIAJE_HOY`): el camino en línea con los dibujos de sus ciudades y el corredor. Con kilómetros
-// nuevos desde lo último visto en este teléfono, el corredor corre y festeja (más en la meta), solo con la tarjeta a la vista. Python
-// decide estado, lugares y kilómetros (`ui.viaje`); aquí solo se dibuja. Usa corredor.js y viaje_dibujos.js; se pide solo con viaje en curso.
+// La tarjeta de Tu viaje en Hoy (objeto `VIAJE_HOY`): el camino en línea con los dibujos de sus ciudades y el corredor (en la de un grupo,
+// un pelotón con los colores de cada quien). Con kilómetros nuevos desde lo último visto en este teléfono, corre y festeja (más en la meta),
+// solo con la tarjeta a la vista. Python decide estado, lugares, kilómetros y quiénes corren (`ui.viaje`, `ui.viajes_grupo`); aquí solo se
+// dibuja. Usa corredor.js y viaje_dibujos.js; se pide solo con viaje en curso.
 const VIAJE_HOY = (() => {
   const ALTO = 82, Y = 60, K = 0.7, KD = 0.62, MARGEN = 18;
-  const CHOCA = 27, ORILLA = 30;   // a menos de CHOCA el corredor tapa una ciudad; ORILLA = lo más que se acerca a la salida y a la meta
+  // a menos de CHOCA el corredor tapa una ciudad; ORILLA = lo más que se acerca a la salida y a la meta (un pelotón suma su medio ancho de más)
+  const CHOCA = 27, ORILLA = 30;
   const ESPERA = 500, CARRERA = 2800, LETRERO = 1400;   // ms: antes de salir, corriendo y lo que se queda «Pasaste…»
   const AVANCE = { dura: 1600, saltos: 3, alto: 7, meta: false };   // el festejo tras avanzar
   const LLEGADA = { dura: 4200, saltos: 6, alto: 14, meta: true };   // el de la meta: más y más alto, con papelitos
@@ -18,8 +20,15 @@ const VIAJE_HOY = (() => {
   const sinMovimiento = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
   // lo último visto es de esta tarjeta: el mapa lleva el suyo y no pierde su carrera
   // (el regreso agrega su sentido: no corre «hacia atrás» desde lo visto en la ida)
-  const llaveDe = (cuenta, ruta, sentido) =>
-    (cuenta === undefined || cuenta === null ? null : `viaje-hoy-${cuenta}-${ruta}${sentido === "regreso" ? "-regreso" : ""}`);
+  // (cada grupo lleva la suya, aparte de la personal)
+  const llaveDe = (cuenta, v) => (cuenta === undefined || cuenta === null ? null
+    : `viaje-hoy-${cuenta}-${v.grupo_id === undefined ? "" : `g${v.grupo_id}-`}${v.ruta_id}${v.sentido === "regreso" ? "-regreso" : ""}`);
+  /** El título mientras se mueve (quieto manda el de la tarjeta). El de un grupo lleva su nombre. */
+  const tituloDe = (v, llego) => {
+    const regreso = v.sentido === "regreso";
+    if (typeof v.grupo !== "string") return T(llego ? "sitio.viaje.hoy_llego_t" : regreso ? "sitio.viaje.hoy_regreso_t" : "sitio.viaje.hoy_t", { ruta: v.ruta });
+    return T(llego ? "sitio.viaje.hoy_g_llego_t" : regreso ? "sitio.viaje.hoy_g_regreso_t" : "sitio.viaje.hoy_g_t", { grupo: v.grupo, ruta: v.ruta });
+  };
   const leer = (llave) => {   // número | null (nada guardado o roto) | undefined (el teléfono no deja leer)
     let t;
     try { t = localStorage.getItem(llave); } catch (e) { return undefined; }
@@ -35,6 +44,9 @@ const VIAJE_HOY = (() => {
     const caja = el.querySelector(".vr-dib"), titulo = el.querySelector(".vr-t"), falta = el.querySelector(".vr-falta"), kms = el.querySelector(".vr-km");
     const finales = [titulo.textContent, falta.textContent, kms.textContent];   // los de Python, para cuando queda quieto
     let W = 0, svg, hecho, corredor, papeles = null, lugares = [], ultimo = [v.km, 0, false, null, null];
+    // en un grupo la lista trae primero a quien mira: se voltea para que vaya al frente (y encima)
+    const grupo = v.corredores ? v.corredores.map((c) => ({ foto: c.foto, color: DIBUJOS.col("g" + c.color) })).reverse() : null;
+    const extra = grupo ? CORREDOR.caja(grupo.length, 0, K).x1 - CORREDOR.caja(1, 0, K).x1 : 0, orilla = ORILLA + extra, choca = CHOCA + extra;
 
     function arma() {
       W = caja.clientWidth;
@@ -63,7 +75,7 @@ const VIAJE_HOY = (() => {
         if (x0 < 0 || x0 + w > W || puestos.some(([a, b]) => x0 < b + 8 && x0 + w > a - 8)) t.remove();
         else { puestos.push([x0, x0 + w]); s.texto = t; }
       });
-      corredor = CORREDOR.monito(svg, { foto: v.foto });
+      corredor = grupo ? CORREDOR.peloton(svg, grupo, 0) : CORREDOR.monito(svg, { foto: v.foto });
       corredor.x = x;
       pinta(...ultimo);
     }
@@ -86,14 +98,14 @@ const VIAJE_HOY = (() => {
     function pinta(k, ms, corre, fiesta, letrero) {
       ultimo = [k, ms, corre, fiesta, letrero];
       const llego = k >= v.total, quieto = !corre && !fiesta && k === v.km;
-      titulo.textContent = quieto ? finales[0] : T(llego ? "sitio.viaje.hoy_llego_t" : v.sentido === "regreso" ? "sitio.viaje.hoy_regreso_t" : "sitio.viaje.hoy_t", { ruta: v.ruta });
+      titulo.textContent = quieto ? finales[0] : tituloDe(v, llego);
       const sigue = v.lugares.find((s) => s.km > k);
       falta.textContent = letrero || (quieto ? finales[1] : sigue ? T("sitio.viaje.hoy_falta", { n: num(sigue.km - k), lugar: sigue.nombre }) : "");
       kms.textContent = quieto ? finales[2] : T("sitio.viaje.hoy_km", { km: num(k), total: fmt(v.total, 0) });
       if (!corredor) return;
       hecho.setAttribute("x2", corredor.x(k));
       hecho.setAttribute("visibility", k > 0 ? "visible" : "hidden");
-      const donde = Math.min(Math.max(corredor.x(k), MARGEN + ORILLA), W - MARGEN - ORILLA);   // en las orillas no tapa salida ni meta
+      const donde = Math.min(Math.max(corredor.x(k), MARGEN + orilla), W - MARGEN - orilla);   // en las orillas no tapa salida ni meta
       let salto = corre ? Math.abs(Math.sin(ms / 95)) * 2.5 : 0, lado = 1;
       if (fiesta) {
         const vuelta = (fiesta.f / fiesta.dura) * fiesta.saltos;
@@ -103,7 +115,7 @@ const VIAJE_HOY = (() => {
       corredor.coloca(donde, Y - 4 - salto, K, lado);
       corredor.pose(corre ? "corre" : fiesta || llego ? "gana" : "quieto", corre ? ms / 95 : fiesta ? fiesta.f / 90 : 0);
       lugares.forEach((s) => {
-        const si = k >= s.km, tapado = Math.abs(donde - s.x) < CHOCA;
+        const si = k >= s.km, tapado = Math.abs(donde - s.x) < choca;
         s.g.classList.toggle("si", si);
         s.g.classList.toggle("tapado", tapado);
         if (s.texto) s.texto.classList.toggle("si", si);
@@ -121,10 +133,10 @@ const VIAJE_HOY = (() => {
     };
   }
 
-  /** Pinta la tarjeta `el` (ya en la página) con `v` = `ui.viaje`; `cuenta` = la llave de la cuenta en este teléfono (sin ella, quieto). */
+  /** Pinta la tarjeta `el` (ya en la página) con `v` = `ui.viaje` o una de `ui.viajes_grupo`; `cuenta` = la llave de la cuenta en este teléfono (sin ella, quieto). */
   function pintar(el, v, cuenta) {
     if (!el.isConnected) return;   // Hoy se volvió a pintar mientras llegaba el código: esa tarjeta nueva se pinta aparte
-    const d = dibujo(el, v), llave = llaveDe(cuenta, v.ruta_id, v.sentido), visto = llave ? leer(llave) : undefined;
+    const d = dibujo(el, v), deGrupo = typeof v.grupo === "string", llave = llaveDe(cuenta, v), visto = llave ? leer(llave) : undefined;
     const miraPantalla = typeof IntersectionObserver !== "undefined";
     const desde = visto === undefined || sinMovimiento() || !miraPantalla ? v.km : desdeDe(visto, v.km);
     const anima = desde < v.km, festejo = v.km >= v.total ? LLEGADA : AVANCE;
@@ -156,11 +168,12 @@ const VIAJE_HOY = (() => {
         if (s.km < v.total) { paso = ms; lugar = s.nombre; d.brinca(s.km); }
       });
       const f = ms - ESPERA - CARRERA;   // ms festejando
-      let fiesta = null, letrero = ms - paso < LETRERO ? T("sitio.viaje.hoy_paso", { lugar }) : null;
+      let fiesta = null, letrero = ms - paso < LETRERO ? T(deGrupo ? "sitio.viaje.hoy_g_paso" : "sitio.viaje.hoy_paso", { lugar }) : null;
       if (f >= 0 && f < festejo.dura) {
         if (!festejando) { festejando = true; guardar(llave, v.km); if (festejo.meta) d.late(); }
         fiesta = { ...festejo, f };
-        letrero = festejo.meta ? T("sitio.viaje.hoy_llegaste", { ruta: v.ruta }) : T("sitio.viaje.hoy_avanzo", { n: num(v.km - desde) });
+        letrero = festejo.meta ? T(deGrupo ? "sitio.viaje.hoy_g_llegaron" : "sitio.viaje.hoy_llegaste", { ruta: v.ruta })
+          : T(deGrupo ? "sitio.viaje.hoy_g_avanzo" : "sitio.viaje.hoy_avanzo", { n: num(v.km - desde) });
       }
       if (f >= festejo.dura) { d.pinta(v.km, 0, false, null, null); parar(); return; }
       d.pinta(k, ms, u > 0 && u < 1, fiesta, letrero);

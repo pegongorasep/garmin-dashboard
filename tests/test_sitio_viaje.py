@@ -4,6 +4,7 @@ import json
 import re
 import subprocess
 
+import pytest
 from test_sitio_arte import DOM, SITE, con_node
 
 import viaje as v
@@ -1017,6 +1018,95 @@ console.log(JSON.stringify({ antes, a_medias, pausa, vistos: [...vistos], fin: [
     assert "paso Dzibilchaltún" in r["vistos"] and "avanzo 11" in r["vistos"] and not any(x.startswith("llegaste") for x in r["vistos"])
     assert r["fin"] == ["titulo", "falta", "km"] and r["guardado"] == {"viaje-hoy-7-progreso": "23"}   # quieto: los textos de Python
     assert {"corre", "gana", "quieto"} <= set(r["posturas"]) and r["queda"] == [0, False]
+
+
+# Un viaje de grupo: la misma tarjeta con el pelotón de verdad (corredor.js) en lugar del corredor suelto.
+GRUPO = """
+const puestos = [], listas = [];
+const real = CORREDOR_REAL.peloton;
+CORREDOR.caja = CORREDOR_REAL.caja;
+CORREDOR.peloton = (_, lista, resto) => { listas.push([lista, resto]); return { coloca: (x) => puestos.push(x), pose: (m) => posturas.push(m) }; };
+const deGrupo = (km, n = 3) => ({ ...viaje(km), grupo_id: 4, grupo: "Los {ruta}",
+  corredores: [{ foto: "/perfil/foto/1", color: 2 }, { foto: null, color: 1 }, { foto: null, color: 3 }].slice(0, n) });
+"""
+
+
+def _tarjeta_grupo(js):
+    mono = (SITE / "corredor.js").read_text(encoding="utf-8").replace("const CORREDOR = ", "const CORREDOR_REAL = ")
+    return _tarjeta_hoy(mono + GRUPO + js)
+
+
+@con_node
+def test_hoy_el_grupo_corre_en_peloton_con_quien_mira_al_frente_y_su_propia_llave():
+    r = _tarjeta_grupo("""
+guardado["viaje-hoy-7-progreso"] = "35";   // lo visto en el viaje personal
+guardado["viaje-hoy-7-g4-progreso"] = "12";
+const el = tarjeta(), dice = () => el.partes[".vr-falta"].textContent;
+VIAJE_HOY.pintar(el, deGrupo(23), 7); ve(1);
+const titulos = new Set();
+avanza(10000, () => { titulos.add(el.partes[".vr-t"].textContent); return dice(); });
+VIAJE_HOY.pintar(tarjeta(), { ...deGrupo(5), sentido: "regreso" }, 7); ve(1);
+console.log(JSON.stringify({ lista: listas[0], vistos: [...vistos], titulos: [...titulos], guardado }));
+""")
+    assert r["lista"] == [[{"foto": None, "color": "g3"}, {"foto": None, "color": "g1"},
+                          {"foto": "/perfil/foto/1", "color": "g2"}], 0]
+    assert "g_paso Dzibilchaltún" in r["vistos"] and "g_avanzo 11" in r["vistos"]
+    assert "g_t Los {ruta}|Progreso" in r["titulos"]
+    assert r["guardado"] == {"viaje-hoy-7-progreso": "35", "viaje-hoy-7-g4-progreso": "23", "viaje-hoy-7-g4-progreso-regreso": "5"}
+
+
+@con_node
+@pytest.mark.parametrize("n", [1, 2, 3])
+def test_hoy_el_peloton_no_se_sale_ni_tapa_la_salida_ni_la_meta(n):
+    r = _tarjeta_grupo("""
+const tapadas = () => { const g = []; const busca = (x) => { if (x.attrs && x.attrs.class === "vr-lugar") g.push(x.classList.s.has("tapado")); (x.childNodes || []).forEach(busca); };
+  busca(el.partes[".vr-dib"]); return g; };
+let el; const orillas = [];
+for (const km of [0, 35]) {
+  el = tarjeta(); const hijos = el.partes[".vr-dib"]; hijos.appendChild = elem("x").appendChild;
+  VIAJE_HOY.pintar(el, deGrupo(km, %d), 7);
+  orillas.push([puestos.at(-1), tapadas()]);
+}
+const c = CORREDOR.caja(%d, 0, 0.7);
+console.log(JSON.stringify({ orillas, caja: [c.x0, c.x1] }));
+""" % (n, n))
+    (inicio, t0), (meta, t1) = r["orillas"]
+    assert inicio + r["caja"][0] > 18 and meta + r["caja"][1] < 320 - 18   # entre la salida y la meta, sin encimarlas
+    assert t0 and not t0[0] and not t0[-1] and not t1[0] and not t1[-1]
+
+
+@con_node
+def test_hoy_el_grupo_festeja_la_llegada_en_plural():
+    r = _tarjeta_grupo("""
+guardado["viaje-hoy-7-g4-progreso"] = "29";
+const el = tarjeta(), dice = () => el.partes[".vr-falta"].textContent;
+VIAJE_HOY.pintar(el, deGrupo(35), 7); ve(1); avanza(20000, dice);
+console.log(JSON.stringify([...vistos]));
+""")
+    assert "g_llegaron Progreso" in r and not any(x.startswith("llegaste") for x in r)
+
+
+@con_node
+def test_hoy_una_tarjeta_por_grupo_con_su_liga_y_ninguna_para_el_coach():
+    src = (SITE / "app.js").read_text(encoding="utf-8")
+    trozo = src[src.index("function tarjetaCamino(v)"):src.index("/** La cuenta para `NOTIF`")]
+    r = _node("""
+(() => {   // aparte: aquí `ui`, `h` y `T` son de mentiras
+let coach = "", UI = {};
+const ui = () => UI, deCoach = () => coach, T = (k, v) => k.replace("sitio.viaje.", "") + (v ? " " + Object.values(v).join("|") : ""), fmt = (n) => String(n);
+const h = (tag, at, ...hijos) => ({ tag, at, hijos });
+""" + trozo + """
+const base = { ruta: "Progreso", sentido: "ida", km: 5, total: 35 };
+UI = { viajes_grupo: [{ ...base, estado: "en_camino", grupo_id: 3, grupo: "<b>Los</b>", falta: { lugar: "X", km: 12 } },
+  { ...base, estado: "llego", grupo_id: 8, grupo: "Otros", km: 35 }] };
+const dos = tarjetasViajeGrupo().map((x) => [x.at.href, x.hijos[0].hijos[0].hijos[0], x.hijos[2].hijos[0].hijos[0]]);
+coach = "coach_"; const del_coach = tarjetasViajeGrupo().length;
+coach = ""; UI = {}; console.log(JSON.stringify({ dos, del_coach, sin: tarjetasViajeGrupo().length, personal: tarjetaViajeHoy() }));
+})();
+""")
+    assert r["dos"] == [["#juntos/3/viaje", "hoy_g_t <b>Los</b>|Progreso", "hoy_falta 12|X"],
+                        ["#juntos/8/viaje", "hoy_g_llego_t Otros|Progreso", "hoy_g_sigue"]]
+    assert r["del_coach"] == 0 and r["sin"] == 0 and r["personal"] is None
 
 
 @con_node
