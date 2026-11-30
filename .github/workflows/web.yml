@@ -15,15 +15,16 @@ env:
   REPOSITORIO: web   # repo de Artifact Registry
 
 jobs:
-  # Dos máquinas a la vez: las pruebas de la web y el resto (entre las dos son todas las de tests/)
+  # Las pruebas se reparten entre las máquinas de `matrix.parte`, una y una (`--parte i/n`, tests/conftest.py).
+  # Para agregar una máquina solo se agrega su número a la lista; el último paso avisa cuándo conviene.
   pruebas:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { grupo: web, rutas: "tests/test_web_*.py" }
-          - { grupo: resto, rutas: "tests --ignore-glob=tests/test_web_*.py" }
+        parte: [1, 2, 3]
+    env:
+      LIMITE_PRUEBAS_S: 60   # si pytest tarda más que esto en una máquina, sale el aviso
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -32,9 +33,18 @@ jobs:
           cache: pip
       - run: pip install -r requirements.txt -r web/requirements.txt -r requirements-dev.txt
       - run: pip-audit -r requirements.txt -r web/requirements.txt
-        if: matrix.grupo == 'web'
+        if: matrix.parte == 1
       - run: ruff check .
-      - run: python -m pytest -q -n auto --dist worksteal ${{ matrix.rutas }}
+        if: matrix.parte == 1
+      # Con `bash -e`, si pytest falla el paso termina ahí (sin aviso)
+      - name: Pruebas
+        run: |
+          SECONDS=0
+          python -m pytest -q -n auto --dist worksteal tests --parte "${{ matrix.parte }}/${{ strategy.job-total }}"
+          echo "Parte ${{ matrix.parte }}/${{ strategy.job-total }}: ${SECONDS} s (límite ${LIMITE_PRUEBAS_S} s)" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$SECONDS" -gt "$LIMITE_PRUEBAS_S" ]; then
+            echo "::warning title=Conviene otra máquina de pruebas::La parte ${{ matrix.parte }}/${{ strategy.job-total }} tardó ${SECONDS} s (límite ${LIMITE_PRUEBAS_S} s). Si se repite, agrega un número a matrix.parte en web.yml."
+          fi
 
   # Se construye mientras corren las pruebas; solo se publica si todo pasa (job desplegar)
   imagen:

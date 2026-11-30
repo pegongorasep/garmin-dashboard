@@ -11,6 +11,19 @@ i18n.ESTRICTO = True   # en pruebas, una clave que falta lanza error
 ROOT = Path(__file__).parent.parent
 
 
+def pytest_addoption(parser):
+    parser.addoption("--parte", metavar="i/n", help="correr solo la parte i de n (así reparte web.yml las pruebas entre máquinas)")
+
+
+def pytest_collection_modifyitems(config, items):
+    """`--parte 2/3` deja las pruebas 2, 5, 8…: una y una, cada parte recibe pruebas de todos los archivos y quedan parejas."""
+    if parte := config.getoption("--parte"):
+        i, _, n = parte.partition("/")
+        if not (i.isdigit() and n.isdigit() and 1 <= int(i) <= int(n)):
+            raise pytest.UsageError(f"--parte debe ser i/n con 1 <= i <= n, no «{parte}»")
+        items[:] = items[int(i) - 1::int(n)]
+
+
 @pytest.fixture
 def web_ctx():
     """App de la web con SQLite en memoria, correo falso (lista `enviados`) y cliente HTTPS."""

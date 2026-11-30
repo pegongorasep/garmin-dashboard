@@ -36,6 +36,7 @@ def test_estan_los_articulos_y_cada_uno_tiene_tema():
 
 
 def test_una_lectura_que_falta_en_un_tema_no_rompe(monkeypatch):
+    assert aprende.articulo("zonas", aprende.IDIOMA_CONTENIDO)   # misma llamada que `temas`: queda en la caché antes de falsear `safe_load`
     monkeypatch.setattr(aprende.yaml, "safe_load", lambda txt: {"temas": [{"id": "x", "titulo": "X", "lecturas": ["no-existe", "zonas"]},
                                                                             {"id": "y", "titulo": "Y", "lecturas": ["tampoco"]}]})
     aprende.temas.cache_clear()
