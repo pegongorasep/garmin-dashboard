@@ -228,7 +228,8 @@ def calcular(db: Session, usuario: Usuario, ahora_utc: datetime | None = None, p
              sync: dict | None = None, editable: bool = True, registrar: bool = False, viaje: bool = False) -> dict:
     """data.json de la persona (con el aviso de repo atrasado, que no se guarda en la caché porque depende de la hora).
     `registrar`: solo cuando la propia persona lo pide, anota sus logros nuevos (`logros.py`); `ui.logros` (contadores) va siempre.
-    `viaje`: solo el `data.json` de la propia persona en el sitio (`ui.viaje`, Tu viaje en Hoy); nunca coach, grupo ni MCP.
+    `viaje`: solo el `data.json` de la propia persona en el sitio (`ui.viaje` y `ui.viajes_grupo`, Tu viaje en Hoy); nunca coach, grupo
+    ni MCP.
     Truena con SinConfig o DataInvalido."""
     # Todo lo que se reparte por la petición se lee una vez: los ajustes y la config (valores: la caché hace commit y expira los objetos),
     # las actividades a mano y lo que Hoy necesita de grupos, avisos y pasos (`primer_inicio.hechos_de`).
@@ -261,6 +262,11 @@ def calcular(db: Session, usuario: Usuario, ahora_utc: datetime | None = None, p
         estado_viaje = viaje_estado.para_hoy(db, usuario, hoy_viaje, hechos.saltados, hechos.actividad, cfg["idioma"])
         if estado_viaje is not None:
             salida["ui"]["viaje"] = estado_viaje
+        if n_grupos:
+            from . import viaje_grupo   # import tardío: viaje_grupo usa ajustes_web, que usa este módulo
+            de_grupo = viaje_grupo.para_hoy(db, usuario, hoy_viaje, cfg["idioma"])
+            if de_grupo:
+                salida["ui"]["viajes_grupo"] = de_grupo
     salida["ui"]["logros"] = logros.resumen(db, uid, base, conteo=conteo)   # fuera de la caché: los contadores no quedan viejos
     salida["ui"].update(_ui_saltos(cfg, salida["ui"], ahora_naive, editable))
     # También fuera de la caché: se van al marcarlos vistos. El coach no los ve: son del atleta y siguen pendientes.

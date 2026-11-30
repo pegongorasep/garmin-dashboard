@@ -30,6 +30,29 @@ PROHIBIDAS = {"activityId", "activityName", "ownerDisplayName", "ownerFullName",
 PREFIJOS_LIGAS = ("https://github.com/", "https://connect.garmin.com/app/settings/")
 
 
+def _lugares_valen(lugares) -> bool:
+    """Los lugares de una tarjeta de Tu viaje en Hoy."""
+    return isinstance(lugares, list) and all(isinstance(x, dict) and set(x) == {"nombre", "km", "dibujo"} for x in lugares)
+
+
+def _foto_vale(foto) -> bool:
+    return foto is None or bool(re.fullmatch(r"/perfil/foto/\d+", str(foto)))
+
+
+def _viaje_grupo_vale(x) -> bool:
+    """Una tarjeta de `ui.viajes_grupo`: dos formas exactas, sin fechas."""
+    tarjeta = {"estado", "grupo_id", "grupo", "ruta_id", "ruta", "sentido", "km", "total", "lugares", "corredores"}
+    formas = {"en_camino": tarjeta | {"pct", "falta"}, "llego": tarjeta}
+    if not isinstance(x, dict) or set(x) != formas.get(str(x.get("estado")), None):
+        return False
+    corredores = x["corredores"]
+    return (type(x["grupo_id"]) is int and x["sentido"] in ("ida", "regreso") and _lugares_valen(x["lugares"])
+            and ("falta" not in x or (isinstance(x["falta"], dict) and set(x["falta"]) == {"lugar", "km"}))
+            and isinstance(corredores, list) and len(corredores) <= 3
+            and all(isinstance(c, dict) and set(c) == {"foto", "color"} and _foto_vale(c["foto"])
+                    and type(c["color"]) is int and 1 <= c["color"] <= 12 for c in corredores))
+
+
 def problemas(datos: dict) -> list:
     out = []
     if not isinstance(datos, dict):
@@ -54,7 +77,8 @@ def problemas(datos: dict) -> list:
             for i, v in enumerate(o):
                 recorrer(v, f"{ruta}[{i}]")
         elif isinstance(o, str) and o.startswith("http") and o != permitida and not (
-                ruta.startswith("/ui/repo_estado/") and o.startswith(PREFIJOS_LIGAS)):
+                ruta.startswith("/ui/repo_estado/") and o.startswith(PREFIJOS_LIGAS)) and not re.fullmatch(
+                r"/ui/viajes_grupo\[\d+\]/grupo", ruta):   # el nombre del grupo es texto libre: no puede tumbar Hoy
             out.append(f"URL en el JSON: {ruta}")
     recorrer(datos, "")
     for k, v in ((datos.get("ui") or {}).get("editar_manual") or {}).items():   # liga de editar lo registrado a mano: solo rutas propias
@@ -74,11 +98,13 @@ def problemas(datos: dict) -> list:
         if not isinstance(viaje, dict) or set(viaje) != formas.get(viaje.get("estado"), None):
             out.append("ui.viaje no vale")
         elif "lugares" in viaje and not (
-                all(isinstance(x, dict) and set(x) == {"nombre", "km", "dibujo"} for x in viaje["lugares"])
-                and (viaje["foto"] is None or re.fullmatch(r"/perfil/foto/\d+", str(viaje["foto"])))
+                _lugares_valen(viaje["lugares"]) and _foto_vale(viaje["foto"])
                 and viaje["sentido"] in ("ida", "regreso")
                 and ("falta" not in viaje or set(viaje["falta"]) == {"lugar", "km"})):
             out.append("ui.viaje no vale")
+    de_grupo = (datos.get("ui") or {}).get("viajes_grupo")   # los viajes de grupo en Hoy
+    if de_grupo is not None and not (isinstance(de_grupo, list) and all(_viaje_grupo_vale(x) for x in de_grupo)):
+        out.append("ui.viajes_grupo no vale")
     porques = (datos.get("ui") or {}).get("porques")   # ligas «¿Por qué?»: solo rutas propias de Aprende
     if porques is not None:
         lectura = lambda v: bool(re.fullmatch(r"/aprende/[a-z0-9-]+", str(v)))   # noqa: E731

@@ -274,12 +274,25 @@ def borrar_viaje(db: Session, uid: int) -> None:
     db.execute(sa.delete(PasoLugar).where(PasoLugar.usuario_id == uid))
 
 
+def lugares_de(salida: dict, ruta: dict) -> list[dict]:
+    """Los lugares que pinta la tarjeta de Hoy, en el orden en que se recorren (la salida en el km 0)."""
+    return [{"nombre": x["nombre"], "km": x["km"], "dibujo": x["dibujo"]} for x in ({**salida, "km": 0}, *ruta["paradas"])]
+
+
+def camino_de(ruta: dict, km: float) -> dict:
+    """Lo que la tarjeta de Hoy dice de una ruta en curso ya vista en su sentido, con `km` avanzados: {km, pct, falta: {lugar, km}}."""
+    # en camino nunca se redondea hasta la meta (35 de 35 sin haber llegado)
+    visto = min(round(km, 1), round(ruta["km"] - 0.1, 1))
+    sigue = next(x for x in ruta["paradas"] if x["km"] > visto)
+    return {"km": visto, "pct": round(min(km, ruta["km"]) / ruta["km"] * 100, 1),
+            "falta": {"lugar": sigue["nombre"], "km": round(sigue["km"] - visto, 1)}}
+
+
 def _tarjeta(db: Session, usuario: Usuario, salida: dict, ruta: dict, km: float, sentido: str) -> dict:
     """Lo que pinta la tarjeta de Hoy de una ruta ya vista en su sentido: su id, a dónde va (`ruta`), km, total, los lugares en el orden
     en que se recorren (la salida en el km 0) y la foto propia (la cara del corredor; None sin foto)."""
-    lugares = [{"nombre": x["nombre"], "km": x["km"], "dibujo": x["dibujo"]} for x in ({**salida, "km": 0}, *ruta["paradas"])]
-    return {"ruta_id": ruta["id"], "ruta": ruta["nombre"], "sentido": sentido, "km": km, "total": ruta["km"], "lugares": lugares,
-            "foto": perfil.urls_foto(db, [usuario.id]).get(usuario.id)}
+    return {"ruta_id": ruta["id"], "ruta": ruta["nombre"], "sentido": sentido, "km": km, "total": ruta["km"],
+            "lugares": lugares_de(salida, ruta), "foto": perfil.urls_foto(db, [usuario.id]).get(usuario.id)}
 
 
 def para_hoy(db: Session, usuario: Usuario, hoy: date, saltados: set, con_actividad: bool, idioma: str = "es") -> dict | None:
@@ -317,12 +330,8 @@ def para_hoy(db: Session, usuario: Usuario, hoy: date, saltados: set, con_activi
         if km >= ruta["km"] - 0.01 and revisar(db, usuario, hoy) is not None:
             return {"estado": "llego", **_tarjeta(db, usuario, salida, vista, ruta["km"], sentido)}
         viaje_lugares.revisar(db, tramos, "p", ruta, km, commit=True)
-        # en camino nunca se redondea hasta la meta (35 de 35 sin haber llegado)
-        visto = min(round(km, 1), round(ruta["km"] - 0.1, 1))
-        sigue = next(x for x in vista["paradas"] if x["km"] > visto)
-        return {"estado": "en_camino", "pct": round(min(km, ruta["km"]) / ruta["km"] * 100, 1),
-                "falta": {"lugar": sigue["nombre"], "km": round(sigue["km"] - visto, 1)},
-                **_tarjeta(db, usuario, salida, vista, visto, sentido)}
+        camino = camino_de(vista, km)
+        return {"estado": "en_camino", **_tarjeta(db, usuario, salida, vista, camino["km"], sentido), **camino}
     except Exception:   # noqa: BLE001 - Hoy no depende del viaje
         log.exception("ui.viaje de usuario %s", usuario.id)
         db.rollback()

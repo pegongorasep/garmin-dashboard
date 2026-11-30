@@ -6,13 +6,15 @@ Suman los km de todos los miembros no pausados desde que empieza el viaje o desd
 Nunca sale una fecha ni una actividad: solo km por persona y quiénes corren en el mapa (`peloton`). El único id de usuario que sale es el
 de la dirección de la foto (`/perfil/foto/<id>`, que los compañeros ya ven) de quienes siguen en el grupo sin pausar. La llegada se detecta al abrir (`revisar`) y es idempotente
 (bloquea la fila del viaje). Los ganchos (`entra`, `cierra`, `borrar`) los llaman grupos.py y cuenta.py y no hacen nada sin viaje.
-Los sellos se escriben aquí (clave `g<id>`) y nunca se borran con el grupo."""
+Los sellos se escriben aquí (clave `g<id>`) y nunca se borran con el grupo.
+Hoy (`ui.viajes_grupo`): `para_hoy` arma una tarjeta por cada grupo con viaje en curso o recién llegado, y de paso revisa la llegada."""
+import logging
 import math
 from datetime import date, timedelta
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
-from sqlalchemy import delete, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -21,14 +23,17 @@ from dashboard import viaje as v
 
 from . import ajustes_web, grupos, perfil, viaje_km, viaje_lugares
 from .deps import actual, formulario, get_db
-from .modelos import Grupo, Sello, Viaje, ViajeTramo
+from .modelos import Grupo, MiembroGrupo, Sello, Viaje, ViajeTramo
 from .viaje import SEMANAS_META, _duracion, _en_mapa, _escenas, _lado, _mapa, _num, _ruta, _t, vista_otra, vista_propia
-from .viaje_estado import sentido_de
+from .viaje_estado import camino_de, lugares_de, sentido_de
 
+log = logging.getLogger(__name__)
 router = APIRouter()
 _SIN_CACHE = {"Cache-Control": "no-store"}
 COLORES = 12   # tantos como miembros caben en un grupo (`grupos.MAX_MIEMBROS`)
 EN_ESCENAS, EN_MAPA = 5, 3   # cuántos corredores salen como máximo en las escenas y en el mapa
+EN_HOY = 3       # cuántas cabecitas salen en la tarjeta de Hoy
+DIAS_LLEGO = 3   # en Hoy, «¡Llegaron!» se quita solo pasados estos días desde la fecha del sello del grupo
 
 
 def hoy_de(request: Request, db: Session, usuario) -> date:
@@ -324,16 +329,23 @@ def _vuelta_terminada(tramos: list[ViajeTramo], ruta: dict, sentido: str) -> lis
     return vueltas[-1] if vueltas else actual_
 
 
-def _personas(d: _Datos, tramos: list[ViajeTramo], ruta_km: float, yo: int, total_km: float, total_pct: float):
-    """(personas, otros, peloton) sin ranking. Con nombre, color y corredor solo quien sigue en el grupo y no está pausado; el resto, junto,
-    en gris."""
+def _colores(d: _Datos) -> tuple[dict, dict[int, int]]:
+    """({id: usuario} de quienes siguen en el grupo sin pausar, {id: color 1-12}). El color es estable: por orden del primer tramo de cada
+    persona."""
     activos = {u.id: u for m, u in d.miembros if not m.pausado}
     color: dict[int, int] = {}
-    for t in d.tramos:   # color estable: por orden del primer tramo de cada persona
+    for t in d.tramos:
         if t.usuario_id is not None and t.usuario_id not in color:
             color[t.usuario_id] = len(color) % COLORES + 1
     for uid in activos:   # quien aún no tiene tramo en este viaje (llegó mientras no había ruta) toma el siguiente color
         color.setdefault(uid, len(color) % COLORES + 1)
+    return activos, color
+
+
+def _personas(d: _Datos, tramos: list[ViajeTramo], ruta_km: float, yo: int, total_km: float, total_pct: float):
+    """(personas, otros, peloton) sin ranking. Con nombre, color y corredor solo quien sigue en el grupo y no está pausado; el resto, junto,
+    en gris."""
+    activos, color = _colores(d)
     filas_t = [{"usuario_id": t.usuario_id, "nombre": grupos.nombre_de(activos[t.usuario_id]) if t.usuario_id in activos else None,
                 "km": d.km_vivo(t), "cerrado": t.usuario_id not in activos} for t in tramos]
     con_tramo = {t.usuario_id for t in tramos}
@@ -377,6 +389,80 @@ def resumen(db: Session, grupo_id: int, admin: bool, idioma: str = "es") -> dict
     if r and sentido == "regreso":
         r = _lado(datos_viaje.cargar(viaje.pais, idioma), r, sentido)[1]
     return {"estado": estado, "ruta": r["nombre"] if r else None, "sentido": sentido}
+
+
+def _corredores_hoy(d: _Datos, tramos: list[ViajeTramo], yo: int) -> list[dict]:
+    """Las cabecitas de la tarjeta de Hoy, máximo `EN_HOY`: la propia al frente (aunque lleve 0 km) y quienes más km llevan en esa vuelta
+    (1 km o más). Los demás salen en orden alfabético, no por km. Solo quien sigue en el grupo sin pausar. -> [{foto, color}]"""
+    activos, color = _colores(d)
+    km: dict[int, float] = {}
+    for t in tramos:
+        if t.usuario_id in activos:
+            km[t.usuario_id] = km.get(t.usuario_id, 0.0) + d.km_vivo(t)
+    nombre = lambda u: (grupos.nombre_de(activos[u]).casefold(), u)   # noqa: E731
+    otros = sorted((u for u in activos if u != yo and km.get(u, 0.0) >= 1.0), key=lambda u: (-km[u], nombre(u)))
+    propia = [yo] if yo in activos else []
+    elegidos = propia + sorted(otros[:EN_HOY - len(propia)], key=nombre)
+    return [{"foto": d.fotos.get(u), "color": color[u]} for u in elegidos]
+
+
+def _tarjeta_hoy(db: Session, grupo_id: int, yo: int, hoy: date, idioma: str) -> dict | None:
+    """La tarjeta de Hoy de un grupo (sin su id ni su nombre) o None si no hay nada que mostrar. Revisa la llegada y hace commit."""
+    viaje = viaje_de(db, grupo_id)
+    if viaje is None:
+        return None
+    d = _Datos(db, viaje, grupo_id, miembros=True)
+    _revisar(db, viaje, d, hoy)
+    _lugares(db, viaje, d)
+    db.commit()
+    llego = viaje.ruta is None
+    if llego:
+        if viaje.abandonado or not d.tramos:
+            return None
+        ruta_id, sentido = d.tramos[-1].ruta, sentido_de(d.tramos[-1])
+        fecha = db.scalar(select(func.max(Sello.fecha)).where(Sello.clave == f"g{grupo_id}", Sello.ruta == ruta_id))
+        if fecha is None or fecha < hoy - timedelta(days=DIAS_LLEGO):
+            return None
+    else:
+        ruta_id, sentido = viaje.ruta, viaje.sentido or "ida"
+    ruta = ruta_de(viaje.pais, ruta_id, idioma)
+    if ruta is None:
+        return None
+    pais, vista = _lado(datos_viaje.cargar(viaje.pais, idioma), ruta, sentido)
+    tramos = _vuelta_terminada(d.tramos, ruta, sentido) if llego else _de_la_ruta(d.tramos, ruta_id, sentido)
+    d.fotos = perfil.urls_foto(db, [u.id for m, u in d.miembros if not m.pausado])
+    avance = {"km": ruta["km"]} if llego else camino_de(vista, sum(d.km_vivo(t) for t in tramos))
+    return {"estado": "llego" if llego else "en_camino", "ruta_id": ruta["id"], "ruta": vista["nombre"], "sentido": sentido,
+            "total": ruta["km"], "lugares": lugares_de(pais["inicio"], vista), "corredores": _corredores_hoy(d, tramos, yo), **avance}
+
+
+def para_hoy(db: Session, usuario, hoy: date, idioma: str = "es") -> list[dict]:
+    """Lo que Hoy sabe de los viajes de grupo (`ui.viajes_grupo`): una tarjeta por cada grupo de la persona (donde no esté en pausa) con
+    viaje en curso o recién llegado, ordenadas por nombre de grupo. Abrirla revisa la llegada (`_revisar`, idempotente): los sellos salen al
+    abrir Hoy. En el regreso, `ruta` es el lugar al que se regresa y `lugares` van en ese orden.
+    Lista blanca exacta y sin fechas: en_camino {estado, grupo_id, grupo, ruta_id, ruta, sentido, km, total, lugares, corredores, pct,
+    falta: {lugar, km}} | llego (lo mismo sin pct ni falta, con km = total; hasta `DIAS_LLEGO` días tras la fecha del sello del grupo).
+    Un grupo que truena se omite y se registra: Hoy nunca se cae por el viaje."""
+    yo = usuario.id
+    try:
+        suyos = db.execute(select(Grupo.id, Grupo.nombre).join(MiembroGrupo, MiembroGrupo.grupo_id == Grupo.id)
+                           .join(Viaje, Viaje.grupo_id == Grupo.id)
+                           .where(MiembroGrupo.usuario_id == yo, MiembroGrupo.pausado.is_(False))).all()
+    except Exception:   # noqa: BLE001 - Hoy no depende del viaje
+        log.exception("ui.viajes_grupo de usuario %s", yo)
+        db.rollback()
+        return []
+    salida = []
+    for gid, nombre in sorted(suyos, key=lambda g: (g[1].casefold(), g[0])):
+        try:
+            tarjeta = _tarjeta_hoy(db, gid, yo, hoy, idioma)
+        except Exception:   # noqa: BLE001 - un grupo que truena no esconde los demás
+            log.exception("ui.viajes_grupo del grupo %s", gid)
+            db.rollback()
+            continue
+        if tarjeta is not None:
+            salida.append({"grupo_id": gid, "grupo": nombre, **tarjeta})
+    return salida
 
 
 def armar(db: Session, request: Request, usuario, grupo: Grupo, admin: bool, pais_id: str | None = None) -> dict:
