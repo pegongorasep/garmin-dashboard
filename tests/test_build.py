@@ -432,7 +432,7 @@ def test_build_con_tres_categorias(monkeypatch):
     assert [c["id"] for c in ui["categorias"]] == ["fuerza", "hiit"]   # solo las que aparecen en los datos
     assert [c["clase"] for c in ui["categorias"]] == ["azul", "aqua"]
     assert ui["nombre_intensa"] == "HIIT" and ui["titulo"] == "Mi base" and ui["acciones_url"] is None
-    assert ui["textos"]["semana"].endswith("(sábado o domingo). Día de pierna: lunes.")
+    assert ui["textos"]["semana"].endswith("(de preferencia sábado o domingo). Día de pierna: lunes.")
     assert "Fuerza lunes" not in ui["textos"]["semana"]
     assert ui["textos"]["incluye"] == "Incluye Fuerza, HIIT y corridas."
     lun = next(d for s in out["semanas_hoy"] for d in s["dias"] if d["fecha"] == "2026-11-02")

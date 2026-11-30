@@ -20,7 +20,7 @@ secciones:
     parrafos:
       - "The longest run of the week, whatever day it falls on, counts as the long run if it lasts at least 70% of what was planned. The quality session is recognized by its minutes in Z3 or higher. The rest fill the easy ones in order. A session is done with 70% of its minutes."
       - "If one day doesn't work out, don't stack two to make up for it. Carry on with what's next."
-en_tu_plan: "You choose from two to five days; if you change nothing, it's three. “Starting” goes up to three and “Base” without fast parts, up to four. Each normal week has easy sessions and a long one. The quality session, when it's due, takes the place of an easy one. Your race week has no long run. Each day the traffic light suggests the normal session, the easy one or rest, based on your sleep and your heart rate."
+en_tu_plan: "You choose from two to five days; if you change nothing, it's three. “Starting out” goes up to three and “Base” without fast parts, up to four. Each normal week has easy sessions and a long one. The quality session, when it's due, takes the place of an easy one. Your race week has no long run. Each day the traffic light suggests the normal session, the easy one or rest, based on your sleep and your heart rate."
 mito:
   dice: "if you don't run on the exact days, you've already broken the plan."
   es: "the week is an order of sessions, not a fixed calendar. Move them to fit your life and mind the rest between the hard ones."

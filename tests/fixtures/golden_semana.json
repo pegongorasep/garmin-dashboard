@@ -50,7 +50,7 @@
      },
      {
       "t": "Larga",
-      "x": "la más larga de la semana, a ritmo cómodo; va sábado o domingo."
+      "x": "la más larga de la semana, a ritmo cómodo; de preferencia sábado o domingo, pero cuenta cualquier día."
      },
      {
       "t": "Picos de Z3",
@@ -58,7 +58,7 @@
      },
      {
       "t": "Asignación automática",
-      "x": "una corrida de sábado o domingo que dure al menos el 70 % de la Larga cuenta como Larga; las demás llenan Z2 #1 y Z2 #2 en orden. Si haces más, las sobrantes no se asignan."
+      "x": "la corrida más larga de la semana, de cualquier día, cuenta como Larga si dura al menos el 70 % de ella; las demás llenan Z2 #1 y Z2 #2 en orden. Si haces más, las sobrantes no se asignan."
      },
      {
       "t": "Hecha o incompleta",
@@ -5072,7 +5072,7 @@
      },
      {
       "t": "Larga",
-      "x": "la más larga de la semana, a ritmo cómodo; va sábado o domingo."
+      "x": "la más larga de la semana, a ritmo cómodo; de preferencia sábado o domingo, pero cuenta cualquier día."
      },
      {
       "t": "Picos de Z3",
@@ -5080,7 +5080,7 @@
      },
      {
       "t": "Asignación automática",
-      "x": "una corrida de sábado o domingo que dure al menos el 70 % de la Larga cuenta como Larga; las demás llenan Z2 #1 y Z2 #2 en orden. Si haces más, las sobrantes no se asignan."
+      "x": "la corrida más larga de la semana, de cualquier día, cuenta como Larga si dura al menos el 70 % de ella; las demás llenan Z2 #1 y Z2 #2 en orden. Si haces más, las sobrantes no se asignan."
      },
      {
       "t": "Hecha o incompleta",
@@ -11172,7 +11172,7 @@
      },
      {
       "t": "Larga",
-      "x": "la más larga de la semana, a ritmo cómodo; va sábado o domingo."
+      "x": "la más larga de la semana, a ritmo cómodo; de preferencia sábado o domingo, pero cuenta cualquier día."
      },
      {
       "t": "Picos de Z3",
@@ -11180,7 +11180,7 @@
      },
      {
       "t": "Asignación automática",
-      "x": "una corrida de sábado o domingo que dure al menos el 70 % de la Larga cuenta como Larga; las demás llenan Z2 #1 y Z2 #2 en orden. Si haces más, las sobrantes no se asignan."
+      "x": "la corrida más larga de la semana, de cualquier día, cuenta como Larga si dura al menos el 70 % de ella; las demás llenan Z2 #1 y Z2 #2 en orden. Si haces más, las sobrantes no se asignan."
      },
      {
       "t": "Hecha o incompleta",
@@ -16033,7 +16033,7 @@
      },
      {
       "t": "Larga",
-      "x": "la más larga de la semana, a ritmo cómodo; va sábado o domingo."
+      "x": "la más larga de la semana, a ritmo cómodo; de preferencia sábado o domingo, pero cuenta cualquier día."
      },
      {
       "t": "Picos de Z3",
@@ -16041,7 +16041,7 @@
      },
      {
       "t": "Asignación automática",
-      "x": "una corrida de sábado o domingo que dure al menos el 70 % de la Larga cuenta como Larga; las demás llenan Z2 #1 y Z2 #2 en orden. Si haces más, las sobrantes no se asignan."
+      "x": "la corrida más larga de la semana, de cualquier día, cuenta como Larga si dura al menos el 70 % de ella; las demás llenan Z2 #1 y Z2 #2 en orden. Si haces más, las sobrantes no se asignan."
      },
      {
       "t": "Hecha o incompleta",
@@ -20829,7 +20829,7 @@
      },
      {
       "t": "Larga",
-      "x": "la más larga de la semana, a ritmo cómodo; va sábado o domingo."
+      "x": "la más larga de la semana, a ritmo cómodo; de preferencia sábado o domingo, pero cuenta cualquier día."
      },
      {
       "t": "Picos de Z3",
@@ -20837,7 +20837,7 @@
      },
      {
       "t": "Asignación automática",
-      "x": "una corrida de sábado o domingo que dure al menos el 70 % de la Larga cuenta como Larga; las demás llenan Z2 #1 y Z2 #2 en orden. Si haces más, las sobrantes no se asignan."
+      "x": "la corrida más larga de la semana, de cualquier día, cuenta como Larga si dura al menos el 70 % de ella; las demás llenan Z2 #1 y Z2 #2 en orden. Si haces más, las sobrantes no se asignan."
      },
      {
       "t": "Hecha o incompleta",
@@ -25627,7 +25627,7 @@
      },
      {
       "t": "Larga",
-      "x": "la más larga de la semana, a ritmo cómodo; va sábado o domingo."
+      "x": "la más larga de la semana, a ritmo cómodo; de preferencia sábado o domingo, pero cuenta cualquier día."
      },
      {
       "t": "Picos de Z3",
@@ -25635,7 +25635,7 @@
      },
      {
       "t": "Asignación automática",
-      "x": "una corrida de sábado o domingo que dure al menos el 70 % de la Larga cuenta como Larga; las demás llenan Z2 #1 y Z2 #2 en orden. Si haces más, las sobrantes no se asignan."
+      "x": "la corrida más larga de la semana, de cualquier día, cuenta como Larga si dura al menos el 70 % de ella; las demás llenan Z2 #1 y Z2 #2 en orden. Si haces más, las sobrantes no se asignan."
      },
      {
       "t": "Hecha o incompleta",
@@ -29595,7 +29595,7 @@
      },
      {
       "t": "Larga",
-      "x": "la más larga de la semana, a ritmo cómodo; va sábado o domingo."
+      "x": "la más larga de la semana, a ritmo cómodo; de preferencia sábado o domingo, pero cuenta cualquier día."
      },
      {
       "t": "Picos de Z3",
@@ -29603,7 +29603,7 @@
      },
      {
       "t": "Asignación automática",
-      "x": "una corrida de sábado o domingo que dure al menos el 70 % de la Larga cuenta como Larga; las demás llenan Z2 #1 y Z2 #2 en orden. Si haces más, las sobrantes no se asignan."
+      "x": "la corrida más larga de la semana, de cualquier día, cuenta como Larga si dura al menos el 70 % de ella; las demás llenan Z2 #1 y Z2 #2 en orden. Si haces más, las sobrantes no se asignan."
      },
      {
       "t": "Hecha o incompleta",
