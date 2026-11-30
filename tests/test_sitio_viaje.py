@@ -210,7 +210,7 @@ def test_el_corredor_se_pide_solo_al_abrir_tu_viaje_y_sin_colores_sueltos():
     assert "corredor.js" in ESTATICOS_SITE
     assert 'id="dif-escenas-js" href="escenas.js"' in indice and '<script src="escenas.js"' not in indice
     assert "escenas.js" in ESTATICOS_SITE and indice.index("dif-corredor-js") < indice.index("dif-escenas-js") < indice.index("dif-viaje-js")
-    for nombre in ("corredor.js", "viaje_dibujos.js", "viaje_hoy.js", "escenas.js", "escenas_yucatan.js", "viaje.js"):
+    for nombre in ("corredor.js", "viaje_dibujos.js", "viaje_hoy.js", "escenas.js", "escenas_yucatan.js", "escenas_holanda.js", "viaje.js"):
         assert not re.search(r"#[0-9a-fA-F]{6}\b|\brgba?\(", (SITE / nombre).read_text(encoding="utf-8")), nombre
 
 
@@ -523,13 +523,15 @@ console.log(JSON.stringify({ vacio, todos: slots().length }));
     assert r["vacio"][0] == [] and "pas_vacio" in r["vacio"][1] and r["vacio"][2] and r["todos"] == 2
 
 
-# ── fondos propios (escenas_yucatan.js) ──
+# ── fondos propios (escenas_yucatan.js, escenas_holanda.js) ──
 PROPIAS = ["salida-merida", "llegada-merida", "salida-progreso", "llegada-progreso", "salida-izamal", "llegada-izamal",
            "salida-chichen_itza", "llegada-chichen_itza", "salida-campeche", "llegada-campeche",
-           "salida-cancun", "llegada-cancun", "salida-bacalar", "llegada-bacalar"]
+           "salida-cancun", "llegada-cancun", "salida-bacalar", "llegada-bacalar",
+           "salida-la_haya", "llegada-la_haya", "salida-keukenhof", "llegada-keukenhof"]
 
-def _yucatan(js):
-    return _reproductor((SITE / "escenas_yucatan.js").read_text(encoding="utf-8") + """
+def _propios(js):
+    fondos = "".join((SITE / n).read_text(encoding="utf-8") for n in ("escenas_yucatan.js", "escenas_holanda.js"))
+    return _reproductor(fondos + """
 const mira = (extra) => { const e = ESCENAS.armar(o(extra)); [0, 700, 2500, 3950, 4600, 5300, 6100, e.dura].forEach((ms) => e.pinta(ms)); return e; };
 const de = (e, clase) => todos(e.svg).filter((x) => x.attrs && x.attrs.class === clase);
 const equis = (e) => de(e, "v-corredor").map((x) => Number(/translate\\(([-\\d.]+)/.exec(x.attrs.transform)[1]));
@@ -538,7 +540,7 @@ const equis = (e) => de(e, "v-corredor").map((x) => Number(/translate\\(([-\\d.]
 
 @con_node
 def test_merida_y_chichen_tienen_su_fondo_con_colores_de_variables_que_existen():
-    r = _yucatan("""
+    r = _propios("""
 const colores = (e) => todos(e.svg).flatMap((x) => (x.attrs ? [x.attrs.fill, x.attrs.stroke, x.attrs["stop-color"]] : [])).filter(Boolean);
 const m = mira({}), c = mira({ tipo: "llegada", id: "llegada-chichen_itza" });
 const todas = ESCENAS.propias().map((id) => mira({ id, tipo: id.split("-")[0] }));
@@ -546,7 +548,7 @@ const palomas = de(m, "v-esc-paloma").map((x) => /translate\\(([-\\d.]+) ([-\\d.
 const quieta = (() => { const antes = JSON.stringify(todos(c.svg).map((x) => x.attrs)); c.pinta(c.dura); return antes === JSON.stringify(todos(c.svg).map((x) => x.attrs)); })();
 console.log(JSON.stringify({ propias: ESCENAS.propias(), colores: todas.flatMap(colores), palomas, banderas: de(m, "v-esc-bandera").length,
   luces: de(c, "v-esc-luz").map((x) => Number(x.attrs.opacity)), serpiente: Number(de(c, "v-esc-serpiente")[0].attrs.opacity),
-  estrellas: de(c, "v-esc-estrella").map((x) => Number(x.attrs.cy)), quieta, generica: de(mira({ id: "salida-la_haya" }), "v-esc-paloma").length }));
+  estrellas: de(c, "v-esc-estrella").map((x) => Number(x.attrs.cy)), quieta, generica: de(mira({ id: "salida-groninga" }), "v-esc-paloma").length }));
 """)
     assert r["propias"] == PROPIAS and r["generica"] == 0 and r["quieta"]
     definidas = set(re.findall(r"--([\w-]+):", (SITE / "tokens.css").read_text(encoding="utf-8")))
@@ -562,7 +564,7 @@ console.log(JSON.stringify({ propias: ESCENAS.propias(), colores: todas.flatMap(
 
 @con_node
 def test_cada_escena_propia_pinta_se_mueve_y_su_cuadro_final_queda_quieto():
-    r = _yucatan("""
+    r = _propios("""
 const atributos = (e) => JSON.stringify(todos(e.svg).map((x) => x.attrs));
 const sale = ESCENAS.propias().map((id) => { const tipo = id.split("-")[0], e = ESCENAS.armar(o({ id, tipo }));
   e.pinta(900); const a = atributos(e); e.pinta(4800); const b = atributos(e); e.pinta(e.dura); const fin = atributos(e); e.pinta(e.dura);
@@ -576,7 +578,10 @@ console.log(JSON.stringify({ sale, fuegos: de(noche, "v-esc-fuego").map((x) => N
   pajaros: de(mira({ id: "salida-chichen_itza" }), "v-esc-pajaro").map(en), ocaso: Number(de(mira({ id: "llegada-campeche", tipo: "llegada" }), "v-esc-ocaso")[0].attrs.cy),
   arcos: de(mira({ id: "llegada-izamal", tipo: "llegada" }), "v-esc-farol").map((x) => Number(x.attrs.opacity)),
   garza: en(de(mira({ id: "salida-bacalar" }), "v-esc-garza")[0]), focos: de(mira({ id: "llegada-cancun", tipo: "llegada" }), "v-esc-foco").map((x) => Number(x.attrs.opacity)),
-  luciernagas: de(mira({ id: "llegada-bacalar", tipo: "llegada" }), "v-esc-luciernaga").map((x) => Number(x.attrs.opacity)) }));
+  luciernagas: de(mira({ id: "llegada-bacalar", tipo: "llegada" }), "v-esc-luciernaga").map((x) => Number(x.attrs.opacity)),
+  gotas: de(mira({ id: "salida-la_haya" }), "v-esc-gota").map((x) => [Number(x.attrs.cx), Number(x.attrs.cy)]),
+  cabinas: de(mira({ id: "llegada-la_haya", tipo: "llegada" }), "v-esc-cabina").map(en), mariposas: de(mira({ id: "salida-keukenhof" }), "v-esc-mariposa").map(en),
+  petalos: de(mira({ id: "llegada-keukenhof", tipo: "llegada" }), "v-esc-petalo").map(en) }));
 """)
     assert [x["id"] for x in r["sale"]] == PROPIAS
     for x in r["sale"]:
@@ -592,17 +597,22 @@ console.log(JSON.stringify({ sale, fuegos: de(noche, "v-esc-fuego").map((x) => N
     # la garza ya voló (bajo el texto, antes del letrero), y los focos y las luciérnagas quedan encendidos
     assert 0 < r["garza"][0] < 270 and 105 <= r["garza"][1] < 190
     assert len(r["focos"]) == 9 and min(r["focos"]) >= 0.7 and len(r["luciernagas"]) == 14 and min(r["luciernagas"]) >= 0.5
+    # la fuente cae en el estanque, las cabinas giran bajo el texto, y las mariposas y los pétalos quedan en el cielo (sin tocar el texto)
+    assert len(r["gotas"]) == 24 and all(90 < x < 210 and 190 <= y <= 299 for x, y in r["gotas"])
+    assert len(r["cabinas"]) == 8 and all(90 < x < 230 and 110 <= y <= 240 for x, y in r["cabinas"])
+    assert len(r["mariposas"]) == 7 and all(0 < x < 270 and 100 <= y < 245 for x, y in r["mariposas"])
+    assert len(r["petalos"]) == 30 and all(-10 < x < 410 and 108 <= y < 310 for x, y in r["petalos"])
 
 
 @con_node
 def test_en_chichen_los_corredores_dejan_ver_la_serpiente_y_las_genericas_no_cambian():
-    r = _yucatan("""
+    r = _propios("""
 const sello = (e) => /translate\\(([-\\d.]+) ([-\\d.]+)/.exec(todos(e.svg).find((x) => x.attrs && x.attrs.class === "v-esc-sello").attrs.transform).slice(1).map(Number);
 const ve = (id, n, resto) => { const e = mira({ tipo: "llegada", id, corredores: Array.from({ length: n }, () => ({})), resto });
   const k = Number(/scale\\(([-\\d.]+)/.exec(de(e, "v-corredor")[0].attrs.transform)[1]), c = CORREDOR.caja(n, resto, k), x = equis(e), medio = (x[0] + x.at(-1)) / 2;
   return { de: medio + c.x0, a: medio + c.x1, k, sello: sello(e) }; };
 const casos = [[1, 0], [2, 0], [3, 0], [5, 0], [5, 3]];
-console.log(JSON.stringify({ chichen: casos.map(([n, r]) => ve("llegada-chichen_itza", n, r)), generica: casos.map(([n, r]) => ve("llegada-la_haya", n, r)) }));
+console.log(JSON.stringify({ chichen: casos.map(([n, r]) => ve("llegada-chichen_itza", n, r)), generica: casos.map(([n, r]) => ve("llegada-groninga", n, r)) }));
 """)
     solo, *grupos = r["chichen"]
     assert solo["a"] < 98 and solo["de"] >= 6 and solo["k"] == 1.5 and solo["sello"] == [318, 300]   # antes de la lengua de la serpiente
@@ -625,16 +635,18 @@ const h = (tag, at) => ({ ...at, remove() {} });
 """ + carga + """
 const una = async (...rotos) => { pedidos = []; falla = new Set(rotos); delete diferidos.viaje; for (const n of Object.values(nombres)) delete globalThis[n];
   return cargarViaje().then(() => [true, pedidos], () => [false, pedidos]); };
-(async () => console.log(JSON.stringify([await una(), await una("dif-escenas-yucatan-js"), await una("dif-escenas-js")])))();
+(async () => console.log(JSON.stringify([await una(), await una("dif-escenas-yucatan-js", "dif-escenas-holanda-js"), await una("dif-escenas-js")])))();
 """
     r = subprocess.run(["node", "-"], input=js, capture_output=True, text=True)
     assert r.returncode == 0, r.stderr[-1500:]
     bien, sin_fondos, sin_reproductor = json.loads(r.stdout)
-    todos = ["dif-corredor-js", "dif-viaje-dibujos-js", "dif-escenas-js", "dif-escenas-yucatan-js", "dif-viaje-js"]
+    todos = ["dif-corredor-js", "dif-viaje-dibujos-js", "dif-escenas-js", "dif-escenas-yucatan-js", "dif-escenas-holanda-js", "dif-viaje-js"]
     assert bien == [True, todos] and sin_fondos == [True, todos] and sin_reproductor == [False, todos[:3]]
     indice = (SITE / "index.html").read_text(encoding="utf-8")
     assert 'id="dif-escenas-yucatan-js" href="escenas_yucatan.js"' in indice and '<script src="escenas_yucatan.js"' not in indice
     assert "escenas_yucatan.js" in ESTATICOS_SITE
+    assert 'id="dif-escenas-holanda-js" href="escenas_holanda.js"' in indice and '<script src="escenas_holanda.js"' not in indice
+    assert "escenas_holanda.js" in ESTATICOS_SITE
 
 
 @con_node
