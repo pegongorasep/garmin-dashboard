@@ -24,16 +24,16 @@ jobs:
       id-token: write   # token OIDC para hablar con la web
     steps:
       # 1. El repo de quien llama, en la raíz: es el directorio de usuario (config.yaml, plan/, data/).
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # 2. El código del motor.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           repository: pegongorasep/garmin-dashboard
           ref: ${{ inputs.motor_ref }}
           path: motor
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
           cache: pip
@@ -47,7 +47,7 @@ jobs:
           GARMIN_USER_DIR: ${{ github.workspace }}
 
       # Caché del RPE por actividad: cada corrida guarda una versión nueva.
-      - uses: actions/cache@v4
+      - uses: actions/cache@v5
         with:
           path: data/activity_details.json
           key: activity-details-${{ github.run_id }}
