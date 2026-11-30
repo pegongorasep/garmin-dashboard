@@ -41,6 +41,7 @@ class Usuario(Base):
     key_rechazada_desde: Mapped[datetime | None] = mapped_column()   # Conexión C11: Garmin rechazó la key desde este momento (None = bien); una subida buena lo limpia
     borrado: Mapped[datetime | None] = mapped_column()
     notificaciones: Mapped[bool | None] = mapped_column()   # R5: el interruptor de la cuenta. None = nunca elegido | True = encendidas | False = apagadas
+    ve_diseno: Mapped[bool | None] = mapped_column()   # el admin le dio permiso de ver /diseno (None = no; el admin lo ve siempre)
 
 
 class FotoPerfil(Base):

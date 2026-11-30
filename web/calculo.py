@@ -37,6 +37,13 @@ def menu_admin(idioma: str = "es") -> dict:
             "items": [{"texto": i18n.t(f"web.menu.{k}", idioma), "url": u} for k, u in (("admin", "/admin"), ("diseno", "/diseno"))]}
 
 
+def con_diseno(menu: list[dict], idioma: str = "es") -> list[dict]:
+    """El ☰ de quien tiene permiso de ver /diseno sin ser admin: la liga va antes de «Salir». Como `menu_admin`, fuera de la caché."""
+    liga = {"texto": i18n.t("web.menu.diseno", idioma), "url": "/diseno"}
+    corte = next((n for n, i in enumerate(menu) if i["url"] == "/salir"), len(menu))
+    return [*menu[:corte], liga, *menu[corte:]]
+
+
 def plan_acciones(idioma: str = "es") -> list[dict]:
     """Botones de la pestaña Plan (ui.plan_acciones): llevan a los formularios del plan vivo."""
     return [{"texto": i18n.t(f"web.accion.{k}", idioma), "url": u} for k, u in

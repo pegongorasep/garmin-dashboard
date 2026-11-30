@@ -57,3 +57,35 @@ def test_lista_solo_columnas_y_atrasados(web_ctx):
     assert "/a/" not in t   # no es coach de nadie: ninguna liga a dashboards ajenos
     for secreto in ("restingValue", "calendarDate", "z2_min"):
         assert secreto not in t
+
+
+def test_permiso_de_ver_el_sistema_de_diseno(web_ctx):
+    admin_id, cl = admin_listo(web_ctx)
+    b, cl_b = listo(web_ctx, "b@x.com")
+    assert cl_b.get("/diseno").status_code == 404
+    html = cl.get("/admin").text
+    assert "Nadie más tiene permiso" in html and f'<option value="{admin_id}"' not in html
+    r = cl.post("/admin/diseno", data={"csrf": csrf_de(html), "id": str(b), "acceso": "1"})
+    assert r.status_code == 200 and "b@x.com ya puede ver" in r.text
+    assert cl_b.get("/diseno").status_code == 200
+    ui = cl_b.get("/data.json").json()["ui"]
+    assert [i["url"] for i in ui["menu"]] == ["/ajustes", "/aprende", "/diseno", "/salir"] and "menu_admin" not in ui
+    assert cl_b.get("/admin").status_code == 404   # solo el catálogo, nada más del admin
+    r = cl.post("/admin/diseno", data={"csrf": csrf_de(r.text), "id": str(b), "acceso": "0"})
+    assert "b@x.com ya no puede ver" in r.text
+    assert cl_b.get("/diseno").status_code == 404
+    assert "/diseno" not in [i["url"] for i in cl_b.get("/data.json").json()["ui"]["menu"]]
+
+
+def test_el_permiso_solo_lo_da_el_admin_y_a_cuentas_que_existen(web_ctx):
+    admin_id, cl = admin_listo(web_ctx)
+    b, cl_b = listo(web_ctx, "b@x.com")
+    csrf_b = csrf_de(cl_b.get("/privacidad/mis-datos").text)
+    assert cl_b.post("/admin/diseno", data={"csrf": csrf_b, "id": str(b), "acceso": "1"}).status_code == 404
+    assert cl.post("/admin/diseno", data={"id": str(b), "acceso": "1"}).status_code == 403   # sin CSRF
+    csrf = csrf_de(cl.get("/admin").text)
+    for datos in ({"id": "9999", "acceso": "1"}, {"id": "x", "acceso": "1"}, {"id": str(admin_id), "acceso": "0"},
+                  {"id": str(b), "acceso": "otro"}):
+        assert cl.post("/admin/diseno", data={"csrf": csrf, **datos}).status_code == 404
+    with web_ctx.sesiones() as db:
+        assert db.get(Usuario, b).ve_diseno is None

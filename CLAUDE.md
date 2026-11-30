@@ -40,5 +40,5 @@ git tag -f stable <sha> && git push -f origin stable
   `gcloud storage cp gs://<bucket>/respaldos/<fecha>.sql.gz .`, `gunzip`, y con una base vacía de Neon
   `psql "$DATABASE_URL" < respaldo.sql` (la cadena se pega en la terminal desde Secret Manager, nunca en el chat);
   luego `alembic -c web/alembic.ini stamp head` si la tabla `alembic_version` no vino en el respaldo.
-- Rutas especiales de la web: `/admin` (invitaciones), `/mcp` (conector del coach para Claude), `/diseno` (catálogo).
+- Rutas especiales de la web: `/admin` (invitaciones), `/mcp` (conector del coach para Claude), `/diseno` (catálogo; el admin da permiso de verlo desde `/admin`).
 - Planes y decisiones de la web: `docs/REQUISITOS_V5.md`, `docs/PLAN_V5.md`, `docs/DUDAS.md` (sección v5).

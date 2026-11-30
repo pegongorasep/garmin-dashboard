@@ -1,4 +1,5 @@
 """F7b: panel de admin (/admin). Solo el admin; a los demás un 404. No muestra datos de entrenamiento de nadie."""
+import re
 from datetime import timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -19,6 +20,21 @@ def es_admin(usuario: Usuario | None, settings) -> bool:
         return False
     return bool(usuario.es_admin) or bool(settings.admin_correo and
                                           auth.normalizar_correo(usuario.correo) == auth.normalizar_correo(settings.admin_correo))
+
+
+def ve_diseno(usuario: Usuario | None, settings) -> bool:
+    """Quién abre /diseno: el admin, y quien tenga el permiso que él da en el panel."""
+    if usuario is None or usuario.borrado is not None:
+        return False
+    return es_admin(usuario, settings) or bool(usuario.ve_diseno)
+
+
+def diseno_de(db: Session, settings) -> dict:
+    """La tarjeta del permiso: quién lo tiene y a quién se le puede dar (el admin no aparece, lo ve siempre)."""
+    otros = [u for u in db.scalars(select(Usuario).where(Usuario.borrado.is_(None)).order_by(Usuario.correo))
+             if not es_admin(u, settings)]
+    return {"con": [{"id": u.id, "correo": u.correo} for u in otros if u.ve_diseno],
+            "sin": [(str(u.id), u.correo) for u in otros if not u.ve_diseno]}
 
 
 def usuarios_de(db: Session, admin: Usuario) -> list[dict]:
@@ -78,7 +94,8 @@ def admin_de(usuario, settings) -> Usuario:
 
 def pagina(request, db, admin, **extra):
     return render(request, "admin.html", atleta=admin, pref="", invitaciones=invitaciones_de(db),
-                  usuarios=usuarios_de(db, admin), dias=DIAS_ATRASADO, **extra)
+                  usuarios=usuarios_de(db, admin), diseno=diseno_de(db, request.app.state.settings),
+                  dias=DIAS_ATRASADO, **extra)
 
 
 @router.get("/admin")
@@ -106,3 +123,17 @@ def revocar(request: Request, form=Depends(formulario), usuario=Depends(actual),
     admin = admin_de(usuario, settings)
     ok = revocar_invitacion(db, str(form.get("id", "")))
     return pagina(request, db, admin, mensaje=request.state.t("admin.revocada" if ok else "admin.no_pendiente"))
+
+
+@router.post("/admin/diseno")
+def permiso_diseno(request: Request, form=Depends(formulario), usuario=Depends(actual), db: Session = Depends(get_db), settings=Depends(get_settings)):
+    """Da (`acceso=1`) o quita (`acceso=0`) el permiso de ver el sistema de diseño."""
+    admin = admin_de(usuario, settings)
+    ident, acceso = str(form.get("id", "")), str(form.get("acceso", ""))
+    persona = db.get(Usuario, int(ident)) if re.fullmatch(r"[0-9]{1,9}", ident) else None
+    if persona is None or persona.borrado is not None or es_admin(persona, settings) or acceso not in ("0", "1"):
+        raise HTTPException(404)
+    persona.ve_diseno = acceso == "1"
+    db.commit()
+    clave = "admin.diseno_dado" if persona.ve_diseno else "admin.diseno_quitado"
+    return pagina(request, db, admin, diseno_mensaje=request.state.t(clave, correo=persona.correo))

@@ -17,7 +17,7 @@ from dashboard.ajustes import ConfigError
 from viaje import ciudades
 
 from . import ROOT, auth, calculo, oauth, onboarding, push, sync_web, version
-from .admin import es_admin
+from .admin import es_admin, ve_diseno
 from .deps import actual, formulario, get_db, render
 from .modelos import AvisoOculto, Usuario
 from .permisos import puede_editar, puede_ver
@@ -26,7 +26,7 @@ log = logging.getLogger("web")
 router = APIRouter()
 SITE = ROOT / "site"
 # Archivos del sitio que se sirven tal cual. `data.json` NO está aquí a propósito: sale de /data.json, por usuario.
-# `catalogo.html` tampoco está aquí: solo sale por /diseno, para el admin.
+# `catalogo.html` tampoco está aquí: solo sale por /diseno, para el admin y quien tenga su permiso.
 ESTATICOS_SITE = {"base.js": "text/javascript", "app.js": "text/javascript", "notif.js": "text/javascript", "charts.js": "text/javascript",
                   "iconos.js": "text/javascript", "componentes.js": "text/javascript", "arte.js": "text/javascript", "celebraciones.js": "text/javascript", "celebra_hoy.js": "text/javascript", "actualizar.js": "text/javascript", "franja.js": "text/javascript", "vista_comun.js": "text/javascript", "vista_plan.js": "text/javascript", "vista_progreso.js": "text/javascript", "vista_grupo.js": "text/javascript", "vistas.js": "text/javascript", "viaje.js": "text/javascript", "viaje_dibujos.js": "text/javascript", "viaje_hoy.js": "text/javascript", "corredor.js": "text/javascript", "escenas.js": "text/javascript", "escenas_yucatan.js": "text/javascript", "escenas_holanda.js": "text/javascript", "tema.js": "text/javascript", "pronto.js": "text/javascript", "catalogo.js": "text/javascript",
                   "styles.css": "text/css", "viaje.css": "text/css", "tokens.css": "text/css", "componentes.css": "text/css",
@@ -132,8 +132,8 @@ def ocultar_aviso(request: Request, form=Depends(formulario), usuario=Depends(ac
 
 @router.get("/diseno")
 def diseno(request: Request, usuario=Depends(actual)):
-    """Catálogo del sistema de diseño: solo el admin; a los demás (y sin sesión) un 404 como si no existiera."""
-    if not es_admin(usuario, request.app.state.settings):
+    """Catálogo del sistema de diseño: el admin y quien tenga su permiso; a los demás (y sin sesión) un 404 como si no existiera."""
+    if not ve_diseno(usuario, request.app.state.settings):
         raise HTTPException(404)
     html = (SITE / "catalogo.html").read_text()
     lista = escape(json.dumps(ciudades(), ensure_ascii=False), quote=True)   # las escenas de Tu viaje, de los datos de las rutas
@@ -153,6 +153,8 @@ def data_de(request: Request, db, usuario, atleta_id: int, pref: str = "") -> Re
                                   viaje=atleta.id == getattr(usuario, 'id', None))   # Tu viaje en Hoy: solo la propia persona
         if es_admin(usuario, request.app.state.settings):
             salida = {**salida, "ui": {**salida["ui"], "menu_admin": calculo.menu_admin(request.state.idioma)}}
+        elif ve_diseno(usuario, request.app.state.settings):
+            salida = {**salida, "ui": {**salida["ui"], "menu": calculo.con_diseno(salida["ui"].get("menu") or [], request.state.idioma)}}
         return JSONResponse({**salida, "idioma": request.state.idioma})   # el sitio se pinta en el idioma de quien lo ve
     except calculo.SinConfig:
         raise HTTPException(404)
