@@ -30,47 +30,61 @@ const semana = (i, desde = new Date(2026, 8, 7)) => { const f = new Date(desde);
 
 // --- armado por grupos ---
 const GRUPOS = { "Tu viaje": [], "Marca": [], "Contenedores": [], "Controles": [], "Navegación": [], "Datos": [], "Gráficas": [], "Grupo": [], "Celebraciones": [] };   // Tu viaje, arriba: se revisa en el teléfono
+/** Un texto como va en la liga: «Navegación» → «navegacion». */
+const slugDe = (texto) => texto.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z]+/g, "-").replace(/^-|-$/g, "");
 /** Una sección del catálogo: grupo, nombre, función de DS, qué es y los ejemplos. */
 function def(grupo, nombre, fn, que, ...ejemplos) {
-  GRUPOS[grupo].push({ id: `c-${fn.toLowerCase().replace(/[^a-z]+/g, "-").replace(/^-|-$/g, "")}`,
-    titulo: h("h3", {}, nombre, h("code", {}, fn)), cuerpo: [h("p", { class: "que" }, que), h("div", { class: "muestra" }, ...ejemplos)] });
+  let id = `c-${slugDe(fn)}`;
+  while (Object.values(GRUPOS).some((l) => l.some((b) => b.id === id))) id += "-b";   // cada liga abre su bloque
+  GRUPOS[grupo].push({ id, titulo: h("h3", {}, nombre, h("code", {}, fn), botonLiga(id, nombre)),
+    cuerpo: [h("p", { class: "que" }, que), h("div", { class: "muestra" }, ...ejemplos)] });
 }
-/** El bloque cerrado, que se abre al tocar su nombre; el único de su grupo (`solo`) va a la vista. */
-const nodoBloque = ({ id, titulo, cuerpo }, solo) => (solo
-  ? h("section", { class: "comp", id }, titulo, ...cuerpo)
-  : h("details", { class: "comp", id }, h("summary", {}, titulo, DS.ico("flecha-abajo")), h("div", { class: "cat-cuerpo" }, ...cuerpo)));
+/** El icono junto a un título: al tocarlo copia la liga que abre justo eso. No abre ni cierra nada; cambia un momento a ✓ (o a ✕ si
+ *  el navegador no dejó copiar). */
+function botonLiga(ancla, nombre) {
+  const etiqueta = `Copiar la liga de ${nombre}`;
+  let vuelta = 0;
+  const b = DS.botonIco("liga", etiqueta, { onclick: async (ev) => {
+    ev.preventDefault();   // dentro de un <summary>: el toque no es para abrirlo
+    ev.stopPropagation();
+    let bien = true;
+    try { await navigator.clipboard.writeText(`${location.origin}/diseno?abre=${ancla}`); } catch (e) { bien = false; }
+    const pon = (icono, texto) => { b.replaceChildren(DS.ico(icono)); b.setAttribute("aria-label", texto); };
+    pon(bien ? "check" : "cerrar", bien ? "Liga copiada" : "No se pudo copiar la liga");
+    clearTimeout(vuelta);
+    vuelta = setTimeout(() => pon("liga", etiqueta), 1600);
+  } });
+  b.classList.add("cat-liga");
+  return b;
+}
+const ABIERTOS = 3;   // al abrir un grupo, sus primeros bloques ya vienen abiertos
+/** El bloque, que se abre al tocar su nombre; el único de su grupo (`solo`) va a la vista. */
+function nodoBloque({ id, titulo, cuerpo }, solo, abierto) {
+  if (solo) return h("section", { class: "comp", id }, titulo, ...cuerpo);
+  const d = h("details", { class: "comp", id }, h("summary", {}, titulo, DS.ico("flecha-abajo")), h("div", { class: "cat-cuerpo" }, ...cuerpo));
+  if (abierto) d.open = true;
+  return d;
+}
 /** Un grupo cerrado con cuántos bloques trae. Su nombre se queda pegado arriba; al cerrarlo desde ahí, la página vuelve a él. */
 function nodoGrupo(nombre, bloques) {
   const g = h("details", { class: "cat-grupo" },
-    h("summary", {}, h("h2", {}, nombre), h("span", { class: "cat-cuenta" }, bloques.length), DS.ico("flecha-abajo")),
-    h("div", { class: "cat-cuerpo" }, bloques.map((b) => nodoBloque(b, bloques.length === 1))));
+    h("summary", {}, h("h2", {}, nombre, botonLiga(slugDe(nombre), nombre)), h("span", { class: "cat-cuenta" }, bloques.length), DS.ico("flecha-abajo")),
+    h("div", { class: "cat-cuerpo" }, bloques.map((b, i) => nodoBloque(b, bloques.length === 1, i < ABIERTOS))));
   g.addEventListener("toggle", () => { if (!g.open && g.getBoundingClientRect().top < 0) g.scrollIntoView(); });
   return g;
 }
-/** El nombre de un grupo como va en la liga: «Tu viaje» → «tu-viaje». */
-const slugDe = (nombre) => nombre.toLowerCase().replace(/[^a-z]+/g, "-").replace(/^-|-$/g, "");
-/** El botón que comparte la liga de un grupo (hoja de compartir del teléfono o, si no hay, al portapapeles). Su renglón de aviso
- *  tiene el alto reservado; sin portapapeles muestra la liga para copiarla a mano. */
-function compartirGrupo(nombre) {
-  const liga = `${location.origin}/diseno?abre=${slugDe(nombre)}`;
-  const aviso = h("p", { class: "cat-liga", role: "status" });
-  const compartir = async () => {
-    if (navigator.share) {
-      try { await navigator.share({ title: `${nombre} · Ahí la Llevas`, url: liga }); } catch (e) { /* cerró la hoja */ }
-      return;
-    }
-    try { await navigator.clipboard.writeText(liga); aviso.textContent = "Liga copiada ✓"; } catch (e) { aviso.textContent = liga; }
-  };
-  return h("div", { class: "cat-compartir" }, DS.boton("Compartir liga", { onclick: compartir }),
-    h("p", { class: "que" }, "Solo la abre quien tiene permiso de ver el sistema de diseño."), aviso);
-}
-/** La liga compartida (`?abre=tu-viaje`): ese grupo entra abierto, con sus bloques, y a la vista; lo demás sigue cerrado. */
-function abrirPedido(grupos, pedido) {
-  const g = grupos[pedido];
-  if (!g) return;
-  g.open = true;
-  g.querySelectorAll("details.comp").forEach((b) => { b.open = true; });
-  g.scrollIntoView();
+/** La liga compartida (`?abre=`): un grupo, o un bloque (se abren su grupo y él), queda abierto y a la vista. `nodos`: [[nombre, bloques,
+ *  nodo]]; lo que no exista no hace nada. */
+function abrirPedido(nodos, pedido) {
+  for (const [nombre, bloques, g] of nodos) {
+    const i = bloques.findIndex((b) => b.id === pedido);
+    if (slugDe(nombre) !== pedido && i < 0) continue;
+    g.open = true;
+    const destino = i < 0 ? g : g.querySelectorAll(".comp")[i];
+    if (i >= 0) destino.open = true;
+    destino.scrollIntoView();
+    return;
+  }
 }
 
 // Marca
@@ -370,32 +384,43 @@ const QUIENES = {
   uno: { grupo: false, corredores: [{}], resto: 0 },
   grupo: { grupo: true, corredores: ["var(--viaje-g1)", "var(--viaje-g2)", "var(--viaje-g3)", "var(--viaje-g4)", "var(--viaje-g5)"].map((color) => ({ color })), resto: 3 },
 };
-/** El panel de una ciudad: Salida | Llegada, Una persona | Grupo y «Ver». Elegir no cambia su altura («genérica» tiene su renglón). */
-function panelCiudad(c) {
-  let tipo = "salida", quien = "uno";
-  const marca = h("p", { class: "cat-generica", id: "cat-generica", role: "status" });
-  const marcar = () => { marca.textContent = ESCENAS.propias().includes(`${tipo}-${c.id}`) ? "" : "genérica"; };
-  const escena = (t) => ({ tipo: t, id: `${t}-${c.id}`, nombre: c[t].nombre, km: c[t].km, arte: VIAJE.dib(c[t].dibujo), ...QUIENES[quien] });
-  const d = DS.dialogo({ titulo: c.nombre, cuerpo: [
-    DS.segmento({ etiqueta: "Escena", modo: "grupo", id: "cat-tipo", activo: tipo, opciones: [{ id: "salida", texto: "Salida" }, { id: "llegada", texto: "Llegada" }],
-      onCambio: (id) => { tipo = id; marcar(); } }),
-    DS.segmento({ etiqueta: "Quién", modo: "grupo", id: "cat-quien", activo: quien, opciones: [{ id: "uno", texto: "Una persona" }, { id: "grupo", texto: "Grupo" }],
-      onCambio: (id) => { quien = id; } }),
-    marca,
-    DS.boton("Ver", { id: "cat-ver", onclick: (ev) => ESCENAS.abrir({ ...escena(tipo), otra: escena(tipo === "salida" ? "llegada" : "salida"), volver: ev.currentTarget }) }),
-  ] });
-  d.classList.add("cat-panel");
-  d.addEventListener("close", () => d.remove());
-  marcar();
-  document.body.append(d);
-  d.showModal();
+/** ¿La ciudad tiene sus dos escenas propias? Si no, usa la genérica en la que falte. */
+const propia = (c, tipo) => ESCENAS.propias().includes(`${tipo}-${c.id}`);
+const generica = (c) => !(propia(c, "salida") && propia(c, "llegada"));
+/** El video de la ciudad `i`: arriba su nombre (y «genérica» si la parte que se ve lo es); abajo, flechas con la cuenta y quién lo ve.
+ *  Cambiar de ciudad empieza por la salida; cambiar de quién sigue en la misma parte. Nada de eso cambia el alto. */
+function verCiudad(i, volver) {
+  let n = i, quien = "uno", parte = "salida", video = null;
+  const escena = (c, t) => ({ tipo: t, id: `${t}-${c.id}`, nombre: c[t].nombre, km: c[t].km, arte: VIAJE.dib(c[t].dibujo), ...QUIENES[quien] });
+  const datos = (desde) => ({ salida: escena(CIUDADES[n], "salida"), llegada: escena(CIUDADES[n], "llegada"), desde });
+  const nombre = h("h2", {}), marca = h("span", { class: "cat-generica", id: "cat-generica", role: "status" });
+  const cuenta = h("span", { class: "cat-cuenta", id: "cat-cuenta" });
+  const flecha = (id, etiqueta, paso) => {
+    const b = DS.botonIco("flecha", etiqueta, { onclick: () => { n += paso; rotular(); video.poner(datos("salida")); } });
+    b.setAttribute("id", id);
+    return b;
+  };
+  const atras = flecha("cat-ant", "Ciudad anterior", -1), sigue = flecha("cat-sig", "Ciudad siguiente", 1);
+  function rotular() {
+    nombre.textContent = CIUDADES[n].nombre;
+    cuenta.textContent = `${n + 1} de ${CIUDADES.length}`;
+    atras.disabled = n === 0;
+    sigue.disabled = n === CIUDADES.length - 1;
+  }
+  const alParte = (p) => { parte = p; marca.textContent = propia(CIUDADES[n], p === "salida" ? "salida" : "llegada") ? "" : "genérica"; };
+  rotular();
+  video = ESCENAS.abrir({ ...datos("salida"), volver, alParte, arriba: h("div", { class: "cat-vid-cab" }, nombre, marca),
+    abajo: h("div", { class: "cat-vid-abajo" }, h("div", { class: "cat-vid-nav" }, atras, cuenta, sigue),
+      DS.segmento({ etiqueta: "Quién", modo: "grupo", id: "cat-quien", activo: quien, opciones: [{ id: "uno", texto: "Persona" }, { id: "grupo", texto: "Grupo" }],
+        onCambio: (id) => { quien = id; video.poner(datos(parte)); } })) });
 }
-const botonCiudad = (c) => {
+const botonCiudad = (c, i) => {
   const dibujo = h("span", { class: "v-dib", "aria-hidden": "true" });
   dibujo.innerHTML = `<svg viewBox="-30 -52 60 60" focusable="false">${VIAJE.dib(c.dibujo)}</svg>`;
-  return h("button", { type: "button", class: "cat-ciudad", "data-ciudad": c.id, onclick: () => panelCiudad(c) }, dibujo, h("span", {}, c.nombre));
+  return h("button", { type: "button", class: `cat-ciudad${generica(c) ? " generica" : ""}`, "data-ciudad": c.id, onclick: (ev) => verCiudad(i, ev.currentTarget) },
+    dibujo, h("span", {}, c.nombre), h("small", {}, generica(c) ? "genérica" : ""));
 };
-def("Tu viaje", "Escenas de Tu viaje", "ESCENAS.abrir()", "Toca una ciudad y elige su escena. Se abre a pantalla, como en la app, con datos inventados; desde ella puedes pasar a la otra. Las ciudades sin escena propia usan la genérica. Con «reducir movimiento»: el cuadro final.",
+def("Tu viaje", "Escenas de Tu viaje", "ESCENAS.abrir()", "Toca una ciudad: su video se abre a pantalla, como en la app, con datos inventados, y corre salida, llegada y sello. Las flechas pasan de ciudad. Las de borde punteado usan la escena genérica. Con «reducir movimiento»: el cuadro final.",
   DS.tarjeta({}, h("div", { class: "cat-ciudades" }, CIUDADES.map(botonCiudad))));
 
 // Sellos del pasaporte: los cuatro que puede haber, con datos inventados.
@@ -427,7 +452,6 @@ for (const [tipo, nombre, datos, lineas] of CELEBRACIONES) {
 }
 
 const raiz = document.getElementById("catalogo");
-const nodos = {};
-for (const [grupo, bloques] of Object.entries(GRUPOS)) raiz.append((nodos[slugDe(grupo)] = nodoGrupo(grupo, bloques)));
-nodos["tu-viaje"].querySelector(".cat-cuerpo").prepend(compartirGrupo("Tu viaje"));
+const nodos = Object.entries(GRUPOS).map(([nombre, bloques]) => [nombre, bloques, nodoGrupo(nombre, bloques)]);
+for (const [, , g] of nodos) raiz.append(g);
 abrirPedido(nodos, new URLSearchParams(location.search).get("abre"));

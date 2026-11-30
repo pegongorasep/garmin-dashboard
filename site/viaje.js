@@ -457,15 +457,14 @@ const VIAJE = (() => {
     return { sello, sentido, anotar: () => { guardarVistos(llave, orden); faltan.forEach((id) => anotarEscena(deSello(id))); } };
   }
 
-  /** Abre la escena `tipo` de la ruta `x` ({id, nombre, km, dibujo, escenas, sentido}, ya vista en su sentido: `lado`); al verla (terminar, saltar o cerrar) queda anotada.
-   *  `o`: { quien, grupo, lista y resto (los corredores), volver, alVer(), alCerrar() }. false si no se pudo abrir.
-   *  Si la otra escena de la ruta ya está desbloqueada, desde esta se puede pasar a ella (eso no la anota como vista). */
+  /** Abre el video de la ruta `x` ({id, nombre, km, dibujo, escenas, sentido}, ya vista en su sentido: `lado`) desde la parte `tipo`; al verla (terminar o cerrar) queda anotada.
+   *  Solo trae lo desbloqueado: de lo demás el botón sale apagado. `o`: { quien, grupo, lista y resto (los corredores), volver, hasta (ver
+   *  ESCENAS.abrir), alVer(), alCerrar() }. false si no se pudo abrir. */
   function verEscena(tipo, x, o) {
-    const datos = (t) => ({ tipo: t, id: x.escenas[t], nombre: x.nombre, km: x.km, arte: dib(x.dibujo),
-      grupo: !!o.grupo, corredores: o.lista, resto: o.resto });
-    const otra = tipo === "salida" ? "llegada" : "salida";
-    return typeof ESCENAS !== "undefined" && ESCENAS.abrir({ ...datos(tipo), otra: x.escenas[otra] ? datos(otra) : null, volver: o.volver,
-      onCerrar: o.alCerrar, onVisto: () => { anotarEscena(llaveEscena(o.quien, x.id, tipo, x.sentido)); if (o.alVer) o.alVer(); } });
+    const datos = (t) => (x.escenas[t] ? { tipo: t, id: x.escenas[t], nombre: x.nombre, km: x.km, arte: dib(x.dibujo),
+      grupo: !!o.grupo, corredores: o.lista, resto: o.resto } : null);
+    return typeof ESCENAS !== "undefined" && !!ESCENAS.abrir({ salida: datos("salida"), llegada: datos("llegada"), desde: tipo, hasta: o.hasta,
+      volver: o.volver, onCerrar: o.alCerrar, onVisto: () => { anotarEscena(llaveEscena(o.quien, x.id, tipo, x.sentido)); if (o.alVer) o.alVer(); } });
   }
   /** La que sale sola en esta pintada (nunca más de una). `s`: { tipo, x (la ruta), quien, grupo, lista, resto, enMapa (antes corre en el
    *  mapa hasta la meta), alVer }. `listo`: ya se cerró (o no hizo falta) y el mapa queda como siempre. */
@@ -481,7 +480,7 @@ const VIAJE = (() => {
   function salidaSola(d, de) {
     const r = d.estado === "en_camino" && d.ruta ? d.rutas.find((q) => q.id === d.ruta.id) : null;
     const x = r ? lado(r, r.sentido, d.mapa.inicio) : null;
-    return x && (x.escenas || {}).salida && sinVer(llaveEscena(de.quien, x.id, "salida", x.sentido)) ? escenaSola({ tipo: "salida", x, ...de, ...de.quienes(x) }) : null;
+    return x && (x.escenas || {}).salida && sinVer(llaveEscena(de.quien, x.id, "salida", x.sentido)) ? escenaSola({ tipo: "salida", hasta: "salida", x, ...de, ...de.quienes(x) }) : null;
   }
   /** Tu viaje: primero una llegada nueva de tu pasaporte (aunque ya vayas en otra ruta o sea de un grupo); si no, la salida. */
   function solaPersonal(d, quienes) {

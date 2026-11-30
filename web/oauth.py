@@ -26,7 +26,7 @@ DIAS_REFRESH = 30
 MAX_URIS = 10
 COOKIE_VOLVER = "oauth_volver"
 ENTRADA = "/oauth/autorizar"
-LIGA_DISENO = re.compile(r"/diseno\?abre=[a-z-]{1,30}")   # la liga que se comparte del sistema de diseño
+LIGA_DISENO = re.compile(r"/diseno\?abre=[a-z-]{1,80}")   # la liga que se comparte del sistema de diseño
 
 
 def volver_seguro(valor: str) -> str:

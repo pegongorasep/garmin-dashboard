@@ -38,17 +38,26 @@
   .muestra .barra-coach { position: static; }   /* aquí es un ejemplo: no se pega encima del nombre del grupo */
   html:not(.js) .muestra .botones-grandes { display: grid; }   /* componentes.css los esconde sin la clase js, que esta página no pone */
   .muestra { display: grid; gap: var(--space-12); min-width: 0; align-content: start; }
-  .cat-compartir { display: grid; justify-items: start; gap: var(--space-4); min-width: 0; padding-block: var(--space-8); }
-  .cat-compartir .que { margin: 0; color: var(--ink-2); font-size: 12.5px; line-height: 17px; }
-  .cat-liga { min-height: 1lh; margin: 0; max-width: 100%; color: var(--muted); font-size: 12.5px; line-height: 17px; overflow-wrap: anywhere; }
+  .cat-liga { margin-left: var(--space-4); vertical-align: middle; color: var(--muted); }
+  .cat-grupo h2 .cat-liga, .comp h3 .cat-liga { width: 32px; height: 32px; min-width: 32px; min-height: 32px; margin-block: -8px; }
   .cat-ciudades { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: var(--space-8); }
   .cat-ciudad { display: grid; justify-items: center; align-content: start; gap: var(--space-4); min-width: 0; padding: var(--space-8) var(--space-4); border: 0; border-radius: var(--radius-inner);
     background: var(--page); color: var(--ink); font: 600 12px/16px var(--font-sans); text-align: center; overflow-wrap: anywhere; cursor: pointer; }
   .cat-ciudad:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
   .cat-sellos { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: var(--space-12); padding: var(--space-12); background: var(--viaje-tierra); color: var(--ink); border-radius: var(--radius-inner); }
   .cat-sellos figure { display: grid; justify-items: center; gap: var(--space-4); margin: 0; font: 600 12px/16px var(--font-sans); }
-  .cat-panel .segmento { background: var(--page); box-shadow: none; }
-  .cat-panel .cat-generica { min-height: 1lh; color: var(--muted); }
+  .cat-ciudad { border: 2px solid transparent; }
+  .cat-ciudad.generica { border: 2px dashed var(--muted); }
+  .cat-ciudad small { min-height: 1lh; color: var(--muted); font-weight: 400; }
+  .cat-vid-cab { display: flex; flex: 1; align-items: center; gap: var(--space-8); min-width: 0; }
+  .cat-vid-cab h2 { min-width: 0; margin: 0; overflow: hidden; font: 600 17px/22px var(--font-sans); white-space: nowrap; text-overflow: ellipsis; }
+  .cat-generica { flex: none; padding: 0 var(--space-8); border: 1px dashed var(--muted); border-radius: var(--radius-pill); color: var(--muted); font-size: 12px; line-height: 18px; }
+  .cat-generica:empty { display: none; }
+  .cat-vid-abajo { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-12); }
+  .cat-vid-nav { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; justify-items: center; }
+  .cat-vid-nav .boton-ico { width: 44px; height: 44px; }
+  .cat-vid-nav .boton-ico:disabled { opacity: 0.35; cursor: default; }
+  #cat-ant svg { transform: scaleX(-1); }
 </style>
 </head>
 <body>

@@ -177,65 +177,86 @@ const ESCENAS = (() => {
   let actual = null;   // el diálogo abierto: nunca hay dos
   const sinMovimiento = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  /** Abre la escena a pantalla y la reproduce. `o`: lo de `armar` más { volver (a dónde regresa el foco), onVisto() (una vez: al terminar,
-   *  saltar o cerrar), onCerrar(), otra }. `otra` (opcional) son los datos de la otra escena de la ruta, como los de `armar`: sale un botón
-   *  para pasar a ella y regresar en el mismo diálogo; `onVisto`, `onCerrar` y `volver` siguen siendo los de la que se abrió.
-   *  Con «reducir movimiento»: el cuadro final, quieto. Devuelve false si ya hay una abierta. */
+  const PARTES = ["salida", "llegada", "sello"];
+  const SELLO_EN = 5400;   // ms de la llegada donde empieza «Sello»: los corredores ya están y el sello está por caer
+
+  /** Abre el video de una ruta a pantalla. Tiene tres partes (Salida, Llegada, Sello) y un botón por cada una: desde la que se elija
+   *  sigue hasta el final. `o`: { salida, llegada (los datos de cada escena, como los de `armar`; la que falta sale apagada y «Sello» va
+   *  con la llegada), desde (la parte donde empieza; "salida"), hasta ("salida": al terminar la salida no sigue a la llegada), volver (a
+   *  dónde regresa el foco), onVisto() (una vez: al terminar la parte con la que se abrió, o al cerrar), onCerrar(), alParte(parte),
+   *  arriba, abajo (nodos extra junto a la ✕ y bajo los botones) }. Con «reducir movimiento»: el cuadro final de la parte, quieto.
+   *  Devuelve false si ya hay uno abierto; si no, { poner(o) } para cambiar de ruta en el mismo diálogo ({salida, llegada, desde}). */
   function abrir(o) {
     if (actual) return false;
     const quieto = sinMovimiento(), antes = o.volver || document.activeElement;
+    const tipoDe = (parte) => (parte === "salida" ? "salida" : "llegada");
     const textoDe = (q) => T(`sitio.viaje.esc_${q.tipo}${q.grupo ? "_g" : ""}`, { ruta: q.nombre, km: q.km });
     const tituloDe = (q) => T(`sitio.viaje.esc_${q.tipo}_t`, { ruta: q.nombre });
-    let ahora = o, espera = o.otra || null;   // la que se ve y la que espera su turno
-    let e = armar(ahora), texto = textoDe(ahora);
+    let datos = o, e = null, ahora = null, texto = "";   // las dos escenas de la ruta; la armada, sus datos y su letrero
     const dicho = h("span", {});
     const letrero = h("p", { class: "v-esc-letrero", id: "v-esc-letrero", role: "status" }, dicho);
-    const otra = quieto ? null : h("button", { type: "button", class: "v-esc-b", id: "v-esc-otra", onclick: () => { jugar(); principal.focus(); } }, T("sitio.celebra.repetir"));
-    const principal = h("button", { type: "button", class: "v-esc-b si", id: "v-esc-principal", onclick: () => { if (jugando) { parar(); final(); } else cerrar(); } });
-    const ver = espera ? h("button", { type: "button", class: "v-esc-b v-esc-ver", id: "v-esc-ver", onclick: () => { cambiar(); principal.focus(); } }) : null;
-    const rotular = () => { if (ver) ver.textContent = T("sitio.viaje.esc_ver_" + espera.tipo); };
+    const botones = PARTES.map((p) => h("button", { type: "button", class: "v-esc-b", id: "v-esc-" + p, "aria-pressed": "false", onclick: () => jugar(p) },
+      T("sitio.viaje.esc_corto_" + p)));
     const x = DS.botonIco("cerrar", T("sitio.ds.cerrar"), { onclick: () => cerrar() });
-    const cuadroEsc = h("div", { class: "v-esc-cuadro" }, e.svg, letrero);
-    const dl = h("dialog", { class: "v-esc", "aria-label": tituloDe(ahora), "aria-describedby": "v-esc-letrero" },
-      h("div", { class: "v-esc-caja" + (ver ? " con-otra" : "") }, h("div", { class: "v-esc-cab" }, x), cuadroEsc, h("div", { class: "v-esc-pie" }, otra, principal, ver)));
-    rotular();
-    let cuadro = 0, jugando = false, visto = false, cerrada = false;
+    const cuadroEsc = h("div", { class: "v-esc-cuadro" }, letrero);
+    const dl = h("dialog", { class: "v-esc", "aria-describedby": "v-esc-letrero" },
+      h("div", { class: "v-esc-caja" + (o.abajo ? " con-abajo" : "") }, h("div", { class: "v-esc-cab" }, o.arriba || null, x), cuadroEsc,
+        h("div", { class: "v-esc-pie" }, botones), o.abajo || null));
+    const primera = o.desde || "salida";
+    let cuadro = 0, visto = false, cerrada = false, marcada = null;
     const anotar = () => { if (!visto) { visto = true; if (o.onVisto) o.onVisto(); } };
     const parar = () => { if (cuadro) cancelAnimationFrame(cuadro); cuadro = 0; };
     const decir = (t) => { if (dicho.textContent !== t) dicho.textContent = t; };
-    function modo(si) {   // «Repetir» guarda su lugar mientras se reproduce: nada se mueve
-      jugando = si;
-      principal.textContent = T(si ? "sitio.viaje.esc_saltar" : "sitio.ds.cerrar");
-      if (otra) otra.classList[si ? "add" : "remove"]("v-esc-oculto");
+    function marcar(parte) {
+      if (marcada === parte) return;
+      marcada = parte;
+      botones.forEach((b, i) => b.setAttribute("aria-pressed", String(PARTES[i] === parte)));
+      if (o.alParte) o.alParte(parte);
     }
-    function final() { e.pinta(e.dura); decir(texto); modo(false); anotar(); }
-    function jugar() {
+    function poner(tipo) {   // la escena que toca; la misma no se vuelve a armar
+      if (ahora === datos[tipo]) return;
+      ahora = datos[tipo];
+      e = armar(ahora); texto = textoDe(ahora);
+      cuadroEsc.replaceChildren(e.svg, letrero);
+      dl.setAttribute("aria-label", tituloDe(ahora));
+    }
+    function final(parte) {
+      const tipo = tipoDe(parte);
+      e.pinta(e.dura); decir(texto); marcar(parte);
+      if (tipo === tipoDe(primera)) anotar();
+    }
+    function jugar(parte) {
       parar();
-      if (quieto) { final(); return; }
-      let ms = 0, ultimo = null;
+      const tipo = tipoDe(parte);
+      if (!datos[tipo]) return;
+      poner(tipo);
+      if (quieto) { final(parte); return; }
+      let ms = parte === "sello" ? SELLO_EN : 0, ultimo = null;
       const paso = (t) => {
         cuadro = 0;
         if (dl.isConnected === false) { terminar(); return; }
         ms = Math.min(ms + (ultimo === null ? 0 : Math.min(t - ultimo, 64)), e.dura);   // tras una pausa sigue donde iba
         ultimo = t;
-        if (ms >= e.dura) { final(); return; }
+        if (ms >= e.dura) {
+          if (tipo === "salida" && datos.llegada && datos.hasta !== "salida") { final("salida"); jugar("llegada"); }
+          else final(tipo === "salida" ? "salida" : "sello");
+          return;
+        }
         e.pinta(ms);
         if (ms >= e.cruzo) decir(texto);
+        if (tipo === "llegada") marcar(ms >= SELLO_EN ? "sello" : "llegada");
         cuadro = requestAnimationFrame(paso);
       };
-      decir("");
-      modo(true);
-      e.pinta(0);
+      e.pinta(ms);
+      decir(ms >= e.cruzo ? texto : "");
+      marcar(parte);
       cuadro = requestAnimationFrame(paso);
     }
-    function cambiar() {   // la otra escena, en el mismo diálogo
-      parar();
-      [ahora, espera] = [espera, ahora];
-      e = armar(ahora); texto = textoDe(ahora);
-      cuadroEsc.replaceChildren(e.svg, letrero);
-      dl.setAttribute("aria-label", tituloDe(ahora));
-      rotular();
-      jugar();
+    /** Pone la ruta `datos` y la reproduce desde `desde`. */
+    function empezar(desde) {
+      botones.forEach((b, i) => { b.disabled = !datos[tipoDe(PARTES[i])]; });
+      ahora = null; marcada = null;
+      jugar(desde);
     }
     function terminar() {   // una sola vez, se cierre como se cierre (botón, Escape, atrás o cambiar de pantalla)
       if (cerrada) return;
@@ -254,9 +275,9 @@ const ESCENAS = (() => {
     actual = dl;
     document.body.append(dl);
     dl.showModal();
-    jugar();
-    principal.focus();
-    return true;
+    empezar(primera);
+    x.focus();
+    return { poner(nuevo) { if (cerrada) return; datos = nuevo; empezar(nuevo.desde || "salida"); } };
   }
 
   return { abrir, armar, registrar, propias, abierta: () => !!actual, util: { el, pon, entre, tramo, suave } };

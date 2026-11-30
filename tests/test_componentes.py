@@ -155,40 +155,53 @@ def test_catalogo_no_es_estatico_y_los_nuevos_si():
 
 
 @con_node
-@pytest.mark.parametrize("pedido", ["", "?abre=tu-viaje", "?abre=otra-cosa"])
-def test_catalogo_entra_plegado_con_cuenta_y_el_bloque_unico_a_la_vista(pedido):
+@pytest.mark.parametrize("pedido", ["", "?abre=tu-viaje", "?abre=marca", "?abre=c-ds-cinco", "?abre=otra-cosa"])
+def test_catalogo_abre_los_tres_primeros_y_la_liga_pedida(pedido):
     codigo = (ROOT / "site" / "catalogo.js").read_text(encoding="utf-8")
     armado = codigo[codigo.index("const GRUPOS ="):codigo.index("// Marca\n")]
     final = codigo[codigo.index("const raiz ="):]
     js = """
 const todos = (n) => (n && n.hijos ? n.hijos.flatMap((x) => (x && x.tag ? [x, ...todos(x)] : [])) : []);
-const a_la_vista = [];
+const a_la_vista = [], copiadas = [];
 const h = (tag, attrs, ...hijos) => {
-  const n = { tag, ...attrs, hijos: hijos.flat(), addEventListener() {}, scrollIntoView() { a_la_vista.push(n); } };
-  n.querySelector = (s) => { const x = todos(n).find((y) => y.class === s.slice(1)); x.prepend = (v) => x.hijos.unshift(v); return x; };
-  n.querySelectorAll = () => todos(n).filter((y) => y.tag === "details" && y.class === "comp");
+  const n = { tag, ...attrs, hijos: hijos.flat(), addEventListener() {}, scrollIntoView() { a_la_vista.push(n.id || n.hijos[0].hijos[0].hijos[0]); },
+    setAttribute(k, v) { n[k] = v; }, replaceChildren(...x) { n.hijos = x; }, classList: { add() {} } };
+  n.querySelectorAll = () => todos(n).filter((y) => y.class === "comp");
   return n;
 };
-const DS = { ico: (n) => h("svg", {}), boton: (texto, attrs) => h("button", attrs, texto) };
+const DS = { ico: (nombre) => h("svg", { nombre }), botonIco: (nombre, etiqueta, o) => h("button", { nombre, etiqueta, onclick: o.onclick }) };
 const location = { origin: "https://x.test", search: """ + json.dumps(pedido) + """ };
+Object.defineProperty(globalThis, "navigator", { value: { clipboard: { writeText: async (t) => copiadas.push(t) } } });
+globalThis.setTimeout = () => 0;
 const main = h("main", {});
 main.append = (n) => main.hijos.push(n);
 const document = { getElementById: () => main };
 """ + armado + """
 def("Marca", "Uno", "DS.uno()", "q", "ej");
 def("Marca", "Dos", "DS.dos()", "q", "ej");
-def("Tu viaje", "Solo", "ESCENAS.abrir()", "q", "ej");
-def("Tu viaje", "Sellos", "VIAJE.sello()", "q", "ej");
+for (const n of ["uno", "dos", "tres", "cuatro", "cinco"]) def("Datos", n, "DS." + n + "()", "q", "ej");
+def("Tu viaje", "Escenas", "ESCENAS.abrir()", "q", "ej");
 """ + final + """
-const bloques = (n) => n.hijos[1].hijos.filter((b) => b.class === "comp");
-const ve = (n) => [n.tag, !!n.open, bloques(n).length, bloques(n).map((b) => [b.tag, !!b.open, b.id])];
-console.log(JSON.stringify([main.hijos.filter((g) => bloques(g).length).map(ve),
-  main.hijos.filter((g) => todos(g).some((x) => x.class === "cat-compartir")).length, a_la_vista.length]));
+const grupos = main.hijos.filter((g) => g.hijos[1].hijos.length);
+const ve = (g) => [!!g.open, g.hijos[0].hijos[1].hijos[0], g.hijos[1].hijos.map((b) => (b.tag === "details" ? !!b.open : b.tag))];
+const botones = todos(main).filter((n) => n.nombre === "liga" && n.tag === "button");
+let frenado = 0;
+(async () => {
+  const toque = { preventDefault: () => frenado++, stopPropagation: () => frenado++ };
+  await botones[0].onclick(toque);
+  await grupos[1].hijos[1].hijos[1].hijos[0].hijos[0].hijos.at(-1).onclick(toque);   // el de un bloque, junto a su título
+  console.log(JSON.stringify({ grupos: grupos.map(ve), a_la_vista, copiadas, frenado, botones: botones.length, tras: botones[0].hijos[0].nombre }));
+})();
 """
     r = json.loads(subprocess.run(["node", "-e", js], capture_output=True, text=True, check=True).stdout)
-    abierto = pedido == "?abre=tu-viaje"   # la liga compartida abre ese grupo y sus bloques; los demás siguen cerrados
-    assert r == [[["details", abierto, 2, [["details", abierto, "c-escenas-abrir"], ["details", abierto, "c-viaje-sello"]]],
-                  ["details", False, 2, [["details", False, "c-ds-uno"], ["details", False, "c-ds-dos"]]]], 1, int(abierto)]
+    abre = pedido.removeprefix("?abre=")
+    assert r["grupos"] == [[abre == "tu-viaje", 1, ["section"]], [abre == "marca", 2, [True, True]],
+                           [abre == "c-ds-cinco", 5, [True, True, True, False, abre == "c-ds-cinco"]]]
+    assert r["a_la_vista"] == {"tu-viaje": ["Tu viaje"], "marca": ["Marca"], "c-ds-cinco": ["c-ds-cinco"]}.get(abre, [])
+    grupos = len(re.findall(r'"[^"]+": \[\]', armado[:armado.index("};")]))
+    assert r["botones"] == 8 + grupos   # uno junto a cada título: los bloques y los grupos
+    assert r["copiadas"] == ["https://x.test/diseno?abre=tu-viaje", "https://x.test/diseno?abre=c-ds-dos"]
+    assert r["frenado"] == 4 and r["tras"] == "check"   # el toque no abre ni cierra; el icono cambia a ✓
 
 
 def test_catalogo_ensena_los_botones_grandes_sin_la_clase_js():

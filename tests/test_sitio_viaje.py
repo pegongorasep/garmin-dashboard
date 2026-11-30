@@ -221,7 +221,8 @@ let hay = null;
 globalThis.ESCENAS = { abierta: () => !!hay, abrir(o) { if (hay) return false; hay = o; abiertas.push(o); return true; } };
 const cerrar = () => { const o = hay; hay = null; o.onVisto(); if (o.onCerrar) o.onCerrar(); };
 const reloj = () => new Promise((ok) => setTimeout(ok, 5));
-const resumen = () => abiertas.map((o) => [o.tipo, o.id, o.grupo]);
+const de = (o) => o[o.desde === "salida" ? "salida" : "llegada"];   // la escena con la que se abre
+const resumen = () => abiertas.map((o) => [o.desde, de(o).id, de(o).grupo]);
 const botones = () => [...new Set(raiz.querySelectorAll(".v-rep-b").map((b) => b.attrs.id))];   // aquí `innerHTML` no borra los de antes
 const llego = () => !!raiz.querySelector(".v-llego");
 const conEscenas = (d, ruta, escenas) => ({ ...d, rutas: d.rutas.map((x) => (x.id === ruta ? { ...x, escenas } : { ...x, escenas: x.escenas || {} })) });
@@ -238,16 +239,18 @@ def test_la_salida_sale_sola_una_vez_y_se_repite_desde_el_mapa():
     r = _escenario("""
 const e = conEscenas(d, "izamal", salida);
 VIAJE.pintar(raiz, e, {}); await reloj();
-const primera = resumen(), grupo = [abiertas[0].corredores, abiertas[0].resto, abiertas[0].nombre];
+const primera = resumen(), grupo = [abiertas[0].salida.corredores, abiertas[0].salida.resto, abiertas[0].salida.nombre];
+const hasta = abiertas[0].hasta;
 cerrar();
 const anotada = localStorage["viaje-escena-7-p-izamal-salida"];
 VIAJE.pintar(raiz, e, {}); await reloj();
 const despues = abiertas.length, hayBotones = botones();
 el("v-rep-salida").toca("click");
 const repetida = [abiertas.length, abiertas[1].volver === el("v-rep-salida")];
-console.log(JSON.stringify({ primera, grupo, anotada, despues, hayBotones, repetida }));
+console.log(JSON.stringify({ primera, grupo, anotada, despues, hayBotones, repetida, hasta: [hasta, abiertas[1].hasta || null] }));
 """, foto="/perfil/foto/1")
     assert r["primera"] == [["salida", "salida-merida", False]] and r["grupo"] == [[{"foto": "/perfil/foto/1"}], 0, "Izamal"]
+    assert r["hasta"] == ["salida", None]   # la que sale sola no sigue a la llegada; a mano, hasta el final
     assert r["anotada"] == "1" and r["despues"] == 1 and r["hayBotones"] == ["v-rep-salida"] and r["repetida"] == [2, True]
 
 
@@ -306,7 +309,7 @@ const g = { ...conEscenas(d, "izamal", ambas), estado: "llego", puede_elegir: fa
 g.rutas = g.rutas.map((x) => ({ ...x, vista: { ...x.vista, peloton } }));
 const ops = { url: "/api/grupos/3/viaje/elegir" };
 VIAJE.pintarGrupo(raiz, g, ops); await reloj();
-const abre = [resumen(), abiertas[0].corredores.map((c) => c.color), abiertas[0].resto];
+const abre = [resumen(), abiertas[0].llegada.corredores.map((c) => c.color), abiertas[0].llegada.resto];
 cerrar();
 const anotada = [localStorage["viaje-escena-7-g3-izamal-llegada"], llego(), guardado()];
 VIAJE.pintarGrupo(raiz, g, ops); await reloj();
@@ -343,12 +346,19 @@ let cuadros = new Map(), n = 0, quieto = false;
 globalThis.requestAnimationFrame = (f) => { cuadros.set(++n, f); return n; };
 globalThis.cancelAnimationFrame = (i) => cuadros.delete(i);
 globalThis.matchMedia = () => ({ matches: quieto });
-const avanza = (hasta) => { for (let t = 0; t <= hasta && cuadros.size; t += 60) { const [i, f] = cuadros.entries().next().value; cuadros.delete(i); f(t); } };
+let t0 = 0;
+const avanza = (ms) => { for (let t = 0; t <= ms && cuadros.size; t += 60) { const [i, f] = cuadros.entries().next().value; cuadros.delete(i); f((t0 += 60)); } };
 const dialogo = () => document.body.hijos.at(-1);
 const boton = (id) => dialogo().querySelector("#" + id);
 const letrero = () => dialogo().querySelector(".v-esc-letrero").hijos[0].textContent || "";
 let vistos = 0, cierres = 0;
-const o = (extra) => ({ tipo: "salida", id: "salida-merida", nombre: "Izamal", km: 67, arte: "", corredores: [{}], onVisto: () => vistos++, onCerrar: () => cierres++, ...extra });
+const o = (extra) => ({ tipo: "salida", id: "salida-merida", nombre: "Izamal", km: 67, arte: "", corredores: [{}], ...extra });
+const ida = o(), vuelta = o({ tipo: "llegada", id: "llegada-izamal" });
+const ruta = (extra) => ({ salida: ida, llegada: vuelta, onVisto: () => vistos++, onCerrar: () => cierres++, ...extra });
+const partes = () => ["salida", "llegada", "sello"].map((p) => boton("v-esc-" + p));
+const marcada = () => partes().filter((b) => b.attrs["aria-pressed"] === "true").map((b) => b.attrs.id.slice(6)).join();
+const apagadas = () => partes().filter((b) => b.disabled).map((b) => b.attrs.id.slice(6));
+const titulo = () => dialogo().attrs["aria-label"].split(".").at(-1);
 """
 
 
@@ -360,43 +370,95 @@ def _reproductor(js):
 
 
 @con_node
-def test_el_reproductor_salta_repite_y_nunca_hay_dos():
+def test_el_video_corre_de_la_salida_al_sello_y_nunca_hay_dos():
     r = _reproductor("""
-const si = ESCENAS.abrir(o()), dos = ESCENAS.abrir(o());
-const jugando = [boton("v-esc-principal").textContent, boton("v-esc-otra").classList.contains("v-esc-oculto"), letrero(), foco];
+const si = ESCENAS.abrir(ruta()), dos = ESCENAS.abrir(ruta());
+const dl = dialogo(), ve = () => [marcada(), titulo(), cuadros.size, letrero(), vistos];
+const inicio = [...ve(), foco !== undefined, apagadas(), dl.querySelectorAll(".v-esc-b").length];
 avanza(4500);
-const alArrancar = [letrero(), vistos];
-boton("v-esc-principal").toca("click");   // saltar: cuadro final, sigue abierta
-const saltada = [boton("v-esc-principal").textContent, boton("v-esc-otra").classList.contains("v-esc-oculto"), vistos, cuadros.size, ESCENAS.abierta()];
-boton("v-esc-otra").toca("click");
-const otraVez = [cuadros.size, letrero()];
+const arrancando = ve();
+avanza(2400);
+const llegando = [...ve(), dl.querySelectorAll(".v-esc-svg").length];
+avanza(5600);
+const sellando = ve();
 avanza(9000);
-const fin = [letrero(), vistos, cuadros.size];
-boton("v-esc-principal").toca("click");
-console.log(JSON.stringify({ si, dos, jugando, alArrancar, saltada, otraVez, fin, cerrada: [ESCENAS.abierta(), cierres, vistos, (ventana.hashchange || new Set()).size] }));
+const fin = ve();
+boton("v-esc-llegada").toca("click");
+const otraVez = ve();
+boton("v-esc-sello").toca("click");
+const alSello = ve();
+boton("v-esc-salida").toca("click"); boton("v-esc-salida").toca("click");
+const seguidos = cuadros.size;
+dl.toca("close");
+console.log(JSON.stringify({ si: !!si, dos, inicio, arrancando, llegando, sellando, fin, otraVez, alSello, seguidos, mismo: document.body.hijos.length,
+  cerrada: [ESCENAS.abierta(), cuadros.size, vistos, cierres, (ventana.hashchange || new Set()).size] }));
 """)
-    texto = "esc_salida"
-    assert r["si"] is True and r["dos"] is False and r["jugando"] == ["esc_saltar", True, "", "v-esc-principal"]
-    assert r["alArrancar"][0].endswith(texto) and r["alArrancar"][1] == 0
-    assert r["saltada"] == ["sitio.ds.cerrar", False, 1, 0, True]
-    assert r["otraVez"] == [1, ""] and r["fin"][0].endswith(texto) and r["fin"][1:] == [1, 0] and r["cerrada"] == [False, 1, 1, 0]
+    assert r["si"] is True and r["dos"] is False
+    assert r["inicio"] == ["salida", "esc_salida_t", 1, "", 0, True, [], 3]
+    assert r["arrancando"][:3] == ["salida", "esc_salida_t", 1] and r["arrancando"][3].endswith("esc_salida") and r["arrancando"][4] == 0
+    assert r["llegando"][:3] == ["llegada", "esc_llegada_t", 1] and r["llegando"][4:] == [1, 1]   # siguió sola a la llegada
+    assert r["sellando"][0] == "sello" and r["sellando"][2] == 1
+    assert r["fin"][:3] == ["sello", "esc_llegada_t", 0] and r["fin"][3].endswith("esc_llegada") and r["fin"][4] == 1
+    assert r["otraVez"] == ["llegada", "esc_llegada_t", 1, "", 1]
+    assert r["alSello"][:3] == ["sello", "esc_llegada_t", 1] and r["alSello"][3].endswith("esc_llegada")
+    assert r["seguidos"] == 1 and r["cerrada"] == [False, 0, 1, 1, 0]
+
+
+@con_node
+def test_lo_bloqueado_sale_apagado_y_la_salida_sola_no_sigue_a_la_llegada():
+    r = _reproductor("""
+ESCENAS.abrir(ruta({ llegada: null }));
+const sin = apagadas();
+avanza(9000);
+const fin = [marcada(), cuadros.size, vistos];
+dialogo().toca("close");
+ESCENAS.abrir(ruta({ hasta: "salida" }));
+avanza(9000);
+const sola = [marcada(), cuadros.size, vistos, apagadas()];
+boton("v-esc-llegada").toca("click");
+const aMano = [marcada(), cuadros.size];
+dialogo().toca("close");
+ESCENAS.abrir(ruta({ salida: null, desde: "llegada" }));
+console.log(JSON.stringify({ sin, fin, sola, aMano, soloLlegada: [apagadas(), marcada()] }));
+""")
+    assert r["sin"] == ["llegada", "sello"] and r["fin"] == ["salida", 0, 1]
+    assert r["sola"] == ["salida", 0, 2, []] and r["aMano"] == ["llegada", 1]
+    assert r["soloLlegada"] == [["salida"], "llegada"]
+
+
+@con_node
+def test_desde_afuera_se_cambia_de_ruta_en_el_mismo_dialogo():
+    r = _reproductor("""
+const dichas = [];
+const video = ESCENAS.abrir(ruta({ alParte: (p) => dichas.push(p), arriba: h("b", { id: "arriba" }), abajo: h("b", { id: "abajo" }) }));
+const dl = dialogo(), dibujo = dl.querySelector(".v-esc-svg"), extras = [!!boton("arriba"), !!boton("abajo")];
+avanza(500);
+video.poner({ salida: o({ nombre: "Progreso" }), llegada: null, desde: "salida" });
+console.log(JSON.stringify({ extras, dichas, nueva: [dl.querySelector(".v-esc-svg") !== dibujo, dialogo() === dl, cuadros.size, marcada(), apagadas()] }));
+""")
+    assert r["extras"] == [True, True] and r["dichas"] == ["salida", "salida"]
+    assert r["nueva"] == [True, True, 1, "salida", ["llegada", "sello"]]
 
 
 @con_node
 def test_cambiar_de_pantalla_la_cierra_y_con_movimiento_reducido_queda_quieta():
     r = _reproductor("""
-ESCENAS.abrir(o({ tipo: "llegada", id: "llegada-izamal", grupo: true, corredores: [{}, {}, {}, {}, {}], resto: 3 }));
+const grupo = o({ tipo: "llegada", id: "llegada-izamal", grupo: true, corredores: [{}, {}, {}, {}, {}], resto: 3 });
+ESCENAS.abrir(ruta({ llegada: grupo, desde: "llegada" }));
 avanza(500);
 salir();
 const salio = [ESCENAS.abierta(), cuadros.size, vistos, cierres];
 quieto = true;
-ESCENAS.abrir(o({ tipo: "llegada", id: "llegada-izamal" }));
-const sinMov = [cuadros.size, boton("v-esc-otra"), boton("v-esc-principal").textContent, letrero(), vistos];
+ESCENAS.abrir(ruta({ desde: "llegada" }));
+const sinMov = [cuadros.size, marcada(), letrero(), vistos];
+boton("v-esc-salida").toca("click");
+const aSalida = [cuadros.size, marcada(), letrero()];
 dialogo().toca("close");   // Escape
-console.log(JSON.stringify({ salio, sinMov, cerrada: [ESCENAS.abierta(), cierres, vistos] }));
+console.log(JSON.stringify({ salio, sinMov, aSalida, cerrada: [ESCENAS.abierta(), cierres, vistos] }));
 """)
     assert r["salio"] == [False, 0, 1, 1]
-    assert r["sinMov"][:3] == [0, None, "sitio.ds.cerrar"] and r["sinMov"][3].endswith("esc_llegada") and r["sinMov"][4] == 2
+    assert r["sinMov"][:2] == [0, "llegada"] and r["sinMov"][2].endswith("esc_llegada") and r["sinMov"][3] == 2
+    assert r["aSalida"][:2] == [0, "salida"] and r["aSalida"][2].endswith("esc_salida")
     assert r["cerrada"] == [False, 2, 2]
 
 
@@ -418,61 +480,24 @@ console.log(JSON.stringify({ todas, pintados }));
 
 
 @con_node
-def test_el_reproductor_pasa_a_la_otra_escena_en_el_mismo_dialogo_y_regresa():
-    r = _reproductor("""
-const otra = o({ tipo: "llegada", id: "llegada-izamal" });
-ESCENAS.abrir(o({ otra: { ...otra, onVisto: () => { throw new Error("la otra no se anota"); } } }));
-const dl = dialogo(), dialogos = document.body.hijos.length;
-const ver = () => [boton("v-esc-ver").textContent, dl.attrs["aria-label"].split(".").at(-1), cuadros.size, letrero(), vistos];
-avanza(500);
-const antes = ver(), dibujo = dl.querySelector(".v-esc-svg");
-foco = null; boton("v-esc-ver").toca("click");
-const llegada = [...ver(), foco, dl.querySelector(".v-esc-svg") !== dibujo, dl.querySelectorAll(".v-esc-svg").length];
-avanza(9000);
-const fin = ver();
-boton("v-esc-ver").toca("click");
-const regreso = ver();
-const mismo = [dialogo() === dl, document.body.hijos.length === dialogos, cierres];
-boton("v-esc-ver").toca("click"); boton("v-esc-ver").toca("click");
-const seguidos = cuadros.size;
-boton("v-esc-principal").toca("click"); boton("v-esc-principal").toca("click");
-const cerrada = [ESCENAS.abierta(), cuadros.size, vistos, cierres];
-quieto = true;
-ESCENAS.abrir(o({ otra }));
-boton("v-esc-ver").toca("click");
-const sinMov = [cuadros.size, letrero(), boton("v-esc-ver").textContent];
-dialogo().toca("close");
-ESCENAS.abrir(o());
-console.log(JSON.stringify({ antes, llegada, fin, regreso, mismo, seguidos, cerrada, sinMov, sin: boton("v-esc-ver") }));
-""")
-    ida, vuelta = ["esc_ver_llegada", "esc_salida_t"], ["esc_ver_salida", "esc_llegada_t"]
-    assert r["antes"] == [*ida, 1, "", 0]
-    assert r["llegada"] == [*vuelta, 1, "", 0, "v-esc-principal", True, 1]
-    assert r["fin"][:3] == [*vuelta, 0] and r["fin"][3].endswith("esc_llegada") and r["fin"][4] == 1
-    assert r["regreso"] == [*ida, 1, "", 1] and r["mismo"] == [True, True, 0]
-    assert r["seguidos"] == 1 and r["cerrada"] == [False, 0, 1, 1]
-    assert r["sinMov"][0] == 0 and r["sinMov"][1].endswith("esc_llegada") and r["sinMov"][2] == "esc_ver_salida" and r["sin"] is None
-
-
-@con_node
-def test_solo_se_puede_pasar_a_la_otra_escena_si_esta_desbloqueada():
+def test_el_video_solo_trae_lo_desbloqueado():
     r = _escenario("""
 VIAJE.pintar(raiz, conEscenas(d, "izamal", salida), {}); await reloj();
-const bloqueada = abiertas[0].otra;
+const bloqueada = abiertas[0].llegada;
 cerrar();
 const q = sello("yucatan/izamal/p", "Izamal", { ruta: "izamal", km: 67, escenas: ambas });
 localStorage.setItem("viaje-sellos-7", "[]");
 delete localStorage["viaje-escena-7-p-izamal-salida"];
 VIAJE.pintar(raiz, { ...conEscenas(d, "izamal", ambas), estado: "llego", pasaporte: pas(q) }, {}); await reloj();
-const sola = [abiertas[1].tipo, abiertas[1].otra.tipo, abiertas[1].otra.id, "onVisto" in abiertas[1].otra];
+const sola = [abiertas[1].desde, abiertas[1].salida.id, abiertas[1].llegada.id, abiertas[1].hasta || null];
 cerrar();
 const anotadas = [localStorage["viaje-escena-7-p-izamal-llegada"], localStorage["viaje-escena-7-p-izamal-salida"] || null];
 el("v-rep-salida").toca("click");
-console.log(JSON.stringify({ bloqueada, sola, anotadas, repetida: [abiertas[2].tipo, abiertas[2].otra.tipo] }));
+console.log(JSON.stringify({ bloqueada, sola, anotadas, repetida: [abiertas[2].desde, !!abiertas[2].llegada] }));
 """)
     assert r["bloqueada"] is None
-    assert r["sola"] == ["llegada", "salida", "salida-merida", False]
-    assert r["anotadas"][0] == "1" and r["anotadas"][1] != "1" and r["repetida"] == ["salida", "llegada"]
+    assert r["sola"] == ["llegada", "salida-merida", "llegada-izamal", None]
+    assert r["anotadas"][0] == "1" and r["anotadas"][1] != "1" and r["repetida"] == ["salida", True]
 
 
 PASAPORTE = """
@@ -680,38 +705,39 @@ const una = async (...rotos) => { pedidos = []; falla = new Set(rotos); delete d
 
 
 @con_node
-def test_diseno_lista_las_ciudades_y_abre_la_escena_elegida_con_la_otra():
+def test_diseno_abre_el_video_de_la_ciudad_con_flechas_y_marca_las_genericas():
     codigo = (SITE / "catalogo.js").read_text(encoding="utf-8")
     trozo = codigo[codigo.index("// Escenas de Tu viaje:"):codigo.index("// Celebraciones: la misma tarjeta")]
     ciudades = [c for c in v.ciudades() if c["id"] in ("merida", "izamal")]
     r = _node(PANTALLA + f"""
-const abiertas = [], secciones = [];
-globalThis.ESCENAS = {{ propias: () => ["salida-merida"], abrir: (o) => abiertas.push(o) }};
+const abiertas = [], puestas = [], secciones = [];
+globalThis.ESCENAS = {{ propias: () => ["salida-merida", "llegada-merida"],
+  abrir: (o) => {{ abiertas.push(o); o.alParte("salida"); return {{ poner: (d) => {{ puestas.push(d); o.alParte(d.desde); }} }}; }} }};
 const main = document.createElement("main");
 main.dataset.ciudades = {json.dumps(json.dumps(ciudades))};
 document.getElementById = () => main;
 const def = (...a) => secciones.push(a.at(-1));
 {trozo}
 const botones = secciones[0].querySelectorAll(".cat-ciudad");
-const nombres = botones.map((b) => b.dataset.ciudad);
-botones[0].toca("click");
-const panel = document.body.hijos.at(-1);
-const toca = (n) => n.toca("click", {{ currentTarget: n }});
-const marca = () => panel.querySelector("#cat-generica").textContent;
-const antes = marca();
-toca(panel.querySelector("#cat-ver"));
-const [ida, grupo] = ["#cat-tipo", "#cat-quien"].map((s) => panel.querySelector(s).querySelectorAll("button")[1]);
-toca(ida); toca(grupo); toca(panel.querySelector("#cat-ver"));
-console.log(JSON.stringify({{ nombres, antes, despues: marca(), abiertas }}));
+const tarjetas = botones.map((b) => [b.dataset.ciudad, b.attrs.class, b.querySelector("small") ? 1 : 0]);
+botones[0].toca("click", {{ currentTarget: botones[0] }});
+const o = abiertas[0], en = (s) => [o.arriba, o.abajo].map((n) => n.querySelector(s)).find(Boolean);
+const ve = () => [o.arriba.querySelector("h2").textContent, en("#cat-generica").textContent, en("#cat-cuenta").textContent,
+  en("#cat-ant").disabled, en("#cat-sig").disabled];
+const primera = ve();
+en("#cat-sig").toca("click");
+const segunda = ve();
+en("#cat-quien").querySelectorAll("button")[1].toca("click");
+console.log(JSON.stringify({{ tarjetas, primera, segunda, abiertas: abiertas.length, o, puestas }}));
 """)
-    assert r["nombres"] == ["merida", "izamal"] and r["antes"] == "" and r["despues"] == "genérica"
-    uno, grupo = r["abiertas"]
-    assert [(x["id"], x["tipo"], x["nombre"], x["km"], x["otra"]["id"]) for x in (uno, grupo)] == [
-        ("salida-merida", "salida", "Progreso", 35, "llegada-merida"), ("llegada-merida", "llegada", "Mérida", 35, "salida-merida")]
-    assert not uno["grupo"] and len(uno["corredores"]) == 1 and uno["resto"] == 0 and not uno["otra"]["grupo"]
-    assert grupo["grupo"] and len(grupo["corredores"]) == 5 and grupo["resto"] == 3 and grupo["otra"]["grupo"]
-    assert all(x["arte"] and "onVisto" not in x and "onCerrar" not in x for x in (uno, grupo))   # no se anota nada
-    assert "localStorage" not in trozo
+    assert r["tarjetas"] == [["merida", "cat-ciudad", 1], ["izamal", "cat-ciudad generica", 1]]   # las dos reservan el renglón
+    assert r["primera"] == ["Mérida", "", "1 de 2", True, False] and r["segunda"] == ["Izamal", "genérica", "2 de 2", False, True]
+    o, (sigue, grupo) = r["o"], r["puestas"]
+    assert r["abiertas"] == 1 and (o["salida"]["id"], o["llegada"]["id"], o["desde"]) == ("salida-merida", "llegada-merida", "salida")
+    assert not o["salida"]["grupo"] and len(o["salida"]["corredores"]) == 1
+    assert (sigue["salida"]["id"], sigue["desde"]) == ("salida-izamal", "salida")
+    assert grupo["desde"] == "salida" and grupo["llegada"]["grupo"] and len(grupo["llegada"]["corredores"]) == 5 and grupo["llegada"]["resto"] == 3
+    assert all(x["arte"] for x in (o["salida"], o["llegada"])) and "onVisto" not in o and "localStorage" not in trozo   # no se anota nada
 
 
 # --- el regreso en pantalla ---------------------------------------------------------------------------------------------------
@@ -757,7 +783,7 @@ def test_en_el_regreso_manda_el_titulo_el_mapa_va_al_reves_y_la_salida_tiene_su_
 localStorage["viaje-escena-7-p-izamal-salida"] = "1";   // la de la ida ya se vio
 const e = volviendo(d);
 VIAJE.pintar(raiz, e, {}); await reloj();
-const sale = [resumen(), abiertas[0].nombre, abiertas[0].otra];
+const sale = [resumen(), abiertas[0].salida.nombre, abiertas[0].llegada];
 cerrar();
 const svg = raiz.querySelector(".v-mapa").innerHTML;
 const lugares = [...svg.matchAll(/data-km="([^"]+)" data-nombre="([^"]+)"/g)].map((m) => [m[2], Number(m[1])]);
@@ -805,7 +831,7 @@ const q = sello("yucatan/izamal/p", "Izamal", { ruta: "izamal", km: 67, escenas:
 localStorage.setItem("viaje-sellos-7", JSON.stringify(["yucatan/izamal/p"]));   // la ida ya se vio
 const e = { ...volviendo(d, { escenas_regreso: q.escenas_regreso }), estado: "llego", pasaporte: pas(q) };
 VIAJE.pintar(raiz, e, {}); await reloj();
-const abre = [resumen(), abiertas[0].nombre, abiertas[0].otra.id];
+const abre = [resumen(), abiertas[0].llegada.nombre, abiertas[0].salida.id];
 cerrar();
 const queda = [llego(), guardado(), localStorage["viaje-escena-7-p-izamal-regreso-llegada"], localStorage["viaje-escena-7-p-izamal-llegada"] || null];
 VIAJE.pintar(raiz, e, {}); await reloj();
@@ -842,7 +868,7 @@ abrir();
 raiz.querySelectorAll(".p-slot")[0].toca("click");
 const hay = botones();
 el("v-rep-llegada-regreso").toca("click");
-const escena = [resumen().at(-1), abiertas.at(-1).nombre, abiertas.at(-1).otra.id]; cerrar();
+const escena = [resumen().at(-1), abiertas.at(-1).llegada.nombre, abiertas.at(-1).salida.id]; cerrar();
 console.log(JSON.stringify({ hay, escena, llave: localStorage["viaje-escena-7-p-progreso-regreso-llegada"] }));
 """)
     assert r["hay"] == ["v-rep-salida", "v-rep-llegada", "v-rep-salida-regreso", "v-rep-llegada-regreso"]
