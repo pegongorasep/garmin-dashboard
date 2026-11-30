@@ -1,0 +1,32 @@
+titulo: "The week before"
+resumen: "The last days are for arriving fresh: fewer minutes, nothing new and your things ready."
+puntos:
+  - "That week you no longer gain fitness: focus on arriving rested."
+  - "Cut your minutes and don't try anything new."
+  - "Sleep and eat the way you know sits well with you."
+secciones:
+  - titulo: "Easing off to perform"
+    parrafos:
+      - "Reducing your load before a race is called tapering. A review of 27 studies with competitive athletes found the best result with 2 weeks, cutting between 41 and 60% of the volume, without lowering the intensity or the number of days."
+      - "They trained a lot. If you run little, you don't have to copy those figures to the letter."
+  - titulo: "What to do those days"
+    lista:
+      - "No last big session “to test yourself”."
+      - "Avoid heavy leg work and exercises you don't know."
+      - "Sleep at your usual hours all week."
+      - "Eat what you always eat; don't start diets or new products."
+      - "Try your shoes, your clothes and your breakfast beforehand."
+      - "Check the route, the start time and how you'll get there."
+      - "The day before, lay out your clothes, your bib and your keys."
+  - titulo: "Nerves"
+    parrafos:
+      - "Your legs may feel odd, or you may doubt whether you trained enough. Don't fix it by running more. Trust what you've already done. A walk or an easy jog is fine if it helps you loosen up."
+  - titulo: "If something hurts or you get sick"
+    parrafos:
+      - "Stop and rest. Don't run on top of pain so as not to lose your entry fee. There will be other races."
+en_tu_plan: "A plan built for your race eases off on its own, taking your highest week as the base. For 5 km, race week is about 60%. For 10 km it's two weeks, 80 and 55%; for 21 km, 75 and 50%; for 42 km, three: 80, 60 and 45%. Those weeks are all easy, although the study kept the intensity, and the last one has no long run. With “Passing race” only that week's long run is swapped for the race: easing off beforehand is up to you."
+mito:
+  dice: "if you rest that week, you lose what you trained."
+  es: "easing off well helped performance in the studies with competitive athletes."
+fuentes:
+  - "Bosquet et al., 2007 (MSSE): reducing the load before competing"

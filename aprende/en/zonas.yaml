@@ -1,0 +1,32 @@
+titulo: "What they are and where yours come from"
+resumen: "Five heart rate bands that tell you how hard you're going. Here you see yours and where they came from."
+puntos:
+  - "A zone is a band of heartbeats per minute. There are five, from Z1 (very easy) to Z5 (near max)."
+  - "Your zones can come from your watch, your resting heart rate, your own numbers or your age. The more personal, the better."
+  - "Zones are a guide. Your breathing has the last word."
+secciones:
+  - titulo: "What they're for"
+    parrafos:
+      - "Almost all of us run our easy days too hard. Zones rein you in in time. That way easy days stay easy and hard days are worth it."
+      - "Zones are measured with your heart rate, but the number that counts is you: everyone has their own range."
+  - titulo: "Where they come from, most to least reliable"
+    lista:
+      - "Garmin: if your watch already has your zones, we use those first."
+      - "With your resting heart rate: the math uses your max and resting heart rates. It's more precise because it starts from your heart, not your age."
+      - "Your own: if you already know them from a test or a coach, you enter them as they are."
+      - "From your age: 220 minus your age. It's the simplest and the roughest. A study of more than 18,000 people corrects it to 208 minus 0.7 times your age, and even then the typical error is about 10 beats."
+  - titulo: "How to tell if they fit you"
+    parrafos:
+      - "Do the talk test. In Z2 you can say a full sentence without panting. If the watch says Z2 and you can't, believe your breathing and slow down."
+      - "The wrist sensor gets it wrong too. In the first minutes it often reads high, because it gets confused by the rhythm of your steps. Don't let that first number scare you."
+  - titulo: "If they don't add up"
+    parrafos:
+      - "Change them whenever you like in Settings, under “My zones”. If your watch already sends them, change them in Garmin Connect and they update here on their own."
+en_tu_plan: "Your easy sessions call for Z1 and Z2, and almost the whole plan is like that. If your zones come from Garmin, your reserve or your own numbers, each session shows you the heart rate. If they come only from your age, it shows the zone and not the number, because it's a rough estimate."
+mito:
+  dice: "your max heart rate is 220 minus your age."
+  es: "it's an average. Yours may be 10 beats higher or lower, and that moves all your zones. That's why it's better to use your own data."
+fuentes:
+  - "Tanaka, Monahan and Seals, 2001 (JACC): estimating max heart rate from age"
+  - "Gillinov et al., 2017 (MSSE): accuracy of wrist-worn watches"
+  - "Persinger et al., 2004 (MSSE): the talk test"

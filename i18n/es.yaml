@@ -1588,7 +1588,7 @@ aprende.ayuda: "Artículos cortos para entender el porqué de tu plan. Cada uno 
 aprende.minutos: "{n} min"
 aprende.volver: "← Todos los artículos"
 aprende.fuentes: "Basado en"
-aprende.solo_es: "Por ahora estos artículos solo están en español."
+aprende.solo_es: "Parte de esto todavía solo está en español."
 aprende.progreso: "{h} de {n} leídas"
 aprende.progreso_tema: "{h} de {n}"
 aprende.etiqueta_importante: "Importante"

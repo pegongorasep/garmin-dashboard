@@ -1,0 +1,34 @@
+titulo: "Why go so slow"
+resumen: "Most of your runs are easy on purpose. This is what you gain when you don't speed up."
+puntos:
+  - "Most of your training is easy on purpose."
+  - "Easy means you can talk in full sentences."
+  - "If you have to walk to keep it easy, walk."
+secciones:
+  - titulo: "What you gain"
+    parrafos:
+      - "Easy running teaches your heart and muscles to use oxygen better. It also tires you far less than hard running. That's why you can repeat it several times a week, and consistency is what moves you forward the most."
+      - "Over the weeks, many people notice they cover ground a bit faster at the same heart rate. It's one of the best signs you're on track."
+  - titulo: "What happens if you speed up"
+    parrafos:
+      - "Pushing a little feels productive, but it tires you more and you may show up heavy for the next run. In a study of almost 1,700 beginners, running more intensely one week was linked to more injuries afterwards. It's an association: it doesn't prove that's the cause."
+  - titulo: "How to tell if you're going easy"
+    lista:
+      - "Say a full sentence out loud. If you can't, slow down."
+      - "If you use a watch, easy is Z1 or Z2. If the watch and your breathing disagree, believe your breathing."
+      - "When you start, the wrist sensor may read high. Give it a few minutes."
+      - "In the heat, your heart rate goes up even if your pace stays the same. Listen to your breathing."
+      - "On climbs, shorten your stride or walk."
+  - titulo: "If it feels painfully slow"
+    parrafos:
+      - "It's normal to feel odd, or to have others pass you. You're not racing today. Finishing with more in the tank is exactly the idea."
+      - "Compare yourself with yourself, not with whoever goes by. Their easy pace doesn't have to be yours."
+      - "If something hurts, going slow won't fix it: stop and rest."
+en_tu_plan: "Your easy sessions call for Z2 or a pace at which you can chat. At the “Starting” level everything is easy. With more of a base, the plan can add a single session with fast parts per week, and never in deload weeks. If your run has heart rate data, when you open it you see how many minutes you spent above Z2 and how many are tolerated."
+mito:
+  dice: "if you don't finish exhausted, the workout was no use."
+  es: "easy runs are a big part of what makes you improve. The hard stuff, when it's due, is only a slice."
+fuentes:
+  - "Persinger et al., 2004 (MSSE): the talk test"
+  - "Kluitenberg et al., 2016 (NLstart2run): intensity and injuries in novice runners"
+  - "Gillinov et al., 2017 (MSSE): accuracy of wrist-worn watches"

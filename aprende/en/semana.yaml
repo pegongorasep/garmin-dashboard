@@ -1,0 +1,29 @@
+titulo: "The week"
+resumen: "Easy runs, a long one, sometimes one with fast parts, and rest days. This is how they fit together."
+puntos:
+  - "Almost all your runs are easy."
+  - "The long run is the longest one; there is only one quality session, when there is one."
+  - "The plan gives you the sessions and their order. You pick the days."
+secciones:
+  - titulo: "The pieces"
+    lista:
+      - "Easy: gentle, at a conversational pace. They're the base."
+      - "Long: the longest outing, also easy."
+      - "Quality: the one with fast parts. Not every plan has it."
+      - "Rest: that's when your body recovers. It counts too."
+  - titulo: "How to arrange the days"
+    parrafos:
+      - "Try to leave an easy or free day between the quality session and the long run. Avoid putting them right after a heavy leg day."
+      - "If you do strength work, keep it at least six hours apart from running when you can. In a seven-week study with amateur rugby players, doing them with less rest in between cut into their gains."
+      - "There's no need to run every day. In people with low fitness, two days a week can already improve it."
+  - titulo: "How the app counts"
+    parrafos:
+      - "The longest run of the week, whatever day it falls on, counts as the long run if it lasts at least 70% of what was planned. The quality session is recognized by its minutes in Z3 or higher. The rest fill the easy ones in order. A session is done with 70% of its minutes."
+      - "If one day doesn't work out, don't stack two to make up for it. Carry on with what's next."
+en_tu_plan: "You choose from two to five days; if you change nothing, it's three. “Starting” goes up to three and “Base” without fast parts, up to four. Each normal week has easy sessions and a long one. The quality session, when it's due, takes the place of an easy one. Your race week has no long run. Each day the traffic light suggests the normal session, the easy one or rest, based on your sleep and your heart rate."
+mito:
+  dice: "if you don't run on the exact days, you've already broken the plan."
+  es: "the week is an order of sessions, not a fixed calendar. Move them to fit your life and mind the rest between the hard ones."
+fuentes:
+  - "Robineau et al., 2016 (JSCR): rest between strength and endurance"
+  - "Wenger and Bell, 1986 (Sports Medicine): intensity, frequency and duration"

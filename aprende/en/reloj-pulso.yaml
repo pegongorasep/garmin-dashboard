@@ -1,0 +1,35 @@
+titulo: "When not to believe the watch"
+resumen: "The wrist sensor helps a lot, but sometimes it shows odd things. Learn to spot them."
+puntos:
+  - "The wrist sensor reads your blood with light, and movement gets in its way."
+  - "If the number doesn't match how you feel, be suspicious and check the fit."
+  - "A chest strap is usually more accurate."
+secciones:
+  - titulo: "Before you start"
+    parrafos:
+      - "Garmin recommends wearing the watch above your wrist bone, snug but comfortable, with your arm clean, dry and with no lotion or sunscreen underneath. Wait until the heart icon is solid and warm up for 5 to 10 minutes. If it's cold, warm up indoors."
+  - titulo: "When it counts your steps"
+    parrafos:
+      - "If the watch is loose and moves around, it can mistake the rhythm of your steps for your heart rate. You can tell because the number shoots up and stays close to your steps per minute, even though you're going calmly. Stop for a moment, tighten the band a little higher up and start jogging easy again."
+  - titulo: "In the heat"
+    parrafos:
+      - "Here the number may be real. In the heat and on long outings your heart rate keeps rising even if you're not going any faster. Don't ignore it: slow down. If you get dizzy or feel unwell, stop."
+  - titulo: "If you use a chest strap"
+    parrafos:
+      - "It also fails if it's loose or dry. Wet the sensors, tighten the strap and warm up for a few minutes. Synthetic clothing that rubs or flaps can add noise."
+  - titulo: "What to do during the run"
+    lista:
+      - "Say a full sentence. If you can, you're going easy."
+      - "Adjust the strap and give it a couple of minutes."
+      - "Look at the trend, not a single number."
+en_tu_plan: "The app counts what your watch recorded. If there was a false spike, that run's minutes above Z2 count it too. One odd run doesn't say much; look at how several weeks go. You can guide your easy sessions by talking, even without looking at your heart rate."
+mito:
+  dice: "the watch measures your heart, so it can't be wrong."
+  es: "on the wrist it estimates it with light. In one study, the chest strap matched the electrocardiogram much better than the watches did."
+fuentes:
+  - "Garmin, Forerunner 265 manual: Tips for Erratic Heart Rate Data"
+  - "Garmin, official help: accuracy of the wrist optical sensor"
+  - "Garmin, HRM-Dual strap manual: Tips for Erratic Heart Rate Data"
+  - "Gillinov et al., 2017 (MSSE): accuracy of wrist-worn watches"
+  - "Coyle and González-Alonso, 2001: heart rate rises during prolonged exercise"
+  - "Cottle et al., 2023 (J Appl Physiol): heart rate rises with heat"

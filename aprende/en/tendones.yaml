@@ -1,0 +1,34 @@
+titulo: "Your heart adapts faster than your tendons"
+resumen: "You feel ready long before your tendons are. That's why the plan builds up little by little."
+puntos:
+  - "Your heart and lungs improve within a few weeks. You notice it: you breathe better."
+  - "Muscles adapt later. Tendons and bones are the slowest, and they don't warn you."
+  - "Feeling good doesn't mean your tendons are ready yet."
+secciones:
+  - titulo: "Why it happens"
+    parrafos:
+      - "When you start running, your heart and muscles respond within a few weeks. That's why after a few weeks you're less out of breath."
+      - "Tendon and bone renew more slowly, over months. Meanwhile, you already feel capable of more. That gap is where beginners get hurt."
+  - titulo: "What we do know"
+    parrafos:
+      - "Novices get injured more than people who already run: more than twice as much per hour of running. Building up too much at once matters too. Going up more than 30% in two weeks has been linked to more injuries."
+      - "And watch out: no magic rule protects you. A study with more than 500 novices found no fewer injuries with the 10% rule. What does help is not making big jumps and not making a single session much longer than anything you had done before."
+  - titulo: "Warming up with little hops"
+    parrafos:
+      - "Before running, get your tendons ready with gentle hops, like jumping rope without a rope. They're called pogos."
+    lista:
+      - "Do 2 or 3 sets of 30 to 60 seconds, resting between them."
+      - "Hop small, on the front of your foot, with your knees almost straight."
+      - "It should feel light. If something hurts, stop and don't go on."
+      - "Do them before running, not after."
+  - titulo: "What to do with the hurry"
+    parrafos:
+      - "When you feel really good, hold back. It's the sign that your heart is running ahead, not that your tendons have caught up. Repeat a week if you need to. Your plan is in no rush."
+en_tu_plan: "Your plan builds up by time, little by little, and no session goes beyond 110% of the longest one in the last four weeks. If you start from zero, it starts with jogging and walking. The plan doesn't change on its own: if something hurts, stop and rest; once it no longer hurts, pick up again with “Repeat this week” in your Plan."
+mito:
+  dice: "if you're no longer out of breath, you can run more."
+  es: "you fix your breathing in weeks, but your tendons take months. Hold back even if you feel strong."
+fuentes:
+  - "Videbæk et al., 2015 (Sports Medicine): injuries per hour of running in novices"
+  - "Nielsen et al., 2014 (JOSPT): going up more than 30% in two weeks"
+  - "Buist et al., 2008 (GRONORUN): the 10% rule in novice runners"

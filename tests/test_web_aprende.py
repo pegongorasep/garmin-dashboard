@@ -1,5 +1,6 @@
 """«Aprende»: artículos de teoría en aprende/es/*.yaml (carga, índice, página, 404, login, slug seguro)."""
 import re
+import shutil
 from datetime import date
 
 import pytest
@@ -11,6 +12,7 @@ from alembic.config import Config
 
 from web import aprende, cuenta
 from web.plan_nuevo import CALIDAD_DESDE_DEFECTO
+from dashboard import i18n
 from plan import motor_v6
 from plan.nivel import PISO_NIVEL
 from dashboard.metricas import recuperacion, zonas as mz
@@ -91,15 +93,6 @@ def test_el_slug_no_puede_escapar_de_la_carpeta(web_ctx, slug):
     assert aprende.articulo(slug) is None
     cl = sesion(web_ctx)
     assert cl.get(f"/aprende/{slug}").status_code in (404, 307, 308)
-
-
-def test_en_ingles_muestra_el_articulo_en_espanol_con_aviso(web_ctx):
-    cl = sesion(web_ctx)
-    cl.cookies.set("idioma", "en")
-    r = cl.get("/aprende/zonas")
-    assert aprende.articulo("zonas")["titulo"] in r.text
-    assert "only available in Spanish for now" in r.text
-    assert "only available in Spanish for now" in cl.get("/aprende").text
 
 
 def test_el_indice_trae_temas_plegables_y_solo_el_primero_abierto(web_ctx):
@@ -523,3 +516,148 @@ def test_calor_y_pogos_dicen_lo_importante_sin_botones(web_ctx):
         texto = _texto(slug)
         assert "2 o 3 tandas de 30 a 60 segundos" in texto and "sin dolor" in texto and "antes de correr" in texto.lower()
 
+
+
+# --- Inglés ---
+
+def _crudo(idioma, slug):
+    return yaml.safe_load((aprende.CARPETA / idioma / f"{slug}.yaml").read_text(encoding="utf-8"))
+
+
+def _cifras(texto):
+    """Las cifras de un texto, sin importar el formato: «18 mil» = «18,000» y «1700» = «1,700»."""
+    texto = re.sub(r"(\d+) mil\b", r"\g<1>000", re.sub(r"(?<=\d),(?=\d{3}\b)", "", str(texto)))
+    return sorted(re.findall(r"\d+(?:\.\d+)?", texto))
+
+
+def _hojas(x, ruta=()):
+    if isinstance(x, dict):
+        for k, v in x.items():
+            yield from _hojas(v, (*ruta, k))
+    elif isinstance(x, list):
+        for i, v in enumerate(x):
+            yield from _hojas(v, (*ruta, i))
+    else:
+        yield ruta, x
+
+
+def test_cada_lectura_tiene_su_ingles_y_no_sobra_ninguno():
+    assert sorted(aprende.slugs_todos("en")) == sorted(SLUGS)
+    assert [t["id"] for t in aprende.temas("en")] == [t["id"] for t in aprende.temas()]
+    crudo = yaml.safe_load((aprende.CARPETA / "temas.yaml").read_text(encoding="utf-8"))["temas"]
+    assert [t["titulo"] for t in aprende.temas("en")] == [t["titulo_en"] for t in crudo]
+
+
+@pytest.mark.parametrize("slug", SLUGS)
+def test_el_ingles_tiene_la_misma_forma_y_las_mismas_cifras(slug):
+    es, en = _crudo("es", slug), _crudo("en", slug)
+    # solo textos: los metadatos salen del español
+    assert set(en) == set(es) & {"titulo", "resumen", "puntos", "secciones", "en_tu_plan", "mito", "fuentes"}
+    h_es, h_en = dict(_hojas({k: es[k] for k in en})), dict(_hojas(en))
+    assert set(h_es) == set(h_en)   # mismas secciones y mismo número de puntos, párrafos, renglones y fuentes
+    for ruta, texto in h_es.items():
+        assert h_en[ruta].strip() and _cifras(h_en[ruta]) == _cifras(texto), (ruta, texto, h_en[ruta])
+    a, b = aprende.articulo(slug), aprende.articulo(slug, "en")
+    assert (a["idioma"], b["idioma"]) == ("es", "en") and a["titulo"] != b["titulo"]
+    for k in ("slug", "minutos", "interactivo", "importante", "publicado", "actualizado", "reemplaza"):
+        assert a[k] == b[k], k
+
+
+def test_los_dibujos_en_ingles_son_la_misma_figura_con_otro_texto():
+    sin_texto = lambda svg: re.sub(r"(<text\b[^>]*>)[^<]*", r"\1", svg)
+    carpeta = aprende.CARPETA / "dibujos"
+    for ruta in sorted(carpeta.glob("*.svg")):
+        es = ruta.read_text(encoding="utf-8")
+        palabras = [t for t in re.findall(r"<text\b[^>]*>([^<]*)", es) if not re.fullmatch(r"Z\d", t)]
+        en = carpeta / "en" / ruta.name
+        assert en.is_file() is bool(palabras), ruta.name
+        if palabras:
+            assert sin_texto(en.read_text(encoding="utf-8")) == sin_texto(es), ruta.name
+            assert not re.search(r"[áéíóúñ¿«»]", en.read_text(encoding="utf-8")), ruta.name
+    assert {p.name for p in (carpeta / "en").glob("*.svg")} <= {p.name for p in carpeta.glob("*.svg")}
+    assert "jog" in aprende.articulo("primera-vez", "en")["dibujo"] and "trotas" in aprende.articulo("primera-vez")["dibujo"]
+
+
+def test_las_pantallas_salen_en_ingles(web_ctx, monkeypatch):
+    monkeypatch.setattr(aprende.calculo, "calcular_base", _zonas_falsas({}))
+    cl = sesion(web_ctx)
+    cl.cookies.set("idioma", "en")
+    indice = cl.get("/aprende").text
+    assert "only available in Spanish" not in indice and "0 of 21 read" in indice
+    for t in aprende.temas("en"):
+        assert t["titulo"] in indice
+    nombres = ("Videbæk", "González-Alonso", "Muñoz", "Tønnessen", "Esteve-Lanao", "Milanović", "Ahí la Llevas")
+    for slug in SLUGS:
+        assert aprende.articulo(slug, "en")["titulo"] in indice
+        pagina = cl.get(f"/aprende/{slug}")
+        assert pagina.status_code == 200 and "only available in Spanish" not in pagina.text
+        cuerpo = re.search(r"<article.*?</article>", pagina.text, re.S).group(0)
+        for n in nombres:
+            cuerpo = cuerpo.replace(n, "")
+        assert "In your plan" in cuerpo and not re.findall(r".{20}[áéíóúñ¿¡«»].{20}", cuerpo), slug
+    siguiente = aprende.articulo(aprende.slugs()[1], "en")["titulo"]
+    assert f"Next article: {siguiente}" in cl.get(f"/aprende/{aprende.slugs()[0]}").text
+
+
+def test_leida_no_cambia_con_el_idioma(web_ctx):
+    cl = sesion(web_ctx)
+    post_leida(cl, "zonas", "si")
+    cl.cookies.set("idioma", "en")
+    assert "Read · Unmark" in cl.get("/aprende/zonas").text and "1 of 21 read" in cl.get("/aprende").text
+
+
+def test_sin_traduccion_o_rota_cae_al_espanol(web_ctx, tmp_path, monkeypatch):
+    copia = tmp_path / "aprende"
+    shutil.copytree(aprende.CARPETA, copia)
+    (copia / "en" / "volumen.yaml").unlink()
+    (copia / "en" / "dolor.yaml").write_text("titulo: [sin cerrar", encoding="utf-8")
+    (copia / "en" / "semana.yaml").write_text("resumen: no title", encoding="utf-8")
+    (copia / "en" / "calor.yaml").write_text("titulo: A\nresumen: B\nsecciones: [texto]", encoding="utf-8")
+    (copia / "dibujos" / "en" / "long-run.svg").unlink()
+    caches = (aprende.articulo, aprende.temas, aprende._dibujo)
+    monkeypatch.setattr(aprende, "CARPETA", copia)
+    for c in caches:
+        c.cache_clear()
+    try:
+        cl = sesion(web_ctx)
+        cl.cookies.set("idioma", "en")
+        indice = cl.get("/aprende")
+        assert indice.status_code == 200 and "only available in Spanish for now" in indice.text
+        for slug in ("volumen", "dolor", "semana", "calor"):
+            r = cl.get(f"/aprende/{slug}")
+            assert r.status_code == 200 and aprende.articulo(slug)["titulo"] in r.text, slug
+            assert "only available in Spanish for now" in r.text and aprende.articulo(slug, "en")["idioma"] == "es"
+        a = aprende.articulo("long-run", "en")   # sin su dibujo en inglés, el texto en inglés con el dibujo original
+        assert a["idioma"] == "en" and "larga y suave" in a["dibujo"]
+    finally:
+        monkeypatch.undo()
+        for c in caches:
+            c.cache_clear()
+
+
+@pytest.mark.parametrize("slug,clave", [
+    ("primera-vez", "plan.repetir_t"), ("trote-caminata", "pn.nivel.empezando"), ("dolor", "plan.enfermo_t"), ("dolor", "plan.ya_bien"),
+    ("dolor", "plan.repetir_t"), ("zonas", "nav.zonas"), ("zonas-garmin", "sitio.sync.boton"), ("zonas-garmin", "sitio.aviso.entendido"),
+    ("zonas-calcular", "nav.zonas"), ("zona-2", "pn.nivel.corredor"), ("semaforo", "sitio.rec.titulo"), ("vo2max", "pn.o_velocidad"),
+    ("fuerza", "web.manual.t.gimnasio"), ("fuerza", "motor.tipo.strength_training"), ("carrera", "plan.carrera_paso_t")])
+def test_en_ingles_los_nombres_son_los_de_la_app(slug, clave):
+    nombre = i18n.t(clave, "en").split(":")[0]
+    textos = " ".join(str(v) for _, v in _hojas(_crudo("en", slug)))
+    assert nombre in textos and i18n.t(clave, "es").split(":")[0] in " ".join(str(v) for _, v in _hojas(_crudo("es", slug)))
+
+
+def test_en_ingles_las_advertencias_siguen():
+    def junto(slug):
+        return " ".join(str(v) for _, v in _hojas(_crudo("en", slug)))
+    assert junto("calor").count("call emergency services") >= 3
+    assert "call emergency services" in junto("dolor") and "call emergency services" in junto("dia-carrera")
+    cat = i18n.cargar("en")
+    assert "call emergency services" in cat["aprende.calor.golpe_n"] and "call emergency services" in cat["aprende.calor.nota"]
+    assert not any(re.search(r"\b911\b", junto(s)) for s in SLUGS)
+    assert aprende.articulo("tendones", "en")["titulo"] in junto("fuerza")
+
+
+def test_los_textos_de_aprende_traen_las_mismas_cifras_en_los_dos_idiomas():
+    es, en = i18n.cargar("es"), i18n.cargar("en")
+    for clave in (k for k in es if k.startswith("aprende.")):
+        assert _cifras(en[clave]) == _cifras(es[clave]), clave

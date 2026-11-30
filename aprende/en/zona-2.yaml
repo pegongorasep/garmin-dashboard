@@ -1,0 +1,26 @@
+titulo: "80/20: almost all easy"
+resumen: "Most of the time easy and a little of it hard. Where the idea comes from and how it looks in your plan."
+puntos:
+  - "Most of your running time is easy."
+  - "The hard part is small and has its moment."
+  - "80/20 is a guide, not a law."
+secciones:
+  - titulo: "Where it comes from"
+    parrafos:
+      - "Researcher Stephen Seiler reviewed how national and international level endurance athletes train, with 10 to 13 sessions a week. About 80% of their sessions were easy and the rest were mostly hard work, such as intervals. Keep in mind: he counts sessions, and these are athletes at another level."
+  - titulo: "What happened when they compared"
+    parrafos:
+      - "In a five-month study with 12 good-level runners, one group spent about 80% of its time easy and another about 67%. The hardest part was similar; what changed was how much was in between. Both improved in a 10.4 km race: the first cut about 157 seconds and the second about 122."
+      - "In another, with 30 recreational runners over 10 weeks, both ways of splitting improved their 10 km time. These are small groups: they give a hint, not a recipe."
+  - titulo: "The ground in between"
+    parrafos:
+      - "It's easy to end up doing every run in between: neither easy nor hard. It feels productive, but it tires you more and can take strength away from the day when you really should push. Let easy be easy."
+      - "The simplest test is talking. If you can say a full sentence, you're doing well. If not, slow down or walk for a while."
+en_tu_plan: "Your plan is even easier than 80/20. At “Starting” everything is easy. At “Base” and “Runner” there is at most one session with fast parts per week. Those fast minutes reach, at most, about 10% of the week at Base and 15% at Runner. Short strides count as easy. Deload weeks have no fast parts."
+mito:
+  dice: "if you train easy, you don't get any faster."
+  es: "in that five-month study, the group that spent more time easy was the one that improved the most."
+fuentes:
+  - "Seiler, 2010 (IJSPP): how endurance athletes distribute intensity"
+  - "Esteve-Lanao et al., 2007 (JSCR): intensity distribution in runners"
+  - "Muñoz et al., 2014 (IJSPP): recreational runners and the 10 km"

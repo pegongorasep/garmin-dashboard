@@ -1,0 +1,10 @@
+<svg viewBox="0 0 320 108" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+  <path d="M14 76 H28 V34 H80 V76 H94" fill="none" stroke-width="3" stroke-linejoin="round" style="stroke:var(--z3)"/>
+  <path d="M122 76 H128 V24 H140 V76 H150 V24 H162 V76 H172 V24 H184 V76 H196" fill="none" stroke-width="3" stroke-linejoin="round" style="stroke:var(--z4)"/>
+  <path d="M222 76 L252 30 L262 76 L292 30 L302 76" fill="none" stroke-width="3" stroke-linejoin="round" style="stroke:var(--z5)"/>
+  <g font-family="inherit" font-size="11" text-anchor="middle" style="fill:var(--ink-2)">
+    <text x="54" y="98">tempo</text>
+    <text x="159" y="98">intervals</text>
+    <text x="262" y="98">hills</text>
+  </g>
+</svg>

@@ -1,0 +1,29 @@
+titulo: "VO2 max and intervals"
+resumen: "What that famous number measures, what intervals do and when they show up in your plan."
+puntos:
+  - "VO2 max is the most oxygen your body manages to use."
+  - "Intervals raise it, and so does easy running."
+  - "In your plan, intervals arrive late, and not for everyone."
+secciones:
+  - titulo: "What it is"
+    parrafos:
+      - "In a very hard effort there comes a point when your body can't use any more oxygen. That ceiling is VO2 max. It depends a lot on how much oxygen your heart and blood manage to carry to your muscles."
+      - "The number on your watch is an estimate, not a lab test. Treat it as a trend."
+  - titulo: "What intervals are"
+    parrafos:
+      - "They're hard stretches separated by easy spells. The break lets you repeat the effort several times and add up more hard minutes than in one single go."
+  - titulo: "What studies say"
+    parrafos:
+      - "A review of 28 studies in adults aged 18 to 45 found that continuous training and hard intervals both raise VO2 max considerably, intervals a bit more."
+      - "In another, 40 men trained three days a week for eight weeks. Both interval groups (one did four hard 4-minute stretches) improved more than those who did an equivalent amount of continuous work, easy or moderate."
+  - titulo: "Before trying them"
+    parrafos:
+      - "The base comes first. Hard doesn't mean all out. If something hurts, stop. If you have a heart problem or health concerns, ask your doctor first."
+en_tu_plan: "Intervals show up with the “Speed and VO2max” goal, at “Base” or “Runner”, with fast parts and at least three days. They're 5 or 6 stretches of 2 minutes in Z4, with 2 easy, after 10 easy minutes. They're the last step: in a 12-week plan, a “Runner” who changes nothing usually sees them from week 10, and at “Base” they normally don't arrive. With three or more hard days outside running you go one step behind."
+mito:
+  dice: "without intervals, VO2 max doesn't go up."
+  es: "continuous running raises it too. Intervals are one more tool, and they call for more care."
+fuentes:
+  - "Bassett and Howley, 1997 (MSSE): what limits maximal oxygen uptake"
+  - "Milanović et al., 2015 (Sports Medicine): intervals and continuous training"
+  - "Helgerud et al., 2007 (MSSE): intervals and VO2 max"

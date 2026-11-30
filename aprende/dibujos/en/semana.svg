@@ -1,0 +1,23 @@
+<svg viewBox="0 0 320 100" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+  <line x1="22" y1="72" x2="44" y2="72" stroke-width="3" stroke-linecap="round" style="stroke:var(--grid)"/>
+  <rect x="58" y="48" width="34" height="26" rx="5" style="fill:var(--z2)"/>
+  <line x1="106" y1="72" x2="128" y2="72" stroke-width="3" stroke-linecap="round" style="stroke:var(--grid)"/>
+  <rect x="142" y="44" width="34" height="30" rx="5" style="fill:var(--z4)"/>
+  <line x1="190" y1="72" x2="212" y2="72" stroke-width="3" stroke-linecap="round" style="stroke:var(--grid)"/>
+  <rect x="226" y="24" width="34" height="50" rx="5" style="fill:var(--z2)"/>
+  <line x1="274" y1="72" x2="296" y2="72" stroke-width="3" stroke-linecap="round" style="stroke:var(--grid)"/>
+  <g font-family="inherit" font-size="11" text-anchor="middle" style="fill:var(--ink-2)">
+    <text x="33" y="92">M</text>
+    <text x="75" y="92">T</text>
+    <text x="117" y="92">W</text>
+    <text x="159" y="92">T</text>
+    <text x="201" y="92">F</text>
+    <text x="243" y="92">S</text>
+    <text x="285" y="92">S</text>
+  </g>
+  <g font-family="inherit" font-size="11" text-anchor="middle" style="fill:var(--ink-2)">
+    <text x="75" y="40">easy</text>
+    <text x="159" y="36">quality</text>
+    <text x="243" y="17">long</text>
+  </g>
+</svg>

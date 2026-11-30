@@ -1,0 +1,11 @@
+<svg viewBox="0 0 320 104" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+  <line x1="30" y1="82" x2="290" y2="82" stroke-width="3" stroke-linecap="round" style="stroke:var(--grid)"/>
+  <circle cx="44" cy="82" r="7" style="fill:var(--z2)"/>
+  <path d="M262 82 V22" fill="none" stroke-width="3" stroke-linecap="round" style="stroke:var(--ink)"/>
+  <path d="M262 22 H298 L288 34 L298 46 H262 Z" style="fill:var(--accent)"/>
+  <path d="M60 66 C120 66 190 54 244 30" fill="none" stroke-width="3" stroke-linecap="round" stroke-dasharray="6 6" style="stroke:var(--z2)"/>
+  <g font-family="inherit" font-size="11" text-anchor="middle" style="fill:var(--ink-2)">
+    <text x="44" y="100">start calmly</text>
+    <text x="262" y="100">finish</text>
+  </g>
+</svg>

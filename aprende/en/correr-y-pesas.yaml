@@ -1,0 +1,30 @@
+titulo: "Running and weights"
+resumen: "You can do both. The key is not showing up with wrecked legs to the sessions that matter."
+puntos:
+  - "Running and lifting weights get along well if you arrange your days."
+  - "The long run and the quality session ask for fresh legs."
+  - "If you can, separate the two by hours or by days."
+secciones:
+  - titulo: "What we do know"
+    parrafos:
+      - "A review of 43 studies found that adding aerobic exercise to weight training didn't hold back maximum strength or muscle size. Power for jumping or taking off improved less, especially when both were combined in the same session."
+      - "In a 7-week study with 58 amateur rugby players, doing them with no rest in between turned out worse. The authors advise leaving at least 6 hours. They weren't runners."
+  - titulo: "How to arrange your week"
+    lista:
+      - "Don't do heavy legs the day before the long run or the quality session."
+      - "If they fall on the same day, start with the one that matters most to you and leave hours in between."
+      - "The heavy day goes better with an easy run, or with none."
+      - "Upper body work barely tires your legs: use it close to the key sessions."
+      - "In CrossFit-style classes, jumps and squats count as leg work."
+      - "Keep at least one true rest day."
+  - titulo: "If something doesn't add up"
+    parrafos:
+      - "Do your easy runs feel heavy several days in a row? Lower the weight or the leg repetitions for a while. As your race gets closer, trim heavy leg work first."
+en_tu_plan: "The plan arranges the runs; the weights are yours to arrange. If when you create it you say you do 3 or more days of legs or something hard, deload weeks come every 3 weeks instead of 4 and the quality session, if you have one, goes one step lower. If HIIT was recorded yesterday (that's how CrossFit logged by hand comes in) and the long run or the quality session is next, Today suggests leaving it for another day. A strength session on its own doesn't trigger that notice."
+mito:
+  dice: "weights make you a slow runner."
+  es: "in middle and long distance runners, adding strength work tended to make them use less energy when running, though not in every study."
+fuentes:
+  - "Schumann et al., 2022 (Sports Medicine): combined endurance and strength training"
+  - "Robineau et al., 2016 (JSCR): rest between strength and endurance"
+  - "Blagrove et al., 2018 (Sports Medicine): strength training and running performance"

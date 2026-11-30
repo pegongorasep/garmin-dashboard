@@ -1,0 +1,36 @@
+titulo: "Normal soreness or time to stop"
+resumen: "How to tell muscle soreness from a warning sign, and what to do if something hurts."
+puntos:
+  - "Muscle soreness afterwards is usually even and goes away on its own."
+  - "Pain in one spot, that grows or changes your stride, means stop."
+  - "When in doubt, stop. Missing one session is a small price."
+secciones:
+  - titulo: "What is usually normal"
+    parrafos:
+      - "After something new or heavier, your muscles may ache and feel stiff. It usually shows up the next day or two days later. It's the well-known delayed soreness."
+    lista:
+      - "It's spread evenly over the muscle and similar in both legs."
+      - "It fades over the days until it's gone."
+      - "It doesn't make you walk crooked or change how you step."
+  - titulo: "Signs to stop"
+    lista:
+      - "It's sharp, like a sting or a stab."
+      - "You can point to it with one finger: on a bone, a tendon or a joint."
+      - "It grows as you run, or makes you limp."
+      - "There's swelling, or it hurts even when you're still."
+  - titulo: "What to do"
+    parrafos:
+      - "Stop right there. Don't finish “just this one kilometer”. If walking hurts too, ask someone to come and get you."
+      - "Then rest. Don't try running on top of the pain to see if it holds."
+      - "If it comes back every time, doesn't go away within a few days or you can't put weight on your foot, see a doctor or a physical therapist. Pain at one exact point on a bone, which bothers you when you press it, can be a stress fracture. It doesn't always show up on an X-ray."
+  - titulo: "This is urgent"
+    parrafos:
+      - "If you feel chest pain, strong dizziness or unusual shortness of breath, stop running and call emergency services. The same if someone faints."
+en_tu_plan: "The app doesn't know if something hurts. The traffic light only looks at your sleep, your resting heart rate and the variation between your heartbeats (HRV). A green light doesn't give you permission to run in pain. If you got hurt, tap “I'm sick or injured” in your Plan: sessions are paused until you tap “I'm fine now”. If you only lost a few days and it no longer hurts, you can use “Repeat this week”."
+mito:
+  dice: "if it doesn't hurt, you're not training."
+  es: "making an effort is hard, but pain is not part of the deal. Stopping in time is what lets you keep running."
+fuentes:
+  - "Armstrong, 1984 (MSSE): muscle soreness after exercise"
+  - "NHS Gloucestershire: stress fractures"
+  - "NHS: chest pain and fainting"

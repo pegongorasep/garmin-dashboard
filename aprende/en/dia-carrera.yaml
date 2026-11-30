@@ -1,0 +1,32 @@
+titulo: "Race day"
+resumen: "A morning with no surprises: arrive early, start calmly and enjoy it."
+puntos:
+  - "Nothing new: not shoes, not breakfast, not pace."
+  - "Start slower than the excitement asks you to."
+  - "If something goes wrong, stopping is a good decision."
+secciones:
+  - titulo: "Before the start"
+    lista:
+      - "Eat a breakfast you've already tried, with time to digest it."
+      - "Arrive with time to spare for the toilet, your things and your bib."
+      - "Warm up gently. If you already do pogos, they go here, before running: 2 or 3 sets of 30 to 60 seconds, without pain."
+      - "Line up according to your pace, without pushing to the front."
+      - "Decide your starting pace and your arrival time in advance."
+  - titulo: "Once you're running"
+    parrafos:
+      - "With so many people it's easy to start fast. Begin slower than you'd like and push only if you're doing well."
+      - "If you use run/walk, stick to your pattern from the first minute. Drink water according to your thirst. If it's hot, let go of the time you had in mind. Finishing well is worth more than a record."
+  - titulo: "When to stop"
+    parrafos:
+      - "Chest pain, strong dizziness, confusion or fainting are emergencies: you must stop and call emergency services or alert the medical staff. Pain that grows or makes you limp is also a reason to pull out."
+  - titulo: "After the finish line"
+    parrafos:
+      - "Keep walking for a while, have a drink, eat and put on dry clothes. In the following days, rest or move gently before thinking about the next one. Enjoy what you achieved."
+en_tu_plan: "If you added the race, Today counts down the days; the day before it suggests resting or moving gently, and on the day it wishes you a good one. The app recognizes it if your watch saves it as a race, or from your run on that date; if you entered the distance, it has to be similar (a 10% margin). The traffic light looks at the same things as always: a nervous night can turn it yellow or red."
+mito:
+  dice: "if you didn't sleep the night before, you've already ruined it."
+  es: "a restless night from nerves is common and doesn't erase your weeks of training."
+fuentes:
+  - "The race rules used by Ahí la Llevas"
+  - "NIOSH (CDC): signs of heat stroke"
+  - "AAFP, 2021: drinking according to thirst"

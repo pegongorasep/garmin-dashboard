@@ -1,0 +1,34 @@
+titulo: "Run/walk is not cheating"
+resumen: "Alternating jogging and walking is a serious way to train. Here is how it works and how the jogging grows."
+puntos:
+  - "Alternating jogging with walking is real training."
+  - "Walk before you're spent, not when you can't take any more."
+  - "Over the weeks, the jogging grows and the walking matters less."
+secciones:
+  - titulo: "Why it helps"
+    parrafos:
+      - "Walking for a while lets you catch your breath and jog again. That way you add up more minutes on the move than if you tried to run it all in one go, especially at the start."
+      - "It also holds you back. It's very easy to head out too hard, and a well-timed walk keeps you from finishing wiped out."
+      - "It's not only for beginners. It also helps if you're coming back from a break or if it's very hot."
+  - titulo: "What we do know"
+    parrafos:
+      - "In a study of 42 recreational runners in a marathon, those who alternated running and walking finished in similar times to those who ran the whole way. They ended with less muscle pain and fatigue, although their hearts didn't work any less."
+      - "That doesn't mean it protects you from injury: that hasn't been shown. It's a way to ration your effort, not a shield."
+  - titulo: "How to do it well"
+    lista:
+      - "Alternate from the start, not once you're already gasping."
+      - "Walk briskly, with your arms loose."
+      - "Jog easy: you should be able to say a full sentence."
+      - "If you're still out of breath when the walk ends, walk a bit longer."
+      - "If something hurts, stop. Walking is not a way to put up with pain."
+  - titulo: "And in a race"
+    parrafos:
+      - "You can also do a race this way. Practice beforehand the same pattern you're going to use, so you're not trying anything new that day."
+en_tu_plan: "At the “Starting” level you climb a ladder: 1 minute of jogging and 2 of walking, then 1/1, 2/1, 3/1, 5/1, 8/1 and 12/1 (jog/walk) and, if the plan has time, nonstop jogging. Where you get on depends on how much you can jog today without stopping. With three days a week you go up one step every build week; with two, every other one. In deload weeks you don't go up. The walks count toward your time. If a step is hard for you, use “Repeat this week” in your Plan."
+mito:
+  dice: "if you walk, you'll take much longer."
+  es: "in that marathon study, alternating gave times similar to running the whole way. They were recreational runners, and it may go differently for you."
+fuentes:
+  - "Hottenrott et al., 2016 (JSAMS): running and walking in a marathon"
+  - "AAFP, 2004: walking between jogs has not been validated against injuries"
+  - "NHS, Couch to 5K (9-week program)"

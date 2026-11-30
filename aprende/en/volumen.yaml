@@ -1,0 +1,29 @@
+titulo: "How much each week goes up, and why"
+resumen: "Your plan adds minutes little by little and eases off every so often. These are its rules."
+puntos:
+  - "The plan measures in minutes, not kilometers."
+  - "Each build week goes up 10% at most."
+  - "Every few weeks there is a lighter one."
+secciones:
+  - titulo: "How much you start with"
+    parrafos:
+      - "With your data, the plan starts from your average over the last four weeks, up to 10% more. If you're coming from a long break, it starts lower. Each level has a minimum: 45, 60 and 90 minutes a week. In the preview you can adjust that starting point, up to 30% more."
+  - titulo: "How it goes up"
+    lista:
+      - "From one build week to the next, up to 10% more."
+      - "The weekly maximum is 90 minutes at “Starting”, 150 at “Base” and 240 at “Runner”, unless you already start above it."
+      - "No session goes beyond 110% of the longest one in the last four weeks. That rule only gives way to respect your level's minimum."
+  - titulo: "Deload weeks"
+    parrafos:
+      - "Every fourth week you come down 30%. At 50 or older, or with three hard days a week, it's every third week and you come down 25%. It has no fast parts. Then you go back to what you were doing, without jumping. It's the time to absorb the training."
+  - titulo: "What research says"
+    parrafos:
+      - "The 10% rule isn't magic: in a trial with 532 novices it didn't reduce injuries. In another study, going up more than 30% in two weeks seemed to increase some. And with 5,205 runners, a single outing more than 10% longer in distance than the longest of the previous 30 days was linked to more injuries."
+en_tu_plan: "The plan stays fixed from the moment you create it: it doesn't go up or down on its own depending on how you do. If a week was hard on you or you didn't complete it, tap “Repeat this week” in your Plan. If something hurts, stop and rest. With a race, the minutes come down at the end so you arrive rested."
+mito:
+  dice: "if I feel amazing, I can run twice as much."
+  es: "feeling good doesn't mean your tendons can take more yet. Hold back and build up as the plan sets out."
+fuentes:
+  - "Buist et al., 2008 (GRONORUN): the 10% rule in novice runners"
+  - "Nielsen et al., 2014 (JOSPT): going up more than 30% in two weeks"
+  - "Frandsen et al., 2025 (BJSM): much longer sessions and injuries"

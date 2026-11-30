@@ -1,0 +1,5 @@
+<svg viewBox="0 0 320 100" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+  <path d="M20 62H90L104 44L120 76L134 62H160L168 18L178 80L188 30L198 72L206 62H236L248 48L262 74L274 62H300" style="fill:none;stroke:var(--z5);stroke-width:3;stroke-linecap:round;stroke-linejoin:round"/>
+  <circle cx="183" cy="48" r="38" style="fill:none;stroke:var(--ink-2);stroke-width:2;stroke-dasharray:4 5"/>
+  <text x="232" y="22" font-family="inherit" font-size="16" style="fill:var(--ink-2)">??</text>
+</svg>

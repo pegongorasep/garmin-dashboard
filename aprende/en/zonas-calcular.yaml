@@ -1,0 +1,31 @@
+titulo: "Calculate yours"
+resumen: "Two simple calculations, by age or with your resting heart rate, to see where each zone starts."
+puntos:
+  - "There are two quick calculations: by age and with your reserve."
+  - "In both, the zones start at 50, 60, 70, 80 and 90 percent."
+  - "The result is a guide. Compare it with your breathing."
+secciones:
+  - titulo: "From your age"
+    parrafos:
+      - "First your max heart rate is estimated: 220 minus your age. Each zone starts at a percentage of that number."
+      - "At 40, the estimated maximum is 180. Z2 starts at 60 percent, which is 108 beats."
+  - titulo: "With your reserve"
+    parrafos:
+      - "The reserve is your max heart rate minus your resting heart rate. For each zone you take the percentage of the reserve and add the resting rate."
+      - "With a maximum of 180 and a resting rate of 60, the reserve is 120. 60 percent is 72 and, adding 60, your Z2 starts at 132."
+  - titulo: "Where to get your numbers"
+    lista:
+      - "Resting: use the average your watch or app shows. A single day can mislead you, so look at what it usually reads."
+      - "Maximum: use one you have seen during a very hard effort, preferably measured with a chest strap."
+      - "If you don't know your maximum, use the calculation by age. Don't push yourself to the limit just to find it out."
+  - titulo: "How to read the result"
+    parrafos:
+      - "Each row says where a zone starts and where it ends. Where one ends, the next begins. If you can't say a full sentence in Z2, listen to your breathing and slow down."
+en_tu_plan: "What you type in the calculator changes nothing. To use it, save it in “My zones”. With reserve, your sessions show the heart rate; by age, only the zone. If your watch sends Garmin zones, those win and “My zones” becomes read-only."
+mito:
+  dice: "both calculations give almost the same result."
+  es: "they can end up far apart. In the examples above, with the same maximum of 180, Z2 starts at 108 by age and at 132 with reserve. Don't mix one calculation with the other."
+fuentes:
+  - "Karvonen, Kentala and Mustala, 1957: the heart rate reserve method"
+  - "Tanaka, Monahan and Seals, 2001 (JACC): estimating max heart rate from age"
+  - "Persinger et al., 2004 (MSSE): the talk test"

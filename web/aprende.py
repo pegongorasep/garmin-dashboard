@@ -20,7 +20,7 @@ from .modelos import Lectura, ahora
 
 CARPETA = ROOT / "aprende"
 SLUG = re.compile(r"[a-z0-9-]+")
-IDIOMA_CONTENIDO = "es"   # por ahora solo hay artículos en español
+IDIOMA_CONTENIDO = "es"   # el original: de aquí salen los slugs y los metadatos; los demás idiomas son solo textos
 DIAS_NUEVA = 30
 INTERACTIVOS: tuple[str, ...] = ("zonas", "tendones", "calculadora", "reloj", "reparto", "intervalos", "fuerza", "calor", "dia")   # nombres permitidos de `interactivo` (lista fija; cada uno trae su JS en web/estaticos/)
 EJEMPLO_CALCULADORA = {"edad": 40, "fc_max": 180, "fc_reposo": 60}   # los números con los que abre «Calcula las tuyas»
@@ -40,35 +40,63 @@ def _fecha(v) -> date | None:
 
 
 @lru_cache(maxsize=None)
-def _dibujo(nombre: str) -> str | None:
-    """El SVG de aprende/dibujos/<nombre>.svg (solo archivos del repo, nombre validado), o None."""
+def _dibujo(nombre: str, idioma: str = IDIOMA_CONTENIDO) -> str | None:
+    """El SVG de aprende/dibujos/<nombre>.svg (solo archivos del repo, nombre validado), o None. En otro idioma, la variante
+    aprende/dibujos/<idioma>/<nombre>.svg si existe (misma figura con el texto traducido)."""
     if not slug_valido(nombre):
         return None
-    ruta = CARPETA / "dibujos" / f"{nombre}.svg"
-    return ruta.read_text(encoding="utf-8") if ruta.is_file() else None
+    carpeta = CARPETA / "dibujos"
+    for ruta in ([carpeta / idioma / f"{nombre}.svg"] if idioma != IDIOMA_CONTENIDO else []) + [carpeta / f"{nombre}.svg"]:
+        if ruta.is_file():
+            return ruta.read_text(encoding="utf-8")
+    return None
+
+
+def _yaml(slug: str, idioma: str) -> dict | None:
+    ruta = CARPETA / idioma / f"{slug}.yaml"
+    return (yaml.safe_load(ruta.read_text(encoding="utf-8")) or {}) if ruta.is_file() else None
+
+
+def _textos(d: dict) -> dict:
+    """Lo que se traduce de una lectura. Solo `titulo` y `resumen` son obligatorios."""
+    mito = d.get("mito") or {}
+    return {"titulo": d["titulo"], "resumen": d["resumen"], "puntos": list(d.get("puntos") or []),
+            "en_tu_plan": d.get("en_tu_plan") or "",
+            "mito": {"dice": mito["dice"], "es": mito["es"]} if mito.get("dice") and mito.get("es") else None,
+            "secciones": [{"titulo": s["titulo"], "parrafos": list(s.get("parrafos") or []), "lista": list(s.get("lista") or [])}
+                          for s in d.get("secciones") or []],
+            "fuentes": list(d.get("fuentes") or [])}
 
 
 @lru_cache(maxsize=None)
 def articulo(slug: str, idioma: str = IDIOMA_CONTENIDO) -> dict | None:
-    """La lectura ya leída, o None si el slug no es válido o no existe. Cacheada. Solo `titulo` y `resumen` son obligatorios."""
+    """La lectura ya leída, o None si el slug no es válido o no existe. Cacheada. En otro idioma toma los textos de
+    aprende/<idioma>/<slug>.yaml y los metadatos del español; sin traducción (o rota) devuelve la lectura en español.
+    `idioma` en la respuesta dice en cuál quedaron los textos."""
     if not slug_valido(slug) or not re.fullmatch(r"[a-z]{2}", idioma):
         return None
-    ruta = CARPETA / idioma / f"{slug}.yaml"
-    if not ruta.is_file():
+    if idioma != IDIOMA_CONTENIDO:
+        base = articulo(slug)
+        if base is None:
+            return None
+        try:
+            crudo = _yaml(slug, idioma)
+            if crudo is None:
+                return base
+            textos = _textos(crudo)
+        except (yaml.YAMLError, UnicodeError, KeyError, TypeError, ValueError, AttributeError):
+            return base
+        nombre = _yaml(slug, IDIOMA_CONTENIDO).get("dibujo")
+        return {**base, **textos, "idioma": idioma, "dibujo": Markup(_dibujo(str(nombre), idioma) or "") if nombre else ""}
+    d = _yaml(slug, idioma)
+    if d is None:
         return None
-    d = yaml.safe_load(ruta.read_text(encoding="utf-8")) or {}
-    mito = d.get("mito") or {}
     interactivo = d.get("interactivo")
-    return {"slug": slug, "titulo": d["titulo"], "resumen": d["resumen"], "minutos": int(d.get("minutos") or 3),
-            "puntos": list(d.get("puntos") or []), "en_tu_plan": d.get("en_tu_plan") or "",
-            "mito": {"dice": mito["dice"], "es": mito["es"]} if mito.get("dice") and mito.get("es") else None,
+    return {"slug": slug, "idioma": idioma, **_textos(d), "minutos": int(d.get("minutos") or 3),
             "dibujo": Markup(_dibujo(str(d["dibujo"])) or "") if d.get("dibujo") else "",
             "interactivo": interactivo if interactivo in INTERACTIVOS else None,
             "importante": bool(d.get("importante")), "publicado": _fecha(d.get("publicado")),
-            "actualizado": _fecha(d.get("actualizado")), "reemplaza": [s for s in (d.get("reemplaza") or []) if slug_valido(s)],
-            "secciones": [{"titulo": s["titulo"], "parrafos": list(s.get("parrafos") or []), "lista": list(s.get("lista") or [])}
-                          for s in d.get("secciones") or []],
-            "fuentes": list(d.get("fuentes") or [])}
+            "actualizado": _fecha(d.get("actualizado")), "reemplaza": [s for s in (d.get("reemplaza") or []) if slug_valido(s)]}
 
 
 def slugs_todos(idioma: str = IDIOMA_CONTENIDO) -> list[str]:
@@ -83,7 +111,7 @@ def temas(idioma: str = IDIOMA_CONTENIDO) -> list[dict]:
     for t in crudo.get("temas") or []:
         lecturas = [a for a in (articulo(s, idioma) for s in t.get("lecturas") or []) if a]
         if lecturas:
-            salida.append({"id": t["id"], "titulo": t["titulo"], "lecturas": lecturas})
+            salida.append({"id": t["id"], "titulo": t.get(f"titulo_{idioma}") or t["titulo"], "lecturas": lecturas})
     return salida
 
 
@@ -133,9 +161,9 @@ def tema_abierto(lista_temas: list[dict], leidas: dict[str, Lectura]) -> str | N
     return next((t["id"] for t in lista_temas if pendientes[t["id"]]), lista_temas[0]["id"])
 
 
-def siguiente_de(slug: str, leidas: dict[str, Lectura]) -> dict | None:
+def siguiente_de(slug: str, leidas: dict[str, Lectura], idioma: str = IDIOMA_CONTENIDO) -> dict | None:
     """La siguiente lectura en orden después de ésta, prefiriendo una sin leer; None si es la última y no queda otra."""
-    orden = todos()
+    orden = todos(idioma)
     i = next((k for k, a in enumerate(orden) if a["slug"] == slug), -1)
     despues = orden[i + 1:] + orden[:max(i, 0)]
     return next((a for a in despues if a["slug"] not in leidas and a["slug"] != slug), None)
@@ -177,12 +205,14 @@ def aprende(request: Request, usuario=Depends(actual), db: Session = Depends(get
     if usuario is None:
         return RedirectResponse("/entrar", 303)
     leidas = leidas_de(db, usuario)
-    lista = temas()
+    idioma = request.state.idioma
+    lista = temas(idioma)
     vista = [{**t, "hechas": sum(a["slug"] in leidas for a in t["lecturas"]),
               "lecturas": [{**a, "etiquetas": etiquetas(a, leidas.get(a["slug"]), usuario)} for a in t["lecturas"]]} for t in lista]
     total = sum(len(t["lecturas"]) for t in lista)
     return render(request, "aprende.html", atleta=usuario, pref="", temas=vista, abierto=tema_abierto(lista, leidas),
-                  total=total, hechas=sum(t["hechas"] for t in vista))
+                  total=total, hechas=sum(t["hechas"] for t in vista),
+                  falta_traducir=any(a["idioma"] != idioma for t in lista for a in t["lecturas"]))
 
 
 @router.get("/aprende/calcular/zonas")
@@ -198,7 +228,7 @@ def calcular_zonas(request: Request, usuario=Depends(actual)):
 def aprende_articulo(request: Request, slug: str, usuario=Depends(actual), db: Session = Depends(get_db)):
     if usuario is None:
         return RedirectResponse("/entrar", 303)
-    a = articulo(slug)
+    a = articulo(slug, request.state.idioma)
     if a is None:
         nuevo = reemplazos().get(slug)
         if nuevo:
@@ -208,8 +238,8 @@ def aprende_articulo(request: Request, slug: str, usuario=Depends(actual), db: S
     mias = mis_zonas(db, usuario) if a["interactivo"] == "zonas" else None
     calc = ejemplo_calculadora(request.state.t) if a["interactivo"] == "calculadora" else None
     return render(request, "aprende_articulo.html", atleta=usuario, pref="", a=a, leida=slug in leidas, mias=mias, calc=calc,
-                  etiquetas=etiquetas(a, leidas.get(slug), usuario), siguiente=siguiente_de(slug, leidas),
-                  en_ingles=request.state.idioma != IDIOMA_CONTENIDO)
+                  etiquetas=etiquetas(a, leidas.get(slug), usuario), siguiente=siguiente_de(slug, leidas, request.state.idioma),
+                  falta_traducir=a["idioma"] != request.state.idioma)
 
 
 @router.post("/aprende/{slug}/leida")

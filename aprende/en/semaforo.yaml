@@ -1,0 +1,33 @@
+titulo: "The traffic light"
+resumen: "Each morning the app looks at how you woke up and suggests the normal session, the easy one or rest."
+puntos:
+  - "It looks at three signals from last night: HRV, resting heart rate and sleep."
+  - "Green suggests the normal one; yellow, the easy one; red, rest."
+  - "It suggests and you decide. It doesn't know if something hurts."
+secciones:
+  - titulo: "The three signals"
+    parrafos:
+      - "They come from what your watch measured. A signal is “off” when this happens:"
+    lista:
+      - "HRV (how much the time between one beat and the next varies): last night it fell below the normal range your watch calculates."
+      - "Resting heart rate: today it's more than 4 beats above the average of your previous 7 days. Only days with recorded sleep count."
+      - "Sleep: you slept less than 6 and a half hours."
+  - titulo: "The colors"
+    lista:
+      - "Green: no signal is off."
+      - "Yellow: one is off."
+      - "Red: two or more are off, or your watch marks your HRV as low."
+      - "No data: none of the three arrived. The normal one is suggested and you decide based on how you feel."
+  - titulo: "How to use it"
+    parrafos:
+      - "It's a second opinion, not an order. Doing less on a tired day doesn't spoil your weeks. If you feel bad on a green day, ease off or rest."
+  - titulo: "What it doesn't look at"
+    parrafos:
+      - "It knows nothing about pain, illness or stress. What you trained yesterday may show up as information, but it doesn't change the color."
+      - "A missing signal doesn't count as off, so a green with gaps says little. Besides, these are numbers from a watch, not a diagnosis. One odd day can happen; pay attention to what repeats."
+en_tu_plan: "In Today, tap “Recovery” to see the signals. When you have a session due you can choose between the versions shown there, and your plan doesn't change. On a yellow or red day, the session counts as done with 70% of the easy version's minutes. After two red days in a row, a notice appears suggesting you repeat the week: you decide."
+mito:
+  dice: "if you're on green, you have to give it everything."
+  es: "green only says that no signal came out off. Do your session as it comes and, if something hurts, stop."
+fuentes:
+  - "The traffic light rules used by Ahí la Llevas"

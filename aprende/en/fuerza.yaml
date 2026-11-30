@@ -1,0 +1,33 @@
+titulo: "Strength work to avoid injury"
+resumen: "A few simple exercises help your legs cope better. No miracles promised."
+puntos:
+  - "Strength work trains the muscles and tendons that carry every step."
+  - "It's not a shield: in runners it isn't clear how many injuries it prevents."
+  - "At least 2 days a week are recommended for adults."
+secciones:
+  - titulo: "What we do know"
+    parrafos:
+      - "Pooling studies from several sports, strength training cut injuries to less than a third."
+      - "In runners it looks different. A 2024 review didn't find fewer injuries with exercise programs; when someone supervised them, maybe it did. It's worth it, but don't get overconfident."
+      - "The recommendation of at least 2 days a week comes from the CDC, the United States health agency."
+  - titulo: "How to start"
+    lista:
+      - "With your own body weight and few repetitions. Above you have four exercises."
+      - "Increase one thing at a time: weight, repetitions or rounds."
+      - "Finish before you lose your form."
+      - "Avoid heavy leg work the day before your long run or your quality session."
+      - "If something hurts, stop. If you're already injured, ask a physical therapist what to do."
+  - titulo: "What to work on"
+    parrafos:
+      - "Think of thighs, glutes and calves, which push and brake with every stride. Add some core and single-leg balance."
+  - titulo: "The little hops are separate"
+    parrafos:
+      - "Pogos are a warm-up before running: 2 or 3 sets of 30 to 60 seconds, without pain. They're explained in “Your heart adapts faster than your tendons” and are not part of your plan."
+en_tu_plan: "Your plan only builds runs: it doesn't schedule strength sessions. Those your watch records, or that you log as “Gym”, show up separately as Strength. The weekly load gives them little weight if your heart rate stayed low, even if your legs do feel it. When you create the plan, it does ask how many days you do legs or something hard."
+mito:
+  dice: "if you lift weights, you won't get injured anymore."
+  es: "strength helps, but it gives no guarantees. Building up little by little and stopping when it hurts still count just as much."
+fuentes:
+  - "Lauersen et al., 2014 (BJSM): exercise and sports injuries"
+  - "Wu et al., 2024 (Sports Medicine): exercise programs in runners"
+  - "CDC: physical activity for adults"

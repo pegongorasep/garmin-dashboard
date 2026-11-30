@@ -1,0 +1,28 @@
+titulo: "Tempo, intervals and hills"
+resumen: "The fast parts: how they differ, how to do them wisely and which ones your plan includes."
+puntos:
+  - "There are few of them and each has a clear purpose."
+  - "Hard doesn't mean all out: keep something in reserve."
+  - "A yellow light means the easy version; a red one, rest."
+secciones:
+  - titulo: "The names"
+    lista:
+      - "Strides: 4 to 6 relaxed 15-second bursts at the end of an easy run."
+      - "Fartlek: short faster spells mixed with easy jogging."
+      - "Tempo: long blocks at a firm effort, in short sentences."
+      - "Intervals: harder repeats, with easy breaks."
+      - "Hills: uphill repeats, coming down slowly."
+  - titulo: "About hills"
+    parrafos:
+      - "In a six-week study, 20 well-trained runners followed five different hill programs. Overall, their 5 km time improved by about 2%. No group ran only on the flat, so it doesn't prove hills are better."
+  - titulo: "How to do them well"
+    parrafos:
+      - "Warm up easy first. The last repeats should look like the first ones. In a study with 12 Norwegian coaches of elite endurance sports, their intervals aimed for control, not for ending up wrecked. That idea works at any level: finish feeling you could do one more."
+      - "In short stretches your heart rate is slow to rise: listen to your breathing. If something hurts, stop."
+en_tu_plan: "There is at most one per week, at “Base” or “Runner”, with three days or more, from the week you choose (if it falls on a deload, the next one). If you change nothing it's week 4 at Base and week 2 at Runner. They go up one step per block of weeks: strides (Runner usually skips them), fartlek and tempo in Z3. Then, for a race, three blocks of 4 or 5 minutes in Z4; for speed, intervals; for running more, tempo continues. If a step doesn't fit in your week, it uses an earlier one. There is no quality session in a deload or before your race when the minutes come down. The plan doesn't schedule hills."
+mito:
+  dice: "the harder the session, the more you improve."
+  es: "improvement comes when you recover. A session that leaves you empty can ruin your week."
+fuentes:
+  - "Barnes et al., 2013 (IJSPP): hill programs"
+  - "Tønnessen et al., 2024 (Sports Medicine): how Norwegian coaches build their sessions"

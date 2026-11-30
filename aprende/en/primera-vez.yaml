@@ -1,0 +1,38 @@
+titulo: "If you have never run"
+resumen: "What to expect on your first day, what pace to go at and when to stop."
+puntos:
+  - "You start by jogging and walking, not by running nonstop."
+  - "Go at a conversational pace: if you can't talk, you're going too fast."
+  - "Finding it hard is normal. Something hurting is not."
+secciones:
+  - titulo: "What to expect"
+    parrafos:
+      - "The first outings feel strange. You'll get tired quickly, even if you're fit from another sport. That's normal: running hits differently, especially in the legs."
+      - "It's also normal for your muscles to ache the next day during the first week. If it's even on both legs and gets better as you move, you're doing fine."
+      - "You don't have to run without stopping. Beginner programs, like the British health service's Couch to 5K, alternate jogging and walking for weeks, and build up to 30 minutes nonstop."
+  - titulo: "Your first day"
+    lista:
+      - "Walk for about 5 minutes to warm up."
+      - "Jog a little and walk a little, again and again. At the start, one minute of jogging and two of walking, about eight times."
+      - "Walk for 5 more minutes to cool down."
+      - "Finish wanting more. That's doing it right."
+  - titulo: "Conversational pace"
+    parrafos:
+      - "Jog so slowly that you can say a full sentence. Almost everyone starts too fast. If talking is hard, walk until it passes and start jogging again."
+      - "Going slow isn't wasting time. It's what lets you head out again tomorrow."
+      - "And don't compare yourself. People who run fast today started out just as slow as you."
+  - titulo: "When to stop"
+    lista:
+      - "Sharp pain, or pain that stays in one spot, like a bone or a tendon."
+      - "Changing the way you step to avoid the pain."
+      - "Dizziness, chest pain or unusual shortness of breath. Stop and get medical help."
+    parrafos:
+      - "If something hurts, stop and rest; once it no longer hurts, pick up again with “Repeat this week” in your Plan. This is not a substitute for a doctor."
+en_tu_plan: "If you don't usually run, your plan starts with jogging and walking, three days a week at most. The step you start on depends on how much you can jog today. Each step lasts about three sessions, and then the jogging goes up a little. Nothing changes on its own: if a week didn't work out, you repeat it yourself in your Plan, with “Repeat this week”."
+mito:
+  dice: "if you walk, you're not really running."
+  es: "walking between jogs is exactly how you learn. It's what health programs use to get you to 30 minutes of nonstop jogging."
+fuentes:
+  - "NHS, Couch to 5K (9-week program)"
+  - "Persinger et al., 2004 (MSSE): the talk test"
+  - "Videbæk et al., 2015 (Sports Medicine): injuries in novice runners"

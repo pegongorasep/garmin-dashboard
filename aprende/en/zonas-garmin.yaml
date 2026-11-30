@@ -1,0 +1,37 @@
+titulo: "Set your zones in Garmin"
+resumen: "The steps in the Garmin Connect app and on the watch so your plan uses your own zones."
+puntos:
+  - "If Garmin sends your zones, the app uses those before any others."
+  - "We recommend calculating them with your reserve, which Garmin calls “%HRR”."
+  - "Menu names change with the watch model and the app version."
+secciones:
+  - titulo: "Before you start"
+    parrafos:
+      - "Have your max heart rate and resting heart rate at hand. For resting, the average your watch measures will do. The reserve is the difference between the two, so the zones start from your heart at rest and not only from the maximum."
+  - titulo: "On the watch"
+    parrafos:
+      - "This is how it appears in the Forerunner 165 manual. Other models differ, and not all of them let you choose “%HRR”."
+    lista:
+      - "Hold UP and go to “User Profile”."
+      - "Open “Heart Rate & Power Zones” and then “Heart Rate”."
+      - "Enter your “Max. Heart Rate” and your “Resting HR”, or use the watch's average."
+      - "Go to “Zones”, then “Based On”, and choose “%HRR”."
+      - "Check the five zones."
+  - titulo: "In the Garmin Connect app"
+    parrafos:
+      - "This is how it appears in the Forerunner 45 manual. Here you type the numbers for each zone."
+    lista:
+      - "Open the menu, tap “Garmin Devices” and choose your watch."
+      - "Tap “User Settings”, “Heart Rate Zones” and “Running Zones”."
+      - "Enter your zones and your max heart rate, and tap “Save”."
+  - titulo: "What the app does next"
+    parrafos:
+      - "Sync your watch. The app downloads your Garmin data on its own every day; if you see the “Sync” button, you can bring it forward. It uses your running zones first and, if there are none, the general ones. Check in “My zones” that they arrived. If they didn't, change them from the Garmin app."
+en_tu_plan: "With Garmin zones, your sessions show the heart rate and “My zones” becomes read-only. If they look like factory zones, your Plan may suggest setting them up, even if you used “%HRR” without changing the percentages. If you've already checked them, close the notice with “Got it”."
+mito:
+  dice: "the zones that come on the watch are already mine."
+  es: "at first they come from your profile, and the maximum is usually 220 minus your age. It's a starting point."
+fuentes:
+  - "Garmin, Forerunner 165 manual: Setting Your Heart Rate Zones"
+  - "Garmin, Forerunner 55 manual: Setting Your Heart Rate Zones"
+  - "Garmin, Forerunner 45 manual: Customizing Your Heart Rate Zones and Maximum Heart Rate"

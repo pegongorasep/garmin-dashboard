@@ -5,7 +5,7 @@
 {% include "_nav.html" %}
 <h1 class="pag-t">{{ t("aprende.titulo") }}</h1>
 <p class="pag-s">{{ t("aprende.ayuda") }}</p>
-{% if idioma != "es" %}{% call aviso("warn") %}{{ t("aprende.solo_es") }}{% endcall %}{% endif %}
+{% if falta_traducir %}{% call aviso("warn") %}{{ t("aprende.solo_es") }}{% endcall %}{% endif %}
 <p class="aprende-prog"><progress value="{{ hechas }}" max="{{ total }}" aria-label="{{ t('aprende.progreso', h=hechas, n=total) }}"></progress>
   <span class="pag-s">{{ t("aprende.progreso", h=hechas, n=total) }}</span></p>
 <div class="pila">

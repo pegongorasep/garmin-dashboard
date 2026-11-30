@@ -1,0 +1,36 @@
+titulo: "Running in the heat"
+resumen: "In the heat everything is harder. Adjust your pace and learn to recognize an emergency."
+puntos:
+  - "In the heat, slow down and forget about your times."
+  - "Go out in the cool hours and get used to it little by little."
+  - "Confusion, fainting or seizures: stop and call emergency services."
+secciones:
+  - titulo: "Heat stroke: it's an emergency"
+    parrafos:
+      - "It can be fatal. Signs: confusion, slurred speech or strange behavior; fainting or seizures; very high temperature; hot skin, either dry or soaked in sweat."
+      - "Stop running and call emergency services immediately. While help is on the way: get into the shade, take off extra clothing and cool down with cold water or ice. Don't leave the person alone."
+  - titulo: "Other signs to stop"
+    parrafos:
+      - "With dizziness, weakness, nausea, headache or cramps, stop, find a cool place, sip water and ask to be checked. If you're not better in 30 minutes, or confusion sets in, it's time to call emergency services."
+  - titulo: "Before and during"
+    lista:
+      - "Run early or at dusk; avoid midday."
+      - "Wear loose, light, pale-colored clothing."
+      - "Tell someone your route, or run with company."
+      - "Start slowly and walk when you need to."
+      - "Keep water at hand and drink according to your thirst. Forcing yourself to drink too much is also dangerous."
+      - "If the heat is new to you, increase your time in it over 1 to 2 weeks."
+  - titulo: "Why you go slower"
+    parrafos:
+      - "Your heart rate tends to rise even if your pace is the same, because your body is also working to cool down. In marathons, times get worse as the heat builds, more so for slower runners."
+en_tu_plan: "The app doesn't know the temperature or change your plan because of it. On the day of your session you can choose the easy version in Today. The session counts as done with 70% of its minutes; if the light came out yellow or red, it's compared with the easy one. On a green day, doing only the easy one may leave it incomplete. Don't make up what the heat took from you."
+mito:
+  dice: "if you're sweating, it isn't heat stroke."
+  es: "it can be: the skin may be dry or soaked. If there is confusion, don't wait."
+fuentes:
+  - "NIOSH (CDC): heat-related illnesses"
+  - "NIOSH (CDC): heat acclimatization (guidance for workers)"
+  - "NHS: heat exhaustion and heatstroke"
+  - "CDC: heat and athletes"
+  - "AAFP, 2021: drinking too much during exercise"
+  - "Ely et al., 2007 (MSSE): heat and marathon times"
