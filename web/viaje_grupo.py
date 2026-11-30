@@ -330,17 +330,29 @@ def _vuelta_terminada(tramos: list[ViajeTramo], ruta: dict, sentido: str) -> lis
     return vueltas[-1] if vueltas else actual_
 
 
-def _colores(d: _Datos) -> tuple[dict, dict[int, int]]:
-    """({id: usuario} de quienes siguen en el grupo sin pausar, {id: color 1-12}). El color es estable: por orden del primer tramo de cada
-    persona."""
-    activos = {u.id: u for m, u in d.miembros if not m.pausado}
+def colores_de(con_tramo, activos) -> dict[int, int]:
+    """{id: color 1-12}, estable: primero por orden del primer tramo de cada persona (`con_tramo`, ids en orden de tramo; admite None) y
+    luego quienes no tienen tramo (llegaron mientras no había ruta, o el grupo no tiene viaje), en el orden de `activos` (membresía)."""
     color: dict[int, int] = {}
-    for t in d.tramos:
-        if t.usuario_id is not None and t.usuario_id not in color:
-            color[t.usuario_id] = len(color) % COLORES + 1
-    for uid in activos:   # quien aún no tiene tramo en este viaje (llegó mientras no había ruta) toma el siguiente color
-        color.setdefault(uid, len(color) % COLORES + 1)
-    return activos, color
+    for uid in (*con_tramo, *activos):
+        if uid is not None and uid not in color:
+            color[uid] = len(color) % COLORES + 1
+    return color
+
+
+def tramos_de_grupos(db: Session, grupo_ids) -> dict[int, list[int | None]]:
+    """{grupo_id: ids de persona de sus tramos, en orden} de varios grupos con una consulta; sin viaje o sin tramos, el grupo no sale."""
+    salida: dict[int, list[int | None]] = {}
+    for gid, uid in db.execute(select(Viaje.grupo_id, ViajeTramo.usuario_id).join(ViajeTramo, ViajeTramo.viaje_id == Viaje.id)
+                               .where(Viaje.grupo_id.in_(list(grupo_ids))).order_by(ViajeTramo.id)):
+        salida.setdefault(gid, []).append(uid)
+    return salida
+
+
+def _colores(d: _Datos) -> tuple[dict, dict[int, int]]:
+    """({id: usuario} de quienes siguen en el grupo sin pausar, {id: color 1-12} de `colores_de`)."""
+    activos = {u.id: u for m, u in d.miembros if not m.pausado}
+    return activos, colores_de((t.usuario_id for t in d.tramos), activos)
 
 
 def _personas(d: _Datos, tramos: list[ViajeTramo], ruta_km: float, yo: int, total_km: float, total_pct: float):

@@ -7,7 +7,7 @@ import pytest
 import sqlalchemy as sa
 
 from dashboard import validar
-from web import calculo, viaje_grupo
+from web import calculo, viaje_grupo, viaje_km
 from web.modelos import FotoPerfil, Grupo, MiembroGrupo, Usuario, Viaje, ViajeTramo
 from ayudas import dar, listo
 from test_web_viaje_grupo import Mundo
@@ -266,3 +266,69 @@ def test_validar_acepta_y_rechaza():
                  {**llego, "corredores": [{**uno, "color": 13}]}, {**llego, "corredores": [{**uno, "color": "1"}]},
                  {**camino, "falta": {"lugar": "A", "km": 1, "fecha": "x"}}):
         assert revisa([malo]), malo
+
+
+# --- los circulitos de «Tus grupos» (`GET /api/grupos` › `cabezas`) ------------------------------------------------------------------
+
+def lista(m, quien="Ana"):
+    return {g["id"]: g for g in m.cl[quien].get("/api/grupos").json()}
+
+
+def pausa(m, quien, gid=None):
+    with m.ctx.sesiones() as db:
+        db.query(MiembroGrupo).filter_by(grupo_id=gid or m.gid, usuario_id=m.ids[quien]).one().pausado = True
+        db.commit()
+
+
+def test_cabezas_la_propia_primero_y_las_dos_con_mas_km_de_la_semana(web_ctx):
+    nombres = ("Ana", "Beto", "Carla", "Dani", "Eli")
+    m = Mundo(web_ctx, nombres, dia_ini=25)   # miércoles: la semana empieza el lunes 23
+    m.corre("Beto", 22, 30.0)                  # domingo anterior: no cuenta
+    m.corre("Beto", 23, 2.0)
+    m.corre("Carla", 23, 5.0)
+    m.corre("Carla", 24, 4.0, tipo="walking")
+    m.corre("Dani", 24, 0.9)                   # menos de 1 km
+    m.corre("Dani", 24, 20.0, tipo="cycling")
+    m.corre("Eli", 25, 6.0)
+    with web_ctx.sesiones() as db:
+        db.add_all(FotoPerfil(usuario_id=m.ids[n], contenido=b"x", tipo="image/webp") for n in ("Ana", "Eli"))
+        db.commit()
+    foto = lambda n: f"/perfil/foto/{m.ids[n]}"   # noqa: E731
+    # sin viaje: el color va por orden de membresía. Carla (9 km) y Eli (6) en orden alfabético
+    g = lista(m)[m.gid]
+    assert set(g) == {"id", "nombre", "miembros_n", "cabezas"} and g["miembros_n"] == 5
+    assert g["cabezas"] == [{"foto": foto("Ana"), "color": 1}, {"foto": None, "color": 3}, {"foto": foto("Eli"), "color": 5}]
+    # quien está entre las que más llevan no sale dos veces, y va primero
+    assert [c["color"] for c in lista(m, "Eli")[m.gid]["cabezas"]] == [5, 2, 3]
+    pausa(m, "Carla")   # en pausa: fuera, entra la siguiente y nadie cambia de color
+    assert [c["color"] for c in lista(m)[m.gid]["cabezas"]] == [1, 2, 5]
+
+
+def test_cabezas_sin_km_salen_menos_y_en_pausa_solo_la_propia(m):
+    assert lista(m)[m.gid]["cabezas"] == [{"foto": None, "color": 1}]
+    m.corre("Beto", 20, 3.0)
+    assert [c["color"] for c in lista(m)[m.gid]["cabezas"]] == [1, 2]
+    pausa(m, "Ana")
+    assert lista(m)[m.gid]["cabezas"] == [{"foto": None, "color": 1}]
+
+
+def test_cabezas_con_viaje_usan_su_color_y_cada_grupo_el_suyo(m):
+    otro = otro_grupo(m, "Otros", "Carla", "Ana")
+    m.elegir("progreso")
+    m.corre("Carla", 21, 4.0)
+    c = colores(m)
+    todos = lista(m)
+    assert [q["color"] for q in todos[m.gid]["cabezas"]] == [c["Ana"], c["Carla"]]
+    assert [q["color"] for q in todos[otro]["cabezas"]] == [2, 1]   # Ana primero, con su lugar en la membresía
+    pausa(m, "Ana")   # con tramo, en pausa conserva su color
+    assert lista(m)[m.gid]["cabezas"] == [{"foto": None, "color": c["Ana"]}]
+
+
+def test_cabezas_pide_los_km_una_sola_vez(m, monkeypatch):
+    otro_grupo(m, "Otros", "Carla", "Ana")
+    llamadas = []
+    real = viaje_km.de_personas
+    monkeypatch.setattr(viaje_km, "de_personas", lambda db, ids, desde: llamadas.append((set(ids), desde)) or real(db, ids, desde))
+    lista(m)
+    assert llamadas == [({m.ids["Beto"], m.ids["Carla"]}, date(2026, 11, 16))]
+

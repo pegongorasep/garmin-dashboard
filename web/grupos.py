@@ -4,7 +4,7 @@ Solo miembros ven un grupo (a los demás, 404). La liga de invitación se guarda
 Aquí NO se muestran datos de entrenamiento: G3 agrega las tarjetas de avance, que respetan `MiembroGrupo.pausado`.
 """
 import threading
-from datetime import timedelta
+from datetime import date, timedelta
 
 import sqlalchemy as sa
 from fastapi import APIRouter, Depends, Request
@@ -12,7 +12,9 @@ from fastapi.responses import JSONResponse, RedirectResponse, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import auth, grupos_resumen, permisos
+from dashboard.fechas import lunes
+
+from . import auth, grupos_resumen, permisos, viaje_km
 from .deps import actual, formulario, get_db, render, settings as get_settings
 from .modelos import Grupo, InvitacionGrupo, MiembroGrupo, Comentario, ReaccionActividad, Usuario, ahora
 
@@ -20,6 +22,7 @@ MAX_MIEMBROS = 12
 _TURNO_CUPO = threading.Lock()
 MAX_GRUPOS = 5          # por persona (los que crea o a los que se une)
 DIAS_LIGA = 7
+CABEZAS = 3             # circulitos por grupo en «Tus grupos»
 
 
 def nombre_de(u: Usuario) -> str:
@@ -88,6 +91,34 @@ def liga_vigente(db: Session, token: str) -> InvitacionGrupo | None:
     inv = db.get(InvitacionGrupo, auth.hash_token(token))
     return inv if inv is not None and inv.expira > ahora() else None
 
+def cabezas_de(db: Session, yo: int, miembros: dict[int, list[tuple[MiembroGrupo, Usuario]]], hoy: date) -> dict[int, list[dict]]:
+    """Los circulitos de cada grupo en «Tus grupos»: {grupo_id: [{foto, color}]}, máximo `CABEZAS`. La persona que mira va primero y le
+    siguen quienes más km llevan esta semana (correr y caminar, 1 km o más), en orden alfabético para que no se lea un ranking. Solo
+    miembros sin pausa; si quien mira está en pausa en un grupo, ahí sale solo. El color es el del viaje del grupo
+    (`viaje_grupo.colores_de`); sin viaje, el orden de membresía de todos (una pausa no recorre los de los demás). Los km de todos los
+    grupos se piden de una vez."""
+    activos = {gid: {u.id: u for m, u in ms if not m.pausado} for gid, ms in miembros.items()}
+    otros = {u for a in activos.values() if yo in a for u in a if u != yo}
+    km = {u: sum(k for _, k in acts) for u, acts in viaje_km.de_personas(db, otros, lunes(hoy)).items()}
+    tramos = _viaje().tramos_de_grupos(db, miembros)
+    elegidos = {}
+    for gid, a in activos.items():
+        orden = lambda u: (nombre_de(a[u]).casefold(), u)   # noqa: E731
+        top = []
+        if yo in a:
+            top = sorted((u for u in a if u != yo and km[u] >= 1.0), key=lambda u: (-km[u], orden(u)))[:CABEZAS - 1]
+            top.sort(key=orden)
+        elegidos[gid] = [yo, *top]
+    fotos = con_foto(db, {u for ids in elegidos.values() for u in ids})
+    salida = {}
+    for gid, ids in elegidos.items():
+        # con viaje, `yo` va al final: en pausa y sin tramo toma el siguiente libre
+        sin_tramo = [*activos[gid], yo] if gid in tramos else [u.id for _, u in miembros[gid]]
+        color = _viaje().colores_de(tramos.get(gid, ()), sin_tramo)
+        salida[gid] = [{"foto": f"/perfil/foto/{u}" if u in fotos else None, "color": color[u]} for u in ids]
+    return salida
+
+
 router = APIRouter()
 
 
@@ -119,10 +150,15 @@ def lista(request: Request, usuario=Depends(actual), db: Session = Depends(get_d
 
 
 @router.get("/api/grupos")
-def api_lista(usuario=Depends(actual), db: Session = Depends(get_db)):
+def api_lista(request: Request, usuario=Depends(actual), db: Session = Depends(get_db)):
     if usuario is None:
         return JSONResponse({"error": "Entra primero."}, status_code=401)
-    return [{"id": g.id, "nombre": g.nombre, "miembros_n": len(miembros_de(db, g.id))} for g in grupos_de(db, usuario.id)]
+    gs = grupos_de(db, usuario.id)
+    if not gs:
+        return []
+    miembros = {g.id: miembros_de(db, g.id) for g in gs}
+    cabezas = cabezas_de(db, usuario.id, miembros, _viaje().hoy_de(request, db, usuario))
+    return [{"id": g.id, "nombre": g.nombre, "miembros_n": len(miembros[g.id]), "cabezas": cabezas[g.id]} for g in gs]
 
 
 @router.get("/api/grupos/{gid}")

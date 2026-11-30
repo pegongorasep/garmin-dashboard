@@ -1089,7 +1089,7 @@ console.log(JSON.stringify([...vistos]));
 @con_node
 def test_hoy_una_tarjeta_por_grupo_con_su_liga_y_ninguna_para_el_coach():
     src = (SITE / "app.js").read_text(encoding="utf-8")
-    trozo = src[src.index("function tarjetaCamino(v)"):src.index("/** La cuenta para `NOTIF`")]
+    trozo = src[src.index("function tarjetaCamino(v"):src.index("/** La cuenta para `NOTIF`")]
     r = _node("""
 (() => {   // aparte: aquí `ui`, `h` y `T` son de mentiras
 let coach = "", UI = {};
@@ -1107,6 +1107,43 @@ coach = ""; UI = {}; console.log(JSON.stringify({ dos, del_coach, sin: tarjetasV
     assert r["dos"] == [["#juntos/3/viaje", "hoy_g_t <b>Los</b>|Progreso", "hoy_falta 12|X"],
                         ["#juntos/8/viaje", "hoy_g_llego_t Otros|Progreso", "hoy_g_sigue"]]
     assert r["del_coach"] == 0 and r["sin"] == 0 and r["personal"] is None
+
+
+@con_node
+def test_tus_grupos_circulitos_o_la_tarjeta_del_viaje_que_abre_el_grupo():
+    app = (SITE / "app.js").read_text(encoding="utf-8")
+    grupos = (SITE / "vista_grupo.js").read_text(encoding="utf-8")
+    trozo = (app[app.index("function tarjetaCamino(v"):app.index("/** La cuenta para `NOTIF`")]
+             + grupos[grupos.index("function grupoCabezas"):grupos.index("function pintarListaGrupos")])
+    r = _node("""
+(() => {
+let coach = "", UI = {};
+const ui = () => UI, deCoach = () => coach, T = (k) => k.replace("sitio.", ""), fmt = (n) => String(n);
+const h = (tag, at, ...hijos) => ({ tag, at, hijos: hijos.flat().filter(Boolean) });
+""" + trozo + """
+UI = { viajes_grupo: [{ ruta: "Progreso", sentido: "ida", km: 5, total: 35, estado: "en_camino", grupo_id: 3, grupo: "Los" }] };
+const x = { id: 8, nombre: "<b>Otros</b>", miembros_n: 4, cabezas: [{ foto: "/perfil/foto/1", color: 2 }, { foto: null, color: 12 }] };
+const sin = grupoFila(x), vieja = grupoFila({ id: 9, nombre: "V", miembros_n: 1 }), con = grupoFila({ id: 3, nombre: "Los", miembros_n: 2, cabezas: [] });
+coach = "coach_"; const del_coach = grupoFila({ id: 3, nombre: "Los", miembros_n: 2 }).at.class;
+console.log(JSON.stringify({ sin: [sin.at.href, sin.hijos[0].hijos.map((c) => [c.at.style, c.hijos.map((i) => i.at.src)]), sin.hijos[1].hijos[0]],
+  vieja: vieja.hijos[0].hijos.length, con: [con.at.class, con.hijos[0].at.href, con.hijos[1].at.href, con.hijos[1].hijos[0].hijos[1].hijos[0], con.hijos[1].at["aria-label"]], del_coach }));
+})();
+""")
+    assert r["sin"] == ["#juntos/8", [["--c: var(--viaje-g2)", ["/perfil/foto/1"]], ["--c: var(--viaje-g12)", []]], "<b>Otros</b>"]
+    assert r["vieja"] == 0 and r["del_coach"] == "grupo-fila"
+    assert r["con"][:4] == ["grupo-viaje", "#juntos/3", "#juntos/3", "gr.ver"] and r["con"][4].endswith("gr.abrir")
+
+
+@con_node
+def test_hoy_si_ya_corrio_en_la_otra_vista_se_queda_quieto():
+    r = _tarjeta_hoy("""
+guardado["viaje-hoy-7-progreso"] = "5";
+VIAJE_HOY.pintar(tarjeta(), viaje(23), 7);   // pintada antes (escondida): iba a correr
+guardado["viaje-hoy-7-progreso"] = "23";     // la otra ya corrió
+ve(1);
+console.log(JSON.stringify([cuadros.length, ojos.at(-1).vivo, posturas.at(-1)]));
+""")
+    assert r == [0, False, "quieto"]
 
 
 @con_node

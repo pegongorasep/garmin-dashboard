@@ -261,7 +261,8 @@ def test_api_requiere_sesion_y_miembro(web_ctx):
     assert anon.get("/api/grupos").status_code == 401 and anon.get(f"/api/grupos/{gid}").status_code == 401
     c = sesion(web_ctx, "c@x.com")
     assert c.get(f"/api/grupos/{gid}").status_code == 404 and c.get("/api/grupos").json() == []
-    assert a.get("/api/grupos").json() == [{"id": gid, "nombre": "Los Fieras", "miembros_n": 2}]
+    assert a.get("/api/grupos").json() == [{"id": gid, "nombre": "Los Fieras", "miembros_n": 2,
+                                            "cabezas": [{"foto": None, "color": 1}]}]   # b no lleva km esta semana
 
 
 def test_api_forma_y_lista_blanca(web_ctx):

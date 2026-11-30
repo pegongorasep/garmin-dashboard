@@ -283,12 +283,29 @@ function feedRefrescar() {
     .finally(() => { feedCache.vuelo = null; });
 }
 
+/** Los circulitos de un grupo (`x.cabezas`, lo decide el servidor: máximo 3, el propio primero y encima). Solo adorno, sin nombres; el
+ *  hueco mide siempre lo de tres, para que los nombres queden alineados. */
+function grupoCabezas(cabezas) {
+  return h("span", { class: "gf-cabezas", "aria-hidden": "true" }, (cabezas || []).slice(0, 3).map((c) =>
+    h("span", { class: "gf-cab", style: `--c: ${"var(--" + "viaje-g" + (Number(c.color) || 0)})` },
+      c.foto ? h("img", { src: c.foto, alt: "", onerror: (ev) => ev.target.remove() }) : null)));
+}
+
+/** Una fila de «Tus grupos». Con viaje en curso o recién llegado (`ui.viajes_grupo`): el nombre y la misma tarjeta de Hoy, que aquí abre el
+ *  grupo. Sin él: los circulitos, el nombre y cuántos son. */
+function grupoFila(x) {
+  const href = `#juntos/${x.id}`;
+  const v = deCoach() ? null : (ui().viajes_grupo || []).find((y) => y.grupo_id === x.id && viajeEnCurso(y));
+  if (v) return h("div", { class: "grupo-viaje" }, h("a", { class: "grupo-viaje-n", href }, x.nombre), tarjetaCamino({ ...v, corto: true }, href));   // el nombre ya va arriba: la tarjeta no lo repite
+  return h("a", { class: "grupo-fila", href }, grupoCabezas(x.cabezas),
+    h("span", { class: "gf-n" }, x.nombre), h("small", {}, T("sitio.gr.personas", { n: x.miembros_n })));
+}
+
 function pintarListaGrupos(lista) {
   const sec = h("section", { class: "juntos-feed ancha", "aria-label": T("sitio.gr.feed") });
   pintarFeed(sec);
   $("vista-grupo").replaceChildren(h("h2", { class: "grupo-cab ancha" }, T("sitio.gr.tus_grupos")),
-    h("div", { class: "grupos-lista ancha" }, lista.map((x) => h("a", { class: "grupo-fila", href: `#juntos/${x.id}` },
-      h("span", {}, x.nombre), h("small", {}, T("sitio.gr.personas", { n: x.miembros_n }))))), sec);
+    h("div", { class: "grupos-lista ancha" }, lista.map(grupoFila)), sec);
   DS.animar.unaVez();
   feedRefrescar();
 }

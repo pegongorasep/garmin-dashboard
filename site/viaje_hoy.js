@@ -26,6 +26,7 @@ const VIAJE_HOY = (() => {
   /** El título mientras se mueve (quieto manda el de la tarjeta). El de un grupo lleva su nombre. */
   const tituloDe = (v, llego) => {
     const regreso = v.sentido === "regreso";
+    if (v.corto) return T(llego ? "sitio.viaje.hoy_g_llegaron" : regreso ? "sitio.viaje.hoy_regreso_t" : "sitio.viaje.hoy_gc_t", { ruta: v.ruta });
     if (typeof v.grupo !== "string") return T(llego ? "sitio.viaje.hoy_llego_t" : regreso ? "sitio.viaje.hoy_regreso_t" : "sitio.viaje.hoy_t", { ruta: v.ruta });
     return T(llego ? "sitio.viaje.hoy_g_llego_t" : regreso ? "sitio.viaje.hoy_g_regreso_t" : "sitio.viaje.hoy_g_t", { grupo: v.grupo, ruta: v.ruta });
   };
@@ -187,7 +188,11 @@ const VIAJE_HOY = (() => {
       if (!el.isConnected) { parar(); return; }
       const r = vistas[vistas.length - 1].intersectionRatio;
       if (!anima) { if (r >= 0.95) { guardar(llave, v.km); parar(); } }
-      else if (r >= 0.95 && !cuadro) { antes = null; cuadro = requestAnimationFrame(tic); }
+      else if (r >= 0.95 && !cuadro) {
+        const ya = leer(llave);   // la misma tarjeta sale en Hoy y en «Tus grupos»: si ya corrió en la otra, aquí queda quieta
+        if (!festejando && typeof ya === "number" && ya >= v.km) { d.pinta(v.km, 0, false, null, null); parar(); return; }
+        antes = null; cuadro = requestAnimationFrame(tic);
+      }
       else if (r < 0.5 && cuadro) { cancelAnimationFrame(cuadro); cuadro = 0; }
     }, { rootMargin: `0px 0px -${bajo}px 0px`, threshold: [0, 0.5, 0.95, 1] });
     ojo.observe(el);
