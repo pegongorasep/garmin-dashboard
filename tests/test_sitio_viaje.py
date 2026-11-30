@@ -417,6 +417,64 @@ console.log(JSON.stringify({ todas, pintados }));
         assert x["oculta"] == "true" and all(c == "none" or c.startswith("var(--") for c in x["colores"]), x["colores"]
 
 
+@con_node
+def test_el_reproductor_pasa_a_la_otra_escena_en_el_mismo_dialogo_y_regresa():
+    r = _reproductor("""
+const otra = o({ tipo: "llegada", id: "llegada-izamal" });
+ESCENAS.abrir(o({ otra: { ...otra, onVisto: () => { throw new Error("la otra no se anota"); } } }));
+const dl = dialogo(), dialogos = document.body.hijos.length;
+const ver = () => [boton("v-esc-ver").textContent, dl.attrs["aria-label"].split(".").at(-1), cuadros.size, letrero(), vistos];
+avanza(500);
+const antes = ver(), dibujo = dl.querySelector(".v-esc-svg");
+foco = null; boton("v-esc-ver").toca("click");
+const llegada = [...ver(), foco, dl.querySelector(".v-esc-svg") !== dibujo, dl.querySelectorAll(".v-esc-svg").length];
+avanza(9000);
+const fin = ver();
+boton("v-esc-ver").toca("click");
+const regreso = ver();
+const mismo = [dialogo() === dl, document.body.hijos.length === dialogos, cierres];
+boton("v-esc-ver").toca("click"); boton("v-esc-ver").toca("click");
+const seguidos = cuadros.size;
+boton("v-esc-principal").toca("click"); boton("v-esc-principal").toca("click");
+const cerrada = [ESCENAS.abierta(), cuadros.size, vistos, cierres];
+quieto = true;
+ESCENAS.abrir(o({ otra }));
+boton("v-esc-ver").toca("click");
+const sinMov = [cuadros.size, letrero(), boton("v-esc-ver").textContent];
+dialogo().toca("close");
+ESCENAS.abrir(o());
+console.log(JSON.stringify({ antes, llegada, fin, regreso, mismo, seguidos, cerrada, sinMov, sin: boton("v-esc-ver") }));
+""")
+    ida, vuelta = ["esc_ver_llegada", "esc_salida_t"], ["esc_ver_salida", "esc_llegada_t"]
+    assert r["antes"] == [*ida, 1, "", 0]
+    assert r["llegada"] == [*vuelta, 1, "", 0, "v-esc-principal", True, 1]
+    assert r["fin"][:3] == [*vuelta, 0] and r["fin"][3].endswith("esc_llegada") and r["fin"][4] == 1
+    assert r["regreso"] == [*ida, 1, "", 1] and r["mismo"] == [True, True, 0]
+    assert r["seguidos"] == 1 and r["cerrada"] == [False, 0, 1, 1]
+    assert r["sinMov"][0] == 0 and r["sinMov"][1].endswith("esc_llegada") and r["sinMov"][2] == "esc_ver_salida" and r["sin"] is None
+
+
+@con_node
+def test_solo_se_puede_pasar_a_la_otra_escena_si_esta_desbloqueada():
+    r = _escenario("""
+VIAJE.pintar(raiz, conEscenas(d, "izamal", salida), {}); await reloj();
+const bloqueada = abiertas[0].otra;
+cerrar();
+const q = sello("yucatan/izamal/p", "Izamal", { ruta: "izamal", km: 67, escenas: ambas });
+localStorage.setItem("viaje-sellos-7", "[]");
+delete localStorage["viaje-escena-7-p-izamal-salida"];
+VIAJE.pintar(raiz, { ...conEscenas(d, "izamal", ambas), estado: "llego", pasaporte: pas(q) }, {}); await reloj();
+const sola = [abiertas[1].tipo, abiertas[1].otra.tipo, abiertas[1].otra.id, "onVisto" in abiertas[1].otra];
+cerrar();
+const anotadas = [localStorage["viaje-escena-7-p-izamal-llegada"], localStorage["viaje-escena-7-p-izamal-salida"] || null];
+el("v-rep-salida").toca("click");
+console.log(JSON.stringify({ bloqueada, sola, anotadas, repetida: [abiertas[2].tipo, abiertas[2].otra.tipo] }));
+""")
+    assert r["bloqueada"] is None
+    assert r["sola"] == ["llegada", "salida", "salida-merida", False]
+    assert r["anotadas"][0] == "1" and r["anotadas"][1] != "1" and r["repetida"] == ["salida", "llegada"]
+
+
 PASAPORTE = """
 const hueco = (id, nombre, extra = {}) => sello(id, nombre, { ruta: id.split("/")[1], km: 35, escenas: {}, detalle: nombre, estado: "sello", ...extra });
 const a = hueco("yucatan/progreso/p", "Progreso", { escenas: { llegada: "llegada-progreso" } });

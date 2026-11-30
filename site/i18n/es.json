@@ -864,6 +864,8 @@
 "sitio.viaje.esc_salida_g": "¡Arrancan! Rumbo a {ruta}",
 "sitio.viaje.esc_salida_t": "Salida: {ruta}",
 "sitio.viaje.esc_saltar": "Saltar",
+"sitio.viaje.esc_ver_llegada": "Ver la llegada",
+"sitio.viaje.esc_ver_salida": "Ver la salida",
 "sitio.viaje.fallo": "No se pudo guardar. Intenta otra vez.",
 "sitio.viaje.g_abandonar_x": "Lo que lleva avanzado el grupo se guarda: si vuelven a esta ruta, siguen donde iban. El grupo se queda sin ruta hasta que escojas una, y lo que corran o caminen mientras tanto no cuenta.",
 "sitio.viaje.g_abrir": "Abrir el viaje del grupo",

@@ -864,6 +864,8 @@
 "sitio.viaje.esc_salida_g": "Off you all go! Heading to {ruta}",
 "sitio.viaje.esc_salida_t": "Start: {ruta}",
 "sitio.viaje.esc_saltar": "Skip",
+"sitio.viaje.esc_ver_llegada": "See the finish",
+"sitio.viaje.esc_ver_salida": "See the start",
 "sitio.viaje.fallo": "Couldn't save. Try again.",
 "sitio.viaje.g_abandonar_x": "The group's progress is saved: if you come back to this route, you pick up where you left off. The group will have no route until you pick one, and what you all run or walk in the meantime does not count.",
 "sitio.viaje.g_abrir": "Open the group trip",

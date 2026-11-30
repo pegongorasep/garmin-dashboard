@@ -178,18 +178,27 @@ const ESCENAS = (() => {
   const sinMovimiento = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   /** Abre la escena a pantalla y la reproduce. `o`: lo de `armar` más { volver (a dónde regresa el foco), onVisto() (una vez: al terminar,
-   *  saltar o cerrar), onCerrar() }. Con «reducir movimiento»: el cuadro final, quieto. Devuelve false si ya hay una abierta. */
+   *  saltar o cerrar), onCerrar(), otra }. `otra` (opcional) son los datos de la otra escena de la ruta, como los de `armar`: sale un botón
+   *  para pasar a ella y regresar en el mismo diálogo; `onVisto`, `onCerrar` y `volver` siguen siendo los de la que se abrió.
+   *  Con «reducir movimiento»: el cuadro final, quieto. Devuelve false si ya hay una abierta. */
   function abrir(o) {
     if (actual) return false;
-    const e = armar(o), quieto = sinMovimiento(), antes = o.volver || document.activeElement;
-    const texto = T(`sitio.viaje.esc_${o.tipo}${o.grupo ? "_g" : ""}`, { ruta: o.nombre, km: o.km });
+    const quieto = sinMovimiento(), antes = o.volver || document.activeElement;
+    const textoDe = (q) => T(`sitio.viaje.esc_${q.tipo}${q.grupo ? "_g" : ""}`, { ruta: q.nombre, km: q.km });
+    const tituloDe = (q) => T(`sitio.viaje.esc_${q.tipo}_t`, { ruta: q.nombre });
+    let ahora = o, espera = o.otra || null;   // la que se ve y la que espera su turno
+    let e = armar(ahora), texto = textoDe(ahora);
     const dicho = h("span", {});
     const letrero = h("p", { class: "v-esc-letrero", id: "v-esc-letrero", role: "status" }, dicho);
     const otra = quieto ? null : h("button", { type: "button", class: "v-esc-b", id: "v-esc-otra", onclick: () => { jugar(); principal.focus(); } }, T("sitio.celebra.repetir"));
     const principal = h("button", { type: "button", class: "v-esc-b si", id: "v-esc-principal", onclick: () => { if (jugando) { parar(); final(); } else cerrar(); } });
+    const ver = espera ? h("button", { type: "button", class: "v-esc-b v-esc-ver", id: "v-esc-ver", onclick: () => { cambiar(); principal.focus(); } }) : null;
+    const rotular = () => { if (ver) ver.textContent = T("sitio.viaje.esc_ver_" + espera.tipo); };
     const x = DS.botonIco("cerrar", T("sitio.ds.cerrar"), { onclick: () => cerrar() });
-    const dl = h("dialog", { class: "v-esc", "aria-label": T(`sitio.viaje.esc_${o.tipo}_t`, { ruta: o.nombre }), "aria-describedby": "v-esc-letrero" },
-      h("div", { class: "v-esc-caja" }, h("div", { class: "v-esc-cab" }, x), h("div", { class: "v-esc-cuadro" }, e.svg, letrero), h("div", { class: "v-esc-pie" }, otra, principal)));
+    const cuadroEsc = h("div", { class: "v-esc-cuadro" }, e.svg, letrero);
+    const dl = h("dialog", { class: "v-esc", "aria-label": tituloDe(ahora), "aria-describedby": "v-esc-letrero" },
+      h("div", { class: "v-esc-caja" + (ver ? " con-otra" : "") }, h("div", { class: "v-esc-cab" }, x), cuadroEsc, h("div", { class: "v-esc-pie" }, otra, principal, ver)));
+    rotular();
     let cuadro = 0, jugando = false, visto = false, cerrada = false;
     const anotar = () => { if (!visto) { visto = true; if (o.onVisto) o.onVisto(); } };
     const parar = () => { if (cuadro) cancelAnimationFrame(cuadro); cuadro = 0; };
@@ -218,6 +227,15 @@ const ESCENAS = (() => {
       modo(true);
       e.pinta(0);
       cuadro = requestAnimationFrame(paso);
+    }
+    function cambiar() {   // la otra escena, en el mismo diálogo
+      parar();
+      [ahora, espera] = [espera, ahora];
+      e = armar(ahora); texto = textoDe(ahora);
+      cuadroEsc.replaceChildren(e.svg, letrero);
+      dl.setAttribute("aria-label", tituloDe(ahora));
+      rotular();
+      jugar();
     }
     function terminar() {   // una sola vez, se cierre como se cierre (botón, Escape, atrás o cambiar de pantalla)
       if (cerrada) return;

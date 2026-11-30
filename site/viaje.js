@@ -415,11 +415,14 @@ const VIAJE = (() => {
   }
 
   /** Abre la escena `tipo` de la ruta `x` ({id, nombre, km, dibujo, escenas}); al verla (terminar, saltar o cerrar) queda anotada.
-   *  `o`: { quien, grupo, lista y resto (los corredores), volver, alVer(), alCerrar() }. false si no se pudo abrir. */
+   *  `o`: { quien, grupo, lista y resto (los corredores), volver, alVer(), alCerrar() }. false si no se pudo abrir.
+   *  Si la otra escena de la ruta ya está desbloqueada, desde esta se puede pasar a ella (eso no la anota como vista). */
   function verEscena(tipo, x, o) {
-    return typeof ESCENAS !== "undefined" && ESCENAS.abrir({ tipo, id: x.escenas[tipo], nombre: x.nombre, km: x.km, arte: dib(x.dibujo),
-      grupo: !!o.grupo, corredores: o.lista, resto: o.resto, volver: o.volver, onCerrar: o.alCerrar,
-      onVisto: () => { anotarEscena(llaveEscena(o.quien, x.id, tipo)); if (o.alVer) o.alVer(); } });
+    const datos = (t) => ({ tipo: t, id: x.escenas[t], nombre: x.nombre, km: x.km, arte: dib(x.dibujo),
+      grupo: !!o.grupo, corredores: o.lista, resto: o.resto });
+    const otra = tipo === "salida" ? "llegada" : "salida";
+    return typeof ESCENAS !== "undefined" && ESCENAS.abrir({ ...datos(tipo), otra: x.escenas[otra] ? datos(otra) : null, volver: o.volver,
+      onCerrar: o.alCerrar, onVisto: () => { anotarEscena(llaveEscena(o.quien, x.id, tipo)); if (o.alVer) o.alVer(); } });
   }
   /** La que sale sola en esta pintada (nunca más de una). `s`: { tipo, x (la ruta), quien, grupo, lista, resto, enMapa (antes corre en el
    *  mapa hasta la meta), alVer }. `listo`: ya se cerró (o no hizo falta) y el mapa queda como siempre. */
