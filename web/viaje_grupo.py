@@ -1,6 +1,7 @@
 """Tu viaje de grupo (V5a): `GET /api/grupos/<id>/viaje` (miembros) y `POST /api/grupos/<id>/viaje/elegir` (solo el rol admin del grupo).
 Suman los km de todos los miembros no pausados desde que empieza el viaje o desde que entran; cada quien es un tramo (`ViajeTramo`).
-Nunca sale una fecha, un id de usuario ni una actividad: solo km por persona. La llegada se detecta al abrir (`revisar`) y es idempotente
+Nunca sale una fecha ni una actividad: solo km por persona y quiénes corren en el mapa (`peloton`). El único id de usuario que sale es el
+de la dirección de la foto (`/perfil/foto/<id>`, que los compañeros ya ven) de quienes siguen en el grupo sin pausar. La llegada se detecta al abrir (`revisar`) y es idempotente
 (bloquea la fila del viaje). Los ganchos (`entra`, `cierra`, `borrar`) los llaman grupos.py y cuenta.py y no hacen nada sin viaje.
 Los sellos se escriben aquí (clave `g<id>`) y nunca se borran con el grupo."""
 import math
@@ -15,7 +16,7 @@ from sqlalchemy.orm import Session
 import viaje as datos_viaje
 from dashboard import viaje as v
 
-from . import ajustes_web, grupos, viaje_km, viaje_lugares
+from . import ajustes_web, grupos, perfil, viaje_km, viaje_lugares
 from .deps import actual, formulario, get_db
 from .modelos import Grupo, Sello, Viaje, ViajeTramo
 from .viaje import SEMANAS_META, _duracion, _escenas, _mapa, _num, _ruta, _t, vista_otra, vista_propia
@@ -23,6 +24,7 @@ from .viaje import SEMANAS_META, _duracion, _escenas, _mapa, _num, _ruta, _t, vi
 router = APIRouter()
 _SIN_CACHE = {"Cache-Control": "no-store"}
 COLORES = 12   # tantos como miembros caben en un grupo (`grupos.MAX_MIEMBROS`)
+EN_ESCENAS, EN_MAPA = 5, 3   # cuántos corredores salen como máximo en las escenas y en el mapa
 
 
 def hoy_de(request: Request, db: Session, usuario) -> date:
@@ -55,6 +57,7 @@ class _Datos:
         self.tramos: list[ViajeTramo] = self.leer_tramos(db, viaje)
         self.miembros = grupos.miembros_de(db, grupo_id) if miembros else []
         activos = {u.id for m, u in self.miembros if not m.pausado}
+        self.fotos: dict[int, str] = {}   # la llena `armar`
         uids = {t.usuario_id for t in self.tramos if not t.cerrado and t.usuario_id is not None} | activos
         desdes = [t.desde for t in self.tramos if not t.cerrado] + ([hoy - timedelta(days=27)] if hoy and activos else [])
         self.acts = viaje_km.de_personas(db, uids, min(desdes)) if uids and desdes else {}
@@ -262,7 +265,8 @@ def _vuelta_terminada(tramos: list[ViajeTramo], ruta: dict) -> list[ViajeTramo]:
 
 
 def _personas(d: _Datos, tramos: list[ViajeTramo], ruta_km: float, yo: int, total_km: float, total_pct: float):
-    """(personas, otros) sin ranking. Con nombre y color solo quien sigue en el grupo y no está pausado; el resto, junto, en gris."""
+    """(personas, otros, peloton) sin ranking. Con nombre, color y corredor solo quien sigue en el grupo y no está pausado; el resto, junto,
+    en gris."""
     activos = {u.id: u for m, u in d.miembros if not m.pausado}
     color: dict[int, int] = {}
     for t in d.tramos:   # color estable: por orden del primer tramo de cada persona
@@ -287,7 +291,11 @@ def _personas(d: _Datos, tramos: list[ViajeTramo], ruta_km: float, yo: int, tota
         n = cuenta[f["nombre"]] = cuenta.get(f["nombre"], 0) + 1
         personas.append({"nombre": f["nombre"] if n == 1 else f"{f['nombre']} ({n})", "color": color[f["usuario_id"]], "km": kms[i],
                          "pct": pcts[i], "yo": f["usuario_id"] == yo})
-    return personas, {"km": kms[-1], "pct": pcts[-1]}
+    salen, pueden = v.peloton([{"color": color[f["usuario_id"]], "foto": d.fotos.get(f["usuario_id"]), "km": f["bruto"],
+                                "yo": f["usuario_id"] == yo} for f in nombrados], EN_ESCENAS, EN_MAPA)
+    corredores = [{"color": q["color"], "foto": q["foto"], "mapa": q["mapa"]} for q in salen]
+    peloton = {"corredores": corredores, "mas_mapa": pueden - sum(q["mapa"] for q in corredores), "mas": pueden - len(corredores)}
+    return personas, {"km": kms[-1], "pct": pcts[-1]}, peloton
 
 
 def resumen(db: Session, grupo_id: int, admin: bool, idioma: str = "es") -> dict | None:
@@ -315,6 +323,7 @@ def armar(db: Session, request: Request, usuario, grupo: Grupo, admin: bool, pai
         _revisar(db, viaje, d, hoy)
         _lugares(db, viaje, d)
         db.commit()
+    d.fotos = perfil.urls_foto(db, [u.id for m, u in d.miembros if not m.pausado])
     viaje_real = viaje
     pedido = pais_id if pais_id in datos_viaje.PAISES else None
     previa = viaje_real is not None and viaje_real.ruta is None and pedido is not None and pedido != viaje_real.pais
@@ -336,11 +345,11 @@ def armar(db: Session, request: Request, usuario, grupo: Grupo, admin: bool, pai
     av = v.avance(ruta, km) if ruta else None
 
     textos = {"resumen": "", "siguiente": "", "ritmo": "", "mapa_alt": "", "llego_t": "", "llego_x": ""}
-    personas, otros = [], {"km": 0.0, "pct": 0.0}
+    personas, otros, peloton = [], {"km": 0.0, "pct": 0.0}, None
     if ruta and av:
         textos["resumen"] = _t(request, "viaje.resumen", km=_num(av["km"]), total=_num(ruta["km"]))
         tramos = _de_la_ruta(d.tramos, ruta["id"]) if estado == "en_camino" else _vuelta_terminada(d.tramos, ruta)
-        personas, otros = _personas(d, tramos, ruta["km"], usuario.id, av["km"], av["pct"])
+        personas, otros, peloton = _personas(d, tramos, ruta["km"], usuario.id, av["km"], av["pct"])
         if estado == "en_camino":
             if av["siguiente"]:
                 textos["siguiente"] = _t(request, "viaje.g_faltan_para", km=_num(max(1, math.ceil(av["siguiente"]["km"] - km))), lugar=av["siguiente"]["nombre"])
@@ -366,12 +375,14 @@ def armar(db: Session, request: Request, usuario, grupo: Grupo, admin: bool, pai
         dur = _duracion(request, r["km"], ritmo)
         detalle = _t(request, "viaje.g_fila", km=_num(r["km"]), dur=dur) if dur else _t(request, "viaje.fila_sin_ritmo", km=_num(r["km"]))
         if ruta and r["id"] == ruta["id"]:
-            vista = {**vista_propia(av, textos, estado), "personas": personas, "otros": otros}
+            vista = {**vista_propia(av, textos, estado), "personas": personas, "otros": otros, "peloton": peloton}
         else:
             vista = vista_otra(request, pais, r, gk, r["id"] in hechas, detalle, estado, textos["ritmo"], "viaje.g_")
-            quienes, resto = _personas(d, _de_la_ruta(d.tramos, r["id"]), r["km"], usuario.id, vista["km"], vista["pct"]) \
-                if viaje is not None else ([], {"km": 0.0, "pct": 0.0})
-            vista |= {"personas": quienes, "otros": resto}
+            suyos = _de_la_ruta(d.tramos, r["id"]) if viaje is not None else []
+            quienes, resto, corren = _personas(d, suyos, r["km"], usuario.id, vista["km"], vista["pct"])
+            if viaje is None:   # sin viaje no hay reparto, pero en la salida ya se ve quiénes irían
+                quienes, resto = [], {"km": 0.0, "pct": 0.0}
+            vista |= {"personas": quienes, "otros": resto, "peloton": corren}
         filas.append({**_ruta(r), "avance_km": round(min(gk, r["km"]), 1), "pct": round(min(100.0, gk / r["km"] * 100), 1),
                       "hecha": r["id"] in hechas, "recomendada": r["id"] == recomendada and r["id"] not in hechas,
                       "en_curso": r["id"] == en_curso, "detalle": detalle, "vista": vista,

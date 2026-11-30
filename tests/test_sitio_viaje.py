@@ -1,11 +1,13 @@
 """Tu viaje en el teléfono: qué sellos son nuevos y cuándo sale la celebración (una por teléfono y cuenta), y que con una ruta en curso
 solo se vea esa, con «Abandonar ruta» en el ⋯ (node, DOM mínimo)."""
 import json
+import re
 import subprocess
 
 from test_sitio_arte import DOM, SITE, con_node
 
 import viaje as v
+from web.sitio import ESTATICOS_SITE
 from web.viaje import _mapa, _ruta
 
 TELEFONO = """
@@ -176,3 +178,19 @@ VIAJE.pintar(raiz, d, {});
 console.log(JSON.stringify(foto()));
 """, estado="sin_empezar", ruta=None)
     assert r["rutas"] > 1 and r["accion"] and r["zoom"] and not r["mas"] and not r["seguir"]
+
+
+@con_node
+def test_el_corredor_corre_solo_desde_atras_de_lo_ultimo_visto():
+    r = _node("""
+console.log(JSON.stringify([[12, 100], [null, 100], [undefined, 100], [100, 100], [120, 5], [-3, 10], [99.99, 100], [0, 8]].map(([g, k]) => VIAJE.desdeDe(g, k))));
+""")
+    assert r == [12, 100, 100, 100, 5, 10, 100, 0]
+
+
+def test_el_corredor_se_pide_solo_al_abrir_tu_viaje_y_sin_colores_sueltos():
+    indice = (SITE / "index.html").read_text(encoding="utf-8")
+    assert 'id="dif-corredor-js" href="corredor.js"' in indice and '<script src="corredor.js"' not in indice
+    assert "corredor.js" in ESTATICOS_SITE
+    for nombre in ("corredor.js", "viaje.js"):
+        assert not re.search(r"#[0-9a-fA-F]{6}\b|\brgba?\(", (SITE / nombre).read_text(encoding="utf-8")), nombre

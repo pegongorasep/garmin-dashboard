@@ -1,4 +1,5 @@
-// Tu viaje (Progreso › Tu viaje): el mapa, la ruta y la fila de rutas. Se pide solo al abrir el segmento (vista_progreso.js).
+// Tu viaje (Progreso › Tu viaje): el mapa, la ruta, el corredor (dibujado en corredor.js) y la fila de rutas. Se pide solo al abrir el
+// segmento (vista_progreso.js).
 // Python decide el estado y los textos (GET /api/viaje); aquí solo se dibuja. Sin librerías. Colores solo con variables de tokens.css.
 const VIAJE = (() => {
   const W = 400, H = 390;
@@ -68,11 +69,11 @@ const VIAJE = (() => {
     }
     return z;
   };
-  function proy(pts, lat, mx, my) {   // longitud/latitud -> el cuadro del mapa
+  function proy(pts, lat, mx, my, baja = 16) {   // longitud/latitud -> el cuadro del mapa, `baja` unidades bajo el centro
     const k = Math.cos((lat * Math.PI) / 180), X = pts.map((q) => q[0] * k), Y = pts.map((q) => -q[1]);
     const a = Math.min(...X), b = Math.max(...X), e = Math.min(...Y), f = Math.max(...Y);
     const s = Math.min((W - 2 * mx) / Math.max(b - a, 0.05), (H - 2 * my) / Math.max(f - e, 0.05));
-    return (x, y) => [W / 2 + (x * k - (a + b) / 2) * s, H / 2 + 16 + (-y - (e + f) / 2) * s];
+    return (x, y) => [W / 2 + (x * k - (a + b) / 2) * s, H / 2 + baja + (-y - (e + f) / 2) * s];
   }
   function camino(R, ini, pr) {   // el trazo de la ruta (curvo) y cómo ubicar un km sobre él
     const N = [ini, ...R.paradas].map((q) => pr(q.lon, q.lat)), P = [N[0]];
@@ -106,12 +107,25 @@ const VIAJE = (() => {
     return s + uniones;
   }
 
+  /** La línea recorrida hasta `km`: entera o, en el grupo, por tramos de colores. */
+  function hechoSVG(C, km, tramos) {
+    const P = dd(C.en(km).hecho);
+    return `<path d="${P}" fill="none" stroke="${col("camino")}" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>`
+      + (tramos ? trozos(C, tramos, km) : `<path d="${P}" fill="none" stroke="var(--accent)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>`);
+  }
+  /** Dónde se paran los corredores para el punto `q` del camino sin salirse por los lados. `c` = lo que ocupan ({x0, x1, y0, y1}). */
+  const ancla = (q, c) => [Math.min(Math.max(q[0], 4 - c.x0), W - 4 - c.x1), q[1]];
+  const ocupa = ([x, y], c) => ({ x0: x + c.x0, x1: x + c.x1, y0: y + c.y0, y1: y + c.y1 });
+  const chocan = (a, b) => a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0;
+
   /** El mapa en SVG. `rs` = rutas que se dibujan, `ruta` = la de la persona, `km` = lo que lleva, `todo` = todas las rutas del país.
-   *  `tramos` (grupo, opcional) = [{km, color: "g1"…"g12"|"g0"}]: lo recorrido se pinta por tramos seguidos, cada uno de su largo. */
-  function mapaSVG(d, rs, ruta, km, todo, alt, tramos) {
+   *  `tramos` (grupo, opcional) = [{km, color: "g1"…"g12"|"g0"}]: lo recorrido se pinta por tramos seguidos, cada uno de su largo.
+   *  `geo` (solo con una ruta): {cuerpo} = lo que ocupan los corredores, para que las etiquetas no queden debajo; aquí se le pone `C`,
+   *  el camino. Los corredores se dibujan aparte (`ponerCorredor`). */
+  function mapaSVG(d, rs, ruta, km, todo, alt, tramos, geo = {}) {
     const mp = d.mapa, ini = mp.inicio;
     const pts = [[ini.lon, ini.lat], ...rs.flatMap((x) => x.paradas.map((s) => [s.lon, s.lat]))];
-    const pr = proy(pts, ini.lat, todo ? 48 : 66, todo ? 64 : 84);
+    const pr = proy(pts, ini.lat, todo ? 48 : 66, todo ? 64 : 84, todo ? 16 : 50);   // una sola ruta va más abajo: arriba cabe el corredor
     const T = cat(mp.costa.map((q) => pr(...q)), 6, true), A = mp.agua && cat(mp.agua.map((q) => pr(...q)), 6, true);
     const cams = rs.map((x) => camino(x, ini, pr)), C = todo ? null : cams[0];
     const tierra = (x, y) => dentro(x, y, T) && !(A && dentro(x, y, A));
@@ -144,12 +158,9 @@ const VIAJE = (() => {
       const hecha = todo && rs[i].hecha;
       s += `<path d="${dd(q.S)}" fill="none" stroke="${col(hecha ? "camino" : "falta")}" stroke-width="${hecha ? 6 : 5}" stroke-linecap="round"${hecha ? "" : ' stroke-dasharray="1 11"'}/>`;
     });
-    if (C) {
-      const hecho = C.en(km).hecho;
-      s += `<path d="${dd(hecho)}" fill="none" stroke="${col("camino")}" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>`;
-      if (tramos) s += trozos(C, tramos, km);
-      else s += `<path d="${dd(hecho)}" fill="none" stroke="var(--accent)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>`;
-    }
+    geo.C = C;
+    if (C) s += `<g class="v-hecho">${hechoSVG(C, km, tramos)}</g>`;
+    const cuerpo = C && geo.cuerpo ? ocupa(ancla(C.en(km).q, geo.cuerpo), geo.cuerpo) : null;
     // lugares: la etiqueta busca un sitio donde no choque con otra
     const cajas = [], choca = (x, y, w) => cajas.some((b) => Math.abs(b[0] - x) < (b[2] + w) / 2 + 2 && Math.abs(b[1] - y) < 13);
     rs.forEach((x, i) => cams[i].N.forEach((n, j) => { if (!todo || !j || j === cams[i].N.length - 1) cajas.push([n[0], n[1] - 9, 26], [n[0], n[1] - 20, 26]); }));
@@ -158,11 +169,18 @@ const VIAJE = (() => {
       if (ya.has(nombre)) return "";
       ya.add(nombre);
       const tx = nombre + (todo || !k ? "" : ` · ${k}`), aw = tx.length * 6.4, es = todo ? 0.62 : grande ? 1.15 : 0.82;
-      const [lx, ly] = [[x, y + 20], [x + aw / 2 + 14, y + 4], [x - aw / 2 - 14, y + 4], [x, y + 32], [x + aw / 2 + 20, y + 16], [x - aw / 2 - 20, y + 16], [x, y - 44]]
-        .map(([m, o]) => [Math.min(Math.max(m, aw / 2 + 5), W - aw / 2 - 5), o]).find(([m, o]) => o < H - 6 && !choca(m, o - 4, aw)) || [x, y + 20];
-      cajas.push([lx, ly - 4, aw]);
-      return `<g><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="6" fill="${on ? "var(--accent)" : "var(--surface)"}" stroke="var(--surface)" stroke-width="2.5"/>`
-        + `<g transform="translate(${x.toFixed(1)} ${(y - 7).toFixed(1)}) scale(${es})"><g opacity="${on ? 1 : 0.82}">${dib(dibujo)}</g></g>`
+      const sitios = [[x, y + 20], [x + aw / 2 + 14, y + 4], [x - aw / 2 - 14, y + 4], [x, y + 32], [x + aw / 2 + 20, y + 16], [x - aw / 2 - 20, y + 16], [x, y - 44],
+        [x, y + 46], [x + aw / 2 + 30, y - 18], [x - aw / 2 - 30, y - 18], [x, y - 76],
+        [x + aw / 2 + 12, y - 10], [x - aw / 2 - 12, y - 10], [x + aw / 2 + 50, y + 4], [x - aw / 2 - 50, y + 4], [x, y + 60], [x, y - 58], [x + 30, y - 44], [x - 30, y - 44]]
+        .map(([m, o]) => [Math.min(Math.max(m, aw / 2 + 5), W - aw / 2 - 5), o]);
+      const libre = ([m, o]) => o > 10 && o < H - 6 && !(cuerpo && chocan(cuerpo, { x0: m - aw / 2, x1: m + aw / 2, y0: o - 10, y1: o + 3 }));
+      // el primer sitio sin choques; si no hay, el libre del corredor que menos se encime (pesa más tapar otra etiqueta que un dibujo)
+      const estorba = ([m, o]) => cajas.reduce((a, b) => a + (Math.abs(b[1] - o + 4) < 13 ? Math.max(0, (b[2] + aw) / 2 + 2 - Math.abs(b[0] - m)) * (b[3] || 1) : 0), 0);
+      const [lx, ly] = sitios.find((q) => libre(q) && !choca(q[0], q[1] - 4, aw)) || sitios.filter(libre).sort((a, b) => estorba(a) - estorba(b))[0] || sitios[0];
+      cajas.push([lx, ly - 4, aw, 10]);
+      const tapa = [x - 27 * es, y - 7 - 51 * es, x + 27 * es, y - 7 + 2 * es].map((q) => q.toFixed(1)).join(" ");   // lo que ocupa el dibujo
+      return `<g class="v-lugar" data-km="${k}" data-nombre="${esc(nombre)}"><circle class="v-punto" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="6" fill="${on ? "var(--accent)" : "var(--surface)"}" stroke="var(--surface)" stroke-width="2.5"/>`
+        + `<g class="v-dibujo" data-ocupa="${tapa}"><g transform="translate(${x.toFixed(1)} ${(y - 7).toFixed(1)}) scale(${es})"><g opacity="${on ? 1 : 0.82}">${dib(dibujo)}</g></g></g>`
         + `<text class="v-lbl${on ? "" : " v-no"}" x="${lx.toFixed(1)}" y="${ly.toFixed(1)}">${esc(tx)}</text></g>`;
     };
     s += lug(ini.nombre, cams[0].N[0], ini.dibujo, 0, true, false);
@@ -170,12 +188,104 @@ const VIAJE = (() => {
       const ultima = j === x.paradas.length - 1;
       if (!todo || ultima) s += lug(q.nombre, cams[i].N[j + 1], q.dibujo, q.km, todo ? !!x.hecha : km >= q.km, ultima && !todo);
     }));
-    if (C) {
-      const [qx, qy] = C.en(km).q;
-      s += `<g transform="translate(${qx.toFixed(1)} ${qy.toFixed(1)})"><circle class="v-late" r="13" fill="var(--accent)"/><path d="M0 0L-9 -13A15 15 0 1 1 9 -13Z" fill="var(--surface)"/><circle cy="-25" r="12" fill="var(--accent)"/></g>`;
-    }
     return s + "</svg>";
   }
+
+  // ── el corredor en el mapa: va donde va la ruta y, con km nuevos, corre desde lo último que se vio en este teléfono ──
+  const ESPERA = 600, CARRERA = 2800, LETRERO = 1400;   // ms: antes de salir, corriendo y lo que se queda el nombre del último lugar
+  /** Desde dónde corre: lo guardado si va atrás de donde va hoy; si no (nada guardado, roto o por delante), ya está ahí. */
+  const desdeDe = (guardado, km) => (typeof guardado === "number" && guardado >= 0 && km - guardado >= 0.05 ? guardado : km);
+  const leerKm = (llave) => {   // número | null (no hay o está roto) | undefined (el teléfono no deja leer)
+    let t;
+    try { t = localStorage.getItem(llave); } catch (e) { return undefined; }
+    const n = t === null || t === "" ? NaN : Number(t);
+    return Number.isFinite(n) ? n : null;
+  };
+  const guardarKm = (llave, km) => { try { localStorage.setItem(llave, String(km)); } catch (e) { /* sin almacenamiento: aparece donde va */ } };
+  /** La llave de lo último visto: por cuenta, por viaje (`quien` = "p" el personal, "g<id>" el de un grupo) y por ruta. */
+  const llaveKm = (quien, ruta) => {
+    const l = ((((typeof ui === "function" ? ui() : {}).primer_inicio || {}).barras) || {}).llave;
+    return l === undefined || l === null ? null : `viaje-km-${l}-${quien}-${ruta}`;
+  };
+  const sinMovimiento = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const suave = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+
+  /** Pone los corredores sobre el mapa ya pintado. `o`: { C (camino), cuerpo, lista, resto, k, ruta, km, tramos, llave (null = quieto y sin
+   *  guardar nada), paso (clave del letrero) }. Deja en `mapa.parar()` cómo cancelar. La animación solo avanza con el mapa a la vista y se
+   *  cancela sola si el mapa sale de la página. Los dibujos de los lugares que quedan debajo se esconden. */
+  function ponerCorredor(mapa, o) {
+    const svg = mapa.querySelector("svg");
+    if (!svg) return;
+    const { C, ruta, km } = o, R = ruta.km;
+    const quienes = CORREDOR.peloton(svg, o.lista, o.resto);
+    const lugares = [...svg.querySelectorAll(".v-lugar")].map((g) => ({ nombre: g.getAttribute("data-nombre"), km: Number(g.getAttribute("data-km")),
+      punto: g.querySelector(".v-punto"), texto: g.querySelector("text"), dibujo: g.querySelector(".v-dibujo") }));
+    const linea = svg.querySelector(".v-hecho");
+    function pinta(k, ms, corre) {
+      const q = ancla(C.en(k).q, o.cuerpo), lado = C.en(Math.min(k + 2, R)).q[0] >= C.en(Math.max(k - 2, 0)).q[0] ? 1 : -1;
+      quienes.coloca(q[0], q[1] - (corre ? Math.abs(Math.sin(ms / 95)) * 2.5 : 0), o.k, lado);
+      quienes.pose(corre ? "corre" : k >= R ? "festeja" : "quieto", corre ? ms / 95 : 0);
+      const yo = ocupa(q, o.cuerpo);
+      lugares.forEach((l) => {
+        const [x0, y0, x1, y1] = l.dibujo.getAttribute("data-ocupa").split(" ").map(Number), on = k >= l.km;
+        l.dibujo.classList.toggle("v-tapado", chocan(yo, { x0, y0, x1, y1 }));
+        l.dibujo.firstChild.firstChild.setAttribute("opacity", on ? 1 : 0.82);
+        l.punto.setAttribute("fill", on ? "var(--accent)" : "var(--surface)");
+        l.texto.classList.toggle("v-no", !on);
+      });
+    }
+    const visto = o.llave ? leerKm(o.llave) : undefined;
+    const desde = visto === undefined || sinMovimiento() || typeof IntersectionObserver === "undefined" ? km : desdeDe(visto, km);
+    const anima = desde < km;
+    const letrero = anima ? h("div", { class: "v-paso", role: "status" }, h("span", { hidden: true })) : null;
+    const pasos = ruta.paradas.filter((s) => s.km > desde && s.km <= km), pasados = new Set();
+    let cuadro = 0, ojo = null, ms = 0, antes = null, ultimo = 0, anotado = false;
+    function parar() {
+      if (cuadro) cancelAnimationFrame(cuadro);
+      cuadro = 0;
+      if (ojo) ojo.disconnect();
+      ojo = null;
+      if (letrero) letrero.remove();
+    }
+    function escena() {
+      const u = Math.min(Math.max((ms - ESPERA) / CARRERA, 0), 1), k = u >= 1 ? km : desde + (km - desde) * suave(u);
+      linea.innerHTML = hechoSVG(C, k, o.tramos);
+      pinta(k, ms, u > 0 && u < 1);
+      pasos.forEach((s) => {
+        if (k < s.km || pasados.has(s)) return;
+        pasados.add(s);
+        ultimo = ms;
+        const l = lugares.find((x) => x.nombre === s.nombre);
+        if (l) l.punto.classList.add("v-brinca");
+        letrero.firstChild.textContent = T(o.paso, { lugar: s.nombre });
+        letrero.firstChild.hidden = false;
+      });
+      if (letrero.firstChild.hidden === false && ms - ultimo >= LETRERO) letrero.firstChild.hidden = true;
+      if (u >= 1 && !anotado) { anotado = true; guardarKm(o.llave, km); }
+    }
+    function tic(t) {
+      cuadro = 0;
+      if (!svg.isConnected) { parar(); return; }
+      ms += antes === null ? 0 : Math.min(t - antes, 64);   // tras una pausa sigue donde iba, sin saltos
+      antes = t;
+      escena();
+      if (ms < ESPERA + CARRERA + LETRERO) cuadro = requestAnimationFrame(tic); else parar();
+    }
+    mapa.parar = parar;
+    if (anima) { mapa.append(letrero); escena(); } else pinta(km, 0, false);
+    if (visto === undefined) return;   // mirando otra ruta (o sin almacenamiento): quieto y sin tocar lo guardado
+    if (typeof IntersectionObserver === "undefined") { guardarKm(o.llave, km); return; }
+    ojo = new IntersectionObserver((v) => {   // «visto» = el mapa a la vista; escondido, se detiene
+      const e = v[v.length - 1], alto = e.intersectionRect.height;   // medio mapa o media pantalla, lo que sea menos (mapas muy altos)
+      const seVe = alto > 0 && alto >= Math.min(e.boundingClientRect.height, innerHeight) * 0.49;
+      if (seVe && !anima) { guardarKm(o.llave, km); parar(); }
+      else if (seVe && !cuadro) { antes = null; cuadro = requestAnimationFrame(tic); }
+      else if (!seVe && cuadro) { cancelAnimationFrame(cuadro); cuadro = 0; }
+    }, { threshold: [0, 0.25, 0.5] });
+    ojo.observe(mapa);
+  }
+  /** Antes de reemplazar la pantalla: cancela lo que se esté moviendo. */
+  const soltarCorredor = (raiz) => raiz.querySelectorAll(".v-mapa").forEach((m) => { if (m.parar) m.parar(); });
 
   // ── pasaporte: sellos con el dibujo de su ruta (una tinta, como un sello de goma) ──
   const MONO = [28, 55, 42, 75, 62, 14, 50, 88].map((q, i) => `--viaje-i${i + 1}:color-mix(in srgb,currentColor ${q}%,transparent)`).join(";");
@@ -370,8 +480,9 @@ const VIAJE = (() => {
    *  tarjeta mide siempre lo de la más alta. Con una ruta en curso (y sin `mira.escoge`) solo está esa: sin fila, sin «Ver todo» y sin botón.
    *  `mira` ({id, todo, escoge}) = lo que se está viendo; `est.fila` guarda el desplazamiento entre repintados.
    *  `o`: { tramos(x), leyenda(x), llegada() (tapa el mapa en la ruta recién terminada), boton(x) -> {texto, alTocar(boton)|null}, cambio (de
-   *  `cambioDeRuta`; sin él no hay ⋯), titulo, sub, aviso }; todo menos `sub` y `aviso` puede faltar. Devuelve {nodo, montar()}: `montar` va ya
-   *  puesta en la página. */
+   *  `cambioDeRuta`; sin él no hay ⋯), corredores(x) -> {lista: [{foto, color}], resto, k} (quién va en el mapa), quien ("p" | "g<id>", para
+   *  recordar lo visto), paso (clave del letrero al pasar por un lugar), titulo, sub, aviso }; todo menos `sub` y `aviso` puede faltar.
+   *  Devuelve {nodo, montar()}: `montar` va ya puesta en la página. */
   function tarjetaViaje(d, mira, est, o) {
     const enCurso = d.estado === "en_camino", solo = enCurso && !mira.escoge;
     const elegida = () => d.rutas.find((x) => x.id === mira.id);
@@ -387,12 +498,19 @@ const VIAJE = (() => {
 
     function pintarMapa() {
       const x = elegida(), v = x.vista, tapa = !!o.llegada && !!d.ruta && x.id === d.ruta.id && !mira.todo;
-      mapa.innerHTML = mapaSVG(d, mira.todo ? d.rutas : [x], x, v.km, mira.todo, mira.todo ? d.textos.mapa_alt : v.mapa_alt, !mira.todo && o.tramos ? o.tramos(x) : null);
+      if (mapa.parar) mapa.parar();
+      const van = !mira.todo && o.corredores && typeof CORREDOR !== "undefined" ? o.corredores(x) : null;
+      const geo = van && van.lista.length ? { cuerpo: CORREDOR.caja(van.lista.length, van.resto, van.k) } : {};
+      const tramos = !mira.todo && o.tramos ? o.tramos(x) : null;
+      mapa.innerHTML = mapaSVG(d, mira.todo ? d.rutas : [x], x, v.km, mira.todo, mira.todo ? d.textos.mapa_alt : v.mapa_alt, tramos, geo);
       const zoom = T(!mira.todo ? "sitio.viaje.ver_todo" : d.ruta && x.id === d.ruta.id ? "sitio.viaje.ver_ruta" : "sitio.viaje.ver_una");
       mapa.append(h("div", { class: "v-chips" },
         tapa || solo ? h("span", {}) : h("button", { type: "button", id: "v-zoom", onclick: () => { mira.todo = !mira.todo; pintarMapa(); mapa.querySelector("#v-zoom").focus({ preventScroll: true }); } }, zoom),
         h("span", { class: "v-etq" }, mira.todo ? d.pais.nombre : T("sitio.viaje.de_a", { inicio: d.mapa.inicio.nombre, ruta: x.nombre }))));
       if (tapa) mapa.append(o.llegada());
+      // solo corre (y recuerda) el mapa de la ruta en curso sin estar escogiendo otra
+      if (geo.cuerpo) ponerCorredor(mapa, { ...van, C: geo.C, cuerpo: geo.cuerpo, ruta: x, km: v.km, tramos, paso: o.paso,
+        llave: solo && d.ruta && x.id === d.ruta.id ? llaveKm(o.quien, x.id) : null });
     }
     function mostrar() {
       const x = elegida(), i = d.rutas.indexOf(x);
@@ -485,12 +603,14 @@ const VIAJE = (() => {
     }
 
     function dibujar(foco) {
+      soltarCorredor(raiz);
       const nivel = d.pasaporte ? DS.segmento({ id: "v-nivel", etiqueta: T("sitio.viaje.nivel_etq"), activo: est.nivel, clase: "ancha",
         opciones: [{ id: "mapa", texto: T("sitio.viaje.nivel_mapa") }, { id: "pasaporte", texto: T("sitio.viaje.nivel_pas") }],
         onCambio: (id) => { cambio.soltar(); est.nivel = id; dibujar("v-nivel-" + (id === "mapa" ? "mapa" : "pas")); } }) : null;
       if (nivel) nivel.querySelectorAll("button").forEach((b) => { b.id = "v-nivel-" + (b.dataset.id === "mapa" ? "mapa" : "pas"); });
       const pasaporte = d.pasaporte && est.nivel === "pasaporte";
       const tarjeta = pasaporte ? null : tarjetaViaje(d, mira, est, { llegada: llego ? llegada : null, boton: accion, aviso, cambio,
+        corredores: () => ({ lista: [{ foto: d.foto }], resto: 0, k: 0.95 }), quien: "p", paso: "sitio.viaje.paso",
         titulo: llego || previa ? T("sitio.viaje.siguiente_t") : T(vacio ? "sitio.viaje.empezar_t" : "sitio.viaje.escoge_t"),
         sub: T(llego || previa ? "sitio.viaje.siguiente_x" : vacio ? "sitio.viaje.rutas_x" : "sitio.viaje.escoge_x") });
       const pais = pasaporte ? null : paisNodo(d, urlVer, (nuevo, foco) => pintar(raiz, nuevo, { ...ops, estado: est }, foco), () => { aviso.textContent = T("sitio.viaje.fallo"); });
@@ -540,6 +660,12 @@ const VIAJE = (() => {
     }
     const tramos = (x) => [...x.vista.personas.map((p) => ({ km: p.km, color: "g" + p.color })), ...(x.vista.otros.km > 0 ? [{ km: x.vista.otros.km, color: "g0" }] : [])];
 
+    function corredores(x) {   // a quiénes y cuántos más lo decide Python (`peloton`)
+      const pel = x.vista.peloton;
+      return pel ? { lista: pel.corredores.filter((q) => q.mapa).map((q) => ({ foto: q.foto, color: col("g" + q.color) })), resto: pel.mas_mapa, k: 0.8 } : null;
+    }
+    const grupo = (url.match(/grupos\/([^/]+)\//) || [])[1] || "";
+
     function leyenda(x) {
       const { personas, otros } = x.vista;
       const filas = personas.map((p) => ({ clase: "v-c" + p.color, nombre: p.yo ? T("sitio.viaje.g_tu") : p.nombre, km: p.km, pct: p.pct }));
@@ -550,7 +676,9 @@ const VIAJE = (() => {
     }
 
     function dibujar(foco) {
+      soltarCorredor(raiz);
       const tarjeta = tarjetaViaje(d, mira, est, { tramos: vacio ? null : tramos, leyenda: vacio ? null : leyenda, boton: puede ? accion : null, aviso,
+        corredores, quien: "g" + grupo, paso: "sitio.viaje.g_paso",
         cambio: puede ? cambio : null,
         llegada: llego ? () => h("div", { class: "v-llego" }, svgDib(d.ruta.dibujo), h("h2", { id: "v-llego-t", tabindex: "-1" }, d.textos.llego_t), h("p", {}, d.textos.llego_x)) : null,
         titulo: previa || llego ? T("sitio.viaje.g_siguiente_t") : T(vacio ? "sitio.viaje.g_empezar_t" : "sitio.viaje.escoge_t"),
@@ -564,5 +692,5 @@ const VIAJE = (() => {
     dibujar(foco0);
   }
 
-  return { pintar, pintarGrupo, nuevos, celebrar };
+  return { pintar, pintarGrupo, nuevos, celebrar, desdeDe };
 })();

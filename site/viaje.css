@@ -16,6 +16,13 @@
 .v-lbl { font: 600 11px var(--font-sans); fill: var(--ink); paint-order: stroke; stroke: var(--viaje-tierra); stroke-width: 4px; stroke-linejoin: round; text-anchor: middle; }
 .v-lbl.v-no { fill: var(--ink-2); font-weight: 600; }
 
+/* El corredor: el dibujo del lugar que queda debajo se esconde (su etiqueta se acomoda aparte). El letrero flota sobre el mapa. */
+.v-dibujo.v-tapado { opacity: 0; }
+.v-paso { position: absolute; left: var(--space-8); right: var(--space-8); bottom: var(--space-8); display: flex; justify-content: center; pointer-events: none; }
+.v-paso span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: var(--surface); color: var(--ink); border-radius: var(--radius-pill);
+  padding: var(--space-8) var(--space-12); box-shadow: var(--shadow-card); font: 700 13px/1.4 var(--font-sans); }
+.v-paso span[hidden] { display: none; }
+
 .v-llego { position: absolute; inset: 0; display: grid; align-content: center; justify-items: center; gap: var(--space-8); padding: var(--space-16); text-align: center;
   background: color-mix(in srgb, var(--surface) 92%, transparent); }
 .v-llego h2 { margin: 0; font-size: 20px; }
@@ -87,11 +94,12 @@
 @media (prefers-reduced-motion: no-preference) {
   .v-ola { animation: v-ola 4s ease-in-out infinite alternate; }
   .v-flota { animation: v-flota 2.6s ease-in-out infinite alternate; }
-  .v-late { animation: v-late 1.8s ease-out infinite; }
+  .v-dibujo { transition: opacity 0.2s; }
+  .v-brinca { transform-box: fill-box; transform-origin: center; animation: v-brinca 0.65s ease-out; }
 }
 @keyframes v-ola { to { transform: translateX(7px); } }
 @keyframes v-flota { to { transform: translateY(-4px); } }
-@keyframes v-late { from { r: 13px; opacity: 0.6; } to { r: 27px; opacity: 0; } }
+@keyframes v-brinca { 40% { transform: scale(2); } }
 @media (prefers-reduced-motion: reduce) { .v-raiz { transition: none; } }
 
 /* Pasaporte (V3). La hoja mide siempre lo mismo: pasar de hoja no cambia la altura; los sellos se desplazan si son muchos. */

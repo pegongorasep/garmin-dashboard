@@ -8,7 +8,7 @@ from alembic import command
 from alembic.config import Config
 
 from web import auth, cuenta, viaje_grupo
-from web.modelos import DatoGarmin, Grupo, MiembroGrupo, Sello, Usuario, Viaje, ViajeTramo
+from web.modelos import DatoGarmin, FotoPerfil, Grupo, MiembroGrupo, Sello, Usuario, Viaje, ViajeTramo
 from ayudas import csrf_de, liga, post_grupos
 
 D = date
@@ -126,7 +126,8 @@ def test_sin_empezar_lista_blanca_y_puede_elegir(m):
     assert ids[:3] == ["cancun", "bacalar", "vuelta"] and "progreso" in ids and len(ids) == len(set(ids))   # de grupo y personales, sin repetir
     assert a["textos"]["ritmo"] != b["textos"]["ritmo"]
     assert set(a["rutas"][0]) == {"id", "nombre", "km", "dato", "dibujo", "paradas", "avance_km", "pct", "hecha", "recomendada", "en_curso", "detalle", "vista", "escenas"}
-    assert set(a["rutas"][0]["vista"]) == {"km", "pct", "resumen", "linea", "mini", "mapa_alt", "personas", "otros"}
+    assert set(a["rutas"][0]["vista"]) == {"km", "pct", "resumen", "linea", "mini", "mapa_alt", "personas", "otros", "peloton"}
+    assert set(a["rutas"][0]["vista"]["peloton"]) == {"corredores", "mas_mapa", "mas"}
 
 
 def test_iniciar_reparto_alfabetico_sin_ranking_y_privacidad(m):
@@ -278,6 +279,59 @@ def test_salir_fija_los_km_en_gris_y_sin_nombre_pero_conserva_el_sello(m):
     r = m.ver().json()
     assert r["estado"] == "llego" and r["otros"]["km"] == 12.0
     assert (m.ids["Beto"], "progreso", f"g{m.gid}", "Los Fieras", D(2026, 11, 22)) in m.sellos()   # quien ya salió también lo tiene
+
+
+def _foto(m, *quienes):
+    with m.ctx.sesiones() as db:
+        db.add_all(FotoPerfil(usuario_id=m.ids[q], contenido=b"x", tipo="image/webp") for q in quienes)
+        db.commit()
+
+
+def _peloton(m, ruta="progreso", quien="Ana"):
+    return next(r for r in m.ver(quien).json()["rutas"] if r["id"] == ruta)["vista"]["peloton"]
+
+
+def test_peloton_en_la_salida_tu_y_los_demas_por_nombre_con_su_foto(web_ctx):
+    m = Mundo(web_ctx, ("Ana", "Beto", "Carla", "Dani", "Eli", "Fer", "Gus"))
+    _foto(m, "Ana", "Gus")
+    p = _peloton(m, quien="Gus")   # sin viaje: tú y los primeros por nombre; la lista sale en orden alfabético
+    assert [q["color"] for q in p["corredores"]] == [1, 2, 3, 4, 7] and p["mas"] == 2 and p["mas_mapa"] == 4
+    assert [q["mapa"] for q in p["corredores"]] == [True, True, False, False, True]
+    assert [q["foto"] for q in p["corredores"]] == [f"/perfil/foto/{m.ids['Ana']}", None, None, None, f"/perfil/foto/{m.ids['Gus']}"]
+    assert all(set(q) == {"color", "foto", "mapa"} for q in p["corredores"])
+
+
+def test_peloton_en_camino_quienes_mas_llevan_sin_orden_por_km(web_ctx):
+    nombres = ("Ana", "Beto", "Carla", "Dani", "Eli", "Fer", "Gus")
+    m = Mundo(web_ctx, nombres)
+    m.elegir("progreso")
+    for n, km in zip(nombres, (0.5, 1.0, 2.0, 7.0, 6.0, 5.0, 4.0)):
+        m.corre(n, 21, km)
+    color = {x["nombre"].split()[0]: x["color"] for x in m.ver().json()["personas"]}
+    de = lambda p, solo_mapa=False: [n for c in p["corredores"] for n in nombres if color[n] == c["color"] and (c["mapa"] or not solo_mapa)]  # noqa: E731
+    p = _peloton(m, quien="Beto")   # Beto lleva 1 km: sale siempre; Ana (0.5) no cuenta
+    assert de(p) == ["Beto", "Dani", "Eli", "Fer", "Gus"] and de(p, True) == ["Beto", "Dani", "Eli"]
+    assert p["mas"] == 1 and p["mas_mapa"] == 3
+    p = _peloton(m, quien="Ana")    # quien no llega a 1 km no se mete
+    assert de(p) == ["Carla", "Dani", "Eli", "Fer", "Gus"]
+    assert de(p, True) == ["Dani", "Eli", "Fer"]
+    assert _peloton(m, "izamal", "Beto")["mas"] == 2   # otra ruta, nadie ha corrido ahí: vuelven a poder salir los siete
+
+
+def test_peloton_nunca_trae_a_quien_salio_o_pauso(m):
+    _foto(m, "Ana", "Beto", "Carla")
+    m.elegir("progreso")
+    for n in ("Ana", "Beto", "Carla"):
+        m.corre(n, 21, 4.0)
+    assert len(_peloton(m)["corredores"]) == 3
+    m.dia(22)
+    assert m.post("Carla", f"/grupos/{m.gid}/pausar", pausado="1").status_code == 303
+    assert m.post("Beto", f"/grupos/{m.gid}/salir").status_code == 303
+    for quien in ("Ana", "Carla"):
+        r = m.ver(quien).json()
+        assert all(len(x["vista"]["peloton"]["corredores"]) == 1 and x["vista"]["peloton"]["mas"] == 0 for x in r["rutas"])
+        texto = json.dumps(r)
+        assert all(f"/perfil/foto/{m.ids[n]}" not in texto for n in ("Beto", "Carla")) and f"/perfil/foto/{m.ids['Ana']}" in texto
 
 
 def test_pausar_y_volver_recupera_nombre_y_color_y_suma_desde_ese_dia(m):

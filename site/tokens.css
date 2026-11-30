@@ -101,6 +101,10 @@
   --viaje-g10: #14211e;
   --viaje-g11: #b4e64c;
   --viaje-g12: #6fe3f5;
+  --viaje-mono-halo: #ffffff;
+  --viaje-mono-ropa: #2b3358;
+  --viaje-mono-ropa2: #1b2140;
+  --viaje-mono-tenis: #e0503c;
   --shadow-card: 0 0 0 1px rgba(180, 200, 230, 0.10);
 }
 @media (prefers-color-scheme: light) {

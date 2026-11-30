@@ -1,5 +1,6 @@
 """Tu viaje (V2): `GET /api/viaje` y `POST /api/viaje/elegir`. Solo la propia persona: no hay ruta `/a/<id>/...` (ni el coach ni el grupo
-lo ven). La respuesta sale de una lista blanca de claves y nunca trae fechas, actividades ni ids; Python decide estado y textos."""
+lo ven). La respuesta sale de una lista blanca de claves y nunca trae actividades, fechas de corridas ni ids (el único es el de la
+dirección de tu propia foto, `foto`, la cara del corredor); Python decide estado y textos."""
 import math
 from datetime import date, timedelta
 
@@ -13,7 +14,7 @@ import viaje as datos_viaje
 from dashboard import i18n
 from dashboard import viaje as v
 
-from . import ajustes_web, viaje_estado, viaje_km
+from . import ajustes_web, perfil, viaje_estado, viaje_km
 from .deps import actual, formulario, get_db
 from .modelos import AvisoOculto, Sello, Usuario
 
@@ -210,7 +211,7 @@ def armar(db: Session, request: Request, usuario: Usuario, pais_id: str | None =
             "mapa": _mapa(pais), "ruta": _ruta(ruta) if ruta else None,
             "km": av["km"] if av else 0.0, "pct": av["pct"] if av else 0.0, "faltan": av["faltan"] if av else 0.0, "sobrante": sobrante,
             "parada": parada, "siguiente": siguiente, "textos": textos, "rutas": filas, "recomendada": recomendada,
-            "pasaporte": pasaporte(db, request, usuario, hoy, inscritas)}
+            "pasaporte": pasaporte(db, request, usuario, hoy, inscritas), "foto": perfil.urls_foto(db, [usuario.id]).get(usuario.id)}
 
 
 @router.get("/api/viaje")

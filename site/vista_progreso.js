@@ -55,15 +55,17 @@ const diferidos = {};
 function cargarViaje() {
   if (typeof VIAJE !== "undefined") return Promise.resolve();
   if (diferidos.viaje) return diferidos.viaje;
-  const js = document.getElementById("dif-viaje-js"), css = document.getElementById("dif-viaje-css");
+  const js = document.getElementById("dif-viaje-js"), css = document.getElementById("dif-viaje-css"), mono = document.getElementById("dif-corredor-js");
   if (!js) return Promise.reject(new Error("sin viaje.js"));
   const hoja = css && !document.getElementById("viaje-css")
     ? new Promise((ok) => document.head.append(h("link", { rel: "stylesheet", href: css.getAttribute("href"), id: "viaje-css", onload: ok, onerror: ok })))
     : Promise.resolve();
-  diferidos.viaje = hoja.then(() => new Promise((ok, mal) => {
-    const sc = h("script", { src: js.getAttribute("href"), onload: ok, onerror: () => { sc.remove(); diferidos.viaje = null; mal(new Error("viaje.js")); } });
+  const guion = (liga) => new Promise((ok, mal) => {
+    const sc = h("script", { src: liga.getAttribute("href"), onload: ok, onerror: () => { sc.remove(); diferidos.viaje = null; mal(new Error(liga.id)); } });
     document.head.append(sc);
-  }));
+  });
+  // el corredor primero (viaje.js lo usa); al reintentar no se pide dos veces: su `const` no se puede declarar de nuevo
+  diferidos.viaje = hoja.then(() => (mono && typeof CORREDOR === "undefined" ? guion(mono) : null)).then(() => guion(js));
   return diferidos.viaje;
 }
 

@@ -53,6 +53,11 @@ def con_foto(db: Session, ids) -> set[int]:
     return set(db.scalars(select(FotoPerfil.usuario_id).where(FotoPerfil.usuario_id.in_(ids))).all())
 
 
+def urls_foto(db: Session, ids) -> dict[int, str]:
+    """{id: dirección de su foto} de quienes tienen (una consulta). Quien llama decide a quién se le puede mandar."""
+    return {i: f"/perfil/foto/{i}" for i in con_foto(db, ids)}
+
+
 def procesar_foto(datos: bytes) -> bytes:
     """Valida y recodifica. Lanza FotoInvalida('perfil.err_...')."""
     if len(datos) > MAX_BYTES:

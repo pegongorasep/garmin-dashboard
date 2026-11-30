@@ -6,7 +6,7 @@ from alembic import command
 from alembic.config import Config
 
 from web import cuenta, viaje_estado, viaje_km
-from web.modelos import ActividadManual, DatoGarmin, Sello, Usuario, Viaje, ViajeTramo
+from web.modelos import ActividadManual, DatoGarmin, FotoPerfil, Sello, Usuario, Viaje, ViajeTramo
 from ayudas import crear_usuario
 
 D = date
@@ -240,7 +240,7 @@ import re
 
 from ayudas import listo
 
-CLAVES_API = {"pasaporte", "estado", "pais", "paises", "mapa", "ruta", "km", "pct", "faltan", "sobrante", "parada", "siguiente", "textos", "rutas", "recomendada", "previa"}
+CLAVES_API = {"pasaporte", "estado", "pais", "paises", "mapa", "ruta", "km", "pct", "faltan", "sobrante", "parada", "siguiente", "textos", "rutas", "recomendada", "previa", "foto"}
 CLAVES_RUTA = {"id", "nombre", "km", "dato", "dibujo", "paradas"}
 CLAVES_FILA = CLAVES_RUTA | {"avance_km", "pct", "hecha", "recomendada", "en_curso", "detalle", "vista", "escenas"}
 CLAVES_VISTA = {"km", "pct", "resumen", "linea", "mini", "mapa_alt"}
@@ -282,6 +282,20 @@ def test_sin_empezar_lista_blanca_exacta_y_sin_datos_privados(web_ctx):
     texto = r.text
     assert not re.search(r"\d{4}-\d{2}-\d{2}", texto) and "secreto" not in texto and "activityName" not in texto
     assert sum(x["recomendada"] for x in d["rutas"]) == 1
+
+
+def test_la_foto_del_corredor_es_solo_la_propia(web_ctx):
+    uid, cl = listo(web_ctx)
+    otro = crear_usuario(web_ctx, "otra@x.com")
+    with web_ctx.sesiones() as db:
+        db.add(FotoPerfil(usuario_id=otro, contenido=b"x", tipo="image/webp"))
+        db.commit()
+    assert cl.get("/api/viaje").json()["foto"] is None   # sin foto propia, la de nadie más
+    with web_ctx.sesiones() as db:
+        db.add(FotoPerfil(usuario_id=uid, contenido=b"x", tipo="image/webp"))
+        db.commit()
+    assert cl.get("/api/viaje").json()["foto"] == f"/perfil/foto/{uid}"
+    assert elegir(cl, "progreso").json()["foto"] == f"/perfil/foto/{uid}"
 
 
 def test_empezar_cambiar_de_ruta_guarda_el_avance(web_ctx):
