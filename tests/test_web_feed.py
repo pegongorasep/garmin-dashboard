@@ -2,6 +2,7 @@
 import json
 import sqlite3
 from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 from pathlib import Path
 
 from alembic import command
@@ -105,10 +106,11 @@ def test_e7_actividad_manual_lleva_marca_y_conserva_reacciones_sin_nota(web_ctx,
 def test_feed_real_no_filtra_nombres_ni_ids_ni_gps(web_ctx):
     a, b, c, gid = tres(web_ctx)
     ua = uid_de(web_ctx, "a@x.com")
-    hoy = datetime.now().replace(hour=7, minute=0, second=0, microsecond=0)
+    # las dos de hoy (en la zona de la persona): «ayer» en lunes cae en una semana que con este plan ya no entra al calendario
+    hoy = datetime.now(ZoneInfo(CONFIG.get("timezone", "America/Merida"))).replace(hour=7, minute=0, second=0, microsecond=0, tzinfo=None)
     with web_ctx.sesiones() as db:
         db.add(Ajustes(usuario_id=ua, config=CONFIG))
-        for n, (tipo, i) in enumerate([("running", 1), ("strength_training", 2)], start=7001):
+        for n, (tipo, i) in enumerate([("running", 0), ("strength_training", 0)], start=7001):
             db.add(DatoGarmin(usuario_id=ua, tipo="actividad", clave=str(n), contenido={
                 "id": n, "activityId": n, "activityName": "Ruta de la Calle Secreta", "ownerDisplayName": "Ana", "userProfilePk": 55,
                 "startLatitude": 20.97, "startLongitude": -89.6, "birthDate": "1990-01-01",
