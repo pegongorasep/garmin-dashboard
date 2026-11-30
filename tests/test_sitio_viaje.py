@@ -28,7 +28,8 @@ const guardado = () => (localStorage.getItem("viaje-sellos-7") === null ? null :
 
 def _node(js):
     fuente = "".join((SITE / f).read_text(encoding="utf-8") for f in ("base.js", "iconos.js", "componentes.js", "viaje.js"))
-    r = subprocess.run(["node", "-e", DOM + fuente + TELEFONO + js], capture_output=True, text=True)
+    # por la entrada estándar: como argumento, en Linux no cabe más de 128 KB
+    r = subprocess.run(["node", "-"], input=DOM + fuente + TELEFONO + js, capture_output=True, text=True)
     assert r.returncode == 0, r.stderr[-1500:]
     return json.loads(r.stdout)
 
