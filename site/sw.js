@@ -2,7 +2,7 @@
    La copia de data.json se borra al salir, al borrar la cuenta, al entrar y cuando la sesión ya no vale (`olvidar`).
    Nunca responde un POST (los de entrar y salir solo los mira), ni toca archivos con `?v=`
    (los guarda el navegador) ni /api, /oauth, /mcp, /admin, ni las páginas (llevan datos de la sesión). Sube VERSION con cada cambio del sitio: así la app que ya estaba abierta ofrece actualizar. */
-const VERSION = "v126";
+const VERSION = "v127";
 const ESTATICOS = ["/dibujo-github.svg", "/i18n/es.json", "/i18n/en.json", "/fuentes/Lexend-latin.woff2", "/icono-192.png", "/icono-512.png", "/icono-aviso.png"];   // solo lo que no lleva versión
 const PROHIBIDO = /^\/(api|oauth|mcp|admin)(\/|$)/;
 const FIJOS = /^\/(fuentes\/|icono-)/;
