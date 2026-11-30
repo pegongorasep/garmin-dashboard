@@ -1,5 +1,5 @@
-// Los fondos propios de las escenas de Yucatán (ver `registrar` en escenas.js): Mérida, Progreso, Izamal, Chichén Itzá y Campeche
-// (salida = de mañana; llegada = de tarde o de noche), acomodados a las zonas que el reproductor necesita libres. Aquí no van corredores,
+// Los fondos propios de las escenas de Yucatán (ver `registrar` en escenas.js): Mérida, Progreso, Izamal, Chichén Itzá, Campeche,
+// Cancún y Bacalar (salida = de mañana; llegada = de tarde o de noche), acomodados a las zonas que el reproductor necesita libres. Aquí no van corredores,
 // letrero, cuenta, sello ni confeti. Todo sale de pinta(ms): sin relojes propios. Colores solo con las variables `--viaje-esc-*` de
 // tokens.css. Se pide con Tu viaje, después de escenas.js; si no llega, salen las escenas genéricas.
 (() => {
@@ -484,6 +484,160 @@
     return pinta;
   }
 
+  /** Una palmera: tronco de [x, base] a la copa [cx, cy] y hojas de tamaño `k` que se mecen; devuelve su pinta(ms). */
+  function palma(p, x, base, cx, cy, k, hojas, i) {
+    el("path", { d: `M${x} ${base}Q${(x + cx) / 2 - 4} ${(base + cy) / 2} ${cx} ${cy}`, fill: "none", stroke: col("madera"), "stroke-width": 8 * k, "stroke-linecap": "round" }, p);
+    const copa = el("g", { class: "v-esc-palma" }, p);
+    [[1, -35], [-1, -35], [1, 2], [-1, 2], [1, 40], [-1, 40]].forEach(([lado, a], j) =>
+      el("path", { d: "M0 0Q22 -24 50 6Q24 -9 0 5Z", fill: col(hojas[j > 1 ? 0 : 1]), transform: `scale(${lado} 1) rotate(${a})` }, copa));
+    [[-4, 4], [4, 5]].forEach(([dx, dy]) => el("circle", { cx: dx, cy: dy, r: 3.6, fill: col("oscuro") }, copa));
+    return (ms) => pon(copa, { transform: `translate(${cx} ${cy}) rotate(${Math.sin(ms / 520 + i * 2) * 6}) scale(${k})` });
+  }
+
+  /** Salida: amanece en Cancún; el sol sale del mar turquesa y las olas llegan suaves a la playa. */
+  function playa(svg) {
+    cielo(svg, "v-esc-cielo-cancun", ["alba1", "alba2", "alba3", "alba4"]);
+    const sol = el("circle", { cx: 126, cy: 252, r: 32, fill: col("sol") }, svg);
+    caja(0, 232, 400, 34, "caribe3", svg); caja(0, 262, 400, 30, "caribe2", svg); caja(0, 288, 400, 40, "caribe1", svg);
+    // la zona hotelera, a lo lejos
+    [[180, 206, 16], [199, 190, 20], [222, 214, 14], [239, 198, 18]].forEach(([x, y, w]) => {
+      caja(x, y, w, 234 - y, "crema", svg);
+      for (let v = y + 6; v < 228; v += 7) caja(x + 3, v, w - 6, 2.4, "caribe4", svg);
+    });
+    caja(172, 231, 96, 4, "arena", svg, { rx: 2 });
+    const velero = el("g", { class: "v-esc-velero" }, svg);
+    el("path", { d: "M0 -30V-4H-17Z", fill: col("blanco") }, velero); el("path", { d: "M3 -23V-4H15Z", fill: col("coral") }, velero);
+    el("path", { d: "M-18 0H18L12 7H-12Z", fill: col("madera") }, velero);
+    const olas = [0, 1, 2].map(() => el("path", { class: "v-esc-ola", d: "M-40 0Q-15 -7 10 0T60 0T110 0T160 0T210 0T260 0T310 0T360 0T410 0T460 0", fill: "none", stroke: col("blanco"), "stroke-width": 3.5, "stroke-linecap": "round" }, svg));
+    el("path", { d: "M0 322Q90 306 196 320T400 312V390H0Z", fill: col("arena") }, svg);
+    const espuma = el("path", { d: "M-20 322Q40 311 100 315T200 321T320 315T440 313", fill: "none", stroke: col("blanco"), "stroke-width": 5, "stroke-linecap": "round" }, svg);
+    const mece = palma(svg, 24, 340, 46, 186, 1.2, ["hoja", "selva2"], 0);
+    caja(0, 346, 400, 44, "plaza2", svg); caja(0, 346, 400, 5, "piedra4", svg);
+    for (let x = 22; x < 400; x += 46) el("path", { d: `M${x} 351V390`, stroke: col("junta"), "stroke-width": 1.4 }, svg);
+    return (ms) => {
+      pon(sol, { cy: 252 - 90 * suave(tramo(ms, 0, 3200)) });
+      pon(velero, { transform: `translate(${58 + ms * 0.006} ${256 + Math.sin(ms / 420) * 1.5})` });
+      // cada ola nace mar adentro, avanza hacia la arena y se deshace
+      olas.forEach((o, i) => {
+        const t = (ms / 3200 + i / 3) % 1;
+        pon(o, { transform: `translate(${Math.sin(ms / 800 + i * 2) * 14} ${266 + 46 * t})`, opacity: 0.85 * Math.sin(Math.PI * t) });
+      });
+      pon(espuma, { transform: `translate(${Math.sin(ms / 750) * 10} ${Math.sin(ms / 480) * 3})` });
+      mece(ms);
+    };
+  }
+
+  /** Llegada: de noche en la playa de Cancún; la luna sobre el mar, las palmeras se mecen y se prenden los focos. */
+  function palmeras(svg) {
+    cielo(svg, "v-esc-cielo-cancun-noche", ["noche1", "noche2", "noche3"]);
+    [[26, 112], [82, 134], [206, 108], [268, 128], [352, 106], [382, 150], [112, 104]].forEach(([cx, cy]) => el("circle", { cx, cy, r: 1.6, fill: col("blanco"), opacity: 0.8 }, svg));
+    el("circle", { cx: 142, cy: 150, r: 36, fill: col("sol"), opacity: 0.2 }, svg);
+    el("circle", { cx: 142, cy: 150, r: 23, fill: col("crema") }, svg);
+    [[134, 143, 5], [150, 157, 4], [147, 140, 2.6]].forEach(([cx, cy, r]) => el("circle", { cx, cy, r, fill: col("pluma2") }, svg));
+    caja(0, 232, 400, 100, "mar3", svg);
+    const brillos = [[240, 62], [251, 40], [263, 52], [277, 30], [292, 44], [307, 24]].map(([y, w]) => caja(142 - w / 2, y, w, 2.8, "pluma2", svg, { rx: 1.4 }));
+    const espuma = el("path", { class: "v-esc-ola", d: "M-20 316Q40 308 100 314T220 316T340 312T440 314", fill: "none", stroke: col("blanco"), "stroke-width": 3.5, "stroke-linecap": "round" }, svg);
+    const orilla = "M0 320Q100 308 200 322T400 314V390H0Z";
+    el("path", { d: orilla, fill: col("arena") }, svg); el("path", { d: orilla, fill: col("sombra"), opacity: 0.38 }, svg);
+    const mecen = [[26, 342, 44, 182, 1.15], [250, 336, 232, 196, 0.95], [376, 344, 362, 160, 1.1]]
+      .map(([x, base, cx, cy, k], i) => palma(svg, x, base, cx, cy, k, ["selva2", "selva"], i));
+    // los focos, en un cable de palmera a palmera
+    el("path", { d: "M44 194Q138 252 232 206", fill: "none", stroke: col("oscuro2"), "stroke-width": 1.6 }, svg);
+    const focos = Array.from({ length: 9 }, (_, i) => {
+      const t = (i + 0.5) / 9, x = 44 + 188 * t, y = 194 * (1 - t) * (1 - t) + 504 * t * (1 - t) + 206 * t * t;
+      const g = el("g", { class: "v-esc-foco" }, svg), color = ["sol", "coral", "caribe2", "rosa2"][i % 4];
+      el("circle", { cx: x, cy: y + 6, r: 10, fill: col(color), opacity: 0.3 }, g);
+      el("circle", { cx: x, cy: y + 6, r: 4.5, fill: col(color) }, g);
+      return g;
+    });
+    caja(0, 346, 400, 44, "calle", svg); caja(0, 346, 400, 5, "piedra4", svg);
+    for (let x = 8; x < 400; x += 40) caja(x, 376, 22, 4, "crema", svg, { rx: 2 });
+    return (ms) => {
+      mecen.forEach((m) => m(ms));
+      brillos.forEach((b, i) => pon(b, { opacity: 0.45 + 0.4 * Math.sin(ms / 270 + i * 1.8), transform: `translate(${Math.sin(ms / 520 + i * 1.3) * 7} 0)` }));
+      pon(espuma, { transform: `translate(${Math.sin(ms / 750) * 11} ${Math.sin(ms / 480) * 3})` });
+      focos.forEach((f, i) => pon(f, { opacity: tramo(ms, 1200 + i * 380, 350) * (0.85 + 0.15 * Math.sin(ms / 230 + i * 2)) }));
+    };
+  }
+
+  /** La laguna de Bacalar: la selva de la otra orilla y las siete franjas de color (de y = 196 hacia abajo). */
+  function laguna(p) {
+    el("path", { d: "M0 218V204Q22 190 48 202Q74 188 104 203Q140 194 170 205Q206 190 240 202Q276 192 308 204Q346 188 372 201Q390 196 400 200V218Z", fill: col("selva2") }, p);
+    ["caribe5", "caribe4", "mar2", "mar1", "caribe3", "caribe2", "caribe1"].forEach((color, i) => {
+      const y = 215 + i * 16, o = i % 2 ? 7 : -7;
+      el("path", { d: `M0 ${y}Q100 ${y + o} 200 ${y}T400 ${y}V346H0Z`, fill: col(color) }, p);
+    });
+  }
+
+  /** Salida: de mañana en Bacalar; el muelle de madera entra a la laguna de siete colores y una garza levanta el vuelo. */
+  function garza(svg) {
+    cielo(svg, "v-esc-cielo-bacalar", ["manana1", "manana2", "manana3"]);
+    const sol = el("circle", { cx: 224, cy: 216, r: 25, fill: col("sol") }, svg);
+    laguna(svg);
+    const brillos = [[58, 232, 30], [214, 246, 40], [250, 276, 26], [36, 268, 22], [196, 306, 34], [338, 292, 30]].map(([x, y, w]) => caja(x - w / 2, y, w, 2.6, "blanco", svg, { class: "v-esc-reflejo", rx: 1.3 }));
+    el("path", { d: "M0 338Q110 328 220 340T400 334V390H0Z", fill: col("arena") }, svg);
+    // el muelle: se angosta hacia adentro, con sus tablas y pilotes
+    const lado = (u) => [8 + 128 * u, 108 + 62 * u, 346 - 104 * u];
+    [0.3, 0.62, 1].forEach((u) => { const [a, b, y] = lado(u); [a, b - 5].forEach((x) => caja(x, y - 12 + 6 * u, 5, 28 - 12 * u, "madera", svg, { rx: 2 })); });
+    el("path", { d: "M8 346L136 242H170L108 346Z", fill: col("piedra5") }, svg);
+    for (let i = 1; i < 11; i++) { const [a, b, y] = lado(Math.pow(i / 11, 0.85)); el("path", { d: `M${a} ${y}H${b}`, stroke: col("madera"), "stroke-width": 1.8 }, svg); }
+    el("path", { d: "M8 346L136 242M108 346L170 242", stroke: col("ocre"), "stroke-width": 3 }, svg);
+    const ave = el("g", { class: "v-esc-garza" }, svg);
+    const patas = el("path", { d: "M-3 6V20M4 6V20", stroke: col("oscuro2"), "stroke-width": 1.8, "stroke-linecap": "round" }, ave);
+    el("ellipse", { rx: 14, ry: 8, fill: col("blanco") }, ave);
+    el("path", { d: "M-12 -2L-23 2L-11 5Z", fill: col("pluma2") }, ave);
+    el("path", { d: "M9 -3Q20 -8 13 -15Q9 -20 15 -23", fill: "none", stroke: col("blanco"), "stroke-width": 4.5, "stroke-linecap": "round" }, ave);
+    el("circle", { cx: 16, cy: -23, r: 4.5, fill: col("blanco") }, ave);
+    el("path", { d: "M19 -25L33 -21L19 -20Z", fill: col("naranja") }, ave);
+    el("circle", { cx: 17, cy: -24, r: 1.2, fill: col("oscuro2") }, ave);
+    const ala = el("path", { d: "M-8 -2Q-8 -28 12 -26Q4 -10 6 -1Z", fill: col("pluma"), stroke: col("pluma2"), "stroke-width": 1.4 }, ave);
+    return (ms) => {
+      pon(sol, { cy: 216 - 82 * suave(tramo(ms, 0, 3200)) });
+      brillos.forEach((b, i) => pon(b, { opacity: 0.4 + 0.4 * Math.sin(ms / 260 + i * 1.7), transform: `translate(${Math.sin(ms / 560 + i) * 7} 0)` }));
+      // parada en la punta del muelle y, antes de que arranque el corredor, vuela hacia la otra orilla
+      const t = tramo(ms, 3000, 2600), s = suave(t), aleteo = Math.sin(ms / 140);
+      pon(ave, { transform: `translate(${154 - 96 * s} ${222 - 74 * s + (t > 0 ? aleteo * 2.5 : 0)}) scale(${t > 0 ? -1 : 1} 1)` });
+      pon(patas, { opacity: 1 - entre(t * 4) });
+      pon(ala, { transform: t > 0 ? `scale(1.25 ${aleteo * 1.1})` : "scale(.9 .3)" });
+    };
+  }
+
+  /** Llegada: atardece en Bacalar; la hamaca se mece entre dos palmeras sobre la laguna y salen las luciérnagas. */
+  function hamaca(svg) {
+    cielo(svg, "v-esc-cielo-bacalar-tarde", ["noche3", "tarde2", "tarde3", "tarde4"]);
+    const sol = el("circle", { cx: 138, cy: 166, r: 27, fill: col("sol") }, svg);
+    laguna(svg);
+    caja(0, 214, 400, 132, "noche2", svg, { opacity: 0.36 });
+    const brillos = [[226, 56], [238, 36], [268, 46], [290, 28]].map(([y, w]) => caja(138 - w / 2, y, w, 2.8, "oro", svg, { rx: 1.4 }));
+    el("path", { d: "M0 334Q110 322 220 336T400 328V390H0Z", fill: col("selva") }, svg);
+    const mecen = [[36, 342, 50, 150], [242, 342, 228, 150]].map(([x, base, cx, cy], i) => palma(svg, x, base, cx, cy, 1.1, ["selva2", "selva"], i));
+    const red = el("g", { class: "v-esc-hamaca" }, svg);
+    const cuerdas = el("path", { fill: "none", stroke: col("crema"), "stroke-width": 2.2, "stroke-linecap": "round" }, red);
+    const tela = el("path", { fill: col("coral"), stroke: col("crema"), "stroke-width": 2.4, "stroke-linejoin": "round" }, red);
+    const raya = el("path", { fill: "none", stroke: col("amarillo"), "stroke-width": 4, "stroke-linecap": "round" }, red);
+    caja(0, 346, 400, 44, "calle", svg); caja(0, 346, 400, 5, "piedra4", svg);
+    for (let x = 8; x < 400; x += 40) caja(x, 376, 22, 4, "crema", svg, { rx: 2 });
+    const luciernagas = [[24, 252], [76, 188], [108, 128], [190, 176], [262, 146], [300, 268], [66, 292], [168, 118], [212, 282], [354, 226], [126, 198], [32, 126], [330, 118], [252, 232]]
+      .map(([x, y], i) => {
+        const g = el("g", { class: "v-esc-luciernaga" }, svg);
+        el("circle", { r: 8, fill: col("sol"), opacity: 0.3 }, g); el("circle", { r: 2.6, fill: col("sol") }, g);
+        return { g, x, y, i };
+      });
+    return (ms) => {
+      pon(sol, { cy: 166 + 44 * tramo(ms, 0, 6000) });
+      mecen.forEach((m) => m(ms));
+      brillos.forEach((b, i) => pon(b, { opacity: 0.45 + 0.4 * Math.sin(ms / 280 + i * 1.8), transform: `translate(${Math.sin(ms / 500 + i * 1.3) * 7} 0)` }));
+      const d = Math.sin(ms / 560) * 12;
+      pon(cuerdas, { d: `M42 206L${68 + d * 0.5} 222M232 206L${206 + d * 0.5} 222` });
+      pon(tela, { d: `M${68 + d * 0.5} 222Q${137 + d * 1.5} 286 ${206 + d * 0.5} 222Q${137 + d} 250 ${68 + d * 0.5} 222Z` });
+      pon(raya, { d: `M${86 + d * 0.7} 232Q${137 + d * 1.3} 258 ${188 + d * 0.7} 232` });
+      luciernagas.forEach((l) => pon(l.g, {
+        transform: `translate(${l.x + Math.sin(ms / 640 + l.i * 2.1) * 10} ${l.y + Math.cos(ms / 520 + l.i * 1.4) * 7})`,
+        opacity: tramo(ms, 1400 + l.i * 260, 500) * (0.75 + 0.25 * Math.sin(ms / 170 + l.i * 2.7)),
+      }));
+    };
+  }
+
   ESCENAS.registrar("salida-merida", merida);
   ESCENAS.registrar("llegada-merida", montejo);
   ESCENAS.registrar("salida-progreso", muelle);
@@ -494,4 +648,8 @@
   ESCENAS.registrar("llegada-chichen_itza", chichen);
   ESCENAS.registrar("salida-campeche", murallas);
   ESCENAS.registrar("llegada-campeche", baluarte);
+  ESCENAS.registrar("salida-cancun", playa);
+  ESCENAS.registrar("llegada-cancun", palmeras);
+  ESCENAS.registrar("salida-bacalar", garza);
+  ESCENAS.registrar("llegada-bacalar", hamaca);
 })();

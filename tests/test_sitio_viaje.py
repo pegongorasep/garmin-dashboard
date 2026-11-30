@@ -525,7 +525,8 @@ console.log(JSON.stringify({ vacio, todos: slots().length }));
 
 # ── fondos propios (escenas_yucatan.js) ──
 PROPIAS = ["salida-merida", "llegada-merida", "salida-progreso", "llegada-progreso", "salida-izamal", "llegada-izamal",
-           "salida-chichen_itza", "llegada-chichen_itza", "salida-campeche", "llegada-campeche"]
+           "salida-chichen_itza", "llegada-chichen_itza", "salida-campeche", "llegada-campeche",
+           "salida-cancun", "llegada-cancun", "salida-bacalar", "llegada-bacalar"]
 
 def _yucatan(js):
     return _reproductor((SITE / "escenas_yucatan.js").read_text(encoding="utf-8") + """
@@ -573,7 +574,9 @@ const en = (x) => /translate\\(([-\\d.]+) ([-\\d.]+)/.exec(x.attrs.transform).sl
 console.log(JSON.stringify({ sale, fuegos: de(noche, "v-esc-fuego").map((x) => Number(x.attrs.opacity)), faroles: de(noche, "v-esc-farol").map((x) => Number(x.attrs.opacity)),
   pelicanos: de(puerto, "v-esc-pelicano").map(en), haz: Number(de(luz, "v-esc-haz")[0].attrs.opacity), calesa: en(de(amarilla, "v-esc-calesa")[0]),
   pajaros: de(mira({ id: "salida-chichen_itza" }), "v-esc-pajaro").map(en), ocaso: Number(de(mira({ id: "llegada-campeche", tipo: "llegada" }), "v-esc-ocaso")[0].attrs.cy),
-  arcos: de(mira({ id: "llegada-izamal", tipo: "llegada" }), "v-esc-farol").map((x) => Number(x.attrs.opacity)) }));
+  arcos: de(mira({ id: "llegada-izamal", tipo: "llegada" }), "v-esc-farol").map((x) => Number(x.attrs.opacity)),
+  garza: en(de(mira({ id: "salida-bacalar" }), "v-esc-garza")[0]), focos: de(mira({ id: "llegada-cancun", tipo: "llegada" }), "v-esc-foco").map((x) => Number(x.attrs.opacity)),
+  luciernagas: de(mira({ id: "llegada-bacalar", tipo: "llegada" }), "v-esc-luciernaga").map((x) => Number(x.attrs.opacity)) }));
 """)
     assert [x["id"] for x in r["sale"]] == PROPIAS
     for x in r["sale"]:
@@ -586,6 +589,9 @@ console.log(JSON.stringify({ sale, fuegos: de(noche, "v-esc-fuego").map((x) => N
     assert 66 <= r["calesa"][0] <= 218 and r["calesa"][1] <= 268
     assert len(r["pajaros"]) == 8 and all(0 < x < 400 and 105 <= y < 210 for x, y in r["pajaros"])
     assert r["ocaso"] == 240 and r["arcos"] == [1] * 7
+    # la garza ya voló (bajo el texto, antes del letrero), y los focos y las luciérnagas quedan encendidos
+    assert 0 < r["garza"][0] < 270 and 105 <= r["garza"][1] < 190
+    assert len(r["focos"]) == 9 and min(r["focos"]) >= 0.7 and len(r["luciernagas"]) == 14 and min(r["luciernagas"]) >= 0.5
 
 
 @con_node
@@ -596,7 +602,7 @@ const ve = (id, n, resto) => { const e = mira({ tipo: "llegada", id, corredores:
   const k = Number(/scale\\(([-\\d.]+)/.exec(de(e, "v-corredor")[0].attrs.transform)[1]), c = CORREDOR.caja(n, resto, k), x = equis(e), medio = (x[0] + x.at(-1)) / 2;
   return { de: medio + c.x0, a: medio + c.x1, k, sello: sello(e) }; };
 const casos = [[1, 0], [2, 0], [3, 0], [5, 0], [5, 3]];
-console.log(JSON.stringify({ chichen: casos.map(([n, r]) => ve("llegada-chichen_itza", n, r)), generica: casos.map(([n, r]) => ve("llegada-cancun", n, r)) }));
+console.log(JSON.stringify({ chichen: casos.map(([n, r]) => ve("llegada-chichen_itza", n, r)), generica: casos.map(([n, r]) => ve("llegada-la_haya", n, r)) }));
 """)
     solo, *grupos = r["chichen"]
     assert solo["a"] < 98 and solo["de"] >= 6 and solo["k"] == 1.5 and solo["sello"] == [318, 300]   # antes de la lengua de la serpiente

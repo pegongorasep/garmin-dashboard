@@ -158,6 +158,12 @@
   --viaje-esc-mar2: #35959f;
   --viaje-esc-mar3: #2d3a6e;
   --viaje-esc-arena: #ecd09a;
+  --viaje-esc-caribe1: #bdf0dc;
+  --viaje-esc-caribe2: #7ddfd2;
+  --viaje-esc-caribe3: #3fc6cd;
+  --viaje-esc-caribe4: #2699c6;
+  --viaje-esc-caribe5: #1f6aad;
+  --viaje-esc-hoja: #3f9a55;
   --shadow-card: 0 0 0 1px rgba(180, 200, 230, 0.10);
 }
 @media (prefers-color-scheme: light) {
