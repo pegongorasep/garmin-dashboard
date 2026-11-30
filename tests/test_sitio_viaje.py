@@ -1,5 +1,5 @@
 """Tu viaje en el teléfono: qué sellos son nuevos y cuándo sale la celebración (una por teléfono y cuenta), y que con una ruta en curso
-solo se vea esa, con «Abandonar ruta» en el ⋯ (node, DOM mínimo)."""
+solo se vea esa, con «Abandonar ruta» en el ⋯, y cómo se ve el viaje sin ruta (node, DOM mínimo)."""
 import json
 import re
 import subprocess
@@ -102,11 +102,14 @@ globalThis.window = { addEventListener(t, f) { (ventana[t] ||= new Set()).add(f)
 const salir = () => [...(ventana.hashchange || [])].forEach((f) => f({}));
 Object.assign(document, { body: new Nodo("body"), addEventListener() {}, removeEventListener() {} });
 T = (k) => k.replace("sitio.viaje.", "");
-let posts = 0;
-globalThis.fetch = async () => { posts++; return { ok: false, status: 500 }; };
+const posts = [];
+let respuesta = null;   // lo que contesta el servidor al guardar; null = falla
+globalThis.fetch = async (url, o) => { posts.push([url, Object.fromEntries(o.body)]);
+  return respuesta ? { ok: true, json: async () => respuesta } : { ok: false, status: 500 }; };
+const espera = () => new Promise((ok) => setTimeout(ok, 0));
 const raiz = new Nodo("div");
 const el = (id) => raiz.querySelector("#" + id);
-const foto = () => ({ rutas: raiz.querySelectorAll(".v-ruta").length, accion: !!el("v-accion"), zoom: !!el("v-zoom"), seguir: !!el("v-seguir"),
+const foto = () => ({ rutas: raiz.querySelectorAll(".v-ruta").length, accion: !!el("v-accion"), zoom: !!el("v-zoom"),
   mas: !!el("v-mas"), paneles: raiz.querySelectorAll(".v-panel").length, titulo: raiz.querySelectorAll("h2").length, sub: raiz.querySelectorAll("p").length });
 const abandonar = (si) => { el("v-mas").toca("click"); el("v-abandonar").toca("click");
   const dl = document.body.hijos.at(-1); dl.querySelector(".botones").hijos[si ? 0 : 1].toca("click"); };
@@ -126,59 +129,70 @@ def _pantalla(js, **extra):
 
 
 @con_node
-def test_en_camino_solo_tu_ruta_y_abandonar_abre_la_fila_sin_guardar():
+def test_en_camino_solo_tu_ruta_y_abandonar_pide_confirmar_y_guarda():
     r = _pantalla("""
-VIAJE.pintar(raiz, d, {});
+VIAJE.pintar(raiz, d, { csrf: "c" });
 const antes = foto();
 el("v-mas").toca("click");
 const menu = [el("v-menu").hidden, el("v-mas").attrs["aria-expanded"], el("v-mas").attrs["aria-haspopup"], foco];
 raiz.querySelector(".v-pie").toca("keydown", { key: "Escape" });
 const cerrado = [el("v-menu").hidden, el("v-mas").attrs["aria-expanded"], foco];
 abandonar(false);
-const noQuiso = [foto(), foco];
-abandonar(true);
-const escoge = [foto(), foco];
-el("v-fila-progreso").toca("click");
-const mirando = [foto(), el("v-accion").hijos.length > 0];
-el("v-seguir").toca("click");
-const volvio = [foto(), foco, ventana.hashchange.size];
-abandonar(true); salir();
-const fuera = [foto(), ventana.hashchange.size];
-console.log(JSON.stringify({ antes, menu, cerrado, noQuiso, escoge, mirando, volvio, fuera, posts }));
+const cancelo = [foto(), foco, posts.length];
+(async () => {
+  abandonar(true); await espera();
+  const fallo = [foto(), foco, raiz.querySelector(".v-aviso").hijos.length > 0 || !!raiz.querySelector(".v-aviso").textContent];
+  respuesta = { ...d, estado: "sin_ruta", ruta: null, rutas: d.rutas.map((x) => ({ ...x, en_curso: false, avance_km: x.id === "izamal" ? 5 : 0 })) };
+  abandonar(true); await espera();
+  const sin = [foto(), foco, el("v-accion").textContent];
+  el("v-fila-progreso").toca("click");
+  const mirando = [foto(), el("v-accion").textContent, posts.length];
+  el("v-accion").toca("click"); await espera();
+  console.log(JSON.stringify({ antes, menu, cerrado, cancelo, fallo, sin, mirando, posts }));
+})();
 """)
-    solo = {"rutas": 0, "accion": False, "zoom": False, "seguir": False, "mas": True, "paneles": 1, "titulo": 0}
-    sin_sub = {k: val for k, val in r["antes"].items() if k != "sub"}
-    assert sin_sub == solo
+    solo = {"rutas": 0, "accion": False, "zoom": False, "mas": True, "paneles": 1, "titulo": 0}
+    assert {k: val for k, val in r["antes"].items() if k != "sub"} == solo
     assert r["menu"] == [False, "true", "menu", "v-abandonar"] and r["cerrado"] == [True, "false", "v-mas"]
-    assert r["noQuiso"] == [r["antes"], "v-mas"]
-    foto, foco = r["escoge"]
-    assert foto["rutas"] == len(v.cargar("yucatan")["rutas"]) == foto["paneles"] and foco == "v-fila-izamal"
-    assert foto["accion"] and foto["zoom"] and foto["seguir"] and not foto["mas"] and foto["titulo"] == 1
-    assert r["mirando"][0] == foto
-    assert r["volvio"] == [r["antes"], "v-mas", 0] and r["fuera"] == [r["antes"], 0] and r["posts"] == 0
+    assert r["cancelo"] == [r["antes"], "v-mas", 0]
+    assert r["fallo"][1] == "v-mas" and r["fallo"][2] and r["fallo"][0]["mas"]
+    sin, foco, texto = r["sin"]
+    n = len(v.cargar("yucatan")["rutas"])
+    assert sin["rutas"] == n == sin["paneles"] and sin["accion"] and sin["zoom"] and not sin["mas"] and sin["titulo"] == 1
+    assert foco == "v-fila-izamal" and texto == "seguir_esta"
+    assert r["mirando"] == [sin, "empezar_esta", 2]   # mirar otra ruta no guarda ni cambia la tarjeta
+    assert r["posts"][:2] == [["/api/viaje/abandonar", {"csrf": "c", "ruta": "izamal"}]] * 2
+    assert r["posts"][2] == ["/api/viaje/elegir", {"csrf": "c", "pais": "yucatan", "ruta": "progreso"}]
 
 
 @con_node
-def test_grupo_en_camino_el_menu_solo_para_quien_administra():
+def test_grupo_el_menu_y_el_boton_solo_para_quien_administra():
     r = _pantalla("""
 VIAJE.pintarGrupo(raiz, { ...d, puede_elegir: false }, {});
 const miembro = foto();
-VIAJE.pintarGrupo(raiz, { ...d, puede_elegir: true }, {});
+const suelto = { ...d, estado: "sin_ruta", ruta: null };
+VIAJE.pintarGrupo(raiz, { ...suelto, puede_elegir: false }, {});
+const miembroSin = foto();
+let avisos = 0;
+VIAJE.pintarGrupo(raiz, { ...d, puede_elegir: true }, { url: "/api/grupos/3/viaje/elegir", csrf: "c", alElegir: () => avisos++ });
 const admin = foto();
+respuesta = { ...suelto, puede_elegir: true };
 abandonar(true);
-console.log(JSON.stringify({ miembro, admin, escoge: foto(), posts }));
+setTimeout(() => console.log(JSON.stringify({ miembro, miembroSin, admin, sin: foto(), avisos, posts })), 0);
 """)
     assert not r["miembro"]["mas"] and r["miembro"]["rutas"] == 0 and not r["miembro"]["accion"] and not r["miembro"]["zoom"]
-    assert r["admin"]["mas"] and r["admin"]["rutas"] == 0 and r["escoge"]["rutas"] > 1 and r["escoge"]["seguir"] and r["posts"] == 0
+    assert r["miembroSin"]["rutas"] > 1 and not r["miembroSin"]["accion"] and not r["miembroSin"]["mas"]
+    assert r["admin"]["mas"] and r["admin"]["rutas"] == 0 and r["sin"]["rutas"] > 1 and r["sin"]["accion"] and not r["sin"]["mas"]
+    assert r["avisos"] == 1 and r["posts"] == [["/api/grupos/3/viaje/abandonar", {"csrf": "c", "ruta": "izamal"}]]
 
 
 @con_node
-def test_sin_ruta_en_curso_la_fila_sigue_igual_y_sin_menu():
+def test_sin_empezar_la_fila_con_boton_y_sin_menu():
     r = _pantalla("""
 VIAJE.pintar(raiz, d, {});
-console.log(JSON.stringify(foto()));
+console.log(JSON.stringify([foto(), el("v-accion").textContent]));
 """, estado="sin_empezar", ruta=None)
-    assert r["rutas"] > 1 and r["accion"] and r["zoom"] and not r["mas"] and not r["seguir"]
+    assert r[0]["rutas"] > 1 and r[0]["accion"] and r[0]["zoom"] and not r[0]["mas"] and r[1] == "empezar"
 
 
 @con_node

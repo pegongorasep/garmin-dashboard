@@ -1,4 +1,4 @@
-"""Tu viaje personal: empezar, cambiar de ruta y detectar la llegada (lógica; las rutas HTTP son de V2).
+"""Tu viaje personal: empezar, cambiar de ruta, abandonarla y detectar la llegada (lógica; las rutas HTTP están en `viaje.py`).
 La llegada se detecta al abrir (`revisar`): es idempotente, pues sale de las actividades y de filas con restricción única."""
 import logging
 from datetime import date
@@ -41,12 +41,24 @@ def rutas_inscritas(db: Session, viaje: Viaje | None) -> set:
     return set(db.scalars(sa.select(ViajeTramo.ruta).where(ViajeTramo.viaje_id == viaje.id).distinct()))
 
 
+def _acts(db: Session, usuario_id: int, t: ViajeTramo) -> list:
+    """Las actividades que pueden contar en un tramo: desde su fecha y sin lo que ya estaba hecho ese día al abrirlo."""
+    return v.sin_previo(viaje_km.de_persona(db, usuario_id, t.desde), t.desde, t.previo_km)
+
+
 def _abrir(db: Session, viaje: Viaje, usuario_id: int, ruta: str, hoy: date) -> ViajeTramo:
-    """Tramo nuevo. Si hubo uno antes, sigue su `desde` y su descuento más lo ya gastado: así pasa lo que sobra a la ruta siguiente
-    y no se pierde una corrida que Garmin mandó tarde."""
+    """Tramo nuevo. Tras abandonar, empieza hoy y sin lo ya hecho hasta este momento: lo corrido sin ruta (o en la que se dejó) no cuenta.
+    Si no, y hubo uno antes, sigue su `desde` y su descuento más lo ya gastado: así pasa lo que sobra a la ruta siguiente y no se pierde
+    una corrida que Garmin mandó tarde."""
     ant = _ultimo(db, viaje)
-    desde, descuento = (hoy, 0.0) if ant is None else (ant.desde, (ant.descuento_km or 0.0) + (ant.km_fijo or 0.0))
-    t = ViajeTramo(viaje_id=viaje.id, ruta=ruta, usuario_id=viaje.usuario_id or usuario_id, desde=desde, descuento_km=descuento)
+    desde, descuento, previo = hoy, 0.0, None
+    if viaje.abandonado:
+        previo = sum(km for f, km in viaje_km.de_persona(db, usuario_id, hoy) if f == hoy)
+    elif ant is not None:
+        desde, descuento, previo = ant.desde, (ant.descuento_km or 0.0) + (ant.km_fijo or 0.0), ant.previo_km
+    t = ViajeTramo(viaje_id=viaje.id, ruta=ruta, usuario_id=viaje.usuario_id or usuario_id, desde=desde, descuento_km=descuento,
+                   previo_km=previo)
+    viaje.abandonado = False
     db.add(t)
     db.flush()
     return t
@@ -75,7 +87,18 @@ def _previos(db: Session, viaje: Viaje, ruta: dict) -> float:
 
 def _km_del_tramo(db: Session, usuario: Usuario, t: ViajeTramo) -> float:
     """Solo los km del tramo (sin los previos de la ruta)."""
-    return v.km_tramo(viaje_km.de_persona(db, usuario.id, t.desde), t.desde, t.descuento_km, t.km_fijo)
+    return v.km_tramo(_acts(db, usuario.id, t), t.desde, t.descuento_km, t.km_fijo)
+
+
+def _cerrar(db: Session, usuario: Usuario, viaje: Viaje, t: ViajeTramo) -> None:
+    """Deja una ruta sin terminarla: guarda sus km, siempre antes de la meta (a 10 m o menos `previos` la daría por hecha y al volver se
+    empezaría de cero)."""
+    km = _km_del_tramo(db, usuario, t)
+    ruta = datos_viaje.ruta_de(viaje.pais, t.ruta)
+    if ruta is not None:
+        km = min(km, max(0.0, ruta["km"] - _previos(db, viaje, ruta) - 0.011))
+    t.km_fijo = round(km, 3)
+    t.cerrado = True
 
 
 def km_actual(db: Session, usuario: Usuario, viaje: Viaje) -> float:
@@ -98,13 +121,14 @@ def km_por_ruta(db: Session, usuario: Usuario, viaje: Viaje, rutas: list) -> dic
 
 
 def ultima_ruta(db: Session, viaje: Viaje) -> str | None:
-    """La ruta del último tramo (la que acaba de terminarse cuando el viaje no tiene ruta en curso)."""
+    """La ruta del último tramo (la que acaba de terminarse cuando el viaje no tiene ruta en curso y no se abandonó)."""
     t = _ultimo(db, viaje)
     return t.ruta if t is not None else None
 
 
 def elegir(db: Session, usuario: Usuario, ruta: str, hoy: date) -> None:
-    """Cambia de ruta (o elige la siguiente tras llegar). El avance de la anterior se guarda en su tramo. ValueError si no existe."""
+    """Cambia de ruta (o elige la siguiente tras llegar o tras abandonar). El avance de la anterior se guarda en su tramo. ValueError si
+    no existe."""
     viaje = viaje_de(db, usuario)
     if viaje is None or datos_viaje.ruta_de(viaje.pais, ruta) is None:
         raise ValueError("ruta desconocida")
@@ -113,17 +137,33 @@ def elegir(db: Session, usuario: Usuario, ruta: str, hoy: date) -> None:
     if abierto is not None:
         if abierto.ruta == ruta:
             return
-        abierto.km_fijo = round(_km_del_tramo(db, usuario, abierto), 3)
-        abierto.cerrado = True
+        _cerrar(db, usuario, viaje, abierto)
     viaje.ruta = ruta
     _abrir(db, viaje, usuario.id, ruta, hoy)
     db.commit()
     revisar(db, usuario, hoy)
 
 
+def abandonar(db: Session, usuario: Usuario, ruta: str, hoy: date) -> None:
+    """Deja la ruta en curso y el viaje queda sin ruta: lo avanzado se guarda en su tramo, sin sello ni llegada. Antes se revisa la llegada
+    (si ya había llegado, cuenta como llegada). Idempotente: solo actúa si `ruta` sigue siendo la ruta en curso."""
+    revisar(db, usuario, hoy)
+    viaje = viaje_de(db, usuario)
+    if viaje is None or viaje.ruta is None or viaje.ruta != ruta:
+        return
+    abierto = tramo_abierto(db, viaje)
+    if abierto is not None:
+        _cerrar(db, usuario, viaje, abierto)
+    viaje.ruta = None
+    viaje.abandonado = True
+    db.commit()
+    revisar(db, usuario, hoy)   # anota los lugares de lo que se cerró
+
+
 def cambiar_pais(db: Session, usuario: Usuario, pais: str, hoy: date) -> None:
-    """Pasa el viaje a otro país, solo cuando no hay ruta en curso (al llegar): los km y los sellos de lo anterior se quedan como están y lo que
-    sobró pasa a la ruta que se elija en el país nuevo. ValueError si no hay viaje, el país no existe o aún va en camino."""
+    """Pasa el viaje a otro país, solo cuando no hay ruta en curso (al llegar o al abandonar): los km y los sellos de lo anterior se quedan
+    como están y, tras llegar, lo que sobró pasa a la ruta que se elija en el país nuevo. ValueError si no hay viaje, el país no existe o aún
+    va en camino."""
     viaje = viaje_de(db, usuario)
     if viaje is None or pais not in datos_viaje.PAISES:
         raise ValueError("país desconocido")
@@ -160,7 +200,7 @@ def revisar(db: Session, usuario: Usuario, hoy: date) -> dict | None:
     llegada, km = None, 0.0
     if ruta is not None:
         previos = v.previos([x.km_fijo for x in tramos if x.cerrado and x.ruta == ruta["id"]], ruta["km"])
-        acts = viaje_km.de_persona(db, usuario.id, t.desde)
+        acts = _acts(db, usuario.id, t)
         ll = v.llegada(acts, ruta["km"] - previos, t.desde, t.descuento_km)
         if ll is None:
             km = previos + v.km_tramo(acts, t.desde, t.descuento_km, t.km_fijo)
@@ -176,12 +216,12 @@ def revisar(db: Session, usuario: Usuario, hoy: date) -> dict | None:
 
 
 def sobrante(db: Session, usuario: Usuario) -> float:
-    """Lo que sobra tras llegar (pasará a la ruta que elija). 0 si el viaje sigue en camino."""
+    """Lo que sobra tras llegar (pasará a la ruta que elija). 0 si el viaje sigue en camino o se abandonó la ruta."""
     viaje = viaje_de(db, usuario)
     t = _ultimo(db, viaje) if viaje is not None else None
-    if t is None or not t.cerrado or viaje.ruta is not None:
+    if t is None or not t.cerrado or viaje.ruta is not None or viaje.abandonado:
         return 0.0
-    acts = viaje_km.de_persona(db, usuario.id, t.desde)
+    acts = _acts(db, usuario.id, t)
     return round(v.km_tramo(acts, t.desde, (t.descuento_km or 0.0) + (t.km_fijo or 0.0)), 1)
 
 
@@ -200,6 +240,7 @@ def para_hoy(db: Session, usuario: Usuario, hoy: date, saltados: set, con_activi
     """Lo que Hoy sabe de Tu viaje (`ui.viaje`), barato: 1 consulta sin viaje; con viaje, 4 (viaje, tramos y los km de Garmin y a mano)
     mientras no haya un lugar nuevo que anotar.
     Lista blanca exacta y sin fechas: invitar {estado, ocultar} | en_camino {estado, ruta, km, total, pct} | llego {estado, ruta}.
+    Tras abandonar la ruta (viaje sin ruta) no hay nada que mostrar: None.
     `invitar` solo con actividades y si no dijo «Ahora no» (`saltados` = sus `avisos_ocultos` ya leídos). Si algo truena, None y se
     registra: Hoy nunca se cae por el viaje. Solo llega a la llegada con `revisar` (idempotente)."""
     try:
@@ -210,6 +251,9 @@ def para_hoy(db: Session, usuario: Usuario, hoy: date, saltados: set, con_activi
         if not tramos:
             return None
         ult = tramos[-1]
+        if viaje.ruta is None and viaje.abandonado:
+            viaje_lugares.revisar(db, tramos, "p", None, 0.0, commit=True)
+            return None
         ruta = datos_viaje.ruta_de(viaje.pais, ult.ruta, idioma=idioma)
         if ruta is None:
             return None
@@ -217,7 +261,7 @@ def para_hoy(db: Session, usuario: Usuario, hoy: date, saltados: set, con_activi
             viaje_lugares.revisar(db, tramos, "p", None, 0.0, commit=True)   # un viaje ya terminado: se anota una vez
             return {"estado": "llego", "ruta": ruta["nombre"]}
         previos = v.previos([t.km_fijo for t in tramos if t.cerrado and t.ruta == ruta["id"]], ruta["km"])
-        km = previos + v.km_tramo(viaje_km.de_persona(db, usuario.id, ult.desde), ult.desde, ult.descuento_km, ult.km_fijo)
+        km = previos + _km_del_tramo(db, usuario, ult)
         if km >= ruta["km"] - 0.01 and revisar(db, usuario, hoy) is not None:
             return {"estado": "llego", "ruta": ruta["nombre"]}
         viaje_lugares.revisar(db, tramos, "p", ruta, km, commit=True)

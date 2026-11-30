@@ -1,4 +1,5 @@
-"""Tu viaje de grupo (V5a): `GET /api/grupos/<id>/viaje` (miembros) y `POST /api/grupos/<id>/viaje/elegir` (solo el rol admin del grupo).
+"""Tu viaje de grupo (V5a): `GET /api/grupos/<id>/viaje` (miembros) y `POST /api/grupos/<id>/viaje/elegir` y `.../abandonar` (solo el rol
+admin del grupo).
 Suman los km de todos los miembros no pausados desde que empieza el viaje o desde que entran; cada quien es un tramo (`ViajeTramo`).
 Nunca sale una fecha ni una actividad: solo km por persona y quiénes corren en el mapa (`peloton`). El único id de usuario que sale es el
 de la dirección de la foto (`/perfil/foto/<id>`, que los compañeros ya ven) de quienes siguen en el grupo sin pausar. La llegada se detecta al abrir (`revisar`) y es idempotente
@@ -71,7 +72,11 @@ class _Datos:
 
     def km_vivo(self, t: ViajeTramo) -> float:
         """Km de un tramo: el fijo, o lo hecho desde su fecha menos su descuento."""
-        return v.km_tramo(self.acts.get(t.usuario_id, []), t.desde, t.descuento_km, t.km_fijo)
+        return v.km_tramo(self.suyas(t), t.desde, t.descuento_km, t.km_fijo)
+
+    def suyas(self, t: ViajeTramo) -> list:
+        """Las actividades que pueden contar en un tramo (sin lo que ya estaba hecho el día en que se abrió)."""
+        return v.sin_previo(self.acts.get(t.usuario_id, []), t.desde, t.previo_km)
 
 
 def _de_la_ruta(tramos: list[ViajeTramo], ruta: str) -> list[ViajeTramo]:
@@ -88,7 +93,7 @@ def _cruce(viaje: Viaje, d: _Datos) -> dict | None:
     eventos = []
     for t in propios:
         if not t.cerrado:
-            eventos += [(f, t.usuario_id or 0, t.id, km) for f, km in v.eventos_netos(d.acts.get(t.usuario_id, []), t.desde, t.descuento_km)]
+            eventos += [(f, t.usuario_id or 0, t.id, km) for f, km in v.eventos_netos(d.suyas(t), t.desde, t.descuento_km)]
     cr = v.llegada_grupo(fijos, eventos, ruta["km"])
     return {**cr, "ruta": ruta} if cr is not None else None
 
@@ -156,7 +161,7 @@ def revisar(db: Session, grupo_id: int, hoy: date | None = None, commit: bool = 
 # --- ganchos (grupos.py y cuenta.py): no hacen nada si el grupo no tiene viaje ---------------------------------------------------
 
 def _km_de_hoy(db: Session, uids, hoy: date) -> dict[int, float]:
-    return {u: sum(km for f, km in acts if f >= hoy) for u, acts in viaje_km.de_personas(db, uids, hoy).items()}
+    return {u: sum(km for f, km in acts if f == hoy) for u, acts in viaje_km.de_personas(db, uids, hoy).items()}
 
 
 def entra(db: Session, grupo_id: int, usuario_id: int, hoy: date) -> None:
@@ -167,8 +172,8 @@ def entra(db: Session, grupo_id: int, usuario_id: int, hoy: date) -> None:
     if db.scalar(select(ViajeTramo.id).where(ViajeTramo.viaje_id == viaje.id, ViajeTramo.usuario_id == usuario_id,
                                              ViajeTramo.cerrado.is_(False))) is not None:
         return
-    db.add(ViajeTramo(viaje_id=viaje.id, ruta=viaje.ruta, usuario_id=usuario_id, desde=hoy,
-                      descuento_km=_km_de_hoy(db, [usuario_id], hoy)[usuario_id]))
+    db.add(ViajeTramo(viaje_id=viaje.id, ruta=viaje.ruta, usuario_id=usuario_id, desde=hoy, descuento_km=0.0,
+                      previo_km=_km_de_hoy(db, [usuario_id], hoy)[usuario_id]))
     db.flush()
 
 
@@ -181,7 +186,8 @@ def cierra(db: Session, grupo_id: int, usuario_id: int) -> None:
     abiertos = list(db.scalars(select(ViajeTramo).where(ViajeTramo.viaje_id == viaje.id, ViajeTramo.usuario_id == usuario_id,
                                                         ViajeTramo.cerrado.is_(False))))
     for t in abiertos:
-        t.km_fijo = round(v.km_tramo(viaje_km.de_persona(db, usuario_id, t.desde), t.desde, t.descuento_km), 3)
+        acts = v.sin_previo(viaje_km.de_persona(db, usuario_id, t.desde), t.desde, t.previo_km)
+        t.km_fijo = round(v.km_tramo(acts, t.desde, t.descuento_km), 3)
         t.cerrado = True
     db.flush()
 
@@ -196,7 +202,7 @@ def borrar(db: Session, grupo_id: int) -> None:
     db.execute(delete(Viaje).where(Viaje.id == viaje.id))
 
 
-# --- iniciar y cambiar de ruta --------------------------------------------------------------------------------------------------
+# --- iniciar, cambiar y abandonar --------------------------------------------------------------------------------------------------
 
 def _marca(viaje: Viaje, ruta_id: str, hoy: date) -> ViajeTramo:
     """Si al elegir la ruta nadie está compartiendo, no se abre ningún tramo: este, vacío y sin persona, deja dicho que el grupo la empezó
@@ -206,9 +212,10 @@ def _marca(viaje: Viaje, ruta_id: str, hoy: date) -> ViajeTramo:
 
 
 def elegir(db: Session, grupo_id: int, pais: str, ruta_id: str, hoy: date) -> None:
-    """Inicia el viaje, cambia de ruta o empieza la siguiente tras llegar (nunca empieza sola). ValueError si el país o la ruta no existen.
-    Al cambiar se fijan los km de cada tramo y se abre otro con el mismo `desde` y descuento = lo ya gastado; así, al volver a una ruta
-    se sigue donde se iba. Sin tramos abiertos (inicio o tras llegar): `desde` = hoy y, tras llegar, descuento = lo ya hecho hoy."""
+    """Inicia el viaje, cambia de ruta o empieza la siguiente tras llegar o abandonar (nunca empieza sola). ValueError si el país o la ruta no
+    existen. Al cambiar se fijan los km de cada tramo y se abre otro con el mismo `desde` y descuento = lo ya gastado; así, al volver a una
+    ruta se sigue donde se iba. Sin tramos abiertos (inicio, tras llegar o tras abandonar): `desde` = hoy y, si el viaje ya existía, sin lo ya
+    hecho hoy (`previo_km`)."""
     ruta = ruta_de(pais, ruta_id)
     if ruta is None:
         raise ValueError("ruta desconocida")
@@ -241,13 +248,35 @@ def elegir(db: Session, grupo_id: int, pais: str, ruta_id: str, hoy: date) -> No
     hechos = _km_de_hoy(db, [u for u in activos if u not in seguir], hoy)
     for u in activos:
         ant = seguir.get(u)
-        desde, descuento = (ant.desde, (ant.descuento_km or 0.0) + (ant.km_fijo or 0.0)) if ant else (hoy, hechos.get(u, 0.0))
-        db.add(ViajeTramo(viaje_id=viaje.id, ruta=ruta_id, usuario_id=u, desde=desde, descuento_km=descuento))
+        desde, descuento, previo = (ant.desde, (ant.descuento_km or 0.0) + (ant.km_fijo or 0.0), ant.previo_km) if ant \
+            else (hoy, 0.0, hechos.get(u, 0.0))
+        db.add(ViajeTramo(viaje_id=viaje.id, ruta=ruta_id, usuario_id=u, desde=desde, descuento_km=descuento, previo_km=previo))
     if not activos:
         db.add(_marca(viaje, ruta_id, hoy))
     viaje.ruta = ruta_id
+    viaje.abandonado = False
     db.flush()
     revisar(db, grupo_id, hoy, commit=False)
+
+
+def abandonar(db: Session, grupo_id: int, ruta_id: str, hoy: date) -> None:
+    """Deja la ruta en curso y el viaje del grupo queda sin ruta: se fijan los km de cada tramo, sin sellos ni llegada. Antes se revisa la
+    llegada (si ya habían llegado, cuenta como llegada). Idempotente: solo actúa si `ruta_id` sigue siendo la ruta en curso."""
+    viaje = viaje_de(db, grupo_id, bloquear=True)
+    if viaje is None:
+        return
+    revisar(db, grupo_id, hoy, commit=False)
+    if viaje.ruta is None or viaje.ruta != ruta_id:
+        return
+    d = _Datos(db, viaje, grupo_id)
+    for t in d.tramos:
+        if not t.cerrado:
+            t.km_fijo = round(d.km_vivo(t), 3)
+            t.cerrado = True
+    viaje.ruta = None
+    viaje.abandonado = True
+    db.flush()
+    _lugares(db, viaje, d)
 
 
 # --- lo que se ve ---------------------------------------------------------------------------------------------------------------
@@ -307,6 +336,8 @@ def resumen(db: Session, grupo_id: int, admin: bool, idioma: str = "es") -> dict
     if viaje.ruta:
         r = ruta_de(viaje.pais, viaje.ruta, idioma)
         return {"estado": "en_camino", "ruta": r["nombre"] if r else None}
+    if viaje.abandonado:
+        return {"estado": "sin_ruta", "ruta": None}
     ultima = db.scalar(select(ViajeTramo.ruta).where(ViajeTramo.viaje_id == viaje.id).order_by(ViajeTramo.id.desc()).limit(1))
     r = ruta_de(viaje.pais, ultima, idioma)
     return {"estado": "llego", "ruta": r["nombre"] if r else None}
@@ -314,7 +345,8 @@ def resumen(db: Session, grupo_id: int, admin: bool, idioma: str = "es") -> dict
 
 def armar(db: Session, request: Request, usuario, grupo: Grupo, admin: bool, pais_id: str | None = None) -> dict:
     """El estado del viaje del grupo, para quien lo mira (revisa la llegada primero). Es lo único que sale por la API. `pais_id` (`?pais=`, lista
-    blanca) solo cambia lo que se ve antes de empezar o tras llegar (`previa`); con el viaje en camino manda el país del viaje."""
+    blanca) solo cambia lo que se ve antes de empezar, sin ruta (`sin_ruta`, tras abandonar) o tras llegar (`previa`); con el viaje en camino
+    manda el país del viaje."""
     hoy = hoy_de(request, db, usuario)
     idioma = request.state.idioma
     viaje = viaje_de(db, grupo.id)
@@ -326,9 +358,11 @@ def armar(db: Session, request: Request, usuario, grupo: Grupo, admin: bool, pai
     d.fotos = perfil.urls_foto(db, [u.id for m, u in d.miembros if not m.pausado])
     viaje_real = viaje
     pedido = pais_id if pais_id in datos_viaje.PAISES else None
-    previa = viaje_real is not None and viaje_real.ruta is None and pedido is not None and pedido != viaje_real.pais
+    suelto = viaje_real is not None and viaje_real.ruta is None and bool(viaje_real.abandonado)
+    previa = viaje_real is not None and viaje_real.ruta is None and not suelto and pedido is not None and pedido != viaje_real.pais
     viaje = None if previa else viaje_real
-    pais_id = pedido if previa or viaje is None and pedido else viaje.pais if viaje is not None else datos_viaje.PAISES[0]
+    pais_id = pedido if pedido and (viaje is None or suelto) \
+        else viaje_real.pais if viaje_real is not None else datos_viaje.PAISES[0]
     pais = datos_viaje.cargar(pais_id, idioma)
     rutas = _rutas_del_pais(pais_id, idioma)
     ritmo = sum(v.ritmo_semanal(d.acts.get(u.id, []), hoy) for m, u in d.miembros if not m.pausado)
@@ -338,8 +372,8 @@ def armar(db: Session, request: Request, usuario, grupo: Grupo, admin: bool, pai
     empezadas = {t.ruta for t in d.tramos} | ({viaje_real.ruta} if viaje_real is not None and viaje_real.ruta else set())
     pendientes = [r for r in rutas if r["id"] not in hechas] or rutas
     recomendada = v.recomendada(pendientes, ritmo, SEMANAS_META)
-    terminada = d.tramos[-1].ruta if viaje is not None and en_curso is None and d.tramos else None
-    estado = "sin_empezar" if viaje is None else "en_camino" if en_curso else "llego"
+    terminada = d.tramos[-1].ruta if viaje is not None and en_curso is None and not suelto and d.tramos else None
+    estado = "sin_empezar" if viaje is None else "en_camino" if en_curso else "sin_ruta" if suelto else "llego"
     ruta = ruta_de(pais_id, en_curso or terminada, idioma) if viaje is not None else None
     km = (min(avance.get(en_curso, 0.0), ruta["km"]) if en_curso and ruta else ruta["km"] if ruta else 0.0)
     av = v.avance(ruta, km) if ruta else None
@@ -429,4 +463,23 @@ def elegir_ruta(gid: int, request: Request, form=Depends(formulario), usuario=De
     except ValueError:
         db.rollback()
         return JSONResponse({"error": "ruta"}, status_code=400, headers=_SIN_CACHE)
+    return JSONResponse(armar(db, request, usuario, p[0], True), headers=_SIN_CACHE)
+
+
+@router.post("/api/grupos/{gid}/viaje/abandonar")
+def abandonar_ruta(gid: int, request: Request, form=Depends(formulario), usuario=Depends(actual), db=Depends(get_db)):
+    """Solo el admin del grupo: deja la ruta en curso (`ruta`) y el viaje queda sin ruta; repetirlo o mandar una que ya no es la actual no
+    cambia nada. 403 si no es admin, 404 si no es del grupo, 400 sin `ruta`."""
+    if usuario is None:
+        return JSONResponse({"error": "Entra primero."}, status_code=401, headers=_SIN_CACHE)
+    p = grupos.propio(None, usuario, db, gid)
+    if p is None:
+        return JSONResponse({"error": "No encontrado."}, status_code=404, headers=_SIN_CACHE)
+    if p[1].rol != "admin":
+        return JSONResponse({"error": "Solo quien administra el grupo."}, status_code=403, headers=_SIN_CACHE)
+    ruta = str(form.get("ruta") or "")
+    if not ruta:
+        return JSONResponse({"error": "ruta"}, status_code=400, headers=_SIN_CACHE)
+    abandonar(db, gid, ruta, hoy_de(request, db, usuario))
+    db.commit()
     return JSONResponse(armar(db, request, usuario, p[0], True), headers=_SIN_CACHE)

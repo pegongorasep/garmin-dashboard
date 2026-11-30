@@ -10,6 +10,15 @@ def km_tramo(actividades: list, desde: date, descuento_km: float = 0.0, km_fijo:
     return max(0.0, sum(km for f, km in actividades if f >= desde) - (descuento_km or 0.0))
 
 
+def sin_previo(actividades: list, desde: date, previo_km: float | None = None) -> list:
+    """Las actividades sin lo del día `desde` que ya estaba hecho al abrir el tramo (`previo_km`): se quita solo de ese día, así borrar
+    después una de esas corridas no se come lo que venga."""
+    if not previo_km:
+        return actividades
+    del_dia = eventos_netos([a for a in actividades if a[0] == desde], desde, previo_km)
+    return del_dia + [a for a in actividades if a[0] != desde]
+
+
 def previos(km_fijos: list, ruta_km: float) -> float:
     """Km ya hechos en una ruta por tramos cerrados (en orden): al llegar a `ruta_km` (±0.01) la ruta se completó y se vuelve a 0."""
     acumulado = 0.0

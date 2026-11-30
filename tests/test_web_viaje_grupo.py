@@ -585,3 +585,89 @@ def test_cada_ruta_del_grupo_trae_su_avance_y_su_reparto(m):
     assert {p["nombre"]: p["km"] for p in por["progreso"]["personas"]} == {"Ana P": 10.0, "Beto P": 5.0, "Carla P": 0.0}
     assert por["bacalar"]["km"] == 0 and por["bacalar"]["mini"] == "Si la escogen, la empiezan desde cero."
     assert m.ver("Beto").json()["rutas"][0]["vista"]["personas"][1]["yo"] is True
+
+
+# --- V8c: abandonar la ruta -----------------------------------------------------------------------------------------------------
+
+def abandonar(m, ruta, quien="Ana", csrf=None):
+    cl = m.cl[quien]
+    return cl.post(f"/api/grupos/{m.gid}/viaje/abandonar", data={"csrf": csrf or csrf_de(cl.get("/grupos/nuevo").text), "ruta": ruta})
+
+
+def test_abandonar_solo_el_admin_con_csrf_e_idempotente(m, web_ctx):
+    assert abandonar(m, "progreso").json()["estado"] == "sin_empezar"   # sin viaje no pasa nada
+    m.elegir("progreso")
+    assert abandonar(m, "progreso", "Beto").status_code == 403 and abandonar(m, "progreso", csrf="malo").status_code == 403
+    assert abandonar(m, "").status_code == 400
+    with web_ctx.sesiones() as db:
+        m.nuevo(db, "Fuera", unir=False)
+        db.commit()
+    assert abandonar(m, "progreso", "Fuera").status_code == 404
+    assert abandonar(m, "izamal").json()["estado"] == "en_camino"   # no es la ruta actual
+    m.corre("Beto", 21, 12.0)
+    r = abandonar(m, "progreso")
+    d = r.json()
+    assert r.status_code == 200 and set(d) == CLAVES and d["estado"] == "sin_ruta" and d["ruta"] is None and d["previa"] is False
+    por = {x["id"]: x for x in d["rutas"]}
+    assert por["progreso"]["avance_km"] == 12.0 and not por["progreso"]["hecha"] and not por["progreso"]["en_curso"]
+    assert por["progreso"]["vista"]["mini"] == "Si la escogen, siguen desde el km 12."
+    assert {p["nombre"]: p["km"] for p in por["progreso"]["vista"]["personas"]}["Beto P"] == 12.0   # el reparto guardado se ve
+    assert d["textos"]["llego_t"] == "" and m.sellos() == []
+    assert abandonar(m, "progreso").json() == d == m.ver().json()
+    miembro = m.ver("Beto").json()
+    assert miembro["estado"] == "sin_ruta" and miembro["puede_elegir"] is False
+    for q in ("Ana", "Beto"):
+        assert m.cl[q].get(f"/api/grupos/{m.gid}").json()["viaje"] == {"estado": "sin_ruta", "ruta": None}
+    p = m.ver().json() and m.cl["Ana"].get(f"/api/grupos/{m.gid}/viaje?pais=holanda").json()
+    assert p["estado"] == "sin_ruta" and p["pais"]["id"] == "holanda" and p["previa"] is False
+
+
+def test_abandonar_el_grupo_cuando_ya_habia_llegado_cuenta_la_llegada(m):
+    m.elegir("progreso")
+    llegar(m)
+    d = abandonar(m, "progreso").json()
+    assert d["estado"] == "llego" and m.sellos()
+
+
+def test_grupo_sin_ruta_nada_suma_aunque_entren_salgan_o_pausen(m):
+    m.elegir("progreso")
+    m.corre("Ana", 21, 10.0)
+    m.dia(21)
+    abandonar(m, "progreso")
+    m.dia(22)
+    m.corre("Ana", 22, 30.0)                       # sin ruta: no cuenta
+    m.post("Beto", f"/grupos/{m.gid}/pausar", pausado="1")
+    m.post("Beto", f"/grupos/{m.gid}/pausar", pausado="0")
+    with m.ctx.sesiones() as db:
+        m.nuevo(db, "Eli", unir=False)
+        db.commit()
+    assert post_grupos(m.cl["Eli"], f"/grupos/unirse/{liga(m.cl['Ana'], m.gid)}").status_code == 303
+    m.post("Ana", f"/grupos/{m.gid}/quitar/{m.ids['Carla']}")
+    m.dia(23)
+    m.corre("Beto", 23, 9.0)                       # el día en que escogen, antes de escoger
+    m.corre("Eli", 23, 5.0)
+    r = m.elegir("izamal").json()
+    assert r["estado"] == "en_camino" and r["km"] == 0 and {p["nombre"] for p in r["personas"]} == {"Ana P", "Beto P", "Eli P"}
+    m.corre("Beto", 23, 2.0)                       # el mismo día, ya con ruta
+    assert m.ver().json()["km"] == 2.0
+    abandonar(m, "izamal")
+    r = m.elegir("progreso").json()                # el mismo día: nada doble y sigue donde iba
+    assert r["km"] == 10.0
+    assert {x["id"]: x for x in r["rutas"]}["izamal"]["avance_km"] == 2.0
+    m.corre("Eli", 24, 4.0)
+    assert m.ver().json()["km"] == 14.0
+    with m.ctx.sesiones() as db:
+        assert db.scalar(sa.select(Viaje.abandonado)) is False
+
+
+def test_grupo_borrar_una_corrida_de_antes_de_escoger_no_se_come_lo_nuevo(m):
+    m.elegir("progreso")
+    abandonar(m, "progreso")
+    m.corre("Ana", 21, 8.0, clave="vieja")
+    m.dia(21)
+    m.elegir("izamal")
+    with m.ctx.sesiones() as db:
+        db.execute(sa.delete(DatoGarmin).where(DatoGarmin.clave == "vieja"))
+        db.commit()
+    m.corre("Ana", 22, 5.0, clave="nueva")
+    assert m.ver().json()["km"] == 5.0

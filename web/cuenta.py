@@ -69,8 +69,10 @@ def _viaje_json(db: Session, u: Usuario) -> dict:
     """Tu viaje (km por tramo, sellos y fechas de paso por cada lugar; nunca actividades) para la descarga de datos."""
     viaje = db.scalar(select(Viaje).where(Viaje.usuario_id == u.id))
     tramos = db.scalars(select(ViajeTramo).where(ViajeTramo.usuario_id == u.id).order_by(ViajeTramo.id))
-    return {"viaje": None if viaje is None else {"pais": viaje.pais, "ruta": viaje.ruta, "desde": viaje.desde.isoformat()},
-            "tramos": [{"ruta": t.ruta, "desde": t.desde.isoformat(), "descuento_km": t.descuento_km, "km_fijo": t.km_fijo,
+    return {"viaje": None if viaje is None else {"pais": viaje.pais, "ruta": viaje.ruta, "desde": viaje.desde.isoformat(),
+                                               "ruta_abandonada": bool(viaje.abandonado)},
+            "tramos": [{"ruta": t.ruta, "desde": t.desde.isoformat(), "descuento_km": t.descuento_km, "previo_km": t.previo_km,
+                        "km_fijo": t.km_fijo,
                         "cerrado": t.cerrado} for t in tramos],
             "sellos": [{"pais": x.pais, "ruta": x.ruta, "origen": x.clave, "grupo": x.grupo_nombre, "fecha": x.fecha.isoformat()}
                        for x in db.scalars(select(Sello).where(Sello.usuario_id == u.id).order_by(Sello.fecha, Sello.id))],

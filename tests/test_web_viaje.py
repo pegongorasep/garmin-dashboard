@@ -5,8 +5,9 @@ import sqlalchemy as sa
 from alembic import command
 from alembic.config import Config
 
+import viaje as datos_viaje
 from web import cuenta, viaje_estado, viaje_km
-from web.modelos import ActividadManual, DatoGarmin, FotoPerfil, Sello, Usuario, Viaje, ViajeTramo
+from web.modelos import ActividadManual, DatoGarmin, FotoPerfil, PasoLugar, Sello, Usuario, Viaje, ViajeTramo
 from ayudas import crear_usuario
 
 D = date
@@ -518,3 +519,143 @@ def test_cada_ruta_trae_lo_que_se_ve_al_mirarla(web_ctx):
     p = cl.get("/api/viaje?pais=yucatan").json()   # al mirar el otro país se ve el avance guardado y lo ya hecho
     por = {x["id"]: x for x in p["rutas"]}
     assert p["previa"] and por["chichen"]["avance_km"] == 20 and por["chichen"]["vista"]["km"] == 20 and por["progreso"]["hecha"]
+
+
+# --- V8c: abandonar la ruta -----------------------------------------------------------------------------------------------------
+
+def abandonar(cl, ruta, csrf=None):
+    return cl.post("/api/viaje/abandonar", data={"csrf": csrf or token(cl), "ruta": ruta})
+
+
+def _viaje(ctx):
+    with ctx.sesiones() as db:
+        x = db.scalar(sa.select(Viaje))
+        return x.ruta, x.abandonado
+
+
+def test_abandonar_exige_sesion_csrf_y_ruta_y_solo_toca_lo_propio(web_ctx):
+    assert web_ctx.cliente().post("/api/viaje/abandonar", data={"ruta": "chichen"}).status_code in (401, 403)
+    uid, cl = listo(web_ctx)
+    assert abandonar(cl, "chichen").json()["estado"] == "sin_empezar"   # sin viaje no pasa nada
+    elegir(cl, "chichen")
+    assert cl.post("/api/viaje/abandonar", data={"ruta": "chichen"}).status_code == 403
+    assert abandonar(cl, "chichen", csrf="malo").status_code == 403 and abandonar(cl, "").status_code == 400
+    _, otra = listo(web_ctx, "otra@x.com")
+    assert abandonar(otra, "chichen").json()["estado"] == "sin_empezar"
+    assert _viaje(web_ctx)[0] == "chichen"
+
+
+def test_abandonar_deja_el_viaje_sin_ruta_sin_sello_y_guarda_el_avance(web_ctx):
+    uid, cl = listo(web_ctx)
+    elegir(cl, "chichen")
+    corrida(web_ctx, uid, "a", "2026-11-25", 50)
+    assert abandonar(cl, "izamal").json()["estado"] == "en_camino"   # una ruta que no es la actual: nada
+    r = abandonar(cl, "chichen")
+    d = r.json()
+    assert r.status_code == 200 and set(d) == CLAVES_API and d["estado"] == "sin_ruta" and d["ruta"] is None and d["previa"] is False
+    assert d["km"] == 0 and d["sobrante"] == 0 and d["textos"]["llego_t"] == "" and d["textos"]["ritmo"] == ""
+    por = {x["id"]: x for x in d["rutas"]}
+    assert por["chichen"]["avance_km"] == 50 and por["chichen"]["vista"]["km"] == 50 and not any(x["en_curso"] or x["hecha"] for x in d["rutas"])
+    assert por["chichen"]["vista"]["mini"] == "Si la escoges, sigues desde el km 50."
+    assert por["progreso"]["vista"]["mini"] == "Si la escoges, la empiezas desde cero."
+    assert por["chichen"]["escenas"].keys() == {"salida"} and d["pasaporte"]["total"] == 0
+    assert _viaje(web_ctx) == (None, True)
+    assert abandonar(cl, "chichen").json() == d and cl.get("/api/viaje").json() == d   # idempotente y sin llegada al abrir
+    with web_ctx.sesiones() as db:
+        assert db.scalar(sa.select(sa.func.count()).select_from(Sello)) == 0
+        assert db.scalar(sa.select(sa.func.count()).select_from(ViajeTramo)) == 1
+        assert db.scalar(sa.select(sa.func.count()).select_from(PasoLugar)) > 0   # pasó por Hoctún (km 48)
+        u = db.get(Usuario, uid)
+        assert viaje_estado.para_hoy(db, u, D(2026, 11, 26), set(), True) is None and viaje_estado.sobrante(db, u) == 0
+    p = cl.get("/api/viaje?pais=holanda").json()
+    assert p["estado"] == "sin_ruta" and p["pais"]["id"] == "holanda" and p["previa"] is False and p["sobrante"] == 0
+
+
+def test_abandonar_cuando_ya_habia_llegado_cuenta_como_llegada(web_ctx):
+    uid, cl = listo(web_ctx)
+    elegir(cl, "progreso")
+    corrida(web_ctx, uid, "a", "2026-11-25", 40)   # llegó, pero nadie ha abierto
+    d = abandonar(cl, "progreso").json()
+    assert d["estado"] == "llego" and d["sobrante"] == 5 and d["pasaporte"]["total"] == 1
+    assert _viaje(web_ctx) == (None, False)
+
+
+def test_lo_corrido_sin_ruta_no_cuenta_y_volver_sigue_donde_iba(web_ctx):
+    uid = con_usuario(web_ctx)
+    with web_ctx.sesiones() as db:
+        u = db.get(Usuario, uid)
+        viaje_estado.empezar(db, u, "yucatan", "chichen", HOY)
+        garmin(db, uid, "a", "2026-12-02", 20)
+        viaje_estado.abandonar(db, u, "chichen", D(2026, 12, 2))
+        garmin(db, uid, "sin1", "2026-12-03", 100)
+        garmin(db, uid, "sin2", "2026-12-05", 7)                 # el mismo día en que escoge, antes de escoger
+        viaje_estado.elegir(db, u, "izamal", D(2026, 12, 5))
+        viaje = viaje_estado.viaje_de(db, u)
+        assert viaje.abandonado is False and viaje_estado.km_actual(db, u, viaje) == 0
+        garmin(db, uid, "b", "2026-12-05", 3)                    # el mismo día, ya con ruta
+        assert viaje_estado.km_actual(db, u, viaje) == 3
+        viaje_estado.abandonar(db, u, "izamal", D(2026, 12, 5))
+        viaje_estado.elegir(db, u, "chichen", D(2026, 12, 5))    # abandonar y escoger el mismo día: nada doble
+        assert viaje_estado.km_actual(db, u, viaje_estado.viaje_de(db, u)) == 20
+        mias = {r["id"]: r for r in datos_viaje.cargar("yucatan")["rutas"]}
+        assert viaje_estado.km_por_ruta(db, u, viaje_estado.viaje_de(db, u), [mias["izamal"]]) == {"izamal": 3}
+        garmin(db, uid, "c", "2026-12-06", 4)
+        assert viaje_estado.km_actual(db, u, viaje_estado.viaje_de(db, u)) == 24
+
+
+def test_borrar_una_corrida_de_antes_de_escoger_no_se_come_lo_nuevo(web_ctx):
+    uid = con_usuario(web_ctx)
+    with web_ctx.sesiones() as db:
+        u = db.get(Usuario, uid)
+        viaje_estado.empezar(db, u, "yucatan", "chichen", HOY)
+        viaje_estado.abandonar(db, u, "chichen", HOY)
+        mano(db, uid, D(2026, 12, 4), 8)
+        viaje_estado.elegir(db, u, "progreso", D(2026, 12, 4))
+        db.execute(sa.delete(ActividadManual))
+        db.commit()
+        mano(db, uid, D(2026, 12, 5), 5)
+        assert viaje_estado.km_actual(db, u, viaje_estado.viaje_de(db, u)) == 5
+        garmin(db, uid, "x", "2026-12-06", 32)                   # 37 en total: llega y sobran 2, que pasan a la siguiente
+        assert viaje_estado.revisar(db, u, D(2026, 12, 6))["sobrante"] == 2
+        viaje_estado.elegir(db, u, "izamal", D(2026, 12, 7))
+        assert viaje_estado.km_actual(db, u, viaje_estado.viaje_de(db, u)) == 2
+
+
+def test_lo_que_sobra_tras_llegar_no_revive_lo_de_antes_de_escoger(web_ctx):
+    uid = con_usuario(web_ctx)
+    with web_ctx.sesiones() as db:
+        u = db.get(Usuario, uid)
+        viaje_estado.empezar(db, u, "yucatan", "chichen", HOY)
+        viaje_estado.abandonar(db, u, "chichen", HOY)
+        garmin(db, uid, "antes", "2026-12-04", 9)
+        viaje_estado.elegir(db, u, "progreso", D(2026, 12, 4))   # 35 km, sin contar esos 9
+        garmin(db, uid, "x", "2026-12-04", 41)
+        assert viaje_estado.revisar(db, u, D(2026, 12, 4))["sobrante"] == 6
+        viaje_estado.elegir(db, u, "izamal", D(2026, 12, 5))
+        assert viaje_estado.km_actual(db, u, viaje_estado.viaje_de(db, u)) == 6
+
+
+def test_dejar_la_ruta_a_metros_de_la_meta_no_pierde_el_avance(web_ctx):
+    uid = con_usuario(web_ctx)
+    with web_ctx.sesiones() as db:
+        u = db.get(Usuario, uid)
+        viaje_estado.empezar(db, u, "yucatan", "progreso", HOY)
+        garmin(db, uid, "a", "2026-12-02", 34.995)
+        viaje_estado.abandonar(db, u, "progreso", D(2026, 12, 2))
+        viaje_estado.elegir(db, u, "progreso", D(2026, 12, 3))
+        assert 34.9 < viaje_estado.km_actual(db, u, viaje_estado.viaje_de(db, u)) < 35
+
+
+def test_migracion_0031_sube_y_baja(tmp_path):
+    from web import aprende
+    eng = sa.create_engine(f"sqlite:///{tmp_path / 'm.db'}")
+    cfg = Config(str(aprende.ROOT / "web" / "alembic.ini"))
+    cfg.set_main_option("script_location", str(aprende.ROOT / "web" / "alembic"))
+    with eng.begin() as con:
+        cfg.attributes["connection"] = con
+        cols = lambda t: {c["name"] for c in sa.inspect(con).get_columns(t)}   # noqa: E731
+        command.upgrade(cfg, "0031")
+        assert "abandonado" in cols("viajes") and "previo_km" in cols("viaje_tramos")
+        command.downgrade(cfg, "0030")
+        assert "abandonado" not in cols("viajes") and "previo_km" not in cols("viaje_tramos")
+        command.upgrade(cfg, "0031")

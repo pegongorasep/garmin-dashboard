@@ -40,12 +40,11 @@
 .v-mini { color: var(--muted); font-size: 12.5px; min-height: 2.9em; }
 .v-aviso { margin: 0; min-height: 1.5em; color: var(--bad); font-size: 13px; }
 
-/* La fila de rutas, pegada bajo el mapa: se desliza de lado y todos los botones miden lo mismo. Mostrada = aro; en curso = fondo e insignia llena. */
+/* La fila de rutas, pegada bajo el mapa: se desliza de lado y todos los botones miden lo mismo. Mostrada = aro. */
 .v-fila-rutas { display: flex; gap: var(--space-8); min-width: 0; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin; padding: var(--space-12) var(--space-16) var(--space-4); }
 .v-ruta { flex: 0 0 8.75rem; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(2.5em, auto) auto auto; justify-items: center; align-content: start; gap: var(--space-4);
   min-width: 0; min-height: 44px; padding: var(--space-8); text-align: center; cursor: pointer; color: var(--ink); background: var(--surface); border: 0; border-radius: var(--radius-inner);
   box-shadow: inset 0 0 0 1px var(--grid); font: 600 13px/1.25 var(--font-sans); }
-.v-ruta[aria-current="true"] { background: var(--accent-bg); }
 .v-ruta[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--accent); }
 .v-rn { display: block; max-width: 100%; align-self: center; overflow-wrap: anywhere; }
 .v-ruta small { font-weight: 400; font-size: 12px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
@@ -57,7 +56,6 @@
 .v-ins { display: inline-block; font: 700 10.5px var(--font-sans); font-style: normal; color: var(--accent); background: var(--accent-bg); border-radius: var(--radius-pill); padding: 5px 9px; white-space: nowrap; }
 .v-ins.suave { color: var(--ink-2); background: var(--page); }
 .v-ins.ok { color: var(--ok); background: var(--ok-bg); }
-.v-ruta[aria-current="true"] .v-ins { color: var(--on-accent); background: var(--accent); }
 
 /* Con una ruta en curso: el ⋯ en la esquina de abajo. Su menú flota hacia arriba, encima de la tarjeta. */
 .v-pie { position: relative; justify-self: end; margin: 0 calc(-1 * var(--space-8)) calc(-1 * var(--space-8)) 0; }

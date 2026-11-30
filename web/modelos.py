@@ -376,7 +376,8 @@ class Lectura(Base):
 
 
 class Viaje(Base):
-    """Tu viaje: el recorrido de una persona o de un grupo (uno de los dos). `ruta` = la actual (None al llegar); `desde` = el día que empezó."""
+    """Tu viaje: el recorrido de una persona o de un grupo (uno de los dos). `ruta` = la actual (None al llegar o al abandonarla: entonces
+    `abandonado` es True hasta que se escoja otra; None = no); `desde` = el día que empezó."""
     __tablename__ = "viajes"
     __table_args__ = (sa.CheckConstraint("(usuario_id IS NULL) <> (grupo_id IS NULL)", name="ck_viajes_uno"),)
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -386,11 +387,13 @@ class Viaje(Base):
     ruta: Mapped[str | None] = mapped_column(sa.String(30))
     desde: Mapped[date] = mapped_column(sa.Date)
     creado: Mapped[datetime] = mapped_column(default=ahora)
+    abandonado: Mapped[bool | None] = mapped_column()
 
 
 class ViajeTramo(Base):
     """Un tramo de un viaje. Sus km = `km_fijo` o, mientras sigue sumando (`km_fijo` nulo), las actividades con fecha >= `desde` menos
-    `descuento_km` (nunca menos de 0). `usuario_id` nulo = la cuenta se borró (o, de grupo, nadie compartía al elegir la ruta).
+    `descuento_km` (nunca menos de 0). `previo_km` = lo del día `desde` que ya estaba hecho al abrirlo: se quita solo de ese día, antes
+    del descuento. `usuario_id` nulo = la cuenta se borró (o, de grupo, nadie compartía al elegir la ruta).
     `lugares_km` es la marca de `viaje_lugares`: abierto, hasta qué km de la vuelta ya se anotaron los lugares; -1 = cerrado y ya anotado."""
     __tablename__ = "viaje_tramos"
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -404,6 +407,7 @@ class ViajeTramo(Base):
     terminado: Mapped[bool] = mapped_column(default=False)   # de grupo: la vuelta a esa ruta ya se completó (ya no suma al avance)
     lugares_km: Mapped[float | None] = mapped_column()
     creado: Mapped[datetime] = mapped_column(default=ahora)
+    previo_km: Mapped[float | None] = mapped_column()
 
 
 class Sello(Base):

@@ -1,4 +1,4 @@
-"""Tu viaje (V2): `GET /api/viaje` y `POST /api/viaje/elegir`. Solo la propia persona: no hay ruta `/a/<id>/...` (ni el coach ni el grupo
+"""Tu viaje (V2): `GET /api/viaje`, `POST /api/viaje/elegir` y `POST /api/viaje/abandonar`. Solo la propia persona: no hay ruta `/a/<id>/...` (ni el coach ni el grupo
 lo ven). La respuesta sale de una lista blanca de claves y nunca trae actividades, fechas de corridas ni ids (el único es el de la
 dirección de tu propia foto, `foto`, la cara del corredor); Python decide estado y textos."""
 import math
@@ -128,11 +128,11 @@ def vista_propia(av: dict, textos: dict, estado: str) -> dict:
 
 def vista_otra(request: Request, pais: dict, ruta: dict, km: float, hecha: bool, detalle: str, estado: str, ritmo: str,
                prefijo: str = "viaje.") -> dict:
-    """Lo que se pinta al mirar otra ruta: su avance guardado, cuánto mide y, en camino, desde dónde seguiría si se elige (`prefijo`
-    cambia a los textos del grupo). Sin ruta en curso, debajo va el mismo aviso del viaje (`ritmo`)."""
+    """Lo que se pinta al mirar otra ruta: su avance guardado, cuánto mide y, en camino o sin ruta tras abandonar, desde dónde seguiría si se
+    elige (`prefijo` cambia a los textos del grupo). Antes de empezar o tras llegar, debajo va el mismo aviso del viaje (`ritmo`)."""
     av = v.avance(ruta, km)
     mini = ritmo
-    if estado == "en_camino":
+    if estado in ("en_camino", "sin_ruta"):
         clave = "ruta_guardada" if av["km"] > 0 else "ruta_hecha" if hecha else "ruta_nueva"
         mini = _t(request, prefijo + clave, km=_num(av["km"]))
     cifras = {"km": _num(av["km"]), "total": _num(ruta["km"])}
@@ -142,16 +142,18 @@ def vista_otra(request: Request, pais: dict, ruta: dict, km: float, hecha: bool,
 
 def armar(db: Session, request: Request, usuario: Usuario, pais_id: str | None = None) -> dict:
     """El estado de «Tu viaje» de esta persona (revisa la llegada primero). Es lo único que sale por la API. `pais_id` (de `?pais=`, lista
-    blanca; uno raro se ignora) solo se mira para ver las rutas de un país antes de empezar o, tras llegar, antes de elegir la siguiente
-    (`previa`: se ve como «sin empezar» de ese país, con lo que sobró). Con el viaje en camino manda el país del viaje."""
+    blanca; uno raro se ignora) solo se mira para ver las rutas de un país antes de empezar, sin ruta tras abandonar (`sin_ruta`) o, tras
+    llegar, antes de elegir la siguiente (`previa`: se ve como «sin empezar» de ese país, con lo que sobró). Con el viaje en camino manda el
+    país del viaje."""
     hoy = ajustes_web.hoy_de(request.app.state.reloj, ajustes_web.crudo_de(db, usuario))
     idioma = request.state.idioma
     viaje_estado.revisar(db, usuario, hoy)
     viaje_real = viaje_estado.viaje_de(db, usuario)
     pedido = pais_id if pais_id in datos_viaje.PAISES else None
-    previa = viaje_real is not None and viaje_real.ruta is None and pedido is not None and pedido != viaje_real.pais
-    viaje = None if previa else viaje_real
-    pais_id = pedido if previa or viaje is None and pedido else viaje.pais if viaje is not None else datos_viaje.PAISES[0]
+    suelto = viaje_real is not None and viaje_real.ruta is None and bool(viaje_real.abandonado)   # abandonó: se mira como sin ruta
+    previa = viaje_real is not None and viaje_real.ruta is None and not suelto and pedido is not None and pedido != viaje_real.pais
+    viaje = None if previa or suelto else viaje_real
+    pais_id = pedido if pedido and viaje is None else viaje_real.pais if viaje_real is not None else datos_viaje.PAISES[0]
     pais = datos_viaje.cargar(pais_id, idioma)
     rutas = pais["rutas"]
     ritmo = v.ritmo_semanal(viaje_km.de_persona(db, usuario.id, hoy - timedelta(days=27)), hoy)
@@ -163,7 +165,7 @@ def armar(db: Session, request: Request, usuario: Usuario, pais_id: str | None =
 
     en_curso = viaje.ruta if viaje is not None else None
     terminada = viaje_estado.ultima_ruta(db, viaje) if viaje is not None and en_curso is None else None
-    estado = "sin_empezar" if viaje is None else "en_camino" if en_curso else "llego"
+    estado = "sin_ruta" if suelto else "sin_empezar" if viaje is None else "en_camino" if en_curso else "llego"
     ruta = datos_viaje.ruta_de(pais_id, en_curso or terminada, idioma=idioma) if viaje is not None else None
     km = (guardado.get(en_curso, 0.0) if en_curso else ruta["km"] if ruta else 0.0)
     sobrante = viaje_estado.sobrante(db, usuario) if estado == "llego" or previa else 0.0
@@ -245,6 +247,19 @@ def elegir(request: Request, form=Depends(formulario), usuario=Depends(actual), 
             viaje_estado.elegir(db, usuario, ruta, hoy)
     except ValueError:
         return JSONResponse({"error": "ruta"}, status_code=400, headers=_SIN_CACHE)
+    return JSONResponse(armar(db, request, usuario), headers=_SIN_CACHE)
+
+
+@router.post("/api/viaje/abandonar")
+def abandonar(request: Request, form=Depends(formulario), usuario=Depends(actual), db=Depends(get_db)):
+    """Deja la ruta en curso (`ruta`, la que se está viendo): el viaje queda sin ruta. Repetirlo, o mandar una que ya no es la actual, no
+    cambia nada. 400 sin `ruta`."""
+    if usuario is None:
+        return JSONResponse({"error": "Entra primero."}, status_code=401, headers=_SIN_CACHE)
+    ruta = str(form.get("ruta") or "")
+    if not ruta:
+        return JSONResponse({"error": "ruta"}, status_code=400, headers=_SIN_CACHE)
+    viaje_estado.abandonar(db, usuario, ruta, ajustes_web.hoy_de(request.app.state.reloj, ajustes_web.crudo_de(db, usuario)))
     return JSONResponse(armar(db, request, usuario), headers=_SIN_CACHE)
 
 

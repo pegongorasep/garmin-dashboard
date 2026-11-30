@@ -39,8 +39,9 @@ function grupoDialogo(titulo, cuerpo) {
 /** El renglón de «Viaje del grupo» (el servidor manda `g.viaje` {estado, ruta}; sin él, o sin viaje para quien no administra, no hay tarjeta). */
 function tarjetaViajeGrupo(g) {
   const v = g.viaje;
-  if (!v || !["en_camino", "llego", "sin_empezar"].includes(v.estado)) return null;
+  if (!v || !["en_camino", "llego", "sin_empezar", "sin_ruta"].includes(v.estado)) return null;
   const texto = v.estado === "sin_empezar" ? T("sitio.viaje.g_tarjeta_empezar")
+    : v.estado === "sin_ruta" ? T("sitio.viaje.g_tarjeta_sin_ruta")
     : !v.ruta ? T("sitio.viaje.g_tarjeta_sola")
     : T(v.estado === "llego" ? "sitio.viaje.g_tarjeta_llego" : "sitio.viaje.g_tarjeta_camino", { ruta: v.ruta });
   return h("a", { class: "card viaje-hoy ancha", href: `#juntos/${g.grupo.id}/viaje`, "aria-label": `${T("sitio.viaje.g_abrir")}: ${texto}` },
