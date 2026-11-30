@@ -86,11 +86,12 @@ def test_maximo_tres_corredores_la_propia_al_frente_aunque_no_tenga_km(web_ctx):
     assert [q["color"] for q in hoy(m, "Carla")[0]["corredores"]] == [c["Carla"], c["Beto"], c["Eli"]]
 
 
-def test_sin_km_de_nadie_mas_sale_solo_la_propia(m):
+def test_sin_km_salen_igual_en_orden_alfabetico(m):
     m.elegir("progreso")
-    m.corre("Beto", 21, 0.9)   # menos de 1 km: no sale
-    [t] = hoy(m)
-    assert [q["color"] for q in t["corredores"]] == [colores(m)["Ana"]]
+    m.corre("Beto", 21, 0.9)   # menos de 1 km cuenta como sin km
+    [t] = hoy(m, "Carla")
+    c = colores(m)
+    assert [q["color"] for q in t["corredores"]] == [c["Carla"], c["Ana"], c["Beto"]]
 
 
 def test_la_pausa_esconde_la_tarjeta_y_a_la_persona(m):

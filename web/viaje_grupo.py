@@ -406,14 +406,16 @@ def resumen(db: Session, grupo_id: int, admin: bool, idioma: str = "es") -> dict
 
 def _corredores_hoy(d: _Datos, tramos: list[ViajeTramo], yo: int) -> list[dict]:
     """Las cabecitas de la tarjeta de Hoy, máximo `EN_HOY`: la propia al frente (aunque lleve 0 km) y quienes más km llevan en esa vuelta
-    (1 km o más). Los demás salen en orden alfabético, no por km. Solo quien sigue en el grupo sin pausar. -> [{foto, color}]"""
+    (1 km o más); si no alcanzan, se llena con quienes no llevan km, en orden alfabético. Ya elegidos, salen en orden alfabético, no por
+    km. Solo quien sigue en el grupo sin pausar. -> [{foto, color}]"""
     activos, color = _colores(d)
     km: dict[int, float] = {}
     for t in tramos:
         if t.usuario_id in activos:
             km[t.usuario_id] = km.get(t.usuario_id, 0.0) + d.km_vivo(t)
     nombre = lambda u: (grupos.nombre_de(activos[u]).casefold(), u)   # noqa: E731
-    otros = sorted((u for u in activos if u != yo and km.get(u, 0.0) >= 1.0), key=lambda u: (-km[u], nombre(u)))
+    lleva = lambda u: km.get(u, 0.0) if km.get(u, 0.0) >= 1.0 else 0.0   # noqa: E731
+    otros = sorted((u for u in activos if u != yo), key=lambda u: (-lleva(u), nombre(u)))
     propia = [yo] if yo in activos else []
     elegidos = propia + sorted(otros[:EN_HOY - len(propia)], key=nombre)
     return [{"foto": d.fotos.get(u), "color": color[u]} for u in elegidos]
