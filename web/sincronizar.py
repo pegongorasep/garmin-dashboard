@@ -60,6 +60,36 @@ def dias_a_pedir(db: Session, u: Usuario, hoy: date | None = None) -> int:
     return max(7, min(365, (hoy - ult).days + 7))
 
 
+BLOQUE_DIAS = 31     # el historial llega de mes en mes, del más nuevo al más viejo
+HISTORIAL_DIAS = 365
+BLOQUES = math.ceil(HISTORIAL_DIAS / BLOQUE_DIAS)   # 12
+
+
+def bloque(u: Usuario, hoy: date) -> tuple[str, int]:
+    """(último día del siguiente bloque del historial, semanas de salud): solo el primero, que acaba hoy, trae la salud."""
+    if u.historial_hasta:
+        return u.historial_hasta, 0
+    return hoy.isoformat(), 16
+
+
+def siguiente_bloque(hasta: str | None, hoy: date) -> str | None:
+    """Último día del bloque que sigue a `hasta`, o None si con ese ya llegó el año (o la corrida bajó todo de golpe)."""
+    if not hasta:
+        return None
+    h = date.fromisoformat(hasta)
+    if h - timedelta(days=BLOQUE_DIAS - 1) <= hoy - timedelta(days=HISTORIAL_DIAS):
+        return None
+    return (h - timedelta(days=BLOQUE_DIAS)).isoformat()
+
+
+def meses(u: Usuario, hoy: date) -> dict | None:
+    """Avance del historial por bloques para Hoy: {hechos, total} (None si no se está bajando por bloques)."""
+    if not u.historial_pendiente or not u.repo_id:
+        return None
+    hechos = (hoy - date.fromisoformat(u.historial_hasta)).days // BLOQUE_DIAS if u.historial_hasta else 0
+    return {"hechos": max(0, min(BLOQUES - 1, hechos)), "total": BLOQUES}
+
+
 def rango(tipo: str, db: Session, u: Usuario) -> tuple[int, int]:
     """(días de actividades, semanas de salud) de cada tipo."""
     if tipo == "comprobacion":
@@ -103,6 +133,9 @@ def terminar(db: Session, sinc: Sincronizacion, ok: bool, error: str | None = No
             marcar_key_rechazada(u)
     if ok and sinc.tipo in ("comprobacion", "historial"):
         u = db.get(Usuario, sinc.usuario_id)
-        if u is not None:
-            u.historial_pendiente = sinc.tipo == "comprobacion"
+        if u is not None and sinc.tipo == "comprobacion":
+            u.historial_pendiente, u.historial_hasta = True, None
+        elif u is not None:
+            u.historial_hasta = siguiente_bloque(sinc.hasta, ahora().date())
+            u.historial_pendiente = u.historial_hasta is not None
     db.commit()

@@ -6,7 +6,7 @@ from typing import NamedTuple
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .modelos import ActividadManual, Ajustes, AvisoOculto, DatoGarmin, InBody, MiembroGrupo, Usuario
+from .modelos import ActividadManual, Ajustes, AvisoOculto, DatoGarmin, InBody, MiembroGrupo, Usuario, ahora
 
 AVISO_GARMIN = "garmin"
 # paso que se puede saltar -> aviso (`avisos_ocultos`) con el que se da por saltado; en el orden en que se ofrecen
@@ -100,8 +100,10 @@ def _barras(u: Usuario, hechos: Hechos) -> dict:
     vista = "completa" if hechos == len(pasos) else "historial" if espera else "garmin" if "garmin" in pendientes else "compacta"
     siguiente = pendientes[0] if vista in ("garmin", "compacta") else None
     lista = [p for p in pendientes if p != siguiente] if vista in ("garmin", "historial") else []
+    from . import sincronizar   # aquí adentro: sincronizar -> tubo
+    meses = sincronizar.meses(u, ahora().date()) if vista == "historial" else None
     return {"llave": u.id, "vista": vista, "hechos": hechos, "siguiente": siguiente, "lista": lista, "pasos": pasos,
-            "liga": "/bienvenida/liga", "ocultar": "/avisos/ocultar"}
+            "liga": "/bienvenida/liga", "ocultar": "/avisos/ocultar", "meses": meses}
 
 
 def de(db: Session, u: Usuario, pref: str = "", editable: bool = True, hechos: Hechos | None = None) -> dict:

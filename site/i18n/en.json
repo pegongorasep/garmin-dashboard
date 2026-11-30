@@ -579,6 +579,7 @@
 "sitio.pi.cuenta": "{n} of 5 · you have your account",
 "sitio.pi.garmin_t": "Connect your Garmin",
 "sitio.pi.garmin_x": "Your runs and your sleep arrive on their own. You need a computer.",
+"sitio.pi.historial_n": "{n} of {total} months so far. You can close the app: this keeps going on its own.",
 "sitio.pi.historial_t": "We are bringing in your last year",
 "sitio.pi.historial_x": "You can close the app. This keeps going on its own.",
 "sitio.pi.liga": "Email me the guide",

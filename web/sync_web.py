@@ -1,7 +1,7 @@
 """Conexión C8: API del botón «Sincronizar» y de la franja de avance (POST/GET /api/sync).
 Reutiliza `conexion.disparar` y `conexion.estado_secreto`; nunca expone sincronizaciones programadas."""
 import logging
-from datetime import timedelta
+from datetime import date, timedelta
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
@@ -64,7 +64,8 @@ def texto(s: Sincronizacion, t) -> str:
     else:
         out = t("sync.p_" + ("sube" if paso == "termina" else paso))
     if s.tipo == "historial" and paso in ("busca", "encuentra", "detalles"):
-        out += t("sync.nota_historial")
+        n = (s.creada.date() - date.fromisoformat(s.hasta)).days // sincronizar.BLOQUE_DIAS + 1 if s.hasta else 0
+        out += t("sync.nota_bloque", n=min(n, sincronizar.BLOQUES), total=sincronizar.BLOQUES) if n else t("sync.nota_historial")
     return out
 
 
@@ -185,8 +186,7 @@ def api_sync_pedir(request: Request, form=Depends(formulario), usuario=Depends(a
     if viva is not None:
         return {"sinc": a_json(viva, t), "nueva": False}
     pedido = form.get("tipo")
-    tipo = "treinta" if pedido == "treinta" else "historial" if pedido == "historial" and usuario.historial_pendiente \
-        else "normal"
+    tipo = "historial" if usuario.historial_pendiente else "treinta" if pedido == "treinta" else "normal"
     desde = ahora() - timedelta(hours=1)
     hechos = db.scalar(select(func.count()).select_from(Sincronizacion).where(
         Sincronizacion.usuario_id == usuario.id, Sincronizacion.tipo != "programada", Sincronizacion.creada > desde))

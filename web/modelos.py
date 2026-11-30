@@ -38,6 +38,7 @@ class Usuario(Base):
     juntos_visto: Mapped[datetime | None] = mapped_column()           # Social S4: la última vez que abrió Juntos (para el punto de «nuevo»); None = nunca
     gh_instalacion: Mapped[int | None] = mapped_column(sa.BigInteger)   # Conexión: id de la instalación de la GitHub App; None = no conectado así
     historial_pendiente: Mapped[bool] = mapped_column(default=False, server_default=sa.false())   # Conexión: la comprobación salió bien y falta bajar el historial
+    historial_hasta: Mapped[str | None] = mapped_column(sa.String(10))   # historial por bloques: último día del siguiente bloque (nulo = el primero, que acaba hoy)
     key_rechazada_desde: Mapped[datetime | None] = mapped_column()   # Conexión C11: Garmin rechazó la key desde este momento (None = bien); una subida buena lo limpia
     borrado: Mapped[datetime | None] = mapped_column()
     notificaciones: Mapped[bool | None] = mapped_column()   # R5: el interruptor de la cuenta. None = nunca elegido | True = encendidas | False = apagadas
@@ -127,6 +128,7 @@ class Sincronizacion(Base):
     creada: Mapped[datetime] = mapped_column(default=ahora)
     actualizada: Mapped[datetime] = mapped_column(default=ahora)
     terminada: Mapped[datetime | None] = mapped_column()
+    hasta: Mapped[str | None] = mapped_column(sa.String(10))   # historial por bloques: último día del bloque de esta corrida (nulo = todo de golpe)
 
 
 class Comentario(Base):

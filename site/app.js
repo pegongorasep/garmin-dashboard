@@ -771,7 +771,9 @@ function tarjetaPasos(b) {
       acciones: [DS.boton(T("sitio.pi.conectar"), { href: paso.url }), csrf ? DS.boton(T("sitio.pi.liga"), { variante: "sec", onclick: mandar }) : null,
         saltar(T("sitio.pi.sin_garmin"))].filter(Boolean) });
   } else if (vista === "historial") {
-    Object.assign(props, { titulo: T("sitio.pi.historial_t"), texto: T("sitio.pi.historial_x"), mientras: T("sitio.pi.mientras") });
+    const m = b.meses;   // historial por bloques de un mes: cuántos van (ausente en datos viejos)
+    Object.assign(props, { titulo: T("sitio.pi.historial_t"), mientras: T("sitio.pi.mientras"),
+      texto: m && m.hechos ? T("sitio.pi.historial_n", { n: m.hechos, total: m.total }) : T("sitio.pi.historial_x") });
   } else if (paso) {
     Object.assign(props, { titulo: T("sitio.pi.compacta", { n, paso: T(`sitio.pi.sigue_${paso.id}`) }),
       acciones: [DS.boton(T(`sitio.pi.paso_${paso.id}`), { href: paso.url }), saltar(T("sitio.pi.saltar"))].filter(Boolean) });

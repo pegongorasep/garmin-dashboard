@@ -127,7 +127,7 @@ def desconectar_garmin(db: Session, u: Usuario) -> None:
     """Suelta la conexión con la copia de GitHub (repo, instalación, historial pendiente). Los datos se quedan. No hace commit."""
     antes = {"repo": u.repo, "repo_id": u.repo_id, "gh_instalacion": u.gh_instalacion}
     u.repo = u.repo_id = u.gh_instalacion = None
-    u.historial_pendiente = False
+    u.historial_pendiente, u.historial_hasta = False, None
     db.add(Cambio(atleta_id=u.id, autor_id=None, via="sistema", visto=True, descripcion="Garmin desconectado",
                   antes=antes, despues={"repo": None, "repo_id": None}))
 

@@ -172,3 +172,56 @@ def test_migrar_vuelta_misma_copia_va_a_hoy_o_a_ajustes(ctx, gh):
         u.gh_instalacion = None
         db.commit()
     assert volver(cl, empezar(cl, "ajustes")).headers["location"] == "/ajustes"
+
+
+def _uno(ctx, run, version=3):
+    r = _instr(ctx, {"motor_version": version}, run_id=str(run)).json()
+    assert subir(ctx.cliente(), token(ctx, run_id=str(run)), paquete_chico()).status_code == 200
+    return r
+
+
+def _usuario(ctx):
+    with ctx.sesiones() as db:
+        u = db.query(Usuario).one()
+        return u.historial_pendiente, u.historial_hasta
+
+
+def test_historial_por_bloques_de_un_mes(ctx, gh):
+    from datetime import timedelta
+    from web.modelos import ahora
+    _tras_comprobacion(ctx, gh)
+    hoy = ahora().date()
+    r = _uno(ctx, 4)
+    assert (r["dias_actividades"], r["semanas_salud"], r["actividades_hasta"]) == (31, 16, hoy.isoformat())   # el primero trae la salud
+    assert _usuario(ctx) == (True, (hoy - timedelta(days=31)).isoformat()) and len(gh.disparos) == 2   # y pide el siguiente solo
+    r = _uno(ctx, 5)
+    assert (r["semanas_salud"], r["actividades_hasta"]) == (0, (hoy - timedelta(days=31)).isoformat())
+    from web import sincronizar
+    with ctx.sesiones() as db:   # Hoy: «Llevamos 2 de 12 meses»
+        assert sincronizar.meses(db.query(Usuario).one(), hoy) == {"hechos": 2, "total": 12}
+    for run in range(6, 30):
+        if not _usuario(ctx)[0]:
+            break
+        _uno(ctx, run)
+    assert _usuario(ctx) == (False, None)
+    bloques = [s for s in _sincs(ctx) if s[0] == "historial"]
+    assert len(bloques) == 12 and all(s[1] == "ok" for s in bloques) and len(gh.disparos) == 12   # 1 tras la prueba + 11
+
+
+def test_un_bloque_que_falla_se_retoma_en_la_siguiente_corrida(ctx, gh):
+    _tras_comprobacion(ctx, gh)
+    _uno(ctx, 4)
+    pendiente, hasta = _usuario(ctx)
+    with ctx.sesiones() as db:   # el bloque 2 truena (Garmin frenó de más)
+        s = db.query(Sincronizacion).filter_by(tipo="historial", estado="esperando").one()
+        s.estado, s.error = "error", "otra"
+        db.commit()
+    r = _instr(ctx, {"motor_version": 3}, run_id="8", event_name="schedule").json()   # la programada sigue con ese bloque
+    assert r["actividades_hasta"] == hasta and _usuario(ctx) == (True, hasta)
+
+
+def test_motor_2_baja_el_historial_de_golpe(ctx, gh):
+    _tras_comprobacion(ctx, gh)
+    r = _uno(ctx, 4, version=2)
+    assert r["dias_actividades"] == 365 and "actividades_hasta" not in r
+    assert _usuario(ctx) == (False, None) and len(gh.disparos) == 1

@@ -158,8 +158,9 @@ def avisar_key_rechazada(enviar, settings, u: Usuario) -> None:
         log.warning("no se mandó el correo de key rechazada a %s", u.id, exc_info=True)
 
 
-def instrucciones_v2(db: Session, u: Usuario, claims: dict) -> dict:
-    """Instrucciones del motor nuevo: según la sincronización viva (o una nueva), con rangos por tipo."""
+def instrucciones_v2(db: Session, u: Usuario, claims: dict, version: int = 2) -> dict:
+    """Instrucciones del motor nuevo: según la sincronización viva (o una nueva), con rangos por tipo. Desde el motor 3
+    el historial llega por bloques de un mes (`actividades_hasta`), del más nuevo al más viejo."""
     from . import sincronizar
     run_id = _entero(claims.get("run_id"))
     primera = not tuvo_subida_ok(db, u.id)
@@ -183,7 +184,12 @@ def instrucciones_v2(db: Session, u: Usuario, claims: dict) -> dict:
     desde = u.historial_desde
     if not desde and (sinc.tipo == "historial" or (primera and sinc.tipo != "comprobacion")):
         desde = (ahora().date() - timedelta(days=DIAS_PRIMERA)).isoformat()
-    return {"vinculado": True, "historial_desde": desde, "dias_actividades": dias, "semanas_salud": semanas}
+    out = {"vinculado": True, "historial_desde": desde, "dias_actividades": dias, "semanas_salud": semanas}
+    if sinc.tipo == "historial" and version >= 3:
+        sinc.hasta, semanas = sincronizar.bloque(u, ahora().date())
+        out.update(dias_actividades=sincronizar.BLOQUE_DIAS, semanas_salud=semanas, actividades_hasta=sinc.hasta)
+        db.commit()
+    return out
 
 
 def _descomprimir(cuerpo: bytes, encabezado: str) -> bytes:
@@ -258,10 +264,12 @@ def _cerrar_sinc(db, u, request, ok, nuevas=None):
     try:
         sinc = sinc_del_run(db, u, request.state.claims)
         if sinc is not None:
-            era_comprobacion = sinc.tipo == "comprobacion"
+            tipo = sinc.tipo
             sincronizar.terminar(db, sinc, ok=ok, error=None if ok else "otra", nuevas=nuevas)
-            if ok and era_comprobacion and settings.app_github and u.gh_instalacion:
-                from . import conexion   # tras la comprobación se pide el historial; si falla, queda en error
+            # tras la comprobación se pide el primer bloque del historial y tras cada bloque, el siguiente (si falta);
+            # si uno falla queda en error y lo retoma la siguiente corrida (programada o el botón Sincronizar)
+            if ok and tipo in ("comprobacion", "historial") and u.historial_pendiente and settings.app_github and u.gh_instalacion:
+                from . import conexion
                 conexion.disparar(db, u, "historial", conexion.app_de(request.app, settings))
     except Exception:   # noqa: BLE001  cerrar la sincronización nunca tumba la subida
         db.rollback()
@@ -280,7 +288,7 @@ def instrucciones(request: Request, db=Depends(get_db)):
             version = _entero(pedido.get("motor_version")) if isinstance(pedido, dict) else None
         if version is None or version < 2:
             return instrucciones_de(db, u)   # motor viejo: exactamente lo de siempre
-        return instrucciones_v2(db, u, request.state.claims)
+        return instrucciones_v2(db, u, request.state.claims, version)
     except TuboError as e:
         return error(e)
 
