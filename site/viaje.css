@@ -12,6 +12,7 @@
 .v-chips > * { pointer-events: auto; background: var(--surface); color: var(--ink); border-radius: var(--radius-pill); min-height: 44px; padding: 0 var(--space-12); box-shadow: var(--shadow-card); font: 600 12.5px/44px var(--font-sans); border: 0; }
 .v-chips > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .v-chips button { cursor: pointer; }
+.v-chips > :empty { visibility: hidden; }   /* sin botón de zoom queda solo el hueco, sin pastilla */
 .v-chips button:focus-visible, .v-ruta:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .v-lbl { font: 600 11px var(--font-sans); fill: var(--ink); paint-order: stroke; stroke: var(--viaje-tierra); stroke-width: 4px; stroke-linejoin: round; text-anchor: middle; }
 .v-lbl.v-no { fill: var(--ink-2); font-weight: 600; }
@@ -86,6 +87,12 @@
 .v-menu button { min-height: 44px; padding: 0 var(--space-12); border: 0; border-radius: var(--radius-control); background: transparent; color: var(--ink); font: 400 14px/1.3 var(--font-sans); white-space: nowrap; cursor: pointer; }
 .v-menu button:hover { background: var(--ring); }
 .v-mas:focus-visible, .v-menu button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+/* Con una sola ruta (en curso) no hay nada que mirar aparte: sin renglones reservados, y el ⋯ comparte la última línea en vez de ocupar otra. */
+.v-cuerpo:has(> .v-paneles[role="group"]) :is(.v-sec, .v-mini) { min-height: 0; }
+.v-cuerpo:has(> .v-paneles[role="group"]) :is(.v-mini, .v-aviso):empty { display: none; }
+.v-cuerpo:has(> .v-pie):has(> .v-paneles[role="group"]) { position: relative; }
+.v-cuerpo:has(> .v-paneles[role="group"]) > .v-pie { position: absolute; right: var(--space-8); bottom: var(--space-6); margin: 0; }
+.v-cuerpo:has(> .v-pie):has(> .v-paneles[role="group"]) :is(.v-sec, .v-mini, .v-aviso) { padding-right: 44px; }
 
 /* Tu viaje de grupo (V5b): la leyenda va en el mismo orden que los trozos del mapa; renglones de altura fija y nombres con puntos suspensivos. */
 .v-leyenda { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
