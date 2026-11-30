@@ -1,0 +1,36 @@
+titulo: "El día de la carrera"
+resumen: "Una mañana sin sorpresas: llega con tiempo, sal tranquilo y disfruta."
+minutos: 3
+publicado: 2026-11-29
+dibujo: dia-carrera
+interactivo: dia
+puntos:
+  - "Nada nuevo: ni tenis, ni desayuno, ni ritmo."
+  - "Sal más despacio de lo que te pide la emoción."
+  - "Si algo va mal, parar es una buena decisión."
+secciones:
+  - titulo: "Antes de la salida"
+    lista:
+      - "Desayuna algo que ya probaste, con tiempo para digerirlo."
+      - "Llega con margen para el baño, tus cosas y el número."
+      - "Calienta suave. Si ya haces pogos, van aquí, antes de correr: 2 o 3 tandas de 30 a 60 segundos, sin dolor."
+      - "Fórmate según tu ritmo, sin irte hasta el frente."
+      - "Ten decidido desde antes tu ritmo de salida y a qué hora llegar."
+  - titulo: "Ya corriendo"
+    parrafos:
+      - "Con tanta gente es fácil salir rápido. Empieza más lento de lo que quisieras y aprieta solo si vas bien."
+      - "Si usas trote y caminata, respeta tu patrón desde el primer minuto. Toma agua según tu sed. Si hace calor, suelta el tiempo que tenías en mente. Terminar bien vale más que una marca."
+  - titulo: "Cuándo parar"
+    parrafos:
+      - "Dolor en el pecho, mareo fuerte, confusión o desmayo son urgencias: hay que detenerse y llamar a emergencias o avisar al personal médico. Un dolor que crece o te hace cojear también es motivo para salirte."
+  - titulo: "Al cruzar la meta"
+    parrafos:
+      - "Sigue caminando un rato, toma algo, come y ponte ropa seca. Los días siguientes, descansa o muévete suave antes de pensar en la próxima. Disfruta lo que lograste."
+en_tu_plan: "Si agregaste la carrera, Hoy cuenta los días que faltan; la víspera sugiere descansar o moverte suave, y ese día te desea que la disfrutes. La app la reconoce si tu reloj la guarda como carrera, o por tu corrida de esa fecha; si anotaste la distancia, debe parecerse (10 % de margen). El semáforo mira lo de siempre: una noche de nervios puede pintarlo amarillo o rojo."
+mito:
+  dice: "si no dormiste la noche anterior, ya la arruinaste."
+  es: "una noche inquieta por los nervios es común y no borra tus semanas de entrenamiento."
+fuentes:
+  - "Las reglas de carreras que usa Ahí la Llevas"
+  - "NIOSH (CDC): señales de golpe de calor"
+  - "AAFP, 2021: beber según la sed"

@@ -1,0 +1,24 @@
+{# Sin JS: los tres casos como lista. Con JS: un botón por caso, con un termómetro y qué hacer (comparten celda: altura fija). #}
+<section class="inter" id="inter-calor">
+  <h2 class="pag-h">{{ t("aprende.calor.titulo") }}</h2>
+  <div class="inter-botones solo-js" role="group" aria-label="{{ t('aprende.calor.grupo') }}">
+    {% for c in ("calambres", "agotamiento", "golpe") %}<button type="button" class="inter-op" data-caso="{{ c }}" aria-pressed="false">{{ t("aprende.calor." ~ c) }}</button>{% endfor %}
+  </div>
+  <figure class="caso-fig solo-js">
+    <svg viewBox="0 0 320 128" role="img" aria-label="{{ t('aprende.calor.dibujo') }}">
+      <path class="caso-marco" d="M40 90V18a12 12 0 0 1 24 0V90a22 22 0 1 1-24 0Z"/>
+      {% for c, y, clase in (("calambres", 68, "f-medio"), ("agotamiento", 44, "f-rapido"), ("golpe", 18, "f-fuerte")) %}
+      <g data-caso="{{ c }}">
+        <rect class="{{ clase }}" x="46" y="{{ y }}" width="12" height="{{ 108 - y }}" rx="6"/>
+        <circle class="{{ clase }}" cx="52" cy="104" r="15"/>
+        <text x="200" y="58">{{ t("aprende.calor." ~ c ~ "_a") }}</text>
+        <text x="200" y="80">{{ t("aprende.calor." ~ c ~ "_b") }}</text>
+      </g>
+      {% endfor %}
+    </svg>
+  </figure>
+  <ul class="inter-notas">
+    {% for c in ("calambres", "agotamiento", "golpe") %}<li data-caso="{{ c }}"><strong>{{ t("aprende.calor." ~ c) }}.</strong> {{ t("aprende.calor." ~ c ~ "_n") }}</li>{% endfor %}
+  </ul>
+  <p class="pag-s"><strong>{{ t("aprende.calor.nota") }}</strong></p>
+</section>

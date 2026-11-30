@@ -1,0 +1,37 @@
+titulo: "El semáforo"
+resumen: "Cada mañana la app mira cómo amaneciste y te propone la sesión normal, la suave o descansar."
+minutos: 3
+publicado: 2026-11-29
+dibujo: semaforo
+reemplaza: [recuperacion]
+puntos:
+  - "Mira tres señales de anoche: HRV, pulso en reposo y sueño."
+  - "Verde propone la normal; amarillo, la suave; rojo, descansar."
+  - "Propone y tú decides. No sabe si algo te duele."
+secciones:
+  - titulo: "Las tres señales"
+    parrafos:
+      - "Salen de lo que midió tu reloj. Una señal está «fuera» cuando pasa esto:"
+    lista:
+      - "HRV (cuánto cambia el tiempo entre un latido y otro): anoche quedó por debajo del rango normal que calcula tu reloj."
+      - "Pulso en reposo: hoy está más de 4 latidos arriba del promedio de tus 7 días anteriores. Solo cuentan los días con sueño registrado."
+      - "Sueño: dormiste menos de 6 horas y media."
+  - titulo: "Los colores"
+    lista:
+      - "Verde: ninguna señal está fuera."
+      - "Amarillo: una está fuera."
+      - "Rojo: dos o más están fuera, o tu reloj marca tu HRV como baja."
+      - "Sin datos: no llegó ninguna de las tres. Se propone la normal y decides según cómo te sientes."
+  - titulo: "Cómo usarlo"
+    parrafos:
+      - "Es una segunda opinión, no una orden. Hacer menos un día cansado no echa a perder tus semanas. Si te sientes mal en un día verde, baja o descansa."
+  - titulo: "Lo que no mira"
+    parrafos:
+      - "No sabe de dolor, de enfermedad ni de estrés. Lo que entrenaste ayer puede aparecer como dato, pero no cambia el color."
+      - "Una señal que falta no cuenta como fuera, así que un verde con huecos dice poco. Además, son números de un reloj, no un diagnóstico. Un día raro puede pasar; fíjate en lo que se repite."
+en_tu_plan: "En Hoy, toca «Recuperación» para ver las señales. Cuando te toca sesión puedes elegir entre las versiones que salen ahí, y tu plan no cambia. En un día amarillo o rojo, la sesión cuenta como hecha con el 70 % de los minutos de la suave. Con dos rojos seguidos sale un aviso para repetir la semana: tú decides."
+mito:
+  dice: "si estás en verde, hay que darlo todo."
+  es: "verde solo dice que ninguna señal salió fuera. Haz tu sesión como viene y, si algo duele, para."
+fuentes:
+  - "Las reglas del semáforo que usa Ahí la Llevas"

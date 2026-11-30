@@ -1,34 +1,36 @@
-titulo: "La semana antes de una carrera"
-resumen: "Taper, comida, sueño, nada nuevo el día de la carrera y cómo salir sin quemarte."
+titulo: "La semana antes"
+resumen: "Los últimos días son para llegar fresco: menos minutos, nada nuevo y tus cosas listas."
 minutos: 3
+publicado: 2026-11-29
+actualizado: 2026-11-29
+dibujo: carrera
+puntos:
+  - "Esa semana ya no ganas forma: cuida llegar descansado."
+  - "Baja los minutos y no estrenes nada."
+  - "Duerme y come como sabes que te cae bien."
 secciones:
-  - titulo: "Ya hiciste el trabajo"
+  - titulo: "Bajar para rendir"
     parrafos:
-      - "En la última semana ya no puedes ponerte en forma, solo arruinar lo que construiste con cansancio o una lesión. El objetivo es llegar fresco, descansado y tranquilo. La parte difícil es aguantar las ganas de «hacer algo más»."
-  - titulo: "El taper"
-    parrafos:
-      - "Taper es reducir la carga antes de una carrera para llegar con las piernas frescas. Para un 10 K, lo normal es una o dos semanas de bajada: baja el volumen total (alrededor de 20 a 40 % menos en la última semana, según qué tan larga sea la carrera) pero mantén algo de intensidad en dosis cortas, por ejemplo unos cuantos ritmos de carrera. El cuerpo se mantiene «afilado» sin cansarse."
-      - "Es normal sentirte raro: piernas pesadas, inquietud, o dudas de si entrenaste suficiente. Es una reacción común y casi siempre pasa. No lo «arregles» entrenando más."
-  - titulo: "Comer y beber"
+      - "Reducir la carga antes de una carrera se llama taper. Un análisis de 27 estudios con deportistas de competencia vio el mejor resultado con 2 semanas, recortando entre 41 y 60 % del volumen, sin bajar la intensidad ni los días."
+      - "Ellos entrenaban mucho. Si corres poco, no tienes que copiar esas cifras al pie de la letra."
+  - titulo: "Qué hacer esos días"
     lista:
-      - "Los días previos, come como siempre, con un poco más de carbohidrato (arroz, pasta, papa, pan, fruta). No hace falta una cena gigante."
-      - "La noche anterior, algo que ya conoces y te cae bien, sin grasas pesadas ni exceso de fibra."
-      - "El día de la carrera, desayuna de 2 a 3 horas antes lo mismo que has probado en tus salidas largas."
-      - "Toma agua con normalidad. Llegar con ganas de ir al baño es peor que llegar con un poco de sed."
-      - "Alcohol y comida picosa o nueva, mejor después de la carrera."
-  - titulo: "Dormir"
+      - "Nada de una última sesión grande «para probarte»."
+      - "Evita la pierna pesada y los ejercicios que no conoces."
+      - "Duerme a tus horas toda la semana."
+      - "Come lo de siempre; no empieces dietas ni productos nuevos."
+      - "Prueba antes tus tenis, tu ropa y tu desayuno."
+      - "Revisa la ruta, la hora de salida y cómo vas a llegar."
+      - "La víspera, deja listos tu ropa, tu número y tus llaves."
+  - titulo: "Los nervios"
     parrafos:
-      - "La noche anterior suele salir mala por los nervios, y no pasa nada: lo que más pesa es el sueño de los dos o tres días anteriores. Duerme bien toda la semana y no te preocupes si la última noche te cuesta."
-  - titulo: "Nada nuevo el día de la carrera"
+      - "Puedes sentir las piernas raras o dudar de si entrenaste bastante. No lo arregles corriendo más. Confía en lo que ya hiciste. Salir a caminar o trotar suave está bien si te ayuda a soltar."
+  - titulo: "Si algo duele o te enfermas"
     parrafos:
-      - "Ni tenis nuevos, ni ropa estrenada, ni geles o bebidas que no hayas probado, ni un desayuno distinto, ni un ritmo que no entrenaste. Si no lo hiciste en tus salidas largas, no lo hagas hoy. Las rozaduras, el estómago y las ampollas son los errores más comunes y los más fáciles de evitar."
-      - "Prepara todo la noche anterior: ropa, número, llaves, comida, ruta y hora de llegada."
-  - titulo: "El ritmo de salida"
-    parrafos:
-      - "Con la emoción, todos salen demasiado rápido. Ese es el error que más carreras echa a perder: lo que ganas en el primer kilómetro lo pagas con intereses en el último. Sal un poco más lento de tu ritmo meta durante el primer kilómetro o los dos primeros, y ve acelerando solo si te sientes bien."
-      - "Si usas trote y caminata, respeta tus intervalos desde el inicio, aunque te sientas fuerte."
-      - "Si corres en altura o con calor, ajusta tu expectativa: el mismo esfuerzo te dará un ritmo más lento, y está bien."
-  - titulo: "Después"
-    parrafos:
-      - "Cruza la meta, camina un poco, toma agua y come algo. Los siguientes días, descanso o movimiento suave. Disfruta lo que lograste antes de pensar en el siguiente plan."
-fuentes: ["consenso general de tapering para carreras de 10 K a maratón", "guías de nutrición deportiva para corredores"]
+      - "Para y descansa. No corras encima de un dolor para no perder la inscripción. Habrá otras carreras."
+en_tu_plan: "Un plan armado para tu carrera baja solo, tomando como base tu semana más alta. En 5 km, la semana de la carrera queda cerca del 60 %. En 10 km son dos semanas, 80 y 55 %; en 21 km, 75 y 50 %; en 42 km, tres: 80, 60 y 45 %. Esas semanas van todas suaves, aunque el estudio conservó la intensidad, y la última no lleva larga. Con «Carrera de paso» solo cambia la larga de esa semana por la carrera: bajar antes queda en tus manos."
+mito:
+  dice: "si descansas esa semana, pierdes lo que entrenaste."
+  es: "bajar bien la carga ayudó a rendir mejor en los estudios con deportistas de competencia."
+fuentes:
+  - "Bosquet et al., 2007 (MSSE): reducir la carga antes de competir"

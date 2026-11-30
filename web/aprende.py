@@ -22,7 +22,7 @@ CARPETA = ROOT / "aprende"
 SLUG = re.compile(r"[a-z0-9-]+")
 IDIOMA_CONTENIDO = "es"   # por ahora solo hay artículos en español
 DIAS_NUEVA = 30
-INTERACTIVOS: tuple[str, ...] = ("zonas", "tendones", "calculadora", "reloj", "reparto", "intervalos")   # nombres permitidos de `interactivo` (lista fija; cada uno trae su JS en web/estaticos/)
+INTERACTIVOS: tuple[str, ...] = ("zonas", "tendones", "calculadora", "reloj", "reparto", "intervalos", "fuerza", "calor", "dia")   # nombres permitidos de `interactivo` (lista fija; cada uno trae su JS en web/estaticos/)
 EJEMPLO_CALCULADORA = {"edad": 40, "fc_max": 180, "fc_reposo": 60}   # los números con los que abre «Calcula las tuyas»
 
 

@@ -247,3 +247,24 @@ form:has(input[name="objetivo"][value="carrera"]:checked) .pn-carrera { display:
 .caso-leyenda .de-medio::before { background: var(--z3); }
 .caso-leyenda .de-fuerte::before { background: var(--z5); }
 .caso-leyenda .de-rapido::before { background: var(--z4); }
+/* Aprende: muñeco de los ejercicios (alterna dos posturas unas veces y se queda con las dos a la vista), termómetro del calor y línea del día de carrera. */
+.muneco path, .muneco circle { fill: none; stroke: var(--ink); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+.muneco .caso-eje { stroke: var(--grid); stroke-width: 1; }
+.muneco .pose-b { opacity: .35; }
+.muneco g[data-caso].on .pose-a { animation: muneco-a 2s ease-in-out 3; }
+.muneco g[data-caso].on .pose-b { animation: muneco-b 2s ease-in-out 3; }
+@keyframes muneco-a { 0%, 100% { opacity: 1; } 40%, 60% { opacity: .1; } }
+@keyframes muneco-b { 0%, 100% { opacity: .35; } 40%, 60% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .muneco g[data-caso].on .pose-a, .muneco g[data-caso].on .pose-b { animation: none; } }
+.caso-fig .caso-marco { fill: none; stroke: var(--axis); stroke-width: 2; }
+.caso-fig circle.f-medio { fill: var(--z3); }
+.caso-fig circle.f-rapido { fill: var(--z4); }
+.caso-fig circle.f-fuerte { fill: var(--z5); }
+.dia-linea { stroke: var(--grid); stroke-width: 4; stroke-linecap: round; }
+.dia-punto { fill: var(--axis); }
+.dia-marca { fill: var(--accent); stroke: var(--surface); stroke-width: 3; transition: transform .5s ease; }
+.dia-fig[data-en="desayuno"] .dia-marca { transform: translateX(68px); }
+.dia-fig[data-en="salida"] .dia-marca { transform: translateX(136px); }
+.dia-fig[data-en="inicio"] .dia-marca { transform: translateX(204px); }
+.dia-fig[data-en="meta"] .dia-marca { transform: translateX(272px); }
+@media (prefers-reduced-motion: reduce) { .dia-marca { transition: none; } }

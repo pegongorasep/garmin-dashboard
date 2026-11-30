@@ -15,7 +15,7 @@ temas:
     lecturas: [vo2max, calidad]
   - id: cuidarte
     titulo: "Cuidarte"
-    lecturas: [recuperacion, fuerza]
+    lecturas: [semaforo, fuerza, correr-y-pesas, calor]
   - id: carrera
     titulo: "Tu carrera"
-    lecturas: [carrera]
+    lecturas: [carrera, dia-carrera]

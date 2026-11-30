@@ -1,0 +1,33 @@
+{# Sin JS: los cuatro ejercicios como lista. Con JS: un botón por ejercicio muestra su dibujo, que se mueve entre dos posturas (altura fija). #}
+<section class="inter" id="inter-fuerza">
+  <h2 class="pag-h">{{ t("aprende.fuerza.titulo") }}</h2>
+  <div class="inter-botones solo-js" role="group" aria-label="{{ t('aprende.fuerza.grupo') }}">
+    {% for c in ("sentadilla", "puente", "talones", "zancada") %}<button type="button" class="inter-op" data-caso="{{ c }}" aria-pressed="false">{{ t("aprende.fuerza." ~ c) }}</button>{% endfor %}
+  </div>
+  <figure class="caso-fig muneco solo-js">
+    <svg viewBox="0 0 320 128" role="img" aria-label="{{ t('aprende.fuerza.dibujo') }}">
+      <path class="caso-eje" d="M8 116H312"/>
+      <g data-caso="sentadilla">
+        <g class="pose-a"><circle cx="160" cy="22" r="9"/><path d="M160 32V70L152 92V116M160 70L168 92V116M160 42L188 52"/></g>
+        <g class="pose-b"><circle cx="152" cy="46" r="9"/><path d="M150 56L136 86L170 92L164 116M146 66L186 64"/></g>
+      </g>
+      <g data-caso="puente">
+        <g class="pose-a"><circle cx="86" cy="104" r="9"/><path d="M98 110H162L192 86L204 116M104 114H134"/></g>
+        <g class="pose-b"><circle cx="86" cy="104" r="9"/><path d="M98 108L160 82L200 78L204 116M104 114H134"/></g>
+      </g>
+      <g data-caso="talones">
+        <g class="pose-a"><circle cx="160" cy="28" r="9"/><path d="M160 38V78V116H176M160 48L186 62"/><path d="M190 40V116"/></g>
+        <g class="pose-b"><circle cx="160" cy="18" r="9"/><path d="M160 28V68V104L176 116M160 38L186 54"/><path d="M190 40V116"/></g>
+      </g>
+      <g data-caso="zancada">
+        <g class="pose-a"><circle cx="160" cy="28" r="9"/><path d="M160 38V74L188 92V116M160 74L134 94L116 116M160 48L144 66"/></g>
+        <g class="pose-b"><circle cx="160" cy="46" r="9"/><path d="M160 56V90L192 90V116M160 90L146 112L118 116M160 66L144 82"/></g>
+      </g>
+    </svg>
+    <figcaption class="pag-s">{{ t("aprende.fuerza.leyenda") }}</figcaption>
+  </figure>
+  <ul class="inter-notas">
+    {% for c in ("sentadilla", "puente", "talones", "zancada") %}<li data-caso="{{ c }}"><strong>{{ t("aprende.fuerza." ~ c) }}.</strong> {{ t("aprende.fuerza." ~ c ~ "_n") }}</li>{% endfor %}
+  </ul>
+  <p class="pag-s">{{ t("aprende.fuerza.nota") }}</p>
+</section>

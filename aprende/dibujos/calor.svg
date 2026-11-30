@@ -1,0 +1,9 @@
+<svg viewBox="0 0 320 104" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+  <circle cx="92" cy="44" r="22" style="fill:var(--z4)"/>
+  <path d="M92 10 V16 M92 72 V78 M58 44 H64 M120 44 H126 M68 20 L72 24 M112 64 L116 68 M116 20 L112 24 M72 64 L68 68" fill="none" stroke-width="3" stroke-linecap="round" style="stroke:var(--z4)"/>
+  <path d="M224 14 C212 34 202 46 202 58 a22 22 0 0 0 44 0 C246 46 236 34 224 14 Z" style="fill:var(--z1)"/>
+  <g font-family="inherit" font-size="11" text-anchor="middle" style="fill:var(--ink-2)">
+    <text x="92" y="98">más calor</text>
+    <text x="224" y="98">agua y sombra</text>
+  </g>
+</svg>

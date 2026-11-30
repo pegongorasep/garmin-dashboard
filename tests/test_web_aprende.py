@@ -13,13 +13,13 @@ from web import aprende, cuenta
 from web.plan_nuevo import CALIDAD_DESDE_DEFECTO
 from plan import motor_v6
 from plan.nivel import PISO_NIVEL
-from dashboard.metricas import zonas as mz
+from dashboard.metricas import recuperacion, zonas as mz
 from web.modelos import Ajustes, DatoGarmin, Lectura, Usuario, ahora
 from ayudas import crear_usuario, csrf_de, entrar, uid_de
 
 SLUGS = ["zonas", "zona-2", "long-run", "volumen", "semana", "calidad", "trote-caminata", "fuerza",
-         "recuperacion", "dolor", "carrera", "tendones", "primera-vez", "ir-despacio",
-         "zonas-garmin", "zonas-calcular", "reloj-pulso", "vo2max"]
+         "semaforo", "dolor", "carrera", "tendones", "primera-vez", "ir-despacio",
+         "zonas-garmin", "zonas-calcular", "reloj-pulso", "vo2max", "correr-y-pesas", "calor", "dia-carrera"]
 
 
 def sesion(ctx, correo="a@x.com"):
@@ -51,13 +51,11 @@ def test_cada_articulo_carga_con_sus_campos(slug):
     assert a and a["titulo"] and a["resumen"] and a["minutos"] >= 1
     assert a["secciones"] and all(s["titulo"] and (s["parrafos"] or s["lista"]) for s in a["secciones"])
     palabras = sum(len(p.split()) for s in a["secciones"] for p in s["parrafos"] + s["lista"])
-    if a["publicado"]:   # el formato nuevo: 300 a 400 palabras en total (puntos, secciones, «en tu plan» y mito)
-        total = palabras + sum(len(p.split()) for p in a["puntos"]) + len(a["en_tu_plan"].split())
-        total += len(a["mito"]["dice"].split()) + len(a["mito"]["es"].split()) if a["mito"] else 0
-        assert 300 <= total <= 400, total
-        assert a["puntos"] and a["en_tu_plan"] and a["mito"] and a["dibujo"] and a["fuentes"]
-    else:
-        assert 300 <= palabras <= 700, palabras
+    # 300 a 400 palabras en total (puntos, secciones, «en tu plan» y mito)
+    assert a["publicado"] and a["puntos"] and a["en_tu_plan"] and a["mito"] and a["dibujo"] and a["fuentes"]
+    total = palabras + sum(len(p.split()) for p in a["puntos"]) + len(a["en_tu_plan"].split())
+    total += len(a["mito"]["dice"].split()) + len(a["mito"]["es"].split())
+    assert 300 <= total <= 400, total
 
 
 def test_el_indice_los_lista_todos(web_ctx):
@@ -109,7 +107,7 @@ def test_el_indice_trae_temas_plegables_y_solo_el_primero_abierto(web_ctx):
     assert t.count("<details") == len(aprende.temas())
     assert t.count("<details class=\"aprende-tema\" open") == 1
     assert t.index("Empieza aquí") < t.index("Tus zonas")
-    assert "0 de 18 leídas" in t
+    assert "0 de 21 leídas" in t
 
 
 def post_leida(cl, slug, valor, ir="/aprende"):
@@ -125,10 +123,10 @@ def test_marcar_leida_es_idempotente_y_se_deshace(web_ctx):
         assert db.scalars(sa.select(Lectura).where(Lectura.usuario_id == uid)).all()[0].leida is True
         assert db.scalar(sa.select(sa.func.count()).select_from(Lectura)) == 1
     assert "Leída · Quitar marca" in cl.get("/aprende/zonas").text
-    assert "1 de 18 leídas" in cl.get("/aprende").text
+    assert "1 de 21 leídas" in cl.get("/aprende").text
     post_leida(cl, "zonas", "no"); post_leida(cl, "zonas", "no")
     assert "Ya lo leí" in cl.get("/aprende/zonas").text
-    assert "0 de 18 leídas" in cl.get("/aprende").text
+    assert "0 de 21 leídas" in cl.get("/aprende").text
 
 
 def test_marcar_leida_valida_slug_valor_y_csrf(web_ctx):
@@ -145,7 +143,7 @@ def test_la_lectura_es_de_cada_quien(web_ctx):
     b = sesion(web_ctx, "b@x.com")
     post_leida(a, "zonas", "si")
     assert "Ya lo leí" in b.get("/aprende/zonas").text
-    assert "0 de 18 leídas" in b.get("/aprende").text
+    assert "0 de 21 leídas" in b.get("/aprende").text
 
 
 def test_el_indice_abre_el_tema_de_la_ultima_lectura_con_pendientes(web_ctx):
@@ -228,7 +226,8 @@ def test_zonas_muestra_las_zonas_de_cada_quien(web_ctx, monkeypatch):
 
 
 @pytest.mark.parametrize("slug,marca", [("zonas", "inter-notas"), ("tendones", "inter-notas"), ("reloj-pulso", "inter-notas"),
-                                        ("zonas-calcular", "calc-panel"), ("zona-2", "inter-notas"), ("vo2max", "inter-notas")])
+                                        ("zonas-calcular", "calc-panel"), ("zona-2", "inter-notas"), ("vo2max", "inter-notas"),
+                                        ("fuerza", "inter-notas"), ("calor", "inter-notas"), ("dia-carrera", "inter-notas")])
 def test_los_interactivos_se_leen_sin_js_y_cargan_su_script(web_ctx, monkeypatch, slug, marca):
     monkeypatch.setattr(aprende.calculo, "calcular_base", _zonas_falsas({}))
     t = sesion(web_ctx).get(f"/aprende/{slug}").text
@@ -238,10 +237,16 @@ def test_los_interactivos_se_leen_sin_js_y_cargan_su_script(web_ctx, monkeypatch
         assert all(f"data-zona=\"Z{i}\"" in t for i in range(1, 6))
     elif slug == "tendones":
         assert t.count("data-c=") == 4
-    elif slug in ("reloj-pulso", "zona-2", "vo2max"):
+    elif slug == "dia-carrera":   # un solo dibujo: la marca se mueve por la línea
+        casos = re.findall(r'<li data-caso="([a-z]+)">', t)
+        assert casos == ["vispera", "desayuno", "salida", "inicio", "meta"] == re.findall(r'data-caso="([a-z]+)" aria-pressed', t)
+        css = (aprende.ROOT / "web" / "estaticos" / "paginas.css").read_text(encoding="utf-8")
+        assert all(f'.dia-fig[data-en="{c}"] .dia-marca' in css for c in casos[1:])
+    elif slug in ("reloj-pulso", "zona-2", "vo2max", "fuerza", "calor"):
         casos = re.findall(r'<li data-caso="([a-z]+)">', t)
         assert casos == {"reloj-pulso": ["arranque", "pasos", "calor", "correa"], "zona-2": ["suave", "medio", "plan"],
-                         "vo2max": ["plan", "cuatro", "seguido"]}[slug]
+                         "vo2max": ["plan", "cuatro", "seguido"], "fuerza": ["sentadilla", "puente", "talones", "zancada"],
+                         "calor": ["calambres", "agotamiento", "golpe"]}[slug]
         assert casos == re.findall(r'data-caso="([a-z]+)" aria-pressed', t)
         assert casos == re.findall(r'<g data-caso="([a-z]+)">', t)
 
@@ -440,3 +445,81 @@ def test_cuando_salen_los_intervalos_en_un_plan_de_12_semanas(nivel, desde, sema
         bloque = next(p for p in s["steps"] if p["kind"] == "repeat")
         assert bloque["times"] in (5, 6) and [(p["minutes"], p["zone"]) for p in bloque["steps"]] == [(2, "Z4"), (2, "Z2")]
         assert s["steps"][0]["minutes"] == motor_v6.CALENTAR_MIN
+
+
+# --- «Cuidarte» y «Tu carrera» ---
+
+def test_el_indice_son_las_21_lecturas_de_la_tabla():
+    assert {t["id"]: [a["slug"] for a in t["lecturas"]] for t in aprende.temas()} == {
+        "empieza": ["primera-vez", "trote-caminata", "ir-despacio", "dolor"],
+        "zonas": ["zonas", "zonas-garmin", "zonas-calcular", "reloj-pulso"],
+        "plan": ["zona-2", "semana", "volumen", "tendones", "long-run"],
+        "rapido": ["vo2max", "calidad"],
+        "cuidarte": ["semaforo", "fuerza", "correr-y-pesas", "calor"],
+        "carrera": ["carrera", "dia-carrera"]}
+    assert len(aprende.slugs()) == 21
+
+
+def test_cuidarte_y_carrera_tienen_dibujo_propio(web_ctx):
+    por_id = {t["id"]: t["lecturas"] for t in aprende.temas()}
+    lecturas = por_id["cuidarte"] + por_id["carrera"]
+    assert [a["interactivo"] for a in lecturas] == [None, "fuerza", None, "calor", None, "dia"]
+    tokens = set(re.findall(r"(--[a-z0-9-]+)\s*:", (aprende.ROOT / "site" / "tokens.css").read_text(encoding="utf-8")))
+    cl = sesion(web_ctx)
+    for a in lecturas:
+        svg = (aprende.CARPETA / "dibujos" / f"{a['slug']}.svg").read_text(encoding="utf-8")
+        usadas = set(re.findall(r"var\((--[a-z0-9-]+)\)", svg))
+        assert usadas and usadas <= tokens and not re.search(r"#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(", svg)
+        pagina = cl.get(f"/aprende/{a['slug']}")
+        assert pagina.status_code == 200 and "<svg" in pagina.text and "En tu plan" in pagina.text
+
+
+def test_el_semaforo_viejo_redirige(web_ctx):
+    r = sesion(web_ctx).get("/aprende/recuperacion")
+    assert r.status_code == 301 and r.headers["location"] == "/aprende/semaforo"
+
+
+def _texto(slug):
+    a = aprende.articulo(slug)
+    return " ".join([p for s in a["secciones"] for p in s["parrafos"] + s["lista"]] + a["puntos"] + [a["en_tu_plan"]])
+
+
+def test_el_semaforo_cuenta_lo_que_hace_el_motor():
+    """Si cambian los umbrales o las reglas del semáforo, esta lectura hay que reescribirla."""
+    u = yaml.safe_load((aprende.ROOT / "dashboard" / "defaults.yaml").read_text(encoding="utf-8"))["umbrales"]
+    assert (u["rhr_tolerance_bpm"], u["sleep_min_hours"], u["done_ratio"]) == (4, 6.5, 0.7)
+    texto = _texto("semaforo")
+    assert "más de 4 latidos" in texto and "7 días anteriores" in texto and "menos de 6 horas y media" in texto and "70 %" in texto
+
+    def color(*estados, hrv_baja=False):
+        sigs = {k: {"estado": e} for k, e in zip(("hrv", "rhr", "sueno"), estados)}
+        sigs["hrv"]["hrv_baja"] = hrv_baja
+        return recuperacion.traffic_light(sigs, None)["color"]
+    assert [color("ok", "ok", "sin_dato"), color("fuera", "ok", "ok"), color("ok", "fuera", "fuera"),
+            color("fuera", "ok", "ok", hrv_baja=True), color(*["sin_dato"] * 3)] == ["verde", "amarillo", "rojo", "rojo", "sin_datos"]
+
+
+def test_la_fuerza_sola_no_activa_el_aviso_de_dia_intenso():
+    cats = {c["id"]: c["intensa"] for c in yaml.safe_load((aprende.ROOT / "dashboard" / "defaults.yaml").read_text(encoding="utf-8"))["categorias"]}
+    assert cats["hiit"] and not cats["fuerza"]
+    assert "Una sesión de fuerza, por sí sola, no activa ese aviso" in aprende.articulo("correr-y-pesas")["en_tu_plan"]
+
+
+def test_las_cifras_de_la_carrera_son_las_del_motor():
+    t = motor_v6.UMBRALES["taper"]
+    assert t == {5: [0.60], 10: [0.80, 0.55], 21: [0.75, 0.50], 42: [0.80, 0.60, 0.45]}
+    texto = aprende.articulo("carrera")["en_tu_plan"]
+    assert "cerca del 60 %" in texto and "80 y 55 %" in texto and "75 y 50 %" in texto and "80, 60 y 45 %" in texto
+
+
+def test_calor_y_pogos_dicen_lo_importante_sin_botones(web_ctx):
+    a = aprende.articulo("calor")
+    urgencia = a["secciones"][0]
+    junto = " ".join(urgencia["parrafos"])
+    assert "urgencia" in urgencia["titulo"] and "llamen a emergencias" in junto and "confusión" in junto
+    t = sesion(web_ctx).get("/aprende/calor").text
+    assert t.count("llama a emergencias") >= 2   # también en las notas, que sin JS se leen como lista
+    for slug in ("fuerza", "dia-carrera"):
+        texto = _texto(slug)
+        assert "2 o 3 tandas de 30 a 60 segundos" in texto and "sin dolor" in texto and "antes de correr" in texto.lower()
+

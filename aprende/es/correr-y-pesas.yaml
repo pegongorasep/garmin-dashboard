@@ -1,0 +1,33 @@
+titulo: "Correr y pesas"
+resumen: "Se pueden hacer las dos. La clave es no llegar con las piernas fundidas a las sesiones que pesan."
+minutos: 3
+publicado: 2026-11-29
+dibujo: correr-y-pesas
+puntos:
+  - "Correr y levantar pesas se llevan bien si acomodas los días."
+  - "La salida larga y la calidad piden piernas frescas."
+  - "Si puedes, separa las dos cosas por horas o por días."
+secciones:
+  - titulo: "Lo que sí sabemos"
+    parrafos:
+      - "Un análisis de 43 estudios vio que sumar ejercicio aeróbico a las pesas no frenó la fuerza máxima ni el tamaño del músculo. La potencia para saltar o arrancar mejoró menos, sobre todo al juntar ambas en la misma sesión."
+      - "En un estudio de 7 semanas con 58 jugadores de rugby aficionados, juntarlas sin descanso salió peor. Sus autores aconsejan dejar al menos 6 horas. No eran corredores."
+  - titulo: "Cómo acomodar tu semana"
+    lista:
+      - "No hagas pierna pesada el día antes de la salida larga o de la calidad."
+      - "Si van el mismo día, empieza por lo que más te importe y deja horas en medio."
+      - "El día pesado combina mejor con una corrida suave, o con ninguna."
+      - "El tren superior casi no cansa tus piernas: úsalo cerca de las sesiones clave."
+      - "En clases tipo CrossFit, los saltos y las sentadillas cuentan como pierna."
+      - "Guarda al menos un día de descanso de verdad."
+  - titulo: "Si algo no cuadra"
+    parrafos:
+      - "¿Las corridas suaves se sienten pesadas varios días? Baja el peso o las repeticiones de pierna por un tiempo. Cuando se acerque tu carrera, conviene recortar primero la pierna pesada."
+en_tu_plan: "El plan acomoda las corridas; las pesas las acomodas tú. Si al crearlo dices que haces 3 o más días de pierna o algo intenso, las descargas llegan cada 3 semanas en vez de 4 y la calidad, si tienes, va un escalón abajo. Si ayer quedó registrado HIIT (así entra el CrossFit anotado a mano) y sigue la larga o la calidad, Hoy sugiere dejarla para otro día. Una sesión de fuerza, por sí sola, no activa ese aviso."
+mito:
+  dice: "las pesas te hacen un corredor lento."
+  es: "en corredores de media y larga distancia, sumar fuerza solió hacer que gastaran menos energía al correr, aunque no en todos los estudios."
+fuentes:
+  - "Schumann et al., 2022 (Sports Medicine): resistencia y fuerza combinadas"
+  - "Robineau et al., 2016 (JSCR): descanso entre fuerza y resistencia"
+  - "Blagrove et al., 2018 (Sports Medicine): fuerza y rendimiento al correr"

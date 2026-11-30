@@ -1,0 +1,17 @@
+{# Sin JS: los cinco momentos como lista. Con JS: un botón por momento; la marca avanza por la línea del día (altura fija). #}
+<section class="inter" id="inter-dia">
+  <h2 class="pag-h">{{ t("aprende.dia.titulo") }}</h2>
+  <div class="inter-botones solo-js" role="group" aria-label="{{ t('aprende.dia.grupo') }}">
+    {% for c in ("vispera", "desayuno", "salida", "inicio", "meta") %}<button type="button" class="inter-op" data-caso="{{ c }}" aria-pressed="false">{{ t("aprende.dia." ~ c) }}</button>{% endfor %}
+  </div>
+  <figure class="caso-fig dia-fig solo-js">
+    <svg viewBox="0 0 320 56" role="img" aria-label="{{ t('aprende.dia.dibujo') }}">
+      <path class="dia-linea" d="M24 28H296"/>
+      {% for i in range(5) %}<circle class="dia-punto" cx="{{ 24 + i * 68 }}" cy="28" r="6"/>{% endfor %}
+      <circle class="dia-marca" cx="24" cy="28" r="12"/>
+    </svg>
+  </figure>
+  <ul class="inter-notas">
+    {% for c in ("vispera", "desayuno", "salida", "inicio", "meta") %}<li data-caso="{{ c }}"><strong>{{ t("aprende.dia." ~ c) }}.</strong> {{ t("aprende.dia." ~ c ~ "_n") }}</li>{% endfor %}
+  </ul>
+</section>

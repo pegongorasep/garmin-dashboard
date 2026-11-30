@@ -1,0 +1,40 @@
+titulo: "Correr con calor"
+resumen: "Con calor todo cuesta más. Ajusta el paso y aprende a reconocer cuándo es una urgencia."
+minutos: 3
+publicado: 2026-11-29
+dibujo: calor
+interactivo: calor
+puntos:
+  - "Con calor, baja el ritmo y olvídate de tus tiempos."
+  - "Sal en las horas frescas y acostúmbrate poco a poco."
+  - "Confusión, desmayo o convulsiones: para y llama a emergencias."
+secciones:
+  - titulo: "Golpe de calor: es una urgencia"
+    parrafos:
+      - "Puede costar la vida. Señales: confusión, habla enredada o conducta rara; desmayo o convulsiones; temperatura muy alta; piel caliente, seca o empapada en sudor."
+      - "Dejen de correr y llamen a emergencias de inmediato. Mientras llega la ayuda: a la sombra, fuera la ropa que sobre y a enfriar con agua fría o hielo. No dejen sola a la persona."
+  - titulo: "Otras señales para parar"
+    parrafos:
+      - "Con mareo, debilidad, náusea, dolor de cabeza o calambres, para, busca un lugar fresco, toma sorbos de agua y pide que te revisen. Si en 30 minutos no mejoras, o aparece confusión, es momento de llamar a emergencias."
+  - titulo: "Antes y durante"
+    lista:
+      - "Corre temprano o al atardecer; evita el mediodía."
+      - "Usa ropa suelta, ligera y clara."
+      - "Avisa por dónde vas, o corre con alguien."
+      - "Empieza despacio y camina cuando haga falta."
+      - "Ten agua a la mano y bebe según tu sed. Tomar de más a la fuerza también es peligroso."
+      - "Si el calor es nuevo para ti, aumenta tu tiempo en él a lo largo de 1 a 2 semanas."
+  - titulo: "Por qué vas más lento"
+    parrafos:
+      - "El pulso suele subir aunque vayas igual, porque el cuerpo además trabaja para enfriarse. En maratones, los tiempos empeoran conforme aprieta el calor, más en quienes corren más lento."
+en_tu_plan: "La app no sabe qué temperatura hace ni cambia tu plan por eso. En el día de tu sesión puedes elegir la versión suave en Hoy. La sesión cuenta como hecha con el 70 % de sus minutos; si el semáforo salió amarillo o rojo, se compara con la suave. En un día verde, hacer solo la suave puede dejarla incompleta. No repongas lo que el calor te quitó."
+mito:
+  dice: "si estás sudando, no es golpe de calor."
+  es: "sí puede serlo: la piel puede estar seca o empapada. Ante la confusión, no esperes."
+fuentes:
+  - "NIOSH (CDC): enfermedades relacionadas con el calor"
+  - "NIOSH (CDC): aclimatación al calor (guía para trabajadores)"
+  - "NHS: agotamiento por calor y golpe de calor"
+  - "CDC: el calor y los deportistas"
+  - "AAFP, 2021: beber de más durante el ejercicio"
+  - "Ely et al., 2007 (MSSE): calor y tiempos de maratón"

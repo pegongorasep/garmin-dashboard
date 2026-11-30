@@ -1,32 +1,38 @@
-titulo: "Combinar running con CrossFit o pesas"
-resumen: "Se puede hacer todo, si acomodas bien los días de pierna y sabes qué es lo prioritario."
+titulo: "Fuerza para no lastimarte"
+resumen: "Unos ejercicios sencillos ayudan a tus piernas a aguantar mejor. Sin prometer milagros."
 minutos: 3
+publicado: 2026-11-29
+actualizado: 2026-11-29
+dibujo: fuerza
+interactivo: fuerza
+puntos:
+  - "La fuerza entrena los músculos y tendones que cargan cada paso."
+  - "No es un escudo: en corredores no está claro cuánto evita lesiones."
+  - "Para adultos se recomiendan al menos 2 días por semana."
 secciones:
-  - titulo: "Sí se puede, con orden"
+  - titulo: "Lo que sí sabemos"
     parrafos:
-      - "Entrenar fuerza ayuda a correr: músculos y tendones más fuertes, mejor economía de carrera y menos riesgo de lesión. La pregunta no es si hacerlo, sino cómo acomodarlo para que una cosa no te estorbe a la otra."
-  - titulo: "El efecto de interferencia"
-    parrafos:
-      - "Cuando entrenas mucha fuerza y mucha resistencia al mismo tiempo, cada una puede restarle un poco a la otra. Esto se llama efecto de interferencia. Las piernas cansadas del gimnasio arruinan la corrida de mañana, y los kilómetros acumulados no dejan que tus piernas se recuperen para levantar pesado."
-      - "No es drástico para la mayoría de las personas, pero es real. Se maneja con calendario, no con culpa."
-  - titulo: "Reglas simples para acomodar los días"
+      - "Al juntar estudios de varios deportes, el entrenamiento de fuerza redujo las lesiones a menos de un tercio."
+      - "En corredores se ve distinto. Un análisis de 2024 no encontró menos lesiones con programas de ejercicios; cuando alguien los supervisaba, quizá sí. Vale la pena, pero no te confíes."
+      - "La recomendación de al menos 2 días por semana es de los CDC, la agencia de salud de Estados Unidos."
+  - titulo: "Cómo empezar"
     lista:
-      - "Días de pierna pesada lejos del long run y de la calidad. Al menos 48 horas de distancia antes de esas sesiones, si se puede."
-      - "Nunca pierna pesada el día anterior a una sesión clave."
-      - "Si en el mismo día vas a correr y a levantar, haz primero lo que más te importe ese día, y deja la otra para después, con unas horas de por medio."
-      - "El tren superior casi no estorba al running, así que es el mejor aliado en los días de calidad o de descanso de pierna."
-      - "En CrossFit, cuida los días con muchas sentadillas, saltos o cargadas pesadas. Cuentan como pierna aunque el entrenamiento no se llame «de pierna»."
-  - titulo: "Cuál es la prioridad"
+      - "Con tu propio peso y pocas repeticiones. Arriba tienes cuatro ejercicios."
+      - "Sube una sola cosa a la vez: peso, repeticiones o vueltas."
+      - "Termina antes de perder la forma."
+      - "Evita la pierna pesada el día antes de tu salida larga o de la calidad."
+      - "Si algo duele, para. Si ya estás lastimado, pregunta a un fisioterapeuta qué hacer."
+  - titulo: "Qué trabajar"
     parrafos:
-      - "No se puede maximizar todo a la vez. Elige según tu meta del momento. Si preparas una carrera, el running manda y la fuerza se mantiene con menos volumen y menos carga. Si lo tuyo es CrossFit, el running de base apoya y la salida larga se cuida más."
-      - "Cuando se acerca la carrera, la fuerza de pierna baja primero. En la última semana ya no hay nada nuevo ni pesado."
-  - titulo: "Qué fuerza sí ayuda a correr"
-    lista:
-      - "Sentadilla, peso muerto rumano, zancadas y puentes de glúteo."
-      - "Pantorrillas, que absorben muchísimo en cada paso."
-      - "Core y estabilidad: planchas, trabajo a una pierna."
-      - "Dos sesiones cortas a la semana suelen bastar. Más no siempre es mejor."
-  - titulo: "Cómo saber si te estás pasando"
+      - "Piensa en muslos, glúteos y pantorrillas, que empujan y frenan en cada zancada. Suma algo de abdomen y equilibrio en una sola pierna."
+  - titulo: "Los saltitos van aparte"
     parrafos:
-      - "Si las piernas no responden en tus corridas fáciles, si el pulso va alto con un ritmo suave, o si el semáforo sale amarillo o rojo seguido, algo no está cuadrando. La solución casi siempre es bajar el peso o el volumen de pierna unos días, no dejar de entrenar."
-fuentes: ["efecto de interferencia (Hickson, 1980 y estudios posteriores)", "consenso de entrenamiento concurrente"]
+      - "Los pogos son calentamiento antes de correr: 2 o 3 tandas de 30 a 60 segundos, sin dolor. Se explican en «Tu corazón va más rápido que tus tendones» y no forman parte de tu plan."
+en_tu_plan: "Tu plan solo arma corridas: no agenda sesiones de fuerza. Las que registre tu reloj, o anotes como «Gimnasio», salen aparte como Fuerza. La carga semanal les da poco peso si tu pulso se quedó bajo, aunque tus piernas sí lo sientan. Al crear el plan sí te pregunta cuántos días haces pierna o algo intenso."
+mito:
+  dice: "si haces pesas, ya no te vas a lastimar."
+  es: "la fuerza suma, pero no da garantías. Subir poco a poco y parar con dolor sigue contando igual."
+fuentes:
+  - "Lauersen et al., 2014 (BJSM): ejercicio y lesiones deportivas"
+  - "Wu et al., 2024 (Sports Medicine): programas de ejercicios en corredores"
+  - "CDC: actividad física en adultos"
