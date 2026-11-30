@@ -199,6 +199,9 @@ body > .pie { margin-top: auto; padding-inline: 0; }   /* pie al fondo si el con
 
 /* Tu viaje: el contenedor reserva la altura mientras se pide el mapa (el resto lo pone viaje.css, que solo se carga al abrirlo). */
 #prog-viaje.sub:not([hidden]) { display: block; min-height: 34rem; }
+/* A lo ancho, Tu viaje (propio y de grupo) va al centro y sin crecer de más (el mapa tiene proporción fija); el cargando, donde irá el mapa. */
+#prog-viaje.sub:not([hidden]), #vista-grupo:has(> #grupo-viaje) > * { grid-column: 1 / -1; justify-self: center; width: 100%; max-width: 560px; box-sizing: border-box; }
+#prog-viaje > .cargando { min-height: 22rem; align-content: center; }
 
 /* Tu viaje en Hoy (línea delgada de altura fija; la invitación es un aviso común). Un renglón: el nombre se recorta con puntos suspensivos. */
 .viaje-hoy { color: inherit; text-decoration: none; min-width: 0; position: relative; overflow: hidden; grid-auto-flow: column; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--space-8); min-height: 44px; padding-block: var(--space-6); }
