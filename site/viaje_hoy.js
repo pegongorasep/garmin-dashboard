@@ -1,11 +1,10 @@
-// La tarjeta de Tu viaje en Hoy (objeto `VIAJE_HOY`): el camino en línea con los dibujos de sus ciudades y el corredor (en la de un grupo,
-// un pelotón con los colores de cada quien). Con kilómetros nuevos desde lo último visto en este teléfono, corre y festeja (más en la meta),
+// La tarjeta de Tu viaje en Hoy (objeto `VIAJE_HOY`): arriba el corredor (en la de un grupo, un pelotón encimado con los colores de cada
+// quien) con un piquito que apunta al km exacto; en medio la línea con un punto por ciudad; abajo los dibujos de las ciudades y sus nombres. Con kilómetros nuevos desde lo último visto en este teléfono, corre y festeja (más en la meta),
 // solo con la tarjeta a la vista. Python decide estado, lugares, kilómetros y quiénes corren (`ui.viaje`, `ui.viajes_grupo`); aquí solo se
 // dibuja. Usa corredor.js y viaje_dibujos.js; se pide solo con viaje en curso.
 const VIAJE_HOY = (() => {
-  const ALTO = 82, Y = 60, K = 0.7, KD = 0.62, MARGEN = 18;
-  // a menos de CHOCA el corredor tapa una ciudad; ORILLA = lo más que se acerca a la salida y a la meta (un pelotón suma su medio ancho de más)
-  const CHOCA = 27, ORILLA = 30;
+  // Y = la línea; arriba los corredores (escala K, pies PIES sobre la línea, SEP entre ellos), abajo los dibujos (base a BASE, escala KD) y nombres (NOM)
+  const ALTO = 118, Y = 62, K = 0.62, PIES = 13, SEP = 27, KD = 0.6, BASE = 38, NOM = 53, MARGEN = 18;
   const ESPERA = 500, CARRERA = 2800, LETRERO = 1400;   // ms: antes de salir, corriendo y lo que se queda «Pasaste…»
   const AVANCE = { dura: 1600, saltos: 3, alto: 7, meta: false };   // el festejo tras avanzar
   const LLEGADA = { dura: 4200, saltos: 6, alto: 14, meta: true };   // el de la meta: más y más alto, con papelitos
@@ -44,10 +43,10 @@ const VIAJE_HOY = (() => {
   function dibujo(el, v) {
     const caja = el.querySelector(".vr-dib"), titulo = el.querySelector(".vr-t"), falta = el.querySelector(".vr-falta"), kms = el.querySelector(".vr-km");
     const finales = [titulo.textContent, falta.textContent, kms.textContent];   // los de Python, para cuando queda quieto
-    let W = 0, svg, hecho, corredor, papeles = null, lugares = [], ultimo = [v.km, 0, false, null, null];
+    let W = 0, svg, hecho, corredor, piquito, marca, papeles = null, lugares = [], ultimo = [v.km, 0, false, null, null];
     // en un grupo la lista trae primero a quien mira: se voltea para que vaya al frente (y encima)
     const grupo = v.corredores ? v.corredores.map((c) => ({ foto: c.foto, color: DIBUJOS.col("g" + c.color) })).reverse() : null;
-    const extra = grupo ? CORREDOR.caja(grupo.length, 0, K).x1 - CORREDOR.caja(1, 0, K).x1 : 0, orilla = ORILLA + extra, choca = CHOCA + extra;
+    const medio = CORREDOR.caja ? CORREDOR.caja(grupo ? grupo.length : 1, 0, K, SEP).x1 : 22 * K;   // medio ancho de quienes corren
 
     function arma() {
       W = caja.clientWidth;
@@ -57,26 +56,31 @@ const VIAJE_HOY = (() => {
       svg = nodo("svg", { viewBox: `0 0 ${W} ${ALTO}` });
       caja.appendChild(svg);
       const x = (k) => MARGEN + (W - 2 * MARGEN) * (k / v.total);
-      // el camino va por debajo de las ciudades, sin cruzarlas: punteado lo que falta, seguido lo recorrido
+      // la línea: punteado lo que falta, seguido lo recorrido
       const raya = (hasta, color, mas = {}) => nodo("line", { x1: x(0), x2: x(hasta), y1: Y, y2: Y, stroke: color, "stroke-width": 4, "stroke-linecap": "round", ...mas }, svg);
       raya(v.total, "var(--muted)", { "stroke-dasharray": "0.1 8", opacity: 0.7 });
       hecho = raya(0, "var(--accent)");
+      // cada ciudad: su punto en la línea y su dibujo debajo
       lugares = v.lugares.map((s) => {
-        const fuera = nodo("g", { transform: `translate(${x(s.km)} ${Y - 7}) scale(${KD})` }, svg), g = nodo("g", { class: "vr-lugar" }, fuera);
+        const p = nodo("circle", { cx: x(s.km), cy: Y, r: 4, class: "vr-punto" }, svg);
+        const fuera = nodo("g", { transform: `translate(${x(s.km)} ${Y + BASE}) scale(${KD})` }, svg), g = nodo("g", { class: "vr-lugar" }, fuera);
         g.innerHTML = DIBUJOS.dib(s.dibujo);
-        return { ...s, g, x: x(s.km), texto: null, brinco: false };
+        return { ...s, p, g, x: x(s.km), texto: null };
       });
       // nombres: primero salida, meta y la que sigue; los demás solo si caben sin encimarse
       const fin = lugares.length - 1, sigue = lugares.findIndex((s) => s.km > v.km), puestos = [];
       new Set([0, fin, sigue < 0 ? fin : sigue, ...lugares.keys()]).forEach((i) => {
         const s = lugares[i];
-        const t = nodo("text", { y: ALTO - 3, x: i === 0 ? 0 : i === fin ? W : s.x, "text-anchor": i === 0 ? "start" : i === fin ? "end" : "middle", class: "vr-nom" }, svg);
+        const t = nodo("text", { y: Y + NOM, x: i === 0 ? 0 : i === fin ? W : s.x, "text-anchor": i === 0 ? "start" : i === fin ? "end" : "middle", class: "vr-nom" }, svg);
         t.textContent = s.nombre;
         const w = t.getComputedTextLength(), x0 = i === 0 ? 0 : i === fin ? W - w : s.x - w / 2;
         if (x0 < 0 || x0 + w > W || puestos.some(([a, b]) => x0 < b + 8 && x0 + w > a - 8)) t.remove();
         else { puestos.push([x0, x0 + w]); s.texto = t; }
       });
-      corredor = grupo ? CORREDOR.peloton(svg, grupo, 0) : CORREDOR.monito(svg, { foto: v.foto });
+      // el piquito y el punto del km exacto; luego quienes corren (encima)
+      piquito = nodo("path", { fill: "var(--ink)", opacity: 0.85 }, svg);
+      marca = nodo("circle", { r: 6, fill: "var(--accent)", stroke: "var(--surface)", "stroke-width": 2.5 }, svg);
+      corredor = grupo ? CORREDOR.peloton(svg, grupo, 0, SEP) : CORREDOR.monito(svg, { foto: v.foto });
       corredor.x = x;
       pinta(...ultimo);
     }
@@ -92,7 +96,7 @@ const VIAJE_HOY = (() => {
         const t = (f - (i % 2) * 900) / 1000;   // dos tandas
         const vx = Math.sin(i * 12.9) * 150, vy = -70 - Math.abs(Math.sin(i * 4.7)) * 75, visible = t > 0 && t < 1.8;
         n.setAttribute("opacity", visible ? Math.min(1, (1.8 - t) * 2) : 0);
-        if (visible) n.setAttribute("transform", `translate(${x + vx * t * (1 - t * 0.2)} ${Y - 34 + vy * t + 90 * t * t}) rotate(${i * 40 + t * 420})`);
+        if (visible) n.setAttribute("transform", `translate(${x + vx * t * (1 - t * 0.2)} ${Y - PIES - 26 + vy * t + 90 * t * t}) rotate(${i * 40 + t * 420})`);
       });
     }
 
@@ -104,23 +108,27 @@ const VIAJE_HOY = (() => {
       falta.textContent = letrero || (quieto ? finales[1] : sigue ? T("sitio.viaje.hoy_falta", { n: num(sigue.km - k), lugar: sigue.nombre }) : "");
       kms.textContent = quieto ? finales[2] : T("sitio.viaje.hoy_km", { km: num(k), total: fmt(v.total, 0) });
       if (!corredor) return;
-      hecho.setAttribute("x2", corredor.x(k));
+      const xk = corredor.x(k);
+      hecho.setAttribute("x2", xk);
       hecho.setAttribute("visibility", k > 0 ? "visible" : "hidden");
-      const donde = Math.min(Math.max(corredor.x(k), MARGEN + orilla), W - MARGEN - orilla);   // en las orillas no tapa salida ni meta
-      let salto = corre ? Math.abs(Math.sin(ms / 95)) * 2.5 : 0, lado = 1;
+      marca.setAttribute("cx", xk);
+      marca.setAttribute("cy", Y);
+      const donde = Math.min(Math.max(xk, medio + 2), W - medio - 2);   // quienes corren no se salen de la tarjeta; el piquito sí apunta al km exacto
+      const pb = Math.min(Math.max(xk, donde - medio + 5), donde + medio - 5);
+      piquito.setAttribute("d", `M${pb - 5} ${Y - PIES + 2}L${pb + 5} ${Y - PIES + 2}L${xk} ${Y - 7}Z`);
+      let salto = corre ? Math.abs(Math.sin(ms / 95)) * 2 : 0, lado = 1;
       if (fiesta) {
         const vuelta = (fiesta.f / fiesta.dura) * fiesta.saltos;
         salto = Math.abs(Math.sin(vuelta * Math.PI)) * fiesta.alto;
         if (fiesta.meta && Math.floor(vuelta) % 2) lado = -1;   // en la meta voltea de un lado a otro
       }
-      corredor.coloca(donde, Y - 4 - salto, K, lado);
+      corredor.coloca(donde, Y - PIES - salto, K, lado);
       corredor.pose(corre ? "corre" : fiesta || llego ? "gana" : "quieto", corre ? ms / 95 : fiesta ? fiesta.f / 90 : 0);
       lugares.forEach((s) => {
-        const si = k >= s.km, tapado = Math.abs(donde - s.x) < choca;
+        const si = k >= s.km;
+        s.p.classList.toggle("si", si);
         s.g.classList.toggle("si", si);
-        s.g.classList.toggle("tapado", tapado);
         if (s.texto) s.texto.classList.toggle("si", si);
-        if (s.brinco && !tapado) { s.brinco = false; s.g.classList.add("vr-brinca"); }   // brinca cuando el corredor lo deja ver
       });
       if (fiesta && fiesta.meta) confeti(donde, fiesta.f);
       else if (papeles) { papeles.remove(); papeles = null; }
@@ -129,7 +137,7 @@ const VIAJE_HOY = (() => {
     return {
       arma, pinta,
       ancho: () => W,
-      brinca: (km) => { const s = lugares.find((l) => l.km === km); if (s) s.brinco = true; },
+      brinca: (km) => { const s = lugares.find((l) => l.km === km); if (s) s.g.classList.add("vr-brinca"); },
       late: () => { const s = lugares[lugares.length - 1]; if (s) s.g.classList.add("vr-late"); },
     };
   }

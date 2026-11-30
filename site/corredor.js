@@ -83,14 +83,15 @@ const CORREDOR = (() => {
     return { g, pose, coloca };
   }
 
-  /** Lo que ocupan `n` corredores juntos (más la insignia si `resto` > 0), respecto al punto donde van: {x0, x1, y0, y1}. */
-  function caja(n, resto, k = 1) {
-    const medio = ((n - 1) * SEP) / 2 + MEDIO;
+  /** Lo que ocupan `n` corredores juntos (más la insignia si `resto` > 0), respecto al punto donde van: {x0, x1, y0, y1}. `sep` = distancia entre ellos. */
+  function caja(n, resto, k = 1, sep = SEP) {
+    const medio = ((n - 1) * sep) / 2 + MEDIO;
     return { x0: -medio * k, x1: (medio + (resto > 0 ? MAS : 0)) * k, y0: -ALTO * k, y1: BAJO * k };
   }
 
-  /** Varios corredores juntos y parejos (uno solo también vale), en el orden de la lista; `resto` > 0 agrega «+N» a la derecha. */
-  function peloton(padre, lista, resto = 0) {
+  /** Varios corredores juntos y parejos (uno solo también vale), en el orden de la lista; `resto` > 0 agrega «+N» a la derecha.
+   `sep` = distancia entre ellos (más chica, más encimados: la tarjeta de Hoy). */
+  function peloton(padre, lista, resto = 0, sep = SEP) {
     const g = el("g", { class: "v-peloton", "aria-hidden": "true" }, padre);
     const todos = lista.map((q) => monito(g, q)), n = todos.length;
     let insignia = null;
@@ -103,8 +104,8 @@ const CORREDOR = (() => {
       g,
       pose(modo, fase = 0) { todos.forEach((m, i) => m.pose(modo, fase + i * 1.9)); },
       coloca(x, y, k = 1, lado = 1) {
-        todos.forEach((m, i) => m.coloca(x + (i - (n - 1) / 2) * SEP * k, y, k, lado));
-        if (insignia) insignia.setAttribute("transform", `translate(${x + (((n - 1) / 2) * SEP + MEDIO + MAS / 2) * k} ${y + M.cy * k}) scale(${k})`);
+        todos.forEach((m, i) => m.coloca(x + (i - (n - 1) / 2) * sep * k, y, k, lado));
+        if (insignia) insignia.setAttribute("transform", `translate(${x + (((n - 1) / 2) * sep + MEDIO + MAS / 2) * k} ${y + M.cy * k}) scale(${k})`);
       },
     };
   }

@@ -1057,22 +1057,23 @@ console.log(JSON.stringify({ lista: listas[0], vistos: [...vistos], titulos: [..
 
 @con_node
 @pytest.mark.parametrize("n", [1, 2, 3])
-def test_hoy_el_peloton_no_se_sale_ni_tapa_la_salida_ni_la_meta(n):
+def test_hoy_el_peloton_no_se_sale_de_la_tarjeta_y_el_piquito_apunta_al_km(n):
     r = _tarjeta_grupo("""
-const tapadas = () => { const g = []; const busca = (x) => { if (x.attrs && x.attrs.class === "vr-lugar") g.push(x.classList.s.has("tapado")); (x.childNodes || []).forEach(busca); };
-  busca(el.partes[".vr-dib"]); return g; };
+const busca = (x, f, g = []) => { if (f(x)) g.push(x); (x.childNodes || []).forEach((h) => busca(h, f, g)); return g; };
 let el; const orillas = [];
 for (const km of [0, 35]) {
   el = tarjeta(); const hijos = el.partes[".vr-dib"]; hijos.appendChild = elem("x").appendChild;
   VIAJE_HOY.pintar(el, deGrupo(km, %d), 7);
-  orillas.push([puestos.at(-1), tapadas()]);
+  const marca = busca(hijos, (x) => x.tag === "circle" && x.attrs.r === 6)[0], puntos = busca(hijos, (x) => x.attrs && x.attrs.class === "vr-punto");
+  orillas.push([puestos.at(-1), marca.attrs.cx, puntos.map((p) => p.classList.s.has("si"))]);
 }
-const c = CORREDOR.caja(%d, 0, 0.7);
+const c = CORREDOR.caja(%d, 0, 0.62, 27);
 console.log(JSON.stringify({ orillas, caja: [c.x0, c.x1] }));
 """ % (n, n))
-    (inicio, t0), (meta, t1) = r["orillas"]
-    assert inicio + r["caja"][0] > 18 and meta + r["caja"][1] < 320 - 18   # entre la salida y la meta, sin encimarlas
-    assert t0 and not t0[0] and not t0[-1] and not t1[0] and not t1[-1]
+    (inicio, m0, p0), (meta, m1, p1) = r["orillas"]
+    assert inicio + r["caja"][0] >= 0 and meta + r["caja"][1] <= 320   # quienes corren no se salen de la tarjeta
+    assert m0 == 18 and m1 == 320 - 18   # el punto del km exacto: en la salida y en la meta
+    assert p0 == [True, False, False] and p1 == [True, True, True]   # los puntos de las ciudades ya pasadas se encienden
 
 
 @con_node
