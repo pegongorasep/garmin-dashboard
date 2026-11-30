@@ -1,13 +1,14 @@
 /* Franja de sincronización: fija hasta arriba, sin cerrar, misma altura en todos los estados. Sin librerías.
    La lógica (textos, porcentaje, acción) la manda Python en GET /api/sync; aquí solo se pinta y se sondea.
-   Expone window.Franja.empezar(tipo) y emite `franja:lista` (al terminar bien lo que se vio correr) y `franja:estado` {viva}.
+   Expone window.Franja.empezar(tipo) y emite `franja:lista` (al terminar bien lo que se vio correr), `franja:estado` {viva} y
+   `franja:mes` {n, total} (el historial pasó al mes siguiente: ya llegó el anterior).
    `Franja.crear({dentro, url, alEsconder})` arma otra igual dentro de un elemento (el admin sincronizando a otra persona en /admin):
    sondea y pide en `url`, no emite eventos y llama `alEsconder` cuando se quita. */
 (function () {
   if (window.Franja || /^\/a\//.test(location.pathname)) return;   // un coach viendo a su atleta no sincroniza por él
   const script = document.currentScript;
   const CSRF = (script && script.dataset.campo) || "";
-  const OK_MS = 4000, ERROR_MS = 10000;   // un error se ve 10 s (salvo «Falta tu historial», que sigue hasta reintentar)
+  const OK_MS = 4000, ERROR_MS = 10000, FALLOS_SEGUIDOS = 3;   // un error se ve 10 s (salvo «Falta tu historial», que sigue hasta reintentar)
   const TAU_CORRE = 100, TAU_GATEA = 5000;
   const quieto = () => window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -16,6 +17,7 @@
     // Dos modos, un solo componente: en la página del sitio (con `.encabezado .act`) el texto ocupa la ranura de «Actualizado hace…»
     // y una barra de 3 px absoluta pega al borde de abajo del encabezado; en las demás páginas, una franja fija que flota sin empujar nada.
     let flota = null, enc = null, pend = null, temporizador = null, ocultar = null, vistaViva = false, viva = false, ultimo = null, visible = false, enviando = false, generacion = 0;
+    let tipoVivo = null, ultimoMes = null, fallos = 0;   // tipo del último estado vivo, último mes visto y sondeos fallidos seguidos
 
     // Avance fluido: Python manda `porcentaje` (donde va) y `tope` (donde empieza el paso siguiente). Entre avisos la barra gatea de forma
     // asintótica hacia el tope sin llegar; con un aviso nuevo corre a él en ~300 ms. Nunca retrocede; sin animación con la pestaña oculta.
@@ -97,7 +99,7 @@
       visible = si;
       const { m, cab } = destino();
       if (cab) cab.classList.toggle("sync-on", si); else if (m !== pend) m.raiz.hidden = !si;
-      if (!si) { actual = m; reiniciar(); terminal = true; if (op.alEsconder) op.alEsconder(); }   // al esconderse, el ancho vuelve a 0 (sin animación) para la próxima vez
+      if (!si) { actual = m; reiniciar(); terminal = true; tipoVivo = ultimoMes = null; if (op.alEsconder) op.alEsconder(); }   // al esconderse, el ancho vuelve a 0 (sin animación) para la próxima vez
     }
 
     function reponer() { if (visible && ultimo) pintar(ultimo); }   // el sitio repinta el encabezado: la franja se vuelve a colgar
@@ -114,6 +116,14 @@
       if (!s) { ponerViva(false); mostrar(false); return; }
       const { m } = destino();
       const termino = s.estado === "ok" || s.estado === "error";
+      // Una sola pasada para todo el año: entre meses no llega un estado terminal, así que la barra no se reinicia;
+      // solo cuando cambia el tipo (la comprobación de un día da paso al historial) vuelve a 0.
+      if (!termino && tipoVivo && s.tipo && s.tipo !== tipoVivo) reiniciar();
+      if (!termino && s.tipo) tipoVivo = s.tipo;
+      if (s.mes && typeof s.mes.n === "number") {
+        if (ultimoMes !== null && s.mes.n > ultimoMes) emitir("franja:mes", { n: s.mes.n, total: s.mes.total });
+        ultimoMes = s.mes.n;
+      }
       m.texto.textContent = s.texto || "";
       m.raiz.dataset.estado = s.estado;
       if (m.barra) m.barra.dataset.estado = s.estado;
@@ -151,9 +161,14 @@
         const r = await fetch(url, { cache: "no-store", credentials: "same-origin" });
         if (!r.ok) throw new Error("sync");
         const j = await r.json();
+        fallos = 0;
         if (version === generacion && !enviando) pintar(j.sinc);
       } catch (e) {
-        if (version === generacion && viva && !enviando) pintar({ estado: "error", texto: script.dataset.fallo, porcentaje: 0 });
+        // Un tropiezo suelto de red o un 5xx no mata la franja: se sigue preguntando; solo al tercero seguido se pinta el error.
+        if (version !== generacion || !viva || enviando) return;
+        if (++fallos >= FALLOS_SEGUIDOS) { fallos = 0; pintar({ estado: "error", texto: script.dataset.fallo, porcentaje: 0 }); return; }
+        clearTimeout(temporizador);
+        temporizador = setTimeout(sondear, document.hidden ? 5000 : 2000);
       }
     }
 

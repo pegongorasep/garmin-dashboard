@@ -82,12 +82,27 @@ def siguiente_bloque(hasta: str | None, hoy: date) -> str | None:
     return (h - timedelta(days=BLOQUE_DIAS)).isoformat()
 
 
+def hechos_de(u: Usuario, hoy: date) -> int:
+    """Meses del historial que ya llegaron (0 a BLOQUES-1), según hasta dónde va la persona."""
+    hechos = (hoy - date.fromisoformat(u.historial_hasta)).days // BLOQUE_DIAS if u.historial_hasta else 0
+    return max(0, min(BLOQUES - 1, hechos))
+
+
+def indice_mes(s: Sincronizacion, u: Usuario | None, hoy: date) -> int | None:
+    """Mes (0 a BLOQUES-1) que baja una sincronización del historial: por su `hasta`; si aún no arranca (sin `hasta` ni corrida),
+    los meses hechos de la persona. None = motor viejo que baja todo de golpe (o sin persona a quien preguntar)."""
+    if s.hasta:
+        return max(0, min(BLOQUES - 1, (s.creada.date() - date.fromisoformat(s.hasta)).days // BLOQUE_DIAS))
+    if s.run_id is None and u is not None:
+        return hechos_de(u, hoy)
+    return None
+
+
 def meses(u: Usuario, hoy: date) -> dict | None:
     """Avance del historial por bloques para Hoy: {hechos, total} (None si no se está bajando por bloques)."""
     if not u.historial_pendiente or not u.repo_id:
         return None
-    hechos = (hoy - date.fromisoformat(u.historial_hasta)).days // BLOQUE_DIAS if u.historial_hasta else 0
-    return {"hechos": max(0, min(BLOQUES - 1, hechos)), "total": BLOQUES}
+    return {"hechos": hechos_de(u, hoy), "total": BLOQUES}
 
 
 def rango(tipo: str, db: Session, u: Usuario) -> tuple[int, int]:

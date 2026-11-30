@@ -96,7 +96,7 @@ Conexión con Garmin y GitHub
 - `tubo.py`: `/api/tubo/*`: recibe el paquete con token OIDC y da instrucciones al workflow. Rutas.
 - `datos.py`: guarda y lee los datos de Garmin (`datos_garmin`; subir es upsert, nunca borra). Lógica.
 - `github_app.py`: cliente mínimo de la GitHub App. `conexion.py`: instalar la App en el repo de la persona y disparar corridas. Rutas.
-- `sincronizar.py`: estado de cada sincronización (lógica). `sync_web.py`: `/api/sync` (botón Sincronizar y franja). Rutas.
+- `sincronizar.py`: estado de cada sincronización (lógica; `indice_mes`/`hechos_de`: el mes 0–11 del historial). `sync_web.py`: `/api/sync` (botón Sincronizar y franja). Una sola barra de 0 a 100 % para los 12 meses (`porcentaje(s, mes)`; `mes` {n, total} en el JSON); entre un mes y el siguiente `_entre_meses` da un estado vivo «esperando» (`ESPERA_SIGUIENTE_S` = 180 s; pasado ese tiempo, «Falta tu historial» con Reintentar). `tubo.sinc_del_run` devuelve None si esa corrida ya cerró su sincronización (un aviso tardío no toca la del mes siguiente). Rutas.
 - `garmin_key.py`: `/garmin/key`, guía cuando Garmin rechaza la key. Rutas.
 
 Plan, ajustes y datos propios
@@ -143,7 +143,7 @@ Páginas varias
 - `corredor.js` (objeto `CORREDOR`: `monito`, `peloton`, `caja`): el corredor «cabezón» en SVG (cara = foto o color con banda; colores `--viaje-mono-*`). Se pide con Tu viaje (antes de escenas.js y viaje.js) o con la tarjeta de Hoy (`dif-corredor-js`). Poses: quieto, corre, festeja y gana (brazos por fuera de la cabeza; la de la tarjeta). En el mapa, `ponerCorredor` (viaje.js) lo mueve desde lo último visto en el teléfono (`viaje-km-<llave>-<p|g<id>>-<ruta>`) solo en la ruta en curso (o la recién terminada con su llegada por salir) y con el mapa a la vista; esconde el dibujo del lugar que tapa.
 - `pronto.js`: primer `<script>` del `<head>` de `index.html` (solo ahí): pide `data.json` de inmediato (`window.PEDIDO_DATOS`); `iniciar()` de `vistas.js` lo toma una sola vez.
 - `notif.js` (objeto `NOTIF`): notificaciones en este navegador (qué puede el aparato, qué tarjeta toca en Hoy, suscribir y reparar); lo usan Hoy y `/notificaciones`.
-- `franja.js`: franja de sincronización (`window.Franja`). `actualizar.js`: registra el service worker y ofrece la versión nueva.
+- `franja.js`: franja de sincronización (`window.Franja`; eventos `franja:lista`, `franja:estado` y `franja:mes`; no se reinicia entre meses, sí al cambiar de tipo; error de conexión solo al 3.er sondeo fallido seguido). `actualizar.js`: registra el service worker y ofrece la versión nueva.
 - `sw.js`: service worker (`VERSION`, lista `ESTATICOS` solo con lo que no lleva versión; no intercepta nada con `?v=`). `manifest.webmanifest` e íconos PNG: la PWA.
 - `tokens.css` e `iconos.js`: GENERADOS por `scripts/tokens.py`; no se editan a mano. `fuentes/`, `dibujo-github.svg`: recursos.
 - `data.json` (generado por build; no se versiona) e `i18n/{es,en}.json` (generados por build; sí se versionan).
@@ -194,7 +194,7 @@ Páginas varias
 **Archivo nuevo de `site/`**
 1. Agrégalo a `ESTATICOS_SITE` en `web/sitio.py` (si no, `/archivo` da 404) y, si carga en las páginas, ponlo en las plantillas con `{{ "/x.js"|est }}` (versión por contenido, `web/version.py`; el HTML de `site/` se reescribe solo). `ESTATICOS` de `site/sw.js` es solo para lo que no lleva versión.
 2. Cárgalo en `site/index.html` (y en `catalogo.html` si aplica); orden: `base.js` primero.
-3. Sube `VERSION` en `site/sw.js` (hoy `"v170"` -> `"v171"`) y actualiza la aserción en `tests/test_autorizar.py` (y en `tests/test_web_version.py`; busca `VERSION = "v`). Es lo que hace que la app abierta ofrezca actualizar.
+3. Sube `VERSION` en `site/sw.js` (hoy `"v174"` -> `"v175"`) y actualiza la aserción en `tests/test_autorizar.py` (y en `tests/test_web_version.py`; busca `VERSION = "v`). Es lo que hace que la app abierta ofrezca actualizar.
 4. Colores y espacios solo con variables de `tokens.css`; los valores crudos permitidos están en `tests/test_componentes.py`. `tokens.css` e `iconos.js` se generan: edita `diseno/tokens.json` o `diseno/iconos/*.svg` y corre `.venv/bin/python scripts/tokens.py`.
 5. Si el archivo entra a la imagen: `COPY site/` ya lo cubre. Si es un directorio nuevo de la raíz, agrégalo al `Dockerfile`.
 

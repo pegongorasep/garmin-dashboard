@@ -131,7 +131,8 @@ def _entero_acotado(v):
 
 
 def sinc_del_run(db: Session, u: Usuario, claims: dict):
-    """Sincronización viva de esa corrida; si no hay (o la corrida no se conoce), la viva sin corrida asignada."""
+    """Sincronización viva de esa corrida; si la corrida no se conoce, la viva sin corrida asignada. Si la corrida ya tuvo
+    una sincronización y ninguna sigue viva (ya la cerró la subida), None: un aviso tardío no debe caer en la del mes siguiente."""
     from . import sincronizar
     run_id = _entero(claims.get("run_id"))
     if run_id is not None:
@@ -140,6 +141,8 @@ def sinc_del_run(db: Session, u: Usuario, claims: dict):
                       .order_by(Sincronizacion.id.desc()).limit(1))
         if s is not None:
             return s
+        if db.scalar(select(Sincronizacion.id).where(Sincronizacion.usuario_id == u.id, Sincronizacion.run_id == run_id).limit(1)):
+            return None
     sincronizar.actual(db, u.id, incluir_programadas=True)   # caduca las vivas viejas
     programada = claims.get("event_name") == "schedule"
     vivas = [x for x in sincronizar._vivas(db, u.id, True) if (x.tipo == "programada") == programada

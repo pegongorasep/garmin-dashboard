@@ -795,7 +795,7 @@ html:not(.js) dialog.dialogo-pagina [data-cierra] { display: none; }
 .encabezado.sync-on .act { font-size: 0; line-height: 0; }   /* también esconde el « · » suelto */
 .encabezado.sync-on .act > :not(.franja-enc) { display: none; }
 .franja-enc { display: none; }
-.encabezado.sync-on .franja-enc { display: flex; gap: var(--space-8); min-width: 0; font-size: 12.5px; line-height: 20px; }
+.encabezado.sync-on .franja-enc { display: flex; gap: var(--space-8); min-width: 0; font-size: 12.5px; line-height: 20px; max-width: 100%; overflow: hidden; }   /* texto largo (nota «mes N de 12»): se corta con puntos suspensivos */
 .franja-enc .franja-t { font: inherit; font-weight: 600; color: var(--ink-2); }
 .franja-enc .franja-b { height: auto; padding: 0; border: 0; font: inherit; font-weight: 600; text-decoration: underline; }
 .franja-enc-barra { display: none; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--axis); overflow: hidden; pointer-events: none; }

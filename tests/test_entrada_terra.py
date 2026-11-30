@@ -120,3 +120,15 @@ def test_franja_doble_clic_get_anterior_403_y_red():
         pytest.skip('Node no está instalado')
     raiz = Path(__file__).resolve().parent.parent
     subprocess.run([node, str(raiz / 'tests/fixtures/franja_carrera.js'), str(raiz / 'site/franja.js')], check=True, timeout=10)
+
+
+def test_franja_meses_del_historial_sin_reinicio_y_con_fallos_sueltos():
+    import shutil
+    import subprocess
+    from pathlib import Path
+    import pytest
+    node = shutil.which('node')
+    if not node:
+        pytest.skip('Node no está instalado')
+    raiz = Path(__file__).resolve().parent.parent
+    subprocess.run([node, str(raiz / 'tests/fixtures/franja_mes.js'), str(raiz / 'site/franja.js')], check=True, timeout=10)

@@ -1,7 +1,7 @@
 """Conexión C8: API del botón «Sincronizar» y de la franja de avance (POST/GET /api/sync).
 Reutiliza `conexion.disparar` y `conexion.estado_secreto`; nunca expone sincronizaciones programadas."""
 import logging
-from datetime import date, timedelta
+from datetime import timedelta
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
@@ -18,6 +18,7 @@ DISPAROS_POR_HORA = 6
 RECIENTE_S = 60          # cuánto sigue visible «✓ ¡Listo!»
 SIN_AVISOS_S = 20        # sin avisos del motor: se mira la corrida en GitHub
 CACHE_S = 10
+ESPERA_SIGUIENTE_S = 180   # entre un mes del historial y el siguiente: GitHub tarda en arrancar la corrida
 PORCENTAJE = {"arranca": 5, "prepara": 15, "busca": 25, "encuentra": 30, "detalles": 30, "salud": 80, "sube": 90,
               "termina": 100}
 URL_APP = "/conectar/github?para=conectado"
@@ -29,7 +30,18 @@ ACCIONES = {   # error -> (clave de texto, clave del botón, url | None, post ti
 }
 
 
-def porcentaje(s: Sincronizacion) -> int:
+def porcentaje(s: Sincronizacion, mes: int | None = None) -> float:
+    """Con `mes` (historial por bloques) la barra cuenta todo el año: los meses hechos más lo que va el paso, entre BLOQUES.
+    Nunca llega a 100 antes de `ok`."""
+    if mes is not None:
+        if s.estado == "ok":
+            return 100
+        pct = round((mes * 100 + _paso(s)) / sincronizar.BLOQUES, 1)
+        return min(pct, 99.9)
+    return _paso(s)
+
+
+def _paso(s: Sincronizacion) -> int:
     if s.estado == "ok":
         return 100
     if s.paso == "detalles" and s.total:
@@ -37,20 +49,24 @@ def porcentaje(s: Sincronizacion) -> int:
     return PORCENTAJE.get(s.paso or "arranca", 5) if s.estado != "esperando" else 5
 
 
-def tope(s: Sincronizacion) -> int:
+def tope(s: Sincronizacion, mes: int | None = None) -> float:
     """Porcentaje donde empieza el paso siguiente: la barra gatea hacia él sin llegar (el JS solo anima entre `porcentaje` y `tope`)."""
-    pct = porcentaje(s)
+    pct = _paso(s)
     if s.estado in ("ok", "error"):
-        return pct
+        return porcentaje(s, mes)
     if s.estado != "esperando" and s.paso == "detalles" and s.total:
         i = max(0, min(s.hechos or 0, s.total))
-        return 30 + round(45 * (i + 1) / s.total) if i < s.total else PORCENTAJE["salud"]
-    return min((v for v in PORCENTAJE.values() if v > pct), default=100)
+        t = 30 + round(45 * (i + 1) / s.total) if i < s.total else PORCENTAJE["salud"]
+    else:
+        t = min((v for v in PORCENTAJE.values() if v > pct), default=100)
+    return t if mes is None else round((mes * 100 + t) / sincronizar.BLOQUES, 1)
 
 
-def texto(s: Sincronizacion, t) -> str:
+def texto(s: Sincronizacion, t, mes: int | None = None) -> str:
     if s.estado == "ok":
         n = s.nuevas or 0
+        if s.tipo == "historial" and s.hasta:   # el último mes: sus `nuevas` no dicen nada del año
+            return t("sync.al_dia")
         base = t("sync.listo_n", n=n) if n > 1 else t("sync.listo_1") if n == 1 else t("sync.al_dia")
         return base
     if s.estado == "error":
@@ -63,10 +79,15 @@ def texto(s: Sincronizacion, t) -> str:
         out = t("sync.detalles", hechos=min(s.hechos or 0, s.total), total=s.total)
     else:
         out = t("sync.p_" + ("sube" if paso == "termina" else paso))
-    if s.tipo == "historial" and paso in ("busca", "encuentra", "detalles"):
-        n = (s.creada.date() - date.fromisoformat(s.hasta)).days // sincronizar.BLOQUE_DIAS + 1 if s.hasta else 0
-        out += t("sync.nota_bloque", n=min(n, sincronizar.BLOQUES), total=sincronizar.BLOQUES) if n else t("sync.nota_historial")
+    if s.tipo == "historial" and mes is not None:   # en todos los pasos: el mes en que va
+        out += nota_mes(mes, t)
+    elif s.tipo == "historial" and paso in ("busca", "encuentra", "detalles"):   # motor viejo: baja todo de golpe
+        out += t("sync.nota_historial")
     return out
+
+
+def nota_mes(mes: int, t) -> str:
+    return t("sync.nota_bloque", n=mes + 1, total=sincronizar.BLOQUES)
 
 
 def accion(s: Sincronizacion, t) -> dict | None:
@@ -81,13 +102,18 @@ def accion(s: Sincronizacion, t) -> dict | None:
     return {"texto": t(boton), "post": {"url": "/api/sync", "tipo": post}}
 
 
-def a_json(s: Sincronizacion, t) -> dict:
+def a_json(s: Sincronizacion, t, u: Usuario | None = None) -> dict:
     hace = None
     if s.terminada is not None:
         hace = max(0, int((ahora() - s.terminada).total_seconds()))
+    mes = sincronizar.indice_mes(s, u, ahora().date()) if s.tipo == "historial" else None
     return {"estado": s.estado, "tipo": s.tipo, "paso": s.paso, "hechos": s.hechos, "total": s.total,
-            "nuevas": s.nuevas, "error": s.error, "texto": texto(s, t), "porcentaje": porcentaje(s), "tope": tope(s),
-            "terminada_hace_s": hace, "accion": accion(s, t)}
+            "nuevas": s.nuevas, "error": s.error, "texto": texto(s, t, mes), "porcentaje": porcentaje(s, mes), "tope": tope(s, mes),
+            "terminada_hace_s": hace, "accion": accion(s, t), "mes": _mes_json(mes)}
+
+
+def _mes_json(mes: int | None) -> dict | None:
+    return {"n": mes + 1, "total": sincronizar.BLOQUES} if mes is not None else None
 
 
 def _reciente(db: Session, uid: int) -> Sincronizacion | None:
@@ -155,6 +181,30 @@ def _historial_fallido(db: Session, u: Usuario) -> Sincronizacion | None:
                   .order_by(Sincronizacion.id.desc()).limit(1))
     return s if s is not None and s.estado == "error" else None
 
+
+def _entre_meses(db: Session, settings, u: Usuario, t) -> dict | None:
+    """Entre un mes del historial y el siguiente aún no hay sincronización viva: sin esto la franja vería un hueco y dejaría de
+    preguntar. Con el último mes bien terminado: un estado vivo («esperando») por ESPERA_SIGUIENTE_S; pasado ese tiempo, el
+    error «Falta tu historial» con Reintentar. Solo con la GitHub App y sin escribir nada."""
+    if not (u.historial_pendiente and settings.app_github and conexion._gh_listo(u)):
+        return None
+    ult = db.scalar(select(Sincronizacion).where(Sincronizacion.usuario_id == u.id, Sincronizacion.tipo.in_(("historial", "comprobacion")))
+                    .order_by(Sincronizacion.id.desc()).limit(1))
+    if ult is None or ult.estado != "ok":
+        return None
+    hechos = sincronizar.hechos_de(u, ahora().date())
+    hace = max(0, int((ahora() - (ult.terminada or ult.actualizada)).total_seconds()))
+    pct = round(hechos * 100 / sincronizar.BLOQUES, 1)
+    base = {"tipo": "historial", "hechos": None, "total": None, "nuevas": None, "terminada_hace_s": None, "mes": _mes_json(hechos),
+            "porcentaje": pct, "tope": pct}
+    if hace < ESPERA_SIGUIENTE_S:
+        return {**base, "estado": "esperando", "paso": None, "error": None, "accion": None,
+                "tope": round((hechos * 100 + PORCENTAJE["arranca"]) / sincronizar.BLOQUES, 1),
+                "texto": t("sync.p_arranca") + nota_mes(hechos, t)}
+    return {**base, "estado": "error", "paso": None, "error": "otra", "texto": t("sync.falta_historial"), "terminada_hace_s": hace,
+            "accion": {"texto": t("sync.b_reintentar"), "post": {"url": "/api/sync", "tipo": "historial"}}}
+
+
 router = APIRouter()
 
 
@@ -167,10 +217,13 @@ def estado_de(request: Request, db: Session, settings, usuario: Usuario) -> dict
         if not conexion._gh_listo(usuario):   # se soltó la instalación: se responde como sin app
             return {"sinc": None}
         db.refresh(viva)
-    s = viva if viva is not None and viva.estado in sincronizar.VIVAS else _reciente(db, usuario.id)
+    s = viva if viva is not None and viva.estado in sincronizar.VIVAS else None
     if s is None:
-        s = _historial_fallido(db, usuario)
-    return {"sinc": a_json(s, request.state.t) if s is not None else None}
+        entre = _entre_meses(db, settings, usuario, request.state.t)
+        if entre is not None:
+            return {"sinc": entre}
+        s = _reciente(db, usuario.id) or _historial_fallido(db, usuario)
+    return {"sinc": a_json(s, request.state.t, usuario) if s is not None else None}
 
 
 def pedir_de(request: Request, db: Session, settings, usuario: Usuario, pedido: str | None, limite: bool = True, sin_app=None):
@@ -182,7 +235,7 @@ def pedir_de(request: Request, db: Session, settings, usuario: Usuario, pedido: 
         return sin_app
     viva = sincronizar.actual(db, usuario.id)
     if viva is not None:
-        return {"sinc": a_json(viva, t), "nueva": False}
+        return {"sinc": a_json(viva, t, usuario), "nueva": False}
     tipo = "historial" if usuario.historial_pendiente else "treinta" if pedido == "treinta" else "normal"
     desde = ahora() - timedelta(hours=1)
     hechos = db.scalar(select(func.count()).select_from(Sincronizacion).where(
@@ -203,11 +256,11 @@ def pedir_de(request: Request, db: Session, settings, usuario: Usuario, pedido: 
     if secreto != "listo":
         sinc, _ = sincronizar.pedir(db, usuario, tipo)
         sincronizar.terminar(db, sinc, ok=False, error={"falta": "sin_key", "nombre_mal": "nombre_mal"}.get(secreto, "otra"))
-        return {"sinc": a_json(sinc, t), "nueva": True}
+        return {"sinc": a_json(sinc, t, usuario), "nueva": True}
     sinc = conexion.disparar(db, usuario, tipo, gh)
     if sinc is None:   # desinstalaron la app: disparar soltó la instalación
         return sin_app
-    return {"sinc": a_json(sinc, t), "nueva": True}
+    return {"sinc": a_json(sinc, t, usuario), "nueva": True}
 
 
 @router.get("/api/sync")

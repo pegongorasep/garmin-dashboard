@@ -356,6 +356,10 @@ const ES_SITIO = !!$("app");
 if (ES_SITIO) {
 window.addEventListener("viaje:cambio", () => recargarDatos(true));
 window.addEventListener("franja:lista", () => recargarDatos());
+window.addEventListener("franja:mes", () => {   // llegó otro mes del historial: «Llevamos N de 12 meses» de Hoy se pone al día
+  const barras = (((datos || {}).ui || {}).primer_inicio || {}).barras;
+  if (barras && barras.vista === "historial") recargarDatos();
+});
 document.addEventListener("visibilitychange", () => { if (!document.hidden) DS.animar.unaVez(); CELEBRA_HOY.revisar(); });   // lo que esperaba a que se viera
 window.addEventListener("franja:sin_app", (ev) => { ev.preventDefault(); recargarDatos(); });   // desinstalaron la app: el encabezado vuelve a ofrecer autorizar
 window.addEventListener("franja:estado", (ev) => { const b = $("sync-btn"); if (b && b.tagName === "BUTTON") b.disabled = !!(ev.detail && ev.detail.viva); });
