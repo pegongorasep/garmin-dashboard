@@ -95,8 +95,9 @@ function renderPlan(d) {
     det.distribucion ? zonaBar(det.distribucion) : null].filter(Boolean));
 }
 
-/** Líneas del «?» de las 12 semanas: cada una con su muestra dibujada con las mismas piezas que los cuadritos reales. */
-function ayudaSemanas() {
+/** Líneas del «?» de las 12 semanas: cada una con su muestra dibujada con las mismas piezas que los cuadritos reales.
+ *  `porqueDescarga`: la lectura de «¿Por qué?» junto a la semana de descarga (null = sin liga). */
+function ayudaSemanas(porqueDescarga = null) {
   const mini = (c) => h("span", { class: `mini-sem ${c}` });
   const ev = (k) => h("span", { class: "sem-ev", "data-ev": k }, DS.ico(ICONO_MARCA[k]));
   const marca = (c, t) => h("span", { class: "sem-prog", "data-cump": c }, t);
@@ -105,18 +106,20 @@ function ayudaSemanas() {
     [["anillo-actual", "anillo-carrera", "anillo-prueba"].map((c) => mini(c)), "anillos"],
     [["carrera", "prueba", "viaje", "enfermedad"].map(ev), "iconos"],
     [[marca("completa", "✓✓"), marca("casi", "✓"), marca("baja", "–")], "marcas"],
-  ].map(([m, k]) => DS.filaMuestra(m, T(`sitio.plan.ayuda_${k}`)));
+  ].map(([m, k]) => DS.filaMuestra(m, k === "desc" && porqueDescarga
+    ? [T("sitio.plan.ayuda_desc"), " ", h("a", { class: "liga", href: porqueDescarga }, T("sitio.porque"))] : T(`sitio.plan.ayuda_${k}`)));
 }
 
 /**
  * El bloque del plan de cualquier largo (8, 12, 16 semanas…): lo usan la pestaña Plan y el perfil de otra persona, con el mismo `plan` de Python
  * (en el perfil, ya filtrado en el servidor). Recibe el plan y opciones: { editarUrls ({"n/id": url}; sin ligas, solo lectura), textoDescarga,
- * sel (semana abierta al inicio), alElegir (n), titulo, clase }. No lee nada global del sitio, así vale en ambos lados.
+ * sel (semana abierta al inicio), alElegir (n), titulo, clase, porques (`ui.porques`; sin él, sin ligas «¿Por qué?») }. No lee nada global
+ * del sitio, así vale en ambos lados.
  */
-function tarjetaPlan(plan, { editarUrls = {}, textoDescarga = "", sel = null, alElegir = null, titulo = null, clase = "ancha" } = {}) {
+function tarjetaPlan(plan, { editarUrls = {}, textoDescarga = "", sel = null, alElegir = null, titulo = null, clase = "ancha", porques = {} } = {}) {
   const semanas = (plan || {}).semanas || [];
   const largo = plan.largo || semanas.length;
-  const ayuda = DS.dialogo({ titulo: T("sitio.plan.ayuda_t", { n: largo }), cuerpo: ayudaSemanas() });
+  const ayuda = DS.dialogo({ titulo: T("sitio.plan.ayuda_t", { n: largo }), cuerpo: ayudaSemanas(porques.descarga) });
   const c = DS.tarjeta({ titulo: [titulo || T("sitio.plan.n_sem", { n: largo }), DS.botonIco("ayuda", T("sitio.plan.ayuda_btn"), { onclick: () => ayuda.showModal() })], clase }, ayuda);
   if (!semanas.length) { c.append(DS.estadoVacio({ icono: null, titulo: T("sitio.plan.sin_plan") })); return c; }
   const actual = plan.semana_actual ?? null;
@@ -135,7 +138,7 @@ function tarjetaPlan(plan, { editarUrls = {}, textoDescarga = "", sel = null, al
         return h("button", { type: "button", class: `sem ${x.kind === "descarga" ? "desc" : ""} ${x.n === actual ? "actual" : ""} ${anilloSemana(x, actual)}`,
           "aria-pressed": x.n === sel ? "true" : "false",
           "aria-label": T("sitio.plan.aria", { n: x.n, e: etiquetaSemana(x), act: (x.n === actual ? T("sitio.plan.act_aria") : "") + textoMarca(x) }),
-          onclick: () => { if (alElegir) alElegir(x.n); const n = tarjetaPlan(plan, { editarUrls, textoDescarga, sel: x.n, alElegir, titulo, clase }); c.replaceWith(n); const b = n.querySelector('.sem[aria-pressed="true"]'); if (b) b.focus({ preventScroll: true }); } },
+          onclick: () => { if (alElegir) alElegir(x.n); const n = tarjetaPlan(plan, { editarUrls, textoDescarga, sel: x.n, alElegir, titulo, clase, porques }); c.replaceWith(n); const b = n.querySelector('.sem[aria-pressed="true"]'); if (b) b.focus({ preventScroll: true }); } },
           x.n === actual ? h("em", {}, T("sitio.plan.actual")) : null,
           h("span", { class: "sem-cab" }, h("strong", {}, x.n),
             iconosSemana(x).map((k) => DS.burbuja(h("span", { class: "sem-ev", "data-ev": k }, DS.ico(ICONO_MARCA[k])), textoBurbuja(x, k)))),
@@ -144,8 +147,11 @@ function tarjetaPlan(plan, { editarUrls = {}, textoDescarga = "", sel = null, al
       }))));
   }
   const est = actual === w.n ? plan.estado_sesiones ?? [] : w.estados ?? [];   // el estado de cada semana lo calcula Python
-  const filas = h("div", { class: "filas" }, (w.sessions || []).map((s) => filaSesion(s, est.find((e) => e.id === s.id), editarUrls[`${w.n}/${s.id}`]
-    ? { cuerpo: [...cuerpoPlan(s), DS.boton(T("sitio.plan.editar"), { variante: "sec", chico: true, href: editarUrls[`${w.n}/${s.id}`] })] } : {})));
+  const filas = h("div", { class: "filas" }, (w.sessions || []).map((s) => {
+    const clave = `${w.n}/${s.id}`, editar = editarUrls[clave];
+    return filaSesion(s, est.find((e) => e.id === s.id), { cuerpo: [...cuerpoPlan(s), ligaPorque((porques.sesiones || {})[clave]),
+      editar ? DS.boton(T("sitio.plan.editar"), { variante: "sec", chico: true, href: editar }) : null].filter(Boolean) });
+  }));
   const textoSesion = (s) => (unidad === "km" && s.km_est != null ? T("sitio.plan.vol_km_est", { k: fmt(s.km_est, 1) }) : T("sitio.min_n", { n: s.minutes }));
   const pintarSesiones = () => filas.querySelectorAll(".fila-ses").forEach((f, i) => { const sm = f.querySelector(".fs-n small"); if (sm && w.sessions[i]) sm.textContent = `· ${textoSesion(w.sessions[i])}`; });
   pintarSesiones();   // la unidad ya puede ser km al abrir (p. ej. el perfil de otra persona): las filas nacen en minutos
@@ -163,7 +169,7 @@ function tarjetaPlan(plan, { editarUrls = {}, textoDescarga = "", sel = null, al
 }
 
 /** La tarjeta de la pestaña Plan: el bloque con las opciones propias de quien lo ve (ligas de editar, texto de descarga, semana elegida). */
-const tarjetaDoceSemanas = (d) => tarjetaPlan(d.plan || {}, { editarUrls: ui().editar_urls || {}, textoDescarga: (ui().textos || {}).descarga, sel: planSel, alElegir: (n) => { planSel = n; } });
+const tarjetaDoceSemanas = (d) => tarjetaPlan(d.plan || {}, { editarUrls: ui().editar_urls || {}, textoDescarga: (ui().textos || {}).descarga, sel: planSel, alElegir: (n) => { planSel = n; }, porques: ui().porques || {} });
 
 /** «Repetir o retomar»: diálogo con las opciones; al elegir una pide la propuesta al servidor y la pinta con la misma tarjeta del plan. `inicial`
  *  ({accion, semana}) salta directo a la vista previa. «Sí, aplicar» manda el POST (con CSRF) y recarga; «No» cierra. Python decide todo. */

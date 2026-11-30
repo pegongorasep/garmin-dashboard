@@ -10,7 +10,7 @@ from dashboard.construir import comun as c_comun
 from dashboard.metricas import semana as mt_semana
 from plan import pasos
 from dashboard.ajustes import ConfigError, normalizar_config
-from dashboard import i18n
+from dashboard import i18n, porques
 from .errores import ErrorT, texto
 
 from . import ajustes_web as aw
@@ -48,7 +48,8 @@ def contexto(db, atleta, crudo, hoy, idioma=None):
     n = mt_semana.semana_del_plan(hoy, cfg)
     terminado = bool(plan["weeks"]) and c_comun.plan_terminado(hoy, cfg, efectivo)
     return {"cfg": cfg, "plan": plan, "n": n, "terminado": terminado, "hoy": hoy.isoformat(),
-            "editables": plan_vivo.TIPOS_EDITABLES, "tipos_evento": TIPOS_EVENTO}
+            "editables": plan_vivo.TIPOS_EDITABLES, "tipos_evento": TIPOS_EVENTO,
+            "porque_dolor": f"{calculo.APRENDE_URL}/{porques.DOLOR}"}   # «¿Por qué?» de «Estoy enfermo o lastimado»
 
 def pagina(request, usuario, db, atleta_id, status=200, **extra):
     atleta, redir = aw.resolver(db, usuario, atleta_id)

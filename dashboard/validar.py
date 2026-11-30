@@ -72,6 +72,14 @@ def problemas(datos: dict) -> list:
         formas = {"invitar": {"estado", "ocultar"}, "en_camino": {"estado", "ruta", "km", "total", "pct"}, "llego": {"estado", "ruta"}}
         if not isinstance(viaje, dict) or set(viaje) != formas.get(viaje.get("estado"), None):
             out.append("ui.viaje no vale")
+    porques = (datos.get("ui") or {}).get("porques")   # ligas «¿Por qué?»: solo rutas propias de Aprende
+    if porques is not None:
+        lectura = lambda v: bool(re.fullmatch(r"/aprende/[a-z0-9-]+", str(v)))   # noqa: E731
+        sesiones = porques.get("sesiones") if isinstance(porques, dict) else None
+        if (not isinstance(sesiones, dict) or set(porques) != {"semaforo", "zonas", "descarga", "sesiones"}
+                or not all(lectura(porques[k]) for k in ("semaforo", "zonas", "descarga"))
+                or not all(re.fullmatch(r"\d+/[\w-]+", str(k)) and lectura(v) for k, v in sesiones.items())):
+            out.append("ui.porques no vale")
     for w in (datos.get("plan") or {}).get("semanas") or []:   # km estimados del plan: número o nulo, nunca texto ni ritmo
         for ruta, v in [("plan_km", w.get("plan_km"))] + [("km_est", x.get("km_est")) for x in w.get("sessions") or []]:
             if v is not None and (isinstance(v, bool) or not isinstance(v, (int, float))):

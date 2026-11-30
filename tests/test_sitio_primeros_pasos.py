@@ -229,7 +229,7 @@ const saludoHoy = pieza("saludo"), avisoKeyRechazada = pieza("key"), avisoRetoma
 const tarjetaPlanTerminado = (d) => (d.hoy.tarjeta.tipo === "plan_terminado" ? "terminado" : null);
 const avisoCerrable = (id, p) => `aviso:${id}:${p.texto}`, accionRepetir = pieza(null);
 const filaHoy = (e) => `hoy:${e.id}`, filaPendiente = (e) => `pend:${e.id}`, filaHecha = (e) => `hecha:${e.id}`,
-  filaNoHecha = (e) => `no:${e.id}`, filaExtra = () => "extra";
+  filaNoHecha = (e) => `no:${e.id}`, filaExtra = () => "extra", porqueSesion = pieza(null);
 DS.tarjeta = (o, ...x) => ({ titulo: o.titulo, accion: o.accion || null, filas: x }); DS.estadoVacio = () => "vacia"; DS.animar = { entrada() {} };
 %s
 const d = %s;

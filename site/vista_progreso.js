@@ -322,7 +322,7 @@ function zonasCarrera(c) {
   return h("div", {}, h("h3", {}, T("sitio.zc.titulo")),
     h("div", { class: "zbar", role: "img", "aria-label": ks.map((k) => `${k} ${fmt(z[k], 0)} min`).join(", ") },
       ks.filter((k) => z[k] > 0).map((k) => h("div", { style: `flex:${z[k]} 1 0;background:var(--${k.toLowerCase()})` }))),
-    DS.leyenda(ks.map((k) => [`var(--${k.toLowerCase()})`, `${k} ${fmt(z[k], 0)}'`])));
+    DS.leyenda(ks.map((k) => [`var(--${k.toLowerCase()})`, `${k} ${fmt(z[k], 0)}'`])), ligaPorque((ui().porques || {}).zonas));
 }
 
 function comparacionCarrera(c) {

@@ -2303,6 +2303,7 @@ zonas.nota_lpm_si: "Las sesiones de tu plan van a mostrar el pulso de cada zona.
 zonas.nota_lpm_no: "Con este método las sesiones del plan muestran solo la zona, sin pulsaciones: es una estimación gruesa."
 sitio.zonas.ver: "Ver cómo"
 sitio.zonas.cambiar: "Mis zonas"
+sitio.porque: "¿Por qué?"
 sitio.zonas.origen_garmin: "Tus zonas son las de tu reloj (Garmin)."
 sitio.zonas.origen_edad: "Tus zonas salen de tu edad (220 menos tu edad). Es una estimación gruesa."
 sitio.zonas.origen_reserva: "Tus zonas salen de tu pulso máximo y tu pulso en reposo."

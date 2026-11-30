@@ -34,7 +34,7 @@ def esperado(local: bool = False):   # local = el build de Pedro (dashboard/buil
     if not local:
         cfg = {**cfg, "menu": calculo.MENU,
                "plan_acciones": calculo.PLAN_ACCIONES, "editar_urls": calculo.editar_urls(build.load_plan(ROOT)), "idioma": "es",
-               "plan_url": calculo.PLAN_URL, "zonas_url": calculo.ZONAS_URL, "cuerpo_nuevo": "/cuerpo/nuevo", "garmin_conectado": False, "garmin_ultima_subida": None}
+               "plan_url": calculo.PLAN_URL, "zonas_url": calculo.ZONAS_URL, "aprende_url": calculo.APRENDE_URL, "cuerpo_nuevo": "/cuerpo/nuevo", "garmin_conectado": False, "garmin_ultima_subida": None}
     ahora = AHORA_UTC.replace(tzinfo=ZoneInfo("UTC")).astimezone(ZoneInfo(cfg["timezone"]))
     return build.build(build.load_data(ROOT), build.load_plan(ROOT), cfg, ahora)
 

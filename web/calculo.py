@@ -44,6 +44,7 @@ def plan_acciones(idioma: str = "es") -> list[dict]:
 
 
 ZONAS_URL = "/ajustes/zonas"   # «Mis zonas»: a donde llevan los avisos y textos que hablan de zonas
+APRENDE_URL = "/aprende"   # raíz de las ligas «¿Por qué?» (ui.porques); el coach usa la misma, sin prefijo
 PLAN_URL = "/plan/acciones"   # la página del plan (ajustes en el camino, eventos, rehacer): botón «Ajustar mi plan»
 MENU = menu_de("es")
 PLAN_ACCIONES = plan_acciones("es")
@@ -75,6 +76,7 @@ def config_de(db: Session, usuario: Usuario, menu: list | None = None, idioma: s
     crudo = {**base, "menu": menu_de(idioma) if menu is None else menu,
              "plan_acciones": plan_acciones(idioma), "idioma": idioma}
     crudo["zonas_url"] = ZONAS_URL
+    crudo["aprende_url"] = APRENDE_URL
     if aj is not None and not usuario.sin_plan:
         crudo["plan_url"] = PLAN_URL
     if crudo.get("inbody", True):   # InBody activo: botón «Agregar medición» en Progreso > Cuerpo

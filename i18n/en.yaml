@@ -2303,6 +2303,7 @@ zonas.nota_lpm_si: "The sessions in your plan will show the heart rate of each z
 zonas.nota_lpm_no: "With this method the plan's sessions show only the zone, without beats per minute: it is a rough estimate."
 sitio.zonas.ver: "See how"
 sitio.zonas.cambiar: "My zones"
+sitio.porque: "Why?"
 sitio.zonas.origen_garmin: "Your zones are the ones from your watch (Garmin)."
 sitio.zonas.origen_edad: "Your zones come from your age (220 minus your age). It is a rough estimate."
 sitio.zonas.origen_reserva: "Your zones come from your max and resting heart rate."

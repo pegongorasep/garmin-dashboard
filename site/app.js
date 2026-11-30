@@ -40,6 +40,10 @@ const ui = () => (datos && datos.ui) || { categorias: [], textos: {} };
 const categoria = (id) => ui().categorias.find((c) => c.id === id) || { id, nombre: id, letra: id.slice(0, 2).toUpperCase(), clase: "azul" };
 const nombreSenal = (id) => (["hrv", "rhr", "sueno"].includes(id) ? T(`sitio.senal.${id}`) : id);
 
+/** «¿Por qué?»: liga discreta a la lectura de Aprende de esa parte; Python elige cuál (`ui.porques`, solo en la web). Sin URL, nada. */
+const ligaPorque = (url) => (url ? h("p", { class: "porque" }, h("a", { class: "liga", href: url }, T("sitio.porque"))) : null);
+const porqueSesion = (n, id) => ((ui().porques || {}).sesiones || {})[`${n}/${id}`];
+
 /** "Esfuerzo 8.7 · RPE 7" (el RPE solo si existe). */
 const textoEsfuerzo = (x) => [x.esfuerzo != null ? T("sitio.esfuerzo", { v: fmt(x.esfuerzo, 1) }) : null, x.rpe != null ? T("sitio.rpe", { v: fmt(x.rpe, 0) }) : null].filter(Boolean).join(" · ");
 const etiquetaPaso = (k) => (["warmup", "run", "walk", "cooldown"].includes(k) ? T(`sitio.paso.${k}`) : k);
@@ -156,7 +160,8 @@ function recuperacionHoy(d) {
   const ayer = d.hoy.ayer ? T("sitio.ayer", { cat: d.hoy.ayer.categoria, esf: d.hoy.ayer.esfuerzo != null ? T("sitio.ayer_esfuerzo", { v: fmt(d.hoy.ayer.esfuerzo, 1) }) : "" }) : null;
   return DS.desplegable({ titulo: [DS.punto(est.clase, T(`sitio.rec.sr_${color}`)), T("sitio.rec.titulo")], clase: "rec-linea" },
     h("p", { class: "b-t" }, T("sitio.recuperacion", { estado: color === "sin_datos" ? T("sitio.sin_datos_min") : est.titulo.toLowerCase() })),
-    DS.senales({ senales: (d.hoy["señales"] || []).map((x) => ({ ...estadoSenal(x.estado), nombre: nombreSenal(x.id), texto: x.texto })), nota: ayer }));
+    DS.senales({ senales: (d.hoy["señales"] || []).map((x) => ({ ...estadoSenal(x.estado), nombre: nombreSenal(x.id), texto: x.texto })), nota: ayer }),
+    ligaPorque((ui().porques || {}).semaforo));
 }
 
 /** Saludo de Hoy. El nombre NUNCA viene en data.json: la web lo pone en `<main data-nombre>` (solo en tu propia página). La 2.ª línea la arma Python (`hoy.titular`); su ranura siempre existe. */
@@ -554,7 +559,7 @@ function filaNoHecha(e, s) {
 
 /** Hoy con selector de versión (normal / suave / descanso). Solo pinta: Python manda `opciones` y `recomendada`.
  *  Todas las versiones viven en la misma celda (alto fijo); elegir solo cambia cuál se ve. No se guarda la elección. */
-function filaHoyElegir(e, s, t) {
+function filaHoyElegir(e, s, t, porque) {
   const rec = t.recomendada, ops = t.opciones;
   const sesDe = (v) => (v === "suave" ? s.easy : s);
   const cuerpoDe = (v) => (v === "descanso" ? [h("p", {}, T("sitio.descanso"))]
@@ -577,26 +582,26 @@ function filaHoyElegir(e, s, t) {
     opciones: ops.map((v) => ({ id: v, texto: v === "descanso" ? T("sitio.hoy.v_descanso") : T(`sitio.hoy.v_${v}`, { min: sesDe(v).minutes }) })),
     onCambio: (v) => { nom.textContent = nombreDe(v); mi.textContent = minDe(v); por.textContent = textoPor(v); mostrar(v); } });
   return DS.filaSesion({ nombre: h("span", {}, nom, " ", mi), hoy: true,
-    estado: { clase: "nd", simbolo: "—", texto: T("sitio.ses.pendiente"), etiqueta: T("sitio.ses.pendiente_e") }, cuerpo: [seg, por, cont] });
+    estado: { clase: "nd", simbolo: "—", texto: T("sitio.ses.pendiente"), etiqueta: T("sitio.ses.pendiente_e") }, cuerpo: [seg, por, cont, ligaPorque(porque)].filter(Boolean) });
 }
 
-function filaHoy(e, s, t) {
-  if (s && s.easy && Array.isArray(t.opciones) && t.opciones.length && t.opciones.includes(t.recomendada)) return filaHoyElegir(e, s, t);
+function filaHoy(e, s, t, porque) {
+  if (s && s.easy && Array.isArray(t.opciones) && t.opciones.length && t.opciones.includes(t.recomendada)) return filaHoyElegir(e, s, t, porque);
   const suave = t.version === "suave";
   const ses = s && suave ? s.easy : s;
   const cuerpo = [];
   if (t.motivo) cuerpo.push(h("p", { class: "nota" }, T("sitio.por", { m: t.motivo })));
   if (t.version === "descanso") cuerpo.push(h("p", {}, T("sitio.descanso")));
-  else if (ses) cuerpo.push(...[bloqueSilueta(ses), bloqueCalidad(ses), detallePasos(ses), suave ? null : versionSuave(s)].filter(Boolean));
+  else if (ses) cuerpo.push(...[bloqueSilueta(ses), bloqueCalidad(ses), detallePasos(ses), suave ? null : versionSuave(s), ligaPorque(porque)].filter(Boolean));
   return DS.filaSesion({ nombre: t.version === "descanso" ? e.name : `${e.name}${suave ? T("sitio.suave_par") : ""}`, minutos: t.version === "descanso" || !ses ? null : ses.minutes,
     hoy: true, estado: { clase: "nd", simbolo: "—", texto: T("sitio.ses.pendiente"), etiqueta: T("sitio.ses.pendiente_e") }, cuerpo });
 }
 
-function filaPendiente(e, s) {
+function filaPendiente(e, s, porque) {
   const larga = e.tipo === "larga";
   return DS.filaSesion({ nombre: e.name, sub: `${s ? T("sitio.min_n", { n: s.minutes }) : ""}${larga ? `${s ? " · " : ""}${T("sitio.sab_dom")}` : ""}` || null,
     estado: { clase: "nd", simbolo: "—", texto: T("sitio.ses.pendiente"), etiqueta: T("sitio.ses.pendiente_e") },
-    cuerpo: s ? cuerpoPlan(s) : [] });
+    cuerpo: s ? [...cuerpoPlan(s), ligaPorque(porque)].filter(Boolean) : [] });
 }
 
 const sesionPendiente = (e) => e.estado !== "hecha" && e.estado !== "incompleta" && e.estado !== "no_hecha";
@@ -624,7 +629,8 @@ function tarjetaSigue(d) {
   if (!a) return null;
   const t = d.hoy.tarjeta, ses = sesionDelPlan(d, a.s, a.e.id);
   const esHoy = t.tipo === "sesion" && t.sesion_id === a.e.id;
-  const fila = esHoy ? filaHoy(a.e, t.sesion || ses, t) : filaPendiente(a.e, ses);
+  const porque = porqueSesion(a.s.n, a.e.id);
+  const fila = esHoy ? filaHoy(a.e, t.sesion || ses, t, porque) : filaPendiente(a.e, ses, porque);
   const aviso = esHoy && t.aviso ? avisoCerrable("hoy", { clase: "warn", simbolo: "!", texto: t.aviso, accion: accionRepetir(t) }) : null;
   return DS.tarjeta({ titulo: T("sitio.hoy.sigue_t"), clase: "filas ancha hoy-sigue" }, ...[fila, aviso].filter(Boolean));
 }
@@ -637,7 +643,7 @@ function tarjetaTusCorridas(d, s, accion) {
     const ses = sesionDelPlan(d, s, e.id);
     if (e.estado === "hecha" || e.estado === "incompleta") return filaHecha(e);
     if (e.estado === "no_hecha") return filaNoHecha(e, ses);
-    return filaPendiente(e, ses);
+    return filaPendiente(e, ses, porqueSesion(s.n, e.id));
   });
   filas.push(...(s.extras || []).map(filaExtra));
   if (arriba && !filas.length) return null;

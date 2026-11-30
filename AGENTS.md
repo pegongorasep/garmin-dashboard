@@ -59,6 +59,7 @@ Imports: siempre de paquete (`from dashboard import metrics as m`, `from plan im
 - `i18n.py`: catálogo de textos es/en compartido por motor y web (`t`, `tt`, `usar`, `catalogo_sitio`, `escribir_json`).
 - `plan_i18n.py`: textos del plan (nombres de sesión, notas de paso) en el idioma en curso.
 - `celebraciones.py`: qué logros están a la vista en Hoy (plan, carrera, semana, récord, sesión; hoy o ayer) y la última medición InBody contra la anterior (`data.json` › `celebraciones`); `plan_logrado` es la regla de plan terminado (2/3) que comparte `web/logros.py`. Puro.
+- `porques.py`: ligas «¿Por qué?» de la web a Aprende (`data.json` › `ui.porques`, solo con `config["aprende_url"]`): elige la lectura de cada sesión, semáforo, zonas y descarga; todo slug emitido va en `SLUGS` y debe estar en `aprende/temas.yaml`. Puro.
 - `cuenta_regresiva.py`: la próxima carrera por venir (renglón con más de 7 días, tarjeta con 7 o menos; se esconde al detectarla o al pasar el día) para Hoy (`data.json` › `cuenta_regresiva`). Puro.
 - `viaje.py`: Tu viaje, cuentas puras (`avance`, `llegada`, `reparto`, `recomendada`, `km_tramo`, `ritmo_semanal`); las rutas están en `viaje/<pais>.yaml` (yucatan, holanda; lector `viaje/__init__.py`: `cargar(pais, idioma)`, `ruta_de(..., idioma=)`; `nombre_en`/`dato_en`/6.º elemento de la parada son opcionales y sin ellos sale el español; los ids de ruta no se repiten entre países). Puro.
 - `ayuda.py`: página de ayuda armada con config y plan de cada persona.
@@ -187,7 +188,7 @@ Páginas varias
 **Archivo nuevo de `site/`**
 1. Agrégalo a `ESTATICOS_SITE` en `web/sitio.py` (si no, `/archivo` da 404) y, si carga en las páginas, ponlo en las plantillas con `{{ "/x.js"|est }}` (versión por contenido, `web/version.py`; el HTML de `site/` se reescribe solo). `ESTATICOS` de `site/sw.js` es solo para lo que no lleva versión.
 2. Cárgalo en `site/index.html` (y en `catalogo.html` si aplica); orden: `base.js` primero.
-3. Sube `VERSION` en `site/sw.js` (hoy `"v119"` -> `"v120"`) y actualiza la aserción en `tests/test_autorizar.py` (busca `VERSION = "v`). Es lo que hace que la app abierta ofrezca actualizar.
+3. Sube `VERSION` en `site/sw.js` (hoy `"v120"` -> `"v121"`) y actualiza la aserción en `tests/test_autorizar.py` (busca `VERSION = "v`). Es lo que hace que la app abierta ofrezca actualizar.
 4. Colores y espacios solo con variables de `tokens.css`; los valores crudos permitidos están en `tests/test_componentes.py`. `tokens.css` e `iconos.js` se generan: edita `diseno/tokens.json` o `diseno/iconos/*.svg` y corre `.venv/bin/python scripts/tokens.py`.
 5. Si el archivo entra a la imagen: `COPY site/` ya lo cubre. Si es un directorio nuevo de la raíz, agrégalo al `Dockerfile`.
 

@@ -18,6 +18,7 @@ from dashboard import plan_i18n  # noqa: F401
 from dashboard import semanal
 from dashboard.celebraciones import celebraciones
 from dashboard.cuenta_regresiva import cuenta_regresiva
+from dashboard.porques import porques
 from dashboard import tipos
 from dashboard.i18n import tt
 from dashboard.ajustes import CLASES, USER_DIR, cargar_config  # noqa: F401
@@ -208,7 +209,7 @@ def _build(data: dict, plan: dict, config: dict, ahora: datetime) -> dict:
     aviso_fc = m.max_hr_above_watch(fc_max["estimacion"], reloj, fc_max.get("pulso_pico") or "banda", fc_max.get("pico")) \
         if config.get("garmin_conectado", True) else None
     carreras_json = build_carreras(hoy, data, config)
-    return {
+    salida = {
         "generado": ahora.isoformat(timespec="minutes"),
         "datos_al": datos_al,
         "zonas": [{"zona": z, "piso": lo, "techo": hi} for z, lo, hi in zonas],
@@ -254,6 +255,10 @@ def _build(data: dict, plan: dict, config: dict, ahora: datetime) -> dict:
         "tipos": tipos.catalogo_json({tipos.forma_de(x) for w in plan["weeks"] for x in w["sessions"]}),
         "detalles": build_details(hoy, data, config, fc_max, reloj, plan),
     }
+    if config.get("aprende_url"):   # solo la web: ligas «¿Por qué?» a Aprende
+        salida["ui"]["porques"] = porques(config["aprende_url"], salida["plan"], (salida.get("cuenta_regresiva") or {}).get("dias"),
+                                          bool(config.get("sin_plan")))
+    return salida
 
 
 def main() -> None:
