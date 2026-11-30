@@ -12,7 +12,8 @@ Acordado con Pedro el 2026-11-29. Sigue a `PLAN_VIAJE.md` (V1–V6, publicado).
 **Con una ruta en curso** (V8b; cambia lo anterior)
 - Solo se ve tu ruta: sin la fila de rutas ni «Ver todo».
 - Tres puntitos (⋯) discretos en una esquina, debajo del mapa, con una sola opción: **Abandonar ruta**. Pide confirmación y aclara que los km se guardan.
-- Entonces vuelve la fila para escoger otra, con **Seguir con mi ruta** para arrepentirse. La ruta anterior solo se deja al escoger la nueva (nunca se queda sin ruta ni se pierden km).
+- **V8c (cambia lo de V8b):** al confirmar, el viaje queda de verdad **sin ruta**, como al principio: se escoge país y ruta. No hay «Seguir con mi ruta»; volver es escoger la misma.
+- Los km de cada ruta se guardan (al volver se sigue donde se iba). Lo que se corre sin ruta no cuenta para ninguna.
 - Grupo: igual; los puntitos solo los ve quien administra.
 
 **Animaciones: dos cosas separadas**
@@ -46,6 +47,7 @@ Reglas de siempre: Python decide qué está desbloqueado, el JS solo pinta, sin 
 1. **V7. Selector** de rutas bajo el mapa (personal y grupo).
 2. **V8. Servidor:** qué está desbloqueado, id de cada lugar, fechas de paso (migración, descarga y borrado de cuenta, cuentas de prueba).
    - **V8b.** Con ruta en curso: solo tu ruta y «Abandonar ruta» en ⋯.
-3. **V9. Motor de animaciones:** corredor cabezón (y pelotón de grupo) en el mapa y lugares de paso; reproductor de escenas (salida, llegada, sello); repetir desde el mapa y el pasaporte; escenas sencillas de respaldo.
+   - **V8c.** Abandonar deja el viaje sin ruta (país y ruta a escoger).
+3. **V9. Motor de animaciones** (V9a corredor en el mapa, publicado; V9b reproductor de escenas): corredor cabezón (y pelotón de grupo) en el mapa y lugares de paso; reproductor de escenas (salida, llegada, sello); repetir desde el mapa y el pasaporte; escenas sencillas de respaldo.
 4. **V10. Escenas de muestra** (salida de Mérida y llegada a Chichén Itzá, primero en una página de prueba). **Alto: Pedro las aprueba.**
 5. **V11. Las demás escenas:** salida de La Haya y las otras 13 llegadas.
