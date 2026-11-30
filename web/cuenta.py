@@ -71,10 +71,10 @@ def _viaje_json(db: Session, u: Usuario) -> dict:
     viaje = db.scalar(select(Viaje).where(Viaje.usuario_id == u.id))
     tramos = db.scalars(select(ViajeTramo).where(ViajeTramo.usuario_id == u.id).order_by(ViajeTramo.id))
     return {"viaje": None if viaje is None else {"pais": viaje.pais, "ruta": viaje.ruta, "desde": viaje.desde.isoformat(),
-                                               "ruta_abandonada": bool(viaje.abandonado)},
+                                               "ruta_abandonada": bool(viaje.abandonado), "sentido": viaje.sentido or "ida"},
             "tramos": [{"ruta": t.ruta, "desde": t.desde.isoformat(), "descuento_km": t.descuento_km, "previo_km": t.previo_km,
                         "km_fijo": t.km_fijo,
-                        "cerrado": t.cerrado} for t in tramos],
+                        "cerrado": t.cerrado, "sentido": t.sentido or "ida"} for t in tramos],
             "sellos": [{"pais": x.pais, "ruta": x.ruta, "origen": x.clave, "grupo": x.grupo_nombre, "fecha": x.fecha.isoformat(),
                         "idas": x.idas, "regresos": x.regresos}
                        for x in db.scalars(select(Sello).where(Sello.usuario_id == u.id).order_by(Sello.fecha, Sello.id))],

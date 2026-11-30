@@ -65,9 +65,24 @@ def _fecha(request: Request, d: date) -> str:
     return _t(request, "viaje.fecha", d=d.day, m=meses[d.month - 1], a=d.year)
 
 
-def _escenas(pais: dict, ruta: dict | None, inscrita: bool, terminada: bool) -> dict:
-    """Las escenas que se pueden ver de una ruta (`{salida?, llegada?}`): de una bloqueada no sale ni el id."""
-    return v.escenas(pais["inicio"]["id"], ruta["paradas"][-1]["id"], inscrita, terminada) if ruta else {}
+def _escenas(pais: dict, ruta: dict | None, inscrita: bool, terminada: bool, sentido: str = "ida") -> dict:
+    """Las escenas que se pueden ver de una ruta en un sentido (`{salida?, llegada?}`): de una bloqueada no sale ni el id."""
+    return v.escenas(pais["inicio"]["id"], ruta["paradas"][-1]["id"], inscrita, terminada, sentido) if ruta else {}
+
+
+def _lado(pais: dict, ruta: dict, sentido: str) -> tuple[dict, dict]:
+    """(país, ruta) como se leen en ese sentido: en el regreso la salida es el destino y la ruta lleva al inicio."""
+    if sentido != "regreso":
+        return pais, ruta
+    salida, vuelve = v.al_reves(pais["inicio"], ruta)
+    return {**pais, "inicio": salida}, vuelve
+
+
+def _en_mapa(request: Request, pais: dict, ruta: dict, vista: dict, sentido: str) -> dict:
+    """Lo que una vista personal agrega: su título y dónde va el corredor en el mapa (siempre sobre el trazo de ida)."""
+    pos, mira = v.corredor(pais["inicio"], ruta, vista["km"], sentido)
+    titulo = _t(request, "viaje.regreso_a", inicio=pais["inicio"]["nombre"]) if sentido == "regreso" else ruta["nombre"]
+    return {**vista, "titulo": titulo, "pos": pos, "mira": mira}
 
 
 def _veces(request: Request, ruta: dict | None, pais: dict, idas: int, regresos: int) -> dict:
@@ -85,7 +100,7 @@ def _veces(request: Request, ruta: dict | None, pais: dict, idas: int, regresos:
 
 
 def _sello(request: Request, pais: dict, ruta: dict | None, ruta_id: str, fila: Sello | None, hoy: date, grupo: bool = False,
-           inscrita: bool = False) -> dict:
+           inscrita: bool = False, con_regreso: bool = False) -> dict:
     """Un hueco del pasaporte. `ruta` es None si la ruta ya no está en el yaml (el sello se conserva igual, sin dibujo). Sin `fila`
     es un hueco pendiente: `candado` o, si ya se inscribió a la ruta, `en_camino`. La fecha sale formateada: solo la ve la propia persona."""
     nombre = ruta["nombre"] if ruta else ruta_id
@@ -103,12 +118,13 @@ def _sello(request: Request, pais: dict, ruta: dict | None, ruta_id: str, fila: 
              else {"idas": 0, "regresos": 0, "dorado": False, "numero": None, "cuentas": ""})
     return {"id": f"{pais['pais']}/{ruta_id}/{fila.clave if fila is not None else 'p'}", "ruta": ruta_id, "nombre": nombre,
             "estado": v.estado_hueco(inscrita, hecho), "escenas": _escenas(pais, ruta, inscrita, hecho),
+            "escenas_regreso": {} if grupo else _escenas(pais, ruta, con_regreso, veces["regresos"] >= 1, "regreso"),
             "dibujo": ruta["paradas"][-1]["dibujo"] if ruta else "", "km": km, "hecho": hecho, "fecha": fecha,
             "grupo": bool(grupo and hecho), "grupo_nombre": grupo_nombre, "detalle": detalle, **veces,
             "reciente": bool(hecho and (hoy - fila.fecha).days <= 1)}
 
 
-def pasaporte(db: Session, request: Request, usuario: Usuario, hoy: date, inscritas: set) -> dict:
+def pasaporte(db: Session, request: Request, usuario: Usuario, hoy: date, inscritas: set, de_regreso: set) -> dict:
     """El pasaporte: una hoja por país con un hueco por ruta personal (sello si hay fila en `sellos`, silueta si no) y, después, los
     sellos de grupo de ese país. Los sellos salen de la tabla, nunca se recalculan."""
     filas = list(db.scalars(select(Sello).where(Sello.usuario_id == usuario.id).order_by(Sello.fecha, Sello.id)))
@@ -117,7 +133,8 @@ def pasaporte(db: Session, request: Request, usuario: Usuario, hoy: date, inscri
     for pid in datos_viaje.PAISES:
         pais = datos_viaje.cargar(pid, idioma)
         propios = {f.ruta: f for f in filas if f.pais == pid and f.clave == "p"}
-        slots = [_sello(request, pais, r, r["id"], propios.get(r["id"]), hoy, inscrita=r["id"] in inscritas) for r in pais["rutas"]]
+        slots = [_sello(request, pais, r, r["id"], propios.get(r["id"]), hoy, inscrita=r["id"] in inscritas,
+                        con_regreso=r["id"] in de_regreso) for r in pais["rutas"]]
         for f in filas:
             if f.pais == pid and f.clave != "p":
                 r = datos_viaje.ruta_de(pid, f.ruta, grupo=True, idioma=idioma) or datos_viaje.ruta_de(pid, f.ruta, idioma=idioma)
@@ -173,19 +190,24 @@ def armar(db: Session, request: Request, usuario: Usuario, pais_id: str | None =
     pais = datos_viaje.cargar(pais_id, idioma)
     rutas = pais["rutas"]
     ritmo = v.ritmo_semanal(viaje_km.de_persona(db, usuario.id, hoy - timedelta(days=27)), hoy)
-    hechas = set(db.scalars(select(Sello.ruta).where(Sello.usuario_id == usuario.id, Sello.pais == pais_id, Sello.clave == "p")))
+    sellos = {f.ruta: f for f in db.scalars(select(Sello).where(Sello.usuario_id == usuario.id, Sello.pais == pais_id, Sello.clave == "p"))}
+    hechas = set(sellos)
     guardado = viaje_estado.km_por_ruta(db, usuario, viaje_real, rutas) if viaje_real is not None else {}   # también al mirar otro país
     inscritas = viaje_estado.rutas_inscritas(db, viaje_real)
+    de_regreso = viaje_estado.rutas_inscritas(db, viaje_real, "regreso")
+    empezadas = [r for r in rutas if r["id"] in de_regreso]
+    guardado_r = viaje_estado.km_por_ruta(db, usuario, viaje_real, empezadas, "regreso") if empezadas else {}
     pendientes = [r for r in rutas if r["id"] not in hechas] or rutas
     recomendada = v.recomendada(pendientes, ritmo, SEMANAS_META)
 
     en_curso = viaje.ruta if viaje is not None else None
-    terminada = viaje_estado.ultima_ruta(db, viaje) if viaje is not None and en_curso is None else None
+    ultima, sentido = viaje_estado.ultima_ruta(db, viaje) if viaje is not None else (None, "ida")
     estado = "sin_ruta" if suelto else "sin_empezar" if viaje is None else "en_camino" if en_curso else "llego"
-    ruta = datos_viaje.ruta_de(pais_id, en_curso or terminada, idioma=idioma) if viaje is not None else None
-    km = (guardado.get(en_curso, 0.0) if en_curso else ruta["km"] if ruta else 0.0)
+    ruta = datos_viaje.ruta_de(pais_id, en_curso or ultima, idioma=idioma) if viaje is not None else None
+    km = ((guardado_r if sentido == "regreso" else guardado).get(en_curso, 0.0) if en_curso else ruta["km"] if ruta else 0.0)
     sobrante = viaje_estado.sobrante(db, usuario) if estado == "llego" or previa else 0.0
-    av = v.avance(ruta, km) if ruta else None
+    pv, rv = _lado(pais, ruta, sentido) if ruta else (pais, None)   # como se lee en el sentido en que va
+    av = v.avance(rv, km) if ruta else None
 
     siguiente = parada = None
     textos = {"resumen": "", "siguiente": "", "ritmo": "", "mapa_alt": "", "llego_t": "", "llego_x": ""}
@@ -193,18 +215,18 @@ def armar(db: Session, request: Request, usuario: Usuario, pais_id: str | None =
         parada = av["actual"]["nombre"] if av["actual"] else None
         if av["siguiente"]:
             siguiente = {"nombre": av["siguiente"]["nombre"], "km": av["siguiente"]["km"], "faltan": round(av["siguiente"]["km"] - km, 1)}
-        textos["resumen"] = _t(request, "viaje.resumen", km=_num(av["km"]), total=_num(ruta["km"]))
+        textos["resumen"] = _t(request, "viaje.resumen", km=_num(av["km"]), total=_num(rv["km"]))
         if estado == "en_camino":
             if siguiente:
                 textos["siguiente"] = _t(request, "viaje.faltan_para", km=_num(max(1, math.ceil(siguiente["faltan"]))), lugar=siguiente["nombre"])
             dur = _duracion(request, av["faltan"], ritmo)
             textos["ritmo"] = _t(request, "viaje.ritmo", dur=dur) if dur else ""
-            textos["mapa_alt"] = _t(request, "viaje.mapa_alt_camino", pais=pais["nombre"], inicio=pais["inicio"]["nombre"], ruta=ruta["nombre"],
-                                    km=_num(av["km"]), total=_num(ruta["km"]))
+            textos["mapa_alt"] = _t(request, "viaje.mapa_alt_camino", pais=pais["nombre"], inicio=pv["inicio"]["nombre"], ruta=rv["nombre"],
+                                    km=_num(av["km"]), total=_num(rv["km"]))
         else:
-            textos["llego_t"] = _t(request, "viaje.llegaste", ruta=ruta["nombre"])
-            textos["llego_x"] = ruta["dato"]
-            textos["mapa_alt"] = _t(request, "viaje.mapa_alt_llego", pais=pais["nombre"], ruta=ruta["nombre"])
+            textos["llego_t"] = _t(request, "viaje.llegaste", ruta=rv["nombre"])
+            textos["llego_x"] = _t(request, "viaje.regreso_llego_x", lugar=pv["inicio"]["nombre"]) if sentido == "regreso" else ruta["dato"]
+            textos["mapa_alt"] = _t(request, "viaje.mapa_alt_llego", pais=pais["nombre"], ruta=rv["nombre"])
     else:
         textos["mapa_alt"] = _t(request, "viaje.mapa_alt_vacio", pais=pais["nombre"])
     if estado == "llego":
@@ -215,21 +237,39 @@ def armar(db: Session, request: Request, usuario: Usuario, pais_id: str | None =
 
     filas = []
     for r in rutas:
-        gk = guardado.get(r["id"], 0.0)
+        gk, gr = guardado.get(r["id"], 0.0), guardado_r.get(r["id"], 0.0)
         dur = _duracion(request, r["km"], ritmo)
         detalle = _t(request, "viaje.fila", km=_num(r["km"]), dur=dur) if dur else _t(request, "viaje.fila_sin_ritmo", km=_num(r["km"]))
-        vista = vista_propia(av, textos, estado) if ruta and r["id"] == ruta["id"] \
-            else vista_otra(request, pais, r, gk, r["id"] in hechas, detalle, estado, textos["ritmo"])
+        sello = sellos.get(r["id"])
+        abre = sello is not None and sello.idas >= 1 and v.tiene_regreso(pais["inicio"]["id"], r)
+        es_la_ruta = ruta is not None and r["id"] == ruta["id"]
+        regresado = sello is not None and sello.regresos >= 1
+
+        def vista_en(s: str) -> dict:
+            if es_la_ruta and s == sentido:
+                base = vista_propia(av, textos, estado)
+            else:
+                pl, rl = _lado(pais, r, s)
+                lleva, hecha = (gr, regresado) if s == "regreso" else (gk, r["id"] in hechas)
+                base = vista_otra(request, pl, rl, lleva, hecha, detalle, estado, textos["ritmo"])
+            return _en_mapa(request, pais, r, base, s)
+
+        suyo = sentido if es_la_ruta else "ida"
         filas.append({**_ruta(r), "avance_km": round(min(gk, r["km"]), 1), "pct": round(min(100.0, gk / r["km"] * 100), 1),
+                      "regreso_km": round(min(gr, r["km"]), 1), "regreso_pct": round(min(100.0, gr / r["km"] * 100), 1),
                       "hecha": r["id"] in hechas, "recomendada": r["id"] == recomendada and r["id"] not in hechas,
-                      "en_curso": r["id"] == en_curso, "detalle": detalle, "vista": vista,
-                      "escenas": _escenas(pais, r, r["id"] in inscritas, r["id"] in hechas)})
+                      "en_curso": r["id"] == en_curso, "detalle": detalle, "sentido": suyo, "puede_regreso": abre,
+                      "vista": vista_en(suyo), "sentidos": {s: vista_en(s) for s in v.SENTIDOS} if abre else None,
+                      "escenas": _escenas(pais, r, r["id"] in inscritas, r["id"] in hechas),
+                      "escenas_regreso": _escenas(pais, r, r["id"] in de_regreso, regresado, "regreso")})
+    fila = next((x for x in filas if ruta and x["id"] == ruta["id"]), None)
+    en_ruta = {**_ruta(ruta), **{k: fila[k] for k in ("sentido", "puede_regreso", "escenas", "escenas_regreso")}} if fila else None
     return {"estado": estado, "pais": {"id": pais_id, "nombre": pais["nombre"], "corto": pais["corto"]},
             "paises": [{"id": p, "corto": datos_viaje.cargar(p, idioma)["corto"]} for p in datos_viaje.PAISES], "previa": previa,
-            "mapa": _mapa(pais), "ruta": _ruta(ruta) if ruta else None,
+            "mapa": _mapa(pais), "ruta": en_ruta,
             "km": av["km"] if av else 0.0, "pct": av["pct"] if av else 0.0, "faltan": av["faltan"] if av else 0.0, "sobrante": sobrante,
             "parada": parada, "siguiente": siguiente, "textos": textos, "rutas": filas, "recomendada": recomendada,
-            "pasaporte": pasaporte(db, request, usuario, hoy, inscritas), "foto": perfil.urls_foto(db, [usuario.id]).get(usuario.id)}
+            "pasaporte": pasaporte(db, request, usuario, hoy, inscritas, de_regreso), "foto": perfil.urls_foto(db, [usuario.id]).get(usuario.id)}
 
 
 @router.get("/api/viaje")
@@ -241,13 +281,19 @@ def ver(request: Request, pais: str | None = None, usuario=Depends(actual), db=D
 
 @router.post("/api/viaje/elegir")
 def elegir(request: Request, form=Depends(formulario), usuario=Depends(actual), db=Depends(get_db)):
-    """Empieza el viaje o cambia (o elige la siguiente) ruta. Lo hecho en la ruta anterior se guarda. 400 si el país o la ruta no existen."""
+    """Empieza el viaje o cambia (o elige la siguiente) ruta, en `sentido` «ida» (si no viene) o «regreso». Lo hecho en la ruta anterior se
+    guarda. 400 si el país, la ruta o el sentido no existen, o si el regreso aún no está abierto."""
     if usuario is None:
         return JSONResponse({"error": "Entra primero."}, status_code=401, headers=_SIN_CACHE)
     pais, ruta = str(form.get("pais") or ""), str(form.get("ruta") or "")
     viaje = viaje_estado.viaje_de(db, usuario)
     if pais not in datos_viaje.PAISES or datos_viaje.ruta_de(pais, ruta) is None:
         return JSONResponse({"error": "ruta"}, status_code=400, headers=_SIN_CACHE)
+    sentido = str(form.get("sentido") or "ida")
+    # antes de empezar o de cambiar de país, un regreso solo pasa si ya está abierto (así un pedido rechazado no mueve nada)
+    if sentido not in v.SENTIDOS or (sentido == "regreso" and (viaje is None or (
+            viaje.pais != pais and not viaje_estado.puede_regreso(db, usuario.id, pais, datos_viaje.ruta_de(pais, ruta))))):
+        return JSONResponse({"error": "sentido"}, status_code=400, headers=_SIN_CACHE)
     hoy: date = ajustes_web.hoy_de(request.app.state.reloj, ajustes_web.crudo_de(db, usuario))
     try:
         if viaje is not None and viaje.pais != pais:
@@ -260,7 +306,7 @@ def elegir(request: Request, form=Depends(formulario), usuario=Depends(actual), 
                 db.rollback()
                 viaje_estado.elegir(db, usuario, ruta, hoy)
         else:
-            viaje_estado.elegir(db, usuario, ruta, hoy)
+            viaje_estado.elegir(db, usuario, ruta, hoy, sentido)
     except ValueError:
         return JSONResponse({"error": "ruta"}, status_code=400, headers=_SIN_CACHE)
     return JSONResponse(armar(db, request, usuario), headers=_SIN_CACHE)

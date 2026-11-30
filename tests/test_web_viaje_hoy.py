@@ -61,7 +61,7 @@ def test_empezar_quita_la_invitacion_y_en_camino_y_llegaste(web_ctx):
     empezar(cl)   # Progreso, 35 km, desde hoy (25 nov)
     lugares = [{"nombre": "Mérida", "km": 0, "dibujo": "merida"}, {"nombre": "Dzibilchaltún", "km": 17, "dibujo": "templo"},
                {"nombre": "Progreso", "km": 35, "dibujo": "faro"}]
-    fija = {"ruta_id": "progreso", "ruta": "Progreso", "total": 35, "lugares": lugares, "foto": None}
+    fija = {"ruta_id": "progreso", "ruta": "Progreso", "sentido": "ida", "total": 35, "lugares": lugares, "foto": None}
     assert viaje(cl) == {"estado": "en_camino", **fija, "km": 0.0, "pct": 0.0, "falta": {"lugar": "Dzibilchaltún", "km": 17.0}}
     garmin(web_ctx, uid, "b", "2026-11-26", 10)
     v = viaje(cl)
@@ -147,9 +147,10 @@ def test_la_cache_no_mezcla_personas(web_ctx):
 
 
 def test_validar_exige_la_forma_exacta():
-    bien = {"estado": "llego", "ruta_id": "x", "ruta": "X", "km": 1, "total": 1, "foto": None,
+    bien = {"estado": "llego", "ruta_id": "x", "ruta": "X", "sentido": "ida", "km": 1, "total": 1, "foto": None,
             "lugares": [{"nombre": "A", "km": 0, "dibujo": "faro"}]}
     revisa = lambda v: any("ui.viaje" in p for p in validar.problemas({"ui": {"viaje": v}}))   # noqa: E731
     assert not revisa(bien) and not revisa({**bien, "foto": "/perfil/foto/3"})
+    assert not revisa({**bien, "sentido": "regreso"}) and revisa({**bien, "sentido": "vuelta"})
     assert revisa({**bien, "desde": "2026-11-25"}) and revisa({**bien, "foto": "/otra/3"})
     assert revisa({**bien, "lugares": [{"nombre": "A", "km": 0, "dibujo": "faro", "lat": 1}]})

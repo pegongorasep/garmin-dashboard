@@ -1,11 +1,14 @@
 """Tu viaje V1: km por SQL, llegada, sellos, descarga y borrado de cuenta."""
 from datetime import date
 
+import pytest
 import sqlalchemy as sa
 from alembic import command
 from alembic.config import Config
 
 import viaje as datos_viaje
+from dashboard import validar
+from dashboard import viaje as v
 from web import cuenta, viaje_estado, viaje_km
 from web.modelos import ActividadManual, DatoGarmin, FotoPerfil, PasoLugar, Sello, Usuario, Viaje, ViajeTramo
 from ayudas import crear_usuario
@@ -244,8 +247,9 @@ from ayudas import listo
 
 CLAVES_API = {"pasaporte", "estado", "pais", "paises", "mapa", "ruta", "km", "pct", "faltan", "sobrante", "parada", "siguiente", "textos", "rutas", "recomendada", "previa", "foto"}
 CLAVES_RUTA = {"id", "nombre", "km", "dato", "dibujo", "paradas"}
-CLAVES_FILA = CLAVES_RUTA | {"avance_km", "pct", "hecha", "recomendada", "en_curso", "detalle", "vista", "escenas"}
-CLAVES_VISTA = {"km", "pct", "resumen", "linea", "mini", "mapa_alt"}
+CLAVES_FILA = CLAVES_RUTA | {"avance_km", "pct", "hecha", "recomendada", "en_curso", "detalle", "vista", "escenas", "escenas_regreso",
+                            "regreso_km", "regreso_pct", "sentido", "puede_regreso", "sentidos"}
+CLAVES_VISTA = {"km", "pct", "resumen", "linea", "mini", "mapa_alt", "titulo", "pos", "mira"}
 
 
 def token(cl):
@@ -380,7 +384,7 @@ def test_recomendada_sigue_el_ritmo(web_ctx):
 # --- V3: pasaporte ------------------------------------------------------------------------------------------------------------
 CLAVES_PAS = {"total", "texto_total", "hojas", "orden"}
 CLAVES_HOJA = {"pais", "nombre", "cuenta", "sellos"}
-CLAVES_SELLO = {"id", "ruta", "nombre", "dibujo", "km", "hecho", "fecha", "grupo", "grupo_nombre", "detalle", "reciente", "estado", "escenas",
+CLAVES_SELLO = {"id", "ruta", "nombre", "dibujo", "km", "hecho", "fecha", "grupo", "grupo_nombre", "detalle", "reciente", "estado", "escenas", "escenas_regreso",
                 "idas", "regresos", "dorado", "numero", "cuentas"}
 
 
@@ -507,7 +511,7 @@ def test_cada_ruta_trae_lo_que_se_ve_al_mirarla(web_ctx):
     d = cl.get("/api/viaje").json()
     por = {x["id"]: x["vista"] for x in d["rutas"]}
     assert por["izamal"] == {"km": d["km"], "pct": d["pct"], "resumen": d["textos"]["resumen"], "linea": d["textos"]["siguiente"],
-                             "mini": d["textos"]["ritmo"], "mapa_alt": d["textos"]["mapa_alt"]}
+                             "mini": d["textos"]["ritmo"], "mapa_alt": d["textos"]["mapa_alt"], "titulo": "Izamal", "pos": 0.0, "mira": "der"}
     assert por["chichen"]["km"] == 20 and por["chichen"]["mini"] == "Si la escoges, sigues desde el km 20."
     assert por["progreso"]["km"] == 0 and por["progreso"]["mini"] == "Si la escoges, la empiezas desde cero."
     elegir(cl, "progreso")
@@ -762,3 +766,187 @@ def test_migracion_0032_cuenta_las_idas_y_baja(tmp_path):
         command.downgrade(cfg, "0031")
         assert not {"idas", "regresos"} & {c["name"] for c in sa.inspect(con).get_columns("sellos")}
         command.upgrade(cfg, "0032")
+
+
+# --- V14a: el regreso -----------------------------------------------------------------------------------------------------------
+
+def _ida_hecha(db, uid, u, ruta="progreso"):
+    viaje_estado.empezar(db, u, "yucatan", ruta, HOY)
+    garmin(db, uid, "ida", "2026-12-02", 35)
+    assert viaje_estado.revisar(db, u, D(2026, 12, 2))["ruta"] == "progreso"
+
+
+def test_regreso_piezas_puras():
+    pais = datos_viaje.cargar("yucatan")
+    ini, r = pais["inicio"], datos_viaje.ruta_de("yucatan", "progreso")
+    salida, vuelve = v.al_reves(ini, r)
+    assert (salida["nombre"], salida["km"], vuelve["nombre"], vuelve["km"]) == ("Progreso", 0, "Mérida", 35)
+    assert [(p["nombre"], p["km"]) for p in vuelve["paradas"]] == [("Dzibilchaltún", 18), ("Mérida", 35)]
+    assert r["paradas"][-1]["nombre"] == "Progreso"   # la original no cambia
+    assert not v.tiene_regreso(ini["id"], datos_viaje.ruta_de("yucatan", "vuelta", grupo=True))
+    assert v.escenas("merida", "progreso", True, False, "regreso") == {"salida": "salida-progreso"}
+    assert v.escenas("merida", "progreso", True, True, "regreso") == {"salida": "salida-progreso", "llegada": "llegada-merida"}
+    assert v.escenas("merida", "progreso", False, False, "regreso") == {}
+    # una ruta que va al este y luego regresa un poco al oeste
+    inicio = {"lon": 0.0}
+    ruta = {"km": 10, "paradas": [{"km": 6, "lon": 2.0}, {"km": 10, "lon": 1.0}]}
+    assert v.corredor(inicio, ruta, 0) == (0.0, "der") and v.corredor(inicio, ruta, 6) == (0.6, "izq")
+    assert v.corredor(inicio, ruta, 10) == (1.0, "izq") and v.corredor(inicio, ruta, 99) == (1.0, "izq")
+    assert v.corredor(inicio, ruta, 0, "regreso") == (1.0, "der")       # sale del destino hacia el este
+    assert v.corredor(inicio, ruta, 4, "regreso") == (0.6, "izq")       # ya en la parada: lo que sigue va al oeste
+    assert v.corredor(inicio, ruta, 10, "regreso") == (0.0, "izq")
+
+
+def test_el_regreso_solo_con_la_ida_hecha_y_nunca_en_vuelta_completa(web_ctx):
+    uid = con_usuario(web_ctx)
+    with web_ctx.sesiones() as db:
+        u = db.get(Usuario, uid)
+        viaje_estado.empezar(db, u, "yucatan", "progreso", HOY)
+        for ruta, sentido in (("progreso", "regreso"), ("izamal", "regreso"), ("progreso", "raro")):
+            with pytest.raises(ValueError):
+                viaje_estado.elegir(db, u, ruta, HOY, sentido)
+        db.add(Sello(usuario_id=uid, pais="yucatan", ruta="vuelta", clave="p", fecha=HOY))
+        db.add(Sello(usuario_id=uid, pais="yucatan", ruta="izamal", clave="g1", fecha=HOY))   # de grupo: no abre el personal
+        db.commit()
+        completa = {"id": "vuelta", "paradas": [{"id": "merida"}]}
+        assert not viaje_estado.puede_regreso(db, uid, "yucatan", completa)
+        assert not viaje_estado.puede_regreso(db, uid, "yucatan", datos_viaje.ruta_de("yucatan", "izamal"))
+        # la ida recién cruzada (sin revisar todavía) ya abre el regreso
+        garmin(db, uid, "a", "2026-12-02", 36)
+        viaje_estado.elegir(db, u, "progreso", D(2026, 12, 2), "regreso")
+        viaje = viaje_estado.viaje_de(db, u)
+        assert (viaje.ruta, viaje.sentido, viaje_estado.ultima_ruta(db, viaje)) == ("progreso", "regreso", ("progreso", "regreso"))
+
+
+def test_regreso_guarda_sus_km_aparte_y_suma_regresos(web_ctx):
+    uid = con_usuario(web_ctx)
+    with web_ctx.sesiones() as db:
+        u = db.get(Usuario, uid)
+        _ida_hecha(db, uid, u)
+        mia = [datos_viaje.ruta_de("yucatan", "progreso")]
+        km = lambda s: viaje_estado.km_por_ruta(db, u, viaje_estado.viaje_de(db, u), mia, s)["progreso"]   # noqa: E731
+        lugares = db.scalar(sa.select(sa.func.count()).select_from(PasoLugar))
+        viaje_estado.elegir(db, u, "progreso", D(2026, 12, 3), "regreso")
+        assert km("regreso") == 0 and km("ida") == 0
+        garmin(db, uid, "b", "2026-12-04", 20)
+        assert km("regreso") == 20 and km("ida") == 0
+        viaje_estado.abandonar(db, u, "progreso", D(2026, 12, 4))
+        assert km("regreso") == 20 and viaje_estado.viaje_de(db, u).sentido is None
+        # la ida empieza en 0 aunque el regreso lleve 20, y al revés
+        viaje_estado.elegir(db, u, "progreso", D(2026, 12, 5))
+        garmin(db, uid, "c", "2026-12-06", 7)
+        assert km("ida") == 7 and km("regreso") == 20
+        viaje_estado.elegir(db, u, "progreso", D(2026, 12, 6), "regreso")   # la misma ruta en otro sentido: cambia
+        assert km("ida") == 7 and viaje_estado.km_actual(db, u, viaje_estado.viaje_de(db, u)) == 20
+        n = db.scalar(sa.select(sa.func.count()).select_from(ViajeTramo))
+        viaje_estado.elegir(db, u, "progreso", D(2026, 12, 6), "regreso")   # igual: nada
+        assert db.scalar(sa.select(sa.func.count()).select_from(ViajeTramo)) == n
+        garmin(db, uid, "d", "2026-12-07", 16)
+        assert viaje_estado.revisar(db, u, D(2026, 12, 7))["sobrante"] == 1
+        assert viaje_estado.revisar(db, u, D(2026, 12, 7)) is None
+        assert db.execute(sa.select(Sello.idas, Sello.regresos)).all() == [(1, 1)]
+        assert km("ida") == 7 and km("regreso") == 0
+        assert db.scalar(sa.select(sa.func.count()).select_from(PasoLugar)) == lugares   # el regreso no anota lugares
+        assert db.scalars(sa.select(PasoLugar.fecha)).all() == [D(2026, 12, 2)] * lugares
+        datos = cuenta.datos_de(db, u)["viaje.json"]
+        assert [t["sentido"] for t in datos["tramos"]] == ["ida", "regreso", "ida", "regreso"]
+
+
+def test_datos_sin_sentido_son_de_ida(web_ctx):
+    uid = con_usuario(web_ctx)
+    with web_ctx.sesiones() as db:
+        u = db.get(Usuario, uid)
+        viaje_estado.empezar(db, u, "yucatan", "progreso", HOY)
+        garmin(db, uid, "a", "2026-12-02", 12)
+        viaje_estado.elegir(db, u, "izamal", D(2026, 12, 2))
+        db.execute(sa.update(ViajeTramo).values(sentido=None))
+        db.execute(sa.update(Viaje).values(sentido=None))
+        db.commit()
+        viaje_estado.elegir(db, u, "progreso", D(2026, 12, 3))
+        assert viaje_estado.km_actual(db, u, viaje_estado.viaje_de(db, u)) == 12
+        db.execute(sa.update(ViajeTramo).values(sentido=None))
+        db.commit()
+        n = db.scalar(sa.select(sa.func.count()).select_from(ViajeTramo))
+        viaje_estado.elegir(db, u, "progreso", D(2026, 12, 3))   # sin sentido = ida: es la misma
+        assert db.scalar(sa.select(sa.func.count()).select_from(ViajeTramo)) == n
+        assert viaje_estado.para_hoy(db, u, D(2026, 12, 3), set(), True)["sentido"] == "ida"
+
+
+def test_api_del_regreso(web_ctx):
+    uid, cl = listo(web_ctx)
+    csrf = cl.get("/").text.split('data-csrf="')[1].split('"')[0]
+
+    def elegir(ruta, sentido=None, pais="yucatan"):
+        data = {"csrf": csrf, "pais": pais, "ruta": ruta, **({} if sentido is None else {"sentido": sentido})}
+        return cl.post("/api/viaje/elegir", data=data)
+
+    def corre(clave, dia, km):
+        with web_ctx.sesiones() as db:
+            garmin(db, uid, clave, dia, km)
+
+    assert elegir("progreso", "regreso").status_code == 400 and elegir("progreso", "otro").status_code == 400
+    assert cl.get("/api/viaje").json()["estado"] == "sin_empezar"
+    assert elegir("progreso").status_code == 200
+    assert elegir("progreso", "regreso").status_code == 400
+    corre("a", "2026-11-26", 35)
+    d = cl.get("/api/viaje").json()
+    assert d["estado"] == "llego" and d["ruta"]["sentido"] == "ida" and d["ruta"]["puede_regreso"] and d["ruta"]["escenas_regreso"] == {}
+    filas = {x["id"]: x for x in d["rutas"]}
+    p = filas["progreso"]
+    assert p["puede_regreso"] and set(p["sentidos"]) == {"ida", "regreso"} and p["vista"] == p["sentidos"]["ida"]
+    assert (p["sentidos"]["regreso"]["titulo"], p["sentidos"]["regreso"]["pos"], p["sentidos"]["ida"]["pos"]) == ("Regreso a Mérida", 1.0, 1.0)
+    assert not filas["izamal"]["puede_regreso"] and filas["izamal"]["sentidos"] is None
+    # un regreso cerrado en otro país no cambia el país
+    assert elegir("keukenhof", "regreso", "holanda").status_code == 400
+    assert cl.get("/api/viaje").json()["pais"]["id"] == "yucatan"
+
+    r = elegir("progreso", "regreso")
+    assert r.status_code == 200
+    d = r.json()
+    p = next(x for x in d["rutas"] if x["id"] == "progreso")
+    assert set(d) == CLAVES_API and set(p) == CLAVES_FILA and all(set(x) == CLAVES_VISTA for x in p["sentidos"].values())
+    assert (d["estado"], d["km"], d["ruta"]["sentido"], p["sentido"], d["parada"]) == ("en_camino", 0, "regreso", "regreso", None)
+    assert d["ruta"]["paradas"][-1]["nombre"] == "Progreso"   # el trazo sigue siendo el de ida
+    assert d["siguiente"] == {"nombre": "Dzibilchaltún", "km": 18.0, "faltan": 18.0}
+    assert p["vista"]["titulo"] == "Regreso a Mérida" and p["vista"]["pos"] == 1.0
+    assert p["escenas"] == {"salida": "salida-merida", "llegada": "llegada-progreso"}
+    assert p["escenas_regreso"] == {"salida": "salida-progreso"} == d["ruta"]["escenas_regreso"] and "llegada-merida" not in r.text
+    assert "de Progreso a Mérida" in d["textos"]["mapa_alt"]
+
+    corre("b", "2026-11-27", 21)
+    d = cl.get("/api/viaje").json()
+    p = next(x for x in d["rutas"] if x["id"] == "progreso")
+    assert (p["regreso_km"], p["regreso_pct"], p["avance_km"], p["vista"]["km"], p["vista"]["pos"]) == (21, 60.0, 0, 21, 0.4)
+    assert p["sentidos"]["ida"]["km"] == 0 and p["sentidos"]["ida"]["titulo"] == "Progreso"
+    hoy = cl.get("/data.json").json()
+    assert validar.problemas(hoy) == []
+    t = hoy["ui"]["viaje"]
+    assert (t["sentido"], t["ruta"], t["ruta_id"], t["km"], t["falta"]) == (
+        "regreso", "Mérida", "progreso", 21.0, {"lugar": "Mérida", "km": 14.0})
+    assert [(x["nombre"], x["km"]) for x in t["lugares"]] == [("Progreso", 0), ("Dzibilchaltún", 18), ("Mérida", 35)]
+
+    corre("c", "2026-11-28", 14)
+    d = cl.get("/api/viaje").json()
+    p = next(x for x in d["rutas"] if x["id"] == "progreso")
+    assert d["estado"] == "llego" and d["textos"]["llego_t"] == "¡Llegaste a Mérida!" and "desde Progreso" in d["textos"]["llego_x"]
+    assert p["escenas_regreso"] == {"salida": "salida-progreso", "llegada": "llegada-merida"} and p["vista"]["pos"] == 0.0
+    hueco = next(x for x in d["pasaporte"]["hojas"][0]["sellos"] if x["ruta"] == "progreso")
+    assert (hueco["idas"], hueco["regresos"], hueco["dorado"], hueco["escenas_regreso"]) == (1, 1, True, p["escenas_regreso"])
+    t = cl.get("/data.json").json()["ui"]["viaje"]
+    assert (t["estado"], t["sentido"], t["ruta"], t["km"]) == ("llego", "regreso", "Mérida", 35)
+    assert elegir("progreso").json()["ruta"]["sentido"] == "ida"   # tras llegar se puede escoger otra vez la ida
+
+
+def test_migracion_0033_sube_y_baja(tmp_path):
+    from web import aprende
+    eng = sa.create_engine(f"sqlite:///{tmp_path / 'm.db'}")
+    cfg = Config(str(aprende.ROOT / "web" / "alembic.ini"))
+    cfg.set_main_option("script_location", str(aprende.ROOT / "web" / "alembic"))
+    with eng.begin() as con:
+        cfg.attributes["connection"] = con
+        cols = lambda t: {c["name"] for c in sa.inspect(con).get_columns(t)}   # noqa: E731
+        command.upgrade(cfg, "0033")
+        assert "sentido" in cols("viajes") and "sentido" in cols("viaje_tramos")
+        command.downgrade(cfg, "0032")
+        assert "sentido" not in cols("viajes") and "sentido" not in cols("viaje_tramos")
+        command.upgrade(cfg, "0033")

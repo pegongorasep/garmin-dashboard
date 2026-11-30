@@ -2,6 +2,8 @@
 Las actividades son listas de (fecha, km) ordenables por fecha."""
 from datetime import date, timedelta
 
+SENTIDOS = ("ida", "regreso")   # nulo en la base = ida. («vuelta» es otra cosa: una ruta completada una vez, `vueltas`)
+
 
 def km_tramo(actividades: list, desde: date, descuento_km: float = 0.0, km_fijo: float | None = None) -> float:
     """Km de un tramo: `km_fijo` si ya se cerró; si no, lo hecho desde `desde` menos `descuento_km`, nunca menos de 0."""
@@ -147,9 +149,43 @@ def redondear_reparto(valores: list, total: float, decimales: int = 1) -> list:
     return [b / f for b in base]
 
 
-def escenas(inicio_id: str, destino_id: str, inscrita: bool, terminada: bool) -> dict:
+def tiene_regreso(inicio_id: str, ruta: dict) -> bool:
+    """Las rutas de vuelta completa (acaban donde empiezan) no tienen regreso."""
+    return ruta["paradas"][-1]["id"] != inicio_id
+
+
+def al_reves(inicio: dict, ruta: dict) -> tuple[dict, dict]:
+    """La ruta vista en su regreso: (salida, ruta). Sale del destino, pasa por los lugares en orden contrario y termina en `inicio`;
+    los km se cuentan desde la salida nueva, la ruta mide lo mismo y se llama como el lugar al que se regresa."""
+    total = ruta["km"]
+    paradas = [{**p, "km": round(total - p["km"], 3)} for p in reversed(ruta["paradas"][:-1])] + [{**inicio, "km": total}]
+    return {**ruta["paradas"][-1], "km": 0}, {**ruta, "nombre": inicio["nombre"], "paradas": paradas}
+
+
+def corredor(inicio: dict, ruta: dict, km: float, sentido: str = "ida") -> tuple[float, str]:
+    """Dónde se pinta el corredor y hacia dónde mira, con `km` avanzados en ese sentido. -> (pos, mira): `pos` va de 0 a 1 sobre el trazo
+    de `inicio` al destino (en el regreso, 1 − avance); `mira` es «der» o «izq» según vaya al este o al oeste en el tramo que recorre."""
+    total = ruta["km"]
+    pos = min(1.0, max(0.0, km / total)) if total else 1.0
+    if sentido == "regreso":
+        pos = 1.0 - pos
+    puntos = [(0.0, inicio["lon"])] + [(p["km"], p["lon"]) for p in ruta["paradas"]]
+    tramos = list(zip(puntos, puntos[1:]))
+    en = pos * total
+    if sentido == "regreso":   # avanza hacia el km 0: el tramo que tiene por delante es el que empieza antes de donde va
+        a, b = next((t for t in reversed(tramos) if t[0][0] < en - 1e-6), tramos[0])
+        a, b = b, a
+    else:
+        a, b = next((t for t in tramos if t[1][0] > en + 1e-6), tramos[-1])
+    return round(pos, 4), "der" if b[1] >= a[1] else "izq"
+
+
+def escenas(inicio_id: str, destino_id: str, inscrita: bool, terminada: bool, sentido: str = "ida") -> dict:
     """Las escenas desbloqueadas de una ruta, por su id: la de salida (la ciudad de salida) al inscribirse y la de llegada (el destino)
-    al terminarla. Las bloqueadas no salen."""
+    al terminarla. En el regreso se sale del destino y se llega al inicio, e `inscrita` y `terminada` son las del regreso.
+    Las bloqueadas no salen."""
+    if sentido == "regreso":
+        inicio_id, destino_id = destino_id, inicio_id
     out = {}
     if inscrita or terminada:
         out["salida"] = f"salida-{inicio_id}"

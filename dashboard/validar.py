@@ -69,13 +69,14 @@ def problemas(datos: dict) -> list:
             out.append("recordatorio_corrida no vale")
     viaje = (datos.get("ui") or {}).get("viaje")   # Tu viaje en Hoy: tres formas exactas, sin fechas
     if viaje is not None:
-        tarjeta = {"estado", "ruta_id", "ruta", "km", "total", "lugares", "foto"}
+        tarjeta = {"estado", "ruta_id", "ruta", "sentido", "km", "total", "lugares", "foto"}
         formas = {"invitar": {"estado", "ocultar"}, "en_camino": tarjeta | {"pct", "falta"}, "llego": tarjeta}
         if not isinstance(viaje, dict) or set(viaje) != formas.get(viaje.get("estado"), None):
             out.append("ui.viaje no vale")
         elif "lugares" in viaje and not (
                 all(isinstance(x, dict) and set(x) == {"nombre", "km", "dibujo"} for x in viaje["lugares"])
                 and (viaje["foto"] is None or re.fullmatch(r"/perfil/foto/\d+", str(viaje["foto"])))
+                and viaje["sentido"] in ("ida", "regreso")
                 and ("falta" not in viaje or set(viaje["falta"]) == {"lugar", "km"})):
             out.append("ui.viaje no vale")
     porques = (datos.get("ui") or {}).get("porques")   # ligas «¿Por qué?»: solo rutas propias de Aprende

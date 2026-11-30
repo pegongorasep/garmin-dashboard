@@ -1,4 +1,5 @@
 """Tu viaje personal: empezar, cambiar de ruta, abandonarla y detectar la llegada (lógica; las rutas HTTP están en `viaje.py`).
+Cada ruta se hace en un `sentido` (ida o regreso) y sus km se guardan aparte en cada uno.
 La llegada se detecta al abrir (`revisar`): es idempotente, pues sale de las actividades y de filas con restricción única."""
 import logging
 from datetime import date
@@ -34,11 +35,30 @@ def _tramos(db: Session, viaje: Viaje) -> list[ViajeTramo]:
     return list(db.scalars(sa.select(ViajeTramo).where(ViajeTramo.viaje_id == viaje.id).order_by(ViajeTramo.id)))
 
 
-def rutas_inscritas(db: Session, viaje: Viaje | None) -> set:
-    """Las rutas a las que esta persona se ha inscrito (tiene un tramo; no se borran al cambiar de ruta ni al repetirla)."""
+def sentido_de(t: ViajeTramo) -> str:
+    """El sentido de un tramo; los de antes no lo tienen y son de ida."""
+    return t.sentido or "ida"
+
+
+def _en_sentido(sentido: str):
+    return sa.func.coalesce(ViajeTramo.sentido, "ida") == sentido
+
+
+def rutas_inscritas(db: Session, viaje: Viaje | None, sentido: str | None = None) -> set:
+    """Las rutas a las que esta persona se ha inscrito (tiene un tramo; no se borran al cambiar de ruta ni al repetirla). Con `sentido`,
+    solo las que ha empezado así."""
     if viaje is None:
         return set()
-    return set(db.scalars(sa.select(ViajeTramo.ruta).where(ViajeTramo.viaje_id == viaje.id).distinct()))
+    de = [ViajeTramo.viaje_id == viaje.id] + ([_en_sentido(sentido)] if sentido else [])
+    return set(db.scalars(sa.select(ViajeTramo.ruta).where(*de).distinct()))
+
+
+def puede_regreso(db: Session, usuario_id: int, pais: str, ruta: dict) -> bool:
+    """El regreso se abre al terminar la ida de esa ruta (sello personal); las rutas de vuelta completa no lo tienen."""
+    if not v.tiene_regreso(datos_viaje.cargar(pais)["inicio"]["id"], ruta):
+        return False
+    return db.scalar(sa.select(Sello.id).where(Sello.usuario_id == usuario_id, Sello.ruta == ruta["id"], Sello.clave == "p",
+                                               Sello.idas >= 1)) is not None
 
 
 def _acts(db: Session, usuario_id: int, t: ViajeTramo) -> list:
@@ -46,7 +66,7 @@ def _acts(db: Session, usuario_id: int, t: ViajeTramo) -> list:
     return v.sin_previo(viaje_km.de_persona(db, usuario_id, t.desde), t.desde, t.previo_km)
 
 
-def _abrir(db: Session, viaje: Viaje, usuario_id: int, ruta: str, hoy: date) -> ViajeTramo:
+def _abrir(db: Session, viaje: Viaje, usuario_id: int, ruta: str, hoy: date, sentido: str = "ida") -> ViajeTramo:
     """Tramo nuevo. Tras abandonar, empieza hoy y sin lo ya hecho hasta este momento: lo corrido sin ruta (o en la que se dejó) no cuenta.
     Si no, y hubo uno antes, sigue su `desde` y su descuento más lo ya gastado: así pasa lo que sobra a la ruta siguiente y no se pierde
     una corrida que Garmin mandó tarde."""
@@ -57,8 +77,9 @@ def _abrir(db: Session, viaje: Viaje, usuario_id: int, ruta: str, hoy: date) -> 
     elif ant is not None:
         desde, descuento, previo = ant.desde, (ant.descuento_km or 0.0) + (ant.km_fijo or 0.0), ant.previo_km
     t = ViajeTramo(viaje_id=viaje.id, ruta=ruta, usuario_id=viaje.usuario_id or usuario_id, desde=desde, descuento_km=descuento,
-                   previo_km=previo)
+                   previo_km=previo, sentido=sentido)
     viaje.abandonado = False
+    viaje.sentido = sentido
     db.add(t)
     db.flush()
     return t
@@ -78,10 +99,11 @@ def empezar(db: Session, usuario: Usuario, pais: str, ruta: str, hoy: date) -> V
     return viaje
 
 
-def _previos(db: Session, viaje: Viaje, ruta: dict) -> float:
-    """Km que esta persona ya llevaba en esta ruta en tramos cerrados (al cambiar de ruta y volver, continúa ahí)."""
+def _previos(db: Session, viaje: Viaje, ruta: dict, sentido: str) -> float:
+    """Km que esta persona ya llevaba en esta ruta y sentido en tramos cerrados (al cambiar de ruta y volver, continúa ahí)."""
     fijos = db.scalars(sa.select(ViajeTramo.km_fijo).where(
-        ViajeTramo.viaje_id == viaje.id, ViajeTramo.ruta == ruta["id"], ViajeTramo.cerrado.is_(True)).order_by(ViajeTramo.id)).all()
+        ViajeTramo.viaje_id == viaje.id, ViajeTramo.ruta == ruta["id"], _en_sentido(sentido),
+        ViajeTramo.cerrado.is_(True)).order_by(ViajeTramo.id)).all()
     return v.previos(list(fijos), ruta["km"])
 
 
@@ -96,50 +118,56 @@ def _cerrar(db: Session, usuario: Usuario, viaje: Viaje, t: ViajeTramo) -> None:
     km = _km_del_tramo(db, usuario, t)
     ruta = datos_viaje.ruta_de(viaje.pais, t.ruta)
     if ruta is not None:
-        km = min(km, max(0.0, ruta["km"] - _previos(db, viaje, ruta) - 0.011))
+        km = min(km, max(0.0, ruta["km"] - _previos(db, viaje, ruta, sentido_de(t)) - 0.011))
     t.km_fijo = round(km, 3)
     t.cerrado = True
 
 
 def km_actual(db: Session, usuario: Usuario, viaje: Viaje) -> float:
-    """Km en la ruta en curso: lo de tramos anteriores de esa misma ruta más lo del tramo abierto."""
+    """Km en la ruta en curso: lo de tramos anteriores de esa misma ruta y sentido más lo del tramo abierto."""
     t = tramo_abierto(db, viaje)
     if t is None:
         return 0.0
     ruta = datos_viaje.ruta_de(viaje.pais, t.ruta)
-    previos = _previos(db, viaje, ruta) if ruta else 0.0
+    previos = _previos(db, viaje, ruta, sentido_de(t)) if ruta else 0.0
     return previos + _km_del_tramo(db, usuario, t)
 
 
-def km_por_ruta(db: Session, usuario: Usuario, viaje: Viaje, rutas: list) -> dict:
-    """Avance guardado en cada ruta ({id: km}): lo de sus tramos cerrados y, en la ruta en curso, también el tramo abierto."""
+def km_por_ruta(db: Session, usuario: Usuario, viaje: Viaje, rutas: list, sentido: str = "ida") -> dict:
+    """Avance guardado en cada ruta en ese sentido ({id: km}): lo de sus tramos cerrados y, en la ruta en curso, también el tramo abierto."""
     abierto = tramo_abierto(db, viaje)
+    if abierto is not None and sentido_de(abierto) != sentido:
+        abierto = None
     out = {}
     for r in rutas:
-        out[r["id"]] = _previos(db, viaje, r) + (_km_del_tramo(db, usuario, abierto) if abierto is not None and abierto.ruta == r["id"] else 0.0)
+        out[r["id"]] = _previos(db, viaje, r, sentido) + (
+            _km_del_tramo(db, usuario, abierto) if abierto is not None and abierto.ruta == r["id"] else 0.0)
     return out
 
 
-def ultima_ruta(db: Session, viaje: Viaje) -> str | None:
-    """La ruta del último tramo (la que acaba de terminarse cuando el viaje no tiene ruta en curso y no se abandonó)."""
+def ultima_ruta(db: Session, viaje: Viaje) -> tuple[str | None, str]:
+    """(ruta, sentido) del último tramo: la ruta en curso o la que acaba de terminarse (si no se abandonó)."""
     t = _ultimo(db, viaje)
-    return t.ruta if t is not None else None
+    return (t.ruta, sentido_de(t)) if t is not None else (None, "ida")
 
 
-def elegir(db: Session, usuario: Usuario, ruta: str, hoy: date) -> None:
-    """Cambia de ruta (o elige la siguiente tras llegar o tras abandonar). El avance de la anterior se guarda en su tramo. ValueError si
-    no existe."""
+def elegir(db: Session, usuario: Usuario, ruta: str, hoy: date, sentido: str = "ida") -> None:
+    """Cambia de ruta o de sentido (o elige la siguiente tras llegar o tras abandonar). El avance de la anterior se guarda en su tramo.
+    ValueError si la ruta no existe o se pide un regreso que aún no está abierto."""
     viaje = viaje_de(db, usuario)
-    if viaje is None or datos_viaje.ruta_de(viaje.pais, ruta) is None:
+    datos = datos_viaje.ruta_de(viaje.pais, ruta) if viaje is not None else None
+    if datos is None or sentido not in v.SENTIDOS:
         raise ValueError("ruta desconocida")
-    revisar(db, usuario, hoy)
+    revisar(db, usuario, hoy)   # primero: la ida que se acaba de terminar ya abre su regreso
+    if sentido == "regreso" and not puede_regreso(db, usuario.id, viaje.pais, datos):
+        raise ValueError("sin regreso")
     abierto = tramo_abierto(db, viaje)
     if abierto is not None:
-        if abierto.ruta == ruta:
+        if abierto.ruta == ruta and sentido_de(abierto) == sentido:
             return
         _cerrar(db, usuario, viaje, abierto)
     viaje.ruta = ruta
-    _abrir(db, viaje, usuario.id, ruta, hoy)
+    _abrir(db, viaje, usuario.id, ruta, hoy, sentido)
     db.commit()
     revisar(db, usuario, hoy)
 
@@ -154,7 +182,7 @@ def abandonar(db: Session, usuario: Usuario, ruta: str, hoy: date) -> None:
     abierto = tramo_abierto(db, viaje)
     if abierto is not None:
         _cerrar(db, usuario, viaje, abierto)
-    viaje.ruta = None
+    viaje.ruta = viaje.sentido = None
     viaje.abandonado = True
     db.commit()
     revisar(db, usuario, hoy)   # anota los lugares de lo que se cerró
@@ -176,15 +204,18 @@ def cambiar_pais(db: Session, usuario: Usuario, pais: str, hoy: date) -> None:
     db.commit()
 
 
-def _sello(db: Session, usuario_id: int, pais: str, ruta: str, fecha: date) -> None:
-    """Un sello por persona y ruta: la primera llegada lo crea (1 ida) y cada una de las siguientes le suma otra. Se llama una sola vez por
-    llegada (`revisar`)."""
+def _sello(db: Session, usuario_id: int, pais: str, ruta: str, fecha: date, sentido: str) -> None:
+    """Un sello por persona y ruta: la primera llegada lo crea y cada una de las siguientes le suma una ida o un regreso. Se llama una sola
+    vez por llegada (`revisar`)."""
     mio = (Sello.usuario_id == usuario_id, Sello.ruta == ruta, Sello.clave == "p")
-    if db.execute(sa.update(Sello).where(*mio).values(idas=Sello.idas + 1)).rowcount:
+    columna = Sello.regresos if sentido == "regreso" else Sello.idas
+    if db.execute(sa.update(Sello).where(*mio).values({columna: columna + 1})).rowcount:
         return
+    regreso = sentido == "regreso"   # un regreso siempre tiene ya su sello (el de la ida); esto es por si acaso
     try:
         with db.begin_nested():
-            db.add(Sello(usuario_id=usuario_id, pais=pais, ruta=ruta, clave="p", fecha=fecha))
+            db.add(Sello(usuario_id=usuario_id, pais=pais, ruta=ruta, clave="p", fecha=fecha, idas=0 if regreso else 1,
+                         regresos=1 if regreso else 0))
     except IntegrityError:
         pass
 
@@ -201,7 +232,7 @@ def revisar(db: Session, usuario: Usuario, hoy: date) -> dict | None:
     ruta = datos_viaje.ruta_de(viaje.pais, t.ruta) if t is not None else None
     llegada, km = None, 0.0
     if ruta is not None:
-        previos = v.previos([x.km_fijo for x in tramos if x.cerrado and x.ruta == ruta["id"]], ruta["km"])
+        previos = v.previos([x.km_fijo for x in tramos if x.cerrado and x.ruta == ruta["id"] and sentido_de(x) == sentido_de(t)], ruta["km"])
         acts = _acts(db, usuario.id, t)
         ll = v.llegada(acts, ruta["km"] - previos, t.desde, t.descuento_km)
         if ll is None:
@@ -211,8 +242,8 @@ def revisar(db: Session, usuario: Usuario, hoy: date) -> dict | None:
             gano = db.execute(sa.update(ViajeTramo).where(ViajeTramo.id == t.id, ViajeTramo.cerrado.is_(False))
                               .values(km_fijo=round(ruta["km"] - previos, 3), cerrado=True)).rowcount
             if gano:
-                viaje.ruta = None
-                _sello(db, usuario.id, viaje.pais, ruta["id"], ll["fecha"])
+                viaje.ruta = viaje.sentido = None
+                _sello(db, usuario.id, viaje.pais, ruta["id"], ll["fecha"], sentido_de(t))
                 llegada = {"ruta": ruta["id"], "fecha": ll["fecha"], "sobrante": ll["sobrante"]}
             db.commit()
             if not gano:
@@ -243,18 +274,18 @@ def borrar_viaje(db: Session, uid: int) -> None:
     db.execute(sa.delete(PasoLugar).where(PasoLugar.usuario_id == uid))
 
 
-def _tarjeta(db: Session, usuario: Usuario, pais: str, ruta: dict, km: float, idioma: str) -> dict:
-    """Lo que pinta la tarjeta de Hoy de una ruta: su id, km, total, los lugares en orden (la salida en el km 0) y la foto propia
-    (la cara del corredor; None sin foto)."""
-    inicio = datos_viaje.cargar(pais, idioma)["inicio"]
-    lugares = [{"nombre": x["nombre"], "km": x["km"], "dibujo": x["dibujo"]} for x in ({**inicio, "km": 0}, *ruta["paradas"])]
-    return {"ruta_id": ruta["id"], "ruta": ruta["nombre"], "km": km, "total": ruta["km"], "lugares": lugares,
+def _tarjeta(db: Session, usuario: Usuario, salida: dict, ruta: dict, km: float, sentido: str) -> dict:
+    """Lo que pinta la tarjeta de Hoy de una ruta ya vista en su sentido: su id, a dónde va (`ruta`), km, total, los lugares en el orden
+    en que se recorren (la salida en el km 0) y la foto propia (la cara del corredor; None sin foto)."""
+    lugares = [{"nombre": x["nombre"], "km": x["km"], "dibujo": x["dibujo"]} for x in ({**salida, "km": 0}, *ruta["paradas"])]
+    return {"ruta_id": ruta["id"], "ruta": ruta["nombre"], "sentido": sentido, "km": km, "total": ruta["km"], "lugares": lugares,
             "foto": perfil.urls_foto(db, [usuario.id]).get(usuario.id)}
 
 
 def para_hoy(db: Session, usuario: Usuario, hoy: date, saltados: set, con_actividad: bool, idioma: str = "es") -> dict | None:
     """Lo que Hoy sabe de Tu viaje (`ui.viaje`), barato: 1 consulta sin viaje; con viaje en camino, 5 (viaje, tramos, los km de Garmin y
     a mano y la foto; ya terminado, 3) mientras no haya un lugar nuevo que anotar.
+    En el regreso, `ruta` es el lugar al que se regresa y `lugares` van del destino al inicio.
     Lista blanca exacta y sin fechas: invitar {estado, ocultar} | en_camino {estado, pct, falta: {lugar, km}, y lo de `_tarjeta`} |
     llego {estado, y lo de `_tarjeta` con km = total}.
     Tras abandonar la ruta (viaje sin ruta) no hay nada que mostrar: None.
@@ -274,20 +305,24 @@ def para_hoy(db: Session, usuario: Usuario, hoy: date, saltados: set, con_activi
         ruta = datos_viaje.ruta_de(viaje.pais, ult.ruta, idioma=idioma)
         if ruta is None:
             return None
+        sentido = sentido_de(ult)
+        salida, vista = datos_viaje.cargar(viaje.pais, idioma)["inicio"], ruta
+        if sentido == "regreso":
+            salida, vista = v.al_reves(salida, ruta)
         if ult.cerrado:
             viaje_lugares.revisar(db, tramos, "p", None, 0.0, commit=True)   # un viaje ya terminado: se anota una vez
-            return {"estado": "llego", **_tarjeta(db, usuario, viaje.pais, ruta, ruta["km"], idioma)}
-        previos = v.previos([t.km_fijo for t in tramos if t.cerrado and t.ruta == ruta["id"]], ruta["km"])
+            return {"estado": "llego", **_tarjeta(db, usuario, salida, vista, ruta["km"], sentido)}
+        previos = v.previos([t.km_fijo for t in tramos if t.cerrado and t.ruta == ruta["id"] and sentido_de(t) == sentido], ruta["km"])
         km = previos + _km_del_tramo(db, usuario, ult)
         if km >= ruta["km"] - 0.01 and revisar(db, usuario, hoy) is not None:
-            return {"estado": "llego", **_tarjeta(db, usuario, viaje.pais, ruta, ruta["km"], idioma)}
+            return {"estado": "llego", **_tarjeta(db, usuario, salida, vista, ruta["km"], sentido)}
         viaje_lugares.revisar(db, tramos, "p", ruta, km, commit=True)
         # en camino nunca se redondea hasta la meta (35 de 35 sin haber llegado)
         visto = min(round(km, 1), round(ruta["km"] - 0.1, 1))
-        sigue = next(x for x in ruta["paradas"] if x["km"] > visto)
+        sigue = next(x for x in vista["paradas"] if x["km"] > visto)
         return {"estado": "en_camino", "pct": round(min(km, ruta["km"]) / ruta["km"] * 100, 1),
                 "falta": {"lugar": sigue["nombre"], "km": round(sigue["km"] - visto, 1)},
-                **_tarjeta(db, usuario, viaje.pais, ruta, visto, idioma)}
+                **_tarjeta(db, usuario, salida, vista, visto, sentido)}
     except Exception:   # noqa: BLE001 - Hoy no depende del viaje
         log.exception("ui.viaje de usuario %s", usuario.id)
         db.rollback()

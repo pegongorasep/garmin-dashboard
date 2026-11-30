@@ -56,7 +56,8 @@ def _anotar(db: Session, tramos: list[ViajeTramo], clave: str, km: float) -> Non
 
 def revisar(db: Session, tramos: list[ViajeTramo], clave: str, ruta: dict | None, km: float, commit: bool = False) -> None:
     """Anota lo que falte de un viaje: `tramos` = todos los suyos ya leídos, `clave` = «p» o «g<id>», `ruta` y `km` = la ruta en curso (None
-    sin ella) y lo que se lleva en ella. Va en un punto de guardado: si falla se registra, no deja nada a medias y se reintenta otro día."""
+    sin ella) y lo que se lleva en ella. Los tramos de regreso no anotan nada (esos lugares ya salen de la ida). Va en un punto de guardado: si falla se registra, no deja nada a medias y se reintenta otro día."""
+    tramos = [t for t in tramos if t.sentido != "regreso"]
     if not tramos or not pendiente(tramos, ruta, km):
         return
     try:
