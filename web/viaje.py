@@ -119,6 +119,7 @@ def _sello(request: Request, pais: dict, ruta: dict | None, ruta_id: str, fila: 
     return {"id": f"{pais['pais']}/{ruta_id}/{fila.clave if fila is not None else 'p'}", "ruta": ruta_id, "nombre": nombre,
             "estado": v.estado_hueco(inscrita, hecho), "escenas": _escenas(pais, ruta, inscrita, hecho),
             "escenas_regreso": _escenas(pais, ruta, con_regreso, veces["regresos"] >= 1, "regreso"),
+            "inicio": {k: pais["inicio"][k] for k in ("nombre", "dibujo")},   # a dónde se llega en el regreso (para sus escenas)
             "dibujo": ruta["paradas"][-1]["dibujo"] if ruta else "", "km": km, "hecho": hecho, "fecha": fecha,
             "grupo": bool(grupo and hecho), "grupo_nombre": grupo_nombre, "detalle": detalle, **veces,
             "reciente": bool(hecho and (hoy - fila.fecha).days <= 1)}

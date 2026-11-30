@@ -14,6 +14,11 @@
 .v-chips button { cursor: pointer; }
 .v-chips > :empty { visibility: hidden; }   /* sin botón de zoom queda solo el hueco, sin pastilla */
 .v-chips button:focus-visible, .v-ruta:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+/* El botón de elegir o, con el regreso abierto, «Hacer la ida» y «Hacer el regreso»: siempre un renglón del mismo alto. */
+.v-acciones { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-8); }
+.v-acciones > .boton { min-width: 0; padding-inline: var(--space-4); white-space: nowrap; }
+.v-acciones > #v-accion { grid-column: 1 / -1; }
+.v-acciones > [hidden] { display: none; }
 .v-lbl { font: 600 11px var(--font-sans); fill: var(--ink); paint-order: stroke; stroke: var(--viaje-tierra); stroke-width: 4px; stroke-linejoin: round; text-anchor: middle; }
 .v-lbl.v-no { fill: var(--ink-2); font-weight: 600; }
 
@@ -131,7 +136,7 @@
 .p-card { padding: var(--space-12); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-8); }
 .p-libro { display: block; border-radius: var(--radius-inner); }
 .p-libro:focus-visible, .p-slot:focus-visible, .p-flecha:focus-visible, .p-boton:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-.p-hoja { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) 86px; gap: var(--space-8); height: 560px; padding: var(--space-12);
+.p-hoja { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) 92px; gap: var(--space-8); height: 560px; padding: var(--space-12);
   background: var(--viaje-tierra); color: var(--ink); border-radius: var(--radius-inner); box-shadow: inset 0 0 0 2px var(--viaje-orilla); overflow: hidden; }
 .p-cab { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-8); }
 .p-cab h3 { margin: 0; font-size: 15px; }
@@ -152,6 +157,7 @@
 .p-estado svg { width: 16px; height: 16px; color: var(--muted); }
 /* El pie de la hoja guarda su alto: lo que se dice del sello tocado y, a un lado, sus escenas. */
 .p-abajo { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-8); }
+.p-abajo .v-rep { display: grid; grid-template-columns: repeat(2, auto); }   /* ida arriba; el regreso, abajo: caben en el alto del pie */
 .p-pag { display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; gap: var(--space-8); text-align: center; }
 .p-pag.todos { grid-template-columns: auto 44px minmax(0, 1fr) 44px; }
 .p-boton { min-height: 44px; padding: 0 var(--space-12); border: 0; border-radius: var(--radius-pill); background: var(--page); color: var(--ink); font: 600 13px var(--font-sans); white-space: nowrap; cursor: pointer; }

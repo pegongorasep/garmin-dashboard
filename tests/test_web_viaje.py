@@ -385,7 +385,7 @@ def test_recomendada_sigue_el_ritmo(web_ctx):
 CLAVES_PAS = {"total", "texto_total", "hojas", "orden"}
 CLAVES_HOJA = {"pais", "nombre", "cuenta", "sellos"}
 CLAVES_SELLO = {"id", "ruta", "nombre", "dibujo", "km", "hecho", "fecha", "grupo", "grupo_nombre", "detalle", "reciente", "estado", "escenas", "escenas_regreso",
-                "idas", "regresos", "dorado", "numero", "cuentas"}
+                "idas", "regresos", "dorado", "numero", "cuentas", "inicio"}
 
 
 def test_pasaporte_vacio_trae_un_hueco_por_ruta_personal_y_lista_blanca(web_ctx):

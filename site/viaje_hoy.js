@@ -17,7 +17,9 @@ const VIAJE_HOY = (() => {
   const suave = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
   const sinMovimiento = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
   // lo último visto es de esta tarjeta: el mapa lleva el suyo y no pierde su carrera
-  const llaveDe = (cuenta, ruta) => (cuenta === undefined || cuenta === null ? null : `viaje-hoy-${cuenta}-${ruta}`);
+  // (el regreso agrega su sentido: no corre «hacia atrás» desde lo visto en la ida)
+  const llaveDe = (cuenta, ruta, sentido) =>
+    (cuenta === undefined || cuenta === null ? null : `viaje-hoy-${cuenta}-${ruta}${sentido === "regreso" ? "-regreso" : ""}`);
   const leer = (llave) => {   // número | null (nada guardado o roto) | undefined (el teléfono no deja leer)
     let t;
     try { t = localStorage.getItem(llave); } catch (e) { return undefined; }
@@ -122,7 +124,7 @@ const VIAJE_HOY = (() => {
   /** Pinta la tarjeta `el` (ya en la página) con `v` = `ui.viaje`; `cuenta` = la llave de la cuenta en este teléfono (sin ella, quieto). */
   function pintar(el, v, cuenta) {
     if (!el.isConnected) return;   // Hoy se volvió a pintar mientras llegaba el código: esa tarjeta nueva se pinta aparte
-    const d = dibujo(el, v), llave = llaveDe(cuenta, v.ruta_id), visto = llave ? leer(llave) : undefined;
+    const d = dibujo(el, v), llave = llaveDe(cuenta, v.ruta_id, v.sentido), visto = llave ? leer(llave) : undefined;
     const miraPantalla = typeof IntersectionObserver !== "undefined";
     const desde = visto === undefined || sinMovimiento() || !miraPantalla ? v.km : desdeDe(visto, v.km);
     const anima = desde < v.km, festejo = v.km >= v.total ? LLEGADA : AVANCE;

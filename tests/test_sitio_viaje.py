@@ -714,6 +714,162 @@ console.log(JSON.stringify({{ nombres, antes, despues: marca(), abiertas }}));
     assert "localStorage" not in trozo
 
 
+# --- el regreso en pantalla ---------------------------------------------------------------------------------------------------
+REGRESO = """
+const volviendo = (d, extra = {}) => { const e = conEscenas(d, "izamal", ambas);
+  e.rutas = e.rutas.map((x) => (x.id !== "izamal" ? x : { ...x, sentido: "regreso", puede_regreso: true, escenas_regreso: { salida: "salida-izamal" },
+    vista: { ...x.vista, titulo: "Regreso a Mérida", pos: 0.9, mira: "izq" }, ...extra }));
+  return { ...e, ruta: { ...e.ruta, sentido: "regreso" } }; };
+"""
+
+
+@con_node
+def test_con_el_regreso_abierto_hay_dos_botones_que_mandan_el_sentido():
+    r = _pantalla("""
+const e = { ...d, estado: "sin_ruta", ruta: null, rutas: d.rutas.map((x) => ({ ...x, en_curso: false, puede_regreso: x.id === "izamal" })) };
+const ve = () => [el("v-accion").hidden, el("v-hacer-ida").hidden, el("v-hacer-regreso").hidden];
+(async () => {
+  VIAJE.pintar(raiz, e, { csrf: "c" });
+  const abierta = ve();
+  el("v-fila-progreso").toca("click");
+  const cerrada = ve();
+  el("v-fila-izamal").toca("click");
+  el("v-hacer-regreso").toca("click"); await espera();
+  el("v-hacer-ida").toca("click"); await espera();
+  VIAJE.pintarGrupo(raiz, { ...e, puede_elegir: false }, {});
+  const miembro = [!!el("v-accion"), !!el("v-hacer-ida"), !!el("v-hacer-regreso")];
+  VIAJE.pintarGrupo(raiz, { ...e, puede_elegir: true }, { url: "/api/grupos/3/viaje/elegir", csrf: "c" });
+  el("v-hacer-regreso").toca("click"); await espera();
+  VIAJE.pintar(raiz, d, {});
+  console.log(JSON.stringify({ abierta, cerrada, miembro, posts, sin: !!el("v-hacer-ida") }));
+})();
+""")
+    assert r["abierta"] == [True, False, False] and r["cerrada"] == [False, True, True]
+    assert r["miembro"] == [False, False, False] and r["sin"] is False
+    base = {"csrf": "c", "pais": "yucatan", "ruta": "izamal"}
+    assert r["posts"] == [["/api/viaje/elegir", {**base, "sentido": "regreso"}], ["/api/viaje/elegir", {**base, "sentido": "ida"}],
+                          ["/api/grupos/3/viaje/elegir", {**base, "sentido": "regreso"}]]
+
+
+@con_node
+def test_en_el_regreso_manda_el_titulo_el_mapa_va_al_reves_y_la_salida_tiene_su_llave():
+    r = _escenario(REGRESO + """
+localStorage["viaje-escena-7-p-izamal-salida"] = "1";   // la de la ida ya se vio
+const e = volviendo(d);
+VIAJE.pintar(raiz, e, {}); await reloj();
+const sale = [resumen(), abiertas[0].nombre, abiertas[0].otra];
+cerrar();
+const svg = raiz.querySelector(".v-mapa").innerHTML;
+const lugares = [...svg.matchAll(/data-km="([^"]+)" data-nombre="([^"]+)"/g)].map((m) => [m[2], Number(m[1])]);
+const textos = [raiz.querySelector(".v-etq").hijos.map((n) => n.textContent || n.texto).join(""), el("v-datos").attrs["aria-label"]];
+VIAJE.pintar(raiz, e, {}); await reloj();
+console.log(JSON.stringify({ sale, lugares, textos, llave: localStorage["viaje-escena-7-p-izamal-regreso-salida"], veces: abiertas.length,
+  botones: botones() }));
+""")
+    assert r["sale"] == [[["salida", "salida-izamal", False]], "Mérida", None] and r["llave"] == "1" and r["veces"] == 1
+    lugares = dict(r["lugares"])
+    total = next(x for x in v.cargar("yucatan")["rutas"] if x["id"] == "izamal")["km"]
+    assert lugares["Izamal"] == 0 and lugares["Mérida"] == total and r["textos"] == ["Regreso a Mérida"] * 2
+    assert r["botones"] == ["v-rep-salida"]
+
+
+@con_node
+def test_en_el_regreso_lo_recorrido_sale_del_destino_y_avanza_sobre_la_misma_curva():
+    """El corredor mira según la curva dibujada: en el regreso se usa la misma curva recorrida al revés."""
+    rutas = [(p, r) for p in v.PAISES for r in v.cargar(p)["rutas"] if r["paradas"][-1]["id"] != v.cargar(p)["inicio"]["id"]]
+    casos = [{"r": _ruta(r), "ini": _mapa(v.cargar(p))["inicio"]} for p, r in rutas]
+    fuente = "".join((SITE / f).read_text(encoding="utf-8") for f in ("viaje_dibujos.js", "viaje.js"))
+    fuente = fuente.replace("return { pintar, pintarGrupo,", "return { camino, alReves, proy, pintar, pintarGrupo,")
+    js = fuente + f"""
+console.log(JSON.stringify({json.dumps(casos)}.map((c) => {{
+  const pr = VIAJE.proy([[c.ini.lon, c.ini.lat], ...c.r.paradas.map((s) => [s.lon, s.lat])], c.ini.lat, 66, 84, 50);
+  const C = VIAJE.camino(c.r, c.ini, pr), V = VIAJE.alReves(C, c.r.km), R = c.r.km;
+  return [0, 0.13, 0.5, 0.87, 1].every((f) => {{
+    const k = R * f, a = V.en(k), b = C.en(R - k), previo = a.hecho[a.hecho.length - 2];
+    return `${{a.q}}` === `${{b.q}}` && `${{a.hecho[0]}}` === `${{C.S[C.S.length - 1]}}` && `${{previo}}` === `${{V.S[a.j]}}`
+      && `${{V.S[a.j]}}` === `${{C.S[b.j + 1]}}`;
+  }});
+}})));
+"""
+    r = subprocess.run(["node", "-"], input=DOM + js, capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr[-1500:]
+    assert casos and json.loads(r.stdout) == [True] * len(casos)
+
+
+@con_node
+def test_la_llegada_del_regreso_sale_aparte_de_la_ida_y_pasa_a_su_salida():
+    r = _escenario(REGRESO + """
+const ini = { nombre: "Mérida", dibujo: "merida" };
+const q = sello("yucatan/izamal/p", "Izamal", { ruta: "izamal", km: 67, escenas: ambas, inicio: ini,
+  escenas_regreso: { salida: "salida-izamal", llegada: "llegada-merida" } });
+localStorage.setItem("viaje-sellos-7", JSON.stringify(["yucatan/izamal/p"]));   // la ida ya se vio
+const e = { ...volviendo(d, { escenas_regreso: q.escenas_regreso }), estado: "llego", pasaporte: pas(q) };
+VIAJE.pintar(raiz, e, {}); await reloj();
+const abre = [resumen(), abiertas[0].nombre, abiertas[0].otra.id];
+cerrar();
+const queda = [llego(), guardado(), localStorage["viaje-escena-7-p-izamal-regreso-llegada"], localStorage["viaje-escena-7-p-izamal-llegada"] || null];
+VIAJE.pintar(raiz, e, {}); await reloj();
+const unaVez = abiertas.length;
+for (const k of Object.keys(localStorage)) delete localStorage[k];
+const nuevo = [VIAJE.llegadaPendiente(e.pasaporte), guardado()];   // teléfono nuevo: el regreso no se celebra
+console.log(JSON.stringify({ abre, queda, unaVez, nuevo }));
+""")
+    assert r["abre"] == [[["llegada", "llegada-merida", False]], "Mérida", "salida-izamal"]
+    todos = ["yucatan/izamal/p", "yucatan/izamal/p#regreso"]
+    assert r["queda"] == [True, todos, "1", None] and r["unaVez"] == 1 and r["nuevo"] == [None, todos]
+
+
+@con_node
+def test_grupo_la_llegada_del_regreso_sale_aunque_la_de_ida_ya_se_vio():
+    r = _escenario(REGRESO + """
+localStorage["viaje-escena-7-g3-izamal-llegada"] = "1";
+localStorage.setItem("viaje-sellos-7", JSON.stringify(["yucatan/izamal/g3"]));
+const g = { ...volviendo(d, { escenas_regreso: { salida: "salida-izamal", llegada: "llegada-merida" } }), estado: "llego", puede_elegir: false };
+VIAJE.pintarGrupo(raiz, g, { url: "/api/grupos/3/viaje/elegir" }); await reloj();
+const abre = resumen(); cerrar();
+console.log(JSON.stringify({ abre, llave: localStorage["viaje-escena-7-g3-izamal-regreso-llegada"] }));
+""")
+    assert r == {"abre": [["llegada", "llegada-merida", True]], "llave": "1"}
+
+
+@con_node
+def test_el_pasaporte_repite_las_escenas_de_ida_y_de_regreso():
+    r = _escenario(PASAPORTE + """
+const q = { ...a, ruta: "progreso", escenas: { salida: "salida-merida", llegada: "llegada-progreso" }, inicio: { nombre: "Mérida", dibujo: "merida" },
+  escenas_regreso: { salida: "salida-progreso", llegada: "llegada-merida" } };
+const e = libro([q.id], [{ pais: "yucatan", nombre: "Yucatán", cuenta: "", sellos: [q] }]);
+abrir();
+raiz.querySelectorAll(".p-slot")[0].toca("click");
+const hay = botones();
+el("v-rep-llegada-regreso").toca("click");
+const escena = [resumen().at(-1), abiertas.at(-1).nombre, abiertas.at(-1).otra.id]; cerrar();
+console.log(JSON.stringify({ hay, escena, llave: localStorage["viaje-escena-7-p-progreso-regreso-llegada"] }));
+""")
+    assert r["hay"] == ["v-rep-salida", "v-rep-llegada", "v-rep-salida-regreso", "v-rep-llegada-regreso"]
+    assert r["escena"] == [["llegada", "llegada-merida", False], "Mérida", "salida-progreso"] and r["llave"] == "1"
+
+
+@con_node
+def test_hoy_el_regreso_guarda_aparte_lo_visto():
+    r = _tarjeta_hoy("""
+guardado["viaje-hoy-7-progreso"] = "35";   // lo visto en la ida
+VIAJE_HOY.pintar(tarjeta(), { ...viaje(5), sentido: "regreso" }, 7); ve(1);
+console.log(JSON.stringify(guardado));
+""")
+    assert r == {"viaje-hoy-7-progreso": "35", "viaje-hoy-7-progreso-regreso": "5"}
+
+
+@con_node
+def test_la_tarjeta_del_grupo_dice_que_es_el_regreso():
+    fuente = (SITE / "vista_grupo.js").read_text(encoding="utf-8")
+    trozo = fuente[fuente.index("function tarjetaViajeGrupo"):fuente.index("function pintarGrupo(g)")]
+    r = _node(trozo + """
+const dice = (viaje) => tarjetaViajeGrupo({ viaje, grupo: { id: 3 } }).attrs["aria-label"];
+console.log(JSON.stringify([["en_camino", "ida"], ["en_camino", "regreso"], ["llego", "regreso"]].map(([estado, sentido]) => dice({ estado, sentido, ruta: "M" }))));
+""")
+    assert [x.split(": ", 1)[1].split("{")[0] for x in r] == ["g_tarjeta_camino", "g_tarjeta_camino_regreso", "g_tarjeta_llego_regreso"]
+
+
 # La tarjeta de Hoy (viaje_hoy.js) sobre un DOM mínimo: cuándo corre, qué dice y qué guarda en el teléfono.
 HOY_DOM = """
 const guardado = {}, ojos = [], cuadros = [];
