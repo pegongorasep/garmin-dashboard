@@ -131,8 +131,15 @@ def ocultar_aviso(request: Request, form=Depends(formulario), usuario=Depends(ac
     return JSONResponse({"ok": True})
 
 @router.get("/diseno")
-def diseno(request: Request, usuario=Depends(actual)):
-    """Catálogo del sistema de diseño: el admin y quien tenga su permiso; a los demás (y sin sesión) un 404 como si no existiera."""
+def diseno(request: Request, usuario=Depends(actual), abre: str = ""):
+    """Catálogo del sistema de diseño: el admin y quien tenga su permiso; a los demás (y sin sesión) un 404 como si no existiera.
+    `?abre=<grupo>` es la liga que se comparte (el JS abre ese grupo): sin sesión manda a entrar y de ahí regresa."""
+    volver = f"/diseno?abre={abre}"
+    if usuario is None and oauth.LIGA_DISENO.fullmatch(volver):
+        resp = RedirectResponse("/entrar", 303)
+        resp.set_cookie(oauth.COOKIE_VOLVER, volver, max_age=1800, httponly=True, secure=request.app.state.settings.cookie_segura,
+                        samesite="lax", path="/")
+        return resp
     if not ve_diseno(usuario, request.app.state.settings):
         raise HTTPException(404)
     html = (SITE / "catalogo.html").read_text()

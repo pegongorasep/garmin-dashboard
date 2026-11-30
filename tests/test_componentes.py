@@ -6,10 +6,13 @@ import subprocess
 from html import unescape
 from pathlib import Path
 
+import pytest
+
 import viaje
+from web import oauth
 from web.sitio import ESTATICOS_SITE
 from web.modelos import Usuario
-from ayudas import crear_usuario, entrar
+from ayudas import codigo_de, con_codigo, crear_usuario, entrar, post
 from test_sitio_arte import con_node
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -126,6 +129,25 @@ def test_diseno_solo_para_admin(web_ctx):
     assert lista == viaje.ciudades()
 
 
+def test_la_liga_compartida_del_diseno_pide_entrar_y_regresa(web_ctx):
+    uid = crear_usuario(web_ctx, "amiga@x.com", con_ajustes=True)
+    cl = web_ctx.cliente()
+    r = cl.get("/diseno?abre=tu-viaje", follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"] == "/entrar" and "oauth_volver" in r.headers["set-cookie"]
+    post(cl, "/entrar", correo="amiga@x.com")
+    r = con_codigo(cl, "amiga@x.com", codigo_de(web_ctx))
+    assert r.headers["location"] == "/diseno?abre=tu-viaje"
+    assert cl.get("/diseno?abre=tu-viaje").status_code == 404        # entrar no da el permiso
+    with web_ctx.sesiones() as db:
+        db.get(Usuario, uid).ve_diseno = True
+        db.commit()
+    assert cl.get("/diseno?abre=tu-viaje").status_code == 200
+    for mala in ("/diseno", "/diseno?abre=", "/diseno?abre=A%0d", "/diseno?abre=tu-viaje%26x=1"):
+        assert web_ctx.cliente().get(mala, follow_redirects=False).status_code == 404, mala
+    for mala in ("/diseno", "/diseno?abre=tu-viaje&x=//otro.com", "//otro.com/diseno?abre=tu-viaje"):
+        assert oauth.volver_seguro(mala) == "/", mala
+
+
 def test_catalogo_no_es_estatico_y_los_nuevos_si():
     assert "catalogo.html" not in ESTATICOS_SITE
     for nombre in ("base.js", "componentes.js", "componentes.css"):
@@ -133,13 +155,22 @@ def test_catalogo_no_es_estatico_y_los_nuevos_si():
 
 
 @con_node
-def test_catalogo_entra_plegado_con_cuenta_y_el_bloque_unico_a_la_vista():
+@pytest.mark.parametrize("pedido", ["", "?abre=tu-viaje", "?abre=otra-cosa"])
+def test_catalogo_entra_plegado_con_cuenta_y_el_bloque_unico_a_la_vista(pedido):
     codigo = (ROOT / "site" / "catalogo.js").read_text(encoding="utf-8")
     armado = codigo[codigo.index("const GRUPOS ="):codigo.index("// Marca\n")]
     final = codigo[codigo.index("const raiz ="):]
     js = """
-const h = (tag, attrs, ...hijos) => ({ tag, ...attrs, hijos: hijos.flat(), addEventListener() {} });
-const DS = { ico: (n) => h("svg", {}) };
+const todos = (n) => (n && n.hijos ? n.hijos.flatMap((x) => (x && x.tag ? [x, ...todos(x)] : [])) : []);
+const a_la_vista = [];
+const h = (tag, attrs, ...hijos) => {
+  const n = { tag, ...attrs, hijos: hijos.flat(), addEventListener() {}, scrollIntoView() { a_la_vista.push(n); } };
+  n.querySelector = (s) => { const x = todos(n).find((y) => y.class === s.slice(1)); x.prepend = (v) => x.hijos.unshift(v); return x; };
+  n.querySelectorAll = () => todos(n).filter((y) => y.tag === "details" && y.class === "comp");
+  return n;
+};
+const DS = { ico: (n) => h("svg", {}), boton: (texto, attrs) => h("button", attrs, texto) };
+const location = { origin: "https://x.test", search: """ + json.dumps(pedido) + """ };
 const main = h("main", {});
 main.append = (n) => main.hijos.push(n);
 const document = { getElementById: () => main };
@@ -147,13 +178,17 @@ const document = { getElementById: () => main };
 def("Marca", "Uno", "DS.uno()", "q", "ej");
 def("Marca", "Dos", "DS.dos()", "q", "ej");
 def("Tu viaje", "Solo", "ESCENAS.abrir()", "q", "ej");
+def("Tu viaje", "Sellos", "VIAJE.sello()", "q", "ej");
 """ + final + """
-const ve = (n) => [n.tag, "open" in n, n.hijos[0].hijos[1].hijos[0], n.hijos[1].hijos.map((b) => [b.tag, "open" in b, b.id])];
-console.log(JSON.stringify(main.hijos.filter((g) => g.hijos[1].hijos.length).map(ve)));
+const bloques = (n) => n.hijos[1].hijos.filter((b) => b.class === "comp");
+const ve = (n) => [n.tag, !!n.open, bloques(n).length, bloques(n).map((b) => [b.tag, !!b.open, b.id])];
+console.log(JSON.stringify([main.hijos.filter((g) => bloques(g).length).map(ve),
+  main.hijos.filter((g) => todos(g).some((x) => x.class === "cat-compartir")).length, a_la_vista.length]));
 """
     r = json.loads(subprocess.run(["node", "-e", js], capture_output=True, text=True, check=True).stdout)
-    assert r == [["details", False, 1, [["section", False, "c-escenas-abrir"]]],
-                 ["details", False, 2, [["details", False, "c-ds-uno"], ["details", False, "c-ds-dos"]]]]
+    abierto = pedido == "?abre=tu-viaje"   # la liga compartida abre ese grupo y sus bloques; los demás siguen cerrados
+    assert r == [[["details", abierto, 2, [["details", abierto, "c-escenas-abrir"], ["details", abierto, "c-viaje-sello"]]],
+                  ["details", False, 2, [["details", False, "c-ds-uno"], ["details", False, "c-ds-dos"]]]], 1, int(abierto)]
 
 
 def test_catalogo_ensena_los_botones_grandes_sin_la_clase_js():

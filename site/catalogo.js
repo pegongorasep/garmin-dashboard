@@ -47,6 +47,31 @@ function nodoGrupo(nombre, bloques) {
   g.addEventListener("toggle", () => { if (!g.open && g.getBoundingClientRect().top < 0) g.scrollIntoView(); });
   return g;
 }
+/** El nombre de un grupo como va en la liga: «Tu viaje» → «tu-viaje». */
+const slugDe = (nombre) => nombre.toLowerCase().replace(/[^a-z]+/g, "-").replace(/^-|-$/g, "");
+/** El botón que comparte la liga de un grupo (hoja de compartir del teléfono o, si no hay, al portapapeles). Su renglón de aviso
+ *  tiene el alto reservado; sin portapapeles muestra la liga para copiarla a mano. */
+function compartirGrupo(nombre) {
+  const liga = `${location.origin}/diseno?abre=${slugDe(nombre)}`;
+  const aviso = h("p", { class: "cat-liga", role: "status" });
+  const compartir = async () => {
+    if (navigator.share) {
+      try { await navigator.share({ title: `${nombre} · Ahí la Llevas`, url: liga }); } catch (e) { /* cerró la hoja */ }
+      return;
+    }
+    try { await navigator.clipboard.writeText(liga); aviso.textContent = "Liga copiada ✓"; } catch (e) { aviso.textContent = liga; }
+  };
+  return h("div", { class: "cat-compartir" }, DS.boton("Compartir liga", { onclick: compartir }),
+    h("p", { class: "que" }, "Solo la abre quien tiene permiso de ver el sistema de diseño."), aviso);
+}
+/** La liga compartida (`?abre=tu-viaje`): ese grupo entra abierto, con sus bloques, y a la vista; lo demás sigue cerrado. */
+function abrirPedido(grupos, pedido) {
+  const g = grupos[pedido];
+  if (!g) return;
+  g.open = true;
+  g.querySelectorAll("details.comp").forEach((b) => { b.open = true; });
+  g.scrollIntoView();
+}
 
 // Marca
 def("Marca", "Marca", "DS.marca()", "Logo de 5 barras con los colores de zona y el nombre.", DS.marca());
@@ -402,4 +427,7 @@ for (const [tipo, nombre, datos, lineas] of CELEBRACIONES) {
 }
 
 const raiz = document.getElementById("catalogo");
-for (const [grupo, bloques] of Object.entries(GRUPOS)) raiz.append(nodoGrupo(grupo, bloques));
+const nodos = {};
+for (const [grupo, bloques] of Object.entries(GRUPOS)) raiz.append((nodos[slugDe(grupo)] = nodoGrupo(grupo, bloques)));
+nodos["tu-viaje"].querySelector(".cat-cuerpo").prepend(compartirGrupo("Tu viaje"));
+abrirPedido(nodos, new URLSearchParams(location.search).get("abre"));

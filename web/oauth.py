@@ -4,6 +4,7 @@ import base64
 import hashlib
 import hmac
 import json
+import re
 import secrets
 import threading
 from datetime import timedelta
@@ -25,10 +26,13 @@ DIAS_REFRESH = 30
 MAX_URIS = 10
 COOKIE_VOLVER = "oauth_volver"
 ENTRADA = "/oauth/autorizar"
+LIGA_DISENO = re.compile(r"/diseno\?abre=[a-z-]{1,30}")   # la liga que se comparte del sistema de diseño
 
 
 def volver_seguro(valor: str) -> str:
-    """Adónde regresa /entrar/liga: solo una ruta relativa a la pantalla de consentimiento; si no, al inicio (sin redirección abierta)."""
+    """Adónde se regresa al entrar: solo la pantalla de consentimiento o la liga del sistema de diseño; si no, al inicio (sin redirección abierta)."""
+    if LIGA_DISENO.fullmatch(valor):
+        return valor
     if valor.startswith(ENTRADA + "?") and "\\" not in valor and "\r" not in valor and "\n" not in valor:
         return valor
     return "/"
@@ -43,7 +47,7 @@ def ruta_relativa(valor: str) -> str:
 
 
 def destino_login(cookie_volver: str, onboarding_completo: bool) -> str:
-    """Adónde va la persona tras entrar: conector a medias, o invitación a instalar la app, o inicio."""
+    """Adónde va la persona tras entrar: lo que dejó a medias (conector o liga compartida), o invitación a instalar la app, o inicio."""
     if cookie_volver:
         return volver_seguro(cookie_volver)
     return "/instalar?siguiente=/" if onboarding_completo else "/"
