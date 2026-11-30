@@ -5,7 +5,7 @@
   function seguir() { location.replace(sig); }
   var standalone = (window.matchMedia && matchMedia("(display-mode: standalone)").matches) || navigator.standalone;
   var dijoNo = false;
-  try { dijoNo = localStorage.getItem(LLAVE) === "1"; } catch (e) {}
+  try { dijoNo = localStorage.getItem(LLAVE) === "1" && !/[?&]ver=1/.test(location.search); } catch (e) {}   // desde el ☰ (?ver=1) sale aunque haya dicho «Ahora no»
   var ua = navigator.userAgent || "";
   var ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);   // iPadOS se presenta como Mac con pantalla táctil
   var android = !ios && /Android/.test(ua);

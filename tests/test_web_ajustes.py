@@ -237,7 +237,7 @@ def test_inbody_de_otro_usuario_404(web_ctx):
 def test_el_menu_de_la_web_es_corto(web_ctx):
     _, cl = listo(web_ctx)
     urls = [i["url"] for i in cl.get("/data.json").json()["ui"]["menu"]]
-    assert urls == ["/ajustes", "/aprende", "/salir"]
+    assert urls == ["/ajustes", "/aprende", "/instalar?ver=1", "/salir"]
     assert "menu_admin" not in cl.get("/data.json").json()["ui"]
 
 

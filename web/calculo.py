@@ -25,10 +25,13 @@ log = logging.getLogger("web.calculo")
 MINUTOS_CACHE = 30
 
 
+INSTALAR_URL = "/instalar?ver=1"   # desde el ☰: la página sale aunque haya dicho «Ahora no»; el JS esconde la liga si ya está instalada o en compu
+
+
 def menu_de(idioma: str = "es") -> list[dict]:
     """Lo que pinta el JS junto al ?; el plan vive en la pestaña Plan."""
     return [{"texto": i18n.t(f"web.menu.{k}", idioma), "url": u} for k, u in
-            (("ajustes", "/ajustes"), ("aprende", "/aprende"), ("salir", "/salir"))]
+            (("ajustes", "/ajustes"), ("aprende", "/aprende"), ("instalar", INSTALAR_URL), ("salir", "/salir"))]
 
 
 def menu_admin(idioma: str = "es") -> dict:

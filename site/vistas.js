@@ -111,13 +111,19 @@ const pintarPuntoJuntos = () => { const a = document.querySelector('#tabs [data-
 const selBotonMenu = () => `#encabezado [aria-label="${T("sitio.ds.menu")}"]`;
 
 /** Ícono de cada liga del menú ☰ (si ui.menu trae `icono`, gana el suyo). */
-const ICONO_MENU = { "/ajustes": "editar", "/aprende": "ayuda", "/salir": "flecha", "/admin": "personas", "/diseno": "hoy" };
+const ICONO_MENU = { "/instalar?ver=1": "flecha-abajo", "/ajustes": "editar", "/aprende": "ayuda", "/salir": "flecha", "/admin": "personas", "/diseno": "hoy" };
+
+/** «Instalar app» solo tiene sentido en un teléfono o tableta donde la app no está instalada (eso solo lo sabe el navegador). */
+function puedeInstalar() {
+  const ua = navigator.userAgent || "", instalada = (window.matchMedia && matchMedia("(display-mode: standalone)").matches) || navigator.standalone;
+  return !instalada && (/iPhone|iPad|iPod|Android/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1));
+}
 
 /** Las ligas de ui.menu y, aparte y con su letrero, las de ui.menu_admin (Python solo la manda a quien es admin). */
 function itemsMenu() {
   const liga = (i) => ({ texto: i.texto, href: i.url, icono: i.icono || ICONO_MENU[i.url.replace(/^\/a\/\d+/, "")] || "punto" });
-  const adm = ui().menu_admin;
-  return [...(ui().menu || []).map(liga), ...(adm ? [{ separador: true }, { titulo: adm.titulo }, ...adm.items.map(liga)] : [])];
+  const adm = ui().menu_admin, propias = (ui().menu || []).filter((i) => !i.url.startsWith("/instalar") || puedeInstalar());
+  return [...propias.map(liga), ...(adm ? [{ separador: true }, { titulo: adm.titulo }, ...adm.items.map(liga)] : [])];
 }
 
 let menuAbierto = false;

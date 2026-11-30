@@ -1508,6 +1508,7 @@ motor.ayuda.zon.fila: "{a}–{b} bpm · {sig}"
 
 # --- Web: menu, plan actions and repo notice (web/calculo.py) ---
 web.menu.ajustes: "Settings"
+web.menu.instalar: "Install app"
 web.menu.salir: "Sign out"
 web.menu.solo_admin: "Admin only"
 web.menu.admin: "Admin"

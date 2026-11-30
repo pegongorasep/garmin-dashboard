@@ -143,7 +143,7 @@ def perfil_post(request: Request, form=Depends(formulario), usuario=Depends(actu
     elif form.get("quitar_foto") == "on":
         quitar_foto(db, usuario.id)
     db.commit()
-    return RedirectResponse("/" if era_primera else "/perfil?ok=1", 303)
+    return RedirectResponse("/instalar?siguiente=/" if era_primera else "/perfil?ok=1", 303)   # la primera vez, ofrecer instalar la app
 
 
 @router.get("/perfil/foto/{usuario_id}")

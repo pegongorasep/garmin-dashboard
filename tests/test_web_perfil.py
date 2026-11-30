@@ -29,7 +29,7 @@ def test_cuenta_existente_va_a_perfil_una_sola_vez(web_ctx):
     assert cl.get("/").headers["location"] == "/perfil"
     assert cl.get("/bienvenida").headers["location"] == "/perfil"
     r = enviar(cl)
-    assert r.status_code == 303 and r.headers["location"] == "/"
+    assert r.status_code == 303 and r.headers["location"] == "/instalar?siguiente=/"
     assert cl.get("/").headers.get("location") != "/perfil"
     assert cl.get("/bienvenida").headers.get("location") != "/perfil"
     with web_ctx.sesiones() as db:
@@ -132,7 +132,7 @@ def test_invitacion_perfil_inicio_sin_pasar_por_bienvenida(web_ctx):
     with web_ctx.sesiones() as db:
         assert db.query(Consentimiento).count() == 0 and db.get(Usuario, uid).nombre is None
     r = enviar(cl)
-    assert r.status_code == 303 and r.headers["location"] == "/"
+    assert r.status_code == 303 and r.headers["location"] == "/instalar?siguiente=/"
     with web_ctx.sesiones() as db:
         assert db.query(Consentimiento).one().version_aviso == VERSION_AVISO
     assert cl.get("/").status_code == 200
@@ -153,7 +153,7 @@ def test_aviso_nuevo_pide_aceptar_otra_vez_con_los_datos_puestos(web_ctx, monkey
     assert enviar(cl, nombre="Luis", apellido="Pérez", acepto=None).status_code == 400
     assert cl.get("/").headers["location"] == "/perfil"
     r = enviar(cl, nombre="Luis", apellido="Pérez")
-    assert r.status_code == 303 and r.headers["location"] == "/"
+    assert r.status_code == 303 and r.headers["location"] == "/instalar?siguiente=/"
     with web_ctx.sesiones() as db:
         assert sorted(c.version_aviso for c in db.query(Consentimiento)) == ["2026-12.2", "2099-01.1"]
     assert cl.get("/").status_code == 200

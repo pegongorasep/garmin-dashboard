@@ -1508,6 +1508,7 @@ motor.ayuda.zon.fila: "{a}–{b} lpm · {sig}"
 
 # --- Web: menú, acciones del plan y aviso del repo (web/calculo.py) ---
 web.menu.ajustes: "Ajustes"
+web.menu.instalar: "Instalar app"
 web.menu.salir: "Salir"
 web.menu.solo_admin: "Solo admin"
 web.menu.admin: "Admin"
