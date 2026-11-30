@@ -9,11 +9,21 @@ Acordado con Pedro el 2026-11-29. Sigue a `PLAN_VIAJE.md` (V1–V6, publicado).
 - Tocar una ruta solo la **muestra** en el mapa, con sus datos debajo. Para empezar o cambiarse hay un botón aparte.
 - Igual en el viaje de grupo; quien no administra puede mirar, sin botón. Altura fija.
 
+**Con una ruta en curso** (V8b; cambia lo anterior)
+- Solo se ve tu ruta: sin la fila de rutas ni «Ver todo».
+- Tres puntitos (⋯) discretos en una esquina, debajo del mapa, con una sola opción: **Abandonar ruta**. Pide confirmación y aclara que los km se guardan.
+- Entonces vuelve la fila para escoger otra, con **Seguir con mi ruta** para arrepentirse. La ruta anterior solo se deja al escoger la nueva (nunca se queda sin ruta ni se pierden km).
+- Grupo: igual; los puntitos solo los ve quien administra.
+
 **Animaciones: dos cosas separadas**
 - **En el mapa solo se mueve el monito** (un corredor): al abrir el mapa con km nuevos avanza desde donde se vio la última vez (por teléfono) hasta donde va. Sin escenas.
   - Es el «cabezón» de la muestra, con la foto de perfil como cara; sin foto, una cabeza de color con banda. En las escenas sale el mismo.
   - Muestra aprobada por Pedro (código en `docs/muestras/viaje2_pagina.html`, opción `cabezon`). La rodilla se dobla al llevar la pierna adelante.
-  - Pendiente de decidir: qué corredor sale en el mapa de grupo (propuesta: pelotón con las fotos de quienes han aportado km).
+  - Cuando el corredor está encima de un lugar (sobre todo al salir), el dibujo del lugar se aparta: hoy asoma detrás del pin como un cuadro gris.
+- **Grupo: pelotón de cabezones.** Máximo 3 en el mapa y 5 en las escenas, con «+N» por el resto.
+  - Tú siempre sales si has aportado ≥ 1 km; los demás lugares, quienes más km llevan. Corren parejos, sin primero ni último (sin clasificación).
+  - En la salida con 0 km: tú y otros miembros que comparten, en orden alfabético.
+  - El aro de cada cabeza usa el color de su tramo en el mapa; sin foto, la cabeza va de ese color. Quien salió o pausó lo que comparte no aparece.
 - **Escenas del lugar, sin mapa**, con el ambiente y la arquitectura del lugar:
   - **Salida:** al inscribirse a la ruta. Una por ciudad de salida (Mérida, La Haya); el letrero dice el destino de la ruta. Se queda aunque cambies a otra.
   - **Llegada:** al terminar. Una por destino (14); aparece el corredor y al final cae el sello. El día que se completa, el monito llega a la meta en el mapa y luego se abre la escena.
@@ -35,6 +45,7 @@ Reglas de siempre: Python decide qué está desbloqueado, el JS solo pinta, sin 
 ## Fases
 1. **V7. Selector** de rutas bajo el mapa (personal y grupo).
 2. **V8. Servidor:** qué está desbloqueado, id de cada lugar, fechas de paso (migración, descarga y borrado de cuenta, cuentas de prueba).
-3. **V9. Motor de animaciones:** monito en el mapa y lugares de paso; reproductor de escenas (salida, llegada, sello); repetir desde el mapa y el pasaporte; escenas sencillas de respaldo.
+   - **V8b.** Con ruta en curso: solo tu ruta y «Abandonar ruta» en ⋯.
+3. **V9. Motor de animaciones:** corredor cabezón (y pelotón de grupo) en el mapa y lugares de paso; reproductor de escenas (salida, llegada, sello); repetir desde el mapa y el pasaporte; escenas sencillas de respaldo.
 4. **V10. Escenas de muestra** (salida de Mérida y llegada a Chichén Itzá, primero en una página de prueba). **Alto: Pedro las aprueba.**
 5. **V11. Las demás escenas:** salida de La Haya y las otras 13 llegadas.
