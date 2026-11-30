@@ -1,6 +1,6 @@
 # Plan: repetir semanas (cuenta correcta, bloques por semana real y un solo lenguaje)
 
-Fecha: 2026-11-30. **Aprobado por Pedro el 2026-11-30.** Un commit local por fase (Sonnet, agente nuevo por commit); Opus revisa, hace push y despliega por fase.
+Fecha: 2026-11-30. **Aprobado por Pedro el 2026-11-30; R1 a R4 publicadas el 2026-11-30.** Un commit local por fase (Sonnet, agente nuevo por commit); Opus revisa, hace push y despliega por fase.
 Reglas: AGENTS.md (Python decide, i18n es/en, altura fija, VERSION del SW). Nada de `stable`. Sin migración ni cambio en los datos guardados.
 Marcas: **[P]** decidido por Pedro, **[S]** propuesta de Claude.
 

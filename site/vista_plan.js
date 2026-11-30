@@ -1,4 +1,4 @@
-// Vista Plan: tipos de sesión, el bloque de semanas, repetir/retomar. Usa lo de vista_comun.js.
+// Vista Plan: tipos de sesión, el bloque de semanas, repetir semanas. Usa lo de vista_comun.js.
 // --- Plan ---
 
 /** Tarjetita del catálogo: silueta en tinta (sin color ni tooltip), nombre y descripción. */
@@ -203,7 +203,7 @@ function seleccionNueva(plan) {
 /** La tarjeta de la pestaña Plan: el bloque con las opciones propias de quien lo ve (ligas de editar, texto de descarga, semana elegida). */
 const tarjetaDoceSemanas = (d) => tarjetaPlan(d.plan || {}, { editarUrls: ui().editar_urls || {}, textoDescarga: (ui().textos || {}).descarga, sel: planSel, alElegir: (n) => { planSel = n; }, porques: ui().porques || {} });
 
-/** «Repetir o retomar»: diálogo con las opciones; al elegir una pide la propuesta al servidor y la pinta con la misma tarjeta del plan. `inicial`
+/** «Repetir semanas»: diálogo con las opciones; al elegir una pide la propuesta al servidor y la pinta con la misma tarjeta del plan. `inicial`
  *  ({accion, semana}) salta directo a la vista previa. «Sí, aplicar» manda el POST (con CSRF) y recarga; «No» cierra. Python decide todo. */
 function abrirRepetirRetomar(inicial = null) {
   const u = ui(), app = $("app");
@@ -227,27 +227,31 @@ function abrirRepetirRetomar(inicial = null) {
       const r = await fetch(`${u.propuesta_url}?${q}`, { headers: { Accept: "application/json" } });
       const resp = await r.json();
       if (!r.ok) return error(resp.error || T("sitio.plan.rr_error"));
-      const fin = resp.info && resp.info.fin ? fechaLarga(resp.info.fin) : null;
       cuerpo.replaceChildren(
         ...(resp.aviso ? [DS.aviso({ clase: "warn", simbolo: "!", texto: resp.aviso })] : []),
-        ...(fin ? [h("p", { class: "nota" }, T("sitio.plan.rr_fin", { f: fin }))] : []),
+        ...(resp.texto ? [h("p", { class: "nota" }, resp.texto)] : []),
         tarjetaPlan(resp.plan, { titulo: [T("sitio.plan.rr_propuesta"), resp.plan.calendario_titulo].filter(Boolean).join(" · "), sel: seleccionNueva(resp.plan), clase: "" }),
         h("div", { class: "botones" }, DS.boton(T("sitio.plan.rr_aplicar"), { onclick: () => aplicar(resp.aplicar) }),
           DS.boton(T("sitio.plan.rr_no"), { variante: "sec", onclick: () => d.close() })));
     } catch (e) { error(T("sitio.plan.rr_error")); }
   };
-  const actual = ((datos && datos.plan) || {}).semana_actual;
+  // Una sola pregunta, y cada opción dice cuándo empieza. Python manda solo lo que aplica (`repetir_esta`, `repetir_pasada`, `retomar_opciones`).
+  const esta = u.repetir_esta, pasada = u.repetir_pasada, antes = u.retomar_opciones || [];
+  const opcion = (titulo, desc, onclick) => h("div", { class: "rr-opcion" }, DS.boton(titulo, { variante: "sec", onclick }), h("p", { class: "nota" }, desc));
   cuerpo.replaceChildren(
-    DS.boton(T("sitio.plan.rr_repetir", { n: actual ?? "" }), { variante: "sec", onclick: () => previa("repetir") }),
-    ...((u.retomar_opciones || []).length ? [h("p", { class: "nota" }, T("sitio.plan.rr_retomar_t")),
-      h("div", { class: "botones" }, u.retomar_opciones.map((o) => DS.boton(T("sitio.plan.rr_retomar", { n: o.semana, d: fechaLarga(o.desde), h: fechaLarga(o.hasta) }),
-        { variante: "sec", onclick: () => previa("retomar", o.semana) })))] : []));
+    h("p", { class: "nota" }, T("sitio.plan.rr_pregunta")),
+    ...(pasada ? [opcion(T("sitio.plan.rr_pasada", { n: pasada.semana }), T("sitio.plan.rr_pasada_d", { n: pasada.semana, s: pasada.sigue }), () => previa("retomar", pasada.semana))] : []),
+    ...(esta ? [opcion(T("sitio.plan.rr_repetir", { n: esta.semana }),
+      esta.sigue != null ? T("sitio.plan.rr_esta_d", { n: esta.semana, s: esta.sigue }) : T("sitio.plan.rr_esta_ult", { n: esta.semana }), () => previa("repetir"))] : []),
+    ...(antes.length ? [h("details", { class: "rr-antes" }, h("summary", {}, T("sitio.plan.rr_retomar_t")), h("p", { class: "nota" }, T("sitio.plan.rr_antes_d")),
+      h("div", { class: "botones" }, antes.map((o) => DS.boton(T("sitio.plan.rr_retomar", { n: o.semana, d: fechaLarga(o.desde), h: fechaLarga(o.hasta) }),
+        { variante: "sec", onclick: () => previa("retomar", o.semana) }))))] : []));
   document.body.append(d);
   d.showModal();
   if (inicial) previa(inicial.accion, inicial.semana);
 }
 
-/** La opción «Repetir o retomar» de «Cambiar algo» (solo si el servidor dio `propuesta_url`). */
+/** La opción «Repetir semanas» de «Cambiar algo» (solo si el servidor dio `propuesta_url`). */
 const botonRepetirRetomar = () => (ui().propuesta_url && $("app").dataset.csrf
   ? DS.boton(T("sitio.plan.rr_boton"), { variante: "sec", onclick: () => abrirRepetirRetomar() }) : null);
 

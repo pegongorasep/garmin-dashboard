@@ -158,18 +158,18 @@ def quitadas(info) -> str:
 def repetir(db, atleta, crudo, cfg, plan, f, hoy):
     n = mt_semana.semana_del_plan(hoy, cfg)
     nuevo, info = plan_vivo.repetir(crudo, plan or {"weeks": []}, cfg, hoy)
-    return nuevo, None, f"Repitió la semana {n}{quitadas(info)}"
+    return nuevo, None, f"Repitió desde la semana {n}{quitadas(info)}"
 
 def retomar(db, atleta, crudo, cfg, plan, f, hoy):
     x = int(f.get("semana") or "x")   # ValueError -> 400
     nuevo, info = plan_vivo.retomar(crudo, plan or {"weeks": []}, cfg, hoy, x)
-    return nuevo, None, f"Retomó desde la semana {x}{quitadas(info)}"
+    return nuevo, None, f"Repitió desde la semana {x}{quitadas(info)}"
 
 for nombre, fn in (("viaje", viaje), ("enfermedad", enfermo), ("carrera", carrera), ("repetir", repetir), ("retomar", retomar)):
     doble(router, "post", f"/plan/{nombre}", accion(nombre, fn))
 
 def propuesta(request: Request, accion: str = "", semana: str = "", atleta_id: int | None = None, usuario=Depends(actual), db=Depends(get_db)):
-    """Vista previa de «Repetir o retomar»: calcula el plan que quedaría sin guardar nada (ni la caché)."""
+    """Vista previa de «Repetir semanas»: calcula el plan que quedaría sin guardar nada (ni la caché)."""
     atleta, redir = aw.resolver(db, usuario, atleta_id)
     if redir:
         return redir
@@ -197,9 +197,15 @@ def propuesta(request: Request, accion: str = "", semana: str = "", atleta_id: i
         data = calculo.calcular_propuesta(db, atleta, nuevo, ahora_utc, request.state.idioma)
     except ConfigError as ex:
         return JSONResponse({"error": texto(ex, t)}, status_code=400, headers=sin_cache)
-    aviso = t("plan.aviso_carrera", quita=", ".join(map(str, info["quita"]))) if info["objetivo"] and info["quita"] else None
+    quita = info["quita"] if info["objetivo"] else []
+    aviso = t("plan.aviso_carrera" if len(quita) > 1 else "plan.aviso_carrera_1", quita=", ".join(map(str, quita))) if quita else None
+    # `k` es lo que se alarga antes de recortar: lo que de verdad se alarga es k − lo quitado. Con carrera recortada, el aviso lo dice todo.
+    mas = info["k"] - len(info["quita"])
+    fin = fecha_larga(info["fin"], request.state.idioma)
+    frase = None if aviso else (
+        t("plan.prev_fin_mas", f=fin, k=mas) if mas > 1 else t("plan.prev_fin_1", f=fin) if mas == 1 else t("plan.prev_fin", f=fin))
     pref = aw.prefijo(usuario, atleta)
-    return JSONResponse({"plan": data["plan"], "info": info, "aviso": aviso,
+    return JSONResponse({"plan": data["plan"], "info": info, "aviso": aviso, "texto": frase,
                          "aplicar": {"url": f"{pref}/plan/{accion}", "semana": x}}, headers=sin_cache)
 doble(router, "get", "/plan/propuesta.json", propuesta)
 

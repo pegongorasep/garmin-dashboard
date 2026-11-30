@@ -223,8 +223,8 @@ def editar_sesion(db, actor, ahora, atleta, *, semana: int, sesion_id: str, fila
 
 
 def repetir_semana(db, actor, ahora, atleta, *, semana: int | None = None, resumen: str | None = None) -> dict:
-    """Repite la semana del plan en curso (el plan se recorre una semana). Con `semana` (de la 1 a la actual) retoma desde esa
-    semana: el plan vuelve a ella y el resto se recorre. Con carrera objetivo se quitan semanas de carga para que la carrera siga en su fecha."""
+    """Repetir semanas. Sin `semana`: la semana en curso se repite la próxima semana (el plan se recorre una). Con `semana` (de la 1 a la
+    actual; la pasada es la actual − 1): desde esta semana se vuelve a hacer esa y el resto se recorre. Con carrera objetivo se quitan semanas de carga para que la carrera siga en su fecha."""
     a, crudo, plan, _ = _editable(db, actor, atleta)
     try:
         hoy = _hoy(ahora, crudo)
@@ -239,7 +239,7 @@ def repetir_semana(db, actor, ahora, atleta, *, semana: int | None = None, resum
     except (ConfigError, ValueError) as ex:
         raise Rechazo(str(ex)) from None
     quita = f"; se quitaron las semanas {', '.join(map(str, info['quita']))}" if info["quita"] else ""
-    desc = f"Repitió la semana {n}" if semana is None else f"Retomó desde la semana {semana}"
+    desc = f"Repitió desde la semana {n}" if semana is None else f"Repitió desde la semana {semana}"
     return _guardar(db, actor, a, f"{desc}{quita} (IA)", {"ajustes": nuevo}, resumen)
 
 

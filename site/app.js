@@ -193,13 +193,13 @@ function avisoCerrable(id, props) {
   return DS.aviso({ ...props, onEntendido: entendido });
 }
 
-/** «Repetir esta semana» (Hoy): ya no aplica directo; abre la vista previa de repetir (ver `abrirRepetirRetomar`, en vistas.js). */
+/** «Repetir semanas» (Hoy, tras dos días en rojo): abre el diálogo con las opciones; la persona elige desde qué semana (ver `abrirRepetirRetomar`). */
 function accionRepetir(t) {
   if (!t.repetir || !ui().propuesta_url || !$("app").dataset.csrf) return null;
-  return { texto: T("sitio.hoy.repetir"), onclick: () => abrirRepetirRetomar({ accion: "repetir" }) };
+  return { texto: T("sitio.hoy.repetir"), onclick: () => abrirRepetirRetomar() };
 }
 
-/** «Llevas N días sin correr»: retomar (misma vista previa de repetir/retomar) o crear un plan nuevo. Nada se aplica solo. */
+/** «Llevas N días sin correr»: repetir desde la semana X (misma vista previa) o crear un plan nuevo. Nada se aplica solo. */
 function avisoRetomar(d) {
   const r = d.hoy && d.hoy.retomar;
   if (!r) return null;

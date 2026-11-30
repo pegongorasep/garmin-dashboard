@@ -176,7 +176,7 @@ def test_repetir_semana_y_deshacer_por_el_historial(web_ctx):
     assert crudo(web_ctx, uid)["corrida"]["saltos"] == [{"lunes": "2026-11-30", "semana": 3, "quita": []}]
     with web_ctx.sesiones() as db:
         c = db.query(Cambio).one()
-        assert c.descripcion == "Repitió la semana 3"
+        assert c.descripcion == "Repitió desde la semana 3"
     d = cl.get("/data.json").json()
     assert d["plan"]["semana_actual"] == 3 and len(d["semanas_hoy"]) == 13
     with web_ctx.sesiones() as db:   # el cambio se fecha con el reloj real: se alinea con el de la prueba

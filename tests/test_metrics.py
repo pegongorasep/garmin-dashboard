@@ -314,7 +314,7 @@ def test_today_card_ramas():
     assert m.today_card(mie, VERDE, todas, [], CFG)["tipo"] == "completa"
     assert m.today_card(mie, VERDE, [], [], CFG)["tipo"] == "sin_plan"
     rojo2 = {"color": "rojo", "repetir_semana": True}
-    assert m.today_card(mie, rojo2, pend, [], CFG)["aviso"] == "Repetir la semana"
+    assert m.today_card(mie, rojo2, pend, [], CFG)["aviso"] == "Repetir una semana"
     # sin días fijos: toca la primera pendiente del orden, sea el día que sea (la larga también entre semana)
     assert m.today_card(dom, VERDE, hecha, [], CFG)["sesion_id"] == "z2b"
     solo_z2 = [ses("z2a", "z2"), ses("z2b", "z2", "hecha"), ses("larga", "larga", "hecha")]
@@ -333,7 +333,7 @@ def test_today_card_sin_datos():
     t = m.today_card(mie, {"color": "sin_datos", "fuera": 0, "repetir_semana": False}, pend, [], CFG)
     assert t["version"] == "normal" and t["aviso"] == "Sin datos de anoche: decide por cómo te sientes"
     rojo = {"color": "sin_datos", "fuera": 0, "repetir_semana": True}
-    assert m.today_card(mie, rojo, pend, [], CFG)["aviso"].startswith("Repetir la semana · Sin datos")
+    assert m.today_card(mie, rojo, pend, [], CFG)["aviso"].startswith("Repetir una semana · Sin datos")
 
 
 TRAMOS_12NOV = [{"tipo": "RWD_WALK", "seg": 657.949, "m": 892.64, "fc": 129.0, "n": 9},

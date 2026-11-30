@@ -234,3 +234,8 @@ body > .pie { margin-top: auto; padding-inline: 0; }   /* pie al fondo si el con
 /* «¿Por qué?»: liga de texto a Aprende dentro de una parte ya abierta */
 .porque { margin: 0; }
 .porque .liga { display: inline-flex; align-items: center; min-height: 32px; }
+
+/* «Repetir semanas»: cada opción dice cuándo empieza (botón y una línea debajo). */
+.rr-opcion { display: grid; gap: var(--space-4); margin-block-end: var(--space-12); }
+.rr-opcion .nota, .rr-antes .nota { margin: 0; }
+.rr-antes summary { cursor: pointer; margin-block-end: var(--space-8); }

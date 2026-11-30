@@ -314,7 +314,7 @@ def r_sube_real_10(c):
     permite repetir (≤ lo planeado esa semana); con < 50 %: ≤ máx(110 % de lo hecho, 70 % de lo planeado); tras ≥ 2 semanas en 0: ≤ el arranque
     de la persona. En todos los casos se permite el piso del nivel. (El «≤ 110 % de lo hecho» a secas empujaba al plan a encogerse cada semana.)"""
     if (c["plan"].get("meta") or {}).get("motor") == "v6":
-        return None, [], "No aplica al plan v6: es fijo y no persigue lo hecho (para eso están Repetir y Retomar)."
+        return None, [], "No aplica al plan v6: es fijo y no persigue lo hecho (para eso está «Repetir semanas»)."
     u, fallan, mal = UMBRALES, [], []
     filas, piso = c["filas"], _piso(c)
     arranque = (c["persona"].get("nivel") or {}).get("inicio_minutos", 0)
@@ -369,7 +369,7 @@ def r_sesion_110(c):
     """Ninguna sesión pasa de 110 % de la más larga de 30 días. Excepción (solo v6): el piso del nivel dividido entre las sesiones de la semana,
     para que el piso (el mínimo seguro) se pueda cumplir aunque lo hecho haya sido poco."""
     if (c["plan"].get("meta") or {}).get("motor") == "v6":
-        return None, [], "No aplica al plan v6: es fijo y no persigue lo hecho (para eso están Repetir y Retomar)."
+        return None, [], "No aplica al plan v6: es fijo y no persigue lo hecho (para eso está «Repetir semanas»)."
     fallan, mal, piso = [], [], _piso(c)
     for r in c["filas"]:
         tope = r["tope_sesion"]

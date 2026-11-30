@@ -29,6 +29,7 @@ def test_propuesta_repetir_no_escribe_nada(web_ctx):
     assert r.status_code == 200 and r.headers["cache-control"] == "no-store"
     j = r.json()
     assert j["aviso"] is None and j["info"]["k"] == 1 and j["info"]["quita"] == [] and j["info"]["objetivo"] is False
+    assert j["texto"] == "El plan termina el " + j["texto"].split("El plan termina el ")[1] and j["texto"].endswith("(1 semana más).")
     assert j["aplicar"] == {"url": "/plan/repetir", "semana": None}
     assert len(j["plan"]["semanas"]) == 12 and j["plan"]["semana_actual"] == 3
     assert _estado(web_ctx, uid) == antes
@@ -51,10 +52,11 @@ def test_propuesta_con_carrera_objetivo_avisa_y_quita(web_ctx):
     _con_carrera(web_ctx, uid)
     j = cl.get("/plan/propuesta.json?accion=retomar&semana=1").json()
     assert j["info"]["objetivo"] and j["info"]["quita"] == [10, 11]
-    assert j["aviso"].startswith("No se recomienda") and "10, 11" in j["aviso"]
+    assert j["aviso"].startswith("Tu plan es para una carrera y la carrera sigue en su fecha") and "10, 11" in j["aviso"]
+    assert j["texto"] is None   # con carrera no se promete que el plan se alarga
     assert len(j["plan"]["semanas"]) == 14
     j = cl.get("/plan/propuesta.json?accion=repetir").json()
-    assert j["info"]["quita"] == [11] and "11" in j["aviso"]
+    assert j["info"]["quita"] == [11] and "se quita la semana 11" in j["aviso"]
 
 
 def test_propuesta_sin_semana_en_curso_es_400(web_ctx):
@@ -76,7 +78,7 @@ def test_post_retomar_crea_cambio_y_se_deshace(web_ctx):
     assert crudo(web_ctx, uid)["corrida"]["saltos"] == [{"lunes": "2026-11-23", "semana": 2, "quita": []}]
     with web_ctx.sesiones() as db:
         c = db.query(Cambio).one()
-        assert c.descripcion == "Retomó desde la semana 2"
+        assert c.descripcion == "Repitió desde la semana 2"
     assert cl.post("/plan/retomar", data={"csrf": tok(cl), "semana": "9"}).status_code == 400
     assert cl.post("/plan/retomar", data={"csrf": tok(cl)}).status_code == 400
     assert cl.post("/plan/retomar", data={"semana": "1"}).status_code in (400, 403)   # sin CSRF
@@ -92,7 +94,7 @@ def test_post_retomar_con_carrera_anota_las_semanas_quitadas(web_ctx):
     _con_carrera(web_ctx, uid)
     cl.post("/plan/retomar", data={"csrf": tok(cl), "semana": "1"})
     with web_ctx.sesiones() as db:
-        assert db.query(Cambio).one().descripcion == "Retomó desde la semana 1; se quitaron las semanas 10, 11"
+        assert db.query(Cambio).one().descripcion == "Repitió desde la semana 1; se quitaron las semanas 10, 11"
 
 
 def test_permisos_de_propuesta_y_retomar(web_ctx):
@@ -122,20 +124,21 @@ def test_ui_trae_las_opciones_de_retomar_con_fechas(web_ctx):
     uid, cl = listo(web_ctx)
     ui = cl.get("/data.json").json()["ui"]
     assert ui["propuesta_url"] == "/plan/propuesta.json" and ui["retomar_url"] == "/plan/retomar"
-    assert ui["retomar_opciones"] == [{"semana": 1, "desde": "2026-11-09", "hasta": "2026-11-15"},
-                                      {"semana": 2, "desde": "2026-11-16", "hasta": "2026-11-22"}]
+    assert ui["retomar_opciones"] == [{"semana": 1, "desde": "2026-11-09", "hasta": "2026-11-15"}]   # la 2 es «la semana pasada»
+    assert ui["repetir_pasada"] == {"semana": 2, "sigue": 3, "desde": "2026-11-16", "hasta": "2026-11-22"}
+    assert ui["repetir_esta"] == {"semana": 3, "sigue": 4}
     # tras repetir, la secuencia cambia: la semana 3 ya pasó y es una opción más
     cl.post("/plan/repetir", data={"csrf": tok(cl)})
     web_ctx.app.state.reloj = lambda: HOY.replace(day=2, month=12)   # miércoles de la semana siguiente (otra vez la 3)
     ui = cl.get("/data.json").json()["ui"]
-    assert [o["semana"] for o in ui["retomar_opciones"]] == [1, 2]
+    assert [o["semana"] for o in ui["retomar_opciones"]] == [1, 2] and ui["repetir_pasada"] is None   # ya se regresó a la 3
 
 
 def test_ui_sin_semana_en_curso_no_ofrece_nada(web_ctx):
     uid, cl = listo(web_ctx)
     web_ctx.app.state.reloj = lambda: HOY.replace(year=2025)
     ui = cl.get("/data.json").json()["ui"]
-    assert ui["propuesta_url"] is None and ui["retomar_opciones"] == []
+    assert ui["propuesta_url"] is None and ui["retomar_opciones"] == [] and ui["repetir_pasada"] is None and ui["repetir_esta"] is None
 
 
 def test_calcular_propuesta_no_toca_la_cache(web_ctx):
@@ -153,7 +156,7 @@ def test_mcp_repetir_semana_con_semana_retoma(web_ctx):
     with web_ctx.sesiones() as db:
         u = db.get(Usuario, uid)
         r = mcp_servidor.repetir_semana(db, u, HOY.replace(tzinfo=None), None, semana=1)
-        assert r["hecho"] == "Retomó desde la semana 1 (IA)"
-        assert db.query(Cambio).one().descripcion == "Retomó desde la semana 1 (IA)"
+        assert r["hecho"] == "Repitió desde la semana 1 (IA)"
+        assert db.query(Cambio).one().descripcion == "Repitió desde la semana 1 (IA)"
         r = mcp_servidor.repetir_semana(db, u, HOY.replace(tzinfo=None), None)
-        assert r["hecho"].startswith("Repitió la semana")
+        assert r["hecho"].startswith("Repitió desde la semana")

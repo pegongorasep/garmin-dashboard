@@ -101,7 +101,7 @@ Conexión con Garmin y GitHub
 
 Plan, ajustes y datos propios
 - `calculo.py`: arma el `data.json` de una persona con el motor a partir de la base (`calcular`; `calcular_base` = solo lo común con caché, para tarjetas, feed y perfil; `calcular_propuesta`). Lógica.
-- `plan_vivo.py`: metas, eventos, repetir/retomar, escalera y edición de sesiones (`plan_efectivo`). Lógica pura.
+- `plan_vivo.py`: metas, eventos, repetir (`repetir`/`retomar`: un solo concepto «Repetir semanas»), escalera y edición de sesiones (`plan_efectivo`). Lógica pura.
 - `plan_web.py`: `/plan` y `/plan/sesion/<n>/<id>`. Rutas. `plan_nuevo.py`: `/plan/nuevo` (Motor v6, guiado). Rutas.
 - `ajustes_web.py`: `/ajustes`, `/historial` (deshacer) y `/cuerpo` (InBody); `resolver` decide con `puede_editar`. Rutas.
 - `zonas_web.py`: `/ajustes/zonas` (+ `/previa` JSON y su par `/a/<id>/...`): «Mis zonas»; con zonas de Garmin solo lectura, sin ellas `perfil.zonas` (edad, reserva, manual) vía `aplicar_cambio`; sin `Ajustes` los crea con `sin_plan=True`. JS: `estaticos/zonas.js`. `calculo.ZONAS_URL` -> `ui.zonas_url` (avisos y tarjeta de zonas apuntan ahí). Rutas.
@@ -194,7 +194,7 @@ Páginas varias
 **Archivo nuevo de `site/`**
 1. Agrégalo a `ESTATICOS_SITE` en `web/sitio.py` (si no, `/archivo` da 404) y, si carga en las páginas, ponlo en las plantillas con `{{ "/x.js"|est }}` (versión por contenido, `web/version.py`; el HTML de `site/` se reescribe solo). `ESTATICOS` de `site/sw.js` es solo para lo que no lleva versión.
 2. Cárgalo en `site/index.html` (y en `catalogo.html` si aplica); orden: `base.js` primero.
-3. Sube `VERSION` en `site/sw.js` (hoy `"v162"` -> `"v163"`) y actualiza la aserción en `tests/test_autorizar.py` (y en `tests/test_web_version.py`; busca `VERSION = "v`). Es lo que hace que la app abierta ofrezca actualizar.
+3. Sube `VERSION` en `site/sw.js` (hoy `"v163"` -> `"v164"`) y actualiza la aserción en `tests/test_autorizar.py` (y en `tests/test_web_version.py`; busca `VERSION = "v`). Es lo que hace que la app abierta ofrezca actualizar.
 4. Colores y espacios solo con variables de `tokens.css`; los valores crudos permitidos están en `tests/test_componentes.py`. `tokens.css` e `iconos.js` se generan: edita `diseno/tokens.json` o `diseno/iconos/*.svg` y corre `.venv/bin/python scripts/tokens.py`.
 5. Si el archivo entra a la imagen: `COPY site/` ya lo cubre. Si es un directorio nuevo de la raíz, agrégalo al `Dockerfile`.
 
@@ -224,7 +224,7 @@ Código y diseño
 
 Planes
 - Solo el motor v6 (`plan/motor_v6.py`). El motor genera el plan al crearlo; no hay ajuste semanal.
-- «Repetir esta semana» y «Retomar desde la semana X» guardan `corrida.saltos` (`motor_v6.secuencia_de`), con vista previa en `/plan/propuesta.json`; se deshacen solo en la misma semana.
+- «Repetir semanas» (un solo diálogo: la semana pasada, esta semana o una anterior; en el código siguen `repetir`/`retomar` y sus rutas, y ninguna palabra «retomar» sale en pantalla) guarda `corrida.saltos` (`motor_v6.secuencia_de`), con vista previa en `/plan/propuesta.json`; se deshacen solo en la misma semana. Python decide qué opciones salen (`calculo._ui_saltos`: `ui.repetir_pasada` = la semana de plan de la semana real anterior, con pausa en medio la última con plan, solo si es menor que la actual; `ui.repetir_esta`; `retomar_opciones` = las demás, con las fechas de su última vuelta); lo que no aplica no sale. La vista previa trae `texto` (plan que se alarga) o `aviso` (plan de carrera: la carrera sigue en su fecha y se quita semana).
 - «Agregar carrera» = carrera de paso (`de_paso`, reemplaza la larga en `plan_efectivo`) o plan nuevo para esa carrera.
 - El coach (MCP) hace cambios conservadores: poco a poco, nunca saltos grandes; con dolor, parar y descansar.
 

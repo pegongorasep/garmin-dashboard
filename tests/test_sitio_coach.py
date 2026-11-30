@@ -29,7 +29,8 @@ def test_repetir_del_coach_pide_la_vista_previa_y_aplica_en_la_ruta_del_atleta()
     fuente = _trozo("vista_plan.js", "function abrirRepetirRetomar(") + _trozo("vista_plan.js", "const botonRepetirRetomar", ";\n")
     js = """
 const datos = { plan: { semana_actual: 3 } };
-const ui = () => ({ coach: { nombre: "Ana" }, propuesta_url: "/a/7/plan/propuesta.json", retomar_opciones: [] });
+const ui = () => ({ coach: { nombre: "Ana" }, propuesta_url: "/a/7/plan/propuesta.json", retomar_opciones: [],
+  repetir_esta: { semana: 3, sigue: 4 }, repetir_pasada: { semana: 2, sigue: 3 } });
 const $ = () => ({ dataset: { csrf: "tok" } }); const tarjetaPlan = () => null; const seleccionNueva = () => null;
 let botones = [], recargas = 0; const pedidos = [];
 DS.boton = (texto, o) => { const b = { texto, ...o }; botones.push(b); return b; };
@@ -41,11 +42,12 @@ globalThis.fetch = async (url, o) => { pedidos.push([url, o && o.method || "GET"
 (async () => {
   const espera = () => new Promise((r) => setTimeout(r, 0));
   botonRepetirRetomar().onclick();
+  const pasada = botones.some((b) => b.texto === "sitio.plan.rr_pasada");
   botones.find((b) => b.texto === "sitio.plan.rr_repetir").onclick(); await espera();
   botones.find((b) => b.texto === "sitio.plan.rr_aplicar").onclick(); await espera();
-  console.log(JSON.stringify({ pedidos, recargas }));
+  console.log(JSON.stringify({ pedidos, recargas, pasada }));
 })();
 """ % fuente
     r = _node(js)
-    assert r["recargas"] == 1, json.dumps(r)
+    assert r["recargas"] == 1 and r["pasada"], json.dumps(r)
     assert r["pedidos"] == [["/a/7/plan/propuesta.json?accion=repetir", "GET", None], ["/a/7/plan/repetir", "POST", {"csrf": "tok"}]]

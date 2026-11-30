@@ -57,7 +57,7 @@ def test_dashboard_de_pedro_importado_igual_al_de_build(web_ctx):
     web["ui"].pop("vacios", None)   # solo la web (Animaciones A1)
     web["ui"].pop("recordatorio_corrida")
     web["ui"].pop("logros")   # solo la web, fuera de la caché (Celebraciones C4)
-    web["ui"].update(propuesta_url=None, plan_nuevo_url=None, retomar_url=None, retomar_opciones=[], carrera_url=None)   # solo la web, fuera de la caché (P3)
+    web["ui"].update(propuesta_url=None, plan_nuevo_url=None, retomar_url=None, retomar_opciones=[], repetir_esta=None, repetir_pasada=None, carrera_url=None)   # solo la web, fuera de la caché (P3)
     esp = norm(esperado())
     assert norm(web) == esp
     # El build local de Pedro (sin lo que pone la web) también pasa la validación de privacidad.

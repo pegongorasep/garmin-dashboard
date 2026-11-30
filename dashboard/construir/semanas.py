@@ -355,7 +355,7 @@ DIAS_SIN_CORRER = 14
 
 
 def retomar_sugerido(hoy: date, data: dict, config: dict, plan: dict, semanas_hoy: list, n_actual, pausa: bool):
-    """Hoy sugiere «Retomar desde la semana X» si hay plan en curso y pasaron ≥ 14 días sin correr (Garmin o a mano; si nunca,
+    """Hoy sugiere «Repetir desde la semana X» si hay plan en curso y pasaron ≥ 14 días sin correr (Garmin o a mano; si nunca,
     desde el inicio del plan). X = la última semana con todas sus sesiones hechas (tope: la actual − 1; si no hay, 1).
     {"semana", "dias", "accion": "retomar"|"repetir", "ultima"} o None (sin plan, en pausa, enfermedad/lesión, plan terminado)."""
     if config.get("sin_plan") or pausa or n_actual is None or plan_terminado(hoy, config, plan):

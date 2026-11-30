@@ -233,7 +233,7 @@ def("Navegación", "Desplegable", "DS.desplegable()", "Abrir más detalle: fila 
 
 def("Controles", "Botón que despliega acciones", "DS.botonDespliega()", "Un solo botón con varias acciones debajo (Plan: «Cambiar algo»). Lleva aria-expanded; Esc cierra y regresa al botón. Desplegar sí cambia la altura.",
   ...[false, true].map((abierto) => DS.botonDespliega({ texto: "Cambiar algo", abierto },
-    DS.boton("Voy de viaje", { variante: "sec", href: "#" }), DS.boton("Agregar carrera", { variante: "sec", href: "#" }), DS.boton("Repetir o retomar", { variante: "sec" }))));
+    DS.boton("Voy de viaje", { variante: "sec", href: "#" }), DS.boton("Agregar carrera", { variante: "sec", href: "#" }), DS.boton("Repetir semanas", { variante: "sec" }))));
 
 // Datos
 def("Datos", "Señales", "DS.senales()", "Las señales de recuperación con su estado.",

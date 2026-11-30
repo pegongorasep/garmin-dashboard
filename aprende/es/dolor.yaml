@@ -30,7 +30,7 @@ secciones:
   - titulo: "Esto es urgente"
     parrafos:
       - "Si sientes dolor en el pecho, mareo fuerte o te falta el aire de forma rara, deja de correr y llama a emergencias. Igual si alguien se desmaya."
-en_tu_plan: "La app no sabe si algo te duele. El semáforo solo mira tu sueño, tu pulso en reposo y la variación entre tus latidos (HRV). Un verde no te da permiso de correr con dolor. Si te lastimaste, en tu Plan toca «Estoy enfermo o lastimado»: las sesiones quedan en pausa hasta que toques «Ya estoy bien». Si solo perdiste unos días y ya no duele, puedes usar «Repetir esta semana»."
+en_tu_plan: "La app no sabe si algo te duele. El semáforo solo mira tu sueño, tu pulso en reposo y la variación entre tus latidos (HRV). Un verde no te da permiso de correr con dolor. Si te lastimaste, en tu Plan toca «Estoy enfermo o lastimado»: las sesiones quedan en pausa hasta que toques «Ya estoy bien». Si solo perdiste unos días y ya no duele, puedes usar «Repetir semanas»."
 mito:
   dice: "si no duele, no estás entrenando."
   es: "esforzarte cuesta, pero el dolor no es parte del trato. Parar a tiempo es lo que te deja seguir corriendo."

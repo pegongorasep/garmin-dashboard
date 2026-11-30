@@ -30,8 +30,8 @@ secciones:
       - "Que cambies tu forma de pisar para evitar el dolor."
       - "Mareo, dolor en el pecho o que te falte el aire de forma rara. Para y busca ayuda médica."
     parrafos:
-      - "Si algo duele, para y descansa; cuando ya no duela, retoma con «Repetir esta semana» en tu Plan. Esto no sustituye a un médico."
-en_tu_plan: "Si no sueles correr, tu plan arranca con trote y caminata, máximo tres días por semana. El escalón de entrada depende de cuánto puedes trotar hoy. Cada escalón dura unas tres sesiones, y después sube un poco el trote. Nada cambia solo: si una semana no salió, la repites tú en tu Plan, con «Repetir esta semana»."
+      - "Si algo duele, para y descansa; cuando ya no duela, vuelve con «Repetir semanas» en tu Plan. Esto no sustituye a un médico."
+en_tu_plan: "Si no sueles correr, tu plan arranca con trote y caminata, máximo tres días por semana. El escalón de entrada depende de cuánto puedes trotar hoy. Cada escalón dura unas tres sesiones, y después sube un poco el trote. Nada cambia solo: si una semana no salió, la repites tú en tu Plan, con «Repetir semanas»."
 mito:
   dice: "si caminas, no estás corriendo de verdad."
   es: "caminar entre trotes es justo cómo se aprende. Es lo que usan los programas de salud para llegar a trotar 30 minutos seguidos."

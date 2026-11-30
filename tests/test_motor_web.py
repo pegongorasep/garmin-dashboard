@@ -85,9 +85,9 @@ def test_menu_y_acciones_url_los_pone_quien_llama():
     assert ui["menu"] == [{"texto": "Ajustes", "url": "ajustes"}]
 
 
-def test_sugerencia_repetir_dice_ajustes():
+def test_sugerencia_repetir_dice_donde():
     cfg = ajustes.cargar_config(FIX)
-    assert m.sugerencia_semana(0, 3, 0, 10, 10, cfg)["texto"] == "Considera repetir la semana (desde Ajustes)"
+    assert m.sugerencia_semana(0, 3, 0, 10, 10, cfg)["texto"] == "Considera repetir una semana (en tu Plan, «Repetir semanas»)"
 
 
 class ClienteFalso:

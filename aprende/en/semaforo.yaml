@@ -25,7 +25,7 @@ secciones:
     parrafos:
       - "It knows nothing about pain, illness or stress. What you trained yesterday may show up as information, but it doesn't change the color."
       - "A missing signal doesn't count as off, so a green with gaps says little. Besides, these are numbers from a watch, not a diagnosis. One odd day can happen; pay attention to what repeats."
-en_tu_plan: "In Today, tap “Recovery” to see the signals. When you have a session due you can choose between the versions shown there, and your plan doesn't change. On a yellow or red day, the session counts as done with 70% of the easy version's minutes. After two red days in a row, a notice appears suggesting you repeat the week: you decide."
+en_tu_plan: "In Today, tap “Recovery” to see the signals. When you have a session due you can choose between the versions shown there, and your plan doesn't change. On a yellow or red day, the session counts as done with 70% of the easy version's minutes. After two red days in a row, a notice appears suggesting you repeat a week: you decide."
 mito:
   dice: "if you're on green, you have to give it everything."
   es: "green only says that no signal came out off. Do your session as it comes and, if something hurts, stop."

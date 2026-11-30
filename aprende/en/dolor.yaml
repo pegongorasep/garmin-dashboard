@@ -26,7 +26,7 @@ secciones:
   - titulo: "This is urgent"
     parrafos:
       - "If you feel chest pain, strong dizziness or unusual shortness of breath, stop running and call emergency services. The same if someone faints."
-en_tu_plan: "The app doesn't know if something hurts. The traffic light only looks at your sleep, your resting heart rate and the variation between your heartbeats (HRV). A green light doesn't give you permission to run in pain. If you got hurt, tap “I'm sick or injured” in your Plan: sessions are paused until you tap “I'm fine now”. If you only lost a few days and it no longer hurts, you can use “Repeat this week”."
+en_tu_plan: "The app doesn't know if something hurts. The traffic light only looks at your sleep, your resting heart rate and the variation between your heartbeats (HRV). A green light doesn't give you permission to run in pain. If you got hurt, tap “I'm sick or injured” in your Plan: sessions are paused until you tap “I'm fine now”. If you only lost a few days and it no longer hurts, you can use “Repeat weeks”."
 mito:
   dice: "if it doesn't hurt, you're not training."
   es: "making an effort is hard, but pain is not part of the deal. Stopping in time is what lets you keep running."

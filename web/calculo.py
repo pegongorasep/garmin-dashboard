@@ -287,9 +287,14 @@ def calcular_base(db: Session, usuario: Usuario, ahora_utc: datetime | None = No
 
 
 def _ui_saltos(cfg: dict, ui: dict, ahora_naive: datetime, editable: bool) -> dict:
-    """«Repetir o retomar»: las ligas y las semanas 1..N-1 con sus fechas (según la secuencia actual). Vacío sin semana en curso,
-    sin plan o si quien mira no puede editar. Va fuera de la caché: depende de hoy y de quién mira."""
-    vacio = {"propuesta_url": None, "plan_nuevo_url": None, "retomar_url": None, "retomar_opciones": []}
+    """«Repetir semanas»: las ligas y lo que el diálogo ofrece (según la secuencia actual). Vacío sin semana en curso (sin plan,
+    en pausa), o si quien mira no puede editar: lo que no aplica no sale. Va fuera de la caché: depende de hoy y de quién mira.
+    - `repetir_esta`: {semana, sigue}: repetir la semana en curso (la próxima vuelve a ser la misma; `sigue` = la que viene después, o None).
+    - `repetir_pasada`: {semana, sigue, desde, hasta} = la semana de plan de la semana real anterior (con una pausa en medio, la última
+      con plan), solo si es menor que la actual (si no, ya se regresó); None si no aplica (semana 1, pausa, ya repetida).
+    - `retomar_opciones`: las demás semanas anteriores, con las fechas de su última vuelta."""
+    vacio = {"propuesta_url": None, "plan_nuevo_url": None, "retomar_url": None, "retomar_opciones": [],
+             "repetir_esta": None, "repetir_pasada": None}
     if not editable or not ui.get("repetir_url"):
         return vacio
     hoy = ahora_naive.replace(tzinfo=ZoneInfo("UTC")).astimezone(ZoneInfo(cfg["timezone"])).date()
@@ -301,13 +306,24 @@ def _ui_saltos(cfg: dict, ui: dict, ahora_naive: datetime, editable: bool) -> di
     if n is None:
         return vacio
     ligas = {"propuesta_url": "/plan/propuesta.json", "plan_nuevo_url": "/plan/nuevo", "retomar_url": "/plan/retomar"}
+
+    def fechas(k: int) -> dict:
+        d = inicio + timedelta(weeks=k)
+        return {"desde": d.isoformat(), "hasta": (d + timedelta(days=6)).isoformat()}
+    pasada = None
+    j = next((k for k in range(i - 1, -1, -1) if sec[k] is not None), None)
+    if j is not None and sec[j] < n:
+        pasada = {"semana": sec[j], "sigue": n, **fechas(j)}
     opciones = []
     for x in range(1, n):
-        j = next((k for k in range(i) if sec[k] == x), None)
-        if j is not None:
-            d = inicio + timedelta(weeks=j)
-            opciones.append({"semana": x, "desde": d.isoformat(), "hasta": (d + timedelta(days=6)).isoformat()})
-    return {**ligas, "retomar_opciones": opciones}
+        if pasada and x == pasada["semana"]:
+            continue
+        k = next((k for k in range(i - 1, -1, -1) if sec[k] == x), None)   # la última vuelta que se vivió
+        if k is not None:
+            opciones.append({"semana": x, **fechas(k)})
+    despues = [x for x in sec if x is not None and x > n]
+    return {**ligas, "retomar_opciones": opciones, "repetir_pasada": pasada,
+            "repetir_esta": {"semana": n, "sigue": min(despues) if despues else None}}
 
 
 def _calcular_cacheado(db: Session, usuario: Usuario, ahora_utc: datetime | None = None, idioma: str | None = None,

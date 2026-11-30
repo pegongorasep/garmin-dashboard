@@ -45,8 +45,9 @@ def build_ui(config: dict, plan: dict, cats: list | None = None) -> dict:
         "sin_plan": bool(config.get("sin_plan", False)),
         "sync": {"puede": False, "url_autorizar": None, "historial_pendiente": False, "key_rechazada": False, "migrar": False, "repo": None},   # solo en la web (la pone web/sync_web.sync_ui): botón «Sincronizar»; sin ella el sitio pinta lo de siempre
         "plan_acciones": list(config.get("plan_acciones") or []),   # solo en la web: [{texto, url}] sobre el plan
-        "repetir_url": "/plan/repetir" if config.get("plan_url") else None,   # solo en la web: POST del botón «Repetir esta semana» de Hoy
-        "propuesta_url": None, "plan_nuevo_url": None, "retomar_url": None, "retomar_opciones": [],   # solo en la web (calculo.calcular, fuera de la caché y solo si puede editar): vista previa y POST de «Repetir o retomar», y las semanas 1..N-1 con sus fechas [{semana, desde, hasta}]
+        "repetir_url": "/plan/repetir" if config.get("plan_url") else None,   # solo en la web: POST del botón de Hoy que abre «Repetir semanas»
+        "propuesta_url": None, "plan_nuevo_url": None, "retomar_url": None, "retomar_opciones": [],
+        "repetir_esta": None, "repetir_pasada": None,   # solo en la web (calculo.calcular, fuera de la caché y solo si puede editar): vista previa y POST de «Repetir semanas»; lo que el diálogo ofrece (la semana pasada solo si aplica) y las demás semanas anteriores con sus fechas [{semana, desde, hasta}]
         "zonas_url": config.get("zonas_url") or None,   # solo en la web: página «Mis zonas»; null = sin botón
         "plan_url": config.get("plan_url") or None,   # solo en la web: url del plan (botón «Ajustar mi plan»; null = sin botón
         "cuerpo_nuevo": config.get("cuerpo_nuevo") or None,   # solo en la web: url de «Agregar medición»; null = sin botón

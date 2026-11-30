@@ -196,7 +196,7 @@ def sitio_atleta(atleta_id: int, request: Request, usuario=Depends(actual), db=D
     campo = auth.campo_csrf(request.app.state.settings.secret_key, cookie)
     pie = pie_sitio(request.state.idioma, campo, request.url.path)
     html = version.versionar_html((SITE / "index.html").read_text()).replace("</main>", "</main>" + pie, 1)   # rutas absolutas y con versión
-    # Al coach que puede editar, solo el token CSRF (para «Repetir o retomar» y marcar carrera, que van a /a/<id>/...). Nombre, avisos
+    # Al coach que puede editar, solo el token CSRF (para «Repetir semanas» y marcar carrera, que van a /a/<id>/...). Nombre, avisos
     # entendidos, grupos y notificaciones son de la cuenta propia: nunca aquí.
     if usuario.id != atleta_id and puede_editar(db, usuario, atleta_id):
         html = html.replace('<main id="app">', f'<main id="app" data-csrf="{escape(campo, quote=True)}">', 1)
