@@ -937,7 +937,7 @@ def test_api_del_regreso(web_ctx):
     assert elegir("progreso").json()["ruta"]["sentido"] == "ida"   # tras llegar se puede escoger otra vez la ida
 
 
-def test_migracion_0033_sube_y_baja(tmp_path):
+def test_migracion_0034_sube_y_baja(tmp_path):
     from web import aprende
     eng = sa.create_engine(f"sqlite:///{tmp_path / 'm.db'}")
     cfg = Config(str(aprende.ROOT / "web" / "alembic.ini"))
@@ -945,8 +945,8 @@ def test_migracion_0033_sube_y_baja(tmp_path):
     with eng.begin() as con:
         cfg.attributes["connection"] = con
         cols = lambda t: {c["name"] for c in sa.inspect(con).get_columns(t)}   # noqa: E731
-        command.upgrade(cfg, "0033")
+        command.upgrade(cfg, "0034")
         assert "sentido" in cols("viajes") and "sentido" in cols("viaje_tramos")
         command.downgrade(cfg, "0032")
         assert "sentido" not in cols("viajes") and "sentido" not in cols("viaje_tramos")
-        command.upgrade(cfg, "0033")
+        command.upgrade(cfg, "0034")

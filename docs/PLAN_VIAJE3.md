@@ -71,7 +71,7 @@ usan (las llegadas de hoy). Ritmo, zonas libres y reproductor iguales a V10.
   pasaporte lo pinta (doble aro y ⇄ cuando es dorado). Sin regreso todavía, todos salen normales.
 
 ### Etapa 4: el regreso
-- **V14a** (Python, sin pantalla): migración 0033: `viaje_tramos.sentido` y `viajes.sentido` («ida» | «regreso»; nulo = ida). Los km
+- **V14a** (Python, sin pantalla): migración 0034: `viaje_tramos.sentido` y `viajes.sentido` («ida» | «regreso»; nulo = ida). Los km
   previos, la llegada, abandonar y los lugares van por ruta y sentido. `POST /api/viaje/elegir` y el de grupo aceptan `sentido`; el
   regreso solo con la ida terminada y nunca en rutas de vuelta completa. Escenas del regreso: salida-<destino> y llegada-<inicio>. La
   llegada de un regreso suma `regresos` en el sello. La API manda la posición del corredor y hacia dónde mira ya calculadas.
