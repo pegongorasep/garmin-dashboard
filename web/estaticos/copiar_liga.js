@@ -1,4 +1,4 @@
-// /admin: ligas que se copian (invitación nueva y entrada a cuentas de prueba). Al pedirla se copia sola; si el navegador
+// Ligas que se copian (invitación al grupo; en /admin, invitación nueva y entrada a cuentas de prueba). Al pedirla se copia sola; si el navegador
 // no deja, queda el botón «Copiar». Cada caja [data-caja] tiene su liga en [data-liga] y su botón [data-copiar].
 (function () {
   const liga = (de) => de.querySelector("[data-liga]").textContent.trim();

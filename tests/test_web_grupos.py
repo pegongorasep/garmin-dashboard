@@ -391,3 +391,13 @@ def test_tarjeta_respeta_los_interruptores(web_ctx):
     assert t["dias"] and h["larga"] == 50                                                      # no muta la entrada
     t3, _ = gr.aplicar_privacidad(Usuario(correo="y@x.com", compartir_actividades=True, compartir_plan=True), t, h)
     assert t3 == t
+
+
+def test_invitar_es_un_boton_que_copia_la_liga(web_ctx):
+    a = sesion(web_ctx, "a@x.com")
+    gid = crear(a)
+    antes = a.get(f"/grupos/{gid}").text
+    assert 'data-copiar-liga="grupo-liga"' in antes and "Copiar liga de invitación" in antes and "data-liga" not in antes
+    t = post(a, f"/grupos/{gid}/invitar").text
+    assert re.search(r'<code data-liga hidden>[^<]*/grupos/unirse/[\w-]+</code>', t)   # no se ve: la copia el botón
+    assert "data-copiar" in t and "/estaticos/copiar_liga.js" in t

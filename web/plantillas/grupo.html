@@ -5,7 +5,6 @@
 {% include "_nav.html" %}
 <h1 class="pag-t">{{ grupo.nombre }}</h1>
 <p class="pag-s">{{ t("grupos.personas", n=miembros|length) }}</p>
-{% if liga %}{% call aviso("ok") %}{{ t("grupos.liga_lista", dias=7) }} <code>{{ liga }}</code>{% endcall %}{% endif %}
 <ul class="pila" aria-label="{{ t('grupos.miembros') }}">
   {% for m, u in miembros %}
   {% set c = tarjetas[u.id] %}
@@ -50,10 +49,14 @@
 </form>
 <h2 class="pag-h">{{ t("grupos.invitar") }}</h2>
 {% if lleno %}<p>{{ t("grupos.err_lleno") }}</p>{% else %}
-<form class="acciones" method="post" action="/grupos/{{ grupo.id }}/invitar">
+<div id="grupo-liga" class="pila" data-caja>
+<form class="acciones" method="post" action="/grupos/{{ grupo.id }}/invitar#grupo-liga" data-copiar-liga="grupo-liga">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   {{ boton(t("grupos.crear_liga"), "sec", tipo="submit") }}
 </form>
+{%- if liga %}{% call aviso("ok") %}{{ t("grupos.liga_lista", dias=7) }}<code data-liga hidden>{{ liga }}</code>
+  <div class="acciones"><button type="button" class="boton sec chico" data-copiar data-copiada="{{ t('admin.prueba_copiada') }}" hidden>{{ t("admin.prueba_copiar") }}</button></div>{% endcall %}{% endif %}
+</div>
 {% endif %}
 <h2 class="pag-h">{{ t("grupos.salir") }}</h2>
 {% call confirmacion(t("grupos.salir_conf", nombre=grupo.nombre)) %}
@@ -62,4 +65,5 @@
   {{ boton(t("grupos.salir"), "peligro", tipo="submit") }}
 </form>
 {% endcall %}
+<script src="{{ '/estaticos/copiar_liga.js'|est }}"></script>
 {% endblock %}
