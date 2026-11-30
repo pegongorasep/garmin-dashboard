@@ -415,3 +415,51 @@ console.log(JSON.stringify({ todas, pintados }));
     assert [(x["dura"], x["cruzo"]) for x in r["todas"]] == [(6400, 4100), (7400, 2000)] and r["pintados"] == [["Izamal", 5]]
     for x in r["todas"]:
         assert x["oculta"] == "true" and all(c == "none" or c.startswith("var(--") for c in x["colores"]), x["colores"]
+
+
+PASAPORTE = """
+const hueco = (id, nombre, extra = {}) => sello(id, nombre, { ruta: id.split("/")[1], km: 35, escenas: {}, detalle: nombre, estado: "sello", ...extra });
+const a = hueco("yucatan/progreso/p", "Progreso", { escenas: { llegada: "llegada-progreso" } });
+const b = hueco("holanda/gouda/g3", "Gouda", { grupo: true, grupo_nombre: "Los" });
+const falta = hueco("yucatan/izamal/p", "Izamal", { hecho: false, estado: "en_camino", escenas: salida });
+const lejos = hueco("yucatan/campeche/p", "Campeche", { hecho: false, estado: "candado" });
+const libro = (orden, hojas) => ({ ...d, pasaporte: { texto_total: "total", orden, hojas } });
+const slots = () => raiz.querySelectorAll(".p-slot").map((s) => s.attrs["data-id"]);
+const abrir = () => VIAJE.pintar(raiz, e, { estado: { nivel: "pasaporte", todos: false, hoja: 0 } });
+localStorage.setItem("viaje-sellos-7", JSON.stringify(["yucatan/progreso/p", "holanda/gouda/g3"]));
+"""
+
+
+@con_node
+def test_el_pasaporte_abre_en_mis_sellos_en_el_orden_ganado_y_ver_todos_es_por_pais():
+    r = _escenario(PASAPORTE + """
+const e = libro([b.id, a.id], [{ pais: "yucatan", nombre: "Yucatán", cuenta: "", sellos: [a, falta, lejos] },
+  { pais: "holanda", nombre: "Holanda", cuenta: "", sellos: [b] }]);
+abrir();
+const mios = [slots(), !!el("p-todos"), !!el("p-mios")];
+el("p-todos").toca("click");
+const todos = [slots(), el("p-ant").disabled, el("p-sig").disabled, raiz.querySelectorAll(".p-estado").length];
+raiz.querySelectorAll(".p-slot")[1].toca("click");
+const repite = botones();
+el("v-rep-salida").toca("click");
+const escena = resumen().at(-1); cerrar();
+el("p-sig").toca("click");
+const otra = slots();
+el("p-mios").toca("click");
+console.log(JSON.stringify({ mios, todos, repite, escena, otra, vuelta: slots() }));
+""")
+    assert r["mios"] == [["holanda/gouda/g3", "yucatan/progreso/p"], True, False] and r["vuelta"] == r["mios"][0]
+    assert r["todos"] == [["yucatan/progreso/p", "yucatan/izamal/p", "yucatan/campeche/p"], True, False, 3]
+    assert r["repite"] == ["v-rep-salida"] and r["escena"] == ["salida", "salida-merida", False] and r["otra"] == ["holanda/gouda/g3"]
+
+
+@con_node
+def test_el_pasaporte_sin_sellos_lo_dice_y_deja_verlos_todos():
+    r = _escenario(PASAPORTE + """
+const e = libro([], [{ pais: "yucatan", nombre: "Yucatán", cuenta: "", sellos: [falta, lejos] }]);
+abrir();
+const vacio = [slots(), todos(raiz.querySelector(".p-centro")).map((n) => n.texto || n.textContent || "").join(""), !!el("p-todos")];
+el("p-todos").toca("click");
+console.log(JSON.stringify({ vacio, todos: slots().length }));
+""")
+    assert r["vacio"][0] == [] and "pas_vacio" in r["vacio"][1] and r["vacio"][2] and r["todos"] == 2

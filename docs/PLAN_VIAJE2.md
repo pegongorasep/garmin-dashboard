@@ -48,6 +48,6 @@ Reglas de siempre: Python decide qué está desbloqueado, el JS solo pinta, sin 
 2. **V8. Servidor:** qué está desbloqueado, id de cada lugar, fechas de paso (migración, descarga y borrado de cuenta, cuentas de prueba).
    - **V8b.** Con ruta en curso: solo tu ruta y «Abandonar ruta» en ⋯.
    - **V8c.** Abandonar deja el viaje sin ruta (país y ruta a escoger).
-3. **V9. Motor de animaciones** (V9a corredor en el mapa, publicado; V9b reproductor de escenas): corredor cabezón (y pelotón de grupo) en el mapa y lugares de paso; reproductor de escenas (salida, llegada, sello); repetir desde el mapa y el pasaporte; escenas sencillas de respaldo.
+3. **V9. Motor de animaciones** (V9a corredor en el mapa, publicado; V9b reproductor de escenas): corredor cabezón (y pelotón de grupo) en el mapa y lugares de paso; reproductor de escenas (salida, llegada, sello); repetir desde el mapa y el pasaporte; escenas sencillas de respaldo. V9c (pasaporte, 2026-11-29): abre en los sellos ganados, en orden; «Ver todos los sellos» lleva a las hojas por país con candado / en camino.
 4. **V10. Escenas de muestra** (salida de Mérida y llegada a Chichén Itzá, primero en una página de prueba). **Alto: Pedro las aprueba.**
 5. **V11. Las demás escenas:** salida de La Haya y las otras 13 llegadas.

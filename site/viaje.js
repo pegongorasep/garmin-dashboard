@@ -331,49 +331,72 @@ const VIAJE = (() => {
   const GIROS = [-8, 5, -3, 7, -6, 4];
   const giroDe = (id) => GIROS[[...id].reduce((a, ch) => a + ch.charCodeAt(0), 0) % GIROS.length];
 
-  /** El pasaporte: portada y una hoja por país. `est` ({hoja}) vive fuera para que no se pierda al repintar. Altura fija: la hoja
-   *  mide siempre lo mismo (sus sellos se desplazan si son muchos) y el pie de página tiene siempre los mismos controles. */
-  function pasaporteNodo(pas, est) {
-    const hojas = pas.hojas, n = hojas.length + 1;   // 0 = portada
-    const libro = h("div", { class: "p-libro", tabindex: "0", role: "group", "aria-label": T("sitio.viaje.pas_libro") });
+  const CANDADO = '<svg viewBox="0 0 24 24" focusable="false"><path d="M8 11V8a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><rect x="5" y="11" width="14" height="9" rx="2.5" fill="currentColor"/></svg>';
+
+  /** El pasaporte. Primera pantalla, «Mi pasaporte»: solo los sellos ganados, en el orden en que se ganaron. «Ver todos los sellos» abre una
+   *  hoja por país, también con los que faltan (con candado o «En camino»). Tocar un hueco dice cómo se gana o cuándo se ganó y deja repetir
+   *  sus escenas. `est` ({todos, hoja}) vive fuera para que no se pierda al repintar. `o`: { pais (la hoja que se abre primero),
+   *  repetir(tipo, hueco, boton) }. Altura fija: la hoja y su pie miden siempre lo mismo (los sellos se desplazan si son muchos). */
+  function pasaporteNodo(pas, est, o) {
+    const hojas = pas.hojas, ganados = {};
+    hojas.forEach((x) => x.sellos.forEach((q) => { if (q.hecho) ganados[q.id] = q; }));
+    const mios = pas.orden.map((id) => ganados[id]).filter(Boolean);
+    const libro = h("div", { class: "p-libro", tabindex: "0", role: "group" });
+    const pie = h("div", { class: "p-pag" });
     const pagina = h("span", { class: "p-num", "aria-live": "polite" });
-    const ant = h("button", { type: "button", class: "p-flecha", "aria-label": T("sitio.viaje.pas_ant") }, "←");
-    const sig = h("button", { type: "button", class: "p-flecha", "aria-label": T("sitio.viaje.pas_sig") }, "→");
-    const portada = () => {
-      const barras = [20, 38, 56, 74, 92].map((a, i) => `<rect x="${4 + i * 23}" y="${100 - a}" width="17" height="${a}" rx="5" fill="currentColor" opacity="${(0.55 + i * 0.11).toFixed(2)}"/>`).join("");
-      const logo = h("span", { class: "p-logo", "aria-hidden": "true" }); logo.innerHTML = `<svg width="120" height="104" viewBox="0 0 120 104" focusable="false">${barras}</svg>`;
-      return h("div", { class: "p-hoja p-tapa" }, h("div", { class: "p-cab" }, h("span", {}, T("sitio.viaje.pas_marca"))),
-        h("div", { class: "p-centro" }, logo, h("h3", {}, T("sitio.viaje.pas_titulo"))), h("p", { class: "p-det" }, pas.texto_total));
-    };
-    const hoja = (x) => {
-      const det = h("p", { class: "p-det", id: "p-det", "aria-live": "polite" }, T("sitio.viaje.pas_toca"));
-      const botones = x.sellos.map((q) => {
-        const b = h("button", { type: "button", class: "p-slot", "aria-label": q.detalle, "data-id": q.id },
-          h("span", { class: "p-arte" }), h("span", { class: "p-grupo" }, q.grupo ? `${T("sitio.viaje.pas_grupo")} · ${q.grupo_nombre}` : ""));
+    const ant = h("button", { type: "button", class: "p-flecha", id: "p-ant", "aria-label": T("sitio.viaje.pas_ant"), onclick: () => ir(est.hoja - 1, "ant") }, "←");
+    const sig = h("button", { type: "button", class: "p-flecha", id: "p-sig", "aria-label": T("sitio.viaje.pas_sig"), onclick: () => ir(est.hoja + 1, "sig") }, "→");
+    const todos = h("button", { type: "button", class: "p-boton", id: "p-todos", onclick: () => {
+      est.hoja = Math.max(0, hojas.findIndex((x) => x.pais === o.pais)); cambiar(true); } }, T("sitio.viaje.pas_todos"));
+    const volver = h("button", { type: "button", class: "p-boton", id: "p-mios", onclick: () => cambiar(false) }, T("sitio.viaje.pas_volver"));
+
+    function hoja(titulo, cuenta, sellos, ayuda) {
+      const det = h("p", { class: "p-det", "aria-live": "polite" }, ayuda);
+      const reps = h("div", { class: "v-rep" });
+      const botones = sellos.map((q) => {
+        const camino = q.estado === "en_camino";
+        const abajo = h("span", { class: q.grupo ? "p-grupo" : "p-estado" },
+          q.grupo ? `${T("sitio.viaje.pas_grupo")} · ${q.grupo_nombre}` : camino ? T("sitio.viaje.pas_en_camino") : "");
+        if (q.estado === "candado") abajo.innerHTML = CANDADO;
+        const b = h("button", { type: "button", class: "p-slot", "data-id": q.id,
+          "aria-label": camino ? `${q.detalle} ${T("sitio.viaje.pas_en_camino")}` : q.detalle }, h("span", { class: "p-arte" }), abajo);
         b.firstChild.innerHTML = selloSVG(q, giroDe(q.id));
-        b.addEventListener("click", () => { det.textContent = q.detalle; });
+        b.addEventListener("click", () => {
+          det.textContent = q.detalle;
+          reps.replaceChildren(...botonesRepetir(q, (t, boton) => o.repetir(t, q, boton)));
+        });
         return b;
       });
-      return h("div", { class: "p-hoja" }, h("div", { class: "p-cab" }, h("h3", {}, x.nombre), h("span", {}, x.cuenta)),
-        h("div", { class: "p-sellos" }, botones), det);
-    };
-    function ir(i, foco) {
-      est.hoja = Math.min(Math.max(i, 0), n - 1);
-      const nodo = est.hoja === 0 ? portada() : hoja(hojas[est.hoja - 1]);
-      libro.replaceChildren(nodo);
-      pagina.textContent = est.hoja === 0 ? T("sitio.viaje.pas_portada") : T("sitio.viaje.pas_hoja", { n: est.hoja, m: n - 1 });
-      ant.disabled = est.hoja === 0; sig.disabled = est.hoja === n - 1;
-      if (foco === "ant" && ant.disabled) libro.focus();
-      if (foco === "sig" && sig.disabled) libro.focus();
+      const centro = sellos.length ? h("div", { class: "p-sellos" }, botones)
+        : h("div", { class: "p-centro" }, h("p", {}, T("sitio.viaje.pas_vacio")));
+      return h("div", { class: "p-hoja" }, h("div", { class: "p-cab" }, h("h3", {}, titulo), h("span", {}, cuenta)),
+        centro, h("div", { class: "p-abajo" }, det, reps));
     }
-    ant.addEventListener("click", () => ir(est.hoja - 1, "ant"));
-    sig.addEventListener("click", () => ir(est.hoja + 1, "sig"));
+    function ir(i, foco) {   // una hoja por país
+      est.hoja = Math.min(Math.max(i, 0), hojas.length - 1);
+      const x = hojas[est.hoja];
+      libro.replaceChildren(hoja(x.nombre, x.cuenta, x.sellos, T("sitio.viaje.pas_toca")));
+      pagina.textContent = T("sitio.viaje.pas_hoja", { n: est.hoja + 1, m: hojas.length });
+      ant.disabled = est.hoja === 0; sig.disabled = est.hoja === hojas.length - 1;
+      if ((foco === "ant" && ant.disabled) || (foco === "sig" && sig.disabled)) libro.focus();
+    }
+    function cambiar(abrirTodos, inicial) {
+      est.todos = abrirTodos;
+      pie.classList.toggle("todos", abrirTodos);
+      libro.setAttribute("aria-label", T(abrirTodos ? "sitio.viaje.pas_libro" : "sitio.viaje.pas_mio"));
+      if (abrirTodos) { pie.replaceChildren(volver, ant, pagina, sig); ir(est.hoja); }
+      else {
+        pie.replaceChildren(todos);
+        libro.replaceChildren(hoja(T("sitio.viaje.pas_mio"), pas.texto_total, mios, mios.length ? T("sitio.viaje.pas_toca_mio") : ""));
+      }
+      if (!inicial) (abrirTodos ? volver : todos).focus();
+    }
     libro.addEventListener("keydown", (ev) => {
       const k = { ArrowLeft: -1, ArrowRight: 1 }[ev.key];
-      if (k) { ev.preventDefault(); ir(est.hoja + k); }
+      if (k && est.todos) { ev.preventDefault(); ir(est.hoja + k); }
     });
-    ir(est.hoja || 0);
-    return h("section", { class: "v-card p-card" }, libro, h("div", { class: "p-pag" }, ant, pagina, sig));
+    cambiar(!!est.todos, true);
+    return h("section", { class: "v-card p-card" }, libro, pie);
   }
 
   // ── escenas: cuáles salen solas (una vez por teléfono) y repetirlas ──
@@ -664,7 +687,7 @@ const VIAJE = (() => {
     const url = ops.url || "/api/viaje/elegir";
     const mira = { id: rutaInicial(d), todo: false };
     let enviando = false;
-    const est = ops.estado || (ops.estado = { nivel: "mapa", hoja: 0 });
+    const est = ops.estado || (ops.estado = { nivel: "mapa", todos: false, hoja: 0 });
     const ruta = d.ruta, llego = d.estado === "llego", vacio = d.estado === "sin_empezar", suelto = d.estado === "sin_ruta", previa = !!d.previa;
     const urlVer = url.replace(/\/elegir$/, "");
     const aviso = h("p", { class: "v-aviso", role: "alert" });
@@ -695,7 +718,8 @@ const VIAJE = (() => {
     }
     function llegada(reps) {
       const verPas = d.pasaporte ? DS.boton(T("sitio.viaje.ver_pas"), { variante: "sec", onclick: () => {
-        est.nivel = "pasaporte"; est.hoja = 1 + Math.max(0, d.pasaporte.hojas.findIndex((x) => x.pais === d.pais.id)); dibujar("v-nivel-pas");
+        est.nivel = "pasaporte"; est.todos = false; dibujar("v-nivel-pas");
+        const lista = raiz.querySelector(".p-sellos"); if (lista) lista.scrollTop = lista.scrollHeight;   // el recién ganado va al final
       } }) : null;
       return pantallaLlego(d, reps, verPas);
     }
@@ -714,7 +738,9 @@ const VIAJE = (() => {
         titulo: T(llego || previa ? "sitio.viaje.siguiente_t" : suelto ? "sitio.viaje.sin_ruta_t" : "sitio.viaje.empezar_t"),
         sub: T(llego || previa ? "sitio.viaje.siguiente_x" : suelto ? "sitio.viaje.sin_ruta_x" : "sitio.viaje.rutas_x") });
       const pais = pasaporte ? null : paisNodo(d, urlVer, (nuevo, foco) => pintar(raiz, nuevo, { ...ops, estado: est }, foco), () => { aviso.textContent = T("sitio.viaje.fallo"); });
-      raiz.replaceChildren(h("div", { class: "v-raiz" }, nivel, pasaporte ? pasaporteNodo(d.pasaporte, est) : [pais, tarjeta.nodo]));
+      const libreta = pasaporte ? pasaporteNodo(d.pasaporte, est, { pais: d.pais.id,
+        repetir: (t, q, volver) => verEscena(t, { ...q, id: q.ruta }, { quien: q.id.split("/")[2], grupo: !!q.grupo, ...quienes(), volver }) }) : null;
+      raiz.replaceChildren(h("div", { class: "v-raiz" }, nivel, libreta || [pais, tarjeta.nodo]));
       if (tarjeta) tarjeta.montar();
       if (foco) { const e = raiz.querySelector("#" + foco); if (e) e.focus({ preventScroll: true }); }
       esperarSola(raiz, sola, tarjeta);
