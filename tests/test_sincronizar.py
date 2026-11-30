@@ -89,6 +89,9 @@ def test_v2_normal_con_rangos_y_cabecera(ctx):
     cab = {**auth(token(ctx, run_id="56")), "X-Motor-Version": "2"}
     r = ctx.cliente().post("/api/tubo/instrucciones", headers=cab).json()
     assert (r["dias_actividades"], r["semanas_salud"]) == (10, 2)
+    cab = {**auth(token(ctx, run_id="57")), "X-Motor-Version": "3"}   # motor 3 (bloques): mismas instrucciones
+    r = ctx.cliente().post("/api/tubo/instrucciones", headers=cab).json()
+    assert (r["dias_actividades"], r["semanas_salud"]) == (10, 2)
 
 
 def test_v2_programada_y_no_se_mezcla(ctx):

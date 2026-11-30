@@ -62,10 +62,31 @@ def test_instrucciones_manda_version_y_arma_args(monkeypatch):
     http = _http(200, {"vinculado": True, "historial_desde": "2025-11-25", "dias_actividades": 365, "semanas_salud": 26})
     assert sub.instrucciones(http, lambda s: None) == "--dias-actividades 365 --historial-desde 2025-11-25 --semanas-salud 26"
     _, _, kw = [c for c in http.llamadas if c[0] == "post"][0]
-    assert json.loads(kw["data"]) == {"motor_version": 2} and kw["headers"]["X-Motor-Version"] == "2"
+    assert json.loads(kw["data"]) == {"motor_version": 3} and kw["headers"]["X-Motor-Version"] == "3"
     viejo = _http(200, {"vinculado": True, "dias_actividades": 30})   # web vieja: sin semanas_salud
     assert sub.instrucciones(viejo, lambda s: None) == "--dias-actividades 30"
     assert sub.ARGS_OK.match("") and sub.ARGS_OK.match("--semanas-salud 4") and sub.ARGS_OK.match("--dias-actividades 9 --semanas-salud 4") and not sub.ARGS_OK.match("--dias-actividades 9--semanas-salud 4;") and not sub.ARGS_OK.match("--semanas-salud 4; ls")
+
+
+def test_instrucciones_de_un_bloque_del_historial(monkeypatch):
+    monkeypatch.setenv("ACTIONS_ID_TOKEN_REQUEST_URL", "https://actions.example/t")
+    monkeypatch.setenv("ACTIONS_ID_TOKEN_REQUEST_TOKEN", "tok")
+    http = _http(200, {"vinculado": True, "dias_actividades": 30, "semanas_salud": 0, "actividades_hasta": "2026-09-30"})
+    assert sub.instrucciones(http, lambda s: None) == "--dias-actividades 30 --semanas-salud 0 --actividades-hasta 2026-09-30"
+    raro = _http(200, {"vinculado": True, "actividades_hasta": "2026-09-30; ls"})
+    assert sub.instrucciones(raro, lambda s: None) == ""   # otra forma: nunca llega al shell
+
+
+def test_bloque_baja_solo_sus_fechas_y_sin_salud(aislado, monkeypatch):
+    vistas = []
+    monkeypatch.setattr(gc, "pull_daily", lambda *a: vistas.append(a) or {})
+    c = ClienteFalso(0)
+    c.acts = [{"activityId": i, "startTimeLocal": f"{d} 07:00:00", "activityType": {"typeKey": "yoga"}}
+              for i, d in enumerate(("2026-10-05", "2026-09-30", "2026-09-01", "2026-08-31"))]
+    gc.main(["--dias-actividades", "29", "--semanas-salud", "0", "--actividades-hasta", "2026-09-30"], cliente=c)
+    acts = json.loads((aislado / "activities.json").read_text())
+    assert [a["startTimeLocal"][:10] for a in acts] == ["2026-09-30", "2026-09-01"]
+    assert vistas == [] and json.loads((aislado / "daily.json").read_text())["daily_summaries"] == []
 
 
 def test_avance_ignora_404_y_caidas():

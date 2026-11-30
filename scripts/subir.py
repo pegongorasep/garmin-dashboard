@@ -30,8 +30,8 @@ REINTENTOS = 2
 ESPERA = 5
 SUBIDO, NO_VINCULADO, FALLO = "subido", "no_vinculado", "fallo"
 ARGS_OK = re.compile(r"^(?:--dias-actividades [0-9]{1,4})?(?: ?--historial-desde [0-9]{4}-[0-9]{2}-[0-9]{2})?"
-                     r"(?: ?--semanas-salud [0-9]{1,2})?$")
-VERSION_MOTOR = 2
+                     r"(?: ?--semanas-salud [0-9]{1,2})?(?: ?--actividades-hasta [0-9]{4}-[0-9]{2}-[0-9]{2})?$")
+VERSION_MOTOR = 3   # 3: entiende `actividades_hasta` (bloques del historial) y `semanas_salud` 0
 TIMEOUT_AVISO = 8
 ESPACIO_AVISOS = 2.0   # segundos mínimos entre avisos de `detalles`
 
@@ -85,8 +85,10 @@ def instrucciones(http=requests, dormir=time.sleep) -> str:
             args.append(f"--dias-actividades {int(d['dias_actividades'])}")
         if d.get("historial_desde"):
             args.append(f"--historial-desde {d['historial_desde']}")
-        if d.get("semanas_salud"):
+        if d.get("semanas_salud") is not None:
             args.append(f"--semanas-salud {int(d['semanas_salud'])}")
+        if d.get("actividades_hasta"):
+            args.append(f"--actividades-hasta {d['actividades_hasta']}")
         texto = " ".join(args)
         return texto if ARGS_OK.match(texto) else ""   # nunca se pasa al shell algo con otra forma
     except Exception as e:   # noqa: BLE001  (nunca falla el workflow)

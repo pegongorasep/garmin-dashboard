@@ -117,7 +117,8 @@ def pull_daily(c: Client, start: date, end: date) -> dict:
     return out
 
 
-def pull_activities(c: Client, since: date) -> list:
+def pull_activities(c: Client, since: date, hasta: date | None = None) -> list:
+    """Actividades de `since` a `hasta` (inclusive; sin `hasta`, hasta hoy). La lista viene de la más nueva a la más vieja."""
     activities, start, page = [], 0, 100
     while True:
         batch = c.get(
@@ -128,7 +129,8 @@ def pull_activities(c: Client, since: date) -> list:
         if len(batch) < page or batch[-1]["startTimeLocal"][:10] < since.isoformat():
             break
         start += page
-    return [a for a in activities if a["startTimeLocal"][:10] >= since.isoformat()]
+    tope = hasta.isoformat() if hasta else "9999-12-31"
+    return [a for a in activities if since.isoformat() <= a["startTimeLocal"][:10] <= tope]
 
 
 def pull_historial(c: Client, desde: str | None = None) -> list:
@@ -240,14 +242,18 @@ def main(argv=None, cliente=None, avance=None) -> None:
     ap = argparse.ArgumentParser(description="Baja los datos de Garmin a data/")
     ap.add_argument("semanas_salud", nargs="?", type=int, default=16, help="semanas de salud (por defecto 16)")
     ap.add_argument("dias_posicional", nargs="?", type=int, help="días de actividades (igual que --dias-actividades)")
-    ap.add_argument("--semanas-salud", dest="semanas_salud_opcion", type=int, choices=range(1, 53), metavar="N", help="semanas de salud (1-52)")
+    ap.add_argument("--semanas-salud", dest="semanas_salud_opcion", type=int, choices=range(0, 53), metavar="N",
+                    help="semanas de salud (0-52; 0 = no pedir salud, para los bloques viejos del historial)")
     ap.add_argument("--dias-actividades", type=int, help="días de actividades (por defecto 120)")
     ap.add_argument("--historial-desde", metavar="AAAA-MM-DD", help="solo las corridas del historial desde esta fecha")
+    ap.add_argument("--actividades-hasta", metavar="AAAA-MM-DD",
+                    help="bloque del historial: solo actividades hasta esta fecha (con --dias-actividades contados desde ella)")
     args = ap.parse_args(argv)
-    health_weeks = args.semanas_salud_opcion or args.semanas_salud
+    health_weeks = args.semanas_salud if args.semanas_salud_opcion is None else args.semanas_salud_opcion
     activity_days = args.dias_actividades or args.dias_posicional or 120
     if args.historial_desde:
         date.fromisoformat(args.historial_desde)   # falla claro si no es fecha
+    hasta = date.fromisoformat(args.actividades_hasta) if args.actividades_hasta else None
 
     today = date.today()
     aviso = avance or (lambda *a, **k: None)
@@ -255,14 +261,15 @@ def main(argv=None, cliente=None, avance=None) -> None:
     DATA_DIR.mkdir(exist_ok=True)
 
     aviso("busca")
-    activities = pull_activities(c, today - timedelta(days=activity_days))
+    activities = pull_activities(c, (hasta or today) - timedelta(days=activity_days), hasta)
     aviso("encuentra", total=len(activities))
     details = pull_activity_details(c, activities, avance)
     aviso("salud")
     historial = pull_historial(c, args.historial_desde)
     (DATA_DIR / "historial_corridas.json").write_text(json.dumps(historial, indent=1))
     datasets = {
-        "daily": pull_daily(c, today - timedelta(weeks=health_weeks), today),
+        "daily": pull_daily(c, today - timedelta(weeks=health_weeks), today) if health_weeks else
+        {"daily_summaries": [], "sleep": [], "hrv": [], "body_battery": [], "stress": []},
         "activities": activities,
         "hr_zones": c.get("/biometric-service/heartRateZones/v2"),
         "profile": c.get("/userprofile-service/userprofile/settings"),

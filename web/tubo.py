@@ -271,14 +271,14 @@ def _cerrar_sinc(db, u, request, ok, nuevas=None):
 def instrucciones(request: Request, db=Depends(get_db)):
     try:
         u = autenticar(request, db)
-        v2 = request.headers.get("x-motor-version", "").strip() == "2"
-        if not v2:
+        version = _entero(request.headers.get("x-motor-version", "").strip())
+        if version is None:
             try:
                 pedido = json.loads(cuerpo(request) or b"null")
             except ValueError:
                 pedido = None
-            v2 = isinstance(pedido, dict) and pedido.get("motor_version") == 2
-        if not v2:
+            version = _entero(pedido.get("motor_version")) if isinstance(pedido, dict) else None
+        if version is None or version < 2:
             return instrucciones_de(db, u)   # motor viejo: exactamente lo de siempre
         return instrucciones_v2(db, u, request.state.claims)
     except TuboError as e:
