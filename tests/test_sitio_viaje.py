@@ -584,7 +584,7 @@ PROPIAS = ["salida-merida", "llegada-merida", "salida-progreso", "llegada-progre
            "salida-cancun", "llegada-cancun", "salida-bacalar", "llegada-bacalar",
            "salida-la_haya", "llegada-la_haya", "salida-keukenhof", "llegada-keukenhof",
            "salida-kinderdijk", "llegada-kinderdijk", "salida-amsterdam", "llegada-amsterdam",
-           "salida-giethoorn", "llegada-giethoorn", "salida-maastricht", "llegada-maastricht"]
+           "salida-giethoorn", "llegada-giethoorn", "salida-maastricht", "llegada-maastricht", "salida-groninga", "llegada-groninga"]
 
 def _propios(js):
     fondos = "".join((SITE / n).read_text(encoding="utf-8") for n in ("escenas_yucatan.js", "escenas_holanda.js"))
@@ -605,7 +605,7 @@ const palomas = de(m, "v-esc-paloma").map((x) => /translate\\(([-\\d.]+) ([-\\d.
 const quieta = (() => { const antes = JSON.stringify(todos(c.svg).map((x) => x.attrs)); c.pinta(c.dura); return antes === JSON.stringify(todos(c.svg).map((x) => x.attrs)); })();
 console.log(JSON.stringify({ propias: ESCENAS.propias(), colores: todas.flatMap(colores), palomas, banderas: de(m, "v-esc-bandera").length,
   luces: de(c, "v-esc-luz").map((x) => Number(x.attrs.opacity)), serpiente: Number(de(c, "v-esc-serpiente")[0].attrs.opacity),
-  estrellas: de(c, "v-esc-estrella").map((x) => Number(x.attrs.cy)), quieta, generica: de(mira({ id: "salida-groninga" }), "v-esc-paloma").length }));
+  estrellas: de(c, "v-esc-estrella").map((x) => Number(x.attrs.cy)), quieta, generica: de(mira({ id: "salida-ninguno" }), "v-esc-paloma").length }));
 """)
     assert r["propias"] == PROPIAS and r["generica"] == 0 and r["quieta"]
     definidas = set(re.findall(r"--([\w-]+):", (SITE / "tokens.css").read_text(encoding="utf-8")))
@@ -649,7 +649,10 @@ console.log(JSON.stringify({ sale, fuegos: de(noche, "v-esc-fuego").map((x) => N
   barcaza: en(de(mira({ id: "salida-maastricht" }), "v-esc-barcaza")[0]), gaviotas: de(mira({ id: "salida-maastricht" }), "v-esc-gaviota").map(en),
   arcos_m: de(mira({ id: "llegada-maastricht", tipo: "llegada" }), "v-esc-arco").map((x) => Number(x.attrs.opacity)),
   faroles_m: de(mira({ id: "llegada-maastricht", tipo: "llegada" }), "v-esc-farol").map((x) => Number(x.attrs.opacity)),
-  reflejos: [900, 4800].map((ms) => { const e = ESCENAS.armar(o({ id: "llegada-maastricht", tipo: "llegada" })); e.pinta(ms); return de(e, "v-esc-reflejo").map((x) => x.attrs.transform); }) }));
+  reflejos: [900, 4800].map((ms) => { const e = ESCENAS.armar(o({ id: "llegada-maastricht", tipo: "llegada" })); e.pinta(ms); return de(e, "v-esc-reflejo").map((x) => x.attrs.transform); }),
+  pichones: de(mira({ id: "salida-groninga" }), "v-esc-pichon").map(en),
+  campanas: [900, 4800].map((ms) => { const e = ESCENAS.armar(o({ id: "llegada-groninga", tipo: "llegada" })); e.pinta(ms); return de(e, "v-esc-campana").map((x) => x.attrs.transform); }),
+  ondas: de(mira({ id: "llegada-groninga", tipo: "llegada" }), "v-esc-onda").map((x) => Number(x.attrs.opacity)) }));
 """)
     assert [x["id"] for x in r["sale"]] == PROPIAS
     for x in r["sale"]:
@@ -687,6 +690,37 @@ console.log(JSON.stringify({ sale, fuegos: de(noche, "v-esc-fuego").map((x) => N
     assert r["arcos_m"] == [0.8] * 6 and r["faroles_m"] == [1] * 7
     antes, despues = r["reflejos"]
     assert len(antes) == 49 and all(a != b for a, b in zip(antes, despues))
+    # las palomas quedan en el cielo (bajo el texto, antes del letrero); las campanas se mecen y las ondas quedan a la vista
+    assert len(r["pichones"]) == 7 and all(15 < x < 255 and 115 <= y < 185 for x, y in r["pichones"])
+    antes, despues = r["campanas"]
+    assert len(antes) == 2 and all(a != b for a, b in zip(antes, despues))
+    assert len(r["ondas"]) == 3 and min(r["ondas"]) >= 0.2
+
+
+@con_node
+def test_las_28_escenas_de_las_ciudades_tienen_fondo_propio():
+    r = _propios("console.log(JSON.stringify(ESCENAS.propias()));")
+    todas = {f"{tipo}-{c['id']}" for c in v.ciudades() for tipo in ("salida", "llegada")}
+    assert len(todas) == 28 and set(r) == todas and len(r) == 28
+
+
+@con_node
+def test_groninga_respeta_las_zonas_libres_en_todos_los_cuadros():
+    r = _propios("""
+const en = (x) => /translate\\(([-\\d.]+) ([-\\d.]+)/.exec(x.attrs.transform).slice(1).map(Number);
+const s = ESCENAS.armar(o({ id: "salida-groninga" })), l = ESCENAS.armar(o({ id: "llegada-groninga", tipo: "llegada" }));
+const pichones = [], ondas = [];
+for (let ms = 0; ms <= s.dura; ms += 50) { s.pinta(ms); pichones.push(...de(s, "v-esc-pichon").map(en)); }
+for (let ms = 0; ms <= l.dura; ms += 50) { l.pinta(ms); de(l, "v-esc-onda").forEach((x) => { if (x.attrs.d) ondas.push(x.attrs.d); }); }
+console.log(JSON.stringify({ pichones, ondas }));
+""")
+    # pichones (±16 de ancho, 17 de alto): bajo el texto, antes del letrero y, mientras picotean, arriba de las cabezas (y = 265)
+    assert all(0 < x - 16 and x + 16 < 270 and 100 <= y - 17 and y <= 264 for x, y in r["pichones"])
+    # ondas: de cada arco, sus puntas y su punto más lejano; nada sobre el texto ni sobre el sello de arriba (x = 256)
+    assert r["ondas"]
+    for d in r["ondas"]:
+        x0, y0, radio, y1 = (float(n) for n in re.match(r"M([\d.]+) ([\d.]+)A([\d.]+) .*? 0 0 0 [\d.]+ ([\d.]+)M", d).groups())
+        assert 150 - radio >= 48 and 150 + radio <= 252 and 101.5 <= y0 < y1 <= 226 and x0 < 150
 
 
 @con_node
@@ -697,7 +731,7 @@ const ve = (id, n, resto) => { const e = mira({ tipo: "llegada", id, corredores:
   const k = Number(/scale\\(([-\\d.]+)/.exec(de(e, "v-corredor")[0].attrs.transform)[1]), c = CORREDOR.caja(n, resto, k), x = equis(e), medio = (x[0] + x.at(-1)) / 2;
   return { de: medio + c.x0, a: medio + c.x1, k, sello: sello(e) }; };
 const casos = [[1, 0], [2, 0], [3, 0], [5, 0], [5, 3]];
-console.log(JSON.stringify({ chichen: casos.map(([n, r]) => ve("llegada-chichen_itza", n, r)), generica: casos.map(([n, r]) => ve("llegada-groninga", n, r)) }));
+console.log(JSON.stringify({ chichen: casos.map(([n, r]) => ve("llegada-chichen_itza", n, r)), generica: casos.map(([n, r]) => ve("llegada-ninguno", n, r)) }));
 """)
     solo, *grupos = r["chichen"]
     assert solo["a"] < 98 and solo["de"] >= 6 and solo["k"] == 1.5 and solo["sello"] == [318, 300]   # antes de la lengua de la serpiente
