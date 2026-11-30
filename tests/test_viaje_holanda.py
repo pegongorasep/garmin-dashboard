@@ -6,11 +6,13 @@ import pytest
 
 import viaje
 
-JS = (Path(__file__).resolve().parent.parent / "site" / "viaje.js").read_text(encoding="utf-8")
+SITE = Path(__file__).resolve().parent.parent / "site"
+# los dibujos de los lugares (DIB) y los adornos del mapa (DECO)
+JS = (SITE / "viaje_dibujos.js").read_text(encoding="utf-8") + (SITE / "viaje.js").read_text(encoding="utf-8")
 
 
 def _llaves(nombre: str) -> set:
-    """Las claves del objeto `const <nombre> = { ... };` de viaje.js (cada una a 4 espacios, `clave:`)."""
+    """Las claves del objeto `const <nombre> = { ... };` de viaje_dibujos.js o viaje.js (cada una a 4 espacios, `clave:`)."""
     cuerpo = JS.split(f"const {nombre} = {{", 1)[1].split("\n  };", 1)[0]
     return set(re.findall(r"^    (\w+): ", cuerpo, re.M))
 

@@ -207,9 +207,26 @@ body > .pie { margin-top: auto; padding-inline: 0; }   /* pie al fondo si el con
 .viaje-hoy { color: inherit; text-decoration: none; min-width: 0; position: relative; overflow: hidden; grid-auto-flow: column; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--space-8); min-height: 44px; padding-block: var(--space-6); }
 .viaje-hoy .vh-n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 14px/20px var(--font-sans); }
 .viaje-hoy .vh-llego { grid-column: span 2; }
-.viaje-hoy .vh-k { font: 400 12px/16px var(--font-sans); color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
-.viaje-hoy .vh-barra { position: absolute; inset: auto 0 0 0; height: var(--space-4); background: var(--grid); }
-.viaje-hoy .vh-barra > span { display: block; height: 100%; background: var(--viaje-mata2); }
+/* Tu viaje en Hoy: título, el camino con sus ciudades (viaje_hoy.js) y el pie, todo de altura fija */
+.viaje-ruta { color: inherit; text-decoration: none; min-width: 0; overflow: hidden; gap: var(--space-6); }
+.vr-cab, .vr-pie { display: flex; justify-content: space-between; align-items: center; gap: var(--space-8); }
+.vr-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 14px/18px var(--font-sans); }
+.vr-ver { white-space: nowrap; font: 600 12.5px/18px var(--font-sans); color: var(--accent); }
+.vr-dib { display: block; height: 82px; }
+.vr-dib > svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.vr-nom { font: 400 11px var(--font-sans); fill: var(--muted); }
+.vr-nom.si { fill: var(--ink); }
+.vr-lugar { opacity: 0.5; transition: opacity 0.2s; }
+.vr-lugar.si { opacity: 1; }
+.vr-lugar.tapado { opacity: 0.15; }
+.vr-brinca { animation: vr-brinca 0.6s ease-out; }
+.vr-late { animation: vr-late 0.7s ease-in-out 4; }
+@keyframes vr-brinca { 35% { transform: translateY(-7px); } 65% { transform: translateY(0); } 80% { transform: translateY(-3px); } }
+@keyframes vr-late { 50% { transform: scale(1.4); } }
+.vr-pie { font: 400 12px/17px var(--font-sans); font-variant-numeric: tabular-nums; min-height: 17px; }
+.vr-falta { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vr-km { white-space: nowrap; color: var(--muted); }
+@media (prefers-reduced-motion: reduce) { .vr-brinca, .vr-late { animation: none; } .vr-lugar { transition: none; } }
 
 /* «¿Por qué?»: liga de texto a Aprende dentro de una parte ya abierta */
 .porque { margin: 0; }

@@ -835,17 +835,23 @@ function tarjetaViajeInvita() {
   return el;
 }
 
-/** La línea delgada de Tu viaje (en camino o llegaste): un renglón de altura fija que abre el segmento. */
-function lineaViaje() {
+/** La tarjeta de Tu viaje (en camino o llegaste), que abre el segmento. Aquí va el título y los textos, con su altura completa desde el
+ *  principio; el camino, las ciudades y el corredor los pone viaje_hoy.js, que se pide solo si hay viaje en curso. Sin `lugares` (datos de
+ *  antes) queda con los textos. */
+function tarjetaViajeHoy() {
   const v = ui().viaje;
   if (!v || deCoach() || (v.estado !== "en_camino" && v.estado !== "llego")) return null;
-  const en = v.estado === "en_camino";
-  const texto = en ? T("sitio.viaje.hoy_km", { km: fmt(v.km, v.km % 1 ? 1 : 0), total: fmt(v.total, 0) }) : "";
-  return h("a", { class: "card viaje-hoy ancha", href: "#progreso/viaje", "aria-label": `${T("sitio.viaje.hoy_abrir")}: ${v.ruta}${texto ? `, ${texto}` : ""}` },
-    DS.ico("globo"),
-    en ? h("span", { class: "vh-n" }, v.ruta) : h("span", { class: "vh-n vh-llego" }, T("sitio.viaje.hoy_llego", { ruta: v.ruta })),
-    en ? h("span", { class: "vh-k" }, texto) : null,
-    en ? h("span", { class: "vh-barra", "aria-hidden": "true" }, h("span", { style: `width:${Math.max(0, Math.min(100, v.pct))}%` })) : null);
+  const llego = v.estado === "llego", num = (n) => fmt(n, n % 1 ? 1 : 0);
+  const titulo = T(llego ? "sitio.viaje.hoy_llego_t" : "sitio.viaje.hoy_t", { ruta: v.ruta });
+  const falta = llego ? T("sitio.viaje.hoy_sigue") : v.falta ? T("sitio.viaje.hoy_falta", { n: num(v.falta.km), lugar: v.falta.lugar }) : "";
+  const km = typeof v.km === "number" ? T("sitio.viaje.hoy_km", { km: num(v.km), total: fmt(v.total, 0) }) : "";
+  const el = h("a", { class: "card viaje-ruta ancha", href: "#progreso/viaje", "aria-label": [titulo, falta, km, T("sitio.viaje.hoy_abrir")].filter(Boolean).join(". ") },
+    h("span", { class: "vr-cab" }, h("span", { class: "vr-t" }, titulo), h("span", { class: "vr-ver" }, T("sitio.viaje.hoy_ver"))),
+    v.lugares ? h("span", { class: "vr-dib", "aria-hidden": "true" }) : null,
+    h("span", { class: "vr-pie" }, h("span", { class: "vr-falta" }, falta), h("span", { class: "vr-km" }, km)));
+  // sin el código (sin red) la tarjeta se queda con sus textos
+  if (v.lugares) cargarViajeHoy().then(() => VIAJE_HOY.pintar(el, v, (((ui().primer_inicio || {}).barras) || {}).llave)).catch(() => {});
+  return el;
 }
 
 /** La cuenta para `NOTIF`: la web la pone en <main> solo en tu propia página; el coach viendo a su atleta nunca suscribe ni invita. */
@@ -947,7 +953,7 @@ function renderHoySinPlan(d) {
       rec["sueño_7d"] != null ? h("div", { class: "kv" }, h("span", {}, T("sitio.sl.sueno")), h("span", {}, T("sitio.sl.horas", { n: fmt(rec["sueño_7d"], 1) }))) : null)
       : nada ? null : DS.tarjeta({ titulo: T("sitio.sl.recup") }, DS.estadoVacio({ icono: null, titulo: T("sitio.sl.recup_vacia"), texto: T("sitio.sl.recup_vacia_x") })),
     cuentaRegresiva(d),
-    lineaViaje(),
+    tarjetaViajeHoy(),
     d.aviso_zonas ? avisoCerrable("zonas", { clase: "warn", simbolo: "!", extra: "ancha", texto: d.aviso_zonas }) : null,
     invita.abajo].filter(Boolean));
 }
@@ -973,7 +979,7 @@ function renderHoy(d) {
     recordatorioCorrida(),
     h("div", { id: "hoy-semana" }),
     cuentaRegresiva(d),
-    lineaViaje(),
+    tarjetaViajeHoy(),
     reciente ? tarjetaCarreraHoy(reciente) : null,
     resumenSemanaPasada(d),
     d.aviso_zonas ? avisoCerrable("zonas", { clase: "warn", simbolo: "!", extra: "ancha", texto: d.aviso_zonas }) : null,

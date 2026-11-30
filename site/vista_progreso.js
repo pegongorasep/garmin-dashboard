@@ -52,27 +52,43 @@ function selectorProgreso() {
 
 /** Pide el script y los estilos de Tu viaje (solo al abrir el segmento). Las ligas `<link rel="x-diferido">` de index.html traen la versión. */
 const diferidos = {};
+/** Pide un script de su `<link rel="x-diferido">`. Mientras va en camino se comparte: la tarjeta de Hoy y el segmento pueden pedirlo a la
+ *  vez y su `const` no se puede declarar dos veces. Si falla, el siguiente intento lo vuelve a pedir. */
+function pedirGuion(liga) {
+  return diferidos[liga.id] || (diferidos[liga.id] = new Promise((ok, mal) => {
+    const sc = h("script", { src: liga.getAttribute("href"), onload: () => { delete diferidos[liga.id]; ok(); },
+      onerror: () => { sc.remove(); delete diferidos[liga.id]; mal(new Error(liga.id)); } });
+    document.head.append(sc);
+  }));
+}
+
+/** Lo que necesita la tarjeta de Tu viaje en Hoy: el corredor, los dibujos y la tarjeta (sin el mapa ni sus estilos). */
+function cargarViajeHoy() {
+  const si = (id, falta) => (falta() ? pedirGuion(document.getElementById(id)) : null);
+  return Promise.resolve(si("dif-corredor-js", () => typeof CORREDOR === "undefined"))
+    .then(() => si("dif-viaje-dibujos-js", () => typeof DIBUJOS === "undefined"))
+    .then(() => si("dif-viaje-hoy-js", () => typeof VIAJE_HOY === "undefined"));
+}
+
 function cargarViaje() {
   if (typeof VIAJE !== "undefined") return Promise.resolve();
   if (diferidos.viaje) return diferidos.viaje;
   const js = document.getElementById("dif-viaje-js"), css = document.getElementById("dif-viaje-css"), mono = document.getElementById("dif-corredor-js");
-  const escenas = document.getElementById("dif-escenas-js");
+  const escenas = document.getElementById("dif-escenas-js"), dibujos = document.getElementById("dif-viaje-dibujos-js");
   const lugares = ["dif-escenas-yucatan-js"].map((id) => document.getElementById(id));   // los fondos propios de cada país
   if (!js) return Promise.reject(new Error("sin viaje.js"));
   const hoja = css && !document.getElementById("viaje-css")
     ? new Promise((ok) => document.head.append(h("link", { rel: "stylesheet", href: css.getAttribute("href"), id: "viaje-css", onload: ok, onerror: ok })))
     : Promise.resolve();
-  const guion = (liga) => new Promise((ok, mal) => {
-    const sc = h("script", { src: liga.getAttribute("href"), onload: ok, onerror: () => { sc.remove(); diferidos.viaje = null; mal(new Error(liga.id)); } });
-    document.head.append(sc);
-  });
+  const guion = (liga) => pedirGuion(liga).catch((e) => { diferidos.viaje = null; throw e; });
   // un fondo propio es un adorno: si no llega, Tu viaje abre igual y sale la escena genérica
   const fondo = (liga) => new Promise((ok) => {
     const sc = h("script", { src: liga.getAttribute("href"), onload: ok, onerror: () => { sc.remove(); ok(); } });
     document.head.append(sc);
   });
-  // el corredor y las escenas primero (viaje.js los usa); al reintentar no se piden dos veces: su `const` no se puede declarar de nuevo
+  // el corredor, los dibujos y las escenas primero (viaje.js los usa); al reintentar no se piden dos veces: su `const` no se declara de nuevo
   diferidos.viaje = hoja.then(() => (mono && typeof CORREDOR === "undefined" ? guion(mono) : null))
+    .then(() => (dibujos && typeof DIBUJOS === "undefined" ? guion(dibujos) : null))
     .then(() => (escenas && typeof ESCENAS === "undefined" ? guion(escenas) : null))
     .then(() => (typeof ESCENAS === "undefined" ? null : Promise.all(lugares.filter(Boolean).map(fondo)))).then(() => guion(js));
   return diferidos.viaje;

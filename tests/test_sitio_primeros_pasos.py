@@ -136,7 +136,7 @@ def test_hoy_sin_plan_esconde_las_tarjetas_vacias(sin_actividad, rec, esperado):
     r = _node("""
 const raiz = new Nodo("section"); raiz.replaceChildren = (...x) => { raiz.hijos = x; };
 const $ = () => raiz; const ui = () => ({ primer_inicio: { sin_actividad: %s } });
-const nada = () => null; const accionRegistrar = () => null; const saludoHoy = nada, lineaViaje = nada, recordatorioCorrida = nada, avisoKeyRechazada = nada, cuentaRegresiva = nada, botonRegistrar = nada, calendarioTocable = () => [], invitaciones = () => ({ arriba: null, abajo: null }), zonaBar = nada;
+const nada = () => null; const accionRegistrar = () => null; const saludoHoy = nada, tarjetaViajeHoy = nada, recordatorioCorrida = nada, avisoKeyRechazada = nada, cuentaRegresiva = nada, botonRegistrar = nada, calendarioTocable = () => [], invitaciones = () => ({ arriba: null, abajo: null }), zonaBar = nada;
 DS.tarjeta = (o) => o.titulo + (o.accion ? "+" : ""); DS.tiles = nada; DS.estadoVacio = nada;
 %s
 renderHoySinPlan({ semana_libre: { actividades: 0, recuperacion: %s } });
@@ -223,7 +223,7 @@ def _hoy(js, *, tarjeta=None, estado="actual", sesiones=None, extras=()):
 const raiz = new Nodo("section"); raiz.replaceChildren = (...x) => { raiz.hijos = x; };
 const $ = () => raiz; const ui = () => ({}); const semanasHoy = (d) => d.semanas_hoy; const PINTAR = {}; let semIdx = null; const semInicial = 0;
 const pieza = (n) => () => n;
-const saludoHoy = pieza("saludo"), avisoKeyRechazada = pieza("key"), avisoRetomar = pieza("retomar"), botonRegistrar = pieza("registrar"), recordatorioCorrida = pieza(null), lineaViaje = pieza(null),
+const saludoHoy = pieza("saludo"), avisoKeyRechazada = pieza("key"), avisoRetomar = pieza("retomar"), botonRegistrar = pieza("registrar"), recordatorioCorrida = pieza(null), tarjetaViajeHoy = pieza(null),
   cuentaRegresiva = pieza("cuenta"), resumenSemanaPasada = pieza("pasada"), carreraReciente = pieza(1), tarjetaCarreraHoy = pieza("carrera"), pintarSemana = pieza(null),
   invitaciones = () => ({ arriba: null, abajo: "invita" }), CELEBRA_HOY = { pintar: pieza(null) };
 const tarjetaPlanTerminado = (d) => (d.hoy.tarjeta.tipo === "plan_terminado" ? "terminado" : null);

@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 import viaje as datos_viaje
 from dashboard import viaje as v
 
-from . import viaje_km, viaje_lugares
+from . import perfil, viaje_km, viaje_lugares
 from .modelos import PasoLugar, Sello, Viaje, ViajeTramo, Usuario
 
 log = logging.getLogger(__name__)
@@ -236,10 +236,20 @@ def borrar_viaje(db: Session, uid: int) -> None:
     db.execute(sa.delete(PasoLugar).where(PasoLugar.usuario_id == uid))
 
 
+def _tarjeta(db: Session, usuario: Usuario, pais: str, ruta: dict, km: float, idioma: str) -> dict:
+    """Lo que pinta la tarjeta de Hoy de una ruta: su id, km, total, los lugares en orden (la salida en el km 0) y la foto propia
+    (la cara del corredor; None sin foto)."""
+    inicio = datos_viaje.cargar(pais, idioma)["inicio"]
+    lugares = [{"nombre": x["nombre"], "km": x["km"], "dibujo": x["dibujo"]} for x in ({**inicio, "km": 0}, *ruta["paradas"])]
+    return {"ruta_id": ruta["id"], "ruta": ruta["nombre"], "km": km, "total": ruta["km"], "lugares": lugares,
+            "foto": perfil.urls_foto(db, [usuario.id]).get(usuario.id)}
+
+
 def para_hoy(db: Session, usuario: Usuario, hoy: date, saltados: set, con_actividad: bool, idioma: str = "es") -> dict | None:
-    """Lo que Hoy sabe de Tu viaje (`ui.viaje`), barato: 1 consulta sin viaje; con viaje, 4 (viaje, tramos y los km de Garmin y a mano)
-    mientras no haya un lugar nuevo que anotar.
-    Lista blanca exacta y sin fechas: invitar {estado, ocultar} | en_camino {estado, ruta, km, total, pct} | llego {estado, ruta}.
+    """Lo que Hoy sabe de Tu viaje (`ui.viaje`), barato: 1 consulta sin viaje; con viaje en camino, 5 (viaje, tramos, los km de Garmin y
+    a mano y la foto; ya terminado, 3) mientras no haya un lugar nuevo que anotar.
+    Lista blanca exacta y sin fechas: invitar {estado, ocultar} | en_camino {estado, pct, falta: {lugar, km}, y lo de `_tarjeta`} |
+    llego {estado, y lo de `_tarjeta` con km = total}.
     Tras abandonar la ruta (viaje sin ruta) no hay nada que mostrar: None.
     `invitar` solo con actividades y si no dijo «Ahora no» (`saltados` = sus `avisos_ocultos` ya leídos). Si algo truena, None y se
     registra: Hoy nunca se cae por el viaje. Solo llega a la llegada con `revisar` (idempotente)."""
@@ -259,15 +269,18 @@ def para_hoy(db: Session, usuario: Usuario, hoy: date, saltados: set, con_activi
             return None
         if ult.cerrado:
             viaje_lugares.revisar(db, tramos, "p", None, 0.0, commit=True)   # un viaje ya terminado: se anota una vez
-            return {"estado": "llego", "ruta": ruta["nombre"]}
+            return {"estado": "llego", **_tarjeta(db, usuario, viaje.pais, ruta, ruta["km"], idioma)}
         previos = v.previos([t.km_fijo for t in tramos if t.cerrado and t.ruta == ruta["id"]], ruta["km"])
         km = previos + _km_del_tramo(db, usuario, ult)
         if km >= ruta["km"] - 0.01 and revisar(db, usuario, hoy) is not None:
-            return {"estado": "llego", "ruta": ruta["nombre"]}
+            return {"estado": "llego", **_tarjeta(db, usuario, viaje.pais, ruta, ruta["km"], idioma)}
         viaje_lugares.revisar(db, tramos, "p", ruta, km, commit=True)
-        km = min(km, ruta["km"])
-        return {"estado": "en_camino", "ruta": ruta["nombre"], "km": round(km, 1), "total": ruta["km"],
-                "pct": round(km / ruta["km"] * 100, 1)}
+        # en camino nunca se redondea hasta la meta (35 de 35 sin haber llegado)
+        visto = min(round(km, 1), round(ruta["km"] - 0.1, 1))
+        sigue = next(x for x in ruta["paradas"] if x["km"] > visto)
+        return {"estado": "en_camino", "pct": round(min(km, ruta["km"]) / ruta["km"] * 100, 1),
+                "falta": {"lugar": sigue["nombre"], "km": round(sigue["km"] - visto, 1)},
+                **_tarjeta(db, usuario, viaje.pais, ruta, visto, idioma)}
     except Exception:   # noqa: BLE001 - Hoy no depende del viaje
         log.exception("ui.viaje de usuario %s", usuario.id)
         db.rollback()

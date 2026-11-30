@@ -102,7 +102,7 @@ def test_catalogo_solo_carga_tokens_y_componentes():
     assert 'href="tokens.css"' in CATALOGO and 'href="componentes.css"' in CATALOGO and "styles.css" not in CATALOGO
     scripts = re.findall(r'<script src="([^"]+)"', CATALOGO)
     assert scripts == ["tema.js", "base.js", "iconos.js", "charts.js", "componentes.js", "arte.js", "celebraciones.js",
-                       "corredor.js", "escenas.js", "escenas_yucatan.js", "viaje.js"]   # los cuatro últimos: las escenas de Tu viaje
+                       "corredor.js", "viaje_dibujos.js", "escenas.js", "escenas_yucatan.js", "viaje.js"]   # los cinco últimos: las escenas de Tu viaje
     assert "Sistema de diseño" in CATALOGO and "data-theme" in CATALOGO
 
 
@@ -160,7 +160,7 @@ def test_toda_clase_usada_por_el_sitio_tiene_regla():
 
 
 def test_styles_css_no_tiene_reglas_muertas():
-    codigo = "".join((ROOT / "site" / n).read_text() for n in ("app.js", "vista_comun.js", "vista_plan.js", "vista_progreso.js", "vista_grupo.js", "vistas.js", "componentes.js", "arte.js", "celebraciones.js", "celebra_hoy.js", "charts.js", "iconos.js", "index.html"))
+    codigo = "".join((ROOT / "site" / n).read_text() for n in ("app.js", "vista_comun.js", "vista_plan.js", "vista_progreso.js", "vista_grupo.js", "vistas.js", "componentes.js", "arte.js", "celebraciones.js", "celebra_hoy.js", "viaje_hoy.js", "charts.js", "iconos.js", "index.html"))
     dinamicas = {"g0", "g1", "g2", "g3", "g4", "g5", "z1", "z2", "z3", "z4", "z5", "s1", "s2", "walk", "azul", "aqua", "violeta", "amarillo"}   # se arman con ${…}
     propias = _clases_de((ROOT / "site" / "styles.css").read_text())
     muertas = {c for c in propias if c not in dinamicas and not re.search(rf"(?<![\w-]){re.escape(c)}(?![\w-])", codigo)}

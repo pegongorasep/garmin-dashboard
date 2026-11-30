@@ -5,7 +5,7 @@ import sqlalchemy as sa
 
 from dashboard import validar
 from web import calculo, viaje_estado
-from web.modelos import AvisoOculto, DatoGarmin, Sello
+from web.modelos import AvisoOculto, DatoGarmin, FotoPerfil, Sello
 from ayudas import dar, listo
 
 
@@ -59,17 +59,34 @@ def test_empezar_quita_la_invitacion_y_en_camino_y_llegaste(web_ctx):
     garmin(web_ctx, uid, "a", "2026-11-20", 5)
     assert viaje(cl)["estado"] == "invitar"
     empezar(cl)   # Progreso, 35 km, desde hoy (25 nov)
-    assert viaje(cl) == {"estado": "en_camino", "ruta": "Progreso", "km": 0.0, "total": 35, "pct": 0.0}
+    lugares = [{"nombre": "Mérida", "km": 0, "dibujo": "merida"}, {"nombre": "Dzibilchaltún", "km": 17, "dibujo": "templo"},
+               {"nombre": "Progreso", "km": 35, "dibujo": "faro"}]
+    fija = {"ruta_id": "progreso", "ruta": "Progreso", "total": 35, "lugares": lugares, "foto": None}
+    assert viaje(cl) == {"estado": "en_camino", **fija, "km": 0.0, "pct": 0.0, "falta": {"lugar": "Dzibilchaltún", "km": 17.0}}
     garmin(web_ctx, uid, "b", "2026-11-26", 10)
     v = viaje(cl)
     assert v["estado"] == "en_camino" and v["km"] == 10.0 and v["pct"] == 28.6 and not re.search(r"\d{4}-\d{2}", str(v))
+    assert v["falta"] == {"lugar": "Dzibilchaltún", "km": 7.0}
     garmin(web_ctx, uid, "c", "2026-11-27", 30)
-    assert viaje(cl) == {"estado": "llego", "ruta": "Progreso"}
+    llego = {"estado": "llego", **fija, "km": 35}
+    assert viaje(cl) == llego
     with web_ctx.sesiones() as db:
         assert db.scalar(sa.select(sa.func.count()).select_from(Sello)) == 1
-    assert viaje(cl) == {"estado": "llego", "ruta": "Progreso"}   # idempotente
+    assert viaje(cl) == llego   # idempotente
     empezar(cl, "izamal")
     assert viaje(cl)["estado"] == "en_camino"
+
+
+def test_casi_en_la_meta_no_se_redondea_a_llegado_y_la_foto_es_la_propia(web_ctx):
+    uid, cl = listo(web_ctx)
+    empezar(cl)
+    with web_ctx.sesiones() as db:
+        db.add(FotoPerfil(usuario_id=uid, contenido=b"x"))
+        db.commit()
+    garmin(web_ctx, uid, "b", "2026-11-26", 34.97)
+    v = viaje(cl)
+    assert (v["estado"], v["km"], v["falta"]) == ("en_camino", 34.9, {"lugar": "Progreso", "km": 0.1})
+    assert v["foto"] == f"/perfil/foto/{uid}"
 
 
 def test_costo_en_consultas(web_ctx):
@@ -88,7 +105,7 @@ def test_costo_en_consultas(web_ctx):
             assert viaje_estado.para_hoy(db, usuario, date(2026, 11, 25), set(), True)["estado"] == "en_camino"
         finally:
             sa.event.remove(db.get_bind(), "before_cursor_execute", contar)
-    assert len(cuenta) <= 4, cuenta
+    assert len(cuenta) <= 5, cuenta
 
 
 def test_privacidad_coach_y_grupo_no_lo_ven(web_ctx):
@@ -130,7 +147,9 @@ def test_la_cache_no_mezcla_personas(web_ctx):
 
 
 def test_validar_exige_la_forma_exacta():
-    base = {"ui": {"viaje": {"estado": "llego", "ruta": "X"}}}
-    assert not any("viaje" in p for p in validar.problemas({"ui": {"viaje": {"estado": "llego", "ruta": "X"}}}))
-    mal = validar.problemas({**base, "ui": {"viaje": {"estado": "llego", "ruta": "X", "desde": "2026-11-25"}}})
-    assert any("ui.viaje" in p for p in mal)
+    bien = {"estado": "llego", "ruta_id": "x", "ruta": "X", "km": 1, "total": 1, "foto": None,
+            "lugares": [{"nombre": "A", "km": 0, "dibujo": "faro"}]}
+    revisa = lambda v: any("ui.viaje" in p for p in validar.problemas({"ui": {"viaje": v}}))   # noqa: E731
+    assert not revisa(bien) and not revisa({**bien, "foto": "/perfil/foto/3"})
+    assert revisa({**bien, "desde": "2026-11-25"}) and revisa({**bien, "foto": "/otra/3"})
+    assert revisa({**bien, "lugares": [{"nombre": "A", "km": 0, "dibujo": "faro", "lat": 1}]})

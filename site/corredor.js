@@ -3,7 +3,7 @@
 // muestra aprobada (docs/muestras/viaje2_pagina.html, opción «cabezon»).
 const CORREDOR = (() => {
   const HALO = "var(--viaje-mono-halo)", ROPA = "var(--viaje-mono-ropa)", ATRAS = "var(--viaje-mono-ropa2)", TENIS = "var(--viaje-mono-tenis)";
-  const M = { cadera: -18, hombro: -29, inclina: 3, muslo: 9, brazo: 8, r: 15, cy: -47, cuello: 1.5, g: { torso: 12, muslo: 7, pierna: 5.5, tenis: 6.5, brazo: 5 } };
+  const M = { cadera: -18, hombro: -29, inclina: 3, muslo: 9, brazo: 8, gana: 11, r: 15, cy: -47, cuello: 1.5, g: { torso: 12, muslo: 7, pierna: 5.5, tenis: 6.5, brazo: 5 } };
   // Lo que ocupa uno (con escala 1): a cada lado de los pies, hacia arriba y hacia abajo. En pelotón: entre uno y otro, y la insignia «+N».
   const MEDIO = 22, ALTO = 64.4, BAJO = 4, SEP = 33, MAS = 32;
   const el = (tag, at = {}, padre) => {
@@ -41,12 +41,16 @@ const CORREDOR = (() => {
       const rodilla = mas(cadera, pierna, M.muslo), pie = mas(rodilla, pierna - dobla, M.muslo);
       const brazo = corre ? -Math.sin(fase + o) * 0.85 : modo === "festeja" ? (i ? -1 : 1) * 2.35 : (i ? -0.45 : 0.45);
       const codo = mas(hombro, brazo, M.brazo), mano = mas(codo, corre ? brazo + 1.45 : modo === "festeja" ? brazo + (i ? -0.35 : 0.35) : brazo, M.brazo);
+      if (modo === "gana") {   // brazos largos y abiertos, por fuera de la cabeza (en «festeja» quedan detrás de ella)
+        const s = i ? -1 : 1, alza = mas(hombro, s * (1.65 + 0.2 * Math.sin(fase)), M.gana);
+        return { rodilla, pie, codo: alza, mano: mas(alza, s * (2.5 + 0.35 * Math.sin(fase)), M.gana) };
+      }
       return { rodilla, pie, codo, mano };
     }) };
   }
   const trazo = (padre, color, ancho) => el("path", { fill: "none", stroke: color, "stroke-width": ancho, "stroke-linecap": "round", "stroke-linejoin": "round" }, padre);
 
-  /** Un corredor dentro de `padre`. `quien`: {foto, color}. `pose("quieto" | "corre" | "festeja", fase)` y `coloca(x, y, escala, lado)`. */
+  /** Un corredor dentro de `padre`. `quien`: {foto, color}. `pose("quieto" | "corre" | "festeja" | "gana", fase)` y `coloca(x, y, escala, lado)`. */
   function monito(padre, quien = {}) {
     const g = el("g", { class: "v-corredor" }, padre);
     const halo = trazo(g, HALO, M.g.torso * 0.55 + 6), haloT = trazo(g, HALO, M.g.torso + 5);
