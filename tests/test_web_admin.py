@@ -89,3 +89,16 @@ def test_el_permiso_solo_lo_da_el_admin_y_a_cuentas_que_existen(web_ctx):
         assert cl.post("/admin/diseno", data={"csrf": csrf, **datos}).status_code == 404
     with web_ctx.sesiones() as db:
         assert db.get(Usuario, b).ve_diseno is None
+
+
+def test_la_invitacion_usada_pasa_a_ya_usadas_con_su_correo(web_ctx):
+    _, cl = admin_listo(web_ctx)
+    r = cl.post("/admin/invitar", data={"csrf": csrf_de(cl.get("/admin").text), "nota": "para Luis"})
+    assert "data-liga" in r.text and "data-copiar" in r.text and 'data-copiar-liga="invita-caja"' in r.text
+    token = r.text.split("/invitacion/")[1].split("<")[0]
+    nuevo = web_ctx.cliente()
+    assert nuevo.post(f"/invitacion/{token}", data={"csrf": csrf_de(nuevo.get(f"/invitacion/{token}").text),
+                                                     "correo": "luis@x.com"}).status_code == 200
+    t = cl.get("/admin").text
+    assert "Revocar" not in t and "No hay invitaciones pendientes." in t
+    assert "Ya usadas" in t and "para Luis · luis@x.com · entró el" in t

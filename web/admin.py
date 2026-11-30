@@ -57,12 +57,23 @@ def usuarios_de(db: Session, admin: Usuario) -> list[dict]:
     return filas
 
 
+USADAS_A_LA_VISTA = 10
+
+
 def invitaciones_de(db: Session) -> list[dict]:
-    """Pendientes (sin usar y vigentes) y el total de usadas; el token en claro no se guarda, solo se ve al crearla."""
+    """Pendientes (sin usar y vigentes); el token en claro no se guarda, solo se ve al crearla."""
     pend = db.scalars(select(Invitacion).where(Invitacion.usada_en.is_(None), Invitacion.expira > ahora())
                       .order_by(Invitacion.creada.desc())).all()
     return [{"id": i.token_hash, "nota": i.nota, "creada": i.creada.strftime("%Y-%m-%d"),
              "expira": i.expira.strftime("%Y-%m-%d")} for i in pend]
+
+
+def usadas_de(db: Session) -> list[dict]:
+    """Las últimas invitaciones ya usadas y con qué cuenta (correo y Google entran por la misma invitación)."""
+    filas = db.execute(select(Invitacion, Usuario.correo).outerjoin(Usuario, Usuario.id == Invitacion.usada_por)
+                       .where(Invitacion.usada_en.is_not(None))
+                       .order_by(Invitacion.usada_en.desc()).limit(USADAS_A_LA_VISTA)).all()
+    return [{"nota": i.nota, "correo": correo or "—", "fecha": i.usada_en.strftime("%Y-%m-%d")} for i, correo in filas]
 
 
 def revocar_invitacion(db: Session, token_hash: str) -> bool:
@@ -93,7 +104,7 @@ def admin_de(usuario, settings) -> Usuario:
     return usuario
 
 def pagina(request, db, admin, **extra):
-    return render(request, "admin.html", atleta=admin, pref="", invitaciones=invitaciones_de(db),
+    return render(request, "admin.html", atleta=admin, pref="", invitaciones=invitaciones_de(db), usadas=usadas_de(db),
                   usuarios=usuarios_de(db, admin), diseno=diseno_de(db, request.app.state.settings),
                   dias=DIAS_ATRASADO, **extra)
 

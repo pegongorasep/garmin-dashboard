@@ -8,14 +8,17 @@
 {% if mensaje %}{% call aviso("ok") %}{{ mensaje }}{% endcall %}{% endif %}
 
 {% call tarjeta(t("admin.invitaciones")) %}
-{% if liga_nueva %}{% call aviso("ok") %}{{ t("admin.liga_nueva") }}<br><code>{{ liga_nueva }}</code>{% endcall %}{% endif %}
-<form class="pila" method="post" action="/admin/invitar">
+<div id="invita-caja" class="pila" data-caja>
+{%- if liga_nueva %}{% call aviso("ok") %}{{ t("admin.liga_nueva") }}<br><code data-liga>{{ liga_nueva }}</code>
+  <div class="acciones"><button type="button" class="boton sec chico" data-copiar data-copiada="{{ t('admin.prueba_copiada') }}" hidden>{{ t("admin.prueba_copiar") }}</button></div>{% endcall %}{% endif %}
+<form class="pila" method="post" action="/admin/invitar" data-copiar-liga="invita-caja">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   {{ campo(t("admin.nota"), "nota", extra={"maxlength": "200", "autocomplete": "off"}) }}
   <div class="acciones">{{ boton(t("admin.crear"), tipo="submit") }}</div>
 </form>
 {% if invitaciones %}
 <h2>{{ t("admin.pendientes") }}</h2>
+<p>{{ t("admin.pendientes_nota") }}</p>
 {% for i in invitaciones %}
 <form class="acciones" method="post" action="/admin/revocar">
   <input type="hidden" name="csrf" value="{{ csrf }}">
@@ -25,11 +28,16 @@
 </form>
 {% endfor %}
 {% else %}<p>{{ t("admin.no_pend") }}</p>{% endif %}
+{% if usadas %}
+<h2>{{ t("admin.usadas") }}</h2>
+{% for u in usadas %}<p>{{ t("admin.fila_usada", nota=(u.nota or t("admin.sin_nota")), correo=u.correo, fecha=u.fecha) }}</p>{% endfor %}
+{% endif %}
+</div>
 {% endcall %}
 
 {% call tarjeta(t("admin.prueba_titulo"), id="prueba") %}
 <p>{{ t("admin.prueba_nota") }}</p>
-<div id="prueba-liga" class="pila">
+<div id="prueba-liga" class="pila" data-caja>
 {%- if prueba_liga %}{% call aviso("ok") %}{{ t("admin.prueba_liga_nueva", correo=prueba_para) }}<br><code data-liga>{{ prueba_liga }}</code>
   <div class="acciones"><button type="button" class="boton sec chico" data-copiar data-copiada="{{ t('admin.prueba_copiada') }}" hidden>{{ t("admin.prueba_copiar") }}</button></div>{% endcall %}{% endif %}
 </div>
