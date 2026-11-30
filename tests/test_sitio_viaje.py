@@ -632,3 +632,80 @@ console.log(JSON.stringify({{ nombres, antes, despues: marca(), abiertas }}));
     assert grupo["grupo"] and len(grupo["corredores"]) == 5 and grupo["resto"] == 3 and grupo["otra"]["grupo"]
     assert all(x["arte"] and "onVisto" not in x and "onCerrar" not in x for x in (uno, grupo))   # no se anota nada
     assert "localStorage" not in trozo
+
+
+# La tarjeta de Hoy (viaje_hoy.js) sobre un DOM mínimo: cuándo corre, qué dice y qué guarda en el teléfono.
+HOY_DOM = """
+const guardado = {}, ojos = [], cuadros = [];
+globalThis.localStorage = { getItem: (k) => (k in guardado ? guardado[k] : null), setItem: (k, v) => { guardado[k] = String(v); } };
+globalThis.requestAnimationFrame = (f) => cuadros.push(f);
+globalThis.cancelAnimationFrame = () => { cuadros.length = 0; };
+globalThis.IntersectionObserver = class { constructor(f) { this.f = f; this.vivo = true; ojos.push(this); } observe() {} disconnect() { this.vivo = false; } };
+const T = (k, v) => k.replace("sitio.viaje.hoy_", "") + (v ? " " + Object.values(v).join("|") : ""), fmt = (n, d) => Number(n).toFixed(d);
+const clases = () => { const s = new Set(); return { s, add: (c) => s.add(c), toggle: (c, si) => (si ? s.add(c) : s.delete(c)) }; };
+const elem = (tag) => ({ tag, attrs: {}, childNodes: [], classList: clases(), textContent: "", setAttribute(k, v) { this.attrs[k] = v; },
+  appendChild(n) { this.childNodes.push(n); n.padre = this; return n; }, remove() { this.padre.childNodes = this.padre.childNodes.filter((x) => x !== this); },
+  getComputedTextLength() { return this.textContent.length * 6; } });
+globalThis.document = { createElementNS: (_, tag) => elem(tag), querySelector: () => null };
+const posturas = [];
+const CORREDOR = { monito: () => ({ coloca() {}, pose: (m) => posturas.push(m) }) };
+const DIBUJOS = { dib: () => "", col: (c) => c };
+const tarjeta = () => { const partes = { ".vr-dib": { ...elem("span"), clientWidth: 320, replaceChildren() { this.childNodes = []; } },
+  ".vr-t": { textContent: "titulo" }, ".vr-falta": { textContent: "falta" }, ".vr-km": { textContent: "km" } };
+  return { isConnected: true, partes, querySelector: (q) => partes[q] }; };
+const viaje = (km) => ({ ruta_id: "progreso", ruta: "Progreso", km, total: 35, foto: null,
+  lugares: [{ nombre: "Mérida", km: 0, dibujo: "merida" }, { nombre: "Dzibilchaltún", km: 17, dibujo: "templo" }, { nombre: "Progreso", km: 35, dibujo: "faro" }] });
+const ve = (r) => { const o = ojos.at(-1); if (o.vivo) o.f([{ intersectionRatio: r }]); };
+let reloj = 0;
+const avanza = (ms, dice) => { for (let t = 0; t < ms && cuadros.length; t += 50) { reloj += 50; cuadros.shift()(reloj); if (dice) { const x = dice(); if (x) vistos.add(x); } } };
+const vistos = new Set();
+"""
+
+
+def _tarjeta_hoy(js):
+    fuente = (SITE / "viaje_hoy.js").read_text(encoding="utf-8")
+    r = subprocess.run(["node", "-"], input=HOY_DOM + fuente + js, capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr[-1500:]
+    return json.loads(r.stdout)
+
+
+@con_node
+def test_hoy_el_corredor_espera_a_que_lo_vean_corre_festeja_y_guarda():
+    r = _tarjeta_hoy("""
+guardado["viaje-hoy-7-progreso"] = "12";
+const el = tarjeta(), dice = () => el.partes[".vr-falta"].textContent;
+VIAJE_HOY.pintar(el, viaje(23), 7);
+const antes = [dice(), cuadros.length, guardado["viaje-hoy-7-progreso"]];
+ve(0.5); const a_medias = cuadros.length;
+ve(1); avanza(1000, dice); ve(0.2); const pausa = [cuadros.length, guardado["viaje-hoy-7-progreso"]];
+ve(1); avanza(10000, dice);
+console.log(JSON.stringify({ antes, a_medias, pausa, vistos: [...vistos], fin: [el.partes[".vr-t"].textContent, dice(), el.partes[".vr-km"].textContent],
+  guardado, posturas: [...new Set(posturas)], queda: [cuadros.length, ojos.at(-1).vivo] }));
+""")
+    assert r["antes"] == ["falta 5|Dzibilchaltún", 0, "12"] and r["a_medias"] == 0 and r["pausa"] == [0, "12"]
+    assert "paso Dzibilchaltún" in r["vistos"] and "avanzo 11" in r["vistos"] and not any(x.startswith("llegaste") for x in r["vistos"])
+    assert r["fin"] == ["titulo", "falta", "km"] and r["guardado"] == {"viaje-hoy-7-progreso": "23"}   # quieto: los textos de Python
+    assert {"corre", "gana", "quieto"} <= set(r["posturas"]) and r["queda"] == [0, False]
+
+
+@con_node
+def test_hoy_en_la_meta_festeja_mas_y_sin_km_nuevos_se_queda_quieto():
+    r = _tarjeta_hoy("""
+guardado["viaje-hoy-7-progreso"] = "29";
+const el = tarjeta(), dice = () => el.partes[".vr-falta"].textContent;
+VIAJE_HOY.pintar(el, viaje(35), 7);
+ve(1); avanza(20000, dice);
+const llegada = [...vistos];
+vistos.clear(); posturas.length = 0;
+const otra = tarjeta();
+VIAJE_HOY.pintar(otra, viaje(35), 7); ve(1);
+const quieto = [cuadros.length, [...new Set(posturas)]];
+delete guardado["viaje-hoy-7-progreso"];
+VIAJE_HOY.pintar(tarjeta(), viaje(23), 7); const primera = cuadros.length; ve(1);
+const sin_llave = ojos.length; VIAJE_HOY.pintar(tarjeta(), viaje(30), undefined);
+console.log(JSON.stringify({ llegada, quieto, primera, guardado, sin_llave: ojos.length - sin_llave }));
+""")
+    assert "llegaste Progreso" in r["llegada"] and not any(x.startswith("avanzo") for x in r["llegada"])
+    assert r["quieto"] == [0, ["gana"]]   # ya visto: en la meta con los brazos arriba, sin correr
+    assert r["primera"] == 0 and r["guardado"] == {"viaje-hoy-7-progreso": "23"}   # la primera vez no corre; queda anotado al verlo
+    assert r["sin_llave"] == 0
