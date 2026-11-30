@@ -86,10 +86,10 @@ def _en_mapa(request: Request, pais: dict, ruta: dict, vista: dict, sentido: str
 
 
 def _veces(request: Request, ruta: dict | None, pais: dict, idas: int, regresos: int) -> dict:
-    """Lo que un sello ganado dice de las veces que se completó. Dorado: al menos un regreso (las rutas de vuelta completa, que acaban donde
-    empiezan, no tienen). `numero` (ida y regreso juntos si es dorado; si no, las idas) solo sale desde 2. `cuentas`: las veces, escritas."""
+    """Lo que un sello ganado dice de las veces que se completó. Dorado: al menos una ida y un regreso (en grupo, quien entró después de la ida
+    puede tener solo el regreso; las rutas de vuelta completa, que acaban donde empiezan, no tienen). `numero` (ida y regreso juntos si es dorado; si no, las idas) solo sale desde 2. `cuentas`: las veces, escritas."""
     completa = bool(ruta) and ruta["paradas"][-1]["id"] == pais["inicio"]["id"]
-    dorado = regresos >= 1 and not completa
+    dorado = idas >= 1 and regresos >= 1 and not completa
     numero = min(idas, regresos) if dorado else idas
     if completa:
         cuentas = _t(request, "viaje.sello_completada_una" if idas == 1 else "viaje.sello_completada", n=idas)
@@ -118,7 +118,7 @@ def _sello(request: Request, pais: dict, ruta: dict | None, ruta_id: str, fila: 
              else {"idas": 0, "regresos": 0, "dorado": False, "numero": None, "cuentas": ""})
     return {"id": f"{pais['pais']}/{ruta_id}/{fila.clave if fila is not None else 'p'}", "ruta": ruta_id, "nombre": nombre,
             "estado": v.estado_hueco(inscrita, hecho), "escenas": _escenas(pais, ruta, inscrita, hecho),
-            "escenas_regreso": {} if grupo else _escenas(pais, ruta, con_regreso, veces["regresos"] >= 1, "regreso"),
+            "escenas_regreso": _escenas(pais, ruta, con_regreso, veces["regresos"] >= 1, "regreso"),
             "dibujo": ruta["paradas"][-1]["dibujo"] if ruta else "", "km": km, "hecho": hecho, "fecha": fecha,
             "grupo": bool(grupo and hecho), "grupo_nombre": grupo_nombre, "detalle": detalle, **veces,
             "reciente": bool(hecho and (hoy - fila.fecha).days <= 1)}

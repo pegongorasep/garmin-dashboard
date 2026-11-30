@@ -8,7 +8,7 @@ from alembic import command
 from alembic.config import Config
 
 from web import auth, cuenta, viaje_grupo
-from web.modelos import DatoGarmin, FotoPerfil, Grupo, MiembroGrupo, Sello, Usuario, Viaje, ViajeTramo
+from web.modelos import DatoGarmin, FotoPerfil, Grupo, MiembroGrupo, PasoLugar, Sello, Usuario, Viaje, ViajeTramo
 from ayudas import csrf_de, liga, post_grupos
 
 D = date
@@ -58,10 +58,11 @@ class Mundo:
     def ver(self, quien="Ana", gid=None):
         return self.cl[quien].get(f"/api/grupos/{gid or self.gid}/viaje")
 
-    def elegir(self, ruta, quien="Ana", gid=None, pais="yucatan"):
+    def elegir(self, ruta, quien="Ana", gid=None, pais="yucatan", sentido=None):
         cl = self.cl[quien]
         csrf = csrf_de(cl.get("/grupos/nuevo").text)
-        return cl.post(f"/api/grupos/{gid or self.gid}/viaje/elegir", data={"csrf": csrf, "pais": pais, "ruta": ruta})
+        return cl.post(f"/api/grupos/{gid or self.gid}/viaje/elegir", data={"csrf": csrf, "pais": pais, "ruta": ruta,
+                                                                           **({} if sentido is None else {"sentido": sentido})})
 
     def post(self, quien, url, **campos):
         return post_grupos(self.cl[quien], url, **campos)
@@ -125,8 +126,10 @@ def test_sin_empezar_lista_blanca_y_puede_elegir(m):
     ids = [r["id"] for r in a["rutas"]]
     assert ids[:3] == ["cancun", "bacalar", "vuelta"] and "progreso" in ids and len(ids) == len(set(ids))   # de grupo y personales, sin repetir
     assert a["textos"]["ritmo"] != b["textos"]["ritmo"]
-    assert set(a["rutas"][0]) == {"id", "nombre", "km", "dato", "dibujo", "paradas", "avance_km", "pct", "hecha", "recomendada", "en_curso", "detalle", "vista", "escenas"}
-    assert set(a["rutas"][0]["vista"]) == {"km", "pct", "resumen", "linea", "mini", "mapa_alt", "personas", "otros", "peloton"}
+    assert set(a["rutas"][0]) == {"id", "nombre", "km", "dato", "dibujo", "paradas", "avance_km", "pct", "hecha", "recomendada", "en_curso", "detalle", "vista", "escenas",
+                                   "escenas_regreso", "regreso_km", "regreso_pct", "sentido", "puede_regreso", "sentidos"}
+    assert set(a["rutas"][0]["vista"]) == {"km", "pct", "resumen", "linea", "mini", "mapa_alt", "personas", "otros", "peloton",
+                                           "titulo", "pos", "mira"}
     assert set(a["rutas"][0]["vista"]["peloton"]) == {"corredores", "mas_mapa", "mas"}
 
 
@@ -523,15 +526,15 @@ def test_resumen_en_la_pagina_del_grupo(m, web_ctx):
         r = m.cl[quien].get(f"/api/grupos/{m.gid}")
         assert r.status_code == 200
         return r.json()["viaje"]
-    assert viaje("Ana") == {"estado": "sin_empezar", "ruta": None}   # solo el admin ve la invitación
+    assert viaje("Ana") == {"estado": "sin_empezar", "ruta": None, "sentido": "ida"}   # solo el admin ve la invitación
     assert viaje("Beto") is None
     m.elegir("progreso")
     for q in ("Ana", "Beto"):
         v = viaje(q)
-        assert set(v) == {"estado", "ruta"} and v["estado"] == "en_camino" and v["ruta"] == "Progreso"
+        assert set(v) == {"estado", "ruta", "sentido"} and v["estado"] == "en_camino" and v["ruta"] == "Progreso"
     llegar(m)
     m.ver()   # la llegada se detecta al abrir el viaje, no en la página del grupo
-    assert viaje("Beto") == {"estado": "llego", "ruta": "Progreso"}   # el nombre sale del último tramo
+    assert viaje("Beto") == {"estado": "llego", "ruta": "Progreso", "sentido": "ida"}   # el nombre sale del último tramo
     with web_ctx.sesiones() as db:
         m.nuevo(db, "Fuera", unir=False)
         db.commit()
@@ -570,9 +573,9 @@ def test_grupo_resumen_del_viaje_usa_el_idioma(m):
     r = m.elegir("vuelta_holanda", pais="holanda")
     assert r.status_code == 200 and r.json()["ruta"]["nombre"] == "Vuelta a Holanda"
     cl = m.cl["Ana"]
-    assert cl.get(f"/api/grupos/{m.gid}").json()["viaje"] == {"estado": "en_camino", "ruta": "Vuelta a Holanda"}
+    assert cl.get(f"/api/grupos/{m.gid}").json()["viaje"] == {"estado": "en_camino", "ruta": "Vuelta a Holanda", "sentido": "ida"}
     cl.cookies.set("idioma", "en")
-    assert cl.get(f"/api/grupos/{m.gid}").json()["viaje"] == {"estado": "en_camino", "ruta": "Around Holland"}
+    assert cl.get(f"/api/grupos/{m.gid}").json()["viaje"] == {"estado": "en_camino", "ruta": "Around Holland", "sentido": "ida"}
     assert cl.get(f"/api/grupos/{m.gid}/viaje").json()["ruta"]["nombre"] == "Around Holland"
 
 
@@ -622,7 +625,7 @@ def test_abandonar_solo_el_admin_con_csrf_e_idempotente(m, web_ctx):
     miembro = m.ver("Beto").json()
     assert miembro["estado"] == "sin_ruta" and miembro["puede_elegir"] is False
     for q in ("Ana", "Beto"):
-        assert m.cl[q].get(f"/api/grupos/{m.gid}").json()["viaje"] == {"estado": "sin_ruta", "ruta": None}
+        assert m.cl[q].get(f"/api/grupos/{m.gid}").json()["viaje"] == {"estado": "sin_ruta", "ruta": None, "sentido": "ida"}
     p = m.ver().json() and m.cl["Ana"].get(f"/api/grupos/{m.gid}/viaje?pais=holanda").json()
     assert p["estado"] == "sin_ruta" and p["pais"]["id"] == "holanda" and p["previa"] is False
 
@@ -676,3 +679,98 @@ def test_grupo_borrar_una_corrida_de_antes_de_escoger_no_se_come_lo_nuevo(m):
         db.commit()
     m.corre("Ana", 22, 5.0, clave="nueva")
     assert m.ver().json()["km"] == 5.0
+
+
+# --- V14b: el regreso del grupo --------------------------------------------------------------------------------------------------
+
+def fila(d, ruta="progreso"):
+    return next(x for x in d["rutas"] if x["id"] == ruta)
+
+
+def test_grupo_regreso_solo_con_la_ida_del_grupo_y_nunca_en_vuelta_completa(m):
+    r = m.elegir("progreso", sentido="regreso")   # sin viaje
+    assert r.status_code == 400 and r.json() == {"error": "sentido"}
+    assert m.elegir("progreso", sentido="raro").status_code == 400
+    assert m.ver().json()["estado"] == "sin_empezar"
+    m.elegir("progreso")
+    with m.ctx.sesiones() as db:   # un sello personal o de otro grupo no abre el del grupo
+        db.add(Sello(usuario_id=m.ids["Ana"], pais="yucatan", ruta="izamal", clave="p", fecha=D(2026, 11, 1)))
+        db.add(Sello(usuario_id=m.ids["Ana"], pais="yucatan", ruta="izamal", clave=f"g{m.gid + 1}", fecha=D(2026, 11, 1)))
+        db.commit()
+    for ruta in ("progreso", "izamal"):
+        assert m.elegir(ruta, sentido="regreso").status_code == 400
+    assert m.elegir("cancun", pais="holanda", sentido="regreso").status_code == 400
+    d = m.ver().json()
+    assert d["pais"]["id"] == "yucatan" and d["ruta"]["sentido"] == "ida" and not any(x["puede_regreso"] for x in d["rutas"])
+    with m.ctx.sesiones() as db:   # con sello del grupo (aunque no haya tramos) sí; la vuelta completa, nunca
+        for ruta in ("izamal", "vuelta"):
+            db.add(Sello(usuario_id=m.ids["Beto"], pais="yucatan", ruta=ruta, clave=f"g{m.gid}", fecha=D(2026, 11, 1)))
+        db.commit()
+    d = m.ver("Beto").json()
+    assert fila(d, "izamal")["puede_regreso"] and not fila(d, "vuelta")["puede_regreso"] and fila(d, "vuelta")["sentidos"] is None
+    assert m.elegir("vuelta", sentido="regreso").status_code == 400
+    assert m.elegir("izamal", "Beto", sentido="regreso").status_code == 403
+    assert m.elegir("izamal", sentido="regreso").json()["ruta"]["sentido"] == "regreso"
+
+
+def test_grupo_regreso_km_aparte_llegada_sellos_y_textos(m):
+    llegar(m)
+    m.dia(25)
+    lugares = lambda db: db.scalar(sa.select(sa.func.count()).select_from(PasoLugar))   # noqa: E731
+    r = m.elegir("progreso", sentido="regreso")   # la llegada de la ida (sin abrir antes) ya abre el regreso
+    assert r.status_code == 200
+    d = r.json()
+    p = fila(d)
+    assert set(d) == CLAVES and (d["estado"], d["km"], d["ruta"]["sentido"], p["sentido"]) == ("en_camino", 0, "regreso", "regreso")
+    assert d["ruta"]["paradas"][-1]["nombre"] == "Progreso" and d["ruta"]["puede_regreso"]
+    assert (p["vista"]["titulo"], p["vista"]["pos"]) == ("Regreso a Mérida", 1.0) and p["vista"] == p["sentidos"]["regreso"]
+    assert p["escenas"] == {"salida": "salida-merida", "llegada": "llegada-progreso"}
+    assert p["escenas_regreso"] == {"salida": "salida-progreso"} == d["ruta"]["escenas_regreso"]
+    assert d["textos"]["siguiente"] == "Les faltan 18 km para Dzibilchaltún." and "de Progreso a Mérida" in d["textos"]["mapa_alt"]
+    with m.ctx.sesiones() as db:
+        antes = lugares(db)
+    m.corre("Beto", 26, 12.0)
+    m.dia(26)
+    m.post("Carla", f"/grupos/{m.gid}/pausar", pausado="1")
+    m.post("Carla", f"/grupos/{m.gid}/pausar", pausado="0")
+    with m.ctx.sesiones() as db:
+        m.nuevo(db, "Dora")
+        viaje_grupo.entra(db, m.gid, m.ids["Dora"], D(2026, 11, 26))
+        db.commit()
+        assert {t.sentido for t in db.scalars(sa.select(ViajeTramo).where(ViajeTramo.cerrado.is_(False)))} == {"regreso"}
+    d = m.ver().json()
+    p = fila(d)
+    assert (d["km"], p["regreso_km"], p["avance_km"], p["sentidos"]["ida"]["km"], p["vista"]["pos"]) == (12.0, 12.0, 0, 0, 0.6571)
+    assert por_nombre(p["vista"])["Beto P"]["km"] == 12.0 and por_nombre(p["sentidos"]["ida"])["Beto P"]["km"] == 0
+    # abandonar y cambiar de sentido: cada uno guarda lo suyo
+    d = abandonar(m, "progreso").json()
+    assert d["estado"] == "sin_ruta" and fila(d)["regreso_km"] == 12.0
+    assert m.elegir("progreso").json()["km"] == 0
+    d = m.elegir("progreso", sentido="regreso").json()
+    assert d["km"] == 12.0 and d["ruta"]["sentido"] == "regreso"
+    with m.ctx.sesiones() as db:
+        n = db.scalar(sa.select(sa.func.count()).select_from(ViajeTramo))
+    m.elegir("progreso", sentido="regreso")   # igual: nada
+    with m.ctx.sesiones() as db:
+        assert db.scalar(sa.select(sa.func.count()).select_from(ViajeTramo)) == n
+    m.corre("Dora", 27, 24.0)
+    m.dia(27)
+    d = m.ver().json()
+    p = fila(d)
+    assert (d["estado"], d["km"], d["ruta"]["sentido"]) == ("llego", 35, "regreso")
+    assert d["textos"]["llego_t"] == "¡Llegaron! Mérida" and d["textos"]["llego_x"] == "Completaron el regreso desde Progreso."
+    assert {x["nombre"]: x["km"] for x in d["personas"] if x["km"]} == {"Beto P": 12.0, "Dora P": 23.0}
+    assert p["escenas_regreso"] == {"salida": "salida-progreso", "llegada": "llegada-merida"} and p["vista"]["pos"] == 0.0
+    assert p["regreso_km"] == 0
+    assert m.cl["Beto"].get(f"/api/grupos/{m.gid}").json()["viaje"] == {"estado": "llego", "ruta": "Mérida", "sentido": "regreso"}
+    with m.ctx.sesiones() as db:
+        sellos = {s.usuario_id: (s.idas, s.regresos) for s in db.scalars(sa.select(Sello))}
+        assert lugares(db) == antes   # el regreso no anota lugares
+    assert sellos == {m.ids["Ana"]: (1, 0), m.ids["Beto"]: (1, 1), m.ids["Carla"]: (1, 0), m.ids["Dora"]: (0, 1)}
+    for quien, dorado in (("Beto", True), ("Dora", False)):
+        hueco = next(x for h in m.cl[quien].get("/api/viaje").json()["pasaporte"]["hojas"] for x in h["sellos"] if x["grupo"])
+        assert hueco["dorado"] is dorado and hueco["escenas_regreso"] == p["escenas_regreso"]
+    m.dia(28)
+    assert m.elegir("progreso", sentido="regreso").json()["km"] == 0   # otro regreso, desde cero
+    assert m.cl["Ana"].get(f"/api/grupos/{m.gid}").json()["viaje"] == {"estado": "en_camino", "ruta": "Mérida", "sentido": "regreso"}
+
