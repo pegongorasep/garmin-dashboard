@@ -5,15 +5,18 @@ from datetime import date
 import pytest
 
 import sqlalchemy as sa
+import yaml
 from alembic import command
 from alembic.config import Config
 
 from web import aprende, cuenta
-from web.modelos import Lectura, Usuario, ahora
+from dashboard.metricas import zonas as mz
+from web.modelos import Ajustes, DatoGarmin, Lectura, Usuario, ahora
 from ayudas import crear_usuario, csrf_de, entrar, uid_de
 
 SLUGS = ["zonas", "zona-2", "long-run", "volumen", "semana", "calidad", "trote-caminata", "fuerza",
-         "recuperacion", "dolor", "carrera", "tendones", "primera-vez", "ir-despacio"]
+         "recuperacion", "dolor", "carrera", "tendones", "primera-vez", "ir-despacio",
+         "zonas-garmin", "zonas-calcular", "reloj-pulso"]
 
 
 def sesion(ctx, correo="a@x.com"):
@@ -103,7 +106,7 @@ def test_el_indice_trae_temas_plegables_y_solo_el_primero_abierto(web_ctx):
     assert t.count("<details") == len(aprende.temas())
     assert t.count("<details class=\"aprende-tema\" open") == 1
     assert t.index("Empieza aquí") < t.index("Tus zonas")
-    assert "0 de 14 leídas" in t
+    assert "0 de 17 leídas" in t
 
 
 def post_leida(cl, slug, valor, ir="/aprende"):
@@ -119,10 +122,10 @@ def test_marcar_leida_es_idempotente_y_se_deshace(web_ctx):
         assert db.scalars(sa.select(Lectura).where(Lectura.usuario_id == uid)).all()[0].leida is True
         assert db.scalar(sa.select(sa.func.count()).select_from(Lectura)) == 1
     assert "Leída · Quitar marca" in cl.get("/aprende/zonas").text
-    assert "1 de 14 leídas" in cl.get("/aprende").text
+    assert "1 de 17 leídas" in cl.get("/aprende").text
     post_leida(cl, "zonas", "no"); post_leida(cl, "zonas", "no")
     assert "Ya lo leí" in cl.get("/aprende/zonas").text
-    assert "0 de 14 leídas" in cl.get("/aprende").text
+    assert "0 de 17 leídas" in cl.get("/aprende").text
 
 
 def test_marcar_leida_valida_slug_valor_y_csrf(web_ctx):
@@ -139,7 +142,7 @@ def test_la_lectura_es_de_cada_quien(web_ctx):
     b = sesion(web_ctx, "b@x.com")
     post_leida(a, "zonas", "si")
     assert "Ya lo leí" in b.get("/aprende/zonas").text
-    assert "0 de 14 leídas" in b.get("/aprende").text
+    assert "0 de 17 leídas" in b.get("/aprende").text
 
 
 def test_el_indice_abre_el_tema_de_la_ultima_lectura_con_pendientes(web_ctx):
@@ -157,7 +160,7 @@ def test_siguiente_lectura_y_etiquetas(web_ctx):
     t = cl.get(f"/aprende/{primero}").text
     assert "Siguiente lectura" in t and f'href="/aprende/{aprende.slugs()[1]}"' in t
     u = Usuario(correo="z@x.com", creado=ahora())
-    a = {"importante": True, "publicado": date.today(), "actualizado": None}
+    a = {"importante": True, "publicado": ahora().date(), "actualizado": None}   # el mismo reloj (UTC) que la cuenta
     assert aprende.etiquetas(a, None, u) == ["importante", "nueva"]
     ya = Lectura(usuario_id=1, articulo="x", leida=True, fecha=ahora())
     assert aprende.etiquetas({**a, "actualizado": date(2099, 1, 1)}, ya, u) == ["importante", "leida", "actualizada"]
@@ -221,16 +224,21 @@ def test_zonas_muestra_las_zonas_de_cada_quien(web_ctx, monkeypatch):
     assert "112–131" not in tc and "Todavía no tenemos zonas tuyas" in tc and 'href="/ajustes/zonas"' in tc
 
 
-@pytest.mark.parametrize("slug,marca", [("zonas", "inter-notas"), ("tendones", "inter-notas")])
+@pytest.mark.parametrize("slug,marca", [("zonas", "inter-notas"), ("tendones", "inter-notas"), ("reloj-pulso", "inter-notas"),
+                                        ("zonas-calcular", "calc-panel")])
 def test_los_interactivos_se_leen_sin_js_y_cargan_su_script(web_ctx, monkeypatch, slug, marca):
     monkeypatch.setattr(aprende.calculo, "calcular_base", _zonas_falsas({}))
     t = sesion(web_ctx).get(f"/aprende/{slug}").text
-    assert marca in t and f"/estaticos/aprende_{slug}.js" in t
+    assert marca in t and f"/estaticos/aprende_{aprende.articulo(slug)['interactivo']}.js" in t
     assert "onclick" not in t and "<script>" not in t   # CSP: nada en línea
     if slug == "zonas":
         assert all(f"data-zona=\"Z{i}\"" in t for i in range(1, 6))
-    else:
+    elif slug == "tendones":
         assert t.count("data-c=") == 4
+    elif slug == "reloj-pulso":
+        casos = re.findall(r'<li data-caso="([a-z]+)">', t)
+        assert casos == ["arranque", "pasos", "calor", "correa"]
+        assert casos == re.findall(r'<g data-caso="([a-z]+)">', t)
 
 
 def test_las_tres_lecturas_nuevas_estan_en_su_tema():
@@ -292,3 +300,82 @@ def test_mis_zonas_sin_ajustes_no_inventa_zonas(web_ctx, monkeypatch):
             db.delete(fila)
             db.commit()
         assert aprende.mis_zonas(db, db.get(Usuario, uid)) is None
+
+
+def test_tus_zonas_tiene_sus_cuatro_lecturas_en_orden(web_ctx):
+    zonas = ["zonas", "zonas-garmin", "zonas-calcular", "reloj-pulso"]
+    tema = aprende.temas()[1]
+    assert tema["id"] == "zonas" and [a["slug"] for a in tema["lecturas"]] == zonas
+    assert [a["importante"] for a in tema["lecturas"]] == [False, True, False, False]
+    assert [a["interactivo"] for a in tema["lecturas"]] == ["zonas", None, "calculadora", "reloj"]
+    tokens = set(re.findall(r"(--[a-z0-9-]+)\s*:", (aprende.ROOT / "site" / "tokens.css").read_text(encoding="utf-8")))
+    cl = sesion(web_ctx)
+    for slug in zonas[1:]:
+        svg = (aprende.CARPETA / "dibujos" / f"{slug}.svg").read_text(encoding="utf-8")
+        usadas = set(re.findall(r"var\((--[a-z0-9-]+)\)", svg))
+        assert usadas and usadas <= tokens and not re.search(r"#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(", svg)
+        assert cl.get(f"/aprende/{slug}").status_code == 200
+    assert "Importante" in cl.get("/aprende/zonas-garmin").text
+
+
+# --- Calculadora de zonas: los números son los del motor ---
+
+def _motor(metodo, edad=None, fc_max=None, fc_reposo=None):
+    """Lo que calcula el motor con los cortes de `defaults.yaml`, escrito como en la tabla."""
+    pcts = yaml.safe_load((aprende.ROOT / "dashboard" / "defaults.yaml").read_text(encoding="utf-8"))["umbrales"]["zone_pcts"]
+    perfil = {"metodo": metodo, "fc_max": fc_max, "fc_reposo": fc_reposo, "pisos": None}
+    return [{"zona": z, "piso": lo, "techo": hi} for z, lo, hi in mz.zonas_de_perfil(perfil, edad, pcts)]
+
+
+def _tablas(html):
+    paneles = re.findall(r'<div class="calc-panel[^"]*" data-m="(\w+)">(.*?)</table>', html, re.S)
+    return {m: [{"zona": z, "piso": int(lo), "techo": int(hi)} for z, lo, hi in
+                re.findall(r'<tr data-zona="(Z\d)"><th scope="row">Z\d</th><td>(\d+)–(\d+)</td>', cuerpo)] for m, cuerpo in paneles}
+
+
+def test_el_ejemplo_de_la_calculadora_es_el_del_motor(web_ctx):
+    t = sesion(web_ctx).get("/aprende/zonas-calcular").text
+    n = aprende.EJEMPLO_CALCULADORA
+    por_edad = _motor("edad", edad=n["edad"])
+    reserva = _motor("reserva", fc_max=n["fc_max"], fc_reposo=n["fc_reposo"])
+    assert _tablas(t) == {"edad": por_edad, "reserva": reserva}
+    assert 'href="/ajustes/zonas"' in t and "/estaticos/aprende_calculadora.js" in t
+    # los números que cuenta el texto de la lectura son los mismos
+    a = aprende.articulo("zonas-calcular")
+    texto = " ".join(p for s in a["secciones"] for p in s["parrafos"])
+    assert f"Con {n['edad']} años, la máxima estimada es {220 - n['edad']}" in texto
+    assert f"que son {por_edad[1]['piso']} latidos" in texto
+    assert f"máxima de {n['fc_max']} y reposo de {n['fc_reposo']}, la reserva es {n['fc_max'] - n['fc_reposo']}" in texto
+    assert f"tu Z2 empieza en {reserva[1]['piso']}" in texto
+    assert f"en {por_edad[1]['piso']} por edad y en {reserva[1]['piso']} con reserva" in a["mito"]["es"]
+    assert por_edad[0]["techo"] == por_edad[1]["piso"] and "50, 60, 70, 80 y 90" in a["puntos"][1]
+
+
+@pytest.mark.parametrize("q", [{"metodo": "edad", "edad": 27}, {"metodo": "edad", "edad": 63},
+                               {"metodo": "reserva", "fc_max": 187, "fc_reposo": 53}, {"metodo": "reserva", "fc_max": 171, "fc_reposo": 66}])
+def test_la_calculadora_responde_lo_del_motor_y_no_guarda(web_ctx, q):
+    cl = sesion(web_ctx)
+    uid = uid_de(web_ctx, "a@x.com")
+    with web_ctx.sesiones() as db:
+        antes = db.get(Ajustes, uid)
+        antes = antes and antes.config
+    r = cl.get("/aprende/calcular/zonas", params=q)
+    assert r.status_code == 200 and r.headers["cache-control"] == "no-store"
+    assert r.json() == {"errores": {}, "zonas": _motor(**q)}
+    with web_ctx.sesiones() as db:
+        despues = db.get(Ajustes, uid)
+        assert (despues and despues.config) == antes
+        assert db.scalar(sa.select(sa.func.count()).select_from(Lectura)) == 0
+
+
+def test_la_calculadora_valida_pide_sesion_y_sirve_con_garmin(web_ctx):
+    assert web_ctx.cliente().get("/aprende/calcular/zonas", params={"metodo": "edad", "edad": 30}).headers["location"] == "/entrar"
+    cl = sesion(web_ctx)
+    mal = cl.get("/aprende/calcular/zonas", params={"metodo": "reserva", "fc_max": "90", "fc_reposo": ""}).json()
+    assert mal["zonas"] == [] and set(mal["errores"]) == {"fc_max", "fc_reposo"}
+    assert "entre 120 y 230" in mal["errores"]["fc_max"]
+    with web_ctx.sesiones() as db:   # con zonas de Garmin «Mis zonas» es de solo lectura, pero la calculadora sigue calculando
+        db.add(DatoGarmin(usuario_id=uid_de(web_ctx, "a@x.com"), tipo="zonas", clave="actual",
+                          contenido=[{"sport": "DEFAULT", "maxHeartRateUsed": 190, **{f"zone{i}Floor": 90 + 15 * i for i in range(1, 6)}}]))
+        db.commit()
+    assert cl.get("/aprende/calcular/zonas", params={"metodo": "edad", "edad": 40}).json()["zonas"] == _motor("edad", edad=40)

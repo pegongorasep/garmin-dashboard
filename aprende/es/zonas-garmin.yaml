@@ -1,0 +1,41 @@
+titulo: "Configura tus zonas en Garmin"
+resumen: "Los pasos en la app Garmin Connect y en el reloj para que tu plan use zonas tuyas."
+minutos: 3
+publicado: 2026-11-29
+importante: true
+dibujo: zonas-garmin
+puntos:
+  - "Si Garmin manda tus zonas, la app usa esas antes que cualquier otra."
+  - "Recomendamos calcularlas con tu reserva, que Garmin llama «% FCR»."
+  - "Los nombres de los menús cambian según el reloj y la versión de la app."
+secciones:
+  - titulo: "Antes de empezar"
+    parrafos:
+      - "Ten a mano tu pulso máximo y tu pulso en reposo. Para el de reposo sirve el promedio que mide tu reloj. La reserva es la resta de los dos, así que las zonas parten de tu corazón en reposo y no solo del máximo."
+  - titulo: "En el reloj"
+    parrafos:
+      - "Así viene en el manual del Forerunner 165. En otros modelos cambia, y no todos dejan elegir «% FCR»."
+    lista:
+      - "Mantén presionado UP y entra a «Perfil del usuario»."
+      - "Abre «Frecuencia cardiaca y zonas de potencia» y luego «Frecuencia cardiaca»."
+      - "Escribe tu «Frecuencia cardiaca máxima» y tu «Frecuencia cardiaca en reposo», o usa el promedio del reloj."
+      - "Entra a «Zonas», luego «Según», y elige «% FCR»."
+      - "Revisa las cinco zonas."
+  - titulo: "En la app Garmin Connect"
+    parrafos:
+      - "Así viene en el manual del Forerunner 45. Aquí escribes los números de cada zona."
+    lista:
+      - "Abre el menú, toca «Dispositivos Garmin» y elige tu reloj."
+      - "Toca «Configuración de usuario», «Zonas de frecuencia cardiaca» y «Zonas de carrera»."
+      - "Escribe tus zonas y tu pulso máximo, y toca «Guardar»."
+  - titulo: "Qué hace la app después"
+    parrafos:
+      - "Sincroniza tu reloj. La app baja tus datos de Garmin sola cada día; si ves el botón «Sincronizar», puedes adelantarlo. Primero usa las zonas de carrera y, si no hay, las generales. Revisa en «Mis zonas» que hayan llegado. Si no llegaron, cámbialas desde la app de Garmin."
+en_tu_plan: "Con zonas de Garmin, tus sesiones muestran las pulsaciones y «Mis zonas» queda solo para leer. Si parecen las de fábrica, tu Plan puede sugerirte configurarlas, incluso si usaste «% FCR» sin cambiar los porcentajes. Si ya las revisaste, cierra el aviso con «Entendido»."
+mito:
+  dice: "las zonas que trae el reloj ya son las mías."
+  es: "al principio salen de tu perfil, y la máxima suele ser 220 menos tu edad. Es un punto de partida."
+fuentes:
+  - "Garmin, manual del Forerunner 165: Configurar zonas de frecuencia cardiaca"
+  - "Garmin, manual del Forerunner 55: Configurar las zonas de frecuencia cardiaca"
+  - "Garmin, manual del Forerunner 45: Personalizar las zonas de frecuencia cardiaca y la frecuencia cardiaca máxima"

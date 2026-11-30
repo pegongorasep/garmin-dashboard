@@ -6,7 +6,7 @@ temas:
     lecturas: [primera-vez, trote-caminata, ir-despacio, dolor]
   - id: zonas
     titulo: "Tus zonas"
-    lecturas: [zonas]
+    lecturas: [zonas, zonas-garmin, zonas-calcular, reloj-pulso]
   - id: plan
     titulo: "Cómo se arma tu plan"
     lecturas: [zona-2, semana, volumen, tendones, long-run]

@@ -1,0 +1,39 @@
+titulo: "Cuándo no creerle al reloj"
+resumen: "El sensor de la muñeca ayuda mucho, pero a veces marca cosas raras. Aprende a reconocerlas."
+minutos: 3
+publicado: 2026-11-29
+dibujo: reloj-pulso
+interactivo: reloj
+puntos:
+  - "El sensor de la muñeca lee la sangre con luz, y el movimiento lo estorba."
+  - "Si el número no cuadra con cómo te sientes, desconfía y revisa el ajuste."
+  - "Una banda de pecho suele ser más precisa."
+secciones:
+  - titulo: "Antes de arrancar"
+    parrafos:
+      - "Garmin recomienda ponerte el reloj arriba del hueso de la muñeca, ajustado pero cómodo, con el brazo limpio, seco y sin crema ni bloqueador debajo. Espera a que el icono del corazón se llene y calienta de 5 a 10 minutos. Si hace frío, calienta adentro."
+  - titulo: "Cuando cuenta tus pasos"
+    parrafos:
+      - "Si el reloj va flojo y se mueve, puede confundir el ritmo de tus pasos con tu pulso. Lo notas porque el número se dispara y se queda cerca de tus pasos por minuto, aunque tú vayas tranquilo. Detente un momento, ajusta la correa un poco más arriba y vuelve a trotar suave."
+  - titulo: "Con calor"
+    parrafos:
+      - "Aquí el número puede ser real. Con calor y en salidas largas el pulso va subiendo aunque no vayas más rápido. No lo ignores: baja el paso. Si te mareas o te sientes mal, para."
+  - titulo: "Si usas banda de pecho"
+    parrafos:
+      - "También falla si va floja o seca. Moja los sensores, aprieta la correa y calienta unos minutos. La ropa sintética que roza o aletea puede meter ruido."
+  - titulo: "Qué hacer en la carrera"
+    lista:
+      - "Di una frase completa. Si puedes, vas suave."
+      - "Ajusta la correa y dale un par de minutos."
+      - "Mira la tendencia, no un solo número."
+en_tu_plan: "La app cuenta lo que grabó tu reloj. Si hubo un pico falso, los minutos arriba de Z2 de esa corrida también lo cuentan. Una salida rara no dice mucho; mira cómo van varias semanas. Tus sesiones fáciles se pueden guiar por la plática, aun sin mirar el pulso."
+mito:
+  dice: "el reloj mide tu corazón, así que no se equivoca."
+  es: "en la muñeca lo estima con luz. En un estudio, la banda de pecho coincidió mucho mejor con el electrocardiograma que los relojes."
+fuentes:
+  - "Garmin, manual del Forerunner 265: consejos para datos erróneos de frecuencia cardiaca"
+  - "Garmin, ayuda oficial: precisión del sensor óptico de muñeca"
+  - "Garmin, manual de la banda HRM-Dual: consejos para datos erróneos"
+  - "Gillinov et al., 2017 (MSSE): precisión de los relojes en la muñeca"
+  - "Coyle y González-Alonso, 2001: el pulso sube durante el ejercicio prolongado"
+  - "Cottle et al., 2023 (J Appl Physiol): el pulso sube con el calor"

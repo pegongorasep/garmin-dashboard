@@ -6,7 +6,7 @@ from functools import lru_cache
 
 import yaml
 from fastapi import APIRouter, Depends, HTTPException, Request
-from fastapi.responses import RedirectResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 from markupsafe import Markup
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 
 from . import ROOT, calculo
 from . import ajustes_web as aw
-from .zonas_web import FC_MAX_INVENTADA
+from .zonas_web import FC_MAX_INVENTADA, datos_de_form, previa
 from .deps import actual, formulario, get_db, render
 from .modelos import Lectura, ahora
 
@@ -22,7 +22,8 @@ CARPETA = ROOT / "aprende"
 SLUG = re.compile(r"[a-z0-9-]+")
 IDIOMA_CONTENIDO = "es"   # por ahora solo hay artículos en español
 DIAS_NUEVA = 30
-INTERACTIVOS: tuple[str, ...] = ("zonas", "tendones")   # nombres permitidos de `interactivo` (lista fija; cada uno trae su JS en web/estaticos/)
+INTERACTIVOS: tuple[str, ...] = ("zonas", "tendones", "calculadora", "reloj")   # nombres permitidos de `interactivo` (lista fija; cada uno trae su JS en web/estaticos/)
+EJEMPLO_CALCULADORA = {"edad": 40, "fc_max": 180, "fc_reposo": 60}   # los números con los que abre «Calcula las tuyas»
 
 
 def slug_valido(slug: str) -> bool:
@@ -162,6 +163,12 @@ def mis_zonas(db: Session, usuario) -> dict | None:
     return {"zonas": [{"zona": z["zona"], "piso": z["piso"], "techo": z["techo"]} for z in zonas], "origen": origen}
 
 
+def ejemplo_calculadora(t) -> dict:
+    """El ejemplo de «Calcula las tuyas» por método, con la misma cuenta que «Mis zonas» (`zonas_web.previa`)."""
+    n = EJEMPLO_CALCULADORA
+    return {**n, "zonas": {m: previa({"metodo": m, **n}, t)["zonas"] for m in ("edad", "reserva")}}
+
+
 router = APIRouter()
 
 
@@ -178,6 +185,15 @@ def aprende(request: Request, usuario=Depends(actual), db: Session = Depends(get
                   total=total, hechas=sum(t["hechas"] for t in vista))
 
 
+@router.get("/aprende/calcular/zonas")
+def calcular_zonas(request: Request, usuario=Depends(actual)):
+    """La cuenta de la calculadora: solo lo que va en la liga, sin leer ni guardar nada de la persona (con o sin Garmin)."""
+    if usuario is None:
+        return RedirectResponse("/entrar", 303)
+    r = previa(datos_de_form(request.query_params), request.state.t)
+    return JSONResponse({"errores": r["errores"], "zonas": r["zonas"]}, headers={"Cache-Control": "no-store"})
+
+
 @router.get("/aprende/{slug}")
 def aprende_articulo(request: Request, slug: str, usuario=Depends(actual), db: Session = Depends(get_db)):
     if usuario is None:
@@ -190,7 +206,8 @@ def aprende_articulo(request: Request, slug: str, usuario=Depends(actual), db: S
         raise HTTPException(404, "Artículo no encontrado")
     leidas = leidas_de(db, usuario)
     mias = mis_zonas(db, usuario) if a["interactivo"] == "zonas" else None
-    return render(request, "aprende_articulo.html", atleta=usuario, pref="", a=a, leida=slug in leidas, mias=mias,
+    calc = ejemplo_calculadora(request.state.t) if a["interactivo"] == "calculadora" else None
+    return render(request, "aprende_articulo.html", atleta=usuario, pref="", a=a, leida=slug in leidas, mias=mias, calc=calc,
                   etiquetas=etiquetas(a, leidas.get(slug), usuario), siguiente=siguiente_de(slug, leidas),
                   en_ingles=request.state.idioma != IDIOMA_CONTENIDO)
 

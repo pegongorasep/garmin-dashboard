@@ -193,9 +193,9 @@ form:has(input[name="objetivo"][value="carrera"]:checked) .pn-carrera { display:
 .articulo .inter.js .inter-notas > li { grid-area: 1 / 1; visibility: hidden; }
 .articulo .inter.js .inter-notas > li.on { visibility: visible; }
 .inter-botones { display: flex; flex-wrap: wrap; gap: var(--space-8); }
-.inter-zona { min-height: 2.75em; min-width: 2.75em; padding-inline: var(--space-12); border: 0; border-radius: var(--radius-control); background: var(--surface); color: var(--ink); font: inherit; box-shadow: inset 0 0 0 1px var(--grid); cursor: pointer; }
-.inter-zona[aria-pressed="true"] { background: var(--accent-bg); box-shadow: inset 0 0 0 2px var(--accent); }
-.inter-zona:focus-visible, .inter-control:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.inter-zona, .inter-op { min-height: 2.75em; min-width: 2.75em; padding-inline: var(--space-12); border: 0; border-radius: var(--radius-control); background: var(--surface); color: var(--ink); font: inherit; box-shadow: inset 0 0 0 1px var(--grid); cursor: pointer; }
+.inter-zona[aria-pressed="true"], .inter-op[aria-pressed="true"] { background: var(--accent-bg); box-shadow: inset 0 0 0 2px var(--accent); }
+.inter-zona:focus-visible, .inter-op:focus-visible, .inter-control:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .zonas-tabla tr.on th, .zonas-tabla tr.on td { color: var(--accent); }
 .inter-barras { display: grid; gap: var(--space-8); }
 .inter-barra { display: grid; grid-template-columns: minmax(7em, 11em) 1fr; align-items: center; gap: var(--space-12); }
@@ -203,3 +203,25 @@ form:has(input[name="objetivo"][value="carrera"]:checked) .pn-carrera { display:
 .inter-pista > div { height: 100%; border-radius: var(--radius-bar); transition: width .3s ease; }
 .inter-control { width: 100%; min-height: 2.75em; accent-color: var(--accent); }
 @media (prefers-reduced-motion: reduce) { .inter-pista > div { transition: none; } }
+/* Calculadora y reloj: lo que necesita JS no se ve sin él. Las cajas comparten celda para que elegir no cambie la altura. */
+.inter:not(.js) .solo-js { display: none; }
+.calc-paneles { display: grid; gap: var(--space-16); }
+.calc-panel { display: grid; gap: var(--space-8); align-content: start; }
+.inter.js .calc-panel { grid-area: 1 / 1; visibility: hidden; }
+.inter.js .calc-panel.on { visibility: visible; }
+.calc-campos { display: grid; gap: var(--space-8); align-content: start; }
+.inter.js .calc-msg { min-height: 2lh; margin: 0; }
+.reloj-fig { margin: 0; display: grid; gap: var(--space-8); }
+.reloj-fig svg { width: 100%; max-width: 420px; height: auto; }
+.reloj-fig path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.reloj-eje { stroke: var(--grid); stroke-width: 1; }
+.reloj-marca { stroke: var(--z5); stroke-width: 3; }
+.reloj-corazon { stroke: var(--z2); stroke-width: 3; stroke-dasharray: 7 6; }
+.reloj-paso { stroke: var(--ink-2); stroke-width: 2; stroke-dasharray: 1 6; }
+.reloj-fig g[data-caso] { visibility: hidden; }
+.reloj-fig g[data-caso].on { visibility: visible; }
+.reloj-leyenda { display: flex; flex-wrap: wrap; gap: var(--space-4) var(--space-12); }
+.reloj-leyenda span::before { content: ""; display: inline-block; width: var(--space-16); margin-inline-end: var(--space-6); vertical-align: middle; border-top: 3px solid var(--z5); }
+.reloj-leyenda .de-corazon::before { border-top: 3px dashed var(--z2); }
+.reloj-leyenda .de-paso::before { border-top: 2px dotted var(--ink-2); }
+.reloj-leyenda small { flex-basis: 100%; }

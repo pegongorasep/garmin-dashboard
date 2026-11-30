@@ -1,0 +1,30 @@
+{# Sin JS: las dos tablas del ejemplo, con su cuenta hecha en Python. Con JS: campos, y las dos cajas comparten celda (altura fija). #}
+<section class="inter" id="inter-calculadora" data-previa="/aprende/calcular/zonas" data-ejemplo="{{ t('aprende.calc.ejemplo') }}"
+         data-tuyas="{{ t('aprende.calc.tuyas') }}" data-fallo="{{ t('aprende.calc.fallo') }}">
+  <h2 class="pag-h">{{ t("aprende.calc.titulo") }}</h2>
+  <div class="inter-botones solo-js" role="group" aria-label="{{ t('aprende.calc.grupo') }}">
+    <button type="button" class="inter-op" data-m="edad" aria-pressed="true">{{ t("zonas.m.edad") }}</button>
+    <button type="button" class="inter-op" data-m="reserva" aria-pressed="false">{{ t("zonas.m.reserva") }}</button>
+  </div>
+  <div class="calc-paneles">
+    {% for m in ("edad", "reserva") %}
+    <div class="calc-panel{% if m == 'edad' %} on{% endif %}" data-m="{{ m }}">
+      <div class="calc-campos solo-js">
+        {% if m == "edad" %}
+        {{ campo(t("zonas.f.edad"), "edad", "text", calc.edad, corto=True, extra={"inputmode": "numeric", "autocomplete": "off"}) }}
+        {% else %}
+        {{ campo(t("zonas.f.fc_max"), "fc_max", "text", calc.fc_max, corto=True, extra={"inputmode": "numeric", "autocomplete": "off"}) }}
+        {{ campo(t("zonas.f.fc_reposo"), "fc_reposo", "text", calc.fc_reposo, corto=True, extra={"inputmode": "numeric", "autocomplete": "off"}) }}
+        {% endif %}
+      </div>
+      <p class="pag-s calc-msg" aria-live="polite">{{ t("aprende.calc.ejemplo_" ~ m, edad=calc.edad, fc_max=calc.fc_max, fc_reposo=calc.fc_reposo) }}</p>
+      <table class="zonas-tabla" aria-label="{{ t('zonas.m.' ~ m) }}">
+        <thead><tr><th scope="col">{{ t("zonas.col_zona") }}</th><th scope="col">{{ t("zonas.col_rango") }}</th></tr></thead>
+        <tbody>{% for z in calc.zonas[m] %}<tr data-zona="{{ z.zona }}"><th scope="row">{{ z.zona }}</th><td>{{ z.piso }}–{{ z.techo }}</td></tr>{% endfor %}</tbody>
+      </table>
+    </div>
+    {% endfor %}
+  </div>
+  <p class="pag-s">{{ t("aprende.calc.nota") }}</p>
+  <p><a href="/ajustes/zonas">{{ t("aprende.calc.liga") }}</a></p>
+</section>

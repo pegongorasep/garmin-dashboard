@@ -1,0 +1,35 @@
+titulo: "Calcula las tuyas"
+resumen: "Dos cuentas sencillas, por edad o con tu pulso en reposo, para ver dónde empieza cada zona."
+minutos: 3
+publicado: 2026-11-29
+dibujo: zonas-calcular
+interactivo: calculadora
+puntos:
+  - "Hay dos cuentas rápidas: por edad y con tu reserva."
+  - "En las dos, cada zona empieza en el 50, 60, 70, 80 y 90 por ciento."
+  - "El resultado es una guía. Compáralo con tu respiración."
+secciones:
+  - titulo: "Por tu edad"
+    parrafos:
+      - "Primero se estima tu pulso máximo: 220 menos tu edad. Cada zona empieza en un porcentaje de ese número."
+      - "Con 40 años, la máxima estimada es 180. La Z2 empieza en el 60 por ciento, que son 108 latidos."
+  - titulo: "Con tu reserva"
+    parrafos:
+      - "La reserva es tu pulso máximo menos tu pulso en reposo. Para cada zona se toma el porcentaje de la reserva y se le suma el reposo."
+      - "Con máxima de 180 y reposo de 60, la reserva es 120. El 60 por ciento son 72 y, sumando 60, tu Z2 empieza en 132."
+  - titulo: "De dónde sacar tus números"
+    lista:
+      - "Reposo: usa el promedio que muestra tu reloj o tu app. Un solo día puede engañar, así que fíjate en lo que suele marcar."
+      - "Máxima: usa una que hayas visto en un esfuerzo muy fuerte, de preferencia medida con banda de pecho."
+      - "Si no conoces tu máxima, usa la cuenta por edad. No hagas un esfuerzo al límite solo para averiguarla."
+  - titulo: "Cómo leer el resultado"
+    parrafos:
+      - "Cada renglón dice dónde empieza y dónde termina una zona. Donde acaba una, empieza la siguiente. Si en la Z2 no puedes decir una frase completa, hazle caso a tu respiración y baja el paso."
+en_tu_plan: "Lo que escribes en la calculadora no cambia nada. Para usarlo, guárdalo en «Mis zonas». Con reserva, tus sesiones muestran las pulsaciones; por edad, solo la zona. Si tu reloj manda zonas de Garmin, esas ganan y «Mis zonas» queda solo para leer."
+mito:
+  dice: "las dos cuentas dan casi lo mismo."
+  es: "pueden quedar lejos. En los ejemplos de arriba, con la misma máxima de 180, la Z2 empieza en 108 por edad y en 132 con reserva. No mezcles una cuenta con la otra."
+fuentes:
+  - "Karvonen, Kentala y Mustala, 1957: el método de la reserva de frecuencia cardiaca"
+  - "Tanaka, Monahan y Seals, 2001 (JACC): estimación de la FC máxima por edad"
+  - "Persinger et al., 2004 (MSSE): la prueba de hablar"

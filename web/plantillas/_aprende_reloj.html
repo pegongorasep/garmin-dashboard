@@ -1,0 +1,41 @@
+{# Sin JS: los cuatro casos como lista. Con JS: un dibujo y un botón por caso (todos comparten celda: altura fija). #}
+<section class="inter" id="inter-reloj">
+  <h2 class="pag-h">{{ t("aprende.reloj.titulo") }}</h2>
+  <div class="inter-botones solo-js" role="group" aria-label="{{ t('aprende.reloj.grupo') }}">
+    {% for c in ("arranque", "pasos", "calor", "correa") %}<button type="button" class="inter-op" data-caso="{{ c }}" aria-pressed="false">{{ t("aprende.reloj." ~ c) }}</button>{% endfor %}
+  </div>
+  <figure class="reloj-fig solo-js">
+    <svg viewBox="0 0 320 120" role="img" aria-label="{{ t('aprende.reloj.dibujo') }}">
+      <path class="reloj-eje" d="M8 8V112H312"/>
+      <g data-caso="arranque">
+        <path class="reloj-paso" d="M12 96H308"/>
+        <path class="reloj-corazon" d="M12 90C50 70 80 62 130 60H308"/>
+        <path class="reloj-marca" d="M12 88L28 34L44 26L62 36L78 28L94 56L110 61L130 60H308"/>
+      </g>
+      <g data-caso="pasos">
+        <path class="reloj-paso" d="M12 96H308"/>
+        <path class="reloj-corazon" d="M12 90C50 70 80 64 130 62H308"/>
+        <path class="reloj-marca" d="M12 90C50 70 80 64 130 62H160L172 24L190 28L208 22L226 27L244 23L256 62H308"/>
+      </g>
+      <g data-caso="calor">
+        <path class="reloj-paso" d="M12 96H308"/>
+        <path class="reloj-corazon" d="M12 90C45 66 70 62 100 60C170 54 240 40 308 28"/>
+        <path class="reloj-marca" d="M12 90C45 66 70 62 100 60C170 54 240 40 308 28"/>
+      </g>
+      <g data-caso="correa">
+        <path class="reloj-paso" d="M12 96H308"/>
+        <path class="reloj-corazon" d="M12 90C50 70 80 62 130 60H308"/>
+        <path class="reloj-marca" d="M12 90L40 72L58 100L76 38L92 82L116 30L134 74L156 58L174 104L196 46L218 70L236 24L258 80L280 52L308 66"/>
+      </g>
+    </svg>
+    <figcaption class="reloj-leyenda pag-s">
+      <span class="de-marca">{{ t("aprende.reloj.l_marca") }}</span>
+      <span class="de-corazon">{{ t("aprende.reloj.l_corazon") }}</span>
+      <span class="de-paso">{{ t("aprende.reloj.l_paso") }}</span>
+      <small>{{ t("aprende.reloj.nota") }}</small>
+    </figcaption>
+  </figure>
+  <ul class="inter-notas">
+    {% for c in ("arranque", "pasos", "calor", "correa") %}<li data-caso="{{ c }}"><strong>{{ t("aprende.reloj." ~ c) }}.</strong> {{ t("aprende.reloj." ~ c ~ "_n") }}</li>{% endfor %}
+  </ul>
+</section>
