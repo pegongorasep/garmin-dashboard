@@ -168,9 +168,167 @@ def test_dos_saltos_seguidos_no_quitan_la_misma_semana():
 def test_carrera_objetivo_sin_semanas_de_carga_no_se_permite():
     plan = plan_carrera(hasta=7)   # 1-3 carga, 4 descarga, 5 carga? el resto es taper
     crudo = crudo_carrera(plan)
+    crudo["corrida"]["metas"][0]["fecha"] = (LUN(len(plan["weeks"]) - 1) + timedelta(days=6)).isoformat()   # la carrera cierra el plan
     hoy = LUN(len(plan["weeks"]) - 3) + timedelta(days=2)    # ya sin carga por delante
     with pytest.raises(ErrorT) as ex:
         plan_vivo.repetir(crudo, plan, cfg_de(crudo, hoy), hoy)
     assert ex.value.clave == "err.sin_carga_antes_taper"
     with pytest.raises(ErrorT):
         plan_vivo.retomar(crudo, plan, cfg_de(crudo, hoy), hoy, 1)
+
+
+# --- R1: la cuenta de semanas ---
+
+import random   # noqa: E402
+
+_PLANES = {}
+
+
+def _carrera(km=10, hasta=14):
+    if (km, hasta) not in _PLANES:
+        plan = plan_carrera(km, hasta)
+        crudo = crudo_carrera(plan)
+        crudo["corrida"]["metas"][0]["fecha"] = (INI + timedelta(weeks=len(plan["weeks"]) - 1, days=6)).isoformat()
+        _PLANES[(km, hasta)] = (plan, crudo)
+    return _PLANES[(km, hasta)]
+
+
+def _dia(i, d=2):
+    return LUN(i) + timedelta(days=d)
+
+
+def _sec(crudo, hoy):
+    return m.secuencia_de(cfg_de(crudo, hoy))
+
+
+def _rep(crudo, plan, hoy):
+    return plan_vivo.repetir(crudo, plan, cfg_de(crudo, hoy), hoy)
+
+
+def _ret(crudo, plan, hoy, x):
+    return plan_vivo.retomar(crudo, plan, cfg_de(crudo, hoy), hoy, x)
+
+
+def test_r1_repetir_y_retomar_la_misma_semana_no_salta_ninguna():
+    crudo, plan = crudo_con(), plan_corto()
+    c1, _ = _rep(crudo, plan, _dia(4))
+    c2, _ = _ret(c1, plan, _dia(4), 2)
+    assert _sec(c2, _dia(4))[:10] == [1, 2, 3, 4, 2, 3, 4, 5, 6, 7]   # el retomar reemplaza al repetir de esa semana
+
+
+def test_r1_repetir_dos_veces_la_misma_semana_es_una_en_plan_de_carrera():
+    plan, crudo = _carrera()
+    c1, i1 = _rep(crudo, plan, HOY)
+    c2, i2 = _rep(c1, plan, HOY)
+    assert _sec(c2, HOY) == _sec(c1, HOY) and len(_sec(c2, HOY)) == 14 and i1["quita"] == i2["quita"] == [11]
+    assert len(c2["corrida"]["saltos"]) == 1
+
+
+def test_r1_retomar_dos_veces_es_una():
+    crudo, plan = crudo_con(), plan_corto()
+    c1, _ = _ret(crudo, plan, HOY, 2)
+    c2, _ = _ret(c1, plan, HOY, 2)
+    assert _sec(c2, HOY) == _sec(c1, HOY) and len(c2["corrida"]["saltos"]) == 1
+
+
+def test_r1_repetir_y_luego_retomar_o_al_reves():
+    plan, crudo = _carrera()
+    a, _ = _rep(crudo, plan, HOY)
+    a, _ = _ret(a, plan, HOY, 3)
+    sa = _sec(a, HOY)
+    b, _ = _ret(crudo, plan, HOY, 3)
+    b, _ = _rep(b, plan, HOY)   # repetir cae el lunes siguiente: encima del retomar no, después
+    sb = _sec(b, HOY)
+    for s in (sa, sb):
+        assert s[:4] == [1, 2, 3, 4]
+        assert len(s) == 14 and s[-1] == 14
+    assert sa[4:8] == [3, 4, 5, 6]
+    assert sb[4:9] == [3, 3, 4, 5, 6]   # retomar la 3 y, la semana siguiente, repetir la 3
+
+
+def test_r1_con_pausa():
+    crudo = plan_vivo.agregar_evento(crudo_con(), "enfermedad", LUN(2).isoformat(), (LUN(2) + timedelta(days=6)).isoformat())
+    plan = plan_corto()
+    hoy = _dia(5)
+    c1, _ = _rep(crudo, plan, hoy)
+    c2, _ = _rep(c1, plan, hoy)
+    s = _sec(c2, hoy)
+    assert s == _sec(c1, hoy) and s.count(None) == 1
+    assert [z for z in s if z] == [1, 2, 3, 4, 5, 5, 6, 7, 8, 9, 10, 11, 12]
+
+
+def test_r1_plan_ya_recortado_se_recupera_al_repetir():
+    plan, crudo = _carrera()
+    # lo que dejaba la falla: un solo repetir con dos semanas quitadas (el plan quedó más corto)
+    malo = plan_vivo._corrida(crudo)[0]
+    malo["corrida"]["saltos"] = [{"lunes": LUN(5).isoformat(), "semana": 5, "quita": [10, 11]}]
+    assert len(_sec(malo, HOY)) == 13
+    c, info = _rep(malo, plan, HOY)
+    s = _sec(c, HOY)
+    assert len(s) == 14 and s[-1] == 14 and info["quita"] == [11]
+    assert malo["corrida"]["saltos"][0]["quita"] == [10, 11]   # lo guardado no se reescribe
+
+
+def test_r1_taper_y_carrera_en_su_lugar_y_deshacer():
+    plan, crudo = _carrera()
+    antes = _sec(crudo, HOY)
+    nuevo, info = _ret(crudo, plan, HOY, 2)
+    s = _sec(nuevo, HOY)
+    assert len(s) == len(antes) and s[-3:] == antes[-3:] and info["k"] == 3 and len(info["quita"]) == 3
+    assert crudo["corrida"].get("saltos", []) == [] or _sec(crudo, HOY) == antes   # el original no cambió
+
+
+def test_r1_x_nunca_tocada_o_quitada_da_retomar_rango():
+    plan, crudo = _carrera()
+    nuevo, info = _rep(crudo, plan, HOY)
+    quitada = info["quita"][0]
+    hoy = _dia(6)
+    with pytest.raises(ErrorT) as ex:
+        _ret(nuevo, plan, hoy, quitada)
+    assert ex.value.clave == "err.retomar_rango"
+    with pytest.raises(ErrorT) as ex:
+        _ret(crudo, plan, HOY, 6)
+    assert ex.value.clave == "err.retomar_rango"
+
+
+def test_r1_salto_guardado_mal_formado_no_truena():
+    crudo, plan = crudo_con(), plan_corto()
+    malo = plan_vivo._corrida(crudo)[0]
+    malo["corrida"]["saltos"] = [{"semana": 2, "quita": []}, {"lunes": "no-es-fecha", "semana": 1, "quita": []}]
+    nuevo, _ = _rep(malo, plan, HOY)
+    assert len(nuevo["corrida"]["saltos"]) == 3
+
+
+def test_r1_al_azar_semilla_fija():
+    r = random.Random(20261130)
+    casos = 0
+    for _ in range(70):
+        plan, crudo = _carrera(*r.choice([(10, 14), (5, 12), (21, 16)])) if r.random() < .6 else (None, crudo_con())
+        if plan is None:
+            plan = plan_corto()
+        total = len(plan["weeks"])
+        carrera = crudo["corrida"].get("metas")
+        hoy = INI
+        for _ in range(r.randint(1, 4)):
+            hoy += timedelta(days=r.choice([0, 1, 2, 7, 14]))
+            a = _sec(crudo, hoy)
+            i = (hoy - INI).days // 7
+            n = m.semana_del_plan(hoy, cfg_de(crudo, hoy))
+            x = None if n is None or r.random() < .5 else r.randint(1, n)
+            try:
+                c2, _ = _rep(crudo, plan, hoy) if x is None else _ret(crudo, plan, hoy, x)
+            except ErrorT:
+                continue
+            casos += 1
+            b = _sec(c2, hoy)
+            h = i + 1 if x is None else i
+            assert a[:h] == b[:h]   # el historial no cambia
+            quitadas = {q for s in c2["corrida"]["saltos"] for q in s["quita"]}
+            esperado = [z for z in range(n if x is None else x, total + 1) if z not in quitadas]
+            assert [z for z in b[h:] if z] == esperado   # ninguna semana saltada ni repetida de más
+            if carrera:
+                assert b[-1] == total and len(b) in (len(a), max(len(a), total))
+            c3, _ = _rep(c2, plan, hoy) if x is None else _ret(c2, plan, hoy, x)
+            assert _sec(c3, hoy) == b   # aplicar dos veces = una
+            crudo = c2
+    assert casos > 120

@@ -242,33 +242,60 @@ def _semanas_taper(plan: dict, carrera: dict) -> set[int]:
     return marcadas | {w["n"] for w in plan["weeks"][-len(motor_v6.UMBRALES["taper"][cerca]):]}
 
 
+def _lunes_de(salto: dict) -> date | None:
+    """El lunes de un salto guardado; None si viene mal formado (ese salto se conserva tal cual)."""
+    try:
+        return date.fromisoformat(str(salto["lunes"]))
+    except (KeyError, TypeError, ValueError):
+        return None
+
+
 def _saltar(crudo: dict, plan: dict, cfg: dict, hoy: date, x: int | None) -> tuple[dict, dict]:
-    """Repetir (x None: la semana en curso, desde el próximo lunes) o retomar desde x (desde este lunes)."""
+    """Repetir (x None: la semana en curso, desde el próximo lunes) o retomar desde x (desde este lunes).
+
+    Los saltos de ese lunes en adelante se reemplazan por el nuevo (aplicar dos veces = una); los anteriores no se tocan.
+    En plan de carrera se quitan las semanas de carga que sobran para que el taper y la carrera sigan en su fecha."""
     n = mt_semana.semana_del_plan(hoy, cfg)
     if n is None:
         raise ErrorT("err.sin_semana")
+    ini = lunes(date.fromisoformat(cfg["plan_start"]))
     if x is None:
         x, desde = n, lunes(hoy) + timedelta(weeks=1)
     else:
-        if not 1 <= x <= n:
+        if not 1 <= x <= n or x not in mt_semana.secuencia_de(cfg)[:(lunes(hoy) - ini).days // 7 + 1]:
             raise ErrorT("err.retomar_rango", n=n)
         desde = lunes(hoy)
-    k = n - x if desde == lunes(hoy) else 1   # semanas que se alarga el plan (retomar la actual: 0)
+    nuevo, c = _corrida(crudo)
+    previos = [s for s in c.get("saltos") or [] if (_lunes_de(s) or date.min) < desde]
+
+    def secuencia(saltos: list) -> list:
+        c["saltos"] = saltos
+        return mt_semana.secuencia_de(con_pausas(normalizar_config(nuevo), hoy))
+
+    base = secuencia(previos)
+    salto = {"lunes": desde.isoformat(), "semana": x, "quita": []}
+    largo = len(secuencia(previos + [salto]))
+    k = largo - len(base)   # semanas que se alarga el plan antes de recortar (retomar la actual: 0)
     carrera = carrera_objetivo(plan, cfg)
     quita: list[int] = []
     if carrera:
+        meta = len(base)   # el largo que debe tener: el de antes, o hasta la semana de la carrera si la fecha es mayor
+        try:
+            meta = max(meta, (lunes(date.fromisoformat(str(carrera["fecha"]))) - ini).days // 7 + 1)
+        except (KeyError, TypeError, ValueError):
+            pass
+        sobran = max(0, largo - meta)
         taper = _semanas_taper(plan, carrera)
-        ya = {q for s in cfg.get("saltos", []) for q in s["quita"]}
+        ya = {q for s in previos for q in s.get("quita") or []}
         carga = [w["n"] for w in plan["weeks"] if w["n"] > n and w["n"] not in taper and w["n"] not in ya
                  and w.get("kind", "carga") == "carga"]
-        if len(carga) < k:
+        if len(carga) < sobran:
             raise ErrorT("err.sin_carga_antes_taper")
-        quita = carga[len(carga) - k:] if k else []
-    nuevo, c = _corrida(crudo)
-    c["saltos"] = list(c.get("saltos") or []) + [{"lunes": desde.isoformat(), "semana": x, "quita": quita}]
+        quita = carga[len(carga) - sobran:] if sobran else []
+    c["saltos"] = previos + [{**salto, "quita": quita}]
     nuevo = _validado(nuevo)
     sec = mt_semana.secuencia_de(con_pausas(normalizar_config(nuevo), hoy))
-    fin = lunes(date.fromisoformat(cfg["plan_start"])) + timedelta(weeks=len(sec)) - timedelta(days=1)
+    fin = ini + timedelta(weeks=len(sec)) - timedelta(days=1)
     return nuevo, {"k": k, "quita": quita, "fin": fin.isoformat(), "objetivo": carrera is not None}
 
 
