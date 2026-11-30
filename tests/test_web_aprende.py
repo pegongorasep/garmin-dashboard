@@ -96,12 +96,17 @@ def test_el_slug_no_puede_escapar_de_la_carpeta(web_ctx, slug):
     assert cl.get(f"/aprende/{slug}").status_code in (404, 307, 308)
 
 
-def test_el_indice_trae_temas_plegables_y_solo_el_primero_abierto(web_ctx):
+def liga_sigue(html):
+    m = re.search(r'<a class="card aprende-sigue" href="/aprende/([^"]+)"', html)
+    return m and m.group(1)
+
+
+def test_el_indice_trae_los_temas_cerrados_y_con_que_seguir(web_ctx):
     t = sesion(web_ctx).get("/aprende").text
-    assert t.count("<details") == len(aprende.temas())
-    assert t.count("<details class=\"aprende-tema\" open") == 1
+    assert t.count("<details") == t.count('<details class="card aprende-tema">') == len(aprende.temas())   # ninguno abierto
     assert t.index("Empieza aquí") < t.index("Tus zonas")
     assert "0 de 21 leídas" in t
+    assert liga_sigue(t) == aprende.slugs()[0] and "Sigue con" in t
 
 
 def post_leida(cl, slug, valor, ir="/aprende"):
@@ -140,13 +145,17 @@ def test_la_lectura_es_de_cada_quien(web_ctx):
     assert "0 de 21 leídas" in b.get("/aprende").text
 
 
-def test_el_indice_abre_el_tema_de_la_ultima_lectura_con_pendientes(web_ctx):
+def test_sigue_con_la_que_va_despues_de_la_ultima_leida(web_ctx):
     cl = sesion(web_ctx)
+    orden = aprende.slugs()
     post_leida(cl, "volumen", "si")
     t = cl.get("/aprende").text
-    assert t.count(" open>") + t.count(" open ") >= 1
-    i = t.index("Cómo se arma tu plan")
-    assert "open" in t[t.rfind("<details", 0, i):i]
+    assert liga_sigue(t) == orden[orden.index("volumen") + 1]
+    assert t.count("aprende-marca si") == 1
+    for s in orden:
+        post_leida(cl, s, "si")
+    t = cl.get("/aprende").text
+    assert liga_sigue(t) is None and "Sigue con" not in t and "21 de 21 leídas" in t
 
 
 def test_siguiente_lectura_y_etiquetas(web_ctx):
@@ -267,7 +276,7 @@ def test_empieza_aqui_tiene_sus_cuatro_lecturas_con_dibujo_propio(web_ctx):
         usadas = set(re.findall(r"var\((--[a-z0-9-]+)\)", svg))
         assert usadas and usadas <= tokens, usadas - tokens
         assert not re.search(r"#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(", svg)   # colores solo por variables
-        assert indice.index("Empieza aquí") < indice.index(f'href="/aprende/{slug}"') < indice.index("Tus zonas")
+        assert indice.index("Empieza aquí") < indice.rindex(f'href="/aprende/{slug}"') < indice.index("Tus zonas")   # rindex: «Sigue con» va antes
         pagina = cl.get(f"/aprende/{slug}")
         assert pagina.status_code == 200 and a["titulo"] in pagina.text and "<svg" in pagina.text and "En tu plan" in pagina.text
 

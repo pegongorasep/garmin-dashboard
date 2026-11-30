@@ -148,25 +148,18 @@ def etiquetas(a: dict, leida: Lectura | None, usuario, hoy: date | None = None) 
     return out
 
 
-def tema_abierto(lista_temas: list[dict], leidas: dict[str, Lectura]) -> str | None:
-    """«Empieza aquí» (el primero) si no hay lecturas; si no, el tema de la última lectura marcada que aún tenga pendientes, o el
-    primero con pendientes."""
-    if not lista_temas:
-        return None
-    pendientes = {t["id"]: any(a["slug"] not in leidas for a in t["lecturas"]) for t in lista_temas}
-    dueno = {a["slug"]: t["id"] for t in lista_temas for a in t["lecturas"]}
-    for l in sorted(leidas.values(), key=lambda x: x.fecha, reverse=True):
-        if dueno.get(l.articulo) and pendientes[dueno[l.articulo]]:
-            return dueno[l.articulo]
-    return next((t["id"] for t in lista_temas if pendientes[t["id"]]), lista_temas[0]["id"])
-
-
 def siguiente_de(slug: str, leidas: dict[str, Lectura], idioma: str = IDIOMA_CONTENIDO) -> dict | None:
     """La siguiente lectura en orden después de ésta, prefiriendo una sin leer; None si es la última y no queda otra."""
     orden = todos(idioma)
     i = next((k for k, a in enumerate(orden) if a["slug"] == slug), -1)
     despues = orden[i + 1:] + orden[:max(i, 0)]
     return next((a for a in despues if a["slug"] not in leidas and a["slug"] != slug), None)
+
+
+def sigue_con(leidas: dict[str, Lectura], idioma: str = IDIOMA_CONTENIDO) -> dict | None:
+    """«Sigue con» del índice: la lectura sin leer que va después de la última marcada (o la primera); None si ya leyó todas."""
+    ultima = max(leidas.values(), key=lambda x: x.fecha, default=None)
+    return siguiente_de(ultima.articulo if ultima else "", leidas, idioma)
 
 
 def _fc_max_real(db: Session, usuario) -> bool:
@@ -210,7 +203,10 @@ def aprende(request: Request, usuario=Depends(actual), db: Session = Depends(get
     vista = [{**t, "hechas": sum(a["slug"] in leidas for a in t["lecturas"]),
               "lecturas": [{**a, "etiquetas": etiquetas(a, leidas.get(a["slug"]), usuario)} for a in t["lecturas"]]} for t in lista]
     total = sum(len(t["lecturas"]) for t in lista)
-    return render(request, "aprende.html", atleta=usuario, pref="", temas=vista, abierto=tema_abierto(lista, leidas),
+    sigue = sigue_con(leidas, idioma)
+    if sigue:
+        sigue = next(a for t in vista for a in t["lecturas"] if a["slug"] == sigue["slug"])   # con sus etiquetas
+    return render(request, "aprende.html", atleta=usuario, pref="", temas=vista, sigue=sigue,
                   total=total, hechas=sum(t["hechas"] for t in vista),
                   falta_traducir=any(a["idioma"] != idioma for t in lista for a in t["lecturas"]))
 
