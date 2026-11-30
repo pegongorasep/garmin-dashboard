@@ -190,6 +190,8 @@ def _entre_meses(db: Session, settings, u: Usuario, t) -> dict | None:
         return None
     ult = db.scalar(select(Sincronizacion).where(Sincronizacion.usuario_id == u.id, Sincronizacion.tipo.in_(("historial", "comprobacion")))
                     .order_by(Sincronizacion.id.desc()).limit(1))
+    if ult is not None and ult.estado in sincronizar.VIVAS:   # nació entre la consulta de la viva y esta
+        return a_json(ult, t, u)
     if ult is None or ult.estado != "ok":
         return None
     hechos = sincronizar.hechos_de(u, ahora().date())

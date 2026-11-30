@@ -178,3 +178,11 @@ def test_error_a_media_cadena_queda_donde_iba_y_el_reintento_sigue(ctx, gh):
     s = cl.get("/api/sync").json()["sinc"]
     assert s["estado"] == "error" and s["mes"]["n"] == 1 and 0 < s["porcentaje"] < 100 and s["porcentaje"] >= antes - 0.1
     assert s["accion"]["post"]["tipo"] == "historial"
+
+
+def test_el_mes_siguiente_nace_entre_las_dos_consultas_del_sondeo(ctx, gh, monkeypatch):
+    cl, uid, _ = _persona(ctx)
+    assert _comprobacion(ctx, uid).status_code == 200   # deja el primer mes pedido (vivo)
+    monkeypatch.setattr(sync_web.sincronizar, "actual", lambda *a, **k: None)   # la consulta de la viva llegó un instante antes
+    s = cl.get("/api/sync").json()["sinc"]
+    assert s["estado"] == "esperando" and s["tipo"] == "historial" and s["mes"]["n"] == 1
