@@ -106,11 +106,10 @@ def test_e7_actividad_manual_lleva_marca_y_conserva_reacciones_sin_nota(web_ctx,
 def test_feed_real_no_filtra_nombres_ni_ids_ni_gps(web_ctx):
     a, b, c, gid = tres(web_ctx)
     ua = uid_de(web_ctx, "a@x.com")
-    # las dos de hoy (en la zona de la persona): «ayer» en lunes cae en una semana que con este plan ya no entra al calendario
-    hoy = datetime.now(ZoneInfo(CONFIG.get("timezone", "America/Merida"))).replace(hour=7, minute=0, second=0, microsecond=0, tzinfo=None)
+    hoy = datetime.now().replace(hour=7, minute=0, second=0, microsecond=0)
     with web_ctx.sesiones() as db:
         db.add(Ajustes(usuario_id=ua, config=CONFIG))
-        for n, (tipo, i) in enumerate([("running", 0), ("strength_training", 0)], start=7001):
+        for n, (tipo, i) in enumerate([("running", 1), ("strength_training", 2)], start=7001):
             db.add(DatoGarmin(usuario_id=ua, tipo="actividad", clave=str(n), contenido={
                 "id": n, "activityId": n, "activityName": "Ruta de la Calle Secreta", "ownerDisplayName": "Ana", "userProfilePk": 55,
                 "startLatitude": 20.97, "startLongitude": -89.6, "birthDate": "1990-01-01",
@@ -126,6 +125,22 @@ def test_feed_real_no_filtra_nombres_ni_ids_ni_gps(web_ctx):
                       "startLongitude", "birthDate", "1990-01-01", "7001", "7002", "20.97", "-89.6", "gps", "serie"):
         assert prohibido not in crudo, prohibido
     assert all(len(x["clave"]) == 24 and x["clave"].isalnum() for x in items)
+
+
+def test_sin_plan_las_semanas_pasadas_tambien_salen_en_juntos(web_ctx):
+    a, b, _, _ = tres(web_ctx)
+    ua = uid_de(web_ctx, "a@x.com")
+    hoy = datetime.now(ZoneInfo("America/Merida")).date()
+    hace = [0, 3, 8, 17, 40]
+    with web_ctx.sesiones() as db:
+        db.query(Ajustes).filter_by(usuario_id=ua).delete()   # sin ajustes: los de fábrica y sin plan
+        for n, i in enumerate(hace, 1):
+            db.add(DatoGarmin(usuario_id=ua, tipo="actividad", clave=str(n), contenido={
+                "id": n, "startTimeLocal": f"{hoy - timedelta(days=i)} 00:00:01", "duration": 2400.0, "distance": 5000.0,
+                "activityType": {"typeKey": "running"}}))
+        db.commit()
+    items = b.get("/api/juntos/feed").json()["items"]
+    assert [x["fecha"] for x in items] == [(hoy - timedelta(days=i)).isoformat() for i in hace]
 
 
 def reaccionar(cl, uid, clave, emoji="🔥", csrf=True):

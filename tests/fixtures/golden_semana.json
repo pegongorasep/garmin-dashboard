@@ -24454,6 +24454,10 @@
    }
   ],
   "carreras": [],
+  "celebraciones": {
+   "cuerpo": null,
+   "hoy": []
+  },
   "composicion": null,
   "datos_al": "2026-11-04T11:00-06:00",
   "detalles": {
@@ -24675,6 +24679,7 @@
   "generado": "2026-11-18T09:00-06:00",
   "hoy": {
    "ayer": null,
+   "retomar": null,
    "semaforo": {
     "color": "sin_datos",
     "fuera": 0,
@@ -24705,6 +24710,7 @@
     }
    ],
    "tarjeta": {
+    "arriba_id": null,
     "aviso": null,
     "motivo": null,
     "opciones": [],
@@ -24714,6 +24720,7 @@
     "repetir": false,
     "sesion_id": null,
     "siguiente": "Ve a Ajustes para el siguiente bloque",
+    "siguiente_url": "/plan/acciones#siguiente",
     "texto": "Plan terminado",
     "tipo": "plan_terminado",
     "version": null
@@ -26721,6 +26728,7 @@
      "inicio": "2026-08-31",
      "km": 0,
      "min_camina": 0,
+     "min_sin_desglose": 0,
      "min_trote": 0,
      "minutos": 0,
      "plan_min": null
@@ -26731,6 +26739,7 @@
      "inicio": "2026-09-07",
      "km": 0,
      "min_camina": 0,
+     "min_sin_desglose": 0,
      "min_trote": 0,
      "minutos": 0,
      "plan_min": null
@@ -26741,6 +26750,7 @@
      "inicio": "2026-09-14",
      "km": 0,
      "min_camina": 0,
+     "min_sin_desglose": 0,
      "min_trote": 0,
      "minutos": 0,
      "plan_min": null
@@ -26751,6 +26761,7 @@
      "inicio": "2026-09-21",
      "km": 0,
      "min_camina": 0,
+     "min_sin_desglose": 0,
      "min_trote": 0,
      "minutos": 0,
      "plan_min": null
@@ -26761,6 +26772,7 @@
      "inicio": "2026-09-28",
      "km": 0,
      "min_camina": 0,
+     "min_sin_desglose": 0,
      "min_trote": 0,
      "minutos": 0,
      "plan_min": null
@@ -26771,6 +26783,7 @@
      "inicio": "2026-10-05",
      "km": 0,
      "min_camina": 0,
+     "min_sin_desglose": 0,
      "min_trote": 0,
      "minutos": 0,
      "plan_min": null
@@ -26781,6 +26794,7 @@
      "inicio": "2026-10-12",
      "km": 0,
      "min_camina": 0,
+     "min_sin_desglose": 0,
      "min_trote": 0,
      "minutos": 0,
      "plan_min": null
@@ -26791,6 +26805,7 @@
      "inicio": "2026-10-19",
      "km": 0,
      "min_camina": 0,
+     "min_sin_desglose": 0,
      "min_trote": 0,
      "minutos": 0,
      "plan_min": null
@@ -26807,6 +26822,7 @@
      "inicio": "2026-10-26",
      "km": 4.5,
      "min_camina": 10.0,
+     "min_sin_desglose": 0,
      "min_trote": 20.0,
      "minutos": 30.0,
      "plan_min": 80
@@ -26828,6 +26844,7 @@
      "inicio": "2026-11-02",
      "km": 4.5,
      "min_camina": 10.0,
+     "min_sin_desglose": 0,
      "min_trote": 20.0,
      "minutos": 30.0,
      "plan_min": 100
@@ -26838,6 +26855,7 @@
      "inicio": "2026-11-09",
      "km": 0,
      "min_camina": 0,
+     "min_sin_desglose": 0,
      "min_trote": 0,
      "minutos": 0,
      "plan_min": null
@@ -26848,6 +26866,7 @@
      "inicio": "2026-11-16",
      "km": 0,
      "min_camina": 0,
+     "min_sin_desglose": 0,
      "min_trote": 0,
      "minutos": 0,
      "plan_min": null
@@ -26919,7 +26938,7 @@
    "plan_min": null,
    "sesiones_total": 0
   },
-  "semana_hoy_idx": 2,
+  "semana_hoy_idx": 3,
   "semanas_hoy": [
    {
     "anterior": {
@@ -26989,6 +27008,7 @@
         "minutos": 30,
         "nombre": "Corrida",
         "partes": [],
+        "ref": "12d66579d1",
         "rpe": null,
         "sesion": {
          "estado": "hecha",
@@ -27143,6 +27163,7 @@
      "corridas": 1,
      "km": 4.5,
      "min_camina": 10.0,
+     "min_sin_desglose": 0,
      "min_trote": 20.0,
      "minutos": 30.0,
      "pct_trote": 66.7
@@ -27260,6 +27281,7 @@
         "minutos": 30,
         "nombre": "Corrida",
         "partes": [],
+        "ref": "69fc2fcacc",
         "rpe": 4.0,
         "sesion": {
          "estado": "hecha",
@@ -27475,9 +27497,113 @@
      "corridas": 1,
      "km": 4.5,
      "min_camina": 10.0,
+     "min_sin_desglose": 0,
      "min_trote": 20.0,
      "minutos": 30.0,
      "pct_trote": 66.7
+    }
+   },
+   {
+    "anterior": {
+     "km": 4.5,
+     "min_trote": 20.0,
+     "minutos": 30.0
+    },
+    "block": null,
+    "dias": [
+     {
+      "actividades": [],
+      "corrida": null,
+      "corridas_n": 0,
+      "dia_semana": "lun",
+      "fecha": "2026-11-09",
+      "luz": "sin_datos",
+      "otras": []
+     },
+     {
+      "actividades": [],
+      "corrida": null,
+      "corridas_n": 0,
+      "dia_semana": "mar",
+      "fecha": "2026-11-10",
+      "luz": "sin_datos",
+      "otras": []
+     },
+     {
+      "actividades": [],
+      "corrida": null,
+      "corridas_n": 0,
+      "dia_semana": "mié",
+      "fecha": "2026-11-11",
+      "luz": "sin_datos",
+      "otras": []
+     },
+     {
+      "actividades": [],
+      "corrida": null,
+      "corridas_n": 0,
+      "dia_semana": "jue",
+      "fecha": "2026-11-12",
+      "luz": "sin_datos",
+      "otras": []
+     },
+     {
+      "actividades": [],
+      "corrida": null,
+      "corridas_n": 0,
+      "dia_semana": "vie",
+      "fecha": "2026-11-13",
+      "luz": "sin_datos",
+      "otras": []
+     },
+     {
+      "actividades": [],
+      "corrida": null,
+      "corridas_n": 0,
+      "dia_semana": "sáb",
+      "fecha": "2026-11-14",
+      "luz": "sin_datos",
+      "otras": []
+     },
+     {
+      "actividades": [],
+      "corrida": null,
+      "corridas_n": 0,
+      "dia_semana": "dom",
+      "fecha": "2026-11-15",
+      "luz": "sin_datos",
+      "otras": []
+     }
+    ],
+    "estado": "pasada",
+    "extras": [],
+    "fin": "2026-11-15",
+    "fuera_plan": true,
+    "inicio": "2026-11-09",
+    "intensidad": {
+     "alto": 0.0,
+     "bajo": 0.0,
+     "limbo": 0.0,
+     "minutos": {
+      "Z1": 0.0,
+      "Z2": 0.0,
+      "Z3": 0.0,
+      "Z4": 0.0,
+      "Z5": 0.0
+     }
+    },
+    "kind": null,
+    "n": null,
+    "plan": null,
+    "sesiones": [],
+    "stats": {
+     "corridas": 0,
+     "km": 0,
+     "min_camina": 0,
+     "min_sin_desglose": 0,
+     "min_trote": 0,
+     "minutos": 0,
+     "pct_trote": null
     }
    },
    {
@@ -27576,6 +27702,7 @@
      "corridas": 0,
      "km": 0,
      "min_camina": 0,
+     "min_sin_desglose": 0,
      "min_trote": 0,
      "minutos": 0,
      "pct_trote": null

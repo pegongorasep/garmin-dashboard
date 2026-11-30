@@ -125,7 +125,8 @@ def racha_semanas(semanas: list, idx: int, hoy: date = None, data: dict = None, 
                               for a in data["activities"])
         return {"semanas": racha([tiene(k) for k in range(MAX_RACHA, 0, -1)], tiene(0)), "modo": "libre"}
     ok = lambda s: s.get("estado") == "pasada" and bool(s.get("plan")) and cumplimiento(s["plan"]["hechas"], s["plan"]["total"]) in ("completa", "casi")
-    return {"semanas": racha([ok(s) for s in semanas[:idx]]), "modo": "plan"}
+    # las de después del plan (`fuera_plan`) no la cortan: al terminar, la racha se queda como quedó
+    return {"semanas": racha([ok(s) for s in semanas[:idx] if not s.get("fuera_plan")]), "modo": "plan"}
 
 
 def adherencia(semanas: list, ultimas: int = 4):

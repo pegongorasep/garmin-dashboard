@@ -251,10 +251,12 @@ def resumen_semana_pasada(hoy: date, data: dict, config: dict, plan: dict, seman
 
 
 SEMANAS_ANTES_PLAN = 13
+SEMANAS_RECIENTES = 12   # hacia atrás desde hoy, fuera del plan: lo que mira el feed de Juntos (`feed.DIAS_ATRAS`)
 
 
 def build_semanas(hoy: date, data: dict, config: dict, plan: dict):
-    """(semanas_hoy, índice de la semana de hoy): las del plan (con repetidas) y, si hoy cae fuera, la de hoy."""
+    """(semanas_hoy, índice de la semana de hoy): las del plan (con repetidas), la de hoy y las pasadas con actividades que quedan fuera
+    del plan (hasta 13 antes de que empiece; sin plan o ya terminado, seguidas hasta hoy desde la primera de las últimas 12)."""
     inicio = monday(date.fromisoformat(config["plan_start"]))
     total = _total_semanas(config, plan)
     # Hasta 13 semanas previas al plan, desde la primera con alguna actividad (solo calendario real, sin plan).
@@ -263,11 +265,17 @@ def build_semanas(hoy: date, data: dict, config: dict, plan: dict):
     antes = {min(previas) + timedelta(weeks=i) for i in range((inicio - min(previas)).days // 7)} if previas else set()
     if monday(hoy) < inicio:
         antes.add(monday(hoy))   # la semana de hoy, aunque esté vacía, es «antes del plan»
-    inicios = sorted({inicio + timedelta(weeks=i) for i in range(total)} | {monday(hoy)} | antes)
+    inicios = {inicio + timedelta(weeks=i) for i in range(total)} | {monday(hoy)} | antes
+    # Sin plan, o con el plan ya terminado, las semanas que van de entonces a hoy: sin ellas esas actividades no salen en ningún lado.
+    primera = monday(hoy) - timedelta(weeks=SEMANAS_RECIENTES)
+    recientes = [x for x in (monday(mt_comun.day_of(a)) for a in data["activities"]) if primera <= x < monday(hoy)]
+    huecos = {min(recientes) + timedelta(weeks=i) for i in range((monday(hoy) - min(recientes)).days // 7)} - inicios if recientes else set()
+    inicios = sorted(inicios | huecos)
     # Siempre se abre en la semana de hoy; antes de que empiece el plan, esa semana liga a la semana 1.
     hoy_i = inicios.index(monday(hoy))
     empieza = {"plan_empieza": {"texto": texto_inicio_plan(inicio), "idx": inicios.index(inicio)}} if total and monday(hoy) < inicio else {}
     semanas = [{**build_semana(i, hoy, data, config, plan), **({"antes_plan": True} if i in antes else {}),
+                **({"fuera_plan": True} if i in huecos else {}),
                 **(empieza if i == monday(hoy) else {})} for i in inicios]
     return semanas, hoy_i
 

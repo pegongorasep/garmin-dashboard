@@ -1,5 +1,5 @@
 import json
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -292,6 +292,35 @@ def test_semanas_antes_del_plan_sin_actividad_y_tope():
     assert not any(s["inicio"] < "2026-10-05" for s in out["semanas_hoy"] if s.get("antes_plan"))
     out = _antes([_act(1, "2026-10-05", "running")])                                       # justo 13 semanas
     assert len([s for s in out["semanas_hoy"] if s.get("antes_plan")]) == 13
+
+
+def test_semanas_despues_del_plan_van_seguidas_hasta_hoy():
+    # plan de 2 semanas (26 oct y 2 nov) ya terminado: del 9 nov a hoy no faltan semanas, aunque una no tenga actividad
+    out = _antes([_act(1, "2026-10-27", "running"), _act(2, "2026-11-10", "running"), _act(3, "2026-11-24", "running")],
+                 plan_start="2026-10-26", hoy=datetime(2026, 12, 2, 12, 0, tzinfo=ZoneInfo("America/Merida")))
+    sems = out["semanas_hoy"]
+    assert [s["inicio"] for s in sems] == ["2026-10-26", "2026-11-02", "2026-11-09", "2026-11-16", "2026-11-23", "2026-11-30"]
+    assert [bool(s.get("fuera_plan")) for s in sems] == [False, False, True, True, True, False]
+    assert all(s["plan"] is None and s["n"] is None for s in sems[2:]) and sems[4]["stats"]["corridas"] == 1
+    assert out["semana_hoy_idx"] == 5
+
+
+@pytest.mark.parametrize("inicio", ["2026-01-05", "2026-11-09"])   # los de fábrica o un inicio reciente
+def test_semanas_sin_plan_incluyen_las_ultimas_12(inicio):
+    hoy = datetime(2026, 11, 30, 12, 0, tzinfo=ZoneInfo("America/Merida"))   # lunes: antes solo salía la semana de hoy
+    data = {**fixture(), "activities": [_act(1, "2026-08-01", "running"), _act(2, "2026-10-20", "running"), _act(3, "2026-11-29", "running")]}
+    sems, i = construir_semanas.build_semanas(hoy.date(), data, {**CONFIG_FIXTURE, "plan_start": inicio, "sin_plan": True},
+                                              {"start": inicio, "weeks": []})
+    inicios = [s["inicio"] for s in sems]
+    assert inicios == [(date(2026, 10, 19) + timedelta(weeks=k)).isoformat() for k in range(7)] and i == 6   # la de agosto queda fuera
+    assert sum(s["stats"]["corridas"] for s in sems) == 2
+
+
+def test_la_racha_del_plan_no_se_corta_con_las_semanas_de_despues():
+    completa = {"estado": "pasada", "plan": {"hechas": 3, "total": 3}}
+    despues = {"estado": "pasada", "plan": None, "fuera_plan": True}
+    assert semanal.racha_semanas([completa, completa, despues, despues], 4)["semanas"] == 2
+    assert semanal.racha_semanas([completa, completa, {**despues, "fuera_plan": False}], 3)["semanas"] == 0
 
 
 def test_sin_semanas_de_plan_con_inicio_futuro_no_truena():
