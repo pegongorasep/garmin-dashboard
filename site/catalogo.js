@@ -32,8 +32,20 @@ const semana = (i, desde = new Date(2026, 8, 7)) => { const f = new Date(desde);
 const GRUPOS = { "Tu viaje": [], "Marca": [], "Contenedores": [], "Controles": [], "Navegación": [], "Datos": [], "Gráficas": [], "Grupo": [], "Celebraciones": [] };   // Tu viaje, arriba: se revisa en el teléfono
 /** Una sección del catálogo: grupo, nombre, función de DS, qué es y los ejemplos. */
 function def(grupo, nombre, fn, que, ...ejemplos) {
-  GRUPOS[grupo].push(h("section", { class: "comp", id: `c-${fn.toLowerCase().replace(/[^a-z]+/g, "-").replace(/^-|-$/g, "")}` },
-    h("h3", {}, nombre, h("code", {}, fn)), h("p", { class: "que" }, que), h("div", { class: "muestra" }, ...ejemplos)));
+  GRUPOS[grupo].push({ id: `c-${fn.toLowerCase().replace(/[^a-z]+/g, "-").replace(/^-|-$/g, "")}`,
+    titulo: h("h3", {}, nombre, h("code", {}, fn)), cuerpo: [h("p", { class: "que" }, que), h("div", { class: "muestra" }, ...ejemplos)] });
+}
+/** El bloque cerrado, que se abre al tocar su nombre; el único de su grupo (`solo`) va a la vista. */
+const nodoBloque = ({ id, titulo, cuerpo }, solo) => (solo
+  ? h("section", { class: "comp", id }, titulo, ...cuerpo)
+  : h("details", { class: "comp", id }, h("summary", {}, titulo, DS.ico("flecha-abajo")), h("div", { class: "cat-cuerpo" }, ...cuerpo)));
+/** Un grupo cerrado con cuántos bloques trae. Su nombre se queda pegado arriba; al cerrarlo desde ahí, la página vuelve a él. */
+function nodoGrupo(nombre, bloques) {
+  const g = h("details", { class: "cat-grupo" },
+    h("summary", {}, h("h2", {}, nombre), h("span", { class: "cat-cuenta" }, bloques.length), DS.ico("flecha-abajo")),
+    h("div", { class: "cat-cuerpo" }, bloques.map((b) => nodoBloque(b, bloques.length === 1))));
+  g.addEventListener("toggle", () => { if (!g.open && g.getBoundingClientRect().top < 0) g.scrollIntoView(); });
+  return g;
 }
 
 // Marca
@@ -380,4 +392,4 @@ for (const [tipo, nombre, datos, lineas] of CELEBRACIONES) {
 }
 
 const raiz = document.getElementById("catalogo");
-for (const [grupo, secciones] of Object.entries(GRUPOS)) raiz.append(h("h2", { class: "grupo" }, grupo), ...secciones);
+for (const [grupo, bloques] of Object.entries(GRUPOS)) raiz.append(nodoGrupo(grupo, bloques));

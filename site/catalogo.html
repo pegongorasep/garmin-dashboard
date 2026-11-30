@@ -12,14 +12,30 @@
 <link rel="stylesheet" href="viaje.css">
 <style>
   body { padding-inline: 16px; padding-block: 8px 48px; }
-  main { max-width: 720px; margin-inline: auto; display: grid; gap: var(--space-24); }
+  main { max-width: 720px; margin-inline: auto; }
   .cat-top { display: flex; align-items: center; gap: var(--space-8); max-width: 720px; margin-inline: auto; padding-block: var(--space-8); }
   .cat-top h1 { flex: 1; margin: 0; font: 600 19px/24px var(--font-sans); }
-  h2.grupo { margin: var(--space-16) 0 0; font: 600 11px/14px var(--font-sans); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
-  .comp { display: grid; gap: var(--space-8); min-width: 0; }
-  .comp > h3 { margin: 0; font: 600 15px/20px var(--font-sans); }
-  .comp > h3 code { margin-left: var(--space-8); font: 400 12px/16px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--muted); }
-  .comp > .que { margin: 0; color: var(--ink-2); font-size: 12.5px; line-height: 17px; }
+  /* grupos y bloques plegables */
+  .cat-grupo { min-width: 0; border-bottom: 1px solid var(--grid); }
+  .cat-grupo > summary, .comp > summary { display: flex; align-items: center; gap: var(--space-8); list-style: none; cursor: pointer; }
+  .cat-grupo > summary::-webkit-details-marker, .comp > summary::-webkit-details-marker { display: none; }
+  .cat-grupo > summary:focus-visible, .comp > summary:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+  .cat-grupo > summary { position: sticky; top: 0; z-index: 51; min-height: 48px; background: var(--page); }
+  .cat-grupo[open] > summary { border-bottom: 1px solid var(--grid); }
+  .cat-grupo h2 { flex: 1; margin: 0; font: 600 15px/20px var(--font-sans); }
+  .cat-cuenta { color: var(--muted); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+  .cat-grupo > summary > .ico, .comp > summary > .ico { flex: none; color: var(--ink-2); }
+  .cat-grupo[open] > summary > .ico, .comp[open] > summary > .ico { transform: rotate(180deg); }
+  .cat-grupo > .cat-cuerpo { display: grid; grid-template-columns: minmax(0, 1fr); padding-left: var(--space-8); }
+  .comp { min-width: 0; }
+  details.comp + details.comp { border-top: 1px solid var(--grid); }
+  .comp > summary { min-height: 44px; padding-block: var(--space-4); }
+  .comp > summary > h3 { flex: 1; min-width: 0; }
+  section.comp, .comp > .cat-cuerpo { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-8); padding-block: var(--space-8) var(--space-16); }
+  .comp h3 { margin: 0; font: 600 13.5px/19px var(--font-sans); overflow-wrap: anywhere; }
+  .comp h3 code { margin-left: var(--space-8); font: 400 12px/16px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--muted); }
+  .comp .que { margin: 0; color: var(--ink-2); font-size: 12.5px; line-height: 17px; }
+  .muestra .barra-coach { position: static; }   /* aquí es un ejemplo: no se pega encima del nombre del grupo */
   .muestra { display: grid; gap: var(--space-12); min-width: 0; align-content: start; }
   .cat-ciudades { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: var(--space-8); }
   .cat-ciudad { display: grid; justify-items: center; align-content: start; gap: var(--space-4); min-width: 0; padding: var(--space-8) var(--space-4); border: 0; border-radius: var(--radius-inner);

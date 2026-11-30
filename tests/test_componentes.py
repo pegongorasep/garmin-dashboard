@@ -2,6 +2,7 @@
 en el catálogo, y /diseno solo para el admin."""
 import json
 import re
+import subprocess
 from html import unescape
 from pathlib import Path
 
@@ -9,6 +10,7 @@ import viaje
 from web.sitio import ESTATICOS_SITE
 from web.modelos import Usuario
 from ayudas import crear_usuario, entrar
+from test_sitio_arte import con_node
 
 ROOT = Path(__file__).resolve().parent.parent
 CSS = (ROOT / "site" / "componentes.css").read_text()
@@ -128,6 +130,30 @@ def test_catalogo_no_es_estatico_y_los_nuevos_si():
     assert "catalogo.html" not in ESTATICOS_SITE
     for nombre in ("base.js", "componentes.js", "componentes.css"):
         assert nombre in ESTATICOS_SITE
+
+
+@con_node
+def test_catalogo_entra_plegado_con_cuenta_y_el_bloque_unico_a_la_vista():
+    codigo = (ROOT / "site" / "catalogo.js").read_text(encoding="utf-8")
+    armado = codigo[codigo.index("const GRUPOS ="):codigo.index("// Marca\n")]
+    final = codigo[codigo.index("const raiz ="):]
+    js = """
+const h = (tag, attrs, ...hijos) => ({ tag, ...attrs, hijos: hijos.flat(), addEventListener() {} });
+const DS = { ico: (n) => h("svg", {}) };
+const main = h("main", {});
+main.append = (n) => main.hijos.push(n);
+const document = { getElementById: () => main };
+""" + armado + """
+def("Marca", "Uno", "DS.uno()", "q", "ej");
+def("Marca", "Dos", "DS.dos()", "q", "ej");
+def("Tu viaje", "Solo", "ESCENAS.abrir()", "q", "ej");
+""" + final + """
+const ve = (n) => [n.tag, "open" in n, n.hijos[0].hijos[1].hijos[0], n.hijos[1].hijos.map((b) => [b.tag, "open" in b, b.id])];
+console.log(JSON.stringify(main.hijos.filter((g) => g.hijos[1].hijos.length).map(ve)));
+"""
+    r = json.loads(subprocess.run(["node", "-e", js], capture_output=True, text=True, check=True).stdout)
+    assert r == [["details", False, 1, [["section", False, "c-escenas-abrir"]]],
+                 ["details", False, 2, [["details", False, "c-ds-uno"], ["details", False, "c-ds-dos"]]]]
 
 
 def test_orden_de_scripts_del_sitio():
