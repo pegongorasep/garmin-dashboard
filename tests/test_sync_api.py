@@ -65,6 +65,14 @@ def test_falla_github_y_limite(ctx, gh):
     assert r.status_code == 429 and r.json()["error"] == "limite"
 
 
+def test_los_meses_del_historial_que_llegan_no_cuentan_para_el_limite(ctx, gh):
+    cl, uid, tk = listo(ctx, gh)
+    with ctx.sesiones() as db:
+        db.add_all([Sincronizacion(usuario_id=uid, tipo="historial", estado="ok") for _ in range(8)])
+        db.commit()
+    assert cl.post("/api/sync", data={"csrf": tk}).status_code == 200
+
+
 @pytest.mark.parametrize("paso,hechos,total,pct,txt", [
     (None, None, None, 5, "Despertando"), ("prepara", None, None, 15, "Calentando"), ("busca", None, None, 25, "Buscando"),
     ("encuentra", None, 12, 30, "Encontramos 12 actividades"), ("detalles", 5, 12, 49, "Bajando tus kilómetros · 5 de 12"),

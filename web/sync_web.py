@@ -189,7 +189,8 @@ def api_sync_pedir(request: Request, form=Depends(formulario), usuario=Depends(a
     tipo = "historial" if usuario.historial_pendiente else "treinta" if pedido == "treinta" else "normal"
     desde = ahora() - timedelta(hours=1)
     hechos = db.scalar(select(func.count()).select_from(Sincronizacion).where(
-        Sincronizacion.usuario_id == usuario.id, Sincronizacion.tipo != "programada", Sincronizacion.creada > desde))
+        Sincronizacion.usuario_id == usuario.id, Sincronizacion.tipo != "programada", Sincronizacion.creada > desde,
+        ~((Sincronizacion.tipo == "historial") & (Sincronizacion.estado == "ok"))))   # los meses del historial que llegan solos no cuentan
     if hechos >= DISPAROS_POR_HORA:
         return JSONResponse({"error": "limite", "texto": t("sync.limite")}, status_code=429)
     gh = conexion.app_de(request.app, settings)
