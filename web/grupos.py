@@ -179,7 +179,8 @@ def api_grupo(gid: int, request: Request, usuario=Depends(actual), db: Session =
                          for m, u in miembros],
             "total": res["total"], "insignias": res["insignias"], "novedades": res["novedades"],
             "emoji_cat": grupos_resumen.EMOJI_CATEGORIA, "admin_url": f"/grupos/{gid}",
-            "viaje": _viaje().resumen(db, gid, p[1].rol == "admin", request.state.idioma)}
+            "viaje": _viaje().resumen(db, gid, p[1].rol == "admin", request.state.idioma),
+            "monitos": _viaje().monitos(db, gid, usuario.id, _viaje().hoy_de(request, db, usuario))}
 
 
 @router.get("/grupos/nuevo")

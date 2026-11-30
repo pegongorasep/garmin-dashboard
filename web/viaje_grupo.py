@@ -20,6 +20,7 @@ from sqlalchemy.orm import Session
 
 import viaje as datos_viaje
 from dashboard import viaje as v
+from dashboard.fechas import lunes
 
 from . import ajustes_web, grupos, perfil, viaje_km, viaje_lugares
 from .deps import actual, formulario, get_db
@@ -402,6 +403,36 @@ def resumen(db: Session, grupo_id: int, admin: bool, idioma: str = "es") -> dict
     if r and sentido == "regreso":
         r = _lado(datos_viaje.cargar(viaje.pais, idioma), r, sentido)[1]
     return {"estado": estado, "ruta": r["nombre"] if r else None, "sentido": sentido}
+
+
+EN_GRUPO = 5   # monitos grandes de la página del grupo
+
+
+def monitos(db: Session, grupo_id: int, yo: int, hoy: date) -> list[dict]:
+    """Los monitos grandes de la página del grupo (`GET /api/grupos/<id>` › `monitos`), máximo `EN_GRUPO`, con la regla de `v.peloton`:
+    tú, quienes más km llevan y, si faltan, quienes no han corrido. Con viaje en camino cuentan los km de la vuelta en curso; si no, los de
+    esta semana (correr y caminar). Solo miembros sin pausa; quien mira en pausa sale solo. En orden alfabético, sin km.
+    -> [{nombre (el de pila), foto, color, yo}]"""
+    viaje = viaje_de(db, grupo_id)
+    d = _Datos(db, viaje, grupo_id, miembros=True)
+    activos = {u.id: u for m, u in d.miembros if not m.pausado}
+    if yo not in activos:
+        activos = {u.id: u for m, u in d.miembros if u.id == yo}
+    if viaje is not None and viaje.ruta:
+        km: dict[int, float] = {}
+        for t in _de_la_ruta(d.tramos, viaje.ruta, viaje.sentido or "ida"):
+            if t.usuario_id in activos:
+                km[t.usuario_id] = km.get(t.usuario_id, 0.0) + d.km_vivo(t)
+    else:
+        km = {u: sum(k for _, k in acts) for u, acts in viaje_km.de_personas(db, set(activos), lunes(hoy)).items()}
+    color = (colores_de((t.usuario_id for t in d.tramos), [*(u.id for m, u in d.miembros if not m.pausado), yo]) if d.tramos
+             else colores_de((), [u.id for _, u in d.miembros]))
+    nombre = lambda u: (grupos.nombre_de(activos[u]).casefold(), u)   # noqa: E731
+    filas = [{"uid": u, "km": km.get(u, 0.0), "yo": u == yo} for u in sorted(activos, key=nombre)]
+    salen, _ = v.peloton(filas, EN_GRUPO, EN_GRUPO)
+    fotos = perfil.urls_foto(db, [f["uid"] for f in salen])
+    return [{"nombre": (activos[f["uid"]].nombre or grupos.nombre_de(activos[f["uid"]])).split()[0], "foto": fotos.get(f["uid"]),
+             "color": color[f["uid"]], "yo": f["yo"]} for f in salen]
 
 
 def _corredores_hoy(d: _Datos, tramos: list[ViajeTramo], yo: int) -> list[dict]:

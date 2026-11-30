@@ -111,7 +111,7 @@ Plan, ajustes y datos propios
 - `logros.py`: tabla `logros` (semanas completas y planes terminados; carreras en vivo de `data.json`); `registrar` (idempotente: lee antes y no escribe si no hay cambios; solo la propia persona) y `resumen` (`ui.logros`, perfil de grupo). Lógica.
 
 Social
-- `grupos.py`: crear, unirse con liga, salir, pausar lo compartido. `GET /api/grupos` manda por grupo `cabezas` [{foto, color}] (máximo 3: la propia primero y quienes más km llevan esta semana, hasta llenar aunque no lleven km, sin pausa, en orden alfabético y sin nombres ni km; en pausa, solo la propia; color de `viaje_grupo.colores_de`). Rutas. `grupos_resumen.py`: tarjetas de avance (solo campos de lista blanca). Lógica.
+- `grupos.py`: crear, unirse con liga, salir, pausar lo compartido. `GET /api/grupos` manda por grupo `cabezas` [{foto, color}] (máximo 3: la propia primero y quienes más km llevan esta semana, hasta llenar aunque no lleven km, sin pausa, en orden alfabético y sin nombres ni km; en pausa, solo la propia; color de `viaje_grupo.colores_de`). `GET /api/grupos/<id>` manda `monitos` (`viaje_grupo.monitos`: máximo 5 [{nombre de pila, foto, color, yo}] con la regla de `peloton`; km de la vuelta en curso con viaje en camino, si no de esta semana; quien mira en pausa sale solo). Rutas. `grupos_resumen.py`: tarjetas de avance (solo campos de lista blanca). Lógica.
 - `feed.py`: feed de «Juntos», reacciones y comentarios. Rutas. `persona.py`: `/api/juntos/persona/<id>`. Rutas.
 
 Coach y MCP
