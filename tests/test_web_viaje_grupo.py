@@ -125,7 +125,8 @@ def test_sin_empezar_lista_blanca_y_puede_elegir(m):
     ids = [r["id"] for r in a["rutas"]]
     assert ids[:3] == ["cancun", "bacalar", "vuelta"] and "progreso" in ids and len(ids) == len(set(ids))   # de grupo y personales, sin repetir
     assert a["textos"]["ritmo"] != b["textos"]["ritmo"]
-    assert set(a["rutas"][0]) == {"id", "nombre", "km", "dato", "dibujo", "paradas", "avance_km", "pct", "hecha", "recomendada", "en_curso", "detalle"}
+    assert set(a["rutas"][0]) == {"id", "nombre", "km", "dato", "dibujo", "paradas", "avance_km", "pct", "hecha", "recomendada", "en_curso", "detalle", "vista"}
+    assert set(a["rutas"][0]["vista"]) == {"km", "pct", "resumen", "linea", "mini", "mapa_alt", "personas", "otros"}
 
 
 def test_iniciar_reparto_alfabetico_sin_ranking_y_privacidad(m):
@@ -514,3 +515,19 @@ def test_grupo_resumen_del_viaje_usa_el_idioma(m):
     cl.cookies.set("idioma", "en")
     assert cl.get(f"/api/grupos/{m.gid}").json()["viaje"] == {"estado": "en_camino", "ruta": "Around Holland"}
     assert cl.get(f"/api/grupos/{m.gid}/viaje").json()["ruta"]["nombre"] == "Around Holland"
+
+
+def test_cada_ruta_del_grupo_trae_su_avance_y_su_reparto(m):
+    a = m.ver().json()
+    assert all(r["vista"]["km"] == 0 and r["vista"]["personas"] == [] for r in a["rutas"])
+    m.elegir("progreso")
+    m.corre("Ana", 21, 10.0)
+    m.corre("Beto", 21, 5.0)
+    m.elegir("izamal")
+    r = m.ver().json()
+    por = {x["id"]: x["vista"] for x in r["rutas"]}
+    assert por["izamal"]["personas"] == r["personas"] and por["izamal"]["otros"] == r["otros"] and por["izamal"]["linea"] == r["textos"]["siguiente"]
+    assert por["progreso"]["km"] == 15.0 and por["progreso"]["mini"] == "Si el grupo cambia a esta ruta, sigue desde el km 15."
+    assert {p["nombre"]: p["km"] for p in por["progreso"]["personas"]} == {"Ana P": 10.0, "Beto P": 5.0, "Carla P": 0.0}
+    assert por["bacalar"]["km"] == 0 and por["bacalar"]["mini"] == "Si el grupo cambia a esta ruta, empieza desde cero."
+    assert m.ver("Beto").json()["rutas"][0]["vista"]["personas"][1]["yo"] is True

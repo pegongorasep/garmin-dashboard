@@ -110,6 +110,27 @@ def pasaporte(db: Session, request: Request, usuario: Usuario, hoy: date) -> dic
             "hojas": hojas, "orden": orden}
 
 
+def vista_propia(av: dict, textos: dict, estado: str) -> dict:
+    """Lo que se pinta bajo el mapa para la ruta en curso o la recién terminada."""
+    en = estado == "en_camino"
+    return {"km": av["km"], "pct": av["pct"], "resumen": textos["resumen"], "linea": textos["siguiente" if en else "ritmo"],
+            "mini": textos["ritmo"] if en else "", "mapa_alt": textos["mapa_alt"]}
+
+
+def vista_otra(request: Request, pais: dict, ruta: dict, km: float, hecha: bool, detalle: str, estado: str, ritmo: str,
+               prefijo: str = "viaje.") -> dict:
+    """Lo que se pinta al mirar otra ruta: su avance guardado, cuánto mide y, en camino, desde dónde seguiría si se elige (`prefijo`
+    cambia a los textos del grupo). Sin ruta en curso, debajo va el mismo aviso del viaje (`ritmo`)."""
+    av = v.avance(ruta, km)
+    mini = ritmo
+    if estado == "en_camino":
+        clave = "ruta_guardada" if av["km"] > 0 else "ruta_hecha" if hecha else "ruta_nueva"
+        mini = _t(request, prefijo + clave, km=_num(av["km"]))
+    cifras = {"km": _num(av["km"]), "total": _num(ruta["km"])}
+    return {"km": av["km"], "pct": av["pct"], "resumen": _t(request, "viaje.resumen", **cifras), "linea": detalle, "mini": mini,
+            "mapa_alt": _t(request, "viaje.mapa_alt_ruta", pais=pais["nombre"], inicio=pais["inicio"]["nombre"], ruta=ruta["nombre"], **cifras)}
+
+
 def armar(db: Session, request: Request, usuario: Usuario, pais_id: str | None = None) -> dict:
     """El estado de «Tu viaje» de esta persona (revisa la llegada primero). Es lo único que sale por la API. `pais_id` (de `?pais=`, lista
     blanca; uno raro se ignora) solo se mira para ver las rutas de un país antes de empezar o, tras llegar, antes de elegir la siguiente
@@ -126,7 +147,7 @@ def armar(db: Session, request: Request, usuario: Usuario, pais_id: str | None =
     rutas = pais["rutas"]
     ritmo = v.ritmo_semanal(viaje_km.de_persona(db, usuario.id, hoy - timedelta(days=27)), hoy)
     hechas = set(db.scalars(select(Sello.ruta).where(Sello.usuario_id == usuario.id, Sello.pais == pais_id, Sello.clave == "p")))
-    guardado = viaje_estado.km_por_ruta(db, usuario, viaje, rutas) if viaje is not None else {}
+    guardado = viaje_estado.km_por_ruta(db, usuario, viaje_real, rutas) if viaje_real is not None else {}   # también al mirar otro país
     pendientes = [r for r in rutas if r["id"] not in hechas] or rutas
     recomendada = v.recomendada(pendientes, ritmo, SEMANAS_META)
 
@@ -168,10 +189,12 @@ def armar(db: Session, request: Request, usuario: Usuario, pais_id: str | None =
     for r in rutas:
         gk = guardado.get(r["id"], 0.0)
         dur = _duracion(request, r["km"], ritmo)
+        detalle = _t(request, "viaje.fila", km=_num(r["km"]), dur=dur) if dur else _t(request, "viaje.fila_sin_ritmo", km=_num(r["km"]))
+        vista = vista_propia(av, textos, estado) if ruta and r["id"] == ruta["id"] \
+            else vista_otra(request, pais, r, gk, r["id"] in hechas, detalle, estado, textos["ritmo"])
         filas.append({**_ruta(r), "avance_km": round(min(gk, r["km"]), 1), "pct": round(min(100.0, gk / r["km"] * 100), 1),
                       "hecha": r["id"] in hechas, "recomendada": r["id"] == recomendada and r["id"] not in hechas,
-                      "en_curso": r["id"] == en_curso,
-                      "detalle": _t(request, "viaje.fila", km=_num(r["km"]), dur=dur) if dur else _t(request, "viaje.fila_sin_ritmo", km=_num(r["km"]))})
+                      "en_curso": r["id"] == en_curso, "detalle": detalle, "vista": vista})
     return {"estado": estado, "pais": {"id": pais_id, "nombre": pais["nombre"], "corto": pais["corto"]},
             "paises": [{"id": p, "corto": datos_viaje.cargar(p, idioma)["corto"]} for p in datos_viaje.PAISES], "previa": previa,
             "mapa": _mapa(pais), "ruta": _ruta(ruta) if ruta else None,

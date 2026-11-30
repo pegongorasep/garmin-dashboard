@@ -1,5 +1,5 @@
 /* Tu viaje (Progreso › Tu viaje). Se pide solo al abrir el segmento. Colores y espacios solo con variables de tokens.css.
-   Altura fija: elegir una ruta no cambia lo alto de nada (el mapa tiene proporción fija y los textos, ranuras reservadas). */
+   Altura fija: mirar una ruta no cambia lo alto de nada (el mapa tiene proporción fija y los datos de todas las rutas van encimados). */
 .v-raiz { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-12); }
 .v-card { position: relative; background: var(--surface); border-radius: var(--radius-card); box-shadow: var(--shadow-card); overflow: hidden; }
 .v-cuerpo { padding: var(--space-16); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-8); }
@@ -9,7 +9,7 @@
 .v-mapa { position: relative; background: var(--viaje-mar); aspect-ratio: 400 / 390; }
 .v-mapa svg { display: block; width: 100%; height: 100%; }
 .v-chips { position: absolute; top: var(--space-8); left: var(--space-8); right: var(--space-8); display: flex; justify-content: space-between; gap: var(--space-8); pointer-events: none; }
-.v-chips > * { pointer-events: auto; background: var(--surface); color: var(--ink); border-radius: var(--radius-pill); min-height: 40px; padding: 0 var(--space-12); box-shadow: var(--shadow-card); font: 600 12.5px/40px var(--font-sans); border: 0; }
+.v-chips > * { pointer-events: auto; background: var(--surface); color: var(--ink); border-radius: var(--radius-pill); min-height: 44px; padding: 0 var(--space-12); box-shadow: var(--shadow-card); font: 600 12.5px/44px var(--font-sans); border: 0; }
 .v-chips > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .v-chips button { cursor: pointer; }
 .v-chips button:focus-visible, .v-ruta:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
@@ -33,17 +33,24 @@
 .v-mini { color: var(--muted); font-size: 12.5px; min-height: 2.9em; }
 .v-aviso { margin: 0; min-height: 1.5em; color: var(--bad); font-size: 13px; }
 
-.v-rutas { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-8); }
-.v-ruta { display: grid; grid-template-columns: 46px minmax(0, 1fr); gap: var(--space-12); align-items: center; width: 100%; min-height: 62px; padding: var(--space-8) var(--space-12);
-  text-align: left; cursor: pointer; color: var(--ink); background: var(--surface); border: 0; border-radius: var(--radius-inner); box-shadow: inset 0 0 0 1px var(--grid); font: 600 14px/1.25 var(--font-sans); }
-.v-ruta-t { min-width: 0; display: block; overflow-wrap: anywhere; }
-.v-slot { display: block; min-height: 22px; margin-top: var(--space-4); }
-.v-ruta small { display: block; min-height: 2.5em; font-weight: 400; font-size: 12.5px; color: var(--ink-2); }
-.v-ruta[aria-pressed="true"], .v-ruta[aria-current="true"] { box-shadow: inset 0 0 0 2px var(--accent); }
+/* La fila de rutas, pegada bajo el mapa: se desliza de lado y todos los botones miden lo mismo. Mostrada = aro; en curso = fondo e insignia llena. */
+.v-fila-rutas { display: flex; gap: var(--space-8); min-width: 0; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin; padding: var(--space-12) var(--space-16) var(--space-4); }
+.v-ruta { flex: 0 0 8.75rem; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(2.5em, auto) auto auto; justify-items: center; align-content: start; gap: var(--space-4);
+  min-width: 0; min-height: 44px; padding: var(--space-8); text-align: center; cursor: pointer; color: var(--ink); background: var(--surface); border: 0; border-radius: var(--radius-inner);
+  box-shadow: inset 0 0 0 1px var(--grid); font: 600 13px/1.25 var(--font-sans); }
+.v-ruta[aria-current="true"] { background: var(--accent-bg); }
+.v-ruta[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--accent); }
+.v-rn { display: block; max-width: 100%; align-self: center; overflow-wrap: anywhere; }
+.v-ruta small { font-weight: 400; font-size: 12px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.v-slot { display: block; min-height: 22px; }
+/* Los datos de todas las rutas en la misma casilla (se ve solo la mostrada): la tarjeta no cambia de alto al mirar otra. */
+.v-paneles { display: grid; grid-template-columns: minmax(0, 1fr); }
+.v-panel { grid-area: 1 / 1; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-8); align-content: start; min-width: 0; visibility: hidden; }
+.v-panel.on { visibility: visible; }
 .v-ins { display: inline-block; font: 700 10.5px var(--font-sans); font-style: normal; color: var(--accent); background: var(--accent-bg); border-radius: var(--radius-pill); padding: 5px 9px; white-space: nowrap; }
 .v-ins.suave { color: var(--ink-2); background: var(--page); }
 .v-ins.ok { color: var(--ok); background: var(--ok-bg); }
-.v-ruta.v-lee { cursor: default; }
+.v-ruta[aria-current="true"] .v-ins { color: var(--on-accent); background: var(--accent); }
 
 /* Tu viaje de grupo (V5b): la leyenda va en el mismo orden que los trozos del mapa; renglones de altura fija y nombres con puntos suspensivos. */
 .v-leyenda { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }

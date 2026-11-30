@@ -1,4 +1,4 @@
-// Tu viaje (Progreso › Tu viaje): el mapa, la ruta y la lista de rutas. Se pide solo al abrir el segmento (vista_progreso.js).
+// Tu viaje (Progreso › Tu viaje): el mapa, la ruta y la fila de rutas. Se pide solo al abrir el segmento (vista_progreso.js).
 // Python decide el estado y los textos (GET /api/viaje); aquí solo se dibuja. Sin librerías. Colores solo con variables de tokens.css.
 const VIAJE = (() => {
   const W = 400, H = 390;
@@ -305,19 +305,68 @@ const VIAJE = (() => {
     document.body.append(dl); dl.showModal();
   }
   function insignia(x) {
-    if (x.hecha) return h("em", { class: "v-ins ok" }, T("sitio.viaje.hecha"));
     if (x.en_curso) return h("em", { class: "v-ins" }, T("sitio.viaje.aqui"));
+    if (x.hecha) return h("em", { class: "v-ins ok" }, T("sitio.viaje.hecha"));
     if (x.recomendada) return h("em", { class: "v-ins" }, T("sitio.viaje.recomendada"));
     if (x.avance_km > 0) return h("em", { class: "v-ins suave" }, T("sitio.viaje.guardado", { km: Math.floor(x.avance_km) }));
     return null;
   }
-  /** Una ruta de la lista: botón (con `estado` = ["aria-pressed"|"aria-current", valor]) o, sin `onclick`, un renglón que solo se lee. */
-  function filaRuta(x, estado, onclick) {
-    const hijos = [svgDib(x.dibujo), h("span", { class: "v-ruta-t" }, x.nombre, h("small", {}, x.detalle), h("span", { class: "v-slot" }, insignia(x)))];
-    if (!onclick) return h("div", { class: "v-ruta v-lee", id: "v-fila-" + x.id }, ...hijos);
-    const b = h("button", { type: "button", class: "v-ruta", id: "v-fila-" + x.id, [estado[0]]: estado[1] }, ...hijos);
-    b.addEventListener("click", () => onclick(b));
-    return b;
+  /** La ruta que se ve al abrir: la del viaje (en curso o recién terminada) y, sin ella, la recomendada. */
+  const rutaInicial = (d) => (d.ruta || d.rutas.find((x) => x.id === d.recomendada) || d.rutas.find((x) => x.recomendada) || d.rutas[0]).id;
+  /** Deja a la vista el botón de la ruta mostrada moviendo solo la fila (nunca la página). */
+  function aLaVista(fila, b) {
+    if (!fila.clientWidth || !b) return;
+    const f = fila.getBoundingClientRect(), r = b.getBoundingClientRect(), m = 16;
+    if (r.left < f.left + m) fila.scrollLeft -= f.left + m - r.left;
+    else if (r.right > f.right - m) fila.scrollLeft += r.right - f.right + m;
+  }
+  /** La tarjeta del mapa con la fila de rutas debajo, igual para Tu viaje y el del grupo. Tocar una ruta solo la muestra: cambian el mapa, la
+   *  etiqueta y los datos, sin guardar nada ni reconstruir la tarjeta. Los datos de todas las rutas van encimados en la misma casilla, así la
+   *  tarjeta mide siempre lo de la más alta. `mira` ({id, todo}) = lo que se está viendo; `est.fila` guarda el desplazamiento entre repintados.
+   *  `o`: { tramos(x), leyenda(x), llegada() (tapa el mapa en la ruta recién terminada), boton(x) -> {texto, alTocar(boton)|null}, titulo, sub,
+   *  aviso }; `tramos`, `leyenda`, `llegada`, `boton` y `titulo` pueden faltar. Devuelve {nodo, montar()}: `montar` va ya puesta en la página. */
+  function tarjetaViaje(d, mira, est, o) {
+    const elegida = () => d.rutas.find((x) => x.id === mira.id);
+    const mapa = h("div", { class: "v-mapa" });
+    const botones = d.rutas.map((x) => h("button", { type: "button", class: "v-ruta", id: "v-fila-" + x.id, "aria-pressed": "false", "aria-current": x.en_curso ? "true" : null,
+      onclick: () => { mira.id = x.id; mira.todo = false; o.aviso.textContent = ""; mostrar(); } },
+    svgDib(x.dibujo), h("span", { class: "v-rn" }, x.nombre), h("small", {}, T("sitio.viaje.km_ruta", { km: x.km })), h("span", { class: "v-slot" }, insignia(x))));
+    const fila = h("div", { class: "v-fila-rutas", role: "group", "aria-label": T("sitio.viaje.rutas_t") }, botones);
+    const paneles = d.rutas.map((x) => h("div", { class: "v-panel", "data-ruta": x.id }, h("div", { class: "v-num" }, x.vista.resumen), barraNodo(x.vista.pct, x.nombre),
+      o.leyenda ? o.leyenda(x) : null, h("p", { class: "v-sec" }, x.vista.linea), h("p", { class: "v-mini" }, x.vista.mini)));
+    const accion = o.boton ? DS.boton("", { id: "v-accion", onclick: () => { const a = o.boton(elegida()); if (a.alTocar) a.alTocar(accion); } }) : null;
+
+    function pintarMapa() {
+      const x = elegida(), v = x.vista, tapa = !!o.llegada && !!d.ruta && x.id === d.ruta.id && !mira.todo;
+      mapa.innerHTML = mapaSVG(d, mira.todo ? d.rutas : [x], x, v.km, mira.todo, mira.todo ? d.textos.mapa_alt : v.mapa_alt, !mira.todo && o.tramos ? o.tramos(x) : null);
+      const zoom = T(!mira.todo ? "sitio.viaje.ver_todo" : d.ruta && x.id === d.ruta.id ? "sitio.viaje.ver_ruta" : "sitio.viaje.ver_una");
+      mapa.append(h("div", { class: "v-chips" },
+        tapa ? h("span", {}) : h("button", { type: "button", id: "v-zoom", onclick: () => { mira.todo = !mira.todo; pintarMapa(); mapa.querySelector("#v-zoom").focus({ preventScroll: true }); } }, zoom),
+        h("span", { class: "v-etq" }, mira.todo ? d.pais.nombre : T("sitio.viaje.de_a", { inicio: d.mapa.inicio.nombre, ruta: x.nombre }))));
+      if (tapa) mapa.append(o.llegada());
+    }
+    function mostrar() {
+      const x = elegida(), i = d.rutas.indexOf(x);
+      pintarMapa();
+      botones.forEach((b, j) => b.setAttribute("aria-pressed", String(i === j)));
+      paneles.forEach((p, j) => p.classList.toggle("on", i === j));
+      if (accion) { const a = o.boton(x); accion.textContent = a.texto; accion.disabled = !a.alTocar; }
+      aLaVista(fila, botones[i]);
+    }
+    function montar() {   // al ponerse en la página (y si la fila cambia de ancho): el desplazamiento de antes y la ruta mostrada a la vista
+      const acomodar = () => {
+        if (!fila.clientWidth) return;
+        if (est.fila && est.fila.pais === d.pais.id) fila.scrollLeft = est.fila.x;
+        aLaVista(fila, botones[d.rutas.indexOf(elegida())]);
+      };
+      acomodar();
+      fila.addEventListener("scroll", () => { if (fila.clientWidth) est.fila = { pais: d.pais.id, x: fila.scrollLeft }; }, { passive: true });
+      if (typeof ResizeObserver !== "undefined") new ResizeObserver(acomodar).observe(fila);
+    }
+    mostrar();
+    const nodo = h("section", { class: "v-card" }, mapa, fila, h("div", { class: "v-cuerpo" },
+      o.titulo ? h("h2", {}, o.titulo) : null, h("div", { class: "v-paneles" }, paneles), accion, o.aviso, h("p", { class: "v-mini" }, o.sub)));
+    return { nodo, montar };
   }
   /** El país (Yucatán | Holanda): solo con el viaje sin empezar o recién terminado y si hay más de uno. Mide siempre lo mismo (un segmento).
    *  Elegir pide `GET <urlVer>?pais=<id>` y repinta con la respuesta (`previa`: se ven las rutas de ese país antes de elegir). */
@@ -345,11 +394,11 @@ const VIAJE = (() => {
   /** Pinta Tu viaje en `raiz` con la respuesta de /api/viaje. `ops`: { csrf, url } para elegir ruta. */
   function pintar(raiz, d, ops = {}, foco0 = null) {
     const url = ops.url || "/api/viaje/elegir";
-    let sel = d.estado === "sin_empezar" ? d.recomendada : null, todo = false, enviando = false;
+    const mira = { id: rutaInicial(d), todo: false };
+    let enviando = false;
     const est = ops.estado || (ops.estado = { nivel: "mapa", hoja: 0 });
     const ruta = d.ruta, llego = d.estado === "llego", vacio = d.estado === "sin_empezar", previa = !!d.previa;
     const urlVer = url.replace(/\/elegir$/, "");
-    const rutaVista = () => (vacio ? d.rutas.find((x) => x.id === sel) : ruta);
     const aviso = h("p", { class: "v-aviso", role: "alert" });
 
     async function enviar(id, boton) {
@@ -360,7 +409,7 @@ const VIAJE = (() => {
         window.dispatchEvent(new Event("viaje:cambio"));   // Hoy se pone al día (línea de Tu viaje)
         enviando = false; raiz.classList.remove("ocupado");
         pintar(raiz, nuevo, { ...ops, estado: est });
-        const t = raiz.querySelector("#v-rutas-t"); if (t) t.focus();
+        const t = raiz.querySelector("#v-fila-" + id); if (t) t.focus({ preventScroll: true });
       } catch (e) {
         enviando = false; raiz.classList.remove("ocupado");
         aviso.textContent = T("sitio.viaje.fallo");
@@ -370,50 +419,32 @@ const VIAJE = (() => {
     function confirmarCambio(x, boton) {
       dialogoCambio(T("sitio.viaje.cambiar_t"), T("sitio.viaje.cambiar_x"), T("sitio.viaje.cambiar_si"), T("sitio.viaje.cambiar_no"), () => enviar(x.id, boton), () => boton.focus());
     }
-    const elige = vacio && !previa;   // `previa` (otro país tras llegar) se comporta como «llegó»: tocar una ruta la elige, sin botón aparte
-    function elegirFila(x, boton) {
-      if (elige) { sel = x.id; dibujar("v-fila-" + x.id); return; }
-      if (x.en_curso) return;
-      if (llego || previa) enviar(x.id, boton); else confirmarCambio(x, boton);
+    const elige = vacio && !previa;   // `previa` (otro país tras llegar) se comporta como «llegó»
+    function accion(x) {   // el botón aparte, para la ruta que se está viendo
+      if (elige) return { texto: T("sitio.viaje.empezar"), alTocar: (b) => enviar(x.id, b) };
+      if (llego || previa) return { texto: T(x.hecha ? "sitio.viaje.otra_vez" : "sitio.viaje.elegir_esta"), alTocar: (b) => enviar(x.id, b) };
+      if (x.en_curso) return { texto: T("sitio.viaje.ya_aqui"), alTocar: null };
+      return { texto: T("sitio.viaje.cambiar_a"), alTocar: (b) => confirmarCambio(x, b) };
+    }
+    function llegada() {
+      const verPas = d.pasaporte ? DS.boton(T("sitio.viaje.ver_pas"), { variante: "sec", onclick: () => {
+        est.nivel = "pasaporte"; est.hoja = 1 + Math.max(0, d.pasaporte.hojas.findIndex((x) => x.pais === d.pais.id)); dibujar("v-nivel-pas");
+      } }) : null;
+      return h("div", { class: "v-llego" }, svgDib(ruta.dibujo), h("h2", { id: "v-llego-t", tabindex: "-1" }, d.textos.llego_t), h("p", {}, d.textos.llego_x), verPas);
     }
 
-    const fila = (x) => filaRuta(x, [elige ? "aria-pressed" : "aria-current", String(elige ? x.id === sel : x.en_curso)], (b) => elegirFila(x, b));
-
     function dibujar(foco) {
-      const vista = rutaVista();
-      const rs = todo ? d.rutas : [vista];
-      const km = vacio ? 0 : d.km;
-      const mapa = h("div", { class: "v-mapa" });
-      mapa.innerHTML = mapaSVG(d, rs, vista, km, todo, d.textos.mapa_alt);
-      const chips = h("div", { class: "v-chips" },
-        llego ? h("span", {}) : h("button", { type: "button", id: "v-zoom", onclick: () => { todo = !todo; dibujar("v-zoom"); } }, T(todo ? "sitio.viaje.ver_ruta" : "sitio.viaje.ver_todo")),
-        h("span", { class: "v-etq" }, todo ? d.pais.nombre : T("sitio.viaje.de_a", { inicio: d.mapa.inicio.nombre, ruta: vista.nombre })));
-      mapa.append(chips);
-      if (llego) {
-        const ver = d.pasaporte ? DS.boton(T("sitio.viaje.ver_pas"), { variante: "sec", onclick: () => {
-          est.nivel = "pasaporte"; est.hoja = 1 + Math.max(0, d.pasaporte.hojas.findIndex((x) => x.pais === d.pais.id)); dibujar("v-nivel-pas");
-        } }) : null;
-        mapa.append(h("div", { class: "v-llego" }, svgDib(ruta.dibujo), h("h2", { id: "v-llego-t", tabindex: "-1" }, d.textos.llego_t), h("p", {}, d.textos.llego_x), ver));
-      }
-      const pct = vacio ? 0 : d.pct;
-      const barra = barraNodo(pct, d.textos.resumen || vista.nombre);
-      const num = vacio ? `0 / ${vista.km} km` : d.textos.resumen;
-      const sec = d.estado === "en_camino" ? d.textos.siguiente : d.textos.ritmo, mini = d.estado === "en_camino" ? d.textos.ritmo : "";
-      const tarjetaMapa = h("section", { class: "v-card" }, mapa,
-        h("div", { class: "v-cuerpo" }, h("div", { class: "v-num" }, num), barra, h("p", { class: "v-sec" }, sec), h("p", { class: "v-mini" }, mini)));
-      const titulo = llego || previa ? T("sitio.viaje.siguiente_t") : vacio ? T("sitio.viaje.empezar_t") : T("sitio.viaje.rutas_t");
-      const sub = llego || previa ? T("sitio.viaje.siguiente_x") : T("sitio.viaje.rutas_x");
-      const boton = elige ? DS.boton(T("sitio.viaje.empezar"), { onclick: () => enviar(sel) }) : null;
-      const tarjetaRutas = h("section", { class: "v-card" }, h("div", { class: "v-cuerpo" },
-        h("h2", { id: "v-rutas-t", tabindex: "-1" }, titulo), h("p", { class: "v-mini" }, sub),
-        h("div", { class: "v-rutas" }, d.rutas.map(fila)), boton, aviso));
       const nivel = d.pasaporte ? DS.segmento({ id: "v-nivel", etiqueta: T("sitio.viaje.nivel_etq"), activo: est.nivel, clase: "ancha",
         opciones: [{ id: "mapa", texto: T("sitio.viaje.nivel_mapa") }, { id: "pasaporte", texto: T("sitio.viaje.nivel_pas") }],
         onCambio: (id) => { est.nivel = id; dibujar("v-nivel-" + (id === "mapa" ? "mapa" : "pas")); } }) : null;
       if (nivel) nivel.querySelectorAll("button").forEach((b) => { b.id = "v-nivel-" + (b.dataset.id === "mapa" ? "mapa" : "pas"); });
-      const pais = paisNodo(d, urlVer, (nuevo, foco) => pintar(raiz, nuevo, { ...ops, estado: est }, foco), () => { aviso.textContent = T("sitio.viaje.fallo"); });
-      const cuerpo = d.pasaporte && est.nivel === "pasaporte" ? [pasaporteNodo(d.pasaporte, est)] : [pais, tarjetaMapa, tarjetaRutas];
-      raiz.replaceChildren(h("div", { class: "v-raiz" }, nivel, ...cuerpo));
+      const pasaporte = d.pasaporte && est.nivel === "pasaporte";
+      const tarjeta = pasaporte ? null : tarjetaViaje(d, mira, est, { llegada: llego ? llegada : null, boton: accion, aviso,
+        titulo: llego || previa ? T("sitio.viaje.siguiente_t") : vacio ? T("sitio.viaje.empezar_t") : null,
+        sub: T(llego || previa ? "sitio.viaje.siguiente_x" : "sitio.viaje.rutas_x") });
+      const pais = pasaporte ? null : paisNodo(d, urlVer, (nuevo, foco) => pintar(raiz, nuevo, { ...ops, estado: est }, foco), () => { aviso.textContent = T("sitio.viaje.fallo"); });
+      raiz.replaceChildren(h("div", { class: "v-raiz" }, nivel, pasaporte ? pasaporteNodo(d.pasaporte, est) : [pais, tarjeta.nodo]));
+      if (tarjeta) tarjeta.montar();
       if (foco) { const e = raiz.querySelector("#" + foco); if (e) e.focus({ preventScroll: true }); }
     }
     dibujar(foco0);
@@ -421,14 +452,15 @@ const VIAJE = (() => {
   }
 
   /** Tu viaje de grupo (#juntos/<id>/viaje) con la respuesta de /api/grupos/<id>/viaje. `ops`: { csrf, url (POST), alElegir(), recargar(mensaje), mensaje, estado }.
-   *  Sin pasaporte ni celebración. Quien no administra ve las rutas como renglones que solo se leen (sin botones). */
+   *  Sin pasaporte ni celebración. Quien no administra puede tocar y mirar las rutas, sin el botón de elegir. */
   function pintarGrupo(raiz, d, ops = {}, foco0 = null) {
     const url = ops.url || "";
     const vacio = d.estado === "sin_empezar", llego = d.estado === "llego", puede = !!d.puede_elegir, previa = !!d.previa;
     const urlVer = url.replace(/\/elegir$/, "");
-    let sel = vacio ? ((d.rutas.find((x) => x.recomendada) || d.rutas[0] || {}).id || null) : null, todo = false, enviando = false;
+    const mira = { id: rutaInicial(d), todo: false };
+    const est = ops.estado || (ops.estado = {});
+    let enviando = false;
     const aviso = h("p", { class: "v-aviso", role: "alert" }, ops.mensaje || "");
-    const rutaVista = () => (vacio ? d.rutas.find((x) => x.id === sel) : d.ruta);
 
     async function enviar(id, boton) {
       if (enviando) return;
@@ -438,7 +470,7 @@ const VIAJE = (() => {
         enviando = false; raiz.classList.remove("ocupado");
         if (ops.alElegir) ops.alElegir();   // la tarjeta de la página del grupo se pone al día (no es la línea de Hoy)
         pintarGrupo(raiz, nuevo, { ...ops, mensaje: "" });
-        const t = raiz.querySelector("#v-rutas-t"); if (t) t.focus();
+        const t = raiz.querySelector("#v-fila-" + id); if (t) t.focus({ preventScroll: true });
       } catch (e) {
         enviando = false; raiz.classList.remove("ocupado");
         if (e && e.message === "403" && ops.recargar) { aviso.textContent = T("sitio.viaje.g_sin_permiso"); ops.recargar(T("sitio.viaje.g_sin_permiso")); return; }
@@ -446,46 +478,33 @@ const VIAJE = (() => {
         if (boton) boton.focus();
       }
     }
-    const elige = vacio && !previa;   // `previa` (otro país tras llegar) se comporta como «llegaron»: tocar una ruta la elige, sin botón aparte
-    function elegirFila(x, boton) {
-      if (elige) { sel = x.id; dibujar("v-fila-" + x.id); return; }
-      if (x.en_curso) return;
-      if (llego || previa) enviar(x.id, boton);
-      else dialogoCambio(T("sitio.viaje.cambiar_t"), T("sitio.viaje.g_cambiar_x"), T("sitio.viaje.cambiar_si"), T("sitio.viaje.cambiar_no"), () => enviar(x.id, boton), () => boton.focus());
+    const elige = vacio && !previa;   // `previa` (otro país tras llegar) se comporta como «llegaron»
+    function accion(x) {
+      if (elige) return { texto: T("sitio.viaje.g_empezar"), alTocar: (b) => enviar(x.id, b) };
+      if (llego || previa) return { texto: T(x.hecha ? "sitio.viaje.otra_vez" : "sitio.viaje.elegir_esta"), alTocar: (b) => enviar(x.id, b) };
+      if (x.en_curso) return { texto: T("sitio.viaje.g_ya_aqui"), alTocar: null };
+      return { texto: T("sitio.viaje.cambiar_a"), alTocar: (b) => dialogoCambio(T("sitio.viaje.cambiar_t"), T("sitio.viaje.g_cambiar_x"), T("sitio.viaje.cambiar_si"),
+        T("sitio.viaje.cambiar_no"), () => enviar(x.id, b), () => b.focus()) };
     }
-    const fila = (x) => filaRuta(x, [elige ? "aria-pressed" : "aria-current", String(elige ? x.id === sel : x.en_curso)], puede ? (b) => elegirFila(x, b) : null);
+    const tramos = (x) => [...x.vista.personas.map((p) => ({ km: p.km, color: "g" + p.color })), ...(x.vista.otros.km > 0 ? [{ km: x.vista.otros.km, color: "g0" }] : [])];
 
-    function leyenda() {
-      const filas = d.personas.map((p) => ({ clase: "v-c" + p.color, nombre: p.yo ? T("sitio.viaje.g_tu") : p.nombre, km: p.km, pct: p.pct }));
-      if (d.otros && d.otros.km > 0) filas.push({ clase: "v-c0", nombre: T("sitio.viaje.g_otros"), km: d.otros.km, pct: d.otros.pct });
+    function leyenda(x) {
+      const { personas, otros } = x.vista;
+      const filas = personas.map((p) => ({ clase: "v-c" + p.color, nombre: p.yo ? T("sitio.viaje.g_tu") : p.nombre, km: p.km, pct: p.pct }));
+      if (otros.km > 0) filas.push({ clase: "v-c0", nombre: T("sitio.viaje.g_otros"), km: otros.km, pct: otros.pct });
       return h("ul", { class: "v-leyenda", "aria-label": T("sitio.viaje.g_leyenda") }, filas.map((f) => h("li", {},
         h("span", { class: "v-muestra " + f.clase, "aria-hidden": "true" }), h("span", { class: "v-ln" }, f.nombre),
         h("span", { class: "v-lk" }, T("sitio.viaje.g_km_pct", { km: fmt(f.km, f.km % 1 ? 1 : 0), pct: fmt(f.pct, 0) })))));
     }
 
     function dibujar(foco) {
-      const vista = rutaVista(), km = vacio ? 0 : d.km, rs = todo ? d.rutas : [vista];
-      const tramos = vacio || todo ? null : [...d.personas.map((p) => ({ km: p.km, color: "g" + p.color })), ...(d.otros && d.otros.km > 0 ? [{ km: d.otros.km, color: "g0" }] : [])];
-      const mapa = h("div", { class: "v-mapa" });
-      mapa.innerHTML = mapaSVG(d, rs, vista, km, todo, d.textos.mapa_alt, tramos);
-      mapa.append(h("div", { class: "v-chips" },
-        llego ? h("span", {}) : h("button", { type: "button", id: "v-zoom", onclick: () => { todo = !todo; dibujar("v-zoom"); } }, T(todo ? "sitio.viaje.ver_ruta" : "sitio.viaje.ver_todo")),
-        h("span", { class: "v-etq" }, todo ? d.pais.nombre : T("sitio.viaje.de_a", { inicio: d.mapa.inicio.nombre, ruta: vista.nombre }))));
-      if (llego) mapa.append(h("div", { class: "v-llego" }, svgDib(d.ruta.dibujo), h("h2", { id: "v-llego-t", tabindex: "-1" }, d.textos.llego_t), h("p", {}, d.textos.llego_x)));
-      const pct = vacio ? 0 : d.pct;
-      const num = vacio ? `0 / ${vista.km} km` : d.textos.resumen;
-      const sec = d.estado === "en_camino" ? d.textos.siguiente : d.textos.ritmo, mini = d.estado === "en_camino" ? d.textos.ritmo : "";
-      const tarjetaMapa = h("section", { class: "v-card" }, mapa,
-        h("div", { class: "v-cuerpo" }, h("div", { class: "v-num" }, num), barraNodo(pct, d.textos.resumen || vista.nombre),
-          vacio ? null : leyenda(), h("p", { class: "v-sec" }, sec), h("p", { class: "v-mini" }, mini)));
-      const titulo = previa || llego ? T("sitio.viaje.g_siguiente_t") : vacio ? T("sitio.viaje.g_empezar_t") : T("sitio.viaje.rutas_t");
-      const sub = !puede ? T("sitio.viaje.g_rutas_miembro") : llego || previa ? T("sitio.viaje.g_siguiente_x") : T("sitio.viaje.g_rutas_x");
-      const boton = elige && puede ? DS.boton(T("sitio.viaje.g_empezar"), { onclick: () => enviar(sel) }) : null;
-      const tarjetaRutas = h("section", { class: "v-card" }, h("div", { class: "v-cuerpo" },
-        h("h2", { id: "v-rutas-t", tabindex: "-1" }, titulo), h("p", { class: "v-mini" }, sub),
-        h("div", { class: "v-rutas" }, d.rutas.map(fila)), boton, aviso));
+      const tarjeta = tarjetaViaje(d, mira, est, { tramos: vacio ? null : tramos, leyenda: vacio ? null : leyenda, boton: puede ? accion : null, aviso,
+        llegada: llego ? () => h("div", { class: "v-llego" }, svgDib(d.ruta.dibujo), h("h2", { id: "v-llego-t", tabindex: "-1" }, d.textos.llego_t), h("p", {}, d.textos.llego_x)) : null,
+        titulo: previa || llego ? T("sitio.viaje.g_siguiente_t") : vacio ? T("sitio.viaje.g_empezar_t") : null,
+        sub: T(!puede ? "sitio.viaje.g_rutas_miembro" : llego || previa ? "sitio.viaje.g_siguiente_x" : "sitio.viaje.g_rutas_x") });
       const pais = paisNodo(d, urlVer, (nuevo, f) => pintarGrupo(raiz, nuevo, { ...ops, mensaje: "" }, f), () => { aviso.textContent = T("sitio.viaje.fallo"); });
-      raiz.replaceChildren(h("div", { class: "v-raiz" }, pais, tarjetaMapa, tarjetaRutas));
+      raiz.replaceChildren(h("div", { class: "v-raiz" }, pais, tarjeta.nodo));
+      tarjeta.montar();
       if (foco) { const e = raiz.querySelector("#" + foco); if (e) e.focus({ preventScroll: true }); }
     }
     dibujar(foco0);

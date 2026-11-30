@@ -18,7 +18,7 @@ from dashboard import viaje as v
 from . import ajustes_web, grupos, viaje_km
 from .deps import actual, formulario, get_db
 from .modelos import Grupo, Sello, Viaje, ViajeTramo
-from .viaje import SEMANAS_META, _duracion, _mapa, _num, _ruta, _t
+from .viaje import SEMANAS_META, _duracion, _mapa, _num, _ruta, _t, vista_otra, vista_propia
 
 router = APIRouter()
 _SIN_CACHE = {"Cache-Control": "no-store"}
@@ -341,10 +341,17 @@ def armar(db: Session, request: Request, usuario, grupo: Grupo, admin: bool, pai
     for r in rutas:
         gk = avance.get(r["id"], 0.0)
         dur = _duracion(request, r["km"], ritmo)
+        detalle = _t(request, "viaje.g_fila", km=_num(r["km"]), dur=dur) if dur else _t(request, "viaje.fila_sin_ritmo", km=_num(r["km"]))
+        if ruta and r["id"] == ruta["id"]:
+            vista = {**vista_propia(av, textos, estado), "personas": personas, "otros": otros}
+        else:
+            vista = vista_otra(request, pais, r, gk, r["id"] in hechas, detalle, estado, textos["ritmo"], "viaje.g_")
+            quienes, resto = _personas(d, _de_la_ruta(d.tramos, r["id"]), r["km"], usuario.id, vista["km"], vista["pct"]) \
+                if viaje is not None else ([], {"km": 0.0, "pct": 0.0})
+            vista |= {"personas": quienes, "otros": resto}
         filas.append({**_ruta(r), "avance_km": round(min(gk, r["km"]), 1), "pct": round(min(100.0, gk / r["km"] * 100), 1),
                       "hecha": r["id"] in hechas, "recomendada": r["id"] == recomendada and r["id"] not in hechas,
-                      "en_curso": r["id"] == en_curso,
-                      "detalle": _t(request, "viaje.g_fila", km=_num(r["km"]), dur=dur) if dur else _t(request, "viaje.fila_sin_ritmo", km=_num(r["km"]))})
+                      "en_curso": r["id"] == en_curso, "detalle": detalle, "vista": vista})
     return {"estado": estado, "puede_elegir": admin, "pais": {"id": pais_id, "nombre": pais["nombre"], "corto": pais["corto"]},
             "paises": [{"id": p, "corto": datos_viaje.cargar(p, idioma)["corto"]} for p in datos_viaje.PAISES], "previa": previa,
             "mapa": _mapa(pais), "ruta": _ruta(ruta) if ruta else None,

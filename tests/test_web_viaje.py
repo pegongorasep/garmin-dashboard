@@ -242,7 +242,8 @@ from ayudas import listo
 
 CLAVES_API = {"pasaporte", "estado", "pais", "paises", "mapa", "ruta", "km", "pct", "faltan", "sobrante", "parada", "siguiente", "textos", "rutas", "recomendada", "previa"}
 CLAVES_RUTA = {"id", "nombre", "km", "dato", "dibujo", "paradas"}
-CLAVES_FILA = CLAVES_RUTA | {"avance_km", "pct", "hecha", "recomendada", "en_curso", "detalle"}
+CLAVES_FILA = CLAVES_RUTA | {"avance_km", "pct", "hecha", "recomendada", "en_curso", "detalle", "vista"}
+CLAVES_VISTA = {"km", "pct", "resumen", "linea", "mini", "mapa_alt"}
 
 
 def token(cl):
@@ -336,6 +337,7 @@ def test_la_llegada_se_detecta_al_abrir_y_dos_get_son_iguales(web_ctx):
         assert db.scalar(sa.select(sa.func.count()).select_from(Sello)) == 1
     d = elegir(cl, "izamal").json()   # lo que sobró pasa a la siguiente
     assert d["estado"] == "en_camino" and d["km"] == 5
+    assert {x["id"]: x["vista"]["mini"] for x in d["rutas"]}["progreso"] == "Ya la hiciste. Si la repites, empiezas desde cero."
     with web_ctx.sesiones() as db:
         assert db.scalar(sa.select(sa.func.count()).select_from(Sello)) == 1
 
@@ -470,3 +472,35 @@ def test_cambiar_de_pais_solo_al_llegar_y_lo_que_sobra_pasa(web_ctx):
     assert d["estado"] == "llego" and d["pais"]["id"] == "holanda"
     hoja = d["pasaporte"]["hojas"][1]
     assert hoja["cuenta"] == "1 de 5" and hoja["sellos"][0]["ruta"] == "keukenhof" and hoja["sellos"][0]["hecho"]
+
+
+def test_cada_ruta_trae_lo_que_se_ve_al_mirarla(web_ctx):
+    uid, cl = listo(web_ctx)
+    d = cl.get("/api/viaje").json()
+    por = {x["id"]: x["vista"] for x in d["rutas"]}
+    assert all(set(x["vista"]) == CLAVES_VISTA for x in d["rutas"])
+    assert por["izamal"]["resumen"] == "0 de 70 km" and "70 km" in por["izamal"]["linea"] and por["izamal"]["mini"] == d["textos"]["ritmo"]
+    assert "Izamal" in por["izamal"]["mapa_alt"]
+    elegir(cl, "chichen")
+    corrida(web_ctx, uid, "a", "2026-11-25", 20)
+    elegir(cl, "izamal")
+    d = cl.get("/api/viaje").json()
+    por = {x["id"]: x["vista"] for x in d["rutas"]}
+    assert por["izamal"] == {"km": d["km"], "pct": d["pct"], "resumen": d["textos"]["resumen"], "linea": d["textos"]["siguiente"],
+                             "mini": d["textos"]["ritmo"], "mapa_alt": d["textos"]["mapa_alt"]}
+    assert por["chichen"]["km"] == 20 and por["chichen"]["mini"] == "Si te cambias, sigues desde el km 20."
+    assert por["progreso"]["km"] == 0 and por["progreso"]["mini"] == "Si te cambias, la empiezas desde cero."
+    elegir(cl, "progreso")
+    corrida(web_ctx, uid, "b", "2026-11-26", 40)   # llega a Progreso
+    d = cl.get("/api/viaje").json()
+    por = {x["id"]: x["vista"] for x in d["rutas"]}
+    assert d["estado"] == "llego" and por["progreso"]["km"] == 35 and por["progreso"]["linea"] == d["textos"]["ritmo"]
+    assert por["chichen"]["km"] == 20 and por["chichen"]["mini"] == d["textos"]["ritmo"]
+    p = cl.get("/api/viaje?pais=holanda").json()
+    assert p["previa"] and all(x["vista"]["km"] == 0 for x in p["rutas"])
+    d = elegir(cl, "keukenhof", pais="holanda").json()
+    corrida(web_ctx, uid, "c", "2026-11-27", 40)
+    assert cl.get("/api/viaje").json()["estado"] == "llego"
+    p = cl.get("/api/viaje?pais=yucatan").json()   # al mirar el otro país se ve el avance guardado y lo ya hecho
+    por = {x["id"]: x for x in p["rutas"]}
+    assert p["previa"] and por["chichen"]["avance_km"] == 20 and por["chichen"]["vista"]["km"] == 20 and por["progreso"]["hecha"]
