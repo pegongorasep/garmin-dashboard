@@ -120,3 +120,66 @@ def test_fallo_no_duplica(tmp_path, monkeypatch):
     sub.bajar([], lambda a, avance=None: 1 / 0, {**ENTORNO, "PERSONAL_API_KEY": "x"}, http)
     sub.fallo(ENTORNO, http)
     assert len(_cuerpos(http)) == 1
+
+
+class _Resp:
+    def __init__(self, estado, cuerpo=None, cabeceras=None):
+        self.status_code, self._c, self.headers = estado, cuerpo, cabeceras or {}
+
+    def json(self):
+        return self._c
+
+    def raise_for_status(self):
+        if self.status_code >= 400:
+            import requests
+            raise requests.HTTPError(f"{self.status_code}", response=self)
+
+
+def test_cliente_reintenta_el_429_y_respeta_retry_after():
+    esperas = []
+    c = gc.Client("jwt", dormir=esperas.append)
+    respuestas = iter([_Resp(429, cabeceras={"Retry-After": "45"}), _Resp(503), _Resp(200, {"ok": 1})])
+    c.session.get = lambda *a, **k: next(respuestas)
+    assert c.get("/x") == {"ok": 1}
+    assert esperas == [45, 30]   # pide 45 (más que los 10 de base); luego el segundo escalón
+
+
+def test_cliente_se_rinde_tras_los_reintentos():
+    import requests
+    c = gc.Client("jwt", dormir=lambda s: None)
+    c.session.get = lambda *a, **k: _Resp(429)
+    with pytest.raises(requests.HTTPError):
+        c.get("/x")
+
+
+def test_detalles_con_garmin_frenando_siguen_sin_tronar(aislado):
+    import requests
+
+    class Frena(ClienteFalso):
+        pedidos = 0
+
+        def get(self, path, params=None):
+            if "/activity/" in path:
+                Frena.pedidos += 1
+                if Frena.pedidos > 2:   # la primera corrida (detalle + serie) pasa; luego Garmin frena
+                    raise requests.HTTPError("429", response=_Resp(429))
+            return super().get(path, params)
+
+    (aislado / "activity_details.json").write_text(json.dumps({"2": {"rpe": None, "viejo": True}}))
+    gc.main([], cliente=Frena(4))   # no truena: sigue con salud, historial y lo demás
+    det = json.loads((aislado / "activity_details.json").read_text())
+    assert set(det) == {"0", "2"} and det["2"]["viejo"]   # la 0 nueva, la 2 se queda como estaba; 1 y 3 en la siguiente
+    assert (aislado / "meta.json").exists()
+
+
+def test_detalles_otro_error_si_truena(aislado):
+    import requests
+
+    class Truena(ClienteFalso):
+        def get(self, path, params=None):
+            if "/activity/" in path:
+                raise requests.HTTPError("404", response=_Resp(404))
+            return super().get(path, params)
+
+    with pytest.raises(requests.HTTPError):
+        gc.main([], cliente=Truena(2))

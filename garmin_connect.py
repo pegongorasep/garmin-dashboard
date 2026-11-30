@@ -51,17 +51,42 @@ def get_access_token() -> str:
     return resp.text.strip()
 
 
+ESPERAS_429 = (10, 30, 60, 120)   # segundos entre reintentos cuando Garmin frena (429) o falla un momento (5xx)
+ESPERA_MAX = 180                  # tope a lo que pida Garmin en Retry-After
+
+
+def _espera(resp, intento: int) -> float:
+    try:
+        pedida = float(resp.headers.get("Retry-After", ""))
+    except (TypeError, ValueError):
+        pedida = 0
+    return min(ESPERA_MAX, max(pedida, ESPERAS_429[intento]))
+
+
 class Client:
-    def __init__(self, token: str):
+    def __init__(self, token: str, dormir=time.sleep):
         self.session = requests.Session()
         self.session.headers["Authorization"] = f"Bearer {token}"
+        self.dormir = dormir
 
     def get(self, path: str, params: dict | None = None):
-        resp = self.session.get(f"{BASE_URL}{path}", params=params or {}, timeout=60)
+        """GET con reintentos: un 429 (demasiadas peticiones) o un 5xx esperan y se reintentan; luego, el error."""
+        for intento in range(len(ESPERAS_429) + 1):
+            resp = self.session.get(f"{BASE_URL}{path}", params=params or {}, timeout=60)
+            if (resp.status_code == 429 or resp.status_code >= 500) and intento < len(ESPERAS_429):
+                espera = _espera(resp, intento)
+                print(f"[garmin] HTTP {resp.status_code}: espero {espera:.0f} s y reintento", flush=True)
+                self.dormir(espera)
+                continue
+            break
         if resp.status_code == 204:
             return None
         resp.raise_for_status()
         return resp.json()
+
+
+def es_429(e: Exception) -> bool:
+    return getattr(getattr(e, "response", None), "status_code", None) == 429
 
 
 def date_chunks(start: date, end: date, max_days: int):
@@ -155,14 +180,16 @@ def _avisa_detalles(avance, i: int, n: int, ultimo, ahora=time.monotonic):
 
 def pull_activity_details(c: Client, activities: list, avance=None) -> dict:
     """Pide RPE y sensación (y tramos de trote/caminata y serie de FC en corridas); reusa lo ya completo.
-    Una actividad de los últimos 7 días sin RPE se vuelve a pedir (Pedro puede ponerlo después)."""
+    Una actividad de los últimos 7 días sin RPE se vuelve a pedir (Pedro puede ponerlo después).
+    Si Garmin sigue frenando (429) aun con reintentos, deja de pedir detalles: los que faltan (de las más viejas)
+    se piden en la siguiente corrida, y el resto de la descarga sigue."""
     tipos = RUN_TYPES + CROSSFIT_TYPES
     path = DATA_DIR / "activity_details.json"
     cache = load_json(path)
     out = {}
     hoy = date.today()
     con_detalle = [a for a in activities if a["activityType"]["typeKey"] in tipos]
-    n, ultimo = len(con_detalle), None
+    n, ultimo, frenado = len(con_detalle), None, False
     for i, a in enumerate(con_detalle, 1):
         if avance:
             ultimo = _avisa_detalles(avance, i, n, ultimo)
@@ -173,19 +200,39 @@ def pull_activity_details(c: Client, activities: list, avance=None) -> dict:
         if metrics.detalle_vigente(cache.get(key), es_corrida, carrera, reciente):
             out[key] = cache[key]
             continue
-        detalle = c.get(f"/activity-service/activity/{key}") or {}
-        s = detalle.get("summaryDTO", {})
-        rpe = s.get("directWorkoutRpe")
-        out[key] = {"rpe": rpe / 10 if rpe is not None else None,
-                    "feel": s.get("directWorkoutFeel"),
-                    "pulso": metrics.pulso_de_detalle(detalle)}   # solo "banda"/"muñeca": nada del dispositivo
-        if es_corrida:
-            out[key]["splits"] = tramos(detalle)
-            extra = detalle_serie(c, key)
-            out[key]["serie"] = extra["serie"]
-            if carrera:
-                out[key]["ritmos_km"] = extra["ritmos_km"]
+        if frenado:
+            if key in cache:
+                out[key] = cache[key]   # lo que ya había, aunque esté incompleto
+            continue
+        try:
+            nuevo = _detalle(c, key, es_corrida, carrera)
+        except requests.HTTPError as e:
+            if not es_429(e):
+                raise
+            frenado = True
+            print(f"[garmin] Garmin sigue frenando: faltan detalles de {n - i + 1} actividades, van en la siguiente corrida", flush=True)
+            if key in cache:
+                out[key] = cache[key]
+            continue
+        out[key] = nuevo
     path.write_text(json.dumps(out, separators=(",", ":")))   # compacto: la serie de FC es larga
+    return out
+
+
+def _detalle(c: Client, key: str, es_corrida: bool, carrera: bool) -> dict:
+    """Detalle de una actividad: RPE, sensación y pulso; en corridas, tramos y serie (y ritmos por km si es carrera)."""
+    detalle = c.get(f"/activity-service/activity/{key}") or {}
+    s = detalle.get("summaryDTO", {})
+    rpe = s.get("directWorkoutRpe")
+    out = {"rpe": rpe / 10 if rpe is not None else None,
+           "feel": s.get("directWorkoutFeel"),
+           "pulso": metrics.pulso_de_detalle(detalle)}   # solo "banda"/"muñeca": nada del dispositivo
+    if es_corrida:
+        out["splits"] = tramos(detalle)
+        extra = detalle_serie(c, key)
+        out["serie"] = extra["serie"]
+        if carrera:
+            out["ritmos_km"] = extra["ritmos_km"]
     return out
 
 
