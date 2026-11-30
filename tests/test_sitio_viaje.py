@@ -512,6 +512,36 @@ console.log(JSON.stringify({ mios, todos, repite, escena, otra, vuelta: slots() 
 
 
 @con_node
+def test_el_sello_lleva_numero_y_dorado_y_tolera_claves_ausentes():
+    r = _node("""
+const s = (extra) => VIAJE.sello(sello("y/a/p", "A", extra), 0);
+console.log(JSON.stringify([s({}), s({ numero: null, dorado: false }), s({ numero: 5 }), s({ dorado: true, numero: null }),
+  s({ dorado: true, numero: 3, grupo: true }), s({ hecho: false, dorado: true, numero: 3 })]));
+""")
+    ve = [("p-dorado" in x, "⇄" in x, re.findall(r"×\d+", x), "var(--viaje-dorado-fondo)" in x) for x in r]
+    normal, oro = (False, False, [], False), (True, True, [], True)
+    assert ve == [normal, normal, (False, False, ["×5"], False), oro, (True, True, ["×3"], True), normal]
+
+
+@con_node
+def test_tocar_un_sello_dice_nombre_fecha_y_cuentas():
+    r = _escenario(PASAPORTE + """
+const q = { ...a, detalle: "Progreso: 35 km.", cuentas: "2 idas · 0 vueltas" };
+const e = libro([q.id, b.id], [{ pais: "yucatan", nombre: "Yucatán", cuenta: "", sellos: [q] },
+  { pais: "holanda", nombre: "Holanda", cuenta: "", sellos: [b] }]);
+abrir();
+const dice = () => raiz.querySelector(".p-det").hijos.map((n) => [n.attrs.class, n.hijos.map((t) => t.texto || t.textContent || "").join("")]);
+const etiquetas = raiz.querySelectorAll(".p-slot").map((x) => x.attrs["aria-label"]);
+raiz.querySelectorAll(".p-slot")[0].toca("click");
+const con = dice();
+raiz.querySelectorAll(".p-slot")[1].toca("click");
+console.log(JSON.stringify({ etiquetas, con, sin: dice() }));
+""")
+    assert r["etiquetas"] == ["Progreso: 35 km. 2 idas · 0 vueltas", "Gouda"]
+    assert r["con"] == [["p-dice", "Progreso: 35 km."], ["p-cuentas", "2 idas · 0 vueltas"]] and r["sin"] == [["p-dice", "Gouda"]]
+
+
+@con_node
 def test_el_pasaporte_sin_sellos_lo_dice_y_deja_verlos_todos():
     r = _escenario(PASAPORTE + """
 const e = libro([], [{ pais: "yucatan", nombre: "Yucatán", cuenta: "", sellos: [falta, lejos] }]);

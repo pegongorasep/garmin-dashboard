@@ -373,6 +373,16 @@ const botonCiudad = (c) => {
 def("Tu viaje", "Escenas de Tu viaje", "ESCENAS.abrir()", "Toca una ciudad y elige su escena. Se abre a pantalla, como en la app, con datos inventados; desde ella puedes pasar a la otra. Las ciudades sin escena propia usan la genérica. Con «reducir movimiento»: el cuadro final.",
   DS.tarjeta({}, h("div", { class: "cat-ciudades" }, CIUDADES.map(botonCiudad))));
 
+// Sellos del pasaporte: los cuatro que puede haber, con datos inventados.
+const selloMuestra = (texto, extra) => {
+  const arte = h("span", { class: "p-arte", role: "img", "aria-label": texto });
+  arte.innerHTML = VIAJE.sello({ nombre: "Izamal", dibujo: "faro", hecho: true, fecha: "25 nov 2026", grupo: false, ...extra }, 0);
+  return h("figure", {}, arte, h("figcaption", {}, texto));
+};
+def("Tu viaje", "Sellos del pasaporte", "VIAJE.sello()", "Normal mientras solo haya idas; dorado (doble aro y ⇄) con al menos un regreso. El «×N» sale desde 2.",
+  h("div", { class: "cat-sellos" }, selloMuestra("Normal", {}), selloMuestra("×5", { numero: 5 }), selloMuestra("Dorado", { dorado: true }),
+    selloMuestra("Dorado ×3", { dorado: true, numero: 3 })));
+
 // Celebraciones: la misma tarjeta que usará la app. Cada una carga en su cuadro final; ↻ Repetir la anima (una a la vez).
 const CELEBRACIONES = [
   ["sesion", "Sesión cumplida", {}, [T("sitio.celebra.l_hecha", { nombre: "Fácil", min: 32 }), T("sitio.celebra.l_llevas", { n: 3, total: 4 })]],

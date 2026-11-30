@@ -131,7 +131,7 @@
 .p-card { padding: var(--space-12); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-8); }
 .p-libro { display: block; border-radius: var(--radius-inner); }
 .p-libro:focus-visible, .p-slot:focus-visible, .p-flecha:focus-visible, .p-boton:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-.p-hoja { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) 4.2em; gap: var(--space-8); height: 560px; padding: var(--space-12);
+.p-hoja { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) 86px; gap: var(--space-8); height: 560px; padding: var(--space-12);
   background: var(--viaje-tierra); color: var(--ink); border-radius: var(--radius-inner); box-shadow: inset 0 0 0 2px var(--viaje-orilla); overflow: hidden; }
 .p-cab { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-8); }
 .p-cab h3 { margin: 0; font-size: 15px; }
@@ -142,7 +142,10 @@
 .p-arte { display: block; width: 118px; height: 118px; }
 .p-sello { display: block; width: 100%; height: 100%; font-family: var(--font-sans); }
 .p-grupo { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--morado); font-weight: 600; font-size: 11.5px; }
-.p-det { margin: 0; max-height: 100%; font-size: 12.5px; line-height: 1.35; color: var(--ink-2); overflow: hidden; }
+.p-det { margin: 0; max-height: 86px; font-size: 12.5px; line-height: 17px; color: var(--ink-2); overflow: hidden; }
+/* Lo que dice el sello tocado: el nombre y la fecha (hasta 3 renglones) y, siempre a la vista, cuántas veces. */
+.p-dice { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.p-cuentas { display: block; color: var(--ink); font-variant-numeric: tabular-nums; }
 .p-centro { display: grid; place-content: center; justify-items: center; text-align: center; }
 .p-centro p { margin: 0; max-width: 24ch; color: var(--ink-2); }
 .p-estado { display: flex; align-items: center; height: 22px; color: var(--accent); font-weight: 600; font-size: 11.5px; }

@@ -381,7 +381,7 @@ def test_recomendada_sigue_el_ritmo(web_ctx):
 CLAVES_PAS = {"total", "texto_total", "hojas", "orden"}
 CLAVES_HOJA = {"pais", "nombre", "cuenta", "sellos"}
 CLAVES_SELLO = {"id", "ruta", "nombre", "dibujo", "km", "hecho", "fecha", "grupo", "grupo_nombre", "detalle", "reciente", "estado", "escenas",
-                "idas", "regresos", "dorado", "numero"}
+                "idas", "regresos", "dorado", "numero", "cuentas"}
 
 
 def test_pasaporte_vacio_trae_un_hueco_por_ruta_personal_y_lista_blanca(web_ctx):
@@ -409,9 +409,11 @@ def test_pasaporte_sello_hecho_con_fecha_y_sello_de_grupo_y_ruta_perdida(web_ctx
     assert [h["pais"] for h in p["hojas"]] == ["yucatan", "holanda"]
     por = {(x["ruta"], x["grupo"]): x for x in hoja["sellos"]}
     prog = por[("progreso", False)]
-    assert prog["hecho"] and prog["fecha"] == "25 nov 2026" and prog["detalle"] == "1 ida · 0 vueltas" and prog["dibujo"]
+    assert prog["hecho"] and prog["fecha"] == "25 nov 2026" and prog["detalle"] == "Progreso: 35 km. Lo ganaste el 25 nov 2026." and prog["dibujo"]
+    assert prog["cuentas"] == "1 ida · 0 vueltas"
     bac = por[("bacalar", True)]
-    assert bac["grupo_nombre"] == "Los del domingo" and bac["km"] == 390 and bac["detalle"] == "1 ida · 0 vueltas" and bac["dibujo"]
+    assert bac["grupo_nombre"] == "Los del domingo" and bac["km"] == 390 and "con Los del domingo" in bac["detalle"] and bac["dibujo"]
+    assert bac["cuentas"] == "1 ida · 0 vueltas"
     viejo = por[("ruta_vieja", True)]
     assert viejo["hecho"] and viejo["dibujo"] == "" and viejo["nombre"] == "ruta_vieja" and viejo["km"] == 0
     assert por[("fantasma", False)]["hecho"]
@@ -427,7 +429,8 @@ def test_pasaporte_en_ingles_y_otra_persona_no_ve_mis_sellos(web_ctx):
     cl.cookies.set("idioma", "en")
     x = cl.get("/api/viaje").json()["pasaporte"]
     assert x["texto_total"] == "1 stamp" and x["hojas"][0]["sellos"][0]["fecha"] == "Nov 25, 2026"
-    assert x["hojas"][0]["sellos"][0]["detalle"] == "1 trip there · 0 trips back"
+    assert x["hojas"][0]["sellos"][0]["detalle"] == "Progreso: 35 km. You earned it on Nov 25, 2026."
+    assert x["hojas"][0]["sellos"][0]["cuentas"] == "1 trip there · 0 trips back"
     _, otro = listo(web_ctx, "b@x.com")
     assert otro.get("/api/viaje").json()["pasaporte"]["total"] == 0
 
@@ -700,7 +703,7 @@ def test_dos_pedidos_a_la_vez_suman_una_sola_ida(web_ctx):
         assert b.scalar(sa.select(Sello.idas)) == 2
 
 
-def test_sello_dorado_numero_y_detalle(web_ctx):
+def test_sello_dorado_numero_y_cuentas(web_ctx):
     uid, cl = listo(web_ctx)
     casos = {"progreso": (1, 0), "izamal": (5, 0), "chichen": (5, 1), "campeche": (5, 3), "cancun": (1, 2)}
     with web_ctx.sesiones() as db:
@@ -711,16 +714,17 @@ def test_sello_dorado_numero_y_detalle(web_ctx):
                           idas=3, regresos=1)])
         db.commit()
     hojas = cl.get("/api/viaje").json()["pasaporte"]["hojas"]
-    por = {x["ruta"]: (x["dorado"], x["numero"], x["detalle"]) for h in hojas for x in h["sellos"] if x["hecho"]}
+    por = {x["ruta"]: (x["dorado"], x["numero"], x["cuentas"]) for h in hojas for x in h["sellos"] if x["hecho"]}
+    assert all("20 nov 2026" in x["detalle"] for h in hojas for x in h["sellos"] if x["hecho"])
     assert por == {"progreso": (False, None, "1 ida · 0 vueltas"), "izamal": (False, 5, "5 idas · 0 vueltas"),
                    "chichen": (True, None, "5 idas · 1 vuelta"), "campeche": (True, 3, "5 idas · 3 vueltas"),
                    "cancun": (True, None, "1 ida · 2 vueltas"), "vuelta": (False, None, "Completada 1 vez"),
                    "vuelta_holanda": (False, 3, "Completada 3 veces")}
     falta = [x for x in hojas[1]["sellos"] if not x["hecho"]][0]
     assert (falta["idas"], falta["regresos"], falta["dorado"], falta["numero"]) == (0, 0, False, None)
-    assert "termina la ruta" in falta["detalle"]
+    assert "termina la ruta" in falta["detalle"] and falta["cuentas"] == ""
     cl.cookies.set("idioma", "en")
-    en = {x["ruta"]: x["detalle"] for h in cl.get("/api/viaje").json()["pasaporte"]["hojas"] for x in h["sellos"] if x["hecho"]}
+    en = {x["ruta"]: x["cuentas"] for h in cl.get("/api/viaje").json()["pasaporte"]["hojas"] for x in h["sellos"] if x["hecho"]}
     assert en["chichen"] == "5 trips there · 1 trip back" and en["vuelta"] == "Completed once"
 
 

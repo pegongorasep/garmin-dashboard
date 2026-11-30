@@ -287,16 +287,24 @@ const VIAJE = (() => {
     c: (q) => `<circle cx="60" cy="60" r="${q}"/>`,
     h: (q) => `<path d="M${[0, 1, 2, 3, 4, 5, 6, 7].map((i) => { const a = ((i + 0.5) * Math.PI) / 4; return (60 + (q + 3) * Math.cos(a)).toFixed(1) + " " + (60 + (q + 3) * Math.sin(a)).toFixed(1); }).join("L")}Z"/>`,
   };
-  /** El sello (o su hueco): redondo si es personal, de ocho lados si es de grupo. Pendiente = silueta punteada y tenue. */
+  /** Una pastilla a un lado del sello (el «×N» a la derecha, el «⇄» del dorado a la izquierda): lo que va dentro no gira ni tapa el dibujo. */
+  const pastilla = (clase, x, texto, tam) => `<g class="${clase}"><circle cx="${x}" cy="66" r="14" fill="var(--viaje-tierra)" stroke="currentColor" stroke-width="2"/>`
+    + `<text x="${x}" y="66" dy=".35em" text-anchor="middle" font-size="${tam}" font-weight="700" fill="currentColor">${esc(texto)}</text></g>`;
+  /** El sello (o su hueco): redondo si es personal, de ocho lados si es de grupo. Pendiente = silueta punteada y tenue. Con `dorado`: oro,
+   *  fondo, doble aro grueso y «⇄». Con `numero`: «×N». Lo decide Python; sin esas claves sale el sello normal. */
   function selloSVG(x, giro) {
-    const on = x.hecho, f = FORMA[x.grupo ? "h" : "c"], tinta = on ? (x.grupo ? "var(--morado)" : "var(--accent)") : "var(--muted)";
+    const on = x.hecho, oro = !!(on && x.dorado), f = FORMA[x.grupo ? "h" : "c"];
+    const tinta = !on ? "var(--muted)" : oro ? "var(--viaje-dorado)" : x.grupo ? "var(--morado)" : "var(--accent)";
+    const aros = oro ? `<g fill="var(--viaje-dorado-fondo)" stroke="currentColor" stroke-width="4">${f(54)}</g><g fill="none" stroke="currentColor" stroke-width="2.5">${f(47)}</g>`
+      : `<g fill="none" stroke="currentColor" stroke-width="${on ? 3 : 1.8}"${on ? "" : ' stroke-dasharray="4 5"'}>${f(52)}</g>`
+        + (on ? `<g fill="none" stroke="currentColor" stroke-width="1">${f(46)}</g>` : "");
+    const marcas = (oro ? pastilla("p-vaiven", 18, "⇄", 17) : "") + (on && x.numero ? pastilla("p-veces", 102, `×${x.numero}`, 12) : "");
     const ls = lineas(x.nombre), y0 = ls.length > 1 ? 27 : 32;
     const txt = ls.map((q, i) => `<text x="60" y="${y0 + i * 10}" text-anchor="middle" font-size="9" font-weight="700" letter-spacing=".3" fill="currentColor">${esc(q)}</text>`).join("");
     const fecha = on && x.fecha ? `<text x="60" y="${x.grupo ? 98 : 100}" text-anchor="middle" font-size="8.5" font-weight="600" fill="currentColor">${esc(x.fecha)}</text>` : "";
     const arte = `<g transform="translate(60 ${ls.length > 2 ? 90 : 88}) scale(.7)" style="${MONO}" opacity="${on ? 1 : 0.5}">${dib(x.dibujo)}</g>`;
-    return `<svg class="p-sello${on ? "" : " p-hueco"}" viewBox="0 0 120 120" focusable="false" aria-hidden="true" style="color:${tinta};transform:rotate(${on ? giro : 0}deg)">`
-      + `<g fill="none" stroke="currentColor" stroke-width="${on ? 3 : 1.8}"${on ? "" : ' stroke-dasharray="4 5"'}>${f(52)}</g>`
-      + (on ? `<g fill="none" stroke="currentColor" stroke-width="1">${f(46)}</g>` : "") + `<g opacity="${on ? 1 : 0.7}">${txt}</g>${arte}${fecha}</svg>`;
+    return `<svg class="p-sello${on ? "" : " p-hueco"}${oro ? " p-dorado" : ""}" viewBox="0 0 120 120" focusable="false" aria-hidden="true" style="color:${tinta};transform:rotate(${on ? giro : 0}deg)">`
+      + `${aros}<g opacity="${on ? 1 : 0.7}">${txt}</g>${arte}${fecha}${marcas}</svg>`;
   }
   const GIROS = [-8, 5, -3, 7, -6, 4];
   const giroDe = (id) => GIROS[[...id].reduce((a, ch) => a + ch.charCodeAt(0), 0) % GIROS.length];
@@ -304,7 +312,7 @@ const VIAJE = (() => {
   const CANDADO = '<svg viewBox="0 0 24 24" focusable="false"><path d="M8 11V8a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><rect x="5" y="11" width="14" height="9" rx="2.5" fill="currentColor"/></svg>';
 
   /** El pasaporte. Primera pantalla, «Mi pasaporte»: solo los sellos ganados, en el orden en que se ganaron. «Ver todos los sellos» abre una
-   *  hoja por país, también con los que faltan (con candado o «En camino»). Tocar un hueco dice cómo se gana o cuándo se ganó y deja repetir
+   *  hoja por país, también con los que faltan (con candado o «En camino»). Tocar un hueco dice cómo se gana o cuándo se ganó (y cuántas veces) y deja repetir
    *  sus escenas. `est` ({todos, hoja}) vive fuera para que no se pierda al repintar. `o`: { pais (la hoja que se abre primero),
    *  repetir(tipo, hueco, boton) }. Altura fija: la hoja y su pie miden siempre lo mismo (los sellos se desplazan si son muchos). */
   function pasaporteNodo(pas, est, o) {
@@ -329,10 +337,10 @@ const VIAJE = (() => {
           q.grupo ? `${T("sitio.viaje.pas_grupo")} · ${q.grupo_nombre}` : camino ? T("sitio.viaje.pas_en_camino") : "");
         if (q.estado === "candado") abajo.innerHTML = CANDADO;
         const b = h("button", { type: "button", class: "p-slot", "data-id": q.id,
-          "aria-label": camino ? `${q.detalle} ${T("sitio.viaje.pas_en_camino")}` : q.detalle }, h("span", { class: "p-arte" }), abajo);
+          "aria-label": [q.detalle, q.cuentas, camino ? T("sitio.viaje.pas_en_camino") : ""].filter(Boolean).join(" ") }, h("span", { class: "p-arte" }), abajo);
         b.firstChild.innerHTML = selloSVG(q, giroDe(q.id));
         b.addEventListener("click", () => {
-          det.textContent = q.detalle;
+          det.replaceChildren(...[h("span", { class: "p-dice" }, q.detalle), q.cuentas ? h("span", { class: "p-cuentas" }, q.cuentas) : null].filter(Boolean));
           reps.replaceChildren(...botonesRepetir(q, (t, boton) => o.repetir(t, q, boton)));
         });
         return b;
@@ -809,5 +817,5 @@ const VIAJE = (() => {
     dibujar(foco0);
   }
 
-  return { pintar, pintarGrupo, nuevos, llegadaPendiente, desdeDe, dib };   // `dib`: también el catálogo (/diseno)
+  return { pintar, pintarGrupo, nuevos, llegadaPendiente, desdeDe, dib, sello: selloSVG };   // `dib` y `sello`: también el catálogo (/diseno)
 })();
