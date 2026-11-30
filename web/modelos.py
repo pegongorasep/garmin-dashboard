@@ -412,7 +412,8 @@ class ViajeTramo(Base):
 
 class Sello(Base):
     """Sello del pasaporte: uno por persona, ruta y origen (`clave` = «p» personal o «g<id>» de grupo). Se conserva para siempre:
-    sin llave foránea al grupo (`grupo_nombre` se copia)."""
+    sin llave foránea al grupo (`grupo_nombre` se copia). `fecha` = la primera llegada; `idas` y `regresos` = cuántas veces se completó
+    en cada sentido."""
     __tablename__ = "sellos"
     __table_args__ = (sa.UniqueConstraint("usuario_id", "ruta", "clave"),)
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -422,6 +423,8 @@ class Sello(Base):
     clave: Mapped[str] = mapped_column(sa.String(20))
     grupo_nombre: Mapped[str | None] = mapped_column(sa.String(60))
     fecha: Mapped[date] = mapped_column(sa.Date)
+    idas: Mapped[int] = mapped_column(default=1, server_default="1")
+    regresos: Mapped[int] = mapped_column(default=0, server_default="0")
 
 
 class PasoLugar(Base):

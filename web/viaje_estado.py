@@ -177,8 +177,10 @@ def cambiar_pais(db: Session, usuario: Usuario, pais: str, hoy: date) -> None:
 
 
 def _sello(db: Session, usuario_id: int, pais: str, ruta: str, fecha: date) -> None:
-    """Un sello por persona y ruta; si ya existe (otra pestaña, otro cálculo) no hace nada."""
-    if db.scalar(sa.select(Sello.id).where(Sello.usuario_id == usuario_id, Sello.ruta == ruta, Sello.clave == "p")) is not None:
+    """Un sello por persona y ruta: la primera llegada lo crea (1 ida) y cada una de las siguientes le suma otra. Se llama una sola vez por
+    llegada (`revisar`)."""
+    mio = (Sello.usuario_id == usuario_id, Sello.ruta == ruta, Sello.clave == "p")
+    if db.execute(sa.update(Sello).where(*mio).values(idas=Sello.idas + 1)).rowcount:
         return
     try:
         with db.begin_nested():
@@ -205,12 +207,17 @@ def revisar(db: Session, usuario: Usuario, hoy: date) -> dict | None:
         if ll is None:
             km = previos + v.km_tramo(acts, t.desde, t.descuento_km, t.km_fijo)
         else:
-            t.km_fijo = round(ruta["km"] - previos, 3)
-            t.cerrado = True
-            viaje.ruta = None
-            _sello(db, usuario.id, viaje.pais, ruta["id"], ll["fecha"])
+            # solo quien cierra el tramo cuenta la llegada: dos pedidos a la vez no la suman dos veces
+            gano = db.execute(sa.update(ViajeTramo).where(ViajeTramo.id == t.id, ViajeTramo.cerrado.is_(False))
+                              .values(km_fijo=round(ruta["km"] - previos, 3), cerrado=True)).rowcount
+            if gano:
+                viaje.ruta = None
+                _sello(db, usuario.id, viaje.pais, ruta["id"], ll["fecha"])
+                llegada = {"ruta": ruta["id"], "fecha": ll["fecha"], "sobrante": ll["sobrante"]}
             db.commit()
-            llegada = {"ruta": ruta["id"], "fecha": ll["fecha"], "sobrante": ll["sobrante"]}
+            if not gano:
+                db.refresh(t)
+                db.refresh(viaje)
     viaje_lugares.revisar(db, tramos, "p", ruta, km, commit=True)
     return llegada
 

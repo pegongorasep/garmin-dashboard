@@ -70,6 +70,20 @@ def _escenas(pais: dict, ruta: dict | None, inscrita: bool, terminada: bool) -> 
     return v.escenas(pais["inicio"]["id"], ruta["paradas"][-1]["id"], inscrita, terminada) if ruta else {}
 
 
+def _veces(request: Request, ruta: dict | None, pais: dict, idas: int, regresos: int) -> dict:
+    """Lo que un sello ganado dice de las veces que se completó. Dorado: al menos un regreso (las rutas de vuelta completa, que acaban donde
+    empiezan, no tienen). `numero` (ida y regreso juntos si es dorado; si no, las idas) solo sale desde 2."""
+    completa = bool(ruta) and ruta["paradas"][-1]["id"] == pais["inicio"]["id"]
+    dorado = regresos >= 1 and not completa
+    numero = min(idas, regresos) if dorado else idas
+    if completa:
+        detalle = _t(request, "viaje.sello_completada_una" if idas == 1 else "viaje.sello_completada", n=idas)
+    else:
+        detalle = _t(request, "viaje.sello_veces", idas=_t(request, "viaje.sello_ida" if idas == 1 else "viaje.sello_idas", n=idas),
+                     vueltas=_t(request, "viaje.sello_vuelta" if regresos == 1 else "viaje.sello_vueltas", n=regresos))
+    return {"idas": idas, "regresos": regresos, "dorado": dorado, "numero": numero if numero >= 2 else None, "detalle": detalle}
+
+
 def _sello(request: Request, pais: dict, ruta: dict | None, ruta_id: str, fila: Sello | None, hoy: date, grupo: bool = False,
            inscrita: bool = False) -> dict:
     """Un hueco del pasaporte. `ruta` es None si la ruta ya no está en el yaml (el sello se conserva igual, sin dibujo). Sin `fila`
@@ -79,16 +93,12 @@ def _sello(request: Request, pais: dict, ruta: dict | None, ruta_id: str, fila: 
     hecho = fila is not None
     grupo_nombre = (fila.grupo_nombre or "") if fila is not None and grupo else ""
     fecha = _fecha(request, fila.fecha) if hecho else ""
-    if not hecho:
-        detalle = _t(request, "viaje.sello_falta", ruta=nombre, km=_num(km))
-    else:
-        sufijo = "_grupo" if grupo else ""
-        detalle = (_t(request, f"viaje.sello_hecho{sufijo}", ruta=nombre, km=_num(km), fecha=fecha, grupo=grupo_nombre) if km
-                   else _t(request, f"viaje.sello_viejo{sufijo}", ruta=nombre, fecha=fecha, grupo=grupo_nombre))
+    veces = (_veces(request, ruta, pais, fila.idas, fila.regresos) if fila is not None
+             else {"idas": 0, "regresos": 0, "dorado": False, "numero": None, "detalle": _t(request, "viaje.sello_falta", ruta=nombre, km=_num(km))})
     return {"id": f"{pais['pais']}/{ruta_id}/{fila.clave if fila is not None else 'p'}", "ruta": ruta_id, "nombre": nombre,
             "estado": v.estado_hueco(inscrita, hecho), "escenas": _escenas(pais, ruta, inscrita, hecho),
             "dibujo": ruta["paradas"][-1]["dibujo"] if ruta else "", "km": km, "hecho": hecho, "fecha": fecha,
-            "grupo": bool(grupo and hecho), "grupo_nombre": grupo_nombre, "detalle": detalle,
+            "grupo": bool(grupo and hecho), "grupo_nombre": grupo_nombre, **veces,
             "reciente": bool(hecho and (hoy - fila.fecha).days <= 1)}
 
 

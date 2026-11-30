@@ -216,6 +216,7 @@ def test_dos_aperturas_a_la_vez_dan_un_solo_sello(m):
         b.commit()
     assert len(m.sellos()) == 1
     with m.ctx.sesiones() as db:
+        assert db.scalar(sa.select(Sello.idas)) == 1
         assert sorted(t.km_fijo for t in db.scalars(sa.select(ViajeTramo))) == [0.0, 0.0, 35.0]
 
 
@@ -231,6 +232,10 @@ def test_vuelta_repetida_empieza_de_cero_y_no_duplica_el_sello(m):
     r = m.ver().json()
     assert r["estado"] == "llego" and {p["nombre"]: p["km"] for p in r["personas"]}["Beto P"] == 35.0
     assert m.sellos() == antes   # mismo sello, misma fecha, sin duplicados
+    m.ver()
+    with m.ctx.sesiones() as db:   # solo Beto aportó en la segunda: una ida más, y abrir otra vez no la repite
+        idas = {s.usuario_id: s.idas for s in db.scalars(sa.select(Sello))}
+    assert idas == {m.ids["Ana"]: 1, m.ids["Beto"]: 2, m.ids["Carla"]: 1}
 
 
 def test_tras_llegar_no_suma_hasta_que_el_admin_elija(m):

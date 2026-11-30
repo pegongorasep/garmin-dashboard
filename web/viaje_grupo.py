@@ -10,7 +10,7 @@ from datetime import date, timedelta
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -100,7 +100,8 @@ def _cruce(viaje: Viaje, d: _Datos) -> dict | None:
 
 def _revisar(db: Session, viaje: Viaje, d: _Datos, hoy: date | None) -> dict | None:
     """Si ya se cruzó la meta: fija los km de todos (la actividad que cruza se recorta), marca la vuelta como terminada, deja el viaje sin
-    ruta y da el sello (fecha de esa actividad) a quien aportó 1 km o más. Con dos aperturas a la vez, la segunda ve la fila ya cambiada."""
+    ruta y da el sello (fecha de esa actividad) a quien aportó 1 km o más; si ya lo tenía, le suma una ida. Con dos aperturas a la vez, la
+    segunda ve la fila ya cambiada."""
     if viaje.ruta is None or _cruce(viaje, d) is None:
         return None
     db.flush()
@@ -126,6 +127,8 @@ def _revisar(db: Session, viaje: Viaje, d: _Datos, hoy: date | None) -> dict | N
     uids = [u for u, km in km_de.items() if km >= 1.0]
     ya = set(db.scalars(select(Sello.usuario_id).where(Sello.ruta == ruta, Sello.clave == clave, Sello.usuario_id.in_(uids)))) if uids else set()
     nombre = db.get(Grupo, bloq.grupo_id).nombre
+    if ya:
+        db.execute(update(Sello).where(Sello.ruta == ruta, Sello.clave == clave, Sello.usuario_id.in_(ya)).values(idas=Sello.idas + 1))
     for u in uids:
         if u in ya:
             continue
