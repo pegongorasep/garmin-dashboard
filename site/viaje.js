@@ -98,6 +98,9 @@ const VIAJE = (() => {
   /** Dónde se paran los corredores para el punto `q` del camino sin salirse por los lados. `c` = lo que ocupan ({x0, x1, y0, y1}). */
   const ancla = (q, c) => [Math.min(Math.max(q[0], 4 - c.x0), W - 4 - c.x1), q[1]];
   const ocupa = ([x, y], c) => ({ x0: x + c.x0, x1: x + c.x1, y0: y + c.y0, y1: y + c.y1 });
+  /** Cuánto se suben los corredores sobre el km exacto (unidades del mapa; 14 con la escala 0.8) y lo que ocupan ya subidos: {x0, x1, y0, y1}. */
+  const piesDe = (k) => 14 * k / 0.8;
+  const cuerpoDe = (n, resto, k) => { const c = CORREDOR.caja(n, resto, k), p = piesDe(k); return { ...c, y0: c.y0 - p, y1: c.y1 - p }; };
   const chocan = (a, b) => a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0;
 
   /** La esquina para `n` botones de 44 px: abajo a la izquierda o a la derecha, o bajo las etiquetas de arriba. La que no tape a los
@@ -114,7 +117,7 @@ const VIAJE = (() => {
 
   /** El mapa en SVG. `rs` = rutas que se dibujan, `ruta` = la de la persona, `km` = lo que lleva, `todo` = todas las rutas del país.
    *  `tramos` (grupo, opcional) = [{km, color: "g1"…"g12"|"g0"}]: lo recorrido se pinta por tramos seguidos, cada uno de su largo.
-   *  `geo` (solo con una ruta): {cuerpo} = lo que ocupan los corredores, para que las etiquetas no queden debajo; aquí se le pone `C`,
+   *  `geo` (solo con una ruta): {cuerpo} = lo que ocupan los corredores ya subidos (`cuerpoDe`), para que las etiquetas no queden debajo; aquí se le pone `C`,
    *  el camino. Los corredores se dibujan aparte (`ponerCorredor`). Con `geo.rep` ({n, k}: cuántos botones de repetir y unidades del mapa por
    *  px) aquí se escoge su esquina (`geo.esquina`) y las etiquetas tampoco quedan debajo. Con `geo.reg` (el regreso de la única ruta) `km` se
    *  cuenta desde el destino: lo recorrido sale de allá y los km de cada lugar también. */
@@ -157,6 +160,7 @@ const VIAJE = (() => {
     geo.C = C;
     if (C) s += `<g class="v-hecho">${hechoSVG(C, km, tramos)}</g>`;
     const cuerpo = C && geo.cuerpo ? ocupa(ancla(C.en(km).q, geo.cuerpo), geo.cuerpo) : null;
+    const punto = C ? (([x, y]) => ({ x0: x - 9, x1: x + 9, y0: y - 9, y1: y + 9 }))(C.en(km).q) : null;   // el km exacto: ninguna etiqueta encima
     const rep = C && geo.rep ? esquina(geo.rep, cuerpo, cams[0]) : null;
     if (rep) geo.esquina = rep.id;
     // lugares: la etiqueta busca un sitio donde no choque con otra
@@ -171,7 +175,7 @@ const VIAJE = (() => {
         [x, y + 46], [x + aw / 2 + 30, y - 18], [x - aw / 2 - 30, y - 18], [x, y - 76],
         [x + aw / 2 + 12, y - 10], [x - aw / 2 - 12, y - 10], [x + aw / 2 + 50, y + 4], [x - aw / 2 - 50, y + 4], [x, y + 60], [x, y - 58], [x + 30, y - 44], [x - 30, y - 44]]
         .map(([m, o]) => [Math.min(Math.max(m, aw / 2 + 5), W - aw / 2 - 5), o]);
-      const libre = ([m, o]) => o > 10 && o < H - 6 && ![cuerpo, rep].some((b) => b && chocan(b, { x0: m - aw / 2, x1: m + aw / 2, y0: o - 10, y1: o + 3 }));
+      const libre = ([m, o]) => o > 10 && o < H - 6 && ![cuerpo, rep, punto].some((b) => b && chocan(b, { x0: m - aw / 2, x1: m + aw / 2, y0: o - 10, y1: o + 3 }));
       // el primer sitio sin choques; si no hay, el libre del corredor que menos se encime (pesa más tapar otra etiqueta que un dibujo)
       const estorba = ([m, o]) => cajas.reduce((a, b) => a + (Math.abs(b[1] - o + 4) < 13 ? Math.max(0, (b[2] + aw) / 2 + 2 - Math.abs(b[0] - m)) * (b[3] || 1) : 0), 0);
       const [lx, ly] = sitios.find((q) => libre(q) && !choca(q[0], q[1] - 4, aw)) || sitios.filter(libre).sort((a, b) => estorba(a) - estorba(b))[0] || sitios[0];
@@ -218,13 +222,20 @@ const VIAJE = (() => {
     const svg = mapa.querySelector("svg");
     if (!svg) return;
     const { C, ruta, km } = o, R = ruta.km;
+    const pies = piesDe(o.k), marcar = (tag, at) => { const n = document.createElementNS("http://www.w3.org/2000/svg", tag); for (const a in at) n.setAttribute(a, at[a]); svg.appendChild(n); return n; };
+    const piquito = marcar("path", { class: "v-piquito", fill: "var(--ink)", opacity: 0.85 });   // encima del camino, debajo de los corredores
+    const marca = marcar("circle", { class: "v-marca", r: 6, fill: "var(--accent)", stroke: "var(--surface)", "stroke-width": 2.5 });
     const quienes = CORREDOR.peloton(svg, o.lista, o.resto);
     const lugares = [...svg.querySelectorAll(".v-lugar")].map((g) => ({ nombre: g.getAttribute("data-nombre"), km: Number(g.getAttribute("data-km")),
       punto: g.querySelector(".v-punto"), texto: g.querySelector("text"), dibujo: g.querySelector(".v-dibujo") }));
     const linea = svg.querySelector(".v-hecho");
     function pinta(k, ms, corre) {
-      const q = ancla(C.en(k).q, o.cuerpo), lado = C.en(Math.min(k + 2, R)).q[0] >= C.en(Math.max(k - 2, 0)).q[0] ? 1 : -1;
-      quienes.coloca(q[0], q[1] - (corre ? Math.abs(Math.sin(ms / 95)) * 2.5 : 0), o.k, lado);
+      const P = C.en(k).q, q = ancla(P, o.cuerpo), lado = C.en(Math.min(k + 2, R)).q[0] >= C.en(Math.max(k - 2, 0)).q[0] ? 1 : -1;
+      const yb = P[1] - pies + 2, pb = Math.min(Math.max(P[0], q[0] + o.cuerpo.x0 + 5), q[0] + o.cuerpo.x1 - 5);   // el piquito baja de los pies al punto
+      piquito.setAttribute("d", `M${pb - 5} ${yb}L${pb + 5} ${yb}L${P[0]} ${P[1] - 5}Z`);
+      marca.setAttribute("cx", P[0]);
+      marca.setAttribute("cy", P[1]);
+      quienes.coloca(q[0], P[1] - pies - (corre ? Math.abs(Math.sin(ms / 95)) * 2.5 : 0), o.k, lado);
       quienes.pose(corre ? "corre" : k >= R ? "festeja" : "quieto", corre ? ms / 95 : 0);
       const yo = ocupa(q, o.cuerpo);
       lugares.forEach((l) => {
@@ -638,7 +649,7 @@ const VIAJE = (() => {
       if (mapa.parar) mapa.parar();
       mapa.parar = null;
       const van = !mira.todo && o.corredores && typeof CORREDOR !== "undefined" ? o.corredores(x) : null;
-      const geo = van && van.lista.length ? { cuerpo: CORREDOR.caja(van.lista.length, van.resto, van.k) } : {};
+      const geo = van && van.lista.length ? { cuerpo: cuerpoDe(van.lista.length, van.resto, van.k) } : {};
       const tramos = !mira.todo && o.tramos ? o.tramos(x) : null;
       const reps = o.repetir && !mira.todo ? botonesRepetir(lx, (t, b) => o.repetir(t, lx, b)) : [];
       if (reps.length && !tapa && !solo) geo.rep = { n: reps.length, k: W / (mapa.clientWidth || 288) };
@@ -873,5 +884,5 @@ const VIAJE = (() => {
     dibujar(foco0);
   }
 
-  return { pintar, pintarGrupo, nuevos, llegadaPendiente, desdeDe, dib, sello: selloSVG };   // `dib` y `sello`: también el catálogo (/diseno)
+  return { pintar, pintarGrupo, nuevos, llegadaPendiente, desdeDe, piesDe, cuerpoDe, dib, sello: selloSVG };   // `dib` y `sello`: también el catálogo (/diseno)
 })();

@@ -205,6 +205,16 @@ console.log(JSON.stringify([[12, 100], [null, 100], [undefined, 100], [100, 100]
     assert r == [12, 100, 100, 100, 5, 10, 100, 0]
 
 
+@con_node
+def test_los_corredores_se_suben_sobre_el_km_exacto():
+    r = _node("""
+globalThis.CORREDOR = { caja: (n, resto, k) => ({ x0: -22 * k, x1: 22 * k, y0: -64.4 * k, y1: 4 * k }) };
+const c = VIAJE.cuerpoDe(1, 0, 0.8), p = VIAJE.piesDe(0.8);
+console.log(JSON.stringify([p, VIAJE.piesDe(0.95) > p, +c.y0.toFixed(2), +c.y1.toFixed(2), c.y1 < 0]));
+""")
+    assert r == [14, True, -65.52, -10.8, True]
+
+
 def test_el_corredor_se_pide_solo_al_abrir_tu_viaje_y_sin_colores_sueltos():
     indice = (SITE / "index.html").read_text(encoding="utf-8")
     assert 'id="dif-corredor-js" href="corredor.js"' in indice and '<script src="corredor.js"' not in indice
