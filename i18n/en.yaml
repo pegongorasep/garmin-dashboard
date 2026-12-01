@@ -376,6 +376,7 @@ priv.d1: "<strong>Account:</strong> your email, first name, last name, nickname,
 priv.d2: "<strong>Training:</strong> date, type, duration, distance, pace and heart rate (per second for those from Garmin) of your activities; effort, RPE and feel. It includes the ones you log by hand, with their notes. From Garmin we do <em>not</em> store activity names, maps, location (GPS) or identifiers."
 priv.d3: "<strong>Sensitive health data:</strong> resting and exercise heart rate, heart rate variability (HRV), sleep, body composition (InBody) and whatever you write about your health in your notes. We process them only with your <strong>express consent</strong>."
 priv.d4: "<strong>Your decisions:</strong> your settings, your plan, the change history (who made them and when), your groups, reactions and comments."
+priv.d5: "<strong>Technical records:</strong> when your Garmin syncs we keep, for 30 days and only to fix failures, a record with your internal account number and technical data (which step it was on, how many activities, what error happened). It does not include your email, your health data, activity names or your key."
 priv.h3: "3. What we use it for (purposes)"
 priv.f1: "Show you your dashboard, your plan and your progress."
 priv.f2: "Share it with your coach or with an AI you connect (for example Claude or ChatGPT), <strong>only if you give it access</strong>, and remove it whenever you want."
