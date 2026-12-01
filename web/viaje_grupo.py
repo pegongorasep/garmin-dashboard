@@ -32,8 +32,7 @@ log = logging.getLogger(__name__)
 router = APIRouter()
 _SIN_CACHE = {"Cache-Control": "no-store"}
 COLORES = 12   # tantos como miembros caben en un grupo (`grupos.MAX_MIEMBROS`)
-EN_ESCENAS, EN_MAPA = 3, 3   # cuántos corredores salen como máximo en las escenas y en el mapa (la regla de 3 de todo el viaje)
-EN_HOY = 3       # cuántas cabecitas salen en la tarjeta de Hoy
+EN_ESCENAS, EN_MAPA = 6, 6   # cuántos corredores salen como máximo en las escenas y en el mapa (el resto, «+N»)
 DIAS_LLEGO = 3   # en Hoy, «¡Llegaron!» se quita solo pasados estos días desde la última llegada
 
 
@@ -379,7 +378,7 @@ def _personas(d: _Datos, tramos: list[ViajeTramo], ruta_km: float, yo: int, tota
                          "pct": pcts[i], "yo": f["usuario_id"] == yo})
     salen, pueden = v.peloton([{"color": color[f["usuario_id"]], "foto": d.fotos.get(f["usuario_id"]), "km": f["bruto"],
                                 "yo": f["usuario_id"] == yo} for f in nombrados], EN_ESCENAS, EN_MAPA)
-    corredores = [{"color": q["color"], "foto": q["foto"], "mapa": q["mapa"]} for q in salen]
+    corredores = [{"color": q["color"], "foto": q["foto"], "mapa": q["mapa"], "yo": q["yo"]} for q in salen]
     peloton = {"corredores": corredores, "mas_mapa": pueden - sum(q["mapa"] for q in corredores), "mas": pueden - len(corredores)}
     return personas, {"km": kms[-1], "pct": pcts[-1]}, peloton
 
@@ -405,14 +404,11 @@ def resumen(db: Session, grupo_id: int, admin: bool, idioma: str = "es") -> dict
     return {"estado": estado, "ruta": r["nombre"] if r else None, "sentido": sentido}
 
 
-EN_GRUPO = 5   # monitos grandes de la página del grupo
-
-
 def monitos(db: Session, grupo_id: int, yo: int, hoy: date) -> list[dict]:
-    """Los monitos grandes de la página del grupo (`GET /api/grupos/<id>` › `monitos`), máximo `EN_GRUPO`, con la regla de `v.peloton`:
-    tú, quienes más km llevan y, si faltan, quienes no han corrido. Con viaje en camino cuentan los km de la vuelta en curso; si no, los de
+    """Los monitos grandes de la página del grupo (`GET /api/grupos/<id>` › `monitos`), todos (hasta `grupos.MAX_MIEMBROS`), cada uno con su
+    `turno` según `v.peloton` (tú, más km, con foto, alfabético; el JS pinta los que quepan). Con viaje en camino cuentan los km de la vuelta en curso; si no, los de
     esta semana (correr y caminar). Solo miembros sin pausa; quien mira en pausa sale solo. En orden alfabético, sin km.
-    -> [{nombre (el de pila), foto, color, yo}]"""
+    -> [{nombre (el de pila), foto, color, yo, turno}]"""
     viaje = viaje_de(db, grupo_id)
     d = _Datos(db, viaje, grupo_id, miembros=True)
     activos = {u.id: u for m, u in d.miembros if not m.pausado}
@@ -428,28 +424,26 @@ def monitos(db: Session, grupo_id: int, yo: int, hoy: date) -> list[dict]:
     color = (colores_de((t.usuario_id for t in d.tramos), [*(u.id for m, u in d.miembros if not m.pausado), yo]) if d.tramos
              else colores_de((), [u.id for _, u in d.miembros]))
     nombre = lambda u: (grupos.nombre_de(activos[u]).casefold(), u)   # noqa: E731
-    filas = [{"uid": u, "km": km.get(u, 0.0), "yo": u == yo} for u in sorted(activos, key=nombre)]
-    salen, _ = v.peloton(filas, EN_GRUPO, EN_GRUPO)
-    fotos = perfil.urls_foto(db, [f["uid"] for f in salen])
-    return [{"nombre": (activos[f["uid"]].nombre or grupos.nombre_de(activos[f["uid"]])).split()[0], "foto": fotos.get(f["uid"]),
-             "color": color[f["uid"]], "yo": f["yo"]} for f in salen]
+    fotos = perfil.urls_foto(db, list(activos))   # una sola consulta, antes de elegir: la foto desempata
+    filas = [{"uid": u, "km": km.get(u, 0.0), "yo": u == yo, "foto": fotos.get(u)} for u in sorted(activos, key=nombre)]
+    salen, _ = v.peloton(filas, grupos.MAX_MIEMBROS, grupos.MAX_MIEMBROS)
+    return [{"nombre": (activos[f["uid"]].nombre or grupos.nombre_de(activos[f["uid"]])).split()[0], "foto": f["foto"],
+             "color": color[f["uid"]], "yo": f["yo"], "turno": f["turno"]} for f in salen]
 
 
 def _corredores_hoy(d: _Datos, tramos: list[ViajeTramo], yo: int) -> list[dict]:
-    """Las cabecitas de la tarjeta de Hoy, máximo `EN_HOY`: la propia al frente (aunque lleve 0 km) y quienes más km llevan en esa vuelta
-    (1 km o más); si no alcanzan, se llena con quienes no llevan km, en orden alfabético. Ya elegidos, salen en orden alfabético, no por
-    km. Solo quien sigue en el grupo sin pausar. -> [{foto, color}]"""
+    """Las cabecitas de la tarjeta de Hoy: todas las de quien sigue en el grupo sin pausar (hasta `grupos.MAX_MIEMBROS`), con su `turno`
+    según `v.peloton` (el JS pinta las que quepan). Salen la propia primero y los demás en orden alfabético. -> [{foto, color, turno}]"""
     activos, color = _colores(d)
     km: dict[int, float] = {}
     for t in tramos:
         if t.usuario_id in activos:
             km[t.usuario_id] = km.get(t.usuario_id, 0.0) + d.km_vivo(t)
     nombre = lambda u: (grupos.nombre_de(activos[u]).casefold(), u)   # noqa: E731
-    lleva = lambda u: km.get(u, 0.0) if km.get(u, 0.0) >= 1.0 else 0.0   # noqa: E731
-    otros = sorted((u for u in activos if u != yo), key=lambda u: (-lleva(u), nombre(u)))
-    propia = [yo] if yo in activos else []
-    elegidos = propia + sorted(otros[:EN_HOY - len(propia)], key=nombre)
-    return [{"foto": d.fotos.get(u), "color": color[u]} for u in elegidos]
+    filas = [{"uid": u, "km": km.get(u, 0.0), "yo": u == yo, "foto": d.fotos.get(u)} for u in sorted(activos, key=nombre)]
+    salen, _ = v.peloton(filas, grupos.MAX_MIEMBROS, grupos.MAX_MIEMBROS)
+    salen.sort(key=lambda f: not f["yo"])   # estable: la propia primero, los demás alfabético
+    return [{"foto": f["foto"], "color": color[f["uid"]], "turno": f["turno"]} for f in salen]
 
 
 def _tarjeta_hoy(db: Session, grupo_id: int, yo: int, hoy: date, idioma: str) -> dict | None:

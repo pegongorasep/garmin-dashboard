@@ -48,9 +48,10 @@ def _viaje_grupo_vale(x) -> bool:
     corredores = x["corredores"]
     return (type(x["grupo_id"]) is int and x["sentido"] in ("ida", "regreso") and _lugares_valen(x["lugares"])
             and ("falta" not in x or (isinstance(x["falta"], dict) and set(x["falta"]) == {"lugar", "km"}))
-            and isinstance(corredores, list) and len(corredores) <= 3
-            and all(isinstance(c, dict) and set(c) == {"foto", "color"} and _foto_vale(c["foto"])
-                    and type(c["color"]) is int and 1 <= c["color"] <= 12 for c in corredores))
+            and isinstance(corredores, list) and len(corredores) <= 12
+            and all(isinstance(c, dict) and set(c) in ({"foto", "color"}, {"foto", "color", "turno"}) and _foto_vale(c["foto"])
+                    and type(c["color"]) is int and 1 <= c["color"] <= 12
+                    and ("turno" not in c or (type(c["turno"]) is int and 0 <= c["turno"] < 12)) for c in corredores))
 
 
 def problemas(datos: dict) -> list:

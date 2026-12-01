@@ -125,16 +125,57 @@ def _filas(*km, yo=None):
     return [{"n": i, "km": k, "yo": i == yo} for i, k in enumerate(km)]
 
 
+def _con_foto(filas, *con):
+    return [{**f, "foto": "/f" if f["n"] in con else None} for f in filas]
+
+
+def _turnos(salen):
+    return {f["n"]: f["turno"] for f in salen}
+
+
 def test_peloton_tu_siempre_y_despues_quienes_mas_llevan_en_el_orden_recibido():
-    salen, pueden = v.peloton(_filas(3, 9, 1, 0.9, 8, 7, 6, yo=3))   # tú sin 1 km: sales igual
+    salen, pueden = v.peloton(_filas(3, 9, 1, 0.9, 8, 7, 6, yo=3), 3, 3)   # tú sin 1 km: sales igual
     assert [f["n"] for f in salen] == [1, 3, 4] and pueden == 7 and all(f["mapa"] for f in salen)
+    assert _turnos(salen) == {3: 0, 1: 1, 4: 2}
     salen, _ = v.peloton(_filas(3, 9, 1, 0.9, 8, 7, 6, yo=2), 5, 3)
     assert [f["n"] for f in salen] == [1, 2, 4, 5, 6] and [f["n"] for f in salen if f["mapa"]] == [1, 2, 4]
 
 
 def test_peloton_llena_con_quienes_no_llevan_km_por_orden():
-    salen, pueden = v.peloton(_filas(0, 5, 0.9, 0, yo=3))   # 0.9 cuenta como nada: gana el orden
+    salen, pueden = v.peloton(_filas(0, 5, 0.9, 0, yo=3), 3, 3)   # 0.9 cuenta como nada: gana el orden
     assert [f["n"] for f in salen] == [0, 1, 3] and pueden == 4
-    salen, _ = v.peloton(_filas(0, 0.5, 0, 0.9, 0, 0, yo=5))
+    salen, _ = v.peloton(_filas(0, 0.5, 0, 0.9, 0, 0, yo=5), 3, 3)
     assert [f["n"] for f in salen] == [0, 1, 5]
     assert v.peloton(_filas(0, yo=0))[0][0]["n"] == 0 and v.peloton([]) == ([], 0)
+
+
+def test_peloton_empate_de_km_gana_quien_tiene_foto_y_luego_el_orden():
+    filas = _con_foto(_filas(5, 5, 5, 5, yo=None), 2, 3)
+    assert _turnos(v.peloton(filas, 4, 4)[0]) == {2: 0, 3: 1, 0: 2, 1: 3}
+    assert _turnos(v.peloton(_con_foto(_filas(5, 5), 1), 2, 2)[0]) == {1: 0, 0: 1}
+    assert _turnos(v.peloton(_filas(5, 5), 2, 2)[0]) == {0: 0, 1: 1}   # sin clave foto tampoco truena
+
+
+def test_peloton_12_31_y_12_34_empatan_al_redondear():
+    salen, _ = v.peloton(_con_foto(_filas(12.34, 12.31), 1), 2, 2)
+    assert _turnos(salen) == {1: 0, 0: 1}   # empatan en 12.3: gana la foto
+    assert _turnos(v.peloton(_filas(12.34, 12.36), 2, 2)[0]) == {1: 0, 0: 1}   # 12.3 contra 12.4: gana más km
+
+
+def test_peloton_menos_de_un_km_cuenta_como_cero_y_mas_km_sin_foto_gana():
+    salen, _ = v.peloton(_con_foto(_filas(0.9, 0.0, 1.0), 0), 3, 3)
+    assert _turnos(salen) == {2: 0, 0: 1, 1: 2}   # 0.9 = 0: Ana con foto va antes que quien no tiene nada; 1.0 sí cuenta
+    salen, _ = v.peloton(_con_foto(_filas(2.0, 9.0), 0), 2, 2)
+    assert _turnos(salen) == {1: 0, 0: 1}   # más km sin foto gana a menos km con foto
+
+
+def test_peloton_tu_siempre_aunque_sin_foto_y_sin_km():
+    salen, _ = v.peloton(_con_foto(_filas(0, 8, 9, yo=0), 1, 2), 2, 2)
+    assert _turnos(salen) == {0: 0, 2: 1}
+
+
+def test_peloton_muchos_en_el_mapa_y_mas_mapa():
+    salen, pueden = v.peloton(_filas(*range(1, 11), yo=0), 8, 6)
+    assert pueden == 10 and len(salen) == 8 and sum(f["mapa"] for f in salen) == 6
+    assert sorted(f["turno"] for f in salen) == list(range(8)) and [f["n"] for f in salen] == sorted(f["n"] for f in salen)
+    assert all(f["mapa"] == (f["turno"] < 6) for f in salen)

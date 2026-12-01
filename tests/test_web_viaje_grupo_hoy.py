@@ -54,7 +54,7 @@ def test_en_camino_forma_exacta_y_sin_fechas(m):
                  "sentido": "ida", "km": 10.0, "total": 35, "pct": 28.6, "falta": {"lugar": "Dzibilchaltún", "km": 7.0},
                  "lugares": [{"nombre": "Mérida", "km": 0, "dibujo": "merida"}, {"nombre": "Dzibilchaltún", "km": 17, "dibujo": "templo"},
                              {"nombre": "Progreso", "km": 35, "dibujo": "faro"}],
-                 "corredores": [{"foto": None, "color": c[n]} for n in ("Carla", "Ana", "Beto")]}
+                 "corredores": [{"foto": None, "color": c[n], "turno": k} for n, k in (("Carla", 0), ("Ana", 1), ("Beto", 2))]}
     assert not any("viajes_grupo" in x for x in validar.problemas({"ui": {"viajes_grupo": [t]}}))
     texto = json.dumps(t)
     assert not re.search(r"\d{4}-\d{2}", texto) and "@" not in texto
@@ -67,7 +67,7 @@ def test_casi_en_la_meta_no_se_redondea_a_llegado(m):
     assert (t["estado"], t["km"], t["falta"]) == ("en_camino", 34.9, {"lugar": "Progreso", "km": 0.1})
 
 
-def test_maximo_tres_corredores_la_propia_al_frente_aunque_no_tenga_km(web_ctx):
+def test_hoy_manda_a_todos_con_turno_la_propia_al_frente_aunque_no_tenga_km(web_ctx):
     nombres = ("Ana", "Beto", "Carla", "Dani", "Eli")
     m = Mundo(web_ctx, nombres)
     m.elegir("izamal")
@@ -79,19 +79,13 @@ def test_maximo_tres_corredores_la_propia_al_frente_aunque_no_tenga_km(web_ctx):
         db.commit()
     c = colores(m)
     foto = lambda n: f"/perfil/foto/{m.ids[n]}"   # noqa: E731
-    # Ana (0 km) al frente; las dos con más km (Carla y Eli), en orden alfabético; Beto no cabe
-    assert hoy(m, "Ana")[0]["corredores"] == [{"foto": foto("Ana"), "color": c["Ana"]}, {"foto": foto("Carla"), "color": c["Carla"]},
-                                              {"foto": None, "color": c["Eli"]}]
-    # quien está entre las que más llevan no sale dos veces
-    assert [q["color"] for q in hoy(m, "Carla")[0]["corredores"]] == [c["Carla"], c["Beto"], c["Eli"]]
-
-
-def test_sin_km_salen_igual_en_orden_alfabetico(m):
-    m.elegir("progreso")
-    m.corre("Beto", 21, 0.9)   # menos de 1 km cuenta como sin km
-    [t] = hoy(m, "Carla")
-    c = colores(m)
-    assert [q["color"] for q in t["corredores"]] == [c["Carla"], c["Ana"], c["Beto"]]
+    # Ana (0 km) al frente, luego alfabético; el turno es la regla: tú, Carla 9, Eli 5, Beto 2, Dani (0.5 = 0, sin foto)
+    assert hoy(m, "Ana")[0]["corredores"] == [
+        {"foto": foto("Ana"), "color": c["Ana"], "turno": 0}, {"foto": foto("Beto"), "color": c["Beto"], "turno": 3},
+        {"foto": foto("Carla"), "color": c["Carla"], "turno": 1}, {"foto": None, "color": c["Dani"], "turno": 4},
+        {"foto": None, "color": c["Eli"], "turno": 2}]
+    assert [(q["color"], q["turno"]) for q in hoy(m, "Carla")[0]["corredores"]] == [
+        (c["Carla"], 0), (c["Ana"], 3), (c["Beto"], 2), (c["Dani"], 4), (c["Eli"], 1)]
 
 
 def test_la_pausa_esconde_la_tarjeta_y_a_la_persona(m):
@@ -262,7 +256,7 @@ def test_validar_acepta_y_rechaza():
     for malo in ({**llego, "desde": "2026-11-25"}, {**llego, "pct": 1}, {**camino, "estado": "llego"}, {**llego, "estado": "invitar"},
                  {**llego, "estado": ["llego"]}, {**llego, "grupo_id": "1"}, {**llego, "sentido": "vuelta"},
                  {**llego, "lugares": [{"nombre": "A", "km": 0, "dibujo": "faro", "lat": 1}]},
-                 {**llego, "corredores": [uno] * 4}, {**llego, "corredores": [{**uno, "nombre": "Ana"}]},
+                 {**llego, "corredores": [uno] * 13}, {**llego, "corredores": [{**uno, "turno": "0"}]}, {**llego, "corredores": [{**uno, "nombre": "Ana"}]},
                  {**llego, "corredores": [{**uno, "foto": "/otra/3"}]}, {**llego, "corredores": [{**uno, "color": 0}]},
                  {**llego, "corredores": [{**uno, "color": 13}]}, {**llego, "corredores": [{**uno, "color": "1"}]},
                  {**camino, "falta": {"lugar": "A", "km": 1, "fecha": "x"}}):

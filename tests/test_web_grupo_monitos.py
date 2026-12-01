@@ -1,4 +1,4 @@
-"""Monitos grandes de la página del grupo (`GET /api/grupos/<id>` › `monitos`): regla de 3 llevada a 5, km de la vuelta o de la semana."""
+"""Monitos grandes de la página del grupo (`GET /api/grupos/<id>` › `monitos`): todos con `turno`, km de la vuelta o de la semana."""
 from web.modelos import FotoPerfil
 from test_web_viaje_grupo import Mundo
 
@@ -15,16 +15,18 @@ def nombres(lista):
     return [x["nombre"] for x in lista]
 
 
-def test_sin_viaje_tu_y_quienes_mas_llevan_esta_semana_hasta_cinco(web_ctx):
+def test_sin_viaje_tu_y_quienes_mas_llevan_esta_semana_todos_con_turno(web_ctx):
     m = Mundo(web_ctx, NOMBRES)
     for n, km in zip(NOMBRES, (0, 3, 0, 9, 0.5, 7, 0)):
         if km:
             m.corre(n, 18, km)   # misma semana (lunes 16)
     m.corre("Gus", 9, 40)        # la semana pasada no cuenta
     lista = monitos(m, "Carla")
-    assert nombres(lista) == ["Ana", "Beto", "Carla", "Dani", "Fer"]   # Dani, Fer y Beto llevan km; Ana llena por nombre (Eli con 0.5 no)
-    assert [x["yo"] for x in lista] == [False, False, True, False, False]
-    assert all(set(x) == {"nombre", "foto", "color", "yo"} for x in lista)
+    assert nombres(lista) == list(NOMBRES)   # salen todos, alfabético
+    assert [x["yo"] for x in lista] == [n == "Carla" for n in NOMBRES]
+    assert all(set(x) == {"nombre", "foto", "color", "yo", "turno"} for x in lista)
+    # turno: Carla (tú), Dani 9, Fer 7, Beto 3, luego quienes no llevan (Eli con 0.5 = 0): Ana, Eli, Gus por nombre
+    assert {x["nombre"]: x["turno"] for x in lista} == {"Carla": 0, "Dani": 1, "Fer": 2, "Beto": 3, "Ana": 4, "Eli": 5, "Gus": 6}
 
 
 def test_con_viaje_cuentan_los_km_de_la_vuelta(web_ctx):
@@ -33,7 +35,9 @@ def test_con_viaje_cuentan_los_km_de_la_vuelta(web_ctx):
     m.elegir("progreso")         # el 20
     m.corre("Eli", 21, 5)
     m.corre("Gus", 21, 4)
-    assert nombres(monitos(m, "Fer")) == ["Ana", "Beto", "Eli", "Fer", "Gus"]   # Eli y Gus primero; luego Ana y Beto por nombre
+    lista = monitos(m, "Fer")
+    assert nombres(lista) == list(NOMBRES)
+    assert {x["nombre"]: x["turno"] for x in lista} == {"Fer": 0, "Eli": 1, "Gus": 2, "Ana": 3, "Beto": 4, "Carla": 5, "Dani": 6}
 
 
 def test_pocos_salen_todos_y_la_pausa_esconde(web_ctx):
