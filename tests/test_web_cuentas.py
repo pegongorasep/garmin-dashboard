@@ -254,3 +254,48 @@ def test_codigo_con_plan_lleva_a_instalar_y_siguiente_malo_va_a_inicio(web_ctx):
     assert ok.status_code == 200 and 'href="/plan"' in ok.text and "Compartir" in ok.text
     for malo in ("//evil.com", "https://evil.com", "/\\evil.com", "evil"):
         assert 'href="/"' in cl.get("/instalar", params={"siguiente": malo}).text
+
+
+def test_doble_envio_del_codigo_con_sesion_redirige(web_ctx):
+    crear_usuario(web_ctx, "dob@x.com")
+    cl = web_ctx.cliente()
+    post(cl, "/entrar", correo="dob@x.com")
+    codigo = codigo_de(web_ctx)
+    assert con_codigo(cl, "dob@x.com", codigo).status_code == 303
+
+    def otra_vez(c, correo):
+        return c.post("/entrar/codigo", data={"csrf": csrf_de(c.get("/entrar/liga/x").text), "correo": correo, "codigo": codigo})
+    # el segundo envío del mismo código: ya hay sesión de esa cuenta
+    r = otra_vez(cl, "Dob@x.com")
+    assert r.status_code == 303 and "sesion=" not in r.headers.get("set-cookie", "")
+    # otro correo con esa sesión, o sin sesión: 400
+    assert otra_vez(cl, "otro@x.com").status_code == 400
+    assert con_codigo(web_ctx.cliente(), "dob@x.com", codigo).status_code == 400
+    # sin CSRF: 403
+    assert cl.post("/entrar/codigo", data={"correo": "dob@x.com", "codigo": codigo}).status_code == 403
+
+
+def test_doble_envio_de_la_invitacion(web_ctx):
+    with web_ctx.sesiones() as db:
+        token = auth.crear_invitacion(db, None)
+    cl = web_ctx.cliente()
+    post(cl, f"/invitacion/{token}", correo="nuevo2@x.com")
+    con_codigo(cl, "nuevo2@x.com", codigo_de(web_ctx))
+    # con sesión de esa cuenta: GET y POST de la invitación ya usada van a /
+    assert cl.get(f"/invitacion/{token}").status_code == 303
+    r = cl.post(f"/invitacion/{token}", data={"csrf": csrf_de(cl.get("/entrar/liga/x").text), "correo": "nuevo2@x.com"})
+    assert r.status_code == 303 and r.headers["location"] == "/"
+    # otro correo con esa sesión: 400
+    r = cl.post(f"/invitacion/{token}", data={"csrf": csrf_de(cl.get("/entrar/liga/x").text), "correo": "otro2@x.com"})
+    assert r.status_code == 400
+    # otra persona con sesión: GET como hoy
+    crear_usuario(web_ctx, "ajeno@x.com")
+    o = entrar(web_ctx, web_ctx.cliente(), "ajeno@x.com")
+    assert o.get(f"/invitacion/{token}").status_code == 200
+
+
+def test_formularios_de_entrada_llevan_un_envio(web_ctx):
+    cl = web_ctx.cliente()
+    t = cl.get("/entrar").text
+    assert "data-un-envio" in t and "/estaticos/un_envio.js" in t
+    assert cl.get("/estaticos/un_envio.js").status_code == 200

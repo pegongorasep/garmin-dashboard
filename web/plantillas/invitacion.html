@@ -15,10 +15,11 @@
 {% endif %}
 <p>{{ t("invitacion.explicacion") }}</p>
 {% if error %}{% call aviso("bad", rol="alert") %}{{ error }}{% endcall %}{% endif %}
-<form class="pila" method="post">
+<form class="pila" method="post" data-un-envio>
   <input type="hidden" name="csrf" value="{{ csrf }}">
   {{ campo(t("comun.correo"), "correo", tipo="email", requerido=True, extra={"autocomplete": "email", "autofocus": true}) }}
   {{ boton(t("invitacion.crear"), tipo="submit") }}
 </form>
 {% endif %}
 {% endblock %}
+{% block scripts %}<script src="{{ '/estaticos/un_envio.js'|est }}"></script>{% endblock %}

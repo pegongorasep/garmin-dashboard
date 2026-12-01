@@ -6,7 +6,7 @@ from dashboard import i18n
 
 from . import auth, oauth, onboarding
 from .deps import actual, formulario, get_db, poner_sesion, render
-from .modelos import Usuario
+from .modelos import Invitacion, Usuario
 from .privacidad import VERSION_AVISO
 
 router = APIRouter()
@@ -39,10 +39,15 @@ def entrar(request: Request, form=Depends(formulario), db=Depends(get_db)):
     return render(request, "entrar.html", mensaje=request.state.t("entrar.mensaje_liga"), correo=auth.normalizar_correo(str(form.get("correo", ""))))   # siempre lo mismo
 
 @router.post("/entrar/codigo")
-def entrar_codigo(request: Request, form=Depends(formulario), db=Depends(get_db)):
+def entrar_codigo(request: Request, form=Depends(formulario), usuario=Depends(actual), db=Depends(get_db)):
     correo_in = str(form.get("correo", ""))
     u = auth.gastar_codigo(db, request.app.state.settings.secret_key, correo_in, str(form.get("codigo", "")))
     if u is None:
+        if usuario and usuario.correo == auth.normalizar_correo(correo_in):
+            # doble envío: el primero ya entró y el código es de un solo uso; no se crea otra sesión
+            resp = RedirectResponse(oauth.destino_login(request.cookies.get(oauth.COOKIE_VOLVER, ""), onboarding.completo(db, usuario)), 303)
+            resp.delete_cookie(oauth.COOKIE_VOLVER, path="/")
+            return resp
         return render(request, "entrar.html", status=400, mensaje=request.state.t("entrar.mensaje_liga"),
                       correo=auth.normalizar_correo(correo_in), error=request.state.t("entrar.codigo_mal"))
     resp = RedirectResponse(oauth.destino_login(request.cookies.get(oauth.COOKIE_VOLVER, ""), onboarding.completo(db, u)), 303)
@@ -71,14 +76,20 @@ def liga(request: Request, token: str, form=Depends(formulario), db=Depends(get_
     return resp
 
 @router.get("/invitacion/{token}")
-def invitacion_form(request: Request, token: str, db=Depends(get_db)):
+def invitacion_form(request: Request, token: str, usuario=Depends(actual), db=Depends(get_db)):
     inv = auth.invitacion_vigente(db, token)
+    if inv is None and usuario:
+        usada = db.get(Invitacion, auth.hash_token(token))
+        if usada is not None and usada.usada_por == usuario.id:
+            return RedirectResponse("/", 303)
     return render(request, "invitacion.html", no_valida=inv is None, nota=inv.nota if inv else None, token=token)
 
 @router.post("/invitacion/{token}")
-def invitacion(request: Request, token: str, form=Depends(formulario), db=Depends(get_db)):
+def invitacion(request: Request, token: str, form=Depends(formulario), usuario=Depends(actual), db=Depends(get_db)):
     correo_in = str(form.get("correo", ""))
     if auth.invitacion_vigente(db, token) is None:
+        if usuario and usuario.correo == auth.normalizar_correo(correo_in):
+            return RedirectResponse("/", 303)   # doble envío: ya se creó la cuenta y ya hay sesión
         return render(request, "invitacion.html", status=400, no_valida=True)
     if not auth.correo_valido(correo_in):
         return render(request, "invitacion.html", status=400, nota=None, token=token, error=request.state.t("invitacion.correo_invalido"))
