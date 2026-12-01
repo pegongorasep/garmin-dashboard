@@ -262,14 +262,14 @@ def _contexto_aviso(db, u: Usuario, request: Request):
     return True, previas
 
 
-def _cerrar_sinc(db, u, request, ok, nuevas=None):
+def _cerrar_sinc(db, u, request, ok, nuevas=None, fin=False):
     from . import sincronizar
     settings = request.app.state.settings
     try:
         sinc = sinc_del_run(db, u, request.state.claims)
         if sinc is not None:
             tipo = sinc.tipo
-            sincronizar.terminar(db, sinc, ok=ok, error=None if ok else "otra", nuevas=nuevas)
+            sincronizar.terminar(db, sinc, ok=ok, error=None if ok else "otra", nuevas=nuevas, fin=fin)
             # tras la comprobación se pide el primer bloque del historial y tras cada bloque, el siguiente (si falta);
             # si uno falla queda en error y lo retoma la siguiente corrida (programada o el botón Sincronizar)
             if ok and tipo in ("comprobacion", "historial") and u.historial_pendiente:
@@ -380,7 +380,8 @@ def subida(request: Request, db=Depends(get_db)):
         avisos.corrida_llegada(db, request, u, (pq.get("archivos") or {}).get("activities"), previas, avisar)
     except Exception:   # noqa: BLE001
         log.warning("no se avisó la corrida de %s", u.id, exc_info=True)
-    _cerrar_sinc(db, u, request, True, (cuentas.get("actividad") or {}).get("nuevos"))
+    fin = request.headers.get("x-historial-fin", "").strip() == "1"   # el motor ya no encontró nada más viejo
+    _cerrar_sinc(db, u, request, True, (cuentas.get("actividad") or {}).get("nuevos"), fin)
     return {"ok": True}
 
 

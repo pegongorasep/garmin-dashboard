@@ -365,3 +365,57 @@ def test_motor_yml_termina_con_el_registro():
     assert "subir.py registro || true" in ultimo["run"] and ultimo["if"] == "always()"
     assert ultimo["env"]["RESULTADO"] == "${{ job.status }}" and "GARMIN_USER_DIR" in ultimo["env"]
     assert pasos[-2]["if"] == "failure()"
+
+
+# --- E2: el historial termina cuando Garmin ya no tiene más
+class ListaFalsa:
+    """Lista de actividades de la más nueva a la más vieja, paginada como Garmin."""
+    def __init__(self, fechas, tipo="running"):
+        self.acts = [{"activityId": i, "startTimeLocal": f"{d} 07:00:00", "activityType": {"typeKey": tipo}, "distance": 5000.0,
+                      "duration": 1800.0} for i, d in enumerate(fechas)]
+
+    def get(self, path, params=None):
+        if path.endswith("search/activities"):
+            p = params or {}
+            return self.acts[p.get("start", 0):p.get("start", 0) + p.get("limit", 100)]
+        return {"summaryDTO": {}} if "/activity/" in path else None
+
+
+def _fin(aislado, fechas, *args):
+    gc.main(["--dias-actividades", "30", "--semanas-salud", "0", *args], cliente=ListaFalsa(fechas))
+    return json.loads((aislado / "meta.json").read_text())["historial_fin"]
+
+
+def test_historial_fin_segun_lo_que_queda_atras(aislado):
+    bloque = ["--actividades-hasta", "2026-09-30"]   # el bloque cubre 2026-08-31 a 2026-09-30
+    assert _fin(aislado, [], *bloque) is True                                   # cuenta vacía
+    assert _fin(aislado, ["2026-09-20", "2026-09-10", "2026-09-01"], *bloque) is True   # todo cae en este bloque
+    assert _fin(aislado, ["2026-09-20", "2026-08-15"], *bloque) is False        # algo más viejo
+    assert _fin(aislado, ["2026-09-20", "2023-01-05"], *bloque) is False        # un mes vacío con algo de hace años: sigue
+    assert _fin(aislado, ["2026-09-20", "2026-08-15"], *bloque, "--historial-desde", "2026-09-01") is True   # lo viejo no se pide
+    assert _fin(aislado, ["2026-09-20"]) is False                               # sin --actividades-hasta nunca
+
+
+def test_historial_fin_con_mas_de_100_actividades_y_la_segunda_confirmacion(aislado):
+    muchas = [f"2026-09-{1 + i % 28:02d}" for i in range(250)]
+    assert _fin(aislado, sorted(muchas, reverse=True), "--actividades-hasta", "2026-09-30") is True
+    assert _fin(aislado, sorted(muchas, reverse=True) + ["2020-01-01"], "--actividades-hasta", "2026-09-30") is False
+    # la corrida vieja solo la ve pull_historial (segunda confirmación)
+    assert gc.historial_fin(date(2026, 9, 30), date(2026, 8, 31), None, [], [{"startTimeLocal": "2025-01-01 07:00:00"}]) is False
+    assert gc.historial_fin(date(2026, 9, 30), date(2026, 8, 31), None, [], [{"startTimeLocal": "2026-09-01 07:00:00"}]) is True
+
+
+def test_meta_nueva_no_sale_en_el_paquete_y_subir_manda_la_cabecera(tmp_path):
+    from dashboard import paquete
+    (tmp_path / "meta.json").write_text(json.dumps({"pulled_at": "2026-11-01", "pulled_at_utc": "x", "historial_fin": True}))
+    assert "historial_fin" not in json.dumps(paquete.armar(tmp_path, salt="s")["archivos"]["meta"])
+    visto = []
+    http = HttpFalso(lambda url, **kw: visto.append(kw["headers"]) or RespuestaFalsa(200, {}),
+                     lambda url, **kw: RespuestaFalsa(200, {"value": "jwt"}))
+    assert sub.subir(tmp_path, ENTORNO, http, lambda s: None) == sub.SUBIDO
+    assert visto[-1].get("X-Historial-Fin") == "1"
+    (tmp_path / "meta.json").write_text(json.dumps({"pulled_at": "2026-11-01", "historial_fin": False}))
+    sub.subir(tmp_path, ENTORNO, http, lambda s: None)
+    assert "X-Historial-Fin" not in visto[-1]
+    (tmp_path / "meta.json").write_text("no es json")   # roto o viejo: como siempre
+    assert sub._historial_fin(tmp_path) is False and sub._historial_fin(tmp_path / "no-existe") is False

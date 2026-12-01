@@ -185,6 +185,14 @@ def instrucciones(http=requests, dormir=time.sleep) -> str:
         return ""
 
 
+def _historial_fin(data_dir: Path) -> bool:
+    """`historial_fin` de data/meta.json (lo escribe garmin_connect.py). Nunca lanza."""
+    try:
+        return json.loads((data_dir / "meta.json").read_text()).get("historial_fin") is True
+    except Exception:   # noqa: BLE001
+        return False
+
+
 def subir(data_dir: Path, entorno=os.environ, http=requests, dormir=time.sleep) -> str:
     """Sube el paquete. Devuelve SUBIDO, NO_VINCULADO (la persona aún no vincula su repo: no es un fallo) o FALLO."""
     try:
@@ -199,8 +207,11 @@ def subir(data_dir: Path, entorno=os.environ, http=requests, dormir=time.sleep) 
             anotar(subida=FALLO)
             return FALLO
         cuerpo = gzip.compress(json.dumps(pq, separators=(",", ":")).encode())
-        r = _pedir("/api/tubo/subida", cuerpo, {"Authorization": f"Bearer {token_oidc(entorno, http)}",
-                                               "Content-Type": "application/json", "Content-Encoding": "gzip"}, http, dormir)
+        cab = {"Authorization": f"Bearer {token_oidc(entorno, http)}",
+               "Content-Type": "application/json", "Content-Encoding": "gzip"}
+        if _historial_fin(data_dir):
+            cab["X-Historial-Fin"] = "1"   # el paquete no cambia; una web vieja ignora la cabecera
+        r = _pedir("/api/tubo/subida", cuerpo, cab, http, dormir)
         if r.status_code == 200:
             print(f"[ahi-la-llevas] datos subidos ({len(cuerpo) / 1024:.0f} KB)")
             anotar(subida=SUBIDO, subida_http=r.status_code)

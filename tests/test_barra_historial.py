@@ -186,3 +186,55 @@ def test_el_mes_siguiente_nace_entre_las_dos_consultas_del_sondeo(ctx, gh, monke
     monkeypatch.setattr(sync_web.sincronizar, "actual", lambda *a, **k: None)   # la consulta de la viva llegó un instante antes
     s = cl.get("/api/sync").json()["sinc"]
     assert s["estado"] == "esperando" and s["tipo"] == "historial" and s["mes"]["n"] == 1
+
+
+# --- E2: el historial termina cuando Garmin ya no tiene más
+def _mes_con_subida(ctx, uid, run, cab=None):
+    _instr(ctx, {"motor_version": 3}, run_id=str(run))
+    tok = auth_tubo(token(ctx, run_id=str(run)))
+    return ctx.cliente().post("/api/tubo/subida", content=__import__("json").dumps(paquete_chico()).encode(),
+                              headers={**tok, "Content-Type": "application/json", **(cab or {})})
+
+
+def _estado(ctx, uid):
+    with ctx.sesiones() as db:
+        u = db.get(Usuario, uid)
+        return u.historial_pendiente, u.historial_hasta
+
+
+def test_el_fin_en_el_mes_1_cierra_el_historial_al_100_sin_pedir_otro(ctx, gh):
+    cl, uid, adm = _persona(ctx)
+    _comprobacion(ctx, uid)
+    n = len(gh.disparos)
+    assert _mes_con_subida(ctx, uid, 101, {"X-Historial-Fin": "1"}).status_code == 200
+    assert len(gh.disparos) == n and _estado(ctx, uid) == (False, None)
+    for s in (cl.get("/api/sync").json()["sinc"], adm.get(f"/admin/sync/{uid}").json()["sinc"]):
+        assert s["estado"] == "ok" and s["porcentaje"] == 100 and s["texto"] == "✓ Todo al día" and s["mes"]["n"] == 12
+    with ctx.sesiones() as db:
+        assert sync_web._entre_meses(db, ctx.app.state.settings, db.get(Usuario, uid), lambda k, **v: k) is None
+        assert sincronizar.actual(db, uid) is None
+    _avance(ctx, 101, "termina")   # aviso tardío y reintento de la misma subida: nada se rompe
+    assert _mes_con_subida(ctx, uid, 101, {"X-Historial-Fin": "1"}).status_code == 200
+    assert _estado(ctx, uid) == (False, None) and len(gh.disparos) == n
+    with ctx.sesiones() as db:
+        assert db.query(Sincronizacion).filter(Sincronizacion.estado.in_(("esperando", "corriendo"))).count() == 0
+
+
+@pytest.mark.parametrize("cab", [{}, {"X-Historial-Fin": "0"}, {"X-Historial-Fin": "si"}, {"X-Historial-Fin": ""}])
+def test_sin_cabecera_o_rara_sigue_pidiendo_el_siguiente_mes(ctx, gh, cab):
+    cl, uid, _ = _persona(ctx)
+    _comprobacion(ctx, uid)
+    n = len(gh.disparos)
+    assert _mes_con_subida(ctx, uid, 101, cab).status_code == 200
+    pendiente, hasta = _estado(ctx, uid)
+    assert pendiente is True and hasta is not None and len(gh.disparos) == n + 1
+
+
+def test_la_cabecera_en_un_tipo_normal_se_ignora(ctx, gh):
+    cl, uid, _ = _persona(ctx)
+    with ctx.sesiones() as db:
+        db.get(Usuario, uid).historial_pendiente = True
+        db.add(Sincronizacion(usuario_id=uid, tipo="normal", estado="esperando"))
+        db.commit()
+    assert _mes_con_subida(ctx, uid, 7, {"X-Historial-Fin": "1"}).status_code == 200
+    assert _estado(ctx, uid)[0] is True   # no era una bajada del historial

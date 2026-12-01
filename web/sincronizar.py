@@ -138,7 +138,7 @@ def marcar_key_rechazada(u: Usuario) -> bool:
     return nuevo
 
 
-def terminar(db: Session, sinc: Sincronizacion, ok: bool, error: str | None = None, nuevas: int | None = None) -> None:
+def terminar(db: Session, sinc: Sincronizacion, ok: bool, error: str | None = None, nuevas: int | None = None, fin: bool = False) -> None:
     usuario_id, campos = sinc.usuario_id, {"tipo": sinc.tipo, "paso": sinc.paso, "error": error or "otra"}
     sinc.estado = "ok" if ok else "error"
     sinc.error = None if ok else (error or "otra")
@@ -154,7 +154,7 @@ def terminar(db: Session, sinc: Sincronizacion, ok: bool, error: str | None = No
         if u is not None and sinc.tipo == "comprobacion":
             u.historial_pendiente, u.historial_hasta = True, None
         elif u is not None:
-            u.historial_hasta = siguiente_bloque(sinc.hasta, ahora().date())
+            u.historial_hasta = None if fin and sinc.hasta else siguiente_bloque(sinc.hasta, ahora().date())
             u.historial_pendiente = u.historial_hasta is not None
     db.commit()
     if not ok:

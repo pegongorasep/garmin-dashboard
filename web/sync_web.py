@@ -107,6 +107,8 @@ def a_json(s: Sincronizacion, t, u: Usuario | None = None) -> dict:
     if s.terminada is not None:
         hace = max(0, int((ahora() - s.terminada).total_seconds()))
     mes = sincronizar.indice_mes(s, u, ahora().date()) if s.tipo == "historial" else None
+    if mes is not None and s.estado == "ok" and u is not None and not u.historial_pendiente:
+        mes = sincronizar.BLOQUES - 1   # el historial terminó (también antes del mes 12): se ve como el último mes
     return {"estado": s.estado, "tipo": s.tipo, "paso": s.paso, "hechos": s.hechos, "total": s.total,
             "nuevas": s.nuevas, "error": s.error, "texto": texto(s, t, mes), "porcentaje": porcentaje(s, mes), "tope": tope(s, mes),
             "terminada_hace_s": hace, "accion": accion(s, t), "mes": _mes_json(mes)}

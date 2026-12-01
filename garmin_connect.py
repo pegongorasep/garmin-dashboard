@@ -143,8 +143,9 @@ def pull_daily(c: Client, start: date, end: date) -> dict:
     return out
 
 
-def pull_activities(c: Client, since: date, hasta: date | None = None) -> list:
-    """Actividades de `since` a `hasta` (inclusive; sin `hasta`, hasta hoy). La lista viene de la más nueva a la más vieja."""
+def pull_activities(c: Client, since: date, hasta: date | None = None, anteriores: list | None = None) -> list:
+    """Actividades de `since` a `hasta` (inclusive; sin `hasta`, hasta hoy). La lista viene de la más nueva a la más vieja.
+    Si se pasa `anteriores`, se le agregan las fechas (AAAA-MM-DD) de lo paginado que es más viejo que `since`."""
     activities, start, page = [], 0, 100
     while True:
         batch = c.get(
@@ -155,6 +156,8 @@ def pull_activities(c: Client, since: date, hasta: date | None = None) -> list:
         if len(batch) < page or batch[-1]["startTimeLocal"][:10] < since.isoformat():
             break
         start += page
+    if anteriores is not None:
+        anteriores += [a["startTimeLocal"][:10] for a in activities if a["startTimeLocal"][:10] < since.isoformat()]
     tope = hasta.isoformat() if hasta else "9999-12-31"
     return [a for a in activities if since.isoformat() <= a["startTimeLocal"][:10] <= tope]
 
@@ -266,6 +269,16 @@ def _detalle(c: Client, key: str, es_corrida: bool, carrera: bool) -> dict:
     return out
 
 
+def historial_fin(hasta, inicio_bloque: date, desde: str | None, anteriores: list, historial: list) -> bool:
+    """True solo si Garmin ya no tiene nada más viejo que el bloque (solo con --actividades-hasta): ninguna actividad
+    de la lista ni ninguna corrida del historial cae en [`desde` (sin él, cualquier fecha), inicio del bloque)."""
+    if hasta is None:
+        return False
+    ini = inicio_bloque.isoformat()
+    fechas = list(anteriores) + [str(h.get("startTimeLocal") or "")[:10] for h in historial]
+    return not any(f and f < ini and (not desde or f >= desde) for f in fechas)
+
+
 def main(argv=None, cliente=None, avance=None) -> None:
     ap = argparse.ArgumentParser(description="Baja los datos de Garmin a data/")
     ap.add_argument("semanas_salud", nargs="?", type=int, default=16, help="semanas de salud (por defecto 16)")
@@ -292,13 +305,16 @@ def main(argv=None, cliente=None, avance=None) -> None:
 
     aviso("busca")
     _anota(paso="busca")
-    activities = pull_activities(c, (hasta or today) - timedelta(days=activity_days), hasta)
+    inicio_bloque = (hasta or today) - timedelta(days=activity_days)
+    anteriores: list = []
+    activities = pull_activities(c, inicio_bloque, hasta, anteriores)
     aviso("encuentra", total=len(activities))
     _anota(paso="detalles", actividades=len(activities))
     details = pull_activity_details(c, activities, avance)
     aviso("salud")
     _anota(paso="salud", detalles=len(details))
     historial = pull_historial(c, args.historial_desde)
+    fin = historial_fin(hasta, inicio_bloque, args.historial_desde, anteriores, historial)
     (DATA_DIR / "historial_corridas.json").write_text(json.dumps(historial, indent=1))
     datasets = {
         "daily": pull_daily(c, today - timedelta(weeks=health_weeks), today) if health_weeks else
@@ -313,6 +329,7 @@ def main(argv=None, cliente=None, avance=None) -> None:
     (DATA_DIR / "meta.json").write_text(json.dumps({
         "pulled_at": today.isoformat(),
         "pulled_at_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "historial_fin": fin,
     }))
     print(f"OK: {len(datasets['activities'])} actividades, "
           f"{len(details)} detalles, {len(historial)} corridas en el historial, "
