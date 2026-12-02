@@ -42,9 +42,9 @@ def test_paso_de_en_el_regreso_usa_la_ruta_al_reves():
 
 
 def test_validar_rechaza_un_paso_raro():
-    bueno = {"lugar": "delft", "objeto": "gorro", "donde": "cabeza", "dato": "hola"}
+    bueno = {"objeto": "gorro", "donde": "cabeza", "dato": "hola"}
     assert validar._paso_vale(bueno)
-    for malo in ({**bueno, "extra": 1}, {**bueno, "donde": "pie"}, {**bueno, "lugar": "Delft!"}, {**bueno, "dato": 3}, None):
+    for malo in ({**bueno, "extra": 1}, {**bueno, "donde": "pie"}, {**bueno, "lugar": "delft"}, {**bueno, "objeto": "Gorro!"}, {**bueno, "dato": 3}, None):
         assert not validar._paso_vale(malo)
 
 
@@ -54,7 +54,17 @@ def test_ui_viaje_trae_paso_solo_con_algo_cruzado(web_ctx):
     assert cl.post("/api/viaje/elegir", data={"csrf": token(cl), "pais": "holanda", "ruta": "kinderdijk"}).status_code == 200
     assert "paso" not in viaje(cl)
     garmin(web_ctx, uid, "b", "2026-11-26", 12)   # pasa Delft (km 11)
-    assert viaje(cl)["paso"]["lugar"] == "delft"
+    assert viaje(cl)["paso"]["objeto"] == "gorro"
     garmin(web_ctx, uid, "c", "2026-11-27", 15)   # 27 km: pasa Róterdam (km 25)
     p = viaje(cl)["paso"]
-    assert (p["lugar"], p["objeto"], p["donde"]) == ("rotterdam", "cubo", "mano") and set(p) == {"lugar", "objeto", "donde", "dato"}
+    assert (p["objeto"], p["donde"]) == ("cubo", "mano") and set(p) == {"objeto", "donde", "dato"} and "rotterdam" not in str(p).lower().replace("róterdam", "")
+
+
+def test_api_viaje_trae_paso_solo_en_camino_y_con_algo_cruzado(web_ctx):
+    uid, cl = listo(web_ctx)
+    garmin(web_ctx, uid, "a", "2026-11-20", 5)
+    assert "paso" not in cl.get("/api/viaje").json()
+    assert cl.post("/api/viaje/elegir", data={"csrf": token(cl), "pais": "holanda", "ruta": "kinderdijk"}).status_code == 200
+    assert "paso" not in cl.get("/api/viaje").json()
+    garmin(web_ctx, uid, "b", "2026-11-26", 12)
+    assert cl.get("/api/viaje").json()["paso"]["objeto"] == "gorro"

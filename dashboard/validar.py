@@ -36,9 +36,9 @@ def _lugares_valen(lugares) -> bool:
 
 
 def _paso_vale(paso) -> bool:
-    """Lo que lleva el monito en Hoy: solo el id del lugar, el dibujo, dónde va y el texto del globito."""
-    return (isinstance(paso, dict) and set(paso) == {"lugar", "objeto", "donde", "dato"} and paso["donde"] in ("cabeza", "mano")
-            and re.fullmatch(r"[a-z][a-z0-9_]{0,29}", str(paso["lugar"])) is not None and isinstance(paso["dato"], str))
+    """Lo que lleva el monito en Hoy: solo el dibujo, dónde va y el texto del globito (nunca el id del lugar)."""
+    return (isinstance(paso, dict) and set(paso) == {"objeto", "donde", "dato"} and paso["donde"] in ("cabeza", "mano")
+            and re.fullmatch(r"[a-z]{3,12}", str(paso["objeto"])) is not None and isinstance(paso["dato"], str))
 
 
 def _foto_vale(foto) -> bool:

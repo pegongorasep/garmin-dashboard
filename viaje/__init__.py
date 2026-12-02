@@ -166,7 +166,7 @@ def objetos() -> dict:
 
 def paso_de(ruta: dict, km: float, idioma: str = IDIOMA_BASE) -> dict | None:
     """Lo que el monito lleva con `km` avanzados en `ruta` (vista en su sentido): el último lugar de en medio ya cruzado que tenga entrada en
-    `objetos.yaml`. -> {lugar, objeto, donde, dato} o None (aún no cruza ninguno; el destino no cuenta)."""
+    `objetos.yaml`. -> {objeto, donde, dato, lugar} o None (aún no cruza ninguno; el destino no cuenta)."""
     todos = objetos()
     for p in reversed(ruta["paradas"][:-1]):
         if p["km"] <= km + 1e-6 and p["id"] in todos:
@@ -174,3 +174,9 @@ def paso_de(ruta: dict, km: float, idioma: str = IDIOMA_BASE) -> dict | None:
             dato = o["dato_en"] if idioma == "en" and o["dato_en"] else o["dato"]
             return {"lugar": p["id"], "objeto": o["objeto"], "donde": o["donde"], "dato": dato}
     return None
+
+
+def paso_publico(ruta: dict, km: float, idioma: str = IDIOMA_BASE) -> dict | None:
+    """Lo de `paso_de` que sale por la web (`ui.viaje.paso`, `/api/viaje`): sin el id del lugar, que nunca sale en un data.json."""
+    paso = paso_de(ruta, km, idioma)
+    return {k: paso[k] for k in ("objeto", "donde", "dato")} if paso else None

@@ -91,7 +91,7 @@ const VIAJE_HOY = (() => {
       // el piquito y el punto del km exacto; luego quienes corren (encima)
       piquito = nodo("path", { fill: "var(--ink)", opacity: 0.85 }, svg);
       marca = nodo("circle", { r: 6, fill: "var(--accent)", stroke: "var(--surface)", "stroke-width": 2.5 }, svg);
-      corredor = grupo ? CORREDOR.peloton(svg, grupo, 0, grupo.length > 3 ? SEP_MUCHOS : SEP) : CORREDOR.monito(svg, { foto: v.foto, reloj: v.reloj });
+      corredor = grupo ? CORREDOR.peloton(svg, grupo, 0, grupo.length > 3 ? SEP_MUCHOS : SEP) : CORREDOR.monito(svg, { foto: v.foto, reloj: v.reloj, paso: v.paso });
       corredor.x = x;
       pinta(...ultimo);
     }

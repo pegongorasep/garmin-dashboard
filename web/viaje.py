@@ -265,13 +265,15 @@ def armar(db: Session, request: Request, usuario: Usuario, pais_id: str | None =
                       "escenas_regreso": _escenas(pais, r, r["id"] in de_regreso, regresado, "regreso")})
     fila = next((x for x in filas if ruta and x["id"] == ruta["id"]), None)
     en_ruta = {**_ruta(ruta), **{k: fila[k] for k in ("sentido", "puede_regreso", "escenas", "escenas_regreso")}} if fila else None
-    return {"estado": estado, "pais": {"id": pais_id, "nombre": pais["nombre"], "corto": pais["corto"]},
+    paso = datos_viaje.paso_publico(rv, av["km"], idioma) if estado == "en_camino" and ruta and av else None   # lo que lleva el monito
+    respuesta = {"estado": estado, "pais": {"id": pais_id, "nombre": pais["nombre"], "corto": pais["corto"]},
             "paises": [{"id": p, "corto": datos_viaje.cargar(p, idioma)["corto"]} for p in datos_viaje.PAISES], "previa": previa,
             "mapa": _mapa(pais), "ruta": en_ruta,
             "km": av["km"] if av else 0.0, "pct": av["pct"] if av else 0.0, "faltan": av["faltan"] if av else 0.0, "sobrante": sobrante,
             "parada": parada, "siguiente": siguiente, "textos": textos, "rutas": filas, "recomendada": recomendada,
             "pasaporte": pasaporte(db, request, usuario, hoy, inscritas, de_regreso), "foto": perfil.urls_foto(db, [usuario.id]).get(usuario.id),
             "reloj": usuario.id in tubo.con_reloj(db, [usuario.id])}
+    return {**respuesta, "paso": paso} if paso else respuesta   # sin nada cruzado, la clave no sale
 
 
 @router.get("/api/viaje")

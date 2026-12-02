@@ -765,7 +765,7 @@ const VIAJE = (() => {
     const ruta = d.ruta, llego = d.estado === "llego", vacio = d.estado === "sin_empezar", suelto = d.estado === "sin_ruta", previa = !!d.previa;
     const urlVer = url.replace(/\/elegir$/, "");
     const aviso = h("p", { class: "v-aviso", role: "alert" });
-    const quienes = () => ({ lista: [{ foto: d.foto, reloj: d.reloj }], resto: 0 });
+    const quienes = () => ({ lista: [{ foto: d.foto, reloj: d.reloj, paso: d.paso }], resto: 0 });
     const sola = solaPersonal(d, quienes);
 
     async function guardar(destino, campos, boton, enfocar) {
