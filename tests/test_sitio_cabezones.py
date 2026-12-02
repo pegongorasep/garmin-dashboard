@@ -53,8 +53,8 @@ const lista = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => ({ id: i, turno: [3, 0, 7, 1, 
 console.log(JSON.stringify({ chico: a(12, 200), tres: a(3, 200), uno: a(1, 200), ancho: a(12, 400), todos: a(12, 3000),
   elegidas: VIAJE_HOY.elegir(lista, 4).map((q) => q.id), sin: VIAJE_HOY.elegir([{ id: "a" }, { id: "b" }, { id: "c" }], 2).map((q) => q.id) }));
 """, "viaje_hoy.js")
-    assert r["chico"] == 6 and r["tres"] == 3 and r["uno"] == 1   # mínimo 6, menos solo si son menos
-    assert 6 < r["ancho"] < 12 and r["todos"] == 12
+    assert r["chico"] == 3 and r["tres"] == 3 and r["uno"] == 1   # a lo más 3, menos solo si son menos
+    assert r["ancho"] == 3 and r["todos"] == 3
     assert r["elegidas"] == [0, 1, 3, 5]   # turnos 3, 0, 1, 2: los cuatro menores en el orden de la lista
     assert r["sin"] == ["a", "b"]
 

@@ -8,12 +8,9 @@ const VIAJE_HOY = (() => {
   const ESPERA = 500, CARRERA = 2800, LETRERO = 1400;   // ms: antes de salir, corriendo y lo que se queda «Pasaste…»
   const AVANCE = { dura: 1600, saltos: 3, alto: 7, meta: false };   // el festejo tras avanzar
   const LLEGADA = { dura: 4200, saltos: 6, alto: 14, meta: true };   // el de la meta: más y más alto, con papelitos
-  /** Cuántas cabecitas caben en una tarjeta de ancho `W`: las que ocupen hasta un tercio de la línea (achocadas a 13 px si son más de 3),
-   *  mínimo 6 y máximo `n`. */
-  const caben = (n, W) => {
-    const d = SEP_MUCHOS * K, cuerpo = 44 * K, c = Math.floor((W / 3 - cuerpo) / d) + 1;
-    return Math.max(1, Math.min(n, Math.max(6, c)));
-  };
+  const MAX_CABECITAS = 3;   // en un grupo, a lo más 3 corredores en la tarjeta (los de menor turno)
+  /** Cuántas cabecitas salen en la tarjeta: a lo más `MAX_CABECITAS` y a lo más `n` (el ancho ya no cuenta). */
+  const caben = (n) => Math.max(1, Math.min(n, MAX_CABECITAS));
   /** Las `cuantos` de menor `turno` (sin `turno`: las primeras de la lista), en el orden de la lista. */
   const elegir = (lista, cuantos) => {
     if (lista.length <= cuantos) return lista.slice();
@@ -62,8 +59,8 @@ const VIAJE_HOY = (() => {
     function arma() {
       W = caja.clientWidth;
       if (!W) return;   // Hoy escondido: se arma al verse
-      // en un grupo caben las que quepan (las de menor turno); la lista trae primero a quien mira: se voltea para que vaya al frente (y encima)
-      grupo = v.corredores ? elegir(v.corredores, caben(v.corredores.length, W)).map((c) => ({ foto: c.foto, reloj: c.reloj, color: DIBUJOS.col("g" + c.color) })).reverse() : null;
+      // en un grupo salen a lo más 3 (las de menor turno); la lista trae primero a quien mira: se voltea para que vaya al frente (y encima)
+      grupo = v.corredores ? elegir(v.corredores, caben(v.corredores.length)).map((c) => ({ foto: c.foto, reloj: c.reloj, color: DIBUJOS.col("g" + c.color) })).reverse() : null;
       medio = CORREDOR.caja ? CORREDOR.caja(grupo ? grupo.length : 1, 0, K, grupo && grupo.length > 3 ? SEP_MUCHOS : SEP).x1 : 22 * K;
       caja.replaceChildren();
       papeles = null;

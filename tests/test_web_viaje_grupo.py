@@ -304,8 +304,8 @@ def test_peloton_en_la_salida_tu_y_los_demas_por_nombre_con_su_foto(web_ctx):
     _foto(m, "Ana", "Gus")
     p = _peloton(m, quien="Gus")   # sin viaje: tú y los primeros por nombre; la lista sale en orden alfabético
     # 7 miembros, 6 lugares: tú (Gus), luego quienes tienen foto (Ana) y el resto por nombre; el último (Fer) queda en «+1»
-    assert [q["color"] for q in p["corredores"]] == [1, 2, 3, 4, 5, 7] and p["mas"] == 1 and p["mas_mapa"] == 1
-    assert all(q["mapa"] for q in p["corredores"])
+    assert [q["color"] for q in p["corredores"]] == [1, 2, 3, 4, 5, 7] and p["mas"] == 1 and p["mas_mapa"] == 4
+    assert sum(q["mapa"] for q in p["corredores"]) == 3   # en el mapa, a lo más 3
     assert [q["foto"] for q in p["corredores"]][0] == f"/perfil/foto/{m.ids['Ana']}" and p["corredores"][-1]["foto"] == f"/perfil/foto/{m.ids['Gus']}"
     assert all(set(q) == {"color", "foto", "reloj", "mapa", "yo"} for q in p["corredores"])
     assert [q["yo"] for q in p["corredores"]] == [False] * 5 + [True]
@@ -320,8 +320,8 @@ def test_peloton_en_camino_quienes_mas_llevan_sin_orden_por_km(web_ctx):
     color = {x["nombre"].split()[0]: x["color"] for x in m.ver().json()["personas"]}
     de = lambda p, solo_mapa=False: [n for c in p["corredores"] for n in nombres if color[n] == c["color"] and (c["mapa"] or not solo_mapa)]  # noqa: E731
     p = _peloton(m, quien="Beto")   # tú y los 5 que más llevan (sale Ana, con 0.5 km), en orden alfabético
-    assert de(p) == ["Beto", "Carla", "Dani", "Eli", "Fer", "Gus"] and de(p, True) == de(p)
-    assert p["mas"] == 1 and p["mas_mapa"] == 1
+    assert de(p) == ["Beto", "Carla", "Dani", "Eli", "Fer", "Gus"] and de(p, True) == ["Beto", "Dani", "Eli"]   # en el mapa, 3: tú y los 2 que más llevan
+    assert p["mas"] == 1 and p["mas_mapa"] == 4
     p = _peloton(m, quien="Ana")    # con 0.5 km también sales tú; queda fuera quien menos lleva (Beto, 1.0)
     assert de(p) == ["Ana", "Carla", "Dani", "Eli", "Fer", "Gus"]
     p = _peloton(m, "izamal", "Gus")   # otra ruta, nadie ha corrido ahí: tú y los primeros por nombre
