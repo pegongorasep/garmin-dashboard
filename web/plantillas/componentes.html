@@ -112,11 +112,9 @@
     <noscript><button type="submit">{{ t("idioma.guardar") }}</button></noscript>
   </form>
   {%- endif %}
-  <p>{{ t("pie.datos") if t else "Datos de Garmin" }} · <a href="/privacidad">{{ t("pie.privacidad") if t else "Aviso de privacidad" }}</a></p>
+  <p>{{ t("pie.datos") if t else "Datos de Garmin" }} · <a href="/privacidad">{{ t("pie.privacidad") if t else "Aviso de privacidad" }}</a>
+  {%- if t and version_app is defined and version_app() %} · <span class="pie-version"><button type="button" data-version-app>{{ version_app() }}</button></span>{% endif %}</p>
   </div>
-  {%- if t and version_app is defined and version_app() %}
-  <p class="pie-version"><button type="button" data-version-app>{{ version_app() }}</button></p>
-  {%- endif %}
 </footer>
 {%- endmacro %}
 
