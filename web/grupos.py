@@ -296,6 +296,25 @@ def pausar(gid: int, request: Request, form=Depends(formulario), usuario=Depends
     return RedirectResponse(f"/grupos/{gid}", 303)
 
 
+@router.post("/grupos/{gid}/nombre")
+def renombrar(gid: int, request: Request, form=Depends(formulario), usuario=Depends(actual), db: Session = Depends(get_db),
+              settings=Depends(get_settings)):
+    """Cambiar el nombre del grupo: solo quien administra (los demás miembros, 403; quien no es miembro, 404)."""
+    if usuario is None:
+        return sin_sesion()
+    p = propio(request, usuario, db, gid)
+    if p is None:
+        return Response(status_code=404)
+    if p[1].rol != "admin":
+        return Response(status_code=403)
+    nombre = " ".join(str(form.get("nombre", "")).split())[:60]
+    if not nombre:
+        return pagina(request, usuario, db, p[0], settings, status=400, error=request.state.t("grupos.err_nombre"))
+    p[0].nombre = nombre
+    db.commit()
+    return RedirectResponse(f"/grupos/{gid}", 303)
+
+
 @router.post("/grupos/{gid}/salir")
 def salir(gid: int, request: Request, form=Depends(formulario), usuario=Depends(actual), db: Session = Depends(get_db)):
     if usuario is None:

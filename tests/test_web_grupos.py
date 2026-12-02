@@ -78,6 +78,22 @@ def test_quitar_y_salir(web_ctx):
         assert db.get(Grupo, gid) is None and db.query(InvitacionGrupo).count() == 0
 
 
+def test_cambiar_el_nombre_solo_el_admin(web_ctx):
+    a, b, c = (sesion(web_ctx, f"{x}@x.com") for x in "abc")
+    gid = crear(a)
+    post(b, f"/grupos/unirse/{liga(a, gid)}")
+    assert "/grupos/%d/nombre" % gid in a.get(f"/grupos/{gid}").text and "/nombre" not in b.get(f"/grupos/{gid}").text   # solo el admin ve el formulario
+    assert post(b, f"/grupos/{gid}/nombre", nombre="Mío").status_code == 403   # miembro, no admin
+    assert post(c, f"/grupos/{gid}/nombre", nombre="Ajeno").status_code == 404   # ni miembro
+    assert post(a, f"/grupos/{gid}/nombre", nombre="   ").status_code == 400    # vacío
+    r = post(a, f"/grupos/{gid}/nombre", nombre="  Las   Fieras " + "x" * 80)
+    assert r.status_code == 303 and r.headers["location"] == f"/grupos/{gid}"
+    with web_ctx.sesiones() as db:
+        nombre = db.get(Grupo, gid).nombre
+    assert nombre.startswith("Las Fieras x") and len(nombre) == 60   # espacios juntos y tope de 60
+    assert nombre in b.get(f"/grupos/{gid}").text
+
+
 def test_pausar(web_ctx):
     a = sesion(web_ctx, "a@x.com")
     gid = crear(a)

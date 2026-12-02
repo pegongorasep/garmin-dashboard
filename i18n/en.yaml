@@ -1644,6 +1644,8 @@ grupos.unirse_sin_sesion: "To join the group, sign in first and then open the li
 grupos.entrar: "Sign in"
 grupos.liga_invalida: "That link doesn't exist or has expired. Ask for a new one."
 grupos.err_nombre: "Enter a name for the group."
+grupos.cambiar_nombre: "Rename the group"
+grupos.guardar_nombre: "Save name"
 grupos.err_muchos: "You are already in {n} groups, the maximum."
 grupos.err_lleno: "That group is full."
 sitio.sl.titulo: "Your week"

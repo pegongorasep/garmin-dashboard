@@ -1644,6 +1644,8 @@ grupos.unirse_sin_sesion: "Para unirte al grupo primero entra a tu cuenta y lueg
 grupos.entrar: "Entrar"
 grupos.liga_invalida: "Esa liga no existe o ya venció. Pide una nueva."
 grupos.err_nombre: "Escribe un nombre para el grupo."
+grupos.cambiar_nombre: "Cambiar el nombre"
+grupos.guardar_nombre: "Guardar nombre"
 grupos.err_muchos: "Ya estás en {n} grupos, que es el máximo."
 grupos.err_lleno: "Ese grupo ya está lleno."
 sitio.sl.titulo: "Tu semana"
