@@ -491,12 +491,15 @@ const VIAJE = (() => {
   }
 
   /** Abre el video de la ruta `x` ({id, nombre, km, dibujo, escenas, sentido}, ya vista en su sentido: `lado`) desde la parte `tipo`; al verla (terminar o cerrar) queda anotada.
-   *  Solo trae lo desbloqueado: de lo demás el botón sale apagado. `o`: { quien, grupo, lista y resto (los corredores), volver, hasta (ver
+   *  Solo trae lo desbloqueado: de lo demás el botón sale apagado. `o`: { quien, grupo, lista y resto (los corredores), volver, hasta y auto (ver
    *  ESCENAS.abrir), alVer(), alCerrar() }. false si no se pudo abrir. */
   function verEscena(tipo, x, o) {
     const datos = (t) => (x.escenas[t] ? { tipo: t, id: x.escenas[t], nombre: x.nombre, km: x.km, arte: dib(x.dibujo), sello: dib(x.sello || x.dibujo),
       grupo: !!o.grupo, corredores: o.lista, resto: o.resto } : null);
+    // a dónde llega (en el regreso, `nombre` ya es a dónde se regresa) y cuántos km faltan según lo que se ve de esa ruta
+    const falta = x.vista && typeof x.vista.km === "number" && x.km > 0 && x.vista.km < x.km ? Math.max(1, Math.ceil(x.km - x.vista.km)) : null;
     return typeof ESCENAS !== "undefined" && !!ESCENAS.abrir({ salida: datos("salida"), llegada: datos("llegada"), desde: tipo, hasta: o.hasta,
+      destino: x.nombre, falta_km: falta, auto: !!o.auto,
       volver: o.volver, onCerrar: o.alCerrar, onVisto: () => { anotarEscena(llaveEscena(o.quien, x.id, tipo, x.sentido)); if (o.alVer) o.alVer(); } });
   }
   /** La que sale sola en esta pintada (nunca más de una). `s`: { tipo, x (la ruta), quien, grupo, lista, resto, enMapa (antes corre en el
@@ -506,7 +509,7 @@ const VIAJE = (() => {
       if (s.lanzada) return;
       s.lanzada = true;
       const cerrar = () => { s.listo = true; if (alCerrar) alCerrar(); };
-      if (!sinVer(llaveEscena(s.quien, s.x.id, s.tipo, s.x.sentido)) || !verEscena(s.tipo, s.x, { ...s, alCerrar: cerrar })) cerrar();
+      if (!sinVer(llaveEscena(s.quien, s.x.id, s.tipo, s.x.sentido)) || !verEscena(s.tipo, s.x, { ...s, auto: s.tipo === "salida", alCerrar: cerrar })) cerrar();
     } });
   const hayEscenas = () => typeof ESCENAS !== "undefined" && !ESCENAS.abierta();
   /** La salida de la ruta en curso, si este teléfono no la ha visto. */

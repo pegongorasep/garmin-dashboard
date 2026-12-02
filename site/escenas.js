@@ -178,13 +178,18 @@ const ESCENAS = (() => {
   const sinMovimiento = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   const PARTES = ["salida", "llegada", "sello"];
+  const AUTO_MS = 8000;   // lo que dura «¡Ya saliste!» antes de cerrarse solo, la primera vez
   const SELLO_EN = 5400;   // ms de la llegada donde empieza «Sello»: los corredores ya están y el sello está por caer
 
   /** Abre el video de una ruta a pantalla. Tiene tres partes (Salida, Llegada, Sello) y un botón por cada una: desde la que se elija
    *  sigue hasta el final. `o`: { salida, llegada (los datos de cada escena, como los de `armar`; la que falta sale apagada y «Sello» va
    *  con la llegada), desde (la parte donde empieza; "salida"), hasta ("salida": al terminar la salida no sigue a la llegada), volver (a
    *  dónde regresa el foco), onVisto() (una vez: al terminar la parte con la que se abrió, o al cerrar), onCerrar(), alParte(parte),
-   *  arriba, abajo (nodos extra junto a la ✕ y bajo los botones) }. Con «reducir movimiento»: el cuadro final de la parte, quieto.
+   *  arriba, abajo (nodos extra junto a la ✕ y bajo los botones), destino (el lugar al que se llega; sin él, el nombre de la salida) y
+   *  falta_km (km que faltan; sin él, el renglón de ayuda no los dice), auto (true: salió sola la primera vez; al terminar la salida la
+   *  tarjeta «¡Ya saliste!» trae una barrita de 8 s y el diálogo se cierra solo; otro botón del reproductor lo cancela) }.
+   *  Llegada y Sello sin desbloquear llevan candado y aria-disabled (se pueden tocar: solo cambian el renglón de ayuda, de altura fija).
+   *  Con «reducir movimiento»: el cuadro final de la parte, quieto.
    *  Devuelve false si ya hay uno abierto; si no, { poner(o) } para cambiar de ruta en el mismo diálogo ({salida, llegada, desde}). */
   function abrir(o) {
     if (actual) return false;
@@ -195,15 +200,44 @@ const ESCENAS = (() => {
     let datos = o, e = null, ahora = null, texto = "";   // las dos escenas de la ruta; la armada, sus datos y su letrero
     const dicho = h("span", {});
     const letrero = h("p", { class: "v-esc-letrero", id: "v-esc-letrero", role: "status" }, dicho);
-    const botones = PARTES.map((p) => h("button", { type: "button", class: "v-esc-b", id: "v-esc-" + p, "aria-pressed": "false", onclick: () => jugar(p) },
-      T("sitio.viaje.esc_corto_" + p)));
+    const candado = () => {   // el mismo candado del pasaporte
+      const s = el("svg", { viewBox: "0 0 24 24", class: "v-esc-candado", "aria-hidden": "true", focusable: "false" });
+      el("path", { d: "M8 11V8a4 4 0 0 1 8 0v3", fill: "none", stroke: "currentColor", "stroke-width": "2.2", "stroke-linecap": "round" }, s);
+      el("rect", { x: "5", y: "11", width: "14", height: "9", rx: "2.5", fill: "currentColor" }, s);
+      return s;
+    };
+    const candados = PARTES.map(() => candado());
+    const botones = PARTES.map((p, i) => h("button", { type: "button", class: "v-esc-b", id: "v-esc-" + p, "aria-pressed": "false", "aria-disabled": "false",
+      onclick: () => jugar(p, true) }, candados[i], T("sitio.viaje.esc_corto_" + p)));
+    const ayuda = h("p", { class: "v-esc-ayuda", id: "v-esc-ayuda", role: "status" });   // siempre ahí: su altura está reservada
     const x = DS.botonIco("cerrar", T("sitio.ds.cerrar"), { onclick: () => cerrar() });
-    const cuadroEsc = h("div", { class: "v-esc-cuadro" }, letrero);
+    const barra = h("i", { class: "v-esc-barra" });
+    const verMapa = h("button", { type: "button", class: "v-esc-gran", id: "v-esc-ver-mapa", onclick: () => cerrar() }, barra, h("span", {}, T("sitio.viaje.esc_ver_mapa")));
+    const finT = h("h4", {}), finX = h("p", {});
+    const tarjetaFin = h("div", { class: "v-esc-fin", id: "v-esc-fin", hidden: true },
+      h("div", { class: "v-esc-fin-c" }, finT, finX, verMapa));
+    const cuadroEsc = h("div", { class: "v-esc-cuadro" }, letrero, tarjetaFin);
     const dl = h("dialog", { class: "v-esc", "aria-describedby": "v-esc-letrero" },
       h("div", { class: "v-esc-caja" + (o.abajo ? " con-abajo" : "") }, h("div", { class: "v-esc-cab" }, o.arriba || null, x), cuadroEsc,
-        h("div", { class: "v-esc-pie" }, botones), o.abajo || null));
+        h("div", { class: "v-esc-pie" }, botones), ayuda, o.abajo || null));
     const primera = o.desde || "salida";
     let cuadro = 0, visto = false, cerrada = false, marcada = null;
+    let cierre = 0;   // el cierre solo de «¡Ya saliste!»
+    const sinCierre = () => { if (cierre) clearTimeout(cierre); cierre = 0; barra.classList.remove("corre"); };
+    const lugar = () => datos.destino || (datos.salida && datos.salida.nombre) || "";
+    const ayudaBase = () => T("sitio.viaje.esc_ayuda", { lugar: lugar() });
+    const ayudaToque = () => (datos.falta_km > 0 ? T("sitio.viaje.esc_ayuda_toque", { lugar: lugar(), km: fmt(datos.falta_km, 0) }) : T("sitio.viaje.esc_ayuda_toque_sin", { lugar: lugar() }));
+    const hayCandado = () => !datos.llegada;
+    const ponerAyuda = (t) => { if (ayuda.textContent !== t) ayuda.textContent = t; };
+    function mostrarFin(si) {
+      tarjetaFin.hidden = !si;
+      if (!si) return;
+      finT.textContent = T("sitio.viaje.esc_ya_t"); finX.textContent = T("sitio.viaje.esc_ya_x", { lugar: lugar() });
+      if (datos.auto && !cierre) {
+        if (!quieto) barra.classList.add("corre");
+        cierre = setTimeout(() => { cierre = 0; cerrar(); }, AUTO_MS);
+      }
+    }
     const anotar = () => { if (!visto) { visto = true; if (o.onVisto) o.onVisto(); } };
     const parar = () => { if (cuadro) cancelAnimationFrame(cuadro); cuadro = 0; };
     const decir = (t) => { if (dicho.textContent !== t) dicho.textContent = t; };
@@ -217,18 +251,21 @@ const ESCENAS = (() => {
       if (ahora === datos[tipo]) return;
       ahora = datos[tipo];
       e = armar(ahora); texto = textoDe(ahora);
-      cuadroEsc.replaceChildren(e.svg, letrero);
+      cuadroEsc.replaceChildren(e.svg, letrero, tarjetaFin);
       dl.setAttribute("aria-label", tituloDe(ahora));
     }
     function final(parte) {
       const tipo = tipoDe(parte);
       e.pinta(e.dura); decir(texto); marcar(parte);
+      mostrarFin(parte === "salida" && (!datos.llegada || datos.hasta === "salida"));
       if (tipo === tipoDe(primera)) anotar();
     }
-    function jugar(parte) {
-      parar();
+    function jugar(parte, delUsuario) {
       const tipo = tipoDe(parte);
-      if (!datos[tipo]) return;
+      if (delUsuario) sinCierre();   // tocó algo: ya no se cierra solo
+      if (!datos[tipo]) { if (delUsuario) ponerAyuda(ayudaToque()); return; }
+      parar(); mostrarFin(false); sinCierre();
+      if (hayCandado()) ponerAyuda(ayudaBase());
       poner(tipo);
       if (quieto) { final(parte); return; }
       let ms = parte === "sello" ? SELLO_EN : 0, ultimo = null;
@@ -254,14 +291,18 @@ const ESCENAS = (() => {
     }
     /** Pone la ruta `datos` y la reproduce desde `desde`. */
     function empezar(desde) {
-      botones.forEach((b, i) => { b.disabled = !datos[tipoDe(PARTES[i])]; });
+      botones.forEach((b, i) => {
+        const apagado = !datos[tipoDe(PARTES[i])];
+        b.setAttribute("aria-disabled", String(apagado)); candados[i].classList[apagado ? "add" : "remove"]("on");
+      });
+      ponerAyuda(hayCandado() ? ayudaBase() : "");
       ahora = null; marcada = null;
       jugar(desde);
     }
     function terminar() {   // una sola vez, se cierre como se cierre (botón, Escape, atrás o cambiar de pantalla)
       if (cerrada) return;
       cerrada = true;
-      parar();
+      parar(); sinCierre();
       window.removeEventListener("hashchange", cerrar);
       actual = null;
       anotar();
@@ -277,7 +318,7 @@ const ESCENAS = (() => {
     dl.showModal();
     empezar(primera);
     x.focus();
-    return { poner(nuevo) { if (cerrada) return; datos = nuevo; empezar(nuevo.desde || "salida"); } };
+    return { poner(nuevo) { if (cerrada) return; parar(); sinCierre(); mostrarFin(false); datos = nuevo; empezar(nuevo.desde || "salida"); } };
   }
 
   return { abrir, armar, registrar, propias, abierta: () => !!actual, util: { el, pon, entre, tramo, suave } };

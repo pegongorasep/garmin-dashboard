@@ -368,7 +368,7 @@ const ida = o(), vuelta = o({ tipo: "llegada", id: "llegada-izamal" });
 const ruta = (extra) => ({ salida: ida, llegada: vuelta, onVisto: () => vistos++, onCerrar: () => cierres++, ...extra });
 const partes = () => ["salida", "llegada", "sello"].map((p) => boton("v-esc-" + p));
 const marcada = () => partes().filter((b) => b.attrs["aria-pressed"] === "true").map((b) => b.attrs.id.slice(6)).join();
-const apagadas = () => partes().filter((b) => b.disabled).map((b) => b.attrs.id.slice(6));
+const apagadas = () => partes().filter((b) => b.attrs["aria-disabled"] === "true").map((b) => b.attrs.id.slice(6));
 const titulo = () => dialogo().attrs["aria-label"].split(".").at(-1);
 """
 
@@ -435,6 +435,61 @@ console.log(JSON.stringify({ sin, fin, sola, aMano, soloLlegada: [apagadas(), ma
     assert r["sin"] == ["llegada", "sello"] and r["fin"] == ["salida", 0, 1]
     assert r["sola"] == ["salida", 0, 2, []] and r["aMano"] == ["llegada", 1]
     assert r["soloLlegada"] == [["salida"], "llegada"]
+
+
+@con_node
+def test_candados_ayuda_fija_y_cierre_ya_saliste():
+    r = _reproductor("""
+const plazos = [];
+globalThis.setTimeout = (f, ms) => { plazos.push([f, ms]); return plazos.length; };
+globalThis.clearTimeout = (i) => { if (plazos[i - 1]) plazos[i - 1][0] = null; };
+const ayuda = () => dialogo().querySelector(".v-esc-ayuda").textContent;
+const fin = () => !dialogo().querySelector("#v-esc-fin").hidden;
+const barra = () => dialogo().querySelector(".v-esc-barra").classList.contains("corre");
+const sin = ruta({ llegada: null, hasta: "salida", destino: "Mérida", falta_km: 120, auto: true });
+ESCENAS.abrir(sin);
+const al_inicio = [ayuda(), fin(), plazos.length, apagadas()];
+boton("v-esc-llegada").toca("click");
+const toque = [ayuda(), marcada(), cuadros.size];
+avanza(9000);
+const final = [fin(), barra(), plazos.length, plazos[0] && plazos[0][1]];
+const [cierra] = plazos[0];
+cierra();
+const cerro = [ESCENAS.abierta(), cierres];
+// otro botón antes de los 8 s cancela el cierre solo
+plazos.length = 0;
+ESCENAS.abrir({ ...sin });
+avanza(9000);
+const hay = plazos.length;
+boton("v-esc-llegada").toca("click");
+const cancelado = plazos[0][0] === null;
+dialogo().toca("close");
+// repetida a mano (sin auto): tarjeta sin barrita ni cierre
+plazos.length = 0;
+ESCENAS.abrir(ruta({ llegada: null, destino: "Mérida" }));
+avanza(9000);
+const mano = [fin(), barra(), plazos.length];
+dialogo().toca("close");
+// con llegada y sin hasta: sin candados, renglón vacío, sin tarjeta
+ESCENAS.abrir(ruta());
+const abierta = [ayuda(), apagadas()];
+avanza(2500);
+const sigue = fin();
+dialogo().toca("close");
+// movimiento reducido: sin barrita pero igual se cierra
+quieto = true; plazos.length = 0;
+ESCENAS.abrir({ ...sin });
+const quieta = [fin(), barra(), plazos.length, plazos[0][1]];
+console.log(JSON.stringify({ al_inicio, toque, final, cerro, hay, cancelado, mano, abierta, sigue, quieta }));
+""")
+    assert r["al_inicio"] == ["esc_ayuda", False, 0, ["llegada", "sello"]]
+    assert r["toque"][0] == "esc_ayuda_toque" and r["toque"][1:] == ["salida", 1]   # nada se reproduce distinto
+    assert r["final"] == [True, True, 1, 8000]
+    assert r["cerro"] == [False, 1]
+    assert r["hay"] == 1 and r["cancelado"] is True
+    assert r["mano"] == [True, False, 0]
+    assert r["abierta"] == ["", []] and r["sigue"] is False
+    assert r["quieta"] == [True, False, 1, 8000]
 
 
 @con_node
