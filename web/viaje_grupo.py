@@ -25,8 +25,9 @@ from dashboard.fechas import lunes
 from . import ajustes_web, grupos, perfil, tubo, viaje_km, viaje_lugares
 from .deps import actual, formulario, get_db
 from .modelos import Grupo, MiembroGrupo, Sello, Viaje, ViajeTramo
-from .viaje import SEMANAS_META, _duracion, _en_mapa, _escenas, _lado, _mapa, _num, _ruta, _t, vista_otra, vista_propia
-from .viaje_estado import camino_de, lugares_de, sentido_de
+from .viaje import SEMANAS_META, _duracion, _en_mapa, _escenas, _lado, _mapa, _num, _ruta, _t, pasaporte, vista_otra, vista_propia
+from .viaje_estado import camino_de, lugares_de, rutas_inscritas, sentido_de
+from .viaje_estado import viaje_de as viaje_personal
 
 log = logging.getLogger(__name__)
 router = APIRouter()
@@ -612,7 +613,14 @@ def armar(db: Session, request: Request, usuario, grupo: Grupo, admin: bool, pai
             "paises": [{"id": p, "corto": datos_viaje.cargar(p, idioma)["corto"]} for p in datos_viaje.PAISES], "previa": previa,
             "mapa": _mapa(pais), "ruta": en_ruta,
             "km": av["km"] if av else 0.0, "pct": av["pct"] if av else 0.0, "faltan": av["faltan"] if av else 0.0,
-            "textos": textos, "rutas": filas, "personas": personas, "otros": otros}
+            "textos": textos, "rutas": filas, "personas": personas, "otros": otros,
+            "pasaporte": _pasaporte_de(db, request, usuario, hoy)}
+
+
+def _pasaporte_de(db: Session, request: Request, usuario, hoy: date) -> dict:
+    """El pasaporte personal de quien mira (el mismo de `/api/viaje`); nunca el de otro miembro."""
+    mio = viaje_personal(db, usuario)
+    return pasaporte(db, request, usuario, hoy, rutas_inscritas(db, mio), rutas_inscritas(db, mio, "regreso"))
 
 
 @router.get("/api/grupos/{gid}/viaje")

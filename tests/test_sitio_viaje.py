@@ -519,32 +519,30 @@ const falta = hueco("yucatan/izamal/p", "Izamal", { hecho: false, estado: "en_ca
 const lejos = hueco("yucatan/campeche/p", "Campeche", { hecho: false, estado: "candado" });
 const libro = (orden, hojas) => ({ ...d, pasaporte: { texto_total: "total", orden, hojas } });
 const slots = () => raiz.querySelectorAll(".p-slot").map((s) => s.attrs["data-id"]);
-const abrir = () => VIAJE.pintar(raiz, e, { estado: { nivel: "pasaporte", todos: false, hoja: 0 } });
+const abrir = () => VIAJE.pintar(raiz, e, { estado: { nivel: "pasaporte" } });
 localStorage.setItem("viaje-sellos-7", JSON.stringify(["yucatan/progreso/p", "holanda/gouda/g3"]));
 """
 
 
 @con_node
-def test_el_pasaporte_abre_en_mis_sellos_en_el_orden_ganado_y_ver_todos_es_por_pais():
+def test_el_pasaporte_son_dos_partes_a_la_vista_mis_sellos_y_los_por_ganar():
     r = _escenario(PASAPORTE + """
-const e = libro([b.id, a.id], [{ pais: "yucatan", nombre: "Yucatán", cuenta: "", sellos: [a, falta, lejos] },
-  { pais: "holanda", nombre: "Holanda", cuenta: "", sellos: [b] }]);
+const e = libro([b.id, a.id], [{ pais: "yucatan", nombre: "Yucatán", cuenta: "1 de 3", sellos: [a, falta, lejos] },
+  { pais: "holanda", nombre: "Holanda", cuenta: "1 de 1", sellos: [b] }]);
 abrir();
-const mios = [slots(), !!el("p-todos"), !!el("p-mios")];
-el("p-todos").toca("click");
-const todos = [slots(), el("p-ant").disabled, el("p-sig").disabled, raiz.querySelectorAll(".p-estado").length];
-raiz.querySelectorAll(".p-slot")[1].toca("click");
+const partes = raiz.querySelectorAll(".p-sellos");
+const ids = (n) => n.querySelectorAll(".p-slot").map((s) => s.attrs["data-id"]);
+const antes = [ids(partes[0]), ids(partes[1]), !!el("p-todos"), !!el("p-mios"), raiz.querySelectorAll(".p-pais").length];
+const altura = raiz.querySelectorAll(".p-hoja").length;
+partes[1].querySelectorAll(".p-slot")[0].toca("click");
 const repite = botones();
 el("v-rep-salida").toca("click");
 const escena = resumen().at(-1); cerrar();
-el("p-sig").toca("click");
-const otra = slots();
-el("p-mios").toca("click");
-console.log(JSON.stringify({ mios, todos, repite, escena, otra, vuelta: slots() }));
+console.log(JSON.stringify({ antes, altura, repite, escena, despues: raiz.querySelectorAll(".p-hoja").length }));
 """)
-    assert r["mios"] == [["holanda/gouda/g3", "yucatan/progreso/p"], True, False] and r["vuelta"] == r["mios"][0]
-    assert r["todos"] == [["yucatan/progreso/p", "yucatan/izamal/p", "yucatan/campeche/p"], True, False, 3]
-    assert r["repite"] == ["v-rep-salida"] and r["escena"] == ["salida", "salida-merida", False] and r["otra"] == ["holanda/gouda/g3"]
+    assert r["antes"] == [["holanda/gouda/g3", "yucatan/progreso/p"], ["yucatan/izamal/p", "yucatan/campeche/p"], False, False, 1]
+    assert r["altura"] == r["despues"] == 1
+    assert r["repite"] == ["v-rep-salida"] and r["escena"] == ["salida", "salida-merida", False]
 
 
 @con_node
@@ -578,15 +576,29 @@ console.log(JSON.stringify({ etiquetas, con, sin: dice() }));
 
 
 @con_node
-def test_el_pasaporte_sin_sellos_lo_dice_y_deja_verlos_todos():
+def test_el_pasaporte_sin_sellos_lo_dice_y_muestra_los_por_ganar():
     r = _escenario(PASAPORTE + """
-const e = libro([], [{ pais: "yucatan", nombre: "Yucatán", cuenta: "", sellos: [falta, lejos] }]);
+const e = libro([], [{ pais: "yucatan", nombre: "Yucatán", cuenta: "0 de 2", sellos: [falta, lejos] }]);
 abrir();
-const vacio = [slots(), todos(raiz.querySelector(".p-centro")).map((n) => n.texto || n.textContent || "").join(""), !!el("p-todos")];
-el("p-todos").toca("click");
-console.log(JSON.stringify({ vacio, todos: slots().length }));
+const vacio = todos(raiz.querySelector(".p-centro")).map((n) => n.texto || n.textContent || "").join("");
+console.log(JSON.stringify({ vacio, mios: raiz.querySelectorAll(".p-sellos").length, ganar: slots() }));
 """)
-    assert r["vacio"][0] == [] and "pas_vacio" in r["vacio"][1] and r["vacio"][2] and r["todos"] == 2
+    assert "pas_vacio" in r["vacio"] and r["mios"] == 1 and r["ganar"] == ["yucatan/izamal/p", "yucatan/campeche/p"]
+
+
+@con_node
+def test_el_mapa_del_grupo_trae_mapa_y_pasaporte_con_el_del_que_mira():
+    r = _escenario(PASAPORTE + """
+const g = { ...d, estado: "en_camino", puede_elegir: false, personas: [], otros: { km: 0, pct: 0 }, pasaporte: { texto_total: "t", orden: [a.id],
+  hojas: [{ pais: "yucatan", nombre: "Yucatán", cuenta: "", sellos: [a, falta] }] } };
+const estado = { nivel: "mapa" };
+VIAJE.pintarGrupo(raiz, g, { url: "/api/grupos/3/viaje/elegir", estado });
+const opcion = (id) => raiz.querySelectorAll("button").find((b) => (b.dataset || {}).id === id || b.attrs["data-id"] === id);
+const segmento = !!opcion("pasaporte") && !!opcion("mapa");
+opcion("pasaporte").toca("click");
+console.log(JSON.stringify({ segmento, nivel: estado.nivel, slots: slots(), vuelve: !!opcion("mapa") }));
+""")
+    assert r == {"segmento": True, "nivel": "pasaporte", "slots": ["yucatan/progreso/p", "yucatan/izamal/p"], "vuelve": True}
 
 
 # ── fondos propios (escenas_yucatan.js, escenas_holanda.js) ──

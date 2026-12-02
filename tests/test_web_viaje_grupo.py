@@ -13,7 +13,7 @@ from ayudas import csrf_de, liga, post_grupos
 
 D = date
 DIA = lambda n: datetime(2026, 11, n, 18, 0, tzinfo=timezone.utc)   # noqa: E731
-CLAVES = {"estado", "puede_elegir", "pais", "paises", "mapa", "ruta", "km", "pct", "faltan", "textos", "rutas", "personas", "otros", "previa"}
+CLAVES = {"estado", "puede_elegir", "pais", "paises", "mapa", "ruta", "km", "pct", "faltan", "textos", "rutas", "personas", "otros", "previa", "pasaporte"}
 CLAVES_PERSONA = {"nombre", "color", "km", "pct", "yo"}
 
 
@@ -787,3 +787,13 @@ def test_peloton_y_monitos_traen_reloj_solo_con_subida_ok(web_ctx):
         db.commit()
     p = _peloton(m, quien="Gus")
     assert [q["reloj"] for q in p["corredores"]] == [True, False, False]
+
+
+def test_el_viaje_del_grupo_trae_el_pasaporte_de_quien_mira_y_solo_el_suyo(m):
+    with m.ctx.sesiones() as db:
+        db.add(Sello(usuario_id=m.ids["Ana"], pais="yucatan", ruta="izamal", clave="p", fecha=D(2026, 11, 1)))
+        db.commit()
+    ana, beto = m.ver("Ana").json()["pasaporte"], m.ver("Beto").json()["pasaporte"]
+    assert set(ana) == {"total", "texto_total", "hojas", "orden"}
+    assert ana["orden"] == ["yucatan/izamal/p"] and ana["total"] == 1
+    assert beto["orden"] == [] and beto["total"] == 0

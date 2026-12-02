@@ -387,74 +387,46 @@ const VIAJE = (() => {
 
   const CANDADO = '<svg viewBox="0 0 24 24" focusable="false"><path d="M8 11V8a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><rect x="5" y="11" width="14" height="9" rx="2.5" fill="currentColor"/></svg>';
 
-  /** El pasaporte. Primera pantalla, «Mi pasaporte»: solo los sellos ganados, en el orden en que se ganaron. «Ver todos los sellos» abre una
-   *  hoja por país, también con los que faltan (con candado o «En camino»). Tocar un hueco dice cómo se gana o cuándo se ganó (y cuántas veces) y deja repetir
-   *  sus escenas (ida y regreso). `est` ({todos, hoja}) vive fuera para que no se pierda al repintar. `o`: { pais (la hoja que se abre primero),
-   *  repetir(tipo, hueco, ruta en ese sentido, boton) }. Altura fija: la hoja y su pie miden siempre lo mismo (los sellos se desplazan si son muchos). */
+  /** El pasaporte, una sola pantalla con dos partes siempre a la vista: «Mi pasaporte» (los sellos ganados, personales y de grupo, en el orden
+   *  en que se ganaron; sin ninguno, el texto de vacío) y, debajo, «Sellos por ganar» (los que faltan de cada país, con candado o «En camino»).
+   *  Tocar un hueco dice cómo se gana o cuándo se ganó (y cuántas veces) y deja repetir sus escenas (ida y regreso).
+   *  `o`: { repetir(tipo, hueco, ruta en ese sentido, boton) }. Altura fija: la hoja, cada parte y el pie miden siempre lo mismo (los sellos se
+   *  desplazan si son muchos). */
   function pasaporteNodo(pas, est, o) {
     const hojas = pas.hojas, ganados = {};
     hojas.forEach((x) => x.sellos.forEach((q) => { if (q.hecho) ganados[q.id] = q; }));
     const mios = pas.orden.map((id) => ganados[id]).filter(Boolean);
-    const libro = h("div", { class: "p-libro", tabindex: "0", role: "group" });
-    const pie = h("div", { class: "p-pag" });
-    const pagina = h("span", { class: "p-num", "aria-live": "polite" });
-    const ant = h("button", { type: "button", class: "p-flecha", id: "p-ant", "aria-label": T("sitio.viaje.pas_ant"), onclick: () => ir(est.hoja - 1, "ant") }, "←");
-    const sig = h("button", { type: "button", class: "p-flecha", id: "p-sig", "aria-label": T("sitio.viaje.pas_sig"), onclick: () => ir(est.hoja + 1, "sig") }, "→");
-    const todos = h("button", { type: "button", class: "p-boton", id: "p-todos", onclick: () => {
-      est.hoja = Math.max(0, hojas.findIndex((x) => x.pais === o.pais)); cambiar(true); } }, T("sitio.viaje.pas_todos"));
-    const volver = h("button", { type: "button", class: "p-boton", id: "p-mios", onclick: () => cambiar(false) }, T("sitio.viaje.pas_volver"));
+    const det = h("p", { class: "p-det", "aria-live": "polite" }, T("sitio.viaje.pas_toca"));
+    const reps = h("div", { class: "v-rep" });
 
-    function hoja(titulo, cuenta, sellos, ayuda) {
-      const det = h("p", { class: "p-det", "aria-live": "polite" }, ayuda);
-      const reps = h("div", { class: "v-rep" });
-      const botones = sellos.map((q) => {
-        const camino = q.estado === "en_camino";
-        const abajo = h("span", { class: q.grupo ? "p-grupo" : "p-estado" },
-          q.grupo ? `${T("sitio.viaje.pas_grupo")} · ${q.grupo_nombre}` : camino ? T("sitio.viaje.pas_en_camino") : "");
-        if (q.estado === "candado") abajo.innerHTML = CANDADO;
-        const b = h("button", { type: "button", class: "p-slot", "data-id": q.id,
-          "aria-label": [q.detalle, q.cuentas, camino ? T("sitio.viaje.pas_en_camino") : ""].filter(Boolean).join(" ") }, h("span", { class: "p-arte" }), abajo);
-        b.firstChild.innerHTML = selloSVG(q, giroDe(q.id));
-        b.addEventListener("click", () => {
-          det.replaceChildren(...[h("span", { class: "p-dice" }, q.detalle), q.cuentas ? h("span", { class: "p-cuentas" }, q.cuentas) : null].filter(Boolean));
-          reps.replaceChildren(...["ida", "regreso"].flatMap((s) => {   // las de ida y, si las hay, las del regreso
-            if (s === "regreso" && !q.inicio) return [];
-            const x = lado({ ...q, id: q.ruta }, s, q.inicio);
-            return botonesRepetir(x, (t, boton) => o.repetir(t, q, x, boton), s === "regreso");
-          }));
-        });
-        return b;
+    function hueco(q) {
+      const camino = q.estado === "en_camino";
+      const abajo = h("span", { class: q.grupo ? "p-grupo" : "p-estado" },
+        q.grupo ? `${T("sitio.viaje.pas_grupo")} · ${q.grupo_nombre}` : camino ? T("sitio.viaje.pas_en_camino") : "");
+      if (q.estado === "candado") abajo.innerHTML = CANDADO;
+      const b = h("button", { type: "button", class: "p-slot", "data-id": q.id,
+        "aria-label": [q.detalle, q.cuentas, camino ? T("sitio.viaje.pas_en_camino") : ""].filter(Boolean).join(" ") }, h("span", { class: "p-arte" }), abajo);
+      b.firstChild.innerHTML = selloSVG(q, giroDe(q.id));
+      b.addEventListener("click", () => {
+        det.replaceChildren(...[h("span", { class: "p-dice" }, q.detalle), q.cuentas ? h("span", { class: "p-cuentas" }, q.cuentas) : null].filter(Boolean));
+        reps.replaceChildren(...["ida", "regreso"].flatMap((s) => {   // las de ida y, si las hay, las del regreso
+          if (s === "regreso" && !q.inicio) return [];
+          const x = lado({ ...q, id: q.ruta }, s, q.inicio);
+          return botonesRepetir(x, (t, boton) => o.repetir(t, q, x, boton), s === "regreso");
+        }));
       });
-      const centro = sellos.length ? h("div", { class: "p-sellos" }, botones)
-        : h("div", { class: "p-centro" }, h("p", {}, T("sitio.viaje.pas_vacio")));
-      return h("div", { class: "p-hoja" }, h("div", { class: "p-cab" }, h("h3", {}, titulo), h("span", {}, cuenta)),
-        centro, h("div", { class: "p-abajo" }, det, reps));
+      return b;
     }
-    function ir(i, foco) {   // una hoja por país
-      est.hoja = Math.min(Math.max(i, 0), hojas.length - 1);
-      const x = hojas[est.hoja];
-      libro.replaceChildren(hoja(x.nombre, x.cuenta, x.sellos, T("sitio.viaje.pas_toca")));
-      pagina.textContent = T("sitio.viaje.pas_hoja", { n: est.hoja + 1, m: hojas.length });
-      ant.disabled = est.hoja === 0; sig.disabled = est.hoja === hojas.length - 1;
-      if ((foco === "ant" && ant.disabled) || (foco === "sig" && sig.disabled)) libro.focus();
-    }
-    function cambiar(abrirTodos, inicial) {
-      est.todos = abrirTodos;
-      pie.classList.toggle("todos", abrirTodos);
-      libro.setAttribute("aria-label", T(abrirTodos ? "sitio.viaje.pas_libro" : "sitio.viaje.pas_mio"));
-      if (abrirTodos) { pie.replaceChildren(volver, ant, pagina, sig); ir(est.hoja); }
-      else {
-        pie.replaceChildren(todos);
-        libro.replaceChildren(hoja(T("sitio.viaje.pas_mio"), pas.texto_total, mios, mios.length ? T("sitio.viaje.pas_toca_mio") : ""));
-      }
-      if (!inicial) (abrirTodos ? volver : todos).focus();
-    }
-    libro.addEventListener("keydown", (ev) => {
-      const k = { ArrowLeft: -1, ArrowRight: 1 }[ev.key];
-      if (k && est.todos) { ev.preventDefault(); ir(est.hoja + k); }
-    });
-    cambiar(!!est.todos, true);
-    return h("section", { class: "v-card p-card" }, libro, pie);
+    const cab = (titulo, cuenta, id) => h("div", { class: "p-cab" }, h("h3", { id }, titulo), cuenta ? h("span", {}, cuenta) : null);
+    const parte = (id, hijos) => h("div", { class: "p-sellos", role: "group", "aria-labelledby": id, tabindex: "0" }, hijos);
+
+    const faltan = hojas.map((x) => ({ x, falta: x.sellos.filter((q) => !q.hecho) })).filter((y) => y.falta.length);
+    const mias = mios.length ? parte("p-t-mio", mios.map(hueco)) : h("div", { class: "p-centro", role: "group", "aria-labelledby": "p-t-mio" }, h("p", {}, T("sitio.viaje.pas_vacio")));
+    const porGanar = parte("p-t-falta", faltan.flatMap(({ x, falta }) => [
+      h("div", { class: "p-pais" }, `${x.nombre} · ${x.cuenta}`), ...falta.map(hueco)]));
+    const hoja = h("div", { class: "p-hoja" }, cab(T("sitio.viaje.pas_mio"), pas.texto_total, "p-t-mio"), mias,
+      cab(T("sitio.viaje.pas_por_ganar"), "", "p-t-falta"), porGanar, h("div", { class: "p-abajo" }, det, reps));
+    return h("section", { class: "v-card p-card" }, hoja);
   }
 
   // ── escenas: cuáles salen solas (una vez por teléfono) y repetirlas ──
@@ -784,7 +756,7 @@ const VIAJE = (() => {
     const url = ops.url || "/api/viaje/elegir";
     const mira = { id: rutaInicial(d), todo: false };
     let enviando = false;
-    const est = ops.estado || (ops.estado = { nivel: "mapa", todos: false, hoja: 0 });
+    const est = ops.estado || (ops.estado = { nivel: "mapa" });
     const ruta = d.ruta, llego = d.estado === "llego", vacio = d.estado === "sin_empezar", suelto = d.estado === "sin_ruta", previa = !!d.previa;
     const urlVer = url.replace(/\/elegir$/, "");
     const aviso = h("p", { class: "v-aviso", role: "alert" });
@@ -814,8 +786,8 @@ const VIAJE = (() => {
       return { texto, alTocar: (b) => enviar(x.id, b, sentido) };
     }
     function llegada(reps) {
-      const verPas = d.pasaporte ? DS.boton(T("sitio.viaje.ver_pas"), { variante: "sec", onclick: () => {
-        est.nivel = "pasaporte"; est.todos = false; dibujar("v-nivel-pas");
+      const verPas = d.pasaporte ? DS.boton(T("sitio.viaje.ver_pas"), { onclick: () => {
+        est.nivel = "pasaporte"; dibujar("v-nivel-pas");
         const lista = raiz.querySelector(".p-sellos"); if (lista) lista.scrollTop = lista.scrollHeight;   // el recién ganado va al final
       } }) : null;
       return pantallaLlego(d, reps, verPas);
@@ -835,7 +807,7 @@ const VIAJE = (() => {
         titulo: T(llego || previa ? "sitio.viaje.siguiente_t" : suelto ? "sitio.viaje.sin_ruta_t" : "sitio.viaje.empezar_t"),
         sub: T(llego || previa ? "sitio.viaje.siguiente_x" : suelto ? "sitio.viaje.sin_ruta_x" : "sitio.viaje.rutas_x") });
       const pais = pasaporte ? null : paisNodo(d, urlVer, (nuevo, foco) => pintar(raiz, nuevo, { ...ops, estado: est }, foco), () => { aviso.textContent = T("sitio.viaje.fallo"); });
-      const libreta = pasaporte ? pasaporteNodo(d.pasaporte, est, { pais: d.pais.id,
+      const libreta = pasaporte ? pasaporteNodo(d.pasaporte, est, {
         repetir: (t, q, x, volver) => verEscena(t, x, { quien: q.id.split("/")[2], grupo: !!q.grupo, ...quienes(), volver }) }) : null;
       raiz.replaceChildren(h("div", { class: "v-raiz" }, nivel, libreta || [pais, tarjeta.nodo]));
       if (tarjeta) tarjeta.montar();
@@ -859,13 +831,14 @@ const VIAJE = (() => {
   const soltarEspera = (raiz) => { if (raiz.espera) raiz.espera(); raiz.espera = null; };
 
   /** Tu viaje de grupo (#juntos/<id>/viaje) con la respuesta de /api/grupos/<id>/viaje. `ops`: { csrf, url (POST), alElegir(), recargar(mensaje), mensaje, estado }.
-   *  Sin pasaporte. Quien no administra puede tocar y mirar las rutas, sin el botón de elegir; las escenas las ve igual, una vez cada quien. */
+   *  Con `pasaporte` (el de quien mira) lleva el mismo Mapa | Pasaporte que el viaje personal. Quien no administra puede tocar y mirar las rutas, sin el botón de elegir; las escenas las ve igual, una vez cada quien. */
   function pintarGrupo(raiz, d, ops = {}, foco0 = null) {
     const url = ops.url || "";
     const vacio = d.estado === "sin_empezar", llego = d.estado === "llego", suelto = d.estado === "sin_ruta", puede = !!d.puede_elegir, previa = !!d.previa;
     const urlVer = url.replace(/\/elegir$/, "");
     const mira = { id: rutaInicial(d), todo: false };
     const est = ops.estado || (ops.estado = {});
+    if (!est.nivel) est.nivel = "mapa";
     let enviando = false;
     const aviso = h("p", { class: "v-aviso", role: "alert" }, ops.mensaje || "");
 
@@ -914,19 +887,41 @@ const VIAJE = (() => {
         h("span", { class: "v-lk" }, T("sitio.viaje.g_km_pct", { km: fmt(f.km, f.km % 1 ? 1 : 0), pct: fmt(f.pct, 0) })))));
     }
 
+    function solo() {   // las escenas del pasaporte son de quien mira: sale solo él (su foto y su reloj, si salen en el pelotón)
+      const yo = d.rutas.flatMap((x) => (x.vista && x.vista.peloton ? x.vista.peloton.corredores : [])).find((q) => q.yo) || {};
+      return { lista: [{ foto: yo.foto, reloj: yo.reloj }], resto: 0 };
+    }
+    function llegada(reps) {
+      const verPas = d.pasaporte ? DS.boton(T("sitio.viaje.ver_pas"), { onclick: () => {
+        est.nivel = "pasaporte"; dibujar("v-nivel-pas");
+        const lista = raiz.querySelector(".p-sellos"); if (lista) lista.scrollTop = lista.scrollHeight;
+      } }) : null;
+      return pantallaLlego(d, reps, verPas);
+    }
+
     function dibujar(foco) {
       soltarCorredor(raiz);
       soltarEspera(raiz);
+      const nivel = d.pasaporte ? DS.segmento({ id: "v-nivel", etiqueta: T("sitio.viaje.nivel_etq"), activo: est.nivel, clase: "ancha",
+        opciones: [{ id: "mapa", texto: T("sitio.viaje.nivel_mapa") }, { id: "pasaporte", texto: T("sitio.viaje.nivel_pas") }],
+        onCambio: (id) => { est.nivel = id; dibujar("v-nivel-" + (id === "mapa" ? "mapa" : "pas")); } }) : null;
+      if (nivel) nivel.querySelectorAll("button").forEach((b) => { b.id = "v-nivel-" + (b.dataset.id === "mapa" ? "mapa" : "pas"); });
+      if (d.pasaporte && est.nivel === "pasaporte") {
+        const libreta = pasaporteNodo(d.pasaporte, est, { repetir: (t, q, x, volver) => verEscena(t, x, { quien: q.id.split("/")[2], grupo: !!q.grupo, ...solo(), volver }) });
+        raiz.replaceChildren(h("div", { class: "v-raiz" }, nivel, libreta));
+        if (foco) { const e = raiz.querySelector("#" + foco); if (e) e.focus({ preventScroll: true }); }
+        return;
+      }
       const tarjeta = tarjetaViaje(d, mira, est, { tramos: vacio ? null : tramos, leyenda: vacio ? null : leyenda, boton: puede ? accion : null, aviso,
         corredores, quien, paso: "sitio.viaje.g_paso", sola,
         repetir: (t, x, volver) => verEscena(t, x, { quien, grupo: true, ...enEscena(x), volver }),
         menu: puede ? () => menuAbandonar(true, abandonar) : null,
-        llegada: llego ? (reps) => pantallaLlego(d, reps) : null,
+        llegada: llego ? llegada : null,
         titulo: T(previa || llego ? "sitio.viaje.g_siguiente_t" : suelto ? "sitio.viaje.g_sin_ruta_t" : "sitio.viaje.g_empezar_t"),
         sub: T(!puede ? (suelto ? "sitio.viaje.g_sin_ruta_miembro" : "sitio.viaje.g_rutas_miembro")
           : llego || previa ? "sitio.viaje.g_siguiente_x" : suelto ? "sitio.viaje.g_sin_ruta_x" : "sitio.viaje.g_rutas_x") });
       const pais = paisNodo(d, urlVer, (nuevo, f) => pintarGrupo(raiz, nuevo, { ...ops, mensaje: "" }, f), () => { aviso.textContent = T("sitio.viaje.fallo"); });
-      raiz.replaceChildren(h("div", { class: "v-raiz" }, pais, tarjeta.nodo));
+      raiz.replaceChildren(h("div", { class: "v-raiz" }, nivel, pais, tarjeta.nodo));
       tarjeta.montar();
       if (foco) { const e = raiz.querySelector("#" + foco); if (e) e.focus({ preventScroll: true }); }
       esperarSola(raiz, sola, tarjeta);

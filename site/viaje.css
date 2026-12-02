@@ -132,14 +132,14 @@
 @keyframes v-brinca { 40% { transform: scale(2); } }
 @media (prefers-reduced-motion: reduce) { .v-raiz { transition: none; } }
 
-/* Pasaporte (V3). La hoja mide siempre lo mismo: pasar de hoja no cambia la altura; los sellos se desplazan si son muchos. */
+/* Pasaporte (V3, A2). La hoja mide siempre lo mismo (dos partes y el pie): tocar un sello no cambia la altura; los sellos se desplazan si son muchos. */
 .p-card { padding: var(--space-12); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-8); }
-.p-libro { display: block; border-radius: var(--radius-inner); }
-.p-libro:focus-visible, .p-slot:focus-visible, .p-flecha:focus-visible, .p-boton:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-.p-hoja { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) 92px; gap: var(--space-8); height: 560px; padding: var(--space-12);
+.p-sellos:focus-visible, .p-slot:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.p-hoja { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto minmax(0, 1fr) 92px; gap: var(--space-8); height: 720px; padding: var(--space-12);
   background: var(--viaje-tierra); color: var(--ink); border-radius: var(--radius-inner); box-shadow: inset 0 0 0 2px var(--viaje-orilla); overflow: hidden; }
 .p-cab { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-8); }
 .p-cab h3 { margin: 0; font-size: 15px; }
+.p-pais { grid-column: 1 / -1; align-self: end; font-size: 12.5px; font-weight: 600; color: var(--ink-2); }
 .p-cab span { font-size: 12.5px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .p-sellos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 142px; gap: var(--space-4); align-content: start; overflow-y: auto; min-height: 0; }
 .p-slot { display: grid; grid-template-rows: 118px 22px; justify-items: center; align-content: start; min-width: 0; padding: 0; border: 0; background: none; color: inherit; cursor: pointer;
@@ -158,12 +158,6 @@
 /* El pie de la hoja guarda su alto: lo que se dice del sello tocado y, a un lado, sus escenas. */
 .p-abajo { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-8); }
 .p-abajo .v-rep { display: grid; grid-template-columns: repeat(2, auto); }   /* ida arriba; el regreso, abajo: caben en el alto del pie */
-.p-pag { display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; gap: var(--space-8); text-align: center; }
-.p-pag.todos { grid-template-columns: auto 44px minmax(0, 1fr) 44px; }
-.p-boton { min-height: 44px; padding: 0 var(--space-12); border: 0; border-radius: var(--radius-pill); background: var(--page); color: var(--ink); font: 600 13px var(--font-sans); white-space: nowrap; cursor: pointer; }
-.p-num { color: var(--ink-2); font-size: 12.5px; }
-.p-flecha { min-width: 44px; min-height: 44px; border: 0; border-radius: var(--radius-pill); background: var(--page); color: var(--ink); font: 600 16px var(--font-sans); cursor: pointer; }
-.p-flecha:disabled { opacity: .4; cursor: default; }
 @media (prefers-reduced-motion: no-preference) { .p-hoja { animation: p-pasa .35s ease-out; } }
 @keyframes p-pasa { from { opacity: .4; transform: translateX(-10px); } }
 
