@@ -135,6 +135,7 @@ def test_hoy_sin_plan_esconde_las_tarjetas_vacias(sin_actividad, rec, esperado):
     fuente = src[src.index("function renderHoySinPlan("):src.index("function renderHoy(d)")]
     r = _node("""
 const raiz = new Nodo("section"); raiz.replaceChildren = (...x) => { raiz.hijos = x; };
+let semIdx = null, semInicial = 0;
 const $ = () => raiz; const ui = () => ({ primer_inicio: { sin_actividad: %s } });
 const tarjetasViajeGrupo = () => []; const nada = () => null; const accionRegistrar = () => null; const saludoHoy = nada, tarjetaViajeHoy = nada, recordatorioCorrida = nada, avisoKeyRechazada = nada, cuentaRegresiva = nada, botonRegistrar = nada, calendarioTocable = () => [], invitaciones = () => ({ arriba: null, abajo: null }), zonaBar = nada;
 DS.tarjeta = (o) => o.titulo + (o.accion ? "+" : ""); DS.tiles = nada; DS.estadoVacio = nada;

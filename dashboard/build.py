@@ -66,7 +66,7 @@ from dashboard.construir.semanas import (  # noqa: F401
     build_week,
     dia_de_semana,
     intensidad_semana,
-    build_semana_libre,
+    build_semanas_libres,
     build_semana,
     resumen_semana_pasada,
     SEMANAS_ANTES_PLAN,
@@ -199,6 +199,7 @@ def _build(data: dict, plan: dict, config: dict, ahora: datetime) -> dict:
         datos_al = ultima.replace(tzinfo=ZoneInfo("UTC")).astimezone(ahora.tzinfo).isoformat(timespec="minutes") if ultima else None
     filas = m.run_rows(data["activities"], data["details"], config)
     semanas_hoy, semana_hoy_idx = build_semanas(hoy, data, config, plan)
+    libres = build_semanas_libres(hoy, data, config) if config.get("sin_plan") else []
     semanas_12 = build_weeks(hoy, data, config, plan)
     periodos_p = semanal.periodos_progreso(hoy, plan, config)
     claves_p = sorted({4, 8, 12} | {p["n"] for p in periodos_p})   # los fijos de siempre y el largo del plan
@@ -222,7 +223,7 @@ def _build(data: dict, plan: dict, config: dict, ahora: datetime) -> dict:
         "ultima_corrida": last_run(data, config, plan),
         "semana": build_week(hoy, data, config, estado, plan),
         "semanas_hoy": semanas_hoy, "semana_hoy_idx": semana_hoy_idx,
-        **({"semana_libre": build_semana_libre(hoy, data, config)} if config.get("sin_plan") else {}),
+        **({"semana_libre": libres[-1], "semanas_libres": libres} if libres else {}),
         "racha": racha_json,
         "celebraciones": celebraciones(hoy, semanas_hoy, data.get("inbody") if config.get("inbody", True) else None,
                                        list(corridas_todas(data, config).values()), carreras_json, plan["start"]),

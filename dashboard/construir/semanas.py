@@ -201,10 +201,10 @@ def intensidad_semana(acts: list, ini: date) -> dict:
             "alto": r1(d["alto"])}
 
 
-def build_semana_libre(hoy: date, data: dict, config: dict) -> dict:
+def build_semana_libre(hoy: date, data: dict, config: dict, lunes: date | None = None) -> dict:
     """«Tu semana» (modo sin plan): actividades por día, minutos y km contra el promedio de las 4 semanas anteriores,
     zonas, recuperación y racha de semanas activas. Nunca nombres, IDs ni GPS: solo tipo y minutos."""
-    ini = monday(hoy)
+    ini = lunes or monday(hoy)   # `lunes`: una semana anterior (sin recuperación: esa es de hoy)
     acts = data["activities"]
 
     def de_semana(i):
@@ -223,13 +223,27 @@ def build_semana_libre(hoy: date, data: dict, config: dict) -> dict:
                      "futuro": d > hoy, "actividades": items})
     prev = [totales(ini - timedelta(weeks=k)) for k in range(1, 5)]
     min_s, km_s = totales(ini)
-    rec = next(iter(reversed(build_days(hoy, data))), {})
+    rec = next(iter(reversed(build_days(hoy, data))), {}) if lunes is None else {}
     recuperacion = {k: rec.get(k) for k in ("hrv_7d", "rhr_7d", "sueño_7d") if rec.get(k) is not None}
     racha = semanal.racha_semanas([], 0, hoy, data, config, libre=True)["semanas"]
-    return {"dias": dias, "actividades": len(esta), "minutos": min_s, "km": km_s,
+    return {"inicio": ini.isoformat(), "fin": (ini + timedelta(days=6)).isoformat(),
+            "dias": dias, "actividades": len(esta), "minutos": min_s, "km": km_s,
             "promedio_minutos": r1(sum(p[0] for p in prev) / 4), "promedio_km": r1(sum(p[1] for p in prev) / 4),
             "intensidad": intensidad_semana(data["activities"], ini) if esta else None,
             "recuperacion": recuperacion or None, "racha_semanas": racha}
+
+
+MAX_SEMANAS_LIBRES = 12
+
+
+def build_semanas_libres(hoy: date, data: dict, config: dict) -> list:
+    """«Tu semana» de las semanas anteriores (de la más vieja a esta; hasta 12, no antes de la primera actividad) para las flechas de Hoy sin plan."""
+    ini = monday(hoy)
+    dias = [mt_comun.day_of(x) for x in data["activities"] if mt_comun.classify(x, config)]
+    atras = min(MAX_SEMANAS_LIBRES - 1, (ini - monday(min(dias))).days // 7) if dias else 0
+    actual = build_semana_libre(hoy, data, config)
+    return [build_semana_libre(hoy, data, config, ini - timedelta(weeks=k)) | {"racha_semanas": actual["racha_semanas"]}
+            for k in range(atras, 0, -1)] + [actual]
 
 
 def build_semana(ini: date, hoy: date, data: dict, config: dict, plan: dict) -> dict:

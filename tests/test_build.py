@@ -1179,3 +1179,14 @@ def test_sin_garmin_no_pide_configurar_la_fc_max_en_garmin():
     sin = build.build(data, plan, {**CONFIG_FIXTURE, "garmin_conectado": False}, AHORA)
     assert con["aviso_zonas"]
     assert sin["aviso_zonas"] is None and "zonas" not in (sin["ui"].get("avisos") or {})
+
+
+def test_semanas_libres_para_las_flechas_de_hoy_sin_plan():
+    from datetime import date
+    from dashboard.construir.semanas import build_semanas_libres
+    data = {"activities": [{"startTimeLocal": "2026-11-10 07:00:00", "activityType": {"typeKey": "running"}, "duration": 1800, "distance": 5000}],
+            "details": {}, "hrv": [], "daily_summaries": [], "sleep": [], "activity_details": {}}
+    from dashboard.ajustes import normalizar_config
+    libres = build_semanas_libres(date(2026, 12, 2), data, {**CONFIG_CORREDOR, "sin_plan": True})
+    assert [s["inicio"] for s in libres][-1] == "2026-11-30" and libres[0]["inicio"] == "2026-11-09" and len(libres) == 4
+    assert all(s["recuperacion"] is None for s in libres[:-1])

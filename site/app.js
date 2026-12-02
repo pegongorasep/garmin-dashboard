@@ -944,9 +944,16 @@ function botonCorrida() {
 }
 
 function renderHoySinPlan(d) {
-  const sl = d.semana_libre || {};
+  // flechas entre semanas (`semanas_libres`, de la más vieja a esta; datos viejos: solo esta, sin flechas)
+  const libres = d.semanas_libres && d.semanas_libres.length ? d.semanas_libres : [d.semana_libre || {}], ultima = libres.length - 1;
+  if (semIdx === null || semIdx > ultima) semIdx = Math.max(ultima + Math.min(semInicial, 0), 0);
+  const sl = libres[semIdx], esta = semIdx === ultima;
+  const selector = libres.length > 1 && sl.inicio ? h("div", { class: "selector ancha" },
+    DS.selectorSemana({ texto: T("sitio.sel.del", { r: rangoSemana(sl) }), sinAnterior: semIdx <= 0, sinSiguiente: esta,
+      onAnterior: () => { semIdx = Math.max(semIdx - 1, 0); renderHoySinPlan(d); }, onSiguiente: () => { semIdx = Math.min(semIdx + 1, ultima); renderHoySinPlan(d); } }),
+    esta ? null : DS.boton(T("sitio.sel.volver"), { variante: "texto", chico: true, onclick: () => { semIdx = ultima; renderHoySinPlan(d); } })) : null;
   const dif = (v, prom, unidad) => (prom ? [[T("sitio.sl.vs", { p: fmt(prom, 0), u: unidad }), "neutro"]] : [[T("sitio.sl.sin_prom"), "neutro"]]);
-  const hoyIso = (d.generado || "").slice(0, 10);
+  const hoyIso = esta ? (d.generado || "").slice(0, 10) : "";
   const dias = calendarioTocable(sl.dias || [], hoyIso, (x, sel, tocar) => DS.diaCal({ nombre: x.dia_semana, numero: parseFecha(x.fecha).getDate(), hoy: x.hoy,
     titulo: `${fechaCorta(x.fecha)}: ${x.actividades.length ? x.actividades.map((a) => `${a.nombre} ${T("sitio.min_n", { n: fmt(a.minutos, 0) })}`).join("; ") : T("sitio.dia.sin")}`,
     hijos: x.actividades.length === 1 ? [h("span", { class: "cf" }, DS.ico(x.actividades[0].icono || "punto"), h("span", {}, fmt(x.actividades[0].minutos, 0)))]
@@ -958,6 +965,7 @@ function renderHoySinPlan(d) {
     saludoHoy(d),
     avisoKeyRechazada(),
     invita.arriba,
+    nada ? null : selector,
     nada ? null : DS.tarjeta({ titulo: T("sitio.sl.titulo"), clase: "ancha", accion },
       sl.actividades ? DS.tiles({ etiqueta: T("sitio.sl.titulo") },
         DS.tile({ k: T("sitio.sl.minutos"), valor: fmt(sl.minutos, 0), unidad: T("sitio.sl.min"), deltas: dif(sl.minutos, sl.promedio_minutos, T("sitio.sl.min")) }),
@@ -972,7 +980,7 @@ function renderHoySinPlan(d) {
       rec.hrv_7d != null ? h("div", { class: "kv" }, h("span", {}, T("sitio.sl.hrv")), h("span", {}, `${fmt(rec.hrv_7d, 0)} ms`)) : null,
       rec.rhr_7d != null ? h("div", { class: "kv" }, h("span", {}, T("sitio.sl.rhr")), h("span", {}, `${fmt(rec.rhr_7d, 0)} ${T("sitio.lpm")}`)) : null,
       rec["sueño_7d"] != null ? h("div", { class: "kv" }, h("span", {}, T("sitio.sl.sueno")), h("span", {}, T("sitio.sl.horas", { n: fmt(rec["sueño_7d"], 1) }))) : null)
-      : nada ? null : DS.tarjeta({ titulo: T("sitio.sl.recup") }, DS.estadoVacio({ icono: null, titulo: T("sitio.sl.recup_vacia"), texto: T("sitio.sl.recup_vacia_x") })),
+      : nada || !esta ? null : DS.tarjeta({ titulo: T("sitio.sl.recup") }, DS.estadoVacio({ icono: null, titulo: T("sitio.sl.recup_vacia"), texto: T("sitio.sl.recup_vacia_x") })),
     cuentaRegresiva(d),
     tarjetaViajeHoy(),
     ...tarjetasViajeGrupo(),
