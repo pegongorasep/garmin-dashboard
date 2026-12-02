@@ -382,6 +382,7 @@ const CIUDADES = JSON.parse(document.getElementById("catalogo").dataset.ciudades
 /** Con quién se ve: una persona, o el pelotón del grupo (5 y «+3»). */
 const QUIENES = {
   uno: { grupo: false, corredores: [{}], resto: 0 },
+  reloj: { grupo: false, corredores: [{ reloj: true }], resto: 0 },
   grupo: { grupo: true, corredores: ["var(--viaje-g1)", "var(--viaje-g2)", "var(--viaje-g3)", "var(--viaje-g4)", "var(--viaje-g5)"].map((color) => ({ color })), resto: 3 },
 };
 /** ¿La ciudad tiene sus dos escenas propias? Si no, usa la genérica en la que falte. */
@@ -411,7 +412,7 @@ function verCiudad(i, volver) {
   rotular();
   video = ESCENAS.abrir({ ...datos("salida"), volver, alParte, arriba: h("div", { class: "cat-vid-cab" }, nombre, marca),
     abajo: h("div", { class: "cat-vid-abajo" }, h("div", { class: "cat-vid-nav" }, atras, cuenta, sigue),
-      DS.segmento({ etiqueta: "Quién", modo: "grupo", id: "cat-quien", activo: quien, opciones: [{ id: "uno", texto: "Persona" }, { id: "grupo", texto: "Grupo" }],
+      DS.segmento({ etiqueta: "Quién", modo: "grupo", id: "cat-quien", activo: quien, opciones: [{ id: "uno", texto: "Persona" }, { id: "grupo", texto: "Grupo" }, { id: "reloj", texto: "Con reloj" }],
         onCambio: (id) => { quien = id; video.poner(datos(parte)); } })) });
 }
 const botonCiudad = (c, i) => {

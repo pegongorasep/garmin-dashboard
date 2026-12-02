@@ -165,7 +165,7 @@ const ESCENAS = (() => {
   }
 
   /** La escena sin el diálogo: {svg, dura, cruzo (ms en que sale el texto), pinta(ms)}. `o`: { tipo ("salida" | "llegada"), id, nombre, km,
-   *  arte (dibujo de la ruta, SVG interior), sello (el del sello; sin él, `arte`), corredores: [{foto, color}], resto («+N»), grupo }. */
+   *  arte (dibujo de la ruta, SVG interior), sello (el del sello; sin él, `arte`), corredores: [{foto, color, reloj}], resto («+N»), grupo }. */
   function armar(o) {
     const tipo = o.tipo === "llegada" ? "llegada" : "salida";
     const svg = el("svg", { viewBox: `0 0 ${ANCHO} ${ALTO}`, class: "v-esc-svg", "aria-hidden": "true", focusable: "false" });

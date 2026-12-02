@@ -292,7 +292,7 @@ def test_cabezas_la_propia_primero_y_las_dos_con_mas_km_de_la_semana(web_ctx):
     # sin viaje: el color va por orden de membresía. Carla (9 km) y Eli (6) en orden alfabético
     g = lista(m)[m.gid]
     assert set(g) == {"id", "nombre", "miembros_n", "cabezas"} and g["miembros_n"] == 5
-    assert g["cabezas"] == [{"foto": foto("Ana"), "reloj": False, "color": 1}, {"foto": None, "reloj": False, "color": 3}, {"foto": foto("Eli"), "reloj": False, "color": 5}]
+    assert g["cabezas"] == [{"foto": foto("Ana"), "color": 1}, {"foto": None, "color": 3}, {"foto": foto("Eli"), "color": 5}]
     # quien está entre las que más llevan no sale dos veces, y va primero
     assert [c["color"] for c in lista(m, "Eli")[m.gid]["cabezas"]] == [5, 2, 3]
     pausa(m, "Carla")   # en pausa: fuera, entra la siguiente y nadie cambia de color
@@ -304,9 +304,9 @@ def test_cabezas_sin_km_tambien_salen_y_en_pausa_solo_la_propia(m):
     pausa(m, "Carla")
     assert [c["color"] for c in lista(m)[m.gid]["cabezas"]] == [1, 2]
     pausa(m, "Ana")
-    assert lista(m)[m.gid]["cabezas"] == [{"foto": None, "reloj": False, "color": 1}]
+    assert lista(m)[m.gid]["cabezas"] == [{"foto": None, "color": 1}]
     pausa(m, "Ana")
-    assert lista(m)[m.gid]["cabezas"] == [{"foto": None, "reloj": False, "color": 1}]
+    assert lista(m)[m.gid]["cabezas"] == [{"foto": None, "color": 1}]
 
 
 def test_cabezas_con_viaje_usan_su_color_y_cada_grupo_el_suyo(m):
@@ -318,7 +318,7 @@ def test_cabezas_con_viaje_usan_su_color_y_cada_grupo_el_suyo(m):
     assert [q["color"] for q in todos[m.gid]["cabezas"]] == [c["Ana"], c["Beto"], c["Carla"]]
     assert [q["color"] for q in todos[otro]["cabezas"]] == [2, 1]   # Ana primero, con su lugar en la membresía
     pausa(m, "Ana")   # con tramo, en pausa conserva su color
-    assert lista(m)[m.gid]["cabezas"] == [{"foto": None, "reloj": False, "color": c["Ana"]}]
+    assert lista(m)[m.gid]["cabezas"] == [{"foto": None, "color": c["Ana"]}]
 
 
 def test_cabezas_pide_los_km_una_sola_vez(m, monkeypatch):

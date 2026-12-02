@@ -3,6 +3,7 @@
 // muestra aprobada (docs/muestras/viaje2_pagina.html, opción «cabezon»).
 const CORREDOR = (() => {
   const HALO = "var(--viaje-mono-halo)", ROPA = "var(--viaje-mono-ropa)", ATRAS = "var(--viaje-mono-ropa2)", TENIS = "var(--viaje-mono-tenis)";
+  const RELOJ = "var(--viaje-mono-reloj)", RELOJ_CARA = "var(--viaje-mono-reloj-cara)";
   const M = { cadera: -18, hombro: -29, inclina: 3, muslo: 9, brazo: 8, gana: 11, r: 15, cy: -47, cuello: 1.5, g: { torso: 12, muslo: 7, pierna: 5.5, tenis: 6.5, brazo: 5 } };
   // Lo que ocupa uno (con escala 1): a cada lado de los pies, hacia arriba y hacia abajo. En pelotón: entre uno y otro, y la insignia «+N».
   const MEDIO = 22, ALTO = 64.4, BAJO = 4, SEP = 33, SEP_MUCHOS = 22, MAS = 32;
@@ -41,6 +42,10 @@ const CORREDOR = (() => {
       const rodilla = mas(cadera, pierna, M.muslo), pie = mas(rodilla, pierna - dobla, M.muslo);
       const brazo = corre ? -Math.sin(fase + o) * 0.85 : modo === "festeja" ? (i ? -1 : 1) * 2.35 : (i ? -0.45 : 0.45);
       const codo = mas(hombro, brazo, M.brazo), mano = mas(codo, corre ? brazo + 1.45 : modo === "festeja" ? brazo + (i ? -0.35 : 0.35) : brazo, M.brazo);
+      if (modo === "mira" && i) {   // el brazo de enfrente doblado hacia arriba: mira su reloj
+        const c = mas(hombro, 0.7, M.brazo);
+        return { rodilla, pie, codo: c, mano: mas(c, 2.5, M.brazo) };
+      }
       if (modo === "gana") {   // brazos largos y abiertos, por fuera de la cabeza (en «festeja» quedan detrás de ella)
         const s = i ? -1 : 1, alza = mas(hombro, s * (1.65 + 0.2 * Math.sin(fase)), M.gana);
         return { rodilla, pie, codo: alza, mano: mas(alza, s * (2.5 + 0.35 * Math.sin(fase)), M.gana) };
@@ -48,20 +53,36 @@ const CORREDOR = (() => {
       return { rodilla, pie, codo, mano };
     }) };
   }
-  const trazo = (padre, color, ancho) => el("path", { fill: "none", stroke: color, "stroke-width": ancho, "stroke-linecap": "round", "stroke-linejoin": "round" }, padre);
+  const trazo = (padre, color, ancho, cap = "round") => el("path", { fill: "none", stroke: color, "stroke-width": ancho, "stroke-linecap": cap, "stroke-linejoin": "round" }, padre);
 
-  /** Un corredor dentro de `padre`. `quien`: {foto, color}. `pose("quieto" | "corre" | "festeja" | "gana", fase)` y `coloca(x, y, escala, lado)`. */
+  /** El reloj (quien.reloj): en la muñeca del brazo de enfrente. La correa cruza el antebrazo al 74 % y la carátula va encima, sin girar.
+   Devuelve cómo ponerlo según el codo y la mano. */
+  function reloj(padre) {
+    const g = el("g", {}, padre), correa = trazo(g, RELOJ, 3.6, "butt"), cara = el("g", {}, g);
+    el("circle", { r: 4.4, fill: RELOJ }, cara);
+    el("circle", { r: 3.3, fill: RELOJ_CARA }, cara);
+    el("path", { d: "M0 0L-1.6 -1.6M0 0L2.1 -1", fill: "none", stroke: RELOJ, "stroke-width": 0.8, "stroke-linecap": "round" }, cara);
+    return (codo, mano) => {
+      const dx = mano[0] - codo[0], dy = mano[1] - codo[1], l = Math.hypot(dx, dy) || 1, nx = -dy / l, ny = dx / l;
+      const c = [codo[0] + dx * 0.74, codo[1] + dy * 0.74];
+      correa.setAttribute("d", `M${pt([c[0] - nx * 5.6, c[1] - ny * 5.6])}L${pt([c[0] + nx * 5.6, c[1] + ny * 5.6])}`);
+      cara.setAttribute("transform", `translate(${pt(c)})`);
+    };
+  }
+
+  /** Un corredor dentro de `padre`. `quien`: {foto, color, reloj}. `pose("quieto" | "mira" | "corre" | "festeja" | "gana", fase)` y `coloca(x, y, escala, lado)`. */
   function monito(padre, quien = {}) {
     const g = el("g", { class: "v-corredor" }, padre);
     const halo = trazo(g, HALO, M.g.torso * 0.55 + 6), haloT = trazo(g, HALO, M.g.torso + 5);
     const lado = (frente) => {
       const c = el("g", {}, g), t = frente ? ROPA : ATRAS;
-      return { muslo: trazo(c, t, M.g.muslo), pierna: trazo(c, t, M.g.pierna), tenis: trazo(c, TENIS, M.g.tenis), brazo: trazo(c, t, M.g.brazo) };
+      return { c, muslo: trazo(c, t, M.g.muslo), pierna: trazo(c, t, M.g.pierna), tenis: trazo(c, TENIS, M.g.tenis), brazo: trazo(c, t, M.g.brazo) };
     };
     const atras = lado(false), torso = trazo(g, "var(--accent)", M.g.torso), delante = lado(true);
+    const ponReloj = quien.reloj ? reloj(delante.c) : null;   // la persona tiene reloj: se ve en su muñeca y, quieta, lo mira
     const cara = cabeza(g, M.r, quien.foto, quien.color);
     function pose(modo, fase = 0) {
-      const H = huesos(modo, fase);
+      const H = huesos(ponReloj && modo === "quieto" ? "mira" : modo, fase);
       let todo = "";
       [atras, delante].forEach((p, i) => {
         const s = H.lados[i], dedo = [s.pie[0] + M.g.tenis * 0.7, s.pie[1]];
@@ -70,6 +91,7 @@ const CORREDOR = (() => {
         p.tenis.setAttribute("d", `M${pt(s.pie)}L${pt(dedo)}`);
         p.brazo.setAttribute("d", `M${pt(H.hombro)}L${pt(s.codo)}L${pt(s.mano)}`);
         todo += `M${pt(H.cadera)}L${pt(s.rodilla)}L${pt(s.pie)}L${pt(dedo)}M${pt(H.hombro)}L${pt(s.codo)}L${pt(s.mano)}`;
+        if (i === 1 && ponReloj) ponReloj(s.codo, s.mano);
       });
       const t = `M${pt(H.cadera)}L${pt(H.hombro)}`;
       halo.setAttribute("d", todo); haloT.setAttribute("d", t); torso.setAttribute("d", t);

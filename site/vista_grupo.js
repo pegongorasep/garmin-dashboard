@@ -111,7 +111,7 @@ function tarjetaMonitosGrupo(g) {
   };
   const ponMono = (l) => {   // el monito de un lugar que se ve (sin cargar ni animar los escondidos)
     if (l.mono || !listo) return;
-    l.mono = CORREDOR.monito(l.svg, { foto: l.q.foto, color: "var(--" + "viaje-g" + l.q.color + ")" });
+    l.mono = CORREDOR.monito(l.svg, { foto: l.q.foto, reloj: l.q.reloj, color: "var(--" + "viaje-g" + l.q.color + ")" });
     l.mono.pose("quieto");
     if (!quieto && !llego) l.svg.style.transform = "translateX(-200vw)";   // fuera de la tarjeta hasta que se vea
   };
