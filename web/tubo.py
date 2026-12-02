@@ -107,6 +107,14 @@ def tuvo_subida_ok(db: Session, usuario_id: int) -> bool:
     return db.scalar(select(Subida.id).where(Subida.usuario_id == usuario_id, Subida.ok.is_(True)).limit(1)) is not None
 
 
+def con_reloj(db: Session, ids) -> set[int]:
+    """Quiénes tienen Garmin conectado (alguna subida ok): el reloj del monito. Una consulta; solo ids."""
+    ids = list(ids)
+    if not ids:
+        return set()
+    return set(db.scalars(select(Subida.usuario_id).where(Subida.usuario_id.in_(ids), Subida.ok.is_(True)).distinct()))
+
+
 def ultima_subida(db: Session, usuario_id: int):
     return db.scalar(select(Subida.fecha).where(Subida.usuario_id == usuario_id, Subida.ok.is_(True))
                      .order_by(Subida.fecha.desc()).limit(1))

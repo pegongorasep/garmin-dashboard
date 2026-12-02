@@ -54,7 +54,7 @@ def test_en_camino_forma_exacta_y_sin_fechas(m):
                  "sentido": "ida", "km": 10.0, "total": 35, "pct": 28.6, "falta": {"lugar": "Dzibilchaltún", "km": 7.0},
                  "lugares": [{"nombre": "Mérida", "km": 0, "dibujo": "merida"}, {"nombre": "Dzibilchaltún", "km": 17, "dibujo": "templo"},
                              {"nombre": "Progreso", "km": 35, "dibujo": "faro"}],
-                 "corredores": [{"foto": None, "color": c[n], "turno": k} for n, k in (("Carla", 0), ("Ana", 1), ("Beto", 2))]}
+                 "corredores": [{"foto": None, "reloj": False, "color": c[n], "turno": k} for n, k in (("Carla", 0), ("Ana", 1), ("Beto", 2))]}
     assert not any("viajes_grupo" in x for x in validar.problemas({"ui": {"viajes_grupo": [t]}}))
     texto = json.dumps(t)
     assert not re.search(r"\d{4}-\d{2}", texto) and "@" not in texto
@@ -81,9 +81,9 @@ def test_hoy_manda_a_todos_con_turno_la_propia_al_frente_aunque_no_tenga_km(web_
     foto = lambda n: f"/perfil/foto/{m.ids[n]}"   # noqa: E731
     # Ana (0 km) al frente, luego alfabético; el turno es la regla: tú, Carla 9, Eli 5, Beto 2, Dani (0.5 = 0, sin foto)
     assert hoy(m, "Ana")[0]["corredores"] == [
-        {"foto": foto("Ana"), "color": c["Ana"], "turno": 0}, {"foto": foto("Beto"), "color": c["Beto"], "turno": 3},
-        {"foto": foto("Carla"), "color": c["Carla"], "turno": 1}, {"foto": None, "color": c["Dani"], "turno": 4},
-        {"foto": None, "color": c["Eli"], "turno": 2}]
+        {"foto": foto("Ana"), "reloj": False, "color": c["Ana"], "turno": 0}, {"foto": foto("Beto"), "reloj": False, "color": c["Beto"], "turno": 3},
+        {"foto": foto("Carla"), "reloj": False, "color": c["Carla"], "turno": 1}, {"foto": None, "reloj": False, "color": c["Dani"], "turno": 4},
+        {"foto": None, "reloj": False, "color": c["Eli"], "turno": 2}]
     assert [(q["color"], q["turno"]) for q in hoy(m, "Carla")[0]["corredores"]] == [
         (c["Carla"], 0), (c["Ana"], 3), (c["Beto"], 2), (c["Dani"], 4), (c["Eli"], 1)]
 
@@ -247,7 +247,7 @@ def test_coach_y_calculo_sin_viaje_no_lo_ven(web_ctx):
 
 def test_validar_acepta_y_rechaza():
     llego = {"estado": "llego", "grupo_id": 1, "grupo": "G", "ruta_id": "x", "ruta": "X", "sentido": "ida", "km": 1, "total": 1,
-             "lugares": [{"nombre": "A", "km": 0, "dibujo": "faro"}], "corredores": [{"foto": None, "color": 1}]}
+             "lugares": [{"nombre": "A", "km": 0, "dibujo": "faro"}], "corredores": [{"foto": None, "reloj": False, "color": 1}]}
     camino = {**llego, "estado": "en_camino", "pct": 1.0, "falta": {"lugar": "A", "km": 1}}
     revisa = lambda v: any("ui.viajes_grupo" in p for p in validar.problemas({"ui": {"viajes_grupo": v}}))   # noqa: E731
     uno = {"foto": "/perfil/foto/3", "color": 12}
@@ -292,7 +292,7 @@ def test_cabezas_la_propia_primero_y_las_dos_con_mas_km_de_la_semana(web_ctx):
     # sin viaje: el color va por orden de membresía. Carla (9 km) y Eli (6) en orden alfabético
     g = lista(m)[m.gid]
     assert set(g) == {"id", "nombre", "miembros_n", "cabezas"} and g["miembros_n"] == 5
-    assert g["cabezas"] == [{"foto": foto("Ana"), "color": 1}, {"foto": None, "color": 3}, {"foto": foto("Eli"), "color": 5}]
+    assert g["cabezas"] == [{"foto": foto("Ana"), "reloj": False, "color": 1}, {"foto": None, "reloj": False, "color": 3}, {"foto": foto("Eli"), "reloj": False, "color": 5}]
     # quien está entre las que más llevan no sale dos veces, y va primero
     assert [c["color"] for c in lista(m, "Eli")[m.gid]["cabezas"]] == [5, 2, 3]
     pausa(m, "Carla")   # en pausa: fuera, entra la siguiente y nadie cambia de color
@@ -304,9 +304,9 @@ def test_cabezas_sin_km_tambien_salen_y_en_pausa_solo_la_propia(m):
     pausa(m, "Carla")
     assert [c["color"] for c in lista(m)[m.gid]["cabezas"]] == [1, 2]
     pausa(m, "Ana")
-    assert lista(m)[m.gid]["cabezas"] == [{"foto": None, "color": 1}]
+    assert lista(m)[m.gid]["cabezas"] == [{"foto": None, "reloj": False, "color": 1}]
     pausa(m, "Ana")
-    assert lista(m)[m.gid]["cabezas"] == [{"foto": None, "color": 1}]
+    assert lista(m)[m.gid]["cabezas"] == [{"foto": None, "reloj": False, "color": 1}]
 
 
 def test_cabezas_con_viaje_usan_su_color_y_cada_grupo_el_suyo(m):
@@ -318,7 +318,7 @@ def test_cabezas_con_viaje_usan_su_color_y_cada_grupo_el_suyo(m):
     assert [q["color"] for q in todos[m.gid]["cabezas"]] == [c["Ana"], c["Beto"], c["Carla"]]
     assert [q["color"] for q in todos[otro]["cabezas"]] == [2, 1]   # Ana primero, con su lugar en la membresía
     pausa(m, "Ana")   # con tramo, en pausa conserva su color
-    assert lista(m)[m.gid]["cabezas"] == [{"foto": None, "color": c["Ana"]}]
+    assert lista(m)[m.gid]["cabezas"] == [{"foto": None, "reloj": False, "color": c["Ana"]}]
 
 
 def test_cabezas_pide_los_km_una_sola_vez(m, monkeypatch):

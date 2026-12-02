@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 import viaje as datos_viaje
 from dashboard import viaje as v
 
-from . import perfil, viaje_km, viaje_lugares
+from . import perfil, tubo, viaje_km, viaje_lugares
 from .modelos import PasoLugar, Sello, Viaje, ViajeTramo, Usuario
 
 log = logging.getLogger(__name__)
@@ -292,12 +292,13 @@ def _tarjeta(db: Session, usuario: Usuario, salida: dict, ruta: dict, km: float,
     """Lo que pinta la tarjeta de Hoy de una ruta ya vista en su sentido: su id, a dónde va (`ruta`), km, total, los lugares en el orden
     en que se recorren (la salida en el km 0) y la foto propia (la cara del corredor; None sin foto)."""
     return {"ruta_id": ruta["id"], "ruta": ruta["nombre"], "sentido": sentido, "km": km, "total": ruta["km"],
-            "lugares": lugares_de(salida, ruta), "foto": perfil.urls_foto(db, [usuario.id]).get(usuario.id)}
+            "lugares": lugares_de(salida, ruta), "foto": perfil.urls_foto(db, [usuario.id]).get(usuario.id),
+            "reloj": usuario.id in tubo.con_reloj(db, [usuario.id])}
 
 
 def para_hoy(db: Session, usuario: Usuario, hoy: date, saltados: set, con_actividad: bool, idioma: str = "es") -> dict | None:
-    """Lo que Hoy sabe de Tu viaje (`ui.viaje`), barato: 1 consulta sin viaje; con viaje en camino, 5 (viaje, tramos, los km de Garmin y
-    a mano y la foto; ya terminado, 3) mientras no haya un lugar nuevo que anotar.
+    """Lo que Hoy sabe de Tu viaje (`ui.viaje`), barato: 1 consulta sin viaje; con viaje en camino, 6 (viaje, tramos, los km de Garmin y
+    a mano, la foto y el reloj; ya terminado, 4) mientras no haya un lugar nuevo que anotar.
     En el regreso, `ruta` es el lugar al que se regresa y `lugares` van del destino al inicio.
     Lista blanca exacta y sin fechas: invitar {estado, ocultar} | en_camino {estado, pct, falta: {lugar, km}, y lo de `_tarjeta`} |
     llego {estado, y lo de `_tarjeta` con km = total}.

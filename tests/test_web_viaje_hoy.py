@@ -61,7 +61,7 @@ def test_empezar_quita_la_invitacion_y_en_camino_y_llegaste(web_ctx):
     empezar(cl)   # Progreso, 35 km, desde hoy (25 nov)
     lugares = [{"nombre": "Mérida", "km": 0, "dibujo": "merida"}, {"nombre": "Dzibilchaltún", "km": 17, "dibujo": "templo"},
                {"nombre": "Progreso", "km": 35, "dibujo": "faro"}]
-    fija = {"ruta_id": "progreso", "ruta": "Progreso", "sentido": "ida", "total": 35, "lugares": lugares, "foto": None}
+    fija = {"ruta_id": "progreso", "ruta": "Progreso", "sentido": "ida", "total": 35, "lugares": lugares, "foto": None, "reloj": False}
     assert viaje(cl) == {"estado": "en_camino", **fija, "km": 0.0, "pct": 0.0, "falta": {"lugar": "Dzibilchaltún", "km": 17.0}}
     garmin(web_ctx, uid, "b", "2026-11-26", 10)
     v = viaje(cl)
@@ -105,7 +105,7 @@ def test_costo_en_consultas(web_ctx):
             assert viaje_estado.para_hoy(db, usuario, date(2026, 11, 25), set(), True)["estado"] == "en_camino"
         finally:
             sa.event.remove(db.get_bind(), "before_cursor_execute", contar)
-    assert len(cuenta) <= 5, cuenta
+    assert len(cuenta) <= 6, cuenta
 
 
 def test_privacidad_coach_y_grupo_no_lo_ven(web_ctx):
@@ -154,3 +154,21 @@ def test_validar_exige_la_forma_exacta():
     assert not revisa({**bien, "sentido": "regreso"}) and revisa({**bien, "sentido": "vuelta"})
     assert revisa({**bien, "desde": "2026-11-25"}) and revisa({**bien, "foto": "/otra/3"})
     assert revisa({**bien, "lugares": [{"nombre": "A", "km": 0, "dibujo": "faro", "lat": 1}]})
+
+
+def test_reloj_solo_con_una_subida_ok(web_ctx):
+    from web import tubo
+    from web.modelos import Subida
+    uid, cl = listo(web_ctx)
+    otro, _ = listo(web_ctx, "otro@x.com")
+    garmin(web_ctx, uid, "a", "2026-11-20", 5)
+    empezar(cl)
+    assert viaje(cl)["reloj"] is False and cl.get("/api/viaje").json()["reloj"] is False
+    with web_ctx.sesiones() as db:
+        db.add(Subida(usuario_id=uid, ok=False))
+        db.add(Subida(usuario_id=otro, ok=True))
+        db.commit()
+        assert tubo.con_reloj(db, [uid, otro]) == {otro} and tubo.con_reloj(db, []) == set()
+        db.add(Subida(usuario_id=uid, ok=True))
+        db.commit()
+    assert viaje(cl)["reloj"] is True and cl.get("/api/viaje").json()["reloj"] is True

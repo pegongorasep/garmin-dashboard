@@ -1,0 +1,224 @@
+<title>Reloj en la muñeca</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;600;700&display=swap">
+<style>
+/* Muestra: una columna; cada opción es una tarjeta con las 4 poses grandes y luego el tamaño de Hoy y del mapa. */
+:root {
+  --bg: #eef2f6; --surface: #ffffff; --ink: #1d2a3a; --muted: #5e6e80; --line: #d5dde6; --accent: #177e75;
+  --viaje-mono-halo: #ffffff; --viaje-mono-ropa: #2b3358; --viaje-mono-ropa2: #1b2140; --viaje-mono-tenis: #e0503c;
+  --reloj-correa: #10131c; --reloj-cara: #f4f6f8; --reloj-pantalla: #7ff0c8; --reloj-rojo: #e0503c;
+  --g1: #e0503c; --g2: #e3a22b; --g3: #5b7be0;
+  --font-sans: Lexend, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0f1822; --surface: #1a2532; --ink: #e9eef4; --muted: #95a4b5; --line: #2b3a4b; --accent: #52cfc2; color-scheme: dark } }
+:root[data-theme="dark"] { --bg: #0f1822; --surface: #1a2532; --ink: #e9eef4; --muted: #95a4b5; --line: #2b3a4b; --accent: #52cfc2; color-scheme: dark }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-sans); line-height: 1.5;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 24px 48px; }
+main { max-width: 680px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+h1 { font-size: 1.6rem; margin: 0; text-wrap: balance; }
+h2 { font-size: 1.15rem; margin: 0; }
+p { margin: 0; color: var(--muted); max-width: 62ch; }
+.intro { display: flex; flex-direction: column; gap: 8px; }
+.op { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.op header { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.letra { font-weight: 700; color: var(--accent); font-size: 1.15rem; }
+svg { display: block; width: 100%; height: auto; max-width: 100%; }
+.etq { font-size: 0.75rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.fila { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.fila > div { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.zoom { border-bottom: 1px solid var(--line); }
+.notas { display: flex; flex-direction: column; gap: 6px; padding-left: 1.1em; margin: 0; color: var(--muted); }
+button { font: inherit; background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 999px; padding: 6px 14px; cursor: pointer; align-self: flex-start; }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+</style>
+
+<main>
+  <section class="intro">
+    <h1>Reloj en la muñeca</h1>
+    <p>Segunda vuelta: el reloj más grande y con forma de reloj (correa alrededor de la muñeca y carátula con manecillas). Cada estilo trae un acercamiento, las cuatro poses y el tamaño real de la tarjeta de Hoy y del mapa (ahí el de en medio no tiene Garmin, para comparar).</p>
+    <button id="pausa" type="button">Pausar</button>
+  </section>
+
+  <section class="op" data-estilo="clasico">
+    <header><span class="letra">A</span><h2>Clásico, de lado</h2></header>
+    <p>Ahora la correa le da la vuelta a la muñeca (cruza el brazo) y la carátula es más grande, blanca y con manecillas. Así se ve la forma de reloj.</p>
+    <div class="zoom"></div>
+    <div class="poses"></div>
+    <div class="fila"><div><span class="etq">Tarjeta de Hoy</span><div class="hoy"></div></div><div><span class="etq">Mapa</span><div class="mapa"></div></div></div>
+  </section>
+  <section class="op" data-estilo="rojo">
+    <header><span class="letra">B</span><h2>Correa de los tenis</h2></header>
+    <p>Igual que A, pero la correa es roja como los tenis y la carátula oscura con manecillas blancas.</p>
+    <div class="zoom"></div>
+    <div class="poses"></div>
+    <div class="fila"><div><span class="etq">Tarjeta de Hoy</span><div class="hoy"></div></div><div><span class="etq">Mapa</span><div class="mapa"></div></div></div>
+  </section>
+  <section class="op" data-estilo="cuadrado">
+    <header><span class="letra">C</span><h2>Deportivo cuadrado</h2></header>
+    <p>Carátula cuadrada con borde negro y pantalla verde con una línea de pulso, como un reloj de correr.</p>
+    <div class="zoom"></div>
+    <div class="poses"></div>
+    <div class="fila"><div><span class="etq">Tarjeta de Hoy</span><div class="hoy"></div></div><div><span class="etq">Mapa</span><div class="mapa"></div></div></div>
+  </section>
+  <section class="op" data-estilo="mira">
+    <header><span class="letra">D</span><h2>Checa su reloj</h2></header>
+    <p>El reloj de A, y además cuando el monito está quieto levanta el brazo para ver su reloj. Es lo que más se entiende, aunque sea pequeño.</p>
+    <div class="zoom"></div>
+    <div class="poses"></div>
+    <div class="fila"><div><span class="etq">Tarjeta de Hoy</span><div class="hoy"></div></div><div><span class="etq">Mapa</span><div class="mapa"></div></div></div>
+  </section>
+  <section class="op">
+    <h2>Lo que haría después de que elijas</h2>
+    <ul class="notas">
+      <li>El reloj sale en todos lados donde sale el monito: el mapa de Tu viaje, la tarjeta de Hoy, «Corren juntos» del grupo y los videos.</li>
+      <li>Quién lo lleva lo decide la web: solo un sí o no por persona («tiene Garmin conectado»). No se manda nada más de nadie.</li>
+      <li>Va en el brazo de enfrente y se mueve con él en cada pose. En «festeja» queda detrás de la cabeza y casi no se ve; eso es normal.</li>
+      <li>En el mapa el monito es muy chico: ahí el reloj se ve como una marquita. De cerca (Tu viaje abierto, grupo, videos) se lee bien.</li>
+      <li>La altura de las tarjetas no cambia.</li>
+    </ul>
+  </section>
+</main>
+
+<script>
+const CORREDOR = (() => {
+  const HALO = "var(--viaje-mono-halo)", ROPA = "var(--viaje-mono-ropa)", ATRAS = "var(--viaje-mono-ropa2)", TENIS = "var(--viaje-mono-tenis)";
+  const M = { cadera: -18, hombro: -29, inclina: 3, muslo: 9, brazo: 8, gana: 11, r: 15, cy: -47, cuello: 1.5, g: { torso: 12, muslo: 7, pierna: 5.5, tenis: 6.5, brazo: 5 } };
+  const el = (tag, at = {}, padre) => { const n = document.createElementNS("http://www.w3.org/2000/svg", tag); for (const k in at) n.setAttribute(k, at[k]); if (padre) padre.appendChild(n); return n; };
+  let recortes = 0;
+  function cabeza(padre, r, foto, color) {
+    const fuera = el("g", {}, padre), g = el("g", {}, fuera), tinta = color || "var(--accent)";
+    el("circle", { r: r + 2.4, fill: HALO }, g);
+    el("circle", { r, fill: tinta }, g);
+    el("path", { d: `M${-r * 0.93} ${-r * 0.3}Q0 ${-r * 0.75} ${r * 0.93} ${-r * 0.3}`, fill: "none", stroke: HALO, "stroke-width": r * 0.22 }, g);
+    if (foto) {
+      const id = "v-cara" + ++recortes;
+      el("circle", { r }, el("clipPath", { id }, g));
+      el("image", { x: -r, y: -r, width: 2 * r, height: 2 * r, preserveAspectRatio: "xMidYMid slice", "clip-path": `url(#${id})`, href: foto }, g);
+      el("circle", { r, fill: "none", stroke: tinta, "stroke-width": color ? 3 : 2.2 }, g);
+    }
+    return { pon: (x, y) => fuera.setAttribute("transform", `translate(${x} ${y})`), mira: (l) => g.setAttribute("transform", `scale(${l} 1)`) };
+  }
+  const mas = (p, a, l) => [p[0] + Math.sin(a) * l, p[1] + Math.cos(a) * l];
+  const pt = (p) => p[0].toFixed(1) + " " + p[1].toFixed(1);
+  function huesos(modo, fase) {
+    const corre = modo === "corre", cadera = [0, M.cadera], hombro = [corre ? M.inclina : 0, M.hombro];
+    return { cadera, hombro, lados: [0, Math.PI].map((o, i) => {
+      const pierna = corre ? Math.sin(fase + o) * 0.8 : (i ? -0.22 : 0.22), dobla = corre ? Math.max(0, Math.cos(fase + o)) * 1.25 + 0.1 : 0;
+      const rodilla = mas(cadera, pierna, M.muslo), pie = mas(rodilla, pierna - dobla, M.muslo);
+      const brazo = corre ? -Math.sin(fase + o) * 0.85 : modo === "festeja" ? (i ? -1 : 1) * 2.35 : (i ? -0.45 : 0.45);
+      const codo = mas(hombro, brazo, M.brazo), mano = mas(codo, corre ? brazo + 1.45 : modo === "festeja" ? brazo + (i ? -0.35 : 0.35) : brazo, M.brazo);
+      if (modo === "mira" && i) { const c = mas(hombro, 0.7, M.brazo); return { rodilla, pie, codo: c, mano: mas(c, 2.5, M.brazo) }; }
+      if (modo === "gana") { const s = i ? -1 : 1, alza = mas(hombro, s * (1.65 + 0.2 * Math.sin(fase)), M.gana); return { rodilla, pie, codo: alza, mano: mas(alza, s * (2.5 + 0.35 * Math.sin(fase)), M.gana) }; }
+      return { rodilla, pie, codo, mano };
+    }) };
+  }
+  const trazo = (padre, color, ancho, cap = "round") => el("path", { fill: "none", stroke: color, "stroke-width": ancho, "stroke-linecap": cap, "stroke-linejoin": "round" }, padre);
+
+  // Lo nuevo: el reloj en la muñeca del brazo de enfrente. La correa cruza el antebrazo (le da la vuelta) y la carátula va encima, sin girar.
+  function reloj(padre, estilo) {
+    const g = el("g", {}, padre), rojo = estilo === "rojo", cuadrado = estilo === "cuadrado";
+    const correa = trazo(g, rojo ? "var(--reloj-rojo)" : "var(--reloj-correa)", 3.6, "butt");
+    const cara = el("g", {}, g);
+    if (cuadrado) {
+      el("rect", { x: -4.4, y: -4.4, width: 8.8, height: 8.8, rx: 2, fill: "var(--reloj-correa)" }, cara);
+      el("rect", { x: -3, y: -3, width: 6, height: 6, rx: 1, fill: "var(--reloj-pantalla)" }, cara);
+      el("path", { d: "M-2.4 0.4H-1L-0.3 -1.6L0.6 1.8L1.3 0.4H2.4", fill: "none", stroke: "var(--reloj-correa)", "stroke-width": 0.7, "stroke-linejoin": "round" }, cara);
+    } else {
+      const fondo = rojo ? "var(--reloj-correa)" : "var(--reloj-cara)", aguja = rojo ? "var(--reloj-cara)" : "var(--reloj-correa)";
+      el("circle", { r: 4.4, fill: rojo ? "var(--reloj-cara)" : "var(--reloj-correa)" }, cara);
+      el("circle", { r: 3.3, fill: fondo }, cara);
+      el("path", { d: "M0 0L-1.6 -1.6M0 0L2.1 -1", fill: "none", stroke: aguja, "stroke-width": 0.8, "stroke-linecap": "round" }, cara);
+    }
+    return (codo, mano) => {
+      const dx = mano[0] - codo[0], dy = mano[1] - codo[1], l = Math.hypot(dx, dy) || 1, nx = -dy / l, ny = dx / l;
+      const c = [codo[0] + dx * 0.74, codo[1] + dy * 0.74];
+      correa.setAttribute("d", `M${pt([c[0] - nx * 5.6, c[1] - ny * 5.6])}L${pt([c[0] + nx * 5.6, c[1] + ny * 5.6])}`);
+      cara.setAttribute("transform", `translate(${pt(c)})`);
+    };
+  }
+
+  function monito(padre, quien = {}) {
+    const g = el("g", {}, padre);
+    const halo = trazo(g, HALO, M.g.torso * 0.55 + 6), haloT = trazo(g, HALO, M.g.torso + 5);
+    const lado = (frente) => { const c = el("g", {}, g), t = frente ? ROPA : ATRAS; return { c, muslo: trazo(c, t, M.g.muslo), pierna: trazo(c, t, M.g.pierna), tenis: trazo(c, TENIS, M.g.tenis), brazo: trazo(c, t, M.g.brazo) }; };
+    const atras = lado(false), torso = trazo(g, "var(--accent)", M.g.torso), delante = lado(true);
+    const ponReloj = quien.reloj ? reloj(delante.c, quien.reloj === "mira" ? "clasico" : quien.reloj) : null;
+    const cara = cabeza(g, M.r, quien.foto, quien.color);
+    function pose(modo, fase = 0) {
+      const H = huesos(modo, fase); let todo = "";
+      [atras, delante].forEach((p, i) => {
+        const s = H.lados[i], dedo = [s.pie[0] + M.g.tenis * 0.7, s.pie[1]];
+        p.muslo.setAttribute("d", `M${pt(H.cadera)}L${pt(s.rodilla)}`);
+        p.pierna.setAttribute("d", `M${pt(s.rodilla)}L${pt(s.pie)}`);
+        p.tenis.setAttribute("d", `M${pt(s.pie)}L${pt(dedo)}`);
+        p.brazo.setAttribute("d", `M${pt(H.hombro)}L${pt(s.codo)}L${pt(s.mano)}`);
+        todo += `M${pt(H.cadera)}L${pt(s.rodilla)}L${pt(s.pie)}L${pt(dedo)}M${pt(H.hombro)}L${pt(s.codo)}L${pt(s.mano)}`;
+        if (i === 1 && ponReloj) ponReloj(s.codo, s.mano);
+      });
+      const t = `M${pt(H.cadera)}L${pt(H.hombro)}`;
+      halo.setAttribute("d", todo); haloT.setAttribute("d", t); torso.setAttribute("d", t);
+      cara.pon(H.hombro[0] + M.cuello, M.cy);
+    }
+    const coloca = (x, y, k = 1, l = 1) => { g.setAttribute("transform", `translate(${x} ${y}) scale(${k * l} ${k})`); cara.mira(l); };
+    pose("quieto");
+    return { pose, coloca };
+  }
+  return { monito, el };
+})();
+
+// Una «foto» de ejemplo (dibujada aquí; en la app es la foto de perfil).
+const FOTO = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect width="40" height="40" fill="#c98b5e"/><rect width="40" height="13" fill="#3a2a20"/><circle cx="14" cy="20" r="2.2" fill="#2a1d15"/><circle cx="26" cy="20" r="2.2" fill="#2a1d15"/><path d="M13 28 Q20 33 27 28" stroke="#2a1d15" stroke-width="2" fill="none" stroke-linecap="round"/></svg>');
+
+const animados = [];
+let fase = 0, pausado = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+function svgEn(caja, vb) {
+  return CORREDOR.el("svg", { viewBox: vb, role: "img", "aria-label": "Monitos con reloj" }, caja);
+}
+
+document.querySelectorAll(".op[data-estilo]").forEach((op) => {
+  const estilo = op.dataset.estilo;
+  // Las cuatro poses, grandes; la de «corre» se mueve. La segunda lleva foto.
+  const s = svgEn(op.querySelector(".poses"), "0 0 400 130");
+  const quieto = estilo === "mira" ? "mira" : "quieto";
+  // Acercamiento: uno grande, quieto, para ver el reloj de cerca.
+  const z = svgEn(op.querySelector(".zoom"), "0 0 400 170");
+  const g1 = CORREDOR.monito(z, { reloj: estilo }); g1.coloca(140, 160, 2.4, 1); g1.pose(quieto);
+  const g2 = CORREDOR.monito(z, { reloj: estilo, foto: FOTO }); g2.coloca(270, 160, 2.4, 1);
+  animados.push({ m: g2, modo: "corre", d: 0, lento: true });
+  [["quieto", null], ["corre", FOTO], ["festeja", null], ["gana", FOTO]].map(([m, f]) => [m === "quieto" ? quieto : m, f]).forEach(([modo, foto], i) => {
+    const m = CORREDOR.monito(s, { reloj: estilo, foto });
+    m.coloca(50 + i * 100, 118, 1.6, 1);
+    m.pose(modo, 0.6);
+    animados.push({ m, modo, d: i * 0.7 });
+    const t = CORREDOR.el("text", { x: 50 + i * 100, y: 12, "text-anchor": "middle", "font-size": 11, fill: "var(--muted)", "font-family": "var(--font-sans)" }, s);
+    t.textContent = modo;
+  });
+  // Tarjeta de Hoy: tres encimados; el de en medio sin Garmin.
+  const h = svgEn(op.querySelector(".hoy"), "0 0 120 62");
+  [{ color: "var(--g1)", reloj: estilo }, { color: "var(--g2)" }, { color: "var(--g3)", reloj: estilo, foto: FOTO }].forEach((q, i) => {
+    const m = CORREDOR.monito(h, q);
+    m.coloca(36 + i * 24, 56, 0.78, 1);
+    animados.push({ m, modo: "corre", d: i * 1.9 });
+  });
+  // Mapa: chiquitos, como van sobre la ruta.
+  const p = svgEn(op.querySelector(".mapa"), "0 0 120 62");
+  CORREDOR.el("path", { d: "M4 52 Q40 40 60 50 T116 44", fill: "none", stroke: "var(--line)", "stroke-width": 4, "stroke-linecap": "round" }, p);
+  [{ color: "var(--g1)", reloj: estilo }, { color: "var(--g2)" }, { color: "var(--g3)", reloj: estilo }].forEach((q, i) => {
+    const m = CORREDOR.monito(p, q);
+    m.coloca(34 + i * 26, 50 - i * 1.5, 0.5, 1);
+    animados.push({ m, modo: "corre", d: i * 1.9 });
+  });
+});
+
+function cuadro() {
+  if (!pausado) fase += 0.16;
+  animados.forEach((a) => a.m.pose(a.modo, a.modo === "corre" ? (a.lento ? fase * 0.35 : fase) + a.d : fase * 0.5 + a.d));
+  requestAnimationFrame(cuadro);
+}
+cuadro();
+const boton = document.getElementById("pausa");
+boton.textContent = pausado ? "Mover" : "Pausar";
+boton.addEventListener("click", () => { pausado = !pausado; boton.textContent = pausado ? "Mover" : "Pausar"; });
+</script>

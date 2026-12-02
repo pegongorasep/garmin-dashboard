@@ -14,7 +14,7 @@ import viaje as datos_viaje
 from dashboard import i18n
 from dashboard import viaje as v
 
-from . import ajustes_web, perfil, viaje_estado, viaje_km
+from . import ajustes_web, perfil, tubo, viaje_estado, viaje_km
 from .deps import actual, formulario, get_db
 from .modelos import AvisoOculto, Sello, Usuario
 
@@ -270,7 +270,8 @@ def armar(db: Session, request: Request, usuario: Usuario, pais_id: str | None =
             "mapa": _mapa(pais), "ruta": en_ruta,
             "km": av["km"] if av else 0.0, "pct": av["pct"] if av else 0.0, "faltan": av["faltan"] if av else 0.0, "sobrante": sobrante,
             "parada": parada, "siguiente": siguiente, "textos": textos, "rutas": filas, "recomendada": recomendada,
-            "pasaporte": pasaporte(db, request, usuario, hoy, inscritas, de_regreso), "foto": perfil.urls_foto(db, [usuario.id]).get(usuario.id)}
+            "pasaporte": pasaporte(db, request, usuario, hoy, inscritas, de_regreso), "foto": perfil.urls_foto(db, [usuario.id]).get(usuario.id),
+            "reloj": usuario.id in tubo.con_reloj(db, [usuario.id])}
 
 
 @router.get("/api/viaje")

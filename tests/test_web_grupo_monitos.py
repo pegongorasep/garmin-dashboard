@@ -24,7 +24,7 @@ def test_sin_viaje_tu_y_quienes_mas_llevan_esta_semana_todos_con_turno(web_ctx):
     lista = monitos(m, "Carla")
     assert nombres(lista) == list(NOMBRES)   # salen todos, alfabético
     assert [x["yo"] for x in lista] == [n == "Carla" for n in NOMBRES]
-    assert all(set(x) == {"nombre", "foto", "color", "yo", "turno"} for x in lista)
+    assert all(set(x) == {"nombre", "foto", "reloj", "color", "yo", "turno"} for x in lista)
     # turno: Carla (tú), Dani 9, Fer 7, Beto 3, luego quienes no llevan (Eli con 0.5 = 0): Ana, Eli, Gus por nombre
     assert {x["nombre"]: x["turno"] for x in lista} == {"Carla": 0, "Dani": 1, "Fer": 2, "Beto": 3, "Ana": 4, "Eli": 5, "Gus": 6}
 

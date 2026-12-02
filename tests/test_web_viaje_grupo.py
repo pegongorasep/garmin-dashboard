@@ -307,7 +307,7 @@ def test_peloton_en_la_salida_tu_y_los_demas_por_nombre_con_su_foto(web_ctx):
     assert [q["color"] for q in p["corredores"]] == [1, 2, 3, 4, 5, 7] and p["mas"] == 1 and p["mas_mapa"] == 1
     assert all(q["mapa"] for q in p["corredores"])
     assert [q["foto"] for q in p["corredores"]][0] == f"/perfil/foto/{m.ids['Ana']}" and p["corredores"][-1]["foto"] == f"/perfil/foto/{m.ids['Gus']}"
-    assert all(set(q) == {"color", "foto", "mapa", "yo"} for q in p["corredores"])
+    assert all(set(q) == {"color", "foto", "reloj", "mapa", "yo"} for q in p["corredores"])
     assert [q["yo"] for q in p["corredores"]] == [False] * 5 + [True]
 
 
@@ -776,3 +776,14 @@ def test_grupo_regreso_km_aparte_llegada_sellos_y_textos(m):
     assert m.elegir("progreso", sentido="regreso").json()["km"] == 0   # otro regreso, desde cero
     assert m.cl["Ana"].get(f"/api/grupos/{m.gid}").json()["viaje"] == {"estado": "en_camino", "ruta": "Mérida", "sentido": "regreso"}
 
+
+
+def test_peloton_y_monitos_traen_reloj_solo_con_subida_ok(web_ctx):
+    from web.modelos import Subida
+    m = Mundo(web_ctx, ("Ana", "Beto", "Gus"))
+    with web_ctx.sesiones() as db:
+        db.add(Subida(usuario_id=m.ids["Ana"], ok=True))
+        db.add(Subida(usuario_id=m.ids["Beto"], ok=False))
+        db.commit()
+    p = _peloton(m, quien="Gus")
+    assert [q["reloj"] for q in p["corredores"]] == [True, False, False]

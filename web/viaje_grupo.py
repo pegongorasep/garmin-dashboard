@@ -22,7 +22,7 @@ import viaje as datos_viaje
 from dashboard import viaje as v
 from dashboard.fechas import lunes
 
-from . import ajustes_web, grupos, perfil, viaje_km, viaje_lugares
+from . import ajustes_web, grupos, perfil, tubo, viaje_km, viaje_lugares
 from .deps import actual, formulario, get_db
 from .modelos import Grupo, MiembroGrupo, Sello, Viaje, ViajeTramo
 from .viaje import SEMANAS_META, _duracion, _en_mapa, _escenas, _lado, _mapa, _num, _ruta, _t, vista_otra, vista_propia
@@ -67,6 +67,7 @@ class _Datos:
         self.miembros = grupos.miembros_de(db, grupo_id) if miembros else []
         activos = {u.id for m, u in self.miembros if not m.pausado}
         self.fotos: dict[int, str] = {}   # la llena `armar`
+        self.relojes: set[int] = set()   # quiénes tienen Garmin conectado (con `fotos`)
         uids = {t.usuario_id for t in self.tramos if not t.cerrado and t.usuario_id is not None} | activos
         desdes = [t.desde for t in self.tramos if not t.cerrado] + ([hoy - timedelta(days=27)] if hoy and activos else [])
         self.acts = viaje_km.de_personas(db, uids, min(desdes)) if uids and desdes else {}
@@ -376,9 +377,9 @@ def _personas(d: _Datos, tramos: list[ViajeTramo], ruta_km: float, yo: int, tota
         n = cuenta[f["nombre"]] = cuenta.get(f["nombre"], 0) + 1
         personas.append({"nombre": f["nombre"] if n == 1 else f"{f['nombre']} ({n})", "color": color[f["usuario_id"]], "km": kms[i],
                          "pct": pcts[i], "yo": f["usuario_id"] == yo})
-    salen, pueden = v.peloton([{"color": color[f["usuario_id"]], "foto": d.fotos.get(f["usuario_id"]), "km": f["bruto"],
+    salen, pueden = v.peloton([{"color": color[f["usuario_id"]], "foto": d.fotos.get(f["usuario_id"]), "reloj": f["usuario_id"] in d.relojes, "km": f["bruto"],
                                 "yo": f["usuario_id"] == yo} for f in nombrados], EN_ESCENAS, EN_MAPA)
-    corredores = [{"color": q["color"], "foto": q["foto"], "mapa": q["mapa"], "yo": q["yo"]} for q in salen]
+    corredores = [{"color": q["color"], "foto": q["foto"], "reloj": q["reloj"], "mapa": q["mapa"], "yo": q["yo"]} for q in salen]
     peloton = {"corredores": corredores, "mas_mapa": pueden - sum(q["mapa"] for q in corredores), "mas": pueden - len(corredores)}
     return personas, {"km": kms[-1], "pct": pcts[-1]}, peloton
 
@@ -425,9 +426,10 @@ def monitos(db: Session, grupo_id: int, yo: int, hoy: date) -> list[dict]:
              else colores_de((), [u.id for _, u in d.miembros]))
     nombre = lambda u: (grupos.nombre_de(activos[u]).casefold(), u)   # noqa: E731
     fotos = perfil.urls_foto(db, list(activos))   # una sola consulta, antes de elegir: la foto desempata
+    relojes = tubo.con_reloj(db, list(activos))
     filas = [{"uid": u, "km": km.get(u, 0.0), "yo": u == yo, "foto": fotos.get(u)} for u in sorted(activos, key=nombre)]
     salen, _ = v.peloton(filas, grupos.MAX_MIEMBROS, grupos.MAX_MIEMBROS)
-    return [{"nombre": (activos[f["uid"]].nombre or grupos.nombre_de(activos[f["uid"]])).split()[0], "foto": f["foto"],
+    return [{"nombre": (activos[f["uid"]].nombre or grupos.nombre_de(activos[f["uid"]])).split()[0], "foto": f["foto"], "reloj": f["uid"] in relojes,
              "color": color[f["uid"]], "yo": f["yo"], "turno": f["turno"]} for f in salen]
 
 
@@ -443,7 +445,7 @@ def _corredores_hoy(d: _Datos, tramos: list[ViajeTramo], yo: int) -> list[dict]:
     filas = [{"uid": u, "km": km.get(u, 0.0), "yo": u == yo, "foto": d.fotos.get(u)} for u in sorted(activos, key=nombre)]
     salen, _ = v.peloton(filas, grupos.MAX_MIEMBROS, grupos.MAX_MIEMBROS)
     salen.sort(key=lambda f: not f["yo"])   # estable: la propia primero, los demás alfabético
-    return [{"foto": f["foto"], "color": color[f["uid"]], "turno": f["turno"]} for f in salen]
+    return [{"foto": f["foto"], "reloj": f["uid"] in d.relojes, "color": color[f["uid"]], "turno": f["turno"]} for f in salen]
 
 
 def _tarjeta_hoy(db: Session, grupo_id: int, yo: int, hoy: date, idioma: str) -> dict | None:
@@ -471,6 +473,7 @@ def _tarjeta_hoy(db: Session, grupo_id: int, yo: int, hoy: date, idioma: str) ->
     pais, vista = _lado(datos_viaje.cargar(viaje.pais, idioma), ruta, sentido)
     tramos = _vuelta_terminada(d.tramos, ruta, sentido) if llego else _de_la_ruta(d.tramos, ruta_id, sentido)
     d.fotos = perfil.urls_foto(db, [u.id for m, u in d.miembros if not m.pausado])
+    d.relojes = tubo.con_reloj(db, [u.id for m, u in d.miembros if not m.pausado])
     avance = {"km": ruta["km"]} if llego else camino_de(vista, sum(d.km_vivo(t) for t in tramos))
     return {"estado": "llego" if llego else "en_camino", "ruta_id": ruta["id"], "ruta": vista["nombre"], "sentido": sentido,
             "total": ruta["km"], "lugares": lugares_de(pais["inicio"], vista), "corredores": _corredores_hoy(d, tramos, yo), **avance}
@@ -518,6 +521,7 @@ def armar(db: Session, request: Request, usuario, grupo: Grupo, admin: bool, pai
         _lugares(db, viaje, d)
         db.commit()
     d.fotos = perfil.urls_foto(db, [u.id for m, u in d.miembros if not m.pausado])
+    d.relojes = tubo.con_reloj(db, [u.id for m, u in d.miembros if not m.pausado])
     viaje_real = viaje
     pedido = pais_id if pais_id in datos_viaje.PAISES else None
     suelto = viaje_real is not None and viaje_real.ruta is None and bool(viaje_real.abandonado)
