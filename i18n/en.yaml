@@ -533,6 +533,13 @@ err.gh_usuario: "Enter your GitHub username (letters, numbers and hyphens)."
 err.gh_ligado: "That GitHub username is already linked to another account."
 cm.altura_cm: "Height (cm)"
 cm.imc: "BMI"
+cm_ej.peso_kg: "70.5 kg"
+cm_ej.pgc: "22.5 %"
+cm_ej.mme_kg: "30.2 kg"
+cm_ej.masa_grasa_kg: "15.8 kg"
+cm_ej.grasa_visceral: "7 level"
+cm_ej.puntuacion: "78 points"
+cm_ej.imc: "23.1 kg/m²"
 
 # --- Sitio (Hoy/Plan/Progreso: lo pinta el JS; se copian a site/i18n/*.json con el build) ---
 sitio.act.cadencia: "Cadence"

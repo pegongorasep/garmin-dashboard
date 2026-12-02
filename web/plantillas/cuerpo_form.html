@@ -13,7 +13,7 @@
   {{ campo(t("cform.fecha"), "fecha", tipo="date", valor=med.get('fecha', ''), requerido=True) }}
   {{ campo(t("cform.hora"), "hora", valor=med.get('hora', ''), opcional=t("comun.opcional"), placeholder="08:34", extra={"maxlength": 5}) }}
   {% for clave, nombre, obligatorio, lo, hi in campos %}
-  {{ campo(t('cm.' ~ clave) ~ (' *' if obligatorio else ''), clave, valor=med.get(clave, ''), requerido=obligatorio, extra={"inputmode": "decimal"}) }}
+  {{ campo(t('cm.' ~ clave) ~ (' *' if obligatorio else ''), clave, valor=med.get(clave, ''), requerido=obligatorio, placeholder=t('cm_ej.' ~ clave), extra={"inputmode": "decimal"}) }}
   {% endfor %}
   <div class="acciones">
     {{ boton(t("comun.guardar"), tipo="submit") }}

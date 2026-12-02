@@ -131,3 +131,10 @@ def test_tras_leer_la_hoja_sigue_el_selector(web_ctx):
     uid, cl = nuevo(web_ctx)
     r = _subir(cl, _xlsx([["Weight", 80.5], ["Date", "2026-11-20"]]))
     assert "Revisa los números antes de guardar" in r.text and "subir-camara" in r.text
+
+
+def test_el_formulario_trae_ejemplos_con_unidades(web_ctx):
+    uid, cl = nuevo(web_ctx)
+    h = cl.get("/cuerpo/nuevo").text
+    for ej in ("70.5 kg", "22.5 %", "7 nivel", "78 puntos", "23.1 kg/m²"):
+        assert f'placeholder="{ej}"' in h, ej

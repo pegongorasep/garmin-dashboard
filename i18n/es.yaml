@@ -533,6 +533,13 @@ err.gh_usuario: "Escribe tu usuario de GitHub (letras, números y guiones)."
 err.gh_ligado: "Ese usuario de GitHub ya está ligado a otra cuenta."
 cm.altura_cm: "Estatura (cm)"
 cm.imc: "IMC"
+cm_ej.peso_kg: "70.5 kg"
+cm_ej.pgc: "22.5 %"
+cm_ej.mme_kg: "30.2 kg"
+cm_ej.masa_grasa_kg: "15.8 kg"
+cm_ej.grasa_visceral: "7 nivel"
+cm_ej.puntuacion: "78 puntos"
+cm_ej.imc: "23.1 kg/m²"
 
 # --- Sitio (Hoy/Plan/Progreso: lo pinta el JS; se copian a site/i18n/*.json con el build) ---
 sitio.act.cadencia: "Cadencia"
