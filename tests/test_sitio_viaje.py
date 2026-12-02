@@ -969,7 +969,7 @@ console.log(JSON.stringify(guardado));
 def test_la_tarjeta_del_grupo_dice_que_es_el_regreso():
     fuente = (SITE / "vista_grupo.js").read_text(encoding="utf-8")
     trozo = fuente[fuente.index("function tarjetaViajeGrupo"):fuente.index("function pintarGrupo(g)")]
-    r = _node(trozo + """
+    r = _node("const deCoach = () => false;\n" + trozo + """
 const dice = (viaje) => tarjetaViajeGrupo({ viaje, grupo: { id: 3 } }).attrs["aria-label"];
 console.log(JSON.stringify([["en_camino", "ida"], ["en_camino", "regreso"], ["llego", "regreso"]].map(([estado, sentido]) => dice({ estado, sentido, ruta: "M" }))));
 """)
@@ -1121,28 +1121,47 @@ coach = ""; UI = {}; console.log(JSON.stringify({ dos, del_coach, sin: tarjetasV
 
 
 @con_node
-def test_tus_grupos_circulitos_o_la_tarjeta_del_viaje_que_abre_el_grupo():
+def test_tus_grupos_fila_ligera_y_la_tarjeta_lineal_en_la_pagina_del_grupo():
     app = (SITE / "app.js").read_text(encoding="utf-8")
     grupos = (SITE / "vista_grupo.js").read_text(encoding="utf-8")
     trozo = (app[app.index("function tarjetaCamino(v"):app.index("/** La cuenta para `NOTIF`")]
+             + grupos[grupos.index("/** El viaje del grupo en su p"):grupos.index("/** Los monitos grandes")]
              + grupos[grupos.index("function grupoCabezas"):grupos.index("function pintarListaGrupos")])
     r = _node("""
 (() => {
 let coach = "", UI = {};
-const ui = () => UI, deCoach = () => coach, T = (k) => k.replace("sitio.", ""), fmt = (n) => String(n);
+const ui = () => UI, deCoach = () => coach, T = (k, v) => k.replace("sitio.", "") + (v ? " " + Object.values(v).join("|") : ""), fmt = (n) => String(n);
+const DS = { ico: (n) => "ico-" + n };
 const h = (tag, at, ...hijos) => ({ tag, at, hijos: hijos.flat().filter(Boolean) });
 """ + trozo + """
-UI = { viajes_grupo: [{ ruta: "Progreso", sentido: "ida", km: 5, total: 35, estado: "en_camino", grupo_id: 3, grupo: "Los" }] };
+UI = { viajes_grupo: [{ ruta: "Mérida", sentido: "ida", km: 5, total: 35, pct: 62.4, estado: "en_camino", grupo_id: 3, grupo: "Los" },
+  { ruta: "Tulum", sentido: "ida", km: 35, total: 35, estado: "llego", grupo_id: 4, grupo: "Dom" }] };
 const x = { id: 8, nombre: "<b>Otros</b>", miembros_n: 4, cabezas: [{ foto: "/perfil/foto/1", color: 2 }, { foto: null, color: 12 }] };
-const sin = grupoFila(x), vieja = grupoFila({ id: 9, nombre: "V", miembros_n: 1 }), con = grupoFila({ id: 3, nombre: "Los", miembros_n: 2, cabezas: [] });
-coach = "coach_"; const del_coach = grupoFila({ id: 3, nombre: "Los", miembros_n: 2 }).at.class;
-console.log(JSON.stringify({ sin: [sin.at.href, sin.hijos[0].hijos.map((c) => [c.at.style, c.hijos.map((i) => i.at.src)]), sin.hijos[1].hijos[0]],
-  vieja: vieja.hijos[0].hijos.length, con: [con.at.class, con.hijos[0].at.href, con.hijos[1].at.href, con.hijos[1].hijos[0].hijos[1].hijos[0], con.hijos[1].at["aria-label"]], del_coach }));
+const sin = grupoFila(x), vieja = grupoFila({ id: 9, nombre: "V", miembros_n: 1 });
+const lin = (id) => grupoFila({ id, nombre: "N", miembros_n: 2, cabezas: [] });
+const linea = (f) => f.hijos[1].hijos[1].hijos[0];
+const con = lin(3), llego = lin(4);
+coach = "coach_"; const del_coach = [linea(lin(3)), tarjetaViajeGrupo({ grupo: { id: 3 } })];
+coach = "";
+const g = (id, viaje, admin) => ({ grupo: { id }, viaje, admin });
+const pag = tarjetaViajeGrupo(g(3, null, false));
+const sinRuta = (v, a) => { const t = tarjetaViajeGrupo(g(7, v, a)); return [t.at.href, t.at.class, t.hijos.map((c) => c.hijos[0] || c)]; };
+const texto = (t) => JSON.stringify(t.hijos);
+console.log(JSON.stringify({ sin: [sin.at.href, sin.hijos[0].hijos.map((c) => [c.at.style, c.hijos.map((i) => i.at.src)]), sin.hijos[1].hijos[0].hijos[0], linea(sin)],
+  vieja: vieja.hijos[0].hijos.length, con: [con.at.class, linea(con)], llego: linea(llego), del_coach,
+  pag: [pag.at.href, pag.hijos[0].hijos[0].hijos[0], pag.hijos.at(-1).hijos[0]],
+  admin: texto(tarjetaViajeGrupo(g(7, { estado: "sin_empezar" }, true))), admin_href: tarjetaViajeGrupo(g(7, { estado: "sin_ruta" }, true)).at.href,
+  otros: texto(tarjetaViajeGrupo(g(7, null, false))), otros_href: tarjetaViajeGrupo(g(7, null, false)).at.href || null, otros_etiqueta: tarjetaViajeGrupo(g(7, { estado: "sin_ruta" }, false)).at.class,
+  viejo: tarjetaViajeGrupo(g(7, { estado: "llego", ruta: "Izamal", sentido: "ida" }, false)).at.href }));
 })();
 """)
-    assert r["sin"] == ["#juntos/8", [["--c: var(--viaje-g2)", ["/perfil/foto/1"]], ["--c: var(--viaje-g12)", []]], "<b>Otros</b>"]
-    assert r["vieja"] == 0 and r["del_coach"] == "grupo-fila"
-    assert r["con"][:4] == ["grupo-viaje", "#juntos/3", "#juntos/3", "gr.ver"] and r["con"][4].endswith("gr.abrir")
+    assert r["sin"] == ["#juntos/8", [["--c: var(--viaje-g2)", ["/perfil/foto/1"]], ["--c: var(--viaje-g12)", []]], "<b>Otros</b>", "gr.personas 4"]
+    assert r["vieja"] == 0 and r["con"] == ["grupo-fila", "gr.linea_rumbo Mérida|62"] and r["llego"] == "gr.linea_llegaron Tulum"
+    assert r["del_coach"] == ["gr.personas 2", None]
+    assert r["pag"] == ["#juntos/3/viaje", "viaje.hoy_gc_t Mérida", "viaje.hoy_mapa"]   # la tarjeta lineal, sin repetir el nombre del grupo, con su renglón de pie
+    assert "viaje.g_elegir" in r["admin"] and r["admin_href"] == "#juntos/7/viaje"
+    assert "viaje.g_sin_ruta_otros" in r["otros"] and "g_elegir" not in r["otros"] and r["otros_href"] is None and "viaje-hoy" in r["otros_etiqueta"]
+    assert r["viejo"] == "#juntos/7/viaje"
 
 
 @con_node

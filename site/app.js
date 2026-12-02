@@ -838,9 +838,10 @@ function tarjetaViajeInvita() {
 }
 
 /** Una tarjeta de viaje (en camino o llegada): `v` = `ui.viaje` (abre el segmento) o una de `ui.viajes_grupo` (trae `grupo`, escrito por la
- *  gente: va como texto; abre el viaje del grupo). Con `urlGrupo` (la fila de «Tus grupos») abre el grupo y lo dice. Aquí van el título y los textos, con su altura completa desde el principio; el camino, las
+ *  gente: va como texto; abre el viaje del grupo). Con `v.corto` el título no repite el nombre del grupo (la página del grupo ya lo trae). Al pie, el renglón «Ver mapa completo ›»
+ *  (altura fija). Aquí van el título y los textos, con su altura completa desde el principio; el camino, las
  *  ciudades y los corredores los pone viaje_hoy.js, que se pide solo si hay viaje en curso. Sin `lugares` (datos de antes) queda con los textos. */
-function tarjetaCamino(v, urlGrupo) {
+function tarjetaCamino(v) {
   const grupo = typeof v.grupo === "string", llego = v.estado === "llego", regreso = v.sentido === "regreso", num = (n) => fmt(n, n % 1 ? 1 : 0);
   const titulo = v.corto
     ? T(llego ? "sitio.viaje.hoy_g_llegaron" : regreso ? "sitio.viaje.hoy_regreso_t" : "sitio.viaje.hoy_gc_t", { ruta: v.ruta })
@@ -849,12 +850,13 @@ function tarjetaCamino(v, urlGrupo) {
     : T(llego ? "sitio.viaje.hoy_llego_t" : regreso ? "sitio.viaje.hoy_regreso_t" : "sitio.viaje.hoy_t", { ruta: v.ruta });
   const falta = llego ? T(grupo ? "sitio.viaje.hoy_g_sigue" : "sitio.viaje.hoy_sigue") : v.falta ? T("sitio.viaje.hoy_falta", { n: num(v.falta.km), lugar: v.falta.lugar }) : "";
   const km = typeof v.km === "number" ? T("sitio.viaje.hoy_km", { km: num(v.km), total: fmt(v.total, 0) }) : "";
-  const abrir = urlGrupo ? "sitio.gr.abrir" : grupo ? "sitio.viaje.g_abrir" : "sitio.viaje.hoy_abrir";
-  const el = h("a", { class: "card viaje-ruta ancha", href: urlGrupo || (grupo ? `#juntos/${v.grupo_id}/viaje` : "#progreso/viaje"),
+  const abrir = grupo ? "sitio.viaje.g_abrir" : "sitio.viaje.hoy_abrir";
+  const el = h("a", { class: "card viaje-ruta ancha", href: (grupo ? `#juntos/${v.grupo_id}/viaje` : "#progreso/viaje"),
     "aria-label": [titulo, falta, km, T(abrir)].filter(Boolean).join(". ") },
-    h("span", { class: "vr-cab" }, h("span", { class: "vr-t" }, titulo), h("span", { class: "vr-ver" }, T(urlGrupo ? "sitio.gr.ver" : "sitio.viaje.hoy_ver"))),
+    h("span", { class: "vr-cab" }, h("span", { class: "vr-t" }, titulo)),
     v.lugares ? h("span", { class: "vr-dib", "aria-hidden": "true" }) : null,
-    h("span", { class: "vr-pie" }, h("span", { class: "vr-falta" }, falta), h("span", { class: "vr-km" }, km)));
+    h("span", { class: "vr-pie" }, h("span", { class: "vr-falta" }, falta), h("span", { class: "vr-km" }, km)),
+    h("span", { class: "vr-mapa" }, T("sitio.viaje.hoy_mapa")));
   // sin el código (sin red) la tarjeta se queda con sus textos
   if (v.lugares) cargarViajeHoy().then(() => VIAJE_HOY.pintar(el, v, (((ui().primer_inicio || {}).barras) || {}).llave)).catch(() => {});
   return el;

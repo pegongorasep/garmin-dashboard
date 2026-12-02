@@ -178,7 +178,7 @@ def api_grupo(gid: int, request: Request, usuario=Depends(actual), db: Session =
                           "tarjeta": res["tarjetas"][u.id]}
                          for m, u in miembros],
             "total": res["total"], "insignias": res["insignias"], "novedades": res["novedades"],
-            "emoji_cat": grupos_resumen.EMOJI_CATEGORIA, "admin_url": f"/grupos/{gid}",
+            "emoji_cat": grupos_resumen.EMOJI_CATEGORIA, "admin_url": f"/grupos/{gid}", "admin": p[1].rol == "admin",
             "viaje": _viaje().resumen(db, gid, p[1].rol == "admin", request.state.idioma),
             "monitos": _viaje().monitos(db, gid, usuario.id, _viaje().hoy_de(request, db, usuario))}
 

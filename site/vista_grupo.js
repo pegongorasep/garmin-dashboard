@@ -36,17 +36,25 @@ function grupoDialogo(titulo, cuerpo) {
   return d;
 }
 
-/** El renglón de «Viaje del grupo» (el servidor manda `g.viaje` {estado, ruta, sentido}; en el regreso `ruta` es a dónde regresan. Sin él, o
- *  sin viaje para quien no administra, no hay tarjeta). */
+/** El viaje del grupo en su página. Con el viaje en Hoy (`ui.viajes_grupo`: en camino o recién llegado) va la misma tarjeta lineal con «Ver mapa
+ *  completo ›»; si no está ahí (llegó hace tiempo) el servidor manda `g.viaje` {estado, ruta, sentido} y sale un renglón con el globo. Sin viaje
+ *  o sin ruta: quien administra (`g.admin`) ve «Elegir ruta»; los demás, «Todavía no eligen ruta». En el sitio del coach, nada. */
 function tarjetaViajeGrupo(g) {
+  if (deCoach()) return null;
+  const id = g.grupo.id, href = `#juntos/${id}/viaje`;
+  const hoy = (ui().viajes_grupo || []).find((y) => y.grupo_id === id && viajeEnCurso(y));
+  if (hoy) return tarjetaCamino({ ...hoy, corto: true });
   const v = g.viaje;
-  if (!v || !["en_camino", "llego", "sin_empezar", "sin_ruta"].includes(v.estado)) return null;
-  const texto = v.estado === "sin_empezar" ? T("sitio.viaje.g_tarjeta_empezar")
-    : v.estado === "sin_ruta" ? T("sitio.viaje.g_tarjeta_sin_ruta")
-    : !v.ruta ? T("sitio.viaje.g_tarjeta_sola")
-    : T((v.estado === "llego" ? "sitio.viaje.g_tarjeta_llego" : "sitio.viaje.g_tarjeta_camino") + (v.sentido === "regreso" ? "_regreso" : ""), { ruta: v.ruta });
-  return h("a", { class: "card viaje-hoy ancha", href: `#juntos/${g.grupo.id}/viaje`, "aria-label": `${T("sitio.viaje.g_abrir")}: ${texto}` },
-    DS.ico("globo"), h("span", { class: "vh-n vh-llego" }, texto));
+  if (v && ["en_camino", "llego"].includes(v.estado) && v.ruta) {
+    const texto = T((v.estado === "llego" ? "sitio.viaje.g_tarjeta_llego" : "sitio.viaje.g_tarjeta_camino") + (v.sentido === "regreso" ? "_regreso" : ""), { ruta: v.ruta });
+    return h("a", { class: "card viaje-hoy ancha", href, "aria-label": `${T("sitio.viaje.g_abrir")}: ${texto}` },
+      DS.ico("globo"), h("span", { class: "vh-n vh-llego" }, texto));
+  }
+  if (g.admin) {
+    return h("a", { class: "card viaje-hoy ancha", href, "aria-label": T("sitio.viaje.g_elegir") },
+      DS.ico("globo"), h("span", { class: "vh-n" }, T("sitio.viaje.g_sin_ruta_admin")), h("span", { class: "vh-ver" }, T("sitio.viaje.g_elegir")));
+  }
+  return h("div", { class: "card viaje-hoy ancha" }, DS.ico("globo"), h("span", { class: "vh-n vh-llego" }, T("sitio.viaje.g_sin_ruta_otros")));
 }
 
 /** Los monitos grandes del grupo (`g.monitos`: quiénes y en qué orden lo decide Python). Tocar uno lo pone a bailar. El corredor se pide
@@ -398,14 +406,16 @@ function grupoCabezas(cabezas) {
       c.foto ? h("img", { src: c.foto, alt: "", onerror: (ev) => ev.target.remove() }) : null)));
 }
 
-/** Una fila de «Tus grupos». Con viaje en curso o recién llegado (`ui.viajes_grupo`): el nombre y la misma tarjeta de Hoy, que aquí abre el
- *  grupo. Sin él: los circulitos, el nombre y cuántos son. */
-function grupoFila(x) {
-  const href = `#juntos/${x.id}`;
+/** Una fila de «Tus grupos», siempre ligera: los circulitos, el nombre y una línea. Con viaje en curso o recién llegado (`ui.viajes_grupo`, lo
+ *  que ya manda Python): «Rumbo a <lugar> · NN %» (en el regreso, a dónde regresan) o «Llegaron a <lugar>»; si no, cuántas personas son. */
+function grupoLinea(x) {
   const v = deCoach() ? null : (ui().viajes_grupo || []).find((y) => y.grupo_id === x.id && viajeEnCurso(y));
-  if (v) return h("div", { class: "grupo-viaje" }, h("a", { class: "grupo-viaje-n", href }, x.nombre), tarjetaCamino({ ...v, corto: true }, href));   // el nombre ya va arriba: la tarjeta no lo repite
-  return h("a", { class: "grupo-fila", href }, grupoCabezas(x.cabezas),
-    h("span", { class: "gf-n" }, x.nombre), h("small", {}, T("sitio.gr.personas", { n: x.miembros_n })));
+  if (!v) return T("sitio.gr.personas", { n: x.miembros_n });
+  return v.estado === "llego" ? T("sitio.gr.linea_llegaron", { ruta: v.ruta }) : T("sitio.gr.linea_rumbo", { ruta: v.ruta, pct: fmt(Math.floor(v.pct || 0), 0) });
+}
+function grupoFila(x) {
+  return h("a", { class: "grupo-fila", href: `#juntos/${x.id}` }, grupoCabezas(x.cabezas),
+    h("span", { class: "gf-txt" }, h("span", { class: "gf-n" }, x.nombre), h("small", {}, grupoLinea(x))));
 }
 
 function pintarListaGrupos(lista) {

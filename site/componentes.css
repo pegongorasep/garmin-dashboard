@@ -657,7 +657,7 @@ html:not(.js) dialog.dialogo-pagina [data-cierra] { display: none; }
 .nov-fila > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .reac-mas { flex: none; display: inline-flex; align-items: center; gap: var(--space-4); min-height: 2.2em; padding: 0 var(--space-10); border: 1px dashed var(--grid); border-radius: var(--radius-pill); background: transparent; color: var(--ink-2); font: 600 12px/1 var(--font-sans); cursor: pointer; }
 .reac-mas:hover { background: var(--ring); color: var(--ink); }
-.reac-mas:focus-visible, .reac:focus-visible, .reac-op:focus-visible, .mi-cab:focus-visible, .grupo-fila:focus-visible, .grupo-viaje-n:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.reac-mas:focus-visible, .reac:focus-visible, .reac-op:focus-visible, .mi-cab:focus-visible, .grupo-fila:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .miembro { padding-bottom: var(--space-10); }
 .mi-cab { display: flex; align-items: center; gap: var(--space-10); width: 100%; min-width: 0; padding: 0; border: 0; background: transparent; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
 .mi-quien { flex: 1; min-width: 0; display: grid; gap: var(--space-4); }
@@ -704,17 +704,15 @@ html:not(.js) dialog.dialogo-pagina [data-cierra] { display: none; }
 .reac-op:hover { background: var(--accent-bg); }
 .grupos-lista { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-8); }
 .grupo-fila { display: flex; align-items: center; justify-content: space-between; gap: var(--space-10); min-width: 0; padding: var(--space-12) var(--space-14); border-radius: var(--radius-card); background: var(--surface); box-shadow: var(--shadow-card); color: var(--ink); text-decoration: none; font: 600 15px/20px var(--font-sans); }
-.grupo-fila small { flex: none; color: var(--muted); font: 400 12.5px/17px var(--font-sans); }
-.grupo-fila .gf-n { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.grupo-fila .gf-txt { flex: 1; min-width: 0; display: grid; }
+.grupo-fila small { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--muted); font: 400 12.5px/17px var(--font-sans); }
+.grupo-fila .gf-n { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 /* circulitos de «Tus grupos»: hueco fijo de tres encimados; el primero (el propio) queda encima. `--c` = su color del viaje */
 .gf-cabezas { flex: none; display: flex; width: 70px; height: 30px; isolation: isolate; }
 .gf-cab { --c: var(--viaje-g0); position: relative; z-index: 3; flex: none; width: 30px; height: 30px; box-sizing: border-box; border: 2px solid var(--c); border-radius: var(--radius-pill); background: var(--c); box-shadow: 0 0 0 1.5px var(--surface); overflow: hidden; }
 .gf-cab + .gf-cab { margin-left: -10px; z-index: 2; }
 .gf-cab + .gf-cab + .gf-cab { z-index: 1; }
 .gf-cab img { display: block; width: 100%; height: 100%; border-radius: var(--radius-pill); object-fit: cover; }
-/* grupo con viaje: su nombre (una línea) y la tarjeta de Hoy */
-.grupo-viaje { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-6); min-width: 0; }
-.grupo-viaje-n { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--ink); text-decoration: none; font: 600 15px/20px var(--font-sans); }
 .miembro { align-self: start; }
 /* Juntos: feed de actividades. Todo lo cerrado tiene altura fija (3 líneas + reacciones): elegir o reaccionar no mueve nada; solo abrir/cerrar. */
 .juntos-feed { display: grid; gap: var(--space-8); align-content: start; min-height: 9em; }

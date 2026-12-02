@@ -269,8 +269,8 @@ def test_api_forma_y_lista_blanca(web_ctx):
     from web import grupos_resumen
     a, b, gid, ua, ub = _dos(web_ctx)
     d = a.get(f"/api/grupos/{gid}").json()
-    assert set(d) == {"grupo", "yo", "miembros", "total", "insignias", "novedades", "emoji_cat", "admin_url", "viaje", "monitos"}
-    assert d["grupo"] == {"id": gid, "nombre": "Los Fieras"} and d["yo"] == ua and d["admin_url"] == f"/grupos/{gid}"
+    assert set(d) == {"grupo", "yo", "miembros", "total", "insignias", "novedades", "emoji_cat", "admin_url", "admin", "viaje", "monitos"}
+    assert d["grupo"] == {"id": gid, "nombre": "Los Fieras"} and d["yo"] == ua and d["admin_url"] == f"/grupos/{gid}" and d["admin"] is True
     assert "emojis" not in d and "reacciones" not in str(d)
     for m in d["miembros"]:
         assert set(m) == {"usuario_id", "nombre", "foto", "tarjeta"}
