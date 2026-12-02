@@ -161,7 +161,7 @@ function renderProgreso(d) {
       tarjetaLogros(d),
       d.detalles && d.detalles.carga ? tarjetaCarga(d.detalles) : null]).filter(Boolean)),
     h("div", { class: "sub", id: "prog-cuerpo", hidden: subProgreso !== "cuerpo" },
-      ...[cabCuerpo(), tarjetaRecuperacion(d), tarjetaComposicion(d.composicion)].filter(Boolean)),
+      ...[cabCuerpo(), tarjetaComposicion(d.composicion), tarjetaRecuperacion(d)].filter(Boolean)),
     hayViaje() ? h("div", { class: "sub", id: "prog-viaje", hidden: subProgreso !== "viaje" }) : null].filter(Boolean));
 }
 

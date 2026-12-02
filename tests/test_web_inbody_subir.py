@@ -104,3 +104,12 @@ def test_coach_y_sin_permiso(web_ctx):
     r = _subir(cl_c, d, url=f"/a/{uid_a}/cuerpo/subir")
     assert r.status_code == 200 and f'action="/a/{uid_a}/cuerpo/nuevo"' in r.text
     assert _subir(cl_b, d, url=f"/a/{uid_a}/cuerpo/subir").status_code == 404
+
+
+def test_csv_de_inbody_precarga_y_la_ayuda_se_ve(web_ctx):
+    uid, cl = nuevo(web_ctx)
+    assert "Sácale una foto a tu hoja impresa" in cl.get("/cuerpo").text
+    csv = ("﻿Date,Weight(kg),Skeletal Muscle Mass(kg),Percent Body Fat(%),Visceral Fat Level(Level)\n"
+           "20261028161629,64.0,25.3,27.7,7\n").encode()
+    r = _subir(cl, csv, "InBody.csv")
+    assert r.status_code == 200 and 'value="64.0"' in r.text and 'value="2026-10-28"' in r.text
