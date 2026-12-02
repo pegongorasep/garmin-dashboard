@@ -18,7 +18,8 @@ def week_runs(week_start: date, hasta: date, data: dict, config: dict) -> list:
     runs = sorted((a for a in data["activities"] if comun.classify(a, config) == "run"
                    and week_start <= comun.day_of(a) <= hasta), key=lambda a: a["startTimeLocal"])
     return [{"fecha": comun.day_of(a).isoformat(), "minutos": a["duration"] / 60, "zonas": mt_zonas.zone_minutes(a),
-             "luz": light_on(comun.day_of(a), data, config)["color"]} for a in runs]
+             "luz": light_on(comun.day_of(a), data, config)["color"],
+             "sesion_elegida": a.get("sesion_elegida")} for a in runs]
 
 
 def semana_en(plan: dict, n, lunes: date):

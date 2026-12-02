@@ -2,10 +2,12 @@
 También bajo `/a/<id>` para el coach. `ajustes_web.resolver` decide con `puede_editar` (404 si no hay acceso);
 una actividad que no es de la persona también da 404. Todo POST lleva CSRF (`formulario`)."""
 from fastapi import APIRouter, Depends, HTTPException, Request
-from fastapi.responses import RedirectResponse, Response
+from fastapi.responses import JSONResponse, RedirectResponse, Response
 
 from dashboard.metricas import carreras as mt_carreras
-from . import calculo, cambios, manual
+from datetime import date
+
+from . import calculo, cambios, manual, plan_vivo
 from .deps import actual, doble, formulario, get_db, render
 from .ajustes_web import crudo_de, hoy_de, prefijo, resolver
 from .modelos import ActividadManual, ahora
@@ -18,12 +20,34 @@ def _tipos():
     return {k: v["unidad"] for k, v in manual.TIPOS.items()}
 
 
+def opciones_de(db, atleta, hoy):
+    """Función (fecha, minutos) -> [(id, nombre, minutos)] de las sesiones elegibles de la persona (la config y el plan que ve el motor)."""
+    cfg = calculo.config_de(db, atleta)
+    if cfg["sin_plan"]:
+        return lambda fecha, minutos: []
+    cfg = plan_vivo.con_pausas(cfg, hoy)
+    plan = plan_vivo.plan_efectivo(calculo.plan_de(db, atleta), cfg, hoy)
+    return lambda fecha, minutos: manual.opciones_sesion(plan, cfg, fecha, minutos)
+
+
+def _fecha_minutos(valores):
+    """(fecha, minutos) de lo que hay en el formulario; None en lo que no sirve."""
+    try:
+        fecha = date.fromisoformat(str(valores.get("fecha") or "").strip())
+        s = manual._tiempo(valores.get("tiempo"))
+    except ValueError:
+        return None, None
+    return fecha, (s / 60 if s else None)
+
+
 def pantalla(request, db, usuario, atleta, valores, errores=None, fila=None, status=200):
+    fecha, minutos = _fecha_minutos(valores)
+    opciones = opciones_de(db, atleta, hoy_de(request.app.state.reloj, crudo_de(db, atleta)))(fecha, minutos) if fecha and minutos else []
     tipo = valores.get("tipo") or "correr"
     grupo = tipo if tipo in PRINCIPALES else "otra"
     return render(request, "actividad_form.html", status=status, atleta=atleta, pref=prefijo(usuario, atleta),
                   v=valores, errores=errores or {}, fila=fila, grupo=grupo, otro=tipo if tipo in OTROS else "otra",
-                  principales=PRINCIPALES, otros=OTROS, unidades=_tipos(),
+                  principales=PRINCIPALES, otros=OTROS, unidades=_tipos(), opciones=opciones,
                   ritmo=manual.ritmo(fila) if fila else None,
                   unidad_ritmo=manual.unidad_ritmo(fila.tipo) if fila else "km")
 
@@ -55,7 +79,7 @@ def guardar(request, form, usuario, db, atleta_id, actividad_id=None):
     if campos.get("tipo") == "otra":   # «Otra» abre la lista con los demás tipos
         campos["tipo"] = campos.get("otro") or "otra"
     hoy = hoy_de(request.app.state.reloj, crudo_de(db, atleta))
-    datos, errores = manual.validar(campos, hoy)
+    datos, errores = manual.validar(campos, hoy, opciones_de(db, atleta, hoy))
     if errores:
         return pantalla(request, db, usuario, atleta, campos, errores, fila, status=400)
     if fila is None:
@@ -67,6 +91,24 @@ def guardar(request, form, usuario, db, atleta_id, actividad_id=None):
         fila.actualizada = ahora()
     db.commit()
     return RedirectResponse(f"{prefijo(usuario, atleta)}/#hoy", 303)
+
+def sesiones(request, usuario, db, atleta_id):
+    """JSON con las sesiones que se pueden elegir para esa fecha y esos minutos (`?fecha=AAAA-MM-DD&minutos=27` o `&tiempo=27:00`)."""
+    atleta, redir = resolver(db, usuario, atleta_id)
+    if redir:
+        return redir
+    q = request.query_params
+    try:
+        fecha = date.fromisoformat(q.get("fecha") or "")
+        minutos = float((q.get("minutos") or "").replace(",", "."))
+    except ValueError:
+        return JSONResponse({"sesiones": []})
+    if minutos != minutos or not 0 < minutos <= manual.MAX_DURACION_S / 60:
+        return JSONResponse({"sesiones": []})
+    hoy = hoy_de(request.app.state.reloj, crudo_de(db, atleta))
+    return JSONResponse({"sesiones": [{"id": i, "nombre": n, "minutos": m} for i, n, m in opciones_de(db, atleta, hoy)(fecha, minutos)]},
+                        headers={"Cache-Control": "no-store"})
+
 
 def borrar(request, form, usuario, db, atleta_id, actividad_id):
     atleta, redir = resolver(db, usuario, atleta_id)
@@ -111,6 +153,10 @@ def _nueva_post(request: Request, atleta_id: int | None = None, form=Depends(for
     return guardar(request, form, usuario, db, atleta_id)
 
 
+def _sesiones(request: Request, atleta_id: int | None = None, usuario=Depends(actual), db=Depends(get_db)):
+    return sesiones(request, usuario, db, atleta_id)
+
+
 def _editar(request: Request, actividad_id: int, atleta_id: int | None = None, usuario=Depends(actual), db=Depends(get_db)):
     return ver(request, usuario, db, atleta_id, actividad_id)
 
@@ -124,6 +170,7 @@ def _borrar(request: Request, actividad_id: int, atleta_id: int | None = None, f
 
 
 for _base in ("", "/a/{atleta_id}"):   # la misma pantalla para la persona y, bajo /a/<id>, para su coach
+    router.get(f"{_base}/actividad/sesiones")(_sesiones)   # antes de `/actividad/{actividad_id}`
     router.get(f"{_base}/actividad/nueva")(_nueva)
     router.post(f"{_base}/actividad/nueva")(_nueva_post)
     router.get(f"{_base}/actividad/{{actividad_id}}")(_editar)

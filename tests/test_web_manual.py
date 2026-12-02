@@ -32,7 +32,7 @@ def fila(db, uid, **kw):
 def test_validar_correr_y_unidades():
     d, e = manual.validar(form(distancia="5,25", tiempo="1:02:03", esfuerzo="7", fc_prom="150", nota="  ok  "), HOY)
     assert e == {} and d == {"fecha": date(2026, 11, 24), "tipo": "correr", "distancia_m": 5250, "duracion_s": 3723,
-                             "esfuerzo": 7, "fc_prom": 150, "nota": "ok"}
+                             "esfuerzo": 7, "fc_prom": 150, "nota": "ok", "sesion": None}
     d, e = manual.validar(form(tipo="natacion", distancia="800"), HOY)
     assert d["distancia_m"] == 800
     d, e = manual.validar(form(tipo="crossfit", distancia="99"), HOY)   # oculta: se ignora

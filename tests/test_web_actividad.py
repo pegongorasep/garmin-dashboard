@@ -2,7 +2,7 @@
 import json
 from datetime import date, datetime, timezone
 
-from web import calculo, manual
+from web import calculo, manual, plan_vivo
 from web.modelos import ActividadManual, Coach, Usuario
 from ayudas import datos, enviar, HOY as AHORA, listo
 
@@ -173,3 +173,82 @@ def test_e6_una_de_garmin_no_lleva_marca():
     cfg = ajustes.config_por_defecto()
     filas_ = build.actividades_del_dia(d(2026, 11, 24), [garmin], cfg)
     assert filas_ and "manual" not in filas_[0] and "id" not in filas_[0]
+
+
+# --- S2: elegir la sesión de una corrida a mano
+def _semana_de(web_ctx, uid, fecha):
+    """(sesiones de la semana del plan de `fecha`, opciones de la persona) como los ve el formulario."""
+    with web_ctx.sesiones() as db:
+        u = db.get(Usuario, uid)
+        cfg = plan_vivo.con_pausas(calculo.config_de(db, u), HOY)
+        n = manual.mt_semana.semana_del_plan(fecha, cfg)
+        plan = calculo.plan_de(db, u)
+        return next(w for w in plan["weeks"] if w["n"] == n)["sessions"]
+
+
+def test_opciones_sesion_puras(web_ctx):
+    uid, _ = listo(web_ctx)
+    with web_ctx.sesiones() as db:
+        u = db.get(Usuario, uid)
+        cfg = plan_vivo.con_pausas(calculo.config_de(db, u), HOY)
+        plan = calculo.plan_de(db, u)
+    n = manual.mt_semana.semana_del_plan(date(2026, 11, 25), cfg)
+    plan = {"weeks": [{"n": n, "sessions": [{"id": "a", "name": "Z2 #1", "minutes": 20}, {"id": "b", "name": "Z2 #2", "minutes": 25},
+                                           {"id": "c", "name": "Larga", "minutes": 50}]}]}
+    assert [o[0] for o in manual.opciones_sesion(plan, cfg, date(2026, 11, 25), 27)] == ["a", "b"]
+    assert manual.opciones_sesion(plan, cfg, date(2026, 11, 25), None) == []
+    assert manual.opciones_sesion(plan, cfg, date(2020, 1, 1), 27) == []   # fuera del plan
+
+
+def test_s2_formulario_json_y_guardar(web_ctx):
+    uid, cl = listo(web_ctx)
+    ses = _semana_de(web_ctx, uid, date(2026, 11, 24))
+    mayor = max(ses, key=lambda s: s["minutes"])
+    minutos = mayor["minutes"]
+    r = cl.get(f"/actividad/sesiones?fecha=2026-11-24&minutos={minutos}")
+    assert r.status_code == 200
+    ids = [x["id"] for x in r.json()["sesiones"]]
+    assert mayor["id"] in ids and set(ids) == {s["id"] for s in ses if s["minutes"] <= minutos + 2}
+    assert cl.get("/actividad/sesiones?fecha=mal&minutos=x").json() == {"sesiones": []}
+    assert cl.get("/actividad/sesiones?fecha=2026-11-24&minutos=0").json() == {"sesiones": []}
+    # la pantalla trae el selector (también sin JS) con las opciones del servidor
+    html = cl.get("/actividad/nueva?fecha=2026-11-24").text
+    assert 'name="sesion"' in html and "Que la app decida" in html
+    # guardar con sesión; sin ella queda en None
+    r = enviar(cl, "/actividad/nueva", datos(tiempo=f"{minutos}:00", sesion=mayor["id"]))
+    assert r.status_code == 303
+    with web_ctx.sesiones() as db:
+        [f] = manual.de_persona(db, uid)
+        assert f.sesion == mayor["id"] and manual.a_actividad(f)["sesion_elegida"] == mayor["id"]
+        aid = f.id
+    assert f'value="{mayor["id"]}" selected' in cl.get(f"/actividad/{aid}").text
+    enviar(cl, f"/actividad/{aid}", datos(tiempo=f"{minutos}:00", sesion=""))
+    with web_ctx.sesiones() as db:
+        f = manual.de_persona(db, uid)[0]
+        assert f.sesion is None and "sesion_elegida" not in manual.a_actividad(f)
+
+
+def test_s2_sesion_invalida_y_no_correr(web_ctx):
+    uid, cl = listo(web_ctx)
+    r = enviar(cl, "/actividad/nueva", datos(sesion="no_existe"))
+    assert r.status_code == 400 and "web.manual.err.sesion" not in r.text and filas(web_ctx, uid) == []
+    ses = max(_semana_de(web_ctx, uid, date(2026, 11, 24)), key=lambda s: s["minutes"])
+    # una sesión más larga que lo corrido no se acepta
+    r = enviar(cl, "/actividad/nueva", datos(tiempo="5:00", sesion=ses["id"]))
+    assert r.status_code == 400 and filas(web_ctx, uid) == []
+    # caminar: la sesión se descarta
+    r = enviar(cl, "/actividad/nueva", datos(tipo="caminar", sesion=ses["id"]))
+    assert r.status_code == 303
+    with web_ctx.sesiones() as db:
+        assert manual.de_persona(db, uid)[0].sesion is None
+
+
+def test_s2_json_permisos(web_ctx):
+    uid, cl = listo(web_ctx)
+    uid2, cl2 = listo(web_ctx, "b@x.com")
+    assert cl2.get(f"/a/{uid}/actividad/sesiones?fecha=2026-11-24&minutos=30").status_code == 404
+    assert web_ctx.cliente().get("/actividad/sesiones?fecha=2026-11-24&minutos=30", follow_redirects=False).headers["location"] == "/entrar"
+    with web_ctx.sesiones() as db:
+        db.add(Coach(atleta_id=uid, coach_id=uid2))
+        db.commit()
+    assert cl2.get(f"/a/{uid}/actividad/sesiones?fecha=2026-11-24&minutos=30").status_code == 200

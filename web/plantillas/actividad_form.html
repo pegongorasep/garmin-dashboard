@@ -48,6 +48,18 @@
   </div>
   {{ campo(t("web.manual.tiempo"), "tiempo", valor=v.get('tiempo', ''), requerido=True, placeholder="45:00", error=t(errores.tiempo) if errores.tiempo else None, ayuda=t("web.manual.tiempo_ayuda"), extra={"inputmode": "numeric", "autocomplete": "off"}) }}
   {{ campo(t("web.manual.esfuerzo"), "esfuerzo", valor=v.get('esfuerzo', ''), opcional=t("comun.opcional"), error=t(errores.esfuerzo) if errores.esfuerzo else None, ayuda=t("web.manual.esfuerzo_ayuda"), extra={"inputmode": "numeric", "autocomplete": "off"}) }}
+  <div class="act-ranura{% if (v.get('tipo') or 'correr') != 'correr' %} oculta{% endif %}" id="act-sesion"
+       data-url="{{ pref }}/actividad/sesiones" data-auto="{{ t('web.manual.sesion_auto') }}" data-min="{{ t('web.manual.sesion_min', n='%N') }}">
+    <label class="campo{% if errores.sesion %} error{% endif %}">
+      <span class="campo-t">{{ t("web.manual.sesion") }} <small>({{ t("comun.opcional") }})</small></span>
+      <select name="sesion">
+        <option value="">{{ t("web.manual.sesion_auto") }}</option>
+        {% for i, n, m in opciones %}<option value="{{ i }}"{% if v.get('sesion') == i %} selected{% endif %}>{{ n }} · {{ t("web.manual.sesion_min", n=m) }}</option>{% endfor %}
+      </select>
+      {% if errores.sesion %}<span class="error-t" role="alert"><span class="badge bad">✕</span>{{ t(errores.sesion) }}</span>{% endif %}
+      <span class="ayuda">{{ t("web.manual.sesion_ayuda") }}</span>
+    </label>
+  </div>
   {% if ritmo %}<p class="act-ritmo">{{ t("web.manual.ritmo", r=ritmo, u=unidad_ritmo) }}</p>{% endif %}
   <details{% if errores.fc_prom or errores.nota or v.get('fc_prom') or v.get('nota') %} open{% endif %}>
     <summary>{{ t("web.manual.mas") }}</summary>

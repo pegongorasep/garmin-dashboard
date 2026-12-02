@@ -260,6 +260,7 @@ class ActividadManual(Base):
     esfuerzo: Mapped[int | None] = mapped_column()
     fc_prom: Mapped[int | None] = mapped_column()
     nota: Mapped[str | None] = mapped_column(sa.String(280))
+    sesion: Mapped[str | None] = mapped_column(sa.String(40))   # id de la sesión del plan que eligió (solo correr); None = la app decide
     creada: Mapped[datetime] = mapped_column(default=ahora)
     actualizada: Mapped[datetime] = mapped_column(default=ahora)
 

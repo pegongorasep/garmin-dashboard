@@ -1084,3 +1084,16 @@ def test_assign_facil_config_sin_la_clave_y_larga_igual():
     assert _facil([corr(MIE, 23)], cfg)["fb"][0] == MIE
     r = {s["id"]: s for s in m.assign_sessions(WEEK_FACILES, [corr(MIE, 24), corr(DOM, 51)], cfg)}
     assert r["larga"]["fecha"] == DOM and r["fb"]["fecha"] == MIE
+
+
+def test_assign_sesion_elegida_manda_sobre_los_minutos():
+    SEMANA = {"sessions": [sesion("z2a", "z2", "Z2 #1", 20, 15), sesion("z2b", "z2", "Z2 #2", 25, 15), sesion("larga", "larga", "Larga", 50, 30)]}
+    r = m.assign_sessions(SEMANA, [{**corr(MIE, 27), "sesion_elegida": "z2a"}], CFG)
+    assert [(s["id"], s["estado"]) for s in r][:2] == [("z2a", "hecha"), ("z2b", "pendiente")]
+    r = m.assign_sessions(SEMANA, [corr(MIE, 27)], CFG)   # sin elegir: la de 25
+    assert r[1]["estado"] == "hecha" and r[0]["estado"] == "pendiente"
+    # id desconocido: decide la app; dos con la misma sesión: la segunda decide sola
+    r = m.assign_sessions(SEMANA, [{**corr(MIE, 27), "sesion_elegida": "x"}], CFG)
+    assert r[1]["estado"] == "hecha"
+    r = m.assign_sessions(SEMANA, [{**corr(MIE, 20), "sesion_elegida": "z2a"}, {**corr(VIE, 26), "sesion_elegida": "z2a"}], CFG)
+    assert [s["estado"] for s in r][:2] == ["hecha", "hecha"] and r[1]["fecha"] == VIE

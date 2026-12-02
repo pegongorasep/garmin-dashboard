@@ -95,8 +95,16 @@ def assign_sessions(week: dict, runs: list, config: dict) -> list:
     como verde. Devuelve un dict por sesión, en el orden de la semana.
     """
     sesiones = week["sessions"]
-    larga = next((s for s in sesiones if s.get("tipo") in ("larga", "prueba")), None)   # la prueba ocupa su lugar
-    calidad = next((s for s in sesiones if s.get("tipo") == "calidad"), None)
+    # Corridas a mano con la sesión elegida (`sesion_elegida`): mandan; la primera por sesión, y un id que no está en la semana se ignora.
+    fijas = {}
+    for r in runs:
+        sid = r.get("sesion_elegida")
+        if sid and sid not in fijas and any(s["id"] == sid for s in sesiones):
+            fijas[sid] = r
+    runs = [r for r in runs if not any(r is f for f in fijas.values())]
+    sesiones_libres = [s for s in sesiones if s["id"] not in fijas]
+    larga = next((s for s in sesiones_libres if s.get("tipo") in ("larga", "prueba")), None)   # la prueba ocupa su lugar
+    calidad = next((s for s in sesiones_libres if s.get("tipo") == "calidad"), None)
     elegida = None
     if larga:
         candidatas = [r for r in runs if r["minutos"] + 0.5 >= config["done_ratio"] * larga["minutes"]]
@@ -111,7 +119,7 @@ def assign_sessions(week: dict, runs: list, config: dict) -> list:
         if de_calidad:
             resto = [r for r in resto if r is not de_calidad]
     asignadas = {}
-    faciles = [s for s in sesiones if s is not larga and s is not calidad]
+    faciles = [s for s in sesiones_libres if s is not larga and s is not calidad]
     tol = config.get("tolerancia_facil_min", 2)
     pendientes = list(faciles)
     for r in resto:
@@ -122,7 +130,9 @@ def assign_sessions(week: dict, runs: list, config: dict) -> list:
         asignadas[destino["id"]] = r
         pendientes.remove(destino)
     for s in sesiones:
-        if s is larga:
+        if s["id"] in fijas:
+            asignadas[s["id"]] = fijas[s["id"]]
+        elif s is larga:
             asignadas[s["id"]] = elegida
         elif s is calidad:
             asignadas[s["id"]] = de_calidad

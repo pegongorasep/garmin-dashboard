@@ -41,7 +41,7 @@ def datos_de(db: Session, u: Usuario) -> dict[str, object]:
         "datos_garmin.json": [{"tipo": d.tipo, "clave": d.clave, "contenido": d.contenido} for d in
                               db.scalars(select(DatoGarmin).where(DatoGarmin.usuario_id == u.id).order_by(DatoGarmin.id))],
         "actividades_manuales.json": [{"fecha": a.fecha.isoformat(), "tipo": a.tipo, "distancia_m": a.distancia_m,
-                                       "duracion_s": a.duracion_s, "esfuerzo": a.esfuerzo, "fc_prom": a.fc_prom, "nota": a.nota,
+                                       "duracion_s": a.duracion_s, "esfuerzo": a.esfuerzo, "fc_prom": a.fc_prom, "nota": a.nota, "sesion": a.sesion,
                                        "creada": _fecha(a.creada), "actualizada": _fecha(a.actualizada)}
                                       for a in db.scalars(select(ActividadManual).where(ActividadManual.usuario_id == u.id)
                                                           .order_by(ActividadManual.fecha, ActividadManual.id))],

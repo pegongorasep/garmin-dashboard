@@ -6,6 +6,10 @@ from datetime import date
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from dashboard.construir import comun
+from dashboard.metricas import semana as mt_semana
+from dashboard import plan_i18n
+
 from .modelos import ActividadManual
 
 # clave -> typeKey con que entra al motor, unidad de la distancia («km», «m» u «oculta») y si es obligatoria.
@@ -56,9 +60,24 @@ def _tiempo(texto) -> int | None:
     return s
 
 
-def validar(form, hoy: date) -> tuple[dict | None, dict]:
+def opciones_sesion(plan: dict, cfg: dict, fecha: date, minutos: float | None) -> list:
+    """[(id, nombre, minutos)] de las sesiones de la semana del plan de `fecha` que una corrida de `minutos` alcanzó
+    (minutos + `tolerancia_facil_min` ≥ los de la sesión; todas: fáciles, calidad, larga y prueba). Sin plan, en pausa o fuera de él: [].
+    `cfg` ya trae `pausas`."""
+    if not plan or not plan.get("weeks") or minutos is None or minutos <= 0:
+        return []
+    n = mt_semana.semana_del_plan(fecha, cfg)
+    semana = comun.semana_en(plan, n, comun.monday(fecha)) if n is not None else None
+    if semana is None:
+        return []
+    tol = cfg.get("tolerancia_facil_min", 2)
+    return [(s["id"], plan_i18n.nombre(s["name"]), s["minutes"]) for s in semana["sessions"] if minutos + tol >= s["minutes"]]
+
+
+def validar(form, hoy: date, opciones=None) -> tuple[dict | None, dict]:
     """(datos, errores). `datos` = columnas de ActividadManual (sin usuario) o None si hay errores; `errores` = {campo: clave i18n}.
-    `hoy` es la fecha de hoy en la zona de la persona (no se aceptan fechas futuras)."""
+    `hoy` es la fecha de hoy en la zona de la persona (no se aceptan fechas futuras). `opciones` = función (fecha, minutos) -> [(id, nombre,
+    minutos)] de las sesiones que se pueden elegir; sin ella, cualquier `sesion` no vacía es error."""
     g = lambda k: (form.get(k) or "") if hasattr(form, "get") else ""   # noqa: E731
     errores: dict = {}
     tipo = str(g("tipo")).strip()
@@ -118,10 +137,16 @@ def validar(form, hoy: date) -> tuple[dict | None, dict]:
     nota = str(g("nota")).strip() or None
     if nota and len(nota) > MAX_NOTA:
         errores["nota"] = "web.manual.err.nota"
+    sesion = str(g("sesion")).strip() or None
+    if tipo != "correr":
+        sesion = None   # solo las corridas eligen sesión
+    elif sesion and fecha and duracion_s and "fecha" not in errores and "tiempo" not in errores:
+        if opciones is None or sesion not in {o[0] for o in opciones(fecha, duracion_s / 60)}:
+            errores["sesion"] = "web.manual.err.sesion"
     if errores:
         return None, errores
     return {"fecha": fecha, "tipo": tipo, "distancia_m": distancia_m, "duracion_s": duracion_s,
-            "esfuerzo": esfuerzo, "fc_prom": fc_prom, "nota": nota}, {}
+            "esfuerzo": esfuerzo, "fc_prom": fc_prom, "nota": nota, "sesion": sesion}, {}
 
 
 def a_actividad(fila: ActividadManual) -> dict:
@@ -133,6 +158,8 @@ def a_actividad(fila: ActividadManual) -> dict:
          "distance": fila.distancia_m, "duration": fila.duracion_s}
     if fila.fc_prom is not None:
         a["averageHR"] = fila.fc_prom
+    if fila.sesion and fila.tipo == "correr":
+        a["sesion_elegida"] = fila.sesion   # solo para el motor (assign_sessions); nunca sale en data.json
     return a
 
 
@@ -173,4 +200,5 @@ def valores_de(fila: ActividadManual) -> dict:
         dist = str(fila.distancia_m) if info["unidad"] == "m" else f"{fila.distancia_m / 1000:g}"
     return {"tipo": fila.tipo, "fecha": fila.fecha.isoformat(), "distancia": dist, "tiempo": _hms(fila.duracion_s),
             "esfuerzo": "" if fila.esfuerzo is None else str(fila.esfuerzo),
-            "fc_prom": "" if fila.fc_prom is None else str(fila.fc_prom), "nota": fila.nota or ""}
+            "fc_prom": "" if fila.fc_prom is None else str(fila.fc_prom), "nota": fila.nota or "",
+            "sesion": fila.sesion or ""}
