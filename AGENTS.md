@@ -106,6 +106,7 @@ Plan, ajustes y datos propios
 - `plan_vivo.py`: metas, eventos, repetir (`repetir`/`retomar`: un solo concepto «Repetir semanas»), escalera y edición de sesiones (`plan_efectivo`). Lógica pura.
 - `plan_web.py`: `/plan` y `/plan/sesion/<n>/<id>`. Rutas. `plan_nuevo.py`: `/plan/nuevo` (Motor v6, guiado). Rutas.
 - `ajustes_web.py`: `/ajustes`, `/historial` (deshacer) y `/cuerpo` (InBody); `resolver` decide con `puede_editar`. Rutas.
+- `inbody_lectura.py`: lee la hoja de InBody sin red: `detectar_tipo` (firma de bytes: xlsx, pdf, png, jpeg, webp o None), `leer_excel`/`leer_pdf`, `extraer_campos` (etiquetas es/en -> claves de `CAMPOS_CUERPO` + `fecha`/`hora`; fuera de rango se descarta). Lógica pura (`docs/PLAN_INBODY_SUBIR.md`).
 - `zonas_web.py`: `/ajustes/zonas` (+ `/previa` JSON y su par `/a/<id>/...`): «Mis zonas»; con zonas de Garmin solo lectura, sin ellas `perfil.zonas` (edad, reserva, manual) vía `aplicar_cambio`; sin `Ajustes` los crea con `sin_plan=True`. JS: `estaticos/zonas.js`. `calculo.ZONAS_URL` -> `ui.zonas_url` (avisos y tarjeta de zonas apuntan ahí). Rutas.
 - `cambios.py`: TODA escritura a `ajustes`, `planes` o `inbody` pasa por `aplicar_cambio` (quién, vía, antes/después, deshacer). Lógica.
 - `actividad_web.py`: `/actividad/nueva|{id}|borrar`. Rutas. `manual.py`: validación y forma Garmin de las actividades a mano. Lógica.
