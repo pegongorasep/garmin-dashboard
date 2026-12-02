@@ -245,6 +245,7 @@ body > .pie { margin-top: auto; padding-inline: 0; }   /* pie al fondo si el con
 .gm-fila { display: flex; justify-content: center; gap: var(--space-2); overflow-x: clip; overflow-y: visible; margin-inline: calc(-1 * var(--space-12)); padding-inline: var(--space-12); }
 .gm-uno { flex: 1 1 0; max-width: 120px; display: grid; justify-items: center; gap: var(--space-4); min-width: 0; padding: 0; border: 0; background: none; color: var(--ink); cursor: pointer; font: inherit; -webkit-tap-highlight-color: transparent; }
 .gm-uno svg { display: block; width: 100%; aspect-ratio: 44 / 82; overflow: visible; }
+.gm-uno[hidden] { display: none; }
 .gm-uno:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: var(--radius-inner); }
 .gm-n { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 13px/18px var(--font-sans); }
 .gm-baila svg > g { animation: gm-brinca .45s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 100%; }

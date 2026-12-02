@@ -748,7 +748,7 @@ console.log(JSON.stringify({ chichen: casos.map(([n, r]) => ve("llegada-chichen_
     assert solo["a"] < 98 and solo["de"] >= 6 and solo["k"] == 1.5 and solo["sello"] == [318, 300]   # antes de la lengua de la serpiente
     for g in grupos:   # el pelotón, a la derecha del ojo; el sello, arriba
         assert g["de"] >= 164.9 and g["a"] <= 394.1 and 1 < g["k"] <= 1.5 and g["sello"] == [312, 194], g
-    assert [x["sello"] for x in r["generica"]] == [[318, 300], [318, 300], [318, 300], [312, 194], [312, 194]]
+    assert [x["sello"] for x in r["generica"]] == [[318, 300], [318, 300], [318, 300], [318, 300], [312, 194]]   # 5 achocados caben junto al sello
     assert round((r["generica"][0]["de"] + r["generica"][0]["a"]) / 2) == 112 and r["generica"][-1]["k"] == 1.5
 
 

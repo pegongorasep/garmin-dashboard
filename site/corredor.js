@@ -5,7 +5,7 @@ const CORREDOR = (() => {
   const HALO = "var(--viaje-mono-halo)", ROPA = "var(--viaje-mono-ropa)", ATRAS = "var(--viaje-mono-ropa2)", TENIS = "var(--viaje-mono-tenis)";
   const M = { cadera: -18, hombro: -29, inclina: 3, muslo: 9, brazo: 8, gana: 11, r: 15, cy: -47, cuello: 1.5, g: { torso: 12, muslo: 7, pierna: 5.5, tenis: 6.5, brazo: 5 } };
   // Lo que ocupa uno (con escala 1): a cada lado de los pies, hacia arriba y hacia abajo. En pelotón: entre uno y otro, y la insignia «+N».
-  const MEDIO = 22, ALTO = 64.4, BAJO = 4, SEP = 33, MAS = 32;
+  const MEDIO = 22, ALTO = 64.4, BAJO = 4, SEP = 33, SEP_MUCHOS = 22, MAS = 32;
   const el = (tag, at = {}, padre) => {
     const n = document.createElementNS("http://www.w3.org/2000/svg", tag);
     for (const k in at) n.setAttribute(k, at[k]);
@@ -83,17 +83,24 @@ const CORREDOR = (() => {
     return { g, pose, coloca };
   }
 
+  /** La distancia entre corredores según cuántos son: con más de 3, más juntos (achocados). */
+  const sepDe = (n) => (n <= 3 ? SEP : SEP_MUCHOS);
+
   /** Lo que ocupan `n` corredores juntos (más la insignia si `resto` > 0), respecto al punto donde van: {x0, x1, y0, y1}. `sep` = distancia entre ellos. */
-  function caja(n, resto, k = 1, sep = SEP) {
+  function caja(n, resto, k = 1, sep = null) {
+    if (sep === null) sep = sepDe(n);
     const medio = ((n - 1) * sep) / 2 + MEDIO;
     return { x0: -medio * k, x1: (medio + (resto > 0 ? MAS : 0)) * k, y0: -ALTO * k, y1: BAJO * k };
   }
 
   /** Varios corredores juntos y parejos (uno solo también vale), en el orden de la lista; `resto` > 0 agrega «+N» a la derecha.
-   `sep` = distancia entre ellos (más chica, más encimados: la tarjeta de Hoy). */
-  function peloton(padre, lista, resto = 0, sep = SEP) {
+   `sep` = distancia entre ellos (sin ella, `sepDe(n)`; más chica, más encimados: la tarjeta de Hoy). Quien trae `yo` va en su lugar de la fila
+   pero pintado encima de los demás. */
+  function peloton(padre, lista, resto = 0, sep = null) {
     const g = el("g", { class: "v-peloton", "aria-hidden": "true" }, padre);
     const todos = lista.map((q) => monito(g, q)), n = todos.length;
+    if (sep === null) sep = sepDe(n);
+    lista.forEach((q, i) => { if (q && q.yo) g.appendChild(todos[i].g); });   // encima: su nodo al final, `todos[i]` sigue siendo el lugar i
     let insignia = null;
     if (resto > 0) {
       insignia = el("g", { class: "v-mas-n" }, g);
@@ -110,5 +117,5 @@ const CORREDOR = (() => {
     };
   }
 
-  return { monito, peloton, caja };
+  return { monito, peloton, caja, sepDe };
 })();

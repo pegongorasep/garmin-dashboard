@@ -4,10 +4,23 @@
 // dibuja. Usa corredor.js y viaje_dibujos.js; se pide solo con viaje en curso.
 const VIAJE_HOY = (() => {
   // Y = la línea; arriba los corredores (escala K, pies PIES sobre la línea, SEP entre ellos), abajo los dibujos (base a BASE, escala KD) y nombres (NOM)
-  const ALTO = 118, Y = 62, K = 0.62, PIES = 13, SEP = 27, KD = 0.6, BASE = 38, NOM = 53, MARGEN = 18;
+  const ALTO = 118, Y = 62, K = 0.62, PIES = 13, SEP = 27, SEP_MUCHOS = 21, KD = 0.6, BASE = 38, NOM = 53, MARGEN = 18;
   const ESPERA = 500, CARRERA = 2800, LETRERO = 1400;   // ms: antes de salir, corriendo y lo que se queda «Pasaste…»
   const AVANCE = { dura: 1600, saltos: 3, alto: 7, meta: false };   // el festejo tras avanzar
   const LLEGADA = { dura: 4200, saltos: 6, alto: 14, meta: true };   // el de la meta: más y más alto, con papelitos
+  /** Cuántas cabecitas caben en una tarjeta de ancho `W`: las que ocupen hasta un tercio de la línea (achocadas a 13 px si son más de 3),
+   *  mínimo 6 y máximo `n`. */
+  const caben = (n, W) => {
+    const d = SEP_MUCHOS * K, cuerpo = 44 * K, c = Math.floor((W / 3 - cuerpo) / d) + 1;
+    return Math.max(1, Math.min(n, Math.max(6, c)));
+  };
+  /** Las `cuantos` de menor `turno` (sin `turno`: las primeras de la lista), en el orden de la lista. */
+  const elegir = (lista, cuantos) => {
+    if (lista.length <= cuantos) return lista.slice();
+    const t = (q, i) => (typeof q.turno === "number" ? q.turno : i);
+    const dentro = new Set(lista.map((q, i) => [t(q, i), i]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).slice(0, cuantos).map((x) => x[1]));
+    return lista.filter((q, i) => dentro.has(i));
+  };
   const nodo = (tag, at, padre) => {
     const n = document.createElementNS("http://www.w3.org/2000/svg", tag);
     for (const k in at) n.setAttribute(k, at[k]);
@@ -44,13 +57,14 @@ const VIAJE_HOY = (() => {
     const caja = el.querySelector(".vr-dib"), titulo = el.querySelector(".vr-t"), falta = el.querySelector(".vr-falta"), kms = el.querySelector(".vr-km");
     const finales = [titulo.textContent, falta.textContent, kms.textContent];   // los de Python, para cuando queda quieto
     let W = 0, svg, hecho, corredor, piquito, marca, papeles = null, lugares = [], ultimo = [v.km, 0, false, null, null];
-    // en un grupo la lista trae primero a quien mira: se voltea para que vaya al frente (y encima)
-    const grupo = v.corredores ? v.corredores.map((c) => ({ foto: c.foto, color: DIBUJOS.col("g" + c.color) })).reverse() : null;
-    const medio = CORREDOR.caja ? CORREDOR.caja(grupo ? grupo.length : 1, 0, K, SEP).x1 : 22 * K;   // medio ancho de quienes corren
+    let grupo = null, medio = 22 * K;   // quienes corren (en un grupo) y su medio ancho: se calculan en arma(), según el ancho
 
     function arma() {
       W = caja.clientWidth;
       if (!W) return;   // Hoy escondido: se arma al verse
+      // en un grupo caben las que quepan (las de menor turno); la lista trae primero a quien mira: se voltea para que vaya al frente (y encima)
+      grupo = v.corredores ? elegir(v.corredores, caben(v.corredores.length, W)).map((c) => ({ foto: c.foto, color: DIBUJOS.col("g" + c.color) })).reverse() : null;
+      medio = CORREDOR.caja ? CORREDOR.caja(grupo ? grupo.length : 1, 0, K, grupo && grupo.length > 3 ? SEP_MUCHOS : SEP).x1 : 22 * K;
       caja.replaceChildren();
       papeles = null;
       svg = nodo("svg", { viewBox: `0 0 ${W} ${ALTO}` });
@@ -80,7 +94,7 @@ const VIAJE_HOY = (() => {
       // el piquito y el punto del km exacto; luego quienes corren (encima)
       piquito = nodo("path", { fill: "var(--ink)", opacity: 0.85 }, svg);
       marca = nodo("circle", { r: 6, fill: "var(--accent)", stroke: "var(--surface)", "stroke-width": 2.5 }, svg);
-      corredor = grupo ? CORREDOR.peloton(svg, grupo, 0, SEP) : CORREDOR.monito(svg, { foto: v.foto });
+      corredor = grupo ? CORREDOR.peloton(svg, grupo, 0, grupo.length > 3 ? SEP_MUCHOS : SEP) : CORREDOR.monito(svg, { foto: v.foto });
       corredor.x = x;
       pinta(...ultimo);
     }
@@ -206,5 +220,5 @@ const VIAJE_HOY = (() => {
     ojo.observe(el);
   }
 
-  return { pintar };
+  return { pintar, caben, elegir };
 })();

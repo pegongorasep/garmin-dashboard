@@ -53,6 +53,17 @@ function tarjetaViajeGrupo(g) {
  *  aparte (corredor.js); mientras llega, cada lugar ya tiene su tamaño, así que nada brinca. */
 // caja angosta: brazos y brinco salen por fuera (overflow visible) para que la cara se vea más grande
 const MONITO_CAJA = "-22 -76 44 82";
+const MONITO_MIN = 46;   // lo menos que ocupa uno en la fila (px), sin el hueco
+/** Cuántos monitos caben en una fila de `ancho` px con `hueco` px entre uno y otro (al menos 1, a lo más `n`). */
+function monitosCaben(n, ancho, hueco) {
+  return Math.max(1, Math.min(n, Math.floor((ancho + hueco) / (MONITO_MIN + hueco))));
+}
+/** Cuáles de `lista` se ven: los `cuantos` de menor `turno` (sin `turno`: los primeros), en el orden de la lista. -> arreglo de índices. */
+function monitosElegidos(lista, cuantos) {
+  const t = (q, i) => (typeof q.turno === "number" ? q.turno : i);
+  const dentro = lista.map((q, i) => [t(q, i), i]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).slice(0, cuantos).map((x) => x[1]);
+  return dentro.sort((a, b) => a - b);
+}
 function tarjetaMonitosGrupo(g) {
   const lista = g.monitos || [];
   if (!lista.length) return null;
@@ -62,11 +73,11 @@ function tarjetaMonitosGrupo(g) {
     svg.setAttribute("viewBox", MONITO_CAJA);
     svg.setAttribute("aria-hidden", "true");
     const nombre = q.yo ? T("sitio.gr.monito_tu") : q.nombre;
-    const boton = h("button", { type: "button", class: "gm-uno", "aria-label": T("sitio.gr.monito_baila", { nombre }) }, svg, h("span", { class: "gm-n" }, nombre));
-    return { q, svg, boton, mono: null, baila: 0, llega: false };
+    const boton = h("button", { type: "button", class: "gm-uno", hidden: "", "aria-label": T("sitio.gr.monito_baila", { nombre }) }, svg, h("span", { class: "gm-n" }, nombre));
+    return { q, svg, boton, mono: null, baila: 0, llega: false, visible: false };
   });
   const bailar = (l) => {
-    if (!l.mono || l.baila || l.llega) return;
+    if (!l.mono || l.baila || l.llega || !l.visible) return;
     const ini = performance.now(), dura = quieto ? 900 : 1800;
     l.boton.classList.toggle("gm-baila", !quieto);
     const paso = (t) => {
@@ -79,14 +90,17 @@ function tarjetaMonitosGrupo(g) {
     l.baila = requestAnimationFrame(paso);
   };
   lugares.forEach((l) => l.boton.addEventListener("click", () => bailar(l)));
-  // llegan corriendo desde la izquierda, uno tras otro, y se quedan parados
+  let listo = false, llego = false, cuantos = null;   // listo: corredor.js ya está; llego: ya corrieron a su lugar (una vez)
+  // llegan corriendo desde la izquierda, uno tras otro, y se quedan parados (solo los que se ven)
   const llegar = () => {
-    const ini = performance.now(), sale = (l) => -(l.boton.offsetLeft + l.boton.offsetWidth + 8);
-    lugares.forEach((l) => { l.llega = true; l.desde = sale(l); });
+    llego = true;
+    const ini = performance.now(), sale = (l) => -(l.boton.offsetLeft + l.boton.offsetWidth + 8), ven = lugares.filter((l) => l.visible && l.mono);
+    ven.forEach((l) => { l.llega = true; l.desde = sale(l); });
     const paso = (t) => {
       let falta = false;
-      lugares.forEach((l, i) => {
+      ven.forEach((l, i) => {
         if (!l.llega) return;
+        if (!l.visible) { l.llega = false; l.svg.style.transform = ""; return; }   // se escondió corriendo
         const k = Math.min(1, Math.max(0, (t - ini - i * 130) / 750)), x = l.desde * Math.pow(1 - k, 2);
         l.svg.style.transform = k < 1 ? `translateX(${x.toFixed(1)}px)` : "";
         if (k < 1) { l.mono.pose("corre", (t - ini) / 70); falta = true; } else { l.mono.pose("quieto"); l.llega = false; }
@@ -95,14 +109,42 @@ function tarjetaMonitosGrupo(g) {
     };
     requestAnimationFrame(paso);
   };
+  const ponMono = (l) => {   // el monito de un lugar que se ve (sin cargar ni animar los escondidos)
+    if (l.mono || !listo) return;
+    l.mono = CORREDOR.monito(l.svg, { foto: l.q.foto, color: "var(--" + "viaje-g" + l.q.color + ")" });
+    l.mono.pose("quieto");
+    if (!quieto && !llego) l.svg.style.transform = "translateX(-200vw)";   // fuera de la tarjeta hasta que se vea
+  };
+  /** Muestra los `n` que tocan; los demás quedan `hidden` (y si uno bailaba, se cancela). Solo actúa si cambió cuántos caben. */
+  const mostrar = (n) => {
+    if (n === cuantos) return;
+    cuantos = n;
+    const ven = new Set(monitosElegidos(lista, n));
+    lugares.forEach((l, i) => {
+      l.visible = ven.has(i);
+      l.boton.hidden = !l.visible;
+      if (!l.visible && l.baila) { cancelAnimationFrame(l.baila); l.baila = 0; l.boton.classList.remove("gm-baila"); if (l.mono) l.mono.pose("quieto"); }
+      if (l.visible) ponMono(l);
+    });
+  };
+  const fila = h("div", { class: "gm-fila" }, lugares.map((l) => l.boton));
+  const hueco = () => parseFloat(getComputedStyle(fila).columnGap) || 8;
+  // antes de conocer el ancho no se ven doce apretados: solo los 6 de menor turno
+  mostrar(Math.min(lista.length, 6));
+  if (typeof ResizeObserver !== "undefined") {
+    const mira = new ResizeObserver((cambios) => {
+      if (!fila.isConnected) { mira.disconnect(); return; }
+      const ancho = cambios[cambios.length - 1].contentRect.width;
+      if (ancho > 0) mostrar(monitosCaben(lista.length, ancho, hueco()));
+    });
+    mira.observe(fila);
+  }
   const liga = document.getElementById("dif-corredor-js");
   Promise.resolve(typeof CORREDOR === "undefined" && liga ? pedirGuion(liga) : null).then(() => {
     if (typeof CORREDOR === "undefined") return;
-    lugares.forEach((l) => {
-      l.mono = CORREDOR.monito(l.svg, { foto: l.q.foto, color: "var(--" + "viaje-g" + l.q.color + ")" });
-      l.mono.pose("quieto");
-      if (!quieto) l.svg.style.transform = "translateX(-200vw)";   // fuera de la tarjeta hasta que se vea
-    });
+    listo = true;
+    if (fila.clientWidth > 0) { cuantos = null; mostrar(monitosCaben(lista.length, fila.clientWidth, hueco())); }
+    lugares.forEach(ponMono);
     if (quieto) return;
     if (!window.IntersectionObserver) return llegar();
     const ojo = new IntersectionObserver((vistas) => {
@@ -110,7 +152,6 @@ function tarjetaMonitosGrupo(g) {
     }, { threshold: 0.5 });
     ojo.observe(fila);
   }).catch(() => {});
-  const fila = h("div", { class: "gm-fila" }, lugares.map((l) => l.boton));
   return DS.tarjeta({ titulo: T("sitio.gr.monitos"), clase: "ancha" }, fila);
 }
 

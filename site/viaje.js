@@ -846,12 +846,12 @@ const VIAJE = (() => {
 
     function corredores(x) {   // a quiénes y cuántos más lo decide Python (`peloton`)
       const pel = x.vista.peloton;
-      return pel ? { lista: pel.corredores.filter((q) => q.mapa).map((q) => ({ foto: q.foto, color: col("g" + q.color) })), resto: pel.mas_mapa, k: 0.8 } : null;
+      return pel ? { lista: pel.corredores.filter((q) => q.mapa).map((q) => ({ foto: q.foto, color: col("g" + q.color), yo: !!q.yo })), resto: pel.mas_mapa, k: 0.8 } : null;
     }
     const quien = "g" + ((url.match(/grupos\/([^/]+)\//) || [])[1] || "");
-    function enEscena(x) {   // en las escenas salen hasta cinco, y «+N» por el resto
+    function enEscena(x) {   // en las escenas salen hasta seis, y «+N» por el resto
       const pel = x.vista.peloton || {};
-      return { lista: (pel.corredores || []).map((q) => ({ foto: q.foto, color: col("g" + q.color) })), resto: pel.mas || 0 };
+      return { lista: (pel.corredores || []).map((q) => ({ foto: q.foto, color: col("g" + q.color), yo: !!q.yo })), resto: pel.mas || 0 };
     }
     const sola = solaGrupo(d, quien, enEscena);
 
