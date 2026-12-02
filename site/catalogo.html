@@ -46,12 +46,18 @@
   .cat-ciudad:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
   .cat-sellos { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: var(--space-12); padding: var(--space-12); background: var(--viaje-tierra); color: var(--ink); border-radius: var(--radius-inner); }
   .cat-sellos figure { display: grid; justify-items: center; gap: var(--space-4); margin: 0; font: 600 12px/16px var(--font-sans); }
-  .cat-monitos { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--space-8); }
+  .cat-filas { display: grid; gap: var(--space-12); min-width: 0; }
+  .cat-fila { display: grid; gap: var(--space-8); min-width: 0; padding: var(--space-12); border-radius: var(--radius-inner); background: var(--page); }
+  .cat-fila h4 { margin: 0; font: 600 14px/19px var(--font-sans); }
+  .cat-fila h4 small { margin-left: var(--space-8); color: var(--muted); font: 400 12px/16px var(--font-sans); }
+  .cat-fila-cuerpo { display: grid; grid-template-columns: minmax(140px, 190px) minmax(0, 1fr); gap: var(--space-12); align-items: start; min-width: 0; }
+  @media (max-width: 560px) { .cat-fila-cuerpo { grid-template-columns: minmax(0, 1fr); } }
+  .cat-fila .cat-monito { background: var(--surface); }
   .cat-monito { display: grid; grid-template-rows: auto 52px auto; justify-items: center; align-content: start; gap: var(--space-4); min-width: 0; padding: var(--space-8); border-radius: var(--radius-inner); background: var(--page); text-align: center; font: 600 12px/16px var(--font-sans); }
   .cat-monito svg { display: block; width: 100%; max-width: 132px; height: auto; }
   .cat-monito small { color: var(--muted); font-weight: 400; }
   .cat-globo { position: relative; box-sizing: border-box; width: 100%; height: 52px; padding: var(--space-6) var(--space-10); overflow: hidden; border-radius: var(--radius-inner); background: var(--ink); color: var(--page); font: 500 12px/16px var(--font-sans); text-align: left; }
-  .cat-postales { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: var(--space-12); }
+  .cat-postales { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: var(--space-12); min-width: 0; }
   .cat-postal-par { display: grid; grid-template-columns: 46px minmax(0, 1fr); gap: var(--space-8); align-items: center; min-width: 0; }
   .cat-estampa { width: 46px; height: 46px; padding: var(--space-4); box-sizing: border-box; border: 2px solid var(--accent); border-radius: 50%; background: var(--surface); }
   .cat-estampa.sin { border: 2px dashed var(--muted); }
