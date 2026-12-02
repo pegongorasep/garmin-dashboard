@@ -97,6 +97,15 @@ class Logro(Base):
     creado: Mapped[datetime] = mapped_column(default=ahora)
 
 
+class LecturaInbody(Base):
+    """Una lectura de la hoja de InBody con Haiku (solo cuenta para el tope mensual; no guarda el archivo ni lo leído)."""
+    __tablename__ = "lecturas_inbody"
+    __table_args__ = (sa.Index("ix_lecturas_inbody_usuario_creada", "usuario_id", "creada"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    usuario_id: Mapped[int] = mapped_column(sa.ForeignKey("usuarios.id"))
+    creada: Mapped[datetime] = mapped_column(default=ahora)
+
+
 class ReaccionActividad(Base):
     """Social S3: emoji de una persona (`de_id`) a una actividad de otra (`dueno_id`). `clave` es opaca (HMAC con la SECRET_KEY),
     nunca un ID de Garmin. Si la actividad cambia (sesión encadenada que crece), su clave cambia y las reacciones no la siguen."""

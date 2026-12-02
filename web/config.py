@@ -25,6 +25,7 @@ class Settings:
     nombre_repo_sugerido: str = "ahilallevas-datos"   # nombre que se propone para la copia de cada persona
     google_client_id: str = ""       # GOOGLE_CLIENT_ID; vacío = sin botón de Google
     google_client_secret: str = ""
+    anthropic_api_key: str = ""      # ANTHROPIC_API_KEY; vacío = sin Haiku (la hoja de InBody se escribe a mano)
     github_app_id: str = ""          # GITHUB_APP_*; vacíos = sin GitHub App (guía vieja)
     github_app_slug: str = ""
     github_app_client_id: str = ""
@@ -71,6 +72,7 @@ def desde_entorno() -> Settings:
                     correo_de=e.get("CORREO_DE", "Ahí la Llevas <entrar@ahilallevas.com>"),
                     oidc_audience=e.get("OIDC_AUDIENCE", ""), plantilla_repo=e.get("PLANTILLA_REPO", "garmin-dashboard-template"), admin_correo=e.get("ADMIN_CORREO", ""),
                     google_client_id=e.get("GOOGLE_CLIENT_ID", ""), google_client_secret=e.get("GOOGLE_CLIENT_SECRET", ""),
+                    anthropic_api_key=e.get("ANTHROPIC_API_KEY", ""),
                     github_app_id=e.get("GITHUB_APP_ID", ""), github_app_slug=e.get("GITHUB_APP_SLUG", ""),
                     github_app_client_id=e.get("GITHUB_APP_CLIENT_ID", ""),
                     github_app_client_secret=e.get("GITHUB_APP_CLIENT_SECRET", ""),

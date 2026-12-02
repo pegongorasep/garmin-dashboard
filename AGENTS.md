@@ -90,6 +90,7 @@ Cuentas y entrada
 - `push.py`: Web Push (N1): cifrado aes128gcm (RFC 8291), VAPID derivado de `SECRET_KEY`, lista blanca de servidores, `notificar(db, settings, usuario, tipo, texto_de, url, tag, clave=None, mandar=None)` (nunca lanza; solo con el interruptor de la cuenta encendido, `usuarios.notificaciones`: None = nunca elegido; interruptor por tipo, dedupe, 3 s de tope; en local no manda), `suscribir` y `liberar` (equipo compartido). Lógica. En pruebas se sustituye con `app.state.mandar_push`.
 - `notificaciones.py`: `/notificaciones` (el interruptor «Notificaciones» de la cuenta, la suscripción de cada navegador, interruptores por tipo, «mandarme una de prueba»; JS en `estaticos/notificaciones.js` y `site/notif.js`, que Hoy usa para re-suscribir solo al abrir la app). Rutas. Tablas `suscripciones_push` (ligada a la sesión), `notificaciones_apagadas`, `notificaciones_enviadas`.
 - `avisos.py`: N2 y N3, avisos de reacciones, comentarios (`push.notificar_varios`: un solo lote de 3 s) y cambios del coach/IA: `aplicar_cambio` solo anota (`db.info`) y `get_db`/MCP mandan al cerrar la sesión (`enviar_pendientes`; un aviso por atleta cada 10 min); N3 «ya llegó tu corrida» lo llama `tubo.subida` tras guardar (`corrida_llegada`; con una sola corrida que completa una sesión del `data.json` calculado agrega «sesión cumplida», `cumple_sesion`); N4 `semana()`: aviso «Te faltan N sesiones» (solo personas con notificaciones encendidas y suscripción vigente; lee el `data.json` de `calculo.calcular`: plan en curso, sin pausa ni enfermedad/viaje; clave `semana:<lunes>`; devuelve solo cuentas). Lógica.
+- `inbody_haiku.py`: lee una foto o PDF sin texto de InBody con Claude Haiku (`claude-haiku-5-5`) por HTTP con httpx, sin SDK: `leer_imagen(settings, datos, tipo, cliente=None)` -> mismas claves que `inbody_lectura.extraer_campos`, validadas con los rangos de `CAMPOS_CUERPO`; nunca lanza ni registra el contenido; sin `Settings.anthropic_api_key` (`ANTHROPIC_API_KEY`, secreto opcional en `web.yml`) devuelve {}. Quien la llama hace `db.commit()` antes (red lenta) y `registrar_lectura` después. Tope `LECTURAS_HAIKU_MES` = 10 por persona al mes (`lecturas_del_mes`; tabla `lecturas_inbody`, que cubren la descarga y el borrado de `cuenta.py`). Lógica.
 - `cli.py`: `python -m web.cli crear-admin|invitar|importar|notificar-semana [--ensayo]` (este imprime solo cuentas: los logs de Actions son públicos). `importar.py`: carga los archivos personales de una carpeta a la base.
 
 Conexión con Garmin y GitHub
@@ -190,7 +191,7 @@ Páginas varias
 
 **Migración Alembic**
 1. Edita la tabla en `web/modelos.py` (fechas en UTC naive; JSON con `sa.JSON`).
-2. Crea `web/alembic/versions/00NN_nombre.py` con la siguiente numeración (hoy la última es `0037`); `revision = "00NN"`, `down_revision = "00NN-1"`, con `upgrade()` y `downgrade()`.
+2. Crea `web/alembic/versions/00NN_nombre.py` con la siguiente numeración (hoy la última es `0038`); `revision = "00NN"`, `down_revision = "00NN-1"`, con `upgrade()` y `downgrade()`.
 3. Aplícala en local: `.venv/bin/alembic -c web/alembic.ini upgrade head`. En producción corre sola al arrancar (el `CMD` del Dockerfile; máximo 1 instancia).
 4. Columnas nuevas con `nullable=True` o valor por defecto. Si la tabla guarda algo de una persona, revisa `web/cuenta.py` (descarga y borrado de cuenta).
 

@@ -133,6 +133,10 @@ jobs:
             SECRETOS="${SECRETOS},GOOGLE_CLIENT_SECRET=GOOGLE_CLIENT_SECRET:latest"
             VARS="${VARS},GOOGLE_CLIENT_ID=${{ vars.GOOGLE_CLIENT_ID }}"
           fi
+          # Leer la hoja de InBody con Haiku: solo si el secreto ANTHROPIC_API_KEY existe en Secret Manager
+          if gcloud secrets describe ANTHROPIC_API_KEY --project "${{ vars.GCP_PROYECTO }}" >/dev/null 2>&1; then
+            SECRETOS="${SECRETOS},ANTHROPIC_API_KEY=ANTHROPIC_API_KEY:latest"
+          fi
           gcloud run deploy "${SERVICIO}" \
             --project "${{ vars.GCP_PROYECTO }}" --region "${REGION}" --image "${IMAGEN}" \
             --min-instances 0 --max-instances 1 --memory 512Mi \
