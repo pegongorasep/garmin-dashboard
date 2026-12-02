@@ -434,6 +434,51 @@ def("Tu viaje", "Sellos del pasaporte", "VIAJE.sello()", "Normal mientras solo h
   h("div", { class: "cat-sellos" }, selloMuestra("Normal", {}), selloMuestra("×5", { numero: 5 }), selloMuestra("Dorado", { dorado: true }),
     selloMuestra("Dorado ×3", { dorado: true, numero: 3 })));
 
+// Lo que el monito lleva de cada ciudad de en medio (viaje/objetos.yaml; /diseno lo pone en <main data-objetos>): el monito real con su objeto en
+// cada pose, el globito con el dato y la postal de la estampita del pasaporte (ganada y sin ganar). Datos inventados y sin guardar nada.
+const OBJETOS_VIAJE = JSON.parse(document.getElementById("catalogo").dataset.objetos || "[]");
+const monitoMuestra = (o, pose) => {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", "-44 -86 88 96");
+  svg.setAttribute("role", "img");
+  svg.setAttribute("aria-label", `${o.lugar}: ${o.objeto} ${o.donde === "mano" ? "en la mano" : "en la cabeza"}`);
+  const m = CORREDOR.monito(svg, { reloj: true, color: "var(--viaje-g1)", paso: { objeto: o.objeto, donde: o.donde } });
+  m.coloca(0, 0, 1, 1);
+  m.pose(pose, 0);
+  return { svg, m };
+};
+{
+  let pose = "quieto", cuadro = 0;
+  const lista = OBJETOS_VIAJE.map((o) => ({ o, ...monitoMuestra(o, pose) }));
+  const quieto = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const anima = (t) => { cuadro = 0; lista.forEach((x) => x.m.pose("corre", t / 95)); if (pose === "corre") cuadro = requestAnimationFrame(anima); };
+  const poner = (p) => {
+    pose = p;
+    if (cuadro) cancelAnimationFrame(cuadro);
+    cuadro = 0;
+    if (p === "corre" && !quieto()) cuadro = requestAnimationFrame(anima);
+    else lista.forEach((x) => x.m.pose(p, 0));
+  };
+  def("Tu viaje", "Lo que lleva el monito", "CORREDOR.monito({ paso })", "El objeto de la última ciudad de en medio que cruzó: en la cabeza (con el reloj puesto) o en la mano derecha (sin reloj; al festejar abre los brazos para no taparse). Debajo, el globito con su dato. Solo el monito propio, en Hoy y en el mapa personal.",
+    DS.segmento({ etiqueta: "Pose", modo: "grupo", id: "cat-pose", activo: "quieto", onCambio: poner,
+      opciones: [{ id: "quieto", texto: "Quieto" }, { id: "corre", texto: "Corre" }, { id: "festeja", texto: "Festeja" }, { id: "gana", texto: "Gana" }] }),
+    h("div", { class: "cat-monitos" }, lista.map(({ o, svg }) => h("div", { class: "cat-monito" }, svg, h("div", { class: "cat-globo", role: "note" }, o.dato),
+      h("span", {}, `${o.lugar} · ${o.pais}`, h("br"), h("small", {}, o.donde === "mano" ? "en la mano" : "en la cabeza"))))));
+}
+const postal = (o, ganada) => {
+  if (!ganada) return h("div", { class: "cat-postal vacia" }, `Se abre cuando pases por ${o.lugar}.`);
+  const frente = h("div", { class: "frente", "aria-hidden": "true" });
+  frente.innerHTML = CORREDOR.estampa(o.objeto, o.donde);
+  return h("div", { class: "cat-postal" }, frente, h("div", { class: "dorso" }, h("span", { class: "matasello", "aria-hidden": "true" }, o.lugar.toUpperCase().slice(0, 9), h("br"), "3 NOV"),
+    h("b", {}, o.lugar), h("span", { class: "dato" }, o.dato), h("span", { class: "pie" }, "Pasaste el 3 nov 2026")));
+};
+def("Tu viaje", "Estampitas y postales", "pasaporte.estampitas", "La fila del pasaporte (círculo de la estampita) y lo que dice al tocarla: ganada (postal con el dibujo al frente; ciudad, dato y fecha atrás) o sin ganar (gris y punteada). Fechas inventadas.",
+  h("div", { class: "cat-postales" }, OBJETOS_VIAJE.flatMap((o, i) => [true, false].map((ganada) => {
+    const e = h("span", { class: `cat-estampa${ganada ? "" : " sin"}`, role: "img", "aria-label": `${o.lugar}: ${ganada ? "ganada" : "sin ganar"}` });
+    e.innerHTML = CORREDOR.estampa(o.objeto, o.donde);
+    return h("div", { class: "cat-postal-par" }, e, postal(o, ganada && i >= 0));
+  }))));
+
 // Celebraciones: la misma tarjeta que usará la app. Cada una carga en su cuadro final; ↻ Repetir la anima (una a la vez).
 const CELEBRACIONES = [
   ["sesion", "Sesión cumplida", {}, [T("sitio.celebra.l_hecha", { nombre: "Fácil", min: 32 }), T("sitio.celebra.l_llevas", { n: 3, total: 4 })]],

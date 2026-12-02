@@ -14,7 +14,7 @@ from sqlalchemy import select
 
 from dashboard import i18n
 from dashboard.ajustes import ConfigError
-from viaje import ciudades
+from viaje import catalogo_objetos, ciudades
 
 from . import ROOT, auth, calculo, oauth, onboarding, push, sync_web, version
 from .admin import es_admin, ve_diseno
@@ -148,7 +148,8 @@ def diseno(request: Request, usuario=Depends(actual), abre: str = ""):
         raise HTTPException(404)
     html = (SITE / "catalogo.html").read_text()
     lista = escape(json.dumps(ciudades(), ensure_ascii=False), quote=True)   # las escenas de Tu viaje, de los datos de las rutas
-    html = html.replace('<main id="catalogo"', f'<main id="catalogo" data-ciudades="{lista}"', 1)
+    objetos = escape(json.dumps(catalogo_objetos(), ensure_ascii=False), quote=True)   # lo que lleva el monito de cada ciudad de paso
+    html = html.replace('<main id="catalogo"', f'<main id="catalogo" data-ciudades="{lista}" data-objetos="{objetos}"', 1)
     return HTMLResponse(version.versionar_html(html))
 
 def data_de(request: Request, db, usuario, atleta_id: int, pref: str = "") -> Response:

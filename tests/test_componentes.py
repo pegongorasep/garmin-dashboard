@@ -127,6 +127,7 @@ def test_diseno_solo_para_admin(web_ctx):
     assert r.status_code == 200 and "Sistema de diseño" in r.text and "catalogo.js" in r.text
     lista = json.loads(unescape(re.search(r'<main id="catalogo" data-ciudades="([^"]*)"', r.text)[1]))   # las escenas de Tu viaje
     assert lista == viaje.ciudades()
+    assert json.loads(unescape(re.search(r'data-objetos="([^"]*)"', r.text)[1])) == viaje.catalogo_objetos()   # las estampitas de paso
 
 
 def test_la_liga_compartida_del_diseno_pide_entrar_y_regresa(web_ctx):

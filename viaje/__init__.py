@@ -180,3 +180,15 @@ def paso_publico(ruta: dict, km: float, idioma: str = IDIOMA_BASE) -> dict | Non
     """Lo de `paso_de` que sale por la web (`ui.viaje.paso`, `/api/viaje`): sin el id del lugar, que nunca sale en un data.json."""
     paso = paso_de(ruta, km, idioma)
     return {k: paso[k] for k in ("objeto", "donde", "dato")} if paso else None
+
+
+def catalogo_objetos(idioma: str = IDIOMA_BASE) -> list:
+    """Lo que el monito lleva de cada ciudad de en medio, para /diseno: [{id, lugar, pais, objeto, donde, dato}] en el orden de `objetos.yaml`."""
+    nombres = {}
+    for pais in PAISES:
+        d = cargar(pais, idioma)
+        for r in d["rutas"] + d["grupo"]:
+            for p in r["paradas"]:
+                nombres.setdefault(p["id"], (p["nombre"], d["corto"]))
+    return [{"id": lid, "lugar": nombres.get(lid, (lid, ""))[0], "pais": nombres.get(lid, (lid, ""))[1], "objeto": o["objeto"], "donde": o["donde"],
+             "dato": o["dato_en"] if idioma == "en" and o["dato_en"] else o["dato"]} for lid, o in objetos().items()]
