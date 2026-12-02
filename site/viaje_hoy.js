@@ -155,8 +155,9 @@ const VIAJE_HOY = (() => {
     };
   }
 
-  /** Pinta la tarjeta `el` (ya en la página) con `v` = `ui.viaje` o una de `ui.viajes_grupo`; `cuenta` = la llave de la cuenta en este teléfono (sin ella, quieto). */
-  function pintar(el, v, cuenta) {
+  /** Pinta la tarjeta `el` (ya en la página) con `v` = `ui.viaje` o una de `ui.viajes_grupo`; `cuenta` = la llave de la cuenta en este teléfono (sin ella, quieto).
+   `opciones.globo` (solo /diseno): el globito de `v.paso` siempre a la vista, sin guardar nada ni irse solo. */
+  function pintar(el, v, cuenta, opciones = {}) {
     if (!el.isConnected) return;   // Hoy se volvió a pintar mientras llegaba el código: esa tarjeta nueva se pinta aparte
     const d = dibujo(el, v), deGrupo = typeof v.grupo === "string", llave = llaveDe(cuenta, v), visto = llave ? leer(llave) : undefined;
     const miraPantalla = typeof IntersectionObserver !== "undefined";
@@ -174,13 +175,14 @@ const VIAJE_HOY = (() => {
     // Lo que dice el monito al cruzar una ciudad (`v.paso.dato`): un globito junto a él, una sola vez por teléfono y cuenta, cuando la tarjeta
     // está a la vista y ya terminó de correr. No cambia la altura de la tarjeta (va encima del dibujo) y se va solo o al tocarlo.
     const llavePaso = cuenta === undefined || cuenta === null || deGrupo || !v.paso || !v.paso.dato ? null : `viaje-paso-${cuenta}-${v.paso.objeto}`;
+    const fija = !!opciones.globo;
     function globito(repetir) {   // `repetir`: tocó al monito, sale otra vez aunque ya lo haya visto
       if (!v.paso || !v.paso.dato || deGrupo || !el.isConnected) return;
-      if (!repetir && (!llavePaso || leer(llavePaso) !== null)) return;   // visto (o el teléfono no deja recordarlo)
+      if (!repetir && !fija && (!llavePaso || leer(llavePaso) !== null)) return;   // visto (o el teléfono no deja recordarlo)
       const caja = el.querySelector(".vr-dib"), xk = d.x(v.km), W = d.ancho();
       if (!caja || xk === null || !W) return;
       caja.querySelectorAll(".vr-globo").forEach((x) => x.remove());
-      if (llavePaso) guardar(llavePaso, 1);
+      if (llavePaso && !fija) guardar(llavePaso, 1);
       const med = d.medio(), donde = Math.min(Math.max(xk, med + 2), W - med - 2), izq = donde - med - 8, der = W - donde - med - 8;
       const aDer = der >= izq, ancho = Math.min(190, Math.max(aDer ? der : izq, 110));
       const g = document.createElement("div");
@@ -192,14 +194,15 @@ const VIAJE_HOY = (() => {
       caja.appendChild(g);
       const quita = () => { g.classList.add("vr-globo-fuera"); setTimeout(() => g.remove(), 400); };
       g.addEventListener("click", quita);
-      setTimeout(quita, 7000);
+      if (!fija) setTimeout(quita, 7000);
     }
 
     if (v.paso && !deGrupo) el.querySelector(".vr-dib").addEventListener("click", (e) => { if (e.target.closest && e.target.closest(".v-corredor")) globito(true); });
     d.pinta(desde, 0, false, null, null);
-    d.arma();
-    if (typeof ResizeObserver !== "undefined") new ResizeObserver(() => { if (el.querySelector(".vr-dib").clientWidth !== d.ancho()) d.arma(); }).observe(el);
-    if (typeof document !== "undefined" && document.fonts) document.fonts.ready.then(d.arma);   // los nombres se miden con la letra puesta
+    const arma = () => { d.arma(); if (fija) globito(true); };   // armar borra el dibujo (y el globito): en /diseno vuelve a salir
+    arma();
+    if (typeof ResizeObserver !== "undefined") new ResizeObserver(() => { if (el.querySelector(".vr-dib").clientWidth !== d.ancho()) arma(); }).observe(el);
+    if (typeof document !== "undefined" && document.fonts) document.fonts.ready.then(arma);   // los nombres se miden con la letra puesta
     if (visto === undefined) return;
     if (!miraPantalla) { guardar(llave, v.km); return; }
 

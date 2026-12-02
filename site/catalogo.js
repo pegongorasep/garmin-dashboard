@@ -452,47 +452,47 @@ const estampaMuestra = (o, ganada) => {
   return e;
 };
 {
-  let pais = PAISES_OBJ[0], pose = "quieto", cuadro = 0, monitos = [];
+  let pais = PAISES_OBJ[0];
   const lista = h("div", { class: "cat-filas" });
-  const quieto = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const anima = (t) => { cuadro = 0; monitos.forEach((m) => m.pose("corre", t / 95)); if (pose === "corre") cuadro = requestAnimationFrame(anima); };
-  const poner = (p) => {
-    pose = p;
-    if (cuadro) cancelAnimationFrame(cuadro);
-    cuadro = 0;
-    if (p === "corre" && !quieto()) cuadro = requestAnimationFrame(anima);
-    else monitos.forEach((m) => m.pose(p, 0));
-  };
-  const monito = (o) => {
+  const POSES = ["quieto", "corre", "festeja", "gana"];
+  /** La tarjeta de Hoy tal cual (la misma que arma tarjetaCamino en app.js): el monito acaba de cruzar la ciudad y el globito sale a su lado. */
+  function tarjetaHoy(o) {
+    const t = o.tarjeta, num = (n) => fmt(n, n % 1 ? 1 : 0);
+    const v = { estado: "en_camino", ruta_id: o.id, ruta: t.ruta, sentido: "ida", km: t.km, total: t.total, lugares: t.lugares, foto: null, reloj: true,
+      pct: Math.round((t.km / t.total) * 1000) / 10, falta: t.falta, paso: { objeto: o.objeto, donde: o.donde, dato: o.dato } };
+    const el = h("div", { class: "card viaje-ruta ancha cat-tarjeta" },
+      h("span", { class: "vr-cab" }, h("span", { class: "vr-t" }, T("sitio.viaje.hoy_t", { ruta: t.ruta }))),
+      h("span", { class: "vr-dib", "aria-hidden": "true" }),
+      h("span", { class: "vr-pie" }, h("span", { class: "vr-falta" }, T("sitio.viaje.hoy_falta", { n: num(t.falta.km), lugar: t.falta.lugar })),
+        h("span", { class: "vr-km" }, T("sitio.viaje.hoy_km", { km: num(t.km), total: fmt(t.total, 0) }))),
+      h("span", { class: "vr-mapa" }, T("sitio.viaje.hoy_mapa")));
+    queueMicrotask(() => VIAJE_HOY.pintar(el, v, undefined, { globo: true }));   // ya en la página; sin cuenta no corre ni guarda nada
+    return el;
+  }
+  const poses = (o) => h("div", { class: "cat-poses" }, POSES.map((p) => {
     const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
     svg.setAttribute("viewBox", "-44 -86 88 96");
     svg.setAttribute("role", "img");
-    svg.setAttribute("aria-label", `${o.lugar}: ${o.objeto} ${o.donde === "mano" ? "en la mano" : "en la cabeza"}`);
+    svg.setAttribute("aria-label", `${o.lugar}: ${p}`);
     const m = CORREDOR.monito(svg, { reloj: true, color: "var(--viaje-g1)", paso: { objeto: o.objeto, donde: o.donde } });
     m.coloca(0, 0, 1, 1);
-    m.pose(pose, 0);
-    monitos.push(m);
+    m.pose(p, 0);
     return svg;
-  };
+  }));
   function pintarLista() {
-    if (cuadro) cancelAnimationFrame(cuadro);
-    cuadro = 0;
-    monitos = [];
     lista.replaceChildren(...OBJETOS_VIAJE.filter((o) => o.pais === pais).map((o) => h("section", { class: "cat-fila", "aria-label": o.lugar },
       h("h4", {}, o.lugar, h("small", {}, o.donde === "mano" ? "en la mano · sin reloj" : "en la cabeza · con reloj")),
       h("div", { class: "cat-fila-cuerpo" },
-        h("div", { class: "cat-monito" }, monito(o), h("div", { class: "cat-globo", role: "note" }, o.dato)),
+        o.tarjeta ? tarjetaHoy(o) : h("p", { class: "que" }, "Ninguna ruta personal pasa por aquí todavía."),
+        poses(o),
         h("div", { class: "cat-postales" },
           h("div", { class: "cat-postal-par" }, estampaMuestra(o, true), postal(o, true)),
           h("div", { class: "cat-postal-par" }, estampaMuestra(o, false), postal(o, false)))))));
-    if (pose === "corre") poner("corre");
   }
   pintarLista();
-  def("Tu viaje", "Lo que lleva el monito y sus estampitas", "viaje/objetos.yaml", "Por país, una fila por ciudad de en medio: el monito con lo que lleva de ahí (en la cabeza con el reloj puesto, o en la mano derecha sin reloj; al festejar abre los brazos para no taparse), el globito con su dato y la estampita del pasaporte con su postal, ganada (dibujo al frente; ciudad, dato y fecha atrás) y sin ganar (gris y punteada). Solo el monito propio, en Hoy y en el mapa personal.",
+  def("Tu viaje", "Lo que lleva el monito y sus estampitas", "viaje/objetos.yaml", "Por país, una fila por ciudad de en medio. Arriba, la tarjeta de Hoy como sale en la app justo después de cruzar la ciudad: el monito con lo que lleva de ahí (en la cabeza con el reloj puesto, o en la mano derecha sin reloj) y su globito al lado. Luego sus cuatro poses (con algo en la mano, «festeja» abre los brazos para no taparse) y la estampita del pasaporte con su postal, ganada (dibujo al frente; ciudad, dato y fecha atrás) y sin ganar (gris y punteada). Solo el monito propio. En el mapa todavía no sale el texto.",
     ...(PAISES_OBJ.length > 1 ? [DS.segmento({ etiqueta: "País", modo: "grupo", id: "cat-pais-obj", activo: pais, onCambio: (id) => { pais = id; pintarLista(); },
       opciones: PAISES_OBJ.map((x) => ({ id: x, texto: x })) })] : []),
-    DS.segmento({ etiqueta: "Pose", modo: "grupo", id: "cat-pose", activo: "quieto", onCambio: poner,
-      opciones: [{ id: "quieto", texto: "Quieto" }, { id: "corre", texto: "Corre" }, { id: "festeja", texto: "Festeja" }, { id: "gana", texto: "Gana" }] }),
     lista);
 }
 

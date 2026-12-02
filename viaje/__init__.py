@@ -183,12 +183,22 @@ def paso_publico(ruta: dict, km: float, idioma: str = IDIOMA_BASE) -> dict | Non
 
 
 def catalogo_objetos(idioma: str = IDIOMA_BASE) -> list:
-    """Lo que el monito lleva de cada ciudad de en medio, para /diseno: [{id, lugar, pais, objeto, donde, dato}] en el orden de `objetos.yaml`."""
-    nombres = {}
+    """Lo que el monito lleva de cada ciudad de en medio, para /diseno: [{id, lugar, pais, objeto, donde, dato, tarjeta}] en el orden de
+    `objetos.yaml`. `tarjeta` = lo que necesita la tarjeta de Hoy de la primera ruta personal que pasa por ahí (en el km justo después de cruzar el
+    lugar): {ruta, total, km, lugares[{nombre, km, dibujo}], falta {lugar, km}}; None si ninguna ruta personal pasa por ese lugar."""
+    nombres, tarjetas = {}, {}
     for pais in PAISES:
         d = cargar(pais, idioma)
         for r in d["rutas"] + d["grupo"]:
             for p in r["paradas"]:
                 nombres.setdefault(p["id"], (p["nombre"], d["corto"]))
+        for r in d["rutas"]:
+            lugares = [{"nombre": d["inicio"]["nombre"], "km": 0, "dibujo": d["inicio"]["dibujo"]}] + [
+                {"nombre": p["nombre"], "km": p["km"], "dibujo": p["dibujo"]} for p in r["paradas"]]
+            for k, p in enumerate(r["paradas"][:-1]):
+                sigue = r["paradas"][k + 1]
+                km = round(p["km"] + min(2.0, (sigue["km"] - p["km"]) / 3), 1)
+                tarjetas.setdefault(p["id"], {"ruta": r["nombre"], "total": r["km"], "km": km, "lugares": lugares,
+                                              "falta": {"lugar": sigue["nombre"], "km": round(sigue["km"] - km, 1)}})
     return [{"id": lid, "lugar": nombres.get(lid, (lid, ""))[0], "pais": nombres.get(lid, (lid, ""))[1], "objeto": o["objeto"], "donde": o["donde"],
-             "dato": o["dato_en"] if idioma == "en" and o["dato_en"] else o["dato"]} for lid, o in objetos().items()]
+             "dato": o["dato_en"] if idioma == "en" and o["dato_en"] else o["dato"], "tarjeta": tarjetas.get(lid)} for lid, o in objetos().items()]
