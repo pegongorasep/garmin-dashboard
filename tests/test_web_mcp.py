@@ -179,3 +179,12 @@ def test_sin_plan_las_herramientas_de_plan_dan_rechazo_claro(web_ctx):
             assert err and "no tiene plan de running" in txt, (herr, txt)
         err, txt = llamar(cl, tok, "resumen_hoy")
         assert "no tiene plan de running" not in txt
+
+
+def test_mcp_responde_json_directo_sin_dejar_la_conexion_abierta(web_ctx):
+    """json_response: cada POST /mcp termina al contestar (no queda abierto como flujo de eventos; ahorra tiempo de Cloud Run)."""
+    uid, _ = listo(web_ctx, "a@x.com")
+    tok = token_para(web_ctx, uid)
+    with web_ctx.cliente() as cl:
+        r = rpc(cl, tok, "tools/list")
+        assert r.status_code == 200 and r.headers["content-type"].startswith("application/json")

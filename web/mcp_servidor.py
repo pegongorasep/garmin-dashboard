@@ -336,7 +336,7 @@ def montar_mcp(app, settings) -> None:
     host = urlsplit(base).netloc
     seguridad = TransportSecuritySettings(enable_dns_rebinding_protection=True, allowed_hosts=[host, "localhost:*", "127.0.0.1:*"],
                                           allowed_origins=[base, "https://claude.ai", "https://chatgpt.com"])
-    interna = srv.streamable_http_app(streamable_http_path="/", stateless_http=True, transport_security=seguridad)
+    interna = srv.streamable_http_app(streamable_http_path="/", stateless_http=True, json_response=True, transport_security=seguridad)
     reto = f'Bearer resource_metadata="{base}/.well-known/oauth-protected-resource"'
 
     def quien(token) -> int | None:
