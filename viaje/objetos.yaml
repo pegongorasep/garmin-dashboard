@@ -1,0 +1,34 @@
+# Lo que el monito lleva de cada lugar de paso (Tu viaje): una entrada por id de lugar (el mismo de las paradas de los yaml de país).
+# `objeto`: el dibujo (lo pinta site/corredor.js: torta, jipi, gorro, cubo, waffle, gorra). `donde`: «cabeza» (con el reloj puesto) o
+# «mano» (la mano derecha; sin reloj mientras lo lleva). `dato`: lo que dice el globito al cruzar (máx. ~90 caracteres); `dato_en` es opcional.
+# Solo cuentan los lugares de en medio de la ruta: el destino ya tiene su escena y su sello. Lugar sin entrada = no cambia lo que lleva.
+valladolid:
+  objeto: torta
+  donde: mano
+  dato: Parada de cenotes y de cochinita. Ya te ganaste la torta.
+  dato_en: A stop for cenotes and cochinita. You've earned the torta.
+tixkokob:
+  objeto: jipi
+  donde: cabeza
+  dato: Aquí se tejen hamacas de henequén. Tu sombrero, obligatorio.
+  dato_en: They weave henequen hammocks here. Your hat is mandatory.
+delft:
+  objeto: gorro
+  donde: cabeza
+  dato: Delft puso el azul en la porcelana. Tú, el azul del cansancio.
+  dato_en: Delft put the blue in porcelain. You brought the blue of tiredness.
+rotterdam:
+  objeto: cubo
+  donde: mano
+  dato: Las casas cubo de Róterdam están inclinadas 45°. Tus piernas también.
+  dato_en: Rotterdam's cube houses are tilted 45°. So are your legs.
+utrecht:
+  objeto: waffle
+  donde: mano
+  dato: El stroopwafel nació en Gouda, aquí cerquita. Te lo ganaste.
+  dato_en: The stroopwafel was born in Gouda, right nearby. You earned it.
+haarlem:
+  objeto: gorra
+  donde: cabeza
+  dato: En Haarlem se armó la locura de los tulipanes de 1637.
+  dato_en: Haarlem was the center of the 1637 tulip craze.

@@ -145,3 +145,32 @@ def ciudades(idioma: str = IDIOMA_BASE) -> list:
         out.append(ciudad(inicio, primero, inicio, km))
         out += [ciudad(fin, inicio, fin, km) for fin, km in destinos.values()]
     return out
+
+
+OBJETOS = ("torta", "jipi", "gorro", "cubo", "waffle", "gorra")   # los dibujos que sabe pintar site/corredor.js
+DONDE = ("cabeza", "mano")
+_OBJETOS: dict = {}
+
+
+def objetos() -> dict:
+    """`viaje/objetos.yaml` validado (una vez por proceso): {id de lugar: {objeto, donde, dato, dato_en}}."""
+    if not _OBJETOS:
+        crudo = yaml.safe_load((CARPETA / "objetos.yaml").read_text(encoding="utf-8")) or {}
+        for lid, x in crudo.items():
+            _id_lugar(lid, "objetos")
+            if not isinstance(x, dict) or x.get("objeto") not in OBJETOS or x.get("donde") not in DONDE or not x.get("dato"):
+                raise ViajeError(f"objetos/{lid}: pide objeto ({', '.join(OBJETOS)}), donde (cabeza|mano) y dato")
+            _OBJETOS[lid] = {"objeto": x["objeto"], "donde": x["donde"], "dato": str(x["dato"]), "dato_en": str(x.get("dato_en") or "")}
+    return _OBJETOS
+
+
+def paso_de(ruta: dict, km: float, idioma: str = IDIOMA_BASE) -> dict | None:
+    """Lo que el monito lleva con `km` avanzados en `ruta` (vista en su sentido): el último lugar de en medio ya cruzado que tenga entrada en
+    `objetos.yaml`. -> {lugar, objeto, donde, dato} o None (aún no cruza ninguno; el destino no cuenta)."""
+    todos = objetos()
+    for p in reversed(ruta["paradas"][:-1]):
+        if p["km"] <= km + 1e-6 and p["id"] in todos:
+            o = todos[p["id"]]
+            dato = o["dato_en"] if idioma == "en" and o["dato_en"] else o["dato"]
+            return {"lugar": p["id"], "objeto": o["objeto"], "donde": o["donde"], "dato": dato}
+    return None

@@ -35,6 +35,12 @@ def _lugares_valen(lugares) -> bool:
     return isinstance(lugares, list) and all(isinstance(x, dict) and set(x) == {"nombre", "km", "dibujo"} for x in lugares)
 
 
+def _paso_vale(paso) -> bool:
+    """Lo que lleva el monito en Hoy: solo el id del lugar, el dibujo, dónde va y el texto del globito."""
+    return (isinstance(paso, dict) and set(paso) == {"lugar", "objeto", "donde", "dato"} and paso["donde"] in ("cabeza", "mano")
+            and re.fullmatch(r"[a-z][a-z0-9_]{0,29}", str(paso["lugar"])) is not None and isinstance(paso["dato"], str))
+
+
 def _foto_vale(foto) -> bool:
     return foto is None or bool(re.fullmatch(r"/perfil/foto/\d+", str(foto)))
 
@@ -96,12 +102,13 @@ def problemas(datos: dict) -> list:
     if viaje is not None:
         tarjeta = {"estado", "ruta_id", "ruta", "sentido", "km", "total", "lugares", "foto"}
         formas = {"invitar": {"estado", "ocultar"}, "en_camino": tarjeta | {"pct", "falta"}, "llego": tarjeta}
-        if not isinstance(viaje, dict) or set(viaje) - {"reloj"} != formas.get(viaje.get("estado"), None):
+        if not isinstance(viaje, dict) or set(viaje) - {"reloj", "paso"} != formas.get(viaje.get("estado"), None):
             out.append("ui.viaje no vale")
         elif "lugares" in viaje and not (
                 _lugares_valen(viaje["lugares"]) and _foto_vale(viaje["foto"])
                 and viaje["sentido"] in ("ida", "regreso")
-                and ("falta" not in viaje or set(viaje["falta"]) == {"lugar", "km"})):
+                and ("falta" not in viaje or set(viaje["falta"]) == {"lugar", "km"})
+                and ("paso" not in viaje or _paso_vale(viaje["paso"]))):
             out.append("ui.viaje no vale")
     de_grupo = (datos.get("ui") or {}).get("viajes_grupo")   # los viajes de grupo en Hoy
     if de_grupo is not None and not (isinstance(de_grupo, list) and all(_viaje_grupo_vale(x) for x in de_grupo)):
