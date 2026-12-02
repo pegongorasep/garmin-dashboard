@@ -1,0 +1,106 @@
+import io
+
+from openpyxl import Workbook
+
+from ayudas import csrf_de, nuevo
+from web import inbody_haiku
+from web.modelos import Coach, InBody, LecturaInbody
+
+PNG = b"\x89PNG\r\n\x1a\n" + b"0" * 50
+
+
+def _xlsx(filas):
+    wb = Workbook()
+    ws = wb.active
+    for f in filas:
+        ws.append(f)
+    b = io.BytesIO()
+    wb.save(b)
+    return b.getvalue()
+
+
+def _subir(cl, datos, nombre="hoja.xlsx", url="/cuerpo/subir"):
+    tok = csrf_de(cl.get("/cuerpo").text)
+    return cl.post(url, data={"csrf": tok}, files={"archivo": (nombre, datos)})
+
+
+def test_xlsx_bueno_precarga(web_ctx):
+    uid, cl = nuevo(web_ctx)
+    d = _xlsx([["Weight", 80.5], ["Percent Body Fat", 18.4], ["Date", "2026-11-20"]])
+    r = _subir(cl, d)
+    assert r.status_code == 200 and 'value="80.5"' in r.text and 'value="2026-11-20"' in r.text
+    assert "Revisa los números antes de guardar" in r.text
+    with web_ctx.sesiones() as db:
+        assert db.query(InBody).count() == 0
+
+
+def test_aviso_si_ya_existe_la_fecha(web_ctx):
+    uid, cl = nuevo(web_ctx)
+    with web_ctx.sesiones() as db:
+        db.add(InBody(usuario_id=uid, fecha="2026-11-20", valores={"fecha": "2026-11-20", "peso_kg": 80.0}))
+        db.commit()
+    r = _subir(cl, _xlsx([["Weight", 80.5], ["Date", "2026-11-20"]]))
+    assert "se reemplazará" in r.text
+
+
+def test_basura_y_vacio_y_grande(web_ctx):
+    uid, cl = nuevo(web_ctx)
+    assert "Formato no reconocido" in _subir(cl, b"hola mundo").text
+    assert _subir(cl, b"hola mundo").status_code == 400
+    assert "más de 8 MB" in _subir(cl, b"%PDF-" + b"0" * (8 * 1024 * 1024)).text
+
+
+def test_excel_sin_nada_formulario_vacio(web_ctx):
+    uid, cl = nuevo(web_ctx)
+    r = _subir(cl, _xlsx([["nada", "util"]]))
+    assert r.status_code == 200 and "escríbela a mano" in r.text or "no está disponible" in r.text
+
+
+def test_foto_con_haiku_falso_registra_lectura(web_ctx, monkeypatch):
+    uid, cl = nuevo(web_ctx)
+    web_ctx.app.state.settings.anthropic_api_key = "k"
+    monkeypatch.setattr(inbody_haiku, "leer_imagen", lambda s, d, t, cliente=None: {"peso_kg": 77.7, "fecha": "2026-11-21"})
+    r = _subir(cl, PNG, "foto.png")
+    assert 'value="77.7"' in r.text and 'value="2026-11-21"' in r.text
+    with web_ctx.sesiones() as db:
+        assert db.query(LecturaInbody).count() == 1
+
+
+def test_tope_alcanzado(web_ctx, monkeypatch):
+    uid, cl = nuevo(web_ctx)
+    web_ctx.app.state.settings.anthropic_api_key = "k"
+    llamadas = []
+    monkeypatch.setattr(inbody_haiku, "leer_imagen", lambda *a, **k: llamadas.append(1) or {})
+    with web_ctx.sesiones() as db:
+        for _ in range(inbody_haiku.LECTURAS_HAIKU_MES):
+            inbody_haiku.registrar_lectura(db, uid)
+        db.commit()
+    r = _subir(cl, PNG, "foto.png")
+    assert "lecturas con IA de este mes" in r.text and not llamadas
+
+
+def test_sin_llave(web_ctx, monkeypatch):
+    uid, cl = nuevo(web_ctx)
+    web_ctx.app.state.settings.anthropic_api_key = ""
+    llamadas = []
+    monkeypatch.setattr(inbody_haiku, "leer_imagen", lambda *a, **k: llamadas.append(1) or {})
+    r = _subir(cl, PNG, "foto.png")
+    assert r.status_code == 200 and "no está disponible" in r.text and not llamadas
+
+
+def test_sin_csrf_403(web_ctx):
+    uid, cl = nuevo(web_ctx)
+    assert cl.post("/cuerpo/subir", files={"archivo": ("a.xlsx", b"x")}).status_code == 403
+
+
+def test_coach_y_sin_permiso(web_ctx):
+    uid_a, cl_a = nuevo(web_ctx, "a@x.com")
+    uid_c, cl_c = nuevo(web_ctx, "coach@x.com")
+    uid_b, cl_b = nuevo(web_ctx, "b@x.com")
+    with web_ctx.sesiones() as db:
+        db.add(Coach(atleta_id=uid_a, coach_id=uid_c))
+        db.commit()
+    d = _xlsx([["Weight", 80.5]])
+    r = _subir(cl_c, d, url=f"/a/{uid_a}/cuerpo/subir")
+    assert r.status_code == 200 and f'action="/a/{uid_a}/cuerpo/nuevo"' in r.text
+    assert _subir(cl_b, d, url=f"/a/{uid_a}/cuerpo/subir").status_code == 404

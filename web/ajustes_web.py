@@ -406,6 +406,63 @@ def guardar(request, form, usuario, db, atleta_id, fecha=None):
                            f"{verbo} la medición InBody del {med['fecha']} (peso {med['peso_kg']} kg)", {"inbody": nuevas})
     return RedirectResponse(f"{prefijo(usuario, atleta)}/cuerpo?ok=1", 303)
 
+MAX_HOJA_BYTES = 8 * 1024 * 1024
+
+
+def _leer_hoja(request, db, atleta, archivo) -> tuple[dict, str | None]:
+    """Lee la hoja subida (nunca se guarda). Devuelve (campos, clave i18n del aviso o None). Sin Haiku si hay peso de Excel/PDF."""
+    from . import inbody_haiku, inbody_lectura as il
+    datos = archivo.file.read(MAX_HOJA_BYTES + 1) if archivo is not None and getattr(archivo, "filename", "") else b""
+    if not datos:
+        return {}, "cuerpo.subir_sin_archivo"
+    if len(datos) > MAX_HOJA_BYTES:
+        return {}, "cuerpo.subir_grande"
+    tipo = il.detectar_tipo(datos)
+    if tipo is None:
+        return {}, "cuerpo.subir_formato"
+    campos: dict = {}
+    if tipo == "xlsx":
+        campos = il.extraer_campos(il.leer_excel(datos))
+    elif tipo == "pdf":
+        campos = il.extraer_campos(il.leer_pdf(datos))
+    if campos.get("peso_kg") is not None:
+        return campos, None
+    s = request.app.state.settings
+    if not s.anthropic_api_key:
+        return campos, "cuerpo.subir_sin_ia"
+    if inbody_haiku.lecturas_del_mes(db, atleta.id) >= inbody_haiku.LECTURAS_HAIKU_MES:
+        return campos, "cuerpo.subir_tope"
+    db.commit()   # suelta la conexión antes de la llamada de red
+    leido = inbody_haiku.leer_imagen(s, datos, tipo)
+    inbody_haiku.registrar_lectura(db, atleta.id)
+    db.commit()
+    return (leido or campos), None
+
+
+def subir(request, form, usuario, db, atleta_id):
+    atleta, redir = resolver(db, usuario, atleta_id)
+    if redir:
+        return redir
+    t = request.state.t
+    campos, clave = _leer_hoja(request, db, atleta, form.get("archivo"))
+    if clave in ("cuerpo.subir_sin_archivo", "cuerpo.subir_grande", "cuerpo.subir_formato"):
+        return render(request, "cuerpo.html", status=400, error=t(clave), ok=None,
+                      meds=sorted(_cargar(db, atleta), key=lambda x: x["fecha"], reverse=True),
+                      completas=lambda x: all(x.get(k) is not None for k in ("peso_kg", "mme_kg", "pgc")), **ctx(db, usuario, atleta))
+    med = {k: v for k, v in campos.items() if k in {c[0] for c in CAMPOS_CUERPO} or k in ("fecha", "hora")}
+    hoy = date.today().isoformat()
+    fecha = med.get("fecha") or hoy
+    med["fecha"] = fecha
+    if med.get("peso_kg") is not None:
+        aviso = t("cuerpo.subir_revisa")
+        if any(x["fecha"] == fecha for x in _cargar(db, atleta)):
+            aviso += " " + t("cuerpo.subir_reemplaza", fecha=fecha)
+    else:
+        aviso = t(clave) if clave else t("cuerpo.subir_nada")
+    return render(request, "cuerpo_form.html", med=med, editando=False, orig=None, error=None, aviso_hoja=aviso,
+                  **ctx(db, usuario, atleta))
+
+
 def borrar(request, form, usuario, db, atleta_id, fecha):
     atleta, redir = resolver(db, usuario, atleta_id)
     if redir:
@@ -430,6 +487,10 @@ def cuerpo_nuevo_post(request: Request, atleta_id: int | None = None, form=Depen
     return guardar(request, form, usuario, db, atleta_id)
 
 
+def cuerpo_subir_post(request: Request, atleta_id: int | None = None, form=Depends(formulario), usuario=Depends(actual), db=Depends(get_db)):
+    return subir(request, form, usuario, db, atleta_id)
+
+
 def cuerpo_editar(request: Request, fecha: str, atleta_id: int | None = None, usuario=Depends(actual), db=Depends(get_db)):
     return formulario_get(request, usuario, db, atleta_id, fecha)
 
@@ -446,6 +507,7 @@ for base in ("", "/a/{atleta_id}"):
     router.get(f"{base}/cuerpo")(cuerpo_lista)
     router.get(f"{base}/cuerpo/nuevo")(cuerpo_nuevo)
     router.post(f"{base}/cuerpo/nuevo")(cuerpo_nuevo_post)
+    router.post(f"{base}/cuerpo/subir")(cuerpo_subir_post)
     router.get(base + "/cuerpo/{fecha}/editar")(cuerpo_editar)
     router.post(base + "/cuerpo/{fecha}/editar")(cuerpo_editar_post)
     router.post(base + "/cuerpo/{fecha}/borrar")(cuerpo_borrar)
