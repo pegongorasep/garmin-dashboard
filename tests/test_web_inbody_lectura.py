@@ -68,3 +68,14 @@ def test_tipos_y_basura():
     assert il.detectar_tipo(b"PK\x03\x04nada") is None
     assert il.leer_excel(b"x") == [] and il.leer_pdf(b"x") == ""
     assert il.extraer_campos([]) == {}
+
+
+def test_csv_de_inbody_con_fecha_compacta():
+    from web import inbody_lectura as il
+    csv = ("﻿Date,Measurement device.,Weight(kg),Skeletal Muscle Mass(kg),Body Fat Mass(kg),BMI(kg/m²),"
+           "Percent Body Fat(%),InBody Score,Visceral Fat Area(cm²),Visceral Fat Level(Level)\n"
+           "20261028161629,570,64.0,25.3,17.7,24.4,27.7,80,-,7\n").encode()
+    assert il.detectar_tipo(csv) == "csv"
+    c = il.extraer_csv(csv)
+    assert c == {"peso_kg": 64.0, "mme_kg": 25.3, "masa_grasa_kg": 17.7, "imc": 24.4, "pgc": 27.7,
+                 "puntuacion": 80, "grasa_visceral": 7, "fecha": "2026-10-28", "hora": "16:16"}

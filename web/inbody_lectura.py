@@ -42,7 +42,11 @@ def detectar_tipo(datos: bytes) -> str | None:
                     return "xlsx"
         except zipfile.BadZipFile:
             return None
-    return None
+    try:
+        cab = datos[:4000].decode("utf-8-sig").splitlines()[0]
+    except (UnicodeDecodeError, IndexError):
+        return None
+    return "csv" if cab.count(",") >= 3 or cab.count(";") >= 3 else None
 
 
 def _norm(s) -> str:
@@ -80,6 +84,47 @@ def _numero(s) -> float | None:
         return float(s)
     m = _NUM.search(str(s))
     return float(m.group().replace(",", ".")) if m else None
+
+
+def extraer_csv(datos: bytes) -> dict:
+    """CSV de InBody (una fila de títulos y una o más mediciones; Date = AAAAMMDDhhmmss): la medición más nueva."""
+    import csv
+    try:
+        texto = datos.decode("utf-8-sig")
+        sep = ";" if texto.splitlines()[0].count(";") > texto.splitlines()[0].count(",") else ","
+        filas = [f for f in csv.reader(io.StringIO(texto), delimiter=sep) if any(c.strip() for c in f)]
+    except (UnicodeDecodeError, IndexError, csv.Error):
+        return {}
+    if len(filas) < 2:
+        return {}
+    cab, cuerpo = filas[0], filas[1:]
+    i_fecha = next((i for i, c in enumerate(cab) if _norm(c) in ("date", "fecha")), None)
+    fila = max(cuerpo, key=lambda f: f[i_fecha].strip() if i_fecha is not None and i_fecha < len(f) else "")
+    rangos = {c[0]: (c[3], c[4]) for c in CAMPOS_CUERPO}
+    out: dict = {}
+    for i, titulo in enumerate(cab):
+        hallado = _clave_de(_norm(titulo))
+        if not hallado or hallado[0] in out or i >= len(fila):
+            continue
+        n = _numero(fila[i]) if _NUM.fullmatch(fila[i].strip().replace(",", ".")) else None
+        if n is not None and rangos[hallado[0]][0] <= n <= rangos[hallado[0]][1]:
+            out[hallado[0]] = int(n) if hallado[0] in ("grasa_visceral", "puntuacion", "altura_cm") and n == int(n) else n
+    if i_fecha is not None and i_fecha < len(fila):
+        m = re.fullmatch(r"(\d{4})(\d{2})(\d{2})(?:(\d{2})(\d{2})\d{2})?", fila[i_fecha].strip())
+        if m:
+            try:
+                out["fecha"] = date(int(m[1]), int(m[2]), int(m[3])).isoformat()
+                if m[4]:
+                    out["hora"] = f"{m[4]}:{m[5]}"
+            except ValueError:
+                pass
+        else:
+            fecha, hora = _fecha_hora([[fila[i_fecha]]])
+            if fecha:
+                out["fecha"] = fecha
+            if hora:
+                out["hora"] = hora
+    return out
 
 
 def _lineas(fuente) -> list[list]:

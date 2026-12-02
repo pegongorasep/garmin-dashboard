@@ -423,6 +423,8 @@ def _leer_hoja(request, db, atleta, archivo) -> tuple[dict, str | None]:
     campos: dict = {}
     if tipo == "xlsx":
         campos = il.extraer_campos(il.leer_excel(datos))
+    elif tipo == "csv":
+        campos = il.extraer_csv(datos)
     elif tipo == "pdf":
         campos = il.extraer_campos(il.leer_pdf(datos))
     if campos.get("peso_kg") is not None:
