@@ -1,8 +1,15 @@
+{% from "componentes.html" import boton, tarjeta %}
+{% call tarjeta(t("cuerpo.subir"), "subir-hoja") %}
 <form class="pila" method="post" action="{{ pref }}/cuerpo/subir" enctype="multipart/form-data">
   <input type="hidden" name="csrf" value="{{ csrf }}">
-  <p class="pag-s">{{ t("cuerpo.subir_ayuda") }}</p>
-  <ul class="pag-s"><li>{{ t("cuerpo.subir_ayuda_foto") }}</li><li>{{ t("cuerpo.subir_ayuda_archivo") }}</li><li>{{ t("cuerpo.subir_ayuda_pdf") }}</li></ul>
-  <input type="file" name="archivo" accept=".xlsx,.csv,.pdf,image/*" required aria-label="{{ t('cuerpo.subir_archivo') }}">
-  <div class="acciones">{{ boton(t("cuerpo.subir"), "sec", tipo="submit") }}</div>
-  <p class="pag-s">{{ t("cuerpo.subir_privacidad") }}</p>
+  <p class="subir-hoja-t">{{ t("cuerpo.subir_ayuda") }}</p>
+  <ul class="subir-hoja-pasos">
+    <li>{{ t("cuerpo.subir_ayuda_foto") }}</li>
+    <li>{{ t("cuerpo.subir_ayuda_archivo") }}</li>
+    <li>{{ t("cuerpo.subir_ayuda_pdf") }}</li>
+  </ul>
+  <input class="subir-hoja-archivo" type="file" name="archivo" accept=".xlsx,.csv,.pdf,image/*" required aria-label="{{ t('cuerpo.subir_archivo') }}">
+  <div class="acciones">{{ boton(t("cuerpo.subir_boton"), tipo="submit") }}</div>
+  <p class="pag-s subir-hoja-priv">{{ t("cuerpo.subir_privacidad") }}</p>
 </form>
+{% endcall %}

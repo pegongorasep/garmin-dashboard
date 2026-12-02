@@ -41,7 +41,7 @@ def test_excel_ingles():
                ["Date", datetime(2026, 11, 20, 8, 30)]])
     c = il.extraer_campos(il.leer_excel(d))
     assert c == {"puntuacion": 78, "peso_kg": 80.5, "mme_kg": 35.2, "pgc": 18.4, "masa_grasa_kg": 14.8,
-                 "grasa_visceral": 6, "altura_cm": 178, "imc": 25.4, "fecha": "2026-11-20", "hora": "08:30"}
+                 "grasa_visceral": 6, "imc": 25.4, "fecha": "2026-11-20", "hora": "08:30"}
 
 
 def test_excel_espanol_y_rango():

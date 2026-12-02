@@ -19,7 +19,6 @@ ETIQUETAS = {
     "masa_grasa_kg": ["body fat mass", "masa de grasa corporal", "masa grasa", "bfm"],
     "grasa_visceral": ["visceral fat level", "nivel de grasa visceral", "grasa visceral"],
     "puntuacion": ["inbody score", "puntuacion inbody", "puntuacion de inbody"],
-    "altura_cm": ["height", "estatura", "altura"],
     "imc": ["bmi", "imc", "indice de masa corporal", "body mass index"],
 }
 _NUM = re.compile(r"-?\d+(?:[.,]\d+)?")

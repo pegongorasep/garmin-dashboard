@@ -319,7 +319,7 @@ def historial_deshacer_atleta(request: Request, atleta_id: int, cambio_id: int, 
 CAMPOS_CUERPO = [("peso_kg", "Peso (kg)", True, 20, 400), ("pgc", "Grasa corporal (%)", False, 1, 70),
                  ("mme_kg", "Masa muscular esquelética (kg)", False, 5, 120), ("masa_grasa_kg", "Masa grasa (kg)", False, 1, 250),
                  ("grasa_visceral", "Grasa visceral (nivel)", False, 0, 40), ("puntuacion", "Puntuación InBody", False, 0, 100),
-                 ("altura_cm", "Estatura (cm)", False, 100, 250), ("imc", "IMC", False, 8, 70)]
+                 ("imc", "IMC", False, 8, 70)]   # la estatura no se pide: es fija (las mediciones viejas la conservan)
 
 
 def medicion_desde_form(f, previa: dict | None = None) -> dict:

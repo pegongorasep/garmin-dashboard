@@ -301,3 +301,10 @@ form:has(input[name="objetivo"][value="carrera"]:checked) .pn-carrera { display:
 .recorte-zoom { display: flex; gap: var(--space-12); align-items: center; font: 600 20px/1 var(--font-sans); color: var(--ink-2); }
 .recorte-zoom input { flex: 1; min-width: 0; min-height: 44px; accent-color: var(--accent); }
 .recorte-botones { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-8); }
+
+/* Subir la hoja de InBody (cuerpo.html y cuerpo_form.html): tarjeta con pasos, selector de archivo y botón. */
+.subir-hoja-t { margin: 0; font: 400 14px/20px var(--font-sans); color: var(--ink-2); }
+.subir-hoja-pasos { margin: 0; padding-left: 1.2em; display: grid; gap: var(--space-8); font: 400 14px/20px var(--font-sans); color: var(--ink); }
+.subir-hoja-archivo { width: 100%; padding: var(--space-12); border: 1px dashed var(--grid); border-radius: var(--radius-control); background: var(--page); color: var(--ink-2); font: 400 13px/18px var(--font-sans); box-sizing: border-box; }
+.subir-hoja-archivo::file-selector-button { margin-right: var(--space-12); padding: var(--space-8) var(--space-12); border: 0; border-radius: var(--radius-pill); background: var(--accent-bg); color: var(--accent); font: 600 13px/1 var(--font-sans); cursor: pointer; }
+.subir-hoja-priv { margin: 0; font-size: 12.5px; line-height: 17px; color: var(--muted); }
