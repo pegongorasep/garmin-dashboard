@@ -51,7 +51,8 @@ def test_refrescar_trae_lo_ultimo_sin_aviso(web_ctx):
     assert "const FIJOS = /^\\/(fuentes\\/|icono-)/;" in sw
     assert sw.count("hit || fetch(r)") == 1   # copia primero solo en lo fijo
     assert "if (volvio) return ofrecer(worker);" in js and "volvio = true" in js
-    assert js.count("llego(") == 3 and js.count("ofrecer(") == 2   # todo lo que llega pasa por llego()
+    assert js.count("llego(") == 3   # todo lo que llega solo pasa por llego(); ofrecer( se llama además desde el número del pie (a mano)
+    assert js.count("ofrecer(") == 4 and "[data-version-app]" in js
 
 
 def test_sw_no_guarda_las_respuestas_de_grupos():

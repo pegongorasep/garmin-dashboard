@@ -132,7 +132,18 @@ def test_gzip_se_conserva_y_head(web_ctx):
 
 def test_sw_sin_version_y_no_intercepta_archivos_con_v():
     sw = (RAIZ / "site" / "sw.js").read_text(encoding="utf-8")
-    assert 'VERSION = "v185"' in sw and 'url.searchParams.has("v")' in sw
+    assert 'VERSION = "v186"' in sw and 'url.searchParams.has("v")' in sw
     lista = sw[sw.index("const ESTATICOS"):sw.index("const PROHIBIDO")]
     assert not re.search(r"\.(js|css)\"", lista)
     assert "/i18n/es.json" in lista and "/fuentes/Lexend-latin.woff2" in lista
+
+
+def test_el_pie_muestra_la_version_de_la_app_y_el_cuadro_trae_los_textos(web_ctx):
+    from ayudas import nuevo
+    from web import version
+    v = version.version_app()
+    assert v.startswith("v") and v[1:].isdigit()
+    uid, cl = nuevo(web_ctx)
+    h = cl.get("/cuerpo").text
+    assert f"data-version-app>{v}</button>" in h and "data-cuerpo-v=" in h and "data-al-dia=" in h
+    assert f"data-version-app>{v}</button>" in cl.get("/").text

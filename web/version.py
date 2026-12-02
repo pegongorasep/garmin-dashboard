@@ -56,6 +56,25 @@ def es_version_buena(ruta: str, v: str | None) -> bool:
     return bool(v) and _ES_VERSION.fullmatch(v) is not None and v == version_de(ruta)
 
 
+_VERSION_SW = re.compile(r'const VERSION = "(v\d+)"')
+_APP: dict[str, tuple[tuple, str]] = {}
+
+
+def version_app() -> str:
+    """El número de la app («v186»): el `VERSION` de `site/sw.js`, el mismo que hace ofrecer la actualización. Vacío si no se lee."""
+    arch = ROOT / "site" / "sw.js"
+    try:
+        est = arch.stat()
+    except OSError:
+        return ""
+    sello = (est.st_mtime_ns, est.st_size)
+    previa = _APP.get("v")
+    if previa is None or previa[0] != sello:
+        m = _VERSION_SW.search(arch.read_text())
+        previa = _APP["v"] = (sello, m[1] if m else "")
+    return previa[1]
+
+
 def versionar_html(html: str) -> str:
     """Pone versión a cada `href`/`src` de un .js o .css de `site/` en el HTML de `site/` (rutas relativas o absolutas)."""
     return _ATRIBUTO.sub(lambda m: f'{m[1]}="{con_version("/" + m[2])}"', html)

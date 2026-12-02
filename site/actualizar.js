@@ -24,14 +24,36 @@
   let registro = null;   // el registro del service worker: su .waiting es siempre el worker vigente
   const descartados = new WeakSet();   // «Ahora no»: no se vuelve a mostrar en esta sesión de la página para ese mismo worker
 
+  const cuerpoV = yo && yo.dataset.cuerpoV, accionV = yo && yo.dataset.accionV, buscando = yo && yo.dataset.buscando, alDia = yo && yo.dataset.alDia;
+  const marca = () => document.querySelector("[data-version-app]");   // el número del pie: la versión de esta página
+  const actual = () => { const m = marca(); return m ? (m.dataset.actual || (m.dataset.actual = m.textContent.trim())) : ""; };
+  const llenar = (s, v) => s.replace(/\{(\w+)\}/g, (_, k) => v[k] || "");
+  // A qué versión se pasaría: se lo pregunta al worker nuevo (responde su VERSION); sin respuesta en 1 s, el cuadro sale sin números.
+  function versionDe(worker) {
+    return new Promise((ok) => {
+      const fin = setTimeout(() => ok(""), 1000);
+      try {
+        const canal = new MessageChannel();
+        canal.port1.onmessage = (e) => { clearTimeout(fin); ok(typeof e.data === "string" ? e.data : ""); };
+        worker.postMessage("VERSION", [canal.port2]);
+      } catch (_) { clearTimeout(fin); ok(""); }
+    });
+  }
+  let preguntando = false;
   function ofrecer(worker) {
-    if (linea || !texto || descartados.has(worker)) return;
+    if (linea || preguntando || !texto || descartados.has(worker)) return;
+    preguntando = true;
+    versionDe(worker).then((nueva) => { preguntando = false; mostrar(worker, nueva); });
+  }
+  function mostrar(worker, nueva) {
+    if (linea || descartados.has(worker)) return;
+    const a = actual(), con = !!(a && nueva && a !== nueva && cuerpoV && accionV);
     const d = document.createElement("dialog");
     d.className = "dialogo dialogo-version";
     d.setAttribute("aria-labelledby", "dv-titulo"); d.setAttribute("aria-describedby", "dv-cuerpo");
     const t = document.createElement("h3"); t.className = "dl-t"; t.id = "dv-titulo"; t.textContent = texto;
-    const p = document.createElement("p"); p.id = "dv-cuerpo"; p.className = "dv-cuerpo"; p.textContent = cuerpo || "";
-    const si = document.createElement("button"); si.type = "button"; si.className = "boton"; si.textContent = accion;
+    const p = document.createElement("p"); p.id = "dv-cuerpo"; p.className = "dv-cuerpo"; p.textContent = con ? llenar(cuerpoV, { a, b: nueva }) : (cuerpo || "");
+    const si = document.createElement("button"); si.type = "button"; si.className = "boton"; si.textContent = con ? llenar(accionV, { a, b: nueva }) : accion;
     const no = document.createElement("button"); no.type = "button"; no.className = "boton texto"; no.textContent = luego || "";
     const fila = document.createElement("div"); fila.className = "dv-botones"; fila.append(no, si);
     d.append(t, p, fila);
@@ -70,6 +92,22 @@
     location.reload();
   }
   navigator.serviceWorker.addEventListener("controllerchange", recargar);
+
+  // El número del pie: al tocarlo busca una versión nueva; si la hay la ofrece, si no dice «Estás al día».
+  document.addEventListener("click", (e) => {
+    const b = e.target && e.target.closest && e.target.closest("[data-version-app]");
+    if (!b || !registro) return;
+    const v = actual();
+    volvio = true;   // pedido a mano: se ofrece el cuadro, no se activa en silencio
+    b.textContent = buscando || v;
+    const volver = (ms) => setTimeout(() => { b.textContent = v; }, ms);
+    if (registro.waiting) { descartados.delete(registro.waiting); b.textContent = v; return ofrecer(registro.waiting); }
+    registro.update().catch(() => {}).then(() => setTimeout(() => {
+      if (registro.waiting) { b.textContent = v; return ofrecer(registro.waiting); }
+      if (registro.installing) { b.textContent = v; return; }   // al terminar de instalar, el aviso sale solo
+      b.textContent = alDia || v; volver(2500);
+    }, 400));
+  });
 
   navigator.serviceWorker.register("/sw.js").then((reg) => {
     registro = reg;

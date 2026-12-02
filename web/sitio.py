@@ -77,11 +77,15 @@ def pie_sitio(idioma: str, csrf: str = "", ruta: str = "/") -> str:
             f'<label for="pie-idioma-sel" class="sr">{i18n.t("idioma.titulo", idioma)}</label>'
             f'<svg class="ico-svg" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17"/><path d="M12 3.5c2.4 2.4 3.6 5.2 3.6 8.5s-1.2 6.1-3.6 8.5c-2.4-2.4-3.6-5.2-3.6-8.5S9.6 5.9 12 3.5z"/></svg><select id="pie-idioma-sel" name="idioma">{opciones}</select>'
             f'<noscript><button type="submit">{i18n.t("idioma.guardar", idioma)}</button></noscript></form>') if csrf else ""
+    v = version.version_app()
+    version_html = f'<p class="pie-version"><button type="button" data-version-app>{v}</button></p>' if v else ""
     return (f'<footer class="pie"><p>{i18n.t("pie.consejo", idioma)}</p>'
-            f'<div class="pie-fila">{form}<p>{i18n.t("pie.datos", idioma)} · <a href="/privacidad">{i18n.t("pie.privacidad", idioma)}</a></p></div></footer>'
+            f'<div class="pie-fila">{form}<p>{i18n.t("pie.datos", idioma)} · <a href="/privacidad">{i18n.t("pie.privacidad", idioma)}</a></p></div>{version_html}</footer>'
             f'<script src="{version.con_version("/actualizar.js")}" data-texto="{i18n.t("sitio.version_nueva", idioma)}" data-accion="{i18n.t("sitio.version_actualizar", idioma)}" '
             f'data-cuerpo="{i18n.t("sitio.version_cuerpo", idioma)}" data-luego="{i18n.t("sitio.version_luego", idioma)}" '
-            f'data-actualizando="{i18n.t("sitio.version_actualizando", idioma)}"></script>'
+            f'data-actualizando="{i18n.t("sitio.version_actualizando", idioma)}" data-cuerpo-v="{i18n.t("sitio.version_cuerpo_v", idioma)}" '
+            f'data-accion-v="{i18n.t("sitio.version_actualizar_v", idioma)}" data-buscando="{i18n.t("sitio.version_buscando", idioma)}" '
+            f'data-al-dia="{i18n.t("sitio.version_al_dia", idioma)}"></script>'
             f'<script src="{version.con_version("/franja.js")}" data-campo="{escape(csrf, quote=True)}" data-solicitando="{escape(i18n.t("sync.solicitando", idioma), quote=True)}" data-fallo="{escape(i18n.t("sync.solicitud_error", idioma), quote=True)}"></script>')
 
 

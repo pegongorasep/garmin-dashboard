@@ -2,7 +2,7 @@
    La copia de data.json se borra al salir, al borrar la cuenta, al entrar y cuando la sesión ya no vale (`olvidar`).
    Nunca responde un POST (los de entrar y salir solo los mira), ni toca archivos con `?v=`
    (los guarda el navegador) ni /api, /oauth, /mcp, /admin, ni las páginas (llevan datos de la sesión). Sube VERSION con cada cambio del sitio: así la app que ya estaba abierta ofrece actualizar. */
-const VERSION = "v185";
+const VERSION = "v186";
 const ESTATICOS = ["/dibujo-github.svg", "/i18n/es.json", "/i18n/en.json", "/fuentes/Lexend-latin.woff2", "/icono-192.png", "/icono-512.png", "/icono-aviso.png"];   // solo lo que no lleva versión
 const PROHIBIDO = /^\/(api|oauth|mcp|admin)(\/|$)/;
 const FIJOS = /^\/(fuentes\/|icono-)/;
@@ -21,6 +21,7 @@ self.addEventListener("install", (e) => {
 });
 self.addEventListener("message", (e) => {
   if (e.data === "SKIP_WAITING") self.skipWaiting();
+  if (e.data === "VERSION" && e.ports && e.ports[0]) e.ports[0].postMessage(VERSION);   // la página pregunta a qué versión se pasaría (actualizar.js)
   if (e.data === "OLVIDAR") e.waitUntil(olvidar().catch(() => {}));   // lo manda una página sin sesión (actualizar.js)
 });
 self.addEventListener("activate", (e) => {

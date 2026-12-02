@@ -158,6 +158,7 @@ def crear_app(settings: Settings | None = None, motor=None, enviar=None, reloj=N
     app.state.plantillas = Jinja2Templates(directory=str(WEB / "plantillas"))
     app.state.plantillas.env.filters["negritas"] = sitio.negritas
     app.state.plantillas.env.filters["est"] = version.con_version   # {{ "/base.js"|est }}: el archivo con su versión
+    app.state.plantillas.env.globals["version_app"] = version.version_app   # {{ version_app() }}: «v186» en el pie
     app.mount("/estaticos", StaticFiles(directory=str(WEB / "estaticos")), name="estaticos")
     app.add_middleware(_UnoALaVez)   # el primero que se agrega queda pegado a las rutas
     app.middleware("http")(_idioma_de_la_peticion)
