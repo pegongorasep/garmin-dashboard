@@ -6,7 +6,7 @@
 <h1 class="pag-t">{{ t("cform.editar") if editando else t("cform.nueva") }}</h1>
 {% if error %}{% call aviso("bad", rol="alert") %}{{ error }}{% endcall %}{% endif %}
 {% if aviso_hoja %}{% call aviso("warn") %}{{ aviso_hoja }}{% endcall %}{% endif %}
-{% if not editando and not aviso_hoja %}{% include "_cuerpo_subir.html" %}{% endif %}
+{% if not editando %}{% include "_cuerpo_subir.html" %}{% endif %}
 <p class="pag-s">{{ t("cform.ayuda") }}</p>
 <form class="pila" method="post" action="{{ pref }}/cuerpo/{{ (orig ~ '/editar') if editando else 'nuevo' }}">
   <input type="hidden" name="csrf" value="{{ csrf }}">

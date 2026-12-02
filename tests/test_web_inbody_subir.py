@@ -125,3 +125,9 @@ def test_tres_botones_de_subida(web_ctx):
     h = cl.get("/cuerpo/nuevo").text
     assert 'capture="environment"' in h and "subir_hoja.js" in h
     assert h.count('name="archivo"') == 4   # cámara, galería, archivo y el selector único sin JS
+
+
+def test_tras_leer_la_hoja_sigue_el_selector(web_ctx):
+    uid, cl = nuevo(web_ctx)
+    r = _subir(cl, _xlsx([["Weight", 80.5], ["Date", "2026-11-20"]]))
+    assert "Revisa los números antes de guardar" in r.text and "subir-camara" in r.text
