@@ -1,0 +1,8 @@
+<form class="pila" method="post" action="{{ pref }}/cuerpo/subir" enctype="multipart/form-data">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <p class="pag-s">{{ t("cuerpo.subir_ayuda") }}</p>
+  <ul class="pag-s"><li>{{ t("cuerpo.subir_ayuda_foto") }}</li><li>{{ t("cuerpo.subir_ayuda_archivo") }}</li><li>{{ t("cuerpo.subir_ayuda_pdf") }}</li></ul>
+  <input type="file" name="archivo" accept=".xlsx,.csv,.pdf,image/*" required aria-label="{{ t('cuerpo.subir_archivo') }}">
+  <div class="acciones">{{ boton(t("cuerpo.subir"), "sec", tipo="submit") }}</div>
+  <p class="pag-s">{{ t("cuerpo.subir_privacidad") }}</p>
+</form>

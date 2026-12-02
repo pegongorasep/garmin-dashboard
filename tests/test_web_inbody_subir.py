@@ -113,3 +113,8 @@ def test_csv_de_inbody_precarga_y_la_ayuda_se_ve(web_ctx):
            "20261028161629,64.0,25.3,27.7,7\n").encode()
     r = _subir(cl, csv, "InBody.csv")
     assert r.status_code == 200 and 'value="64.0"' in r.text and 'value="2026-10-28"' in r.text
+
+
+def test_el_boton_de_subir_esta_tambien_en_agregar_medicion(web_ctx):
+    uid, cl = nuevo(web_ctx)
+    assert "/cuerpo/subir" in cl.get("/cuerpo/nuevo").text
