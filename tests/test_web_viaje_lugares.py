@@ -243,7 +243,7 @@ def test_lo_anterior_a_esta_version_se_calcula_una_vez_tambien_si_ya_termino(web
         cl.get(abrir)
         assert mios(web_ctx, uid) == esperado, abrir
     otra_vez = sentencias(web_ctx, lambda: (cl.get("/data.json"), cl.get("/api/viaje")))   # ya anotado: nada más
-    assert not [s for s in otra_vez if "pasos_lugar" in s or "UPDATE viaje_tramos" in s]
+    assert not [s for s in otra_vez if "INSERT INTO pasos_lugar" in s or "UPDATE viaje_tramos" in s]
 
 
 def test_hoy_anota_y_sin_nada_nuevo_no_consulta_de_mas(web_ctx):
@@ -264,7 +264,7 @@ def test_hoy_anota_y_sin_nada_nuevo_no_consulta_de_mas(web_ctx):
     cl.get("/data.json")   # llega
     assert mios(web_ctx, uid) == {"tixkokob": N(25), "izamal": N(26)} and len(para_hoy()) == 4
     lista = sentencias(web_ctx, lambda: cl.get("/api/viaje"))
-    assert not [s for s in lista if "pasos_lugar" in s or s.startswith(("INSERT", "UPDATE"))]
+    assert not [s for s in lista if s.startswith(("INSERT", "UPDATE"))]
 
 
 def test_un_error_al_anotar_no_tumba_nada_y_se_reintenta(web_ctx, monkeypatch):
@@ -403,7 +403,7 @@ def test_lugares_del_grupo_a_quien_aporto_un_km_tambien_a_quien_salio(m):
     assert sorted(destino) == sorted(s[0] for s in m.sellos())   # los mismos que ganan el sello
     antes = pasos(m.ctx)
     lista = sentencias(m.ctx, m.ver)
-    assert pasos(m.ctx) == antes and not [s for s in lista if "pasos_lugar" in s or s.startswith(("INSERT", "UPDATE"))]
+    assert pasos(m.ctx) == antes and not [s for s in lista if s.startswith(("INSERT", "UPDATE"))]
 
 
 def test_grupo_anterior_a_esta_version_y_borrar_grupo_o_cuenta(m):

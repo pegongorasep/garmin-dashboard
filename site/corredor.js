@@ -6,7 +6,7 @@ const CORREDOR = (() => {
   const RELOJ = "var(--viaje-mono-reloj)", RELOJ_CARA = "var(--viaje-mono-reloj-cara)";
   const M = { cadera: -18, hombro: -29, inclina: 3, muslo: 9, brazo: 8, gana: 11, r: 15, cy: -47, cuello: 1.5, g: { torso: 12, muslo: 7, pierna: 5.5, tenis: 6.5, brazo: 5 } };
   // Lo que ocupa uno (con escala 1): a cada lado de los pies, hacia arriba y hacia abajo. En pelotón: entre uno y otro, y la insignia «+N».
-  const MEDIO = 22, ALTO = 64.4, BAJO = 4, SEP = 33, SEP_MUCHOS = 22, MAS = 32;
+  const MEDIO = 22, ALTO = 75, BAJO = 4, SEP = 33, SEP_MUCHOS = 22, MAS = 32;
   const el = (tag, at = {}, padre) => {
     const n = document.createElementNS("http://www.w3.org/2000/svg", tag);
     for (const k in at) n.setAttribute(k, at[k]);
@@ -191,5 +191,9 @@ const CORREDOR = (() => {
     };
   }
 
-  return { monito, peloton, caja, sepDe };
+  /** El dibujo de un objeto suelto (la estampita del pasaporte): un `<svg>` con su recuadro según vaya en la cabeza o en la mano; "" si no existe. */
+  const CAJA_OBJ = { cabeza: "-24 -30 48 24", mano: "-12 -12 24 24" };
+  const estampa = (objeto, donde) => (OBJETOS[objeto] ? `<svg viewBox="${CAJA_OBJ[donde] || CAJA_OBJ.mano}" focusable="false" aria-hidden="true">${OBJETOS[objeto]}</svg>` : "");
+
+  return { monito, peloton, caja, sepDe, estampa };
 })();

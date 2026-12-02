@@ -892,6 +892,7 @@
 "sitio.viaje.esc_ver_mapa": "See my map",
 "sitio.viaje.esc_ya_t": "You're off!",
 "sitio.viaje.esc_ya_x": "Every km you run brings you closer to {lugar}. When you arrive you'll see the arrival and earn your stamp.",
+"sitio.viaje.est_t": "Stickers",
 "sitio.viaje.fallo": "Couldn't save. Try again.",
 "sitio.viaje.g_abandonar_x": "The group's progress is saved: if you come back to this route, you pick up where you left off. The group will have no route until you pick one, and what you all run or walk in the meantime does not count.",
 "sitio.viaje.g_abrir": "Open the group trip",

@@ -892,6 +892,7 @@
 "sitio.viaje.esc_ver_mapa": "Ver mi mapa",
 "sitio.viaje.esc_ya_t": "¡Ya saliste!",
 "sitio.viaje.esc_ya_x": "Cada km que corras te acerca a {lugar}. Al llegar verás la llegada y ganarás tu sello.",
+"sitio.viaje.est_t": "Estampitas",
 "sitio.viaje.fallo": "No se pudo guardar. Intenta otra vez.",
 "sitio.viaje.g_abandonar_x": "Lo que lleva avanzado el grupo se guarda: si vuelven a esta ruta, siguen donde iban. El grupo se queda sin ruta hasta que escojas una, y lo que corran o caminen mientras tanto no cuenta.",
 "sitio.viaje.g_abrir": "Abrir el viaje del grupo",

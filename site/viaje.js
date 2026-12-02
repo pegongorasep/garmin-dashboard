@@ -420,12 +420,22 @@ const VIAJE = (() => {
     const cab = (titulo, cuenta, id) => h("div", { class: "p-cab" }, h("h3", { id }, titulo), cuenta ? h("span", {}, cuenta) : null);
     const parte = (id, hijos) => h("div", { class: "p-sellos", role: "group", "aria-labelledby": id }, hijos);
 
+    function estampa(q) {   // una estampita de paso: tocarla dice de qué ciudad es (o cuándo se abre)
+      const b = h("button", { type: "button", class: "p-est" + (q.ganada ? "" : " p-est-no"), "aria-label": q.detalle });
+      b.innerHTML = typeof CORREDOR !== "undefined" ? CORREDOR.estampa(q.objeto, q.donde) : "";
+      b.addEventListener("click", () => { det.replaceChildren(h("span", { class: "p-dice" }, q.detalle)); reps.replaceChildren(); });
+      return b;
+    }
+    const estam = pas.estampitas && pas.estampitas.items.length ? pas.estampitas : null;
+
     const faltan = hojas.map((x) => ({ x, falta: x.sellos.filter((q) => !q.hecho) })).filter((y) => y.falta.length);
     const mias = mios.length ? parte("p-t-mio", mios.map(hueco)) : h("div", { class: "p-centro", role: "group", "aria-labelledby": "p-t-mio" }, h("p", {}, T("sitio.viaje.pas_vacio")));
     const porGanar = parte("p-t-falta", faltan.flatMap(({ x, falta }) => [
       h("div", { class: "p-pais" }, `${x.nombre} · ${x.cuenta}`), ...falta.map(hueco)]));
-    const hoja = h("div", { class: "p-hoja" }, cab(T("sitio.viaje.pas_mio"), pas.texto_total, "p-t-mio"), mias,
-      cab(T("sitio.viaje.pas_por_ganar"), "", "p-t-falta"), porGanar, h("div", { class: "p-abajo" }, det, reps));
+    const hoja = h("div", { class: "p-hoja" + (estam ? " p-hoja-est" : "") }, cab(T("sitio.viaje.pas_mio"), pas.texto_total, "p-t-mio"), mias,
+      cab(T("sitio.viaje.pas_por_ganar"), "", "p-t-falta"), porGanar,
+      ...(estam ? [cab(T("sitio.viaje.est_t"), estam.cuenta, "p-t-est"), h("div", { class: "p-estampas", role: "group", "aria-labelledby": "p-t-est" }, estam.items.map(estampa))] : []),
+      h("div", { class: "p-abajo" }, det, reps));
     return h("section", { class: "v-card p-card" }, hoja);
   }
 

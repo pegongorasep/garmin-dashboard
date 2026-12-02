@@ -68,3 +68,19 @@ def test_api_viaje_trae_paso_solo_en_camino_y_con_algo_cruzado(web_ctx):
     assert "paso" not in cl.get("/api/viaje").json()
     garmin(web_ctx, uid, "b", "2026-11-26", 12)
     assert cl.get("/api/viaje").json()["paso"]["objeto"] == "gorro"
+
+
+def test_pasaporte_trae_las_estampitas_y_se_ganan_al_pasar(web_ctx):
+    uid, cl = listo(web_ctx)
+    garmin(web_ctx, uid, "a", "2026-11-20", 5)
+    e = cl.get("/api/viaje").json()["pasaporte"]["estampitas"]
+    assert e["cuenta"] == "0 de 6" and [x["objeto"] for x in e["items"]] == ["torta", "jipi", "gorro", "cubo", "waffle", "gorra"]
+    assert not any(x["ganada"] for x in e["items"]) and all(set(x) == {"objeto", "donde", "ganada", "detalle"} for x in e["items"])
+    assert "Delft" in e["items"][2]["detalle"] and "dato" not in str(e).lower()   # sin ganar solo dice cuándo se abre
+    assert cl.post("/api/viaje/elegir", data={"csrf": token(cl), "pais": "holanda", "ruta": "kinderdijk"}).status_code == 200
+    garmin(web_ctx, uid, "b", "2026-11-26", 30)   # pasa Delft y Róterdam
+    e = cl.get("/api/viaje").json()["pasaporte"]["estampitas"]
+    ganadas = {x["objeto"]: x for x in e["items"] if x["ganada"]}
+    assert e["cuenta"] == "2 de 6" and set(ganadas) == {"gorro", "cubo"}
+    assert "26 nov 2026" in ganadas["gorro"]["detalle"] and datos_viaje.objetos()["delft"]["dato"] in ganadas["gorro"]["detalle"]
+    assert "delft" not in str({k: v for k, v in e.items() if k != "items"}).lower() and '"lugar"' not in str(e)

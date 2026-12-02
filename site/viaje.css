@@ -137,6 +137,14 @@
 .p-sellos:focus-visible, .p-slot:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .p-hoja { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto auto 92px; gap: var(--space-8); padding: var(--space-12);
   background: var(--viaje-tierra); color: var(--ink); border-radius: var(--radius-inner); box-shadow: inset 0 0 0 2px var(--viaje-orilla); overflow: hidden; }
+.p-hoja-est { grid-template-rows: auto auto auto auto auto auto 92px; }
+/* Las estampitas de paso: una fila de círculos de altura fija (se desplaza si son muchas); sin ganar, en gris y punteadas. */
+.p-estampas { display: flex; gap: var(--space-6); height: 54px; align-items: center; overflow-x: auto; }
+.p-est { flex: 0 0 46px; width: 46px; height: 46px; padding: var(--space-4); box-sizing: border-box; border: 2px solid var(--accent); border-radius: 50%; background: var(--surface); cursor: pointer; display: grid; place-items: center; }
+.p-est svg { display: block; width: 100%; height: 100%; }
+.p-est-no { border: 2px dashed var(--muted); }
+.p-est-no svg { filter: grayscale(1); opacity: 0.45; }
+.p-est:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .p-cab { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-8); }
 .p-cab h3 { margin: 0; font-size: 15px; }
 .p-pais { grid-column: 1 / -1; align-self: end; font-size: 12.5px; font-weight: 600; color: var(--ink-2); }

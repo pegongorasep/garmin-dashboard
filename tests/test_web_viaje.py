@@ -382,7 +382,7 @@ def test_recomendada_sigue_el_ritmo(web_ctx):
 
 
 # --- V3: pasaporte ------------------------------------------------------------------------------------------------------------
-CLAVES_PAS = {"total", "texto_total", "hojas", "orden"}
+CLAVES_PAS = {"total", "texto_total", "hojas", "orden", "estampitas"}
 CLAVES_HOJA = {"pais", "nombre", "cuenta", "sellos"}
 CLAVES_SELLO = {"id", "ruta", "nombre", "dibujo", "km", "hecho", "fecha", "grupo", "grupo_nombre", "detalle", "reciente", "estado", "escenas", "escenas_regreso",
                 "idas", "regresos", "dorado", "numero", "cuentas", "inicio"}

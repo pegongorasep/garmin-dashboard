@@ -174,11 +174,13 @@ const VIAJE_HOY = (() => {
     // Lo que dice el monito al cruzar una ciudad (`v.paso.dato`): un globito junto a él, una sola vez por teléfono y cuenta, cuando la tarjeta
     // está a la vista y ya terminó de correr. No cambia la altura de la tarjeta (va encima del dibujo) y se va solo o al tocarlo.
     const llavePaso = cuenta === undefined || cuenta === null || deGrupo || !v.paso || !v.paso.dato ? null : `viaje-paso-${cuenta}-${v.paso.objeto}`;
-    function globito() {
-      if (!llavePaso || leer(llavePaso) !== null || !el.isConnected) return;   // visto (o el teléfono no deja recordarlo)
+    function globito(repetir) {   // `repetir`: tocó al monito, sale otra vez aunque ya lo haya visto
+      if (!v.paso || !v.paso.dato || deGrupo || !el.isConnected) return;
+      if (!repetir && (!llavePaso || leer(llavePaso) !== null)) return;   // visto (o el teléfono no deja recordarlo)
       const caja = el.querySelector(".vr-dib"), xk = d.x(v.km), W = d.ancho();
       if (!caja || xk === null || !W) return;
-      guardar(llavePaso, 1);
+      caja.querySelectorAll(".vr-globo").forEach((x) => x.remove());
+      if (llavePaso) guardar(llavePaso, 1);
       const med = d.medio(), donde = Math.min(Math.max(xk, med + 2), W - med - 2), izq = donde - med - 8, der = W - donde - med - 8;
       const aDer = der >= izq, ancho = Math.min(190, Math.max(aDer ? der : izq, 110));
       const g = document.createElement("div");
@@ -193,6 +195,7 @@ const VIAJE_HOY = (() => {
       setTimeout(quita, 7000);
     }
 
+    if (v.paso && !deGrupo) el.querySelector(".vr-dib").addEventListener("click", (e) => { if (e.target.closest && e.target.closest(".v-corredor")) globito(true); });
     d.pinta(desde, 0, false, null, null);
     d.arma();
     if (typeof ResizeObserver !== "undefined") new ResizeObserver(() => { if (el.querySelector(".vr-dib").clientWidth !== d.ancho()) d.arma(); }).observe(el);

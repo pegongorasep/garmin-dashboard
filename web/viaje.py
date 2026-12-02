@@ -6,7 +6,7 @@ from datetime import date, timedelta
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -16,7 +16,7 @@ from dashboard import viaje as v
 
 from . import ajustes_web, perfil, tubo, viaje_estado, viaje_km
 from .deps import actual, formulario, get_db
-from .modelos import AvisoOculto, Sello, Usuario
+from .modelos import AvisoOculto, PasoLugar, Sello, Usuario
 
 router = APIRouter()
 
@@ -125,6 +125,29 @@ def _sello(request: Request, pais: dict, ruta: dict | None, ruta_id: str, fila: 
             "reciente": bool(hecho and (hoy - fila.fecha).days <= 1)}
 
 
+def estampitas(db: Session, request: Request, usuario: Usuario) -> dict:
+    """Las estampitas de paso del pasaporte (lo que el monito lleva de cada ciudad de en medio, `viaje/objetos.yaml`): una por entrada, en ese
+    orden, ganada si la persona ya pasó por el lugar (cualquier ruta, personal o de grupo). Sin ids de lugar: {cuenta, items[{objeto, donde,
+    ganada, detalle}]}; `detalle` ya viene escrito (ganada: lugar, fecha y dato; si no, cuándo se abre)."""
+    idioma = request.state.idioma
+    todos = datos_viaje.objetos()
+    nombres: dict[str, str] = {}
+    for pid in datos_viaje.PAISES:
+        pais = datos_viaje.cargar(pid, idioma)
+        for r in pais["rutas"] + pais["grupo"]:
+            for p in r["paradas"]:
+                nombres.setdefault(p["id"], p["nombre"])
+    fechas = dict(db.execute(select(PasoLugar.lugar, func.min(PasoLugar.fecha)).where(
+        PasoLugar.usuario_id == usuario.id, PasoLugar.lugar.in_(list(todos))).group_by(PasoLugar.lugar)).all())
+    items = []
+    for lid, o in todos.items():
+        lugar, ganada = nombres.get(lid, lid), lid in fechas
+        dato = o["dato_en"] if idioma == "en" and o["dato_en"] else o["dato"]
+        detalle = _t(request, "viaje.est_ganada", lugar=lugar, fecha=_fecha(request, fechas[lid]), dato=dato) if ganada else _t(request, "viaje.est_falta", lugar=lugar)
+        items.append({"objeto": o["objeto"], "donde": o["donde"], "ganada": ganada, "detalle": detalle})
+    return {"cuenta": _t(request, "viaje.pas_cuenta", n=sum(1 for x in items if x["ganada"]), m=len(items)), "items": items}
+
+
 def pasaporte(db: Session, request: Request, usuario: Usuario, hoy: date, inscritas: set, de_regreso: set) -> dict:
     """El pasaporte: una hoja por país con un hueco por ruta personal (sello si hay fila en `sellos`, silueta si no) y, después, los
     sellos de grupo de ese país. Los sellos salen de la tabla, nunca se recalculan."""
@@ -150,7 +173,7 @@ def pasaporte(db: Session, request: Request, usuario: Usuario, hoy: date, inscri
         todos += [x for x in slots if x["hecho"]]
     orden = [f"{f.pais}/{f.ruta}/{f.clave}" for f in filas if f.pais in datos_viaje.PAISES]
     return {"total": len(todos), "texto_total": _t(request, "viaje.pas_total_uno" if len(todos) == 1 else "viaje.pas_total", n=len(todos)),
-            "hojas": hojas, "orden": orden}
+            "hojas": hojas, "orden": orden, "estampitas": estampitas(db, request, usuario)}
 
 
 def vista_propia(av: dict, textos: dict, estado: str) -> dict:
