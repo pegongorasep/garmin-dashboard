@@ -333,8 +333,33 @@ const VIAJE = (() => {
       antes = t;
       escena();
       if (o.alMeta && ms >= ESPERA + CARRERA + EN_META) { parar(); alMeta(); return; }
-      if (ms < ESPERA + CARRERA + LETRERO) cuadro = requestAnimationFrame(tic); else parar();
+      if (ms < ESPERA + CARRERA + LETRERO) cuadro = requestAnimationFrame(tic); else { parar(); globito(); }
     }
+    // Lo que dice el monito al cruzar una ciudad (`paso.dato`, solo el personal): un globito junto a él al quedarse quieto en el mapa, una vez por
+    // teléfono y cuenta (llave aparte de la de Hoy); tocar al monito lo repite. Va encima del mapa: no cambia su altura. Se va solo o al tocarlo.
+    const paso0 = o.lista && o.lista[0] && o.lista[0].paso, cuenta = ((((typeof ui === "function" ? ui() : {}).primer_inicio || {}).barras) || {}).llave;
+    const llavePaso = o.llave && paso0 && paso0.dato && cuenta !== undefined && cuenta !== null ? `viaje-paso-mapa-${cuenta}-${paso0.objeto}` : null;
+    function globito(repetir) {
+      if (!llavePaso || !mapa.isConnected) return;
+      if (!repetir && leerKm(llavePaso) !== null) return;   // ya lo vio (o el teléfono no deja recordarlo)
+      const W = svg.viewBox && svg.viewBox.baseVal && svg.viewBox.baseVal.width || 400, H = svg.viewBox && svg.viewBox.baseVal && svg.viewBox.baseVal.height || 390;
+      const cw = mapa.clientWidth, ch = mapa.clientHeight;
+      if (!cw || !ch) return;
+      mapa.querySelectorAll(".vr-globo").forEach((x) => x.remove());
+      if (!repetir) guardarKm(llavePaso, 1);
+      const px = ((fin ? fin.x : C.en(km).q[0]) / W) * cw, py = (((fin ? fin.y : C.en(km).q[1] - pies) + (cp.y0 + cp.y1) / 2) / H) * ch;
+      const med = 22, izq = px - med - 8, der = cw - px - med - 8, aDer = der >= izq, ancho = Math.min(190, Math.max(aDer ? der : izq, 110));
+      const g = h("div", { class: "vr-globo " + (aDer ? "vr-globo-der" : "vr-globo-izq"), role: "status" });
+      g.style.width = ancho + "px";
+      g.style.left = Math.max(2, Math.min(aDer ? px + med + 4 : px - med - 4 - ancho, cw - ancho - 2)) + "px";
+      g.style.top = Math.max(4, Math.min(py - 20, ch - 56)) + "px";
+      g.textContent = paso0.dato;
+      mapa.append(g);
+      const quita = () => { g.classList.add("vr-globo-fuera"); setTimeout(() => g.remove(), 400); };
+      g.addEventListener("click", quita);
+      setTimeout(quita, 7000);
+    }
+    if (llavePaso) svg.addEventListener("click", (e) => { if (e.target.closest && e.target.closest(".v-corredor")) globito(true); });
     mapa.parar = parar;
     if (anima) { mapa.append(letrero); escena(); } else pinta(km, 0, false);
     if (visto === undefined) return;   // mirando otra ruta (o sin almacenamiento): quieto y sin tocar lo guardado
@@ -342,7 +367,7 @@ const VIAJE = (() => {
     ojo = new IntersectionObserver((v) => {   // «visto» = el mapa a la vista; escondido, se detiene
       const e = v[v.length - 1], alto = e.intersectionRect.height;   // medio mapa o media pantalla, lo que sea menos (mapas muy altos)
       const seVe = alto > 0 && alto >= Math.min(e.boundingClientRect.height, innerHeight) * 0.49;
-      if (seVe && !anima) { guardarKm(o.llave, km); parar(); alMeta(); }
+      if (seVe && !anima) { guardarKm(o.llave, km); parar(); alMeta(); globito(); }
       else if (seVe && !cuadro) { antes = null; cuadro = requestAnimationFrame(tic); }
       else if (!seVe && cuadro) { cancelAnimationFrame(cuadro); cuadro = 0; }
     }, { threshold: [0, 0.25, 0.5] });

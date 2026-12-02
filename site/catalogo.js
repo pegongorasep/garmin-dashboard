@@ -490,7 +490,7 @@ const estampaMuestra = (o, ganada) => {
           h("div", { class: "cat-postal-par" }, estampaMuestra(o, false), postal(o, false)))))));
   }
   pintarLista();
-  def("Tu viaje", "Lo que lleva el monito y sus estampitas", "viaje/objetos.yaml", "Por país, una fila por ciudad de en medio. Arriba, la tarjeta de Hoy como sale en la app justo después de cruzar la ciudad: el monito con lo que lleva de ahí (en la cabeza con el reloj puesto, o en la mano derecha sin reloj) y su globito al lado. Luego sus cuatro poses (con algo en la mano, «festeja» abre los brazos para no taparse) y la estampita del pasaporte con su postal, ganada (dibujo al frente; ciudad, dato y fecha atrás) y sin ganar (gris y punteada). Solo el monito propio. En el mapa todavía no sale el texto.",
+  def("Tu viaje", "Lo que lleva el monito y sus estampitas", "viaje/objetos.yaml", "Por país, una fila por ciudad de en medio. Arriba, la tarjeta de Hoy como sale en la app justo después de cruzar la ciudad: el monito con lo que lleva de ahí (en la cabeza con el reloj puesto, o en la mano derecha sin reloj) y su globito al lado. Luego sus cuatro poses (con algo en la mano, «festeja» abre los brazos para no taparse) y la estampita del pasaporte con su postal, ganada (dibujo al frente; ciudad, dato y fecha atrás) y sin ganar (gris y punteada). Solo el monito propio. En el mapa grande el monito lleva el objeto pero no sale el texto (decidido).",
     ...(PAISES_OBJ.length > 1 ? [DS.segmento({ etiqueta: "País", modo: "grupo", id: "cat-pais-obj", activo: pais, onCambio: (id) => { pais = id; pintarLista(); },
       opciones: PAISES_OBJ.map((x) => ({ id: x, texto: x })) })] : []),
     lista);
