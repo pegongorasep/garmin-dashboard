@@ -13,6 +13,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from dashboard.fechas import lunes
+from dashboard.viaje import peloton
 
 from . import auth, grupos_resumen, permisos, viaje_km
 from .deps import actual, formulario, get_db, render, settings as get_settings
@@ -93,7 +94,7 @@ def liga_vigente(db: Session, token: str) -> InvitacionGrupo | None:
 
 def cabezas_de(db: Session, yo: int, miembros: dict[int, list[tuple[MiembroGrupo, Usuario]]], hoy: date) -> dict[int, list[dict]]:
     """Los circulitos de cada grupo en «Tus grupos»: {grupo_id: [{foto, color}]}, máximo `CABEZAS`. La persona que mira va primero y le
-    siguen quienes más km llevan esta semana (correr y caminar; sin km también salen, hasta llenar), en orden alfabético para que no se lea un ranking. Solo
+    siguen los que elige `dashboard.viaje.peloton`, la misma regla de los cabezones: más km esta semana (correr y caminar, a 1 decimal; menos de 1 km = 0), con foto, alfabético. Se pintan en orden alfabético, sin ranking. Solo
     miembros sin pausa; si quien mira está en pausa en un grupo, ahí sale solo. El color es el del viaje del grupo
     (`viaje_grupo.colores_de`); sin viaje, el orden de membresía de todos (una pausa no recorre los de los demás). Los km de todos los
     grupos se piden de una vez."""
@@ -101,15 +102,18 @@ def cabezas_de(db: Session, yo: int, miembros: dict[int, list[tuple[MiembroGrupo
     otros = {u for a in activos.values() if yo in a for u in a if u != yo}
     km = {u: sum(k for _, k in acts) for u, acts in viaje_km.de_personas(db, otros, lunes(hoy)).items()}
     tramos = _viaje().tramos_de_grupos(db, miembros)
+    fotos = con_foto(db, {u for a in activos.values() for u in a} | {yo})   # antes de elegir: la foto desempata
     elegidos = {}
     for gid, a in activos.items():
-        orden = lambda u: (nombre_de(a[u]).casefold(), u)   # noqa: E731
-        top = []
-        if yo in a:
-            top = sorted((u for u in a if u != yo), key=lambda u: (-km[u], orden(u)))[:CABEZAS - 1]
-            top.sort(key=orden)
-        elegidos[gid] = [yo, *top]
-    fotos = con_foto(db, {u for ids in elegidos.values() for u in ids})
+        if yo not in a:
+            elegidos[gid] = [yo]
+            continue
+        # la misma regla de los cabezones (`dashboard.viaje.peloton`): tú, más km, con foto, alfabético
+        filas = [{"uid": u, "km": km.get(u, 0.0), "yo": u == yo, "foto": u in fotos}
+                 for u in sorted(a, key=lambda u: (nombre_de(a[u]).casefold(), u))]
+        salen, _ = peloton(filas, CABEZAS, CABEZAS)
+        salen.sort(key=lambda f: not f["yo"])   # estable: tú primero, los demás alfabético
+        elegidos[gid] = [f["uid"] for f in salen]
     salida = {}
     for gid, ids in elegidos.items():
         # con viaje, `yo` va al final: en pausa y sin tramo toma el siguiente libre

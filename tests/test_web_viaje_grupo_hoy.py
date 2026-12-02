@@ -329,3 +329,12 @@ def test_cabezas_pide_los_km_una_sola_vez(m, monkeypatch):
     lista(m)
     assert llamadas == [({m.ids["Beto"], m.ids["Carla"]}, date(2026, 11, 16))]
 
+
+
+def test_cabezas_sin_km_gana_la_foto_como_en_los_cabezones(web_ctx):
+    m = Mundo(web_ctx, ("Ana", "Beto", "Carla", "Dani", "Eli"), dia_ini=25)
+    with web_ctx.sesiones() as db:
+        db.add_all(FotoPerfil(usuario_id=m.ids[n], contenido=b"x", tipo="image/webp") for n in ("Dani", "Eli"))
+        db.commit()
+    # Ana mira: tú, y como nadie lleva km, las dos con foto (Dani y Eli) antes que Beto y Carla
+    assert [c["color"] for c in lista(m)[m.gid]["cabezas"]] == [1, 4, 5]
