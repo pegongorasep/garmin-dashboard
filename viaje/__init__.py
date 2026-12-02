@@ -147,7 +147,7 @@ def ciudades(idioma: str = IDIOMA_BASE) -> list:
     return out
 
 
-OBJETOS = ("torta", "jipi", "gorro", "cubo", "waffle", "gorra")   # los dibujos que sabe pintar site/corredor.js
+OBJETOS = ("torta", "jipi", "gorro", "cubo", "waffle", "gorra", "muneca")   # los dibujos que sabe pintar site/corredor.js
 DONDE = ("cabeza", "mano")
 _OBJETOS: dict = {}
 

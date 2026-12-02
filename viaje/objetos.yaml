@@ -1,5 +1,5 @@
 # Lo que el monito lleva de cada lugar de paso (Tu viaje): una entrada por id de lugar (el mismo de las paradas de los yaml de país).
-# `objeto`: el dibujo (lo pinta site/corredor.js: torta, jipi, gorro, cubo, waffle, gorra). `donde`: «cabeza» (con el reloj puesto) o
+# `objeto`: el dibujo (lo pinta site/corredor.js: torta, jipi, gorro, cubo, waffle, gorra, muneca). `donde`: «cabeza» (con el reloj puesto) o
 # «mano» (la mano derecha; sin reloj mientras lo lleva). `dato`: lo que dice el globito al cruzar (máx. ~90 caracteres); `dato_en` es opcional.
 # Solo cuentan los lugares de en medio de la ruta: el destino ya tiene su escena y su sello. Lugar sin entrada = no cambia lo que lleva.
 valladolid:
@@ -7,6 +7,11 @@ valladolid:
   donde: mano
   dato: Parada de cenotes y de cochinita. Ya te ganaste la torta.
   dato_en: A stop for cenotes and cochinita. You've earned the torta.
+dzibilchaltun:
+  objeto: muneca
+  donde: mano
+  dato: Aquí está el Templo de las Siete Muñecas. Te llevas una de recuerdo.
+  dato_en: Home of the Temple of the Seven Dolls. You take one as a souvenir.
 tixkokob:
   objeto: jipi
   donde: cabeza
