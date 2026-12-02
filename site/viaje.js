@@ -175,7 +175,7 @@ const VIAJE = (() => {
       + `<ellipse cx="${ix.toFixed(1)}" cy="${iy.toFixed(1)}" rx="${Math.abs(jx - ix).toFixed(1)}" ry="${Math.abs(jy - iy).toFixed(1)}" fill="${col("tierra")}" stroke="${col("orilla")}" stroke-width="4"/>`
       + (A ? `<path d="${dd(A)}Z" fill="${col("mar")}" stroke="${col("orilla")}" stroke-width="3"/>` : "") + mar + deco;
     cams.forEach((q, i) => {
-      const hecha = todo && rs[i].hecha;
+      const hecha = todo && (rs[i].hecha || (d.estado === "en_camino" && d.ruta && rs[i].id === d.ruta.id));   // la ruta en curso también se ve resaltada
       s += `<path d="${dd(q.S)}" fill="none" stroke="${col(hecha ? "camino" : "falta")}" stroke-width="${hecha ? 6 : 5}" stroke-linecap="round"${hecha ? "" : ' stroke-dasharray="1 11"'}/>`;
     });
     geo.C = C;
@@ -640,7 +640,7 @@ const VIAJE = (() => {
   }
   /** La tarjeta del mapa con la fila de rutas debajo, igual para Tu viaje y el del grupo. Tocar una ruta solo la muestra: cambian el mapa, la
    *  etiqueta y los datos, sin guardar nada ni reconstruir la tarjeta. Los datos de todas las rutas van encimados en la misma casilla, así la
-   *  tarjeta mide siempre lo de la más alta. Con una ruta en curso solo está esa: sin fila, sin «Ver todo» y sin botón.
+   *  tarjeta mide siempre lo de la más alta. Con una ruta en curso solo está esa: sin fila y sin botón, pero sí el de «Ver zona» (el mapa de todas las rutas, con la tuya resaltada).
    *  `mira` ({id, todo}) = lo que se está viendo; `est.fila` guarda el desplazamiento entre repintados.
    *  Una ruta con `puede_regreso` tiene dos botones («Hacer la ida» y «Hacer el regreso») en el lugar del de siempre.
    *  `o`: { tramos(x), leyenda(x), llegada() (tapa el mapa en la ruta recién terminada), boton(x, sentido) -> {texto, alTocar(boton)}, menu() (el ⋯ de
@@ -681,9 +681,11 @@ const VIAJE = (() => {
       geo.reg = reg;
       mapa.innerHTML = mapaSVG(d, mira.todo ? d.rutas : [x], x, v.km, mira.todo, mira.todo ? d.textos.mapa_alt : v.mapa_alt, tramos, geo);
       const zoom = T(!mira.todo ? "sitio.viaje.ver_todo" : d.ruta && x.id === d.ruta.id ? "sitio.viaje.ver_ruta" : "sitio.viaje.ver_una");
-      mapa.append(h("div", { class: "v-chips" },
-        solo && !tapa && reps.length ? h("div", { class: "v-rep" }, reps) : tapa || solo ? h("span", {}) : h("button", { type: "button", id: "v-zoom", onclick: () => { mira.todo = !mira.todo; pintarMapa(); mapa.querySelector("#v-zoom").focus({ preventScroll: true }); } }, zoom),
-        h("span", { class: "v-etq" }, mira.todo ? d.pais.nombre : reg ? v.titulo : T("sitio.viaje.de_a", { inicio: d.mapa.inicio.nombre, ruta: x.nombre }))));
+      const botonZoom = h("button", { type: "button", id: "v-zoom", onclick: () => { mira.todo = !mira.todo; pintarMapa(); mapa.querySelector("#v-zoom").focus({ preventScroll: true }); } }, zoom);
+      const etq = h("span", { class: "v-etq" }, mira.todo ? d.pais.nombre : reg ? v.titulo : T("sitio.viaje.de_a", { inicio: d.mapa.inicio.nombre, ruta: x.nombre }));
+      // con una ruta en curso los botones de repetir ocupan la izquierda: «Ver zona» va a la derecha (al ver la zona ya no hay de esos botones)
+      mapa.append(h("div", { class: "v-chips" }, ...(tapa ? [h("span", {}), etq] : !solo || mira.todo ? [botonZoom, etq]
+        : [reps.length ? h("div", { class: "v-rep" }, reps) : h("span", {}), etq, botonZoom])));
       if (geo.esquina) mapa.append(h("div", { class: "v-rep en-" + geo.esquina }, reps));
       if (tapa) mapa.append(o.llegada(reps));
       // solo corre (y recuerda) el mapa de la ruta en curso o recién terminada; mientras sale la escena de salida, espera quieto

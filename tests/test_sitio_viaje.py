@@ -153,7 +153,7 @@ const cancelo = [foto(), foco, posts.length];
   console.log(JSON.stringify({ antes, menu, cerrado, cancelo, fallo, sin, mirando, posts }));
 })();
 """)
-    solo = {"rutas": 0, "accion": False, "zoom": False, "mas": True, "paneles": 1, "titulo": 0}
+    solo = {"rutas": 0, "accion": False, "zoom": True, "mas": True, "paneles": 1, "titulo": 0}
     assert {k: val for k, val in r["antes"].items() if k != "sub"} == solo
     assert r["menu"] == [False, "true", "menu", "v-abandonar"] and r["cerrado"] == [True, "false", "v-mas"]
     assert r["cancelo"] == [r["antes"], "v-mas", 0]
@@ -182,7 +182,7 @@ respuesta = { ...suelto, puede_elegir: true };
 abandonar(true);
 setTimeout(() => console.log(JSON.stringify({ miembro, miembroSin, admin, sin: foto(), avisos, posts })), 0);
 """)
-    assert not r["miembro"]["mas"] and r["miembro"]["rutas"] == 0 and not r["miembro"]["accion"] and not r["miembro"]["zoom"]
+    assert not r["miembro"]["mas"] and r["miembro"]["rutas"] == 0 and not r["miembro"]["accion"] and r["miembro"]["zoom"]
     assert r["miembroSin"]["rutas"] > 1 and not r["miembroSin"]["accion"] and not r["miembroSin"]["mas"]
     assert r["admin"]["mas"] and r["admin"]["rutas"] == 0 and r["sin"]["rutas"] > 1 and r["sin"]["accion"] and not r["sin"]["mas"]
     assert r["avisos"] == 1 and r["posts"] == [["/api/grupos/3/viaje/abandonar", {"csrf": "c", "ruta": "izamal"}]]
