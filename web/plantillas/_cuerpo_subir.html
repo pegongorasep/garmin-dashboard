@@ -8,8 +8,24 @@
     <li>{{ t("cuerpo.subir_ayuda_archivo") }}</li>
     <li>{{ t("cuerpo.subir_ayuda_pdf") }}</li>
   </ul>
-  <input class="subir-hoja-archivo" type="file" name="archivo" accept=".xlsx,.csv,.pdf,image/*" required aria-label="{{ t('cuerpo.subir_archivo') }}">
-  <div class="acciones">{{ boton(t("cuerpo.subir_boton"), tipo="submit") }}</div>
+  {# Con JS (subir_hoja.js): tres botones, cada uno con su selector; sin JS: el selector único y el botón. #}
+  <div data-subir-hoja>
+    <div class="subir-con-js">
+      <div class="subir-hoja-botones">
+        <button class="boton" type="button" data-abre="subir-camara">{{ t("cuerpo.subir_camara") }}</button>
+        <button class="boton sec" type="button" data-abre="subir-galeria">{{ t("cuerpo.subir_galeria") }}</button>
+        <button class="boton sec" type="button" data-abre="subir-archivo">{{ t("cuerpo.subir_elegir_archivo") }}</button>
+      </div>
+      <input id="subir-camara" class="subir-oculto" type="file" disabled name="archivo" accept="image/*" capture="environment" tabindex="-1" aria-hidden="true">
+      <input id="subir-galeria" class="subir-oculto" type="file" disabled name="archivo" accept="image/*" tabindex="-1" aria-hidden="true">
+      <input id="subir-archivo" class="subir-oculto" type="file" disabled name="archivo" accept=".csv,.xlsx,.pdf,application/pdf,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" tabindex="-1" aria-hidden="true">
+      <p class="subir-hoja-estado" role="status" data-leyendo="{{ t('cuerpo.subir_leyendo') }}"></p>
+    </div>
+    <div class="subir-sin-js">
+      <input class="subir-hoja-archivo" type="file" name="archivo" accept=".xlsx,.csv,.pdf,image/*" required aria-label="{{ t('cuerpo.subir_archivo') }}">
+      <div class="acciones">{{ boton(t("cuerpo.subir_boton"), tipo="submit") }}</div>
+    </div>
+  </div>
   <p class="pag-s subir-hoja-priv">{{ t("cuerpo.subir_privacidad") }}</p>
 </form>
 {% endcall %}

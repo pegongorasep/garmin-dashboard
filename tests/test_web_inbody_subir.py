@@ -118,3 +118,10 @@ def test_csv_de_inbody_precarga_y_la_ayuda_se_ve(web_ctx):
 def test_el_boton_de_subir_esta_tambien_en_agregar_medicion(web_ctx):
     uid, cl = nuevo(web_ctx)
     assert "/cuerpo/subir" in cl.get("/cuerpo/nuevo").text
+
+
+def test_tres_botones_de_subida(web_ctx):
+    uid, cl = nuevo(web_ctx)
+    h = cl.get("/cuerpo/nuevo").text
+    assert 'capture="environment"' in h and "subir_hoja.js" in h
+    assert h.count('name="archivo"') == 4   # cámara, galería, archivo y el selector único sin JS
