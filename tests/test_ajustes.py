@@ -124,3 +124,11 @@ def test_pruebas_invalidas(tmp_path):
         cfg(tmp_path, PRUEBAS_CFG % "[{fecha: 2027-02-01, tipo: 10k, valor: 1}]")
     with pytest.raises(ajustes.ConfigError, match="valor"):
         cfg(tmp_path, PRUEBAS_CFG % "[{fecha: 2027-02-01, tipo: 5k}]")
+
+
+def test_tolerancia_facil_min(tmp_path):
+    assert cfg(tmp_path, MINIMA)["tolerancia_facil_min"] == 2
+    assert cfg(tmp_path, MINIMA + "umbrales: {tolerancia_facil_min: 3.5}\n")["tolerancia_facil_min"] == 3.5
+    assert cfg(tmp_path, MINIMA + "umbrales: {tolerancia_facil_min: 0}\n")["tolerancia_facil_min"] == 0
+    for raro in ("-1", "mucho", "null"):
+        assert cfg(tmp_path, MINIMA + "umbrales: {tolerancia_facil_min: %s}\n" % raro)["tolerancia_facil_min"] == 2

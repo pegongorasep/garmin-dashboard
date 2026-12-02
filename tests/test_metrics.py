@@ -1049,3 +1049,38 @@ def test_partes_sin_nombres_de_garmin():
     u = m.unir_encadenadas([_a(1, "strength_training", "18:00:00", 40), _a(2, "hiit", "18:45:00", 20)], CATS)[0]
     assert u["partes"] == [{"cat": "fuerza", "nombre": "Fuerza", "minutos": 40}, {"cat": "hiit", "nombre": "HIIT", "minutos": 20}]
     assert "Secreto" not in str(u["partes"])
+
+
+WEEK_FACILES = {"sessions": [sesion("fa", "z2", "Z2 #1", 20, 15), sesion("fb", "z2", "Z2 #2", 25, 20),
+                             sesion("larga", "larga", "Larga", 50, 40)]}
+
+
+def _facil(runs, cfg=CFG):
+    r = {s["id"]: s for s in m.assign_sessions(WEEK_FACILES, runs, cfg)}
+    return {k: (r[k]["fecha"], r[k]["estado"]) for k in ("fa", "fb")}
+
+
+def test_assign_facil_va_a_la_de_mas_minutos_alcanzada():
+    assert _facil([corr(MIE, 27)])["fb"] == (MIE, "hecha")
+    assert _facil([corr(MIE, 27)])["fa"][1] == "pendiente"
+    assert _facil([corr(MIE, 23)])["fb"][0] == MIE      # 23 + 2 >= 25
+    assert _facil([corr(MIE, 22)])["fa"][0] == MIE      # 22 + 2 < 25 -> la de 20
+    assert _facil([corr(MIE, 20)])["fa"][0] == MIE
+
+
+def test_assign_facil_dos_corridas_y_sobrantes():
+    r = _facil([corr(MIE, 27), corr(VIE, 21)])
+    assert r["fb"][0] == MIE and r["fa"][0] == VIE
+    r = _facil([corr(MIE, 27), corr(VIE, 21), corr(SAB, 22)])      # la tercera es extra
+    assert r["fb"][0] == MIE and r["fa"][0] == VIE
+
+
+def test_assign_facil_sin_alcanzar_ninguna_va_a_la_primera():
+    assert _facil([corr(MIE, 10)])["fa"][0] == MIE
+
+
+def test_assign_facil_config_sin_la_clave_y_larga_igual():
+    cfg = {k: v for k, v in CFG.items() if k != "tolerancia_facil_min"}
+    assert _facil([corr(MIE, 23)], cfg)["fb"][0] == MIE
+    r = {s["id"]: s for s in m.assign_sessions(WEEK_FACILES, [corr(MIE, 24), corr(DOM, 51)], cfg)}
+    assert r["larga"]["fecha"] == DOM and r["fb"]["fecha"] == MIE

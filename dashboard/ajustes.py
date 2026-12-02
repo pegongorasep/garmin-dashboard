@@ -263,6 +263,9 @@ def normalizar_config(crudo: dict) -> dict:
     caminatas = bool(corrida.get("caminatas", False)) if escalon is None else escalon != "continuo"
 
     umbrales = {**defaults["umbrales"], **(cfg.get("umbrales") or {})}
+    tol = umbrales.get("tolerancia_facil_min")
+    if isinstance(tol, bool) or not isinstance(tol, (int, float)) or tol < 0:   # valor raro -> el default
+        umbrales["tolerancia_facil_min"] = defaults["umbrales"]["tolerancia_facil_min"]
     desde = perfil.get("fc_max_correa_desde")
     return {
         "sin_plan": bool(cfg.get("sin_plan", defaults.get("sin_plan", False))),   # sin plan: el sitio muestra «tu semana»

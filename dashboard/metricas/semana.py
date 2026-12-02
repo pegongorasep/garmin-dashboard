@@ -89,7 +89,9 @@ def assign_sessions(week: dict, runs: list, config: dict) -> list:
 
     runs: [{"fecha", "minutos", "luz"}] en orden cronológico. La semana es un orden de sesiones, no días fijos: la corrida
     más larga con minutos + 0.5 ≥ done_ratio × larga (en CUALQUIER día) → Larga (la prueba de la última semana igual).
-    La calidad se reconoce por su Z3+; las demás, en orden, llenan las fáciles; las sobrantes son "extra" y no se asignan. `luz` "sin_datos" cuenta
+    La calidad se reconoce por su Z3+. Las demás corridas, en orden cronológico, llenan las fáciles por minutos: cada una va a la
+    fácil pendiente de MÁS minutos que alcanzó (minutos + `tolerancia_facil_min`, 2 por defecto, ≥ los de la sesión; empate → la
+    primera del plan); si no alcanzó ninguna, a la primera pendiente. Las sobrantes son "extra" y no se asignan. `luz` "sin_datos" cuenta
     como verde. Devuelve un dict por sesión, en el orden de la semana.
     """
     sesiones = week["sessions"]
@@ -109,13 +111,23 @@ def assign_sessions(week: dict, runs: list, config: dict) -> list:
         if de_calidad:
             resto = [r for r in resto if r is not de_calidad]
     asignadas = {}
+    faciles = [s for s in sesiones if s is not larga and s is not calidad]
+    tol = config.get("tolerancia_facil_min", 2)
+    pendientes = list(faciles)
+    for r in resto:
+        if not pendientes:
+            break
+        alcanzadas = [s for s in pendientes if r["minutos"] + tol >= s["minutes"]]
+        destino = max(alcanzadas, key=lambda s: s["minutes"], default=pendientes[0])   # max: el primero gana el empate
+        asignadas[destino["id"]] = r
+        pendientes.remove(destino)
     for s in sesiones:
         if s is larga:
             asignadas[s["id"]] = elegida
         elif s is calidad:
             asignadas[s["id"]] = de_calidad
         else:
-            asignadas[s["id"]] = resto.pop(0) if resto else None
+            asignadas.setdefault(s["id"], None)
     return [_estado_sesion(s, asignadas[s["id"]], config) for s in sesiones]
 
 
