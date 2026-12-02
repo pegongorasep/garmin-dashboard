@@ -1224,3 +1224,22 @@ setTimeout(() => {
     assert "corre" in r["llegaron"] and r["llegaron"][-1] == "quieto" and r["llegaron"].count("quieto") == 4   # parados al cargar y al llegar
     assert {"gana", "festeja"} <= set(r["baile"]) and "corre" not in r["baile"] and r["baile"][-1] == "quieto"
     assert r["vacio"] is None
+
+
+@con_node
+def test_lugar_libre_arriba_si_se_puede_y_si_no_a_un_lado_o_abajo_y_sin_lugar_null():
+    r = _node("""
+const c = { x0: -22, x1: 22, y0: -52, y1: 4 }, pies = 14, sin = [], L = VIAJE.lugarLibre;
+const id = (q) => (q ? q.id : null);
+const arriba = L([200, 200], c, pies, sin, []);
+const ciudad = L([200, 200], c, pies, [{ x0: 170, x1: 230, y0: 120, y1: 180 }], []);   // un dibujo encima
+const borde = L([200, 40], c, pies, [], []);   // arriba se sale del mapa: se baja
+const lleno = L([200, 200], c, pies, [{ x0: 0, x1: 400, y0: 0, y1: 390 }], []);
+const camino = L([200, 200], c, pies, [], [[200, 160]]);   // un punto del camino arriba cuenta; los de junto al punto propio no
+const junto = L([200, 200], c, pies, [], [[205, 195]]);
+console.log(JSON.stringify({ arriba, ciudad: id(ciudad), cx: ciudad && ciudad.x, borde: id(borde), by: borde && borde.y, lleno, camino: id(camino), junto: id(junto) }));
+""")
+    assert r["arriba"] == {"id": "arriba", "x": 200, "y": 186, "n": 0}
+    assert r["ciudad"] not in (None, "arriba") and r["lleno"] is None
+    assert r["borde"] not in (None, "arriba") and r["by"] > 40 - 14
+    assert r["camino"] != "arriba" and r["junto"] == "arriba"

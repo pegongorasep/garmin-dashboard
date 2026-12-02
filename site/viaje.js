@@ -102,6 +102,27 @@ const VIAJE = (() => {
   const piesDe = (k) => 14 * k / 0.8;
   const cuerpoDe = (n, resto, k) => { const c = CORREDOR.caja(n, resto, k), p = piesDe(k); return { ...c, y0: c.y0 - p, y1: c.y1 - p }; };
   const chocan = (a, b) => a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0;
+  const HUECOS = [8, 22];   // a qué distancia del punto se prueban los lados (unidades del mapa)
+  /** Dónde se paran los corredores quietos sin tapar nada. `P` = el punto del camino, `c` = lo que ocupan respecto a sus pies ({x0, x1, y0, y1}, `CORREDOR.caja`),
+   *  `pies` = cuánto se suben sobre el punto, `obst` = cajas de dibujos, puntos y nombres de los lugares, `muestras` = puntos del camino (los que están a menos de
+   *  16 del punto propio no cuentan). El primer lugar libre: arriba (como siempre), luego der, izq, abajo y diagonales a 8 y a 22, y arriba a 22.
+   *  -> {x, y, id, n} (los pies) o null si no hay ninguno. */
+  function lugarLibre(P, c, pies, obst, muestras) {
+    const cx = (x) => Math.min(Math.max(x, 4 - c.x0), W - 4 - c.x1);
+    const lista = [{ id: "arriba", x: cx(P[0]), y: P[1] - pies, n: 0 }];
+    HUECOS.forEach((g, anillo) => {
+      const der = P[0] + g - c.x0, izq = P[0] - g - c.x1, medio = P[1] - (c.y0 + c.y1) / 2, sobre = P[1] - g - c.y1, bajo = P[1] + g - c.y0;
+      [["der", der, medio], ["izq", izq, medio], ["abajo", P[0], bajo], ["arriba-der", der, sobre], ["arriba-izq", izq, sobre], ["abajo-der", der, bajo], ["abajo-izq", izq, bajo]]
+        .forEach(([id, x, y], i) => lista.push({ id, x, y, n: 1 + anillo * 10 + i }));
+      if (anillo) lista.push({ id: "arriba", x: cx(P[0]), y: P[1] - pies - g, n: 20 });
+    });
+    const libre = (q) => {
+      const b = { x0: q.x + c.x0, x1: q.x + c.x1, y0: q.y + c.y0, y1: q.y + c.y1 };
+      if (b.x0 < 4 || b.x1 > W - 4 || b.y0 < 4 || b.y1 > H - 4 || obst.some((x) => chocan(b, x))) return false;
+      return !muestras.some(([x, y]) => Math.hypot(x - P[0], y - P[1]) > 16 && x > b.x0 && x < b.x1 && y > b.y0 && y < b.y1);
+    };
+    return lista.find(libre) || null;
+  }
 
   /** La esquina para `n` botones de 44 px: abajo a la izquierda o a la derecha, o bajo las etiquetas de arriba. La que no tape a los
    *  corredores y tape menos lugares y camino. -> {id: "ai" | "ad" | "si" | "sd", x0, y0, x1, y1} */
@@ -158,6 +179,8 @@ const VIAJE = (() => {
       s += `<path d="${dd(q.S)}" fill="none" stroke="${col(hecha ? "camino" : "falta")}" stroke-width="${hecha ? 6 : 5}" stroke-linecap="round"${hecha ? "" : ' stroke-dasharray="1 11"'}/>`;
     });
     geo.C = C;
+    geo.muestras = cams.flatMap((q) => q.S);   // el camino de todas las rutas dibujadas
+    geo.cam = cams[0];
     if (C) s += `<g class="v-hecho">${hechoSVG(C, km, tramos)}</g>`;
     const cuerpo = C && geo.cuerpo ? ocupa(ancla(C.en(km).q, geo.cuerpo), geo.cuerpo) : null;
     const punto = C ? (([x, y]) => ({ x0: x - 9, x1: x + 9, y0: y - 9, y1: y + 9 }))(C.en(km).q) : null;   // el km exacto: ninguna etiqueta encima
@@ -183,7 +206,7 @@ const VIAJE = (() => {
       const tapa = [x - 27 * es, y - 7 - 51 * es, x + 27 * es, y - 7 + 2 * es].map((q) => q.toFixed(1)).join(" ");   // lo que ocupa el dibujo
       return `<g class="v-lugar" data-km="${k}" data-nombre="${esc(nombre)}"><circle class="v-punto" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="6" fill="${on ? "var(--accent)" : "var(--surface)"}" stroke="var(--surface)" stroke-width="2.5"/>`
         + `<g class="v-dibujo" data-ocupa="${tapa}"><g transform="translate(${x.toFixed(1)} ${(y - 7).toFixed(1)}) scale(${es})"><g opacity="${on ? 1 : 0.82}">${dib(dibujo)}</g></g></g>`
-        + `<text class="v-lbl${on ? "" : " v-no"}" x="${lx.toFixed(1)}" y="${ly.toFixed(1)}">${esc(tx)}</text></g>`;
+        + `<text class="v-lbl${on ? "" : " v-no"}" x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" data-caja="${[lx - aw / 2, ly - 11, lx + aw / 2, ly + 4].map((q) => q.toFixed(1)).join(" ")}">${esc(tx)}</text></g>`;
     };
     s += lug(ini.nombre, cams[0].N[0], ini.dibujo, reg ? rs[0].km : 0, !reg || km >= rs[0].km, reg);   // la meta se dibuja más grande
     rs.forEach((x, i) => x.paradas.forEach((q, j) => {
@@ -195,6 +218,7 @@ const VIAJE = (() => {
 
   // ── el corredor en el mapa: va donde va la ruta y, con km nuevos, corre desde lo último que se vio en este teléfono ──
   const ESPERA = 600, CARRERA = 2800, LETRERO = 1400;   // ms: antes de salir, corriendo y lo que se queda el nombre del último lugar
+  const DESLIZA = 450;   // ms que tardan los corredores en deslizarse al lugar libre al terminar de correr
   const EN_META = 700;   // ms festejando en la meta antes de que se abra la escena de llegada
   /** Desde dónde corre: lo guardado si va atrás de donde va hoy; si no (nada guardado, roto o por delante), ya está ahí. */
   const desdeDe = (guardado, km) => (typeof guardado === "number" && guardado >= 0 && km - guardado >= 0.05 ? guardado : km);
@@ -229,15 +253,41 @@ const VIAJE = (() => {
     const lugares = [...svg.querySelectorAll(".v-lugar")].map((g) => ({ nombre: g.getAttribute("data-nombre"), km: Number(g.getAttribute("data-km")),
       punto: g.querySelector(".v-punto"), texto: g.querySelector("text"), dibujo: g.querySelector(".v-dibujo") }));
     const linea = svg.querySelector(".v-hecho");
-    function pinta(k, ms, corre) {
+    // lo que ocupan los corredores respecto a sus pies, y el lugar donde se quedan quietos al final (null = arriba y se esconde lo que tapan)
+    const cp = { ...o.cuerpo, y0: o.cuerpo.y0 + pies, y1: o.cuerpo.y1 + pies };
+    const num = (n, a) => (n && n.getAttribute ? Number(n.getAttribute(a)) : NaN);
+    const obst = lugares.flatMap((l) => {
+      const cj = l.texto && l.texto.getAttribute ? (l.texto.getAttribute("data-caja") || "").split(" ").map(Number) : [], cxp = num(l.punto, "cx"), cyp = num(l.punto, "cy");
+      const dib = (l.dibujo.getAttribute("data-ocupa") || "").split(" ").map(Number);
+      return [dib.length === 4 ? { x0: dib[0], y0: dib[1], x1: dib[2], y1: dib[3] } : null, Number.isFinite(cxp) && Number.isFinite(cyp) ? { x0: cxp - 7, x1: cxp + 7, y0: cyp - 7, y1: cyp + 7 } : null,
+        cj.length === 4 && cj.every(Number.isFinite) ? { x0: cj[0], y0: cj[1], x1: cj[2], y1: cj[3] } : null].filter(Boolean);
+    });
+    const fin = lugarLibre(C.en(km).q, cp, pies, obst, o.muestras || []);
+    if (fin && o.rep && o.cam && mapa.querySelectorAll) {   // los botones de repetir se eligen con la caja final de los corredores
+      const caja = ocupa([fin.x, fin.y], cp), r = esquina(o.rep, caja, o.cam);
+      const b = [...mapa.querySelectorAll(".v-rep")].find((n) => /\ben-/.test(n.getAttribute("class") || ""));
+      if (b) b.setAttribute("class", "v-rep en-" + r.id);
+    }
+    function pinta(k, ms, corre, g = 1) {
       const P = C.en(k).q, q = ancla(P, o.cuerpo), lado = C.en(Math.min(k + 2, R)).q[0] >= C.en(Math.max(k - 2, 0)).q[0] ? 1 : -1;
       const yb = P[1] - pies + 2, pb = Math.min(Math.max(P[0], q[0] + o.cuerpo.x0 + 5), q[0] + o.cuerpo.x1 - 5);   // el piquito baja de los pies al punto
-      piquito.setAttribute("d", `M${pb - 5} ${yb}L${pb + 5} ${yb}L${P[0]} ${P[1] - 5}Z`);
       marca.setAttribute("cx", P[0]);
       marca.setAttribute("cy", P[1]);
-      quienes.coloca(q[0], P[1] - pies - (corre ? Math.abs(Math.sin(ms / 95)) * 2.5 : 0), o.k, lado);
+      // quieto en la meta: de arriba (donde corrió) al lugar libre; corriendo o sin lugar libre, arriba como siempre
+      const fondo = !corre && fin && k === km ? g : 0, sx = q[0] + (fin ? (fin.x - q[0]) * fondo : 0), sy = P[1] - pies - (corre ? Math.abs(Math.sin(ms / 95)) * 2.5 : 0) + (fin ? (fin.y - (P[1] - pies)) * fondo : 0);
+      if (Math.abs(sx - q[0]) < 0.5 && Math.abs(sy - (P[1] - pies)) < 0.5 || corre || !fin) {
+        piquito.setAttribute("d", `M${pb - 5} ${yb}L${pb + 5} ${yb}L${P[0]} ${P[1] - 5}Z`);
+        piquito.setAttribute("stroke", "none");
+      } else {   // a un lado: un palito del punto al lugar más cercano de los pies
+        const fx = Math.max(sx + cp.x0 + 10, Math.min(P[0], sx + cp.x1 - 10)), fy = Math.max(sy + cp.y0 + 30 * o.k, Math.min(P[1], sy));
+        piquito.setAttribute("d", `M${P[0]} ${P[1]}L${fx} ${fy}`);
+        piquito.setAttribute("stroke", "var(--ink)");
+        piquito.setAttribute("stroke-width", 2);
+        piquito.setAttribute("stroke-linecap", "round");
+      }
+      quienes.coloca(sx, sy, o.k, lado);
       quienes.pose(corre ? "corre" : k >= R ? "festeja" : "quieto", corre ? ms / 95 : 0);
-      const yo = ocupa(q, o.cuerpo);
+      const yo = ocupa([sx, sy], cp);
       lugares.forEach((l) => {
         const [x0, y0, x1, y1] = l.dibujo.getAttribute("data-ocupa").split(" ").map(Number), on = k >= l.km;
         l.dibujo.classList.toggle("v-tapado", chocan(yo, { x0, y0, x1, y1 }));
@@ -263,7 +313,7 @@ const VIAJE = (() => {
     function escena() {
       const u = Math.min(Math.max((ms - ESPERA) / CARRERA, 0), 1), k = u >= 1 ? km : desde + (km - desde) * suave(u);
       linea.innerHTML = hechoSVG(C, k, o.tramos);
-      pinta(k, ms, u > 0 && u < 1);
+      pinta(k, ms, u > 0 && u < 1, u >= 1 ? suave(Math.min((ms - ESPERA - CARRERA) / DESLIZA, 1)) : 0);
       pasos.forEach((s) => {
         if (k < s.km || pasados.has(s)) return;
         pasados.add(s);
@@ -665,7 +715,7 @@ const VIAJE = (() => {
       const recuerda = (corre || (solo && !(sola && sola.tipo === "salida"))) && d.ruta && x.id === d.ruta.id;
       const alMeta = corre ? () => sola.lanzar(cierraSola) : null;
       // en el regreso el camino y los lugares van al revés: el corredor sale del destino y mira hacia donde avanza sobre la curva
-      if (geo.cuerpo) ponerCorredor(mapa, { ...van, C: geo.C, cuerpo: geo.cuerpo, ruta: reg ? rutaAlReves(x, d.mapa.inicio) : x, km: v.km, tramos, paso: o.paso,
+      if (geo.cuerpo) ponerCorredor(mapa, { ...van, C: geo.C, muestras: geo.muestras, rep: geo.rep, cam: geo.cam, cuerpo: geo.cuerpo, ruta: reg ? rutaAlReves(x, d.mapa.inicio) : x, km: v.km, tramos, paso: o.paso,
         llave: recuerda ? llaveKm(o.quien, x.id, x.sentido) : null, alMeta });
       else if (corre) mapa.parar = cuandoSeVea(mapa, alMeta);
     }
@@ -884,5 +934,5 @@ const VIAJE = (() => {
     dibujar(foco0);
   }
 
-  return { pintar, pintarGrupo, nuevos, llegadaPendiente, desdeDe, piesDe, cuerpoDe, dib, sello: selloSVG };   // `dib` y `sello`: también el catálogo (/diseno)
+  return { pintar, pintarGrupo, nuevos, llegadaPendiente, desdeDe, piesDe, cuerpoDe, lugarLibre, dib, sello: selloSVG };   // `dib` y `sello`: también el catálogo (/diseno)
 })();

@@ -1,0 +1,302 @@
+<title>Monitos que no tapan</title>
+<style>
+:root { --bg: #eef2f6; --surface: #ffffff; --ink: #1d2a3a; --muted: #5e6e80; --line: #d5dde6; --accent: #177e75; --mar: #b9e0ea; --tierra: #d3e8b4; --camino: #ffffff; --falta: #7f9a68; --i1: #e8dcc0; --i2: #bda77c; --i4: #d9503f; --viaje-mono-halo: #ffffff; --viaje-mono-ropa: #2b3358; --viaje-mono-ropa2: #1b2140; --viaje-mono-tenis: #e0503c;
+  --viaje-mono-reloj: #10131c; --viaje-mono-reloj-cara: #f4f6f8; --g1: #ff5a4f; --g2: #ff9f2e; --g3: #4ba3ff;
+  --font-sans: system-ui, -apple-system, "Segoe UI", sans-serif; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg: #0f1822; --surface: #1a2532; --ink: #e9eef4; --muted: #95a4b5; --line: #2b3a4b; --accent: #52cfc2; --mar: #153a4d; --tierra: #2c5348; --camino: #f2f5e6; --falta: #86a78f; --i1: #d8cba8; --i2: #a08c64; --i4: #e0614f; color-scheme: dark } }
+:root[data-theme="dark"] { --bg: #0f1822; --surface: #1a2532; --ink: #e9eef4; --muted: #95a4b5; --line: #2b3a4b; --accent: #52cfc2; --mar: #153a4d; --tierra: #2c5348; --camino: #f2f5e6; --falta: #86a78f; --i1: #d8cba8; --i2: #a08c64; --i4: #e0614f; color-scheme: dark }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-sans); line-height: 1.5; margin: 0; padding: 24px max(14px, env(safe-area-inset-left)) 48px; }
+main { max-width: 860px; margin: 0 auto; display: flex; flex-direction: column; gap: 22px; }
+h1 { font-size: 1.5rem; margin: 0; text-wrap: balance; } .intro { color: var(--muted); margin: 0; max-width: 62ch; }
+article { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px; }
+h2 { font-size: 1.1rem; margin: 0 0 4px; } .nota { color: var(--muted); margin: 0 0 12px; font-size: .95rem; }
+.par { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+@media (max-width: 520px) { .par { grid-template-columns: 1fr; } }
+figure { margin: 0; } figcaption { font-size: .85rem; font-weight: 600; color: var(--muted); margin-bottom: 4px; min-height: 1.5em; }
+.mapa { width: 100%; height: auto; display: block; border-radius: 10px; }
+.tapado { visibility: hidden; }
+button { margin-top: 12px; font: inherit; font-weight: 600; padding: 10px 16px; min-height: 44px; border-radius: 999px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); cursor: pointer; }
+</style>
+<main><h1>Monitos que no tapan ciudades ni camino</h1>
+<p class="intro">Cada caso enseña cómo se ve hoy y cómo se vería con la propuesta. Mientras corren van encima del camino, como ahora. Al pararse buscan un lugar libre junto al punto y un palito los une con el km exacto. Toca «Ver correr» para ver la animación.</p></main>
+<script>
+// El corredor «cabezón» de Tu viaje: en el mapa (viaje.js) y en las escenas. SVG a mano, sin librerías; colores solo con variables de
+// tokens.css. El origen está en los pies y mira a la derecha. Se pide solo al abrir Tu viaje (vista_progreso.js). El dibujo es el de la
+// muestra aprobada (docs/muestras/viaje2_pagina.html, opción «cabezon»).
+const CORREDOR = (() => {
+  const HALO = "var(--viaje-mono-halo)", ROPA = "var(--viaje-mono-ropa)", ATRAS = "var(--viaje-mono-ropa2)", TENIS = "var(--viaje-mono-tenis)";
+  const RELOJ = "var(--viaje-mono-reloj)", RELOJ_CARA = "var(--viaje-mono-reloj-cara)";
+  const M = { cadera: -18, hombro: -29, inclina: 3, muslo: 9, brazo: 8, gana: 11, r: 15, cy: -47, cuello: 1.5, g: { torso: 12, muslo: 7, pierna: 5.5, tenis: 6.5, brazo: 5 } };
+  // Lo que ocupa uno (con escala 1): a cada lado de los pies, hacia arriba y hacia abajo. En pelotón: entre uno y otro, y la insignia «+N».
+  const MEDIO = 22, ALTO = 64.4, BAJO = 4, SEP = 33, SEP_MUCHOS = 22, MAS = 32;
+  const el = (tag, at = {}, padre) => {
+    const n = document.createElementNS("http://www.w3.org/2000/svg", tag);
+    for (const k in at) n.setAttribute(k, at[k]);
+    if (padre) padre.appendChild(n);
+    return n;
+  };
+  let recortes = 0;   // cada cara con su recorte: puede haber varios mapas en la página
+
+  /** La cabeza: la foto recortada en círculo; sin foto (o si no carga), un color con banda. `color` = el aro de su tramo en el grupo. */
+  function cabeza(padre, r, foto, color) {
+    const fuera = el("g", {}, padre), g = el("g", {}, fuera), tinta = color || "var(--accent)";
+    el("circle", { r: r + 2.4, fill: HALO }, g);
+    el("circle", { r, fill: tinta }, g);
+    el("path", { d: `M${-r * 0.93} ${-r * 0.3}Q0 ${-r * 0.75} ${r * 0.93} ${-r * 0.3}`, fill: "none", stroke: HALO, "stroke-width": r * 0.22 }, g);
+    if (foto) {   // la foto va encima: mientras carga se ve la banda
+      const id = "v-cara" + ++recortes;
+      el("circle", { r }, el("clipPath", { id }, g));
+      const img = el("image", { x: -r, y: -r, width: 2 * r, height: 2 * r, preserveAspectRatio: "xMidYMid slice", "clip-path": `url(#${id})` }, g);
+      const aro = el("circle", { r, fill: "none", stroke: tinta, "stroke-width": color ? 3 : 2.2 }, g);
+      img.addEventListener("error", () => { img.remove(); aro.remove(); });
+      img.setAttribute("href", foto);
+    }
+    // la cara no se voltea cuando el corredor mira a la izquierda
+    return { pon: (x, y) => fuera.setAttribute("transform", `translate(${x} ${y})`), mira: (lado) => g.setAttribute("transform", `scale(${lado} 1)`) };
+  }
+
+  const mas = (p, a, l) => [p[0] + Math.sin(a) * l, p[1] + Math.cos(a) * l];
+  const pt = (p) => p[0].toFixed(1) + " " + p[1].toFixed(1);
+  function huesos(modo, fase) {
+    const corre = modo === "corre", cadera = [0, M.cadera], hombro = [corre ? M.inclina : 0, M.hombro];
+    return { cadera, hombro, lados: [0, Math.PI].map((o, i) => {
+      const pierna = corre ? Math.sin(fase + o) * 0.8 : (i ? -0.22 : 0.22), dobla = corre ? Math.max(0, Math.cos(fase + o)) * 1.25 + 0.1 : 0;   // la rodilla se dobla al llevar la pierna adelante
+      const rodilla = mas(cadera, pierna, M.muslo), pie = mas(rodilla, pierna - dobla, M.muslo);
+      const brazo = corre ? -Math.sin(fase + o) * 0.85 : modo === "festeja" ? (i ? -1 : 1) * 2.35 : (i ? -0.45 : 0.45);
+      const codo = mas(hombro, brazo, M.brazo), mano = mas(codo, corre ? brazo + 1.45 : modo === "festeja" ? brazo + (i ? -0.35 : 0.35) : brazo, M.brazo);
+      if (modo === "mira" && i) {   // el brazo de enfrente doblado hacia arriba: mira su reloj
+        const c = mas(hombro, 0.7, M.brazo);
+        return { rodilla, pie, codo: c, mano: mas(c, 2.5, M.brazo) };
+      }
+      if (modo === "gana") {   // brazos largos y abiertos, por fuera de la cabeza (en «festeja» quedan detrás de ella)
+        const s = i ? -1 : 1, alza = mas(hombro, s * (1.65 + 0.2 * Math.sin(fase)), M.gana);
+        return { rodilla, pie, codo: alza, mano: mas(alza, s * (2.5 + 0.35 * Math.sin(fase)), M.gana) };
+      }
+      return { rodilla, pie, codo, mano };
+    }) };
+  }
+  const trazo = (padre, color, ancho, cap = "round") => el("path", { fill: "none", stroke: color, "stroke-width": ancho, "stroke-linecap": cap, "stroke-linejoin": "round" }, padre);
+
+  /** El reloj (quien.reloj): en la muñeca del brazo de enfrente. La correa cruza el antebrazo al 74 % y la carátula va encima, sin girar.
+   Devuelve cómo ponerlo según el codo y la mano. */
+  function reloj(padre) {
+    const g = el("g", {}, padre), correa = trazo(g, RELOJ, 3.6, "butt"), cara = el("g", {}, g);
+    el("circle", { r: 4.4, fill: RELOJ }, cara);
+    el("circle", { r: 3.3, fill: RELOJ_CARA }, cara);
+    el("path", { d: "M0 0L-1.6 -1.6M0 0L2.1 -1", fill: "none", stroke: RELOJ, "stroke-width": 0.8, "stroke-linecap": "round" }, cara);
+    return (codo, mano) => {
+      const dx = mano[0] - codo[0], dy = mano[1] - codo[1], l = Math.hypot(dx, dy) || 1, nx = -dy / l, ny = dx / l;
+      const c = [codo[0] + dx * 0.74, codo[1] + dy * 0.74];
+      correa.setAttribute("d", `M${pt([c[0] - nx * 5.6, c[1] - ny * 5.6])}L${pt([c[0] + nx * 5.6, c[1] + ny * 5.6])}`);
+      cara.setAttribute("transform", `translate(${pt(c)})`);
+    };
+  }
+
+  /** Un corredor dentro de `padre`. `quien`: {foto, color, reloj}. `pose("quieto" | "mira" | "corre" | "festeja" | "gana", fase)` y `coloca(x, y, escala, lado)`. */
+  function monito(padre, quien = {}) {
+    const g = el("g", { class: "v-corredor" }, padre);
+    const halo = trazo(g, HALO, M.g.torso * 0.55 + 6), haloT = trazo(g, HALO, M.g.torso + 5);
+    const lado = (frente) => {
+      const c = el("g", {}, g), t = frente ? ROPA : ATRAS;
+      return { c, muslo: trazo(c, t, M.g.muslo), pierna: trazo(c, t, M.g.pierna), tenis: trazo(c, TENIS, M.g.tenis), brazo: trazo(c, t, M.g.brazo) };
+    };
+    const atras = lado(false), torso = trazo(g, "var(--accent)", M.g.torso), delante = lado(true);
+    const ponReloj = quien.reloj ? reloj(delante.c) : null;   // la persona tiene reloj: se ve en su muñeca y, quieta, lo mira
+    const cara = cabeza(g, M.r, quien.foto, quien.color);
+    function pose(modo, fase = 0) {
+      const H = huesos(ponReloj && modo === "quieto" ? "mira" : modo, fase);
+      let todo = "";
+      [atras, delante].forEach((p, i) => {
+        const s = H.lados[i], dedo = [s.pie[0] + M.g.tenis * 0.7, s.pie[1]];
+        p.muslo.setAttribute("d", `M${pt(H.cadera)}L${pt(s.rodilla)}`);
+        p.pierna.setAttribute("d", `M${pt(s.rodilla)}L${pt(s.pie)}`);
+        p.tenis.setAttribute("d", `M${pt(s.pie)}L${pt(dedo)}`);
+        p.brazo.setAttribute("d", `M${pt(H.hombro)}L${pt(s.codo)}L${pt(s.mano)}`);
+        todo += `M${pt(H.cadera)}L${pt(s.rodilla)}L${pt(s.pie)}L${pt(dedo)}M${pt(H.hombro)}L${pt(s.codo)}L${pt(s.mano)}`;
+        if (i === 1 && ponReloj) ponReloj(s.codo, s.mano);
+      });
+      const t = `M${pt(H.cadera)}L${pt(H.hombro)}`;
+      halo.setAttribute("d", todo); haloT.setAttribute("d", t); torso.setAttribute("d", t);
+      cara.pon(H.hombro[0] + M.cuello, M.cy);
+    }
+    const coloca = (x, y, k = 1, haciaDonde = 1) => {
+      g.setAttribute("transform", `translate(${x} ${y}) scale(${k * haciaDonde} ${k})`);
+      cara.mira(haciaDonde);
+    };
+    pose("quieto");
+    return { g, pose, coloca };
+  }
+
+  /** La distancia entre corredores según cuántos son: con más de 3, más juntos (achocados). */
+  const sepDe = (n) => (n <= 3 ? SEP : SEP_MUCHOS);
+
+  /** Lo que ocupan `n` corredores juntos (más la insignia si `resto` > 0), respecto al punto donde van: {x0, x1, y0, y1}. `sep` = distancia entre ellos. */
+  function caja(n, resto, k = 1, sep = null) {
+    if (sep === null) sep = sepDe(n);
+    const medio = ((n - 1) * sep) / 2 + MEDIO;
+    return { x0: -medio * k, x1: (medio + (resto > 0 ? MAS : 0)) * k, y0: -ALTO * k, y1: BAJO * k };
+  }
+
+  /** Varios corredores juntos y parejos (uno solo también vale), en el orden de la lista; `resto` > 0 agrega «+N» a la derecha.
+   `sep` = distancia entre ellos (sin ella, `sepDe(n)`; más chica, más encimados: la tarjeta de Hoy). Quien trae `yo` va en su lugar de la fila
+   pero pintado encima de los demás. */
+  function peloton(padre, lista, resto = 0, sep = null) {
+    const g = el("g", { class: "v-peloton", "aria-hidden": "true" }, padre);
+    const todos = lista.map((q) => monito(g, q)), n = todos.length;
+    if (sep === null) sep = sepDe(n);
+    lista.forEach((q, i) => { if (q && q.yo) g.appendChild(todos[i].g); });   // encima: su nodo al final, `todos[i]` sigue siendo el lugar i
+    let insignia = null;
+    if (resto > 0) {
+      insignia = el("g", { class: "v-mas-n" }, g);
+      el("circle", { r: 14, fill: "var(--surface)", stroke: "var(--ink)", "stroke-width": 1.5 }, insignia);
+      el("text", { y: 5, "text-anchor": "middle", "font-size": 14, "font-weight": 700, "font-family": "var(--font-sans)", fill: "var(--ink)" }, insignia).textContent = "+" + resto;
+    }
+    return {
+      g,
+      pose(modo, fase = 0) { todos.forEach((m, i) => m.pose(modo, fase + i * 1.9)); },
+      coloca(x, y, k = 1, lado = 1) {
+        todos.forEach((m, i) => m.coloca(x + (i - (n - 1) / 2) * sep * k, y, k, lado));
+        if (insignia) insignia.setAttribute("transform", `translate(${x + (((n - 1) / 2) * sep + MEDIO + MAS / 2) * k} ${y + M.cy * k}) scale(${k})`);
+      },
+    };
+  }
+
+  return { monito, peloton, caja, sepDe };
+})();
+
+// Muestra: dónde se paran los monitos en el mapa grande.
+const NS = "http://www.w3.org/2000/svg", W = 400, H = 390, K = 0.8, PIES = 14, GAP = [8, 22];
+const el = (tag, at = {}, padre) => { const n = document.createElementNS(NS, tag); for (const k in at) n.setAttribute(k, at[k]); if (padre) padre.appendChild(n); return n; };
+const chocan = (a, b) => a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0;
+const G = (i) => `var(--g${i})`;
+const GENTE = { uno: [{ color: G(1), reloj: true, yo: true }], tres: [{ color: G(2) }, { color: G(1), yo: true, reloj: true }, { color: G(3) }] };
+
+function camino(pts) {
+  const seg = [], tot = [0];
+  for (let i = 1; i < pts.length; i++) { const d = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); seg.push(d); tot.push(tot[i - 1] + d); }
+  const L = tot[tot.length - 1];
+  const en = (u) => { const t = Math.max(0, Math.min(1, u)) * L; let i = 1; while (i < tot.length - 1 && tot[i] < t) i++;
+    const f = seg[i - 1] ? (t - tot[i - 1]) / seg[i - 1] : 0; return [pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * f, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * f]; };
+  const hasta = (u) => { const t = u * L, out = [pts[0]]; for (let i = 1; i < pts.length; i++) { if (tot[i] <= t) out.push(pts[i]); else { out.push(en(u)); break; } } return out; };
+  const muestras = []; for (let s = 0; s <= L; s += 4) muestras.push(en(s / L));
+  return { en, hasta, muestras };
+}
+const d = (pts) => "M" + pts.map((p) => p[0].toFixed(1) + " " + p[1].toFixed(1)).join("L");
+
+function cajasCiudad(c) {   // dibujo, punto y nombre
+  return [{ x0: c.x - 24, x1: c.x + 24, y0: c.y - 52, y1: c.y - 6 }, { x0: c.x - 7, x1: c.x + 7, y0: c.y - 7, y1: c.y + 7 },
+    { x0: c.x - c.nombre.length * 3.6, x1: c.x + c.nombre.length * 3.6, y0: c.y + 8, y1: c.y + 22 }];
+}
+function dibujaCiudad(svg, c) {
+  const g = el("g", {}, svg), dib = el("g", { class: "dib" }, g);
+  el("path", { d: `M${c.x - 20} ${c.y - 8}L${c.x - 13} ${c.y - 22}L${c.x + 13} ${c.y - 22}L${c.x + 20} ${c.y - 8}Z`, fill: "var(--i2)" }, dib);
+  el("path", { d: `M${c.x - 13} ${c.y - 22}L${c.x - 8} ${c.y - 36}L${c.x + 8} ${c.y - 36}L${c.x + 13} ${c.y - 22}Z`, fill: "var(--i1)" }, dib);
+  el("rect", { x: c.x - 5, y: c.y - 48, width: 10, height: 12, fill: "var(--i4)" }, dib);
+  el("circle", { cx: c.x, cy: c.y, r: 5.5, fill: "var(--accent)", stroke: "var(--surface)", "stroke-width": 2 }, g);
+  const t = el("text", { x: c.x, y: c.y + 19, "text-anchor": "middle", "font-size": 12, "font-weight": 600, fill: "var(--ink)", "font-family": "var(--font-sans)" }, g);
+  t.textContent = c.nombre;
+  return dib;
+}
+
+/** Los lugares a probar alrededor del punto P (anclas de los pies), en orden de preferencia: arriba (como hoy), luego a los lados, abajo y diagonales. */
+function candidatos(P, c) {
+  const cx = (x) => Math.min(Math.max(x, 4 - c.x0), W - 4 - c.x1);   // arriba se recorre para no salirse del mapa (como hoy)
+  const out = [{ id: "arriba", x: cx(P[0]), y: P[1] - PIES, n: 0 }];
+  GAP.forEach((g, anillo) => {
+    const der = P[0] + g - c.x0, izq = P[0] - g - c.x1, medio = P[1] - (c.y0 + c.y1) / 2, sobre = P[1] - g - c.y1, bajo = P[1] + g - c.y0;
+    [["der", der, medio], ["izq", izq, medio], ["abajo", P[0], bajo], ["arriba-der", der, sobre], ["arriba-izq", izq, sobre], ["abajo-der", der, bajo], ["abajo-izq", izq, bajo]]
+      .forEach(([id, x, y], i) => out.push({ id, x, y, n: 1 + anillo * 10 + i }));
+    if (anillo) out.push({ id: "arriba", x: cx(P[0]), y: P[1] - PIES - g, n: 20 });
+  });
+  return out;
+}
+function elige(P, c, ciudades, cam) {
+  const cajas = ciudades.flatMap(cajasCiudad);
+  const libre = (q) => {
+    const b = { x0: q.x + c.x0, x1: q.x + c.x1, y0: q.y + c.y0, y1: q.y + c.y1 };
+    if (b.x0 < 4 || b.x1 > W - 4 || b.y0 < 4 || b.y1 > H - 4) return false;
+    if (cajas.some((x) => chocan(b, x))) return false;
+    // el camino junto al punto (donde baja el piquito) no cuenta
+    return !cam.muestras.some(([x, y]) => Math.hypot(x - P[0], y - P[1]) > 16 && x > b.x0 && x < b.x1 && y > b.y0 && y < b.y1);
+  };
+  return candidatos(P, c).find(libre) || null;
+}
+
+function mapa(caso, modo, cont) {
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, class: "mapa" }, cont);
+  el("rect", { width: W, height: H, fill: "var(--mar)" }, svg);
+  el("path", { d: caso.tierra || `M0 0H${W}V${H}H0Z`, fill: "var(--tierra)" }, svg);
+  const cam = camino(caso.ruta);
+  el("path", { d: d(caso.ruta), fill: "none", stroke: "var(--falta)", "stroke-width": 5, "stroke-linecap": "round", "stroke-dasharray": "1 11" }, svg);
+  const hecho = el("path", { fill: "none", stroke: "var(--camino)", "stroke-width": 6, "stroke-linecap": "round", "stroke-linejoin": "round" }, svg);
+  const dibs = caso.ciudades.map((ci) => dibujaCiudad(svg, ci));
+  const palito = el("path", { stroke: "var(--ink)", "stroke-width": 2, fill: "var(--ink)", opacity: 0.85, "stroke-linecap": "round" }, svg);
+  const marca = el("circle", { r: 6, fill: "var(--accent)", stroke: "var(--surface)", "stroke-width": 2.5 }, svg);
+  const gente = GENTE[caso.gente], resto = caso.resto || 0, c = CORREDOR.caja(gente.length, resto, K);
+  const pel = CORREDOR.peloton(svg, gente, resto);
+  const P = cam.en(caso.u), elegido = modo === "nuevo" ? elige(P, c, caso.ciudades, cam) : null;
+  const fin = elegido || candidatos(P, c)[0];
+  const pinta = (u, q, pose, fase, lado) => {
+    const p = cam.en(u);
+    hecho.setAttribute("d", d(cam.hasta(u)));
+    marca.setAttribute("cx", p[0]); marca.setAttribute("cy", p[1]);
+    pel.coloca(q.x, q.y, K, lado); pel.pose(pose, fase);
+    const b = { x0: q.x + c.x0, x1: q.x + c.x1, y0: q.y + c.y0, y1: q.y + c.y1 };
+    if (Math.abs(q.y - (p[1] - PIES)) < 0.5 && Math.abs(q.x - p[0]) < 0.5) {   // arriba: el piquito de hoy
+      const yb = p[1] - PIES + 2; palito.setAttribute("d", `M${p[0] - 5} ${yb}L${p[0] + 5} ${yb}L${p[0]} ${p[1] - 5}Z`);
+    } else {   // a un lado: palito del punto al lugar más cercano de los pies
+      const fx = Math.max(q.x + c.x0 + 10, Math.min(p[0], q.x + c.x1 - 10)), fy = Math.max(b.y0 + 30 * K, Math.min(p[1], q.y));
+      palito.setAttribute("d", `M${p[0]} ${p[1]}L${fx} ${fy}`);
+    }
+    dibs.forEach((dib, i) => dib.classList.toggle("tapado", cajasCiudad(caso.ciudades[i]).some((x) => chocan(b, x))));
+  };
+  const lado = (u) => (cam.en(Math.min(u + 0.02, 1))[0] >= cam.en(Math.max(u - 0.02, 0))[0] ? 1 : -1);
+  let cuadro = 0;
+  const quieto = () => pinta(caso.u, fin, "quieto", 0, lado(caso.u));
+  const corre = () => {
+    cancelAnimationFrame(cuadro);
+    const u0 = Math.max(0, caso.u - 0.35), t0 = performance.now(), CORRE = 2400, DESLIZA = 450;
+    const tic = (t) => {
+      const ms = t - t0;
+      if (ms < CORRE) {
+        const v = ms / CORRE, u = u0 + (caso.u - u0) * (1 - (1 - v) ** 2), p = cam.en(u);
+        pinta(u, { x: p[0], y: p[1] - PIES - Math.abs(Math.sin(ms / 95)) * 2.5 }, "corre", ms / 95, lado(u));
+      } else if (ms < CORRE + DESLIZA && elegido && elegido.n) {
+        const f = (ms - CORRE) / DESLIZA, e = f * f * (3 - 2 * f), p = cam.en(caso.u);
+        pinta(caso.u, { x: p[0] + (fin.x - p[0]) * e, y: p[1] - PIES + (fin.y - (p[1] - PIES)) * e }, "quieto", 0, lado(caso.u));
+      } else { quieto(); return; }
+      cuadro = requestAnimationFrame(tic);
+    };
+    cuadro = requestAnimationFrame(tic);
+  };
+  quieto();
+  return { corre, elegido };
+}
+
+const CASOS = [
+  { titulo: "1 · Camino libre", gente: "tres", u: 0.55, nota: "Arriba no hay nada: se quedan arriba, como hoy.",
+    ruta: [[40, 285], [140, 272], [250, 262], [360, 250]], ciudades: [{ x: 40, y: 285, nombre: "Mérida" }, { x: 360, y: 250, nombre: "Izamal" }] },
+  { titulo: "2 · Ciudad justo arriba", gente: "tres", u: 0.5, nota: "Hoy tapan la ciudad (y su dibujo se esconde). Propuesta: se van a un lado libre.",
+    ruta: [[40, 330], [200, 230], [210, 170], [330, 90]], ciudades: [{ x: 40, y: 330, nombre: "Mérida" }, { x: 212, y: 170, nombre: "Izamal" }, { x: 330, y: 90, nombre: "Valladolid" }] },
+  { titulo: "3 · Vuelta cerrada", gente: "tres", u: 0.78, nota: "El camino da la vuelta y el de ida pasa justo arriba: se van hacia afuera de la curva (abajo).",
+    ruta: [[40, 200], [300, 200], [335, 230], [300, 262], [60, 262]], ciudades: [{ x: 40, y: 200, nombre: "Mérida" }, { x: 60, y: 262, nombre: "Progreso" }] },
+  { titulo: "4 · Pegados a la orilla de arriba", gente: "tres", u: 0.45, nota: "Arriba ya no caben en el mapa: bajan.",
+    ruta: [[30, 50], [200, 40], [380, 60]], ciudades: [{ x: 30, y: 50, nombre: "Ámsterdam" }, { x: 380, y: 60, nombre: "Edam" }] },
+  { titulo: "5 · Uno solo junto a una ciudad", gente: "uno", u: 0.62, nota: "Tú solo: se mueve lo menos posible, al primer lado libre.",
+    ruta: [[50, 320], [180, 220], [240, 200], [360, 120]], ciudades: [{ x: 50, y: 320, nombre: "Mérida" }, { x: 250, y: 196, nombre: "Chichén" }] },
+  { titulo: "6 · Sin hueco: queda como hoy", gente: "tres", resto: 4, u: 0.6, nota: "Camino en zigzag y ciudades por todos lados: no hay lugar libre, se quedan arriba y se esconde el dibujo que tapan.",
+    ruta: [[20, 120], [380, 120], [380, 175], [20, 175], [20, 230], [380, 230], [380, 285], [20, 285]],
+    ciudades: [{ x: 200, y: 120, nombre: "Uxmal" }, { x: 200, y: 230, nombre: "Ticul" }, { x: 90, y: 175, nombre: "Maní" }, { x: 310, y: 175, nombre: "Oxkutzcab" }] },
+];
+
+const main = document.querySelector("main");
+CASOS.forEach((caso) => {
+  const art = document.createElement("article");
+  art.innerHTML = `<h2>${caso.titulo}</h2><p class="nota">${caso.nota}</p><div class="par"><figure><figcaption>Hoy</figcaption></figure><figure><figcaption>Propuesta</figcaption></figure></div><button type="button">▶ Ver correr</button>`;
+  main.appendChild(art);
+  const [a, b] = art.querySelectorAll("figure");
+  const hoy = mapa(caso, "hoy", a), nuevo = mapa(caso, "nuevo", b);
+  b.querySelector("figcaption").textContent = "Propuesta" + (nuevo.elegido ? (nuevo.elegido.n ? " · se mueve: " + nuevo.elegido.id : " · igual") : " · sin hueco");
+  art.querySelector("button").addEventListener("click", () => { hoy.corre(); nuevo.corre(); });
+});
+</script>
