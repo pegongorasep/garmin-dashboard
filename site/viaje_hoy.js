@@ -148,6 +148,8 @@ const VIAJE_HOY = (() => {
     return {
       arma, pinta,
       ancho: () => W,
+      x: (k) => (corredor && corredor.x ? corredor.x(k) : null),
+      medio: () => medio,
       brinca: (km) => { const s = lugares.find((l) => l.km === km); if (s) s.g.classList.add("vr-brinca"); },
       late: () => { const s = lugares[lugares.length - 1]; if (s) s.g.classList.add("vr-late"); },
     };
@@ -168,6 +170,28 @@ const VIAJE_HOY = (() => {
       if (ojo) ojo.disconnect();
       ojo = null;
     };
+
+    // Lo que dice el monito al cruzar una ciudad (`v.paso.dato`): un globito junto a él, una sola vez por teléfono y cuenta, cuando la tarjeta
+    // está a la vista y ya terminó de correr. No cambia la altura de la tarjeta (va encima del dibujo) y se va solo o al tocarlo.
+    const llavePaso = cuenta === undefined || cuenta === null || deGrupo || !v.paso || !v.paso.dato ? null : `viaje-paso-${cuenta}-${v.paso.objeto}`;
+    function globito() {
+      if (!llavePaso || leer(llavePaso) !== null || !el.isConnected) return;   // visto (o el teléfono no deja recordarlo)
+      const caja = el.querySelector(".vr-dib"), xk = d.x(v.km), W = d.ancho();
+      if (!caja || xk === null || !W) return;
+      guardar(llavePaso, 1);
+      const med = d.medio(), donde = Math.min(Math.max(xk, med + 2), W - med - 2), izq = donde - med - 8, der = W - donde - med - 8;
+      const aDer = der >= izq, ancho = Math.min(190, Math.max(aDer ? der : izq, 110));
+      const g = document.createElement("div");
+      g.className = "vr-globo " + (aDer ? "vr-globo-der" : "vr-globo-izq");
+      g.style.width = ancho + "px";
+      g.style.left = Math.max(2, aDer ? donde + med + 4 : donde - med - 4 - ancho) + "px";
+      g.setAttribute("role", "status");
+      g.textContent = v.paso.dato;
+      caja.appendChild(g);
+      const quita = () => { g.classList.add("vr-globo-fuera"); setTimeout(() => g.remove(), 400); };
+      g.addEventListener("click", quita);
+      setTimeout(quita, 7000);
+    }
 
     d.pinta(desde, 0, false, null, null);
     d.arma();
@@ -195,7 +219,7 @@ const VIAJE_HOY = (() => {
         letrero = festejo.meta ? T(deGrupo ? "sitio.viaje.hoy_g_llegaron" : "sitio.viaje.hoy_llegaste", { ruta: v.ruta })
           : T(deGrupo ? "sitio.viaje.hoy_g_avanzo" : "sitio.viaje.hoy_avanzo", { n: num(v.km - desde) });
       }
-      if (f >= festejo.dura) { d.pinta(v.km, 0, false, null, null); parar(); return; }
+      if (f >= festejo.dura) { d.pinta(v.km, 0, false, null, null); parar(); globito(); return; }
       d.pinta(k, ms, u > 0 && u < 1, fiesta, letrero);
       cuadro = requestAnimationFrame(tic);
     }
@@ -206,10 +230,10 @@ const VIAJE_HOY = (() => {
     ojo = new IntersectionObserver((vistas) => {
       if (!el.isConnected) { parar(); return; }
       const r = vistas[vistas.length - 1].intersectionRatio;
-      if (!anima) { if (r >= 0.95) { guardar(llave, v.km); parar(); } }
+      if (!anima) { if (r >= 0.95) { guardar(llave, v.km); parar(); globito(); } }
       else if (r >= 0.95 && !cuadro) {
         const ya = leer(llave);   // la misma tarjeta sale en Hoy y en «Tus grupos»: si ya corrió en la otra, aquí queda quieta
-        if (!festejando && typeof ya === "number" && ya >= v.km) { d.pinta(v.km, 0, false, null, null); parar(); return; }
+        if (!festejando && typeof ya === "number" && ya >= v.km) { d.pinta(v.km, 0, false, null, null); parar(); globito(); return; }
         antes = null; cuadro = requestAnimationFrame(tic);
       }
       else if (r < 0.5 && cuadro) { cancelAnimationFrame(cuadro); cuadro = 0; }

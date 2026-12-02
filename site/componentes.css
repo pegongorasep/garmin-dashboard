@@ -539,6 +539,11 @@ body.cargando-app > :not(#carga):not(dialog) * { visibility: hidden !important; 
 .pie p { margin: 0; }
 .pie-fila { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-4) var(--space-12); }
 .pie-fila p { margin-left: auto; text-align: right; font-size: inherit; line-height: inherit; }
+/* Pantallas grandes: el aviso, el idioma y la privacidad (con la versión) van en un solo renglón. */
+@media (min-width: 900px) {
+  .pie { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-4) var(--space-12); text-align: left; }
+  .pie-fila { display: contents; }
+}
 .pie-version { white-space: nowrap; }
 .pie-version button { font: inherit; line-height: inherit; color: var(--muted); background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
 .pie-version button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }

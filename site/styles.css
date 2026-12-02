@@ -216,8 +216,13 @@ body > .pie { margin-top: auto; padding-inline: 0; }   /* pie al fondo si el con
 .vr-cab, .vr-pie { display: flex; justify-content: space-between; align-items: center; gap: var(--space-8); }
 .vr-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 14px/18px var(--font-sans); }
 .vr-mapa { display: block; box-sizing: border-box; height: 40px; margin: var(--space-4) calc(-1 * var(--space-14)) -13px; padding-top: var(--space-10); border-top: 1px solid var(--grid); text-align: center; white-space: nowrap; font: 600 13px/20px var(--font-sans); color: var(--accent); }
-.vr-dib { display: block; height: 118px; }   /* corredores arriba, línea, dibujos y nombres abajo (viaje_hoy.js: ALTO) */
+.vr-dib { display: block; position: relative; height: 118px; }   /* corredores arriba, línea, dibujos y nombres abajo (viaje_hoy.js: ALTO) */
 .vr-dib > svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.vr-globo { position: absolute; top: 2px; box-sizing: border-box; height: 52px; padding: var(--space-6) var(--space-10); overflow: hidden; border-radius: var(--radius-inner); background: var(--ink); color: var(--page); font: 500 12px/16px var(--font-sans); cursor: pointer; transition: opacity 0.3s; }
+.vr-globo::after { content: ""; position: absolute; top: 18px; border: 6px solid transparent; }
+.vr-globo-der::after { left: -11px; border-right-color: var(--ink); }
+.vr-globo-izq::after { right: -11px; border-left-color: var(--ink); }
+.vr-globo-fuera { opacity: 0; }
 .vr-nom { font: 400 11px var(--font-sans); fill: var(--muted); }
 .vr-nom.si { fill: var(--ink); }
 .vr-lugar { opacity: 0.5; transition: opacity 0.2s; }
@@ -231,7 +236,7 @@ body > .pie { margin-top: auto; padding-inline: 0; }   /* pie al fondo si el con
 .vr-pie { font: 400 12px/17px var(--font-sans); font-variant-numeric: tabular-nums; min-height: 17px; }
 .vr-falta { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .vr-km { white-space: nowrap; color: var(--muted); }
-@media (prefers-reduced-motion: reduce) { .vr-brinca, .vr-late { animation: none; } .vr-lugar { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .vr-brinca, .vr-late { animation: none; } .vr-lugar, .vr-globo { transition: none; } }
 
 /* «¿Por qué?»: liga de texto a Aprende dentro de una parte ya abierta */
 .porque { margin: 0; }
