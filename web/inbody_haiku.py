@@ -21,7 +21,7 @@ LECTURAS_HAIKU_MES = 10
 MODELO = "claude-haiku-5-5"
 URL = "https://api.anthropic.com/v1/messages"
 TIPOS = {"png": "image/png", "jpeg": "image/jpeg", "webp": "image/webp"}
-ESPERA_S, MAX_TOKENS = 45, 4000
+ESPERA_S, MAX_TOKENS = 45, 8000
 LB_A_KG, IN_A_CM = 0.45359237, 2.54
 MAX_HISTORIAL = 8
 MAX_DESCONOCIDOS = 20
@@ -218,13 +218,27 @@ def _bloque(datos: bytes, tipo: str) -> dict:
 
 
 def _preguntar(c, llave: str, bloque: dict) -> str | None:
-    cuerpo = {"model": MODELO, "max_tokens": MAX_TOKENS,
+    # Haiku 5.5 piensa por defecto y eso se come `max_tokens` (el JSON llegaba cortado): aquí solo se transcribe.
+    cuerpo = {"model": MODELO, "max_tokens": MAX_TOKENS, "thinking": {"type": "disabled"},
               "messages": [{"role": "user", "content": [bloque, {"type": "text", "text": _prompt()}]}]}
     cabeceras = {"x-api-key": llave, "anthropic-version": "2023-06-01", "content-type": "application/json"}
     r = c.post(URL, json=cuerpo, headers=cabeceras, timeout=ESPERA_S)
     if r.status_code != 200:
+        _anotar(status=r.status_code)
         return None
-    return "".join(b.get("text", "") for b in r.json().get("content", []) if b.get("type") == "text")
+    resp = r.json()
+    texto = "".join(b.get("text", "") for b in resp.get("content", []) if b.get("type") == "text")
+    uso = resp.get("usage") or {}
+    _anotar(status=200, fin=resp.get("stop_reason"), tokens=uso.get("output_tokens"), json=_json_de(texto) is not None)
+    return texto
+
+
+def _anotar(**datos) -> None:
+    """Un renglón técnico por lectura en Cloud Logging: estado, fin y cuentas; nunca la hoja, lo leído ni mensajes."""
+    fin = datos.get("fin")
+    if fin not in (None, "end_turn", "max_tokens", "refusal", "stop_sequence"):
+        datos["fin"] = "otro"
+    print(json.dumps({"severity": "INFO", "message": "inbody_haiku", "inbody": datos}), flush=True)
 
 
 def _modelo_de(texto) -> str | None:
@@ -251,7 +265,8 @@ def leer_imagen(settings, datos: bytes, tipo: str, cliente=None) -> dict:
     c = cliente or httpx.Client()
     try:
         return _validar(_json_de(_preguntar(c, llave, _bloque(datos, tipo)) or ""))
-    except Exception:
+    except Exception as ex:
+        _anotar(error=type(ex).__name__)
         return {}
     finally:
         if cliente is None:

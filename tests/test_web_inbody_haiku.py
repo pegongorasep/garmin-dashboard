@@ -104,3 +104,13 @@ def test_tope_mensual(web_ctx):
     db.add(LecturaInbody(usuario_id=u.id, creada=ahora() - timedelta(days=62)))
     db.commit()
     assert h.lecturas_del_mes(db, u.id) == h.LECTURAS_HAIKU_MES
+
+
+def test_sin_pensamiento_y_registro_sin_contenido(capsys):
+    vistas = []
+    h.leer_imagen(_s(), b"x", "png", _cliente('{"peso_kg": 81.7}', vistas=vistas))
+    assert json.loads(vistas[0].content)["thinking"] == {"type": "disabled"}
+    h.leer_imagen(_s(), b"x", "png", _cliente("secreto", estado=400))
+    sale = capsys.readouterr().out
+    assert [json.loads(r)["inbody"]["status"] for r in sale.splitlines()] == [200, 400]
+    assert "81.7" not in sale and "secreto" not in sale
