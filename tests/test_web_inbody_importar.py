@@ -26,7 +26,7 @@ def _ocultos(r):
 
 
 def _confirmar(cl, r, url="/cuerpo/importar", **cambia):
-    d = {"csrf": csrf_de(cl.get("/cuerpo").text), **_ocultos(r), **cambia}
+    d = {"csrf": csrf_de(cl.get("/cuerpo").text), "bascula": "InBody 270", **_ocultos(r), **cambia}
     return cl.post(url, data=d)
 
 

@@ -1,5 +1,5 @@
-"""InBody, páginas de solo lectura: «Básculas que leemos» (`/cuerpo/basculas`) y «Datos guardados» de una medición
-(`/cuerpo/<fecha>/datos`). Cada una existe para uno mismo y bajo `/a/<id>` para el coach (`puede_ver`; 404 si no)."""
+"""InBody, página de solo lectura: «Datos guardados» de una medición (`/cuerpo/<fecha>/datos`). Existe para uno mismo y bajo
+`/a/<id>` para el coach (`puede_ver`; 404 si no)."""
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import RedirectResponse
 
@@ -22,13 +22,6 @@ def _atleta(db, usuario, atleta_id):
     return db.get(Usuario, aid), None
 
 
-def cuerpo_basculas(request: Request, atleta_id: int | None = None, usuario=Depends(actual), db=Depends(get_db)):
-    atleta, redir = _atleta(db, usuario, atleta_id)
-    if redir:
-        return redir
-    return render(request, "cuerpo_basculas.html", tarjetas=[cf.tarjeta_del_acomodo()], pref=prefijo(usuario, atleta), atleta=atleta)
-
-
 def cuerpo_datos(request: Request, fecha: str, atleta_id: int | None = None, usuario=Depends(actual), db=Depends(get_db)):
     atleta, redir = _atleta(db, usuario, atleta_id)
     if redir:
@@ -42,5 +35,4 @@ def cuerpo_datos(request: Request, fecha: str, atleta_id: int | None = None, usu
 
 
 for base in ("", "/a/{atleta_id}"):
-    router.get(f"{base}/cuerpo/basculas")(cuerpo_basculas)
     router.get(base + "/cuerpo/{fecha}/datos")(cuerpo_datos)

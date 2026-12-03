@@ -12,6 +12,7 @@ ORIGENES = ("manual", "foto", "csv")   # de peor a mejor: csv > foto > manual
 EJEMPLOS = ("peso_kg", "pgc", "mme_kg", "masa_grasa_kg", "grasa_visceral", "puntuacion", "agua_l", "tmb_kcal", "altura_cm", "imc")
 META = ("fecha", "hora", "nota", "bascula", "origen", "rangos", "pct", "estimados", "escalas")
 NUCLEO = "nucleo"
+SUGERIDAS = ("InBody 120", "InBody 270", "InBody 570", "InBody 770")
 
 
 def origen_de(v, defecto="manual") -> str:
@@ -31,6 +32,26 @@ def campos() -> list[tuple[str, list[dict]]]:
             "clave": c["clave"], "rango": bool(c.get("rango")), "pct": bool(c.get("pct")), "obligatorio": c["clave"] in OBLIGATORIOS,
             "unidad": (cat.get(c["clave"]) or {}).get("unidad", ""), "ejemplo": c["clave"] in EJEMPLOS})
     return list(grupos.items())
+
+
+def sugerencias(meds: list[dict]) -> list[str]:
+    """Las básculas que se sugieren al escribir: las que la persona ya usó (la más reciente primero) y las InBody comunes."""
+    usadas = [basculas.etiqueta(m.get("bascula")) for m in sorted(meds, key=lambda m: str(m.get("fecha", "")), reverse=True)]
+    unicas: dict[str, str] = {}
+    for e in [*usadas, *SUGERIDAS]:
+        if e:
+            unicas.setdefault("".join(e.split()).casefold(), e)
+    return list(unicas.values())
+
+
+def hay_mas(med: dict) -> bool:
+    """«Más datos» entra abierto si algo de lo que guarda (hora, otros datos, mínimos, máximos y %) ya trae valor; así
+    también queda abierto con un error dentro (el formulario regresa lo escrito)."""
+    nombres = ["hora"]
+    for _grupo, filas in campos():
+        for c in filas:
+            nombres += [f"{c['clave']}{s}" for s in ("_min", "_max", "_pct")] + ([] if c["obligatorio"] else [c["clave"]])
+    return any(str(med.get(n, "") if med.get(n) is not None else "").strip() for n in nombres)
 
 
 def valores_form(med: dict) -> dict:
@@ -77,9 +98,10 @@ def _limpio(n: float):
     return int(n) if n == int(n) else n
 
 
-def medicion_desde_form(f, previa: dict | None = None) -> dict:
+def medicion_desde_form(f, previa: dict | None = None, exige_bascula: bool = False) -> dict:
     """Medición nueva en forma única = la previa (conserva lo que el formulario no maneja) + lo escrito; `bascula` es la
-    etiqueta escrita (vacía = sin báscula). Truena con `ErrorT` (clave i18n) si algo no vale."""
+    etiqueta escrita (vacía = sin báscula; con `exige_bascula`, como en el formulario, es un error). Truena con `ErrorT`
+    (clave i18n) si algo no vale."""
     fecha = str(f.get("fecha", "")).strip()
     try:
         d = date.fromisoformat(fecha)
@@ -93,6 +115,8 @@ def medicion_desde_form(f, previa: dict | None = None) -> dict:
     etiqueta = basculas.etiqueta(f.get("bascula") if "bascula" in f else med.get("bascula"))
     if etiqueta:
         med["bascula"] = etiqueta
+    elif exige_bascula:
+        raise ErrorT("err.obligatorio", nombre="@cform.bascula")
     else:
         med.pop("bascula", None)
     med["origen"] = origen_de(f.get("origen"), origen_de((previa or {}).get("origen")))
@@ -204,13 +228,3 @@ def datos_guardados(med: dict) -> dict:
              if k not in META and k not in conocidas and isinstance(v, (int, float)) and not isinstance(v, bool)]
     return {"bascula": med.get("bascula") or "", "n": len(filas), "m": len(filas) + len(faltan), "filas": filas, "faltan": faltan,
             "fuera": fuera, "origen": origen_de(med.get("origen"))}
-
-
-def tarjeta_del_acomodo() -> dict:
-    """Todo lo que muestra «Básculas que leemos»: los campos del acomodo único y las reglas de las barras."""
-    cat = basculas.catalogo()["claves"]
-    filas = [{"clave": c["clave"], "unidad": (cat.get(c["clave"]) or {}).get("unidad", ""),
-              "rango_valido": (cat.get(c["clave"]) or {}).get("rango"), "rango": bool(c.get("rango")), "pct": bool(c.get("pct")),
-              "grupo": c["grupo"]} for c in basculas.acomodo()["campos"]]
-    return {"nombre": "InBody", "campos": filas,
-            "barras": [{**f, "normal": None if f.get("escala_medida") else f.get("normal")} for f in basculas.barras().values()]}

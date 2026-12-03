@@ -416,12 +416,13 @@ const kg1 = (v) => fmt(v, 1);
 
 /** Una barra de la hoja como fila de DS.ibGrupo: la barra llega a `pos` y su valor va al final. */
 function filaInbody(f) {
-  const txt = f.estimado ? `≈${fmt(f.valor, 1)}` : fmt(f.valor, 1);
+  const dec = f.decimales || 1;   // la razón AEC/ACT lleva tres
+  const txt = f.estimado ? `≈${fmt(f.valor, dec)}` : fmt(f.valor, dec);
   const [simbolo, zona] = f.zona ? zonaTxt(f.zona) : ["", ""];   // sin rango normal (% de grasa sin el rango de la hoja): sin franja ni zona
-  const etiqueta = T("sitio.ib.aria", { n: f.nombre, v: fmt(f.valor, 1), u: f.unidad, pct: f.pct != null ? T("sitio.ib.aria_pct", { p: f.pct }) : "", est: f.estimado ? T("sitio.ib.aria_est") : "", z: zona });
+  const etiqueta = T("sitio.ib.aria", { n: f.nombre, v: fmt(f.valor, dec), u: f.unidad, pct: f.pct != null ? T("sitio.ib.aria_pct", { p: f.pct }) : "", est: f.estimado ? T("sitio.ib.aria_est") : "", z: zona });
   return { nombre: f.nombre, unidad: f.unidad, zona: f.zona || "", zonaColor: f.zona_color, colores: f.colores, normalTxt: f.normal_txt, textoZona: f.zona ? `${simbolo} ${zona}` : "", aria: etiqueta,
     normal: f.normal_pos ? [f.normal_pos[0] * 100, (f.normal_pos[1] - f.normal_pos[0]) * 100] : [0, 0], barra: f.pos * 100, valor: txt, dentro: f.pos > 0.8,
-    ticks: f.escala.map((v, i) => [(i / (f.escala.length - 1)) * 100, fmt(v, v % 1 ? 1 : 0)]) };
+    ticks: f.escala.map((v, i) => [(i / (f.escala.length - 1)) * 100, fmt(v, v % 1 ? dec : 0)]) };
 }
 
 function grupoInbody(titulo, filas) {
@@ -489,16 +490,22 @@ function hojaCompleta(c) {
     columnas: cabeza.map((texto, i) => ({ texto, num: i > 0 })), filas: filas.map((celdas) => ({ celdas })) });
   const zonaStr = (z) => zonaTxt(z).join(" ");
   const bloques = [];
-  const barras = [...(hoja.musculo_grasa || []), ...(hoja.obesidad || [])];
+  const barras = [...(hoja.musculo_grasa || []), ...(hoja.obesidad || []), ...(hoja.agua || [])];
   if (barras.length) bloques.push(h("h3", {}, T("sitio.ib.mg_ob")),
-    tabla(T("sitio.ib.cols_mg").split(","), barras.map((f) => [f.nombre, `${f.estimado ? "≈" : ""}${fmt(f.valor, 1)} ${f.unidad}`,
-      f.pct != null ? `${f.pct} %` : "—", f.normal ? `${fmt(f.normal[0], 1)}–${fmt(f.normal[1], 1)}${f.pct != null ? " %" : ""}` : "—", f.zona ? zonaStr(f.zona) : "—"])));   // sin rango normal (% de grasa sin el de la hoja): guiones
-  const cp = hoja.control_peso;
-  if (cp) bloques.push(h("h3", {}, T("sitio.ib.cp")), tabla(["", "kg"], [[T("sitio.ib.cp_ideal"), fmt(cp.peso_ideal_kg, 1)], [T("sitio.ib.cp_ctl"), fmt(cp.control_peso_kg, 1)],
-    [T("sitio.ib.cp_grasa"), fmt(cp.control_grasa_kg, 1)], [T("sitio.ib.cp_musculo"), fmt(cp.control_musculo_kg, 1)]]));
-  const grupos = [...new Set((hoja.rangos || []).map((r) => r.grupo))];
-  for (const g of grupos) bloques.push(h("h3", {}, g), tabla(T("sitio.ib.cols_rango").split(","), hoja.rangos.filter((r) => r.grupo === g).map((r) =>
-    [r.nombre, `${fmt(r.valor, 2)}${r.unidad ? " " + r.unidad : ""}`, `${fmt(r.min, 2)}–${fmt(r.max, 2)}`, zonaStr(r.zona)])));
+    tabla(T("sitio.ib.cols_mg").split(","), barras.map((f) => [f.nombre, `${f.estimado ? "≈" : ""}${fmt(f.valor, f.decimales || 1)} ${f.unidad}`,
+      f.pct != null ? `${f.pct} %` : "—", f.normal ? `${fmt(f.normal[0], f.decimales || 1)}–${fmt(f.normal[1], f.decimales || 1)}${f.pct != null ? " %" : ""}` : "—", f.zona ? zonaStr(f.zona) : "—"])));   // sin rango normal (% de grasa sin el de la hoja): guiones
+  const cp = Object.entries({ peso_ideal_kg: "cp_ideal", control_peso_kg: "cp_ctl", control_grasa_kg: "cp_grasa", control_musculo_kg: "cp_musculo", control_magra_kg: "cp_magra" })
+    .filter(([k]) => (hoja.control_peso || {})[k] != null).map(([k, n]) => [T(`sitio.ib.${n}`), fmt(hoja.control_peso[k], 1)]);
+  if (cp.length) bloques.push(h("h3", {}, T("sitio.ib.cp")), tabla(["", "kg"], cp));
+  // por grupo: primero lo que trae rango y luego los valores sueltos (`otros`: composición, AEC/ACT por segmento, investigación, otra marca)
+  const rangos = hoja.rangos || [], otros = hoja.otros || [];
+  for (const g of new Set([...rangos, ...otros].map((r) => r.grupo))) {
+    const con = rangos.filter((r) => r.grupo === g), sueltos = otros.filter((r) => r.grupo === g);
+    const valor = (r, d) => `${fmt(r.valor, d)}${r.unidad ? " " + r.unidad : ""}`;
+    bloques.push(h("h3", {}, g));
+    if (con.length) bloques.push(tabla(T("sitio.ib.cols_rango").split(","), con.map((r) => [r.nombre, valor(r, 2), `${fmt(r.min, 2)}–${fmt(r.max, 2)}`, zonaStr(r.zona)])));
+    if (sueltos.length) bloques.push(tabla(T("sitio.ib.cols_valor").split(","), sueltos.map((r) => [r.nombre, valor(r, 3)])));
+  }
   if (hoja.segmental_magra || hoja.segmental_grasa) {
     const f = (o, k) => (o && o[k] ? [`${fmt(o[k][0], 2)} kg`, `${fmt(o[k][1], 0)} %`] : ["—", "—"]);
     bloques.push(h("h3", {}, T("sitio.ib.segmental")), tabla(T("sitio.ib.cols_seg").split(","),
@@ -519,7 +526,7 @@ function tarjetaComposicion(c) {
   const bascula = hoja.bascula || (hoja.fecha ? null : c.ultima.bascula);   // la báscula de la medición que se ve
   return DS.tarjeta({ titulo: T("sitio.ib.comp", { f: fechaMes(hoja.fecha || c.ultima.fecha) }), clase: "ancha ib" },
     bascula ? h("p", { class: "nota ib-bascula" }, T("sitio.ib.medida_en", { b: bascula })) : null,
-    grupoInbody(T("sitio.ib.mg"), hoja.musculo_grasa), grupoInbody(T("sitio.ib.ob"), hoja.obesidad),
+    grupoInbody(T("sitio.ib.mg"), hoja.musculo_grasa), grupoInbody(T("sitio.ib.ob"), hoja.obesidad), grupoInbody(T("sitio.ib.agua"), hoja.agua),
     historialInbody(c), puntuacionInbody(c), hojaCompleta(c));
 }
 

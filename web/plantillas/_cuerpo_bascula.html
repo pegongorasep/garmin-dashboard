@@ -1,0 +1,6 @@
+{% from "componentes.html" import campo %}
+{# El campo «Báscula»: texto libre obligatorio, con las ya usadas y las InBody comunes de sugerencia. #}
+{% macro campo_bascula(etiqueta, valor, sugeridas, ayuda) -%}
+{{ campo(etiqueta, "bascula", valor=valor, ayuda=ayuda, requerido=True, extra={"maxlength": 40, "list": "basculas-usadas", "autocomplete": "off"}) }}
+<datalist id="basculas-usadas">{% for b in sugeridas %}<option value="{{ b }}"></option>{% endfor %}</datalist>
+{%- endmacro %}

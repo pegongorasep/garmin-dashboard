@@ -128,8 +128,11 @@ def hoja_inbody(med: dict) -> dict:
                 d = {"escala": (med.get("escalas") or {}).get(k, f["escala"]), "normal": normal}
                 if g.get("requiere_pct"):
                     d["pct"], d["pct_estimado"] = pct[k], k in estimados
-                filas.append(_barra_inbody(f["id"], tt(f"motor.ib.{f['id']}"), _unidad(k), d,
-                                           d["pct"] if "pct" in d else v, v, alto_bueno=k in ALTO_BUENO, personal=rangos.get(k), clave=k))
+                fila = _barra_inbody(f["id"], tt(f"motor.ib.{f['id']}"), _unidad(k), d,
+                                     d["pct"] if "pct" in d else v, v, alto_bueno=k in ALTO_BUENO, personal=rangos.get(k), clave=k)
+                if f.get("decimales"):
+                    fila["decimales"] = f["decimales"]
+                filas.append(fila)
             if filas:
                 out[g["salida"]] = filas
         elif tipo == "rangos":

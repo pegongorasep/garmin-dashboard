@@ -10,7 +10,7 @@
 {% if ok == "importadas" %}{% call aviso("ok") %}{{ t("cimp.guardado") }}{% endcall %}{% endif %}
 {% if ok == "borrada" %}{% call aviso("ok") %}{{ t("cuerpo.borrada") }}{% endcall %}{% endif %}
 {% if not inbody_activo %}{% call aviso("warn") %}{{ t("cuerpo.apagado", liga=pref ~ "/ajustes")|safe }}{% endcall %}{% endif %}
-<div class="acciones">{{ boton(t("cuerpo.agregar"), href=pref ~ "/cuerpo/nuevo") }}{{ boton(t("cuerpo.basculas"), "sec", href=pref ~ "/cuerpo/basculas") }}</div>
+<div class="acciones">{{ boton(t("cuerpo.agregar"), href=pref ~ "/cuerpo/nuevo") }}</div>
 {% include "_cuerpo_subir.html" %}
 {% if not meds %}<p class="pag-s">{{ t("cuerpo.ninguna") }}</p>{% endif %}
 {% for x in meds %}

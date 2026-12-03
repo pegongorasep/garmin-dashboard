@@ -1,4 +1,4 @@
-"""InBody: formulario, editar con foto, confirmar al sobrescribir, básculas que leemos y datos guardados."""
+"""InBody: formulario, editar con foto, confirmar al sobrescribir y datos guardados."""
 import io
 import re
 
@@ -7,7 +7,7 @@ from openpyxl import Workbook
 from ayudas import csrf_de, listo, nuevo
 from web.modelos import InBody
 
-BASE = {"fecha": "2026-11-20", "peso_kg": "80", "pgc": "20", "mme_kg": "35"}
+BASE = {"fecha": "2026-11-20", "peso_kg": "80", "pgc": "20", "mme_kg": "35", "bascula": "InBody 270"}
 
 
 def _med(web_ctx, uid, fecha="2026-11-20"):
@@ -48,7 +48,7 @@ def test_un_solo_formulario_con_la_bascula_como_texto(web_ctx):
 
 def test_guardar_forma_unica_con_rangos_y_pct(web_ctx):
     uid, cl = nuevo(web_ctx)
-    r = _post(cl, **BASE, bascula="inbody120", origen="manual", agua_l="45,2", agua_l_min="39.2", agua_l_max="47.9",
+    r = _post(cl, **{**BASE, "bascula": "inbody120"}, origen="manual", agua_l="45,2", agua_l_min="39.2", agua_l_max="47.9",
               peso_kg_min="59.2", peso_kg_max="80.2", peso_kg_pct="125", magra_tronco_kg="30", magra_tronco_kg_pct="107.2", tmb_kcal="1802")
     assert r.status_code == 303
     v = _med(web_ctx, uid)
@@ -149,13 +149,10 @@ def test_editar_la_propia_no_pide_confirmacion(web_ctx):
     assert r.status_code == 303 and _med(web_ctx, uid)["peso_kg"] == 84
 
 
-def test_basculas_que_leemos(web_ctx):
+def test_basculas_que_leemos_ya_no_existe(web_ctx):
     uid, cl = nuevo(web_ctx)
-    h = cl.get("/cuerpo/basculas").text
-    for s in ("InBody", "angulo_fase", "Trae rango personal", "55 · 70 · 85", "18.5 – 25", "Rango válido", "el de tu hoja"):
-        assert s in h, s
-    assert "/cuerpo/basculas" in cl.get("/cuerpo").text
-    assert cl.post("/cuerpo/basculas", data={}).status_code in (403, 405)
+    assert cl.get("/cuerpo/basculas").status_code == 404 and cl.get(f"/a/{uid}/cuerpo/basculas").status_code == 404
+    assert "/cuerpo/basculas" not in cl.get("/cuerpo").text
 
 
 def test_datos_guardados_conteo_falta_y_fuera_del_catalogo(web_ctx):
@@ -182,7 +179,6 @@ def test_datos_guardados_permisos_y_coach(web_ctx):
         db.commit()
     assert coach.get(f"/a/{uid_a}/cuerpo/2026-11-20/datos").status_code == 404
     assert otro.get(f"/a/{uid_a}/cuerpo/2026-11-20/datos").status_code == 404
-    assert otro.get(f"/a/{uid_a}/cuerpo/basculas").status_code == 404
     from web.modelos import Coach
     with web_ctx.sesiones() as db:
         from web.modelos import Usuario
@@ -191,5 +187,4 @@ def test_datos_guardados_permisos_y_coach(web_ctx):
         assert db.get(Usuario, uid_c)
     r = coach.get(f"/a/{uid_a}/cuerpo/2026-11-20/datos")
     assert r.status_code == 200 and "InBody 570" in r.text
-    assert coach.get(f"/a/{uid_a}/cuerpo/basculas").status_code == 200
     assert 'href="/a/%d/cuerpo/2026-11-20/datos"' % uid_a in coach.get(f"/a/{uid_a}/cuerpo").text

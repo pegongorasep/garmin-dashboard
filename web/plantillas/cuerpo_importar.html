@@ -1,10 +1,12 @@
 {% extends "base.html" %}
-{% from "componentes.html" import boton, aviso, tarjeta %}
+{% from "componentes.html" import boton, aviso, tarjeta, campo %}
+{% from "_cuerpo_bascula.html" import campo_bascula %}
 {% block titulo %}{{ t("cimp.titulo_pagina") }}{% endblock %}
 {% block clase %}ancha{% endblock %}
 {% block contenido %}
 {% set seccion = "inbody" %}{% include "_nav.html" %}
 <h1 class="pag-t">{{ t("cimp.titulo") }}</h1>
+{% if error %}{% call aviso("bad", rol="alert") %}{{ error }}{% endcall %}{% endif %}
 {% call aviso("warn") %}{{ t("cimp.resumen", nuevas=plan.nuevas, reemplazan=plan.reemplazan|length) }}{% if plan.reemplazan %} ({{ plan.reemplazan|join(", ") }}){% endif %}{% endcall %}
 {% if no_reconocida %}{% call aviso("warn") %}{{ t("cuerpo.subir_no_reconocida") }}{% endcall %}{% endif %}
 {% if plan.dias_repetidos %}<p class="pag-s">{{ t("cimp.mismo_dia") }}</p>{% endif %}
@@ -23,6 +25,7 @@
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <input type="hidden" name="payload" value="{{ payload }}">
   <input type="hidden" name="firma" value="{{ firma }}">
+  {% if plan.falta_bascula %}{{ campo_bascula(t("cform.bascula") ~ " *", "", plan.sugerencias, t("cimp.bascula_ayuda")) }}{% endif %}
   <div class="acciones">{{ boton(t("cimp.confirmar", n=plan.lote|length), tipo="submit") }}{{ boton(t("cimp.cancelar"), "sec", href=pref ~ "/cuerpo") }}</div>
 </form>
 {% endblock %}

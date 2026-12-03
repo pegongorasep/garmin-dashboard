@@ -27,17 +27,33 @@ def _medicion(fila: dict, previa: dict | None) -> dict:
     return cf.medicion_desde_form(plano, previa)
 
 
-def preparar(filas, guardadas: list[dict]) -> dict:
-    """{filas: [{med|None, fecha, hora, bascula, peso_kg, pgc, mme_kg, estado, motivo}], lote: [med], nuevas, reemplazan [fechas]}.
+def bascula_del_archivo(filas: list) -> str | None:
+    """La báscula del archivo: la única etiqueta que traen sus filas (None si ninguna o si hay varias distintas)."""
+    unicas = {}
+    for fila in filas:
+        e = basculas.etiqueta(fila.get("bascula")) if isinstance(fila, dict) else None
+        if e:
+            unicas.setdefault("".join(e.split()).casefold(), e)
+    return next(iter(unicas.values())) if len(unicas) == 1 else None
+
+
+def preparar(filas, guardadas: list[dict], bascula_lote=None) -> dict:
+    """{filas: [{med|None, fecha, hora, bascula, peso_kg, pgc, mme_kg, estado, motivo}], lote: [med], nuevas, reemplazan [fechas],
+    falta_bascula, sugerencias}. Una fila sin báscula usa la del archivo; si no hay, la de la medición que reemplaza y, al
+    final, `bascula_lote` (la escrita para todo el lote); `falta_bascula` = aún queda alguna sin ella.
     Filas sin peso, grasa y músculo, sin fecha válida o de una fecha guardada con mejor origen (csv > foto > manual), se omiten; dos del mismo día: queda la de hora más tardía."""
     previas = {m["fecha"]: m for m in guardadas}
     out, candidatas = [], {}
-    for i, fila in enumerate((filas if isinstance(filas, list) else [])[:MAX_FILAS]):
+    filas = (filas if isinstance(filas, list) else [])[:MAX_FILAS]
+    del_archivo, del_lote = bascula_del_archivo(filas), basculas.etiqueta(bascula_lote)
+    for i, fila in enumerate(filas):
         info = {"med": None, "fecha": str(fila.get("fecha", "")) if isinstance(fila, dict) else "", "hora": "", "estado": OMITE,
                 "motivo": "faltan", "bascula": "", "peso_kg": None, "pgc": None, "mme_kg": None}
         out.append(info)
         if not isinstance(fila, dict):
             continue
+        if del_archivo and not basculas.etiqueta(fila.get("bascula")):
+            fila = {**fila, "bascula": del_archivo}
         info.update(hora=str(fila.get("hora") or ""), bascula=basculas.etiqueta(fila.get("bascula")) or "",
                     **{k: fila.get(k) for k in cf.OBLIGATORIOS})
         if not fila_valida(fila):
@@ -64,11 +80,15 @@ def preparar(filas, guardadas: list[dict]) -> dict:
     for _i, info in sorted(candidatas.values(), key=lambda p: (p[1]["fecha"], p[1]["hora"])):
         info["estado"] = REEMPLAZA if info["fecha"] in previas else NUEVA
         info["motivo"] = ""
+        if del_lote and not info["med"].get("bascula"):
+            info["med"]["bascula"] = del_lote
+        info["bascula"] = info["med"].get("bascula") or ""
         lote.append(info["med"])
         if info["estado"] == REEMPLAZA:
             reemplazan.append(info["fecha"])
     return {"filas": sorted(out, key=lambda x: (x["fecha"], x["hora"])), "lote": lote, "reemplazan": reemplazan,
-            "nuevas": len(lote) - len(reemplazan), "dias_repetidos": any(x["motivo"] == "mismo_dia" for x in out)}
+            "nuevas": len(lote) - len(reemplazan), "falta_bascula": any(not m.get("bascula") for m in lote),
+            "sugerencias": cf.sugerencias(guardadas), "dias_repetidos": any(x["motivo"] == "mismo_dia" for x in out)}
 
 
 def firmar(secret: str, atleta_id: int, filas) -> tuple[str, str]:

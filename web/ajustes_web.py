@@ -355,8 +355,10 @@ def ctx(db, usuario, atleta, **extra):
 
 
 def ctx_form(db, usuario, atleta, med, origen, orig=None, **extra):
-    """Lo que pinta `cuerpo_form.html`: `med` ya plano (`cuerpo_forma.valores_form`) y los campos por sección."""
-    return ctx(db, usuario, atleta, med=med, origen=origen, editando=bool(orig), orig=orig, grupos=cf.campos(), **extra)
+    """Lo que pinta `cuerpo_form.html`: `med` ya plano (`cuerpo_forma.valores_form`), los campos por sección y las
+    básculas que se sugieren."""
+    return ctx(db, usuario, atleta, med=med, origen=origen, editando=bool(orig), orig=orig, grupos=cf.campos(),
+               mas_abierto=cf.hay_mas(med), basculas=cf.sugerencias(_cargar(db, atleta)), **extra)
 
 
 def lista(request, usuario, db, atleta_id):
@@ -406,7 +408,7 @@ def guardar(request, form, usuario, db, atleta_id, fecha=None):
             # Nueva con una fecha que ya existe: no escribe sin confirmar; al reemplazar conserva lo que el formulario no maneja.
             existente = _por_fecha(meds, str(form.get("fecha", "")).strip())
             previa = existente
-        med = cf.medicion_desde_form(form, previa)
+        med = cf.medicion_desde_form(form, previa, exige_bascula=True)
         if fecha and med["fecha"] != fecha and any(x["fecha"] == med["fecha"] for x in meds):
             raise ErrorT("err.fecha_dup")
     except ConfigError as ex:
@@ -560,9 +562,13 @@ def importar(request, form, usuario, db, atleta_id):
     if filas is None:
         raise HTTPException(400, "Datos alterados")
     meds = _cargar(db, atleta)
-    plan = ci.preparar(filas, meds)
+    plan = ci.preparar(filas, meds, form.get("bascula"))
     if not plan["lote"]:
         raise HTTPException(400, "Nada que importar")
+    if plan["falta_bascula"]:   # filas sin báscula y no escribieron una para el lote: otra vez la vista previa
+        t = request.state.t
+        return render(request, "cuerpo_importar.html", status=400, plan=plan, payload=form.get("payload"), firma=form.get("firma"),
+                      error=t("err.obligatorio", nombre=t("cform.bascula")), **ctx(db, usuario, atleta))
     n, m = len(plan["lote"]), len(plan["reemplazan"])
     desc = f"Importó {n} mediciones InBody" + (f" ({m} reemplazadas)" if m else "")
     cambios.aplicar_cambio(db, atleta, usuario, cambios.via_de(usuario, atleta), desc, {"inbody": ci.fusionar(meds, plan["lote"])})

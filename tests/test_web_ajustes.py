@@ -178,7 +178,7 @@ def test_cache_que_otra_peticion_guardo_primero_no_truena(web_ctx, monkeypatch):
 # --- InBody ---
 
 def form_cuerpo(**c):
-    return {"fecha": "2026-11-20", "peso_kg": "82,5", "pgc": "20.1", "mme_kg": "38", "hora": "08:30", **c}
+    return {"fecha": "2026-11-20", "peso_kg": "82,5", "pgc": "20.1", "mme_kg": "38", "hora": "08:30", "bascula": "InBody 270", **c}
 
 
 def test_inbody_alta_edicion_borrado_y_deshacer(web_ctx):
