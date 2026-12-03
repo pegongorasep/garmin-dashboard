@@ -19,7 +19,8 @@ Vigentes:
 - `REQUISITOS_ENTRADA.md` y `PLAN_ENTRADA.md`: entrada libre y registro a mano.
 - `PLAN_SIN_PLAN.md`: modo «Sin plan».
 - `PLAN_GRUPOS.md`: grupos de amigos y perfil.
-- `PLAN_INBODY_GENERICO.md`: InBody de cualquier báscula: núcleo común visible, `extras` guardados, importar CSV de varias mediciones (G1 a G5; por aprobar).
+- `PLAN_INBODY_UNO.md`: una sola InBody, sin template por modelo (U1 a U4 hechas). Siguen G7 y G8 de `PLAN_INBODY_GENERICO.md`.
+- `PLAN_INBODY_GENERICO.md`: InBody de cualquier báscula (G1 a G6 publicadas; los templates por modelo los sustituyó `PLAN_INBODY_UNO.md`; faltan G7 y G8).
 - `PLAN_I18N.md`: español e inglés con catálogo de textos.
 - `PLAN_DISENO.md`: sistema de diseño «Anillo».
 - `PLAN_LOGIN.md`: login con Google, código por correo e invitación.

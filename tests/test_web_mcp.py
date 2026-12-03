@@ -110,7 +110,7 @@ def test_escrituras_registran_via_ia_y_se_deshacen(web_ctx):
         assert not err, txt
         err, txt = llamar(cl, tok, "agregar_carrera", fecha="2027-01-10", nombre="10K", distancia_km=10)
         assert not err, txt
-        err, txt = llamar(cl, tok, "registrar_inbody", fecha="2026-11-20", peso_kg=80, mme_kg=35, pgc=20)
+        err, txt = llamar(cl, tok, "registrar_inbody", fecha="2026-11-20", peso_kg=80, mme_kg=35, pgc=20, bascula="InBody 270")
         assert not err, txt
         err, txt = llamar(cl, tok, "repetir_semana")
         assert not err, txt
@@ -195,16 +195,33 @@ def test_registrar_inbody_conserva_lo_que_no_manda_y_guarda_la_masa_grasa(web_ct
     uid, _ = listo(web_ctx, "a@x.com")
     tok = token_para(web_ctx, uid)
     with web_ctx.cliente() as cl:
-        err, txt = llamar(cl, tok, "registrar_inbody", fecha="2026-11-20", peso_kg=80)
+        err, txt = llamar(cl, tok, "registrar_inbody", fecha="2026-11-20", peso_kg=80, bascula="InBody 270")
         assert err and "masa muscular" in txt
         with web_ctx.sesiones() as db:
             db.add(InBody(usuario_id=uid, fecha="2026-11-20", valores={
                 "fecha": "2026-11-20", "peso_kg": 81.0, "mme_kg": 35.0, "pgc": 20.0, "puntuacion": 78, "grasa_visceral": 7,
                 "agua_l": 45.0, "composicion": {"agua_l": [45.0, 40.0, 48.0]}}))
             db.commit()
-        err, txt = llamar(cl, tok, "registrar_inbody", fecha="2026-11-20", peso_kg=80.5, grasa_kg=16.1)
+        err, txt = llamar(cl, tok, "registrar_inbody", fecha="2026-11-20", peso_kg=80.5, grasa_kg=16.1, bascula="InBody 270")
         assert not err, txt
         with web_ctx.sesiones() as db:
             v = db.query(InBody).filter_by(usuario_id=uid).one().valores
     assert v["peso_kg"] == 80.5 and v["masa_grasa_kg"] == 16.1 and v["mme_kg"] == 35.0 and v["pgc"] == 20.0
     assert v["puntuacion"] == 78 and v["grasa_visceral"] == 7 and v["agua_l"] == 45.0 and v["rangos"]["agua_l"] == [40.0, 48.0] and "composicion" not in v
+
+
+def test_registrar_inbody_exige_la_bascula_y_la_guarda_limpia(web_ctx):
+    from web.modelos import InBody
+    uid, _ = listo(web_ctx, "a@x.com")
+    tok = token_para(web_ctx, uid)
+    datos = {"fecha": "2026-11-20", "peso_kg": 80, "mme_kg": 35, "pgc": 20}
+    with web_ctx.cliente() as cl:
+        for extra in ({}, {"bascula": ""}, {"bascula": " <> "}):
+            err, txt = llamar(cl, tok, "registrar_inbody", **datos, **extra)
+            assert err and "báscula" in txt and "InBody 270" in txt
+        with web_ctx.sesiones() as db:
+            assert db.query(InBody).filter_by(usuario_id=uid).count() == 0
+        err, txt = llamar(cl, tok, "registrar_inbody", **datos, bascula="  Tanita <BC-418> ")
+        assert not err, txt
+    with web_ctx.sesiones() as db:
+        assert db.query(InBody).filter_by(usuario_id=uid).one().valores["bascula"] == "Tanita BC-418"

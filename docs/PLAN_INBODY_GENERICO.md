@@ -1,6 +1,8 @@
 # Plan: InBody genérico (cada báscula con su template)
 
-Estado: **aprobado** (2026-12-03), en ejecución por fases.
+Estado: **aprobado** (2026-12-03); G1 a G6 publicadas.
+**Los templates por modelo (puntos 4, 6, 13 y 15, y sus archivos) fueron sustituidos por `PLAN_INBODY_UNO.md`.** Siguen vigentes G7 y G8
+(en G8, la receta es «dato nuevo del catálogo»).
 
 ## Lo acordado con Pedro
 1. **Una fuente de verdad: la base de la web.** Nada duplicado: `plan/inbody.json` se va del repo (G7).

@@ -320,7 +320,7 @@ def historial_deshacer_atleta(request: Request, atleta_id: int, cambio_id: int, 
 
 
 
-# Claves que leen `inbody_lectura`, `inbody_haiku` y el conector (el formulario sale del acomodo único, `cuerpo_forma`).
+# Claves y rangos de lo que `inbody_lectura.extraer_campos` saca de un Excel o PDF suelto (el formulario sale de `cuerpo_forma`).
 CAMPOS_CUERPO = [("peso_kg", "Peso (kg)", True, 20, 400), ("pgc", "Grasa corporal (%)", True, 1, 70),
                  ("mme_kg", "Masa muscular esquelética (kg)", True, 5, 120), ("masa_grasa_kg", "Masa grasa (kg)", False, 1, 250),
                  ("grasa_visceral", "Grasa visceral (nivel)", False, 0, 40), ("puntuacion", "Puntuación InBody", False, 0, 120),

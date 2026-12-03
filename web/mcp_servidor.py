@@ -9,6 +9,7 @@ import inspect
 import json
 from datetime import date, timezone
 
+from dashboard import basculas
 from dashboard.ajustes import ConfigError, normalizar_config
 from sqlalchemy import select
 from starlette.concurrency import run_in_threadpool
@@ -244,19 +245,24 @@ def repetir_semana(db, actor, ahora, atleta, *, semana: int | None = None, resum
 
 
 def registrar_inbody(db, actor, ahora, atleta, *, fecha: str, peso_kg: float, mme_kg: float | None = None,
-                     pgc: float | None = None, grasa_kg: float | None = None, resumen: str | None = None) -> dict:
-    """Agrega o reemplaza la medición InBody de un día (peso, masa muscular esquelética, % de grasa)."""
+                     pgc: float | None = None, grasa_kg: float | None = None, bascula: str | None = None,
+                     resumen: str | None = None) -> dict:
+    """Agrega o reemplaza la medición InBody de un día (peso, masa muscular esquelética, % de grasa). `bascula` es obligatoria:
+    el modelo que dice la hoja, en texto libre (por ejemplo «InBody 270»); si no lo sabes, pregúntaselo a la persona."""
     a, crudo, plan, _ = _editable(db, actor, atleta)
+    etiqueta = basculas.etiqueta(basculas.limpiar_bascula(bascula))
+    if not etiqueta:
+        raise Rechazo("Falta la báscula: manda en `bascula` el modelo que dice la hoja (por ejemplo «InBody 270»). No se guardó nada.")
     meds = cambios.instantanea(db, a.id, ("inbody",))["inbody"]
     previa = next((x for x in meds if x["fecha"] == fecha), None)
     # el formulario borra lo que no viene: se parte de lo que ya tenía esa fecha y se pisa solo lo que manda la IA
     form = {k: str(v) for k, v in cuerpo_forma.valores_form(previa or {}).items()}
-    nuevos = {"fecha": fecha, "peso_kg": peso_kg, "mme_kg": mme_kg, "pgc": pgc, "masa_grasa_kg": grasa_kg}
+    nuevos = {"fecha": fecha, "peso_kg": peso_kg, "mme_kg": mme_kg, "pgc": pgc, "masa_grasa_kg": grasa_kg, "bascula": etiqueta}
     form.update({k: str(v) for k, v in nuevos.items() if v is not None})
     if not form.get("mme_kg") or not form.get("pgc"):
         raise Rechazo("Una medición InBody necesita peso, masa muscular esquelética y % de grasa.")
     try:
-        med = cuerpo_forma.medicion_desde_form(form, previa)
+        med = cuerpo_forma.medicion_desde_form(form, previa, exige_bascula=True)
     except (ConfigError, ValueError) as ex:
         raise Rechazo(str(ex)) from None
     nuevas = sorted([x for x in meds if x["fecha"] != med["fecha"]] + [med], key=lambda x: x["fecha"])
