@@ -497,6 +497,19 @@ def _filas_con_historial(campos: dict) -> list[dict]:
     return [*filas, {**principal, "origen": "foto"}] if principal.get("fecha") else filas
 
 
+def _contado(t, r: dict) -> str:
+    """«Se leyeron N datos…» y, si ya había medición, cuántos tenía, cuántos tendrá y cuáles cambian."""
+    texto = t("cuerpo.leidos", n=r["leidos"])
+    if r["antes"] is None:
+        return texto
+    texto += " " + t("cuerpo.leidos_antes", antes=r["antes"], despues=r["despues"], nuevos=r["nuevos"], cambian=len(r["cambian"]))
+    if r["cambian"]:
+        nombres = [t(f"ib.c.{k}") + ("" if tipo == "v" else " (%)" if tipo == "p" else " (" + t("cuerpo.leidos_rango") + ")")
+                   for tipo, k in r["cambian"]]
+        texto += " " + t("cuerpo.leidos_cambian", lista=", ".join(nombres[:8]) + ("…" if len(nombres) > 8 else ""))
+    return texto
+
+
 def subir(request, form, usuario, db, atleta_id):
     atleta, redir = resolver(db, usuario, atleta_id)
     if redir:
@@ -538,7 +551,9 @@ def subir(request, form, usuario, db, atleta_id):
         med["fecha"] = fecha_leida or date.today().isoformat()
     origen = cf.origen_de(campos.get("origen"))
     if leido.get("peso_kg") is not None:
-        aviso = t("cuerpo.subir_revisa")
+        guardada = previa or _por_fecha(meds, med["fecha"])   # editando se completa; como nueva con fecha repetida, se reemplaza
+        aviso = _contado(t, cf.resumen_lectura(leido, cf.valores_form(guardada) if guardada else None, med))
+        aviso += " " + t("cuerpo.subir_revisa")
         if previa and fecha_leida and fecha_leida != orig:
             aviso += " " + t("cuerpo.subir_otra_fecha", leida=fecha_leida, editada=orig)
         elif not previa and any(x["fecha"] == med["fecha"] for x in meds):

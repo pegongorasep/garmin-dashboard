@@ -70,6 +70,39 @@ def valores_form(med: dict) -> dict:
     return out
 
 
+def datos_de(plano: dict) -> dict:
+    """Los datos de una medición plana (`valores_form`) para contarlos: {(tipo, clave): valor}; tipo v = valor, r = rango
+    (mín y máx juntos), p = %."""
+    cat = basculas.catalogo()["claves"]
+
+    def n(x):
+        try:
+            return float(str(x).replace(",", "."))
+        except ValueError:
+            return str(x)
+    out = {}
+    for k, v in plano.items():
+        if v is None or v == "":
+            continue
+        if k in cat:
+            out["v", k] = n(v)
+        elif k.endswith("_min") and k[:-4] in cat:
+            out["r", k[:-4]] = (n(v), n(plano.get(f"{k[:-4]}_max", "")))
+        elif k.endswith("_pct") and k[:-4] in cat:
+            out["p", k[:-4]] = n(v)
+    return out
+
+
+def resumen_lectura(leido: dict, previo: dict | None, despues: dict) -> dict:
+    """Cuentas de una hoja leída: {leidos, antes, despues, nuevos, cambian: [(tipo, clave)]}; `antes` es None sin medición previa."""
+    nuevo = datos_de(despues)
+    if previo is None:
+        return {"leidos": len(datos_de(leido)), "antes": None, "despues": len(nuevo), "nuevos": len(nuevo), "cambian": []}
+    viejo = datos_de(previo)
+    return {"leidos": len(datos_de(leido)), "antes": len(viejo), "despues": len(nuevo),
+            "nuevos": len(nuevo.keys() - viejo.keys()), "cambian": [k for k in nuevo if k in viejo and viejo[k] != nuevo[k]]}
+
+
 def _escala(v) -> list | None:
     """La regla escrita en un campo oculto («8,13,18,...»): lista creciente de al menos 5 números; None si no sirve."""
     try:
