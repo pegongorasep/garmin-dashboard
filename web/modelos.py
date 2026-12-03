@@ -107,7 +107,7 @@ class LecturaInbody(Base):
 
 
 class FormatoVisto(Base):
-    """Una báscula que no reconocimos (G5): solo el formato (encabezados de columna o modelo impreso), nunca valores ni el archivo.
+    """Una hoja o CSV con datos que el catálogo no conoce: la etiqueta de la báscula y los nombres de esos datos, nunca valores ni el archivo.
     Único por (firma, persona); `veces` cuenta las subidas."""
     __tablename__ = "formatos_vistos"
     __table_args__ = (sa.UniqueConstraint("firma", "usuario_id", name="uq_formatos_vistos_firma_usuario"),)

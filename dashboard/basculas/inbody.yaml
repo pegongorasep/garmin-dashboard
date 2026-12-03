@@ -124,9 +124,13 @@ grupos:
     claves: [tmb_kcal, cintura_cadera, grado_obesidad_pct, smi, kcal_recomendadas, angulo_fase, area_visceral_cm2, cintura_cm,
              nivel_musculo_pierna, superior_inferior, equilibrio_superior, equilibrio_inferior]
 contexto_haiku: |
-  Hoja de resultados InBody (cualquier modelo; no todas traen todas las secciones). Saca solo lo que esté impreso.
-  Unidades: si la hoja imprime pesos y masas en lb, devuélvelos TAL CUAL (lb), la estatura en pulgadas totales (5 ft 8 in = 68)
-  y pon `"unidad": "lb"`; el sistema los convierte. Si imprime kg y cm, `"unidad": "kg"`. Ignora impedancias y gráficas.
+  Hoja de resultados de una báscula de bioimpedancia, normalmente InBody (cualquier modelo; no todas traen todas las secciones).
+  Saca TODO lo que esté impreso y corresponda a un campo de la lista de abajo; no inventes nada.
+  Modelo: la marca y el modelo como están impresos en la hoja (texto, no el diseño), p. ej. InBody270 o Tanita BC-418, en
+  `"modelo"`; si no se ven, no lo pongas.
+  Unidades: NO conviertas nada. Si la hoja imprime pesos y masas en lb, devuélvelos tal cual (lb) y pon `"unidad": "lb"`; la
+  estatura en pies y pulgadas va en `"altura_ft"` y `"altura_in"` por separado (5ft 08.0in = 5 y 8), sin `altura_cm`, y las
+  demás longitudes en pulgadas. Si imprime kg y cm, `"unidad": "kg"`. Ignora impedancias y datos de la persona.
   Composición corporal: cada valor; si trae su rango (mín–máx) entre paréntesis o al lado, ponlo en `rangos`.
   Músculo-grasa: peso, masa muscular esquelética (SMM) y masa grasa. Obesidad: IMC y % de grasa (PBF). La regla del % de grasa
   depende del sexo: lee sus 11 números impresos de izquierda a derecha en `escalas` {"pgc": [n1, ..., n11]}; si la hoja imprime
@@ -136,3 +140,5 @@ contexto_haiku: |
   área de grasa visceral, TMB y demás parámetros, con su rango en `rangos` si viene.
   Historial (si la hoja trae la tabla): `historial` [{fecha, hora, peso_kg, mme_kg, pgc, razon_ecw}] de cada fila; la medición
   principal sigue siendo la de arriba.
+  Datos que veas y no estén en la lista: en `desconocidos`, solo el NOMBRE impreso de cada uno, nunca su valor ni datos de la
+  persona (nombre, ID, sexo, fecha) ni impedancias.

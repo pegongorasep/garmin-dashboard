@@ -2,7 +2,8 @@
 
 `detectar_tipo` mira la firma de bytes; `leer_excel`/`leer_pdf` devuelven filas/texto; `extraer_campos` busca las
 etiquetas de InBody (es/en) y devuelve solo valores dentro de los rangos de `ajustes_web.TODOS_CAMPOS`. Las tablas (CSV y Excel con
-una fila de títulos) se leen completas con el catálogo de `dashboard/basculas/`: `mediciones_csv`/`mediciones_excel`.
+una fila de títulos) se leen completas con el catálogo de `dashboard/basculas/`: `mediciones_csv`/`mediciones_excel`; las
+columnas que el catálogo no conoce salen aparte, solo por nombre (`desconocidos_csv`/`desconocidos_excel`).
 """
 import io
 import re
@@ -27,6 +28,10 @@ ETIQUETAS = {
     "altura_cm": ["height", "estatura", "altura"],
 }
 _NUM = re.compile(r"-?\d+(?:[.,]\d+)?")
+# columnas de las que sale la etiqueta de la báscula, en orden de preferencia
+COLUMNAS_MODELO = ("model", "modelo", "inbody model", "device model", "equipment model", "measurement device", "equipment",
+                   "equipo", "device", "dispositivo")
+MAX_DESCONOCIDOS = 60
 
 
 def detectar_tipo(datos: bytes) -> str | None:
@@ -152,44 +157,66 @@ def _fecha_de_celda(c) -> tuple[str | None, str | None]:
     return _fecha_hora([[t]]) if t else (None, None)
 
 
-def encabezados_de_tabla(filas: list[list]) -> list[str]:
-    """Los nombres de columna (normalizados, sin unidad) de la fila de títulos de una tabla de InBody; nunca valores."""
+def _titulos(filas: list[list]) -> tuple[int, list, dict] | None:
+    """(fila de títulos, [(nombre, unidad)], {columna: clave}) de una tabla de InBody (3 claves conocidas o más); None si no."""
     etq = _etiquetas_catalogo()
-    for cab in filas[:10]:
+    for i, cab in enumerate(filas[:10]):
         cols = [_encabezado(c) for c in cab]
-        if len({etq[n] for n, _u in cols if n in etq}) >= 3:
-            return [n for n, _u in cols if n]
-    return []
+        mapa = {j: etq[n] for j, (n, _u) in enumerate(cols) if n in etq}
+        if len(set(mapa.values())) >= 3:
+            return i, cols, mapa
+    return None
 
 
-def encabezados_csv(datos: bytes) -> list[str]:
-    return encabezados_de_tabla(_filas_csv(datos))
+def desconocidos_de_tabla(filas: list[list]) -> list[str]:
+    """Los nombres (normalizados, sin unidad) de las columnas con algún dato que el catálogo no conoce; nunca valores."""
+    t = _titulos(filas)
+    if t is None:
+        return []
+    i_cab, cols, mapa = t
+    con_dato = {j for fila in filas[i_cab + 1:] for j, c in enumerate(fila) if str(c if c is not None else "").strip() not in ("", "-")}
+    return basculas.nombres_desconocidos([n for j, (n, _u) in enumerate(cols) if j not in mapa and j in con_dato], MAX_DESCONOCIDOS)
 
 
-def encabezados_excel(datos: bytes) -> list[str]:
+def _filas_excel_tabla(datos: bytes) -> list[list]:
+    """La primera hoja de un Excel con las celdas vacías en su lugar; [] si no se puede leer."""
     try:
         from openpyxl import load_workbook
         libro = load_workbook(io.BytesIO(datos), read_only=True, data_only=True)
-        return encabezados_de_tabla([list(f) for f in next(iter(libro.worksheets)).iter_rows(values_only=True)])
+        return [list(f) for f in next(iter(libro.worksheets)).iter_rows(values_only=True)]
     except Exception:
         return []
+
+
+def desconocidos_csv(datos: bytes) -> list[str]:
+    return desconocidos_de_tabla(_filas_csv(datos))
+
+
+def desconocidos_excel(datos: bytes) -> list[str]:
+    return desconocidos_de_tabla(_filas_excel_tabla(datos))
+
+
+def _modelo_de_fila(fila: list, columnas: list[int]) -> str | None:
+    for j in columnas:
+        t = str(fila[j]).strip() if j < len(fila) and fila[j] is not None else ""
+        if t.endswith(".0"):
+            t = t[:-2]
+        if t and t != "-" and (e := basculas.modelo_a_etiqueta(t)):
+            return e
+    return None
 
 
 def mediciones_de_tabla(filas: list[list]) -> list[dict]:
     """Todas las mediciones de una tabla de InBody (CSV o Excel: una fila de títulos y una medición por fila). Cada una trae
     las claves del catálogo con valor válido (todas las columnas con etiqueta; unidades del encabezado convertidas), `fecha`,
-    `hora` y, si hay columna de equipo, `bascula` (etiqueta del modelo). [] si no parece una tabla de InBody."""
-    etq = _etiquetas_catalogo()
-    for i_cab, cab in enumerate(filas[:10]):
-        cols = [_encabezado(c) for c in cab]
-        mapa = {j: etq[n] for j, (n, _u) in enumerate(cols) if n in etq}
-        if len(set(mapa.values())) >= 3:
-            break
-    else:
+    `hora` y, si hay columna de equipo o modelo, `bascula` (etiqueta). [] si no parece una tabla de InBody."""
+    t = _titulos(filas)
+    if t is None:
         return []
+    i_cab, cols, mapa = t
     nombres = [n for n, _u in cols]
     i_fecha = next((j for j, n in enumerate(nombres) if n in ("date", "fecha")), None)
-    i_disp = next((j for j, n in enumerate(nombres) if n in ("measurement device", "dispositivo")), None)
+    i_modelo = [nombres.index(n) for n in COLUMNAS_MODELO if n in nombres]
     out = []
     for fila in filas[i_cab + 1:]:
         if not any(str(c or "").strip() for c in fila):
@@ -207,10 +234,7 @@ def mediciones_de_tabla(filas: list[list]) -> list[dict]:
                 med["fecha"] = fecha
             if hora:
                 med["hora"] = hora
-        disp = str(fila[i_disp]).strip() if i_disp is not None and i_disp < len(fila) and fila[i_disp] is not None else ""
-        if disp.endswith(".0"):
-            disp = disp[:-2]
-        etiqueta = basculas.modelo_a_etiqueta(disp or None)
+        etiqueta = _modelo_de_fila(fila, i_modelo)
         if etiqueta:
             med["bascula"] = etiqueta
         out.append(med)
@@ -245,12 +269,7 @@ def extraer_csv(datos: bytes) -> dict:
 
 def mediciones_excel(datos: bytes) -> list[dict]:
     """Todas las mediciones de un Excel en forma de tabla (como el CSV); [] si es una hoja de etiqueta y valor."""
-    try:
-        from openpyxl import load_workbook
-        libro = load_workbook(io.BytesIO(datos), read_only=True, data_only=True)
-        return mediciones_de_tabla([list(f) for f in next(iter(libro.worksheets)).iter_rows(values_only=True)])
-    except Exception:
-        return []
+    return mediciones_de_tabla(_filas_excel_tabla(datos))
 
 
 def extraer_excel(datos: bytes) -> dict:

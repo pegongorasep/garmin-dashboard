@@ -1,13 +1,12 @@
 """Lectura de la hoja de InBody (foto o PDF sin texto) con Claude Haiku, por HTTP con httpx (sin SDK).
 
 `leer_imagen` nunca lanza (devuelve {} si falla o no hay llave) y nunca registra el contenido ni lo leído.
-Hace dos llamadas de red (la báscula y la hoja; hasta 45 s en total): quien la llame debe hacer `db.commit()` ANTES (suelta la conexión; regla de AGENTS.md)
+Hace una sola llamada de red (hasta 45 s; cuenta como una lectura): quien la llame debe hacer `db.commit()` ANTES (suelta la conexión; regla de AGENTS.md)
 y después `registrar_lectura` + commit. El tope mensual (`LECTURAS_HAIKU_MES`) lo revisa quien llama con `lecturas_del_mes`.
 """
 import base64
 import json
 import re
-import time
 from datetime import date, datetime
 
 import httpx
@@ -22,10 +21,10 @@ LECTURAS_HAIKU_MES = 10
 MODELO = "claude-haiku-5-5"
 URL = "https://api.anthropic.com/v1/messages"
 TIPOS = {"png": "image/png", "jpeg": "image/jpeg", "webp": "image/webp"}
-PRIMERA_S, TOTAL_S = 10, 45   # espera de la primera pasada y de las dos juntas (segundos)
-SIN_MODELO = "no_visible"
+ESPERA_S, MAX_TOKENS = 45, 4000
 LB_A_KG, IN_A_CM = 0.45359237, 2.54
 MAX_HISTORIAL = 8
+MAX_DESCONOCIDOS = 20
 
 
 def lecturas_del_mes(db: Session, usuario_id: int) -> int:
@@ -41,26 +40,31 @@ def registrar_lectura(db: Session, usuario_id: int) -> None:
     db.flush()
 
 
-def _prompt_modelo() -> str:
-    return ("Esta es una hoja de resultados de una báscula de bioimpedancia. Mira la marca y el modelo impresos en la hoja (texto, "
-            f"no el diseño) y responde SOLO con ellos tal como están impresos, p. ej. InBody 270; si no se ven, responde {SIN_MODELO}.")
+def _campo(clave: str, d: dict, en_acomodo: dict) -> str:
+    """Un renglón del catálogo para las instrucciones: clave, unidad, cómo viene impreso (en y es) y si suele traer rango o %."""
+    etiquetas = d.get("etiquetas") or {}
+    nombres = "; ".join(f"{i}: " + " / ".join(dict.fromkeys(re.sub(r"\([^()]*\)\s*$", "", e).strip() for e in etiquetas[i]))
+                        for i in ("en", "es") if etiquetas.get(i))
+    c = en_acomodo.get(clave) or {}
+    return (f"- {clave} ({d.get('unidad') or 'sin unidad'}) [{nombres}]"
+            f"{'; puede traer rango' if c.get('rango') else ''}{'; puede traer %' if c.get('pct') else ''}")
 
 
 def _prompt() -> str:
-    """Segunda pasada: el contexto del acomodo único, las claves del catálogo con unidad y el formato de la respuesta."""
-    cat = basculas.catalogo()["claves"]
+    """Las instrucciones de la única pasada: el contexto del acomodo, todo el catálogo (etiquetas y unidades) y el formato."""
     acomodo = basculas.acomodo()
-    campos = "\n".join(f"- {c['clave']} ({(cat.get(c['clave']) or {}).get('unidad') or 'sin unidad'})"
-                       f"{'; puede traer rango' if c.get('rango') else ''}{'; puede traer %' if c.get('pct') else ''}"
-                       for c in acomodo["campos"])
-    return (f"{acomodo['contexto_haiku'].strip()}\n\nCampos (clave y unidad):\n{campos}\n\n"
-            "Responde SOLO un objeto JSON, sin texto extra: las claves de arriba con su número (punto decimal), `unidad` "
-            "(\"kg\" o \"lb\"), `rangos` {clave: [min, max]} con los rangos impresos, `pct` {clave: número} con los porcentajes, "
-            "`estimados` [claves de `pct` que estimaste y no estaban impresos], `escalas` {\"pgc\": [los 11 números de la regla "
-            f"impresa]}}, `historial` (hasta {MAX_HISTORIAL} filas), `fecha` (AAAA-MM-DD) y `hora` (HH:MM). "
+    en_acomodo = {c["clave"]: c for c in acomodo["campos"]}
+    campos = "\n".join(_campo(k, d, en_acomodo) for k, d in basculas.catalogo()["claves"].items())
+    return (f"{acomodo['contexto_haiku'].strip()}\n\nCampos (clave, unidad y cómo viene impreso):\n{campos}\n\n"
+            "Responde SOLO un objeto JSON, sin texto extra: las claves de arriba con su número (punto decimal), `modelo`, `unidad` "
+            "(\"kg\" o \"lb\"), `altura_ft` y `altura_in` (solo en pies y pulgadas), `rangos` {clave: [min, max]} con los rangos "
+            "impresos, `pct` {clave: número} con los porcentajes, `estimados` [claves de `pct` que estimaste y no estaban "
+            "impresos], `escalas` {\"pgc\": [los 11 números de la regla impresa]}, "
+            f"`historial` (hasta {MAX_HISTORIAL} filas), `desconocidos` (hasta {MAX_DESCONOCIDOS} nombres), `fecha` (AAAA-MM-DD) "
+            "y `hora` (HH:MM). "
             "Barras de peso_kg, mme_kg y masa_grasa_kg: si la hoja imprime el rango (mín–máx) junto al valor, léelo en `rangos` y NO "
             "pongas su `pct`; si no, estima el % de la barra de dónde termina contra su regla, en `pct`, y su clave en `estimados`. "
-            "Pon null o deja fuera lo que no se vea con claridad. No inventes nada.")
+            "Solo en hojas InBody se estiman barras. Pon null o deja fuera lo que no se vea con claridad. No inventes nada.")
 
 
 def _numero(v) -> float | None:
@@ -74,20 +78,23 @@ def _numero(v) -> float | None:
 
 
 def _a_metrico(crudo: dict) -> dict:
-    """Copia de lo leído con lb -> kg (y L del agua, que la hoja en lb imprime en lb) y pulgadas -> cm, solo si la lectura dice
-    `"unidad": "lb"`. Convierte valores y rangos; `pct` y razones no cambian."""
-    if not isinstance(crudo, dict) or str(crudo.get("unidad", "")).lower() != "lb":
-        return crudo
+    """Copia de lo leído con lb -> kg (y L del agua, que la hoja en lb imprime en lb) y pies/pulgadas -> cm, solo si la lectura
+    dice `"unidad": "lb"` (la estatura en `altura_ft`/`altura_in` se convierte siempre). Convierte valores y rangos; `pct` y
+    razones no cambian."""
+    ft, pulg = _numero(crudo.get("altura_ft")), _numero(crudo.get("altura_in"))
+    en_lb = str(crudo.get("unidad", "")).lower() == "lb"
     cat = basculas.catalogo()["claves"]
 
     def conv(clave, v):
         n = _numero(v)
-        if n is None or clave not in cat:
+        if not en_lb or n is None or clave not in cat:
             return v
         if cat[clave]["unidad"] in ("kg", "L"):
             return round(n * LB_A_KG, 2)
-        return round(n * IN_A_CM, 1) if clave == "altura_cm" else v
-    out = {k: conv(k, v) if k in cat else v for k, v in crudo.items()}
+        return round(n * IN_A_CM, 1) if cat[clave]["unidad"] == "cm" else v
+    out = {k: conv(k, v) for k, v in crudo.items()}
+    if ft is not None:
+        out["altura_cm"] = round((ft * 12 + (pulg or 0)) * IN_A_CM, 1)
     if isinstance(crudo.get("rangos"), dict):
         out["rangos"] = {k: [conv(k, x) for x in par] if isinstance(par, (list, tuple)) else par for k, par in crudo["rangos"].items()}
     return out
@@ -127,9 +134,10 @@ def _historial(crudo) -> list[dict]:
 
 def _validar(crudo, fila: bool = False) -> dict:
     """Solo lo que el catálogo acepta: valores dentro de su rango válido; `rangos` con min <= max dentro del rango válido;
-    `pct` > 0; `estimados` solo de claves con `pct`; fecha y hora con forma válida. Lo raro se descarta. Convierte lb/in. Salvo
-    en una `fila` del historial: valida `escalas` (y deriva `rangos` de la regla), `historial` y pone el % exacto de las barras
-    cuya hoja trae rango."""
+    `pct` > 0; `estimados` solo de claves con `pct`; fecha y hora con forma válida. Lo raro se descarta. Convierte lb y ft/in.
+    Salvo en una `fila` del historial: `modelo` -> `bascula` (etiqueta), `desconocidos` (solo nombres), `escalas` (y los
+    `rangos` que salen de la regla), `historial` y el % exacto de las barras cuya hoja trae rango. Otra marca: solo valores
+    (ni regla ni % estimados ni calculados)."""
     if not isinstance(crudo, dict):
         return {}
     cat = basculas.catalogo()["claves"]
@@ -153,20 +161,30 @@ def _validar(crudo, fila: bool = False) -> dict:
         if clave in cat and n is not None and 0 < n <= 1000:
             pct[clave] = int(n) if n == int(n) else n
     est = [k for k in (crudo.get("estimados") if isinstance(crudo.get("estimados"), list) else []) if isinstance(k, str) and k in pct]
+    bascula = None if fila else _modelo_de(original.get("modelo"))
+    otra_marca = bool(bascula) and not basculas.es_inbody(bascula)
+    if otra_marca:
+        pct, est = {k: v for k, v in pct.items() if k not in est}, []
     for nombre, valor in (("rangos", rangos), ("pct", pct), ("estimados", list(dict.fromkeys(est)))):
         if valor:
             out[nombre] = valor
     if not fila:
-        esc, normal = _escalas(original)
-        if esc:
-            out["escalas"] = esc
-            out["rangos"] = {**normal, **out.get("rangos", {})}   # sin franja impresa, sale de la regla de esta hoja
         hist = _historial(original)
         if hist:
             out["historial"] = hist
-        out = con_pct_de_barras(out)
-        if not out.get("estimados"):
-            out.pop("estimados", None)
+        if not otra_marca:
+            esc, normal = _escalas(original)
+            if esc:
+                out["escalas"] = esc
+                out["rangos"] = {**normal, **out.get("rangos", {})}   # sin franja impresa, sale de la regla de esta hoja
+            out = con_pct_de_barras(out)
+            if not out.get("estimados"):
+                out.pop("estimados", None)
+        nuevos = basculas.nombres_desconocidos(original.get("desconocidos"), MAX_DESCONOCIDOS)
+        if nuevos:
+            out["desconocidos"] = nuevos
+        if bascula and out:
+            out["bascula"] = bascula
     f = crudo.get("fecha")
     if isinstance(f, str):
         try:
@@ -199,48 +217,40 @@ def _bloque(datos: bytes, tipo: str) -> dict:
                        "data": base64.b64encode(datos).decode()}}
 
 
-def _preguntar(c, llave: str, bloque: dict, texto: str, max_tokens: int, timeout: float) -> str | None:
-    cuerpo = {"model": MODELO, "max_tokens": max_tokens,
-              "messages": [{"role": "user", "content": [bloque, {"type": "text", "text": texto}]}]}
+def _preguntar(c, llave: str, bloque: dict) -> str | None:
+    cuerpo = {"model": MODELO, "max_tokens": MAX_TOKENS,
+              "messages": [{"role": "user", "content": [bloque, {"type": "text", "text": _prompt()}]}]}
     cabeceras = {"x-api-key": llave, "anthropic-version": "2023-06-01", "content-type": "application/json"}
-    r = c.post(URL, json=cuerpo, headers=cabeceras, timeout=timeout)
+    r = c.post(URL, json=cuerpo, headers=cabeceras, timeout=ESPERA_S)
     if r.status_code != 200:
         return None
     return "".join(b.get("text", "") for b in r.json().get("content", []) if b.get("type") == "text")
 
 
-def _modelo_de(texto: str | None) -> str | None:
-    """La etiqueta del modelo según la primera pasada; None si no se ve o la respuesta no es un nombre corto."""
-    t = (texto or "").strip().strip("`\"'*. ")
-    if not t or SIN_MODELO in t.lower() or "\n" in t:
+def _modelo_de(texto) -> str | None:
+    """La etiqueta del modelo impreso; None si no vino o no es un nombre corto."""
+    if not isinstance(texto, str):
+        return None
+    t = texto.strip().strip("`\"'*. ")
+    if not t or "\n" in t or t.lower() in ("no_visible", "null", "none"):
         return None
     m = re.search(r"inbody[ .\-]*(\d{3}[a-z]?)(?![a-z0-9])", t, re.I)
     if m:
-        return f"InBody {m[1].upper()}"
+        return basculas.modelo_a_etiqueta(m[1])
     return basculas.modelo_a_etiqueta(t) if len(t) <= basculas.MAX_ETIQUETA else None
 
 
 def leer_imagen(settings, datos: bytes, tipo: str, cliente=None) -> dict:
-    """`tipo` = 'png' | 'jpeg' | 'webp' | 'pdf' (de `inbody_lectura.detectar_tipo`). Dos pasadas = una lectura: 1) qué modelo
-    dice la hoja (corta); 2) la hoja completa. Devuelve claves del catálogo, `rangos`, `pct`, `estimados`, `escalas`,
-    `historial`, fecha, hora y `bascula` (etiqueta del modelo, solo si se ve). `cliente`: un `httpx.Client` (en pruebas, con
-    MockTransport). {} si no hay llave, el tipo no sirve o la segunda pasada falla."""
+    """`tipo` = 'png' | 'jpeg' | 'webp' | 'pdf' (de `inbody_lectura.detectar_tipo`). Una sola pasada = una lectura. Devuelve
+    claves del catálogo, `rangos`, `pct`, `estimados`, `escalas`, `historial`, `desconocidos` (nombres de datos que el catálogo
+    no tiene), fecha, hora y `bascula` (etiqueta del modelo, solo si se ve). `cliente`: un `httpx.Client` (en pruebas, con
+    MockTransport). {} si no hay llave, el tipo no sirve o la llamada falla."""
     llave = getattr(settings, "anthropic_api_key", "")
     if not llave or not datos or (tipo != "pdf" and tipo not in TIPOS):
         return {}
     c = cliente or httpx.Client()
     try:
-        inicio = time.monotonic()
-        bloque = _bloque(datos, tipo)
-        try:
-            bascula = _modelo_de(_preguntar(c, llave, bloque, _prompt_modelo(), 100, PRIMERA_S))
-        except Exception:
-            bascula = None
-        texto = _preguntar(c, llave, bloque, _prompt(), 3000, max(PRIMERA_S, TOTAL_S - (time.monotonic() - inicio)))
-        leido = _validar(_json_de(texto or ""))
-        if not leido:
-            return {}
-        return {**leido, "bascula": bascula} if bascula else leido
+        return _validar(_json_de(_preguntar(c, llave, _bloque(datos, tipo)) or ""))
     except Exception:
         return {}
     finally:

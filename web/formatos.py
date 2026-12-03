@@ -1,5 +1,6 @@
-"""G5: formatos de báscula que no reconocimos. Se guarda solo el formato (encabezados de columna o modelo impreso), nunca valores
-ni el archivo; un correo al admin por formato al día. Nada de esto bloquea ni truena la subida. Lógica."""
+"""Formatos vistos: hojas o CSV con datos que el catálogo de InBody no conoce. Se guarda solo la etiqueta de la báscula y los
+nombres de esos datos (columnas o etiquetas impresas), nunca valores ni el archivo; un correo al admin por firma al día. Nada de
+esto bloquea ni truena la subida. Lógica."""
 import hashlib
 import logging
 import re
@@ -19,28 +20,28 @@ def _limpio(t) -> str:
 
 
 def limpiar(tipo: str, modelo, encabezados) -> tuple[str, str | None, list | None]:
-    """(tipo, modelo ≤80 o None, encabezados o None): solo nombres de columna, acotados."""
+    """(tipo, etiqueta de báscula ≤80 o None, nombres desconocidos ordenados o None), acotados."""
     tipo = tipo if tipo in ("csv", "excel", "foto") else "foto"
     modelo = _limpio(modelo)[:MAX_MODELO] or None
-    enc = [_limpio(e)[:MAX_NOMBRE] for e in (encabezados or []) if isinstance(e, str) and _limpio(e)][:MAX_ENCABEZADOS] or None
-    return tipo, modelo, enc
+    nombres = {_limpio(e)[:MAX_NOMBRE] for e in (encabezados or []) if isinstance(e, str) and _limpio(e)}
+    return tipo, modelo, sorted(nombres, key=str.casefold)[:MAX_ENCABEZADOS] or None
 
 
-def firma_de(tipo: str, modelo, encabezados) -> str:
-    """Hash corto y estable: encabezados normalizados (tablas) o el modelo normalizado (foto)."""
-    if encabezados:
-        base = "t:" + "|".join(re.sub(r"\s+", " ", e).lower() for e in encabezados)
-    else:
-        base = "m:" + re.sub(r"[^a-z0-9]+", "", (modelo or "").lower())
+def firma_de(modelo, encabezados) -> str:
+    """Hash corto y estable de la etiqueta de la báscula más los nombres desconocidos, sin importar orden ni mayúsculas."""
+    nombres = sorted(re.sub(r"\s+", " ", e).casefold() for e in encabezados or [])
+    base = re.sub(r"[^a-z0-9]+", "", (modelo or "").casefold()) + "|" + "|".join(nombres)
     return hashlib.sha256(base.encode()).hexdigest()[:16]
 
 
 def registrar(db: Session, usuario: Usuario, tipo: str, modelo=None, encabezados=None) -> dict | None:
-    """Upsert (veces + 1) y commit. Devuelve lo que va en el correo si toca avisar (el primero de esa firma en el día), si no None.
-    Nunca lanza."""
+    """Upsert (veces + 1) y commit; sin nombres desconocidos no anota nada. Devuelve lo que va en el correo si toca avisar (el
+    primero de esa firma en el día), si no None. Nunca lanza."""
     try:
         tipo, modelo, enc = limpiar(tipo, modelo, encabezados)
-        firma = firma_de(tipo, modelo, enc)
+        if not enc:
+            return None
+        firma = firma_de(modelo, enc)
         ahora_ = ahora()
         hoy = ahora_.replace(hour=0, minute=0, second=0, microsecond=0)
         ya_hoy = db.scalar(sa.select(sa.func.count()).select_from(FormatoVisto)
@@ -52,8 +53,6 @@ def registrar(db: Session, usuario: Usuario, tipo: str, modelo=None, encabezados
         else:
             fila.veces += 1
             fila.ultima = ahora_
-            fila.modelo_leido = modelo or fila.modelo_leido
-            fila.encabezados = enc or fila.encabezados
         db.commit()
         return None if ya_hoy else {"correo": usuario.correo, "tipo": tipo, "modelo": modelo, "encabezados": enc, "firma": firma}
     except Exception:

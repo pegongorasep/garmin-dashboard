@@ -10,7 +10,7 @@ from fastapi.responses import RedirectResponse
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from dashboard import basculas, i18n
+from dashboard import i18n
 from dashboard.ajustes import SENSORES, ConfigError, normalizar_config
 
 from . import cambios
@@ -431,14 +431,17 @@ def guardar(request, form, usuario, db, atleta_id, fecha=None):
 MAX_HOJA_BYTES = 8 * 1024 * 1024
 
 
-def _otra_marca(fila) -> bool:
-    """La lectura trae una báscula que no es InBody."""
-    return isinstance(fila, dict) and bool(fila.get("bascula")) and not basculas.es_inbody(fila["bascula"])
+def _con_formato(campos: dict, tipo: str, desconocidos) -> dict:
+    """Los campos leídos, con `_formato` si la hoja trae datos que el catálogo no conoce (solo sus nombres)."""
+    if not desconocidos:
+        return campos
+    return {**campos, "_formato": {"tipo": tipo, "modelo": campos.get("bascula"), "desconocidos": desconocidos}}
 
 
 def _leer_hoja(request, db, atleta, archivo) -> tuple[dict, str | None, list]:
     """Lee la hoja subida (nunca se guarda). Devuelve (campos, clave i18n del aviso o None). Sin Haiku si hay peso de Excel/PDF.
-    Los campos traen `origen`: csv (CSV/Excel) o foto (PDF/imagen). La lectura puede traer `bascula` (G3).
+    Los campos traen `origen`: csv (CSV/Excel) o foto (PDF/imagen). La lectura puede traer `bascula` (etiqueta) y, si hay datos
+    que el catálogo no conoce, `_formato` {tipo, modelo, desconocidos: [nombres]}.
     El tercer valor son todas las filas de un CSV/Excel de tabla (G4); [] en lo demás."""
     from . import inbody_haiku, inbody_lectura as il
     datos = archivo.file.read(MAX_HOJA_BYTES + 1) if archivo is not None and getattr(archivo, "filename", "") else b""
@@ -460,9 +463,9 @@ def _leer_hoja(request, db, atleta, archivo) -> tuple[dict, str | None, list]:
         campos = il.la_mas_nueva(filas)
     elif tipo == "pdf":
         campos = il.extraer_campos(il.leer_pdf(datos))
-    if _otra_marca(campos) and tipo in ("xlsx", "csv"):
-        campos = {**campos, "_formato": {"tipo": "excel" if tipo == "xlsx" else "csv",
-                                          "encabezados": il.encabezados_excel(datos) if tipo == "xlsx" else il.encabezados_csv(datos)}}
+    if tipo in ("xlsx", "csv"):
+        campos = _con_formato(campos, "excel" if tipo == "xlsx" else "csv",
+                              il.desconocidos_excel(datos) if tipo == "xlsx" else il.desconocidos_csv(datos))
     if campos.get("peso_kg") is not None:
         return {**campos, "origen": origen}, None, filas
     s = request.app.state.settings
@@ -470,12 +473,13 @@ def _leer_hoja(request, db, atleta, archivo) -> tuple[dict, str | None, list]:
         return campos, "cuerpo.subir_sin_ia", []
     if inbody_haiku.lecturas_del_mes(db, atleta.id) >= inbody_haiku.LECTURAS_HAIKU_MES:
         return campos, "cuerpo.subir_tope", []
+    if tipo in ("xlsx", "csv"):   # Haiku solo lee fotos y PDF: no gasta una lectura del tope
+        return campos, None, []
     db.commit()   # suelta la conexión antes de la llamada de red
     leido = inbody_haiku.leer_imagen(s, datos, tipo)
     inbody_haiku.registrar_lectura(db, atleta.id)
     db.commit()
-    if _otra_marca(leido):
-        leido = {**leido, "_formato": {"tipo": "foto", "modelo": leido["bascula"]}}
+    leido = _con_formato(leido, "foto", leido.pop("desconocidos", None))
     return ({**leido, "origen": "foto"} if leido else campos), None, []
 
 
@@ -506,10 +510,9 @@ def subir(request, form, usuario, db, atleta_id):
         return render(request, "cuerpo.html", status=400, error=t(clave), ok=None,
                       meds=sorted(meds, key=lambda x: x["fecha"], reverse=True),
                       completas=lambda x: all(x.get(k) is not None for k in ("peso_kg", "mme_kg", "pgc")), **ctx(db, usuario, atleta))
-    pendiente = None
-    if _otra_marca(campos):   # G5: se guarda el formato (nunca valores) y se avisa al equipo, sin bloquear
-        f = campos.get("_formato") or {"tipo": "foto"}
-        pendiente = formatos.registrar(db, atleta, f.get("tipo"), f.get("modelo"), f.get("encabezados"))
+    pendiente, formato = None, campos.get("_formato")
+    if formato:   # datos que el catálogo no conoce: se anotan sus nombres (nunca valores) y se avisa al equipo, sin bloquear
+        pendiente = formatos.registrar(db, atleta, formato["tipo"], formato["modelo"], formato["desconocidos"])
     if not orig and not filas and campos.get("historial"):   # hoja con historial (570): la principal + las de la tabla
         filas = _filas_con_historial(campos)
     if not orig and len(filas) > 1:   # varias mediciones: vista previa y confirmar (nada se guarda aún)
@@ -517,7 +520,7 @@ def subir(request, form, usuario, db, atleta_id):
         if len(plan["lote"]) > 1:
             payload, firma = ci.firmar(request.app.state.settings.secret_key, atleta.id, filas)
             resp = render(request, "cuerpo_importar.html", plan=plan, payload=payload, firma=firma,
-                          no_reconocida=any(_otra_marca(f) for f in filas), **ctx(db, usuario, atleta))
+                          no_reconocida=bool(formato), **ctx(db, usuario, atleta))
             formatos.avisar(request.app, db, pendiente)
             return resp
         validas = [f for f in filas if ci.fila_valida(f)]
@@ -540,7 +543,7 @@ def subir(request, form, usuario, db, atleta_id):
             aviso += " " + t("cuerpo.subir_reemplaza", fecha=fecha_legible(request, med["fecha"]))
     else:
         aviso = t(clave) if clave else t("cuerpo.subir_nada")
-    if _otra_marca(campos):
+    if formato:
         aviso += " " + t("cuerpo.subir_no_reconocida")
     resp = render(request, "cuerpo_form.html", error=None, aviso_hoja=aviso,
                   **ctx_form(db, usuario, atleta, med, origen, orig))

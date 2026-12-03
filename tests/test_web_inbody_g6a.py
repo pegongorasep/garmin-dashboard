@@ -29,12 +29,11 @@ HOJA_570 = {
 }
 
 
-def _cliente(hoja, vistas=None, modelo="InBody 570"):
+def _cliente(hoja, vistas=None, modelo="InBody570"):
     def f(req):
         if vistas is not None:
             vistas.append(req)
-        t = modelo if json.loads(req.content)["max_tokens"] == 100 else json.dumps(hoja)
-        return httpx.Response(200, json={"content": [{"type": "text", "text": t}]})
+        return httpx.Response(200, json={"content": [{"type": "text", "text": json.dumps({"modelo": modelo, **hoja})}]})
     return httpx.Client(transport=httpx.MockTransport(f))
 
 
@@ -54,9 +53,8 @@ def test_haiku_570_lb_a_kg_escala_pgc_estimados_segmental_e_historial():
     hist = out["historial"]   # 3 filas con fecha válida, ya en kg
     assert [f["fecha"] for f in hist] == ["2026-11-13", "2026-11-06", "2026-10-30"]
     assert hist[0] == {"fecha": "2026-11-13", "hora": "09:00", "peso_kg": round(156 * LB, 2), "mme_kg": round(70 * LB, 2), "pgc": 22.4, "razon_ecw": 0.378}
-    texto2 = json.loads(vistas[1].content)["messages"][0]["content"][1]["text"]
-    assert "historial" in texto2 and "escalas" in texto2 and "estima el % de la barra" in texto2
-    assert json.loads(vistas[1].content)["max_tokens"] == 3000
+    texto = json.loads(vistas[0].content)["messages"][0]["content"][1]["text"]
+    assert len(vistas) == 1 and "historial" in texto and "escalas" in texto and "estima el % de la barra" in texto
 
 
 def test_haiku_570_regla_rara_y_hoja_en_kg():
@@ -161,12 +159,12 @@ def test_la_bascula_es_un_texto_que_se_limpia(web_ctx):
     assert r.status_code == 303 and _guardadas(web_ctx, uid)["2026-11-20"]["bascula"] == "InBody 270"
 
 
-def test_vista_previa_avisa_bascula_no_reconocida(web_ctx):
+def test_vista_previa_avisa_datos_nuevos(web_ctx):
     uid, cl = nuevo(web_ctx)
     enc = "Date,Measurement device.,Weight(kg),Skeletal Muscle Mass(kg),Percent Body Fat(%)"
-    csv = (enc + "\n20261101080000,Zzz 9,80,35,20\n20261108080000,Zzz 9,79,35.2,19.5\n").encode()
+    csv = (enc + ",Metabolic Age\n20261101080000,Zzz 9,80,35,20,31\n20261108080000,Zzz 9,79,35.2,19.5,30\n").encode()
     r = cl.post("/cuerpo/subir", data={"csrf": csrf_de(cl.get("/cuerpo").text)}, files={"archivo": ("h.csv", csv)})
-    assert "2 nuevas" in r.text and "No reconocimos esta báscula" in r.text and "<td>Zzz 9</td>" in r.text
+    assert "2 nuevas" in r.text and "le avisamos al equipo de los datos nuevos" in r.text and "<td>Zzz 9</td>" in r.text
     ok = cl.post("/cuerpo/subir", data={"csrf": csrf_de(cl.get("/cuerpo").text)},
                  files={"archivo": ("h.csv", (enc + "\n20261101080000,570,80,35,20\n20261108080000,570,79,35.2,19.5\n").encode())})
-    assert "2 nuevas" in ok.text and "No reconocimos" not in ok.text and "<td>InBody 570</td>" in ok.text
+    assert "2 nuevas" in ok.text and "datos nuevos" not in ok.text and "<td>InBody 570</td>" in ok.text
