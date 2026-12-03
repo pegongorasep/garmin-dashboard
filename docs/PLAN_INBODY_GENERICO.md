@@ -1,84 +1,92 @@
-# Plan: InBody genérico (cada báscula trae lo suyo)
+# Plan: InBody genérico (cada báscula con su template)
 
-Estado: **por aprobar** (2026-12-03). Lo común se muestra; todo lo demás se guarda sin mostrarse.
+Estado: **aprobado** (2026-12-03), en ejecución por fases.
 
-## Acordado con Pedro
-1. **Mostrar solo lo común** (el núcleo que todas las básculas traen). Nada de pantalla «todos los datos»: así nadie ve huecos
-   por lo que su báscula no mide.
-2. **Guardar todo lo que la báscula traiga**, en `extras`, para que la cuenta sea el lugar donde se guardan las mediciones
-   completas (se ve en «Descargar mis datos»; el coach con MCP lo lee con los mismos permisos de siempre).
-3. **Nada a mano:** el modelo de la báscula y los extras se llenan solos desde el CSV/Excel o la foto.
-4. **CSV/Excel de varias mediciones de golpe.** Si alguna fecha ya existe, se sobrescribe, y **antes de confirmar** se avisa
-   cuántas son nuevas y cuáles se reemplazan (con sus fechas). Nada se guarda hasta confirmar.
+## Lo acordado con Pedro
+1. **Una fuente de verdad: la base de la web.** Nada duplicado: `plan/inbody.json` se va del repo (G7).
+2. **Mostrar lo común, guardar todo.** Las gráficas muestran el núcleo; la hoja de cada medición muestra lo que su báscula trajo
+   (lo que no vino no se muestra, sin huecos). No hay pantalla de «todos los datos».
+3. **Obligatorio en toda medición:** fecha, peso, % de grasa y masa muscular esquelética. La masa grasa se calcula si falta.
+   Nada se guarda sin esos tres; una foto o fila que no los traiga abre el formulario para completarlos. Lo mismo vale para el
+   conector (Claude/coach).
+4. **Un template por báscula** (hoy: InBody120 y 570, más «Genérica»). Lo fijo de la báscula vive en el template, no en la
+   medición: sus campos, cuáles traen rango y %, sus escalas (55·70·85·100… de la 120), los rangos normales fijos (IMC 18.5–25,
+   barras de músculo-grasa en %), sus unidades y cómo leerla (contexto para Haiku).
+5. **Rangos personales** (agua, proteína, minerales, grasa, peso, TMB, % de grasa…): se guardan con cada medición cuando la hoja
+   los trae. La app muestra los de la medición más reciente. Si no vinieron (CSV de la 570, captura a mano sin ellos), no se
+   muestran. Nunca los calculamos (dependen de sexo, edad y estatura; el sexo no lo tenemos).
+6. **Báscula de cada medición:**
+   - Prellenada (foto, galería, CSV/Excel): campo «Báscula» arriba, solo lectura, leído solo. Si no se reconoce: «No reconocida».
+   - A mano: por defecto «Genérica» (solo lo que mostramos en gráficas). Un selector elige InBody120 o 570 y salen **todos**
+     los campos de su template, opcionales, incluidos mínimo y máximo de los que traen rango.
+7. **Editar** = la misma pantalla que «Nueva medición», con el cuadro de foto/CSV para volver a leer y prellenar (lo leído pisa;
+   lo que la lectura no trae se conserva; si la fecha leída es otra, avisa antes). Al editar salen todos los campos del template
+   de esa medición, llenos o vacíos, para completar los que falten.
+8. **Nueva medición con una fecha que ya existe:** pantalla «Ya tienes una medición del 13 nov 2026. ¿Sobrescribirla?» con «No»
+   marcado de entrada. Hoy reemplaza sin preguntar: se corrige.
+9. **Origen** `csv` > `foto` > `manual`. Igual o mejor reemplaza (con la confirmación del punto 8); peor que lo guardado avisa
+   aparte («esta medición vino de un CSV; ¿cambiarla por la foto?»), «No» de entrada.
+10. **CSV/Excel de varias mediciones de golpe**, con vista previa: «N nuevas, M se reemplazan (fechas)». Nada se guarda hasta
+    confirmar; un solo cambio en el historial (deshacer revierte el lote). Dos mediciones el mismo día: se queda la de hora más
+    tardía y la vista previa lo dice. También desde la cuenta del coach (`/a/<id>`, permisos de siempre).
+11. **Comparar entre básculas sí se vale** (gráficas, diferencias, mejor medición). Para no confundir: la tarjeta dice «Medida en
+    InBody 570», el detalle de cada punto de las gráficas dice su báscula y una marquita señala dónde cambió (altura fija).
+12. **Historial de cambios:** un renglón por cambio. «InBody 13 nov 2026: peso 93.8 → 93.5 y 3 datos más»; «Importó 10 mediciones
+    (3 reemplazadas)».
+13. **Formatos nuevos los agregamos nosotros (devs)**, sin pantalla. Cuando llega uno no reconocido:
+    - se guarda la medición como «No reconocida» con lo que el catálogo sí entienda (si trae los tres obligatorios);
+    - tabla `formatos_vistos` (firma, modelo leído, encabezados del CSV, usuario, veces, última vez; **nunca** valores ni archivo);
+    - correo al admin: quién lo subió, modelo leído y encabezados; uno por formato al día;
+    - aviso a la persona: «No reconocimos esta báscula; guardamos lo básico y ya le avisamos al equipo»;
+    - `/admin` lista la tabla; `cuenta.py` la incluye en la descarga y la borra con la cuenta; un renglón en el aviso de privacidad.
+    Agregar un modelo = un archivo de template + un ejemplo inventado + su prueba (receta en AGENTS.md).
+14. **El coach por el conector** ve lo que sale en la app (no los extras). Se queda así por ahora.
 
-## Hallazgos (2026-12-03)
-- **Experimento del QR:** en la app de InBody, el QR de la hoja de la InBody120 (Salud Digna) solo abre una página que explica cada campo;
-  no trae ni guarda los resultados. Conclusión: **para una InBody120 la hoja impresa (foto) es la fuente completa**; no hay CSV ni app.
-  El CSV de LookinBody (formato de la 570) existe para básculas conectadas.
-- Los formatos **no son iguales**: comparten ~24 valores (núcleo, segmental en kg, cintura-cadera, agua total, proteína, minerales);
-  la 570 suma ICW/ECW, ángulo de fase, SMI, masa celular, área visceral, cintura en cm y mineral óseo; la hoja de la 120 suma rangos, % y
-  evaluación segmental, peso ideal, controles, grado de obesidad e impedancias.
+## Datos (sin migración de estructura: `inbody.valores` ya es JSON)
+Una sola forma para toda medición:
+```
+{"fecha": "2026-11-13", "hora": "09:12", "bascula": "inbody120", "origen": "foto",
+ "peso_kg": 93.8, "pgc": 27.1, "mme_kg": 39.1, ...otras claves del catálogo, siempre número...,
+ "rangos": {"peso_kg": [59.2, 80.2], "agua_l": [39.2, 47.9], "pgc": [10, 20], ...},
+ "pct":    {"magra_brazo_izq_kg": 107.2, "grasa_tronco_kg": 284.2, "peso_kg": 125, ...}}
+```
+- Valores planos y siempre números: las gráficas y el script de Garmin no cambian de forma de leer.
+- `rangos` y `pct` solo con lo que la hoja traiga. Las escalas y los rangos fijos NO se guardan (son del template).
+- `bascula`: id del template (`inbody120`, `570`, `generica`, `no_reconocida`).
+- **Conversión única** de las mediciones viejas (bloques `composicion`, `musculo_grasa`, `obesidad`, `control_peso`,
+  `investigacion`, `segmental_*`, listas `[v, min, max]`) a esta forma: migración de datos de Alembic con una función pura
+  `inbody_forma.convertir` probada con tus 4 mediciones. Las impedancias no se guardan.
 
-## Acordado (2026-12-03, segunda ronda)
-- **Báscula usada = campo fijo arriba** cuando la medición se prellena (foto, galería o CSV/Excel): se lee sola, se muestra de solo
-  lectura y no se puede cambiar. Si no se reconoce, dice «No reconocida».
-- **Captura a mano:** por defecto **«Genérica»**, solo con el núcleo (lo que mostramos). Un selector deja elegir una de las básculas
-  que manejamos (hoy: InBody120 y 570) y entonces el formulario muestra los campos de esa báscula, como ya hacemos.
-- **Formatos nuevos:** los agregamos nosotros como devs (nada de auto-agregar). Para enterarnos: cuando llegue algo que no
-  coincide con ningún formato conocido, se anota (sin valores ni datos personales) y el admin lo ve en `/admin`. Ver G2.
-- **`origen`** por medición: `csv` > `foto` > `manual`. Misma fecha: origen igual o mejor reemplaza (con vista previa); uno peor no
-  pisa sin preguntar (aviso con «No» marcado de entrada).
-- **Registro de formatos** `web/inbody_formatos.py`: una entrada por formato visto (cómo se reconoce, claves del catálogo, unidades,
-  fecha, y qué campos pide a mano) con su prueba y un archivo de ejemplo inventado. Código y pruebas, sin pantalla de usuario.
-  Formatos iniciales: hoja InBody120 (foto) y CSV de LookinBody (570).
-- Se quita del formulario la tarjeta «Datos que no se muestran» (los extras se llenan solos).
+## Catálogo y templates (`dashboard/basculas/`, lo leen motor y web)
+- `catalogo.yaml`: cada clave con unidad, rango válido, si es entera, y etiquetas del CSV/Excel (en/es). Nombres en
+  `i18n` (`ib.c.<clave>`, es y en): salen en el formulario y en la hoja. **Una clave nunca se renombra.**
+- `generica.yaml`, `inbody120.yaml`, `570.yaml`: nombre, cómo se reconoce (modelo impreso, encabezados del CSV), unidades,
+  campos (clave, con rango, con %, grupo y orden en la hoja), escalas, rangos fijos, contexto para Haiku.
+- `dashboard/metricas/inbody.hoja_inbody(med, template)` arma la hoja de **la medición más reciente** desde la forma nueva; la
+  salida para `site/` queda igual (el JS no cambia salvo la báscula y la marquita). `data.json` sigue con lista blanca:
+  `extras`, `origen` y `rangos` crudos no salen; `validar.py` lo prueba.
 
-## Datos
-- Sin migración de Alembic: `InBody.valores` ya es JSON. Claves nuevas de la medición (todas opcionales; las viejas siguen valiendo):
-  - `dispositivo`: texto, p. ej. `"InBody120"`, `"570"`.
-  - `extras`: `{clave: número}` con claves de un **catálogo** (abajo).
-- Núcleo (se muestra, sin cambio): `peso_kg`, `pgc`, `mme_kg`, `masa_grasa_kg`, `grasa_visceral`, `puntuacion`, `imc`.
-  Planos y guardados con el núcleo pero sin mostrarse: `agua_l`, `tmb_kcal`, `altura_cm` (ya hechos; la tarjeta «Datos que no se muestran»
-  del formulario queda solo para corregir una lectura mala).
-- La hoja completa de la InBody120 (`composicion`, `investigacion`, `segmental_*`, etc.) **no se toca**; se unifica más adelante si hace falta.
+## Lectura
+- **CSV/Excel:** todas las filas; encabezados por catálogo; `-` y vacío = sin dato; unidades del encabezado (`Weight(lb)`,
+  `Height(in)`) se convierten a kg/cm antes de validar; `Date` = `AAAAMMDDhhmmss`; reconoce el template por encabezados.
+- **Foto/PDF (Haiku):** primera pasada corta para saber la báscula (modelo impreso); segunda con el contexto de su template
+  (campos, dónde vienen, qué rangos y % leer, unidad impresa). `max_tokens` ~2000 y más tiempo de espera. Se valida todo con el
+  catálogo. Mismo tope de 10 lecturas al mes (una lectura = las dos pasadas).
 
-## Catálogo (`web/inbody_catalogo.py`, puro)
-Una lista de `(clave, etiquetas en inglés del CSV/Excel, unidad, rango válido)`. Nombres es/en en `i18n/` solo si algún día se muestran.
-Primera versión, sacada del CSV de una 570: `agua_intra_l`, `agua_extra_l`, `razon_ecw`, `angulo_fase`, `masa_magra_blanda_kg`,
-`masa_celular_kg`, `smi`, `area_visceral_cm2`, `cintura_cm`, `mineral_oseo_kg`, `proteina_kg`, `mineral_kg`, `nivel_musculo_pierna`,
-`ecw_<segmento>` (5), `magra_<segmento>_kg` (5), `grasa_<segmento>_kg` (5), `superior_inferior`, `impedancia_<frecuencia>_<segmento>`
-(de la foto de la InBody120), `peso_ideal_kg`, `control_peso_kg`, `control_grasa_kg`, `control_musculo_kg`, `cintura_cadera`, `grado_obesidad_pct`.
-Lo que no esté en el catálogo se descarta (lista blanca; nunca texto libre). `-` y vacío = sin dato. Rangos fuera de lo lógico se descartan.
-
-## Fases (un commit por fase)
-- **G1 Catálogo y guardado.** `inbody_catalogo.py`; `ajustes_web.medicion_desde_form` conserva `extras` y `dispositivo` de la previa;
-  `cuenta.py` ya descarga `valores` completo (prueba que salgan). `validar.py`/`data.json`: pruebas de que `extras` y `dispositivo` NO salen.
-- **G2 Lectura.**
-  - CSV/Excel de LookinBody: lector por encabezado en inglés (`Date` = `AAAAMMDDhhmmss`, `Measurement device.`, `-` = sin dato),
-    **todas las filas**; devuelve núcleo + extras + dispositivo por fila (`inbody_lectura.leer_tabla`).
-  - Foto/PDF (Haiku): el prompt pide además el modelo impreso arriba a la derecha (`[InBody120]`) y los extras del catálogo que se vean;
-    se validan igual (solo catálogo y rangos). Mismo tope de 10 al mes.
-  - **Aviso de formato nuevo:** tabla `formatos_vistos` (firma, modelo leído, encabezados del CSV, veces, última vez; **nunca** valores,
-    ni usuario, ni archivo); se llena cuando un archivo o foto no coincide con ningún formato del registro. `/admin` la lista (solo admin).
-    Esa medición se guarda igual como «No reconocida» con lo que el catálogo sí entienda del núcleo.
-  - **Otras básculas y países:** unidades en el encabezado (`Weight(lb)`, `Height(in)`): se convierten a kg y cm antes de validar;
-    en foto, el prompt pide la unidad impresa. Si la hoja es de otro modelo, se llena el núcleo y los extras que el catálogo reconozca;
-    si no reconoce nada, el formulario sale vacío con el aviso de siempre. Idiomas fuera de es/en: solo por foto (Haiku).
-- **G3 Importar varias.** `POST /cuerpo/importar` (multipart, máx. 8 MB, máx. 500 filas) → pantalla de **vista previa**: «N nuevas, M se
-  reemplazan» con las fechas que se reemplazan y el modelo; botón «Confirmar» (token en el formulario, sin guardar el archivo) →
-  **un solo** `aplicar_cambio` (deshacer lo revierte todo). Reemplazar = los valores importados pisan los de esa fecha y se conserva
-  lo que el archivo no trae (hoja completa, etc.). Con una sola fila (o foto) sigue el flujo de hoy: formulario precargado.
-- **G4 Garmin.** `inbody_a_garmin.py` toma `mineral_oseo_kg` (hueso), `agua_intra/extra` si hiciera falta y lee `extras`.
-- **G5 Revisión final.** Todo el CI local (`pytest -n auto`, `ruff`), `i18n`, `sw.js` `VERSION` si cambia algo de `site/` (no se espera).
-
-## Pruebas
-Fixtures con el CSV de una 570 (datos inventados, no el de la amiga) y una foto simulada con `inbody_haiku` falso: núcleo+extras+modelo,
-`-` ignorados, fila fuera de rango descartada, importar con repetidos (vista previa no escribe; confirmar sí y avisa fechas),
-deshacer del lote, `data.json` sin `extras`, descarga con `extras`, formulario que conserva `extras` al editar.
+## Fases (un commit por fase; Sonnet ejecuta, Opus revisa y publica)
+- **G1 Forma de datos y templates.** `dashboard/basculas/` (catálogo + 3 templates), `inbody_forma.convertir` + migración de datos,
+  `hoja_inbody` desde la forma nueva, obligatorios (peso, grasa, músculo) en formulario y conector. Pruebas: conversión de las 4
+  mediciones de Pedro sin pérdida, hoja igual que hoy para la última, `data.json` sin crudos.
+- **G2 Formulario y edición.** Báscula fija o selector, todos los campos del template con min/máx opcionales, editar con cuadro de
+  foto/CSV, confirmación al sobrescribir, regla de origen. Se quita la tarjeta «Datos que no se muestran».
+- **G3 Lectura.** CSV/Excel completos con unidades; Haiku en dos pasadas con el template.
+- **G4 Importar varias.** Vista previa, mismo día, un solo cambio, ruta `/a/<id>`.
+- **G5 Formatos no reconocidos.** Tabla (migración Alembic), `/admin`, correo, aviso, `cuenta.py`, aviso de privacidad.
+- **G6 En la app.** Báscula en la tarjeta y en las gráficas (marquita), historial de un renglón. `sw.js` `VERSION`.
+- **G7 Una sola fuente.** Comparar `plan/inbody.json` con la base (solo mirar), subir lo que falte con la cuenta de Pedro
+  (preguntando antes), borrar `plan/inbody.json` y sus usos (`importar.py`, build local, pruebas con fixture propia, docs);
+  `inbody_a_garmin.py` lee el ZIP de «Descargar mis datos».
+- **G8 Revisión final.** CI local completo, i18n, receta «báscula nueva» en AGENTS.md, `docs/README.md`.
 
 ## Fuera de alcance
-Pantalla con todos los datos, gráficas de extras, unificar la hoja de la InBody120 con `extras`, subir a Garmin automáticamente.
-
-## Pendiente antes de construir
-- Que Pedro apruebe este plan.
-- Subir a `main` lo ya hecho (reemplazo al guardar + 3 campos planos + hoja del 25 oct 2025), que G1 supone.
+Pantalla con todos los datos, gráficas de extras, pantalla de admin para agregar modelos, subir a Garmin automático.
