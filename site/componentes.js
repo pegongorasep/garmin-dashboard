@@ -486,7 +486,7 @@ const DS = (() => {
         h("summary", {}, ico(c.icono || "medalla"), c.fecha, h("span", { class: "cr-v" }, c.resumen), ico("flecha-abajo")),
         h("div", {}, (c.filas || []).map(([k, v]) => h("div", { class: "kv" }, h("span", {}, k), h("span", {}, v))), ...(c.cuerpo || []))))) : null);
 
-  /** Grupo de barras de la hoja InBody. Recibe { titulo, franja:[{texto, pct, normal}], filas:[{nombre, unidad, zona, zonaColor, textoZona, aria, normal:[izq, ancho], colores:[bajo, normal, alto] (aviso|bien|mal; van en la tira de arriba de la barra; sin ellos queda vacía), normalTxt, barra, valor, dentro, ticks:[[izq, texto]]}] }. */
+  /** Grupo de barras de la hoja InBody. Recibe { titulo, franja:[{texto, pct, normal}], filas:[{nombre, unidad, zona, zonaColor, textoZona, aria, normal:[izq, ancho], colores:[bajo, normal, alto] (aviso|bien|mal|fuerte; van en la tira de arriba de la barra; sin ellos queda vacía), normalTxt, barra, valor, dentro, ticks:[[izq, texto]]}] }. */
   const ibGrupo = ({ titulo, franja = [], filas = [] } = {}) =>
     h("div", { class: "ib-grupo" },
       titulo ? h("h3", {}, titulo) : null,

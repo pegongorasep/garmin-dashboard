@@ -6,7 +6,7 @@ from dashboard.i18n import tt
 
 
 # colores de zona por fila [bajo, normal, alto] (nombres de `aviso`/`bien`/`mal`; el sitio los pinta con tokens). En la masa
-# muscular esquelética «alto» también es bueno: más músculo no es malo.
+# muscular esquelética «alto» también es bueno: más músculo no es malo («fuerte»: verde más intenso).
 COLORES = ["aviso", "bien", "mal"]
 ALTO_BUENO = ("mme_kg",)
 
@@ -66,7 +66,7 @@ def _barra_inbody(id_: str, nombre: str, unidad: str, d: dict, valor_pos: float,
            "pos": pos_escala(valor_pos, d["escala"]), "normal_txt": texto_normal(clave, unidad, d, personal)}
     if d.get("normal"):   # sin rango normal (el % de grasa sin el rango de la hoja): sin franja ni zona
         out.update({"normal": d["normal"], "normal_pos": [pos_escala(d["normal"][0], d["escala"]), pos_escala(d["normal"][1], d["escala"])],
-                    "zona": zona_rango(valor_pos, d["normal"]), "colores": COLORES[:2] + ["bien" if alto_bueno else COLORES[2]]})
+                    "zona": zona_rango(valor_pos, d["normal"]), "colores": COLORES[:2] + ["fuerte" if alto_bueno else COLORES[2]]})
         out["zona_color"] = out["colores"][["bajo", "normal", "alto"].index(out["zona"])]
         if alto_bueno:
             out["alto_bueno"] = True

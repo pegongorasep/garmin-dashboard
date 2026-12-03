@@ -24,7 +24,7 @@ def filas(med):
 def test_colores_por_fila_y_alto_bueno_en_mme():
     f = filas(BASE)
     assert f["peso"]["colores"] == ["aviso", "bien", "mal"] and f["peso"]["zona"] == "alto" and f["peso"]["zona_color"] == "mal"
-    assert f["mme"]["colores"] == ["aviso", "bien", "bien"] and f["mme"]["alto_bueno"] and f["mme"]["zona"] == "alto" and f["mme"]["zona_color"] == "bien"
+    assert f["mme"]["colores"] == ["aviso", "bien", "fuerte"] and f["mme"]["alto_bueno"] and f["mme"]["zona"] == "alto" and f["mme"]["zona_color"] == "fuerte"
     assert f["masa_grasa"]["zona_color"] == "mal" and "alto_bueno" not in f["peso"]
 
 

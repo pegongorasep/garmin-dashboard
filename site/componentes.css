@@ -416,12 +416,14 @@ body.cargando-app > :not(#carga):not(dialog) * { visibility: hidden !important; 
 .ib-zona.c-aviso { color: var(--mal); font-weight: 600; }
 .ib-zona.c-bien { color: var(--bien); font-weight: 600; }
 .ib-zona.c-mal { color: var(--bad-texto); font-weight: 600; }
+.ib-zona.c-fuerte { color: var(--bien); font-weight: 700; }
 .ib-pista { position: relative; height: 14px; border-radius: var(--radius-bar); background: var(--grid); }
-.ib-tira { position: relative; height: var(--space-4); border-radius: var(--radius-bar); overflow: hidden; }
-.ib-tira .ib-z { position: absolute; top: 0; bottom: 0; }
+.ib-tira { position: relative; height: 3px; border-radius: var(--radius-bar); overflow: hidden; }
+.ib-tira .ib-z { position: absolute; top: 0; bottom: 0; opacity: .55; }
 .ib-tira .z-aviso { background: var(--warn); }
 .ib-tira .z-bien { background: var(--ok); }
 .ib-tira .z-mal { background: var(--bad); }
+.ib-tira .z-fuerte { background: var(--bien); opacity: 1; }
 .ib-bascula { margin: 0; }
 .ib-normal-txt { min-height: 1lh; font-size: 11px; color: var(--muted); }
 .ib-pista .ib-normal { position: absolute; top: 0; bottom: 0; background: var(--sin-dato); }

@@ -129,7 +129,7 @@
     "colores": [
      "aviso",
      "bien",
-     "bien"
+     "fuerte"
     ],
     "escala": [
      70,
@@ -161,7 +161,7 @@
     "unidad": "kg",
     "valor": 39.1,
     "zona": "alto",
-    "zona_color": "bien"
+    "zona_color": "fuerte"
    },
    {
     "colores": [
