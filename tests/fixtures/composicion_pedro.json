@@ -1,0 +1,453 @@
+{
+ "historial": [
+  {
+   "es_prime": true,
+   "fecha": "2024-05-25",
+   "mme_kg": 38.4,
+   "peso_kg": 86.2,
+   "pgc": 22.3
+  },
+  {
+   "es_prime": false,
+   "fecha": "2025-10-25",
+   "mme_kg": 36.9,
+   "peso_kg": 87.2,
+   "pgc": 26.0
+  },
+  {
+   "es_prime": false,
+   "fecha": "2026-10-08",
+   "mme_kg": 38.0,
+   "peso_kg": 94.8,
+   "pgc": 30.1
+  },
+  {
+   "es_prime": false,
+   "fecha": "2026-11-13",
+   "mme_kg": 39.1,
+   "peso_kg": 93.8,
+   "pgc": 27.1
+  }
+ ],
+ "hoja": {
+  "composicion_corporal": {
+   "agua_l": [
+    49.9,
+    39.6,
+    48.4
+   ],
+   "masa_grasa_kg": [
+    25.5,
+    8.5,
+    16.9
+   ],
+   "minerales_kg": [
+    4.83,
+    3.67,
+    4.48
+   ],
+   "peso_kg": [
+    93.8,
+    59.9,
+    81.1
+   ],
+   "proteinas_kg": [
+    13.6,
+    10.6,
+    13.0
+   ]
+  },
+  "control_peso": {
+   "control_grasa_kg": -13.4,
+   "control_musculo_kg": 0.0,
+   "control_peso_kg": -13.4,
+   "peso_ideal_kg": 80.4
+  },
+  "fecha": "2026-11-13",
+  "investigacion": {
+   "cintura_cadera": [
+    0.94,
+    0.8,
+    0.9
+   ],
+   "grado_obesidad_pct": [
+    133,
+    90,
+    110
+   ],
+   "tmb_kcal": [
+    1846,
+    1919,
+    2264
+   ]
+  },
+  "musculo_grasa": [
+   {
+    "escala": [
+     55,
+     70,
+     85,
+     100,
+     115,
+     130,
+     145,
+     160,
+     175,
+     190,
+     205
+    ],
+    "id": "peso",
+    "nombre": "Peso",
+    "normal": [
+     85,
+     115
+    ],
+    "normal_pos": [
+     0.2,
+     0.4
+    ],
+    "pct": 133,
+    "pos": 0.52,
+    "unidad": "kg",
+    "valor": 93.8,
+    "zona": "alto"
+   },
+   {
+    "escala": [
+     70,
+     80,
+     90,
+     100,
+     110,
+     120,
+     130,
+     140,
+     150,
+     160,
+     170
+    ],
+    "estimado": true,
+    "id": "mme",
+    "nombre": "MME",
+    "normal": [
+     90,
+     110
+    ],
+    "normal_pos": [
+     0.2,
+     0.4
+    ],
+    "pct": 117,
+    "pos": 0.47,
+    "unidad": "kg",
+    "valor": 39.1,
+    "zona": "alto"
+   },
+   {
+    "escala": [
+     40,
+     60,
+     80,
+     100,
+     160,
+     220,
+     280,
+     340,
+     400,
+     460,
+     520
+    ],
+    "id": "masa_grasa",
+    "nombre": "Masa grasa",
+    "normal": [
+     80,
+     160
+    ],
+    "normal_pos": [
+     0.2,
+     0.4
+    ],
+    "pct": 240,
+    "pos": 0.5333,
+    "unidad": "kg",
+    "valor": 25.5,
+    "zona": "alto"
+   }
+  ],
+  "obesidad": [
+   {
+    "escala": [
+     10,
+     15,
+     18.5,
+     22,
+     25,
+     30,
+     35,
+     40,
+     45,
+     50,
+     55
+    ],
+    "id": "imc",
+    "nombre": "IMC",
+    "normal": [
+     18.5,
+     25
+    ],
+    "normal_pos": [
+     0.2,
+     0.4
+    ],
+    "pos": 0.486,
+    "unidad": "kg/m²",
+    "valor": 29.3,
+    "zona": "alto"
+   },
+   {
+    "escala": [
+     0,
+     5,
+     10,
+     15,
+     20,
+     25,
+     30,
+     35,
+     40,
+     45,
+     50
+    ],
+    "id": "pgc",
+    "nombre": "PGC",
+    "normal": [
+     10,
+     20
+    ],
+    "normal_pos": [
+     0.2,
+     0.4
+    ],
+    "pos": 0.542,
+    "unidad": "%",
+    "valor": 27.1,
+    "zona": "alto"
+   }
+  ],
+  "rangos": [
+   {
+    "grupo": "Parámetros de investigación",
+    "max": 2264,
+    "min": 1919,
+    "nombre": "TMB",
+    "unidad": "kcal",
+    "valor": 1846,
+    "zona": "bajo"
+   },
+   {
+    "grupo": "Parámetros de investigación",
+    "max": 0.9,
+    "min": 0.8,
+    "nombre": "Relación cintura-cadera",
+    "unidad": "",
+    "valor": 0.94,
+    "zona": "alto"
+   },
+   {
+    "grupo": "Parámetros de investigación",
+    "max": 110,
+    "min": 90,
+    "nombre": "Grado de obesidad",
+    "unidad": "%",
+    "valor": 133,
+    "zona": "alto"
+   },
+   {
+    "grupo": "Composición corporal",
+    "max": 48.4,
+    "min": 39.6,
+    "nombre": "Agua corporal",
+    "unidad": "L",
+    "valor": 49.9,
+    "zona": "alto"
+   },
+   {
+    "grupo": "Composición corporal",
+    "max": 13.0,
+    "min": 10.6,
+    "nombre": "Proteínas",
+    "unidad": "kg",
+    "valor": 13.6,
+    "zona": "alto"
+   },
+   {
+    "grupo": "Composición corporal",
+    "max": 4.48,
+    "min": 3.67,
+    "nombre": "Minerales",
+    "unidad": "kg",
+    "valor": 4.83,
+    "zona": "alto"
+   },
+   {
+    "grupo": "Composición corporal",
+    "max": 16.9,
+    "min": 8.5,
+    "nombre": "Masa grasa",
+    "unidad": "kg",
+    "valor": 25.5,
+    "zona": "alto"
+   },
+   {
+    "grupo": "Composición corporal",
+    "max": 81.1,
+    "min": 59.9,
+    "nombre": "Peso",
+    "unidad": "kg",
+    "valor": 93.8,
+    "zona": "alto"
+   }
+  ],
+  "segmental_grasa": {
+   "brazo_der": [
+    1.6,
+    258.0
+   ],
+   "brazo_izq": [
+    1.7,
+    263.9
+   ],
+   "pierna_der": [
+    3.4,
+    187.7
+   ],
+   "pierna_izq": [
+    3.4,
+    185.7
+   ],
+   "tronco": [
+    14.0,
+    314.4
+   ]
+  },
+  "segmental_magra": {
+   "brazo_der": [
+    3.91,
+    113.3
+   ],
+   "brazo_izq": [
+    3.82,
+    110.8
+   ],
+   "pierna_der": [
+    10.31,
+    97.9
+   ],
+   "pierna_izq": [
+    10.17,
+    96.6
+   ],
+   "tronco": [
+    29.9,
+    104.0
+   ]
+  }
+ },
+ "mediciones": [
+  {
+   "fecha": "2024-05-25",
+   "grasa_visceral": 8,
+   "masa_grasa_kg": 19.2,
+   "mme_kg": 38.4,
+   "peso_kg": 86.2,
+   "pgc": 22.3,
+   "puntuacion": 80
+  },
+  {
+   "fecha": "2025-10-25",
+   "grasa_visceral": 9,
+   "masa_grasa_kg": 22.7,
+   "mme_kg": 36.9,
+   "peso_kg": 87.2,
+   "pgc": 26.0,
+   "puntuacion": 74
+  },
+  {
+   "fecha": "2026-10-08",
+   "grasa_visceral": 12,
+   "masa_grasa_kg": 28.5,
+   "mme_kg": 38.0,
+   "peso_kg": 94.8,
+   "pgc": 30.1,
+   "puntuacion": 69
+  },
+  {
+   "fecha": "2026-11-13",
+   "grasa_visceral": 10,
+   "masa_grasa_kg": 25.5,
+   "mme_kg": 39.1,
+   "peso_kg": 93.8,
+   "pgc": 27.1,
+   "puntuacion": 75
+  }
+ ],
+ "meta": {
+  "faltan_mme": 0.0,
+  "faltan_pgc": 4.8,
+  "mme_ok": true
+ },
+ "prime": {
+  "fecha": "2024-05-25",
+  "masa_grasa_kg": 19.2,
+  "mme_kg": 38.4,
+  "peso_kg": 86.2,
+  "pgc": 22.3
+ },
+ "puntuacion": [
+  {
+   "delta": null,
+   "fecha": "2024-05-25",
+   "puntos": 80
+  },
+  {
+   "delta": -6,
+   "fecha": "2025-10-25",
+   "puntos": 74
+  },
+  {
+   "delta": -5,
+   "fecha": "2026-10-08",
+   "puntos": 69
+  },
+  {
+   "delta": 6,
+   "fecha": "2026-11-13",
+   "puntos": 75
+  }
+ ],
+ "ultima": {
+  "delta_mme": 1.1,
+  "delta_peso": -1.0,
+  "delta_pgc": -3.0,
+  "fecha": "2026-11-13",
+  "grasa_visceral": 10,
+  "masa_grasa_kg": 25.5,
+  "mme_kg": 39.1,
+  "peso_kg": 93.8,
+  "pgc": 27.1,
+  "puntuacion": 75
+ },
+ "visceral": {
+  "fecha": "2026-11-13",
+  "rango": [
+   1,
+   9
+  ],
+  "valor": 10,
+  "zona": "alto"
+ },
+ "visceral_rango": [
+  1,
+  9
+ ]
+}

@@ -154,4 +154,4 @@ def test_guardar_con_fecha_existente_reemplaza_y_guarda_extras(web_ctx):
         assert len(filas) == 1
         v = filas[0].valores
         assert v["peso_kg"] == 80.5 and v["agua_l"] == 48.4 and v["tmb_kcal"] == 1802 and v["altura_cm"] == 179
-        assert v["investigacion"] == hoja   # lo que el formulario no maneja se conserva
+        assert v["rangos"]["tmb_kcal"] == [1900, 2200] and "investigacion" not in v   # lo que el formulario no maneja se conserva, en forma nueva

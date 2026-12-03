@@ -1,5 +1,7 @@
 """Composición corporal y hoja InBody."""
 
+from dashboard.basculas import catalogo, template_de
+from dashboard.basculas.forma import SEGMENTOS, VISCERAL_FIJO, convertir
 from dashboard.i18n import tt
 
 
@@ -42,36 +44,58 @@ def _barra_inbody(id_: str, nombre: str, unidad: str, d: dict, valor_pos: float,
     return out
 
 
+# clave de rango -> sufijo de su nombre en el catálogo del motor (`motor.ib.<x>`)
+_NOMBRE = {"tmb_kcal": "tmb", "cintura_cadera": "cintura_cadera", "grado_obesidad_pct": "grado_obesidad", "agua_l": "agua",
+           "proteinas_kg": "proteinas", "minerales_kg": "minerales", "masa_grasa_kg": "masa_grasa", "peso_kg": "peso"}
+_GRUPO = {"investigacion": "motor.ib.g_investigacion", "composicion": "motor.ib.g_composicion"}
+
+
+def _unidad(clave: str) -> str:
+    return catalogo()["claves"][clave]["unidad"]
+
+
 def hoja_inbody(med: dict) -> dict:
-    """Lo que pinta la hoja InBody de una medición completa (todo precalculado): análisis músculo-grasa,
-    obesidad, control de peso, investigación, composición y segmental. Cada parte se omite si la hoja no la trae."""
+    """Lo que pinta la hoja InBody de una medición (todo precalculado), armada desde la forma nueva y el template de su
+    báscula: análisis músculo-grasa, obesidad, rangos, control de peso, investigación, composición y segmental. Cada parte
+    se omite si la medición no la trae."""
+    med = convertir(med)
+    rangos, pct, estimados = med.get("rangos") or {}, med.get("pct") or {}, med.get("estimados") or []
     out = {"fecha": med["fecha"]}
-    mg = med.get("musculo_grasa")
-    if mg:
-        filas = [("peso", tt("motor.ib.peso"), "kg"), ("mme", tt("motor.ib.mme"), "kg"), ("masa_grasa", tt("motor.ib.masa_grasa"), "kg")]
-        out["musculo_grasa"] = [_barra_inbody(i, n, u, mg[i], mg[i]["pct"], mg[i]["valor"]) for i, n, u in filas if i in mg]
-    ob = med.get("obesidad")
-    if ob:
-        out["obesidad"] = [_barra_inbody(i, n, u, ob[i], ob[i]["valor"], ob[i]["valor"])
-                           for i, n, u in (("imc", tt("motor.ib.imc"), "kg/m²"), ("pgc", tt("motor.ib.pgc"), "%")) if i in ob]
-    rangos = []
-    for grupo, clave, filas in ((tt("motor.ib.g_investigacion"), "investigacion",
-                                 (("tmb_kcal", tt("motor.ib.tmb"), "kcal"), ("cintura_cadera", tt("motor.ib.cintura_cadera"), ""),
-                                  ("grado_obesidad_pct", tt("motor.ib.grado_obesidad"), "%"))),
-                                (tt("motor.ib.g_composicion"), "composicion",
-                                 (("agua_l", tt("motor.ib.agua"), "L"), ("proteinas_kg", tt("motor.ib.proteinas"), "kg"),
-                                  ("minerales_kg", tt("motor.ib.minerales"), "kg"), ("masa_grasa_kg", tt("motor.ib.masa_grasa"), "kg"),
-                                  ("peso_kg", tt("motor.ib.peso"), "kg")))):
-        for k, nombre, unidad in filas:
-            v = (med.get(clave) or {}).get(k)
-            if v:
-                rangos.append({"grupo": grupo, "nombre": nombre, "unidad": unidad, "valor": v[0], "min": v[1], "max": v[2],
-                               "zona": zona_rango(v[0], [v[1], v[2]])})
-    if rangos:
-        out["rangos"] = rangos
-    for k in ("control_peso", "investigacion", "composicion", "segmental_magra", "segmental_grasa"):
-        if med.get(k):
-            out["composicion_corporal" if k == "composicion" else k] = med[k]
+    lista = []
+    for g in template_de(med).get("grupos", []):
+        tipo, claves = g["tipo"], g.get("claves", [])
+        if tipo == "barras":
+            filas = []
+            for f in g["filas"]:
+                k, v = f["clave"], med.get(f["clave"])
+                if v is None or (g["id"] == "musculo_grasa" and pct.get(k) is None):
+                    continue
+                d = {"escala": (med.get("escalas") or {}).get(k, f["escala"]), "normal": rangos.get(f"{k}:normal", f["normal"])}
+                if g["id"] == "musculo_grasa":
+                    d["pct"], d["pct_estimado"] = pct[k], k in estimados
+                filas.append(_barra_inbody(f["id"], tt(f"motor.ib.{f['id']}"), _unidad(k), d,
+                                           d["pct"] if "pct" in d else v, v))
+            if filas:
+                out[g["salida"]] = filas
+        elif tipo == "rangos":
+            con = [k for k in claves if med.get(k) is not None and k in rangos]
+            for k in con:
+                v, (lo, hi) = med[k], rangos[k]
+                lista.append({"grupo": tt(_GRUPO[g["id"]]), "nombre": tt(f"motor.ib.{_NOMBRE[k]}"), "unidad": _unidad(k),
+                              "valor": v, "min": lo, "max": hi, "zona": zona_rango(v, [lo, hi])})
+            if con:
+                out[g["salida"]] = {k: [med[k], *rangos[k]] for k in con}
+        elif tipo == "valores":
+            vals = {k: med[k] for k in claves if med.get(k) is not None}
+            if vals:
+                out[g["salida"]] = vals
+        elif tipo == "segmental":
+            seg = {s: [med[f"{g['prefijo']}_{s}_{g['sufijo']}"], pct[f"{g['prefijo']}_{s}_{g['sufijo']}"]] for s in SEGMENTOS
+                   if med.get(f"{g['prefijo']}_{s}_{g['sufijo']}") is not None and f"{g['prefijo']}_{s}_{g['sufijo']}" in pct}
+            if seg:
+                out[g["salida"]] = seg
+    if lista:
+        out["rangos"] = lista
     return out
 
 
@@ -80,12 +104,13 @@ def composicion(inbody):
     hoja InBody (barras, historial, puntuación, visceral y secciones extra). None sin datos."""
     if not inbody or not inbody.get("mediciones"):
         return None
-    crudas = sorted(inbody["mediciones"], key=lambda x: x["fecha"])
-    meds = sorted((_medicion(x) for x in inbody["mediciones"]), key=lambda x: x["fecha"])
+    crudas = sorted((convertir(x) for x in inbody["mediciones"]), key=lambda x: x["fecha"])   # cualquier fuente: forma nueva
+    meds = sorted((_medicion(x) for x in crudas), key=lambda x: x["fecha"])
     prime = next((x for x in meds if x["fecha"] == inbody.get("prime")), None) or min(meds, key=lambda x: x["pgc"])
     ultima, previa = meds[-1], (meds[-2] if len(meds) > 1 else None)
     delta = lambda k: None if previa is None else round(ultima[k] - previa[k], 1)  # noqa: E731
-    rango = next((x.get("grasa_visceral_rango") for x in reversed(crudas) if x.get("grasa_visceral_rango")), [1, 9])
+    rango = next((x["rangos"]["grasa_visceral"] for x in reversed(crudas) if (x.get("rangos") or {}).get("grasa_visceral")),
+                 list(VISCERAL_FIJO))
     out = {"mediciones": meds,
            "prime": {k: prime[k] for k in ("fecha", "pgc", "mme_kg", "peso_kg", "masa_grasa_kg")},
            "ultima": {**ultima, "delta_pgc": delta("pgc"), "delta_mme": delta("mme_kg"), "delta_peso": delta("peso_kg")},
@@ -108,7 +133,7 @@ def composicion(inbody):
     if visc:
         out["visceral"] = {"fecha": visc["fecha"], "valor": visc["grasa_visceral"], "rango": rango,
                            "zona": zona_rango(visc["grasa_visceral"], rango)}
-    hoja = next((x for x in reversed(crudas) if x.get("musculo_grasa")), None)
+    hoja = next((h for h in (hoja_inbody(x) for x in reversed(crudas)) if len(h) > 1), None)   # la más reciente con datos de hoja
     if hoja:
-        out["hoja"] = hoja_inbody(hoja)
+        out["hoja"] = hoja
     return out

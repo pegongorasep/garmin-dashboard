@@ -207,4 +207,4 @@ def test_registrar_inbody_conserva_lo_que_no_manda_y_guarda_la_masa_grasa(web_ct
         with web_ctx.sesiones() as db:
             v = db.query(InBody).filter_by(usuario_id=uid).one().valores
     assert v["peso_kg"] == 80.5 and v["masa_grasa_kg"] == 16.1 and v["mme_kg"] == 35.0 and v["pgc"] == 20.0
-    assert v["puntuacion"] == 78 and v["grasa_visceral"] == 7 and v["agua_l"] == 45.0 and v["composicion"]["agua_l"][0] == 45.0
+    assert v["puntuacion"] == 78 and v["grasa_visceral"] == 7 and v["agua_l"] == 45.0 and v["rangos"]["agua_l"] == [40.0, 48.0] and "composicion" not in v

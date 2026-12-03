@@ -1,0 +1,64 @@
+id: 570
+nombre: InBody 570
+reconocer: {modelo: ["InBody 570", "InBody570"], encabezados: ["Weight", "Skeletal Muscle Mass", "Percent Body Fat", "Intracellular Water", "Extracellular Water"]}
+unidades: {peso: kg, estatura: cm, agua: L, tmb: kcal}
+# campos: uno por clave (rango = trae mínimo y máximo; pct = trae % de su valor estándar); grupo = dónde se pinta en la hoja.
+campos:
+  - {clave: peso_kg, rango: true, pct: false, grupo: nucleo, orden: 1}
+  - {clave: pgc, rango: false, pct: false, grupo: nucleo, orden: 2}
+  - {clave: mme_kg, rango: true, pct: false, grupo: nucleo, orden: 3}
+  - {clave: masa_grasa_kg, rango: true, pct: false, grupo: nucleo, orden: 4}
+  - {clave: puntuacion, rango: false, pct: false, grupo: nucleo, orden: 5}
+  - {clave: grasa_visceral, rango: false, pct: false, grupo: nucleo, orden: 6}
+  - {clave: imc, rango: false, pct: false, grupo: nucleo, orden: 7}
+  - {clave: altura_cm, rango: false, pct: false, grupo: nucleo, orden: 8}
+  - {clave: edad, rango: false, pct: false, grupo: nucleo, orden: 9}
+  - {clave: agua_l, rango: true, pct: false, grupo: composicion, orden: 10}
+  - {clave: agua_intra_l, rango: false, pct: false, grupo: composicion, orden: 11}
+  - {clave: agua_extra_l, rango: false, pct: false, grupo: composicion, orden: 12}
+  - {clave: razon_ecw, rango: false, pct: false, grupo: composicion, orden: 13}
+  - {clave: proteinas_kg, rango: true, pct: false, grupo: composicion, orden: 14}
+  - {clave: minerales_kg, rango: true, pct: false, grupo: composicion, orden: 15}
+  - {clave: mineral_oseo_kg, rango: false, pct: false, grupo: composicion, orden: 16}
+  - {clave: masa_magra_blanda_kg, rango: false, pct: false, grupo: composicion, orden: 17}
+  - {clave: masa_celular_kg, rango: false, pct: false, grupo: composicion, orden: 18}
+  - {clave: angulo_fase, rango: false, pct: false, grupo: composicion, orden: 19}
+  - {clave: smi, rango: false, pct: false, grupo: composicion, orden: 20}
+  - {clave: area_visceral_cm2, rango: false, pct: false, grupo: investigacion, orden: 21}
+  - {clave: cintura_cm, rango: false, pct: false, grupo: investigacion, orden: 22}
+  - {clave: nivel_musculo_pierna, rango: false, pct: false, grupo: investigacion, orden: 23}
+  - {clave: tmb_kcal, rango: true, pct: false, grupo: investigacion, orden: 24}
+  - {clave: cintura_cadera, rango: true, pct: false, grupo: investigacion, orden: 25}
+  - {clave: grado_obesidad_pct, rango: true, pct: false, grupo: investigacion, orden: 26}
+  - {clave: superior_inferior, rango: false, pct: false, grupo: investigacion, orden: 27}
+  - {clave: peso_ideal_kg, rango: false, pct: false, grupo: control_peso, orden: 28}
+  - {clave: control_peso_kg, rango: false, pct: false, grupo: control_peso, orden: 29}
+  - {clave: control_grasa_kg, rango: false, pct: false, grupo: control_peso, orden: 30}
+  - {clave: control_musculo_kg, rango: false, pct: false, grupo: control_peso, orden: 31}
+  - {clave: magra_brazo_izq_kg, rango: false, pct: false, grupo: segmental_magra, orden: 32}
+  - {clave: magra_brazo_der_kg, rango: false, pct: false, grupo: segmental_magra, orden: 33}
+  - {clave: magra_tronco_kg, rango: false, pct: false, grupo: segmental_magra, orden: 34}
+  - {clave: magra_pierna_izq_kg, rango: false, pct: false, grupo: segmental_magra, orden: 35}
+  - {clave: magra_pierna_der_kg, rango: false, pct: false, grupo: segmental_magra, orden: 36}
+  - {clave: grasa_brazo_izq_kg, rango: false, pct: false, grupo: segmental_grasa, orden: 37}
+  - {clave: grasa_brazo_der_kg, rango: false, pct: false, grupo: segmental_grasa, orden: 38}
+  - {clave: grasa_tronco_kg, rango: false, pct: false, grupo: segmental_grasa, orden: 39}
+  - {clave: grasa_pierna_izq_kg, rango: false, pct: false, grupo: segmental_grasa, orden: 40}
+  - {clave: grasa_pierna_der_kg, rango: false, pct: false, grupo: segmental_grasa, orden: 41}
+  - {clave: ecw_brazo_izq, rango: false, pct: false, grupo: segmental_ecw, orden: 42}
+  - {clave: ecw_brazo_der, rango: false, pct: false, grupo: segmental_ecw, orden: 43}
+  - {clave: ecw_tronco, rango: false, pct: false, grupo: segmental_ecw, orden: 44}
+  - {clave: ecw_pierna_izq, rango: false, pct: false, grupo: segmental_ecw, orden: 45}
+  - {clave: ecw_pierna_der, rango: false, pct: false, grupo: segmental_ecw, orden: 46}
+# grupos de la hoja, en orden. tipo: barras (escala y normal fijos de la báscula) | rangos (valor con su rango; solo con
+# rango guardado) | valores (números sueltos) | segmental (kg y %). `salida` = clave en la salida de hoja_inbody.
+grupos:
+  - {id: investigacion, tipo: rangos, salida: investigacion, claves: [tmb_kcal, cintura_cadera, grado_obesidad_pct]}
+  - {id: composicion, tipo: rangos, salida: composicion_corporal, claves: [agua_l, proteinas_kg, minerales_kg, masa_grasa_kg, peso_kg]}
+  - {id: control_peso, tipo: valores, salida: control_peso, claves: [peso_ideal_kg, control_peso_kg, control_grasa_kg, control_musculo_kg]}
+contexto_haiku: |
+  InBody 570 (hoja impresa o exportación CSV/Excel). Trae lo de la 120 y además: agua intracelular y extracelular, razón
+  AEC/ACT (ECW/TBW), ángulo de fase, masa magra blanda, masa celular corporal, SMI, área de grasa visceral, circunferencia de
+  cintura, contenido mineral óseo, nivel de músculo de piernas y relación superior/inferior; por segmento (brazos, tronco,
+  piernas) masa magra, masa grasa y AEC/ACT. El CSV no trae rangos ni porcentajes; la hoja impresa sí. Pesos en kg salvo que el
+  encabezado diga (lb); estatura en cm salvo (in). Se afina con ejemplos reales en G3.

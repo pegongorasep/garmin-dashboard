@@ -202,8 +202,13 @@ def test_inbody_alta_edicion_borrado_y_deshacer(web_ctx):
     # validaciones
     for malo in ({"peso_kg": ""}, {"peso_kg": "abc"}, {"peso_kg": "5"}, {"fecha": "ayer"}, {"pgc": "300"}):
         assert post_c("/cuerpo/nuevo", **form_cuerpo(**{"fecha": "2026-11-21", **malo})).status_code == 400
-    # solo peso: se guarda, pero todavía no sale en el dashboard
-    assert post_c("/cuerpo/nuevo", fecha="2026-11-22", peso_kg="81").status_code == 303
+    # pgc y mme_kg son obligatorios, como el peso
+    assert post_c("/cuerpo/nuevo", fecha="2026-11-22", peso_kg="81", mme_kg="38").status_code == 400
+    assert post_c("/cuerpo/nuevo", fecha="2026-11-22", peso_kg="81", pgc="20").status_code == 400
+    # una medición vieja con solo peso (de antes de la regla) se queda, pero todavía no sale en el dashboard
+    with web_ctx.sesiones() as db:
+        db.add(InBody(usuario_id=uid, fecha="2026-11-22", valores={"fecha": "2026-11-22", "peso_kg": 81}))
+        db.commit()
     assert "Falta % de grasa" in cl.get("/cuerpo").text
     d = cl.get("/data.json").json()
     assert [x["fecha"] for x in d["composicion"]["mediciones"]] == ["2026-11-20"]

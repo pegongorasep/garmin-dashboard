@@ -9,6 +9,7 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
+from dashboard.basculas.forma import convertir
 from dashboard.fechas import lunes as _lunes
 
 from . import avisos
@@ -96,6 +97,8 @@ def aplicar_cambio(db: Session, atleta: Usuario, autor: Usuario | None, via: str
     if not claves:
         raise ValueError("el cambio no trae nada que guardar")
     despues = {c: copy.deepcopy(nuevo[c]) for c in claves}
+    if "inbody" in despues:   # siempre se escribe en la forma nueva (también al deshacer un cambio viejo o al importar)
+        despues["inbody"] = [convertir(med) for med in despues["inbody"] or []]
     with _turno(db):
         antes = instantanea(db, atleta.id, claves)
         for c in claves:

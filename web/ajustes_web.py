@@ -316,8 +316,8 @@ def historial_deshacer_atleta(request: Request, atleta_id: int, cambio_id: int, 
 
 
 
-CAMPOS_CUERPO = [("peso_kg", "Peso (kg)", True, 20, 400), ("pgc", "Grasa corporal (%)", False, 1, 70),
-                 ("mme_kg", "Masa muscular esquelética (kg)", False, 5, 120), ("masa_grasa_kg", "Masa grasa (kg)", False, 1, 250),
+CAMPOS_CUERPO = [("peso_kg", "Peso (kg)", True, 20, 400), ("pgc", "Grasa corporal (%)", True, 1, 70),
+                 ("mme_kg", "Masa muscular esquelética (kg)", True, 5, 120), ("masa_grasa_kg", "Masa grasa (kg)", False, 1, 250),
                  ("grasa_visceral", "Grasa visceral (nivel)", False, 0, 40), ("puntuacion", "Puntuación InBody", False, 0, 100),
                  ("imc", "IMC", False, 8, 70)]   # la estatura no se pide: es fija (las mediciones viejas la conservan)
 # Extras: no se muestran en la app, pero se guardan (viajan a Garmin con inbody_a_garmin.py). Van planos en la medición
