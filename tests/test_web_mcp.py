@@ -188,3 +188,23 @@ def test_mcp_responde_json_directo_sin_dejar_la_conexion_abierta(web_ctx):
     with web_ctx.cliente() as cl:
         r = rpc(cl, tok, "tools/list")
         assert r.status_code == 200 and r.headers["content-type"].startswith("application/json")
+
+
+def test_registrar_inbody_conserva_lo_que_no_manda_y_guarda_la_masa_grasa(web_ctx):
+    from web.modelos import InBody
+    uid, _ = listo(web_ctx, "a@x.com")
+    tok = token_para(web_ctx, uid)
+    with web_ctx.cliente() as cl:
+        err, txt = llamar(cl, tok, "registrar_inbody", fecha="2026-11-20", peso_kg=80)
+        assert err and "masa muscular" in txt
+        with web_ctx.sesiones() as db:
+            db.add(InBody(usuario_id=uid, fecha="2026-11-20", valores={
+                "fecha": "2026-11-20", "peso_kg": 81.0, "mme_kg": 35.0, "pgc": 20.0, "puntuacion": 78, "grasa_visceral": 7,
+                "agua_l": 45.0, "composicion": {"agua_l": [45.0, 40.0, 48.0]}}))
+            db.commit()
+        err, txt = llamar(cl, tok, "registrar_inbody", fecha="2026-11-20", peso_kg=80.5, grasa_kg=16.1)
+        assert not err, txt
+        with web_ctx.sesiones() as db:
+            v = db.query(InBody).filter_by(usuario_id=uid).one().valores
+    assert v["peso_kg"] == 80.5 and v["masa_grasa_kg"] == 16.1 and v["mme_kg"] == 35.0 and v["pgc"] == 20.0
+    assert v["puntuacion"] == 78 and v["grasa_visceral"] == 7 and v["agua_l"] == 45.0 and v["composicion"]["agua_l"][0] == 45.0

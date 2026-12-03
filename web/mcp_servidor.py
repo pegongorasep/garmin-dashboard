@@ -247,11 +247,15 @@ def registrar_inbody(db, actor, ahora, atleta, *, fecha: str, peso_kg: float, mm
                      pgc: float | None = None, grasa_kg: float | None = None, resumen: str | None = None) -> dict:
     """Agrega o reemplaza la medición InBody de un día (peso, masa muscular esquelética, % de grasa)."""
     a, crudo, plan, _ = _editable(db, actor, atleta)
-    campos = {"fecha": fecha, "peso_kg": peso_kg, "mme_kg": mme_kg, "pgc": pgc, "grasa_kg": grasa_kg}
-    form = {k: str(v) for k, v in campos.items() if v is not None}
     meds = cambios.instantanea(db, a.id, ("inbody",))["inbody"]
+    previa = next((x for x in meds if x["fecha"] == fecha), None)
+    # el formulario borra lo que no viene: se parte de lo que ya tenía esa fecha y se pisa solo lo que manda la IA
+    form = {k: str(previa[k]) for k, *_ in aw.TODOS_CAMPOS if previa and previa.get(k) is not None}
+    nuevos = {"fecha": fecha, "peso_kg": peso_kg, "mme_kg": mme_kg, "pgc": pgc, "masa_grasa_kg": grasa_kg}
+    form.update({k: str(v) for k, v in nuevos.items() if v is not None})
+    if not form.get("mme_kg") or not form.get("pgc"):
+        raise Rechazo("Una medición InBody necesita peso, masa muscular esquelética y % de grasa.")
     try:
-        previa = next((x for x in meds if x["fecha"] == fecha), None)
         med = aw.medicion_desde_form(form, previa)
     except (ConfigError, ValueError) as ex:
         raise Rechazo(str(ex)) from None

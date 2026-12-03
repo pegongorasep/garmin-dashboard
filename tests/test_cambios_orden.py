@@ -98,8 +98,8 @@ def test_mcp_resumen_nota_y_regla_de_orden(web_ctx):
         tools = {t["name"]: t for t in cuerpo(rpc(c, tk, "tools/list"))["result"]["tools"]}
         for n in ("agregar_carrera", "agregar_evento", "editar_sesion", "repetir_semana", "registrar_inbody", "deshacer"):
             assert "resumen" in tools[n]["inputSchema"]["properties"] and "Siempre manda `resumen`" in tools[n]["description"]
-        e1, r1 = llamar(c, tk, "registrar_inbody", fecha="2026-11-20", peso_kg=70, resumen="Anoté tu peso.\nGracias.")
-        e2, r2 = llamar(c, tk, "registrar_inbody", fecha="2026-11-21", peso_kg=71)
+        e1, r1 = llamar(c, tk, "registrar_inbody", fecha="2026-11-20", peso_kg=70, mme_kg=30, pgc=22, resumen="Anoté tu peso.\nGracias.")
+        e2, r2 = llamar(c, tk, "registrar_inbody", fecha="2026-11-21", peso_kg=71, mme_kg=30, pgc=22)
         assert not e1 and not e2
         id1, id2 = json.loads(r1)["cambio_id"], json.loads(r2)["cambio_id"]
         assert "no se puede deshacer" not in json.loads(r2)["para_deshacer"]
