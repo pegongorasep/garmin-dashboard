@@ -39,6 +39,18 @@ def _normal_personal(m: dict) -> None:
         m["rangos"] = rangos
 
 
+def restaurar_pgc_normal(med: dict) -> dict:
+    """Copia de la medición; si es de la InBody120 con hoja completa (`pct` de peso, mme o masa grasa) y trae `pgc` pero no
+    `rangos["pgc"]`, lo pone en [10, 20] (el fijo del template viejo, que la conversión G1 no guardó). Idempotente."""
+    m = copy.deepcopy(med)
+    pct, rangos = m.get("pct"), m.get("rangos")
+    if (m.get("bascula") == "inbody120" and isinstance(pct, dict) and m.get("pgc") is not None
+            and any(pct.get(k) is not None for k in ("peso_kg", "mme_kg", "masa_grasa_kg"))
+            and not (isinstance(rangos, dict) and rangos.get("pgc"))):
+        m["rangos"] = {**(rangos if isinstance(rangos, dict) else {}), "pgc": [10, 20]}
+    return m
+
+
 def pct_de_barras(med: dict, tpl: dict | None) -> dict:
     """{clave: %} de las barras de peso y masa grasa que no traen `pct` pero sí su rango personal: el % es valor / estándar,
     con estándar = mínimo del rango / (inicio de la franja normal fija del template / 100). No se marca estimado."""

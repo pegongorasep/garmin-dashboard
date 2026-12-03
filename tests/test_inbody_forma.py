@@ -238,3 +238,37 @@ def test_formulario_calcula_pct_de_peso_y_grasa_sin_marcar_estimado():
     assert med2["pct"]["peso_kg"] == 130 and "estimados" not in med2
     assert cf.medicion_desde_form({k: v for k, v in f.items() if k != "estimados"}, med)["estimados"] == ["mme_kg"]
     assert cf.leido_a_valores({"peso_kg": 90, "pct": {"mme_kg": 117}, "estimados": ["mme_kg", "peso_kg"], "bascula": "570"})["estimados"] == "mme_kg"
+
+
+def test_restaurar_pgc_normal():
+    from dashboard.basculas.forma import restaurar_pgc_normal as r
+    base = {"fecha": "x", "bascula": "inbody120", "pgc": 25, "pct": {"peso_kg": 120}}
+    assert r(base)["rangos"] == {"pgc": [10, 20]} and "rangos" not in base
+    assert r({**base, "rangos": {"peso_kg": [1, 2]}})["rangos"] == {"peso_kg": [1, 2], "pgc": [10, 20]}
+    for igual in ({**base, "rangos": {"pgc": [8, 18]}}, {k: v for k, v in base.items() if k != "pct"},
+                  {**base, "pct": {"imc": 1}}, {**base, "bascula": "generica"}, {k: v for k, v in base.items() if k != "pgc"}):
+        assert r(igual) == igual
+    assert r(r(base)) == r(base)
+
+
+def test_convertir_forma_vieja_deja_pgc_10_20():
+    v = {"fecha": "x", "peso_kg": 90, "mme_kg": 38, "obesidad": {"pgc": {"valor": 25, "normal": [10, 20]}}}
+    assert convertir(v)["rangos"]["pgc"] == [10, 20]
+
+
+def test_migracion_0041_restaura_pgc(tmp_path):
+    eng = sa.create_engine(f"sqlite:///{tmp_path / 'm.db'}")
+    cfg = Config(str(RAIZ / "web" / "alembic.ini"))
+    cfg.set_main_option("script_location", str(RAIZ / "web" / "alembic"))
+    med = {"fecha": "2026-11-13", "peso_kg": 90, "pgc": 25, "mme_kg": 38, "bascula": "inbody120", "pct": {"peso_kg": 120}}
+    with eng.begin() as con:
+        cfg.attributes["connection"] = con
+        command.upgrade(cfg, "0040")
+        con.exec_driver_sql("PRAGMA foreign_keys=OFF")
+        con.execute(sa.text("insert into inbody (id, usuario_id, fecha, valores, actualizado) values (1, 1, :f, :v, '2026-01-01')"),
+                    {"f": med["fecha"], "v": json.dumps(med)})
+        command.upgrade(cfg, "0041")
+        v = json.loads(con.execute(sa.text("select valores from inbody")).scalar())
+        assert v["rangos"] == {"pgc": [10, 20]}
+        command.upgrade(cfg, "head")
+        assert json.loads(con.execute(sa.text("select valores from inbody")).scalar()) == v
