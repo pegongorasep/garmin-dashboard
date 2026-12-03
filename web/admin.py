@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from plan import motor_v6
 from plan import simulador
-from . import auth, conexion, permisos, sincronizar, sync_web
+from . import auth, conexion, formatos, permisos, sincronizar, sync_web
 from .deps import actual, formulario, get_db, render, settings as get_settings
 from .modelos import Invitacion, Sincronizacion, Subida, Usuario, ahora
 
@@ -122,7 +122,7 @@ def admin_de(usuario, settings) -> Usuario:
 def pagina(request, db, admin, **extra):
     return render(request, "admin.html", atleta=admin, pref="", invitaciones=invitaciones_de(db), usadas=usadas_de(db),
                   usuarios=usuarios_de(db, admin), diseno=diseno_de(db, request.app.state.settings),
-                  dias=DIAS_ATRASADO, **extra)
+                  dias=DIAS_ATRASADO, formatos=formatos.lista(db), **extra)
 
 
 @router.get("/admin")

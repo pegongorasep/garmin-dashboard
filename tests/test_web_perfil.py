@@ -155,7 +155,7 @@ def test_aviso_nuevo_pide_aceptar_otra_vez_con_los_datos_puestos(web_ctx, monkey
     r = enviar(cl, nombre="Luis", apellido="Pérez")
     assert r.status_code == 303 and r.headers["location"] == "/instalar?siguiente=/"
     with web_ctx.sesiones() as db:
-        assert sorted(c.version_aviso for c in db.query(Consentimiento)) == ["2026-12.2", "2099-01.1"]
+        assert sorted(c.version_aviso for c in db.query(Consentimiento)) == ["2026-12.3", "2099-01.1"]
     assert cl.get("/").status_code == 200
 
 

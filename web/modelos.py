@@ -106,6 +106,22 @@ class LecturaInbody(Base):
     creada: Mapped[datetime] = mapped_column(default=ahora)
 
 
+class FormatoVisto(Base):
+    """Una báscula que no reconocimos (G5): solo el formato (encabezados de columna o modelo impreso), nunca valores ni el archivo.
+    Único por (firma, persona); `veces` cuenta las subidas."""
+    __tablename__ = "formatos_vistos"
+    __table_args__ = (sa.UniqueConstraint("firma", "usuario_id", name="uq_formatos_vistos_firma_usuario"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    firma: Mapped[str] = mapped_column(sa.String(32))
+    tipo: Mapped[str] = mapped_column(sa.String(8))   # csv | excel | foto
+    modelo_leido: Mapped[str | None] = mapped_column(sa.String(80), nullable=True)
+    encabezados: Mapped[list | None] = mapped_column(sa.JSON, nullable=True)
+    usuario_id: Mapped[int] = mapped_column(sa.ForeignKey("usuarios.id", ondelete="CASCADE"))
+    veces: Mapped[int] = mapped_column(default=1)
+    primera: Mapped[datetime] = mapped_column(default=ahora)
+    ultima: Mapped[datetime] = mapped_column(default=ahora)
+
+
 class ReaccionActividad(Base):
     """Social S3: emoji de una persona (`de_id`) a una actividad de otra (`dueno_id`). `clave` es opaca (HMAC con la SECRET_KEY),
     nunca un ID de Garmin. Si la actividad cambia (sesión encadenada que crece), su clave cambia y las reacciones no la siguen."""

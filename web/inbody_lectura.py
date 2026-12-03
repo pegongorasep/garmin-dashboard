@@ -171,6 +171,29 @@ def _bascula_de_tabla(nombres: list[str], dispositivo: str | None, claves: set[s
     return basculas.GENERICA if claves <= gen else basculas.NO_RECONOCIDA
 
 
+def encabezados_de_tabla(filas: list[list]) -> list[str]:
+    """Los nombres de columna (normalizados, sin unidad) de la fila de títulos de una tabla de InBody; nunca valores."""
+    etq = _etiquetas_catalogo()
+    for cab in filas[:10]:
+        cols = [_encabezado(c) for c in cab]
+        if len({etq[n] for n, _u in cols if n in etq}) >= 3:
+            return [n for n, _u in cols if n]
+    return []
+
+
+def encabezados_csv(datos: bytes) -> list[str]:
+    return encabezados_de_tabla(_filas_csv(datos))
+
+
+def encabezados_excel(datos: bytes) -> list[str]:
+    try:
+        from openpyxl import load_workbook
+        libro = load_workbook(io.BytesIO(datos), read_only=True, data_only=True)
+        return encabezados_de_tabla([list(f) for f in next(iter(libro.worksheets)).iter_rows(values_only=True)])
+    except Exception:
+        return []
+
+
 def mediciones_de_tabla(filas: list[list]) -> list[dict]:
     """Todas las mediciones de una tabla de InBody (CSV o Excel: una fila de títulos y una medición por fila). Cada una trae
     las claves del catálogo con valor válido (todas las columnas con etiqueta; unidades del encabezado convertidas), `fecha`,

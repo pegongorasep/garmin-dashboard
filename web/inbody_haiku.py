@@ -41,7 +41,7 @@ def registrar_lectura(db: Session, usuario_id: int) -> None:
 def _prompt_modelo() -> str:
     ids = "; ".join(f"{i} ({t['nombre']})" for i, t in basculas.templates().items() if i != GENERICA)
     return ("Esta es una hoja de resultados de una báscula de bioimpedancia. Mira el modelo impreso en la hoja (texto, no el "
-            f"diseño) y responde SOLO con uno de estos ids: {ids}; o {NO_RECONOCIDA} si el modelo impreso es otro o no se ve.")
+            f"diseño) y responde SOLO con uno de estos ids: {ids}; o {NO_RECONOCIDA} si el modelo impreso es otro o no se ve; en ese caso escribe {NO_RECONOCIDA}: y el modelo tal como está impreso (texto corto, solo el nombre del modelo).")
 
 
 def _prompt(tpl: dict) -> str:
@@ -148,6 +148,12 @@ def _modelo_de(texto: str | None) -> str:
     return GENERICA
 
 
+def _modelo_impreso(texto: str | None) -> str:
+    """El modelo que escribió la primera pasada tras `no_reconocida:` (≤80, una línea); '' si no lo dio."""
+    m = re.search(rf"{NO_RECONOCIDA}\W*[:\-]\s*(.+)", texto or "", re.I)
+    return re.sub(r"[\x00-\x1f\x7f`\"*]+", " ", m[1]).strip()[:80] if m else ""
+
+
 def leer_imagen(settings, datos: bytes, tipo: str, cliente=None) -> dict:
     """`tipo` = 'png' | 'jpeg' | 'webp' | 'pdf' (de `inbody_lectura.detectar_tipo`). Dos pasadas = una lectura: 1) qué báscula
     es (corta); 2) la hoja con el contexto de su template (`contexto_haiku`). Devuelve claves del catálogo, `rangos`, `pct`,
@@ -162,13 +168,17 @@ def leer_imagen(settings, datos: bytes, tipo: str, cliente=None) -> dict:
         inicio = time.monotonic()
         bloque = _bloque(datos, tipo)
         try:
-            bascula = _modelo_de(_preguntar(c, llave, bloque, _prompt_modelo(), 100, PRIMERA_S))
+            primera = _preguntar(c, llave, bloque, _prompt_modelo(), 100, PRIMERA_S)
+            bascula = _modelo_de(primera)
         except Exception:
-            bascula = GENERICA
+            primera, bascula = None, GENERICA
         tpl = basculas.template(bascula) or basculas.templates()[GENERICA]
         texto = _preguntar(c, llave, bloque, _prompt(tpl), 2000, max(PRIMERA_S, TOTAL_S - (time.monotonic() - inicio)))
         leido = _validar(_json_de(texto or ""))
-        return {**leido, "bascula": bascula} if leido else {}
+        if not leido:
+            return {}
+        extra = {"modelo_leido": _modelo_impreso(primera)} if bascula == NO_RECONOCIDA else {}
+        return {**leido, "bascula": bascula, **extra}
     except Exception:
         return {}
     finally:

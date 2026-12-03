@@ -13,7 +13,7 @@ from . import auth, grupos, push, viaje_estado
 from .deps import actual, formulario, get_db, render
 from .modelos import (ActividadManual, FotoPerfil, Logro, Ajustes, CacheData, Cambio, ClienteOAuth, CodigoOAuth, Coach, Consentimiento, DatoGarmin, InBody,
                       CodigoLogin, Invitacion, LigaLogin, Plan, Sesion, CuentaBorrada, Subida, TokenOAuth, Usuario, AvisoOculto, Sincronizacion,
-                      NotificacionApagada, NotificacionEnviada, SuscripcionPush, Lectura, LecturaInbody, PasoLugar, Sello, Viaje, ViajeTramo)
+                      NotificacionApagada, NotificacionEnviada, SuscripcionPush, Lectura, LecturaInbody, FormatoVisto, PasoLugar, Sello, Viaje, ViajeTramo)
 
 PALABRA = "BORRAR"
 
@@ -63,6 +63,9 @@ def datos_de(db: Session, u: Usuario) -> dict[str, object]:
                           db.scalars(select(Lectura).where(Lectura.usuario_id == u.id).order_by(Lectura.articulo))],
         "lecturas_inbody.json": [{"fecha": _fecha(l.creada)} for l in
                                  db.scalars(select(LecturaInbody).where(LecturaInbody.usuario_id == u.id).order_by(LecturaInbody.id))],
+        "formatos_vistos.json": [{"tipo": f.tipo, "modelo_leido": f.modelo_leido, "encabezados": f.encabezados, "veces": f.veces,
+                                  "primera": _fecha(f.primera), "ultima": _fecha(f.ultima)}
+                                 for f in db.scalars(select(FormatoVisto).where(FormatoVisto.usuario_id == u.id).order_by(FormatoVisto.id))],
         "viaje.json": _viaje_json(db, u),
         "conexiones_ia.json": [{"nombre": n, "creada": _fecha(t.creado), "ultimo_uso": _fecha(t.ultimo_uso)} for t, n in conex],
     }
@@ -109,7 +112,7 @@ def borrar_cuenta(db: Session, u: Usuario) -> None:
     viaje_estado.borrar_viaje(db, uid)
     db.execute(sa.delete(Invitacion).where(Invitacion.creada_por == uid))
     for modelo in (CacheData, LigaLogin, CodigoLogin, Sesion, Consentimiento, DatoGarmin, FotoPerfil, Subida, Ajustes, Plan, InBody, ActividadManual,
-                   AvisoOculto, Sincronizacion, Logro, SuscripcionPush, NotificacionApagada, NotificacionEnviada, Lectura, LecturaInbody):
+                   AvisoOculto, Sincronizacion, Logro, SuscripcionPush, NotificacionApagada, NotificacionEnviada, Lectura, LecturaInbody, FormatoVisto):
         db.execute(sa.delete(modelo).where(modelo.usuario_id == uid))
     db.delete(u)
     db.add(CuentaBorrada())

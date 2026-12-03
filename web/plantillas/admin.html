@@ -173,6 +173,17 @@
   </tbody>
 </table></div>
 {% endcall %}
+{% call tarjeta(t("admin.formatos_titulo"), id="formatos") %}
+<p>{{ t("admin.formatos_nota") }}</p>
+{% if formatos %}<div style="overflow-x:auto"><table>
+  <thead><tr><th>{{ t("admin.formatos_firma") }}</th><th>{{ t("admin.formatos_tipo") }}</th><th>{{ t("admin.formatos_modelo") }}</th><th>{{ t("admin.formatos_enc") }}</th><th>{{ t("admin.formatos_persona") }}</th><th>{{ t("admin.formatos_veces") }}</th><th>{{ t("admin.formatos_ultima") }}</th></tr></thead>
+  <tbody>
+  {% for f in formatos %}<tr><td><code>{{ f.firma }}</code></td><td>{{ f.tipo }}</td><td>{{ f.modelo or "-" }}</td><td>{{ f.encabezados or "-" }}</td><td>{{ f.correo }}</td><td>{{ f.veces }}</td><td>{{ f.ultima }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{% else %}<p>{{ t("admin.formatos_vacio") }}</p>{% endif %}
+{% endcall %}
 <script src="{{ '/estaticos/confirmar.js'|est }}"></script>
 <script src="{{ '/estaticos/copiar_liga.js'|est }}"></script>
 <script src="{{ '/estaticos/admin_sync.js'|est }}"></script>

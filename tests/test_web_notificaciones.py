@@ -545,7 +545,7 @@ def test_reiniciar_cuenta_de_prueba_borra_lo_de_notificaciones(web_ctx):
 
 def test_privacidad_menciona_notificaciones_sin_subir_la_version(web_ctx):
     from web.privacidad import VERSION_AVISO
-    assert VERSION_AVISO == "2026-12.2"
+    assert VERSION_AVISO == "2026-12.3"
     assert "Notificaciones:" in web_ctx.cliente().get("/privacidad").text
 
 

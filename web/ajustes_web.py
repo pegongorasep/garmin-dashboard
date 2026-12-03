@@ -15,6 +15,7 @@ from dashboard.ajustes import SENSORES, ConfigError, normalizar_config
 from . import cambios
 from . import cuerpo_forma as cf
 from . import cuerpo_importar as ci
+from . import formatos
 from .deps import actual, formulario, get_db, render
 from .modelos import Ajustes, Cambio, Plan, Subida, Usuario, ahora
 from .errores import ErrorT, texto
@@ -449,6 +450,9 @@ def _leer_hoja(request, db, atleta, archivo) -> tuple[dict, str | None, list]:
         campos = il.la_mas_nueva(filas)
     elif tipo == "pdf":
         campos = il.extraer_campos(il.leer_pdf(datos))
+    if campos.get("bascula") == "no_reconocida" and tipo in ("xlsx", "csv"):
+        campos = {**campos, "_formato": {"tipo": "excel" if tipo == "xlsx" else "csv",
+                                          "encabezados": il.encabezados_excel(datos) if tipo == "xlsx" else il.encabezados_csv(datos)}}
     if campos.get("peso_kg") is not None:
         return {**campos, "origen": origen}, None, filas
     s = request.app.state.settings
@@ -460,6 +464,8 @@ def _leer_hoja(request, db, atleta, archivo) -> tuple[dict, str | None, list]:
     leido = inbody_haiku.leer_imagen(s, datos, tipo)
     inbody_haiku.registrar_lectura(db, atleta.id)
     db.commit()
+    if leido.get("bascula") == "no_reconocida":
+        leido = {**leido, "_formato": {"tipo": "foto", "modelo": leido.get("modelo_leido")}}
     return ({**leido, "origen": "foto"} if leido else campos), None, []
 
 
@@ -478,12 +484,18 @@ def subir(request, form, usuario, db, atleta_id):
         return render(request, "cuerpo.html", status=400, error=t(clave), ok=None,
                       meds=sorted(meds, key=lambda x: x["fecha"], reverse=True),
                       completas=lambda x: all(x.get(k) is not None for k in ("peso_kg", "mme_kg", "pgc")), **ctx(db, usuario, atleta))
+    pendiente = None
+    if campos.get("bascula") == "no_reconocida":   # G5: se guarda el formato (nunca valores) y se avisa al equipo, sin bloquear
+        f = campos.get("_formato") or {"tipo": "foto"}
+        pendiente = formatos.registrar(db, atleta, f.get("tipo"), f.get("modelo"), f.get("encabezados"))
     if not orig and len(filas) > 1:   # varias mediciones: vista previa y confirmar (nada se guarda aún)
         plan = ci.preparar(filas, meds)
         if len(plan["lote"]) > 1:
             payload, firma = ci.firmar(request.app.state.settings.secret_key, atleta.id, filas)
-            return render(request, "cuerpo_importar.html", plan=plan, payload=payload, firma=firma,
+            resp = render(request, "cuerpo_importar.html", plan=plan, payload=payload, firma=firma,
                           nombre_bascula=lambda b: cf.nombre_bascula(b, t), **ctx(db, usuario, atleta))
+            formatos.avisar(request.app, db, pendiente)
+            return resp
         validas = [f for f in filas if ci.fila_valida(f)]
         if len(plan["lote"]) == 1 and validas:   # una sola sirve: flujo de siempre con esa (no la más nueva a secas)
             from . import inbody_lectura as il
@@ -507,8 +519,12 @@ def subir(request, form, usuario, db, atleta_id):
             aviso += " " + t("cuerpo.subir_reemplaza", fecha=med["fecha"])
     else:
         aviso = t(clave) if clave else t("cuerpo.subir_nada")
-    return render(request, "cuerpo_form.html", error=None, aviso_hoja=aviso,
+    if bascula == "no_reconocida":
+        aviso += " " + t("cuerpo.subir_no_reconocida")
+    resp = render(request, "cuerpo_form.html", error=None, aviso_hoja=aviso,
                   **ctx_form(db, usuario, atleta, request, med, bascula, True, origen, orig))
+    formatos.avisar(request.app, db, pendiente)
+    return resp
 
 
 def importar(request, form, usuario, db, atleta_id):
