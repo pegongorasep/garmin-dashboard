@@ -409,17 +409,17 @@ const kg1 = (v) => fmt(v, 1);
 /** Una barra de la hoja como fila de DS.ibGrupo: la barra llega a `pos` y su valor va al final. */
 function filaInbody(f) {
   const txt = f.estimado ? `≈${fmt(f.valor, 1)}` : fmt(f.valor, 1);
-  const [simbolo, zona] = zonaTxt(f.zona);
+  const [simbolo, zona] = f.zona ? zonaTxt(f.zona) : ["", ""];   // sin rango normal (% de grasa sin el rango de la hoja): sin franja ni zona
   const etiqueta = T("sitio.ib.aria", { n: f.nombre, v: fmt(f.valor, 1), u: f.unidad, pct: f.pct != null ? T("sitio.ib.aria_pct", { p: f.pct }) : "", est: f.estimado ? T("sitio.ib.aria_est") : "", z: zona });
-  return { nombre: f.nombre, unidad: f.unidad, zona: f.zona, textoZona: `${simbolo} ${zona}`, aria: etiqueta,
-    normal: [f.normal_pos[0] * 100, (f.normal_pos[1] - f.normal_pos[0]) * 100], barra: f.pos * 100, valor: txt, dentro: f.pos > 0.8,
+  return { nombre: f.nombre, unidad: f.unidad, zona: f.zona || "", textoZona: f.zona ? `${simbolo} ${zona}` : "", aria: etiqueta,
+    normal: f.normal_pos ? [f.normal_pos[0] * 100, (f.normal_pos[1] - f.normal_pos[0]) * 100] : [0, 0], barra: f.pos * 100, valor: txt, dentro: f.pos > 0.8,
     ticks: f.escala.map((v, i) => [(i / (f.escala.length - 1)) * 100, fmt(v, v % 1 ? 1 : 0)]) };
 }
 
 function grupoInbody(titulo, filas) {
   if (!filas || !filas.length) return null;
-  const n = filas[0].normal_pos;
-  return DS.ibGrupo({ titulo, franja: [{ texto: T("sitio.ib.f_bajo"), pct: n[0] * 100 }, { texto: T("sitio.ib.f_normal"), pct: (n[1] - n[0]) * 100, normal: true }, { texto: T("sitio.ib.f_alto"), pct: (1 - n[1]) * 100 }],
+  const n = (filas.find((f) => f.normal_pos) || {}).normal_pos;
+  return DS.ibGrupo({ titulo, franja: !n ? [] : [{ texto: T("sitio.ib.f_bajo"), pct: n[0] * 100 }, { texto: T("sitio.ib.f_normal"), pct: (n[1] - n[0]) * 100, normal: true }, { texto: T("sitio.ib.f_alto"), pct: (1 - n[1]) * 100 }],
     filas: filas.map(filaInbody) });
 }
 

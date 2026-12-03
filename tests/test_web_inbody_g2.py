@@ -44,7 +44,7 @@ def test_selector_y_campos_por_template(web_ctx):
     assert "agua_l" not in _campos(gen) and "imc" in _campos(gen)
     c120 = _campos(cl.get("/cuerpo/nuevo?bascula=inbody120").text)
     assert {"agua_l", "agua_l_min", "agua_l_max", "peso_kg_pct", "magra_brazo_izq_kg_pct", "tmb_kcal_min"} <= c120
-    assert "pgc_min" not in c120 and "angulo_fase" not in c120
+    assert "pgc_min" in c120 and "angulo_fase" not in c120   # el rango normal del % de grasa es de la persona
     c570 = _campos(cl.get("/cuerpo/nuevo?bascula=570").text)
     assert {"angulo_fase", "agua_intra_l", "peso_kg_min", "mme_kg_max"} <= c570
     assert 'value="inbody120" selected' in cl.get("/cuerpo/nuevo?bascula=inbody120").text

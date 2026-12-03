@@ -439,7 +439,7 @@ def _leer_hoja(request, db, atleta, archivo) -> tuple[dict, str | None]:
     origen = "csv" if tipo in ("xlsx", "csv") else "foto"
     campos: dict = {}
     if tipo == "xlsx":
-        campos = il.extraer_campos(il.leer_excel(datos))
+        campos = il.extraer_excel(datos)
     elif tipo == "csv":
         campos = il.extraer_csv(datos)
     elif tipo == "pdf":

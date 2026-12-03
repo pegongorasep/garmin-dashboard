@@ -1,7 +1,7 @@
 """Composición corporal y hoja InBody."""
 
 from dashboard.basculas import catalogo, template_de
-from dashboard.basculas.forma import SEGMENTOS, VISCERAL_FIJO, convertir
+from dashboard.basculas.forma import NORMAL_PERSONAL, SEGMENTOS, VISCERAL_FIJO, convertir
 from dashboard.i18n import tt
 
 
@@ -34,9 +34,11 @@ def zona_rango(valor: float, normal: list) -> str:
 
 
 def _barra_inbody(id_: str, nombre: str, unidad: str, d: dict, valor_pos: float, valor_txt: float) -> dict:
-    out = {"id": id_, "nombre": nombre, "unidad": unidad, "valor": valor_txt, "escala": d["escala"], "normal": d["normal"],
-           "normal_pos": [pos_escala(d["normal"][0], d["escala"]), pos_escala(d["normal"][1], d["escala"])],
-           "pos": pos_escala(valor_pos, d["escala"]), "zona": zona_rango(valor_pos, d["normal"])}
+    out = {"id": id_, "nombre": nombre, "unidad": unidad, "valor": valor_txt, "escala": d["escala"],
+           "pos": pos_escala(valor_pos, d["escala"])}
+    if d.get("normal"):   # sin rango normal (el % de grasa sin el rango de la hoja): sin franja ni zona
+        out.update({"normal": d["normal"], "normal_pos": [pos_escala(d["normal"][0], d["escala"]), pos_escala(d["normal"][1], d["escala"])],
+                    "zona": zona_rango(valor_pos, d["normal"])})
     if d.get("pct") is not None:
         out["pct"] = d["pct"]
     if d.get("pct_estimado"):
@@ -70,7 +72,8 @@ def hoja_inbody(med: dict) -> dict:
                 k, v = f["clave"], med.get(f["clave"])
                 if v is None or (g["id"] == "musculo_grasa" and pct.get(k) is None):
                     continue
-                d = {"escala": (med.get("escalas") or {}).get(k, f["escala"]), "normal": rangos.get(f"{k}:normal", f["normal"])}
+                normal = rangos.get(k) if k in NORMAL_PERSONAL else rangos.get(f"{k}:normal", f.get("normal"))
+                d = {"escala": (med.get("escalas") or {}).get(k, f["escala"]), "normal": normal}
                 if g["id"] == "musculo_grasa":
                     d["pct"], d["pct_estimado"] = pct[k], k in estimados
                 filas.append(_barra_inbody(f["id"], tt(f"motor.ib.{f['id']}"), _unidad(k), d,

@@ -6,7 +6,8 @@
 
 Las escalas y los rangos normales fijos de cada báscula viven en su template, no en la medición; si una medición vieja
 trae unos distintos, se conservan: `rangos["<clave>:normal"]` y `escalas[<clave>]`. Las impedancias no se guardan.
-Función pura e idempotente; conserva fecha, hora, nota y cualquier clave desconocida.
+El rango normal del % de grasa (`pgc`) no es fijo: depende de la persona y se guarda como `rangos["pgc"]` (un
+`rangos["pgc:normal"]` viejo pasa ahí). Función pura e idempotente; conserva fecha, hora, nota y cualquier clave desconocida.
 """
 import copy
 
@@ -16,6 +17,7 @@ VISCERAL_FIJO = [1, 9]
 BLOQUES = ("composicion", "musculo_grasa", "obesidad", "control_peso", "investigacion", "segmental_magra", "segmental_grasa",
            "grasa_visceral_rango")
 _BARRA_CLAVE = {"peso": "peso_kg", "mme": "mme_kg", "masa_grasa": "masa_grasa_kg", "imc": "imc", "pgc": "pgc"}
+NORMAL_PERSONAL = ("pgc",)   # barras cuya franja normal sale del rango personal de la hoja (`rangos[clave]`), no del template
 SEGMENTOS = ("brazo_izq", "brazo_der", "tronco", "pierna_izq", "pierna_der")
 
 
@@ -25,9 +27,39 @@ def _barras_fijas(id_bascula: str) -> dict:
     return {f["clave"]: f for g in t.get("grupos", []) if g.get("tipo") == "barras" for f in g["filas"]}
 
 
+def _normal_personal(m: dict) -> None:
+    """`rangos["<clave>:normal"]` de una clave de `NORMAL_PERSONAL` pasa a `rangos["<clave>"]` (si no existe ya)."""
+    rangos = m.get("rangos")
+    if isinstance(rangos, dict) and any(f"{k}:normal" in rangos for k in NORMAL_PERSONAL):
+        rangos = dict(rangos)
+        for k in NORMAL_PERSONAL:
+            viejo = rangos.pop(f"{k}:normal", None)
+            if viejo is not None:
+                rangos.setdefault(k, viejo)
+        m["rangos"] = rangos
+
+
+def pct_de_barras(med: dict, tpl: dict | None) -> dict:
+    """{clave: %} de las barras de peso y masa grasa que no traen `pct` pero sí su rango personal: el % es valor / estándar,
+    con estándar = mínimo del rango / (inicio de la franja normal fija del template / 100). No se marca estimado."""
+    rangos, pct = med.get("rangos") or {}, med.get("pct") or {}
+    out = {}
+    for g in (tpl or {}).get("grupos", []):
+        if g.get("tipo") != "barras" or g.get("id") != "musculo_grasa":
+            continue
+        for f in g["filas"]:
+            k, normal, par, v = f["clave"], f.get("normal"), rangos.get(f["clave"]), med.get(f["clave"])
+            if (pct.get(k) is not None or not normal or not normal[0] or not isinstance(v, (int, float)) or isinstance(v, bool)
+                    or not isinstance(par, (list, tuple)) or len(par) != 2 or not isinstance(par[0], (int, float)) or par[0] <= 0):
+                continue
+            out[k] = round(v / (par[0] / (normal[0] / 100)) * 100)
+    return out
+
+
 def convertir(med: dict) -> dict:
     """Medición en forma nueva (copia; no toca la original). Idempotente."""
     m = copy.deepcopy(med)
+    _normal_personal(m)
     if not any(k in m for k in BLOQUES):
         m.setdefault("bascula", "generica")
         return m
@@ -59,7 +91,9 @@ def convertir(med: dict) -> dict:
             if d.get("pct_estimado") and k not in est:
                 est.append(k)
             fija = fijas.get(k)
-            if d.get("normal") is not None and (not fija or list(d["normal"]) != list(fija["normal"])):
+            if d.get("normal") is not None and k in NORMAL_PERSONAL:
+                rangos.setdefault(k, list(d["normal"]))
+            elif d.get("normal") is not None and (not fija or list(d["normal"]) != list(fija["normal"])):
                 rangos[f"{k}:normal"] = d["normal"]
             if d.get("escala") is not None and (not fija or list(d["escala"]) != list(fija["escala"])):
                 escalas[k] = d["escala"]

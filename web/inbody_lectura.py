@@ -1,14 +1,16 @@
 """Lectura de la hoja de InBody (Excel o PDF con texto): lógica pura, sin rutas ni red.
 
 `detectar_tipo` mira la firma de bytes; `leer_excel`/`leer_pdf` devuelven filas/texto; `extraer_campos` busca las
-etiquetas de InBody (es/en) y devuelve solo valores dentro de los rangos de `ajustes_web.TODOS_CAMPOS`.
+etiquetas de InBody (es/en) y devuelve solo valores dentro de los rangos de `ajustes_web.TODOS_CAMPOS`. Las tablas (CSV y Excel con
+una fila de títulos) se leen completas con el catálogo de `dashboard/basculas/`: `mediciones_csv`/`mediciones_excel`.
 """
 import io
 import re
 import unicodedata
 import zipfile
-from datetime import date
+from datetime import date, datetime
 
+from dashboard import basculas
 from web.ajustes_web import ENTEROS, TODOS_CAMPOS
 
 # Etiqueta normalizada (sin acentos, minúsculas) -> clave. Las más largas se prueban primero.
@@ -88,45 +90,166 @@ def _numero(s) -> float | None:
     return float(m.group().replace(",", ".")) if m else None
 
 
-def extraer_csv(datos: bytes) -> dict:
-    """CSV de InBody (una fila de títulos y una o más mediciones; Date = AAAAMMDDhhmmss): la medición más nueva."""
+LB_A_KG = 0.45359237
+IN_A_CM = 2.54
+_FECHA_COMPACTA = re.compile(r"(\d{4})(\d{2})(\d{2})(?:(\d{2})(\d{2})\d{2})?")
+
+
+def _etiquetas_catalogo() -> dict[str, str]:
+    """{etiqueta normalizada, sin la unidad entre paréntesis: clave} de todas las etiquetas del catálogo (es y en)."""
+    out: dict[str, str] = {}
+    for clave, d in basculas.catalogo()["claves"].items():
+        for idioma in ("en", "es"):
+            for e in (d.get("etiquetas") or {}).get(idioma, []):
+                out.setdefault(_norm(re.sub(r"\(.*?\)\s*$", "", e)), clave)
+    return out
+
+
+def _encabezado(c) -> tuple[str, str]:
+    """(nombre normalizado, unidad normalizada) de un encabezado como `Weight(lb)`; sin unidad, ''."""
+    t = str(c if c is not None else "").strip()
+    m = re.fullmatch(r"(.*?)\s*\(([^()]*)\)\s*", t)
+    nombre, unidad = (m[1], m[2]) if m else (t, "")
+    return _norm(nombre).rstrip(". "), unidad.strip().lower()
+
+
+def _valor_de_celda(c, unidad_celda: str, clave: str) -> float | int | None:
+    """El número válido de una celda (`-` y vacío = sin dato), con lb -> kg e in -> cm según la unidad del encabezado."""
+    if c is None or isinstance(c, bool):
+        return None
+    if isinstance(c, (int, float)):
+        n = float(c)
+    else:
+        t = str(c).strip().replace(",", ".")
+        if not re.fullmatch(r"-?\d+(?:\.\d+)?", t):
+            return None
+        n = float(t)
+    d = basculas.catalogo()["claves"][clave]
+    if unidad_celda == "lb" and d["unidad"] == "kg":
+        n = round(n * LB_A_KG, 2)
+    elif unidad_celda in ("in", "inch", "inches") and d["unidad"] == "cm":
+        n = round(n * IN_A_CM, 1)
+    lo, hi = d["rango"]
+    if not lo <= n <= hi:
+        return None
+    return round(n) if d.get("entero") else n
+
+
+def _fecha_de_celda(c) -> tuple[str | None, str | None]:
+    if isinstance(c, datetime):
+        return c.date().isoformat(), (f"{c.hour:02d}:{c.minute:02d}" if c.hour or c.minute else None)
+    if isinstance(c, date):
+        return c.isoformat(), None
+    t = str(c if c is not None else "").strip()
+    if t.endswith(".0"):
+        t = t[:-2]   # Excel guarda AAAAMMDDhhmmss como número
+    m = _FECHA_COMPACTA.fullmatch(t)
+    if m:
+        try:
+            return date(int(m[1]), int(m[2]), int(m[3])).isoformat(), (f"{m[4]}:{m[5]}" if m[4] else None)
+        except ValueError:
+            return None, None
+    return _fecha_hora([[t]]) if t else (None, None)
+
+
+def _bascula_de_tabla(nombres: list[str], dispositivo: str | None, claves: set[str]) -> str:
+    """El template de una tabla: por la columna del dispositivo, si no por los encabezados. Con dispositivo o encabezados
+    que no coinciden con ninguno: `no_reconocida`; la genérica solo si todo lo leído cabe en ella (sin pista)."""
+    plantillas = [t for i, t in basculas.templates().items() if i != basculas.GENERICA]
+    if dispositivo:
+        d = _norm(dispositivo)
+        for t in plantillas:
+            modelos = {_norm(x) for x in (t.get("reconocer") or {}).get("modelo", [])} | {_norm(t["id"])}
+            if d in modelos or d.replace("inbody ", "").replace("inbody", "").strip() in modelos:
+                return str(t["id"])
+        return basculas.NO_RECONOCIDA
+    for t in plantillas:
+        enc = [_norm(x) for x in (t.get("reconocer") or {}).get("encabezados", [])]
+        if enc and all(e in nombres for e in enc):
+            return str(t["id"])
+    gen = {c["clave"] for c in basculas.templates()[basculas.GENERICA]["campos"]}
+    return basculas.GENERICA if claves <= gen else basculas.NO_RECONOCIDA
+
+
+def mediciones_de_tabla(filas: list[list]) -> list[dict]:
+    """Todas las mediciones de una tabla de InBody (CSV o Excel: una fila de títulos y una medición por fila). Cada una trae
+    las claves del catálogo con valor válido (todas las columnas con etiqueta; unidades del encabezado convertidas), `fecha`,
+    `hora` y `bascula` (id del template, `generica` o `no_reconocida`). [] si no parece una tabla de InBody."""
+    etq = _etiquetas_catalogo()
+    for i_cab, cab in enumerate(filas[:10]):
+        cols = [_encabezado(c) for c in cab]
+        mapa = {j: etq[n] for j, (n, _u) in enumerate(cols) if n in etq}
+        if len(set(mapa.values())) >= 3:
+            break
+    else:
+        return []
+    nombres = [n for n, _u in cols]
+    i_fecha = next((j for j, n in enumerate(nombres) if n in ("date", "fecha")), None)
+    i_disp = next((j for j, n in enumerate(nombres) if n in ("measurement device", "dispositivo")), None)
+    out = []
+    for fila in filas[i_cab + 1:]:
+        if not any(str(c or "").strip() for c in fila):
+            continue
+        med: dict = {}
+        for j, clave in mapa.items():
+            if clave in med or j >= len(fila):
+                continue
+            n = _valor_de_celda(fila[j], cols[j][1], clave)
+            if n is not None:
+                med[clave] = n
+        if i_fecha is not None and i_fecha < len(fila):
+            fecha, hora = _fecha_de_celda(fila[i_fecha])
+            if fecha:
+                med["fecha"] = fecha
+            if hora:
+                med["hora"] = hora
+        disp = str(fila[i_disp]).strip() if i_disp is not None and i_disp < len(fila) and fila[i_disp] is not None else ""
+        if disp.endswith(".0"):
+            disp = disp[:-2]
+        med["bascula"] = _bascula_de_tabla(nombres, disp or None, set(mapa.values()))
+        out.append(med)
+    return out
+
+
+def _filas_csv(datos: bytes) -> list[list]:
     import csv
     try:
         texto = datos.decode("utf-8-sig")
-        sep = ";" if texto.splitlines()[0].count(";") > texto.splitlines()[0].count(",") else ","
-        filas = [f for f in csv.reader(io.StringIO(texto), delimiter=sep) if any(c.strip() for c in f)]
+        primera = texto.splitlines()[0]
+        sep = ";" if primera.count(";") > primera.count(",") else ","
+        return [f for f in csv.reader(io.StringIO(texto), delimiter=sep) if any(c.strip() for c in f)]
     except (UnicodeDecodeError, IndexError, csv.Error):
-        return {}
-    if len(filas) < 2:
-        return {}
-    cab, cuerpo = filas[0], filas[1:]
-    i_fecha = next((i for i, c in enumerate(cab) if _norm(c) in ("date", "fecha")), None)
-    fila = max(cuerpo, key=lambda f: f[i_fecha].strip() if i_fecha is not None and i_fecha < len(f) else "")
-    rangos = {c[0]: (c[3], c[4]) for c in TODOS_CAMPOS}
-    out: dict = {}
-    for i, titulo in enumerate(cab):
-        hallado = _clave_de(_norm(titulo))
-        if not hallado or hallado[0] in out or i >= len(fila):
-            continue
-        n = _numero(fila[i]) if _NUM.fullmatch(fila[i].strip().replace(",", ".")) else None
-        if n is not None and rangos[hallado[0]][0] <= n <= rangos[hallado[0]][1]:
-            out[hallado[0]] = int(n) if hallado[0] in ENTEROS and n == int(n) else n
-    if i_fecha is not None and i_fecha < len(fila):
-        m = re.fullmatch(r"(\d{4})(\d{2})(\d{2})(?:(\d{2})(\d{2})\d{2})?", fila[i_fecha].strip())
-        if m:
-            try:
-                out["fecha"] = date(int(m[1]), int(m[2]), int(m[3])).isoformat()
-                if m[4]:
-                    out["hora"] = f"{m[4]}:{m[5]}"
-            except ValueError:
-                pass
-        else:
-            fecha, hora = _fecha_hora([[fila[i_fecha]]])
-            if fecha:
-                out["fecha"] = fecha
-            if hora:
-                out["hora"] = hora
-    return out
+        return []
+
+
+def mediciones_csv(datos: bytes) -> list[dict]:
+    """Todas las mediciones de un CSV de InBody (ver `mediciones_de_tabla`)."""
+    return mediciones_de_tabla(_filas_csv(datos))
+
+
+def la_mas_nueva(meds: list[dict]) -> dict:
+    """La medición de fecha y hora más recientes (sin fecha, la última de la lista); {} si no hay."""
+    return max(enumerate(meds), key=lambda p: (p[1].get("fecha", ""), p[1].get("hora", ""), p[0]))[1] if meds else {}
+
+
+def extraer_csv(datos: bytes) -> dict:
+    """La medición más nueva del CSV (G4 usa `mediciones_csv` para todas). {} si no se reconoce."""
+    return la_mas_nueva(mediciones_csv(datos))
+
+
+def mediciones_excel(datos: bytes) -> list[dict]:
+    """Todas las mediciones de un Excel en forma de tabla (como el CSV); [] si es una hoja de etiqueta y valor."""
+    try:
+        from openpyxl import load_workbook
+        libro = load_workbook(io.BytesIO(datos), read_only=True, data_only=True)
+        return mediciones_de_tabla([list(f) for f in next(iter(libro.worksheets)).iter_rows(values_only=True)])
+    except Exception:
+        return []
+
+
+def extraer_excel(datos: bytes) -> dict:
+    """Excel: la medición más nueva de la tabla; si no es tabla, etiqueta y valor por fila (`extraer_campos`)."""
+    return la_mas_nueva(mediciones_excel(datos)) or extraer_campos(leer_excel(datos))
 
 
 def _lineas(fuente) -> list[list]:

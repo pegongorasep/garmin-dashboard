@@ -78,4 +78,64 @@ def test_csv_de_inbody_con_fecha_compacta():
     assert il.detectar_tipo(csv) == "csv"
     c = il.extraer_csv(csv)
     assert c == {"peso_kg": 64.0, "mme_kg": 25.3, "masa_grasa_kg": 17.7, "imc": 24.4, "pgc": 27.7,
-                 "puntuacion": 80, "grasa_visceral": 7, "fecha": "2026-10-28", "hora": "16:16"}
+                 "puntuacion": 80, "grasa_visceral": 7, "fecha": "2026-10-28", "hora": "16:16", "bascula": "570"}
+
+
+ENC_570 = ("Date,Measurement device.,Weight(kg),Skeletal Muscle Mass(kg),Soft Lean Mass(kg),Body Fat Mass(kg),BMI(kg/m²),Percent Body Fat(%),"
+           "Basal Metabolic Rate(kcal),InBody Score,Right Arm Lean Mass(kg),Left Arm Lean Mass(kg),Trunk Lean Mass(kg),Right Leg Lean Mass(kg),"
+           "Left leg Lean Mass(kg),Right Arm Fat Mass(kg),Left Arm Fat Mass(kg),Trunk Fat Mass(kg),Right Leg Fat Mass(kg),Left Leg Fat Mass(kg),"
+           "Right Arm ECW Ratio,Left Arm ECW Ratio,Trunk ECW Ratio,Right Leg ECW Ratio,Left Leg ECW Ratio,Waist Hip Ratio,Waist Circumference(cm),"
+           "Visceral Fat Area(cm²),Visceral Fat Level(Level),Total Body Water(L),Intracellular Water(L),Extracellular Water(L),ECW Ratio,"
+           "Upper-Lower,Upper,Lower,Leg Muscle Level(Level),Leg Lean Mass(kg),Protein(kg),Mineral(kg),Bone Mineral Content(kg),"
+           "Body Cell Mass(kg),SMI(kg/m²),Whole Body Phase Angle(°)")
+FILA_570 = ("20261028161629,570,70.5,30.1,60.2,15.3,23.4,21.7,1650,78,3.1,3.0,24.5,9.2,9.1,0.9,0.8,7.1,2.3,2.2,0.380,0.381,0.382,0.383,0.384,"
+            "0.85,80.5,-,7,41.2,25.6,15.6,0.379,-,-,-,8,18.3,11.2,3.4,2.9,34.1,8.4,6.1")
+
+
+def test_csv_570_completo_varias_filas():
+    csv = (ENC_570 + "\n" + FILA_570 + "\n" + FILA_570.replace("20261028161629", "20261105073000").replace("70.5", "69.9") + "\n").encode()
+    todas = il.mediciones_csv(csv)
+    assert [m["fecha"] for m in todas] == ["2026-10-28", "2026-11-05"] and todas[1]["hora"] == "07:30" and todas[1]["peso_kg"] == 69.9
+    m = todas[0]
+    assert il.extraer_csv(csv) == todas[1]   # varias filas: la más nueva por fecha y hora, no la primera
+    assert il.extraer_csv(ENC_570.encode() + b"\n" + FILA_570.encode() + b"\n") == m
+    assert m["bascula"] == "570" and m["hora"] == "16:16"
+    esperadas = {"peso_kg": 70.5, "mme_kg": 30.1, "masa_magra_blanda_kg": 60.2, "masa_grasa_kg": 15.3, "imc": 23.4, "pgc": 21.7,
+                 "tmb_kcal": 1650, "puntuacion": 78, "magra_brazo_der_kg": 3.1, "magra_brazo_izq_kg": 3.0, "magra_tronco_kg": 24.5,
+                 "magra_pierna_der_kg": 9.2, "magra_pierna_izq_kg": 9.1, "grasa_brazo_der_kg": 0.9, "grasa_brazo_izq_kg": 0.8,
+                 "grasa_tronco_kg": 7.1, "grasa_pierna_der_kg": 2.3, "grasa_pierna_izq_kg": 2.2, "ecw_brazo_der": 0.38,
+                 "ecw_brazo_izq": 0.381, "ecw_tronco": 0.382, "ecw_pierna_der": 0.383, "ecw_pierna_izq": 0.384, "cintura_cadera": 0.85,
+                 "cintura_cm": 80.5, "grasa_visceral": 7, "agua_l": 41.2, "agua_intra_l": 25.6, "agua_extra_l": 15.6, "razon_ecw": 0.379,
+                 "nivel_musculo_pierna": 8, "proteinas_kg": 11.2, "minerales_kg": 3.4, "mineral_oseo_kg": 2.9, "masa_celular_kg": 34.1,
+                 "smi": 8.4, "angulo_fase": 6.1, "fecha": "2026-10-28", "hora": "16:16", "bascula": "570"}
+    assert m == esperadas   # `-` = sin dato (area visceral, superior/inferior); Upper, Lower y Leg Lean Mass no tienen clave
+
+
+def test_csv_unidades_lb_in_y_bascula_por_encabezados():
+    csv = "Date,Weight(lb),Height(in),Skeletal Muscle Mass(lb),Percent Body Fat(%),Intracellular Water(L),Extracellular Water(L),Whole Body Phase Angle(°)\n" \
+          "20261101000000,200,70,80,25,25,16,5.5\n"
+    m = il.extraer_csv(csv.encode())
+    assert m["peso_kg"] == 90.72 and m["altura_cm"] == 178 and m["mme_kg"] == 36.29 and m["pgc"] == 25
+    assert m["bascula"] == "570" and m["fecha"] == "2026-11-01"
+
+
+def test_csv_fuera_de_rango_vacio_y_genérica():
+    m = il.extraer_csv(b"Date,Weight(kg),Percent Body Fat(%),Skeletal Muscle Mass(kg),InBody Score\n20261101,80,900,,-\n")
+    assert m == {"peso_kg": 80, "fecha": "2026-11-01", "bascula": "generica"}
+
+
+def test_csv_encabezados_raros():
+    assert il.extraer_csv(b"a,b,c,d\n1,2,3,4\n") == {} and il.mediciones_csv(b"x\n1") == []
+    raro = b"Date,Measurement device.,Weight(kg),Percent Body Fat(%),Skeletal Muscle Mass(kg)\n20261101000000,Tanita 9,80,20,35\n"
+    assert il.extraer_csv(raro)["bascula"] == "no_reconocida"
+    otros = b"Weight(kg),Percent Body Fat(%),Skeletal Muscle Mass(kg),Total Body Water(L)\n80,20,35,45\n"
+    assert il.extraer_csv(otros)["bascula"] == "no_reconocida"   # trae más que la genérica y ningún template coincide
+
+
+def test_excel_tabla_como_csv():
+    d = _xlsx([ENC_570.split(","), [20261028161629, 570, 70.5, 30.1] + [None] * 5])
+    todas = il.mediciones_excel(d)
+    assert todas[0]["peso_kg"] == 70.5 and todas[0]["bascula"] == "570" and todas[0]["fecha"] == "2026-10-28"
+    assert il.extraer_excel(d) == todas[0]
+    # etiqueta y valor por fila: sigue como antes
+    assert il.extraer_excel(_xlsx([["Weight", 80.5], ["Percent Body Fat", 18.4]])) == {"peso_kg": 80.5, "pgc": 18.4}

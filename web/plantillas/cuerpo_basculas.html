@@ -26,7 +26,7 @@
   {% if b.barras %}
   <p class="pag-s"><strong>{{ t("cbas.escalas") }}</strong></p>
   <ul class="pag-s">
-    {% for f in b.barras %}<li>{{ t("ib.c." ~ f.clave) }}: {{ f.escala|join(" · ") }}. {{ t("cbas.normal") }}: {{ f.normal[0] }} – {{ f.normal[1] }}.</li>{% endfor %}
+    {% for f in b.barras %}<li>{{ t("ib.c." ~ f.clave) }}: {{ f.escala|join(" · ") }}. {% if f.normal %}{{ t("cbas.normal") }}: {{ f.normal[0] }} – {{ f.normal[1] }}.{% else %}{{ t("cbas.normal_personal") }}{% endif %}</li>{% endfor %}
   </ul>
   {% endif %}
 {% endcall %}

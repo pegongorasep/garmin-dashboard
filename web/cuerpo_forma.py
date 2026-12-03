@@ -4,6 +4,7 @@ from datetime import date, timedelta
 
 from dashboard import basculas
 from dashboard.basculas import GENERICA, NO_RECONOCIDA
+from dashboard.basculas.forma import pct_de_barras
 
 from .errores import ErrorT
 
@@ -63,6 +64,8 @@ def valores_form(med: dict) -> dict:
             out[f"{k}_min"], out[f"{k}_max"] = par
     for k, v in (med.get("pct") or {}).items():
         out[f"{k}_pct"] = v
+    if med.get("estimados"):
+        out["estimados"] = ",".join(med["estimados"])   # va en un campo oculto del formulario
     return out
 
 
@@ -134,7 +137,12 @@ def medicion_desde_form(f, previa: dict | None = None) -> dict:
                 pct[k] = _limpio(p)
     if med.get("masa_grasa_kg") is None and med.get("peso_kg") is not None and med.get("pgc") is not None:
         med["masa_grasa_kg"] = round(med["peso_kg"] * med["pgc"] / 100, 1)   # se calcula si falta
-    for nombre, valor in (("rangos", rangos), ("pct", pct)):
+    # % exacto de peso y masa grasa cuando la hoja trae su rango personal pero no el % (no se marca estimado)
+    escritos = set(pct)
+    pct.update(pct_de_barras({**med, "rangos": rangos, "pct": pct}, template_de_id(id_)))
+    if "estimados" in f:   # el formulario lo manda oculto (lo que leyó la IA); solo claves que siguen con %
+        med["estimados"] = list(dict.fromkeys(k for k in str(f.get("estimados") or "").split(",") if k in escritos))
+    for nombre, valor in (("rangos", rangos), ("pct", pct), ("estimados", med.get("estimados"))):
         if valor:
             med[nombre] = valor
         else:
@@ -156,6 +164,8 @@ def leido_a_valores(campos: dict) -> dict:
         d = campos.get(nombre)
         if isinstance(d, dict):
             med[nombre] = {k: v for k, v in d.items() if k in cat}
+    if isinstance(campos.get("estimados"), list):
+        med["estimados"] = [k for k in campos["estimados"] if k in (med.get("pct") or {})]
     return valores_form(med)
 
 

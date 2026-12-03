@@ -1,6 +1,6 @@
 id: 570
 nombre: InBody 570
-reconocer: {modelo: ["InBody 570", "InBody570"], encabezados: ["Weight", "Skeletal Muscle Mass", "Percent Body Fat", "Intracellular Water", "Extracellular Water"]}
+reconocer: {modelo: ["InBody 570", "InBody570", "570"], encabezados: ["Weight", "Skeletal Muscle Mass", "Percent Body Fat", "Intracellular Water", "Extracellular Water", "Whole Body Phase Angle"]}
 unidades: {peso: kg, estatura: cm, agua: L, tmb: kcal}
 # campos: uno por clave (rango = trae mínimo y máximo; pct = trae % de su valor estándar); grupo = dónde se pinta en la hoja.
 campos:
@@ -60,5 +60,5 @@ contexto_haiku: |
   InBody 570 (hoja impresa o exportación CSV/Excel). Trae lo de la 120 y además: agua intracelular y extracelular, razón
   AEC/ACT (ECW/TBW), ángulo de fase, masa magra blanda, masa celular corporal, SMI, área de grasa visceral, circunferencia de
   cintura, contenido mineral óseo, nivel de músculo de piernas y relación superior/inferior; por segmento (brazos, tronco,
-  piernas) masa magra, masa grasa y AEC/ACT. El CSV no trae rangos ni porcentajes; la hoja impresa sí. Pesos en kg salvo que el
-  encabezado diga (lb); estatura en cm salvo (in). Se afina con ejemplos reales en G3.
+  piernas) masa magra, masa grasa y AEC/ACT. El CSV no trae rangos ni porcentajes; la hoja impresa sí: lee los rangos
+  impresos junto a cada valor como `rangos` {clave: [min, max]}. Pesos en kg y estatura en cm.

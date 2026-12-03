@@ -1,6 +1,6 @@
 # Catálogo único de claves de una medición InBody. UNA CLAVE NUNCA SE RENOMBRA (están guardadas en la base).
 # unidad, rango válido [lo, hi] (fuera de rango se descarta), entero sí/no y etiquetas del CSV/Excel (en y es;
-# con y sin la unidad entre paréntesis; se refinan al leer CSV reales, G3). Los nombres para pantalla: i18n `ib.c.<clave>`.
+# con y sin la unidad entre paréntesis; ajustadas a los encabezados reales de la 570 (G3); al leer se compara sin la unidad entre paréntesis, sin acentos ni mayúsculas). Los nombres para pantalla: i18n `ib.c.<clave>`.
 # Decisión: proteinas_kg y minerales_kg (como ya están en plan/inbody.json); en la 570 «Protein»/«Mineral» van ahí.
 segmentos: [brazo_izq, brazo_der, tronco, pierna_izq, pierna_der]
 claves:
@@ -47,7 +47,7 @@ claves:
   agua_extra_l: {unidad: "L", rango: [3, 60], entero: false,
     etiquetas: {en: ["Extracellular Water", "Extracellular Water(L)", "ECW"], es: ["Agua extracelular", "Agua extracelular(L)"]}}
   razon_ecw: {unidad: "", rango: [0.2, 0.6], entero: false,
-    etiquetas: {en: ["ECW/TBW"], es: ["AEC/ACT", "Razón AEC/ACT"]}}
+    etiquetas: {en: ["ECW Ratio", "ECW/TBW"], es: ["AEC/ACT", "Razón AEC/ACT"]}}
   angulo_fase: {unidad: "°", rango: [1, 15], entero: false,
     etiquetas: {en: ["Phase Angle", "Whole Body Phase Angle"], es: ["Ángulo de fase"]}}
   masa_magra_blanda_kg: {unidad: "kg", rango: [10, 150], entero: false,
@@ -67,32 +67,32 @@ claves:
   superior_inferior: {unidad: "", rango: [0.2, 3], entero: false,
     etiquetas: {en: ["Upper-Lower", "Upper-Lower Ratio"], es: ["Superior-inferior", "Razón superior-inferior"]}}
   magra_brazo_izq_kg: {unidad: "kg", rango: [0.3, 60], entero: false,
-    etiquetas: {en: ["Lean Mass Left Arm", "Lean Mass Left Arm(kg)", "Lean Mass of Left Arm"], es: ["Masa magra brazo izquierdo"]}}
+    etiquetas: {en: ["Left Arm Lean Mass", "Left Arm Lean Mass(kg)", "Lean Mass Left Arm", "Lean Mass Left Arm(kg)", "Lean Mass of Left Arm"], es: ["Masa magra brazo izquierdo"]}}
   magra_brazo_der_kg: {unidad: "kg", rango: [0.3, 60], entero: false,
-    etiquetas: {en: ["Lean Mass Right Arm", "Lean Mass Right Arm(kg)", "Lean Mass of Right Arm"], es: ["Masa magra brazo derecho"]}}
+    etiquetas: {en: ["Right Arm Lean Mass", "Right Arm Lean Mass(kg)", "Lean Mass Right Arm", "Lean Mass Right Arm(kg)", "Lean Mass of Right Arm"], es: ["Masa magra brazo derecho"]}}
   magra_tronco_kg: {unidad: "kg", rango: [0.3, 60], entero: false,
-    etiquetas: {en: ["Lean Mass Trunk", "Lean Mass Trunk(kg)", "Lean Mass of Trunk"], es: ["Masa magra tronco"]}}
+    etiquetas: {en: ["Trunk Lean Mass", "Trunk Lean Mass(kg)", "Lean Mass Trunk", "Lean Mass Trunk(kg)", "Lean Mass of Trunk"], es: ["Masa magra tronco"]}}
   magra_pierna_izq_kg: {unidad: "kg", rango: [0.3, 60], entero: false,
-    etiquetas: {en: ["Lean Mass Left Leg", "Lean Mass Left Leg(kg)", "Lean Mass of Left Leg"], es: ["Masa magra pierna izquierda"]}}
+    etiquetas: {en: ["Left Leg Lean Mass", "Left Leg Lean Mass(kg)", "Lean Mass Left Leg", "Lean Mass Left Leg(kg)", "Lean Mass of Left Leg"], es: ["Masa magra pierna izquierda"]}}
   magra_pierna_der_kg: {unidad: "kg", rango: [0.3, 60], entero: false,
-    etiquetas: {en: ["Lean Mass Right Leg", "Lean Mass Right Leg(kg)", "Lean Mass of Right Leg"], es: ["Masa magra pierna derecha"]}}
+    etiquetas: {en: ["Right Leg Lean Mass", "Right Leg Lean Mass(kg)", "Lean Mass Right Leg", "Lean Mass Right Leg(kg)", "Lean Mass of Right Leg"], es: ["Masa magra pierna derecha"]}}
   grasa_brazo_izq_kg: {unidad: "kg", rango: [0.1, 60], entero: false,
-    etiquetas: {en: ["Fat Mass Left Arm", "Fat Mass Left Arm(kg)", "Fat Mass of Left Arm"], es: ["Masa grasa brazo izquierdo"]}}
+    etiquetas: {en: ["Left Arm Fat Mass", "Left Arm Fat Mass(kg)", "Fat Mass Left Arm", "Fat Mass Left Arm(kg)", "Fat Mass of Left Arm"], es: ["Masa grasa brazo izquierdo"]}}
   grasa_brazo_der_kg: {unidad: "kg", rango: [0.1, 60], entero: false,
-    etiquetas: {en: ["Fat Mass Right Arm", "Fat Mass Right Arm(kg)", "Fat Mass of Right Arm"], es: ["Masa grasa brazo derecho"]}}
+    etiquetas: {en: ["Right Arm Fat Mass", "Right Arm Fat Mass(kg)", "Fat Mass Right Arm", "Fat Mass Right Arm(kg)", "Fat Mass of Right Arm"], es: ["Masa grasa brazo derecho"]}}
   grasa_tronco_kg: {unidad: "kg", rango: [0.1, 60], entero: false,
-    etiquetas: {en: ["Fat Mass Trunk", "Fat Mass Trunk(kg)", "Fat Mass of Trunk"], es: ["Masa grasa tronco"]}}
+    etiquetas: {en: ["Trunk Fat Mass", "Trunk Fat Mass(kg)", "Fat Mass Trunk", "Fat Mass Trunk(kg)", "Fat Mass of Trunk"], es: ["Masa grasa tronco"]}}
   grasa_pierna_izq_kg: {unidad: "kg", rango: [0.1, 60], entero: false,
-    etiquetas: {en: ["Fat Mass Left Leg", "Fat Mass Left Leg(kg)", "Fat Mass of Left Leg"], es: ["Masa grasa pierna izquierda"]}}
+    etiquetas: {en: ["Left Leg Fat Mass", "Left Leg Fat Mass(kg)", "Fat Mass Left Leg", "Fat Mass Left Leg(kg)", "Fat Mass of Left Leg"], es: ["Masa grasa pierna izquierda"]}}
   grasa_pierna_der_kg: {unidad: "kg", rango: [0.1, 60], entero: false,
-    etiquetas: {en: ["Fat Mass Right Leg", "Fat Mass Right Leg(kg)", "Fat Mass of Right Leg"], es: ["Masa grasa pierna derecha"]}}
+    etiquetas: {en: ["Right Leg Fat Mass", "Right Leg Fat Mass(kg)", "Fat Mass Right Leg", "Fat Mass Right Leg(kg)", "Fat Mass of Right Leg"], es: ["Masa grasa pierna derecha"]}}
   ecw_brazo_izq: {unidad: "", rango: [0.2, 0.6], entero: false,
-    etiquetas: {en: ["ECW/TBW Left Arm", "ECW/TBW of Left Arm"], es: ["AEC/ACT brazo izquierdo"]}}
+    etiquetas: {en: ["Left Arm ECW Ratio", "ECW/TBW Left Arm", "ECW/TBW of Left Arm"], es: ["AEC/ACT brazo izquierdo"]}}
   ecw_brazo_der: {unidad: "", rango: [0.2, 0.6], entero: false,
-    etiquetas: {en: ["ECW/TBW Right Arm", "ECW/TBW of Right Arm"], es: ["AEC/ACT brazo derecho"]}}
+    etiquetas: {en: ["Right Arm ECW Ratio", "ECW/TBW Right Arm", "ECW/TBW of Right Arm"], es: ["AEC/ACT brazo derecho"]}}
   ecw_tronco: {unidad: "", rango: [0.2, 0.6], entero: false,
-    etiquetas: {en: ["ECW/TBW Trunk", "ECW/TBW of Trunk"], es: ["AEC/ACT tronco"]}}
+    etiquetas: {en: ["Trunk ECW Ratio", "ECW/TBW Trunk", "ECW/TBW of Trunk"], es: ["AEC/ACT tronco"]}}
   ecw_pierna_izq: {unidad: "", rango: [0.2, 0.6], entero: false,
-    etiquetas: {en: ["ECW/TBW Left Leg", "ECW/TBW of Left Leg"], es: ["AEC/ACT pierna izquierda"]}}
+    etiquetas: {en: ["Left Leg ECW Ratio", "ECW/TBW Left Leg", "ECW/TBW of Left Leg"], es: ["AEC/ACT pierna izquierda"]}}
   ecw_pierna_der: {unidad: "", rango: [0.2, 0.6], entero: false,
-    etiquetas: {en: ["ECW/TBW Right Leg", "ECW/TBW of Right Leg"], es: ["AEC/ACT pierna derecha"]}}
+    etiquetas: {en: ["Right Leg ECW Ratio", "ECW/TBW Right Leg", "ECW/TBW of Right Leg"], es: ["AEC/ACT pierna derecha"]}}

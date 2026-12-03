@@ -8,7 +8,7 @@ from alembic.config import Config
 
 from dashboard import basculas
 from dashboard import metrics as m
-from dashboard.basculas.forma import convertir
+from dashboard.basculas.forma import convertir, pct_de_barras
 
 FIX = Path(__file__).parent / "fixtures"
 RAIZ = Path(__file__).parent.parent
@@ -57,7 +57,7 @@ def test_escalas_fijas_iguales_en_las_cuatro_mediciones():
         for bloque in ("musculo_grasa", "obesidad"):
             for i, d in med[bloque].items():
                 clave = {"peso": "peso_kg", "mme": "mme_kg", "masa_grasa": "masa_grasa_kg"}.get(i, i)
-                assert d["escala"] == barras[clave]["escala"] and d["normal"] == barras[clave]["normal"], (med["fecha"], i)
+                assert d["escala"] == barras[clave]["escala"] and (clave == "pgc" or d["normal"] == barras[clave]["normal"]), (med["fecha"], i)
         assert med["grasa_visceral_rango"] == [1, 9]
 
 
@@ -175,3 +175,66 @@ def test_inbody_a_garmin_lee_forma_nueva_y_vieja(tmp_path):
 def test_obligatorios_pgc_y_mme():
     from web.ajustes_web import CAMPOS_CUERPO
     assert {c[0] for c in CAMPOS_CUERPO if c[2]} == {"peso_kg", "pgc", "mme_kg"}
+
+
+def test_pgc_normal_es_rango_personal():
+    from dashboard.metricas.inbody import hoja_inbody
+    t = basculas.template("inbody120")
+    assert not any(f.get("normal") for g in t["grupos"] if g["tipo"] == "barras" for f in g["filas"] if f["clave"] == "pgc")
+    n = convertir(PEDRO["mediciones"][-1])
+    assert n["rangos"]["pgc"] == [10, 20] and "pgc:normal" not in n["rangos"]
+    # un `pgc:normal` viejo pasa a `pgc` (y no pisa uno que ya exista); idempotente
+    v = convertir({"fecha": "2026-01-01", "peso_kg": 80, "pgc": 20, "mme_kg": 35, "bascula": "inbody120", "rangos": {"pgc:normal": [8, 18]}})
+    assert v["rangos"] == {"pgc": [8, 18]} and convertir(v) == v
+    assert convertir({"fecha": "x", "pgc": 1, "rangos": {"pgc": [1, 2], "pgc:normal": [3, 4]}})["rangos"] == {"pgc": [1, 2]}
+    # la hoja: con el rango, franja; sin él, la barra sin franja ni zona
+    med = {**n, "bascula": "inbody120"}
+    fila = next(f for f in hoja_inbody(med)["obesidad"] if f["id"] == "pgc")
+    assert fila["normal"] == [10, 20] and fila["zona"] == "alto"
+    sin = {k: v for k, v in med.items() if k != "rangos"}
+    fila = next(f for f in hoja_inbody(sin)["obesidad"] if f["id"] == "pgc")
+    assert "normal" not in fila and "zona" not in fila and fila["valor"] == 27.1
+
+
+def test_pct_de_barras_exacto():
+    t = basculas.template("inbody120")
+    casos = [(93.8, [59.9, 81.1], 25.5, [8.5, 16.9], 133, 240), (87.2, [59.2, 80.2], 22.7, [8.4, 16.7], 125, 217)]
+    for peso, rp, mg, rg, pp, pg in casos:
+        out = pct_de_barras({"peso_kg": peso, "masa_grasa_kg": mg, "rangos": {"peso_kg": rp, "masa_grasa_kg": rg}}, t)
+        assert abs(out["peso_kg"] - pp) <= 1 and abs(out["masa_grasa_kg"] - pg) <= 1
+    # no pisa un % que ya está, ni inventa sin rango; mme nunca (no hay rango)
+    assert pct_de_barras({"peso_kg": 90, "pct": {"peso_kg": 130}, "rangos": {"peso_kg": [60, 80]}}, t) == {}
+    assert pct_de_barras({"peso_kg": 90, "mme_kg": 38}, t) == {} and pct_de_barras({"peso_kg": 90}, None) == {}
+
+
+def test_migracion_0040_pgc_normal_a_rango_personal(tmp_path):
+    eng = sa.create_engine(f"sqlite:///{tmp_path / 'm.db'}")
+    cfg = Config(str(RAIZ / "web" / "alembic.ini"))
+    cfg.set_main_option("script_location", str(RAIZ / "web" / "alembic"))
+    med = {"fecha": "2026-11-13", "peso_kg": 90, "pgc": 25, "mme_kg": 38, "bascula": "inbody120", "rangos": {"pgc:normal": [8, 18]}}
+    with eng.begin() as con:
+        cfg.attributes["connection"] = con
+        command.upgrade(cfg, "0039")
+        con.exec_driver_sql("PRAGMA foreign_keys=OFF")
+        con.execute(sa.text("insert into inbody (id, usuario_id, fecha, valores, actualizado) values (1, 1, :f, :v, '2026-01-01')"),
+                    {"f": med["fecha"], "v": json.dumps(med)})
+        command.upgrade(cfg, "0040")
+        v = json.loads(con.execute(sa.text("select valores from inbody")).scalar())
+        assert v["rangos"] == {"pgc": [8, 18]}
+        command.upgrade(cfg, "head")
+        assert json.loads(con.execute(sa.text("select valores from inbody")).scalar()) == v
+
+
+def test_formulario_calcula_pct_de_peso_y_grasa_sin_marcar_estimado():
+    from web import cuerpo_forma as cf
+    f = {"fecha": "2026-11-13", "bascula": "inbody120", "peso_kg": "93.8", "peso_kg_min": "59.9", "peso_kg_max": "81.1", "pgc": "27.1",
+         "pgc_min": "10", "pgc_max": "20", "mme_kg": "39.1", "mme_kg_pct": "117", "masa_grasa_kg": "25.5", "masa_grasa_kg_min": "8.5",
+         "masa_grasa_kg_max": "16.9", "estimados": "mme_kg,peso_kg"}
+    med = cf.medicion_desde_form(f)
+    assert abs(med["pct"]["peso_kg"] - 133) <= 1 and abs(med["pct"]["masa_grasa_kg"] - 240) <= 1 and med["pct"]["mme_kg"] == 117
+    assert med["estimados"] == ["mme_kg"] and med["rangos"]["pgc"] == [10, 20]
+    # un % escrito a mano no se pisa; sin el campo `estimados` se conserva lo de la medición previa
+    med2 = cf.medicion_desde_form({**f, "peso_kg_pct": "130"} | {"estimados": ""}, None)
+    assert med2["pct"]["peso_kg"] == 130 and "estimados" not in med2
+    assert cf.medicion_desde_form({k: v for k, v in f.items() if k != "estimados"}, med)["estimados"] == ["mme_kg"]
+    assert cf.leido_a_valores({"peso_kg": 90, "pct": {"mme_kg": 117}, "estimados": ["mme_kg", "peso_kg"], "bascula": "570"})["estimados"] == "mme_kg"

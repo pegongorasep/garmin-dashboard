@@ -5,7 +5,7 @@ unidades: {peso: kg, estatura: cm, agua: L, tmb: kcal}
 # campos: uno por clave (rango = trae mínimo y máximo; pct = trae % de su valor estándar); grupo = dónde se pinta en la hoja.
 campos:
   - {clave: peso_kg, rango: true, pct: true, grupo: musculo_grasa, orden: 1}
-  - {clave: pgc, rango: false, pct: false, grupo: obesidad, orden: 2}
+  - {clave: pgc, rango: true, pct: false, grupo: obesidad, orden: 2}
   - {clave: mme_kg, rango: false, pct: true, grupo: musculo_grasa, orden: 3}
   - {clave: masa_grasa_kg, rango: true, pct: true, grupo: musculo_grasa, orden: 4}
   - {clave: puntuacion, rango: false, pct: false, grupo: nucleo, orden: 5}
@@ -48,7 +48,7 @@ grupos:
     salida: obesidad
     filas:
       - {id: imc, clave: imc, escala: [10, 15, 18.5, 22, 25, 30, 35, 40, 45, 50, 55], normal: [18.5, 25]}
-      - {id: pgc, clave: pgc, escala: [0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50], normal: [10, 20]}
+      - {id: pgc, clave: pgc, escala: [0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50]}   # sin `normal` fijo: el rango es de la persona (rangos.pgc)
   - {id: investigacion, tipo: rangos, salida: investigacion, claves: [tmb_kcal, cintura_cadera, grado_obesidad_pct]}
   - {id: composicion, tipo: rangos, salida: composicion_corporal, claves: [agua_l, proteinas_kg, minerales_kg, masa_grasa_kg, peso_kg]}
   - {id: control_peso, tipo: valores, salida: control_peso, claves: [peso_ideal_kg, control_peso_kg, control_grasa_kg, control_musculo_kg]}
@@ -56,9 +56,14 @@ grupos:
   - {id: segmental_grasa, tipo: segmental, salida: segmental_grasa, prefijo: grasa, sufijo: kg}
 contexto_haiku: |
   InBody 120 (hoja impresa de una sola página). Datos: peso, masa muscular esquelética (MME), masa grasa y % de grasa
-  corporal (PGC); IMC; puntuación InBody; nivel de grasa visceral (con su rango 1 a 9); estatura y edad.
-  Análisis de composición corporal: agua corporal total, proteínas, minerales, masa grasa y peso, cada uno con su rango normal
-  (min y max impresos junto a la barra). Análisis músculo-grasa y de obesidad: barras con el % respecto al valor estándar de
-  peso, MME y masa grasa (si la MME no trae % impreso, déjalo vacío). Control de peso: peso ideal, control de peso, de grasa y
-  de músculo (pueden ser negativos). Parámetros de investigación: TMB, relación cintura-cadera y grado de obesidad, con rangos.
-  Análisis segmental magro y de grasa: kg y % de cada segmento (brazos, tronco, piernas). Ignora impedancias y gráficas.
+  corporal (PGC); IMC; puntuación InBody; nivel de grasa visceral (rango fijo 1 a 9); estatura y edad.
+  Sección «Análisis músculo-grasa»: barras de peso, MME y masa grasa con el valor en kg al final; la regla y la franja normal
+  son fijas de la báscula. El % de la barra NO viene impreso: de MME estima el % de dónde termina su barra contra la regla
+  (va en `pct` y la clave en `estimados`); de peso y masa grasa NO pongas `pct`.
+  Sección «Análisis de la composición corporal»: cada valor se imprime con su rango personal entre paréntesis (agua corporal
+  total, proteínas, minerales, masa grasa y peso): léelos todos como `rangos` {clave: [min, max]}.
+  Sección «Análisis de obesidad»: IMC y % de grasa; el % de grasa trae su rango normal personal: `rangos.pgc`.
+  Control de peso: peso ideal, control de peso, de grasa y de músculo (pueden ser negativos). Parámetros de investigación:
+  TMB, relación cintura-cadera y grado de obesidad, cada uno con su rango en `rangos`.
+  Análisis segmental magro y de grasa: kg y % de cada segmento (brazos, tronco, piernas): kg en la clave plana y el % en `pct`.
+  Ignora impedancias y gráficas.

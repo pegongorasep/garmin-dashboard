@@ -19,6 +19,7 @@
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <input type="hidden" name="bascula" value="{{ bascula }}">
   <input type="hidden" name="origen" value="{{ origen }}">
+  <input type="hidden" name="estimados" value="{{ med.get('estimados', '') }}">
   {% if fija %}<input type="hidden" name="fija" value="1">
   <p class="cuerpo-bascula"><span class="campo-t">{{ t("cform.bascula") }}</span> <strong>{{ bascula_nombre }}</strong></p>{% endif %}
   {{ campo(t("cform.fecha"), "fecha", tipo="date", valor=med.get('fecha', ''), requerido=True) }}
