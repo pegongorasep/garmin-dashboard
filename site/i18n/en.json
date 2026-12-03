@@ -209,6 +209,7 @@
 "sitio.enc.actualizado": "Updated {h}",
 "sitio.enc.jalar": "Pull Garmin data ↗",
 "sitio.enc.ver_deshacer": "View and undo",
+"sitio.err.tarjeta": "This card can't be shown.",
 "sitio.err.texto": "Check your connection and try again. If it persists, your repo may not have uploaded data today.",
 "sitio.err.vista": "This section can't be shown with the current data.",
 "sitio.esfuerzo": "Effort {v}",

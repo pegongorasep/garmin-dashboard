@@ -138,6 +138,14 @@ function progresoVacio() {
     accion: conectar || registrar, secundaria: conectar ? registrar : null, espera, unaVez: espera ? null : "progreso" }));
 }
 
+/** Arma una tarjeta de Progreso aislada: si truena, solo ella muestra un aviso corto (en su lugar) y el resto de la sección se pinta. */
+function tarjetaSegura(arma) {
+  try { return arma(); } catch (e) {
+    console.error("Progress card:", e);
+    return h("section", { class: "card ancha" }, h("p", { class: "nota" }, T("sitio.err.tarjeta")));
+  }
+}
+
 function renderProgreso(d) {
   const ops = opcionesPeriodo(d);
   if (periodoTodo && !ops.some((p) => p.todo)) periodoTodo = false;   // ya no hay plan
@@ -153,15 +161,15 @@ function renderProgreso(d) {
     h("div", { class: "sub", id: "prog-corridas", hidden: subProgreso !== "corridas" }, ...(!hayCorridas ? [progresoVacio()] : [   // sin una sola corrida: un estado vacío que dice cómo llenarlo
       DS.segmento({ etiqueta: T("sitio.prog.periodo"), modo: "grupo", clase: "ancha", activo: periodoTodo ? "todo" : periodo, opciones: opcionesPeriodo(d).map((p) => ({ id: p.todo ? "todo" : p.n, texto: p.todo ? T("sitio.prog.todo") : T("sitio.prog.n_sem", { n: p.n }) })),
         onCambio: (n) => { periodoTodo = n === "todo"; periodo = periodoTodo ? periodo : Number(n); renderProgreso(d); mostrarSubvista(); REDIBUJAR.progreso(); } }),
-      filaNumeros(d),
-      tarjetaMejora(d),
-      tarjetaCorridasProgreso(d),
-      tarjetaIntensidadSemanas(d),
-      tarjetaMarcasYCarreras(d),
-      tarjetaLogros(d),
-      d.detalles && d.detalles.carga ? tarjetaCarga(d.detalles) : null]).filter(Boolean)),
+      tarjetaSegura(() => filaNumeros(d)),
+      tarjetaSegura(() => tarjetaMejora(d)),
+      tarjetaSegura(() => tarjetaCorridasProgreso(d)),
+      tarjetaSegura(() => tarjetaIntensidadSemanas(d)),
+      tarjetaSegura(() => tarjetaMarcasYCarreras(d)),
+      tarjetaSegura(() => tarjetaLogros(d)),
+      tarjetaSegura(() => (d.detalles && d.detalles.carga ? tarjetaCarga(d.detalles) : null))]).filter(Boolean)),
     h("div", { class: "sub", id: "prog-cuerpo", hidden: subProgreso !== "cuerpo" },
-      ...[cabCuerpo(), tarjetaComposicion(d.composicion), tarjetaRecuperacion(d)].filter(Boolean)),
+      ...[tarjetaSegura(cabCuerpo), tarjetaSegura(() => tarjetaComposicion(d.composicion)), tarjetaSegura(() => tarjetaRecuperacion(d))].filter(Boolean)),
     hayViaje() ? h("div", { class: "sub", id: "prog-viaje", hidden: subProgreso !== "viaje" }) : null].filter(Boolean));
 }
 
@@ -483,7 +491,7 @@ function hojaCompleta(c) {
   const barras = [...(hoja.musculo_grasa || []), ...(hoja.obesidad || [])];
   if (barras.length) bloques.push(h("h3", {}, T("sitio.ib.mg_ob")),
     tabla(T("sitio.ib.cols_mg").split(","), barras.map((f) => [f.nombre, `${f.estimado ? "≈" : ""}${fmt(f.valor, 1)} ${f.unidad}`,
-      f.pct != null ? `${f.pct} %` : "—", `${fmt(f.normal[0], 1)}–${fmt(f.normal[1], 1)}${f.pct != null ? " %" : ""}`, zonaStr(f.zona)])));
+      f.pct != null ? `${f.pct} %` : "—", f.normal ? `${fmt(f.normal[0], 1)}–${fmt(f.normal[1], 1)}${f.pct != null ? " %" : ""}` : "—", f.zona ? zonaStr(f.zona) : "—"])));   // sin rango normal (% de grasa sin el de la hoja): guiones
   const cp = hoja.control_peso;
   if (cp) bloques.push(h("h3", {}, T("sitio.ib.cp")), tabla(["", "kg"], [[T("sitio.ib.cp_ideal"), fmt(cp.peso_ideal_kg, 1)], [T("sitio.ib.cp_ctl"), fmt(cp.control_peso_kg, 1)],
     [T("sitio.ib.cp_grasa"), fmt(cp.control_grasa_kg, 1)], [T("sitio.ib.cp_musculo"), fmt(cp.control_musculo_kg, 1)]]));

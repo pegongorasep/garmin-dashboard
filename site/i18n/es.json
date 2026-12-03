@@ -209,6 +209,7 @@
 "sitio.enc.actualizado": "Actualizado {h}",
 "sitio.enc.jalar": "Jalar datos de Garmin ↗",
 "sitio.enc.ver_deshacer": "Ver y deshacer",
+"sitio.err.tarjeta": "No se pudo mostrar esta tarjeta.",
 "sitio.err.texto": "Revisa tu conexión y vuelve a intentar. Si sigue igual, puede que tu repo no haya subido datos hoy.",
 "sitio.err.vista": "No se pudo mostrar esta sección con los datos actuales.",
 "sitio.esfuerzo": "Esfuerzo {v}",

@@ -88,7 +88,7 @@ function cambiarTema(ev) {
 const REDIBUJAR = {
   hoy: () => PINTAR.hoy.forEach((f) => f()),
   plan: () => PINTAR.plan.forEach((f) => f()),
-  progreso: () => PINTAR[subProgreso === "cuerpo" ? "cuerpo" : subProgreso === "viaje" ? "viaje" : "progreso"].forEach((f) => f()),
+  progreso: () => PINTAR[subProgreso === "cuerpo" ? "cuerpo" : subProgreso === "viaje" ? "viaje" : "progreso"].forEach((f) => { try { f(); } catch (e) { console.error("Progress chart:", e); } }),   // una gráfica que truena no frena las demás
   ayuda: () => {},
   grupo: () => {},   // se baja de la red al entrar (cargarGrupo), no al cambiar el tamaño
 };
