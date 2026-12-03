@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% from "componentes.html" import boton, aviso, tarjeta, opcion, opciones %}
+{% block titulo %}{{ t("cform.titulo_pagina") }}{% endblock %}
+{% block contenido %}
+{% set seccion = "inbody" %}{% include "_nav.html" %}
+<h1 class="pag-t">{{ t("cform.confirma_h") }}</h1>
+{% if peor %}{% call aviso("warn") %}{{ t("cform.confirma_origen", guardado=t("cform.origen_" ~ guardado), nuevo=t("cform.origen_" ~ nuevo)) }}{% endcall %}{% endif %}
+<form class="pila" method="post" action="{{ pref }}/cuerpo/nuevo">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="confirmado" value="1">
+  {% for k, v in ocultos %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+  {% call tarjeta() %}
+  <p>{{ t("cform.confirma_p", fecha=fecha) }}</p>
+  {% call opciones(t("cform.confirma_t", fecha=fecha)) %}
+    {{ opcion("sobrescribir", t("cform.confirma_no"), "no", marcado=True, tipo="radio") }}
+    {{ opcion("sobrescribir", t("cform.confirma_si"), "si", tipo="radio") }}
+  {% endcall %}
+  {% endcall %}
+  <div class="acciones">{{ boton(t("cform.confirma_seguir"), tipo="submit") }}</div>
+</form>
+{% endblock %}

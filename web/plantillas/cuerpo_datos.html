@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% from "componentes.html" import boton, tarjeta %}
+{% block titulo %}{{ t("cdatos.titulo_pagina") }}{% endblock %}
+{% block clase %}ancha{% endblock %}
+{% block contenido %}
+{% set seccion = "inbody" %}{% include "_nav.html" %}
+<h1 class="pag-t">{{ t("cdatos.titulo", fecha=fecha) }}</h1>
+<p class="pag-s">{{ t("cdatos.resumen", bascula=bascula_nombre, n=datos.n, m=datos.m, origen=t("cform.origen_" ~ datos.origen)) }}</p>
+{% call tarjeta() %}
+<div class="tabla-scroll"><table class="zonas-tabla cuerpo-tabla">
+  <thead><tr><th>{{ t("cdatos.campo") }}</th><th>{{ t("cdatos.valor") }}</th><th>{{ t("cdatos.rango") }}</th><th>{{ t("cdatos.pct") }}</th></tr></thead>
+  <tbody>
+  {% for f in datos.filas %}
+  <tr><th scope="row">{{ t("ib.c." ~ f.clave) }}</th><td>{{ f.valor }}{% if f.unidad %} {{ f.unidad }}{% endif %}</td><td>{{ f.rango or "–" }}</td><td>{{ f.pct if f.pct is not none else "–" }}</td></tr>
+  {% endfor %}
+  {% for f in datos.faltan %}
+  <tr class="falta"><th scope="row">{{ t("ib.c." ~ f.clave) }}</th><td colspan="3">{{ t("cdatos.falta") }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{% endcall %}
+{% if datos.fuera %}
+{% call tarjeta(t("cdatos.fuera_t")) %}
+<p class="pag-s">{{ t("cdatos.fuera_ayuda") }}</p>
+<div class="tabla-scroll"><table class="zonas-tabla cuerpo-tabla">
+  <tbody>
+  {% for f in datos.fuera %}<tr><th scope="row">{{ f.clave }}</th><td>{{ f.valor }}</td></tr>{% endfor %}
+  </tbody>
+</table></div>
+{% endcall %}
+{% endif %}
+<div class="acciones">{{ boton(t("cdatos.volver"), "sec", href=pref ~ "/cuerpo") }}</div>
+{% endblock %}

@@ -2,7 +2,7 @@
 Cada ruta existe para uno mismo (`/ajustes`) y para el atleta de un coach (`/a/<id>/ajustes`); `resolver` decide con
 `puede_editar` y responde 404 si no hay acceso (no confirma que exista)."""
 import copy
-from datetime import date, timedelta
+from datetime import date
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 from dashboard.ajustes import SENSORES, ConfigError, normalizar_config
 
 from . import cambios
+from . import cuerpo_forma as cf
 from .deps import actual, formulario, get_db, render
 from .modelos import Ajustes, Cambio, Plan, Subida, Usuario, ahora
 from .errores import ErrorT, texto
@@ -316,68 +317,37 @@ def historial_deshacer_atleta(request: Request, atleta_id: int, cambio_id: int, 
 
 
 
+# Claves que leen `inbody_lectura`, `inbody_haiku` y el conector (el formulario ya sale de los templates, `cuerpo_forma`).
 CAMPOS_CUERPO = [("peso_kg", "Peso (kg)", True, 20, 400), ("pgc", "Grasa corporal (%)", True, 1, 70),
                  ("mme_kg", "Masa muscular esquelética (kg)", True, 5, 120), ("masa_grasa_kg", "Masa grasa (kg)", False, 1, 250),
                  ("grasa_visceral", "Grasa visceral (nivel)", False, 0, 40), ("puntuacion", "Puntuación InBody", False, 0, 100),
-                 ("imc", "IMC", False, 8, 70)]   # la estatura no se pide: es fija (las mediciones viejas la conservan)
-# Extras: no se muestran en la app, pero se guardan (viajan a Garmin con inbody_a_garmin.py). Van planos en la medición
-# (la hoja completa guarda agua y TMB como [valor, mín, máx] en composicion/investigacion; eso no se toca).
+                 ("imc", "IMC", False, 8, 70)]
 CAMPOS_EXTRA = [("agua_l", "Agua corporal total (L)", False, 10, 120), ("tmb_kcal", "Tasa metabólica basal (kcal)", False, 800, 4000),
                 ("altura_cm", "Estatura (cm)", False, 120, 230)]
 TODOS_CAMPOS = CAMPOS_CUERPO + CAMPOS_EXTRA
 ENTEROS = ("grasa_visceral", "puntuacion", "altura_cm", "tmb_kcal")
 
 
-def con_extras_de_hoja(med: dict) -> dict:
-    """Para precargar el formulario: agua y TMB planos o, si no, el valor de la hoja completa."""
-    out = dict(med)
-    for clave, bloque in (("agua_l", "composicion"), ("tmb_kcal", "investigacion")):
-        v = (med.get(bloque) or {}).get(clave)
-        if out.get(clave) is None and isinstance(v, list) and v:
-            out[clave] = v[0]
-    return out
-
-
-def medicion_desde_form(f, previa: dict | None = None) -> dict:
-    """Medición nueva = la previa (si se edita; conserva lo que el formulario no maneja, como la hoja) + lo escrito."""
-    fecha = str(f.get("fecha", "")).strip()
-    try:
-        d = date.fromisoformat(fecha)
-    except ValueError:
-        raise ErrorT("err.fecha") from None
-    if d > date.today() + timedelta(days=366):
-        raise ErrorT("err.fecha_futuro")
-    med = dict(previa or {})
-    med["fecha"] = fecha
-    for clave, nombre, obligatorio, lo, hi in TODOS_CAMPOS:
-        v = str(f.get(clave, "")).strip().replace(",", ".")
-        if not v:
-            if obligatorio:
-                raise ErrorT("err.obligatorio", nombre="@cm." + clave)
-            med.pop(clave, None)
-            continue
-        try:
-            n = float(v)
-        except ValueError:
-            raise ErrorT("err.numero", nombre="@cm." + clave) from None
-        if not lo <= n <= hi:
-            raise ErrorT("err.rango", nombre="@cm." + clave, lo=lo, hi=hi)
-        med[clave] = int(n) if clave in ENTEROS and n == int(n) else n
-    hora = str(f.get("hora", "")).strip()
-    if hora:
-        med["hora"] = hora[:5]
-    else:
-        med.pop("hora", None)
-    return med
+def _por_fecha(meds, fecha):
+    return next((x for x in meds if x["fecha"] == fecha), None)
 
 
 def _cargar(db, atleta):
     return cambios.instantanea(db, atleta.id, ("inbody",))["inbody"]
 
+
 def ctx(db, usuario, atleta, **extra):
     crudo = crudo_de(db, atleta) or {}
-    return {"atleta": atleta, "pref": prefijo(usuario, atleta), "campos": CAMPOS_CUERPO, "campos_extra": CAMPOS_EXTRA,
-            "inbody_activo": (crudo.get("inbody", True)), **extra}
+    return {"atleta": atleta, "pref": prefijo(usuario, atleta), "inbody_activo": (crudo.get("inbody", True)), **extra}
+
+
+def ctx_form(db, usuario, atleta, request, med, bascula, fija, origen, orig=None, **extra):
+    """Lo que pinta `cuerpo_form.html`: `med` ya plano (`cuerpo_forma.valores_form`), la báscula y sus campos por grupo."""
+    t = request.state.t
+    return ctx(db, usuario, atleta, med=med, bascula=bascula, fija=fija, origen=origen, editando=bool(orig), orig=orig,
+               grupos=cf.campos_de(cf.template_de_id(bascula)), bascula_nombre=cf.nombre_bascula(bascula, t),
+               opciones_bascula=cf.opciones_bascula(t), **extra)
+
 
 def lista(request, usuario, db, atleta_id):
     atleta, redir = resolver(db, usuario, atleta_id)
@@ -388,38 +358,62 @@ def lista(request, usuario, db, atleta_id):
     return render(request, "cuerpo.html", meds=meds, completas=completas, ok=request.query_params.get("ok"),
                   **ctx(db, usuario, atleta))
 
+
 def formulario_get(request, usuario, db, atleta_id, fecha=None):
     atleta, redir = resolver(db, usuario, atleta_id)
     if redir:
         return redir
-    med = None
+    previa = None
     if fecha:
-        med = next((x for x in _cargar(db, atleta) if x["fecha"] == fecha), None)
-        if med is None:
+        previa = _por_fecha(_cargar(db, atleta), fecha)
+        if previa is None:
             raise HTTPException(404)
-    return render(request, "cuerpo_form.html", med=con_extras_de_hoja(med) if med else {"fecha": date.today().isoformat()}, editando=bool(fecha), orig=fecha,
-                  error=None, **ctx(db, usuario, atleta))
+    pedida = request.query_params.get("bascula")
+    bascula = cf.id_bascula(pedida) if pedida else cf.id_bascula((previa or {}).get("bascula"))
+    med = cf.valores_form(previa) if previa else {"fecha": date.today().isoformat()}
+    return render(request, "cuerpo_form.html", error=None,
+                  **ctx_form(db, usuario, atleta, request, med, bascula, False, cf.origen_de((previa or {}).get("origen")), fecha))
+
+
+def _form_de_error(request, form, db, usuario, atleta, orig, status=200, **extra):
+    """Vuelve a pintar el formulario con lo escrito (sin guardar)."""
+    med = {k: v for k, v in form.items() if k not in ("csrf", "confirmado", "sobrescribir") and isinstance(v, str)}
+    return render(request, "cuerpo_form.html", status=status,
+                  **ctx_form(db, usuario, atleta, request, med, cf.id_bascula(form.get("bascula")), form.get("fija") == "1",
+                             cf.origen_de(form.get("origen")), orig), **extra)
+
 
 def guardar(request, form, usuario, db, atleta_id, fecha=None):
     atleta, redir = resolver(db, usuario, atleta_id)
     if redir:
         return redir
+    t = request.state.t
     meds = _cargar(db, atleta)
-    previa = next((x for x in meds if x["fecha"] == fecha), None) if fecha else None
+    previa = _por_fecha(meds, fecha) if fecha else None
     if fecha and previa is None:
         raise HTTPException(404)
     orig = fecha
+    existente = None
     try:
         if fecha is None:
-            # Medición nueva (p. ej. leída de una hoja) con una fecha que ya existe: reemplaza esa y conserva lo que el formulario no maneja.
-            previa = next((x for x in meds if x["fecha"] == str(form.get("fecha", "")).strip()), None)
-            fecha = previa["fecha"] if previa else None
-        med = medicion_desde_form(form, previa)
-        if med["fecha"] != fecha and any(x["fecha"] == med["fecha"] for x in meds):
+            # Nueva con una fecha que ya existe: no escribe sin confirmar; al reemplazar conserva lo que el formulario no maneja.
+            existente = _por_fecha(meds, str(form.get("fecha", "")).strip())
+            previa = existente
+        med = cf.medicion_desde_form(form, previa)
+        if fecha and med["fecha"] != fecha and any(x["fecha"] == med["fecha"] for x in meds):
             raise ErrorT("err.fecha_dup")
     except ConfigError as ex:
-        return render(request, "cuerpo_form.html", status=400, med=dict(form.items()), editando=bool(orig), orig=orig, error=texto(ex, request.state.t),
-                      **ctx(db, usuario, atleta))
+        return _form_de_error(request, form, db, usuario, atleta, orig, 400, error=texto(ex, t))
+    if existente is not None:
+        if form.get("confirmado") != "1":
+            guardado, nuevo = cf.origen_de(existente.get("origen")), med["origen"]
+            peor = cf.rango_origen(guardado) > cf.rango_origen(nuevo)
+            ocultos = [(k, v) for k, v in form.items() if k not in ("csrf", "confirmado", "sobrescribir") and isinstance(v, str)]
+            return render(request, "cuerpo_confirmar.html", fecha=med["fecha"], ocultos=ocultos, peor=peor, guardado=guardado,
+                          nuevo=nuevo, **ctx(db, usuario, atleta))
+        if form.get("sobrescribir") != "si":
+            return _form_de_error(request, form, db, usuario, atleta, orig)
+        fecha = existente["fecha"]
     nuevas = [x for x in meds if x["fecha"] != fecha] + [med]
     nuevas.sort(key=lambda x: x["fecha"])
     verbo = "Editó" if fecha else "Agregó"
@@ -431,7 +425,8 @@ MAX_HOJA_BYTES = 8 * 1024 * 1024
 
 
 def _leer_hoja(request, db, atleta, archivo) -> tuple[dict, str | None]:
-    """Lee la hoja subida (nunca se guarda). Devuelve (campos, clave i18n del aviso o None). Sin Haiku si hay peso de Excel/PDF."""
+    """Lee la hoja subida (nunca se guarda). Devuelve (campos, clave i18n del aviso o None). Sin Haiku si hay peso de Excel/PDF.
+    Los campos traen `origen`: csv (CSV/Excel) o foto (PDF/imagen). La lectura puede traer `bascula` (G3)."""
     from . import inbody_haiku, inbody_lectura as il
     datos = archivo.file.read(MAX_HOJA_BYTES + 1) if archivo is not None and getattr(archivo, "filename", "") else b""
     if not datos:
@@ -441,6 +436,7 @@ def _leer_hoja(request, db, atleta, archivo) -> tuple[dict, str | None]:
     tipo = il.detectar_tipo(datos)
     if tipo is None:
         return {}, "cuerpo.subir_formato"
+    origen = "csv" if tipo in ("xlsx", "csv") else "foto"
     campos: dict = {}
     if tipo == "xlsx":
         campos = il.extraer_campos(il.leer_excel(datos))
@@ -449,7 +445,7 @@ def _leer_hoja(request, db, atleta, archivo) -> tuple[dict, str | None]:
     elif tipo == "pdf":
         campos = il.extraer_campos(il.leer_pdf(datos))
     if campos.get("peso_kg") is not None:
-        return campos, None
+        return {**campos, "origen": origen}, None
     s = request.app.state.settings
     if not s.anthropic_api_key:
         return campos, "cuerpo.subir_sin_ia"
@@ -459,7 +455,7 @@ def _leer_hoja(request, db, atleta, archivo) -> tuple[dict, str | None]:
     leido = inbody_haiku.leer_imagen(s, datos, tipo)
     inbody_haiku.registrar_lectura(db, atleta.id)
     db.commit()
-    return (leido or campos), None
+    return ({**leido, "origen": "foto"} if leido else campos), None
 
 
 def subir(request, form, usuario, db, atleta_id):
@@ -467,23 +463,37 @@ def subir(request, form, usuario, db, atleta_id):
     if redir:
         return redir
     t = request.state.t
+    meds = _cargar(db, atleta)
+    orig = str(form.get("editar") or "").strip() or None   # editando: lo leído se pone sobre esa medición
+    previa = _por_fecha(meds, orig) if orig else None
+    if orig and previa is None:
+        raise HTTPException(404)
     campos, clave = _leer_hoja(request, db, atleta, form.get("archivo"))
     if clave in ("cuerpo.subir_sin_archivo", "cuerpo.subir_grande", "cuerpo.subir_formato"):
         return render(request, "cuerpo.html", status=400, error=t(clave), ok=None,
-                      meds=sorted(_cargar(db, atleta), key=lambda x: x["fecha"], reverse=True),
+                      meds=sorted(meds, key=lambda x: x["fecha"], reverse=True),
                       completas=lambda x: all(x.get(k) is not None for k in ("peso_kg", "mme_kg", "pgc")), **ctx(db, usuario, atleta))
-    med = {k: v for k, v in campos.items() if k in {c[0] for c in TODOS_CAMPOS} or k in ("fecha", "hora")}
-    hoy = date.today().isoformat()
-    fecha = med.get("fecha") or hoy
-    med["fecha"] = fecha
-    if med.get("peso_kg") is not None:
+    leido = cf.leido_a_valores(campos)
+    med = {**cf.valores_form(previa), **leido} if previa else leido   # lo leído pisa; lo demás se conserva
+    fecha_leida = leido.get("fecha")
+    if previa:
+        med["fecha"] = orig   # el guardado usa la fecha del formulario
+    else:
+        med["fecha"] = fecha_leida or date.today().isoformat()
+    # báscula: la que trajo la lectura; sin ella, la de la medición que se edita o la genérica
+    traida = campos.get("bascula")
+    bascula = cf.id_bascula(traida) if traida else cf.id_bascula((previa or {}).get("bascula"))
+    origen = cf.origen_de(campos.get("origen"))
+    if leido.get("peso_kg") is not None:
         aviso = t("cuerpo.subir_revisa")
-        if any(x["fecha"] == fecha for x in _cargar(db, atleta)):
-            aviso += " " + t("cuerpo.subir_reemplaza", fecha=fecha)
+        if previa and fecha_leida and fecha_leida != orig:
+            aviso += " " + t("cuerpo.subir_otra_fecha", leida=fecha_leida, editada=orig)
+        elif not previa and any(x["fecha"] == med["fecha"] for x in meds):
+            aviso += " " + t("cuerpo.subir_reemplaza", fecha=med["fecha"])
     else:
         aviso = t(clave) if clave else t("cuerpo.subir_nada")
-    return render(request, "cuerpo_form.html", med=med, editando=False, orig=None, error=None, aviso_hoja=aviso,
-                  **ctx(db, usuario, atleta))
+    return render(request, "cuerpo_form.html", error=None, aviso_hoja=aviso,
+                  **ctx_form(db, usuario, atleta, request, med, bascula, True, origen, orig))
 
 
 def borrar(request, form, usuario, db, atleta_id, fecha):

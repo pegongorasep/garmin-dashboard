@@ -16,7 +16,7 @@ from starlette.concurrency import run_in_threadpool
 from dashboard.metricas import semana as mt_semana
 
 from . import ajustes_web as aw
-from . import avisos, calculo, cambios, oauth, plan_vivo
+from . import avisos, calculo, cambios, cuerpo_forma, oauth, plan_vivo
 from .modelos import Cambio, Coach, Usuario
 from .permisos import puede_editar, puede_ver
 from .plan_web import _fecha
@@ -250,13 +250,13 @@ def registrar_inbody(db, actor, ahora, atleta, *, fecha: str, peso_kg: float, mm
     meds = cambios.instantanea(db, a.id, ("inbody",))["inbody"]
     previa = next((x for x in meds if x["fecha"] == fecha), None)
     # el formulario borra lo que no viene: se parte de lo que ya tenía esa fecha y se pisa solo lo que manda la IA
-    form = {k: str(previa[k]) for k, *_ in aw.TODOS_CAMPOS if previa and previa.get(k) is not None}
+    form = {k: str(v) for k, v in cuerpo_forma.valores_form(previa or {}).items()}
     nuevos = {"fecha": fecha, "peso_kg": peso_kg, "mme_kg": mme_kg, "pgc": pgc, "masa_grasa_kg": grasa_kg}
     form.update({k: str(v) for k, v in nuevos.items() if v is not None})
     if not form.get("mme_kg") or not form.get("pgc"):
         raise Rechazo("Una medición InBody necesita peso, masa muscular esquelética y % de grasa.")
     try:
-        med = aw.medicion_desde_form(form, previa)
+        med = cuerpo_forma.medicion_desde_form(form, previa)
     except (ConfigError, ValueError) as ex:
         raise Rechazo(str(ex)) from None
     nuevas = sorted([x for x in meds if x["fecha"] != med["fecha"]] + [med], key=lambda x: x["fecha"])

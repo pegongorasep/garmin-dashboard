@@ -40,7 +40,7 @@ def test_aviso_si_ya_existe_la_fecha(web_ctx):
         db.add(InBody(usuario_id=uid, fecha="2026-11-20", valores={"fecha": "2026-11-20", "peso_kg": 80.0}))
         db.commit()
     r = _subir(cl, _xlsx([["Weight", 80.5], ["Date", "2026-11-20"]]))
-    assert "se reemplazará" in r.text
+    assert "te preguntaremos" in r.text
 
 
 def test_basura_y_vacio_y_grande(web_ctx):
@@ -135,7 +135,7 @@ def test_tras_leer_la_hoja_sigue_el_selector(web_ctx):
 
 def test_el_formulario_trae_ejemplos_con_unidades(web_ctx):
     uid, cl = nuevo(web_ctx)
-    h = cl.get("/cuerpo/nuevo").text
+    h = cl.get("/cuerpo/nuevo?bascula=inbody120").text
     for ej in ("70.5 kg", "22.5 %", "7 nivel", "78 puntos", "23.1 kg/m²"):
         assert f'placeholder="{ej}"' in h, ej
 
@@ -147,7 +147,8 @@ def test_guardar_con_fecha_existente_reemplaza_y_guarda_extras(web_ctx):
         db.add(InBody(usuario_id=uid, fecha="2026-11-20", valores={"fecha": "2026-11-20", "peso_kg": 80.0, "investigacion": hoja}))
         db.commit()
     r = cl.post("/cuerpo/nuevo", data={"csrf": csrf_de(cl.get("/cuerpo").text), "fecha": "2026-11-20", "peso_kg": "80.5", "pgc": "18.4", "mme_kg": "35",
-                                       "agua_l": "48,4", "tmb_kcal": "1802", "altura_cm": "179"}, follow_redirects=False)
+                                       "agua_l": "48,4", "tmb_kcal": "1802", "altura_cm": "179", "bascula": "inbody120",
+                                       "confirmado": "1", "sobrescribir": "si"}, follow_redirects=False)
     assert r.status_code == 303
     with web_ctx.sesiones() as db:
         filas = db.query(InBody).all()

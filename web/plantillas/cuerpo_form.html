@@ -1,26 +1,44 @@
 {% extends "base.html" %}
-{% from "componentes.html" import boton, campo, aviso, tarjeta %}
+{% from "componentes.html" import boton, campo, aviso, tarjeta, seleccion %}
 {% block titulo %}{{ t("cform.titulo_pagina") }}{% endblock %}
 {% block contenido %}
 {% set seccion = "inbody" %}{% include "_nav.html" %}
 <h1 class="pag-t">{{ t("cform.editar") if editando else t("cform.nueva") }}</h1>
 {% if error %}{% call aviso("bad", rol="alert") %}{{ error }}{% endcall %}{% endif %}
 {% if aviso_hoja %}{% call aviso("warn") %}{{ aviso_hoja }}{% endcall %}{% endif %}
-{% if not editando %}{% include "_cuerpo_subir.html" %}{% endif %}
+{% include "_cuerpo_subir.html" %}
 <p class="pag-s">{{ t("cform.ayuda") }}</p>
-<form class="pila" method="post" action="{{ pref }}/cuerpo/{{ (orig ~ '/editar') if editando else 'nuevo' }}">
+{% set destino = pref ~ "/cuerpo/" ~ ((orig ~ "/editar") if editando else "nuevo") %}
+{% if not fija %}
+<form class="pila cuerpo-bascula-sel" method="get" action="{{ destino }}">
+  {{ seleccion(t("cform.bascula"), "bascula", opciones_bascula, bascula, ayuda=t("cform.bascula_ayuda")) }}
+  <div class="acciones">{{ boton(t("cform.bascula_cambiar"), "sec", chico=True, tipo="submit") }}</div>
+</form>
+{% endif %}
+<form class="pila" method="post" action="{{ destino }}">
   <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="bascula" value="{{ bascula }}">
+  <input type="hidden" name="origen" value="{{ origen }}">
+  {% if fija %}<input type="hidden" name="fija" value="1">
+  <p class="cuerpo-bascula"><span class="campo-t">{{ t("cform.bascula") }}</span> <strong>{{ bascula_nombre }}</strong></p>{% endif %}
   {{ campo(t("cform.fecha"), "fecha", tipo="date", valor=med.get('fecha', ''), requerido=True) }}
   {{ campo(t("cform.hora"), "hora", valor=med.get('hora', ''), opcional=t("comun.opcional"), placeholder="08:34", extra={"maxlength": 5}) }}
-  {% for clave, nombre, obligatorio, lo, hi in campos %}
-  {{ campo(t('cm.' ~ clave) ~ (' *' if obligatorio else ''), clave, valor=med.get(clave, ''), requerido=obligatorio, placeholder=t('cm_ej.' ~ clave), extra={"inputmode": "decimal"}) }}
-  {% endfor %}
-  {% call tarjeta(t("cform.extra_t"), "cuerpo-extra") %}
-  <p class="pag-s">{{ t("cform.extra_ayuda") }}</p>
-  {% for clave, nombre, obligatorio, lo, hi in campos_extra %}
-  {{ campo(t('cm.' ~ clave), clave, valor=med.get(clave, ''), opcional=t("comun.opcional"), placeholder=t('cm_ej.' ~ clave), extra={"inputmode": "decimal"}) }}
+  {% for grupo, filas in grupos %}
+  {% call tarjeta(t("cform.g." ~ grupo), "cuerpo-grupo") %}
+  {% for c in filas %}
+  {{ campo(t('ib.c.' ~ c.clave) ~ (' (' ~ c.unidad ~ ')' if c.unidad else '') ~ (' *' if c.obligatorio else ''), c.clave, valor=med.get(c.clave, ''), requerido=c.obligatorio, opcional=None if c.obligatorio else t("comun.opcional"), placeholder=t('cm_ej.' ~ c.clave) if c.ejemplo else None, extra={"inputmode": "decimal"}) }}
+  {% if c.rango or c.pct %}
+  <div class="cuerpo-extras">
+    {% if c.rango %}
+    {{ campo(t("cform.min"), c.clave ~ "_min", valor=med.get(c.clave ~ "_min", ''), opcional=t("comun.opcional"), corto=True, extra={"inputmode": "decimal"}) }}
+    {{ campo(t("cform.max"), c.clave ~ "_max", valor=med.get(c.clave ~ "_max", ''), opcional=t("comun.opcional"), corto=True, extra={"inputmode": "decimal"}) }}
+    {% endif %}
+    {% if c.pct %}{{ campo(t("cform.pct"), c.clave ~ "_pct", valor=med.get(c.clave ~ "_pct", ''), opcional=t("comun.opcional"), corto=True, extra={"inputmode": "decimal"}) }}{% endif %}
+  </div>
+  {% endif %}
   {% endfor %}
   {% endcall %}
+  {% endfor %}
   <div class="acciones">
     {{ boton(t("comun.guardar"), tipo="submit") }}
     {{ boton(t("comun.cancelar"), "sec", href=pref ~ "/cuerpo") }}

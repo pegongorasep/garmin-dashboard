@@ -50,7 +50,7 @@ def test_paginas_de_la_web_en_ingles(web_ctx):
     from ayudas import listo
     uid, c = listo(web_ctx)
     c.cookies.set("idioma", "en")
-    rutas = ["/ajustes", "/plan/acciones", "/cuerpo", "/cuerpo/nuevo", "/historial", "/coach", "/conexiones", "/ayuda/conector",
+    rutas = ["/ajustes", "/plan/acciones", "/cuerpo", "/cuerpo/nuevo", "/cuerpo/basculas", "/historial", "/coach", "/conexiones", "/ayuda/conector",
              "/privacidad", "/privacidad/mis-datos", "/salir"]
     for ruta in rutas:
         r = c.get(ruta)

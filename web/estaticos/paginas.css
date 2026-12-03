@@ -317,3 +317,9 @@ form:has(input[name="objetivo"][value="carrera"]:checked) .pn-carrera { display:
 
 /* Ejemplos de los formularios (p. ej. InBody): gris tenue, para que no se confundan con un valor escrito. */
 .caja .campo input::placeholder { opacity: 0.55; }
+
+/* InBody por báscula: campos con mínimo, máximo y %; «Datos guardados» y «Básculas que leemos». */
+.cuerpo-extras { display: flex; flex-wrap: wrap; gap: var(--space-12); }
+.cuerpo-bascula { margin: 0; display: flex; gap: var(--space-8); align-items: baseline; }
+.cuerpo-tabla th, .cuerpo-tabla td { vertical-align: top; }
+.cuerpo-tabla tr.falta th, .cuerpo-tabla tr.falta td { color: var(--muted); }
