@@ -7,6 +7,7 @@
 <h1 class="pag-t">{{ t("cuerpo.titulo") }}</h1>
 {% if error %}{% call aviso("bad", rol="alert") %}{{ error }}{% endcall %}{% endif %}
 {% if ok == "1" %}{% call aviso("ok") %}{{ t("cuerpo.guardado") }}{% endcall %}{% endif %}
+{% if ok == "importadas" %}{% call aviso("ok") %}{{ t("cimp.guardado") }}{% endcall %}{% endif %}
 {% if ok == "borrada" %}{% call aviso("ok") %}{{ t("cuerpo.borrada") }}{% endcall %}{% endif %}
 {% if not inbody_activo %}{% call aviso("warn") %}{{ t("cuerpo.apagado", liga=pref ~ "/ajustes")|safe }}{% endcall %}{% endif %}
 <div class="acciones">{{ boton(t("cuerpo.agregar"), href=pref ~ "/cuerpo/nuevo") }}{{ boton(t("cuerpo.basculas"), "sec", href=pref ~ "/cuerpo/basculas") }}</div>

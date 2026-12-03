@@ -14,6 +14,7 @@ from dashboard.ajustes import SENSORES, ConfigError, normalizar_config
 
 from . import cambios
 from . import cuerpo_forma as cf
+from . import cuerpo_importar as ci
 from .deps import actual, formulario, get_db, render
 from .modelos import Ajustes, Cambio, Plan, Subida, Usuario, ahora
 from .errores import ErrorT, texto
@@ -424,38 +425,42 @@ def guardar(request, form, usuario, db, atleta_id, fecha=None):
 MAX_HOJA_BYTES = 8 * 1024 * 1024
 
 
-def _leer_hoja(request, db, atleta, archivo) -> tuple[dict, str | None]:
+def _leer_hoja(request, db, atleta, archivo) -> tuple[dict, str | None, list]:
     """Lee la hoja subida (nunca se guarda). Devuelve (campos, clave i18n del aviso o None). Sin Haiku si hay peso de Excel/PDF.
-    Los campos traen `origen`: csv (CSV/Excel) o foto (PDF/imagen). La lectura puede traer `bascula` (G3)."""
+    Los campos traen `origen`: csv (CSV/Excel) o foto (PDF/imagen). La lectura puede traer `bascula` (G3).
+    El tercer valor son todas las filas de un CSV/Excel de tabla (G4); [] en lo demás."""
     from . import inbody_haiku, inbody_lectura as il
     datos = archivo.file.read(MAX_HOJA_BYTES + 1) if archivo is not None and getattr(archivo, "filename", "") else b""
     if not datos:
-        return {}, "cuerpo.subir_sin_archivo"
+        return {}, "cuerpo.subir_sin_archivo", []
     if len(datos) > MAX_HOJA_BYTES:
-        return {}, "cuerpo.subir_grande"
+        return {}, "cuerpo.subir_grande", []
     tipo = il.detectar_tipo(datos)
     if tipo is None:
-        return {}, "cuerpo.subir_formato"
+        return {}, "cuerpo.subir_formato", []
     origen = "csv" if tipo in ("xlsx", "csv") else "foto"
     campos: dict = {}
+    filas: list = []
     if tipo == "xlsx":
-        campos = il.extraer_excel(datos)
+        filas = il.mediciones_excel(datos)
+        campos = il.la_mas_nueva(filas) or il.extraer_excel(datos)
     elif tipo == "csv":
-        campos = il.extraer_csv(datos)
+        filas = il.mediciones_csv(datos)
+        campos = il.la_mas_nueva(filas)
     elif tipo == "pdf":
         campos = il.extraer_campos(il.leer_pdf(datos))
     if campos.get("peso_kg") is not None:
-        return {**campos, "origen": origen}, None
+        return {**campos, "origen": origen}, None, filas
     s = request.app.state.settings
     if not s.anthropic_api_key:
-        return campos, "cuerpo.subir_sin_ia"
+        return campos, "cuerpo.subir_sin_ia", []
     if inbody_haiku.lecturas_del_mes(db, atleta.id) >= inbody_haiku.LECTURAS_HAIKU_MES:
-        return campos, "cuerpo.subir_tope"
+        return campos, "cuerpo.subir_tope", []
     db.commit()   # suelta la conexión antes de la llamada de red
     leido = inbody_haiku.leer_imagen(s, datos, tipo)
     inbody_haiku.registrar_lectura(db, atleta.id)
     db.commit()
-    return ({**leido, "origen": "foto"} if leido else campos), None
+    return ({**leido, "origen": "foto"} if leido else campos), None, []
 
 
 def subir(request, form, usuario, db, atleta_id):
@@ -468,11 +473,21 @@ def subir(request, form, usuario, db, atleta_id):
     previa = _por_fecha(meds, orig) if orig else None
     if orig and previa is None:
         raise HTTPException(404)
-    campos, clave = _leer_hoja(request, db, atleta, form.get("archivo"))
+    campos, clave, filas = _leer_hoja(request, db, atleta, form.get("archivo"))
     if clave in ("cuerpo.subir_sin_archivo", "cuerpo.subir_grande", "cuerpo.subir_formato"):
         return render(request, "cuerpo.html", status=400, error=t(clave), ok=None,
                       meds=sorted(meds, key=lambda x: x["fecha"], reverse=True),
                       completas=lambda x: all(x.get(k) is not None for k in ("peso_kg", "mme_kg", "pgc")), **ctx(db, usuario, atleta))
+    if not orig and len(filas) > 1:   # varias mediciones: vista previa y confirmar (nada se guarda aún)
+        plan = ci.preparar(filas, meds)
+        if len(plan["lote"]) > 1:
+            payload, firma = ci.firmar(request.app.state.settings.secret_key, atleta.id, filas)
+            return render(request, "cuerpo_importar.html", plan=plan, payload=payload, firma=firma,
+                          nombre_bascula=lambda b: cf.nombre_bascula(b, t), **ctx(db, usuario, atleta))
+        validas = [f for f in filas if ci.fila_valida(f)]
+        if len(plan["lote"]) == 1 and validas:   # una sola sirve: flujo de siempre con esa (no la más nueva a secas)
+            from . import inbody_lectura as il
+            campos = {**il.la_mas_nueva(validas), "origen": "csv"}
     leido = cf.leido_a_valores(campos)
     med = {**cf.valores_form(previa), **leido} if previa else leido   # lo leído pisa; lo demás se conserva
     fecha_leida = leido.get("fecha")
@@ -494,6 +509,24 @@ def subir(request, form, usuario, db, atleta_id):
         aviso = t(clave) if clave else t("cuerpo.subir_nada")
     return render(request, "cuerpo_form.html", error=None, aviso_hoja=aviso,
                   **ctx_form(db, usuario, atleta, request, med, bascula, True, origen, orig))
+
+
+def importar(request, form, usuario, db, atleta_id):
+    """Confirma el lote de la vista previa: se revalida todo y se guarda en UN solo cambio (un deshacer)."""
+    atleta, redir = resolver(db, usuario, atleta_id)
+    if redir:
+        return redir
+    filas = ci.verificar(request.app.state.settings.secret_key, atleta.id, form.get("payload"), form.get("firma"))
+    if filas is None:
+        raise HTTPException(400, "Datos alterados")
+    meds = _cargar(db, atleta)
+    plan = ci.preparar(filas, meds)
+    if not plan["lote"]:
+        raise HTTPException(400, "Nada que importar")
+    n, m = len(plan["lote"]), len(plan["reemplazan"])
+    desc = f"Importó {n} mediciones InBody" + (f" ({m} reemplazadas)" if m else "")
+    cambios.aplicar_cambio(db, atleta, usuario, cambios.via_de(usuario, atleta), desc, {"inbody": ci.fusionar(meds, plan["lote"])})
+    return RedirectResponse(f"{prefijo(usuario, atleta)}/cuerpo?ok=importadas", 303)
 
 
 def borrar(request, form, usuario, db, atleta_id, fecha):
@@ -524,6 +557,10 @@ def cuerpo_subir_post(request: Request, atleta_id: int | None = None, form=Depen
     return subir(request, form, usuario, db, atleta_id)
 
 
+def cuerpo_importar_post(request: Request, atleta_id: int | None = None, form=Depends(formulario), usuario=Depends(actual), db=Depends(get_db)):
+    return importar(request, form, usuario, db, atleta_id)
+
+
 def cuerpo_editar(request: Request, fecha: str, atleta_id: int | None = None, usuario=Depends(actual), db=Depends(get_db)):
     return formulario_get(request, usuario, db, atleta_id, fecha)
 
@@ -541,6 +578,7 @@ for base in ("", "/a/{atleta_id}"):
     router.get(f"{base}/cuerpo/nuevo")(cuerpo_nuevo)
     router.post(f"{base}/cuerpo/nuevo")(cuerpo_nuevo_post)
     router.post(f"{base}/cuerpo/subir")(cuerpo_subir_post)
+    router.post(f"{base}/cuerpo/importar")(cuerpo_importar_post)
     router.get(base + "/cuerpo/{fecha}/editar")(cuerpo_editar)
     router.post(base + "/cuerpo/{fecha}/editar")(cuerpo_editar_post)
     router.post(base + "/cuerpo/{fecha}/borrar")(cuerpo_borrar)
