@@ -1,30 +1,26 @@
 """Forma única de una medición InBody. `convertir` pasa la forma vieja (núcleo plano + bloques de la hoja) a la nueva:
 
-    {"fecha", "hora"?, "nota"?, "bascula": "inbody120"|"570"|"generica"|"no_reconocida", "origen"?,
+    {"fecha", "hora"?, "nota"?, "bascula"?: etiqueta («InBody 270»), "origen"?,
      <claves planas del catálogo, siempre números>,
      "rangos": {clave: [min, max]}, "pct": {clave: n}, "estimados": [clave]}
 
-Las escalas y los rangos normales fijos de cada báscula viven en su template, no en la medición; si una medición vieja
-trae unos distintos, se conservan: `rangos["<clave>:normal"]` y `escalas[<clave>]`. Las impedancias no se guardan.
+Las escalas y los rangos normales fijos de las barras viven en el acomodo único, no en la medición; si una medición trae unos
+distintos, se conservan: `rangos["<clave>:normal"]` y `escalas[<clave>]`. Las impedancias no se guardan.
 El rango normal del % de grasa (`pgc`) no es fijo: depende de la persona y se guarda como `rangos["pgc"]` (un
 `rangos["pgc:normal"]` viejo pasa ahí). Función pura e idempotente; conserva fecha, hora, nota y cualquier clave desconocida.
 """
 import copy
 
-from . import template
+from . import barras, etiqueta
 
 VISCERAL_FIJO = [1, 9]
 BLOQUES = ("composicion", "musculo_grasa", "obesidad", "control_peso", "investigacion", "segmental_magra", "segmental_grasa",
            "grasa_visceral_rango")
 _BARRA_CLAVE = {"peso": "peso_kg", "mme": "mme_kg", "masa_grasa": "masa_grasa_kg", "imc": "imc", "pgc": "pgc"}
-NORMAL_PERSONAL = ("pgc",)   # barras cuya franja normal sale del rango personal de la hoja (`rangos[clave]`), no del template
+NORMAL_PERSONAL = ("pgc",)   # barras cuya franja normal sale del rango personal de la hoja (`rangos[clave]`), no del acomodo
 SEGMENTOS = ("brazo_izq", "brazo_der", "tronco", "pierna_izq", "pierna_der")
-
-
-def _barras_fijas(id_bascula: str) -> dict:
-    """{clave: {escala, normal}} de las barras del template."""
-    t = template(id_bascula) or {}
-    return {f["clave"]: f for g in t.get("grupos", []) if g.get("tipo") == "barras" for f in g["filas"]}
+BARRAS_KG = ("peso_kg", "mme_kg", "masa_grasa_kg")   # barras en % del estándar: con su rango en kg el % es exacto
+_BASCULA_VIEJA = "InBody 120"   # la forma vieja (bloques de la hoja) solo se capturó de esa báscula
 
 
 def _normal_personal(m: dict) -> None:
@@ -39,36 +35,53 @@ def _normal_personal(m: dict) -> None:
         m["rangos"] = rangos
 
 
+def _etiquetar(m: dict) -> None:
+    """`bascula` queda como etiqueta limpia (un id viejo se traduce); sin etiqueta, sin la clave."""
+    if "bascula" in m:
+        e = etiqueta(m.pop("bascula"))
+        if e:
+            m["bascula"] = e
+
+
 def restaurar_pgc_normal(med: dict) -> dict:
-    """Copia de la medición; si es de la InBody120 con hoja completa (`pct` de peso, mme o masa grasa) y trae `pgc` pero no
-    `rangos["pgc"]`, lo pone en [10, 20] (el fijo del template viejo, que la conversión G1 no guardó). Idempotente."""
+    """Copia de la medición; si es de la InBody 120 (id viejo o etiqueta) con hoja completa (`pct` de peso, mme o masa grasa) y
+    trae `pgc` pero no `rangos["pgc"]`, lo pone en [10, 20] (el fijo de su regla vieja, que la conversión G1 no guardó).
+    Idempotente."""
     m = copy.deepcopy(med)
     pct, rangos = m.get("pct"), m.get("rangos")
-    if (m.get("bascula") == "inbody120" and isinstance(pct, dict) and m.get("pgc") is not None
-            and any(pct.get(k) is not None for k in ("peso_kg", "mme_kg", "masa_grasa_kg"))
-            and not (isinstance(rangos, dict) and rangos.get("pgc"))):
+    if (etiqueta(m.get("bascula")) == _BASCULA_VIEJA and isinstance(pct, dict) and m.get("pgc") is not None
+            and any(pct.get(k) is not None for k in BARRAS_KG) and not (isinstance(rangos, dict) and rangos.get("pgc"))):
         m["rangos"] = {**(rangos if isinstance(rangos, dict) else {}), "pgc": [10, 20]}
     return m
 
 
-def pct_de_barras(med: dict, tpl: dict | None) -> dict:
-    """{clave: %} de las barras de peso y masa grasa que no traen `pct` pero sí su rango personal: el % es valor / estándar,
-    con estándar = mínimo del rango / (inicio de la franja normal fija del template / 100). No se marca estimado. Solo actúa si
-    el template trae `pct_barras: calcular_de_rangos`."""
-    if (tpl or {}).get("pct_barras") != "calcular_de_rangos":
-        return {}   # solo con la marca explícita del template (la 570 estima; la genérica no tiene barras)
-    rangos, pct = med.get("rangos") or {}, med.get("pct") or {}
+def _numero(v) -> bool:
+    return isinstance(v, (int, float)) and not isinstance(v, bool)
+
+
+def pct_de_barras(med: dict) -> dict:
+    """{clave: %} exacto de cada barra en kg cuya medición trae su rango personal: valor / estándar, con estándar = mínimo del
+    rango / (inicio de la franja normal / 100). Solo devuelve las que no tienen `pct` o lo tienen estimado (quien lo aplica debe
+    quitarlas de `estimados`): un % impreso en la hoja no se pisa. Sin rango no se calcula (lo estima quien lee la barra)."""
+    rangos, pct, estimados = med.get("rangos") or {}, med.get("pct") or {}, med.get("estimados") or []
     out = {}
-    for g in (tpl or {}).get("grupos", []):
-        if g.get("tipo") != "barras" or g.get("id") != "musculo_grasa":
+    for k in BARRAS_KG:
+        v, par = med.get(k), rangos.get(k)
+        normal = rangos.get(f"{k}:normal") or barras()[k]["normal"]
+        if ((pct.get(k) is not None and k not in estimados) or not _numero(v) or not isinstance(par, (list, tuple))
+                or len(par) != 2 or not _numero(par[0]) or par[0] <= 0 or not normal[0]):
             continue
-        for f in g["filas"]:
-            k, normal, par, v = f["clave"], f.get("normal"), rangos.get(f["clave"]), med.get(f["clave"])
-            if (pct.get(k) is not None or not normal or not normal[0] or not isinstance(v, (int, float)) or isinstance(v, bool)
-                    or not isinstance(par, (list, tuple)) or len(par) != 2 or not isinstance(par[0], (int, float)) or par[0] <= 0):
-                continue
-            out[k] = round(v / (par[0] / (normal[0] / 100)) * 100)
+        out[k] = round(v / (par[0] / (normal[0] / 100)) * 100)
     return out
+
+
+def con_pct_de_barras(med: dict) -> dict:
+    """La medición (copia superficial) con los `pct` exactos puestos y fuera de `estimados`."""
+    exactos = pct_de_barras(med)
+    if not exactos:
+        return med
+    return {**med, "pct": {**(med.get("pct") or {}), **exactos},
+            "estimados": [k for k in med.get("estimados") or [] if k not in exactos]}
 
 
 def convertir(med: dict) -> dict:
@@ -76,10 +89,12 @@ def convertir(med: dict) -> dict:
     m = copy.deepcopy(med)
     _normal_personal(m)
     if not any(k in m for k in BLOQUES):
-        m.setdefault("bascula", "generica")
+        _etiquetar(m)
         return m
-    m.setdefault("bascula", "inbody120" if any(k != "grasa_visceral_rango" and k in m for k in BLOQUES) else "generica")
-    fijas = _barras_fijas(m["bascula"])
+    if "bascula" not in m and any(k != "grasa_visceral_rango" and k in m for k in BLOQUES):
+        m["bascula"] = _BASCULA_VIEJA
+    _etiquetar(m)
+    fijas = barras()
     rangos, pct, est = dict(m.get("rangos") or {}), dict(m.get("pct") or {}), list(m.get("estimados") or [])
     escalas = dict(m.get("escalas") or {})
 

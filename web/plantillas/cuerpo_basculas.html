@@ -7,12 +7,7 @@
 <h1 class="pag-t">{{ t("cbas.titulo") }}</h1>
 <p class="pag-s">{{ t("cbas.ayuda") }}</p>
 {% for b in tarjetas %}
-{% call tarjeta(generica_nombre if b.id == "generica" else b.nombre) %}
-  <p class="pag-s"><strong>{{ t("cbas.reconoce") }}</strong>
-    {% if b.modelos %}{{ t("cbas.modelo") }}: {{ b.modelos|join(", ") }}.{% endif %}
-    {% if b.encabezados %}{{ t("cbas.encabezados") }}: {{ b.encabezados|join(", ") }}.{% endif %}
-    {% if not b.modelos and not b.encabezados %}{{ t("cbas.sin_reconocer") }}{% endif %}</p>
-  {% if b.unidades %}<p class="pag-s"><strong>{{ t("cbas.unidades") }}</strong> {% for k, v in b.unidades.items() %}{{ t("cbas.u." ~ k) }}: {{ v }}{{ ", " if not loop.last }}{% endfor %}</p>{% endif %}
+{% call tarjeta(b.nombre) %}
   <div class="tabla-scroll"><table class="zonas-tabla cuerpo-tabla">
     <thead><tr><th>{{ t("cdatos.campo") }}</th><th>{{ t("cbas.clave") }}</th><th>{{ t("cbas.unidad") }}</th><th>{{ t("cbas.valido") }}</th><th>{{ t("cbas.rango_personal") }}</th><th>{{ t("cbas.pct") }}</th></tr></thead>
     <tbody>

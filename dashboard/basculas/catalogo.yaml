@@ -12,7 +12,7 @@ claves:
     etiquetas: {en: ["Skeletal Muscle Mass", "Skeletal Muscle Mass(kg)", "SMM"], es: ["Masa muscular esquelética", "Masa muscular esquelética(kg)"]}}
   masa_grasa_kg: {unidad: "kg", rango: [1, 250], entero: false,
     etiquetas: {en: ["Body Fat Mass", "Body Fat Mass(kg)"], es: ["Masa grasa corporal", "Masa grasa corporal(kg)"]}}
-  puntuacion: {unidad: "puntos", rango: [0, 100], entero: true,
+  puntuacion: {unidad: "puntos", rango: [0, 120], entero: true,
     etiquetas: {en: ["InBody Score"], es: ["Puntuación InBody"]}}
   grasa_visceral: {unidad: "nivel", rango: [0, 40], entero: true,
     etiquetas: {en: ["Visceral Fat Level", "Visceral Fat Level(Level)"], es: ["Nivel de grasa visceral"]}}
@@ -108,3 +108,9 @@ claves:
     etiquetas: {en: ["Upper"], es: ["Equilibrio superior"]}}
   equilibrio_inferior: {unidad: "nivel", rango: [0, 2], entero: true,
     etiquetas: {en: ["Lower"], es: ["Equilibrio inferior"]}}
+  masa_libre_grasa_kg: {unidad: "kg", rango: [10, 150], entero: false,
+    etiquetas: {en: ["Fat Free Mass", "Fat Free Mass(kg)", "FFM"], es: ["Masa libre de grasa", "Masa libre de grasa(kg)"]}}
+  kcal_recomendadas: {unidad: "kcal", rango: [800, 6000], entero: true,
+    etiquetas: {en: ["Recommended calorie intake", "Recommended Calorie Intake(kcal)"], es: ["Ingesta calórica recomendada", "Ingesta calórica recomendada(kcal)"]}}
+  agua_total_masa_magra_pct: {unidad: "%", rango: [50, 90], entero: false,
+    etiquetas: {en: ["TBW/LBM", "TBW/LBM(%)"], es: ["ACT/MMT", "ACT/MMT(%)"]}}

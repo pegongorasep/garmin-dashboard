@@ -13,30 +13,25 @@
   <input type="hidden" name="csrf" value="{{ csrf }}">
   {# Enter en un campo manda el primer botón: este, que guarda. #}
   <button class="subir-oculto" type="submit" tabindex="-1" aria-hidden="true">{{ t("comun.guardar") }}</button>
-  {% if not fija %}
-  <div class="cuerpo-bascula-sel pila">
-    {{ seleccion(t("cform.bascula"), "bascula", opciones_bascula, bascula, ayuda=t("cform.bascula_ayuda")) }}
-    <div class="acciones"><button class="boton sec chico" type="submit" name="accion" value="cambiar_bascula" formnovalidate>{{ t("cform.bascula_cambiar") }}</button></div>
-  </div>
-  {% else %}<input type="hidden" name="bascula" value="{{ bascula }}">{% endif %}
   <input type="hidden" name="origen" value="{{ origen }}">
   <input type="hidden" name="estimados" value="{{ med.get('estimados', '') }}">
   {% for k, v in med.items() if k.startswith('escala_') %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
-  {% if fija %}<input type="hidden" name="fija" value="1">
-  <p class="cuerpo-bascula"><span class="campo-t">{{ t("cform.bascula") }}</span> <strong>{{ bascula_nombre }}</strong></p>{% endif %}
   {{ campo(t("cform.fecha"), "fecha", tipo="date", valor=med.get('fecha', ''), requerido=True) }}
   {{ campo(t("cform.hora"), "hora", valor=med.get('hora', ''), opcional=t("comun.opcional"), placeholder="08:34", extra={"maxlength": 5}) }}
+  {{ campo(t("cform.bascula"), "bascula", valor=med.get('bascula', ''), opcional=t("comun.opcional"), ayuda=t("cform.bascula_ayuda"), extra={"maxlength": 40}) }}
   {% for grupo, filas in grupos %}
   {% call tarjeta(t("cform.g." ~ grupo), "cuerpo-grupo") %}
   {% for c in filas %}
   {{ campo(t('ib.c.' ~ c.clave) ~ (' (' ~ c.unidad ~ ')' if c.unidad else '') ~ (' *' if c.obligatorio else ''), c.clave, valor=med.get(c.clave, ''), requerido=c.obligatorio, opcional=None if c.obligatorio else t("comun.opcional"), placeholder=t('cm_ej.' ~ c.clave) if c.ejemplo else None, extra={"inputmode": "decimal"}) }}
-  {% if c.rango or c.pct %}
+  {% set con_rango = c.rango or med.get(c.clave ~ "_min") is not none %}
+  {% set con_pct = c.pct or med.get(c.clave ~ "_pct") is not none %}
+  {% if con_rango or con_pct %}
   <div class="cuerpo-extras">
-    {% if c.rango %}
+    {% if con_rango %}
     {{ campo(t("cform.min"), c.clave ~ "_min", valor=med.get(c.clave ~ "_min", ''), opcional=t("comun.opcional"), corto=True, extra={"inputmode": "decimal"}) }}
     {{ campo(t("cform.max"), c.clave ~ "_max", valor=med.get(c.clave ~ "_max", ''), opcional=t("comun.opcional"), corto=True, extra={"inputmode": "decimal"}) }}
     {% endif %}
-    {% if c.pct %}{{ campo(t("cform.pct"), c.clave ~ "_pct", valor=med.get(c.clave ~ "_pct", ''), opcional=t("comun.opcional"), corto=True, extra={"inputmode": "decimal"}) }}{% endif %}
+    {% if con_pct %}{{ campo(t("cform.pct"), c.clave ~ "_pct", valor=med.get(c.clave ~ "_pct", ''), opcional=t("comun.opcional"), corto=True, extra={"inputmode": "decimal"}) }}{% endif %}
   </div>
   {% endif %}
   {% endfor %}

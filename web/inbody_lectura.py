@@ -152,25 +152,6 @@ def _fecha_de_celda(c) -> tuple[str | None, str | None]:
     return _fecha_hora([[t]]) if t else (None, None)
 
 
-def _bascula_de_tabla(nombres: list[str], dispositivo: str | None, claves: set[str]) -> str:
-    """El template de una tabla: por la columna del dispositivo, si no por los encabezados. Con dispositivo o encabezados
-    que no coinciden con ninguno: `no_reconocida`; la genérica solo si todo lo leído cabe en ella (sin pista)."""
-    plantillas = [t for i, t in basculas.templates().items() if i != basculas.GENERICA]
-    if dispositivo:
-        d = _norm(dispositivo)
-        for t in plantillas:
-            modelos = {_norm(x) for x in (t.get("reconocer") or {}).get("modelo", [])} | {_norm(t["id"])}
-            if d in modelos or d.replace("inbody ", "").replace("inbody", "").strip() in modelos:
-                return str(t["id"])
-        return basculas.NO_RECONOCIDA
-    for t in plantillas:
-        enc = [_norm(x) for x in (t.get("reconocer") or {}).get("encabezados", [])]
-        if enc and all(e in nombres for e in enc):
-            return str(t["id"])
-    gen = {c["clave"] for c in basculas.templates()[basculas.GENERICA]["campos"]}
-    return basculas.GENERICA if claves <= gen else basculas.NO_RECONOCIDA
-
-
 def encabezados_de_tabla(filas: list[list]) -> list[str]:
     """Los nombres de columna (normalizados, sin unidad) de la fila de títulos de una tabla de InBody; nunca valores."""
     etq = _etiquetas_catalogo()
@@ -197,7 +178,7 @@ def encabezados_excel(datos: bytes) -> list[str]:
 def mediciones_de_tabla(filas: list[list]) -> list[dict]:
     """Todas las mediciones de una tabla de InBody (CSV o Excel: una fila de títulos y una medición por fila). Cada una trae
     las claves del catálogo con valor válido (todas las columnas con etiqueta; unidades del encabezado convertidas), `fecha`,
-    `hora` y `bascula` (id del template, `generica` o `no_reconocida`). [] si no parece una tabla de InBody."""
+    `hora` y, si hay columna de equipo, `bascula` (etiqueta del modelo). [] si no parece una tabla de InBody."""
     etq = _etiquetas_catalogo()
     for i_cab, cab in enumerate(filas[:10]):
         cols = [_encabezado(c) for c in cab]
@@ -229,7 +210,9 @@ def mediciones_de_tabla(filas: list[list]) -> list[dict]:
         disp = str(fila[i_disp]).strip() if i_disp is not None and i_disp < len(fila) and fila[i_disp] is not None else ""
         if disp.endswith(".0"):
             disp = disp[:-2]
-        med["bascula"] = _bascula_de_tabla(nombres, disp or None, set(mapa.values()))
+        etiqueta = basculas.modelo_a_etiqueta(disp or None)
+        if etiqueta:
+            med["bascula"] = etiqueta
         out.append(med)
     return out
 

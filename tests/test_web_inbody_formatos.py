@@ -68,16 +68,16 @@ def test_foto_guarda_modelo_sin_valores(web_ctx):
         assert formatos.registrar(db, db.get(Usuario, uid), "foto", "TANITA bc-418  " + "x" * 200, None) is None   # misma firma hoy
 
 
-def test_haiku_devuelve_modelo_leido():
+def test_haiku_devuelve_la_otra_marca():
     import httpx
     from web import inbody_haiku as h
     from web.config import Settings
 
     def f(req):
-        t = "no_reconocida: Tanita BC-418" if json.loads(req.content)["max_tokens"] == 100 else '{"peso_kg": 70}'
+        t = "Tanita BC-418" if json.loads(req.content)["max_tokens"] == 100 else '{"peso_kg": 70}'
         return httpx.Response(200, json={"content": [{"type": "text", "text": t}]})
     out = h.leer_imagen(Settings(anthropic_api_key="k"), b"x", "png", httpx.Client(transport=httpx.MockTransport(f)))
-    assert out["bascula"] == "no_reconocida" and out["modelo_leido"] == "Tanita BC-418"
+    assert out == {"peso_kg": 70, "bascula": "Tanita BC-418"}
 
 
 def test_admin_lista_y_no_admin_no(web_ctx):

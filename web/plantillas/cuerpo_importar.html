@@ -13,7 +13,7 @@
   <thead><tr><th>{{ t("cform.fecha") }}</th><th>{{ t("cform.hora") }}</th><th>{{ t("cform.bascula") }}</th><th>{{ t("ib.c.peso_kg") }}</th><th>{{ t("ib.c.pgc") }}</th><th>{{ t("ib.c.mme_kg") }}</th><th></th></tr></thead>
   <tbody>
   {% for f in plan.filas %}
-  <tr><td>{{ f.fecha }}</td><td>{{ f.hora }}</td><td>{{ nombre_bascula(f.bascula) if f.bascula else "" }}</td><td>{{ f.peso_kg if f.peso_kg is not none else "" }}</td><td>{{ f.pgc if f.pgc is not none else "" }}</td><td>{{ f.mme_kg if f.mme_kg is not none else "" }}</td>
+  <tr><td>{{ f.fecha }}</td><td>{{ f.hora }}</td><td>{{ f.bascula }}</td><td>{{ f.peso_kg if f.peso_kg is not none else "" }}</td><td>{{ f.pgc if f.pgc is not none else "" }}</td><td>{{ f.mme_kg if f.mme_kg is not none else "" }}</td>
     <td>{{ t("cimp.e_" ~ f.estado) }}{% if f.motivo %} · {{ t("cimp.m_" ~ f.motivo) }}{% endif %}</td></tr>
   {% endfor %}
   </tbody>

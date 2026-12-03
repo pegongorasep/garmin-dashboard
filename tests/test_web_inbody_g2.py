@@ -1,4 +1,4 @@
-"""G2 InBody: formulario por báscula, editar con foto, confirmar al sobrescribir, básculas que leemos y datos guardados."""
+"""InBody: formulario, editar con foto, confirmar al sobrescribir, básculas que leemos y datos guardados."""
 import io
 import re
 
@@ -37,19 +37,13 @@ def _campos(html):
     return set(re.findall(r'<input type="[a-z]+" name="([a-z_0-9]+)"', html))
 
 
-def test_selector_y_campos_por_template(web_ctx):
+def test_un_solo_formulario_con_la_bascula_como_texto(web_ctx):
     uid, cl = nuevo(web_ctx)
-    gen = cl.get("/cuerpo/nuevo").text
-    assert 'value="generica" selected' in gen and 'name="bascula"' in gen
-    assert "agua_l" not in _campos(gen) and "imc" in _campos(gen)
-    c120 = _campos(cl.get("/cuerpo/nuevo?bascula=inbody120").text)
-    assert {"agua_l", "agua_l_min", "agua_l_max", "peso_kg_pct", "magra_brazo_izq_kg_pct", "tmb_kcal_min"} <= c120
-    assert "pgc_min" in c120 and "angulo_fase" not in c120   # el rango normal del % de grasa es de la persona
-    c570 = _campos(cl.get("/cuerpo/nuevo?bascula=570").text)
-    assert {"angulo_fase", "agua_intra_l", "pgc_min", "mme_kg_pct"} <= c570
-    assert "peso_kg_min" not in c570 and "agua_l_min" not in c570   # la 570 no trae rangos personales (solo el normal del % de grasa)
-    assert 'value="inbody120" selected' in cl.get("/cuerpo/nuevo?bascula=inbody120").text
-    assert "agua_l" not in _campos(cl.get("/cuerpo/nuevo?bascula=rara").text)   # id raro = genérica
+    h = cl.get("/cuerpo/nuevo").text
+    c = _campos(h)
+    assert {"bascula", "agua_l", "agua_l_min", "agua_l_max", "peso_kg_pct", "mme_kg_min", "magra_brazo_izq_kg_pct", "tmb_kcal_min",
+            "pgc_min", "angulo_fase", "kcal_recomendadas", "ecw_tronco"} <= c
+    assert 'name="bascula" value=""' in h and "cambiar_bascula" not in h
 
 
 def test_guardar_forma_unica_con_rangos_y_pct(web_ctx):
@@ -58,7 +52,7 @@ def test_guardar_forma_unica_con_rangos_y_pct(web_ctx):
               peso_kg_min="59.2", peso_kg_max="80.2", peso_kg_pct="125", magra_tronco_kg="30", magra_tronco_kg_pct="107.2", tmb_kcal="1802")
     assert r.status_code == 303
     v = _med(web_ctx, uid)
-    assert v["bascula"] == "inbody120" and v["origen"] == "manual" and v["agua_l"] == 45.2 and v["tmb_kcal"] == 1802
+    assert v["bascula"] == "InBody 120" and v["origen"] == "manual" and v["agua_l"] == 45.2 and v["tmb_kcal"] == 1802
     assert v["rangos"] == {"agua_l": [39.2, 47.9], "peso_kg": [59.2, 80.2]} and v["pct"] == {"peso_kg": 125, "magra_tronco_kg": 107.2}
     assert v["masa_grasa_kg"] == 16.0   # se calcula si falta
 
@@ -96,22 +90,23 @@ def test_editar_trae_todos_los_campos_y_conserva_lo_que_no_maneja(web_ctx):
 def test_subir_prellena_con_bascula_y_origen(web_ctx):
     uid, cl = nuevo(web_ctx)
     r = _subir(cl, _xlsx([["Weight", 80.5], ["Percent Body Fat", 18.4], ["Date", "2026-11-20"]]))
-    assert 'name="bascula" value="generica"' in r.text and 'name="fija" value="1"' in r.text and 'name="origen" value="csv"' in r.text
-    assert 'name="bascula" value="generica"' in r.text and "<strong>Genérica</strong>" in r.text
-    assert 'name="bascula" value="generica" selected' not in r.text   # fija: sin selector
+    assert 'name="bascula" value=""' in r.text and 'name="origen" value="csv"' in r.text
+    r = _subir(cl, _xlsx([["Date", "Measurement device.", "Weight(kg)", "Percent Body Fat(%)", "Skeletal Muscle Mass(kg)"],
+                          ["20261120080000", 270, 80.5, 18.4, 35]]))
+    assert 'name="bascula" value="InBody 270"' in r.text
 
 
 def test_subir_en_editar_pisa_conserva_y_avisa_de_otra_fecha(web_ctx):
     uid, cl = nuevo(web_ctx)
     with web_ctx.sesiones() as db:
-        db.add(InBody(usuario_id=uid, fecha="2026-11-20", valores={"fecha": "2026-11-20", "bascula": "inbody120", "peso_kg": 80, "pgc": 20,
+        db.add(InBody(usuario_id=uid, fecha="2026-11-20", valores={"fecha": "2026-11-20", "bascula": "InBody 120", "peso_kg": 80, "pgc": 20,
                                                                     "mme_kg": 35, "agua_l": 45, "origen": "manual"}))
         db.commit()
     r = _subir(cl, _xlsx([["Weight", 82.5], ["Date", "2026-11-25"]]), editar="2026-11-20")
     assert r.status_code == 200
     assert 'name="peso_kg" value="82.5"' in r.text and 'name="agua_l" value="45"' in r.text   # lo leído pisa, lo demás se conserva
     assert 'name="fecha" value="2026-11-20"' in r.text and "2026-11-25" in r.text and "fecha del formulario" in r.text
-    assert 'action="/cuerpo/2026-11-20/editar"' in r.text and "<strong>InBody 120</strong>" in r.text
+    assert 'action="/cuerpo/2026-11-20/editar"' in r.text and 'name="bascula" value="InBody 120"' in r.text
     assert _med(web_ctx, uid)["peso_kg"] == 80   # nada se guardó
     assert _subir(cl, _xlsx([["Weight", 82.5]]), editar="2026-01-01").status_code == 404
 
@@ -157,23 +152,23 @@ def test_editar_la_propia_no_pide_confirmacion(web_ctx):
 def test_basculas_que_leemos(web_ctx):
     uid, cl = nuevo(web_ctx)
     h = cl.get("/cuerpo/basculas").text
-    for s in ("InBody 120", "InBody 570", "Genérica", "angulo_fase", "Trae rango personal", "55 · 70 · 85", "18.5 – 25", "Rango válido"):
+    for s in ("InBody", "angulo_fase", "Trae rango personal", "55 · 70 · 85", "18.5 – 25", "Rango válido", "el de tu hoja"):
         assert s in h, s
     assert "/cuerpo/basculas" in cl.get("/cuerpo").text
     assert cl.post("/cuerpo/basculas", data={}).status_code in (403, 405)
 
 
-def test_datos_guardados_conteo_falta_y_fuera_del_template(web_ctx):
+def test_datos_guardados_conteo_falta_y_fuera_del_catalogo(web_ctx):
     uid, cl = nuevo(web_ctx)
     with web_ctx.sesiones() as db:
         db.add(InBody(usuario_id=uid, fecha="2026-11-20", valores={
-            "fecha": "2026-11-20", "bascula": "generica", "origen": "csv", "peso_kg": 80, "pgc": 20, "mme_kg": 35, "agua_l": 44,
+            "fecha": "2026-11-20", "origen": "csv", "peso_kg": 80, "pgc": 20, "mme_kg": 35, "agua_l": 44, "dato_raro": 3,
             "rangos": {"peso_kg": [60, 80]}, "pct": {"peso_kg": 120}}))
         db.commit()
     assert "/cuerpo/2026-11-20/datos" in cl.get("/cuerpo").text
     h = cl.get("/cuerpo/2026-11-20/datos").text
-    assert "Genérica · 3 de 7 datos · origen: un CSV" in h
-    assert "60 – 80" in h and "120" in h and "falta" in h and "Fuera del template" in h and "agua_l" in h
+    assert "Sin báscula · 4 de 10 datos · origen: un CSV" in h
+    assert "60 – 80" in h and "120" in h and "falta" in h and "Fuera del catálogo" in h and "dato_raro" in h
     assert h.index("Peso") < h.index("falta")   # los vacíos van al final
     assert cl.get("/cuerpo/2026-01-01/datos").status_code == 404
 
@@ -183,7 +178,7 @@ def test_datos_guardados_permisos_y_coach(web_ctx):
     uid_c, coach = listo(web_ctx, "coach@x.com", con_plan=False)
     _, otro = nuevo(web_ctx, "otro@x.com")
     with web_ctx.sesiones() as db:
-        db.add(InBody(usuario_id=uid_a, fecha="2026-11-20", valores={"fecha": "2026-11-20", "bascula": "570", "peso_kg": 80, "pgc": 20, "mme_kg": 35}))
+        db.add(InBody(usuario_id=uid_a, fecha="2026-11-20", valores={"fecha": "2026-11-20", "bascula": "InBody 570", "peso_kg": 80, "pgc": 20, "mme_kg": 35}))
         db.commit()
     assert coach.get(f"/a/{uid_a}/cuerpo/2026-11-20/datos").status_code == 404
     assert otro.get(f"/a/{uid_a}/cuerpo/2026-11-20/datos").status_code == 404

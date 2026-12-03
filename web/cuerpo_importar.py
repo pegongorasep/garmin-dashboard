@@ -6,6 +6,8 @@ import hmac
 import json
 from datetime import date
 
+from dashboard import basculas
+
 from . import cuerpo_forma as cf
 from .errores import ErrorT
 
@@ -21,7 +23,6 @@ def fila_valida(fila) -> bool:
 def _medicion(fila: dict, previa: dict | None) -> dict:
     """La medición en forma única de una fila leída; sobre una previa conserva lo que la fila no trae (como el formulario)."""
     plano = {**cf.valores_form(previa), **cf.leido_a_valores(fila)} if previa else cf.leido_a_valores(fila)
-    plano["bascula"] = cf.id_bascula(fila.get("bascula"))
     plano["origen"] = cf.origen_de(fila.get("origen"), "csv")
     return cf.medicion_desde_form(plano, previa)
 
@@ -37,7 +38,7 @@ def preparar(filas, guardadas: list[dict]) -> dict:
         out.append(info)
         if not isinstance(fila, dict):
             continue
-        info.update(hora=str(fila.get("hora") or ""), bascula=cf.id_bascula(fila.get("bascula")),
+        info.update(hora=str(fila.get("hora") or ""), bascula=basculas.etiqueta(fila.get("bascula")) or "",
                     **{k: fila.get(k) for k in cf.OBLIGATORIOS})
         if not fila_valida(fila):
             continue

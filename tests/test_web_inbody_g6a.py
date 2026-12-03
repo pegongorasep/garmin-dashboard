@@ -1,4 +1,4 @@
-"""G6a InBody: template 570 completo (lb, escala del % de grasa, segmental, historial), % de barras explícito,
+"""InBody: hoja en lb completa (escala del % de grasa, segmental, historial), % de barras por medición,
 vista previa con el historial de la hoja y detalles del formulario."""
 import json
 import re
@@ -7,8 +7,7 @@ from types import SimpleNamespace
 import httpx
 
 from ayudas import csrf_de, nuevo
-from dashboard import basculas, i18n
-from dashboard.basculas.forma import pct_de_barras
+from dashboard import i18n
 from web import ajustes_web, inbody_haiku as h
 from web.config import Settings
 from web.modelos import Cambio, InBody
@@ -17,7 +16,7 @@ PNG = b"\x89PNG\r\n\x1a\n" + b"0" * 50
 LB = 0.45359237
 REGLA = [8, 13, 18, 23, 28, 33, 38, 43, 48, 53, 58]
 HOJA_570 = {
-    "peso_kg": 154.0, "mme_kg": 70.5, "masa_grasa_kg": 33.2, "pgc": 21.5, "altura_cm": 68, "imc": 23.4, "agua_l": 90.7,
+    "unidad": "lb", "peso_kg": 154.0, "mme_kg": 70.5, "masa_grasa_kg": 33.2, "pgc": 21.5, "altura_cm": 68, "imc": 23.4, "agua_l": 90.7,
     "agua_intra_l": 56.0, "agua_extra_l": 34.7, "masa_magra_seca_kg": 38.1, "masa_magra_total_kg": 120.8, "razon_ecw": 0.376,
     "control_grasa_kg": -5.2, "control_magra_kg": 2.1, "tmb_kcal": 1640, "grasa_visceral": 6,
     "magra_brazo_izq_kg": 7.1, "magra_tronco_kg": 55.0, "grasa_tronco_kg": 15.2,
@@ -46,7 +45,7 @@ def _leer(hoja=HOJA_570, **kw):
 def test_haiku_570_lb_a_kg_escala_pgc_estimados_segmental_e_historial():
     vistas = []
     out = _leer(vistas=vistas)
-    assert out["bascula"] == "570" and out["peso_kg"] == round(154 * LB, 2) and out["mme_kg"] == round(70.5 * LB, 2)
+    assert out["bascula"] == "InBody 570" and out["peso_kg"] == round(154 * LB, 2) and out["mme_kg"] == round(70.5 * LB, 2)
     assert out["altura_cm"] == 173 and out["agua_l"] == round(90.7 * LB, 2) and out["razon_ecw"] == 0.376
     assert out["magra_brazo_izq_kg"] == round(7.1 * LB, 2) and out["pct"]["magra_brazo_izq_kg"] == 101.5 and out["pgc"] == 21.5
     assert out["control_grasa_kg"] == round(-5.2 * LB, 2) and out["tmb_kcal"] == 1640 and out["grasa_visceral"] == 6
@@ -56,7 +55,7 @@ def test_haiku_570_lb_a_kg_escala_pgc_estimados_segmental_e_historial():
     assert [f["fecha"] for f in hist] == ["2026-11-13", "2026-11-06", "2026-10-30"]
     assert hist[0] == {"fecha": "2026-11-13", "hora": "09:00", "peso_kg": round(156 * LB, 2), "mme_kg": round(70 * LB, 2), "pgc": 22.4, "razon_ecw": 0.378}
     texto2 = json.loads(vistas[1].content)["messages"][0]["content"][1]["text"]
-    assert "historial" in texto2 and "escalas" in texto2 and "estima el de cada barra" in texto2
+    assert "historial" in texto2 and "escalas" in texto2 and "estima el % de la barra" in texto2
     assert json.loads(vistas[1].content)["max_tokens"] == 3000
 
 
@@ -67,24 +66,20 @@ def test_haiku_570_regla_rara_y_hoja_en_kg():
     assert out["peso_kg"] == 70 and out["altura_cm"] == 172
 
 
-def test_prompt_pide_estimar_solo_con_estimar_o_sin_rango():
-    assert "estima el de cada barra" in h._prompt(basculas.template("570"))
-    p120 = h._prompt(basculas.template("inbody120"))
-    assert "solo de mme_kg" in p120 and "historial" not in p120 and "escalas" not in p120
-    assert "estima" not in h._prompt(basculas.template("generica")).split("No inventes")[0].split("`fecha`")[1]
+def test_prompt_pide_rango_o_estimado():
+    p = h._prompt()
+    assert "estima el % de la barra" in p and "si la hoja imprime el rango" in p
 
 
-def test_pct_barras_explicito():
-    med = {"peso_kg": 90, "rangos": {"peso_kg": [60, 81]}}
-    t120, t570 = basculas.template("inbody120"), basculas.template("570")
-    assert t120["pct_barras"] == "calcular_de_rangos" and t570["pct_barras"] == "estimar" and "pct_barras" not in basculas.template("generica")
-    assert pct_de_barras(med, t120) == {"peso_kg": 127}
-    assert pct_de_barras(med, t570) == {} and pct_de_barras(med, basculas.template("generica")) == {} and pct_de_barras(med, None) == {}
+def test_haiku_con_rango_impreso_el_pct_es_exacto_y_el_pgc_impreso_manda():
+    out = _leer({"peso_kg": 90, "pgc": 20, "pct": {"peso_kg": 150, "mme_kg": 104}, "estimados": ["peso_kg", "mme_kg"],
+                 "escalas": {"pgc": REGLA}, "rangos": {"peso_kg": [60, 81], "pgc": [10, 20]}})
+    assert out["pct"] == {"peso_kg": 127, "mme_kg": 104} and out["estimados"] == ["mme_kg"] and out["rangos"]["pgc"] == [10, 20]
 
 
 def _foto(monkeypatch, web_ctx, hoja):
     web_ctx.app.state.settings.anthropic_api_key = "k"
-    monkeypatch.setattr(h, "leer_imagen", lambda s, d, t, cliente=None: {**hoja, "bascula": "570"})
+    monkeypatch.setattr(h, "leer_imagen", lambda s, d, t, cliente=None: {**hoja, "bascula": "InBody 570"})
 
 
 def _subir(cl, url="/cuerpo/subir", **extra):
@@ -103,7 +98,7 @@ def _ocultos(r):
 
 def test_vista_previa_con_historial_estados_y_un_solo_cambio(web_ctx, monkeypatch):
     uid, cl = nuevo(web_ctx)
-    leido = h._validar(HOJA_570, basculas.template("570"))
+    leido = h._validar(HOJA_570)
     _foto(monkeypatch, web_ctx, leido)
     with web_ctx.sesiones() as db:   # 13 nov: guardada a mano (se reemplaza); 6 nov: de CSV (mejor origen, se omite)
         db.add(InBody(usuario_id=uid, fecha="2026-11-13", valores={"fecha": "2026-11-13", "peso_kg": 90, "pgc": 30, "mme_kg": 30, "tmb_kcal": 1700, "origen": "manual"}))
@@ -122,7 +117,7 @@ def test_vista_previa_con_historial_estados_y_un_solo_cambio(web_ctx, monkeypatc
     g = _guardadas(web_ctx, uid)
     assert set(g) == {"2026-11-20", "2026-11-13", "2026-11-06"} and g["2026-11-06"]["peso_kg"] == 91
     nueva = g["2026-11-20"]
-    assert nueva["bascula"] == "570" and nueva["origen"] == "foto" and nueva["escalas"] == {"pgc": REGLA} and nueva["rangos"]["pgc"] == [18, 28]
+    assert nueva["bascula"] == "InBody 570" and nueva["origen"] == "foto" and nueva["escalas"] == {"pgc": REGLA} and nueva["rangos"]["pgc"] == [18, 28]
     assert nueva["estimados"] == ["peso_kg", "mme_kg", "masa_grasa_kg"] and nueva["pct"]["mme_kg"] == 104
     rep = g["2026-11-13"]   # reemplaza: pisa esos campos y conserva lo que ya tenía
     assert rep["peso_kg"] == round(156 * LB, 2) and rep["razon_ecw"] == 0.378 and rep["tmb_kcal"] == 1700 and rep["origen"] == "foto"
@@ -132,14 +127,14 @@ def test_vista_previa_con_historial_estados_y_un_solo_cambio(web_ctx, monkeypatc
 
 def test_hoja_con_historial_sin_filas_validas_sigue_el_formulario(web_ctx, monkeypatch):
     uid, cl = nuevo(web_ctx)
-    _foto(monkeypatch, web_ctx, h._validar({**HOJA_570, "historial": [{"fecha": "2026-11-13", "peso_kg": 150}]}, basculas.template("570")))
+    _foto(monkeypatch, web_ctx, h._validar({**HOJA_570, "historial": [{"fecha": "2026-11-13", "peso_kg": 150}]}))
     r = _subir(cl)
     assert 'name="peso_kg"' in r.text and "Revisa los números" in r.text and 'name="escala_pgc" value="8,13,18' in r.text
 
 
 def test_formulario_con_escala_guarda_escala_y_rango(web_ctx, monkeypatch):
     uid, cl = nuevo(web_ctx)
-    _foto(monkeypatch, web_ctx, h._validar({**HOJA_570, "historial": []}, basculas.template("570")))
+    _foto(monkeypatch, web_ctx, h._validar({**HOJA_570, "historial": []}))
     r = _subir(cl)
     assert 'name="pgc_min" value="18"' in r.text
     d = {k: v for k, v in re.findall(r'name="([a-z_0-9]+)" value="([^"]*)"', r.text)}
@@ -157,24 +152,13 @@ def test_fecha_legible_por_idioma():
     assert ajustes_web.fecha_legible(req("es"), "rara") == "rara"
 
 
-def test_cambiar_bascula_conserva_lo_tecleado_y_no_guarda(web_ctx):
+def test_la_bascula_es_un_texto_que_se_limpia(web_ctx):
     uid, cl = nuevo(web_ctx)
-    r = cl.post("/cuerpo/nuevo", data={"csrf": csrf_de(cl.get("/cuerpo").text), "accion": "cambiar_bascula", "bascula": "570",
-                                       "fecha": "2026-11-20", "peso_kg": "80,5", "pgc": "21", "nota": "x"})
-    assert r.status_code == 200 and 'name="peso_kg" value="80,5"' in r.text and 'name="pgc" value="21"' in r.text
-    assert 'name="angulo_fase"' in r.text and 'value="570" selected' in r.text and "Cambiar báscula" in r.text
-    assert _guardadas(web_ctx, uid) == {}
-    assert 'method="get"' not in r.text.split("cuerpo-bascula-sel")[1][:300]
-
-
-def test_cambiar_bascula_al_editar_no_guarda(web_ctx):
-    uid, cl = nuevo(web_ctx)
-    with web_ctx.sesiones() as db:
-        db.add(InBody(usuario_id=uid, fecha="2026-11-20", valores={"fecha": "2026-11-20", "peso_kg": 80, "pgc": 20, "mme_kg": 35}))
-        db.commit()
-    r = cl.post("/cuerpo/2026-11-20/editar", data={"csrf": csrf_de(cl.get("/cuerpo").text), "accion": "cambiar_bascula", "bascula": "inbody120",
-                                                   "fecha": "2026-11-20", "peso_kg": "99", "pgc": "20", "mme_kg": "35"})
-    assert r.status_code == 200 and 'name="peso_kg" value="99"' in r.text and _guardadas(web_ctx, uid)["2026-11-20"]["peso_kg"] == 80
+    h = cl.get("/cuerpo/nuevo").text
+    assert 'name="bascula"' in h and "<select" not in h.split('name="bascula"')[0][-200:] and "cambiar_bascula" not in h
+    r = cl.post("/cuerpo/nuevo", data={"csrf": csrf_de(h), "fecha": "2026-11-20", "peso_kg": "80", "pgc": "21", "mme_kg": "35",
+                                       "bascula": " InBody   270<> "}, follow_redirects=False)
+    assert r.status_code == 303 and _guardadas(web_ctx, uid)["2026-11-20"]["bascula"] == "InBody 270"
 
 
 def test_vista_previa_avisa_bascula_no_reconocida(web_ctx):
@@ -182,7 +166,7 @@ def test_vista_previa_avisa_bascula_no_reconocida(web_ctx):
     enc = "Date,Measurement device.,Weight(kg),Skeletal Muscle Mass(kg),Percent Body Fat(%)"
     csv = (enc + "\n20261101080000,Zzz 9,80,35,20\n20261108080000,Zzz 9,79,35.2,19.5\n").encode()
     r = cl.post("/cuerpo/subir", data={"csrf": csrf_de(cl.get("/cuerpo").text)}, files={"archivo": ("h.csv", csv)})
-    assert "2 nuevas" in r.text and "No reconocimos esta báscula" in r.text
+    assert "2 nuevas" in r.text and "No reconocimos esta báscula" in r.text and "<td>Zzz 9</td>" in r.text
     ok = cl.post("/cuerpo/subir", data={"csrf": csrf_de(cl.get("/cuerpo").text)},
                  files={"archivo": ("h.csv", (enc + "\n20261101080000,570,80,35,20\n20261108080000,570,79,35.2,19.5\n").encode())})
-    assert "2 nuevas" in ok.text and "No reconocimos" not in ok.text
+    assert "2 nuevas" in ok.text and "No reconocimos" not in ok.text and "<td>InBody 570</td>" in ok.text

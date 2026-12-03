@@ -277,33 +277,6 @@
   ],
   "rangos": [
    {
-    "grupo": "Parámetros de investigación",
-    "max": 2264,
-    "min": 1919,
-    "nombre": "TMB",
-    "unidad": "kcal",
-    "valor": 1846,
-    "zona": "bajo"
-   },
-   {
-    "grupo": "Parámetros de investigación",
-    "max": 0.9,
-    "min": 0.8,
-    "nombre": "Relación cintura-cadera",
-    "unidad": "",
-    "valor": 0.94,
-    "zona": "alto"
-   },
-   {
-    "grupo": "Parámetros de investigación",
-    "max": 110,
-    "min": 90,
-    "nombre": "Grado de obesidad",
-    "unidad": "%",
-    "valor": 133,
-    "zona": "alto"
-   },
-   {
     "grupo": "Composición corporal",
     "max": 48.4,
     "min": 39.6,
@@ -346,6 +319,33 @@
     "nombre": "Peso",
     "unidad": "kg",
     "valor": 93.8,
+    "zona": "alto"
+   },
+   {
+    "grupo": "Parámetros de investigación",
+    "max": 2264,
+    "min": 1919,
+    "nombre": "TMB",
+    "unidad": "kcal",
+    "valor": 1846,
+    "zona": "bajo"
+   },
+   {
+    "grupo": "Parámetros de investigación",
+    "max": 0.9,
+    "min": 0.8,
+    "nombre": "Relación cintura-cadera",
+    "unidad": "",
+    "valor": 0.94,
+    "zona": "alto"
+   },
+   {
+    "grupo": "Parámetros de investigación",
+    "max": 110,
+    "min": 90,
+    "nombre": "Grado de obesidad",
+    "unidad": "%",
+    "valor": 133,
     "zona": "alto"
    }
   ],

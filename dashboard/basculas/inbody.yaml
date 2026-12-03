@@ -1,0 +1,138 @@
+# Acomodo único de la hoja InBody (todos los modelos). El modelo es solo una etiqueta (`bascula`). Lo que la medición trae
+# se muestra; lo que no, no. UNA CLAVE NUNCA SE RENOMBRA (ver catalogo.yaml).
+# campos: lo que maneja el formulario y lo que se pide a la lectura (rango = suele traer mínimo y máximo; pct = trae % de su
+# valor estándar); grupo = sección. Cualquier medición puede traer además rangos o % de otras claves: se conservan.
+campos:
+  - {clave: peso_kg, rango: true, pct: true, grupo: nucleo}
+  - {clave: pgc, rango: true, pct: false, grupo: nucleo}
+  - {clave: mme_kg, rango: true, pct: true, grupo: nucleo}
+  - {clave: masa_grasa_kg, rango: true, pct: true, grupo: nucleo}
+  - {clave: puntuacion, rango: false, pct: false, grupo: nucleo}
+  - {clave: grasa_visceral, rango: false, pct: false, grupo: nucleo}
+  - {clave: imc, rango: false, pct: false, grupo: nucleo}
+  - {clave: altura_cm, rango: false, pct: false, grupo: nucleo}
+  - {clave: edad, rango: false, pct: false, grupo: nucleo}
+  - {clave: agua_l, rango: true, pct: false, grupo: composicion}
+  - {clave: agua_intra_l, rango: true, pct: false, grupo: composicion}
+  - {clave: agua_extra_l, rango: true, pct: false, grupo: composicion}
+  - {clave: razon_ecw, rango: false, pct: false, grupo: composicion}
+  - {clave: proteinas_kg, rango: true, pct: false, grupo: composicion}
+  - {clave: minerales_kg, rango: true, pct: false, grupo: composicion}
+  - {clave: mineral_oseo_kg, rango: true, pct: false, grupo: composicion}
+  - {clave: masa_magra_blanda_kg, rango: true, pct: false, grupo: composicion}
+  - {clave: masa_libre_grasa_kg, rango: true, pct: false, grupo: composicion}
+  - {clave: masa_magra_seca_kg, rango: true, pct: false, grupo: composicion}
+  - {clave: masa_magra_total_kg, rango: true, pct: false, grupo: composicion}
+  - {clave: masa_magra_piernas_kg, rango: false, pct: false, grupo: composicion}
+  - {clave: masa_celular_kg, rango: true, pct: false, grupo: composicion}
+  - {clave: agua_total_masa_magra_pct, rango: true, pct: false, grupo: composicion}
+  - {clave: magra_brazo_izq_kg, rango: false, pct: true, grupo: segmental_magra}
+  - {clave: magra_brazo_der_kg, rango: false, pct: true, grupo: segmental_magra}
+  - {clave: magra_tronco_kg, rango: false, pct: true, grupo: segmental_magra}
+  - {clave: magra_pierna_izq_kg, rango: false, pct: true, grupo: segmental_magra}
+  - {clave: magra_pierna_der_kg, rango: false, pct: true, grupo: segmental_magra}
+  - {clave: grasa_brazo_izq_kg, rango: false, pct: true, grupo: segmental_grasa}
+  - {clave: grasa_brazo_der_kg, rango: false, pct: true, grupo: segmental_grasa}
+  - {clave: grasa_tronco_kg, rango: false, pct: true, grupo: segmental_grasa}
+  - {clave: grasa_pierna_izq_kg, rango: false, pct: true, grupo: segmental_grasa}
+  - {clave: grasa_pierna_der_kg, rango: false, pct: true, grupo: segmental_grasa}
+  - {clave: ecw_brazo_izq, rango: false, pct: false, grupo: segmental_ecw}
+  - {clave: ecw_brazo_der, rango: false, pct: false, grupo: segmental_ecw}
+  - {clave: ecw_tronco, rango: false, pct: false, grupo: segmental_ecw}
+  - {clave: ecw_pierna_izq, rango: false, pct: false, grupo: segmental_ecw}
+  - {clave: ecw_pierna_der, rango: false, pct: false, grupo: segmental_ecw}
+  - {clave: peso_ideal_kg, rango: false, pct: false, grupo: control_peso}
+  - {clave: control_peso_kg, rango: false, pct: false, grupo: control_peso}
+  - {clave: control_grasa_kg, rango: false, pct: false, grupo: control_peso}
+  - {clave: control_musculo_kg, rango: false, pct: false, grupo: control_peso}
+  - {clave: control_magra_kg, rango: false, pct: false, grupo: control_peso}
+  - {clave: tmb_kcal, rango: true, pct: false, grupo: investigacion}
+  - {clave: cintura_cadera, rango: true, pct: false, grupo: investigacion}
+  - {clave: grado_obesidad_pct, rango: true, pct: false, grupo: investigacion}
+  - {clave: smi, rango: false, pct: false, grupo: investigacion}
+  - {clave: kcal_recomendadas, rango: false, pct: false, grupo: investigacion}
+  - {clave: angulo_fase, rango: false, pct: false, grupo: investigacion}
+  - {clave: area_visceral_cm2, rango: false, pct: false, grupo: investigacion}
+  - {clave: cintura_cm, rango: false, pct: false, grupo: investigacion}
+  - {clave: nivel_musculo_pierna, rango: false, pct: false, grupo: investigacion}
+  - {clave: superior_inferior, rango: false, pct: false, grupo: investigacion}
+  - {clave: equilibrio_superior, rango: false, pct: false, grupo: investigacion}
+  - {clave: equilibrio_inferior, rango: false, pct: false, grupo: investigacion}
+# grupos de la hoja, en orden. tipo:
+#   rangos        valores con su rango mín-máx (solo los que lo traen) -> `salida` y la lista `rangos`
+#   barras        reglas comunes (escala de 11 números y franja normal en % del estándar o en la unidad)
+#   valores       números sueltos -> `salida`; con `solo_sin_rango` omite los que ya salen con rango; con `titulo`, además a
+#                 la lista `otros`; las claves de `acompanan` no bastan para que la sección salga
+#   segmental     kg y % por segmento
+#   segmental_ecw razón AEC/ACT por segmento
+grupos:
+  - id: composicion
+    tipo: rangos
+    salida: composicion_corporal
+    titulo: motor.ib.g_composicion
+    claves: [agua_l, agua_intra_l, agua_extra_l, proteinas_kg, minerales_kg, mineral_oseo_kg, masa_magra_blanda_kg,
+             masa_libre_grasa_kg, masa_magra_seca_kg, masa_magra_total_kg, masa_celular_kg, agua_total_masa_magra_pct,
+             masa_grasa_kg, peso_kg]
+  - id: composicion_valores
+    tipo: valores
+    salida: composicion_valores
+    titulo: motor.ib.g_composicion
+    solo_sin_rango: true
+    acompanan: [masa_grasa_kg, peso_kg]
+    claves: [agua_intra_l, agua_extra_l, masa_magra_seca_kg, masa_grasa_kg, agua_l, masa_magra_total_kg, peso_kg, proteinas_kg,
+             minerales_kg, mineral_oseo_kg, masa_magra_blanda_kg, masa_libre_grasa_kg, masa_celular_kg, masa_magra_piernas_kg,
+             agua_total_masa_magra_pct]
+  - id: musculo_grasa
+    tipo: barras
+    salida: musculo_grasa
+    requiere_pct: true
+    filas:
+      - {id: peso, clave: peso_kg, escala: [55, 70, 85, 100, 115, 130, 145, 160, 175, 190, 205], normal: [85, 115]}
+      - {id: mme, clave: mme_kg, escala: [70, 80, 90, 100, 110, 120, 130, 140, 150, 160, 170], normal: [90, 110]}
+      - {id: masa_grasa, clave: masa_grasa_kg, escala: [40, 60, 80, 100, 160, 220, 280, 340, 400, 460, 520], normal: [80, 160]}
+  - id: obesidad
+    tipo: barras
+    salida: obesidad
+    filas:
+      - {id: imc, clave: imc, escala: [10, 15, 18.5, 22, 25, 30, 35, 40, 45, 50, 55], normal: [18.5, 25]}
+      # La regla del % de grasa depende del sexo: se lee de cada hoja (`escalas.pgc`; `escala` es la de respaldo) y la franja
+      # normal es la de la medición (`rangos.pgc`: la impresa o, si no, del 3.º al 5.º número de la regla, `normal_indices`).
+      - {id: pgc, clave: pgc, escala: [0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50], escala_medida: true, normal_indices: [2, 4]}
+  - id: agua
+    tipo: barras
+    salida: agua
+    filas:
+      - {id: ecw, clave: razon_ecw, escala: [0.320, 0.340, 0.360, 0.380, 0.390, 0.400, 0.410, 0.420, 0.430, 0.440, 0.450], normal: [0.360, 0.390]}
+  - {id: segmental_magra, tipo: segmental, salida: segmental_magra, prefijo: magra, sufijo: kg}
+  - {id: segmental_grasa, tipo: segmental, salida: segmental_grasa, prefijo: grasa, sufijo: kg}
+  - {id: segmental_ecw, tipo: segmental_ecw, salida: segmental_ecw, titulo: motor.ib.g_ecw, prefijo: ecw}
+  - id: control_peso
+    tipo: valores
+    salida: control_peso
+    claves: [peso_ideal_kg, control_peso_kg, control_grasa_kg, control_musculo_kg, control_magra_kg]
+  - id: investigacion
+    tipo: rangos
+    salida: investigacion
+    titulo: motor.ib.g_investigacion
+    claves: [tmb_kcal, cintura_cadera, grado_obesidad_pct, smi, kcal_recomendadas, angulo_fase, area_visceral_cm2, cintura_cm,
+             nivel_musculo_pierna, superior_inferior]
+  - id: investigacion_valores
+    tipo: valores
+    salida: investigacion_valores
+    titulo: motor.ib.g_otros
+    solo_sin_rango: true
+    claves: [tmb_kcal, cintura_cadera, grado_obesidad_pct, smi, kcal_recomendadas, angulo_fase, area_visceral_cm2, cintura_cm,
+             nivel_musculo_pierna, superior_inferior, equilibrio_superior, equilibrio_inferior]
+contexto_haiku: |
+  Hoja de resultados InBody (cualquier modelo; no todas traen todas las secciones). Saca solo lo que esté impreso.
+  Unidades: si la hoja imprime pesos y masas en lb, devuélvelos TAL CUAL (lb), la estatura en pulgadas totales (5 ft 8 in = 68)
+  y pon `"unidad": "lb"`; el sistema los convierte. Si imprime kg y cm, `"unidad": "kg"`. Ignora impedancias y gráficas.
+  Composición corporal: cada valor; si trae su rango (mín–máx) entre paréntesis o al lado, ponlo en `rangos`.
+  Músculo-grasa: peso, masa muscular esquelética (SMM) y masa grasa. Obesidad: IMC y % de grasa (PBF). La regla del % de grasa
+  depende del sexo: lee sus 11 números impresos de izquierda a derecha en `escalas` {"pgc": [n1, ..., n11]}; si la hoja imprime
+  el rango normal del % de grasa, ponlo en `rangos.pgc`.
+  Análisis segmental magro y de grasa: la masa de cada segmento (brazos, tronco, piernas) y su % impreso en `pct`. ECW/TBW: la
+  razón total (razon_ecw) y por segmento. Control de peso, de grasa y de músculo pueden ser negativos. Puntuación InBody, nivel y
+  área de grasa visceral, TMB y demás parámetros, con su rango en `rangos` si viene.
+  Historial (si la hoja trae la tabla): `historial` [{fecha, hora, peso_kg, mme_kg, pgc, razon_ecw}] de cada fila; la medición
+  principal sigue siendo la de arriba.

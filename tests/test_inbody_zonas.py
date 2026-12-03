@@ -42,7 +42,7 @@ def test_bascula_en_mediciones_y_marca_de_cambio():
     meds = [{**BASE, "fecha": "2026-10-01", "bascula": "generica"}, {**BASE, "fecha": "2026-11-01", "bascula": "inbody120"},
             {**BASE, "fecha": "2026-11-13", "bascula": "inbody120"}, {**BASE, "fecha": "2026-11-20", "bascula": "no_reconocida"}]
     c = composicion({"mediciones": meds})
-    assert [x.get("bascula") for x in c["mediciones"]] == [None, "InBody 120", "InBody 120", "báscula no reconocida"]
+    assert [x.get("bascula") for x in c["mediciones"]] == [None, "InBody 120", "InBody 120", None]
     assert [bool(x.get("cambia_bascula")) for x in c["historial"]] == [False, True, False, True]
     assert c["historial"][1]["bascula"] == "InBody 120"
     assert hoja_inbody(meds[1])["bascula"] == "InBody 120" and "bascula" not in hoja_inbody(meds[0])

@@ -8,7 +8,7 @@ from web.config import Settings
 from web.modelos import LecturaInbody, Usuario, ahora
 
 
-def _cliente(texto, estado=200, vistas=None, modelo="inbody120"):
+def _cliente(texto, estado=200, vistas=None, modelo="InBody 120"):
     """Responde `modelo` a la primera pasada (max_tokens 100) y `texto` a la segunda."""
     def f(req):
         if vistas is not None:
@@ -26,28 +26,29 @@ def test_respuesta_buena_valida_rangos():
     vistas = []
     t = json.dumps({"peso_kg": 80.5, "pgc": 500, "mme_kg": None, "grasa_visceral": 7.0, "fecha": "2026-11-30", "hora": "8:05"})
     out = h.leer_imagen(_s(), b"x", "png", _cliente("```json\n" + t + "\n```", vistas=vistas))
-    assert out == {"peso_kg": 80.5, "grasa_visceral": 7, "fecha": "2026-11-30", "hora": "08:05", "bascula": "inbody120"}
+    assert out == {"peso_kg": 80.5, "grasa_visceral": 7, "fecha": "2026-11-30", "hora": "08:05", "bascula": "InBody 120"}
     r = vistas[0]
     assert r.headers["x-api-key"] == "k" and r.headers["anthropic-version"] == "2023-06-01"
     assert json.loads(r.content)["messages"][0]["content"][0]["type"] == "image"
 
 
-def test_dos_pasadas_con_el_contexto_del_template():
+def test_dos_pasadas_con_el_contexto_unico():
     vistas = []
     h.leer_imagen(_s(), b"x", "png", _cliente("{}", vistas=vistas))
     assert len(vistas) == 2
     p1, p2 = (json.loads(v.content) for v in vistas)
-    assert p1["max_tokens"] == 100 and p2["max_tokens"] == 2000
-    assert "inbody120" in p1["messages"][0]["content"][1]["text"] and "570" in p1["messages"][0]["content"][1]["text"]
+    assert p1["max_tokens"] == 100 and p2["max_tokens"] == 3000
+    assert "no_visible" in p1["messages"][0]["content"][1]["text"]
     texto2 = p2["messages"][0]["content"][1]["text"]
-    assert "InBody 120" in texto2 and "Análisis músculo-grasa" in texto2 and "masa_grasa_kg (kg)" in texto2 and "rangos" in texto2
+    assert "InBody" in texto2 and "Músculo-grasa" in texto2 and "masa_grasa_kg (kg)" in texto2 and "rangos" in texto2
+    assert "kcal_recomendadas (kcal)" in texto2 and "historial" in texto2 and "escalas" in texto2
     assert vistas[1].extensions["timeout"]["read"] > vistas[0].extensions["timeout"]["read"]
 
 
-def test_segunda_pasada_con_template_570():
-    vistas = []
-    out = h.leer_imagen(_s(), b"x", "png", _cliente('{"peso_kg": 70}', vistas=vistas, modelo="Es la 570."))
-    assert out["bascula"] == "570" and "InBody 570" in json.loads(vistas[1].content)["messages"][0]["content"][1]["text"]
+def test_la_etiqueta_sale_del_modelo_impreso():
+    for dicho, etiqueta in (("Es la InBody570.", "InBody 570"), ("270", "InBody 270"), ("InBody 770", "InBody 770"),
+                            ("Tanita BC-418", "Tanita BC-418")):
+        assert h.leer_imagen(_s(), b"x", "png", _cliente('{"peso_kg": 70}', modelo=dicho))["bascula"] == etiqueta, dicho
 
 
 def test_rangos_pct_estimados_validados_y_basura_fuera():
@@ -58,12 +59,12 @@ def test_rangos_pct_estimados_validados_y_basura_fuera():
                     "estimados": ["mme_kg", "peso_kg", "inventada", 7], "hora": "25:00", "fecha": "ayer"})
     out = h.leer_imagen(_s(), b"x", "png", _cliente(t))
     assert out == {"peso_kg": 93.8, "agua_l": 47.1, "mme_kg": 39.1, "rangos": {"peso_kg": [59.9, 81.1], "pgc": [10, 20]},
-                   "pct": {"mme_kg": 117, "grasa_tronco_kg": 284.2}, "estimados": ["mme_kg"], "bascula": "inbody120"}
+                   "pct": {"mme_kg": 117, "grasa_tronco_kg": 284.2, "peso_kg": 133}, "estimados": ["mme_kg"], "bascula": "InBody 120"}
 
 
-def test_modelo_desconocido_y_falla_de_la_primera():
-    assert h.leer_imagen(_s(), b"x", "png", _cliente('{"peso_kg": 70}', modelo="no_reconocida"))["bascula"] == "no_reconocida"
-    assert h.leer_imagen(_s(), b"x", "png", _cliente('{"peso_kg": 70}', modelo="no sé"))["bascula"] == "generica"
+def test_modelo_no_visible_y_falla_de_la_primera():
+    for dicho in ("no_visible", "La hoja no deja ver ningún modelo de báscula con claridad suficiente."):
+        assert h.leer_imagen(_s(), b"x", "png", _cliente('{"peso_kg": 70}', modelo=dicho)) == {"peso_kg": 70}, dicho
     vistas = []
 
     def f(req):
@@ -72,8 +73,7 @@ def test_modelo_desconocido_y_falla_de_la_primera():
             raise httpx.ConnectError("x")
         return httpx.Response(200, json={"content": [{"type": "text", "text": '{"peso_kg": 70}'}]})
     out = h.leer_imagen(_s(), b"x", "png", httpx.Client(transport=httpx.MockTransport(f)))
-    assert out == {"peso_kg": 70, "bascula": "generica"} and len(vistas) == 2
-    assert "Báscula de bioimpedancia sin modelo" in json.loads(vistas[1].content)["messages"][0]["content"][1]["text"]
+    assert out == {"peso_kg": 70} and len(vistas) == 2
 
 
 def test_pdf_usa_bloque_document():

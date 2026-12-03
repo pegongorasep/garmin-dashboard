@@ -1,7 +1,7 @@
 """Composición corporal y hoja InBody."""
 
-from dashboard.basculas import GENERICA, NO_RECONOCIDA, catalogo, template, template_de
-from dashboard.basculas.forma import NORMAL_PERSONAL, SEGMENTOS, VISCERAL_FIJO, convertir
+from dashboard.basculas import acomodo, catalogo, es_inbody
+from dashboard.basculas.forma import BARRAS_KG, NORMAL_PERSONAL, SEGMENTOS, VISCERAL_FIJO, con_pct_de_barras, convertir
 from dashboard.i18n import tt
 
 
@@ -9,17 +9,6 @@ from dashboard.i18n import tt
 # muscular esquelética «alto» también es bueno: más músculo no es malo.
 COLORES = ["aviso", "bien", "mal"]
 ALTO_BUENO = ("mme_kg",)
-
-
-def nombre_bascula(id_) -> str:
-    """Nombre legible de la báscula de una medición: "" para la genérica (sin dato), «báscula no reconocida» para
-    `no_reconocida`, el nombre del template para el resto."""
-    if not id_ or id_ == GENERICA:
-        return ""
-    if id_ == NO_RECONOCIDA:
-        return tt("motor.ib.no_reconocida")
-    t = template(id_)
-    return t["nombre"] if t else ""
 
 
 def _medicion(x: dict) -> dict:
@@ -30,8 +19,8 @@ def _medicion(x: dict) -> dict:
     for k in ("puntuacion", "grasa_visceral"):
         if x.get(k) is not None:
             out[k] = x[k]
-    if nombre_bascula(x.get("bascula")):
-        out["bascula"] = nombre_bascula(x["bascula"])
+    if x.get("bascula"):
+        out["bascula"] = x["bascula"]   # ya limpia (`convertir`)
     return out
 
 
@@ -88,61 +77,96 @@ def _barra_inbody(id_: str, nombre: str, unidad: str, d: dict, valor_pos: float,
     return out
 
 
-# clave de rango -> sufijo de su nombre en el catálogo del motor (`motor.ib.<x>`)
+# clave de rango -> sufijo de su nombre corto en el catálogo del motor (`motor.ib.<x>`); las demás, `ib.c.<clave>`
 _NOMBRE = {"tmb_kcal": "tmb", "cintura_cadera": "cintura_cadera", "grado_obesidad_pct": "grado_obesidad", "agua_l": "agua",
            "proteinas_kg": "proteinas", "minerales_kg": "minerales", "masa_grasa_kg": "masa_grasa", "peso_kg": "peso"}
-_GRUPO = {"investigacion": "motor.ib.g_investigacion", "composicion": "motor.ib.g_composicion"}
 
 
 def _unidad(clave: str) -> str:
     return catalogo()["claves"][clave]["unidad"]
 
 
+def _nombre(clave: str) -> str:
+    return tt(f"motor.ib.{_NOMBRE[clave]}") if clave in _NOMBRE else tt(f"ib.c.{clave}")
+
+
+def con_barras(med: dict) -> bool:
+    """Las barras se pintan en una InBody; sin etiqueta, solo si la medición trae datos de barras (% de peso, músculo o masa
+    grasa, o la franja o regla del % de grasa). Otras marcas: solo valores."""
+    if med.get("bascula"):
+        return es_inbody(med["bascula"])
+    return (any((med.get("pct") or {}).get(k) is not None for k in BARRAS_KG) or bool((med.get("rangos") or {}).get("pgc"))
+            or bool((med.get("escalas") or {}).get("pgc")))
+
+
 def hoja_inbody(med: dict) -> dict:
-    """Lo que pinta la hoja InBody de una medición (todo precalculado), armada desde la forma nueva y el template de su
-    báscula: análisis músculo-grasa, obesidad, rangos, control de peso, investigación, composición y segmental. Cada parte
-    se omite si la medición no la trae."""
-    med = convertir(med)
+    """Lo que pinta la hoja InBody de una medición (todo precalculado), armada desde la forma nueva y el acomodo único:
+    composición, músculo-grasa, obesidad, agua, segmental, control de peso e investigación. Cada parte (y cada fila) sale solo
+    si la medición trae el dato. `rangos` y `otros` son las listas planas (con grupo, nombre y unidad) de las secciones."""
+    med = con_pct_de_barras(convertir(med))
     rangos, pct, estimados = med.get("rangos") or {}, med.get("pct") or {}, med.get("estimados") or []
+    pintar_barras, otra_marca = con_barras(med), bool(med.get("bascula")) and not es_inbody(med["bascula"])
     out = {"fecha": med["fecha"]}
-    lista = []
-    for g in template_de(med).get("grupos", []):
+    lista, otros = [], []
+
+    def otro(titulo, nombre, unidad, valor):
+        otros.append({"grupo": tt(titulo), "nombre": nombre, "unidad": unidad, "valor": valor})
+
+    for g in acomodo()["grupos"]:
         tipo, claves = g["tipo"], g.get("claves", [])
         if tipo == "barras":
             filas = []
             for f in g["filas"]:
                 k, v = f["clave"], med.get(f["clave"])
-                if v is None or (g["id"] == "musculo_grasa" and pct.get(k) is None):
+                if v is None or (g.get("requiere_pct") and pct.get(k) is None):
+                    continue
+                if not pintar_barras:
+                    if otra_marca and not g.get("requiere_pct"):   # otra marca: el valor suelto, sin barra
+                        otro("motor.ib.g_otros", tt(f"ib.c.{k}"), _unidad(k), v)
                     continue
                 normal = rangos.get(k) if k in NORMAL_PERSONAL else rangos.get(f"{k}:normal", f.get("normal"))
                 d = {"escala": (med.get("escalas") or {}).get(k, f["escala"]), "normal": normal}
-                if g["id"] == "musculo_grasa":
+                if g.get("requiere_pct"):
                     d["pct"], d["pct_estimado"] = pct[k], k in estimados
                 filas.append(_barra_inbody(f["id"], tt(f"motor.ib.{f['id']}"), _unidad(k), d,
                                            d["pct"] if "pct" in d else v, v, alto_bueno=k in ALTO_BUENO, personal=rangos.get(k), clave=k))
             if filas:
                 out[g["salida"]] = filas
         elif tipo == "rangos":
-            con = [k for k in claves if med.get(k) is not None and k in rangos]
+            con = [k for k in claves if med.get(k) is not None and _rango_ok(rangos.get(k))]
             for k in con:
                 v, (lo, hi) = med[k], rangos[k]
-                lista.append({"grupo": tt(_GRUPO[g["id"]]), "nombre": tt(f"motor.ib.{_NOMBRE[k]}"), "unidad": _unidad(k),
+                lista.append({"grupo": tt(g["titulo"]), "nombre": _nombre(k), "unidad": _unidad(k),
                               "valor": v, "min": lo, "max": hi, "zona": zona_rango(v, [lo, hi])})
             if con:
                 out[g["salida"]] = {k: [med[k], *rangos[k]] for k in con}
         elif tipo == "valores":
-            vals = {k: med[k] for k in claves if med.get(k) is not None}
-            if vals:
+            vals = {k: med[k] for k in claves if med.get(k) is not None and not (g.get("solo_sin_rango") and k in rangos)}
+            if set(vals) - set(g.get("acompanan", [])):
                 out[g["salida"]] = vals
+                if g.get("titulo"):
+                    for k, v in vals.items():
+                        otro(g["titulo"], tt(f"ib.c.{k}"), _unidad(k), v)
         elif tipo == "segmental":
-            seg = {s: [med[f"{g['prefijo']}_{s}_{g['sufijo']}"], pct[f"{g['prefijo']}_{s}_{g['sufijo']}"]] for s in SEGMENTOS
-                   if med.get(f"{g['prefijo']}_{s}_{g['sufijo']}") is not None and f"{g['prefijo']}_{s}_{g['sufijo']}" in pct}
+            claves_seg = {s: f"{g['prefijo']}_{s}_{g['sufijo']}" for s in SEGMENTOS}
+            seg = {s: [med[k], pct[k]] for s, k in claves_seg.items() if med.get(k) is not None and k in pct}
             if seg:
                 out[g["salida"]] = seg
+            for k in claves_seg.values():   # kg sin %: no hay barra, va como valor suelto
+                if med.get(k) is not None and k not in pct:
+                    otro("motor.ib.g_otros", tt(f"ib.c.{k}"), _unidad(k), med[k])
+        elif tipo == "segmental_ecw":
+            seg = {s: med[f"{g['prefijo']}_{s}"] for s in SEGMENTOS if med.get(f"{g['prefijo']}_{s}") is not None}
+            if seg:
+                out[g["salida"]] = seg
+                for s, v in seg.items():
+                    otro(g["titulo"], tt(f"ib.c.{g['prefijo']}_{s}"), "", v)
     if lista:
         out["rangos"] = lista
-    if len(out) > 1 and nombre_bascula(med.get("bascula")):
-        out["bascula"] = nombre_bascula(med["bascula"])
+    if otros:
+        out["otros"] = otros
+    if len(out) > 1 and med.get("bascula"):
+        out["bascula"] = med["bascula"]
     return out
 
 
@@ -153,7 +177,7 @@ def composicion(inbody):
         return None
     crudas = sorted((convertir(x) for x in inbody["mediciones"]), key=lambda x: x["fecha"])   # cualquier fuente: forma nueva
     meds = [_medicion(x) for x in crudas]   # `crudas` ya va por fecha
-    ids = [x.get("bascula") or GENERICA for x in crudas]
+    etiquetas = ["".join((x.get("bascula") or "").split()).casefold() for x in crudas]   # «InBody270» = «InBody 270»
     prime = next((x for x in meds if x["fecha"] == inbody.get("prime")), None) or min(meds, key=lambda x: x["pgc"])
     ultima, previa = meds[-1], (meds[-2] if len(meds) > 1 else None)
     delta = lambda k: None if previa is None else round(ultima[k] - previa[k], 1)  # noqa: E731
@@ -169,7 +193,7 @@ def composicion(inbody):
            "historial": [{"fecha": x["fecha"], "peso_kg": x["peso_kg"], "mme_kg": x["mme_kg"], "pgc": x["pgc"],
                           "es_prime": x["fecha"] == prime["fecha"],
                           **({"bascula": x["bascula"]} if x.get("bascula") else {}),
-                          **({"cambia_bascula": True} if i and ids[i] != ids[i - 1] else {})} for i, x in enumerate(meds)]}
+                          **({"cambia_bascula": True} if i and etiquetas[i] != etiquetas[i - 1] else {})} for i, x in enumerate(meds)]}
     # puntuación: todas las mediciones desde la primera con puntos; las que no la tienen van con puntos None (hueco)
     con = [i for i, x in enumerate(meds) if x.get("puntuacion") is not None]
     if con:
