@@ -135,7 +135,10 @@ contexto_haiku: |
   Músculo-grasa: peso, masa muscular esquelética (SMM) y masa grasa. Obesidad: IMC y % de grasa (PBF). La regla del % de grasa
   depende del sexo: lee sus 11 números impresos de izquierda a derecha en `escalas` {"pgc": [n1, ..., n11]}; si la hoja imprime
   el rango normal del % de grasa, ponlo en `rangos.pgc`.
-  Análisis segmental magro y de grasa: la masa de cada segmento (brazos, tronco, piernas) y su % impreso en `pct`. ECW/TBW: la
+  Análisis segmental magro y de grasa: cada segmento (brazos, tronco, piernas) imprime DOS números, la masa y un porcentaje.
+  La masa va en su clave (magra_brazo_izq_kg, grasa_tronco_kg…) y el porcentaje va SIEMPRE en `pct` con esa misma clave,
+  p. ej. "magra_brazo_izq_kg": 3.12 y "pct": {"magra_brazo_izq_kg": 98.4}. Son hasta 10 porcentajes: no omitas ninguno
+  que esté impreso. ECW/TBW: la
   razón total (razon_ecw) y por segmento. Control de peso, de grasa y de músculo pueden ser negativos. Puntuación InBody, nivel y
   área de grasa visceral, TMB y demás parámetros, con su rango en `rangos` si viene.
   Historial (si la hoja trae la tabla): `historial` [{fecha, hora, peso_kg, mme_kg, pgc, razon_ecw}] de cada fila; la medición

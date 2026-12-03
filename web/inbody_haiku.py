@@ -64,7 +64,10 @@ def _prompt() -> str:
             "y `hora` (HH:MM). "
             "Barras de peso_kg, mme_kg y masa_grasa_kg: si la hoja imprime el rango (mín–máx) junto al valor, léelo en `rangos` y NO "
             "pongas su `pct`; si no, estima el % de la barra de dónde termina contra su regla, en `pct`, y su clave en `estimados`. "
-            "Solo en hojas InBody se estiman barras. Pon null o deja fuera lo que no se vea con claridad. No inventes nada.")
+            "Solo en hojas InBody se estiman barras. "
+            "Antes de responder revisa que en una hoja InBody no te falte nada de esto: el % de cada segmento impreso (en "
+            "`pct`), la barra de mme_kg (su rango o su % estimado) y `escalas.pgc` si se ve la regla del % de grasa. "
+            "Pon null o deja fuera lo que no se vea con claridad. No inventes nada.")
 
 
 def _numero(v) -> float | None:
@@ -229,7 +232,10 @@ def _preguntar(c, llave: str, bloque: dict) -> str | None:
     resp = r.json()
     texto = "".join(b.get("text", "") for b in resp.get("content", []) if b.get("type") == "text")
     uso = resp.get("usage") or {}
-    _anotar(status=200, fin=resp.get("stop_reason"), tokens=uso.get("output_tokens"), json=_json_de(texto) is not None)
+    leido = _json_de(texto)
+    cuantos = {n: len(v) for n in ("rangos", "pct", "escalas") if isinstance(leido, dict) and isinstance(v := leido.get(n), dict)}
+    _anotar(status=200, fin=resp.get("stop_reason"), tokens=uso.get("output_tokens"), json=leido is not None,
+            claves=len(leido) if isinstance(leido, dict) else 0, **cuantos)
     return texto
 
 
