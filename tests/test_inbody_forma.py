@@ -117,9 +117,9 @@ def test_hoja_con_rango_visceral_propio():
 def test_data_json_sin_crudos_nuevos():
     c = m.composicion(PEDRO)
     textos = json.dumps(c)
-    for k in ('"rangos": {', '"pct": {', '"bascula"', '"origen"', '"estimados"', '"escalas"'):
+    for k in ('"rangos": {', '"pct": {', '"origen"', '"estimados"', '"escalas"'):
         assert k not in textos.replace('"rangos": [', ""), k
-    assert all(set(x) <= {"fecha", "peso_kg", "mme_kg", "pgc", "masa_grasa_kg", "puntuacion", "grasa_visceral"} for x in c["mediciones"])
+    assert all(set(x) <= {"fecha", "peso_kg", "mme_kg", "pgc", "masa_grasa_kg", "puntuacion", "grasa_visceral", "bascula"} for x in c["mediciones"])
 
 
 def test_migracion_0039_convierte_filas_y_cambios(tmp_path):

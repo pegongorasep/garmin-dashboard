@@ -1,6 +1,7 @@
 {
  "historial": [
   {
+   "bascula": "InBody 120",
    "es_prime": true,
    "fecha": "2024-05-25",
    "mme_kg": 38.4,
@@ -8,6 +9,7 @@
    "pgc": 22.3
   },
   {
+   "bascula": "InBody 120",
    "es_prime": false,
    "fecha": "2025-10-25",
    "mme_kg": 36.9,
@@ -15,6 +17,7 @@
    "pgc": 26.0
   },
   {
+   "bascula": "InBody 120",
    "es_prime": false,
    "fecha": "2026-10-08",
    "mme_kg": 38.0,
@@ -22,6 +25,7 @@
    "pgc": 30.1
   },
   {
+   "bascula": "InBody 120",
    "es_prime": false,
    "fecha": "2026-11-13",
    "mme_kg": 39.1,
@@ -30,6 +34,7 @@
   }
  ],
  "hoja": {
+  "bascula": "InBody 120",
   "composicion_corporal": {
    "agua_l": [
     49.9,
@@ -83,6 +88,11 @@
   },
   "musculo_grasa": [
    {
+    "colores": [
+     "aviso",
+     "bien",
+     "mal"
+    ],
     "escala": [
      55,
      70,
@@ -106,13 +116,21 @@
      0.2,
      0.4
     ],
+    "normal_txt": "Normal: 59.9 – 81.1 kg",
     "pct": 133,
     "pos": 0.52,
     "unidad": "kg",
     "valor": 93.8,
-    "zona": "alto"
+    "zona": "alto",
+    "zona_color": "mal"
    },
    {
+    "alto_bueno": true,
+    "colores": [
+     "aviso",
+     "bien",
+     "bien"
+    ],
     "escala": [
      70,
      80,
@@ -137,13 +155,20 @@
      0.2,
      0.4
     ],
+    "normal_txt": "Normal: 90 – 110 % de tu estándar",
     "pct": 117,
     "pos": 0.47,
     "unidad": "kg",
     "valor": 39.1,
-    "zona": "alto"
+    "zona": "alto",
+    "zona_color": "bien"
    },
    {
+    "colores": [
+     "aviso",
+     "bien",
+     "mal"
+    ],
     "escala": [
      40,
      60,
@@ -167,15 +192,22 @@
      0.2,
      0.4
     ],
+    "normal_txt": "Normal: 8.5 – 16.9 kg",
     "pct": 240,
     "pos": 0.5333,
     "unidad": "kg",
     "valor": 25.5,
-    "zona": "alto"
+    "zona": "alto",
+    "zona_color": "mal"
    }
   ],
   "obesidad": [
    {
+    "colores": [
+     "aviso",
+     "bien",
+     "mal"
+    ],
     "escala": [
      10,
      15,
@@ -199,12 +231,19 @@
      0.2,
      0.4
     ],
+    "normal_txt": "Normal: 18.5 – 25",
     "pos": 0.486,
     "unidad": "kg/m²",
     "valor": 29.3,
-    "zona": "alto"
+    "zona": "alto",
+    "zona_color": "mal"
    },
    {
+    "colores": [
+     "aviso",
+     "bien",
+     "mal"
+    ],
     "escala": [
      0,
      5,
@@ -228,10 +267,12 @@
      0.2,
      0.4
     ],
+    "normal_txt": "Normal: 10 – 20 %",
     "pos": 0.542,
     "unidad": "%",
     "valor": 27.1,
-    "zona": "alto"
+    "zona": "alto",
+    "zona_color": "mal"
    }
   ],
   "rangos": [
@@ -355,6 +396,7 @@
  },
  "mediciones": [
   {
+   "bascula": "InBody 120",
    "fecha": "2024-05-25",
    "grasa_visceral": 8,
    "masa_grasa_kg": 19.2,
@@ -364,6 +406,7 @@
    "puntuacion": 80
   },
   {
+   "bascula": "InBody 120",
    "fecha": "2025-10-25",
    "grasa_visceral": 9,
    "masa_grasa_kg": 22.7,
@@ -373,6 +416,7 @@
    "puntuacion": 74
   },
   {
+   "bascula": "InBody 120",
    "fecha": "2026-10-08",
    "grasa_visceral": 12,
    "masa_grasa_kg": 28.5,
@@ -382,6 +426,7 @@
    "puntuacion": 69
   },
   {
+   "bascula": "InBody 120",
    "fecha": "2026-11-13",
    "grasa_visceral": 10,
    "masa_grasa_kg": 25.5,
@@ -426,6 +471,7 @@
   }
  ],
  "ultima": {
+  "bascula": "InBody 120",
   "delta_mme": 1.1,
   "delta_peso": -1.0,
   "delta_pgc": -3.0,

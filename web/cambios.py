@@ -9,6 +9,7 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
+from dashboard.basculas import catalogo
 from dashboard.basculas.forma import convertir
 from dashboard.fechas import lunes as _lunes
 
@@ -359,19 +360,57 @@ def _resumen_ajustes(antes, despues) -> list[str]:
     return out
 
 
+ETIQ_INBODY = {"peso_kg": "peso", "mme_kg": "masa muscular", "pgc": "% de grasa", "masa_grasa_kg": "masa grasa"}
+_MESES = ("ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic")
+
+
+def _fecha_corta(f) -> str:
+    try:
+        d = date.fromisoformat(str(f)[:10])
+        return f"{d.day} {_MESES[d.month - 1]} {d.year}"
+    except ValueError:
+        return str(f)
+
+
+def _forma(m: dict) -> dict:
+    try:
+        return convertir(m)
+    except (AttributeError, TypeError, ValueError, KeyError):
+        return m
+
+
 def _resumen_inbody(antes, despues) -> list[str]:
-    a = {m.get("fecha"): m for m in antes or []}
-    b = {m.get("fecha"): m for m in despues or []}
+    """Un renglón por medición cambiada («InBody 13 nov 2026: peso 93.8 → 93.5 y 3 datos más»; alta: «medición nueva»; baja:
+    «borró»). Si cambiaron varias de golpe (importar), un solo renglón: «Importó 10 mediciones InBody (3 reemplazadas)»."""
+    a = {m.get("fecha"): _forma(m) for m in antes or []}
+    b = {m.get("fecha"): _forma(m) for m in despues or []}
+    nuevas = [f for f in b if f not in a]
+    quitadas = [f for f in a if f not in b]
+    cambiadas = [f for f in b if f in a and a[f] != b[f]]
+    if len(nuevas) + len(quitadas) + len(cambiadas) > 1:
+        n = len(nuevas) + len(cambiadas)
+        partes = []
+        if n:
+            partes.append(f"Importó {n} mediciones InBody" + (f" ({len(cambiadas)} reemplazadas)" if cambiadas else ""))
+        if quitadas:
+            partes.append(f"Borró {len(quitadas)} mediciones InBody" if len(quitadas) > 1 else f"Borró la medición InBody del {_fecha_corta(quitadas[0])}")
+        return partes
     out = []
-    for f in sorted(set(a) | set(b), key=str):
-        if f not in a:
-            out.append(f"InBody {f}: se agregó")
-        elif f not in b:
-            out.append(f"InBody {f}: se quitó")
-        elif a[f] != b[f]:
-            for k in sorted(set(a[f]) | set(b[f])):
-                if a[f].get(k) != b[f].get(k) and k not in ("fecha", "hora"):
-                    out.append(f"InBody {f} · {ETIQ_CAMPO.get(k, k)}: {_valor(a[f].get(k))} → {_valor(b[f].get(k))}")
+    for f in sorted(nuevas, key=str):
+        out.append(f"InBody {_fecha_corta(f)}: medición nueva")
+    for f in sorted(quitadas, key=str):
+        out.append(f"InBody {_fecha_corta(f)}: borró")
+    for f in cambiadas:
+        claves = catalogo()["claves"]
+        cam = [k for k in claves if a[f].get(k) != b[f].get(k)]
+        if not cam:
+            out.append(f"InBody {_fecha_corta(f)}: se actualizó")
+            continue
+        k = cam[0]
+        etiq = ETIQ_INBODY.get(k) or (claves[k].get("etiquetas", {}).get("es") or [k])[0].lower()
+        mas = len(cam) - 1
+        out.append(f"InBody {_fecha_corta(f)}: {etiq} {_valor(a[f].get(k))} → {_valor(b[f].get(k))}"
+                   + (f" y {mas} dato{'s' if mas > 1 else ''} más" if mas else ""))
     return out
 
 

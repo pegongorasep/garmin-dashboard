@@ -71,6 +71,7 @@
   --bad-bg: #3a1717;
   --bien: #4cc47a;
   --mal: #f0b43c;
+  --bad-texto: #ff8a80;
   --viaje-mar: #153a4d;
   --viaje-mar2: #25566c;
   --viaje-tierra: #2c5348;
@@ -240,6 +241,7 @@
     --bad-bg: #fae3e3;
     --bien: #0b7a35;
     --mal: #8a5300;
+    --bad-texto: #b42318;
     --viaje-mar: #b9e0ea;
     --viaje-mar2: #8ecadb;
     --viaje-tierra: #d3e8b4;
@@ -318,6 +320,7 @@
   --bad-bg: #fae3e3;
   --bien: #0b7a35;
   --mal: #8a5300;
+  --bad-texto: #b42318;
   --viaje-mar: #b9e0ea;
   --viaje-mar2: #8ecadb;
   --viaje-tierra: #d3e8b4;

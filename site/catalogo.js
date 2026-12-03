@@ -260,10 +260,10 @@ def("Datos", "Ranking", "DS.ranking()", "Mejores marcas y carreras con su detall
     { fecha: "14 sep 2026", resumen: "10.01 km · 1:05:40", filas: [["Ritmo promedio", "6:33 /km"]] }] })));
 def("Datos", "Hoja InBody", "DS.hojaInBody()", "Barras con su rango normal, valor y puntuación.",
   DS.tarjeta({ titulo: "Composición corporal · 3 nov 26" }, DS.hojaInBody({
-    franja: [{ texto: "Bajo", pct: 30 }, { texto: "Normal", pct: 35, normal: true }, { texto: "Alto", pct: 35 }],
+    franja: [{ texto: "Bajo", pct: 30, color: "aviso" }, { texto: "Normal", pct: 35, normal: true, color: "bien" }, { texto: "Alto", pct: 35, color: "mal" }],
     filas: [
-      { nombre: "Peso", unidad: "kg", zona: "normal", textoZona: "✓ normal", aria: "Peso: 78.4 kg, 108 % del valor estándar, zona normal", normal: [30, 35], barra: 52, valor: "78.4", ticks: [[0, "55"], [50, "100"], [100, "205"]] },
-      { nombre: "Masa grasa", unidad: "kg", zona: "alto", textoZona: "▲ alto", aria: "Masa grasa: 14.0 kg, 140 % del valor estándar, zona alto", normal: [30, 35], barra: 86, dentro: true, valor: "14.0", ticks: [[0, "40"], [50, "160"], [100, "520"]] }],
+      { nombre: "Peso", unidad: "kg", zona: "normal", zonaColor: "bien", colores: ["aviso", "bien", "mal"], normalTxt: "Normal: 59.9 – 81.1 kg", textoZona: "✓ normal", aria: "Peso: 78.4 kg, 108 % del valor estándar, zona normal", normal: [30, 35], barra: 52, valor: "78.4", ticks: [[0, "55"], [50, "100"], [100, "205"]] },
+      { nombre: "Masa grasa", unidad: "kg", zona: "alto", zonaColor: "mal", colores: ["aviso", "bien", "mal"], normalTxt: "Normal: 80 – 160 % de tu estándar", textoZona: "▲ alto", aria: "Masa grasa: 14.0 kg, 140 % del valor estándar, zona alto", normal: [30, 35], barra: 86, dentro: true, valor: "14.0", ticks: [[0, "40"], [50, "160"], [100, "520"]] }],
     puntuacion: { valor: 81, delta: "▲ 2" }, visceral: { valor: 7, rango: "1–9", clase: "ok", simbolo: "✓", texto: "Dentro del rango" } })));
 const silHoy = [[25, "Z2"]], silInt = [[8, "Z2"], ...rep(4, [3, "Z4"], [2, "Z2"])];
 def("Datos", "Fila de sesión", "DS.filaSesion()", "Sesión del plan: cerrada, de hoy y abierta con Editar.",

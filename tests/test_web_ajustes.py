@@ -395,7 +395,7 @@ def test_resumen_del_plan_ajustes_e_inbody_sin_ids_internos():
     c = SimpleNamespace(antes={"ajustes": {"perfil": {"edad": 40}}}, despues={"ajustes": {"perfil": {"edad": 41}}})
     assert cambios.resumen(c) == ["la edad: 40 → 41"]
     c = SimpleNamespace(antes={"inbody": []}, despues={"inbody": [{"fecha": "2026-11-20", "peso_kg": 80}]})
-    assert cambios.resumen(c) == ["InBody 2026-11-20: se agregó"]
+    assert cambios.resumen(c) == ["InBody 20 nov 2026: medición nueva"]
     grande = {"weeks": [{"n": 1, "sessions": [{**ses(10), "id": f"s{i}", "name": f"S{i}"} for i in range(9)]}]}
     r = cambios.resumen(SimpleNamespace(antes={"plan": {"weeks": [{"n": 1, "sessions": []}]}}, despues={"plan": grande}))
     assert len(r) == 6 and r[-1] == "y 4 más"

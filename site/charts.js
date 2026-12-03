@@ -278,6 +278,9 @@ function miniLinea(cfg) {
   svg.append(sv("line", { class: "eje", x1: 4, x2: W - 4, y1: H - mb + 6, y2: H - mb + 6 }));
   if (hay.length > 1) svg.append(sv("polyline", { class: `ln ${clase}`,
     points: valores.map((v, i) => (v == null ? null : `${x(i)},${y(v)}`)).filter(Boolean).join(" ") }));
+  (cfg.marcas || []).forEach((m, i) => {   // marquita vertical entre dos puntos donde cambió la báscula
+    if (m && i > 0) svg.append(sv("line", { class: "marca-bascula", x1: (x(i) + x(i - 1)) / 2, x2: (x(i) + x(i - 1)) / 2, y1: mt - 8, y2: H - mb + 6 }));
+  });
   valores.forEach((v, i) => {
     if (v == null) {
       svg.append(sv("text", { x: x(i), y: H - mb + 2, "text-anchor": "middle" }, "—"));

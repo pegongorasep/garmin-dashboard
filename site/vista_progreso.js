@@ -419,15 +419,15 @@ function filaInbody(f) {
   const txt = f.estimado ? `≈${fmt(f.valor, 1)}` : fmt(f.valor, 1);
   const [simbolo, zona] = f.zona ? zonaTxt(f.zona) : ["", ""];   // sin rango normal (% de grasa sin el rango de la hoja): sin franja ni zona
   const etiqueta = T("sitio.ib.aria", { n: f.nombre, v: fmt(f.valor, 1), u: f.unidad, pct: f.pct != null ? T("sitio.ib.aria_pct", { p: f.pct }) : "", est: f.estimado ? T("sitio.ib.aria_est") : "", z: zona });
-  return { nombre: f.nombre, unidad: f.unidad, zona: f.zona || "", textoZona: f.zona ? `${simbolo} ${zona}` : "", aria: etiqueta,
+  return { nombre: f.nombre, unidad: f.unidad, zona: f.zona || "", zonaColor: f.zona_color, colores: f.colores, normalTxt: f.normal_txt, textoZona: f.zona ? `${simbolo} ${zona}` : "", aria: etiqueta,
     normal: f.normal_pos ? [f.normal_pos[0] * 100, (f.normal_pos[1] - f.normal_pos[0]) * 100] : [0, 0], barra: f.pos * 100, valor: txt, dentro: f.pos > 0.8,
     ticks: f.escala.map((v, i) => [(i / (f.escala.length - 1)) * 100, fmt(v, v % 1 ? 1 : 0)]) };
 }
 
 function grupoInbody(titulo, filas) {
   if (!filas || !filas.length) return null;
-  const n = (filas.find((f) => f.normal_pos) || {}).normal_pos;
-  return DS.ibGrupo({ titulo, franja: !n ? [] : [{ texto: T("sitio.ib.f_bajo"), pct: n[0] * 100 }, { texto: T("sitio.ib.f_normal"), pct: (n[1] - n[0]) * 100, normal: true }, { texto: T("sitio.ib.f_alto"), pct: (1 - n[1]) * 100 }],
+  const fn = filas.find((f) => f.normal_pos), n = (fn || {}).normal_pos, c = (fn || {}).colores || [];   // la franja usa los colores de la primera fila con rango
+  return DS.ibGrupo({ titulo, franja: !n ? [] : [{ texto: T("sitio.ib.f_bajo"), pct: n[0] * 100, color: c[0] }, { texto: T("sitio.ib.f_normal"), pct: (n[1] - n[0]) * 100, normal: true, color: c[1] }, { texto: T("sitio.ib.f_alto"), pct: (1 - n[1]) * 100, color: c[2] }],
     filas: filas.map(filaInbody) });
 }
 
@@ -443,7 +443,8 @@ function historialInbody(c) {
     caja.replaceChildren(...defs.map(([nombre, campo, clase], k) => h("div", { class: "ib-mini" }, h("h3", {}, nombre),
       miniLinea({ ancho, valores: hist.map((x) => x[campo]), clase, prime: primeIdx >= 0 ? primeIdx : null, fmt: kg1,
         fechas: k === defs.length - 1 ? hist.map((x) => fechaMes(x.fecha)) : null, etiqueta: T("sitio.ib.hist_de", { n: nombre }),
-        textos: hist.map((x) => `${fechaMes(x.fecha)} · ${kg1(x[campo])}${x.es_prime ? T("sitio.ib.prime") : ""}`) }))));
+        marcas: hist.map((x) => !!x.cambia_bascula),   // una marquita donde cambia la báscula (altura fija)
+        textos: hist.map((x) => `${fechaMes(x.fecha)} · ${kg1(x[campo])}${x.es_prime ? T("sitio.ib.prime") : ""}${x.bascula ? ` · ${x.bascula}` : ""}${x.cambia_bascula ? ` · ${T("sitio.ib.cambio_bascula")}` : ""}`) }))));
   };
   PINTAR.cuerpo.push(pintar);
   const meta = c.meta || {};
@@ -515,7 +516,9 @@ function hojaCompleta(c) {
 function tarjetaComposicion(c) {
   if (!c || !(c.mediciones || []).length) return DS.tarjeta({ titulo: T("sitio.ib.titulo_vacio"), clase: "ancha" }, DS.estadoVacio({ icono: null, titulo: T("sitio.ib.vacio_t"), texto: T("sitio.ib.vacio_x") }));   // el botón «Agregar medición» ya está arriba
   const hoja = c.hoja || {};
+  const bascula = hoja.bascula || (hoja.fecha ? null : c.ultima.bascula);   // la báscula de la medición que se ve
   return DS.tarjeta({ titulo: T("sitio.ib.comp", { f: fechaMes(hoja.fecha || c.ultima.fecha) }), clase: "ancha ib" },
+    bascula ? h("p", { class: "nota ib-bascula" }, T("sitio.ib.medida_en", { b: bascula })) : null,
     grupoInbody(T("sitio.ib.mg"), hoja.musculo_grasa), grupoInbody(T("sitio.ib.ob"), hoja.obesidad),
     historialInbody(c), puntuacionInbody(c), hojaCompleta(c));
 }

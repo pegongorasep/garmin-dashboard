@@ -421,10 +421,10 @@ def test_composicion_sin_crudos_de_la_forma_nueva():
     out = build.build({**fixture(), "inbody": inbody}, build.load(ROOT / "plan" / "plan.example.json"), CONFIG_FIXTURE, AHORA)
     assert out["composicion"]["hoja"]["fecha"] == "2026-11-13" and validar.problemas(out) == []
     crudo = json.dumps(out["composicion"])
-    for k in ("bascula", "origen", "estimados", "escalas", "foto", "magra_tronco_kg", "agua_intra"):
+    for k in ("origen", "estimados", "escalas", "foto", "magra_tronco_kg", "agua_intra"):
         assert k not in crudo, k
-    assert all(set(x) <= {"fecha", "peso_kg", "mme_kg", "pgc", "masa_grasa_kg", "puntuacion", "grasa_visceral"}
-               for x in out["composicion"]["mediciones"])
+    assert all(set(x) <= {"fecha", "peso_kg", "mme_kg", "pgc", "masa_grasa_kg", "puntuacion", "grasa_visceral", "bascula"}
+               for x in out["composicion"]["mediciones"])   # `bascula` = solo el nombre legible
 
 
 # --- v4 F1: config con 3 categorías y día de pierna ---

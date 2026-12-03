@@ -1,8 +1,25 @@
 """Composición corporal y hoja InBody."""
 
-from dashboard.basculas import catalogo, template_de
+from dashboard.basculas import GENERICA, NO_RECONOCIDA, catalogo, template, template_de
 from dashboard.basculas.forma import NORMAL_PERSONAL, SEGMENTOS, VISCERAL_FIJO, convertir
 from dashboard.i18n import tt
+
+
+# colores de zona por fila [bajo, normal, alto] (nombres de `aviso`/`bien`/`mal`; el sitio los pinta con tokens). En la masa
+# muscular esquelética «alto» también es bueno: más músculo no es malo.
+COLORES = ["aviso", "bien", "mal"]
+ALTO_BUENO = ("mme_kg",)
+
+
+def nombre_bascula(id_) -> str:
+    """Nombre legible de la báscula de una medición: "" para la genérica (sin dato), «báscula no reconocida» para
+    `no_reconocida`, el nombre del template para el resto."""
+    if not id_ or id_ == GENERICA:
+        return ""
+    if id_ == NO_RECONOCIDA:
+        return tt("motor.ib.no_reconocida")
+    t = template(id_)
+    return t["nombre"] if t else ""
 
 
 def _medicion(x: dict) -> dict:
@@ -13,6 +30,8 @@ def _medicion(x: dict) -> dict:
     for k in ("puntuacion", "grasa_visceral"):
         if x.get(k) is not None:
             out[k] = x[k]
+    if nombre_bascula(x.get("bascula")):
+        out["bascula"] = nombre_bascula(x["bascula"])
     return out
 
 
@@ -33,12 +52,35 @@ def zona_rango(valor: float, normal: list) -> str:
     return "bajo" if valor < normal[0] else "alto" if valor > normal[1] else "normal"
 
 
-def _barra_inbody(id_: str, nombre: str, unidad: str, d: dict, valor_pos: float, valor_txt: float) -> dict:
+def _rango_ok(r) -> bool:
+    return (isinstance(r, (list, tuple)) and len(r) == 2 and all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in r))
+
+
+def _g(v) -> str:
+    return f"{v:g}"
+
+
+def texto_normal(clave: str, unidad: str, d: dict, personal) -> str:
+    """El renglón «Normal: …» de una barra. Con el rango personal de la medición (en kg, o % de grasa): en su unidad; si
+    no, el de la regla (% de tu estándar, o IMC sin unidad). Sin ningún rango: ""."""
+    if _rango_ok(personal):
+        return tt("motor.ib.normal_u", a=_g(personal[0]), b=_g(personal[1]), u=unidad)
+    if not _rango_ok(d.get("normal")):
+        return ""
+    a, b = _g(d["normal"][0]), _g(d["normal"][1])
+    return tt("motor.ib.normal_pct", a=a, b=b) if d.get("pct") is not None else tt("motor.ib.normal_n", a=a, b=b)
+
+
+def _barra_inbody(id_: str, nombre: str, unidad: str, d: dict, valor_pos: float, valor_txt: float, alto_bueno: bool = False,
+                  personal=None, clave: str = "") -> dict:
     out = {"id": id_, "nombre": nombre, "unidad": unidad, "valor": valor_txt, "escala": d["escala"],
-           "pos": pos_escala(valor_pos, d["escala"])}
+           "pos": pos_escala(valor_pos, d["escala"]), "normal_txt": texto_normal(clave, unidad, d, personal)}
     if d.get("normal"):   # sin rango normal (el % de grasa sin el rango de la hoja): sin franja ni zona
         out.update({"normal": d["normal"], "normal_pos": [pos_escala(d["normal"][0], d["escala"]), pos_escala(d["normal"][1], d["escala"])],
-                    "zona": zona_rango(valor_pos, d["normal"])})
+                    "zona": zona_rango(valor_pos, d["normal"]), "colores": COLORES[:2] + ["bien" if alto_bueno else COLORES[2]]})
+        out["zona_color"] = out["colores"][["bajo", "normal", "alto"].index(out["zona"])]
+        if alto_bueno:
+            out["alto_bueno"] = True
     if d.get("pct") is not None:
         out["pct"] = d["pct"]
     if d.get("pct_estimado"):
@@ -77,7 +119,7 @@ def hoja_inbody(med: dict) -> dict:
                 if g["id"] == "musculo_grasa":
                     d["pct"], d["pct_estimado"] = pct[k], k in estimados
                 filas.append(_barra_inbody(f["id"], tt(f"motor.ib.{f['id']}"), _unidad(k), d,
-                                           d["pct"] if "pct" in d else v, v))
+                                           d["pct"] if "pct" in d else v, v, alto_bueno=k in ALTO_BUENO, personal=rangos.get(k), clave=k))
             if filas:
                 out[g["salida"]] = filas
         elif tipo == "rangos":
@@ -99,6 +141,8 @@ def hoja_inbody(med: dict) -> dict:
                 out[g["salida"]] = seg
     if lista:
         out["rangos"] = lista
+    if len(out) > 1 and nombre_bascula(med.get("bascula")):
+        out["bascula"] = nombre_bascula(med["bascula"])
     return out
 
 
@@ -108,7 +152,8 @@ def composicion(inbody):
     if not inbody or not inbody.get("mediciones"):
         return None
     crudas = sorted((convertir(x) for x in inbody["mediciones"]), key=lambda x: x["fecha"])   # cualquier fuente: forma nueva
-    meds = sorted((_medicion(x) for x in crudas), key=lambda x: x["fecha"])
+    meds = [_medicion(x) for x in crudas]   # `crudas` ya va por fecha
+    ids = [x.get("bascula") or GENERICA for x in crudas]
     prime = next((x for x in meds if x["fecha"] == inbody.get("prime")), None) or min(meds, key=lambda x: x["pgc"])
     ultima, previa = meds[-1], (meds[-2] if len(meds) > 1 else None)
     delta = lambda k: None if previa is None else round(ultima[k] - previa[k], 1)  # noqa: E731
@@ -122,7 +167,9 @@ def composicion(inbody):
                     "faltan_mme": max(0.0, round(prime["mme_kg"] - ultima["mme_kg"], 1))},
            "visceral_rango": rango,
            "historial": [{"fecha": x["fecha"], "peso_kg": x["peso_kg"], "mme_kg": x["mme_kg"], "pgc": x["pgc"],
-                          "es_prime": x["fecha"] == prime["fecha"]} for x in meds]}
+                          "es_prime": x["fecha"] == prime["fecha"],
+                          **({"bascula": x["bascula"]} if x.get("bascula") else {}),
+                          **({"cambia_bascula": True} if i and ids[i] != ids[i - 1] else {})} for i, x in enumerate(meds)]}
     # puntuación: todas las mediciones desde la primera con puntos; las que no la tienen van con puntos None (hueco)
     con = [i for i, x in enumerate(meds) if x.get("puntuacion") is not None]
     if con:
