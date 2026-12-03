@@ -139,24 +139,27 @@ def test_invitacion_perfil_inicio_sin_pasar_por_bienvenida(web_ctx):
     assert 'name="acepto"' not in cl.get("/perfil").text   # ya completo: sin casilla
 
 
-def test_aviso_nuevo_pide_aceptar_otra_vez_con_los_datos_puestos(web_ctx, monkeypatch):
+def test_aviso_nuevo_se_acepta_en_un_dialogo_sobre_hoy(web_ctx, monkeypatch):
     from web import onboarding, perfil as perfil_mod
     from web.modelos import Consentimiento
     uid, cl = usuario_sin_nombre(web_ctx, "v@x.com")
     assert enviar(cl, nombre="Luis", apellido="Pérez").status_code == 303
-    assert cl.get("/").status_code == 200
+    assert 'id="aviso-nuevo"' not in cl.get("/").text
     monkeypatch.setattr(onboarding, "VERSION_AVISO", "2099-01.1")
     monkeypatch.setattr(perfil_mod, "VERSION_AVISO", "2099-01.1")
-    assert cl.get("/").headers["location"] == "/perfil"
-    pagina = cl.get("/perfil").text
-    assert 'name="acepto"' in pagina and 'value="Luis"' in pagina and 'value="Pérez"' in pagina
-    assert enviar(cl, nombre="Luis", apellido="Pérez", acepto=None).status_code == 400
-    assert cl.get("/").headers["location"] == "/perfil"
-    r = enviar(cl, nombre="Luis", apellido="Pérez")
-    assert r.status_code == 303 and r.headers["location"] == "/instalar?siguiente=/"
+    r = cl.get("/")
+    assert r.status_code == 200 and 'id="aviso-nuevo"' in r.text and "/estaticos/aviso_nuevo.js?v=" in r.text
+    assert cl.get("/perfil").headers["location"] == "/"
+    tk = csrf_de(r.text)
+    assert cl.post("/privacidad/aceptar", data={"acepto": "on"}).status_code == 403   # sin CSRF
+    assert cl.post("/privacidad/aceptar", data={"csrf": tk}).headers["location"] == "/"   # sin la casilla
+    assert 'id="aviso-nuevo"' in cl.get("/").text
+    assert cl.post("/privacidad/aceptar", data={"csrf": tk, "acepto": "on"}).headers["location"] == "/"
+    cl.post("/privacidad/aceptar", data={"csrf": tk, "acepto": "on"})   # doble envío: un solo consentimiento
     with web_ctx.sesiones() as db:
         assert sorted(c.version_aviso for c in db.query(Consentimiento)) == ["2026-12.3", "2099-01.1"]
-    assert cl.get("/").status_code == 200
+    assert 'id="aviso-nuevo"' not in cl.get("/").text
+    assert cl.get("/perfil").status_code == 200
 
 
 def test_perfil_trae_la_ventana_de_recorte_y_funciona_sin_js(web_ctx):

@@ -37,6 +37,12 @@ def tiene_aviso(db: Session, u: Usuario) -> bool:
         Consentimiento.usuario_id == u.id, Consentimiento.version_aviso == VERSION_AVISO).limit(1)) is not None
 
 
+def renueva_aviso(db: Session, u: Usuario) -> bool:
+    """Ya tenía cuenta completa y aceptó una versión anterior: se le pide la nueva en un diálogo sobre Hoy, no en /perfil."""
+    return bool(u.nombre and u.apellido and not tiene_aviso(db, u)
+                and db.scalar(select(Consentimiento.id).where(Consentimiento.usuario_id == u.id).limit(1)) is not None)
+
+
 def estado(db: Session, u: Usuario) -> dict:
     return {"consentimiento": tiene_aviso(db, u),
             "owner": bool(u.github_owner), "vinculado": bool(u.repo_id),

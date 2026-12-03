@@ -1,0 +1,17 @@
+{# Aviso de privacidad nuevo: se agrega a Hoy (web/sitio.py). Sin JS se ve abierto; con JS, aviso_nuevo.js lo hace modal. #}
+{% from "componentes.html" import boton, opcion %}
+<link rel="stylesheet" href="{{ '/estaticos/aviso_nuevo.css'|est }}">
+<dialog class="dialogo dialogo-aviso" id="aviso-nuevo" aria-labelledby="aviso-nuevo-t" aria-describedby="aviso-nuevo-p" open>
+  <h2 class="dl-t" id="aviso-nuevo-t">{{ t("priv.nuevo_t") }}</h2>
+  <p id="aviso-nuevo-p">{{ t("priv.nuevo_p") }}</p>
+  <p><a href="/privacidad" target="_blank" rel="noopener">{{ t("priv.nuevo_leer", v=version) }}</a></p>
+  <form method="post" action="/privacidad/aceptar">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    {{ opcion("acepto", t("bv.acepto"), requerido=True, html=True) }}
+    <div class="dialogo-aviso-botones">
+      <a class="boton texto" href="/salir">{{ t("priv.nuevo_salir") }}</a>
+      {{ boton(t("priv.nuevo_boton"), tipo="submit") }}
+    </div>
+  </form>
+</dialog>
+<script src="{{ '/estaticos/aviso_nuevo.js'|est }}"></script>

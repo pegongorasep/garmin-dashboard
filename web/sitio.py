@@ -21,6 +21,7 @@ from .admin import es_admin, ve_diseno
 from .deps import actual, formulario, get_db, render
 from .modelos import AvisoOculto, Usuario
 from .permisos import puede_editar, puede_ver
+from .privacidad import VERSION_AVISO
 
 log = logging.getLogger("web")
 router = APIRouter()
@@ -68,6 +69,11 @@ def barra_prueba(correo: str, idioma: str) -> str:
             f'<a href="/salir">{escape(i18n.t("prueba.salir", idioma))}</a></div></div>')
 
 
+def dialogo_aviso(request: Request, csrf: str) -> str:
+    """El aviso de privacidad cambió: diálogo sobre Hoy para aceptar la versión nueva."""
+    return request.app.state.plantillas.get_template("_aviso_nuevo.html").render(t=request.state.t, csrf=csrf, version=VERSION_AVISO)
+
+
 def pie_sitio(idioma: str, csrf: str = "", ruta: str = "/") -> str:
     """Pie y registro del service worker que la web agrega al sitio, en el idioma de quien lo ve."""
     opciones = "".join(
@@ -97,8 +103,11 @@ def instalar(request: Request, siguiente: str = "/"):
 def inicio(request: Request, usuario=Depends(actual), db=Depends(get_db)):
     if usuario is None:
         return render(request, "inicio.html")
+    renueva = False
     if not onboarding.completo(db, usuario):
-        return RedirectResponse("/perfil", 303)   # nombre y aviso de privacidad, una vez (E1)
+        renueva = onboarding.renueva_aviso(db, usuario)
+        if not renueva:
+            return RedirectResponse("/perfil", 303)   # nombre y aviso de privacidad, la primera vez (E1)
     cookie = request.cookies.get(auth.COOKIE_CSRF)
     nueva = cookie is None
     cookie = cookie or secrets.token_urlsafe(24)
@@ -113,6 +122,8 @@ def inicio(request: Request, usuario=Depends(actual), db=Depends(get_db)):
     html = html.replace('<main id="app">', '<main id="app" ' + " ".join(f'{k}="{escape(v, quote=True)}"' for k, v in attrs.items()) + ">", 1)
     if auth.es_correo_prueba(usuario.correo):
         html = html.replace('<body class="cargando-app">', '<body class="cargando-app">' + barra_prueba(usuario.correo, request.state.idioma), 1)
+    if renueva:
+        html = html.replace("</body>", dialogo_aviso(request, campo) + "</body>", 1)
     resp = HTMLResponse(html, headers={"Cache-Control": "no-store"})
     if nueva:
         resp.set_cookie(auth.COOKIE_CSRF, cookie, httponly=True, secure=request.app.state.settings.cookie_segura, samesite="lax", path="/")

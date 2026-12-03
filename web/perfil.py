@@ -108,6 +108,8 @@ def pantalla(request, usuario, db, status=200, error=None, valores=None):
 def perfil_get(request: Request, usuario=Depends(actual), db: Session = Depends(get_db)):
     if usuario is None:
         return RedirectResponse("/entrar", 303)
+    if onboarding.renueva_aviso(db, usuario):
+        return RedirectResponse("/", 303)   # el aviso nuevo se acepta en el diálogo de Hoy
     return pantalla(request, usuario, db)
 
 
@@ -144,6 +146,17 @@ def perfil_post(request: Request, form=Depends(formulario), usuario=Depends(actu
         quitar_foto(db, usuario.id)
     db.commit()
     return RedirectResponse("/instalar?siguiente=/" if era_primera else "/perfil?ok=1", 303)   # la primera vez, ofrecer instalar la app
+
+
+@router.post("/privacidad/aceptar")
+def aceptar_aviso(form=Depends(formulario), usuario=Depends(actual), db: Session = Depends(get_db)):
+    """El diálogo del aviso nuevo (sobre Hoy). Sin la casilla no se guarda nada y el diálogo vuelve a salir."""
+    if usuario is None:
+        return RedirectResponse("/entrar", 303)
+    if form.get("acepto") == "on" and onboarding.renueva_aviso(db, usuario):
+        db.add(Consentimiento(usuario_id=usuario.id, version_aviso=VERSION_AVISO))
+        db.commit()
+    return RedirectResponse("/", 303)
 
 
 @router.get("/perfil/foto/{usuario_id}")
