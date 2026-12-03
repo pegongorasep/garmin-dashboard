@@ -41,6 +41,12 @@ Estado: **aprobado** (2026-12-03), en ejecución por fases.
     - `/admin` lista la tabla; `cuenta.py` la incluye en la descarga y la borra con la cuenta; un renglón en el aviso de privacidad.
     Agregar un modelo = un archivo de template + un ejemplo inventado + su prueba (receta en AGENTS.md).
 14. **El coach por el conector** ve lo que sale en la app (no los extras). Se queda así por ahora.
+15. **«Básculas que leemos»** (`/cuerpo/basculas`, liga desde Cuerpo; para todos, solo lectura, armada de los templates): una
+    tarjeta por template con cómo se reconoce, la tabla de campos (nombre, unidad, rango válido, si trae rango personal y %),
+    escalas, rangos fijos y unidades. La lista de formatos no reconocidos queda solo en `/admin` (tiene usuarios).
+16. **«Datos guardados»** en cada medición de `/cuerpo` (para todos, con `puede_ver`; también el coach bajo `/a/<id>`), junto a
+    Editar y Borrar: «InBody120 · 38 de 45 datos · origen: foto», tabla Campo | Valor | Rango | % con todos los campos del
+    template, los que faltan al final como «falta» y aparte lo que esté «fuera del template». Solo lectura.
 
 ## Datos (sin migración de estructura: `inbody.valores` ya es JSON)
 Una sola forma para toda medición:
@@ -79,6 +85,7 @@ Una sola forma para toda medición:
   mediciones de Pedro sin pérdida, hoja igual que hoy para la última, `data.json` sin crudos.
 - **G2 Formulario y edición.** Báscula fija o selector, todos los campos del template con min/máx opcionales, editar con cuadro de
   foto/CSV, confirmación al sobrescribir, regla de origen. Se quita la tarjeta «Datos que no se muestran».
+  «Básculas que leemos» y «Datos guardados» (puntos 15 y 16).
 - **G3 Lectura.** CSV/Excel completos con unidades; Haiku en dos pasadas con el template.
 - **G4 Importar varias.** Vista previa, mismo día, un solo cambio, ruta `/a/<id>`.
 - **G5 Formatos no reconocidos.** Tabla (migración Alembic), `/admin`, correo, aviso, `cuenta.py`, aviso de privacidad.
