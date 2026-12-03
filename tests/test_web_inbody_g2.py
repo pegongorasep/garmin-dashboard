@@ -46,7 +46,8 @@ def test_selector_y_campos_por_template(web_ctx):
     assert {"agua_l", "agua_l_min", "agua_l_max", "peso_kg_pct", "magra_brazo_izq_kg_pct", "tmb_kcal_min"} <= c120
     assert "pgc_min" in c120 and "angulo_fase" not in c120   # el rango normal del % de grasa es de la persona
     c570 = _campos(cl.get("/cuerpo/nuevo?bascula=570").text)
-    assert {"angulo_fase", "agua_intra_l", "peso_kg_min", "mme_kg_max"} <= c570
+    assert {"angulo_fase", "agua_intra_l", "pgc_min", "mme_kg_pct"} <= c570
+    assert "peso_kg_min" not in c570 and "agua_l_min" not in c570   # la 570 no trae rangos personales (solo el normal del % de grasa)
     assert 'value="inbody120" selected' in cl.get("/cuerpo/nuevo?bascula=inbody120").text
     assert "agua_l" not in _campos(cl.get("/cuerpo/nuevo?bascula=rara").text)   # id raro = genérica
 
@@ -122,7 +123,7 @@ def test_fecha_existente_pide_confirmar_no_no_escribe_si_reemplaza(web_ctx):
                                                                     "origen": "manual"}))
         db.commit()
     r = _post(cl, **{**BASE, "peso_kg": "83"})
-    assert r.status_code == 200 and "Ya tienes una medición del 2026-11-20" in r.text
+    assert r.status_code == 200 and "Ya tienes una medición del 20 nov 2026" in r.text
     assert re.search(r'value="no" checked', r.text) and 'value="si"' in r.text and 'name="peso_kg" value="83"' in r.text
     assert "vino de" not in r.text
     assert _med(web_ctx, uid)["peso_kg"] == 80

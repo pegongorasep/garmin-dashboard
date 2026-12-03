@@ -22,13 +22,13 @@ def _medicion(fila: dict, previa: dict | None) -> dict:
     """La medición en forma única de una fila leída; sobre una previa conserva lo que la fila no trae (como el formulario)."""
     plano = {**cf.valores_form(previa), **cf.leido_a_valores(fila)} if previa else cf.leido_a_valores(fila)
     plano["bascula"] = cf.id_bascula(fila.get("bascula"))
-    plano["origen"] = "csv"
+    plano["origen"] = cf.origen_de(fila.get("origen"), "csv")
     return cf.medicion_desde_form(plano, previa)
 
 
 def preparar(filas, guardadas: list[dict]) -> dict:
     """{filas: [{med|None, fecha, hora, bascula, peso_kg, pgc, mme_kg, estado, motivo}], lote: [med], nuevas, reemplazan [fechas]}.
-    Filas sin peso, grasa y músculo, o sin fecha válida, se omiten; dos del mismo día: queda la de hora más tardía."""
+    Filas sin peso, grasa y músculo, sin fecha válida o de una fecha guardada con mejor origen (csv > foto > manual), se omiten; dos del mismo día: queda la de hora más tardía."""
     previas = {m["fecha"]: m for m in guardadas}
     out, candidatas = [], {}
     for i, fila in enumerate((filas if isinstance(filas, list) else [])[:MAX_FILAS]):
@@ -46,6 +46,10 @@ def preparar(filas, guardadas: list[dict]) -> dict:
             med = _medicion(fila, previas.get(info["fecha"]))
         except (ValueError, ErrorT):
             info["motivo"] = "invalida"
+            continue
+        previa = previas.get(med["fecha"])
+        if previa and cf.rango_origen(cf.origen_de(previa.get("origen"))) > cf.rango_origen(med["origen"]):
+            info["motivo"] = "mejor_origen"   # lo guardado vino de una fuente más precisa: no se pisa
             continue
         info["med"] = med
         prev = candidatas.get(med["fecha"])

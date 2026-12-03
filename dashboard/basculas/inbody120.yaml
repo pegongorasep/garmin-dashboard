@@ -2,6 +2,7 @@ id: inbody120
 nombre: InBody 120
 reconocer: {modelo: ["InBody 120", "InBody120", "InBody-120"], encabezados: []}
 unidades: {peso: kg, estatura: cm, agua: L, tmb: kcal}
+pct_barras: calcular_de_rangos   # el % de peso y masa grasa sale de su rango personal (forma.pct_de_barras); MME se estima (calcular_de_rangos | estimar | ausente)
 # campos: uno por clave (rango = trae mínimo y máximo; pct = trae % de su valor estándar); grupo = dónde se pinta en la hoja.
 campos:
   - {clave: peso_kg, rango: true, pct: true, grupo: musculo_grasa, orden: 1}

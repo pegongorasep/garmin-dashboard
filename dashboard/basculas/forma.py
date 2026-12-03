@@ -53,7 +53,10 @@ def restaurar_pgc_normal(med: dict) -> dict:
 
 def pct_de_barras(med: dict, tpl: dict | None) -> dict:
     """{clave: %} de las barras de peso y masa grasa que no traen `pct` pero sí su rango personal: el % es valor / estándar,
-    con estándar = mínimo del rango / (inicio de la franja normal fija del template / 100). No se marca estimado."""
+    con estándar = mínimo del rango / (inicio de la franja normal fija del template / 100). No se marca estimado. Solo actúa si
+    el template trae `pct_barras: calcular_de_rangos`."""
+    if (tpl or {}).get("pct_barras") != "calcular_de_rangos":
+        return {}   # solo con la marca explícita del template (la 570 estima; la genérica no tiene barras)
     rangos, pct = med.get("rangos") or {}, med.get("pct") or {}
     out = {}
     for g in (tpl or {}).get("grupos", []):

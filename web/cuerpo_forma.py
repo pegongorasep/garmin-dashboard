@@ -66,7 +66,20 @@ def valores_form(med: dict) -> dict:
         out[f"{k}_pct"] = v
     if med.get("estimados"):
         out["estimados"] = ",".join(med["estimados"])   # va en un campo oculto del formulario
+    for k, esc in (med.get("escalas") or {}).items():   # la regla leída de la hoja (p. ej. la del % de grasa de la 570)
+        if isinstance(esc, (list, tuple)):
+            out[f"escala_{k}"] = ",".join(str(x) for x in esc)
     return out
+
+
+def _escala(v) -> list | None:
+    """La regla escrita en un campo oculto («8,13,18,...»): lista creciente de al menos 5 números; None si no sirve."""
+    try:
+        n = [float(x) for x in str(v or "").split(",") if x.strip()]
+    except ValueError:
+        return None
+    ok = len(n) >= 5 and all(a < b for a, b in zip(n, n[1:])) and all(0 <= x <= 1000 for x in n)
+    return [_limpio(x) for x in n] if ok else None
 
 
 def _numero(f, nombre_campo: str, clave: str) -> float | None:
@@ -138,6 +151,18 @@ def medicion_desde_form(f, previa: dict | None = None) -> dict:
     if med.get("masa_grasa_kg") is None and med.get("peso_kg") is not None and med.get("pgc") is not None:
         med["masa_grasa_kg"] = round(med["peso_kg"] * med["pgc"] / 100, 1)   # se calcula si falta
     # % exacto de peso y masa grasa cuando la hoja trae su rango personal pero no el % (no se marca estimado)
+    escalas = dict(med.get("escalas") or {})
+    for k in cat:
+        if f"escala_{k}" in f:   # lo que leyó la IA va oculto en el formulario; una regla rara se descarta
+            esc = _escala(f.get(f"escala_{k}"))
+            if esc:
+                escalas[k] = esc
+            else:
+                escalas.pop(k, None)
+    if escalas:
+        med["escalas"] = escalas
+    else:
+        med.pop("escalas", None)
     escritos = set(pct)
     pct.update(pct_de_barras({**med, "rangos": rangos, "pct": pct}, template_de_id(id_)))
     if "estimados" in f:   # el formulario lo manda oculto (lo que leyó la IA); solo claves que siguen con %
@@ -166,6 +191,8 @@ def leido_a_valores(campos: dict) -> dict:
             med[nombre] = {k: v for k, v in d.items() if k in cat}
     if isinstance(campos.get("estimados"), list):
         med["estimados"] = [k for k in campos["estimados"] if k in (med.get("pct") or {})]
+    if isinstance(campos.get("escalas"), dict):
+        med["escalas"] = {k: v for k, v in campos["escalas"].items() if k in cat and isinstance(v, (list, tuple))}
     return valores_form(med)
 
 

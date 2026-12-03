@@ -9,17 +9,19 @@
 {% include "_cuerpo_subir.html" %}
 <p class="pag-s">{{ t("cform.ayuda") }}</p>
 {% set destino = pref ~ "/cuerpo/" ~ ((orig ~ "/editar") if editando else "nuevo") %}
-{% if not fija %}
-<form class="pila cuerpo-bascula-sel" method="get" action="{{ destino }}">
-  {{ seleccion(t("cform.bascula"), "bascula", opciones_bascula, bascula, ayuda=t("cform.bascula_ayuda")) }}
-  <div class="acciones">{{ boton(t("cform.bascula_cambiar"), "sec", chico=True, tipo="submit") }}</div>
-</form>
-{% endif %}
 <form class="pila" method="post" action="{{ destino }}">
   <input type="hidden" name="csrf" value="{{ csrf }}">
-  <input type="hidden" name="bascula" value="{{ bascula }}">
+  {# Enter en un campo manda el primer botón: este, que guarda. #}
+  <button class="subir-oculto" type="submit" tabindex="-1" aria-hidden="true">{{ t("comun.guardar") }}</button>
+  {% if not fija %}
+  <div class="cuerpo-bascula-sel pila">
+    {{ seleccion(t("cform.bascula"), "bascula", opciones_bascula, bascula, ayuda=t("cform.bascula_ayuda")) }}
+    <div class="acciones"><button class="boton sec chico" type="submit" name="accion" value="cambiar_bascula" formnovalidate>{{ t("cform.bascula_cambiar") }}</button></div>
+  </div>
+  {% else %}<input type="hidden" name="bascula" value="{{ bascula }}">{% endif %}
   <input type="hidden" name="origen" value="{{ origen }}">
   <input type="hidden" name="estimados" value="{{ med.get('estimados', '') }}">
+  {% for k, v in med.items() if k.startswith('escala_') %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
   {% if fija %}<input type="hidden" name="fija" value="1">
   <p class="cuerpo-bascula"><span class="campo-t">{{ t("cform.bascula") }}</span> <strong>{{ bascula_nombre }}</strong></p>{% endif %}
   {{ campo(t("cform.fecha"), "fecha", tipo="date", valor=med.get('fecha', ''), requerido=True) }}

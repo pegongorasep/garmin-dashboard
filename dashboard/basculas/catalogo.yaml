@@ -96,3 +96,15 @@ claves:
     etiquetas: {en: ["Left Leg ECW Ratio", "ECW/TBW Left Leg", "ECW/TBW of Left Leg"], es: ["AEC/ACT pierna izquierda"]}}
   ecw_pierna_der: {unidad: "", rango: [0.2, 0.6], entero: false,
     etiquetas: {en: ["Right Leg ECW Ratio", "ECW/TBW Right Leg", "ECW/TBW of Right Leg"], es: ["AEC/ACT pierna derecha"]}}
+  masa_magra_seca_kg: {unidad: "kg", rango: [3, 100], entero: false,
+    etiquetas: {en: ["Dry Lean Mass", "Dry Lean Mass(kg)"], es: ["Masa magra seca", "Masa magra seca(kg)"]}}
+  masa_magra_total_kg: {unidad: "kg", rango: [10, 150], entero: false,
+    etiquetas: {en: ["Lean Body Mass", "Lean Body Mass(kg)", "LBM"], es: ["Masa magra total", "Masa magra total(kg)"]}}
+  control_magra_kg: {unidad: "kg", rango: [-150, 150], entero: false,
+    etiquetas: {en: ["Lean Body Mass Control", "Lean Body Mass Control(kg)", "Lean Mass Control"], es: ["Control de masa magra", "Control de masa magra(kg)"]}}
+  masa_magra_piernas_kg: {unidad: "kg", rango: [2, 80], entero: false,
+    etiquetas: {en: ["Leg Lean Mass", "Leg Lean Mass(kg)"], es: ["Masa magra de piernas", "Masa magra de piernas(kg)"]}}
+  equilibrio_superior: {unidad: "nivel", rango: [0, 2], entero: true,
+    etiquetas: {en: ["Upper"], es: ["Equilibrio superior"]}}
+  equilibrio_inferior: {unidad: "nivel", rango: [0, 2], entero: true,
+    etiquetas: {en: ["Lower"], es: ["Equilibrio inferior"]}}

@@ -6,6 +6,7 @@
 {% set seccion = "inbody" %}{% include "_nav.html" %}
 <h1 class="pag-t">{{ t("cimp.titulo") }}</h1>
 {% call aviso("warn") %}{{ t("cimp.resumen", nuevas=plan.nuevas, reemplazan=plan.reemplazan|length) }}{% if plan.reemplazan %} ({{ plan.reemplazan|join(", ") }}){% endif %}{% endcall %}
+{% if no_reconocida %}{% call aviso("warn") %}{{ t("cuerpo.subir_no_reconocida") }}{% endcall %}{% endif %}
 {% if plan.dias_repetidos %}<p class="pag-s">{{ t("cimp.mismo_dia") }}</p>{% endif %}
 {% call tarjeta() %}
 <table class="importar-tabla">

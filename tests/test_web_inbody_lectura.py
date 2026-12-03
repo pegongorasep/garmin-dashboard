@@ -107,8 +107,8 @@ def test_csv_570_completo_varias_filas():
                  "ecw_brazo_izq": 0.381, "ecw_tronco": 0.382, "ecw_pierna_der": 0.383, "ecw_pierna_izq": 0.384, "cintura_cadera": 0.85,
                  "cintura_cm": 80.5, "grasa_visceral": 7, "agua_l": 41.2, "agua_intra_l": 25.6, "agua_extra_l": 15.6, "razon_ecw": 0.379,
                  "nivel_musculo_pierna": 8, "proteinas_kg": 11.2, "minerales_kg": 3.4, "mineral_oseo_kg": 2.9, "masa_celular_kg": 34.1,
-                 "smi": 8.4, "angulo_fase": 6.1, "fecha": "2026-10-28", "hora": "16:16", "bascula": "570"}
-    assert m == esperadas   # `-` = sin dato (area visceral, superior/inferior); Upper, Lower y Leg Lean Mass no tienen clave
+                 "smi": 8.4, "angulo_fase": 6.1, "masa_magra_piernas_kg": 18.3, "fecha": "2026-10-28", "hora": "16:16", "bascula": "570"}
+    assert m == esperadas   # `-` = sin dato (area visceral, superior/inferior); Upper y Lower (`-`) son los equilibrios 0/1/2; Leg Lean Mass = masa_magra_piernas_kg
 
 
 def test_csv_unidades_lb_in_y_bascula_por_encabezados():
@@ -139,3 +139,12 @@ def test_excel_tabla_como_csv():
     assert il.extraer_excel(d) == todas[0]
     # etiqueta y valor por fila: sigue como antes
     assert il.extraer_excel(_xlsx([["Weight", 80.5], ["Percent Body Fat", 18.4]])) == {"peso_kg": 80.5, "pgc": 18.4}
+
+
+def test_csv_570_equilibrios_enteros_y_masas_nuevas():
+    csv = ("Date,Weight(kg),Skeletal Muscle Mass(kg),Percent Body Fat(%),Dry Lean Mass(kg),Lean Body Mass(kg),Lean Body Mass Control(kg),"
+           "Upper,Lower,Leg Lean Mass(kg)\n20261101000000,70,30,20,17.2,55.9,-1.5,1,2,18.3\n").encode()
+    m = il.extraer_csv(csv)
+    assert m["masa_magra_seca_kg"] == 17.2 and m["masa_magra_total_kg"] == 55.9 and m["control_magra_kg"] == -1.5
+    assert m["equilibrio_superior"] == 1 and m["equilibrio_inferior"] == 2 and m["masa_magra_piernas_kg"] == 18.3
+    assert il.extraer_csv(csv.replace(b",1,2,", b",3,2,"))["equilibrio_inferior"] == 2 and "equilibrio_superior" not in il.extraer_csv(csv.replace(b",1,2,", b",3,2,"))

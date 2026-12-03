@@ -10,6 +10,7 @@ from fastapi.responses import RedirectResponse
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from dashboard import i18n
 from dashboard.ajustes import SENSORES, ConfigError, normalizar_config
 
 from . import cambios
@@ -330,6 +331,16 @@ TODOS_CAMPOS = CAMPOS_CUERPO + CAMPOS_EXTRA
 ENTEROS = ("grasa_visceral", "puntuacion", "altura_cm", "tmb_kcal")
 
 
+def fecha_legible(request, iso: str) -> str:
+    """«20 nov 2026» / «Nov 20, 2026» (como la fecha de un sello de Tu viaje); lo que no es una fecha, tal cual."""
+    try:
+        d = date.fromisoformat(str(iso))
+    except ValueError:
+        return str(iso)
+    meses = i18n.t("motor.meses_cortos", request.state.idioma).split(",")
+    return request.state.t("viaje.fecha", d=d.day, m=meses[d.month - 1], a=d.year)
+
+
 def _por_fecha(meds, fecha):
     return next((x for x in meds if x["fecha"] == fecha), None)
 
@@ -379,7 +390,7 @@ def formulario_get(request, usuario, db, atleta_id, fecha=None):
 
 def _form_de_error(request, form, db, usuario, atleta, orig, status=200, **extra):
     """Vuelve a pintar el formulario con lo escrito (sin guardar)."""
-    med = {k: v for k, v in form.items() if k not in ("csrf", "confirmado", "sobrescribir") and isinstance(v, str)}
+    med = {k: v for k, v in form.items() if k not in ("csrf", "confirmado", "sobrescribir", "accion") and isinstance(v, str)}
     return render(request, "cuerpo_form.html", status=status,
                   **ctx_form(db, usuario, atleta, request, med, cf.id_bascula(form.get("bascula")), form.get("fija") == "1",
                              cf.origen_de(form.get("origen")), orig), **extra)
@@ -395,6 +406,8 @@ def guardar(request, form, usuario, db, atleta_id, fecha=None):
     if fecha and previa is None:
         raise HTTPException(404)
     orig = fecha
+    if form.get("accion") == "cambiar_bascula":   # el selector es un submit del mismo formulario: vuelve a pintar sin guardar
+        return _form_de_error(request, form, db, usuario, atleta, orig)
     existente = None
     try:
         if fecha is None:
@@ -410,8 +423,8 @@ def guardar(request, form, usuario, db, atleta_id, fecha=None):
         if form.get("confirmado") != "1":
             guardado, nuevo = cf.origen_de(existente.get("origen")), med["origen"]
             peor = cf.rango_origen(guardado) > cf.rango_origen(nuevo)
-            ocultos = [(k, v) for k, v in form.items() if k not in ("csrf", "confirmado", "sobrescribir") and isinstance(v, str)]
-            return render(request, "cuerpo_confirmar.html", fecha=med["fecha"], ocultos=ocultos, peor=peor, guardado=guardado,
+            ocultos = [(k, v) for k, v in form.items() if k not in ("csrf", "confirmado", "sobrescribir", "accion") and isinstance(v, str)]
+            return render(request, "cuerpo_confirmar.html", fecha=fecha_legible(request, med["fecha"]), ocultos=ocultos, peor=peor, guardado=guardado,
                           nuevo=nuevo, **ctx(db, usuario, atleta))
         if form.get("sobrescribir") != "si":
             return _form_de_error(request, form, db, usuario, atleta, orig)
@@ -469,6 +482,18 @@ def _leer_hoja(request, db, atleta, archivo) -> tuple[dict, str | None, list]:
     return ({**leido, "origen": "foto"} if leido else campos), None, []
 
 
+def _filas_con_historial(campos: dict) -> list[dict]:
+    """Las filas de la vista previa de una hoja con historial: la medición principal (completa) y las de la tabla (solo peso,
+    músculo, % de grasa y razón AEC/ACT), todas de origen foto. Las del historial con la fecha de la principal se descartan;
+    las que no traen los tres obligatorios se listan como «se omite». [] si ninguna fila del historial los trae."""
+    hist = [f for f in campos.get("historial") or [] if isinstance(f, dict)]
+    principal = {k: v for k, v in campos.items() if k not in ("historial", "origen", "modelo_leido") and not k.startswith("_")}
+    filas = [{**f, "bascula": principal.get("bascula"), "origen": "foto"} for f in hist if f.get("fecha") != principal.get("fecha")]
+    if not any(ci.fila_valida(f) for f in filas):
+        return []
+    return [*filas, {**principal, "origen": "foto"}] if principal.get("fecha") else filas
+
+
 def subir(request, form, usuario, db, atleta_id):
     atleta, redir = resolver(db, usuario, atleta_id)
     if redir:
@@ -488,16 +513,19 @@ def subir(request, form, usuario, db, atleta_id):
     if campos.get("bascula") == "no_reconocida":   # G5: se guarda el formato (nunca valores) y se avisa al equipo, sin bloquear
         f = campos.get("_formato") or {"tipo": "foto"}
         pendiente = formatos.registrar(db, atleta, f.get("tipo"), f.get("modelo"), f.get("encabezados"))
+    if not orig and not filas and campos.get("historial"):   # hoja con historial (570): la principal + las de la tabla
+        filas = _filas_con_historial(campos)
     if not orig and len(filas) > 1:   # varias mediciones: vista previa y confirmar (nada se guarda aún)
         plan = ci.preparar(filas, meds)
         if len(plan["lote"]) > 1:
             payload, firma = ci.firmar(request.app.state.settings.secret_key, atleta.id, filas)
             resp = render(request, "cuerpo_importar.html", plan=plan, payload=payload, firma=firma,
+                          no_reconocida=any(f.get("bascula") == "no_reconocida" for f in filas if isinstance(f, dict)),
                           nombre_bascula=lambda b: cf.nombre_bascula(b, t), **ctx(db, usuario, atleta))
             formatos.avisar(request.app, db, pendiente)
             return resp
         validas = [f for f in filas if ci.fila_valida(f)]
-        if len(plan["lote"]) == 1 and validas:   # una sola sirve: flujo de siempre con esa (no la más nueva a secas)
+        if len(plan["lote"]) == 1 and validas and not campos.get("historial"):   # una sola sirve: flujo de siempre con esa (no la más nueva a secas)
             from . import inbody_lectura as il
             campos = {**il.la_mas_nueva(validas), "origen": "csv"}
     leido = cf.leido_a_valores(campos)
@@ -516,7 +544,7 @@ def subir(request, form, usuario, db, atleta_id):
         if previa and fecha_leida and fecha_leida != orig:
             aviso += " " + t("cuerpo.subir_otra_fecha", leida=fecha_leida, editada=orig)
         elif not previa and any(x["fecha"] == med["fecha"] for x in meds):
-            aviso += " " + t("cuerpo.subir_reemplaza", fecha=med["fecha"])
+            aviso += " " + t("cuerpo.subir_reemplaza", fecha=fecha_legible(request, med["fecha"]))
     else:
         aviso = t(clave) if clave else t("cuerpo.subir_nada")
     if bascula == "no_reconocida":
