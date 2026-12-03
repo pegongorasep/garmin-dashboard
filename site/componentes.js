@@ -486,18 +486,19 @@ const DS = (() => {
         h("summary", {}, ico(c.icono || "medalla"), c.fecha, h("span", { class: "cr-v" }, c.resumen), ico("flecha-abajo")),
         h("div", {}, (c.filas || []).map(([k, v]) => h("div", { class: "kv" }, h("span", {}, k), h("span", {}, v))), ...(c.cuerpo || []))))) : null);
 
-  /** Grupo de barras de la hoja InBody. Recibe { titulo, franja:[{texto, pct, normal, color}], filas:[{nombre, unidad, zona, zonaColor, textoZona, aria, normal:[izq, ancho], colores:[bajo, normal, alto] (aviso|bien|mal; sin ellos, solo la franja normal), normalTxt, barra, valor, dentro, ticks:[[izq, texto]]}] }. */
+  /** Grupo de barras de la hoja InBody. Recibe { titulo, franja:[{texto, pct, normal}], filas:[{nombre, unidad, zona, zonaColor, textoZona, aria, normal:[izq, ancho], colores:[bajo, normal, alto] (aviso|bien|mal; van en la tira de arriba de la barra; sin ellos queda vacía), normalTxt, barra, valor, dentro, ticks:[[izq, texto]]}] }. */
   const ibGrupo = ({ titulo, franja = [], filas = [] } = {}) =>
     h("div", { class: "ib-grupo" },
       titulo ? h("h3", {}, titulo) : null,
-      franja.length ? h("div", { class: "ib-franja", "aria-hidden": "true" }, franja.map((f) => h("span", { class: [f.normal ? "normal" : "", f.color ? `c-${f.color}` : ""].filter(Boolean).join(" ") || null, style: `width:${f.pct}%` }, f.texto))) : null,
+      franja.length ? h("div", { class: "ib-franja", "aria-hidden": "true" }, franja.map((f) => h("span", { class: f.normal ? "normal" : null, style: `width:${f.pct}%` }, f.texto))) : null,
       filas.map((f) => h("div", { class: "ib-fila", role: "img", "aria-label": f.aria },
         h("div", { class: "ib-nombre" }, h("b", {}, f.nombre), h("small", {}, f.unidad), h("span", { class: ["ib-zona", f.zona, f.zonaColor ? "c-" + f.zonaColor : ""].filter(Boolean).join(" "), "aria-hidden": "true" }, f.textoZona)),
-        h("div", { class: "ib-pista" },
-          ...(f.colores && f.normal[1] > 0   // zonas de color: bajo, normal y alto (cada color lo manda Python)
+        h("div", { class: "ib-tira", "aria-hidden": "true" },   // zonas de color: bajo, normal y alto (cada color lo manda Python); el lugar se reserva siempre
+          f.colores && f.normal[1] > 0
             ? [[0, f.normal[0], f.colores[0]], [f.normal[0], f.normal[1], f.colores[1]], [f.normal[0] + f.normal[1], 100 - f.normal[0] - f.normal[1], f.colores[2]]]
               .map(([izq, ancho, c]) => h("i", { class: ["ib-z", "z-" + c].join(" "), style: `left:${izq}%;width:${ancho}%` }))
-            : [h("i", { class: "ib-normal", style: `left:${f.normal[0]}%;width:${f.normal[1]}%` })]),
+            : null),
+        h("div", { class: "ib-pista" }, h("i", { class: "ib-normal", style: `left:${f.normal[0]}%;width:${f.normal[1]}%` }),
           h("i", { class: "ib-barra", style: `width:${f.barra}%` }),
           h("span", { class: `ib-valor${f.dentro ? " dentro" : ""}`, style: `left:${f.barra}%` }, f.valor)),
         h("div", { class: "ib-ticks", "aria-hidden": "true" }, f.ticks.map(([izq, t]) => h("span", { style: `left:${izq}%` }, t))),

@@ -426,8 +426,8 @@ function filaInbody(f) {
 
 function grupoInbody(titulo, filas) {
   if (!filas || !filas.length) return null;
-  const fn = filas.find((f) => f.normal_pos), n = (fn || {}).normal_pos, c = (fn || {}).colores || [];   // la franja usa los colores de la primera fila con rango
-  return DS.ibGrupo({ titulo, franja: !n ? [] : [{ texto: T("sitio.ib.f_bajo"), pct: n[0] * 100, color: c[0] }, { texto: T("sitio.ib.f_normal"), pct: (n[1] - n[0]) * 100, normal: true, color: c[1] }, { texto: T("sitio.ib.f_alto"), pct: (1 - n[1]) * 100, color: c[2] }],
+  const n = (filas.find((f) => f.normal_pos) || {}).normal_pos;
+  return DS.ibGrupo({ titulo, franja: !n ? [] : [{ texto: T("sitio.ib.f_bajo"), pct: n[0] * 100 }, { texto: T("sitio.ib.f_normal"), pct: (n[1] - n[0]) * 100, normal: true }, { texto: T("sitio.ib.f_alto"), pct: (1 - n[1]) * 100 }],
     filas: filas.map(filaInbody) });
 }
 

@@ -1,4 +1,4 @@
-"""G6b: zonas de color y «Normal» en cada barra de la hoja InBody, báscula en la composición y renglón del historial."""
+"""G6b: zonas de color (tira arriba de la barra) y «Normal» en cada barra de la hoja InBody, báscula en la composición y renglón del historial."""
 import json
 import shutil
 import subprocess
@@ -74,17 +74,24 @@ def test_la_hoja_pinta_zonas_y_renglon_y_sin_rango_no_truena():
     from test_sitio_arte import DOM
     js = DOM + _node("""
 const fila = (x) => ({ nombre: "n", unidad: "kg", zona: "", textoZona: "", aria: "a", normal: [0, 0], barra: 50, valor: "1", ticks: [[0, "0"]], ...x });
-const g = DS.ibGrupo({ franja: [{ texto: "Bajo", pct: 30, color: "aviso" }, { texto: "Normal", pct: 40, normal: true, color: "bien" }],
-  filas: [fila({ normal: [30, 40], colores: ["aviso", "bien", "bien"], zonaColor: "bien", zona: "alto", normalTxt: "Normal: 59.9 – 81.1 kg" }), fila({})] });
+const g = DS.ibGrupo({ franja: [{ texto: "Bajo", pct: 30 }, { texto: "Normal", pct: 40, normal: true }],
+  filas: [fila({ normal: [30, 40], colores: ["aviso", "bien", "mal"], zonaColor: "bien", zona: "normal", normalTxt: "Normal: 59.9 – 81.1 kg" }), fila({})] });
 const cl = (n) => ((n.attrs || {}).class || "").split(" ");
-const t = todos(g);
-console.log(JSON.stringify({ zonas: t.filter((n) => cl(n).includes("ib-z")).map((n) => cl(n)[1]),
-  txt: t.filter((n) => cl(n).includes("ib-normal-txt")).map((n) => (n.hijos[0] || {}).texto),
-  franja: t.filter((n) => cl(n).includes("c-aviso") || cl(n).includes("c-bien")).length }));
+const con = (n, c) => todos(n).filter((x) => cl(x).includes(c));
+console.log(JSON.stringify({
+  filas: con(g, "ib-fila").map((f) => ({ orden: f.hijos.map((x) => cl(x)[0]),
+    tira: con(con(f, "ib-tira")[0], "ib-z").map((x) => [cl(x)[1], x.attrs.style]),
+    pista: todos(con(f, "ib-pista")[0]).flatMap(cl).filter((c) => /^(ib-z|z-|c-)/.test(c)),
+    normal: con(con(f, "ib-pista")[0], "ib-normal").map((x) => x.attrs.style) })),
+  txt: con(g, "ib-normal-txt").map((n) => (n.hijos[0] || {}).texto) }));
 """)
     r = subprocess.run(["node", "-e", js], capture_output=True, text=True)
     assert r.returncode == 0, r.stderr[:600]
     r = json.loads(r.stdout)
-    assert r["zonas"] == ["z-aviso", "z-bien", "z-bien"]       # solo la fila con colores; la otra, su franja normal de siempre
+    a, b = r["filas"]
+    assert a["orden"] == b["orden"] == ["ib-nombre", "ib-tira", "ib-pista", "ib-ticks", "ib-normal-txt"]   # la tira, arriba y siempre con su lugar
+    assert a["tira"] == [["z-aviso", "left:0%;width:30%"], ["z-bien", "left:30%;width:40%"], ["z-mal", "left:70%;width:30%"]]
+    assert b["tira"] == []                                      # sin zonas: tira vacía
+    assert a["pista"] == b["pista"] == []                       # la pista, sin colores de zona
+    assert a["normal"] == ["left:30%;width:40%"]                # y con su franja normal neutra de siempre
     assert r["txt"] == ["Normal: 59.9 – 81.1 kg", ""]          # sin rango: renglón vacío pero reservado
-    assert r["franja"] >= 2
