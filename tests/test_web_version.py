@@ -132,7 +132,7 @@ def test_gzip_se_conserva_y_head(web_ctx):
 
 def test_sw_sin_version_y_no_intercepta_archivos_con_v():
     sw = (RAIZ / "site" / "sw.js").read_text(encoding="utf-8")
-    assert 'VERSION = "v202"' in sw and 'url.searchParams.has("v")' in sw
+    assert 'VERSION = "v203"' in sw and 'url.searchParams.has("v")' in sw
     lista = sw[sw.index("const ESTATICOS"):sw.index("const PROHIBIDO")]
     assert not re.search(r"\.(js|css)\"", lista)
     assert "/i18n/es.json" in lista and "/fuentes/Lexend-latin.woff2" in lista

@@ -27,6 +27,11 @@
       <div class="acciones">{{ boton(t("cuerpo.subir_boton"), tipo="submit") }}</div>
     </div>
   </div>
+  {# Pantalla de espera mientras se lee la hoja (subir_hoja.js la pasa a <body> y la muestra). #}
+  <div class="cargando pagina subir-espera" role="status" hidden><svg viewBox="0 0 64 64" aria-hidden="true"><rect x="6" y="38" width="8" height="16" rx="4" fill="var(--z1)"/><rect x="17" y="30" width="8" height="24" rx="4" fill="var(--z2)"/><rect x="28" y="22" width="8" height="32" rx="4" fill="var(--z3)"/><rect x="39" y="15" width="8" height="39" rx="4" fill="var(--z4)"/><rect x="50" y="8" width="8" height="46" rx="4" fill="var(--z5)"/></svg>
+    <p class="frase">{{ t('cuerpo.subir_leyendo') }}</p>
+    <p class="subir-espera-s">{{ t('cuerpo.subir_espera') }}</p>
+  </div>
   <p class="pag-s subir-hoja-priv">{{ t("cuerpo.subir_privacidad") }}</p>
 </form>
 {% endcall %}

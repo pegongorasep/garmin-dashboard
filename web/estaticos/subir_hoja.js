@@ -7,6 +7,8 @@
     var form = caja.closest("form");
     var estado = caja.querySelector(".subir-hoja-estado");
     var campos = caja.querySelectorAll(".subir-con-js input[type=file]");
+    var espera = form.querySelector(".subir-espera");
+    if (espera) document.body.appendChild(espera);   // fuera de la tarjeta: tapa toda la pantalla
     caja.classList.add("lista");
     caja.querySelectorAll(".subir-sin-js input").forEach(function (c) { c.disabled = true; });   // no viaja vacío
     campos.forEach(function (c) { c.disabled = false; });
@@ -19,12 +21,14 @@
         campos.forEach(function (o) { if (o !== c) o.disabled = true; });   // viaja solo el elegido
         if (estado) estado.textContent = estado.dataset.leyendo;
         caja.querySelectorAll("button[data-abre]").forEach(function (b) { b.disabled = true; });
-        form.submit();
+        if (espera) espera.hidden = false;
+        setTimeout(function () { form.submit(); }, 50);   // un respiro para que el teléfono pinte la espera
       });
     });
   });
   window.addEventListener("pageshow", function (e) {   // al volver atrás, todo otra vez a mano
     if (!e.persisted) return;
+    document.querySelectorAll(".subir-espera").forEach(function (n) { n.hidden = true; });
     document.querySelectorAll("[data-subir-hoja]").forEach(function (caja) {
       caja.querySelectorAll(".subir-con-js input[type=file]").forEach(function (c) { c.disabled = false; c.value = ""; });
       caja.querySelectorAll("button[data-abre]").forEach(function (b) { b.disabled = false; });
