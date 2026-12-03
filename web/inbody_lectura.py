@@ -1,7 +1,7 @@
 """Lectura de la hoja de InBody (Excel o PDF con texto): lógica pura, sin rutas ni red.
 
 `detectar_tipo` mira la firma de bytes; `leer_excel`/`leer_pdf` devuelven filas/texto; `extraer_campos` busca las
-etiquetas de InBody (es/en) y devuelve solo valores dentro de los rangos de `ajustes_web.CAMPOS_CUERPO`.
+etiquetas de InBody (es/en) y devuelve solo valores dentro de los rangos de `ajustes_web.TODOS_CAMPOS`.
 """
 import io
 import re
@@ -9,7 +9,7 @@ import unicodedata
 import zipfile
 from datetime import date
 
-from web.ajustes_web import CAMPOS_CUERPO
+from web.ajustes_web import ENTEROS, TODOS_CAMPOS
 
 # Etiqueta normalizada (sin acentos, minúsculas) -> clave. Las más largas se prueban primero.
 ETIQUETAS = {
@@ -20,6 +20,9 @@ ETIQUETAS = {
     "grasa_visceral": ["visceral fat level", "nivel de grasa visceral", "grasa visceral"],
     "puntuacion": ["inbody score", "puntuacion inbody", "puntuacion de inbody"],
     "imc": ["bmi", "imc", "indice de masa corporal", "body mass index"],
+    "agua_l": ["total body water", "agua corporal total", "agua corporal"],
+    "tmb_kcal": ["basal metabolic rate", "tasa metabolica basal", "bmr", "tmb"],
+    "altura_cm": ["height", "estatura", "altura"],
 }
 _NUM = re.compile(r"-?\d+(?:[.,]\d+)?")
 
@@ -99,7 +102,7 @@ def extraer_csv(datos: bytes) -> dict:
     cab, cuerpo = filas[0], filas[1:]
     i_fecha = next((i for i, c in enumerate(cab) if _norm(c) in ("date", "fecha")), None)
     fila = max(cuerpo, key=lambda f: f[i_fecha].strip() if i_fecha is not None and i_fecha < len(f) else "")
-    rangos = {c[0]: (c[3], c[4]) for c in CAMPOS_CUERPO}
+    rangos = {c[0]: (c[3], c[4]) for c in TODOS_CAMPOS}
     out: dict = {}
     for i, titulo in enumerate(cab):
         hallado = _clave_de(_norm(titulo))
@@ -107,7 +110,7 @@ def extraer_csv(datos: bytes) -> dict:
             continue
         n = _numero(fila[i]) if _NUM.fullmatch(fila[i].strip().replace(",", ".")) else None
         if n is not None and rangos[hallado[0]][0] <= n <= rangos[hallado[0]][1]:
-            out[hallado[0]] = int(n) if hallado[0] in ("grasa_visceral", "puntuacion", "altura_cm") and n == int(n) else n
+            out[hallado[0]] = int(n) if hallado[0] in ENTEROS and n == int(n) else n
     if i_fecha is not None and i_fecha < len(fila):
         m = re.fullmatch(r"(\d{4})(\d{2})(\d{2})(?:(\d{2})(\d{2})\d{2})?", fila[i_fecha].strip())
         if m:
@@ -173,9 +176,9 @@ def _fecha_hora(lineas):
 
 
 def extraer_campos(fuente) -> dict:
-    """`fuente` = filas de `leer_excel` o texto de `leer_pdf`. Devuelve claves de CAMPOS_CUERPO válidas (+ fecha, hora)."""
+    """`fuente` = filas de `leer_excel` o texto de `leer_pdf`. Devuelve claves de TODOS_CAMPOS válidas (+ fecha, hora)."""
     lineas = _lineas(fuente)
-    rangos = {c[0]: (c[3], c[4]) for c in CAMPOS_CUERPO}
+    rangos = {c[0]: (c[3], c[4]) for c in TODOS_CAMPOS}
     out: dict = {}
     for celdas in lineas:
         for i, c in enumerate(celdas):
@@ -196,7 +199,7 @@ def extraer_campos(fuente) -> dict:
                     continue
                 lo, hi = rangos[clave]
                 if lo <= n <= hi:
-                    out[clave] = int(n) if clave in ("grasa_visceral", "puntuacion", "altura_cm") and n == int(n) else n
+                    out[clave] = int(n) if clave in ENTEROS and n == int(n) else n
                 break
     fecha, hora = _fecha_hora(lineas)
     if fecha:

@@ -320,6 +320,22 @@ CAMPOS_CUERPO = [("peso_kg", "Peso (kg)", True, 20, 400), ("pgc", "Grasa corpora
                  ("mme_kg", "Masa muscular esquelética (kg)", False, 5, 120), ("masa_grasa_kg", "Masa grasa (kg)", False, 1, 250),
                  ("grasa_visceral", "Grasa visceral (nivel)", False, 0, 40), ("puntuacion", "Puntuación InBody", False, 0, 100),
                  ("imc", "IMC", False, 8, 70)]   # la estatura no se pide: es fija (las mediciones viejas la conservan)
+# Extras: no se muestran en la app, pero se guardan (viajan a Garmin con inbody_a_garmin.py). Van planos en la medición
+# (la hoja completa guarda agua y TMB como [valor, mín, máx] en composicion/investigacion; eso no se toca).
+CAMPOS_EXTRA = [("agua_l", "Agua corporal total (L)", False, 10, 120), ("tmb_kcal", "Tasa metabólica basal (kcal)", False, 800, 4000),
+                ("altura_cm", "Estatura (cm)", False, 120, 230)]
+TODOS_CAMPOS = CAMPOS_CUERPO + CAMPOS_EXTRA
+ENTEROS = ("grasa_visceral", "puntuacion", "altura_cm", "tmb_kcal")
+
+
+def con_extras_de_hoja(med: dict) -> dict:
+    """Para precargar el formulario: agua y TMB planos o, si no, el valor de la hoja completa."""
+    out = dict(med)
+    for clave, bloque in (("agua_l", "composicion"), ("tmb_kcal", "investigacion")):
+        v = (med.get(bloque) or {}).get(clave)
+        if out.get(clave) is None and isinstance(v, list) and v:
+            out[clave] = v[0]
+    return out
 
 
 def medicion_desde_form(f, previa: dict | None = None) -> dict:
@@ -333,7 +349,7 @@ def medicion_desde_form(f, previa: dict | None = None) -> dict:
         raise ErrorT("err.fecha_futuro")
     med = dict(previa or {})
     med["fecha"] = fecha
-    for clave, nombre, obligatorio, lo, hi in CAMPOS_CUERPO:
+    for clave, nombre, obligatorio, lo, hi in TODOS_CAMPOS:
         v = str(f.get(clave, "")).strip().replace(",", ".")
         if not v:
             if obligatorio:
@@ -346,7 +362,7 @@ def medicion_desde_form(f, previa: dict | None = None) -> dict:
             raise ErrorT("err.numero", nombre="@cm." + clave) from None
         if not lo <= n <= hi:
             raise ErrorT("err.rango", nombre="@cm." + clave, lo=lo, hi=hi)
-        med[clave] = int(n) if clave in ("grasa_visceral", "puntuacion", "altura_cm") and n == int(n) else n
+        med[clave] = int(n) if clave in ENTEROS and n == int(n) else n
     hora = str(f.get("hora", "")).strip()
     if hora:
         med["hora"] = hora[:5]
@@ -360,7 +376,7 @@ def _cargar(db, atleta):
 
 def ctx(db, usuario, atleta, **extra):
     crudo = crudo_de(db, atleta) or {}
-    return {"atleta": atleta, "pref": prefijo(usuario, atleta), "campos": CAMPOS_CUERPO,
+    return {"atleta": atleta, "pref": prefijo(usuario, atleta), "campos": CAMPOS_CUERPO, "campos_extra": CAMPOS_EXTRA,
             "inbody_activo": (crudo.get("inbody", True)), **extra}
 
 def lista(request, usuario, db, atleta_id):
@@ -381,7 +397,7 @@ def formulario_get(request, usuario, db, atleta_id, fecha=None):
         med = next((x for x in _cargar(db, atleta) if x["fecha"] == fecha), None)
         if med is None:
             raise HTTPException(404)
-    return render(request, "cuerpo_form.html", med=med or {"fecha": date.today().isoformat()}, editando=bool(fecha), orig=fecha,
+    return render(request, "cuerpo_form.html", med=con_extras_de_hoja(med) if med else {"fecha": date.today().isoformat()}, editando=bool(fecha), orig=fecha,
                   error=None, **ctx(db, usuario, atleta))
 
 def guardar(request, form, usuario, db, atleta_id, fecha=None):
@@ -392,12 +408,17 @@ def guardar(request, form, usuario, db, atleta_id, fecha=None):
     previa = next((x for x in meds if x["fecha"] == fecha), None) if fecha else None
     if fecha and previa is None:
         raise HTTPException(404)
+    orig = fecha
     try:
+        if fecha is None:
+            # Medición nueva (p. ej. leída de una hoja) con una fecha que ya existe: reemplaza esa y conserva lo que el formulario no maneja.
+            previa = next((x for x in meds if x["fecha"] == str(form.get("fecha", "")).strip()), None)
+            fecha = previa["fecha"] if previa else None
         med = medicion_desde_form(form, previa)
         if med["fecha"] != fecha and any(x["fecha"] == med["fecha"] for x in meds):
             raise ErrorT("err.fecha_dup")
     except ConfigError as ex:
-        return render(request, "cuerpo_form.html", status=400, med=dict(form.items()), editando=bool(fecha), orig=fecha, error=texto(ex, request.state.t),
+        return render(request, "cuerpo_form.html", status=400, med=dict(form.items()), editando=bool(orig), orig=orig, error=texto(ex, request.state.t),
                       **ctx(db, usuario, atleta))
     nuevas = [x for x in meds if x["fecha"] != fecha] + [med]
     nuevas.sort(key=lambda x: x["fecha"])
@@ -451,7 +472,7 @@ def subir(request, form, usuario, db, atleta_id):
         return render(request, "cuerpo.html", status=400, error=t(clave), ok=None,
                       meds=sorted(_cargar(db, atleta), key=lambda x: x["fecha"], reverse=True),
                       completas=lambda x: all(x.get(k) is not None for k in ("peso_kg", "mme_kg", "pgc")), **ctx(db, usuario, atleta))
-    med = {k: v for k, v in campos.items() if k in {c[0] for c in CAMPOS_CUERPO} or k in ("fecha", "hora")}
+    med = {k: v for k, v in campos.items() if k in {c[0] for c in TODOS_CAMPOS} or k in ("fecha", "hora")}
     hoy = date.today().isoformat()
     fecha = med.get("fecha") or hoy
     med["fecha"] = fecha

@@ -138,3 +138,20 @@ def test_el_formulario_trae_ejemplos_con_unidades(web_ctx):
     h = cl.get("/cuerpo/nuevo").text
     for ej in ("70.5 kg", "22.5 %", "7 nivel", "78 puntos", "23.1 kg/m²"):
         assert f'placeholder="{ej}"' in h, ej
+
+
+def test_guardar_con_fecha_existente_reemplaza_y_guarda_extras(web_ctx):
+    uid, cl = nuevo(web_ctx)
+    hoja = {"tmb_kcal": [1800, 1900, 2200]}
+    with web_ctx.sesiones() as db:
+        db.add(InBody(usuario_id=uid, fecha="2026-11-20", valores={"fecha": "2026-11-20", "peso_kg": 80.0, "investigacion": hoja}))
+        db.commit()
+    r = cl.post("/cuerpo/nuevo", data={"csrf": csrf_de(cl.get("/cuerpo").text), "fecha": "2026-11-20", "peso_kg": "80.5", "pgc": "18.4", "mme_kg": "35",
+                                       "agua_l": "48,4", "tmb_kcal": "1802", "altura_cm": "179"}, follow_redirects=False)
+    assert r.status_code == 303
+    with web_ctx.sesiones() as db:
+        filas = db.query(InBody).all()
+        assert len(filas) == 1
+        v = filas[0].valores
+        assert v["peso_kg"] == 80.5 and v["agua_l"] == 48.4 and v["tmb_kcal"] == 1802 and v["altura_cm"] == 179
+        assert v["investigacion"] == hoja   # lo que el formulario no maneja se conserva

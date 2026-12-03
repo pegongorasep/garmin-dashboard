@@ -194,8 +194,11 @@ def test_inbody_alta_edicion_borrado_y_deshacer(web_ctx):
         assert c.antes["inbody"] == [] and len(c.despues["inbody"]) == 1 and "InBody" in c.descripcion
     d = cl.get("/data.json").json()
     assert d["composicion"]["ultima"]["peso_kg"] == 82.5 and validar.problemas(d) == []
-    # misma fecha otra vez: error
-    assert post_c("/cuerpo/nuevo", **form_cuerpo()).status_code == 400
+    # misma fecha otra vez (p. ej. una hoja subida): reemplaza, no duplica
+    assert post_c("/cuerpo/nuevo", **form_cuerpo(peso_kg="82,6")).status_code == 303
+    with web_ctx.sesiones() as db:
+        assert [f.valores["peso_kg"] for f in db.query(InBody).filter_by(fecha="2026-11-20")] == [82.6]
+    assert post_c("/cuerpo/nuevo", **form_cuerpo()).status_code == 303   # vuelve a 82.5 para lo que sigue
     # validaciones
     for malo in ({"peso_kg": ""}, {"peso_kg": "abc"}, {"peso_kg": "5"}, {"fecha": "ayer"}, {"pgc": "300"}):
         assert post_c("/cuerpo/nuevo", **form_cuerpo(**{"fecha": "2026-11-21", **malo})).status_code == 400

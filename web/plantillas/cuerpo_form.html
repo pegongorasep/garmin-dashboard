@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "componentes.html" import boton, campo, aviso %}
+{% from "componentes.html" import boton, campo, aviso, tarjeta %}
 {% block titulo %}{{ t("cform.titulo_pagina") }}{% endblock %}
 {% block contenido %}
 {% set seccion = "inbody" %}{% include "_nav.html" %}
@@ -15,6 +15,12 @@
   {% for clave, nombre, obligatorio, lo, hi in campos %}
   {{ campo(t('cm.' ~ clave) ~ (' *' if obligatorio else ''), clave, valor=med.get(clave, ''), requerido=obligatorio, placeholder=t('cm_ej.' ~ clave), extra={"inputmode": "decimal"}) }}
   {% endfor %}
+  {% call tarjeta(t("cform.extra_t"), "cuerpo-extra") %}
+  <p class="pag-s">{{ t("cform.extra_ayuda") }}</p>
+  {% for clave, nombre, obligatorio, lo, hi in campos_extra %}
+  {{ campo(t('cm.' ~ clave), clave, valor=med.get(clave, ''), opcional=t("comun.opcional"), placeholder=t('cm_ej.' ~ clave), extra={"inputmode": "decimal"}) }}
+  {% endfor %}
+  {% endcall %}
   <div class="acciones">
     {{ boton(t("comun.guardar"), tipo="submit") }}
     {{ boton(t("comun.cancelar"), "sec", href=pref ~ "/cuerpo") }}

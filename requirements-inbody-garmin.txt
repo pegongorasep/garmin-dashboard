@@ -1,0 +1,3 @@
+# Solo para inbody_a_garmin.py en la Mac de Pedro (no lo instala el workflow)
+fit-tool==0.10.0
+garmin-fit-sdk==21.223.0

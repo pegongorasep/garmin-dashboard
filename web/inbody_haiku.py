@@ -13,14 +13,14 @@ import httpx
 import sqlalchemy as sa
 from sqlalchemy.orm import Session
 
-from web.ajustes_web import CAMPOS_CUERPO
+from web.ajustes_web import TODOS_CAMPOS
 from web.modelos import LecturaInbody, ahora
 
 LECTURAS_HAIKU_MES = 10
 MODELO = "claude-haiku-5-5"
 URL = "https://api.anthropic.com/v1/messages"
 TIPOS = {"png": "image/png", "jpeg": "image/jpeg", "webp": "image/webp"}
-_ENTERAS = ("grasa_visceral", "puntuacion", "altura_cm")
+_ENTERAS = ("grasa_visceral", "puntuacion", "altura_cm", "tmb_kcal")
 
 
 def lecturas_del_mes(db: Session, usuario_id: int) -> int:
@@ -37,18 +37,18 @@ def registrar_lectura(db: Session, usuario_id: int) -> None:
 
 
 def _prompt() -> str:
-    claves = ", ".join(c[0] for c in CAMPOS_CUERPO)
+    claves = ", ".join(c[0] for c in TODOS_CAMPOS)
     return ("Esta es una hoja de resultados de InBody. Responde SOLO un objeto JSON, sin texto extra, con estas claves: "
             f"{claves}, fecha (AAAA-MM-DD), hora (HH:MM). Los valores son números (kg, %, cm; punto decimal) y la fecha y hora "
             "como texto. Pon null en lo que no se vea con claridad. No inventes nada.")
 
 
 def _validar(crudo) -> dict:
-    """Solo valores numéricos dentro de los rangos de CAMPOS_CUERPO, más fecha y hora con forma válida."""
+    """Solo valores numéricos dentro de los rangos de TODOS_CAMPOS, más fecha y hora con forma válida."""
     if not isinstance(crudo, dict):
         return {}
     out: dict = {}
-    for clave, _n, _o, lo, hi in CAMPOS_CUERPO:
+    for clave, _n, _o, lo, hi in TODOS_CAMPOS:
         v = crudo.get(clave)
         if isinstance(v, bool) or not isinstance(v, (int, float, str)):
             continue
