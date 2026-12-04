@@ -1329,3 +1329,16 @@ console.log(JSON.stringify({ arriba, ciudad: id(ciudad), cx: ciudad && ciudad.x,
     assert r["ciudad"] not in (None, "arriba") and r["lleno"] is None
     assert r["borde"] not in (None, "arriba") and r["by"] > 40 - 14
     assert r["camino"] != "arriba" and r["junto"] == "arriba"
+
+
+@con_node
+def test_el_panel_del_pasaporte_se_abre_y_se_esconde_al_tocar_otra_vez():
+    r = _escenario(PASAPORTE + """
+const e = libro([], [{ pais: "yucatan", nombre: "Yucatán", cuenta: "", sellos: [falta, lejos] }]);
+abrir();
+const hay = () => raiz.querySelectorAll(".p-det").length;
+const s = raiz.querySelectorAll(".p-slot");
+const antes = hay(); s[0].toca("click"); const uno = hay(); s[1].toca("click"); const otro = hay(); s[1].toca("click");
+console.log(JSON.stringify([antes, uno, otro, hay()]));
+""")
+    assert r == [0, 1, 1, 0]

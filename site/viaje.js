@@ -396,53 +396,77 @@ const VIAJE = (() => {
     const hojas = pas.hojas, ganados = {};
     hojas.forEach((x) => x.sellos.forEach((q) => { if (q.hecho) ganados[q.id] = q; }));
     const mios = pas.orden.map((id) => ganados[id]).filter(Boolean);
-    const det = h("p", { class: "p-det", "aria-live": "polite" }, T("sitio.viaje.pas_toca"));
-    const reps = h("div", { class: "v-rep" });
+    const estam = pas.estampitas && pas.estampitas.items.length ? pas.estampitas : null;
 
-    function hueco(q) {
+    // Un solo panel abierto a la vez, justo debajo de lo que se tocó: tocarlo otra vez lo esconde y la hoja crece hacia abajo.
+    let abierto = null;   // {boton, panel}
+    const nuevoPanel = () => h("div", { class: "p-panel", "aria-live": "polite", hidden: true });
+    function cerrar() {
+      if (!abierto) return;
+      abierto.boton.setAttribute("aria-expanded", "false");
+      abierto.panel.replaceChildren();
+      abierto.panel.hidden = true;
+      abierto = null;
+    }
+    function alternar(boton, panel, contenido) {
+      const era = abierto && abierto.boton === boton;
+      cerrar();
+      if (era) return;
+      panel.replaceChildren(...contenido());
+      panel.hidden = false;
+      boton.setAttribute("aria-expanded", "true");
+      abierto = { boton, panel };
+    }
+
+    function delSello(q) {   // lo que se dice de un sello, las estampitas de las ciudades de su ruta y sus videos
+      const det = h("p", { class: "p-det" });
+      det.replaceChildren(...[h("span", { class: "p-dice" }, q.detalle), q.cuentas ? h("span", { class: "p-cuentas" }, q.cuentas) : null].filter(Boolean));
+      const items = estam ? (q.estampitas || []).map((i) => estam.items[i]).filter(Boolean) : [];
+      const dice = h("p", { class: "p-est-dice", "aria-live": "polite" });   // al tocar una de sus estampitas
+      const fila = items.length ? h("div", { class: "p-ruta" }, items.map((x) => estampa(x, () => { dice.replaceChildren(x.detalle); }))) : null;
+      const reps = h("div", { class: "v-rep" }, ["ida", "regreso"].flatMap((s) => {   // las de ida y, si las hay, las del regreso
+        if (s === "regreso" && !q.inicio) return [];
+        const x = lado({ ...q, id: q.ruta }, s, q.inicio);
+        return botonesRepetir(x, (t, boton) => o.repetir(t, q, x, boton), s === "regreso");
+      }));
+      return [det, fila, fila ? dice : null, reps].filter(Boolean);
+    }
+    function hueco(q, panel) {
       const camino = q.estado === "en_camino";
       const abajo = h("span", { class: q.grupo ? "p-grupo" : "p-estado" },
         q.grupo ? `${T(camino ? "sitio.viaje.pas_en_camino" : "sitio.viaje.pas_grupo")} · ${q.grupo_nombre}` : camino ? T("sitio.viaje.pas_en_camino") : "");
       if (q.estado === "candado") abajo.innerHTML = CANDADO;
-      const b = h("button", { type: "button", class: "p-slot", "data-id": q.id,
+      const b = h("button", { type: "button", class: "p-slot", "data-id": q.id, "aria-expanded": "false",
         "aria-label": [q.detalle, q.cuentas, camino ? T("sitio.viaje.pas_en_camino") : ""].filter(Boolean).join(" ") }, h("span", { class: "p-arte" }), abajo);
       b.firstChild.innerHTML = selloSVG(q, giroDe(q.id));
-      b.addEventListener("click", () => {
-        det.replaceChildren(...[h("span", { class: "p-dice" }, q.detalle), q.cuentas ? h("span", { class: "p-cuentas" }, q.cuentas) : null].filter(Boolean));
-        if (deRuta) deRuta.replaceChildren(...(q.estampitas || []).map((i) => estam && estam.items[i]).filter(Boolean).map((x) => estampa(x, true)));
-        reps.replaceChildren(...["ida", "regreso"].flatMap((s) => {   // las de ida y, si las hay, las del regreso
-          if (s === "regreso" && !q.inicio) return [];
-          const x = lado({ ...q, id: q.ruta }, s, q.inicio);
-          return botonesRepetir(x, (t, boton) => o.repetir(t, q, x, boton), s === "regreso");
-        }));
-      });
+      b.addEventListener("click", () => alternar(b, panel, () => delSello(q)));
       return b;
     }
+    /** Los sellos de dos en dos y, tras cada par, el lugar de su panel. */
+    const pares = (lista) => lista.flatMap((q, i) => {
+      if (i % 2) return [];
+      const panel = nuevoPanel();
+      return [...lista.slice(i, i + 2).map((x) => hueco(x, panel)), panel];
+    });
     const cab = (titulo, cuenta, id) => h("div", { class: "p-cab" }, h("h3", { id }, titulo), cuenta ? h("span", {}, cuenta) : null);
     const parte = (id, hijos) => h("div", { class: "p-sellos", role: "group", "aria-labelledby": id }, hijos);
 
-    function estampa(q, enRuta) {   // una estampita de paso: tocarla dice de qué ciudad es (o cuándo se abre); ganada, abre su postal
+    function estampa(q, alTocar) {   // una estampita de paso: ganada, abre su postal; si no, `alTocar` dice cuándo se abre
       const b = h("button", { type: "button", class: "p-est" + (q.ganada ? "" : " p-est-no"), "aria-label": q.detalle });
       b.innerHTML = typeof CORREDOR !== "undefined" ? CORREDOR.estampa(q.objeto, q.donde) : "";
-      b.addEventListener("click", () => {
-        det.replaceChildren(h("span", { class: "p-dice" }, q.detalle));
-        reps.replaceChildren();
-        if (!enRuta && deRuta) deRuta.replaceChildren();   // desde la colección: la fila de la ruta ya no corresponde
-        if (q.ganada && q.postal) verPostal(q);
-      });
+      b.addEventListener("click", () => { if (q.ganada && q.postal) verPostal(q); else alTocar(b); });
       return b;
     }
-    const estam = pas.estampitas && pas.estampitas.items.length ? pas.estampitas : null;
-    const deRuta = estam ? h("div", { class: "p-ruta" }) : null;   // las estampitas de la ruta tocada (su alto está reservado)
+    const panelEst = estam ? nuevoPanel() : null;
+    const coleccion = estam ? h("div", { class: "p-estampas", role: "group", "aria-labelledby": "p-t-est" },
+      estam.items.map((x) => estampa(x, (b) => alternar(b, panelEst, () => [h("p", { class: "p-det" }, x.detalle)])))) : null;
 
     const faltan = hojas.map((x) => ({ x, falta: x.sellos.filter((q) => !q.hecho) })).filter((y) => y.falta.length);
-    const mias = mios.length ? parte("p-t-mio", mios.map(hueco)) : h("div", { class: "p-centro", role: "group", "aria-labelledby": "p-t-mio" }, h("p", {}, T("sitio.viaje.pas_vacio")));
-    const porGanar = parte("p-t-falta", faltan.flatMap(({ x, falta }) => [
-      h("div", { class: "p-pais" }, `${x.nombre} · ${x.cuenta}`), ...falta.map(hueco)]));
-    const hoja = h("div", { class: "p-hoja" + (estam ? " p-hoja-est" : "") }, cab(T("sitio.viaje.pas_mio"), pas.texto_total, "p-t-mio"), mias,
+    const mias = mios.length ? parte("p-t-mio", pares(mios)) : h("div", { class: "p-centro", role: "group", "aria-labelledby": "p-t-mio" }, h("p", {}, T("sitio.viaje.pas_vacio")));
+    const porGanar = parte("p-t-falta", faltan.flatMap(({ x, falta }) => [h("div", { class: "p-pais" }, `${x.nombre} · ${x.cuenta}`), ...pares(falta)]));
+    const hoja = h("div", { class: "p-hoja" }, cab(T("sitio.viaje.pas_mio"), pas.texto_total, "p-t-mio"), mias,
       cab(T("sitio.viaje.pas_por_ganar"), "", "p-t-falta"), porGanar,
-      ...(estam ? [cab(T("sitio.viaje.est_t"), estam.cuenta, "p-t-est"), h("div", { class: "p-estampas", role: "group", "aria-labelledby": "p-t-est" }, estam.items.map((x) => estampa(x)))] : []),
-      h("div", { class: "p-abajo" }, ...[det, reps, deRuta].filter(Boolean)));
+      ...(estam ? [cab(T("sitio.viaje.est_t"), estam.cuenta, "p-t-est"), coleccion, panelEst] : []));
     return h("section", { class: "v-card p-card" }, hoja);
   }
 
