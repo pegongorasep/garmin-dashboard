@@ -3,7 +3,7 @@
 # Garmin dashboard: el motor (repo de Pedro)
 
 Este repo es la **fuente de verdad del código** y además guarda los archivos personales de Pedro (`config.yaml`,
-`plan/plan.json`, `plan/inbody.json`). Las demás personas usan la web (Ahí la Llevas); su repo (creado desde `plantilla_v5/`)
+`plan/plan.json`). Las demás personas usan la web (Ahí la Llevas); su repo (creado desde `plantilla_v5/`)
 es solo el tubo de datos y corre `motor.yml` con la etiqueta `stable`. Mapa, recetas e invariantes: AGENTS.md.
 
 ## Flujo de trabajo
