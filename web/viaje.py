@@ -16,7 +16,7 @@ from dashboard import viaje as v
 
 from . import ajustes_web, perfil, tubo, viaje_estado, viaje_km
 from .deps import actual, formulario, get_db
-from .modelos import AvisoOculto, PasoLugar, Sello, Usuario
+from .modelos import AvisoOculto, Grupo, MiembroGrupo, PasoLugar, Sello, Usuario, Viaje
 
 router = APIRouter()
 
@@ -116,7 +116,10 @@ def _sello(request: Request, pais: dict, ruta: dict | None, ruta_id: str, fila: 
                    else _t(request, f"viaje.sello_viejo{sufijo}", ruta=nombre, fecha=fecha, grupo=grupo_nombre))
     veces = (_veces(request, ruta, pais, fila.idas, fila.regresos) if fila is not None
              else {"idas": 0, "regresos": 0, "dorado": False, "numero": None, "cuentas": ""})
+    orden = list(datos_viaje.objetos())
+    de_paso = [orden.index(p["id"]) for p in ruta["paradas"][:-1] if p["id"] in orden] if ruta else []
     return {"id": f"{pais['pais']}/{ruta_id}/{fila.clave if fila is not None else 'p'}", "ruta": ruta_id, "nombre": nombre,
+            "estampitas": de_paso,   # las de las ciudades de en medio de esta ruta: lugares en `pasaporte.estampitas.items`
             "estado": v.estado_hueco(inscrita, hecho), "escenas": _escenas(pais, ruta, inscrita, hecho),
             "escenas_regreso": _escenas(pais, ruta, con_regreso, veces["regresos"] >= 1, "regreso"),
             "inicio": {k: pais["inicio"][k] for k in ("nombre", "dibujo")},   # a dónde se llega en el regreso (para sus escenas)
@@ -128,7 +131,7 @@ def _sello(request: Request, pais: dict, ruta: dict | None, ruta_id: str, fila: 
 def estampitas(db: Session, request: Request, usuario: Usuario) -> dict:
     """Las estampitas de paso del pasaporte (lo que el monito lleva de cada ciudad de en medio, `viaje/objetos.yaml`): una por entrada, en ese
     orden, ganada si la persona ya pasó por el lugar (cualquier ruta, personal o de grupo). Sin ids de lugar: {cuenta, items[{objeto, donde,
-    ganada, detalle}]}; `detalle` ya viene escrito (ganada: lugar, fecha y dato; si no, cuándo se abre)."""
+    ganada, detalle, postal? {lugar, dato, pie}}]}; `detalle` ya viene escrito (ganada: lugar, fecha y dato; si no, cuándo se abre)."""
     idioma = request.state.idioma
     todos = datos_viaje.objetos()
     nombres: dict[str, str] = {}
@@ -144,7 +147,8 @@ def estampitas(db: Session, request: Request, usuario: Usuario) -> dict:
         lugar, ganada = nombres.get(lid, lid), lid in fechas
         dato = o["dato_en"] if idioma == "en" and o["dato_en"] else o["dato"]
         detalle = _t(request, "viaje.est_ganada", lugar=lugar, fecha=_fecha(request, fechas[lid]), dato=dato) if ganada else _t(request, "viaje.est_falta", lugar=lugar)
-        items.append({"objeto": o["objeto"], "donde": o["donde"], "ganada": ganada, "detalle": detalle})
+        postal = {"lugar": lugar, "dato": dato, "pie": _t(request, "viaje.est_pie", fecha=_fecha(request, fechas[lid]))} if ganada else None
+        items.append({"objeto": o["objeto"], "donde": o["donde"], "ganada": ganada, "detalle": detalle, **({"postal": postal} if postal else {})})
     return {"cuenta": _t(request, "viaje.pas_cuenta", n=sum(1 for x in items if x["ganada"]), m=len(items)), "items": items}
 
 
@@ -154,6 +158,10 @@ def pasaporte(db: Session, request: Request, usuario: Usuario, hoy: date, inscri
     filas = list(db.scalars(select(Sello).where(Sello.usuario_id == usuario.id).order_by(Sello.fecha, Sello.id)))
     hojas, todos = [], []
     idioma = request.state.idioma
+    en_grupo = db.execute(select(Grupo.id, Grupo.nombre, Viaje.pais, Viaje.ruta).join(MiembroGrupo, MiembroGrupo.grupo_id == Grupo.id)
+                          .join(Viaje, Viaje.grupo_id == Grupo.id)
+                          .where(MiembroGrupo.usuario_id == usuario.id, MiembroGrupo.pausado.is_(False), Viaje.ruta.is_not(None))
+                          .order_by(Grupo.nombre, Grupo.id)).all()
     for pid in datos_viaje.PAISES:
         pais = datos_viaje.cargar(pid, idioma)
         propios = {f.ruta: f for f in filas if f.pais == pid and f.clave == "p"}
@@ -168,8 +176,17 @@ def pasaporte(db: Session, request: Request, usuario: Usuario, hoy: date, inscri
         for f in filas:
             if f.pais == pid and f.clave == "p" and f.ruta not in conocidas:
                 slots.append(_sello(request, pais, None, f.ruta, f, hoy))
-        hechos = sum(1 for x in slots if x["hecho"])
-        hojas.append({"pais": pid, "nombre": pais["nombre"], "cuenta": _t(request, "viaje.pas_cuenta", n=hechos, m=len(slots)), "sellos": slots})
+        hechos, total = sum(1 for x in slots if x["hecho"]), len(slots)
+        # las rutas en las que va un grupo suyo: en camino, con el nombre del grupo (y sin repetir el candado de esa ruta)
+        camino = []
+        for gid, grupo_nombre, de_pais, rid in en_grupo:
+            r = (datos_viaje.ruta_de(pid, rid, grupo=True, idioma=idioma) or datos_viaje.ruta_de(pid, rid, idioma=idioma)) if de_pais == pid else None
+            if r is not None:
+                camino.append({**_sello(request, pais, r, rid, None, hoy, inscrita=True), "id": f"{pid}/{rid}/g{gid}/camino",
+                               "grupo": True, "grupo_nombre": grupo_nombre})
+        con_grupo = {x["ruta"] for x in camino}
+        slots = [x for x in slots if not (x["estado"] == "candado" and x["ruta"] in con_grupo)] + camino
+        hojas.append({"pais": pid, "nombre": pais["nombre"], "cuenta": _t(request, "viaje.pas_cuenta", n=hechos, m=total), "sellos": slots})
         todos += [x for x in slots if x["hecho"]]
     orden = [f"{f.pais}/{f.ruta}/{f.clave}" for f in filas if f.pais in datos_viaje.PAISES]
     return {"total": len(todos), "texto_total": _t(request, "viaje.pas_total_uno" if len(todos) == 1 else "viaje.pas_total", n=len(todos)),

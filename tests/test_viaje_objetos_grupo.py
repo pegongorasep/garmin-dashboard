@@ -33,3 +33,16 @@ def test_validar_rechaza_un_paso_raro_en_la_tarjeta_de_grupo(m):
     [t] = hoy(m)
     for malo in ({**t, "paso": {**t["paso"], "lugar": "rotterdam"}}, {**t, "estado": "llego"}):
         assert any("viajes_grupo" in x for x in validar.problemas({"ui": {"viajes_grupo": [malo]}}))
+
+
+def test_pasaporte_marca_en_camino_la_ruta_del_grupo_y_sus_estampitas(m):
+    m.elegir("kinderdijk", pais="holanda")
+    m.corre("Ana", 21, 12.0)   # cruzan Delft
+    pas = m.cl["Beto"].get("/api/viaje").json()["pasaporte"]
+    sellos = [x for h in pas["hojas"] for x in h["sellos"] if x["ruta"] == "kinderdijk"]
+    assert [(x["estado"], x["grupo_nombre"]) for x in sellos] == [("en_camino", "Los Fieras")]
+    assert [pas["estampitas"]["items"][i]["objeto"] for i in sellos[0]["estampitas"]] == ["gorro", "cubo"]
+    m.ver("Ana")
+    pas = m.cl["Ana"].get("/api/viaje").json()["pasaporte"]
+    [delft] = [x for x in pas["estampitas"]["items"] if x["objeto"] == "gorro"]
+    assert delft["ganada"] and delft["postal"]["lugar"] == "Delft" and delft["postal"]["pie"]

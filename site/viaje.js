@@ -402,13 +402,14 @@ const VIAJE = (() => {
     function hueco(q) {
       const camino = q.estado === "en_camino";
       const abajo = h("span", { class: q.grupo ? "p-grupo" : "p-estado" },
-        q.grupo ? `${T("sitio.viaje.pas_grupo")} · ${q.grupo_nombre}` : camino ? T("sitio.viaje.pas_en_camino") : "");
+        q.grupo ? `${T(camino ? "sitio.viaje.pas_en_camino" : "sitio.viaje.pas_grupo")} · ${q.grupo_nombre}` : camino ? T("sitio.viaje.pas_en_camino") : "");
       if (q.estado === "candado") abajo.innerHTML = CANDADO;
       const b = h("button", { type: "button", class: "p-slot", "data-id": q.id,
         "aria-label": [q.detalle, q.cuentas, camino ? T("sitio.viaje.pas_en_camino") : ""].filter(Boolean).join(" ") }, h("span", { class: "p-arte" }), abajo);
       b.firstChild.innerHTML = selloSVG(q, giroDe(q.id));
       b.addEventListener("click", () => {
         det.replaceChildren(...[h("span", { class: "p-dice" }, q.detalle), q.cuentas ? h("span", { class: "p-cuentas" }, q.cuentas) : null].filter(Boolean));
+        if (deRuta) deRuta.replaceChildren(...(q.estampitas || []).map((i) => estam && estam.items[i]).filter(Boolean).map((x) => estampa(x, true)));
         reps.replaceChildren(...["ida", "regreso"].flatMap((s) => {   // las de ida y, si las hay, las del regreso
           if (s === "regreso" && !q.inicio) return [];
           const x = lado({ ...q, id: q.ruta }, s, q.inicio);
@@ -420,13 +421,19 @@ const VIAJE = (() => {
     const cab = (titulo, cuenta, id) => h("div", { class: "p-cab" }, h("h3", { id }, titulo), cuenta ? h("span", {}, cuenta) : null);
     const parte = (id, hijos) => h("div", { class: "p-sellos", role: "group", "aria-labelledby": id }, hijos);
 
-    function estampa(q) {   // una estampita de paso: tocarla dice de qué ciudad es (o cuándo se abre)
+    function estampa(q, enRuta) {   // una estampita de paso: tocarla dice de qué ciudad es (o cuándo se abre); ganada, abre su postal
       const b = h("button", { type: "button", class: "p-est" + (q.ganada ? "" : " p-est-no"), "aria-label": q.detalle });
       b.innerHTML = typeof CORREDOR !== "undefined" ? CORREDOR.estampa(q.objeto, q.donde) : "";
-      b.addEventListener("click", () => { det.replaceChildren(h("span", { class: "p-dice" }, q.detalle)); reps.replaceChildren(); });
+      b.addEventListener("click", () => {
+        det.replaceChildren(h("span", { class: "p-dice" }, q.detalle));
+        reps.replaceChildren();
+        if (!enRuta && deRuta) deRuta.replaceChildren();   // desde la colección: la fila de la ruta ya no corresponde
+        if (q.ganada && q.postal) verPostal(q);
+      });
       return b;
     }
     const estam = pas.estampitas && pas.estampitas.items.length ? pas.estampitas : null;
+    const deRuta = estam ? h("div", { class: "p-ruta" }) : null;   // las estampitas de la ruta tocada (su alto está reservado)
 
     const faltan = hojas.map((x) => ({ x, falta: x.sellos.filter((q) => !q.hecho) })).filter((y) => y.falta.length);
     const mias = mios.length ? parte("p-t-mio", mios.map(hueco)) : h("div", { class: "p-centro", role: "group", "aria-labelledby": "p-t-mio" }, h("p", {}, T("sitio.viaje.pas_vacio")));
@@ -434,9 +441,21 @@ const VIAJE = (() => {
       h("div", { class: "p-pais" }, `${x.nombre} · ${x.cuenta}`), ...falta.map(hueco)]));
     const hoja = h("div", { class: "p-hoja" + (estam ? " p-hoja-est" : "") }, cab(T("sitio.viaje.pas_mio"), pas.texto_total, "p-t-mio"), mias,
       cab(T("sitio.viaje.pas_por_ganar"), "", "p-t-falta"), porGanar,
-      ...(estam ? [cab(T("sitio.viaje.est_t"), estam.cuenta, "p-t-est"), h("div", { class: "p-estampas", role: "group", "aria-labelledby": "p-t-est" }, estam.items.map(estampa))] : []),
-      h("div", { class: "p-abajo" }, det, reps));
+      ...(estam ? [cab(T("sitio.viaje.est_t"), estam.cuenta, "p-t-est"), h("div", { class: "p-estampas", role: "group", "aria-labelledby": "p-t-est" }, estam.items.map((x) => estampa(x)))] : []),
+      h("div", { class: "p-abajo" }, ...[det, reps, deRuta].filter(Boolean)));
     return h("section", { class: "v-card p-card" }, hoja);
+  }
+
+  /** La postal de una ciudad ya cruzada: el dibujo al frente; ciudad, dato y fecha atrás. */
+  function verPostal(q) {
+    const frente = h("div", { class: "p-frente", "aria-hidden": "true" });
+    frente.innerHTML = typeof CORREDOR !== "undefined" ? CORREDOR.estampa(q.objeto, q.donde) : "";
+    const dl = DS.dialogo({ titulo: q.postal.lugar, cuerpo: [h("div", { class: "p-postal" }, frente,
+      h("div", { class: "p-dorso" }, h("p", {}, q.postal.dato), h("span", {}, q.postal.pie)))] });
+    const alSalir = () => dl.close();
+    window.addEventListener("hashchange", alSalir);
+    dl.addEventListener("close", () => { window.removeEventListener("hashchange", alSalir); dl.remove(); });
+    document.body.append(dl); dl.showModal();
   }
 
   // ── escenas: cuáles salen solas (una vez por teléfono) y repetirlas ──
