@@ -14,7 +14,7 @@ import sqlalchemy as sa
 from sqlalchemy.orm import Session
 
 from dashboard import basculas
-from dashboard.basculas.forma import con_pct_de_barras
+from dashboard.basculas.forma import BARRAS_KG, con_pct_de_barras
 from web.modelos import LecturaInbody, ahora
 
 LECTURAS_HAIKU_MES = 10
@@ -55,6 +55,7 @@ def _prompt() -> str:
     acomodo = basculas.acomodo()
     en_acomodo = {c["clave"]: c for c in acomodo["campos"]}
     campos = "\n".join(_campo(k, d, en_acomodo) for k, d in basculas.catalogo()["claves"].items())
+    reglas = "; ".join(f"{k}: {', '.join(str(x) for x in basculas.barras()[k]['escala'])}" for k in BARRAS_KG)
     return (f"{acomodo['contexto_haiku'].strip()}\n\nCampos (clave, unidad y cómo viene impreso):\n{campos}\n\n"
             "Responde SOLO un objeto JSON, sin texto extra: las claves de arriba con su número (punto decimal), `modelo`, `unidad` "
             "(\"kg\" o \"lb\"), `altura_ft` y `altura_in` (solo en pies y pulgadas), `rangos` {clave: [min, max]} con los rangos "
@@ -63,7 +64,11 @@ def _prompt() -> str:
             f"`historial` (hasta {MAX_HISTORIAL} filas), `desconocidos` (hasta {MAX_DESCONOCIDOS} nombres), `fecha` (AAAA-MM-DD) "
             "y `hora` (HH:MM). "
             "Barras de peso_kg, mme_kg y masa_grasa_kg: si la hoja imprime el rango (mín–máx) junto al valor, léelo en `rangos` y NO "
-            "pongas su `pct`; si no, estima el % de la barra de dónde termina contra su regla, en `pct`, y su clave en `estimados`. "
+            "pongas su `pct`; si no, SIEMPRE estima el % de la barra y ponlo en `pct`, con la clave en `estimados`. Estimar esas "
+            "barras sí se pide y no cuenta como inventar. Cómo: mira dónde termina la barra, ubica ese punto entre los dos números "
+            "de la regla impresa encima que lo rodean e interpola (a media distancia entre 100 y 110 es 105). El resultado es el "
+            f"% de la regla, no los kg. Reglas habituales de InBody, de izquierda a derecha ({reglas}); si la hoja imprime otra, "
+            "usa la de la hoja. "
             "Solo en hojas InBody se estiman barras. "
             "Antes de responder revisa que en una hoja InBody no te falte nada de esto: el % de cada segmento impreso (en "
             "`pct`), la barra de mme_kg (su rango o su % estimado) y `escalas.pgc` si se ve la regla del % de grasa. "
