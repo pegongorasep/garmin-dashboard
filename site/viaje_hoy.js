@@ -60,7 +60,7 @@ const VIAJE_HOY = (() => {
       W = caja.clientWidth;
       if (!W) return;   // Hoy escondido: se arma al verse
       // en un grupo salen a lo más 3 (las de menor turno); la lista trae primero a quien mira: se voltea para que vaya al frente (y encima)
-      grupo = v.corredores ? elegir(v.corredores, caben(v.corredores.length)).map((c) => ({ foto: c.foto, reloj: c.reloj, color: DIBUJOS.col("g" + c.color) })).reverse() : null;
+      grupo = v.corredores ? elegir(v.corredores, caben(v.corredores.length)).map((c) => ({ foto: c.foto, reloj: c.reloj, paso: v.paso, color: DIBUJOS.col("g" + c.color) })).reverse() : null;
       medio = CORREDOR.caja ? CORREDOR.caja(grupo ? grupo.length : 1, 0, K, grupo && grupo.length > 3 ? SEP_MUCHOS : SEP).x1 : 22 * K;
       caja.replaceChildren();
       papeles = null;

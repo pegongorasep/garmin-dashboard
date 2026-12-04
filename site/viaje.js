@@ -884,7 +884,8 @@ const VIAJE = (() => {
 
     function corredores(x) {   // a quiénes y cuántos más lo decide Python (`peloton`)
       const pel = x.vista.peloton;
-      return pel ? { lista: pel.corredores.filter((q) => q.mapa).map((q) => ({ foto: q.foto, reloj: q.reloj, color: col("g" + q.color), yo: !!q.yo })), resto: pel.mas_mapa, k: 0.8 } : null;
+      const paso = x.en_curso && d.ruta && x.sentido === d.ruta.sentido ? d.paso : null;   // lo del grupo, solo en la ruta en curso
+      return pel ? { lista: pel.corredores.filter((q) => q.mapa).map((q) => ({ foto: q.foto, reloj: q.reloj, paso, color: col("g" + q.color), yo: !!q.yo })), resto: pel.mas_mapa, k: 0.8 } : null;
     }
     const quien = "g" + ((url.match(/grupos\/([^/]+)\//) || [])[1] || "");
     function enEscena(x) {   // en las escenas salen hasta seis, y «+N» por el resto

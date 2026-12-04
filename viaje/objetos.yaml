@@ -1,6 +1,7 @@
 # Lo que el monito lleva de cada lugar de paso (Tu viaje): una entrada por id de lugar (el mismo de las paradas de los yaml de país).
 # `objeto`: el dibujo (lo pinta site/corredor.js: torta, jipi, gorro, cubo, waffle, gorra, muneca). `donde`: «cabeza» (con el reloj puesto) o
 # «mano» (la mano derecha; sin reloj mientras lo lleva). `dato`: lo que dice el globito al cruzar (máx. ~90 caracteres); `dato_en` es opcional.
+# Cada viaje lleva lo suyo (el personal lo cruzado en él; en uno de grupo, todos lo cruzado por el grupo).
 # Solo cuentan los lugares de en medio de la ruta: el destino ya tiene su escena y su sello. Lugar sin entrada = no cambia lo que lleva.
 valladolid:
   objeto: torta

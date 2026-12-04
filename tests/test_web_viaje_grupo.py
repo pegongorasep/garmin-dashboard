@@ -141,7 +141,7 @@ def test_iniciar_reparto_alfabetico_sin_ranking_y_privacidad(m):
     m.corre("Beto", 22, 4.5)
     m.corre("Ana", 19, 99.0)   # antes de empezar: no cuenta
     r = m.ver("Beto").json()
-    assert set(r) == CLAVES
+    assert set(r) == CLAVES | {"paso"}   # 17.5 km: ya cruzaron Dzibilchaltún
     assert [(p["nombre"], p["km"], p["yo"]) for p in r["personas"]] == [("Ana P", 10.0, False), ("Beto P", 4.5, True), ("Carla P", 3.0, False)]
     assert all(set(p) == CLAVES_PERSONA for p in r["personas"]) and sorted(p["color"] for p in r["personas"]) == [1, 2, 3]
     assert r["km"] == 17.5 and r["otros"] == {"km": 0.0, "pct": 0.0}

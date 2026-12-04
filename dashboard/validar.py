@@ -49,7 +49,9 @@ def _viaje_grupo_vale(x) -> bool:
     """Una tarjeta de `ui.viajes_grupo`: dos formas exactas, sin fechas."""
     tarjeta = {"estado", "grupo_id", "grupo", "ruta_id", "ruta", "sentido", "km", "total", "lugares", "corredores"}
     formas = {"en_camino": tarjeta | {"pct", "falta"}, "llego": tarjeta}
-    if not isinstance(x, dict) or set(x) != formas.get(str(x.get("estado")), None):
+    if not isinstance(x, dict) or set(x) - {"paso"} != formas.get(str(x.get("estado")), None):
+        return False
+    if "paso" in x and (x["estado"] != "en_camino" or not _paso_vale(x["paso"])):
         return False
     corredores = x["corredores"]
     return (type(x["grupo_id"]) is int and x["sentido"] in ("ida", "regreso") and _lugares_valen(x["lugares"])
