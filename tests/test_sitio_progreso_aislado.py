@@ -11,7 +11,7 @@ from test_sitio_arte import DOM
 
 SITE = Path(__file__).resolve().parent.parent / "site"
 con_node = pytest.mark.skipif(not shutil.which("node"), reason="sin node")
-INBODY = Path(__file__).resolve().parent.parent / "plan" / "inbody.json"
+INBODY = Path(__file__).resolve().parent / "fixtures" / "inbody_pedro.json"
 
 
 def _node(js):

@@ -405,9 +405,7 @@ def test_mejora_y_composicion_en_el_json(salida):
 
 
 def test_composicion_real():
-    if not (ROOT / "plan" / "inbody.json").exists():
-        pytest.skip("no hay inbody.json")
-    out = build.build({**fixture(), "inbody": json.loads((ROOT / "plan" / "inbody.json").read_text())},
+    out = build.build({**fixture(), "inbody": json.loads((ROOT / "tests" / "fixtures" / "inbody_pedro.json").read_text())},
                       build.load(ROOT / "plan" / "plan.example.json"), CONFIG_FIXTURE, AHORA)
     c = out["composicion"]
     assert c["meta"]["faltan_pgc"] == 4.8 and c["meta"]["mme_ok"] is True and len(c["mediciones"]) == 4

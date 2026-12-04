@@ -39,7 +39,7 @@ actividades:
   dias_pierna: [lun]               # días en que entrenas pierna: el día siguiente evita la larga
 
 # idioma: en                      # es | en (sin esta línea, español)
-inbody: false                      # true si tienes plan/inbody.json con mediciones
+inbody: false                      # true para mostrar la composición corporal
 
 # umbrales:                        # opcional, para afinar la recuperación
 #   esfuerzo_duro: 8               # esfuerzo (1–10) desde el cual ayer cuenta como día duro

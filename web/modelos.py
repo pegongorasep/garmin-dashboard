@@ -269,7 +269,7 @@ class InBody(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     usuario_id: Mapped[int] = mapped_column(sa.ForeignKey("usuarios.id"), index=True)
     fecha: Mapped[str] = mapped_column(sa.String(10))
-    valores: Mapped[dict] = mapped_column(sa.JSON)  # una entrada de plan/inbody.json
+    valores: Mapped[dict] = mapped_column(sa.JSON)  # una medición (forma de `dashboard/basculas/forma.py`)
     actualizado: Mapped[datetime] = mapped_column(default=ahora)
 
 

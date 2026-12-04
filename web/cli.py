@@ -20,7 +20,7 @@ def main(argv=None, settings=None, motor=None) -> int:
     p = sub.add_parser("crear-admin", help="crea (o marca) al administrador")
     p.add_argument("correo")
     p.add_argument("--github-owner", default=None)
-    p = sub.add_parser("importar", help="carga config.yaml, plan, InBody y data/ de una carpeta a una cuenta")
+    p = sub.add_parser("importar", help="carga config.yaml, plan y data/ de una carpeta a una cuenta")
     p.add_argument("correo")
     p.add_argument("carpeta")
     p.add_argument("--repo-id", default="importar", help="id numérico del repo de GitHub (la sal de los ids de actividad)")

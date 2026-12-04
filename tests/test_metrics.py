@@ -686,7 +686,7 @@ def test_mejores_marcas():
 
 def _inbody_pedro():
     import json
-    return json.loads((Path(__file__).parent.parent / "plan" / "inbody.json").read_text())
+    return json.loads((Path(__file__).parent / "fixtures" / "inbody_pedro.json").read_text())
 
 
 def test_pos_escala_por_tramos():

@@ -1,7 +1,7 @@
 # Catálogo único de claves de una medición InBody. UNA CLAVE NUNCA SE RENOMBRA (están guardadas en la base).
 # unidad, rango válido [lo, hi] (fuera de rango se descarta), entero sí/no y etiquetas del CSV/Excel (en y es;
 # con y sin la unidad entre paréntesis; ajustadas a los encabezados reales de la 570 (G3); al leer se compara sin la unidad entre paréntesis, sin acentos ni mayúsculas). Los nombres para pantalla: i18n `ib.c.<clave>`.
-# Decisión: proteinas_kg y minerales_kg (como ya están en plan/inbody.json); en la 570 «Protein»/«Mineral» van ahí.
+# Decisión: proteinas_kg y minerales_kg (como ya están guardadas); en la 570 «Protein»/«Mineral» van ahí.
 segmentos: [brazo_izq, brazo_der, tronco, pierna_izq, pierna_der]
 claves:
   peso_kg: {unidad: "kg", rango: [20, 400], entero: false,

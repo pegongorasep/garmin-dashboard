@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """Pasa mediciones de InBody a un .fit de báscula para subirlo a mano a Garmin Connect.
 
-Solo Pedro (Mac). Fuente por defecto: plan/inbody.json; o un CSV con --csv.
+Solo Pedro (Mac). Fuente: el ZIP de «Descargar mis datos» de la web (--zip; sin él, el
+mis-datos-ahi-la-llevas*.zip más nuevo de ~/Downloads); o un CSV con --csv.
 Subir: https://connect.garmin.com/modern/import-data
 
 Uso:
-  .venv/bin/python inbody_a_garmin.py                      # todas las mediciones
+  .venv/bin/python inbody_a_garmin.py                      # todas las mediciones del ZIP más nuevo
+  .venv/bin/python inbody_a_garmin.py --zip ruta.zip       # un ZIP en particular
   .venv/bin/python inbody_a_garmin.py --desde 2026-11-01   # solo desde esa fecha
   .venv/bin/python inbody_a_garmin.py --separar            # un .fit por medición
   .venv/bin/python inbody_a_garmin.py --csv mediciones_ejemplo.csv
@@ -15,6 +17,7 @@ import csv
 import json
 import re
 import sys
+import zipfile
 from datetime import date, datetime, time, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -22,6 +25,8 @@ from zoneinfo import ZoneInfo
 ZONA = ZoneInfo("America/Mexico_City")
 HORA_DEFECTO = time(7, 0)
 RAIZ = Path(__file__).resolve().parent
+DESCARGAS = Path.home() / "Downloads"
+PATRON_ZIP = "mis-datos-ahi-la-llevas*.zip"
 
 # clave: (mínimo, máximo, texto)
 RANGOS = {
@@ -96,23 +101,35 @@ def filas_csv(ruta: Path) -> list[dict]:
         return list(csv.DictReader(f))
 
 
-def filas_json(ruta: Path) -> list[dict]:
-    """Traduce las mediciones de plan/inbody.json (las viejas no traen todo; lo que falta se omite)."""
-    filas = []
-    for m in json.loads(ruta.read_text(encoding="utf-8")).get("mediciones", []):
-        comp, inv = m.get("composicion") or {}, m.get("investigacion") or {}
-        primero = lambda x: x[0] if isinstance(x, list) and x else x  # noqa: E731  (listas [valor, mín, máx])
-        filas.append({
-            "fecha": f"{m['fecha']} {m['hora']}" if m.get("hora") else m["fecha"],
-            "peso_kg": m.get("peso_kg"), "grasa_pct": m.get("pgc"), "musculo_kg": m.get("mme_kg"),
-            "agua_l": m.get("agua_l") or primero(comp.get("agua_l")), "tmb_kcal": m.get("tmb_kcal") or primero(inv.get("tmb_kcal")),
-            "visceral_nivel": m.get("grasa_visceral"), "estatura_cm": m.get("altura_cm"), "imc": m.get("imc"),
-        })
-    return filas
+def filas_zip(ruta: Path) -> list[dict]:
+    """El `inbody.json` del ZIP de la web (lista plana con las claves del catálogo); lo que falte se omite."""
+    try:
+        with zipfile.ZipFile(ruta) as z:
+            meds = json.loads(z.read("inbody.json").decode("utf-8"))
+    except zipfile.BadZipFile:
+        raise ErrorMedicion(f"{ruta.name}: no es un ZIP válido") from None
+    except KeyError:
+        raise ErrorMedicion(f"{ruta.name}: el ZIP no trae inbody.json") from None
+    return [{
+        "fecha": f"{m['fecha']} {m['hora']}" if m.get("hora") else m["fecha"],
+        "peso_kg": m.get("peso_kg"), "grasa_pct": m.get("pgc"), "musculo_kg": m.get("mme_kg"),
+        "agua_l": m.get("agua_l"), "tmb_kcal": m.get("tmb_kcal"), "visceral_nivel": m.get("grasa_visceral"),
+        "estatura_cm": m.get("altura_cm"), "imc": m.get("imc"),
+    } for m in meds]
+
+
+def zip_mas_nuevo(carpeta: Path | None = None) -> Path:
+    carpeta = carpeta or DESCARGAS
+    zips = list(carpeta.glob(PATRON_ZIP))
+    if not zips:
+        raise ErrorMedicion(f"no hay ningún {PATRON_ZIP} en {carpeta}: bájalo en la web con «Descargar mis datos» "
+                            "o usa --zip ruta o --csv archivo")
+    return max(zips, key=lambda p: p.stat().st_mtime)
 
 
 def leer(ruta: Path) -> list[dict]:
-    filas = filas_json(ruta) if ruta.suffix.lower() == ".json" else filas_csv(ruta)
+    """Mediciones de un ZIP de la web (.zip) o de un CSV, validadas y ordenadas."""
+    filas = filas_zip(ruta) if ruta.suffix.lower() == ".zip" else filas_csv(ruta)
     meds = []
     for i, fila in enumerate(filas, start=1):
         try:
@@ -197,13 +214,17 @@ def tabla(mensajes: list[dict]) -> str:
 
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--csv", type=Path, help="fuente (CSV o JSON); por defecto plan/inbody.json")
+    fuente = p.add_mutually_exclusive_group()
+    fuente.add_argument("--zip", type=Path, help="ZIP de «Descargar mis datos»; por defecto el más nuevo de ~/Downloads")
+    fuente.add_argument("--csv", type=Path, help="fuente CSV")
     p.add_argument("--salida", type=Path, default=RAIZ / "inbody_garmin.fit", help="archivo .fit (con --separar, prefijo)")
     p.add_argument("--desde", help="solo mediciones desde esta fecha (AAAA-MM-DD)")
     p.add_argument("--separar", action="store_true", help="un .fit por medición")
     a = p.parse_args(argv)
     try:
-        meds = leer(a.csv or RAIZ / "plan" / "inbody.json")
+        ruta_fuente = a.csv or a.zip or zip_mas_nuevo()
+        print(f"Fuente: {ruta_fuente}")
+        meds = leer(ruta_fuente)
         if a.desde:
             corte = parsear_fecha(a.desde, time(0, 0))
             meds = [m for m in meds if m["cuando"] >= corte]

@@ -167,13 +167,15 @@ def test_aplicar_cambio_guarda_forma_nueva_y_deshacer_tambien(web_ctx):
         assert db.query(InBody).one().valores == convertir(vieja)
 
 
-def test_inbody_a_garmin_lee_forma_nueva_y_vieja(tmp_path):
+def test_inbody_a_garmin_lee_la_forma_nueva_del_zip(tmp_path):
+    import zipfile
+
     import inbody_a_garmin as g
-    for forma, med in (("vieja", PEDRO["mediciones"][-1]), ("nueva", convertir(PEDRO["mediciones"][-1]))):
-        ruta = tmp_path / f"{forma}.json"
-        ruta.write_text(json.dumps({"mediciones": [med]}))
-        (fila,) = g.filas_json(ruta)
-        assert fila["agua_l"] == 49.9 and fila["tmb_kcal"] == 1846, forma
+    ruta = tmp_path / "x.zip"
+    with zipfile.ZipFile(ruta, "w") as z:
+        z.writestr("inbody.json", json.dumps([convertir(PEDRO["mediciones"][-1])]))
+    (fila,) = g.filas_zip(ruta)
+    assert fila["agua_l"] == 49.9 and fila["tmb_kcal"] == 1846
 
 
 def test_obligatorios_pgc_y_mme():

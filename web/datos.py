@@ -52,7 +52,7 @@ def guardar_paquete(db: Session, usuario_id: int, paquete: dict) -> dict:
 
 
 def leer_archivos(db: Session, usuario_id: int) -> dict:
-    """Lo guardado, con la forma que lee `build.load_data` (menos `inbody`). Actividades de la más nueva a la más vieja."""
+    """Lo guardado, con la forma que lee `build.load_data` (el InBody lo agrega `calculo` desde su tabla). Actividades de la más nueva a la más vieja."""
     por_tipo: dict = {t: [] for t in TIPOS}
     for d in db.scalars(select(DatoGarmin).where(DatoGarmin.usuario_id == usuario_id).order_by(DatoGarmin.id)):
         por_tipo[d.tipo].append(d)

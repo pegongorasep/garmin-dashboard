@@ -1,12 +1,17 @@
 """inbody_a_garmin.py (solo Pedro): fechas, agua, IMC y que el .fit decodifique con los mismos valores."""
+import json
+import os
+import zipfile
 from datetime import timezone
 from pathlib import Path
 
 import pytest
 
 import inbody_a_garmin as ig
+from dashboard.basculas.forma import convertir
 
 EJEMPLO = Path(__file__).resolve().parent.parent / "mediciones_ejemplo.csv"
+FIXTURE = Path(__file__).resolve().parent / "fixtures" / "inbody_pedro.json"
 
 
 def test_fechas():
@@ -58,7 +63,37 @@ def test_fit_decodifica_con_los_mismos_valores(tmp_path):
     assert ig.fit_a_utc(m["timestamp"]) == meds[1]["cuando"].astimezone(timezone.utc)
 
 
-def test_inbody_json_de_pedro_se_lee():
-    ruta = Path(__file__).resolve().parent.parent / "plan" / "inbody.json"
-    if ruta.exists():
-        assert ig.leer(ruta)
+def _zip(ruta, mediciones, nombre="inbody.json"):
+    with zipfile.ZipFile(ruta, "w") as z:
+        z.writestr(nombre, json.dumps(mediciones, ensure_ascii=False))
+    return ruta
+
+
+def test_zip_de_la_web_se_lee(tmp_path):
+    """Las mediciones de la fixture, en la forma plana que deja «Descargar mis datos»."""
+    viejas = json.loads(FIXTURE.read_text(encoding="utf-8"))["mediciones"]
+    meds = ig.leer(_zip(tmp_path / "mis-datos-ahi-la-llevas.zip", [convertir(m) for m in viejas]))
+    assert [m["peso_kg"] for m in meds] == [m["peso_kg"] for m in viejas]
+    m = meds[-1]
+    assert (m["grasa_pct"], m["musculo_kg"], m["agua_l"], m["tmb_kcal"], m["visceral_nivel"]) == (27.1, 39.1, 49.9, 1846, 10)
+    assert m["imc"] and m["estatura_cm"] and (m["cuando"].hour, m["cuando"].minute) == (8, 29)
+
+
+def test_zip_malo_da_error_claro(tmp_path):
+    (tmp_path / "x.zip").write_text("no soy un zip")
+    with pytest.raises(ig.ErrorMedicion, match="no es un ZIP"):
+        ig.leer(tmp_path / "x.zip")
+    with pytest.raises(ig.ErrorMedicion, match="no trae inbody.json"):
+        ig.leer(_zip(tmp_path / "y.zip", {}, nombre="cuenta.json"))
+
+
+def test_sin_argumentos_usa_el_zip_mas_nuevo_de_descargas(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(ig, "DESCARGAS", tmp_path)
+    assert ig.main([]) == 1 and "Descargar mis datos" in capsys.readouterr().err
+    viejo = _zip(tmp_path / "mis-datos-ahi-la-llevas.zip", [])
+    nuevo = _zip(tmp_path / "mis-datos-ahi-la-llevas (1).zip", [])
+    os.utime(viejo, (1000, 1000))
+    os.utime(nuevo, (2000, 2000))
+    _zip(tmp_path / "otro.zip", [])
+    assert ig.zip_mas_nuevo() == nuevo
+    assert ig.main([]) == 0 and str(nuevo) in capsys.readouterr().out

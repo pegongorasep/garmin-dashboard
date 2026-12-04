@@ -30,7 +30,8 @@ Imports: siempre de paquete (`from dashboard import metrics as m`, `from plan im
 - `garmin_connect.py`: descarga historial de la Garmin Connect Personal API a `data/` (lo corre el tubo).
 - `reloj.py`: manda entrenamientos al reloj; solo la Mac de Pedro (usa `dashboard/reloj_plan.py`).
 - `run_local.sh`: baja datos, construye y sirve en :8000. `Dockerfile`: imagen de la web (sin `data/`, config ni plan personal).
-- `config.yaml`, `plan/plan.json`, `plan/inbody.json`, `data/`: archivos personales de Pedro.
+- `config.yaml`, `plan/plan.json`, `data/`: archivos personales de Pedro. El InBody no vive en el repo: la base de la web es su única fuente.
+- `inbody_a_garmin.py`: solo Pedro; pasa el InBody del ZIP de «Descargar mis datos» (o un CSV) a un `.fit` para Garmin (`README_inbody_garmin.md`).
 
 ### `dashboard/` (motor; funciones puras salvo donde se indica)
 - `build.py`: `build`/`_build`/`main`: convierte data/ + plan + config en `data.json` (lista blanca); también escribe `site/i18n/*.json`. Re-exporta `construir/`; el código nuevo importa de `dashboard.construir.*`.
@@ -73,7 +74,7 @@ Imports: siempre de paquete (`from dashboard import metrics as m`, `from plan im
 - `nivel.py`: nivel de la persona calculado desde sus actividades de Garmin.
 - `simulador.py` + `personas.yaml`: personas sintéticas y reglas de seguridad sobre un plan (`python -m plan.simulador`).
 - `convertir_viejo.py`: convierte un plan del motor anterior (`plan.json`) al formato v6.
-- `plan.example.json`: ejemplo que copia la imagen; `plan.json` e `inbody.json` son de Pedro.
+- `plan.example.json`: ejemplo que copia la imagen; `plan.json` es de Pedro.
 
 ### `web/`
 Cuentas y entrada

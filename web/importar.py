@@ -1,4 +1,4 @@
-"""Carga los archivos personales de una carpeta (config.yaml, plan/plan.json, plan/inbody.json, data/) a la base."""
+"""Carga los archivos personales de una carpeta (config.yaml, plan/plan.json, data/) a la base."""
 import json
 from pathlib import Path
 
@@ -18,7 +18,8 @@ def _json_puro(o):
 
 def cambio_de_personales(config, plan, inbody) -> tuple[dict, dict]:
     """(nuevo, hecho): lo que escribe `cambios.aplicar_cambio` a partir de config crudo, plan e InBody (cualquiera puede
-    ser None). Lo comparten `importar_carpeta` y la primera subida del tubo. Truena si el config no vale."""
+    ser None). Lo comparten `importar_carpeta` (sin InBody) y la primera subida del tubo (el InBody que traiga un repo).
+    Truena si el config no vale."""
     nuevo, hecho = {}, {}
     if config is not None:
         crudo = dict(config)
@@ -38,15 +39,14 @@ def cambio_de_personales(config, plan, inbody) -> tuple[dict, dict]:
 
 
 def importar_carpeta(db: Session, usuario: Usuario, carpeta, salt: str = "importar") -> dict:
-    """config.yaml -> `ajustes` (crudo), plan.json -> `planes`, inbody.json -> `inbody`, data/ -> paquete -> `datos_garmin`.
+    """config.yaml -> `ajustes` (crudo), plan.json -> `planes`, data/ -> paquete -> `datos_garmin`.
     Lo que falte en la carpeta se salta. `salt` debe ser el de su repo (GITHUB_REPOSITORY_ID) para que los ids de las
     actividades coincidan con los de las subidas futuras."""
     c = Path(carpeta)
     config = leer_config_yaml(c / "config.yaml") if (c / "config.yaml").exists() else None
-    inbody = json.loads((c / "plan" / "inbody.json").read_text()) if (c / "plan" / "inbody.json").exists() else None
     plan = json.loads((c / "plan" / "plan.json").read_text()) if (c / "plan" / "plan.json").exists() else None
-    nuevo, hecho = cambio_de_personales(config, plan, inbody)
-    if nuevo:   # como todo lo que escribe ajustes, plan o InBody: con historial
+    nuevo, hecho = cambio_de_personales(config, plan, None)
+    if nuevo:   # como todo lo que escribe ajustes o plan: con historial
         cambios.aplicar_cambio(db, usuario, None, "sistema", "Importado desde los archivos personales", nuevo)
     if (c / "data").exists():
         pq = paquete.armar(c / "data", salt)

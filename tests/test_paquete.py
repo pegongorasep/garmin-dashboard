@@ -43,7 +43,6 @@ def test_regla_de_oro_build_crudo_igual_a_build_con_paquete(tmp_path, dia):
     user = escribir_paquete(pq, tmp_path)
     (user / "plan").mkdir()
     web = build.load_data(user)
-    web["inbody"] = crudo["inbody"]   # el InBody lo guarda la web aparte
     a = json.dumps(build.build(crudo, plan, cfg, ahora), sort_keys=True, ensure_ascii=False)
     b = json.dumps(build.build(web, plan, cfg, ahora), sort_keys=True, ensure_ascii=False)
     assert a == b

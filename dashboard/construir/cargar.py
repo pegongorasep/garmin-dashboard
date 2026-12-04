@@ -23,7 +23,6 @@ def load_data(user_dir=None) -> dict:
         "hr_zones": load(d / "hr_zones.json", []),
         "meta": load(d / "meta.json", {}),
         "historial": load(d / "historial_corridas.json"),
-        "inbody": load(user_dir / "plan" / "inbody.json"),
     }
 
 
