@@ -19,17 +19,21 @@ que caminan). Sin plan, sin progreso, sin InBody, sin métricas. El viaje del gr
   Se guarda en la cuenta: columna nueva `usuarios.letra` (None = normal | `grande` | `muy_grande`), migración `0044`.
   Toda la pantalla crece junta (letra, botones, monitos) con `zoom` de CSS sobre el contenido: Grande = 1.2,
   Muy grande = 1.4. En modo completo no se aplica nunca.
-- **Pestañas en sencillo**: solo dos, «Viaje» (la de entrada, `#viaje`) y «Grupos» (la de hoy, `#juntos`).
-  Hoy, Plan y Progreso no salen. Sus rutas siguen existiendo (no se bloquean), solo no hay forma de llegar.
-- **Viaje (inicio)**: arriba el botón principal «Anotar caminata» (una sola vez: una caminata avanza todos los viajes).
-  Debajo, **una tarjeta por cada viaje de grupo** (todos, no solo uno): nombre del grupo, ruta, monitos
-  (`tarjetaMonitosGrupo`), «Rumbo a X · faltan N km», la línea de ciudades (`tarjetaCamino`) y «Ver mapa y pasaporte ›»
-  (`#juntos/<id>/viaje`). Orden lo decide Python (`ui.sencillo.viajes`): primero los viajes en camino con actividad más
-  reciente, luego los recién llegados, al final los grupos sin ruta (quien administra ve «Elegir ruta», los demás
-  «Todavía no eligen ruta»). Al final, «Lo que hicieron tus amigos»: lo último de todos sus grupos (pocas filas) y
-  «Ver todo ›» que lleva a Grupos. Sin grupo: estado vacío «Pide a tus amigos la liga de su grupo» y crear grupo.
-- **Grupos**: la gente. La pestaña de hoy (`#juntos`): lista de grupos, cada grupo con sus miembros, invitar, el feed
-  completo con reacciones y comentarios, crear o unirse a un grupo.
+- **Una sola pantalla, sin barra de pestañas** (decidido el 2026-12-05: Viaje y Grupos se parecían demasiado). Ruta de
+  entrada `#viaje`. Hoy, Plan, Progreso y Juntos no tienen pestaña; `#hoy`, `#plan` y `#progreso` mandan a `#viaje`.
+  Siguen abiertas, porque se llega desde la pantalla: `#juntos/<id>` (página del grupo), `#juntos/<id>/viaje` (mapa y
+  pasaporte del grupo) y el mapa personal (`#viaje/mio`, alias del `#progreso/viaje` de hoy).
+- **La pantalla** (de arriba a abajo):
+  1. Botón principal «Anotar caminata» (una sola vez: una caminata avanza todos los viajes).
+  2. **Una tarjeta por cada viaje**: cada viaje de grupo (nombre del grupo, ruta, monitos con `tarjetaMonitosGrupo`,
+     «Rumbo a X · faltan N km», línea de ciudades con `tarjetaCamino`, ligas «Ver mapa y pasaporte ›» y «Ver grupo ›»)
+     y, si la persona tiene uno en camino o recién llegado, su **viaje personal** (la tarjeta de Hoy de hoy, con «Ver mapa ›»).
+     Orden lo decide Python (`ui.sencillo.viajes`): en camino con actividad más reciente primero, luego recién llegados,
+     al final grupos sin ruta (quien administra ve «Elegir ruta», los demás «Todavía no eligen ruta»).
+  3. «Lo que hicieron tus amigos»: el feed completo de todos sus grupos, con reacciones y comentarios (el de Juntos).
+  4. Al final, en chico: «Crear un grupo», «Unirme con una liga» y, si no tiene viaje personal en camino, «Empezar mi
+     viaje» (abre el mapa personal para elegir país y ruta, como hoy).
+  Sin ningún grupo ni viaje: estado vacío «Pide a tus amigos la liga de su grupo» con las tres opciones de abajo.
 - **Anotar caminata**: página propia `/caminata/nueva` (Jinja) con ¿Cuándo? (Hoy · Ayer · Otro día), km y tiempo
   (h y min). Guarda una `ActividadManual` de tipo `caminar` con la validación de `web/manual.py`. Antes de guardar dice
   «Tu grupo verá: “Tú caminaste 3.2 km”». Al guardar regresa a `/#viaje` (el monito ya corre solo con km nuevos).
@@ -62,9 +66,9 @@ que caminan). Sin plan, sin progreso, sin InBody, sin métricas. El viaje del gr
   ida y vuelta; letra inválida cae a None; el coach recibe completo; `ui.modo` ausente = completo.
 
 ### S2. El sitio sencillo
-- `vistas.js`: `tabsDef()` con `ui.modo === "sencillo"` da Viaje + Grupos; la ruta de entrada es `#viaje`; `#hoy`,
-  `#plan` y `#progreso` mandan a `#viaje` en sencillo.
-- Python arma `ui.sencillo` {viajes: [{grupo_id, estado: en_camino|llego|sin_ruta, admin}] en orden, sin_grupo} (`calculo`/`viaje_grupo`, fuera de
+- `vistas.js`: con `ui.modo === "sencillo"` no hay barra de pestañas; la ruta de entrada es `#viaje`; `#hoy`, `#plan`
+  y `#progreso` mandan a `#viaje`; `#viaje/mio` abre el mapa personal.
+- Python arma `ui.sencillo` {viajes: [{tipo: grupo|personal, grupo_id?, estado: en_camino|llego|sin_ruta, admin?}] en orden, puede_empezar (sin viaje personal en camino)} (`calculo`/`viaje_grupo`, fuera de
   la caché, solo en el `data.json` propio; lista blanca en `validar.py`).
 - `site/vista_sencillo.js` (archivo nuevo: `ESTATICOS_SITE`, `index.html`, `catalogo.html` si aplica) pinta la pestaña
   Viaje reutilizando `tarjetaMonitosGrupo`, `tarjetaCamino` y el feed del grupo (`/api/juntos/feed` filtrado al grupo;

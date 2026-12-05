@@ -32,6 +32,8 @@ def actual(request: Request, db=Depends(get_db)):
     request.state.sin_sesion = u is None   # `render` lo usa: una página sin sesión borra la copia de data.json
     if u is not None and auth.es_correo_prueba(u.correo):
         request.state.cuenta_prueba = u.correo
+    if u is not None and (u.uso or "") == "sencillo" and u.letra in ("grande", "muy_grande"):
+        request.state.letra = u.letra   # `render` y `/` lo ponen en <html data-letra>
     return u
 
 
@@ -46,6 +48,7 @@ def render(request: Request, nombre: str, status: int = 200, **ctx) -> Response:
         request, nombre, {"csrf": auth.campo_csrf(cfg.secret_key, cookie), "t": request.state.t,
                           "idioma": request.state.idioma, "settings": cfg,
                           "cuenta_prueba": getattr(request.state, "cuenta_prueba", None),
+                          "letra": getattr(request.state, "letra", None),
                           "sin_sesion": sin_sesion, **ctx}, status_code=status)
     if nueva:
         resp.set_cookie(auth.COOKIE_CSRF, cookie, httponly=True, secure=cfg.cookie_segura, samesite="lax", path="/")

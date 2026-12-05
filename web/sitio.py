@@ -119,6 +119,11 @@ def inicio(request: Request, usuario=Depends(actual), db=Depends(get_db)):
     attrs = {"data-nombre": usuario.nombre or "", "data-avisos-ocultos": json.dumps(ocultos), "data-csrf": campo,
              "data-grupos": str(calculo.contar_grupos(db, usuario)),
              "data-notif": push.estado(usuario), "data-notif-clave": push.clave_publica(request.app.state.settings)}
+    sencillo = (usuario.uso or "") == "sencillo"
+    if sencillo:   # el JS no pinta la barra antes de tener data.json; la letra crece desde el primer cuadro
+        attrs["data-modo"] = "sencillo"
+        if usuario.letra in ("grande", "muy_grande"):
+            html = html.replace('<html lang="es">', f'<html lang="es" data-letra="{usuario.letra}">', 1)
     html = html.replace('<main id="app">', '<main id="app" ' + " ".join(f'{k}="{escape(v, quote=True)}"' for k, v in attrs.items()) + ">", 1)
     if auth.es_correo_prueba(usuario.correo):
         html = html.replace('<body class="cargando-app">', '<body class="cargando-app">' + barra_prueba(usuario.correo, request.state.idioma), 1)

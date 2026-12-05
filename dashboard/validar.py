@@ -62,6 +62,21 @@ def _viaje_grupo_vale(x) -> bool:
                     and ("turno" not in c or (type(c["turno"]) is int and 0 <= c["turno"] < 12)) for c in corredores))
 
 
+def _sencillo_vale(x) -> bool:
+    """`ui.sencillo`: {viajes: [grupo {tipo, grupo_id, estado, admin} | personal {tipo, estado}], puede_empezar}; nada de nombres."""
+    if not isinstance(x, dict) or set(x) != {"viajes", "puede_empezar"} or type(x["puede_empezar"]) is not bool or not isinstance(x["viajes"], list):
+        return False
+
+    def vale(v):
+        if not isinstance(v, dict):
+            return False
+        if v.get("tipo") == "grupo":
+            return (set(v) == {"tipo", "grupo_id", "estado", "admin"} and type(v["grupo_id"]) is int and type(v["admin"]) is bool
+                    and v["estado"] in ("en_camino", "llego", "sin_ruta"))
+        return v.get("tipo") == "personal" and set(v) == {"tipo", "estado"} and v["estado"] in ("en_camino", "llego")
+    return len(x["viajes"]) <= 200 and all(vale(v) for v in x["viajes"])
+
+
 def problemas(datos: dict) -> list:
     out = []
     if not isinstance(datos, dict):
@@ -115,6 +130,9 @@ def problemas(datos: dict) -> list:
     de_grupo = (datos.get("ui") or {}).get("viajes_grupo")   # los viajes de grupo en Hoy
     if de_grupo is not None and not (isinstance(de_grupo, list) and all(_viaje_grupo_vale(x) for x in de_grupo)):
         out.append("ui.viajes_grupo no vale")
+    sencillo = (datos.get("ui") or {}).get("sencillo")   # modo sencillo: orden y estado de los viajes, solo ids y textos fijos
+    if sencillo is not None and not _sencillo_vale(sencillo):
+        out.append("ui.sencillo no vale")
     porques = (datos.get("ui") or {}).get("porques")   # ligas «¿Por qué?»: solo rutas propias de Aprende
     if porques is not None:
         lectura = lambda v: bool(re.fullmatch(r"/aprende/[a-z0-9-]+", str(v)))   # noqa: E731

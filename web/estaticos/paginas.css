@@ -339,3 +339,7 @@ form:has(input[name="objetivo"][value="carrera"]:checked) .pn-carrera { display:
 .letra-normal .letra-ejemplo { font-size: 16px; line-height: 22px; }
 .letra-grande .letra-ejemplo { font-size: 20px; line-height: 26px; }
 .letra-muy_grande .letra-ejemplo { font-size: 24px; line-height: 32px; }
+
+/* Modo sencillo: el contenido de las páginas crece junto */
+[data-letra=grande] body.pagina > .caja { zoom: 1.2; }
+[data-letra=muy_grande] body.pagina > .caja { zoom: 1.4; }

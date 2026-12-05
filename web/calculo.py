@@ -282,6 +282,9 @@ def calcular(db: Session, usuario: Usuario, ahora_utc: datetime | None = None, p
             de_grupo = viaje_grupo.para_hoy(db, usuario, hoy_viaje, cfg["idioma"])
             if de_grupo:
                 salida["ui"]["viajes_grupo"] = de_grupo
+        if (usuario.uso or "") == "sencillo":   # el orden y estado de la pantalla única (reusa lo de arriba)
+            from . import viaje_sencillo
+            salida["ui"]["sencillo"] = viaje_sencillo.armar(db, usuario, hoy_viaje, estado_viaje, salida["ui"].get("viajes_grupo") or [])
     salida["ui"]["logros"] = logros.resumen(db, uid, base, conteo=conteo)   # fuera de la caché: los contadores no quedan viejos
     salida["ui"].update(_ui_saltos(cfg, salida["ui"], ahora_naive, editable))
     # También fuera de la caché: se van al marcarlos vistos. El coach no los ve: son del atleta y siguen pendientes.
