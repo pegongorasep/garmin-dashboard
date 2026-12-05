@@ -53,8 +53,7 @@ function sencilloTarjetaGrupo(x, ranuras) {
   const id = x.grupo_id, hoy = (ui().viajes_grupo || []).find((y) => y.grupo_id === id && viajeEnCurso(y));
   const nombre = h("h2", { class: "sn-n" }, sencilloNombre(id));
   const monitos = h("div", { class: "sn-monitos ancha" });
-  const ligas = [x.estado === "sin_ruta" || !hoy ? null : DS.boton(T("sitio.sencillo.ver_mapa"), { variante: "sec", chico: true, href: `#juntos/${id}/viaje` }),
-    DS.boton(T("sitio.sencillo.ver_grupo"), { variante: "texto", chico: true, href: `#juntos/${id}` })].filter(Boolean);
+  const ligas = [DS.boton(T("sitio.sencillo.ver_grupo"), { variante: "texto", chico: true, href: `#juntos/${id}` })];   // el mapa ya lo abre la tarjeta lineal
   let cuerpo;
   if (hoy) cuerpo = tarjetaCamino({ ...hoy, corto: true });
   else if (x.admin) cuerpo = h("a", { class: "card viaje-hoy ancha", href: `#juntos/${id}/viaje`, "aria-label": T("sitio.viaje.g_elegir") },
