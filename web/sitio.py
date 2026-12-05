@@ -174,6 +174,11 @@ def data_de(request: Request, db, usuario, atleta_id: int, pref: str = "") -> Re
                                   editable=puede_editar(db, usuario, atleta_id),
                                   registrar=atleta.id == getattr(usuario, 'id', None),   # el coach no escribe logros de su atleta
                                   viaje=atleta.id == getattr(usuario, 'id', None))   # Tu viaje en Hoy: solo la propia persona
+        propia = atleta.id == getattr(usuario, "id", None)
+        if propia:
+            salida = {**salida, "ui": {**salida["ui"], **calculo.ui_modo(usuario, request.state.idioma)}}   # modo y letra: fuera de la caché
+        else:   # el coach siempre ve el sitio completo y sin la liga de cambiar de modo (es de la cuenta propia)
+            salida = {**salida, "ui": {**salida["ui"], "menu": [i for i in salida["ui"].get("menu") or [] if i["url"] != "/modo"]}}
         if es_admin(usuario, request.app.state.settings):
             salida = {**salida, "ui": {**salida["ui"], "menu_admin": calculo.menu_admin(request.state.idioma)}}
         elif ve_diseno(usuario, request.app.state.settings):

@@ -69,7 +69,7 @@ def test_permiso_de_ver_el_sistema_de_diseno(web_ctx):
     assert r.status_code == 200 and "b@x.com ya puede ver" in r.text
     assert cl_b.get("/diseno").status_code == 200
     ui = cl_b.get("/data.json").json()["ui"]
-    assert [i["url"] for i in ui["menu"]] == ["/ajustes", "/aprende", "/instalar?ver=1", "/diseno", "/salir"] and "menu_admin" not in ui
+    assert [i["url"] for i in ui["menu"]] == ["/ajustes", "/aprende", "/instalar?ver=1", "/modo", "/diseno", "/salir"] and "menu_admin" not in ui
     assert cl_b.get("/admin").status_code == 404   # solo el catálogo, nada más del admin
     r = cl.post("/admin/diseno", data={"csrf": csrf_de(r.text), "id": str(b), "acceso": "0"})
     assert "b@x.com ya no puede ver" in r.text

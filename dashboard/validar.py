@@ -123,6 +123,9 @@ def problemas(datos: dict) -> list:
                 or not all(lectura(porques[k]) for k in ("semaforo", "zonas", "descarga"))
                 or not all(re.fullmatch(r"\d+/[\w-]+", str(k)) and lectura(v) for k, v in sesiones.items())):
             out.append("ui.porques no vale")
+    ui_ = datos.get("ui") or {}   # modo sencillo (solo la propia persona): textos fijos, nunca libres
+    if ("modo" in ui_ and ui_["modo"] not in ("sencillo", "completo")) or ("letra" in ui_ and ui_["letra"] not in ("normal", "grande", "muy_grande")):
+        out.append("ui.modo o ui.letra no valen")
     plan_ = datos.get("plan") or {}
     for w in (plan_.get("semanas") or []) + (plan_.get("calendario") or []):   # km estimados del plan: número o nulo, nunca texto ni ritmo
         for ruta, v in [("plan_km", w.get("plan_km"))] + [("km_est", x.get("km_est")) for x in w.get("sessions") or []]:

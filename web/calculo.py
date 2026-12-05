@@ -28,10 +28,22 @@ MINUTOS_CACHE = 30
 INSTALAR_URL = "/instalar?ver=1"   # desde el ☰: la página sale aunque haya dicho «Ahora no»; el JS esconde la liga si ya está instalada o en compu
 
 
-def menu_de(idioma: str = "es") -> list[dict]:
-    """Lo que pinta el JS junto al ?; el plan vive en la pestaña Plan."""
-    return [{"texto": i18n.t(f"web.menu.{k}", idioma), "url": u} for k, u in
-            (("ajustes", "/ajustes"), ("aprende", "/aprende"), ("instalar", INSTALAR_URL), ("salir", "/salir"))]
+def menu_de(idioma: str = "es", modo: str = "completo") -> list[dict]:
+    """Lo que pinta el JS junto al ?; el plan vive en la pestaña Plan. `modo` sencillo: solo lo de caminar con amigos."""
+    if modo == "sencillo":
+        claves = (("perfil", "/perfil"), ("letra", "/letra"), ("notificaciones", "/notificaciones"), ("entrenar", "/modo"),
+                  ("reloj", "/bienvenida"), ("instalar", INSTALAR_URL), ("salir", "/salir"))
+    else:
+        claves = (("ajustes", "/ajustes"), ("aprende", "/aprende"), ("instalar", INSTALAR_URL), ("solo_caminar", "/modo"), ("salir", "/salir"))
+    return [{"texto": i18n.t(f"web.menu.{k}", idioma), "url": u} for k, u in claves]
+
+
+def ui_modo(usuario, idioma: str = "es") -> dict:
+    """Lo que `sitio.data_de` agrega a `ui` (fuera de la caché) para la propia persona: modo, letra (solo sencillo) y su ☰."""
+    if (usuario.uso or "") != "sencillo":
+        return {"modo": "completo"}
+    return {"modo": "sencillo", "letra": usuario.letra if usuario.letra in ("grande", "muy_grande") else "normal",
+            "menu": menu_de(idioma, "sencillo")}
 
 
 def menu_admin(idioma: str = "es") -> dict:

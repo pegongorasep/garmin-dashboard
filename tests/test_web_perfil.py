@@ -29,7 +29,7 @@ def test_cuenta_existente_va_a_perfil_una_sola_vez(web_ctx):
     assert cl.get("/").headers["location"] == "/perfil"
     assert cl.get("/bienvenida").headers["location"] == "/perfil"
     r = enviar(cl)
-    assert r.status_code == 303 and r.headers["location"] == "/instalar?siguiente=/"
+    assert r.status_code == 303 and r.headers["location"] == "/modo?primera=1"
     assert cl.get("/").headers.get("location") != "/perfil"
     assert cl.get("/bienvenida").headers.get("location") != "/perfil"
     with web_ctx.sesiones() as db:
@@ -132,7 +132,7 @@ def test_invitacion_perfil_inicio_sin_pasar_por_bienvenida(web_ctx):
     with web_ctx.sesiones() as db:
         assert db.query(Consentimiento).count() == 0 and db.get(Usuario, uid).nombre is None
     r = enviar(cl)
-    assert r.status_code == 303 and r.headers["location"] == "/instalar?siguiente=/"
+    assert r.status_code == 303 and r.headers["location"] == "/modo?primera=1"
     with web_ctx.sesiones() as db:
         assert db.query(Consentimiento).one().version_aviso == VERSION_AVISO
     assert cl.get("/").status_code == 200

@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% from "componentes.html" import boton %}
+{% block titulo %}{{ t("modo.titulo_pagina") }}{% endblock %}
+{% block contenido %}
+<h1 class="pag-t">{{ t("modo.titulo") }}</h1>
+<p class="pag-s">{{ t("modo.ayuda") }}</p>
+<form class="pila modo-botones" method="post" action="/modo">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  {% if primera %}<input type="hidden" name="primera" value="1">{% endif %}
+  {{ boton(t("modo.sencillo"), "" if sencillo else "sec", nombre="uso", valor="sencillo", tipo="submit") }}
+  <p class="pag-s">{{ t("modo.sencillo_nota") }}</p>
+  {{ boton(t("modo.completo"), "sec" if sencillo else "", nombre="uso", valor="completo", tipo="submit") }}
+  <p class="pag-s">{{ t("modo.completo_nota") }}</p>
+</form>
+{% if not primera %}<div class="acciones">{{ boton(t("modo.volver"), "texto", href="/") }}</div>{% endif %}
+{% endblock %}

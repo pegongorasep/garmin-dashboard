@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% from "componentes.html" import boton %}
+{% block titulo %}{{ t("letra.titulo_pagina") }}{% endblock %}
+{% block contenido %}
+<h1 class="pag-t">{{ t("letra.titulo") }}</h1>
+<p class="pag-s">{{ t("letra.ayuda") }}</p>
+<form class="pila modo-botones" method="post" action="/letra">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  {% if primera %}<input type="hidden" name="primera" value="1">{% endif %}
+  {% for l in letras %}
+  <button class="boton{{ '' if l == elegida else ' sec' }} letra-{{ l }}" type="submit" name="letra" value="{{ l }}"{% if l == elegida %} aria-pressed="true"{% endif %}>
+    <span class="letra-nombre">{{ t("letra." ~ l) }}</span>
+    <span class="letra-ejemplo">{{ t("letra.ejemplo") }}</span>
+  </button>
+  {% endfor %}
+</form>
+{% if not primera %}<div class="acciones">{{ boton(t("modo.volver"), "texto", href="/") }}</div>{% endif %}
+{% endblock %}
