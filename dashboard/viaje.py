@@ -1,8 +1,43 @@
 """Tu viaje: cuentas puras (sin I/O ni reloj). Las rutas vienen de `viaje/<pais>.yaml`; los km, de `web/viaje_km.py`.
 Las actividades son listas de (fecha, km) ordenables por fecha."""
+import math
 from datetime import date, timedelta
 
 SENTIDOS = ("ida", "regreso")   # nulo en la base = ida. («vuelta» es otra cosa: una ruta completada una vez, `vueltas`)
+
+
+CERCA_LUGARES = 9      # una ruta con tantos lugares (inicio incluido) o más y ...
+CERCA_EXTENSION_KM = 130   # ... tanta extensión (el lado mayor de su cuadro, en km) abre el mapa acercado
+CERCA_ANCHO_KM = 100   # lo ancho que se ve acercado
+CERCA_EJE_X = 2.5      # tan alargada como esto (ancho / alto): solo se arrastra de lado
+
+
+def abre_cerca(inicio: dict, ruta: dict) -> dict | None:
+    """¿El mapa de esta ruta abre acercado al monito? Solo si se amontonaría: muchos lugares y mucha extensión (el Camino sí; las rutas
+    cortas o de pocas paradas, no). -> {ancho_km, eje} o None; `eje` = «x» (casi horizontal: solo se arrastra de lado) o «xy» (libre)."""
+    pts = [(inicio["lon"], inicio["lat"])] + [(q["lon"], q["lat"]) for q in ruta["paradas"]]
+    ancho = (max(a for a, _ in pts) - min(a for a, _ in pts)) * math.cos(math.radians(inicio["lat"])) * 111.32
+    alto = (max(b for _, b in pts) - min(b for _, b in pts)) * 111.32
+    if len(pts) < CERCA_LUGARES or max(ancho, alto) < CERCA_EXTENSION_KM:
+        return None
+    return {"ancho_km": CERCA_ANCHO_KM, "eje": "x" if ancho >= CERCA_EJE_X * max(alto, 1.0) else "xy"}
+
+
+def nombres_visibles(ruta: dict, km: float, sentido: str = "ida") -> list:
+    """Qué lugares de la ruta llevan su nombre a la vista en el mapa: el inicio, el destino de esta ruta y, con la ruta en curso (0 < km < total),
+    el último pasado y el siguiente. Los índices son los del trazo de ida: 0 = inicio, i = la parada i-ésima (`paradas[i-1]`), aun en el regreso
+    (ahí `km` se cuenta desde el destino). Los demás lugares van con punto y dibujo; su nombre sale al tocarlos."""
+    ks = [0.0] + [q["km"] for q in ruta["paradas"]]
+    n, total = len(ks) - 1, ks[-1]
+    vistos = {0, n}
+    if 0 < km < total:
+        if sentido == "regreso":
+            pasado = min(i for i in range(n + 1) if ks[i] >= total - km - 1e-6)
+            vistos |= {pasado, pasado - 1}
+        else:
+            pasado = max(i for i in range(n + 1) if ks[i] <= km + 1e-6)
+            vistos |= {pasado, pasado + 1}
+    return sorted(i for i in vistos if 0 <= i <= n)
 
 
 def km_tramo(actividades: list, desde: date, descuento_km: float = 0.0, km_fijo: float | None = None) -> float:

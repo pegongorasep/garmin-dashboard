@@ -886,6 +886,8 @@
 "sitio.viaje.abandonar_t": "¿Abandonar la ruta?",
 "sitio.viaje.abandonar_x": "Lo que llevas avanzado se guarda: si vuelves a esta ruta, sigues donde ibas. Te quedas sin ruta hasta que escojas una, y lo que corras o camines mientras tanto no cuenta.",
 "sitio.viaje.cargando": "Preparando tu mapa…",
+"sitio.viaje.cerca_acercar": "Acercar",
+"sitio.viaje.cerca_todo": "Ver todo",
 "sitio.viaje.de_a": "{inicio} → {ruta}",
 "sitio.viaje.elegir_esta": "Elegir esta ruta",
 "sitio.viaje.empezar": "Empezar mi viaje",

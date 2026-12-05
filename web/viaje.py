@@ -82,7 +82,8 @@ def _en_mapa(request: Request, pais: dict, ruta: dict, vista: dict, sentido: str
     """Lo que una vista personal agrega: su título y dónde va el corredor en el mapa (siempre sobre el trazo de ida)."""
     pos, mira = v.corredor(pais["inicio"], ruta, vista["km"], sentido)
     titulo = _t(request, "viaje.regreso_a", inicio=pais["inicio"]["nombre"]) if sentido == "regreso" else ruta["nombre"]
-    return {**vista, "titulo": titulo, "pos": pos, "mira": mira}
+    return {**vista, "titulo": titulo, "pos": pos, "mira": mira, "nombres": v.nombres_visibles(ruta, vista["km"], sentido),
+            "cerca": v.abre_cerca(pais["inicio"], ruta)}
 
 
 def _veces(request: Request, ruta: dict | None, pais: dict, idas: int, regresos: int) -> dict:

@@ -249,7 +249,7 @@ CLAVES_API = {"pasaporte", "estado", "pais", "paises", "mapa", "ruta", "km", "pc
 CLAVES_RUTA = {"id", "nombre", "km", "dato", "dibujo", "paradas"}
 CLAVES_FILA = CLAVES_RUTA | {"avance_km", "pct", "hecha", "recomendada", "en_curso", "detalle", "vista", "escenas", "escenas_regreso",
                             "regreso_km", "regreso_pct", "sentido", "puede_regreso", "sentidos"}
-CLAVES_VISTA = {"km", "pct", "resumen", "linea", "mini", "mapa_alt", "titulo", "pos", "mira"}
+CLAVES_VISTA = {"km", "pct", "resumen", "linea", "mini", "mapa_alt", "titulo", "pos", "mira", "nombres", "cerca"}
 
 
 def token(cl):
@@ -526,7 +526,7 @@ def test_cada_ruta_trae_lo_que_se_ve_al_mirarla(web_ctx):
     d = cl.get("/api/viaje").json()
     por = {x["id"]: x["vista"] for x in d["rutas"]}
     assert por["izamal"] == {"km": d["km"], "pct": d["pct"], "resumen": d["textos"]["resumen"], "linea": d["textos"]["siguiente"],
-                             "mini": d["textos"]["ritmo"], "mapa_alt": d["textos"]["mapa_alt"], "titulo": "Izamal", "pos": 0.0, "mira": "der"}
+                             "mini": d["textos"]["ritmo"], "mapa_alt": d["textos"]["mapa_alt"], "titulo": "Izamal", "pos": 0.0, "mira": "der", "nombres": [0, 2], "cerca": None}
     assert por["chichen"]["km"] == 20 and por["chichen"]["mini"] == "Si la escoges, sigues desde el km 20."
     assert por["progreso"]["km"] == 0 and por["progreso"]["mini"] == "Si la escoges, la empiezas desde cero."
     elegir(cl, "progreso")

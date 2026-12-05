@@ -886,6 +886,8 @@
 "sitio.viaje.abandonar_t": "Leave this route?",
 "sitio.viaje.abandonar_x": "Your progress is saved: if you come back to this route, you pick up where you left off. You will have no route until you pick one, and what you run or walk in the meantime does not count.",
 "sitio.viaje.cargando": "Getting your map ready…",
+"sitio.viaje.cerca_acercar": "Zoom in",
+"sitio.viaje.cerca_todo": "See all",
 "sitio.viaje.de_a": "{inicio} → {ruta}",
 "sitio.viaje.elegir_esta": "Pick this route",
 "sitio.viaje.empezar": "Start my trip",

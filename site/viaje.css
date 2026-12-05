@@ -21,6 +21,14 @@
 .v-acciones > [hidden] { display: none; }
 .v-lbl { font: 600 11px var(--font-sans); fill: var(--ink); paint-order: stroke; stroke: var(--viaje-tierra); stroke-width: 4px; stroke-linejoin: round; text-anchor: middle; }
 .v-lbl.v-no { fill: var(--ink-2); font-weight: 600; }
+/* Mapa con muchos pueblos: el nombre de un lugar sin nombre a la vista sale al tocarlo (un momento); acercado se arrastra con el dedo. */
+.v-lbl.v-tap { display: none; pointer-events: none; }
+.v-lbl.v-tap.v-ver { display: inline; }
+.v-mapa.v-pan svg { cursor: grab; touch-action: none; user-select: none; }
+.v-mapa.v-pan-x svg { touch-action: pan-y; }   /* solo de lado: el scroll vertical de la página sigue */
+.v-mapa > .v-cerca { position: absolute; top: calc(44px + 2 * var(--space-8)); right: var(--space-8); min-width: 7.5em; min-height: 44px; padding: 0 var(--space-12);
+  background: var(--surface); color: var(--ink); border: 0; border-radius: var(--radius-pill); box-shadow: var(--shadow-card); font: 600 12.5px/44px var(--font-sans); cursor: pointer; }
+.v-mapa > .v-cerca:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
 /* El corredor: el dibujo del lugar que queda debajo se esconde (su etiqueta se acomoda aparte). El letrero flota sobre el mapa. */
 .v-dibujo.v-tapado { opacity: 0; }
