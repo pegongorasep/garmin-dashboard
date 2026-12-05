@@ -965,3 +965,82 @@ def test_migracion_0034_sube_y_baja(tmp_path):
         command.downgrade(cfg, "0032")
         assert "sentido" not in cols("viajes") and "sentido" not in cols("viaje_tramos")
         command.upgrade(cfg, "0034")
+
+
+# --- C4: el monito al abrir un sello -------------------------------------------------------------------------------------------
+def _pasos(web_ctx, uid, pais, ruta, lugares):
+    with web_ctx.sesiones() as db:
+        for lugar in lugares:
+            db.add(PasoLugar(usuario_id=uid, pais=pais, ruta=ruta, clave="p", lugar=lugar, fecha=D(2026, 11, 20)))
+        db.add(Sello(usuario_id=uid, pais=pais, ruta=ruta, clave="p", fecha=D(2026, 11, 21)))
+        db.commit()
+
+
+def _sello_de(d, pais, ruta):
+    hoja = next(h for h in d["pasaporte"]["hojas"] if h["pais"] == pais)
+    return next(x for x in hoja["sellos"] if x["ruta"] == ruta)
+
+
+def test_monito_de_un_sello_normal_lleva_la_ultima_estampita_de_su_ruta(web_ctx):
+    uid, cl = listo(web_ctx)
+    _pasos(web_ctx, uid, "holanda", "amsterdam", ["leiden", "haarlem"])   # solo Haarlem tiene estampita (gorra)
+    q = _sello_de(cl.get("/api/viaje").json(), "holanda", "amsterdam")
+    assert q["monito"]["paso"] == {"objeto": "gorra", "donde": "cabeza"} and q["monito"]["texto"] == "con la gorra de Haarlem"
+    assert q["monito"]["titulo"].startswith("Así ibas en ") and "id" not in str(q["monito"]["paso"]) and "haarlem" not in str(q["monito"]["paso"])
+    est = cl.get("/api/viaje").json()["pasaporte"]["estampitas"]["items"]
+    assert [x["con"] for x in est if x["ganada"]] == ["con la gorra de Haarlem"] and all("con" not in x for x in est if not x["ganada"])
+
+
+def test_monito_sin_estampitas_ganadas_no_trae_paso_y_el_candado_no_trae_monito(web_ctx):
+    uid, cl = listo(web_ctx)
+    _pasos(web_ctx, uid, "holanda", "amsterdam", [])
+    d = cl.get("/api/viaje").json()
+    q = _sello_de(d, "holanda", "amsterdam")
+    assert "paso" not in q["monito"] and q["monito"]["texto"] == ""
+    assert "monito" not in _sello_de(d, "yucatan", "progreso")   # candado
+
+
+def test_monito_en_el_camino_trae_piezas_y_fila(web_ctx):
+    uid, cl = listo(web_ctx)
+    _pasos(web_ctx, uid, "camino_primitivo", "lugo", ["grado", "tineo", "fonsagrada", "cadavo"])
+    q = _sello_de(cl.get("/api/viaje").json(), "camino_primitivo", "lugo")
+    m = q["monito"]
+    assert m["piezas"] == ["baston", "botas", "mochila", "calabaza"] and "paso" not in m
+    assert [(x["pieza"], x["ganada"]) for x in m["fila"]] == [("baston", True), ("botas", True), ("mochila", True), ("calabaza", True),
+                                                               ("sombrero", False), ("capa", False), ("concha", False)]
+    assert m["titulo"] == "Tu peregrino" and m["texto"] == "4 de 7 piezas"
+    with web_ctx.sesiones() as db:
+        db.add(PasoLugar(usuario_id=uid, pais="camino_primitivo", ruta="fisterra", clave="p", lugar="fisterra", fecha=D(2026, 11, 22)))
+        db.commit()
+    m = _sello_de(cl.get("/api/viaje").json(), "camino_primitivo", "lugo")["monito"]
+    assert m["fila"][-1] == {"pieza": "concha_oro", "nombre": "Concha dorada", "ganada": True} and len(m["fila"]) == 8 and m["texto"] == "4 de 7 piezas"
+
+
+def test_monito_en_un_sello_de_grupo_y_consultas_constantes(web_ctx):
+    uid, cl = listo(web_ctx)
+    _pasos(web_ctx, uid, "holanda", "amsterdam", ["haarlem"])
+
+    def consultas():
+        n = []
+        f = lambda *a: n.append(1)   # noqa: E731
+        sa.event.listen(web_ctx.motor, "before_cursor_execute", f)
+        try:
+            assert cl.get("/api/viaje").status_code == 200
+        finally:
+            sa.event.remove(web_ctx.motor, "before_cursor_execute", f)
+        return len(n)
+    consultas()   # la primera vez abre cosas de más
+    with web_ctx.sesiones() as db:
+        db.add(Sello(usuario_id=uid, pais="holanda", ruta="kinderdijk", clave="g7", grupo_nombre="Los de siempre", fecha=D(2026, 11, 23)))
+        for lugar in ("delft", "rotterdam", "utrecht"):
+            db.add(PasoLugar(usuario_id=uid, pais="holanda", ruta="kinderdijk", clave="g7", lugar=lugar, fecha=D(2026, 11, 23)))
+        db.commit()
+    d = cl.get("/api/viaje").json()
+    g = next(x for x in d["pasaporte"]["hojas"][1]["sellos"] if x["grupo"])
+    assert g["monito"]["paso"] == {"objeto": "cubo", "donde": "mano"} and g["monito"]["texto"] == "con el cubo de Róterdam"
+    pocas = consultas()
+    with web_ctx.sesiones() as db:   # más sellos con monito no piden más consultas
+        db.add(Sello(usuario_id=uid, pais="camino_primitivo", ruta="lugo", clave="p", fecha=D(2026, 11, 24)))
+        db.add(PasoLugar(usuario_id=uid, pais="camino_primitivo", ruta="lugo", clave="p", lugar="grado", fecha=D(2026, 11, 24)))
+        db.commit()
+    assert consultas() == pocas

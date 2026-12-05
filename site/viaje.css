@@ -167,6 +167,18 @@
 .p-panel[hidden] { display: none; }
 .p-panel .v-rep { display: grid; grid-template-columns: repeat(2, auto); gap: var(--space-6); }   /* ida arriba; el regreso, abajo */
 .p-panel .v-rep:empty { display: none; }
+.p-est[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent); }
+/* El monito de arriba del panel de un sello: lugar fijo (92 × 106 px) con el texto a la derecha; abajo, en el Camino, la fila de piezas. */
+.p-mono { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: var(--space-8); align-items: center; width: 100%; min-height: 106px; text-align: left; }
+.p-mono svg { display: block; width: 92px; height: 106px; }
+.p-mono p { margin: 0; font-size: 13px; line-height: 18px; color: var(--ink-2); }
+.p-mono b { color: var(--ink); }
+.p-piezas { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; }
+.p-pieza { width: 34px; height: 34px; box-sizing: border-box; border: 2px solid var(--accent); border-radius: 50%; background: var(--page); display: grid; place-items: center; }
+.p-pieza svg { display: block; width: 24px; height: 24px; }
+.p-pieza.no { border-style: dashed; border-color: var(--muted); }
+.p-pieza.no svg { filter: grayscale(1); opacity: 0.4; }
+.p-pieza.oro { border-color: var(--viaje-dorado); }
 .p-est-dice { margin: 0; font-size: 12px; color: var(--ink-2); }
 .p-est-dice:empty { display: none; }
 .p-ruta { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-6); }

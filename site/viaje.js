@@ -392,7 +392,7 @@ const VIAJE = (() => {
   /** El pasaporte, una sola pantalla con dos partes siempre a la vista: «Mi pasaporte» (los sellos ganados, personales y de grupo, en el orden
    *  en que se ganaron; sin ninguno, el texto de vacío) y, debajo, «Sellos por ganar» (los que faltan de cada país, con candado o «En camino»).
    *  Tocar un hueco dice cómo se gana o cuándo se ganó (y cuántas veces) y deja repetir sus escenas (ida y regreso).
-   *  `o`: { repetir(tipo, hueco, ruta en ese sentido, boton) }. Altura fija: la hoja, cada parte y el pie miden siempre lo mismo (los sellos se
+   *  `o`: { quien {foto, reloj} (el monito de cada panel), repetir(tipo, hueco, ruta en ese sentido, boton) }. Altura fija: la hoja, cada parte y el pie miden siempre lo mismo (los sellos se
    *  desplazan si son muchos). */
   function pasaporteNodo(pas, est, o) {
     const hojas = pas.hojas, ganados = {};
@@ -420,18 +420,37 @@ const VIAJE = (() => {
       abierto = { boton, panel };
     }
 
+    /** El monito de arriba del panel (`q.monito`): lugar fijo de 92 × 106 px con su texto a la derecha; en un país normal tocar una estampita ganada le
+     *  pone ese objeto (`ponle`); en el Camino lleva todo lo ganado y debajo va la fila de piezas. Solo cambian el dibujo y el texto, nunca las alturas. */
+    function monitoNodo(m) {
+      const NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg");
+      svg.setAttribute("viewBox", "-40 -84 80 92"); svg.setAttribute("aria-hidden", "true");
+      const texto = h("p", {}), quien = o.quien || {};
+      const dice = (t) => texto.replaceChildren(h("b", {}, m.titulo), ...(t ? [h("br"), t] : []));
+      const viste = (paso) => { svg.replaceChildren(); if (typeof CORREDOR !== "undefined") CORREDOR.monito(svg, { ...quien, paso, piezas: m.piezas }); };
+      viste(m.paso || null); dice(m.texto);
+      const fila = m.fila ? h("div", { class: "p-piezas", role: "list" }, m.fila.map((x) => {
+        const c = h("span", { class: "p-pieza" + (x.ganada ? (x.pieza === "concha_oro" ? " oro" : "") : " no"), role: "listitem", "aria-label": x.nombre });
+        c.innerHTML = typeof CORREDOR !== "undefined" ? CORREDOR.pieza(x.pieza) : "";
+        return c;
+      })) : null;
+      return { nodos: [h("div", { class: "p-mono" }, svg, texto), fila].filter(Boolean),
+        ponle: (x) => { viste({ objeto: x.objeto, donde: x.donde }); dice(x.con || ""); } };
+    }
     function delSello(q) {   // lo que se dice de un sello, las estampitas de las ciudades de su ruta y sus videos
+      const mono = q.monito ? monitoNodo(q.monito) : null;
       const det = h("p", { class: "p-det" });
       det.replaceChildren(...[h("span", { class: "p-dice" }, q.detalle), q.cuentas ? h("span", { class: "p-cuentas" }, q.cuentas) : null].filter(Boolean));
       const items = estam ? (q.estampitas || []).map((i) => estam.items[i]).filter(Boolean) : [];
       const dice = h("p", { class: "p-est-dice", "aria-live": "polite" });   // al tocar una de sus estampitas
-      const fila = items.length ? h("div", { class: "p-ruta" }, items.map((x) => estampa(x, () => { dice.replaceChildren(x.detalle); }))) : null;
+      const fila = items.length ? h("div", { class: "p-ruta" }, items.map((x) => estampa(x, () => { dice.replaceChildren(x.detalle); },
+        mono && x.ganada && x.con ? (b) => { fila.querySelectorAll(".p-est").forEach((e) => e.setAttribute("aria-pressed", String(e === b))); mono.ponle(x); dice.replaceChildren(x.detalle); } : null))) : null;
       const reps = h("div", { class: "v-rep" }, ["ida", "regreso"].flatMap((s) => {   // las de ida y, si las hay, las del regreso
         if (s === "regreso" && !q.inicio) return [];
         const x = lado({ ...q, id: q.ruta }, s, q.inicio);
         return botonesRepetir(x, (t, boton) => o.repetir(t, q, x, boton), s === "regreso");
       }));
-      return [det, fila, fila ? dice : null, reps].filter(Boolean);
+      return [...(mono ? mono.nodos : []), det, fila, fila ? dice : null, reps].filter(Boolean);
     }
     function hueco(q, panel) {
       const camino = q.estado === "en_camino";
@@ -453,10 +472,11 @@ const VIAJE = (() => {
     const cab = (titulo, cuenta, id) => h("div", { class: "p-cab" }, h("h3", { id }, titulo), cuenta ? h("span", {}, cuenta) : null);
     const parte = (id, hijos) => h("div", { class: "p-sellos", role: "group", "aria-labelledby": id }, hijos);
 
-    function estampa(q, alTocar) {   // una estampita de paso: ganada, abre su postal; si no, `alTocar` dice cuándo se abre
+    function estampa(q, alTocar, alElegir = null) {   // una estampita de paso: ganada, abre su postal (o, en el panel de un sello, se la pone al monito); si no, `alTocar` dice cuándo se abre
       const b = h("button", { type: "button", class: "p-est" + (q.ganada ? "" : " p-est-no"), "aria-label": q.detalle });
+      if (alElegir) b.setAttribute("aria-pressed", "false");
       b.innerHTML = typeof CORREDOR !== "undefined" ? CORREDOR.estampa(q.objeto, q.donde) : "";
-      b.addEventListener("click", () => { if (q.ganada && q.postal) verPostal(q); else alTocar(b); });
+      b.addEventListener("click", () => { if (alElegir && q.ganada) alElegir(b); else if (q.ganada && q.postal) verPostal(q); else alTocar(b); });
       return b;
     }
     const panelEst = estam ? nuevoPanel() : null;
@@ -885,7 +905,7 @@ const VIAJE = (() => {
       const pais = pasaporte ? null : paisNodo(d, urlVer, repintar, falla);
       const mirar = pasaporte ? null : mirarNodo(d, urlVer, repintar, falla);
       const libreta = pasaporte ? pasaporteNodo(d.pasaporte, est, {
-        repetir: (t, q, x, volver) => verEscena(t, x, { quien: q.id.split("/")[2], grupo: !!q.grupo, ...quienes(), volver }) }) : null;
+        quien: quienes().lista[0], repetir: (t, q, x, volver) => verEscena(t, x, { quien: q.id.split("/")[2], grupo: !!q.grupo, ...quienes(), volver }) }) : null;
       raiz.replaceChildren(h("div", { class: "v-raiz" }, nivel, libreta || [pais, tarjeta.nodo, mirar]));
       if (tarjeta) tarjeta.montar();
       if (foco) { const e = raiz.querySelector("#" + foco); if (e) e.focus({ preventScroll: true }); }
@@ -985,7 +1005,7 @@ const VIAJE = (() => {
         onCambio: (id) => { est.nivel = id; dibujar("v-nivel-" + (id === "mapa" ? "mapa" : "pas")); } }) : null;
       if (nivel) nivel.querySelectorAll("button").forEach((b) => { b.id = "v-nivel-" + (b.dataset.id === "mapa" ? "mapa" : "pas"); });
       if (d.pasaporte && est.nivel === "pasaporte") {
-        const libreta = pasaporteNodo(d.pasaporte, est, { repetir: (t, q, x, volver) => verEscena(t, x, { quien: q.id.split("/")[2], grupo: !!q.grupo, ...solo(), volver }) });
+        const libreta = pasaporteNodo(d.pasaporte, est, { quien: solo().lista[0], repetir: (t, q, x, volver) => verEscena(t, x, { quien: q.id.split("/")[2], grupo: !!q.grupo, ...solo(), volver }) });
         raiz.replaceChildren(h("div", { class: "v-raiz" }, nivel, libreta));
         if (foco) { const e = raiz.querySelector("#" + foco); if (e) e.focus({ preventScroll: true }); }
         return;

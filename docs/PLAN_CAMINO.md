@@ -77,6 +77,16 @@ momento se pueden mirar los países y rutas aunque haya un viaje en curso.
   (Camino). `site/viaje.js`: lugar fijo arriba del panel; tocar una estampita ganada cambia lo que lleva; en el Camino,
   fila de 7 círculos. Pruebas.
 
+### C4b. Mapa con muchos pueblos (decidido el 2026-12-05)
+- **Nombres**: en el mapa grande (todos los países) siempre se ven el inicio, el destino de la ruta que se ve, el último
+  lugar pasado y el siguiente; los demás quedan como punto con su dibujo y al tocarlos sale su nombre un momento.
+  Python decide cuáles van con nombre (en la `vista` de cada ruta), el JS solo pinta.
+- **De cerca**: en rutas largas (umbral en el yaml o por km/número de paradas; el Camino sí, Holanda y Yucatán no si
+  ya caben) el mapa abre acercado alrededor del monito (~100 km) y se mueve con el dedo (arrastrar; sin pellizcar,
+  sin librerías; `touch-action` que no atrape el scroll vertical de la página). Altura fija.
+- **Botón «Ver todo» / «Acercar»**: «Ver todo» = la zona completa con dibujos más chicos y solo los nombres de arriba;
+  «Acercar» regresa al monito. Pellizcar queda fuera por ahora.
+
 ### C5. Credencial y Compostela
 - `viaje.pasaporte()`: `credencial` {cuenta, casillas[{nombre, fecha|None, figura}]} en la hoja del Camino;
   `compostela`/`fisterrana` {nombre, km, desde, hasta} solo para la propia persona. Lista blanca de la API.

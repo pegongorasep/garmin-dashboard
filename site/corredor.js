@@ -251,5 +251,18 @@ const CORREDOR = (() => {
   const CAJA_OBJ = { cabeza: "-24 -30 48 24", mano: "-12 -12 24 24" };
   const estampa = (objeto, donde) => (OBJETOS[objeto] ? `<svg viewBox="${CAJA_OBJ[donde] || CAJA_OBJ.mano}" focusable="false" aria-hidden="true">${OBJETOS[objeto]}</svg>` : "");
 
-  return { monito, peloton, caja, sepDe, estampa };
+  /** Una pieza suelta del Camino (la fila de piezas del pasaporte): un `<svg>` con su recuadro, dibujada como va en «quieto» (con sus capas en orden;
+   los pies y la mano, donde quedan en esa pose); "" si no existe. */
+  const CAJA_PIEZA = { baston: "-10 -33 36 36", botas: "-8 -13 20 20", mochila: "-23 -36 24 24", calabaza: "4 -32 16 16", sombrero: "-20 -73 43 24", capa: "-8 -37 22 18", concha: "-19 -33 16 16", concha_oro: "-15 -80 33 33" };
+  const CAPAS = ["atras", "medio", "frente", "arriba"];
+  function pieza(nombre) {
+    if (!PIEZAS[nombre] || !CAJA_PIEZA[nombre]) return "";
+    const H = huesos("quieto", 0);
+    const sitio = (a) => (a === "pie0" ? `translate(${pt(H.lados[0].pie)})` : a === "pie1" ? `translate(${pt(H.lados[1].pie)})`
+      : a === "mano" ? `translate(${(H.lados[0].mano[0] - MANO_QUIETO[0]).toFixed(1)} ${(H.lados[0].mano[1] - MANO_QUIETO[1]).toFixed(1)})` : "");
+    const dentro = CAPAS.map((c) => PIEZAS[nombre].filter((x) => x.capa === c).map((x) => `<g transform="${sitio(x.ancla)}">${x.svg}</g>`).join("")).join("");
+    return `<svg viewBox="${CAJA_PIEZA[nombre]}" focusable="false" aria-hidden="true">${dentro}</svg>`;
+  }
+
+  return { monito, peloton, caja, sepDe, estampa, pieza };
 })();

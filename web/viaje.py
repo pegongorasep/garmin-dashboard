@@ -100,7 +100,7 @@ def _veces(request: Request, ruta: dict | None, pais: dict, idas: int, regresos:
 
 
 def _sello(request: Request, pais: dict, ruta: dict | None, ruta_id: str, fila: Sello | None, hoy: date, grupo: bool = False,
-           inscrita: bool = False, con_regreso: bool = False) -> dict:
+           inscrita: bool = False, con_regreso: bool = False, ganados: set | None = None) -> dict:
     """Un hueco del pasaporte. `ruta` es None si la ruta ya no está en el yaml (el sello se conserva igual, sin dibujo). Sin `fila`
     es un hueco pendiente: `candado` o, si ya se inscribió a la ruta, `en_camino`. La fecha sale formateada: solo la ve la propia persona."""
     nombre = ruta["nombre"] if ruta else ruta_id
@@ -125,10 +125,47 @@ def _sello(request: Request, pais: dict, ruta: dict | None, ruta_id: str, fila: 
             "inicio": {k: pais["inicio"][k] for k in ("nombre", "dibujo")},   # a dónde se llega en el regreso (para sus escenas)
             "dibujo": ruta["paradas"][-1]["dibujo"] if ruta else "", "km": km, "hecho": hecho, "fecha": fecha,
             "grupo": bool(grupo and hecho), "grupo_nombre": grupo_nombre, "detalle": detalle, **veces,
-            "reciente": bool(hecho and (hoy - fila.fecha).days <= 1)}
+            "reciente": bool(hecho and (hoy - fila.fecha).days <= 1),
+            **({"monito": monito} if (monito := _monito(request, pais, ruta, ganados or set())) and (hecho or inscrita) else {})}
 
 
-def estampitas(db: Session, request: Request, usuario: Usuario) -> dict:
+def _monito(request: Request, pais: dict, ruta: dict | None, ganados: set) -> dict | None:
+    """El monito de arriba del panel de un sello, con lo que la persona ya ganó (`ganados` = ids de lugar de `pasos_lugar`). País normal: {titulo,
+    texto, paso? {objeto, donde}} con la estampita ganada más adelantada de esa ruta (sin ninguna, sin `paso`). Camino: {titulo, texto, piezas, fila
+    [{pieza, nombre, ganada}]}: las 7 piezas y, ganada, la concha dorada. Nunca ids de lugar. None sin ruta."""
+    if ruta is None:
+        return None
+    if datos_viaje.con_piezas(pais["pais"]):
+        todas = datos_viaje.piezas()
+        mias = v.piezas_de(ganados, todas)
+        fila = [{"pieza": x["pieza"], "nombre": _t(request, f"viaje.pieza_{x['pieza']}"), "ganada": x["pieza"] in mias}
+                for x in todas.values() if x["pieza"] != "concha_oro" or "concha_oro" in mias]
+        base = sum(1 for x in todas.values() if x["pieza"] != "concha_oro")
+        n = sum(1 for x in fila if x["ganada"] and x["pieza"] != "concha_oro")
+        return {"titulo": _t(request, "viaje.mono_camino"), "texto": _t(request, "viaje.mono_piezas", n=n, m=base), "piezas": mias, "fila": fila}
+    objetos = datos_viaje.objetos()
+    hallado = next((p for p in reversed(ruta["paradas"][:-1]) if p["id"] in objetos and p["id"] in ganados), None)
+    mono = {"titulo": _t(request, "viaje.mono_ibas", lugar=ruta["paradas"][-1]["nombre"]), "texto": ""}
+    if hallado:
+        o = objetos[hallado["id"]]
+        mono["paso"] = {"objeto": o["objeto"], "donde": o["donde"]}
+        mono["texto"] = _con(request, o["objeto"], hallado["nombre"])
+    return mono
+
+
+def _con(request: Request, objeto: str, lugar: str) -> str:
+    """«con el gorro de Delft»: lo que lleva el monito y de dónde lo sacó."""
+    return _t(request, "viaje.mono_con", objeto=_t(request, f"viaje.obj_{objeto}"), lugar=lugar)
+
+
+def fechas_de_paso(db: Session, usuario: Usuario) -> dict:
+    """{id de lugar: primera fecha} de los lugares con estampita o pieza que la persona ya cruzó (una consulta)."""
+    con_regalo = list(datos_viaje.objetos()) + list(datos_viaje.piezas())
+    return dict(db.execute(select(PasoLugar.lugar, func.min(PasoLugar.fecha)).where(
+        PasoLugar.usuario_id == usuario.id, PasoLugar.lugar.in_(con_regalo)).group_by(PasoLugar.lugar)).all())
+
+
+def estampitas(db: Session, request: Request, usuario: Usuario, fechas: dict | None = None) -> dict:
     """Las estampitas de paso del pasaporte (lo que el monito lleva de cada ciudad de en medio, `viaje/objetos.yaml`): una por entrada, en ese
     orden, ganada si la persona ya pasó por el lugar (cualquier ruta, personal o de grupo). Sin ids de lugar: {cuenta, items[{objeto, donde,
     ganada, detalle, postal? {lugar, dato, pie}}]}; `detalle` ya viene escrito (ganada: lugar, fecha y dato; si no, cuándo se abre)."""
@@ -140,15 +177,15 @@ def estampitas(db: Session, request: Request, usuario: Usuario) -> dict:
         for r in pais["rutas"] + pais["grupo"]:
             for p in r["paradas"]:
                 nombres.setdefault(p["id"], p["nombre"])
-    fechas = dict(db.execute(select(PasoLugar.lugar, func.min(PasoLugar.fecha)).where(
-        PasoLugar.usuario_id == usuario.id, PasoLugar.lugar.in_(list(todos))).group_by(PasoLugar.lugar)).all())
+    fechas = fechas if fechas is not None else fechas_de_paso(db, usuario)
     items = []
     for lid, o in todos.items():
         lugar, ganada = nombres.get(lid, lid), lid in fechas
         dato = o["dato_en"] if idioma == "en" and o["dato_en"] else o["dato"]
         detalle = _t(request, "viaje.est_ganada", lugar=lugar, fecha=_fecha(request, fechas[lid]), dato=dato) if ganada else _t(request, "viaje.est_falta", lugar=lugar)
         postal = {"lugar": lugar, "dato": dato, "pie": _t(request, "viaje.est_pie", fecha=_fecha(request, fechas[lid]))} if ganada else None
-        items.append({"objeto": o["objeto"], "donde": o["donde"], "ganada": ganada, "detalle": detalle, **({"postal": postal} if postal else {})})
+        items.append({"objeto": o["objeto"], "donde": o["donde"], "ganada": ganada, "detalle": detalle,
+                      **({"postal": postal, "con": _con(request, o["objeto"], lugar)} if postal else {})})
     return {"cuenta": _t(request, "viaje.pas_cuenta", n=sum(1 for x in items if x["ganada"]), m=len(items)), "items": items}
 
 
@@ -156,6 +193,8 @@ def pasaporte(db: Session, request: Request, usuario: Usuario, hoy: date, inscri
     """El pasaporte: una hoja por país con un hueco por ruta personal (sello si hay fila en `sellos`, silueta si no) y, después, los
     sellos de grupo de ese país. Los sellos salen de la tabla, nunca se recalculan."""
     filas = list(db.scalars(select(Sello).where(Sello.usuario_id == usuario.id).order_by(Sello.fecha, Sello.id)))
+    fechas = fechas_de_paso(db, usuario)
+    ganados = set(fechas)
     hojas, todos = [], []
     idioma = request.state.idioma
     en_grupo = db.execute(select(Grupo.id, Grupo.nombre, Viaje.pais, Viaje.ruta).join(MiembroGrupo, MiembroGrupo.grupo_id == Grupo.id)
@@ -166,23 +205,23 @@ def pasaporte(db: Session, request: Request, usuario: Usuario, hoy: date, inscri
         pais = datos_viaje.cargar(pid, idioma)
         propios = {f.ruta: f for f in filas if f.pais == pid and f.clave == "p"}
         slots = [_sello(request, pais, r, r["id"], propios.get(r["id"]), hoy, inscrita=r["id"] in inscritas,
-                        con_regreso=r["id"] in de_regreso) for r in pais["rutas"]]
+                        con_regreso=r["id"] in de_regreso, ganados=ganados) for r in pais["rutas"]]
         for f in filas:
             if f.pais == pid and f.clave != "p":
                 r = datos_viaje.ruta_de(pid, f.ruta, grupo=True, idioma=idioma) or datos_viaje.ruta_de(pid, f.ruta, idioma=idioma)
-                slots.append(_sello(request, pais, r, f.ruta, f, hoy, grupo=True))
+                slots.append(_sello(request, pais, r, f.ruta, f, hoy, grupo=True, ganados=ganados))
         # un sello personal de una ruta que ya no existe también se conserva
         conocidas = {r["id"] for r in pais["rutas"]}
         for f in filas:
             if f.pais == pid and f.clave == "p" and f.ruta not in conocidas:
-                slots.append(_sello(request, pais, None, f.ruta, f, hoy))
+                slots.append(_sello(request, pais, None, f.ruta, f, hoy, ganados=ganados))
         hechos, total = sum(1 for x in slots if x["hecho"]), len(slots)
         # las rutas en las que va un grupo suyo: en camino, con el nombre del grupo (y sin repetir el candado de esa ruta)
         camino = []
         for gid, grupo_nombre, de_pais, rid in en_grupo:
             r = (datos_viaje.ruta_de(pid, rid, grupo=True, idioma=idioma) or datos_viaje.ruta_de(pid, rid, idioma=idioma)) if de_pais == pid else None
             if r is not None:
-                camino.append({**_sello(request, pais, r, rid, None, hoy, inscrita=True), "id": f"{pid}/{rid}/g{gid}/camino",
+                camino.append({**_sello(request, pais, r, rid, None, hoy, inscrita=True, ganados=ganados), "id": f"{pid}/{rid}/g{gid}/camino",
                                "grupo": True, "grupo_nombre": grupo_nombre})
         con_grupo = {x["ruta"] for x in camino}
         slots = [x for x in slots if not (x["estado"] == "candado" and x["ruta"] in con_grupo)] + camino
@@ -190,7 +229,7 @@ def pasaporte(db: Session, request: Request, usuario: Usuario, hoy: date, inscri
         todos += [x for x in slots if x["hecho"]]
     orden = [f"{f.pais}/{f.ruta}/{f.clave}" for f in filas if f.pais in datos_viaje.PAISES]
     return {"total": len(todos), "texto_total": _t(request, "viaje.pas_total_uno" if len(todos) == 1 else "viaje.pas_total", n=len(todos)),
-            "hojas": hojas, "orden": orden, "estampitas": estampitas(db, request, usuario)}
+            "hojas": hojas, "orden": orden, "estampitas": estampitas(db, request, usuario, fechas)}
 
 
 def vista_propia(av: dict, textos: dict, estado: str) -> dict:
