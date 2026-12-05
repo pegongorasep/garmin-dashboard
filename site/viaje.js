@@ -803,6 +803,20 @@ const VIAJE = (() => {
     caja.querySelectorAll("button").forEach((b) => { b.id = "v-pais-" + b.dataset.id; });
     return caja;
   }
+  /** «Ver otras rutas» (viaje en camino) y «Volver a mi ruta» (ya mirando): un solo renglón de botón en el mismo lugar, así abrir y cerrar no
+   *  cambian la altura. Pide `GET <urlVer>[?pais=<id>]`; Python manda `textos.mirando` solo al mirar. Nada se guarda. */
+  function mirarNodo(d, urlVer, repintar, falla) {
+    const mirando = !!(d.textos && d.textos.mirando);
+    if (!mirando && d.estado !== "en_camino") return null;
+    const b = DS.boton(T(mirando ? "sitio.viaje.volver_ruta" : "sitio.viaje.ver_otras"), { id: "v-mirar", variante: "sec", onclick: async () => {
+      try {
+        const resp = await fetch(mirando ? urlVer : `${urlVer}?pais=${encodeURIComponent(d.pais.id)}`, { credentials: "same-origin", headers: { Accept: "application/json" } });
+        if (!resp.ok) throw new Error(String(resp.status));
+        repintar(await resp.json(), "v-mirar");
+      } catch (e) { falla(); }
+    } });
+    return h("div", { class: "v-mirar" }, b);
+  }
   function barraNodo(pct, etiqueta) {
     const barra = h("div", { class: "v-barra", role: "progressbar", "aria-valuemin": "0", "aria-valuemax": "100", "aria-valuenow": String(Math.round(pct)), "aria-label": etiqueta }, h("i", {}));
     barra.firstChild.style.width = pct + "%";
@@ -859,15 +873,18 @@ const VIAJE = (() => {
         onCambio: (id) => { est.nivel = id; dibujar("v-nivel-" + (id === "mapa" ? "mapa" : "pas")); } }) : null;
       if (nivel) nivel.querySelectorAll("button").forEach((b) => { b.id = "v-nivel-" + (b.dataset.id === "mapa" ? "mapa" : "pas"); });
       const pasaporte = d.pasaporte && est.nivel === "pasaporte";
-      const tarjeta = pasaporte ? null : tarjetaViaje(d, mira, est, { llegada: llego ? llegada : null, boton: accion, aviso, menu: () => menuAbandonar(false, abandonar),
+      const mirando = !!(d.textos && d.textos.mirando);
+      const tarjeta = pasaporte ? null : tarjetaViaje(d, mira, est, { llegada: llego ? llegada : null, boton: mirando ? null : accion, aviso, menu: () => menuAbandonar(false, abandonar),
         corredores: () => ({ ...quienes(), k: 0.95 }), quien: "p", paso: "sitio.viaje.paso", sola,
         repetir: (t, x, volver) => verEscena(t, x, { quien: "p", ...quienes(), volver }),
-        titulo: T(llego || previa ? "sitio.viaje.siguiente_t" : suelto ? "sitio.viaje.sin_ruta_t" : "sitio.viaje.empezar_t"),
-        sub: T(llego || previa ? "sitio.viaje.siguiente_x" : suelto ? "sitio.viaje.sin_ruta_x" : "sitio.viaje.rutas_x") });
-      const pais = pasaporte ? null : paisNodo(d, urlVer, (nuevo, foco) => pintar(raiz, nuevo, { ...ops, estado: est }, foco), () => { aviso.textContent = T("sitio.viaje.fallo"); });
+        titulo: T(mirando ? "sitio.viaje.mirando_t" : llego || previa ? "sitio.viaje.siguiente_t" : suelto ? "sitio.viaje.sin_ruta_t" : "sitio.viaje.empezar_t"),
+        sub: mirando ? d.textos.mirando : T(llego || previa ? "sitio.viaje.siguiente_x" : suelto ? "sitio.viaje.sin_ruta_x" : "sitio.viaje.rutas_x") });
+      const repintar = (nuevo, foco) => pintar(raiz, nuevo, { ...ops, estado: est }, foco), falla = () => { aviso.textContent = T("sitio.viaje.fallo"); };
+      const pais = pasaporte ? null : paisNodo(d, urlVer, repintar, falla);
+      const mirar = pasaporte ? null : mirarNodo(d, urlVer, repintar, falla);
       const libreta = pasaporte ? pasaporteNodo(d.pasaporte, est, {
         repetir: (t, q, x, volver) => verEscena(t, x, { quien: q.id.split("/")[2], grupo: !!q.grupo, ...quienes(), volver }) }) : null;
-      raiz.replaceChildren(h("div", { class: "v-raiz" }, nivel, libreta || [pais, tarjeta.nodo]));
+      raiz.replaceChildren(h("div", { class: "v-raiz" }, nivel, libreta || [pais, tarjeta.nodo, mirar]));
       if (tarjeta) tarjeta.montar();
       if (foco) { const e = raiz.querySelector("#" + foco); if (e) e.focus({ preventScroll: true }); }
       esperarSola(raiz, sola, tarjeta);
@@ -971,16 +988,18 @@ const VIAJE = (() => {
         if (foco) { const e = raiz.querySelector("#" + foco); if (e) e.focus({ preventScroll: true }); }
         return;
       }
-      const tarjeta = tarjetaViaje(d, mira, est, { tramos: vacio ? null : tramos, leyenda: vacio ? null : leyenda, boton: puede ? accion : null, aviso,
+      const mirando = !!(d.textos && d.textos.mirando);
+      const tarjeta = tarjetaViaje(d, mira, est, { tramos: vacio ? null : tramos, leyenda: vacio ? null : leyenda, boton: puede && !mirando ? accion : null, aviso,
         corredores, quien, paso: "sitio.viaje.g_paso", sola,
         repetir: (t, x, volver) => verEscena(t, x, { quien, grupo: true, ...enEscena(x), volver }),
         menu: puede ? () => menuAbandonar(true, abandonar) : null,
         llegada: llego ? llegada : null,
-        titulo: T(previa || llego ? "sitio.viaje.g_siguiente_t" : suelto ? "sitio.viaje.g_sin_ruta_t" : "sitio.viaje.g_empezar_t"),
-        sub: T(!puede ? (suelto ? "sitio.viaje.g_sin_ruta_miembro" : "sitio.viaje.g_rutas_miembro")
+        titulo: T(mirando ? "sitio.viaje.mirando_t" : previa || llego ? "sitio.viaje.g_siguiente_t" : suelto ? "sitio.viaje.g_sin_ruta_t" : "sitio.viaje.g_empezar_t"),
+        sub: mirando ? d.textos.mirando : T(!puede ? (suelto ? "sitio.viaje.g_sin_ruta_miembro" : "sitio.viaje.g_rutas_miembro")
           : llego || previa ? "sitio.viaje.g_siguiente_x" : suelto ? "sitio.viaje.g_sin_ruta_x" : "sitio.viaje.g_rutas_x") });
-      const pais = paisNodo(d, urlVer, (nuevo, f) => pintarGrupo(raiz, nuevo, { ...ops, mensaje: "" }, f), () => { aviso.textContent = T("sitio.viaje.fallo"); });
-      raiz.replaceChildren(h("div", { class: "v-raiz" }, nivel, pais, tarjeta.nodo));
+      const repintar = (nuevo, f) => pintarGrupo(raiz, nuevo, { ...ops, mensaje: "" }, f), falla = () => { aviso.textContent = T("sitio.viaje.fallo"); };
+      const pais = paisNodo(d, urlVer, repintar, falla);
+      raiz.replaceChildren(h("div", { class: "v-raiz" }, nivel, pais, tarjeta.nodo, mirarNodo(d, urlVer, repintar, falla)));
       tarjeta.montar();
       if (foco) { const e = raiz.querySelector("#" + foco); if (e) e.focus({ preventScroll: true }); }
       esperarSola(raiz, sola, tarjeta);

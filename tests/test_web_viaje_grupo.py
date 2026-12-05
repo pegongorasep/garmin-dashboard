@@ -558,6 +558,10 @@ def test_grupo_en_holanda_ver_pais_y_cambiar_al_llegar(m):
     assert m.cl["Ana"].get(f"/api/grupos/{m.gid}/viaje?pais=holanda").status_code == 200
     m.elegir("progreso")
     assert m.elegir("maastricht", pais="holanda").status_code == 400   # en camino: no cambia de país
+    for pais in ("yucatan", "holanda"):   # pero se puede mirar (también el país en curso), sin guardar nada
+        p = m.cl["Ana"].get(f"/api/grupos/{m.gid}/viaje?pais={pais}").json()
+        assert p["previa"] is True and p["estado"] == "sin_empezar" and p["pais"]["id"] == pais and p["textos"]["mirando"]
+    assert m.ver("Ana").json()["estado"] == "en_camino" and "mirando" not in m.ver("Ana").json()["textos"]
     llegar(m)
     d = m.ver("Ana").json()
     assert d["estado"] == "llego" and d["previa"] is False

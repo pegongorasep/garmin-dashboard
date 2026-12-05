@@ -217,15 +217,16 @@ def vista_otra(request: Request, pais: dict, ruta: dict, km: float, hecha: bool,
 def armar(db: Session, request: Request, usuario: Usuario, pais_id: str | None = None) -> dict:
     """El estado de «Tu viaje» de esta persona (revisa la llegada primero). Es lo único que sale por la API. `pais_id` (de `?pais=`, lista
     blanca; uno raro se ignora) solo se mira para ver las rutas de un país antes de empezar, sin ruta tras abandonar (`sin_ruta`) o, tras
-    llegar, antes de elegir la siguiente (`previa`: se ve como «sin empezar» de ese país, con lo que sobró). Con el viaje en camino manda el
-    país del viaje."""
+    llegar, antes de elegir la siguiente (`previa`: se ve como «sin empezar» de ese país, con lo que sobró). Con el viaje en camino, `?pais=`
+    solo deja mirar (`previa` y `textos.mirando` = por qué no se elige; nada se guarda ni se cambia); sin él manda el viaje."""
     hoy = ajustes_web.hoy_de(request.app.state.reloj, ajustes_web.crudo_de(db, usuario))
     idioma = request.state.idioma
     viaje_estado.revisar(db, usuario, hoy)
     viaje_real = viaje_estado.viaje_de(db, usuario)
     pedido = pais_id if pais_id in datos_viaje.PAISES else None
     suelto = viaje_real is not None and viaje_real.ruta is None and bool(viaje_real.abandonado)   # abandonó: se mira como sin ruta
-    previa = viaje_real is not None and viaje_real.ruta is None and not suelto and pedido is not None and pedido != viaje_real.pais
+    mirando = viaje_real is not None and viaje_real.ruta is not None and pedido is not None   # en camino: solo mirar (cualquier país, también el propio)
+    previa = mirando or (viaje_real is not None and viaje_real.ruta is None and not suelto and pedido is not None and pedido != viaje_real.pais)
     viaje = None if previa or suelto else viaje_real
     pais_id = pedido if pedido and viaje is None else viaje_real.pais if viaje_real is not None else datos_viaje.PAISES[0]
     pais = datos_viaje.cargar(pais_id, idioma)
@@ -246,7 +247,7 @@ def armar(db: Session, request: Request, usuario: Usuario, pais_id: str | None =
     estado = "sin_ruta" if suelto else "sin_empezar" if viaje is None else "en_camino" if en_curso else "llego"
     ruta = datos_viaje.ruta_de(pais_id, en_curso or ultima, idioma=idioma) if viaje is not None else None
     km = ((guardado_r if sentido == "regreso" else guardado).get(en_curso, 0.0) if en_curso else ruta["km"] if ruta else 0.0)
-    sobrante = viaje_estado.sobrante(db, usuario) if estado == "llego" or previa else 0.0
+    sobrante = viaje_estado.sobrante(db, usuario) if estado == "llego" or (previa and not mirando) else 0.0
     pv, rv = _lado(pais, ruta, sentido) if ruta else (pais, None)   # como se lee en el sentido en que va
     av = v.avance(rv, km) if ruta else None
 
@@ -273,8 +274,10 @@ def armar(db: Session, request: Request, usuario: Usuario, pais_id: str | None =
     if estado == "llego":
         textos["ritmo"] = _t(request, "viaje.sobrante", km=_num(sobrante)) if sobrante >= 0.1 else _t(request, "viaje.sin_sobrante")
     if estado == "sin_empezar":
-        textos["ritmo"] = (_t(request, "viaje.sobrante", km=_num(sobrante)) if sobrante >= 0.1 else _t(request, "viaje.sin_sobrante")) if previa \
+        textos["ritmo"] = "" if mirando else (_t(request, "viaje.sobrante", km=_num(sobrante)) if sobrante >= 0.1 else _t(request, "viaje.sin_sobrante")) if previa \
             else _t(request, "viaje.empezar_x")
+    if mirando:
+        textos["mirando"] = _t(request, "viaje.mirando")
 
     filas = []
     for r in rutas:

@@ -455,7 +455,7 @@ def test_empezar_en_holanda_y_ver_rutas_con_pais_en_la_lista_blanca(web_ctx):
         assert db.scalar(sa.select(sa.func.count()).select_from(Viaje)) == 0
     r = elegir(cl, "kinderdijk", pais="holanda")
     assert r.status_code == 200 and r.json()["estado"] == "en_camino" and r.json()["pais"]["id"] == "holanda" and r.json()["ruta"]["km"] == 47
-    assert cl.get("/api/viaje?pais=yucatan").json()["pais"]["id"] == "holanda"   # en camino manda el país del viaje
+    assert cl.get("/api/viaje").json()["pais"]["id"] == "holanda"   # en camino manda el país del viaje (`?pais=` solo deja mirar)
 
 
 def test_holanda_en_ingles_sale_con_nombres_en_ingles(web_ctx):
@@ -470,6 +470,21 @@ def test_holanda_en_ingles_sale_con_nombres_en_ingles(web_ctx):
     assert y["pais"]["nombre"] == "Yucatán Peninsula" and y["rutas"][2]["nombre"] == "Chichen Itza"
     cl.cookies.set("idioma", "es")
     assert cl.get("/api/viaje?pais=holanda").json()["rutas"][2]["nombre"] == "Ámsterdam"
+
+
+def test_en_camino_se_miran_otras_rutas_sin_cambiar_nada(web_ctx):
+    uid, cl = listo(web_ctx)
+    elegir(cl, "progreso")
+    antes = cl.get("/api/viaje").json()
+    assert "mirando" not in antes["textos"] and antes["previa"] is False
+    for pais in ("yucatan", "holanda"):   # el país en curso también se puede mirar
+        p = cl.get(f"/api/viaje?pais={pais}").json()
+        assert p["previa"] is True and p["estado"] == "sin_empezar" and p["pais"]["id"] == pais and p["textos"]["mirando"] and p["ruta"] is None
+    assert elegir(cl, "keukenhof", pais="holanda").status_code == 400   # sigue sin dejar cambiar
+    d = cl.get("/api/viaje").json()
+    assert d == antes and d["estado"] == "en_camino"
+    with web_ctx.sesiones() as db:
+        assert [(v.pais, v.ruta) for v in db.scalars(sa.select(Viaje))] == [("yucatan", "progreso")]
 
 
 def test_cambiar_de_pais_solo_al_llegar_y_lo_que_sobra_pasa(web_ctx):

@@ -526,7 +526,7 @@ def para_hoy(db: Session, usuario, hoy: date, idioma: str = "es") -> list[dict]:
 def armar(db: Session, request: Request, usuario, grupo: Grupo, admin: bool, pais_id: str | None = None) -> dict:
     """El estado del viaje del grupo, para quien lo mira (revisa la llegada primero). Es lo único que sale por la API. `pais_id` (`?pais=`, lista
     blanca) solo cambia lo que se ve antes de empezar, sin ruta (`sin_ruta`, tras abandonar) o tras llegar (`previa`); con el viaje en camino
-    manda el país del viaje."""
+    manda el país del viaje, salvo que `?pais=` pida mirar (`previa` y `textos.mirando`: solo mirar, nada se guarda)."""
     hoy = hoy_de(request, db, usuario)
     idioma = request.state.idioma
     viaje = viaje_de(db, grupo.id)
@@ -540,7 +540,8 @@ def armar(db: Session, request: Request, usuario, grupo: Grupo, admin: bool, pai
     viaje_real = viaje
     pedido = pais_id if pais_id in datos_viaje.PAISES else None
     suelto = viaje_real is not None and viaje_real.ruta is None and bool(viaje_real.abandonado)
-    previa = viaje_real is not None and viaje_real.ruta is None and not suelto and pedido is not None and pedido != viaje_real.pais
+    mirando = viaje_real is not None and viaje_real.ruta is not None and pedido is not None   # en camino: solo mirar (cualquier país, también el propio)
+    previa = mirando or (viaje_real is not None and viaje_real.ruta is None and not suelto and pedido is not None and pedido != viaje_real.pais)
     viaje = None if previa else viaje_real
     pais_id = pedido if pedido and (viaje is None or suelto) \
         else viaje_real.pais if viaje_real is not None else datos_viaje.PAISES[0]
@@ -587,8 +588,10 @@ def armar(db: Session, request: Request, usuario, grupo: Grupo, admin: bool, pai
     if estado == "llego":
         textos["ritmo"] = _t(request, "viaje.g_llego_admin" if admin else "viaje.g_llego_miembro")
     if estado == "sin_empezar":
-        textos["ritmo"] = _t(request, "viaje.g_llego_admin" if admin else "viaje.g_llego_miembro") if previa \
+        textos["ritmo"] = "" if mirando else _t(request, "viaje.g_llego_admin" if admin else "viaje.g_llego_miembro") if previa \
             else _t(request, "viaje.g_empezar_admin" if admin else "viaje.g_empezar_miembro")
+    if mirando:
+        textos["mirando"] = _t(request, "viaje.g_mirando")
 
     filas = []
     for r in rutas:

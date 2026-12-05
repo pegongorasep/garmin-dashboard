@@ -1,0 +1,982 @@
+<title>Camino Primitivo: muestra</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;600;700&family=IM+Fell+DW+Pica:ital@0;1&display=swap">
+<style>
+/* Generado por scripts/tokens.py desde diseno/tokens.json (Ahí la Llevas v2). No lo edites a mano. */
+@font-face {
+  font-family: Lexend;
+  src: url("fuentes/Lexend-latin.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+:root {
+  color-scheme: dark;
+  --space-2: 2px;
+  --space-4: 4px;
+  --space-6: 6px;
+  --space-8: 8px;
+  --space-10: 10px;
+  --space-12: 12px;
+  --space-14: 14px;
+  --space-16: 16px;
+  --space-24: 24px;
+  --radius-card: 20px;
+  --radius-inner: 16px;
+  --radius-control: 12px;
+  --radius-bar: 13px;
+  --radius-pill: 999px;
+  --font-sans: Lexend, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --page: #111a24;
+  --surface: #1a2532;
+  --ink: #e9eef4;
+  --ink-2: #c0cbd8;
+  --muted: #95a4b5;
+  --grid: #2a3746;
+  --ring: rgba(180, 200, 230, 0.10);
+  --accent: #52cfc2;
+  --on-accent: #111a24;
+  --accent-bg: rgba(82, 207, 194, 0.18);
+  --seleccion: rgba(180, 200, 230, 0.20);
+  --pasar: rgba(180, 200, 230, 0.10);
+  --focus: #52cfc2;
+  --z1: #3987e5;
+  --z2: #199e70;
+  --z3: #9085e9;
+  --z4: #e5632f;
+  --z5: #c0417f;
+  --g0: #67655f;
+  --g1: #96948e;
+  --g2: #4590e8;
+  --g3: #2bb89b;
+  --g4: #ee9a2c;
+  --g5: #ee5a54;
+  --serie-1: #3987e5;
+  --serie-2: #d95926;
+  --caminata: #8a8882;
+  --morado: #b79df2;
+  --oro: #fab219;
+  --liston: #ee5a54;
+  --axis: #445468;
+  --sin-dato: #222f3e;
+  --cat-1: #3987e5;
+  --cat-2: #199e70;
+  --cat-3: #9085e9;
+  --cat-4: #c98500;
+  --ok: #0ca30c;
+  --warn: #fab219;
+  --bad: #d03b3b;
+  --on-ok: #ffffff;
+  --on-warn: #0b0b0b;
+  --on-bad: #ffffff;
+  --ok-bg: #12301a;
+  --warn-bg: #33290c;
+  --bad-bg: #3a1717;
+  --bien: #4cc47a;
+  --mal: #f0b43c;
+  --bad-texto: #ff8a80;
+  --viaje-mar: #153a4d;
+  --viaje-mar2: #25566c;
+  --viaje-tierra: #2c5348;
+  --viaje-orilla: #6f6a45;
+  --viaje-mata: #3f7358;
+  --viaje-mata2: #4f8a66;
+  --viaje-camino: #f2f5e6;
+  --viaje-falta: #86a78f;
+  --viaje-rosa: #f08ab2;
+  --viaje-dorado: #ffd257;
+  --viaje-dorado-fondo: #40340c;
+  --viaje-i1: #d8cba8;
+  --viaje-i2: #a08c64;
+  --viaje-i3: #f0b63a;
+  --viaje-i4: #e0614f;
+  --viaje-i5: #5a9be0;
+  --viaje-i6: #eef2f5;
+  --viaje-i7: #58ac66;
+  --viaje-i8: #8a6548;
+  --viaje-g0: #9aa7a2;
+  --viaje-g1: #ff5a4f;
+  --viaje-g2: #ff9f2e;
+  --viaje-g3: #ffe55c;
+  --viaje-g4: #1fc9a4;
+  --viaje-g5: #4ba3ff;
+  --viaje-g6: #7d7bff;
+  --viaje-g7: #c65cf0;
+  --viaje-g8: #ff5fb4;
+  --viaje-g9: #c98a5e;
+  --viaje-g10: #14211e;
+  --viaje-g11: #b4e64c;
+  --viaje-g12: #6fe3f5;
+  --viaje-mono-halo: #ffffff;
+  --viaje-mono-ropa: #2b3358;
+  --viaje-mono-ropa2: #1b2140;
+  --viaje-mono-tenis: #e0503c;
+  --viaje-mono-reloj: #10131c;
+  --viaje-mono-reloj-cara: #f4f6f8;
+  --viaje-obj-paja: #e9d6a3;
+  --viaje-obj-paja2: #f1e2b5;
+  --viaje-obj-paja-borde: #8a6d2a;
+  --viaje-obj-banda: #b5483a;
+  --viaje-obj-flor1: #d6338c;
+  --viaje-obj-flor2: #e45aa6;
+  --viaje-obj-flor3: #b01f73;
+  --viaje-obj-flor-centro: #ffd257;
+  --viaje-obj-delft: #2a62b5;
+  --viaje-obj-delft-borde: #173d78;
+  --viaje-obj-blanco: #f4f7fb;
+  --viaje-obj-gorra: #8fa3b5;
+  --viaje-obj-gorra2: #6f8397;
+  --viaje-obj-gorra-borde: #4d6073;
+  --viaje-obj-tulipan: #e0436c;
+  --viaje-obj-tulipan-borde: #8c1f3d;
+  --viaje-obj-tallo: #3f7358;
+  --viaje-obj-pan: #e0a85a;
+  --viaje-obj-pan-borde: #8a5a1c;
+  --viaje-obj-semilla: #fff6dc;
+  --viaje-obj-cubo: #f2c14e;
+  --viaje-obj-cubo-borde: #9a6f10;
+  --viaje-obj-vidrio: #8fc7e8;
+  --viaje-obj-waffle: #d9993f;
+  --viaje-obj-waffle-borde: #7a4a14;
+  --viaje-obj-waffle-rejilla: #9b5f1c;
+  --viaje-esc-alba1: #4457a6;
+  --viaje-esc-alba2: #c9799a;
+  --viaje-esc-alba3: #f9ab78;
+  --viaje-esc-alba4: #ffe3a8;
+  --viaje-esc-tarde1: #1c2150;
+  --viaje-esc-tarde2: #7a3f6d;
+  --viaje-esc-tarde3: #f08a4b;
+  --viaje-esc-tarde4: #ffd27a;
+  --viaje-esc-sol: #fff0b8;
+  --viaje-esc-oro: #ffd75e;
+  --viaje-esc-blanco: #ffffff;
+  --viaje-esc-crema: #fdf3e0;
+  --viaje-esc-sombra: #000000;
+  --viaje-esc-rojo: #e0503c;
+  --viaje-esc-rojo2: #c9412f;
+  --viaje-esc-coral: #ee6a45;
+  --viaje-esc-naranja: #ee8a58;
+  --viaje-esc-amarillo: #f2b640;
+  --viaje-esc-rosa: #e2707f;
+  --viaje-esc-rosa2: #ea6fa4;
+  --viaje-esc-turquesa: #46a79b;
+  --viaje-esc-morado: #7d6bd0;
+  --viaje-esc-pluma: #f7f5f2;
+  --viaje-esc-pluma2: #dedad5;
+  --viaje-esc-piedra: #e9d3a6;
+  --viaje-esc-piedra2: #f1dfb8;
+  --viaje-esc-piedra3: #d6bc8a;
+  --viaje-esc-piedra4: #c9ae7c;
+  --viaje-esc-piedra5: #b8935f;
+  --viaje-esc-piedra6: #a98a5c;
+  --viaje-esc-caliza: #c9a574;
+  --viaje-esc-caliza2: #e3c696;
+  --viaje-esc-ocre: #8f6d43;
+  --viaje-esc-madera: #6b4630;
+  --viaje-esc-oscuro: #5b4636;
+  --viaje-esc-oscuro2: #3a2a1c;
+  --viaje-esc-vino: #4a3346;
+  --viaje-esc-plaza: #cbb59a;
+  --viaje-esc-plaza2: #e6d6bd;
+  --viaje-esc-junta: #b59d80;
+  --viaje-esc-calle: #7d7078;
+  --viaje-esc-selva: #233d2e;
+  --viaje-esc-selva2: #2f5238;
+  --viaje-esc-noche1: #141a42;
+  --viaje-esc-noche2: #2b2d66;
+  --viaje-esc-noche3: #5a4583;
+  --viaje-esc-manana1: #7cc1e8;
+  --viaje-esc-manana2: #bfe3f2;
+  --viaje-esc-manana3: #fdecc8;
+  --viaje-esc-mar1: #4fb3bf;
+  --viaje-esc-mar2: #35959f;
+  --viaje-esc-mar3: #2d3a6e;
+  --viaje-esc-arena: #ecd09a;
+  --viaje-esc-caribe1: #bdf0dc;
+  --viaje-esc-caribe2: #7ddfd2;
+  --viaje-esc-caribe3: #3fc6cd;
+  --viaje-esc-caribe4: #2699c6;
+  --viaje-esc-caribe5: #1f6aad;
+  --viaje-esc-hoja: #3f9a55;
+  --shadow-card: 0 0 0 1px rgba(180, 200, 230, 0.10);
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    color-scheme: light;
+    --page: #eef3f7;
+    --surface: #ffffff;
+    --ink: #1d2a3a;
+    --ink-2: #44546a;
+    --muted: #5e6e80;
+    --grid: #d8e1ea;
+    --ring: rgba(29, 42, 58, 0.07);
+    --accent: #177e75;
+    --on-accent: #ffffff;
+    --accent-bg: rgba(23, 126, 117, 0.12);
+    --seleccion: rgba(29, 42, 58, 0.12);
+    --pasar: rgba(29, 42, 58, 0.06);
+    --focus: #177e75;
+    --z1: #2a78d6;
+    --z2: #1baf7a;
+    --z3: #6250d6;
+    --z4: #eb6834;
+    --z5: #a8326e;
+    --g0: #b5b3ad;
+    --g1: #7d7b75;
+    --g2: #2a78d6;
+    --g3: #139c82;
+    --g4: #d9780f;
+    --g5: #c42f34;
+    --serie-1: #2a78d6;
+    --serie-2: #eb6834;
+    --caminata: #8f8d86;
+    --morado: #7a3fc4;
+    --oro: #d9780f;
+    --liston: #c42f34;
+    --axis: #b4c1ce;
+    --sin-dato: #e6ecf2;
+    --cat-1: #2a78d6;
+    --cat-2: #1baf7a;
+    --cat-3: #6250d6;
+    --cat-4: #eda100;
+    --ok-bg: #e6f5e6;
+    --warn-bg: #fdf3d9;
+    --bad-bg: #fae3e3;
+    --bien: #0b7a35;
+    --mal: #8a5300;
+    --bad-texto: #b42318;
+    --viaje-mar: #b9e0ea;
+    --viaje-mar2: #8ecadb;
+    --viaje-tierra: #d3e8b4;
+    --viaje-orilla: #f6e7b6;
+    --viaje-mata: #8dbb72;
+    --viaje-mata2: #6fa15d;
+    --viaje-camino: #ffffff;
+    --viaje-falta: #7f9a68;
+    --viaje-rosa: #b0305f;
+    --viaje-dorado: #7d5200;
+    --viaje-dorado-fondo: #ffefb8;
+    --viaje-i1: #e8dcc0;
+    --viaje-i2: #bda77c;
+    --viaje-i3: #f2b632;
+    --viaje-i4: #d9503f;
+    --viaje-i5: #3b7fc4;
+    --viaje-i6: #ffffff;
+    --viaje-i7: #4b9a56;
+    --viaje-i8: #6b4a35;
+    --viaje-g0: #9e9e9e;
+    --viaje-g1: #d62424;
+    --viaje-g2: #f57c00;
+    --viaje-g3: #b59a00;
+    --viaje-g4: #007a63;
+    --viaje-g5: #1976d2;
+    --viaje-g6: #2a2f9e;
+    --viaje-g7: #8e24aa;
+    --viaje-g8: #e0479a;
+    --viaje-g9: #7a4a2e;
+    --viaje-g10: #1f262b;
+    --viaje-g11: #5f7d00;
+    --viaje-g12: #00a5bd;
+    --shadow-card: 0 1px 2px rgba(29, 42, 58, 0.06), 0 0 0 1px rgba(29, 42, 58, 0.07);
+  }
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --page: #eef3f7;
+  --surface: #ffffff;
+  --ink: #1d2a3a;
+  --ink-2: #44546a;
+  --muted: #5e6e80;
+  --grid: #d8e1ea;
+  --ring: rgba(29, 42, 58, 0.07);
+  --accent: #177e75;
+  --on-accent: #ffffff;
+  --accent-bg: rgba(23, 126, 117, 0.12);
+  --seleccion: rgba(29, 42, 58, 0.12);
+  --pasar: rgba(29, 42, 58, 0.06);
+  --focus: #177e75;
+  --z1: #2a78d6;
+  --z2: #1baf7a;
+  --z3: #6250d6;
+  --z4: #eb6834;
+  --z5: #a8326e;
+  --g0: #b5b3ad;
+  --g1: #7d7b75;
+  --g2: #2a78d6;
+  --g3: #139c82;
+  --g4: #d9780f;
+  --g5: #c42f34;
+  --serie-1: #2a78d6;
+  --serie-2: #eb6834;
+  --caminata: #8f8d86;
+  --morado: #7a3fc4;
+  --oro: #d9780f;
+  --liston: #c42f34;
+  --axis: #b4c1ce;
+  --sin-dato: #e6ecf2;
+  --cat-1: #2a78d6;
+  --cat-2: #1baf7a;
+  --cat-3: #6250d6;
+  --cat-4: #eda100;
+  --ok-bg: #e6f5e6;
+  --warn-bg: #fdf3d9;
+  --bad-bg: #fae3e3;
+  --bien: #0b7a35;
+  --mal: #8a5300;
+  --bad-texto: #b42318;
+  --viaje-mar: #b9e0ea;
+  --viaje-mar2: #8ecadb;
+  --viaje-tierra: #d3e8b4;
+  --viaje-orilla: #f6e7b6;
+  --viaje-mata: #8dbb72;
+  --viaje-mata2: #6fa15d;
+  --viaje-camino: #ffffff;
+  --viaje-falta: #7f9a68;
+  --viaje-rosa: #b0305f;
+  --viaje-dorado: #7d5200;
+  --viaje-dorado-fondo: #ffefb8;
+  --viaje-i1: #e8dcc0;
+  --viaje-i2: #bda77c;
+  --viaje-i3: #f2b632;
+  --viaje-i4: #d9503f;
+  --viaje-i5: #3b7fc4;
+  --viaje-i6: #ffffff;
+  --viaje-i7: #4b9a56;
+  --viaje-i8: #6b4a35;
+  --viaje-g0: #9e9e9e;
+  --viaje-g1: #d62424;
+  --viaje-g2: #f57c00;
+  --viaje-g3: #b59a00;
+  --viaje-g4: #007a63;
+  --viaje-g5: #1976d2;
+  --viaje-g6: #2a2f9e;
+  --viaje-g7: #8e24aa;
+  --viaje-g8: #e0479a;
+  --viaje-g9: #7a4a2e;
+  --viaje-g10: #1f262b;
+  --viaje-g11: #5f7d00;
+  --viaje-g12: #00a5bd;
+  --shadow-card: 0 1px 2px rgba(29, 42, 58, 0.06), 0 0 0 1px rgba(29, 42, 58, 0.07);
+}
+.t-marca { font: 600 19px/1 var(--font-sans); letter-spacing: -0.01em; }
+.t-titular { font: 600 17px/22px var(--font-sans); }
+.t-titulo-tarjeta { font: 600 14px/18px var(--font-sans); }
+.t-numero-xl { font: 600 34px/38px var(--font-sans); }
+.t-numero { font: 600 22px/26px var(--font-sans); }
+.t-numero-anillo { font: 600 15px/18px var(--font-sans); }
+.t-cuerpo { font: 400 14px/20px var(--font-sans); }
+.t-cuerpo-fuerte { font: 600 13.5px/19px var(--font-sans); }
+.t-secundario { font: 400 12.5px/17px var(--font-sans); }
+.t-etiqueta { font: 600 11px/14px var(--font-sans); }
+.t-chip { font: 700 10.5px/12px var(--font-sans); letter-spacing: 0.06em; }
+/* Muestra de Camino Primitivo: misma piel que la app (tokens.css copiado) + papel de credencial, que es papel en los dos temas. */
+:root {
+  --cred-papel: #f1e8d2; --cred-borde: #c9b88f; --cred-tinta: #3b2f22; --cred-tenue: #8a7a5e;
+  --obj-madera: #9a6a3a; --obj-madera-borde: #5e3d1d; --obj-cuero: #6e4426; --obj-cuero-borde: #3d2412;
+  --obj-mochila: #6f7d3d; --obj-mochila-borde: #3f4a1d; --obj-calabaza: #d9a441; --obj-calabaza-borde: #8a5f14;
+  --obj-fieltro: #5b3f2c; --obj-fieltro-borde: #2f1f14; --obj-capa: #7a5236; --obj-capa-borde: #45291a;
+  --obj-concha: #f6e2ae; --obj-concha-borde: #a7802f;
+  --tinta-roja: #a8352b; --tinta-azul: #2a4f8f; --tinta-verde: #2f6b4f; --tinta-morada: #5d3f8f;
+  --font-fell: "IM Fell DW Pica", Georgia, "Times New Roman", serif;
+}
+body { background: var(--page); color: var(--ink); font: 400 15px/1.55 var(--font-sans); }
+.envuelve { max-width: 860px; margin: 0 auto; padding-block: 28px 64px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 40px; }
+h1 { margin: 0; font-size: 28px; line-height: 1.2; text-wrap: balance; }
+h2 { margin: 0; font-size: 20px; text-wrap: balance; }
+h3 { margin: 0; font-size: 15px; }
+p { margin: 0; max-width: 65ch; }
+.ceja { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); font-weight: 600; }
+.tenue { color: var(--ink-2); }
+section { display: grid; gap: 14px; }
+.cabeza { display: grid; gap: 8px; }
+
+/* Monito por etapas */
+.etapas { display: grid; grid-template-columns: repeat(auto-fill, minmax(136px, 1fr)); gap: 10px; }
+.etapa { background: var(--surface); border-radius: var(--radius-inner); padding: 10px 10px 12px; display: grid; gap: 4px; justify-items: center; text-align: center; }
+.etapa svg { width: 100%; max-width: 120px; height: 132px; display: block; }
+.etapa b { font-size: 13.5px; }
+.etapa .km { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.etapa .gana { font-size: 12.5px; color: var(--accent); font-weight: 600; min-height: 2.6em; line-height: 1.3; }
+.etapa.meta { box-shadow: inset 0 0 0 2px var(--viaje-dorado); }
+.etapa.meta .gana { color: var(--viaje-dorado); }
+.nota { background: var(--surface); border-radius: var(--radius-inner); padding: 12px 14px; font-size: 13.5px; color: var(--ink-2); }
+
+/* Pasaporte, como en la app */
+.telefono { max-width: 420px; background: var(--surface); border-radius: 20px; padding: 12px; display: grid; gap: 10px; }
+.p-hoja { display: grid; gap: 10px; padding: 12px; background: var(--viaje-tierra); border-radius: var(--radius-inner); box-shadow: inset 0 0 0 2px var(--viaje-orilla); }
+.p-cab { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.p-cab span { font-size: 12.5px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.p-sellos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
+.p-slot { display: grid; grid-template-rows: 118px 22px; justify-items: center; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; font: 600 11.5px/22px var(--font-sans); border-radius: var(--radius-inner); }
+.p-slot:focus-visible, .cred-caja:focus-visible { outline: 2px solid var(--focus, var(--accent)); outline-offset: 2px; }
+.p-slot svg { width: 118px; height: 118px; }
+.p-slot .pie { color: var(--accent); }
+.p-panel { grid-column: 1 / -1; display: grid; gap: 10px; padding: 12px; background: var(--page); border-radius: var(--radius-inner); }
+.p-panel[hidden] { display: none; }
+.p-pais { grid-column: 1 / -1; font-size: 12.5px; font-weight: 600; color: var(--ink-2); }
+.p-det { font-size: 12.5px; color: var(--ink-2); text-align: center; }
+.estampitas { display: flex; justify-content: center; gap: 6px; }
+.estampitas span { width: 36px; height: 36px; border-radius: 50%; border: 2px solid var(--accent); background: var(--surface); display: grid; place-items: center; }
+.estampitas svg { width: 26px; height: 26px; }
+.botones { display: flex; justify-content: center; gap: 6px; flex-wrap: wrap; }
+.boton { font: 600 13px var(--font-sans); padding: 8px 14px; border-radius: 999px; border: 1px solid var(--muted); background: none; color: var(--ink); }
+.boton.oro { border-color: var(--viaje-dorado); color: var(--viaje-dorado); }
+
+/* La credencial: papel doblado con una casilla por pueblo */
+.cred { background: var(--cred-papel); color: var(--cred-tinta); border-radius: 6px; padding: 12px; display: grid; gap: 8px; box-shadow: inset 0 0 0 1px var(--cred-borde); }
+.cred header { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-family: var(--font-fell); }
+.cred header b { font-size: 17px; font-weight: 400; }
+.cred header span { font-size: 13px; color: var(--cred-tenue); font-style: italic; font-variant-numeric: tabular-nums; }
+.cred-rejilla { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; border-top: 1px solid var(--cred-borde); border-left: 1px solid var(--cred-borde); }
+.cred-caja { aspect-ratio: 1; max-width: 100%; border: 0; border-right: 1px solid var(--cred-borde); border-bottom: 1px solid var(--cred-borde); background: none; padding: 2px; display: grid; place-items: center; cursor: pointer; color: var(--cred-tinta); }
+.cred-caja svg { width: 100%; height: 100%; display: block; }
+.cred-dice { font-size: 12.5px; color: var(--cred-tenue); min-height: 1.5em; text-align: center; }
+
+/* La Compostela de la app */
+.compo { background: var(--cred-papel); color: var(--cred-tinta); border-radius: 6px; padding: 18px 16px 14px; display: grid; gap: 8px; justify-items: center; text-align: center; box-shadow: inset 0 0 0 1px var(--cred-borde), inset 0 0 0 6px var(--cred-papel), inset 0 0 0 7px var(--cred-borde); font-family: var(--font-fell); }
+.compo .t { font-size: 30px; letter-spacing: .06em; line-height: 1; }
+.compo .s { font-size: 13px; font-style: italic; color: var(--cred-tenue); }
+.compo .n { font-size: 24px; font-style: italic; }
+.compo p { font-size: 15px; line-height: 1.45; max-width: 32ch; }
+.compo svg { width: 64px; height: 64px; }
+.compo small { font: 400 11px/1.4 var(--font-sans); color: var(--cred-tenue); max-width: 36ch; }
+
+/* Dos columnas: monito completo + papeles */
+.lado { display: grid; grid-template-columns: minmax(0, 420px) minmax(0, 1fr); gap: 20px; align-items: start; }
+.lado > div { display: grid; gap: 12px; min-width: 0; }
+@media (max-width: 760px) { .lado { grid-template-columns: minmax(0, 1fr); } }
+
+ul.lista { margin: 0; padding-left: 20px; display: grid; gap: 6px; max-width: 70ch; }
+.tabla { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; min-width: 560px; font-size: 13.5px; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid color-mix(in srgb, var(--muted) 35%, transparent); vertical-align: top; }
+th { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600; }
+.chip { display: inline-block; padding: 1px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.chip.p { background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--accent); }
+.chip.m { background: color-mix(in srgb, var(--morado) 24%, transparent); color: var(--morado); }
+.chip.g { background: color-mix(in srgb, var(--viaje-dorado) 24%, transparent); color: var(--viaje-dorado); }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* Monito al abrir un sello */
+.sellos-monito { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+.sm { background: var(--surface); border-radius: var(--radius-inner); padding: 12px; display: grid; gap: 8px; justify-items: center; text-align: center; align-content: start; }
+.sm-cab { width: 100%; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.sm-cab span { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.sm-mono { width: 120px; height: 138px; display: block; }
+.sm-dice { font-size: 13px; font-weight: 600; color: var(--accent); min-height: 1.5em; }
+.sm-fila { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; }
+.sm-fila .ch { width: 34px; height: 34px; border-radius: 50%; border: 2px solid var(--accent); background: var(--page); display: grid; place-items: center; padding: 0; cursor: pointer; }
+.sm-fila .ch[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent); }
+.sm-fila .ch.no { border: 2px dashed var(--muted); cursor: default; }
+.sm-fila .ch.no svg { filter: grayscale(1); opacity: .4; }
+.sm-fila svg { width: 24px; height: 24px; display: block; }
+.sm-fila .ch.oro { border-color: var(--viaje-dorado); }
+.sm-nota { font-size: 12.5px; color: var(--ink-2); }
+.p-mono { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 10px; align-items: center; }
+.p-mono svg { width: 92px; height: 106px; }
+.p-mono p { font-size: 13px; color: var(--ink-2); text-align: left; }
+.p-mono b { color: var(--ink); }
+</style>
+<div class="envuelve">
+  <header class="cabeza">
+    <span class="ceja">Muestra rápida · sin animaciones</span>
+    <h1>Camino de Santiago – Primitivo</h1>
+    <p class="tenue">Oviedo → Santiago (313 km) y, después, Fisterra (unos 87 km más). Dos cosas que no existen en Yucatán ni en Holanda: el monito se va vistiendo de peregrino y el pasaporte trae una credencial con un sello por pueblo. El dibujo del monito es el de la app (corredor.js copiado tal cual); las piezas nuevas van encima.</p>
+  </header>
+
+  <section>
+    <div class="cabeza">
+      <h2>1. El monito se va vistiendo</h2>
+      <p class="tenue">Hoy el monito lleva solo lo de la última ciudad. En el Camino cada pieza se queda: al cruzar un pueblo se agrega una y llega a Santiago como peregrino completo. Cada pieza tiene su propio lugar para que ninguna tape a otra: la mochila con la concha atrás, el bastón con la calabaza adelante, la capa en los hombros, las botas abajo y el sombrero arriba. El aro punteado marca la pieza recién ganada.</p>
+    </div>
+    <div class="etapas" id="etapas"></div>
+    <p class="nota">Lo que cuenta cada pueblo (pulpo en Melide, queso en Arzúa, sidra en Asturias) va en el globito, como hoy. La pieza es lo que se queda puesto.</p>
+  </section>
+
+  <section>
+    <div class="cabeza">
+      <h2>2. El pasaporte con credencial</h2>
+      <p class="tenue">Es la misma pantalla de hoy. El Camino es un país más en «Mi pasaporte» y en «Sellos por ganar». Lo diferente sale al tocar su sello: donde Holanda enseña su fila de estampitas, el Camino enseña la credencial con un sello por pueblo y, al llegar a Santiago, la Compostela.</p>
+    </div>
+    <div class="lado">
+      <div class="telefono" id="telefono"></div>
+      <div>
+        <h3>Tu Compostela (al llegar a Santiago)</h3>
+        <div class="compo" id="compo"></div>
+        <p class="tenue" style="font-size:13.5px">Con Fisterra sale una segunda hoja igual, la Fisterrana, y el monito gana una concha dorada grande, con brillo, al frente del sombrero. En grupo, cada quien que aportó al menos 1 km recibe la suya con el nombre del grupo.</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="cabeza">
+      <h2>3. Tu monito al abrir un sello</h2>
+      <p class="tenue">Al tocar un sello del pasaporte, arriba del panel sale tu monito vestido como ibas en esa ruta. El lugar del monito mide siempre lo mismo: cambiar lo que lleva no mueve nada.</p>
+    </div>
+    <div class="sellos-monito">
+      <div class="sm">
+        <div class="sm-cab"><b>Ámsterdam</b><span>país normal</span></div>
+        <svg class="sm-mono" id="sm-ams" viewBox="-40 -84 80 92" aria-hidden="true"></svg>
+        <p class="sm-dice" id="sm-ams-dice"></p>
+        <div class="sm-fila" id="sm-ams-fila"></div>
+        <p class="sm-nota">Una cosa a la vez. Sale con lo de la última ciudad de esa ruta; al tocar otra estampita se la pone.</p>
+      </div>
+      <div class="sm">
+        <div class="sm-cab"><b>Camino · vas en Lugo</b><span>4 de 7</span></div>
+        <svg class="sm-mono" id="sm-lugo" viewBox="-40 -84 80 92" aria-hidden="true"></svg>
+        <p class="sm-dice">Lo que llevas ganado en el Camino</p>
+        <div class="sm-fila" id="sm-lugo-fila"></div>
+        <p class="sm-nota">Cualquier sello del Camino enseña todo lo que ya ganaste. Lo que falta sale en gris.</p>
+      </div>
+      <div class="sm">
+        <div class="sm-cab"><b>Camino · Santiago</b><span>7 de 7</span></div>
+        <svg class="sm-mono" id="sm-sant" viewBox="-40 -84 80 92" aria-hidden="true"></svg>
+        <p class="sm-dice">Peregrino completo</p>
+        <div class="sm-fila" id="sm-sant-fila"></div>
+        <p class="sm-nota">Las 7 piezas del Primitivo.</p>
+      </div>
+      <div class="sm">
+        <div class="sm-cab"><b>Camino · Fisterra</b><span>premio extra</span></div>
+        <svg class="sm-mono" id="sm-fis" viewBox="-40 -84 80 92" aria-hidden="true"></svg>
+        <p class="sm-dice">Concha dorada en el sombrero</p>
+        <div class="sm-fila" id="sm-fis-fila"></div>
+        <p class="sm-nota">Al llegar al fin del mundo, una concha dorada grande brilla al frente del sombrero. La de la mochila se queda.</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="cabeza">
+      <h2>4. Cómo convive con lo que ya tenemos</h2>
+    </div>
+    <ul class="lista">
+      <li><b>Un país más.</b> «Camino de Santiago» sale en el selector de país junto a Yucatán y Holanda, con sus rutas: Salas, Pola de Allande, Grandas de Salime, Lugo, Santiago y Fisterra. El grupo, como siempre, una ruta: Oviedo → Santiago.</li>
+      <li><b>Los sellos de destino no cambian.</b> Mismo círculo, mismo ×N, mismo dorado con regreso. Santiago y Fisterra llevan concha en lugar de dibujo de ciudad.</li>
+      <li><b>La credencial sale de lo que ya guardamos.</b> La tabla <code>pasos_lugar</code> ya anota la fecha en que pasas por cada lugar. La credencial solo la pinta: cada casilla es un pueblo y su fecha.</li>
+      <li><b>Las piezas solo en el Camino.</b> En Yucatán y Holanda el monito sigue con un objeto. En el Camino suma piezas. Propuesta: el traje completo se queda mientras haces el Camino y en sus escenas; al cambiar de país vuelve a lo normal. En el pasaporte siempre puedes volver a verlo (punto 3).</li>
+      <li><b>Ver otras rutas en cualquier momento.</b> Un botón «Ver otras rutas» en el mapa, aun con un viaje en curso: deja mirar países y rutas sin cambiar nada (ya existe el modo «solo mirar» de <code>?pais=</code>, hoy solo se ve tras llegar).</li>
+    </ul>
+  </section>
+
+  <section>
+    <div class="cabeza">
+      <h2>5. ¿Hay que cambiar mucho el código?</h2>
+      <p class="tenue">No mucho de lo que ya existe. Casi todo es agregar. Lo más trabajoso son los dibujos (escenas y piezas), no la lógica.</p>
+    </div>
+    <div class="tabla">
+      <table>
+        <thead><tr><th>Qué</th><th>Dónde</th><th>Tamaño</th></tr></thead>
+        <tbody>
+          <tr><td>Ruta nueva: paradas, km, datos del globito, en/es</td><td><code>viaje/camino.yaml</code> (nuevo)</td><td><span class="chip p">Chico</span></td></tr>
+          <tr><td>Piezas que se suman (marca «acumula» en el país)</td><td><code>viaje/objetos.yaml</code>, <code>viaje.paso_de</code> devuelve lista</td><td><span class="chip p">Chico</span></td></tr>
+          <tr><td>El monito con varias piezas a la vez (cabeza, mano, espalda, pies)</td><td><code>site/corredor.js</code></td><td><span class="chip m">Mediano</span></td></tr>
+          <tr><td>Credencial y Compostela en el pasaporte</td><td><code>viaje.pasaporte()</code>, <code>site/viaje.js</code> (<code>pasaporteNodo</code>)</td><td><span class="chip m">Mediano</span></td></tr>
+          <tr><td>«Ver otras rutas» con viaje en curso (personal, grupo y sencillo)</td><td><code>web/viaje.py</code>, <code>viaje_grupo.py</code>, <code>site/viaje.js</code></td><td><span class="chip m">Mediano</span></td></tr>
+          <tr><td>Dibujos de 7 lugares y 14 escenas (salida y llegada)</td><td><code>viaje_dibujos.js</code>, <code>escenas_camino.js</code> (nuevo)</td><td><span class="chip g">Grande</span></td></tr>
+          <tr><td>Colores nuevos, textos, lista blanca, pruebas</td><td><code>tokens.json</code>, <code>i18n</code>, <code>validar.py</code>, <code>tests/</code></td><td><span class="chip p">Chico</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="nota">Sin migraciones de base y sin tocar <code>stable</code>. Unas 6 fases: Ver otras rutas → ruta y paradas → piezas del monito → credencial y Compostela → dibujos y escenas → revisión.</p>
+  </section>
+
+  <section>
+    <div class="cabeza"><h2>Lo que necesito que decidas</h2></div>
+    <ul class="lista">
+      <li>¿Te gustan las 7 piezas y el orden (bastón, botas, mochila, calabaza, sombrero, capa, concha)?</li>
+      <li>¿El traje se queda solo en el Camino, o el peregrino completo se queda para siempre como premio?</li>
+      <li>¿La credencial y la Compostela como aquí, o algo más sencillo?</li>
+    </ul>
+  </section>
+</div>
+<script>
+// El corredor «cabezón» de Tu viaje: en el mapa (viaje.js) y en las escenas. SVG a mano, sin librerías; colores solo con variables de
+// tokens.css. El origen está en los pies y mira a la derecha. Se pide solo al abrir Tu viaje (vista_progreso.js). El dibujo es el de la
+// muestra aprobada (docs/muestras/viaje2_pagina.html, opción «cabezon»).
+const CORREDOR = (() => {
+  const HALO = "var(--viaje-mono-halo)", ROPA = "var(--viaje-mono-ropa)", ATRAS = "var(--viaje-mono-ropa2)", TENIS = "var(--viaje-mono-tenis)";
+  const RELOJ = "var(--viaje-mono-reloj)", RELOJ_CARA = "var(--viaje-mono-reloj-cara)";
+  const M = { cadera: -18, hombro: -29, inclina: 3, muslo: 9, brazo: 8, gana: 11, r: 15, cy: -47, cuello: 1.5, g: { torso: 12, muslo: 7, pierna: 5.5, tenis: 6.5, brazo: 5 } };
+  // Lo que ocupa uno (con escala 1): a cada lado de los pies, hacia arriba y hacia abajo. En pelotón: entre uno y otro, y la insignia «+N».
+  const MEDIO = 22, ALTO = 75, BAJO = 4, SEP = 33, SEP_MUCHOS = 22, MAS = 32;
+  const el = (tag, at = {}, padre) => {
+    const n = document.createElementNS("http://www.w3.org/2000/svg", tag);
+    for (const k in at) n.setAttribute(k, at[k]);
+    if (padre) padre.appendChild(n);
+    return n;
+  };
+
+  // Lo que el monito lleva de la última ciudad que cruzó (`quien.paso` = {objeto, donde}, de ui.viaje.paso). «cabeza»: el dibujo tiene su origen en el
+  // centro de la cabeza (mide 30) y se queda con el reloj puesto; «mano»: el origen es el centro del objeto, que cuelga de la mano derecha (sin reloj
+  // mientras lo lleva). Colores: tokens --viaje-obj-*. Muestra aprobada: docs/muestras/monito_objeto.html.
+  const C = {
+    "banda": "var(--viaje-obj-banda)",
+    "blanco": "var(--viaje-obj-blanco)",
+    "cubo": "var(--viaje-obj-cubo)",
+    "cubo-borde": "var(--viaje-obj-cubo-borde)",
+    "delft": "var(--viaje-obj-delft)",
+    "delft-borde": "var(--viaje-obj-delft-borde)",
+    "flor-centro": "var(--viaje-obj-flor-centro)",
+    "flor1": "var(--viaje-obj-flor1)",
+    "flor2": "var(--viaje-obj-flor2)",
+    "flor3": "var(--viaje-obj-flor3)",
+    "gorra": "var(--viaje-obj-gorra)",
+    "gorra-borde": "var(--viaje-obj-gorra-borde)",
+    "gorra2": "var(--viaje-obj-gorra2)",
+    "paja": "var(--viaje-obj-paja)",
+    "paja-borde": "var(--viaje-obj-paja-borde)",
+    "paja2": "var(--viaje-obj-paja2)",
+    "pan": "var(--viaje-obj-pan)",
+    "pan-borde": "var(--viaje-obj-pan-borde)",
+    "semilla": "var(--viaje-obj-semilla)",
+    "tallo": "var(--viaje-obj-tallo)",
+    "tulipan": "var(--viaje-obj-tulipan)",
+    "tulipan-borde": "var(--viaje-obj-tulipan-borde)",
+    "vidrio": "var(--viaje-obj-vidrio)",
+    "waffle": "var(--viaje-obj-waffle)",
+    "waffle-borde": "var(--viaje-obj-waffle-borde)",
+    "waffle-rejilla": "var(--viaje-obj-waffle-rejilla)",
+  };
+  const JIPI = `<ellipse cx="0" cy="-10" rx="21" ry="4.6" fill="${C["paja"]}" stroke="${C["paja-borde"]}" stroke-width="1.5"/><path d="M-11 -11q0-14 11-14t11 14z" fill="${C["paja2"]}" stroke="${C["paja-borde"]}" stroke-width="1.5" stroke-linejoin="round"/><path d="M-11 -13.2h22" stroke="${C["banda"]}" stroke-width="2.6"/>`;
+  const OBJETOS = {
+    jipi: JIPI + `<g transform="translate(-8,-15)"><circle r="3.2" fill="${C["flor1"]}"/><circle cx="4" cy="2" r="3" fill="${C["flor2"]}"/><circle cx="-3" cy="3" r="2.8" fill="${C["flor3"]}"/><circle cx="1" cy="1" r="1.2" fill="${C["flor-centro"]}"/></g>`,
+    gorro: `<path d="M-14.5-9q0-14 14.5-14t14.5 14z" fill="${C["delft"]}" stroke="${C["delft-borde"]}" stroke-width="1.5" stroke-linejoin="round"/><path d="M-14.5-10.5h29" stroke="${C["blanco"]}" stroke-width="3"/><g stroke="${C["blanco"]}" stroke-width="1.5" fill="none"><circle cx="0" cy="-17" r="3.4"/><path d="M0-22.5v3M0-14.5v3M-5.5-17h3M2.5-17h3"/></g><circle cx="0" cy="-24.5" r="2.8" fill="${C["blanco"]}" stroke="${C["delft-borde"]}" stroke-width="1.1"/>`,
+    gorra: `<path d="M-14.5-9q0-14 14.5-14t14.5 14z" fill="${C["gorra"]}" stroke="${C["gorra-borde"]}" stroke-width="1.5" stroke-linejoin="round"/><path d="M6-10.5q10-1 17 3.5q-8 1-17 .5z" fill="${C["gorra2"]}" stroke="${C["gorra-borde"]}" stroke-width="1.4" stroke-linejoin="round"/><g transform="translate(-6,-18) rotate(-12) scale(.85)"><path d="M0 11V0" stroke="${C["tallo"]}" stroke-width="2" stroke-linecap="round"/><path d="M-6-10c0 7 2.5 11 6 11s6-4 6-11l-3 2.5-3-4-3 4z" fill="${C["tulipan"]}" stroke="${C["tulipan-borde"]}" stroke-width="1.3" stroke-linejoin="round"/></g>`,
+    torta: `<path d="M-10-3q10-12 20 0z" fill="${C["pan"]}" stroke="${C["pan-borde"]}" stroke-width="1.4" stroke-linejoin="round"/><path d="M-10-3h20v2.6h-20z" fill="${C["banda"]}"/><path d="M-10 .6q10 3 20 0v3.2q-10 4-20 0z" fill="${C["pan"]}" stroke="${C["pan-borde"]}" stroke-width="1.4" stroke-linejoin="round"/><circle cx="-4" cy="-6.5" r=".9" fill="${C["semilla"]}"/><circle cx="3" cy="-8" r=".9" fill="${C["semilla"]}"/>`,
+    cubo: `<g transform="rotate(45)"><rect x="-8" y="-8" width="16" height="16" fill="${C["cubo"]}" stroke="${C["cubo-borde"]}" stroke-width="1.6"/><rect x="-3.6" y="-3.6" width="7.2" height="7.2" fill="${C["vidrio"]}" stroke="${C["cubo-borde"]}" stroke-width="1.2"/></g>`,
+    muneca: `<circle cx="0" cy="-6.5" r="3.6" fill="${C["pan"]}" stroke="${C["pan-borde"]}" stroke-width="1.3"/><path d="M-3.2 -3.4h6.4l4.4 12h-15.2z" fill="${C["pan"]}" stroke="${C["pan-borde"]}" stroke-width="1.4" stroke-linejoin="round"/><path d="M-5.6 3.4h11.2" stroke="${C["banda"]}" stroke-width="2.2"/><circle cx="-1.3" cy="-6.8" r=".7" fill="${C["semilla"]}"/><circle cx="1.3" cy="-6.8" r=".7" fill="${C["semilla"]}"/>`,
+    waffle: `<circle r="10" fill="${C["waffle"]}" stroke="${C["waffle-borde"]}" stroke-width="1.5"/><path d="M-6.5-6.5l13 13M-6.5 0l6.5 6.5M0-6.5l6.5 6.5M6.5-6.5l-13 13M0-6.5l-6.5 6.5M6.5 0l-6.5 6.5" stroke="${C["waffle-rejilla"]}" stroke-width=".95" fill="none"/>`,
+  };
+  let recortes = 0;   // cada cara con su recorte: puede haber varios mapas en la página
+
+  /** La cabeza: la foto recortada en círculo; sin foto (o si no carga), un color con banda. `color` = el aro de su tramo en el grupo. */
+  function cabeza(padre, r, foto, color) {
+    const fuera = el("g", {}, padre), g = el("g", {}, fuera), tinta = color || "var(--accent)";
+    el("circle", { r: r + 2.4, fill: HALO }, g);
+    el("circle", { r, fill: tinta }, g);
+    el("path", { d: `M${-r * 0.93} ${-r * 0.3}Q0 ${-r * 0.75} ${r * 0.93} ${-r * 0.3}`, fill: "none", stroke: HALO, "stroke-width": r * 0.22 }, g);
+    if (foto) {   // la foto va encima: mientras carga se ve la banda
+      const id = "v-cara" + ++recortes;
+      el("circle", { r }, el("clipPath", { id }, g));
+      const img = el("image", { x: -r, y: -r, width: 2 * r, height: 2 * r, preserveAspectRatio: "xMidYMid slice", "clip-path": `url(#${id})` }, g);
+      const aro = el("circle", { r, fill: "none", stroke: tinta, "stroke-width": color ? 3 : 2.2 }, g);
+      img.addEventListener("error", () => { img.remove(); aro.remove(); });
+      img.setAttribute("href", foto);
+    }
+    // la cara no se voltea cuando el corredor mira a la izquierda
+    return { pon: (x, y) => fuera.setAttribute("transform", `translate(${x} ${y})`), mira: (lado) => g.setAttribute("transform", `scale(${lado} 1)`) };
+  }
+
+  const mas = (p, a, l) => [p[0] + Math.sin(a) * l, p[1] + Math.cos(a) * l];
+  const pt = (p) => p[0].toFixed(1) + " " + p[1].toFixed(1);
+  function huesos(modo, fase) {
+    const corre = modo === "corre", cadera = [0, M.cadera], hombro = [corre ? M.inclina : 0, M.hombro];
+    return { cadera, hombro, lados: [0, Math.PI].map((o, i) => {
+      const pierna = corre ? Math.sin(fase + o) * 0.8 : (i ? -0.22 : 0.22), dobla = corre ? Math.max(0, Math.cos(fase + o)) * 1.25 + 0.1 : 0;   // la rodilla se dobla al llevar la pierna adelante
+      const rodilla = mas(cadera, pierna, M.muslo), pie = mas(rodilla, pierna - dobla, M.muslo);
+      const brazo = corre ? -Math.sin(fase + o) * 0.85 : modo === "festeja" ? (i ? -1 : 1) * 2.35 : (i ? -0.45 : 0.45);
+      const codo = mas(hombro, brazo, M.brazo), mano = mas(codo, corre ? brazo + 1.45 : modo === "festeja" ? brazo + (i ? -0.35 : 0.35) : brazo, M.brazo);
+      if (modo === "mira" && i) {   // el brazo de enfrente doblado hacia arriba: mira su reloj
+        const c = mas(hombro, 0.7, M.brazo);
+        return { rodilla, pie, codo: c, mano: mas(c, 2.5, M.brazo) };
+      }
+      if (modo === "gana") {   // brazos largos y abiertos, por fuera de la cabeza (en «festeja» quedan detrás de ella)
+        const s = i ? -1 : 1, alza = mas(hombro, s * (1.65 + 0.2 * Math.sin(fase)), M.gana);
+        return { rodilla, pie, codo: alza, mano: mas(alza, s * (2.5 + 0.35 * Math.sin(fase)), M.gana) };
+      }
+      return { rodilla, pie, codo, mano };
+    }) };
+  }
+  const trazo = (padre, color, ancho, cap = "round") => el("path", { fill: "none", stroke: color, "stroke-width": ancho, "stroke-linecap": cap, "stroke-linejoin": "round" }, padre);
+
+  /** El reloj (quien.reloj): en la muñeca del brazo de enfrente. La correa cruza el antebrazo al 74 % y la carátula va encima, sin girar.
+   Devuelve cómo ponerlo según el codo y la mano. */
+  function reloj(padre) {
+    const g = el("g", {}, padre), correa = trazo(g, RELOJ, 3.6, "butt"), cara = el("g", {}, g);
+    el("circle", { r: 4.4, fill: RELOJ }, cara);
+    el("circle", { r: 3.3, fill: RELOJ_CARA }, cara);
+    el("path", { d: "M0 0L-1.6 -1.6M0 0L2.1 -1", fill: "none", stroke: RELOJ, "stroke-width": 0.8, "stroke-linecap": "round" }, cara);
+    return (codo, mano) => {
+      const dx = mano[0] - codo[0], dy = mano[1] - codo[1], l = Math.hypot(dx, dy) || 1, nx = -dy / l, ny = dx / l;
+      const c = [codo[0] + dx * 0.74, codo[1] + dy * 0.74];
+      correa.setAttribute("d", `M${pt([c[0] - nx * 5.6, c[1] - ny * 5.6])}L${pt([c[0] + nx * 5.6, c[1] + ny * 5.6])}`);
+      cara.setAttribute("transform", `translate(${pt(c)})`);
+    };
+  }
+
+  /** Un corredor dentro de `padre`. `quien`: {foto, color, reloj, paso}. `pose("quieto" | "mira" | "corre" | "festeja" | "gana", fase)` y `coloca(x, y, escala, lado)`. */
+  function monito(padre, quien = {}) {
+    const g = el("g", { class: "v-corredor" }, padre);
+    const halo = trazo(g, HALO, M.g.torso * 0.55 + 6), haloT = trazo(g, HALO, M.g.torso + 5);
+    const lado = (frente) => {
+      const c = el("g", {}, g), t = frente ? ROPA : ATRAS;
+      return { c, muslo: trazo(c, t, M.g.muslo), pierna: trazo(c, t, M.g.pierna), tenis: trazo(c, TENIS, M.g.tenis), brazo: trazo(c, t, M.g.brazo) };
+    };
+    const atras = lado(false), torso = trazo(g, "var(--accent)", M.g.torso), delante = lado(true);
+    const paso = quien.paso && OBJETOS[quien.paso.objeto] ? quien.paso : null, enMano = !!paso && paso.donde === "mano";
+    const ponReloj = quien.reloj && !enMano ? reloj(delante.c) : null;   // la persona tiene reloj: se ve en su muñeca y, quieta, lo mira (con algo en esa mano, sin reloj)
+    const objM = el("g", { class: "v-objeto" }, g);   // encima del brazo, debajo de la cabeza
+    const cara = cabeza(g, M.r, quien.foto, quien.color);
+    const objC = el("g", { class: "v-objeto" }, g);   // el sombrero va sobre la cabeza
+    if (paso) (enMano ? objM : objC).innerHTML = OBJETOS[paso.objeto];
+    function pose(modo, fase = 0) {
+      if (enMano && modo === "festeja") modo = "gana";   // con algo en la mano los brazos van abiertos: así no se esconde detrás de la cabeza
+      const H = huesos(ponReloj && modo === "quieto" ? "mira" : modo, fase);
+      let todo = "";
+      [atras, delante].forEach((p, i) => {
+        const s = H.lados[i], dedo = [s.pie[0] + M.g.tenis * 0.7, s.pie[1]];
+        p.muslo.setAttribute("d", `M${pt(H.cadera)}L${pt(s.rodilla)}`);
+        p.pierna.setAttribute("d", `M${pt(s.rodilla)}L${pt(s.pie)}`);
+        p.tenis.setAttribute("d", `M${pt(s.pie)}L${pt(dedo)}`);
+        p.brazo.setAttribute("d", `M${pt(H.hombro)}L${pt(s.codo)}L${pt(s.mano)}`);
+        todo += `M${pt(H.cadera)}L${pt(s.rodilla)}L${pt(s.pie)}L${pt(dedo)}M${pt(H.hombro)}L${pt(s.codo)}L${pt(s.mano)}`;
+        if (i === 1 && ponReloj) ponReloj(s.codo, s.mano);
+        if (i === 1 && enMano) {   // cuelga de la mano, apartado de la cabeza (radio 17.4 + la mitad del objeto)
+          const cx = H.hombro[0] + M.cuello, dx = s.mano[0] - cx, dy = s.mano[1] - M.cy, d = Math.hypot(dx, dy) || 1;
+          const lejos = Math.max(d + 8, 17.4 + 11);
+          objM.setAttribute("transform", `translate(${(cx + (dx / d) * lejos).toFixed(1)} ${(M.cy + (dy / d) * lejos).toFixed(1)})`);
+        }
+      });
+      const t = `M${pt(H.cadera)}L${pt(H.hombro)}`;
+      halo.setAttribute("d", todo); haloT.setAttribute("d", t); torso.setAttribute("d", t);
+      cara.pon(H.hombro[0] + M.cuello, M.cy);
+      if (paso && !enMano) objC.setAttribute("transform", `translate(${H.hombro[0] + M.cuello} ${M.cy})`);
+    }
+    const coloca = (x, y, k = 1, haciaDonde = 1) => {
+      g.setAttribute("transform", `translate(${x} ${y}) scale(${k * haciaDonde} ${k})`);
+      cara.mira(haciaDonde);
+    };
+    pose("quieto");
+    return { g, pose, coloca };
+  }
+
+  /** La distancia entre corredores según cuántos son: con más de 3, más juntos (achocados). */
+  const sepDe = (n) => (n <= 3 ? SEP : SEP_MUCHOS);
+
+  /** Lo que ocupan `n` corredores juntos (más la insignia si `resto` > 0), respecto al punto donde van: {x0, x1, y0, y1}. `sep` = distancia entre ellos. */
+  function caja(n, resto, k = 1, sep = null) {
+    if (sep === null) sep = sepDe(n);
+    const medio = ((n - 1) * sep) / 2 + MEDIO;
+    return { x0: -medio * k, x1: (medio + (resto > 0 ? MAS : 0)) * k, y0: -ALTO * k, y1: BAJO * k };
+  }
+
+  /** Varios corredores juntos y parejos (uno solo también vale), en el orden de la lista; `resto` > 0 agrega «+N» a la derecha.
+   `sep` = distancia entre ellos (sin ella, `sepDe(n)`; más chica, más encimados: la tarjeta de Hoy). Quien trae `yo` va en su lugar de la fila
+   pero pintado encima de los demás. */
+  function peloton(padre, lista, resto = 0, sep = null) {
+    const g = el("g", { class: "v-peloton", "aria-hidden": "true" }, padre);
+    const todos = lista.map((q) => monito(g, q)), n = todos.length;
+    if (sep === null) sep = sepDe(n);
+    lista.forEach((q, i) => { if (q && q.yo) g.appendChild(todos[i].g); });   // encima: su nodo al final, `todos[i]` sigue siendo el lugar i
+    let insignia = null;
+    if (resto > 0) {
+      insignia = el("g", { class: "v-mas-n" }, g);
+      el("circle", { r: 14, fill: "var(--surface)", stroke: "var(--ink)", "stroke-width": 1.5 }, insignia);
+      el("text", { y: 5, "text-anchor": "middle", "font-size": 14, "font-weight": 700, "font-family": "var(--font-sans)", fill: "var(--ink)" }, insignia).textContent = "+" + resto;
+    }
+    return {
+      g,
+      pose(modo, fase = 0) { todos.forEach((m, i) => m.pose(modo, fase + i * 1.9)); },
+      coloca(x, y, k = 1, lado = 1) {
+        todos.forEach((m, i) => m.coloca(x + (i - (n - 1) / 2) * sep * k, y, k, lado));
+        if (insignia) insignia.setAttribute("transform", `translate(${x + (((n - 1) / 2) * sep + MEDIO + MAS / 2) * k} ${y + M.cy * k}) scale(${k})`);
+      },
+    };
+  }
+
+  /** El dibujo de un objeto suelto (la estampita del pasaporte): un `<svg>` con su recuadro según vaya en la cabeza o en la mano; "" si no existe. */
+  const CAJA_OBJ = { cabeza: "-24 -30 48 24", mano: "-12 -12 24 24" };
+  const estampa = (objeto, donde) => (OBJETOS[objeto] ? `<svg viewBox="${CAJA_OBJ[donde] || CAJA_OBJ.mano}" focusable="false" aria-hidden="true">${OBJETOS[objeto]}</svg>` : "");
+
+  return { monito, peloton, caja, sepDe, estampa };
+})();
+(() => {
+  const NS = "http://www.w3.org/2000/svg";
+  const nodo = (s) => { const t = document.createElementNS(NS, "g"); t.innerHTML = s; return t; };
+  const HALO = "var(--viaje-mono-halo)";
+  const concha = (x, y, k, oro) => `<g transform="translate(${x} ${y}) scale(${k})"><path d="M0 4.5L-6.3-1.8Q-6.6-7.4 0-7.6Q6.6-7.4 6.3-1.8Z" fill="${oro ? "var(--viaje-dorado)" : "var(--obj-concha)"}" stroke="${oro ? "var(--viaje-dorado-fondo)" : "var(--obj-concha-borde)"}" stroke-width="1.2" stroke-linejoin="round"/><path d="M0 4.5L-4.4-5.6M0 4.5L-1.5-7.3M0 4.5L1.5-7.3M0 4.5L4.4-5.6" stroke="${oro ? "var(--viaje-dorado-fondo)" : "var(--obj-concha-borde)"}" stroke-width=".8" fill="none"/><path d="M-2.6 4.6h5.2" stroke="${oro ? "var(--viaje-dorado-fondo)" : "var(--obj-concha-borde)"}" stroke-width="1.4"/></g>`;
+
+  // Las piezas, sobre la pose «quieto» (origen en los pies, mira a la derecha). Cada una tiene su propio lugar y ninguna tapa a otra:
+  // atrás-izquierda la mochila con la concha encima; adelante-derecha el bastón con la calabaza colgada; la capa solo en los hombros; abajo las botas; arriba el sombrero.
+  // atras: detrás del cuerpo; medio: sobre el torso, bajo el brazo de enfrente; frente: encima del cuerpo, bajo la cabeza; arriba: sobre la cabeza.
+  // foco: [x, y, r] del aro punteado que marca la pieza recién ganada.
+  const PIEZAS = {
+    baston: { frente: `<path d="M8-31V0.8" stroke="${HALO}" stroke-width="5" stroke-linecap="round"/><path d="M8-31V0.8" stroke="var(--obj-madera)" stroke-width="2.6" stroke-linecap="round"/><circle cx="8" cy="-31" r="2.4" fill="var(--obj-madera-borde)"/>`, foco: [8, -15, 18] },
+    botas: { frente: [[3.9, -0.4], [-3.9, -0.4]].map(([x, y]) => `<path d="M${x - 0.6} ${y - 5}L${x} ${y}L${x + 5} ${y}" fill="none" stroke="var(--obj-cuero)" stroke-width="7.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M${x - 2.6} ${y + 2.9}H${x + 7.6}" stroke="var(--obj-cuero-borde)" stroke-width="1.6" stroke-linecap="round"/>`).join(""), foco: [1.5, -1, 11] },
+    mochila: { atras: `<rect x="-17.5" y="-33" width="12.5" height="18" rx="3.4" fill="${HALO}" stroke="${HALO}" stroke-width="4.5"/><rect x="-17.5" y="-33" width="12.5" height="18" rx="3.4" fill="var(--obj-mochila)" stroke="var(--obj-mochila-borde)" stroke-width="1.4"/><path d="M-17.5-19.5h12.5" stroke="var(--obj-mochila-borde)" stroke-width="1.2"/>`,
+               medio: `<path d="M-5-30.5L4.5-20" stroke="var(--obj-mochila-borde)" stroke-width="1.8" stroke-linecap="round"/>`, foco: [-11.5, -24, 12] },
+    calabaza: { frente: `<path d="M8.6-30.5Q11.5-30.5 12-29" stroke="var(--obj-madera-borde)" stroke-width="1" fill="none"/><g fill="var(--obj-calabaza)" stroke="var(--obj-calabaza-borde)" stroke-width="1.1"><circle cx="12.4" cy="-26.6" r="1.9"/><circle cx="12.4" cy="-22.4" r="3"/></g>`, foco: [12.4, -24.5, 7] },
+    sombrero: { arriba: `<g transform="translate(1.5 -47)"><ellipse cx="0" cy="-9" rx="20" ry="4.6" fill="var(--obj-fieltro)" stroke="var(--obj-fieltro-borde)" stroke-width="1.5"/><path d="M-11-10.5Q-11-24 0-24T11-10.5Z" fill="var(--obj-fieltro)" stroke="var(--obj-fieltro-borde)" stroke-width="1.5" stroke-linejoin="round"/><path d="M-11-12.6h22" stroke="var(--obj-cuero-borde)" stroke-width="2.4"/></g>`, foco: [1.5, -62, 14] },
+    capa: { medio: `<path d="M-6-31.5Q2.5-35.5 11.5-31.5L9.5-22Q2-19-6.5-22Z" fill="var(--obj-capa)" stroke="var(--obj-capa-borde)" stroke-width="1.3" stroke-linejoin="round"/>`, foco: [2.5, -27, 11] },
+    concha: { frente: concha(-11.25, -25, 0.95, false), foco: [-11.25, -25, 8.5] },
+    // Fisterra: una concha dorada grande al frente del sombrero, con brillo y rayitos (la de la mochila se queda).
+    conchaOro: { arriba: `<circle cx="1.5" cy="-63" r="9.5" fill="var(--viaje-dorado)" opacity=".35"/><g stroke="var(--viaje-dorado)" stroke-width="2" stroke-linecap="round"><path d="M-7.7 -65.5L-12.0 -66.6"/><path d="M-4.6 -70.3L-7.5 -73.7"/><path d="M1.5 -72.5L1.5 -77.0"/><path d="M7.6 -70.3L10.5 -73.7"/><path d="M10.7 -65.5L15.0 -66.6"/></g><g stroke="var(--viaje-mono-halo)" stroke-width="3.2" fill="none"><path d="M1.5-57.6L-5.3-64.4Q-5.6-70.4 1.5-70.6Q8.6-70.4 8.3-64.4Z"/></g>` + concha(1.5, -63, 1.08, true), foco: [1.5, -63, 16] },
+  };
+  const ORDEN = ["baston", "botas", "mochila", "calabaza", "sombrero", "capa", "concha"];
+
+  /** El monito con sus piezas. `nueva` = la recién ganada, con un aro punteado. `obj` = lo que lleva de un país normal ({objeto, donde}). */
+  function vestir(svg, piezas, color, nueva, obj) {
+    const m = CORREDOR.monito(svg, { color, paso: obj });
+    const g = m.g, delante = g.children[4];   // halo, haloT, atrás, torso, delante, objM, cara, objC
+    const atras = nodo(""), medio = nodo(""), frente = nodo(""), arriba = nodo("");
+    piezas.forEach((p) => { const x = PIEZAS[p]; atras.innerHTML += x.atras || ""; medio.innerHTML += x.medio || ""; frente.innerHTML += x.frente || ""; arriba.innerHTML += x.arriba || ""; });
+    g.insertBefore(atras, g.children[2]);
+    g.insertBefore(medio, delante);
+    g.insertBefore(frente, g.children[g.children.length - 3]);   // bajo la cabeza
+    g.appendChild(arriba);
+    if (nueva && PIEZAS[nueva]) {
+      const [x, y, r] = PIEZAS[nueva].foco;
+      g.appendChild(nodo(`<circle cx="${x}" cy="${y}" r="${r}" fill="none" stroke="var(--accent)" stroke-width="1.4" stroke-dasharray="2.5 2.5"/>`));
+    }
+    return m;
+  }
+
+  const ETAPAS = [
+    ["Oviedo", 0, null, "Sales con lo puesto"],
+    ["Grado", 25, "baston", "+ bastón"],
+    ["Tineo", 66, "botas", "+ botas"],
+    ["A Fonsagrada", 157, "mochila", "+ mochila"],
+    ["O Cádavo", 182, "calabaza", "+ calabaza"],
+    ["San Romao", 232, "sombrero", "+ sombrero"],
+    ["Melide", 260, "capa", "+ capa"],
+    ["Arzúa", 274, "concha", "+ concha"],
+    ["Santiago", 313, null, "Peregrino completo · Compostela", "meta"],
+    ["Fisterra", 400, "conchaOro", "Concha dorada · Fisterrana", "meta"],
+  ];
+  const caja = document.getElementById("etapas");
+  let llevo = [];
+  ETAPAS.forEach(([lugar, km, pieza, gana, meta]) => {
+    if (pieza) llevo = [...llevo, pieza];
+    const d = document.createElement("div");
+    d.className = "etapa" + (meta ? " meta" : "");
+    const svg = document.createElementNS(NS, "svg");
+    svg.setAttribute("viewBox", "-34 -82 68 90");
+    svg.setAttribute("aria-hidden", "true");
+    d.appendChild(svg);
+    vestir(svg, llevo, "var(--accent)", pieza);
+    d.insertAdjacentHTML("beforeend", `<b>${lugar}</b><span class="km">km ${km}</span><span class="gana">${gana}</span>`);
+    caja.appendChild(d);
+  });
+
+  // ---------- Pasaporte ----------
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  function sello({ nombre, fecha, tinta, oro, hecho, arte }) {
+    const aros = oro ? `<circle cx="60" cy="60" r="54" fill="var(--viaje-dorado-fondo)" stroke="currentColor" stroke-width="4"/><circle cx="60" cy="60" r="47" fill="none" stroke="currentColor" stroke-width="2.5"/>`
+      : `<circle cx="60" cy="60" r="52" fill="none" stroke="currentColor" stroke-width="${hecho ? 3 : 1.8}"${hecho ? "" : ' stroke-dasharray="4 5"'}/>` + (hecho ? `<circle cx="60" cy="60" r="46" fill="none" stroke="currentColor" stroke-width="1"/>` : "");
+    return `<svg viewBox="0 0 120 120" aria-hidden="true" style="color:${hecho ? tinta : "var(--muted)"};transform:rotate(${hecho ? (oro ? -5 : 6) : 0}deg)">${aros}`
+      + `<text x="60" y="34" text-anchor="middle" font-size="9" font-weight="700" letter-spacing=".3" fill="currentColor">${esc(nombre.toUpperCase())}</text>`
+      + `<g opacity="${hecho ? 1 : .5}">${arte}</g>`
+      + (fecha ? `<text x="60" y="100" text-anchor="middle" font-size="8.5" font-weight="600" fill="currentColor">${esc(fecha)}</text>` : "")
+      + (oro ? `<g transform="translate(18 18)"><circle r="11" fill="var(--viaje-dorado)"/><text y="5" text-anchor="middle" font-size="13" font-weight="700" fill="var(--viaje-dorado-fondo)">⇄</text></g>` : "") + `</svg>`;
+  }
+  const molino = `<g transform="translate(60 70)" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"><path d="M-7 14L-4-6H4L7 14Z"/><path d="M0-6L-14-20M0-6L14-20M0-6L-14 8M0-6L14 8"/></g>`;
+  const catedral = `<g transform="translate(60 70)" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M-18 14V-4L-13-12L-8-4V14M8 14V-4L13-12L18-4V14M-8 14V2Q0-8 8 2V14M-18 14H18"/></g>`;
+
+  const credPueblos = [
+    ["Oviedo", "3 ene", "var(--tinta-azul)", "cruz"], ["Grado", "10 ene", "var(--tinta-roja)", "concha"], ["Salas", "17 ene", "var(--tinta-verde)", "torre"],
+    ["Tineo", "24 ene", "var(--tinta-morada)", "concha"], ["Pola de Allande", "2 feb", "var(--tinta-azul)", "torre"], ["Grandas de Salime", "14 feb", "var(--tinta-roja)", "cruz"],
+    ["A Fonsagrada", "23 feb", "var(--tinta-verde)", "concha"], ["O Cádavo", "2 mar", "var(--tinta-azul)", "cruz"], ["Lugo", "9 mar", "var(--tinta-morada)", "torre"],
+    ["San Romao", "15 mar", "var(--tinta-roja)", "concha"], ["Melide", "21 mar", "var(--tinta-verde)", "cruz"], ["Arzúa", "24 mar", "var(--tinta-azul)", "concha"],
+    ["Santiago", "28 mar", "var(--tinta-roja)", "catedral"], ["Fisterra", null, null, "concha"],
+  ];
+  const figura = {
+    cruz: `<path d="M0-9V9M-6-3H6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>`,
+    torre: `<path d="M-5 9V-4L0-10L5-4V9ZM-2 9V3H2V9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>`,
+    catedral: `<path d="M-10 9V-2L-7-8L-4-2V9M4 9V-2L7-8L10-2V9M-4 9V1Q0-4 4 1V9" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>`,
+  };
+  const corto = (n) => n.length > 11 ? n.replace("Pola de ", "Pola ").replace("Grandas de Salime", "Grandas") : n;
+  function casilla([lugar, fecha, tinta, fig], i) {
+    if (!fecha) return `<svg viewBox="0 0 80 80"><circle cx="40" cy="38" r="25" fill="none" stroke="var(--cred-borde)" stroke-width="1.4" stroke-dasharray="3 4"/><text x="40" y="42" text-anchor="middle" font-size="9" fill="var(--cred-tenue)" font-family="var(--font-sans)">${esc(corto(lugar))}</text></svg>`;
+    const giro = [-12, 8, -4, 14, -9, 5][i % 6], oval = i % 3 === 1;
+    const borde = oval ? `<ellipse cx="0" cy="0" rx="30" ry="22" fill="none" stroke="currentColor" stroke-width="2"/>` : `<circle r="27" fill="none" stroke="currentColor" stroke-width="2.2"/><circle r="23" fill="none" stroke="currentColor" stroke-width=".8"/>`;
+    const fg = fig === "concha" ? `<g transform="scale(1.25)" style="color:inherit">${concha(0, 0, 1, false).replace(/var\(--obj-concha\)/g, "none").replace(/var\(--obj-concha-borde\)/g, "currentColor")}</g>` : figura[fig];
+    return `<svg viewBox="0 0 80 80"><g transform="translate(40 40) rotate(${giro})" style="color:${tinta}" opacity=".9">${borde}<g transform="translate(0 -4)">${fg}</g><text y="${oval ? 13 : 15}" text-anchor="middle" font-size="7.5" font-weight="700" letter-spacing=".4" fill="currentColor" font-family="var(--font-sans)">${esc(corto(lugar).toUpperCase())}</text></g></svg>`;
+  }
+
+  const tel = document.getElementById("telefono");
+  tel.innerHTML = `
+    <div class="p-hoja">
+      <div class="p-cab"><h3>Mi pasaporte</h3><span>3 sellos</span></div>
+      <div class="p-sellos">
+        <button type="button" class="p-slot" data-p="h" aria-expanded="false">${sello({ nombre: "Ámsterdam", fecha: "12 oct 2026", tinta: "var(--accent)", hecho: true, arte: molino })}<span class="pie"></span></button>
+        <button type="button" class="p-slot" data-p="c" aria-expanded="true">${sello({ nombre: "Santiago", fecha: "28 mar 2027", tinta: "var(--viaje-dorado)", oro: true, hecho: true, arte: `<g transform="translate(60 66) scale(2.6)">${concha(0, 0, 1, true)}</g>` })}<span class="pie"></span></button>
+        <div class="p-panel" id="panel-h" hidden>
+          <div class="p-mono"><svg id="pm-h" viewBox="-40 -84 80 92" aria-hidden="true"></svg><p><b>Así ibas en Ámsterdam</b><br>con el gorro de Delft</p></div>
+          <p class="p-det">Ámsterdam · 12 oct 2026 · 1 ida · 0 vueltas</p>
+          <div class="estampitas">${["waffle", "cubo", "gorro"].map((o) => `<span>${CORREDOR.estampa(o, o === "gorro" ? "cabeza" : "mano")}</span>`).join("")}</div>
+          <div class="botones"><button type="button" class="boton">▶ Salida</button><button type="button" class="boton">▶ Llegada</button></div>
+        </div>
+        <div class="p-panel" id="panel-c">
+          <div class="p-mono"><svg id="pm-c" viewBox="-40 -84 80 92" aria-hidden="true"></svg><p><b>Tu peregrino</b><br>7 de 7 piezas del Camino</p></div>
+          <p class="p-det">Camino Primitivo · Oviedo → Santiago · 313 km · 28 mar 2027</p>
+          <div class="cred">
+            <header><b>Credencial del peregrino</b><span>13 de 14</span></header>
+            <div class="cred-rejilla">${credPueblos.map((p, i) => `<button type="button" class="cred-caja" data-i="${i}" aria-label="${esc(p[0])}">${casilla(p, i)}</button>`).join("")}</div>
+            <p class="cred-dice" id="cred-dice">Toca un sello: dice el pueblo y la fecha.</p>
+          </div>
+          <div class="botones"><button type="button" class="boton oro">Ver mi Compostela</button><button type="button" class="boton">▶ Salida</button><button type="button" class="boton">▶ Llegada</button></div>
+        </div>
+      </div>
+      <div class="p-cab"><h3>Sellos por ganar</h3><span>Camino de Santiago</span></div>
+      <div class="p-sellos">
+        <button type="button" class="p-slot">${sello({ nombre: "Fisterra", hecho: false, arte: `<g transform="translate(60 66) scale(2.4)">${concha(0, 0, 1, false)}</g>` })}<span class="pie">Faltan 87 km</span></button>
+        <button type="button" class="p-slot">${sello({ nombre: "Lugo", hecho: false, arte: catedral })}<span class="pie"></span></button>
+      </div>
+    </div>`;
+  tel.querySelectorAll("[data-p]").forEach((b) => b.addEventListener("click", () => {
+    const yo = document.getElementById("panel-" + b.dataset.p), abre = yo.hidden;
+    tel.querySelectorAll(".p-panel").forEach((p) => { p.hidden = true; });
+    tel.querySelectorAll("[data-p]").forEach((x) => x.setAttribute("aria-expanded", "false"));
+    yo.hidden = !abre; b.setAttribute("aria-expanded", String(abre));
+  }));
+  const dice = document.getElementById("cred-dice");
+  tel.querySelectorAll(".cred-caja").forEach((b) => b.addEventListener("click", () => {
+    const p = credPueblos[+b.dataset.i];
+    dice.textContent = p[1] ? `${p[0]} · ${p[1]} 2027` : `${p[0]} · faltan 87 km`;
+  }));
+
+
+  vestir(document.getElementById("pm-h"), [], "var(--accent)", null, { objeto: "gorro", donde: "cabeza" });
+  vestir(document.getElementById("pm-c"), ORDEN, "var(--accent)");
+
+  // ---------- Tu monito al abrir un sello ----------
+  const CHIP = { baston: "-10 -33 36 36", botas: "-8 -13 20 20", mochila: "-23 -36 24 24", calabaza: "4 -32 16 16", sombrero: "-20 -73 43 24", capa: "-8 -37 22 18", concha: "-19 -33 16 16", conchaOro: "-15 -80 33 33" };
+  const NOMBRE = { baston: "bastón", botas: "botas", mochila: "mochila", calabaza: "calabaza", sombrero: "sombrero", capa: "capa", concha: "concha", conchaOro: "concha dorada" };
+  const chipPieza = (p, tengo) => {
+    const x = PIEZAS[p];
+    return `<span class="ch${tengo ? (p === "conchaOro" ? " oro" : "") : " no"}" role="img" aria-label="${NOMBRE[p]}${tengo ? "" : " (por ganar)"}"><svg viewBox="${CHIP[p]}">${(x.atras || "") + (x.medio || "") + (x.frente || "") + (x.arriba || "")}</svg></span>`;
+  };
+  function camino(id, llevo) {
+    vestir(document.getElementById(id), llevo, "var(--accent)");
+    const extra = llevo.includes("conchaOro") ? chipPieza("conchaOro", true) : "";
+    document.getElementById(id + "-fila").innerHTML = ORDEN.map((p) => chipPieza(p, llevo.includes(p))).join("") + extra;
+  }
+  camino("sm-lugo", ORDEN.slice(0, 4));
+  camino("sm-sant", ORDEN);
+  camino("sm-fis", [...ORDEN, "conchaOro"]);
+
+  const AMS = [["gorro", "cabeza", "el gorro de Delft"], ["cubo", "mano", "el cubo de Rotterdam"], ["waffle", "mano", "el waffle de Utrecht"], ["gorra", "cabeza", "la gorra de Haarlem"]];
+  const amsSvg = document.getElementById("sm-ams"), amsDice = document.getElementById("sm-ams-dice"), amsFila = document.getElementById("sm-ams-fila");
+  function ams(i) {
+    const [objeto, donde, texto] = AMS[i];
+    amsSvg.replaceChildren();
+    vestir(amsSvg, [], "var(--accent)", null, { objeto, donde });
+    amsDice.textContent = "Con " + texto;
+    amsFila.querySelectorAll("button").forEach((b, j) => b.setAttribute("aria-pressed", String(j === i)));
+  }
+  amsFila.innerHTML = AMS.map(([o, d, t]) => `<button type="button" class="ch" aria-label="${t}">${CORREDOR.estampa(o, d)}</button>`).join("");
+  amsFila.querySelectorAll("button").forEach((b, i) => b.addEventListener("click", () => ams(i)));
+  ams(AMS.length - 1);
+
+  document.getElementById("compo").innerHTML = `
+    <span class="s">Ahí la Llevas</span>
+    <span class="t">COMPOSTELA</span>
+    <span class="s">Camino Primitivo</span>
+    <p>Hace constar que</p>
+    <span class="n">Pedro Antonio</span>
+    <p>caminó y corrió de Oviedo a Santiago de Compostela, 313 km, del 3 de enero al 28 de marzo de 2027.</p>
+    <svg viewBox="-12 -12 24 24" aria-hidden="true">${concha(0, 0, 1.3, true)}</svg>
+    <small>Recuerdo de la app. La Compostela oficial se pide en Santiago, en la Oficina del Peregrino.</small>`;
+})();
+</script>

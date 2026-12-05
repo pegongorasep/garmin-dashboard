@@ -214,3 +214,6 @@
 .v-esc-barra.corre { animation: v-esc-llena 8s linear forwards; }
 @keyframes v-esc-llena { from { width: 0; } to { width: 100%; } }
 .v-esc-b:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+/* «Ver otras rutas» / «Volver a mi ruta»: un botón en el mismo renglón, abra o cierre */
+.v-mirar { display: grid; grid-template-columns: minmax(0, 1fr); }
