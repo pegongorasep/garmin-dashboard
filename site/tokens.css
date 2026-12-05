@@ -209,6 +209,14 @@
   --viaje-esc-caribe4: #2699c6;
   --viaje-esc-caribe5: #1f6aad;
   --viaje-esc-hoja: #3f9a55;
+  --viaje-cred-papel: #f1e8d2;
+  --viaje-cred-borde: #c9b88f;
+  --viaje-cred-tinta: #3b2f22;
+  --viaje-cred-tenue: #6f6048;
+  --viaje-tinta-roja: #a8352b;
+  --viaje-tinta-azul: #2a4f8f;
+  --viaje-tinta-verde: #2f6b4f;
+  --viaje-tinta-morada: #5d3f8f;
   --shadow-card: 0 0 0 1px rgba(180, 200, 230, 0.10);
 }
 @media (prefers-color-scheme: light) {

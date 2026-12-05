@@ -237,3 +237,23 @@
 
 /* «Ver otras rutas» / «Volver a mi ruta»: un botón en el mismo renglón, abra o cierre */
 .v-mirar { display: grid; grid-template-columns: minmax(0, 1fr); }
+
+/* Credencial del peregrino y Compostela (el Camino): papel en los dos temas */
+.cred { background: var(--viaje-cred-papel); color: var(--viaje-cred-tinta); border-radius: var(--radius-card); padding: var(--space-12); display: grid; gap: var(--space-8); box-shadow: inset 0 0 0 1px var(--viaje-cred-borde); width: 100%; box-sizing: border-box; font-family: Georgia, "Times New Roman", serif; }
+.cred header { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-8); }
+.cred header b { font-size: 17px; font-weight: 400; }
+.cred header span { font-size: 13px; color: var(--viaje-cred-tenue); font-style: italic; font-variant-numeric: tabular-nums; }
+.cred-rejilla { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 1px solid var(--viaje-cred-borde); border-left: 1px solid var(--viaje-cred-borde); }
+.cred-caja { aspect-ratio: 1; max-width: 100%; border: 0; border-right: 1px solid var(--viaje-cred-borde); border-bottom: 1px solid var(--viaje-cred-borde); background: none; padding: var(--space-2); display: grid; place-items: center; cursor: pointer; color: var(--viaje-cred-tinta); }
+.cred-caja svg { width: 100%; height: 100%; display: block; }
+.cred-caja:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.cred-dice { margin: 0; height: 1.5em; line-height: 1.5em; font: 12.5px/1.5em var(--font-sans); color: var(--viaje-cred-tenue); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.p-compos { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-8); }
+.boton.oro { background: var(--viaje-dorado); color: var(--viaje-dorado-fondo); }
+.compo { background: var(--viaje-cred-papel); color: var(--viaje-cred-tinta); border-radius: var(--radius-card); padding: var(--space-24) var(--space-16) var(--space-16); display: grid; gap: var(--space-8); justify-items: center; text-align: center; box-shadow: inset 0 0 0 1px var(--viaje-cred-borde), inset 0 0 0 6px var(--viaje-cred-papel), inset 0 0 0 7px var(--viaje-cred-borde); font-family: Georgia, "Times New Roman", serif; }
+.compo .t { font-size: 30px; letter-spacing: .06em; line-height: 1; }
+.compo .s { font-size: 13px; font-style: italic; color: var(--viaje-cred-tenue); }
+.compo .n { font-size: 24px; font-style: italic; }
+.dl-cuerpo .compo p { font-size: 15px; line-height: 1.45; max-width: 32ch; color: var(--viaje-cred-tinta); }
+.compo-concha, .compo-concha svg { display: block; width: 64px; height: 64px; }
+.compo small { font: 400 11px/1.4 var(--font-sans); color: var(--viaje-cred-tenue); max-width: 36ch; }

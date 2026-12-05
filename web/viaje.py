@@ -16,7 +16,7 @@ from dashboard import viaje as v
 
 from . import ajustes_web, perfil, tubo, viaje_estado, viaje_km, viaje_lugares
 from .deps import actual, formulario, get_db
-from .modelos import AvisoOculto, Grupo, MiembroGrupo, PasoLugar, Sello, Usuario, Viaje
+from .modelos import AvisoOculto, Grupo, MiembroGrupo, PasoLugar, Sello, Usuario, Viaje, ViajeTramo
 
 router = APIRouter()
 
@@ -160,10 +160,55 @@ def _con(request: Request, objeto: str, lugar: str) -> str:
 
 
 def fechas_de_paso(db: Session, usuario: Usuario) -> dict:
-    """{id de lugar: primera fecha} de los lugares con estampita o pieza que la persona ya cruzó (una consulta)."""
-    con_regalo = list(datos_viaje.objetos()) + list(datos_viaje.piezas())
+    """{id de lugar: primera fecha} de todos los lugares que la persona ya cruzó (una consulta; quien la usa filtra lo que le toca)."""
     return dict(db.execute(select(PasoLugar.lugar, func.min(PasoLugar.fecha)).where(
-        PasoLugar.usuario_id == usuario.id, PasoLugar.lugar.in_(con_regalo)).group_by(PasoLugar.lugar)).all())
+        PasoLugar.usuario_id == usuario.id).group_by(PasoLugar.lugar)).all())
+
+
+FIGURAS = {"catedral": "catedral", "torre": "torre", "faro": "torre", "iglesia": "cruz", "presa": "cruz"}   # dibujo del lugar -> figura de su sello (si no, concha)
+
+
+def _corto(nombre: str) -> str:
+    """El nombre en el sello de la credencial: «San Romao da Retorta» -> «San Romao», «Grandas de Salime» -> «Grandas»."""
+    if len(nombre) <= 11:
+        return nombre
+    pal = [w for w in nombre.split() if w[:1].isupper()]
+    return " ".join(pal[:2] if len(pal[0]) <= 4 and len(pal) > 1 else pal[:1]) if pal else nombre
+
+
+def _credencial(db: Session, request: Request, usuario: Usuario, pid: str, pais: dict, fechas: dict) -> tuple[dict, date | None]:
+    """La credencial del peregrino (Camino): una casilla por lugar de la ruta más larga, Oviedo incluido: {cuenta, casillas[{nombre, corto, fecha,
+    dice, figura, tinta}], desde}. La fecha de Oviedo es el día en que la persona empezó el Camino (su primer tramo, personal o de grupo); la de
+    cada pueblo, `pasos_lugar` (sin fecha = sin sello). Sin ids de lugar. Una consulta (el primer tramo); devuelve también ese día."""
+    desde = db.execute(select(func.min(ViajeTramo.desde)).join(Viaje, Viaje.id == ViajeTramo.viaje_id).where(
+        ViajeTramo.usuario_id == usuario.id, Viaje.pais == pid)).scalar()
+    larga = max(pais["rutas"], key=lambda r: len(r["paradas"]))
+    lugares = [(pais["inicio"]["id"], pais["inicio"]["nombre"], pais["inicio"]["dibujo"], desde)] + [
+        (p["id"], p["nombre"], p["dibujo"], fechas.get(p["id"])) for p in larga["paradas"]]
+    casillas = []
+    for i, (lid, nombre, dibujo, f) in enumerate(lugares):
+        txt = _t(request, "viaje.fecha_corta", d=f.day, m=i18n.t("motor.meses_cortos", request.state.idioma).split(",")[f.month - 1]) if f else ""
+        casillas.append({"nombre": nombre, "corto": _corto(nombre), "fecha": txt or None,
+                         "dice": _t(request, "viaje.cred_si" if f else "viaje.cred_no", lugar=nombre, fecha=txt),
+                         "figura": FIGURAS.get(dibujo, "concha"), "tinta": i % 4})
+    return {"cuenta": _t(request, "viaje.pas_cuenta", n=sum(1 for c in casillas if c["fecha"]), m=len(casillas)), "casillas": casillas}, desde
+
+
+def _compostelas(request: Request, usuario: Usuario, pais: dict, fechas: dict, desde: date | None) -> dict:
+    """`compostela` (ya pasó por Santiago) y `fisterrana` (ya llegó a Fisterra), solo las que ganó: {nombre, km, desde, hasta, texto}; son de quien
+    mira (nombre y apellido de su cuenta). `desde` = cuándo empezó el Camino; `hasta` = cuándo pasó por ese lugar."""
+    larga = max(pais["rutas"], key=lambda r: len(r["paradas"]))
+    nombre = " ".join(x for x in ((usuario.nombre or "").strip(), (usuario.apellido or "").strip()) if x) or _t(request, "viaje.compo_anonimo")
+    salida = {}
+    for clave, lid, tx in (("compostela", "santiago", "viaje.compo_texto"), ("fisterrana", "fisterra", "viaje.fister_texto")):
+        parada = next((p for p in larga["paradas"] if p["id"] == lid), None)
+        f = fechas.get(lid)
+        if parada is None or f is None:
+            continue
+        d, h = (_fecha(request, desde) if desde else ""), _fecha(request, f)
+        salida[clave] = {"nombre": nombre, "km": parada["km"], "desde": d, "hasta": h,
+                         "texto": _t(request, tx, km=_num(parada["km"]), desde=d or h, hasta=h, lugar=parada["nombre"], inicio=pais["inicio"]["nombre"])}
+    return salida
 
 
 def estampitas(db: Session, request: Request, usuario: Usuario, fechas: dict | None = None) -> dict:
@@ -226,7 +271,11 @@ def pasaporte(db: Session, request: Request, usuario: Usuario, hoy: date, inscri
                                "grupo": True, "grupo_nombre": grupo_nombre})
         con_grupo = {x["ruta"] for x in camino}
         slots = [x for x in slots if not (x["estado"] == "candado" and x["ruta"] in con_grupo)] + camino
-        hojas.append({"pais": pid, "nombre": pais["nombre"], "cuenta": _t(request, "viaje.pas_cuenta", n=hechos, m=total), "sellos": slots})
+        extra = {}
+        if datos_viaje.con_piezas(pid):   # el Camino: su credencial y, si ya llegó, su Compostela (y su Fisterrana)
+            cred, desde = _credencial(db, request, usuario, pid, pais, fechas)
+            extra = {"credencial": cred, **_compostelas(request, usuario, pais, fechas, desde)}
+        hojas.append({"pais": pid, "nombre": pais["nombre"], "cuenta": _t(request, "viaje.pas_cuenta", n=hechos, m=total), "sellos": slots, **extra})
         todos += [x for x in slots if x["hecho"]]
     orden = [f"{f.pais}/{f.ruta}/{f.clave}" for f in filas if f.pais in datos_viaje.PAISES]
     return {"total": len(todos), "texto_total": _t(request, "viaje.pas_total_uno" if len(todos) == 1 else "viaje.pas_total", n=len(todos)),

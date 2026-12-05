@@ -464,6 +464,8 @@ const VIAJE = (() => {
     hojas.forEach((x) => x.sellos.forEach((q) => { if (q.hecho) ganados[q.id] = q; }));
     const mios = pas.orden.map((id) => ganados[id]).filter(Boolean);
     const estam = pas.estampitas && pas.estampitas.items.length ? pas.estampitas : null;
+    const credDe = {};   // id de sello -> la hoja de su país si trae credencial (el Camino)
+    hojas.forEach((x) => { if (x.credencial) x.sellos.forEach((q) => { credDe[q.id] = x; }); });
 
     // Un solo panel abierto a la vez, justo debajo de lo que se tocó: tocarlo otra vez lo esconde y la hoja crece hacia abajo.
     let abierto = null;   // {boton, panel}
@@ -506,7 +508,8 @@ const VIAJE = (() => {
       const mono = q.monito ? monitoNodo(q.monito) : null;
       const det = h("p", { class: "p-det" });
       det.replaceChildren(...[h("span", { class: "p-dice" }, q.detalle), q.cuentas ? h("span", { class: "p-cuentas" }, q.cuentas) : null].filter(Boolean));
-      const items = estam ? (q.estampitas || []).map((i) => estam.items[i]).filter(Boolean) : [];
+      const hoja = credDe[q.id] || null;   // en el Camino, la credencial va en lugar de las estampitas
+      const items = estam && !hoja ? (q.estampitas || []).map((i) => estam.items[i]).filter(Boolean) : [];
       const dice = h("p", { class: "p-est-dice", "aria-live": "polite" });   // al tocar una de sus estampitas
       const fila = items.length ? h("div", { class: "p-ruta" }, items.map((x) => estampa(x, () => { dice.replaceChildren(x.detalle); },
         mono && x.ganada && x.con ? (b) => { fila.querySelectorAll(".p-est").forEach((e) => e.setAttribute("aria-pressed", String(e === b))); mono.ponle(x); dice.replaceChildren(x.detalle); } : null))) : null;
@@ -515,7 +518,10 @@ const VIAJE = (() => {
         const x = lado({ ...q, id: q.ruta }, s, q.inicio);
         return botonesRepetir(x, (t, boton) => o.repetir(t, q, x, boton), s === "regreso");
       }));
-      return [...(mono ? mono.nodos : []), det, fila, fila ? dice : null, reps].filter(Boolean);
+      const compos = hoja ? ["compostela", "fisterrana"].filter((k) => hoja[k]).map((k) =>
+        h("button", { type: "button", class: "boton oro", onclick: () => verCompostela(k, hoja[k]) }, T("sitio.viaje.ver_" + k))) : [];
+      return [...(mono ? mono.nodos : []), det, hoja ? credencialNodo(hoja.credencial) : null, fila, fila ? dice : null,
+        compos.length ? h("div", { class: "p-compos" }, compos) : null, reps].filter(Boolean);
     }
     function hueco(q, panel) {
       const camino = q.estado === "en_camino";
@@ -555,6 +561,49 @@ const VIAJE = (() => {
       cab(T("sitio.viaje.pas_por_ganar"), "", "p-t-falta"), porGanar,
       ...(estam ? [cab(T("sitio.viaje.est_t"), estam.cuenta, "p-t-est"), coleccion, panelEst] : []));
     return h("section", { class: "v-card p-card" }, hoja);
+  }
+
+  // ── credencial y Compostela (el Camino) ──
+  const FIG = {   // la figura de cada sello de tinta (Python elige cuál por lugar)
+    cruz: '<path d="M0-9V9M-6-3H6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>',
+    torre: '<path d="M-5 9V-4L0-10L5-4V9ZM-2 9V3H2V9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>',
+    catedral: '<path d="M-10 9V-2L-7-8L-4-2V9M4 9V-2L7-8L10-2V9M-4 9V1Q0-4 4 1V9" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>',
+    concha: '<g transform="scale(1.25)"><path d="M0 4.5L-6.3-1.8Q-6.6-7.4 0-7.6Q6.6-7.4 6.3-1.8Z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/><path d="M0 4.5L-4.4-5.6M0 4.5L-1.5-7.3M0 4.5L1.5-7.3M0 4.5L4.4-5.6M-2.6 4.6h5.2" stroke="currentColor" stroke-width=".9" fill="none"/></g>',
+  };
+  const TINTAS = ["var(--viaje-tinta-azul)", "var(--viaje-tinta-roja)", "var(--viaje-tinta-verde)", "var(--viaje-tinta-morada)"];
+  const GIRO_SELLO = [-12, 8, -4, 14, -9, 5];
+  const escSvg = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  /** El sello de tinta de una casilla (rotado, de una de 4 tintas) o, sin fecha, un círculo punteado con el nombre. */
+  function casillaSVG(c, i) {
+    if (!c.fecha) return `<svg viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="38" r="25" fill="none" stroke="var(--viaje-cred-borde)" stroke-width="1.4" stroke-dasharray="3 4"/><text x="40" y="42" text-anchor="middle" font-size="9" fill="var(--viaje-cred-tenue)">${escSvg(c.corto)}</text></svg>`;
+    const oval = i % 3 === 1, borde = oval ? '<ellipse rx="30" ry="22" fill="none" stroke="currentColor" stroke-width="2"/>'
+      : '<circle r="27" fill="none" stroke="currentColor" stroke-width="2.2"/><circle r="23" fill="none" stroke="currentColor" stroke-width=".8"/>';
+    return `<svg viewBox="0 0 80 80" aria-hidden="true"><g transform="translate(40 40) rotate(${GIRO_SELLO[i % 6]})" style="color:${TINTAS[c.tinta % 4]}" opacity=".9">${borde}<g transform="translate(0 -4)">${FIG[c.figura] || FIG.concha}</g><text y="${oval ? 13 : 15}" text-anchor="middle" font-size="7.5" font-weight="700" letter-spacing=".4" fill="currentColor">${escSvg(c.corto.toUpperCase())}</text></g></svg>`;
+  }
+  /** La credencial: una casilla por lugar; tocar una escribe su `dice` en un renglón de altura fija. */
+  function credencialNodo(c) {
+    const dice = h("p", { class: "cred-dice", "aria-live": "polite" }, T("sitio.viaje.cred_toca"));
+    const caja = c.casillas.map((x, i) => {
+      const b = h("button", { type: "button", class: "cred-caja", "aria-label": x.dice, onclick: () => dice.replaceChildren(x.dice) });
+      b.innerHTML = casillaSVG(x, i);
+      return b;
+    });
+    return h("div", { class: "cred" }, h("header", {}, h("b", {}, T("sitio.viaje.cred_t")), h("span", {}, c.cuenta)), h("div", { class: "cred-rejilla" }, caja), dice);
+  }
+  /** La hoja de la Compostela (o la Fisterrana): un recuerdo de la app, no el documento oficial. */
+  function verCompostela(clave, x) {
+    const fis = clave === "fisterrana";
+    const concha = h("span", { class: "compo-concha", "aria-hidden": "true" });
+    concha.innerHTML = typeof CORREDOR !== "undefined" ? CORREDOR.pieza("concha_oro") : "";
+    const hoja = h("div", { class: "compo" }, h("span", { class: "s" }, T("sitio.viaje.compo_marca")), h("span", { class: "t" }, T(fis ? "sitio.viaje.fister_t" : "sitio.viaje.compo_t")),
+      h("span", { class: "s" }, T("sitio.viaje.compo_ruta")), h("p", {}, T("sitio.viaje.compo_consta")), h("span", { class: "n" }, x.nombre), h("p", {}, x.texto), concha,
+      h("small", {}, T(fis ? "sitio.viaje.fister_leyenda" : "sitio.viaje.compo_leyenda")));
+    const dl = DS.dialogo({ titulo: T(fis ? "sitio.viaje.fister_t" : "sitio.viaje.compo_t"), cuerpo: [hoja] });
+    dl.classList.add("dialogo-compo");
+    const alSalir = () => dl.close();
+    window.addEventListener("hashchange", alSalir);
+    dl.addEventListener("close", () => { window.removeEventListener("hashchange", alSalir); dl.remove(); });
+    document.body.append(dl); dl.showModal();
   }
 
   /** La postal de una ciudad ya cruzada: el dibujo al frente; ciudad, dato y fecha atrás. */
