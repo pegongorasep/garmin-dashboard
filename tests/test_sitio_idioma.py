@@ -67,7 +67,7 @@ def test_sin_textos_la_app_no_se_pinta():
     vistas = (SITE / "vistas.js").read_text(encoding="utf-8")
     inicio = vistas[vistas.index("async function iniciar()"):]
     falla = inicio.index("if (!(await cargarIdioma(idiomaInicial())))")
-    assert falla < inicio.index("DS.errorCarga") < inicio.index("return;") < inicio.index("DS.tabs(")
+    assert falla < inicio.index("DS.errorCarga") < inicio.index("return;") < inicio.index("pintarTabs()")
 
 
 def test_el_service_worker_sirve_la_copia_de_los_textos_si_el_servidor_falla():

@@ -26,7 +26,7 @@ function tarjetaFcMax(d) {
 
 // --- ayuda (#ayuda): bloques ya armados en Python con la config de cada persona ---
 
-let rutaPrevia = "#hoy";   // a dónde regresa «← Volver»
+let rutaPrevia = sencillo() ? "#viaje" : "#hoy";   // a dónde regresa «← Volver»
 
 function renderAyuda(d) {
   const bloques = d.ayuda || [];
@@ -90,6 +90,7 @@ const REDIBUJAR = {
   plan: () => PINTAR.plan.forEach((f) => f()),
   progreso: () => PINTAR[subProgreso === "cuerpo" ? "cuerpo" : subProgreso === "viaje" ? "viaje" : "progreso"].forEach((f) => { try { f(); } catch (e) { console.error("Progress chart:", e); } }),   // una gráfica que truena no frena las demás
   ayuda: () => {},
+  viaje: () => {},   // se pinta al entrar (renderSencillo / renderSencilloMio)
   grupo: () => {},   // se baja de la red al entrar (cargarGrupo), no al cambiar el tamaño
 };
 let vistaActual = null;
@@ -106,6 +107,8 @@ const tabsDef = () => [{ id: "hoy", texto: T("sitio.tab.hoy"), icono: "hoy", hre
   { id: "plan", texto: T("sitio.tab.plan"), icono: "plan", href: "#plan" },
   { id: "progreso", texto: T("sitio.tab.progreso"), icono: "progreso", href: "#progreso" },
   ...(hayGrupos() ? [{ id: "grupo", texto: T("sitio.tab.grupo"), icono: "personas", href: "#juntos", punto: true, nuevo: juntosNuevo }] : [])];
+/** La barra de pestañas: en modo sencillo no hay (una sola pantalla). */
+const pintarTabs = () => $("tabs").replaceChildren(...(sencillo() ? [] : [DS.tabs({ items: tabsDef(), actual: null })]));
 let juntosNuevo = false;   // ¿hay algo nuevo en Juntos desde la última vez que se abrió? (lo decide el servidor)
 const pintarPuntoJuntos = () => { const a = document.querySelector('#tabs [data-tab="grupo"]'); if (a) a.dataset.nuevo = String(juntosNuevo); };
 const selBotonMenu = () => `#encabezado [aria-label="${T("sitio.ds.menu")}"]`;
@@ -232,14 +235,20 @@ function actualizarEncabezado() {
 }
 
 function mostrarVista() {
-  const ruta = location.hash.slice(1).split("?")[0];   // "#hoy?sem=+1" solo se lee al arrancar
+  let ruta = location.hash.slice(1).split("?")[0];   // "#hoy?sem=+1" solo se lee al arrancar
+  const modoSencillo = sencillo();
+  if (modoSencillo) {   // sin pestañas: Hoy, Plan, Progreso y la lista de Juntos son #viaje
+    const nueva = rutaSencillo(ALIAS_RUTA[ruta] || ruta);
+    if (nueva !== ruta) { history.replaceState(null, "", `#${nueva}`); ruta = nueva; }
+  }
   const [nombre0, sub, sub2] = (ALIAS_RUTA[ruta] || ruta.replace(/^grupo(?=\/|$)/, "juntos")).split("/");   // #grupo y #grupo/<id> (viejos) valen como #juntos
   const nombre = nombre0 === "juntos" ? "grupo" : nombre0;
   if (/^grupo(\/|$)/.test(ruta)) history.replaceState(null, "", `#${ruta.replace(/^grupo/, "juntos")}`);
-  const v = nombre === "grupo" && !hayGrupos() ? "hoy" : VISTAS.includes(nombre) ? nombre : "hoy";
-  subProgreso = v === "progreso" && sub === "cuerpo" ? "cuerpo" : v === "progreso" && sub === "viaje" && hayViaje() ? "viaje" : "corridas";   // Tu viaje no existe en el sitio del coach
+  const inicio = modoSencillo ? "viaje" : "hoy";
+  const v = nombre === "grupo" && !(modoSencillo ? nGrupos() > 0 : hayGrupos()) ? inicio : nombre === "viaje" && !modoSencillo ? "hoy" : VISTAS.includes(nombre) ? nombre : inicio;
+  subProgreso = v === "viaje" && sub === "mio" ? "viaje" : v === "progreso" && sub === "cuerpo" ? "cuerpo" : v === "progreso" && sub === "viaje" && hayViaje() ? "viaje" : "corridas";   // Tu viaje no existe en el sitio del coach
   if (v === "grupo" && sub === "persona" && !/^#juntos\/persona\//.test(rutaPrevia)) personaVolver = /^#juntos(\/\d+)?$/.test(rutaPrevia) ? rutaPrevia : "#juntos";   // el «volver» del perfil; sin historial, a Juntos
-  if (v !== "ayuda") rutaPrevia = `#${ruta.replace(/^grupo(?=\/|$)/, "juntos") || "hoy"}`;
+  if (v !== "ayuda") rutaPrevia = `#${ruta.replace(/^grupo(?=\/|$)/, "juntos") || inicio}`;
   vistaActual = v;
   for (const id of VISTAS) $(`vista-${id}`).hidden = id !== v;
   for (const a of document.querySelectorAll(".tabs a")) {
@@ -247,6 +256,7 @@ function mostrarVista() {
     else a.removeAttribute("aria-current");
   }
   mostrarSubvista();
+  if (v === "viaje" && datos) { if (sub === "mio") renderSencilloMio(); else renderSencillo(); }
   REDIBUJAR[v]();
   CELEBRA_HOY.revisar();
   if (v === "grupo") { if (nGrupos() > 0 && sub === "persona" && /^\d+$/.test(sub2 || "")) cargarPersona(sub2); else if (nGrupos() > 0 && /^\d+$/.test(sub || "") && sub2 === "viaje" && hayViaje()) cargarViajeGrupo(sub); else cargarGrupo(sub && sub !== "persona" ? sub : null); }
@@ -294,7 +304,7 @@ async function iniciar() {
     // El logo ya viene escrito en index.html (no se recrea: no reinicia su animación); aquí solo va la frase.
     const frase = document.querySelector("#carga .frase");
     if (frase) frase.textContent = T("sitio.carga_frase");
-    $("tabs").replaceChildren(DS.tabs({ items: tabsDef(), actual: null }));
+    pintarTabs();
     pintarEncabezado();
     document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && menuAbierto) ponerMenu(false); });
     document.addEventListener("pointerdown", (ev) => { if (menuAbierto && !ev.target.closest(`#menu-pop, ${selBotonMenu()}`)) ponerMenu(false, false); });
@@ -312,7 +322,7 @@ async function iniciar() {
       const idioma = idiomaDe(datos.idioma || navigator.language);
       if (idioma !== IDIOMA) {
         await cargarIdioma(idioma);   // si falla, se queda en el idioma que sí cargó
-        $("tabs").replaceChildren(DS.tabs({ items: tabsDef(), actual: null }));
+        pintarTabs();
       }
     } catch (e) {
       quitarCarga();
@@ -325,7 +335,7 @@ async function iniciar() {
     $("app").hidden = false;
     pintarEncabezado();
     setInterval(actualizarEncabezado, 60000);
-    $("tabs").replaceChildren(DS.tabs({ items: tabsDef(), actual: null }));
+    pintarTabs();
     repintarVistas();
     precargarGrupo();
     sincronizarNotificaciones();   // R5: con las notificaciones encendidas, este navegador queda suscrito sin tocar nada
@@ -343,6 +353,10 @@ async function recargarDatos(soloViaje = false) {
     if (soloViaje === true) {
       const nuevo = await resp.json();
       if (nuevo.ui && nuevo.ui.viaje) datos.ui.viaje = nuevo.ui.viaje; else delete datos.ui.viaje;
+      if (sencillo()) {   // elegiste ruta en #viaje/mio: se toma lo nuevo y se queda el mapa; al volver a #viaje se pinta con ello
+        for (const k of ["sencillo", "viajes_grupo"]) { if (nuevo.ui && nuevo.ui[k]) datos.ui[k] = nuevo.ui[k]; else delete datos.ui[k]; }
+        return;
+      }
       renderHoy(datos);
       return;
     }
@@ -367,7 +381,8 @@ window.addEventListener("franja:estado", (ev) => { const b = $("sync-btn"); if (
 
 /** Pinta todas las vistas con `datos` (al arrancar y cuando cambia algo local, como dar un aviso por «Entendido»). */
 function repintarVistas() {
-  const vistas = { hoy: renderHoy, plan: renderPlan, progreso: renderProgreso, ayuda: renderAyuda };
+  // en modo sencillo no hay Hoy, Plan ni Progreso (y el mapa personal vive en #viaje/mio, sin su caja de Progreso)
+  const vistas = sencillo() ? { ayuda: renderAyuda } : { hoy: renderHoy, plan: renderPlan, progreso: renderProgreso, ayuda: renderAyuda };
   const y = window.scrollY;
   for (const [id, fn] of Object.entries(vistas)) {
     try { fn(datos); } catch (e) { console.error(`Vista ${id}:`, e); aviso(id, T("sitio.err.vista")); }

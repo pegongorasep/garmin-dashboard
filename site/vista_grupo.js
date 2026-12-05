@@ -365,11 +365,11 @@ function pintarFeed(sec, error) {
       accion: { texto: T("sitio.gr.feed_vacio_acc"), href: ((ui().vacios || {}).grupos || {}).invitar || "/grupos" } }))]
     : error ? [DS.errorCarga({ titulo: T("sitio.gr.err_t"), texto: T("sitio.gr.feed_err"), detalle: error, onReintentar: () => feedRefrescar() })]
     : [DS.cargando(T("sitio.gr.cargando"))];
-  sec.replaceChildren(h("h3", {}, T("sitio.gr.feed")), ...cuerpo.filter(Boolean));
+  sec.replaceChildren(h("h3", {}, sec.dataset.titulo || T("sitio.gr.feed")), ...cuerpo.filter(Boolean));
   if (sec.isConnected) DS.animar.unaVez();   // el feed llega tarde; con la sección aún suelta, lo que está en la página es lo viejo y gastaría la animación
 }
 
-const feedSeccion = () => $("vista-grupo").querySelector(".juntos-feed");
+const feedSeccion = () => document.querySelector("#app .juntos-feed");   // en Juntos o en la pantalla del modo sencillo
 
 async function feedMas(sec, boton) {
   boton.disabled = true;

@@ -1,5 +1,5 @@
 // Dashboard: solo pinta lo que recibe de data.json (la lógica vive en dashboard/build.py).
-const VISTAS = ["hoy", "plan", "progreso", "ayuda", "grupo"];   // Progreso tiene dos subvistas: Corridas (#progreso) y Cuerpo (#progreso/cuerpo)
+const VISTAS = ["hoy", "plan", "progreso", "ayuda", "grupo", "viaje"];   // Progreso tiene dos subvistas: Corridas (#progreso) y Cuerpo (#progreso/cuerpo)
 let datos = null;
 // Lo que cada vista vuelve a dibujar cuando ya tiene ancho (gráficas) o cambia el tamaño; lo llena su render.
 const PINTAR = { hoy: [], plan: [], progreso: [], cuerpo: [], viaje: [] };   // `cuerpo` = subvista Cuerpo de Progreso
@@ -851,7 +851,7 @@ function tarjetaCamino(v) {
   const falta = llego ? T(grupo ? "sitio.viaje.hoy_g_sigue" : "sitio.viaje.hoy_sigue") : v.falta ? T("sitio.viaje.hoy_falta", { n: num(v.falta.km), lugar: v.falta.lugar }) : "";
   const km = typeof v.km === "number" ? T("sitio.viaje.hoy_km", { km: num(v.km), total: fmt(v.total, 0) }) : "";
   const abrir = grupo ? "sitio.viaje.g_abrir" : "sitio.viaje.hoy_abrir";
-  const el = h("a", { class: "card viaje-ruta ancha", href: (grupo ? `#juntos/${v.grupo_id}/viaje` : "#progreso/viaje"),
+  const el = h("a", { class: "card viaje-ruta ancha", href: (grupo ? `#juntos/${v.grupo_id}/viaje` : sencillo() ? "#viaje/mio" : "#progreso/viaje"),
     "aria-label": [titulo, falta, km, T(abrir)].filter(Boolean).join(". ") },
     h("span", { class: "vr-cab" }, h("span", { class: "vr-t" }, titulo)),
     v.lugares ? h("span", { class: "vr-dib", "aria-hidden": "true" }) : null,

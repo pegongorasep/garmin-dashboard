@@ -1,0 +1,118 @@
+// Modo sencillo: una sola pantalla (#viaje) con los viajes de la persona y lo que hicieron sus amigos; #viaje/mio es su mapa personal.
+// Python decide qué viajes salen y en qué orden (ui.sencillo); aquí solo se pinta, con lo que ya existe (tarjetaCamino, monitos, feed).
+
+/** ¿Está la cuenta en modo sencillo? Antes de tener data.json lo dice <main data-modo> (así no parpadea la barra de pestañas). */
+const sencillo = () => (datos && datos.ui ? datos.ui.modo === "sencillo" : !!$("app") && $("app").dataset.modo === "sencillo");
+
+/** A dónde manda una ruta en modo sencillo: no hay Hoy, Plan, Progreso ni lista de Juntos; todo eso es #viaje. Quedan #viaje/mio, #ayuda y
+ *  #juntos/<id>[/viaje] o #juntos/persona/<id>. `ruta` va sin «#» y ya con los alias viejos aplicados. */
+function rutaSencillo(ruta) {
+  const [a, b] = ruta.replace(/^grupo(?=\/|$)/, "juntos").split("/");
+  if (a === "progreso" && b === "viaje") return "viaje/mio";
+  if (a === "ayuda") return "ayuda";
+  if (a === "juntos" && b) return ruta.replace(/^grupo/, "juntos");
+  if (a === "viaje" && b === "mio") return "viaje/mio";
+  return "viaje";
+}
+
+let sencilloTurno = 0;   // descarta lo que llega tarde si la persona cambió de pantalla
+
+/** Un nombre de grupo: el que ya mandó Python en ui.viajes_grupo o el de la lista de grupos (escrito por la gente: va como texto). */
+function sencilloNombre(id) {
+  const v = (ui().viajes_grupo || []).find((y) => y.grupo_id === id);
+  const g = grupoCache.grupos[id], l = (grupoCache.lista || []).find((x) => x.id === id);
+  return (v && v.grupo) || (g && g.grupo.nombre) || (l && l.nombre) || "";
+}
+
+/** «Unirme con una liga»: se pega la liga que mandaron y se abre su página de unirse (la que ya existe en la web). */
+function sencilloUnirme() {
+  const caja = h("input", { type: "text", inputmode: "url", autocomplete: "off", "aria-label": T("sitio.sencillo.liga_et") });
+  const error = h("p", { class: "sn-error", role: "alert" });
+  const ir = () => {
+    const m = String(caja.value).match(/\/grupos\/unirse\/([\w-]+)/);
+    if (!m) { error.textContent = T("sitio.sencillo.liga_mal"); return; }
+    location.href = `/grupos/unirse/${m[1]}`;
+  };
+  const d = grupoDialogo(T("sitio.sencillo.unirme"), [h("p", {}, T("sitio.sencillo.liga_x")),
+    h("label", { class: "campo" }, h("span", { class: "campo-t" }, T("sitio.sencillo.liga_et")), caja), error,
+    h("div", { class: "botones" }, DS.boton(T("sitio.sencillo.liga_ir"), { onclick: ir }), DS.boton(T("sitio.ds.cerrar"), { variante: "sec", onclick: () => d.close() }))]);
+  caja.focus();
+}
+
+/** Las ligas discretas del final (y del estado vacío): crear grupo, unirse con una liga y, si hace falta, empezar el viaje propio. */
+function sencilloLigas(s) {
+  const crear = ((ui().vacios || {}).grupos || {}).crear || "/grupos/nuevo";
+  return h("div", { class: "sn-ligas ancha" },
+    DS.boton(T("sitio.sencillo.crear"), { variante: "texto", chico: true, href: crear }),
+    DS.boton(T("sitio.sencillo.unirme"), { variante: "texto", chico: true, onclick: sencilloUnirme }),
+    s.puede_empezar ? DS.boton(T("sitio.sencillo.empezar"), { variante: "texto", chico: true, href: "#viaje/mio" }) : null);
+}
+
+/** La tarjeta de un viaje de grupo. Lo que ya se sabe sale al instante; el nombre (si falta) y los monitos entran en su lugar reservado. */
+function sencilloTarjetaGrupo(x, ranuras) {
+  const id = x.grupo_id, hoy = (ui().viajes_grupo || []).find((y) => y.grupo_id === id && viajeEnCurso(y));
+  const nombre = h("h2", { class: "sn-n" }, sencilloNombre(id));
+  const monitos = h("div", { class: "sn-monitos ancha" });
+  const ligas = [x.estado === "sin_ruta" || !hoy ? null : DS.boton(T("sitio.sencillo.ver_mapa"), { variante: "sec", chico: true, href: `#juntos/${id}/viaje` }),
+    DS.boton(T("sitio.sencillo.ver_grupo"), { variante: "texto", chico: true, href: `#juntos/${id}` })].filter(Boolean);
+  let cuerpo;
+  if (hoy) cuerpo = tarjetaCamino({ ...hoy, corto: true });
+  else if (x.admin) cuerpo = h("a", { class: "card viaje-hoy ancha", href: `#juntos/${id}/viaje`, "aria-label": T("sitio.viaje.g_elegir") },
+    DS.ico("globo"), h("span", { class: "vh-n" }, T("sitio.viaje.g_sin_ruta_admin")), h("span", { class: "vh-ver" }, T("sitio.viaje.g_elegir")));
+  else cuerpo = h("div", { class: "card viaje-hoy ancha" }, DS.ico("globo"), h("span", { class: "vh-n vh-llego" }, T("sitio.viaje.g_sin_ruta_otros")));
+  ranuras.push({ id, nombre, monitos, hoy: !!hoy });
+  return h("section", { class: "sn-viaje ancha" }, nombre, hoy ? monitos : null, cuerpo, h("div", { class: "sn-pie" }, ligas));
+}
+
+/** Llena nombres y monitos con lo que bajó /api/grupos (la caché de Juntos). Si un grupo no llega, su lugar se queda como estaba. */
+async function sencilloLlenar(ranuras, turno) {
+  try {
+    if (grupoCache.vuelo) await grupoCache.vuelo;
+    if (!grupoCache.lista) await grupoBajar(null);
+  } catch (e) { /* los nombres que falten se quedan vacíos */ }
+  for (const r of ranuras) {
+    if (turno !== sencilloTurno) return;
+    if (!r.nombre.textContent) r.nombre.textContent = sencilloNombre(r.id);
+  }
+  await Promise.all(ranuras.filter((r) => r.hoy).map(async (r) => {
+    try {
+      if (!grupoCache.grupos[r.id]) await grupoBajar(r.id);
+      if (turno !== sencilloTurno) return;
+      const g = grupoCache.grupos[r.id], t = g && tarjetaMonitosGrupo(g);
+      if (t) r.monitos.replaceChildren(t); else r.monitos.remove();
+      if (g && !r.nombre.textContent) r.nombre.textContent = g.grupo.nombre;
+    } catch (e) { r.monitos.remove(); }
+  }));
+}
+
+/** #viaje: la pantalla única del modo sencillo. */
+function renderSencillo() {
+  const raiz = $("vista-viaje"), turno = ++sencilloTurno;
+  if (!raiz) return;
+  const s = ui().sencillo || { viajes: [], puede_empezar: true }, ranuras = [];
+  const tarjetas = s.viajes.map((x) => {
+    if (x.tipo === "grupo") return sencilloTarjetaGrupo(x, ranuras);
+    const t = tarjetaViajeHoy();
+    return t ? h("section", { class: "sn-viaje ancha" }, h("h2", { class: "sn-n" }, T("sitio.sencillo.mi_viaje")), t) : null;
+  }).filter(Boolean);
+  const hayGrupos = s.viajes.some((x) => x.tipo === "grupo") || nGrupos() > 0;
+  const feed = hayGrupos ? h("section", { class: "juntos-feed ancha", "data-titulo": T("sitio.sencillo.amigos"), "aria-label": T("sitio.sencillo.amigos") }) : null;
+  if (feed) pintarFeed(feed);
+  raiz.replaceChildren(...[
+    DS.boton(T("sitio.sencillo.anotar"), { href: "/caminata/nueva", class: "boton grande ancha" }),
+    ...(tarjetas.length ? tarjetas : [DS.tarjeta({ clase: "ancha" }, DS.estadoVacio({ arte: ARTE.personas({ libres: true }), titulo: T("sitio.sencillo.vacio_t"), texto: T("sitio.sencillo.vacio_x") }))]),
+    feed, sencilloLigas(s)].filter(Boolean));
+  if (feed) feedRefrescar();
+  if (ranuras.length) sencilloLlenar(ranuras, turno);
+  DS.animar.unaVez();
+}
+
+/** #viaje/mio: el mapa personal (el mismo de Progreso › Tu viaje) con su «← Volver». */
+function renderSencilloMio() {
+  const raiz = $("vista-viaje");
+  ++sencilloTurno;
+  subProgreso = "viaje";
+  raiz.replaceChildren(h("div", { class: "ancha" }, DS.boton(T("sitio.sencillo.volver"), { variante: "texto", chico: true, onclick: () => { location.hash = "#viaje"; } })),
+    h("div", { class: "sub", id: "prog-viaje" }));
+  abrirViaje();
+}

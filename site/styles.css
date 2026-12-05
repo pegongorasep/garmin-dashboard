@@ -234,3 +234,12 @@ body > .pie { margin-top: auto; padding-inline: 0; }   /* pie al fondo si el con
 /* Modo sencillo: toda la pantalla crece junta (letra, botones, monitos) */
 [data-letra=grande] #app { zoom: 1.2; }
 [data-letra=muy_grande] #app { zoom: 1.4; }
+
+/* Modo sencillo: la pantalla de viajes (#viaje); cada tarjeta reserva su lugar y nada cambia de altura al cargar */
+.sn-viaje { display: grid; gap: var(--space-8); align-content: start; }
+.sn-viaje > * { margin: 0; min-width: 0; }
+.sn-n { font: 600 19px/24px var(--font-sans); min-height: 24px; overflow-wrap: anywhere; }
+.sn-monitos { min-height: 10em; }
+.sn-pie { display: flex; flex-wrap: wrap; gap: var(--space-8); }
+.sn-ligas { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-8); padding-block: var(--space-12); }
+.sn-error { min-height: 1.5em; color: var(--bad); font: 600 14px/20px var(--font-sans); }

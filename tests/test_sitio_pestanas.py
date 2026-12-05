@@ -72,7 +72,7 @@ juntosRevisar(); precargarGrupo(); cargarGrupo(null).then(()=>cargarGrupo("3")).
 def test_feed_vacio_lleva_a_la_liga_que_dice_python(ui, href):
     js = """
 const T=(k)=>k; const h=()=>({}); const feedCache={items:[],listo:true,siguiente:null}; const ui=()=>(%s);
-let veces=0; const DS={tarjeta:(o,x)=>x,estadoVacio:(o)=>o,animar:{unaVez(){veces++}}}; const ARTE={personas:()=>"personas"}; let hijos; const sec={replaceChildren(...x){hijos=x}};
+let veces=0; const DS={tarjeta:(o,x)=>x,estadoVacio:(o)=>o,animar:{unaVez(){veces++}}}; const ARTE={personas:()=>"personas"}; let hijos; const sec={dataset:{},replaceChildren(...x){hijos=x}};
 %s
 pintarFeed(sec); const suelta=veces; sec.isConnected=true; pintarFeed(sec); console.log(JSON.stringify({...hijos[1], veces:[suelta,veces]}));
 """ % (json.dumps(ui), _trozo("vista_grupo.js", "function pintarFeed("))
