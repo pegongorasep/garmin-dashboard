@@ -834,7 +834,7 @@ const VIAJE = (() => {
     const ruta = d.ruta, llego = d.estado === "llego", vacio = d.estado === "sin_empezar", suelto = d.estado === "sin_ruta", previa = !!d.previa;
     const urlVer = url.replace(/\/elegir$/, "");
     const aviso = h("p", { class: "v-aviso", role: "alert" });
-    const quienes = () => ({ lista: [{ foto: d.foto, reloj: d.reloj, paso: d.paso }], resto: 0 });
+    const quienes = () => ({ lista: [{ foto: d.foto, reloj: d.reloj, paso: d.paso, piezas: d.piezas }], resto: 0 });
     const sola = solaPersonal(d, quienes);
 
     async function guardar(destino, campos, boton, enfocar) {
@@ -946,8 +946,8 @@ const VIAJE = (() => {
 
     function corredores(x) {   // a quiénes y cuántos más lo decide Python (`peloton`)
       const pel = x.vista.peloton;
-      const paso = x.en_curso && d.ruta && x.sentido === d.ruta.sentido ? d.paso : null;   // lo del grupo, solo en la ruta en curso
-      return pel ? { lista: pel.corredores.filter((q) => q.mapa).map((q) => ({ foto: q.foto, reloj: q.reloj, paso, color: col("g" + q.color), yo: !!q.yo })), resto: pel.mas_mapa, k: 0.8 } : null;
+      const lleva = x.en_curso && d.ruta && x.sentido === d.ruta.sentido, paso = lleva ? d.paso : null, piezas = lleva ? d.piezas : null;   // lo del grupo, solo en la ruta en curso
+      return pel ? { lista: pel.corredores.filter((q) => q.mapa).map((q) => ({ foto: q.foto, reloj: q.reloj, paso, piezas, color: col("g" + q.color), yo: !!q.yo })), resto: pel.mas_mapa, k: 0.8 } : null;
     }
     const quien = "g" + ((url.match(/grupos\/([^/]+)\//) || [])[1] || "");
     function enEscena(x) {   // en las escenas salen hasta seis, y «+N» por el resto

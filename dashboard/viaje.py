@@ -248,3 +248,15 @@ def pasos_por_lugar(paradas: list, aportes: list) -> list:
                 salida.append((paradas[i]["id"], fecha, sorted(q for q, k in por.items() if k >= 1.0)))
             i += 1
     return salida
+
+
+def cruzados(ruta: dict, km: float) -> list:
+    """Ids de los lugares de la ruta (vista en su sentido) ya cruzados con `km` avanzados; el destino cuenta al llegar."""
+    return [p["id"] for p in ruta["paradas"] if p["km"] <= km + 1e-6]
+
+
+def piezas_de(lugares, catalogo: dict) -> list:
+    """Las piezas que se suman (Camino): las que dan los `lugares` ya ganados (`catalogo` = {lugar: {pieza, ...}}, de `viaje.piezas()`),
+    sin repetir y en el orden del catálogo, no el de llegada. -> [id de pieza]; vacío si ninguno da una."""
+    ganadas = set(lugares)
+    return [x["pieza"] for lid, x in catalogo.items() if lid in ganadas]

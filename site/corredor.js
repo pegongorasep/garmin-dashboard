@@ -55,6 +55,45 @@ const CORREDOR = (() => {
     muneca: `<circle cx="0" cy="-6.5" r="3.6" fill="${C["pan"]}" stroke="${C["pan-borde"]}" stroke-width="1.3"/><path d="M-3.2 -3.4h6.4l4.4 12h-15.2z" fill="${C["pan"]}" stroke="${C["pan-borde"]}" stroke-width="1.4" stroke-linejoin="round"/><path d="M-5.6 3.4h11.2" stroke="${C["banda"]}" stroke-width="2.2"/><circle cx="-1.3" cy="-6.8" r=".7" fill="${C["semilla"]}"/><circle cx="1.3" cy="-6.8" r=".7" fill="${C["semilla"]}"/>`,
     waffle: `<circle r="10" fill="${C["waffle"]}" stroke="${C["waffle-borde"]}" stroke-width="1.5"/><path d="M-6.5-6.5l13 13M-6.5 0l6.5 6.5M0-6.5l6.5 6.5M6.5-6.5l-13 13M0-6.5l-6.5 6.5M6.5 0l-6.5 6.5" stroke="${C["waffle-rejilla"]}" stroke-width=".95" fill="none"/>`,
   };
+  // Las piezas que se suman en el Camino (`quien.piezas` = lista de ids, de ui.viaje.piezas): cada una con su lugar, ninguna tapa a otra. Dibujadas sobre la
+  // pose «quieto» (origen en los pies, mira a la derecha) y movidas con el cuerpo: `capa` = en qué capa van (atras: detrás del cuerpo; medio: sobre el torso,
+  // bajo el brazo de enfrente; frente: sobre el cuerpo, bajo la cabeza; arriba: sobre la cabeza) y `ancla` = qué sigue (torso y cabeza: el hombro; mano: la mano
+  // de la ida, la que va adelante en «quieto» (el bastón y la calabaza colgada); pie0 y pie1: cada pie). Muestra aprobada: docs/muestras/camino.html.
+  const OB = {
+    "madera": "var(--viaje-obj-madera)",
+    "madera-borde": "var(--viaje-obj-madera-borde)",
+    "cuero": "var(--viaje-obj-cuero)",
+    "cuero-borde": "var(--viaje-obj-cuero-borde)",
+    "mochila": "var(--viaje-obj-mochila)",
+    "mochila-borde": "var(--viaje-obj-mochila-borde)",
+    "calabaza": "var(--viaje-obj-calabaza)",
+    "calabaza-borde": "var(--viaje-obj-calabaza-borde)",
+    "fieltro": "var(--viaje-obj-fieltro)",
+    "fieltro-borde": "var(--viaje-obj-fieltro-borde)",
+    "capa": "var(--viaje-obj-capa)",
+    "capa-borde": "var(--viaje-obj-capa-borde)",
+    "concha": "var(--viaje-obj-concha)",
+    "concha-borde": "var(--viaje-obj-concha-borde)",
+  };
+  const O = (n) => OB[n], HALO_PIEZA = "var(--viaje-mono-halo)", DORADO = "var(--viaje-dorado)", DORADO_FONDO = "var(--viaje-dorado-fondo)";
+  const concha = (x, y, k, oro) => {
+    const rel = oro ? DORADO : O("concha"), borde = oro ? DORADO_FONDO : O("concha-borde");
+    return `<g transform="translate(${x} ${y}) scale(${k})"><path d="M0 4.5L-6.3-1.8Q-6.6-7.4 0-7.6Q6.6-7.4 6.3-1.8Z" fill="${rel}" stroke="${borde}" stroke-width="1.2" stroke-linejoin="round"/><path d="M0 4.5L-4.4-5.6M0 4.5L-1.5-7.3M0 4.5L1.5-7.3M0 4.5L4.4-5.6" stroke="${borde}" stroke-width=".8" fill="none"/><path d="M-2.6 4.6h5.2" stroke="${borde}" stroke-width="1.4"/></g>`;
+  };
+  const BOTA = `<path d="M-0.6-5L0 0L5 0" fill="none" stroke="${O("cuero")}" stroke-width="7.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M-2.6 2.9H7.6" stroke="${O("cuero-borde")}" stroke-width="1.6" stroke-linecap="round"/>`;
+  const MANO_QUIETO = [7, -14.6];   // dónde queda la mano de la ida en «quieto»: el bastón se dibujó con respecto a ella
+  const PIEZAS = {
+    baston: [{ capa: "frente", ancla: "mano", svg: `<path d="M8-31V0.8" stroke="${HALO_PIEZA}" stroke-width="5" stroke-linecap="round"/><path d="M8-31V0.8" stroke="${O("madera")}" stroke-width="2.6" stroke-linecap="round"/><circle cx="8" cy="-31" r="2.4" fill="${O("madera-borde")}"/>` }],
+    botas: [{ capa: "frente", ancla: "pie0", svg: BOTA }, { capa: "frente", ancla: "pie1", svg: BOTA }],
+    mochila: [{ capa: "atras", ancla: "torso", svg: `<rect x="-17.5" y="-33" width="12.5" height="18" rx="3.4" fill="${HALO_PIEZA}" stroke="${HALO_PIEZA}" stroke-width="4.5"/><rect x="-17.5" y="-33" width="12.5" height="18" rx="3.4" fill="${O("mochila")}" stroke="${O("mochila-borde")}" stroke-width="1.4"/><path d="M-17.5-19.5h12.5" stroke="${O("mochila-borde")}" stroke-width="1.2"/>` },
+      { capa: "medio", ancla: "torso", svg: `<path d="M-5-30.5L4.5-20" stroke="${O("mochila-borde")}" stroke-width="1.8" stroke-linecap="round"/>` }],
+    calabaza: [{ capa: "frente", ancla: "mano", svg: `<path d="M8.6-30.5Q11.5-30.5 12-29" stroke="${O("madera-borde")}" stroke-width="1" fill="none"/><g fill="${O("calabaza")}" stroke="${O("calabaza-borde")}" stroke-width="1.1"><circle cx="12.4" cy="-26.6" r="1.9"/><circle cx="12.4" cy="-22.4" r="3"/></g>` }],
+    sombrero: [{ capa: "arriba", ancla: "torso", svg: `<g transform="translate(1.5 -47)"><ellipse cx="0" cy="-9" rx="20" ry="4.6" fill="${O("fieltro")}" stroke="${O("fieltro-borde")}" stroke-width="1.5"/><path d="M-11-10.5Q-11-24 0-24T11-10.5Z" fill="${O("fieltro")}" stroke="${O("fieltro-borde")}" stroke-width="1.5" stroke-linejoin="round"/><path d="M-11-12.6h22" stroke="${O("cuero-borde")}" stroke-width="2.4"/></g>` }],
+    capa: [{ capa: "medio", ancla: "torso", svg: `<path d="M-6-31.5Q2.5-35.5 11.5-31.5L9.5-22Q2-19-6.5-22Z" fill="${O("capa")}" stroke="${O("capa-borde")}" stroke-width="1.3" stroke-linejoin="round"/>` }],
+    concha: [{ capa: "frente", ancla: "torso", svg: concha(-11.25, -25, 0.95, false) }],
+    // Fisterra: una concha dorada grande al frente del sombrero, con brillo y rayitos (la de la mochila se queda).
+    concha_oro: [{ capa: "arriba", ancla: "torso", svg: `<circle cx="1.5" cy="-63" r="9.5" fill="${DORADO}" opacity=".35"/><g stroke="${DORADO}" stroke-width="2" stroke-linecap="round"><path d="M-7.7 -65.5L-12.0 -66.6"/><path d="M-4.6 -70.3L-7.5 -73.7"/><path d="M1.5 -72.5L1.5 -77.0"/><path d="M7.6 -70.3L10.5 -73.7"/><path d="M10.7 -65.5L15.0 -66.6"/></g><g stroke="${HALO_PIEZA}" stroke-width="3.2" fill="none"><path d="M1.5-57.6L-5.3-64.4Q-5.6-70.4 1.5-70.6Q8.6-70.4 8.3-64.4Z"/></g>` + concha(1.5, -63, 1.08, true) }],
+  };
   let recortes = 0;   // cada cara con su recorte: puede haber varios mapas en la página
 
   /** La cabeza: la foto recortada en círculo; sin foto (o si no carga), un color con banda. `color` = el aro de su tramo en el grupo. */
@@ -112,7 +151,7 @@ const CORREDOR = (() => {
     };
   }
 
-  /** Un corredor dentro de `padre`. `quien`: {foto, color, reloj, paso}. `pose("quieto" | "mira" | "corre" | "festeja" | "gana", fase)` y `coloca(x, y, escala, lado)`. */
+  /** Un corredor dentro de `padre`. `quien`: {foto, color, reloj, paso, piezas}. `pose("quieto" | "mira" | "corre" | "festeja" | "gana", fase)` y `coloca(x, y, escala, lado)`. */
   function monito(padre, quien = {}) {
     const g = el("g", { class: "v-corredor" }, padre);
     const halo = trazo(g, HALO, M.g.torso * 0.55 + 6), haloT = trazo(g, HALO, M.g.torso + 5);
@@ -120,12 +159,23 @@ const CORREDOR = (() => {
       const c = el("g", {}, g), t = frente ? ROPA : ATRAS;
       return { c, muslo: trazo(c, t, M.g.muslo), pierna: trazo(c, t, M.g.pierna), tenis: trazo(c, TENIS, M.g.tenis), brazo: trazo(c, t, M.g.brazo) };
     };
-    const atras = lado(false), torso = trazo(g, "var(--accent)", M.g.torso), delante = lado(true);
-    const paso = quien.paso && OBJETOS[quien.paso.objeto] ? quien.paso : null, enMano = !!paso && paso.donde === "mano";
+    const piezas = Array.isArray(quien.piezas) ? quien.piezas.filter((p) => PIEZAS[p]) : [];   // con piezas (el Camino) manda lo que se suma, no un objeto suelto
+    const capas = { atras: el("g", {}, g), medio: null, frente: null, arriba: null }, partes = [];   // `atras`: detrás de todo el cuerpo (después del halo)
+    const atras = lado(false), torso = trazo(g, "var(--accent)", M.g.torso);
+    capas.medio = el("g", {}, g);
+    const delante = lado(true);
+    capas.frente = el("g", {}, g);
+    const paso = !piezas.length && quien.paso && OBJETOS[quien.paso.objeto] ? quien.paso : null, enMano = !!paso && paso.donde === "mano";
     const ponReloj = quien.reloj && !enMano ? reloj(delante.c) : null;   // la persona tiene reloj: se ve en su muñeca y, quieta, lo mira (con algo en esa mano, sin reloj)
     const objM = el("g", { class: "v-objeto" }, g);   // encima del brazo, debajo de la cabeza
     const cara = cabeza(g, M.r, quien.foto, quien.color);
     const objC = el("g", { class: "v-objeto" }, g);   // el sombrero va sobre la cabeza
+    capas.arriba = el("g", {}, g);
+    piezas.forEach((p) => PIEZAS[p].forEach((x) => {
+      const n = el("g", { class: "v-pieza", "data-pieza": p }, capas[x.capa]);
+      n.innerHTML = x.svg;
+      partes.push({ ancla: x.ancla, g: n });
+    }));
     if (paso) (enMano ? objM : objC).innerHTML = OBJETOS[paso.objeto];
     function pose(modo, fase = 0) {
       if (enMano && modo === "festeja") modo = "gana";   // con algo en la mano los brazos van abiertos: así no se esconde detrás de la cabeza
@@ -144,6 +194,11 @@ const CORREDOR = (() => {
           const lejos = Math.max(d + 8, 17.4 + 11);
           objM.setAttribute("transform", `translate(${(cx + (dx / d) * lejos).toFixed(1)} ${(M.cy + (dy / d) * lejos).toFixed(1)})`);
         }
+      });
+      partes.forEach((x) => {   // cada pieza sigue a lo suyo: hombro (torso y cabeza), mano de la ida o pie
+        const a = x.ancla, dx = H.hombro[0];
+        const [mx, my] = a === "mano" ? H.lados[0].mano : a === "pie0" ? H.lados[0].pie : a === "pie1" ? H.lados[1].pie : [dx, 0];
+        x.g.setAttribute("transform", a === "mano" ? `translate(${(mx - MANO_QUIETO[0]).toFixed(1)} ${(my - MANO_QUIETO[1]).toFixed(1)})` : a === "torso" ? `translate(${dx} 0)` : `translate(${mx.toFixed(1)} ${my.toFixed(1)})`);
       });
       const t = `M${pt(H.cadera)}L${pt(H.hombro)}`;
       halo.setAttribute("d", todo); haloT.setAttribute("d", t); torso.setAttribute("d", t);

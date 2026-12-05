@@ -54,6 +54,13 @@ def _anotar(db: Session, tramos: list[ViajeTramo], clave: str, km: float) -> Non
         t.lugares_km = CERRADO if t.cerrado else km
 
 
+def piezas_de(db: Session, uid: int) -> list[str]:
+    """Las piezas que se suman en el Camino y que esta persona ya ganó (en viajes personales o de grupo), en orden: una consulta."""
+    todas = datos_viaje.piezas()
+    ids = db.scalars(sa.select(PasoLugar.lugar).where(PasoLugar.usuario_id == uid, PasoLugar.lugar.in_(list(todas))).distinct()).all()
+    return v.piezas_de(ids, todas)
+
+
 def revisar(db: Session, tramos: list[ViajeTramo], clave: str, ruta: dict | None, km: float, commit: bool = False) -> None:
     """Anota lo que falte de un viaje: `tramos` = todos los suyos ya leídos, `clave` = «p» o «g<id>», `ruta` y `km` = la ruta en curso (None
     sin ella) y lo que se lleva en ella. Los tramos de regreso no anotan nada (esos lugares ya salen de la ida). Va en un punto de guardado: si falla se registra, no deja nada a medias y se reintenta otro día."""

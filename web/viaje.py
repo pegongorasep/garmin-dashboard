@@ -14,7 +14,7 @@ import viaje as datos_viaje
 from dashboard import i18n
 from dashboard import viaje as v
 
-from . import ajustes_web, perfil, tubo, viaje_estado, viaje_km
+from . import ajustes_web, perfil, tubo, viaje_estado, viaje_km, viaje_lugares
 from .deps import actual, formulario, get_db
 from .modelos import AvisoOculto, Grupo, MiembroGrupo, PasoLugar, Sello, Usuario, Viaje
 
@@ -316,7 +316,8 @@ def armar(db: Session, request: Request, usuario: Usuario, pais_id: str | None =
             "parada": parada, "siguiente": siguiente, "textos": textos, "rutas": filas, "recomendada": recomendada,
             "pasaporte": pasaporte(db, request, usuario, hoy, inscritas, de_regreso), "foto": perfil.urls_foto(db, [usuario.id]).get(usuario.id),
             "reloj": usuario.id in tubo.con_reloj(db, [usuario.id])}
-    return {**respuesta, "paso": paso} if paso else respuesta   # sin nada cruzado, la clave no sale
+    piezas = viaje_lugares.piezas_de(db, usuario.id) if estado == "en_camino" and ruta and av and datos_viaje.con_piezas(pais_id) else []
+    return {**respuesta, **({"paso": paso} if paso else {}), **({"piezas": piezas} if piezas else {})}   # sin nada cruzado, las claves no salen
 
 
 @router.get("/api/viaje")

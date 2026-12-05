@@ -1,6 +1,9 @@
 # Lo que el monito lleva de cada lugar de paso (Tu viaje): una entrada por id de lugar (el mismo de las paradas de los yaml de país).
 # `objeto`: el dibujo (lo pinta site/corredor.js: torta, jipi, gorro, cubo, waffle, gorra, muneca). `donde`: «cabeza» (con el reloj puesto) o
 # «mano» (la mano derecha; sin reloj mientras lo lleva). `dato`: lo que dice el globito al cruzar (máx. ~90 caracteres); `dato_en` es opcional.
+# PIEZAS ACUMULABLES (solo el Camino de Santiago): una entrada con `pieza` (en vez de `objeto`/`donde`) = una pieza que el monito SE QUEDA y se
+# suma a las demás (baston, botas, mochila, calabaza, sombrero, capa, concha, concha_oro; las pinta site/corredor.js). Van en este orden; su
+# `dato` sale en el globito. No son estampitas (`objetos()` no las lista): se leen con `piezas()`.
 # Cada viaje lleva lo suyo (el personal lo cruzado en él; en uno de grupo, todos lo cruzado por el grupo).
 # Solo cuentan los lugares de en medio de la ruta: el destino ya tiene su escena y su sello. Lugar sin entrada = no cambia lo que lleva.
 valladolid:
@@ -38,3 +41,35 @@ haarlem:
   donde: cabeza
   dato: En Haarlem se armó la locura de los tulipanes de 1637.
   dato_en: Haarlem was the center of the 1637 tulip craze.
+grado:
+  pieza: baston
+  dato: Grado es famoso por su mercado de los jueves. Ya tienes con qué apoyarte, tu bastón.
+  dato_en: Grado is known for its Thursday market. Now you have something to lean on, your walking stick.
+tineo:
+  pieza: botas
+  dato: En Tineo se come con fabes, queso y sidra. Para lo que viene, unas buenas botas.
+  dato_en: In Tineo they eat beans, cheese and cider. For what's ahead, a good pair of boots.
+fonsagrada:
+  pieza: mochila
+  dato: A Fonsagrada está en lo alto de la sierra, y el queso es de aquí. Ya cargas tu mochila.
+  dato_en: A Fonsagrada sits high in the mountains, and the cheese is local. Now you carry your backpack.
+cadavo:
+  pieza: calabaza
+  dato: En O Cádavo el peregrino cuelga su calabaza para el agua. Ya cuelga la tuya.
+  dato_en: In O Cádavo pilgrims hang a gourd for water. Yours now hangs from your stick.
+san_romao:
+  pieza: sombrero
+  dato: San Romao da Retorta, pura campiña gallega, el sol pega, y ya tienes sombrero.
+  dato_en: San Romao da Retorta is pure Galician countryside, the sun bites, and now you have a hat.
+melide:
+  pieza: capa
+  dato: Melide es la capital del pulpo a feira. Y la lluvia gallega pide una buena capa.
+  dato_en: Melide is the capital of pulpo a feira. And Galician rain calls for a good cape.
+arzua:
+  pieza: concha
+  dato: Arzúa hace uno de los quesos más famosos de Galicia. Ya llevas la concha del peregrino.
+  dato_en: Arzúa makes one of Galicia's most famous cheeses. Now you wear the pilgrim's shell.
+fisterra:
+  pieza: concha_oro
+  dato: Fisterra, el fin del mundo, donde se quema la ropa y el sol se hunde. Tu concha ahora es dorada.
+  dato_en: Fisterra, the end of the world, where pilgrims burn their clothes here as the sun sinks. Your shell is now golden.

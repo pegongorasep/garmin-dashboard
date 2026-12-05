@@ -497,6 +497,23 @@ const estampaMuestra = (o, ganada) => {
     lista);
 }
 
+// Las piezas que se suman en el Camino de Santiago (viaje/objetos.yaml, `pieza`): el monito con las 7 y con la concha dorada de Fisterra, en sus 4 poses.
+if (typeof CORREDOR !== "undefined") {
+  const TODAS = ["baston", "botas", "mochila", "calabaza", "sombrero", "capa", "concha"];
+  const juego = (nombre, piezas) => h("div", { class: "cat-fila" }, h("h4", {}, nombre), h("div", { class: "cat-poses" }, ["quieto", "corre", "festeja", "gana"].map((p) => {
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("viewBox", "-44 -86 88 96");
+    svg.setAttribute("role", "img");
+    svg.setAttribute("aria-label", `${nombre}: ${p}`);
+    const m = CORREDOR.monito(svg, { reloj: true, color: "var(--viaje-g1)", piezas });
+    m.coloca(0, 0, 1, 1);
+    m.pose(p, 0);
+    return svg;
+  })));
+  def("Tu viaje", "Las piezas del Camino", "viaje/objetos.yaml", "Solo en el Camino de Santiago las piezas se suman: bastón (Grado), botas (Tineo), mochila (A Fonsagrada), calabaza (O Cádavo), sombrero (San Romao), capa (Melide) y concha (Arzúa); en Fisterra, la concha dorada. Cada una tiene su lugar y ninguna tapa a otra; el bastón y la calabaza siguen a la mano en todas las poses.",
+    juego("Solo el bastón", ["baston"]), juego("Con la mitad", TODAS.slice(0, 4)), juego("Las 7 piezas", TODAS), juego("En Fisterra", [...TODAS, "concha_oro"]));
+}
+
 // Celebraciones: la misma tarjeta que usará la app. Cada una carga en su cuadro final; ↻ Repetir la anima (una a la vez).
 const CELEBRACIONES = [
   ["sesion", "Sesión cumplida", {}, [T("sitio.celebra.l_hecha", { nombre: "Fácil", min: 32 }), T("sitio.celebra.l_llevas", { n: 3, total: 4 })]],

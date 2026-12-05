@@ -333,7 +333,9 @@ def para_hoy(db: Session, usuario: Usuario, hoy: date, saltados: set, con_activi
         viaje_lugares.revisar(db, tramos, "p", ruta, km, commit=True)
         camino = camino_de(vista, km)
         paso = datos_viaje.paso_publico(vista, km, idioma)   # lo que lleva el monito (sin él, la clave no sale)
-        return {"estado": "en_camino", **_tarjeta(db, usuario, salida, vista, camino["km"], sentido), **camino, **({"paso": paso} if paso else {})}
+        piezas = viaje_lugares.piezas_de(db, usuario.id) if datos_viaje.con_piezas(viaje.pais) else []   # solo en el Camino
+        return {"estado": "en_camino", **_tarjeta(db, usuario, salida, vista, camino["km"], sentido), **camino, **({"paso": paso} if paso else {}),
+                **({"piezas": piezas} if piezas else {})}
     except Exception:   # noqa: BLE001 - Hoy no depende del viaje
         log.exception("ui.viaje de usuario %s", usuario.id)
         db.rollback()

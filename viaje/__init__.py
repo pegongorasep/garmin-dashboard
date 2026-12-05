@@ -158,17 +158,46 @@ def objetos() -> dict:
         crudo = yaml.safe_load((CARPETA / "objetos.yaml").read_text(encoding="utf-8")) or {}
         for lid, x in crudo.items():
             _id_lugar(lid, "objetos")
+            if isinstance(x, dict) and "pieza" in x:
+                continue   # las piezas acumulables se leen con `piezas()`
             if not isinstance(x, dict) or x.get("objeto") not in OBJETOS or x.get("donde") not in DONDE or not x.get("dato"):
                 raise ViajeError(f"objetos/{lid}: pide objeto ({', '.join(OBJETOS)}), donde (cabeza|mano) y dato")
             _OBJETOS[lid] = {"objeto": x["objeto"], "donde": x["donde"], "dato": str(x["dato"]), "dato_en": str(x.get("dato_en") or "")}
     return _OBJETOS
 
 
+PIEZAS = ("baston", "botas", "mochila", "calabaza", "sombrero", "capa", "concha", "concha_oro")   # las que sabe pintar site/corredor.js
+_PIEZAS: dict = {}
+
+
+def piezas() -> dict:
+    """Las piezas acumulables de `viaje/objetos.yaml` (una vez por proceso): {id de lugar: {pieza, dato, dato_en}}, en el orden del archivo."""
+    if not _PIEZAS:
+        crudo = yaml.safe_load((CARPETA / "objetos.yaml").read_text(encoding="utf-8")) or {}
+        for lid, x in crudo.items():
+            if isinstance(x, dict) and "pieza" in x:
+                _id_lugar(lid, "objetos")
+                if x["pieza"] not in PIEZAS or not x.get("dato"):
+                    raise ViajeError(f"objetos/{lid}: pieza ({', '.join(PIEZAS)}) y dato")
+                _PIEZAS[lid] = {"pieza": x["pieza"], "dato": str(x["dato"]), "dato_en": str(x.get("dato_en") or "")}
+    return _PIEZAS
+
+
+def con_piezas(pais: str) -> bool:
+    """¿Las piezas se suman en este país? Sí si alguno de sus lugares da una pieza (hoy solo el Camino)."""
+    d = cargar(pais)
+    ids = {p["id"] for r in d["rutas"] + d["grupo"] for p in r["paradas"]}
+    return bool(ids & set(piezas()))
+
+
 def paso_de(ruta: dict, km: float, idioma: str = IDIOMA_BASE) -> dict | None:
     """Lo que el monito lleva con `km` avanzados en `ruta` (vista en su sentido): el último lugar de en medio ya cruzado que tenga entrada en
     `objetos.yaml`. -> {objeto, donde, dato, lugar} o None (aún no cruza ninguno; el destino no cuenta)."""
-    todos = objetos()
+    todos, sumas = objetos(), piezas()
     for p in reversed(ruta["paradas"][:-1]):
+        if p["km"] <= km + 1e-6 and p["id"] in sumas:   # una pieza: `objeto` es su nombre y `donde` «pieza» (solo para el globito)
+            o = sumas[p["id"]]
+            return {"lugar": p["id"], "objeto": o["pieza"], "donde": "pieza", "dato": o["dato_en"] if idioma == "en" and o["dato_en"] else o["dato"]}
         if p["km"] <= km + 1e-6 and p["id"] in todos:
             o = todos[p["id"]]
             dato = o["dato_en"] if idioma == "en" and o["dato_en"] else o["dato"]
