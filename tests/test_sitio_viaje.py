@@ -778,8 +778,9 @@ console.log(JSON.stringify({ sale, fuegos: de(noche, "v-esc-fuego").map((x) => N
 @con_node
 def test_las_28_escenas_de_las_ciudades_tienen_fondo_propio():
     r = _propios("console.log(JSON.stringify(ESCENAS.propias()));")
-    todas = {f"{tipo}-{c['id']}" for c in v.ciudades() for tipo in ("salida", "llegada")}
-    assert len(todas) == 28 and set(r) == todas and len(r) == 28
+    camino = {c["id"] for c in v.ciudades() if c["id"] in {"oviedo", "salas", "pola_allande", "grandas", "lugo", "santiago", "fisterra"}}   # C6 las hará
+    todas = {f"{tipo}-{c['id']}" for c in v.ciudades() if c["id"] not in camino for tipo in ("salida", "llegada")}
+    assert len(todas) == 28 and set(r) == todas and len(r) == 28 and len(camino) == 7
 
 
 @con_node

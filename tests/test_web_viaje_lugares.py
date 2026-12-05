@@ -84,12 +84,14 @@ def test_cada_lugar_tiene_un_id_fijo_y_uno_solo():
             assert abs(otro["lon"] - q["lon"]) < 0.05 and abs(otro["lat"] - q["lat"]) < 0.05, q["id"]   # el mismo punto
             assert por_nombre.setdefault(q["nombre"], q["id"]) == q["id"], q["nombre"]
             assert [x["id"] for x in [datos_viaje.cargar(pais, "en")["inicio"]]] == [p["inicio"]["id"]]   # no depende del idioma
-    assert len(destinos) == 14 and {"merida", "la_haya", "chichen_itza"} <= destinos
+    assert len(destinos) == 20 and {"merida", "la_haya", "chichen_itza"} <= destinos
     # los ids ya guardados en la base no se pueden cambiar
     assert set(por_id) == {"merida", "dzibilchaltun", "progreso", "tixkokob", "izamal", "hoctun", "chichen_itza", "uxmal", "hopelchen",
                            "campeche", "valladolid", "cancun", "bacalar", "tulum", "la_haya", "leiden", "keukenhof", "delft", "rotterdam",
                            "kinderdijk", "haarlem", "amsterdam", "utrecht", "amersfoort", "zwolle", "giethoorn", "eindhoven",
-                           "maastricht", "groninga", "arnhem", "leeuwarden", "den_oever", "alkmaar"}
+                           "maastricht", "groninga", "arnhem", "leeuwarden", "den_oever", "alkmaar",
+                           "oviedo", "grado", "salas", "tineo", "pola_allande", "grandas", "fonsagrada", "cadavo", "lugo", "san_romao", "melide",
+                           "arzua", "santiago", "negreira", "olveiroa", "cee", "fisterra"}
 
 
 def test_un_lugar_sin_id_truena():

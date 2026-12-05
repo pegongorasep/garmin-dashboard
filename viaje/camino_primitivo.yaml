@@ -1,0 +1,119 @@
+# Ruta de «Tu viaje»: Camino de Santiago – Primitivo. Mismo formato que yucatan.yaml. Agregar una ruta = agregar un bloque a `rutas` (personales) o `grupo`.
+# Cada parada: [id, nombre, longitud, latitud, km desde el inicio, dibujo, nombre en inglés (opcional)]. La última parada = km de la ruta.
+# `id` = el del lugar: fijo para siempre (se guarda en la base y nombra sus escenas), el mismo en todas las rutas, no cambia con el nombre ni el idioma.
+# Opcionales en inglés: `nombre_en` y `corto_en` del país, `nombre_en` y `dato_en` de cada ruta, 6.º elemento de `inicio` ([id, nombre, longitud, latitud, dibujo, nombre en inglés]). Sin ellos sale el español.
+# Km desde Oviedo (aprox.) de fuentes públicas del Camino; ver docs/PLAN_CAMINO.md. Fisterra es la continuación a pie hasta el fin del mundo.
+pais: camino_primitivo
+nombre: Camino de Santiago – Primitivo
+nombre_en: Camino de Santiago – Primitive Way
+corto: Camino Primitivo
+corto_en: Primitive Way
+inicio: [oviedo, Oviedo, -5.845, 43.361, catedral]
+costa: [[-3.0, 43.45], [-4.75, 43.42], [-5.06, 43.46], [-5.4, 43.5], [-5.66, 43.55], [-5.85, 43.66], [-5.93, 43.575], [-6.15, 43.58], [-6.54, 43.55], [-6.72, 43.55], [-6.94, 43.57], [-7.04, 43.54], [-7.25, 43.57], [-7.6, 43.68], [-7.68, 43.79], [-7.87, 43.77], [-8.05, 43.66], [-8.33, 43.57], [-8.3, 43.5], [-8.4, 43.37], [-8.65, 43.33], [-8.81, 43.32], [-8.97, 43.22], [-9.21, 43.17], [-9.18, 43.13], [-9.22, 43.08], [-9.3, 42.9], [-9.22, 42.86], [-9.1, 42.85], [-9.06, 42.77], [-8.89, 42.78], [-9.09, 42.57], [-8.93, 42.4], [-8.85, 42.2], [-8.88, 41.9], [-8.8, 40.0], [-3.0, 40.0]]
+agua: null
+isla: [-9.07, 42.48, 0.03, 0.05]
+deco: [horreo, vaca]
+mar: [pesquero, velero]
+rutas:
+  - id: salas
+    nombre: Salas
+    km: 47
+    paradas:
+      - [grado, Grado, -6.073, 43.386, 25, horreo]
+      - [salas, Salas, -6.264, 43.413, 47, torre]
+    dato: La Colegiata de Salas guarda la tumba del fundador de la Universidad de Oviedo.
+    dato_en: The Salas collegiate church holds the tomb of the founder of the University of Oviedo.
+  - id: pola_allande
+    nombre: Pola de Allande
+    km: 94
+    paradas:
+      - [grado, Grado, -6.073, 43.386, 25, horreo]
+      - [salas, Salas, -6.264, 43.413, 47, torre]
+      - [tineo, Tineo, -6.416, 43.337, 66, pueblo]
+      - [pola_allande, Pola de Allande, -6.614, 43.267, 94, iglesia]
+    dato: En Tineo la cocina es de montaña, con sus fabes, queso y sidra.
+    dato_en: Cooking in Tineo is mountain food, with its beans, cheese and cider.
+  - id: grandas
+    nombre: Grandas de Salime
+    km: 131
+    paradas:
+      - [grado, Grado, -6.073, 43.386, 25, horreo]
+      - [salas, Salas, -6.264, 43.413, 47, torre]
+      - [tineo, Tineo, -6.416, 43.337, 66, pueblo]
+      - [pola_allande, Pola de Allande, -6.614, 43.267, 94, iglesia]
+      - [grandas, Grandas de Salime, -6.868, 43.215, 131, presa]
+    dato: Su embalse, de más de 100 metros de altura, inundó un valle entero.
+    dato_en: Its dam, over 100 meters tall, flooded a whole valley.
+  - id: lugo
+    nombre: Lugo
+    km: 212
+    paradas:
+      - [grado, Grado, -6.073, 43.386, 25, horreo]
+      - [salas, Salas, -6.264, 43.413, 47, torre]
+      - [tineo, Tineo, -6.416, 43.337, 66, pueblo]
+      - [pola_allande, Pola de Allande, -6.614, 43.267, 94, iglesia]
+      - [grandas, Grandas de Salime, -6.868, 43.215, 131, presa]
+      - [fonsagrada, A Fonsagrada, -7.059, 43.127, 157, pueblo]
+      - [cadavo, O Cádavo, -7.31, 43.03, 182, pueblo]
+      - [lugo, Lugo, -7.556, 43.012, 212, muralla]
+    dato: La muralla romana de Lugo mide unos 2 km y es Patrimonio de la Humanidad.
+    dato_en: Lugo's Roman wall is about 2 km long and a World Heritage Site.
+  - id: santiago
+    nombre: Santiago de Compostela
+    km: 313
+    paradas:
+      - [grado, Grado, -6.073, 43.386, 25, horreo]
+      - [salas, Salas, -6.264, 43.413, 47, torre]
+      - [tineo, Tineo, -6.416, 43.337, 66, pueblo]
+      - [pola_allande, Pola de Allande, -6.614, 43.267, 94, iglesia]
+      - [grandas, Grandas de Salime, -6.868, 43.215, 131, presa]
+      - [fonsagrada, A Fonsagrada, -7.059, 43.127, 157, pueblo]
+      - [cadavo, O Cádavo, -7.31, 43.03, 182, pueblo]
+      - [lugo, Lugo, -7.556, 43.012, 212, muralla]
+      - [san_romao, San Romao da Retorta, -7.72, 42.95, 232, iglesia]
+      - [melide, Melide, -8.0, 42.915, 260, pueblo]
+      - [arzua, Arzúa, -8.16, 42.93, 274, horreo]
+      - [santiago, Santiago de Compostela, -8.544, 42.878, 313, catedral]
+    dato: Al llegar, el Camino Primitivo se junta con el Francés para entrar a la catedral.
+    dato_en: At the end, the Primitive Way joins the French Way to enter the cathedral.
+  - id: fisterra
+    nombre: Fisterra
+    km: 400
+    paradas:
+      - [grado, Grado, -6.073, 43.386, 25, horreo]
+      - [salas, Salas, -6.264, 43.413, 47, torre]
+      - [tineo, Tineo, -6.416, 43.337, 66, pueblo]
+      - [pola_allande, Pola de Allande, -6.614, 43.267, 94, iglesia]
+      - [grandas, Grandas de Salime, -6.868, 43.215, 131, presa]
+      - [fonsagrada, A Fonsagrada, -7.059, 43.127, 157, pueblo]
+      - [cadavo, O Cádavo, -7.31, 43.03, 182, pueblo]
+      - [lugo, Lugo, -7.556, 43.012, 212, muralla]
+      - [san_romao, San Romao da Retorta, -7.72, 42.95, 232, iglesia]
+      - [melide, Melide, -8.0, 42.915, 260, pueblo]
+      - [arzua, Arzúa, -8.16, 42.93, 274, horreo]
+      - [santiago, Santiago de Compostela, -8.544, 42.878, 313, catedral]
+      - [negreira, Negreira, -8.74, 42.906, 334, puente]
+      - [olveiroa, Olveiroa, -9.04, 42.94, 367, horreo]
+      - [cee, Cee, -9.19, 42.955, 386, pueblo]
+      - [fisterra, Fisterra, -9.264, 42.907, 400, faro]
+    dato: En Fisterra los romanos creyeron ver el final de la tierra, donde el sol se hunde en el mar.
+    dato_en: In Fisterra the Romans believed they saw the end of the land, where the sun sinks into the sea.
+grupo:
+  - id: santiago
+    nombre: Santiago de Compostela
+    km: 313
+    paradas:
+      - [grado, Grado, -6.073, 43.386, 25, horreo]
+      - [salas, Salas, -6.264, 43.413, 47, torre]
+      - [tineo, Tineo, -6.416, 43.337, 66, pueblo]
+      - [pola_allande, Pola de Allande, -6.614, 43.267, 94, iglesia]
+      - [grandas, Grandas de Salime, -6.868, 43.215, 131, presa]
+      - [fonsagrada, A Fonsagrada, -7.059, 43.127, 157, pueblo]
+      - [cadavo, O Cádavo, -7.31, 43.03, 182, pueblo]
+      - [lugo, Lugo, -7.556, 43.012, 212, muralla]
+      - [san_romao, San Romao da Retorta, -7.72, 42.95, 232, iglesia]
+      - [melide, Melide, -8.0, 42.915, 260, pueblo]
+      - [arzua, Arzúa, -8.16, 42.93, 274, horreo]
+      - [santiago, Santiago de Compostela, -8.544, 42.878, 313, catedral]
+    dato: Al llegar, el Camino Primitivo se junta con el Francés para entrar a la catedral.
+    dato_en: At the end, the Primitive Way joins the French Way to enter the cathedral.

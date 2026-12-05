@@ -393,7 +393,7 @@ def test_pasaporte_vacio_trae_un_hueco_por_ruta_personal_y_lista_blanca(web_ctx)
     p = cl.get("/api/viaje").json()["pasaporte"]
     assert set(p) == CLAVES_PAS and p["total"] == 0 and p["texto_total"] == "0 sellos" and p["orden"] == []
     hoja = p["hojas"][0]
-    assert [h["pais"] for h in p["hojas"]] == ["yucatan", "holanda"]
+    assert [h["pais"] for h in p["hojas"]] == ["yucatan", "holanda", "camino_primitivo"]
     assert set(hoja) == CLAVES_HOJA and hoja["pais"] == "yucatan" and hoja["cuenta"] == "0 de 5"
     assert [x["ruta"] for x in hoja["sellos"]] == ["progreso", "izamal", "chichen", "campeche", "cancun"]
     assert all(set(x) == CLAVES_SELLO and not x["hecho"] and x["fecha"] == "" and "termina la ruta" in x["detalle"] for x in hoja["sellos"])
@@ -410,7 +410,7 @@ def test_pasaporte_sello_hecho_con_fecha_y_sello_de_grupo_y_ruta_perdida(web_ctx
         db.commit()
     p = cl.get("/api/viaje").json()["pasaporte"]
     hoja = p["hojas"][0]
-    assert [h["pais"] for h in p["hojas"]] == ["yucatan", "holanda"]
+    assert [h["pais"] for h in p["hojas"]] == ["yucatan", "holanda", "camino_primitivo"]
     por = {(x["ruta"], x["grupo"]): x for x in hoja["sellos"]}
     prog = por[("progreso", False)]
     assert prog["hecho"] and prog["fecha"] == "25 nov 2026" and prog["detalle"] == "Progreso: 35 km. Lo ganaste el 25 nov 2026." and prog["dibujo"]
@@ -444,7 +444,7 @@ def test_pasaporte_en_ingles_y_otra_persona_no_ve_mis_sellos(web_ctx):
 def test_empezar_en_holanda_y_ver_rutas_con_pais_en_la_lista_blanca(web_ctx):
     uid, cl = listo(web_ctx)
     d = cl.get("/api/viaje").json()
-    assert d["pais"]["id"] == "yucatan" and [p["id"] for p in d["paises"]] == ["yucatan", "holanda"] and d["previa"] is False
+    assert d["pais"]["id"] == "yucatan" and [p["id"] for p in d["paises"]] == ["yucatan", "holanda", "camino_primitivo"] and d["previa"] is False
     h = cl.get("/api/viaje?pais=holanda").json()   # solo para mirar: no empieza nada
     assert h["pais"] == {"id": "holanda", "nombre": "Países Bajos", "corto": "Holanda"} and h["estado"] == "sin_empezar" and h["previa"] is False
     assert [r["id"] for r in h["rutas"]] == ["keukenhof", "kinderdijk", "amsterdam", "giethoorn", "maastricht"] and h["mapa"]["inicio"]["nombre"] == "La Haya"
@@ -504,7 +504,7 @@ def test_cambiar_de_pais_solo_al_llegar_y_lo_que_sobra_pasa(web_ctx):
     with web_ctx.sesiones() as db:
         assert [(s.pais, s.ruta) for s in db.scalars(sa.select(Sello))] == [("yucatan", "progreso")]   # el sello de antes se queda
     pas = d["pasaporte"]
-    assert [h["pais"] for h in pas["hojas"]] == ["yucatan", "holanda"] and pas["hojas"][0]["cuenta"] == "1 de 5" and pas["hojas"][1]["cuenta"] == "0 de 5"
+    assert [h["pais"] for h in pas["hojas"]] == ["yucatan", "holanda", "camino_primitivo"] and pas["hojas"][0]["cuenta"] == "1 de 5" and pas["hojas"][1]["cuenta"] == "0 de 5"
     assert elegir(cl, "progreso", pais="yucatan").status_code == 400   # y otra vez en camino: no vuelve a cambiar
     corrida(web_ctx, uid, "b", "2026-11-26", 30)   # 5 + 30 = 35 >= 32: llega a Keukenhof con sello de Holanda
     d = cl.get("/api/viaje").json()

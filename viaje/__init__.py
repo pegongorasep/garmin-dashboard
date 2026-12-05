@@ -6,7 +6,7 @@ from pathlib import Path
 import yaml
 
 CARPETA = Path(__file__).parent
-PAISES = ("yucatan", "holanda")   # el primero es el que se ve si nadie ha elegido
+PAISES = ("yucatan", "holanda", "camino_primitivo")   # el primero es el que se ve si nadie ha elegido
 IDIOMA_BASE = "es"   # los textos del yaml están en español; `nombre_en` y `dato_en` son opcionales (sin ellos, sale el español)
 
 

@@ -547,7 +547,7 @@ def test_resumen_en_la_pagina_del_grupo(m, web_ctx):
 
 def test_grupo_en_holanda_ver_pais_y_cambiar_al_llegar(m):
     a = m.ver("Ana").json()
-    assert a["pais"]["id"] == "yucatan" and [p["id"] for p in a["paises"]] == ["yucatan", "holanda"] and a["previa"] is False
+    assert a["pais"]["id"] == "yucatan" and [p["id"] for p in a["paises"]] == ["yucatan", "holanda", "camino_primitivo"] and a["previa"] is False
     h = m.cl["Beto"].get(f"/api/grupos/{m.gid}/viaje?pais=holanda").json()   # un miembro también puede mirar
     ids = [r["id"] for r in h["rutas"]]
     assert h["pais"]["id"] == "holanda" and ids[:3] == ["maastricht", "groninga", "vuelta_holanda"] and len(ids) == len(set(ids)) == 7

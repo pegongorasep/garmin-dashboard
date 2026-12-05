@@ -20,7 +20,8 @@ def test_el_yaml_de_yucatan_vale():
 def test_las_ciudades_con_escenas_son_el_inicio_y_los_destinos():
     lista = viaje.ciudades()
     assert [c["id"] for c in lista] == ["merida", "progreso", "izamal", "chichen_itza", "campeche", "cancun", "bacalar",
-                                        "la_haya", "keukenhof", "kinderdijk", "amsterdam", "giethoorn", "maastricht", "groninga"]
+                                        "la_haya", "keukenhof", "kinderdijk", "amsterdam", "giethoorn", "maastricht", "groninga",
+                                        "oviedo", "salas", "pola_allande", "grandas", "lugo", "santiago", "fisterra"]
     por = {c["id"]: c for c in lista}
     # ida: sale de Mérida y llega al destino; regreso: sale del destino hacia Mérida
     assert por["merida"]["salida"] == {"nombre": "Progreso", "km": 35, "dibujo": "faro"}
