@@ -1,0 +1,99 @@
+"""Anotar caminata (modo sencillo, S3): `/caminata/nueva`. Solo la propia persona (sin ruta `/a/<id>`).
+Guarda una `ActividadManual` de tipo `caminar` con la validación de `manual.py`; el monito del viaje avanza solo con esos km."""
+from datetime import date, timedelta
+
+from fastapi import APIRouter, Depends, Request
+from fastapi.responses import RedirectResponse
+from sqlalchemy import select
+
+from . import manual
+from .ajustes_web import crudo_de, hoy_de
+from .deps import actual, formulario, get_db, render
+from .modelos import ActividadManual, MiembroGrupo
+
+router = APIRouter()
+MAX_KM = 100
+DIAS = ("hoy", "ayer", "otro")
+
+
+def _entero(texto) -> int | None:
+    """Entero >= 0 de un campo h o min; None si está vacío; ValueError si no vale."""
+    t = str(texto or "").strip()
+    if not t:
+        return None
+    if not t.isdigit() or len(t) > 4:
+        raise ValueError(t)
+    return int(t)
+
+
+def _fecha(campos, hoy: date) -> str:
+    dia = campos.get("dia")
+    if dia == "hoy":
+        return hoy.isoformat()
+    if dia == "ayer":
+        return (hoy - timedelta(days=1)).isoformat()
+    return str(campos.get("fecha") or "").strip()
+
+
+def validar(campos, hoy: date) -> tuple[dict | None, dict]:
+    """(datos de ActividadManual, errores {campo: clave i18n}). Campos: dia, fecha, km, h, min."""
+    errores: dict = {}
+    km = str(campos.get("km") or "").strip()
+    try:
+        n = manual._num(km)
+        if n is not None and n > MAX_KM:
+            errores["km"] = "web.caminata.err.km_mucho"
+    except ValueError:
+        pass   # lo dice manual.validar
+    total = None
+    try:
+        h, m = _entero(campos.get("h")), _entero(campos.get("min"))
+        if h is None and m is None:
+            errores["tiempo"] = "web.manual.err.tiempo_falta"
+        else:
+            total = (h or 0) * 60 + (m or 0)
+            if total == 0:
+                errores["tiempo"] = "web.caminata.err.tiempo_cero"
+            elif total > manual.MAX_DURACION_S // 60:
+                errores["tiempo"] = "web.caminata.err.tiempo_mucho"
+    except ValueError:
+        errores["tiempo"] = "web.manual.err.tiempo"
+    entrada = {"tipo": "caminar", "fecha": _fecha(campos, hoy), "distancia": km,
+               "tiempo": f"{total // 60}:{total % 60:02d}:00" if total and "tiempo" not in errores else ""}
+    datos, otros = manual.validar(entrada, hoy)
+    for k, v in otros.items():
+        if k == "distancia":
+            errores.setdefault("km", v)
+        elif k != "tiempo":
+            errores.setdefault(k, v)
+    return (None, errores) if errores else (datos, {})
+
+
+def _pantalla(request, db, usuario, hoy, v, errores=None, status=200):
+    grupos = db.scalar(select(MiembroGrupo.id).where(MiembroGrupo.usuario_id == usuario.id, MiembroGrupo.pausado.is_(False)).limit(1))
+    return render(request, "caminata.html", status=status, atleta=usuario, pref="", v=v, errores=errores or {},
+                  hoy=hoy.isoformat(), con_grupo=grupos is not None)
+
+
+@router.get("/caminata/nueva")
+def nueva(request: Request, usuario=Depends(actual), db=Depends(get_db)):
+    if usuario is None:
+        return RedirectResponse("/entrar", 303)
+    hoy = hoy_de(request.app.state.reloj, crudo_de(db, usuario))
+    return _pantalla(request, db, usuario, hoy, {"dia": "hoy"})
+
+
+@router.post("/caminata/nueva")
+def guardar(request: Request, form=Depends(formulario), usuario=Depends(actual), db=Depends(get_db)):
+    if usuario is None:
+        return RedirectResponse("/entrar", 303)
+    hoy = hoy_de(request.app.state.reloj, crudo_de(db, usuario))
+    campos = dict(form.items())
+    if campos.get("dia") not in DIAS:
+        campos["dia"] = "hoy"
+    datos, errores = validar(campos, hoy)
+    if errores:
+        return _pantalla(request, db, usuario, hoy, campos, errores, status=400)
+    db.add(ActividadManual(usuario_id=usuario.id, **datos))
+    db.commit()
+    return RedirectResponse("/#viaje", 303)

@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% from "componentes.html" import boton, aviso %}
+{% block titulo %}{{ t("web.caminata.titulo_pagina") }}{% endblock %}
+{% block contenido %}
+{% include "_nav.html" %}
+{% set dia = v.get('dia') if v.get('dia') in ['hoy', 'ayer', 'otro'] else 'hoy' %}
+<h1 class="pag-t">{{ t("web.caminata.titulo") }}</h1>
+{% if errores %}{% call aviso("bad", rol="alert") %}{{ t("web.manual.revisa") }}{% endcall %}{% endif %}
+<form class="pila cam-form" method="post" action="/caminata/nueva" data-un-envio>
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <fieldset class="cam-dias" role="radiogroup" aria-label="{{ t('web.caminata.cuando') }}">
+    <legend class="campo-t">{{ t("web.caminata.cuando") }}</legend>
+    {% for k in ['hoy', 'ayer', 'otro'] %}
+    <label><input type="radio" name="dia" value="{{ k }}"{% if dia == k %} checked{% endif %}><span>{{ t("web.caminata.dia." ~ k) }}</span></label>
+    {% endfor %}
+  </fieldset>
+  <div class="cam-fecha" id="cam-fecha">
+    <label class="campo{% if errores.fecha %} error{% endif %}">
+      <span class="campo-t">{{ t("web.caminata.fecha") }}</span>
+      <input type="date" name="fecha" value="{{ v.get('fecha', '') }}" max="{{ hoy }}">
+      {% if errores.fecha %}<span class="error-t" role="alert"><span class="badge bad">✕</span>{{ t(errores.fecha) }}</span>{% endif %}
+    </label>
+  </div>
+  <label class="campo{% if errores.km %} error{% endif %}">
+    <span class="campo-t">{{ t("web.caminata.km") }}</span>
+    <input class="cam-grande" type="text" name="km" value="{{ v.get('km', '') }}" inputmode="decimal" autocomplete="off" placeholder="3.2">
+    {% if errores.km %}<span class="error-t" role="alert"><span class="badge bad">✕</span>{{ t(errores.km) }}</span>{% endif %}
+  </label>
+  <fieldset class="cam-tiempo">
+    <legend class="campo-t">{{ t("web.caminata.tiempo") }}</legend>
+    <div class="cam-hm">
+      <label><input class="cam-grande" type="text" name="h" value="{{ v.get('h', '') }}" inputmode="numeric" autocomplete="off" placeholder="0" aria-label="{{ t('web.caminata.horas') }}"><span>{{ t("web.caminata.h") }}</span></label>
+      <label><input class="cam-grande" type="text" name="min" value="{{ v.get('min', '') }}" inputmode="numeric" autocomplete="off" placeholder="45" aria-label="{{ t('web.caminata.minutos') }}"><span>{{ t("web.caminata.min") }}</span></label>
+    </div>
+    {% if errores.tiempo %}<span class="error-t" role="alert"><span class="badge bad">✕</span>{{ t(errores.tiempo) }}</span>{% endif %}
+  </fieldset>
+  <p class="cam-aviso">{{ t("web.caminata.grupo_ve") if con_grupo else t("web.caminata.solo_monito") }}</p>
+  <div class="acciones">
+    {{ boton(t("comun.guardar"), tipo="submit") }}
+    {{ boton(t("comun.cancelar"), "sec", href="/#viaje") }}
+  </div>
+</form>
+{% endblock %}
+{% block scripts %}<script src="{{ '/estaticos/un_envio.js'|est }}"></script><script src="{{ '/estaticos/caminata.js'|est }}"></script>{% endblock %}

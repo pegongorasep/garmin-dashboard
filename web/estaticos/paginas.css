@@ -343,3 +343,20 @@ form:has(input[name="objetivo"][value="carrera"]:checked) .pn-carrera { display:
 /* Modo sencillo: el contenido de las páginas crece junto */
 [data-letra=grande] body.pagina > .caja { zoom: 1.2; }
 [data-letra=muy_grande] body.pagina > .caja { zoom: 1.4; }
+
+/* Anotar caminata (modo sencillo) */
+.cam-dias { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-8); border: 0; padding: 0; margin: 0; }
+.cam-dias legend { grid-column: 1 / -1; padding: 0; margin-bottom: var(--space-8); }
+.cam-dias label { position: relative; }
+.cam-dias input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.cam-dias span { display: flex; align-items: center; justify-content: center; min-height: 64px; box-sizing: border-box; border: 1px solid var(--axis); border-radius: var(--radius-control); font: 400 18px/24px var(--font-sans); color: var(--ink); background: var(--page); text-align: center; }
+.cam-dias input:checked + span { border-color: var(--ink); box-shadow: 0 0 0 2px var(--ink); }   /* sin negritas: elegir no cambia el ancho */
+.cam-dias input:focus-visible + span { outline: 2px solid var(--ink); outline-offset: 2px; }
+.cam-fecha { min-height: 6em; }   /* el lugar de la fecha se queda aunque se oculte */
+.cam-fecha.oculta { visibility: hidden; }
+.cam-grande { font-size: 24px; line-height: 32px; min-height: 56px; }
+.cam-tiempo { border: 0; padding: 0; margin: 0; }
+.cam-hm { display: flex; gap: var(--space-12); }
+.cam-hm label { display: flex; align-items: center; gap: var(--space-8); flex: 1; }
+.cam-hm input { width: 100%; min-width: 0; }
+.cam-aviso { margin: 0; padding: var(--space-12); border: 1px solid var(--axis); border-radius: var(--radius-control); font: 400 16px/22px var(--font-sans); }
