@@ -25,7 +25,7 @@ const ESCENAS = (() => {
   // solo. Dejar libre arriba (y < 100: ahí va el texto); en la salida, a la derecha (x > 270, y de 190 a 260) va el letrero del destino.
   // En una llegada, si el fondo tiene abajo algo que no se debe tapar, `pinta.deja = [x0, x1]`: los corredores paran antes de x0 si caben a su
   // tamaño (y el sello cae abajo); si no, de x1 a la derecha, más chicos si hace falta (y el sello cae arriba).
-  // Los fondos de cada país van en su archivo (escenas_yucatan.js, escenas_holanda.js), con las piezas de `ESCENAS.util`.
+  // Los fondos de cada país van en su archivo (escenas_yucatan.js, escenas_holanda.js, escenas_camino_primitivo.js), con las piezas de `ESCENAS.util`.
   function suelo(svg) {
     el("path", { d: "M0 300Q62 232 132 292Q196 252 266 294Q334 238 400 282V390H0Z", fill: col("mata") }, svg);
     el("path", { d: "M0 318Q86 284 176 312Q282 288 400 310V390H0Z", fill: col("tierra") }, svg);

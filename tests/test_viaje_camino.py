@@ -62,10 +62,10 @@ def test_cada_lugar_cae_en_tierra_y_el_mar_y_la_isla_quedan_fuera():
     assert not _dentro(p["isla"][0], p["isla"][1], p["costa"])   # Sálvora, aparte de la costa
 
 
-def test_sus_ciudades_salen_con_escena_generica():
+def test_sus_ciudades_tienen_escena_propia():
     ciudades = {c["id"]: c for c in viaje.ciudades()}
     for lid in ("oviedo", "santiago", "salas", "lugo", "fisterra"):
         assert lid in ciudades and ciudades[lid]["dibujo"], lid
-    propias = "".join((SITE / n).read_text(encoding="utf-8") for n in ("escenas_yucatan.js", "escenas_holanda.js"))
-    for lid in ("oviedo", "santiago", "salas", "lugo", "grandas", "fisterra"):
-        assert not re.search(rf"(salida|llegada)-{lid}\b", propias)   # sin fondo propio: sale la genérica (C6 las hará)
+    propias = "".join((SITE / n).read_text(encoding="utf-8") for n in ("escenas_camino_primitivo.js",))
+    for lid in ("oviedo", "santiago", "salas", "lugo", "grandas", "fisterra", "pola_allande"):
+        assert re.search(rf'registrar\("salida-{lid}"', propias) and re.search(rf'registrar\("llegada-{lid}"', propias)

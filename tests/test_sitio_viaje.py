@@ -221,7 +221,7 @@ def test_el_corredor_se_pide_solo_al_abrir_tu_viaje_y_sin_colores_sueltos():
     assert "corredor.js" in ESTATICOS_SITE
     assert 'id="dif-escenas-js" href="escenas.js"' in indice and '<script src="escenas.js"' not in indice
     assert "escenas.js" in ESTATICOS_SITE and indice.index("dif-corredor-js") < indice.index("dif-escenas-js") < indice.index("dif-viaje-js")
-    for nombre in ("corredor.js", "viaje_dibujos.js", "viaje_hoy.js", "escenas.js", "escenas_yucatan.js", "escenas_holanda.js", "viaje.js"):
+    for nombre in ("corredor.js", "viaje_dibujos.js", "viaje_hoy.js", "escenas.js", "escenas_yucatan.js", "escenas_holanda.js", "escenas_camino_primitivo.js", "viaje.js"):
         assert not re.search(r"#[0-9a-fA-F]{6}\b|\brgba?\(", (SITE / nombre).read_text(encoding="utf-8")), nombre
 
 
@@ -656,16 +656,19 @@ console.log(JSON.stringify({ segmento, nivel: estado.nivel, slots: slots(), vuel
     assert r == {"segmento": True, "nivel": "pasaporte", "slots": ["yucatan/progreso/p", "yucatan/izamal/p"], "vuelve": True}
 
 
-# ── fondos propios (escenas_yucatan.js, escenas_holanda.js) ──
+# ── fondos propios (escenas_yucatan.js, escenas_holanda.js, escenas_camino_primitivo.js) ──
 PROPIAS = ["salida-merida", "llegada-merida", "salida-progreso", "llegada-progreso", "salida-izamal", "llegada-izamal",
            "salida-chichen_itza", "llegada-chichen_itza", "salida-campeche", "llegada-campeche",
            "salida-cancun", "llegada-cancun", "salida-bacalar", "llegada-bacalar",
            "salida-la_haya", "llegada-la_haya", "salida-keukenhof", "llegada-keukenhof",
            "salida-kinderdijk", "llegada-kinderdijk", "salida-amsterdam", "llegada-amsterdam",
-           "salida-giethoorn", "llegada-giethoorn", "salida-maastricht", "llegada-maastricht", "salida-groninga", "llegada-groninga"]
+           "salida-giethoorn", "llegada-giethoorn", "salida-maastricht", "llegada-maastricht", "salida-groninga", "llegada-groninga",
+           "salida-oviedo", "llegada-oviedo", "salida-salas", "llegada-salas", "salida-pola_allande", "llegada-pola_allande",
+           "salida-grandas", "llegada-grandas", "salida-lugo", "llegada-lugo", "salida-santiago", "llegada-santiago",
+           "salida-fisterra", "llegada-fisterra"]
 
 def _propios(js):
-    fondos = "".join((SITE / n).read_text(encoding="utf-8") for n in ("escenas_yucatan.js", "escenas_holanda.js"))
+    fondos = "".join((SITE / n).read_text(encoding="utf-8") for n in ("escenas_yucatan.js", "escenas_holanda.js", "escenas_camino_primitivo.js"))
     return _reproductor(fondos + """
 const mira = (extra) => { const e = ESCENAS.armar(o(extra)); [0, 700, 2500, 3950, 4600, 5300, 6100, e.dura].forEach((ms) => e.pinta(ms)); return e; };
 const de = (e, clase) => todos(e.svg).filter((x) => x.attrs && x.attrs.class === clase);
@@ -776,11 +779,10 @@ console.log(JSON.stringify({ sale, fuegos: de(noche, "v-esc-fuego").map((x) => N
 
 
 @con_node
-def test_las_28_escenas_de_las_ciudades_tienen_fondo_propio():
+def test_las_42_escenas_de_las_ciudades_tienen_fondo_propio():
     r = _propios("console.log(JSON.stringify(ESCENAS.propias()));")
-    camino = {c["id"] for c in v.ciudades() if c["id"] in {"oviedo", "salas", "pola_allande", "grandas", "lugo", "santiago", "fisterra"}}   # C6 las hará
-    todas = {f"{tipo}-{c['id']}" for c in v.ciudades() if c["id"] not in camino for tipo in ("salida", "llegada")}
-    assert len(todas) == 28 and set(r) == todas and len(r) == 28 and len(camino) == 7
+    todas = {f"{tipo}-{c['id']}" for c in v.ciudades() for tipo in ("salida", "llegada")}
+    assert len(todas) == 42 and set(r) == todas and len(r) == 42
 
 
 @con_node
@@ -833,18 +835,20 @@ const h = (tag, at) => ({ ...at, remove() {} });
 """ + carga + """
 const una = async (...rotos) => { pedidos = []; falla = new Set(rotos); delete diferidos.viaje; for (const n of Object.values(nombres)) delete globalThis[n];
   return cargarViaje().then(() => [true, pedidos], () => [false, pedidos]); };
-(async () => console.log(JSON.stringify([await una(), await una("dif-escenas-yucatan-js", "dif-escenas-holanda-js"), await una("dif-escenas-js")])))();
+(async () => console.log(JSON.stringify([await una(), await una("dif-escenas-yucatan-js", "dif-escenas-holanda-js", "dif-escenas-camino-primitivo-js"), await una("dif-escenas-js")])))();
 """
     r = subprocess.run(["node", "-"], input=js, capture_output=True, text=True)
     assert r.returncode == 0, r.stderr[-1500:]
     bien, sin_fondos, sin_reproductor = json.loads(r.stdout)
-    todos = ["dif-corredor-js", "dif-viaje-dibujos-js", "dif-escenas-js", "dif-escenas-yucatan-js", "dif-escenas-holanda-js", "dif-viaje-js"]
+    todos = ["dif-corredor-js", "dif-viaje-dibujos-js", "dif-escenas-js", "dif-escenas-yucatan-js", "dif-escenas-holanda-js", "dif-escenas-camino-primitivo-js", "dif-viaje-js"]
     assert bien == [True, todos] and sin_fondos == [True, todos] and sin_reproductor == [False, todos[:3]]
     indice = (SITE / "index.html").read_text(encoding="utf-8")
     assert 'id="dif-escenas-yucatan-js" href="escenas_yucatan.js"' in indice and '<script src="escenas_yucatan.js"' not in indice
     assert "escenas_yucatan.js" in ESTATICOS_SITE
     assert 'id="dif-escenas-holanda-js" href="escenas_holanda.js"' in indice and '<script src="escenas_holanda.js"' not in indice
     assert "escenas_holanda.js" in ESTATICOS_SITE
+    assert 'id="dif-escenas-camino-primitivo-js" href="escenas_camino_primitivo.js"' in indice and '<script src="escenas_camino_primitivo.js"' not in indice
+    assert "escenas_camino_primitivo.js" in ESTATICOS_SITE
 
 
 @con_node

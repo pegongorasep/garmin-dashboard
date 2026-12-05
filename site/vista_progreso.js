@@ -75,7 +75,7 @@ function cargarViaje() {
   if (diferidos.viaje) return diferidos.viaje;
   const js = document.getElementById("dif-viaje-js"), css = document.getElementById("dif-viaje-css"), mono = document.getElementById("dif-corredor-js");
   const escenas = document.getElementById("dif-escenas-js"), dibujos = document.getElementById("dif-viaje-dibujos-js");
-  const lugares = ["dif-escenas-yucatan-js", "dif-escenas-holanda-js"].map((id) => document.getElementById(id));   // los fondos propios de cada país
+  const lugares = ["dif-escenas-yucatan-js", "dif-escenas-holanda-js", "dif-escenas-camino-primitivo-js"].map((id) => document.getElementById(id));   // los fondos propios de cada país
   if (!js) return Promise.reject(new Error("sin viaje.js"));
   const hoja = css && !document.getElementById("viaje-css")
     ? new Promise((ok) => document.head.append(h("link", { rel: "stylesheet", href: css.getAttribute("href"), id: "viaje-css", onload: ok, onerror: ok })))
