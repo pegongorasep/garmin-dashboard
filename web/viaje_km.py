@@ -21,6 +21,11 @@ def _clase(type_key: str) -> str:
 def de_personas(db: Session, ids, desde: date) -> dict[int, list[tuple[date, float]]]:
     """{usuario_id: [(fecha, km)]} de varias personas con DOS consultas en total (una de Garmin y una de a mano), sin importar cuántas
     sean. Misma regla que `de_persona`; cada persona sale con su lista (vacía si no tiene)."""
+    return {i: [(f, km) for f, _, km in a] for i, a in con_clase(db, ids, desde).items()}
+
+
+def con_clase(db: Session, ids, desde: date) -> dict[int, list[tuple[date, str, float]]]:
+    """Lo mismo que `de_personas` pero con la clase de cada actividad: [(fecha, «correr»|«caminar», km)]."""
     ids = list(dict.fromkeys(ids))
     if not ids:
         return {}
@@ -37,13 +42,13 @@ def de_personas(db: Session, ids, desde: date) -> dict[int, list[tuple[date, flo
     manuales = db.execute(select(ActividadManual.usuario_id, ActividadManual.fecha, ActividadManual.tipo, ActividadManual.distancia_m).where(
         ActividadManual.usuario_id.in_(ids), ActividadManual.fecha >= desde, ActividadManual.tipo.in_(MANUAL),
         ActividadManual.distancia_m > 0)).all()
-    salida = {i: [(f, km) for f, _, km in garmin[i]] for i in ids}
+    salida = {i: list(garmin[i]) for i in ids}
     for uid, f, t, dist in manuales:
         km = dist / 1000
         clase = "correr" if t == "correr" else "caminar"
         if any(gf == f and gc == clase and abs(gk - km) <= TOLERANCIA * max(gk, km) for gf, gc, gk in garmin[uid]):
             continue
-        salida[uid].append((f, km))
+        salida[uid].append((f, clase, km))
     return {i: sorted(a, key=lambda x: x[0]) for i, a in salida.items()}
 
 

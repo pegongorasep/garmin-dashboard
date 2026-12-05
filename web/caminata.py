@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import RedirectResponse
 from sqlalchemy import select
 
-from . import manual
+from . import avisos, manual
 from .ajustes_web import crudo_de, hoy_de
 from .deps import actual, formulario, get_db, render
 from .modelos import ActividadManual, MiembroGrupo
@@ -94,6 +94,8 @@ def guardar(request: Request, form=Depends(formulario), usuario=Depends(actual),
     datos, errores = validar(campos, hoy)
     if errores:
         return _pantalla(request, db, usuario, hoy, campos, errores, status=400)
-    db.add(ActividadManual(usuario_id=usuario.id, **datos))
+    fila = ActividadManual(usuario_id=usuario.id, **datos)
+    db.add(fila)
     db.commit()
+    avisos.avisar_actividad(db, request, usuario, [{"clave": f"m{fila.id}", "fecha": fila.fecha, "clase": "caminar", "km": fila.distancia_m / 1000}])
     return RedirectResponse("/#viaje", 303)

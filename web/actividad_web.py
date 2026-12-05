@@ -7,7 +7,7 @@ from fastapi.responses import JSONResponse, RedirectResponse, Response
 from dashboard.metricas import carreras as mt_carreras
 from datetime import date
 
-from . import calculo, cambios, manual, plan_vivo
+from . import avisos, calculo, cambios, manual, plan_vivo
 from .deps import actual, doble, formulario, get_db, render
 from .ajustes_web import crudo_de, hoy_de, prefijo, resolver
 from .modelos import ActividadManual, ahora
@@ -82,7 +82,8 @@ def guardar(request, form, usuario, db, atleta_id, actividad_id=None):
     datos, errores = manual.validar(campos, hoy, opciones_de(db, atleta, hoy))
     if errores:
         return pantalla(request, db, usuario, atleta, campos, errores, fila, status=400)
-    if fila is None:
+    nueva = fila is None
+    if nueva:
         fila = ActividadManual(usuario_id=atleta.id, **datos)
         db.add(fila)
     else:
@@ -90,6 +91,8 @@ def guardar(request, form, usuario, db, atleta_id, actividad_id=None):
             setattr(fila, k, v)
         fila.actualizada = ahora()
     db.commit()
+    if nueva and fila.tipo in ("correr", "caminar") and fila.distancia_m:
+        avisos.avisar_actividad(db, request, atleta, [{"clave": f"m{fila.id}", "fecha": fila.fecha, "clase": fila.tipo, "km": fila.distancia_m / 1000}])
     return RedirectResponse(f"{prefijo(usuario, atleta)}/#hoy", 303)
 
 def sesiones(request, usuario, db, atleta_id):

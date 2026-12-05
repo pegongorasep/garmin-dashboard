@@ -366,7 +366,7 @@ def test_notificar_manda_cifrado_con_vapid_y_en_el_idioma_de_la_cuenta(web_ctx):
 
 def test_interruptor_apagado_no_manda(web_ctx):
     uid, cl = preparar(web_ctx)
-    cl.post("/notificaciones/tipos", data={"csrf": csrf_de(cl.get("/notificaciones").text), "coach": "1", "corrida": "1", "semana": "1"})
+    cl.post("/notificaciones/tipos", data={"csrf": csrf_de(cl.get("/notificaciones").text), "coach": "1", "corrida": "1", "semana": "1", "grupo": "1"})
     with web_ctx.sesiones() as db:
         assert [n.tipo for n in db.query(NotificacionApagada)] == ["social"]
         u = db.get(Usuario, uid)

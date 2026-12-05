@@ -6,14 +6,14 @@ del comentario ni el nombre de la actividad. Cada aviso va en el idioma de la cu
 """
 import hashlib
 import logging
-from datetime import timedelta, timezone
+from datetime import date, timedelta, timezone
 
 from sqlalchemy import select
 
 from dashboard import i18n
 
 from . import grupos, permisos, push
-from .modelos import Cambio, Comentario, NotificacionEnviada, Usuario, ahora
+from .modelos import Cambio, Comentario, Grupo, MiembroGrupo, NotificacionEnviada, Usuario, ahora
 
 log = logging.getLogger("web.avisos")
 
@@ -203,8 +203,196 @@ def corrida_llegada(db, request, u: Usuario, actividades: list, previas: set, av
         hoy = ajustes_web.hoy_de(request.app.state.reloj, ajustes_web.crudo_de(db, u) or {})
         corrida(db, request.app.state.settings, u, corridas_nuevas(db, u, actividades, previas, hoy), request.app.state.mandar_push,
                 request.app.state.reloj().astimezone(timezone.utc).replace(tzinfo=None))
+        avisar_actividad(db, request, u, actividades_de_garmin(actividades, previas))
     except Exception as e:   # noqa: BLE001
         log.warning("avisos: corrida llegada (%s)", type(e).__name__)
+
+
+# --- S4: avisos al grupo (actividades y ciudades del viaje) ---
+
+TOPE_NOMBRES = 2   # «Ana, Lupe y 3 más»
+
+
+def _url_grupo(recibe: Usuario, gid: int) -> str:
+    return "/#viaje" if (recibe.uso or "") == "sencillo" else f"/#juntos/{gid}"
+
+
+def _de_pila(u: Usuario, idioma: str) -> str:
+    return (u.nombre or "").strip() or i18n.t("notif.alguien", idioma)
+
+
+def _grupos_activos(db, u: Usuario) -> list:
+    """[(Grupo, [(MiembroGrupo, Usuario)])] de los grupos de `u` que no tiene en pausa."""
+    out = []
+    for g in db.scalars(select(Grupo).join(MiembroGrupo, MiembroGrupo.grupo_id == Grupo.id)
+                        .where(MiembroGrupo.usuario_id == u.id, MiembroGrupo.pausado.is_(False)).order_by(Grupo.id)):
+        out.append((g, grupos.miembros_de(db, g.id)))
+    return out
+
+
+def _texto_del_dia(db, miembros, hoy: date, recibe_id: int, idioma: str) -> str:
+    """Lo que hizo el grupo hoy, armado desde la base (quienes comparten y no pausaron; sin quien recibe)."""
+    from . import viaje_km
+    quienes = {u.id: u for m, u in miembros if not m.pausado and u.compartir_actividades and u.id != recibe_id}
+    por = viaje_km.con_clase(db, list(quienes), hoy)
+    gente = []
+    for uid, u in quienes.items():
+        hoy_km = [(c, km) for f, c, km in por.get(uid, []) if f == hoy]
+        if hoy_km:
+            gente.append((_de_pila(u, idioma), {c for c, _ in hoy_km}, sum(km for _, km in hoy_km)))
+    gente.sort(key=lambda x: x[0].casefold())
+    clases = set().union(*(c for _, c, _ in gente)) if gente else set()
+    modo = next(iter(clases)) if len(clases) == 1 else "mixto"
+    km = f"{sum(k for _, _, k in gente):.1f}"
+    if len(gente) == 1:
+        return i18n.t(f"notif.grupo_uno_{modo}_x", idioma, nombre=gente[0][0], km=km)
+    nombres = [n for n, _, _ in gente]
+    if len(nombres) == 2:
+        quien = i18n.t("notif.grupo_y_x", idioma, a=nombres[0], b=nombres[1])
+    else:
+        quien = i18n.t("notif.grupo_mas_x", idioma, a=nombres[0], b=nombres[1], n=len(nombres) - TOPE_NOMBRES)
+    return i18n.t(f"notif.grupo_varios_{modo}_x", idioma, nombres=quien, km=km)
+
+
+def actividad_grupo(db, settings, usuario: Usuario, acts: list, hoy: date, mandar=None) -> int:
+    """Una caminata o corrida nueva de `usuario` (`acts`: [{clave, fecha, clase, km}]; solo las de hoy avisan) avisa a los demás de cada
+    grupo suyo sin pausa, con el texto del día (si varias personas se movieron hoy, uno que las junta). Nada si no comparte actividades.
+    `tag` por grupo y día: reemplaza el anterior en el teléfono; `clave` por actividad. Un solo lote de envío. Nunca lanza."""
+    try:
+        acts = [a for a in acts if a["fecha"] == hoy and a["km"] > 0]
+        if not acts or not settings.cookie_segura or usuario.borrado is not None or not usuario.compartir_actividades:
+            return 0
+        huella = hashlib.sha256("|".join(sorted(a["clave"] for a in acts)).encode()).hexdigest()[:20]
+        avisos = []
+        for g, miembros in _grupos_activos(db, usuario):
+            for m, u in miembros:
+                if m.pausado or u.id == usuario.id:
+                    continue
+                texto = lambda idioma, gn=g.nombre, ms=miembros, uid=u.id: (gn, _texto_del_dia(db, ms, hoy, uid, idioma))   # noqa: E731
+                avisos.append(push.Aviso(u, "grupo", texto, _url_grupo(u, g.id), f"grupo-{g.id}-{hoy.isoformat()}", f"grupoact:{g.id}:{huella}"))
+        return push.notificar_varios(db, settings, avisos, mandar) if avisos else 0
+    except Exception as e:   # noqa: BLE001
+        log.warning("avisos: actividad de grupo (%s)", type(e).__name__)
+        _deshacer(db)
+        return 0
+
+
+def _deshacer(db) -> None:
+    try:
+        db.rollback()
+    except Exception:   # noqa: BLE001
+        pass
+
+
+def _paradas_de(pais: str, ruta_id: str, sentido: str, idioma: str) -> dict | None:
+    """La ruta del viaje de grupo vista en su sentido (en el regreso, al revés), con los nombres en `idioma`."""
+    from dashboard import viaje as v
+    from . import viaje_grupo
+    import viaje as datos_viaje
+    ruta = viaje_grupo.ruta_de(pais, ruta_id, idioma)
+    if ruta is not None and sentido == "regreso":
+        ruta = v.al_reves(datos_viaje.cargar(pais, idioma)["inicio"], ruta)[1]
+    return ruta
+
+
+def _km_antes(d, usuario_id: int, tramos: list, acts: list) -> float:
+    """Los km del grupo en esa ruta justo antes de las actividades nuevas (se quitan de las de quien las hizo)."""
+    lista = list(d.acts.get(usuario_id, []))
+    de_mas = 0.0
+    for a in acts:
+        i = next((i for i, (f, km) in enumerate(lista) if f == a["fecha"] and abs(km - a["km"]) < 1e-3), None)
+        if i is None:
+            de_mas += a["km"]
+        else:
+            lista.pop(i)
+    d.acts[usuario_id] = lista
+    return max(0.0, sum(d.km_vivo(t) for t in tramos) - de_mas)
+
+
+def ciudades(db, settings, usuario: Usuario, acts: list, hoy: date, mandar=None) -> int:
+    """Si los km nuevos de `usuario` hacen cruzar al grupo una parada de su viaje: «¡Pasaron por X!» y, al llegar, «¡Llegaron a X!» (y se da
+    el sello). A todos los del grupo sin pausa (también a quien los hizo), una sola vez por lugar y sentido. Nunca lanza."""
+    try:
+        acts = [a for a in acts if a["km"] > 0]
+        if not acts or not settings.cookie_segura:
+            return 0
+        from . import viaje_grupo as vg
+        avisos = []
+        for g, miembros in _grupos_activos(db, usuario):
+            viaje = vg.viaje_de(db, g.id)
+            if viaje is None or viaje.ruta is None:
+                continue
+            sentido, ruta_id = viaje.sentido or "ida", viaje.ruta
+            d = vg._Datos(db, viaje, g.id)
+            tramos = vg._de_la_ruta(d.tramos, ruta_id, sentido)
+            if not any(t.usuario_id == usuario.id and not t.cerrado for t in tramos):
+                continue
+            despues = sum(d.km_vivo(t) for t in tramos)
+            antes = _km_antes(d, usuario.id, tramos, acts)
+            pais = viaje.pais
+            base = _paradas_de(pais, ruta_id, sentido, "es")
+            if base is None:
+                continue
+            cruzadas = [p for p in base["paradas"] if antes + 1e-6 < p["km"] <= despues + 1e-6]
+            if not cruzadas:
+                continue
+            ultima = cruzadas[-1]
+            llego = ultima is base["paradas"][-1]
+            siguiente = None if llego else next(p for p in base["paradas"] if p["km"] > ultima["km"])
+            falta = round(siguiente["km"] - despues, 1) if siguiente else 0.0
+            if llego:
+                vg.revisar(db, g.id, hoy)
+            clave = f"grupo:{g.id}:{ruta_id}:{sentido}:{ultima['id']}"
+            for m, u in miembros:
+                if m.pausado:
+                    continue
+
+                def texto(idioma, pais=pais, ruta_id=ruta_id, sentido=sentido, uid=ultima["id"], llego=llego, sid=siguiente["id"] if siguiente else None, falta=falta, gn=g.nombre):
+                    nombres = {p["id"]: p["nombre"] for p in _paradas_de(pais, ruta_id, sentido, idioma)["paradas"]}
+                    if llego:
+                        return gn, i18n.t("notif.grupo_llegaron_x", idioma, lugar=nombres[uid])
+                    return gn, i18n.t("notif.grupo_pasaron_x", idioma, lugar=nombres[uid], km=f"{falta:g}", siguiente=nombres[sid])
+                avisos.append(push.Aviso(u, "grupo", texto, _url_grupo(u, g.id), f"grupo-{g.id}-lugar", clave))
+        return push.notificar_varios(db, settings, avisos, mandar) if avisos else 0
+    except Exception as e:   # noqa: BLE001
+        log.warning("avisos: ciudades del grupo (%s)", type(e).__name__)
+        _deshacer(db)
+        return 0
+
+
+def avisar_actividad(db, request, u: Usuario, acts: list) -> None:
+    """Lo que llaman los guardados (caminata, actividad a mano, subida de Garmin) tras su commit: avisos de actividad y de ciudad al grupo.
+    `acts`: [{clave, fecha, clase «correr»|«caminar», km}]. Nunca lanza ni frena el guardado."""
+    from . import ajustes_web   # aquí adentro: ajustes_web -> onboarding -> tubo -> avisos
+    try:
+        st = request.app.state
+        if not st.settings.cookie_segura or not acts:
+            return
+        hoy = ajustes_web.hoy_de(st.reloj, ajustes_web.crudo_de(db, u) or {})
+        ciudades(db, st.settings, u, acts, hoy, st.mandar_push)
+        actividad_grupo(db, st.settings, u, acts, hoy, st.mandar_push)
+    except Exception as e:   # noqa: BLE001
+        log.warning("avisos: grupo (%s)", type(e).__name__)
+        _deshacer(db)
+
+
+def actividades_de_garmin(actividades: list, previas: set) -> list:
+    """Las caminatas y corridas del paquete que no estaban en la base, como las espera `avisar_actividad`."""
+    from . import viaje_km
+    vistas, salida = set(), []
+    for a in actividades or []:
+        i = str(a.get("id"))
+        tipo = (a.get("activityType") or {}).get("typeKey")
+        metros, ini = a.get("distance"), str(a.get("startTimeLocal") or "")[:10]
+        if i in previas or i in vistas or tipo not in viaje_km.CORRER + viaje_km.CAMINAR or not isinstance(metros, (int, float)) or metros <= 0:
+            continue
+        vistas.add(i)
+        try:
+            fecha = date.fromisoformat(ini)
+        except ValueError:
+            continue
+        salida.append({"clave": "g" + hashlib.sha256(i.encode()).hexdigest()[:16], "fecha": fecha, "clase": viaje_km._clase(tipo), "km": metros / 1000})
+    return salida
 
 
 # --- N4: te faltan sesiones (una vez por semana, lo dispara `python -m web.cli notificar-semana`) ---
