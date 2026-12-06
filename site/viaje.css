@@ -6,6 +6,8 @@
 .v-cuerpo h2 { margin: 0; font-size: 15px; }
 .v-cuerpo h2:focus-visible, .v-llego h2:focus-visible, .v-paneles:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
+.v-variante { margin: 0; padding: var(--space-6) var(--space-16) 0; min-height: calc(1lh + var(--space-6)); font-size: 12.5px; color: var(--muted); }
+.p-pais small { display: block; font-weight: 400; font-size: 11.5px; color: var(--muted); }
 .v-mapa { position: relative; background: var(--viaje-mar); aspect-ratio: 400 / 390; }
 .v-mapa svg { display: block; width: 100%; height: 100%; }
 .v-chips { position: absolute; top: var(--space-8); left: var(--space-8); right: var(--space-8); display: flex; justify-content: space-between; gap: var(--space-8); pointer-events: none; }

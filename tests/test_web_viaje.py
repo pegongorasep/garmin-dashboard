@@ -383,7 +383,7 @@ def test_recomendada_sigue_el_ritmo(web_ctx):
 
 # --- V3: pasaporte ------------------------------------------------------------------------------------------------------------
 CLAVES_PAS = {"total", "texto_total", "hojas", "orden", "estampitas"}
-CLAVES_HOJA = {"pais", "nombre", "cuenta", "sellos"}
+CLAVES_HOJA = {"pais", "nombre", "variante", "cuenta", "sellos"}
 CLAVES_SELLO = {"estampitas", "id", "ruta", "nombre", "dibujo", "km", "hecho", "fecha", "grupo", "grupo_nombre", "detalle", "reciente", "estado", "escenas", "escenas_regreso",
                 "idas", "regresos", "dorado", "numero", "cuentas", "inicio"}
 
@@ -446,7 +446,7 @@ def test_empezar_en_holanda_y_ver_rutas_con_pais_en_la_lista_blanca(web_ctx):
     d = cl.get("/api/viaje").json()
     assert d["pais"]["id"] == "yucatan" and [p["id"] for p in d["paises"]] == ["yucatan", "holanda", "camino_primitivo"] and d["previa"] is False
     h = cl.get("/api/viaje?pais=holanda").json()   # solo para mirar: no empieza nada
-    assert h["pais"] == {"id": "holanda", "nombre": "Países Bajos", "corto": "Holanda"} and h["estado"] == "sin_empezar" and h["previa"] is False
+    assert h["pais"] == {"id": "holanda", "nombre": "Países Bajos", "corto": "Holanda", "variante": ""} and h["estado"] == "sin_empezar" and h["previa"] is False
     assert [r["id"] for r in h["rutas"]] == ["keukenhof", "kinderdijk", "amsterdam", "giethoorn", "maastricht"] and h["mapa"]["inicio"]["nombre"] == "La Haya"
     for raro in ("atlantida", "", "../etc", "HOLANDA", "x" * 500):
         r = cl.get("/api/viaje", params={"pais": raro})

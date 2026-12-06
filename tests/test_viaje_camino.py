@@ -13,13 +13,15 @@ LUGARES = {"oviedo", "grado", "salas", "tineo", "pola_allande", "grandas", "fons
 
 def test_carga_rutas_y_ids_de_lugar_del_plan():
     p = viaje.cargar("camino_primitivo")
-    assert p["inicio"]["id"] == "oviedo" and p["corto"] == "Camino Primitivo" and p["isla"] and p["agua"] is None
+    assert p["inicio"]["id"] == "oviedo" and p["corto"] == "Camino de Santiago" and p["variante"] == "Camino Primitivo" and p["isla"] and p["agua"] is None
     assert {r["id"]: r["km"] for r in p["rutas"]} == PLAN
     assert [(r["id"], r["km"]) for r in p["grupo"]] == [("santiago", 313)]
     ids = {p["inicio"]["id"]} | {q["id"] for r in p["rutas"] + p["grupo"] for q in r["paradas"]}
     assert ids == LUGARES
     en = viaje.cargar("camino_primitivo", "en")
-    assert en["nombre"] == "Camino de Santiago – Primitive Way" and en["corto"] == "Primitive Way"
+    assert en["nombre"] == "Camino de Santiago" and en["corto"] == "Camino de Santiago" and en["variante"] == "Primitive Way"
+    assert viaje.variante_de(p, "es") == "Camino Primitivo · desde Oviedo" and viaje.variante_de(en, "en") == "Primitive Way · from Oviedo"
+    assert viaje.variante_de(viaje.cargar("yucatan"), "es") == ""
 
 
 def test_ids_de_lugar_y_de_ruta_unicos_entre_paises():

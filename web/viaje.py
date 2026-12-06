@@ -275,7 +275,7 @@ def pasaporte(db: Session, request: Request, usuario: Usuario, hoy: date, inscri
         if datos_viaje.con_piezas(pid):   # el Camino: su credencial y, si ya llegó, su Compostela (y su Fisterrana)
             cred, desde = _credencial(db, request, usuario, pid, pais, fechas)
             extra = {"credencial": cred, **_compostelas(request, usuario, pais, fechas, desde)}
-        hojas.append({"pais": pid, "nombre": pais["nombre"], "cuenta": _t(request, "viaje.pas_cuenta", n=hechos, m=total), "sellos": slots, **extra})
+        hojas.append({"pais": pid, "nombre": pais["nombre"], "variante": pais["variante"], "cuenta": _t(request, "viaje.pas_cuenta", n=hechos, m=total), "sellos": slots, **extra})
         todos += [x for x in slots if x["hecho"]]
     orden = [f"{f.pais}/{f.ruta}/{f.clave}" for f in filas if f.pais in datos_viaje.PAISES]
     return {"total": len(todos), "texto_total": _t(request, "viaje.pas_total_uno" if len(todos) == 1 else "viaje.pas_total", n=len(todos)),
@@ -398,7 +398,7 @@ def armar(db: Session, request: Request, usuario: Usuario, pais_id: str | None =
     fila = next((x for x in filas if ruta and x["id"] == ruta["id"]), None)
     en_ruta = {**_ruta(ruta), **{k: fila[k] for k in ("sentido", "puede_regreso", "escenas", "escenas_regreso")}} if fila else None
     paso = datos_viaje.paso_publico(rv, av["km"], idioma) if estado == "en_camino" and ruta and av else None   # lo que lleva el monito
-    respuesta = {"estado": estado, "pais": {"id": pais_id, "nombre": pais["nombre"], "corto": pais["corto"]},
+    respuesta = {"estado": estado, "pais": {"id": pais_id, "nombre": pais["nombre"], "corto": pais["corto"], "variante": datos_viaje.variante_de(pais, idioma)},
             "paises": [{"id": p, "corto": datos_viaje.cargar(p, idioma)["corto"]} for p in datos_viaje.PAISES], "previa": previa,
             "mapa": _mapa(pais), "ruta": en_ruta,
             "km": av["km"] if av else 0.0, "pct": av["pct"] if av else 0.0, "faltan": av["faltan"] if av else 0.0, "sobrante": sobrante,

@@ -559,7 +559,7 @@ const VIAJE = (() => {
 
     const faltan = hojas.map((x) => ({ x, falta: x.sellos.filter((q) => !q.hecho) })).filter((y) => y.falta.length);
     const mias = mios.length ? parte("p-t-mio", pares(mios)) : h("div", { class: "p-centro", role: "group", "aria-labelledby": "p-t-mio" }, h("p", {}, T("sitio.viaje.pas_vacio")));
-    const porGanar = parte("p-t-falta", faltan.flatMap(({ x, falta }) => [h("div", { class: "p-pais" }, `${x.nombre} · ${x.cuenta}`), ...pares(falta)]));
+    const porGanar = parte("p-t-falta", faltan.flatMap(({ x, falta }) => [h("div", { class: "p-pais" }, `${x.nombre} · ${x.cuenta}`, x.variante ? h("small", {}, x.variante) : null), ...pares(falta)]));
     const hoja = h("div", { class: "p-hoja" }, cab(T("sitio.viaje.pas_mio"), pas.texto_total, "p-t-mio"), mias,
       cab(T("sitio.viaje.pas_por_ganar"), "", "p-t-falta"), porGanar,
       ...(estam ? [cab(T("sitio.viaje.est_t"), estam.cuenta, "p-t-est"), coleccion, panelEst] : []));
@@ -934,7 +934,7 @@ const VIAJE = (() => {
     mostrar();
     const datos = h("div", { class: "v-paneles", id: solo ? "v-datos" : null, tabindex: solo ? "-1" : null, role: solo ? "group" : null,
       "aria-label": solo ? nombreDe(elegida()) : null }, paneles);
-    const nodo = h("section", { class: "v-card" }, mapa, fila, h("div", { class: "v-cuerpo" },
+    const nodo = h("section", { class: "v-card" }, mapa, h("p", { class: "v-variante" }, d.pais.variante || ""), fila, h("div", { class: "v-cuerpo" },
       o.titulo && !solo ? h("h2", {}, o.titulo) : null, datos, accion ? h("div", { class: "v-acciones" }, accion, dos) : null, o.aviso,
       solo ? null : h("p", { class: "v-mini" }, o.sub), solo && o.menu ? o.menu() : null));
     return { nodo, montar, cierraSola };

@@ -638,7 +638,7 @@ def armar(db: Session, request: Request, usuario, grupo: Grupo, admin: bool, pai
     en_ruta = {**_ruta(ruta), **{k: fila[k] for k in ("sentido", "puede_regreso", "escenas", "escenas_regreso")}} if fila else None
     paso = datos_viaje.paso_publico(rv, av["km"], idioma) if estado == "en_camino" and av else None   # lo que llevan todos en este viaje
     piezas = _piezas(pais_id, rv, av["km"]) if estado == "en_camino" and av else []
-    return {**({"paso": paso} if paso else {}), **({"piezas": piezas} if piezas else {}), "estado": estado, "puede_elegir": admin, "pais": {"id": pais_id, "nombre": pais["nombre"], "corto": pais["corto"]},
+    return {**({"paso": paso} if paso else {}), **({"piezas": piezas} if piezas else {}), "estado": estado, "puede_elegir": admin, "pais": {"id": pais_id, "nombre": pais["nombre"], "corto": pais["corto"], "variante": datos_viaje.variante_de(pais, idioma)},
             "paises": [{"id": p, "corto": datos_viaje.cargar(p, idioma)["corto"]} for p in datos_viaje.PAISES], "previa": previa,
             "mapa": _mapa(pais), "ruta": en_ruta,
             "km": av["km"] if av else 0.0, "pct": av["pct"] if av else 0.0, "faltan": av["faltan"] if av else 0.0,

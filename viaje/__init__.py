@@ -65,6 +65,7 @@ def validar(crudo: dict, pais: str) -> dict:
         raise ViajeError(f"{pais}: inicio es [id, nombre, longitud, latitud, dibujo] (y, si quieres, su nombre en inglés)")
     out = {"pais": pais, "nombre": str(crudo.get("nombre") or pais), "corto": str(crudo.get("corto") or crudo.get("nombre") or pais),
            "nombre_en": str(crudo.get("nombre_en") or ""), "corto_en": str(crudo.get("corto_en") or ""),
+           "variante": str(crudo.get("variante") or ""), "variante_en": str(crudo.get("variante_en") or ""),
            "inicio": {"id": _id_lugar(ini[0], f"{pais}.inicio"), "nombre": str(ini[1]), "nombre_en": str(ini[5]) if len(ini) == 6 and ini[5] else "",
                       "lon": float(ini[2]), "lat": float(ini[3]), "dibujo": str(ini[4])},
            "costa": [[float(x), float(y)] for x, y in crudo.get("costa") or []],
@@ -87,13 +88,21 @@ def _en_idioma(x, idioma: str):
         return x
     o = dict(x)
     if idioma != IDIOMA_BASE:
-        for k in ("nombre", "dato", "corto"):
+        for k in ("nombre", "dato", "corto", "variante"):
             if o.get(f"{k}_en"):
                 o[k] = o[f"{k}_en"]
     for k in ("inicio", "paradas", "rutas", "grupo"):
         if k in o:
             o[k] = _en_idioma(o[k], idioma)
     return o
+
+
+def variante_de(pais: dict, idioma: str) -> str:
+    """«Camino Primitivo · desde Oviedo» (el subtítulo bajo el mapa); vacío en los países sin `variante`."""
+    from dashboard import i18n
+    if not pais.get("variante"):
+        return ""
+    return i18n.t("viaje.variante_desde", idioma, variante=pais["variante"], inicio=pais["inicio"]["nombre"])
 
 
 _CACHE: dict = {}
