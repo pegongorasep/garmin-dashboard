@@ -26,7 +26,7 @@
 .v-lbl.v-tap.v-ver { display: inline; }
 .v-mapa.v-pan svg { cursor: grab; touch-action: none; user-select: none; }
 .v-mapa.v-pan-x svg { touch-action: pan-y; }   /* solo de lado: el scroll vertical de la página sigue */
-.v-mapa > .v-cerca { position: absolute; top: calc(44px + 2 * var(--space-8)); right: var(--space-8); min-width: 7.5em; min-height: 44px; padding: 0 var(--space-12);
+.v-mapa > .v-cerca { position: absolute; bottom: var(--space-8); right: var(--space-8); min-width: 7.5em; min-height: 44px; padding: 0 var(--space-12);
   background: var(--surface); color: var(--ink); border: 0; border-radius: var(--radius-pill); box-shadow: var(--shadow-card); font: 600 12.5px/44px var(--font-sans); cursor: pointer; }
 .v-mapa > .v-cerca:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
@@ -257,3 +257,4 @@
 .dl-cuerpo .compo p { font-size: 15px; line-height: 1.45; max-width: 32ch; color: var(--viaje-cred-tinta); }
 .compo-concha, .compo-concha svg { display: block; width: 64px; height: 64px; }
 .compo small { font: 400 11px/1.4 var(--font-sans); color: var(--viaje-cred-tenue); max-width: 36ch; }
+.v-mapa:has(> .v-cerca) .v-paso { right: calc(7.5em + 3 * var(--space-8) + 2 * var(--space-12)); }   /* el letrero no queda bajo «Ver todo» (abajo a la derecha) */

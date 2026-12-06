@@ -60,7 +60,8 @@ const VIAJE = (() => {
   function ponerVB(svg, vb, lim, cx, cy, eje) {
     const f = (c, w, a, b) => (b - a <= w ? (a + b) / 2 - w / 2 : Math.min(Math.max(c - w / 2, a), b - w));
     vb.x = f(cx, vb.w, lim.x0, lim.x1);
-    vb.y = f(eje === "x" ? lim.cy : cy, vb.h, lim.y0, lim.y1);
+    const bt = vb.bt || 0;   // la franja de arriba que tapan los chips: la ruta se centra en lo que queda libre debajo
+    vb.y = f(eje === "x" ? lim.cy : cy, vb.h - bt, lim.y0, lim.y1) - bt;
     svg.setAttribute("viewBox", [vb.x, vb.y, vb.w, vb.h].map((q) => q.toFixed(1)).join(" "));
   }
   function camino(R, ini, pr) {   // el trazo de la ruta (curvo) y cómo ubicar un km sobre él
@@ -174,23 +175,23 @@ const VIAJE = (() => {
     let deco = "", mar = "", nm = 0;
     const pu = [pr(mp.isla[0], mp.isla[1])];
     for (let i = 0; i < 260; i++) {
-      const x = 14 + a() * (W - 28), y = 62 + a() * (H - 76), u = a();
+      const x = 14 + a() * (W - 28), y = 62 + a() * (H - 76), r = a();
       if (obst.some((o) => Math.hypot(o[0] - x, o[1] - y) < 26) || pu.some((o) => Math.hypot(o[0] - x, o[1] - y) < 30)) continue;
       if (tierra(x, y)) {
         if ([[18, 0], [-18, 0], [0, 12]].some(([m, n]) => !tierra(x + m, y + n))) continue;
         pu.push([x, y]);
-        const f = DECO[mp.deco[u < 0.6 ? 0 : 1]];
-        if (f) deco += `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${(0.8 + u * 0.4).toFixed(2)})">${f()}</g>`;
+        const f = DECO[mp.deco[r < 0.6 ? 0 : 1]];
+        if (f) deco += `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${((0.8 + r * 0.4) * u).toFixed(3)})">${f()}</g>`;
       } else if (x > 26 && x < W - 26 && ![[24, 0], [-24, 0], [0, 18], [0, -26]].some(([m, n]) => tierra(x + m, y + n))) {
         pu.push([x, y]);
         const f = nm < 2 ? DECO[mp.mar[nm++]] : null;
-        mar += f ? `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><g class="v-flota">${f()}</g></g>`
-          : `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><path class="v-ola" d="M-11 0q5.5 -6 11 0t11 0" fill="none" stroke="${col("mar2")}" stroke-width="2.5" stroke-linecap="round"/></g>`;
+        mar += f ? `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${u.toFixed(3)})"><g class="v-flota">${f()}</g></g>`
+          : `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${u.toFixed(3)})"><path class="v-ola" d="M-11 0q5.5 -6 11 0t11 0" fill="none" stroke="${col("mar2")}" stroke-width="2.5" stroke-linecap="round"/></g>`;
       }
     }
     const [ix, iy] = pr(mp.isla[0], mp.isla[1]), [jx, jy] = pr(mp.isla[0] + mp.isla[2], mp.isla[1] + mp.isla[3]);
-    const vb = z > 1 ? { x: 0, y: 0, w: W / z, h: H / z } : null;
-    let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(alt)}"><rect width="${W}" height="${H}" fill="${col("mar")}"/>`
+    const vb = z > 1 ? { x: 0, y: 0, w: W / z, h: H / z, bt: geo.franja ? geo.franja * (W / z) : 0 } : null;   // `franja`: lo que tapan los chips, en fracción del ancho
+    let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(alt)}"><rect y="${-H}" width="${W}" height="${3 * H}" fill="${col("mar")}"/>`
       + `<path d="${dd(T)}Z" fill="${col("tierra")}" stroke="${col("mar2")}" stroke-opacity=".45" stroke-width="${22 * u}" stroke-linejoin="round"/>`
       + `<path d="${dd(T)}Z" fill="${col("tierra")}" stroke="${col("orilla")}" stroke-width="${9 * u}" stroke-linejoin="round"/><path d="${dd(T)}Z" fill="${col("tierra")}"/>`
       + `<ellipse cx="${ix.toFixed(1)}" cy="${iy.toFixed(1)}" rx="${Math.abs(jx - ix).toFixed(1)}" ry="${Math.abs(jy - iy).toFixed(1)}" fill="${col("tierra")}" stroke="${col("orilla")}" stroke-width="${4 * u}"/>`
@@ -214,6 +215,7 @@ const VIAJE = (() => {
       Object.assign(geo, { vb, lim });
       s = s.replace(`viewBox="0 0 ${W} ${H}"`, `viewBox="${vb.x.toFixed(1)} ${vb.y.toFixed(1)} ${vb.w.toFixed(1)} ${vb.h.toFixed(1)}"`);
     }
+    const arribaLibre = vb ? vb.y + vb.bt : 0;   // acercado: nada de lugares ni etiquetas bajo los chips
     if (geo.rep) { geo.rep.vb = vb; geo.rep.sin = geo.sin; }
     const rep = C && geo.rep ? esquina(geo.rep, cuerpo, cams[0]) : null;
     if (rep) geo.esquina = rep.id;
@@ -230,7 +232,7 @@ const VIAJE = (() => {
         [x, y + d(46)], [x + aw / 2 + d(30), y - d(18)], [x - aw / 2 - d(30), y - d(18)], [x, y - d(76)],
         [x + aw / 2 + d(12), y - d(10)], [x - aw / 2 - d(12), y - d(10)], [x + aw / 2 + d(50), y + d(4)], [x - aw / 2 - d(50), y + d(4)], [x, y + d(60)], [x, y - d(58)], [x + d(30), y - d(44)], [x - d(30), y - d(44)]]
         .map(([m, o]) => [Math.min(Math.max(m, aw / 2 + 5), W - aw / 2 - 5), o]);
-      const libre = ([m, o]) => o > 10 && o < H - 6 && ![cuerpo, rep, punto].some((b) => b && chocan(b, { x0: m - aw / 2, x1: m + aw / 2, y0: o - d(10), y1: o + d(3) }));
+      const libre = ([m, o]) => o > Math.max(10, arribaLibre + d(12)) && o < H - 6 && ![cuerpo, rep, punto].some((b) => b && chocan(b, { x0: m - aw / 2, x1: m + aw / 2, y0: o - d(10), y1: o + d(3) }));
       // el primer sitio sin choques; si no hay, el libre del corredor que menos se encime (pesa más tapar otra etiqueta que un dibujo)
       const estorba = ([m, o]) => cajas.reduce((a, b) => a + (Math.abs(b[1] - o + d(4)) < d(13) ? Math.max(0, (b[2] + aw) / 2 + d(2) - Math.abs(b[0] - m)) * (b[3] || 1) : 0), 0);
       const [lx, ly] = visible ? sitios.find((q) => libre(q) && !choca(q[0], q[1] - d(4), aw)) || sitios.filter(libre).sort((a, b) => estorba(a) - estorba(b))[0] || sitios[0]
@@ -297,6 +299,7 @@ const VIAJE = (() => {
       return [dib.length === 4 ? { x0: dib[0], y0: dib[1], x1: dib[2], y1: dib[3] } : null, Number.isFinite(cxp) && Number.isFinite(cyp) ? { x0: cxp - 7 * u, x1: cxp + 7 * u, y0: cyp - 7 * u, y1: cyp + 7 * u } : null,
         cj.length === 4 && cj.every(Number.isFinite) ? { x0: cj[0], y0: cj[1], x1: cj[2], y1: cj[3] } : null].filter(Boolean);
     });
+    if (o.vb && o.vb.bt) obst.push({ x0: o.vb.x, x1: o.vb.x + o.vb.w, y0: o.vb.y - 1000, y1: o.vb.y + o.vb.bt });   // la franja bajo los chips
     const fin = lugarLibre(C.en(km).q, cp, pies, obst, o.muestras || [], u);
     if (fin && o.rep && o.cam && mapa.querySelectorAll) {   // los botones de repetir se eligen con la caja final de los corredores
       const caja = ocupa([fin.x, fin.y], cp), r = esquina(o.rep, caja, o.cam);
@@ -866,7 +869,8 @@ const VIAJE = (() => {
       // mapa grande con muchos pueblos: Python dice qué lugares llevan nombre y si abre acercado; aquí solo se acerca (viewBox) o se ve todo
       const cerca = v.cerca && !mira.todo ? v.cerca : null, zz = cerca ? zoomDe(d, x, cerca.ancho_km) : 1, acerca = !!cerca && zz > 1.2 && !mira.lejos, zk = acerca ? zz : 1;
       const geo = van && van.lista.length ? { cuerpo: cuerpoDe(van.lista.length, van.resto, van.k / zk) } : {};
-      Object.assign(geo, { z: zk, eje: cerca && cerca.eje, lejos: !!cerca && !acerca, nombres: !mira.todo && v.nombres ? v.nombres : null, sin: !!cerca && zz > 1.2 ? "sd" : null });
+      Object.assign(geo, { z: zk, eje: cerca && cerca.eje, lejos: !!cerca && !acerca, nombres: !mira.todo && v.nombres ? v.nombres : null, sin: !!cerca && zz > 1.2 ? "ad" : null,
+        franja: acerca ? 58 / (mapa.clientWidth || 288) : 0 });   // 58 px: los chips (8 + 44) y un respiro
       const tramos = !mira.todo && o.tramos ? o.tramos(x) : null;
       const reps = o.repetir && !mira.todo ? botonesRepetir(lx, (t, b) => o.repetir(t, lx, b)) : [];
       if (reps.length && !tapa && !solo) geo.rep = { n: reps.length, k: W / (mapa.clientWidth || 288) / zk };
@@ -894,7 +898,7 @@ const VIAJE = (() => {
       const recuerda = (corre || (solo && !(sola && sola.tipo === "salida"))) && d.ruta && x.id === d.ruta.id;
       const alMeta = corre ? () => sola.lanzar(cierraSola) : null;
       // en el regreso el camino y los lugares van al revés: el corredor sale del destino y mira hacia donde avanza sobre la curva
-      if (geo.cuerpo) ponerCorredor(mapa, { ...van, k: van.k / zk, u: 1 / zk, sigue: geo.sigue, C: geo.C, muestras: geo.muestras, rep: geo.rep, cam: geo.cam, cuerpo: geo.cuerpo, ruta: reg ? rutaAlReves(x, d.mapa.inicio) : x, km: v.km, tramos, paso: o.paso,
+      if (geo.cuerpo) ponerCorredor(mapa, { ...van, k: van.k / zk, u: 1 / zk, sigue: geo.sigue, vb: geo.vb, C: geo.C, muestras: geo.muestras, rep: geo.rep, cam: geo.cam, cuerpo: geo.cuerpo, ruta: reg ? rutaAlReves(x, d.mapa.inicio) : x, km: v.km, tramos, paso: o.paso,
         llave: recuerda ? llaveKm(o.quien, x.id, x.sentido) : null, alMeta });
       else if (corre) mapa.parar = cuandoSeVea(mapa, alMeta);
     }
