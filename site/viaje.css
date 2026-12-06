@@ -33,7 +33,7 @@
 .v-mapa > .v-cerca:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
 /* El corredor: el dibujo del lugar que queda debajo se esconde (su etiqueta se acomoda aparte). El letrero flota sobre el mapa. */
-.v-dibujo.v-tapado { opacity: 0; }
+.v-dibujo.v-tapado, .v-deco.v-tapado { opacity: 0; }
 .v-paso { position: absolute; left: var(--space-8); right: var(--space-8); bottom: var(--space-8); display: flex; justify-content: center; pointer-events: none; }
 .v-paso span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: var(--surface); color: var(--ink); border-radius: var(--radius-pill);
   padding: var(--space-8) var(--space-12); box-shadow: var(--shadow-card); font: 700 13px/1.4 var(--font-sans); }

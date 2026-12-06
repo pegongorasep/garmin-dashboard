@@ -61,7 +61,15 @@ const VIAJE = (() => {
     const f = (c, w, a, b) => (b - a <= w ? (a + b) / 2 - w / 2 : Math.min(Math.max(c - w / 2, a), b - w));
     vb.x = f(cx, vb.w, lim.x0, lim.x1);
     const bt = vb.bt || 0;   // la franja de arriba que tapan los chips: la ruta se centra en lo que queda libre debajo
-    vb.y = f(eje === "x" ? lim.cy : cy, vb.h - bt, lim.y0, lim.y1) - bt;
+    let cyv = eje === "x" ? lim.cy : cy;
+    if (eje === "x" && lim.S) {   // lo que se ve (ruta en la ventana, y los corredores si caen en ella) se centra en el área libre bajo los chips
+      const a = vb.x, b = vb.x + vb.w, u = vb.w / W, ex = lim.extra;
+      let y0 = Infinity, y1 = -Infinity;
+      lim.S.forEach(([x, y]) => { if (x >= a && x <= b) { y0 = Math.min(y0, y); y1 = Math.max(y1, y); } });
+      if (ex && ex.x1 > a && ex.x0 < b) { y0 = Math.min(y0, ex.y0); y1 = Math.max(y1, ex.y1); }
+      if (y0 <= y1) { cyv = (y0 - 40 * u + y1 + 20 * u) / 2; vb.y = cyv - (vb.h - bt) / 2 - bt; svg.setAttribute("viewBox", [vb.x, vb.y, vb.w, vb.h].map((q) => q.toFixed(1)).join(" ")); return; }
+    }
+    vb.y = f(cyv, vb.h - bt, lim.y0, lim.y1) - bt;
     svg.setAttribute("viewBox", [vb.x, vb.y, vb.w, vb.h].map((q) => q.toFixed(1)).join(" "));
   }
   function camino(R, ini, pr) {   // el trazo de la ruta (curvo) y cómo ubicar un km sobre él
@@ -124,9 +132,9 @@ const VIAJE = (() => {
   const HUECOS = [8, 22];   // a qué distancia del punto se prueban los lados (unidades del mapa)
   /** Dónde se paran los corredores quietos sin tapar nada. `P` = el punto del camino, `c` = lo que ocupan respecto a sus pies ({x0, x1, y0, y1}, `CORREDOR.caja`),
    *  `pies` = cuánto se suben sobre el punto, `obst` = cajas de dibujos, puntos y nombres de los lugares, `muestras` = puntos del camino (los que están a menos de
-   *  16 del punto propio no cuentan). El primer lugar libre: arriba (como siempre), luego der, izq, abajo y diagonales a 8 y a 22, y arriba a 22.
+   *  16 del punto propio no cuentan), `vis` = la ventana del mapa acercado (se prefiere un lugar dentro). El primer lugar libre: arriba (como siempre), luego der, izq, abajo y diagonales a 8 y a 22, y arriba a 22.
    *  -> {x, y, id, n} (los pies) o null si no hay ninguno. */
-  function lugarLibre(P, c, pies, obst, muestras, u = 1) {
+  function lugarLibre(P, c, pies, obst, muestras, u = 1, vis = null) {
     const cx = (x) => Math.min(Math.max(x, 4 - c.x0), W - 4 - c.x1);
     const lista = [{ id: "arriba", x: cx(P[0]), y: P[1] - pies, n: 0 }];
     HUECOS.forEach((g0, anillo) => {
@@ -135,12 +143,13 @@ const VIAJE = (() => {
         .forEach(([id, x, y], i) => lista.push({ id, x, y, n: 1 + anillo * 10 + i }));
       if (anillo) lista.push({ id: "arriba", x: cx(P[0]), y: P[1] - pies - g, n: 20 });
     });
-    const libre = (q) => {
+    const libre = (q, enVentana) => {
       const b = { x0: q.x + c.x0, x1: q.x + c.x1, y0: q.y + c.y0, y1: q.y + c.y1 };
+      if (enVentana && (b.x0 < vis.x + 4 || b.x1 > vis.x + vis.w - 4 || b.y0 < vis.y + (vis.bt || 0) + 4 || b.y1 > vis.y + vis.h - 4)) return false;
       if (b.x0 < 4 || b.x1 > W - 4 || b.y0 < 4 || b.y1 > H - 4 || obst.some((x) => chocan(b, x))) return false;
       return !muestras.some(([x, y]) => Math.hypot(x - P[0], y - P[1]) > 16 * u && x > b.x0 && x < b.x1 && y > b.y0 && y < b.y1);
     };
-    return lista.find(libre) || null;
+    return (vis && lista.find((q) => libre(q, true))) || lista.find((q) => libre(q, false)) || null;   // primero uno que quede dentro de la ventana
   }
 
   /** La esquina para `n` botones de 44 px: abajo a la izquierda o a la derecha, o bajo las etiquetas de arriba. La que no tape a los
@@ -172,21 +181,24 @@ const VIAJE = (() => {
     const nombres = !todo && geo.nombres ? new Set(geo.nombres) : null;   // los lugares con nombre a la vista (Python); null = todos
     const obst = [...cams.flatMap((q) => q.S), ...cams.flatMap((q) => q.N.flatMap((n) => [n, [n[0], n[1] - 24], [n[0] - 24, n[1] + 12], [n[0] + 24, n[1] + 12]]))];
     const sem = (ruta ? ruta.id : "x"), a = azar(sem.charCodeAt(0) * 977 + (sem.charCodeAt(1) || 0) * 31 + (todo ? 5 : 0) + 7);
-    let deco = "", mar = "", nm = 0;
+    const decos = [], mares = [], bloques = [], tope = todo ? 1e9 : Math.round(26 * z * z);   // misma densidad a la vista en todas las vistas: acercado hay z² veces más puntos de azar (y adornos z veces más chicos)
+    const intentos = todo ? 260 : Math.min(Math.round(260 * z * z), 4000);   // los adornos se filtran al final (nada encima de nombres, dibujos ni corredores)
+    let nm = 0;
     const pu = [pr(mp.isla[0], mp.isla[1])];
-    for (let i = 0; i < 260; i++) {
+    for (let i = 0; i < intentos; i++) {
       const x = 14 + a() * (W - 28), y = 62 + a() * (H - 76), r = a();
-      if (obst.some((o) => Math.hypot(o[0] - x, o[1] - y) < 26) || pu.some((o) => Math.hypot(o[0] - x, o[1] - y) < 30)) continue;
+      if (obst.some((o) => Math.hypot(o[0] - x, o[1] - y) < 26 * u) || pu.some((o) => Math.hypot(o[0] - x, o[1] - y) < 30 * u)) continue;
       if (tierra(x, y)) {
-        if ([[18, 0], [-18, 0], [0, 12]].some(([m, n]) => !tierra(x + m, y + n))) continue;
+        if ([[18, 0], [-18, 0], [0, 12]].some(([m, n]) => !tierra(x + m * u, y + n * u))) continue;
+        if (decos.length >= tope) continue;
         pu.push([x, y]);
-        const f = DECO[mp.deco[r < 0.6 ? 0 : 1]];
-        if (f) deco += `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${((0.8 + r * 0.4) * u).toFixed(3)})">${f()}</g>`;
-      } else if (x > 26 && x < W - 26 && ![[24, 0], [-24, 0], [0, 18], [0, -26]].some(([m, n]) => tierra(x + m, y + n))) {
+        const f = DECO[mp.deco[r < 0.6 ? 0 : 1]], sc = (0.8 + r * 0.4) * u;
+        if (f) decos.push({ box: { x0: x - 18 * sc, x1: x + 18 * sc, y0: y - 26 * sc, y1: y + 8 * sc }, svg: `<g class="v-deco" data-ocupa="${[x - 18 * sc, y - 26 * sc, x + 18 * sc, y + 8 * sc].map((q) => q.toFixed(1)).join(" ")}"><g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${sc.toFixed(3)})">${f()}</g></g>` });
+      } else if (x > 26 * u && x < W - 26 * u && ![[24, 0], [-24, 0], [0, 18], [0, -26]].some(([m, n]) => tierra(x + m * u, y + n * u))) {
         pu.push([x, y]);
-        const f = nm < 2 ? DECO[mp.mar[nm++]] : null;
-        mar += f ? `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${u.toFixed(3)})"><g class="v-flota">${f()}</g></g>`
-          : `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${u.toFixed(3)})"><path class="v-ola" d="M-11 0q5.5 -6 11 0t11 0" fill="none" stroke="${col("mar2")}" stroke-width="2.5" stroke-linecap="round"/></g>`;
+        const f = nm < (todo ? 2 : Math.round(2 * z * z)) ? DECO[mp.mar[nm++ % mp.mar.length]] : null;
+        mares.push({ box: { x0: x - 16 * u, x1: x + 16 * u, y0: y - 24 * u, y1: y + 8 * u }, svg: f ? `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${u.toFixed(3)})"><g class="v-flota">${f()}</g></g>`
+          : `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${u.toFixed(3)})"><path class="v-ola" d="M-11 0q5.5 -6 11 0t11 0" fill="none" stroke="${col("mar2")}" stroke-width="2.5" stroke-linecap="round"/></g>` });
       }
     }
     const [ix, iy] = pr(mp.isla[0], mp.isla[1]), [jx, jy] = pr(mp.isla[0] + mp.isla[2], mp.isla[1] + mp.isla[3]);
@@ -195,7 +207,7 @@ const VIAJE = (() => {
       + `<path d="${dd(T)}Z" fill="${col("tierra")}" stroke="${col("mar2")}" stroke-opacity=".45" stroke-width="${22 * u}" stroke-linejoin="round"/>`
       + `<path d="${dd(T)}Z" fill="${col("tierra")}" stroke="${col("orilla")}" stroke-width="${9 * u}" stroke-linejoin="round"/><path d="${dd(T)}Z" fill="${col("tierra")}"/>`
       + `<ellipse cx="${ix.toFixed(1)}" cy="${iy.toFixed(1)}" rx="${Math.abs(jx - ix).toFixed(1)}" ry="${Math.abs(jy - iy).toFixed(1)}" fill="${col("tierra")}" stroke="${col("orilla")}" stroke-width="${4 * u}"/>`
-      + (A ? `<path d="${dd(A)}Z" fill="${col("mar")}" stroke="${col("orilla")}" stroke-width="${3 * u}"/>` : "") + mar + deco;
+      + (A ? `<path d="${dd(A)}Z" fill="${col("mar")}" stroke="${col("orilla")}" stroke-width="${3 * u}"/>` : "") + "\u0001";
     cams.forEach((q, i) => {
       const hecha = todo && (rs[i].hecha || (d.estado === "en_camino" && d.ruta && rs[i].id === d.ruta.id));   // la ruta en curso también se ve resaltada
       s += `<path d="${dd(q.S)}" fill="none" stroke="${col(hecha ? "camino" : "falta")}" stroke-width="${(hecha ? 6 : 5) * u}" stroke-linecap="round"${hecha ? "" : ` stroke-dasharray="${u} ${11 * u}"`}/>`;
@@ -210,7 +222,14 @@ const VIAJE = (() => {
       const xs = cams[0].N.map((q) => q[0]), ys = cams[0].N.map((q) => q[1]), mg = 30;
       const lim = { x0: Math.max(0, Math.min(...xs) - mg), x1: Math.min(W, Math.max(...xs) + mg), y0: Math.max(0, Math.min(...ys) - mg), y1: Math.min(H, Math.max(...ys) + mg),
         cy: (Math.min(...ys) + Math.max(...ys)) / 2 };
-      const q0 = C.en(km).q;
+      const q0 = C.en(km).q, c = geo.cuerpo;
+      if (c) {   // los corredores se ven completos al abrir: la zona incluye todo lo que pueden ocupar junto al punto (`lugarLibre`: hasta 22 de distancia)
+        const w = c.x1 - c.x0, ex = { x0: q0[0] - 22 * u - w, x1: q0[0] + 22 * u + w, y0: q0[1] + c.y0 - 22 * u, y1: q0[1] + 22 * u + (c.y1 - c.y0) };
+        lim.x0 = Math.max(0, Math.min(lim.x0, ex.x0 - 8)); lim.x1 = Math.min(W, Math.max(lim.x1, ex.x1 + 8));
+        lim.y0 = Math.min(lim.y0, ex.y0 - 8); lim.y1 = Math.max(lim.y1, ex.y1 + 8);
+        lim.extra = ex;
+      }
+      lim.S = cams[0].S;
       ponerVB({ setAttribute() {} }, vb, lim, q0[0], q0[1], geo.eje);
       Object.assign(geo, { vb, lim });
       s = s.replace(`viewBox="0 0 ${W} ${H}"`, `viewBox="${vb.x.toFixed(1)} ${vb.y.toFixed(1)} ${vb.w.toFixed(1)} ${vb.h.toFixed(1)}"`);
@@ -237,8 +256,10 @@ const VIAJE = (() => {
       const estorba = ([m, o]) => cajas.reduce((a, b) => a + (Math.abs(b[1] - o + d(4)) < d(13) ? Math.max(0, (b[2] + aw) / 2 + d(2) - Math.abs(b[0] - m)) * (b[3] || 1) : 0), 0);
       const [lx, ly] = visible ? sitios.find((q) => libre(q) && !choca(q[0], q[1] - d(4), aw)) || sitios.filter(libre).sort((a, b) => estorba(a) - estorba(b))[0] || sitios[0]
         : [Math.min(Math.max(x, aw / 2 + 5), W - aw / 2 - 5), y - d(11) - 51 * es];   // el nombre que sale al tocar va encima del dibujo
-      if (visible) cajas.push([lx, ly - d(4), aw, 10]);
+      if (visible) { cajas.push([lx, ly - d(4), aw, 10]); bloques.push({ x0: lx - aw / 2, x1: lx + aw / 2, y0: ly - d(11), y1: ly + d(4) }); }
       const tapa = [x - 27 * es, y - d(7) - 51 * es, x + 27 * es, y - d(7) + 2 * es].map((q) => q.toFixed(1)).join(" ");   // lo que ocupa el dibujo
+      const tp = tapa.split(" ").map(Number);
+      bloques.push({ x0: tp[0], y0: tp[1], x1: tp[2], y1: tp[3] }, { x0: x - d(8), x1: x + d(8), y0: y - d(8), y1: y + d(8) });
       const letra = z > 1 ? ` style="font-size:${d(11).toFixed(2)}px;stroke-width:${d(4).toFixed(2)}px"` : "";
       return `<g class="v-lugar" data-km="${k}" data-nombre="${esc(nombre)}"><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${d(14)}" fill="transparent"/>`
         + `<circle class="v-punto" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${d(6)}" fill="${on ? "var(--accent)" : "var(--surface)"}" stroke="var(--surface)" stroke-width="${d(2.5)}"/>`
@@ -250,7 +271,8 @@ const VIAJE = (() => {
       const ultima = j === x.paradas.length - 1, k = reg ? kmReves(x.km, q.km) : q.km;
       if (!todo || ultima) s += lug(q.nombre, cams[i].N[j + 1], q.dibujo, k, todo ? !!x.hecha : km >= k, ultima && !todo && !reg, j + 1);
     }));
-    return s + "</svg>";
+    const libres = (v) => v.filter((q) => ![...bloques, cuerpo, punto, rep].some((b) => b && chocan(q.box, b))).map((q) => q.svg).join("");
+    return s.replace("\u0001", libres(mares) + libres(decos)) + "</svg>";
   }
 
   // ── el corredor en el mapa: va donde va la ruta y, con km nuevos, corre desde lo último que se vio en este teléfono ──
@@ -286,10 +308,12 @@ const VIAJE = (() => {
     const pies = piesDe(o.k), marcar = (tag, at) => { const n = document.createElementNS("http://www.w3.org/2000/svg", tag); for (const a in at) n.setAttribute(a, at[a]); svg.appendChild(n); return n; };
     const piquito = marcar("path", { class: "v-piquito", fill: "var(--ink)", opacity: 0.85 });   // encima del camino, debajo de los corredores
     const marca = marcar("circle", { class: "v-marca", r: 6 * u, fill: "var(--accent)", stroke: "var(--surface)", "stroke-width": 2.5 * u });
-    const quienes = CORREDOR.peloton(svg, o.lista, o.resto);
     const lugares = [...svg.querySelectorAll(".v-lugar")].map((g) => ({ nombre: g.getAttribute("data-nombre"), km: Number(g.getAttribute("data-km")),
       punto: g.querySelector(".v-punto"), texto: g.querySelector("text"), dibujo: g.querySelector(".v-dibujo") }));
+    lugares.forEach((l) => { if (l.texto && l.texto.classList && !l.texto.classList.contains("v-tap")) svg.appendChild(l.texto); });   // los nombres a la vista van sobre la rayita del punto, debajo de los corredores
+    const quienes = CORREDOR.peloton(svg, o.lista, o.resto);
     const linea = svg.querySelector(".v-hecho");
+    const adornos = [...svg.querySelectorAll(".v-deco")].map((n) => { const [x0, y0, x1, y1] = n.getAttribute("data-ocupa").split(" ").map(Number); return [n, { x0, y0, x1, y1 }]; });
     // lo que ocupan los corredores respecto a sus pies, y el lugar donde se quedan quietos al final (null = arriba y se esconde lo que tapan)
     const cp = { ...o.cuerpo, y0: o.cuerpo.y0 + pies, y1: o.cuerpo.y1 + pies };
     const num = (n, a) => (n && n.getAttribute ? Number(n.getAttribute(a)) : NaN);
@@ -300,7 +324,7 @@ const VIAJE = (() => {
         cj.length === 4 && cj.every(Number.isFinite) ? { x0: cj[0], y0: cj[1], x1: cj[2], y1: cj[3] } : null].filter(Boolean);
     });
     if (o.vb && o.vb.bt) obst.push({ x0: o.vb.x, x1: o.vb.x + o.vb.w, y0: o.vb.y - 1000, y1: o.vb.y + o.vb.bt });   // la franja bajo los chips
-    const fin = lugarLibre(C.en(km).q, cp, pies, obst, o.muestras || [], u);
+    const fin = lugarLibre(C.en(km).q, cp, pies, obst, o.muestras || [], u, o.vb || null);
     if (fin && o.rep && o.cam && mapa.querySelectorAll) {   // los botones de repetir se eligen con la caja final de los corredores
       const caja = ocupa([fin.x, fin.y], cp), r = esquina(o.rep, caja, o.cam);
       const b = [...mapa.querySelectorAll(".v-rep")].find((n) => /\ben-/.test(n.getAttribute("class") || ""));
@@ -327,6 +351,7 @@ const VIAJE = (() => {
       quienes.coloca(sx, sy, o.k, lado);
       quienes.pose(corre ? "corre" : k >= R ? "festeja" : "quieto", corre ? ms / 95 : 0);
       const yo = ocupa([sx, sy], cp);
+      adornos.forEach(([n, b]) => n.classList.toggle("v-tapado", chocan(yo, b)));   // un adorno que quedaría bajo los corredores se esconde
       lugares.forEach((l) => {
         const [x0, y0, x1, y1] = l.dibujo.getAttribute("data-ocupa").split(" ").map(Number), on = k >= l.km;
         l.dibujo.classList.toggle("v-tapado", chocan(yo, { x0, y0, x1, y1 }));
