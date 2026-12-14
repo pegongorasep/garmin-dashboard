@@ -375,9 +375,9 @@ const VIAJE = (() => {
       if (letrero) letrero.remove();
     }
     function escena() {
-      const u = Math.min(Math.max((ms - ESPERA) / CARRERA, 0), 1), k = u >= 1 ? km : desde + (km - desde) * suave(u);
+      const t = Math.min(Math.max((ms - ESPERA) / CARRERA, 0), 1), k = t >= 1 ? km : desde + (km - desde) * suave(t);   // t = avance de la carrera; u = escala del mapa
       linea.innerHTML = hechoSVG(C, k, o.tramos, u);
-      pinta(k, ms, u > 0 && u < 1, u >= 1 ? suave(Math.min((ms - ESPERA - CARRERA) / DESLIZA, 1)) : 0);
+      pinta(k, ms, t > 0 && t < 1, t >= 1 ? suave(Math.min((ms - ESPERA - CARRERA) / DESLIZA, 1)) : 0);
       pasos.forEach((s) => {
         if (k < s.km || pasados.has(s)) return;
         pasados.add(s);
@@ -388,7 +388,7 @@ const VIAJE = (() => {
         letrero.firstChild.hidden = false;
       });
       if (letrero.firstChild.hidden === false && ms - ultimo >= LETRERO) letrero.firstChild.hidden = true;
-      if (u >= 1 && !anotado) { anotado = true; guardarKm(o.llave, km); }
+      if (t >= 1 && !anotado) { anotado = true; guardarKm(o.llave, km); }
     }
     function tic(t) {
       cuadro = 0;
