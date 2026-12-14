@@ -1,5 +1,7 @@
 # Plan: chat del grupo y corridas a la vista
 
+Estado: F1–F6 publicadas (2026-12-14)
+
 Acordado con Pedro el 2026-12-14. Dos cosas: (1) ver las corridas de las personas del grupo sin buscarlas y
 (2) un chat por grupo para no necesitar un grupo de WhatsApp.
 
@@ -79,3 +81,9 @@ Acordado con Pedro el 2026-12-14. Dos cosas: (1) ver las corridas de las persona
 
 ### F6. Documentación
 - `AGENTS.md` (mapa: `web/chat.py`, tablas, rutas, sw), `docs/README.md`.
+
+## Después del plan
+- Grupo y Chat quedaron en la misma página (encabezado fijo, paneles Grupo | Chat): el chat se pide al abrir la página del grupo, con
+  `previa=1` (no cuenta como presencia ni toca `visto`), así la pestaña Chat abre sin espera.
+- El sondeo no escribe la presencia (`visto`) en cada pregunta, solo cada 15 s; en modo sencillo la notificación del chat abre el chat.
+- Limitación conocida: las reacciones y los borrados de mensajes ya cargados no se ven hasta reabrir el chat (el sondeo solo trae mensajes nuevos).
