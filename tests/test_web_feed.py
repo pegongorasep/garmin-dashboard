@@ -196,6 +196,16 @@ def test_clave_estable_opaca_y_distinta_por_persona():
     assert k != feed.clave_actividad("otra", 1, "2026-11-01", "run", 40, 0)
 
 
+def test_feed_solo_run_walk_deja_corridas_y_caminatas(web_ctx, monkeypatch):
+    a, b, c, gid = tres(web_ctx)
+    ua = uid_de(web_ctx, "a@x.com")
+    monkeypatch.setattr(feed.calculo, "calcular_base", falso_calcular({ua: [(1, act()), (2, act("caminar", 40, None)), (3, act("fuerza", 45, None))]}))
+    assert {x["cat"] for x in ids_feed(b, solo="run_walk")["items"]} == {"run", "caminar"}
+    assert {x["cat"] for x in ids_feed(b, solo="run")["items"]} == {"run"}
+    corridas = b.get(f"/api/grupos/{gid}").json()["corridas"]["items"]
+    assert {x["cat"] for x in corridas} == {"run", "caminar"}
+
+
 def test_migracion_reacciones_actividad_sube_y_baja(tmp_path):
     db = tmp_path / "m.db"
     cfg = Config(str(ROOT / "web" / "alembic.ini"))

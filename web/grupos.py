@@ -189,7 +189,7 @@ def api_grupo(gid: int, request: Request, usuario=Depends(actual), db: Session =
     try:
         res = grupos_resumen.resumen(db, miembros)
         from . import feed   # import tardío: feed usa este módulo
-        f = feed.feed(db, usuario, settings.secret_key, por_pagina=CORRIDAS_GRUPO, solo="run", grupo=gid)
+        f = feed.feed(db, usuario, settings.secret_key, por_pagina=CORRIDAS_GRUPO, solo="run_walk", grupo=gid)
     finally:
         db.info.pop("memo_base", None)
     nombres = {u.id: nombre_de(u) for _, u in miembros}

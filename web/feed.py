@@ -203,10 +203,10 @@ def feed(db: Session, viewer: Usuario, secret: str, antes: str | None = None, pe
          datos: dict | None = None, solo: str | None = None, grupo: int | None = None) -> dict | None:
     """`persona`: solo las actividades de esa persona (perfil), con la misma regla de quién se ve; una que no se ve sale vacía.
     `datos`: el data.json base de `persona` ya calculado en esta petición (el perfil lo calcula para sus tarjetas).
-    `solo`: "run" deja solo corridas (otro valor = todo). `grupo`: solo miembros de ese grupo sin pausa en él (quien mira incluido si
+    `solo`: "run" deja solo corridas; "run_walk", corridas y caminatas (otro valor = todo). `grupo`: solo miembros de ese grupo sin pausa en él (quien mira incluido si
     comparte); None si quien mira no es miembro."""
     visibles, coach = _visibles(db, viewer)
-    solo = solo if solo == "run" else None
+    cats = {"run": {"run"}, "run_walk": {"run", "caminar"}}.get(solo or "")
     if grupo is not None:
         activos = _del_grupo(db, viewer, grupo)
         if activos is None:
@@ -218,8 +218,8 @@ def feed(db: Session, viewer: Usuario, secret: str, antes: str | None = None, pe
         items += actividades_de(db, d, secret, d.id == viewer.id or d.id in coach or bool(d.compartir_plan),
                                 datos if d.id == persona else None)
     items.sort(key=lambda x: (x["fecha"], x["orden"], x["usuario_id"]), reverse=True)
-    if solo:
-        items = [x for x in items if x["cat"] == solo]
+    if cats:
+        items = [x for x in items if x["cat"] in cats]
     items = [x for x in items if _tras(x, antes)]
     pagina, hay_mas = items[:por_pagina], len(items) > por_pagina
     por_id = {d.id: d for d in duenos}

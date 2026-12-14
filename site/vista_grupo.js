@@ -57,14 +57,14 @@ function tarjetaViajeGrupo(g) {
   return h("div", { class: "card viaje-hoy ancha" }, DS.ico("globo"), h("span", { class: "vh-n vh-llego" }, T("sitio.viaje.g_sin_ruta_otros")));
 }
 
-/** «Últimas corridas del grupo»: hasta 5 filas compactas (`g.corridas`, solo corridas de quienes comparten sin pausa) y «Ver todas ›». Sin corridas, nada. */
+/** «Últimas corridas y caminatas del grupo»: hasta 5 filas compactas (`g.corridas`, corridas y caminatas de quienes comparten sin pausa) y «Ver todas ›». Sin corridas, nada. */
 function tarjetaCorridasGrupo(g) {
   const c = g.corridas;
   if (!c || !c.items || !c.items.length) return null;
   const filas = c.items.map((it) => {
     const nombre = it.mia ? T("sitio.gr.f.yo") : it.nombre.split(/\s+/)[0];
-    const ritmo = (it.detalle || {}).ritmo_s;
-    const partes = [nombre, it.km != null ? T("sitio.km_n", { n: fmt(it.km, 1) }) : null, ritmo ? `${mmss(ritmo)} /km` : null, fechaCorta(it.fecha)].filter(Boolean);
+    const camina = it.cat === "caminar", ritmo = camina ? null : (it.detalle || {}).ritmo_s;
+    const partes = [nombre, camina ? T("sitio.gr.corr_caminata") : null, it.km != null ? T("sitio.km_n", { n: fmt(it.km, 1) }) : null, ritmo ? `${mmss(ritmo)} /km` : null, fechaCorta(it.fecha)].filter(Boolean);
     return h("li", {}, h("a", { class: "corr-fila", href: `#juntos/persona/${it.usuario_id}`, "aria-label": T("sitio.gr.corr_ver", { nombre }) }, partes.join(" · ")));
   });
   return DS.tarjeta({ titulo: T("sitio.gr.corr_t"), clase: "ancha" }, h("ul", { class: "corr-lista" }, filas),
@@ -283,7 +283,7 @@ async function cargarCorridasGrupo(id) {
   const turno = ++grupoTurno, raiz = $("vista-grupo");
   if (!(nGrupos() > 0)) { pintarSinGrupos(); return; }
   raiz.replaceChildren(DS.cargando(T("sitio.gr.cargando"), { pagina: true }));
-  const url = (antes) => `/api/juntos/feed?grupo=${encodeURIComponent(id)}&solo=run${antes ? `&antes=${encodeURIComponent(antes)}` : ""}`;
+  const url = (antes) => `/api/juntos/feed?grupo=${encodeURIComponent(id)}&solo=run_walk${antes ? `&antes=${encodeURIComponent(antes)}` : ""}`;
   try {
     const nombreConocido = () => {
       const g = grupoCache.grupos[id], l = (grupoCache.lista || []).find((x) => String(x.id) === String(id));
@@ -336,7 +336,7 @@ function chatRefrescarLista() {
  *  Tocar una pestaña solo cambia de panel (`grupoVerPanel`) y el hash, sin pedir nada. */
 function grupoSegmento(M, activo) {
   if (deCoach()) return null;
-  const caja = DS.segmento({ etiqueta: T("sitio.chat.tabs_aria"), activo,
+  const caja = DS.segmento({ etiqueta: T("sitio.chat.tabs_aria"), activo, clase: "dos",
     opciones: [{ id: "grupo", texto: T("sitio.chat.tab_grupo") }, { id: "chat", texto: T("sitio.chat.tab_chat") }],
     onCambio: (op) => { grupoVerPanel(M, op); location.hash = op === "chat" ? `#juntos/${M.id}/chat` : `#juntos/${M.id}`; } });
   const n = chatSinLeer(M.id);
@@ -365,10 +365,10 @@ function grupoMontar(id) {
   M.adm = h("a", { href: "#juntos" }, T("sitio.gr.administrar"));
   M.cab = h("div", { class: "grupo-cab grupo-cab-fija ancha" }, M.titulo, M.adm);
   M.seg = grupoSegmento(M, "grupo");
-  M.panelGrupo = h("div", { class: "grupo-panel grupo" });
+  M.panelGrupo = h("div", { class: "grupo-panel" });
   M.panelChat = deCoach() ? null : h("div", { class: "grupo-panel chat", hidden: "" });
   raiz.replaceChildren(...[M.cab,
-    h("div", { class: "ancha" }, DS.boton(T(sencillo() ? "sitio.sencillo.volver" : "sitio.gr.todos"), { variante: "texto", chico: true, onclick: () => { location.hash = "#juntos"; } })),
+    h("div", { class: "ancha grupo-todos" }, DS.boton(T(sencillo() ? "sitio.sencillo.volver" : "sitio.gr.todos"), { variante: "texto", chico: true, onclick: () => { location.hash = "#juntos"; } })),
     M.seg ? h("div", { class: "ancha" }, M.seg) : null, M.panelGrupo, M.panelChat].filter(Boolean));
   grupoMontado = M;
   if (M.panelChat) { M.S = chatCrear(M); chatPrevia(M.S); }
