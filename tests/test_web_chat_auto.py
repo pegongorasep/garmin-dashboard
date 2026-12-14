@@ -1,0 +1,142 @@
+"""F5 del chat: avisos automáticos (corrida, caminata, ciudad, llegada, celebraciones). Idempotentes y nunca tumban el guardado."""
+from types import SimpleNamespace
+
+import pytest
+import sqlalchemy as sa
+
+from test_web_avisos_grupo import camina
+from test_web_viaje_grupo import Mundo
+from web import avisos, calculo, chat
+from web.modelos import ChatMensaje, MiembroGrupo, Usuario
+
+
+@pytest.fixture
+def m(web_ctx):
+    return Mundo(web_ctx)
+
+
+def textos(m, quien="Beto", idioma="es"):
+    cl = m.cl[quien]
+    if idioma:
+        cl.cookies.set("idioma", idioma)
+    r = cl.get(f"/api/grupos/{m.gid}/chat")
+    assert r.status_code == 200
+    return [x["texto"] for x in r.json()["mensajes"] if x["tipo"] == "auto"]
+
+
+def filas(m):
+    with m.ctx.sesiones() as db:
+        return list(db.scalars(sa.select(ChatMensaje).order_by(ChatMensaje.id)))
+
+
+def pausa(m, quien, valor=True):
+    with m.ctx.sesiones() as db:
+        db.execute(sa.update(MiembroGrupo).where(MiembroGrupo.usuario_id == m.ids[quien]).values(pausado=valor))
+        db.commit()
+
+
+def test_caminata_de_hoy_y_de_ayer_crean_el_aviso_con_url_del_perfil(m):
+    camina(m, "Ana", 3.2)
+    camina(m, "Ana", 2, dia="ayer")
+    assert textos(m) == ["Ana caminó 3.2 km", "Ana caminó 2.0 km"]
+    f = filas(m)
+    assert f[0].dato == {"tipo": "caminata", "km": 3.2, "url": f"/#juntos/persona/{m.ids['Ana']}"} and f[0].autor_id == m.ids["Ana"]
+    assert "garmin" not in str(f[0].dato).lower()
+
+
+def test_no_duplica_al_repetir(m):
+    with m.ctx.sesiones() as db:
+        u = db.get(Usuario, m.ids["Ana"])
+        acts = [{"clave": "m1", "fecha": m.ctx.app.state.reloj().date(), "clase": "caminar", "km": 3.0}]
+        hoy = acts[0]["fecha"]
+        assert avisos.chat_actividades(db, u, acts, hoy) == 1
+        assert avisos.chat_actividades(db, u, acts, hoy) == 0
+    assert len(filas(m)) == 1
+
+
+def test_actividad_vieja_no_crea(m):
+    with m.ctx.sesiones() as db:
+        from datetime import date, timedelta
+        hoy = date(2026, 11, 20)
+        u = db.get(Usuario, m.ids["Ana"])
+        assert avisos.chat_actividades(db, u, [{"clave": "x", "fecha": hoy - timedelta(days=2), "clase": "correr", "km": 5}], hoy) == 0
+    assert filas(m) == []
+
+
+def test_pausa_y_no_compartir(m):
+    with m.ctx.sesiones() as db:
+        from web.modelos import Grupo
+        g2 = Grupo(nombre="Otro")
+        db.add(g2)
+        db.flush()
+        db.add(MiembroGrupo(grupo_id=g2.id, usuario_id=m.ids["Ana"], pausado=True))
+        db.commit()
+        g2id = g2.id
+    camina(m, "Ana", 3)
+    assert [f.grupo_id for f in filas(m)] == [m.gid]   # en el grupo pausado no
+    assert g2id not in {f.grupo_id for f in filas(m)}
+    with m.ctx.sesiones() as db:
+        db.get(Usuario, m.ids["Ana"]).compartir_actividades = False
+        db.commit()
+    camina(m, "Ana", 3, dia="ayer")
+    assert len(filas(m)) == 1
+
+
+def test_corrida_de_garmin_y_su_importacion(m):
+    req = SimpleNamespace(app=m.ctx.app)
+    run = lambda i, dia: {"id": i, "startTimeLocal": f"2026-11-{dia}T07:00:00", "activityType": {"typeKey": "running"}, "distance": 5000, "duration": 1800}   # noqa: E731
+    with m.ctx.sesiones() as db:
+        u = db.get(Usuario, m.ids["Ana"])
+        avisos.corrida_llegada(db, req, u, [run(1, 20), run(2, 3), run(3, 1)], set(), True)
+        avisos.corrida_llegada(db, req, u, [run(1, 20)], set(), True)
+    assert textos(m) == ["Ana corrió 5.0 km"]   # lo viejo (importar historial) no llena el chat; repetir no duplica
+    assert "garmin" not in filas(m)[0].clave and len(filas(m)) == 1
+
+
+def test_ciudad_y_llegada_solo_en_su_grupo(m):
+    assert m.elegir("cancun").status_code in (200, 303)
+    camina(m, "Ana", 100)
+    assert not [x for x in textos(m) if "Pasaron" in x]
+    camina(m, "Beto", 25)
+    assert [x for x in textos(m) if "Pasaron" in x] == ["¡Pasaron por Chichén Itzá!"]
+    assert [x for x in textos(m, idioma="en") if "passed" in x] == ["They passed through Chichen Itza!"]
+    f = filas(m)
+    ciudad = [x for x in f if x.dato["tipo"] == "ciudad"][0]
+    assert ciudad.autor_id is None and ciudad.dato["url"] == f"/#juntos/{m.gid}/viaje" and ciudad.dato["lugar"] == "Chichén Itzá"
+    pausa(m, "Ana")   # pausar al autor no oculta el aviso del grupo (no lleva autor)
+    assert "¡Pasaron por Chichén Itzá!" in textos(m)
+    pausa(m, "Ana", False)
+    camina(m, "Carla", 99)
+    camina(m, "Carla", 99)
+    camina(m, "Carla", 1)
+    assert "¡Llegaron a Cancún!" in textos(m)
+    assert [x.dato["tipo"] for x in filas(m) if x.autor_id is None] == ["ciudad", "ciudad", "llegada"]   # una vez por lugar
+
+
+def test_celebraciones(m, monkeypatch):
+    hoy, ayer, viejo = "2026-11-20", "2026-11-19", "2026-11-10"
+    cel = [{"id": "semana:2026-11-16", "tipo": "semana", "fecha": hoy}, {"id": "record:5000:" + ayer, "tipo": "record", "fecha": ayer, "nombre": "5 km"},
+           {"id": "carrera:" + hoy + ":0", "tipo": "carrera", "fecha": hoy, "km": 10.0}, {"id": "plan:2026-09-01", "tipo": "plan", "fecha": viejo},
+           {"id": "sesion:x", "tipo": "sesion", "fecha": hoy}]
+    monkeypatch.setattr(calculo, "calcular_base", lambda db, u, ahora=None, idioma=None: {"celebraciones": {"hoy": cel}})
+    req = SimpleNamespace(app=m.ctx.app)
+    from datetime import date
+    with m.ctx.sesiones() as db:
+        for quien in ("Ana", "Beto"):   # la misma celebración de dos personas no choca por clave
+            assert avisos.chat_celebraciones(db, req, db.get(Usuario, m.ids[quien]), date(2026, 11, 20)) == 3
+        assert avisos.chat_celebraciones(db, req, db.get(Usuario, m.ids["Ana"]), date(2026, 11, 20)) == 0
+    t = textos(m, "Carla")
+    assert t.count("Ana completó su semana del plan") == 1 and "Beto rompió un récord" in t and "Ana corrió una carrera de 10.0 km" in t
+    assert not any("terminó su plan" in x for x in t)
+
+
+def test_un_error_interno_no_tumba(m, monkeypatch):
+    def truena(*a, **k):
+        raise RuntimeError("boom")
+    monkeypatch.setattr(chat, "ChatMensaje", truena)
+    camina(m, "Ana", 3)   # el guardado sigue (303 dentro de camina)
+    with m.ctx.sesiones() as db:
+        assert db.scalar(sa.select(sa.func.count()).select_from(sa.text("actividades_manuales"))) == 1
+    monkeypatch.setattr(calculo, "calcular_base", truena)
+    with m.ctx.sesiones() as db:
+        assert avisos.chat_celebraciones(db, SimpleNamespace(app=m.ctx.app), db.get(Usuario, m.ids["Ana"]), __import__("datetime").date(2026, 11, 20)) == 0

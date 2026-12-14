@@ -238,8 +238,52 @@ def corrida_llegada(db, request, u: Usuario, actividades: list, previas: set, av
         corrida(db, request.app.state.settings, u, corridas_nuevas(db, u, actividades, previas, hoy), request.app.state.mandar_push,
                 request.app.state.reloj().astimezone(timezone.utc).replace(tzinfo=None))
         avisar_actividad(db, request, u, actividades_de_garmin(actividades, previas))
+        chat_celebraciones(db, request, u, hoy)
     except Exception as e:   # noqa: BLE001
         log.warning("avisos: corrida llegada (%s)", type(e).__name__)
+
+
+def chat_celebraciones(db, request, u: Usuario, hoy: date) -> int:
+    """Semana completa, plan terminado, carrera y récord de hoy o ayer (`celebraciones` del data.json ya calculado, con ids estables)
+    como automáticos del chat de sus grupos. Solo calcula si la persona comparte y tiene algún grupo sin pausa. Nunca lanza."""
+    from . import calculo, chat   # aquí adentro: calculo -> cambios -> avisos; chat -> avisos
+    try:
+        if u.borrado is not None or not u.compartir_actividades or not db.scalar(
+                select(MiembroGrupo.id).where(MiembroGrupo.usuario_id == u.id, MiembroGrupo.pausado.is_(False)).limit(1)):
+            return 0
+        dias = {hoy.isoformat(), (hoy - timedelta(days=1)).isoformat()}
+        data = calculo.calcular_base(db, u, request.app.state.reloj().astimezone(timezone.utc).replace(tzinfo=None))
+        n = 0
+        for c in (data.get("celebraciones") or {}).get("hoy") or []:
+            tipo = c.get("tipo")
+            if tipo not in ("semana", "plan", "carrera", "record") or c.get("fecha") not in dias or not isinstance(c.get("id"), str):
+                continue
+            dato = {"tipo": tipo, "url": f"/#juntos/persona/{u.id}"}
+            if tipo == "carrera":
+                dato["km"] = c.get("km")
+            n += chat.auto(db, u.id, None, dato, f"u{u.id}:{c['id']}")
+        return n
+    except Exception as e:   # noqa: BLE001
+        log.warning("avisos: celebraciones del chat (%s)", type(e).__name__)
+        _deshacer(db)
+        return 0
+
+
+def chat_actividades(db, u: Usuario, acts: list, hoy: date) -> int:
+    """Corridas y caminatas de hoy o ayer como automáticos del chat (no las de importar historial). Nunca lanza."""
+    from . import chat   # aquí adentro: chat -> avisos
+    try:
+        dias = {hoy, hoy - timedelta(days=1)}
+        n = 0
+        for a in acts:
+            if a["fecha"] in dias and a["km"] > 0 and a["clase"] in ("correr", "caminar"):
+                dato = {"tipo": "corrida" if a["clase"] == "correr" else "caminata", "km": round(a["km"], 2), "url": f"/#juntos/persona/{u.id}"}
+                n += chat.auto(db, u.id, None, dato, f"u{u.id}:a:{a['clave']}")
+        return n
+    except Exception as e:   # noqa: BLE001
+        log.warning("avisos: actividades del chat (%s)", type(e).__name__)
+        _deshacer(db)
+        return 0
 
 
 # --- S4: avisos al grupo (actividades y ciudades del viaje) ---
@@ -352,7 +396,7 @@ def ciudades(db, settings, usuario: Usuario, acts: list, hoy: date, mandar=None)
         if not acts or not settings.cookie_segura:
             return 0
         from . import viaje_grupo as vg
-        avisos = []
+        avisos, en_chat = [], []
         for g, miembros in _grupos_activos(db, usuario):
             viaje = vg.viaje_de(db, g.id)
             if viaje is None or viaje.ruta is None:
@@ -378,6 +422,9 @@ def ciudades(db, settings, usuario: Usuario, acts: list, hoy: date, mandar=None)
             if llego:
                 vg.revisar(db, g.id, hoy)
             clave = f"grupo:{g.id}:{ruta_id}:{sentido}:{ultima['id']}"
+            en_chat.append((g.id, {"tipo": "llegada" if llego else "ciudad", "url": f"/#juntos/{g.id}/viaje",
+                                   **{k: next(p["nombre"] for p in _paradas_de(pais, ruta_id, sentido, i)["paradas"] if p["id"] == ultima["id"])
+                                      for k, i in (("lugar", "es"), ("lugar_en", "en"))}}, clave))
             for m, u in miembros:
                 if m.pausado:
                     continue
@@ -388,6 +435,9 @@ def ciudades(db, settings, usuario: Usuario, acts: list, hoy: date, mandar=None)
                         return gn, i18n.t("notif.grupo_llegaron_x", idioma, lugar=nombres[uid])
                     return gn, i18n.t("notif.grupo_pasaron_x", idioma, lugar=nombres[uid], km=f"{falta:g}", siguiente=nombres[sid])
                 avisos.append(push.Aviso(u, "grupo", texto, _url_grupo(u, g.id), f"grupo-{g.id}-lugar", clave))
+        from . import chat   # aquí adentro: chat -> avisos
+        for gid, dato, clave in en_chat:   # sin autor: lo ve todo el grupo (también quien tiene la pausa; ella solo calla lo suyo)
+            chat.auto(db, None, [gid], dato, clave)
         return push.notificar_varios(db, settings, avisos, mandar) if avisos else 0
     except Exception as e:   # noqa: BLE001
         log.warning("avisos: ciudades del grupo (%s)", type(e).__name__)
@@ -401,9 +451,12 @@ def avisar_actividad(db, request, u: Usuario, acts: list) -> None:
     from . import ajustes_web   # aquí adentro: ajustes_web -> onboarding -> tubo -> avisos
     try:
         st = request.app.state
-        if not st.settings.cookie_segura or not acts:
+        if not acts:
             return
         hoy = ajustes_web.hoy_de(st.reloj, ajustes_web.crudo_de(db, u) or {})
+        chat_actividades(db, u, acts, hoy)
+        if not st.settings.cookie_segura:
+            return
         ciudades(db, st.settings, u, acts, hoy, st.mandar_push)
         actividad_grupo(db, st.settings, u, acts, hoy, st.mandar_push)
     except Exception as e:   # noqa: BLE001

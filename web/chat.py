@@ -1,6 +1,7 @@
 """Chat del grupo (docs/PLAN_CHAT.md, F2): mensajes de persona y avisos automáticos, reacciones, sin leer y silencio.
 Solo miembros (404 si no); la pausa no impide leer ni escribir. Los automáticos se guardan como `dato` y se escriben al leer,
 en el idioma de quien mira; se omiten si su autor hoy está en pausa en ese grupo o no comparte actividades."""
+import logging
 from datetime import timedelta
 
 import sqlalchemy as sa
@@ -18,6 +19,7 @@ from .feed import EMOJIS
 from .modelos import ChatLeido, ChatMensaje, ChatReaccion, MiembroGrupo, Usuario, ahora
 
 router = APIRouter()
+log = logging.getLogger(__name__)
 
 MAX_TEXTO = 500
 POR_PAGINA = 50
@@ -41,11 +43,51 @@ def texto_auto(dato, idioma: str, nombre: str | None = None) -> str | None:
         except (TypeError, ValueError):
             return None
     if tipo in _SIN_AUTOR:
-        lugar = str(dato.get("lugar") or "")[:80]
+        lugar = str((dato.get("lugar_en") if idioma == "en" else None) or dato.get("lugar") or "")[:80]
         if not lugar:
             return None
         vars["lugar"] = lugar
     return i18n.t(f"chat.auto.{tipo}", idioma, **vars)
+
+
+def auto(db: Session, autor_id: int | None, grupo_ids: list[int] | None, dato: dict, clave: str) -> int:
+    """Escribe un aviso automático en el chat. Con `autor_id`: en cada grupo suyo (o de `grupo_ids`) donde no está en pausa, y solo
+    si comparte actividades. Sin autor (ciudad, llegada): en los `grupo_ids` dados. Idempotente por (grupo, `clave`); la clave de un
+    aviso de persona debe llevar su id (las de `celebraciones` se repiten entre personas). Devuelve cuántos escribió; nunca lanza."""
+    try:
+        if autor_id is None:
+            gids = list(grupo_ids or [])
+        else:
+            autor = db.get(Usuario, autor_id)
+            if autor is None or autor.borrado is not None or not autor.compartir_actividades:
+                return 0
+            q = select(MiembroGrupo.grupo_id).where(MiembroGrupo.usuario_id == autor_id, MiembroGrupo.pausado.is_(False))
+            if grupo_ids is not None:
+                q = q.where(MiembroGrupo.grupo_id.in_(grupo_ids))
+            gids = list(db.scalars(q))
+        if not gids or not isinstance(dato, dict) or dato.get("tipo") not in TIPOS_AUTO:
+            return 0
+        clave = clave[:120]
+        hechos = 0
+        ya = set(db.scalars(select(ChatMensaje.grupo_id).where(ChatMensaje.clave == clave, ChatMensaje.grupo_id.in_(gids))))
+        for gid in gids:
+            if gid in ya:
+                continue
+            try:
+                with db.begin_nested():
+                    db.add(ChatMensaje(grupo_id=gid, autor_id=autor_id, tipo="auto", dato=dato, clave=clave))
+                hechos += 1
+            except IntegrityError:   # otra petición la escribió a la vez
+                pass
+        db.commit()
+        return hechos
+    except Exception as e:   # noqa: BLE001
+        log.warning("chat: automático (%s)", type(e).__name__)
+        try:
+            db.rollback()
+        except Exception:   # noqa: BLE001
+            pass
+        return 0
 
 
 def _err(request: Request, clave: str, status: int):
