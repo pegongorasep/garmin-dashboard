@@ -57,6 +57,20 @@ function tarjetaViajeGrupo(g) {
   return h("div", { class: "card viaje-hoy ancha" }, DS.ico("globo"), h("span", { class: "vh-n vh-llego" }, T("sitio.viaje.g_sin_ruta_otros")));
 }
 
+/** «Últimas corridas del grupo»: hasta 5 filas compactas (`g.corridas`, solo corridas de quienes comparten sin pausa) y «Ver todas ›». Sin corridas, nada. */
+function tarjetaCorridasGrupo(g) {
+  const c = g.corridas;
+  if (!c || !c.items || !c.items.length) return null;
+  const filas = c.items.map((it) => {
+    const nombre = it.mia ? T("sitio.gr.f.yo") : it.nombre.split(/\s+/)[0];
+    const ritmo = (it.detalle || {}).ritmo_s;
+    const partes = [nombre, it.km != null ? T("sitio.km_n", { n: fmt(it.km, 1) }) : null, ritmo ? `${mmss(ritmo)} /km` : null, fechaCorta(it.fecha)].filter(Boolean);
+    return h("li", {}, h("a", { class: "corr-fila", href: `#juntos/persona/${it.usuario_id}`, "aria-label": T("sitio.gr.corr_ver", { nombre }) }, partes.join(" · ")));
+  });
+  return DS.tarjeta({ titulo: T("sitio.gr.corr_t"), clase: "ancha" }, h("ul", { class: "corr-lista" }, filas),
+    h("a", { class: "corr-todas", href: `#juntos/${g.grupo.id}/corridas` }, `${T("sitio.gr.corr_todas")} ›`));
+}
+
 /** Los monitos grandes del grupo (`g.monitos`: quiénes y en qué orden lo decide Python). Tocar uno lo pone a bailar. El corredor se pide
  *  aparte (corredor.js); mientras llega, cada lugar ya tiene su tamaño, así que nada brinca. */
 // caja angosta: brazos y brinco salen por fuera (overflow visible) para que la cara se vea más grande
@@ -215,6 +229,7 @@ function pintarGrupo(g) {
     h("p", { class: "grupo-total ancha" }, T("sitio.gr.juntos", { km: fmt(g.total.km, 1), tiempo: grupoTiempo(g.total.minutos) })),
     tarjetaMonitosGrupo(g),
     tarjetaViajeGrupo(g),
+    tarjetaCorridasGrupo(g),
     nov.length ? DS.tarjeta({ titulo: T("sitio.gr.novedades"), clase: "ancha" }, h("ul", { class: "novedades" }, nov.map((n) => {
       const m = porId[n.usuario_id];
       return h("li", { class: "nov-fila" }, h("span", {}, `${NOV_EMOJI[n.tipo] || "•"} ${grupoTextoNovedad(n, m.nombre)}`));
@@ -257,6 +272,49 @@ async function cargarViajeGrupo(id) {
     }
   };
   pintar();
+}
+
+/** #juntos/<id>/corridas: todas las corridas del grupo (el feed con `grupo` y `solo=run`), con «Ver más». */
+async function cargarCorridasGrupo(id) {
+  const turno = ++grupoTurno, raiz = $("vista-grupo");
+  if (!(nGrupos() > 0)) { pintarSinGrupos(); return; }
+  raiz.replaceChildren(DS.cargando(T("sitio.gr.cargando"), { pagina: true }));
+  const url = (antes) => `/api/juntos/feed?grupo=${encodeURIComponent(id)}&solo=run${antes ? `&antes=${encodeURIComponent(antes)}` : ""}`;
+  try {
+    const nombreConocido = () => {
+      const g = grupoCache.grupos[id], l = (grupoCache.lista || []).find((x) => String(x.id) === String(id));
+      return g ? g.grupo.nombre : l ? l.nombre : null;
+    };
+    const [r] = await Promise.all([grupoGet(url()), nombreConocido() ? null : grupoGet("/api/grupos").then((l) => { grupoCache.lista = l; }).catch(() => {})]);
+    const nombre = nombreConocido() || T("sitio.tab.grupo");
+    if (turno !== grupoTurno) return;
+    if (!feedCache.emojis.length) feedCache.emojis = r.emojis || [];
+    const lista = h("div", { class: "pers-acts" }), aviso = h("div", { "aria-live": "polite" }), mas = h("div", { class: "feed-mas" });
+    let siguiente = r.siguiente;
+    const pintarMas = () => mas.replaceChildren(...(siguiente ? [DS.boton(T("sitio.gr.feed_mas"), { variante: "sec", chico: true, onclick: async (e) => {
+      e.currentTarget.disabled = true;
+      try {
+        const m = await grupoGet(url(siguiente));
+        lista.append(...m.items.map((it) => feedFila(it, aviso)));
+        siguiente = m.siguiente;
+      } catch (err) { /* el botón se reactiva abajo */ }
+      pintarMas();
+    } })] : []));
+    lista.append(aviso, ...r.items.map((it) => feedFila(it, aviso)));
+    if (!r.items.length) lista.append(h("p", { class: "pers-oculto" }, T("sitio.gr.corr_vacio")));
+    pintarMas();
+    raiz.replaceChildren(
+      h("div", { class: "grupo-cab ancha" }, h("h2", {}, T("sitio.gr.corr_t"))),
+      h("div", { class: "ancha" }, DS.boton(`← ${nombre}`, { variante: "texto", chico: true, onclick: () => { location.hash = `#juntos/${id}`; } })),
+      h("section", { class: "juntos-feed ancha", "aria-label": T("sitio.gr.corr_t") }, lista, mas));
+    DS.animar.unaVez();
+  } catch (e) {
+    if (turno !== grupoTurno) return;
+    const fuera = e && /: 404$/.test(e.message || "");
+    raiz.replaceChildren(DS.errorCarga(fuera
+      ? { titulo: T("sitio.viaje.g_fuera_t"), texto: T("sitio.viaje.g_fuera_x"), onReintentar: () => { location.hash = "#juntos"; } }
+      : { titulo: T("sitio.gr.err_t"), texto: T("sitio.gr.err"), detalle: e && e.message ? e.message : String(e), onReintentar: () => cargarCorridasGrupo(id) }));
+  }
 }
 
 // ---- Feed de actividades de Juntos: lo que entrenan las personas con las que compartes un grupo (el servidor decide quién aparece) ----
@@ -552,6 +610,7 @@ function pintarPersona(p) {
     DS.tarjeta({ clase: "ancha" }, DS.cabeceraPersona({ nombre: p.nombre, foto: p.foto, iniciales: personaIniciales(p.nombre), color: p.usuario_id,
       nivel: p.nivel ? T(`sitio.gr.p.nivel.${p.nivel}`) : null, grupos: p.mia ? T("sitio.gr.p.tus_grupos", { grupos: enComun }) : T("sitio.gr.p.en_comun", { grupos: enComun }) })),
   ];
+  let semanaPos = partes.length + 1;   // las actividades van justo después de la semana
   if (p.pausa) partes.push(sec(T("sitio.gr.p.semana_t"), oculto("sitio.gr.p.pausa")));
   else {
     // Esta semana contra el plan
@@ -572,26 +631,41 @@ function pintarPersona(p) {
         : h("p", { class: "pers-dato" }, T("sitio.gr.p.sin_carreras"))) : null));
     const lg = textoLogros(p.logros);   // solo lo que comparte (Python manda las claves permitidas)
     if (lg) partes.push(sec(T("sitio.lg.titulo"), h("p", { class: "pers-dato" }, lg)));
-    // Actividades recientes
+    // Actividades recientes (justo después de la semana; corridas de entrada, con selector Corridas | Todas si hay otras)
+    let acts;
     if (p.actividades) {
       const lista = h("div", { class: "pers-acts" }), aviso = h("div", { "aria-live": "polite" });
-      let siguiente = p.actividades.siguiente;
+      let siguiente = p.actividades.siguiente, solo = "run";
       if (!feedCache.emojis.length) feedCache.emojis = p.emojis || [];
       const mas = h("div", { class: "feed-mas" });
+      const url = (antes) => `/api/juntos/feed?persona=${p.usuario_id}${solo ? `&solo=${solo}` : ""}${antes ? `&antes=${encodeURIComponent(antes)}` : ""}`;
+      const pintarLista = (items) => lista.replaceChildren(aviso, ...items.map((it) => feedFila(it, aviso, false)),
+        ...(items.length ? [] : [h("p", { class: "pers-oculto" }, T(solo ? "sitio.gr.p.sin_corr" : "sitio.gr.p.sin_act"))]));
       const pintarMas = () => mas.replaceChildren(...(siguiente ? [DS.boton(T("sitio.gr.feed_mas"), { variante: "sec", chico: true, onclick: async (e) => {
         e.currentTarget.disabled = true;
         try {
-          const r = await grupoGet(`/api/juntos/feed?persona=${p.usuario_id}&antes=${encodeURIComponent(siguiente)}`);
+          const r = await grupoGet(url(siguiente));
           lista.append(...r.items.map((it) => feedFila(it, aviso, false)));
           siguiente = r.siguiente;
         } catch (err) { /* el botón se reactiva abajo */ }
         pintarMas();
       } })] : []));
-      lista.append(aviso, ...p.actividades.items.map((it) => feedFila(it, aviso, false)));
-      if (!p.actividades.items.length) lista.append(h("p", { class: "pers-oculto" }, T("sitio.gr.p.sin_act")));
+      pintarLista(p.actividades.items);
       pintarMas();
-      partes.push(h("section", { class: "juntos-feed ancha", "aria-label": T("sitio.gr.p.act_t") }, h("h3", {}, T("sitio.gr.p.act_t")), lista, mas));
-    } else partes.push(sec(T("sitio.gr.p.act_t"), oculto("sitio.gr.p.no_act")));
+      const selector = p.actividades.hay_otras ? DS.segmento({ etiqueta: T("sitio.gr.p.act_t"), modo: "grupo", clase: "pers-selector", activo: "run",
+        opciones: [{ id: "run", texto: T("sitio.gr.p.solo_corr") }, { id: "todas", texto: T("sitio.gr.p.todas") }],
+        onCambio: async (id) => {
+          solo = id === "run" ? "run" : "";
+          try {
+            const r = await grupoGet(url());
+            siguiente = r.siguiente;
+            pintarLista(r.items);
+            pintarMas();
+          } catch (err) { aviso.replaceChildren(DS.aviso({ clase: "bad", simbolo: "!", texto: T("sitio.gr.feed_err") })); }
+        } }) : null;
+      acts = h("section", { class: "juntos-feed ancha", "aria-label": T("sitio.gr.p.act_t") }, h("h3", {}, T("sitio.gr.p.act_t")), selector, lista, mas);
+    } else acts = sec(T("sitio.gr.p.act_t"), oculto("sitio.gr.p.no_act"));
+    partes.splice(semanaPos, 0, acts);
   }
   $("vista-grupo").replaceChildren(...partes);
 }

@@ -301,12 +301,20 @@ def calcular(db: Session, usuario: Usuario, ahora_utc: datetime | None = None, p
 def calcular_base(db: Session, usuario: Usuario, ahora_utc: datetime | None = None, idioma: str | None = None) -> dict:
     """Solo lo común del data.json de la persona (la parte con caché): sin lo que `calcular` agrega a `ui` de la propia persona
     (primer inicio, vacíos, logros, avisos, menú, ligas de edición...). Para quien lee a otra persona (tarjetas, feed, perfil).
-    Misma validación y mismas excepciones que `calcular` (SinConfig, DataInvalido); nunca registra logros. No se modifica."""
+    Misma validación y mismas excepciones que `calcular` (SinConfig, DataInvalido); nunca registra logros. No se modifica.
+    Si quien llama puso `db.info["memo_base"] = {}` (una petición que lee lo mismo de cada persona dos veces, como la página del grupo),
+    la segunda lectura sale de ahí sin consultar la caché otra vez."""
+    memo = db.info.get("memo_base")
+    clave = (usuario.id, ahora_utc, idioma)
+    if memo is not None and clave in memo:
+        return memo[clave]
     base = _calcular_cacheado(db, usuario, ahora_utc, idioma)
     problemas = validar.problemas(base)
     if problemas:
         log.error("data.json de usuario %s no cumple la lista blanca: %s", usuario.id, problemas)
         raise DataInvalido(problemas)
+    if memo is not None:
+        memo[clave] = base
     return base
 
 

@@ -23,6 +23,7 @@ MAX_MIEMBROS = 12
 _TURNO_CUPO = threading.Lock()
 MAX_GRUPOS = 5          # por persona (los que crea o a los que se une)
 DIAS_LIGA = 7
+CORRIDAS_GRUPO = 5      # corridas en la tarjeta de la página del grupo
 CABEZAS = 3             # circulitos por grupo en «Tus grupos»
 
 
@@ -166,14 +167,20 @@ def api_lista(request: Request, usuario=Depends(actual), db: Session = Depends(g
 
 
 @router.get("/api/grupos/{gid}")
-def api_grupo(gid: int, request: Request, usuario=Depends(actual), db: Session = Depends(get_db)):
+def api_grupo(gid: int, request: Request, usuario=Depends(actual), db: Session = Depends(get_db), settings=Depends(get_settings)):
     if usuario is None:
         return JSONResponse({"error": "Entra primero."}, status_code=401)
     p = propio(None, usuario, db, gid)
     if p is None:
         return JSONResponse({"error": "No encontrado."}, status_code=404)
     miembros = miembros_de(db, gid)
-    res = grupos_resumen.resumen(db, miembros)
+    db.info["memo_base"] = {}   # las tarjetas y las corridas leen el data.json base de cada miembro: una sola consulta de caché por persona
+    try:
+        res = grupos_resumen.resumen(db, miembros)
+        from . import feed   # import tardío: feed usa este módulo
+        f = feed.feed(db, usuario, settings.secret_key, por_pagina=CORRIDAS_GRUPO, solo="run", grupo=gid)
+    finally:
+        db.info.pop("memo_base", None)
     nombres = {u.id: nombre_de(u) for _, u in miembros}
     fotos = con_foto(db, [u.id for _, u in miembros])
     return {"grupo": {"id": gid, "nombre": db.get(Grupo, gid).nombre}, "yo": usuario.id,
@@ -184,7 +191,8 @@ def api_grupo(gid: int, request: Request, usuario=Depends(actual), db: Session =
             "total": res["total"], "insignias": res["insignias"], "novedades": res["novedades"],
             "emoji_cat": grupos_resumen.EMOJI_CATEGORIA, "admin_url": f"/grupos/{gid}", "admin": p[1].rol == "admin",
             "viaje": _viaje().resumen(db, gid, p[1].rol == "admin", request.state.idioma),
-            "monitos": _viaje().monitos(db, gid, usuario.id, _viaje().hoy_de(request, db, usuario))}
+            "monitos": _viaje().monitos(db, gid, usuario.id, _viaje().hoy_de(request, db, usuario)),
+            "corridas": {"items": f["items"], "siguiente": f["siguiente"]}}
 
 
 @router.get("/grupos/nuevo")

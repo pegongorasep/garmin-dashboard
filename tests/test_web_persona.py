@@ -75,7 +75,18 @@ def test_perfil_completo_de_un_miembro(web_ctx, monkeypatch):
     assert p["plan"]["semanas"] and p["plan"].get("largo", len(p["plan"]["semanas"])) == len(p["plan"]["semanas"])
     assert len(p["progreso"]["semanas"]) == 12 and p["progreso"]["racha"] == 1
     assert p["progreso"]["carreras"] == [{"fecha": (HOY + timedelta(days=30)).isoformat(), "distancia_km": 10}]
-    assert len(p["actividades"]["items"]) == 2 and all(x["usuario_id"] == ua for x in p["actividades"]["items"])
+    assert len(p["actividades"]["items"]) == 1 and all(x["usuario_id"] == ua and x["cat"] == "run" for x in p["actividades"]["items"])   # corridas de entrada
+    assert p["actividades"]["hay_otras"] is True                                          # a tiene una de fuerza: el sitio muestra el selector
+    assert get(b, ub).json()["actividades"]["hay_otras"] is False
+
+
+def test_perfil_solo_otras_actividades_manda_lista_vacia_de_corridas(web_ctx, monkeypatch):
+    a, b, c, ua, ub, uc = escenario(web_ctx, monkeypatch)
+    falso(monkeypatch, {ua: [(1, act("fuerza", 45, None))], ub: []})
+    act_ = get(b, ua).json()["actividades"]
+    assert act_["items"] == [] and act_["hay_otras"] is True
+    todas = b.get("/api/juntos/feed", params={"persona": ua}).json()["items"]
+    assert [x["cat"] for x in todas] == ["fuerza"]
 
 
 def test_matriz_de_interruptores(web_ctx, monkeypatch):

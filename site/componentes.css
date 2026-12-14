@@ -792,6 +792,11 @@ html:not(.js) dialog.dialogo-pagina [data-cierra] { display: none; }
 .pers-graf { height: 8.5em; }   /* la gráfica ocupa su ranura aunque tarde en medir el ancho */
 .pers-lista { display: grid; gap: var(--space-4); margin: 0; padding: 0; list-style: none; font: 400 13.5px/1.4em var(--font-sans); }
 .pers-acts { display: grid; gap: var(--space-8); }
+.pers-selector { margin: 0 0 var(--space-8); }
+.corr-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-4); }
+.corr-fila { display: block; min-height: 2.25em; padding: var(--space-4) 0; color: var(--ink); text-decoration: none; font: 500 14px/1.4 var(--font-sans); overflow-wrap: anywhere; }
+.corr-fila:focus-visible, .corr-todas:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.corr-todas { display: inline-block; margin-top: var(--space-8); color: var(--ink-2); font: 600 13px/1.4 var(--font-sans); text-decoration: none; }
 .pers-ver { font: 600 13px/1.4em var(--font-sans); color: var(--accent); }
 
 /* Franja de sincronización (franja.js): flota fija arriba (no empuja nada: sin padding); misma altura en todos los estados (una línea + barra), solo existe mientras sincroniza. */

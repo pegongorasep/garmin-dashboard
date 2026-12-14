@@ -191,17 +191,35 @@ def hay_nuevo(db: Session, viewer: Usuario, secret: str) -> bool:
     return False
 
 
+def _del_grupo(db: Session, viewer: Usuario, grupo: int) -> set[int] | None:
+    """Ids de quienes están en ese grupo y NO están en pausa en él; None si `viewer` no es miembro (404)."""
+    filas = db.execute(select(MiembroGrupo.usuario_id, MiembroGrupo.pausado).where(MiembroGrupo.grupo_id == grupo)).all()
+    if viewer.id not in {u for u, _ in filas}:
+        return None
+    return {u for u, pausado in filas if not pausado}
+
+
 def feed(db: Session, viewer: Usuario, secret: str, antes: str | None = None, persona: int | None = None, por_pagina: int = POR_PAGINA,
-         datos: dict | None = None) -> dict:
+         datos: dict | None = None, solo: str | None = None, grupo: int | None = None) -> dict | None:
     """`persona`: solo las actividades de esa persona (perfil), con la misma regla de quién se ve; una que no se ve sale vacía.
-    `datos`: el data.json base de `persona` ya calculado en esta petición (el perfil lo calcula para sus tarjetas)."""
+    `datos`: el data.json base de `persona` ya calculado en esta petición (el perfil lo calcula para sus tarjetas).
+    `solo`: "run" deja solo corridas (otro valor = todo). `grupo`: solo miembros de ese grupo sin pausa en él (quien mira incluido si
+    comparte); None si quien mira no es miembro."""
     visibles, coach = _visibles(db, viewer)
+    solo = solo if solo == "run" else None
+    if grupo is not None:
+        activos = _del_grupo(db, viewer, grupo)
+        if activos is None:
+            return None
+        visibles = [d for d in visibles if d.id in activos and (d.id != viewer.id or d.compartir_actividades)]
     duenos = [d for d in visibles if persona is None or d.id == persona]
     items: list[dict] = []
     for d in duenos:
         items += actividades_de(db, d, secret, d.id == viewer.id or d.id in coach or bool(d.compartir_plan),
                                 datos if d.id == persona else None)
     items.sort(key=lambda x: (x["fecha"], x["orden"], x["usuario_id"]), reverse=True)
+    if solo:
+        items = [x for x in items if x["cat"] == solo]
     items = [x for x in items if _tras(x, antes)]
     pagina, hay_mas = items[:por_pagina], len(items) > por_pagina
     por_id = {d.id: d for d in duenos}
@@ -221,11 +239,12 @@ router = APIRouter()
 
 
 @router.get("/api/juntos/feed")
-def api_feed(antes: str | None = None, persona: int | None = None, usuario=Depends(actual), db: Session = Depends(get_db),
+def api_feed(antes: str | None = None, persona: int | None = None, solo: str | None = None, grupo: int | None = None, usuario=Depends(actual), db: Session = Depends(get_db),
              settings=Depends(get_settings)):
     if usuario is None:
         return JSONResponse({"error": "Entra primero."}, status_code=401)
-    return feed(db, usuario, settings.secret_key, antes, persona)
+    f = feed(db, usuario, settings.secret_key, antes, persona, solo=solo, grupo=grupo)
+    return f if f is not None else JSONResponse({"error": "No encontrado."}, status_code=404)
 
 
 @router.post("/api/juntos/reaccionar")

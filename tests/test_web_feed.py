@@ -208,3 +208,38 @@ def test_migracion_reacciones_actividad_sube_y_baja(tmp_path):
     command.downgrade(cfg, "0014")
     assert "reacciones" in tablas() and "reacciones_actividad" not in tablas()
     command.upgrade(cfg, "head")
+
+
+def test_feed_solo_run_y_pagina_con_filtro(web_ctx, monkeypatch):
+    a, b, c, gid = tres(web_ctx)
+    ua = uid_de(web_ctx, "a@x.com")
+    acts = [(i, act(minutos=30 + i)) for i in range(1, 26)] + [(i, act("fuerza", 40 + i, None)) for i in range(1, 6)]
+    monkeypatch.setattr(feed.calculo, "calcular_base", falso_calcular({ua: acts}))
+    assert {x["cat"] for x in ids_feed(b)["items"]} == {"run", "fuerza"}
+    assert {x["cat"] for x in ids_feed(b, solo="raro")["items"]} == {"run", "fuerza"}   # valor raro = sin filtro
+    p1 = ids_feed(b, solo="run")
+    assert len(p1["items"]) == 20 and {x["cat"] for x in p1["items"]} == {"run"} and p1["siguiente"]
+    p2 = ids_feed(b, solo="run", antes=p1["siguiente"])
+    assert len(p2["items"]) == 5 and {x["cat"] for x in p2["items"]} == {"run"} and p2["siguiente"] is None
+    assert not {x["clave"] for x in p1["items"]} & {x["clave"] for x in p2["items"]}
+
+
+def test_feed_grupo_pausa_no_comparte_y_no_miembro(web_ctx, monkeypatch):
+    a, b, c, gid = tres(web_ctx)
+    d = sesion(web_ctx, "d@x.com")
+    post(d, f"/grupos/unirse/{liga(a, gid)}")
+    e = sesion(web_ctx, "e@x.com")
+    post(e, f"/grupos/unirse/{liga(a, gid)}")
+    ua, ub, uc, ud, ue = (uid_de(web_ctx, f"{x}@x.com") for x in "abcde")
+    monkeypatch.setattr(feed.calculo, "calcular_base", falso_calcular({u: [(1, act())] for u in (ua, ub, uc, ud, ue)}))
+    post(b, f"/grupos/{gid}/pausar", pausado="1")                    # b en pausa en el grupo
+    with web_ctx.sesiones() as db:
+        db.get(Usuario, ud).compartir_actividades = False            # d no comparte
+        db.commit()
+    quienes = lambda cl: sorted(x["usuario_id"] for x in ids_feed(cl, grupo=gid, solo="run")["items"])   # noqa: E731
+    assert quienes(a) == sorted([ua, ue])                           # sin b (pausa) ni d (no comparte)
+    assert quienes(e) == sorted([ua, ue])
+    assert c.get("/api/juntos/feed", params={"grupo": gid}).status_code == 404   # c no es miembro
+    r = a.get(f"/api/grupos/{gid}").json()
+    assert sorted(x["usuario_id"] for x in r["corridas"]["items"]) == sorted([ua, ue]) and r["corridas"]["siguiente"] is None
+    assert c.get(f"/api/grupos/{gid}").status_code == 404

@@ -102,8 +102,9 @@ def perfil(db: Session, viewer: Usuario, dueno_id: int, secret: str) -> dict | N
         if ver_plan or ver_act:   # semanas y planes siguen «compartir plan»; carreras, «compartir actividades»
             out["logros"] = {k: v for k, v in logros.resumen(db, dueno.id, data, ver_plan, ver_act).items() if v is not None}
     if ver_act:
-        f = feed.feed(db, viewer, secret, None, persona=dueno.id, por_pagina=ACTIVIDADES_PERFIL, datos=data)
-        out["actividades"] = {"items": f["items"], "siguiente": f["siguiente"]}
+        f = feed.feed(db, viewer, secret, None, persona=dueno.id, por_pagina=ACTIVIDADES_PERFIL, datos=data, solo="run")
+        otras = any(x["cat"] != "run" for x in feed.actividades_de(db, dueno, secret, False, data))   # para el selector Corridas | Todas
+        out["actividades"] = {"items": f["items"], "siguiente": f["siguiente"], "hay_otras": otras}
         out["emojis"] = f["emojis"]
     return out
 
