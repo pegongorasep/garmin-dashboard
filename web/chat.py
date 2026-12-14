@@ -22,6 +22,7 @@ router = APIRouter()
 MAX_TEXTO = 500
 POR_PAGINA = 50
 MAX_POR_MINUTO = 20
+VISTO_CADA_S = 15        # cada cuánto el sondeo renueva `chat_leido.visto` (F4: sin push a quien lo tuvo abierto hace < 30 s)
 TIPOS_AUTO = ("corrida", "caminata", "ciudad", "llegada", "semana", "plan", "carrera", "record")
 _SIN_AUTOR = ("ciudad", "llegada")   # avisos del grupo entero: no necesitan nombre
 
@@ -169,7 +170,9 @@ def api_chat(gid: int, request: Request, despues: int | None = None, antes: int 
         anteriores = len(filas) > POR_PAGINA
         filas = filas[:POR_PAGINA][::-1]
     mensajes = _armar(db, request, usuario, gid, miembro.rol == "admin", filas)
-    _leido(db, gid, usuario.id).visto = ahora()
+    fila = _leido(db, gid, usuario.id)
+    if fila.visto is None or fila.visto < ahora() - timedelta(seconds=VISTO_CADA_S):   # presencia sin escribir en cada sondeo
+        fila.visto = ahora()
     db.commit()
     return {"mensajes": mensajes, "anteriores": anteriores, "silenciado": bool(miembro.chat_silenciado), "yo": usuario.id,
             "emojis": list(EMOJIS), "max": MAX_TEXTO}
