@@ -17,7 +17,7 @@ from dashboard.viaje import peloton
 
 from . import auth, grupos_resumen, permisos, viaje_km
 from .deps import actual, formulario, get_db, render, settings as get_settings
-from .modelos import Grupo, InvitacionGrupo, MiembroGrupo, Comentario, ReaccionActividad, Usuario, ahora
+from .modelos import ChatLeido, ChatMensaje, ChatReaccion, Grupo, InvitacionGrupo, MiembroGrupo, Comentario, ReaccionActividad, Usuario, ahora
 
 MAX_MIEMBROS = 12
 _TURNO_CUPO = threading.Lock()
@@ -50,6 +50,9 @@ def _viaje():
 
 def _borrar_grupo(db: Session, grupo_id: int) -> None:
     _viaje().borrar(db, grupo_id)   # el viaje y sus tramos se van; los sellos nunca
+    db.execute(sa.delete(ChatReaccion).where(ChatReaccion.mensaje_id.in_(select(ChatMensaje.id).where(ChatMensaje.grupo_id == grupo_id))))
+    db.execute(sa.delete(ChatMensaje).where(ChatMensaje.grupo_id == grupo_id))
+    db.execute(sa.delete(ChatLeido).where(ChatLeido.grupo_id == grupo_id))
     db.execute(sa.delete(InvitacionGrupo).where(InvitacionGrupo.grupo_id == grupo_id))
     db.execute(sa.delete(MiembroGrupo).where(MiembroGrupo.grupo_id == grupo_id))
     db.execute(sa.delete(Grupo).where(Grupo.id == grupo_id))
@@ -59,6 +62,7 @@ def _salir(db: Session, grupo_id: int, usuario_id: int) -> None:
     """Quita a la persona; si era la única se borra el grupo; si era la admin, la más antigua pasa a admin.
     Antes fija sus km del viaje del grupo (si lo hay): se quedan en gris y sin su nombre."""
     _viaje().cierra(db, grupo_id, usuario_id)
+    db.execute(sa.delete(ChatLeido).where(ChatLeido.grupo_id == grupo_id, ChatLeido.usuario_id == usuario_id))   # sus mensajes se quedan
     db.execute(sa.delete(MiembroGrupo).where(MiembroGrupo.grupo_id == grupo_id, MiembroGrupo.usuario_id == usuario_id))
     db.flush()
     resto = db.scalars(select(MiembroGrupo).where(MiembroGrupo.grupo_id == grupo_id)
@@ -78,6 +82,11 @@ def quitar_de_todos(db: Session, usuario_id: int) -> None:
         _salir(db, gid, usuario_id)
     db.execute(sa.delete(ReaccionActividad).where(sa.or_(ReaccionActividad.de_id == usuario_id, ReaccionActividad.dueno_id == usuario_id)))
     db.execute(sa.delete(Comentario).where(sa.or_(Comentario.autor_id == usuario_id, Comentario.dueno_id == usuario_id)))
+    # chat: sus mensajes quedan como «Mensaje borrado» (sin texto ni autor); sus reacciones y su leído se van
+    db.execute(sa.delete(ChatReaccion).where(ChatReaccion.usuario_id == usuario_id))
+    db.execute(sa.delete(ChatLeido).where(ChatLeido.usuario_id == usuario_id))
+    db.execute(sa.update(ChatMensaje).where(ChatMensaje.autor_id == usuario_id)
+               .values(autor_id=None, texto=None, dato=None, borrado=True))
     db.execute(sa.update(InvitacionGrupo).where(InvitacionGrupo.creada_por == usuario_id).values(creada_por=None))
     db.execute(sa.update(Grupo).where(Grupo.creado_por == usuario_id).values(creado_por=None))
 
@@ -163,7 +172,9 @@ def api_lista(request: Request, usuario=Depends(actual), db: Session = Depends(g
         return []
     miembros = {g.id: miembros_de(db, g.id) for g in gs}
     cabezas = cabezas_de(db, usuario.id, miembros, _viaje().hoy_de(request, db, usuario))
-    return [{"id": g.id, "nombre": g.nombre, "miembros_n": len(miembros[g.id]), "cabezas": cabezas[g.id]} for g in gs]
+    from . import chat   # import tardío: chat usa este módulo
+    pendientes = chat.sin_leer(db, usuario.id, [g.id for g in gs])
+    return [{"id": g.id, "nombre": g.nombre, "miembros_n": len(miembros[g.id]), "cabezas": cabezas[g.id], "sin_leer": pendientes[g.id]} for g in gs]
 
 
 @router.get("/api/grupos/{gid}")

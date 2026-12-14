@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from . import auth, grupos, push, viaje_estado
 from .deps import actual, formulario, get_db, render
-from .modelos import (ActividadManual, FotoPerfil, Logro, Ajustes, CacheData, Cambio, ClienteOAuth, CodigoOAuth, Coach, Consentimiento, DatoGarmin, InBody,
+from .modelos import (ChatMensaje, ChatReaccion, ActividadManual, FotoPerfil, Logro, Ajustes, CacheData, Cambio, ClienteOAuth, CodigoOAuth, Coach, Consentimiento, DatoGarmin, InBody,
                       CodigoLogin, Invitacion, LigaLogin, Plan, Sesion, CuentaBorrada, Subida, TokenOAuth, Usuario, AvisoOculto, Sincronizacion,
                       NotificacionApagada, NotificacionEnviada, SuscripcionPush, Lectura, LecturaInbody, FormatoVisto, PasoLugar, Sello, Viaje, ViajeTramo)
 
@@ -66,6 +66,11 @@ def datos_de(db: Session, u: Usuario) -> dict[str, object]:
         "formatos_vistos.json": [{"tipo": f.tipo, "modelo_leido": f.modelo_leido, "encabezados": f.encabezados, "veces": f.veces,
                                   "primera": _fecha(f.primera), "ultima": _fecha(f.ultima)}
                                  for f in db.scalars(select(FormatoVisto).where(FormatoVisto.usuario_id == u.id).order_by(FormatoVisto.id))],
+        "chat.json": {"mensajes": [{"grupo": c.grupo_id, "texto": c.texto, "fecha": _fecha(c.creado)} for c in
+                                   db.scalars(select(ChatMensaje).where(ChatMensaje.autor_id == u.id, ChatMensaje.tipo == "persona",
+                                                                        ChatMensaje.borrado.is_(False)).order_by(ChatMensaje.id))],
+                      "reacciones": [{"mensaje": r.mensaje_id, "emoji": r.emoji, "fecha": _fecha(r.creada)} for r in
+                                     db.scalars(select(ChatReaccion).where(ChatReaccion.usuario_id == u.id).order_by(ChatReaccion.id))]},
         "viaje.json": _viaje_json(db, u),
         "conexiones_ia.json": [{"nombre": n, "creada": _fecha(t.creado), "ultimo_uso": _fecha(t.ultimo_uso)} for t, n in conex],
     }

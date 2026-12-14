@@ -291,7 +291,7 @@ def test_cabezas_la_propia_primero_y_las_dos_con_mas_km_de_la_semana(web_ctx):
     foto = lambda n: f"/perfil/foto/{m.ids[n]}"   # noqa: E731
     # sin viaje: el color va por orden de membresía. Carla (9 km) y Eli (6) en orden alfabético
     g = lista(m)[m.gid]
-    assert set(g) == {"id", "nombre", "miembros_n", "cabezas"} and g["miembros_n"] == 5
+    assert set(g) == {"id", "nombre", "miembros_n", "cabezas", "sin_leer"} and g["miembros_n"] == 5
     assert g["cabezas"] == [{"foto": foto("Ana"), "color": 1}, {"foto": None, "color": 3}, {"foto": foto("Eli"), "color": 5}]
     # quien está entre las que más llevan no sale dos veces, y va primero
     assert [c["color"] for c in lista(m, "Eli")[m.gid]["cabezas"]] == [5, 2, 3]

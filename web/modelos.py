@@ -72,7 +72,45 @@ class MiembroGrupo(Base):
     usuario_id: Mapped[int] = mapped_column(sa.ForeignKey("usuarios.id"), index=True)
     rol: Mapped[str] = mapped_column(sa.String(10), default="miembro")   # admin | miembro
     pausado: Mapped[bool] = mapped_column(default=False)                  # «Pausar lo que comparto» (G3 lo respeta)
+    chat_silenciado: Mapped[bool] = mapped_column(default=False, server_default=sa.false())   # sin push del chat de este grupo
     unido: Mapped[datetime] = mapped_column(default=ahora)
+
+
+class ChatMensaje(Base):
+    """Chat del grupo. `persona` = texto de alguien; `auto` = aviso (corrida, ciudad...) con `dato` y texto armado al leer.
+    `clave` única por grupo da idempotencia a los automáticos. Borrar deja `borrado` y quita texto (y autor al borrar la cuenta)."""
+    __tablename__ = "chat_mensajes"
+    __table_args__ = (sa.UniqueConstraint("grupo_id", "clave", name="uq_chat_grupo_clave"), sa.Index("ix_chat_grupo_id_id", "grupo_id", "id"))
+    id: Mapped[int] = mapped_column(primary_key=True)
+    grupo_id: Mapped[int] = mapped_column(sa.ForeignKey("grupos.id"), index=True)
+    autor_id: Mapped[int | None] = mapped_column(sa.ForeignKey("usuarios.id"), nullable=True)
+    tipo: Mapped[str] = mapped_column(sa.String(10), default="persona")   # persona | auto
+    texto: Mapped[str | None] = mapped_column(sa.String(500), nullable=True)
+    dato: Mapped[dict | None] = mapped_column(sa.JSON, nullable=True)
+    clave: Mapped[str | None] = mapped_column(sa.String(120), nullable=True)
+    borrado: Mapped[bool] = mapped_column(default=False)
+    creado: Mapped[datetime] = mapped_column(default=ahora)
+
+
+class ChatReaccion(Base):
+    __tablename__ = "chat_reacciones"
+    __table_args__ = (sa.UniqueConstraint("mensaje_id", "usuario_id", "emoji"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    mensaje_id: Mapped[int] = mapped_column(sa.ForeignKey("chat_mensajes.id", ondelete="CASCADE"), index=True)
+    usuario_id: Mapped[int] = mapped_column(sa.ForeignKey("usuarios.id"), index=True)
+    emoji: Mapped[str] = mapped_column(sa.String(8))
+    creada: Mapped[datetime] = mapped_column(default=ahora)
+
+
+class ChatLeido(Base):
+    """Hasta qué mensaje leyó la persona en un grupo y cuándo tuvo el chat abierto por última vez (`visto`: presencia para la push)."""
+    __tablename__ = "chat_leido"
+    __table_args__ = (sa.UniqueConstraint("grupo_id", "usuario_id"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    grupo_id: Mapped[int] = mapped_column(sa.ForeignKey("grupos.id"), index=True)
+    usuario_id: Mapped[int] = mapped_column(sa.ForeignKey("usuarios.id"), index=True)
+    ultimo_id: Mapped[int] = mapped_column(default=0)
+    visto: Mapped[datetime | None] = mapped_column(nullable=True)
 
 
 class AvisoOculto(Base):

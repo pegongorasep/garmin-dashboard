@@ -1,0 +1,266 @@
+"""Chat del grupo (docs/PLAN_CHAT.md, F2): mensajes de persona y avisos automáticos, reacciones, sin leer y silencio.
+Solo miembros (404 si no); la pausa no impide leer ni escribir. Los automáticos se guardan como `dato` y se escriben al leer,
+en el idioma de quien mira; se omiten si su autor hoy está en pausa en ese grupo o no comparte actividades."""
+from datetime import timedelta
+
+import sqlalchemy as sa
+from fastapi import APIRouter, Depends, Request
+from fastapi.responses import JSONResponse
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from dashboard import i18n
+
+from . import grupos
+from .deps import actual, formulario, get_db
+from .feed import EMOJIS
+from .modelos import ChatLeido, ChatMensaje, ChatReaccion, MiembroGrupo, Usuario, ahora
+
+router = APIRouter()
+
+MAX_TEXTO = 500
+POR_PAGINA = 50
+MAX_POR_MINUTO = 20
+TIPOS_AUTO = ("corrida", "caminata", "ciudad", "llegada", "semana", "plan", "carrera", "record")
+_SIN_AUTOR = ("ciudad", "llegada")   # avisos del grupo entero: no necesitan nombre
+
+
+def texto_auto(dato, idioma: str, nombre: str | None = None) -> str | None:
+    """Texto de un aviso automático desde su `dato` ({tipo, km?, lugar?}); None si el tipo no se conoce o falta lo necesario."""
+    if not isinstance(dato, dict) or dato.get("tipo") not in TIPOS_AUTO:
+        return None
+    tipo = dato["tipo"]
+    if tipo not in _SIN_AUTOR and not nombre:
+        return None
+    vars = {"nombre": nombre or ""}
+    if tipo in ("corrida", "caminata", "carrera"):
+        try:
+            vars["km"] = f"{float(dato.get('km')):.1f}"
+        except (TypeError, ValueError):
+            return None
+    if tipo in _SIN_AUTOR:
+        lugar = str(dato.get("lugar") or "")[:80]
+        if not lugar:
+            return None
+        vars["lugar"] = lugar
+    return i18n.t(f"chat.auto.{tipo}", idioma, **vars)
+
+
+def _err(request: Request, clave: str, status: int):
+    return JSONResponse({"error": i18n.t(f"chat.err.{clave}", request.state.idioma)}, status_code=status)
+
+
+def _pila(u: Usuario) -> str:
+    return (u.nombre or "").split()[0] if (u.nombre or "").strip() else (u.apodo or u.correo.split("@")[0])
+
+
+def _miembro(db: Session, usuario: Usuario, gid: int) -> MiembroGrupo | None:
+    return db.scalar(select(MiembroGrupo).where(MiembroGrupo.grupo_id == gid, MiembroGrupo.usuario_id == usuario.id))
+
+
+def _leido(db: Session, gid: int, uid: int) -> ChatLeido:
+    fila = db.scalar(select(ChatLeido).where(ChatLeido.grupo_id == gid, ChatLeido.usuario_id == uid))
+    if fila is None:
+        fila = ChatLeido(grupo_id=gid, usuario_id=uid, ultimo_id=0)
+        try:
+            with db.begin_nested():
+                db.add(fila)
+        except IntegrityError:   # otra petición de la misma persona la creó a la vez
+            fila = db.scalar(select(ChatLeido).where(ChatLeido.grupo_id == gid, ChatLeido.usuario_id == uid))
+    return fila
+
+
+def _json(request: Request, usuario: Usuario, admin: bool, m: ChatMensaje, autores: dict, fotos: set, reacc: dict) -> dict | None:
+    idioma = request.state.idioma
+    if m.tipo == "auto":
+        if m.borrado:
+            return None
+        autor = autores.get(m.autor_id)
+        if m.autor_id is not None and (autor is None or not autor.compartir_actividades):
+            return None
+        texto = texto_auto(m.dato, idioma, _pila(autor) if autor else None)
+        if texto is None:
+            return None
+        url = (m.dato or {}).get("url")
+        return {"id": m.id, "tipo": "auto", "texto": texto, "url": url if isinstance(url, str) and url.startswith("/") else None,
+                "creado": m.creado.isoformat()}
+    autor = None if m.borrado else autores.get(m.autor_id)
+    return {"id": m.id, "tipo": "persona", "yo": m.autor_id == usuario.id,
+            "autor": None if autor is None else {"id": autor.id, "nombre": _pila(autor),
+                                                  "foto": f"/perfil/foto/{autor.id}" if autor.id in fotos else None},
+            "texto": None if m.borrado else m.texto, "borrado": bool(m.borrado), "creado": m.creado.isoformat(),
+            "reacciones": [] if m.borrado else reacc.get(m.id, []),
+            "puede_borrar": not m.borrado and (admin or m.autor_id == usuario.id)}
+
+
+def _armar(db: Session, request: Request, usuario: Usuario, gid: int, admin: bool, filas: list[ChatMensaje]) -> list[dict]:
+    ids_autor = {m.autor_id for m in filas if m.autor_id is not None}
+    autores = {u.id: u for u in db.scalars(select(Usuario).where(Usuario.id.in_(ids_autor), Usuario.borrado.is_(None)))} if ids_autor else {}
+    fotos = grupos.con_foto(db, list(ids_autor)) if ids_autor else set()
+    pausados = {u for (u,) in db.execute(select(MiembroGrupo.usuario_id).where(
+        MiembroGrupo.grupo_id == gid, MiembroGrupo.pausado.is_(True)))}
+    cuenta: dict[int, dict[str, int]] = {}
+    propias: dict[int, set[str]] = {}
+    if filas:
+        for mid, emoji, uid in db.execute(select(ChatReaccion.mensaje_id, ChatReaccion.emoji, ChatReaccion.usuario_id)
+                                          .where(ChatReaccion.mensaje_id.in_([m.id for m in filas]))):
+            if emoji not in EMOJIS:
+                continue
+            cuenta.setdefault(mid, {}).setdefault(emoji, 0)
+            cuenta[mid][emoji] += 1
+            if uid == usuario.id:
+                propias.setdefault(mid, set()).add(emoji)
+    reacc = {mid: [{"emoji": e, "n": c[e], "mia": e in propias.get(mid, set())} for e in EMOJIS if e in c] for mid, c in cuenta.items()}
+    salida = []
+    for m in filas:
+        if m.tipo == "auto" and m.autor_id in pausados:
+            continue
+        j = _json(request, usuario, admin, m, autores, fotos, reacc)
+        if j is not None:
+            salida.append(j)
+    return salida
+
+
+def sin_leer(db: Session, usuario_id: int, grupo_ids: list[int]) -> dict[int, int]:
+    """Mensajes de persona de otros, no borrados, que la persona aún no lee, por grupo (una consulta). Sin renglón de leído,
+    cuentan solo los posteriores a su ingreso al grupo. Los automáticos no cuentan."""
+    out = {g: 0 for g in grupo_ids}
+    if not grupo_ids:
+        return out
+    L, M = ChatLeido, MiembroGrupo
+    q = (select(ChatMensaje.grupo_id, sa.func.count())
+         .join(M, sa.and_(M.grupo_id == ChatMensaje.grupo_id, M.usuario_id == usuario_id))
+         .outerjoin(L, sa.and_(L.grupo_id == ChatMensaje.grupo_id, L.usuario_id == usuario_id))
+         .where(ChatMensaje.grupo_id.in_(grupo_ids), ChatMensaje.tipo == "persona", ChatMensaje.borrado.is_(False),
+                sa.or_(ChatMensaje.autor_id.is_(None), ChatMensaje.autor_id != usuario_id),
+                sa.or_(sa.and_(L.id.isnot(None), ChatMensaje.id > L.ultimo_id),
+                       sa.and_(L.id.is_(None), ChatMensaje.creado > M.unido)))
+         .group_by(ChatMensaje.grupo_id))
+    for g, n in db.execute(q):
+        out[g] = n
+    return out
+
+
+def _entrada(db: Session, usuario, gid: int):
+    """(None, miembro) o (respuesta de error, None)."""
+    if usuario is None:
+        return JSONResponse({"error": "Entra primero."}, status_code=401), None
+    m = _miembro(db, usuario, gid)
+    if m is None:
+        return JSONResponse({"error": "No encontrado."}, status_code=404), None
+    return None, m
+
+
+@router.get("/api/grupos/{gid}/chat")
+def api_chat(gid: int, request: Request, despues: int | None = None, antes: int | None = None, usuario=Depends(actual),
+             db: Session = Depends(get_db)):
+    err, miembro = _entrada(db, usuario, gid)
+    if err is not None:
+        return err
+    q = select(ChatMensaje).where(ChatMensaje.grupo_id == gid)
+    anteriores = False
+    if despues is not None:
+        filas = list(db.scalars(q.where(ChatMensaje.id > despues).order_by(ChatMensaje.id).limit(200)))
+    else:
+        if antes is not None:
+            q = q.where(ChatMensaje.id < antes)
+        filas = list(db.scalars(q.order_by(ChatMensaje.id.desc()).limit(POR_PAGINA + 1)))
+        anteriores = len(filas) > POR_PAGINA
+        filas = filas[:POR_PAGINA][::-1]
+    mensajes = _armar(db, request, usuario, gid, miembro.rol == "admin", filas)
+    _leido(db, gid, usuario.id).visto = ahora()
+    db.commit()
+    return {"mensajes": mensajes, "anteriores": anteriores, "silenciado": bool(miembro.chat_silenciado), "yo": usuario.id,
+            "emojis": list(EMOJIS), "max": MAX_TEXTO}
+
+
+@router.post("/api/grupos/{gid}/chat")
+def api_enviar(gid: int, request: Request, form=Depends(formulario), usuario=Depends(actual), db: Session = Depends(get_db)):
+    err, miembro = _entrada(db, usuario, gid)
+    if err is not None:
+        return err
+    texto = str(form.get("texto", "")).strip()
+    if not texto:
+        return _err(request, "vacio", 400)
+    if len(texto) > MAX_TEXTO:
+        return _err(request, "largo", 400)
+    recientes = db.scalar(select(sa.func.count()).select_from(ChatMensaje).where(
+        ChatMensaje.autor_id == usuario.id, ChatMensaje.tipo == "persona", ChatMensaje.creado > ahora() - timedelta(minutes=1)))
+    if recientes >= MAX_POR_MINUTO:
+        return _err(request, "tope", 429)
+    m = ChatMensaje(grupo_id=gid, autor_id=usuario.id, tipo="persona", texto=texto)
+    db.add(m)
+    db.flush()
+    _leido(db, gid, usuario.id).ultimo_id = max(_leido(db, gid, usuario.id).ultimo_id, m.id)   # lo propio no cuenta como sin leer
+    db.commit()
+    return _armar(db, request, usuario, gid, miembro.rol == "admin", [m])[0]
+
+
+def _mensaje(db: Session, gid: int, mid: int) -> ChatMensaje | None:
+    m = db.get(ChatMensaje, mid)
+    return m if m is not None and m.grupo_id == gid else None
+
+
+@router.post("/api/grupos/{gid}/chat/leido")
+def api_leido(gid: int, request: Request, form=Depends(formulario), usuario=Depends(actual), db: Session = Depends(get_db)):
+    err, _ = _entrada(db, usuario, gid)
+    if err is not None:
+        return err
+    try:
+        pedido = int(form.get("ultimo_id", ""))
+    except ValueError:
+        return _err(request, "invalido", 400)
+    tope = db.scalar(select(sa.func.max(ChatMensaje.id)).where(ChatMensaje.grupo_id == gid)) or 0
+    fila = _leido(db, gid, usuario.id)
+    fila.ultimo_id = max(fila.ultimo_id, min(pedido, tope))
+    db.commit()
+    return {"ultimo_id": fila.ultimo_id}
+
+
+@router.post("/api/grupos/{gid}/chat/silenciar")
+def api_silenciar(gid: int, form=Depends(formulario), usuario=Depends(actual), db: Session = Depends(get_db)):
+    err, miembro = _entrada(db, usuario, gid)
+    if err is not None:
+        return err
+    miembro.chat_silenciado = str(form.get("silenciado", "")).lower() in ("1", "on", "true", "si", "sí")
+    db.commit()
+    return {"silenciado": miembro.chat_silenciado}
+
+
+@router.post("/api/grupos/{gid}/chat/{mid}/borrar")
+def api_borrar(gid: int, mid: int, request: Request, form=Depends(formulario), usuario=Depends(actual), db: Session = Depends(get_db)):
+    err, miembro = _entrada(db, usuario, gid)
+    if err is not None:
+        return err
+    m = _mensaje(db, gid, mid)
+    if m is None or m.borrado:
+        return _err(request, "no_encontrado", 404)
+    admin = miembro.rol == "admin"
+    if not (admin or (m.tipo == "persona" and m.autor_id == usuario.id)):
+        return _err(request, "no_puedes", 403)
+    m.borrado, m.texto = True, None   # de un automático se conserva `dato` fuera de vista; la clave sigue ocupada (no vuelve a salir)
+    db.execute(sa.delete(ChatReaccion).where(ChatReaccion.mensaje_id == m.id))
+    db.commit()
+    return {"id": m.id, "borrado": True}
+
+
+@router.post("/api/grupos/{gid}/chat/{mid}/reaccion")
+def api_reaccion(gid: int, mid: int, request: Request, form=Depends(formulario), usuario=Depends(actual), db: Session = Depends(get_db)):
+    err, miembro = _entrada(db, usuario, gid)
+    if err is not None:
+        return err
+    m = _mensaje(db, gid, mid)
+    if m is None or m.borrado or m.tipo != "persona":
+        return _err(request, "no_encontrado", 404)
+    emoji = str(form.get("emoji", ""))
+    if emoji not in EMOJIS:
+        return _err(request, "emoji", 400)
+    previa = db.scalar(select(ChatReaccion).where(ChatReaccion.mensaje_id == mid, ChatReaccion.usuario_id == usuario.id,
+                                                  ChatReaccion.emoji == emoji))
+    if previa is not None:
+        db.delete(previa)
+    else:
+        db.add(ChatReaccion(mensaje_id=mid, usuario_id=usuario.id, emoji=emoji))
+    db.commit()
+    return _armar(db, request, usuario, gid, miembro.rol == "admin", [m])[0]
