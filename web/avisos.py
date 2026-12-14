@@ -13,11 +13,13 @@ from sqlalchemy import select
 from dashboard import i18n
 
 from . import grupos, permisos, push
-from .modelos import Cambio, Comentario, Grupo, MiembroGrupo, NotificacionEnviada, Usuario, ahora
+from .modelos import Cambio, ChatLeido, Comentario, Grupo, MiembroGrupo, NotificacionEnviada, Usuario, ahora
 
 log = logging.getLogger("web.avisos")
 
 URL_JUNTOS = "/#juntos"
+CHAT_PRESENTE_S = 30                    # quien tuvo el chat abierto hace menos que esto no recibe la push
+CHAT_TEXTO = 80                         # caracteres del mensaje que caben en la notificación
 ESPERA_COACH = timedelta(minutes=10)    # máximo un aviso de cambios por atleta en este lapso
 CLAVE_COACH = "coach:"
 PENDIENTES = "avisar_cambios"           # llave de `db.info`: ids de cambios que esperan su aviso
@@ -61,6 +63,38 @@ def comentario(db, settings, autor: Usuario, dueno_id: int, clave: str, mandar=N
         return push.notificar_varios(db, settings, avisos, mandar) if avisos else 0
     except Exception as e:   # noqa: BLE001
         log.warning("avisos: comentario (%s)", type(e).__name__)
+        return 0
+
+
+def chat_mensaje(db, settings, autor: Usuario, grupo_id: int, texto: str, mandar=None) -> int:
+    """Un mensaje de persona del chat avisa a los demás miembros del grupo (pausados incluidos: siguen leyendo), menos a quien lo
+    silenció, a quien tuvo el chat abierto hace < 30 s y a quien tiene apagado el tipo «chat». Un solo lote de envío (3 s en total).
+    Tope: a cada persona una push por grupo y por minuto (clave con la ventana de tiempo: lo de esa ventana no se repite aunque
+    el mensaje sea otro). `tag` `chat-<id>`: el teléfono muestra una sola notificación por grupo."""
+    try:
+        g = db.get(Grupo, grupo_id)
+        if g is None:
+            return 0
+        presente = ahora() - timedelta(seconds=CHAT_PRESENTE_S)
+        ventana = ahora().strftime("%Y%m%d%H%M")
+        corto = " ".join(texto.split())
+        corto = corto if len(corto) <= CHAT_TEXTO else corto[:CHAT_TEXTO - 1].rstrip() + "…"
+        filas = db.execute(
+            select(Usuario, ChatLeido.visto).select_from(MiembroGrupo).join(Usuario, Usuario.id == MiembroGrupo.usuario_id)
+            .outerjoin(ChatLeido, (ChatLeido.grupo_id == MiembroGrupo.grupo_id) & (ChatLeido.usuario_id == MiembroGrupo.usuario_id))
+            .where(MiembroGrupo.grupo_id == grupo_id, MiembroGrupo.usuario_id != autor.id,
+                   MiembroGrupo.chat_silenciado.is_(False)).order_by(Usuario.id)).all()
+        avisos = []
+        for u, visto in filas:
+            if u.borrado is not None or (visto is not None and visto >= presente):
+                continue
+            quien = _de_pila(autor, push.idioma_de(u))
+            t = lambda idioma, quien=quien: (i18n.t("notif.prueba_t", idioma), i18n.t("notif.chat_x", idioma, nombre=quien, grupo=g.nombre, texto=corto))   # noqa: E731
+            avisos.append(push.Aviso(u, "chat", t, _url_grupo(u, grupo_id, "/chat"), f"chat-{grupo_id}", f"chat:{grupo_id}:{ventana}"))
+        return push.notificar_varios(db, settings, avisos, mandar) if avisos else 0
+    except Exception as e:   # noqa: BLE001
+        log.warning("avisos: chat (%s)", type(e).__name__)
+        _deshacer(db)
         return 0
 
 
@@ -213,8 +247,8 @@ def corrida_llegada(db, request, u: Usuario, actividades: list, previas: set, av
 TOPE_NOMBRES = 2   # «Ana, Lupe y 3 más»
 
 
-def _url_grupo(recibe: Usuario, gid: int) -> str:
-    return "/#viaje" if (recibe.uso or "") == "sencillo" else f"/#juntos/{gid}"
+def _url_grupo(recibe: Usuario, gid: int, sufijo: str = "") -> str:
+    return "/#viaje" if (recibe.uso or "") == "sencillo" else f"/#juntos/{gid}{sufijo}"
 
 
 def _de_pila(u: Usuario, idioma: str) -> str:

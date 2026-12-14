@@ -482,6 +482,14 @@ function chatPedirYa() {
   if (!S || !chatVivo(S)) return;
   chatPreguntar(S).then(() => chatAgendar(S));
 }
+/** Una push del chat con la app abierta (la manda sw.js): si es del chat a la vista, se pide ya; si no, solo se refresca el globito de sin leer. */
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.addEventListener("message", (e) => {
+    const d = e.data;
+    if (!d || d.tipo !== "chat") return;
+    if (chatS && String(chatS.id) === String(d.grupo)) chatPedirYa(); else chatRefrescarLista();
+  });
+}
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && chatS) { chatPedirYa(); chatMarcar(chatS); } });
 window.addEventListener("hashchange", () => { if (chatS && !location.hash.startsWith(`#juntos/${chatS.id}/chat`)) chatParar(); });
 

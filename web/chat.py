@@ -12,8 +12,8 @@ from sqlalchemy.orm import Session
 
 from dashboard import i18n
 
-from . import grupos
-from .deps import actual, formulario, get_db
+from . import avisos, grupos
+from .deps import actual, formulario, get_db, settings as get_settings
 from .feed import EMOJIS
 from .modelos import ChatLeido, ChatMensaje, ChatReaccion, MiembroGrupo, Usuario, ahora
 
@@ -179,7 +179,8 @@ def api_chat(gid: int, request: Request, despues: int | None = None, antes: int 
 
 
 @router.post("/api/grupos/{gid}/chat")
-def api_enviar(gid: int, request: Request, form=Depends(formulario), usuario=Depends(actual), db: Session = Depends(get_db)):
+def api_enviar(gid: int, request: Request, form=Depends(formulario), usuario=Depends(actual), db: Session = Depends(get_db),
+               settings=Depends(get_settings)):
     err, miembro = _entrada(db, usuario, gid)
     if err is not None:
         return err
@@ -197,7 +198,9 @@ def api_enviar(gid: int, request: Request, form=Depends(formulario), usuario=Dep
     db.flush()
     _leido(db, gid, usuario.id).ultimo_id = max(_leido(db, gid, usuario.id).ultimo_id, m.id)   # lo propio no cuenta como sin leer
     db.commit()
-    return _armar(db, request, usuario, gid, miembro.rol == "admin", [m])[0]
+    respuesta = _armar(db, request, usuario, gid, miembro.rol == "admin", [m])[0]
+    avisos.chat_mensaje(db, settings, usuario, gid, texto, request.app.state.mandar_push)
+    return respuesta
 
 
 def _mensaje(db: Session, gid: int, mid: int) -> ChatMensaje | None:

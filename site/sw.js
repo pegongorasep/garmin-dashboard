@@ -2,7 +2,7 @@
    La copia de data.json se borra al salir, al borrar la cuenta, al entrar y cuando la sesión ya no vale (`olvidar`).
    Nunca responde un POST (los de entrar y salir solo los mira), ni toca archivos con `?v=`
    (los guarda el navegador) ni /api, /oauth, /mcp, /admin, ni las páginas (llevan datos de la sesión). Sube VERSION con cada cambio del sitio: así la app que ya estaba abierta ofrece actualizar. */
-const VERSION = "v221";
+const VERSION = "v222";
 const ESTATICOS = ["/dibujo-github.svg", "/i18n/es.json", "/i18n/en.json", "/fuentes/Lexend-latin.woff2", "/icono-192.png", "/icono-512.png", "/icono-aviso.png"];   // solo lo que no lleva versión
 const PROHIBIDO = /^\/(api|oauth|mcp|admin)(\/|$)/;
 const FIJOS = /^\/(fuentes\/|icono-)/;
@@ -39,7 +39,13 @@ self.addEventListener("push", (e) => {
   const url = typeof d.url === "string" && d.url.length <= 200 && PROPIA.test(d.url) ? d.url : "/";
   const op = { body: cuerpo, icon: "/icono-192.png", badge: "/icono-aviso.png", data: { url } };
   if (typeof d.tag === "string" && d.tag) op.tag = d.tag.slice(0, 60);
-  e.waitUntil(self.registration.showNotification(titulo, op));
+  const tareas = [self.registration.showNotification(titulo, op)];   // Chrome exige mostrarla siempre
+  const chat = /^chat-(\d{1,10})$/.exec(op.tag || "");
+  if (chat) {   // con la app abierta, la página pide los mensajes nuevos de inmediato
+    tareas.push(self.clients.matchAll({ type: "window", includeUncontrolled: true })
+      .then((ws) => ws.forEach((w) => w.postMessage({ tipo: "chat", grupo: chat[1] }))).catch(() => null));
+  }
+  e.waitUntil(Promise.all(tareas));
 });
 self.addEventListener("notificationclick", (e) => {
   e.notification.close();
