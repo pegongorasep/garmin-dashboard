@@ -757,6 +757,88 @@ const DS = (() => {
       h("div", { class: "pers-quien" }, h("h2", { class: "pers-nombre" }, nombre),
         h("p", { class: "pers-nivel" }, nivel ? chip(nivel, "suave") : null), h("p", { class: "pers-grupos" }, grupos)));
 
+  /** Globito de «sin leer»: un círculo con el número (más de 9: «9+»). Su lugar está siempre reservado: con 0 queda invisible y no mueve nada.
+   *  Recibe { n, etiqueta (texto para lectores, p. ej. «3 mensajes sin leer»), grupo (id, para encontrarlo al actualizar) }; `globito.poner(nodo, n, etiqueta)` lo cambia. */
+  const globito = ({ n = 0, etiqueta, grupo } = {}) => {
+    const nodo = h("span", { class: "globito", "data-grupo": grupo === undefined ? null : String(grupo) });
+    globito.poner(nodo, n, etiqueta);
+    return nodo;
+  };
+  globito.poner = (nodo, n, etiqueta) => {
+    nodo.dataset.n = String(n > 0 ? n : 0);
+    nodo.textContent = n > 9 ? "9+" : n > 0 ? String(n) : "";
+    if (n > 0 && etiqueta) { nodo.setAttribute("role", "img"); nodo.setAttribute("aria-label", etiqueta); nodo.removeAttribute("aria-hidden"); }
+    else { nodo.removeAttribute("role"); nodo.removeAttribute("aria-label"); nodo.setAttribute("aria-hidden", "true"); }
+  };
+
+  /** Separador de día del chat («Hoy», «Ayer», «lun 7 dic»). */
+  const chatDia = (texto) => h("div", { class: "cb-dia" }, h("span", {}, texto));
+
+  /** Aviso automático del chat: un renglón gris centrado; con `href` se puede tocar (lleva a la actividad o al viaje). */
+  const chatAuto = ({ texto, href } = {}) => (href
+    ? h("a", { class: "cb-auto", href }, texto)
+    : h("div", { class: "cb-auto" }, texto));
+
+  /** Un mensaje del chat. Recibe { yo, borrado, textoBorrado, nombre, foto, iniciales, color, mostrarAutor (nombre y foto; los consecutivos del mismo
+   *  autor los omiten pero conservan el lugar), texto, hora, reacciones [{emoji, n, mia}], etiquetaChip(r), etiquetaMenu, onChip(emoji), onMenu() }.
+   *  Mantener presionado (o clic derecho) y el botón ⋯ llaman a onMenu: el menú lo arma quien llama. */
+  const burbujaChat = ({ yo = false, borrado = false, textoBorrado = "", nombre = "", foto, iniciales = "?", color = 0, mostrarAutor = true, texto = "", hora = "",
+    reacciones = [], etiquetaChip, etiquetaMenu = "", onChip, onMenu } = {}) => {
+    const lado = yo ? null : h("span", { class: "cb-lado", "aria-hidden": "true" }, mostrarAutor && !borrado ? avatar({ iniciales, color, foto }) : null);
+    if (lado && lado.firstChild) lado.firstChild.classList.add("xs");
+    const cuerpo = h("div", { class: "cb-burbuja" }, borrado ? h("span", { class: "cb-borrado" }, textoBorrado) : h("span", { class: "cb-texto" }, texto),
+      !borrado && hora ? h("time", { class: "cb-hora" }, hora) : null);
+    const conMenu = !borrado && onMenu;
+    let reloj = 0, x0 = 0, y0 = 0;
+    const soltar = () => { clearTimeout(reloj); reloj = 0; };
+    if (conMenu) {
+      cuerpo.addEventListener("pointerdown", (e) => { if (e.pointerType === "mouse") return; x0 = e.clientX; y0 = e.clientY; soltar(); reloj = setTimeout(() => { reloj = 0; onMenu(); }, 500); });
+      cuerpo.addEventListener("pointermove", (e) => { if (reloj && Math.hypot(e.clientX - x0, e.clientY - y0) > 10) soltar(); });
+      ["pointerup", "pointercancel", "pointerleave"].forEach((ev) => cuerpo.addEventListener(ev, soltar));
+      cuerpo.addEventListener("contextmenu", (e) => { e.preventDefault(); onMenu(); });
+    }
+    const mas = h("button", { type: "button", class: "cb-mas", "aria-label": etiquetaMenu, hidden: !conMenu, onclick: () => onMenu && onMenu() }, "⋯");
+    const chips = reacciones.length ? h("div", { class: "cb-reacs" }, reacciones.map((r) =>
+      chipReaccion({ emoji: r.emoji, n: r.n, mia: r.mia, etiqueta: etiquetaChip ? etiquetaChip(r) : r.emoji, onclick: () => onChip && onChip(r.emoji) }))) : null;
+    return h("div", { class: `cb${yo ? " yo" : ""}${borrado ? " borrado" : ""}` }, lado,
+      h("div", { class: "cb-col" }, mostrarAutor && !yo && !borrado ? h("span", { class: "cb-nombre" }, nombre) : null,
+        h("div", { class: "cb-fila" }, yo ? mas : null, cuerpo, yo ? null : mas), chips));
+  };
+
+  /** Caja para escribir en el chat, siempre abajo: un campo que crece hasta 4 líneas, el contador «n/max» (solo cerca del límite; su lugar está
+   *  reservado), el aviso de error y el botón. Recibe { max, etiqueta, placeholder, enviarTxt, onEnviar(texto) -> promesa (si falla, el texto se queda) }.
+   *  Enter envía con ratón y teclado; Mayús+Enter hace un salto de línea; en pantallas táctiles Enter hace salto. El nodo trae `error(texto)`, `foco()`, `valor()`. */
+  const chatCaja = ({ max = 500, etiqueta, placeholder, enviarTxt, onEnviar } = {}) => {
+    const campo = h("textarea", { class: "cc-campo", rows: "1", maxlength: String(max), "aria-label": etiqueta, placeholder });
+    const cuenta = h("span", { class: "cc-cuenta", "aria-hidden": "true" });
+    const enviar = h("button", { type: "submit", class: "boton chico cc-enviar", disabled: true }, enviarTxt);
+    const error = h("p", { class: "cc-error", role: "alert" });
+    const cerca = max - 100;   // la cuenta solo se ve cuando ya falta poco
+    const ajustar = () => {
+      campo.style.height = "auto";
+      campo.style.height = `${Math.min(campo.scrollHeight, 4 * 20 + 18)}px`;   // 4 líneas de 20 px más el relleno
+      cuenta.textContent = campo.value.length >= cerca ? `${campo.value.length}/${max}` : "";
+      enviar.disabled = !campo.value.trim() || enviando;
+    };
+    let enviando = false;
+    const mandar = async () => {
+      const texto = campo.value.trim();
+      if (!texto || enviando) return;
+      enviando = true; enviar.disabled = true; error.textContent = "";
+      try { await onEnviar(texto); campo.value = ""; } catch (err) { error.textContent = err && err.message ? err.message : ""; }
+      enviando = false; ajustar(); campo.focus();
+    };
+    const toque = !!(window.matchMedia && matchMedia("(pointer: coarse)").matches);
+    campo.addEventListener("input", () => { error.textContent = ""; ajustar(); });
+    campo.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing && !toque) { e.preventDefault(); mandar(); } });
+    const form = h("form", { class: "cc", onsubmit: (e) => { e.preventDefault(); mandar(); } },
+      h("div", { class: "cc-fila" }, campo, enviar), h("div", { class: "cc-pie" }, error, cuenta));
+    form.error = (t) => { error.textContent = t || ""; };
+    form.foco = () => campo.focus();
+    form.valor = () => campo.value;
+    return form;
+  };
+
   /** Selector min / km de las gráficas y del bloque del plan: un segmento de dos botones que no cambia de tamaño al elegir.
    *  Recibe { etiqueta, activo ("min" o "km"), textos { min, km }, onCambio(id) }. */
   const selectorUnidad = ({ etiqueta, activo = "min", textos = { min: "min", km: "km" }, onCambio } = {}) =>
@@ -768,6 +850,7 @@ const DS = (() => {
     encabezado, menu, pasos, segmento, desplegable, botonDespliega, senales, tabla, ranking, hojaInBody, filaSesion, barraTroteCaminata,
     leyenda, graficaLinea, graficaBarras, tabs, selectorSemana, anilloPlan, diaCal, calendario, curvaFc, tile, tiles, barraZonas, ibGrupo, ibPuntuacion,
     anilloMini, barraFina, puntosSemana, miniSemana, semanaPlanTarjeta, chipReaccion, botonReaccion, selectorReaccion, tarjetaMiembro, filaActividad, botonComentarios, panelComentarios, cabeceraPersona, selectorUnidad,
+    globito, chatDia, chatAuto, burbujaChat, chatCaja,
     /** Silueta de sesión (envoltorio de siluetaSesion): [[min, zona, opcional?]], rachas con lpm, y { alto, conTip, con_calentamiento… }. */
     silueta: (tramos, { alto = 44, conTip = true, rachas = null, ...rampas } = {}) => siluetaSesion(tramos, alto, conTip, rachas, rampas),
   };

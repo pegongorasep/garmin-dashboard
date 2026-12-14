@@ -1203,7 +1203,7 @@ def test_tus_grupos_fila_ligera_y_la_tarjeta_lineal_en_la_pagina_del_grupo():
 (() => {
 let coach = "", UI = {};
 const ui = () => UI, deCoach = () => coach, T = (k, v) => k.replace("sitio.", "") + (v ? " " + Object.values(v).join("|") : ""), fmt = (n) => String(n);
-const DS = { ico: (n) => "ico-" + n };
+const DS = { ico: (n) => "ico-" + n, globito: (o) => ({ globito: o.n }) };
 const h = (tag, at, ...hijos) => ({ tag, at, hijos: hijos.flat().filter(Boolean) });
 """ + trozo + """
 UI = { viajes_grupo: [{ ruta: "Mérida", sentido: "ida", km: 5, total: 35, pct: 62.4, estado: "en_camino", grupo_id: 3, grupo: "Los" },

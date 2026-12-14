@@ -368,6 +368,20 @@ def("Navegación", "Selector min / km", "DS.selectorUnidad()", "Cambia qué valo
   DS.selectorUnidad({ etiqueta: "Unidad", activo: "min" }),
   DS.selectorUnidad({ etiqueta: "Unidad", activo: "km" }));
 
+def("Grupo", "Globito de sin leer", "DS.globito()", "El número de mensajes sin leer (más de 9: «9+»), en la pestaña Chat, en cada fila de «Tus grupos» y en la tarjeta del modo sencillo. Su lugar está siempre reservado: con 0 queda invisible y nada se mueve.",
+  h("div", { class: "reacciones" }, DS.globito({ n: 0 }), DS.globito({ n: 3, etiqueta: "3 sin leer" }), DS.globito({ n: 12, etiqueta: "12 sin leer" })),
+  DS.segmento({ etiqueta: "Secciones del grupo", activo: "grupo", opciones: [{ id: "grupo", texto: "Grupo" }, { id: "chat", texto: "Chat" }] }));
+def("Grupo", "Burbujas del chat", "DS.burbujaChat()", "Mensajes del grupo: los tuyos a la derecha con el color de la marca, los de otras personas a la izquierda con foto y nombre (los consecutivos del mismo autor los muestran una sola vez). Mantener presionado o el botón ⋯ abre el menú; las reacciones van debajo. Los avisos automáticos son renglones grises centrados y un mensaje borrado deja solo su renglón.",
+  h("div", { class: "cb-lista" },
+    DS.chatDia("Hoy"),
+    DS.burbujaChat({ nombre: "Ana", iniciales: "A", color: 1, texto: "¿Salimos mañana a las 6?", hora: "6:41 p. m.", etiquetaMenu: "Opciones", onMenu: () => {} }),
+    DS.burbujaChat({ nombre: "Ana", iniciales: "A", color: 1, mostrarAutor: false, texto: "Hace fresco, ojo.", hora: "6:41 p. m.",
+      reacciones: [{ emoji: "👏", n: 2, mia: true }, { emoji: "🔥", n: 1, mia: false }], etiquetaMenu: "Opciones", onMenu: () => {} }),
+    DS.burbujaChat({ yo: true, texto: "Va, ahí nos vemos.", hora: "6:44 p. m.", etiquetaMenu: "Opciones", onMenu: () => {} }),
+    DS.chatAuto({ texto: "Luis corrió 5.2 km", href: "#" }),
+    DS.burbujaChat({ nombre: "Luis", iniciales: "L", color: 3, borrado: true, textoBorrado: "Mensaje borrado" })));
+def("Grupo", "Caja del chat", "DS.chatCaja()", "Donde se escribe: crece hasta 4 líneas, el contador «n/500» solo se ve cerca del límite (su lugar está reservado), Enter envía y Mayús+Enter hace un salto (en el teléfono, Enter hace un salto). Si falla el envío el texto se queda y sale un aviso pequeño.",
+  DS.chatCaja({ max: 500, etiqueta: "Mensaje para el grupo", placeholder: "Escribe un mensaje", enviarTxt: "Enviar", onEnviar: async () => {} }));
 def("Grupo", "Comentarios de una actividad", "DS.panelComentarios()", "Dentro del detalle abierto de una actividad: la lista (solo texto plano), la caja con contador de 280 y la línea de quién los ve. `nodo.pintar({ items })` la llena. Va con el botón 💬 de la fila de reacciones (DS.botonComentarios) y, en las pestañas, con el puntito de «nuevo» (item `punto`, `nuevo`).",
   (() => {
     const p = DS.panelComentarios({ ayuda: "Lo ven quienes pueden ver esta actividad.", etiquetaCaja: "Escribe un comentario", placeholder: "Escribe un comentario…", enviarTxt: "Enviar", borrarTxt: "Borrar",

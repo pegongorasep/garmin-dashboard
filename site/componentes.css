@@ -893,3 +893,42 @@ html:not(.js) dialog.dialogo-autorizar:not([open]) { display: none; }
 .vr-falta { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .vr-km { white-space: nowrap; color: var(--muted); }
 @media (prefers-reduced-motion: reduce) { .vr-brinca, .vr-late { animation: none; } .vr-lugar, .vr-globo { transition: none; } }
+
+/* Chat del grupo: globito de sin leer, burbujas, avisos automáticos, separador de día y caja de texto */
+.globito { display: inline-grid; place-items: center; flex: none; box-sizing: border-box; min-width: 1.6em; height: 1.6em; padding: 0 .35em; border-radius: var(--radius-pill); background: var(--accent); color: var(--on-accent); font: 700 11px/1 var(--font-sans); font-variant-numeric: tabular-nums; vertical-align: middle; }
+.globito[data-n="0"] { visibility: hidden; }   /* el lugar queda reservado: aparecer no mueve nada */
+.segmento button .globito { margin-left: var(--space-6); }
+.grupo-fila .globito { margin-left: var(--space-8); }
+.cb-dia { display: flex; justify-content: center; margin: var(--space-8) 0; color: var(--muted); font: 600 11.5px/16px var(--font-sans); }
+.cb-auto { display: block; margin: var(--space-4) auto; max-width: 90%; padding: var(--space-4) var(--space-10); border-radius: var(--radius-pill); background: var(--grid); color: var(--ink-2); font: 400 12.5px/17px var(--font-sans); text-align: center; text-decoration: none; overflow-wrap: anywhere; }
+a.cb-auto:hover { background: var(--ring); color: var(--ink); }
+a.cb-auto:focus-visible, .cb-mas:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.cb { display: flex; align-items: flex-end; gap: var(--space-6); margin-top: var(--space-2); min-width: 0; }
+.cb.yo { justify-content: flex-end; }
+.cb-lado { flex: none; width: 1.6em; font-size: 14px; }   /* el lugar de la foto existe aunque no se pinte (los consecutivos del mismo autor) */
+.cb-col { display: grid; gap: var(--space-2); min-width: 0; max-width: 82%; justify-items: start; }
+.cb.yo .cb-col { justify-items: end; }
+.cb-nombre { padding: 0 var(--space-8); color: var(--muted); font: 600 11.5px/16px var(--font-sans); }
+.cb-fila { display: flex; align-items: center; gap: var(--space-4); min-width: 0; max-width: 100%; }
+.cb-burbuja { position: relative; min-width: 0; padding: var(--space-6) var(--space-10); border-radius: var(--radius-inner); background: var(--surface); box-shadow: var(--shadow-card); color: var(--ink); font: 400 14.5px/20px var(--font-sans); overflow-wrap: anywhere; white-space: pre-wrap; -webkit-touch-callout: none; }
+.cb.yo .cb-burbuja { background: var(--accent); color: var(--on-accent); box-shadow: none; }
+.cb-hora { margin-left: var(--space-8); color: var(--muted); font: 400 10.5px/1 var(--font-sans); font-variant-numeric: tabular-nums; white-space: nowrap; vertical-align: baseline; }
+.cb.yo .cb-hora { color: inherit; opacity: .8; }
+.cb.borrado .cb-burbuja { background: transparent; box-shadow: none; }
+.cb-borrado { color: var(--muted); font-style: italic; }
+.cb-mas { flex: none; width: 1.9em; height: 1.9em; padding: 0; border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--muted); font: 700 16px/1 var(--font-sans); cursor: pointer; }
+.cb-mas:hover { background: var(--ring); color: var(--ink); }
+.cb-mas[hidden] { display: block; visibility: hidden; }   /* en los borrados el lugar sigue ahí: el renglón no cambia de ancho */
+.cb-reacs { display: flex; flex-wrap: wrap; gap: var(--space-4); padding: 0 var(--space-4); }
+.cb-menu { display: grid; gap: var(--space-10); }
+.cc { display: grid; gap: var(--space-2); min-width: 0; }
+.cc-fila { display: flex; align-items: flex-end; gap: var(--space-8); }
+.cc-campo { flex: 1; min-width: 0; box-sizing: border-box; height: 38px; max-height: 98px; padding: 8px 12px; resize: none; font: 400 14.5px/20px var(--font-sans); color: var(--ink); background: var(--page); border: 1px solid var(--axis); border-radius: var(--radius-control); }
+.cc-campo:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.cc-enviar { flex: none; height: 38px; }
+.cc-pie { display: flex; align-items: center; justify-content: space-between; gap: var(--space-8); min-height: 1.2em; }
+.cc-error { margin: 0; min-width: 0; color: var(--bad); font: 400 12.5px/1.2em var(--font-sans); }
+.cc-cuenta { flex: none; min-width: 7ch; text-align: right; color: var(--muted); font: 400 12px/1.2em var(--font-sans); font-variant-numeric: tabular-nums; }
+.cb-lista { box-sizing: border-box; padding: var(--space-4); border-radius: var(--radius-card); background: var(--page); }   /* el fondo donde van las burbujas */
+.cb-texto { min-width: 0; }
+.chat-items { min-width: 0; }

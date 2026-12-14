@@ -203,7 +203,7 @@ body > .pie { margin-top: auto; padding-inline: 0; }   /* pie al fondo si el con
 /* Tu viaje: el contenedor reserva la altura mientras se pide el mapa (el resto lo pone viaje.css, que solo se carga al abrirlo). */
 #prog-viaje.sub:not([hidden]) { display: block; min-height: 34rem; }
 /* A lo ancho, Tu viaje (propio y de grupo) va al centro y sin crecer de más (el mapa tiene proporción fija); el cargando, donde irá el mapa. */
-#prog-viaje.sub:not([hidden]), #vista-grupo:has(> #grupo-viaje) > * { grid-column: 1 / -1; justify-self: center; width: 100%; max-width: 560px; box-sizing: border-box; }
+#prog-viaje.sub:not([hidden]), #vista-grupo:has(> #grupo-viaje) > *, #vista-grupo:has(> #grupo-chat) > * { grid-column: 1 / -1; justify-self: center; width: 100%; max-width: 560px; box-sizing: border-box; }
 #prog-viaje > .cargando { min-height: 22rem; align-content: center; }
 
 /* Tu viaje en Hoy (línea delgada de altura fija; la invitación es un aviso común). Un renglón: el nombre se recorta con puntos suspensivos. */
@@ -243,3 +243,13 @@ body > .pie { margin-top: auto; padding-inline: 0; }   /* pie al fondo si el con
 .sn-pie { display: flex; flex-wrap: wrap; gap: var(--space-8); }
 .sn-ligas { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-8); padding-block: var(--space-12); }
 .sn-error { min-height: 1.5em; color: var(--bad); font: 600 14px/20px var(--font-sans); }
+
+/* Chat del grupo: la lista tiene alto fijo (llegue o no un mensaje, la pantalla no crece) y la caja de texto queda justo debajo */
+.chat { display: grid; gap: var(--space-8); min-width: 0; }
+.chat-caja { position: relative; min-width: 0; }
+.chat-lista { height: clamp(16rem, 60vh, 40rem); height: clamp(16rem, calc(100dvh - 22rem), 40rem); overflow-y: auto; overscroll-behavior: contain; }
+.chat-lista:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.chat-anteriores { display: flex; justify-content: center; margin-bottom: var(--space-8); }
+.chat-anteriores[hidden] { display: none; }
+.chat-nuevos { position: absolute; left: 50%; bottom: var(--space-8); transform: translateX(-50%); box-shadow: var(--shadow-card); }
+.chat-nuevos[hidden] { display: none; }

@@ -53,7 +53,9 @@ function sencilloTarjetaGrupo(x, ranuras) {
   const id = x.grupo_id, hoy = (ui().viajes_grupo || []).find((y) => y.grupo_id === id && viajeEnCurso(y));
   const nombre = h("h2", { class: "sn-n" }, sencilloNombre(id));
   const monitos = h("div", { class: "sn-monitos ancha" });
-  const ligas = [DS.boton(T("sitio.sencillo.ver_grupo"), { variante: "texto", chico: true, href: `#juntos/${id}` })];   // el mapa ya lo abre la tarjeta lineal
+  const chat = DS.boton(T("sitio.chat.entrada"), { variante: "texto", chico: true, href: `#juntos/${id}/chat` });
+  chat.append(DS.globito({ n: 0, grupo: id }));   // lo llena chatPonerGlobitos cuando llega la lista de grupos (trae `sin_leer`)
+  const ligas = [DS.boton(T("sitio.sencillo.ver_grupo"), { variante: "texto", chico: true, href: `#juntos/${id}` }), chat];   // el mapa ya lo abre la tarjeta lineal
   let cuerpo;
   if (hoy) cuerpo = tarjetaCamino({ ...hoy, corto: true });
   else if (x.admin) cuerpo = h("a", { class: "card viaje-hoy ancha", href: `#juntos/${id}/viaje`, "aria-label": T("sitio.viaje.g_elegir") },
@@ -69,6 +71,7 @@ async function sencilloLlenar(ranuras, turno) {
     if (grupoCache.vuelo) await grupoCache.vuelo;
     if (!grupoCache.lista) await grupoBajar(null);
   } catch (e) { /* los nombres que falten se quedan vacíos */ }
+  chatPonerGlobitos();
   for (const r of ranuras) {
     if (turno !== sencilloTurno) return;
     if (!r.nombre.textContent) r.nombre.textContent = sencilloNombre(r.id);

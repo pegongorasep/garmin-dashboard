@@ -225,6 +225,7 @@ function pintarGrupo(g) {
   const nov = g.novedades.filter((n) => porId[n.usuario_id]);
   raiz.replaceChildren(...[
     h("div", { class: "grupo-cab ancha" }, h("h2", {}, g.grupo.nombre), h("a", { href: g.admin_url }, T("sitio.gr.administrar"))),
+    grupoSegmento(g.grupo.id, "grupo"),
     h("div", { class: "ancha" }, DS.boton(T("sitio.gr.todos"), { variante: "texto", chico: true, onclick: () => { location.hash = "#juntos"; } })),
     h("p", { class: "grupo-total ancha" }, T("sitio.gr.juntos", { km: fmt(g.total.km, 1), tiempo: grupoTiempo(g.total.minutos) })),
     tarjetaMonitosGrupo(g),
@@ -314,6 +315,245 @@ async function cargarCorridasGrupo(id) {
     raiz.replaceChildren(DS.errorCarga(fuera
       ? { titulo: T("sitio.viaje.g_fuera_t"), texto: T("sitio.viaje.g_fuera_x"), onReintentar: () => { location.hash = "#juntos"; } }
       : { titulo: T("sitio.gr.err_t"), texto: T("sitio.gr.err"), detalle: e && e.message ? e.message : String(e), onReintentar: () => cargarCorridasGrupo(id) }));
+  }
+}
+
+// ---- Chat del grupo (#juntos/<id>/chat): la API (web/chat.py) decide todo; aquí solo se pinta y se pregunta por mensajes nuevos ----
+const chatSinLeer = (id) => { const x = (grupoCache.lista || []).find((y) => String(y.id) === String(id)); return x ? x.sin_leer || 0 : 0; };
+/** Pone en todos los globitos de la pantalla (pestaña Chat, «Tus grupos», tarjeta del modo sencillo) lo que dice la lista en caché. */
+function chatPonerGlobitos() {
+  document.querySelectorAll(".globito[data-grupo]").forEach((el) => { const n = chatSinLeer(el.dataset.grupo); DS.globito.poner(el, n, T("sitio.chat.sin_leer", { n })); });
+}
+/** Vuelve a pedir la lista de grupos (trae `sin_leer`) y actualiza los globitos; los fallos se ignoran. */
+function chatRefrescarLista() {
+  grupoGet("/api/grupos").then((l) => { grupoCache.lista = l; chatPonerGlobitos(); }).catch(() => {});
+}
+
+/** Grupo | Chat bajo el encabezado del grupo; la pestaña Chat lleva el globito de sin leer (su lugar siempre está reservado). El coach no ve el chat. */
+function grupoSegmento(id, activo, sinLeer) {
+  if (deCoach()) return null;
+  const caja = DS.segmento({ etiqueta: T("sitio.chat.tabs_aria"), activo,
+    opciones: [{ id: "grupo", texto: T("sitio.chat.tab_grupo") }, { id: "chat", texto: T("sitio.chat.tab_chat") }],
+    onCambio: (op) => { location.hash = op === "chat" ? `#juntos/${id}/chat` : `#juntos/${id}`; } });
+  const n = sinLeer === undefined ? chatSinLeer(id) : sinLeer;
+  caja.querySelector('[data-id="chat"]').append(DS.globito({ n, etiqueta: T("sitio.chat.sin_leer", { n }), grupo: id }));
+  return h("div", { class: "ancha" }, caja);
+}
+
+let chatS = null;   // el chat a la vista (null si no hay): su estado, su temporizador y sus nodos
+const chatFecha = (iso) => new Date(/Z$|[+-]\d\d:?\d\d$/.test(iso) ? iso : `${iso}Z`);   // el servidor manda UTC sin zona
+const chatClaveDia = (f) => `${f.getFullYear()}-${f.getMonth()}-${f.getDate()}`;
+const chatDiaTexto = (f) => {
+  const hoy = new Date(), ayer = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() - 1);
+  if (chatClaveDia(f) === chatClaveDia(hoy)) return T("sitio.gr.f.hoy");
+  if (chatClaveDia(f) === chatClaveDia(ayer)) return T("sitio.gr.f.ayer");
+  return fechaCorta(`${f.getFullYear()}-${String(f.getMonth() + 1).padStart(2, "0")}-${String(f.getDate()).padStart(2, "0")}`);
+};
+const chatHora = (f) => f.toLocaleTimeString(LOCALES[IDIOMA] || "es-MX", { hour: "2-digit", minute: "2-digit" });
+const chatCsrf = () => ($("app") && $("app").dataset.csrf) || "";
+const chatVivo = (S) => S === chatS && S.turno === grupoTurno && S.raiz.isConnected;
+
+/** POST de formulario con CSRF; devuelve el JSON. Si falla con respuesta del servidor, el Error trae su texto y `status`; sin respuesta (red), ninguno. */
+async function chatPost(url, campos) {
+  const r = await fetch(url, { method: "POST", headers: { Accept: "application/json" }, body: new URLSearchParams({ csrf: chatCsrf(), ...campos }) });
+  let j = null;
+  try { j = await r.json(); } catch (e) { /* sin cuerpo */ }
+  if (!r.ok) { const e = new Error((j && j.error) || ""); e.status = r.status; throw e; }
+  return j;
+}
+const chatTextoError = (e, clave) => (e && e.status && e.message ? e.message : T(clave));
+
+const chatCerca = (S) => S.lista.scrollHeight - S.lista.scrollTop - S.lista.clientHeight < 80;
+
+/** Los nodos de la lista: separadores de día, avisos automáticos y burbujas (consecutivos del mismo autor y día: nombre y foto una sola vez). */
+function chatNodos(S) {
+  const out = [];
+  let prev = null, diaPrev = null;
+  for (const m of S.msgs) {
+    const f = chatFecha(m.creado), dia = chatClaveDia(f);
+    if (dia !== diaPrev) { out.push(DS.chatDia(chatDiaTexto(f))); diaPrev = dia; prev = null; }
+    if (m.tipo === "auto") { out.push(DS.chatAuto({ texto: m.texto, href: m.url })); prev = null; continue; }
+    const nombre = m.autor ? m.autor.nombre : "";
+    const mismo = !!(prev && !prev.borrado && !m.borrado && prev.autor && m.autor && prev.autor.id === m.autor.id);
+    out.push(DS.burbujaChat({ yo: m.yo, borrado: m.borrado, textoBorrado: T("sitio.chat.borrado"), nombre, foto: m.autor && m.autor.foto,
+      iniciales: nombre.split(/\s+/).filter(Boolean).slice(0, 2).map((x) => x[0].toUpperCase()).join("") || "?", color: m.autor ? m.autor.id : 0,
+      mostrarAutor: !mismo, texto: m.texto, hora: chatHora(f), reacciones: m.reacciones || [],
+      etiquetaChip: (r) => T("sitio.chat.reaccion_aria", { emoji: r.emoji, n: r.n }), etiquetaMenu: T("sitio.chat.opciones", { nombre: m.yo ? T("sitio.gr.f.yo") : nombre }),
+      onChip: (emoji) => chatReaccionar(S, m, emoji), onMenu: () => chatMenu(S, m) }));
+    prev = m;
+  }
+  return out;
+}
+
+/** Repinta la lista. `abajo`: baja al final; `delta`: se agregaron anteriores arriba (el scroll no salta); si no, se queda donde estaba. */
+function chatPintar(S, { abajo = false, delta = false } = {}) {
+  const alto = S.lista.scrollHeight, top = S.lista.scrollTop;
+  S.items.replaceChildren(...(S.msgs.length ? chatNodos(S)
+    : [DS.estadoVacio({ arte: ARTE.personas({ libres: true }), titulo: T("sitio.chat.vacio_t"), texto: T("sitio.chat.vacio_x") })]));
+  S.anteriores.hidden = !S.hayAnteriores;
+  if (abajo) S.lista.scrollTop = S.lista.scrollHeight;
+  else S.lista.scrollTop = delta ? top + (S.lista.scrollHeight - alto) : top;
+  if (abajo || chatCerca(S)) { S.nuevos.hidden = true; S.visto = S.ultimo; }
+  chatMarcar(S);
+}
+
+/** Avisa que ya se leyó hasta lo visible (el mayor id a la vista), y apaga el globito local cuando no queda nada pendiente. */
+function chatMarcar(S) {
+  if (!chatVivo(S) || document.visibilityState !== "visible" || S.visto <= S.leido) return;
+  const hasta = S.visto;
+  S.leido = hasta;
+  chatPost(`/api/grupos/${encodeURIComponent(S.id)}/chat/leido`, { ultimo_id: String(hasta) }).catch(() => { if (S.leido === hasta) S.leido = 0; });
+  if (hasta >= S.ultimo) {
+    const x = (grupoCache.lista || []).find((y) => String(y.id) === String(S.id));
+    if (x) x.sin_leer = 0;
+    chatPonerGlobitos();
+  }
+}
+
+/** Suma mensajes (sin repetir) y devuelve cuántos eran nuevos. */
+function chatSumar(S, nuevos) {
+  const ya = new Set(S.msgs.map((m) => m.id));
+  const de = nuevos.filter((m) => !ya.has(m.id));
+  if (!de.length) return 0;
+  S.msgs = [...S.msgs, ...de].sort((a, b) => a.id - b.id);
+  S.ultimo = Math.max(S.ultimo, ...S.msgs.map((m) => m.id));
+  return de.length;
+}
+
+async function chatReaccionar(S, m, emoji) {
+  try {
+    const nuevo = await chatPost(`/api/grupos/${encodeURIComponent(S.id)}/chat/${m.id}/reaccion`, { emoji });
+    if (!chatVivo(S)) return;
+    const i = S.msgs.findIndex((x) => x.id === m.id);
+    if (i >= 0) S.msgs[i] = nuevo;
+    chatPintar(S);
+  } catch (e) { S.caja.error(chatTextoError(e, "sitio.chat.err_accion")); }
+}
+
+async function chatBorrar(S, m) {
+  try {
+    await chatPost(`/api/grupos/${encodeURIComponent(S.id)}/chat/${m.id}/borrar`, {});
+    if (!chatVivo(S)) return;
+    const i = S.msgs.findIndex((x) => x.id === m.id);
+    if (i >= 0) S.msgs[i] = { ...S.msgs[i], texto: null, borrado: true, reacciones: [], puede_borrar: false };
+    chatPintar(S);
+  } catch (e) { S.caja.error(chatTextoError(e, "sitio.chat.err_accion")); }
+}
+
+/** El menú de un mensaje: los emojis y, si se puede, «Borrar» (que pide confirmar). Es un diálogo del sistema de diseño: no se corta en el borde de la lista. */
+function chatMenu(S, m) {
+  const cuerpo = [DS.selectorReaccion({ emojis: S.emojis, onElegir: (e) => { d.close(); chatReaccionar(S, m, e); } })];
+  if (m.puede_borrar) cuerpo.push(DS.boton(T("sitio.chat.borrar"), { variante: "sec", onclick: () => { d.close(); chatConfirmarBorrar(S, m); } }));
+  const d = grupoDialogo(T("sitio.chat.reaccionar"), h("div", { class: "cb-menu" }, cuerpo));
+}
+function chatConfirmarBorrar(S, m) {
+  const d = grupoDialogo(T("sitio.chat.borrar_t"), [h("p", {}, T("sitio.chat.borrar_x")),
+    h("div", { class: "botones" }, DS.boton(T("sitio.chat.borrar"), { onclick: () => { d.close(); chatBorrar(S, m); } }),
+      DS.boton(T("sitio.ds.cancelar"), { variante: "sec", onclick: () => d.close() }))]);
+}
+
+/** Pide lo que llegó después del último mensaje que se ve. */
+async function chatPreguntar(S) {
+  if (!chatVivo(S) || S.vuelo || document.visibilityState !== "visible") return;
+  S.vuelo = true;
+  try {
+    const r = await grupoGet(`/api/grupos/${encodeURIComponent(S.id)}/chat?despues=${S.ultimo}`);
+    if (!chatVivo(S)) return;
+    const cerca = chatCerca(S);
+    if (chatSumar(S, r.mensajes || [])) {
+      S.novedad = Date.now();
+      const deOtros = r.mensajes.some((x) => !x.yo);
+      chatPintar(S, { abajo: cerca });
+      if (!cerca && deOtros) S.nuevos.hidden = false;
+    }
+  } catch (e) { /* sin red: se vuelve a intentar en el siguiente turno */ }
+  finally { S.vuelo = false; }
+}
+/** El siguiente turno: cada 4 s; tras 2 min sin nada nuevo, cada 15 s. Con la página oculta no se agenda nada (al volver se pide de inmediato). */
+function chatAgendar(S) {
+  clearTimeout(S.timer);
+  if (!chatVivo(S) || document.visibilityState !== "visible") return;
+  S.timer = setTimeout(async () => { await chatPreguntar(S); chatAgendar(S); }, Date.now() - S.novedad > 120000 ? 15000 : 4000);
+}
+function chatParar() { if (chatS) clearTimeout(chatS.timer); chatS = null; }
+/** Pregunta ya por mensajes nuevos si el chat está a la vista (la llama el service worker al llegar una push del chat). */
+function chatPedirYa() {
+  const S = chatS;
+  if (!S || !chatVivo(S)) return;
+  chatPreguntar(S).then(() => chatAgendar(S));
+}
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && chatS) { chatPedirYa(); chatMarcar(chatS); } });
+window.addEventListener("hashchange", () => { if (chatS && !location.hash.startsWith(`#juntos/${chatS.id}/chat`)) chatParar(); });
+
+async function cargarChatGrupo(id) {
+  const turno = ++grupoTurno, raiz = $("vista-grupo");
+  chatParar();
+  if (!(nGrupos() > 0)) { pintarSinGrupos(); return; }
+  raiz.replaceChildren(DS.cargando(T("sitio.gr.cargando"), { pagina: true }));
+  const url = `/api/grupos/${encodeURIComponent(id)}/chat`;
+  const nombreConocido = () => {
+    const g = grupoCache.grupos[id], l = (grupoCache.lista || []).find((x) => String(x.id) === String(id));
+    return g ? g.grupo.nombre : l ? l.nombre : null;
+  };
+  try {
+    const [r] = await Promise.all([grupoGet(url), nombreConocido() ? null : grupoGet("/api/grupos").then((l) => { grupoCache.lista = l; }).catch(() => {})]);
+    if (turno !== grupoTurno) return;
+    const nombre = nombreConocido() || T("sitio.tab.grupo");
+    const S = { id, turno, raiz, msgs: [], ultimo: 0, leido: 0, visto: 0, hayAnteriores: !!r.anteriores, silenciado: !!r.silenciado, emojis: r.emojis || [],
+      novedad: Date.now(), vuelo: false, timer: 0 };
+    S.items = h("div", { class: "chat-items" });
+    S.anteriores = h("div", { class: "chat-anteriores", hidden: "" });
+    S.lista = h("div", { class: "chat-lista cb-lista", role: "log", "aria-live": "polite", "aria-label": T("sitio.chat.tab_chat"), tabindex: "0" }, S.anteriores, S.items);
+    S.nuevos = h("button", { type: "button", class: "boton chico chat-nuevos", hidden: "", onclick: () => { S.nuevos.hidden = true; chatPintar(S, { abajo: true }); } }, T("sitio.chat.nuevos"));
+    S.caja = DS.chatCaja({ max: r.max || 500, etiqueta: T("sitio.chat.escribir"), placeholder: T("sitio.chat.placeholder"), enviarTxt: T("sitio.chat.enviar"),
+      onEnviar: async (texto) => {
+        try {
+          const m = await chatPost(url, { texto });
+          chatSumar(S, [m]);
+          S.novedad = Date.now();
+          if (chatVivo(S)) chatPintar(S, { abajo: true });
+        } catch (e) { throw new Error(chatTextoError(e, "sitio.chat.err_envio")); }
+      } });
+    const silenciar = DS.boton("", { variante: "texto", chico: true, onclick: async () => {
+      silenciar.disabled = true;
+      try {
+        const j = await chatPost(`${url}/silenciar`, { silenciado: S.silenciado ? "0" : "1" });
+        S.silenciado = !!j.silenciado;
+        textoSilencio();
+      } catch (e) { S.caja.error(chatTextoError(e, "sitio.chat.err_accion")); }
+      silenciar.disabled = false;
+    } });
+    const textoSilencio = () => { silenciar.textContent = T(S.silenciado ? "sitio.chat.activar" : "sitio.chat.silenciar"); silenciar.setAttribute("aria-pressed", String(S.silenciado)); };
+    textoSilencio();
+    S.anteriores.append(DS.boton(T("sitio.chat.anteriores"), { variante: "sec", chico: true, onclick: async (ev) => {
+      const b = ev.currentTarget;
+      b.disabled = true;
+      try {
+        const antes = Math.min(...S.msgs.map((m) => m.id));
+        const mas = await grupoGet(`${url}?antes=${antes}`);
+        if (!chatVivo(S)) return;
+        const n = chatSumar(S, mas.mensajes || []);
+        S.hayAnteriores = !!mas.anteriores && n > 0;
+        chatPintar(S, { delta: true });
+      } catch (e) { S.caja.error(T("sitio.chat.err_accion")); }
+      b.disabled = false;
+    } }));
+    S.lista.addEventListener("scroll", () => { if (chatCerca(S)) { S.nuevos.hidden = true; if (S.visto < S.ultimo) { S.visto = S.ultimo; chatMarcar(S); } } }, { passive: true });
+    raiz.replaceChildren(...[
+      h("div", { class: "grupo-cab ancha" }, h("h2", {}, nombre), silenciar),
+      sencillo() ? h("div", { class: "ancha" }, DS.boton(T("sitio.sencillo.volver"), { variante: "texto", chico: true, onclick: () => { location.hash = "#viaje"; } })) : null,
+      grupoSegmento(id, "chat", 0),
+      h("section", { class: "chat ancha", id: "grupo-chat", "aria-label": T("sitio.chat.tab_chat") }, h("div", { class: "chat-caja" }, S.lista, S.nuevos), S.caja)].filter(Boolean));
+    chatS = S;
+    chatSumar(S, r.mensajes || []);
+    chatPintar(S, { abajo: true });
+    chatAgendar(S);
+  } catch (e) {
+    if (turno !== grupoTurno) return;
+    const fuera = e && /: 404$/.test(e.message || "");
+    raiz.replaceChildren(DS.errorCarga(fuera
+      ? { titulo: T("sitio.viaje.g_fuera_t"), texto: T("sitio.viaje.g_fuera_x"), onReintentar: () => { location.hash = "#juntos"; } }
+      : { titulo: T("sitio.gr.err_t"), texto: T("sitio.gr.err"), detalle: e && e.message ? e.message : String(e), onReintentar: () => cargarChatGrupo(id) }));
   }
 }
 
@@ -473,7 +713,8 @@ function grupoLinea(x) {
 }
 function grupoFila(x) {
   return h("a", { class: "grupo-fila", href: `#juntos/${x.id}` }, grupoCabezas(x.cabezas),
-    h("span", { class: "gf-txt" }, h("span", { class: "gf-n" }, x.nombre), h("small", {}, grupoLinea(x))));
+    h("span", { class: "gf-txt" }, h("span", { class: "gf-n" }, x.nombre), h("small", {}, grupoLinea(x))),
+    deCoach() ? null : DS.globito({ n: x.sin_leer || 0, etiqueta: T("sitio.chat.sin_leer", { n: x.sin_leer || 0 }), grupo: x.id }));
 }
 
 function pintarListaGrupos(lista) {
@@ -543,6 +784,7 @@ async function cargarGrupo(id) {
   const turno = ++grupoTurno, raiz = $("vista-grupo");
   if (!(nGrupos() > 0)) { pintarSinGrupos(); return; }
   if (!id) juntosVisto();
+  else chatRefrescarLista();
   let pintado = grupoPintarCache(id);
   const antes = pintado ? JSON.stringify([grupoCache.lista, id ? grupoCache.grupos[id] : null]) : "";
   try {
