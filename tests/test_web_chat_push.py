@@ -101,8 +101,8 @@ def test_en_ingles_y_modo_sencillo(m):
         db.get(Usuario, m.ids["Beto"]).uso = "sencillo"
         db.commit()
     escribe(m, "Ana", "hi")
-    por_url = {t[2]: t[1] for t in m.textos}
-    assert por_url["/#viaje"] == "Ana en Los Fieras: hi" and por_url[f"/#juntos/{m.gid}/chat"] == "Ana in Los Fieras: hi"
+    assert sorted((t[1], t[2]) for t in m.textos) == [("Ana en Los Fieras: hi", f"/#juntos/{m.gid}/chat"),
+                                                     ("Ana in Los Fieras: hi", f"/#juntos/{m.gid}/chat")]   # sencillo también abre el chat
 
 
 def test_si_el_push_truena_el_mensaje_se_guarda(m, monkeypatch):
