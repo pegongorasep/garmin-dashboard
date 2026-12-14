@@ -196,8 +196,9 @@ def _entrada(db: Session, usuario, gid: int):
 
 
 @router.get("/api/grupos/{gid}/chat")
-def api_chat(gid: int, request: Request, despues: int | None = None, antes: int | None = None, usuario=Depends(actual),
-             db: Session = Depends(get_db)):
+def api_chat(gid: int, request: Request, despues: int | None = None, antes: int | None = None, previa: int = 0,
+             usuario=Depends(actual), db: Session = Depends(get_db)):
+    """`previa=1`: petición adelantada (la página del grupo la pide al montarse): no cuenta como presencia, no toca `visto`."""
     err, miembro = _entrada(db, usuario, gid)
     if err is not None:
         return err
@@ -212,12 +213,17 @@ def api_chat(gid: int, request: Request, despues: int | None = None, antes: int 
         anteriores = len(filas) > POR_PAGINA
         filas = filas[:POR_PAGINA][::-1]
     mensajes = _armar(db, request, usuario, gid, miembro.rol == "admin", filas)
-    fila = _leido(db, gid, usuario.id)
-    if fila.visto is None or fila.visto < ahora() - timedelta(seconds=VISTO_CADA_S):   # presencia sin escribir en cada sondeo
-        fila.visto = ahora()
+    leido = None
+    if previa:
+        fila = db.scalar(select(ChatLeido).where(ChatLeido.grupo_id == gid, ChatLeido.usuario_id == usuario.id))
+        leido = fila.ultimo_id if fila is not None else None   # para el globito de sin leer; sin renglón, el cliente usa la lista
+    else:
+        fila = _leido(db, gid, usuario.id)
+        if fila.visto is None or fila.visto < ahora() - timedelta(seconds=VISTO_CADA_S):   # presencia sin escribir en cada sondeo
+            fila.visto = ahora()
     db.commit()
     return {"mensajes": mensajes, "anteriores": anteriores, "silenciado": bool(miembro.chat_silenciado), "yo": usuario.id,
-            "emojis": list(EMOJIS), "max": MAX_TEXTO}
+            "emojis": list(EMOJIS), "max": MAX_TEXTO, "leido": leido}
 
 
 @router.post("/api/grupos/{gid}/chat")

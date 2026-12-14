@@ -179,3 +179,17 @@ def test_texto_auto():
     assert texto_auto({"tipo": "corrida", "km": 5.2}, "es", "Ana") == "Ana corrió 5.2 km"
     assert texto_auto({"tipo": "ciudad", "lugar": "Mérida"}, "en").startswith("They passed")
     assert texto_auto({"tipo": "raro"}, "es", "Ana") is None and texto_auto({"tipo": "corrida", "km": 1}, "es") is None
+
+
+def test_get_previa_no_cuenta_como_presencia(web_ctx):
+    a, b, c, gid = tres(web_ctx)
+    ub = uid_de(web_ctx, "b@x.com")
+    enviar(a, gid)
+    r = b.get(f"/api/grupos/{gid}/chat?previa=1").json()
+    assert len(r["mensajes"]) == 1 and r["leido"] is None
+    with web_ctx.sesiones() as db:
+        fila = db.query(ChatLeido).filter_by(grupo_id=gid, usuario_id=ub).first()
+        assert fila is None or fila.visto is None
+    leer(b, gid)
+    with web_ctx.sesiones() as db:
+        assert db.query(ChatLeido).filter_by(grupo_id=gid, usuario_id=ub).one().visto is not None

@@ -18,8 +18,11 @@ body > .pie { margin-top: auto; padding-inline: 0; }   /* pie al fondo si el con
 #hoy-semana, .sub { display: contents; }
 .ancha { grid-column: 1 / -1; }
 /* Grupo: lo ancho (cabecera, total, novedades, aviso) siempre arriba; las tarjetas de miembros después, en 2 columnas */
-#vista-grupo > .ancha { order: 0; }
-#vista-grupo > :not(.ancha) { order: 1; }
+#vista-grupo > .ancha, #vista-grupo > .grupo-panel > .ancha { order: 0; }
+#vista-grupo > :not(.ancha):not(.grupo-panel), #vista-grupo > .grupo-panel > :not(.ancha) { order: 1; }
+.grupo-panel { display: contents; }
+.grupo-panel[hidden], .grupo-cab [hidden] { display: none; }
+.grupo-cab-fija { min-height: 2.25rem; }
 @media (min-width: 900px) {
   .top, #carga, #app, body > .pie { max-width: 1080px; }
   .vista { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: row dense; gap: 14px 16px; }
@@ -203,7 +206,7 @@ body > .pie { margin-top: auto; padding-inline: 0; }   /* pie al fondo si el con
 /* Tu viaje: el contenedor reserva la altura mientras se pide el mapa (el resto lo pone viaje.css, que solo se carga al abrirlo). */
 #prog-viaje.sub:not([hidden]) { display: block; min-height: 34rem; }
 /* A lo ancho, Tu viaje (propio y de grupo) va al centro y sin crecer de más (el mapa tiene proporción fija); el cargando, donde irá el mapa. */
-#prog-viaje.sub:not([hidden]), #vista-grupo:has(> #grupo-viaje) > *, #vista-grupo:has(> #grupo-chat) > * { grid-column: 1 / -1; justify-self: center; width: 100%; max-width: 560px; box-sizing: border-box; }
+#prog-viaje.sub:not([hidden]), #vista-grupo:has(> #grupo-viaje) > *, #vista-grupo:has(> .grupo-panel.chat:not([hidden])) > *, #vista-grupo:has(> .grupo-panel.chat:not([hidden])) > .grupo-panel > * { grid-column: 1 / -1; justify-self: center; width: 100%; max-width: 560px; box-sizing: border-box; }
 #prog-viaje > .cargando { min-height: 22rem; align-content: center; }
 
 /* Tu viaje en Hoy (línea delgada de altura fija; la invitación es un aviso común). Un renglón: el nombre se recorta con puntos suspensivos. */

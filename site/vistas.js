@@ -259,9 +259,10 @@ function mostrarVista() {
   if (v === "viaje" && datos) { if (sub === "mio") renderSencilloMio(); else renderSencillo(); }
   REDIBUJAR[v]();
   CELEBRA_HOY.revisar();
-  if (v === "grupo") { if (nGrupos() > 0 && sub === "persona" && /^\d+$/.test(sub2 || "")) cargarPersona(sub2); else if (nGrupos() > 0 && /^\d+$/.test(sub || "") && sub2 === "viaje" && hayViaje()) cargarViajeGrupo(sub); else if (nGrupos() > 0 && /^\d+$/.test(sub || "") && sub2 === "corridas") cargarCorridasGrupo(sub); else if (nGrupos() > 0 && /^\d+$/.test(sub || "") && sub2 === "chat" && !ui().coach) cargarChatGrupo(sub); else cargarGrupo(sub && sub !== "persona" ? sub : null); }
+  const mismoGrupo = v === "grupo" && /^\d+$/.test(sub || "") && grupoMontadoVivo(sub);   // la página de ese grupo ya está montada: solo cambia de panel
+  if (v === "grupo") { if (nGrupos() > 0 && sub === "persona" && /^\d+$/.test(sub2 || "")) cargarPersona(sub2); else if (nGrupos() > 0 && /^\d+$/.test(sub || "") && sub2 === "viaje" && hayViaje()) cargarViajeGrupo(sub); else if (nGrupos() > 0 && /^\d+$/.test(sub || "") && sub2 === "corridas") cargarCorridasGrupo(sub); else if (nGrupos() > 0 && /^\d+$/.test(sub || "") && sub2 === "chat" && !ui().coach) cargarGrupo(sub); else cargarGrupo(sub && sub !== "persona" ? sub : null); }
   DS.animar.unaVez();
-  window.scrollTo(0, 0);
+  if (!(v === "grupo" && /^\d+$/.test(sub || "") && (!sub2 || sub2 === "chat") && mismoGrupo)) window.scrollTo(0, 0);   // cambiar de pestaña dentro del mismo grupo no sube la página
   if (datos && /[?&]abrir\b/.test(location.hash)) {   // para capturas: ?abrir despliega sesiones y "Ver todos los tipos"
     document.querySelectorAll(`#vista-${v} details.fila-ses, #vista-${v} details.todos-tipos`).forEach((x) => { x.open = true; });
   }
