@@ -307,6 +307,8 @@ def api_reaccion(gid: int, mid: int, request: Request, form=Depends(formulario),
     m = _mensaje(db, gid, mid)
     if m is None or m.borrado or m.tipo != "persona":
         return _err(request, "no_encontrado", 404)
+    if m.autor_id == usuario.id:
+        return _err(request, "propio", 400)
     emoji = str(form.get("emoji", ""))
     if emoji not in EMOJIS:
         return _err(request, "emoji", 400)

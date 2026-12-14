@@ -610,6 +610,7 @@ body.cargando-app > :not(#carga):not(dialog) * { visibility: hidden !important; 
 .avatar { display: inline-grid; place-items: center; flex: none; width: 2.8em; height: 2.8em; border-radius: var(--radius-pill); overflow: hidden; font: 600 14px/1 var(--font-sans); color: var(--ink); background: color-mix(in srgb, var(--av-c, var(--accent)) 28%, var(--surface)); box-shadow: inset 0 0 0 2px var(--av-c, var(--accent)); user-select: none; }
 .avatar.g { font-size: 22px; }
 .avatar.xs { width: 1.6em; height: 1.6em; font-size: 10px; box-shadow: inset 0 0 0 1px var(--av-c, var(--accent)); }
+.avatar.sm { width: 2.2em; height: 2.2em; font-size: 12px; box-shadow: inset 0 0 0 1.5px var(--av-c, var(--accent)); }
 .avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .av-0 { --av-c: var(--z1); } .av-1 { --av-c: var(--z2); } .av-2 { --av-c: var(--z3); }
 .av-3 { --av-c: var(--z4); } .av-4 { --av-c: var(--z5); } .av-5 { --av-c: var(--cat-4); }
@@ -794,7 +795,8 @@ html:not(.js) dialog.dialogo-pagina [data-cierra] { display: none; }
 .pers-acts { display: grid; gap: var(--space-8); }
 .pers-selector { margin: 0 0 var(--space-8); }
 .corr-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-4); }
-.corr-fila { display: block; min-height: 2.25em; padding: var(--space-4) 0; color: var(--ink); text-decoration: none; font: 500 14px/1.4 var(--font-sans); overflow-wrap: anywhere; }
+.corr-fila { display: flex; align-items: center; gap: var(--space-8); min-height: 2.25em; padding: var(--space-4) 0; color: var(--ink); text-decoration: none; font: 500 14px/1.4 var(--font-sans); overflow-wrap: anywhere; }
+.corr-txt { min-width: 0; }
 .corr-fila:focus-visible, .corr-todas:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .corr-todas { display: inline-block; margin-top: var(--space-8); color: var(--ink-2); font: 600 13px/1.4 var(--font-sans); text-decoration: none; }
 .pers-ver { font: 600 13px/1.4em var(--font-sans); color: var(--accent); }

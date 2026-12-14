@@ -65,7 +65,10 @@ function tarjetaCorridasGrupo(g) {
     const nombre = it.mia ? T("sitio.gr.f.yo") : it.nombre.split(/\s+/)[0];
     const camina = it.cat === "caminar", ritmo = camina ? null : (it.detalle || {}).ritmo_s;
     const partes = [nombre, camina ? T("sitio.gr.corr_caminata") : null, it.km != null ? T("sitio.km_n", { n: fmt(it.km, 1) }) : null, ritmo ? `${mmss(ritmo)} /km` : null, fechaCorta(it.fecha)].filter(Boolean);
-    return h("li", {}, h("a", { class: "corr-fila", href: `#juntos/persona/${it.usuario_id}`, "aria-label": T("sitio.gr.corr_ver", { nombre }) }, partes.join(" · ")));
+    const iniciales = it.nombre.split(/\s+/).filter(Boolean).slice(0, 2).map((x) => x[0].toUpperCase()).join("") || "?";
+    const av = DS.avatar({ iniciales, color: it.usuario_id, foto: it.foto });
+    av.classList.add("sm");
+    return h("li", {}, h("a", { class: "corr-fila", href: `#juntos/persona/${it.usuario_id}`, "aria-label": T("sitio.gr.corr_ver", { nombre }) }, av, h("span", { class: "corr-txt" }, partes.join(" · "))));
   });
   return DS.tarjeta({ titulo: T("sitio.gr.corr_t"), clase: "ancha" }, h("ul", { class: "corr-lista" }, filas),
     h("a", { class: "corr-todas", href: `#juntos/${g.grupo.id}/corridas` }, `${T("sitio.gr.corr_todas")} ›`));
@@ -431,7 +434,7 @@ function chatNodos(S) {
       iniciales: nombre.split(/\s+/).filter(Boolean).slice(0, 2).map((x) => x[0].toUpperCase()).join("") || "?", color: m.autor ? m.autor.id : 0,
       mostrarAutor: !mismo, texto: m.texto, hora: chatHora(f), reacciones: m.reacciones || [],
       etiquetaChip: (r) => T("sitio.chat.reaccion_aria", { emoji: r.emoji, n: r.n }), etiquetaMenu: T("sitio.chat.opciones", { nombre: m.yo ? T("sitio.gr.f.yo") : nombre }),
-      onChip: (emoji) => chatReaccionar(S, m, emoji), onMenu: () => chatMenu(S, m) }));
+      onChip: m.yo ? null : (emoji) => chatReaccionar(S, m, emoji), onMenu: () => chatMenu(S, m) }));
     prev = m;
   }
   return out;
@@ -495,8 +498,9 @@ async function chatBorrar(S, m) {
 
 /** El menú de un mensaje: los emojis y, si se puede, «Borrar» (que pide confirmar). Es un diálogo del sistema de diseño: no se corta en el borde de la lista. */
 function chatMenu(S, m) {
-  const cuerpo = [DS.selectorReaccion({ emojis: S.emojis, onElegir: (e) => { d.close(); chatReaccionar(S, m, e); } })];
+  const cuerpo = m.yo ? [] : [DS.selectorReaccion({ emojis: S.emojis, onElegir: (e) => { d.close(); chatReaccionar(S, m, e); } })];
   if (m.puede_borrar) cuerpo.push(DS.boton(T("sitio.chat.borrar"), { variante: "sec", onclick: () => { d.close(); chatConfirmarBorrar(S, m); } }));
+  if (!cuerpo.length) return;
   const d = grupoDialogo(T("sitio.chat.reaccionar"), h("div", { class: "cb-menu" }, cuerpo));
 }
 function chatConfirmarBorrar(S, m) {

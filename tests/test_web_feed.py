@@ -204,6 +204,7 @@ def test_feed_solo_run_walk_deja_corridas_y_caminatas(web_ctx, monkeypatch):
     assert {x["cat"] for x in ids_feed(b, solo="run")["items"]} == {"run"}
     corridas = b.get(f"/api/grupos/{gid}").json()["corridas"]["items"]
     assert {x["cat"] for x in corridas} == {"run", "caminar"}
+    assert all({"usuario_id", "nombre", "foto"} <= set(x) for x in corridas)   # lo que pinta la bolita de cada renglón
 
 
 def test_migracion_reacciones_actividad_sube_y_baja(tmp_path):
