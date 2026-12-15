@@ -264,6 +264,7 @@ Para llegar ahí (a la vista, no escondido):
   - Se quitan `piezas`, `objeto`/`donde`, `objetos.yaml` y las estampitas.
   - Pruebas de privacidad y de número de consultas.
 - **V4. Mi monito**: la pantalla, su API y las 4 entradas.
+  - También queda para V4 la animación «se la pone» (6d): el monito se detiene, la cosa cae y se le acomoda con un destello (V3 solo dejó el globito «¡Nuevo: …!»).
 - **V5. Elegir qué llevas puesto** (sección 6b).
 
 En cada fase del sitio sube `VERSION` en `sw.js` (y las pruebas que la revisan), con textos es/en y las pruebas completas antes de publicar.

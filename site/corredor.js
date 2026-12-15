@@ -14,47 +14,6 @@ const CORREDOR = (() => {
     return n;
   };
 
-  // Lo que el monito lleva de la última ciudad que cruzó (`quien.paso` = {objeto, donde}, de ui.viaje.paso). «cabeza»: el dibujo tiene su origen en el
-  // centro de la cabeza (mide 30) y se queda con el reloj puesto; «mano»: el origen es el centro del objeto, que cuelga de la mano derecha (sin reloj
-  // mientras lo lleva). Colores: tokens --viaje-obj-*. Muestra aprobada: docs/muestras/monito_objeto.html.
-  const C = {
-    "banda": "var(--viaje-obj-banda)",
-    "blanco": "var(--viaje-obj-blanco)",
-    "cubo": "var(--viaje-obj-cubo)",
-    "cubo-borde": "var(--viaje-obj-cubo-borde)",
-    "delft": "var(--viaje-obj-delft)",
-    "delft-borde": "var(--viaje-obj-delft-borde)",
-    "flor-centro": "var(--viaje-obj-flor-centro)",
-    "flor1": "var(--viaje-obj-flor1)",
-    "flor2": "var(--viaje-obj-flor2)",
-    "flor3": "var(--viaje-obj-flor3)",
-    "gorra": "var(--viaje-obj-gorra)",
-    "gorra-borde": "var(--viaje-obj-gorra-borde)",
-    "gorra2": "var(--viaje-obj-gorra2)",
-    "paja": "var(--viaje-obj-paja)",
-    "paja-borde": "var(--viaje-obj-paja-borde)",
-    "paja2": "var(--viaje-obj-paja2)",
-    "pan": "var(--viaje-obj-pan)",
-    "pan-borde": "var(--viaje-obj-pan-borde)",
-    "semilla": "var(--viaje-obj-semilla)",
-    "tallo": "var(--viaje-obj-tallo)",
-    "tulipan": "var(--viaje-obj-tulipan)",
-    "tulipan-borde": "var(--viaje-obj-tulipan-borde)",
-    "vidrio": "var(--viaje-obj-vidrio)",
-    "waffle": "var(--viaje-obj-waffle)",
-    "waffle-borde": "var(--viaje-obj-waffle-borde)",
-    "waffle-rejilla": "var(--viaje-obj-waffle-rejilla)",
-  };
-  const JIPI = `<ellipse cx="0" cy="-10" rx="21" ry="4.6" fill="${C["paja"]}" stroke="${C["paja-borde"]}" stroke-width="1.5"/><path d="M-11 -11q0-14 11-14t11 14z" fill="${C["paja2"]}" stroke="${C["paja-borde"]}" stroke-width="1.5" stroke-linejoin="round"/><path d="M-11 -13.2h22" stroke="${C["banda"]}" stroke-width="2.6"/>`;
-  const OBJETOS = {
-    jipi: JIPI + `<g transform="translate(-8,-15)"><circle r="3.2" fill="${C["flor1"]}"/><circle cx="4" cy="2" r="3" fill="${C["flor2"]}"/><circle cx="-3" cy="3" r="2.8" fill="${C["flor3"]}"/><circle cx="1" cy="1" r="1.2" fill="${C["flor-centro"]}"/></g>`,
-    gorro: `<path d="M-14.5-9q0-14 14.5-14t14.5 14z" fill="${C["delft"]}" stroke="${C["delft-borde"]}" stroke-width="1.5" stroke-linejoin="round"/><path d="M-14.5-10.5h29" stroke="${C["blanco"]}" stroke-width="3"/><g stroke="${C["blanco"]}" stroke-width="1.5" fill="none"><circle cx="0" cy="-17" r="3.4"/><path d="M0-22.5v3M0-14.5v3M-5.5-17h3M2.5-17h3"/></g><circle cx="0" cy="-24.5" r="2.8" fill="${C["blanco"]}" stroke="${C["delft-borde"]}" stroke-width="1.1"/>`,
-    gorra: `<path d="M-14.5-9q0-14 14.5-14t14.5 14z" fill="${C["gorra"]}" stroke="${C["gorra-borde"]}" stroke-width="1.5" stroke-linejoin="round"/><path d="M6-10.5q10-1 17 3.5q-8 1-17 .5z" fill="${C["gorra2"]}" stroke="${C["gorra-borde"]}" stroke-width="1.4" stroke-linejoin="round"/><g transform="translate(-6,-18) rotate(-12) scale(.85)"><path d="M0 11V0" stroke="${C["tallo"]}" stroke-width="2" stroke-linecap="round"/><path d="M-6-10c0 7 2.5 11 6 11s6-4 6-11l-3 2.5-3-4-3 4z" fill="${C["tulipan"]}" stroke="${C["tulipan-borde"]}" stroke-width="1.3" stroke-linejoin="round"/></g>`,
-    torta: `<path d="M-10-3q10-12 20 0z" fill="${C["pan"]}" stroke="${C["pan-borde"]}" stroke-width="1.4" stroke-linejoin="round"/><path d="M-10-3h20v2.6h-20z" fill="${C["banda"]}"/><path d="M-10 .6q10 3 20 0v3.2q-10 4-20 0z" fill="${C["pan"]}" stroke="${C["pan-borde"]}" stroke-width="1.4" stroke-linejoin="round"/><circle cx="-4" cy="-6.5" r=".9" fill="${C["semilla"]}"/><circle cx="3" cy="-8" r=".9" fill="${C["semilla"]}"/>`,
-    cubo: `<g transform="rotate(45)"><rect x="-8" y="-8" width="16" height="16" fill="${C["cubo"]}" stroke="${C["cubo-borde"]}" stroke-width="1.6"/><rect x="-3.6" y="-3.6" width="7.2" height="7.2" fill="${C["vidrio"]}" stroke="${C["cubo-borde"]}" stroke-width="1.2"/></g>`,
-    muneca: `<circle cx="0" cy="-6.5" r="3.6" fill="${C["pan"]}" stroke="${C["pan-borde"]}" stroke-width="1.3"/><path d="M-3.2 -3.4h6.4l4.4 12h-15.2z" fill="${C["pan"]}" stroke="${C["pan-borde"]}" stroke-width="1.4" stroke-linejoin="round"/><path d="M-5.6 3.4h11.2" stroke="${C["banda"]}" stroke-width="2.2"/><circle cx="-1.3" cy="-6.8" r=".7" fill="${C["semilla"]}"/><circle cx="1.3" cy="-6.8" r=".7" fill="${C["semilla"]}"/>`,
-    waffle: `<circle r="10" fill="${C["waffle"]}" stroke="${C["waffle-borde"]}" stroke-width="1.5"/><path d="M-6.5-6.5l13 13M-6.5 0l6.5 6.5M0-6.5l6.5 6.5M6.5-6.5l-13 13M0-6.5l-6.5 6.5M6.5 0l-6.5 6.5" stroke="${C["waffle-rejilla"]}" stroke-width=".95" fill="none"/>`,
-  };
   // ══ Dos cuerpos y vestuario (docs/PLAN_VESTUARIO.md 6a–6d) ══
   // `monito` (el cabezón de siempre, Hoy/mapa/grupo) y `figura` (cabeza chica, cuello, brazos y piernas largos: «Mi monito»; 5 cabezas de alto).
   // Los dos comparten el catálogo de cosas de vestuario.js: cada cosa se dibuja una vez en el marco de su parte del cuerpo y cada cuerpo dice dónde está cada marco.
@@ -164,7 +123,7 @@ const CORREDOR = (() => {
     };
   }
 
-  /** Un cuerpo (`d` de CUERPOS) dentro de `padre`. `quien`: {foto, color, reloj, paso, viste (ids de cosa; antes `piezas`), nivel: "mini", regiones}.
+  /** Un cuerpo (`d` de CUERPOS) dentro de `padre`. `quien`: {foto, color, reloj, viste (ids de cosa), nivel: "mini", regiones}.
    `pose("quieto" | "mira" | "corre" | "festeja" | "gana", fase)` y `coloca(x, y, escala, lado)`. Al animar solo cambian `transform`: las cosas no se vuelven a dibujar. */
   function cuerpo(d, padre, quien = {}) {
     const gr = d.g, g = el("g", { class: "v-corredor" }, padre), grande = d.nombre === "figura", mini = (quien.nivel || (grande ? "grande" : nivelDe(quien.alto))) === "mini";
@@ -175,7 +134,7 @@ const CORREDOR = (() => {
       return { c, muslo: trazo(c, t, gr.muslo), pierna: trazo(c, t, gr.pierna), tenis: trazo(c, TENIS, gr.tenis), brazo: trazo(c, t, gr.brazo),
         h: { muslo: tw(gr.muslo), pierna: tw(gr.pierna), tenis: tw(gr.tenis), brazo: tw(gr.brazo) } };
     };
-    const viste = (quien.viste || quien.piezas || []).filter((p) => COSAS[p] && (!mini || MINI.has(ranuraDe(p))));   // con cosas manda lo que se suma, no un objeto suelto
+    const viste = (quien.viste || []).filter((p) => COSAS[p] && (!mini || MINI.has(ranuraDe(p))));
     const capas = { halo: capaHalo, atras: el("g", {}, g), brazo: null, medio: null, frente: null, arriba: null, regiones: null }, partes = [];
     const atras = lado(false);
     capas.brazo = el("g", {}, g);   // sobre el brazo de atrás (pulsera), bajo el torso
@@ -183,11 +142,8 @@ const CORREDOR = (() => {
     capas.medio = el("g", {}, g);
     const delante = lado(true);
     capas.frente = el("g", {}, g);
-    const paso = !grande && !viste.length && quien.paso && OBJETOS[quien.paso.objeto] ? quien.paso : null, enMano = !!paso && paso.donde === "mano";
-    const ponReloj = quien.reloj && !enMano && !mini ? reloj(delante.c, d.k.reloj, capaHalo, E) : null;   // con reloj Garmin: se ve en su muñeca y, quieta, lo mira
-    const objM = el("g", { class: "v-objeto" }, g);   // encima del brazo, debajo de la cabeza
+    const ponReloj = quien.reloj && !mini ? reloj(delante.c, d.k.reloj, capaHalo, E) : null;   // con reloj Garmin: se ve en su muñeca y, quieta, lo mira
     const cara = cabeza(g, d.M.r, quien.foto, quien.color, E);   // el aro de color y la foto nunca se tapan: lo de la cabeza va encima del aro (y <= -13.4), no sobre la cara
-    const objC = el("g", { class: "v-objeto" }, g);
     capas.arriba = el("g", {}, g);
     capas.regiones = el("g", { class: "v-regiones" }, g);
     viste.forEach((id) => COSAS[id].partes.forEach((x) => {
@@ -205,20 +161,13 @@ const CORREDOR = (() => {
       el("text", { x: x0 + 0.6, y: y0 + 2.6, "font-size": 2.8, fill: "var(--muted)", "font-family": "var(--font-sans)" }, w).textContent = r;
       partes.push({ marco, w, m: null });
     }));
-    if (paso) (enMano ? objM : objC).innerHTML = OBJETOS[paso.objeto];
     function pose(modo, fase = 0) {
-      if (enMano && modo === "festeja") modo = "gana";   // con algo en la mano los brazos van abiertos: así no se esconde detrás de la cabeza
       const H = huesos(d.M, ponReloj && modo === "quieto" ? "mira" : modo, fase);
       [atras, delante].forEach((p, i) => {
         const s = H.lados[i], dedo = [s.pie[0] + gr.tenis * 0.7, s.pie[1]];
         const ds = { muslo: `M${pt(H.cadera)}L${pt(s.rodilla)}`, pierna: `M${pt(s.rodilla)}L${pt(s.pie)}`, tenis: `M${pt(s.pie)}L${pt(dedo)}`, brazo: `M${pt(H.hombro)}L${pt(s.codo)}L${pt(s.mano)}` };
         Object.keys(ds).forEach((k) => { p[k].setAttribute("d", ds[k]); p.h[k].setAttribute("d", ds[k]); });
         if (i === 1 && ponReloj) ponReloj(s.codo, s.mano);
-        if (i === 1 && enMano) {   // cuelga de la mano, apartado de la cabeza (radio 17.4 + la mitad del objeto)
-          const cx = H.hombro[0] + d.M.cuello, dx = s.mano[0] - cx, dy = s.mano[1] - d.M.cy, dd = Math.hypot(dx, dy) || 1;
-          const lejos = Math.max(dd + 8, 17.4 + 11);
-          objM.setAttribute("transform", `translate(${(cx + (dx / dd) * lejos).toFixed(1)} ${(d.M.cy + (dy / dd) * lejos).toFixed(1)})`);
-        }
       });
       const t = `M${pt(H.cadera)}L${pt(H.hombro)}`;
       haloT.setAttribute("d", t); torso.setAttribute("d", t);
@@ -229,7 +178,6 @@ const CORREDOR = (() => {
         if (x.m) x.m.setAttribute("transform", bal ? `rotate(${(x.mece[0] * Math.sin(fase - 1.3)).toFixed(2)} ${x.mece[1]} ${x.mece[2]})` : "");   // movimiento secundario: se mece al correr
       });
       cara.pon(H.hombro[0] + d.M.cuello, d.M.cy);
-      if (paso && !enMano) objC.setAttribute("transform", `translate(${H.hombro[0] + d.M.cuello} ${d.M.cy})`);
     }
     const coloca = (x, y, k = 1, haciaDonde = 1) => {
       g.setAttribute("transform", `translate(${x} ${y}) scale(${k * haciaDonde} ${k})`);
@@ -275,10 +223,6 @@ const CORREDOR = (() => {
       },
     };
   }
-
-  /** El dibujo de un objeto suelto (la estampita del pasaporte): un `<svg>` con su recuadro según vaya en la cabeza o en la mano; "" si no existe. */
-  const CAJA_OBJ = { cabeza: "-24 -30 48 24", mano: "-12 -12 24 24" };
-  const estampa = (objeto, donde) => (OBJETOS[objeto] ? `<svg viewBox="${CAJA_OBJ[donde] || CAJA_OBJ.mano}" focusable="false" aria-hidden="true">${OBJETOS[objeto]}</svg>` : "");
 
   /** Una cosa suelta (la fila de «Mi monito», el pasaporte): un `<svg>` con su recuadro, dibujada como va en «quieto» en el monito; "" si no existe. */
   const CAJA_PIEZA = CAJAS;
@@ -328,5 +272,5 @@ const CORREDOR = (() => {
     return fuera;
   }
 
-  return { monito, figura, peloton, caja, sepDe, estampa, pieza, revisa, regionesEncimadas, ranuraDe, nivelDe, ORDEN, MINI_PX, datos: { COSAS, CUERPOS, REGIONES, huesos, marcos, tf, dibujo } };
+  return { monito, figura, peloton, caja, sepDe, pieza, revisa, regionesEncimadas, ranuraDe, nivelDe, ORDEN, MINI_PX, datos: { COSAS, CUERPOS, REGIONES, huesos, marcos, tf, dibujo } };
 })();

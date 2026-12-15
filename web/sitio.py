@@ -14,7 +14,7 @@ from sqlalchemy import select
 
 from dashboard import i18n
 from dashboard.ajustes import ConfigError
-from viaje import catalogo_objetos, catalogo_vestuario, ciudades
+from viaje import catalogo_vestuario, ciudades
 
 from . import ROOT, auth, calculo, oauth, onboarding, push, sync_web, version
 from .admin import es_admin, ve_diseno
@@ -164,13 +164,12 @@ def diseno(request: Request, usuario=Depends(actual), abre: str = ""):
         raise HTTPException(404)
     html = (SITE / "catalogo.html").read_text()
     lista = escape(json.dumps(ciudades(), ensure_ascii=False), quote=True)   # las escenas de Tu viaje, de los datos de las rutas
-    objetos = escape(json.dumps(catalogo_objetos(), ensure_ascii=False), quote=True)   # lo que lleva el monito de cada ciudad de paso
     zonas = catalogo_vestuario()   # el probador del vestuario: cada cosa con su nombre (viaje.cosa.<id>)
     for z in zonas:
         for c in z["cosas"]:
             c["nombre"] = i18n.t(f"viaje.cosa.{c['id']}", "es")
     vestuario = escape(json.dumps(zonas, ensure_ascii=False), quote=True)
-    html = html.replace('<main id="catalogo"', f'<main id="catalogo" data-ciudades="{lista}" data-objetos="{objetos}" data-vestuario="{vestuario}"', 1)
+    html = html.replace('<main id="catalogo"', f'<main id="catalogo" data-ciudades="{lista}" data-vestuario="{vestuario}"', 1)
     return HTMLResponse(version.versionar_html(html))
 
 def data_de(request: Request, db, usuario, atleta_id: int, pref: str = "") -> Response:

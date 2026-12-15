@@ -1,6 +1,7 @@
 """Vestuario del monito (docs/PLAN_VESTUARIO.md): qué ganó una persona y qué lleva puesto. Puro: sin consultas ni reloj.
 El catálogo sale de `viaje.vestuario(zona)`; la web solo le pasa los lugares cruzados."""
-from viaje import RANURAS, vestuario
+from dashboard import i18n
+from viaje import IDIOMA_BASE, RANURAS, vestuario
 
 
 def coleccion(zona: str, lugares_cruzados) -> list:
@@ -62,3 +63,17 @@ def puesto(coleccion: list, elecciones: dict | None = None) -> list:
     for cosa in bases:
         poner(cosa)
     return out
+
+
+def paso(zona: str, vista: dict, km: float, idioma: str = IDIOMA_BASE, sentido: str = "ida") -> dict | None:
+    """Lo que dice el globito de «cosa nueva»: la cosa del último lugar que la ruta (`vista`, ya en su sentido) cruzó con `km` avanzados.
+    Da cosa todo lugar menos la salida, también el destino; el regreso no da nada. -> {cosa, nombre (ya escrito en `idioma`), dato} o None.
+    Nunca el id del lugar ni fechas."""
+    if sentido == "regreso":
+        return None
+    lugares = vestuario(zona)["lugares"]
+    for p in reversed(vista["paradas"]):
+        if p["km"] <= km + 1e-6 and p["id"] in lugares:
+            x = lugares[p["id"]]
+            return {"cosa": x["cosa"], "nombre": i18n.t(f"viaje.cosa.{x['cosa']}", idioma), "dato": x["dato_en"] if idioma == "en" else x["dato"]}
+    return None

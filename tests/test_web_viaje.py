@@ -382,9 +382,9 @@ def test_recomendada_sigue_el_ritmo(web_ctx):
 
 
 # --- V3: pasaporte ------------------------------------------------------------------------------------------------------------
-CLAVES_PAS = {"total", "texto_total", "hojas", "orden", "estampitas"}
+CLAVES_PAS = {"total", "texto_total", "hojas", "orden"}
 CLAVES_HOJA = {"pais", "nombre", "variante", "cuenta", "sellos"}
-CLAVES_SELLO = {"estampitas", "id", "ruta", "nombre", "dibujo", "km", "hecho", "fecha", "grupo", "grupo_nombre", "detalle", "reciente", "estado", "escenas", "escenas_regreso",
+CLAVES_SELLO = {"id", "ruta", "nombre", "dibujo", "km", "hecho", "fecha", "grupo", "grupo_nombre", "detalle", "reciente", "estado", "escenas", "escenas_regreso",
                 "idas", "regresos", "dorado", "numero", "cuentas", "inicio"}
 
 
@@ -919,7 +919,7 @@ def test_api_del_regreso(web_ctx):
     assert r.status_code == 200
     d = r.json()
     p = next(x for x in d["rutas"] if x["id"] == "progreso")
-    assert set(d) == CLAVES_API and set(p) == CLAVES_FILA and all(set(x) == CLAVES_VISTA for x in p["sentidos"].values())
+    assert set(d) == CLAVES_API | {"viste"} and set(p) == CLAVES_FILA and all(set(x) == CLAVES_VISTA for x in p["sentidos"].values())   # lleva lo ganado en la ida; el regreso no da nada
     assert (d["estado"], d["km"], d["ruta"]["sentido"], p["sentido"], d["parada"]) == ("en_camino", 0, "regreso", "regreso", None)
     assert d["ruta"]["paradas"][-1]["nombre"] == "Progreso"   # el trazo sigue siendo el de ida
     assert d["siguiente"] == {"nombre": "Dzibilchaltún", "km": 18.0, "faltan": 18.0}
@@ -981,39 +981,36 @@ def _sello_de(d, pais, ruta):
     return next(x for x in hoja["sellos"] if x["ruta"] == ruta)
 
 
-def test_monito_de_un_sello_normal_lleva_la_ultima_estampita_de_su_ruta(web_ctx):
+def test_monito_de_un_sello_normal_lleva_lo_que_gano_en_esa_zona(web_ctx):
     uid, cl = listo(web_ctx)
-    _pasos(web_ctx, uid, "holanda", "amsterdam", ["leiden", "haarlem"])   # solo Haarlem tiene estampita (gorra)
-    q = _sello_de(cl.get("/api/viaje").json(), "holanda", "amsterdam")
-    assert q["monito"]["paso"] == {"objeto": "gorra", "donde": "cabeza"} and q["monito"]["texto"] == "con la gorra de Haarlem"
-    assert q["monito"]["titulo"].startswith("Así ibas en ") and "id" not in str(q["monito"]["paso"]) and "haarlem" not in str(q["monito"]["paso"])
-    est = cl.get("/api/viaje").json()["pasaporte"]["estampitas"]["items"]
-    assert [x["con"] for x in est if x["ganada"]] == ["con la gorra de Haarlem"] and all("con" not in x for x in est if not x["ganada"])
+    _pasos(web_ctx, uid, "holanda", "amsterdam", ["leiden", "haarlem"])   # lentes redondos (pecho) y gorra con tulipán (cabeza)
+    d = cl.get("/api/viaje").json()
+    q = _sello_de(d, "holanda", "amsterdam")
+    assert q["monito"]["viste"] == ["gorra_tulipan", "lentes_redondos"] and q["monito"]["texto"] == "Cosas puestas: 2"   # en el orden de las ranuras
+    assert q["monito"]["titulo"].startswith("Así ibas en ") and "haarlem" not in str(q["monito"]).lower() and "estampitas" not in str(d["pasaporte"])
 
 
-def test_monito_sin_estampitas_ganadas_no_trae_paso_y_el_candado_no_trae_monito(web_ctx):
+def test_monito_sin_nada_ganado_sale_sin_viste_y_el_candado_no_trae_monito(web_ctx):
     uid, cl = listo(web_ctx)
     _pasos(web_ctx, uid, "holanda", "amsterdam", [])
     d = cl.get("/api/viaje").json()
     q = _sello_de(d, "holanda", "amsterdam")
-    assert "paso" not in q["monito"] and q["monito"]["texto"] == ""
+    assert "viste" not in q["monito"] and q["monito"]["texto"] == ""
     assert "monito" not in _sello_de(d, "yucatan", "progreso")   # candado
 
 
-def test_monito_en_el_camino_trae_piezas_y_fila(web_ctx):
+def test_monito_en_el_camino_lleva_lo_ganado_y_sin_fila_de_piezas(web_ctx):
     uid, cl = listo(web_ctx)
     _pasos(web_ctx, uid, "camino_primitivo", "lugo", ["grado", "tineo", "fonsagrada", "cadavo"])
     q = _sello_de(cl.get("/api/viaje").json(), "camino_primitivo", "lugo")
     m = q["monito"]
-    assert m["piezas"] == ["baston", "botas", "mochila", "calabaza"] and "paso" not in m
-    assert [(x["pieza"], x["ganada"]) for x in m["fila"]] == [("baston", True), ("botas", True), ("mochila", True), ("calabaza", True),
-                                                               ("sombrero", False), ("capa", False), ("concha", False)]
-    assert m["titulo"] == "Tu peregrino" and m["texto"] == "4 de 7 piezas"
+    assert set(m["viste"]) == {"baston", "botas", "mochila", "calabaza"} and "fila" not in m and "piezas" not in m and "paso" not in m
+    assert m["titulo"] == "Tu peregrino" and m["texto"] == "Cosas puestas: 4"
     with web_ctx.sesiones() as db:
-        db.add(PasoLugar(usuario_id=uid, pais="camino_primitivo", ruta="fisterra", clave="p", lugar="fisterra", fecha=D(2026, 11, 22)))
+        db.add_all(PasoLugar(usuario_id=uid, pais="camino_primitivo", ruta="fisterra", clave="p", lugar=l, fecha=D(2026, 11, 22)) for l in ("arzua", "fisterra"))
         db.commit()
     m = _sello_de(cl.get("/api/viaje").json(), "camino_primitivo", "lugo")["monito"]
-    assert m["fila"][-1] == {"pieza": "concha_oro", "nombre": "Concha dorada", "ganada": True} and len(m["fila"]) == 8 and m["texto"] == "4 de 7 piezas"
+    assert m["viste"].index("concha_oro") == m["viste"].index("concha") + 1   # la dorada va justo sobre la concha, que va sobre la mochila
 
 
 def test_monito_en_un_sello_de_grupo_y_consultas_constantes(web_ctx):
@@ -1037,7 +1034,7 @@ def test_monito_en_un_sello_de_grupo_y_consultas_constantes(web_ctx):
         db.commit()
     d = cl.get("/api/viaje").json()
     g = next(x for x in d["pasaporte"]["hojas"][1]["sellos"] if x["grupo"])
-    assert g["monito"]["paso"] == {"objeto": "cubo", "donde": "mano"} and g["monito"]["texto"] == "con el cubo de Róterdam"
+    assert g["monito"]["viste"] == ["gorra_tulipan", "bufanda_delft", "mochila_cubo", "rinonera_stroop"] and g["monito"]["texto"] == "Cosas puestas: 4"   # lo de ganar en grupo cuenta igual
     pocas = consultas()
     with web_ctx.sesiones() as db:   # más sellos con monito no piden más consultas
         db.add(Sello(usuario_id=uid, pais="camino_primitivo", ruta="lugo", clave="p", fecha=D(2026, 11, 24)))

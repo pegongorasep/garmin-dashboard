@@ -1,5 +1,4 @@
-"""Vestuario V2: los dibujos de site/vestuario.js (uno por cosa de los yaml y ninguno de sobra), las regiones del cuerpo, los niveles de detalle y que
-`piezas` siga valiendo como `viste` (node)."""
+"""Vestuario V2: los dibujos de site/vestuario.js (uno por cosa de los yaml y ninguno de sobra), las regiones del cuerpo y los niveles de detalle (node)."""
 import json
 import re
 import subprocess
@@ -57,20 +56,20 @@ def test_node_check(archivo):
 
 
 @con_node
-def test_piezas_vale_como_viste_y_los_niveles_de_detalle():
+def test_viste_y_los_niveles_de_detalle():
     r = _node("""
 const ids = (n, s = new Set()) => { if (n.attrs && n.attrs["data-pieza"]) s.add(n.attrs["data-pieza"]); (n.hijos || []).forEach((x) => ids(x, s)); return s; };
 const pinta = (cuerpo, q) => [...ids((() => { const svg = new Nodo("svg"); CORREDOR[cuerpo](svg, q); return svg; })())].sort();
 const baston = ["baston", "botas", "sombrero", "capa"];
 console.log(JSON.stringify({
-  piezas: pinta("monito", { piezas: baston }), viste: pinta("monito", { viste: baston }), nada: pinta("monito", {}),
+  viste: pinta("monito", { viste: baston }), nada: pinta("monito", {}), viejo: pinta("monito", { piezas: baston }),   // `piezas` ya no vale
   mini: pinta("monito", { viste: baston, nivel: "mini" }), chico: pinta("monito", { viste: baston, alto: 40 }), grande: pinta("monito", { viste: baston, alto: 90 }),
   figura: pinta("figura", { viste: baston }), raro: pinta("monito", { viste: ["no_existe", "sombrero"] }),
   nivel: [CORREDOR.nivelDe(59), CORREDOR.nivelDe(60), CORREDOR.nivelDe(0)], px: CORREDOR.MINI_PX,
 }));
 """, "base.js", "vestuario.js", "corredor.js")
-    assert r["piezas"] == r["viste"] == r["figura"] == r["grande"] == sorted(["baston", "botas", "sombrero", "capa"])
-    assert r["nada"] == []
+    assert r["viste"] == r["figura"] == r["grande"] == sorted(["baston", "botas", "sombrero", "capa"])
+    assert r["nada"] == r["viejo"] == []
     assert r["mini"] == r["chico"] == ["capa", "sombrero"]   # mini: solo cabeza, espalda, hombros y torso
     assert r["raro"] == ["sombrero"]
     assert r["nivel"] == ["mini", "normal", "normal"] and r["px"] == 60

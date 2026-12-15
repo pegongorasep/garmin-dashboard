@@ -491,7 +491,6 @@ const VIAJE = (() => {
     const hojas = pas.hojas, ganados = {};
     hojas.forEach((x) => x.sellos.forEach((q) => { if (q.hecho) ganados[q.id] = q; }));
     const mios = pas.orden.map((id) => ganados[id]).filter(Boolean);
-    const estam = pas.estampitas && pas.estampitas.items.length ? pas.estampitas : null;
     const credDe = {};   // id de sello -> la hoja de su país si trae credencial (el Camino)
     hojas.forEach((x) => { if (x.credencial) x.sellos.forEach((q) => { credDe[q.id] = x; }); });
 
@@ -515,32 +514,20 @@ const VIAJE = (() => {
       abierto = { boton, panel };
     }
 
-    /** El monito de arriba del panel (`q.monito`): lugar fijo de 92 × 106 px con su texto a la derecha; en un país normal tocar una estampita ganada le
-     *  pone ese objeto (`ponle`); en el Camino lleva todo lo ganado y debajo va la fila de piezas. Solo cambian el dibujo y el texto, nunca las alturas. */
+    /** El monito de arriba del panel (`q.monito`): lugar fijo de 92 × 106 px con su texto a la derecha, vestido con lo que lleva en la zona de esa hoja
+     *  (`m.viste`; sin él, sin nada). */
     function monitoNodo(m) {
       const NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg");
       svg.setAttribute("viewBox", "-40 -84 80 92"); svg.setAttribute("aria-hidden", "true");
-      const texto = h("p", {}), quien = o.quien || {};
-      const dice = (t) => texto.replaceChildren(h("b", {}, m.titulo), ...(t ? [h("br"), t] : []));
-      const viste = (paso) => { svg.replaceChildren(); if (typeof CORREDOR !== "undefined") CORREDOR.monito(svg, { ...quien, paso, piezas: m.piezas }); };
-      viste(m.paso || null); dice(m.texto);
-      const fila = m.fila ? h("div", { class: "p-piezas", role: "list" }, m.fila.map((x) => {
-        const c = h("span", { class: "p-pieza" + (x.ganada ? (x.pieza === "concha_oro" ? " oro" : "") : " no"), role: "listitem", "aria-label": x.nombre });
-        c.innerHTML = typeof CORREDOR !== "undefined" ? CORREDOR.pieza(x.pieza) : "";
-        return c;
-      })) : null;
-      return { nodos: [h("div", { class: "p-mono" }, svg, texto), fila].filter(Boolean),
-        ponle: (x) => { viste({ objeto: x.objeto, donde: x.donde }); dice(x.con || ""); } };
+      const texto = h("p", {}, h("b", {}, m.titulo), ...(m.texto ? [h("br"), m.texto] : []));
+      if (typeof CORREDOR !== "undefined") CORREDOR.monito(svg, { ...(o.quien || {}), viste: m.viste || [] });
+      return { nodos: [h("div", { class: "p-mono" }, svg, texto)] };
     }
-    function delSello(q) {   // lo que se dice de un sello, las estampitas de las ciudades de su ruta y sus videos
+    function delSello(q) {   // lo que se dice de un sello, su monito y sus videos
       const mono = q.monito ? monitoNodo(q.monito) : null;
       const det = h("p", { class: "p-det" });
       det.replaceChildren(...[h("span", { class: "p-dice" }, q.detalle), q.cuentas ? h("span", { class: "p-cuentas" }, q.cuentas) : null].filter(Boolean));
-      const hoja = credDe[q.id] || null;   // en el Camino, la credencial va en lugar de las estampitas
-      const items = estam && !hoja ? (q.estampitas || []).map((i) => estam.items[i]).filter(Boolean) : [];
-      const dice = h("p", { class: "p-est-dice", "aria-live": "polite" });   // al tocar una de sus estampitas
-      const fila = items.length ? h("div", { class: "p-ruta" }, items.map((x) => estampa(x, () => { dice.replaceChildren(x.detalle); },
-        mono && x.ganada && x.con ? (b) => { fila.querySelectorAll(".p-est").forEach((e) => e.setAttribute("aria-pressed", String(e === b))); mono.ponle(x); dice.replaceChildren(x.detalle); } : null))) : null;
+      const hoja = credDe[q.id] || null;   // en el Camino, además, la credencial
       const reps = h("div", { class: "v-rep" }, ["ida", "regreso"].flatMap((s) => {   // las de ida y, si las hay, las del regreso
         if (s === "regreso" && !q.inicio) return [];
         const x = lado({ ...q, id: q.ruta }, s, q.inicio);
@@ -548,7 +535,7 @@ const VIAJE = (() => {
       }));
       const compos = hoja ? ["compostela", "fisterrana"].filter((k) => hoja[k]).map((k) =>
         h("button", { type: "button", class: "boton oro", onclick: () => verCompostela(k, hoja[k]) }, T("sitio.viaje.ver_" + k))) : [];
-      return [...(mono ? mono.nodos : []), det, hoja ? credencialNodo(hoja.credencial) : null, fila, fila ? dice : null,
+      return [...(mono ? mono.nodos : []), det, hoja ? credencialNodo(hoja.credencial) : null,
         compos.length ? h("div", { class: "p-compos" }, compos) : null, reps].filter(Boolean);
     }
     function hueco(q, panel) {
@@ -571,23 +558,11 @@ const VIAJE = (() => {
     const cab = (titulo, cuenta, id) => h("div", { class: "p-cab" }, h("h3", { id }, titulo), cuenta ? h("span", {}, cuenta) : null);
     const parte = (id, hijos) => h("div", { class: "p-sellos", role: "group", "aria-labelledby": id }, hijos);
 
-    function estampa(q, alTocar, alElegir = null) {   // una estampita de paso: ganada, abre su postal (o, en el panel de un sello, se la pone al monito); si no, `alTocar` dice cuándo se abre
-      const b = h("button", { type: "button", class: "p-est" + (q.ganada ? "" : " p-est-no"), "aria-label": q.detalle });
-      if (alElegir) b.setAttribute("aria-pressed", "false");
-      b.innerHTML = typeof CORREDOR !== "undefined" ? CORREDOR.estampa(q.objeto, q.donde) : "";
-      b.addEventListener("click", () => { if (alElegir && q.ganada) alElegir(b); else if (q.ganada && q.postal) verPostal(q); else alTocar(b); });
-      return b;
-    }
-    const panelEst = estam ? nuevoPanel() : null;
-    const coleccion = estam ? h("div", { class: "p-estampas", role: "group", "aria-labelledby": "p-t-est" },
-      estam.items.map((x) => estampa(x, (b) => alternar(b, panelEst, () => [h("p", { class: "p-det" }, x.detalle)])))) : null;
-
     const faltan = hojas.map((x) => ({ x, falta: x.sellos.filter((q) => !q.hecho) })).filter((y) => y.falta.length);
     const mias = mios.length ? parte("p-t-mio", pares(mios)) : h("div", { class: "p-centro", role: "group", "aria-labelledby": "p-t-mio" }, h("p", {}, T("sitio.viaje.pas_vacio")));
     const porGanar = parte("p-t-falta", faltan.flatMap(({ x, falta }) => [h("div", { class: "p-pais" }, `${x.nombre} · ${x.cuenta}`, x.variante ? h("small", {}, x.variante) : null), ...pares(falta)]));
     const hoja = h("div", { class: "p-hoja" }, cab(T("sitio.viaje.pas_mio"), pas.texto_total, "p-t-mio"), mias,
-      cab(T("sitio.viaje.pas_por_ganar"), "", "p-t-falta"), porGanar,
-      ...(estam ? [cab(T("sitio.viaje.est_t"), estam.cuenta, "p-t-est"), coleccion, panelEst] : []));
+      cab(T("sitio.viaje.pas_por_ganar"), "", "p-t-falta"), porGanar);
     return h("section", { class: "v-card p-card" }, hoja);
   }
 
@@ -628,18 +603,6 @@ const VIAJE = (() => {
       h("small", {}, T(fis ? "sitio.viaje.fister_leyenda" : "sitio.viaje.compo_leyenda")));
     const dl = DS.dialogo({ titulo: T(fis ? "sitio.viaje.fister_t" : "sitio.viaje.compo_t"), cuerpo: [hoja] });
     dl.classList.add("dialogo-compo");
-    const alSalir = () => dl.close();
-    window.addEventListener("hashchange", alSalir);
-    dl.addEventListener("close", () => { window.removeEventListener("hashchange", alSalir); dl.remove(); });
-    document.body.append(dl); dl.showModal();
-  }
-
-  /** La postal de una ciudad ya cruzada: el dibujo al frente; ciudad, dato y fecha atrás. */
-  function verPostal(q) {
-    const frente = h("div", { class: "p-frente", "aria-hidden": "true" });
-    frente.innerHTML = typeof CORREDOR !== "undefined" ? CORREDOR.estampa(q.objeto, q.donde) : "";
-    const dl = DS.dialogo({ titulo: q.postal.lugar, cuerpo: [h("div", { class: "p-postal" }, frente,
-      h("div", { class: "p-dorso" }, h("p", {}, q.postal.dato), h("span", {}, q.postal.pie)))] });
     const alSalir = () => dl.close();
     window.addEventListener("hashchange", alSalir);
     dl.addEventListener("close", () => { window.removeEventListener("hashchange", alSalir); dl.remove(); });
@@ -1010,7 +973,7 @@ const VIAJE = (() => {
     const ruta = d.ruta, llego = d.estado === "llego", vacio = d.estado === "sin_empezar", suelto = d.estado === "sin_ruta", previa = !!d.previa;
     const urlVer = url.replace(/\/elegir$/, "");
     const aviso = h("p", { class: "v-aviso", role: "alert" });
-    const quienes = () => ({ lista: [{ foto: d.foto, reloj: d.reloj, paso: d.paso, piezas: d.piezas }], resto: 0 });
+    const quienes = () => ({ lista: [{ foto: d.foto, reloj: d.reloj, viste: d.viste }], resto: 0 });
     const sola = solaPersonal(d, quienes);
 
     async function guardar(destino, campos, boton, enfocar) {
@@ -1122,8 +1085,7 @@ const VIAJE = (() => {
 
     function corredores(x) {   // a quiénes y cuántos más lo decide Python (`peloton`)
       const pel = x.vista.peloton;
-      const lleva = x.en_curso && d.ruta && x.sentido === d.ruta.sentido, paso = lleva ? d.paso : null, piezas = lleva ? d.piezas : null;   // lo del grupo, solo en la ruta en curso
-      return pel ? { lista: pel.corredores.filter((q) => q.mapa).map((q) => ({ foto: q.foto, reloj: q.reloj, paso, piezas, color: col("g" + q.color), yo: !!q.yo })), resto: pel.mas_mapa, k: 0.8 } : null;
+      return pel ? { lista: pel.corredores.filter((q) => q.mapa).map((q) => ({ foto: q.foto, reloj: q.reloj, viste: q.viste, color: col("g" + q.color), yo: !!q.yo })), resto: pel.mas_mapa, k: 0.8 } : null;
     }
     const quien = "g" + ((url.match(/grupos\/([^/]+)\//) || [])[1] || "");
     function enEscena(x) {   // en las escenas salen hasta seis, y «+N» por el resto

@@ -68,7 +68,7 @@ def test_empezar_quita_la_invitacion_y_en_camino_y_llegaste(web_ctx):
     assert v["estado"] == "en_camino" and v["km"] == 10.0 and v["pct"] == 28.6 and not re.search(r"\d{4}-\d{2}", str(v))
     assert v["falta"] == {"lugar": "Dzibilchaltún", "km": 7.0}
     garmin(web_ctx, uid, "c", "2026-11-27", 30)
-    llego = {"estado": "llego", **fija, "km": 35}
+    llego = {"estado": "llego", **fija, "km": 35, "viste": ["jade", "lentes_sol"]}   # Dzibilchaltún y Progreso dan cosa (la salida no)
     assert viaje(cl) == llego
     with web_ctx.sesiones() as db:
         assert db.scalar(sa.select(sa.func.count()).select_from(Sello)) == 1
@@ -105,7 +105,7 @@ def test_costo_en_consultas(web_ctx):
             assert viaje_estado.para_hoy(db, usuario, date(2026, 11, 25), set(), True)["estado"] == "en_camino"
         finally:
             sa.event.remove(db.get_bind(), "before_cursor_execute", contar)
-    assert len(cuenta) <= 6, cuenta
+    assert len(cuenta) <= 7, cuenta   # viaje, tramos, km de Garmin y a mano, foto, reloj y lo que lleva puesto
 
 
 def test_privacidad_coach_y_grupo_no_lo_ven(web_ctx):

@@ -449,68 +449,6 @@ def("Tu viaje", "Sellos del pasaporte", "VIAJE.sello()", "Normal mientras solo h
   h("div", { class: "cat-sellos" }, selloMuestra("Normal", {}), selloMuestra("×5", { numero: 5 }), selloMuestra("Dorado", { dorado: true }),
     selloMuestra("Dorado ×3", { dorado: true, numero: 3 })));
 
-// Lo que el monito lleva de cada ciudad de en medio (viaje/objetos.yaml; /diseno lo pone en <main data-objetos>), por país para que siga siendo
-// fácil de ver con más ciudades: el selector de país elige la lista y cada ciudad trae su monito real con el objeto (pose a elegir), el globito con
-// el dato y la estampita del pasaporte con su postal, ganada y sin ganar. Datos inventados y sin guardar nada.
-const OBJETOS_VIAJE = JSON.parse(document.getElementById("catalogo").dataset.objetos || "[]");
-const PAISES_OBJ = [...new Set(OBJETOS_VIAJE.map((o) => o.pais))];
-const postal = (o, ganada) => {
-  if (!ganada) return h("div", { class: "cat-postal vacia" }, `Se abre cuando pases por ${o.lugar}.`);
-  const frente = h("div", { class: "frente", "aria-hidden": "true" });
-  frente.innerHTML = CORREDOR.estampa(o.objeto, o.donde);
-  return h("div", { class: "cat-postal" }, frente, h("div", { class: "dorso" }, h("span", { class: "matasello", "aria-hidden": "true" }, o.lugar.toUpperCase().slice(0, 9), h("br"), "3 NOV"),
-    h("b", {}, o.lugar), h("span", { class: "dato" }, o.dato), h("span", { class: "pie" }, "Pasaste el 3 nov 2026")));
-};
-const estampaMuestra = (o, ganada) => {
-  const e = h("span", { class: `cat-estampa${ganada ? "" : " sin"}`, role: "img", "aria-label": `${o.lugar}: ${ganada ? "ganada" : "sin ganar"}` });
-  e.innerHTML = CORREDOR.estampa(o.objeto, o.donde);
-  return e;
-};
-{
-  let pais = PAISES_OBJ[0];
-  const lista = h("div", { class: "cat-filas" });
-  const POSES = ["quieto", "corre", "festeja", "gana"];
-  /** La tarjeta de Hoy tal cual (la misma que arma tarjetaCamino en app.js): el monito acaba de cruzar la ciudad y el globito sale a su lado. */
-  function tarjetaHoy(o) {
-    const t = o.tarjeta, num = (n) => fmt(n, n % 1 ? 1 : 0);
-    const v = { estado: "en_camino", ruta_id: o.id, ruta: t.ruta, sentido: "ida", km: t.km, total: t.total, lugares: t.lugares, foto: null, reloj: true,
-      pct: Math.round((t.km / t.total) * 1000) / 10, falta: t.falta, paso: { objeto: o.objeto, donde: o.donde, dato: o.dato } };
-    const el = h("div", { class: "card viaje-ruta ancha cat-tarjeta" },
-      h("span", { class: "vr-cab" }, h("span", { class: "vr-t" }, T("sitio.viaje.hoy_t", { ruta: t.ruta }))),
-      h("span", { class: "vr-dib", "aria-hidden": "true" }),
-      h("span", { class: "vr-pie" }, h("span", { class: "vr-falta" }, T("sitio.viaje.hoy_falta", { n: num(t.falta.km), lugar: t.falta.lugar })),
-        h("span", { class: "vr-km" }, T("sitio.viaje.hoy_km", { km: num(t.km), total: fmt(t.total, 0) }))),
-      h("span", { class: "vr-mapa" }, T("sitio.viaje.hoy_mapa")));
-    queueMicrotask(() => VIAJE_HOY.pintar(el, v, undefined, { globo: true }));   // ya en la página; sin cuenta no corre ni guarda nada
-    return el;
-  }
-  const poses = (o) => h("div", { class: "cat-poses" }, POSES.map((p) => {
-    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-    svg.setAttribute("viewBox", "-44 -86 88 96");
-    svg.setAttribute("role", "img");
-    svg.setAttribute("aria-label", `${o.lugar}: ${p}`);
-    const m = CORREDOR.monito(svg, { reloj: true, color: "var(--viaje-g1)", paso: { objeto: o.objeto, donde: o.donde } });
-    m.coloca(0, 0, 1, 1);
-    m.pose(p, 0);
-    return svg;
-  }));
-  function pintarLista() {
-    lista.replaceChildren(...OBJETOS_VIAJE.filter((o) => o.pais === pais).map((o) => h("section", { class: "cat-fila", "aria-label": o.lugar },
-      h("h4", {}, o.lugar, h("small", {}, o.donde === "mano" ? "en la mano · sin reloj" : "en la cabeza · con reloj")),
-      h("div", { class: "cat-fila-cuerpo" },
-        o.tarjeta ? tarjetaHoy(o) : h("p", { class: "que" }, "Ninguna ruta personal pasa por aquí todavía."),
-        poses(o),
-        h("div", { class: "cat-postales" },
-          h("div", { class: "cat-postal-par" }, estampaMuestra(o, true), postal(o, true)),
-          h("div", { class: "cat-postal-par" }, estampaMuestra(o, false), postal(o, false)))))));
-  }
-  pintarLista();
-  def("Tu viaje", "Lo que lleva el monito y sus estampitas", "viaje/objetos.yaml", "Por país, una fila por ciudad de en medio. Arriba, la tarjeta de Hoy como sale en la app justo después de cruzar la ciudad: el monito con lo que lleva de ahí (en la cabeza con el reloj puesto, o en la mano derecha sin reloj) y su globito al lado. Luego sus cuatro poses (con algo en la mano, «festeja» abre los brazos para no taparse) y la estampita del pasaporte con su postal, ganada (dibujo al frente; ciudad, dato y fecha atrás) y sin ganar (gris y punteada). Solo el monito propio. En el mapa todavía no sale el texto.",
-    ...(PAISES_OBJ.length > 1 ? [DS.segmento({ etiqueta: "País", modo: "grupo", id: "cat-pais-obj", activo: pais, onCambio: (id) => { pais = id; pintarLista(); },
-      opciones: PAISES_OBJ.map((x) => ({ id: x, texto: x })) })] : []),
-    lista);
-}
-
 // Probador del vestuario (docs/PLAN_VESTUARIO.md 6c.5): lo que el monito gana en cada zona (viaje/vestuario/*.yaml; /diseno lo pone en <main data-vestuario>),
 // en el monito o en la figura grande, con los controles para revisar cada cosa antes de publicar una zona: pose, foto, reloj, uno de los 12 colores de
 // grupo, nivel de detalle, «todo puesto» (una cosa por ranura y todas las mejoras), pelotón de 6 y las regiones del cuerpo. Datos inventados; no guarda nada.

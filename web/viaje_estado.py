@@ -9,9 +9,10 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 import viaje as datos_viaje
+from dashboard import vestuario as vestuario_motor
 from dashboard import viaje as v
 
-from . import perfil, tubo, viaje_km, viaje_lugares
+from . import perfil, tubo, vestuario, viaje_km, viaje_lugares
 from .modelos import PasoLugar, Sello, Viaje, ViajeTramo, Usuario
 
 log = logging.getLogger(__name__)
@@ -288,6 +289,12 @@ def camino_de(ruta: dict, km: float) -> dict:
             "falta": {"lugar": sigue["nombre"], "km": round(sigue["km"] - visto, 1)}}
 
 
+def _viste(db: Session, usuario: Usuario, zona: str) -> dict:
+    """`{"viste": [...]}` con lo que lleva la persona en la zona de su viaje (una consulta); `{}` si no lleva nada (la clave no sale)."""
+    viste = vestuario.de_persona(db, usuario.id, zona)
+    return {"viste": viste} if viste else {}
+
+
 def _tarjeta(db: Session, usuario: Usuario, salida: dict, ruta: dict, km: float, sentido: str) -> dict:
     """Lo que pinta la tarjeta de Hoy de una ruta ya vista en su sentido: su id, a dónde va (`ruta`), km, total, los lugares en el orden
     en que se recorren (la salida en el km 0) y la foto propia (la cara del corredor; None sin foto)."""
@@ -297,11 +304,11 @@ def _tarjeta(db: Session, usuario: Usuario, salida: dict, ruta: dict, km: float,
 
 
 def para_hoy(db: Session, usuario: Usuario, hoy: date, saltados: set, con_actividad: bool, idioma: str = "es") -> dict | None:
-    """Lo que Hoy sabe de Tu viaje (`ui.viaje`), barato: 1 consulta sin viaje; con viaje en camino, 6 (viaje, tramos, los km de Garmin y
-    a mano, la foto y el reloj; ya terminado, 4) mientras no haya un lugar nuevo que anotar.
+    """Lo que Hoy sabe de Tu viaje (`ui.viaje`), barato: 1 consulta sin viaje; con viaje en camino, 7 (viaje, tramos, los km de Garmin y
+    a mano, la foto, el reloj y lo que lleva puesto; ya terminado, 5) mientras no haya un lugar nuevo que anotar.
     En el regreso, `ruta` es el lugar al que se regresa y `lugares` van del destino al inicio.
-    Lista blanca exacta y sin fechas: invitar {estado, ocultar} | en_camino {estado, pct, falta: {lugar, km}, y lo de `_tarjeta`} |
-    llego {estado, y lo de `_tarjeta` con km = total}.
+    Lista blanca exacta y sin fechas: invitar {estado, ocultar} | en_camino {estado, pct, falta: {lugar, km}, y lo de `_tarjeta`, paso? {cosa, nombre, dato}, viste?} |
+    llego {estado, y lo de `_tarjeta` con km = total, viste?}.
     Tras abandonar la ruta (viaje sin ruta) no hay nada que mostrar: None.
     `invitar` solo con actividades y si no dijo «Ahora no» (`saltados` = sus `avisos_ocultos` ya leídos). Si algo truena, None y se
     registra: Hoy nunca se cae por el viaje. Solo llega a la llegada con `revisar` (idempotente)."""
@@ -325,17 +332,16 @@ def para_hoy(db: Session, usuario: Usuario, hoy: date, saltados: set, con_activi
             salida, vista = v.al_reves(salida, ruta)
         if ult.cerrado:
             viaje_lugares.revisar(db, tramos, "p", None, 0.0, commit=True)   # un viaje ya terminado: se anota una vez
-            return {"estado": "llego", **_tarjeta(db, usuario, salida, vista, ruta["km"], sentido)}
+            return {"estado": "llego", **_tarjeta(db, usuario, salida, vista, ruta["km"], sentido), **_viste(db, usuario, viaje.pais)}
         previos = v.previos([t.km_fijo for t in tramos if t.cerrado and t.ruta == ruta["id"] and sentido_de(t) == sentido], ruta["km"])
         km = previos + _km_del_tramo(db, usuario, ult)
         if km >= ruta["km"] - 0.01 and revisar(db, usuario, hoy) is not None:
-            return {"estado": "llego", **_tarjeta(db, usuario, salida, vista, ruta["km"], sentido)}
+            return {"estado": "llego", **_tarjeta(db, usuario, salida, vista, ruta["km"], sentido), **_viste(db, usuario, viaje.pais)}
         viaje_lugares.revisar(db, tramos, "p", ruta, km, commit=True)
         camino = camino_de(vista, km)
-        paso = datos_viaje.paso_publico(vista, km, idioma)   # lo que lleva el monito (sin él, la clave no sale)
-        piezas = viaje_lugares.piezas_de(db, usuario.id) if datos_viaje.con_piezas(viaje.pais) else []   # solo en el Camino
+        paso = vestuario_motor.paso(viaje.pais, vista, km, idioma, sentido)   # el globito de «cosa nueva» (sin él, la clave no sale)
         return {"estado": "en_camino", **_tarjeta(db, usuario, salida, vista, camino["km"], sentido), **camino, **({"paso": paso} if paso else {}),
-                **({"piezas": piezas} if piezas else {})}
+                **_viste(db, usuario, viaje.pais)}
     except Exception:   # noqa: BLE001 - Hoy no depende del viaje
         log.exception("ui.viaje de usuario %s", usuario.id)
         db.rollback()

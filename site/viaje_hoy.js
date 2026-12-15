@@ -60,7 +60,7 @@ const VIAJE_HOY = (() => {
       W = caja.clientWidth;
       if (!W) return;   // Hoy escondido: se arma al verse
       // en un grupo salen a lo más 3 (las de menor turno); la lista trae primero a quien mira: se voltea para que vaya al frente (y encima)
-      grupo = v.corredores ? elegir(v.corredores, caben(v.corredores.length)).map((c) => ({ foto: c.foto, reloj: c.reloj, paso: v.paso, piezas: v.piezas, color: DIBUJOS.col("g" + c.color) })).reverse() : null;
+      grupo = v.corredores ? elegir(v.corredores, caben(v.corredores.length)).map((c) => ({ foto: c.foto, reloj: c.reloj, viste: c.viste, color: DIBUJOS.col("g" + c.color) })).reverse() : null;
       medio = CORREDOR.caja ? CORREDOR.caja(grupo ? grupo.length : 1, 0, K, grupo && grupo.length > 3 ? SEP_MUCHOS : SEP).x1 : 22 * K;
       caja.replaceChildren();
       papeles = null;
@@ -91,7 +91,7 @@ const VIAJE_HOY = (() => {
       // el piquito y el punto del km exacto; luego quienes corren (encima)
       piquito = nodo("path", { fill: "var(--ink)", opacity: 0.85 }, svg);
       marca = nodo("circle", { r: 6, fill: "var(--accent)", stroke: "var(--surface)", "stroke-width": 2.5 }, svg);
-      corredor = grupo ? CORREDOR.peloton(svg, grupo, 0, grupo.length > 3 ? SEP_MUCHOS : SEP) : CORREDOR.monito(svg, { foto: v.foto, reloj: v.reloj, paso: v.paso, piezas: v.piezas });
+      corredor = grupo ? CORREDOR.peloton(svg, grupo, 0, grupo.length > 3 ? SEP_MUCHOS : SEP) : CORREDOR.monito(svg, { foto: v.foto, reloj: v.reloj, viste: v.viste });
       corredor.x = x;
       pinta(...ultimo);
     }
@@ -172,12 +172,14 @@ const VIAJE_HOY = (() => {
       ojo = null;
     };
 
-    // Lo que dice el monito al cruzar una ciudad (`v.paso.dato`): un globito junto a él, una sola vez por teléfono y cuenta, cuando la tarjeta
+    // «¡Nuevo: <cosa>!» con su frase (`v.paso` = {cosa, nombre, dato}, la cosa del último lugar cruzado; en un grupo, la de quien mira): un globito junto al
+    // monito, una sola vez por teléfono y cuenta y cosa, cuando la tarjeta
     // está a la vista y ya terminó de correr. No cambia la altura de la tarjeta (va encima del dibujo) y se va solo o al tocarlo.
-    const llavePaso = cuenta === undefined || cuenta === null || deGrupo || !v.paso || !v.paso.dato ? null : `viaje-paso-${cuenta}-${v.paso.objeto}`;
+    const hayPaso = !!v.paso && !!v.paso.cosa && !!v.paso.dato;
+    const llavePaso = cuenta === undefined || cuenta === null || !hayPaso ? null : `viaje-cosa-${cuenta}-${v.paso.cosa}`;   // la llave vieja (`viaje-paso-…`, por objeto) ya no cuenta
     const fija = !!opciones.globo;
     function globito(repetir) {   // `repetir`: tocó al monito, sale otra vez aunque ya lo haya visto
-      if (!v.paso || !v.paso.dato || deGrupo || !el.isConnected) return;
+      if (!hayPaso || !el.isConnected) return;
       if (!repetir && !fija && (!llavePaso || leer(llavePaso) !== null)) return;   // visto (o el teléfono no deja recordarlo)
       const caja = el.querySelector(".vr-dib"), xk = d.x(v.km), W = d.ancho();
       if (!caja || xk === null || !W) return;
@@ -190,14 +192,16 @@ const VIAJE_HOY = (() => {
       g.style.width = ancho + "px";
       g.style.left = Math.max(2, aDer ? donde + med + 4 : donde - med - 4 - ancho) + "px";
       g.setAttribute("role", "status");
-      g.textContent = v.paso.dato;
+      const nuevo = document.createElement("b");
+      nuevo.textContent = T("sitio.viaje.cosa_nueva", { nombre: v.paso.nombre || "" });
+      g.append(nuevo, document.createElement("br"), v.paso.dato);
       caja.appendChild(g);
       const quita = () => { g.classList.add("vr-globo-fuera"); setTimeout(() => g.remove(), 400); };
       g.addEventListener("click", quita);
       if (!fija) setTimeout(quita, 7000);
     }
 
-    if (v.paso && !deGrupo) el.querySelector(".vr-dib").addEventListener("click", (e) => { if (e.target.closest && e.target.closest(".v-corredor")) globito(true); });
+    if (hayPaso) el.querySelector(".vr-dib").addEventListener("click", (e) => { if (e.target.closest && e.target.closest(".v-corredor")) globito(true); });
     d.pinta(desde, 0, false, null, null);
     const arma = () => { d.arma(); if (fija) globito(true); };   // armar borra el dibujo (y el globito): en /diseno vuelve a salir
     arma();

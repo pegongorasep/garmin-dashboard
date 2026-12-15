@@ -19,10 +19,11 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 import viaje as datos_viaje
+from dashboard import vestuario as vestuario_motor
 from dashboard import viaje as v
 from dashboard.fechas import lunes
 
-from . import ajustes_web, grupos, perfil, tubo, viaje_km, viaje_lugares
+from . import ajustes_web, grupos, perfil, tubo, vestuario, viaje_km, viaje_lugares
 from .deps import actual, formulario, get_db
 from .modelos import Grupo, MiembroGrupo, Sello, Viaje, ViajeTramo
 from .viaje import SEMANAS_META, _duracion, _en_mapa, _escenas, _lado, _mapa, _num, _ruta, _t, pasaporte, vista_otra, vista_propia
@@ -69,6 +70,7 @@ class _Datos:
         activos = {u.id for m, u in self.miembros if not m.pausado}
         self.fotos: dict[int, str] = {}   # la llena `armar`
         self.relojes: set[int] = set()   # quiénes tienen Garmin conectado (con `fotos`)
+        self.viste: dict[int, list[str]] = {}   # lo que lleva puesto cada quien en la zona del viaje (la llena quien arma; una sola consulta)
         uids = {t.usuario_id for t in self.tramos if not t.cerrado and t.usuario_id is not None} | activos
         desdes = [t.desde for t in self.tramos if not t.cerrado] + ([hoy - timedelta(days=27)] if hoy and activos else [])
         self.acts = viaje_km.de_personas(db, uids, min(desdes)) if uids and desdes else {}
@@ -379,8 +381,9 @@ def _personas(d: _Datos, tramos: list[ViajeTramo], ruta_km: float, yo: int, tota
         personas.append({"nombre": f["nombre"] if n == 1 else f"{f['nombre']} ({n})", "color": color[f["usuario_id"]], "km": kms[i],
                          "pct": pcts[i], "yo": f["usuario_id"] == yo})
     salen, pueden = v.peloton([{"color": color[f["usuario_id"]], "foto": d.fotos.get(f["usuario_id"]), "reloj": f["usuario_id"] in d.relojes, "km": f["bruto"],
-                                "yo": f["usuario_id"] == yo} for f in nombrados], EN_ESCENAS, EN_MAPA)
-    corredores = [{"color": q["color"], "foto": q["foto"], "reloj": q["reloj"], "mapa": q["mapa"], "yo": q["yo"]} for q in salen]
+                                "yo": f["usuario_id"] == yo, "viste": d.viste.get(f["usuario_id"])} for f in nombrados], EN_ESCENAS, EN_MAPA)
+    corredores = [{"color": q["color"], "foto": q["foto"], "reloj": q["reloj"], "mapa": q["mapa"], "yo": q["yo"], **({"viste": q["viste"]} if q["viste"] else {})}
+                  for q in salen]
     peloton = {"corredores": corredores, "mas_mapa": pueden - sum(q["mapa"] for q in corredores), "mas": pueden - len(corredores)}
     return personas, {"km": kms[-1], "pct": pcts[-1]}, peloton
 
@@ -406,35 +409,29 @@ def resumen(db: Session, grupo_id: int, admin: bool, idioma: str = "es") -> dict
     return {"estado": estado, "ruta": r["nombre"] if r else None, "sentido": sentido}
 
 
-def _paso(vista: dict, d: "_Datos", tramos: list[ViajeTramo], idioma: str = "es") -> dict | None:
-    """Lo que llevan todos los monitos de un viaje de grupo en camino: lo de la última ciudad de en medio que cruzó el grupo con los km de
-    `tramos` (la ruta ya vista en su sentido). Nada del viaje personal de nadie. -> {objeto, donde, dato} o None."""
-    return datos_viaje.paso_publico(vista, sum(d.km_vivo(t) for t in tramos), idioma)
+def _paso(zona: str, vista: dict, d: "_Datos", tramos: list[ViajeTramo], idioma: str = "es", sentido: str = "ida") -> dict | None:
+    """El globito de «cosa nueva» de quien mira en un viaje de grupo en camino: la cosa del último lugar que cruzó el grupo con los km de `tramos`
+    (la ruta ya vista en su sentido). Nada del viaje personal de nadie ni de los demás. -> {cosa, nombre, dato} o None."""
+    return vestuario_motor.paso(zona, vista, sum(d.km_vivo(t) for t in tramos), idioma, sentido)
 
 
-def _piezas(pais: str, vista: dict, km: float) -> list[str]:
-    """Las piezas que suma el Camino en un viaje de grupo: las de los lugares que cruzó el grupo con `km` (iguales para todos). [] fuera del Camino."""
-    return v.piezas_de(v.cruzados(vista, km), datos_viaje.piezas()) if datos_viaje.con_piezas(pais) else []
+def _viste_de(db: Session, d: "_Datos", zona: str | None) -> None:
+    """Llena `d.viste` con lo que lleva cada miembro sin pausar en `zona` (una sola consulta para todo el grupo; sin zona, nadie lleva nada)."""
+    d.viste = vestuario.de_varias(db, [u.id for m, u in d.miembros if not m.pausado], zona)
 
 
 def monitos(db: Session, grupo_id: int, yo: int, hoy: date) -> list[dict]:
     """Los monitos grandes de la página del grupo (`GET /api/grupos/<id>` › `monitos`), todos (hasta `grupos.MAX_MIEMBROS`), cada uno con su
     `turno` según `v.peloton` (tú, más km, con foto, alfabético; el JS pinta los que quepan). Con viaje en camino cuentan los km de la vuelta en curso; si no, los de
     esta semana (correr y caminar). Solo miembros sin pausa; quien mira en pausa sale solo. En orden alfabético, sin km.
-    -> [{nombre (el de pila), foto, color, yo, turno, paso? {objeto, donde}}]"""
+    -> [{nombre (el de pila), foto, color, yo, turno, viste?}]"""
     viaje = viaje_de(db, grupo_id)
     d = _Datos(db, viaje, grupo_id, miembros=True)
     activos = {u.id: u for m, u in d.miembros if not m.pausado}
     if yo not in activos:
         activos = {u.id: u for m, u in d.miembros if u.id == yo}
-    paso, piezas = None, []   # lo que llevan todos: de la última ciudad que cruzó el grupo en este viaje
     if viaje is not None and viaje.ruta:
         km: dict[int, float] = {}
-        ruta, sentido = ruta_de(viaje.pais, viaje.ruta), viaje.sentido or "ida"
-        if ruta is not None:
-            vista, propios = _lado(datos_viaje.cargar(viaje.pais), ruta, sentido)[1], _de_la_ruta(d.tramos, viaje.ruta, sentido)
-            paso = _paso(vista, d, propios)
-            piezas = _piezas(viaje.pais, vista, sum(d.km_vivo(t) for t in propios))
         for t in _de_la_ruta(d.tramos, viaje.ruta, viaje.sentido or "ida"):
             if t.usuario_id in activos:
                 km[t.usuario_id] = km.get(t.usuario_id, 0.0) + d.km_vivo(t)
@@ -445,16 +442,16 @@ def monitos(db: Session, grupo_id: int, yo: int, hoy: date) -> list[dict]:
     nombre = lambda u: (grupos.nombre_de(activos[u]).casefold(), u)   # noqa: E731
     fotos = perfil.urls_foto(db, list(activos))   # una sola consulta, antes de elegir: la foto desempata
     relojes = tubo.con_reloj(db, list(activos))
+    _viste_de(db, d, viaje.pais if viaje is not None and (viaje.ruta or not viaje.abandonado) else None)   # grupo sin ruta: sin nada; quien mira en pausa, sin nada
     filas = [{"uid": u, "km": km.get(u, 0.0), "yo": u == yo, "foto": fotos.get(u)} for u in sorted(activos, key=nombre)]
     salen, _ = v.peloton(filas, grupos.MAX_MIEMBROS, grupos.MAX_MIEMBROS)
     return [{"nombre": (activos[f["uid"]].nombre or grupos.nombre_de(activos[f["uid"]])).split()[0], "foto": f["foto"], "reloj": f["uid"] in relojes,
-             "color": color[f["uid"]], "yo": f["yo"], "turno": f["turno"],
-             **({"paso": {k: paso[k] for k in ("objeto", "donde")}} if paso else {}), **({"piezas": piezas} if piezas else {})} for f in salen]
+             "color": color[f["uid"]], "yo": f["yo"], "turno": f["turno"], **({"viste": d.viste[f["uid"]]} if f["uid"] in d.viste else {})} for f in salen]
 
 
 def _corredores_hoy(d: _Datos, tramos: list[ViajeTramo], yo: int) -> list[dict]:
     """Las cabecitas de la tarjeta de Hoy: todas las de quien sigue en el grupo sin pausar (hasta `grupos.MAX_MIEMBROS`), con su `turno`
-    según `v.peloton` (el JS pinta las que quepan). Salen la propia primero y los demás en orden alfabético. -> [{foto, color, turno}]"""
+    según `v.peloton` (el JS pinta las que quepan). Salen la propia primero y los demás en orden alfabético. -> [{foto, reloj, color, turno, viste?}]"""
     activos, color = _colores(d)
     km: dict[int, float] = {}
     for t in tramos:
@@ -464,7 +461,8 @@ def _corredores_hoy(d: _Datos, tramos: list[ViajeTramo], yo: int) -> list[dict]:
     filas = [{"uid": u, "km": km.get(u, 0.0), "yo": u == yo, "foto": d.fotos.get(u)} for u in sorted(activos, key=nombre)]
     salen, _ = v.peloton(filas, grupos.MAX_MIEMBROS, grupos.MAX_MIEMBROS)
     salen.sort(key=lambda f: not f["yo"])   # estable: la propia primero, los demás alfabético
-    return [{"foto": f["foto"], "reloj": f["uid"] in d.relojes, "color": color[f["uid"]], "turno": f["turno"]} for f in salen]
+    return [{"foto": f["foto"], "reloj": f["uid"] in d.relojes, "color": color[f["uid"]], "turno": f["turno"],
+             **({"viste": d.viste[f["uid"]]} if f["uid"] in d.viste else {})} for f in salen]
 
 
 def _tarjeta_hoy(db: Session, grupo_id: int, yo: int, hoy: date, idioma: str) -> dict | None:
@@ -493,13 +491,11 @@ def _tarjeta_hoy(db: Session, grupo_id: int, yo: int, hoy: date, idioma: str) ->
     tramos = _vuelta_terminada(d.tramos, ruta, sentido) if llego else _de_la_ruta(d.tramos, ruta_id, sentido)
     d.fotos = perfil.urls_foto(db, [u.id for m, u in d.miembros if not m.pausado])
     d.relojes = tubo.con_reloj(db, [u.id for m, u in d.miembros if not m.pausado])
+    _viste_de(db, d, viaje.pais)
     avance = {"km": ruta["km"]} if llego else camino_de(vista, sum(d.km_vivo(t) for t in tramos))
-    paso = None if llego else _paso(vista, d, tramos, idioma)
+    paso = None if llego else _paso(viaje.pais, vista, d, tramos, idioma, sentido)
     if paso:
         avance["paso"] = paso
-    piezas = [] if llego else _piezas(viaje.pais, vista, sum(d.km_vivo(t) for t in tramos))
-    if piezas:
-        avance["piezas"] = piezas
     return {"estado": "llego" if llego else "en_camino", "ruta_id": ruta["id"], "ruta": vista["nombre"], "sentido": sentido,
             "total": ruta["km"], "lugares": lugares_de(pais["inicio"], vista), "corredores": _corredores_hoy(d, tramos, yo), **avance}
 
@@ -509,7 +505,7 @@ def para_hoy(db: Session, usuario, hoy: date, idioma: str = "es") -> list[dict]:
     viaje en curso o recién llegado, ordenadas por nombre de grupo. Abrirla revisa la llegada (`_revisar`, idempotente): los sellos salen al
     abrir Hoy. En el regreso, `ruta` es el lugar al que se regresa y `lugares` van en ese orden.
     Lista blanca exacta y sin fechas: en_camino {estado, grupo_id, grupo, ruta_id, ruta, sentido, km, total, lugares, corredores, pct,
-    falta: {lugar, km}, paso? {objeto, donde, dato}} | llego (lo mismo sin pct, falta ni paso, con km = total; hasta `DIAS_LLEGO` días tras la última llegada, `viajes.llegada`; sin ella, la fecha del sello del grupo).
+    falta: {lugar, km}, paso? {cosa, nombre, dato}} (el globito de quien mira; cada corredor trae su `viste`) | llego (lo mismo sin pct, falta ni paso, con km = total; hasta `DIAS_LLEGO` días tras la última llegada, `viajes.llegada`; sin ella, la fecha del sello del grupo).
     Un grupo que truena se omite y se registra: Hoy nunca se cae por el viaje."""
     yo = usuario.id
     try:
@@ -570,6 +566,7 @@ def armar(db: Session, request: Request, usuario, grupo: Grupo, admin: bool, pai
     terminada = d.tramos[-1].ruta if viaje is not None and en_curso is None and not suelto and d.tramos else None
     estado = "sin_empezar" if viaje is None else "en_camino" if en_curso else "sin_ruta" if suelto else "llego"
     sentido = (viaje.sentido or "ida") if en_curso else sentido_de(d.tramos[-1]) if terminada else "ida"
+    _viste_de(db, d, pais_id if estado in ("en_camino", "llego") else None)   # lo que lleva cada quien en la zona que se mira; sin ruta, sin nada
     ruta = ruta_de(pais_id, en_curso or terminada, idioma) if viaje is not None else None
     km = (min((avance_r if sentido == "regreso" else avance).get(en_curso, 0.0), ruta["km"]) if en_curso and ruta
           else ruta["km"] if ruta else 0.0)
@@ -636,9 +633,8 @@ def armar(db: Session, request: Request, usuario, grupo: Grupo, admin: bool, pai
                       "escenas_regreso": _escenas(pais, r, r["id"] in de_regreso, regresada, "regreso")})
     fila = next((x for x in filas if ruta and x["id"] == ruta["id"]), None)
     en_ruta = {**_ruta(ruta), **{k: fila[k] for k in ("sentido", "puede_regreso", "escenas", "escenas_regreso")}} if fila else None
-    paso = datos_viaje.paso_publico(rv, av["km"], idioma) if estado == "en_camino" and av else None   # lo que llevan todos en este viaje
-    piezas = _piezas(pais_id, rv, av["km"]) if estado == "en_camino" and av else []
-    return {**({"paso": paso} if paso else {}), **({"piezas": piezas} if piezas else {}), "estado": estado, "puede_elegir": admin, "pais": {"id": pais_id, "nombre": pais["nombre"], "corto": pais["corto"], "variante": datos_viaje.variante_de(pais, idioma)},
+    paso = vestuario_motor.paso(pais_id, rv, av["km"], idioma, sentido) if estado == "en_camino" and av else None   # el globito de quien mira
+    return {**({"paso": paso} if paso else {}), "estado": estado, "puede_elegir": admin, "pais": {"id": pais_id, "nombre": pais["nombre"], "corto": pais["corto"], "variante": datos_viaje.variante_de(pais, idioma)},
             "paises": [{"id": p, "corto": datos_viaje.cargar(p, idioma)["corto"]} for p in datos_viaje.PAISES], "previa": previa,
             "mapa": _mapa(pais), "ruta": en_ruta,
             "km": av["km"] if av else 0.0, "pct": av["pct"] if av else 0.0, "faltan": av["faltan"] if av else 0.0,

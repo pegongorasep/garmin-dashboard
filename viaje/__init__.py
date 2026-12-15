@@ -156,90 +156,12 @@ def ciudades(idioma: str = IDIOMA_BASE) -> list:
     return out
 
 
-OBJETOS = ("torta", "jipi", "gorro", "cubo", "waffle", "gorra", "muneca")   # los dibujos que sabe pintar site/corredor.js
-DONDE = ("cabeza", "mano")
-_OBJETOS: dict = {}
+CON_CREDENCIAL = ("camino_primitivo",)   # las zonas con credencial del peregrino y Compostela en el pasaporte
 
 
-def objetos() -> dict:
-    """`viaje/objetos.yaml` validado (una vez por proceso): {id de lugar: {objeto, donde, dato, dato_en}}."""
-    if not _OBJETOS:
-        crudo = yaml.safe_load((CARPETA / "objetos.yaml").read_text(encoding="utf-8")) or {}
-        for lid, x in crudo.items():
-            _id_lugar(lid, "objetos")
-            if isinstance(x, dict) and "pieza" in x:
-                continue   # las piezas acumulables se leen con `piezas()`
-            if not isinstance(x, dict) or x.get("objeto") not in OBJETOS or x.get("donde") not in DONDE or not x.get("dato"):
-                raise ViajeError(f"objetos/{lid}: pide objeto ({', '.join(OBJETOS)}), donde (cabeza|mano) y dato")
-            _OBJETOS[lid] = {"objeto": x["objeto"], "donde": x["donde"], "dato": str(x["dato"]), "dato_en": str(x.get("dato_en") or "")}
-    return _OBJETOS
-
-
-PIEZAS = ("baston", "botas", "mochila", "calabaza", "sombrero", "capa", "concha", "concha_oro")   # las que sabe pintar site/corredor.js
-_PIEZAS: dict = {}
-
-
-def piezas() -> dict:
-    """Las piezas acumulables de `viaje/objetos.yaml` (una vez por proceso): {id de lugar: {pieza, dato, dato_en}}, en el orden del archivo."""
-    if not _PIEZAS:
-        crudo = yaml.safe_load((CARPETA / "objetos.yaml").read_text(encoding="utf-8")) or {}
-        for lid, x in crudo.items():
-            if isinstance(x, dict) and "pieza" in x:
-                _id_lugar(lid, "objetos")
-                if x["pieza"] not in PIEZAS or not x.get("dato"):
-                    raise ViajeError(f"objetos/{lid}: pieza ({', '.join(PIEZAS)}) y dato")
-                _PIEZAS[lid] = {"pieza": x["pieza"], "dato": str(x["dato"]), "dato_en": str(x.get("dato_en") or "")}
-    return _PIEZAS
-
-
-def con_piezas(pais: str) -> bool:
-    """¿Las piezas se suman en este país? Sí si alguno de sus lugares da una pieza (hoy solo el Camino)."""
-    d = cargar(pais)
-    ids = {p["id"] for r in d["rutas"] + d["grupo"] for p in r["paradas"]}
-    return bool(ids & set(piezas()))
-
-
-def paso_de(ruta: dict, km: float, idioma: str = IDIOMA_BASE) -> dict | None:
-    """Lo que el monito lleva con `km` avanzados en `ruta` (vista en su sentido): el último lugar de en medio ya cruzado que tenga entrada en
-    `objetos.yaml`. -> {objeto, donde, dato, lugar} o None (aún no cruza ninguno; el destino no cuenta)."""
-    todos, sumas = objetos(), piezas()
-    for p in reversed(ruta["paradas"][:-1]):
-        if p["km"] <= km + 1e-6 and p["id"] in sumas:   # una pieza: `objeto` es su nombre y `donde` «pieza» (solo para el globito)
-            o = sumas[p["id"]]
-            return {"lugar": p["id"], "objeto": o["pieza"], "donde": "pieza", "dato": o["dato_en"] if idioma == "en" and o["dato_en"] else o["dato"]}
-        if p["km"] <= km + 1e-6 and p["id"] in todos:
-            o = todos[p["id"]]
-            dato = o["dato_en"] if idioma == "en" and o["dato_en"] else o["dato"]
-            return {"lugar": p["id"], "objeto": o["objeto"], "donde": o["donde"], "dato": dato}
-    return None
-
-
-def paso_publico(ruta: dict, km: float, idioma: str = IDIOMA_BASE) -> dict | None:
-    """Lo de `paso_de` que sale por la web (`ui.viaje.paso`, `/api/viaje`): sin el id del lugar, que nunca sale en un data.json."""
-    paso = paso_de(ruta, km, idioma)
-    return {k: paso[k] for k in ("objeto", "donde", "dato")} if paso else None
-
-
-def catalogo_objetos(idioma: str = IDIOMA_BASE) -> list:
-    """Lo que el monito lleva de cada ciudad de en medio, para /diseno: [{id, lugar, pais, objeto, donde, dato, tarjeta}] en el orden de
-    `objetos.yaml`. `tarjeta` = lo que necesita la tarjeta de Hoy de la primera ruta personal que pasa por ahí (en el km justo después de cruzar el
-    lugar): {ruta, total, km, lugares[{nombre, km, dibujo}], falta {lugar, km}}; None si ninguna ruta personal pasa por ese lugar."""
-    nombres, tarjetas = {}, {}
-    for pais in PAISES:
-        d = cargar(pais, idioma)
-        for r in d["rutas"] + d["grupo"]:
-            for p in r["paradas"]:
-                nombres.setdefault(p["id"], (p["nombre"], d["corto"]))
-        for r in d["rutas"]:
-            lugares = [{"nombre": d["inicio"]["nombre"], "km": 0, "dibujo": d["inicio"]["dibujo"]}] + [
-                {"nombre": p["nombre"], "km": p["km"], "dibujo": p["dibujo"]} for p in r["paradas"]]
-            for k, p in enumerate(r["paradas"][:-1]):
-                sigue = r["paradas"][k + 1]
-                km = round(p["km"] + min(2.0, (sigue["km"] - p["km"]) / 3), 1)
-                tarjetas.setdefault(p["id"], {"ruta": r["nombre"], "total": r["km"], "km": km, "lugares": lugares,
-                                              "falta": {"lugar": sigue["nombre"], "km": round(sigue["km"] - km, 1)}})
-    return [{"id": lid, "lugar": nombres.get(lid, (lid, ""))[0], "pais": nombres.get(lid, (lid, ""))[1], "objeto": o["objeto"], "donde": o["donde"],
-             "dato": o["dato_en"] if idioma == "en" and o["dato_en"] else o["dato"], "tarjeta": tarjetas.get(lid)} for lid, o in objetos().items()]
+def con_credencial(zona: str) -> bool:
+    """¿El pasaporte de esta zona lleva credencial (hoy solo el Camino)?"""
+    return zona in CON_CREDENCIAL
 
 
 # ---- Vestuario (docs/PLAN_VESTUARIO.md): `viaje/vestuario/<zona>.yaml`, lo que el monito gana en cada lugar ----
