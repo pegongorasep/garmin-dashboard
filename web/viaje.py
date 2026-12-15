@@ -190,13 +190,14 @@ def _compostelas(request: Request, usuario: Usuario, pais: dict, fechas: dict, d
     return salida
 
 
-def pasaporte(db: Session, request: Request, usuario: Usuario, hoy: date, inscritas: set, de_regreso: set, viste: dict | None = None) -> dict:
+def pasaporte(db: Session, request: Request, usuario: Usuario, hoy: date, inscritas: set, de_regreso: set, viste: dict | None = None, completas: set | None = None) -> dict:
     """El pasaporte: una hoja por país con un hueco por ruta personal (sello si hay fila en `sellos`, silueta si no) y, después, los
     sellos de grupo de ese país. Los sellos salen de la tabla, nunca se recalculan."""
     filas = list(db.scalars(select(Sello).where(Sello.usuario_id == usuario.id).order_by(Sello.fecha, Sello.id)))
     fechas = fechas_de_paso(db, usuario)
     if viste is None:
-        viste = vestuario.de_zonas(db, usuario.id, datos_viaje.PAISES)   # lo que lleva en cada zona (una sola consulta)
+        viste, completas = vestuario.de_zonas_completo(db, usuario.id, datos_viaje.PAISES)   # lo que lleva en cada zona (una sola consulta)
+    completas = completas or set()
     hojas, todos = [], []
     idioma = request.state.idioma
     en_grupo = db.execute(select(Grupo.id, Grupo.nombre, Viaje.pais, Viaje.ruta).join(MiembroGrupo, MiembroGrupo.grupo_id == Grupo.id)
@@ -231,7 +232,7 @@ def pasaporte(db: Session, request: Request, usuario: Usuario, hoy: date, inscri
         if datos_viaje.con_credencial(pid):   # el Camino: su credencial y, si ya llegó, su Compostela (y su Fisterrana)
             cred, desde = _credencial(db, request, usuario, pid, pais, fechas)
             extra = {"credencial": cred, **_compostelas(request, usuario, pais, fechas, desde)}
-        hojas.append({"pais": pid, "nombre": pais["nombre"], "variante": pais["variante"], "cuenta": _t(request, "viaje.pas_cuenta", n=hechos, m=total), "sellos": slots, **extra})
+        hojas.append({"pais": pid, "nombre": pais["nombre"], "variante": pais["variante"], "cuenta": _t(request, "viaje.pas_cuenta", n=hechos, m=total), "completo": pid in completas, "sellos": slots, **extra})
         todos += [x for x in slots if x["hecho"]]
     orden = [f"{f.pais}/{f.ruta}/{f.clave}" for f in filas if f.pais in datos_viaje.PAISES]
     return {"total": len(todos), "texto_total": _t(request, "viaje.pas_total_uno" if len(todos) == 1 else "viaje.pas_total", n=len(todos)),
@@ -353,14 +354,14 @@ def armar(db: Session, request: Request, usuario: Usuario, pais_id: str | None =
                       "escenas_regreso": _escenas(pais, r, r["id"] in de_regreso, regresado, "regreso")})
     fila = next((x for x in filas if ruta and x["id"] == ruta["id"]), None)
     en_ruta = {**_ruta(ruta), **{k: fila[k] for k in ("sentido", "puede_regreso", "escenas", "escenas_regreso")}} if fila else None
-    viste = vestuario.de_zonas(db, usuario.id, datos_viaje.PAISES)   # lo que lleva en cada zona: una sola consulta, también para el pasaporte
+    viste, completas = vestuario.de_zonas_completo(db, usuario.id, datos_viaje.PAISES)   # lo que lleva en cada zona: una sola consulta, también para el pasaporte
     paso = vestuario_motor.paso(pais_id, rv, av["km"], idioma, sentido) if estado == "en_camino" and ruta and av else None   # el globito de «cosa nueva»
     respuesta = {"estado": estado, "pais": {"id": pais_id, "nombre": pais["nombre"], "corto": pais["corto"], "variante": datos_viaje.variante_de(pais, idioma)},
             "paises": [{"id": p, "corto": datos_viaje.cargar(p, idioma)["corto"]} for p in datos_viaje.PAISES], "previa": previa,
             "mapa": _mapa(pais), "ruta": en_ruta,
             "km": av["km"] if av else 0.0, "pct": av["pct"] if av else 0.0, "faltan": av["faltan"] if av else 0.0, "sobrante": sobrante,
             "parada": parada, "siguiente": siguiente, "textos": textos, "rutas": filas, "recomendada": recomendada,
-            "pasaporte": pasaporte(db, request, usuario, hoy, inscritas, de_regreso, viste), "foto": perfil.urls_foto(db, [usuario.id]).get(usuario.id),
+            "pasaporte": pasaporte(db, request, usuario, hoy, inscritas, de_regreso, viste, completas), "foto": perfil.urls_foto(db, [usuario.id]).get(usuario.id),
             "reloj": usuario.id in tubo.con_reloj(db, [usuario.id])}
     puesto = viste.get(pais_id, []) if estado in ("en_camino", "llego") else []   # la zona del viaje (sin viaje, sin nada)
     return {**respuesta, **({"paso": paso} if paso else {}), **({"viste": puesto} if puesto else {})}   # sin nada, las claves no salen

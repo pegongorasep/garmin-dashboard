@@ -273,3 +273,39 @@ body:has(#vista-grupo > .grupo-panel.chat:not([hidden])) > #app { flex: 1; min-h
 .chat-anteriores[hidden] { display: none; }
 .chat-nuevos { position: absolute; left: 50%; bottom: var(--space-8); transform: translateX(-50%); box-shadow: var(--shadow-card); }
 .chat-nuevos[hidden] { display: none; }
+
+/* Mi monito (#monito, vista_monito.js): arriba (fijo al bajar la lista) las zonas, la figura, la cuenta y la frase; debajo, la lista de cosas. Todo de altura fija. */
+.mm-volver { display: flex; align-items: center; gap: var(--space-8); }
+.mm-arriba { position: sticky; top: 0; z-index: 2; display: grid; gap: var(--space-10); padding-bottom: var(--space-10); background: var(--page); }
+.mm-chips { display: flex; gap: var(--space-8); height: 36px; }
+.mm-chips button { flex: 1; min-width: 0; height: 36px; font: inherit; font-size: 13px; border-radius: var(--radius-pill); border: 1px solid var(--grid); background: var(--surface); color: var(--ink-2); cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mm-chips button[aria-selected="true"] { background: var(--accent-bg); color: var(--accent); border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.mm-esc { height: min(34vh, 280px); }
+.mm-escena { display: block; width: 100%; height: 100%; background: var(--viaje-tierra); border-radius: var(--radius-card); cursor: pointer; }
+.mm-cuenta { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: var(--space-10); align-items: center; height: 64px; }
+.mm-chico { width: 42px; height: 60px; background: var(--viaje-tierra); border-radius: var(--radius-inner); }
+.mm-num { display: grid; grid-template-rows: 1.4em 1.2em; min-width: 0; }
+.mm-num small { font-size: 12px; color: var(--viaje-dorado); }
+.mm-cuenta-n { font-size: 22px; font-weight: 400; font-variant-numeric: tabular-nums; }
+.mm-cuenta-n.oro { color: var(--viaje-dorado); }
+.mm-zona { color: var(--muted); font-size: 13px; }
+.mm-frase { box-sizing: border-box; height: 128px; display: grid; grid-template-rows: minmax(0, 1fr) 34px; gap: var(--space-6); padding: var(--space-8) var(--space-12); background: var(--surface); border-radius: var(--radius-inner); font-size: 13px; color: var(--ink-2); overflow: hidden; }
+.mm-frase-txt { margin: 0; overflow: hidden; }
+.mm-acc { display: flex; justify-content: flex-end; }   /* el lugar reservado de Ponértela / Quitártela (V5) */
+.mm-lista { display: grid; gap: var(--space-8); align-content: start; padding-bottom: var(--space-16); }
+.mm-fila { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: var(--space-10); align-items: center; height: 70px; padding: 0 var(--space-12); background: var(--surface); border: 0; border-radius: var(--radius-inner); color: var(--ink); text-align: left; font: inherit; cursor: pointer; box-shadow: inset 0 0 0 2px transparent; }
+.mm-fila[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--accent); }
+.mm-ico svg { display: block; width: 44px; height: 44px; padding: 3px; box-sizing: border-box; background: var(--viaje-tierra); border-radius: 10px; }
+.mm-fila.cand .mm-ico svg { filter: grayscale(1); opacity: 0.3; }
+.mm-fila.cand { color: var(--muted); }
+.mm-txt { display: grid; grid-template-rows: 1.4em 1.3em 1.3em; min-width: 0; }
+.mm-txt b { font-weight: 400; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mm-sub { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mm-sub.l3 { color: var(--viaje-dorado); }
+.mm-estado { font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; padding: var(--space-2) 9px; border-radius: var(--radius-pill); white-space: nowrap; }
+.mm-estado.puesta { background: var(--accent-bg); color: var(--accent); }
+.mm-estado.guardada { background: var(--grid); color: var(--ink-2); }
+.mm-candado { display: grid; place-items: center; width: 40px; color: var(--muted); }
+.mm-brilla { animation: mm-brilla 1.3s ease-in-out 2; }
+@keyframes mm-brilla { 0%, 100% { filter: none; } 50% { filter: drop-shadow(0 0 3px var(--viaje-dorado)) drop-shadow(0 0 6px var(--viaje-dorado)); } }
+@media (prefers-reduced-motion: reduce) { .mm-brilla { animation: none; filter: drop-shadow(0 0 3px var(--viaje-dorado)) drop-shadow(0 0 6px var(--viaje-dorado)); } }

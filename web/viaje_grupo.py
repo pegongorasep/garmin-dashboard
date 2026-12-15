@@ -498,14 +498,14 @@ def _tarjeta_hoy(db: Session, grupo_id: int, yo: int, hoy: date, idioma: str) ->
     if paso:
         avance["paso"] = paso
     return {"estado": "llego" if llego else "en_camino", "ruta_id": ruta["id"], "ruta": vista["nombre"], "sentido": sentido,
-            "total": ruta["km"], "lugares": lugares_de(pais["inicio"], vista), "corredores": _corredores_hoy(d, tramos, yo), **avance}
+            "total": ruta["km"], "lugares": lugares_de(pais["inicio"], vista), "corredores": _corredores_hoy(d, tramos, yo), "zona": viaje.pais, **avance}
 
 
 def para_hoy(db: Session, usuario, hoy: date, idioma: str = "es") -> list[dict]:
     """Lo que Hoy sabe de los viajes de grupo (`ui.viajes_grupo`): una tarjeta por cada grupo de la persona (donde no esté en pausa) con
     viaje en curso o recién llegado, ordenadas por nombre de grupo. Abrirla revisa la llegada (`_revisar`, idempotente): los sellos salen al
     abrir Hoy. En el regreso, `ruta` es el lugar al que se regresa y `lugares` van en ese orden.
-    Lista blanca exacta y sin fechas: en_camino {estado, grupo_id, grupo, ruta_id, ruta, sentido, km, total, lugares, corredores, pct,
+    Lista blanca exacta y sin fechas: en_camino {estado, grupo_id, grupo, ruta_id, ruta, sentido, km, total, lugares, corredores, zona, pct,
     falta: {lugar, km}, paso? {cosa, nombre, dato}} (el globito de quien mira; cada corredor trae su `viste`) | llego (lo mismo sin pct, falta ni paso, con km = total; hasta `DIAS_LLEGO` días tras la última llegada, `viajes.llegada`; sin ella, la fecha del sello del grupo).
     Un grupo que truena se omite y se registra: Hoy nunca se cae por el viaje."""
     yo = usuario.id

@@ -12,7 +12,7 @@ from web.modelos import FotoPerfil, Grupo, MiembroGrupo, Usuario, Viaje, ViajeTr
 from ayudas import dar, listo
 from test_web_viaje_grupo import Mundo
 
-BASE = {"estado", "grupo_id", "grupo", "ruta_id", "ruta", "sentido", "km", "total", "lugares", "corredores"}
+BASE = {"estado", "grupo_id", "grupo", "ruta_id", "ruta", "sentido", "km", "total", "lugares", "corredores", "zona"}
 
 
 @pytest.fixture
@@ -51,7 +51,7 @@ def test_en_camino_forma_exacta_y_sin_fechas(m):
     assert set(t) == BASE | {"pct", "falta"}
     c = colores(m)
     assert t == {"estado": "en_camino", "grupo_id": m.gid, "grupo": "Los Fieras", "ruta_id": "progreso", "ruta": "Progreso",
-                 "sentido": "ida", "km": 10.0, "total": 35, "pct": 28.6, "falta": {"lugar": "Dzibilchaltún", "km": 7.0},
+                 "sentido": "ida", "zona": "yucatan", "km": 10.0, "total": 35, "pct": 28.6, "falta": {"lugar": "Dzibilchaltún", "km": 7.0},
                  "lugares": [{"nombre": "Mérida", "km": 0, "dibujo": "merida"}, {"nombre": "Dzibilchaltún", "km": 17, "dibujo": "templo"},
                              {"nombre": "Progreso", "km": 35, "dibujo": "faro"}],
                  "corredores": [{"foto": None, "reloj": False, "color": c[n], "turno": k} for n, k in (("Carla", 0), ("Ana", 1), ("Beto", 2))]}

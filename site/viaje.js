@@ -491,8 +491,8 @@ const VIAJE = (() => {
     const hojas = pas.hojas, ganados = {};
     hojas.forEach((x) => x.sellos.forEach((q) => { if (q.hecho) ganados[q.id] = q; }));
     const mios = pas.orden.map((id) => ganados[id]).filter(Boolean);
-    const credDe = {};   // id de sello -> la hoja de su país si trae credencial (el Camino)
-    hojas.forEach((x) => { if (x.credencial) x.sellos.forEach((q) => { credDe[q.id] = x; }); });
+    const credDe = {}, hojaDe = {};   // id de sello -> la hoja de su país si trae credencial (el Camino) / la hoja de su país (para «Ver en grande»)
+    hojas.forEach((x) => x.sellos.forEach((q) => { hojaDe[q.id] = x; if (x.credencial) credDe[q.id] = x; }));
 
     // Un solo panel abierto a la vez, justo debajo de lo que se tocó: tocarlo otra vez lo esconde y la hoja crece hacia abajo.
     let abierto = null;   // {boton, panel}
@@ -516,15 +516,17 @@ const VIAJE = (() => {
 
     /** El monito de arriba del panel (`q.monito`): lugar fijo de 92 × 106 px con su texto a la derecha, vestido con lo que lleva en la zona de esa hoja
      *  (`m.viste`; sin él, sin nada). */
-    function monitoNodo(m) {
+    function monitoNodo(m, completo) {
       const NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg");
       svg.setAttribute("viewBox", "-40 -84 80 92"); svg.setAttribute("aria-hidden", "true");
-      const texto = h("p", {}, h("b", {}, m.titulo), ...(m.texto ? [h("br"), m.texto] : []));
+      const texto = h("p", {}, h("b", {}, m.titulo), ...(m.texto ? [h("br"), m.texto] : []), ...(completo ? [h("br"), h("span", { class: "p-completo" }, T("sitio.viaje.pas_completo"))] : []));
       if (typeof CORREDOR !== "undefined") CORREDOR.monito(svg, { ...(o.quien || {}), viste: m.viste || [] });
       return { nodos: [h("div", { class: "p-mono" }, svg, texto)] };
     }
     function delSello(q) {   // lo que se dice de un sello, su monito y sus videos
-      const mono = q.monito ? monitoNodo(q.monito) : null;
+      const zona = hojaDe[q.id] || null;
+      const mono = q.monito ? monitoNodo(q.monito, !!(zona && zona.completo)) : null;
+      const grande = zona ? h("a", { class: "p-grande", href: `#monito/${zona.pais}` }, T("sitio.monito.ver_en_grande")) : null;   // Mi monito, en la zona de esta hoja
       const det = h("p", { class: "p-det" });
       det.replaceChildren(...[h("span", { class: "p-dice" }, q.detalle), q.cuentas ? h("span", { class: "p-cuentas" }, q.cuentas) : null].filter(Boolean));
       const hoja = credDe[q.id] || null;   // en el Camino, además, la credencial
@@ -535,7 +537,7 @@ const VIAJE = (() => {
       }));
       const compos = hoja ? ["compostela", "fisterrana"].filter((k) => hoja[k]).map((k) =>
         h("button", { type: "button", class: "boton oro", onclick: () => verCompostela(k, hoja[k]) }, T("sitio.viaje.ver_" + k))) : [];
-      return [...(mono ? mono.nodos : []), det, hoja ? credencialNodo(hoja.credencial) : null,
+      return [...(mono ? mono.nodos : []), det, grande, hoja ? credencialNodo(hoja.credencial) : null,
         compos.length ? h("div", { class: "p-compos" }, compos) : null, reps].filter(Boolean);
     }
     function hueco(q, panel) {
@@ -560,7 +562,7 @@ const VIAJE = (() => {
 
     const faltan = hojas.map((x) => ({ x, falta: x.sellos.filter((q) => !q.hecho) })).filter((y) => y.falta.length);
     const mias = mios.length ? parte("p-t-mio", pares(mios)) : h("div", { class: "p-centro", role: "group", "aria-labelledby": "p-t-mio" }, h("p", {}, T("sitio.viaje.pas_vacio")));
-    const porGanar = parte("p-t-falta", faltan.flatMap(({ x, falta }) => [h("div", { class: "p-pais" }, `${x.nombre} · ${x.cuenta}`, x.variante ? h("small", {}, x.variante) : null), ...pares(falta)]));
+    const porGanar = parte("p-t-falta", faltan.flatMap(({ x, falta }) => [h("div", { class: "p-pais" }, `${x.nombre} · ${x.cuenta}`, x.variante ? h("small", {}, x.variante) : null, x.completo ? h("small", { class: "p-completo" }, T("sitio.viaje.pas_completo")) : null), ...pares(falta)]));
     const hoja = h("div", { class: "p-hoja" }, cab(T("sitio.viaje.pas_mio"), pas.texto_total, "p-t-mio"), mias,
       cab(T("sitio.viaje.pas_por_ganar"), "", "p-t-falta"), porGanar);
     return h("section", { class: "v-card p-card" }, hoja);

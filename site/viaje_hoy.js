@@ -194,16 +194,55 @@ const VIAJE_HOY = (() => {
       g.setAttribute("role", "status");
       const nuevo = document.createElement("b");
       nuevo.textContent = T("sitio.viaje.cosa_nueva", { nombre: v.paso.nombre || "" });
-      g.append(nuevo, document.createElement("br"), v.paso.dato);
+      const ver = document.createElement("a");   // «Verla en grande ›»: Mi monito, en la zona de este viaje
+      ver.className = "vr-globo-ver";
+      ver.href = v.zona ? `#monito/${v.zona}` : "#monito";
+      ver.textContent = T("sitio.monito.ver_grande");
+      ver.addEventListener("click", (e) => e.stopPropagation());
+      g.append(nuevo, document.createElement("br"), v.paso.dato, ver);
       caja.appendChild(g);
       const quita = () => { g.classList.add("vr-globo-fuera"); setTimeout(() => g.remove(), 400); };
       g.addEventListener("click", quita);
       if (!fija) setTimeout(quita, 7000);
     }
 
+    // «Se la pone» (PLAN_VESTUARIO 6d): con una cosa nueva, el monito se detiene, la cosa cae y se le acomoda con un destello, y luego sale el globito (la misma
+    // condición y la misma vez por teléfono que él). Solo `transform` y `opacity`; con «reducir movimiento» no hay nada de esto (la cosa ya puesta y el globito).
+    // La cosa se esconde al empezar a correr (`escondida`) y siempre se muestra al terminar: así nunca queda sin ponerse.
+    let escondida = false, poniendo = false;
+    const nueva = () => hayPaso && !fija && !!llavePaso && leer(llavePaso) === null;
+    const cosaNodos = () => {   // la cosa nueva en el monito de quien mira (en un grupo, el último pintado: el que va al frente)
+      const monos = el.querySelectorAll(".vr-dib .v-corredor"), uno = monos[monos.length - 1];
+      return uno ? [...uno.querySelectorAll(`[data-pieza="${v.paso.cosa}"]`)] : [];
+    };
+    const esconder = () => { if (escondida) cosaNodos().forEach((n) => { n.style.opacity = "0"; }); };
+    function sePone(luego) {
+      const nodos = cosaNodos(), svg = el.querySelector(".vr-dib svg");
+      escondida = false;
+      nodos.forEach((n) => { n.style.opacity = ""; });
+      if (!nodos.length || !nodos[0].animate || !svg) { luego(); return; }
+      const cae = [{ transform: "translateY(-60px)", opacity: 0 }, { transform: "translateY(0)", opacity: 1, offset: 0.62 }, { transform: "translateY(-3px)", offset: 0.8 }, { transform: "translateY(0)" }];
+      nodos.forEach((n) => { n.style.transformBox = "fill-box"; n.style.transformOrigin = "center"; n.animate(cae, { duration: 720, easing: "cubic-bezier(.5,0,.8,.6)" }); });
+      setTimeout(() => {   // al acomodarse: un resalte y la chispa
+        if (!el.isConnected) { luego(); return; }
+        nodos.forEach((n) => n.animate([{ transform: "scale(1)" }, { transform: "scale(1.22)", offset: 0.4 }, { transform: "scale(1)" }], { duration: 420, easing: "ease-out" }));
+        const r = nodos[0].getBoundingClientRect(), b = svg.getBoundingClientRect(), x = r.left - b.left + r.width / 2, y = r.top - b.top + r.height / 2;
+        const chispa = nodo("path", { d: "M0-9Q1-1 9 0Q1 1 0 9Q-1 1-9 0Q-1-1 0-9Z", fill: "var(--viaje-dorado)", transform: `translate(${x} ${y})`, opacity: 0 }, svg);
+        const a = chispa.animate([{ transform: `translate(${x}px, ${y}px) scale(.3)`, opacity: 0 }, { transform: `translate(${x}px, ${y}px) scale(1.3)`, opacity: 1, offset: 0.4 }, { transform: `translate(${x}px, ${y}px) scale(.6)`, opacity: 0 }], { duration: 600, easing: "ease-out" });
+        a.onfinish = () => chispa.remove();
+        setTimeout(luego, 560);
+      }, 740);
+    }
+    /** La cosa nueva: se la pone y luego el globito (o solo el globito, sin movimiento). Una sola vez a la vez. */
+    function anunciar() {
+      if (poniendo || !nueva()) return;
+      poniendo = true;
+      sePone(() => { poniendo = false; globito(); });
+    }
+
     if (hayPaso) el.querySelector(".vr-dib").addEventListener("click", (e) => { if (e.target.closest && e.target.closest(".v-corredor")) globito(true); });
     d.pinta(desde, 0, false, null, null);
-    const arma = () => { d.arma(); if (fija) globito(true); };   // armar borra el dibujo (y el globito): en /diseno vuelve a salir
+    const arma = () => { d.arma(); esconder(); if (fija) globito(true); };   // armar borra el dibujo (y el globito): en /diseno vuelve a salir
     arma();
     if (typeof ResizeObserver !== "undefined") new ResizeObserver(() => { if (el.querySelector(".vr-dib").clientWidth !== d.ancho()) arma(); }).observe(el);
     if (typeof document !== "undefined" && document.fonts) document.fonts.ready.then(arma);   // los nombres se miden con la letra puesta
@@ -229,7 +268,7 @@ const VIAJE_HOY = (() => {
         letrero = festejo.meta ? T(deGrupo ? "sitio.viaje.hoy_g_llegaron" : "sitio.viaje.hoy_llegaste", { ruta: v.ruta })
           : T(deGrupo ? "sitio.viaje.hoy_g_avanzo" : "sitio.viaje.hoy_avanzo", { n: num(v.km - desde) });
       }
-      if (f >= festejo.dura) { d.pinta(v.km, 0, false, null, null); parar(); globito(); return; }
+      if (f >= festejo.dura) { d.pinta(v.km, 0, false, null, null); parar(); anunciar(); return; }
       d.pinta(k, ms, u > 0 && u < 1, fiesta, letrero);
       cuadro = requestAnimationFrame(tic);
     }
@@ -240,11 +279,12 @@ const VIAJE_HOY = (() => {
     ojo = new IntersectionObserver((vistas) => {
       if (!el.isConnected) { parar(); return; }
       const r = vistas[vistas.length - 1].intersectionRatio;
-      if (!anima) { if (r >= 0.95) { guardar(llave, v.km); parar(); globito(); } }
+      if (!anima) { if (r >= 0.95) { guardar(llave, v.km); parar(); anunciar(); } }
       else if (r >= 0.95 && !cuadro) {
         const ya = leer(llave);   // la misma tarjeta sale en Hoy y en «Tus grupos»: si ya corrió en la otra, aquí queda quieta
-        if (!festejando && typeof ya === "number" && ya >= v.km) { d.pinta(v.km, 0, false, null, null); parar(); globito(); return; }
+        if (!festejando && typeof ya === "number" && ya >= v.km) { d.pinta(v.km, 0, false, null, null); parar(); anunciar(); return; }
         antes = null; cuadro = requestAnimationFrame(tic);
+        if (!sinMovimiento() && nueva() && !escondida) { escondida = true; esconder(); }   // va a ponérsela al terminar de correr
       }
       else if (r < 0.5 && cuadro) { cancelAnimationFrame(cuadro); cuadro = 0; }
     }, { rootMargin: `0px 0px -${bajo}px 0px`, threshold: [0, 0.5, 0.95, 1] });

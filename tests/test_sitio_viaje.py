@@ -1173,7 +1173,7 @@ console.log(JSON.stringify([...vistos]));
 @con_node
 def test_hoy_una_tarjeta_por_grupo_con_su_liga_y_ninguna_para_el_coach():
     src = (SITE / "app.js").read_text(encoding="utf-8")
-    trozo = src[src.index("function tarjetaCamino(v"):src.index("/** La cuenta para `NOTIF`")]
+    trozo = src[src.index("/** El renglón de abajo de la tarjeta"):src.index("/** La cuenta para `NOTIF`")]
     r = _node("""
 (() => {   // aparte: aquí `ui`, `h` y `T` son de mentiras
 let coach = "", UI = {};
@@ -1197,7 +1197,7 @@ coach = ""; UI = {}; console.log(JSON.stringify({ dos, del_coach, sin: tarjetasV
 def test_tus_grupos_fila_ligera_y_la_tarjeta_lineal_en_la_pagina_del_grupo():
     app = (SITE / "app.js").read_text(encoding="utf-8")
     grupos = (SITE / "vista_grupo.js").read_text(encoding="utf-8")
-    trozo = (app[app.index("function tarjetaCamino(v"):app.index("/** La cuenta para `NOTIF`")]
+    trozo = (app[app.index("/** El renglón de abajo de la tarjeta"):app.index("/** La cuenta para `NOTIF`")]
              + grupos[grupos.index("/** El viaje del grupo en su p"):grupos.index("/** Los monitos grandes")]
              + grupos[grupos.index("function grupoCabezas"):grupos.index("function pintarListaGrupos")])
     r = _node("""
@@ -1290,6 +1290,8 @@ const DS = { tarjeta: (o, ...hijos) => ({ titulo: o.titulo, hijos }) };
 const T = (k, v) => k + (v ? " " + Object.values(v).join("|") : "");
 const CORREDOR = { monito: (svg, q) => { svg.quien = q; return { pose: (m) => poses.push(m) }; } };
 const pedirGuion = () => Promise.resolve();
+const hayViaje = () => true, ui = () => ({ viajes_grupo: [{ grupo_id: 5, zona: "holanda" }] });
+globalThis.location = { hash: "" };
 """ + trozo + """
 const t = tarjetaMonitosGrupo({ monitos: [{ nombre: "Ana", foto: "/perfil/foto/1", color: 2, yo: false }, { nombre: "Beto", foto: null, color: 1, yo: true }] });
 const botones = t.hijos[0].hijos;
@@ -1303,14 +1305,18 @@ setTimeout(() => {
   const llegaron = [...poses], quietos = botones.map((b) => b.hijos[0].style.transform);
   botones[0].oye.click();
   while (cuadros.length) cuadros.shift()(ms += 100);
-  console.log(JSON.stringify({ titulo: t.titulo, nombres: botones.map((b) => b.hijos[1].hijos[0]), aria: botones[0].attrs["aria-label"],
-    caras: botones.map((b) => b.hijos[0].quien), lejos, corriendo, llegaron, quietos, baile: poses.slice(llegaron.length), vacio: tarjetaMonitosGrupo({}) }));
+  const salida = { titulo: t.titulo, nombres: botones.map((b) => b.hijos[1].hijos[0]), aria: botones[0].attrs["aria-label"],
+    caras: botones.map((b) => b.hijos[0].quien), lejos, corriendo, llegaron, quietos, baile: poses.slice(llegaron.length), vacio: tarjetaMonitosGrupo({}) };
+  const antes = poses.length, suyo = tarjetaMonitosGrupo({ grupo: { id: 5 }, monitos: [{ nombre: "Beto", foto: null, color: 1, yo: true }] }).hijos[0].hijos[0];
+  suyo.oye.click();   // tu monito abre Mi monito en la zona del viaje de ese grupo
+  console.log(JSON.stringify({ ...salida, abre: [location.hash, suyo.attrs["aria-label"], poses.length - antes] }));
 }, 0);
 """
     r = subprocess.run(["node", "-"], input=js, capture_output=True, text=True)
     assert r.returncode == 0, r.stderr[-1500:]
     r = json.loads(r.stdout)
     assert r["titulo"] == "sitio.gr.monitos" and r["nombres"] == ["Ana", "sitio.gr.monito_tu"] and r["aria"] == "sitio.gr.monito_baila Ana"
+    assert r["abre"] == ["#monito/holanda", "sitio.gr.monito_abre sitio.gr.monito_tu", 0]   # el tuyo no baila: abre Mi monito
     assert r["caras"] == [{"foto": "/perfil/foto/1", "color": "var(--viaje-g2)"}, {"foto": None, "color": "var(--viaje-g1)"}]
     assert r["lejos"] == ["translateX(-200vw)"] * 2 and all(x.startswith("translateX(-") for x in r["corriendo"]) and r["quietos"] == ["", ""]
     assert "corre" in r["llegaron"] and r["llegaron"][-1] == "quieto" and r["llegaron"].count("quieto") == 4   # parados al cargar y al llegar

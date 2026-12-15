@@ -175,6 +175,9 @@
 .p-mono svg { display: block; width: 92px; height: 106px; }
 .p-mono p { margin: 0; font-size: 13px; line-height: 18px; color: var(--ink-2); }
 .p-mono b { color: var(--ink); }
+.p-completo { color: var(--viaje-dorado); font-weight: 600; }
+.p-pais small.p-completo { font-weight: 600; }
+.p-grande { display: inline-block; margin: var(--space-4) 0; padding: var(--space-6) 0; font-size: 13px; font-weight: 600; color: var(--accent); text-decoration: none; }
 @media (prefers-reduced-motion: no-preference) { .p-hoja { animation: p-pasa .35s ease-out; } }
 @keyframes p-pasa { from { opacity: .4; transform: translateX(-10px); } }
 

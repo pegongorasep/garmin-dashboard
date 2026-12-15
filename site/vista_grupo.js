@@ -98,7 +98,8 @@ function tarjetaMonitosGrupo(g) {
     svg.setAttribute("viewBox", MONITO_CAJA);
     svg.setAttribute("aria-hidden", "true");
     const nombre = q.yo ? T("sitio.gr.monito_tu") : q.nombre;
-    const boton = h("button", { type: "button", class: "gm-uno", hidden: "", "aria-label": T("sitio.gr.monito_baila", { nombre }) }, svg, h("span", { class: "gm-n" }, nombre));
+    const mio = !!q.yo && hayViaje();   // tu monito abre «Mi monito» (en la zona del viaje de este grupo); los de los demás bailan
+    const boton = h("button", { type: "button", class: "gm-uno", hidden: "", "aria-label": T(mio ? "sitio.gr.monito_abre" : "sitio.gr.monito_baila", { nombre }) }, svg, h("span", { class: "gm-n" }, nombre));
     return { q, svg, boton, mono: null, baila: 0, llega: false, visible: false };
   });
   const bailar = (l) => {
@@ -114,7 +115,8 @@ function tarjetaMonitosGrupo(g) {
     };
     l.baila = requestAnimationFrame(paso);
   };
-  lugares.forEach((l) => l.boton.addEventListener("click", () => bailar(l)));
+  const enViaje = (ui().viajes_grupo || []).find((x) => x.grupo_id === (g.grupo || {}).id), aMonito = `#monito${enViaje && enViaje.zona ? `/${enViaje.zona}` : ""}`;
+  lugares.forEach((l) => l.boton.addEventListener("click", () => { if (l.q.yo && hayViaje()) location.hash = aMonito; else bailar(l); }));
   let listo = false, llego = false, cuantos = null;   // listo: corredor.js ya está; llego: ya corrieron a su lugar (una vez)
   // llegan corriendo desde la izquierda, uno tras otro, y se quedan parados (solo los que se ven)
   const llegar = () => {

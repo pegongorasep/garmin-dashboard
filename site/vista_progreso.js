@@ -73,6 +73,24 @@ function cargarViajeHoy() {
     .then(() => si("dif-viaje-hoy-js", () => typeof VIAJE_HOY === "undefined"));
 }
 
+/** #monito y #monito/<zona>: «Mi monito». Pide el vestuario, el corredor y vista_monito.js (solo al abrirla) y la API; con error, «Reintentar». */
+let monitoTurno = 0, monitoVolver = "";   // `monitoVolver`: a dónde regresa «← Volver» (de donde vienes)
+async function cargarMonito(zona) {
+  const turno = ++monitoTurno, raiz = $("vista-monito");
+  const pide = (id, falta) => (falta() && document.getElementById(id) ? pedirGuion(document.getElementById(id)) : null);   // los `const` de otros scripts no cuelgan de globalThis
+  raiz.replaceChildren(DS.cargando(T("sitio.monito.cargando"), { pagina: true }));
+  try {
+    await Promise.resolve(pide("dif-vestuario-js", () => typeof VESTUARIO === "undefined" && typeof CORREDOR === "undefined")).catch(() => null);   // antes del corredor, que lo lee al declararse
+    await pide("dif-corredor-js", () => typeof CORREDOR === "undefined");
+    await pide("dif-vista-monito-js", () => typeof MONITO === "undefined");
+    if (turno !== monitoTurno) return;
+    await MONITO.abrir(raiz, zona, { volver: monitoVolver, vigente: () => turno === monitoTurno });
+  } catch (e) {
+    if (turno !== monitoTurno) return;
+    raiz.replaceChildren(DS.errorCarga({ titulo: T("sitio.monito.error"), texto: "", onReintentar: () => cargarMonito(zona) }));
+  }
+}
+
 function cargarViaje() {
   if (typeof VIAJE !== "undefined") return Promise.resolve();
   if (diferidos.viaje) return diferidos.viaje;

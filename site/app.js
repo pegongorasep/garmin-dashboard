@@ -1,5 +1,5 @@
 // Dashboard: solo pinta lo que recibe de data.json (la lógica vive en dashboard/build.py).
-const VISTAS = ["hoy", "plan", "progreso", "ayuda", "grupo", "viaje"];   // Progreso tiene dos subvistas: Corridas (#progreso) y Cuerpo (#progreso/cuerpo)
+const VISTAS = ["hoy", "plan", "progreso", "ayuda", "grupo", "viaje", "monito"];   // Progreso tiene dos subvistas: Corridas (#progreso) y Cuerpo (#progreso/cuerpo)
 let datos = null;
 // Lo que cada vista vuelve a dibujar cuando ya tiene ancho (gráficas) o cambia el tamaño; lo llena su render.
 const PINTAR = { hoy: [], plan: [], progreso: [], cuerpo: [], viaje: [] };   // `cuerpo` = subvista Cuerpo de Progreso
@@ -841,6 +841,15 @@ function tarjetaViajeInvita() {
  *  gente: va como texto; abre el viaje del grupo). Con `v.corto` el título no repite el nombre del grupo (la página del grupo ya lo trae). Al pie, el renglón «Ver mapa completo ›»
  *  (altura fija). Aquí van el título y los textos, con su altura completa desde el principio; el camino, las
  *  ciudades y los corredores los pone viaje_hoy.js, que se pide solo si hay viaje en curso. Sin `lugares` (datos de antes) queda con los textos. */
+/** El renglón de abajo de la tarjeta de Tu viaje (altura fija). En la tuya, con zona: «Ver mapa › · Mi monito ›» (Mi monito abre #monito/<zona>, la zona de donde vienes);
+ *  en las de grupo y sin zona (datos viejos), «Ver mapa completo ›». Nada de Mi monito en el sitio del coach. */
+function renglonPie(v, grupo) {
+  if (grupo || !v.zona || deCoach()) return h("span", { class: "vr-mapa" }, T("sitio.viaje.hoy_mapa"));
+  const ir = (e) => { e.preventDefault(); e.stopPropagation(); location.hash = `#monito/${v.zona}`; };   // la tarjeta entera es una liga: este toque va aparte
+  return h("span", { class: "vr-mapa vr-mapa-dos" }, h("span", { class: "vr-mapa-a" }, T("sitio.viaje.hoy_mapa_corto")), h("span", { class: "vr-mapa-sep", "aria-hidden": "true" }, "·"),
+    h("span", { class: "vr-mapa-b", role: "link", tabindex: "0", onclick: ir, onkeydown: (e) => { if (e.key === "Enter" || e.key === " ") ir(e); } }, T("sitio.viaje.hoy_monito")));
+}
+
 function tarjetaCamino(v) {
   const grupo = typeof v.grupo === "string", llego = v.estado === "llego", regreso = v.sentido === "regreso", num = (n) => fmt(n, n % 1 ? 1 : 0);
   const titulo = v.corto
@@ -856,7 +865,7 @@ function tarjetaCamino(v) {
     h("span", { class: "vr-cab" }, h("span", { class: "vr-t" }, titulo)),
     v.lugares ? h("span", { class: "vr-dib", "aria-hidden": "true" }) : null,
     h("span", { class: "vr-pie" }, h("span", { class: "vr-falta" }, falta), h("span", { class: "vr-km" }, km)),
-    h("span", { class: "vr-mapa" }, T("sitio.viaje.hoy_mapa")));
+    renglonPie(v, grupo));
   // sin el código (sin red) la tarjeta se queda con sus textos
   if (v.lugares) cargarViajeHoy().then(() => VIAJE_HOY.pintar(el, v, (((ui().primer_inicio || {}).barras) || {}).llave)).catch(() => {});
   return el;

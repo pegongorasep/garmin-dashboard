@@ -10,6 +10,7 @@ function rutaSencillo(ruta) {
   const [a, b] = ruta.replace(/^grupo(?=\/|$)/, "juntos").split("/");
   if (a === "progreso" && b === "viaje") return "viaje/mio";
   if (a === "ayuda") return "ayuda";
+  if (a === "monito") return ruta;
   if (a === "juntos" && b) return ruta.replace(/^grupo/, "juntos");
   if (a === "viaje" && b === "mio") return "viaje/mio";
   return "viaje";

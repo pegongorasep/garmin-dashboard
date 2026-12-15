@@ -61,7 +61,7 @@ def test_empezar_quita_la_invitacion_y_en_camino_y_llegaste(web_ctx):
     empezar(cl)   # Progreso, 35 km, desde hoy (25 nov)
     lugares = [{"nombre": "Mérida", "km": 0, "dibujo": "merida"}, {"nombre": "Dzibilchaltún", "km": 17, "dibujo": "templo"},
                {"nombre": "Progreso", "km": 35, "dibujo": "faro"}]
-    fija = {"ruta_id": "progreso", "ruta": "Progreso", "sentido": "ida", "total": 35, "lugares": lugares, "foto": None, "reloj": False}
+    fija = {"ruta_id": "progreso", "ruta": "Progreso", "sentido": "ida", "total": 35, "lugares": lugares, "foto": None, "reloj": False, "zona": "yucatan"}
     assert viaje(cl) == {"estado": "en_camino", **fija, "km": 0.0, "pct": 0.0, "falta": {"lugar": "Dzibilchaltún", "km": 17.0}}
     garmin(web_ctx, uid, "b", "2026-11-26", 10)
     v = viaje(cl)

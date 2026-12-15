@@ -92,6 +92,7 @@ const REDIBUJAR = {
   ayuda: () => {},
   viaje: () => {},   // se pinta al entrar (renderSencillo / renderSencilloMio)
   grupo: () => {},   // se baja de la red al entrar (cargarGrupo), no al cambiar el tamaño
+  monito: () => {},   // se pide al entrar (cargarMonito)
 };
 let vistaActual = null;
 
@@ -245,9 +246,10 @@ function mostrarVista() {
   const nombre = nombre0 === "juntos" ? "grupo" : nombre0;
   if (/^grupo(\/|$)/.test(ruta)) history.replaceState(null, "", `#${ruta.replace(/^grupo/, "juntos")}`);
   const inicio = modoSencillo ? "viaje" : "hoy";
-  const v = nombre === "grupo" && !(modoSencillo ? nGrupos() > 0 : hayGrupos()) ? inicio : nombre === "viaje" && !modoSencillo ? "hoy" : VISTAS.includes(nombre) ? nombre : inicio;
+  const v = nombre === "grupo" && !(modoSencillo ? nGrupos() > 0 : hayGrupos()) ? inicio : nombre === "viaje" && !modoSencillo ? "hoy" : nombre === "monito" && !hayViaje() ? inicio : VISTAS.includes(nombre) ? nombre : inicio;   // Mi monito no existe en el sitio del coach
   subProgreso = v === "viaje" && sub === "mio" ? "viaje" : v === "progreso" && sub === "cuerpo" ? "cuerpo" : v === "progreso" && sub === "viaje" && hayViaje() ? "viaje" : "corridas";   // Tu viaje no existe en el sitio del coach
   if (v === "grupo" && sub === "persona" && !/^#juntos\/persona\//.test(rutaPrevia)) personaVolver = /^#juntos(\/\d+)?$/.test(rutaPrevia) ? rutaPrevia : "#juntos";   // el «volver» del perfil; sin historial, a Juntos
+  if (v === "monito" && !/^#monito(\/|$)/.test(rutaPrevia)) monitoVolver = rutaPrevia;   // de donde vienes (cambiar de zona no cuenta)
   if (v !== "ayuda") rutaPrevia = `#${ruta.replace(/^grupo(?=\/|$)/, "juntos") || inicio}`;
   vistaActual = v;
   for (const id of VISTAS) $(`vista-${id}`).hidden = id !== v;
@@ -260,6 +262,7 @@ function mostrarVista() {
   REDIBUJAR[v]();
   CELEBRA_HOY.revisar();
   const mismoGrupo = v === "grupo" && /^\d+$/.test(sub || "") && grupoMontadoVivo(sub);   // la página de ese grupo ya está montada: solo cambia de panel
+  if (v === "monito") { if (datos) cargarMonito(/^[a-z_]{3,20}$/.test(sub || "") ? sub : null); }
   if (v === "grupo") { if (nGrupos() > 0 && sub === "persona" && /^\d+$/.test(sub2 || "")) cargarPersona(sub2); else if (nGrupos() > 0 && /^\d+$/.test(sub || "") && sub2 === "viaje" && hayViaje()) cargarViajeGrupo(sub); else if (nGrupos() > 0 && /^\d+$/.test(sub || "") && sub2 === "corridas") cargarCorridasGrupo(sub); else if (nGrupos() > 0 && /^\d+$/.test(sub || "") && sub2 === "chat" && !ui().coach) cargarGrupo(sub); else cargarGrupo(sub && sub !== "persona" ? sub : null); }
   DS.animar.unaVez();
   if (!(v === "grupo" && /^\d+$/.test(sub || "") && (!sub2 || sub2 === "chat") && mismoGrupo)) window.scrollTo(0, 0);   // cambiar de pestaña dentro del mismo grupo no sube la página
