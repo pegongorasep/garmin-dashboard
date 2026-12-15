@@ -164,8 +164,9 @@ function tarjetaMonitosGrupo(g) {
     });
     mira.observe(fila);
   }
-  const liga = document.getElementById("dif-corredor-js");
-  Promise.resolve(typeof CORREDOR === "undefined" && liga ? pedirGuion(liga) : null).then(() => {
+  const liga = document.getElementById("dif-corredor-js"), cosas = document.getElementById("dif-vestuario-js");
+  Promise.resolve(typeof CORREDOR === "undefined" && cosas && typeof VESTUARIO === "undefined" ? pedirGuion(cosas).catch(() => null) : null)   // el vestuario va antes que el corredor
+    .then(() => (typeof CORREDOR === "undefined" && liga ? pedirGuion(liga) : null)).then(() => {
     if (typeof CORREDOR === "undefined") return;
     listo = true;
     if (fila.clientWidth > 0) { cuantos = null; mostrar(monitosCaben(lista.length, fila.clientWidth, hueco())); }
@@ -382,7 +383,7 @@ function grupoMontar(id) {
 function grupoVerPanel(M, panel) {
   if (!M.panelChat) panel = "grupo";
   const S = M.S;
-  if (S && M.panel === "chat" && panel !== "chat") { S.alFondo = chatCerca(S); S.top = S.lista ? S.lista.scrollTop : 0; clearTimeout(S.timer); }   // se recuerda dónde iba
+  if (S && M.panel === "chat" && panel !== "chat") { S.alFondo = chatCerca(S); S.top = S.lista ? S.lista.scrollTop : 0; clearTimeout(S.timer); chatFuera(S); }   // se recuerda dónde iba
   M.panel = panel;
   M.panelGrupo.hidden = panel !== "grupo";
   if (M.panelChat) M.panelChat.hidden = panel !== "chat";
@@ -408,8 +409,8 @@ const chatVivo = (S) => S === chatS && S.panel.isConnected;   // sigue siendo el
 const chatALaVista = (S) => chatVivo(S) && S.listo && !S.panel.hidden && !$("vista-grupo").hidden && document.visibilityState === "visible";
 
 /** POST de formulario con CSRF; devuelve el JSON. Si falla con respuesta del servidor, el Error trae su texto y `status`; sin respuesta (red), ninguno. */
-async function chatPost(url, campos) {
-  const r = await fetch(url, { method: "POST", headers: { Accept: "application/json" }, body: new URLSearchParams({ csrf: chatCsrf(), ...campos }) });
+async function chatPost(url, campos, extra = {}) {
+  const r = await fetch(url, { method: "POST", headers: { Accept: "application/json" }, ...extra, body: new URLSearchParams({ csrf: chatCsrf(), ...campos }) });
   let j = null;
   try { j = await r.json(); } catch (e) { /* sin cuerpo */ }
   if (!r.ok) { const e = new Error((j && j.error) || ""); e.status = r.status; throw e; }
@@ -513,6 +514,7 @@ function chatConfirmarBorrar(S, m) {
 async function chatPreguntar(S) {
   if (!chatALaVista(S) || S.vuelo) return;
   S.vuelo = true;
+  S.dentro = true;   // esta pregunta renueva la presencia en el servidor (`visto`)
   try {
     const r = await grupoGet(`/api/grupos/${encodeURIComponent(S.id)}/chat?despues=${S.ultimo}`);
     if (!chatVivo(S)) return;
@@ -526,13 +528,24 @@ async function chatPreguntar(S) {
   } catch (e) { /* sin red: se vuelve a intentar en el siguiente turno */ }
   finally { S.vuelo = false; }
 }
-/** El siguiente turno: cada 4 s; tras 2 min sin nada nuevo, cada 15 s. Con la página oculta no se agenda nada (al volver se pide de inmediato). */
+/** El siguiente turno: cada 3 s; tras 2 min sin nada nuevo, cada 6 s. Con la página oculta no se agenda nada (al volver se pide de inmediato). */
 function chatAgendar(S) {
   clearTimeout(S.timer);
   if (!chatALaVista(S)) return;
-  S.timer = setTimeout(async () => { if (!chatALaVista(S)) return; await chatPreguntar(S); chatAgendar(S); }, Date.now() - S.novedad > 120000 ? 15000 : 4000);
+  S.timer = setTimeout(async () => { if (!chatALaVista(S)) return; await chatPreguntar(S); chatAgendar(S); }, Date.now() - S.novedad > 120000 ? 6000 : 3000);
 }
-function chatParar() { if (chatS) clearTimeout(chatS.timer); chatS = null; }
+function chatParar() { if (chatS) { clearTimeout(chatS.timer); chatFuera(chatS); } chatS = null; }
+/** Avisa al servidor que ya no estoy en el chat (`visto` a nulo: la siguiente push sí llega). Solo si había presencia; sobrevive al cierre de la página. */
+function chatFuera(S) {
+  if (!S || !S.dentro) return;
+  S.dentro = false;
+  chatPost(`/api/grupos/${encodeURIComponent(S.id)}/chat/leido`, { fuera: "1" }, { keepalive: true }).catch(() => null);
+}
+/** Con el chat fuera de la vista (otro panel, otra página, pestaña oculta o página cerrada) se quita la presencia. */
+function chatRevisarFuera() { const S = chatS; if (S && !chatALaVista(S)) { clearTimeout(S.timer); chatFuera(S); } }
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") chatRevisarFuera(); });
+window.addEventListener("pagehide", chatRevisarFuera);
+window.addEventListener("hashchange", () => setTimeout(chatRevisarFuera, 50));
 /** Pregunta ya por mensajes nuevos si el chat está a la vista (la llama el service worker al llegar una push del chat). */
 function chatPedirYa() {
   const S = chatS;

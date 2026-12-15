@@ -319,3 +319,14 @@ def vestuario(zona: str) -> dict:
     if zona not in _VESTUARIO:
         raise ViajeError(f"zona desconocida: {zona}")
     return _VESTUARIO[zona]
+
+
+def catalogo_vestuario(idioma: str = IDIOMA_BASE) -> list:
+    """Las cosas de cada zona para el probador de /diseno: [{zona, nombre, cosas: [{id, lugar, ranura, sobre}]}], las cosas en el orden del archivo."""
+    out = []
+    for zona in PAISES:
+        d, v = cargar(zona, idioma), vestuario(zona)
+        nombres = {p["id"]: p["nombre"] for r in d["rutas"] + d["grupo"] for p in r["paradas"]}
+        cosas = sorted(v["cosas"].items(), key=lambda kv: kv[1]["orden"])
+        out.append({"zona": zona, "nombre": d["nombre"], "cosas": [{"id": c, "lugar": nombres.get(x["lugar"], ""), "ranura": x["ranura"], "sobre": x["sobre"]} for c, x in cosas]})
+    return out

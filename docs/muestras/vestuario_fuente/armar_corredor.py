@@ -1,4 +1,4 @@
-import re, json, subprocess
+import json, subprocess
 S = "/private/tmp/claude-501/-Users-pedro-antonio-Desktop-garmin/7b4ee549-5c45-407f-9a4f-25ea8a563314/scratchpad/"
 R = "/Users/pedro-antonio/Desktop/garmin/"
 o = open(R + "site/corredor.js").read().split("\n")

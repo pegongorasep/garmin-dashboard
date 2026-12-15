@@ -1,4 +1,4 @@
-import re, sys, json, ast
+import sys, json, ast
 sys.path.insert(0, "/private/tmp/claude-501/-Users-pedro-antonio-Desktop-garmin/7b4ee549-5c45-407f-9a4f-25ea8a563314/scratchpad")
 from datos_vest import YUCATAN, HOLANDA
 S = "/private/tmp/claude-501/-Users-pedro-antonio-Desktop-garmin/7b4ee549-5c45-407f-9a4f-25ea8a563314/scratchpad/"

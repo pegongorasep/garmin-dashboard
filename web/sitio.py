@@ -14,7 +14,7 @@ from sqlalchemy import select
 
 from dashboard import i18n
 from dashboard.ajustes import ConfigError
-from viaje import catalogo_objetos, ciudades
+from viaje import catalogo_objetos, catalogo_vestuario, ciudades
 
 from . import ROOT, auth, calculo, oauth, onboarding, push, sync_web, version
 from .admin import es_admin, ve_diseno
@@ -29,7 +29,7 @@ SITE = ROOT / "site"
 # Archivos del sitio que se sirven tal cual. `data.json` NO está aquí a propósito: sale de /data.json, por usuario.
 # `catalogo.html` tampoco está aquí: solo sale por /diseno, para el admin y quien tenga su permiso.
 ESTATICOS_SITE = {"base.js": "text/javascript", "app.js": "text/javascript", "notif.js": "text/javascript", "charts.js": "text/javascript",
-                  "iconos.js": "text/javascript", "componentes.js": "text/javascript", "arte.js": "text/javascript", "celebraciones.js": "text/javascript", "celebra_hoy.js": "text/javascript", "actualizar.js": "text/javascript", "franja.js": "text/javascript", "vista_comun.js": "text/javascript", "vista_plan.js": "text/javascript", "vista_progreso.js": "text/javascript", "vista_grupo.js": "text/javascript", "vista_sencillo.js": "text/javascript", "vistas.js": "text/javascript", "viaje.js": "text/javascript", "viaje_dibujos.js": "text/javascript", "viaje_hoy.js": "text/javascript", "corredor.js": "text/javascript", "escenas.js": "text/javascript", "escenas_yucatan.js": "text/javascript", "escenas_holanda.js": "text/javascript", "escenas_camino_primitivo.js": "text/javascript", "tema.js": "text/javascript", "pronto.js": "text/javascript", "catalogo.js": "text/javascript",
+                  "iconos.js": "text/javascript", "componentes.js": "text/javascript", "arte.js": "text/javascript", "celebraciones.js": "text/javascript", "celebra_hoy.js": "text/javascript", "actualizar.js": "text/javascript", "franja.js": "text/javascript", "vista_comun.js": "text/javascript", "vista_plan.js": "text/javascript", "vista_progreso.js": "text/javascript", "vista_grupo.js": "text/javascript", "vista_sencillo.js": "text/javascript", "vistas.js": "text/javascript", "viaje.js": "text/javascript", "viaje_dibujos.js": "text/javascript", "viaje_hoy.js": "text/javascript", "vestuario.js": "text/javascript", "corredor.js": "text/javascript", "escenas.js": "text/javascript", "escenas_yucatan.js": "text/javascript", "escenas_holanda.js": "text/javascript", "escenas_camino_primitivo.js": "text/javascript", "tema.js": "text/javascript", "pronto.js": "text/javascript", "catalogo.js": "text/javascript",
                   "styles.css": "text/css", "viaje.css": "text/css", "tokens.css": "text/css", "componentes.css": "text/css",
                   "sw.js": "text/javascript", "manifest.webmanifest": "application/manifest+json",
                   "icono-192.png": "image/png", "icono-512.png": "image/png", "icono-maskable-512.png": "image/png",
@@ -165,7 +165,12 @@ def diseno(request: Request, usuario=Depends(actual), abre: str = ""):
     html = (SITE / "catalogo.html").read_text()
     lista = escape(json.dumps(ciudades(), ensure_ascii=False), quote=True)   # las escenas de Tu viaje, de los datos de las rutas
     objetos = escape(json.dumps(catalogo_objetos(), ensure_ascii=False), quote=True)   # lo que lleva el monito de cada ciudad de paso
-    html = html.replace('<main id="catalogo"', f'<main id="catalogo" data-ciudades="{lista}" data-objetos="{objetos}"', 1)
+    zonas = catalogo_vestuario()   # el probador del vestuario: cada cosa con su nombre (viaje.cosa.<id>)
+    for z in zonas:
+        for c in z["cosas"]:
+            c["nombre"] = i18n.t(f"viaje.cosa.{c['id']}", "es")
+    vestuario = escape(json.dumps(zonas, ensure_ascii=False), quote=True)
+    html = html.replace('<main id="catalogo"', f'<main id="catalogo" data-ciudades="{lista}" data-objetos="{objetos}" data-vestuario="{vestuario}"', 1)
     return HTMLResponse(version.versionar_html(html))
 
 def data_de(request: Request, db, usuario, atleta_id: int, pref: str = "") -> Response:

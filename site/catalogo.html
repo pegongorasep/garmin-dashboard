@@ -54,6 +54,16 @@
   .cat-tarjeta { display: block; max-width: 420px; min-width: 0; }   /* el ancho de un teléfono */
   .cat-poses { display: grid; grid-template-columns: repeat(4, minmax(0, 72px)); gap: var(--space-8); }
   .cat-poses svg { display: block; width: 100%; height: auto; }
+  .cat-prueba { display: grid; gap: var(--space-12); min-width: 0; }
+  .cat-prueba-mando { display: grid; gap: var(--space-8); justify-items: start; min-width: 0; }
+  .cat-prueba-botones { display: flex; flex-wrap: wrap; gap: var(--space-8); }
+  .cat-prueba-botones button[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--accent); }
+  .cat-prueba-escena { max-width: 420px; padding: var(--space-8); border-radius: var(--radius-inner); background: var(--page); }
+  .cat-prueba-escena svg { display: block; width: 100%; height: auto; }
+  .cat-prueba-cosas { display: flex; flex-wrap: wrap; gap: var(--space-8); min-width: 0; }
+  .cat-prueba-cosa { border: 0; cursor: pointer; font: 600 12px/16px var(--font-sans); opacity: .55; }
+  .cat-prueba-cosa[aria-pressed="true"] { opacity: 1; box-shadow: 0 0 0 2px var(--accent); }
+  .cat-prueba-cosa small { font-weight: 400; }
   .cat-monito { display: grid; grid-template-rows: auto 52px auto; justify-items: center; align-content: start; gap: var(--space-4); min-width: 0; padding: var(--space-8); border-radius: var(--radius-inner); background: var(--page); text-align: center; font: 600 12px/16px var(--font-sans); }
   .cat-monito svg { display: block; width: 100%; max-width: 132px; height: auto; }
   .cat-monito small { color: var(--muted); font-weight: 400; }
@@ -96,6 +106,7 @@
 <script src="componentes.js"></script>
 <script src="arte.js"></script>
 <script src="celebraciones.js"></script>
+<script src="vestuario.js"></script>
 <script src="corredor.js"></script>
 <script src="viaje_dibujos.js"></script>
 <script src="viaje_hoy.js"></script>

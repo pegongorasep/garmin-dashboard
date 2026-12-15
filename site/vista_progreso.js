@@ -65,7 +65,10 @@ function pedirGuion(liga) {
 /** Lo que necesita la tarjeta de Tu viaje en Hoy: el corredor, los dibujos y la tarjeta (sin el mapa ni sus estilos). */
 function cargarViajeHoy() {
   const si = (id, falta) => (falta() ? pedirGuion(document.getElementById(id)) : null);
-  return Promise.resolve(si("dif-corredor-js", () => typeof CORREDOR === "undefined"))
+  // el vestuario va antes que el corredor (corredor.js lo lee al declararse); si no llega, el monito sale sin cosas
+  return Promise.resolve(document.getElementById("dif-vestuario-js") ? si("dif-vestuario-js", () => typeof VESTUARIO === "undefined" && typeof CORREDOR === "undefined") : null)
+    .catch(() => null)
+    .then(() => si("dif-corredor-js", () => typeof CORREDOR === "undefined"))
     .then(() => si("dif-viaje-dibujos-js", () => typeof DIBUJOS === "undefined"))
     .then(() => si("dif-viaje-hoy-js", () => typeof VIAJE_HOY === "undefined"));
 }
@@ -73,7 +76,7 @@ function cargarViajeHoy() {
 function cargarViaje() {
   if (typeof VIAJE !== "undefined") return Promise.resolve();
   if (diferidos.viaje) return diferidos.viaje;
-  const js = document.getElementById("dif-viaje-js"), css = document.getElementById("dif-viaje-css"), mono = document.getElementById("dif-corredor-js");
+  const js = document.getElementById("dif-viaje-js"), css = document.getElementById("dif-viaje-css"), mono = document.getElementById("dif-corredor-js"), vestuario = document.getElementById("dif-vestuario-js");
   const escenas = document.getElementById("dif-escenas-js"), dibujos = document.getElementById("dif-viaje-dibujos-js");
   const lugares = ["dif-escenas-yucatan-js", "dif-escenas-holanda-js", "dif-escenas-camino-primitivo-js"].map((id) => document.getElementById(id));   // los fondos propios de cada país
   if (!js) return Promise.reject(new Error("sin viaje.js"));
@@ -87,7 +90,9 @@ function cargarViaje() {
     document.head.append(sc);
   });
   // el corredor, los dibujos y las escenas primero (viaje.js los usa); al reintentar no se piden dos veces: su `const` no se declara de nuevo
-  diferidos.viaje = hoja.then(() => (mono && typeof CORREDOR === "undefined" ? guion(mono) : null))
+  // el vestuario, antes que el corredor (lo lee al declararse): es un adorno, si no llega el monito sale sin cosas
+  const cosas = () => (vestuario && typeof VESTUARIO === "undefined" && typeof CORREDOR === "undefined" ? pedirGuion(vestuario).catch(() => null) : null);
+  diferidos.viaje = hoja.then(cosas).then(() => (mono && typeof CORREDOR === "undefined" ? guion(mono) : null))
     .then(() => (dibujos && typeof DIBUJOS === "undefined" ? guion(dibujos) : null))
     .then(() => (escenas && typeof ESCENAS === "undefined" ? guion(escenas) : null))
     .then(() => (typeof ESCENAS === "undefined" ? null : Promise.all(lugares.filter(Boolean).map(fondo)))).then(() => guion(js));

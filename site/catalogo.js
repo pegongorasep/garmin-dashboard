@@ -511,21 +511,79 @@ const estampaMuestra = (o, ganada) => {
     lista);
 }
 
-// Las piezas que se suman en el Camino de Santiago (viaje/objetos.yaml, `pieza`): el monito con las 7 y con la concha dorada de Fisterra, en sus 4 poses.
-if (typeof CORREDOR !== "undefined") {
-  const TODAS = ["baston", "botas", "mochila", "calabaza", "sombrero", "capa", "concha"];
-  const juego = (nombre, piezas) => h("div", { class: "cat-fila" }, h("h4", {}, nombre), h("div", { class: "cat-poses" }, ["quieto", "corre", "festeja", "gana"].map((p) => {
-    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-    svg.setAttribute("viewBox", "-44 -86 88 96");
-    svg.setAttribute("role", "img");
-    svg.setAttribute("aria-label", `${nombre}: ${p}`);
-    const m = CORREDOR.monito(svg, { reloj: true, color: "var(--viaje-g1)", piezas });
-    m.coloca(0, 0, 1, 1);
-    m.pose(p, 0);
-    return svg;
-  })));
-  def("Tu viaje", "Las piezas del Camino", "viaje/objetos.yaml", "Solo en el Camino de Santiago las piezas se suman: bastón (Grado), botas (Tineo), mochila (A Fonsagrada), calabaza (O Cádavo), sombrero (San Romao), capa (Melide) y concha (Arzúa); en Fisterra, la concha dorada. Cada una tiene su lugar y ninguna tapa a otra; el bastón y la calabaza siguen a la mano en todas las poses.",
-    juego("Solo el bastón", ["baston"]), juego("Con la mitad", TODAS.slice(0, 4)), juego("Las 7 piezas", TODAS), juego("En Fisterra", [...TODAS, "concha_oro"]));
+// Probador del vestuario (docs/PLAN_VESTUARIO.md 6c.5): lo que el monito gana en cada zona (viaje/vestuario/*.yaml; /diseno lo pone en <main data-vestuario>),
+// en el monito o en la figura grande, con los controles para revisar cada cosa antes de publicar una zona: pose, foto, reloj, uno de los 12 colores de
+// grupo, nivel de detalle, «todo puesto» (una cosa por ranura y todas las mejoras), pelotón de 6 y las regiones del cuerpo. Datos inventados; no guarda nada.
+const ZONAS_VESTUARIO = JSON.parse(document.getElementById("catalogo").dataset.vestuario || "[]");
+if (typeof CORREDOR !== "undefined" && typeof VESTUARIO !== "undefined" && ZONAS_VESTUARIO.length) {
+  const V = (k, vars) => T("sitio.vestuario." + k, vars);
+  const st = { zona: ZONAS_VESTUARIO[0].zona, cuerpo: "monito", pose: "quieto", foto: false, reloj: true, color: 1, nivel: "normal", puestas: new Set(), regiones: false, peloton: false };
+  const zona = () => ZONAS_VESTUARIO.find((z) => z.zona === st.zona);
+  /** Lo que se pinta, en orden: las bases por ranura (en el orden de VESTUARIO.ORDEN) y cada mejora justo después de su base; una mejora sin su base no sale. */
+  function puesto() {
+    const c = zona().cosas.filter((x) => st.puestas.has(x.id)), bases = c.filter((x) => !x.sobre).sort((a, b) => VESTUARIO.ORDEN.indexOf(a.ranura) - VESTUARIO.ORDEN.indexOf(b.ranura));
+    const salida = [], pon = (id) => { salida.push(id); c.filter((x) => x.sobre === id).forEach((x) => pon(x.id)); };
+    bases.forEach((x) => pon(x.id));
+    return salida;
+  }
+  /** «Todo puesto»: una cosa por ranura (la última de la lista, la más nueva) y todas las mejoras. */
+  function todoPuesto() {
+    const por = {};
+    zona().cosas.filter((x) => !x.sobre).forEach((x) => { por[x.ranura] = x.id; });
+    st.puestas = new Set([...Object.values(por), ...zona().cosas.filter((x) => x.sobre).map((x) => x.id)]);
+  }
+  todoPuesto();
+  const escena = h("div", { class: "cat-prueba-escena", role: "img" });
+  const lista = h("div", { class: "cat-prueba-cosas" });
+  const mando = h("div", { class: "cat-prueba-mando" });
+  function pintarEscena() {
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"), viste = puesto();
+    svg.setAttribute("viewBox", "-84 -98 168 116");
+    const nivel = st.nivel === "grande" && st.peloton ? "normal" : st.nivel;
+    const quien = (i) => ({ foto: st.foto ? "/icono-192.png" : null, reloj: st.reloj, color: "var(--" + "viaje-g" + i + ")", viste, nivel: nivel === "grande" ? undefined : nivel, regiones: st.regiones });
+    if (st.peloton) {
+      const p = CORREDOR.peloton(svg, [0, 1, 2, 3, 4, 5].map((i) => quien(((st.color - 1 + i) % 12) + 1)), 0);
+      p.coloca(0, 0, 1, 1); p.pose(st.pose, 0);
+    } else {
+      const m = (st.cuerpo === "figura" ? CORREDOR.figura : CORREDOR.monito)(svg, quien(st.color));
+      m.coloca(0, 0, 1, 1); m.pose(st.pose, 0);
+    }
+    escena.setAttribute("aria-label", `${zona().nombre}: ${viste.length ? viste.map((id) => zona().cosas.find((x) => x.id === id).nombre).join(", ") : V("nada")}`);
+    escena.replaceChildren(svg);
+  }
+  function pintarCosas() {
+    lista.replaceChildren(...zona().cosas.map((x) => {
+      const b = h("button", { type: "button", class: "chip cat-prueba-cosa", "aria-pressed": String(st.puestas.has(x.id)), title: x.lugar, onclick: () => {
+        if (st.puestas.has(x.id)) st.puestas.delete(x.id); else st.puestas.add(x.id);
+        b.setAttribute("aria-pressed", String(st.puestas.has(x.id))); pintarEscena();
+      } }, x.nombre, x.sobre ? h("small", {}, ` · ${V("mejora_de", { base: zona().cosas.find((y) => y.id === x.sobre).nombre })}`) : null);
+      return b;
+    }));
+  }
+  const seg = (etiqueta, id, activo, opciones, onCambio) => DS.segmento({ etiqueta, modo: "grupo", id, activo, opciones: opciones.map(([i, t]) => ({ id: i, texto: t })), onCambio });
+  function controles() {
+    const colores = h("select", { id: "cat-prueba-color", "aria-label": V("color"), onchange: (e) => { st.color = +e.target.value; pintarEscena(); } },
+      Array.from({ length: 12 }, (_, i) => h("option", { value: String(i + 1), ...(st.color === i + 1 ? { selected: "" } : {}) }, `${V("color")} ${i + 1}`)));
+    mando.replaceChildren(
+      ...(ZONAS_VESTUARIO.length > 1 ? [seg(V("zona"), "cat-prueba-zona", st.zona, ZONAS_VESTUARIO.map((z) => [z.zona, z.nombre]), (id) => { st.zona = id; todoPuesto(); pintarCosas(); pintarEscena(); })] : []),
+      seg(V("cuerpo"), "cat-prueba-cuerpo", st.cuerpo, [["monito", V("monito")], ["figura", V("figura")]], (id) => {
+        st.cuerpo = id; st.nivel = id === "figura" ? "grande" : st.nivel === "grande" ? "normal" : st.nivel; controles(); pintarEscena();
+      }),
+      seg(V("pose"), "cat-prueba-pose", st.pose, ["quieto", "corre", "festeja", "gana"].map((p) => [p, V(p)]), (id) => { st.pose = id; pintarEscena(); }),
+      seg(V("detalle"), "cat-prueba-detalle", st.nivel, [["grande", V("grande")], ["normal", V("normal")], ["mini", V("mini")]], (id) => {   // grande = la figura con detalle; los otros, el monito
+        st.nivel = id; st.cuerpo = id === "grande" ? "figura" : "monito"; controles(); pintarEscena();
+      }),
+      seg(V("foto"), "cat-prueba-foto", st.foto ? "si" : "no", [["si", V("con_foto")], ["no", V("sin_foto")]], (id) => { st.foto = id === "si"; pintarEscena(); }),
+      seg(V("reloj"), "cat-prueba-reloj", st.reloj ? "si" : "no", [["si", V("con_reloj")], ["no", V("sin_reloj")]], (id) => { st.reloj = id === "si"; pintarEscena(); }),
+      colores,
+      h("div", { class: "cat-prueba-botones" },
+        DS.boton(V("todo"), { variante: "sec", chico: true, onclick: () => { todoPuesto(); pintarCosas(); pintarEscena(); } }),
+        DS.boton(V("ninguna"), { variante: "sec", chico: true, onclick: () => { st.puestas = new Set(); pintarCosas(); pintarEscena(); } }),
+        DS.boton(V("peloton"), { variante: "sec", chico: true, "aria-pressed": String(st.peloton), onclick: (e) => { st.peloton = !st.peloton; e.currentTarget.setAttribute("aria-pressed", String(st.peloton)); pintarEscena(); } }),
+        DS.boton(V("regiones"), { variante: "sec", chico: true, "aria-pressed": String(st.regiones), onclick: (e) => { st.regiones = !st.regiones; e.currentTarget.setAttribute("aria-pressed", String(st.regiones)); pintarEscena(); } })));
+  }
+  controles(); pintarCosas(); pintarEscena();
+  def("Tu viaje", V("titulo"), "VESTUARIO · CORREDOR.figura()", V("que"), h("div", { class: "cat-prueba" }, mando, escena, h("p", { class: "que" }, V("cosas")), lista));
 }
 
 // Celebraciones: la misma tarjeta que usará la app. Cada una carga en su cuadro final; ↻ Repetir la anima (una a la vez).

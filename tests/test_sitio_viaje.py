@@ -218,10 +218,11 @@ console.log(JSON.stringify([p, VIAJE.piesDe(0.95) > p, +c.y0.toFixed(2), +c.y1.t
 def test_el_corredor_se_pide_solo_al_abrir_tu_viaje_y_sin_colores_sueltos():
     indice = (SITE / "index.html").read_text(encoding="utf-8")
     assert 'id="dif-corredor-js" href="corredor.js"' in indice and '<script src="corredor.js"' not in indice
-    assert "corredor.js" in ESTATICOS_SITE
+    assert "corredor.js" in ESTATICOS_SITE and "vestuario.js" in ESTATICOS_SITE
+    assert 'id="dif-vestuario-js" href="vestuario.js"' in indice and '<script src="vestuario.js"' not in indice
     assert 'id="dif-escenas-js" href="escenas.js"' in indice and '<script src="escenas.js"' not in indice
-    assert "escenas.js" in ESTATICOS_SITE and indice.index("dif-corredor-js") < indice.index("dif-escenas-js") < indice.index("dif-viaje-js")
-    for nombre in ("corredor.js", "viaje_dibujos.js", "viaje_hoy.js", "escenas.js", "escenas_yucatan.js", "escenas_holanda.js", "escenas_camino_primitivo.js", "viaje.js"):
+    assert "escenas.js" in ESTATICOS_SITE and indice.index("dif-vestuario-js") < indice.index("dif-corredor-js") < indice.index("dif-escenas-js") < indice.index("dif-viaje-js")
+    for nombre in ("vestuario.js", "corredor.js", "viaje_dibujos.js", "viaje_hoy.js", "escenas.js", "escenas_yucatan.js", "escenas_holanda.js", "escenas_camino_primitivo.js", "viaje.js"):
         assert not re.search(r"#[0-9a-fA-F]{6}\b|\brgba?\(", (SITE / nombre).read_text(encoding="utf-8")), nombre
 
 
@@ -828,7 +829,7 @@ def test_si_los_fondos_no_llegan_tu_viaje_abre_igual():
     carga = vista[vista.index("const diferidos = {};"):vista.index("/** Abre Tu viaje")]
     js = """
 let pedidos = [], falla = new Set();
-const nombres = { "dif-corredor-js": "CORREDOR", "dif-viaje-dibujos-js": "DIBUJOS", "dif-escenas-js": "ESCENAS", "dif-viaje-js": "VIAJE" };
+const nombres = { "dif-vestuario-js": "VESTUARIO", "dif-corredor-js": "CORREDOR", "dif-viaje-dibujos-js": "DIBUJOS", "dif-escenas-js": "ESCENAS", "dif-viaje-js": "VIAJE" };
 const document = { getElementById: (id) => (id === "viaje-css" || id === "dif-viaje-css" ? null : { id, getAttribute: () => id }),
   head: { append: (sc) => { pedidos.push(sc.src); setTimeout(() => { if (falla.has(sc.src)) return sc.onerror(); if (nombres[sc.src]) globalThis[nombres[sc.src]] = {}; sc.onload(); }); } } };
 const h = (tag, at) => ({ ...at, remove() {} });
@@ -840,8 +841,8 @@ const una = async (...rotos) => { pedidos = []; falla = new Set(rotos); delete d
     r = subprocess.run(["node", "-"], input=js, capture_output=True, text=True)
     assert r.returncode == 0, r.stderr[-1500:]
     bien, sin_fondos, sin_reproductor = json.loads(r.stdout)
-    todos = ["dif-corredor-js", "dif-viaje-dibujos-js", "dif-escenas-js", "dif-escenas-yucatan-js", "dif-escenas-holanda-js", "dif-escenas-camino-primitivo-js", "dif-viaje-js"]
-    assert bien == [True, todos] and sin_fondos == [True, todos] and sin_reproductor == [False, todos[:3]]
+    todos = ["dif-vestuario-js", "dif-corredor-js", "dif-viaje-dibujos-js", "dif-escenas-js", "dif-escenas-yucatan-js", "dif-escenas-holanda-js", "dif-escenas-camino-primitivo-js", "dif-viaje-js"]
+    assert bien == [True, todos] and sin_fondos == [True, todos] and sin_reproductor == [False, todos[:4]]
     indice = (SITE / "index.html").read_text(encoding="utf-8")
     assert 'id="dif-escenas-yucatan-js" href="escenas_yucatan.js"' in indice and '<script src="escenas_yucatan.js"' not in indice
     assert "escenas_yucatan.js" in ESTATICOS_SITE
