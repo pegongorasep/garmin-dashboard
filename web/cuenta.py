@@ -13,7 +13,7 @@ from . import auth, grupos, push, viaje_estado
 from .deps import actual, formulario, get_db, render
 from .modelos import (ChatMensaje, ChatReaccion, ActividadManual, FotoPerfil, Logro, Ajustes, CacheData, Cambio, ClienteOAuth, CodigoOAuth, Coach, Consentimiento, DatoGarmin, InBody,
                       CodigoLogin, Invitacion, LigaLogin, Plan, Sesion, CuentaBorrada, Subida, TokenOAuth, Usuario, AvisoOculto, Sincronizacion,
-                      NotificacionApagada, NotificacionEnviada, SuscripcionPush, Lectura, LecturaInbody, FormatoVisto, PasoLugar, Sello, Viaje, ViajeTramo)
+                      NotificacionApagada, NotificacionEnviada, SuscripcionPush, Lectura, LecturaInbody, FormatoVisto, PasoLugar, Sello, VestuarioPuesto, Viaje, ViajeTramo)
 
 PALABRA = "BORRAR"
 
@@ -89,7 +89,9 @@ def _viaje_json(db: Session, u: Usuario) -> dict:
                         "idas": x.idas, "regresos": x.regresos, "de_paso": bool(x.de_paso)}
                        for x in db.scalars(select(Sello).where(Sello.usuario_id == u.id).order_by(Sello.fecha, Sello.id))],
             "lugares": [{"pais": x.pais, "ruta": x.ruta, "origen": x.clave, "lugar": x.lugar, "fecha": x.fecha.isoformat()}
-                        for x in db.scalars(select(PasoLugar).where(PasoLugar.usuario_id == u.id).order_by(PasoLugar.fecha, PasoLugar.id))]}
+                        for x in db.scalars(select(PasoLugar).where(PasoLugar.usuario_id == u.id).order_by(PasoLugar.fecha, PasoLugar.id))],
+            "vestuario_puesto": [{"zona": x.zona, "ranura": x.ranura, "cosa": x.cosa, "ultima": x.ultima}
+                                 for x in db.scalars(select(VestuarioPuesto).where(VestuarioPuesto.usuario_id == u.id).order_by(VestuarioPuesto.id))]}
 
 
 def zip_de(db: Session, u: Usuario) -> bytes:
@@ -117,7 +119,7 @@ def borrar_cuenta(db: Session, u: Usuario) -> None:
     viaje_estado.borrar_viaje(db, uid)
     db.execute(sa.delete(Invitacion).where(Invitacion.creada_por == uid))
     for modelo in (CacheData, LigaLogin, CodigoLogin, Sesion, Consentimiento, DatoGarmin, FotoPerfil, Subida, Ajustes, Plan, InBody, ActividadManual,
-                   AvisoOculto, Sincronizacion, Logro, SuscripcionPush, NotificacionApagada, NotificacionEnviada, Lectura, LecturaInbody, FormatoVisto):
+                   AvisoOculto, Sincronizacion, Logro, SuscripcionPush, NotificacionApagada, NotificacionEnviada, Lectura, LecturaInbody, FormatoVisto, VestuarioPuesto):
         db.execute(sa.delete(modelo).where(modelo.usuario_id == uid))
     db.delete(u)
     db.add(CuentaBorrada())

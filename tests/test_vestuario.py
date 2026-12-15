@@ -119,6 +119,12 @@ def test_i18n_de_cada_cosa():
 
 
 # ---- reglas de la colección y de lo puesto ----
+def el(c, **por_ranura):
+    """Elecciones como las guarda la web: cada una con la cosa más nueva de su ranura al elegir."""
+    return {r: {"cosa": cosa, "ultima": v.ultima_de(c).get(r)} for r, cosa in por_ranura.items()}
+
+
+
 def test_coleccion_en_orden_de_ganar_y_sin_repetir():
     c = v.coleccion("camino_primitivo", ["oviedo", "grado", "salas", "grado", "narnia"])
     assert [x["cosa"] for x in c] == ["baston", "cinta_roja"]
@@ -129,9 +135,9 @@ def test_coleccion_en_orden_de_ganar_y_sin_repetir():
 def test_una_cosa_por_ranura_la_mas_nueva():
     c = v.coleccion("yucatan", ["hopelchen", "tulum"])    # las dos son de cabeza
     assert v.puesto(c) == ["sombrero_playa"]
-    assert v.puesto(c, {"cabeza": "jipi"}) == ["jipi"]    # elegir la anterior
-    assert v.puesto(c, {"cabeza": None}) == []            # quitar
-    assert v.puesto(c, {"cabeza": "jade", "ojos": "x"}) == ["sombrero_playa"]   # lo raro se ignora
+    assert v.puesto(c, el(c, cabeza="jipi")) == ["jipi"]    # elegir la anterior
+    assert v.puesto(c, el(c, cabeza=None)) == []            # quitar
+    assert v.puesto(c, el(c, cabeza="jade", ojos="x")) == ["sombrero_playa"]   # lo raro se ignora
 
 
 def test_orden_de_pintado_por_ranura():
@@ -146,9 +152,9 @@ def test_mejoras_van_con_su_base():
     assert set(p) == {x["cosa"] for x in c}
     assert p.index("cinta_roja") == p.index("baston") + 1 and p.index("calabaza") > p.index("cinta_roja")
     # sin la base puesta (quitaron el bastón), sus mejoras tampoco
-    assert not {"baston", "cinta_roja", "calabaza"} & set(v.puesto(c, {"mano": None}))
+    assert not {"baston", "cinta_roja", "calabaza"} & set(v.puesto(c, el(c, mano=None)))
     # las de la mochila siguen con la mochila
-    assert "torrecita" in p and "torrecita" not in v.puesto(c, {"espalda": None})
+    assert "torrecita" in p and "torrecita" not in v.puesto(c, el(c, espalda=None))
 
 
 def test_mejora_en_cadena_y_nada_sin_base():
@@ -157,7 +163,7 @@ def test_mejora_en_cadena_y_nada_sin_base():
     p = v.puesto(c)
     assert len(p) == 16 and len(set(p)) == 16
     assert p.index("concha_oro") == p.index("concha") + 1
-    assert "concha_oro" not in v.puesto(c, {"espalda": None})
+    assert "concha_oro" not in v.puesto(c, el(c, espalda=None))
     assert v.puesto([]) == []
     # una mejora suelta (aún sin su base) no se pone
     solo = [x for x in c if x["cosa"] == "concha_oro"]
@@ -166,5 +172,20 @@ def test_mejora_en_cadena_y_nada_sin_base():
 
 def test_elegir_cosa_no_ganada_o_de_otra_ranura_se_ignora():
     c = v.coleccion("yucatan", ["tulum", "jade_no", "dzibilchaltun"])
-    assert v.puesto(c, {"cabeza": "jipi"}) == ["sombrero_playa", "jade"]
-    assert v.puesto(c, {"cuello": "sombrero_playa"}) == ["sombrero_playa", "jade"]
+    assert v.puesto(c, el(c, cabeza="jipi")) == ["sombrero_playa", "jade"]
+    assert v.puesto(c, el(c, cuello="sombrero_playa")) == ["sombrero_playa", "jade"]
+
+
+def test_eleccion_vencida_por_una_cosa_mas_nueva_y_cambiar_base_suelta_mejoras():
+    viejo = v.coleccion("yucatan", ["hopelchen", "tulum"])
+    assert v.puesto(viejo, {"cabeza": {"cosa": "jipi"}}) == ["sombrero_playa"]   # sin `ultima` no vale
+    assert v.puesto(viejo, {"cabeza": "jipi"}) == ["sombrero_playa"]             # formato viejo, tampoco
+    una = v.coleccion("yucatan", ["dzibilchaltun"])                               # solo el jade en el cuello
+    e = el(una, cuello=None)
+    assert v.puesto(una, e) == []
+    dos = v.coleccion("yucatan", ["dzibilchaltun", "campeche"])                   # llega el paliacate: lo nuevo se pone solo
+    assert v.puesto(dos, e) == ["paliacate"]
+    c = v.coleccion("camino_primitivo", ["grado", "salas", "tineo", "grandas"])
+    assert "cinta_roja" in v.puesto(c)
+    assert "cinta_roja" not in v.puesto(c, el(c, mano=None))                    # quitar la base quita sus mejoras
+    assert "cinta_roja" not in v.puesto(c, el(c, espalda=None, mano=None))

@@ -501,6 +501,21 @@ class Sello(Base):
     de_paso: Mapped[bool | None] = mapped_column()   # True = se ganó al pasar por el destino de esta ruta, sin llegar a ella; la llegada real lo quita
 
 
+class VestuarioPuesto(Base):
+    """Lo que la persona eligió llevar puesto en una ranura de una zona (docs/PLAN_VESTUARIO.md 6b): `cosa` nula = la ranura vacía. `ultima` = la cosa
+    ganada más nueva de esa ranura al elegir: si llega otra más nueva, la elección ya no cuenta (lo nuevo se pone solo)."""
+    __tablename__ = "vestuario_puesto"
+    __table_args__ = (sa.UniqueConstraint("usuario_id", "zona", "ranura"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    usuario_id: Mapped[int] = mapped_column(sa.ForeignKey("usuarios.id", ondelete="CASCADE"), index=True)
+    zona: Mapped[str] = mapped_column(sa.String(20))
+    ranura: Mapped[str] = mapped_column(sa.String(20))
+    cosa: Mapped[str | None] = mapped_column(sa.String(40), nullable=True)
+    ultima: Mapped[str | None] = mapped_column(sa.String(40), nullable=True)
+    creado: Mapped[datetime] = mapped_column(sa.DateTime, default=ahora)
+    actualizado: Mapped[datetime] = mapped_column(sa.DateTime, default=ahora, onupdate=ahora)
+
+
 class PasoLugar(Base):
     """La fecha en que una persona pasó por un lugar de Tu viaje (id del yaml), una por lugar, ruta y origen (`clave` como en `Sello`).
     Se conserva aunque se borre la corrida o el grupo. Hoy no se muestra ni sale por la API (solo en «descargar mis datos»)."""

@@ -1,7 +1,7 @@
 // «Mi monito» (#monito y #monito/<zona>; docs/PLAN_VESTUARIO.md 6): la figura grande con lo que llevas puesto, la cuenta («7 de 16») y la lista de todas las
 // cosas de la zona en el orden de la ruta. Python lo decide todo (`GET /api/monito`: estado de cada cosa, fechas, textos); aquí solo se pinta. Se pide al abrir
 // la pantalla (vista_progreso.js, `cargarMonito`) junto con vestuario.js y corredor.js. Muestra aprobada: docs/muestras/mi_monito.html.
-// Altura fija: el renglón de la frase mide siempre lo mismo y su ranura de botones (Ponértela / Quitártela, V5) ya está reservada.
+// Altura fija: el renglón de la frase mide siempre lo mismo y su ranura de botones (Ponértela / Quitártela, V5) está reservada (`.mm-acc`).
 const MONITO = (() => {
   const sinMovimiento = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
   const CANDADO = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
@@ -12,8 +12,15 @@ const MONITO = (() => {
     return r.json();
   }
 
-  /** Pinta la pantalla de `d` (la respuesta de la API) dentro de `raiz`. `op` = { volver (hash), vigente() }. */
-  function pinta(raiz, d, op) {
+  async function poner(zona, ranura, cosa) {   // POST de Ponértela / Quitártela (cosa vacía = quitar); devuelve la respuesta nueva de /api/monito
+    const r = await fetch("/api/monito/poner", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" },
+      body: new URLSearchParams({ csrf: ($("app") && $("app").dataset.csrf) || "", zona, ranura, cosa }) });
+    if (!r.ok) throw new Error(String(r.status));
+    return r.json();
+  }
+
+  /** Pinta la pantalla de `d` (la respuesta de la API) dentro de `raiz`. `op` = { volver (hash), vigente() }. `elegida` = la cosa que sigue resaltada al repintar (sin animar la entrada). */
+  function pinta(raiz, d, op, elegida) {
     let sel = null, anim = 0, bailando = 0, fig = null;
     const quieto = sinMovimiento();
     const vive = () => raiz.isConnected && op.vigente();
@@ -28,6 +35,7 @@ const MONITO = (() => {
     const cuenta = h("b", { class: "mm-cuenta-n" + (d.completo ? " oro" : "") }, d.cuenta), completo = h("small", {}, d.completo ? T("sitio.monito.completo") : "");
     const frase = h("p", { class: "mm-frase-txt" }, T("sitio.monito.toca"));
     const lista = h("div", { class: "mm-lista" });
+    const acc = h("div", { class: "mm-acc" });   // el lugar reservado de Ponértela / Quitártela
     const quien = { foto: d.foto || null, reloj: !!d.reloj, viste: d.viste };
 
     const chips = h("div", { class: "mm-chips", role: "tablist", "aria-label": T("sitio.monito.zonas") },
@@ -79,6 +87,19 @@ const MONITO = (() => {
       lista.querySelectorAll(".mm-fila").forEach((f) => f.setAttribute("aria-pressed", f === fila ? "true" : "false"));
       frase.textContent = x.estado === "candado" ? [x.gana, x.falta].filter(Boolean).join(". ") : x.dato;
       if (x.estado === "puesta") brilla(x.id);
+      acc.replaceChildren();
+      if (x.estado === "candado" || x.mejora_de) return;   // por ganar: sin botón; una mejora siempre sigue a su base
+      const aviso = h("span", { class: "mm-aviso", role: "alert" });
+      const boton = DS.boton(T(x.estado === "puesta" ? "sitio.monito.quitar" : "sitio.monito.poner"), { chico: true, variante: x.estado === "puesta" ? "sec" : undefined, onclick: async () => {
+        boton.disabled = true; aviso.textContent = "";
+        try {
+          const nuevo = await poner(d.zona, x.ranura, x.estado === "puesta" ? "" : x.id);
+          if (!vive()) return;
+          detener();
+          pinta(raiz, nuevo, op, x.id);
+        } catch (e) { boton.disabled = false; aviso.textContent = T("sitio.monito.error_poner"); }
+      } });
+      acc.append(aviso, boton);
     }
     escena.addEventListener("click", baila);
 
@@ -101,9 +122,11 @@ const MONITO = (() => {
           chips,
           h("div", { class: "mm-esc" }, escena),
           h("div", { class: "mm-cuenta" }, chico, h("div", { class: "mm-num" }, cuenta, completo), h("span", { class: "mm-zona" }, d.titulo)),
-          h("div", { class: "mm-frase", "aria-live": "polite" }, frase, h("div", { class: "mm-acc" }))),   // `mm-acc`: el lugar de Ponértela / Quitártela (V5), siempre reservado
+          h("div", { class: "mm-frase", "aria-live": "polite" }, frase, acc)),
         lista));
-    figura(true);
+    figura(!elegida);
+    const x = elegida && d.cosas.find((c) => c.id === elegida);
+    if (x) toca(x, lista.querySelector(`.mm-fila[data-id="${elegida}"]`));
   }
 
   /** Pide `/api/monito` y pinta. Lanza si falla (quien llama muestra el error con «Reintentar»). */

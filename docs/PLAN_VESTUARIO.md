@@ -265,8 +265,8 @@ Para llegar ahí (a la vista, no escondido):
   - Pruebas de privacidad y de número de consultas.
 - **V4. Mi monito**: la pantalla, su API y las 4 entradas.
   - También queda para V4 la animación «se la pone» (6d): el monito se detiene, la cosa cae y se le acomoda con un destello (V3 solo dejó el globito «¡Nuevo: …!»).
-- **V4 hecha** (`web/monito.py`, `site/vista_monito.js`, entradas y «se la pone»; ver AGENTS.md). Falta de V5 solo el botón en `.mm-acc`.
-- **V5. Elegir qué llevas puesto** (sección 6b).
+- **V4 hecha** (`web/monito.py`, `site/vista_monito.js`, entradas y «se la pone»; ver AGENTS.md).
+- **V5 hecha**: elegir qué llevas puesto (sección 6b): tabla `vestuario_puesto` (0047), `dashboard/vestuario.puesto` con `ultima`, `POST /api/monito/poner` y el botón Ponértela / Quitártela en `.mm-acc`. Una consulta más (lo elegido) donde ya había `viste`.
 
 En cada fase del sitio sube `VERSION` en `sw.js` (y las pruebas que la revisan), con textos es/en y las pruebas completas antes de publicar.
 

@@ -23,21 +23,26 @@ def coleccion(zona: str, lugares_cruzados) -> list:
     return [v for _, v in sorted(vistas.values(), key=lambda t: t[0])]
 
 
+def ultima_de(coleccion: list) -> dict:
+    """{ranura: id de la cosa ganada más nueva de esa ranura} (la que se pone sola). Las mejoras no cuentan (no tienen ranura propia)."""
+    return {c["ranura"]: c["cosa"] for c in coleccion if c["ranura"] is not None}
+
+
 def puesto(coleccion: list, elecciones: dict | None = None) -> list:
     """Los ids de cosa que lleva el monito, en el orden en que se pintan (por ranura; cada mejora justo después de su base).
     - Una cosa por ranura: la más nueva de la colección (la última de la lista).
-    - `elecciones` {ranura: id de cosa o None}: pone una cosa anterior de esa ranura o la quita (None). Lo que no cuadra (cosa que no se
-      ganó, de otra ranura, ranura rara) se ignora.
-    - Una mejora (`sobre`) va solo si su base va puesta (también en cadena: concha dorada sobre concha sobre mochila)."""
+    - `elecciones` {ranura: {"cosa": id o None, "ultima": id}}: pone una cosa anterior de esa ranura o la quita (None). Solo cuenta si
+      `ultima` (la más nueva al elegir) sigue siendo la más nueva: si llegó otra, lo nuevo se pone solo. Lo que no cuadra (cosa que no
+      se ganó, una mejora, de otra ranura, ranura rara) se ignora.
+    - Una mejora (`sobre`) va solo si su base va puesta (también en cadena: concha dorada sobre concha sobre mochila); quitar o cambiar la base la quita."""
     elecciones = elecciones or {}
-    ranuras: dict = {}
-    for c in coleccion:
-        if c["ranura"] is not None:
-            ranuras[c["ranura"]] = c["cosa"]
+    ranuras = ultima_de(coleccion)
+    nuevas = dict(ranuras)
     ganadas = {c["cosa"]: c for c in coleccion}
-    for r, cosa in elecciones.items():
-        if r not in RANURAS:
+    for r, e in elecciones.items():
+        if r not in RANURAS or not isinstance(e, dict) or e.get("ultima") != nuevas.get(r):
             continue
+        cosa = e.get("cosa")
         if cosa is None:
             ranuras.pop(r, None)
         elif cosa in ganadas and ganadas[cosa]["ranura"] == r:

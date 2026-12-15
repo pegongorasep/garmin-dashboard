@@ -291,7 +291,9 @@ body:has(#vista-grupo > .grupo-panel.chat:not([hidden])) > #app { flex: 1; min-h
 .mm-zona { color: var(--muted); font-size: 13px; }
 .mm-frase { box-sizing: border-box; height: 128px; display: grid; grid-template-rows: minmax(0, 1fr) 34px; gap: var(--space-6); padding: var(--space-8) var(--space-12); background: var(--surface); border-radius: var(--radius-inner); font-size: 13px; color: var(--ink-2); overflow: hidden; }
 .mm-frase-txt { margin: 0; overflow: hidden; }
-.mm-acc { display: flex; justify-content: flex-end; }   /* el lugar reservado de Ponértela / Quitártela (V5) */
+.mm-acc { display: flex; justify-content: flex-end; align-items: center; gap: var(--space-8); min-height: 34px; }   /* el lugar reservado de Ponértela / Quitártela (V5) */
+.mm-acc .boton.chico { min-height: 34px; padding-top: 6px; padding-bottom: 6px; }
+.mm-aviso { flex: 1; min-width: 0; font-size: 12px; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mm-lista { display: grid; gap: var(--space-8); align-content: start; padding-bottom: var(--space-16); }
 .mm-fila { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: var(--space-10); align-items: center; height: 70px; padding: 0 var(--space-12); background: var(--surface); border: 0; border-radius: var(--radius-inner); color: var(--ink); text-align: left; font: inherit; cursor: pointer; box-shadow: inset 0 0 0 2px transparent; }
 .mm-fila[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--accent); }

@@ -84,12 +84,11 @@ def test_de_persona_y_de_varias_usan_la_zona_y_una_sola_consulta(web_ctx):
         assert vestuario.de_persona(db, ids[0], "yucatan") == ["guayabera"]
         assert vestuario.de_persona(db, ids[2], "holanda") == [] and vestuario.de_persona(db, ids[0], None) == []
         n = sentencias(web_ctx, lambda: vestuario.de_varias(db, ids, "holanda"))
-        assert len(n) == 1   # una sola consulta para todo el grupo, no una por persona
+        assert len(n) == 2   # lo ganado y lo elegido: dos consultas para todo el grupo, no una por persona
         assert vestuario.de_varias(db, ids, "holanda") == {ids[0]: ["bufanda_delft", "mochila_cubo"], ids[1]: ["bufanda_delft"]}
         assert len(sentencias(web_ctx, lambda: vestuario.de_varias(db, ids, None))) == 0
         assert set(vestuario.de_zonas(db, ids[0], datos_viaje.PAISES)) == {"holanda", "yucatan"}
-        # las elecciones (V5) se aplican: quitar una ranura
-        assert vestuario.de_varias(db, ids, "holanda", {ids[0]: {"cuello": None}})[ids[0]] == ["mochila_cubo"]
+        assert len(sentencias(web_ctx, lambda: vestuario.de_varias(db, ids, "holanda"))) == 2
 
 
 # --- personal ----------------------------------------------------------------------------------------------------------------

@@ -15,7 +15,7 @@ from test_web_viaje_hoy import garmin, token
 D = date
 
 CLAVES = {"zona", "titulo", "zonas", "viste", "cuenta", "completo", "lleva", "cosas", "foto", "reloj"}
-CLAVES_COSA = {"id", "nombre", "lugar", "estado", "dato", "fecha", "mejora_de", "gana", "falta"}
+CLAVES_COSA = {"id", "nombre", "lugar", "estado", "dato", "fecha", "mejora_de", "gana", "falta", "ranura"}
 
 
 def pasos(ctx, uid, zona, lugares, fecha=D(2026, 11, 20), clave="p"):
