@@ -33,11 +33,6 @@ def a_quienes(m):
     return sorted(e.endpoint[-1] for e in m.ctx.push_enviados)
 
 
-def reloj(monkeypatch, minutos):
-    base = ahora()
-    monkeypatch.setattr(avisos, "ahora", lambda: base + timedelta(minutes=minutos))
-
-
 def test_avisa_a_los_demas_con_texto_url_y_tag(m):
     escribe(m, "Ana", "¿Salimos mañana?")
     assert a_quienes(m) == ["b", "c"]   # no a Ana
@@ -82,17 +77,43 @@ def test_no_con_notificaciones_apagadas_y_pausado_si_recibe(m):
     assert a_quienes(m) == ["c"]
 
 
-def test_tope_una_por_minuto_y_grupo(m, monkeypatch):
-    reloj(monkeypatch, 0)
+def test_cada_mensaje_manda_su_push_urgente(m):
     escribe(m, "Ana", "uno")
-    escribe(m, "Beto", "dos")   # misma ventana: Carla ya no recibe; Ana sí (aún no había recibido ninguna)
-    assert a_quienes(m) == ["a", "b", "c"]
+    escribe(m, "Ana", "dos")
+    escribe(m, "Beto", "tres")
+    assert a_quienes(m) == ["a", "b", "b", "c", "c", "c"]   # sin tope por minuto
+    assert {e.cabeceras["Urgency"] for e in m.ctx.push_enviados} == {"high"}
+    assert {e.cabeceras["TTL"] for e in m.ctx.push_enviados} == {str(push.TTL_URGENTE_S)}
+
+
+def test_lo_demas_sigue_normal(m):
+    with m.ctx.sesiones() as db:
+        push.notificar(db, m.ctx.settings, db.get(Usuario, m.ids["Ana"]), "prueba", lambda i: ("t", "c"), "/", "x", mandar=m.ctx.app.state.mandar_push)
+    assert m.ctx.push_enviados[-1].cabeceras["Urgency"] == "normal"
+    assert m.ctx.push_enviados[-1].cabeceras["TTL"] == str(push.TTL_S)
+
+
+def test_fuera_quita_la_presencia_y_vuelve_a_avisar(m):
+    cl = m.cl["Carla"]
+    cl.get(f"/api/grupos/{m.gid}/chat")   # el sondeo: presencia
+    escribe(m, "Ana", "uno")
+    assert a_quienes(m) == ["b"]   # Carla lo tiene abierto
     m.ctx.push_enviados.clear()
-    escribe(m, "Ana", "tres")   # sigue en la misma ventana: nadie
-    assert a_quienes(m) == []
-    reloj(monkeypatch, 2)
-    escribe(m, "Ana", "cuatro")
+    r = cl.post(f"/api/grupos/{m.gid}/chat/leido", data={"csrf": csrf_de(cl.get("/grupos/nuevo").text), "fuera": "1"})
+    assert r.status_code == 200
+    with m.ctx.sesiones() as db:
+        assert db.scalar(sa.select(ChatLeido.visto).where(ChatLeido.usuario_id == m.ids["Carla"])) is None
+    escribe(m, "Ana", "dos")
     assert a_quienes(m) == ["b", "c"]
+    cl.get(f"/api/grupos/{m.gid}/chat?despues=0")   # vuelve: la primera pregunta escribe `visto` de inmediato
+    with m.ctx.sesiones() as db:
+        assert db.scalar(sa.select(ChatLeido.visto).where(ChatLeido.usuario_id == m.ids["Carla"])) is not None
+
+
+def test_previa_no_toca_visto(m):
+    m.cl["Carla"].get(f"/api/grupos/{m.gid}/chat?previa=1")
+    with m.ctx.sesiones() as db:
+        assert db.scalar(sa.select(ChatLeido.visto).where(ChatLeido.usuario_id == m.ids["Carla"])) is None
 
 
 def test_en_ingles_y_modo_sencillo(m):

@@ -66,17 +66,17 @@ def comentario(db, settings, autor: Usuario, dueno_id: int, clave: str, mandar=N
         return 0
 
 
-def chat_mensaje(db, settings, autor: Usuario, grupo_id: int, texto: str, mandar=None) -> int:
+def chat_mensaje(db, settings, autor: Usuario, grupo_id: int, texto: str, mandar=None, mensaje_id: int | None = None) -> int:
     """Un mensaje de persona del chat avisa a los demás miembros del grupo (pausados incluidos: siguen leyendo), menos a quien lo
     silenció, a quien tuvo el chat abierto hace < 30 s y a quien tiene apagado el tipo «chat». Un solo lote de envío (3 s en total).
-    Tope: a cada persona una push por grupo y por minuto (clave con la ventana de tiempo: lo de esa ventana no se repite aunque
-    el mensaje sea otro). `tag` `chat-<id>`: el teléfono muestra una sola notificación por grupo."""
+    Cada mensaje manda su push (clave `chat:<grupo>:<mensaje>`: solo evita repetir el mismo); salen urgentes (`Urgency: high`).
+    `tag` `chat-<id>`: el teléfono muestra una sola notificación por grupo (el sw la renueva con cada mensaje)."""
     try:
         g = db.get(Grupo, grupo_id)
         if g is None:
             return 0
         presente = ahora() - timedelta(seconds=CHAT_PRESENTE_S)
-        ventana = ahora().strftime("%Y%m%d%H%M")
+        marca = mensaje_id if mensaje_id is not None else ahora().strftime("%Y%m%d%H%M%S%f")
         corto = " ".join(texto.split())
         corto = corto if len(corto) <= CHAT_TEXTO else corto[:CHAT_TEXTO - 1].rstrip() + "…"
         filas = db.execute(
@@ -90,7 +90,7 @@ def chat_mensaje(db, settings, autor: Usuario, grupo_id: int, texto: str, mandar
                 continue
             quien = _de_pila(autor, push.idioma_de(u))
             t = lambda idioma, quien=quien: (i18n.t("notif.prueba_t", idioma), i18n.t("notif.chat_x", idioma, nombre=quien, grupo=g.nombre, texto=corto))   # noqa: E731
-            avisos.append(push.Aviso(u, "chat", t, _url_grupo(u, grupo_id, "/chat"), f"chat-{grupo_id}", f"chat:{grupo_id}:{ventana}"))
+            avisos.append(push.Aviso(u, "chat", t, _url_grupo(u, grupo_id, "/chat"), f"chat-{grupo_id}", f"chat:{grupo_id}:{marca}", urgente=True))
         return push.notificar_varios(db, settings, avisos, mandar) if avisos else 0
     except Exception as e:   # noqa: BLE001
         log.warning("avisos: chat (%s)", type(e).__name__)

@@ -24,7 +24,7 @@ log = logging.getLogger(__name__)
 MAX_TEXTO = 500
 POR_PAGINA = 50
 MAX_POR_MINUTO = 20
-VISTO_CADA_S = 15        # cada cuánto el sondeo renueva `chat_leido.visto` (F4: sin push a quien lo tuvo abierto hace < 30 s)
+VISTO_CADA_S = 15        # cada cuánto el sondeo renueva `chat_leido.visto` (sin push a quien lo tuvo abierto hace < 30 s); `fuera=1` lo pone en nulo y la siguiente pregunta lo escribe de inmediato
 TIPOS_AUTO = ("corrida", "caminata", "ciudad", "llegada", "semana", "plan", "carrera", "record")
 _SIN_AUTOR = ("ciudad", "llegada")   # avisos del grupo entero: no necesitan nombre
 
@@ -247,7 +247,7 @@ def api_enviar(gid: int, request: Request, form=Depends(formulario), usuario=Dep
     _leido(db, gid, usuario.id).ultimo_id = max(_leido(db, gid, usuario.id).ultimo_id, m.id)   # lo propio no cuenta como sin leer
     db.commit()
     respuesta = _armar(db, request, usuario, gid, miembro.rol == "admin", [m])[0]
-    avisos.chat_mensaje(db, settings, usuario, gid, texto, request.app.state.mandar_push)
+    avisos.chat_mensaje(db, settings, usuario, gid, texto, request.app.state.mandar_push, m.id)
     return respuesta
 
 
@@ -261,6 +261,12 @@ def api_leido(gid: int, request: Request, form=Depends(formulario), usuario=Depe
     err, _ = _entrada(db, usuario, gid)
     if err is not None:
         return err
+    if str(form.get("fuera", "")).lower() in ("1", "on", "true"):   # «ya no estoy en el chat»: la siguiente push sí llega
+        fila = db.scalar(select(ChatLeido).where(ChatLeido.grupo_id == gid, ChatLeido.usuario_id == usuario.id))
+        if fila is not None:
+            fila.visto = None
+            db.commit()
+        return {"fuera": True}
     try:
         pedido = int(form.get("ultimo_id", ""))
     except ValueError:

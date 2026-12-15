@@ -39,6 +39,7 @@ DIAS_CLAVES = 60             # `notificaciones_enviadas` se poda al insertar
 TOPE_S = 3.0                 # tiempo total de un envío (todos los dispositivos en paralelo)
 VIDA_JWT = timedelta(hours=11)   # RFC 8292: máximo 24 h; aquí menos de 12
 TTL_S = 86400
+TTL_URGENTE_S = 3600   # chat: un mensaje de hace más de una hora ya no sirve como aviso
 MAX_PAYLOAD = 3000           # bytes del JSON antes de cifrar
 ETIQUETA_VAPID = b"ahilallevas/vapid/v1"
 ORDEN_P256 = 0xFFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632551
@@ -210,9 +211,10 @@ class Aviso:
     url: str
     tag: str
     clave: str | None = None
+    urgente: bool = False   # `Urgency: high` y TTL corto (chat): Android en reposo no la retrasa
 
 
-def notificar(db, settings, usuario, tipo: str, texto_de, url: str, tag: str, clave: str | None = None, mandar=None) -> int:
+def notificar(db, settings, usuario, tipo: str, texto_de, url: str, tag: str, clave: str | None = None, mandar=None, urgente: bool = False) -> int:
     """Avisa a los dispositivos de `usuario` y devuelve cuántos aceptaron el aviso. Nunca lanza. Hace commit.
 
     - Con las notificaciones de la cuenta apagadas (o nunca encendidas) no sale nada, tampoco la de prueba.
@@ -220,9 +222,10 @@ def notificar(db, settings, usuario, tipo: str, texto_de, url: str, tag: str, cl
     - `texto_de(idioma) -> (titulo, cuerpo)`: arma el texto en el idioma de la cuenta de quien lo recibe.
     - `url`: ruta propia a la que lleva el toque; `tag`: agrupa o reemplaza avisos del mismo asunto.
     - `clave`: si se da, el aviso sale una sola vez por persona (inserción única); sin ella no se deduplica.
+    - `urgente`: la cabecera `Urgency` sale `high` y el TTL `TTL_URGENTE_S` (lo demás: `normal` y un día).
     - `mandar(envios) -> [códigos]`: cámbialo en pruebas (`app.state.mandar_push`); por defecto `mandar_http`.
     """
-    return notificar_varios(db, settings, [Aviso(usuario, tipo, texto_de, url, tag, clave)], mandar)
+    return notificar_varios(db, settings, [Aviso(usuario, tipo, texto_de, url, tag, clave, urgente)], mandar)
 
 
 def notificar_varios(db, settings, avisos: list, mandar=None) -> int:
@@ -316,7 +319,8 @@ def _preparar(db, settings, a: Aviso):
     for _, endpoint, p256dh, auth in destinos:
         try:
             envios.append(Envio(endpoint, {"Authorization": cabecera_vapid(settings, endpoint), "Content-Encoding": "aes128gcm",
-                                            "Content-Type": "application/octet-stream", "TTL": str(TTL_S), "Urgency": "normal"},
+                                            "Content-Type": "application/octet-stream", "TTL": str(TTL_URGENTE_S if a.urgente else TTL_S),
+                                            "Urgency": "high" if a.urgente else "normal"},
                                 cifrar(payload, desb64(p256dh), desb64(auth))))
         except Exception:   # noqa: BLE001  (llaves guardadas dañadas: ese dispositivo se salta)
             envios.append(None)

@@ -23,7 +23,7 @@ Acordado con Pedro el 2026-12-14. Dos cosas: (1) ver las corridas de las persona
   No mandan push propia (ya existe la push «grupo» para eso).
 - Dónde vive: la página del grupo tiene dos pestañas **Grupo | Chat** (`#juntos/<id>` y `#juntos/<id>/chat`). Globito de sin leer en la
   pestaña y en la fila del grupo en «Tus grupos». También en modo sencillo (en su tarjeta de grupo).
-- En vivo: mientras el chat está a la vista, la página pregunta cada 4 s por mensajes nuevos (más lento tras 2 min sin novedad; nada con la
+- En vivo: mientras el chat está a la vista, la página pregunta cada 3 s por mensajes nuevos (cada 6 s tras 2 min sin novedad; nada con la
   app en segundo plano). Si llega una push del chat con la app abierta, el service worker avisa a la página y pide de inmediato.
   Sin conexión abierta permanente (ocupa carriles del único servidor).
 - Push «chat» (tipo nuevo con su interruptor en `/notificaciones`) por mensaje de persona; cada grupo se puede silenciar. Una sola notificación
@@ -87,3 +87,9 @@ Acordado con Pedro el 2026-12-14. Dos cosas: (1) ver las corridas de las persona
   `previa=1` (no cuenta como presencia ni toca `visto`), así la pestaña Chat abre sin espera.
 - El sondeo no escribe la presencia (`visto`) en cada pregunta, solo cada 15 s; en modo sencillo la notificación del chat abre el chat.
 - Limitación conocida: las reacciones y los borrados de mensajes ya cargados no se ven hasta reabrir el chat (el sondeo solo trae mensajes nuevos).
+- Notificaciones (2026-12-15): la push del chat sale urgente (`Urgency: high`, TTL 1 h) para que Android en reposo no la retrase; cada mensaje
+  manda la suya (se quitó el tope de una por minuto; la clave de dedupe es `chat:<grupo>:<mensaje>`); `sw.js` la muestra con `renotify` (una sola
+  notificación por grupo, pero vibra con cada mensaje).
+- Presencia real: al salir del panel Chat (otro panel u otra página, pestaña oculta, `pagehide`) la página manda `POST .../chat/leido` con
+  `fuera=1` y `visto` queda en nulo; al volver, la primera pregunta lo escribe de inmediato. `previa=1` sigue sin tocarlo.
+- Sondeo: 3 s (6 s tras 2 min sin novedad).
