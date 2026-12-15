@@ -1,0 +1,83 @@
+# Vestuario de la zona camino_primitivo: lo que el monito gana en cada lugar (una entrada por id de lugar de viaje/camino_primitivo.yaml, menos la salida).
+# `cosa`: id fijo (único en todas las zonas; su nombre está en i18n viaje.cosa.<id>). `ranura` o `sobre` (mejora de otra cosa de esta zona). El orden del
+# archivo es el del catálogo (desempata cuál va puesta). `dato`/`dato_en`: la frase del globito, 100 caracteres o menos. Reglas: PLAN_VESTUARIO.md.
+grado:
+  cosa: baston
+  ranura: mano
+  dato: "Grado es el final de la primera etapa desde Oviedo. Ya tienes con qué apoyarte, tu bastón."
+  dato_en: "Grado ends the first stage out of Oviedo. Now you have something to lean on, your walking stick."
+salas:
+  cosa: cinta_roja
+  sobre: baston
+  dato: "Salas guarda su torre medieval y su colegiata. Tu bastón estrena una cinta roja."
+  dato_en: "Salas keeps its medieval tower and collegiate church. Your stick gets a red ribbon."
+tineo:
+  cosa: botas
+  ranura: pies
+  dato: "Tras Tineo empieza lo duro de la montaña asturiana. Para eso, unas buenas botas."
+  dato_en: "After Tineo the hard Asturian mountains begin. For that, a good pair of boots."
+pola_allande:
+  cosa: empunadura
+  sobre: baston
+  dato: "Pola de Allande queda en plena montaña asturiana. Tu bastón gana empuñadura de cuero."
+  dato_en: "Pola de Allande sits in the Asturian mountains. Your stick gets a leather grip."
+grandas:
+  cosa: calcetines
+  sobre: botas
+  dato: "Grandas de Salime cierra Asturias, junto a su embalse. Calcetines de lana, para tus botas."
+  dato_en: "Grandas de Salime is among the last of Asturias, by its reservoir. Wool socks for your boots."
+fonsagrada:
+  cosa: mochila
+  ranura: espalda
+  dato: "A Fonsagrada está en lo alto de la sierra, ya en Galicia. Aquí cargas tu mochila."
+  dato_en: "A Fonsagrada sits high in the mountains, already in Galicia. Here you carry your backpack."
+cadavo:
+  cosa: calabaza
+  sobre: baston
+  dato: "En O Cádavo el peregrino cuelga su calabaza para el agua. Ya cuelga la tuya."
+  dato_en: "In O Cádavo pilgrims hang a gourd for water. Yours now hangs from your stick."
+lugo:
+  cosa: torrecita
+  sobre: mochila
+  dato: "La muralla romana de Lugo aún rodea la ciudad. Tu mochila lleva una torrecita de recuerdo."
+  dato_en: "Lugo's Roman wall still surrounds the city. Your backpack carries a little turret souvenir."
+san_romao:
+  cosa: sombrero
+  ranura: cabeza
+  dato: "San Romao da Retorta, pura campiña gallega, el sol pega, y ya tienes sombrero."
+  dato_en: "San Romao da Retorta is pure Galician countryside, the sun bites, and now you have a hat."
+melide:
+  cosa: capa
+  ranura: hombros
+  dato: "Melide es la capital del pulpo a feira. Y la lluvia gallega pide una buena capa."
+  dato_en: "Melide is the capital of pulpo a feira. And Galician rain calls for a good cape."
+arzua:
+  cosa: concha
+  sobre: mochila
+  dato: "Arzúa hace uno de los quesos más famosos de Galicia. Ya llevas la concha del peregrino."
+  dato_en: "Arzúa makes one of Galicia's most famous cheeses. Now you wear the pilgrim's shell."
+santiago:
+  cosa: tubo_compostela
+  sobre: mochila
+  dato: "En Santiago se entrega la Compostela a quien llega. La guardas en su tubo, en la mochila."
+  dato_en: "In Santiago the Compostela is given to those who arrive. You keep it in its tube, in your backpack."
+negreira:
+  cosa: flor_sombrero
+  sobre: sombrero
+  dato: "Desde Santiago, Negreira abre el tramo hacia Fisterra. Tu sombrero estrena una flor."
+  dato_en: "Negreira opens the stretch from Santiago to Fisterra. Your hat gets a flower."
+olveiroa:
+  cosa: borla
+  sobre: calabaza
+  dato: "Olveiroa es un pueblito de hórreos en el camino a Fisterra. Tu calabaza estrena una borla."
+  dato_en: "Olveiroa is a small village of granaries on the way to Fisterra. Your gourd gets a tassel."
+cee:
+  cosa: estrella_mar
+  sobre: mochila
+  dato: "Cee se asoma a la ría de Corcubión, ya cerca del mar. Tu mochila lleva una estrella de mar."
+  dato_en: "Cee looks onto the Corcubión estuary, near the sea. Your backpack carries a starfish."
+fisterra:
+  cosa: concha_oro
+  sobre: concha
+  dato: "Fisterra, el fin del mundo, donde el sol se hunde en el mar. Tu concha ahora es dorada."
+  dato_en: "Fisterra, the end of the world, where the sun sinks into the sea. Your shell is now golden."

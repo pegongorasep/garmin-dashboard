@@ -240,3 +240,82 @@ def catalogo_objetos(idioma: str = IDIOMA_BASE) -> list:
                                               "falta": {"lugar": sigue["nombre"], "km": round(sigue["km"] - km, 1)}})
     return [{"id": lid, "lugar": nombres.get(lid, (lid, ""))[0], "pais": nombres.get(lid, (lid, ""))[1], "objeto": o["objeto"], "donde": o["donde"],
              "dato": o["dato_en"] if idioma == "en" and o["dato_en"] else o["dato"], "tarjeta": tarjetas.get(lid)} for lid, o in objetos().items()]
+
+
+# ---- Vestuario (docs/PLAN_VESTUARIO.md): `viaje/vestuario/<zona>.yaml`, lo que el monito gana en cada lugar ----
+RANURAS = ("cabeza", "cuello", "hombros", "torso", "pecho", "espalda", "cintura", "muneca", "pies", "mano")   # en el orden en que se pinta
+ID_COSA = re.compile(r"[a-z_]{3,16}")
+MAX_FRASE = 100
+_VESTUARIO: dict = {}
+
+
+def _zona_de(pais: dict) -> tuple[set, list]:
+    """(lugares de la zona sin la salida, rutas como listas de ids en orden) de un país ya validado."""
+    rutas = [[p["id"] for p in r["paradas"]] for r in pais["rutas"] + pais["grupo"]]
+    return {i for r in rutas for i in r} - {pais["inicio"]["id"]}, rutas
+
+
+def validar_vestuario(crudo, zona: str, pais: dict) -> dict:
+    """El vestuario de una zona ya armado: {zona, lugares {id de lugar: {cosa, ranura|None, sobre|None, dato, dato_en}} (en el orden del archivo),
+    cosas {id de cosa: {lugar, ranura|None, sobre|None, orden}}}. `pais` es `cargar(zona)`. Truena con `ViajeError` (en español) si algo no cuadra."""
+    donde = f"vestuario/{zona}"
+    if not isinstance(crudo, dict) or not crudo:
+        raise ViajeError(f"{donde}: el archivo debe ser un mapa de lugar -> cosa")
+    lugares_zona, rutas = _zona_de(pais)
+    lugares, cosas = {}, {}
+    for orden, (lid, x) in enumerate(crudo.items()):
+        _id_lugar(lid, donde)
+        if lid not in lugares_zona:
+            raise ViajeError(f"{donde}: el lugar «{lid}» no existe en la zona {zona} (o es su salida, que no da nada)")
+        if not isinstance(x, dict):
+            raise ViajeError(f"{donde}/{lid}: pide cosa, ranura (o sobre), dato y dato_en")
+        cosa = x.get("cosa")
+        if not isinstance(cosa, str) or not ID_COSA.fullmatch(cosa):
+            raise ViajeError(f"{donde}/{lid}: «{cosa}» no es un id de cosa (3 a 16 letras minúsculas o guion bajo)")
+        if cosa in cosas:
+            raise ViajeError(f"{donde}/{lid}: la cosa «{cosa}» está repetida (también en {cosas[cosa]['lugar']})")
+        ranura, sobre = x.get("ranura"), x.get("sobre")
+        if (ranura is None) == (sobre is None):
+            raise ViajeError(f"{donde}/{lid}: «{cosa}» lleva ranura o sobre, una de las dos (no ambas ni ninguna)")
+        if ranura is not None and ranura not in RANURAS:
+            raise ViajeError(f"{donde}/{lid}: la ranura «{ranura}» no es válida ({', '.join(RANURAS)})")
+        for k in ("dato", "dato_en"):
+            frase = x.get(k)
+            if not isinstance(frase, str) or not frase.strip():
+                raise ViajeError(f"{donde}/{lid}: falta {k}")
+            if len(frase) > MAX_FRASE:
+                raise ViajeError(f"{donde}/{lid}: {k} tiene {len(frase)} caracteres (máximo {MAX_FRASE})")
+        lugares[lid] = {"cosa": cosa, "ranura": ranura, "sobre": sobre, "dato": x["dato"], "dato_en": x["dato_en"]}
+        cosas[cosa] = {"lugar": lid, "ranura": ranura, "sobre": sobre, "orden": orden}
+    faltan = sorted(lugares_zona - set(lugares))
+    if faltan:
+        raise ViajeError(f"{donde}: estos lugares no dan ninguna cosa: {', '.join(faltan)}")
+    for cosa, c in cosas.items():
+        if c["sobre"] is None:
+            continue
+        if c["sobre"] not in cosas:
+            raise ViajeError(f"{donde}: «{cosa}» es mejora de «{c['sobre']}», que no está en la misma zona")
+        base = cosas[c["sobre"]]["lugar"]
+        for ruta in rutas:
+            if c["lugar"] in ruta and (base not in ruta or ruta.index(base) > ruta.index(c["lugar"])):
+                raise ViajeError(f"{donde}: «{cosa}» es mejora de «{c['sobre']}», pero en alguna ruta ({ruta[-1]}) no pasas antes por {base}")
+    return {"zona": zona, "lugares": lugares, "cosas": cosas}
+
+
+def vestuario(zona: str) -> dict:
+    """El vestuario validado de una zona (una vez por proceso; ver `validar_vestuario`). Las cosas son únicas en TODAS las zonas."""
+    if not _VESTUARIO:
+        todas = {}
+        for z in PAISES:
+            crudo = yaml.safe_load((CARPETA / "vestuario" / f"{z}.yaml").read_text(encoding="utf-8"))
+            todas[z] = validar_vestuario(crudo, z, cargar(z))
+        vistas: dict = {}
+        for z, v in todas.items():
+            for cosa in v["cosas"]:
+                if cosa in vistas:
+                    raise ViajeError(f"vestuario: la cosa «{cosa}» está en las zonas {vistas[cosa]} y {z}")
+                vistas[cosa] = z
+        _VESTUARIO.update(todas)
+    if zona not in _VESTUARIO:
+        raise ViajeError(f"zona desconocida: {zona}")
+    return _VESTUARIO[zona]

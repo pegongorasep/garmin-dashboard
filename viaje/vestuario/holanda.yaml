@@ -1,0 +1,93 @@
+# Vestuario de la zona holanda: lo que el monito gana en cada lugar (una entrada por id de lugar de viaje/holanda.yaml, menos la salida).
+# `cosa`: id fijo (único en todas las zonas; su nombre está en i18n viaje.cosa.<id>). `ranura` o `sobre` (mejora de otra cosa de esta zona). El orden del
+# archivo es el del catálogo (desempata cuál va puesta). `dato`/`dato_en`: la frase del globito, 100 caracteres o menos. Reglas: PLAN_VESTUARIO.md.
+leiden:
+  cosa: lentes_redondos
+  ranura: pecho
+  dato: "Leiden tiene la universidad más antigua de los Países Bajos, de 1575. Tus lentes de estudiante."
+  dato_en: "Leiden has the oldest university in the Netherlands, from 1575. Your student glasses."
+keukenhof:
+  cosa: corona_tulipanes
+  ranura: cabeza
+  dato: "Keukenhof planta cada año alrededor de siete millones de bulbos. A ti te coronan con tulipanes."
+  dato_en: "Keukenhof plants about seven million bulbs every year. You get crowned with tulips."
+delft:
+  cosa: bufanda_delft
+  ranura: cuello
+  dato: "La cerámica azul de Delft nació imitando la porcelana china. Tu bufanda lleva el mismo azul."
+  dato_en: "Delft blue ceramics began as imitation Chinese porcelain. Your scarf has the same blue."
+rotterdam:
+  cosa: mochila_cubo
+  ranura: espalda
+  dato: "Las casas cubo de Róterdam están inclinadas 45°. Tu mochila cubo también presume."
+  dato_en: "Rotterdam's cube houses are tilted 45°. Your cube backpack shows off too."
+kinderdijk:
+  cosa: zuecos
+  ranura: pies
+  dato: "Kinderdijk tiene 19 molinos de viento del siglo XVIII, Patrimonio de la UNESCO. Zuecos para verlos."
+  dato_en: "Kinderdijk has 19 windmills from the 18th century, a UNESCO site. Clogs to see them."
+haarlem:
+  cosa: gorra_tulipan
+  ranura: cabeza
+  dato: "El Harlem de Nueva York se llama así por Haarlem. Tú llévate esta gorra con tulipán."
+  dato_en: "New York's Harlem is named after Haarlem. You take this cap with a tulip."
+amsterdam:
+  cosa: playera_rayas
+  ranura: torso
+  dato: "Ámsterdam tiene más de mil puentes sobre sus canales. Playera a rayas, de marinero de puente."
+  dato_en: "Amsterdam has over a thousand bridges across its canals. A striped shirt, bridge sailor style."
+utrecht:
+  cosa: rinonera_stroop
+  ranura: cintura
+  dato: "La Torre Dom de Utrecht mide 112 m, la torre de iglesia más alta del país. Riñonera de waffle."
+  dato_en: "Utrecht's Dom Tower is 112 m, the tallest church tower in the country. A waffle fanny pack."
+amersfoort:
+  cosa: medalla_mondrian
+  ranura: pecho
+  dato: "El pintor Piet Mondrian nació en Amersfoort. Tu medalla lleva sus colores primarios y su cuadrícula."
+  dato_en: "Painter Piet Mondrian was born in Amersfoort. Your medal has his primary colors and grid."
+zwolle:
+  cosa: pulsera_plata
+  ranura: muneca
+  dato: "Zwolle fue ciudad de la Liga Hanseática y aún conserva su puerta, la Sassenpoort. Pulsera de plata."
+  dato_en: "Zwolle was a Hanseatic city and still keeps its Sassenpoort gate. A silver bracelet."
+giethoorn:
+  cosa: botas_hule
+  ranura: pies
+  dato: "En Giethoorn casi todo se recorre en barquita por los canales. Botas de hule, por si salpica."
+  dato_en: "In Giethoorn you get around mostly by little boat on the canals. Rubber boots, in case of splashes."
+eindhoven:
+  cosa: foquito
+  ranura: cabeza
+  dato: "Philips nació en Eindhoven fabricando focos. Tú te llevas uno prendido sobre la cabeza, de recuerdo."
+  dato_en: "Philips began in Eindhoven making light bulbs. You take one, lit, above your head."
+maastricht:
+  cosa: bufanda_roja
+  ranura: cuello
+  dato: "En Maastricht se firmó en 1992 el tratado que dio origen al euro. Esta bufanda, de recuerdo."
+  dato_en: "In 1992 the treaty that created the euro was signed in Maastricht. This scarf, as a souvenir."
+arnhem:
+  cosa: cantimplora
+  ranura: cintura
+  dato: "Arnhem tiene un museo al aire libre con casas y molinos de todo el país. Llena tu cantimplora."
+  dato_en: "Arnhem has an open-air museum with houses and windmills from all over the country. Fill your flask."
+groninga:
+  cosa: playera_naranja
+  ranura: torso
+  dato: "En Groninga más de la mitad de los viajes por la ciudad son en bici. Playera naranja de equipo."
+  dato_en: "In Groningen over half of city trips are by bike. Orange shirt, team style."
+leeuwarden:
+  cosa: patines
+  ranura: espalda
+  dato: "La Elfstedentocht, la carrera de 200 km sobre hielo, sale de Leeuwarden. Cuelga tus patines."
+  dato_en: "The Elfstedentocht, a 200 km race on ice, starts from Leeuwarden. Hang up your skates."
+den_oever:
+  cosa: impermeable
+  ranura: hombros
+  dato: "Den Oever es donde empieza la Afsluitdijk, un dique de 32 km contra el mar. Impermeable amarillo."
+  dato_en: "Den Oever is where the Afsluitdijk begins, a 32 km dike against the sea. Yellow raincoat."
+alkmaar:
+  cosa: sombrero_quesero
+  ranura: cabeza
+  dato: "En el mercado de quesos de Alkmaar se cargan los quesos a mano desde hace siglos. Sombrero quesero."
+  dato_en: "In Alkmaar's cheese market the cheeses have been carried by hand for centuries. Cheese hat."

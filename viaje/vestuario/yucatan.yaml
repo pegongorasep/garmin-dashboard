@@ -1,0 +1,68 @@
+# Vestuario de la zona yucatan: lo que el monito gana en cada lugar (una entrada por id de lugar de viaje/yucatan.yaml, menos la salida).
+# `cosa`: id fijo (único en todas las zonas; su nombre está en i18n viaje.cosa.<id>). `ranura` o `sobre` (mejora de otra cosa de esta zona). El orden del
+# archivo es el del catálogo (desempata cuál va puesta). `dato`/`dato_en`: la frase del globito, 100 caracteres o menos. Reglas: PLAN_VESTUARIO.md.
+dzibilchaltun:
+  cosa: jade
+  ranura: cuello
+  dato: "En Dzibilchaltún el sol cruza el Templo de las Siete Muñecas en el equinoccio. Tú, collar de jade."
+  dato_en: "At Dzibilchaltún the sun lines up with the Temple of the Seven Dolls at the equinox. Jade necklace."
+tixkokob:
+  cosa: hamaca
+  ranura: espalda
+  dato: "Tixkokob es famoso por sus hamacas tejidas a mano. Llévate una enrollada, por si el camino cansa."
+  dato_en: "Tixkokob is famous for its handwoven hammocks. Take one rolled up, in case the road tires you."
+progreso:
+  cosa: lentes_sol
+  ranura: pecho
+  dato: "El muelle de Progreso se adentra más de 6 km en el mar. Cuelga tus lentes de sol de la playera."
+  dato_en: "Progreso's pier reaches over 6 km into the sea. Hang your sunglasses on your shirt."
+hoctun:
+  cosa: huaraches
+  ranura: pies
+  dato: "Hoctún queda en la ruta de Mérida hacia el oriente, ya con mucho sol. Unos huaraches, para el calor."
+  dato_en: "Hoctún lies on the road east of Mérida, already under heavy sun. Huaraches for the heat."
+izamal:
+  cosa: playera_amarilla
+  ranura: torso
+  dato: "Izamal es la ciudad amarilla: casi todo está pintado de amarillo y ocre. Tu playera ya combina."
+  dato_en: "Izamal is the yellow city: almost everything is painted yellow and ochre. Your shirt matches."
+chichen_itza:
+  cosa: pin_kukulkan
+  ranura: pecho
+  dato: "En los equinoccios la sombra de Kukulkán parece bajar por El Castillo. Llévate su pin."
+  dato_en: "At the equinoxes Kukulkán's shadow seems to slide down El Castillo. Take its pin."
+uxmal:
+  cosa: faja_grecas
+  ranura: cintura
+  dato: "La Pirámide del Adivino, en Uxmal, tiene forma ovalada y fachadas con grecas. Ya tienes tu faja."
+  dato_en: "The Pyramid of the Magician at Uxmal is oval, with fretwork facades. Now you have your sash."
+hopelchen:
+  cosa: jipi
+  ranura: cabeza
+  dato: "Hopelchén significa «cinco pozos» en maya, y por ahí el sol aprieta. Para eso, este jipi."
+  dato_en: "Hopelchén means «five wells» in Maya, and the sun is strong there. For that, this jipi."
+campeche:
+  cosa: paliacate
+  ranura: cuello
+  dato: "Campeche se amuralló contra los piratas y sus baluartes siguen en pie. Tú, paliacate pirata."
+  dato_en: "Campeche built walls against pirates and its bulwarks still stand. You get a pirate bandana."
+valladolid:
+  cosa: guayabera
+  ranura: torso
+  dato: "En pleno centro de Valladolid hay un cenote, el Zací. Para refrescarse, guayabera."
+  dato_en: "Right in downtown Valladolid there is a cenote, the Zací. To cool off, a guayabera."
+cancun:
+  cosa: toalla
+  ranura: hombros
+  dato: "Cancún nació en los años 70 como destino planeado, en una franja casi sin gente. Toalla al hombro."
+  dato_en: "Cancún was born in the 1970s as a planned resort on an almost empty strip. Towel on your shoulder."
+bacalar:
+  cosa: pulsera_siete
+  ranura: muneca
+  dato: "La laguna de Bacalar es famosa por sus siete tonos de azul. Tu pulsera tiene siete colores."
+  dato_en: "Bacalar lagoon is famous for its seven shades of blue. Your bracelet has seven colors."
+tulum:
+  cosa: sombrero_playa
+  ranura: cabeza
+  dato: "Tulum es una ciudad maya amurallada frente al mar Caribe. Se acabó el camino: sombrero de playa."
+  dato_en: "Tulum is a walled Maya city facing the Caribbean. The road ends: beach hat."

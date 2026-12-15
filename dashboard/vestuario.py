@@ -1,0 +1,64 @@
+"""Vestuario del monito (docs/PLAN_VESTUARIO.md): qué ganó una persona y qué lleva puesto. Puro: sin consultas ni reloj.
+El catálogo sale de `viaje.vestuario(zona)`; la web solo le pasa los lugares cruzados."""
+from viaje import RANURAS, vestuario
+
+
+def coleccion(zona: str, lugares_cruzados) -> list:
+    """Las cosas ganadas en `zona`, en orden de cuándo se ganaron (la más vieja primero; si empatan, el orden del catálogo).
+    `lugares_cruzados`: ids de lugar o pares (id, fecha); sin fecha, el orden dado es el orden de ganar. Lo que no es de la zona (la salida,
+    otro país) no da nada y cada cosa sale una sola vez (con su fecha más vieja). -> [{cosa, lugar, ranura, sobre, fecha}]"""
+    cat = vestuario(zona)
+    vistas: dict = {}
+    for n, x in enumerate(lugares_cruzados):
+        lid, fecha = x if isinstance(x, (tuple, list)) else (x, None)
+        entrada = cat["lugares"].get(lid)
+        if entrada is None:
+            continue
+        cosa = entrada["cosa"]
+        c = cat["cosas"][cosa]
+        clave = (fecha is None, fecha or 0, 0 if fecha is not None else n, c["orden"])
+        if cosa not in vistas or clave < vistas[cosa][0]:
+            vistas[cosa] = (clave, {"cosa": cosa, "lugar": lid, "ranura": c["ranura"], "sobre": c["sobre"], "fecha": fecha})
+    return [v for _, v in sorted(vistas.values(), key=lambda t: t[0])]
+
+
+def puesto(coleccion: list, elecciones: dict | None = None) -> list:
+    """Los ids de cosa que lleva el monito, en el orden en que se pintan (por ranura; cada mejora justo después de su base).
+    - Una cosa por ranura: la más nueva de la colección (la última de la lista).
+    - `elecciones` {ranura: id de cosa o None}: pone una cosa anterior de esa ranura o la quita (None). Lo que no cuadra (cosa que no se
+      ganó, de otra ranura, ranura rara) se ignora.
+    - Una mejora (`sobre`) va solo si su base va puesta (también en cadena: concha dorada sobre concha sobre mochila)."""
+    elecciones = elecciones or {}
+    ranuras: dict = {}
+    for c in coleccion:
+        if c["ranura"] is not None:
+            ranuras[c["ranura"]] = c["cosa"]
+    ganadas = {c["cosa"]: c for c in coleccion}
+    for r, cosa in elecciones.items():
+        if r not in RANURAS:
+            continue
+        if cosa is None:
+            ranuras.pop(r, None)
+        elif cosa in ganadas and ganadas[cosa]["ranura"] == r:
+            ranuras[r] = cosa
+    bases = [ranuras[r] for r in RANURAS if r in ranuras]
+    mejoras = [c for c in coleccion if c["sobre"] is not None]
+    puestas = set(bases)
+    cambio = True
+    while cambio:   # una mejora entra cuando su base ya entró
+        cambio = False
+        for c in mejoras:
+            if c["cosa"] not in puestas and c["sobre"] in puestas:
+                puestas.add(c["cosa"])
+                cambio = True
+    out: list = []
+
+    def poner(cosa):
+        out.append(cosa)
+        for c in mejoras:
+            if c["sobre"] == cosa and c["cosa"] in puestas:
+                poner(c["cosa"])
+
+    for cosa in bases:
+        poner(cosa)
+    return out
