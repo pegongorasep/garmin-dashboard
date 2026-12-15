@@ -210,7 +210,7 @@ def _sello(db: Session, usuario_id: int, pais: str, ruta: str, fecha: date, sent
     vez por llegada (`revisar`)."""
     mio = (Sello.usuario_id == usuario_id, Sello.ruta == ruta, Sello.clave == "p")
     columna = Sello.regresos if sentido == "regreso" else Sello.idas
-    if db.execute(sa.update(Sello).where(*mio).values({columna: columna + 1})).rowcount:
+    if db.execute(sa.update(Sello).where(*mio).values({columna: columna + 1, **({} if sentido == "regreso" else {"de_paso": None})})).rowcount:
         return
     regreso = sentido == "regreso"   # un regreso siempre tiene ya su sello (el de la ida); esto es por si acaso
     try:

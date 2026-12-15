@@ -142,7 +142,7 @@ def test_ciudad_una_sola_vez_y_llegada(m):
     camina(m, "Carla", 99)   # 324: llegan a Cancún
     llegada = [c for _, c, _, _ in m.textos if "Llegaron" in c]
     assert llegada == ["¡Llegaron a Cancún! Ya tienen su sello."] * 3
-    assert len(m.sellos()) == 3
+    assert len([s for s in m.sellos() if s[1] == "cancun"]) == 3   # y el de Chichén, de paso (no es de esta llegada)
 
 
 def test_guardar_no_falla_si_el_push_truena(m, monkeypatch):

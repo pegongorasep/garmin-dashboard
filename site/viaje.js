@@ -655,7 +655,7 @@ const VIAJE = (() => {
     const vistos = leerVistos(llave);
     if (vistos === undefined) return null;
     const slots = {};
-    pas.hojas.forEach((x) => x.sellos.forEach((q) => { if (q.hecho) slots[q.id] = { sello: q, sentido: "ida", escenas: q.escenas, reciente: q.reciente }; }));
+    pas.hojas.forEach((x) => x.sellos.forEach((q) => { if (q.hecho && !q.de_paso) slots[q.id] = { sello: q, sentido: "ida", escenas: q.escenas, reciente: q.reciente }; }));
     const idas = pas.orden.filter((id) => slots[id]);
     const regresos = idas.filter((id) => (slots[id].sello.escenas_regreso || {}).llegada).map((id) => {
       const q = slots[id].sello;

@@ -124,7 +124,7 @@ def _sello(request: Request, pais: dict, ruta: dict | None, ruta_id: str, fila: 
             "inicio": {k: pais["inicio"][k] for k in ("nombre", "dibujo")},   # a dónde se llega en el regreso (para sus escenas)
             "dibujo": ruta["paradas"][-1]["dibujo"] if ruta else "", "km": km, "hecho": hecho, "fecha": fecha,
             "grupo": bool(grupo and hecho), "grupo_nombre": grupo_nombre, "detalle": detalle, **veces,
-            "reciente": bool(hecho and (hoy - fila.fecha).days <= 1),
+            "reciente": bool(hecho and (hoy - fila.fecha).days <= 1 and not fila.de_paso), "de_paso": bool(hecho and fila.de_paso),
             **({"monito": monito} if (monito := _monito(request, pais, ruta, (viste or {}).get(pais['pais'], []))) and (hecho or inscrita) else {})}
 
 

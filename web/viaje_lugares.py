@@ -1,7 +1,11 @@
 """Tu viaje V8: la fecha en que cada persona pasa por cada lugar (tabla `pasos_lugar`). Solo se guarda; no se muestra ni sale por la API.
 Se llama donde se revisa el viaje (personal: `viaje_estado.revisar` y `para_hoy`; grupo: `viaje_grupo`). Sin nada nuevo es gratis: solo mira
 los tramos ya leídos (`ViajeTramo.lugares_km`). Con algo nuevo recalcula TODA la historia del viaje con las corridas guardadas (así sale
-también lo anterior a esta versión) y agrega las filas que faltan: la primera fecha se queda. Nunca lanza."""
+también lo anterior a esta versión) y agrega las filas que faltan: la primera fecha se queda. Nunca lanza.
+Sello de paso: cada fila NUEVA de un lugar que es el destino de otra ruta del país, con la ruta ya recorrida hasta ahí (`v.rutas_que_completa`), da el
+sello de esa ruta (clave «p» o «g<id>»; con sello previo suma una ida: la marca de que se contó es la fila nueva, que es única por lugar, ruta y origen).
+Los tramos de antes de esta versión (`pasos_sello` nulo) se revisan una vez hacia atrás: sus filas ya guardadas solo dan los sellos que falten, con la
+fecha del paso, sin sumar idas."""
 import logging
 
 import sqlalchemy as sa
@@ -12,7 +16,7 @@ import viaje as datos_viaje
 from dashboard import viaje as v
 
 from . import viaje_km
-from .modelos import PasoLugar, ViajeTramo
+from .modelos import Grupo, PasoLugar, Sello, ViajeTramo
 
 log = logging.getLogger(__name__)
 CERRADO = -1.0   # `lugares_km` de un tramo cerrado que ya se anotó
@@ -20,13 +24,37 @@ CERRADO = -1.0   # `lugares_km` de un tramo cerrado que ya se anotó
 
 def pendiente(tramos: list[ViajeTramo], ruta: dict | None, km: float) -> bool:
     """¿Hay algo que anotar? Un tramo cerrado sin anotar, o la ruta en curso (lleva `km`) ya pasó un lugar más allá de lo anotado."""
-    if any(t.cerrado and t.lugares_km != CERRADO for t in tramos):
+    if any(t.cerrado and t.lugares_km != CERRADO or t.pasos_sello is None for t in tramos):
         return True
     abiertos = [t for t in tramos if ruta is not None and not t.cerrado and t.ruta == ruta["id"]]
     if not abiertos:
         return False
     visto = max(t.lugares_km or 0.0 for t in abiertos)
     return any(visto + 1e-6 < p["km"] <= km + 1e-6 for p in ruta["paradas"])
+
+
+def _sellos_de_paso(db: Session, clave: str, pasos: list) -> None:
+    """Da los sellos de `pasos` = [(persona, país, ruta recorrida, lugar, fecha, nueva)]. Un paso nuevo suma una ida al sello que ya había o lo
+    crea (con `de_paso`); uno ya guardado (hacia atrás) solo crea el que falta."""
+    ganan: dict[tuple, list] = {}
+    for u, pais, ruta, lugar, fecha, nueva in sorted(pasos, key=lambda p: p[4]):
+        datos = datos_viaje.cargar(pais)
+        rutas = datos["rutas"] + ([r for r in datos["grupo"] if all(r["id"] != x["id"] for x in datos["rutas"])] if clave != "p" else [])
+        recorrida = next((r for r in rutas if r["id"] == ruta), None) or datos_viaje.ruta_de(pais, ruta, grupo=clave != "p")
+        for destino in v.rutas_que_completa(rutas, recorrida, lugar) if recorrida else []:
+            g = ganan.setdefault((u, pais, destino), [fecha, 0])
+            g[1] += 1 if nueva else 0
+    if not ganan:
+        return
+    tienen = {(u, r) for u, r in db.execute(sa.select(Sello.usuario_id, Sello.ruta).where(
+        Sello.clave == clave, Sello.usuario_id.in_(sorted({k[0] for k in ganan}))))}
+    nombre = db.get(Grupo, int(clave[1:])).nombre if clave != "p" and db.get(Grupo, int(clave[1:])) is not None else None
+    for (u, pais, destino), (fecha, n) in ganan.items():
+        if (u, destino) in tienen:
+            if n:
+                db.execute(sa.update(Sello).where(Sello.usuario_id == u, Sello.ruta == destino, Sello.clave == clave).values(idas=Sello.idas + n))
+        else:
+            db.add(Sello(usuario_id=u, pais=pais, ruta=destino, clave=clave, grupo_nombre=nombre, fecha=fecha, idas=max(n, 1), regresos=0, de_paso=True))
 
 
 def _anotar(db: Session, tramos: list[ViajeTramo], clave: str, km: float) -> None:
@@ -44,14 +72,24 @@ def _anotar(db: Session, tramos: list[ViajeTramo], clave: str, km: float) -> Non
             for lugar, fecha, quienes in v.pasos_por_lugar(ruta["paradas"], aportes):
                 for u in quienes:
                     filas.setdefault((u, ruta_id, lugar), PasoLugar(usuario_id=u, pais=pais, ruta=ruta_id, clave=clave, lugar=lugar, fecha=fecha))
-    if filas:
-        ya = db.execute(sa.select(PasoLugar.usuario_id, PasoLugar.ruta, PasoLugar.lugar).where(
-            PasoLugar.clave == clave, PasoLugar.usuario_id.in_(sorted({k[0] for k in filas})))).all()
-        for k in ya:
-            filas.pop(tuple(k), None)
+    atras = any(t.pasos_sello is None for t in tramos)   # de antes del sello de paso: también se revisan las filas ya guardadas
+    pasos = []
+    if filas or atras:
+        ya = {(u, r, lg): (f, p) for u, r, lg, f, p in db.execute(sa.select(
+            PasoLugar.usuario_id, PasoLugar.ruta, PasoLugar.lugar, PasoLugar.fecha, PasoLugar.pais).where(
+            PasoLugar.clave == clave, PasoLugar.usuario_id.in_(sorted({k[0] for k in filas} | set(uids)))))}
+        for k, fila in list(filas.items()):
+            if k in ya:
+                del filas[k]
+            else:
+                pasos.append((k[0], fila.pais, k[1], k[2], fila.fecha, True))
+        if atras:
+            pasos += [(k[0], pais, k[1], k[2], fecha, False) for k, (fecha, pais) in ya.items()]
         db.add_all(filas.values())
+    _sellos_de_paso(db, clave, pasos)
     for t in tramos:
         t.lugares_km = CERRADO if t.cerrado else km
+        t.pasos_sello = True
 
 
 def revisar(db: Session, tramos: list[ViajeTramo], clave: str, ruta: dict | None, km: float, commit: bool = False) -> None:

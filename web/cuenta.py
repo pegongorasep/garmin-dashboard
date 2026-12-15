@@ -86,7 +86,7 @@ def _viaje_json(db: Session, u: Usuario) -> dict:
                         "km_fijo": t.km_fijo,
                         "cerrado": t.cerrado, "sentido": t.sentido or "ida"} for t in tramos],
             "sellos": [{"pais": x.pais, "ruta": x.ruta, "origen": x.clave, "grupo": x.grupo_nombre, "fecha": x.fecha.isoformat(),
-                        "idas": x.idas, "regresos": x.regresos}
+                        "idas": x.idas, "regresos": x.regresos, "de_paso": bool(x.de_paso)}
                        for x in db.scalars(select(Sello).where(Sello.usuario_id == u.id).order_by(Sello.fecha, Sello.id))],
             "lugares": [{"pais": x.pais, "ruta": x.ruta, "origen": x.clave, "lugar": x.lugar, "fecha": x.fecha.isoformat()}
                         for x in db.scalars(select(PasoLugar).where(PasoLugar.usuario_id == u.id).order_by(PasoLugar.fecha, PasoLugar.id))]}

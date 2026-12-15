@@ -477,6 +477,7 @@ class ViajeTramo(Base):
     cerrado: Mapped[bool] = mapped_column(default=False)
     terminado: Mapped[bool] = mapped_column(default=False)   # de grupo: la vuelta a esa ruta ya se completó (ya no suma al avance)
     lugares_km: Mapped[float | None] = mapped_column()
+    pasos_sello: Mapped[bool | None] = mapped_column(default=True)   # nulo = de antes del sello de paso: se revisa una vez hacia atrás
     creado: Mapped[datetime] = mapped_column(default=ahora)
     previo_km: Mapped[float | None] = mapped_column()
     sentido: Mapped[str | None] = mapped_column(sa.String(10))
@@ -485,7 +486,7 @@ class ViajeTramo(Base):
 class Sello(Base):
     """Sello del pasaporte: uno por persona, ruta y origen (`clave` = «p» personal o «g<id>» de grupo). Se conserva para siempre:
     sin llave foránea al grupo (`grupo_nombre` se copia). `fecha` = la primera llegada; `idas` y `regresos` = cuántas veces se completó
-    en cada sentido."""
+    en cada sentido. Pasar por el destino de otra ruta del país (ya recorriste toda) también da su sello (`viaje_lugares`)."""
     __tablename__ = "sellos"
     __table_args__ = (sa.UniqueConstraint("usuario_id", "ruta", "clave"),)
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -497,6 +498,7 @@ class Sello(Base):
     fecha: Mapped[date] = mapped_column(sa.Date)
     idas: Mapped[int] = mapped_column(default=1, server_default="1")
     regresos: Mapped[int] = mapped_column(default=0, server_default="0")
+    de_paso: Mapped[bool | None] = mapped_column()   # True = se ganó al pasar por el destino de esta ruta, sin llegar a ella; la llegada real lo quita
 
 
 class PasoLugar(Base):

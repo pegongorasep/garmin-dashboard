@@ -283,3 +283,14 @@ def pasos_por_lugar(paradas: list, aportes: list) -> list:
                 salida.append((paradas[i]["id"], fecha, sorted(q for q, k in por.items() if k >= 1.0)))
             i += 1
     return salida
+
+
+def rutas_que_completa(rutas: list, ruta: dict, lugar_id: str) -> list:
+    """Qué rutas se completan al pasar por `lugar_id` yendo por `ruta` (en ida): las otras `rutas` del mismo país cuyo destino es ese lugar y
+    cuyo largo ya se recorrió al llegar a él (el lugar queda a `km` o más de la salida; todas salen del mismo inicio). Una ruta no se
+    completa a sí misma (eso es su llegada). -> ids, en el orden de `rutas`."""
+    lugar = next((p for p in ruta["paradas"] if p["id"] == lugar_id), None)
+    if lugar is None:
+        return []
+    return [r["id"] for r in rutas if r["id"] != ruta["id"] and r["paradas"] and r["paradas"][-1]["id"] == lugar_id
+            and lugar["km"] + 1e-6 >= r["km"]]

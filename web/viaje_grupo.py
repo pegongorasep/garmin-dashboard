@@ -159,7 +159,8 @@ def _revisar(db: Session, viaje: Viaje, d: _Datos, hoy: date | None) -> dict | N
     regreso = sentido == "regreso"
     if ya:
         columna = Sello.regresos if regreso else Sello.idas
-        db.execute(update(Sello).where(Sello.ruta == ruta, Sello.clave == clave, Sello.usuario_id.in_(ya)).values({columna: columna + 1}))
+        db.execute(update(Sello).where(Sello.ruta == ruta, Sello.clave == clave, Sello.usuario_id.in_(ya)).values(
+            {columna: columna + 1, **({} if regreso else {"de_paso": None})}))   # la llegada real quita lo de «de paso»
     for u in uids:
         if u in ya:
             continue
