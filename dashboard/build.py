@@ -95,6 +95,7 @@ from dashboard.construir.actividades import (  # noqa: F401
     historial_corridas,
     corridas_todas,
     build_carreras,
+    resultado_carrera,
 )
 from dashboard.construir.progreso import (  # noqa: F401
     base_prueba,
@@ -219,7 +220,8 @@ def _build(data: dict, plan: dict, config: dict, ahora: datetime) -> dict:
         "aviso_zonas": aviso_fc,
         "hoy": {"semaforo": luz, "señales": signals_list(sigs), "ayer": ayer_dato, "tarjeta": tarjeta,
                 "titular": titular_hoy(tarjeta, (semana_plan or {}).get("sessions"), manana_id),
-                "semana_pasada": sem_pasada, "retomar": retomar},
+                "semana_pasada": sem_pasada, "retomar": retomar,
+                **({"resultado_carrera": rc} if (rc := resultado_carrera(carreras_json)) else {})},
         "ultima_corrida": last_run(data, config, plan),
         "semana": build_week(hoy, data, config, estado, plan),
         "semanas_hoy": semanas_hoy, "semana_hoy_idx": semana_hoy_idx,

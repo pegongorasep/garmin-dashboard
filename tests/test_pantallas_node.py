@@ -172,7 +172,7 @@ def caso_f(web_ctx):
     uid, cl = m.persona("Carrera", con_datos=True)
     m.con(uid, datos_prueba.nueva_carrera)
     m.con(uid, datos_prueba.nuevo_record)
-    return m, cl, FUERA + ["#progreso?carrera"], {}
+    return m, cl, FUERA + ["#progreso?carrera"], {"#hoy": {"resultado": ".carrera"}}
 
 
 def caso_g(web_ctx):

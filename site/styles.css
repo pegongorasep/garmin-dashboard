@@ -58,8 +58,6 @@ body > .pie { margin-top: auto; padding-inline: 0; }   /* pie al fondo si el con
 .titulo-sil { margin: 0; font-size: 12px; font-weight: 600; color: var(--ink-2); }
 .leyenda b { font-weight: 600; }
 .leyenda small { color: var(--muted); font-size: 11.5px; }
-.nums4 > div { min-width: 0; }
-@media (min-width: 560px) { .nums4 { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 @media (min-width: 700px) { .tiles.mejora { grid-template-columns: repeat(3, minmax(0, 1fr)); } .tiles.ancha { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 /* Fila de números de Progreso: nombre y cambio con ranura fija (cambiar de periodo no cambia la altura); con tres cuadros, tres columnas */
 .tile.con-info { position: relative; }

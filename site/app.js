@@ -719,7 +719,6 @@ function pintarSemana(d) {
 
 // --- carrera destacada (últimos 7 días) ---
 
-const carreraReciente = (d) => ((d.carreras || [])[0] || {}).reciente ? d.carreras[0] : null;
 let abrirCarrera = false;   // «Ver en Progreso › Carreras» pide abrir y mostrar la carrera más nueva
 
 /** hh:mm:ss si pasa de una hora, si no mm:ss. */
@@ -728,13 +727,21 @@ const tiempoLargo = (seg) => {
   return hh ? `${hh}:${String(Math.floor((t % 3600) / 60)).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}` : mmss(t);
 };
 
-function tarjetaCarreraHoy(c) {
-  const num = (valor, etiqueta) => h("div", {}, h("div", { class: "big" }, valor), h("div", { class: "k" }, etiqueta));
-  return DS.tarjeta({ titulo: [DS.ico(c.icono || "medalla"), T("sitio.carr.titulo", { f: fechaLarga(c.fecha) })], clase: "carrera ancha" },
-    h("div", { class: "nums4" },
-      num(`${fmt(c.distancia_km, 2)} km`, T("sitio.carr.dist")), num(tiempoLargo(c.tiempo_s), T("sitio.carr.tiempo")),
-      num(c.ritmo_s ? `${mmss(c.ritmo_s)} /km` : "—", T("sitio.carr.ritmo")), num(c.fc_prom != null ? `${fmt(c.fc_prom, 0)} ${T("sitio.lpm")}` : "—", T("sitio.carr.fc"))),
-    h("a", { class: "liga", href: "#progreso", onclick: () => { abrirCarrera = true; } }, T("sitio.carr.ver")));
+/** «Tu resultado» (hoy, ayer o anteayer): Python manda `hoy.resultado_carrera` ya decidido; aquí solo se pinta lo que viene. */
+function tarjetaResultadoCarrera(d) {
+  const c = (d.hoy || {}).resultado_carrera;
+  if (!c) return null;
+  const cmp = c.comparacion, dif = cmp && cmp.dif_tiempo_s;
+  const comp = dif ? T(dif < 0 ? "sitio.rc.mas_rapido" : "sitio.rc.dif", { d: tiempoLargo(Math.abs(dif)), f: fechaCorta(cmp.fecha) }) : null;
+  const logro = c.primera ? T("sitio.rc.primera") : c.mejor ? T(c.marca ? `sitio.rc.mejor_${c.marca}` : "sitio.rc.mejor") : null;
+  const extra = [c.km_mas_rapido_s ? T("sitio.rc.extra", { km: mmss(c.km_mas_rapido_s) }) : null,
+    c.fc_prom != null ? T("sitio.rc.fc", { fc: fmt(c.fc_prom, 0) }) : null].filter(Boolean).join(" · ");
+  return DS.tarjeta({ titulo: [DS.ico("medalla"), T("sitio.rc.titulo")], clase: "carrera ancha" },
+    h("p", { class: "big" }, T("sitio.rc.linea", { km: fmt(c.distancia_km, 2), t: tiempoLargo(c.tiempo_s), r: c.ritmo_s ? mmss(c.ritmo_s) : "—" })),
+    logro ? h("p", {}, logro) : null,
+    comp ? h("p", { class: "nota" }, comp) : null,
+    extra ? h("p", { class: "nota" }, extra) : null,
+    h("a", { class: "liga", href: "#progreso", onclick: () => { abrirCarrera = true; } }, T("sitio.rc.ver")));
 }
 
 /** Sin plan: «tu semana». Python ya calculó todo (`semana_libre`); aquí solo se pinta. */
@@ -1016,7 +1023,7 @@ function renderHoy(d) {
   if (ui().sin_plan && d.semana_libre) return renderHoySinPlan(d);
   const sems = semanasHoy(d);
   if (semIdx === null) semIdx = Math.min(Math.max((d.semana_hoy_idx ?? 0) + semInicial, 0), Math.max(sems.length - 1, 0));
-  const invita = invitaciones(), reciente = carreraReciente(d);
+  const invita = invitaciones();
   $("vista-hoy").replaceChildren(...[
     saludoHoy(d),
     avisoKeyRechazada(),
@@ -1032,7 +1039,7 @@ function renderHoy(d) {
     cuentaRegresiva(d),
     tarjetaViajeHoy(),
     ...tarjetasViajeGrupo(),
-    reciente ? tarjetaCarreraHoy(reciente) : null,
+    tarjetaResultadoCarrera(d),
     resumenSemanaPasada(d),
     d.aviso_zonas ? avisoCerrable("zonas", { clase: "warn", simbolo: "!", extra: "ancha", texto: d.aviso_zonas }) : null,
     invita.abajo].filter(Boolean));

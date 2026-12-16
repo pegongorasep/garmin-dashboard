@@ -228,3 +228,20 @@ def build_carreras(hoy: date, data: dict, config: dict) -> list:
         out.append({**s, "icono": "medalla", "comparacion": mt_carreras.comparar_carrera(s, stats[:i]), "hace_dias": dias,
                     "reciente": 0 <= dias <= 7})
     return out[::-1]
+
+
+def resultado_carrera(carreras: list, dias: int = 3):
+    """La tarjeta «Tu resultado» de Hoy: la carrera más nueva de `carreras` (la salida de `build_carreras`) si fue hoy,
+    ayer o anteayer; None si no. `mejor`: True si su tiempo es el menor entre las carreras de distancia parecida (±10 %),
+    False si hay otra más rápida, None si es la primera de esa distancia (`primera`). `marca`: 5k|10k|21k|42k si encaja.
+    Solo números: nada de nombres ni ids."""
+    if not carreras or not 0 <= carreras[0]["hace_dias"] < dias:
+        return None
+    c = carreras[0]
+    km = c["distancia_km"]
+    otras = [x for x in carreras[1:] if x["distancia_km"] and km and abs(x["distancia_km"] - km) <= 0.1 * km]
+    marca = next((clave for clave, _, m in mt_carreras.MARCAS[2:] if abs(km - m / 1000) <= 0.1 * m / 1000), None)
+    return {"fecha": c["fecha"], "distancia_km": km, "tiempo_s": c["tiempo_s"], "ritmo_s": c["ritmo_s"],
+            "km_mas_rapido_s": c["km_mas_rapido_s"], "fc_prom": c["fc_prom"],
+            "mejor": None if not otras else all(c["tiempo_s"] < x["tiempo_s"] for x in otras),
+            "primera": not otras, "marca": marca, "comparacion": c["comparacion"]}
