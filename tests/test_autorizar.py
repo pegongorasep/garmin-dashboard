@@ -71,7 +71,7 @@ const cierra=bot.find(b=>b.onclick); cierra.onclick();
 console.log(JSON.stringify({titulo:d.titulo,abierto:body.hijos.length===1&&d.abierto===false,texto:d.cuerpo.map(txt).join("|"),
   botones:bot.map(b=>[b.boton,b.href||null]),cerrado:cerrado.length,dibujo:JSON.stringify(d.cuerpo).includes("dl-dibujo")}));
 """ % (json.dumps(extra_js), "\n".join(trozos))
-    return json.loads(subprocess.run(["node", "-e", js], capture_output=True, text=True, check=True).stdout)
+    return json.loads(subprocess.run(["node"], input=js, capture_output=True, text=True, check=True).stdout)
 
 
 @pytest.mark.skipif(not shutil.which("node"), reason="sin node")

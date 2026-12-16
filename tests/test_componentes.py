@@ -195,7 +195,7 @@ let frenado = 0;
   console.log(JSON.stringify({ grupos: grupos.map(ve), a_la_vista, copiadas, frenado, botones: botones.length, tras: botones[0].hijos[0].nombre }));
 })();
 """
-    r = json.loads(subprocess.run(["node", "-e", js], capture_output=True, text=True, check=True).stdout)
+    r = json.loads(subprocess.run(["node"], input=js, capture_output=True, text=True, check=True).stdout)
     abre = pedido.removeprefix("?abre=")
     assert r["grupos"] == [[abre == "tu-viaje", 1, ["section"]], [abre == "marca", 2, [True, True]],
                            [abre == "c-ds-cinco", 5, [True, True, True, False, abre == "c-ds-cinco"]]]

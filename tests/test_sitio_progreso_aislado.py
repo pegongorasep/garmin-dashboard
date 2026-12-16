@@ -15,7 +15,7 @@ INBODY = Path(__file__).resolve().parent / "fixtures" / "inbody_pedro.json"
 
 
 def _node(js):
-    r = subprocess.run(["node", "-e", js], capture_output=True, text=True)
+    r = subprocess.run(["node"], input=js, capture_output=True, text=True)
     assert r.returncode == 0, r.stderr
     return json.loads(r.stdout)
 

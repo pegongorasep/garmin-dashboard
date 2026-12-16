@@ -169,7 +169,7 @@ console.log(JSON.stringify({{ botones: botones.map((b) => ({{ pressed: b.attrs["
   bloques: todos(c).filter((n) => (n.attrs || {{}}).class === "bloque").length,
   textos: todos(c).map((n) => n.texto).filter(Boolean) }}));
 """
-    r = subprocess.run(["node", "-e", DOM + fuente + extra + js + cola], capture_output=True, text=True)
+    r = subprocess.run(["node"], input=DOM + fuente + extra + js + cola, capture_output=True, text=True)
     assert r.returncode == 0, r.stderr[-600:]
     return json.loads(r.stdout)
 
@@ -210,6 +210,6 @@ def test_la_vista_previa_abre_en_la_semana_nueva():
     fuente = (SITE / "vista_plan.js").read_text(encoding="utf-8")
     assert "seleccionNueva(resp.plan)" in fuente
     js = fuente[fuente.index("function seleccionNueva"):fuente.index("/** La tarjeta de la pestaña Plan:")]
-    r = subprocess.run(["node", "-e", js + f"console.log(JSON.stringify([seleccionNueva({{calendario: {json.dumps(cal)}}}), seleccionNueva({{}})]))"],
+    r = subprocess.run(["node"], input=js + f"console.log(JSON.stringify([seleccionNueva({{calendario: {json.dumps(cal)}}}), seleccionNueva({{}})]))",
                        capture_output=True, text=True, check=True)
     assert json.loads(r.stdout) == ["c", None]

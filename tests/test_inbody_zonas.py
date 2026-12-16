@@ -85,7 +85,7 @@ console.log(JSON.stringify({
     normal: con(con(f, "ib-pista")[0], "ib-normal").map((x) => x.attrs.style) })),
   txt: con(g, "ib-normal-txt").map((n) => (n.hijos[0] || {}).texto) }));
 """)
-    r = subprocess.run(["node", "-e", js], capture_output=True, text=True)
+    r = subprocess.run(["node"], input=js, capture_output=True, text=True)
     assert r.returncode == 0, r.stderr[:600]
     r = json.loads(r.stdout)
     a, b = r["filas"]

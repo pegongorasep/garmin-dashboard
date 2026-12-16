@@ -93,7 +93,7 @@ const T=(k)=>k; const ui=()=>(%s); const deCoach=()=>(ui().coach?"coach_":""); c
 %s
 console.log(JSON.stringify(progresoVacio()));
 """ % (json.dumps({"vacios": vacios} if vacios is not None else {}), fuente)
-    return json.loads(subprocess.run(["node", "-e", js], capture_output=True, text=True, check=True).stdout)
+    return json.loads(subprocess.run(["node"], input=js, capture_output=True, text=True, check=True).stdout)
 
 
 @pytest.mark.skipif(not shutil.which("node"), reason="sin node")
@@ -130,7 +130,7 @@ const T=(k,v)=>k+JSON.stringify(v||{}); const ui=()=>(%s); const h=(t,a,x)=>x; c
 %s
 console.log(JSON.stringify(tarjetaLogros({})));
 """ % (json.dumps(ui), fuente)
-    return json.loads(subprocess.run(["node", "-e", js], capture_output=True, text=True, check=True).stdout)
+    return json.loads(subprocess.run(["node"], input=js, capture_output=True, text=True, check=True).stdout)
 
 
 @pytest.mark.skipif(not shutil.which("node"), reason="sin node")
@@ -155,7 +155,7 @@ const leyendaIconos=(s,base)=>base.map(([,n])=>n); const tablaDatos=(cols,filas)
 %s
 const x=graficaVolumen({progreso:{semanas:%s}},300); console.log(JSON.stringify({...g,leyenda:x[2],tabla:x[3]}));
 """ % (fuente, json.dumps(semanas))
-    return json.loads(subprocess.run(["node", "-e", js], capture_output=True, text=True, check=True).stdout)
+    return json.loads(subprocess.run(["node"], input=js, capture_output=True, text=True, check=True).stdout)
 
 
 @pytest.mark.skipif(not shutil.which("node"), reason="sin node")
@@ -190,5 +190,5 @@ const T=(k)=>k; const fmt=(v)=>String(v); let periodo=4; const DS={tile:(o)=>o.k
 %s
 console.log(JSON.stringify(filaNumeros({progreso:{numeros:{periodos:{"4":%s}}}})));
 """ % (fuente, json.dumps(items))
-    r = json.loads(subprocess.run(["node", "-e", js], capture_output=True, text=True, check=True).stdout)
+    r = json.loads(subprocess.run(["node"], input=js, capture_output=True, text=True, check=True).stdout)
     assert r == {"clase": clase, "x": [f"sitio.num.{i}" for i in ids if i != "ritmo_ref"]}

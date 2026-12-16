@@ -17,7 +17,7 @@ def _trozo(archivo, desde, hasta="\n}\n"):
 
 
 def _node(js):
-    return json.loads(subprocess.run(["node", "-e", js], capture_output=True, text=True, check=True).stdout)
+    return json.loads(subprocess.run(["node"], input=js, capture_output=True, text=True, check=True).stdout)
 
 
 def _pestanas(datos, atributo=None):

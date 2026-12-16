@@ -43,7 +43,7 @@ const tarjetas = () => hoyNodo.hijos.filter((n) => clase(n).includes("cel-hueco"
 
 def _node(js):
     fuente = "".join((SITE / f).read_text(encoding="utf-8") for f in ("base.js", "iconos.js", "componentes.js", "celebraciones.js", "celebra_hoy.js"))
-    r = subprocess.run(["node", "-e", DOM + fuente + RELOJ + TELEFONO + js], capture_output=True, text=True)
+    r = subprocess.run(["node"], input=DOM + fuente + RELOJ + TELEFONO + js, capture_output=True, text=True)
     assert r.returncode == 0, r.stderr[-1500:]
     return json.loads(r.stdout)
 

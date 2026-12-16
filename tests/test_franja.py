@@ -160,7 +160,7 @@ def _accion_sync(ui, viva=False):
           f"const window={{Franja:{{viva:()=>{str(viva).lower()},empezar:t=>{{llamado=t}}}}}};\n{fn}\n"
           f"const r=accionSync({json.dumps(ui)}); if(r&&r.a.onclick)r.a.onclick();\n"
           "console.log(JSON.stringify({r:r&&{t:r.t,id:r.a.id,href:r.a.href,disabled:r.a.disabled},llamado,abierto,href:location.href}));")
-    return json.loads(subprocess.run(["node", "-e", js], capture_output=True, text=True, check=True).stdout)
+    return json.loads(subprocess.run(["node"], input=js, capture_output=True, text=True, check=True).stdout)
 
 
 @pytest.mark.skipif(not shutil.which("node"), reason="sin node")

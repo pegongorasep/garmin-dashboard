@@ -30,7 +30,7 @@ const tarjetaDe = (tipo, extra = {}) => CELEBRA.tarjeta({ titulo: "T " + tipo, l
 
 def _node(js):
     fuente = "".join((SITE / f).read_text(encoding="utf-8") for f in ("base.js", "iconos.js", "componentes.js", "celebraciones.js"))
-    return json.loads(subprocess.run(["node", "-e", DOM + fuente + RELOJ + js], capture_output=True, text=True, check=True).stdout)
+    return json.loads(subprocess.run(["node"], input=DOM + fuente + RELOJ + js, capture_output=True, text=True, check=True).stdout)
 
 
 @con_node

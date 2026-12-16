@@ -14,7 +14,7 @@ def _rutas(entradas):
     i = src.index("function rutaSencillo(")
     fn = src[i:src.index("\n}\n", i) + 3]
     js = fn + f"\nconsole.log(JSON.stringify({json.dumps(entradas)}.map(rutaSencillo)));"
-    return json.loads(subprocess.run(["node", "-e", js], capture_output=True, text=True, check=True).stdout)
+    return json.loads(subprocess.run(["node"], input=js, capture_output=True, text=True, check=True).stdout)
 
 
 @pytest.mark.skipif(not shutil.which("node"), reason="sin node")

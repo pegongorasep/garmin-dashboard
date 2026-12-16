@@ -22,7 +22,7 @@ const EN = { "sitio.meses": "Jan,Feb", "sitio.dias": "Mon,Tue", "sitio.x": "Hi" 
 
 def _node(js):
     fuente = (SITE / "base.js").read_text(encoding="utf-8")
-    r = subprocess.run(["node", "-e", DOM + fuente + MUNDO + "(async () => {" + js + "})();"], capture_output=True, text=True)
+    r = subprocess.run(["node"], input=DOM + fuente + MUNDO + "(async () => {" + js + "})();", capture_output=True, text=True)
     assert r.returncode == 0, r.stderr[-1500:]
     return json.loads(r.stdout)
 
