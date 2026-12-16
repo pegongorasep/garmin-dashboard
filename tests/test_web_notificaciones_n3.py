@@ -1,6 +1,7 @@
 """N3: «ya llegó tu corrida» tras la subida del tubo. Sin red: `ctx.push_enviados`."""
 import os
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 
 import pytest
 from cryptography.hazmat.primitives.asymmetric import ec
@@ -19,7 +20,7 @@ def textos(monkeypatch):
 
 
 def hoy():
-    return ahora().date() - timedelta(days=1)   # la zona de la app va 0 o 1 día detrás de UTC: esta fecha es hoy o ayer ahí
+    return datetime.now(timezone.utc).astimezone(ZoneInfo("America/Merida")).date()   # el «hoy» de la app (zona por defecto), a cualquier hora
 
 
 def act(ident, dia, km=5200.0, tipo="running"):
