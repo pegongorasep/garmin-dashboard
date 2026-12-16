@@ -25,7 +25,7 @@ def test_no_admin_recibe_404(web_ctx):
 
 def test_admin_crea_y_revoca_invitacion(web_ctx):
     _, cl = admin_listo(web_ctx)
-    assert "/admin" in [i["url"] for i in cl.get("/data.json").json()["ui"]["menu_admin"]["items"]]
+    assert {"/admin", "/admin/uso"} <= {i["url"] for i in cl.get("/data.json").json()["ui"]["menu_admin"]["items"]}
     html = cl.get("/admin").text
     r = cl.post("/admin/invitar", data={"csrf": csrf_de(html), "nota": "para Luis"})
     assert r.status_code == 200 and "https://ahilallevas.test/invitacion/" in r.text

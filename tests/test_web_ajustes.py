@@ -261,7 +261,7 @@ def test_el_bloque_de_admin_solo_sale_a_quien_es_admin(web_ctx, por_correo):
             u.es_admin = True
             db.commit()
     bloque = cl.get("/data.json").json()["ui"]["menu_admin"]
-    assert bloque["titulo"] == "Solo admin" and [i["url"] for i in bloque["items"]] == ["/admin", "/diseno"]
+    assert bloque["titulo"] == "Solo admin" and [i["url"] for i in bloque["items"]] == ["/admin", "/admin/uso", "/diseno"]
     assert cl.get("/diseno").status_code == 200
 
 

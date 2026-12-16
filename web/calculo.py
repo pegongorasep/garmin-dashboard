@@ -49,7 +49,7 @@ def ui_modo(usuario, idioma: str = "es") -> dict:
 def menu_admin(idioma: str = "es") -> dict:
     """El bloque aparte del ☰ (ui.menu_admin); lo agrega `sitio.data_de` según quien mira, así que no entra a la caché."""
     return {"titulo": i18n.t("web.menu.solo_admin", idioma),
-            "items": [{"texto": i18n.t(f"web.menu.{k}", idioma), "url": u} for k, u in (("admin", "/admin"), ("diseno", "/diseno"))]}
+            "items": [{"texto": i18n.t(f"web.menu.{k}", idioma), "url": u} for k, u in (("admin", "/admin"), ("uso", "/admin/uso"), ("diseno", "/diseno"))]}
 
 
 def con_diseno(menu: list[dict], idioma: str = "es") -> list[dict]:
