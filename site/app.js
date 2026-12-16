@@ -683,7 +683,7 @@ function tarjetaMejora(d) {
   const cuadros = [cuadro(T("sitio.mej.ritmo", { fc: r.fc_ref }), r.valor,
     r.valor == null ? r.motivo : r.cambio ? `${r.cambio}${r.mejora == null ? "" : T(r.mejora ? "sitio.mej.mejor" : "sitio.mej.lento")}` : r.motivo,
     r.mejora, r.valor != null && r.cambio ? r.motivo : null)];
-  cuadros.push(cuadro(T("sitio.mej.deriva"), v.valor,
+  if (v) cuadros.push(cuadro(T("sitio.mej.deriva"), v.valor,   // sin banda en 3 meses, Python no la manda
     v.valor == null ? v.motivo : `${T(v.ok ? "sitio.mej.cumple" : "sitio.mej.paso")} · ${fechaCorta(v.fecha)}`, v.valor == null ? null : v.ok));
   if (p) cuadros.push(cuadro(T("sitio.mej.prueba", { n: p.nombre }), p.valor, p.cambio, p.mejor));
   return DS.tarjeta({ titulo: T("sitio.mej.titulo"), clase: "ancha" }, DS.tiles({ etiqueta: T("sitio.mej.titulo"), clase: "mejora" }, ...cuadros));

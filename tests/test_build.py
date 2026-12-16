@@ -400,7 +400,7 @@ def test_mejora_y_composicion_en_el_json(salida):
     mj = salida["progreso"]["mejora"]
     assert set(mj) == {"modo", "ritmo", "deriva", "prueba"}
     assert mj["ritmo"]["valor"] == "6:43 /km" and mj["ritmo"]["n"] == 1
-    assert mj["deriva"]["valor"] is None and "cumpla" in mj["deriva"]["motivo"] and mj["prueba"] is None
+    assert mj["deriva"]["valor"] is None and "banda" in mj["deriva"]["motivo"] and mj["prueba"] is None   # corrió con banda: dice por qué aún no hay deriva
     assert salida["composicion"] is None                      # el fixture no trae inbody
 
 
@@ -836,7 +836,7 @@ def test_mejora_sin_corridas_da_motivos():
     out = build.build(VACIO, build.load(ROOT / "plan" / "plan.example.json"), CONFIG_FIXTURE, AHORA)
     mj = out["progreso"]["mejora"]
     assert mj["ritmo"]["valor"] is None and "Z2" in mj["ritmo"]["motivo"] and mj["ritmo"]["cambio"] is None
-    assert mj["deriva"]["valor"] is None and "cumpla" in mj["deriva"]["motivo"] and mj["prueba"] is None
+    assert mj["deriva"] is None and mj["prueba"] is None   # sin corridas con banda, la tarjeta de deriva no va
     assert validar.problemas(out) == []
 
 

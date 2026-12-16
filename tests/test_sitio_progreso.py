@@ -175,20 +175,3 @@ def test_volumen_sin_corridas_sueltas_queda_como_antes(extra):
     assert r["valores"] == [[20, 10, 0]] and "sitio.vol.corrida" not in r["leyenda"]
     assert "sitio.vol.txt_corrida" not in r["texto"] and "sitio.vol.corrida" not in r["tabla"]["cols"]
     assert len(r["tabla"]["filas"][0]) == 6
-
-
-@pytest.mark.skipif(not shutil.which("node"), reason="sin node")
-@pytest.mark.parametrize("ids,clase", [(["corridas", "minutos", "km"], "ancha numeros tres"),
-                                       (["corridas", "minutos", "km", "pct_trote"], "ancha numeros"),
-                                       (["corridas", "minutos", "km", "ritmo_ref"], "ancha numeros tres")])   # data.json guardado de antes
-def test_fila_de_numeros_pinta_los_cuadros_que_manda_python(ids, clase):
-    src = (SITE / "vista_progreso.js").read_text(encoding="utf-8")
-    fuente = src[src.index("const NUMEROS = "):src.index("let subProgreso")]
-    items = [{"id": i, "valor": 2, "anterior": 1, "delta": 1, "bueno": True} for i in ids]
-    js = """
-const T=(k)=>k; const fmt=(v)=>String(v); let periodo=4; const DS={tile:(o)=>o.k,tiles:(o,...x)=>({clase:o.clase,x})};
-%s
-console.log(JSON.stringify(filaNumeros({progreso:{numeros:{periodos:{"4":%s}}}})));
-""" % (fuente, json.dumps(items))
-    r = json.loads(subprocess.run(["node"], input=js, capture_output=True, text=True, check=True).stdout)
-    assert r == {"clase": clase, "x": [f"sitio.num.{i}" for i in ids if i != "ritmo_ref"]}

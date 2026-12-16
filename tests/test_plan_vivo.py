@@ -305,7 +305,7 @@ def test_sensor_muneca_no_calcula_deriva():
     assert fb["deriva_pct"] is not None and fm["deriva_pct"] is None and fm["deriva_ok"] is None
 
 
-def test_sensor_muneca_en_el_dashboard_dice_por_que(web_ctx):
+def test_sensor_muneca_en_el_dashboard_sin_tarjeta_de_deriva(web_ctx):
     uid, cl = listo(web_ctx)
     c = copy.deepcopy(CONFIG)
     c["perfil"]["sensor"] = "muñeca"
@@ -313,7 +313,7 @@ def test_sensor_muneca_en_el_dashboard_dice_por_que(web_ctx):
         db.get(Ajustes, uid).config = c
         db.commit()
     d = cl.get("/data.json").json()
-    assert "muñeca" in d["progreso"]["mejora"]["deriva"]["motivo"]
+    assert d["progreso"]["mejora"]["deriva"] is None   # sin banda en 3 meses, la tarjeta no sale
 
 
 # --- siguiente bloque ---

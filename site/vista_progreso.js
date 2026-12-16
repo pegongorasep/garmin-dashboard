@@ -16,27 +16,6 @@ function ventanaSemanas(serie, ops, n = periodo, todo = periodoTodo) {
 const opsDe = (d) => (d.progreso || {}).periodos;
 let planSel = null;
 
-const NUMEROS = () => ({
-  corridas: [T("sitio.num.corridas"), (v) => fmt(v, 1), ""], minutos: [T("sitio.num.minutos"), (v) => fmt(v, 0), "min"],
-  km: [T("sitio.num.km"), (v) => fmt(v, 1), "km"], pct_trote: [T("sitio.num.pct_trote"), (v) => fmt(v, 0), "%"],
-});
-
-/** Fila de números del periodo (ya calculados en Python) con el cambio contra el periodo anterior. */
-function filaNumeros(d) {
-  const prog = d.progreso || {};
-  // Python decide qué cuadros van; un data.json guardado de antes puede traer uno que ya no existe y no se pinta
-  const items = (((prog.numeros || {}).periodos || {})[String(periodo)] || []).filter((x) => NUMEROS()[x.id]);
-  return DS.tiles({ etiqueta: T("sitio.num.etiqueta", { n: periodo }), clase: `ancha numeros${items.length === 3 ? " tres" : ""}` }, ...items.map((x) => {
-    const [nombre, fv, unidad] = NUMEROS()[x.id];
-    const hubo = items.some((o) => o.id === "corridas" && o.valor != null);   // % trote vacío con corridas: no traían desglose
-    const cambio = x.valor == null ? T(hubo ? "sitio.num.sin_desglose" : "sitio.num.sin_corridas")
-      : x.anterior == null ? T("sitio.num.sin_anterior")
-        : x.delta === 0 || x.delta == null ? T("sitio.num.igual")
-          : T("sitio.num.vs", { f: x.delta > 0 ? "▲" : "▼", v: fv(Math.abs(x.delta)), u: unidad ? " " + unidad : "" });
-    return DS.tile({ k: nombre, valor: x.valor == null ? "—" : fv(x.valor), unidad: x.valor != null && unidad ? unidad : null, delta: cambio, deltaClase: x.bueno ? "" : "neutro" });
-  }));
-}
-
 let subProgreso = "corridas";   // "corridas" | "cuerpo" | "viaje", lo decide la ruta (#progreso, #progreso/cuerpo o #progreso/viaje)
 
 /** ¿Hay «Tu viaje»? Es privado: no en el sitio del coach. */
@@ -184,7 +163,6 @@ function renderProgreso(d) {
     h("div", { class: "sub", id: "prog-corridas", hidden: subProgreso !== "corridas" }, ...(!hayCorridas ? [progresoVacio()] : [   // sin una sola corrida: un estado vacío que dice cómo llenarlo
       DS.segmento({ etiqueta: T("sitio.prog.periodo"), modo: "grupo", clase: "ancha", activo: periodoTodo ? "todo" : periodo, opciones: opcionesPeriodo(d).map((p) => ({ id: p.todo ? "todo" : p.n, texto: p.todo ? T("sitio.prog.todo") : T("sitio.prog.n_sem", { n: p.n }) })),
         onCambio: (n) => { periodoTodo = n === "todo"; periodo = periodoTodo ? periodo : Number(n); renderProgreso(d); mostrarSubvista(); REDIBUJAR.progreso(); } }),
-      tarjetaSegura(() => filaNumeros(d)),
       tarjetaSegura(() => tarjetaMejora(d)),
       tarjetaSegura(() => tarjetaCorridasProgreso(d)),
       tarjetaSegura(() => tarjetaIntensidadSemanas(d)),

@@ -78,6 +78,11 @@ def texto_prueba(p: dict) -> dict:
     return out
 
 
+DERIVA_VENTANA_DIAS = 90
+MOTIVOS_DERIVA = {"corta": "motor.mejora.deriva_corta", "con caminatas": "motor.mejora.deriva_caminatas", "sin serie": "motor.mejora.deriva_serie",
+                  "no pareja": "motor.mejora.deriva_pareja", "fuera de Z2": "motor.mejora.deriva_z2"}
+
+
 def build_mejora(hoy: date, filas: list, zonas: list, data=None, config=None, plan=None) -> dict:
     """Cómo vas mejorando, ya calculado para los cuadritos: ritmo a la FC de referencia (promedio de las últimas 4 corridas
     válidas contra las semanas 1–2 del plan), última deriva válida y, si ya hay, el resultado de la prueba.
@@ -109,14 +114,14 @@ def build_mejora(hoy: date, filas: list, zonas: list, data=None, config=None, pl
             ritmo.update(inicio_s=round(inicio), dif_s=dif, mejora=None if dif == 0 else dif < 0,
                          cambio=tt("motor.mejora.igual_inicio") if dif == 0 else tt("motor.mejora.vs_inicio", flecha="▲" if dif > 0 else "▼", n=abs(dif)))
     der = next((f for f in reversed(filas) if f["deriva_pct"] is not None), None)
-    deriva = {"valor": None, "fecha": None, "ok": None, "motivo": None}
-    if der is None and (config.get("sensor") == "muñeca" or any(f.get("pulso") == "muñeca" for f in filas)):
-        deriva["motivo"] = tt("motor.mejora.deriva_muneca")
-    elif der is None:
-        deriva["motivo"] = tt("motor.mejora.deriva_sin")
-    else:
-        deriva.update(valor=f"{der['deriva_pct']:.1f} %", fecha=der["fecha"], ok=der["deriva_ok"],
-                      motivo=tt("motor.mejora.deriva_ok"))
+    # la deriva solo sale a quien corre con banda (corrida con banda en los últimos 3 meses); sin ella, la tarjeta no va
+    con_banda = [f for f in filas if f.get("pulso") == "banda" and date.fromisoformat(f["fecha"]) > hoy - timedelta(days=DERIVA_VENTANA_DIAS)]
+    deriva = None
+    if der is not None:
+        deriva = {"valor": f"{der['deriva_pct']:.1f} %", "fecha": der["fecha"], "ok": der["deriva_ok"], "motivo": tt("motor.mejora.deriva_ok")}
+    elif con_banda:
+        clave = MOTIVOS_DERIVA.get(con_banda[-1].get("deriva_motivo"), "motor.mejora.deriva_sin")
+        deriva = {"valor": None, "fecha": None, "ok": None, "motivo": tt(clave)}
     prueba = None
     if data is not None and config is not None and plan is not None and plan.get("weeks"):
         res = prueba_resultado(data, config, plan)
