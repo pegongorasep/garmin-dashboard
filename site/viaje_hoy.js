@@ -76,6 +76,15 @@ const VIAJE_HOY = (() => {
         const p = nodo("circle", { cx: x(s.km), cy: Y, r: 4, class: "vr-punto" }, svg);
         const fuera = nodo("g", { transform: `translate(${x(s.km)} ${Y + BASE}) scale(${KD})` }, svg), g = nodo("g", { class: "vr-lugar" }, fuera);
         g.innerHTML = DIBUJOS.dib(s.dibujo);
+        if ((s.dato || s.nota) && typeof DS !== "undefined" && DS.globoLugar) {   // tocar la ciudad: su dato (Python lo trae escrito)
+          const abre = (e) => { e.stopPropagation(); DS.globoLugar(caja, p, s); };
+          const tecla = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); abre(e); } };
+          [p, fuera].forEach((n, i) => {
+            n.classList.add("vr-tocable");
+            n.addEventListener("click", abre);
+            if (i === 0) { n.setAttribute("tabindex", "0"); n.setAttribute("role", "button"); n.setAttribute("aria-label", T("sitio.viaje.lugar_ver", { lugar: s.nombre })); n.addEventListener("keydown", tecla); }
+          });
+        }
         return { ...s, p, g, x: x(s.km), texto: null };
       });
       // nombres: primero salida, meta y la que sigue; los demás solo si caben sin encimarse
@@ -174,7 +183,7 @@ const VIAJE_HOY = (() => {
 
     // «¡Nuevo: <cosa>!» con su frase (`v.paso` = {cosa, nombre, dato}, la cosa del último lugar cruzado; en un grupo, la de quien mira): un globito junto al
     // monito, una sola vez por teléfono y cuenta y cosa, cuando la tarjeta
-    // está a la vista y ya terminó de correr. No cambia la altura de la tarjeta (va encima del dibujo) y se va solo o al tocarlo.
+    // está a la vista y ya terminó de correr. No cambia la altura de la tarjeta (va encima del dibujo) y se queda hasta tocarlo o tocar fuera.
     const hayPaso = !!v.paso && !!v.paso.cosa && !!v.paso.dato;
     const llavePaso = cuenta === undefined || cuenta === null || !hayPaso ? null : `viaje-cosa-${cuenta}-${v.paso.cosa}`;   // la llave vieja (`viaje-paso-…`, por objeto) ya no cuenta
     const fija = !!opciones.globo;
@@ -201,9 +210,9 @@ const VIAJE_HOY = (() => {
       ver.addEventListener("click", (e) => e.stopPropagation());
       g.append(nuevo, document.createElement("br"), v.paso.dato, ver);
       caja.appendChild(g);
-      const quita = () => { g.classList.add("vr-globo-fuera"); setTimeout(() => g.remove(), 400); };
-      g.addEventListener("click", quita);
-      if (!fija) setTimeout(quita, 7000);
+      // sin temporizador: se queda hasta tocarlo, tocar fuera o Escape (en /diseno, siempre a la vista)
+      if (!fija && typeof DS !== "undefined" && DS.globoUno) DS.globoUno(g);
+      else g.addEventListener("click", () => { g.classList.add("vr-globo-fuera"); setTimeout(() => g.remove(), 400); });
     }
 
     // «Se la pone» (PLAN_VESTUARIO 6d): con una cosa nueva, el monito se detiene, la cosa cae y se le acomoda con un destello, y luego sale el globito (la misma

@@ -62,17 +62,26 @@ def test_empezar_quita_la_invitacion_y_en_camino_y_llegaste(web_ctx):
     lugares = [{"nombre": "Mérida", "km": 0, "dibujo": "merida"}, {"nombre": "Dzibilchaltún", "km": 17, "dibujo": "templo"},
                {"nombre": "Progreso", "km": 35, "dibujo": "faro"}]
     fija = {"ruta_id": "progreso", "ruta": "Progreso", "sentido": "ida", "total": 35, "lugares": lugares, "foto": None, "reloj": False, "zona": "yucatan"}
-    assert viaje(cl) == {"estado": "en_camino", **fija, "km": 0.0, "pct": 0.0, "falta": {"lugar": "Dzibilchaltún", "km": 17.0}}
+    v0 = viaje(cl)
+    mias = v0.pop("lugares")
+    assert v0 == {"estado": "en_camino", **{k: x for k, x in fija.items() if k != "lugares"}, "km": 0.0, "pct": 0.0, "falta": {"lugar": "Dzibilchaltún", "km": 17.0}}
+    assert [(x["nombre"], x["km"], x["dibujo"]) for x in mias] == [(x["nombre"], x["km"], x["dibujo"]) for x in lugares]
+    assert set(mias[0]) == {"nombre", "km", "dibujo"} and mias[1]["nota"] == "Llegas en 17 km" and mias[2]["nota"] == "Llegas en 35 km" and "dato" in mias[1]
     garmin(web_ctx, uid, "b", "2026-11-26", 10)
     v = viaje(cl)
     assert v["estado"] == "en_camino" and v["km"] == 10.0 and v["pct"] == 28.6 and not re.search(r"\d{4}-\d{2}", str(v))
     assert v["falta"] == {"lugar": "Dzibilchaltún", "km": 7.0}
     garmin(web_ctx, uid, "c", "2026-11-27", 30)
-    llego = {"estado": "llego", **fija, "km": 35, "viste": ["jade", "lentes_sol"]}   # Dzibilchaltún y Progreso dan cosa (la salida no)
-    assert viaje(cl) == llego
+    llego = {"estado": "llego", **{k: x for k, x in fija.items() if k != "lugares"}, "km": 35, "viste": ["jade", "lentes_sol"]}   # Dzibilchaltún y Progreso dan cosa (la salida no)
+    final = viaje(cl)
+    ganados = final.pop("lugares")
+    assert final == llego
+    assert len([x.get("nota") for x in ganados]) == 3 and all(x["nota"].startswith("Aquí ganaste: ") for x in ganados[1:]) and "nota" not in ganados[0]
     with web_ctx.sesiones() as db:
         assert db.scalar(sa.select(sa.func.count()).select_from(Sello)) == 1
-    assert viaje(cl) == llego   # idempotente
+    otra = viaje(cl)
+    otra.pop("lugares")
+    assert otra == llego   # idempotente
     empezar(cl, "izamal")
     assert viaje(cl)["estado"] == "en_camino"
 

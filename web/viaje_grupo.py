@@ -498,7 +498,7 @@ def _tarjeta_hoy(db: Session, grupo_id: int, yo: int, hoy: date, idioma: str) ->
     if paso:
         avance["paso"] = paso
     return {"estado": "llego" if llego else "en_camino", "ruta_id": ruta["id"], "ruta": vista["nombre"], "sentido": sentido,
-            "total": ruta["km"], "lugares": lugares_de(pais["inicio"], vista), "corredores": _corredores_hoy(d, tramos, yo), "zona": viaje.pais, **avance}
+            "total": ruta["km"], "lugares": lugares_de(pais["inicio"], vista, viaje.pais, avance["km"], idioma, sentido), "corredores": _corredores_hoy(d, tramos, yo), "zona": viaje.pais, **avance}
 
 
 def para_hoy(db: Session, usuario, hoy: date, idioma: str = "es") -> list[dict]:

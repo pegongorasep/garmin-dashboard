@@ -275,9 +275,14 @@ def borrar_viaje(db: Session, uid: int) -> None:
     db.execute(sa.delete(PasoLugar).where(PasoLugar.usuario_id == uid))
 
 
-def lugares_de(salida: dict, ruta: dict) -> list[dict]:
-    """Los lugares que pinta la tarjeta de Hoy, en el orden en que se recorren (la salida en el km 0)."""
-    return [{"nombre": x["nombre"], "km": x["km"], "dibujo": x["dibujo"]} for x in ({**salida, "km": 0}, *ruta["paradas"])]
+def lugares_de(salida: dict, ruta: dict, zona: str | None = None, km: float = 0.0, idioma: str = "es", sentido: str = "ida") -> list[dict]:
+    """Los lugares que pinta la tarjeta de Hoy, en el orden en que se recorren (la salida en el km 0). Con `zona`, cada uno trae además
+    `dato` y `nota` (lo que dice su globito al tocarlo, ya escrito; solo si hay), sin consultas: salen del catálogo con los `km` avanzados."""
+    out = []
+    for x in ({**salida, "km": 0}, *ruta["paradas"]):
+        extra = vestuario_motor.lugar_info(zona, x["id"], x["km"], km, idioma, sentido) if zona else {}
+        out.append({"nombre": x["nombre"], "km": x["km"], "dibujo": x["dibujo"], **extra})
+    return out
 
 
 def camino_de(ruta: dict, km: float) -> dict:
@@ -295,11 +300,11 @@ def _viste(db: Session, usuario: Usuario, zona: str) -> dict:
     return {"viste": viste} if viste else {}
 
 
-def _tarjeta(db: Session, usuario: Usuario, salida: dict, ruta: dict, km: float, sentido: str) -> dict:
+def _tarjeta(db: Session, usuario: Usuario, salida: dict, ruta: dict, km: float, sentido: str, zona: str | None = None, idioma: str = "es") -> dict:
     """Lo que pinta la tarjeta de Hoy de una ruta ya vista en su sentido: su id, a dónde va (`ruta`), km, total, los lugares en el orden
     en que se recorren (la salida en el km 0) y la foto propia (la cara del corredor; None sin foto)."""
     return {"ruta_id": ruta["id"], "ruta": ruta["nombre"], "sentido": sentido, "km": km, "total": ruta["km"],
-            "lugares": lugares_de(salida, ruta), "foto": perfil.urls_foto(db, [usuario.id]).get(usuario.id),
+            "lugares": lugares_de(salida, ruta, zona, km, idioma, sentido), "foto": perfil.urls_foto(db, [usuario.id]).get(usuario.id),
             "reloj": usuario.id in tubo.con_reloj(db, [usuario.id])}
 
 
@@ -332,15 +337,15 @@ def para_hoy(db: Session, usuario: Usuario, hoy: date, saltados: set, con_activi
             salida, vista = v.al_reves(salida, ruta)
         if ult.cerrado:
             viaje_lugares.revisar(db, tramos, "p", None, 0.0, commit=True)   # un viaje ya terminado: se anota una vez
-            return {"estado": "llego", **_tarjeta(db, usuario, salida, vista, ruta["km"], sentido), "zona": viaje.pais, **_viste(db, usuario, viaje.pais)}
+            return {"estado": "llego", **_tarjeta(db, usuario, salida, vista, ruta["km"], sentido, viaje.pais, idioma), "zona": viaje.pais, **_viste(db, usuario, viaje.pais)}
         previos = v.previos([t.km_fijo for t in tramos if t.cerrado and t.ruta == ruta["id"] and sentido_de(t) == sentido], ruta["km"])
         km = previos + _km_del_tramo(db, usuario, ult)
         if km >= ruta["km"] - 0.01 and revisar(db, usuario, hoy) is not None:
-            return {"estado": "llego", **_tarjeta(db, usuario, salida, vista, ruta["km"], sentido), "zona": viaje.pais, **_viste(db, usuario, viaje.pais)}
+            return {"estado": "llego", **_tarjeta(db, usuario, salida, vista, ruta["km"], sentido, viaje.pais, idioma), "zona": viaje.pais, **_viste(db, usuario, viaje.pais)}
         viaje_lugares.revisar(db, tramos, "p", ruta, km, commit=True)
         camino = camino_de(vista, km)
         paso = vestuario_motor.paso(viaje.pais, vista, km, idioma, sentido)   # el globito de «cosa nueva» (sin él, la clave no sale)
-        return {"estado": "en_camino", **_tarjeta(db, usuario, salida, vista, camino["km"], sentido), **camino, **({"paso": paso} if paso else {}),
+        return {"estado": "en_camino", **_tarjeta(db, usuario, salida, vista, camino["km"], sentido, viaje.pais, idioma), **camino, **({"paso": paso} if paso else {}),
                 "zona": viaje.pais, **_viste(db, usuario, viaje.pais)}
     except Exception:   # noqa: BLE001 - Hoy no depende del viaje
         log.exception("ui.viaje de usuario %s", usuario.id)

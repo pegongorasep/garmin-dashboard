@@ -1071,6 +1071,7 @@
 "sitio.viaje.hoy_sigue": "Elige tu siguiente ruta",
 "sitio.viaje.hoy_t": "Tu viaje a {ruta}",
 "sitio.viaje.km_ruta": "{km} km",
+"sitio.viaje.lugar_ver": "Ver el dato de {lugar}",
 "sitio.viaje.menu": "Opciones de la ruta",
 "sitio.viaje.mirando_t": "Otras rutas",
 "sitio.viaje.nivel_etq": "Qué ver de tu viaje",

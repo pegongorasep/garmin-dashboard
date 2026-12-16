@@ -886,6 +886,54 @@ const DS = (() => {
     return { cerrar: () => cerrar(true) };
   };
 
+  // Globito de una ciudad (Hoy y mapa de Tu viaje): uno a la vez, encima del contenedor (nunca cambia su altura) y sin irse solo: se cierra al tocarlo,
+  // al tocar fuera o con Escape. Estilos `.vr-globo` + `.vr-globo-lugar` (componentes.css).
+  let globoAbierto = null;
+  /** Deja `g` (ya dentro de su contenedor) como el único globito abierto; devuelve `cierra()`. */
+  const globoUno = (g) => {
+    if (globoAbierto) globoAbierto();
+    let hecho = false;
+    const fuera = (e) => { if (!g.contains(e.target)) cierra(); };
+    const tecla = (e) => { if (e.key === "Escape") cierra(); };
+    function cierra() {
+      if (hecho) return;
+      hecho = true;
+      if (globoAbierto === cierra) globoAbierto = null;
+      document.removeEventListener("click", fuera, true);
+      document.removeEventListener("keydown", tecla, true);
+      g.classList.add("vr-globo-fuera");
+      setTimeout(() => g.remove(), 300);
+    }
+    g.addEventListener("click", (e) => { if (!e.target.closest || !e.target.closest("a")) cierra(); });
+    setTimeout(() => { if (hecho) return; document.addEventListener("click", fuera, true); document.addEventListener("keydown", tecla, true); }, 0);
+    globoAbierto = cierra;
+    return cierra;
+  };
+  /** El globito de una ciudad: su nombre, su dato y su nota ({nombre, dato?, nota?}, ya escritos por Python), junto a `ancla` (el punto de la ciudad)
+   *  y dentro de `host` (position: relative). Sin dato ni nota no sale nada. */
+  const globoLugar = (host, ancla, { nombre, dato, nota }) => {
+    if (!host || !ancla || (!dato && !nota)) return null;
+    host.querySelectorAll(".vr-globo-lugar").forEach((x) => x.remove());
+    const hr = host.getBoundingClientRect(), ar = ancla.getBoundingClientRect(), W = hr.width, H = hr.height;
+    const cx = ar.left - hr.left + ar.width / 2, ancho = Math.min(210, Math.max(W - 8, 80)), arriba = ar.top - hr.top > H / 2;
+    const g = document.createElement("div");
+    g.className = "vr-globo vr-globo-lugar";
+    g.setAttribute("role", "dialog");
+    g.setAttribute("aria-label", nombre || "");
+    g.style.width = ancho + "px";
+    g.style.left = Math.min(Math.max(4, cx - ancho / 2), Math.max(4, W - ancho - 4)) + "px";
+    if (arriba) { g.style.top = "auto"; g.style.bottom = Math.max(2, H - (ar.top - hr.top) + 8) + "px"; g.style.maxHeight = Math.max(40, ar.top - hr.top - 12) + "px"; }
+    else { g.style.top = Math.max(2, ar.bottom - hr.top + 8) + "px"; g.style.maxHeight = Math.max(40, H - (ar.bottom - hr.top) - 12) + "px"; }
+    const b = document.createElement("b");
+    b.textContent = nombre || "";
+    g.append(b);
+    if (dato) g.append(document.createElement("br"), dato);
+    if (nota) { const i = document.createElement("i"); i.className = "vr-globo-nota"; i.textContent = nota; g.append(document.createElement("br"), i); }
+    host.appendChild(g);
+    globoUno(g);
+    return g;
+  };
+
   /** Selector min / km de las gráficas y del bloque del plan: un segmento de dos botones que no cambia de tamaño al elegir.
    *  Recibe { etiqueta, activo ("min" o "km"), textos { min, km }, onCambio(id) }. */
   const selectorUnidad = ({ etiqueta, activo = "min", textos = { min: "min", km: "km" }, onCambio } = {}) =>
@@ -897,7 +945,7 @@ const DS = (() => {
     encabezado, menu, pasos, segmento, desplegable, botonDespliega, senales, tabla, ranking, hojaInBody, filaSesion, barraTroteCaminata,
     leyenda, graficaLinea, graficaBarras, tabs, selectorSemana, anilloPlan, diaCal, calendario, curvaFc, tile, tiles, barraZonas, ibGrupo, ibPuntuacion,
     anilloMini, barraFina, puntosSemana, miniSemana, semanaPlanTarjeta, chipReaccion, botonReaccion, selectorReaccion, tarjetaMiembro, filaActividad, botonComentarios, panelComentarios, cabeceraPersona, selectorUnidad,
-    globito, chatDia, chatAuto, burbujaChat, chatCaja, menuChico,
+    globito, chatDia, chatAuto, burbujaChat, chatCaja, menuChico, globoUno, globoLugar,
     /** Silueta de sesión (envoltorio de siluetaSesion): [[min, zona, opcional?]], rachas con lpm, y { alto, conTip, con_calentamiento… }. */
     silueta: (tramos, { alto = 44, conTip = true, rachas = null, ...rampas } = {}) => siluetaSesion(tramos, alto, conTip, rachas, rampas),
   };

@@ -82,3 +82,25 @@ def paso(zona: str, vista: dict, km: float, idioma: str = IDIOMA_BASE, sentido: 
             x = lugares[p["id"]]
             return {"cosa": x["cosa"], "nombre": i18n.t(f"viaje.cosa.{x['cosa']}", idioma), "dato": x["dato_en"] if idioma == "en" else x["dato"]}
     return None
+
+
+def _num(x: float) -> str:
+    return str(int(x)) if float(x).is_integer() else f"{x:.1f}"
+
+
+def lugar_info(zona: str, lid: str, km_lugar: float, km: float, idioma: str = IDIOMA_BASE, sentido: str = "ida") -> dict:
+    """Lo que dice el globito de una ciudad al tocarla (ya escrito en `idioma`), con `km` avanzados en ese sentido y la ciudad en `km_lugar`
+    de la salida de ese sentido. -> {dato?, nota?}: `dato` = la frase de su cosa; `nota` = «Aquí ganaste: <cosa>» si ya pasó (solo en la ida),
+    «Llegas en N km» si falta; la salida (km 0) no lleva nota. Nunca el id del lugar ni fechas."""
+    x = vestuario(zona)["lugares"].get(lid)
+    out: dict = {}
+    if x:
+        out["dato"] = x["dato_en"] if idioma == "en" else x["dato"]
+    if km_lugar <= 1e-6:
+        return out
+    if km_lugar <= km + 1e-6:
+        if x and sentido != "regreso":
+            out["nota"] = i18n.t("viaje.lugar_gano", idioma, cosa=i18n.t(f"viaje.cosa.{x['cosa']}", idioma))
+    else:
+        out["nota"] = i18n.t("viaje.lugar_llegas", idioma, km=_num(round(km_lugar - km, 1)))
+    return out

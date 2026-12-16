@@ -79,12 +79,20 @@ def _lado(pais: dict, ruta: dict, sentido: str) -> tuple[dict, dict]:
     return {**pais, "inicio": salida}, vuelve
 
 
+def _datos_lugares(request: Request, pais: dict, ruta: dict, km: float, sentido: str) -> list[dict]:
+    """El globito de cada lugar del mapa al tocarlo, con los índices del trazo de ida (0 = inicio, i = `paradas[i-1]`, aun en el regreso):
+    {dato?, nota?} ya escritos en el idioma de la petición («Aquí ganaste: <cosa>» si ya pasó; «Llegas en N km» si falta). Sin consultas."""
+    total = ruta["km"]
+    lugares = [(pais["inicio"]["id"], 0.0)] + [(p["id"], p["km"]) for p in ruta["paradas"]]
+    return [vestuario_motor.lugar_info(pais["pais"], lid, total - k if sentido == "regreso" else k, km, request.state.idioma, sentido) for lid, k in lugares]
+
+
 def _en_mapa(request: Request, pais: dict, ruta: dict, vista: dict, sentido: str) -> dict:
     """Lo que una vista personal agrega: su título y dónde va el corredor en el mapa (siempre sobre el trazo de ida)."""
     pos, mira = v.corredor(pais["inicio"], ruta, vista["km"], sentido)
     titulo = _t(request, "viaje.regreso_a", inicio=pais["inicio"]["nombre"]) if sentido == "regreso" else ruta["nombre"]
     return {**vista, "titulo": titulo, "pos": pos, "mira": mira, "nombres": v.nombres_visibles(ruta, vista["km"], sentido),
-            "cerca": v.abre_cerca(pais["inicio"], ruta)}
+            "cerca": v.abre_cerca(pais["inicio"], ruta), "datos": _datos_lugares(request, pais, ruta, vista["km"], sentido)}
 
 
 def _veces(request: Request, ruta: dict | None, pais: dict, idas: int, regresos: int) -> dict:

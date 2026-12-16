@@ -261,7 +261,8 @@ const VIAJE = (() => {
       const tp = tapa.split(" ").map(Number);
       bloques.push({ x0: tp[0], y0: tp[1], x1: tp[2], y1: tp[3] }, { x0: x - d(8), x1: x + d(8), y0: y - d(8), y1: y + d(8) });
       const letra = z > 1 ? ` style="font-size:${d(11).toFixed(2)}px;stroke-width:${d(4).toFixed(2)}px"` : "";
-      return `<g class="v-lugar" data-km="${k}" data-nombre="${esc(nombre)}"><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${d(14)}" fill="transparent"/>`
+      const info = !todo && geo.datos ? geo.datos[idx] : null, toca = !!info && !!(info.dato || info.nota);   // Python trae su dato y su nota ya escritos
+      return `<g class="v-lugar${toca ? " vr-tocable" : ""}" data-km="${k}" data-nombre="${esc(nombre)}" data-i="${idx}"${toca ? ` tabindex="0" role="button" aria-label="${esc(T("sitio.viaje.lugar_ver", { lugar: nombre }))}"` : ""}><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${d(14)}" fill="transparent"/>`
         + `<circle class="v-punto" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${d(6)}" fill="${on ? "var(--accent)" : "var(--surface)"}" stroke="var(--surface)" stroke-width="${d(2.5)}"/>`
         + `<g class="v-dibujo" data-ocupa="${tapa}"><g transform="translate(${x.toFixed(1)} ${(y - d(7)).toFixed(1)}) scale(${es.toFixed(3)})"><g opacity="${on ? 1 : 0.82}">${dib(dibujo)}</g></g></g>`
         + `<text class="v-lbl${on ? "" : " v-no"}${visible ? "" : " v-tap"}" x="${lx.toFixed(1)}" y="${ly.toFixed(1)}"${letra}${visible ? ` data-caja="${[lx - aw / 2, ly - d(11), lx + aw / 2, ly + d(4)].map((q) => q.toFixed(1)).join(" ")}"` : ""}>${esc(tx)}</text></g>`;
@@ -452,10 +453,26 @@ const VIAJE = (() => {
   }
   const NOMBRE_MS = 2000;   // lo que se queda a la vista el nombre de un lugar que se toca
   /** Tocar un lugar sin nombre a la vista muestra su nombre un momento (sin mover nada: va encima de su dibujo). */
-  function toqueNombre(svg) {
-    let reloj = 0;
+  function toqueNombre(svg, datos, host) {
+    let reloj = 0, abajo = null;
+    svg.addEventListener("pointerdown", (e) => { abajo = { x: e.clientX, y: e.clientY }; });
+    const toca = (g, e) => {
+      const info = datos && host ? datos[Number(g.getAttribute("data-i"))] : null;
+      if (!info || !(info.dato || info.nota) || typeof DS === "undefined" || !DS.globoLugar) return false;
+      if (e) e.stopPropagation();
+      svg.querySelectorAll(".v-ver").forEach((n) => n.classList.remove("v-ver"));
+      DS.globoLugar(host, g.querySelector(".v-punto") || g, { nombre: g.getAttribute("data-nombre"), dato: info.dato, nota: info.nota });
+      return true;
+    };
+    svg.addEventListener("keydown", (e) => {
+      const g = e.target && e.target.closest ? e.target.closest(".v-lugar") : null;
+      if (g && (e.key === "Enter" || e.key === " ") && toca(g)) e.preventDefault();
+    });
     svg.addEventListener("click", (e) => {
+      const a = abajo; abajo = null;
+      if (a && Math.hypot(e.clientX - a.x, e.clientY - a.y) > 6) return;   // un arrastre del mapa no es un toque
       const g = e.target && e.target.closest ? e.target.closest(".v-lugar") : null, t = g ? g.querySelector(".v-tap") : null;
+      if (g && toca(g, e)) return;   // con globito, el nombre ya va en él
       if (!t) return;
       svg.querySelectorAll(".v-ver").forEach((n) => n.classList.remove("v-ver"));
       clearTimeout(reloj);
@@ -910,11 +927,12 @@ const VIAJE = (() => {
       const reps = o.repetir && !mira.todo ? botonesRepetir(lx, (t, b) => o.repetir(t, lx, b)) : [];
       if (reps.length && !tapa && !solo) geo.rep = { n: reps.length, k: W / (mapa.clientWidth || 288) / zk };
       geo.reg = reg;
+      geo.datos = !mira.todo && v.datos ? v.datos : null;
       mapa.innerHTML = mapaSVG(d, mira.todo ? d.rutas : [x], x, v.km, mira.todo, mira.todo ? d.textos.mapa_alt : v.mapa_alt, tramos, geo);
       const svg = mapa.querySelector ? mapa.querySelector("svg") : null;
       if (mapa.setAttribute) mapa.setAttribute("class", "v-mapa" + (geo.vb ? ` v-pan v-pan-${geo.eje === "x" ? "x" : "xy"}` : ""));
       if (svg && svg.addEventListener) {
-        toqueNombre(svg);
+        toqueNombre(svg, mira.todo ? null : v.datos, mapa);
         if (geo.vb) { arrastre(svg, geo); geo.sigue = (P) => { if (!geo.movido) ponerVB(svg, geo.vb, geo.lim, P[0], P[1], geo.eje); }; }
       }
       const zoom = T(!mira.todo ? "sitio.viaje.ver_todo" : d.ruta && x.id === d.ruta.id ? "sitio.viaje.ver_ruta" : "sitio.viaje.ver_una");

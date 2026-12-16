@@ -32,7 +32,8 @@ PREFIJOS_LIGAS = ("https://github.com/", "https://connect.garmin.com/app/setting
 
 def _lugares_valen(lugares) -> bool:
     """Los lugares de una tarjeta de Tu viaje en Hoy."""
-    return isinstance(lugares, list) and all(isinstance(x, dict) and set(x) == {"nombre", "km", "dibujo"} for x in lugares)
+    return isinstance(lugares, list) and all(isinstance(x, dict) and {"nombre", "km", "dibujo"} <= set(x) <= {"nombre", "km", "dibujo", "dato", "nota"}
+                                                    and all(isinstance(x[k], str) for k in ("dato", "nota") if k in x) for x in lugares)
 
 
 def _paso_vale(paso) -> bool:

@@ -52,9 +52,12 @@ def test_en_camino_forma_exacta_y_sin_fechas(m):
     c = colores(m)
     assert t == {"estado": "en_camino", "grupo_id": m.gid, "grupo": "Los Fieras", "ruta_id": "progreso", "ruta": "Progreso",
                  "sentido": "ida", "zona": "yucatan", "km": 10.0, "total": 35, "pct": 28.6, "falta": {"lugar": "Dzibilchaltún", "km": 7.0},
-                 "lugares": [{"nombre": "Mérida", "km": 0, "dibujo": "merida"}, {"nombre": "Dzibilchaltún", "km": 17, "dibujo": "templo"},
-                             {"nombre": "Progreso", "km": 35, "dibujo": "faro"}],
+                 "lugares": t["lugares"],
                  "corredores": [{"foto": None, "reloj": False, "color": c[n], "turno": k} for n, k in (("Carla", 0), ("Ana", 1), ("Beto", 2))]}
+    assert [(x["nombre"], x["km"], x["dibujo"]) for x in t["lugares"]] == [("Mérida", 0, "merida"), ("Dzibilchaltún", 17, "templo"), ("Progreso", 35, "faro")]
+    salida, dzi, pro = t["lugares"]
+    assert set(salida) == {"nombre", "km", "dibujo"}   # la salida no da cosa ni dato
+    assert dzi["nota"] == "Llegas en 7 km" and pro["nota"] == "Llegas en 25 km" and "Dzibilchaltún" in dzi["dato"] and "ganaste" not in json.dumps(t)
     assert not any("viajes_grupo" in x for x in validar.problemas({"ui": {"viajes_grupo": [t]}}))
     texto = json.dumps(t)
     assert not re.search(r"\d{4}-\d{2}", texto) and "@" not in texto
