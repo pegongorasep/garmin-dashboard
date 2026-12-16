@@ -225,3 +225,60 @@ def _fila(minutos=30, km=5.2, estado="hecha", cat="run"):
 def test_cumple_sesion_solo_con_certeza(data, si):
     corrida = {"startTimeLocal": f"{DIA.isoformat()} 07:00:00", "duration": 1800.0, "distance": 5200.0}
     assert avisos.cumple_sesion(data, corrida) is si
+
+
+# --- sincronización a mano: la corrida llega al grupo aunque no haya push personal ---
+
+def con_grupo(ctx, uid):
+    """Un grupo con la persona y una amiga suscrita; devuelve (grupo_id, id de la amiga)."""
+    from web.modelos import Grupo, MiembroGrupo
+    k = ec.generate_private_key(ec.SECP256R1())
+    with ctx.sesiones() as db:
+        b = Usuario(correo="beta@x.com", nombre="Beta", notificaciones=True)
+        g = Grupo(nombre="Los Fieras")
+        db.add_all([b, g])
+        db.flush()
+        db.add_all([MiembroGrupo(grupo_id=g.id, usuario_id=uid), MiembroGrupo(grupo_id=g.id, usuario_id=b.id),
+                    Sesion(id="b" * 64, usuario_id=b.id, expira=ahora() + timedelta(days=5))])
+        db.flush()
+        db.add(SuscripcionPush(usuario_id=b.id, sesion_id="b" * 64, endpoint="https://fcm.googleapis.com/fcm/send/b",
+                               p256dh=push.b64(push._punto(k.public_key())), auth=push.b64(os.urandom(16))))
+        db.commit()
+        return g.id, b.id
+
+
+def autos(ctx, gid):
+    from web.modelos import ChatMensaje
+    with ctx.sesiones() as db:
+        return [m.dato for m in db.query(ChatMensaje).filter_by(grupo_id=gid, tipo="auto")]
+
+
+def destinos(ctx):
+    return sorted(e.endpoint[-1] for e in ctx.push_enviados)
+
+
+def test_sync_a_mano_avisa_al_grupo_pero_no_a_uno_mismo(ctx):
+    uid, cl = listo(ctx)
+    gid, _ = con_grupo(ctx, uid)
+    with ctx.sesiones() as db:
+        db.add(Sincronizacion(usuario_id=uid, tipo="normal", estado="esperando"))
+        db.commit()
+    subir(cl, token(ctx), paquete(act("n1", hoy())))
+    assert [a["tipo"] for a in autos(ctx, gid)] == ["corrida"]   # el chat sí
+    assert destinos(ctx) == ["b"]   # push al grupo (a la amiga), no el personal «ya llegó tu corrida»
+    subir(cl, token(ctx), paquete(act("n1", hoy())))   # misma actividad otra vez: nada nuevo
+    assert len(autos(ctx, gid)) == 1 and destinos(ctx) == ["b"]
+
+
+def test_programada_avisa_a_uno_mismo_y_al_grupo(ctx):
+    uid, cl = listo(ctx)
+    gid, _ = con_grupo(ctx, uid)
+    subir(cl, token(ctx), paquete(act("n1", hoy())))
+    assert len(autos(ctx, gid)) == 1 and destinos(ctx) == sorted(["b", "z"])
+
+
+def test_primera_subida_no_llena_el_chat(ctx):
+    uid = usuario_amigo(ctx, repo_id=777)
+    gid, _ = con_grupo(ctx, uid)
+    assert subir(ctx.cliente(), token(ctx), paquete(act("n1", hoy()))).status_code == 200
+    assert autos(ctx, gid) == [] and ctx.push_enviados == []

@@ -259,15 +259,15 @@ def error(e: TuboError):
     return JSONResponse({"error": e.mensaje, **e.extra}, status_code=e.status)
 
 def _contexto_aviso(db, u: Usuario, request: Request):
-    """(¿aplica el aviso de corrida?, ids de actividades que ya estaban). No aplica en la primera subida buena ni si la
-    sincronización la pidió la persona desde la web (solo las programadas, o ninguna conocida, avisan)."""
+    """(¿push personal «ya llegó tu corrida»?, ¿avisos al grupo y chat?, ids de actividades que ya estaban). Nada en la primera
+    subida buena (es el historial). El push personal no va si la persona pidió la sincronización desde la web (está viendo la
+    app); lo del grupo va siempre: `previas` deja solo lo nuevo y chat/grupo solo toman hoy y ayer."""
     if not tuvo_subida_ok(db, u.id):
-        return False, set()
+        return False, False, set()
     sinc = sinc_del_run(db, u, request.state.claims)
-    if sinc is not None and sinc.tipo != "programada":
-        return False, set()
+    personal = sinc is None or sinc.tipo == "programada"
     previas = set(db.scalars(select(DatoGarmin.clave).where(DatoGarmin.usuario_id == u.id, DatoGarmin.tipo == "actividad")))
-    return True, previas
+    return personal, True, previas
 
 
 def _cerrar_sinc(db, u, request, ok, nuevas=None, fin=False):
@@ -366,9 +366,9 @@ def subida(request: Request, db=Depends(get_db)):
         return JSONResponse({"error": "paquete no válido", "problemas": problemas}, status_code=422)
     try:
         # N3: lo previo a guardar (qué corridas ya estaban, si hubo una subida buena, si la pidió la persona desde la web)
-        avisar, previas = _contexto_aviso(db, u, request)
+        avisar, grupo, previas = _contexto_aviso(db, u, request)
     except Exception:   # noqa: BLE001
-        avisar, previas = False, set()
+        avisar, grupo, previas = False, False, set()
     try:
         cuentas = datos.guardar_paquete(db, u.id, pq)
     except Exception as e:   # no se guarda a medias
@@ -385,7 +385,7 @@ def subida(request: Request, db=Depends(get_db)):
     u.historial_desde = None   # el pedido pendiente se cumplió con esta subida
     db.commit()
     try:   # N3: «ya llegó tu corrida»; pase lo que pase, la respuesta al tubo es la misma
-        avisos.corrida_llegada(db, request, u, (pq.get("archivos") or {}).get("activities"), previas, avisar)
+        avisos.corrida_llegada(db, request, u, (pq.get("archivos") or {}).get("activities"), previas, avisar, grupo)
     except Exception:   # noqa: BLE001
         log.warning("no se avisó la corrida de %s", u.id, exc_info=True)
     fin = request.headers.get("x-historial-fin", "").strip() == "1"   # el motor ya no encontró nada más viejo

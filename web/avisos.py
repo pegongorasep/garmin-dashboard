@@ -227,16 +227,18 @@ def corrida(db, settings, u: Usuario, nuevas: list, mandar=None, ahora_utc=None)
         return 0
 
 
-def corrida_llegada(db, request, u: Usuario, actividades: list, previas: set, avisar: bool) -> None:
-    """Lo que llama el tubo tras guardar la subida. `avisar` ya dice si aplica (no es la primera ni la pidió la persona).
-    Nunca lanza."""
+def corrida_llegada(db, request, u: Usuario, actividades: list, previas: set, avisar: bool, grupo: bool = True) -> None:
+    """Lo que llama el tubo tras guardar la subida. `avisar` = el push personal «ya llegó tu corrida» (no en la primera subida ni
+    si la persona pidió la sincronización); `grupo` = chat, push y ciudades del grupo (todo menos la primera subida: `previas`
+    deja solo lo nuevo). Nunca lanza."""
     from . import ajustes_web   # aquí adentro: ajustes_web -> onboarding -> tubo -> avisos
     try:
-        if not avisar:
+        if not avisar and not grupo:
             return
         hoy = ajustes_web.hoy_de(request.app.state.reloj, ajustes_web.crudo_de(db, u) or {})
-        corrida(db, request.app.state.settings, u, corridas_nuevas(db, u, actividades, previas, hoy), request.app.state.mandar_push,
-                request.app.state.reloj().astimezone(timezone.utc).replace(tzinfo=None))
+        if avisar:
+            corrida(db, request.app.state.settings, u, corridas_nuevas(db, u, actividades, previas, hoy), request.app.state.mandar_push,
+                    request.app.state.reloj().astimezone(timezone.utc).replace(tzinfo=None))
         avisar_actividad(db, request, u, actividades_de_garmin(actividades, previas))
         chat_celebraciones(db, request, u, hoy)
     except Exception as e:   # noqa: BLE001
