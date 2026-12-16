@@ -57,7 +57,7 @@ console.log(JSON.stringify(salida));
 @con_node
 def test_liga_mi_monito_bajo_el_mapa_personal_y_de_grupo():
     viaje = (SITE / "viaje.js").read_text(encoding="utf-8")
-    trozo = viaje[viaje.index("function monitoLiga"):viaje.index("function tarjetaViaje(")]
+    trozo = viaje[viaje.index("const puedeMonito"):viaje.index("function tarjetaViaje(")]
     assert viaje.count("monitoLiga(d)") == 2   # una sola tarjeta (personal y grupo) y un solo lugar: el renglón de la variante
     js = """
 let coach = false;
@@ -86,3 +86,26 @@ def test_la_lista_de_mi_monito_fluye_en_la_pagina_sin_scroll_propio():
     js = (SITE / "vista_monito.js").read_text(encoding="utf-8")
     assert "mm-lista" in js and "maxHeight" not in js and "overflow" not in js
     assert "height: 128px" in css and "min-height: 34px" in css   # la frase y el lugar del botón conservan su altura reservada
+
+
+def test_tu_monito_abre_un_menu_chico_en_el_mapa_y_la_liga_usa_el_acento():
+    viaje = (SITE / "viaje.js").read_text(encoding="utf-8")
+    assert "function monitoMio" in viaje and "DS.menuChico(nodo" in viaje and "aria-haspopup" in viaje and "sitio.monito.menu_etq" in viaje
+    assert "mio: puedeMonito(d) ? d.pais.id : null" in viaje   # el coach no lo tiene (puedeMonito)
+    assert "Math.hypot(ev.clientX - a.x, ev.clientY - a.y) <= 6" in viaje   # arrastrar el mapa no abre el menú
+    assert "monito-menu-visto" in viaje and 'v-yo-mas v-pulso' in viaje and "sinMovimiento()" in viaje.split("v-yo-mas v-pulso")[0].split("let visto")[1]
+    css = (SITE / "viaje.css").read_text(encoding="utf-8")
+    liga = [r for r in css.splitlines() if r.startswith(".v-monito {")][0]
+    assert "color: var(--accent)" in liga and "font: 600 13px" in liga
+    assert "var(--accent)" in [r for r in css.splitlines() if r.startswith(".v-yo-mas circle")][0]
+    grupo = (SITE / "vista_grupo.js").read_text(encoding="utf-8")
+    assert "DS.menuChico(l.boton" in grupo and "sitio.monito.menu_bailar" in grupo and "monito-menu-visto" in grupo
+
+
+def test_menu_chico_es_un_componente_del_sistema_y_esta_en_diseno():
+    js = (SITE / "componentes.js").read_text(encoding="utf-8")
+    assert "const menuChico" in js and "menuChico," in js and 'role: "menu"' in js and '"Escape"' in js and '"scroll"' in js
+    css = (SITE / "componentes.css").read_text(encoding="utf-8")
+    regla = [r for r in css.splitlines() if r.startswith(".mchico {")][0]
+    assert "position: fixed" in regla and "var(--surface)" in regla
+    assert "DS.menuChico(" in (SITE / "catalogo.js").read_text(encoding="utf-8")

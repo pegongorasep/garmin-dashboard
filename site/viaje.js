@@ -365,11 +365,13 @@ const VIAJE = (() => {
     const anima = desde < km;
     const letrero = anima ? h("div", { class: "v-paso", role: "status" }, h("span", { hidden: true })) : null;
     const pasos = ruta.paradas.filter((s) => s.km > desde && s.km <= km), pasados = new Set();
-    let cuadro = 0, ojo = null, ms = 0, antes = null, ultimo = 0, anotado = false, avisado = false;
+    let cuadro = 0, bailaId = 0, ojo = null, ms = 0, antes = null, ultimo = 0, anotado = false, avisado = false;
     const alMeta = () => { if (o.alMeta && !avisado && mapa.isConnected !== false) { avisado = true; o.alMeta(); } };
     function parar() {
       if (cuadro) cancelAnimationFrame(cuadro);
       cuadro = 0;
+      if (bailaId) cancelAnimationFrame(bailaId);
+      bailaId = 0;
       if (ojo) ojo.disconnect();
       ojo = null;
       if (letrero) letrero.remove();
@@ -399,6 +401,7 @@ const VIAJE = (() => {
       if (o.alMeta && ms >= ESPERA + CARRERA + EN_META) { parar(); alMeta(); return; }
       if (ms < ESPERA + CARRERA + LETRERO) cuadro = requestAnimationFrame(tic); else parar();
     }
+    if (o.mio && quienes.monos) monitoMio(svg, quienes, o.lista.findIndex((q) => q && q.yo), o.mio, { bailando: () => cuadro || bailaId, pinta: () => pinta(km, 0, false), marca: (id) => { bailaId = id; } });
     mapa.parar = parar;
     if (anima) { mapa.append(letrero); escena(); } else pinta(km, 0, false);
     if (visto === undefined) return;   // mirando otra ruta (o sin almacenamiento): quieto y sin tocar lo guardado
@@ -411,6 +414,41 @@ const VIAJE = (() => {
       else if (!seVe && cuadro) { cancelAnimationFrame(cuadro); cuadro = 0; }
     }, { threshold: [0, 0.25, 0.5] });
     ojo.observe(mapa);
+  }
+  /** Tu monito en el mapa (el de `i` en el pelotón): lleva una marca «⋯» junto a la cabeza y, al tocarlo (un toque de verdad: arrastrar el mapa no cuenta), abre el
+   *  menú chico «Ver mi monito» (#monito/<zona>) · «Bailar». Con teclado: Enter o espacio. Los demás del pelotón siguen sin voz ni toque. `e`: {bailando(), pinta(), marca(id)}. */
+  function monitoMio(svg, quienes, i, zona, e) {
+    const mono = quienes.monos[i];
+    if (!mono || typeof DS === "undefined" || !DS.menuChico) return;
+    const nodo = mono.g, ns = "http://www.w3.org/2000/svg", pon = (tag, at, padre) => { const n = document.createElementNS(ns, tag); for (const a in at) n.setAttribute(a, at[a]); padre.appendChild(n); return n; };
+    quienes.g.removeAttribute("aria-hidden");
+    quienes.monos.forEach((m, j) => { if (j !== i) m.g.setAttribute("aria-hidden", "true"); });
+    pon("rect", { x: -22, y: -76, width: 44, height: 80, fill: "transparent" }, nodo);   // el lugar donde se toca: todo el cuerpo
+    const marca = pon("g", { class: "v-yo-mas", "aria-hidden": "true" }, nodo);
+    pon("circle", { cx: 14, cy: -70, r: 8 }, marca);
+    pon("text", { x: 14, y: -66 }, marca).textContent = "⋯";
+    let visto = false;   // el pulso suave sale una sola vez por teléfono, hasta el primer toque (nunca con «reducir movimiento»)
+    try { visto = !!localStorage.getItem("monito-menu-visto"); } catch (x) { visto = true; }
+    if (!visto && !sinMovimiento()) marca.setAttribute("class", "v-yo-mas v-pulso");
+    const etiqueta = T("sitio.monito.menu_etq");
+    Object.entries({ role: "button", tabindex: "0", "aria-haspopup": "menu", "aria-label": etiqueta, class: "v-corredor v-yo" }).forEach(([k, v]) => nodo.setAttribute(k, v));
+    const bailar = () => {
+      if (e.bailando()) return;
+      const ini = performance.now(), quieto = sinMovimiento(), dura = quieto ? 900 : 1800;
+      const paso = (t) => {
+        const ms = t - ini;
+        if (ms >= dura || !svg.isConnected) { e.marca(0); e.pinta(); return; }
+        if (quieto) mono.pose("gana", 0); else mono.pose(Math.floor(ms / 225) % 2 ? "festeja" : "gana", ms / 90);
+        e.marca(requestAnimationFrame(paso));
+      };
+      e.marca(requestAnimationFrame(paso));
+    };
+    const abrir = () => { marca.setAttribute("class", "v-yo-mas"); try { localStorage.setItem("monito-menu-visto", "1"); } catch (x) { /* sin almacenamiento */ } return abrirMenu(); };
+    const abrirMenu = () => DS.menuChico(nodo, [{ texto: T("sitio.monito.menu_ver"), alElegir: () => { location.hash = `#monito/${zona}`; } }, { texto: T("sitio.monito.menu_bailar"), alElegir: bailar }], { etiqueta });
+    let abajo = null;
+    nodo.addEventListener("pointerdown", (ev) => { abajo = { x: ev.clientX, y: ev.clientY }; });
+    nodo.addEventListener("click", (ev) => { const a = abajo; abajo = null; if (a && Math.hypot(ev.clientX - a.x, ev.clientY - a.y) <= 6) abrir(); });   // un arrastre del mapa no abre nada
+    nodo.addEventListener("keydown", (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); abrir(); } });
   }
   const NOMBRE_MS = 2000;   // lo que se queda a la vista el nombre de un lugar que se toca
   /** Tocar un lugar sin nombre a la vista muestra su nombre un momento (sin mover nada: va encima de su dibujo). */
@@ -832,8 +870,9 @@ const VIAJE = (() => {
    *  puede faltar. Devuelve {nodo, montar(), cierraSola()}: `montar` va ya puesta en la página; `cierraSola`, al cerrarse `sola`. */
   /** «Mi monito ›»: la liga de la derecha del renglón bajo el mapa (el mismo lugar en el personal y en el de grupo; el renglón ya existe, no suma altura).
    *  Abre #monito/<zona> con el país que se mira. Solo con una ruta en curso o recién terminada; nada en el sitio del coach. */
+  const puedeMonito = (d) => ["en_camino", "llego"].includes(d.estado) && !!d.pais && !!d.pais.id && !(typeof deCoach === "function" && deCoach());
   function monitoLiga(d) {
-    if (!["en_camino", "llego"].includes(d.estado) || !d.pais || !d.pais.id || (typeof deCoach === "function" && deCoach())) return null;
+    if (!puedeMonito(d)) return null;
     return h("a", { class: "v-monito", id: "v-monito", href: `#monito/${d.pais.id}` }, T("sitio.viaje.hoy_monito"));
   }
   function tarjetaViaje(d, mira, est, o) {
@@ -894,7 +933,7 @@ const VIAJE = (() => {
       const recuerda = (corre || (solo && !(sola && sola.tipo === "salida"))) && d.ruta && x.id === d.ruta.id;
       const alMeta = corre ? () => sola.lanzar(cierraSola) : null;
       // en el regreso el camino y los lugares van al revés: el corredor sale del destino y mira hacia donde avanza sobre la curva
-      if (geo.cuerpo) ponerCorredor(mapa, { ...van, k: van.k / zk, u: 1 / zk, sigue: geo.sigue, vb: geo.vb, C: geo.C, muestras: geo.muestras, rep: geo.rep, cam: geo.cam, cuerpo: geo.cuerpo, ruta: reg ? rutaAlReves(x, d.mapa.inicio) : x, km: v.km, tramos, paso: o.paso,
+      if (geo.cuerpo) ponerCorredor(mapa, { ...van, k: van.k / zk, u: 1 / zk, sigue: geo.sigue, vb: geo.vb, C: geo.C, muestras: geo.muestras, rep: geo.rep, cam: geo.cam, cuerpo: geo.cuerpo, mio: puedeMonito(d) ? d.pais.id : null, ruta: reg ? rutaAlReves(x, d.mapa.inicio) : x, km: v.km, tramos, paso: o.paso,
         llave: recuerda ? llaveKm(o.quien, x.id, x.sentido) : null, alMeta });
       else if (corre) mapa.parar = cuandoSeVea(mapa, alMeta);
     }
@@ -1024,7 +1063,7 @@ const VIAJE = (() => {
       const pasaporte = d.pasaporte && est.nivel === "pasaporte";
       const mirando = !!(d.textos && d.textos.mirando);
       const tarjeta = pasaporte ? null : tarjetaViaje(d, mira, est, { llegada: llego ? llegada : null, boton: mirando ? null : accion, aviso, menu: () => menuAbandonar(false, abandonar),
-        corredores: () => ({ ...quienes(), k: 0.95 }), quien: "p", paso: "sitio.viaje.paso", sola,
+        corredores: () => { const q = quienes(); return { ...q, lista: q.lista.map((c) => ({ ...c, yo: true })), k: 0.95 }; }, quien: "p", paso: "sitio.viaje.paso", sola,
         repetir: (t, x, volver) => verEscena(t, x, { quien: "p", ...quienes(), volver }),
         titulo: T(mirando ? "sitio.viaje.mirando_t" : llego || previa ? "sitio.viaje.siguiente_t" : suelto ? "sitio.viaje.sin_ruta_t" : "sitio.viaje.empezar_t"),
         sub: mirando ? d.textos.mirando : T(llego || previa ? "sitio.viaje.siguiente_x" : suelto ? "sitio.viaje.sin_ruta_x" : "sitio.viaje.rutas_x") });

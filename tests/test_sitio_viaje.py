@@ -1280,13 +1280,15 @@ def test_monitos_del_grupo_pinta_los_que_manda_python_y_bailan_al_tocar():
     js = """
 const poses = [], cuadros = [];
 const nodo = (tag) => ({ tag, attrs: {}, hijos: [], oye: {}, style: {}, offsetLeft: 40, offsetWidth: 60, classList: { toggle() {}, remove() {} }, setAttribute(k, v) { this.attrs[k] = v; },
-  addEventListener(e, f) { this.oye[e] = f; } });
+  addEventListener(e, f) { this.oye[e] = f; }, querySelector() { return null; } });
 globalThis.window = globalThis;
 globalThis.document = { createElementNS: (_, t) => nodo(t), getElementById: () => ({}) };
 globalThis.requestAnimationFrame = (f) => { cuadros.push(f); return cuadros.length; };
 globalThis.performance = { now: () => 0 };
 const h = (tag, at, ...hijos) => ({ ...nodo(tag), attrs: at, hijos: hijos.flat() });
-const DS = { tarjeta: (o, ...hijos) => ({ titulo: o.titulo, hijos }) };
+const menus = [];
+const DS = { tarjeta: (o, ...hijos) => ({ titulo: o.titulo, hijos }), menuChico: (ancla, ops, o) => { menus.push({ ancla, ops, o }); return {}; } };
+globalThis.localStorage = { d: {}, getItem(k) { return this.d[k] || null; }, setItem(k, v) { this.d[k] = v; } };
 const T = (k, v) => k + (v ? " " + Object.values(v).join("|") : "");
 const CORREDOR = { monito: (svg, q) => { svg.quien = q; return { pose: (m) => poses.push(m) }; } };
 const pedirGuion = () => Promise.resolve();
@@ -1305,18 +1307,24 @@ setTimeout(() => {
   const llegaron = [...poses], quietos = botones.map((b) => b.hijos[0].style.transform);
   botones[0].oye.click();
   while (cuadros.length) cuadros.shift()(ms += 100);
-  const salida = { titulo: t.titulo, nombres: botones.map((b) => b.hijos[1].hijos[0]), aria: botones[0].attrs["aria-label"],
+  const salida = { titulo: t.titulo, nombres: botones.map((b) => b.hijos[2].hijos[0]), aria: botones[0].attrs["aria-label"],
     caras: botones.map((b) => b.hijos[0].quien), lejos, corriendo, llegaron, quietos, baile: poses.slice(llegaron.length), vacio: tarjetaMonitosGrupo({}) };
   const antes = poses.length, suyo = tarjetaMonitosGrupo({ grupo: { id: 5 }, monitos: [{ nombre: "Beto", foto: null, color: 1, yo: true }] }).hijos[0].hijos[0];
-  suyo.oye.click();   // tu monito abre Mi monito en la zona del viaje de ese grupo
-  console.log(JSON.stringify({ ...salida, abre: [location.hash, suyo.attrs["aria-label"], poses.length - antes] }));
+  const marca = suyo.hijos[1];
+  suyo.oye.click();   // tu monito abre un menú chico (no navega ni baila): Ver mi monito · Bailar
+  const m = menus[0], antesHash = location.hash;
+  m.ops[0].alElegir();
+  console.log(JSON.stringify({ ...salida, abre: [location.hash, suyo.attrs["aria-label"], poses.length - antes], menu: [menus.length, m.ops.map((o) => o.texto), antesHash, m.ancla === suyo, suyo.attrs["aria-haspopup"]],
+    marca: [marca.attrs.class, localStorage.getItem("monito-menu-visto")], ajeno: botones[0].attrs["aria-haspopup"] || null }));
 }, 0);
 """
     r = subprocess.run(["node", "-"], input=js, capture_output=True, text=True)
     assert r.returncode == 0, r.stderr[-1500:]
     r = json.loads(r.stdout)
     assert r["titulo"] == "sitio.gr.monitos" and r["nombres"] == ["Ana", "sitio.gr.monito_tu"] and r["aria"] == "sitio.gr.monito_baila Ana"
-    assert r["abre"] == ["#monito/holanda", "sitio.gr.monito_abre sitio.gr.monito_tu", 0]   # el tuyo no baila: abre Mi monito
+    assert r["abre"] == ["#monito/holanda", "sitio.monito.menu_etq", 0]   # el tuyo no baila ni navega al tocarlo: abre el menú, y «Ver mi monito» va a Mi monito
+    assert r["menu"] == [1, ["sitio.monito.menu_ver", "sitio.monito.menu_bailar"], "", True, "menu"] and r["ajeno"] is None   # los demás siguen bailando, sin menú
+    assert r["marca"][0].startswith("gm-mas") and r["marca"][1] == "1"   # la marca «⋯» está siempre; el primer toque anota que ya la vieron
     assert r["caras"] == [{"foto": "/perfil/foto/1", "color": "var(--viaje-g2)"}, {"foto": None, "color": "var(--viaje-g1)"}]
     assert r["lejos"] == ["translateX(-200vw)"] * 2 and all(x.startswith("translateX(-") for x in r["corriendo"]) and r["quietos"] == ["", ""]
     assert "corre" in r["llegaron"] and r["llegaron"][-1] == "quieto" and r["llegaron"].count("quieto") == 4   # parados al cargar y al llegar

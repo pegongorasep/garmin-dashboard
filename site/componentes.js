@@ -839,6 +839,53 @@ const DS = (() => {
     return form;
   };
 
+  /** Menú chico flotante, como el de iPhone al mantener o tocar algo: sale pegado a `ancla` (un nodo HTML o SVG), encima de todo y sin empujar nada
+   *  (position: fixed, siempre dentro de la pantalla; abajo del ancla o, si no cabe, arriba). `opciones`: [{texto, alElegir()}]. El foco va a la primera
+   *  opción; flechas/Inicio/Fin se mueven, Escape cierra y devuelve el foco al ancla; tocar fuera, hacer scroll, cambiar de pantalla o Tab lo cierran.
+   *  Tocar otra vez el ancla con el menú abierto lo cierra (devuelve null). Devuelve {cerrar}. `etiqueta`: nombre del menú para lectores de pantalla. */
+  let menuChicoAbierto = null;
+  const menuChico = (ancla, opciones = [], { etiqueta = "", alCerrar } = {}) => {
+    if (menuChicoAbierto) { const mismo = menuChicoAbierto.ancla === ancla; menuChicoAbierto.cerrar(false); if (mismo) return null; }
+    const botones = opciones.map((o) => h("button", { type: "button", role: "menuitem", class: "mchico-op", onclick: () => { cerrar(true); if (o.alElegir) o.alElegir(); } }, o.texto));
+    const caja = h("div", { class: "mchico", role: "menu", "aria-label": etiqueta || null }, botones);
+    const fuera = (ev) => { if (!caja.contains(ev.target) && !ancla.contains(ev.target)) cerrar(false); };
+    const sola = () => cerrar(false);
+    const teclas = (ev) => {
+      const i = botones.indexOf(document.activeElement);
+      if (ev.key === "Escape") { ev.preventDefault(); cerrar(true); }
+      else if (ev.key === "Tab") cerrar(false);
+      else if (ev.key === "ArrowDown") { ev.preventDefault(); botones[(i + 1) % botones.length].focus(); }
+      else if (ev.key === "ArrowUp") { ev.preventDefault(); botones[(i <= 0 ? botones.length : i) - 1].focus(); }
+      else if (ev.key === "Home") { ev.preventDefault(); botones[0].focus(); }
+      else if (ev.key === "End") { ev.preventDefault(); botones[botones.length - 1].focus(); }
+    };
+    function cerrar(devuelveFoco) {
+      if (menuChicoAbierto && menuChicoAbierto.caja === caja) menuChicoAbierto = null;
+      document.removeEventListener("pointerdown", fuera, true);
+      document.removeEventListener("keydown", teclas, true);
+      window.removeEventListener("scroll", sola, true);
+      window.removeEventListener("resize", sola);
+      window.removeEventListener("hashchange", sola);
+      caja.remove();
+      if (devuelveFoco && ancla.focus) ancla.focus({ preventScroll: true });
+      if (alCerrar) alCerrar();
+    }
+    document.body.append(caja);
+    // lugar: centrado bajo el ancla (o arriba si abajo no cabe), sin salirse de la pantalla
+    const a = ancla.getBoundingClientRect(), c = caja.getBoundingClientRect(), vw = document.documentElement.clientWidth, vh = window.innerHeight, m = 8;
+    const abajo = a.bottom + 4 + c.height <= vh - m || a.top - 4 - c.height < m;
+    caja.style.top = Math.max(m, Math.min(abajo ? a.bottom + 4 : a.top - 4 - c.height, vh - c.height - m)) + "px";
+    caja.style.left = Math.max(m, Math.min(a.left + a.width / 2 - c.width / 2, vw - c.width - m)) + "px";
+    document.addEventListener("pointerdown", fuera, true);
+    document.addEventListener("keydown", teclas, true);
+    window.addEventListener("scroll", sola, true);
+    window.addEventListener("resize", sola);
+    window.addEventListener("hashchange", sola);
+    if (botones[0]) botones[0].focus({ preventScroll: true });
+    menuChicoAbierto = { ancla, caja, cerrar };
+    return { cerrar: () => cerrar(true) };
+  };
+
   /** Selector min / km de las gráficas y del bloque del plan: un segmento de dos botones que no cambia de tamaño al elegir.
    *  Recibe { etiqueta, activo ("min" o "km"), textos { min, km }, onCambio(id) }. */
   const selectorUnidad = ({ etiqueta, activo = "min", textos = { min: "min", km: "km" }, onCambio } = {}) =>
@@ -850,7 +897,7 @@ const DS = (() => {
     encabezado, menu, pasos, segmento, desplegable, botonDespliega, senales, tabla, ranking, hojaInBody, filaSesion, barraTroteCaminata,
     leyenda, graficaLinea, graficaBarras, tabs, selectorSemana, anilloPlan, diaCal, calendario, curvaFc, tile, tiles, barraZonas, ibGrupo, ibPuntuacion,
     anilloMini, barraFina, puntosSemana, miniSemana, semanaPlanTarjeta, chipReaccion, botonReaccion, selectorReaccion, tarjetaMiembro, filaActividad, botonComentarios, panelComentarios, cabeceraPersona, selectorUnidad,
-    globito, chatDia, chatAuto, burbujaChat, chatCaja,
+    globito, chatDia, chatAuto, burbujaChat, chatCaja, menuChico,
     /** Silueta de sesión (envoltorio de siluetaSesion): [[min, zona, opcional?]], rachas con lpm, y { alto, conTip, con_calentamiento… }. */
     silueta: (tramos, { alto = 44, conTip = true, rachas = null, ...rampas } = {}) => siluetaSesion(tramos, alto, conTip, rachas, rampas),
   };

@@ -89,6 +89,11 @@ function monitosElegidos(lista, cuantos) {
   const dentro = lista.map((q, i) => [t(q, i), i]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).slice(0, cuantos).map((x) => x[1]);
   return dentro.sort((a, b) => a - b);
 }
+/** ¿Falta pulsar la marca «⋯» de tu monito? (una vez por teléfono, hasta el primer toque; nunca con «reducir movimiento»). */
+function monitoMenuNuevo(quieto) {
+  if (quieto) return false;
+  try { return !localStorage.getItem("monito-menu-visto"); } catch (e) { return false; }
+}
 function tarjetaMonitosGrupo(g) {
   const lista = g.monitos || [];
   if (!lista.length) return null;
@@ -99,7 +104,8 @@ function tarjetaMonitosGrupo(g) {
     svg.setAttribute("aria-hidden", "true");
     const nombre = q.yo ? T("sitio.gr.monito_tu") : q.nombre;
     const mio = !!q.yo && hayViaje();   // tu monito abre «Mi monito» (en la zona del viaje de este grupo); los de los demás bailan
-    const boton = h("button", { type: "button", class: "gm-uno", hidden: "", "aria-label": T(mio ? "sitio.gr.monito_abre" : "sitio.gr.monito_baila", { nombre }) }, svg, h("span", { class: "gm-n" }, nombre));
+    const boton = h("button", { type: "button", class: "gm-uno", hidden: "", "aria-label": mio ? T("sitio.monito.menu_etq") : T("sitio.gr.monito_baila", { nombre }), ...(mio ? { "aria-haspopup": "menu" } : {}) },
+      svg, mio ? h("span", { class: "gm-mas" + (monitoMenuNuevo(quieto) ? " gm-pulso" : ""), "aria-hidden": "true" }, "⋯") : null, h("span", { class: "gm-n" }, nombre));
     return { q, svg, boton, mono: null, baila: 0, llega: false, visible: false };
   });
   const bailar = (l) => {
@@ -116,7 +122,14 @@ function tarjetaMonitosGrupo(g) {
     l.baila = requestAnimationFrame(paso);
   };
   const enViaje = (ui().viajes_grupo || []).find((x) => x.grupo_id === (g.grupo || {}).id), aMonito = `#monito${enViaje && enViaje.zona ? `/${enViaje.zona}` : ""}`;
-  lugares.forEach((l) => l.boton.addEventListener("click", () => { if (l.q.yo && hayViaje()) location.hash = aMonito; else bailar(l); }));
+  // tu monito abre un menú chico (Ver mi monito · Bailar); los de los demás bailan directo
+  lugares.forEach((l) => l.boton.addEventListener("click", () => {
+    if (!(l.q.yo && hayViaje())) { bailar(l); return; }
+    const mas = l.boton.querySelector(".gm-mas");
+    if (mas) mas.classList.remove("gm-pulso");
+    try { localStorage.setItem("monito-menu-visto", "1"); } catch (e) { /* sin almacenamiento */ }
+    DS.menuChico(l.boton, [{ texto: T("sitio.monito.menu_ver"), alElegir: () => { location.hash = aMonito; } }, { texto: T("sitio.monito.menu_bailar"), alElegir: () => bailar(l) }], { etiqueta: T("sitio.monito.menu_etq") });
+  }));
   let listo = false, llego = false, cuantos = null;   // listo: corredor.js ya está; llego: ya corrieron a su lugar (una vez)
   // llegan corriendo desde la izquierda, uno tras otro, y se quedan parados (solo los que se ven)
   const llegar = () => {

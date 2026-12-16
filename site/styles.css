@@ -231,10 +231,13 @@ body > .pie { margin-top: auto; padding-inline: 0; }   /* pie al fondo si el con
 
 /* Monitos grandes de la página del grupo (vista_grupo.js): hasta 5 en una fila, del mismo tamaño siempre; tocar uno lo hace bailar. */
 .gm-fila { display: flex; justify-content: center; gap: var(--space-2); overflow-x: clip; overflow-y: visible; margin-inline: calc(-1 * var(--space-12)); padding-inline: var(--space-12); }
-.gm-uno { flex: 1 1 0; max-width: 120px; display: grid; justify-items: center; gap: var(--space-4); min-width: 0; padding: 0; border: 0; background: none; color: var(--ink); cursor: pointer; font: inherit; -webkit-tap-highlight-color: transparent; }
+.gm-uno { position: relative; flex: 1 1 0; max-width: 120px; display: grid; justify-items: center; gap: var(--space-4); min-width: 0; padding: 0; border: 0; background: none; color: var(--ink); cursor: pointer; font: inherit; -webkit-tap-highlight-color: transparent; }
 .gm-uno svg { display: block; width: 100%; aspect-ratio: 44 / 82; overflow: visible; }
 .gm-uno[hidden] { display: none; }
 .gm-uno:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: var(--radius-inner); }
+.gm-mas { position: absolute; top: 0; right: var(--space-4); display: grid; place-items: center; width: 22px; height: 22px; border-radius: var(--radius-pill); background: var(--accent); color: var(--on-accent); box-shadow: 0 0 0 2px var(--surface); font: 700 14px/1 var(--font-sans); pointer-events: none; }
+.gm-mas.gm-pulso { animation: gm-pulso 1.2s ease-in-out 3; }
+@keyframes gm-pulso { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.35); } }
 .gm-n { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 13px/18px var(--font-sans); }
 .gm-baila svg > g { animation: gm-brinca .45s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 100%; }
 @keyframes gm-brinca { 0%, 100% { transform: translateY(0) rotate(0); } 25% { transform: translateY(-6px) rotate(-6deg); } 75% { transform: translateY(-6px) rotate(6deg); } }

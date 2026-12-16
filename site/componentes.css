@@ -939,3 +939,9 @@ a.cb-auto:focus-visible, .cb-mas:focus-visible { outline: 2px solid var(--focus)
 .cb-lista { box-sizing: border-box; padding: var(--space-4); border-radius: var(--radius-card); background: var(--page); }   /* el fondo donde van las burbujas */
 .cb-texto { min-width: 0; }
 .chat-items { min-width: 0; }
+
+/* Menú chico flotante (DS.menuChico): sale pegado a lo tocado, sobre todo y sin empujar nada. Sin cambios de peso al elegir. */
+.mchico { position: fixed; z-index: 60; display: grid; min-width: 160px; max-width: min(260px, calc(100vw - 16px)); padding: var(--space-6); background: var(--surface); border-radius: var(--radius-inner); box-shadow: var(--shadow-card), 0 0 0 1px var(--grid); }
+.mchico-op { min-height: 44px; padding: 0 var(--space-12); border: 0; border-radius: var(--radius-control); background: transparent; color: var(--ink); font: 400 14px/1.3 var(--font-sans); text-align: left; white-space: nowrap; cursor: pointer; }
+.mchico-op:hover { background: var(--ring); }
+.mchico-op:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; background: var(--ring); }

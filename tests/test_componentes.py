@@ -43,6 +43,7 @@ COMPONENTES = {
     "GraficaLinea": ("graf", "graficaLinea"),
     "HojaInBody": ("ib-grupo", "hojaInBody"),
     "Menu": ("menu", "menu"),
+    "MenuChico": ("mchico", "menuChico"),
     "Pasos": ("pasos", "pasos"),
     "Pestanas": ("segmento", "segmento"),
     "Pie": ("pie", "pie"),

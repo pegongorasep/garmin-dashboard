@@ -216,6 +216,7 @@ const CORREDOR = (() => {
     }
     return {
       g,
+      monos: todos,   // cada monito de la fila, en el orden de `lista` (para tocar o animar uno solo)
       pose(modo, fase = 0) { todos.forEach((m, i) => m.pose(modo, fase + i * 1.9)); },
       coloca(x, y, k = 1, lado = 1) {
         todos.forEach((m, i) => m.coloca(x + (i - (n - 1) / 2) * sep * k, y, k, lado));

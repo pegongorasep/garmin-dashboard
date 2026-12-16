@@ -219,6 +219,8 @@ def("Navegación", "Menú", "DS.menu()", "El desplegable del ☰: Ajustes, Apren
     { texto: "Ajustes", icono: "editar", href: "#", actual: true }, { texto: "Aprende", icono: "ayuda", href: "#" },
     { texto: "Salir", icono: "flecha", href: "#" }, { separador: true }, { titulo: "Solo admin" },
     { texto: "Admin", icono: "personas", href: "#" }, { texto: "Sistema de diseño", icono: "hoy", href: "/diseno" }] }));
+def("Navegación", "Menú chico", "DS.menuChico()", "Menú flotante pegado a lo que se toca (como el de iPhone): se abre junto al ancla sin mover nada, queda dentro de la pantalla, se cierra con Escape, tocando fuera o al hacer scroll, y se maneja con flechas. Lo usa tu monito (Ver mi monito · Bailar).",
+  DS.boton("Abrir menú chico", { variante: "sec", onclick: (e) => DS.menuChico(e.currentTarget, [{ texto: "Ver mi monito" }, { texto: "Bailar" }], { etiqueta: "Tu monito: opciones" }) }));
 def("Navegación", "Pasos", "DS.pasos()", "Avance del onboarding: hechos, actual y pendientes.",
   DS.tarjeta({}, DS.pasos({ pasos: ["Cuenta", "Tu repo", "Llave de Garmin", "Tu plan"], actual: 2, texto: "Paso 3 de 4 · unos 5 min" })));
 def("Navegación", "Pestañas (segmento)", "DS.segmento()", "Pestañas secundarias dentro de una tarjeta, o un grupo de opciones.",
