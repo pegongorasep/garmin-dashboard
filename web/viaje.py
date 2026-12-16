@@ -226,6 +226,9 @@ def pasaporte(db: Session, request: Request, usuario: Usuario, hoy: date, inscri
         for f in filas:
             if f.pais == pid and f.clave == "p" and f.ruta not in conocidas:
                 slots.append(_sello(request, pais, None, f.ruta, f, hoy, viste=viste))
+        # la ruta que ya se ganó con un grupo no repite su candado (se veía como «sin ganar» aunque el sello estaba arriba)
+        ganadas_grupo = {f.ruta for f in filas if f.pais == pid and f.clave != "p"}
+        slots = [x for x in slots if not (x["estado"] == "candado" and not x.get("grupo") and x["ruta"] in ganadas_grupo)]
         hechos, total = sum(1 for x in slots if x["hecho"]), len(slots)
         # las rutas en las que va un grupo suyo: en camino, con el nombre del grupo (y sin repetir el candado de esa ruta)
         camino = []

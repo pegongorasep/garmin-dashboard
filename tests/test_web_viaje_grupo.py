@@ -801,3 +801,13 @@ def test_el_viaje_del_grupo_trae_el_pasaporte_de_quien_mira_y_solo_el_suyo(m):
     assert set(ana) == {"total", "texto_total", "hojas", "orden"}
     assert ana["orden"] == ["yucatan/izamal/p"] and ana["total"] == 1
     assert beto["orden"] == [] and beto["total"] == 0
+
+
+def test_pasaporte_la_ruta_ganada_con_el_grupo_no_repite_su_candado(m):
+    m.elegir("progreso")
+    with m.ctx.sesiones() as db:
+        db.add(Sello(usuario_id=m.ids["Ana"], pais="yucatan", ruta="izamal", clave=f"g{m.gid}", fecha=D(2026, 11, 1)))
+        db.commit()
+    hoja = next(h for h in m.ver().json()["pasaporte"]["hojas"] if h["pais"] == "yucatan")
+    izamal = [x for x in hoja["sellos"] if x["ruta"] == "izamal"]
+    assert [(x["estado"], x["hecho"]) for x in izamal] == [("sello", True)]   # solo el sello del grupo, sin el candado de abajo
