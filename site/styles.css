@@ -62,6 +62,10 @@ body > .pie { margin-top: auto; padding-inline: 0; }   /* pie al fondo si el con
 @media (min-width: 560px) { .nums4 { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 @media (min-width: 700px) { .tiles.mejora { grid-template-columns: repeat(3, minmax(0, 1fr)); } .tiles.ancha { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 /* Fila de números de Progreso: nombre y cambio con ranura fija (cambiar de periodo no cambia la altura); con tres cuadros, tres columnas */
+.tile.con-info { position: relative; }
+.tile.con-info .boton-ico { position: absolute; top: 0; right: 0; width: 36px; height: 36px; }
+.tile.con-info .boton-ico .ico { width: 16px; height: 16px; }
+.lista-pq { margin: 0; padding-left: 18px; font-size: 13.5px; line-height: 19px; color: var(--ink-2); }
 .tiles.numeros .tile { align-content: start; }
 .tiles.numeros .delta { min-height: 2lh; }
 .tiles.numeros .big small { line-height: 1; }   /* con o sin unidad, la cifra mide igual */

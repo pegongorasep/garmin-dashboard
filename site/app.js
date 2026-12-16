@@ -672,6 +672,15 @@ function leyendaIconos(semanas, base) {
   return ley;
 }
 
+/** Diálogo del ⓘ de la deriva: por qué no entraron las corridas más largas con banda (Python manda los textos ya escritos). */
+function porQueDeriva(v) {
+  const dl = DS.dialogo({ titulo: T("sitio.mej.pq_titulo"), cuerpo: [h("p", {}, T("sitio.mej.pq_intro")),
+    h("ul", { class: "lista-pq" }, ...v.por_que.map((x) => h("li", {}, `${fechaCorta(x.fecha)}: ${x.texto}`))), h("p", {}, T("sitio.mej.pq_cierre"))] });
+  document.body.append(dl);
+  dl.addEventListener("close", () => dl.remove());
+  dl.showModal();
+}
+
 /** Tarjeta "Cómo vas mejorando": cuadritos con lo ya calculado en Python (ritmo a FC ref, deriva y, si hay, la prueba).
  *  Verde = mejora, ámbar = empeora; siempre con flecha y texto. */
 function tarjetaMejora(d) {
@@ -683,8 +692,15 @@ function tarjetaMejora(d) {
   const cuadros = [cuadro(T("sitio.mej.ritmo", { fc: r.fc_ref }), r.valor,
     r.valor == null ? r.motivo : r.cambio ? `${r.cambio}${r.mejora == null ? "" : T(r.mejora ? "sitio.mej.mejor" : "sitio.mej.lento")}` : r.motivo,
     r.mejora, r.valor != null && r.cambio ? r.motivo : null)];
-  if (v) cuadros.push(cuadro(T("sitio.mej.deriva"), v.valor,   // sin banda en 3 meses, Python no la manda
-    v.valor == null ? v.motivo : `${T(v.ok ? "sitio.mej.cumple" : "sitio.mej.paso")} · ${fechaCorta(v.fecha)}`, v.valor == null ? null : v.ok));
+  if (v) {   // sin banda en 3 meses, Python no la manda
+    const t = cuadro(T("sitio.mej.deriva"), v.valor,
+      v.valor == null ? v.motivo : `${T(v.ok ? "sitio.mej.cumple" : "sitio.mej.paso")} · ${v.cuando || fechaCorta(v.fecha)}`, v.valor == null ? null : v.ok);
+    if ((v.por_que || []).length) {   // el ⓘ (arriba a la derecha, sin cambiar la altura) dice por qué las corridas más largas no entraron
+      t.classList.add("con-info");
+      t.append(DS.botonIco("ayuda", T("sitio.mej.pq_info"), { onclick: () => porQueDeriva(v) }));
+    }
+    cuadros.push(t);
+  }
   if (p) cuadros.push(cuadro(T("sitio.mej.prueba", { n: p.nombre }), p.valor, p.cambio, p.mejor));
   return DS.tarjeta({ titulo: T("sitio.mej.titulo"), clase: "ancha" }, DS.tiles({ etiqueta: T("sitio.mej.titulo"), clase: "mejora" }, ...cuadros));
 }

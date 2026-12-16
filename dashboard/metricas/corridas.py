@@ -119,7 +119,7 @@ def ritmo_fc_ref(fila: dict, zonas: list):
 DERIVA_MIN = 40          # minutos mínimos de la corrida
 
 
-DERIVA_TROTE_PCT = 85    # % mínimo de trote (casi sin caminar)
+DERIVA_TROTE_PCT = 80    # % mínimo de trote (casi sin caminar)
 
 
 DERIVA_CALENTAR_S = 600  # los primeros 10 min no cuentan
@@ -161,7 +161,7 @@ def _km_con_inicio(serie: list) -> list:
 
 def deriva(serie: list, fila: dict, zonas=None) -> dict:
     """Deriva cardiaca: cuánto cae la eficiencia (velocidad ÷ FC) de la primera mitad a la segunda.
-    Solo corridas de ≥ 40 min casi sin caminar (≥ 85 % trote o sin tramos) y a ritmo parejo (después de los primeros
+    Solo corridas de ≥ 40 min casi sin caminar (≥ 80 % trote o sin tramos) y a ritmo parejo (después de los primeros
     10 min, cada km dentro de ±15 % del ritmo mediano) y, con `zonas`, casi todo en Z2 (≥ 80 % del trote después de
     los 10 min; una carrera a tope no cuenta). Sin los primeros 10 min ni los tramos de caminata (velocidad
     < 70 % de la mediana). Devuelve {"pct", "ok"} (ok = pct < 5) o {"pct": None, "motivo"} con motivo "corta",

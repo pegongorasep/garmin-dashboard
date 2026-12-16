@@ -857,7 +857,7 @@ def test_deriva_mide_la_caida_de_eficiencia():
 
 def test_deriva_exige_40_min_y_casi_sin_caminar():
     assert m.deriva(serie_parejo(30), {"minutos": 30, "pct_trote": 100})["motivo"] == "corta"
-    assert m.deriva(serie_parejo(), {"minutos": 50, "pct_trote": 80})["motivo"] == "con caminatas"
+    assert m.deriva(serie_parejo(), {"minutos": 50, "pct_trote": 75})["motivo"] == "con caminatas"
     assert m.deriva([], {"minutos": 50, "pct_trote": 100})["motivo"] == "sin serie"
 
 

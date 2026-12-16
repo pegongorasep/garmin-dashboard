@@ -1200,3 +1200,26 @@ def test_semanas_libres_para_las_flechas_de_hoy_sin_plan():
     libres = build_semanas_libres(date(2026, 12, 2), data, {**CONFIG_CORREDOR, "sin_plan": True})
     assert [s["inicio"] for s in libres][-1] == "2026-11-30" and libres[0]["inicio"] == "2026-11-09" and len(libres) == 4
     assert all(s["recuperacion"] is None for s in libres[:-1])
+
+
+def _fila(fecha, minutos, motivo=None, pct=None, pulso="banda"):
+    return {"fecha": fecha, "minutos": minutos, "pulso": pulso, "deriva_pct": pct, "deriva_ok": None if pct is None else pct < 5, "deriva_motivo": motivo}
+
+
+def test_deriva_de_mejora_semanas_y_por_que():
+    from datetime import date
+    from dashboard.construir.progreso import _deriva_de_mejora
+    hoy = date(2026, 12, 15)
+    assert _deriva_de_mejora(hoy, [_fila("2026-12-10", 50, pulso="muñeca")]) is None   # sin banda en 3 meses: no sale
+    assert _deriva_de_mejora(hoy, [_fila("2026-08-01", 50, pct=3.0)]) is None          # una válida de hace más de 3 meses ya no cuenta
+    filas = [_fila("2026-11-20", 55, pct=3.2), _fila("2026-11-24", 24, "corta"), _fila("2026-12-01", 27, "corta"),
+             _fila("2026-12-03", 53, "con caminatas"), _fila("2026-12-08", 38, "corta")]
+    d = _deriva_de_mejora(hoy, filas)
+    assert d["valor"] == "3.2 %" and d["cuando"] == "hace 3 semanas" and d["ok"] is True
+    # la corrida más larga de cada semana desde la válida, la más reciente primero
+    assert [x["fecha"] for x in d["por_que"]] == ["2026-12-08", "2026-12-03", "2026-11-24"]
+    assert "38" in d["por_que"][0]["texto"]
+    assert _deriva_de_mejora(date(2026, 11, 22), filas[:1])["cuando"] is None            # menos de una semana: sin «hace»
+    assert _deriva_de_mejora(date(2026, 11, 28), filas[:1])["cuando"] == "hace 1 semana"
+    sin = _deriva_de_mejora(hoy, filas[1:])
+    assert sin["valor"] is None and sin["cuando"] is None and len(sin["por_que"]) == 3

@@ -78,9 +78,35 @@ def texto_prueba(p: dict) -> dict:
     return out
 
 
-DERIVA_VENTANA_DIAS = 90
-MOTIVOS_DERIVA = {"corta": "motor.mejora.deriva_corta", "con caminatas": "motor.mejora.deriva_caminatas", "sin serie": "motor.mejora.deriva_serie",
-                  "no pareja": "motor.mejora.deriva_pareja", "fuera de Z2": "motor.mejora.deriva_z2"}
+DERIVA_VENTANA_DIAS = 90   # una deriva válida (o corridas con banda) más viejas que esto ya no cuentan
+DERIVA_SEMANAS_POR_QUE = 4   # cuántas semanas de «por qué no entró» se cuentan en el globo
+MOTIVOS_DERIVA = {"corta": "motor.mejora.pq_corta", "con caminatas": "motor.mejora.pq_caminatas", "sin serie": "motor.mejora.pq_serie",
+                  "no pareja": "motor.mejora.pq_pareja", "fuera de Z2": "motor.mejora.pq_z2"}
+
+
+def _deriva_de_mejora(hoy: date, filas: list):
+    """El cuadrito de deriva: la última deriva válida de los últimos 3 meses (con `cuando` = «hace N semanas» desde la semana) o,
+    sin ella, el aviso de que aún no hay; `por_que` = la corrida más larga con banda de cada semana desde entonces y por qué no
+    entró (las 4 semanas más recientes). None si no corrió con banda en 3 meses: la tarjeta no sale."""
+    desde = (hoy - timedelta(days=DERIVA_VENTANA_DIAS)).isoformat()
+    con_banda = [f for f in filas if f.get("pulso") == "banda" and f["fecha"] > desde]
+    der = next((f for f in reversed(con_banda) if f["deriva_pct"] is not None), None)
+    if der is None and not con_banda:
+        return None
+    nuevas = [f for f in con_banda if f["fecha"] > (der["fecha"] if der else desde) and f.get("deriva_motivo") in MOTIVOS_DERIVA]
+    larga = {}
+    for f in nuevas:
+        lunes = monday(date.fromisoformat(f["fecha"]))
+        if lunes not in larga or f["minutos"] > larga[lunes]["minutos"]:
+            larga[lunes] = f
+    por_que = [{"fecha": larga[k]["fecha"], "texto": tt(MOTIVOS_DERIVA[larga[k]["deriva_motivo"]], min=round(larga[k]["minutos"]))}
+               for k in sorted(larga, reverse=True)[:DERIVA_SEMANAS_POR_QUE]]
+    if der is None:
+        return {"valor": None, "fecha": None, "cuando": None, "ok": None, "motivo": tt("motor.mejora.deriva_aun"), "por_que": por_que}
+    semanas = (hoy - date.fromisoformat(der["fecha"])).days // 7
+    cuando = None if semanas < 1 else tt("motor.mejora.hace_1") if semanas == 1 else tt("motor.mejora.hace_n", n=semanas)
+    return {"valor": f"{der['deriva_pct']:.1f} %", "fecha": der["fecha"], "cuando": cuando, "ok": der["deriva_ok"],
+            "motivo": tt("motor.mejora.deriva_ok"), "por_que": por_que}
 
 
 def build_mejora(hoy: date, filas: list, zonas: list, data=None, config=None, plan=None) -> dict:
@@ -113,15 +139,7 @@ def build_mejora(hoy: date, filas: list, zonas: list, data=None, config=None, pl
             dif = round(actual) - round(inicio)
             ritmo.update(inicio_s=round(inicio), dif_s=dif, mejora=None if dif == 0 else dif < 0,
                          cambio=tt("motor.mejora.igual_inicio") if dif == 0 else tt("motor.mejora.vs_inicio", flecha="▲" if dif > 0 else "▼", n=abs(dif)))
-    der = next((f for f in reversed(filas) if f["deriva_pct"] is not None), None)
-    # la deriva solo sale a quien corre con banda (corrida con banda en los últimos 3 meses); sin ella, la tarjeta no va
-    con_banda = [f for f in filas if f.get("pulso") == "banda" and date.fromisoformat(f["fecha"]) > hoy - timedelta(days=DERIVA_VENTANA_DIAS)]
-    deriva = None
-    if der is not None:
-        deriva = {"valor": f"{der['deriva_pct']:.1f} %", "fecha": der["fecha"], "ok": der["deriva_ok"], "motivo": tt("motor.mejora.deriva_ok")}
-    elif con_banda:
-        clave = MOTIVOS_DERIVA.get(con_banda[-1].get("deriva_motivo"), "motor.mejora.deriva_sin")
-        deriva = {"valor": None, "fecha": None, "ok": None, "motivo": tt(clave)}
+    deriva = _deriva_de_mejora(hoy, filas)
     prueba = None
     if data is not None and config is not None and plan is not None and plan.get("weeks"):
         res = prueba_resultado(data, config, plan)
