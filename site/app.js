@@ -842,9 +842,9 @@ function tarjetaViajeInvita() {
  *  (altura fija). Aquí van el título y los textos, con su altura completa desde el principio; el camino, las
  *  ciudades y los corredores los pone viaje_hoy.js, que se pide solo si hay viaje en curso. Sin `lugares` (datos de antes) queda con los textos. */
 /** El renglón de abajo de la tarjeta de Tu viaje (altura fija). En la tuya, con zona: «Ver mapa › · Mi monito ›» (Mi monito abre #monito/<zona>, la zona de donde vienes);
- *  en las de grupo y sin zona (datos viejos), «Ver mapa completo ›». Nada de Mi monito en el sitio del coach. */
-function renglonPie(v, grupo) {
-  if (grupo || !v.zona || deCoach()) return h("span", { class: "vr-mapa" }, T("sitio.viaje.hoy_mapa"));
+ *  sin zona (datos viejos), «Ver mapa completo ›». Nada de Mi monito en el sitio del coach. */
+function renglonPie(v) {
+  if (!v.zona || deCoach()) return h("span", { class: "vr-mapa" }, T("sitio.viaje.hoy_mapa"));
   const ir = (e) => { e.preventDefault(); e.stopPropagation(); location.hash = `#monito/${v.zona}`; };   // la tarjeta entera es una liga: este toque va aparte
   return h("span", { class: "vr-mapa vr-mapa-dos" }, h("span", { class: "vr-mapa-a" }, T("sitio.viaje.hoy_mapa_corto")), h("span", { class: "vr-mapa-sep", "aria-hidden": "true" }, "·"),
     h("span", { class: "vr-mapa-b", role: "link", tabindex: "0", onclick: ir, onkeydown: (e) => { if (e.key === "Enter" || e.key === " ") ir(e); } }, T("sitio.viaje.hoy_monito")));
@@ -865,7 +865,7 @@ function tarjetaCamino(v) {
     h("span", { class: "vr-cab" }, h("span", { class: "vr-t" }, titulo)),
     v.lugares ? h("span", { class: "vr-dib", "aria-hidden": "true" }) : null,
     h("span", { class: "vr-pie" }, h("span", { class: "vr-falta" }, falta), h("span", { class: "vr-km" }, km)),
-    renglonPie(v, grupo));
+    renglonPie(v));
   // sin el código (sin red) la tarjeta se queda con sus textos
   if (v.lugares) cargarViajeHoy().then(() => VIAJE_HOY.pintar(el, v, (((ui().primer_inicio || {}).barras) || {}).llave)).catch(() => {});
   return el;

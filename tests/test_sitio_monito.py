@@ -42,7 +42,7 @@ const tuya = renglonPie({ zona: "holanda" }, false), ev = { preventDefault() { t
 const mi = tuya.hijos[2]; mi.at.onclick(ev);
 const salida = { tuya: txt(tuya), clase: tuya.at.class, hash: location.hash, evita: [ev.p, ev.s], rol: mi.at.role };
 coach = true; salida.coach = txt(renglonPie({ zona: "holanda" }, false)); coach = false;
-salida.grupo = txt(renglonPie({ zona: "holanda" }, true)); salida.sin_zona = txt(renglonPie({}, false));
+salida.grupo = txt(renglonPie({ zona: "holanda", grupo: "Amigos" })); salida.sin_zona = txt(renglonPie({}));
 console.log(JSON.stringify(salida));
 """
     r = subprocess.run(["node", "-"], input=js, capture_output=True, text=True)
@@ -50,4 +50,29 @@ console.log(JSON.stringify(salida));
     r = json.loads(r.stdout)
     assert r["tuya"] == "sitio.viaje.hoy_mapa_corto|·|sitio.viaje.hoy_monito" and "vr-mapa-dos" in r["clase"]
     assert r["hash"] == "#monito/holanda" and r["evita"] == [True, True] and r["rol"] == "link"   # el toque no pasa a la liga de la tarjeta
-    assert r["coach"] == r["grupo"] == r["sin_zona"] == "sitio.viaje.hoy_mapa"   # sin Mi monito en el coach, en los grupos ni sin zona
+    assert r["grupo"] == r["tuya"]   # la tarjeta de grupo trae el mismo renglón, con la zona de su viaje
+    assert r["coach"] == r["sin_zona"] == "sitio.viaje.hoy_mapa"   # sin Mi monito en el coach ni sin zona
+
+
+@con_node
+def test_liga_mi_monito_bajo_el_mapa_personal_y_de_grupo():
+    viaje = (SITE / "viaje.js").read_text(encoding="utf-8")
+    trozo = viaje[viaje.index("function monitoLiga"):viaje.index("function tarjetaViaje(")]
+    assert viaje.count("monitoLiga(d)") == 2   # una sola tarjeta (personal y grupo) y un solo lugar: el renglón de la variante
+    js = """
+let coach = false;
+const deCoach = () => coach;
+const T = (k) => k;
+const h = (tag, at, ...hijos) => ({ tag, at: at || {}, hijos: hijos.flat() });
+""" + trozo + """
+const f = (d) => { const n = monitoLiga(d); return n ? n.at.href + "|" + n.hijos[0] : null; };
+const s = { en_camino: f({ estado: "en_camino", pais: { id: "holanda" } }), llego: f({ estado: "llego", pais: { id: "yucatan" } }),
+  sin_ruta: f({ estado: "sin_ruta", pais: { id: "yucatan" } }), previa: f({ estado: "sin_empezar", pais: { id: "yucatan" } }) };
+coach = "coach_"; s.coach = f({ estado: "en_camino", pais: { id: "holanda" } });
+console.log(JSON.stringify(s));
+"""
+    r = subprocess.run(["node", "-"], input=js, capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr[-1500:]
+    r = json.loads(r.stdout)
+    assert r["en_camino"] == "#monito/holanda|sitio.viaje.hoy_monito" and r["llego"] == "#monito/yucatan|sitio.viaje.hoy_monito"
+    assert r["sin_ruta"] is None and r["previa"] is None and r["coach"] is None   # sin ruta o en el sitio del coach, nada

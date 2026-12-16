@@ -830,6 +830,12 @@ const VIAJE = (() => {
    *  recordar lo visto), paso (clave del letrero al pasar por un lugar), repetir(tipo, x, boton) (los botones junto al mapa; `llegada` los
    *  recibe para ponerlos en su pantalla), sola (la escena que sale sola, ver `escenaSola`), titulo, sub, aviso }; todo menos `sub` y `aviso`
    *  puede faltar. Devuelve {nodo, montar(), cierraSola()}: `montar` va ya puesta en la página; `cierraSola`, al cerrarse `sola`. */
+  /** «Mi monito ›»: la liga de la derecha del renglón bajo el mapa (el mismo lugar en el personal y en el de grupo; el renglón ya existe, no suma altura).
+   *  Abre #monito/<zona> con el país que se mira. Solo con una ruta en curso o recién terminada; nada en el sitio del coach. */
+  function monitoLiga(d) {
+    if (!["en_camino", "llego"].includes(d.estado) || !d.pais || !d.pais.id || (typeof deCoach === "function" && deCoach())) return null;
+    return h("a", { class: "v-monito", id: "v-monito", href: `#monito/${d.pais.id}` }, T("sitio.viaje.hoy_monito"));
+  }
   function tarjetaViaje(d, mira, est, o) {
     const solo = d.estado === "en_camino";
     const elegida = () => d.rutas.find((x) => x.id === mira.id);
@@ -924,7 +930,7 @@ const VIAJE = (() => {
     mostrar();
     const datos = h("div", { class: "v-paneles", id: solo ? "v-datos" : null, tabindex: solo ? "-1" : null, role: solo ? "group" : null,
       "aria-label": solo ? nombreDe(elegida()) : null }, paneles);
-    const nodo = h("section", { class: "v-card" }, mapa, h("p", { class: "v-variante" }, d.pais.variante || ""), fila, h("div", { class: "v-cuerpo" },
+    const nodo = h("section", { class: "v-card" }, mapa, h("p", { class: "v-variante" }, h("span", {}, d.pais.variante || ""), monitoLiga(d)), fila, h("div", { class: "v-cuerpo" },
       o.titulo && !solo ? h("h2", {}, o.titulo) : null, datos, accion ? h("div", { class: "v-acciones" }, accion, dos) : null, o.aviso,
       solo ? null : h("p", { class: "v-mini" }, o.sub), solo && o.menu ? o.menu() : null));
     return { nodo, montar, cierraSola };
