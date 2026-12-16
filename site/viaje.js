@@ -1065,7 +1065,7 @@ const VIAJE = (() => {
     }
     function llegada(reps) {
       const verPas = d.pasaporte ? DS.boton(T("sitio.viaje.ver_pas"), { onclick: () => {
-        est.nivel = "pasaporte"; dibujar("v-nivel-pas");
+        est.nivel = "pasaporte"; if (window.usoPantalla) window.usoPantalla("pasaporte"); dibujar("v-nivel-pas");
         const lista = raiz.querySelector(".p-sellos"); if (lista) lista.scrollTop = lista.scrollHeight;   // el recién ganado va al final
       } }) : null;
       return pantallaLlego(d, reps, verPas);
@@ -1076,7 +1076,7 @@ const VIAJE = (() => {
       soltarEspera(raiz);
       const nivel = d.pasaporte ? DS.segmento({ id: "v-nivel", etiqueta: T("sitio.viaje.nivel_etq"), activo: est.nivel, clase: "ancha",
         opciones: [{ id: "mapa", texto: T("sitio.viaje.nivel_mapa") }, { id: "pasaporte", texto: T("sitio.viaje.nivel_pas") }],
-        onCambio: (id) => { est.nivel = id; dibujar("v-nivel-" + (id === "mapa" ? "mapa" : "pas")); } }) : null;
+        onCambio: (id) => { est.nivel = id; if (id === "pasaporte" && window.usoPantalla) window.usoPantalla("pasaporte"); dibujar("v-nivel-" + (id === "mapa" ? "mapa" : "pas")); } }) : null;
       if (nivel) nivel.querySelectorAll("button").forEach((b) => { b.id = "v-nivel-" + (b.dataset.id === "mapa" ? "mapa" : "pas"); });
       const pasaporte = d.pasaporte && est.nivel === "pasaporte";
       const mirando = !!(d.textos && d.textos.mirando);
@@ -1174,7 +1174,7 @@ const VIAJE = (() => {
     }
     function llegada(reps) {
       const verPas = d.pasaporte ? DS.boton(T("sitio.viaje.ver_pas"), { onclick: () => {
-        est.nivel = "pasaporte"; dibujar("v-nivel-pas");
+        est.nivel = "pasaporte"; if (window.usoPantalla) window.usoPantalla("pasaporte"); dibujar("v-nivel-pas");
         const lista = raiz.querySelector(".p-sellos"); if (lista) lista.scrollTop = lista.scrollHeight;
       } }) : null;
       return pantallaLlego(d, reps, verPas);
@@ -1185,7 +1185,7 @@ const VIAJE = (() => {
       soltarEspera(raiz);
       const nivel = d.pasaporte ? DS.segmento({ id: "v-nivel", etiqueta: T("sitio.viaje.nivel_etq"), activo: est.nivel, clase: "ancha",
         opciones: [{ id: "mapa", texto: T("sitio.viaje.nivel_mapa") }, { id: "pasaporte", texto: T("sitio.viaje.nivel_pas") }],
-        onCambio: (id) => { est.nivel = id; dibujar("v-nivel-" + (id === "mapa" ? "mapa" : "pas")); } }) : null;
+        onCambio: (id) => { est.nivel = id; if (id === "pasaporte" && window.usoPantalla) window.usoPantalla("pasaporte"); dibujar("v-nivel-" + (id === "mapa" ? "mapa" : "pas")); } }) : null;
       if (nivel) nivel.querySelectorAll("button").forEach((b) => { b.id = "v-nivel-" + (b.dataset.id === "mapa" ? "mapa" : "pas"); });
       if (d.pasaporte && est.nivel === "pasaporte") {
         const libreta = pasaporteNodo(d.pasaporte, est, { quien: solo().lista[0], repetir: (t, q, x, volver) => verEscena(t, x, { quien: q.id.split("/")[2], grupo: !!q.grupo, ...solo(), volver }) });

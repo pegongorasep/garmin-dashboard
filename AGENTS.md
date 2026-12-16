@@ -52,6 +52,7 @@ Imports: siempre de paquete (`from dashboard import metrics as m`, `from plan im
 - Cuentas: `entrada.py` (entrar, invitaciones, `/salud`), `auth.py`, `google.py`, `correo.py`, `perfil.py`, `privacidad.py`, `onboarding.py`, `primer_inicio.py`, `cuenta.py`, `admin.py`, `permisos.py`.
 - Sitio y modos: `sitio.py` (`/`, `/data.json`, estáticos; siempre al final), `modo.py` (modo sencillo y letra), `viaje_sencillo.py`, `caminata.py`, `aprende.py`.
 - Pruebas de cuentas: `cuentas_prueba.py` + `datos_prueba.py` (solo admin y `.test`). CLI: `cli.py` (`crear-admin|invitar|importar|notificar-semana|notificar-domingo`), `importar.py`.
+- Uso: `uso.py` (`POST /api/uso`, tabla `uso_diario`: aperturas, pantallas y toques de notificación por día; `site/uso.js`, `contar_pantalla` en Aprende y Ajustes; `docs/PLAN_USO.md`).
 - Avisos: `push.py` (Web Push), `notificaciones.py` (`/notificaciones`), `avisos.py` (chat, grupo, semana, corridas).
 - Garmin y GitHub: `tubo.py` (`/api/tubo/*`), `registro.py` (logs del tubo), `datos.py`, `github_app.py`, `conexion.py`, `sincronizar.py`, `sync_web.py`, `garmin_key.py`.
 - Cálculo y plan: `calculo.py` (`calcular`: arma el `data.json`), `plan_vivo.py` (lógica pura), `plan_web.py`, `plan_nuevo.py`, `cambios.py` (`aplicar_cambio`: TODA escritura de ajustes/planes/inbody).

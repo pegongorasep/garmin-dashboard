@@ -463,6 +463,7 @@ priv.d3: "<strong>Datos sensibles de salud:</strong> frecuencia cardiaca en repo
 priv.d4: "<strong>Tus decisiones:</strong> tus ajustes, tu plan, el historial de cambios (quién los hizo y cuándo), tus grupos, reacciones y comentarios."
 priv.d5: "<strong>Registros técnicos:</strong> cuando se sincroniza tu Garmin, o cuando algo falla en la app (en qué archivo y pantalla, y el error), guardamos, 30 días y solo para arreglar fallas, un registro con tu número de cuenta interno y datos técnicos (en qué paso iba, cuántas actividades, qué error hubo). No incluye tu correo, tus datos de salud, nombres de actividades ni tu key."
 priv.d6: "<strong>Datos nuevos de básculas:</strong> si tu hoja o archivo trae datos que todavía no sabemos leer, guardamos solo el nombre de la báscula y los nombres de esos datos (nunca tus valores ni el archivo) y avisamos al equipo."
+priv.d7: "<strong>Uso de la app:</strong> cuántas veces al día abres la app (y si la abres como app instalada), a qué pantallas entras y si tocas una notificación (y de qué tipo), contado por día y guardado 90 días, solo para saber qué se usa y qué mejorar. Sin hora, ubicación ni contenido."
 priv.h3: "3. Para qué los usamos (finalidades)"
 priv.f1: "Mostrarte tu dashboard, tu plan y tu progreso."
 priv.f2: "Compartirlos con tu coach o con una IA que conectes (por ejemplo Claude o ChatGPT), <strong>solo si tú le das acceso</strong>, y quitárselo cuando quieras."

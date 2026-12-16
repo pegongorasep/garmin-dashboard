@@ -528,3 +528,15 @@ class PasoLugar(Base):
     clave: Mapped[str] = mapped_column(sa.String(20))
     lugar: Mapped[str] = mapped_column(sa.String(30))
     fecha: Mapped[date] = mapped_column(sa.Date)
+
+
+class UsoDiario(Base):
+    """Cuántas veces, en un día local de la persona, abrió la app (`abrir`; `app` si estaba instalada), entró a una pantalla (`p:<pantalla>`) o tocó una notificación
+    (`push:<tipo>`). Solo contadores: sin hora, IP, navegador ni texto. Se borra lo de más de 90 días (docs/PLAN_USO.md)."""
+    __tablename__ = "uso_diario"
+    __table_args__ = (sa.UniqueConstraint("usuario_id", "dia", "evento"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    usuario_id: Mapped[int] = mapped_column(sa.ForeignKey("usuarios.id", ondelete="CASCADE"), index=True)
+    dia: Mapped[date] = mapped_column(sa.Date, index=True)
+    evento: Mapped[str] = mapped_column(sa.String(30))
+    veces: Mapped[int] = mapped_column(default=1)

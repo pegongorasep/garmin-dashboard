@@ -78,6 +78,8 @@ def test_cosa_repetida_en_la_zona_y_entre_zonas():
     _truena("yucatan", lambda c: c["tulum"].update(cosa="jade"), "repetida")
     crudo = {z: copy.deepcopy(_crudo(z)) for z in PAISES}
     crudo["holanda"]["leiden"]["cosa"] = "jade"
+    for z in PAISES:
+        viaje.cargar(z)   # con la caché tibia `cargar` no llama a yaml.safe_load en medio (si no, depende de qué corrió antes)
     viaje._VESTUARIO.clear()
     try:
         orig = yaml.safe_load

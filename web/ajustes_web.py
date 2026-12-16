@@ -170,6 +170,9 @@ def garmin_extra(request, db, usuario, atleta) -> dict:
 
 @router.get("/ajustes")
 def ajustes_get(request: Request, usuario=Depends(actual), db=Depends(get_db)):
+    if usuario is not None:
+        from . import uso   # aquí y no arriba: uso.py importa este módulo
+        uso.contar_pantalla(request, db, usuario, "ajustes")
     return pantalla_ajustes(request, usuario, db, None)
 
 @router.get("/a/{atleta_id}/ajustes")

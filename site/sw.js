@@ -2,7 +2,7 @@
    La copia de data.json se borra al salir, al borrar la cuenta, al entrar y cuando la sesión ya no vale (`olvidar`).
    Nunca responde un POST (los de entrar y salir solo los mira), ni toca archivos con `?v=`
    (los guarda el navegador) ni /api, /oauth, /mcp, /admin, ni las páginas (llevan datos de la sesión). Sube VERSION con cada cambio del sitio: así la app que ya estaba abierta ofrece actualizar. */
-const VERSION = "v245";
+const VERSION = "v246";
 const ESTATICOS = ["/dibujo-github.svg", "/i18n/es.json", "/i18n/en.json", "/fuentes/Lexend-latin.woff2", "/icono-192.png", "/icono-512.png", "/icono-aviso.png"];   // solo lo que no lleva versión
 const PROHIBIDO = /^\/(api|oauth|mcp|admin)(\/|$)/;
 const FIJOS = /^\/(fuentes\/|icono-)/;
@@ -37,7 +37,7 @@ self.addEventListener("push", (e) => {
   const titulo = typeof d.titulo === "string" && d.titulo ? d.titulo.slice(0, 100) : "Ah\u00ed la Llevas";
   const cuerpo = typeof d.cuerpo === "string" && d.titulo ? d.cuerpo.slice(0, 300) : (en ? "You have news" : "Tienes novedades");
   const url = typeof d.url === "string" && d.url.length <= 200 && PROPIA.test(d.url) ? d.url : "/";
-  const op = { body: cuerpo, icon: "/icono-192.png", badge: "/icono-aviso.png", data: { url } };
+  const op = { body: cuerpo, icon: "/icono-192.png", badge: "/icono-aviso.png", data: { url, tipo: typeof d.tipo === "string" ? d.tipo.slice(0, 20) : "" } };
   if (typeof d.tag === "string" && d.tag) op.tag = d.tag.slice(0, 60);
   if (/^chat-\d{1,10}$/.test(op.tag || "")) op.renotify = true;   // una sola notificación por grupo, pero vibra y suena con cada mensaje
   const tareas = [self.registration.showNotification(titulo, op)];   // Chrome exige mostrarla siempre
@@ -50,6 +50,10 @@ self.addEventListener("push", (e) => {
 });
 self.addEventListener("notificationclick", (e) => {
   e.notification.close();
+  const tipo = e.notification.data && e.notification.data.tipo;
+  if (typeof tipo === "string" && /^[a-z]{1,20}$/.test(tipo)) {   // contar el toque (solo el tipo; sin esperar ni fallar)
+    try { fetch("/api/uso", { method: "POST", body: JSON.stringify({ e: "push:" + tipo }), keepalive: true, credentials: "same-origin" }).catch(() => {}); } catch (err) { /* nada */ }
+  }
   const dato = e.notification.data && e.notification.data.url;
   const url = typeof dato === "string" && dato.length <= 200 && PROPIA.test(dato) ? dato : "/";   // solo rutas propias
   e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((ws) => {

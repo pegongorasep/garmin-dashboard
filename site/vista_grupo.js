@@ -406,6 +406,7 @@ function grupoVerPanel(M, panel) {
   if (S && S.silenciar) S.silenciar.hidden = panel !== "chat";
   if (M.seg) M.seg.querySelectorAll("button").forEach((b) => { const on = b.dataset.id === panel; b.setAttribute("aria-selected", String(on)); b.tabIndex = on ? 0 : -1; });
   if (S && panel === "chat") chatMostrar(S);
+  if (panel === "chat" && window.usoPantalla) window.usoPantalla("chat");
 }
 
 let chatS = null;   // el chat a la vista (null si no hay): su estado, su temporizador y sus nodos

@@ -13,7 +13,7 @@ from . import auth, grupos, push, viaje_estado
 from .deps import actual, formulario, get_db, render
 from .modelos import (ChatMensaje, ChatReaccion, ActividadManual, FotoPerfil, Logro, Ajustes, CacheData, Cambio, ClienteOAuth, CodigoOAuth, Coach, Consentimiento, DatoGarmin, InBody,
                       CodigoLogin, Invitacion, LigaLogin, Plan, Sesion, CuentaBorrada, Subida, TokenOAuth, Usuario, AvisoOculto, Sincronizacion,
-                      NotificacionApagada, NotificacionEnviada, SuscripcionPush, Lectura, LecturaInbody, FormatoVisto, PasoLugar, Sello, VestuarioPuesto, Viaje, ViajeTramo)
+                      NotificacionApagada, NotificacionEnviada, SuscripcionPush, Lectura, LecturaInbody, FormatoVisto, PasoLugar, Sello, UsoDiario, VestuarioPuesto, Viaje, ViajeTramo)
 
 PALABRA = "BORRAR"
 
@@ -72,6 +72,7 @@ def datos_de(db: Session, u: Usuario) -> dict[str, object]:
                       "reacciones": [{"mensaje": r.mensaje_id, "emoji": r.emoji, "fecha": _fecha(r.creada)} for r in
                                      db.scalars(select(ChatReaccion).where(ChatReaccion.usuario_id == u.id).order_by(ChatReaccion.id))]},
         "viaje.json": _viaje_json(db, u),
+        "uso.json": _uso(db, u),
         "conexiones_ia.json": [{"nombre": n, "creada": _fecha(t.creado), "ultimo_uso": _fecha(t.ultimo_uso)} for t, n in conex],
     }
 
@@ -92,6 +93,12 @@ def _viaje_json(db: Session, u: Usuario) -> dict:
                         for x in db.scalars(select(PasoLugar).where(PasoLugar.usuario_id == u.id).order_by(PasoLugar.fecha, PasoLugar.id))],
             "vestuario_puesto": [{"zona": x.zona, "ranura": x.ranura, "cosa": x.cosa, "ultima": x.ultima}
                                  for x in db.scalars(select(VestuarioPuesto).where(VestuarioPuesto.usuario_id == u.id).order_by(VestuarioPuesto.id))]}
+
+
+def _uso(db: Session, u: Usuario) -> list[dict]:
+    """Cuántas veces al día abrió la app, entró a cada pantalla o tocó una notificación (90 días), para la descarga de datos."""
+    return [{"dia": x.dia.isoformat(), "evento": x.evento, "veces": x.veces}
+            for x in db.scalars(select(UsoDiario).where(UsoDiario.usuario_id == u.id).order_by(UsoDiario.dia, UsoDiario.evento))]
 
 
 def zip_de(db: Session, u: Usuario) -> bytes:
@@ -119,7 +126,7 @@ def borrar_cuenta(db: Session, u: Usuario) -> None:
     viaje_estado.borrar_viaje(db, uid)
     db.execute(sa.delete(Invitacion).where(Invitacion.creada_por == uid))
     for modelo in (CacheData, LigaLogin, CodigoLogin, Sesion, Consentimiento, DatoGarmin, FotoPerfil, Subida, Ajustes, Plan, InBody, ActividadManual,
-                   AvisoOculto, Sincronizacion, Logro, SuscripcionPush, NotificacionApagada, NotificacionEnviada, Lectura, LecturaInbody, FormatoVisto, VestuarioPuesto):
+                   AvisoOculto, Sincronizacion, Logro, SuscripcionPush, NotificacionApagada, NotificacionEnviada, Lectura, LecturaInbody, FormatoVisto, VestuarioPuesto, UsoDiario):
         db.execute(sa.delete(modelo).where(modelo.usuario_id == uid))
     db.delete(u)
     db.add(CuentaBorrada())

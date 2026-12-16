@@ -463,6 +463,7 @@ priv.d3: "<strong>Sensitive health data:</strong> resting and exercise heart rat
 priv.d4: "<strong>Your decisions:</strong> your settings, your plan, the change history (who made them and when), your groups, reactions and comments."
 priv.d5: "<strong>Technical records:</strong> when your Garmin syncs, or when something fails in the app (which file and screen, and the error), we keep, for 30 days and only to fix failures, a record with your internal account number and technical data (which step it was on, how many activities, what error happened). It does not include your email, your health data, activity names or your key."
 priv.d6: "<strong>New scale data:</strong> if your sheet or file has data we cannot read yet, we keep only the scale name and the names of those items (never your values or the file) and let the team know."
+priv.d7: "<strong>App usage:</strong> how many times a day you open the app (and whether you open it as an installed app), which screens you visit and whether you tap a notification (and of which type), counted per day and kept 90 days, only to learn what gets used and what to improve. No time of day, location or content."
 priv.h3: "3. What we use it for (purposes)"
 priv.f1: "Show you your dashboard, your plan and your progress."
 priv.f2: "Share it with your coach or with an AI you connect (for example Claude or ChatGPT), <strong>only if you give it access</strong>, and remove it whenever you want."

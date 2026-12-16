@@ -12,7 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from . import ROOT, calculo
+from . import ROOT, calculo, uso
 from . import ajustes_web as aw
 from .zonas_web import FC_MAX_INVENTADA, datos_de_form, previa
 from .deps import actual, formulario, get_db, render
@@ -197,6 +197,7 @@ router = APIRouter()
 def aprende(request: Request, usuario=Depends(actual), db: Session = Depends(get_db)):
     if usuario is None:
         return RedirectResponse("/entrar", 303)
+    uso.contar_pantalla(request, db, usuario, "aprende")
     leidas = leidas_de(db, usuario)
     idioma = request.state.idioma
     lista = temas(idioma)

@@ -163,6 +163,17 @@ def armar_payload(titulo: str, cuerpo: str, url: str, tag: str) -> bytes:
     return b[:MAX_PAYLOAD] if len(b) > MAX_PAYLOAD else b
 
 
+def con_tipo(payload: bytes, tipo: str) -> bytes:
+    """Agrega `tipo` (≤ 20 caracteres) a los datos de la notificación: `sw.js` lo manda a /api/uso al tocarla. Si no cabe, queda como estaba."""
+    try:
+        d = json.loads(payload)
+        d["tipo"] = str(tipo or "")[:20]
+        b = json.dumps(d, ensure_ascii=False, separators=(",", ":")).encode()
+        return b if len(b) <= MAX_PAYLOAD else payload
+    except ValueError:
+        return payload
+
+
 # --- envío ---
 
 @dataclass
@@ -313,7 +324,7 @@ def _preparar(db, settings, a: Aviso):
             db.commit()
             return None
     titulo, cuerpo = a.texto_de(idioma)
-    payload = armar_payload(titulo, cuerpo, a.url, a.tag)
+    payload = con_tipo(armar_payload(titulo, cuerpo, a.url, a.tag), a.tipo)
     db.commit()   # se suelta la transacción antes de tocar la red
 
     envios = []
