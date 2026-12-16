@@ -1097,3 +1097,12 @@ def test_assign_sesion_elegida_manda_sobre_los_minutos():
     assert r[1]["estado"] == "hecha"
     r = m.assign_sessions(SEMANA, [{**corr(MIE, 20), "sesion_elegida": "z2a"}, {**corr(VIE, 26), "sesion_elegida": "z2a"}], CFG)
     assert [s["estado"] for s in r][:2] == ["hecha", "hecha"] and r[1]["fecha"] == VIE
+
+
+def test_deriva_con_serie_que_empieza_despues_del_metro_cero():
+    # Garmin graba el primer punto unos metros después del arranque: el km 1 igual debe existir (antes salía «no pareja» siempre)
+    serie = [[t, 5 + t * 3.0, 140 + t / 360] for t in range(0, 3601, 5)]
+    assert len(m._km_con_inicio(serie)) == 10
+    zonas = [("Z1", 100, 120), ("Z2", 121, 160), ("Z3", 161, 170), ("Z4", 171, 180), ("Z5", 181, 190)]
+    r = m.deriva(serie, {"minutos": 60, "pct_trote": 100}, zonas)
+    assert r["pct"] is not None and r["motivo"] is None

@@ -143,6 +143,8 @@ def _mediana(valores: list):
 def _km_con_inicio(serie: list) -> list:
     """[(segundo en que empieza, segundos que tardó)] de cada km completo de una serie [seg, metros, fc]."""
     pts = [(d, t) for t, d, _ in serie]
+    if pts and pts[0][0] > 0:   # la serie de Garmin empieza unos metros después del arranque: parte del 0 para que exista el km 1
+        pts.insert(0, (0, 0 if pts[0][1] > 0 else pts[0][1]))
     out, k = [], 1
 
     def tiempo_en(metros):
