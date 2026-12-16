@@ -52,6 +52,12 @@ CAMPOS = {   # campo -> regla; un valor que no la cumple se descarta
     "tipo": _de("comprobacion", "historial", "normal", "treinta", "programada"),
     "causa": _de("caduco", "sin_app"),
     "problemas": _entero(0, MAX_CUENTA),
+    # errores de JS de los teléfonos (`web/errores_js.py`)
+    "archivo": _patron(r"otro|[A-Za-z0-9_]{1,40}\.(?:js|css)", 50),
+    "linea": _entero(0, 999999), "columna": _entero(0, 999999),
+    "pantalla": _de("hoy", "plan", "progreso", "juntos", "monito", "viaje", "aprende", "ayuda", "cuerpo", "otra"),
+    "version": _patron(r"v\d{1,4}", 5),
+    "mensaje": _patron(r"[A-Za-z0-9_ .,:;'\"()\[\]{}<>=!?/+-]{1,160}", 160),
 }
 EVENTO = _patron(r"[a-z_]{1,30}", 30)   # `event_name` del token de GitHub Actions
 

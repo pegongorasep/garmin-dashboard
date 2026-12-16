@@ -13,7 +13,7 @@ from starlette.responses import Response
 
 from dashboard import i18n
 
-from . import (actividad_web, caminata, admin, aprende, ajustes_web, cuerpo_vistas, zonas_web, auth, chat, coach, conexion, correo, cuenta, cuentas_prueba, entrada, feed,
+from . import (actividad_web, caminata, admin, aprende, ajustes_web, cuerpo_vistas, errores_js, zonas_web, auth, chat, coach, conexion, correo, cuenta, cuentas_prueba, entrada, feed,
                garmin_key, google, grupos, mcp_servidor, modo, monito, notificaciones, oauth, onboarding, perfil, persona, plan_nuevo, plan_web, push, sitio, sync_web, tubo, version, viaje, viaje_grupo)
 from .config import WEB, Settings, desde_entorno
 from .db import crear_motor, crear_sesiones
@@ -167,7 +167,7 @@ def crear_app(settings: Settings | None = None, motor=None, enviar=None, reloj=N
 
     # El orden importa: /plan/nuevo antes de /plan/{...}; el sitio (`/{archivo}`) siempre al final.
     for modulo in (entrada, tubo, onboarding, ajustes_web, cuerpo_vistas, zonas_web, actividad_web, caminata, plan_nuevo, plan_web, coach, oauth, perfil, grupos, feed, chat,
-                   persona, notificaciones, aprende, cuenta, admin, cuentas_prueba, google, conexion, sync_web, garmin_key, viaje, viaje_grupo, monito, modo):
+                   persona, notificaciones, aprende, cuenta, admin, cuentas_prueba, google, conexion, sync_web, garmin_key, errores_js, viaje, viaje_grupo, monito, modo):
         app.include_router(modulo.router)
     mcp_servidor.montar_mcp(app, settings)
     app.include_router(sitio.router)
