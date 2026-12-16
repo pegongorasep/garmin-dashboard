@@ -62,21 +62,9 @@ class KeyRechazada(SystemExit):
     """Garmin rechazó la key (SystemExit con mensaje: sale con 1 e imprime el texto, como siempre)."""
 
 
-def get_access_token() -> str:
-    resp = requests.post(
-        TOKEN_URL, headers={"Authorization": f"ApiKey {os.environ['PERSONAL_API_KEY']}"}
-    )
-    if resp.status_code in (400, 401, 403):
-        # Mensaje para quien lee el log del workflow (casi siempre: la key expiró o se borró).
-        raise KeyRechazada(f"ERROR: Garmin rechazó la key ({resp.status_code}). Probablemente expiró: crea una nueva en "
-                           "https://connect.garmin.com/app/settings/personalApiToken y guárdala con "
-                           "`gh secret set PERSONAL_API_KEY`.")
-    resp.raise_for_status()
-    return resp.text.strip()
-
-
 ESPERAS_429 = (10, 30, 60, 120)   # segundos entre reintentos cuando Garmin frena (429) o falla un momento (5xx)
 ESPERA_MAX = 180                  # tope a lo que pida Garmin en Retry-After
+TIMEOUT_TOKEN = 30                # segundos que esperamos la respuesta de Garmin al pedir el token
 
 
 def _espera(resp, intento: int) -> float:
@@ -85,6 +73,39 @@ def _espera(resp, intento: int) -> float:
     except (TypeError, ValueError):
         pedida = 0
     return min(ESPERA_MAX, max(pedida, ESPERAS_429[intento]))
+
+
+def get_access_token(dormir=time.sleep) -> str:
+    """Pide el JWT. Un 429, un 5xx, un corte de conexión o un timeout esperan y se reintentan (como `Client.get`);
+    400/401/403 son la key rechazada (sale al instante)."""
+    resp = None
+    for intento in range(len(ESPERAS_429) + 1):
+        ultimo = intento >= len(ESPERAS_429)
+        try:
+            resp = requests.post(TOKEN_URL, headers={"Authorization": f"ApiKey {os.environ['PERSONAL_API_KEY']}"},
+                                 timeout=TIMEOUT_TOKEN)
+        except (requests.ConnectionError, requests.Timeout) as e:
+            if ultimo:
+                raise
+            espera = ESPERAS_429[intento]
+            print(f"[garmin] {type(e).__name__} al pedir el token: espero {espera:.0f} s y reintento", flush=True)
+            _suma("esperas_5xx")
+            dormir(espera)
+            continue
+        if (resp.status_code == 429 or resp.status_code >= 500) and not ultimo:
+            espera = _espera(resp, intento)
+            print(f"[garmin] HTTP {resp.status_code} al pedir el token: espero {espera:.0f} s y reintento", flush=True)
+            _suma("esperas_429" if resp.status_code == 429 else "esperas_5xx")
+            dormir(espera)
+            continue
+        break
+    if resp.status_code in (400, 401, 403):
+        # Mensaje para quien lee el log del workflow (casi siempre: la key expiró o se borró).
+        raise KeyRechazada(f"ERROR: Garmin rechazó la key ({resp.status_code}). Probablemente expiró: crea una nueva en "
+                           "https://connect.garmin.com/app/settings/personalApiToken y guárdala con "
+                           "`gh secret set PERSONAL_API_KEY`.")
+    resp.raise_for_status()
+    return resp.text.strip()
 
 
 class Client:

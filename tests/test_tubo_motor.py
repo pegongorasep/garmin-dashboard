@@ -144,8 +144,8 @@ def test_fallo_no_duplica(tmp_path, monkeypatch):
 
 
 class _Resp:
-    def __init__(self, estado, cuerpo=None, cabeceras=None):
-        self.status_code, self._c, self.headers = estado, cuerpo, cabeceras or {}
+    def __init__(self, estado, cuerpo=None, cabeceras=None, text=""):
+        self.status_code, self._c, self.headers, self.text = estado, cuerpo, cabeceras or {}, text
 
     def json(self):
         return self._c
@@ -274,7 +274,7 @@ def test_bajar_http_error_real_de_requests(temporal):
     def g(a, avance=None):
         r = RespuestaFalsa(429, {})
         raise sub.requests.HTTPError("429 Client Error for url: " + URL_CON_ID, response=r)
-    assert sub.bajar([], g, {**ENTORNO, "PERSONAL_API_KEY": "x"}, _http()) == 1
+    assert sub.bajar([], g, {**ENTORNO, "PERSONAL_API_KEY": "x"}, _http()) == 0   # tropiezo de Garmin: el job queda en verde
     a = _anotado(temporal)
     assert a["error"] == "HTTPError" and a["http"] == 429
 
@@ -419,3 +419,90 @@ def test_meta_nueva_no_sale_en_el_paquete_y_subir_manda_la_cabecera(tmp_path):
     assert "X-Historial-Fin" not in visto[-1]
     (tmp_path / "meta.json").write_text("no es json")   # roto o viejo: como siempre
     assert sub._historial_fin(tmp_path) is False and sub._historial_fin(tmp_path / "no-existe") is False
+
+
+class _Post:
+    def __init__(self, *respuestas):
+        self.it, self.n = iter(respuestas), 0
+
+    def __call__(self, url, **kw):
+        self.n += 1
+        assert kw.get("timeout")
+        r = next(self.it)
+        if isinstance(r, Exception):
+            raise r
+        return r
+
+
+def test_token_reintenta_5xx_429_y_cortes(monkeypatch):
+    monkeypatch.setenv("PERSONAL_API_KEY", "x")
+    gc.RESUMEN.clear()
+    esperas = []
+    post = _Post(_Resp(504), _Resp(429, cabeceras={"Retry-After": "50"}), gc.requests.ConnectionError("x"),
+                 gc.requests.Timeout("t"), _Resp(200, text=" jwt \n"))
+    monkeypatch.setattr(gc.requests, "post", post)
+    assert gc.get_access_token(dormir=esperas.append) == "jwt"
+    assert esperas == [10, 50, 60, 120] and gc.RESUMEN["esperas_5xx"] == 3 and gc.RESUMEN["esperas_429"] == 1
+
+
+def test_token_se_rinde_y_levanta_el_error_transitorio(monkeypatch):
+    monkeypatch.setenv("PERSONAL_API_KEY", "x")
+    monkeypatch.setattr(gc.requests, "post", lambda *a, **k: _Resp(504))
+    with pytest.raises(gc.requests.HTTPError) as e:
+        gc.get_access_token(dormir=lambda s: None)
+    assert e.value.response.status_code == 504
+    monkeypatch.setattr(gc.requests, "post", lambda *a, **k: (_ for _ in ()).throw(gc.requests.Timeout("t")))
+    with pytest.raises(gc.requests.Timeout):
+        gc.get_access_token(dormir=lambda s: None)
+
+
+@pytest.mark.parametrize("codigo", [400, 401, 403])
+def test_token_rechazado_no_reintenta(monkeypatch, codigo):
+    monkeypatch.setenv("PERSONAL_API_KEY", "x")
+    post = _Post(_Resp(codigo))
+    monkeypatch.setattr(gc.requests, "post", post)
+    with pytest.raises(gc.KeyRechazada):
+        gc.get_access_token(dormir=lambda s: pytest.fail("no debe esperar"))
+    assert post.n == 1
+
+
+def test_bajar_tropiezo_de_garmin_avisa_a_la_web_y_sale_en_verde(temporal):
+    for e in (sub.requests.HTTPError("504", response=RespuestaFalsa(504, {})), sub.requests.ConnectionError("x"),
+              sub.requests.Timeout("t")):
+        def g(a, avance=None, e=e):
+            raise e
+        http = _http()
+        assert sub.bajar([], g, {**ENTORNO, "PERSONAL_API_KEY": "x"}, http) == 0
+        assert _cuerpos(http)[-1]["error"] == "otra"           # la web ve el error y ofrece Reintentar
+        assert (temporal / "ahi-garmin-ocupado").exists()
+        assert _anotado(temporal)["error"] == type(e).__name__
+
+
+def test_con_tropiezo_no_se_sube_y_el_registro_dice_garmin_ocupado(temporal, monkeypatch):
+    def g(a, avance=None):
+        raise sub.requests.HTTPError("429", response=RespuestaFalsa(429, {}))
+    http = _http()
+    assert sub.bajar([], g, {**ENTORNO, "PERSONAL_API_KEY": "x"}, http) == 0
+    antes = len(http.llamadas)
+    monkeypatch.setenv("GARMIN_USER_DIR", str(temporal))
+    assert sub.main(["subir"]) == 0 and len(http.llamadas) == antes   # nada de subir ni de «termina»
+    sub.registro({**ENTORNO, "RESULTADO": "success"}, http, lambda s: None)
+    r = _postear(http)[-1]
+    assert r["resultado"] == "garmin_ocupado" and r["http"] == 429
+
+
+def test_errores_reales_siguen_en_rojo(temporal):
+    def key(a, avance=None):
+        raise gc.KeyRechazada("ERROR: Garmin rechazó la key (401)")
+    def r400(a, avance=None):
+        raise sub.requests.HTTPError("404", response=RespuestaFalsa(404, {}))
+    for g in (key, r400, lambda a, avance=None: (_ for _ in ()).throw(ValueError("bug"))):
+        assert sub.bajar([], g, {**ENTORNO, "PERSONAL_API_KEY": "x"}, _http()) == 1
+        assert not (temporal / "ahi-garmin-ocupado").exists()
+    assert sub.bajar([], lambda a, avance=None: None, {**ENTORNO, "PERSONAL_API_KEY": "x"}, _http()) == 0
+
+
+def test_resultado_garmin_ocupado_en_las_dos_listas_blancas():
+    from web import registro as reg
+    assert sub.CAMPOS_REGISTRO["resultado"]("garmin_ocupado") and reg.CAMPOS["resultado"]("garmin_ocupado")
+    assert not sub.CAMPOS_REGISTRO["resultado"]("otro") and not reg.CAMPOS["resultado"]("otro")

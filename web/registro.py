@@ -37,7 +37,7 @@ def _fecha(v) -> bool:
 
 
 CAMPOS = {   # campo -> regla; un valor que no la cumple se descarta
-    "resultado": _de("ok", "error", "cancelado"),
+    "resultado": _de("ok", "error", "cancelado", "garmin_ocupado"),
     "paso": _de(*PASOS),
     "error": _patron(r"[A-Za-z_][A-Za-z0-9_]{0,39}", 40),               # nombre de la clase de la excepción
     "http": _entero(100, 599),

@@ -57,7 +57,7 @@ def _fecha_ok(v) -> bool:
 
 # Registro técnico: lista blanca por campo (la web la revisa otra vez). Nunca texto libre, mensajes de excepción, URLs ni ids.
 CAMPOS_REGISTRO = {
-    "resultado": lambda v: v in ("ok", "error", "cancelado"),
+    "resultado": lambda v: v in ("ok", "error", "cancelado", "garmin_ocupado"),
     "paso": lambda v: v in ("arranca", "prepara", "busca", "encuentra", "detalles", "salud", "sube", "termina"),
     "error": _rx(r"[A-Za-z_][A-Za-z0-9_]{0,39}", 40),
     "http": _ent(100, 599),
@@ -251,6 +251,18 @@ def avisar(paso: str, hechos=None, total=None, error=None, entorno=os.environ, h
         return False
 
 
+def _marca_ocupado() -> Path:
+    return _marca().with_name("ahi-garmin-ocupado")
+
+
+def _es_tropiezo(e) -> bool:
+    """Garmin falló un momento (429, 5xx, conexión o timeout) aun tras los reintentos de garmin_connect: no es culpa de nadie."""
+    if isinstance(e, (requests.ConnectionError, requests.Timeout)):
+        return True
+    codigo = getattr(getattr(e, "response", None), "status_code", None)
+    return isinstance(e, requests.HTTPError) and isinstance(codigo, int) and (codigo == 429 or codigo >= 500)
+
+
 def avisar_error(codigo: str, entorno=os.environ, http=requests) -> None:
     avisar("termina", error=codigo, entorno=entorno, http=http)
     try:
@@ -269,6 +281,10 @@ def bajar(args: list, main_garmin=None, entorno=os.environ, http=requests, reloj
         return 1
     ultimo = {}
     inicio = reloj()
+    try:
+        _marca_ocupado().unlink()   # una marca de una corrida anterior (fuera de Actions) no debe saltar la subida de esta
+    except OSError:
+        pass
 
     def avance(paso, hechos=None, total=None):
         t = reloj()
@@ -292,6 +308,14 @@ def bajar(args: list, main_garmin=None, entorno=os.environ, http=requests, reloj
         codigo = "key_rechazada" if (type(e).__name__ == "KeyRechazada" or _es_401(e)) else "otra"
         _avisa(str(e.code) if isinstance(e, SystemExit) and isinstance(e.code, str) else f"{type(e).__name__}: {e}")
         avisar_error(codigo, entorno, http)
+        if codigo == "otra" and _es_tropiezo(e):
+            # La web ya sabe del error (la sincronización queda en error, con Reintentar). El job termina en verde para no
+            # mandar el correo de «falló»; `subir` no sube nada a medias y `registro` manda resultado `garmin_ocupado`.
+            try:
+                _marca_ocupado().write_text("1")
+            except Exception:   # noqa: BLE001
+                return 1   # sin marca no se puede saltar la subida: que falle como siempre
+            return 0
         return 1
 
 
@@ -321,6 +345,8 @@ def registro(entorno=os.environ, http=requests, dormir=time.sleep) -> bool:
         except Exception:   # noqa: BLE001
             campos = {}
         resultado = RESULTADOS.get(entorno.get("RESULTADO", ""))
+        if resultado == "ok" and _marca_ocupado().exists():
+            resultado = "garmin_ocupado"
         if resultado:
             campos["resultado"] = resultado
         campos["motor"] = VERSION_MOTOR
@@ -353,6 +379,9 @@ def main(argv=None) -> int:
         print(instrucciones())   # nunca falla: sin respuesta se usan los argumentos de siempre
     elif orden == "subir":
         # Un fallo real (web caída, paquete inválido, token) tumba el job para que se vea; "no vinculado" no.
+        if _marca_ocupado().exists():
+            _avisa("Garmin no respondió; no se sube nada esta vez")
+            return 0
         res = subir(Path(os.environ.get("GARMIN_USER_DIR") or ".") / "data")
         if res == SUBIDO:
             avisar("termina")
