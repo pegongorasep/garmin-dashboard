@@ -119,7 +119,8 @@ def rango(tipo: str, db: Session, u: Usuario) -> tuple[int, int]:
     return dias, max(1, min(16, math.ceil(dias / 7)))
 
 
-def avanzar(db: Session, sinc: Sincronizacion, paso: str, hechos: int | None = None, total: int | None = None) -> None:
+def avanzar(db: Session, sinc: Sincronizacion, paso: str, hechos: int | None = None, total: int | None = None,
+            nuevas: int | None = None) -> None:
     sinc.paso = paso
     if sinc.estado == "esperando":
         sinc.estado = "corriendo"
@@ -127,6 +128,8 @@ def avanzar(db: Session, sinc: Sincronizacion, paso: str, hechos: int | None = N
         sinc.hechos = hechos
     if total is not None:
         sinc.total = total
+    if nuevas is not None:
+        sinc.nuevas = nuevas   # el aviso `encuentra` ya sabe cuántas son nuevas; al terminar se reescribe con lo real
     sinc.actualizada = ahora()
     db.commit()
 

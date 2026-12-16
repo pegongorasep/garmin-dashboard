@@ -6,6 +6,7 @@ la GitHub App."""
 import gzip
 import json
 import logging
+import re
 import time
 import zlib
 from datetime import timedelta
@@ -307,6 +308,15 @@ def instrucciones(request: Request, db=Depends(get_db)):
     except TuboError as e:
         return error(e)
 
+MAX_IDS_AVANCE = 400
+_ID_OPACO = re.compile(r"[0-9a-f]{16}")   # el formato de `paquete.id_opaco`
+
+
+def _ids_validos(ids) -> bool:
+    return (isinstance(ids, list) and len(ids) <= MAX_IDS_AVANCE
+            and all(isinstance(i, str) and _ID_OPACO.fullmatch(i) for i in ids))
+
+
 @router.post("/api/tubo/avance")
 def avance(request: Request, db=Depends(get_db)):
     from . import sincronizar
@@ -327,8 +337,16 @@ def avance(request: Request, db=Depends(get_db)):
         err = c.get("error")
         if err is not None and not isinstance(err, str):
             raise TuboError(422, "avance no válido")
+        ids = c.get("ids") if c["paso"] == "encuentra" else None
+        if not _ids_validos(ids):
+            ids = None   # un id malo no rompe el avance: se ignoran todos y el texto es el de siempre
     except TuboError as e:
         return error(e)
+    if ids is not None:
+        # una sola consulta: cuántas de las que Garmin lista aún no están guardadas
+        guardadas = set(db.scalars(select(DatoGarmin.clave).where(
+            DatoGarmin.usuario_id == u.id, DatoGarmin.tipo == "actividad", DatoGarmin.clave.in_(ids))))
+        nums["nuevas"] = len(set(ids) - guardadas)
     sinc = sinc_del_run(db, u, request.state.claims)
     nuevo_incidente = False
     if err == "key_rechazada":

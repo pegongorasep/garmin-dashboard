@@ -241,10 +241,21 @@ def pull_activity_details(c: Client, activities: list, avance=None) -> dict:
     out = {}
     hoy = date.today()
     con_detalle = [a for a in activities if a["activityType"]["typeKey"] in tipos]
-    n, ultimo, frenado = len(con_detalle), None, False
+    def _vigente(a) -> bool:
+        tipo = a["activityType"]["typeKey"]
+        es_corrida = tipo in RUN_TYPES
+        carrera = es_corrida and metrics.es_carrera(a, CONFIG)
+        reciente = (hoy - date.fromisoformat(a["startTimeLocal"][:10])).days <= 7
+        return metrics.detalle_vigente(cache.get(str(a["activityId"])), es_corrida, carrera, reciente)
+
+    # solo las que de verdad se van a pedir cuentan en el aviso `detalles` (las de la caché salen al instante)
+    por_pedir = {a["activityId"] for a in con_detalle if not _vigente(a)}
+    n, ultimo, frenado, k = len(por_pedir), None, False, 0
     for i, a in enumerate(con_detalle, 1):
-        if avance:
-            ultimo = _avisa_detalles(avance, i, n, ultimo)
+        if a["activityId"] in por_pedir:
+            k += 1
+            if avance:
+                ultimo = _avisa_detalles(avance, k, n, ultimo)
         tipo = a["activityType"]["typeKey"]
         key, es_corrida = str(a["activityId"]), tipo in RUN_TYPES
         carrera = es_corrida and metrics.es_carrera(a, CONFIG)
@@ -264,7 +275,7 @@ def pull_activity_details(c: Client, activities: list, avance=None) -> dict:
                 raise
             frenado = True
             _suma("faltan")
-            print(f"[garmin] Garmin sigue frenando: faltan detalles de {n - i + 1} actividades, van en la siguiente corrida", flush=True)
+            print(f"[garmin] Garmin sigue frenando: faltan detalles de {len(con_detalle) - i + 1} actividades, van en la siguiente corrida", flush=True)
             if key in cache:
                 out[key] = cache[key]
             continue
@@ -329,7 +340,7 @@ def main(argv=None, cliente=None, avance=None) -> None:
     inicio_bloque = (hasta or today) - timedelta(days=activity_days)
     anteriores: list = []
     activities = pull_activities(c, inicio_bloque, hasta, anteriores)
-    aviso("encuentra", total=len(activities))
+    aviso("encuentra", total=len(activities), ids=[a["activityId"] for a in activities])
     _anota(paso="detalles", actividades=len(activities))
     details = pull_activity_details(c, activities, avance)
     aviso("salud")

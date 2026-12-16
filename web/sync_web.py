@@ -73,7 +73,10 @@ def texto(s: Sincronizacion, t, mes: int | None = None) -> str:
         return t(ACCIONES.get(s.error or "otra", ACCIONES["otra"])[0]) if not (
             s.tipo == "historial" and s.error == "otra") else t("sync.falta_historial")
     paso = s.paso if s.estado == "corriendo" and s.paso in PORCENTAJE else "arranca"
-    if paso == "encuentra" and s.total is not None:
+    if paso == "encuentra" and s.nuevas is not None:   # el tubo nuevo manda los ids: se cuenta solo lo nuevo
+        n = s.nuevas
+        out = t("sync.encuentra_nuevas_n", n=n) if n > 1 else t("sync.encuentra_nuevas_1") if n == 1 else t("sync.encuentra_nuevas_0")
+    elif paso == "encuentra" and s.total is not None:
         out = t("sync.encuentra", total=s.total)
     elif paso == "detalles" and s.total:
         out = t("sync.detalles", hechos=min(s.hechos or 0, s.total), total=s.total)

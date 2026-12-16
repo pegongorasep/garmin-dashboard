@@ -150,3 +150,53 @@ def test_comprobacion_ok_deja_historial_pendiente(ctx):
     r = _instr(ctx, V2, run_id="4").json()
     assert (r["dias_actividades"], r["semanas_salud"]) == (365, 16) and r["historial_desde"]
     assert _sincs(ctx)[1][0] == "historial"
+
+
+def _ids(*n):
+    from dashboard import paquete
+    return [paquete.id_opaco("77", i) for i in n]
+
+
+def _nuevas_tras(ctx, cuerpo):
+    cl = ctx.cliente()
+    r = cl.post("/api/tubo/avance", json=cuerpo, headers=auth(token(ctx, run_id="9")))
+    assert r.status_code == 200 and r.json() == {"ok": True}
+    return _sincs(ctx)[0]
+
+
+def test_encuentra_cuenta_solo_las_nuevas_y_el_texto(ctx):
+    from dashboard import i18n
+    from web import sync_web
+    from web.modelos import DatoGarmin
+    uid = usuario_amigo(ctx, repo_id=777)
+    _instr(ctx, V2, run_id="9")
+    with ctx.sesiones() as db:
+        for i in _ids(1, 2):
+            db.add(DatoGarmin(usuario_id=uid, tipo="actividad", clave=i, contenido={"id": i}))
+        db.add(DatoGarmin(usuario_id=uid, tipo="detalle", clave=_ids(3)[0], contenido={}))   # otro tipo: no cuenta
+        db.commit()
+    s = _nuevas_tras(ctx, {"paso": "encuentra", "total": 5, "ids": _ids(1, 2, 3, 4, 5)})
+    assert s[5] == 5 and s[7] == 3   # total tal cual; nuevas = las que no estaban
+    es = lambda k, **v: i18n.t(k, "es", **v)   # noqa: E731
+    with ctx.sesiones() as db:
+        sinc = db.query(Sincronizacion).one()
+        assert sync_web.texto(sinc, es) == "Encontramos 3 actividades nuevas"
+        sinc.nuevas = 1
+        assert sync_web.texto(sinc, es) == "Encontramos 1 actividad nueva"
+        sinc.nuevas = 0
+        assert sync_web.texto(sinc, es) == "Nada nuevo por ahora; revisando tus datos"
+        sinc.nuevas = None   # tubo viejo (sin ids): el texto de siempre
+        assert sync_web.texto(sinc, es) == "Encontramos 5 actividades"
+
+
+def test_encuentra_sin_ids_o_con_ids_malos_no_rompe(ctx):
+    usuario_amigo(ctx, repo_id=777)
+    _instr(ctx, V2, run_id="9")
+    s = _nuevas_tras(ctx, {"paso": "encuentra", "total": 5})   # tubo viejo
+    assert s[5] == 5 and s[7] is None
+    for malo in (_ids(1) + ["no-es-id"], "abc", [5], ["A" * 16], _ids(*range(401))):
+        s = _nuevas_tras(ctx, {"paso": "encuentra", "total": 4, "ids": malo})
+        assert s[5] == 4 and s[7] is None   # se ignoran todos; el avance sigue valiendo
+    # `ids` en otro paso se ignora
+    s = _nuevas_tras(ctx, {"paso": "detalles", "hechos": 1, "total": 2, "ids": _ids(1)})
+    assert s[7] is None

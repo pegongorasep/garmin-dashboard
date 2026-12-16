@@ -1,6 +1,6 @@
 """C4: el motor avisa su avance (garmin_connect.py + scripts/subir.py)."""
 import json
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 import pytest
@@ -34,7 +34,7 @@ def aislado(tmp_path, monkeypatch):
 def test_garmin_con_y_sin_avance(aislado):
     gc.main([], cliente=ClienteFalso())   # sin callable: igual que siempre
     avisos = []
-    gc.main(["--semanas-salud", "4"], cliente=ClienteFalso(), avance=lambda p, hechos=None, total=None: avisos.append((p, hechos, total)))
+    gc.main(["--semanas-salud", "4"], cliente=ClienteFalso(), avance=lambda p, hechos=None, total=None, ids=None: avisos.append((p, hechos, total)))
     pasos = [a[0] for a in avisos]
     assert pasos[0] == "busca" and ("encuentra", None, 3) in avisos and "detalles" in pasos and pasos[-1] == "salud"
     assert pasos.index("encuentra") < pasos.index("detalles") < pasos.index("salud")
@@ -506,3 +506,37 @@ def test_resultado_garmin_ocupado_en_las_dos_listas_blancas():
     from web import registro as reg
     assert sub.CAMPOS_REGISTRO["resultado"]("garmin_ocupado") and reg.CAMPOS["resultado"]("garmin_ocupado")
     assert not sub.CAMPOS_REGISTRO["resultado"]("otro") and not reg.CAMPOS["resultado"]("otro")
+
+
+def test_encuentra_manda_ids_y_detalles_cuenta_solo_las_pedidas(aislado):
+    hoy = date.today().isoformat()
+    # 5 corridas, 4 con detalle completo en la caché (viejas, con RPE): solo 1 se pide
+    c = ClienteFalso(0)
+    c.acts = [{"activityId": i, "startTimeLocal": f"{date.today() - timedelta(days=12)} 07:00:00", "activityType": {"typeKey": "running"}} for i in range(4)]
+    c.acts.append({"activityId": 9, "startTimeLocal": f"{hoy} 07:00:00", "activityType": {"typeKey": "running"}})
+    cache = {str(i): {"rpe": 3.0, "feel": 50, "pulso": "banda", "splits": [], "serie": []} for i in range(4)}
+    (aislado / "activity_details.json").write_text(json.dumps(cache))
+    avisos = []
+    gc.main([], cliente=c, avance=lambda p, hechos=None, total=None, ids=None: avisos.append((p, hechos, total, ids)))
+    assert ("encuentra", None, 5, [0, 1, 2, 3, 9]) in avisos
+    assert [a for a in avisos if a[0] == "detalles"] == [("detalles", 0, 1, None)]
+    # todo en caché: no se avisa `detalles`
+    avisos.clear()
+    gc.main([], cliente=c, avance=lambda p, hechos=None, total=None, ids=None: avisos.append((p, hechos, total, ids)))
+    assert [a for a in avisos if a[0] == "detalles"] == [("detalles", 0, 1, None)]   # la de hoy (sin RPE, reciente) se vuelve a pedir
+    c.acts = c.acts[:4]
+    avisos.clear()
+    gc.main([], cliente=c, avance=lambda p, hechos=None, total=None, ids=None: avisos.append((p, hechos, total, ids)))
+    assert not [a for a in avisos if a[0] == "detalles"]   # todo en caché: no se avisa `detalles`
+
+
+def test_avisar_ids_opacos_y_tope():
+    from dashboard import paquete
+    env = {**ENTORNO, "GITHUB_REPOSITORY_ID": "77"}
+    http = _http(200)
+    assert sub.avisar("encuentra", total=2, ids=[1, 2], entorno=env, http=http)
+    assert _cuerpos(http)[-1] == {"paso": "encuentra", "total": 2, "ids": [paquete.id_opaco("77", 1), paquete.id_opaco("77", 2)]}
+    sub.avisar("encuentra", total=401, ids=list(range(401)), entorno=env, http=http)
+    assert "ids" not in _cuerpos(http)[-1]   # más de 400: no se mandan
+    sub.avisar("busca", entorno=env, http=http)
+    assert _cuerpos(http)[-1] == {"paso": "busca"}   # tubo sin ids: igual que siempre

@@ -228,12 +228,15 @@ def subir(data_dir: Path, entorno=os.environ, http=requests, dormir=time.sleep) 
     return FALLO
 
 
+MAX_IDS_AVANCE = 400
+
+
 def _marca() -> Path:
     base = os.environ.get("RUNNER_TEMP") or (Path(os.environ.get("GARMIN_USER_DIR") or ".") / "data")
     return Path(base) / "ahi-error-avisado"
 
 
-def avisar(paso: str, hechos=None, total=None, error=None, entorno=os.environ, http=requests) -> bool:
+def avisar(paso: str, hechos=None, total=None, error=None, ids=None, entorno=os.environ, http=requests) -> bool:
     """Avisa el avance a la web. Nunca lanza; un 404 (web vieja) se ignora en silencio. True si la web lo recibió."""
     try:
         cuerpo = {"paso": paso}
@@ -243,6 +246,10 @@ def avisar(paso: str, hechos=None, total=None, error=None, entorno=os.environ, h
             cuerpo["total"] = int(total)
         if error:
             cuerpo["error"] = error
+        if ids is not None and len(ids) <= MAX_IDS_AVANCE:   # con más, no se manda (la web cuenta lo de siempre)
+            from dashboard import paquete
+            sal = entorno.get("GITHUB_REPOSITORY_ID", "")
+            cuerpo["ids"] = [paquete.id_opaco(sal, i) for i in ids]
         r = http.post(f"{_url()}/api/tubo/avance", data=json.dumps(cuerpo).encode(),
                       headers={"Authorization": f"Bearer {token_oidc(entorno, http)}", "Content-Type": "application/json"},
                       timeout=TIMEOUT_AVISO)
@@ -286,12 +293,12 @@ def bajar(args: list, main_garmin=None, entorno=os.environ, http=requests, reloj
     except OSError:
         pass
 
-    def avance(paso, hechos=None, total=None):
+    def avance(paso, hechos=None, total=None, ids=None):
         t = reloj()
         if paso == "detalles" and t - ultimo.get(paso, -1e9) < ESPACIO_AVISOS and hechos != total:
             return
         ultimo[paso] = t
-        avisar(paso, hechos, total, entorno=entorno, http=http)
+        avisar(paso, hechos, total, ids=ids, entorno=entorno, http=http)
 
     try:
         if main_garmin is None:
