@@ -51,7 +51,7 @@ Imports: siempre de paquete (`from dashboard import metrics as m`, `from plan im
 - `app.py`: `crear_app()` configura y registra routers (sin rutas). `deps.py`: dependencias de rutas. `modelos.py`: tablas. `db.py`, `config.py` (`Settings`), `errores.py`, `version.py`.
 - Cuentas: `entrada.py` (entrar, invitaciones, `/salud`), `auth.py`, `google.py`, `correo.py`, `perfil.py`, `privacidad.py`, `onboarding.py`, `primer_inicio.py`, `cuenta.py`, `admin.py`, `permisos.py`.
 - Sitio y modos: `sitio.py` (`/`, `/data.json`, estáticos; siempre al final), `modo.py` (modo sencillo y letra), `viaje_sencillo.py`, `caminata.py`, `aprende.py`.
-- Pruebas de cuentas: `cuentas_prueba.py` + `datos_prueba.py` (solo admin y `.test`). CLI: `cli.py` (`crear-admin|invitar|importar|notificar-semana`), `importar.py`.
+- Pruebas de cuentas: `cuentas_prueba.py` + `datos_prueba.py` (solo admin y `.test`). CLI: `cli.py` (`crear-admin|invitar|importar|notificar-semana|notificar-domingo`), `importar.py`.
 - Avisos: `push.py` (Web Push), `notificaciones.py` (`/notificaciones`), `avisos.py` (chat, grupo, semana, corridas).
 - Garmin y GitHub: `tubo.py` (`/api/tubo/*`), `registro.py` (logs del tubo), `datos.py`, `github_app.py`, `conexion.py`, `sincronizar.py`, `sync_web.py`, `garmin_key.py`.
 - Cálculo y plan: `calculo.py` (`calcular`: arma el `data.json`), `plan_vivo.py` (lógica pura), `plan_web.py`, `plan_nuevo.py`, `cambios.py` (`aplicar_cambio`: TODA escritura de ajustes/planes/inbody).
@@ -71,7 +71,7 @@ Imports: siempre de paquete (`from dashboard import metrics as m`, `from plan im
 ### Otras carpetas
 - `i18n/`: `es.yaml` (referencia) y `en.yaml`. `aprende/es|en/`: lecturas (cambiar una = cambiar las dos). `diseno/`: `tokens.json`, `iconos/*.svg`.
 - `scripts/`: `subir.py` (lo corre `motor.yml`), `tokens.py`, `iconos_pwa.py`. `plantilla_v5/`: README de la plantilla de repos-tubo (`PLANTILLA_V5_URL`).
-- `.github/workflows/`: `web.yml` (pruebas, imagen, Cloud Run), `deploy.yml` (tubo de Pedro), `motor.yml` (tubo de todos, vía `stable`), `respaldo.yml`, `notificar.yml`, `keepalive.yml`.
+- `.github/workflows/`: `web.yml` (pruebas, imagen, Cloud Run), `deploy.yml` (tubo de Pedro), `motor.yml` (tubo de todos, vía `stable`), `respaldo.yml`, `notificar.yml` (jueves: te faltan sesiones; cada hora del domingo y lunes 0–6 UTC: `avisos.domingo`, push «Tu semana» a las 19:00 locales de cada quien, tipo `domingo`), `keepalive.yml`.
 - `tests/`: pytest (`conftest.py` trae `web_ctx`); `docs/`: planes y requisitos (`docs/README.md` dice qué está vigente).
 
 Detalle de cada módulo (reglas finas de Tu viaje, chat, avisos, vestuario, etc.): `docs/DETALLE_MODULOS.md`; léelo por partes con grep cuando toques ese módulo.

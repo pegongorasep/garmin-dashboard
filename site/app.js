@@ -1066,10 +1066,10 @@ function renderHoy(d) {
   DS.animar.entrada();
   CELEBRA_HOY.pintar(d);
 }
-/** El lugar de «semana pasada»: «Tu semana» va primero; el lunes es la misma semana y la reemplaza (el domingo salen las dos). */
+/** El lugar de «semana pasada»: «Tu semana» va primero; cuando sale reemplaza a la de semana pasada (domingo desde las 18:00 y lunes; antes, la de semana pasada). */
 function slotSemanaPasada(d) {
   const ts = tarjetaTuSemana(d);
-  return ts && ((d.hoy.semana_pasada || {}).inicio === d.hoy.tu_semana.inicio) ? [ts] : [ts, resumenSemanaPasada(d)];
+  return ts ? [ts] : [resumenSemanaPasada(d)];
 }
 
 function bloqueCarga(s) {

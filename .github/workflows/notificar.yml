@@ -1,6 +1,7 @@
 name: Notificar
 
-# Aviso semanal «te faltan sesiones» (jueves 10:00 de Mérida = 16:00 UTC). Corre el Cloud Run Job `ahi-cli`, que ya trae
+# Aviso semanal «te faltan sesiones» (jueves 10:00 de Mérida = 16:00 UTC) y «Tu semana» del domingo (cada hora del domingo y de la
+# madrugada del lunes UTC: el comando decide por la hora local de cada persona si ya toca las 19:00 y no repite). Corre el Cloud Run Job `ahi-cli`, que ya trae
 # `--command python`: por eso los argumentos empiezan en `-m,web.cli,...` (no lleva «python»). El Job tiene SECRET_KEY,
 # DATABASE_URL y BASE_URL; el comando no necesita nada más. Imprime solo cuentas: los logs de este repo son públicos.
 # El cron NUNCA va en ensayo; a mano, `ensayo` (por defecto activo) solo cuenta a quién avisaría, sin mandar ni guardar nada.
@@ -12,8 +13,15 @@ on:
         description: "Ensayo: solo cuenta, no manda nada"
         type: boolean
         default: true
+      cual:
+        description: "Cuál aviso"
+        type: choice
+        options: [semana, domingo]
+        default: semana
   schedule:
     - cron: "0 16 * * 4"
+    - cron: "0 * * * 0"
+    - cron: "0 0-6 * * 1"
 
 permissions:
   contents: read
@@ -41,13 +49,19 @@ jobs:
 
       - uses: google-github-actions/setup-gcloud@v3
 
-      - name: Correr notificar-semana en el Job
+      - name: Correr el aviso en el Job
         env:
           PROYECTO: ${{ vars.GCP_PROYECTO }}
           EVENTO: ${{ github.event_name }}
           ENSAYO: ${{ github.event.inputs.ensayo }}
+          CUAL: ${{ github.event.inputs.cual }}
+          CRON: ${{ github.event.schedule }}
         run: |
-          ARGS="-m,web.cli,notificar-semana"
+          # el jueves va `notificar-semana`; los crons del domingo y del lunes, `notificar-domingo`; a mano, lo que se elija
+          COMANDO="notificar-semana"
+          if [ "${EVENTO}" = "schedule" ] && [ "${CRON}" != "0 16 * * 4" ]; then COMANDO="notificar-domingo"; fi
+          if [ "${EVENTO}" = "workflow_dispatch" ] && [ "${CUAL}" = "domingo" ]; then COMANDO="notificar-domingo"; fi
+          ARGS="-m,web.cli,${COMANDO}"
           if [ "${EVENTO}" = "workflow_dispatch" ] && [ "${ENSAYO}" = "true" ]; then
             ARGS="${ARGS},--ensayo"
           fi

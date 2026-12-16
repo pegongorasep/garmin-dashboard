@@ -513,19 +513,24 @@ def aviso_semana(u: Usuario, lunes: str, n: int) -> push.Aviso:
     return push.Aviso(u, "semana", texto, URL_HOY, "semana", clave=f"semana:{lunes}")
 
 
+def _con_push(db, tipo: str) -> list:
+    """Ids de quienes pueden recibir ese tipo: notificaciones encendidas, suscripción vigente y el tipo sin apagar (consulta barata)."""
+    from .modelos import NotificacionApagada, Sesion, SuscripcionPush
+    return sorted(set(db.scalars(
+        select(Usuario.id).join(SuscripcionPush, SuscripcionPush.usuario_id == Usuario.id)
+        .join(Sesion, Sesion.id == SuscripcionPush.sesion_id)
+        .where(Usuario.borrado.is_(None), Usuario.notificaciones.is_(True), Sesion.usuario_id == Usuario.id, Sesion.expira > ahora())
+        .where(~select(NotificacionApagada.usuario_id).where(NotificacionApagada.usuario_id == Usuario.id, NotificacionApagada.tipo == tipo).exists()))))
+
+
 def semana(db, settings, ahora_utc=None, ensayo: bool = False, mandar=None) -> dict:
     """Aviso semanal «Te faltan N sesiones». Devuelve SOLO cuentas: revisadas, con_pendientes, avisadas, errores.
     Primero filtra por notificaciones encendidas y suscripción vigente (consulta barata) y solo calcula a esas personas. Con `ensayo` no manda ni guarda nada.
     Idempotente: la clave `semana:<lunes>` impide repetir. Una persona que falla (log solo con el tipo de error) no detiene a las demás."""
     from . import calculo
-    from .modelos import NotificacionApagada, Sesion, SuscripcionPush
     cuentas = {"revisadas": 0, "con_pendientes": 0, "avisadas": 0, "errores": 0}
     ahora_utc = ahora_utc or ahora()
-    ids = sorted(set(db.scalars(
-        select(Usuario.id).join(SuscripcionPush, SuscripcionPush.usuario_id == Usuario.id)
-        .join(Sesion, Sesion.id == SuscripcionPush.sesion_id)
-        .where(Usuario.borrado.is_(None), Usuario.notificaciones.is_(True), Sesion.usuario_id == Usuario.id, Sesion.expira > ahora())
-        .where(~select(NotificacionApagada.usuario_id).where(NotificacionApagada.usuario_id == Usuario.id, NotificacionApagada.tipo == "semana").exists()))))
+    ids = _con_push(db, "semana")
     for uid in ids:
         cuentas["revisadas"] += 1
         try:
@@ -538,6 +543,77 @@ def semana(db, settings, ahora_utc=None, ensayo: bool = False, mandar=None) -> d
                 cuentas["avisadas"] += 1
         except Exception as e:   # noqa: BLE001
             log.warning("avisos: semana (%s)", type(e).__name__)
+            cuentas["errores"] += 1
+            try:
+                db.rollback()
+            except Exception:   # noqa: BLE001
+                pass
+    return cuentas
+
+
+# --- «Tu semana» del domingo (cada hora del domingo y la madrugada del lunes UTC: `python -m web.cli notificar-domingo`) ---
+
+HORA_DOMINGO = 19   # hora local de la persona
+
+
+def hora_local(db, usuario_id: int, ahora_utc):
+    """Fecha y hora local de la persona (su zona de `ajustes`; sin ajustes, Mérida). Lectura barata: no calcula nada."""
+    from zoneinfo import ZoneInfo
+    from .modelos import Ajustes
+    aj = db.get(Ajustes, usuario_id)
+    zona = (((aj.config if aj else None) or {}).get("perfil") or {}).get("zona_horaria") or "America/Merida"
+    try:
+        tz = ZoneInfo(zona)
+    except Exception:   # noqa: BLE001 - zona rara: la de fábrica
+        tz = ZoneInfo("America/Merida")
+    return ahora_utc.replace(tzinfo=timezone.utc).astimezone(tz)
+
+
+def texto_domingo(ts: dict, idioma: str) -> tuple[str, str]:
+    """(título, cuerpo) de «Tu semana» a partir de `hoy.tu_semana`; siempre en positivo, une con « · » lo que haya."""
+    partes = []
+    total = ts.get("sesiones_total")
+    if total:
+        partes.append(i18n.t("sitio.ts.sesiones", idioma, a=ts.get("sesiones_hechas") or 0, b=total))
+    elif ts.get("corridas"):
+        partes.append(i18n.t("notif.domingo_corrida_uno" if ts["corridas"] == 1 else "notif.domingo_corridas_x", idioma, n=ts["corridas"]))
+    if ts.get("km"):
+        partes.append(i18n.t("notif.domingo_km_x", idioma, km=round(ts["km"], 1)))
+    v = ts.get("viaje")
+    if v:
+        partes.append(i18n.t("sitio.ts.viaje", idioma, km=round(v["km"], 1), lugar=v["lugar"]))
+    d = ts.get("destacado")
+    if d:
+        partes.append(i18n.t("sitio.ts.record", idioma, marca=d["marca"]) if d["tipo"] == "record"
+                      else i18n.t("sitio.ts.larga", idioma, km=round(d["km"], 1)) if d["tipo"] == "larga" else i18n.t("sitio.ts.completa", idioma))
+    return i18n.t("sitio.ts.titulo", idioma), " · ".join(partes)
+
+
+def aviso_domingo(u: Usuario, ts: dict) -> push.Aviso:
+    return push.Aviso(u, "domingo", lambda idioma: texto_domingo(ts, idioma), "/#hoy", "domingo", clave=f"domingo:{ts['inicio']}")
+
+
+def domingo(db, settings, ahora_utc=None, ensayo: bool = False, mandar=None) -> dict:
+    """Aviso «Tu semana» del domingo a las 19:00 locales de cada quien. Devuelve SOLO cuentas: revisadas, fuera_de_hora, avisadas, errores.
+    Se corre cada hora: filtra barato por notificaciones, suscripción y tipo; luego, ANTES de calcular, mira la hora local (domingo y >= 19)
+    y solo entonces calcula `hoy.tu_semana`. Idempotente por la clave `domingo:<lunes>`. Con `ensayo` no manda ni guarda nada.
+    Una persona que falla (log solo con el tipo de error) no detiene a las demás."""
+    from . import calculo
+    cuentas = {"revisadas": 0, "fuera_de_hora": 0, "avisadas": 0, "errores": 0}
+    ahora_utc = ahora_utc or ahora()
+    for uid in _con_push(db, "domingo"):
+        cuentas["revisadas"] += 1
+        try:
+            local = hora_local(db, uid, ahora_utc)
+            if local.weekday() != 6 or local.hour < HORA_DOMINGO:
+                cuentas["fuera_de_hora"] += 1
+                continue
+            u = db.get(Usuario, uid)
+            ts = (calculo.calcular(db, u, ahora_utc, viaje=True).get("hoy") or {}).get("tu_semana")
+            if ts and not ensayo and push.notificar_varios(db, settings, [aviso_domingo(u, ts)], mandar):
+                cuentas["avisadas"] += 1
+        except Exception as e:   # noqa: BLE001
+            log.warning("avisos: domingo (%s)", type(e).__name__)
             cuentas["errores"] += 1
             try:
                 db.rollback()

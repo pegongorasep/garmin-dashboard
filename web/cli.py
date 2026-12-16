@@ -39,6 +39,8 @@ def main(argv=None, settings=None, motor=None) -> int:
     p.add_argument("--si", action="store_true", help="sin esto solo imprime el resumen y no escribe nada")
     p = sub.add_parser("notificar-semana", help="aviso semanal «te faltan sesiones» (idempotente por semana); imprime solo cuentas")
     p.add_argument("--ensayo", action="store_true", help="no manda ni guarda nada: solo cuenta a quién avisaría")
+    p = sub.add_parser("notificar-domingo", help="aviso «Tu semana» del domingo a las 19:00 locales de cada quien (idempotente por semana); imprime solo cuentas")
+    p.add_argument("--ensayo", action="store_true", help="no manda ni guarda nada: solo cuenta a quién avisaría")
     args = ap.parse_args(argv)
 
     settings = settings or desde_entorno()
@@ -77,6 +79,10 @@ def main(argv=None, settings=None, motor=None) -> int:
         elif args.cmd == "notificar-semana":
             from . import avisos   # los logs de Actions son públicos: solo cuentas, nunca nombres, correos ni ids
             c = avisos.semana(db, settings, ensayo=args.ensayo)
+            print(("Ensayo: " if args.ensayo else "") + ", ".join(f"{k}={v}" for k, v in c.items()))
+        elif args.cmd == "notificar-domingo":
+            from . import avisos
+            c = avisos.domingo(db, settings, ensayo=args.ensayo)
             print(("Ensayo: " if args.ensayo else "") + ", ".join(f"{k}={v}" for k, v in c.items()))
         elif args.cmd == "cargar-plan-viejo":
             return _cargar_plan_viejo(db, args)

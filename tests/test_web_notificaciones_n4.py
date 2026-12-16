@@ -176,7 +176,7 @@ def test_comando_sin_ensayo_manda(ctx, capsys):
 
 def test_workflow_yaml_valido():
     w = yaml.safe_load(open(".github/workflows/notificar.yml"))
-    assert w[True]["schedule"] == [{"cron": "0 16 * * 4"}]
+    assert w[True]["schedule"] == [{"cron": "0 16 * * 4"}, {"cron": "0 * * * 0"}, {"cron": "0 0-6 * * 1"}]
     assert w[True]["workflow_dispatch"]["inputs"]["ensayo"]["default"] is True
     j = w["jobs"]["notificar"]
     assert j["if"] == "github.repository == 'pegongorasep/garmin-dashboard'" and j["permissions"] == {"contents": "read", "id-token": "write"}
