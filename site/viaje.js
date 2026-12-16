@@ -175,9 +175,9 @@ const VIAJE = (() => {
     const mp = d.mapa, ini = mp.inicio;
     const pr = proyDe(d, rs, todo);   // una sola ruta va más abajo: arriba cabe el corredor
     const z = !todo && geo.z > 1 ? geo.z : 1, u = 1 / z;   // acercado: lo que se dibuja a mano se achica z veces en el mapa para verse igual de grande en pantalla
-    const T = cat(mp.costa.map((q) => pr(...q)), 6, true), A = mp.agua && cat(mp.agua.map((q) => pr(...q)), 6, true);
+    const COSTA = cat(mp.costa.map((q) => pr(...q)), 6, true), A = mp.agua && cat(mp.agua.map((q) => pr(...q)), 6, true);
     const cams = rs.map((x) => camino(x, ini, pr)), reg = !!geo.reg && !todo, C = todo ? null : reg ? alReves(cams[0], rs[0].km) : cams[0];
-    const tierra = (x, y) => dentro(x, y, T) && !(A && dentro(x, y, A));
+    const tierra = (x, y) => dentro(x, y, COSTA) && !(A && dentro(x, y, A));
     const nombres = !todo && geo.nombres ? new Set(geo.nombres) : null;   // los lugares con nombre a la vista (Python); null = todos
     const obst = [...cams.flatMap((q) => q.S), ...cams.flatMap((q) => q.N.flatMap((n) => [n, [n[0], n[1] - 24], [n[0] - 24, n[1] + 12], [n[0] + 24, n[1] + 12]]))];
     const sem = (ruta ? ruta.id : "x"), a = azar(sem.charCodeAt(0) * 977 + (sem.charCodeAt(1) || 0) * 31 + (todo ? 5 : 0) + 7);
@@ -204,8 +204,8 @@ const VIAJE = (() => {
     const [ix, iy] = pr(mp.isla[0], mp.isla[1]), [jx, jy] = pr(mp.isla[0] + mp.isla[2], mp.isla[1] + mp.isla[3]);
     const vb = z > 1 ? { x: 0, y: 0, w: W / z, h: H / z, bt: geo.franja ? geo.franja * (W / z) : 0 } : null;   // `franja`: lo que tapan los chips, en fracción del ancho
     let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(alt)}"><rect y="${-H}" width="${W}" height="${3 * H}" fill="${col("mar")}"/>`
-      + `<path d="${dd(T)}Z" fill="${col("tierra")}" stroke="${col("mar2")}" stroke-opacity=".45" stroke-width="${22 * u}" stroke-linejoin="round"/>`
-      + `<path d="${dd(T)}Z" fill="${col("tierra")}" stroke="${col("orilla")}" stroke-width="${9 * u}" stroke-linejoin="round"/><path d="${dd(T)}Z" fill="${col("tierra")}"/>`
+      + `<path d="${dd(COSTA)}Z" fill="${col("tierra")}" stroke="${col("mar2")}" stroke-opacity=".45" stroke-width="${22 * u}" stroke-linejoin="round"/>`
+      + `<path d="${dd(COSTA)}Z" fill="${col("tierra")}" stroke="${col("orilla")}" stroke-width="${9 * u}" stroke-linejoin="round"/><path d="${dd(COSTA)}Z" fill="${col("tierra")}"/>`
       + `<ellipse cx="${ix.toFixed(1)}" cy="${iy.toFixed(1)}" rx="${Math.abs(jx - ix).toFixed(1)}" ry="${Math.abs(jy - iy).toFixed(1)}" fill="${col("tierra")}" stroke="${col("orilla")}" stroke-width="${4 * u}"/>`
       + (A ? `<path d="${dd(A)}Z" fill="${col("mar")}" stroke="${col("orilla")}" stroke-width="${3 * u}"/>` : "") + "\u0001";
     cams.forEach((q, i) => {
