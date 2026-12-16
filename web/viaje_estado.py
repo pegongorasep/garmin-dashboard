@@ -35,7 +35,7 @@ def _tramos(db: Session, viaje: Viaje) -> list[ViajeTramo]:
     return list(db.scalars(sa.select(ViajeTramo).where(ViajeTramo.viaje_id == viaje.id).order_by(ViajeTramo.id)))
 
 
-def sentido_de(t: ViajeTramo) -> str:
+def sentido_de(t: ViajeTramo | Viaje) -> str:
     """El sentido de un tramo; los de antes no lo tienen y son de ida."""
     return t.sentido or "ida"
 

@@ -116,7 +116,7 @@ def _cruce(viaje: Viaje, d: _Datos) -> dict | None:
     ruta = ruta_de(viaje.pais, viaje.ruta)
     if ruta is None:
         return None
-    propios = _de_la_ruta(d.tramos, viaje.ruta, viaje.sentido or "ida")
+    propios = _de_la_ruta(d.tramos, viaje.ruta, sentido_de(viaje))
     fijos = sum(t.km_fijo or 0.0 for t in propios if t.cerrado)
     eventos = []
     for t in propios:
@@ -140,7 +140,7 @@ def _revisar(db: Session, viaje: Viaje, d: _Datos, hoy: date | None) -> dict | N
     cr = _cruce(bloq, d)
     if cr is None:
         return None
-    ruta, sentido = bloq.ruta, bloq.sentido or "ida"
+    ruta, sentido = bloq.ruta, sentido_de(bloq)
     km_de: dict[int, float] = {}
     for t in _de_la_ruta(d.tramos, ruta, sentido):
         if not t.cerrado:
@@ -163,7 +163,7 @@ def _revisar(db: Session, viaje: Viaje, d: _Datos, hoy: date | None) -> dict | N
 
 def _lugares(db: Session, viaje: Viaje, d: _Datos) -> None:
     """Anota por qué lugares ha pasado cada quien (ver `viaje_lugares`; solo cuenta la ida). Sin nada nuevo no consulta ni escribe."""
-    ruta = ruta_de(viaje.pais, viaje.ruta) if viaje.sentido != "regreso" else None
+    ruta = ruta_de(viaje.pais, viaje.ruta) if sentido_de(viaje) != "regreso" else None
     km = sum(d.km_vivo(t) for t in _de_la_ruta(d.tramos, viaje.ruta, "ida")) if ruta else 0.0
     viaje_lugares.revisar(db, d.tramos, f"g{viaje.grupo_id}", ruta, km)
 
@@ -264,7 +264,7 @@ def elegir(db: Session, grupo_id: int, pais: str, ruta_id: str, hoy: date, senti
         viaje.pais = pais
     if sentido == "regreso" and not puede_regreso(pais, ruta, _terminadas(d.tramos, "ida") | _idas_selladas(db, grupo_id)):
         raise ValueError("sin regreso")
-    if viaje.ruta == ruta_id and (viaje.sentido or "ida") == sentido:
+    if viaje.ruta == ruta_id and sentido_de(viaje) == sentido:
         return
     seguir: dict[int, ViajeTramo] = {}
     for t in d.tramos:
@@ -384,7 +384,7 @@ def resumen(db: Session, grupo_id: int, admin: bool, idioma: str = "es") -> dict
     if viaje is None:
         return {"estado": "sin_empezar", "ruta": None, "sentido": "ida"} if admin else None
     if viaje.ruta:
-        estado, ruta_id, sentido = "en_camino", viaje.ruta, viaje.sentido or "ida"
+        estado, ruta_id, sentido = "en_camino", viaje.ruta, sentido_de(viaje)
     elif viaje.abandonado:
         return {"estado": "sin_ruta", "ruta": None, "sentido": "ida"}
     else:
@@ -420,7 +420,7 @@ def monitos(db: Session, grupo_id: int, yo: int, hoy: date) -> list[dict]:
         activos = {u.id: u for m, u in d.miembros if u.id == yo}
     if viaje is not None and viaje.ruta:
         km: dict[int, float] = {}
-        for t in _de_la_ruta(d.tramos, viaje.ruta, viaje.sentido or "ida"):
+        for t in _de_la_ruta(d.tramos, viaje.ruta, sentido_de(viaje)):
             if t.usuario_id in activos:
                 km[t.usuario_id] = km.get(t.usuario_id, 0.0) + d.km_vivo(t)
     else:
@@ -471,7 +471,7 @@ def _tarjeta_hoy(db: Session, grupo_id: int, yo: int, hoy: date, idioma: str) ->
         if fecha is None or fecha < hoy - timedelta(days=DIAS_LLEGO):
             return None
     else:
-        ruta_id, sentido = viaje.ruta, viaje.sentido or "ida"
+        ruta_id, sentido = viaje.ruta, sentido_de(viaje)
     ruta = ruta_de(viaje.pais, ruta_id, idioma)
     if ruta is None:
         return None
@@ -553,7 +553,7 @@ def armar(db: Session, request: Request, usuario, grupo: Grupo, admin: bool, pai
     recomendada = v.recomendada(pendientes, ritmo, SEMANAS_META)
     terminada = d.tramos[-1].ruta if viaje is not None and en_curso is None and not suelto and d.tramos else None
     estado = "sin_empezar" if viaje is None else "en_camino" if en_curso else "sin_ruta" if suelto else "llego"
-    sentido = (viaje.sentido or "ida") if en_curso else sentido_de(d.tramos[-1]) if terminada else "ida"
+    sentido = sentido_de(viaje) if en_curso else sentido_de(d.tramos[-1]) if terminada else "ida"
     _viste_de(db, d, pais_id if estado in ("en_camino", "llego") else None)   # lo que lleva cada quien en la zona que se mira; sin ruta, sin nada
     ruta = ruta_de(pais_id, en_curso or terminada, idioma) if viaje is not None else None
     km = (min((avance_r if sentido == "regreso" else avance).get(en_curso, 0.0), ruta["km"]) if en_curso and ruta
