@@ -796,6 +796,48 @@ def test_resumen_de_la_semana_pasada():
     assert vacia["hoy"]["semana_pasada"] is None
 
 
+def _tu_semana(dia, mutar=None):
+    plan = build.load(ROOT / "plan" / "plan.example.json")
+    data = fixture()
+    if mutar:
+        mutar(data)
+    out = build.build(data, plan, CONFIG_FIXTURE, datetime(2026, 11, dia, 12, 0, tzinfo=ZoneInfo("America/Merida")))
+    return out["hoy"].get("tu_semana"), out
+
+
+def test_tu_semana_domingo_lunes_y_otros_dias():
+    dom, out = _tu_semana(8)    # domingo: la semana en curso (2 al 8), desde las 18:00
+    assert dom["inicio"] == "2026-11-02" and dom["fin"] == "2026-11-08" and dom["desde"] == "2026-11-08T18:00"
+    assert dom["sesiones_total"] == 3 and dom["sesiones_hechas"] == 1 and dom["minutos"] == 30 and dom["corridas"] == 1
+    assert dom["destacado"] is None
+    revisar_privacidad(out)
+    lun, out_lun = _tu_semana(9)      # lunes: la que acaba de terminar, desde las 00:00 (la misma que `semana_pasada`)
+    assert lun["inicio"] == "2026-11-02" and lun["desde"] == "2026-11-09T00:00" and lun["inicio"] == out_lun["hoy"]["semana_pasada"]["inicio"]
+    for dia in (10, 11, 12, 13, 14, 15):
+        assert _tu_semana(dia)[0] is None
+
+
+def test_tu_semana_sin_corridas_ni_plan_no_sale():
+    plan = build.load(ROOT / "plan" / "plan.example.json")
+    out = build.build({**fixture(), "activities": []}, plan, CONFIG_FIXTURE, datetime(2026, 12, 20, 12, 0, tzinfo=ZoneInfo("America/Merida")))
+    assert "tu_semana" not in out["hoy"]
+
+
+def test_tu_semana_destacado_en_orden():
+    def corrida(dia, km, extra=None):
+        return {"activityId": 9000 + dia, "startTimeLocal": f"2026-11-{dia:02d}T07:00:00", "duration": 1800, "distance": km * 1000,
+                "activityType": {"typeKey": "running"}, **(extra or {})}
+    larga, _ = _tu_semana(8, lambda d: d["activities"].extend([corrida(4, 3), corrida(6, 12.4)]))
+    assert larga["destacado"] == {"tipo": "larga", "km": 12.4} and larga["corridas"] == 3
+    # un récord (un 5K más rápido que todos los de antes de la semana) gana a la más larga
+    def con_record(d):
+        d["activities"].extend([corrida(4, 3), corrida(6, 12.4, {"fastestSplit_5000": 1500})])
+        d["activities"].append({**corrida(1, 6, {"fastestSplit_5000": 1800}), "startTimeLocal": "2026-10-20T07:00:00"})
+    rec, _ = _tu_semana(8, con_record)
+    assert rec["destacado"] == {"tipo": "record", "marca": "5K"}
+    assert construir_semanas._record_semana(date(2026, 11, 2), date(2026, 11, 8), [{"startTimeLocal": "2026-11-04T07:00:00", "fastestSplit_5000": 1500}]) is None   # sin tiempo previo no hay récord
+
+
 # --- v4.3 F6: la prueba y "Plan terminado" ---
 
 def _plan_corto(**kw):

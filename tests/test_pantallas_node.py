@@ -3,7 +3,7 @@
 `fetch` servido desde lo capturado aquí); falla con cualquier excepción, promesa rota o `console.error`.
 
 Casos: (a) cuenta recién creada, (b) con datos y plan en curso, (c) con viaje personal en camino, (d) en un grupo con viaje de
-grupo, (e) modo sencillo, (f) con carrera y récord recientes, (g) plan terminado."""
+grupo, (e) modo sencillo, (f) con carrera y récord recientes, (g) plan terminado, (h) lunes con «Tu semana»."""
 import json
 import re
 import shutil
@@ -182,8 +182,18 @@ def caso_g(web_ctx):
     return m, cl, FUERA, {}
 
 
+def caso_h(web_ctx):
+    """Lunes: «Tu semana» (la que acaba de terminar) reemplaza a «Semana pasada» en Hoy."""
+    m = Mundo(web_ctx)
+    _, cl = m.persona("Lunes", con_datos=True)
+    web_ctx.app.state.reloj = lambda: datetime(2026, 11, 30, 18, 0, tzinfo=timezone.utc)
+    d = cl.get("/data.json").json()["hoy"]
+    assert d["tu_semana"]["inicio"] == d["semana_pasada"]["inicio"]
+    return m, cl, ["#hoy"], {"#hoy": {"tu_semana": ".tu-semana"}}
+
+
 CASOS = {"a_sin_nada": caso_a, "b_con_plan": caso_b, "c_viaje_personal": caso_c, "d_grupo_con_viaje": caso_d,
-         "e_sencillo": caso_e, "f_carrera": caso_f, "g_plan_terminado": caso_g}
+         "e_sencillo": caso_e, "f_carrera": caso_f, "g_plan_terminado": caso_g, "h_lunes_tu_semana": caso_h}
 
 
 @pytest.mark.parametrize("caso", CASOS)

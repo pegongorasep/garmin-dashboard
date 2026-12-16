@@ -67,6 +67,16 @@ def _acts(db: Session, usuario_id: int, t: ViajeTramo) -> list:
     return v.sin_previo(viaje_km.de_persona(db, usuario_id, t.desde), t.desde, t.previo_km)
 
 
+def km_de_semana(db: Session, usuario: Usuario, ini: date, fin: date) -> float:
+    """Km que sumaron al viaje personal entre `ini` y `fin` (inclusive): lo del último tramo (sin lo anterior a su inicio ni lo que ya estaba
+    hecho al abrirlo), a 1 decimal. 0 sin viaje. Una consulta de actividades más la del viaje."""
+    viaje = viaje_de(db, usuario)
+    ult = _ultimo(db, viaje) if viaje is not None else None
+    if ult is None:
+        return 0.0
+    return round(sum(km for f, km in _acts(db, usuario.id, ult) if ini <= f <= fin), 1)
+
+
 def _abrir(db: Session, viaje: Viaje, usuario_id: int, ruta: str, hoy: date, sentido: str = "ida") -> ViajeTramo:
     """Tramo nuevo. Tras abandonar, empieza hoy y sin lo ya hecho hasta este momento: lo corrido sin ruta (o en la que se dejó) no cuenta.
     Si no, y hubo uno antes, sigue su `desde` y su descuento más lo ya gastado: así pasa lo que sobra a la ruta siguiente y no se pierde

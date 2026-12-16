@@ -225,7 +225,7 @@ const raiz = new Nodo("section"); raiz.replaceChildren = (...x) => { raiz.hijos 
 const $ = () => raiz; const ui = () => ({}); const semanasHoy = (d) => d.semanas_hoy; const PINTAR = {}; let semIdx = null; const semInicial = 0;
 const pieza = (n) => () => n;
 const saludoHoy = pieza("saludo"), avisoKeyRechazada = pieza("key"), avisoRetomar = pieza("retomar"), botonRegistrar = pieza("registrar"), recordatorioCorrida = pieza(null), tarjetaViajeHoy = pieza(null), tarjetasViajeGrupo = () => [],
-  cuentaRegresiva = pieza("cuenta"), resumenSemanaPasada = pieza("pasada"), tarjetaResultadoCarrera = pieza("carrera"), pintarSemana = pieza(null),
+  cuentaRegresiva = pieza("cuenta"), resumenSemanaPasada = pieza("pasada"), tarjetaTuSemana = pieza(null), tarjetaResultadoCarrera = pieza("carrera"), pintarSemana = pieza(null),
   invitaciones = () => ({ arriba: null, abajo: "invita" }), CELEBRA_HOY = { pintar: pieza(null) };
 const tarjetaPlanTerminado = (d) => (d.hoy.tarjeta.tipo === "plan_terminado" ? "terminado" : null);
 const avisoCerrable = (id, p) => `aviso:${id}:${p.texto}`, accionRepetir = pieza(null);

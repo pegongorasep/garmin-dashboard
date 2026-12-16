@@ -69,6 +69,7 @@ from dashboard.construir.semanas import (  # noqa: F401
     build_semanas_libres,
     build_semana,
     resumen_semana_pasada,
+    tu_semana,
     SEMANAS_ANTES_PLAN,
     build_semanas,
     build_weeks,
@@ -212,6 +213,8 @@ def _build(data: dict, plan: dict, config: dict, ahora: datetime) -> dict:
     aviso_fc = m.max_hr_above_watch(fc_max["estimacion"], reloj, fc_max.get("pulso_pico") or "banda", fc_max.get("pico")) \
         if config.get("garmin_conectado", True) else None
     carreras_json = build_carreras(hoy, data, config)
+    corridas_l = list(corridas_todas(data, config).values())
+    tu_sem = tu_semana(hoy, data, config, plan, semanas_hoy, corridas_l)
     salida = {
         "generado": ahora.isoformat(timespec="minutes"),
         "datos_al": datos_al,
@@ -221,6 +224,7 @@ def _build(data: dict, plan: dict, config: dict, ahora: datetime) -> dict:
         "hoy": {"semaforo": luz, "señales": signals_list(sigs), "ayer": ayer_dato, "tarjeta": tarjeta,
                 "titular": titular_hoy(tarjeta, (semana_plan or {}).get("sessions"), manana_id),
                 "semana_pasada": sem_pasada, "retomar": retomar,
+                **({"tu_semana": tu_sem} if tu_sem else {}),
                 **({"resultado_carrera": rc} if (rc := resultado_carrera(carreras_json)) else {})},
         "ultima_corrida": last_run(data, config, plan),
         "semana": build_week(hoy, data, config, estado, plan),
@@ -228,7 +232,7 @@ def _build(data: dict, plan: dict, config: dict, ahora: datetime) -> dict:
         **({"semana_libre": libres[-1], "semanas_libres": libres} if libres else {}),
         "racha": racha_json,
         "celebraciones": celebraciones(hoy, semanas_hoy, data.get("inbody") if config.get("inbody", True) else None,
-                                       list(corridas_todas(data, config).values()), carreras_json, plan["start"]),
+                                       corridas_l, carreras_json, plan["start"]),
         **({"cuenta_regresiva": cr} if (cr := cuenta_regresiva(hoy, config, carreras_json, semanas_hoy, semana_hoy_idx)) else {}),
         "plan": {"inicio": plan["start"], "semana_actual": n, "semanas_repetidas": repetidas,
                  "nivel": (plan.get("meta") or {}).get("nivel"), "largo": len(plan["weeks"]),

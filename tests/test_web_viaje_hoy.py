@@ -181,3 +181,22 @@ def test_reloj_solo_con_una_subida_ok(web_ctx):
         db.add(Subida(usuario_id=uid, ok=True))
         db.commit()
     assert viaje(cl)["reloj"] is True and cl.get("/api/viaje").json()["reloj"] is True
+
+
+def test_tu_semana_trae_los_km_del_viaje(web_ctx):
+    """El domingo `hoy.tu_semana.viaje` = km avanzados en el viaje esa semana y a dónde va; sin km o sin viaje, la clave no sale."""
+    from datetime import datetime, timezone
+    uid, cl = listo(web_ctx)
+    garmin(web_ctx, uid, "a", "2026-11-24", 4)   # antes de empezar el viaje (el día 25): no cuenta
+    empezar(cl)
+    web_ctx.app.state.reloj = lambda: datetime(2026, 11, 29, 20, 0, tzinfo=timezone.utc)   # domingo
+    d = cl.get("/data.json").json()
+    assert d["hoy"]["tu_semana"]["inicio"] == "2026-11-23" and "viaje" not in d["hoy"]["tu_semana"]   # sin km nuevos
+    garmin(web_ctx, uid, "b", "2026-11-26", 5)
+    garmin(web_ctx, uid, "c", "2026-11-28", 3.2, "walking")
+    garmin(web_ctx, uid, "d", "2026-11-22", 9)   # semana anterior: no cuenta
+    d = cl.get("/data.json").json()
+    assert validar.problemas(d) == []
+    assert d["hoy"]["tu_semana"]["viaje"] == {"km": 8.2, "lugar": d["ui"]["viaje"]["ruta"]}
+    web_ctx.app.state.reloj = lambda: datetime(2026, 11, 27, 20, 0, tzinfo=timezone.utc)   # viernes: no hay tarjeta
+    assert "tu_semana" not in cl.get("/data.json").json()["hoy"]

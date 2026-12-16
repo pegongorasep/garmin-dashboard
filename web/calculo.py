@@ -277,6 +277,7 @@ def calcular(db: Session, usuario: Usuario, ahora_utc: datetime | None = None, p
         estado_viaje = viaje_estado.para_hoy(db, usuario, hoy_viaje, hechos.saltados, hechos.actividad, cfg["idioma"])
         if estado_viaje is not None:
             salida["ui"]["viaje"] = estado_viaje
+            _viaje_en_tu_semana(db, usuario, salida, estado_viaje)
         if n_grupos:
             from . import viaje_grupo   # import tardío: viaje_grupo usa ajustes_web, que usa este módulo
             de_grupo = viaje_grupo.para_hoy(db, usuario, hoy_viaje, cfg["idioma"])
@@ -296,6 +297,21 @@ def calcular(db: Session, usuario: Usuario, ahora_utc: datetime | None = None, p
         log.error("data.json de usuario %s no cumple la lista blanca: %s", usuario.id, problemas)
         raise DataInvalido(problemas)
     return con_prefijo(salida, pref) if pref else salida
+
+
+def _viaje_en_tu_semana(db: Session, usuario: Usuario, salida: dict, estado_viaje: dict) -> None:
+    """`hoy.tu_semana.viaje` {km, lugar}: los km que avanzó en Tu viaje esa semana y a dónde va (solo en camino o llegado y con km > 0).
+    `hoy` viene de la caché compartida: se copia antes de tocarlo. Nunca tumba el data.json."""
+    ts = (salida.get("hoy") or {}).get("tu_semana")
+    if not ts or estado_viaje.get("estado") not in ("en_camino", "llego"):
+        return
+    try:
+        km = viaje_estado.km_de_semana(db, usuario, date.fromisoformat(ts["inicio"]), date.fromisoformat(ts["fin"]))
+        if km > 0:
+            salida["hoy"] = {**salida["hoy"], "tu_semana": {**ts, "viaje": {"km": km, "lugar": estado_viaje["ruta"]}}}
+    except Exception:   # noqa: BLE001 - Hoy no depende del viaje
+        log.exception("hoy.tu_semana.viaje de usuario %s", usuario.id)
+        db.rollback()
 
 
 def calcular_base(db: Session, usuario: Usuario, ahora_utc: datetime | None = None, idioma: str | None = None) -> dict:

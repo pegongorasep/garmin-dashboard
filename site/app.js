@@ -744,6 +744,25 @@ function tarjetaResultadoCarrera(d) {
     h("a", { class: "liga", href: "#progreso", onclick: () => { abrirCarrera = true; } }, T("sitio.rc.ver")));
 }
 
+/** «Tu semana» (domingo desde las 18:00 y todo el lunes): Python manda `hoy.tu_semana` ya decidido; aquí solo se pinta lo que viene.
+ *  `desde` es hora local del aparato. El lunes es la misma semana que `hoy.semana_pasada` y la reemplaza (`renderHoy`). */
+function tarjetaTuSemana(d) {
+  const r = (d.hoy || {}).tu_semana;
+  if (!r || new Date() < new Date(r.desde)) return null;
+  const idx = semanasHoy(d).findIndex((x) => x.inicio === r.inicio);
+  const min = Math.round(r.minutos || 0);
+  const tiempo = min >= 60 ? T("sitio.h_min", { h: Math.floor(min / 60), m: String(min % 60).padStart(2, "0") }) : T("sitio.min_n", { n: min });
+  const d_ = r.destacado, v = r.viaje;
+  const logro = !d_ ? null : d_.tipo === "record" ? T("sitio.ts.record", { marca: d_.marca }) : d_.tipo === "larga" ? T("sitio.ts.larga", { km: fmt(d_.km) }) : T("sitio.ts.completa");
+  const verSemana = () => { semIdx = idx; pintarSemana(d); const x = $("hoy-semana"); if (x && x.firstElementChild) x.firstElementChild.scrollIntoView({ behavior: "smooth", block: "start" }); };
+  return DS.tarjeta({ titulo: T("sitio.ts.titulo"), clase: "tu-semana ancha" },
+    h("p", { class: "big" }, r.sesiones_total != null ? T("sitio.ts.sesiones", { a: r.sesiones_hechas, b: r.sesiones_total }) : Tn("sitio.corrida", r.corridas)),
+    h("p", {}, T("sitio.ts.cifras", { km: fmt(r.km), t: tiempo })),
+    logro ? h("p", {}, logro) : null,
+    v ? h("p", { class: "nota" }, T("sitio.ts.viaje", { km: fmt(v.km), lugar: v.lugar })) : null,
+    idx >= 0 ? DS.boton(T("sitio.ts.ver"), { variante: "texto", chico: true, onclick: verSemana }) : null);
+}
+
 /** Sin plan: «tu semana». Python ya calculó todo (`semana_libre`); aquí solo se pinta. */
 /** Aviso fijo (sin «Entendido»): Garmin rechazó la key y hay que cambiarla. Solo en la web (`ui.sync.key_rechazada`). */
 function avisoKeyRechazada() {
@@ -1040,13 +1059,19 @@ function renderHoy(d) {
     tarjetaViajeHoy(),
     ...tarjetasViajeGrupo(),
     tarjetaResultadoCarrera(d),
-    resumenSemanaPasada(d),
+    ...slotSemanaPasada(d),
     d.aviso_zonas ? avisoCerrable("zonas", { clase: "warn", simbolo: "!", extra: "ancha", texto: d.aviso_zonas }) : null,
     invita.abajo].filter(Boolean));
   pintarSemana(d);
   DS.animar.entrada();
   CELEBRA_HOY.pintar(d);
 }
+/** El lugar de «semana pasada»: «Tu semana» va primero; el lunes es la misma semana y la reemplaza (el domingo salen las dos). */
+function slotSemanaPasada(d) {
+  const ts = tarjetaTuSemana(d);
+  return ts && ((d.hoy.semana_pasada || {}).inicio === d.hoy.tu_semana.inicio) ? [ts] : [ts, resumenSemanaPasada(d)];
+}
+
 function bloqueCarga(s) {
   const a = s.carga.total, b = s.carga_anterior.total;
   let delta = T("sitio.carga.sin");

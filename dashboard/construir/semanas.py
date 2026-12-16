@@ -1,8 +1,8 @@
 """Semanas del plan y de la vista: marcas, asignación, tarjetas de semana, resumen y retomar."""
 from dashboard import i18n, plan_i18n, semanal
-from dashboard.metricas import carga as mt_carga, comun as mt_comun, semana as mt_semana
+from dashboard.metricas import carga as mt_carga, carreras as mt_carreras, comun as mt_comun, semana as mt_semana
 from dashboard.i18n import tt
-from datetime import date, timedelta
+from datetime import date, datetime, time, timedelta
 from dashboard.construir.actividades import actividades_del_dia, corrida_de_sesion, corrida_plana, historial_corridas, otras_del_dia
 from dashboard.construir.comun import _total_semanas, light_on, monday, plan_terminado, r1, semana_en, week_assignment
 from dashboard.construir.progreso import build_days
@@ -302,6 +302,48 @@ def resumen_semana_pasada(hoy: date, data: dict, config: dict, plan: dict, seman
             "stats": s["stats"], "intensidad": s["intensidad"],
             "sugerencia": mt_semana.sugerencia_semana(plan_s["hechas"] if plan_s else 0, plan_s["total"] if plan_s else None,
                                               rojos, carga, previa, config)}
+
+
+def tu_semana(hoy: date, data: dict, config: dict, plan: dict, semanas_hoy: list, corridas: list):
+    """«Tu semana» de Hoy (siempre en positivo): el domingo resume la semana en curso (se muestra desde las 18:00 de la persona) y el lunes
+    la que acaba de terminar (todo el día); otros días None, y sin corridas ni plan en esa semana también. `desde` = fecha y hora local
+    (sin zona) desde la que se pinta. `destacado` (uno solo, en este orden): récord de la semana (`corridas` = las de `corridas_todas`),
+    la corrida más larga (con 2 o más) o semana completa del plan. Solo números y nombres de marca: nada de ids ni nombres de actividades."""
+    if hoy.weekday() == 6:
+        ini, desde = monday(hoy), datetime.combine(hoy, time(18))
+    elif hoy.weekday() == 0:
+        ini, desde = monday(hoy) - timedelta(days=7), datetime.combine(hoy, time(0))
+    else:
+        return None
+    fin = ini + timedelta(days=6)
+    s = next((x for x in semanas_hoy if x["inicio"] == ini.isoformat()), None) or build_semana(ini, hoy, data, config, plan)
+    st, p = s["stats"], s["plan"]
+    if not st["corridas"] and not p:
+        return None
+    total = p["total"] if p and p["total"] else None
+    corridas_s = [a for a in data["activities"] if mt_comun.classify(a, config) == "run" and ini <= mt_comun.day_of(a) <= fin]
+    destacado = _record_semana(ini, fin, corridas)
+    if not destacado:
+        largas = [round((a.get("distance") or 0) / 1000, 1) for a in corridas_s]
+        if len(largas) >= 2 and max(largas) > 0:
+            destacado = {"tipo": "larga", "km": max(largas)}
+    if not destacado and total and p["hechas"] >= total:
+        destacado = {"tipo": "completa"}
+    return {"inicio": ini.isoformat(), "fin": fin.isoformat(), "desde": desde.isoformat(timespec="minutes"),
+            "sesiones_hechas": p["hechas"] if total else None, "sesiones_total": total,
+            "km": st["km"], "minutos": st["minutos"], "corridas": st["corridas"], "destacado": destacado}
+
+
+def _record_semana(ini: date, fin: date, corridas: list):
+    """Mejor tiempo de una distancia (`fastestSplit_<m>`) hecho en ini..fin que baja el de antes de ini (como los récords de
+    `celebraciones`: sin tiempo previo no hay récord). De la distancia más larga a la más corta; {tipo, marca} o None."""
+    for clave, _, metros in reversed(mt_carreras.MARCAS):
+        campo = f"fastestSplit_{metros}"
+        viejas = [a[campo] for a in corridas if a.get(campo) and a["startTimeLocal"][:10] < ini.isoformat()]
+        nuevas = [a[campo] for a in corridas if a.get(campo) and ini.isoformat() <= a["startTimeLocal"][:10] <= fin.isoformat()]
+        if viejas and nuevas and round(min(nuevas)) < round(min(viejas)):
+            return {"tipo": "record", "marca": tt(f"motor.marca.{clave}")}
+    return None
 
 
 SEMANAS_ANTES_PLAN = 13
