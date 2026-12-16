@@ -27,7 +27,7 @@ from . import ajustes_web, grupos, perfil, tubo, vestuario, viaje_km, viaje_luga
 from .deps import actual, formulario, get_db
 from .modelos import Grupo, MiembroGrupo, Sello, Viaje, ViajeTramo
 from .viaje import SEMANAS_META, _duracion, _en_mapa, _escenas, _lado, _mapa, _num, _ruta, _t, pasaporte, vista_otra, vista_propia
-from .viaje_estado import camino_de, lugares_de, rutas_inscritas, sentido_de
+from .viaje_estado import rutas_inscritas, sentido_de, vista_hoy
 from .viaje_estado import viaje_de as viaje_personal
 
 log = logging.getLogger(__name__)
@@ -395,12 +395,6 @@ def resumen(db: Session, grupo_id: int, admin: bool, idioma: str = "es") -> dict
     return {"estado": estado, "ruta": r["nombre"] if r else None, "sentido": sentido}
 
 
-def _paso(zona: str, vista: dict, d: "_Datos", tramos: list[ViajeTramo], idioma: str = "es", sentido: str = "ida") -> dict | None:
-    """El globito de «cosa nueva» de quien mira en un viaje de grupo en camino: la cosa del último lugar que cruzó el grupo con los km de `tramos`
-    (la ruta ya vista en su sentido). Nada del viaje personal de nadie ni de los demás. -> {cosa, nombre, dato} o None."""
-    return vestuario_motor.paso(zona, vista, sum(d.km_vivo(t) for t in tramos), idioma, sentido)
-
-
 def _viste_de(db: Session, d: "_Datos", zona: str | None) -> None:
     """Llena `d.viste` con lo que lleva cada miembro sin pausar en `zona` (una sola consulta para todo el grupo; sin zona, nadie lleva nada)."""
     d.viste = vestuario.de_varias(db, [u.id for m, u in d.miembros if not m.pausado], zona)
@@ -473,17 +467,13 @@ def _tarjeta_hoy(db: Session, grupo_id: int, yo: int, hoy: date, idioma: str) ->
     ruta = ruta_de(viaje.pais, ruta_id, idioma)
     if ruta is None:
         return None
-    pais, vista = _lado(datos_viaje.cargar(viaje.pais, idioma), ruta, sentido)
+    pais = datos_viaje.cargar(viaje.pais, idioma)
     tramos = _vuelta_terminada(d.tramos, ruta, sentido) if llego else _de_la_ruta(d.tramos, ruta_id, sentido)
     d.fotos = perfil.urls_foto(db, [u.id for m, u in d.miembros if not m.pausado])
     d.relojes = tubo.con_reloj(db, [u.id for m, u in d.miembros if not m.pausado])
     _viste_de(db, d, viaje.pais)
-    avance = {"km": ruta["km"]} if llego else camino_de(vista, sum(d.km_vivo(t) for t in tramos))
-    paso = None if llego else _paso(viaje.pais, vista, d, tramos, idioma, sentido)
-    if paso:
-        avance["paso"] = paso
-    return {"estado": "llego" if llego else "en_camino", "ruta_id": ruta["id"], "ruta": vista["nombre"], "sentido": sentido,
-            "total": ruta["km"], "lugares": lugares_de(pais["inicio"], vista, viaje.pais, avance["km"], idioma, sentido), "corredores": _corredores_hoy(d, tramos, yo), "zona": viaje.pais, **avance}
+    km = None if llego else sum(d.km_vivo(t) for t in tramos)
+    return {"estado": "llego" if llego else "en_camino", **vista_hoy(pais, ruta, sentido, viaje.pais, km, idioma), "corredores": _corredores_hoy(d, tramos, yo)}
 
 
 def para_hoy(db: Session, usuario, hoy: date, idioma: str = "es") -> list[dict]:

@@ -299,12 +299,25 @@ def _viste(db: Session, usuario: Usuario, zona: str) -> dict:
     return {"viste": viste} if viste else {}
 
 
-def _tarjeta(db: Session, usuario: Usuario, salida: dict, ruta: dict, km: float, sentido: str, zona: str | None = None, idioma: str = "es") -> dict:
-    """Lo que pinta la tarjeta de Hoy de una ruta ya vista en su sentido: su id, a dónde va (`ruta`), km, total, los lugares en el orden
-    en que se recorren (la salida en el km 0) y la foto propia (la cara del corredor; None sin foto)."""
-    return {"ruta_id": ruta["id"], "ruta": ruta["nombre"], "sentido": sentido, "km": km, "total": ruta["km"],
-            "lugares": lugares_de(salida, ruta, zona, km, idioma, sentido), "foto": perfil.urls_foto(db, [usuario.id]).get(usuario.id),
-            "reloj": usuario.id in tubo.con_reloj(db, [usuario.id])}
+def vista_hoy(pais: dict, ruta: dict, sentido: str, zona: str, km: float | None, idioma: str = "es") -> dict:
+    """Lo común de las tarjetas de Hoy (personal y de grupo): la ruta vista en su sentido (en el regreso `ruta` es el lugar al que se regresa y
+    `lugares` van del destino al inicio) y su avance. `km` None = llegada (km = total, sin pct, falta ni paso); con km, `camino_de` y el globito
+    `paso` si hay. -> {ruta_id, ruta, sentido, total, lugares, zona, km, [pct, falta, paso]}"""
+    salida, vista = pais["inicio"], ruta
+    if sentido == "regreso":
+        salida, vista = v.al_reves(salida, ruta)
+    avance = {"km": ruta["km"]} if km is None else camino_de(vista, km)
+    paso = None if km is None else vestuario_motor.paso(zona, vista, km, idioma, sentido)   # el globito de «cosa nueva» (sin él, la clave no sale)
+    if paso:
+        avance["paso"] = paso
+    return {"ruta_id": ruta["id"], "ruta": vista["nombre"], "sentido": sentido, "total": ruta["km"],
+            "lugares": lugares_de(salida, vista, zona, avance["km"], idioma, sentido), "zona": zona, **avance}
+
+
+def _tarjeta(db: Session, usuario: Usuario, pais: dict, ruta: dict, sentido: str, zona: str, km: float | None, idioma: str = "es") -> dict:
+    """Lo que pinta la tarjeta de Hoy del viaje personal: `vista_hoy` más la foto propia (la cara del corredor; None sin foto), el reloj y lo que lleva puesto."""
+    return {**vista_hoy(pais, ruta, sentido, zona, km, idioma), "foto": perfil.urls_foto(db, [usuario.id]).get(usuario.id),
+            "reloj": usuario.id in tubo.con_reloj(db, [usuario.id]), **_viste(db, usuario, zona)}
 
 
 def para_hoy(db: Session, usuario: Usuario, hoy: date, saltados: set, con_actividad: bool, idioma: str = "es") -> dict | None:
@@ -331,21 +344,16 @@ def para_hoy(db: Session, usuario: Usuario, hoy: date, saltados: set, con_activi
         if ruta is None:
             return None
         sentido = sentido_de(ult)
-        salida, vista = datos_viaje.cargar(viaje.pais, idioma)["inicio"], ruta
-        if sentido == "regreso":
-            salida, vista = v.al_reves(salida, ruta)
+        pais = datos_viaje.cargar(viaje.pais, idioma)
         if ult.cerrado:
             viaje_lugares.revisar(db, tramos, "p", None, 0.0, commit=True)   # un viaje ya terminado: se anota una vez
-            return {"estado": "llego", **_tarjeta(db, usuario, salida, vista, ruta["km"], sentido, viaje.pais, idioma), "zona": viaje.pais, **_viste(db, usuario, viaje.pais)}
+            return {"estado": "llego", **_tarjeta(db, usuario, pais, ruta, sentido, viaje.pais, None, idioma)}
         previos = v.previos([t.km_fijo for t in tramos if t.cerrado and t.ruta == ruta["id"] and sentido_de(t) == sentido], ruta["km"])
         km = previos + _km_del_tramo(db, usuario, ult)
         if km >= ruta["km"] - 0.01 and revisar(db, usuario, hoy) is not None:
-            return {"estado": "llego", **_tarjeta(db, usuario, salida, vista, ruta["km"], sentido, viaje.pais, idioma), "zona": viaje.pais, **_viste(db, usuario, viaje.pais)}
+            return {"estado": "llego", **_tarjeta(db, usuario, pais, ruta, sentido, viaje.pais, None, idioma)}
         viaje_lugares.revisar(db, tramos, "p", ruta, km, commit=True)
-        camino = camino_de(vista, km)
-        paso = vestuario_motor.paso(viaje.pais, vista, km, idioma, sentido)   # el globito de «cosa nueva» (sin él, la clave no sale)
-        return {"estado": "en_camino", **_tarjeta(db, usuario, salida, vista, camino["km"], sentido, viaje.pais, idioma), **camino, **({"paso": paso} if paso else {}),
-                "zona": viaje.pais, **_viste(db, usuario, viaje.pais)}
+        return {"estado": "en_camino", **_tarjeta(db, usuario, pais, ruta, sentido, viaje.pais, km, idioma)}
     except Exception:   # noqa: BLE001 - Hoy no depende del viaje
         log.exception("ui.viaje de usuario %s", usuario.id)
         db.rollback()
