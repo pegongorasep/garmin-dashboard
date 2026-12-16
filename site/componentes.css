@@ -885,8 +885,10 @@ html:not(.js) dialog.dialogo-autorizar:not([open]) { display: none; }
 .vr-globo-fuera { opacity: 0; }
 .vr-globo-lugar { height: auto; overflow-y: auto; padding-bottom: var(--space-6); z-index: 3; }
 .vr-globo-nota { display: block; margin-top: var(--space-4); font-weight: 700; }
-.vr-tocable { cursor: pointer; }
-.vr-tocable:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.vr-tocable { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+/* Son piezas de un SVG con zoom: un outline sale enorme (anillo blanco y negro). Con teclado se marca solo el punto. */
+.vr-tocable:focus { outline: none; }
+.vr-tocable:focus-visible .v-punto, circle.vr-tocable:focus-visible { stroke: var(--focus); }
 .vr-nom { font: 400 11px var(--font-sans); fill: var(--muted); }
 .vr-nom.si { fill: var(--ink); }
 .vr-lugar { opacity: 0.5; transition: opacity 0.2s; }
