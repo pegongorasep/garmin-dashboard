@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% from "componentes.html" import boton, tarjeta %}
+{% macro bar(pct) %}<span class="uso-bar"><i style="width: {{ pct }}%"></i></span>{% endmacro %}
+{% block titulo %}{{ t("adm.uso.titulo_pagina") }}{% endblock %}
+{% block clase %}ancha{% endblock %}
+{% block contenido %}
+{% include "_nav.html" %}
+<h1 class="pag-t">{{ t("adm.uso.titulo") }}</h1>
+<p class="pag-s">{{ t("adm.uso.explica") }}</p>
+<div class="acciones" role="group" aria-label="{{ t('adm.uso.rango') }}">
+  {% for n in (7, 30, 90) %}{{ boton(t("adm.uso.dias_n", n=n), "" if n == r.dias else "sec", chico=True, href="/admin/uso?dias=" ~ n) }}{% endfor %}
+  {{ boton(t("adm.uso.volver"), "texto", chico=True, href="/admin") }}
+</div>
+
+{% call tarjeta(t("adm.uso.cifras")) %}
+<div class="uso-cifras">
+  <div><b>{{ r.cifras.hoy }}</b><span>{{ t("adm.uso.c.hoy") }}</span></div>
+  <div><b>{{ r.cifras.d7 }}</b><span>{{ t("adm.uso.c.d7") }}</span></div>
+  <div><b>{{ r.cifras.d30 }}</b><span>{{ t("adm.uso.c.d30") }} · {{ t("adm.uso.c.de", n=r.cifras.cuentas) }}</span></div>
+  <div><b>{{ r.cifras.aperturas_hoy }}</b><span>{{ t("adm.uso.c.aper_hoy") }}</span></div>
+  <div><b>{{ r.cifras.promedio7 if r.cifras.promedio7 is not none else "—" }}</b><span>{{ t("adm.uso.c.prom") }}</span></div>
+</div>
+{% endcall %}
+
+{% call tarjeta(t("adm.uso.dia_t", n=r.dias)) %}
+<div class="uso-filas">
+{% for b in r.barras %}<div class="uso-fila"><span class="uso-et">{{ b.dia }}</span>{{ bar(b.pct) }}<span class="uso-n">{{ t("adm.uso.dia_fila", personas=b.personas, aperturas=b.aperturas) }}</span></div>{% endfor %}
+</div>
+{% endcall %}
+
+{% call tarjeta(t("adm.uso.pant_t")) %}
+{% if r.pantallas %}<div class="uso-filas">
+{% for p in r.pantallas %}<div class="uso-fila"><span class="uso-et">{{ p.pantalla }}</span>{{ bar(p.pct) }}<span class="uso-n">{{ t("adm.uso.pant_fila", personas=p.personas, veces=p.veces) }}</span></div>{% endfor %}
+</div>{% else %}<p>{{ t("adm.uso.nadie") }}</p>{% endif %}
+{% endcall %}
+
+{% call tarjeta(t("adm.uso.notif_t", n=r.dias)) %}
+<p class="pag-s">{{ t("adm.uso.notif_nota") }}</p>
+<div class="sim-scroll"><table class="sim-matriz">
+  <thead><tr><th>{{ t("adm.uso.tipo") }}</th><th>{{ t("adm.uso.enviadas") }}</th><th>{{ t("adm.uso.tocadas") }}</th></tr></thead>
+  <tbody>{% for n in r.notificaciones %}<tr><th scope="row">{{ n.tipo }}</th><td>{{ n.enviadas if n.enviadas is not none else "—" }}</td><td>{{ n.tocadas }}</td></tr>{% endfor %}</tbody>
+</table></div>
+{% endcall %}
+
+{% call tarjeta(t("adm.uso.personas_t", n=r.dias)) %}
+{% if r.filas %}<div class="sim-scroll"><table class="sim-matriz">
+  <thead><tr><th>{{ t("adm.uso.persona") }}</th><th>{{ t("adm.uso.dias_activos") }}</th><th>{{ t("adm.uso.aper_dia") }}</th><th>{{ t("adm.uso.ultimo") }}</th><th>{{ t("adm.uso.pantallas") }}</th><th>{{ t("adm.uso.tocadas") }}</th><th>{{ t("adm.uso.garmin") }}</th><th>{{ t("adm.uso.chat") }}</th><th>{{ t("adm.uso.semanas") }}</th></tr></thead>
+  <tbody>{% for f in r.filas %}<tr>
+    <th scope="row">{{ f.nombre }}</th><td>{{ f.dias_activos }} / {{ r.dias }}</td><td>{{ f.por_dia if f.por_dia is not none else "—" }}</td><td>{{ f.ultimo }}</td>
+    <td class="uso-chips">{% for p, n in f.pantallas %}<span class="uso-chip">{{ p }} {{ n }}</span>{% endfor %}</td>
+    <td>{{ f.tocadas }}</td><td>{% if f.a_mano and not f.sinc %}{{ t("adm.uso.a_mano") }}{% else %}{{ f.sinc or "—" }}{% endif %}</td><td>{{ f.chat }}</td><td>{{ f.semanas }}</td>
+  </tr>{% endfor %}</tbody>
+</table></div>{% else %}<p>{{ t("adm.uso.nadie") }}</p>{% endif %}
+<p class="pag-s">{{ t("adm.uso.sin_entrar", n=r.dias, c=r.sin_entrar) }}</p>
+{% endcall %}
+
+{% call tarjeta(t("adm.uso.ret_t")) %}
+<p class="pag-s">{{ t("adm.uso.ret_nota") }}</p>
+<div class="sim-scroll"><table class="sim-matriz">
+  <thead><tr><th>{{ t("adm.uso.ret_semana") }}</th><th>{{ t("adm.uso.ret_creadas") }}</th>{% for n in (1, 2, 4) %}<th>{{ t("adm.uso.ret_n", n=n) }}</th>{% endfor %}</tr></thead>
+  <tbody>{% for s in r.retencion %}<tr><th scope="row">{{ s.lunes }}</th><td>{{ s.creadas }}</td>
+    {% for n in (1, 2, 4) %}{% set c = s.celdas[n] %}<td>{% if c %}{{ c.entran }} / {{ c.de }}{% else %}—{% endif %}</td>{% endfor %}</tr>{% endfor %}</tbody>
+</table></div>
+{% endcall %}
+
+{% call tarjeta(t("adm.uso.emb_t")) %}
+<div class="uso-filas">
+{% for e in r.embudo %}<div class="uso-fila"><span class="uso-et uso-et-largo">{{ t("adm.uso.emb." ~ e.paso) }}</span>{{ bar(e.pct) }}<span class="uso-n">{{ e.n }} / {{ e.de }}</span></div>{% endfor %}
+</div>
+{% endcall %}
+
+{% call tarjeta(t("adm.uso.sirve_t", n=r.dias)) %}
+<p>{{ t("adm.uso.sirve.semanas", n=r.sirve.semanas_completas, p=r.sirve.personas_con_semana) }}</p>
+<p class="pag-s">{{ t("adm.uso.sirve.nota") }}</p>
+<p>{{ t("adm.uso.sirve.garmin", n=r.sirve.corridas_garmin) }}</p>
+<p>{{ t("adm.uso.sirve.mano", n=r.sirve.corridas_mano) }}</p>
+<p>{{ t("adm.uso.sirve.viaje", n=r.sirve.viaje, c=r.sirve.cuentas) }}</p>
+<p>{{ t("adm.uso.sirve.viaje_grupo", n=r.sirve.viaje_grupo, c=r.sirve.cuentas) }}</p>
+{% endcall %}
+
+{% call tarjeta(t("adm.uso.salud_t")) %}
+<p>{{ t("adm.uso.salud.atrasadas", d=3, n=r.salud.atrasadas, c=r.salud.conectados) }}</p>
+<p>{{ t("adm.uso.salud.suscritas", n=r.salud.suscritas) }}</p>
+<p>{{ t("adm.uso.salud.cuenta_apagada", n=r.salud.cuenta_apagada) }}</p>
+{% for tipo, n in r.salud.apagadas %}<p>{{ t("adm.uso.salud.apagadas", tipo=tipo, n=n) }}</p>{% endfor %}
+<p>{{ t("adm.uso.salud.instalada", n=r.salud.instalada, c=r.salud.abren) }}</p>
+<p>{{ t("adm.uso.salud.sencillo", n=r.salud.sencillo) }}</p>
+<p>{{ t("adm.uso.salud.idioma", es=r.salud.es, en=r.salud.en, otro=r.salud.sin_idioma) }}</p>
+{% endcall %}
+{% endblock %}

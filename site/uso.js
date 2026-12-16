@@ -37,4 +37,19 @@
   function ahora() { var p = deHash(); if (p) mandar("p:" + p); }
   window.addEventListener("hashchange", ahora);
   window.addEventListener("load", function () { setTimeout(ahora, 0); });
+  // La app instalada casi nunca se recarga: al volver a primer plano tras 30 min o más oculta cuenta otra apertura y deja contar otra vez cada pantalla.
+  var ocultaDesde = 0;
+  try {
+    document.addEventListener("visibilitychange", function () {
+      try {
+        if (document.visibilityState === "hidden") { ocultaDesde = Date.now(); return; }
+        if (document.visibilityState !== "visible" || !ocultaDesde || Date.now() - ocultaDesde < 30 * 60 * 1000) return;
+        ocultaDesde = 0;
+        vistos = {};
+        mandar("abrir");
+        if (instalada()) mandar("app");
+        ahora();
+      } catch (err) { /* nada */ }
+    });
+  } catch (err) { /* sin document */ }
 })();

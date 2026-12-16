@@ -9,7 +9,8 @@ from sqlalchemy.orm import Session
 
 from plan import motor_v6
 from plan import simulador
-from . import auth, conexion, formatos, permisos, sincronizar, sync_web
+from . import auth, conexion, formatos, permisos, sincronizar, sync_web, uso
+from .ajustes_web import crudo_de, hoy_de
 from .deps import actual, formulario, get_db, render, settings as get_settings
 from .modelos import Invitacion, Sincronizacion, Subida, Usuario, ahora
 
@@ -134,6 +135,14 @@ def panel(request: Request, usuario=Depends(actual), db: Session = Depends(get_d
 def simulador_pagina(request: Request, usuario=Depends(actual), settings=Depends(get_settings)):
     admin = admin_de(usuario, settings)
     return render(request, "simulador.html", atleta=admin, pref="", **datos_simulador())
+
+
+@router.get("/admin/uso")
+def uso_pagina(request: Request, usuario=Depends(actual), db: Session = Depends(get_db), settings=Depends(get_settings)):
+    """Cuánto y cómo se usa la app (docs/PLAN_USO.md): solo contadores por persona anónima («Persona N», «tú» el admin); sin correos ni nombres."""
+    admin = admin_de(usuario, settings)
+    hoy = hoy_de(request.app.state.reloj, crudo_de(db, admin))
+    return render(request, "admin_uso.html", atleta=admin, pref="", r=uso.resumen(db, hoy, uso.dias_de(request.query_params.get("dias")), admin.id))
 
 
 @router.post("/admin/invitar")

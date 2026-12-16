@@ -155,3 +155,28 @@ delete navigator.sendBeacon; location.hash = "#plan"; oyentes.hashchange(); cons
     lineas = r.stdout.split("\n")
     assert json.loads(lineas[0]) == ["abrir", "app", "p:viaje", "p:chat", "p:grupo"]
     assert lineas[1] == "ok"
+
+
+def test_uso_js_vuelve_a_contar_tras_30_minutos_oculta():
+    guion = (RAIZ / "site/uso.js").read_text()
+    prueba = """
+const enviados = [];
+globalThis.window = globalThis; globalThis.location = { hash: "#plan" };
+Object.defineProperty(globalThis, "navigator", { value: { sendBeacon: (u, b) => { enviados.push(JSON.parse(b.t).e); return true; }, standalone: true }, configurable: true });
+globalThis.Blob = class { constructor(p) { this.t = p.join(""); } };
+const oyentes = {}; globalThis.addEventListener = (n, f) => { oyentes[n] = f; };
+globalThis.document = { visibilityState: "visible", addEventListener: (n, f) => { oyentes[n] = f; } };
+globalThis.matchMedia = () => ({ matches: false });
+let t = 1000000; Date.now = () => t;
+eval(process.argv[1]);
+oyentes.hashchange();
+const cambiar = (v, min) => { t += min * 60000; document.visibilityState = v; oyentes.visibilitychange(); };
+cambiar("hidden", 0); cambiar("visible", 10);   // 10 min: nada
+const a = enviados.length;
+cambiar("hidden", 0); cambiar("visible", 31);   // 31 min: abrir, app y la pantalla otra vez
+console.log(JSON.stringify([a, enviados.slice(a)]));
+"""
+    r = subprocess.run(["node", "-e", prueba, guion], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    antes, nuevos = json.loads(r.stdout)
+    assert antes == 3 and nuevos == ["abrir", "app", "p:plan"]
