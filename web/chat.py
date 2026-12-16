@@ -1,4 +1,4 @@
-"""Chat del grupo (docs/PLAN_CHAT.md, F2): mensajes de persona y avisos automáticos, reacciones, sin leer y silencio.
+"""Chat del grupo (docs/historial/PLAN_CHAT.md, F2): mensajes de persona y avisos automáticos, reacciones, sin leer y silencio.
 Solo miembros (404 si no); la pausa no impide leer ni escribir. Los automáticos se guardan como `dato` y se escriben al leer,
 en el idioma de quien mira; se omiten si su autor hoy está en pausa en ese grupo o no comparte actividades."""
 import logging

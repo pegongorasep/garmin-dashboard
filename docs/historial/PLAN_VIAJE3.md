@@ -1,6 +1,6 @@
 # Plan Tu viaje 3: escenas de todas las ciudades, regreso y sello con número
 
-Acordado con Pedro el 2026-11-29. Sigue a `docs/PLAN_VIAJE2.md` (V7–V10 publicados; la V11 de ese plan queda absorbida aquí).
+Acordado con Pedro el 2026-11-29. Sigue a `docs/historial/PLAN_VIAJE2.md` (V7–V10 publicados; la V11 de ese plan queda absorbida aquí).
 Flujo de siempre: una fase = un agente Sonnet nuevo = un commit = se publica; Opus revisa. Nada de una fase empieza sin la anterior publicada.
 
 ## Lo que se acordó

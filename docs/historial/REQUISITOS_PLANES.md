@@ -1,6 +1,6 @@
 # Requisitos: planes fijos, repetir o retomar y carreras de paso
 
-Acordado con Pedro el 2026-11-27. Plan por fases: `docs/PLAN_PLANES.md`.
+Acordado con Pedro el 2026-11-27. Plan por fases: `docs/historial/PLAN_PLANES.md`.
 
 **Hecho el 2026-11-27 (P1–P7).**
 

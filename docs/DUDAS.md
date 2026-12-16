@@ -334,7 +334,7 @@ Decisiones que se apartan del plan o que el plan dejaba abiertas:
 ### v5 F8c
 - `plantilla_v5/` lista en este repo. El repo `pegongorasep/ahi-la-llevas-plantilla` aún NO existe (Opus lo crea con permiso de Pedro). Mientras tanto la web sigue usando `garmin-prueba` (setting `plantilla_repo`, env `PLANTILLA_REPO`); al crear el repo, poner `PLANTILLA_REPO=ahi-la-llevas-plantilla` o cambiar el default a `PLANTILLA_V5_REPO`.
 
-## v5 login (docs/PLAN_LOGIN.md)
+## v5 login (docs/historial/PLAN_LOGIN.md)
 
 - **L1 Google.** Sin `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` el botón no aparece. Para activarlo, Pedro:
   1. Entra a Google Cloud Console, proyecto de Ahí la Llevas, APIs y servicios, Pantalla de consentimiento OAuth (externa, scopes `openid` y `email`; publicarla en producción para que no quede en modo prueba).
