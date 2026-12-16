@@ -846,7 +846,7 @@ const DS = (() => {
   let menuChicoAbierto = null;
   const menuChico = (ancla, opciones = [], { etiqueta = "", alCerrar } = {}) => {
     if (menuChicoAbierto) { const mismo = menuChicoAbierto.ancla === ancla; menuChicoAbierto.cerrar(false); if (mismo) return null; }
-    const botones = opciones.map((o) => h("button", { type: "button", role: "menuitem", class: "mchico-op", onclick: () => { cerrar(true); if (o.alElegir) o.alElegir(); } }, o.texto));
+    const botones = opciones.map((o) => h("button", { type: "button", role: "menuitem", class: "mchico-op", onclick: (ev) => { cerrar(ev.detail === 0); if (o.alElegir) o.alElegir(); } }, o.texto));
     const caja = h("div", { class: "mchico", role: "menu", "aria-label": etiqueta || null }, botones);
     const fuera = (ev) => { if (!caja.contains(ev.target) && !ancla.contains(ev.target)) cerrar(false); };
     const sola = () => cerrar(false);

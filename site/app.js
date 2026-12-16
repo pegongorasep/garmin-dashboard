@@ -841,13 +841,9 @@ function tarjetaViajeInvita() {
  *  gente: va como texto; abre el viaje del grupo). Con `v.corto` el título no repite el nombre del grupo (la página del grupo ya lo trae). Al pie, el renglón «Ver mapa completo ›»
  *  (altura fija). Aquí van el título y los textos, con su altura completa desde el principio; el camino, las
  *  ciudades y los corredores los pone viaje_hoy.js, que se pide solo si hay viaje en curso. Sin `lugares` (datos de antes) queda con los textos. */
-/** El renglón de abajo de la tarjeta de Tu viaje (altura fija). En la tuya, con zona: «Ver mapa › · Mi monito ›» (Mi monito abre #monito/<zona>, la zona de donde vienes);
- *  sin zona (datos viejos), «Ver mapa completo ›». Nada de Mi monito en el sitio del coach. */
-function renglonPie(v) {
-  if (!v.zona || deCoach()) return h("span", { class: "vr-mapa" }, T("sitio.viaje.hoy_mapa"));
-  const ir = (e) => { e.preventDefault(); e.stopPropagation(); location.hash = `#monito/${v.zona}`; };   // la tarjeta entera es una liga: este toque va aparte
-  return h("span", { class: "vr-mapa vr-mapa-dos" }, h("span", { class: "vr-mapa-a" }, T("sitio.viaje.hoy_mapa_corto")), h("span", { class: "vr-mapa-sep", "aria-hidden": "true" }, "·"),
-    h("span", { class: "vr-mapa-b", role: "link", tabindex: "0", onclick: ir, onkeydown: (e) => { if (e.key === "Enter" || e.key === " ") ir(e); } }, T("sitio.viaje.hoy_monito")));
+/** El renglón de abajo de la tarjeta de Tu viaje (altura fija): «Ver mapa completo ›». Mi monito no va aquí (con varios viajes se repetía): se entra desde el mapa. */
+function renglonPie() {
+  return h("span", { class: "vr-mapa" }, T("sitio.viaje.hoy_mapa"));
 }
 
 function tarjetaCamino(v) {

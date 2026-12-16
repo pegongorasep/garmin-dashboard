@@ -26,32 +26,16 @@ def test_el_vestuario_completo_y_ver_en_grande_estan_en_el_pasaporte_y_el_globit
     assert hoy.count("anunciar()") >= 3 and "sinMovimiento()" in hoy.split("function sePone")[0]   # con «reducir movimiento» no hay caída ni escondida
 
 
-@con_node
-def test_renglon_de_la_tarjeta_mi_monito_solo_en_la_tuya_y_con_zona():
+def test_las_tarjetas_chicas_de_hoy_no_traen_mi_monito():
     app = (SITE / "app.js").read_text(encoding="utf-8")
     trozo = app[app.index("function renglonPie"):app.index("function tarjetaCamino(v")]
-    js = """
-let coach = false;
-const deCoach = () => coach;
-const T = (k) => k;
-const location = { hash: "" };
-const h = (tag, at, ...hijos) => ({ tag, at: at || {}, hijos: hijos.flat() });
-""" + trozo + """
-const txt = (n) => n.hijos.map((x) => (typeof x === "string" ? x : txt(x))).join("|");
-const tuya = renglonPie({ zona: "holanda" }, false), ev = { preventDefault() { this.p = true; }, stopPropagation() { this.s = true; } };
-const mi = tuya.hijos[2]; mi.at.onclick(ev);
-const salida = { tuya: txt(tuya), clase: tuya.at.class, hash: location.hash, evita: [ev.p, ev.s], rol: mi.at.role };
-coach = true; salida.coach = txt(renglonPie({ zona: "holanda" }, false)); coach = false;
-salida.grupo = txt(renglonPie({ zona: "holanda", grupo: "Amigos" })); salida.sin_zona = txt(renglonPie({}));
-console.log(JSON.stringify(salida));
-"""
-    r = subprocess.run(["node", "-"], input=js, capture_output=True, text=True)
-    assert r.returncode == 0, r.stderr[-1500:]
-    r = json.loads(r.stdout)
-    assert r["tuya"] == "sitio.viaje.hoy_mapa_corto|·|sitio.viaje.hoy_monito" and "vr-mapa-dos" in r["clase"]
-    assert r["hash"] == "#monito/holanda" and r["evita"] == [True, True] and r["rol"] == "link"   # el toque no pasa a la liga de la tarjeta
-    assert r["grupo"] == r["tuya"]   # la tarjeta de grupo trae el mismo renglón, con la zona de su viaje
-    assert r["coach"] == r["sin_zona"] == "sitio.viaje.hoy_mapa"   # sin Mi monito en el coach ni sin zona
+    assert "sitio.viaje.hoy_mapa" in trozo and "hoy_monito" not in trozo and "#monito/" not in trozo   # con 3 viajes se repetía 3 veces
+
+
+def test_elegir_con_el_dedo_no_regresa_el_foco_al_monito():
+    js = (SITE / "componentes.js").read_text(encoding="utf-8")
+    assert "cerrar(ev.detail === 0)" in js   # con teclado sí regresa; con el dedo salía un rectángulo alrededor del monito
+    assert ".v-yo { cursor: pointer; outline: none; }" in (SITE / "viaje.css").read_text(encoding="utf-8")
 
 
 @con_node
