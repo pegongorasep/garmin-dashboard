@@ -14,7 +14,7 @@ from datetime import date, timedelta
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -154,22 +154,9 @@ def _revisar(db: Session, viaje: Viaje, d: _Datos, hoy: date | None) -> dict | N
     bloq.llegada = fecha   # la de esta vuelta (el sello guarda la primera)
     clave = f"g{bloq.grupo_id}"
     uids = [u for u, km in km_de.items() if km >= 1.0]
-    ya = set(db.scalars(select(Sello.usuario_id).where(Sello.ruta == ruta, Sello.clave == clave, Sello.usuario_id.in_(uids)))) if uids else set()
     nombre = db.get(Grupo, bloq.grupo_id).nombre
-    regreso = sentido == "regreso"
-    if ya:
-        columna = Sello.regresos if regreso else Sello.idas
-        db.execute(update(Sello).where(Sello.ruta == ruta, Sello.clave == clave, Sello.usuario_id.in_(ya)).values(
-            {columna: columna + 1, **({} if regreso else {"de_paso": None})}))   # la llegada real quita lo de «de paso»
-    for u in uids:
-        if u in ya:
-            continue
-        try:
-            with db.begin_nested():
-                db.add(Sello(usuario_id=u, pais=bloq.pais, ruta=ruta, clave=clave, grupo_nombre=nombre, fecha=fecha,
-                             idas=0 if regreso else 1, regresos=1 if regreso else 0))   # sin idas: entró después de la ida
-        except IntegrityError:
-            pass
+    for u in uids:   # sin idas si entró después de la ida (el regreso crea el sello solo con regresos)
+        viaje_lugares.sumar_sello(db, u, bloq.pais, ruta, clave, fecha, sentido, nombre=nombre)
     db.flush()
     return {"ruta": ruta, "fecha": fecha}
 

@@ -33,6 +33,24 @@ def pendiente(tramos: list[ViajeTramo], ruta: dict | None, km: float) -> bool:
     return any(visto + 1e-6 < p["km"] <= km + 1e-6 for p in ruta["paradas"])
 
 
+def sumar_sello(db: Session, usuario_id: int, pais: str, ruta: str, clave: str, fecha, sentido: str, nombre: str | None = None,
+                n: int = 1, de_paso: bool = False) -> None:
+    """Suma `n` idas (o regresos) al sello de la persona en `ruta` y `clave` («p» o «g<id>»); si no lo tenía lo crea (con `nombre` del grupo y
+    `fecha`; mínimo una ida, o un regreso, que no debería faltar). Una llegada real (`de_paso` falso) quita la marca «de paso»; un sello nuevo
+    de paso la lleva. Si otro hilo lo crea a la vez, el IntegrityError se ignora."""
+    regreso = sentido == "regreso"
+    columna = Sello.regresos if regreso else Sello.idas
+    valores = {columna: columna + n, **({} if regreso or de_paso else {"de_paso": None})}
+    if db.execute(sa.update(Sello).where(Sello.usuario_id == usuario_id, Sello.ruta == ruta, Sello.clave == clave).values(valores)).rowcount:
+        return
+    try:
+        with db.begin_nested():
+            db.add(Sello(usuario_id=usuario_id, pais=pais, ruta=ruta, clave=clave, grupo_nombre=nombre, fecha=fecha,
+                         idas=0 if regreso else max(n, 1), regresos=max(n, 1) if regreso else 0, **({"de_paso": True} if de_paso else {})))
+    except IntegrityError:
+        pass
+
+
 def _sellos_de_paso(db: Session, clave: str, pasos: list) -> None:
     """Da los sellos de `pasos` = [(persona, país, ruta recorrida, lugar, fecha, nueva)]. Un paso nuevo suma una ida al sello que ya había o lo
     crea (con `de_paso`); uno ya guardado (hacia atrás) solo crea el que falta."""
@@ -46,15 +64,9 @@ def _sellos_de_paso(db: Session, clave: str, pasos: list) -> None:
             g[1] += 1 if nueva else 0
     if not ganan:
         return
-    tienen = {(u, r) for u, r in db.execute(sa.select(Sello.usuario_id, Sello.ruta).where(
-        Sello.clave == clave, Sello.usuario_id.in_(sorted({k[0] for k in ganan}))))}
     nombre = db.get(Grupo, int(clave[1:])).nombre if clave != "p" and db.get(Grupo, int(clave[1:])) is not None else None
     for (u, pais, destino), (fecha, n) in ganan.items():
-        if (u, destino) in tienen:
-            if n:
-                db.execute(sa.update(Sello).where(Sello.usuario_id == u, Sello.ruta == destino, Sello.clave == clave).values(idas=Sello.idas + n))
-        else:
-            db.add(Sello(usuario_id=u, pais=pais, ruta=destino, clave=clave, grupo_nombre=nombre, fecha=fecha, idas=max(n, 1), regresos=0, de_paso=True))
+        sumar_sello(db, u, pais, destino, clave, fecha, "ida", nombre=nombre, n=n, de_paso=True)
 
 
 def _anotar(db: Session, tramos: list[ViajeTramo], clave: str, km: float) -> None:

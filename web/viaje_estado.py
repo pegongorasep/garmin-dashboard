@@ -5,7 +5,6 @@ import logging
 from datetime import date
 
 import sqlalchemy as sa
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 import viaje as datos_viaje
@@ -218,17 +217,7 @@ def cambiar_pais(db: Session, usuario: Usuario, pais: str, hoy: date) -> None:
 def _sello(db: Session, usuario_id: int, pais: str, ruta: str, fecha: date, sentido: str) -> None:
     """Un sello por persona y ruta: la primera llegada lo crea y cada una de las siguientes le suma una ida o un regreso. Se llama una sola
     vez por llegada (`revisar`)."""
-    mio = (Sello.usuario_id == usuario_id, Sello.ruta == ruta, Sello.clave == "p")
-    columna = Sello.regresos if sentido == "regreso" else Sello.idas
-    if db.execute(sa.update(Sello).where(*mio).values({columna: columna + 1, **({} if sentido == "regreso" else {"de_paso": None})})).rowcount:
-        return
-    regreso = sentido == "regreso"   # un regreso siempre tiene ya su sello (el de la ida); esto es por si acaso
-    try:
-        with db.begin_nested():
-            db.add(Sello(usuario_id=usuario_id, pais=pais, ruta=ruta, clave="p", fecha=fecha, idas=0 if regreso else 1,
-                         regresos=1 if regreso else 0))
-    except IntegrityError:
-        pass
+    viaje_lugares.sumar_sello(db, usuario_id, pais, ruta, "p", fecha, sentido)
 
 
 def revisar(db: Session, usuario: Usuario, hoy: date) -> dict | None:
