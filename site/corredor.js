@@ -85,11 +85,11 @@ const CORREDOR = (() => {
     });
   }
   // Los cuerpos. `M` = huesos (largos y dónde va la cabeza), `g` = grosores, `k` = escala de cada marco (1 = como se dibujaron las cosas), `L` = largo del tronco en su marco,
-  // `suelo` = de la mano al piso en el marco de la mano. La figura: cabeza de radio 8 (1/5 del alto), cuello, tronco de 16 y piernas de 39; unas 5 cabezas de alto.
+  // `suelo` = de la mano al piso en el marco de la mano. La figura: cabeza de radio 8 (1/5 del alto) apoyada en el tronco, sin palito de cuello (los palitos son solo brazos y piernas; `sube` = el marco del cuello va arriba del tronco, bajo la barbilla), tronco de 16 y piernas de 39; unas 5 cabezas de alto.
   const CUERPOS = {
     monito: { nombre: "monito", M, g: M.g, E: 1.5, k: { cabeza: 1, cuello: 1, tronco: 1, muneca: 1, mano: 1, pie: 1, reloj: 1 }, L: 11, suelo: 15.4 },
-    figura: { nombre: "figura", M: { cadera: -39, hombro: -55, inclina: 5, muslo: 20, brazo: 13.3, gana: 15, r: 8, cy: -74, cuello: 1.2 },
-      g: { torso: 14, muslo: 6.4, pierna: 4.8, tenis: 5.2, brazo: 3.8, cuello: 4.4 }, E: 1.4, cuello: true,
+    figura: { nombre: "figura", M: { cadera: -39, hombro: -55, inclina: 5, muslo: 20, brazo: 13.3, gana: 15, r: 8, cy: -68, cuello: 1.2 },
+      g: { torso: 14, muslo: 6.4, pierna: 4.8, tenis: 5.2, brazo: 3.8, cuello: 4.4 }, E: 1.4, sube: 5,
       k: { cabeza: 8 / 15, cuello: 0.7, tronco: 14 / 12, muneca: 0.8, mano: 1.5, pie: 0.8, reloj: 0.8 }, L: 16 / (14 / 12), suelo: 21.3 },
   };
   /** Dónde está cada marco en esta pose: {x, y, r (grados), k}. La cosa se pinta dentro de `translate rotate scale` de su marco. */
@@ -98,7 +98,7 @@ const CORREDOR = (() => {
     const lean = Math.atan2(hx - cx, cy - hy) * rad, dir = Math.atan2(a.mano[1] - a.codo[1], a.mano[0] - a.codo[0]) * rad;
     return {
       cabeza: { x: hx + d.M.cuello, y: d.M.cy, r: 0, k: d.k.cabeza },
-      cuello: { x: hx, y: hy, r: lean, k: d.k.cuello },
+      cuello: { x: hx + (d.sube || 0) * Math.sin(lean / rad), y: hy - (d.sube || 0) * Math.cos(lean / rad), r: lean, k: d.k.cuello },
       tronco: { x: hx, y: hy, r: lean, k: d.k.tronco },
       muneca: { x: a.codo[0] + 0.74 * (a.mano[0] - a.codo[0]), y: a.codo[1] + 0.74 * (a.mano[1] - a.codo[1]), r: dir, k: d.k.muneca },
       mano: { x: a.mano[0], y: a.mano[1], r: 0, k: d.k.mano },
