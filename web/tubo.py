@@ -367,7 +367,8 @@ def subida(request: Request, db=Depends(get_db)):
     try:
         # N3: lo previo a guardar (qué corridas ya estaban, si hubo una subida buena, si la pidió la persona desde la web)
         avisar, grupo, previas = _contexto_aviso(db, u, request)
-    except Exception:   # noqa: BLE001
+    except Exception as e:   # noqa: BLE001
+        log.warning("tubo: contexto del aviso de corrida (%s)", type(e).__name__)
         avisar, grupo, previas = False, False, set()
     try:
         cuentas = datos.guardar_paquete(db, u.id, pq)

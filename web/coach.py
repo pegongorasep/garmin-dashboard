@@ -1,4 +1,6 @@
 """/coach: el atleta da y quita acceso a su coach. Quitar corta de inmediato (puede_ver se revisa en cada petición)."""
+import logging
+
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import RedirectResponse
 from sqlalchemy import select
@@ -6,6 +8,8 @@ from sqlalchemy import select
 from . import auth, calculo
 from .deps import actual, formulario, get_db, render
 from .modelos import Coach, Usuario
+
+log = logging.getLogger("web.coach")
 
 NEUTRO = "Si esa persona tiene cuenta, ya tiene acceso."
 
@@ -28,8 +32,8 @@ def atletas_de(db, usuario):
             d = calculo.calcular(db, a)
             fila.update(datos_al=(d.get("datos_al") or "")[:10] or None, semana=(d.get("plan") or {}).get("semana_actual"),
                         semaforo=(d.get("hoy") or {}).get("semaforo"))
-        except Exception:   # sin ajustes todavía o datos inválidos: se lista igual, sin cifras
-            pass
+        except Exception as e:   # sin ajustes todavía o datos inválidos: se lista igual, sin cifras
+            log.warning("coach: cifras de un atleta (%s)", type(e).__name__)
         out.append(fila)
     return out
 

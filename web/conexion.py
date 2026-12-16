@@ -233,7 +233,8 @@ def api_comprobar(request: Request, form=Depends(formulario), usuario=Depends(ac
     except InstalacionPerdida:
         soltar_instalacion(db, usuario)
         return JSONResponse({"error": "sin_conexion"}, status_code=409)
-    except Exception:   # noqa: BLE001
+    except Exception as e:   # noqa: BLE001
+        log.warning("conexion: leer el estado del secreto (%s)", type(e).__name__)
         return JSONResponse({"error": "otra"}, status_code=502)
     if secreto != "listo":
         return JSONResponse({"error": secreto}, status_code=409)

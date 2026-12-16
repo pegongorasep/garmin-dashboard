@@ -175,7 +175,8 @@ class Envio:
 def _uno(cliente: httpx.Client, e: Envio) -> int | None:
     try:
         return cliente.post(e.endpoint, content=e.cuerpo, headers=e.cabeceras).status_code
-    except Exception:   # noqa: BLE001  (red, TLS, tiempo: nunca truena; sin detalles en el log)
+    except Exception as e:   # noqa: BLE001  (red, TLS, tiempo: nunca truena; sin detalles en el log)
+        log.warning("push: envío a un dispositivo (%s)", type(e).__name__)
         return None
 
 
@@ -322,7 +323,8 @@ def _preparar(db, settings, a: Aviso):
                                             "Content-Type": "application/octet-stream", "TTL": str(TTL_URGENTE_S if a.urgente else TTL_S),
                                             "Urgency": "high" if a.urgente else "normal"},
                                 cifrar(payload, desb64(p256dh), desb64(auth))))
-        except Exception:   # noqa: BLE001  (llaves guardadas dañadas: ese dispositivo se salta)
+        except Exception as e:   # noqa: BLE001  (llaves guardadas dañadas: ese dispositivo se salta)
+            log.warning("push: armar el envío de un dispositivo (%s)", type(e).__name__)
             envios.append(None)
     return destinos, envios
 

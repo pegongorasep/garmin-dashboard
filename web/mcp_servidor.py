@@ -7,6 +7,7 @@ import contextlib
 import contextvars
 import inspect
 import json
+import logging
 from datetime import date, timezone
 
 from dashboard import basculas
@@ -21,6 +22,8 @@ from . import avisos, calculo, cambios, cuerpo_forma, oauth, plan_vivo
 from .modelos import Cambio, Coach, Usuario
 from .permisos import puede_editar, puede_ver
 from .plan_web import _fecha
+
+log = logging.getLogger("web.mcp")
 
 REGLAS = ("Reglas fijas: haz cambios conservadores (poco a poco, nunca saltos grandes); si la persona reporta dolor, "
           "dile que pare y descanse; esto no es consejo médico.")
@@ -52,7 +55,8 @@ def _data(db, actor: Usuario, atleta: int | None, ahora_utc) -> tuple[Usuario, d
         return a, calculo.calcular(db, a, ahora_utc, "" if a.id == actor.id else f"/a/{a.id}")
     except calculo.SinConfig:
         raise Rechazo("Esa persona aún no tiene ajustes ni plan.")
-    except Exception:
+    except Exception as e:
+        log.warning("mcp: preparar la información del atleta (%s)", type(e).__name__)
         raise Rechazo("No se pudo preparar la información.")
 
 
