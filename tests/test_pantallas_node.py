@@ -1,0 +1,197 @@
+"""Red de pruebas: cada pantalla del sitio se pinta en node con el `data.json` y las respuestas reales de la app de pruebas
+(cuentas inventadas como las de /admin), y no debe tronar. Corre `site/index.html` entero (tests/dom_sitio.js: un DOM mínimo con
+`fetch` servido desde lo capturado aquí); falla con cualquier excepción, promesa rota o `console.error`.
+
+Casos: (a) cuenta recién creada, (b) con datos y plan en curso, (c) con viaje personal en camino, (d) en un grupo con viaje de
+grupo, (e) modo sencillo, (f) con carrera y récord recientes, (g) plan terminado."""
+import json
+import re
+import shutil
+import subprocess
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+
+import pytest
+
+from ayudas import csrf_de, post_grupos
+from web import auth, datos_prueba
+from web.modelos import Consentimiento, DatoGarmin, Grupo, MiembroGrupo, Usuario
+from web.privacidad import VERSION_AVISO
+
+SITE = Path(__file__).resolve().parent.parent / "site"
+DOM = Path(__file__).resolve().parent / "dom_sitio.js"
+HOY = datetime(2026, 11, 25, 18, 0, tzinfo=timezone.utc)   # miércoles de la semana 4 del plan inventado
+pytestmark = pytest.mark.skipif(not shutil.which("node"), reason="sin node")
+
+AVISOS_SOLOS = {"POST /api/juntos/visto", "POST /api/grupos/N/chat/leido"}   # lo único que el sitio manda solo al pintar
+FUERA = ["#hoy", "#plan", "#progreso", "#progreso/cuerpo", "#ayuda"]
+
+
+class Mundo:
+    """Una cuenta de prueba con sesión (y, si se pide, un grupo con más gente) dentro de la app de pruebas."""
+
+    def __init__(self, ctx):
+        self.ctx = ctx
+        ctx.app.state.reloj = lambda: HOY
+        self.gid = None
+        self.personas = []   # los demás del grupo: su perfil también se pide
+
+    def persona(self, nombre, con_datos=False, **campos):
+        with self.ctx.sesiones() as db:
+            u = Usuario(correo=f"{nombre.lower()}@prueba.test", nombre=nombre, apellido="Prueba", **campos)
+            db.add(u)
+            db.flush()
+            db.add(Consentimiento(usuario_id=u.id, version_aviso=VERSION_AVISO))
+            if con_datos:
+                datos_prueba.llenar(db, u, "constante", set(datos_prueba.PARTES), HOY.date(), "Prueba")
+            db.commit()
+            uid = u.id
+            token = auth.crear_sesion(db, u)
+        cl = self.ctx.cliente()
+        cl.cookies.set(auth.COOKIE_SESION, token)
+        return uid, cl
+
+    def con(self, uid, hacer, *args):
+        with self.ctx.sesiones() as db:
+            hacer(db, db.get(Usuario, uid), HOY.date(), *args)
+
+    def grupo(self, admin_uid, *otros):
+        with self.ctx.sesiones() as db:
+            g = Grupo(nombre="Los Fieras")
+            db.add(g)
+            db.flush()
+            for i, uid in enumerate((admin_uid, *otros)):
+                db.add(MiembroGrupo(grupo_id=g.id, usuario_id=uid, rol="admin" if i == 0 else "miembro"))
+            db.commit()
+            self.gid = g.id
+
+    def corre(self, uid, dia, km, clave):
+        with self.ctx.sesiones() as db:
+            db.add(DatoGarmin(usuario_id=uid, tipo="actividad", clave=clave,
+                              contenido={"startTimeLocal": f"2026-11-{dia:02d}T07:00:00", "activityType": {"typeKey": "running"}, "distance": km * 1000, "duration": 1800}))
+            db.commit()
+
+    @staticmethod
+    def viaje(cl, ruta="progreso"):
+        assert cl.post("/api/viaje/elegir", data={"csrf": csrf_de(cl.get("/grupos/nuevo").text), "pais": "yucatan", "ruta": ruta}).status_code == 200
+
+    def viaje_de_grupo(self, cl, ruta="progreso"):
+        r = cl.post(f"/api/grupos/{self.gid}/viaje/elegir", data={"csrf": csrf_de(cl.get("/grupos/nuevo").text), "pais": "yucatan", "ruta": ruta})
+        assert r.status_code == 200
+
+    def capturar(self, cl):
+        """Las respuestas reales (GET) que el sitio pide: se sirven tal cual al `fetch` de node."""
+        urls = ["/data.json", "/api/viaje", "/api/monito", "/api/sync", "/api/grupos", "/api/juntos/nuevo", "/api/juntos/feed",
+                "/api/juntos/feed?solo=run"]
+        if self.gid:
+            g = self.gid
+            urls += [f"/api/grupos/{g}", f"/api/grupos/{g}/viaje", f"/api/grupos/{g}/chat?previa=1", f"/api/grupos/{g}/chat",
+                     f"/api/juntos/feed?grupo={g}&solo=run_walk", f"/api/juntos/feed?grupo={g}&solo=run"]
+        urls += [f"/api/juntos/persona/{p}" for p in self.personas]
+        out = {}
+        for u in urls:
+            r = cl.get(u)
+            if r.status_code == 200 and "json" in r.headers.get("content-type", ""):
+                out[u] = r.json()
+        assert "/data.json" in out
+        return out
+
+
+def pintar(respuestas, rutas, espera=None):
+    """Corre el sitio en node con esas respuestas y recorre `rutas`; devuelve lo que vio (errores, pantallas, GET sin respuesta)."""
+    entrada = {"respuestas": respuestas, "rutas": rutas, "espera": espera or {}, "idioma": "es-MX",
+               "i18n": {i: json.loads((SITE / "i18n" / f"{i}.json").read_text(encoding="utf-8")) for i in ("es", "en")}}
+    r = subprocess.run(["node", str(DOM)], input=json.dumps(entrada), capture_output=True, text=True, timeout=60, cwd=str(SITE.parent))
+    assert r.returncode == 0, r.stderr[-2000:]
+    return json.loads(r.stdout.strip().splitlines()[-1])
+
+
+def exigir(res, rutas):
+    assert res["errores"] == [], "\n".join(res["errores"])[:3000]
+    assert not res["appOculta"], "el sitio se quedó en la pantalla de error"
+    # cada pantalla pedida pinta algo (una sección visible con contenido)
+    for p in res["pantallas"]:
+        assert p["visibles"] and sum(p["texto"]) > 0, p
+    # el sitio no pidió nada que la app de pruebas no pudiera contestar (los POST de botones no se tocan aquí)
+    assert res["faltan"] == [], res["faltan"]
+    assert {re.sub(r"/\d+/", "/N/", x) for x in res["posts"]} <= AVISOS_SOLOS, res["posts"]
+    assert [p["ruta"] for p in res["pantallas"]] == rutas
+    # lo que cada pantalla con datos debe traer a la vista (no basta con que no truene: que no se quede vacía o en «error»)
+    assert {(p["ruta"], k): v for p in res["pantallas"] for k, v in p["hay"].items()} == {(p["ruta"], k): True for p in res["pantallas"] for k in p["hay"]}
+
+
+def caso_a(web_ctx):
+    m = Mundo(web_ctx)
+    _, cl = m.persona("Nueva")
+    return m, cl, FUERA, {}
+
+
+def caso_b(web_ctx):
+    m = Mundo(web_ctx)
+    _, cl = m.persona("Datos", con_datos=True)
+    return m, cl, FUERA + ["#progreso/viaje"], {}
+
+
+def caso_c(web_ctx):
+    m = Mundo(web_ctx)
+    uid, cl = m.persona("Viaja", con_datos=True)
+    m.viaje(cl)
+    m.corre(uid, 24, 5.0, "v1")
+    return m, cl, FUERA + ["#progreso/viaje", "#monito"], {"#progreso/viaje": {"mapa": ".v-mapa"}, "#monito": {"cosas": ".mm-cosa, [class*=mm-]"}}
+
+
+def caso_d(web_ctx):
+    m = Mundo(web_ctx)
+    uid, cl = m.persona("Ana", con_datos=True)
+    bid, cb = m.persona("Beto")
+    m.grupo(uid, bid)
+    m.personas = [bid]
+    m.corre(uid, 23, 6.0, "g1")
+    m.corre(bid, 24, 5.0, "g2")
+    m.viaje_de_grupo(cl)
+    assert post_grupos(cb, f"/api/grupos/{m.gid}/chat", texto="¿Salimos mañana?").status_code == 200
+    g = m.gid
+    return m, cl, FUERA + ["#juntos", f"#juntos/{g}", f"#juntos/{g}/viaje", f"#juntos/{g}/chat", f"#juntos/{g}/corridas", f"#juntos/persona/{bid}"], {
+        "#juntos": {"grupo": ".card"}, f"#juntos/{g}/viaje": {"mapa": ".v-mapa"}, f"#juntos/{g}/chat": {"mensaje": ".chat-burbuja, .burbuja, [class*=burbuja]"}}
+
+
+def caso_e(web_ctx):
+    m = Mundo(web_ctx)
+    uid, cl = m.persona("Sencillo", uso="sencillo")
+    bid, _ = m.persona("Beto")
+    m.grupo(uid, bid)
+    m.corre(bid, 24, 5.0, "s1")
+    m.viaje_de_grupo(cl)
+    return m, cl, ["#viaje", "#viaje/mio", f"#juntos/{m.gid}", f"#juntos/{m.gid}/viaje", "#ayuda"], {
+        "#viaje/mio": {"mapa": ".v-mapa"}, f"#juntos/{m.gid}/viaje": {"mapa": ".v-mapa"}}
+
+
+def caso_f(web_ctx):
+    m = Mundo(web_ctx)
+    uid, cl = m.persona("Carrera", con_datos=True)
+    m.con(uid, datos_prueba.nueva_carrera)
+    m.con(uid, datos_prueba.nuevo_record)
+    return m, cl, FUERA + ["#progreso?carrera"], {}
+
+
+def caso_g(web_ctx):
+    m = Mundo(web_ctx)
+    uid, cl = m.persona("Termina", con_datos=True)
+    m.con(uid, datos_prueba.termina_plan)
+    return m, cl, FUERA, {}
+
+
+CASOS = {"a_sin_nada": caso_a, "b_con_plan": caso_b, "c_viaje_personal": caso_c, "d_grupo_con_viaje": caso_d,
+         "e_sencillo": caso_e, "f_carrera": caso_f, "g_plan_terminado": caso_g}
+
+
+@pytest.mark.parametrize("caso", CASOS)
+def test_cada_pantalla_se_pinta_con_datos_reales(web_ctx, caso):
+    m, cl, rutas, espera = CASOS[caso](web_ctx)
+    res = pintar(m.capturar(cl), rutas, espera)
+    exigir(res, rutas)
+
+
+if __name__ == "__main__":   # depurar un caso a mano: python tests/test_pantallas_node.py b_con_plan
+    sys.exit(pytest.main([__file__, "-q", "-k", sys.argv[1]]))
