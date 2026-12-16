@@ -97,3 +97,12 @@ def test_los_colores_de_vestuario_js_existen_en_tokens():
     assert len(usados) > 30
     faltan = sorted(u for u in usados if f"--{u}:" not in css)
     assert not faltan, faltan
+
+
+@con_node
+def test_orden_de_pintar_tiene_las_mismas_ranuras_que_python_y_el_catalogo_va_por_parte_del_cuerpo():
+    js = _node("console.log(JSON.stringify({o: VESTUARIO.ORDEN, r: Object.keys(VESTUARIO.COSAS).map((c) => VESTUARIO.ranuraDe(c))}));", "vestuario.js")
+    assert sorted(js["o"]) == sorted(viaje.RANURAS) and len(set(js["o"])) == len(js["o"])
+    # COSAS va por secciones de ranura en el orden de ORDEN (una sola sección por ranura, sin sección aparte por zona)
+    vistas = [r for i, r in enumerate(js["r"]) if i == 0 or r != js["r"][i - 1]]
+    assert len(vistas) == len(set(vistas)) and vistas == [r for r in js["o"] if r in vistas]

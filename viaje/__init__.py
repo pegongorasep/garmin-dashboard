@@ -165,7 +165,7 @@ def con_credencial(zona: str) -> bool:
 
 
 # ---- Vestuario (docs/PLAN_VESTUARIO.md): `viaje/vestuario/<zona>.yaml`, lo que el monito gana en cada lugar ----
-RANURAS = ("cabeza", "cuello", "hombros", "torso", "pecho", "espalda", "cintura", "muneca", "pies", "mano")   # en el orden en que se pinta
+RANURAS = ("cabeza", "cuello", "hombros", "torso", "pecho", "espalda", "cintura", "muneca", "pies", "mano")   # la única lista de ranuras (orden de elegir; el de pintar es `ORDEN` de site/vestuario.js, mismas ranuras: lo vigila tests/test_vestuario_sitio.py)
 ID_COSA = re.compile(r"[a-z_]{3,16}")
 MAX_FRASE = 100
 _VESTUARIO: dict = {}
