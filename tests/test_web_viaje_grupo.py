@@ -811,3 +811,9 @@ def test_pasaporte_la_ruta_ganada_con_el_grupo_no_repite_su_candado(m):
     hoja = next(h for h in m.ver().json()["pasaporte"]["hojas"] if h["pais"] == "yucatan")
     izamal = [x for x in hoja["sellos"] if x["ruta"] == "izamal"]
     assert [(x["estado"], x["hecho"]) for x in izamal] == [("sello", True)]   # solo el sello del grupo, sin el candado de abajo
+    assert hoja["cuenta"] == "1 de 5"   # cuenta rutas: la del grupo es una sola, no un hueco más
+    with m.ctx.sesiones() as db:   # ganada también en solitario: dos sellos, una sola ruta
+        db.add(Sello(usuario_id=m.ids["Ana"], pais="yucatan", ruta="izamal", clave="p", fecha=D(2026, 11, 2)))
+        db.commit()
+    hoja2 = next(h for h in m.ver().json()["pasaporte"]["hojas"] if h["pais"] == "yucatan")
+    assert hoja2["cuenta"] == hoja["cuenta"] and len([x for x in hoja2["sellos"] if x["ruta"] == "izamal"]) == 2
