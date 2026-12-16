@@ -89,8 +89,8 @@ const CORREDOR = (() => {
   const CUERPOS = {
     monito: { nombre: "monito", M, g: M.g, E: 1.5, k: { cabeza: 1, cuello: 1, tronco: 1, muneca: 1, mano: 1, pie: 1, reloj: 1 }, L: 11, suelo: 15.4 },
     figura: { nombre: "figura", M: { cadera: -39, hombro: -55, inclina: 5, muslo: 20, brazo: 13.3, gana: 15, r: 8, cy: -68, cuello: 1.2 },
-      g: { torso: 14, muslo: 6.4, pierna: 4.8, tenis: 5.2, brazo: 3.8, cuello: 4.4 }, E: 1.4, sube: 5,
-      k: { cabeza: 8 / 15, cuello: 0.7, tronco: 14 / 12, muneca: 0.8, mano: 1.5, pie: 0.8, reloj: 0.8 }, L: 16 / (14 / 12), suelo: 21.3 },
+      g: { torso: 14, muslo: 6.4, pierna: 4.8, tenis: 5.2, brazo: 3.8, cuello: 4.4 }, E: 1.4, sube: 1,
+      k: { cabeza: 8 / 15, cuello: 0.9, tronco: 14 / 12, muneca: 0.8, mano: 1.5, pie: 0.8, reloj: 0.8 }, L: 16 / (14 / 12), suelo: 21.3 },
   };
   /** Dónde está cada marco en esta pose: {x, y, r (grados), k}. La cosa se pinta dentro de `translate rotate scale` de su marco. */
   function marcos(d, H) {

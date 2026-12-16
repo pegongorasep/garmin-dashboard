@@ -45,6 +45,10 @@ def test_las_cosas_caben_en_su_region_y_las_regiones_no_se_enciman():
     assert m["fuera"] == {"monito": [], "figura": []}, m["fuera"]   # ninguna cosa fuera de la región de su ranura (el marco no cambia con la pose)
     assert m["encimadas"] == {"monito": [], "figura": []}, m["encimadas"]   # torso, hombros, mano y muñeca no cuentan
     assert m["grandes"] == [], m["grandes"]   # el monito no crece: cada cosa cabe en su caja
+    v = m["visible"]   # cuello y pecho no los tapa la cabeza (caja entera de la cosa, 12 poses); el cuello queda pegado a la barbilla
+    assert v["min"]["figura"] >= 70, v["peor"]
+    assert v["min"]["monito"] >= 60, v["peor"]   # el monito no cambia: sus bufandas ya medían 63 % (la caja incluye esquinas vacías)
+    assert v["lejos"] == [], v["lejos"]
     assert len(m["poses"]) == 15   # monito (normal y mini) y figura, en las 5 poses, con todo puesto y las regiones
 
 

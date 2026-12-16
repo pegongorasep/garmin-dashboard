@@ -73,6 +73,26 @@ for (const cual of ["monito", "figura"]) {
     }
   }
 }
+// Cuello y pecho a la vista: la parte de cada cosa que NO tapa la cabeza (círculo + borde blanco) en cada pose; el cuello además queda pegado a la barbilla.
+out.visible = { min: { monito: 100, figura: 100 }, peor: {}, todo: {}, lejos: [] };
+const POSES = [["quieto", 0], ["mira", 0], ["festeja", 0], ["gana", 0]].concat([0, 1, 2, 3, 4, 5, 6, 7].map((i) => ["corre", i * Math.PI / 4]));
+for (const cual of ["monito", "figura"]) {
+  const d = CUERPOS[cual], rc = d.M.r + d.E;
+  for (const id of Object.keys(PIEZAS)) {
+    const ran = C.ranuraDe(id);
+    if (ran !== "cuello" && ran !== "pecho") continue;
+    for (const [pose, fase] of POSES) {
+      const H = huesos(d.M, pose, fase), F = marcos(d, H), cx = H.hombro[0] + d.M.cuello, cy = d.M.cy; let U = null;
+      PIEZAS[id].partes.forEach((x) => { const b = bboxSvg(dibujo(x, d), trans(C.datos.tf(F[x.marco]))); if (b) U = U ? [Math.min(U[0], b[0]), Math.min(U[1], b[1]), Math.max(U[2], b[2]), Math.max(U[3], b[3])] : b; });
+      let n = 0, v = 0; const N = 40;
+      for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) { const X = U[0] + (i + 0.5) * (U[2] - U[0]) / N, Y = U[1] + (j + 0.5) * (U[3] - U[1]) / N; n++; if (Math.hypot(X - cx, Y - cy) > rc) v++; }
+      const pct = 100 * v / n;
+      const kk = `${cual}/${id}`; out.visible.todo[kk] = Math.min(pct, out.visible.todo[kk] ?? 100);
+      if (pct < out.visible.min[cual]) { out.visible.min[cual] = pct; out.visible.peor[cual] = `${id}/${pose}`; }
+      if (ran === "cuello" && U[1] - (cy + d.M.r) > 3) out.visible.lejos.push(`${cual}/${id}/${pose}: arriba de la caja ${U[1].toFixed(1)} vs barbilla ${(cy + d.M.r).toFixed(1)}`);
+    }
+  }
+}
 // Las poses: cada cuerpo con todas las cosas, en las cinco poses (y el nivel mini) sin tronar; al animar solo cambian atributos de las partes.
 out.poses = [];
 for (const cual of ["monito", "figura"]) for (const nivel of ["normal", "mini"]) {

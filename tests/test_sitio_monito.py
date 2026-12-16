@@ -76,3 +76,13 @@ console.log(JSON.stringify(s));
     r = json.loads(r.stdout)
     assert r["en_camino"] == "#monito/holanda|sitio.viaje.hoy_monito" and r["llego"] == "#monito/yucatan|sitio.viaje.hoy_monito"
     assert r["sin_ruta"] is None and r["previa"] is None and r["coach"] is None   # sin ruta o en el sitio del coach, nada
+
+
+def test_la_lista_de_mi_monito_fluye_en_la_pagina_sin_scroll_propio():
+    css = (SITE / "styles.css").read_text(encoding="utf-8")
+    for clase in (".mm-lista", ".mm-arriba", ".mm-fila"):
+        regla = re.search(re.escape(clase) + r" \{([^}]*)\}", css).group(1)
+        assert not re.search(r"overflow(-y)?:\s*(auto|scroll)|max-height|position:\s*(sticky|fixed)", regla), clase
+    js = (SITE / "vista_monito.js").read_text(encoding="utf-8")
+    assert "mm-lista" in js and "maxHeight" not in js and "overflow" not in js
+    assert "height: 128px" in css and "min-height: 34px" in css   # la frase y el lugar del botón conservan su altura reservada
