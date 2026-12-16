@@ -81,11 +81,11 @@ def _abrir(db: Session, viaje: Viaje, usuario_id: int, ruta: str, hoy: date, sen
     Si no, y hubo uno antes, sigue su `desde` y su descuento más lo ya gastado: así pasa lo que sobra a la ruta siguiente y no se pierde
     una corrida que Garmin mandó tarde."""
     ant = _ultimo(db, viaje)
-    desde, descuento, previo = hoy, 0.0, None
+    previo_hoy = None
     if viaje.abandonado:
-        previo = sum(km for f, km in viaje_km.de_persona(db, usuario_id, hoy) if f == hoy)
-    elif ant is not None:
-        desde, descuento, previo = ant.desde, (ant.descuento_km or 0.0) + (ant.km_fijo or 0.0), ant.previo_km
+        ant = None
+        previo_hoy = sum(km for f, km in viaje_km.de_persona(db, usuario_id, hoy) if f == hoy)
+    desde, descuento, previo = v.siguiente_tramo(ant, hoy, previo_hoy)
     t = ViajeTramo(viaje_id=viaje.id, ruta=ruta, usuario_id=viaje.usuario_id or usuario_id, desde=desde, descuento_km=descuento,
                    previo_km=previo, sentido=sentido)
     viaje.abandonado = False

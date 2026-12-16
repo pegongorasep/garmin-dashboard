@@ -274,9 +274,7 @@ def elegir(db: Session, grupo_id: int, pais: str, ruta_id: str, hoy: date, senti
             seguir[t.usuario_id] = t
     hechos = _km_de_hoy(db, [u for u in activos if u not in seguir], hoy)
     for u in activos:
-        ant = seguir.get(u)
-        desde, descuento, previo = (ant.desde, (ant.descuento_km or 0.0) + (ant.km_fijo or 0.0), ant.previo_km) if ant \
-            else (hoy, 0.0, hechos.get(u, 0.0))
+        desde, descuento, previo = v.siguiente_tramo(seguir.get(u), hoy, hechos.get(u, 0.0))
         db.add(ViajeTramo(viaje_id=viaje.id, ruta=ruta_id, usuario_id=u, desde=desde, descuento_km=descuento, previo_km=previo,
                           sentido=sentido))
     if not activos:

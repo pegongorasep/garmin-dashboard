@@ -56,6 +56,14 @@ def sin_previo(actividades: list, desde: date, previo_km: float | None = None) -
     return del_dia + [a for a in actividades if a[0] != desde]
 
 
+def siguiente_tramo(ant, hoy: date, previo_hoy: float | None = None) -> tuple[date, float, float | None]:
+    """(desde, descuento_km, previo_km) de un tramo nuevo. Con tramo anterior `ant` (ya con su `km_fijo`) sigue su `desde` y su descuento
+    más lo ya gastado, y su `previo_km`; sin él empieza `hoy`, sin descuento y con `previo_hoy` (lo ya hecho hoy)."""
+    if ant is not None:
+        return ant.desde, (ant.descuento_km or 0.0) + (ant.km_fijo or 0.0), ant.previo_km
+    return hoy, 0.0, previo_hoy
+
+
 def previos(km_fijos: list, ruta_km: float) -> float:
     """Km ya hechos en una ruta por tramos cerrados (en orden): al llegar a `ruta_km` (±0.01) la ruta se completó y se vuelve a 0."""
     acumulado = 0.0

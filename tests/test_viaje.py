@@ -180,3 +180,11 @@ def test_peloton_muchos_en_el_mapa_y_mas_mapa():
     assert pueden == 10 and len(salen) == 8 and sum(f["mapa"] for f in salen) == 6
     assert sorted(f["turno"] for f in salen) == list(range(8)) and [f["n"] for f in salen] == sorted(f["n"] for f in salen)
     assert all(f["mapa"] == (f["turno"] < 6) for f in salen)
+
+
+def test_siguiente_tramo():
+    from types import SimpleNamespace as N
+    ant = N(desde=date(2026, 1, 5), descuento_km=None, km_fijo=3.5, previo_km=2.0)
+    assert v.siguiente_tramo(ant, date(2026, 2, 1), 9.0) == (date(2026, 1, 5), 3.5, 2.0)
+    assert v.siguiente_tramo(None, date(2026, 2, 1), 9.0) == (date(2026, 2, 1), 0.0, 9.0)
+    assert v.siguiente_tramo(None, date(2026, 2, 1)) == (date(2026, 2, 1), 0.0, None)
