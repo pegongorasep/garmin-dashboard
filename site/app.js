@@ -672,10 +672,13 @@ function leyendaIconos(semanas, base) {
   return ley;
 }
 
-/** Diálogo del ⓘ de la deriva: por qué no entraron las corridas más largas con banda (Python manda los textos ya escritos). */
+/** Diálogo del ⓘ de la deriva: qué es, cómo se lee, qué pide una corrida y, si hay, por qué no entraron las más largas con banda
+ *  (Python manda esos textos ya escritos). */
 function porQueDeriva(v) {
-  const dl = DS.dialogo({ titulo: T("sitio.mej.pq_titulo"), cuerpo: [h("p", {}, T("sitio.mej.pq_intro")),
-    h("ul", { class: "lista-pq" }, ...v.por_que.map((x) => h("li", {}, `${fechaCorta(x.fecha)}: ${x.texto}`))), h("p", {}, T("sitio.mej.pq_cierre"))] });
+  const por = v.por_que || [];
+  const dl = DS.dialogo({ titulo: T("sitio.mej.pq_titulo"), cuerpo: [h("p", {}, T("sitio.mej.dc_que")), h("p", {}, T("sitio.mej.dc_como")),
+    h("p", {}, T("sitio.mej.pq_cierre")),
+    ...(por.length ? [h("p", {}, T("sitio.mej.pq_intro")), h("ul", { class: "lista-pq" }, ...por.map((x) => h("li", {}, `${fechaCorta(x.fecha)}: ${x.texto}`)))] : [])] });
   document.body.append(dl);
   dl.addEventListener("close", () => dl.remove());
   dl.showModal();
@@ -695,10 +698,8 @@ function tarjetaMejora(d) {
   if (v) {   // sin banda en 3 meses, Python no la manda
     const t = cuadro(T("sitio.mej.deriva"), v.valor,
       v.valor == null ? v.motivo : `${T(v.ok ? "sitio.mej.cumple" : "sitio.mej.paso")} · ${v.cuando || fechaCorta(v.fecha)}`, v.valor == null ? null : v.ok);
-    if ((v.por_que || []).length) {   // el ⓘ (arriba a la derecha, sin cambiar la altura) dice por qué las corridas más largas no entraron
-      t.classList.add("con-info");
-      t.append(DS.botonIco("ayuda", T("sitio.mej.pq_info"), { onclick: () => porQueDeriva(v) }));
-    }
+    t.classList.add("con-info");   // el ⓘ (arriba a la derecha, sin cambiar la altura): qué es la deriva y, si no se ha actualizado, por qué
+    t.append(DS.botonIco("ayuda", T("sitio.mej.pq_info"), { onclick: () => porQueDeriva(v) }));
     cuadros.push(t);
   }
   if (p) cuadros.push(cuadro(T("sitio.mej.prueba", { n: p.nombre }), p.valor, p.cambio, p.mejor));
