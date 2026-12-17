@@ -165,10 +165,15 @@ function recuperacionHoy(d) {
 }
 
 /** Saludo de Hoy. El nombre NUNCA viene en data.json: la web lo pone en `<main data-nombre>` (solo en tu propia página). La 2.ª línea la arma Python (`hoy.titular`); su ranura siempre existe. */
-function saludoHoy(d) {
+function saludoHoy(d, enViaje = false) {
   const nombre = ($("app") && $("app").dataset.nombre) || "";
-  return h("header", { class: "hoy-saludo ancha" },
-    h("h1", {}, nombre ? T("sitio.hoy.hola", { nombre }) : T("sitio.hoy.hola_sin")),
+  const titulo = h("h1", {}, nombre ? T("sitio.hoy.hola", { nombre }) : T("sitio.hoy.hola_sin"));
+  if (enViaje) {   // arriba de Viajes: solo el saludo con el «+» a la derecha (la línea de hoy va aparte)
+    const reg = (ui().primer_inicio || {}).registrar;
+    return h("header", { class: "hoy-saludo hoy-saludo-fila ancha" }, titulo,
+      reg ? h("a", { class: "card-mas", href: reg, "aria-label": T("sitio.pi.registrar_a"), title: T("sitio.pi.registrar_a") }, "+") : null);
+  }
+  return h("header", { class: "hoy-saludo ancha" }, titulo,
     h("p", { class: "hoy-estado" }, (d.hoy && d.hoy.titular) || "\u00a0"),
     d.hoy && d.hoy.semaforo ? recuperacionHoy(d) : null);
 }
@@ -755,7 +760,13 @@ function tarjetaTuSemana(d) {
   const tiempo = min >= 60 ? T("sitio.h_min", { h: Math.floor(min / 60), m: String(min % 60).padStart(2, "0") }) : T("sitio.min_n", { n: min });
   const d_ = r.destacado, v = r.viaje;
   const logro = !d_ ? null : d_.tipo === "record" ? T("sitio.ts.record", { marca: d_.marca }) : d_.tipo === "larga" ? T("sitio.ts.larga", { km: fmt(d_.km) }) : T("sitio.ts.completa");
-  const verSemana = () => { semIdx = idx; pintarSemana(d); const x = $("hoy-semana"); if (x && x.firstElementChild) x.firstElementChild.scrollIntoView({ behavior: "smooth", block: "start" }); };
+  const verSemana = () => {
+    semIdx = idx;
+    if ($("hoy-semana")) pintarSemana(d);
+    if (navViajes() && vistaActual !== "hoy") { location.hash = "#hoy"; return; }   // desde Viajes: la semana está en Entreno › Semana
+    const x = $("hoy-semana");
+    if (x && x.firstElementChild) x.firstElementChild.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
   return DS.tarjeta({ titulo: T("sitio.ts.titulo"), clase: "tu-semana ancha" },
     h("p", { class: "big" }, r.sesiones_total != null ? T("sitio.ts.sesiones", { a: r.sesiones_hechas, b: r.sesiones_total }) : Tn("sitio.corrida", r.corridas)),
     h("p", {}, T("sitio.ts.cifras", { km: fmt(r.km), t: tiempo })),
@@ -1008,7 +1019,7 @@ function renderHoySinPlan(d) {
       : marcasVarias(x.actividades.map((a) => h("span", { class: "cf" }, DS.ico(a.icono || "punto")))), seleccionado: sel, alTocar: tocar }));
   const rec = sl.recuperacion, nada = !!(ui().primer_inicio || {}).sin_actividad;   // sin ni una actividad: fuera las tarjetas vacías
   const accion = accionRegistrar(), enSemana = !nada;   // el «+» va en la tarjeta de la semana; si no sale, en Recuperación; si tampoco, botón grande
-  const racha = sl.racha_semanas || 0, invita = invitaciones();
+  const racha = sl.racha_semanas || 0, invita = navViajes() ? {} : invitaciones();   // con la barra nueva las invitaciones viven en Viajes
   $("vista-hoy").replaceChildren(...[
     saludoHoy(d),
     avisoKeyRechazada(),
@@ -1030,8 +1041,7 @@ function renderHoySinPlan(d) {
       rec["sueño_7d"] != null ? h("div", { class: "kv" }, h("span", {}, T("sitio.sl.sueno")), h("span", {}, T("sitio.sl.horas", { n: fmt(rec["sueño_7d"], 1) }))) : null)
       : nada || !esta ? null : DS.tarjeta({ titulo: T("sitio.sl.recup") }, DS.estadoVacio({ icono: null, titulo: T("sitio.sl.recup_vacia"), texto: T("sitio.sl.recup_vacia_x") })),
     cuentaRegresiva(d),
-    tarjetaViajeHoy(),
-    ...tarjetasViajeGrupo(),
+    ...(navViajes() ? [] : [tarjetaViajeHoy(), ...tarjetasViajeGrupo()]),
     d.aviso_zonas ? avisoCerrable("zonas", { clase: "warn", simbolo: "!", extra: "ancha", texto: d.aviso_zonas }) : null,
     invita.abajo].filter(Boolean));
 }
@@ -1043,7 +1053,7 @@ function renderHoy(d) {
   if (ui().sin_plan && d.semana_libre) return renderHoySinPlan(d);
   const sems = semanasHoy(d);
   if (semIdx === null) semIdx = Math.min(Math.max((d.semana_hoy_idx ?? 0) + semInicial, 0), Math.max(sems.length - 1, 0));
-  const invita = invitaciones();
+  const invita = navViajes() ? {} : invitaciones();   // con la barra nueva las invitaciones viven en Viajes
   $("vista-hoy").replaceChildren(...[
     saludoHoy(d),
     avisoKeyRechazada(),
@@ -1057,9 +1067,7 @@ function renderHoy(d) {
     recordatorioCorrida(),
     h("div", { id: "hoy-semana" }),
     cuentaRegresiva(d),
-    tarjetaViajeHoy(),
-    ...tarjetasViajeGrupo(),
-    tarjetaResultadoCarrera(d),
+    ...(navViajes() ? [] : [tarjetaViajeHoy(), ...tarjetasViajeGrupo(), tarjetaResultadoCarrera(d)]),
     ...slotSemanaPasada(d),
     d.aviso_zonas ? avisoCerrable("zonas", { clase: "warn", simbolo: "!", extra: "ancha", texto: d.aviso_zonas }) : null,
     invita.abajo].filter(Boolean));
@@ -1069,7 +1077,7 @@ function renderHoy(d) {
 }
 /** El lugar de «semana pasada»: «Tu semana» va primero; cuando sale reemplaza a la de semana pasada (domingo desde las 18:00 y lunes; antes, la de semana pasada). */
 function slotSemanaPasada(d) {
-  const ts = tarjetaTuSemana(d);
+  const ts = navViajes() ? null : tarjetaTuSemana(d);   // con la barra nueva «Tu semana» va arriba de Viajes
   return ts ? [ts] : [resumenSemanaPasada(d)];
 }
 

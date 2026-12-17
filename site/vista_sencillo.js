@@ -107,7 +107,18 @@ async function sencilloLlenar(ranuras, turno) {
   }));
 }
 
-/** #viaje: la pantalla única del modo sencillo. */
+/** La línea de hoy de Viajes (`ui.hoy_linea`, la arma Python): «toca» lleva a Entreno › Semana. Una sola línea con «…», altura fija. */
+function lineaHoyViajes() {
+  const l = ui().hoy_linea;
+  if (!l) return null;
+  return l.estado === "toca" ? h("a", { class: "hoy-linea ancha", href: "#hoy" }, l.texto) : h("p", { class: "hoy-linea ancha" }, l.texto);
+}
+
+/** Lo de arriba de Viajes con la barra nueva, en este orden: saludo con «+», aviso de la key, invitaciones de arriba, Tu semana,
+ *  el resultado de la carrera y la línea de hoy (docs/PLAN_VIAJES.md V2). */
+const arribaViajes = (d, inv) => [saludoHoy(d, true), avisoKeyRechazada(), inv.arriba, tarjetaTuSemana(d), tarjetaResultadoCarrera(d), lineaHoyViajes()];
+
+/** #viaje: la pantalla única del modo sencillo (y, con la barra nueva, Viajes). */
 function renderSencillo() {
   const raiz = $("vista-viaje"), turno = ++sencilloTurno;
   if (!raiz) return;
@@ -120,10 +131,12 @@ function renderSencillo() {
   const hayGrupos = s.viajes.some((x) => x.tipo === "grupo") || nGrupos() > 0;
   const feed = hayGrupos && !navViajes() ? h("section", { class: "juntos-feed ancha", "data-titulo": T("sitio.sencillo.amigos"), "aria-label": T("sitio.sencillo.amigos") }) : null;
   if (feed) pintarFeed(feed);
+  const nav = navViajes(), inv = nav ? invitaciones() : {};
   raiz.replaceChildren(...[
-    DS.boton(T("sitio.sencillo.anotar"), { href: "/caminata/nueva", class: "boton grande ancha" }),
+    ...(nav ? arribaViajes(datos, inv) : []),
+    nav && hayEntreno() ? null : DS.boton(T("sitio.sencillo.anotar"), { href: "/caminata/nueva", class: "boton grande ancha" }),
     ...(tarjetas.length ? tarjetas : [DS.tarjeta({ clase: "ancha" }, DS.estadoVacio({ arte: ARTE.personas({ libres: true }), titulo: T("sitio.sencillo.vacio_t"), texto: T("sitio.sencillo.vacio_x") }))]),
-    feed, sencilloLigas(s)].filter(Boolean));
+    feed, sencilloLigas(s), inv.abajo].filter(Boolean));
   if (feed) feedRefrescar();
   if (ranuras.length) sencilloLlenar(ranuras, turno);
   DS.animar.unaVez();

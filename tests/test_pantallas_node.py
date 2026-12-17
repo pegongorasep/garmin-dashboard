@@ -98,9 +98,9 @@ class Mundo:
         return out
 
 
-def pintar(respuestas, rutas, espera=None):
+def pintar(respuestas, rutas, espera=None, espera_no=None):
     """Corre el sitio en node con esas respuestas y recorre `rutas`; devuelve lo que vio (errores, pantallas, GET sin respuesta)."""
-    entrada = {"respuestas": respuestas, "rutas": rutas, "espera": espera or {}, "idioma": "es-MX",
+    entrada = {"respuestas": respuestas, "rutas": rutas, "espera": espera or {}, "esperaNo": espera_no or {}, "idioma": "es-MX",
                "i18n": {i: json.loads((SITE / "i18n" / f"{i}.json").read_text(encoding="utf-8")) for i in ("es", "en")}}
     r = subprocess.run(["node", str(DOM)], input=json.dumps(entrada), capture_output=True, text=True, timeout=60, cwd=str(SITE.parent))
     assert r.returncode == 0, r.stderr[-2000:]
@@ -183,20 +183,20 @@ def caso_g(web_ctx):
 
 
 def caso_h(web_ctx):
-    """Lunes: «Tu semana» (la que acaba de terminar) reemplaza a «Semana pasada» en Hoy."""
+    """Lunes: «Tu semana» (la que acaba de terminar) reemplaza a «Semana pasada» (con la barra nueva, arriba de Viajes)."""
     m = Mundo(web_ctx)
     _, cl = m.persona("Lunes", con_datos=True)
     web_ctx.app.state.reloj = lambda: datetime(2026, 11, 30, 18, 0, tzinfo=timezone.utc)
     d = cl.get("/data.json").json()["hoy"]
     assert d["tu_semana"]["inicio"] == d["semana_pasada"]["inicio"]
-    return m, cl, ["#hoy"], {"#hoy": {"tu_semana": ".tu-semana"}}
+    return m, cl, ["#viaje"], {"#viaje": {"tu_semana": ".tu-semana"}}   # esta cuenta tiene el interruptor: Tu semana va arriba de Viajes
 
 
 def caso_i(web_ctx):
     """Barra Viajes | Entreno (interruptor): con plan, #viaje y los cuatro segmentos de Entreno; el segmento activo sigue a la ruta."""
     m = Mundo(web_ctx)
     _, cl = m.persona("Entrena", con_datos=True)
-    return m, cl, ["#viaje", "#hoy", "#plan", "#progreso", "#progreso/cuerpo", "#juntos", "#progreso/viaje"], {"#viaje": {"anotar": ".boton"}}
+    return m, cl, ["#viaje", "#hoy", "#plan", "#progreso", "#progreso/cuerpo", "#juntos", "#progreso/viaje"], {"#viaje": {"saludo": ".hoy-saludo-fila .card-mas", "linea": ".hoy-linea"}}
 
 
 def caso_j(web_ctx):
@@ -214,9 +214,11 @@ CASOS = {"a_sin_nada": caso_a, "b_con_plan": caso_b, "c_viaje_personal": caso_c,
 @pytest.mark.parametrize("caso", CASOS)
 def test_cada_pantalla_se_pinta_con_datos_reales(web_ctx, caso):
     m, cl, rutas, espera = CASOS[caso](web_ctx)
-    res = pintar(m.capturar(cl), rutas, espera)
+    no = {"#hoy": {"viaje": ".viaje-ruta", "semana": ".tu-semana"}} if caso == "i_barra_viajes" else None
+    res = pintar(m.capturar(cl), rutas, espera, no)
     exigir(res, rutas)
     if caso == "i_barra_viajes":
+        assert not any(v for p in res["pantallas"] for v in p["hayNo"].values()), res["pantallas"]
         vistas = {p["ruta"]: p for p in res["pantallas"]}
         assert all(p["barra"] == ["viajes", "entreno"] for p in vistas.values())
         assert vistas["#viaje"]["segmento"] == [] and vistas["#viaje"]["visibles"] == ["vista-viaje"]

@@ -10,6 +10,8 @@ from datetime import date
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from dashboard import i18n
+
 from . import viaje_km
 from .modelos import Grupo, MiembroGrupo, Viaje
 
@@ -56,3 +58,43 @@ def armar(db: Session, usuario, hoy: date, viaje: dict | None, de_grupo: list[di
 
 
 _RANGO = {"en_camino": 0, "llego": 1, "sin_ruta": 2}
+
+
+def linea_hoy(base: dict, viaje: dict | None, de_grupo: list[dict], idioma: str = "es") -> dict | None:
+    """`ui.hoy_linea` {texto, estado: toca|descanso|hecho} (V2 de docs/PLAN_VIAJES.md): lo de hoy en una línea para arriba de Viajes.
+    Pura: `base` = el data.json sin la parte de la persona (usa `hoy.tarjeta` y `plan.semanas`), `viaje` = `ui.viaje`, `de_grupo` = `ui.viajes_grupo`.
+    None si no hay una sesión que decir (sin plan, en pausa, plan terminado). Con «toca» suma `≈ N km` (los km de la sesión que ya estima el plan)
+    y, si esos km alcanzan lo que falta para el siguiente lugar de un viaje en camino (el primero), «y X llega a Y»."""
+    tarjeta = (base.get("hoy") or {}).get("tarjeta") or {}
+    tipo = tarjeta.get("tipo")
+    if tipo in ("hecha_hoy", "otra", "completa"):
+        return {"texto": i18n.t("viaje.hoy_linea.hecho", idioma), "estado": "hecho"}
+    ses = tarjeta.get("sesion") if tipo == "sesion" else None
+    if not ses:
+        return None
+    if tarjeta.get("version") == "descanso":
+        return {"texto": i18n.t("viaje.hoy_linea.descanso", idioma), "estado": "descanso"}
+    suave = tarjeta.get("version") == "suave" and ses.get("easy")
+    minutos = (ses["easy"] if suave else ses).get("minutes") or ses.get("minutes") or 0
+    texto = i18n.t("viaje.hoy_linea.toca_suave" if suave else "viaje.hoy_linea.toca", idioma, min=f"{minutos:g}")
+    km = _km_de_hoy(base, tarjeta["sesion_id"], ses, minutos)
+    en_camino = [v for v in [(viaje or {}), *(de_grupo or [])] if v.get("estado") == "en_camino"]
+    if km:
+        n = len(en_camino)
+        texto += " · " + i18n.t("viaje.hoy_linea.km_n" if n > 1 else "viaje.hoy_linea.km_1" if n else "viaje.hoy_linea.km", idioma, km=f"{km:g}", n=n)
+        llega = next((v for v in en_camino if (v.get("falta") or {}).get("km") is not None and km >= v["falta"]["km"]), None)
+        if llega:
+            lugar = llega["falta"]["lugar"]
+            texto += "… " + (i18n.t("viaje.hoy_linea.llega_grupo", idioma, grupo=llega["grupo"], lugar=lugar) if llega.get("grupo")
+                             else i18n.t("viaje.hoy_linea.llega_yo", idioma, lugar=lugar))
+    return {"texto": texto, "estado": "toca"}
+
+
+def _km_de_hoy(base: dict, sesion_id: str, ses: dict, minutos: float) -> float | None:
+    """Los km que el plan estima para la sesión de hoy (`km_est` de la semana actual); en versión suave, en proporción a sus minutos."""
+    plan = base.get("plan") or {}
+    semana = next((s for s in plan.get("semanas") or [] if s.get("n") == plan.get("semana_actual")), None)
+    est = next((s.get("km_est") for s in (semana or {}).get("sessions") or [] if s.get("id") == sesion_id), None)
+    if not est or not ses.get("minutes"):
+        return None
+    return round(est * minutos / ses["minutes"] * 2) / 2 or None
