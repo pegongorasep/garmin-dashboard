@@ -17,11 +17,12 @@
   document.querySelectorAll("a[href]").forEach(function (a) {
     if (a.textContent.trim() === "Ahora no") a.addEventListener("click", function () { try { localStorage.setItem(LLAVE, "1"); } catch (e) {} });
   });
-  var evento = null, caja = document.getElementById("inst-android"), nota = document.getElementById("inst-nota-android");
+  var evento = null, caja = document.getElementById("inst-android"), nota = document.getElementById("inst-nota-android"), toca = document.getElementById("inst-toca-android");
   window.addEventListener("beforeinstallprompt", function (e) {
     e.preventDefault(); evento = e;
     if (caja) caja.hidden = false;
     if (nota) nota.hidden = true;
+    if (toca) toca.hidden = false;
   });
   if (caja) caja.addEventListener("click", function () {
     if (!evento) return;
