@@ -32,7 +32,7 @@ def _contar(ctx, cl, ruta):
 
 
 def test_consultas_de_las_peticiones_calientes(web_ctx):
-    _, valor = _cuenta_llena(web_ctx)
+    _, valor = _cuenta_llena(web_ctx, "ana@ejemplo.com")   # sin el interruptor de Viajes (las .test lo tienen y hacen consultas de más)
     cl = web_ctx.cliente()
     cl.cookies.set(auth.COOKIE_SESION, valor)
     for ruta in ("/data.json", "/data.json", "/", "/api/sync"):   # la primera calcula y guarda la caché; el idioma ya queda en memoria

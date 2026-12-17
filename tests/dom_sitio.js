@@ -384,7 +384,9 @@ async function main() {
     ventanaEsc.hashchange && [...ventanaEsc.hashchange].forEach((f) => { try { f(evento("hashchange")); } catch (e) { errores.push(`hashchange ${ruta}: ${e && e.stack || e}`); } });
     await asentar(40);
     const vistas = (documento.getElementById("app") || documento).children.filter((n) => n.tag === "section" && !n.hidden);
-    pantallas.push({ ruta, visibles: vistas.map((v) => v.id), texto: vistas.map((v) => v.textContent.length), muestra: vistas.map((v) => v.textContent.slice(0, 160)), hay: Object.fromEntries(Object.entries((entrada.espera || {})[ruta] || {}).map(([k, sel]) => [k, vistas.some((v) => v.querySelector(sel) !== null)])), errores: errores.slice(antes) });
+    pantallas.push({ ruta, visibles: vistas.map((v) => v.id), texto: vistas.map((v) => v.textContent.length), muestra: vistas.map((v) => v.textContent.slice(0, 160)), hay: Object.fromEntries(Object.entries((entrada.espera || {})[ruta] || {}).map(([k, sel]) => [k, vistas.some((v) => v.querySelector(sel) !== null)])), errores: errores.slice(antes),
+      hash: locacion.hash, barra: documento.querySelectorAll("#tabs [data-tab]").map((a) => a.dataset.tab),
+      segmento: (() => { const c = documento.getElementById("entreno-seg"); return !c || c.hidden ? [] : c.querySelectorAll("button").map((b) => `${b.dataset.id}${b.getAttribute("aria-selected") === "true" ? "*" : ""}`); })() });
   }
   const app = documento.getElementById("app");
   console.log(JSON.stringify({ errores, faltan: [...new Set(faltan)], posts: [...posts], pantallas, appOculta: !!(app && app.hidden), irA: locacion.irA || null }));

@@ -387,7 +387,7 @@ function grupoMontar(id) {
   M.panelGrupo = h("div", { class: "grupo-panel" });
   M.panelChat = deCoach() ? null : h("div", { class: "grupo-panel chat", hidden: "" });
   raiz.replaceChildren(...[M.cab,
-    h("div", { class: "ancha grupo-todos" }, DS.boton(T(sencillo() ? "sitio.sencillo.volver" : "sitio.gr.todos"), { variante: "texto", chico: true, onclick: () => { location.hash = "#juntos"; } })),
+    h("div", { class: "ancha grupo-todos" }, DS.boton(T(enViajes() ? "sitio.sencillo.volver" : "sitio.gr.todos"), { variante: "texto", chico: true, onclick: () => { location.hash = "#juntos"; } })),
     M.seg ? h("div", { class: "ancha" }, M.seg) : null, M.panelGrupo, M.panelChat].filter(Boolean));
   grupoMontado = M;
   if (M.panelChat) { M.S = chatCrear(M); chatPrevia(M.S); }

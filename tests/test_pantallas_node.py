@@ -192,8 +192,23 @@ def caso_h(web_ctx):
     return m, cl, ["#hoy"], {"#hoy": {"tu_semana": ".tu-semana"}}
 
 
+def caso_i(web_ctx):
+    """Barra Viajes | Entreno (interruptor): con plan, #viaje y los cuatro segmentos de Entreno; el segmento activo sigue a la ruta."""
+    m = Mundo(web_ctx)
+    _, cl = m.persona("Entrena", con_datos=True)
+    return m, cl, ["#viaje", "#hoy", "#plan", "#progreso", "#progreso/cuerpo", "#juntos", "#progreso/viaje"], {"#viaje": {"anotar": ".boton"}}
+
+
+def caso_j(web_ctx):
+    """Con interruptor y sin plan ni actividades: sin barra, y Hoy, Plan y Progreso acaban en #viaje."""
+    m = Mundo(web_ctx)
+    _, cl = m.persona("SoloViaja")
+    return m, cl, ["#viaje", "#hoy", "#plan", "#progreso"], {}
+
+
 CASOS = {"a_sin_nada": caso_a, "b_con_plan": caso_b, "c_viaje_personal": caso_c, "d_grupo_con_viaje": caso_d,
-         "e_sencillo": caso_e, "f_carrera": caso_f, "g_plan_terminado": caso_g, "h_lunes_tu_semana": caso_h}
+         "e_sencillo": caso_e, "f_carrera": caso_f, "g_plan_terminado": caso_g, "h_lunes_tu_semana": caso_h,
+         "i_barra_viajes": caso_i, "j_barra_sin_entreno": caso_j}
 
 
 @pytest.mark.parametrize("caso", CASOS)
@@ -201,6 +216,17 @@ def test_cada_pantalla_se_pinta_con_datos_reales(web_ctx, caso):
     m, cl, rutas, espera = CASOS[caso](web_ctx)
     res = pintar(m.capturar(cl), rutas, espera)
     exigir(res, rutas)
+    if caso == "i_barra_viajes":
+        vistas = {p["ruta"]: p for p in res["pantallas"]}
+        assert all(p["barra"] == ["viajes", "entreno"] for p in vistas.values())
+        assert vistas["#viaje"]["segmento"] == [] and vistas["#viaje"]["visibles"] == ["vista-viaje"]
+        assert vistas["#hoy"]["segmento"] == ["hoy*", "plan", "progreso", "cuerpo"]
+        assert vistas["#plan"]["segmento"] == ["hoy", "plan*", "progreso", "cuerpo"]
+        assert vistas["#progreso"]["segmento"] == ["hoy", "plan", "progreso*", "cuerpo"]
+        assert vistas["#progreso/cuerpo"]["segmento"] == ["hoy", "plan", "progreso", "cuerpo*"]
+        assert vistas["#juntos"]["hash"] == "#viaje" and vistas["#progreso/viaje"]["hash"] == "#viaje/mio"
+    if caso == "j_barra_sin_entreno":
+        assert all(p["barra"] == [] and p["segmento"] == [] and p["hash"] == "#viaje" for p in res["pantallas"])
 
 
 if __name__ == "__main__":   # depurar un caso a mano: python tests/test_pantallas_node.py b_con_plan

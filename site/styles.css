@@ -17,6 +17,8 @@ body > .pie { margin-top: auto; padding-inline: 0; }   /* pie al fondo si el con
 #app .vista > *, #app .vista #hoy-semana > *, #app .vista .sub > * { margin: 0; min-width: 0; }
 #hoy-semana, .sub { display: contents; }
 .ancha { grid-column: 1 / -1; }
+.entreno-seg { margin-top: var(--space-12); }   /* Semana | Plan | Progreso | Cuerpo, arriba de Hoy, Plan y Progreso (barra Viajes | Entreno) */
+.entreno-seg[hidden] { display: none; }
 /* Grupo: lo ancho (cabecera, total, novedades, aviso) siempre arriba; las tarjetas de miembros después, en 2 columnas */
 #vista-grupo > .ancha, #vista-grupo > .grupo-panel > .ancha { order: 0; }
 #vista-grupo > :not(.ancha):not(.grupo-panel), #vista-grupo > .grupo-panel > :not(.ancha) { order: 1; }

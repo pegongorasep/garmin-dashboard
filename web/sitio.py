@@ -16,7 +16,7 @@ from dashboard import i18n
 from dashboard.ajustes import ConfigError
 from viaje import catalogo_vestuario, ciudades
 
-from . import ROOT, auth, calculo, oauth, onboarding, push, sync_web, version
+from . import ROOT, auth, calculo, interruptor, oauth, onboarding, primer_inicio, push, sync_web, version
 from .admin import es_admin, ve_diseno
 from .deps import actual, formulario, get_db, render
 from .modelos import AvisoOculto, Usuario
@@ -119,7 +119,11 @@ def inicio(request: Request, usuario=Depends(actual), db=Depends(get_db)):
     attrs = {"data-nombre": usuario.nombre or "", "data-avisos-ocultos": json.dumps(ocultos), "data-csrf": campo,
              "data-grupos": str(calculo.contar_grupos(db, usuario)),
              "data-notif": push.estado(usuario), "data-notif-clave": push.clave_publica(request.app.state.settings)}
-    sencillo = (usuario.uso or "") == "sencillo"
+    sencillo = (usuario.uso or "") == "sencillo" and not interruptor.viajes(usuario)
+    if interruptor.viajes(usuario):   # el JS no pinta la barra antes de tener data.json (V1 de docs/PLAN_VIAJES.md)
+        attrs["data-nav"] = "viajes"
+        if primer_inicio.entreno(db, usuario, primer_inicio.tiene_plan(db, usuario)):
+            attrs["data-entreno"] = "1"
     if sencillo:   # el JS no pinta la barra antes de tener data.json; la letra crece desde el primer cuadro
         attrs["data-modo"] = "sencillo"
         if usuario.letra in ("grande", "muy_grande"):

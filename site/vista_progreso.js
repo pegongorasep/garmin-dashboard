@@ -23,6 +23,7 @@ const hayViaje = () => !ui().coach;
 
 /** Control segmentado Corridas | Cuerpo | Tu viaje. Cambia la ruta; mostrarVista hace el resto. */
 function selectorProgreso() {
+  if (navViajes()) return null;   // con la barra nueva el segmento vive arriba (entrenoSegmento)
   const opciones = [{ id: "corridas", texto: T("sitio.prog.corridas") }, { id: "cuerpo", texto: T("sitio.prog.cuerpo") }];
   if (hayViaje()) opciones.push({ id: "viaje", texto: T("sitio.prog.viaje") });
   return DS.segmento({ id: "prog-subtabs", clase: "ancha", etiqueta: T("sitio.prog.titulo"), activo: subProgreso, opciones,
@@ -171,7 +172,7 @@ function renderProgreso(d) {
       tarjetaSegura(() => (d.detalles && d.detalles.carga ? tarjetaCarga(d.detalles) : null))]).filter(Boolean)),
     h("div", { class: "sub", id: "prog-cuerpo", hidden: subProgreso !== "cuerpo" },
       ...[tarjetaSegura(cabCuerpo), tarjetaSegura(() => tarjetaComposicion(d.composicion)), tarjetaSegura(() => tarjetaRecuperacion(d))].filter(Boolean)),
-    hayViaje() ? h("div", { class: "sub", id: "prog-viaje", hidden: subProgreso !== "viaje" }) : null].filter(Boolean));
+    hayViaje() && !navViajes() ? h("div", { class: "sub", id: "prog-viaje", hidden: subProgreso !== "viaje" }) : null].filter(Boolean));
 }
 
 /** Muestra Corridas o Cuerpo según `subProgreso` y marca el botón elegido. */

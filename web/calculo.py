@@ -18,7 +18,7 @@ from dashboard import i18n
 from dashboard import validar
 from dashboard.ajustes import normalizar_config
 
-from . import cambios, datos, logros, manual, plan_vivo, primer_inicio, tubo, viaje_estado
+from . import cambios, datos, interruptor, logros, manual, plan_vivo, primer_inicio, tubo, viaje_estado
 from .modelos import ActividadManual, Ajustes, CacheData, DatoGarmin, InBody, MiembroGrupo, Plan, Subida, Usuario, ahora
 
 log = logging.getLogger("web.calculo")
@@ -40,6 +40,8 @@ def menu_de(idioma: str = "es", modo: str = "completo") -> list[dict]:
 
 def ui_modo(usuario, idioma: str = "es") -> dict:
     """Lo que `sitio.data_de` agrega a `ui` (fuera de la caché) para la propia persona: modo, letra (solo sencillo) y su ☰."""
+    if interruptor.viajes(usuario):   # la barra Viajes | Entreno gana sobre el modo sencillo (V1 de docs/PLAN_VIAJES.md)
+        return {"modo": "completo", "nav": "viajes"}
     if (usuario.uso or "") != "sencillo":
         return {"modo": "completo"}
     return {"modo": "sencillo", "letra": usuario.letra if usuario.letra in ("grande", "muy_grande") else "normal",
@@ -272,6 +274,9 @@ def calcular(db: Session, usuario: Usuario, ahora_utc: datetime | None = None, p
         recordatorio = {"fecha": fecha, "url": f"{pref}/actividad/nueva?tipo=correr&fecha={fecha}"}
     salida["ui"]["recordatorio_corrida"] = recordatorio
     if viaje and not pref:
+        if interruptor.viajes(usuario):   # ¿hay Entreno (la otra pestaña)? solo la propia persona
+            salida["ui"]["entreno"] = primer_inicio.entreno(db, usuario, hechos.plan)
+            salida["ui"]["entreno_plan"] = hechos.plan
         # fuera de la caché y solo de la propia persona; sin Hoy en modo inicial (`hechos.actividad`). Nunca tumba el data.json.
         hoy_viaje = ahora_naive.replace(tzinfo=ZoneInfo("UTC")).astimezone(ZoneInfo(cfg["timezone"])).date()
         estado_viaje = viaje_estado.para_hoy(db, usuario, hoy_viaje, hechos.saltados, hechos.actividad, cfg["idioma"])
@@ -283,7 +288,7 @@ def calcular(db: Session, usuario: Usuario, ahora_utc: datetime | None = None, p
             de_grupo = viaje_grupo.para_hoy(db, usuario, hoy_viaje, cfg["idioma"])
             if de_grupo:
                 salida["ui"]["viajes_grupo"] = de_grupo
-        if (usuario.uso or "") == "sencillo":   # el orden y estado de la pantalla única (reusa lo de arriba)
+        if (usuario.uso or "") == "sencillo" or interruptor.viajes(usuario):   # el orden y estado de la pantalla única (reusa lo de arriba)
             from . import viaje_sencillo
             salida["ui"]["sencillo"] = viaje_sencillo.armar(db, usuario, hoy_viaje, estado_viaje, salida["ui"].get("viajes_grupo") or [])
     salida["ui"]["logros"] = logros.resumen(db, uid, base, conteo=conteo)   # fuera de la caché: los contadores no quedan viejos

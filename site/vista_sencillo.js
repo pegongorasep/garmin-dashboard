@@ -4,6 +4,25 @@
 /** ¿Está la cuenta en modo sencillo? Antes de tener data.json lo dice <main data-modo> (así no parpadea la barra de pestañas). */
 const sencillo = () => (datos && datos.ui ? datos.ui.modo === "sencillo" : !!$("app") && $("app").dataset.modo === "sencillo");
 
+/** Barra nueva «Viajes | Entreno» (interruptor de Python: ui.nav, y antes de data.json <main data-nav>; docs/PLAN_VIAJES.md V1). */
+const navViajes = () => (datos && datos.ui ? datos.ui.nav === "viajes" : !!$("app") && $("app").dataset.nav === "viajes");
+/** ¿Tiene Entreno (Hoy, Plan, Progreso)? Lo decide Python (ui.entreno; antes de data.json, <main data-entreno>). */
+const hayEntreno = () => (datos && datos.ui ? !!datos.ui.entreno : !!$("app") && $("app").dataset.entreno === "1");
+/** ¿Tiene plan para mostrar la parte Plan de Entreno? Antes de data.json se supone que sí. */
+const planEntreno = () => (datos && datos.ui ? !!datos.ui.entreno_plan : true);
+/** ¿Se pinta la pantalla #viaje (sencillo o la barra nueva)? */
+const enViajes = () => sencillo() || navViajes();
+
+/** A dónde manda una ruta con la barra nueva: Juntos (la lista) y Progreso › Tu viaje son de Viajes; sin Entreno, Hoy, Plan y Progreso también. */
+function rutaViajes(ruta) {
+  const [a, b] = ruta.replace(/^grupo(?=\/|$)/, "juntos").split("/");
+  if (a === "juntos" && !b) return "viaje";
+  if (a === "progreso" && b === "viaje") return "viaje/mio";
+  if ((a === "hoy" || a === "plan" || a === "progreso") && !hayEntreno()) return "viaje";
+  if (a === "plan" && !planEntreno()) return "hoy";
+  return ruta;
+}
+
 /** A dónde manda una ruta en modo sencillo: no hay Hoy, Plan, Progreso ni lista de Juntos; todo eso es #viaje. Quedan #viaje/mio, #ayuda y
  *  #juntos/<id>[/viaje] o #juntos/persona/<id>. `ruta` va sin «#» y ya con los alias viejos aplicados. */
 function rutaSencillo(ruta) {
@@ -99,7 +118,7 @@ function renderSencillo() {
     return t ? h("section", { class: "sn-viaje ancha" }, h("h2", { class: "sn-n" }, T("sitio.sencillo.mi_viaje")), t) : null;
   }).filter(Boolean);
   const hayGrupos = s.viajes.some((x) => x.tipo === "grupo") || nGrupos() > 0;
-  const feed = hayGrupos ? h("section", { class: "juntos-feed ancha", "data-titulo": T("sitio.sencillo.amigos"), "aria-label": T("sitio.sencillo.amigos") }) : null;
+  const feed = hayGrupos && !navViajes() ? h("section", { class: "juntos-feed ancha", "data-titulo": T("sitio.sencillo.amigos"), "aria-label": T("sitio.sencillo.amigos") }) : null;
   if (feed) pintarFeed(feed);
   raiz.replaceChildren(...[
     DS.boton(T("sitio.sencillo.anotar"), { href: "/caminata/nueva", class: "boton grande ancha" }),

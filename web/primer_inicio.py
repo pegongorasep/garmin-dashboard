@@ -31,6 +31,19 @@ def hechos_de(db: Session, u: Usuario, a_mano: list, tiene_plan: bool) -> Hechos
                   tiene_plan)
 
 
+CAMINAR = ("walking", "casual_walking", "speed_walking")   # typeKey de Garmin que no cuentan como entrenar
+
+
+def entreno(db: Session, u: Usuario, plan: bool) -> bool:
+    """¿Tiene Entreno (V1 de docs/PLAN_VIAJES.md)? Con plan, o con alguna actividad que no sea caminar (de Garmin o a mano)."""
+    if plan:
+        return True
+    if _hay(db, ActividadManual.id, ActividadManual.usuario_id == u.id, ActividadManual.tipo != "caminar"):
+        return True
+    tipo = DatoGarmin.contenido["activityType"]["typeKey"].as_string()
+    return _hay(db, DatoGarmin.id, DatoGarmin.usuario_id == u.id, DatoGarmin.tipo == "actividad", tipo.is_not(None), tipo.not_in(CAMINAR))
+
+
 def tiene_plan(db: Session, u: Usuario) -> bool:
     return db.get(Ajustes, u.id) is not None and not u.sin_plan
 
