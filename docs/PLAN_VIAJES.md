@@ -1,0 +1,170 @@
+# Plan: Viajes primero (2026-12-17)
+
+Acordado con Pedro el 2026-12-17. Interruptor: solo admins (Pedro es el único) y cuentas de prueba. Boceto aprobado: artifact «Así quedaría Viajes»
+(https://claude.ai/artifact/VPKyBH482HE99HsX9nsPu4). Dos pestañas: **Viajes** (junta Hoy y Grupos) y **Entreno**
+(Semana · Plan · Progreso · Cuerpo).
+
+## Reglas para todas las fases
+
+- **Se reusan las piezas que ya existen; no se reescriben.** Cada fase mueve, esconde o achica algo que ya funciona
+  (`renderSencillo`, `tarjetaCamino`, `tarjetaMonitosGrupo`, el chat de `vista_grupo.js`, `pasaporteNodo`, `renderHoy`,
+  `renderPlan`, `renderProgreso`, `cargarPersona`…). Si algo parece pedir una pieza nueva, primero se busca la vieja.
+- **Interruptor.** Hasta la fase V7 todo lo nuevo sale solo a quien tenga el interruptor (`web/interruptor.py`,
+  ver V1). Sin interruptor la app se ve exactamente como hoy (las pruebas actuales pasan sin tocarlas).
+- Lo que se muestra lo decide Python; el JS solo pinta. Textos por i18n (es y en). Altura fija. Sin librerías.
+- Cada fase: un commit, `VERSION` de `site/sw.js` sube en uno (y sus aserciones en `tests/test_autorizar.py` y
+  `tests/test_web_version.py`), pruebas completas con `set -o pipefail`, `git pull --rebase` antes del push.
+- Rutas: se quedan los hash de hoy (`#hoy`, `#plan`, `#progreso`, `#progreso/cuerpo`, `#juntos/<id>`,
+  `#juntos/<id>/chat`, `#juntos/persona/<id>`, `#viaje`, `#viaje/mio`, `#monito`); así las notificaciones y ligas
+  viejas siguen sirviendo. Lo que cambia es qué pestaña se enciende y qué se muestra.
+- `tests/test_pantallas_node.py`: cada fase agrega sus rutas con una cuenta de prueba con interruptor.
+
+## V1 · Interruptor, dos pestañas y rutas
+
+**Python.**
+- `web/interruptor.py` (nuevo, se borra en V8): `def viajes(usuario) -> bool`. Es el único lugar que decide.
+  Regla durante la prueba: `usuario.es_admin or auth.es_correo_prueba(usuario.correo)`.
+- `calculo.ui_modo` agrega, fuera de la caché, `ui.nav = "viajes"` a quien tenga interruptor.
+- `sitio.py` pone `<main data-nav="viajes">` para que la barra no parpadee antes del `data.json`.
+- `ui.entreno` (bool, en `primer_inicio.vacios` o junto a `hechos`): `hechos.plan` o al menos una actividad que no sea
+  caminar (de Garmin o a mano: correr, gym, CrossFit, bici…). Quien solo camina no tiene Entreno (decidido con Pedro).
+- La parte **Plan** de Entreno solo sale con plan (`hechos.plan`). Sin plan, el segmento es «Semana | Progreso | Cuerpo»,
+  `#plan` manda a `#hoy` y el plan se hace desde «Hacer un plan para correr» del ☰ (V6).
+- Al coach (`pref`): ni `ui.nav` ni Viajes; ve como hoy.
+
+**JS (`vistas.js`).**
+- `navViajes()` lee `ui.nav` (antes del `data.json`, `data-nav`).
+- `tabsDef`: con `navViajes()` son **Viajes** (`#viaje`) y **Entreno**. Entreno abre el último segmento visto
+  (de entrada `#hoy`) y queda encendida cuando la vista es hoy, plan o progreso.
+- Sin `ui.entreno`: no hay barra (como el modo sencillo hoy) y `#hoy`, `#plan` y `#progreso` mandan a `#viaje`.
+- Inicio = `#viaje`. `#juntos` (la lista) manda a `#viaje`. `#progreso/viaje` manda a `#viaje/mio`. `rutaPrevia` arranca
+  en `#viaje`.
+- **Segmento de Entreno:** un `DS.segmento` «Semana | Plan | Progreso | Cuerpo» arriba de `vista-hoy`, `vista-plan` y
+  `vista-progreso`. Cada opción cambia el hash (`#hoy`, `#plan`, `#progreso`, `#progreso/cuerpo`). Con `navViajes()`,
+  el segmento propio de Progreso (`#prog-subtabs`) no se pinta.
+- `#viaje` pinta por ahora `renderSencillo()` tal cual, pero sin la sección del feed de amigos.
+
+**Pruebas.** Cuenta con interruptor y plan: `#viaje` y los cuatro segmentos. Cuenta con interruptor y sin
+plan ni corridas: sin barra, `#hoy` manda a `#viaje`. Cuenta sin interruptor: igual que hoy.
+
+## V2 · Lo de arriba de Viajes y la línea de hoy
+
+**Python.**
+- `ui.hoy_linea` (fuera de la caché, solo con interruptor y plan): `{texto, estado}`. Los estados son:
+  - `toca`: «Hoy te toca 40 min suaves · ≈ 5 km para tus 3 viajes»;
+  - `descanso`: «Hoy descansas»;
+  - `hecho`: «Listo por hoy ✓».
+
+  Si un viaje en camino llega a su siguiente ciudad con esos km, se agrega «…y Los Madrugadores llegan a Chichén
+  Itzá». Sale de la sesión de hoy que ya arma el motor y de `falta.km` de `ui.viaje` / `ui.viajes_grupo`.
+- La url del «+»: `ui.primer_inicio.registrar`. Ya existe; solo se revisa que venga a todos los que pueden anotar.
+
+**JS.** Arriba de `#viaje`, en este orden:
+1. el saludo (`saludoHoy`) con el «+» a la derecha;
+2. `avisoKeyRechazada()`;
+3. `invitaciones().arriba`;
+4. `tarjetaTuSemana(d)`;
+5. `tarjetaResultadoCarrera(d)`;
+6. la línea de hoy (toca → `#hoy`).
+
+Al final de Viajes va `invitaciones().abajo`. Quien no tiene `ui.entreno` ve además el botón grande «Anotar caminata»,
+que ya existe en `renderSencillo`.
+
+En Entreno › Semana (`renderHoy` con `navViajes()`) ya no salen:
+- `tarjetaViajeHoy` y `tarjetasViajeGrupo`;
+- `tarjetaTuSemana`; en su lugar queda `resumenSemanaPasada`;
+- `tarjetaResultadoCarrera`;
+- las invitaciones.
+
+La cuenta regresiva, el aviso de zonas y el de repetir se quedan en Semana. En `renderHoySinPlan` pasa lo mismo.
+
+## V3 · Chat chiquito en las tarjetas
+
+**Python.**
+- `GET /api/grupos` agrega a cada grupo `chat: {ultimos: [...2 mensajes armados con chat._armar...], sin_leer}` (una
+  consulta por grupo, máximo 2 filas; los grupos son pocos). Solo con interruptor; sin él, la respuesta no cambia.
+- Orden (`viaje_sencillo.armar`):
+  - primero los grupos en camino; arriba, el que tenga la cosa más nueva, sea actividad o mensaje del chat;
+  - luego los que acaban de llegar;
+  - luego los grupos sin viaje;
+  - **Tu viaje siempre al final**.
+
+**JS.**
+- `DS.chatChico` (en `componentes.js`/`.css`, también en `/diseno`) tiene altura fija con **dos renglones** y debajo
+  «Abrir chat · N nuevos» y el campo para escribir.
+- Los avisos automáticos se pintan con `DS.chatAuto` (tarjetita, con su reacción) y los de persona como burbuja de una
+  línea con `…`.
+- Al enviar se usa el mismo `POST /api/grupos/<id>/chat`: el mensaje entra abajo, el más viejo sale y la altura no
+  cambia.
+- Tocar los mensajes o «Abrir chat» lleva a `#juntos/<id>/chat`. Tocar el nombre o el mapa lleva a `#juntos/<id>`.
+  Tocar un monito o una carita lleva al perfil.
+- Se pone en cada tarjeta de grupo de `sencilloTarjetaGrupo`, también en los grupos sin viaje.
+- Ver el chat chiquito no cuenta como leído; contestar o abrir el chat completo sí (`/chat/leido`, como hoy).
+- **Puntito:** la pestaña Viajes lleva punto cuando algún grupo tiene `sin_leer > 0` y estás en Entreno. Reusa
+  `punto`/`nuevo` de `DS.tabs`.
+
+## V4 · Dentro del grupo y chat completo
+
+- `#juntos/<id>` (con interruptor) ya no tiene el segmento Grupo | Chat. El orden queda así:
+  1. encabezado con el nombre;
+  2. `tarjetaMonitosGrupo`;
+  3. chat chiquito (el mismo de V3);
+  4. `tarjetaViajeGrupo` (mapa con ciudades);
+  5. «Esta semana»: las `tarjetaMiembro` de hoy;
+  6. `tarjetaCorridasGrupo` («Últimas corridas», con reacciones y comentarios), igual que hoy;
+  7. al pie, «Ajustes del grupo · Invitar» (`admin_url`).
+- `#juntos/<id>/chat`: el mismo panel de chat de hoy, a pantalla completa, con «← <grupo>» que regresa a donde venías
+  (Viajes o el grupo). El botón de silenciar se queda en su encabezado. Se reusa `grupoMontar`/`grupoVerPanel`; solo se
+  quita el segmento y se cambia el «volver».
+- El botón «Todos» (lista de grupos) se cambia por «← Viajes».
+
+## V5 · Tu viaje y pasaporte
+
+- `#viaje/mio` (`renderSencilloMio`): el mapa grande y el pasaporte, con «← Viajes».
+- Python marca en el pasaporte `por_ganar`: solo los huecos de rutas que van en camino, sean tuyas o de tus grupos. El
+  resto sale en «Ver todos los sellos (N) ›», que expande debajo (abrir/cerrar; nada más cambia de alto).
+- Ya no hay Progreso › Tu viaje para quien tiene interruptor.
+
+## V6 · Menú ☰, Ajustes y primer inicio
+
+- `menu_de(idioma, "viajes")`:
+  - Tu perfil, Ajustes, Notificaciones, Mi monito;
+  - «Hacer un plan para correr» (`/plan/nuevo`), solo sin plan;
+  - Aprende, Instalar app, Salir;
+  - más el bloque de admin de siempre.
+- **Letra para todos los que tienen interruptor:**
+  - `deps.actual` y `sitio.py` aplican `data-letra` también a ellos;
+  - `/ajustes` lleva un renglón «Tamaño de letra» que va a `/letra`.
+- **Primer inicio:** `perfil.py` manda a `/instalar?siguiente=/` (sin `/modo`) a quien tenga interruptor. No se hace
+  ninguna pregunta.
+
+**→ Rondas de ajuste en el teléfono de Pedro.** Cada cosa que no le late es un commit chico.
+
+## V7 · Pasar a todos
+
+- `interruptor.viajes` regresa `True` para todos. Quien estaba en modo sencillo queda en Viajes sin Entreno (si no
+  tiene plan ni corridas) y conserva su letra.
+- Se publica y Pedro revisa con una cuenta suya y una de prueba de quien solo camina.
+
+## V8 · Limpieza (obligatoria)
+
+Se borra todo lo viejo; nada queda detrás de un interruptor.
+
+- **Interruptor:**
+  - se borran `web/interruptor.py`, `ui.nav`, `data-nav`, `navViajes()` y cada `if` que los usaba;
+  - **prueba nueva** `tests/test_sin_interruptor.py`: falla si existe `web/interruptor.py` o si aparece `interruptor`,
+    `data-nav` o `navViajes` en `web/` o `site/`.
+- **Modo sencillo:**
+  - se borran `/modo` (rutas y `modo.html`), `ui.modo`, `data-modo`, `sencillo()`, `rutaSencillo` y el menú «sencillo»;
+  - también la cuenta «sencillo» de `/admin/uso` y el caso sencillo de `avisos.py`;
+  - `modo.py` se queda solo con `/letra` (renombrado `letra.py`);
+  - `vista_sencillo.js` → `vista_viajes.js` y `viaje_sencillo.py` → `viajes_orden.py`;
+  - migración que borra `usuarios.uso`, con el cambio en `cuenta.py`.
+- **Pestañas viejas:**
+  - fuera la pestaña Grupos (`hayGrupos` en `tabsDef`) y la lista `#juntos` con su feed (`pintarListaGrupos`,
+    `pintarFeed` de la lista, `/api/juntos/nuevo`, `/api/juntos/visto`, la columna `usuarios.juntos_visto` con su
+    migración);
+  - fuera las tarjetas de viaje y Tu semana en Hoy, el segmento Progreso › Tu viaje y el segmento Grupo | Chat.
+- **Textos:** se borran las claves i18n que ya no usa nadie.
+- `AGENTS.md` y `docs/DETALLE_MODULOS.md` quedan al día y este plan pasa a `docs/historial/`.
+- Build local de Pedro (`run_local.sh`): sin datos de viajes, la app abre directo en Entreno.
