@@ -253,6 +253,7 @@ def test_codigo_con_plan_lleva_a_instalar_y_siguiente_malo_va_a_inicio(web_ctx):
     ok = cl.get("/instalar?siguiente=/plan")
     assert ok.status_code == 200 and 'href="/plan"' in ok.text and "Compartir" in ok.text
     assert 'id="inst-toca-android" hidden' in ok.text   # «Toca el botón» solo sale si llegó beforeinstallprompt
+    assert 'id="inst-otro" hidden' in ok.text and "package=com.android.chrome" in ok.text   # DuckDuckGo y otros: «Ábrela en Chrome»
     for malo in ("//evil.com", "https://evil.com", "/\\evil.com", "evil"):
         assert 'href="/"' in cl.get("/instalar", params={"siguiente": malo}).text
 

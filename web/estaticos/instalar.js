@@ -17,6 +17,14 @@
   document.querySelectorAll("a[href]").forEach(function (a) {
     if (a.textContent.trim() === "Ahora no") a.addEventListener("click", function () { try { localStorage.setItem(LLAVE, "1"); } catch (e) {} });
   });
+  // Navegadores que no instalan apps (DuckDuckGo, Firefox, los de dentro de otras apps): solo «Ábrela en Chrome»; Chrome, Samsung y Edge sí instalan.
+  var otroNav = android && (/DuckDuckGo|Firefox|; wv\)|FBAN|FBAV|Instagram|Line\//.test(ua) || !/Chrome\/|SamsungBrowser/.test(ua));
+  var cOtro = document.getElementById("inst-otro");
+  if (otroNav) {
+    if (cOtro) cOtro.hidden = false;
+    ["inst-nota-android", "inst-toca-android", "inst-android"].forEach(function (id) { var x = document.getElementById(id); if (x) x.hidden = true; });
+    return;
+  }
   var evento = null, caja = document.getElementById("inst-android"), nota = document.getElementById("inst-nota-android"), toca = document.getElementById("inst-toca-android");
   window.addEventListener("beforeinstallprompt", function (e) {
     e.preventDefault(); evento = e;
