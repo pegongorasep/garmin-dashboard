@@ -214,6 +214,8 @@ console.log(JSON.stringify({ arriba: cual(i.arriba), abajo: cual(i.abajo) }));
 def _hoy(js, *, tarjeta=None, estado="actual", sesiones=None, extras=()):
     """renderHoy y lo de la sesión, con cada pieza de mentiras que devuelve su nombre."""
     src = (SITE / "app.js").read_text(encoding="utf-8")
+    marca = "// --- cómo vas mejorando ---"   # la sección de semanas vive en vista_semanas.js
+    src = src.replace(marca, (SITE / "vista_semanas.js").read_text(encoding="utf-8") + marca)
     trozo = lambda a, b: src[src.index(a):src.index(b)]   # noqa: E731
     fuente = trozo("const sesionPendiente = ", "// --- cómo vas mejorando ---") + trozo("function renderHoy(d)", "function bloqueCarga(")
     sesiones = [{"id": "a", "estado": "hecha"}, {"id": "b", "estado": "pendiente"}, {"id": "c", "estado": "pendiente"}] if sesiones is None else sesiones
