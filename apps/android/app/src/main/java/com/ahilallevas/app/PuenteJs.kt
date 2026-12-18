@@ -4,7 +4,6 @@ import android.content.Context
 import android.content.Intent
 import android.os.Handler
 import android.os.Looper
-import android.util.Log
 import android.webkit.JavascriptInterface
 
 /** Puente `AhiApp` para la web. Solo se agrega al WebView; la página se verifica al cargar. */
@@ -34,19 +33,19 @@ class PuenteJs(
         contexto.startActivity(hoja)
     }
 
-    /** De A2/A3: por ahora solo registra. */
+    /** Abre la pantalla nativa de salida (o la salida en curso, que ella misma detecta). */
     @JavascriptInterface
     fun salir() {
-        if (confiable()) Log.i(TAG, "salir() (pendiente de A2/A3)")
+        if (!confiable()) return
+        contexto.startActivity(
+            Intent(contexto, SalidaActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+        )
     }
 
     /** La web cerró la sesión: se borra la guardada y se vuelve a la entrada nativa. */
     @JavascriptInterface
     fun sesionCerrada() {
         if (confiable()) principal.post(alSesionCerrada)
-    }
-
-    private companion object {
-        const val TAG = "AhiApp"
     }
 }

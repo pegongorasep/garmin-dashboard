@@ -62,3 +62,42 @@ class ApiAppTest {
         assertTrue(f.cuerpo!!.contains("\"idioma\":\"es\""))
     }
 }
+
+class ApiAppSalidaTest {
+    private class Falso(val resp: RespuestaHttp) : Transporte {
+        var metodo = ""; var url = ""; var cuerpo: String? = null
+        override fun enviar(metodo: String, url: String, cuerpo: String?): RespuestaHttp {
+            this.metodo = metodo; this.url = url; this.cuerpo = cuerpo
+            return resp
+        }
+    }
+
+    @Test fun guardarSalidaLeeLosNumeros() {
+        val f = Falso(RespuestaHttp(200, """{"distancia_m":5100.5,"duracion_s":3840,"movimiento_s":3700,"ritmo_s_km":725.5,"tipo":"correr","actividad_id":42}"""))
+        val r = ApiApp("https://x.com", f).guardarSalida(org.json.JSONObject().put("id", "u"))
+        val s = (r as Resultado.Ok).valor
+        assertEquals("POST", f.metodo)
+        assertEquals("https://x.com/api/app/salida", f.url)
+        assertEquals("correr", s.tipo)
+        assertEquals(42L, s.actividadId)
+        assertEquals(725.5, s.ritmoSKm!!, 0.0)
+    }
+
+    @Test fun ritmoNuloEsNulo() {
+        val f = Falso(RespuestaHttp(200, """{"distancia_m":10,"duracion_s":60,"movimiento_s":0,"ritmo_s_km":null,"tipo":"caminar","actividad_id":1}"""))
+        val s = (ApiApp("https://x.com", f).guardarSalida(org.json.JSONObject()) as Resultado.Ok).valor
+        assertEquals(null, s.ritmoSKm)
+    }
+
+    @Test fun cambiarYDescartar() {
+        val f = Falso(RespuestaHttp(200, "{}"))
+        val api = ApiApp("https://x.com", f)
+        assertTrue(api.cambiarTipo("abc", "caminar") is Resultado.Ok)
+        assertEquals("PATCH", f.metodo)
+        assertEquals("https://x.com/api/app/salida/abc", f.url)
+        assertEquals("""{"tipo":"caminar"}""", f.cuerpo)
+        assertTrue(api.descartarSalida("abc") is Resultado.Ok)
+        assertEquals("DELETE", f.metodo)
+        assertEquals(null, f.cuerpo)
+    }
+}

@@ -1,0 +1,557 @@
+package com.ahilallevas.app
+
+import android.Manifest
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.provider.Settings
+import androidx.activity.ComponentActivity
+import androidx.activity.OnBackPressedCallback
+import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.work.WorkInfo
+import androidx.work.WorkManager
+import java.io.File
+import java.util.UUID
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+// Colores de diseno/tokens.json (tema oscuro), como en Entrada.kt.
+private val Fondo = Color(0xFF111A24)
+private val Superficie = Color(0xFF1A2532)
+private val Tinta = Color(0xFFE9EEF4)
+private val Tinta2 = Color(0xFFC0CBD8)
+private val Acento = Color(0xFF52CFC2)
+private val Aviso = Color(0xFFFF8A80)
+
+/** Lo que muestra el resumen de una salida terminada (números del celular). */
+class DatosResumen(val id: String, val distanciaM: Double, val duracionMs: Long, val trazo: List<PuntoGps>)
+
+private sealed class Fase {
+    object Permisos : Fase()
+    object Lista : Fase()
+    class Bateria(val volver: Fase) : Fase()
+    class Recuperar(val carpeta: CarpetaSalida, val estado: EstadoSalida) : Fase()
+    object Curso : Fase()
+    class Resumen(val datos: DatosResumen) : Fase()
+    class Subida(val datos: DatosResumen) : Fase()
+}
+
+class SalidaActivity : ComponentActivity() {
+    private var fase by mutableStateOf<Fase>(Fase.Lista)
+    private var permisoNegado by mutableStateOf(false)
+    private var sinNotificaciones by mutableStateOf(false)
+
+    private val pedirPermisos =
+        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r ->
+            permisoNegado = r[Manifest.permission.ACCESS_FINE_LOCATION] != true
+            sinNotificaciones = Build.VERSION.SDK_INT >= 33 && r[Manifest.permission.POST_NOTIFICATIONS] == false
+            decidir()
+        }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        decidir()
+        setContent { Contenido() }
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                val f = fase
+                if (f is Fase.Bateria) fase = f.volver else finish()
+            }
+        })
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (fase !is Fase.Bateria) decidir()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (fase is Fase.Permisos) decidir() // volvió de Ajustes
+    }
+
+    // ---------- Decisiones ----------
+
+    private fun decidir() {
+        val actual = SalidaCurso.actual
+        if (actual != null && !actual.estado.terminada) {
+            fase = Fase.Curso
+            return
+        }
+        for (c in CarpetaSalida.todas(filesDir)) {
+            val e = c.leerEstado() ?: continue
+            when {
+                e.terminada && e.guardada -> {
+                    SubidaSalida.encolar(applicationContext, e.id)
+                    fase = Fase.Subida(datosDe(c, e))
+                    return
+                }
+                e.terminada -> {
+                    fase = Fase.Resumen(datosDe(c, e))
+                    return
+                }
+                else -> {
+                    fase = Fase.Recuperar(c, e)
+                    return
+                }
+            }
+        }
+        if (!ServicioSalida.tienePermiso(this)) {
+            fase = Fase.Permisos
+            return
+        }
+        fase = Fase.Lista
+        val prefs = getSharedPreferences("salida", Context.MODE_PRIVATE)
+        if (!prefs.getBoolean("bateria_vista", false)) {
+            prefs.edit().putBoolean("bateria_vista", true).apply()
+            fase = Fase.Bateria(Fase.Lista)
+        }
+    }
+
+    private fun datosDe(c: CarpetaSalida, e: EstadoSalida): DatosResumen {
+        val puntos = c.leerPuntos()
+        val vivo = SalidaEnVivo.desdePuntos(puntos, e)
+        return DatosResumen(e.id, vivo.distanciaM, e.tiempoActivoMs(0), vivo.trazoCopia())
+    }
+
+    private fun pedir() {
+        val lista = mutableListOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+        if (Build.VERSION.SDK_INT >= 33) lista.add(Manifest.permission.POST_NOTIFICATIONS)
+        pedirPermisos.launch(lista.toTypedArray())
+    }
+
+    private fun abrirAjustes() {
+        startActivity(
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)),
+        )
+    }
+
+    private fun empezar() {
+        if (!ServicioSalida.tienePermiso(this)) {
+            fase = Fase.Permisos
+            return
+        }
+        val ahora = System.currentTimeMillis()
+        val estado = EstadoSalida(UUID.randomUUID().toString(), ahora, java.time.ZoneId.systemDefault().id)
+        val carpeta = CarpetaSalida(File(CarpetaSalida.raiz(filesDir), estado.id))
+        carpeta.guardarEstado(estado)
+        SalidaCurso.actual = SalidaActiva(carpeta, estado, emptyList())
+        ServicioSalida.arrancar(this)
+        fase = Fase.Curso
+    }
+
+    private fun seguirRecuperada(c: CarpetaSalida, e: EstadoSalida) {
+        if (!ServicioSalida.tienePermiso(this)) {
+            fase = Fase.Permisos
+            return
+        }
+        val puntos = c.leerPuntos()
+        val ultimo = e.inicioMs + (puntos.lastOrNull()?.tMs ?: 0L)
+        val nuevo = e.recuperar(ultimo, System.currentTimeMillis())
+        c.guardarEstado(nuevo)
+        SalidaCurso.actual = SalidaActiva(c, nuevo, puntos)
+        ServicioSalida.arrancar(this)
+        fase = Fase.Curso
+    }
+
+    private fun terminarRecuperada(c: CarpetaSalida, e: EstadoSalida) {
+        val ultimo = e.inicioMs + (c.leerPuntos().lastOrNull()?.tMs ?: 0L)
+        val fin = e.terminar(ultimo)
+        c.guardarEstado(fin)
+        fase = Fase.Resumen(datosDe(c, fin))
+    }
+
+    private fun terminar() {
+        val s = SalidaCurso.actual ?: return
+        val e = s.terminar()
+        SalidaCurso.actual = null
+        ServicioSalida.detener(this)
+        fase = Fase.Resumen(datosDe(s.carpeta, e))
+    }
+
+    private fun guardar(d: DatosResumen) {
+        val c = CarpetaSalida(File(CarpetaSalida.raiz(filesDir), d.id))
+        val e = c.leerEstado() ?: return
+        c.guardarEstado(e.copy(guardada = true))
+        SubidaSalida.encolar(applicationContext, d.id)
+        fase = Fase.Subida(d)
+    }
+
+    private fun descartar(id: String) {
+        CarpetaSalida(File(CarpetaSalida.raiz(filesDir), id)).borrar()
+        decidir()
+    }
+
+    private fun abrirBateria() {
+        val f = fase
+        fase = Fase.Bateria(f)
+    }
+
+    /** Solo si la persona toca el botón. Se usa la pantalla de ajustes (no pide permiso especial en Play). */
+    private fun abrirAjustesBateria() {
+        try {
+            startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+        } catch (e: ActivityNotFoundException) {
+            abrirAjustes()
+        }
+    }
+
+    // ---------- Pantallas ----------
+
+    @Composable
+    private fun Contenido() {
+        Column(Modifier.fillMaxSize().background(Fondo).systemBarsPadding().padding(horizontal = 24.dp)) {
+            when (val f = fase) {
+                Fase.Permisos -> PantallaPermisos()
+                Fase.Lista -> PantallaLista()
+                is Fase.Bateria -> PantallaBateria(f)
+                is Fase.Recuperar -> PantallaRecuperar(f)
+                Fase.Curso -> PantallaCurso()
+                is Fase.Resumen -> PantallaResumen(f.datos)
+                is Fase.Subida -> PantallaSubida(f.datos)
+            }
+        }
+    }
+
+    @Composable
+    private fun PantallaPermisos() = Centrado {
+        Titulo(stringResource(R.string.salida_permisos_titulo))
+        Parrafo(stringResource(R.string.salida_permisos_ubicacion))
+        if (Build.VERSION.SDK_INT >= 33) Parrafo(stringResource(R.string.salida_permisos_notif))
+        if (permisoNegado) {
+            Spacer(Modifier.height(8.dp))
+            Text(stringResource(R.string.salida_permiso_negado), color = Aviso, textAlign = TextAlign.Center)
+            Spacer(Modifier.height(12.dp))
+            Lleno(stringResource(R.string.salida_ir_ajustes)) { abrirAjustes() }
+            Spacer(Modifier.height(8.dp))
+            Contorno(stringResource(R.string.salida_permisos_continuar)) { pedir() }
+        } else {
+            Spacer(Modifier.height(16.dp))
+            Lleno(stringResource(R.string.salida_permisos_continuar)) { pedir() }
+        }
+        Spacer(Modifier.height(8.dp))
+        TextButton(onClick = { finish() }) { Text(stringResource(R.string.salida_cerrar), color = Tinta2) }
+    }
+
+    @Composable
+    private fun PantallaLista() = Centrado {
+        Titulo(stringResource(R.string.salida_lista_titulo))
+        if (sinNotificaciones) {
+            Text(stringResource(R.string.salida_notif_negada), color = Tinta2, textAlign = TextAlign.Center, fontSize = 13.sp)
+            Spacer(Modifier.height(12.dp))
+        }
+        Spacer(Modifier.height(16.dp))
+        Lleno(stringResource(R.string.salida_empezar)) { empezar() }
+        Spacer(Modifier.height(8.dp))
+        TextButton(onClick = { abrirBateria() }) {
+            Text(stringResource(R.string.salida_bateria_link), color = Tinta2, fontSize = 13.sp)
+        }
+        TextButton(onClick = { finish() }) { Text(stringResource(R.string.salida_cerrar), color = Tinta2) }
+    }
+
+    @Composable
+    private fun PantallaBateria(f: Fase.Bateria) = Centrado {
+        Titulo(stringResource(R.string.salida_bateria_titulo))
+        Parrafo(stringResource(R.string.salida_bateria_texto))
+        Spacer(Modifier.height(16.dp))
+        Lleno(stringResource(R.string.salida_bateria_abrir)) { abrirAjustesBateria() }
+        Spacer(Modifier.height(8.dp))
+        Contorno(stringResource(R.string.salida_bateria_entendido)) { fase = f.volver }
+    }
+
+    @Composable
+    private fun PantallaRecuperar(f: Fase.Recuperar) = Centrado {
+        Titulo(stringResource(R.string.salida_recuperar_titulo))
+        Parrafo(stringResource(R.string.salida_recuperar_texto))
+        Spacer(Modifier.height(16.dp))
+        Lleno(stringResource(R.string.salida_recuperar_seguir)) { seguirRecuperada(f.carpeta, f.estado) }
+        Spacer(Modifier.height(8.dp))
+        Contorno(stringResource(R.string.salida_terminar)) { terminarRecuperada(f.carpeta, f.estado) }
+    }
+
+    @Composable
+    private fun PantallaCurso() {
+        val salida = SalidaCurso.actual
+        if (salida == null) {
+            LaunchedEffect(Unit) { decidir() }
+            return
+        }
+        val vista by salida.vista.collectAsState()
+        var ahora by remember { mutableLongStateOf(System.currentTimeMillis()) }
+        var confirmar by remember { mutableStateOf(false) }
+        LaunchedEffect(Unit) {
+            while (true) {
+                ahora = System.currentTimeMillis()
+                delay(1_000)
+            }
+        }
+        val trazo = remember(vista.version) { salida.vivo.trazoCopia() }
+        val pausado = vista.estado.pausado
+
+        Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Spacer(Modifier.height(24.dp))
+            Text(
+                FormatoSalida.tiempo(vista.estado.tiempoActivoMs(ahora)),
+                color = Tinta, fontSize = 64.sp, fontWeight = FontWeight.Bold,
+            )
+            if (pausado) Text(stringResource(R.string.salida_en_pausa), color = Acento, fontSize = 16.sp)
+            Spacer(Modifier.height(8.dp))
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text(FormatoSalida.distancia(vista.distanciaM), color = Tinta, fontSize = 36.sp, fontWeight = FontWeight.SemiBold)
+                Text(" km", color = Tinta2, fontSize = 18.sp, modifier = Modifier.padding(bottom = 5.dp))
+            }
+            // Altura fija: el ritmo tiene su ranura aunque no se muestre.
+            Box1(Modifier.height(28.dp)) {
+                vista.ritmoSKm?.let {
+                    Text(
+                        stringResource(R.string.salida_ritmo, FormatoSalida.ritmo(it)),
+                        color = Tinta2, fontSize = 18.sp,
+                    )
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            DibujoCaminito(trazo, Modifier.weight(1f).fillMaxWidth())
+            Spacer(Modifier.height(12.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Contorno(
+                    stringResource(if (pausado) R.string.salida_seguir else R.string.salida_pausa),
+                    Modifier.weight(1f),
+                ) { if (pausado) salida.seguir() else salida.pausar() }
+                Lleno(stringResource(R.string.salida_terminar), Modifier.weight(1f)) { confirmar = true }
+            }
+            TextButton(onClick = { abrirBateria() }) {
+                Text(stringResource(R.string.salida_bateria_link), color = Tinta2, fontSize = 13.sp)
+            }
+        }
+        if (confirmar) {
+            AlertDialog(
+                onDismissRequest = { confirmar = false },
+                title = { Text(stringResource(R.string.salida_confirma_titulo)) },
+                confirmButton = {
+                    TextButton(onClick = { confirmar = false; terminar() }) {
+                        Text(stringResource(R.string.salida_terminar), color = Acento)
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { confirmar = false }) {
+                        Text(stringResource(R.string.salida_cancelar), color = Tinta2)
+                    }
+                },
+                containerColor = Superficie, titleContentColor = Tinta,
+            )
+        }
+    }
+
+    @Composable
+    private fun PantallaResumen(d: DatosResumen) {
+        var descartando by remember { mutableStateOf(false) }
+        Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Spacer(Modifier.height(24.dp))
+            Titulo(stringResource(R.string.salida_resumen_titulo))
+            Numeros(d.distanciaM, d.duracionMs)
+            Spacer(Modifier.height(12.dp))
+            DibujoCaminito(d.trazo, Modifier.weight(1f).fillMaxWidth())
+            Spacer(Modifier.height(12.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Contorno(stringResource(R.string.salida_descartar), Modifier.weight(1f)) { descartando = true }
+                Lleno(stringResource(R.string.salida_guardar), Modifier.weight(1f)) { guardar(d) }
+            }
+            Spacer(Modifier.height(12.dp))
+        }
+        if (descartando) {
+            AlertDialog(
+                onDismissRequest = { descartando = false },
+                title = { Text(stringResource(R.string.salida_descartar_titulo)) },
+                text = { Text(stringResource(R.string.salida_descartar_texto)) },
+                confirmButton = {
+                    TextButton(onClick = { descartando = false; descartar(d.id) }) {
+                        Text(stringResource(R.string.salida_descartar), color = Aviso)
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { descartando = false }) {
+                        Text(stringResource(R.string.salida_cancelar), color = Tinta2)
+                    }
+                },
+                containerColor = Superficie, titleContentColor = Tinta, textContentColor = Tinta2,
+            )
+        }
+    }
+
+    @Composable
+    private fun PantallaSubida(d: DatosResumen) {
+        val ctx = applicationContext
+        val scope = rememberCoroutineScope()
+        var servidor by remember { mutableStateOf<SalidaServidor?>(null) }
+        var tipo by remember { mutableStateOf<String?>(null) }
+        var falloCambio by remember { mutableStateOf(false) }
+        LaunchedEffect(d.id) {
+            WorkManager.getInstance(ctx).getWorkInfosForUniqueWorkFlow(SubidaSalida.nombre(d.id)).collect { lista ->
+                val ok = lista.firstOrNull { it.state == WorkInfo.State.SUCCEEDED }
+                if (ok != null && servidor == null) {
+                    servidor = SubidaSalida.servidorDe(ok.outputData)
+                    tipo = servidor?.tipo
+                }
+            }
+        }
+        Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Spacer(Modifier.height(24.dp))
+            Titulo(stringResource(R.string.salida_resumen_titulo))
+            val s = servidor
+            if (s == null) {
+                Numeros(d.distanciaM, d.duracionMs)
+                Text(stringResource(R.string.salida_por_subir), color = Acento, fontSize = 14.sp)
+            } else {
+                Numeros(s.distanciaM, (s.movimientoS * 1000).toLong().takeIf { it > 0 } ?: (s.duracionS * 1000).toLong())
+                s.ritmoSKm?.let {
+                    Text(stringResource(R.string.salida_ritmo, FormatoSalida.ritmo(it)), color = Tinta2, fontSize = 16.sp)
+                }
+                Spacer(Modifier.height(8.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        stringResource(if (tipo == "correr") R.string.salida_tipo_corrida else R.string.salida_tipo_caminata),
+                        color = Tinta, fontSize = 20.sp, fontWeight = FontWeight.SemiBold,
+                    )
+                    TextButton(onClick = {
+                        val nuevo = if (tipo == "correr") "caminar" else "correr"
+                        scope.launch {
+                            val r = withContext(Dispatchers.IO) { apiConSesion()?.cambiarTipo(d.id, nuevo) }
+                            if (r is Resultado.Ok) { tipo = nuevo; falloCambio = false } else falloCambio = true
+                        }
+                    }) { Text(stringResource(R.string.salida_cambiar), color = Tinta2, fontSize = 13.sp) }
+                }
+                if (falloCambio) Text(stringResource(R.string.salida_cambiar_error), color = Aviso, fontSize = 13.sp)
+            }
+            Spacer(Modifier.height(12.dp))
+            DibujoCaminito(d.trazo, Modifier.weight(1f).fillMaxWidth())
+            Spacer(Modifier.height(12.dp))
+            Lleno(stringResource(R.string.salida_cerrar)) { finish() }
+            Spacer(Modifier.height(12.dp))
+        }
+    }
+
+    private fun apiConSesion(): ApiApp? {
+        val sesion = AlmacenSesion(applicationContext).leer() ?: return null
+        return ApiApp(BuildConfig.BASE_URL, TransporteHttp(Urls.userAgent("Android", BuildConfig.VERSION_NAME), sesion))
+    }
+
+    // ---------- Piezas ----------
+
+    @Composable
+    private fun Numeros(distanciaM: Double, duracionMs: Long) {
+        Text(FormatoSalida.tiempo(duracionMs), color = Tinta, fontSize = 48.sp, fontWeight = FontWeight.Bold)
+        Row(verticalAlignment = Alignment.Bottom) {
+            Text(FormatoSalida.distancia(distanciaM), color = Tinta, fontSize = 32.sp, fontWeight = FontWeight.SemiBold)
+            Text(" km", color = Tinta2, fontSize = 16.sp, modifier = Modifier.padding(bottom = 4.dp))
+        }
+    }
+
+    @Composable
+    private fun DibujoCaminito(puntos: List<PuntoGps>, modifier: Modifier) {
+        Canvas(modifier.background(Superficie, RoundedCornerShape(16.dp))) {
+            if (puntos.isEmpty()) return@Canvas
+            val m = 20.dp.toPx()
+            val xy = Caminito.proyectar(puntos, size.width, size.height, m)
+            val ruta = Path()
+            xy.forEachIndexed { i, (x, y) -> if (i == 0) ruta.moveTo(x, y) else ruta.lineTo(x, y) }
+            drawPath(ruta, Acento, style = Stroke(width = 4.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+            val fin = xy.last()
+            drawCircle(Tinta, 6.dp.toPx(), Offset(fin.first, fin.second))
+        }
+    }
+
+    @Composable
+    private fun Box1(modifier: Modifier, contenido: @Composable () -> Unit) {
+        Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+            contenido()
+        }
+    }
+
+    @Composable
+    private fun Centrado(contenido: @Composable () -> Unit) {
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) { contenido() }
+    }
+
+    @Composable
+    private fun Titulo(texto: String) {
+        Text(texto, color = Tinta, fontSize = 24.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(12.dp))
+    }
+
+    @Composable
+    private fun Parrafo(texto: String) {
+        Text(texto, color = Tinta2, fontSize = 15.sp, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(10.dp))
+    }
+
+    @Composable
+    private fun Lleno(texto: String, modifier: Modifier = Modifier.fillMaxWidth(), alTocar: () -> Unit) {
+        Button(
+            onClick = alTocar,
+            modifier = modifier.height(52.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = Acento, contentColor = Fondo),
+        ) { Text(texto, fontSize = 16.sp, fontWeight = FontWeight.SemiBold) }
+    }
+
+    @Composable
+    private fun Contorno(texto: String, modifier: Modifier = Modifier.fillMaxWidth(), alTocar: () -> Unit) {
+        OutlinedButton(
+            onClick = alTocar,
+            modifier = modifier.height(52.dp),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = Tinta),
+        ) { Text(texto, fontSize = 16.sp) }
+    }
+}

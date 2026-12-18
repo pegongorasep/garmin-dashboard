@@ -17,6 +17,16 @@ sealed class Resultado<out T> {
 
 data class Sesion(val valor: String, val nuevo: Boolean)
 
+/** Lo que el servidor calcula de una salida guardada. `tipo` es «caminar» o «correr». */
+data class SalidaServidor(
+    val distanciaM: Double,
+    val duracionS: Double,
+    val movimientoS: Double,
+    val ritmoSKm: Double?,
+    val tipo: String,
+    val actividadId: Long,
+)
+
 data class RespuestaHttp(val codigo: Int, val cuerpo: String)
 
 /** Transporte: método, URL completa, cuerpo JSON (o null). Se cambia en las pruebas. */
@@ -25,7 +35,7 @@ fun interface Transporte {
 }
 
 /** Transporte real con `HttpURLConnection` (llamar desde `Dispatchers.IO`). */
-class TransporteHttp(private val userAgent: String) : Transporte {
+class TransporteHttp(private val userAgent: String, private val sesion: String? = null) : Transporte {
     override fun enviar(metodo: String, url: String, cuerpo: String?): RespuestaHttp {
         val c = URL(url).openConnection() as HttpURLConnection
         try {
@@ -34,6 +44,7 @@ class TransporteHttp(private val userAgent: String) : Transporte {
             c.readTimeout = 20_000
             c.setRequestProperty("User-Agent", userAgent)
             c.setRequestProperty("Accept", "application/json")
+            if (sesion != null) c.setRequestProperty("Cookie", "sesion=$sesion")
             if (cuerpo != null) {
                 c.doOutput = true
                 c.setRequestProperty("Content-Type", "application/json")
@@ -66,6 +77,17 @@ class ApiApp(private val base: String, private val transporte: Transporte) {
     fun google(idToken: String, nonce: String): Resultado<Sesion> =
         llamar("POST", "/api/app/google", JSONObject().put("id_token", idToken).put("nonce", nonce), ::sesionDe)
 
+    /** Guarda una salida (cookie `sesion` en el transporte). Idempotente por `id`. */
+    fun guardarSalida(cuerpo: JSONObject): Resultado<SalidaServidor> =
+        llamar("POST", "/api/app/salida", cuerpo, ::salidaDe)
+
+    /** El «cambiar»: `tipo` es «caminar» o «correr». */
+    fun cambiarTipo(id: String, tipo: String): Resultado<Unit> =
+        llamar("PATCH", "/api/app/salida/$id", JSONObject().put("tipo", tipo)) { Unit }
+
+    fun descartarSalida(id: String): Resultado<Unit> =
+        llamar("DELETE", "/api/app/salida/$id", null) { Unit }
+
     private fun <T : Any> llamar(
         metodo: String,
         ruta: String,
@@ -93,6 +115,19 @@ class ApiApp(private val base: String, private val transporte: Transporte) {
     }
 
     companion object {
+        fun salidaDe(j: JSONObject): SalidaServidor? {
+            val tipo = j.optString("tipo")
+            if (tipo.isEmpty() || !j.has("distancia_m")) return null
+            return SalidaServidor(
+                distanciaM = j.optDouble("distancia_m", 0.0),
+                duracionS = j.optDouble("duracion_s", 0.0),
+                movimientoS = j.optDouble("movimiento_s", 0.0),
+                ritmoSKm = if (j.isNull("ritmo_s_km") || !j.has("ritmo_s_km")) null else j.optDouble("ritmo_s_km"),
+                tipo = tipo,
+                actividadId = j.optLong("actividad_id", 0),
+            )
+        }
+
         fun sesionDe(j: JSONObject): Sesion? {
             val valor = j.optString("sesion")
             if (valor.isEmpty()) return null

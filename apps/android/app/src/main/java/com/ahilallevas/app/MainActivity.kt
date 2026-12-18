@@ -70,6 +70,7 @@ class MainActivity : ComponentActivity() {
         installSplashScreen()
         super.onCreate(savedInstanceState)
         almacen = AlmacenSesion(applicationContext)
+        SubidaSalida.reencolarPendientes(applicationContext)
         val base = BuildConfig.BASE_URL
         val api = ApiApp(base, TransporteHttp(Urls.userAgent("Android", BuildConfig.VERSION_NAME)))
 
