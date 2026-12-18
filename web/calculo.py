@@ -30,7 +30,12 @@ INSTALAR_URL = "/instalar?ver=1"   # desde el ☰: la página sale aunque haya d
 
 def menu_de(idioma: str = "es", modo: str = "completo") -> list[dict]:
     """Lo que pinta el JS junto al ?; el plan vive en la pestaña Plan. `modo` sencillo: solo lo de caminar con amigos."""
-    if modo == "sencillo":
+    if modo in ("viajes", "viajes_plan"):   # V6 de docs/PLAN_VIAJES.md: «viajes_plan» = el mismo menú más «Hacer un plan para correr» (sin plan)
+        claves = [("perfil", "/perfil"), ("ajustes", "/ajustes"), ("notificaciones", "/notificaciones"), ("monito", "/#monito")]
+        if modo == "viajes_plan":
+            claves.append(("plan_nuevo", "/plan/nuevo"))
+        claves += [("aprende", "/aprende"), ("instalar", INSTALAR_URL), ("salir", "/salir")]
+    elif modo == "sencillo":
         claves = (("perfil", "/perfil"), ("letra", "/letra"), ("notificaciones", "/notificaciones"), ("entrenar", "/modo"),
                   ("reloj", "/bienvenida"), ("instalar", INSTALAR_URL), ("salir", "/salir"))
     else:
@@ -38,10 +43,11 @@ def menu_de(idioma: str = "es", modo: str = "completo") -> list[dict]:
     return [{"texto": i18n.t(f"web.menu.{k}", idioma), "url": u} for k, u in claves]
 
 
-def ui_modo(usuario, idioma: str = "es") -> dict:
+def ui_modo(usuario, idioma: str = "es", tiene_plan: bool = True) -> dict:
     """Lo que `sitio.data_de` agrega a `ui` (fuera de la caché) para la propia persona: modo, letra (solo sencillo) y su ☰."""
     if interruptor.viajes(usuario):   # la barra Viajes | Entreno gana sobre el modo sencillo (V1 de docs/PLAN_VIAJES.md)
-        return {"modo": "completo", "nav": "viajes"}
+        return {"modo": "completo", "nav": "viajes", "menu": menu_de(idioma, "viajes" if tiene_plan else "viajes_plan"),
+                "letra": usuario.letra if usuario.letra in ("grande", "muy_grande") else "normal"}
     if (usuario.uso or "") != "sencillo":
         return {"modo": "completo"}
     return {"modo": "sencillo", "letra": usuario.letra if usuario.letra in ("grande", "muy_grande") else "normal",

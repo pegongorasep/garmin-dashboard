@@ -76,3 +76,66 @@ def test_entreno_con_corrida_gimnasio_o_plan(web_ctx):
     assert _entreno(web_ctx, garmin=["walking", "running"]) is True
     assert _entreno(web_ctx, manuales=["caminar", "gimnasio"]) is True
     assert _entreno(web_ctx, plan=True) is True
+
+
+# V6: menú ☰, letra para todos y primer inicio sin preguntas
+
+def _urls(ui):
+    return [i["url"] for i in ui["menu"]]
+
+
+def test_menu_viajes_con_y_sin_plan(web_ctx):
+    _, valor = _sesion(web_ctx, "jefe6@ejemplo.com", es_admin=True)
+    esperado = ["/perfil", "/ajustes", "/notificaciones", "/#monito", "/aprende", "/instalar?ver=1", "/salir"]
+    with web_ctx.sesiones() as db:
+        u = db.query(Usuario).filter_by(correo="jefe6@ejemplo.com").one()
+        con_plan = primer_inicio.tiene_plan(db, u)
+    ui_p = _cliente(web_ctx, valor).get("/data.json").json()["ui"]
+    assert ("/plan/nuevo" in _urls(ui_p)) == (not con_plan)
+    assert [u for u in _urls(ui_p) if u != "/plan/nuevo"] == esperado
+    assert ui_p["menu_admin"]["items"]   # el bloque de admin de siempre
+
+
+def test_menu_viajes_sin_plan_ofrece_hacerlo_y_con_plan_no(web_ctx):
+    from web import calculo
+    sin = [i["url"] for i in calculo.menu_de("es", "viajes_plan")]
+    con = [i["url"] for i in calculo.menu_de("es", "viajes")]
+    assert sin.index("/plan/nuevo") == con.index("/aprende") and "/plan/nuevo" not in con
+
+
+def test_sin_interruptor_el_menu_es_el_de_hoy(web_ctx):
+    from web import calculo
+    _, valor = _sesion(web_ctx, "normal6@ejemplo.com")
+    ui = _cliente(web_ctx, valor).get("/data.json").json()["ui"]
+    assert ui["menu"] == calculo.menu_de("es") and "menu_admin" not in ui and "letra" not in ui
+
+
+def test_letra_para_quien_tiene_el_interruptor(web_ctx):
+    _, valor = _sesion(web_ctx, "letra6@prueba.test", letra="grande")
+    cl = _cliente(web_ctx, valor)
+    assert cl.get("/data.json").json()["ui"]["letra"] == "grande"
+    assert 'data-letra="grande"' in cl.get("/").text
+    assert 'data-letra="grande"' in cl.get("/ajustes").text
+    _, otro = _sesion(web_ctx, "sinletra6@ejemplo.com", letra="grande")
+    assert "data-letra" not in _cliente(web_ctx, otro).get("/").text
+
+
+def test_ajustes_trae_el_renglon_de_letra_solo_con_interruptor(web_ctx):
+    _, valor = _sesion(web_ctx, "aj6@prueba.test")
+    _, otro = _sesion(web_ctx, "aj6n@ejemplo.com")
+    assert "/letra?volver=ajustes" in _cliente(web_ctx, valor).get("/ajustes").text
+    assert "/letra?volver=ajustes" not in _cliente(web_ctx, otro).get("/ajustes").text
+    cl = _cliente(web_ctx, valor)
+    pag = cl.get("/letra?volver=ajustes").text
+    assert 'name="volver" value="ajustes"' in pag
+    from tests.test_web_perfil import csrf_de
+    r = cl.post("/letra", data={"csrf": csrf_de(pag), "letra": "muy_grande", "volver": "ajustes"})
+    assert r.status_code == 303 and r.headers["location"] == "/ajustes"
+
+
+def test_primer_inicio_con_interruptor_va_a_instalar_y_sin_el_a_modo(web_ctx):
+    from tests.test_web_perfil import enviar, usuario_sin_nombre
+    _, cl = usuario_sin_nombre(web_ctx, "p6@prueba.test")
+    assert enviar(cl).headers["location"] == "/instalar?siguiente=/"
+    _, cl2 = usuario_sin_nombre(web_ctx, "p6@ejemplo.com")
+    assert enviar(cl2).headers["location"] == "/modo?primera=1"

@@ -6,6 +6,7 @@
 <p class="pag-s">{{ t("letra.ayuda") }}</p>
 <form class="pila modo-botones" method="post" action="/letra">
   <input type="hidden" name="csrf" value="{{ csrf }}">
+  {% if volver %}<input type="hidden" name="volver" value="{{ volver }}">{% endif %}
   {% if primera %}<input type="hidden" name="primera" value="1">{% endif %}
   {% for l in letras %}
   <button class="boton{{ '' if l == elegida else ' sec' }} letra-{{ l }}" type="submit" name="letra" value="{{ l }}"{% if l == elegida %} aria-pressed="true"{% endif %}>
@@ -14,5 +15,5 @@
   </button>
   {% endfor %}
 </form>
-{% if not primera %}<div class="acciones">{{ boton(t("modo.volver"), "texto", href="/") }}</div>{% endif %}
+{% if not primera %}<div class="acciones">{{ boton(t("modo.volver"), "texto", href="/ajustes" if volver else "/") }}</div>{% endif %}
 {% endblock %}

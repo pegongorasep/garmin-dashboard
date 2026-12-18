@@ -54,8 +54,9 @@ def letra_get(request: Request, usuario=Depends(actual)):
     if usuario is None:
         return RedirectResponse("/entrar", 303)
     primera = _primera(request.query_params.get("primera"))
+    volver = "ajustes" if request.query_params.get("volver") == "ajustes" else ""   # el renglón de Ajustes regresa ahí
     elegida = usuario.letra if usuario.letra in LETRAS else ("grande" if primera else "normal")   # de entrada, Grande
-    return render(request, "letra.html", atleta=usuario, pref="", primera=primera, elegida=elegida, letras=LETRAS)
+    return render(request, "letra.html", atleta=usuario, pref="", primera=primera, elegida=elegida, letras=LETRAS, volver=volver)
 
 
 @router.post("/letra")
@@ -64,4 +65,6 @@ def letra_post(form=Depends(formulario), usuario=Depends(actual), db: Session = 
         return RedirectResponse("/entrar", 303)
     usuario.letra = letra_valida(form.get("letra"))
     db.commit()
+    if form.get("volver") == "ajustes":
+        return RedirectResponse("/ajustes", 303)
     return RedirectResponse(INSTALAR if _primera(form.get("primera")) else "/", 303)

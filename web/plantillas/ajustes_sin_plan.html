@@ -5,6 +5,7 @@
 {% set seccion = "general" %}{% include "_nav.html" %}
 <h1 class="pag-t">{{ t("aj.titulo") }}</h1>
 <p class="acciones pag-s">{{ ((atleta.nombre or "") ~ " " ~ (atleta.apellido or ""))|trim }} {{ boton(t("perfil.editar"), "texto", chico=True, href="/perfil") }}</p>
+{% if letra_fila %}<p class="acciones pag-s">{{ t("web.menu.letra") }} {{ boton(t("comun.editar"), "texto", chico=True, href="/letra?volver=ajustes") }}</p>{% endif %}
 {% call tarjeta() %}
   <div class="texto">
   <h2 class="pag-h">{{ t("aj.sp_t") }}</h2>

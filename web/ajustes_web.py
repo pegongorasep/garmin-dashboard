@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 from dashboard import i18n
 from dashboard.ajustes import SENSORES, ConfigError, normalizar_config
 
-from . import cambios
+from . import cambios, interruptor
 from . import cuerpo_forma as cf
 from . import cuerpo_importar as ci
 from . import formatos
@@ -109,7 +109,8 @@ def diferencias(viejo: dict, nuevo: dict) -> list[str]:  # etiquetas en español
 def contexto_ajustes(db, atleta: Usuario, usuario: Usuario, crudo: dict, valores: dict | None = None, **extra) -> dict:
     return {"atleta": atleta, "pref": prefijo(usuario, atleta), "v": valores or valores_form(crudo, atleta), "zonas":
             sorted(set(ZONAS) | {(crudo.get("perfil") or {}).get("zona_horaria", "America/Merida")}),
-            "sensores": SENSORES, "errores": {}, "error": None, **extra}
+            "sensores": SENSORES, "errores": {}, "error": None,
+            "letra_fila": interruptor.viajes(usuario) and atleta.id == usuario.id, **extra}
 
 
 def campo_del_error(mensaje: str):
@@ -158,6 +159,7 @@ def pantalla_ajustes(request, usuario, db, atleta_id, **extra):
     crudo = crudo_de(db, atleta)
     if crudo is None:
         return render(request, "ajustes_sin_plan.html", atleta=atleta, pref=prefijo(usuario, atleta),
+                      letra_fila=interruptor.viajes(usuario) and atleta.id == usuario.id,
                       **garmin_extra(request, db, usuario, atleta))
     return render(request, "ajustes.html", **contexto_ajustes(db, atleta, usuario, crudo, ok=request.query_params.get("ok"),
                   **garmin_extra(request, db, usuario, atleta), **extra))
