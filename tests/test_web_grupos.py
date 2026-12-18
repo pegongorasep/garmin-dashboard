@@ -417,3 +417,39 @@ def test_invitar_es_un_boton_que_copia_la_liga(web_ctx):
     t = post(a, f"/grupos/{gid}/invitar").text
     assert re.search(r'<code data-liga hidden>[^<]*/grupos/unirse/[\w-]+</code>', t)   # no se ve: la copia el botón
     assert "data-copiar" in t and "/estaticos/copiar_liga.js" in t
+
+
+def test_cada_quien_orden_lineas_y_privacidad(web_ctx):
+    from web import grupos_resumen as gr
+
+    def par(i, nombre, comparte=True, estado="ok"):
+        return (MiembroGrupo(grupo_id=1, usuario_id=i), Usuario(id=i, correo=f"{nombre}@x.com", compartir_actividades=comparte)), nombre
+
+    def tarj(i, km=0, otras=None, estado="ok"):
+        return {"usuario_id": i, "estado": estado, "semana": None if estado == "pausa" else {"km": km, "minutos": 0, "otras": otras or {}, "extra_min": 0}}
+
+    ps = [par(1, "Zeta"), par(2, "Ana"), par(3, "Beto"), par(4, "Cris", comparte=False), par(5, "Dana"), par(6, "Eli")]
+    miembros = [p for p, _ in ps]
+    nombres = {u.id: n for (_, u), n in ps}
+    tarjetas = {1: tarj(1, 14.2, {"gym": 2, "crossfit": 1}), 2: tarj(2, 14.2), 3: tarj(3, 0, {"gym": 1}), 4: tarj(4, 99.0, {"gym": 5}),
+                5: tarj(5), 6: tarj(6, estado="pausa")}
+    r = gr.cada_quien(miembros, tarjetas, {"km": 28.4, "minutos": 0}, "es", nombres, {1}, lambda n: n[:1])
+    assert [f["nombre"] for f in r["filas"]] == ["Zeta", "Ana", "Beto", "Cris", "Dana", "Eli"]
+    assert r["resumen"] == "6 personas · 28.4 km juntos"
+    por = {f["nombre"]: f for f in r["filas"]}
+    assert por["Zeta"]["linea"] == "14.2 km · 2 gym · 1 CrossFit" and por["Zeta"]["foto"] == "/perfil/foto/1" and por["Ana"]["foto"] is None
+    assert por["Ana"]["linea"] == "14.2 km" and por["Beto"]["linea"] == "1 gym" and por["Dana"]["linea"] == "Aún nada esta semana"
+    assert por["Eli"]["linea"] == "En pausa"
+    assert por["Cris"]["linea"] == "" and por["Cris"]["iniciales"] == "C"   # no comparte actividades: sin números
+
+
+def test_cada_quien_solo_con_el_interruptor(web_ctx):
+    a, b, gid, ua, ub = _dos(web_ctx)
+    assert "cada_quien" not in a.get(f"/api/grupos/{gid}").json()
+    with web_ctx.sesiones() as db:
+        db.get(Usuario, ua).es_admin = True
+        db.commit()
+    d = a.get(f"/api/grupos/{gid}").json()["cada_quien"]
+    assert d["resumen"].startswith("2 personas") and {f["usuario_id"] for f in d["filas"]} == {ua, ub}
+    assert all(set(f) == {"usuario_id", "nombre", "foto", "iniciales", "linea"} for f in d["filas"])
+    assert "cada_quien" not in b.get(f"/api/grupos/{gid}").json()

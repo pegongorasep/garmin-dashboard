@@ -204,3 +204,11 @@ Se borra todo lo viejo; nada queda detrás de un interruptor.
 - **Textos:** se borran las claves i18n que ya no usa nadie.
 - `AGENTS.md` y `docs/DETALLE_MODULOS.md` quedan al día y este plan pasa a `docs/historial/`.
 - Build local de Pedro (`run_local.sh`): sin datos de viajes, la app abre directo en Entreno.
+
+## «Cómo va cada quien» (2026-12-17)
+
+- Sustituye a «Esta semana» en la tarjeta del grupo de Viajes: va al final (después de «Últimas corridas», antes del pie de ajustes), cerrada, con resumen
+  «N personas · X km juntos». Abierta: una fila fija por miembro (avatar, nombre y a la derecha hasta dos renglones: «14.2 km · 2 gym · 1 CrossFit»,
+  «Aún nada esta semana» o «En pausa»). Orden: km, sesiones, nombre.
+- Python (`grupos_resumen.cada_quien`) arma `cada_quien` en `GET /api/grupos/<id>` solo con el interruptor; sale de las tarjetas ya con privacidad
+  (quien no comparte actividades va solo con nombre y avatar). La página vieja `#juntos/<id>` y `grupoTarjetaMiembro` no cambian.

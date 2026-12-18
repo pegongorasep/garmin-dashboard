@@ -227,7 +227,7 @@ def api_grupo(gid: int, request: Request, usuario=Depends(actual), db: Session =
         db.info.pop("memo_base", None)
     nombres = {u.id: nombre_de(u) for _, u in miembros}
     fotos = con_foto(db, [u.id for _, u in miembros])
-    return {"grupo": {"id": gid, "nombre": db.get(Grupo, gid).nombre}, "yo": usuario.id,
+    salida = {"grupo": {"id": gid, "nombre": db.get(Grupo, gid).nombre}, "yo": usuario.id,
             "miembros": [{"usuario_id": u.id, "nombre": nombres[u.id],
                           "foto": f"/perfil/foto/{u.id}" if u.id in fotos else None,
                           "tarjeta": res["tarjetas"][u.id]}
@@ -237,6 +237,9 @@ def api_grupo(gid: int, request: Request, usuario=Depends(actual), db: Session =
             "viaje": _viaje().resumen(db, gid, p[1].rol == "admin", request.state.idioma),
             "monitos": _viaje().monitos(db, gid, usuario.id, _viaje().hoy_de(request, db, usuario)),
             "corridas": {"items": f["items"], "siguiente": f["siguiente"]}}
+    if interruptor.viajes(usuario):   # «Cómo va cada quien» de la tarjeta de Viajes (docs/PLAN_VIAJES.md); sin interruptor la respuesta no cambia
+        salida["cada_quien"] = grupos_resumen.cada_quien(miembros, res["tarjetas"], res["total"], request.state.idioma, nombres, set(fotos), iniciales)
+    return salida
 
 
 @router.get("/grupos/nuevo")

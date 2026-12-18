@@ -152,7 +152,7 @@ def caso_d(web_ctx):
     assert post_grupos(cb, f"/api/grupos/{m.gid}/chat", texto="¿Salimos mañana?").status_code == 200
     g = m.gid
     return m, cl, FUERA + ["#juntos", f"#juntos/{g}", f"#juntos/{g}/viaje", f"#juntos/{g}/chat", f"#juntos/{g}/corridas", f"#juntos/persona/{bid}", "#viaje"], {
-        "#viaje": {"chat_chico": ".chat-chico", "mapa_sin_monitos": ".sn-viaje .viaje-ruta .vr-dib.vr-sin", "semana": ".sn-d .miembro"}, "#juntos": {"grupo": ".card"}, f"#juntos/{g}/viaje": {"mapa": ".v-mapa"}, f"#juntos/{g}/chat": {"mensaje": ".chat-burbuja, .burbuja, [class*=burbuja]"}}
+        "#viaje": {"chat_chico": ".chat-chico", "mapa_sin_monitos": ".sn-viaje .viaje-ruta .vr-dib.vr-sin", "cada_quien": ".sn-d .sn-fila"}, "#juntos": {"grupo": ".card"}, f"#juntos/{g}/viaje": {"mapa": ".v-mapa"}, f"#juntos/{g}/chat": {"mensaje": ".chat-burbuja, .burbuja, [class*=burbuja]"}}
 
 
 def caso_e(web_ctx):
@@ -231,7 +231,7 @@ def test_cada_pantalla_se_pinta_con_datos_reales(web_ctx, caso):
     no = {"#hoy": {"viaje": ".viaje-ruta", "semana": ".tu-semana"}} if caso == "i_barra_viajes" else None
     if caso == "d_grupo_con_viaje":   # V4: dentro del grupo ya no hay Grupo | Chat; el chat completo tampoco lo lleva
         no = {f"#juntos/{m.gid}/chat": {"segmento": ".segmento.dos"}}
-    cuenta = {r: {"pastillas": ".selector-grupos .sg-tarjeta", "grupos": ".sn-viaje .chat-chico", "g2": f'.selector-grupos .sg-tarjeta[data-id="{m.g2}"][aria-selected="true"]', "g1": f'.selector-grupos .sg-tarjeta[data-id="{m.g1}"][aria-selected="true"]', "desp": ".sn-viaje details.sn-d", "abiertos": ".sn-viaje details.sn-d[open]", "ver_grupo": 'a[href^="#juntos/"]:not([href*="/chat"]):not([href*="/viaje"]):not([href*="/corridas"]):not([href*="persona"])', "miembros": ".sn-d .miembro", "ver": ".sn-viaje .chat-chico .chc-ver[aria-expanded=false]", "caras": ".sn-viaje .viaje-ruta .v-corredor"} for r in rutas} if caso == "k_pastillas" else None
+    cuenta = {r: {"pastillas": ".selector-grupos .sg-tarjeta", "grupos": ".sn-viaje .chat-chico", "g2": f'.selector-grupos .sg-tarjeta[data-id="{m.g2}"][aria-selected="true"]', "g1": f'.selector-grupos .sg-tarjeta[data-id="{m.g1}"][aria-selected="true"]', "desp": ".sn-viaje details.sn-d", "abiertos": ".sn-viaje details.sn-d[open]", "ver_grupo": 'a[href^="#juntos/"]:not([href*="/chat"]):not([href*="/viaje"]):not([href*="/corridas"]):not([href*="persona"])', "miembros": ".sn-d .sn-fila", "ver": ".sn-viaje .chat-chico .chc-ver[aria-expanded=false]", "caras": ".sn-viaje .viaje-ruta .v-corredor"} for r in rutas} if caso == "k_pastillas" else None
     res = pintar(m.capturar(cl), rutas, espera, no, cuenta)
     exigir(res, rutas)
     if caso == "d_grupo_con_viaje":

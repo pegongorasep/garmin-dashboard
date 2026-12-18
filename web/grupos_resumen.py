@@ -7,6 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from dashboard import semanal
+from dashboard.i18n import t as tr
 
 from . import calculo, semana_plan
 from .modelos import Ajustes, MiembroGrupo, Plan, Usuario
@@ -217,3 +218,39 @@ def resumen(db: Session, miembros: list[tuple[MiembroGrupo, Usuario]]) -> dict:
 
 def tarjetas(db: Session, miembros: list[tuple[MiembroGrupo, Usuario]]) -> dict[int, dict]:
     return resumen(db, miembros)["tarjetas"]
+
+
+CATEGORIAS_NOMBRE = ("crossfit", "hiit", "fuerza", "gym", "pesas", "bici", "cardio", "nado", "natacion", "caminata", "walking", "caminar", "movilidad", "yoga", "otra")
+
+
+def _linea_cada_quien(t: dict, idioma: str) -> str:
+    """«14.2 km · 2 gym · 1 CrossFit»: solo lo que hizo esta semana. Sin nada: «Aún nada esta semana»; en pausa: «En pausa»."""
+    if t["estado"] == "pausa":
+        return tr("grupos.cada.pausa", idioma)
+    s = t.get("semana") or {}
+    partes = []
+    if (s.get("km") or 0) > 0:
+        partes.append(tr("grupos.cada.km", idioma, km=f"{s['km']:.1f}"))
+    por_nombre: dict = {}
+    for cat, n in (s.get("otras") or {}).items():
+        nombre = tr(f"grupos.cat.{cat if cat in CATEGORIAS_NOMBRE else 'otra'}", idioma)
+        por_nombre[nombre] = por_nombre.get(nombre, 0) + n
+    partes += [f"{n} {nombre}" for nombre, n in por_nombre.items()]
+    return " · ".join(partes) or tr("grupos.cada.nada", idioma)
+
+
+def cada_quien(miembros: list[tuple[MiembroGrupo, Usuario]], tarjetas: dict, total: dict, idioma: str, nombres: dict, fotos: set, iniciales) -> dict:
+    """«Cómo va cada quien» de la tarjeta de Viajes: {resumen, filas [{usuario_id, nombre, foto, iniciales, linea}]}. Usa las tarjetas ya con privacidad:
+    quien no comparte actividades sale solo con nombre y avatar (linea vacía). Orden: más km, más sesiones, nombre."""
+    filas = []
+    for m, u in miembros:
+        t = tarjetas[u.id]
+        s = t.get("semana") or {}
+        comparte = bool(u.compartir_actividades)
+        km = (s.get("km") or 0) if comparte else 0
+        n = sum((s.get("otras") or {}).values()) if comparte else 0
+        filas.append(((-km, -n, nombres[u.id].casefold(), u.id), {
+            "usuario_id": u.id, "nombre": nombres[u.id], "foto": f"/perfil/foto/{u.id}" if u.id in fotos else None,
+            "iniciales": iniciales(nombres[u.id]), "linea": _linea_cada_quien(t, idioma) if comparte else ""}))
+    filas.sort(key=lambda x: x[0])
+    return {"resumen": tr("grupos.cada.resumen", idioma, n=len(miembros), km=f"{total['km']:.1f}"), "filas": [f for _, f in filas]}

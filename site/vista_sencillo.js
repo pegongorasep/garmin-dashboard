@@ -87,14 +87,14 @@ function sencilloTarjetaGrupo(x, ranuras) {
   else if (x.admin) cuerpo = h("a", { class: "card viaje-hoy ancha", href: `#juntos/${id}/viaje`, "aria-label": T("sitio.viaje.g_elegir") },
     DS.ico("globo"), h("span", { class: "vh-n" }, T("sitio.viaje.g_sin_ruta_admin")), h("span", { class: "vh-ver" }, T("sitio.viaje.g_elegir")));
   else cuerpo = h("div", { class: "card viaje-hoy ancha" }, DS.ico("globo"), h("span", { class: "vh-n vh-llego" }, T("sitio.viaje.g_sin_ruta_otros")));
-  if (nav) {   // todo el grupo en su tarjeta (docs/PLAN_VIAJES.md): «Esta semana» y «Últimas corridas» cerradas; entran cuando llega el detalle del grupo
-    const semana = h("div", { class: "sn-semana" });
-    const dSemana = DS.desplegable({ titulo: T("sitio.gr.esta_semana"), sub: "…", clase: "sn-d" }, semana);
+  if (nav) {   // todo el grupo en su tarjeta (docs/PLAN_VIAJES.md): «Últimas corridas» abierta y «Cómo va cada quien» cerrada al final; entran cuando llega el detalle del grupo
+    const cada = h("div", { class: "sn-cada" });
+    const dCada = DS.desplegable({ titulo: T("sitio.gr.cada_quien"), sub: "…", clase: "sn-d" }, cada);   // al final de la tarjeta, cerrada
     const corr = h("div", { class: "sn-corridas" });
     const dCorr = h("div", { class: "sn-corr-b" }, h("h3", { class: "sn-corr-t" }, T("sitio.gr.corr_t")), corr);   // siempre abierta (Pedro: es lo que sí interesa)
     const pie = x.admin ? h("div", { class: "ancha grupo-pie" }) : null;   // reservado desde el principio: solo quien administra lo ve
-    ranuras.push({ id, nombre, monitos, hoy: !!hoy, chico, nav: { semana, dSemana, corr, dCorr, pie } });
-    return h("section", { class: "sn-viaje ancha" }, nombre, monitos, cuerpo, chico, dSemana, dCorr, pie);
+    ranuras.push({ id, nombre, monitos, hoy: !!hoy, chico, nav: { cada, dCada, corr, dCorr, pie } });
+    return h("section", { class: "sn-viaje ancha" }, nombre, monitos, cuerpo, chico, dCorr, dCada, pie);
   }
   ranuras.push({ id, nombre, monitos, hoy: !!hoy, chico });
   return h("section", { class: "sn-viaje ancha" }, nombre, hoy ? monitos : null, cuerpo, chico, h("div", { class: "sn-pie" }, ligas));
@@ -182,7 +182,7 @@ async function sencilloLlenar(ranuras, turno) {
   }
   await Promise.all(ranuras.filter((r) => r.hoy || r.nav).map(async (r) => {
     let huella = null;
-    const pintar = () => {   // del detalle del grupo (caché o recién bajado): monitos, y con la barra nueva «Esta semana», corridas y ajustes
+    const pintar = () => {   // del detalle del grupo (caché o recién bajado): monitos, y con la barra nueva «Cómo va cada quien», corridas y ajustes
       const g = grupoCache.grupos[r.id];
       if (!g || turno !== sencilloTurno) return;
       const nueva = JSON.stringify(g);
@@ -204,8 +204,12 @@ async function sencilloLlenar(ranuras, turno) {
 /** Con la barra nueva: llena lo cerrado de la tarjeta de un grupo (docs/PLAN_VIAJES.md «Todo el grupo en su tarjeta»). Cada desplegable conserva si estaba abierto. */
 function sencilloLlenarGrupo(r, g) {
   const n = r.nav;
-  n.dSemana.querySelector("summary small").textContent = `· ${grupoTotalTexto(g)}`;
-  n.semana.replaceChildren(...g.miembros.map((m) => grupoTarjetaMiembro(g, m)));
+  const c = g.cada_quien;
+  if (c) {
+    n.dCada.querySelector("summary small").textContent = `· ${c.resumen}`;
+    n.cada.replaceChildren(...c.filas.map((f) => h("div", { class: "sn-fila" }, DS.avatar({ iniciales: f.iniciales, color: f.usuario_id, foto: f.foto }),
+      h("span", { class: "sn-fila-n" }, f.nombre), h("span", { class: "sn-fila-l mu" }, f.linea))));
+  } else n.dCada.remove();
   const l = listaCorridasGrupo(g);
   if (l) n.corr.replaceChildren(...l); else n.dCorr.remove();
   if (n.pie && g.admin_url) n.pie.replaceChildren(DS.boton(T("sitio.gr.ajustes_invitar"), { variante: "texto", chico: true, href: g.admin_url }));
