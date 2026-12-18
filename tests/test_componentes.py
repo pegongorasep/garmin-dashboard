@@ -348,3 +348,13 @@ def test_chat_agrupa_consecutivos_como_whatsapp():
     assert re.search(r"\.chc-fila\.chc-sigue \.cb-nombre,[^{]*\.cb-lado > \*\s*\{\s*display:\s*none", css)
     assert re.search(r"\.cb\.sigue\s*\{\s*margin-top:\s*var\(--space-2\)", css)
     assert "m.yo ? prev.yo" in grupo and "mostrarAutor: !mismo" in grupo
+
+
+def test_pastilla_de_caras_y_caja_de_monitos():
+    css = (ROOT / "site" / "styles.css").read_text()
+    js = (ROOT / "site" / "vista_sencillo.js").read_text()
+    assert re.search(r"\.sn-pastilla\s*\{[^}]*min-height:\s*44px[^}]*border-radius:\s*var\(--radius-pill\)", css)
+    assert re.search(r"\.sn-caras \.sg-cara\s*\{\s*width:\s*32px;\s*height:\s*32px", css)
+    assert re.search(r"\.sn-caja\s*\{[^}]*border-radius:\s*var\(--radius-card\)", css)
+    assert re.search(r"\.gm-todos\s*\{\s*display:\s*flex;\s*flex-wrap:\s*wrap;\s*justify-content:\s*center", css)
+    assert 'class: "sn-pastilla sn-ver"' in js and 'class: "sn-caja"' in js

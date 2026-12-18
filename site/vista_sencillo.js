@@ -91,9 +91,9 @@ function sencilloTarjetaGrupo(x, ranuras) {
   else cuerpo = h("div", { class: "card viaje-hoy ancha" }, DS.ico("globo"), h("span", { class: "vh-n vh-llego" }, T("sitio.viaje.g_sin_ruta_otros")));
   if (nav) {   // todo el grupo en su tarjeta (docs/PLAN_VIAJES.md): nombre con caritas y chevron, panel de monitos cerrado y «Últimas corridas»; entran cuando llega el detalle del grupo
     const caras = h("span", { class: "sn-caras", "aria-hidden": "true" });
-    const btn = h("button", { type: "button", class: "chc-btn sn-ver", "aria-expanded": "false", "aria-label": T("sitio.gr.ver_grupo") }, DS.ico("flecha-abajo"));
-    const cab = h("div", { class: "sn-cab" }, nombre, caras, btn);
-    const panel = h("div", { class: "sn-panel" }, h("div", { class: "sn-panel-i" }, monitos));
+    const btn = h("button", { type: "button", class: "sn-pastilla sn-ver", "aria-expanded": "false", "aria-label": T("sitio.gr.ver_grupo") }, caras, DS.ico("flecha-abajo"));   // caritas y chevron: un solo botón
+    const cab = h("div", { class: "sn-cab" }, nombre, btn);
+    const panel = h("div", { class: "sn-panel" }, h("div", { class: "sn-panel-i" }, h("div", { class: "sn-caja" }, monitos)));
     const poner = (on) => {   // el estado se guarda por grupo en memoria: un repintado lo deja igual
       if (on) abiertoGrupo[id] = true; else delete abiertoGrupo[id];
       btn.setAttribute("aria-expanded", String(on));
@@ -103,7 +103,6 @@ function sencilloTarjetaGrupo(x, ranuras) {
       if (on && monitos.firstChild && monitos.firstChild.abrir) monitos.firstChild.abrir();   // los monitos cargan y llegan corriendo solo al abrir
     };
     btn.addEventListener("click", () => poner(!abiertoGrupo[id]));
-    caras.addEventListener("click", () => poner(!abiertoGrupo[id]));
     cab.classList.toggle("sn-abierto", !!abiertoGrupo[id]); panel.classList.toggle("sn-abierto", !!abiertoGrupo[id]);
     btn.setAttribute("aria-expanded", String(!!abiertoGrupo[id])); if (abiertoGrupo[id]) btn.setAttribute("aria-label", T("sitio.gr.ocultar_grupo"));
     const corr = h("div", { class: "sn-corridas" });
