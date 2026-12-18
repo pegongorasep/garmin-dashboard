@@ -307,7 +307,8 @@ async function cargarViajeGrupo(id) {
 async function cargarCorridasGrupo(id) {
   const turno = ++grupoTurno, raiz = $("vista-grupo");
   if (!(nGrupos() > 0)) { pintarSinGrupos(); return; }
-  raiz.replaceChildren(DS.cargando(T("sitio.gr.cargando"), { pagina: true }));
+  raiz.replaceChildren(h("div", { class: "ancha", role: "status", "aria-label": T("sitio.gr.cargando") }, h("ul", { class: "corr-lista" }, ...[58, 72, 46, 64, 52].map((w) =>
+    h("li", {}, h("span", { class: "corr-fila" }, DS.esqueleto({ forma: "circulo", ancho: "2.2em" }), DS.esqueleto({ forma: "linea", ancho: `${w}%` })))))));
   const url = (antes) => `/api/juntos/feed?grupo=${encodeURIComponent(id)}&solo=run_walk${antes ? `&antes=${encodeURIComponent(antes)}` : ""}`;
   try {
     const nombreConocido = () => {

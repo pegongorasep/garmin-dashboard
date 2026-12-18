@@ -313,10 +313,10 @@ a.hoy-linea { color: var(--accent); }
 
 /* Chat del grupo: la lista tiene alto fijo (llegue o no un mensaje, la pantalla no crece) y la caja de texto queda justo debajo */
 .chat { display: grid; gap: var(--space-8); min-width: 0; }
-.chat-caja { position: relative; min-width: 0; }
-.chat-lista { height: clamp(16rem, 60vh, 40rem); height: clamp(16rem, calc(100dvh - 22rem), 40rem); overflow-y: auto; overscroll-behavior: contain; }
+.chat-caja { position: relative; min-width: 0; display: flex; flex-direction: column; }
+.chat-lista { flex: 1 1 auto; height: clamp(16rem, 60vh, 40rem); height: clamp(16rem, calc(100dvh - 22rem), 40rem); overflow-y: auto; overscroll-behavior: contain; }
 /* Chat a la vista: la página mide lo que la pantalla (sin la barra de abajo); la lista toma lo que sobra y es lo único que se desplaza, la caja queda debajo */
-body:has(#vista-grupo:not([hidden]) > .grupo-panel.chat:not([hidden])) { height: 100dvh; min-height: 0; overflow: hidden; }
+body:has(#vista-grupo:not([hidden]) > .grupo-panel.chat:not([hidden])) { height: 100vh; height: 100dvh; min-height: 0; overflow: hidden; }
 body:has(#vista-grupo:not([hidden]) > .grupo-panel.chat:not([hidden])) > .pie { display: none; }
 body:has(#vista-grupo:not([hidden]) > .grupo-panel.chat:not([hidden])) > #app { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 #vista-grupo:not([hidden]):has(> .grupo-panel.chat:not([hidden])) { flex: 1; min-height: 0; display: flex; flex-direction: column; }
@@ -324,7 +324,7 @@ body:has(#vista-grupo:not([hidden]) > .grupo-panel.chat:not([hidden])) > #app { 
 #vista-grupo:not([hidden]):has(> .grupo-panel.chat:not([hidden])) > .grupo-panel.chat { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 #vista-grupo:not([hidden]) > .grupo-panel.chat:not([hidden]) > section.chat { flex: 1; min-height: 0; grid-template-rows: minmax(0, 1fr) auto; }
 #vista-grupo:not([hidden]) > .grupo-panel.chat:not([hidden]) .chat-caja { min-height: 0; }
-#vista-grupo:not([hidden]) > .grupo-panel.chat:not([hidden]) .chat-lista { height: 100%; min-height: 6rem; box-sizing: border-box; }
+#vista-grupo:not([hidden]) > .grupo-panel.chat:not([hidden]) .chat-lista { height: auto; flex: 1 1 0; min-height: 6rem; box-sizing: border-box; }
 .chat-items { display: grid; align-content: end; min-height: 100%; }   /* pocos mensajes: pegados abajo; vacío: el aviso al centro */
 .chat-items:has(> .vacio) { align-content: center; }
 .chat-lista:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }

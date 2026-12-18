@@ -991,6 +991,10 @@ a.cb-auto:focus-visible, .cb-mas:focus-visible { outline: 2px solid var(--focus)
 .chat-mencion { color: var(--ink); background: color-mix(in srgb, var(--accent) 16%, transparent); border-radius: var(--radius-control); padding: 0 .15em; }
 .chat-mencion-tu { background: color-mix(in srgb, var(--accent) 32%, transparent); box-shadow: inset 0 -2px 0 var(--accent); }
 .chat-items { min-width: 0; }
+/* Foto de avatar que todavía carga: el círculo (ya con su tamaño) brilla como un esqueleto y la imagen espera invisible */
+.avatar.av-cargando { background: linear-gradient(100deg, var(--esq-base-av) 30%, var(--esq-brillo-av) 50%, var(--esq-base-av) 70%) 100% 0 / 300% 100%, var(--esq-base-av); animation: esq-pasa 1.4s ease-in-out infinite; --esq-base-av: color-mix(in srgb, var(--ink) 9%, var(--surface)); --esq-brillo-av: color-mix(in srgb, var(--ink) 4%, var(--surface)); }
+.avatar.av-cargando img { opacity: 0; }
+@media (prefers-reduced-motion: reduce) { .avatar.av-cargando { animation: none; } }
 
 /* Menú chico flotante (DS.menuChico): sale pegado a lo tocado, sobre todo y sin empujar nada. Sin cambios de peso al elegir. */
 .mchico { position: fixed; z-index: 60; display: grid; min-width: 160px; max-width: min(260px, calc(100vw - 16px)); padding: var(--space-6); background: var(--surface); border-radius: var(--radius-inner); box-shadow: var(--shadow-card), 0 0 0 1px var(--grid); }

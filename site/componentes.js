@@ -106,9 +106,19 @@ const DS = (() => {
       ico("medalla"), h("span", { class: "cuenta-n" }, nombre), h("span", { class: "cuenta-d" }, titulo), h("span", { class: "cuenta-f" }, fecha));
 
   /** Avatar: foto (`foto` = url) o iniciales con color estable. Recibe { iniciales, color (0..5), foto, grande }. */
-  const avatar = ({ iniciales = "?", color = 0, foto, grande = false } = {}) =>
-    h("span", { class: `avatar ${["av-0", "av-1", "av-2", "av-3", "av-4", "av-5"][color % 6]}${grande ? " g" : ""}`, "aria-hidden": "true" },
-      foto ? h("img", { src: foto, alt: "", width: 256, height: 256 }) : iniciales);
+  /** Pone el brillo de espera (`.av-cargando`) en `caja` hasta que `img` carga (o falla); la caja ya tiene su tamaño, así que nada cambia de altura. */
+  const conBrillo = (caja, img) => {
+    if (img.complete && img.naturalWidth) return img;
+    caja.classList.add("av-cargando");
+    const quitar = () => caja.classList.remove("av-cargando");
+    img.addEventListener("load", quitar); img.addEventListener("error", quitar);
+    return img;
+  };
+  const avatar = ({ iniciales = "?", color = 0, foto, grande = false } = {}) => {
+    const caja = h("span", { class: `avatar ${["av-0", "av-1", "av-2", "av-3", "av-4", "av-5"][color % 6]}${grande ? " g" : ""}`, "aria-hidden": "true" });
+    caja.append(foto ? conBrillo(caja, h("img", { src: foto, alt: "", width: 256, height: 256, loading: "lazy", decoding: "async" })) : iniciales);
+    return caja;
+  };
 
   /** Aviso con fondo. Recibe { clase: "warn"|"ok"|"bad", simbolo (insignia al inicio: el color no va solo), titulo, texto, onEntendido (agrega el botón «Entendido»), textoEntendido (otro texto para ese botón), accion {texto, onclick} (botón al lado) }. */
   const aviso = ({ clase = "warn", simbolo, titulo, texto, extra, onEntendido, accion, textoEntendido } = {}) =>
@@ -368,7 +378,11 @@ const DS = (() => {
 
   /** Las caritas chicas apiladas de un grupo (hasta 3) y «+N»: `{caras:[{foto, color, iniciales}], mas, textoMas(n)}` -> arreglo de nodos (el selector de Viajes y la cabecera de la tarjeta). */
   const carasGrupo = ({ caras = [], mas = 0, textoMas = (n) => `+${n}` } = {}) => [
-    ...caras.slice(0, 3).map((c) => h("span", { class: `avatar ${["av-0", "av-1", "av-2", "av-3", "av-4", "av-5"][(Number(c.color) || 0) % 6]} sg-cara` }, c.foto ? h("img", { src: c.foto, alt: "", onerror: (ev) => ev.target.remove() }) : c.iniciales || "?")),
+    ...caras.slice(0, 3).map((c) => {
+      const caja = h("span", { class: `avatar ${["av-0", "av-1", "av-2", "av-3", "av-4", "av-5"][(Number(c.color) || 0) % 6]} sg-cara` });
+      caja.append(c.foto ? conBrillo(caja, h("img", { src: c.foto, alt: "", onerror: (ev) => ev.target.remove() })) : c.iniciales || "?");
+      return caja;
+    }),
     mas > 0 ? h("span", { class: "sg-mas" }, textoMas(mas)) : null].filter(Boolean);
 
   /** Selector de grupos de Viajes: una fila que desliza a los lados de tarjetitas (una por grupo y «Tu viaje» al final); se elige una a la vez.
