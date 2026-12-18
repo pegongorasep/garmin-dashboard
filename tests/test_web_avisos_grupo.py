@@ -107,15 +107,12 @@ def test_no_a_quien_pausa_ni_si_no_comparte_ni_con_interruptor_apagado(m):
     assert a_quienes(m) == []
 
 
-def test_no_avisa_de_un_dia_anterior_y_el_modo_sencillo_va_al_viaje(m):
+def test_no_avisa_de_un_dia_anterior(m):
     camina(m, "Ana", 3, dia="ayer")
     assert a_quienes(m) == []
-    with m.ctx.sesiones() as db:
-        db.get(Usuario, m.ids["Beto"]).uso = "sencillo"
-        db.commit()
     camina(m, "Ana", 3)
-    urls = {e: u for _, _, u, _ in m.textos for e in [u]}
-    assert "/#viaje" in urls and f"/#juntos/{m.gid}" in urls
+    urls = {u for _, _, u, _ in m.textos}
+    assert urls == {f"/#juntos/{m.gid}"}
 
 
 def test_ciudad_una_sola_vez_y_llegada(m):

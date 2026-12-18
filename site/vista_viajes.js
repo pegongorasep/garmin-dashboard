@@ -1,8 +1,5 @@
-// Modo sencillo: una sola pantalla (#viaje) con los viajes de la persona y lo que hicieron sus amigos; #viaje/mio es su mapa personal.
+// Viajes: una sola pantalla (#viaje) con los viajes de la persona y lo que hicieron sus amigos; #viaje/mio es su mapa personal.
 // Python decide qué viajes salen y en qué orden (ui.sencillo); aquí solo se pinta, con lo que ya existe (tarjetaCamino, monitos, feed).
-
-/** ¿Está la cuenta en modo sencillo? Antes de tener data.json lo dice <main data-modo> (así no parpadea la barra de pestañas). */
-const sencillo = () => (datos && datos.ui ? datos.ui.modo === "sencillo" : !!$("app") && $("app").dataset.modo === "sencillo");
 
 /** ¿La persona ve Viajes? Todas en su propia página (la web pone `ui.entreno` y, antes de data.json, <main data-grupos>); el coach viendo a su
  *  atleta y el build local de Pedro no tienen Viajes: solo Entreno (Semana, Plan, Progreso, Cuerpo). docs/PLAN_VIAJES.md V1. */
@@ -21,18 +18,6 @@ function rutaViajes(ruta) {
   if ((a === "hoy" || a === "plan" || a === "progreso") && !hayEntreno()) return "viaje";
   if (a === "plan" && !planEntreno()) return "hoy";
   return ruta;
-}
-
-/** A dónde manda una ruta en modo sencillo: no hay Hoy, Plan, Progreso ni lista de Juntos; todo eso es #viaje. Quedan #viaje/mio, #ayuda y
- *  #juntos/<id>[/viaje] o #juntos/persona/<id>. `ruta` va sin «#» y ya con los alias viejos aplicados. */
-function rutaSencillo(ruta) {
-  const [a, b, c] = ruta.replace(/^grupo(?=\/|$)/, "juntos").split("/");
-  if (a === "progreso" && b === "viaje") return "viaje/mio";
-  if (a === "ayuda") return "ayuda";
-  if (a === "monito") return ruta;
-  if (a === "juntos" && b) return ruta.replace(/^grupo/, "juntos");
-  if (a === "viaje" && b === "mio") return c === "pasaporte" ? "viaje/mio/pasaporte" : "viaje/mio";
-  return "viaje";
 }
 
 let sencilloTurno = 0;   // descarta lo que llega tarde si la persona cambió de pantalla

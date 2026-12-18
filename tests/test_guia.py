@@ -14,7 +14,7 @@ def test_pantallas_con_app_encendida(ctx, gh):
     cl, uid = sesion(ctx)
     with ctx.sesiones() as db:
         u = db.get(Usuario, uid)
-        u.uso, u.sin_plan = "completo", True
+        u.sin_plan = True
         db.commit()
     for n in range(4):
         r = cl.get(f"/bienvenida?paso={n}")
@@ -111,7 +111,7 @@ def test_cada_pantalla_rinde_con_sus_botones(ctx, gh):
     cl, uid = sesion(ctx)
     with ctx.sesiones() as db:
         u = db.get(Usuario, uid)
-        u.uso, u.sin_plan = "completo", True
+        u.sin_plan = True
         db.commit()
     esperado = {0: ["/bienvenida?paso=1", "/bienvenida/liga"], 1: ["github.com/signup", "paso=2"],
                 2: ["template_name=", "paso=3"], 3: ["/conectar/github?para=guia"]}
@@ -145,7 +145,7 @@ def test_dibujos_de_github_en_pantallas_2_3_4(ctx, gh):
     cl, uid = sesion(ctx)
     with ctx.sesiones() as db:
         u = db.get(Usuario, uid)
-        u.uso, u.sin_plan = "completo", True
+        u.sin_plan = True
         db.commit()
     for n, clave in ((2, "Create repository"), (3, "Install &amp; Authorize")):
         r = cl.get(f"/bienvenida?paso={n}")

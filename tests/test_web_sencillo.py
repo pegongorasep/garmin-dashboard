@@ -1,10 +1,10 @@
-"""S2a: `ui.sencillo` (qué viajes salen y en qué orden), `data-letra` y `data-modo` en el HTML."""
+"""S2a: `ui.sencillo` (qué viajes salen y en qué orden), `data-letra` y `data-letra` en el HTML."""
 from datetime import date
 
 import sqlalchemy as sa
 
 from dashboard import validar
-from web import viaje_grupo, viaje_sencillo
+from web import viaje_grupo, viajes_orden
 from web.modelos import Coach, Grupo, MiembroGrupo, Usuario
 from ayudas import csrf_de, listo, post
 from test_web_viaje_grupo import Mundo
@@ -31,7 +31,7 @@ def sencillo(m, quien="Ana", dia=24, viaje=None):
     with m.ctx.sesiones() as db:
         u = db.get(Usuario, m.ids[quien])
         de_grupo = viaje_grupo.para_hoy(db, u, date(2026, 11, dia), "es")
-        r = viaje_sencillo.armar(db, u, date(2026, 11, dia), viaje, de_grupo)
+        r = viajes_orden.armar(db, u, date(2026, 11, dia), viaje, de_grupo)
         return {**r, "viajes": [{k: v for k, v in x.items() if k != "linea"} for x in r["viajes"]]}   # la línea de cada tarjetita la prueba test_viaje_linea
 
 
@@ -117,7 +117,7 @@ def test_pocas_consultas_no_por_grupo(web_ctx):
             de_grupo = viaje_grupo.para_hoy(db, u, date(2026, 11, 24), "es")
             sa.event.listen(db.get_bind(), "before_cursor_execute", cuenta)
             try:
-                viaje_sencillo.armar(db, u, date(2026, 11, 24), None, de_grupo)
+                viajes_orden.armar(db, u, date(2026, 11, 24), None, de_grupo)
             finally:
                 sa.event.remove(db.get_bind(), "before_cursor_execute", cuenta)
         cuentas.append(len(n))
@@ -148,7 +148,7 @@ def test_letra_en_el_html(web_ctx):
     assert "data-letra" not in cl.get("/").text   # letra normal
     post(cl, "/letra", letra="grande")
     assert '<html lang="es" data-letra="grande">' in cl.get("/").text
-    assert 'data-letra="grande"' in cl.get("/modo").text   # páginas Jinja
+    assert 'data-letra="grande"' in cl.get("/ajustes").text   # páginas Jinja
     post(cl, "/letra", letra="muy_grande")
     assert 'data-letra="muy_grande"' in cl.get("/letra").text
 

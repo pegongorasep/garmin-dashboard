@@ -102,7 +102,7 @@ const ALIAS_RUTA = { cuerpo: "progreso/cuerpo", detalles: "plan" };
 // Cuántos grupos hay: con data.json, el suyo; antes, el que la web puso en <main data-grupos> (sin atributo: 0).
 const nGrupos = () => datos && ui().grupos != null ? ui().grupos : parseInt(($("app") && $("app").dataset.grupos) || "0", 10) || 0;
 /** La barra de pestañas Viajes | Entreno: sin Entreno no hay barra; sin Viajes (coach, build local) tampoco: Entreno lleva su propio segmento. */
-const pintarTabs = () => $("tabs").replaceChildren(...(sencillo() || !conViajes() || !hayEntreno() ? [] : [DS.tabs({ items: tabsViajes(), actual: null })]));
+const pintarTabs = () => $("tabs").replaceChildren(...(!conViajes() || !hayEntreno() ? [] : [DS.tabs({ items: tabsViajes(), actual: null })]));
 let juntosNuevo = false;   // ¿hay algo nuevo en Juntos desde la última vez que se abrió? (lo decide el servidor)
 let ultimoEntreno = "#hoy";   // la pestaña Entreno abre el último segmento que viste
 const ENTRENO = ["hoy", "plan", "progreso"];
@@ -265,9 +265,9 @@ function mostrarEntreno(v) {
 
 function mostrarVista() {
   let ruta = location.hash.slice(1).split("?")[0];   // "#hoy?sem=+1" solo se lee al arrancar
-  const modoSencillo = sencillo(), conViaje = modoSencillo || conViajes();
-  if (conViaje) {   // sencillo: sin pestañas, Hoy, Plan, Progreso y la lista de Juntos son #viaje; Viajes: solo lo que no tiene dónde caer
-    const nueva = modoSencillo ? rutaSencillo(ALIAS_RUTA[ruta] || ruta) : rutaViajes(ALIAS_RUTA[ruta] || ruta);
+  const conViaje = conViajes();
+  if (conViaje) {   // Viajes: solo lo que no tiene dónde caer
+    const nueva = rutaViajes(ALIAS_RUTA[ruta] || ruta);
     if (nueva !== ruta) { history.replaceState(null, "", `#${nueva}`); ruta = nueva; }
   }
   const [nombre0, sub, sub2] = (ALIAS_RUTA[ruta] || ruta.replace(/^grupo(?=\/|$)/, "juntos")).split("/");   // #grupo y #grupo/<id> (viejos) valen como #juntos
@@ -414,14 +414,10 @@ async function recargarDatos(soloViaje = false) {
     if (soloViaje === true) {
       const nuevo = await resp.json();
       if (nuevo.ui && nuevo.ui.viaje) datos.ui.viaje = nuevo.ui.viaje; else delete datos.ui.viaje;
-      if (conViajes() && !sencillo()) {   // Viajes: lo mismo, y si estás viendo Hoy también se repinta
+      if (conViajes()) {   // Viajes: lo mismo, y si estás viendo Hoy también se repinta
         for (const k of ["sencillo", "viajes_grupo"]) { if (nuevo.ui && nuevo.ui[k]) datos.ui[k] = nuevo.ui[k]; else delete datos.ui[k]; }
         if (vistaActual === "viaje" || !hayEntreno()) return;
         renderHoy(datos);
-        return;
-      }
-      if (sencillo()) {   // elegiste ruta en #viaje/mio: se toma lo nuevo y se queda el mapa; al volver a #viaje se pinta con ello
-        for (const k of ["sencillo", "viajes_grupo"]) { if (nuevo.ui && nuevo.ui[k]) datos.ui[k] = nuevo.ui[k]; else delete datos.ui[k]; }
         return;
       }
       renderHoy(datos);
@@ -448,8 +444,8 @@ window.addEventListener("franja:estado", (ev) => { const b = $("sync-btn"); if (
 
 /** Pinta todas las vistas con `datos` (al arrancar y cuando cambia algo local, como dar un aviso por «Entendido»). */
 function repintarVistas() {
-  // en modo sencillo no hay Hoy, Plan ni Progreso (y el mapa personal vive en #viaje/mio, sin su caja de Progreso)
-  const vistas = sencillo() || !hayEntreno() ? { ayuda: renderAyuda } : { hoy: renderHoy, plan: renderPlan, progreso: renderProgreso, ayuda: renderAyuda };
+  // sin Entreno no hay Hoy, Plan ni Progreso (y el mapa personal vive en #viaje/mio, sin su caja de Progreso)
+  const vistas = !hayEntreno() ? { ayuda: renderAyuda } : { hoy: renderHoy, plan: renderPlan, progreso: renderProgreso, ayuda: renderAyuda };
   const y = window.scrollY;
   for (const [id, fn] of Object.entries(vistas)) {
     try { fn(datos); } catch (e) { console.error(`Vista ${id}:`, e); aviso(id, T("sitio.err.vista")); }

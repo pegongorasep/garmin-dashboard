@@ -29,23 +29,20 @@ INSTALAR_URL = "/instalar?ver=1"   # desde el ☰: la página sale aunque haya d
 
 
 def menu_de(idioma: str = "es", modo: str = "completo") -> list[dict]:
-    """Lo que pinta el JS junto al ?; el plan vive en la pestaña Plan. `modo` sencillo: solo lo de caminar con amigos."""
+    """Lo que pinta el JS junto al ?; el plan vive en la pestaña Plan."""
     if modo in ("viajes", "viajes_plan"):   # V6 de docs/PLAN_VIAJES.md: «viajes_plan» = el mismo menú más «Hacer un plan para correr» (sin plan)
         claves = [("perfil", "/perfil"), ("ajustes", "/ajustes"), ("notificaciones", "/notificaciones"), ("monito", "/#monito")]
         if modo == "viajes_plan":
             claves.append(("plan_nuevo", "/plan/nuevo"))
         claves += [("aprende", "/aprende"), ("instalar", INSTALAR_URL), ("salir", "/salir")]
-    elif modo == "sencillo":
-        claves = (("perfil", "/perfil"), ("letra", "/letra"), ("notificaciones", "/notificaciones"), ("entrenar", "/modo"),
-                  ("reloj", "/bienvenida"), ("instalar", INSTALAR_URL), ("salir", "/salir"))
     else:
-        claves = (("ajustes", "/ajustes"), ("aprende", "/aprende"), ("instalar", INSTALAR_URL), ("solo_caminar", "/modo"), ("salir", "/salir"))
+        claves = (("ajustes", "/ajustes"), ("aprende", "/aprende"), ("instalar", INSTALAR_URL), ("salir", "/salir"))
     return [{"texto": i18n.t(f"web.menu.{k}", idioma), "url": u} for k, u in claves]
 
 
 def ui_modo(usuario, idioma: str = "es", tiene_plan: bool = True) -> dict:
-    """Lo que `sitio.data_de` agrega a `ui` (fuera de la caché) para la propia persona: modo, letra y su ☰."""
-    return {"modo": "completo", "menu": menu_de(idioma, "viajes" if tiene_plan else "viajes_plan"),
+    """Lo que `sitio.data_de` agrega a `ui` (fuera de la caché) para la propia persona: letra y su ☰."""
+    return {"menu": menu_de(idioma, "viajes" if tiene_plan else "viajes_plan"),
             "letra": usuario.letra if usuario.letra in ("grande", "muy_grande") else "normal"}
 
 
@@ -262,11 +259,11 @@ def _ui_viaje(db: Session, usuario: Usuario, salida: dict, base: dict, cfg: dict
         de_grupo = viaje_grupo.para_hoy(db, usuario, hoy_viaje, cfg["idioma"])
         if de_grupo:
             salida["ui"]["viajes_grupo"] = de_grupo
-    from . import viaje_sencillo   # el orden y estado de la pantalla única (reusa lo de arriba)
-    salida["ui"]["sencillo"] = viaje_sencillo.armar(db, usuario, hoy_viaje, estado_viaje, salida["ui"].get("viajes_grupo") or [], cfg["idioma"])
+    from . import viajes_orden   # el orden y estado de la pantalla única (reusa lo de arriba)
+    salida["ui"]["sencillo"] = viajes_orden.armar(db, usuario, hoy_viaje, estado_viaje, salida["ui"].get("viajes_grupo") or [], cfg["idioma"])
     if hechos.plan:   # la línea de hoy de Viajes (V2); pura, nunca tumba el data.json
         try:
-            linea = viaje_sencillo.linea_hoy(base, estado_viaje, salida["ui"].get("viajes_grupo") or [], cfg["idioma"])
+            linea = viajes_orden.linea_hoy(base, estado_viaje, salida["ui"].get("viajes_grupo") or [], cfg["idioma"])
         except Exception:   # noqa: BLE001 - Viajes no depende de esta línea
             log.exception("ui.hoy_linea de usuario %s", usuario.id)
             linea = None

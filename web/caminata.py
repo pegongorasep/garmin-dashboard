@@ -1,4 +1,4 @@
-"""Anotar caminata (modo sencillo, S3): `/caminata/nueva`. Solo la propia persona (sin ruta `/a/<id>`).
+"""Anotar caminata (S3): `/caminata/nueva`. Solo la propia persona (sin ruta `/a/<id>`).
 Guarda una `ActividadManual` de tipo `caminar` con la validación de `manual.py`; el monito del viaje avanza solo con esos km."""
 from datetime import date, timedelta
 

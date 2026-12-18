@@ -1,5 +1,5 @@
 """Viajes V3 (docs/PLAN_VIAJES.md): chat chiquito de las tarjetas. `/api/grupos` trae `chat` para todos; el orden de `ui.sencillo` lo cuenta."""
-from web import viaje_sencillo
+from web import viajes_orden
 from web.modelos import ChatLeido, ChatMensaje
 from ayudas import post_grupos as post, tres, uid_de
 from test_web_sencillo import grupo, mundo, sencillo
@@ -47,7 +47,7 @@ def test_orden_nuevo_por_mensaje_y_tu_viaje_al_final(web_ctx):
 
 
 def test_actividad_grupos_es_pura():
-    assert viaje_sencillo.actividad_grupos({1: [10, 11], 2: [12], 3: []}, {10: 2, 11: 1, 12: 5}, {2: 1, 3: 4}) == {1: 3, 2: 6, 3: 4}
+    assert viajes_orden.actividad_grupos({1: [10, 11], 2: [12], 3: []}, {10: 2, 11: 1, 12: 5}, {2: 1, 3: 4}) == {1: 3, 2: 6, 3: 4}
 
 
 def test_el_grupo_con_mas_actividad_va_primero_aunque_el_otro_tenga_lo_mas_nuevo(web_ctx):

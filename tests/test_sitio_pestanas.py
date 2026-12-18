@@ -21,12 +21,12 @@ def _node(js):
 
 
 def _viajes(datos, atributos=None):
-    """Lo que dicen `conViajes`, `hayEntreno` y `planEntreno` (vista_sencillo.js) con ese data.json (None = aún no llega) y esos atributos de <main>."""
+    """Lo que dicen `conViajes`, `hayEntreno` y `planEntreno` (vista_viajes.js) con ese data.json (None = aún no llega) y esos atributos de <main>."""
     js = """
 const datos=%s, atributos=%s; const $=()=>({dataset: atributos});
 %s
 console.log(JSON.stringify({viajes: conViajes(), entreno: hayEntreno(), plan: planEntreno()}));
-""" % (json.dumps(datos), json.dumps(atributos), _trozo("vista_sencillo.js", "/** ¿La persona ve Viajes?", "\n\n"))
+""" % (json.dumps(datos), json.dumps(atributos), _trozo("vista_viajes.js", "/** ¿La persona ve Viajes?", "\n\n"))
     return _node(js)
 
 

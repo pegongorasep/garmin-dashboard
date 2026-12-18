@@ -3,7 +3,7 @@
 `fetch` servido desde lo capturado aquí); falla con cualquier excepción, promesa rota o `console.error`.
 
 Casos: (a) cuenta recién creada, (b) con datos y plan en curso, (c) con viaje personal en camino, (d) en un grupo con viaje de
-grupo, (e) modo sencillo, (f) con carrera y récord recientes, (g) plan terminado, (h) lunes con «Tu semana»."""
+grupo, (e) sin plan con grupo, (f) con carrera y récord recientes, (g) plan terminado, (h) lunes con «Tu semana»."""
 import json
 import re
 import shutil
@@ -157,7 +157,7 @@ def caso_d(web_ctx):
 
 def caso_e(web_ctx):
     m = Mundo(web_ctx)
-    uid, cl = m.persona("Sencillo", uso="sencillo")
+    uid, cl = m.persona("Sencillo")
     bid, _ = m.persona("Beto")
     m.grupo(uid, bid)
     m.corre(bid, 24, 5.0, "s1")

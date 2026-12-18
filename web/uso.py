@@ -292,7 +292,7 @@ def resumen(db: Session, hoy: date, dias: int, admin_id: int | None = None) -> d
             apagadas[t] = apagadas.get(t, 0) + 1
     salud = {"conectados": len(conectados), "atrasadas": atrasadas, "suscritas": len(suscritas),
              "cuenta_apagada": len([u for u in personas.values() if u.notificaciones is False]),
-             "apagadas": sorted(apagadas.items()), "instalada": len([u for u in activas_ventana if "app" in por_evento.get(u, {})]), "abren": len(activas_ventana), "sencillo": len([u for u in personas.values() if u.uso == "sencillo"]),
+             "apagadas": sorted(apagadas.items()), "instalada": len([u for u in activas_ventana if "app" in por_evento.get(u, {})]), "abren": len(activas_ventana),
              "en": len([u for u in personas.values() if u.idioma == "en"]), "es": len([u for u in personas.values() if u.idioma == "es"]),
              "sin_idioma": len([u for u in personas.values() if u.idioma not in ("es", "en")])}
     return {"dias": dias, "hoy": hoy.isoformat(), "cifras": cifras, "barras": barras, "pantallas": pantallas, "notificaciones": notificaciones, "filas": filas,

@@ -19,13 +19,13 @@ def test_ajustes_uso_ya_no_existe(web_ctx):
 def test_persona_solo_cuerpo_migrada_conserva_mediciones_y_ve_todo(web_ctx):
     """La migración 0019 deja uso NULL y sin_plan; sus mediciones se quedan y el data.json trae todo (no el mínimo de antes)."""
     from dashboard import validar
-    uid, cl = nuevo(web_ctx, uso="cuerpo")
+    uid, cl = nuevo(web_ctx)
     with web_ctx.sesiones() as db:
         db.add(InBody(usuario_id=uid, fecha="2026-11-20", valores={"fecha": "2026-11-20", "peso_kg": 80.0, "mme_kg": 35.0, "pgc": 20.0, "masa_grasa_kg": 16.0}))
         db.commit()
-        db.execute(text("UPDATE usuarios SET uso = NULL, sin_plan = true WHERE uso = 'cuerpo'"))   # lo que hace 0019
+        db.execute(text("UPDATE usuarios SET sin_plan = true"))   # lo que hace 0019
         db.commit()
-        assert db.query(InBody).count() == 1 and db.get(Usuario, uid).uso is None and db.get(Usuario, uid).sin_plan
+        assert db.query(InBody).count() == 1 and db.get(Usuario, uid).sin_plan
     d = cl.get("/data.json").json()
     assert validar.problemas(d) == []
     assert not d["ui"].get("solo_cuerpo") and d["ui"]["sin_plan"] is True
@@ -59,7 +59,7 @@ def test_cuerpo_nuevo_sin_inbody_no_hay_boton(web_ctx):
     from ayudas import CONFIG
     from web.calculo import config_de
     from web.modelos import Ajustes
-    uid, cl = nuevo(web_ctx, uso="completo")
+    uid, cl = nuevo(web_ctx)
     with web_ctx.sesiones() as db:
         db.add(Ajustes(usuario_id=uid, config={**copy.deepcopy(CONFIG), "inbody": False}))
         db.commit()
@@ -84,7 +84,7 @@ def test_migracion_0019_pasa_solo_cuerpo_a_sin_plan(tmp_path):
     con.commit()
     con.close()
     command.upgrade(cfg, "head")
-    filas = sqlite3.connect(db).execute("select correo, uso, sin_plan from usuarios order by id").fetchall()
-    assert filas == [("u0@x.com", None, 1), ("u1@x.com", "completo", 0), ("u2@x.com", None, 0)]
+    filas = sqlite3.connect(db).execute("select correo, sin_plan from usuarios order by id").fetchall()
+    assert filas == [("u0@x.com", 1), ("u1@x.com", 0), ("u2@x.com", 0)]
     command.downgrade(cfg, "0018")
     command.upgrade(cfg, "head")

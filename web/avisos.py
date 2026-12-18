@@ -287,8 +287,7 @@ TOPE_NOMBRES = 2   # «Ana, Lupe y 3 más»
 
 
 def _url_grupo(recibe: Usuario, gid: int, sufijo: str = "") -> str:
-    # En sencillo la página del grupo es `#viaje`, pero el chat (`/chat`) sí existe ahí con su «← Volver».
-    return "/#viaje" if (recibe.uso or "") == "sencillo" and not sufijo else f"/#juntos/{gid}{sufijo}"
+    return f"/#juntos/{gid}{sufijo}"
 
 
 def _de_pila(u: Usuario, idioma: str) -> str:

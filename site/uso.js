@@ -22,8 +22,7 @@
     try {
       var h = (location.hash || "").replace(/^#/, "").split("?")[0].split("/");
       var n = h[0], sub = h[1];
-      var simple = typeof sencillo === "function" ? sencillo() : false;
-      if (n === "") return simple ? "viaje" : "hoy";
+      if (n === "") return typeof conViajes === "function" && conViajes() ? "viaje" : "hoy";
       if (n === "progreso") return sub === "viaje" ? "viaje" : "progreso";
       if (n === "juntos" || n === "grupo") return "grupo";
       if (n === "hoy" || n === "plan" || n === "viaje" || n === "monito") return n;

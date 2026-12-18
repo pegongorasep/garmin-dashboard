@@ -36,10 +36,10 @@ def test_todos_traen_entreno_en_el_data_json(web_ctx):
     assert "data-nav" not in cl.get("/").text and "data-entreno" not in cl.get("/").text and "data-grupos" in cl.get("/").text
 
 
-def test_el_modo_sencillo_guardado_ya_no_cambia_nada(web_ctx):
-    _, valor = _sesion(web_ctx, "sencillo@prueba.test", uso="sencillo")
+def test_ya_no_hay_ui_modo(web_ctx):
+    _, valor = _sesion(web_ctx, "sencillo@prueba.test")
     ui = _cliente(web_ctx, valor).get("/data.json").json()["ui"]
-    assert ui["modo"] == "completo" and ui["entreno"] is False
+    assert "modo" not in ui and ui["entreno"] is False
     assert "data-modo" not in _cliente(web_ctx, valor).get("/").text
 
 

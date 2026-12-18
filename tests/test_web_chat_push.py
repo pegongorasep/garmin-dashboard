@@ -116,14 +116,13 @@ def test_previa_no_toca_visto(m):
         assert db.scalar(sa.select(ChatLeido.visto).where(ChatLeido.usuario_id == m.ids["Carla"])) is None
 
 
-def test_en_ingles_y_modo_sencillo(m):
+def test_en_ingles(m):
     with m.ctx.sesiones() as db:
         db.get(Usuario, m.ids["Carla"]).idioma = "en"
-        db.get(Usuario, m.ids["Beto"]).uso = "sencillo"
         db.commit()
     escribe(m, "Ana", "hi")
     assert sorted((t[1], t[2]) for t in m.textos) == [("Ana en Los Fieras: hi", f"/#juntos/{m.gid}/chat"),
-                                                     ("Ana in Los Fieras: hi", f"/#juntos/{m.gid}/chat")]   # sencillo también abre el chat
+                                                     ("Ana in Los Fieras: hi", f"/#juntos/{m.gid}/chat")]
 
 
 def test_si_el_push_truena_el_mensaje_se_guarda(m, monkeypatch):

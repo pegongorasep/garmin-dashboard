@@ -213,7 +213,7 @@ def test_catalogo_ensena_los_botones_grandes_sin_la_clase_js():
 
 def test_orden_de_scripts_del_sitio():
     html = (ROOT / "site" / "index.html").read_text()
-    assert re.findall(r'<script src="([^"]+)"', html) == ["pronto.js", "errores.js", "uso.js", "tema.js", "base.js", "iconos.js", "charts.js", "componentes.js", "arte.js", "celebraciones.js", "celebra_hoy.js", "notif.js", "app.js", "vista_semanas.js", "vista_comun.js", "vista_plan.js", "vista_progreso.js", "vista_grupo.js", "vista_sencillo.js", "vistas.js"]
+    assert re.findall(r'<script src="([^"]+)"', html) == ["pronto.js", "errores.js", "uso.js", "tema.js", "base.js", "iconos.js", "charts.js", "componentes.js", "arte.js", "celebraciones.js", "celebra_hoy.js", "notif.js", "app.js", "vista_semanas.js", "vista_comun.js", "vista_plan.js", "vista_progreso.js", "vista_grupo.js", "vista_viajes.js", "vistas.js"]
 
 
 def test_filas_de_botones_y_textos_largos_no_desbordan():
@@ -225,7 +225,7 @@ def test_filas_de_botones_y_textos_largos_no_desbordan():
 def _clases_usadas():
     """Clases que arman app.js, vistas.js, componentes.js y charts.js (class: "a b", plantillas con ${}, classList.add) y index.html."""
     usadas = set()
-    for nombre in ("app.js", "vista_semanas.js", "vista_comun.js", "vista_plan.js", "vista_progreso.js", "vista_grupo.js", "vista_sencillo.js", "vista_monito.js", "vistas.js", "componentes.js", "arte.js", "celebraciones.js", "celebra_hoy.js", "charts.js", "iconos.js"):
+    for nombre in ("app.js", "vista_semanas.js", "vista_comun.js", "vista_plan.js", "vista_progreso.js", "vista_grupo.js", "vista_viajes.js", "vista_monito.js", "vistas.js", "componentes.js", "arte.js", "celebraciones.js", "celebra_hoy.js", "charts.js", "iconos.js"):
         texto = (ROOT / "site" / nombre).read_text()
         for m in re.finditer(r'class(?:Name)?\s*[:=]\s*("([^"]*)"|`([^`]*)`)', texto):
             crudo = m.group(2) if m.group(2) is not None else m.group(3)
@@ -246,7 +246,7 @@ def test_toda_clase_usada_por_el_sitio_tiene_regla():
 
 
 def test_styles_css_no_tiene_reglas_muertas():
-    codigo = "".join((ROOT / "site" / n).read_text() for n in ("app.js", "vista_semanas.js", "vista_comun.js", "vista_plan.js", "vista_progreso.js", "vista_grupo.js", "vista_sencillo.js", "vista_monito.js", "vistas.js", "componentes.js", "arte.js", "celebraciones.js", "celebra_hoy.js", "viaje_hoy.js", "charts.js", "iconos.js", "index.html"))
+    codigo = "".join((ROOT / "site" / n).read_text() for n in ("app.js", "vista_semanas.js", "vista_comun.js", "vista_plan.js", "vista_progreso.js", "vista_grupo.js", "vista_viajes.js", "vista_monito.js", "vistas.js", "componentes.js", "arte.js", "celebraciones.js", "celebra_hoy.js", "viaje_hoy.js", "charts.js", "iconos.js", "index.html"))
     dinamicas = {"g0", "g1", "g2", "g3", "g4", "g5", "z1", "z2", "z3", "z4", "z5", "s1", "s2", "walk", "azul", "aqua", "violeta", "amarillo"}   # se arman con ${…}
     propias = _clases_de((ROOT / "site" / "styles.css").read_text())
     muertas = {c for c in propias if c not in dinamicas and not re.search(rf"(?<![\w-]){re.escape(c)}(?![\w-])", codigo)}
@@ -352,7 +352,7 @@ def test_chat_agrupa_consecutivos_como_whatsapp():
 
 def test_pastilla_de_caras_y_caja_de_monitos():
     css = (ROOT / "site" / "styles.css").read_text()
-    js = (ROOT / "site" / "vista_sencillo.js").read_text()
+    js = (ROOT / "site" / "vista_viajes.js").read_text()
     assert re.search(r"\.sn-pastilla\s*\{[^}]*min-height:\s*44px[^}]*border-radius:\s*var\(--radius-pill\)", css)
     assert re.search(r"\.sn-caras \.sg-cara\s*\{\s*width:\s*32px;\s*height:\s*32px", css)
     assert re.search(r"\.sn-caja\s*\{[^}]*border-radius:\s*var\(--radius-card\)", css)
@@ -361,10 +361,9 @@ def test_pastilla_de_caras_y_caja_de_monitos():
 
 
 def test_tu_viaje_en_viajes_tiene_monito_semana_y_tira_del_pasaporte():
-    sen = (ROOT / "site" / "vista_sencillo.js").read_text()
+    sen = (ROOT / "site" / "vista_viajes.js").read_text()
     assert "tuMonitoNodo" in sen and "CORREDOR.figura" in sen and "#monito/${v.zona}" in sen
     assert "tuPasaporteNodo" in sen and "#viaje/mio/pasaporte" in sen and "VIAJE.sello" in sen
-    assert 'c === "pasaporte" ? "viaje/mio/pasaporte"' in sen
     css = (ROOT / "site" / "styles.css").read_text()
     for clase in (".tv-mono", ".tv-semana", ".tv-pas", ".tv-sellos"):
         assert clase in css
@@ -377,5 +376,5 @@ def test_esqueleto_suave_es_un_solo_componente_y_respeta_movimiento_reducido():
     assert '"aria-hidden": "true"' in js[js.index("const esqueleto"):js.index("const sustituye")]
     assert "@keyframes esq-pasa" in css and "1.4s" in css and ".esq-entra { animation: esq-entra .15s" in css
     assert "prefers-reduced-motion: reduce) { .esq { animation: none; }" in css
-    sencillo = (ROOT / "site" / "vista_sencillo.js").read_text(encoding="utf-8")
+    sencillo = (ROOT / "site" / "vista_viajes.js").read_text(encoding="utf-8")
     assert sencillo.count("DS.esqueleto(") >= 5 and "DS.sustituye(" in sencillo

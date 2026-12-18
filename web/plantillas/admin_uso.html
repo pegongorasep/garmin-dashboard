@@ -84,7 +84,6 @@
 <p>{{ t("adm.uso.salud.cuenta_apagada", n=r.salud.cuenta_apagada) }}</p>
 {% for tipo, n in r.salud.apagadas %}<p>{{ t("adm.uso.salud.apagadas", tipo=tipo, n=n) }}</p>{% endfor %}
 <p>{{ t("adm.uso.salud.instalada", n=r.salud.instalada, c=r.salud.abren) }}</p>
-<p>{{ t("adm.uso.salud.sencillo", n=r.salud.sencillo) }}</p>
 <p>{{ t("adm.uso.salud.idioma", es=r.salud.es, en=r.salud.en, otro=r.salud.sin_idioma) }}</p>
 {% endcall %}
 {% endblock %}

@@ -50,7 +50,7 @@ Imports: siempre de paquete (`from dashboard.metricas import semana`, `from plan
 ### `web/`
 - `app.py`: `crear_app()` configura y registra routers (sin rutas). `deps.py`: dependencias de rutas. `modelos.py`: tablas. `db.py`, `config.py` (`Settings`), `errores.py`, `version.py`.
 - Cuentas: `entrada.py` (entrar, invitaciones, `/salud`), `auth.py`, `google.py`, `correo.py`, `perfil.py`, `privacidad.py`, `onboarding.py`, `primer_inicio.py`, `cuenta.py`, `admin.py`, `permisos.py`.
-- Sitio y modos: `sitio.py` (`/`, `/data.json`, estáticos; siempre al final), `modo.py` (modo sencillo y letra), `viaje_sencillo.py`, `caminata.py`, `aprende.py`.
+- Sitio y modos: `sitio.py` (`/`, `/data.json`, estáticos; siempre al final), `letra.py` (tamaño de letra), `viajes_orden.py`, `caminata.py`, `aprende.py`.
 - Pruebas de cuentas: `cuentas_prueba.py` + `datos_prueba.py` (solo admin y `.test`). CLI: `cli.py` (`crear-admin|invitar|importar|notificar-semana|notificar-domingo`), `importar.py`.
 - Uso: `uso.py` (`POST /api/uso`, tabla `uso_diario`: aperturas, pantallas y toques de notificación por día; `site/uso.js`, `contar_pantalla` en Aprende y Ajustes; `docs/PLAN_USO.md`); `uso.resumen` arma `/admin/uso` (solo admin, anónimo, GROUP BY; ruta en `admin.py`).
 - Avisos: `push.py` (Web Push), `notificaciones.py` (`/notificaciones`), `avisos.py` (chat, grupo, semana, corridas).
@@ -65,7 +65,7 @@ Imports: siempre de paquete (`from dashboard.metricas import semana`, `from plan
 - `plantillas/` (Jinja2; `_x.html` parciales), `estaticos/` (js/css de las páginas Jinja), `alembic/` + `alembic.ini` (migraciones), `requirements.txt`.
 
 ### `site/` (el JS solo pinta; sin librerías)
-- `index.html`, `catalogo.html` (`/diseno`), `base.js` (utilidades, `T()`), `app.js` (Hoy y navegación), `vista_*.js` (comun, plan, progreso, grupo, sencillo, monito, semanas: selector y calendario de semanas), `vistas.js` (arranque; va al final), `charts.js`.
+- `index.html`, `catalogo.html` (`/diseno`), `base.js` (utilidades, `T()`), `app.js` (Hoy y navegación), `vista_*.js` (comun, plan, progreso, grupo, viajes, monito, semanas: selector y calendario de semanas), `vistas.js` (arranque; va al final), `charts.js`.
 - `componentes.js`/`.css` (objeto `DS`), `arte.js`, `celebraciones.js`, `celebra_hoy.js`, `styles.css`, `tokens.css` e `iconos.js` (GENERADOS por `scripts/tokens.py`).
 - Tu viaje: `viaje.js`/`viaje.css` (mapa y pasaporte), `viaje_hoy.js`, `viaje_dibujos.js`, `escenas.js` + `escenas_<pais>.js`, `vestuario.js`, `corredor.js` (el monito).
 - `pronto.js` (pide `data.json` primero), `notif.js`, `franja.js`, `actualizar.js`, `sw.js` (service worker, `VERSION`), `manifest.webmanifest`, `i18n/{es,en}.json` (generados, sí se versionan).

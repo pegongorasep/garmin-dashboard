@@ -511,12 +511,11 @@ def entrada(**kw):
 
 
 # --- de test_web_solo_cuerpo
-def nuevo(ctx, correo="c@x.com", uso=None, consentido=True):
+def nuevo(ctx, correo="c@x.com", consentido=True):
     uid = crear_usuario(ctx, correo)
     with ctx.sesiones() as db:
         if consentido:
             db.add(Consentimiento(usuario_id=uid, version_aviso=VERSION_AVISO))
-        db.get(Usuario, uid).uso = uso
         db.commit()
     return uid, entrar(ctx, ctx.cliente(), correo)
 
