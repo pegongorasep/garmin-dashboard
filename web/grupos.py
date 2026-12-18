@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 from dashboard.fechas import lunes
 from dashboard.viaje import peloton
 
-from . import auth, grupos_resumen, permisos, viaje_km
+from . import auth, grupos_resumen, interruptor, permisos, viaje_km
 from .deps import actual, formulario, get_db, render, settings as get_settings
 from .modelos import ChatLeido, ChatMensaje, ChatReaccion, Grupo, InvitacionGrupo, MiembroGrupo, Comentario, ReaccionActividad, Usuario, ahora
 
@@ -174,7 +174,12 @@ def api_lista(request: Request, usuario=Depends(actual), db: Session = Depends(g
     cabezas = cabezas_de(db, usuario.id, miembros, _viaje().hoy_de(request, db, usuario))
     from . import chat   # import tardío: chat usa este módulo
     pendientes = chat.sin_leer(db, usuario.id, [g.id for g in gs])
-    return [{"id": g.id, "nombre": g.nombre, "miembros_n": len(miembros[g.id]), "cabezas": cabezas[g.id], "sin_leer": pendientes[g.id]} for g in gs]
+    lista = [{"id": g.id, "nombre": g.nombre, "miembros_n": len(miembros[g.id]), "cabezas": cabezas[g.id], "sin_leer": pendientes[g.id]} for g in gs]
+    if interruptor.viajes(usuario):   # chat chiquito de las tarjetas de Viajes (docs/PLAN_VIAJES.md V3); sin interruptor la respuesta no cambia
+        recientes = chat.ultimos(db, request, usuario, [g.id for g in gs])
+        for x in lista:
+            x["chat"] = {"ultimos": recientes[x["id"]], "sin_leer": x["sin_leer"]}
+    return lista
 
 
 @router.get("/api/grupos/{gid}")

@@ -839,6 +839,25 @@ const DS = (() => {
     return form;
   };
 
+  /** Chat chiquito de las tarjetas de Viajes: SIEMPRE mide lo mismo (dos renglones reservados con 0, 1 o 2 mensajes), «Abrir chat» y la caja para escribir.
+   *  Recibe { mensajes (nodos ya armados con burbujaChat/chatAuto; null = aún sin datos), vacio (texto tenue con 0 mensajes), abrir (texto del botón), etiqueta,
+   *  alAbrir() (tocar los mensajes o «Abrir chat»), caja (las opciones de chatCaja) }. El nodo trae `poner(mensajes, abrir)` (deja los últimos dos; el más viejo sale; `undefined` = no tocar los mensajes), `caja`. */
+  const chatChico = ({ mensajes = null, vacio = "", abrir = "", etiqueta = "", alAbrir, caja = {} } = {}) => {
+    const lista = h("div", { class: "chc-lista", role: "link", tabindex: "0", "aria-label": etiqueta,
+      onclick: () => alAbrir && alAbrir(), onkeydown: (ev) => { if (ev.key === "Enter" && alAbrir) { ev.preventDefault(); alAbrir(); } } });
+    const pie = boton(abrir, { variante: "texto", chico: true, onclick: () => alAbrir && alAbrir() });
+    pie.classList.add("chc-abrir");
+    const cajaNodo = chatCaja(caja);
+    const nodo = h("div", { class: "chat-chico" }, lista, pie, cajaNodo);
+    nodo.caja = cajaNodo;
+    nodo.poner = (msgs, textoAbrir) => {
+      if (textoAbrir != null) pie.textContent = textoAbrir;
+      if (msgs !== undefined) lista.replaceChildren(...(msgs == null ? [] : msgs.length ? msgs.slice(-2).map((n) => h("div", { class: "chc-fila" }, n)) : [h("p", { class: "chc-vacio" }, vacio)]));
+    };
+    nodo.poner(mensajes);
+    return nodo;
+  };
+
   /** Menú chico flotante, como el de iPhone al mantener o tocar algo: sale pegado a `ancla` (un nodo HTML o SVG), encima de todo y sin empujar nada
    *  (position: fixed, siempre dentro de la pantalla; abajo del ancla o, si no cabe, arriba). `opciones`: [{texto, alElegir()}]. El foco va a la primera
    *  opción; flechas/Inicio/Fin se mueven, Escape cierra y devuelve el foco al ancla; tocar fuera, hacer scroll, cambiar de pantalla o Tab lo cierran.
@@ -945,7 +964,7 @@ const DS = (() => {
     encabezado, menu, pasos, segmento, desplegable, botonDespliega, senales, tabla, ranking, hojaInBody, filaSesion, barraTroteCaminata,
     leyenda, graficaLinea, graficaBarras, tabs, selectorSemana, anilloPlan, diaCal, calendario, curvaFc, tile, tiles, barraZonas, ibGrupo, ibPuntuacion,
     anilloMini, barraFina, puntosSemana, miniSemana, semanaPlanTarjeta, chipReaccion, botonReaccion, selectorReaccion, tarjetaMiembro, filaActividad, botonComentarios, panelComentarios, cabeceraPersona, selectorUnidad,
-    globito, chatDia, chatAuto, burbujaChat, chatCaja, menuChico, globoUno, globoLugar,
+    globito, chatDia, chatAuto, burbujaChat, chatCaja, chatChico, menuChico, globoUno, globoLugar,
     /** Silueta de sesión (envoltorio de siluetaSesion): [[min, zona, opcional?]], rachas con lpm, y { alto, conTip, con_calentamiento… }. */
     silueta: (tramos, { alto = 44, conTip = true, rachas = null, ...rampas } = {}) => siluetaSesion(tramos, alto, conTip, rachas, rampas),
   };

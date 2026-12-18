@@ -3,7 +3,8 @@
 Solo da el orden y el estado: lo que se pinta (monitos, línea, %) ya viene en `ui.viajes_grupo` y `ui.viaje`.
 Forma exacta: {viajes: [{tipo: "grupo", grupo_id, estado: en_camino|llego|sin_ruta, admin} | {tipo: "personal", estado: en_camino|llego}],
 puede_empezar: bool}. Orden: en camino con la actividad más reciente primero, luego recién llegados, al final los grupos sin ruta.
-Grupos en pausa no salen. Consultas: 1 (grupos de la persona) + 1 (miembros de los que van en camino) + 2 de `viaje_km` (km por persona)."""
+Con el interruptor de Viajes (docs/PLAN_VIAJES.md V3) el orden es: en camino (arriba lo más nuevo, sea actividad o mensaje del chat), recién llegados,
+grupos sin ruta y, siempre al final, Tu viaje (personal). Grupos en pausa no salen. Consultas: 1 (grupos de la persona) + 1 (miembros de los que van en camino) + 2 de `viaje_km` (km por persona)."""
 import logging
 from datetime import date
 
@@ -12,7 +13,7 @@ from sqlalchemy.orm import Session
 
 from dashboard import i18n
 
-from . import viaje_km
+from . import interruptor, viaje_km
 from .modelos import Grupo, MiembroGrupo, Viaje
 
 log = logging.getLogger("ahi.sencillo")
@@ -41,6 +42,15 @@ def armar(db: Session, usuario, hoy: date, viaje: dict | None, de_grupo: list[di
         log.exception("ui.sencillo de usuario %s", yo)
         db.rollback()
         filas, en_camino, miembros, km = [], {}, {}, {}
+    nuevo = interruptor.viajes(usuario)
+    mensajes = {}
+    if nuevo and filas:
+        try:
+            from . import chat   # import tardío: chat importa más módulos de la web
+            mensajes = chat.ultimo_por_grupo(db, [f[0] for f in filas])
+        except Exception:   # noqa: BLE001
+            log.exception("ui.sencillo: último mensaje de usuario %s", yo)
+            db.rollback()
 
     def reciente(uids, desde):
         return max((f for u in uids for f, _ in km.get(u, []) if f >= desde), default=NUNCA)
@@ -49,10 +59,12 @@ def armar(db: Session, usuario, hoy: date, viaje: dict | None, de_grupo: list[di
     for gid, rol, nombre, desde in filas:
         estado = estados.get(gid, "sin_ruta")
         ult = reciente(miembros.get(gid, []), desde) if estado == "en_camino" else NUNCA
+        if nuevo and gid in mensajes:
+            ult = max(ult, mensajes[gid].date())
         items.append((_RANGO[estado], -ult.toordinal(), nombre.casefold(), {"tipo": "grupo", "grupo_id": gid, "estado": estado, "admin": rol == "admin"}))
     if personal:
         ult = max((f for f, _ in km.get(yo, [])), default=NUNCA) if personal == "en_camino" else NUNCA
-        items.append((_RANGO[personal], -ult.toordinal(), "", {"tipo": "personal", "estado": personal}))
+        items.append((3 if nuevo else _RANGO[personal], -ult.toordinal(), "", {"tipo": "personal", "estado": personal}))
     items.sort(key=lambda i: i[:3])
     return {"viajes": [i[3] for i in items], "puede_empezar": personal != "en_camino"}
 

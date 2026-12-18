@@ -152,8 +152,8 @@ def caso_d(web_ctx):
     m.viaje_de_grupo(cl)
     assert post_grupos(cb, f"/api/grupos/{m.gid}/chat", texto="¿Salimos mañana?").status_code == 200
     g = m.gid
-    return m, cl, FUERA + ["#juntos", f"#juntos/{g}", f"#juntos/{g}/viaje", f"#juntos/{g}/chat", f"#juntos/{g}/corridas", f"#juntos/persona/{bid}"], {
-        "#juntos": {"grupo": ".card"}, f"#juntos/{g}/viaje": {"mapa": ".v-mapa"}, f"#juntos/{g}/chat": {"mensaje": ".chat-burbuja, .burbuja, [class*=burbuja]"}}
+    return m, cl, FUERA + ["#juntos", f"#juntos/{g}", f"#juntos/{g}/viaje", f"#juntos/{g}/chat", f"#juntos/{g}/corridas", f"#juntos/persona/{bid}", "#viaje"], {
+        "#viaje": {"chat_chico": ".chat-chico"}, "#juntos": {"grupo": ".card"}, f"#juntos/{g}/viaje": {"mapa": ".v-mapa"}, f"#juntos/{g}/chat": {"mensaje": ".chat-burbuja, .burbuja, [class*=burbuja]"}}
 
 
 def caso_e(web_ctx):

@@ -2,7 +2,7 @@
 Solo miembros (404 si no); la pausa no impide leer ni escribir. Los automáticos se guardan como `dato` y se escriben al leer,
 en el idioma de quien mira; se omiten si su autor hoy está en pausa en ese grupo o no comparte actividades."""
 import logging
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 import sqlalchemy as sa
 from fastapi import APIRouter, Depends, Request
@@ -183,6 +183,24 @@ def sin_leer(db: Session, usuario_id: int, grupo_ids: list[int]) -> dict[int, in
     for g, n in db.execute(q):
         out[g] = n
     return out
+
+
+def ultimos(db: Session, request: Request, usuario: Usuario, grupo_ids: list[int], n: int = 2) -> dict[int, list[dict]]:
+    """Los últimos `n` mensajes visibles de cada grupo (armados con `_armar`; una consulta por grupo, pocas filas) para el chat chiquito de
+    las tarjetas de Viajes. No toca `visto` ni `leido`: ver no marca leído."""
+    out = {}
+    for gid in grupo_ids:
+        filas = list(db.scalars(select(ChatMensaje).where(ChatMensaje.grupo_id == gid).order_by(ChatMensaje.id.desc()).limit(3 * n)))[::-1]
+        out[gid] = _armar(db, request, usuario, gid, False, filas)[-n:]
+    return out
+
+
+def ultimo_por_grupo(db: Session, grupo_ids: list[int]) -> dict[int, datetime]:
+    """Cuándo fue el último mensaje (cualquiera) de cada grupo, en una sola consulta agrupada."""
+    if not grupo_ids:
+        return {}
+    return {g: f for g, f in db.execute(select(ChatMensaje.grupo_id, sa.func.max(ChatMensaje.creado))
+                                        .where(ChatMensaje.grupo_id.in_(grupo_ids)).group_by(ChatMensaje.grupo_id))}
 
 
 def _entrada(db: Session, usuario, gid: int):

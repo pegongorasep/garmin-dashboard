@@ -73,16 +73,48 @@ function sencilloTarjetaGrupo(x, ranuras) {
   const id = x.grupo_id, hoy = (ui().viajes_grupo || []).find((y) => y.grupo_id === id && viajeEnCurso(y));
   const nombre = h("h2", { class: "sn-n" }, sencilloNombre(id));
   const monitos = h("div", { class: "sn-monitos ancha" });
-  const chat = DS.boton(T("sitio.chat.entrada"), { variante: "texto", chico: true, href: `#juntos/${id}/chat` });
-  chat.append(DS.globito({ n: 0, grupo: id }));   // lo llena chatPonerGlobitos cuando llega la lista de grupos (trae `sin_leer`)
-  const ligas = [DS.boton(T("sitio.sencillo.ver_grupo"), { variante: "texto", chico: true, href: `#juntos/${id}` }), chat];   // el mapa ya lo abre la tarjeta lineal
+  const chico = navViajes() ? sencilloChatChico(id) : null;   // con la barra nueva el chat vive en la tarjeta (V3); si no, la liga de siempre
+  let chat = null;
+  if (!chico) {
+    chat = DS.boton(T("sitio.chat.entrada"), { variante: "texto", chico: true, href: `#juntos/${id}/chat` });
+    chat.append(DS.globito({ n: 0, grupo: id }));   // lo llena chatPonerGlobitos cuando llega la lista de grupos (trae `sin_leer`)
+  }
+  const ligas = [DS.boton(T("sitio.sencillo.ver_grupo"), { variante: "texto", chico: true, href: `#juntos/${id}` }), chat].filter(Boolean);   // el mapa ya lo abre la tarjeta lineal
   let cuerpo;
   if (hoy) cuerpo = tarjetaCamino({ ...hoy, corto: true });
   else if (x.admin) cuerpo = h("a", { class: "card viaje-hoy ancha", href: `#juntos/${id}/viaje`, "aria-label": T("sitio.viaje.g_elegir") },
     DS.ico("globo"), h("span", { class: "vh-n" }, T("sitio.viaje.g_sin_ruta_admin")), h("span", { class: "vh-ver" }, T("sitio.viaje.g_elegir")));
   else cuerpo = h("div", { class: "card viaje-hoy ancha" }, DS.ico("globo"), h("span", { class: "vh-n vh-llego" }, T("sitio.viaje.g_sin_ruta_otros")));
-  ranuras.push({ id, nombre, monitos, hoy: !!hoy });
-  return h("section", { class: "sn-viaje ancha" }, nombre, hoy ? monitos : null, cuerpo, h("div", { class: "sn-pie" }, ligas));
+  ranuras.push({ id, nombre, monitos, hoy: !!hoy, chico });
+  return h("section", { class: "sn-viaje ancha" }, nombre, hoy ? monitos : null, cuerpo, chico, h("div", { class: "sn-pie" }, ligas));
+}
+
+/** Un mensaje del chat chiquito (lo que trae `chat.ultimos` de /api/grupos): aviso automático como tarjetita; de persona, burbuja de una línea con «Nombre: texto». */
+function sencilloMensajeChico(m) {
+  if (m.tipo === "auto") return DS.chatAuto({ texto: m.texto });
+  const nombre = m.autor ? m.autor.nombre : "";
+  return DS.burbujaChat({ yo: m.yo, borrado: m.borrado, textoBorrado: T("sitio.chat.borrado"), nombre, foto: m.autor && m.autor.foto,
+    iniciales: chatIniciales(nombre), color: m.autor ? m.autor.id : 0, texto: m.yo || !nombre ? m.texto : `${nombre}: ${m.texto}` });
+}
+
+/** El chat chiquito de la tarjeta de un grupo (DS.chatChico). Se pinta vacío con su altura ya reservada y `sencilloLlenar` le pone los mensajes
+ *  cuando llega /api/grupos. Enviar usa el mismo POST del chat; el servidor ya marca lo previo como leído al contestar (ver no marca leído). */
+function sencilloChatChico(id) {
+  const alAbrir = () => { location.hash = `#juntos/${id}/chat`; };
+  const entrada = () => (grupoCache.lista || []).find((x) => x.id === id);
+  const chico = DS.chatChico({ mensajes: null, vacio: T("sitio.chico.vacio"), abrir: T("sitio.chico.abrir"), etiqueta: T("sitio.chico.mensajes"), alAbrir,
+    caja: { max: 500, etiqueta: T("sitio.chat.escribir"), placeholder: T("sitio.chat.placeholder"), enviarTxt: T("sitio.chat.enviar"),
+      onEnviar: async (texto) => {
+        let m;
+        try { m = await chatPost(`/api/grupos/${encodeURIComponent(id)}/chat`, { texto }); } catch (e) { throw new Error(chatTextoError(e, "sitio.chat.err_envio")); }
+        const x = entrada();
+        if (x) { x.chat = { ultimos: [...((x.chat && x.chat.ultimos) || []), m].slice(-2), sin_leer: 0 }; x.sin_leer = 0; }
+        chico.poner(x ? x.chat.ultimos.map(sencilloMensajeChico) : [sencilloMensajeChico(m)], chatChicoAbrir(0));
+        chatPonerGlobitos();
+      } } });
+  chico.dataset.grupo = String(id);   // chatPonerGlobitos actualiza su «Abrir chat · N nuevos»
+  chico.llenar = () => { const x = entrada(); if (x && x.chat) chico.poner(x.chat.ultimos.map(sencilloMensajeChico), chatChicoAbrir(x.sin_leer || 0)); };
+  return chico;
 }
 
 /** Llena nombres y monitos con lo que bajó /api/grupos (la caché de Juntos). Si un grupo no llega, su lugar se queda como estaba. */
@@ -94,7 +126,16 @@ async function sencilloLlenar(ranuras, turno) {
   chatPonerGlobitos();
   for (const r of ranuras) {
     if (turno !== sencilloTurno) return;
+    if (r.chico) r.chico.llenar();
     if (!r.nombre.textContent) r.nombre.textContent = sencilloNombre(r.id);
+  }
+  if (navViajes()) {   // la lista de la caché puede venir vieja: se refresca en silencio y el chat chiquito se vuelve a llenar
+    grupoGet("/api/grupos").then((l) => {
+      if (turno !== sencilloTurno) return;
+      grupoCache.lista = l;
+      ranuras.forEach((r) => r.chico && r.chico.llenar());
+      chatPonerGlobitos();
+    }).catch(() => {});
   }
   await Promise.all(ranuras.filter((r) => r.hoy).map(async (r) => {
     try {

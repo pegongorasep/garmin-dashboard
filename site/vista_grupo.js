@@ -342,9 +342,14 @@ async function cargarCorridasGrupo(id) {
 
 // ---- Chat del grupo (#juntos/<id>/chat): la API (web/chat.py) decide todo; aquí solo se pinta y se pregunta por mensajes nuevos ----
 const chatSinLeer = (id) => { const x = (grupoCache.lista || []).find((y) => String(y.id) === String(id)); return x ? x.sin_leer || 0 : 0; };
+const chatChicoAbrir = (n) => (n > 0 ? T("sitio.chico.abrir_n", { n }) : T("sitio.chico.abrir"));
+/** Las iniciales (hasta dos) de un nombre, para el avatar de una burbuja. */
+const chatIniciales = (nombre) => nombre.split(/\s+/).filter(Boolean).slice(0, 2).map((x) => x[0].toUpperCase()).join("") || "?";
 /** Pone en todos los globitos de la pantalla (pestaña Chat, «Tus grupos», tarjeta del modo sencillo) lo que dice la lista en caché. */
 function chatPonerGlobitos() {
   document.querySelectorAll(".globito[data-grupo]").forEach((el) => { const n = chatSinLeer(el.dataset.grupo); DS.globito.poner(el, n, T("sitio.chat.sin_leer", { n })); });
+  document.querySelectorAll(".chat-chico[data-grupo]").forEach((el) => el.poner(undefined, chatChicoAbrir(chatSinLeer(el.dataset.grupo))));   // «Abrir chat · N nuevos» de las tarjetas de Viajes
+  pintarPuntoViajes();
 }
 /** Vuelve a pedir la lista de grupos (trae `sin_leer`) y actualiza los globitos; los fallos se ignoran. */
 function chatRefrescarLista() {
@@ -448,7 +453,7 @@ function chatNodos(S) {
     const nombre = m.autor ? m.autor.nombre : "";
     const mismo = !!(prev && !prev.borrado && !m.borrado && prev.autor && m.autor && prev.autor.id === m.autor.id);
     out.push(DS.burbujaChat({ yo: m.yo, borrado: m.borrado, textoBorrado: T("sitio.chat.borrado"), nombre, foto: m.autor && m.autor.foto,
-      iniciales: nombre.split(/\s+/).filter(Boolean).slice(0, 2).map((x) => x[0].toUpperCase()).join("") || "?", color: m.autor ? m.autor.id : 0,
+      iniciales: chatIniciales(nombre), color: m.autor ? m.autor.id : 0,
       mostrarAutor: !mismo, texto: m.texto, hora: chatHora(f), reacciones: m.reacciones || [],
       etiquetaChip: (r) => T("sitio.chat.reaccion_aria", { emoji: r.emoji, n: r.n }), etiquetaMenu: T("sitio.chat.opciones", { nombre: m.yo ? T("sitio.gr.f.yo") : nombre }),
       onChip: m.yo ? null : (emoji) => chatReaccionar(S, m, emoji), onMenu: () => chatMenu(S, m) }));
@@ -876,7 +881,8 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden && $(
 function precargarGrupo() {
   if (!(nGrupos() > 0) || grupoCache.vuelo) return;
   juntosRevisar();
-  grupoCache.vuelo = grupoBajar(null).then(async (r) => {   // y cada grupo, para que al tocarlo salga al instante
+  grupoCache.vuelo = grupoBajar(null).then(async (r) => {
+    pintarPuntoViajes();   // y cada grupo, para que al tocarlo salga al instante
     await Promise.all(r.lista.slice(0, 8).map((x) => grupoBajar(x.id).catch(() => null)));
   }).catch(() => null).finally(() => { grupoCache.vuelo = null; });
 }

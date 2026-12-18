@@ -117,8 +117,11 @@ const RUTA_ENTRENO = { hoy: "#hoy", plan: "#plan", progreso: "#progreso", cuerpo
 /** Qué pestaña se enciende con cada vista: con la barra nueva, Hoy/Plan/Progreso son Entreno y el resto es Viajes. */
 const tabDe = (v) => (!navViajes() ? v : ENTRENO.includes(v) ? "entreno" : v === "ayuda" ? null : "viajes");
 /** Las pestañas de la barra nueva: Viajes y Entreno (Entreno abre el último segmento visto). */
-const tabsViajes = () => [{ id: "viajes", texto: T("sitio.tab.viajes"), icono: "globo", href: "#viaje" },
+const tabsViajes = () => [{ id: "viajes", texto: T("sitio.tab.viajes"), icono: "globo", href: "#viaje", punto: true, nuevo: puntoViajes() },
   { id: "entreno", texto: T("sitio.tab.entreno"), icono: "hoy", href: ultimoEntreno }];
+/** Puntito en Viajes cuando estás en Entreno y algún grupo tiene mensajes sin leer (lo dice `sin_leer` de /api/grupos, ya en caché). */
+const puntoViajes = () => navViajes() && ENTRENO.includes(vistaActual) && (grupoCache.lista || []).some((x) => x.sin_leer > 0);
+const pintarPuntoViajes = () => { const a = document.querySelector('#tabs [data-tab="viajes"]'); if (a) a.dataset.nuevo = String(puntoViajes()); };
 const pintarPuntoJuntos = () => { const a = document.querySelector('#tabs [data-tab="grupo"]'); if (a) a.dataset.nuevo = String(juntosNuevo); };
 const selBotonMenu = () => `#encabezado [aria-label="${T("sitio.ds.menu")}"]`;
 
@@ -289,6 +292,7 @@ function mostrarVista() {
     if (a.dataset.tab === tabDe(v)) a.setAttribute("aria-current", "page");
     else a.removeAttribute("aria-current");
   }
+  pintarPuntoViajes();
   if (nav && ENTRENO.includes(v)) {
     ultimoEntreno = v === "progreso" && sub === "cuerpo" ? "#progreso/cuerpo" : `#${v}`;
     const e = document.querySelector('.tabs [data-tab="entreno"]');
