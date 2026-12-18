@@ -43,3 +43,4 @@ Son reglas del contenedor nativo, no funciones. iOS debe hacer lo mismo:
 - El WebView ocupa todo el espacio disponible con tamaño fijo (Android: `MATCH_PARENT`). Con `WRAP_CONTENT` el CSS `vh` vale 0 y el chat se encoge.
 - El WebView va debajo de la barra de estado y arriba de la barra de gestos y del teclado (Android: `systemBarsPadding` + `imePadding`; iOS: safe area). La web no lee ni recibe el alto de la pantalla: lo da el propio navegador.
 - Atrás de Android = atrás de la web; ligas fuera de ahilallevas.com en el navegador; elegir foto, descargar.
+- Icon: generated from the same source as the PWA (`scripts/iconos_pwa.py`, `--variant app`); the app variant adds a gold ring; never hand-drawn.
