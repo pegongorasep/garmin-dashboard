@@ -828,20 +828,86 @@ const DS = (() => {
     ? h("a", { class: "cb-auto", href }, texto)
     : h("div", { class: "cb-auto" }, texto));
 
-  /** Un mensaje del chat. Recibe { yo, borrado, textoBorrado, nombre, foto, iniciales, color, mostrarAutor (nombre y foto; los consecutivos del mismo
+  /** La foto de una burbuja: un botón con el espacio reservado por ancho/alto (aspect-ratio; no salta al cargar), el esqueleto detrás hasta que carga;
+   *  al tocarlo abre el visor en grande (si `puede()`). */
+  const fotoBurbuja = ({ url, ancho, alto }, alt, puede) => {
+    const esq = esqueleto({});
+    esq.classList.add("cb-foto-esq");
+    const img = h("img", { class: "cb-foto-img", src: url, alt, loading: "lazy", decoding: "async" });
+    const quitar = () => { esq.remove(); };
+    img.addEventListener("load", quitar); img.addEventListener("error", quitar);
+    const b = h("button", { type: "button", class: "cb-foto", "aria-label": alt, onclick: () => { if (puede()) visorFoto({ url, alt }); } }, esq, img);
+    if (ancho > 0 && alto > 0) b.style.aspectRatio = `${ancho} / ${alto}`;
+    return b;
+  };
+
+  /** Visor de foto en grande: capa oscura, imagen completa (contain), botón de cerrar de 44px (también Esc y tocar el fondo). El foco se queda en el botón,
+   *  el scroll de la página se bloquea y al cerrar el foco vuelve a donde estaba. Recibe { url, alt, cerrar (aria-label) }. */
+  const visorFoto = ({ url, alt = "", cerrar = "" } = {}) => {
+    const antes = document.activeElement;
+    const overflow = document.body.style.overflow;
+    const img = h("img", { class: "vf-img", src: url, alt, decoding: "async" });
+    const x = h("button", { type: "button", class: "vf-cerrar", "aria-label": cerrar || T("sitio.chat.cerrar_foto") }, ico("cerrar"));
+    const capa = h("div", { class: "vf", role: "dialog", "aria-modal": "true", "aria-label": alt }, img, x);
+    const cierra = () => {
+      document.removeEventListener("keydown", tecla, true);
+      document.body.style.overflow = overflow;
+      capa.remove();
+      if (antes && antes.focus && antes.isConnected) antes.focus();
+    };
+    const tecla = (e) => {
+      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); cierra(); }
+      else if (e.key === "Tab") { e.preventDefault(); x.focus(); }   // el foco no sale del botón
+    };
+    x.addEventListener("click", cierra);
+    capa.addEventListener("click", (e) => { if (e.target !== img) cierra(); });
+    document.addEventListener("keydown", tecla, true);
+    document.body.style.overflow = "hidden";
+    document.body.appendChild(capa);
+    x.focus();
+    return capa;
+  };
+
+  /** Achica una foto elegida en el teléfono antes de subirla: respeta la orientación, lado largo ≤ 1600 px, JPEG 0.85.
+   *  Devuelve { blob, vista } (vista = miniatura data: de ~96 px para la previa). Si el navegador no puede abrirla (p. ej. HEIC) manda la original sin vista. */
+  const achicarFoto = async (archivo) => {
+    try {
+      const bmp = await createImageBitmap(archivo, { imageOrientation: "from-image" });
+      const dibuja = (lado) => {
+        const k = Math.min(1, lado / Math.max(bmp.width, bmp.height));
+        const c = document.createElement("canvas");
+        c.width = Math.max(1, Math.round(bmp.width * k)); c.height = Math.max(1, Math.round(bmp.height * k));
+        const g = c.getContext("2d");
+        g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);   // los PNG con transparencia quedan sobre blanco
+        g.drawImage(bmp, 0, 0, c.width, c.height);
+        return c;
+      };
+      const grande = dibuja(1600);
+      const blob = await new Promise((ok) => grande.toBlob(ok, "image/jpeg", 0.85));
+      const vista = dibuja(96).toDataURL("image/jpeg", 0.7);
+      if (bmp.close) bmp.close();
+      if (blob) return { blob, vista };
+    } catch (e) { /* sin canvas o formato que el navegador no abre */ }
+    return { blob: archivo, vista: "" };
+  };
+
+  /** Un mensaje del chat. Recibe { imagen {url, ancho, alto} (foto del mensaje; va sobre el texto), altImagen, yo, borrado, textoBorrado, nombre, foto, iniciales, color, mostrarAutor (nombre y foto; los consecutivos del mismo
    *  autor los omiten pero conservan el lugar y quedan más juntos), autor (clave del autor, se guarda en data-autor; sin ella no se agrupa), texto, hora, reacciones [{emoji, n, mia}], etiquetaChip(r), etiquetaMenu, onChip(emoji), onMenu() }.
    *  Mantener presionado (o clic derecho) y el botón ⋯ llaman a onMenu: el menú lo arma quien llama. */
   const burbujaChat = ({ yo = false, borrado = false, textoBorrado = "", nombre = "", foto, iniciales = "?", color = 0, mostrarAutor = true, autor = "", texto = "", hora = "",
-    reacciones = [], etiquetaChip, etiquetaMenu = "", onChip, onMenu } = {}) => {
+    imagen = null, altImagen = "", reacciones = [], etiquetaChip, etiquetaMenu = "", onChip, onMenu } = {}) => {
     const lado = yo ? null : h("span", { class: "cb-lado", "aria-hidden": "true" }, mostrarAutor && !borrado ? avatar({ iniciales, color, foto }) : null);
     if (lado && lado.firstChild) lado.firstChild.classList.add("xs");
-    const cuerpo = h("div", { class: "cb-burbuja" }, borrado ? h("span", { class: "cb-borrado" }, textoBorrado) : h("span", { class: "cb-texto" }, texto),
+    let menuAbierto = false;   // un toque largo abre el menú: al soltar no debe abrirse también la foto
+    const verFoto = !borrado && imagen && imagen.url ? fotoBurbuja(imagen, altImagen, () => !menuAbierto) : null;
+    const cuerpo = h("div", { class: "cb-burbuja" }, borrado ? h("span", { class: "cb-borrado" }, textoBorrado) : verFoto,
+      borrado ? null : (texto || !verFoto ? h("span", { class: "cb-texto" }, texto) : null),
       !borrado && hora ? h("time", { class: "cb-hora" }, hora) : null);
     const conMenu = !borrado && onMenu;
     let reloj = 0, x0 = 0, y0 = 0;
     const soltar = () => { clearTimeout(reloj); reloj = 0; };
     if (conMenu) {
-      cuerpo.addEventListener("pointerdown", (e) => { if (e.pointerType === "mouse") return; x0 = e.clientX; y0 = e.clientY; soltar(); reloj = setTimeout(() => { reloj = 0; onMenu(); }, 500); });
+      cuerpo.addEventListener("pointerdown", (e) => { if (e.pointerType === "mouse") return; x0 = e.clientX; y0 = e.clientY; soltar(); menuAbierto = false; reloj = setTimeout(() => { reloj = 0; menuAbierto = true; onMenu(); }, 500); });
       cuerpo.addEventListener("pointermove", (e) => { if (reloj && Math.hypot(e.clientX - x0, e.clientY - y0) > 10) soltar(); });
       ["pointerup", "pointercancel", "pointerleave"].forEach((ev) => cuerpo.addEventListener(ev, soltar));
       cuerpo.addEventListener("contextmenu", (e) => { e.preventDefault(); onMenu(); });
@@ -859,31 +925,54 @@ const DS = (() => {
   /** Caja para escribir en el chat, siempre abajo: un campo que crece hasta 4 líneas, el contador «n/max» (solo cerca del límite; su lugar está
    *  reservado), el aviso de error y el botón. Recibe { max, etiqueta, placeholder, enviarTxt, onEnviar(texto) -> promesa (si falla, el texto se queda) }.
    *  Enter envía con ratón y teclado; Mayús+Enter hace un salto de línea; en pantallas táctiles Enter hace salto. El nodo trae `error(texto)`, `foco()`, `valor()`. */
-  const chatCaja = ({ max = 500, etiqueta, placeholder, enviarTxt, onEnviar } = {}) => {
+  const chatCaja = ({ max = 500, etiqueta, placeholder, enviarTxt, onEnviar, foto = null } = {}) => {
     const campo = h("textarea", { class: "cc-campo", rows: "1", maxlength: String(max), "aria-label": etiqueta, placeholder });
     const cuenta = h("span", { class: "cc-cuenta", "aria-hidden": "true" });
     const enviar = h("button", { type: "submit", class: "boton chico cc-enviar", disabled: true }, enviarTxt);
     const error = h("p", { class: "cc-error", role: "alert" });
     const cerca = max - 100;   // la cuenta solo se ve cuando ya falta poco
+    let adjunto = null, enviando = false;   // adjunto: { blob, vista }
     const ajustar = () => {
       campo.style.height = "auto";
       campo.style.height = `${Math.min(campo.scrollHeight, 4 * 20 + 18)}px`;   // 4 líneas de 20 px más el relleno
       cuenta.textContent = campo.value.length >= cerca ? `${campo.value.length}/${max}` : "";
-      enviar.disabled = !campo.value.trim() || enviando;
+      enviar.disabled = (!campo.value.trim() && !adjunto) || enviando;
     };
-    let enviando = false;
+    // foto: { adjuntar, quitar, subiendo (aria-labels/textos), aceptar }
+    let previa = null, archivo = null, adjuntar = null;
+    const pintarPrevia = () => {
+      if (!previa) return;
+      previa.hidden = !adjunto;
+      previa.replaceChildren(...(adjunto ? [
+        adjunto.vista ? h("img", { class: "cc-mini", src: adjunto.vista, alt: "" }) : h("span", { class: "cc-mini cc-mini-ico" }, ico("foto")),
+        h("button", { type: "button", class: "cc-quitar", "aria-label": foto.quitar, disabled: enviando, onclick: () => { adjunto = null; pintarPrevia(); ajustar(); } }, ico("cerrar"))] : []));
+    };
+    if (foto) {
+      archivo = h("input", { type: "file", class: "cc-archivo", hidden: "", tabindex: "-1", "aria-hidden": "true", accept: "image/jpeg,image/png,image/webp,image/heic,image/heif" });
+      adjuntar = h("button", { type: "button", class: "cc-adjuntar", "aria-label": foto.adjuntar, onclick: () => { if (!enviando) archivo.click(); } }, ico("foto"));
+      previa = h("div", { class: "cc-previa", hidden: "" });
+      archivo.addEventListener("change", async () => {
+        const f = archivo.files && archivo.files[0];
+        archivo.value = "";
+        if (!f) return;
+        error.textContent = "";
+        adjunto = await achicarFoto(f);
+        pintarPrevia(); ajustar();
+      });
+    }
     const mandar = async () => {
       const texto = campo.value.trim();
-      if (!texto || enviando) return;
+      if ((!texto && !adjunto) || enviando) return;
       enviando = true; enviar.disabled = true; error.textContent = "";
-      try { await onEnviar(texto); campo.value = ""; } catch (err) { error.textContent = err && err.message ? err.message : ""; }
-      enviando = false; ajustar(); campo.focus();
+      if (adjunto) { enviar.textContent = foto.subiendo; if (adjuntar) adjuntar.disabled = true; pintarPrevia(); }
+      try { await onEnviar(texto, adjunto ? adjunto.blob : null); campo.value = ""; adjunto = null; } catch (err) { error.textContent = err && err.message ? err.message : ""; }
+      enviando = false; enviar.textContent = enviarTxt; if (adjuntar) adjuntar.disabled = false; pintarPrevia(); ajustar(); campo.focus();
     };
     const toque = !!(window.matchMedia && matchMedia("(pointer: coarse)").matches);
     campo.addEventListener("input", () => { error.textContent = ""; ajustar(); });
     campo.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing && !toque) { e.preventDefault(); mandar(); } });
     const form = h("form", { class: "cc", onsubmit: (e) => { e.preventDefault(); mandar(); } },
-      h("div", { class: "cc-fila" }, campo, enviar), h("div", { class: "cc-pie" }, error, cuenta));
+      previa, h("div", { class: "cc-fila" }, adjuntar, campo, enviar, archivo), h("div", { class: "cc-pie" }, error, cuenta));
     form.error = (t) => { error.textContent = t || ""; };
     form.foco = () => campo.focus();
     form.valor = () => campo.value;
@@ -1061,7 +1150,7 @@ const DS = (() => {
     encabezado, menu, pasos, segmento, desplegable, botonDespliega, senales, tabla, ranking, hojaInBody, filaSesion, barraTroteCaminata,
     leyenda, graficaLinea, graficaBarras, tabs, selectorSemana, anilloPlan, diaCal, calendario, curvaFc, tile, tiles, barraZonas, ibGrupo, ibPuntuacion,
     anilloMini, barraFina, puntosSemana, miniSemana, semanaPlanTarjeta, chipReaccion, botonReaccion, selectorReaccion, tarjetaMiembro, filaActividad, botonComentarios, panelComentarios, cabeceraPersona, selectorUnidad,
-    esqueleto, sustituye, carasGrupo, globito, chatDia, chatAuto, burbujaChat, chatCaja, chatChico, menuChico, globoUno, globoLugar,
+    esqueleto, sustituye, carasGrupo, globito, chatDia, chatAuto, burbujaChat, visorFoto, achicarFoto, chatCaja, chatChico, menuChico, globoUno, globoLugar,
     /** Silueta de sesión (envoltorio de siluetaSesion): [[min, zona, opcional?]], rachas con lpm, y { alto, conTip, con_calentamiento… }. */
     silueta: (tramos, { alto = 44, conTip = true, rachas = null, ...rampas } = {}) => siluetaSesion(tramos, alto, conTip, rachas, rampas),
   };

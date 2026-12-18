@@ -68,7 +68,7 @@ COMPONENTES = {
 }
 
 # Únicos valores crudos que se permiten en componentes.css (decisión explícita; todo lo demás va con var(--token))
-COLORES_PERMITIDOS = {("#fff", ".zbar div"), ("rgba(0, 0, 0, .28)", ".menu")}
+COLORES_PERMITIDOS = {("#fff", ".zbar div"), ("rgba(0, 0, 0, .28)", ".menu"), ("rgba(0, 0, 0, .9)", ".vf"), ("rgba(0, 0, 0, .55)", ".vf-cerrar"), ("#fff", ".vf-cerrar")}   # el visor de fotos es oscuro en ambos temas
 RADIOS_PX_PERMITIDOS = {"3px", "8px", "3px 3px 0 0"}   # chip de leyenda, tooltip y corchete de la silueta
 NOMBRES_DE_COLOR = ("white|black|red|green|blue|gray|grey|yellow|orange|purple|pink|brown|silver|navy|teal|aqua|lime|"
                     "maroon|olive|fuchsia|cyan|magenta|gold|crimson|coral|salmon|tomato|violet|indigo|ivory|beige")

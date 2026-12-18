@@ -431,8 +431,14 @@ const chatVivo = (S) => S === chatS && S.panel.isConnected;   // sigue siendo el
 const chatALaVista = (S) => chatVivo(S) && S.listo && !S.panel.hidden && !$("vista-grupo").hidden && document.visibilityState === "visible";
 
 /** POST de formulario con CSRF; devuelve el JSON. Si falla con respuesta del servidor, el Error trae su texto y `status`; sin respuesta (red), ninguno. */
+function chatCuerpo(campos) {
+  if (!Object.values(campos).some((v) => typeof Blob !== "undefined" && v instanceof Blob)) return new URLSearchParams(campos);
+  const f = new FormData();   // con foto: multipart (el navegador pone el boundary)
+  for (const [k, v] of Object.entries(campos)) { if (v instanceof Blob) f.append(k, v, "foto.jpg"); else f.append(k, v); }
+  return f;
+}
 async function chatPost(url, campos, extra = {}) {
-  const r = await fetch(url, { method: "POST", headers: { Accept: "application/json" }, ...extra, body: new URLSearchParams({ csrf: chatCsrf(), ...campos }) });
+  const r = await fetch(url, { method: "POST", headers: { Accept: "application/json" }, ...extra, body: chatCuerpo({ csrf: chatCsrf(), ...campos }) });
   let j = null;
   try { j = await r.json(); } catch (e) { /* sin cuerpo */ }
   if (!r.ok) { const e = new Error((j && j.error) || ""); e.status = r.status; throw e; }
@@ -455,7 +461,7 @@ function chatNodos(S) {
     const mismo = !!(prev && !prev.borrado && !m.borrado && (m.yo ? prev.yo : !prev.yo && prev.autor && m.autor && prev.autor.id === m.autor.id));
     out.push(DS.burbujaChat({ yo: m.yo, borrado: m.borrado, textoBorrado: T("sitio.chat.borrado"), nombre, foto: m.autor && m.autor.foto,
       iniciales: chatIniciales(nombre), color: m.autor ? m.autor.id : 0,
-      mostrarAutor: !mismo, texto: m.texto, hora: chatHora(f), reacciones: m.reacciones || [],
+      mostrarAutor: !mismo, texto: m.texto || "", imagen: m.foto || null, altImagen: T("sitio.chat.foto_de", { nombre: m.yo ? T("sitio.gr.f.yo") : nombre }), hora: chatHora(f), reacciones: m.reacciones || [],
       etiquetaChip: (r) => T("sitio.chat.reaccion_aria", { emoji: r.emoji, n: r.n }), etiquetaMenu: T("sitio.chat.opciones", { nombre: m.yo ? T("sitio.gr.f.yo") : nombre }),
       onChip: m.yo ? null : (emoji) => chatReaccionar(S, m, emoji), onMenu: () => chatMenu(S, m) }));
     prev = m;
@@ -620,9 +626,10 @@ function chatLleno(S, r) {
   S.lista = h("div", { class: "chat-lista cb-lista", role: "log", "aria-live": "polite", "aria-label": T("sitio.chat.tab_chat"), tabindex: "0" }, S.anteriores, S.items);
   S.nuevos = h("button", { type: "button", class: "boton chico chat-nuevos", hidden: "", onclick: () => { S.nuevos.hidden = true; chatPintar(S, { abajo: true }); } }, T("sitio.chat.nuevos"));
   S.caja = DS.chatCaja({ max: r.max || 500, etiqueta: T("sitio.chat.escribir"), placeholder: T("sitio.chat.placeholder"), enviarTxt: T("sitio.chat.enviar"),
-    onEnviar: async (texto) => {
+    foto: { adjuntar: T("sitio.chat.adjuntar"), quitar: T("sitio.chat.quitar_foto"), subiendo: T("sitio.chat.subiendo") },
+    onEnviar: async (texto, foto) => {
       try {
-        const m = await chatPost(url, { texto });
+        const m = await chatPost(url, foto ? { texto, foto } : { texto });
         chatSumar(S, [m]);
         S.novedad = Date.now();
         if (chatVivo(S)) chatPintar(S, { abajo: true });
