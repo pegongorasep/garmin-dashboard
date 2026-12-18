@@ -301,3 +301,32 @@ def test_formularios_de_entrada_llevan_un_envio(web_ctx):
     t = cl.get("/entrar").text
     assert "data-un-envio" in t and "/estaticos/un_envio.js" in t
     assert cl.get("/estaticos/un_envio.js").status_code == 200
+
+
+def test_liga_sin_limite_para_ligas_de_prueba_del_admin(web_ctx):
+    crear_usuario(web_ctx, "adm@x.com")
+    with web_ctx.sesiones() as db:
+        u = auth.buscar_por_correo(db, "adm@x.com")
+        for _ in range(auth.LIGAS_POR_HORA):
+            assert auth.crear_liga(db, u) is not None
+        assert auth.crear_liga(db, u) is None
+        assert auth.crear_liga(db, u, limitar=False) is not None
+
+
+def test_es_miembro_niega_sin_sesion_borrado_y_ajeno(web_ctx):
+    from web import permisos
+    from web.modelos import Grupo, MiembroGrupo
+    crear_usuario(web_ctx, "m@x.com")
+    crear_usuario(web_ctx, "n@x.com")
+    with web_ctx.sesiones() as db:
+        m, n = auth.buscar_por_correo(db, "m@x.com"), auth.buscar_por_correo(db, "n@x.com")
+        g = Grupo(nombre="G", creado_por=m.id)
+        db.add(g)
+        db.flush()
+        db.add(MiembroGrupo(grupo_id=g.id, usuario_id=m.id, rol="admin"))
+        db.flush()
+        assert permisos.es_miembro(db, m, g.id)
+        assert not permisos.es_miembro(db, n, g.id)
+        assert not permisos.es_miembro(db, None, g.id)
+        m.borrado = ahora()
+        assert not permisos.es_miembro(db, m, g.id)

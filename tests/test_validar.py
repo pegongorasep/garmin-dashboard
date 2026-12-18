@@ -34,3 +34,24 @@ def test_cli(tmp_path):
     f.write_text("{no es json")
     assert subprocess.run([*py, str(f)], capture_output=True).returncode == 1
     assert subprocess.run([*py, str(tmp_path / "nada.json")], capture_output=True).returncode == 1
+
+
+def test_main_archivo_ausente_roto_malo_y_bueno(tmp_path, monkeypatch, capsys):
+    def correr(ruta):
+        monkeypatch.setattr(sys, "argv", ["validar", str(ruta)])
+        return validar.main()
+
+    assert correr(tmp_path / "no_existe.json") == 1
+    assert "no existe" in capsys.readouterr().out
+    roto = tmp_path / "roto.json"
+    roto.write_text("{no es json")
+    assert correr(roto) == 1
+    assert "no es JSON válido" in capsys.readouterr().out
+    malo = tmp_path / "malo.json"
+    malo.write_text(json.dumps({"generado": "x"}))
+    assert correr(malo) == 1
+    assert "faltan" in capsys.readouterr().out
+    bueno = tmp_path / "bueno.json"
+    bueno.write_text(json.dumps(BUENO))
+    assert correr(bueno) == 0
+    assert "OK" in capsys.readouterr().out

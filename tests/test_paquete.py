@@ -116,3 +116,20 @@ def test_paquete_detalles_solo_pulso_derivado():
     e = {"rpe": 5, "pulso": "banda", "metadataDTO": {"sensors": [{"serialNumber": 9, "sku": "x"}]}, "serialNumber": 9}
     out = paquete._detalles({"123": e}, "sal")
     assert list(out.values()) == [{"rpe": 5, "pulso": "banda"}]
+
+
+def test_motor_usa_variable_y_cae_a_local(monkeypatch):
+    monkeypatch.setenv("MOTOR_SHA", "abc123")
+    assert paquete._motor() == "abc123"
+    monkeypatch.delenv("MOTOR_SHA")
+
+    def sin_git(*a, **k):
+        raise OSError("sin git")
+    monkeypatch.setattr(paquete.subprocess, "run", sin_git)
+    assert paquete._motor() == "local"
+
+
+def test_validar_paquete_rechaza_claves_desconocidas_y_sin_motor():
+    problemas = paquete.validar({"esquema": 1, "archivos": {}, "raro": 1})
+    assert "claves desconocidas en el paquete" in problemas
+    assert "falta `motor`" in problemas
