@@ -28,7 +28,8 @@ def cambiar_zona(request: Request, form=Depends(formulario), usuario=Depends(act
     except Exception:   # noqa: BLE001 - nombre inválido
         raise HTTPException(400, "zona inválida") from None
     crudo = aw.crudo_de(db, usuario)
-    if crudo is None or zona == hora.zona_de(crudo):   # sin ajustes guardados no hay nada que cambiar
+    # sin ajustes guardados, o misma hora (Mérida y Ciudad de México): no hay nada que cambiar ni avisar
+    if crudo is None or zona == hora.zona_de(crudo) or hora.misma_hora(zona, hora.zona_de(crudo), request.app.state.reloj()):
         return Response(status_code=204)
     nuevo = copy.deepcopy(crudo)
     nuevo.setdefault("perfil", {})["zona_horaria"] = zona

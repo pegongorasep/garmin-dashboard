@@ -24,3 +24,12 @@ def test_hoy_cambia_de_dia_a_medianoche_en_dos_zonas():
     assert hora.hoy_de(lambda: despues, madrid) == date(2026, 1, 6)
     assert hora.hoy_de(lambda: despues, merida) == date(2026, 1, 5)
     assert hora.hoy_de(despues.replace(tzinfo=None), None) == date(2026, 1, 5)   # instante naive = UTC, zona por defecto
+
+
+def test_misma_hora_por_desfase():
+    ahora = datetime(2026, 1, 5, 12, 0, tzinfo=timezone.utc)
+    assert hora.misma_hora("America/Merida", "America/Mexico_City", ahora)
+    assert not hora.misma_hora("America/Merida", "Europe/Madrid", ahora)
+    verano = datetime(2026, 7, 5, 12, 0)   # naive = UTC; Mérida sigue en -6, Ciudad de México también
+    assert hora.misma_hora("America/Merida", "America/Mexico_City", verano)
+    assert not hora.misma_hora("Europe/Madrid", "Europe/London", ahora.replace(month=7))   # verano: +2 contra +1

@@ -28,3 +28,8 @@ def hoy_de(reloj_o_ahora, crudo_o_cfg) -> date:
     """La fecha de hoy en la zona de la persona. `reloj_o_ahora`: el reloj (función sin argumentos) o un instante (naive = UTC)."""
     ahora = reloj_o_ahora() if callable(reloj_o_ahora) else reloj_o_ahora
     return local(ahora, zona_de(crudo_o_cfg)).date()
+
+
+def misma_hora(zona_a: str, zona_b: str, ahora: datetime) -> bool:
+    """¿Las dos zonas marcan la misma hora en este instante (mismo desfase UTC)? `ahora`: naive = UTC."""
+    return local(ahora, zona_a).utcoffset() == local(ahora, zona_b).utcoffset()
