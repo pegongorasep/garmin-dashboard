@@ -28,6 +28,20 @@ val mapsApiKey: String = run {
     props.getProperty("MAPS_API_KEY", "").trim()
 }
 
+// Play upload key: local.properties RELEASE_SIGNING = path to a properties file outside the repo
+// (storeFile, storePassword, keyAlias, keyPassword). Missing = the release build is unsigned.
+val releaseSigning: Properties? = run {
+    val f = rootProject.file("local.properties")
+    val props = Properties()
+    if (f.exists()) f.inputStream().use { props.load(it) }
+    props.getProperty("RELEASE_SIGNING")?.let { file(it) }?.takeIf { it.exists() }
+        ?.let { s -> Properties().also { p -> s.inputStream().use { p.load(it) } } }
+}
+
+// Every Play upload needs a higher versionCode: ./gradlew bundleRelease -PversionCode=2 -PversionName=0.2.0
+val appVersionCode = (project.findProperty("versionCode") as String?)?.toInt() ?: 1
+val appVersionName = (project.findProperty("versionName") as String?) ?: "0.1.0"
+
 android {
     namespace = "com.ahilallevas.app"
     compileSdk = 36
@@ -36,17 +50,29 @@ android {
         applicationId = "com.ahilallevas.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = appVersionCode
+        versionName = appVersionName
         manifestPlaceholders["MAPS_API_KEY"] = mapsApiKey
         buildConfigField("boolean", "HAS_MAPS_KEY", (mapsApiKey.isNotEmpty()).toString())
         buildConfigField("String", "BASE_URL", "\"$baseUrl\"")
         buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"$googleWebClientId\"")
     }
 
+    signingConfigs {
+        releaseSigning?.let { p ->
+            create("release") {
+                storeFile = file(p.getProperty("storeFile"))
+                storePassword = p.getProperty("storePassword")
+                keyAlias = p.getProperty("keyAlias")
+                keyPassword = p.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
+            signingConfigs.findByName("release")?.let { signingConfig = it }
         }
     }
     buildFeatures {
