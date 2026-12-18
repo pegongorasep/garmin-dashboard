@@ -80,4 +80,5 @@ def desde_entorno() -> Settings:
                     github_app_client_id=e.get("GITHUB_APP_CLIENT_ID", ""),
                     github_app_client_secret=e.get("GITHUB_APP_CLIENT_SECRET", ""),
                     github_app_private_key=e.get("GITHUB_APP_PRIVATE_KEY", "").replace("\\n", "\n"),
-                    fotos_bucket=e.get("FOTOS_BUCKET", ""), fotos_dir=e.get("FOTOS_DIR", ""))
+                    fotos_bucket=e.get("FOTOS_BUCKET", ""), fotos_dir=e.get("FOTOS_DIR", ""),
+                    fcm_proyecto=e.get("FCM_PROYECTO", ""))

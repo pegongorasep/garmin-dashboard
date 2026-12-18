@@ -126,7 +126,7 @@ jobs:
           echo "IMAGEN=${IMAGEN}" >> "$GITHUB_ENV"
           # Entrar con Google: solo si existe la variable del repo GOOGLE_CLIENT_ID (el secreto vive en Secret Manager)
           SECRETOS="SECRET_KEY=SECRET_KEY:latest,DATABASE_URL=DATABASE_URL:latest,RESEND_API_KEY=RESEND_API_KEY:latest"
-          VARS="BASE_URL=https://ahilallevas.com,ADMIN_CORREO=${{ vars.ADMIN_CORREO }},FOTOS_BUCKET=ahilallevas-fotos-chat"
+          VARS="BASE_URL=https://ahilallevas.com,ADMIN_CORREO=${{ vars.ADMIN_CORREO }},FOTOS_BUCKET=ahilallevas-fotos-chat,FCM_PROYECTO=${{ vars.GCP_PROYECTO }}"
           # GitHub App (conexión con Garmin y botón Sincronizar): sus 5 valores viven en Secret Manager
           for s in ID SLUG CLIENT_ID CLIENT_SECRET PRIVATE_KEY; do SECRETOS="${SECRETOS},GITHUB_APP_${s}=GITHUB_APP_${s}:latest"; done
           if [ -n "${{ vars.GOOGLE_CLIENT_ID }}" ]; then

@@ -209,12 +209,12 @@ def token_acceso(cliente: httpx.Client | None = None) -> str:
 
 
 def _uno_fcm(cliente: httpx.Client, e: Envio) -> int | None:
-    """FCM HTTP v1. Devuelve 404 si el token ya no sirve (404, UNREGISTERED o INVALID_ARGUMENT); un 403/401 propio no borra nada."""
+    """FCM HTTP v1. Devuelve 404 si el token ya no sirve (404 o UNREGISTERED; un INVALID_ARGUMENT puede ser del mensaje y no borra); un 403/401 propio no borra nada."""
     acceso = token_acceso(cliente)
     if not acceso:
         return None
     r = cliente.post(e.endpoint, content=e.cuerpo, headers={**e.cabeceras, "Authorization": f"Bearer {acceso}"})
-    if r.status_code == 400 and ("INVALID_ARGUMENT" in r.text or "UNREGISTERED" in r.text):
+    if r.status_code == 404 or (r.status_code == 400 and "UNREGISTERED" in r.text):
         return 404
     return 401 if r.status_code == 403 else r.status_code
 

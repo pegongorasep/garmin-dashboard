@@ -126,13 +126,17 @@ def test_token_invalido_se_borra(web_ctx, codigo):
     assert dispositivos(web_ctx) == []
 
 
-def test_respuesta_fcm_400_invalid_argument_es_404(monkeypatch):
+@pytest.mark.parametrize("texto,esperado", [
+    ('{"error":{"status":"INVALID_ARGUMENT","details":[{"errorCode":"UNREGISTERED"}]}}', 404),
+    ('{"error":{"status":"INVALID_ARGUMENT"}}', 400),   # puede ser el mensaje, no el token: no se borra
+])
+def test_respuesta_fcm_400(monkeypatch, texto, esperado):
     class R:
-        status_code, text = 400, '{"error":{"status":"INVALID_ARGUMENT"}}'
+        status_code, text = 400, texto
 
     class C:
         def post(self, *a, **k):
             return R()
 
     monkeypatch.setattr(push, "token_acceso", lambda c=None: "tok")
-    assert push._uno(C(), push.Envio("u", {}, b"{}", fcm=True)) == 404
+    assert push._uno(C(), push.Envio("u", {}, b"{}", fcm=True)) == esperado
