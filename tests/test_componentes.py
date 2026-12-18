@@ -368,3 +368,14 @@ def test_tu_viaje_en_viajes_tiene_monito_semana_y_tira_del_pasaporte():
     css = (ROOT / "site" / "styles.css").read_text()
     for clase in (".tv-mono", ".tv-semana", ".tv-pas", ".tv-sellos"):
         assert clase in css
+
+
+def test_esqueleto_suave_es_un_solo_componente_y_respeta_movimiento_reducido():
+    css = (ROOT / "site" / "componentes.css").read_text(encoding="utf-8")
+    js = (ROOT / "site" / "componentes.js").read_text(encoding="utf-8")
+    assert "const esqueleto = " in js and "const sustituye = " in js and "esqueleto, sustituye," in js
+    assert '"aria-hidden": "true"' in js[js.index("const esqueleto"):js.index("const sustituye")]
+    assert "@keyframes esq-pasa" in css and "1.4s" in css and ".esq-entra { animation: esq-entra .15s" in css
+    assert "prefers-reduced-motion: reduce) { .esq { animation: none; }" in css
+    sencillo = (ROOT / "site" / "vista_sencillo.js").read_text(encoding="utf-8")
+    assert sencillo.count("DS.esqueleto(") >= 5 and "DS.sustituye(" in sencillo

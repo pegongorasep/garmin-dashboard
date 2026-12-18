@@ -346,6 +346,21 @@ const DS = (() => {
       h("a", { href: it.href, "data-tab": it.id, "data-nuevo": it.punto ? String(!!it.nuevo) : null, "aria-current": it.id === actual ? "page" : null },
         ico(it.icono), it.texto, it.punto ? h("span", { class: "tab-punto", "aria-hidden": "true" }) : null)));
 
+  /** Bloque de espera suave (shimmer): una forma gris donde algo todavía está cargando. `forma`: "linea" | "circulo" | "bloque"; `ancho` y `alto` (CSS, opcionales).
+   *  Vive dentro del espacio ya reservado (nunca cambia alturas) y es decorativo (aria-hidden). Con movimiento reducido queda quieto. */
+  const esqueleto = ({ forma = "bloque", ancho = "", alto = "" } = {}) => {
+    const n = h("span", { class: ["esq", forma === "linea" ? "esq-linea" : forma === "circulo" ? "esq-circulo" : "esq-bloque"].join(" "), "aria-hidden": "true" });
+    if (ancho) n.style.width = ancho;
+    if (alto) n.style.height = alto;
+    return n;
+  };
+  /** Cambia el contenido de `caja`; si lo que había eran esqueletos, lo nuevo aparece con un fundido corto (~150 ms). */
+  const sustituye = (caja, ...nodos) => {
+    const eraEsq = !!caja.querySelector(".esq");
+    caja.replaceChildren(...nodos);
+    if (eraEsq) nodos.forEach((n) => { if (n && n.classList) n.classList.add("esq-entra"); });
+  };
+
   /** Las caritas chicas apiladas de un grupo (hasta 3) y «+N»: `{caras:[{foto, color, iniciales}], mas, textoMas(n)}` -> arreglo de nodos (el selector de Viajes y la cabecera de la tarjeta). */
   const carasGrupo = ({ caras = [], mas = 0, textoMas = (n) => `+${n}` } = {}) => [
     ...caras.slice(0, 3).map((c) => h("span", { class: `avatar ${["av-0", "av-1", "av-2", "av-3", "av-4", "av-5"][(Number(c.color) || 0) % 6]} sg-cara` }, c.foto ? h("img", { src: c.foto, alt: "", onerror: (ev) => ev.target.remove() }) : c.iniciales || "?")),
@@ -901,13 +916,15 @@ const DS = (() => {
     lista.addEventListener("transitionend", () => { if (abierto) lista.scrollTop = lista.scrollHeight; });   // al terminar de abrir, sigue pegada al final
     const pinta = () => {
       const msgs = todos;
-      if (msgs == null) { lista.replaceChildren(); return; }
+      if (msgs == null) { lista.replaceChildren(...[0, 1, 2].map((i) => h("div", { class: "chc-fila chc-esq" }, esqueleto({ forma: "circulo", ancho: "2em", alto: "2em" }), esqueleto({ forma: "linea", ancho: `${[62, 44, 54][i]}%` })))); return; }
+      const eraEsq = !!lista.querySelector(".esq");
       const ver = abierto ? msgs.slice(-20) : msgs.slice(-5);
       lista.replaceChildren(...(ver.length ? ver.map((n, i) => {
         const clave = n.dataset && n.dataset.autor, ant = i ? ver[i - 1].dataset && ver[i - 1].dataset.autor : "";   // se agrupa sobre lo que se ve: el primero visible siempre trae nombre y foto
         const tipo = n.classList && n.classList.contains("cb-auto") ? " chc-aviso" : (clave && clave === ant ? " chc-sigue" : "");
         return h("div", { class: `chc-fila${tipo}` }, n);
       }) : [h("p", { class: "chc-vacio" }, vacio)]));
+      if (eraEsq) [...lista.children].forEach((n) => n.classList.add("esq-entra"));
       if (abierto) lista.scrollTop = lista.scrollHeight;
     };
     nodo.poner = (msgs, textoNuevos) => {
@@ -1044,7 +1061,7 @@ const DS = (() => {
     encabezado, menu, pasos, segmento, desplegable, botonDespliega, senales, tabla, ranking, hojaInBody, filaSesion, barraTroteCaminata,
     leyenda, graficaLinea, graficaBarras, tabs, selectorSemana, anilloPlan, diaCal, calendario, curvaFc, tile, tiles, barraZonas, ibGrupo, ibPuntuacion,
     anilloMini, barraFina, puntosSemana, miniSemana, semanaPlanTarjeta, chipReaccion, botonReaccion, selectorReaccion, tarjetaMiembro, filaActividad, botonComentarios, panelComentarios, cabeceraPersona, selectorUnidad,
-    carasGrupo, globito, chatDia, chatAuto, burbujaChat, chatCaja, chatChico, menuChico, globoUno, globoLugar,
+    esqueleto, sustituye, carasGrupo, globito, chatDia, chatAuto, burbujaChat, chatCaja, chatChico, menuChico, globoUno, globoLugar,
     /** Silueta de sesión (envoltorio de siluetaSesion): [[min, zona, opcional?]], rachas con lpm, y { alto, conTip, con_calentamiento… }. */
     silueta: (tramos, { alto = 44, conTip = true, rachas = null, ...rampas } = {}) => siluetaSesion(tramos, alto, conTip, rachas, rampas),
   };

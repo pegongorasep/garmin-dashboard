@@ -76,6 +76,7 @@ function sencilloTarjetaGrupo(x, ranuras) {
   const id = x.grupo_id, hoy = (ui().viajes_grupo || []).find((y) => y.grupo_id === id && viajeEnCurso(y));
   const nombre = h("h2", { class: "sn-n" }, sencilloNombre(id));
   const monitos = h("div", { class: "sn-monitos ancha" });
+  if (navViajes()) monitos.append(h("div", { class: "sn-monitos-esq" }, ...[0, 1, 2].map(() => DS.esqueleto({ forma: "circulo", ancho: "4.5em" }))));   // espera suave mientras llega el detalle del grupo
   const chico = navViajes() && !deCoach() ? sencilloChatChico(id) : null;   // con la barra nueva el chat vive en la tarjeta (V3); si no, la liga de siempre
   let chat = null;
   if (!chico) {
@@ -90,7 +91,7 @@ function sencilloTarjetaGrupo(x, ranuras) {
     DS.ico("globo"), h("span", { class: "vh-n" }, T("sitio.viaje.g_sin_ruta_admin")), h("span", { class: "vh-ver" }, T("sitio.viaje.g_elegir")));
   else cuerpo = h("div", { class: "card viaje-hoy ancha" }, DS.ico("globo"), h("span", { class: "vh-n vh-llego" }, T("sitio.viaje.g_sin_ruta_otros")));
   if (nav) {   // todo el grupo en su tarjeta (docs/PLAN_VIAJES.md): nombre con caritas y chevron, panel de monitos cerrado y «Últimas corridas»; entran cuando llega el detalle del grupo
-    const caras = h("span", { class: "sn-caras", "aria-hidden": "true" });
+    const caras = h("span", { class: "sn-caras", "aria-hidden": "true" }, ...[0, 1, 2].map(() => DS.esqueleto({ forma: "circulo" })));
     const btn = h("button", { type: "button", class: "sn-pastilla sn-ver", "aria-expanded": "false", "aria-label": T("sitio.gr.ver_grupo") }, caras, DS.ico("flecha-abajo"));   // caritas y chevron: un solo botón
     const cab = h("div", { class: "sn-cab" }, nombre, btn);
     const panel = h("div", { class: "sn-panel" }, h("div", { class: "sn-panel-i" }, h("div", { class: "sn-caja" }, monitos)));
@@ -110,7 +111,7 @@ function sencilloTarjetaGrupo(x, ranuras) {
     const pie = x.admin ? h("div", { class: "ancha grupo-pie" }) : null;   // reservado desde el principio: solo quien administra lo ve
     const llenarCaras = () => {   // de la lista de grupos (`caras`) cuando ya llegó; el hueco ya está reservado
       const x = (grupoCache.lista || []).find((y) => y.id === id), c = (x && x.caras) || {};
-      caras.replaceChildren(...DS.carasGrupo({ caras: c.caras, mas: c.mas, textoMas: (n) => T("sitio.selector.mas", { n }) }));
+      DS.sustituye(caras, ...DS.carasGrupo({ caras: c.caras, mas: c.mas, textoMas: (n) => T("sitio.selector.mas", { n }) }));
     };
     ranuras.push({ id, nombre, monitos, hoy: !!hoy, chico, llenarCaras, abierto: () => !!abiertoGrupo[id], nav: { corr, dCorr, pie } });
     return h("section", { class: "sn-viaje ancha" }, cab, panel, cuerpo, chico, dCorr, pie);
@@ -160,7 +161,7 @@ function sencilloChatChico(id) {
     if (focoChico === id) queueMicrotask(() => { if (chico.isConnected) chico.caja.foco(); });   // ya montado: devuelve el foco
   }
   chico.dataset.grupo = String(id);   // chatPonerGlobitos actualiza su «N nuevos»
-  chico.llenar = () => { const x = entrada(); if (x && x.chat) chico.poner(lista().map(sencilloMensajeChico), chatChicoNuevos(x.sin_leer || 0)); };
+  chico.llenar = () => { const x = entrada(); if (x && x.chat) chico.poner(lista().map(sencilloMensajeChico), chatChicoNuevos(x.sin_leer || 0)); else chico.poner([]); };
   return chico;
 }
 
@@ -196,7 +197,7 @@ async function sencilloLlenar(ranuras, turno) {
       if (nueva === huella) return;
       huella = nueva;
       const t = tarjetaMonitosGrupo(g, { todos: !!r.nav });   // con la barra nueva: todos, con sus líneas, y cargan al abrir el panel
-      if (t) { r.monitos.replaceChildren(t); if (r.nav && r.abierto()) t.abrir(); } else r.monitos.remove();
+      if (t) { DS.sustituye(r.monitos, t); if (r.nav && r.abierto()) t.abrir(); } else r.monitos.remove();
       if (!r.nombre.textContent) r.nombre.textContent = g.grupo.nombre;
       if (r.nav) sencilloLlenarGrupo(r, g);
     };
@@ -265,14 +266,15 @@ const quitarSelector = () => { const c = $("selector-grupos"); if (c) c.replaceC
  *  la ranura mide lo mismo antes y después de que llegue el dibujo. Los números de la semana ya vienen en `semanas_hoy` (Python). */
 function tuMonitoNodo(v) {
   const href = v.zona ? `#monito/${v.zona}` : "#monito";
-  const ranura = h("a", { class: "tv-mono", href, "aria-label": T("sitio.tuviaje.monito_aria") });
+  const ranura = h("a", { class: "tv-mono", href, "aria-label": T("sitio.tuviaje.monito_aria") },
+    h("span", { class: "tv-mono-esq" }, DS.esqueleto({ forma: "circulo", ancho: "96px", alto: "96px" }), DS.esqueleto({ forma: "linea", ancho: "72px" })));
   cargarViajeHoy().then(() => {
     if (typeof CORREDOR === "undefined" || !ranura.isConnected) return;
     const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
     svg.setAttribute("viewBox", "-50 -90 100 96"); svg.setAttribute("aria-hidden", "true");
     const fig = CORREDOR.figura(svg, { foto: v.foto || null, reloj: !!v.reloj, viste: v.viste });
     fig.coloca(0, 0, 1, 1); fig.pose("quieto");
-    ranura.replaceChildren(svg);
+    DS.sustituye(ranura, svg);
   }).catch(() => {});
   const s = ((datos && datos.semanas_hoy) || []).find((x) => x.estado === "actual"), st = (s && s.stats) || {};
   const cifras = st.corridas ? [Tn("sitio.corrida", st.corridas), st.km != null ? T("sitio.km_n", { n: fmt(st.km) }) : null].filter(Boolean).join(" · ") : T("sitio.sin_corridas");
@@ -283,8 +285,8 @@ let tuPasCache = null;   // la respuesta de /api/viaje mientras no cambie tu via
 window.addEventListener("viaje:cambio", () => { tuPasCache = null; });
 /** La tira del pasaporte: tus últimos sellos (el más reciente primero; los dorados salen como en el pasaporte) y «Ver pasaporte ›». Altura fija; llena al llegar. */
 function tuPasaporteNodo() {
-  const sellos = h("div", { class: "tv-sellos", "aria-live": "polite" });
-  const vacio = () => sellos.replaceChildren(h("p", { class: "tv-vacio" }, T("sitio.tuviaje.pas_vacio")));
+  const sellos = h("div", { class: "tv-sellos", "aria-live": "polite" }, ...[0, 1, 2, 3].map(() => DS.esqueleto({ forma: "bloque" })));
+  const vacio = () => DS.sustituye(sellos, h("p", { class: "tv-vacio" }, T("sitio.tuviaje.pas_vacio")));
   const ver = h("a", { class: "tv-ver", href: "#viaje/mio/pasaporte" }, T("sitio.tuviaje.ver_pas"));
   const pide = () => (tuPasCache ? Promise.resolve(tuPasCache) : fetch("/api/viaje", { credentials: "same-origin", headers: { Accept: "application/json" } })
     .then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.json(); }).then((j) => { tuPasCache = j; return j; }));
@@ -294,7 +296,7 @@ function tuPasaporteNodo() {
     if (pas) pas.hojas.forEach((x) => x.sellos.forEach((q) => { if (q.hecho) ganados[q.id] = q; }));
     const mios = pas ? pas.orden.map((id) => ganados[id]).filter(Boolean).reverse().slice(0, 4) : [];
     if (!mios.length) { vacio(); return; }
-    sellos.replaceChildren(...mios.map((q) => {
+    DS.sustituye(sellos, ...mios.map((q) => {
       const a = h("a", { class: "tv-sello", href: "#viaje/mio/pasaporte", "aria-label": [q.nombre, q.fecha].filter(Boolean).join(". ") });
       a.innerHTML = VIAJE.sello(q, VIAJE.giro(q.id));
       return a;

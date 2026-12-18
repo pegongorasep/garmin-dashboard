@@ -1005,3 +1005,14 @@ a.cb-auto:focus-visible, .cb-mas:focus-visible { outline: 2px solid var(--focus)
 #tabs:empty + #selector-grupos { bottom: env(safe-area-inset-bottom, 0px); }
 body.con-selector { padding-bottom: calc(76px + 6rem + env(safe-area-inset-bottom, 0px)); }
 .aviso-pasajero { position: fixed; z-index: 70; left: var(--space-16); right: var(--space-16); bottom: calc(5rem + env(safe-area-inset-bottom, 0px)); pointer-events: none; }   /* aviso de una vez: flota sobre la página, no empuja nada */
+
+/* Esqueleto (DS.esqueleto): forma gris con un brillo suave que pasa (1.4 s); quieto con movimiento reducido. Vive en el espacio ya reservado. */
+.esq { --esq-base: color-mix(in srgb, var(--ink) 9%, var(--surface)); --esq-brillo: color-mix(in srgb, var(--ink) 4%, var(--surface)); display: block; flex: none; box-sizing: border-box; background: linear-gradient(100deg, var(--esq-base) 30%, var(--esq-brillo) 50%, var(--esq-base) 70%) 100% 0 / 300% 100%, var(--esq-base); animation: esq-pasa 1.4s ease-in-out infinite; pointer-events: none; }
+.esq-linea { height: .8em; max-width: 100%; border-radius: var(--radius-pill); }
+.esq-circulo { aspect-ratio: 1; border-radius: var(--radius-pill); }
+.esq-bloque { width: 100%; height: 100%; border-radius: var(--radius-inner); }
+.chc-esq { gap: var(--space-8); }
+@keyframes esq-pasa { to { background-position: 0 0, 0 0; } }
+@keyframes esq-entra { from { opacity: 0; } }
+.esq-entra { animation: esq-entra .15s ease-out; }
+@media (prefers-reduced-motion: reduce) { .esq { animation: none; } .esq-entra { animation: none; } }
