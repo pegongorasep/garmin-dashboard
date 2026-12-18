@@ -1,0 +1,96 @@
+name: Prueba de respaldo
+
+# Simulacro semanal: baja el respaldo más reciente, lo restaura en un Postgres desechable del runner
+# (nunca la base real) y revisa que esté completo. Solo imprime conteos, nunca filas.
+# Variables del repo: GCP_PROYECTO, GCP_PROVEEDOR_WIF, GCP_CUENTA_SERVICIO, GCP_BUCKET_RESPALDOS.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 10 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  restaurar:
+    if: github.repository == 'pegongorasep/garmin-dashboard'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: prueba
+          POSTGRES_PASSWORD: prueba
+          POSTGRES_DB: restaurada
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U prueba -d restaurada"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - id: auth
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.GCP_PROVEEDOR_WIF }}
+          service_account: ${{ vars.GCP_CUENTA_SERVICIO }}
+
+      - uses: google-github-actions/setup-gcloud@v3
+
+      - name: Cliente de Postgres (misma versión mayor que Neon)
+        run: |
+          sudo apt-get install -y postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y postgresql-client-18
+
+      - name: Bajar el último respaldo
+        run: |
+          set +x
+          ULTIMO="$(gcloud storage ls "gs://${{ vars.GCP_BUCKET_RESPALDOS }}/respaldos/" | sort | tail -1)"
+          test -n "${ULTIMO}"
+          echo "Respaldo más reciente: $(basename "${ULTIMO}")"
+          gcloud storage cp "${ULTIMO}" respaldo.sql.gz
+
+      - name: Revisar que sea reciente (máximo 2 días)
+        run: |
+          set -euo pipefail
+          # El nombre del respaldo es AAAA-MM-DD.sql.gz; se toma del ls, no de la fecha de hoy.
+          FECHA="$(gcloud storage ls "gs://${{ vars.GCP_BUCKET_RESPALDOS }}/respaldos/" | sort | tail -1 | xargs basename | cut -c1-10)"
+          EDAD=$(( ( $(date -u +%s) - $(date -u -d "${FECHA}" +%s) ) / 86400 ))
+          echo "Fecha del respaldo: ${FECHA} (hace ${EDAD} días)"
+          test "${EDAD}" -le 2
+
+      - name: Restaurar en el Postgres desechable
+        env:
+          PGPASSWORD: prueba
+        run: |
+          set -euo pipefail
+          gunzip -c respaldo.sql.gz | /usr/lib/postgresql/18/bin/psql -h localhost -U prueba -d restaurada -v ON_ERROR_STOP=1 -q > /dev/null
+
+      - name: Revisar que esté completo (solo conteos)
+        env:
+          PGPASSWORD: prueba
+        run: |
+          set -euo pipefail
+          PSQL="/usr/lib/postgresql/18/bin/psql -h localhost -U prueba -d restaurada -v ON_ERROR_STOP=1 -At"
+          # Cabeza de las migraciones del código: la revisión del último archivo de versiones.
+          ULTIMO_ARCHIVO="$(ls web/alembic/versions/*.py | sort | tail -1)"
+          CABEZA="$(grep -E '^revision' "${ULTIMO_ARCHIVO}" | head -1 | sed -E 's/.*= *"([^"]+)".*/\1/')"
+          EN_BASE="$(${PSQL} -c 'select version_num from alembic_version')"
+          echo "Revisión en el respaldo: ${EN_BASE}; cabeza del código: ${CABEZA}"
+          test "${EN_BASE}" = "${CABEZA}"
+          for tabla in usuarios ajustes datos_garmin; do
+            N="$(${PSQL} -c "select count(*) from ${tabla}")"
+            echo "${tabla}: ${N} filas"
+            test "${N}" -gt 0
+          done
+
+      - name: Borrar el respaldo del runner
+        if: always()
+        run: rm -f respaldo.sql.gz

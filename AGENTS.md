@@ -73,7 +73,7 @@ Imports: siempre de paquete (`from dashboard.metricas import semana`, `from plan
 ### Otras carpetas
 - `i18n/`: `es.yaml` (referencia) y `en.yaml`. `aprende/es|en/`: lecturas (cambiar una = cambiar las dos). `diseno/`: `tokens.json`, `iconos/*.svg`.
 - `scripts/`: `subir.py` (lo corre `motor.yml`), `tokens.py`, `iconos_pwa.py`. `plantilla_v5/`: README de la plantilla de repos-tubo (`PLANTILLA_V5_URL`).
-- `.github/workflows/`: `web.yml` (pruebas, imagen, Cloud Run), `deploy.yml` (tubo de Pedro), `motor.yml` (tubo de todos, vía `stable`), `respaldo.yml`, `notificar.yml` (jueves: te faltan sesiones; cada hora del domingo y lunes 0–6 UTC: `avisos.domingo`, push «Tu semana» a las 19:00 locales de cada quien, tipo `domingo`), `keepalive.yml`.
+- `.github/workflows/`: `web.yml` (pruebas, imagen, Cloud Run), `deploy.yml` (tubo de Pedro), `motor.yml` (tubo de todos, vía `stable`), `respaldo.yml`, `prueba_respaldo.yml` (lunes: restaura el último respaldo en un Postgres desechable y revisa que esté completo), `notificar.yml` (jueves: te faltan sesiones; cada hora del domingo y lunes 0–6 UTC: `avisos.domingo`, push «Tu semana» a las 19:00 locales de cada quien, tipo `domingo`), `keepalive.yml`.
 - `tests/`: pytest (`conftest.py` trae `web_ctx`); `docs/`: planes y requisitos (`docs/README.md` dice qué está vigente).
 
 Detalle de cada módulo (reglas finas de Tu viaje, chat, avisos, vestuario, etc.): `docs/DETALLE_MODULOS.md`; léelo por partes con grep cuando toques ese módulo.
