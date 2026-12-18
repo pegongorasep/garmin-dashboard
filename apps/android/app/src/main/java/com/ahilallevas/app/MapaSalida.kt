@@ -26,7 +26,7 @@ object MapaSalida {
 
     // ---------- Scale bar ----------
 
-    val ESCALAS_M = intArrayOf(50, 100, 200, 500, 1_000, 2_000, 5_000)
+    val ESCALAS_M = intArrayOf(20, 50, 100, 200, 500, 1_000, 2_000, 5_000)
     const val ESCALA_MIN_FRAC = 0.20
     const val ESCALA_MAX_FRAC = 0.35
 

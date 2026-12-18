@@ -30,11 +30,11 @@ class MapaSalidaTest {
         assertEquals("1 km", c.etiqueta)
         assertNull(MapaSalida.escala(0.0, 400.0))
         // Extreme zoom-in: nothing fits, falls back to the shortest
-        assertEquals(50, MapaSalida.escala(100.0, 400.0)!!.metros)
+        assertEquals(20, MapaSalida.escala(100.0, 400.0)!!.metros)
         // Always inside the 35 % cap when something fits
         for (ppm in listOf(0.01, 0.05, 0.3, 1.0, 3.0)) {
             val s = MapaSalida.escala(ppm, 360.0)!!
-            if (s.metros != 50) assertTrue(s.px <= 0.35 * 360.0 + 1e-9)
+            if (s.metros != 20) assertTrue(s.px <= 0.35 * 360.0 + 1e-9)
         }
     }
 
