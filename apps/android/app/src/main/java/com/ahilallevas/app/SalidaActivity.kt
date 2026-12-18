@@ -67,6 +67,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -716,10 +717,20 @@ class SalidaActivity : ComponentActivity() {
             label = "fase",
         )
         val overlayListo = monito != null && monito.listo
-        Box(modifier) {
+        Box(modifier.clip(RoundedCornerShape(16.dp)).background(Superficie)) {
         val zMaxActual = rememberUpdatedState(zMax)
+        if (BuildConfig.HAS_MAPS_KEY && m.isNotEmpty() && tam != IntSize.Zero) {
+            // Street map behind the canvas; same center and metres-per-dp as the canvas projection.
+            val origen = suave.first()
+            val libreMin = min(tam.width - 2 * margen, tam.height - 2 * margen).coerceAtLeast(1f).toDouble()
+            MapaFondo(
+                MapCamera.latOf(origen.lat, cy.toDouble()), MapCamera.lonOf(origen.lat, origen.lon, cx.toDouble()),
+                MapCamera.metersPerDp(libreMin / lado, densidad.density.toDouble()),
+                Modifier.fillMaxSize(),
+            )
+        }
         Canvas(
-            Modifier.fillMaxSize().background(Superficie, RoundedCornerShape(16.dp)).onSizeChanged { tam = it }
+            Modifier.fillMaxSize().onSizeChanged { tam = it }
                 .pointerInput(Unit) {
                     detectTransformGestures { _, _, factor, _ ->
                         if (factor != 1f) {

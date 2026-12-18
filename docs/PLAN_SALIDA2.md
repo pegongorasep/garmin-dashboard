@@ -20,3 +20,5 @@ por zona. La página expone `AhiMonito.poner({zona, pose: quieto|camina|corre, l
 salida, cambia solo). Lo guarda en una carpeta propia y lo reemplaza de un jalón (nunca a medias). Una ventanita WebView transparente sobre el
 caminito carga la página **desde el celular** y sigue la posición; la app le manda `poner`. Tocar al monito: lista nativa de zonas (del paquete);
 recuerda la última elegida. Sin paquete: el monito nativo de antes.
+
+**S5 App: fondo de Google Maps en el mapa de la salida.** Calles de Google Maps (estilo oscuro apagado, `res/raw/map_style_dark.json`) detrás de lo que ya se dibuja; el mapa es pasivo (sin gestos), la cámara sale de nuestro encuadre en cada cuadro (`MapCamera`: mismo centro y mismos metros por dp) y el pellizco sigue siendo el nuestro. Sin internet o sin llave se ve el fondo oscuro de antes. La llave vive solo en `apps/android/local.properties` (`MAPS_API_KEY`), restringida a paquete + SHA-1; nada nuevo en el servidor ni en la web.

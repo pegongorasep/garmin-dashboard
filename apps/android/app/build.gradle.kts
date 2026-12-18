@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -17,6 +19,15 @@ val baseUrl = (project.findProperty("baseUrl") as String?) ?: "https://ahilallev
 // ./gradlew assembleDebug -PgoogleWebClientId=xxx.apps.googleusercontent.com
 val googleWebClientId = (project.findProperty("googleWebClientId") as String?) ?: ""
 
+// Google Maps key for the outing map background: only from local.properties (gitignored), never in the repo.
+// Missing key = no map (the dark background shows), and the build still works.
+val mapsApiKey: String = run {
+    val f = rootProject.file("local.properties")
+    val props = Properties()
+    if (f.exists()) f.inputStream().use { props.load(it) }
+    props.getProperty("MAPS_API_KEY", "").trim()
+}
+
 android {
     namespace = "com.ahilallevas.app"
     compileSdk = 36
@@ -27,6 +38,8 @@ android {
         targetSdk = 36
         versionCode = 1
         versionName = "0.1.0"
+        manifestPlaceholders["MAPS_API_KEY"] = mapsApiKey
+        buildConfigField("boolean", "HAS_MAPS_KEY", (mapsApiKey.isNotEmpty()).toString())
         buildConfigField("String", "BASE_URL", "\"$baseUrl\"")
         buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"$googleWebClientId\"")
     }
@@ -65,6 +78,8 @@ dependencies {
     implementation(libs.androidx.credentials.play)
     implementation(libs.googleid)
     implementation(libs.play.services.location)
+    implementation(libs.play.services.maps)
+    implementation(libs.maps.compose)
     implementation(libs.androidx.work.runtime.ktx)
     implementation(libs.androidx.webkit)
     implementation(platform(libs.firebase.bom))
