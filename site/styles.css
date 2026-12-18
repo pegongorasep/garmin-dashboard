@@ -262,6 +262,9 @@ a.hoy-linea { color: var(--accent); }
 .sn-viaje > * { margin: 0; min-width: 0; }
 .sn-n { font: 600 19px/24px var(--font-sans); min-height: 24px; overflow-wrap: anywhere; }
 .sn-monitos { min-height: 10em; }
+.sn-d summary { height: 44px; box-sizing: border-box; }   /* «Esta semana» y «Últimas corridas» cerradas: una línea siempre, con su resumen en «…» */
+.sn-d summary small { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.sn-semana, .sn-corridas { display: grid; gap: var(--space-8); }
 .sn-pie { display: flex; flex-wrap: wrap; gap: var(--space-8); }
 .sn-ligas { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-8); padding-block: var(--space-12); }
 .sn-error { min-height: 1.5em; color: var(--bad); font: 600 14px/20px var(--font-sans); }

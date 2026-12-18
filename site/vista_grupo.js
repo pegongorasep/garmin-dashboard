@@ -36,6 +36,9 @@ function grupoDialogo(titulo, cuerpo) {
   return d;
 }
 
+/** A dónde vuelve un «←» que apuntaba a la página del grupo: con Viajes (barra nueva) esa página ya no existe, es la tarjeta del grupo. */
+const grupoRuta = (id) => (navViajes() ? `#viaje/g/${id}` : `#juntos/${id}`);
+
 /** El viaje del grupo en su página. Con el viaje en Hoy (`ui.viajes_grupo`: en camino o recién llegado) va la misma tarjeta lineal con «Ver mapa
  *  completo ›»; si no está ahí (llegó hace tiempo) el servidor manda `g.viaje` {estado, ruta, sentido} y sale un renglón con el globo. Sin viaje
  *  o sin ruta: quien administra (`g.admin`) ve «Elegir ruta»; los demás, «Todavía no eligen ruta». En el sitio del coach, nada. */
@@ -57,8 +60,9 @@ function tarjetaViajeGrupo(g) {
   return h("div", { class: "card viaje-hoy ancha" }, DS.ico("globo"), h("span", { class: "vh-n vh-llego" }, T("sitio.viaje.g_sin_ruta_otros")));
 }
 
-/** «Últimas corridas y caminatas del grupo»: hasta 5 filas compactas (`g.corridas`, corridas y caminatas de quienes comparten sin pausa) y «Ver todas ›». Sin corridas, nada. */
-function tarjetaCorridasGrupo(g) {
+/** Las filas de «Últimas corridas y caminatas del grupo» (hasta 5, compactas: `g.corridas`, de quienes comparten sin pausa) y «Ver todas ›», sin tarjeta alrededor
+ *  (la tarjeta de Viajes las mete en un desplegable). Sin corridas, null. */
+function listaCorridasGrupo(g) {
   const c = g.corridas;
   if (!c || !c.items || !c.items.length) return null;
   const filas = c.items.map((it) => {
@@ -70,9 +74,17 @@ function tarjetaCorridasGrupo(g) {
     av.classList.add("sm");
     return h("li", {}, h("a", { class: "corr-fila", href: `#juntos/persona/${it.usuario_id}`, "aria-label": T("sitio.gr.corr_ver", { nombre }) }, av, h("span", { class: "corr-txt" }, partes.join(" · "))));
   });
-  return DS.tarjeta({ titulo: T("sitio.gr.corr_t"), clase: "ancha" }, h("ul", { class: "corr-lista" }, filas),
-    h("a", { class: "corr-todas", href: `#juntos/${g.grupo.id}/corridas` }, `${T("sitio.gr.corr_todas")} ›`));
+  return [h("ul", { class: "corr-lista" }, filas), h("a", { class: "corr-todas", href: `#juntos/${g.grupo.id}/corridas` }, `${T("sitio.gr.corr_todas")} ›`)];
 }
+
+/** «Últimas corridas y caminatas del grupo» como tarjeta. Sin corridas, nada. */
+function tarjetaCorridasGrupo(g) {
+  const l = listaCorridasGrupo(g);
+  return l && DS.tarjeta({ titulo: T("sitio.gr.corr_t"), clase: "ancha" }, ...l);
+}
+
+/** «Juntos llevan N km y T esta semana». */
+const grupoTotalTexto = (g) => T("sitio.gr.juntos", { km: fmt(g.total.km, 1), tiempo: grupoTiempo(g.total.minutos) });
 
 /** Los monitos grandes del grupo (`g.monitos`: quiénes y en qué orden lo decide Python). Tocar uno lo pone a bailar. El corredor se pide
  *  aparte (corredor.js); mientras llega, cada lugar ya tiene su tamaño, así que nada brinca. */
@@ -196,6 +208,50 @@ function tarjetaMonitosGrupo(g) {
   return DS.tarjeta({ titulo: T("sitio.gr.monitos"), clase: "ancha" }, fila);
 }
 
+/** La tarjeta de una persona del grupo (`g` = /api/grupos/<id>, `m` = uno de `g.miembros`); la usan la página del grupo y la tarjeta de Viajes. */
+function grupoTarjetaMiembro(g, m) {
+  const catEmoji = (c) => (g.emoji_cat || {})[c] || (g.emoji_cat || {}).otra || "🤸";
+  const t = m.tarjeta, clave = `${g.grupo.id}:${m.usuario_id}`;
+  const pausa = t.estado === "pausa";
+  const ins = g.insignias.filter((i) => i.usuario_ids.includes(m.usuario_id)).map((i) => T(`sitio.gr.ins.${i.clave}`));
+  const partes = [];
+  if (t.semana) {
+    const s = t.semana;
+    if (s.km > 0 || s.minutos > 0) partes.push(`🏃 ${T("sitio.gr.corrida", { km: fmt(s.km, 1), min: fmt(s.minutos, 0) })}`);
+    for (const [c, n] of Object.entries(s.otras || {})) partes.push(`${catEmoji(c)} ${n}`);
+  }
+  const sp = t.sem_plan, letras = [0, 1, 2, 3, 4, 5, 6].map((i) => T(`sitio.gr.c.d${i}`));
+  const semana = DS.semanaPlanTarjeta(pausa || !sp ? {} : {
+    minutos: sp.objetivo ? T("sitio.gr.p.min_de", { hechos: fmt(sp.minutos, 0), meta: fmt(sp.objetivo, 0) }) : T("sitio.gr.p.min_solo", { hechos: fmt(sp.minutos, 0) }),
+    faltan: !sp.objetivo ? "" : sp.faltan.length ? T("sitio.gr.p.faltan", { lista: personaFaltan(sp.faltan) }) : T("sitio.gr.c.completa"),
+    completa: !!sp.objetivo && !sp.faltan.length });
+  const cal = !pausa && t.cal && t.cal.length === 7 ? DS.miniSemana({ letras, etiqueta: T("sitio.gr.c.dias_aria", { n: t.dias_hechos || 0 }),
+    celdas: t.cal.map((d) => ({ hecha: d.hecha, hoy: d.hoy, emoji: d.cats.length ? (d.cats[0] === "run" ? "🏃" : catEmoji(d.cats[0])) : null })) }) : DS.miniSemana({ letras });
+  const detalle = [];
+  if (t.plan && t.plan.n) {
+    const p = t.progreso;
+    detalle.push(h("p", {}, t.plan.total ? T("sitio.gr.semana_n", { n: t.plan.n, total: t.plan.total }) : T("sitio.gr.semana_sola", { n: t.plan.n })));
+    if (t.plan.total) detalle.push(DS.barraFina({ pct: t.plan.pct || 0, etiqueta: T("sitio.gr.semana_n", { n: t.plan.n, total: t.plan.total }) }));
+    if (p && !t.semana) detalle.push(h("p", {}, T("sitio.gr.progreso_aria", { hechas: p.hechas, total: p.total })));
+  }
+  if (t.adherencia !== null && t.adherencia !== undefined) detalle.push(h("p", {}, T("sitio.gr.adherencia", { pct: fmt(t.adherencia, 0) })));
+  if (t.carrera) detalle.push(h("p", {}, t.meta || t.carrera.nombre ? T("sitio.gr.carrera", { nombre: t.carrera.nombre || t.meta, dias: t.carrera.dias }) : T("sitio.gr.carrera_sola", { dias: t.carrera.dias })));
+  const racha = t.racha || 0;
+  if (racha > 0) detalle.push(h("p", {}, `🔥 ${T("sitio.gr.racha", { n: racha })}`));
+  if (t.ultima) detalle.push(h("p", {}, T("sitio.gr.ultima", { fecha: fechaCorta(t.ultima) })));
+  const iniciales = m.nombre.split(/\s+/).filter(Boolean).slice(0, 2).map((x) => x[0].toUpperCase()).join("") || "?";
+  return DS.tarjetaMiembro({ nombre: m.nombre, foto: m.foto, iniciales, color: m.usuario_id, insignias: ins,
+    pct: !pausa && t.progreso && t.progreso.total ? t.progreso.pct : null,
+    etiquetaAnillo: t.progreso ? T("sitio.gr.progreso_aria", { hechas: t.progreso.hechas, total: t.progreso.total }) : null,
+    pausa: pausa ? T("sitio.gr.pausa") : null,
+    linea: partes.length ? partes.join(" · ") : T(t.semana ? "sitio.gr.sin_actividad" : "sitio.gr.sin_datos"),
+    dias: t.dias || [], etiquetaDias: T("sitio.gr.dias_aria", { n: t.dias_n || 0 }),
+    semana, calendario: cal,
+    detalle: [...detalle, personaEnlace(m.usuario_id, m.nombre)], alPersona: () => { location.hash = `#juntos/persona/${m.usuario_id}`; },
+    abierto: !!grupoAbiertos()[clave], etiquetaAbrir: T("sitio.gr.detalle", { nombre: m.nombre }),
+    onAlternar: (on) => grupoGuardarAbierto(clave, on) });
+}
+
 function pintarGrupo(g) {
   const nav = navViajes();
   const M = grupoMontar(g.grupo.id), huella = JSON.stringify([g, ui().viajes_grupo || null]);
@@ -205,51 +261,10 @@ function pintarGrupo(g) {
   M.adm.href = g.admin_url;
   M.adm.hidden = nav || M.panel === "chat";
   const porId = Object.fromEntries(g.miembros.map((m) => [m.usuario_id, m]));
-  const catEmoji = (c) => (g.emoji_cat || {})[c] || (g.emoji_cat || {}).otra || "🤸";
-  const tarjeta = (m) => {
-    const t = m.tarjeta, clave = `${g.grupo.id}:${m.usuario_id}`;
-    const pausa = t.estado === "pausa";
-    const ins = g.insignias.filter((i) => i.usuario_ids.includes(m.usuario_id)).map((i) => T(`sitio.gr.ins.${i.clave}`));
-    const partes = [];
-    if (t.semana) {
-      const s = t.semana;
-      if (s.km > 0 || s.minutos > 0) partes.push(`🏃 ${T("sitio.gr.corrida", { km: fmt(s.km, 1), min: fmt(s.minutos, 0) })}`);
-      for (const [c, n] of Object.entries(s.otras || {})) partes.push(`${catEmoji(c)} ${n}`);
-    }
-    const sp = t.sem_plan, letras = [0, 1, 2, 3, 4, 5, 6].map((i) => T(`sitio.gr.c.d${i}`));
-    const semana = DS.semanaPlanTarjeta(pausa || !sp ? {} : {
-      minutos: sp.objetivo ? T("sitio.gr.p.min_de", { hechos: fmt(sp.minutos, 0), meta: fmt(sp.objetivo, 0) }) : T("sitio.gr.p.min_solo", { hechos: fmt(sp.minutos, 0) }),
-      faltan: !sp.objetivo ? "" : sp.faltan.length ? T("sitio.gr.p.faltan", { lista: personaFaltan(sp.faltan) }) : T("sitio.gr.c.completa"),
-      completa: !!sp.objetivo && !sp.faltan.length });
-    const cal = !pausa && t.cal && t.cal.length === 7 ? DS.miniSemana({ letras, etiqueta: T("sitio.gr.c.dias_aria", { n: t.dias_hechos || 0 }),
-      celdas: t.cal.map((d) => ({ hecha: d.hecha, hoy: d.hoy, emoji: d.cats.length ? (d.cats[0] === "run" ? "🏃" : catEmoji(d.cats[0])) : null })) }) : DS.miniSemana({ letras });
-    const detalle = [];
-    if (t.plan && t.plan.n) {
-      const p = t.progreso;
-      detalle.push(h("p", {}, t.plan.total ? T("sitio.gr.semana_n", { n: t.plan.n, total: t.plan.total }) : T("sitio.gr.semana_sola", { n: t.plan.n })));
-      if (t.plan.total) detalle.push(DS.barraFina({ pct: t.plan.pct || 0, etiqueta: T("sitio.gr.semana_n", { n: t.plan.n, total: t.plan.total }) }));
-      if (p && !t.semana) detalle.push(h("p", {}, T("sitio.gr.progreso_aria", { hechas: p.hechas, total: p.total })));
-    }
-    if (t.adherencia !== null && t.adherencia !== undefined) detalle.push(h("p", {}, T("sitio.gr.adherencia", { pct: fmt(t.adherencia, 0) })));
-    if (t.carrera) detalle.push(h("p", {}, t.meta || t.carrera.nombre ? T("sitio.gr.carrera", { nombre: t.carrera.nombre || t.meta, dias: t.carrera.dias }) : T("sitio.gr.carrera_sola", { dias: t.carrera.dias })));
-    const racha = t.racha || 0;
-    if (racha > 0) detalle.push(h("p", {}, `🔥 ${T("sitio.gr.racha", { n: racha })}`));
-    if (t.ultima) detalle.push(h("p", {}, T("sitio.gr.ultima", { fecha: fechaCorta(t.ultima) })));
-    const iniciales = m.nombre.split(/\s+/).filter(Boolean).slice(0, 2).map((x) => x[0].toUpperCase()).join("") || "?";
-    return DS.tarjetaMiembro({ nombre: m.nombre, foto: m.foto, iniciales, color: m.usuario_id, insignias: ins,
-      pct: !pausa && t.progreso && t.progreso.total ? t.progreso.pct : null,
-      etiquetaAnillo: t.progreso ? T("sitio.gr.progreso_aria", { hechas: t.progreso.hechas, total: t.progreso.total }) : null,
-      pausa: pausa ? T("sitio.gr.pausa") : null,
-      linea: partes.length ? partes.join(" · ") : T(t.semana ? "sitio.gr.sin_actividad" : "sitio.gr.sin_datos"),
-      dias: t.dias || [], etiquetaDias: T("sitio.gr.dias_aria", { n: t.dias_n || 0 }),
-      semana, calendario: cal,
-      detalle: [...detalle, personaEnlace(m.usuario_id, m.nombre)], alPersona: () => { location.hash = `#juntos/persona/${m.usuario_id}`; },
-      abierto: !!grupoAbiertos()[clave], etiquetaAbrir: T("sitio.gr.detalle", { nombre: m.nombre }),
-      onAlternar: (on) => grupoGuardarAbierto(clave, on) });
-  };
+  const tarjeta = (m) => grupoTarjetaMiembro(g, m);
 
   const nov = g.novedades.filter((n) => porId[n.usuario_id]);
-  const total = h("p", { class: "grupo-total ancha" }, T("sitio.gr.juntos", { km: fmt(g.total.km, 1), tiempo: grupoTiempo(g.total.minutos) }));
+  const total = h("p", { class: "grupo-total ancha" }, grupoTotalTexto(g));
   if (nav) {   // Viajes (V4): monitos, chat chiquito, mapa, «Esta semana», corridas y, al pie, los ajustes; las novedades ya salen en el chat como avisos
     const chico = deCoach() ? null : sencilloChatChico(g.grupo.id);
     M.panelGrupo.replaceChildren(...[tarjetaMonitosGrupo(g), chico, tarjetaViajeGrupo(g),
@@ -291,7 +306,7 @@ async function cargarViajeGrupo(id) {
       const caja = h("div", { class: "ancha", id: "grupo-viaje" });
       raiz.replaceChildren(
         h("div", { class: "grupo-cab ancha" }, h("h2", {}, T("sitio.viaje.g_titulo", { grupo: nombre }))),
-        h("div", { class: "ancha" }, DS.boton(`← ${nombre}`, { variante: "texto", chico: true, onclick: () => { location.hash = `#juntos/${id}`; } })),
+        h("div", { class: "ancha" }, DS.boton(`← ${nombre}`, { variante: "texto", chico: true, onclick: () => { location.hash = grupoRuta(id); } })),
         caja);
       VIAJE.pintarGrupo(caja, d, { csrf, url: `/api/grupos/${encodeURIComponent(id)}/viaje/elegir`, mensaje,
         alElegir: () => { delete grupoCache.grupos[id]; },   // la tarjeta de la página del grupo se vuelve a pedir
@@ -338,7 +353,7 @@ async function cargarCorridasGrupo(id) {
     pintarMas();
     raiz.replaceChildren(
       h("div", { class: "grupo-cab ancha" }, h("h2", {}, T("sitio.gr.corr_t"))),
-      h("div", { class: "ancha" }, DS.boton(`← ${nombre}`, { variante: "texto", chico: true, onclick: () => { location.hash = `#juntos/${id}`; } })),
+      h("div", { class: "ancha" }, DS.boton(`← ${nombre}`, { variante: "texto", chico: true, onclick: () => { location.hash = grupoRuta(id); } })),
       h("section", { class: "juntos-feed ancha", "aria-label": T("sitio.gr.corr_t") }, lista, mas));
     DS.animar.unaVez();
   } catch (e) {
@@ -394,7 +409,7 @@ let chatVolver = "#viaje";   // de dónde se abrió el chat completo (lo fija mo
 function grupoPonerAtras(M, panel) {
   let texto = T(enViajes() ? "sitio.sencillo.volver" : "sitio.gr.todos"), destino = "#juntos";
   if (navViajes()) {
-    const alGrupo = panel === "chat" && chatVolver === `#juntos/${M.id}`;
+    const alGrupo = panel === "chat" && chatVolver === `#viaje/g/${M.id}`;
     texto = `← ${alGrupo ? grupoNombreConocido(M.id) || T("sitio.tab.grupo") : T("sitio.viajes.volver")}`;
     destino = panel === "chat" ? chatVolver : "#viaje";
   }

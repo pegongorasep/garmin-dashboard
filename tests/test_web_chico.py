@@ -18,14 +18,14 @@ def test_sin_interruptor_no_trae_chat(web_ctx):
     assert "chat" not in lista[0] and lista[0]["sin_leer"] == 1
 
 
-def test_con_interruptor_trae_los_dos_ultimos(web_ctx):
+def test_con_interruptor_trae_los_cuatro_ultimos(web_ctx):
     a, b, c, gid = tres(web_ctx)
     dar_interruptor(web_ctx, "a@x.com")
     assert a.get("/api/grupos").json()[0]["chat"] == {"ultimos": [], "sin_leer": 0}
-    for t in ("uno", "dos", "tres"):
+    for t in ("cero", "uno", "dos", "tres", "cuatro"):
         post(b, f"/api/grupos/{gid}/chat", texto=t)
     x = a.get("/api/grupos").json()[0]
-    assert [m["texto"] for m in x["chat"]["ultimos"]] == ["dos", "tres"] and x["chat"]["sin_leer"] == 3 == x["sin_leer"]
+    assert [m["texto"] for m in x["chat"]["ultimos"]] == ["uno", "dos", "tres", "cuatro"] and x["chat"]["sin_leer"] == 5 == x["sin_leer"]
     assert "chat" not in b.get("/api/grupos").json()[0]   # b no tiene el interruptor
 
 

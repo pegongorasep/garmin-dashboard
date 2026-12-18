@@ -111,6 +111,16 @@ La cuenta regresiva, el aviso de zonas y el de repetir se quedan en Semana. En `
 - Ruta: `#viaje` = la última elegida (sessionStorage) o la primera; `#viaje/g/<id>` = ese grupo (id que no existe: la primera);
   `#viaje/tu` = Tu viaje; `#viaje/mio` sigue siendo el mapa grande. Cambiar de pastilla usa `history.replaceState`.
 - Orden manual de las pastillas: después, si hace falta.
+- El diseño de las pastillas no convenció (la idea sí: abajo, cerca del pulgar). Rediseño (íconos, carrusel…) después, por separado.
+
+**Todo el grupo en su tarjeta** (decidido con Pedro 2026-12-17: con las pastillas, la página del grupo sobra).
+- La tarjeta del grupo elegido en Viajes trae, en orden: nombre y monitos; la tarjeta lineal del viaje (abre el mapa); el chat
+  chiquito; «Esta semana» (`tarjetaMiembro` de cada quien, abre su página) y «Últimas corridas», **ambas cerradas** al entrar
+  (`DS.desplegable` con resumen corto en el título); al pie «Ajustes del grupo · Invitar» si es admin.
+- Se quita «Ver grupo». `#juntos/<id>` (con interruptor) se vuelve `#viaje/g/<id>` (`replaceState`): ligas viejas y avisos caen ahí.
+- Páginas aparte que se quedan: chat completo (`#juntos/<id>/chat`, «←» regresa a `#viaje/g/<id>`), mapa del grupo, persona,
+  todas las corridas y los ajustes del grupo.
+- Chat chiquito: **4 mensajes** (antes 2), con su altura reservada para 4.
 
 ## V4 · Dentro del grupo y chat completo
 

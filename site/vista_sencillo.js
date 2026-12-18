@@ -15,8 +15,9 @@ const enViajes = () => sencillo() || navViajes();
 
 /** A dónde manda una ruta con la barra nueva: Juntos (la lista) y Progreso › Tu viaje son de Viajes; sin Entreno, Hoy, Plan y Progreso también. */
 function rutaViajes(ruta) {
-  const [a, b] = ruta.replace(/^grupo(?=\/|$)/, "juntos").split("/");
+  const [a, b, c] = ruta.replace(/^grupo(?=\/|$)/, "juntos").split("/");
   if (a === "juntos" && !b) return "viaje";
+  if (a === "juntos" && /^\d+$/.test(b) && !c) return `viaje/g/${b}`;   // la página del grupo ya no existe: todo está en su tarjeta (ligas viejas y avisos caen ahí)
   if (a === "progreso" && b === "viaje") return "viaje/mio";
   if ((a === "hoy" || a === "plan" || a === "progreso") && !hayEntreno()) return "viaje";
   if (a === "plan" && !planEntreno()) return "hoy";
@@ -73,18 +74,28 @@ function sencilloTarjetaGrupo(x, ranuras) {
   const id = x.grupo_id, hoy = (ui().viajes_grupo || []).find((y) => y.grupo_id === id && viajeEnCurso(y));
   const nombre = h("h2", { class: "sn-n" }, sencilloNombre(id));
   const monitos = h("div", { class: "sn-monitos ancha" });
-  const chico = navViajes() ? sencilloChatChico(id) : null;   // con la barra nueva el chat vive en la tarjeta (V3); si no, la liga de siempre
+  const chico = navViajes() && !deCoach() ? sencilloChatChico(id) : null;   // con la barra nueva el chat vive en la tarjeta (V3); si no, la liga de siempre
   let chat = null;
   if (!chico) {
     chat = DS.boton(T("sitio.chat.entrada"), { variante: "texto", chico: true, href: `#juntos/${id}/chat` });
     chat.append(DS.globito({ n: 0, grupo: id }));   // lo llena chatPonerGlobitos cuando llega la lista de grupos (trae `sin_leer`)
   }
-  const ligas = [DS.boton(T("sitio.sencillo.ver_grupo"), { variante: "texto", chico: true, href: `#juntos/${id}` }), chat].filter(Boolean);   // el mapa ya lo abre la tarjeta lineal
+  const nav = navViajes();
+  const ligas = nav ? [] : [DS.boton(T("sitio.sencillo.ver_grupo"), { variante: "texto", chico: true, href: `#juntos/${id}` }), chat].filter(Boolean);   // el mapa ya lo abre la tarjeta lineal
   let cuerpo;
   if (hoy) cuerpo = tarjetaCamino({ ...hoy, corto: true });
   else if (x.admin) cuerpo = h("a", { class: "card viaje-hoy ancha", href: `#juntos/${id}/viaje`, "aria-label": T("sitio.viaje.g_elegir") },
     DS.ico("globo"), h("span", { class: "vh-n" }, T("sitio.viaje.g_sin_ruta_admin")), h("span", { class: "vh-ver" }, T("sitio.viaje.g_elegir")));
   else cuerpo = h("div", { class: "card viaje-hoy ancha" }, DS.ico("globo"), h("span", { class: "vh-n vh-llego" }, T("sitio.viaje.g_sin_ruta_otros")));
+  if (nav) {   // todo el grupo en su tarjeta (docs/PLAN_VIAJES.md): «Esta semana» y «Últimas corridas» cerradas; entran cuando llega el detalle del grupo
+    const semana = h("div", { class: "sn-semana" });
+    const dSemana = DS.desplegable({ titulo: T("sitio.gr.esta_semana"), sub: "…", clase: "sn-d" }, semana);
+    const corr = h("div", { class: "sn-corridas" });
+    const dCorr = DS.desplegable({ titulo: T("sitio.gr.corr_t"), clase: "sn-d" }, corr);
+    const pie = x.admin ? h("div", { class: "ancha grupo-pie" }) : null;   // reservado desde el principio: solo quien administra lo ve
+    ranuras.push({ id, nombre, monitos, hoy: !!hoy, chico, nav: { semana, dSemana, corr, dCorr, pie } });
+    return h("section", { class: "sn-viaje ancha" }, nombre, monitos, cuerpo, chico, dSemana, dCorr, pie);
+  }
   ranuras.push({ id, nombre, monitos, hoy: !!hoy, chico });
   return h("section", { class: "sn-viaje ancha" }, nombre, hoy ? monitos : null, cuerpo, chico, h("div", { class: "sn-pie" }, ligas));
 }
@@ -111,7 +122,7 @@ function sencilloChatChico(id) {
         try { m = await chatPost(`/api/grupos/${encodeURIComponent(id)}/chat`, { texto }); } catch (e) { throw new Error(chatTextoError(e, "sitio.chat.err_envio")); }
         delete borradoresChico[id];
         const x = entrada();
-        if (x) { x.chat = { ultimos: [...((x.chat && x.chat.ultimos) || []), m].slice(-2), sin_leer: 0 }; x.sin_leer = 0; }
+        if (x) { x.chat = { ultimos: [...((x.chat && x.chat.ultimos) || []), m].slice(-4), sin_leer: 0 }; x.sin_leer = 0; }
         chico.poner(x ? x.chat.ultimos.map(sencilloMensajeChico) : [sencilloMensajeChico(m)], chatChicoNuevos(0));
         chatPonerGlobitos();
         pastillasActualizar();
@@ -151,15 +162,36 @@ async function sencilloLlenar(ranuras, turno) {
       pastillasActualizar();
     }).catch(() => {});
   }
-  await Promise.all(ranuras.filter((r) => r.hoy).map(async (r) => {
-    try {
-      if (!grupoCache.grupos[r.id]) await grupoBajar(r.id);
-      if (turno !== sencilloTurno) return;
-      const g = grupoCache.grupos[r.id], t = g && tarjetaMonitosGrupo(g);
+  await Promise.all(ranuras.filter((r) => r.hoy || r.nav).map(async (r) => {
+    let huella = null;
+    const pintar = () => {   // del detalle del grupo (caché o recién bajado): monitos, y con la barra nueva «Esta semana», corridas y ajustes
+      const g = grupoCache.grupos[r.id];
+      if (!g || turno !== sencilloTurno) return;
+      const nueva = JSON.stringify(g);
+      if (nueva === huella) return;
+      huella = nueva;
+      const t = tarjetaMonitosGrupo(g);
       if (t) r.monitos.replaceChildren(t); else r.monitos.remove();
-      if (g && !r.nombre.textContent) r.nombre.textContent = g.grupo.nombre;
-    } catch (e) { r.monitos.remove(); }
+      if (!r.nombre.textContent) r.nombre.textContent = g.grupo.nombre;
+      if (r.nav) sencilloLlenarGrupo(r, g);
+    };
+    try {
+      if (grupoCache.grupos[r.id]) pintar();
+      await grupoBajar(r.id);
+      pintar();
+    } catch (e) { if (!grupoCache.grupos[r.id]) r.monitos.remove(); }
   }));
+}
+
+/** Con la barra nueva: llena lo cerrado de la tarjeta de un grupo (docs/PLAN_VIAJES.md «Todo el grupo en su tarjeta»). Cada desplegable conserva si estaba abierto. */
+function sencilloLlenarGrupo(r, g) {
+  const n = r.nav;
+  n.dSemana.querySelector("summary small").textContent = `· ${grupoTotalTexto(g)}`;
+  n.semana.replaceChildren(...g.miembros.map((m) => grupoTarjetaMiembro(g, m)));
+  const l = listaCorridasGrupo(g);
+  if (l) n.corr.replaceChildren(...l); else n.dCorr.remove();
+  if (n.pie && g.admin_url) n.pie.replaceChildren(DS.boton(T("sitio.gr.ajustes_invitar"), { variante: "texto", chico: true, href: g.admin_url }));
+  else if (n.pie) n.pie.remove();
 }
 
 /** La línea de hoy de Viajes (`ui.hoy_linea`, la arma Python): «toca» lleva a Entreno › Semana. Una sola línea con «…», altura fija. */

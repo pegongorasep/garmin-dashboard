@@ -855,10 +855,10 @@ const DS = (() => {
     return form;
   };
 
-  /** Chat chiquito de las tarjetas de Viajes: SIEMPRE mide lo mismo (dos renglones reservados con 0, 1 o 2 mensajes), «Abrir chat» y la caja para escribir.
+  /** Chat chiquito de las tarjetas de Viajes: SIEMPRE mide lo mismo (cuatro renglones reservados con 0 a 4 mensajes), «Abrir chat» y la caja para escribir.
    *  Es un bloque aparte (línea arriba, fondo suave) con su encabezado (ícono + `titulo`, y a la derecha «N nuevos»).
    *  Recibe { mensajes (nodos ya armados con burbujaChat/chatAuto; null = aún sin datos), vacio (texto tenue con 0 mensajes), titulo (encabezado), abrir (texto del botón), etiqueta,
-   *  alAbrir() (tocar los mensajes o «Abrir chat»), caja (las opciones de chatCaja) }. El nodo trae `poner(mensajes, nuevos)` (deja los últimos dos; el más viejo sale;
+   *  alAbrir() (tocar los mensajes o «Abrir chat»), caja (las opciones de chatCaja) }. El nodo trae `poner(mensajes, nuevos)` (deja los últimos cuatro; el más viejo sale;
    *  `undefined` = no tocar los mensajes; `nuevos` = texto de «N nuevos», "" lo quita, `undefined` no lo toca), `caja`. */
   const chatChico = ({ mensajes = null, vacio = "", titulo = "", abrir = "", etiqueta = "", alAbrir, caja = {} } = {}) => {
     const lista = h("div", { class: "chc-lista", role: "link", tabindex: "0", "aria-label": etiqueta,
@@ -872,7 +872,7 @@ const DS = (() => {
     nodo.caja = cajaNodo;
     nodo.poner = (msgs, textoNuevos) => {
       if (textoNuevos != null) nuevos.textContent = textoNuevos;
-      if (msgs !== undefined) lista.replaceChildren(...(msgs == null ? [] : msgs.length ? msgs.slice(-2).map((n) => h("div", { class: "chc-fila" }, n)) : [h("p", { class: "chc-vacio" }, vacio)]));
+      if (msgs !== undefined) lista.replaceChildren(...(msgs == null ? [] : msgs.length ? msgs.slice(-4).map((n) => h("div", { class: "chc-fila" }, n)) : [h("p", { class: "chc-vacio" }, vacio)]));
     };
     nodo.poner(mensajes);
     return nodo;

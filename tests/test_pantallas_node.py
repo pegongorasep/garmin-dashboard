@@ -152,7 +152,7 @@ def caso_d(web_ctx):
     assert post_grupos(cb, f"/api/grupos/{m.gid}/chat", texto="¿Salimos mañana?").status_code == 200
     g = m.gid
     return m, cl, FUERA + ["#juntos", f"#juntos/{g}", f"#juntos/{g}/viaje", f"#juntos/{g}/chat", f"#juntos/{g}/corridas", f"#juntos/persona/{bid}", "#viaje"], {
-        "#viaje": {"chat_chico": ".chat-chico"}, f"#juntos/{g}": {"chat_chico": ".chat-chico", "monitos": ".card"}, "#juntos": {"grupo": ".card"}, f"#juntos/{g}/viaje": {"mapa": ".v-mapa"}, f"#juntos/{g}/chat": {"mensaje": ".chat-burbuja, .burbuja, [class*=burbuja]"}}
+        "#viaje": {"chat_chico": ".chat-chico", "semana": ".sn-d .miembro"}, "#juntos": {"grupo": ".card"}, f"#juntos/{g}/viaje": {"mapa": ".v-mapa"}, f"#juntos/{g}/chat": {"mensaje": ".chat-burbuja, .burbuja, [class*=burbuja]"}}
 
 
 def caso_e(web_ctx):
@@ -217,7 +217,7 @@ def caso_k(web_ctx):
     m.otros = [m.g1]
     m.grupo(uid, bid)
     m.g2 = m.gid
-    return m, cl, ["#viaje", f"#viaje/g/{m.g2}", f"#viaje/g/{m.g1}", "#viaje/g/99999", "#viaje/tu", "#viaje/mio"], {}
+    return m, cl, ["#viaje", f"#viaje/g/{m.g2}", f"#viaje/g/{m.g1}", "#viaje/g/99999", "#viaje/tu", "#viaje/mio", f"#juntos/{m.g1}"], {}
 
 
 CASOS = {"a_sin_nada": caso_a, "b_con_plan": caso_b, "c_viaje_personal": caso_c, "d_grupo_con_viaje": caso_d,
@@ -230,8 +230,8 @@ def test_cada_pantalla_se_pinta_con_datos_reales(web_ctx, caso):
     m, cl, rutas, espera = CASOS[caso](web_ctx)
     no = {"#hoy": {"viaje": ".viaje-ruta", "semana": ".tu-semana"}} if caso == "i_barra_viajes" else None
     if caso == "d_grupo_con_viaje":   # V4: dentro del grupo ya no hay Grupo | Chat; el chat completo tampoco lo lleva
-        no = {f"#juntos/{m.gid}": {"segmento": ".segmento.dos"}, f"#juntos/{m.gid}/chat": {"segmento": ".segmento.dos"}}
-    cuenta = {r: {"pastillas": ".pastillas button", "grupos": ".sn-viaje .chat-chico", "g2": f'.pastillas button[data-id="{m.g2}"][aria-selected="true"]', "g1": f'.pastillas button[data-id="{m.g1}"][aria-selected="true"]'} for r in rutas} if caso == "k_pastillas" else None
+        no = {f"#juntos/{m.gid}/chat": {"segmento": ".segmento.dos"}}
+    cuenta = {r: {"pastillas": ".pastillas button", "grupos": ".sn-viaje .chat-chico", "g2": f'.pastillas button[data-id="{m.g2}"][aria-selected="true"]', "g1": f'.pastillas button[data-id="{m.g1}"][aria-selected="true"]', "desp": ".sn-viaje details.sn-d", "abiertos": ".sn-viaje details.sn-d[open]", "ver_grupo": 'a[href^="#juntos/"]:not([href*="/chat"]):not([href*="/viaje"]):not([href*="/corridas"]):not([href*="persona"])', "miembros": ".sn-d .miembro"} for r in rutas} if caso == "k_pastillas" else None
     res = pintar(m.capturar(cl), rutas, espera, no, cuenta)
     exigir(res, rutas)
     if caso == "d_grupo_con_viaje":
@@ -255,6 +255,11 @@ def test_cada_pantalla_se_pinta_con_datos_reales(web_ctx, caso):
         assert elegida[3] == elegida[0] and sum(elegida[0]) == 1   # un id que no existe cae al primero, igual que #viaje
         assert [v[r]["cuenta"]["pastillas"] for r in rutas[:5]] == [3] * 5 and [v[r]["cuenta"]["grupos"] for r in rutas[:5]] == [1, 1, 1, 1, 0]
         assert v["#viaje/mio"]["cuenta"]["pastillas"] == 0
+        # todo el grupo en su tarjeta: «Esta semana» (2 personas) y, con corridas, «Últimas corridas», ambas cerradas; sin «Ver grupo»
+        for r in rutas[:4]:
+            c = v[r]["cuenta"]
+            assert c["miembros"] == 2 and c["desp"] >= 1 and c["abiertos"] == 0 and c["ver_grupo"] == 0, (r, c)
+        assert v[rutas[-1]]["hash"] == f"#viaje/g/{m.g1}"   # #juntos/<id> se vuelve #viaje/g/<id>
         # el grupo pintado es el pedido (y uno que no existe cae al primero, el mismo de #viaje)
         assert v["#viaje"]["muestra"] == v["#viaje/g/99999"]["muestra"]
     if caso == "j_barra_sin_entreno":
