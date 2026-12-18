@@ -168,7 +168,7 @@ def detalle_de(fila: ActividadManual) -> dict | None:
 
 
 def de_persona(db: Session, usuario_id: int) -> list[ActividadManual]:
-    return list(db.scalars(select(ActividadManual).where(ActividadManual.usuario_id == usuario_id)
+    return list(db.scalars(select(ActividadManual).where(ActividadManual.usuario_id == usuario_id, ActividadManual.oculta.is_(False))
                            .order_by(ActividadManual.fecha, ActividadManual.id)))
 
 

@@ -4,6 +4,7 @@ import json
 import secrets
 import threading
 import time
+from datetime import timezone
 
 import httpx
 from fastapi import APIRouter, Depends, Request
@@ -12,9 +13,9 @@ from sqlalchemy import select
 
 from dashboard import i18n
 
-from . import auth, google, onboarding
+from . import auth, avisos, google, onboarding, salidas
 from .deps import cuerpo, get_db
-from .modelos import Usuario
+from .modelos import ActividadManual, Usuario, ahora
 
 router = APIRouter()
 
@@ -117,3 +118,80 @@ def entrar_google(request: Request, db=Depends(get_db)):
     existente = db.scalar(select(Usuario).where(Usuario.google_sub == sub, Usuario.borrado.is_(None)))
     u, _ = google.usuario_de_google(db, sub, correo, existente)
     return _error() if u is None else _sesion(db, u)
+
+
+# --- salidas con GPS (N4) ---
+
+def _dueno(request: Request, db) -> Usuario | None:
+    return auth.usuario_de_sesion(db, request.cookies.get(auth.COOKIE_SESION))
+
+
+def _sin_sesion() -> JSONResponse:
+    return JSONResponse({"error": "sesion"}, status_code=401)
+
+
+@router.post("/api/app/salida")
+def guardar_salida(request: Request, db=Depends(get_db)):
+    u = _dueno(request, db)
+    if u is None:
+        return _sin_sesion()
+    if not _permite(request):
+        return _error(429)
+    if int(request.headers.get("content-length") or 0) > salidas.MAX_BYTES:
+        return _error(413)
+    crudo = cuerpo(request)
+    if len(crudo) > salidas.MAX_BYTES:
+        return _error(413)
+    try:
+        d = json.loads(crudo or b"{}")
+    except ValueError:
+        return _error()
+    if not isinstance(d, dict):
+        return _error()
+    ahora_utc = request.app.state.reloj().astimezone(timezone.utc).replace(tzinfo=None)
+    try:
+        v = salidas.validar(d, ahora_utc)
+    except salidas.Invalida as e:
+        return JSONResponse({"error": str(e)}, status_code=422)
+    previa = salidas.de_salida(db, u.id, v["id"])
+    if previa is not None:   # idempotente: lo mismo otra vez devuelve lo ya guardado
+        return salidas.respuesta(db, previa)
+    if db.scalar(select(ActividadManual.id).where(ActividadManual.salida_id == v["id"])) is not None:
+        return _error(409)   # ese id ya es de otra persona
+    try:
+        fila = salidas.guardar(db, u.id, v)
+    except salidas.Invalida as e:
+        return JSONResponse({"error": str(e)}, status_code=422)
+    if not fila.oculta and fila.distancia_m:
+        avisos.avisar_actividad(db, request, u, [{"clave": f"m{fila.id}", "fecha": fila.fecha, "clase": fila.tipo, "km": fila.distancia_m / 1000}])
+    return salidas.respuesta(db, fila)
+
+
+@router.patch("/api/app/salida/{salida_id}")
+def cambiar_salida(salida_id: str, request: Request, db=Depends(get_db)):
+    u = _dueno(request, db)
+    if u is None:
+        return _sin_sesion()
+    tipo = _json(request).get("tipo")
+    if tipo not in salidas.TIPOS:
+        return _error()
+    fila = salidas.de_salida(db, u.id, salida_id)
+    if fila is None:
+        return _error(404)
+    fila.tipo, fila.actualizada = tipo, ahora()
+    db.commit()
+    return salidas.respuesta(db, fila)
+
+
+@router.delete("/api/app/salida/{salida_id}")
+def borrar_salida(salida_id: str, request: Request, db=Depends(get_db)):
+    u = _dueno(request, db)
+    if u is None:
+        return _sin_sesion()
+    fila = salidas.de_salida(db, u.id, salida_id)
+    if fila is None:
+        return _error(404)
+    salidas.borrar_ruta(db, fila.id)
+    db.delete(fila)
+    db.commit()
+    return {"ok": True}

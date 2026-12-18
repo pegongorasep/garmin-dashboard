@@ -41,7 +41,7 @@ def con_clase(db: Session, ids, desde: date) -> dict[int, list[tuple[date, str, 
             garmin[uid].append((date.fromisoformat(ini[:10]), _clase(t), dist / 1000))
     manuales = db.execute(select(ActividadManual.usuario_id, ActividadManual.fecha, ActividadManual.tipo, ActividadManual.distancia_m).where(
         ActividadManual.usuario_id.in_(ids), ActividadManual.fecha >= desde, ActividadManual.tipo.in_(MANUAL),
-        ActividadManual.distancia_m > 0)).all()
+        ActividadManual.distancia_m > 0, ActividadManual.oculta.is_(False))).all()
     salida = {i: list(garmin[i]) for i in ids}
     for uid, f, t, dist in manuales:
         km = dist / 1000

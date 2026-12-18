@@ -20,7 +20,7 @@ from sqlalchemy.orm import Session
 
 from dashboard import paquete as paquete_mod
 
-from . import avisos, cambios, datos, importar, registro
+from . import avisos, cambios, datos, importar, registro, salidas
 from .deps import cuerpo, get_db
 from .modelos import Ajustes, Cambio, DatoGarmin, Sincronizacion, Subida, Usuario, ahora
 
@@ -403,6 +403,10 @@ def subida(request: Request, db=Depends(get_db)):
     u.key_rechazada_desde = None   # una subida buena: la key vuelve a servir
     u.historial_desde = None   # el pedido pendiente se cumplió con esta subida
     db.commit()
+    try:   # N4: llegó una actividad de Garmin que se encima con una salida de la app: la salida se oculta
+        salidas.ocultar_duplicados(db, u.id)
+    except Exception:   # noqa: BLE001
+        log.warning("no se revisaron las salidas de %s", u.id, exc_info=True)
     try:   # N3: «ya llegó tu corrida»; pase lo que pase, la respuesta al tubo es la misma
         avisos.corrida_llegada(db, request, u, (pq.get("archivos") or {}).get("activities"), previas, avisar, grupo)
     except Exception:   # noqa: BLE001

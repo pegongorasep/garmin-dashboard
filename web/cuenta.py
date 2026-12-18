@@ -9,9 +9,9 @@ from fastapi.responses import RedirectResponse, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import auth, grupos, menciones, push, viaje_estado
+from . import auth, grupos, menciones, push, salidas, viaje_estado
 from .deps import actual, formulario, get_db, render
-from .modelos import (ChatMensaje, ChatReaccion, ActividadManual, FotoPerfil, Logro, Ajustes, CacheData, Cambio, ClienteOAuth, CodigoOAuth, Coach, Consentimiento, DatoGarmin, InBody,
+from .modelos import (RutaSalida, ChatMensaje, ChatReaccion, ActividadManual, FotoPerfil, Logro, Ajustes, CacheData, Cambio, ClienteOAuth, CodigoOAuth, Coach, Consentimiento, DatoGarmin, InBody,
                       CodigoLogin, Invitacion, LigaLogin, Plan, Sesion, CuentaBorrada, Subida, TokenOAuth, Usuario, AvisoOculto, Sincronizacion,
                       NotificacionApagada, NotificacionEnviada, SuscripcionPush, Lectura, LecturaInbody, FormatoVisto, PasoLugar, Sello, UsoDiario, VestuarioPuesto, Viaje, ViajeTramo)
 
@@ -42,9 +42,13 @@ def datos_de(db: Session, u: Usuario) -> dict[str, object]:
                               db.scalars(select(DatoGarmin).where(DatoGarmin.usuario_id == u.id).order_by(DatoGarmin.id))],
         "actividades_manuales.json": [{"fecha": a.fecha.isoformat(), "tipo": a.tipo, "distancia_m": a.distancia_m,
                                        "duracion_s": a.duracion_s, "esfuerzo": a.esfuerzo, "fc_prom": a.fc_prom, "nota": a.nota, "sesion": a.sesion,
+                                       "origen": a.origen, "inicio": _fecha(a.inicio) if a.inicio else None, "fin": _fecha(a.fin) if a.fin else None, "oculta": a.oculta,
                                        "creada": _fecha(a.creada), "actualizada": _fecha(a.actualizada)}
                                       for a in db.scalars(select(ActividadManual).where(ActividadManual.usuario_id == u.id)
                                                           .order_by(ActividadManual.fecha, ActividadManual.id))],
+        "rutas_salida.json": [{"salida_id": a.salida_id, "fecha": a.fecha.isoformat(), "puntos": r.puntos}
+                              for r, a in db.execute(select(RutaSalida, ActividadManual).join(ActividadManual, ActividadManual.id == RutaSalida.actividad_id)
+                                                     .where(ActividadManual.usuario_id == u.id).order_by(ActividadManual.id))],
         "historial_cambios.json": [{"fecha": _fecha(c.fecha), "via": c.via, "hecho_por_ti": c.autor_id == u.id,
                                     "descripcion": c.descripcion, "antes": c.antes, "despues": c.despues}
                                    for c in db.scalars(select(Cambio).where(Cambio.atleta_id == u.id).order_by(Cambio.id))],
@@ -126,6 +130,7 @@ def borrar_cuenta(db: Session, u: Usuario, registrar: bool = True) -> None:
     grupos.quitar_de_todos(db, uid)
     viaje_estado.borrar_viaje(db, uid)
     db.execute(sa.delete(Invitacion).where(Invitacion.creada_por == uid))
+    salidas.borrar_rutas_de(db, uid)
     for modelo in (CacheData, LigaLogin, CodigoLogin, Sesion, Consentimiento, DatoGarmin, FotoPerfil, Subida, Ajustes, Plan, InBody, ActividadManual,
                    AvisoOculto, Sincronizacion, Logro, SuscripcionPush, NotificacionApagada, NotificacionEnviada, Lectura, LecturaInbody, FormatoVisto, VestuarioPuesto, UsoDiario):
         db.execute(sa.delete(modelo).where(modelo.usuario_id == uid))

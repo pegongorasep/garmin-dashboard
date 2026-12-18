@@ -38,7 +38,7 @@ def entreno(db: Session, u: Usuario, plan: bool) -> bool:
     """¿Tiene Entreno (V1 de docs/historial/PLAN_VIAJES.md)? Con plan, o con alguna actividad que no sea caminar (de Garmin o a mano)."""
     if plan:
         return True
-    if _hay(db, ActividadManual.id, ActividadManual.usuario_id == u.id, ActividadManual.tipo != "caminar"):
+    if _hay(db, ActividadManual.id, ActividadManual.usuario_id == u.id, ActividadManual.tipo != "caminar", ActividadManual.oculta.is_(False)):
         return True
     tipo = DatoGarmin.contenido["activityType"]["typeKey"].as_string()
     return _hay(db, DatoGarmin.id, DatoGarmin.usuario_id == u.id, DatoGarmin.tipo == "actividad", tipo.is_not(None), tipo.not_in(CAMINAR))
@@ -90,7 +90,7 @@ def _hay(db: Session, columna, *donde) -> bool:
 
 def manuales(db: Session, u: Usuario) -> list:
     """Sus actividades a mano (solo para saber si hay alguna)."""
-    return list(db.scalars(select(ActividadManual.id).where(ActividadManual.usuario_id == u.id).limit(1)))
+    return list(db.scalars(select(ActividadManual.id).where(ActividadManual.usuario_id == u.id, ActividadManual.oculta.is_(False)).limit(1)))
 
 
 def _cumplidos(u: Usuario, hechos: Hechos) -> dict:

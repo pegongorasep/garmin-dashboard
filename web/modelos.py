@@ -327,8 +327,22 @@ class ActividadManual(Base):
     fc_prom: Mapped[int | None] = mapped_column()
     nota: Mapped[str | None] = mapped_column(sa.String(280))
     sesion: Mapped[str | None] = mapped_column(sa.String(40))   # id de la sesión del plan que eligió (solo correr); None = la app decide
+    origen: Mapped[str] = mapped_column(sa.String(10), default="mano", server_default="mano")   # «mano» o «app» (salida con GPS)
+    salida_id: Mapped[str | None] = mapped_column(sa.String(36), unique=True)   # UUID que genera el celular; idempotencia
+    inicio: Mapped[datetime | None] = mapped_column()   # UTC naive; solo salidas de la app
+    fin: Mapped[datetime | None] = mapped_column()
+    oculta: Mapped[bool] = mapped_column(default=False, server_default=sa.false())   # duplicada con Garmin: no cuenta ni se muestra
     creada: Mapped[datetime] = mapped_column(default=ahora)
     actualizada: Mapped[datetime] = mapped_column(default=ahora)
+
+
+class RutaSalida(Base):
+    """Los puntos GPS de una salida de la app. Solo la persona los ve: nunca salen en data.json, feed, grupo ni coach."""
+    __tablename__ = "rutas_salida"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    actividad_id: Mapped[int] = mapped_column(sa.ForeignKey("actividades_manuales.id"), unique=True)
+    puntos: Mapped[list] = mapped_column(sa.JSON)
+    resumen: Mapped[dict | None] = mapped_column(sa.JSON)   # lo que respondió el servidor (y la zona), para repetir la respuesta
 
 
 class Cambio(Base):

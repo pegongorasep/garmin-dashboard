@@ -8,7 +8,7 @@ from dashboard.metricas import carreras as mt_carreras
 from datetime import date
 
 from .atleta import crudo_de, resolver, prefijo
-from . import avisos, calculo, cambios, hora, manual, plan_vivo
+from . import avisos, calculo, cambios, hora, manual, plan_vivo, salidas
 from .deps import actual, doble, formulario, get_db, render
 from .modelos import ActividadManual, ahora
 
@@ -117,7 +117,9 @@ def borrar(request, form, usuario, db, atleta_id, actividad_id):
     atleta, redir = resolver(db, usuario, atleta_id)
     if redir:
         return redir
-    db.delete(propia(db, atleta, actividad_id))
+    fila = propia(db, atleta, actividad_id)
+    salidas.borrar_ruta(db, fila.id)
+    db.delete(fila)
     db.commit()
     return RedirectResponse(f"{prefijo(usuario, atleta)}/#hoy", 303)
 

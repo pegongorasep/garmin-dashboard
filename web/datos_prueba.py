@@ -16,7 +16,7 @@ from dashboard.metricas import comun as mt_comun
 from dashboard.metricas import semana as mt_semana
 from plan import motor_v6, simulador
 
-from . import calculo, cambios, datos, grupos, manual, onboarding, plan_nuevo, plan_vivo, primer_inicio, viaje_estado
+from . import calculo, cambios, datos, grupos, manual, onboarding, plan_nuevo, plan_vivo, primer_inicio, salidas, viaje_estado
 from .modelos import (ActividadManual, Ajustes, AvisoOculto, CacheData, Cambio, Coach, CodigoLogin, CodigoOAuth, Consentimiento,
                       DatoGarmin, FotoPerfil, InBody, LigaLogin, Logro, Lectura, NotificacionApagada, NotificacionEnviada, Plan, Sincronizacion,
                       Subida, SuscripcionPush, TokenOAuth, Usuario)
@@ -211,6 +211,7 @@ def _borrar_actividades(db: Session, uid: int, de_correr: bool) -> None:
                                            DatoGarmin.clave.in_(claves)))
     for f in manual.de_persona(db, uid):
         if suya(manual.a_actividad(f)):
+            salidas.borrar_ruta(db, f.id)
             db.delete(f)
 
 
@@ -265,6 +266,7 @@ def reiniciar(db: Session, u: Usuario) -> None:
     db.execute(sa.delete(Coach).where(sa.or_(Coach.atleta_id == uid, Coach.coach_id == uid)))
     db.execute(sa.delete(Cambio).where(Cambio.atleta_id == uid))
     db.execute(sa.update(Cambio).where(Cambio.autor_id == uid).values(autor_id=None))
+    salidas.borrar_rutas_de(db, uid)
     for modelo in (CacheData, LigaLogin, CodigoLogin, CodigoOAuth, TokenOAuth, Consentimiento, DatoGarmin, FotoPerfil, Subida,
                    Sincronizacion, AvisoOculto, Logro, Ajustes, Plan, InBody, ActividadManual,
                    SuscripcionPush, NotificacionApagada, NotificacionEnviada, Lectura):
