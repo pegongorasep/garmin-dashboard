@@ -7,6 +7,7 @@ import time
 from datetime import timedelta
 
 from sqlalchemy import delete, func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from dashboard import i18n
@@ -78,6 +79,56 @@ def aceptar_invitacion(db: Session, token: str, correo: str) -> Usuario | None:
     inv.usada_por, inv.usada_en = usuario.id, ahora()
     db.commit()
     return usuario
+
+
+def crear_o_buscar(db: Session, correo: str) -> Usuario | None:
+    """Registro abierto: la cuenta de ese correo; si no existe, la crea (el onboarding de siempre la espera).
+    None si el correo no es válido. Dos envíos a la vez: gana uno y el otro encuentra la cuenta."""
+    correo = normalizar_correo(correo)
+    if not correo_valido(correo):
+        return None
+    u = buscar_por_correo(db, correo)
+    if u is not None:
+        return u
+    try:
+        u = Usuario(correo=correo)
+        db.add(u)
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        return buscar_por_correo(db, correo)
+    return u
+
+
+class LimitePorIp:
+    """Máximo `tope` usos por IP en `ventana` segundos; seguro con hilos y con memoria acotada."""
+    MAX_IPS = 5000
+
+    def __init__(self, tope: int = 20, ventana: int = 3600):
+        self.tope, self.ventana = tope, ventana
+        self._candado = threading.Lock()
+        self._usos: dict[str, list[float]] = {}
+
+    def permite(self, ip: str, reloj=time.monotonic) -> bool:
+        ahora_ = reloj()
+        with self._candado:
+            if len(self._usos) >= self.MAX_IPS and ip not in self._usos:
+                for k in [k for k, v in self._usos.items() if not v or v[-1] < ahora_ - self.ventana]:
+                    del self._usos[k]
+                if len(self._usos) >= self.MAX_IPS:
+                    self._usos.clear()
+            v = [t for t in self._usos.get(ip, ()) if t > ahora_ - self.ventana]
+            if len(v) >= self.tope:
+                self._usos[ip] = v
+                return False
+            v.append(ahora_)
+            self._usos[ip] = v
+            return True
+
+
+def ip_de(request) -> str:
+    """IP de quien pide (Cloud Run pone la real al inicio de X-Forwarded-For)."""
+    return request.headers.get("x-forwarded-for", "").split(",")[0].strip() or (request.client.host if request.client else "")
 
 
 def es_correo_prueba(correo: str) -> bool:

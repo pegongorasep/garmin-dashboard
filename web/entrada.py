@@ -33,9 +33,12 @@ def entrar_form(request: Request, usuario=Depends(actual)):
 
 @router.post("/entrar")
 def entrar(request: Request, form=Depends(formulario), db=Depends(get_db)):
-    u = auth.buscar_por_correo(db, str(form.get("correo", "")))
-    if u:
-        _mandar_codigo(request, db, u, u.idioma or request.state.idioma)
+    correo_in = str(form.get("correo", ""))
+    limite = request.app.state.__dict__.setdefault("limite_codigos_ip", auth.LimitePorIp())
+    if limite.permite(auth.ip_de(request)):   # registro abierto: si el correo no tiene cuenta se crea
+        u = auth.crear_o_buscar(db, correo_in)
+        if u:
+            _mandar_codigo(request, db, u, u.idioma or request.state.idioma)
     return render(request, "entrar.html", mensaje=request.state.t("entrar.mensaje_liga"), correo=auth.normalizar_correo(str(form.get("correo", ""))))   # siempre lo mismo
 
 @router.post("/entrar/codigo")

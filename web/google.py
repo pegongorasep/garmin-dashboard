@@ -140,8 +140,12 @@ def vuelta(request: Request, state: str = "", code: str = "", error: str = "",
         if u is not None:
             u.google_sub = sub
             db.commit()
-    if u is None:
-        return rechazo(request, "google.invitacion", 403)
+    if u is None:   # registro abierto: sin invitación también se crea
+        u = auth.crear_o_buscar(db, correo)
+        if u is None:
+            return rechazo(request, "google.verificar")
+        u.google_sub = sub
+        db.commit()
 
     resp = RedirectResponse(oauth.destino_login(request.cookies.get(oauth.COOKIE_VOLVER, ""), onboarding.completo(db, u)), 303)
     poner_sesion(resp, auth.crear_sesion(db, u), settings)

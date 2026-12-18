@@ -55,7 +55,43 @@ def test_login_misma_respuesta_exista_o_no(web_ctx):
     a = post(cl, "/entrar", correo="si@x.com")
     b = post(cl, "/entrar", correo="no@x.com")
     assert auth.MENSAJE_LIGA in a.text and auth.MENSAJE_LIGA in b.text
-    assert [e[0] for e in web_ctx.enviados] == ["si@x.com"]
+    assert [e[0] for e in web_ctx.enviados] == ["si@x.com", "no@x.com"]   # registro abierto: el correo nuevo crea su cuenta
+
+
+def test_correo_nuevo_crea_cuenta_y_entra(web_ctx):
+    cl = web_ctx.cliente()
+    post(cl, "/entrar", correo="Nuevo@Ejemplo.com")
+    with web_ctx.sesiones() as db:
+        assert auth.buscar_por_correo(db, "nuevo@ejemplo.com") is not None
+    r = cl.post("/entrar/codigo", data={"csrf": csrf_de(cl.get("/entrar").text), "correo": "nuevo@ejemplo.com", "codigo": codigo_de(web_ctx)})
+    assert r.status_code == 303 and auth.COOKIE_SESION in r.headers["set-cookie"]
+
+
+def test_correo_invalido_no_crea_ni_manda(web_ctx):
+    r = post(web_ctx.cliente(), "/entrar", correo="no-es-correo")
+    assert auth.MENSAJE_LIGA in r.text and not web_ctx.enviados
+
+
+def test_limite_de_codigos_por_ip(web_ctx):
+    cl = web_ctx.cliente()
+    for i in range(25):
+        r = post(cl, "/entrar", correo=f"p{i}@x.com")
+        assert auth.MENSAJE_LIGA in r.text   # misma respuesta pasado el límite
+    assert len(web_ctx.enviados) == 20
+    otra = web_ctx.cliente()
+    otra.headers["x-forwarded-for"] = "9.9.9.9"
+    post(otra, "/entrar", correo="otra@x.com")
+    assert len(web_ctx.enviados) == 21
+
+
+def test_limite_por_ip_con_hilos():
+    import threading
+    lim = auth.LimitePorIp(tope=20, ventana=3600)
+    res = []
+    hilos = [threading.Thread(target=lambda: res.append(lim.permite("1.1.1.1"))) for _ in range(60)]
+    [h.start() for h in hilos]
+    [h.join() for h in hilos]
+    assert sum(res) == 20
 
 
 def test_limite_de_cinco_ligas_por_hora(web_ctx):

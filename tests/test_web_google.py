@@ -65,13 +65,13 @@ def test_invitacion_mas_google_crea_cuenta(web_ctx):
         assert auth.invitacion_vigente(db, t) is None
 
 
-def test_google_sin_invitacion_se_rechaza(web_ctx):
+def test_google_sin_invitacion_crea_la_cuenta(web_ctx):
     activar(web_ctx)
     cl = web_ctx.cliente()
     r = vuelta(cl, empezar(web_ctx, cl))
-    assert r.status_code == 403 and "invitación" in r.text
+    assert r.status_code == 303 and auth.COOKIE_SESION in r.headers["set-cookie"]
     with web_ctx.sesiones() as db:
-        assert auth.buscar_por_correo(db, "nueva@x.com") is None
+        assert auth.buscar_por_correo(db, "nueva@x.com").google_sub == "sub-1"
 
 
 def test_cuenta_existente_por_correo_guarda_sub(web_ctx):
