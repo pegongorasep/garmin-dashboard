@@ -8,7 +8,7 @@ from alembic import command
 from alembic.config import Config
 
 from web import auth, cuenta, viaje_grupo
-from web.modelos import DatoGarmin, FotoPerfil, Grupo, MiembroGrupo, PasoLugar, Sello, Usuario, Viaje, ViajeTramo
+from web.modelos import Ajustes, DatoGarmin, FotoPerfil, Grupo, MiembroGrupo, PasoLugar, Sello, Usuario, Viaje, ViajeTramo
 from ayudas import csrf_de, liga, post_grupos
 
 D = date
@@ -817,3 +817,28 @@ def test_pasaporte_la_ruta_ganada_con_el_grupo_no_repite_su_candado(m):
         db.commit()
     hoja2 = next(h for h in m.ver().json()["pasaporte"]["hojas"] if h["pais"] == "yucatan")
     assert hoja2["cuenta"] == hoja["cuenta"] and len([x for x in hoja2["sellos"] if x["ruta"] == "izamal"]) == 2
+
+
+def test_cada_miembro_abre_su_tramo_con_su_propio_hoy(web_ctx):
+    """Ana (Mérida) elige el lunes 23:00 de su hora (= martes 06:00 en Madrid): el tramo de Beto (Madrid) es del martes y su previo_km cuenta lo suyo del martes."""
+    m = Mundo(web_ctx, ("Ana", "Beto"))
+    with m.ctx.sesiones() as db:
+        for n, zona in (("Ana", "America/Merida"), ("Beto", "Europe/Madrid")):
+            db.add(Ajustes(usuario_id=m.ids[n], config={"perfil": {"zona_horaria": zona}}))
+        db.commit()
+    m.corre("Ana", 23, 3.0)    # lunes 23
+    m.corre("Beto", 24, 5.0)   # martes 24
+    m.corre("Beto", 23, 9.0)   # lunes 23: ya no es su hoy
+    m.ctx.app.state.reloj = lambda: datetime(2026, 11, 24, 5, 0, tzinfo=timezone.utc)   # lunes 23:00 en Mérida, martes 06:00 en Madrid
+    assert m.elegir("progreso").status_code == 200
+    with m.ctx.sesiones() as db:
+        t = {x.usuario_id: x for x in db.scalars(sa.select(ViajeTramo).where(ViajeTramo.usuario_id.is_not(None)))}
+    assert (t[m.ids["Ana"]].desde, t[m.ids["Beto"]].desde) == (D(2026, 11, 23), D(2026, 11, 24))
+    with m.ctx.sesiones() as db:   # tras abandonar, la siguiente elección descuenta lo ya hecho en el hoy de cada quien
+        viaje_grupo.abandonar(db, m.gid, "progreso", D(2026, 11, 23))
+        db.commit()
+    assert m.elegir("progreso").status_code == 200
+    with m.ctx.sesiones() as db:
+        t = {x.usuario_id: x for x in db.scalars(sa.select(ViajeTramo).where(ViajeTramo.usuario_id.is_not(None), ViajeTramo.cerrado.is_(False)))}
+    assert (t[m.ids["Ana"]].desde, t[m.ids["Ana"]].previo_km) == (D(2026, 11, 23), 3.0)
+    assert (t[m.ids["Beto"]].desde, t[m.ids["Beto"]].previo_km) == (D(2026, 11, 24), 5.0)

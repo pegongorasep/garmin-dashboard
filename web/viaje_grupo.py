@@ -9,7 +9,8 @@ de la dirección de la foto (`/perfil/foto/<id>`, que los compañeros ya ven) de
 Los sellos se escriben aquí (clave `g<id>`) y nunca se borran con el grupo.
 Hoy (`ui.viajes_grupo`): `para_hoy` arma una tarjeta por cada grupo con viaje en curso o recién llegado, y de paso revisa la llegada."""
 import logging
-from datetime import date, timedelta
+from collections.abc import Callable
+from datetime import date, datetime, timedelta
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
@@ -23,7 +24,7 @@ from dashboard.fechas import lunes
 
 from . import ajustes_web, grupos, hora, interruptor, perfil, tubo, vestuario, viaje_km, viaje_lugares
 from .deps import actual, formulario, get_db
-from .modelos import Grupo, MiembroGrupo, Sello, Viaje, ViajeTramo
+from .modelos import Ajustes, Grupo, MiembroGrupo, Sello, Viaje, ViajeTramo
 from .viaje import SEMANAS_META, _lado, _t, filas_viaje, pasaporte, respuesta_viaje, textos_viaje
 from .viaje_estado import rutas_inscritas, sentido_de, vista_hoy
 from .viaje_estado import viaje_de as viaje_personal
@@ -181,20 +182,34 @@ def revisar(db: Session, grupo_id: int, hoy: date | None = None, commit: bool = 
 
 # --- ganchos (grupos.py y cuenta.py): no hacen nada si el grupo no tiene viaje ---------------------------------------------------
 
-def _km_de_hoy(db: Session, uids, hoy: date) -> dict[int, float]:
-    return {u: sum(km for f, km in acts if f == hoy) for u, acts in viaje_km.de_personas(db, uids, hoy).items()}
+def _hoys(db: Session, uids, hoy: date, ahora: datetime | Callable | None) -> dict[int, date]:
+    """El «hoy» de cada persona en su zona (una consulta a `Ajustes` para todas). Sin `ahora` (reloj o instante), todas con el `hoy` dado."""
+    uids = list(dict.fromkeys(uids))
+    if ahora is None or not uids:
+        return {u: hoy for u in uids}
+    crudos = dict(db.execute(select(Ajustes.usuario_id, Ajustes.config).where(Ajustes.usuario_id.in_(uids))).all())
+    return {u: hora.hoy_de(ahora, crudos.get(u)) for u in uids}
 
 
-def entra(db: Session, grupo_id: int, usuario_id: int, hoy: date) -> None:
-    """Entró al grupo o volvió de una pausa: si el viaje está en camino y no tiene tramo abierto, abre uno desde hoy con lo ya hecho hoy."""
+def _km_de_hoy(db: Session, hoys: dict[int, date]) -> dict[int, float]:
+    """Km corridos en su propio «hoy» por cada persona de `hoys` ({usuario_id: fecha})."""
+    if not hoys:
+        return {}
+    return {u: sum(km for f, km in acts if f == hoys[u]) for u, acts in viaje_km.de_personas(db, hoys, min(hoys.values())).items()}
+
+
+def entra(db: Session, grupo_id: int, usuario_id: int, hoy: date, ahora: datetime | Callable | None = None) -> None:
+    """Entró al grupo o volvió de una pausa: si el viaje está en camino y no tiene tramo abierto, abre uno desde su hoy con lo ya hecho hoy.
+    Con `ahora` (el reloj de la app) el hoy es el de `usuario_id`; sin él, el `hoy` dado."""
     viaje = viaje_de(db, grupo_id, bloquear=True)
     if viaje is None or viaje.ruta is None:
         return
     if db.scalar(select(ViajeTramo.id).where(ViajeTramo.viaje_id == viaje.id, ViajeTramo.usuario_id == usuario_id,
                                              ViajeTramo.cerrado.is_(False))) is not None:
         return
-    db.add(ViajeTramo(viaje_id=viaje.id, ruta=viaje.ruta, usuario_id=usuario_id, desde=hoy, descuento_km=0.0,
-                      previo_km=_km_de_hoy(db, [usuario_id], hoy)[usuario_id], sentido=viaje.sentido))
+    suyo = _hoys(db, [usuario_id], hoy, ahora)
+    db.add(ViajeTramo(viaje_id=viaje.id, ruta=viaje.ruta, usuario_id=usuario_id, desde=suyo[usuario_id], descuento_km=0.0,
+                      previo_km=_km_de_hoy(db, suyo)[usuario_id], sentido=viaje.sentido))
     db.flush()
 
 
@@ -232,11 +247,12 @@ def _marca(viaje: Viaje, ruta_id: str, hoy: date, sentido: str) -> ViajeTramo:
                       lugares_km=viaje_lugares.CERRADO, sentido=sentido)
 
 
-def elegir(db: Session, grupo_id: int, pais: str, ruta_id: str, hoy: date, sentido: str = "ida") -> None:
+def elegir(db: Session, grupo_id: int, pais: str, ruta_id: str, hoy: date, sentido: str = "ida", ahora: datetime | Callable | None = None) -> None:
     """Inicia el viaje, cambia de ruta o de sentido, o empieza la siguiente tras llegar o abandonar (nunca empieza sola). ValueError si el país,
     la ruta o el sentido no existen, o si se pide un regreso que aún no está abierto. Al cambiar se fijan los km de cada tramo y se abre otro con el mismo `desde` y descuento = lo ya gastado; así, al volver a una
     ruta se sigue donde se iba. Sin tramos abiertos (inicio, tras llegar o tras abandonar): `desde` = hoy y, si el viaje ya existía, sin lo ya
-    hecho hoy (`previo_km`)."""
+    hecho hoy (`previo_km`). `hoy` es el de quien actúa (el viaje y la revisión); con `ahora` (el reloj de la app) cada tramo nuevo usa el hoy de
+    SU persona (su zona); sin él, todos el `hoy` dado."""
     ruta = ruta_de(pais, ruta_id)
     if ruta is None or sentido not in v.SENTIDOS:
         raise ValueError("ruta desconocida")
@@ -249,7 +265,8 @@ def elegir(db: Session, grupo_id: int, pais: str, ruta_id: str, hoy: date, senti
         viaje = Viaje(grupo_id=grupo_id, pais=pais, ruta=ruta_id, desde=hoy, sentido=sentido)
         db.add(viaje)
         db.flush()
-        db.add_all(ViajeTramo(viaje_id=viaje.id, ruta=ruta_id, usuario_id=u, desde=hoy, descuento_km=0.0, sentido=sentido) for u in activos)
+        suyos = _hoys(db, activos, hoy, ahora)
+        db.add_all(ViajeTramo(viaje_id=viaje.id, ruta=ruta_id, usuario_id=u, desde=suyos[u], descuento_km=0.0, sentido=sentido) for u in activos)
         if not activos:
             db.add(_marca(viaje, ruta_id, hoy, sentido))
         db.flush()
@@ -270,9 +287,10 @@ def elegir(db: Session, grupo_id: int, pais: str, ruta_id: str, hoy: date, senti
             t.km_fijo = round(d.km_vivo(t), 3)
             t.cerrado = True
             seguir[t.usuario_id] = t
-    hechos = _km_de_hoy(db, [u for u in activos if u not in seguir], hoy)
+    suyos = _hoys(db, activos, hoy, ahora)
+    hechos = _km_de_hoy(db, {u: suyos[u] for u in activos if u not in seguir})
     for u in activos:
-        desde, descuento, previo = v.siguiente_tramo(seguir.get(u), hoy, hechos.get(u, 0.0))
+        desde, descuento, previo = v.siguiente_tramo(seguir.get(u), suyos[u], hechos.get(u, 0.0))
         db.add(ViajeTramo(viaje_id=viaje.id, ruta=ruta_id, usuario_id=u, desde=desde, descuento_km=descuento, previo_km=previo,
                           sentido=sentido))
     if not activos:
@@ -614,11 +632,11 @@ def elegir_ruta(gid: int, request: Request, form=Depends(formulario), usuario=De
     hoy = hoy_de(request, db, usuario)
     try:
         try:
-            elegir(db, gid, pais, ruta, hoy, sentido)
+            elegir(db, gid, pais, ruta, hoy, sentido, request.app.state.reloj)
             db.commit()
         except IntegrityError:   # otra pestaña lo inició al mismo tiempo: se trata como un cambio de ruta
             db.rollback()
-            elegir(db, gid, pais, ruta, hoy, sentido)
+            elegir(db, gid, pais, ruta, hoy, sentido, request.app.state.reloj)
             db.commit()
     except ValueError:
         db.rollback()

@@ -305,7 +305,7 @@ def unirse_post(token: str, request: Request, form=Depends(formulario), usuario=
             return rechazo("muchos")
         db.add(MiembroGrupo(grupo_id=grupo.id, usuario_id=usuario.id))
         db.flush()
-        _viaje().entra(db, grupo.id, usuario.id, _viaje().hoy_de(request, db, usuario))
+        _viaje().entra(db, grupo.id, usuario.id, _viaje().hoy_de(request, db, usuario), request.app.state.reloj)
         db.commit()
     return RedirectResponse(f"/grupos/{grupo.id}", 303)
 
@@ -345,7 +345,7 @@ def pausar(gid: int, request: Request, form=Depends(formulario), usuario=Depends
         _viaje().cierra(db, gid, usuario.id)   # sus km quedan fijos (en gris) mientras está en pausa
     p[1].pausado = pausa
     if not pausa:
-        _viaje().entra(db, gid, usuario.id, _viaje().hoy_de(request, db, usuario))   # vuelve a sumar desde hoy
+        _viaje().entra(db, gid, usuario.id, _viaje().hoy_de(request, db, usuario), request.app.state.reloj)   # vuelve a sumar desde hoy
     db.commit()
     return RedirectResponse(f"/grupos/{gid}", 303)
 
