@@ -396,11 +396,11 @@ def test_tarjeta_respeta_los_interruptores(web_ctx):
     from web import grupos_resumen as gr
     u = Usuario(correo="z@x.com", compartir_actividades=False, compartir_plan=False)
     t = {"usuario_id": 1, "estado": "ok", "meta": "10K", "etapa_n": 3, "adherencia": 80, "dias": ["hecha", "libre"], "ultima": "2026-11-20",
-         "libre": None, "semana": {"km": 12.0, "minutos": 90, "otras": {"hiit": 2}, "extra_min": 40}, "plan": {"n": 3, "total": 12},
+         "libre": None, "semana": {"km": 12.0, "minutos": 90, "otras": {"hiit": 2}, "extra_min": 40, "corridas": 3}, "plan": {"n": 3, "total": 12},
          "progreso": {"hechas": 2, "total": 4}, "racha": 3, "carrera": {"nombre": "10K", "dias": 5}}
     h = {"larga": 50, "record": 8.0, "racha": 3, "completa_ahora": True, "completa_antes": True}
     t2, h2 = gr.aplicar_privacidad(u, t, h)
-    assert t2["semana"] == {"km": 12.0, "minutos": 90, "otras": {}, "extra_min": 40}          # solo totales
+    assert t2["semana"] == {"km": 12.0, "minutos": 90, "otras": {}, "extra_min": 40, "corridas": 0}        # solo totales
     assert t2["dias"] == [] and t2["ultima"] is None and t2["plan"] is None and t2["progreso"] is None
     assert t2["meta"] is None and t2["carrera"] is None and t2["adherencia"] is None and t2["racha"] is None
     assert h2["larga"] == 0 and h2["record"] is None and h2["completa_ahora"] is False and h2["racha"] == 0

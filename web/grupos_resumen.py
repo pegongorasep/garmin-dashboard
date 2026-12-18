@@ -131,7 +131,7 @@ def aplicar_privacidad(usuario: Usuario, t: dict, hitos: dict) -> tuple[dict, di
         t["dias_hechos"] = t["dias_n"] = 0
         t["cal"] = None   # ni qué días se llenaron: solo totales (la tarjeta pinta la ranura vacía)
         if t.get("semana"):
-            t["semana"] = {**t["semana"], "otras": {}}
+            t["semana"] = {**t["semana"], "otras": {}, "corridas": 0}   # ni cuántos días corrió: solo km y minutos
         if t.get("libre"):
             t["libre"] = {**t["libre"], "actividades": 0}
         hitos.update({k: v for k, v in (("larga", 0), ("record", None)) if k in hitos})
