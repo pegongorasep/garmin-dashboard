@@ -6,7 +6,7 @@ from alembic import command
 from alembic.config import Config
 
 from web import feed
-from web.modelos import Comentario, DatoGarmin, Usuario, ahora
+from web.modelos import Comentario, Usuario, ahora
 from ayudas import (
     act,
     crear,
@@ -76,7 +76,6 @@ def test_comentar_exige_csrf(web_ctx, monkeypatch):
     a, b, c, gid, ua, ub, clave = preparar(web_ctx, monkeypatch)
     assert comentar(b, ua, clave, csrf=False).status_code == 403
     assert b.post("/api/juntos/comentar", data={"csrf": "malo", "dueno": ua, "clave": clave, "texto": "x"}).status_code == 403
-    assert b.post("/api/juntos/visto", data={}).status_code == 403
     assert comentar(b, ua, clave).status_code == 200
     cid = a.get("/api/juntos/comentarios", params={"dueno": ua, "clave": clave}).json()["comentarios"][0]["id"]
     assert borrar(a, cid, csrf=False).status_code == 403
@@ -163,39 +162,6 @@ def test_nombre_del_autor_solo_si_se_ve(web_ctx, monkeypatch):
     assert b.get("/api/juntos/comentarios", params={"dueno": ub, "clave": claveb}).json()["comentarios"][0]["nombre"] == "Ana Prueba"
 
 
-def test_punto_de_nuevo(web_ctx, monkeypatch):
-    a, b, c, gid, ua, ub, clave = preparar(web_ctx, monkeypatch)
-    nuevo = lambda cl: cl.get("/api/juntos/nuevo").json()["nuevo"]  # noqa: E731
-    with web_ctx.sesiones() as db:
-        for u in db.query(Usuario):
-            u.juntos_visto = ahora() - timedelta(hours=2)
-        db.commit()
-    monkeypatch.setattr(feed.calculo, "calcular_base", falso_calcular({ua: [(0, act())], ub: [(0, act())]}))
-    clave = next(i["clave"] for i in ids_feed(a)["items"] if i["usuario_id"] == ua)
-    assert nuevo(a) is False and nuevo(b) is False                     # sin subidas ni comentarios
-    # b sube actividad (su última subida es posterior a la visita de a)
-    with web_ctx.sesiones() as db:
-        db.add(DatoGarmin(usuario_id=ub, tipo="actividad", clave="1", contenido={}, actualizado=ahora() - timedelta(hours=1)))
-        db.commit()
-    assert nuevo(a) is True                                            # actividad de otro, nueva para a
-    assert nuevo(c) is False                                           # c no ve a nadie
-    assert nuevo(b) is False                                           # lo propio no cuenta
-    assert a.post("/api/juntos/visto", data={"csrf": csrf_de(a.get("/grupos/nuevo").text)}).status_code == 200
-    assert nuevo(a) is False                                           # abrir Juntos lo apaga
-    # un comentario de otro en MIS actividades enciende el punto; uno mío o en actividad ajena, no
-    comentar(b, ua, clave, "hola")
-    assert nuevo(a) is True and nuevo(b) is False
-    comentar(a, ub, next(i["clave"] for i in ids_feed(a)["items"] if i["usuario_id"] == ub), "mío")
-    assert nuevo(b) is True
-    # actividad vieja (anterior a la visita) no enciende aunque la subida sea nueva
-    monkeypatch.setattr(feed.calculo, "calcular_base", falso_calcular({ua: [(30, act())], ub: [(30, act())]}))
-    assert b.post("/api/juntos/visto", data={"csrf": csrf_de(b.get("/grupos/nuevo").text)}).status_code == 200
-    with web_ctx.sesiones() as db:
-        db.query(DatoGarmin).update({"actualizado": ahora() + timedelta(seconds=5)})
-        db.commit()
-    assert nuevo(b) is False   # sus actividades de hace 30 días no son nuevas aunque haya subida reciente
-
-
 def test_migracion_comentarios_sube_y_baja(tmp_path):
     db = tmp_path / "m.db"
     cfg = Config(str(ROOT / "web" / "alembic.ini"))
@@ -205,8 +171,6 @@ def test_migracion_comentarios_sube_y_baja(tmp_path):
     assert "comentarios_actividad" not in con("select name from sqlite_master where type='table'")
     command.upgrade(cfg, "head")
     assert "comentarios_actividad" in con("select name from sqlite_master where type='table'")
-    assert "juntos_visto" in con("select name from pragma_table_info('usuarios')")
     command.downgrade(cfg, "0015")
     assert "comentarios_actividad" not in con("select name from sqlite_master where type='table'")
-    assert "juntos_visto" not in con("select name from pragma_table_info('usuarios')")
     command.upgrade(cfg, "head")

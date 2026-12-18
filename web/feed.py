@@ -18,7 +18,7 @@ from sqlalchemy.orm import Session
 
 from . import avisos, calculo, grupos, grupos_resumen, permisos
 from .deps import actual, formulario, get_db, settings as get_settings
-from .modelos import Comentario, DatoGarmin, MiembroGrupo, ReaccionActividad, Usuario, ahora
+from .modelos import Comentario, MiembroGrupo, ReaccionActividad, Usuario, ahora
 
 log = logging.getLogger("web.feed")
 
@@ -172,23 +172,6 @@ def comentarios_de(db: Session, viewer: Usuario, dueno_id: int, clave: str) -> d
                        .order_by(Comentario.id).limit(MAX_POR_ACTIVIDAD)).all()
     nombres: dict = {}
     return {"clave": clave, "n": len(filas), "comentarios": [_comentario_json(db, viewer, c, nombres, set()) for c in filas]}
-
-
-def hay_nuevo(db: Session, viewer: Usuario, secret: str) -> bool:
-    """¿Hay algo nuevo en Juntos desde la última vez que abrió el inicio? Comentarios en MIS actividades de otros (una consulta) o
-    actividades de otros: su última subida es posterior Y tienen actividad del día de la visita en adelante (el feed no guarda hora)."""
-    visto = viewer.juntos_visto or viewer.creado
-    if db.scalar(select(sa.func.count()).select_from(Comentario).where(
-            Comentario.dueno_id == viewer.id, Comentario.autor_id != viewer.id, Comentario.creado > visto)):
-        return True
-    desde = (visto - timedelta(days=1)).date().isoformat()
-    for d in duenos_visibles(db, viewer):
-        if d.id == viewer.id:
-            continue
-        sync = db.scalar(select(sa.func.max(DatoGarmin.actualizado)).where(DatoGarmin.usuario_id == d.id, DatoGarmin.tipo == "actividad"))
-        if sync is not None and sync > visto and any(a["fecha"] >= desde for a in actividades_de(db, d, secret, False)):
-            return True
-    return False
 
 
 def _del_grupo(db: Session, viewer: Usuario, grupo: int) -> set[int] | None:
@@ -347,19 +330,3 @@ def api_borrar_comentario(request: Request, form=Depends(formulario), usuario=De
     db.delete(c)
     db.commit()
     return comentarios_de(db, usuario, dueno_id, clave)
-
-
-@router.get("/api/juntos/nuevo")
-def api_nuevo(usuario=Depends(actual), db: Session = Depends(get_db), settings=Depends(get_settings)):
-    if usuario is None:
-        return JSONResponse({"error": "Entra primero."}, status_code=401)
-    return {"nuevo": hay_nuevo(db, usuario, settings.secret_key)}
-
-
-@router.post("/api/juntos/visto")
-def api_visto(request: Request, form=Depends(formulario), usuario=Depends(actual), db: Session = Depends(get_db)):
-    if usuario is None:
-        return JSONResponse({"error": "Entra primero."}, status_code=401)
-    usuario.juntos_visto = ahora()
-    db.commit()
-    return {"nuevo": False}

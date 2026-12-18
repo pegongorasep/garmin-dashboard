@@ -103,7 +103,6 @@ const ALIAS_RUTA = { cuerpo: "progreso/cuerpo", detalles: "plan" };
 const nGrupos = () => datos && ui().grupos != null ? ui().grupos : parseInt(($("app") && $("app").dataset.grupos) || "0", 10) || 0;
 /** La barra de pestañas Viajes | Entreno: sin Entreno no hay barra; sin Viajes (coach, build local) tampoco: Entreno lleva su propio segmento. */
 const pintarTabs = () => $("tabs").replaceChildren(...(!conViajes() || !hayEntreno() ? [] : [DS.tabs({ items: tabsViajes(), actual: null })]));
-let juntosNuevo = false;   // ¿hay algo nuevo en Juntos desde la última vez que se abrió? (lo decide el servidor)
 let ultimoEntreno = "#hoy";   // la pestaña Entreno abre el último segmento que viste
 const ENTRENO = ["hoy", "plan", "progreso"];
 const RUTA_ENTRENO = { hoy: "#hoy", plan: "#plan", progreso: "#progreso", cuerpo: "#progreso/cuerpo" };
@@ -115,7 +114,6 @@ const tabsViajes = () => [{ id: "viajes", texto: T("sitio.tab.viajes"), icono: "
 /** Puntito en Viajes cuando estás en Entreno y algún grupo tiene mensajes sin leer (lo dice `sin_leer` de /api/grupos, ya en caché). */
 const puntoViajes = () => conViajes() && ENTRENO.includes(vistaActual) && (grupoCache.lista || []).some((x) => x.sin_leer > 0);
 const pintarPuntoViajes = () => { const a = document.querySelector('#tabs [data-tab="viajes"]'); if (a) a.dataset.nuevo = String(puntoViajes()); };
-const pintarPuntoJuntos = () => { const a = document.querySelector('#tabs [data-tab="grupo"]'); if (a) a.dataset.nuevo = String(juntosNuevo); };
 const selBotonMenu = () => `#encabezado [aria-label="${T("sitio.ds.menu")}"]`;
 
 /** Ícono de cada liga del menú ☰ (si ui.menu trae `icono`, gana el suyo). */
@@ -275,7 +273,7 @@ function mostrarVista() {
   if (/^grupo(\/|$)/.test(ruta)) history.replaceState(null, "", `#${ruta.replace(/^grupo/, "juntos")}`);
   const inicio = conViaje ? "viaje" : "hoy";
   const v = nombre === "grupo" && !(conViaje && nGrupos() > 0) ? inicio : nombre === "viaje" && !conViaje ? "hoy" : nombre === "monito" && !hayViaje() ? inicio : VISTAS.includes(nombre) ? nombre : inicio;   // Mi monito no existe en el sitio del coach
-  subProgreso = v === "viaje" && sub === "mio" ? "viaje" : v === "progreso" && sub === "cuerpo" ? "cuerpo" : v === "progreso" && sub === "viaje" && hayViaje() ? "viaje" : "corridas";   // Tu viaje no existe en el sitio del coach
+  subProgreso = v === "viaje" && sub === "mio" ? "viaje" : v === "progreso" && sub === "cuerpo" ? "cuerpo" : "corridas";
   if (v === "grupo" && sub === "persona" && !/^#juntos\/persona\//.test(rutaPrevia)) personaVolver = /^#(juntos(\/\d+)?|viaje\/g\/\d+)$/.test(rutaPrevia) ? rutaPrevia : "#juntos";   // el «volver» del perfil; sin historial, a Juntos
   if (v === "monito" && !/^#monito(\/|$)/.test(rutaPrevia)) monitoVolver = rutaPrevia;   // de donde vienes (cambiar de zona no cuenta)
   if (v === "grupo" && sub2 === "chat" && !/^#juntos\/\d+\/chat$/.test(rutaPrevia)) chatVolver = rutaPrevia === `#juntos/${sub}` || rutaPrevia === `#viaje/g/${sub}` ? rutaPrevia : "#viaje";   // el «←» del chat completo
@@ -300,7 +298,7 @@ function mostrarVista() {
   CELEBRA_HOY.revisar();
   const mismoGrupo = v === "grupo" && /^\d+$/.test(sub || "") && grupoMontadoVivo(sub);   // la página de ese grupo ya está montada: solo cambia de panel
   if (v === "monito") { if (datos) cargarMonito(/^[a-z_]{3,20}$/.test(sub || "") ? sub : null); }
-  if (v === "grupo") { if (nGrupos() > 0 && sub === "persona" && /^\d+$/.test(sub2 || "")) cargarPersona(sub2); else if (nGrupos() > 0 && /^\d+$/.test(sub || "") && sub2 === "viaje" && hayViaje()) cargarViajeGrupo(sub); else if (nGrupos() > 0 && /^\d+$/.test(sub || "") && sub2 === "corridas") cargarCorridasGrupo(sub); else if (nGrupos() > 0 && /^\d+$/.test(sub || "") && sub2 === "chat" && !ui().coach) cargarGrupo(sub); else cargarGrupo(sub && sub !== "persona" ? sub : null); }
+  if (v === "grupo") { if (nGrupos() > 0 && sub === "persona" && /^\d+$/.test(sub2 || "")) cargarPersona(sub2); else if (nGrupos() > 0 && /^\d+$/.test(sub || "") && sub2 === "viaje" && hayViaje()) cargarViajeGrupo(sub); else if (nGrupos() > 0 && /^\d+$/.test(sub || "") && sub2 === "corridas") cargarCorridasGrupo(sub); else if (nGrupos() > 0 && /^\d+$/.test(sub || "")) cargarGrupo(sub); }
   DS.animar.unaVez();
   if (!(v === "grupo" && /^\d+$/.test(sub || "") && (!sub2 || sub2 === "chat") && mismoGrupo)) window.scrollTo(0, 0);   // cambiar de pestaña dentro del mismo grupo no sube la página
   if (datos && /[?&]abrir\b/.test(location.hash)) {   // para capturas: ?abrir despliega sesiones y "Ver todos los tipos"

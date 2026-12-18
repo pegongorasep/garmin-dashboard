@@ -24,7 +24,7 @@ DOM = Path(__file__).resolve().parent / "dom_sitio.js"
 HOY = datetime(2026, 11, 25, 18, 0, tzinfo=timezone.utc)   # miércoles de la semana 4 del plan inventado
 pytestmark = pytest.mark.skipif(not shutil.which("node"), reason="sin node")
 
-AVISOS_SOLOS = {"POST /api/juntos/visto", "POST /api/grupos/N/chat/leido"}   # lo único que el sitio manda solo al pintar
+AVISOS_SOLOS = {"POST /api/grupos/N/chat/leido"}   # lo único que el sitio manda solo al pintar
 FUERA = ["#hoy", "#plan", "#progreso", "#progreso/cuerpo", "#ayuda"]
 
 
@@ -82,8 +82,7 @@ class Mundo:
 
     def capturar(self, cl):
         """Las respuestas reales (GET) que el sitio pide: se sirven tal cual al `fetch` de node."""
-        urls = ["/data.json", "/api/viaje", "/api/monito", "/api/sync", "/api/grupos", "/api/juntos/nuevo", "/api/juntos/feed",
-                "/api/juntos/feed?solo=run"]
+        urls = ["/data.json", "/api/viaje", "/api/monito", "/api/sync", "/api/grupos"]
         for g in ([self.gid] + getattr(self, "otros", []) if self.gid else []):
             urls += [f"/api/grupos/{g}", f"/api/grupos/{g}/viaje", f"/api/grupos/{g}/chat?previa=1", f"/api/grupos/{g}/chat",
                      f"/api/juntos/feed?grupo={g}&solo=run_walk", f"/api/juntos/feed?grupo={g}&solo=run"]

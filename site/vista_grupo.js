@@ -1,7 +1,6 @@
 // Pestaña Juntos: grupos, feed y perfil de una persona (todo lo calcula la web; aquí solo se pinta).
 // --- Grupo: la pestaña con la gente de tus grupos (todo lo calcula la web; aquí solo se pinta) ---
 let grupoTurno = 0;   // descarta respuestas viejas si la persona cambia de ruta mientras carga
-const NOV_EMOJI = { semana_completa: "🎉", record_distancia: "🏃", racha: "🔥", carrera_cerca: "🏁" };
 
 const grupoGet = async (url) => {
   const r = await fetch(url, { headers: { Accept: "application/json" }, cache: "no-store" });
@@ -18,15 +17,6 @@ const grupoTiempo = (min) => {
   const hh = Math.floor(min / 60), mm = Math.round(min % 60);
   return hh && mm ? T("sitio.gr.t_hm", { h: hh, m: mm }) : hh ? T("sitio.gr.t_h", { h: hh }) : T("sitio.gr.t_m", { m: mm });
 };
-
-function grupoTextoNovedad(n, nombre) {
-  const d = n.datos || {};
-  if (n.tipo === "semana_completa") return d.total ? T("sitio.gr.nov.semana_completa", { nombre, n: d.n, total: d.total }) : T("sitio.gr.nov.semana_completa_sola", { nombre, n: d.n });
-  if (n.tipo === "record_distancia") return T("sitio.gr.nov.record_distancia", { nombre, km: fmt(d.km, 1) });
-  if (n.tipo === "racha") return T("sitio.gr.nov.racha", { nombre, semanas: d.semanas });
-  if (n.tipo === "carrera_cerca") return d.dias === 0 ? T("sitio.gr.nov.carrera_hoy", { nombre }) : d.dias === 1 ? T("sitio.gr.nov.carrera_manana", { nombre }) : T("sitio.gr.nov.carrera_cerca", { nombre, dias: d.dias });
-  return "";
-}
 
 function grupoDialogo(titulo, cuerpo) {
   const d = DS.dialogo({ titulo, cuerpo });
@@ -790,77 +780,6 @@ function feedFila(it, aviso, conPerfil = true) {
   return articulo;
 }
 
-function pintarFeed(sec, error) {
-  const f = feedCache, aviso = h("div", { "aria-live": "polite" });
-  const mas = f.siguiente ? h("div", { class: "feed-mas" }, DS.boton(T("sitio.gr.feed_mas"), { variante: "sec", chico: true, onclick: (e) => feedMas(sec, e.currentTarget) })) : null;
-  const cuerpo = f.items.length ? [aviso, ...f.items.map((it) => feedFila(it, aviso)), mas]
-    : f.listo ? [DS.tarjeta({}, DS.estadoVacio({ arte: ARTE.personas(), titulo: T("sitio.gr.feed_vacio_t"), texto: T("sitio.gr.feed_vacio"), unaVez: "grupos",
-      accion: { texto: T("sitio.gr.feed_vacio_acc"), href: ((ui().vacios || {}).grupos || {}).invitar || "/grupos" } }))]
-    : error ? [DS.errorCarga({ titulo: T("sitio.gr.err_t"), texto: T("sitio.gr.feed_err"), detalle: error, onReintentar: () => feedRefrescar() })]
-    : [DS.cargando(T("sitio.gr.cargando"))];
-  sec.replaceChildren(h("h3", {}, sec.dataset.titulo || T("sitio.gr.feed")), ...cuerpo.filter(Boolean));
-  if (sec.isConnected) DS.animar.unaVez();   // el feed llega tarde; con la sección aún suelta, lo que está en la página es lo viejo y gastaría la animación
-}
-
-const feedSeccion = () => document.querySelector("#app .juntos-feed");   // en Juntos o en la pantalla del modo sencillo
-
-async function feedMas(sec, boton) {
-  boton.disabled = true;
-  try {
-    const r = await grupoGet(`/api/juntos/feed?antes=${encodeURIComponent(feedCache.siguiente)}`);
-    const claves = new Set(feedCache.items.map((x) => x.clave));
-    feedCache.items.push(...r.items.filter((x) => !claves.has(x.clave)));
-    feedCache.siguiente = r.siguiente;
-  } catch (e) { boton.disabled = false; return; }
-  const actual = feedSeccion();
-  if (actual) pintarFeed(actual);
-}
-
-/** Baja la primera página y repinta solo si cambió algo (así no se pierde lo abierto ni se salta la pantalla). */
-function feedRefrescar() {
-  if (feedCache.vuelo) return;
-  feedCache.vuelo = grupoGet("/api/juntos/feed").then((r) => {
-    const antes = JSON.stringify([feedCache.items.slice(0, r.items.length), feedCache.listo]);
-    const igual = feedCache.listo && antes === JSON.stringify([r.items, true]);
-    feedCache.emojis = r.emojis;
-    if (!igual) { feedCache.items = r.items; feedCache.siguiente = r.siguiente; }
-    feedCache.listo = true;
-    const sec = feedSeccion();
-    if (sec && !igual) pintarFeed(sec);
-  }).catch((e) => { const sec = feedSeccion(); if (sec && !feedCache.listo) pintarFeed(sec, e && e.message ? e.message : String(e)); })
-    .finally(() => { feedCache.vuelo = null; });
-}
-
-/** Los circulitos de un grupo (`x.cabezas`, lo decide el servidor: máximo 3, el propio primero y encima). Solo adorno, sin nombres; el
- *  hueco mide siempre lo de tres, para que los nombres queden alineados. */
-function grupoCabezas(cabezas) {
-  return h("span", { class: "gf-cabezas", "aria-hidden": "true" }, (cabezas || []).slice(0, 3).map((c) =>
-    h("span", { class: "gf-cab", style: `--c: ${"var(--" + "viaje-g" + (Number(c.color) || 0)})` },
-      c.foto ? h("img", { src: c.foto, alt: "", onerror: (ev) => ev.target.remove() }) : null)));
-}
-
-/** Una fila de «Tus grupos», siempre ligera: los circulitos, el nombre y una línea. Con viaje en curso o recién llegado (`ui.viajes_grupo`, lo
- *  que ya manda Python): «Rumbo a <lugar> · NN %» (en el regreso, a dónde regresan) o «Llegaron a <lugar>»; si no, cuántas personas son. */
-function grupoLinea(x) {
-  const v = deCoach() ? null : (ui().viajes_grupo || []).find((y) => y.grupo_id === x.id && viajeEnCurso(y));
-  if (!v) return T("sitio.gr.personas", { n: x.miembros_n });
-  return v.estado === "llego" ? T("sitio.gr.linea_llegaron", { ruta: v.ruta }) : T("sitio.gr.linea_rumbo", { ruta: v.ruta, pct: fmt(Math.floor(v.pct || 0), 0) });
-}
-function grupoFila(x) {
-  return h("a", { class: "grupo-fila", href: `#juntos/${x.id}` }, grupoCabezas(x.cabezas),
-    h("span", { class: "gf-txt" }, h("span", { class: "gf-n" }, x.nombre), h("small", {}, grupoLinea(x))),
-    deCoach() ? null : DS.globito({ n: x.sin_leer || 0, etiqueta: T("sitio.chat.sin_leer", { n: x.sin_leer || 0 }), grupo: x.id }));
-}
-
-function pintarListaGrupos(lista) {
-  const sec = h("section", { class: "juntos-feed ancha", "aria-label": T("sitio.gr.feed") });
-  pintarFeed(sec);
-  $("vista-grupo").replaceChildren(h("h2", { class: "grupo-cab ancha" }, T("sitio.gr.tus_grupos")),
-    h("div", { class: "grupos-lista ancha" }, lista.map(grupoFila)), sec);
-  DS.animar.unaVez();
-  feedRefrescar();
-}
-
 // Caché en memoria de la pestaña Juntos: se precarga al abrir la app y se refresca en silencio al entrar.
 const grupoCache = { lista: null, grupos: {}, vuelo: null };
 
@@ -877,35 +796,14 @@ async function grupoBajar(id) {
   return { lista, g, gid };
 }
 
-/** Pregunta en silencio si hay novedades (un GET ligero) y enciende o apaga el puntito de la pestaña. */
-function juntosRevisar() {
-  if (!(nGrupos() > 0)) return;
-  grupoGet("/api/juntos/nuevo").then((r) => { juntosNuevo = !!r.nuevo && location.hash.replace(/^#/, "").split("/")[0] !== "juntos"; pintarPuntoJuntos(); }).catch(() => {});
-}
-
-/** Abrir el inicio de Juntos lo marca como visto (POST con CSRF) y apaga el puntito. */
-function juntosVisto() {
-  juntosNuevo = false; pintarPuntoJuntos();
-  fetch("/api/juntos/visto", { method: "POST", headers: { Accept: "application/json" }, body: new URLSearchParams({ csrf: $("app").dataset.csrf || "" }) }).catch(() => {});
-}
-document.addEventListener("visibilitychange", () => { if (!document.hidden && $("app")) juntosRevisar(); });
-
 /** Precarga en segundo plano (tras data.json, con al menos un grupo). Los errores se ignoran: al entrar se reintenta. */
 function precargarGrupo() {
   if (!(nGrupos() > 0) || grupoCache.vuelo) return;
-  juntosRevisar();
   grupoCache.vuelo = grupoBajar(null).then(async (r) => {
     pintarPuntoViajes();   // y cada grupo, para que al tocarlo salga al instante
     await Promise.all(r.lista.slice(0, 8).map((x) => grupoBajar(x.id).catch(() => null)));
   }).catch(() => null).finally(() => { grupoCache.vuelo = null; });
 }
-
-const grupoPintarCache = (id) => {
-  if (id) { const g = grupoCache.grupos[id]; if (g) { pintarGrupo(g); return true; } return false; }
-  if (!grupoCache.lista) return false;
-  pintarListaGrupos(grupoCache.lista);
-  return true;
-};
 
 /** Sin ningún grupo: solo el estado vacío. */
 function pintarSinGrupos() {
@@ -914,33 +812,11 @@ function pintarSinGrupos() {
     texto: T("sitio.gr.sin_x"), unaVez: "grupos", accion: { texto: T("sitio.gr.sin_acc"), href: v.crear || "/grupos/nuevo" } })));
 }
 
-/** Entrar a la pestaña: pinta la caché al instante (sin cargador) y refresca en silencio; sin caché, baja con cargador.
- *  Con 0 grupos no se pide nada (ni lista, ni feed, ni «visto»). */
+/** Entrar a la página de un grupo (#juntos/<id>, #juntos/<id>/chat). Con 0 grupos no se pide nada. */
 async function cargarGrupo(id) {
-  const turno = ++grupoTurno, raiz = $("vista-grupo");
+  const turno = ++grupoTurno;
   if (!(nGrupos() > 0)) { pintarSinGrupos(); return; }
-  if (id) { await cargarGrupoUno(id, turno); return; }
-  juntosVisto();
-  let pintado = grupoPintarCache(null);
-  const antes = pintado ? JSON.stringify(grupoCache.lista) : "";
-  try {
-    if (!pintado) {
-      raiz.replaceChildren(DS.cargando(T("sitio.gr.cargando"), { pagina: true }));   // al centro de la pantalla: en la vista de 2 columnas caería solo a la izquierda
-      if (grupoCache.vuelo) { await grupoCache.vuelo; if (turno !== grupoTurno) return; if (grupoPintarCache(null)) pintado = true; }
-      if (!pintado) {
-        const r = await grupoBajar(null);
-        if (turno !== grupoTurno) return;
-        pintarListaGrupos(r.lista);
-        return;
-      }
-    }
-    const r = await grupoBajar(null);
-    if (turno !== grupoTurno) return;
-    if (JSON.stringify(grupoCache.lista) !== antes) pintarListaGrupos(r.lista);
-  } catch (e) {
-    if (turno !== grupoTurno || pintado) return;   // con la caché ya pintada, un fallo del refresco no tumba la vista
-    raiz.replaceChildren(DS.errorCarga({ titulo: T("sitio.gr.err_t"), texto: T("sitio.gr.err"), detalle: e && e.message ? e.message : String(e), onReintentar: () => cargarGrupo(null) }));
-  }
+  if (id) await cargarGrupoUno(id, turno);
 }
 
 /** La página de un grupo (#juntos/<id> y #juntos/<id>/chat): si ya está montada solo cambia de panel; si no, la monta (con el chat pedido en

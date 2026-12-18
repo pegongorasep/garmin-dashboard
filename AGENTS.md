@@ -59,7 +59,7 @@ Imports: siempre de paquete (`from dashboard.metricas import semana`, `from plan
 - Ajustes y cuerpo: `ajustes_web.py`, `zonas_web.py`, `cuerpo_forma.py`, `cuerpo_vistas.py`, `cuerpo_importar.py`, `inbody_lectura.py`, `inbody_haiku.py`, `formatos.py`.
 - Atleta: `atleta.py` (sin rutas: `resolver`, `prefijo`, `crudo_de`, `plan_guardado`; el «hoy» de una persona es `hora.hoy_de`).
 - Actividad: `actividad_web.py`, `manual.py`, `semana_plan.py`, `logros.py`.
-- Social: `grupos.py`, `grupos_resumen.py`, `feed.py`, `persona.py`, `chat.py` (chat por grupo, solo miembros).
+- Social: `grupos.py`, `grupos_resumen.py`, `feed.py` (feed de actividades de corridas y perfiles, reacciones y comentarios), `persona.py`, `chat.py` (chat por grupo, solo miembros).
 - Coach y MCP: `coach.py`, `oauth.py`, `mcp_servidor.py` (`/mcp`).
 - Tu viaje: `viaje.py` (`/api/viaje`, pasaporte), `viaje_estado.py`, `viaje_km.py`, `viaje_lugares.py`, `viaje_grupo.py`, `monito.py` (`/api/monito`), `vestuario.py` (lógica).
 - `plantillas/` (Jinja2; `_x.html` parciales), `estaticos/` (js/css de las páginas Jinja), `alembic/` + `alembic.ini` (migraciones), `requirements.txt`.

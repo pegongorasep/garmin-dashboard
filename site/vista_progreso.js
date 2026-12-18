@@ -16,7 +16,7 @@ function ventanaSemanas(serie, ops, n = periodo, todo = periodoTodo) {
 const opsDe = (d) => (d.progreso || {}).periodos;
 let planSel = null;
 
-let subProgreso = "corridas";   // "corridas" | "cuerpo" | "viaje", lo decide la ruta (#progreso, #progreso/cuerpo o #progreso/viaje)
+let subProgreso = "corridas";   // "corridas" | "cuerpo" | "viaje" (este último solo dentro de #viaje/mio), lo decide la ruta
 
 /** ¿Hay «Tu viaje»? Es privado: no en el sitio del coach. */
 const hayViaje = () => !ui().coach;
@@ -165,18 +165,13 @@ function renderProgreso(d) {
       ...[tarjetaSegura(cabCuerpo), tarjetaSegura(() => tarjetaComposicion(d.composicion)), tarjetaSegura(() => tarjetaRecuperacion(d))].filter(Boolean))].filter(Boolean));
 }
 
-/** Muestra Corridas o Cuerpo según `subProgreso` y marca el botón elegido. */
+/** Muestra Corridas o Cuerpo según `subProgreso`. */
 function mostrarSubvista() {
   const corr = $("prog-corridas"), cue = $("prog-cuerpo"), via = $("prog-viaje");
   if (!corr || !cue) return;
   corr.hidden = subProgreso !== "corridas";
   cue.hidden = subProgreso !== "cuerpo";
   if (via) via.hidden = subProgreso !== "viaje";
-  document.querySelectorAll("#prog-subtabs button").forEach((b) => {
-    const on = b.dataset.id === subProgreso;
-    b.setAttribute("aria-selected", String(on));
-    b.tabIndex = on ? 0 : -1;
-  });
 }
 
 function contextoPeriodo(d) {

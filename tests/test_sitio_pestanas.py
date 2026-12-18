@@ -46,35 +46,21 @@ def test_el_coach_y_el_build_local_no_tienen_viajes_solo_entreno_completo():
 
 def test_grupos_sin_ningun_grupo_no_pide_nada():
     fuente = "".join(_trozo("vista_grupo.js", f) for f in
-                     ("function juntosRevisar(", "function precargarGrupo(", "function pintarSinGrupos(", "async function cargarGrupo("))
+                     ("function precargarGrupo(", "function pintarSinGrupos(", "async function cargarGrupo("))
     js = """
 const T=(k)=>k; const pedidos=[]; const nGrupos=()=>0; let grupoTurno=0; const grupoCache={lista:null,grupos:{},vuelo:null};
-const grupoGet=(u)=>{pedidos.push(u);return Promise.resolve({})}; const grupoBajar=grupoGet; const juntosVisto=()=>pedidos.push("visto");
+const grupoGet=(u)=>{pedidos.push(u);return Promise.resolve({})}; const grupoBajar=grupoGet;
 const caja={hijos:null,replaceChildren(...x){this.hijos=x}}; const $=()=>caja;
 const ui=()=>({vacios:{grupos:{crear:"/grupos/nuevo",invitar:"/grupos"}}});
 const DS={tarjeta:(o,...x)=>({o,x}),estadoVacio:(o)=>o}; const ARTE={personas:(o)=>o};
 %s
-juntosRevisar(); precargarGrupo(); cargarGrupo(null).then(()=>cargarGrupo("3")).then(()=>console.log(JSON.stringify({pedidos,vacio:caja.hijos[0].x[0]})));
+precargarGrupo(); cargarGrupo(null).then(()=>cargarGrupo("3")).then(()=>console.log(JSON.stringify({pedidos,vacio:caja.hijos[0].x[0]})));
 """ % fuente
     r = _node(js)
     assert r["pedidos"] == []
     assert r["vacio"]["titulo"] == "sitio.gr.sin_t" and r["vacio"]["texto"] == "sitio.gr.sin_x"
     assert r["vacio"]["accion"] == {"texto": "sitio.gr.sin_acc", "href": "/grupos/nuevo"}
     assert r["vacio"]["arte"] == {"libres": True} and r["vacio"]["unaVez"] == "grupos"
-
-
-@pytest.mark.parametrize("ui,href", [({"vacios": {"grupos": {"invitar": "/grupos/7"}}}, "/grupos/7"), ({}, "/grupos")])
-def test_feed_vacio_lleva_a_la_liga_que_dice_python(ui, href):
-    js = """
-const T=(k)=>k; const h=()=>({}); const feedCache={items:[],listo:true,siguiente:null}; const ui=()=>(%s);
-let veces=0; const DS={tarjeta:(o,x)=>x,estadoVacio:(o)=>o,animar:{unaVez(){veces++}}}; const ARTE={personas:()=>"personas"}; let hijos; const sec={dataset:{},replaceChildren(...x){hijos=x}};
-%s
-pintarFeed(sec); const suelta=veces; sec.isConnected=true; pintarFeed(sec); console.log(JSON.stringify({...hijos[1], veces:[suelta,veces]}));
-""" % (json.dumps(ui), _trozo("vista_grupo.js", "function pintarFeed("))
-    r = _node(js)
-    assert r["veces"] == [0, 1]   # una sección suelta no gasta la animación del estado vacío viejo
-    assert r["titulo"] == "sitio.gr.feed_vacio_t" and r["accion"] == {"texto": "sitio.gr.feed_vacio_acc", "href": href}
-    assert r["arte"] == "personas" and r["unaVez"] == "grupos"
 
 
 @pytest.mark.parametrize("plan,texto,accion", [

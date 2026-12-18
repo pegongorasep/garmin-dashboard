@@ -552,11 +552,6 @@ function tarjetaViajeHoy() {
   return viajeEnCurso(v) && !deCoach() ? tarjetaCamino(v) : null;
 }
 
-/** Una tarjeta por cada viaje de grupo que manda Python (`ui.viajes_grupo`); en el sitio del coach, ninguna. */
-function tarjetasViajeGrupo() {
-  return deCoach() ? [] : (ui().viajes_grupo || []).filter(viajeEnCurso).map((v) => tarjetaCamino(v));
-}
-
 /** La cuenta para `NOTIF`: la web la pone en <main> solo en tu propia página; el coach viendo a su atleta nunca suscribe ni invita. */
 function cuentaNotif() {
   const ds = $("app").dataset;

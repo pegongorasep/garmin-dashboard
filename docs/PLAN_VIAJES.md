@@ -197,7 +197,7 @@ Se borra todo lo viejo; nada queda detrás de un interruptor.
   - `modo.py` se queda solo con `/letra` (renombrado `letra.py`);
   - `vista_sencillo.js` → `vista_viajes.js` y `viaje_sencillo.py` → `viajes_orden.py`;
   - migración que borra `usuarios.uso`, con el cambio en `cuenta.py`.
-- **Pestañas viejas:**
+- **Pestañas viejas** (hecho 2026-12-17, V8c, v278; migración 0051):
   - fuera la pestaña Grupos (`hayGrupos` en `tabsDef`) y la lista `#juntos` con su feed (`pintarListaGrupos`,
     `pintarFeed` de la lista, `/api/juntos/nuevo`, `/api/juntos/visto`, la columna `usuarios.juntos_visto` con su
     migración);
