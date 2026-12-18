@@ -8,6 +8,8 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.graphics.Paint
+import android.graphics.Typeface
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
@@ -23,7 +25,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.rememberScrollState
@@ -55,7 +60,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.nativeCanvas
+import kotlin.math.min
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -371,10 +380,19 @@ class SalidaActivity : ComponentActivity() {
 
         Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
             Spacer(Modifier.height(24.dp))
-            Text(
-                FormatoSalida.tiempo(vista.estado.tiempoActivoMs(ahora)),
-                color = Tinta, fontSize = 64.sp, fontWeight = FontWeight.Bold,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    FormatoSalida.tiempo(vista.estado.tiempoActivoMs(ahora)),
+                    color = Tinta, fontSize = 64.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false,
+                )
+                Spacer(Modifier.width(8.dp))
+                SemaforoGps(
+                    MapaSalida.senal(
+                        vista.ultimaPrecisionM.takeIf { vista.ultimoFixMs > 0L },
+                        if (vista.ultimoFixMs > 0L) ahora - vista.ultimoFixMs else null,
+                    ),
+                )
+            }
             if (pausado) Text(stringResource(R.string.salida_en_pausa), color = Acento, fontSize = 16.sp)
             Spacer(Modifier.height(8.dp))
             Row(verticalAlignment = Alignment.Bottom) {
@@ -458,6 +476,7 @@ class SalidaActivity : ComponentActivity() {
             Numeros(d.distanciaM, d.duracionMs)
             Spacer(Modifier.height(12.dp))
             DibujoCaminito(d.trazo, Modifier.weight(1f).fillMaxWidth())
+            LeyendaRitmo()
             Spacer(Modifier.height(12.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Contorno(stringResource(R.string.salida_descartar), Modifier.weight(1f)) { descartando = true }
@@ -531,6 +550,7 @@ class SalidaActivity : ComponentActivity() {
             }
             Spacer(Modifier.height(12.dp))
             DibujoCaminito(d.trazo, Modifier.weight(1f).fillMaxWidth())
+            LeyendaRitmo()
             Spacer(Modifier.height(12.dp))
             Lleno(stringResource(R.string.salida_cerrar)) { finish() }
             Spacer(Modifier.height(12.dp))
@@ -553,6 +573,37 @@ class SalidaActivity : ComponentActivity() {
         }
     }
 
+    /** GPS light: dot + short label in a fixed-size slot, so the layout never changes with the signal. */
+    @Composable
+    private fun SemaforoGps(senal: SenalGps) {
+        val (color, texto) = when (senal) {
+            SenalGps.BUENA -> Color(0xFF0CA30C) to R.string.salida_gps_bueno
+            SenalGps.DEBIL -> Color(0xFFFAB219) to R.string.salida_gps_debil
+            SenalGps.SIN_SENAL -> Color(0xFFD03B3B) to R.string.salida_gps_sin_senal
+        }
+        Column(Modifier.width(60.dp).height(44.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Spacer(Modifier.height(4.dp))
+            Canvas(Modifier.size(12.dp)) { drawCircle(color) }
+            Spacer(Modifier.height(4.dp))
+            Text(stringResource(texto), color = Tinta2, fontSize = 11.sp, lineHeight = 13.sp, maxLines = 2, textAlign = TextAlign.Center)
+        }
+    }
+
+    /** Small «slow -> fast» legend for the pace-colored route (fixed height). */
+    @Composable
+    private fun LeyendaRitmo() {
+        val degradado = remember {
+            Brush.horizontalGradient(listOf(Color(MapaSalida.COLOR_LENTO), Color(MapaSalida.COLOR_MEDIO), Color(MapaSalida.COLOR_RAPIDO)))
+        }
+        Row(Modifier.fillMaxWidth().height(24.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.salida_leyenda_lento), color = Tinta2, fontSize = 12.sp)
+            Spacer(Modifier.width(8.dp))
+            Box(Modifier.width(96.dp).height(6.dp).background(degradado, RoundedCornerShape(3.dp)))
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(R.string.salida_leyenda_rapido), color = Tinta2, fontSize = 12.sp)
+        }
+    }
+
     /**
      * `vivo`: el cuadro sube por escalones (animado ~300 ms), solo se aleja y se recentra al pasar el 80 %.
      * Si no, la ruta completa ajustada (mínimo 500 m).
@@ -563,7 +614,13 @@ class SalidaActivity : ComponentActivity() {
         val margen = with(densidad) { 20.dp.toPx() }
         var tam by remember { mutableStateOf(IntSize.Zero) }
         val encuadreVivo = remember { EncuadreVivo() }
-        val m = remember(puntos) { Caminito.aMetros(Caminito.suavizar(puntos)) }
+        val suave = remember(puntos) { Caminito.suavizar(puntos) }
+        val m = remember(suave) { Caminito.aMetros(suave) }
+        val niveles = remember(suave) { MapaSalida.niveles(suave) }
+        // Reused between frames: one path per color level plus one for the gaps (no per-frame allocation of paths).
+        val caminos = remember { Array(MapaSalida.NIVELES + 1) { Path() } }
+        val ultimoFin = remember { IntArray(MapaSalida.NIVELES + 1) }
+        val pincel = remember { Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFC0CBD8.toInt(); typeface = Typeface.DEFAULT_BOLD } }
         val libreX = (tam.width - 2 * margen).toDouble().coerceAtLeast(1.0)
         val libreY = (tam.height - 2 * margen).toDouble().coerceAtLeast(1.0)
         val objetivo = if (vivo && tam == IntSize.Zero) encuadreVivo.actual else if (vivo) encuadreVivo.actualizar(m, libreX, libreY) else Caminito.ajustar(m, libreX, libreY)
@@ -586,14 +643,40 @@ class SalidaActivity : ComponentActivity() {
         Canvas(modifier.background(Superficie, RoundedCornerShape(16.dp)).onSizeChanged { tam = it }) {
             if (m.isEmpty()) return@Canvas
             val xy = Caminito.aPantalla(m, Encuadre(cx.toDouble(), cy.toDouble(), lado.toDouble()), size.width, size.height, margen)
-            val ruta = Path()
-            xy.forEachIndexed { i, (x, y) -> if (i == 0) ruta.moveTo(x, y) else ruta.lineTo(x, y) }
+            val trazoPx = 4.dp.toPx()
+            caminos.forEach { it.rewind() }
+            ultimoFin.fill(-1)
+            for (i in niveles.indices) {
+                val b = if (niveles[i] < 0) MapaSalida.NIVELES else niveles[i]
+                val c = caminos[b]
+                if (ultimoFin[b] != i) c.moveTo(xy[i].first, xy[i].second)
+                c.lineTo(xy[i + 1].first, xy[i + 1].second)
+                ultimoFin[b] = i + 1
+            }
             clipRect {
-                drawPath(ruta, Acento, style = Stroke(width = 4.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+                for (b in 0 until MapaSalida.NIVELES) {
+                    drawPath(caminos[b], Color(MapaSalida.colorNivel(b)), style = Stroke(width = trazoPx, cap = StrokeCap.Round, join = StrokeJoin.Round))
+                }
+                drawPath(
+                    caminos[MapaSalida.NIVELES], Color(MapaSalida.COLOR_GAP),
+                    style = Stroke(width = trazoPx * 0.75f, cap = StrokeCap.Butt, pathEffect = PathEffect.dashPathEffect(floatArrayOf(trazoPx * 2f, trazoPx * 2f))),
+                )
+                if (xy.size == 1) drawCircle(Color(MapaSalida.colorNivel(MapaSalida.NIVELES / 2)), trazoPx, Offset(xy[0].first, xy[0].second))
                 if (!vivo) {
                     val fin = xy.last()
                     drawCircle(Tinta, 6.dp.toPx(), Offset(fin.first, fin.second))
                 }
+            }
+            // Scale bar, bottom-left (fixed slot inside the canvas).
+            val libre = min(size.width - 2 * margen, size.height - 2 * margen).coerceAtLeast(1f)
+            MapaSalida.escala(libre.toDouble() / lado, size.width.toDouble())?.let { b ->
+                val x0 = 12.dp.toPx(); val y = size.height - 14.dp.toPx(); val x1 = x0 + b.px.toFloat()
+                val w = 2.dp.toPx(); val tick = 5.dp.toPx()
+                drawLine(Tinta2, Offset(x0, y), Offset(x1, y), w)
+                drawLine(Tinta2, Offset(x0, y - tick), Offset(x0, y), w)
+                drawLine(Tinta2, Offset(x1, y - tick), Offset(x1, y), w)
+                pincel.textSize = 11.sp.toPx()
+                drawContext.canvas.nativeCanvas.drawText(b.etiqueta, x0, y - tick - 3.dp.toPx(), pincel)
             }
             if (vivo) {
                 val fin = xy.last()

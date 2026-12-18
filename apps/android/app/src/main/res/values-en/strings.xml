@@ -70,4 +70,9 @@
     <string name="push_permiso_no">Not now</string>
     <string name="franja_salida">● Outing in progress · %1$s · %2$s km · Back ›</string>
     <string name="salida_ir_app">← Go to the app (outing keeps going)</string>
+    <string name="salida_gps_bueno">GPS good</string>
+    <string name="salida_gps_debil">GPS weak</string>
+    <string name="salida_gps_sin_senal">GPS no signal</string>
+    <string name="salida_leyenda_lento">slow</string>
+    <string name="salida_leyenda_rapido">fast</string>
 </resources>

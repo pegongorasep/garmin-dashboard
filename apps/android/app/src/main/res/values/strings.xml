@@ -71,4 +71,9 @@
     <string name="push_permiso_no">Ahora no</string>
     <string name="franja_salida">● Salida en curso · %1$s · %2$s km · Volver ›</string>
     <string name="salida_ir_app">← Ir a la app (la salida sigue)</string>
+    <string name="salida_gps_bueno">GPS bueno</string>
+    <string name="salida_gps_debil">GPS débil</string>
+    <string name="salida_gps_sin_senal">GPS sin señal</string>
+    <string name="salida_leyenda_lento">lento</string>
+    <string name="salida_leyenda_rapido">rápido</string>
 </resources>

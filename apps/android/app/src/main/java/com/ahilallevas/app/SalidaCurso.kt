@@ -17,6 +17,9 @@ data class VistaSalida(
     val ultimoKm: ParcialKm? = null,
     /** Reloj de pared del último punto que contó. */
     val ultimoMovMs: Long = 0L,
+    /** Wall clock of the last GPS fix (any accuracy), 0 if none yet; with [ultimaPrecisionM] it drives the GPS light. */
+    val ultimoFixMs: Long = 0L,
+    val ultimaPrecisionM: Double = -1.0,
 )
 
 /** La salida en curso. Todo corre en el hilo principal (servicio y pantalla). */
@@ -33,17 +36,25 @@ class SalidaActiva(
     private var kmsVistos = vivo.kms.size
     private var ultimoKm: ParcialKm? = null
     private var ultimoMovMs = 0L
+    private var ultimoFixMs = 0L
+    private var ultimaPrecisionM = -1.0
     private val _vista = MutableStateFlow(armar())
     val vista: StateFlow<VistaSalida> = _vista
 
     private fun armar() = VistaSalida(
         estado, vivo.distanciaM, vivo.ritmoParaMostrar(), version,
-        vivo.ritmoReciente(), vivo.ritmoPromedio(), ultimoKm, ultimoMovMs,
+        vivo.ritmoReciente(), vivo.ritmoPromedio(), ultimoKm, ultimoMovMs, ultimoFixMs, ultimaPrecisionM,
     )
 
     /** Punto del GPS (tMs relativo al inicio). Ignorado en pausa o si ya terminó. */
     fun punto(p: PuntoGps) {
-        if (estado.pausado || estado.terminada || p.tMs < 0) return
+        if (estado.terminada || p.tMs < 0) return
+        ultimoFixMs = reloj()
+        ultimaPrecisionM = p.precision
+        if (estado.pausado) {
+            _vista.value = armar()
+            return
+        }
         carpeta.agregarPunto(p)
         if (vivo.agregar(p)) {
             version++
