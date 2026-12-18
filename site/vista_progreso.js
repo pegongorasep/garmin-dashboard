@@ -67,6 +67,7 @@ function cargarViaje() {
   if (diferidos.viaje) return diferidos.viaje;
   const js = document.getElementById("dif-viaje-js"), css = document.getElementById("dif-viaje-css"), mono = document.getElementById("dif-corredor-js"), vestuario = document.getElementById("dif-vestuario-js");
   const escenas = document.getElementById("dif-escenas-js"), dibujos = document.getElementById("dif-viaje-dibujos-js");
+  const mapa = document.getElementById("dif-viaje-mapa-js"), pasaporte = document.getElementById("dif-viaje-pasaporte-js");
   const lugares = ["dif-escenas-yucatan-js", "dif-escenas-holanda-js", "dif-escenas-camino-primitivo-js"].map((id) => document.getElementById(id));   // los fondos propios de cada país
   if (!js) return Promise.reject(new Error("sin viaje.js"));
   const hoja = css && !document.getElementById("viaje-css")
@@ -84,7 +85,8 @@ function cargarViaje() {
   diferidos.viaje = hoja.then(cosas).then(() => (mono && typeof CORREDOR === "undefined" ? guion(mono) : null))
     .then(() => (dibujos && typeof DIBUJOS === "undefined" ? guion(dibujos) : null))
     .then(() => (escenas && typeof ESCENAS === "undefined" ? guion(escenas) : null))
-    .then(() => (typeof ESCENAS === "undefined" ? null : Promise.all(lugares.filter(Boolean).map(fondo)))).then(() => guion(js));
+    .then(() => (typeof ESCENAS === "undefined" ? null : Promise.all(lugares.filter(Boolean).map(fondo)))).then(() => (mapa && typeof VIAJE_MAPA === "undefined" ? guion(mapa) : null))
+    .then(() => (pasaporte && typeof VIAJE_PASAPORTE === "undefined" ? guion(pasaporte) : null)).then(() => guion(js));
   return diferidos.viaje;
 }
 

@@ -67,7 +67,7 @@ Imports: siempre de paquete (`from dashboard.metricas import semana`, `from plan
 ### `site/` (el JS solo pinta; sin librerías)
 - `index.html`, `catalogo.html` (`/diseno`), `base.js` (utilidades, `T()`), `app.js` (Hoy y navegación), `vista_*.js` (comun, plan, progreso, grupo, viajes, monito, semanas: selector y calendario de semanas), `vistas.js` (arranque; va al final), `charts.js`.
 - `componentes.js`/`.css` (objeto `DS`), `arte.js`, `celebraciones.js`, `celebra_hoy.js`, `styles.css`, `tokens.css` e `iconos.js` (GENERADOS por `scripts/tokens.py`).
-- Tu viaje: `viaje.js`/`viaje.css` (mapa y pasaporte), `viaje_hoy.js`, `viaje_dibujos.js`, `escenas.js` + `escenas_<pais>.js`, `vestuario.js`, `corredor.js` (el monito).
+- Tu viaje: `viaje_mapa.js` (`VIAJE_MAPA`: trazo, mapa y corredor) + `viaje_pasaporte.js` (`VIAJE_PASAPORTE`: sellos, credencial, escenas) + `viaje.js` (pantalla) y `viaje.css`, `viaje_hoy.js`, `viaje_dibujos.js`, `escenas.js` + `escenas_<pais>.js`, `vestuario.js`, `corredor.js` (el monito).
 - `pronto.js` (pide `data.json` primero), `notif.js`, `franja.js`, `actualizar.js`, `sw.js` (service worker, `VERSION`), `manifest.webmanifest`, `i18n/{es,en}.json` (generados, sí se versionan).
 
 ### Otras carpetas

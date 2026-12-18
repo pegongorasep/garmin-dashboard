@@ -43,5 +43,5 @@ def test_el_sitio_no_esconde_el_globito_solo():
     comp = (SITE / "componentes.js").read_text(encoding="utf-8")
     cuerpo = comp[comp.index("const globoUno"):comp.index("const globoLugar")]
     assert "setTimeout(cierra" not in cuerpo and not re.search(r"setTimeout\([^)]*\d{4}", cuerpo) and '"Escape"' in cuerpo
-    mapa = (SITE / "viaje.js").read_text(encoding="utf-8")
+    mapa = "".join((SITE / n).read_text(encoding="utf-8") for n in ("viaje_mapa.js", "viaje_pasaporte.js", "viaje.js"))
     assert "DS.globoLugar(host" in mapa and "> 6) return" in mapa and 'data-i="${idx}"' in mapa

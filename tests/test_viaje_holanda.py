@@ -8,7 +8,7 @@ import viaje
 
 SITE = Path(__file__).resolve().parent.parent / "site"
 # los dibujos de los lugares (DIB) y los adornos del mapa (DECO)
-JS = (SITE / "viaje_dibujos.js").read_text(encoding="utf-8") + (SITE / "viaje.js").read_text(encoding="utf-8")
+JS = (SITE / "viaje_dibujos.js").read_text(encoding="utf-8") + "".join((SITE / n).read_text(encoding="utf-8") for n in ("viaje_mapa.js", "viaje_pasaporte.js", "viaje.js"))
 
 
 def _llaves(nombre: str) -> set:

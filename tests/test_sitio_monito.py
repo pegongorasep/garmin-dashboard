@@ -19,7 +19,7 @@ def test_vista_monito_se_pide_solo_al_abrirla_y_esta_registrada():
 
 
 def test_el_vestuario_completo_y_ver_en_grande_estan_en_el_pasaporte_y_el_globito():
-    viaje = (SITE / "viaje.js").read_text(encoding="utf-8")
+    viaje = "".join((SITE / n).read_text(encoding="utf-8") for n in ("viaje_mapa.js", "viaje_pasaporte.js", "viaje.js"))
     assert "sitio.monito.ver_en_grande" in viaje and "#monito/${zona.pais}" in viaje and "sitio.viaje.pas_completo" in viaje
     hoy = (SITE / "viaje_hoy.js").read_text(encoding="utf-8")
     assert "sitio.monito.ver_grande" in hoy and "#monito/${v.zona}" in hoy
@@ -40,7 +40,7 @@ def test_elegir_con_el_dedo_no_regresa_el_foco_al_monito():
 
 @con_node
 def test_liga_mi_monito_bajo_el_mapa_personal_y_de_grupo():
-    viaje = (SITE / "viaje.js").read_text(encoding="utf-8")
+    viaje = "".join((SITE / n).read_text(encoding="utf-8") for n in ("viaje_mapa.js", "viaje_pasaporte.js", "viaje.js"))
     trozo = viaje[viaje.index("const puedeMonito"):viaje.index("function tarjetaViaje(")]
     assert viaje.count("monitoLiga(d)") == 2   # una sola tarjeta (personal y grupo) y un solo lugar: el renglón de la variante
     js = """
@@ -73,7 +73,7 @@ def test_la_lista_de_mi_monito_fluye_en_la_pagina_sin_scroll_propio():
 
 
 def test_tu_monito_abre_un_menu_chico_en_el_mapa_y_la_liga_usa_el_acento():
-    viaje = (SITE / "viaje.js").read_text(encoding="utf-8")
+    viaje = "".join((SITE / n).read_text(encoding="utf-8") for n in ("viaje_mapa.js", "viaje_pasaporte.js", "viaje.js"))
     assert "function monitoMio" in viaje and "DS.menuChico(nodo" in viaje and "aria-haspopup" in viaje and "sitio.monito.menu_etq" in viaje
     assert "mio: puedeMonito(d) ? d.pais.id : null" in viaje   # el coach no lo tiene (puedeMonito)
     assert "Math.hypot(ev.clientX - a.x, ev.clientY - a.y) <= 6" in viaje   # arrastrar el mapa no abre el menú
