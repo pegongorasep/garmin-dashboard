@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from dashboard import i18n
 
-from .modelos import CodigoLogin, Invitacion, LigaLogin, Sesion, SuscripcionPush, Usuario, ahora
+from .modelos import CodigoLogin, Dispositivo, Invitacion, LigaLogin, Sesion, SuscripcionPush, Usuario, ahora
 
 COOKIE_SESION = "sesion"
 COOKIE_CSRF = "csrf"
@@ -317,6 +317,7 @@ def cerrar_sesion(db: Session, valor: str | None) -> None:
     if valor:
         s = db.get(Sesion, hash_token(valor))
         db.execute(delete(SuscripcionPush).where(SuscripcionPush.sesion_id == hash_token(valor)))   # los avisos se van con la sesión
+        db.execute(delete(Dispositivo).where(Dispositivo.sesion_id == hash_token(valor)))
         if s:
             db.delete(s)
         db.commit()

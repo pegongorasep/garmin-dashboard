@@ -433,6 +433,18 @@ class SuscripcionPush(Base):
     creada: Mapped[datetime] = mapped_column(default=ahora)
 
 
+class Dispositivo(Base):
+    """N3: un teléfono con la app nativa (token FCM). Ligado a la sesión con la que se registró (hash)."""
+    __tablename__ = "dispositivos"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    usuario_id: Mapped[int] = mapped_column(sa.ForeignKey("usuarios.id"), index=True)
+    sesion_id: Mapped[str] = mapped_column(sa.String(64), index=True)
+    token: Mapped[str] = mapped_column(sa.String(500), unique=True)
+    plataforma: Mapped[str] = mapped_column(sa.String(10))
+    creado: Mapped[datetime] = mapped_column(default=ahora)
+    ultimo_uso: Mapped[datetime] = mapped_column(default=ahora)
+
+
 class NotificacionApagada(Base):
     """N1: tipos de aviso que la persona apagó (social, coach, corrida, semana). Sin fila = prendido."""
     __tablename__ = "notificaciones_apagadas"

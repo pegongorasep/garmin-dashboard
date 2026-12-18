@@ -19,7 +19,7 @@ from plan import motor_v6, simulador
 from . import calculo, cambios, datos, grupos, manual, onboarding, plan_nuevo, plan_vivo, primer_inicio, salidas, viaje_estado
 from .modelos import (ActividadManual, Ajustes, AvisoOculto, CacheData, Cambio, Coach, CodigoLogin, CodigoOAuth, Consentimiento,
                       DatoGarmin, FotoPerfil, InBody, LigaLogin, Logro, Lectura, NotificacionApagada, NotificacionEnviada, Plan, Sincronizacion,
-                      Subida, SuscripcionPush, TokenOAuth, Usuario)
+                      Subida, SuscripcionPush, Dispositivo, TokenOAuth, Usuario)
 from .privacidad import VERSION_AVISO
 
 PARTES = ("corridas", "entrenos", "salud", "plan", "inbody")
@@ -269,7 +269,7 @@ def reiniciar(db: Session, u: Usuario) -> None:
     salidas.borrar_rutas_de(db, uid)
     for modelo in (CacheData, LigaLogin, CodigoLogin, CodigoOAuth, TokenOAuth, Consentimiento, DatoGarmin, FotoPerfil, Subida,
                    Sincronizacion, AvisoOculto, Logro, Ajustes, Plan, InBody, ActividadManual,
-                   SuscripcionPush, NotificacionApagada, NotificacionEnviada, Lectura):
+                   SuscripcionPush, Dispositivo, NotificacionApagada, NotificacionEnviada, Lectura):
         db.execute(sa.delete(modelo).where(modelo.usuario_id == uid))
     limpio = {c.name: (c.default.arg if c.default is not None and c.default.is_scalar else None)
               for c in Usuario.__table__.columns if c.name not in ("id", "correo", "creado", "es_admin")}

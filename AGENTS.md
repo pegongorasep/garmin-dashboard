@@ -53,7 +53,7 @@ Imports: siempre de paquete (`from dashboard.metricas import semana`, `from plan
 - Sitio: `sitio.py` (`/`, `/data.json`, estáticos; siempre al final), `letra.py` (tamaño de letra), `viajes_orden.py` (`ui.sencillo`: orden de Viajes), `caminata.py`, `aprende.py`.
 - Pruebas de cuentas: `cuentas_prueba.py` + `datos_prueba.py` (solo admin y `.test`). CLI: `cli.py` (`crear-admin|invitar|importar|notificar-semana|notificar-domingo`), `importar.py`.
 - Uso: `uso.py` (`POST /api/uso`, tabla `uso_diario`: aperturas, pantallas y toques de notificación por día; `site/uso.js`, `contar_pantalla` en Aprende y Ajustes; `docs/PLAN_USO.md`); `uso.resumen` arma `/admin/uso` (solo admin, anónimo, GROUP BY; ruta en `admin.py`).
-- Avisos: `push.py` (Web Push), `notificaciones.py` (`/notificaciones`), `avisos.py` (chat, grupo, semana, corridas).
+- Avisos: `push.py` (Web Push y, para la app nativa, FCM HTTP v1 a los `dispositivos`; `FCM_PROYECTO` vive en Secret Manager/variables de Cloud Run como las demás y, vacío, no manda por FCM; rutas `/api/app/dispositivo` en `app_nativa.py`), `notificaciones.py` (`/notificaciones`), `avisos.py` (chat, grupo, semana, corridas).
 - Garmin y GitHub: `tubo.py` (`/api/tubo/*`), `registro.py` (logs del tubo), `datos.py`, `github_app.py`, `conexion.py`, `sincronizar.py`, `sync_web.py`, `garmin_key.py`.
 - Cálculo y plan: `calculo.py` (`calcular`: arma el `data.json`), `plan_vivo.py` (lógica pura), `plan_web.py`, `plan_nuevo.py`, `cambios.py` (`aplicar_cambio`: TODA escritura de ajustes/planes/inbody).
 - Ajustes y cuerpo: `ajustes_web.py`, `zonas_web.py`, `cuerpo_forma.py`, `cuerpo_vistas.py`, `cuerpo_importar.py`, `inbody_lectura.py`, `inbody_haiku.py`, `formatos.py`.

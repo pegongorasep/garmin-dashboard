@@ -13,7 +13,7 @@ from . import auth, grupos, menciones, push, salidas, viaje_estado
 from .deps import actual, formulario, get_db, render
 from .modelos import (RutaSalida, ChatMensaje, ChatReaccion, ActividadManual, FotoPerfil, Logro, Ajustes, CacheData, Cambio, ClienteOAuth, CodigoOAuth, Coach, Consentimiento, DatoGarmin, InBody,
                       CodigoLogin, Invitacion, LigaLogin, Plan, Sesion, CuentaBorrada, Subida, TokenOAuth, Usuario, AvisoOculto, Sincronizacion,
-                      NotificacionApagada, NotificacionEnviada, SuscripcionPush, Lectura, LecturaInbody, FormatoVisto, PasoLugar, Sello, UsoDiario, VestuarioPuesto, Viaje, ViajeTramo)
+                      NotificacionApagada, NotificacionEnviada, SuscripcionPush, Dispositivo, Lectura, LecturaInbody, FormatoVisto, PasoLugar, Sello, UsoDiario, VestuarioPuesto, Viaje, ViajeTramo)
 
 PALABRA = "BORRAR"
 
@@ -132,7 +132,7 @@ def borrar_cuenta(db: Session, u: Usuario, registrar: bool = True) -> None:
     db.execute(sa.delete(Invitacion).where(Invitacion.creada_por == uid))
     salidas.borrar_rutas_de(db, uid)
     for modelo in (CacheData, LigaLogin, CodigoLogin, Sesion, Consentimiento, DatoGarmin, FotoPerfil, Subida, Ajustes, Plan, InBody, ActividadManual,
-                   AvisoOculto, Sincronizacion, Logro, SuscripcionPush, NotificacionApagada, NotificacionEnviada, Lectura, LecturaInbody, FormatoVisto, VestuarioPuesto, UsoDiario):
+                   AvisoOculto, Sincronizacion, Logro, SuscripcionPush, Dispositivo, NotificacionApagada, NotificacionEnviada, Lectura, LecturaInbody, FormatoVisto, VestuarioPuesto, UsoDiario):
         db.execute(sa.delete(modelo).where(modelo.usuario_id == uid))
     db.delete(u)
     if registrar:   # `cuentas_borradas` cuenta personas que se fueron; las que nunca entraron (limpieza) no cuentan

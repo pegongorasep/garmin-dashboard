@@ -13,6 +13,8 @@ import json
 import logging
 import os
 import re
+import threading
+import time
 from concurrent.futures import ThreadPoolExecutor, wait
 from dataclasses import dataclass
 from datetime import timedelta
@@ -30,7 +32,7 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from dashboard import i18n
 
 from .db import deshacer
-from .modelos import NotificacionApagada, NotificacionEnviada, Sesion, SuscripcionPush, ahora
+from .modelos import NotificacionApagada, NotificacionEnviada, Dispositivo, Sesion, SuscripcionPush, ahora
 
 log = logging.getLogger("web.push")
 
@@ -182,10 +184,45 @@ class Envio:
     endpoint: str
     cabeceras: dict
     cuerpo: bytes
+    fcm: bool = False   # N3: el token de acceso se pone al mandar (en el hilo del envío), no al preparar
+
+
+URL_METADATA = "http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token"
+_candado_token = threading.Lock()
+_token_fcm: dict = {"valor": "", "vence": 0.0}
+
+
+def token_acceso(cliente: httpx.Client | None = None) -> str:
+    """Token OAuth de la cuenta de servicio de Cloud Run (servidor de metadatos), en caché hasta un minuto antes de vencer. "" si falla."""
+    with _candado_token:
+        if _token_fcm["valor"] and time.monotonic() < _token_fcm["vence"]:
+            return _token_fcm["valor"]
+        try:
+            r = (cliente or httpx).get(URL_METADATA, headers={"Metadata-Flavor": "Google"}, timeout=TOPE_S)
+            d = r.json() if r.status_code == 200 else {}
+            _token_fcm["valor"] = str(d.get("access_token", ""))
+            _token_fcm["vence"] = time.monotonic() + max(0, int(d.get("expires_in", 0)) - 60)
+        except Exception as e:   # noqa: BLE001
+            log.warning("push: token de FCM (%s)", type(e).__name__)
+            _token_fcm["valor"] = ""
+        return _token_fcm["valor"]
+
+
+def _uno_fcm(cliente: httpx.Client, e: Envio) -> int | None:
+    """FCM HTTP v1. Devuelve 404 si el token ya no sirve (404, UNREGISTERED o INVALID_ARGUMENT); un 403/401 propio no borra nada."""
+    acceso = token_acceso(cliente)
+    if not acceso:
+        return None
+    r = cliente.post(e.endpoint, content=e.cuerpo, headers={**e.cabeceras, "Authorization": f"Bearer {acceso}"})
+    if r.status_code == 400 and ("INVALID_ARGUMENT" in r.text or "UNREGISTERED" in r.text):
+        return 404
+    return 401 if r.status_code == 403 else r.status_code
 
 
 def _uno(cliente: httpx.Client, e: Envio) -> int | None:
     try:
+        if e.fcm:
+            return _uno_fcm(cliente, e)
         return cliente.post(e.endpoint, content=e.cuerpo, headers=e.cabeceras).status_code
     except Exception as e:   # noqa: BLE001  (red, TLS, tiempo: nunca truena; sin detalles en el log)
         log.warning("push: envío a un dispositivo (%s)", type(e).__name__)
@@ -260,9 +297,10 @@ def notificar_varios(db, settings, avisos: list, mandar=None) -> int:
             db.commit()   # nada abierto mientras se espera la red (un destinatario con el aviso apagado deja su lectura abierta)
         codigos = iter(mandar(todos) if todos else [])
         resultado = [[next(codigos, None) if e is not None else None for e in envios] for _, envios in preparados]
-        muertos = [d[0] for (destinos, _), cs in zip(preparados, resultado) for d, c in zip(destinos, cs) if c in _ESTADOS_BORRAR]
+        muertos = [d for (destinos, _), cs in zip(preparados, resultado) for d, c in zip(destinos, cs) if c in _ESTADOS_BORRAR]
         if muertos:
-            db.execute(delete(SuscripcionPush).where(SuscripcionPush.id.in_(muertos)))
+            db.execute(delete(SuscripcionPush).where(SuscripcionPush.id.in_([d[1] for d in muertos if d[0] == "web"])))
+            db.execute(delete(Dispositivo).where(Dispositivo.id.in_([d[1] for d in muertos if d[0] == "fcm"])))
             db.commit()
         return sum(1 for cs in resultado for c in cs if c is not None and 200 <= c < 300)
     except Exception as e:   # noqa: BLE001
@@ -290,9 +328,19 @@ def _vigentes(usuario_id: int):
         SuscripcionPush.usuario_id == usuario_id, Sesion.usuario_id == usuario_id, Sesion.expira > ahora())
 
 
-def puede_recibir(db, usuario, tipo: str) -> bool:
+def _vigentes_fcm(usuario_id: int):
+    """Sus dispositivos de la app nativa ligados a una sesión suya vigente."""
+    return select(Dispositivo).join(Sesion, Sesion.id == Dispositivo.sesion_id).where(
+        Dispositivo.usuario_id == usuario_id, Sesion.usuario_id == usuario_id, Sesion.expira > ahora())
+
+
+def puede_recibir(db, usuario, tipo: str, settings=None) -> bool:
     """¿Un aviso de ese tipo tendría a quién llegar? Para no calcular un texto caro en balde."""
-    return _quiere(db, usuario, tipo) and db.scalars(_vigentes(usuario.id).limit(1)).first() is not None
+    if not _quiere(db, usuario, tipo):
+        return False
+    if db.scalars(_vigentes(usuario.id).limit(1)).first() is not None:
+        return True
+    return (settings is None or bool(settings.fcm_proyecto)) and db.scalars(_vigentes_fcm(usuario.id).limit(1)).first() is not None
 
 
 def _preparar(db, settings, a: Aviso):
@@ -306,11 +354,13 @@ def _preparar(db, settings, a: Aviso):
     if not _quiere(db, usuario, a.tipo):
         return None
     filas = db.execute(_vigentes(uid)).scalars().all()
-    destinos = [(f.id, f.endpoint, f.p256dh, f.auth) for f in filas]
-    malos = [d[0] for d in destinos if not host_permitido(d[1])]
-    destinos = [d for d in destinos if d[0] not in malos]
+    destinos = [("web", f.id, f.endpoint, f.p256dh, f.auth) for f in filas]
+    malos = [d[1] for d in destinos if not host_permitido(d[2])]
+    destinos = [d for d in destinos if d[1] not in malos]
     if malos:
         db.execute(delete(SuscripcionPush).where(SuscripcionPush.id.in_(malos)))
+    if settings.fcm_proyecto:
+        destinos += [("fcm", f.id, f.plataforma, f.token, None) for f in db.execute(_vigentes_fcm(uid)).scalars().all()]
     if not destinos:
         db.commit()
         return None
@@ -327,7 +377,10 @@ def _preparar(db, settings, a: Aviso):
     db.commit()   # se suelta la transacción antes de tocar la red
 
     envios = []
-    for _, endpoint, p256dh, auth in destinos:
+    for clase, _, endpoint, p256dh, auth in destinos:
+        if clase == "fcm":
+            envios.append(_envio_fcm(settings, endpoint, p256dh, titulo, cuerpo, a, payload))
+            continue
         try:
             envios.append(Envio(endpoint, {"Authorization": cabecera_vapid(settings, endpoint), "Content-Encoding": "aes128gcm",
                                             "Content-Type": "application/octet-stream", "TTL": str(TTL_URGENTE_S if a.urgente else TTL_S),
@@ -337,6 +390,43 @@ def _preparar(db, settings, a: Aviso):
             log.warning("push: armar el envío de un dispositivo (%s)", type(e).__name__)
             envios.append(None)
     return destinos, envios
+
+
+def _envio_fcm(settings, plataforma: str, token: str, titulo: str, cuerpo: str, a: Aviso, payload: bytes) -> Envio:
+    """Mensaje FCM HTTP v1: `notification` {title, body} y `data` {url, tipo, tag} (el contrato de la app, REQUISITOS_NATIVA §8)."""
+    d = json.loads(payload)
+    tag = d.get("tag", "")
+    msg = {"token": token, "notification": {"title": d["titulo"], "body": d["cuerpo"]},
+           "data": {"url": d["url"], "tipo": d.get("tipo", ""), "tag": tag},
+           "android": {"priority": "HIGH" if a.urgente else "NORMAL", "ttl": f"{TTL_URGENTE_S if a.urgente else TTL_S}s",
+                       "notification": {"tag": tag} if tag else {}},
+           "apns": {"headers": {"apns-priority": "10" if a.urgente else "5", **({"apns-collapse-id": tag[:64]} if tag else {})}}}
+    return Envio(f"https://fcm.googleapis.com/v1/projects/{settings.fcm_proyecto}/messages:send", {"Content-Type": "application/json"},
+                 json.dumps({"message": msg}, ensure_ascii=False).encode(), fcm=True)
+
+
+# --- dispositivos nativos ---
+
+PLATAFORMAS = ("android", "ios")
+
+
+def registrar_dispositivo(db, usuario_id: int, sesion_id: str, token: str, plataforma: str) -> None:
+    """Upsert por token (si era de otra cuenta, cambia de dueño). Máximo 10 por persona. Hace commit."""
+    fila = db.scalar(select(Dispositivo).where(Dispositivo.token == token))
+    if fila is None:
+        db.add(Dispositivo(usuario_id=usuario_id, sesion_id=sesion_id, token=token, plataforma=plataforma))
+    else:
+        fila.usuario_id, fila.sesion_id, fila.plataforma, fila.ultimo_uso = usuario_id, sesion_id, plataforma, ahora()
+    db.flush()
+    todos = db.scalars(select(Dispositivo).where(Dispositivo.usuario_id == usuario_id).order_by(Dispositivo.ultimo_uso.desc(), Dispositivo.id.desc())).all()
+    for viejo in todos[MAX_POR_PERSONA:]:
+        db.delete(viejo)
+    db.commit()
+
+
+def quitar_dispositivo(db, usuario_id: int, token: str) -> None:
+    db.execute(delete(Dispositivo).where(Dispositivo.token == token, Dispositivo.usuario_id == usuario_id))
+    db.commit()
 
 
 # --- suscripciones ---

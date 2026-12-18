@@ -33,6 +33,7 @@ class Settings:
     github_app_private_key: str = ""
     fotos_bucket: str = ""           # FOTOS_BUCKET: bucket privado de las fotos del chat; vacío = carpeta local
     fotos_dir: str = ""              # FOTOS_DIR: carpeta local (vacío = web/fotos_dev/)
+    fcm_proyecto: str = ""           # FCM_PROYECTO: proyecto de Firebase para el push nativo; vacío = sin FCM
     extra: dict = field(default_factory=dict)
 
     def __post_init__(self):

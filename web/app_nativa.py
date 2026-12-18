@@ -13,7 +13,7 @@ from sqlalchemy import select
 
 from dashboard import i18n
 
-from . import auth, avisos, google, onboarding, salidas
+from . import auth, avisos, google, onboarding, push, salidas
 from .deps import cuerpo, get_db
 from .modelos import ActividadManual, Usuario, ahora
 
@@ -194,4 +194,31 @@ def borrar_salida(salida_id: str, request: Request, db=Depends(get_db)):
     salidas.borrar_ruta(db, fila.id)
     db.delete(fila)
     db.commit()
+    return {"ok": True}
+
+
+# --- push nativo (N3) ---
+
+@router.post("/api/app/dispositivo")
+def registrar_dispositivo(request: Request, db=Depends(get_db)):
+    u = _dueno(request, db)
+    if u is None:
+        return _sin_sesion()
+    d = _json(request)
+    token, plataforma = d.get("token_fcm"), d.get("plataforma")
+    if not isinstance(token, str) or not 20 <= len(token) <= 500 or plataforma not in push.PLATAFORMAS:
+        return _error()
+    push.registrar_dispositivo(db, u.id, auth.hash_token(request.cookies.get(auth.COOKIE_SESION)), token, plataforma)
+    return {"ok": True}
+
+
+@router.delete("/api/app/dispositivo")
+def quitar_dispositivo(request: Request, db=Depends(get_db)):
+    u = _dueno(request, db)
+    if u is None:
+        return _sin_sesion()
+    token = _json(request).get("token_fcm")
+    if not isinstance(token, str) or not token:
+        return _error()
+    push.quitar_dispositivo(db, u.id, token)
     return {"ok": True}

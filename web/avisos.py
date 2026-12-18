@@ -208,7 +208,7 @@ def _sesion_cumplida(db, settings, u: Usuario, actividad: dict, ahora_utc) -> bo
     """`cumple_sesion` con el data.json recién calculado. Un fallo del cálculo deja el aviso simple."""
     from . import calculo   # aquí adentro: calculo -> cambios -> avisos
     try:
-        if not settings.cookie_segura or not push.puede_recibir(db, u, "corrida"):   # nadie lo recibiría: no se calcula
+        if not settings.cookie_segura or not push.puede_recibir(db, u, "corrida", settings):   # nadie lo recibiría: no se calcula
             return False
         return cumple_sesion(calculo.calcular_base(db, u, ahora_utc), actividad)
     except Exception as e:   # noqa: BLE001
