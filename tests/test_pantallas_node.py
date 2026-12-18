@@ -196,7 +196,8 @@ def caso_i(web_ctx):
     """Barra Viajes | Entreno (interruptor): con plan, #viaje y los cuatro segmentos de Entreno; el segmento activo sigue a la ruta."""
     m = Mundo(web_ctx)
     _, cl = m.persona("Entrena", con_datos=True)
-    return m, cl, ["#viaje", "#hoy", "#plan", "#progreso", "#progreso/cuerpo", "#juntos", "#progreso/viaje"], {"#viaje": {"saludo": ".hoy-saludo-fila .card-mas", "linea": ".hoy-linea"}}
+    m.viaje(cl)
+    return m, cl, ["#viaje", "#hoy", "#plan", "#progreso", "#progreso/cuerpo", "#juntos", "#progreso/viaje", "#viaje/mio"], {"#viaje": {"saludo": ".hoy-saludo-fila .card-mas", "linea": ".hoy-linea"}, "#viaje/mio": {"mapa": ".v-mapa", "nivel": "#v-nivel-pas"}}
 
 
 def caso_j(web_ctx):

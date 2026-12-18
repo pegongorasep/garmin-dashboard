@@ -1362,3 +1362,21 @@ const antes = hay(); s[0].toca("click"); const uno = hay(); s[1].toca("click"); 
 console.log(JSON.stringify([antes, uno, otro, hay()]));
 """)
     assert r == [0, 1, 1, 0]
+
+
+@con_node
+def test_pasaporte_con_la_barra_nueva_solo_pone_por_ganar_lo_que_va_en_camino_y_pliega_el_resto():
+    r = _escenario(PASAPORTE + """
+globalThis.navViajes = () => true;
+const marca = (q, p) => ({ ...q, por_ganar: p });
+const e = libro([a.id], [{ pais: "yucatan", nombre: "Yucatán", cuenta: "1 de 3", sellos: [a, marca(falta, true), marca(lejos, false)] }]);
+abrir();
+const partes = raiz.querySelectorAll(".p-sellos");
+const ids = (n) => n.querySelectorAll(".p-slot").map((s) => s.attrs["data-id"]);
+const ganar = ids(partes[1]), todos = raiz.querySelectorAll(".p-todos").length, resto = ids(partes[2]);
+const e2 = libro([a.id], [{ pais: "yucatan", nombre: "Yucatán", cuenta: "1 de 2", sellos: [a, marca(lejos, false)] }]);
+VIAJE.pintar(raiz, e2, { estado: { nivel: "pasaporte" } });
+console.log(JSON.stringify({ ganar, todos, resto, titulos: raiz.querySelectorAll("h3").length }));
+""")
+    assert r["ganar"] == ["yucatan/izamal/p"] and r["todos"] == 1 and r["resto"] == ["yucatan/campeche/p"]
+    assert r["titulos"] == 1   # sin nada en camino no sale «por ganar»: solo «Mi pasaporte»

@@ -21,7 +21,7 @@ import viaje as datos_viaje
 from dashboard import viaje as v
 from dashboard.fechas import lunes
 
-from . import ajustes_web, grupos, perfil, tubo, vestuario, viaje_km, viaje_lugares
+from . import ajustes_web, grupos, interruptor, perfil, tubo, vestuario, viaje_km, viaje_lugares
 from .deps import actual, formulario, get_db
 from .modelos import Grupo, MiembroGrupo, Sello, Viaje, ViajeTramo
 from .viaje import SEMANAS_META, _lado, _t, filas_viaje, pasaporte, respuesta_viaje, textos_viaje
@@ -578,7 +578,8 @@ def armar(db: Session, request: Request, usuario, grupo: Grupo, admin: bool, pai
 def _pasaporte_de(db: Session, request: Request, usuario, hoy: date) -> dict:
     """El pasaporte personal de quien mira (el mismo de `/api/viaje`); nunca el de otro miembro."""
     mio = viaje_personal(db, usuario)
-    return pasaporte(db, request, usuario, hoy, rutas_inscritas(db, mio), rutas_inscritas(db, mio, "regreso"))
+    return pasaporte(db, request, usuario, hoy, rutas_inscritas(db, mio), rutas_inscritas(db, mio, "regreso"),
+                      por_ganar=interruptor.viajes(usuario))
 
 
 @router.get("/api/grupos/{gid}/viaje")

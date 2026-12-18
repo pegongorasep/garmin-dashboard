@@ -617,9 +617,16 @@ const VIAJE = (() => {
 
     const faltan = hojas.map((x) => ({ x, falta: x.sellos.filter((q) => !q.hecho) })).filter((y) => y.falta.length);
     const mias = mios.length ? parte("p-t-mio", pares(mios)) : h("div", { class: "p-centro", role: "group", "aria-labelledby": "p-t-mio" }, h("p", {}, T("sitio.viaje.pas_vacio")));
-    const porGanar = parte("p-t-falta", faltan.flatMap(({ x, falta }) => [h("div", { class: "p-pais" }, `${x.nombre} · ${x.cuenta}`, x.variante ? h("small", {}, x.variante) : null, x.completo ? h("small", { class: "p-completo" }, T("sitio.viaje.pas_completo")) : null), ...pares(falta)]));
-    const hoja = h("div", { class: "p-hoja" }, cab(T("sitio.viaje.pas_mio"), pas.texto_total, "p-t-mio"), mias,
-      cab(T("sitio.viaje.pas_por_ganar"), "", "p-t-falta"), porGanar);
+    const nombrePais = (x) => [h("div", { class: "p-pais" }, `${x.nombre} · ${x.cuenta}`, x.variante ? h("small", {}, x.variante) : null, x.completo ? h("small", { class: "p-completo" }, T("sitio.viaje.pas_completo")) : null)];
+    const lista = (grupos) => grupos.flatMap(({ x, falta }) => [...nombrePais(x), ...pares(falta)]);
+    // Con la barra nueva (Viajes): «Por ganar» solo trae lo que va en camino; el resto de sellos, plegado debajo (Python marca `por_ganar`).
+    const nuevo = typeof navViajes === "function" && navViajes() && hojas.some((x) => x.sellos.some((q) => "por_ganar" in q));
+    const enCamino = nuevo ? faltan.map(({ x, falta }) => ({ x, falta: falta.filter((q) => q.por_ganar) })).filter((y) => y.falta.length) : faltan;
+    const resto = nuevo ? faltan.map(({ x, falta }) => ({ x, falta: falta.filter((q) => !q.por_ganar) })).filter((y) => y.falta.length) : [];
+    const nResto = resto.reduce((n, y) => n + y.falta.length, 0);
+    const porGanar = enCamino.length || !nuevo ? [cab(T("sitio.viaje.pas_por_ganar"), "", "p-t-falta"), parte("p-t-falta", lista(enCamino))] : [];
+    const todos = nResto ? [DS.desplegable({ titulo: T("sitio.viaje.pas_ver_todos", { n: nResto }), liga: true, clase: "p-todos" }, parte("p-t-todos", lista(resto)))] : [];
+    const hoja = h("div", { class: "p-hoja" }, cab(T("sitio.viaje.pas_mio"), pas.texto_total, "p-t-mio"), mias, ...porGanar, ...todos);
     return h("section", { class: "v-card p-card" }, hoja);
   }
 

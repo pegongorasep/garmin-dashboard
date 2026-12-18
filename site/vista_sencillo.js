@@ -188,7 +188,7 @@ function renderSencilloMio() {
   const raiz = $("vista-viaje");
   ++sencilloTurno;
   subProgreso = "viaje";
-  raiz.replaceChildren(h("div", { class: "ancha" }, DS.boton(T("sitio.sencillo.volver"), { variante: "texto", chico: true, onclick: () => { location.hash = "#viaje"; } })),
+  raiz.replaceChildren(h("div", { class: "ancha" }, DS.boton(navViajes() ? `← ${T("sitio.viajes.volver")}` : T("sitio.sencillo.volver"), { variante: "texto", chico: true, onclick: () => { location.hash = "#viaje"; } })),
     h("div", { class: "sub", id: "prog-viaje" }));
   abrirViaje();
 }

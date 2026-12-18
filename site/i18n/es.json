@@ -1105,6 +1105,7 @@
 "sitio.viaje.pas_mio": "Mi pasaporte",
 "sitio.viaje.pas_por_ganar": "Sellos por ganar",
 "sitio.viaje.pas_vacio": "Aún no tienes sellos. Termina una ruta para ganar el primero.",
+"sitio.viaje.pas_ver_todos": "Ver todos los sellos ({n}) ›",
 "sitio.viaje.paso": "Pasaste por {lugar}",
 "sitio.viaje.recomendada": "Recomendada",
 "sitio.viaje.rutas_t": "Rutas",

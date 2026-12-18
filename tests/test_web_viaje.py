@@ -1041,3 +1041,14 @@ def test_monito_en_un_sello_de_grupo_y_consultas_constantes(web_ctx):
         db.add(PasoLugar(usuario_id=uid, pais="camino_primitivo", ruta="lugo", clave="p", lugar="grado", fecha=D(2026, 11, 24)))
         db.commit()
     assert consultas() == pocas
+
+
+# --- Viajes V5: `por_ganar` solo con interruptor ---------------------------------------------------------------------------------
+def test_pasaporte_por_ganar_solo_con_interruptor(web_ctx):
+    uid, cl = listo(web_ctx, "v5@x.test")   # cuenta .test: tiene el interruptor
+    elegir(cl, "izamal")
+    sellos = {x["ruta"]: x for x in cl.get("/api/viaje").json()["pasaporte"]["hojas"][0]["sellos"]}
+    assert sellos["izamal"]["por_ganar"] is True and sellos["chichen"]["por_ganar"] is False
+    _, otro = listo(web_ctx, "v5b@x.com")   # sin interruptor: la respuesta no cambia
+    elegir(otro, "izamal")
+    assert all("por_ganar" not in x for x in otro.get("/api/viaje").json()["pasaporte"]["hojas"][0]["sellos"])
