@@ -48,7 +48,7 @@ def test_dashboard_de_pedro_importado_igual_al_de_build(web_ctx):
     uid = usuario_pedro(web_ctx)
     with web_ctx.sesiones() as db:
         importar.importar_carpeta(db, db.get(Usuario, uid), ROOT, salt="42")
-        web = calculo.calcular(db, db.get(Usuario, uid), AHORA_UTC)
+        web = calculo.calcular(db, db.get(Usuario, uid), ahora_utc=AHORA_UTC)
         assert validar.problemas(web) == []
         assert "serie" not in json.dumps(web)
     # diferencias permitidas: ui.menu (lista de la web), ui.repo_estado (None si no hay repo)
@@ -70,7 +70,7 @@ def test_el_orden_de_las_filas_guardadas_no_cambia_el_resultado(web_ctx):
     with web_ctx.sesiones() as db:
         importar.importar_carpeta(db, db.get(Usuario, uid), ROOT, salt="42")
         u = db.get(Usuario, uid)
-        antes = norm(calculo.calcular(db, u, AHORA_UTC))
+        antes = norm(calculo.calcular(db, u, ahora_utc=AHORA_UTC))
         cache = db.get(CacheData, uid)
         db.delete(cache)
         filas = db.query(DatoGarmin).all()
@@ -82,7 +82,7 @@ def test_el_orden_de_las_filas_guardadas_no_cambia_el_resultado(web_ctx):
         for tipo, clave, c in contenidos:
             db.add(DatoGarmin(usuario_id=uid, tipo=tipo, clave=clave, contenido=c))
         db.commit()
-        assert norm(calculo.calcular(db, u, AHORA_UTC)) == antes
+        assert norm(calculo.calcular(db, u, ahora_utc=AHORA_UTC)) == antes
 
 
 @pytest.mark.skipif(not HAY_DATOS, reason="no hay datos personales")
@@ -91,12 +91,12 @@ def test_cache_se_reusa_y_se_invalida(web_ctx):
     with web_ctx.sesiones() as db:
         importar.importar_carpeta(db, db.get(Usuario, uid), ROOT, salt="42")
         u = db.get(Usuario, uid)
-        calculo.calcular(db, u, AHORA_UTC)
+        calculo.calcular(db, u, ahora_utc=AHORA_UTC)
         h1 = db.get(CacheData, uid).huella
-        calculo.calcular(db, u, AHORA_UTC)
+        calculo.calcular(db, u, ahora_utc=AHORA_UTC)
         assert db.get(CacheData, uid).huella == h1
         # cambia el día local -> otra huella
-        calculo.calcular(db, u, datetime(2026, 11, 26, 18, 0))
+        calculo.calcular(db, u, ahora_utc=datetime(2026, 11, 26, 18, 0))
         assert db.get(CacheData, uid).huella != h1
         # una subida nueva -> otra huella
         h2 = db.get(CacheData, uid).huella
@@ -104,7 +104,7 @@ def test_cache_se_reusa_y_se_invalida(web_ctx):
         d.contenido = {**d.contenido, "pulled_at": "2030-01-01"}
         d.actualizado = datetime(2030, 1, 1)
         db.commit()
-        calculo.calcular(db, u, datetime(2026, 11, 26, 18, 0))
+        calculo.calcular(db, u, ahora_utc=datetime(2026, 11, 26, 18, 0))
         assert db.get(CacheData, uid).huella != h2
 
 
@@ -216,7 +216,7 @@ def test_semanas_del_plan_web_y_build_traen_las_mismas_claves(web_ctx):
     uid = usuario_pedro(web_ctx)
     with web_ctx.sesiones() as db:
         importar.importar_carpeta(db, db.get(Usuario, uid), ROOT, salt="42")
-        web = calculo.calcular(db, db.get(Usuario, uid), AHORA_UTC)
+        web = calculo.calcular(db, db.get(Usuario, uid), ahora_utc=AHORA_UTC)
     esp = esperado()["plan"]["semanas"]
     assert [sorted(w) for w in web["plan"]["semanas"]] == [sorted(w) for w in esp]
     assert any("cumplimiento" in w for w in web["plan"]["semanas"]) and all("estados" in w for w in web["plan"]["semanas"] if "progreso" not in w or "cumplimiento" in w)

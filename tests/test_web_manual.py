@@ -117,7 +117,7 @@ def test_una_a_mano_cuenta_en_la_semana_y_la_nota_no_sale(web_ctx):
     with web_ctx.sesiones() as db:
         fila(db, uid, nota="NOTA-PRIVADA-123", tipo="crossfit", distancia_m=None, esfuerzo=8)
         fila(db, uid, tipo="correr", fecha=date(2026, 11, 23))
-        salida = calculo.calcular(db, db.get(Usuario, uid), AHORA_UTC)
+        salida = calculo.calcular(db, db.get(Usuario, uid), ahora_utc=AHORA_UTC)
     assert validar.problemas(salida) == []
     assert "NOTA-PRIVADA-123" not in json.dumps(salida, ensure_ascii=False)
     sem = salida["semanas_hoy"][salida["semana_hoy_idx"]]
@@ -143,7 +143,7 @@ def test_garmin_y_a_mano_el_mismo_dia_no_se_juntan(web_ctx):
 
 def test_tarjeta_del_grupo_cuenta_la_manual(web_ctx, monkeypatch):
     original = calculo.calcular   # reloj fijo: la tarjeta calcula «ahora» con el miércoles de AHORA_UTC
-    monkeypatch.setattr(calculo, "calcular_base", lambda db, u, ahora_utc=None, *a, **k: original(db, u, AHORA_UTC, *a, **k))
+    monkeypatch.setattr(calculo, "calcular_base", lambda db, u, ahora_utc=None, **k: original(db, u, ahora_utc=AHORA_UTC, **k))
     uid, cl = listo(web_ctx, con_plan=False)   # el reloj de `listo` es el miércoles 2026-11-25
     with web_ctx.sesiones() as db:
         u = db.get(Usuario, uid)

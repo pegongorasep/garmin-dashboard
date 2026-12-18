@@ -171,7 +171,7 @@ const VIAJE = (() => {
    *  el camino. Los corredores se dibujan aparte (`ponerCorredor`). Con `geo.rep` ({n, k}: cuántos botones de repetir y unidades del mapa por
    *  px) aquí se escoge su esquina (`geo.esquina`) y las etiquetas tampoco quedan debajo. Con `geo.reg` (el regreso de la única ruta) `km` se
    *  cuenta desde el destino: lo recorrido sale de allá y los km de cada lugar también. */
-  function mapaSVG(d, rs, ruta, km, todo, alt, tramos, geo = {}) {
+  function mapaSVG({ d, rs, ruta, km, todo, alt, tramos, geo = {} }) {
     const mp = d.mapa, ini = mp.inicio;
     const pr = proyDe(d, rs, todo);   // una sola ruta va más abajo: arriba cabe el corredor
     const z = !todo && geo.z > 1 ? geo.z : 1, u = 1 / z;   // acercado: lo que se dibuja a mano se achica z veces en el mapa para verse igual de grande en pantalla
@@ -935,7 +935,7 @@ const VIAJE = (() => {
       if (reps.length && !tapa && !solo) geo.rep = { n: reps.length, k: W / (mapa.clientWidth || 288) / zk };
       geo.reg = reg;
       geo.datos = !mira.todo && v.datos ? v.datos : null;
-      mapa.innerHTML = mapaSVG(d, mira.todo ? d.rutas : [x], x, v.km, mira.todo, mira.todo ? d.textos.mapa_alt : v.mapa_alt, tramos, geo);
+      mapa.innerHTML = mapaSVG({ d, rs: mira.todo ? d.rutas : [x], ruta: x, km: v.km, todo: mira.todo, alt: mira.todo ? d.textos.mapa_alt : v.mapa_alt, tramos, geo });
       const svg = mapa.querySelector ? mapa.querySelector("svg") : null;
       if (mapa.setAttribute) mapa.setAttribute("class", "v-mapa" + (geo.vb ? ` v-pan v-pan-${geo.eje === "x" ? "x" : "xy"}` : ""));
       if (svg && svg.addEventListener) {

@@ -247,7 +247,50 @@ def contar_grupos(db: Session, usuario: Usuario, pref: str = "", grupos: list | 
     return db.scalar(select(func.count()).select_from(MiembroGrupo).where(MiembroGrupo.usuario_id == usuario.id)) or 0
 
 
-def calcular(db: Session, usuario: Usuario, ahora_utc: datetime | None = None, pref: str = "", idioma: str | None = None,
+def _ui_recordatorio(cfg: dict, ahora_naive: datetime, pref: str) -> dict:
+    """`ui.recordatorio_corrida`: quien no tiene repo puede anotar su corrida de hoy a mano (fecha local de la persona)."""
+    fecha = hora.local(ahora_naive, cfg["timezone"]).date().isoformat()
+    return {"fecha": fecha, "url": f"{pref}/actividad/nueva?tipo=correr&fecha={fecha}"}
+
+
+def _ui_viaje(db: Session, usuario: Usuario, salida: dict, base: dict, cfg: dict, hechos, n_grupos: int, ahora_naive: datetime) -> None:
+    """Tu viaje en Hoy (`ui.entreno`, `ui.viaje`, `ui.viajes_grupo`, `ui.sencillo`, `ui.hoy_linea`); solo la propia persona. Nunca tumba el data.json."""
+    if interruptor.viajes(usuario):   # ¿hay Entreno (la otra pestaña)? solo la propia persona
+        salida["ui"]["entreno"] = primer_inicio.entreno(db, usuario, hechos.plan)
+        salida["ui"]["entreno_plan"] = hechos.plan
+    # fuera de la caché y solo de la propia persona; sin Hoy en modo inicial (`hechos.actividad`). Nunca tumba el data.json.
+    hoy_viaje = hora.hoy_de(ahora_naive, cfg)
+    estado_viaje = viaje_estado.para_hoy(db, usuario, hoy_viaje, hechos.saltados, hechos.actividad, cfg["idioma"])
+    if estado_viaje is not None:
+        salida["ui"]["viaje"] = estado_viaje
+        _viaje_en_tu_semana(db, usuario, salida, estado_viaje)
+    if n_grupos:
+        de_grupo = viaje_grupo.para_hoy(db, usuario, hoy_viaje, cfg["idioma"])
+        if de_grupo:
+            salida["ui"]["viajes_grupo"] = de_grupo
+    if (usuario.uso or "") == "sencillo" or interruptor.viajes(usuario):   # el orden y estado de la pantalla única (reusa lo de arriba)
+        from . import viaje_sencillo
+        salida["ui"]["sencillo"] = viaje_sencillo.armar(db, usuario, hoy_viaje, estado_viaje, salida["ui"].get("viajes_grupo") or [], cfg["idioma"])
+    if interruptor.viajes(usuario) and hechos.plan:   # la línea de hoy de Viajes (V2); pura, nunca tumba el data.json
+        from . import viaje_sencillo
+        try:
+            linea = viaje_sencillo.linea_hoy(base, estado_viaje, salida["ui"].get("viajes_grupo") or [], cfg["idioma"])
+        except Exception:   # noqa: BLE001 - Viajes no depende de esta línea
+            log.exception("ui.hoy_linea de usuario %s", usuario.id)
+            linea = None
+        if linea:
+            salida["ui"]["hoy_linea"] = linea
+
+
+def _validar(salida: dict, uid: int) -> None:
+    """Revisa la lista blanca del data.json; si algo no cumple, lo registra y truena con DataInvalido."""
+    problemas = validar.problemas(salida)
+    if problemas:
+        log.error("data.json de usuario %s no cumple la lista blanca: %s", uid, problemas)
+        raise DataInvalido(problemas)
+
+
+def calcular(db: Session, usuario: Usuario, *, ahora_utc: datetime | None = None, pref: str = "", idioma: str | None = None,
              sync: dict | None = None, editable: bool = True, registrar: bool = False, viaje: bool = False) -> dict:
     """data.json de la persona (con el aviso de repo atrasado, que no se guarda en la caché porque depende de la hora).
     `registrar`: solo cuando la propia persona lo pide, anota sus logros nuevos (`logros.py`); `ui.logros` (contadores) va siempre.
@@ -258,7 +301,7 @@ def calcular(db: Session, usuario: Usuario, ahora_utc: datetime | None = None, p
     # las actividades a mano y lo que Hoy necesita de grupos, avisos y pasos (`primer_inicio.hechos_de`).
     aj = db.get(Ajustes, usuario.id)
     cfg = config_de(db, usuario, idioma=idioma, aj=aj)
-    uid, repo_id = usuario.id, usuario.repo_id
+    uid = usuario.id
     base = _calcular_cacheado(db, usuario, ahora_utc, idioma, aj=aj, cfg=cfg)
     conteo = logros.registrar(db, uid, base) if registrar else None
     ahora_naive = ahora_utc or ahora()
@@ -274,49 +317,18 @@ def calcular(db: Session, usuario: Usuario, ahora_utc: datetime | None = None, p
                              "carrera_url": f"{pref}/actividad/carrera" if editable else None, "primer_inicio": primer_inicio.de(db, usuario, pref, editable, hechos),
                              "vacios": primer_inicio.vacios(db, usuario, base["ui"]["sin_plan"], pref, editable, hechos),
                              **({"sync": sync} if sync is not None and not pref else {})}}
-    recordatorio = None
-    if editable and not repo_id:
-        fecha = hora.local(ahora_naive, cfg["timezone"]).date().isoformat()
-        recordatorio = {"fecha": fecha, "url": f"{pref}/actividad/nueva?tipo=correr&fecha={fecha}"}
-    salida["ui"]["recordatorio_corrida"] = recordatorio
+    salida["ui"]["recordatorio_corrida"] = _ui_recordatorio(cfg, ahora_naive, pref) if editable and not usuario.repo_id else None
     if not pref:
         salida["ui"]["zona"] = cfg["timezone"]   # el JS la compara con la del teléfono (`POST /api/zona`); al coach no se le manda
     if viaje and not pref:
-        if interruptor.viajes(usuario):   # ¿hay Entreno (la otra pestaña)? solo la propia persona
-            salida["ui"]["entreno"] = primer_inicio.entreno(db, usuario, hechos.plan)
-            salida["ui"]["entreno_plan"] = hechos.plan
-        # fuera de la caché y solo de la propia persona; sin Hoy en modo inicial (`hechos.actividad`). Nunca tumba el data.json.
-        hoy_viaje = hora.hoy_de(ahora_naive, cfg)
-        estado_viaje = viaje_estado.para_hoy(db, usuario, hoy_viaje, hechos.saltados, hechos.actividad, cfg["idioma"])
-        if estado_viaje is not None:
-            salida["ui"]["viaje"] = estado_viaje
-            _viaje_en_tu_semana(db, usuario, salida, estado_viaje)
-        if n_grupos:
-            de_grupo = viaje_grupo.para_hoy(db, usuario, hoy_viaje, cfg["idioma"])
-            if de_grupo:
-                salida["ui"]["viajes_grupo"] = de_grupo
-        if (usuario.uso or "") == "sencillo" or interruptor.viajes(usuario):   # el orden y estado de la pantalla única (reusa lo de arriba)
-            from . import viaje_sencillo
-            salida["ui"]["sencillo"] = viaje_sencillo.armar(db, usuario, hoy_viaje, estado_viaje, salida["ui"].get("viajes_grupo") or [], cfg["idioma"])
-        if interruptor.viajes(usuario) and hechos.plan:   # la línea de hoy de Viajes (V2); pura, nunca tumba el data.json
-            from . import viaje_sencillo
-            try:
-                linea = viaje_sencillo.linea_hoy(base, estado_viaje, salida["ui"].get("viajes_grupo") or [], cfg["idioma"])
-            except Exception:   # noqa: BLE001 - Viajes no depende de esta línea
-                log.exception("ui.hoy_linea de usuario %s", uid)
-                linea = None
-            if linea:
-                salida["ui"]["hoy_linea"] = linea
+        _ui_viaje(db, usuario, salida, base, cfg, hechos, n_grupos, ahora_naive)
     salida["ui"]["logros"] = logros.resumen(db, uid, base, conteo=conteo)   # fuera de la caché: los contadores no quedan viejos
     salida["ui"].update(_ui_saltos(cfg, salida["ui"], ahora_naive, editable))
     # También fuera de la caché: se van al marcarlos vistos. El coach no los ve: son del atleta y siguen pendientes.
-    avisos = [] if pref else cambios.avisos_de(db, usuario.id, base.get("idioma") or "es")
+    avisos = [] if pref else cambios.avisos_de(db, uid, base.get("idioma") or "es")
     if avisos:
         salida["avisos"] = avisos
-    problemas = validar.problemas(salida)
-    if problemas:
-        log.error("data.json de usuario %s no cumple la lista blanca: %s", usuario.id, problemas)
-        raise DataInvalido(problemas)
+    _validar(salida, uid)
     return con_prefijo(salida, pref) if pref else salida
 
 

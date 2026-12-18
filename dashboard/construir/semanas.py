@@ -57,7 +57,7 @@ def detalle_marcas(w: dict, ini: date | None, config: dict, marcas: list) -> dic
     return out
 
 
-def _cuadro(w: dict, ini, zonas: list, hoy: date, por_inicio: dict, config: dict, ritmo) -> dict:
+def _cuadro(w: dict, ini, zonas: list, hoy: date, *, por_inicio: dict, config: dict, ritmo) -> dict:
     """El cuadro de una semana del plan puesta en el lunes `ini` (None = no le toca fecha): sesiones, marcas, avance y estados."""
     cw = convert_week(w, zonas)
     marca = marca_semana(w, ini, config)
@@ -98,7 +98,7 @@ def semanas_plan(plan: dict, zonas: list, hoy: date, semanas_hoy: list, config: 
     for i, n in enumerate(sec):
         if n is not None and (n not in lunes or monday(inicio) + timedelta(weeks=i) <= monday(hoy)):
             lunes[n] = monday(inicio) + timedelta(weeks=i)   # una semana repetida: la última que ya empezó
-    return [_cuadro(w, lunes.get(w["n"]), zonas, hoy, por_inicio, config, ritmo) for w in plan["weeks"]]
+    return [_cuadro(w, lunes.get(w["n"]), zonas, hoy, por_inicio=por_inicio, config=config, ritmo=ritmo) for w in plan["weeks"]]
 
 
 def calendario_plan(plan: dict, zonas: list, hoy: date, semanas_hoy: list, config: dict, ritmo=None):
@@ -124,7 +124,7 @@ def calendario_plan(plan: dict, zonas: list, hoy: date, semanas_hoy: list, confi
         if w is None:
             continue
         pasada = any(m == n and lunes_de(j) <= monday(hoy) for j, m in reales if j > i)   # otra vuelta de su número ya empezó
-        out.append({**_cuadro(w, ini, zonas, hoy, por_inicio, config, ritmo), "inicio": ini.isoformat(), "repetida": n in vistas,
+        out.append({**_cuadro(w, ini, zonas, hoy, por_inicio=por_inicio, config=config, ritmo=ritmo), "inicio": ini.isoformat(), "repetida": n in vistas,
                     "actual": ini == monday(hoy), "pasada": pasada, "editable": not pasada})
         vistas.add(n)
     for q in sorted(quitadas, key=lambda w: w["n"]):   # en su lugar: tras la última semana de número menor

@@ -574,7 +574,7 @@ def generar_v6(entrada: dict) -> dict:
             d = min(dias - (kind == "carrera"), max(d, math.ceil(T / ts)))
         minutos = _carrera_semana(T, d, ts) if kind == "carrera" else repartir(T, d, ts, tope_lg)
         esc = u["escalera"][escalon_en(n, tipos, e0, dias)] if nivel == "empezando" else None
-        sesiones = _armar_semana(n, kind, minutos, esc, e, calidad, ciclo, intensos_altos, carrera, T, n0 or 1)
+        sesiones = _armar_semana(n, kind, minutos, esc, e, calidad, ciclo, intensos_altos, carrera, T, n0=n0 or 1)
         w = {"n": n, "block": (n - 1) // u["ciclo"] + 1, "kind": "carga" if kind == "carga" else "descarga", "focus": "", "sessions": sesiones}
         if kind in ("carrera", "taper"):
             w["evento"] = "carrera" if kind == "carrera" else "descarga_carrera"
@@ -602,7 +602,7 @@ def _carrera_semana(T: int, d: int, ts: int | None) -> list:
     return [base + (1 if i < resto else 0) for i in range(d)]
 
 
-def _armar_semana(n, kind, minutos, escalon, e, calidad, ciclo, intensos_altos, carrera, T, n0=1) -> list:
+def _armar_semana(n, kind, minutos, escalon, e, calidad, ciclo, intensos_altos, carrera, T, *, n0=1) -> list:
     """Sesiones de la semana: fáciles, la calidad (solo en carga, desde la semana 2, con 3+ días) y la larga. `minutos` = [larga, fáciles…]
     (la semana de la carrera no lleva larga). La calidad ocupa el lugar de la segunda fácil; si toca la etapa de aceleraciones, esa fácil lleva la nota."""
     racing = kind == "carrera"

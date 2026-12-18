@@ -262,7 +262,7 @@ def api_enviar(gid: int, request: Request, form=Depends(formulario), usuario=Dep
     _leido(db, gid, usuario.id).ultimo_id = max(_leido(db, gid, usuario.id).ultimo_id, m.id)   # lo propio no cuenta como sin leer
     db.commit()
     respuesta = _armar(db, request, usuario, gid, miembro.rol == "admin", [m])[0]
-    avisos.chat_mensaje(db, settings, usuario, gid, texto, request.app.state.mandar_push, m.id)
+    avisos.chat_mensaje(db, settings, usuario, gid, texto, mandar=request.app.state.mandar_push, mensaje_id=m.id)
     return respuesta
 
 

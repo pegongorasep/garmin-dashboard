@@ -55,25 +55,25 @@ def test_ultima_subida_y_estado_real(web_ctx):
     ahora = datetime(2026, 11, 27, 18)
     with web_ctx.sesiones() as db:
         u = db.get(Usuario, uid)
-        vacia = calculo.calcular(db, u, ahora)
+        vacia = calculo.calcular(db, u, ahora_utc=ahora)
         assert vacia['datos_al'] is None and vacia['hoy']['tarjeta']['tipo'] != 'primera_sync'
         assert 'zonas_garmin' not in vacia['ui']['avisos']
         u.repo_id, u.repo, u.historial_pendiente = 1, 'x/y', True
         db.commit()
-        esperando = calculo.calcular(db, u, ahora)
+        esperando = calculo.calcular(db, u, ahora_utc=ahora)
         assert esperando['datos_al'] is None and esperando['hoy']['tarjeta']['tipo'] != 'primera_sync'
         db.add(Subida(usuario_id=uid, fecha=datetime(2026, 11, 27, 17), ok=True))
         db.commit()
-        subida = calculo.calcular(db, u, ahora)
+        subida = calculo.calcular(db, u, ahora_utc=ahora)
         assert subida['datos_al'].startswith('2026-11-27T11:00')
         assert subida['hoy']['tarjeta']['tipo'] == 'primera_sync'
         u.historial_pendiente = False
         db.commit()
-        lista = calculo.calcular(db, u, ahora)
+        lista = calculo.calcular(db, u, ahora_utc=ahora)
         assert lista['hoy']['tarjeta']['tipo'] != 'primera_sync'
         u.repo_id = None
         db.commit()
-        assert calculo.calcular(db, u, ahora)['datos_al'] is None
+        assert calculo.calcular(db, u, ahora_utc=ahora)['datos_al'] is None
 
 
 def test_zonas_del_plan_solo_con_rangos_reales():
@@ -102,12 +102,12 @@ def test_recordatorio_se_oculta_a_coach_sin_edicion_y_con_garmin(web_ctx):
         db.add(Plan(usuario_id=uid, plan=plan))
         db.commit()
         instante = datetime(2026, 12, 8, 6, 1)  # 00:01 en Mérida, martes
-        assert calculo.calcular(db, u, instante, pref='/a/1', editable=False)['ui']['recordatorio_corrida'] is None
-        aviso = calculo.calcular(db, u, instante, pref='/a/1', editable=True)['ui']['recordatorio_corrida']
+        assert calculo.calcular(db, u, ahora_utc=instante, pref='/a/1', editable=False)['ui']['recordatorio_corrida'] is None
+        aviso = calculo.calcular(db, u, ahora_utc=instante, pref='/a/1', editable=True)['ui']['recordatorio_corrida']
         assert aviso['fecha'] == '2026-12-08' and aviso['url'].startswith('/a/1/')
         u.repo_id, u.repo = 1, 'x/y'
         db.commit()
-        assert calculo.calcular(db, u, instante)['ui']['recordatorio_corrida'] is None
+        assert calculo.calcular(db, u, ahora_utc=instante)['ui']['recordatorio_corrida'] is None
 
 
 def test_franja_doble_clic_get_anterior_403_y_red():

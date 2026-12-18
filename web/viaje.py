@@ -111,7 +111,7 @@ def _veces(request: Request, ruta: dict | None, pais: dict, idas: int, regresos:
     return {"idas": idas, "regresos": regresos, "dorado": dorado, "numero": numero if numero >= 2 else None, "cuentas": cuentas}
 
 
-def _sello(request: Request, pais: dict, ruta: dict | None, ruta_id: str, fila: Sello | None, hoy: date, grupo: bool = False,
+def _sello(request: Request, pais: dict, ruta: dict | None, ruta_id: str, fila: Sello | None, hoy: date, *, grupo: bool = False,
            inscrita: bool = False, con_regreso: bool = False, viste: dict | None = None) -> dict:
     """Un hueco del pasaporte. `ruta` es None si la ruta ya no está en el yaml (el sello se conserva igual, sin dibujo). Sin `fila`
     es un hueco pendiente: `candado` o, si ya se inscribió a la ruta, `en_camino`. La fecha sale formateada: solo la ve la propia persona."""
@@ -200,7 +200,7 @@ def _compostelas(request: Request, usuario: Usuario, pais: dict, fechas: dict, d
     return salida
 
 
-def pasaporte(db: Session, request: Request, usuario: Usuario, hoy: date, inscritas: set, de_regreso: set, viste: dict | None = None, completas: set | None = None, por_ganar: bool = False) -> dict:
+def pasaporte(db: Session, request: Request, usuario: Usuario, *, hoy: date, inscritas: set, de_regreso: set, viste: dict | None = None, completas: set | None = None, por_ganar: bool = False) -> dict:
     """El pasaporte: una hoja por país con un hueco por ruta personal (sello si hay fila en `sellos`, silueta si no) y, después, los
     sellos de grupo de ese país. Los sellos salen de la tabla, nunca se recalculan."""
     filas = list(db.scalars(select(Sello).where(Sello.usuario_id == usuario.id).order_by(Sello.fecha, Sello.id)))
@@ -416,7 +416,7 @@ def armar(db: Session, request: Request, usuario: Usuario, pais_id: str | None =
     respuesta = {**respuesta_viaje(pais_id=pais_id, pais=pais, idioma=idioma, estado=estado, previa=previa, ruta=ruta, rv=rv, av=av, sentido=sentido,
                                    textos=textos, filas=filas),
                  "sobrante": sobrante, "parada": parada, "siguiente": siguiente, "recomendada": recomendada,
-                 "pasaporte": pasaporte(db, request, usuario, hoy, inscritas, de_regreso, viste, completas, por_ganar=interruptor.viajes(usuario)), "foto": perfil.urls_foto(db, [usuario.id]).get(usuario.id),
+                 "pasaporte": pasaporte(db, request, usuario, hoy=hoy, inscritas=inscritas, de_regreso=de_regreso, viste=viste, completas=completas, por_ganar=interruptor.viajes(usuario)), "foto": perfil.urls_foto(db, [usuario.id]).get(usuario.id),
                  "reloj": usuario.id in tubo.con_reloj(db, [usuario.id])}
     puesto = viste.get(pais_id, []) if estado in ("en_camino", "llego") else []   # la zona del viaje (sin viaje, sin nada)
     return {**respuesta, **({"viste": puesto} if puesto else {})}   # sin nada, las claves no salen

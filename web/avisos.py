@@ -68,7 +68,7 @@ def comentario(db, settings, autor: Usuario, dueno_id: int, clave: str, mandar=N
         return 0
 
 
-def chat_mensaje(db, settings, autor: Usuario, grupo_id: int, texto: str, mandar=None, mensaje_id: int | None = None) -> int:
+def chat_mensaje(db, settings, autor: Usuario, grupo_id: int, texto: str, *, mandar=None, mensaje_id: int | None = None) -> int:
     """Un mensaje de persona del chat avisa a los demás miembros del grupo (pausados incluidos: siguen leyendo), menos a quien lo
     silenció, a quien tuvo el chat abierto hace < 30 s y a quien tiene apagado el tipo «chat». Un solo lote de envío (3 s en total).
     Cada mensaje manda su push (clave `chat:<grupo>:<mensaje>`: solo evita repetir el mismo); salen urgentes (`Urgency: high`).
@@ -520,7 +520,7 @@ def semana(db, settings, ahora_utc=None, ensayo: bool = False, mandar=None) -> d
         cuentas["revisadas"] += 1
         try:
             u = db.get(Usuario, uid)
-            p = pendientes_semana(calculo.calcular(db, u, ahora_utc))
+            p = pendientes_semana(calculo.calcular(db, u, ahora_utc=ahora_utc))
             if p is None:
                 continue
             cuentas["con_pendientes"] += 1
@@ -584,7 +584,7 @@ def domingo(db, settings, ahora_utc=None, ensayo: bool = False, mandar=None) -> 
                 cuentas["fuera_de_hora"] += 1
                 continue
             u = db.get(Usuario, uid)
-            ts = (calculo.calcular(db, u, ahora_utc, viaje=True).get("hoy") or {}).get("tu_semana")
+            ts = (calculo.calcular(db, u, ahora_utc=ahora_utc, viaje=True).get("hoy") or {}).get("tu_semana")
             if ts and not ensayo and push.notificar_varios(db, settings, [aviso_domingo(u, ts)], mandar):
                 cuentas["avisadas"] += 1
         except Exception as e:   # noqa: BLE001

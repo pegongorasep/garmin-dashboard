@@ -99,17 +99,17 @@ def test_coach_con_permiso_si_y_sin_permiso_no(web_ctx):
 def test_guardar_invalida_la_cache_y_la_nota_no_sale(web_ctx):
     uid, cl = listo(web_ctx)
     with web_ctx.sesiones() as db:
-        antes = calculo.calcular(db, db.get(Usuario, uid), AHORA)
+        antes = calculo.calcular(db, db.get(Usuario, uid), ahora_utc=AHORA)
     enviar(cl, "/actividad/nueva", datos(nota="NOTA-SECRETA-77"))
     with web_ctx.sesiones() as db:
-        despues = calculo.calcular(db, db.get(Usuario, uid), AHORA)   # misma hora: solo la huella pudo cambiar el resultado
+        despues = calculo.calcular(db, db.get(Usuario, uid), ahora_utc=AHORA)   # misma hora: solo la huella pudo cambiar el resultado
     assert antes != despues and "NOTA-SECRETA-77" not in json.dumps(despues, ensure_ascii=False)
     sem = despues["semanas_hoy"][despues["semana_hoy_idx"]]
     assert next(d for d in sem["dias"] if d["fecha"] == "2026-11-24")["corrida"]
     aid = filas(web_ctx, uid)[0][0]
     enviar(cl, f"/actividad/{aid}", datos(tiempo="45:00"))
     with web_ctx.sesiones() as db:
-        otra = calculo.calcular(db, db.get(Usuario, uid), AHORA)
+        otra = calculo.calcular(db, db.get(Usuario, uid), ahora_utc=AHORA)
     assert otra != despues
 
 
@@ -120,11 +120,11 @@ def test_actividad_de_hoy_a_las_8_ya_cuenta(web_ctx):
     with web_ctx.sesiones() as db:
         db.add(ActividadManual(usuario_id=uid, fecha=date(2026, 11, 25), tipo="correr", distancia_m=5000, duracion_s=1800))
         db.commit()
-        salida = calculo.calcular(db, db.get(Usuario, uid), madrugada)
+        salida = calculo.calcular(db, db.get(Usuario, uid), ahora_utc=madrugada)
         u = db.get(Usuario, uid)
         u.sin_plan, u.repo_id = True, 1   # la tarjeta del grupo («semana libre») tampoco la trata como futura
         db.commit()
-        libre = calculo.calcular(db, u, madrugada)["semana_libre"]
+        libre = calculo.calcular(db, u, ahora_utc=madrugada)["semana_libre"]
     assert libre["km"] == 5.0 and any(d["actividades"] for d in libre["dias"] if not d["futuro"])
     sem = salida["semanas_hoy"][salida["semana_hoy_idx"]]
     hoy = next(d for d in sem["dias"] if d["fecha"] == "2026-11-25")
@@ -141,7 +141,7 @@ def test_e6_marca_liga_y_ritmo_en_el_sitio(web_ctx):
     enviar(cl, "/actividad/nueva", datos(nota="NOTA-SECRETA-77", esfuerzo="6"))
     aid = filas(web_ctx, uid)[0][0]
     with web_ctx.sesiones() as db:
-        salida = calculo.calcular(db, db.get(Usuario, uid), AHORA)
+        salida = calculo.calcular(db, db.get(Usuario, uid), ahora_utc=AHORA)
     [fila] = _fila_del_dia(salida, "2026-11-24")
     assert fila["manual"] is True and fila["id"] == f"m{aid}" and fila["rpe"] == 6
     assert salida["ui"]["editar_manual"] == {f"m{aid}": f"/actividad/{aid}"}
@@ -159,8 +159,8 @@ def test_e6_coach_sin_permiso_no_recibe_liga_y_con_permiso_con_prefijo(web_ctx):
     aid = filas(web_ctx, uid)[0][0]
     with web_ctx.sesiones() as db:
         u = db.get(Usuario, uid)
-        assert calculo.calcular(db, u, AHORA, pref=f"/a/{uid}", editable=False)["ui"]["editar_manual"] == {}
-        con = calculo.calcular(db, u, AHORA, pref=f"/a/{uid}", editable=True)["ui"]["editar_manual"]
+        assert calculo.calcular(db, u, ahora_utc=AHORA, pref=f"/a/{uid}", editable=False)["ui"]["editar_manual"] == {}
+        con = calculo.calcular(db, u, ahora_utc=AHORA, pref=f"/a/{uid}", editable=True)["ui"]["editar_manual"]
     assert con == {f"m{aid}": f"/a/{uid}/actividad/{aid}"}
 
 

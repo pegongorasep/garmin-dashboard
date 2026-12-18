@@ -84,7 +84,7 @@ def _turno(db: Session):
 
 
 def aplicar_cambio(db: Session, atleta: Usuario, autor: Usuario | None, via: str, descripcion: str, nuevo: dict,
-                   nota: str | None = None) -> Cambio:
+                   *, nota: str | None = None) -> Cambio:
     """Escribe `nuevo` ({"ajustes"?, "plan"?, "inbody"?}) y registra el cambio. `autor` None solo con via "sistema".
     Truena con SinPermiso si el autor no puede editar al atleta. Hace commit."""
     if via not in VIAS:

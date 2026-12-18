@@ -22,7 +22,7 @@ def con_corrida(web_ctx, uid, km=5.0):
 
 def dia(web_ctx, uid, **kw):
     with web_ctx.sesiones() as db:
-        d = calculo.calcular(db, db.get(Usuario, uid), AHORA, **kw)
+        d = calculo.calcular(db, db.get(Usuario, uid), ahora_utc=AHORA, **kw)
     sem = d["semanas_hoy"][d["semana_hoy_idx"]]
     return d, next(x for x in sem["dias"] if x["fecha"] == "2026-11-24")["actividades"][0]
 

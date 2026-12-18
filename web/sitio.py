@@ -183,8 +183,8 @@ def data_de(request: Request, db, usuario, atleta_id: int, pref: str = "") -> Re
         raise HTTPException(404)   # 404 y no 403: no confirma que exista
     atleta = db.get(Usuario, atleta_id)
     try:
-        salida = calculo.calcular(db, atleta, request.app.state.reloj().astimezone(timezone.utc).replace(tzinfo=None), pref,
-                                  request.state.idioma,
+        salida = calculo.calcular(db, atleta, ahora_utc=request.app.state.reloj().astimezone(timezone.utc).replace(tzinfo=None), pref=pref,
+                                  idioma=request.state.idioma,
                                   sync=sync_web.sync_ui(request.app.state.settings, atleta) if atleta.id == getattr(usuario, 'id', None) else None,
                                   editable=puede_editar(db, usuario, atleta_id),
                                   registrar=atleta.id == getattr(usuario, 'id', None),   # el coach no escribe logros de su atleta

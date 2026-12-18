@@ -233,7 +233,7 @@ def estado_de(request: Request, db: Session, settings, usuario: Usuario) -> dict
     return {"sinc": a_json(s, request.state.t, usuario) if s is not None else None}
 
 
-def pedir_de(request: Request, db: Session, settings, usuario: Usuario, pedido: str | None, limite: bool = True, sin_app=None):
+def pedir_de(request: Request, db: Session, settings, usuario: Usuario, pedido: str | None, *, limite: bool = True, sin_app=None):
     """Pide una sincronización de `usuario` (botón propio o el admin). `limite=False` (admin): sin el tope de 6 por hora.
     `sin_app` = la respuesta cuando no hay GitHub App (la propia manda a autorizar)."""
     t = request.state.t

@@ -199,7 +199,7 @@ def _del_grupo(db: Session, viewer: Usuario, grupo: int) -> set[int] | None:
     return {u for u, pausado in filas if not pausado}
 
 
-def feed(db: Session, viewer: Usuario, secret: str, antes: str | None = None, persona: int | None = None, por_pagina: int = POR_PAGINA,
+def feed(db: Session, viewer: Usuario, secret: str, *, antes: str | None = None, persona: int | None = None, por_pagina: int = POR_PAGINA,
          datos: dict | None = None, solo: str | None = None, grupo: int | None = None) -> dict | None:
     """`persona`: solo las actividades de esa persona (perfil), con la misma regla de quién se ve; una que no se ve sale vacía.
     `datos`: el data.json base de `persona` ya calculado en esta petición (el perfil lo calcula para sus tarjetas).
@@ -243,7 +243,7 @@ def api_feed(antes: str | None = None, persona: int | None = None, solo: str | N
              settings=Depends(get_settings)):
     if usuario is None:
         return JSONResponse({"error": "Entra primero."}, status_code=401)
-    f = feed(db, usuario, settings.secret_key, antes, persona, solo=solo, grupo=grupo)
+    f = feed(db, usuario, settings.secret_key, antes=antes, persona=persona, solo=solo, grupo=grupo)
     return f if f is not None else JSONResponse({"error": "No encontrado."}, status_code=404)
 
 

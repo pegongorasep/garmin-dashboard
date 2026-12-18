@@ -599,7 +599,7 @@ def armar(db: Session, request: Request, usuario, grupo: Grupo, admin: bool, pai
 def _pasaporte_de(db: Session, request: Request, usuario, hoy: date) -> dict:
     """El pasaporte personal de quien mira (el mismo de `/api/viaje`); nunca el de otro miembro."""
     mio = viaje_personal(db, usuario)
-    return pasaporte(db, request, usuario, hoy, rutas_inscritas(db, mio), rutas_inscritas(db, mio, "regreso"),
+    return pasaporte(db, request, usuario, hoy=hoy, inscritas=rutas_inscritas(db, mio), de_regreso=rutas_inscritas(db, mio, "regreso"),
                       por_ganar=interruptor.viajes(usuario))
 
 

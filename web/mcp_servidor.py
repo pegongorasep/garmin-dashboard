@@ -52,7 +52,7 @@ def resolver(db, actor: Usuario, atleta: int | None) -> Usuario:
 def _data(db, actor: Usuario, atleta: int | None, ahora_utc) -> tuple[Usuario, dict]:
     a = resolver(db, actor, atleta)
     try:
-        return a, calculo.calcular(db, a, ahora_utc, "" if a.id == actor.id else f"/a/{a.id}")
+        return a, calculo.calcular(db, a, ahora_utc=ahora_utc, pref="" if a.id == actor.id else f"/a/{a.id}")
     except calculo.SinConfig:
         raise Rechazo("Esa persona aún no tiene ajustes ni plan.")
     except Exception as e:

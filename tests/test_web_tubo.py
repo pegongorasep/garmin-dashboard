@@ -196,7 +196,7 @@ def test_regla_de_oro_por_el_tubo(ctx):
     assert subir(ctx.cliente(), token(ctx), pq).status_code == 200
     ahora_utc = datetime(2026, 11, 25, 18, 0)
     with ctx.sesiones() as db:
-        web = calculo.calcular(db, db.get(Usuario, uid), ahora_utc)
+        web = calculo.calcular(db, db.get(Usuario, uid), ahora_utc=ahora_utc)
         ultima_subida = tubo.ultima_subida(db, uid)
     cfg = ajustes.cargar_config(ROOT)
     from zoneinfo import ZoneInfo
