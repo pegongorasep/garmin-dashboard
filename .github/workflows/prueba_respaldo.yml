@@ -79,12 +79,11 @@ jobs:
         run: |
           set -euo pipefail
           PSQL="/usr/lib/postgresql/18/bin/psql -h localhost -U prueba -d restaurada -v ON_ERROR_STOP=1 -At"
-          # Cabeza de las migraciones del código: la revisión del último archivo de versiones.
-          ULTIMO_ARCHIVO="$(ls web/alembic/versions/*.py | sort | tail -1)"
-          CABEZA="$(grep -E '^revision' "${ULTIMO_ARCHIVO}" | head -1 | sed -E 's/.*= *"([^"]+)".*/\1/')"
+          # La revisión del respaldo debe ser una migración que el código conoce (puede ir una atrás si se
+          # publicó una migración después del respaldo de las 09:00 UTC).
           EN_BASE="$(${PSQL} -c 'select version_num from alembic_version')"
-          echo "Revisión en el respaldo: ${EN_BASE}; cabeza del código: ${CABEZA}"
-          test "${EN_BASE}" = "${CABEZA}"
+          echo "Revisión en el respaldo: ${EN_BASE}"
+          grep -lqE "^revision = \"${EN_BASE}\"" web/alembic/versions/*.py
           for tabla in usuarios ajustes datos_garmin; do
             N="$(${PSQL} -c "select count(*) from ${tabla}")"
             echo "${tabla}: ${N} filas"
