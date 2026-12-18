@@ -126,7 +126,7 @@ const pintarPuntoJuntos = () => { const a = document.querySelector('#tabs [data-
 const selBotonMenu = () => `#encabezado [aria-label="${T("sitio.ds.menu")}"]`;
 
 /** Ícono de cada liga del menú ☰ (si ui.menu trae `icono`, gana el suyo). */
-const ICONO_MENU = { "/instalar?ver=1": "flecha-abajo", "/ajustes": "editar", "/aprende": "ayuda", "/salir": "flecha", "/admin": "personas", "/admin/uso": "progreso", "/diseno": "hoy" };
+const ICONO_MENU = { "/instalar?ver=1": "flecha-abajo", "/ajustes": "editar", "/aprende": "ayuda", "/salir": "flecha", "/admin": "personas", "/admin/uso": "progreso", "/diseno": "hoy", "/perfil": "personas", "/notificaciones": "rayo", "/#monito": "correr", "/plan/nuevo": "plan" };
 
 /** «Instalar app» solo tiene sentido en un teléfono o tableta donde la app no está instalada (eso solo lo sabe el navegador). */
 function puedeInstalar() {
