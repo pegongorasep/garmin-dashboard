@@ -255,7 +255,7 @@ def test_cada_pantalla_se_pinta_con_datos_reales(web_ctx, caso):
         assert elegida[3] == elegida[0] and sum(elegida[0]) == 1   # un id que no existe cae al primero, igual que #viaje
         assert [v[r]["cuenta"]["pastillas"] for r in rutas[:5]] == [3] * 5 and [v[r]["cuenta"]["grupos"] for r in rutas[:5]] == [1, 1, 1, 1, 0]
         assert v["#viaje/mio"]["cuenta"]["pastillas"] == 0
-        # todo el grupo en su tarjeta: «Esta semana» (2 personas) y, con corridas, «Últimas corridas», ambas cerradas; sin «Ver grupo»
+        # todo el grupo en su tarjeta: «Esta semana» (2 personas) y, con corridas, «Últimas corridas» (siempre abierta, sin desplegable); «Esta semana» cerrada; sin «Ver grupo»
         for r in rutas[:4]:
             c = v[r]["cuenta"]
             assert c["miembros"] == 2 and c["desp"] >= 1 and c["abiertos"] == 0 and c["ver_grupo"] == 0, (r, c)

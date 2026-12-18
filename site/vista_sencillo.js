@@ -91,7 +91,7 @@ function sencilloTarjetaGrupo(x, ranuras) {
     const semana = h("div", { class: "sn-semana" });
     const dSemana = DS.desplegable({ titulo: T("sitio.gr.esta_semana"), sub: "…", clase: "sn-d" }, semana);
     const corr = h("div", { class: "sn-corridas" });
-    const dCorr = DS.desplegable({ titulo: T("sitio.gr.corr_t"), clase: "sn-d" }, corr);
+    const dCorr = h("div", { class: "sn-corr-b" }, h("h3", { class: "sn-corr-t" }, T("sitio.gr.corr_t")), corr);   // siempre abierta (Pedro: es lo que sí interesa)
     const pie = x.admin ? h("div", { class: "ancha grupo-pie" }) : null;   // reservado desde el principio: solo quien administra lo ve
     ranuras.push({ id, nombre, monitos, hoy: !!hoy, chico, nav: { semana, dSemana, corr, dCorr, pie } });
     return h("section", { class: "sn-viaje ancha" }, nombre, monitos, cuerpo, chico, dSemana, dCorr, pie);
