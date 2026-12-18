@@ -1,4 +1,5 @@
 """Viajes V3 (docs/PLAN_VIAJES.md): chat chiquito de las tarjetas. `/api/grupos` trae `chat` solo con interruptor; el orden de `ui.sencillo` lo cuenta."""
+from web import viaje_sencillo
 from web.modelos import ChatLeido, ChatMensaje, Usuario
 from ayudas import post_grupos as post, tres, uid_de
 from test_web_sencillo import grupo, mundo, sencillo
@@ -62,3 +63,30 @@ def test_orden_nuevo_por_mensaje_y_tu_viaje_al_final(web_ctx):
         db.commit()
     assert ids(sencillo(m, viaje=personal)) == [m.gid, g2, "personal"]
     assert ids(sencillo(m, viaje={"estado": "llego"}))[-1] == "personal"
+
+
+def test_actividad_grupos_es_pura():
+    assert viaje_sencillo.actividad_grupos({1: [10, 11], 2: [12], 3: []}, {10: 2, 11: 1, 12: 5}, {2: 1, 3: 4}) == {1: 3, 2: 6, 3: 4}
+
+
+def test_el_grupo_con_mas_actividad_va_primero_aunque_el_otro_tenga_lo_mas_nuevo(web_ctx):
+    m = mundo(web_ctx)
+    g2 = grupo(m, "Alfa", "Ana", "Dora")
+    m.elegir("progreso")
+    m.corre("Beto", 19, 5.0)                   # Los Fieras: 2 actividades, más viejas
+    m.corre("Carla", 20, 4.0)
+    m.elegir("progreso", gid=g2)
+    m.corre("Dora", 23, 3.0)                   # Alfa: 1 actividad, la más nueva
+    personal = {"estado": "en_camino"}
+    ids = lambda r: [v.get("grupo_id", "personal") for v in r["viajes"]]   # noqa: E731
+    assert ids(sencillo(m, viaje=personal)) == [g2, m.gid, "personal"]   # sin interruptor, por fecha
+    with m.ctx.sesiones() as db:
+        db.get(Usuario, m.ids["Ana"]).es_admin = True
+        db.commit()
+    assert ids(sencillo(m, viaje=personal)) == [m.gid, g2, "personal"]
+    with m.ctx.sesiones() as db:               # mensajes de persona suman; los automáticos y los viejos no
+        db.add_all([ChatMensaje(grupo_id=g2, autor_id=m.ids["Dora"], tipo="persona", texto="a"),
+                    ChatMensaje(grupo_id=g2, autor_id=m.ids["Dora"], tipo="persona", texto="b"),
+                    ChatMensaje(grupo_id=m.gid, tipo="auto", clave="x")])
+        db.commit()
+    assert ids(sencillo(m, viaje=personal)) == [g2, m.gid, "personal"]

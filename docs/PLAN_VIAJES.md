@@ -83,11 +83,10 @@ La cuenta regresiva, el aviso de zonas y el de repetir se quedan en Semana. En `
 **Python.**
 - `GET /api/grupos` agrega a cada grupo `chat: {ultimos: [...2 mensajes armados con chat._armar...], sin_leer}` (una
   consulta por grupo, máximo 2 filas; los grupos son pocos). Solo con interruptor; sin él, la respuesta no cambia.
-- Orden (`viaje_sencillo.armar`):
-  - primero los grupos en camino; arriba, el que tenga la cosa más nueva, sea actividad o mensaje del chat;
-  - luego los que acaban de llegar;
-  - luego los grupos sin viaje;
-  - **Tu viaje siempre al final**.
+- Orden (`viaje_sencillo.armar`): todos los grupos por **actividad de los últimos 7 días** (actividades de los
+  miembros no pausados, de Garmin y a mano, de cualquier tipo, más mensajes de persona del chat; `actividad_grupos`,
+  consultas agrupadas); desempate lo más nuevo (actividad o mensaje) y luego el nombre. El estado del viaje ya no manda.
+  **Tu viaje siempre al final**.
 
 **JS.**
 - `DS.chatChico` (en `componentes.js`/`.css`, también en `/diseno`) tiene altura fija con **dos renglones** y debajo
