@@ -153,7 +153,7 @@ def caso_d(web_ctx):
     assert post_grupos(cb, f"/api/grupos/{m.gid}/chat", texto="¿Salimos mañana?").status_code == 200
     g = m.gid
     return m, cl, FUERA + ["#juntos", f"#juntos/{g}", f"#juntos/{g}/viaje", f"#juntos/{g}/chat", f"#juntos/{g}/corridas", f"#juntos/persona/{bid}", "#viaje"], {
-        "#viaje": {"chat_chico": ".chat-chico"}, "#juntos": {"grupo": ".card"}, f"#juntos/{g}/viaje": {"mapa": ".v-mapa"}, f"#juntos/{g}/chat": {"mensaje": ".chat-burbuja, .burbuja, [class*=burbuja]"}}
+        "#viaje": {"chat_chico": ".chat-chico"}, f"#juntos/{g}": {"chat_chico": ".chat-chico", "monitos": ".card"}, "#juntos": {"grupo": ".card"}, f"#juntos/{g}/viaje": {"mapa": ".v-mapa"}, f"#juntos/{g}/chat": {"mensaje": ".chat-burbuja, .burbuja, [class*=burbuja]"}}
 
 
 def caso_e(web_ctx):
@@ -215,8 +215,12 @@ CASOS = {"a_sin_nada": caso_a, "b_con_plan": caso_b, "c_viaje_personal": caso_c,
 def test_cada_pantalla_se_pinta_con_datos_reales(web_ctx, caso):
     m, cl, rutas, espera = CASOS[caso](web_ctx)
     no = {"#hoy": {"viaje": ".viaje-ruta", "semana": ".tu-semana"}} if caso == "i_barra_viajes" else None
+    if caso == "d_grupo_con_viaje":   # V4: dentro del grupo ya no hay Grupo | Chat; el chat completo tampoco lo lleva
+        no = {f"#juntos/{m.gid}": {"segmento": ".segmento.dos"}, f"#juntos/{m.gid}/chat": {"segmento": ".segmento.dos"}}
     res = pintar(m.capturar(cl), rutas, espera, no)
     exigir(res, rutas)
+    if caso == "d_grupo_con_viaje":
+        assert not any(v for p in res["pantallas"] for v in p["hayNo"].values()), res["pantallas"]
     if caso == "i_barra_viajes":
         assert not any(v for p in res["pantallas"] for v in p["hayNo"].values()), res["pantallas"]
         vistas = {p["ruta"]: p for p in res["pantallas"]}

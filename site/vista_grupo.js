@@ -197,12 +197,13 @@ function tarjetaMonitosGrupo(g) {
 }
 
 function pintarGrupo(g) {
+  const nav = navViajes();
   const M = grupoMontar(g.grupo.id), huella = JSON.stringify([g, ui().viajes_grupo || null]);
   if (M.huella === huella) return;   // nada cambió: no se reconstruye (las animaciones y lo abierto siguen como están)
   M.huella = huella;
   M.titulo.textContent = g.grupo.nombre;
   M.adm.href = g.admin_url;
-  M.adm.hidden = M.panel === "chat";
+  M.adm.hidden = nav || M.panel === "chat";
   const porId = Object.fromEntries(g.miembros.map((m) => [m.usuario_id, m]));
   const catEmoji = (c) => (g.emoji_cat || {})[c] || (g.emoji_cat || {}).otra || "🤸";
   const tarjeta = (m) => {
@@ -248,8 +249,17 @@ function pintarGrupo(g) {
   };
 
   const nov = g.novedades.filter((n) => porId[n.usuario_id]);
+  const total = h("p", { class: "grupo-total ancha" }, T("sitio.gr.juntos", { km: fmt(g.total.km, 1), tiempo: grupoTiempo(g.total.minutos) }));
+  if (nav) {   // Viajes (V4): monitos, chat chiquito, mapa, «Esta semana», corridas y, al pie, los ajustes; las novedades ya salen en el chat como avisos
+    const chico = deCoach() ? null : sencilloChatChico(g.grupo.id);
+    M.panelGrupo.replaceChildren(...[tarjetaMonitosGrupo(g), chico, tarjetaViajeGrupo(g),
+      h("h3", { class: "grupo-sec ancha" }, T("sitio.gr.esta_semana")), total, ...g.miembros.map(tarjeta), tarjetaCorridasGrupo(g),
+      g.admin_url ? h("div", { class: "ancha grupo-pie" }, DS.boton(T("sitio.gr.ajustes_invitar"), { variante: "texto", chico: true, href: g.admin_url })) : null].filter(Boolean));
+    if (chico) chico.llenar();
+    return;
+  }
   M.panelGrupo.replaceChildren(...[
-    h("p", { class: "grupo-total ancha" }, T("sitio.gr.juntos", { km: fmt(g.total.km, 1), tiempo: grupoTiempo(g.total.minutos) })),
+    total,
     tarjetaMonitosGrupo(g),
     tarjetaViajeGrupo(g),
     tarjetaCorridasGrupo(g),
@@ -359,7 +369,7 @@ function chatRefrescarLista() {
 /** Grupo | Chat bajo el encabezado del grupo; la pestaña Chat lleva el globito de sin leer (su lugar siempre está reservado). El coach no ve el chat.
  *  Tocar una pestaña solo cambia de panel (`grupoVerPanel`) y el hash, sin pedir nada. */
 function grupoSegmento(M, activo) {
-  if (deCoach()) return null;
+  if (deCoach() || navViajes()) return null;   // en Viajes el chat es un chiquito en la página y una pantalla completa aparte
   const caja = DS.segmento({ etiqueta: T("sitio.chat.tabs_aria"), activo, clase: "dos",
     opciones: [{ id: "grupo", texto: T("sitio.chat.tab_grupo") }, { id: "chat", texto: T("sitio.chat.tab_chat") }],
     onCambio: (op) => { grupoVerPanel(M, op); location.hash = op === "chat" ? `#juntos/${M.id}/chat` : `#juntos/${M.id}`; } });
@@ -379,6 +389,18 @@ function grupoNombreConocido(id) {
   return g ? g.grupo.nombre : l ? l.nombre : "";
 }
 
+let chatVolver = "#viaje";   // de dónde se abrió el chat completo (lo fija mostrarVista): Viajes o el grupo
+/** El renglón «←» de arriba. Con Viajes: «← Viajes» en el grupo y «← <grupo>» (o «← Viajes») en el chat completo; si no, «Todos mis grupos». */
+function grupoPonerAtras(M, panel) {
+  let texto = T(enViajes() ? "sitio.sencillo.volver" : "sitio.gr.todos"), destino = "#juntos";
+  if (navViajes()) {
+    const alGrupo = panel === "chat" && chatVolver === `#juntos/${M.id}`;
+    texto = `← ${alGrupo ? grupoNombreConocido(M.id) || T("sitio.tab.grupo") : T("sitio.viajes.volver")}`;
+    destino = panel === "chat" ? chatVolver : "#viaje";
+  }
+  M.atras.replaceChildren(DS.boton(texto, { variante: "texto", chico: true, onclick: () => { location.hash = destino; } }));
+}
+
 /** Monta (o devuelve, si ya está a la vista) la página de ese grupo: encabezado, «Todos», pestañas y los dos paneles; pide el chat en segundo plano. */
 function grupoMontar(id) {
   if (grupoMontadoVivo(id)) return grupoMontado;
@@ -391,8 +413,9 @@ function grupoMontar(id) {
   M.seg = grupoSegmento(M, "grupo");
   M.panelGrupo = h("div", { class: "grupo-panel" });
   M.panelChat = deCoach() ? null : h("div", { class: "grupo-panel chat", hidden: "" });
-  raiz.replaceChildren(...[M.cab,
-    h("div", { class: "ancha grupo-todos" }, DS.boton(T(enViajes() ? "sitio.sencillo.volver" : "sitio.gr.todos"), { variante: "texto", chico: true, onclick: () => { location.hash = "#juntos"; } })),
+  M.atras = h("div", { class: "ancha grupo-todos" });
+  grupoPonerAtras(M, "grupo");
+  raiz.replaceChildren(...[M.cab, M.atras,
     M.seg ? h("div", { class: "ancha" }, M.seg) : null, M.panelGrupo, M.panelChat].filter(Boolean));
   grupoMontado = M;
   if (M.panelChat) { M.S = chatCrear(M); chatPrevia(M.S); }
@@ -407,7 +430,8 @@ function grupoVerPanel(M, panel) {
   M.panel = panel;
   M.panelGrupo.hidden = panel !== "grupo";
   if (M.panelChat) M.panelChat.hidden = panel !== "chat";
-  M.adm.hidden = panel === "chat" || !M.huella;
+  M.adm.hidden = navViajes() || panel === "chat" || !M.huella;
+  if (navViajes()) grupoPonerAtras(M, panel);
   if (S && S.silenciar) S.silenciar.hidden = panel !== "chat";
   if (M.seg) M.seg.querySelectorAll("button").forEach((b) => { const on = b.dataset.id === panel; b.setAttribute("aria-selected", String(on)); b.tabIndex = on ? 0 : -1; });
   if (S && panel === "chat") chatMostrar(S);
@@ -933,7 +957,8 @@ async function cargarGrupo(id) {
 /** La página de un grupo (#juntos/<id> y #juntos/<id>/chat): si ya está montada solo cambia de panel; si no, la monta (con el chat pedido en
  *  segundo plano) y pinta el panel Grupo desde la caché al instante, refrescando en silencio. Ningún «cargando» tapa la página entera. */
 async function cargarGrupoUno(id, turno) {
-  chatRefrescarLista();
+  if (navViajes()) grupoGet("/api/grupos").then((l) => { grupoCache.lista = l; chatPonerGlobitos(); document.querySelectorAll("#vista-grupo .chat-chico").forEach((el) => el.llenar && el.llenar()); }).catch(() => {});
+  else chatRefrescarLista();
   const M = grupoMontar(id);
   grupoVerPanel(M, grupoPanelDeHash());
   const g0 = grupoCache.grupos[id];

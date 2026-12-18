@@ -26,6 +26,8 @@ body > .pie { margin-top: auto; padding-inline: 0; }   /* pie al fondo si el con
 .grupo-panel[hidden], .grupo-cab [hidden] { display: none; }
 .grupo-cab-fija { min-height: 2.25rem; }
 .grupo-todos .boton { padding-inline: 0; }   /* «Todos mis grupos» alineado con el título */
+.grupo-sec { margin: var(--space-12) 0 0; font-size: 1rem; }   /* «Esta semana» (Viajes) */
+.grupo-pie { display: flex; justify-content: center; min-height: 2.5rem; }   /* «Ajustes del grupo · Invitar» */
 /* Grupo | Chat: dos mitades iguales, texto centrado; el globito de sin leer va en la esquina sin mover el texto */
 .segmento.dos { display: grid; grid-template-columns: 1fr 1fr; width: min(100%, 20rem); overflow: visible; }
 .segmento.dos button { position: relative; min-width: 0; }
