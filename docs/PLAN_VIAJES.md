@@ -223,3 +223,13 @@ Se borra todo lo viejo; nada queda detrás de un interruptor.
 - Cerrado muestra los **últimos 3** (el servidor sigue mandando 4; basta con el recorte del JS). Abierto: hasta 20 con scroll propio, pegado al final.
 - La caja para escribir ya existía (`chatCaja`), se queda abajo.
 
+
+## H · Caritas junto al nombre que se abren en monitos con sus km (2026-12-17)
+
+- Sustituye a «Cómo va cada quien» (se quitó, junto con `cada_quien` de la API y sus textos). Cabecera fija de 44 px: nombre, caritas apiladas (`DS.carasGrupo`,
+  las mismas del selector; hueco reservado) y flecha de 44 px (`aria-expanded`, «Ver al grupo» / «Ocultar al grupo», gira 180°). Tocar caritas o flecha abre/cierra.
+- Panel cerrado de inicio (estado en memoria por grupo, `abiertoGrupo`); se anima con `grid-template-rows` 0fr→1fr en 260 ms (sin movimiento con reduced-motion) y las caritas se desvanecen.
+- Dentro: TODOS los monitos (`tarjetaMonitosGrupo(g, {todos: true})`) en cuadrícula con varias filas, con su ropa; cargan y «llegan corriendo» la primera vez que se abre (`fila.abrir()`).
+  Bajo el nombre, dos renglones reservados: «14.2 km» y «3 sesiones» (o «Aún nada esta semana» / «En pausa»; sin líneas si la persona no comparte actividades).
+- Python: `grupos_resumen.semana_monitos` da `km`, `ses` y `orden` (km, sesiones, nombre) y `viaje_grupo.monitos(..., semana)` los suma a cada monito, solo con el interruptor.
+  Sesiones = corridas de la semana (`semana.corridas`, nuevo en la tarjeta) + otras actividades (`semana.otras`).

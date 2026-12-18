@@ -63,7 +63,7 @@ def _tarjeta_cruda(db: Session, usuario: Usuario, miembro: MiembroGrupo, listos:
                 otras[a["cat"]] = otras.get(a["cat"], 0) + 1
         corridas = [a["minutos"] for a in items if a.get("cat", "run") == "run"]
         semana = {"km": round(sl.get("km") or 0, 1), "minutos": sum(a["minutos"] for a in items if a.get("cat", "run") == "run"),
-                  "otras": otras, "extra_min": sum(a["minutos"] for a in items if a.get("cat", "run") != "run")}
+                  "otras": otras, "extra_min": sum(a["minutos"] for a in items if a.get("cat", "run") != "run"), "corridas": len(corridas)}
         hoy_i = max((i for i, d in enumerate(sl["dias"]) if not d["futuro"]), default=-1)
         cal = [{"hoy": i == hoy_i, "hecha": bool(d["actividades"]), "cats": [a.get("cat", "run") for a in d["actividades"]]} for i, d in enumerate(sl["dias"])]
         return ({**base, "estado": "libre", "dias": dias, "semana": semana, "cal": cal,
@@ -96,7 +96,8 @@ def _tarjeta_cruda(db: Session, usuario: Usuario, miembro: MiembroGrupo, listos:
     stats, p = actual.get("stats") or {}, actual["plan"]
     larga = max((d["corrida"]["minutos"] for d in actual["dias"] if d.get("corrida")), default=0)
     semana = {"km": round(stats.get("km") or 0, 1), "minutos": round(stats.get("minutos") or 0), "otras": _otras(actual["dias"]),
-              "extra_min": round(sum(o.get("minutos") or 0 for d in actual["dias"] for o in d.get("otras") or []))}
+              "extra_min": round(sum(o.get("minutos") or 0 for d in actual["dias"] for o in d.get("otras") or [])),
+              "corridas": sum(1 for d in actual["dias"] if d.get("corrida"))}
     total_plan = (data.get("plan") or {}).get("largo") or None
     cal = semana_plan.calendario_semana(actual["dias"], hoy)
     racha = (data.get("racha") or {}).get("semanas") or 0
@@ -239,18 +240,26 @@ def _linea_cada_quien(t: dict, idioma: str) -> str:
     return " · ".join(partes) or tr("grupos.cada.nada", idioma)
 
 
-def cada_quien(miembros: list[tuple[MiembroGrupo, Usuario]], tarjetas: dict, total: dict, idioma: str, nombres: dict, fotos: set, iniciales) -> dict:
-    """«Cómo va cada quien» de la tarjeta de Viajes: {resumen, filas [{usuario_id, nombre, foto, iniciales, linea}]}. Usa las tarjetas ya con privacidad:
-    quien no comparte actividades sale solo con nombre y avatar (linea vacía). Orden: más km, más sesiones, nombre."""
+def semana_monitos(miembros: list[tuple[MiembroGrupo, Usuario]], tarjetas: dict, idioma: str, nombres: dict) -> dict[int, dict]:
+    """Lo que lleva cada monito de la tarjeta de Viajes al abrir al grupo: {usuario_id: {km, ses, orden}} ya con texto y traducido.
+    `km` «14.2 km» (vacío si no corrió), `ses` «3 sesiones» (corridas más otras actividades de la semana). Sin nada: `km` «Aún nada esta semana»;
+    en pausa: `km` «En pausa». Quien no comparte actividades sale sin líneas (privacidad). `orden`: más km, más sesiones, nombre."""
     filas = []
     for m, u in miembros:
         t = tarjetas[u.id]
         s = t.get("semana") or {}
         comparte = bool(u.compartir_actividades)
         km = (s.get("km") or 0) if comparte else 0
-        n = sum((s.get("otras") or {}).values()) if comparte else 0
-        filas.append(((-km, -n, nombres[u.id].casefold(), u.id), {
-            "usuario_id": u.id, "nombre": nombres[u.id], "foto": f"/perfil/foto/{u.id}" if u.id in fotos else None,
-            "iniciales": iniciales(nombres[u.id]), "linea": _linea_cada_quien(t, idioma) if comparte else ""}))
+        n = ((s.get("corridas") or 0) + sum((s.get("otras") or {}).values())) if comparte else 0
+        if not comparte:
+            linea = {"km": "", "ses": ""}
+        elif t["estado"] == "pausa":
+            linea = {"km": tr("grupos.cada.pausa", idioma), "ses": ""}
+        elif km <= 0 and n <= 0:
+            linea = {"km": tr("grupos.cada.nada", idioma), "ses": ""}
+        else:
+            linea = {"km": tr("grupos.cada.km", idioma, km=f"{km:.1f}") if km > 0 else "",
+                     "ses": tr("grupos.cada.ses_uno" if n == 1 else "grupos.cada.ses_otras", idioma, n=n) if n > 0 else ""}
+        filas.append(((-km, -n, nombres[u.id].casefold(), u.id), u.id, linea))
     filas.sort(key=lambda x: x[0])
-    return {"resumen": tr("grupos.cada.resumen", idioma, n=len(miembros), km=f"{total['km']:.1f}"), "filas": [f for _, f in filas]}
+    return {uid: {**linea, "orden": i} for i, (_, uid, linea) in enumerate(filas)}

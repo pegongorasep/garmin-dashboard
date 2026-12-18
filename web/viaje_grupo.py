@@ -398,11 +398,12 @@ def _viste_de(db: Session, d: "_Datos", zona: str | None) -> None:
     d.viste = vestuario.de_varias(db, [u.id for m, u in d.miembros if not m.pausado], zona)
 
 
-def monitos(db: Session, grupo_id: int, yo: int, hoy: date) -> list[dict]:
+def monitos(db: Session, grupo_id: int, yo: int, hoy: date, semana: dict | None = None) -> list[dict]:
     """Los monitos grandes de la página del grupo (`GET /api/grupos/<id>` › `monitos`), todos (hasta `grupos.MAX_MIEMBROS`), cada uno con su
     `turno` según `v.peloton` (tú, más km, con foto, alfabético; el JS pinta los que quepan). Con viaje en camino cuentan los km de la vuelta en curso; si no, los de
     esta semana (correr y caminar). Solo miembros sin pausa; quien mira en pausa sale solo. En orden alfabético, sin km.
-    -> [{nombre (el de pila), foto, color, yo, turno, viste?}]"""
+    `semana` ({uid: {km, ses, orden}}, de `grupos_resumen.semana_monitos`): suma esas tres claves a cada uno.
+    -> [{nombre (el de pila), foto, color, yo, turno, viste?, km?, ses?, orden?}]"""
     viaje = viaje_de(db, grupo_id)
     d = _Datos(db, viaje, grupo_id, miembros=True)
     activos = {u.id: u for m, u in d.miembros if not m.pausado}
@@ -424,7 +425,8 @@ def monitos(db: Session, grupo_id: int, yo: int, hoy: date) -> list[dict]:
     filas = [{"uid": u, "km": km.get(u, 0.0), "yo": u == yo, "foto": fotos.get(u)} for u in sorted(activos, key=nombre)]
     salen, _ = v.peloton(filas, grupos.MAX_MIEMBROS, grupos.MAX_MIEMBROS)
     return [{"nombre": (activos[f["uid"]].nombre or grupos.nombre_de(activos[f["uid"]])).split()[0], "foto": f["foto"], "reloj": f["uid"] in relojes,
-             "color": color[f["uid"]], "yo": f["yo"], "turno": f["turno"], **({"viste": d.viste[f["uid"]]} if f["uid"] in d.viste else {})} for f in salen]
+             "color": color[f["uid"]], "yo": f["yo"], "turno": f["turno"], **({"viste": d.viste[f["uid"]]} if f["uid"] in d.viste else {}),
+             **((semana or {}).get(f["uid"], {}))} for f in salen]
 
 
 def _corredores_hoy(d: _Datos, tramos: list[ViajeTramo], yo: int) -> list[dict]:

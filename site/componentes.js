@@ -346,13 +346,17 @@ const DS = (() => {
       h("a", { href: it.href, "data-tab": it.id, "data-nuevo": it.punto ? String(!!it.nuevo) : null, "aria-current": it.id === actual ? "page" : null },
         ico(it.icono), it.texto, it.punto ? h("span", { class: "tab-punto", "aria-hidden": "true" }) : null)));
 
+  /** Las caritas chicas apiladas de un grupo (hasta 3) y «+N»: `{caras:[{foto, color, iniciales}], mas, textoMas(n)}` -> arreglo de nodos (el selector de Viajes y la cabecera de la tarjeta). */
+  const carasGrupo = ({ caras = [], mas = 0, textoMas = (n) => `+${n}` } = {}) => [
+    ...caras.slice(0, 3).map((c) => h("span", { class: `avatar ${["av-0", "av-1", "av-2", "av-3", "av-4", "av-5"][(Number(c.color) || 0) % 6]} sg-cara` }, c.foto ? h("img", { src: c.foto, alt: "", onerror: (ev) => ev.target.remove() }) : c.iniciales || "?")),
+    mas > 0 ? h("span", { class: "sg-mas" }, textoMas(mas)) : null].filter(Boolean);
+
   /** Selector de grupos de Viajes: una fila que desliza a los lados de tarjetitas (una por grupo y «Tu viaje» al final); se elige una a la vez.
    *  Recibe { items:[{id, titulo, linea, caras:[{foto, color, iniciales}], mas, globo, nuevo}], actual (id), etiqueta, textoMas(n), onCambio(id) }.
    *  Tres renglones de una línea (nombre, destino y %, caritas con «+N») con altura reservada: la elegida solo cambia borde y fondo, nunca tamaño ni grosor.
    *  `globo` pone el ícono de globo en vez de caritas. `caja.llenar(items)` cambia lo de cada tarjetita sin repintar; `caja.poner(id)` cambia la elegida. */
   const selectorGrupos = ({ items = [], actual, etiqueta, textoMas = (n) => `+${n}`, onCambio } = {}) => {
     const caja = h("div", { class: "selector-grupos", role: "tablist", "aria-label": etiqueta });
-    const cara = (c) => h("span", { class: `avatar ${["av-0", "av-1", "av-2", "av-3", "av-4", "av-5"][(Number(c.color) || 0) % 6]} sg-cara` }, c.foto ? h("img", { src: c.foto, alt: "", onerror: (ev) => ev.target.remove() }) : c.iniciales || "?");
     const tarjetas = items.map((it) => {
       const caras = h("span", { class: "sg-caras", "aria-hidden": "true" });
       const t = h("span", { class: "sg-t" }), l = h("span", { class: "sg-l" });
@@ -361,7 +365,7 @@ const DS = (() => {
       b.llenar = (x) => {
         t.textContent = x.titulo || ""; l.textContent = x.linea || "";
         b.dataset.nuevo = String(!!x.nuevo);
-        caras.replaceChildren(...(x.globo ? [ico("globo")] : [...(x.caras || []).slice(0, 3).map(cara), (x.mas || 0) > 0 ? h("span", { class: "sg-mas" }, textoMas(x.mas)) : null].filter(Boolean)));
+        caras.replaceChildren(...(x.globo ? [ico("globo")] : carasGrupo({ caras: x.caras, mas: x.mas, textoMas })));
       };
       b.llenar(it);
       return b;
@@ -1032,7 +1036,7 @@ const DS = (() => {
     encabezado, menu, pasos, segmento, desplegable, botonDespliega, senales, tabla, ranking, hojaInBody, filaSesion, barraTroteCaminata,
     leyenda, graficaLinea, graficaBarras, tabs, selectorSemana, anilloPlan, diaCal, calendario, curvaFc, tile, tiles, barraZonas, ibGrupo, ibPuntuacion,
     anilloMini, barraFina, puntosSemana, miniSemana, semanaPlanTarjeta, chipReaccion, botonReaccion, selectorReaccion, tarjetaMiembro, filaActividad, botonComentarios, panelComentarios, cabeceraPersona, selectorUnidad,
-    globito, chatDia, chatAuto, burbujaChat, chatCaja, chatChico, menuChico, globoUno, globoLugar,
+    carasGrupo, globito, chatDia, chatAuto, burbujaChat, chatCaja, chatChico, menuChico, globoUno, globoLugar,
     /** Silueta de sesión (envoltorio de siluetaSesion): [[min, zona, opcional?]], rachas con lpm, y { alto, conTip, con_calentamiento… }. */
     silueta: (tramos, { alto = 44, conTip = true, rachas = null, ...rampas } = {}) => siluetaSesion(tramos, alto, conTip, rachas, rampas),
   };

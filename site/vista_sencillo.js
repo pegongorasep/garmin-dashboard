@@ -69,6 +69,8 @@ function sencilloLigas(s) {
     s.puede_empezar ? DS.boton(T("sitio.sencillo.empezar"), { variante: "texto", chico: true, href: "#viaje/mio" }) : null);
 }
 
+const abiertoGrupo = {};   // {grupoId: true}: qué grupos de Viajes tienen abierto el panel de monitos (en memoria, como `expandidoChico`)
+
 /** La tarjeta de un viaje de grupo. Lo que ya se sabe sale al instante; el nombre (si falta) y los monitos entran en su lugar reservado. */
 function sencilloTarjetaGrupo(x, ranuras) {
   const id = x.grupo_id, hoy = (ui().viajes_grupo || []).find((y) => y.grupo_id === id && viajeEnCurso(y));
@@ -87,14 +89,32 @@ function sencilloTarjetaGrupo(x, ranuras) {
   else if (x.admin) cuerpo = h("a", { class: "card viaje-hoy ancha", href: `#juntos/${id}/viaje`, "aria-label": T("sitio.viaje.g_elegir") },
     DS.ico("globo"), h("span", { class: "vh-n" }, T("sitio.viaje.g_sin_ruta_admin")), h("span", { class: "vh-ver" }, T("sitio.viaje.g_elegir")));
   else cuerpo = h("div", { class: "card viaje-hoy ancha" }, DS.ico("globo"), h("span", { class: "vh-n vh-llego" }, T("sitio.viaje.g_sin_ruta_otros")));
-  if (nav) {   // todo el grupo en su tarjeta (docs/PLAN_VIAJES.md): «Últimas corridas» abierta y «Cómo va cada quien» cerrada al final; entran cuando llega el detalle del grupo
-    const cada = h("div", { class: "sn-cada" });
-    const dCada = DS.desplegable({ titulo: T("sitio.gr.cada_quien"), sub: "…", clase: "sn-d" }, cada);   // al final de la tarjeta, cerrada
+  if (nav) {   // todo el grupo en su tarjeta (docs/PLAN_VIAJES.md): nombre con caritas y chevron, panel de monitos cerrado y «Últimas corridas»; entran cuando llega el detalle del grupo
+    const caras = h("span", { class: "sn-caras", "aria-hidden": "true" });
+    const btn = h("button", { type: "button", class: "chc-btn sn-ver", "aria-expanded": "false", "aria-label": T("sitio.gr.ver_grupo") }, DS.ico("flecha-abajo"));
+    const cab = h("div", { class: "sn-cab" }, nombre, caras, btn);
+    const panel = h("div", { class: "sn-panel" }, h("div", { class: "sn-panel-i" }, monitos));
+    const poner = (on) => {   // el estado se guarda por grupo en memoria: un repintado lo deja igual
+      if (on) abiertoGrupo[id] = true; else delete abiertoGrupo[id];
+      btn.setAttribute("aria-expanded", String(on));
+      btn.setAttribute("aria-label", T(on ? "sitio.gr.ocultar_grupo" : "sitio.gr.ver_grupo"));
+      cab.classList.toggle("sn-abierto", on);
+      panel.classList.toggle("sn-abierto", on);
+      if (on && monitos.firstChild && monitos.firstChild.abrir) monitos.firstChild.abrir();   // los monitos cargan y llegan corriendo solo al abrir
+    };
+    btn.addEventListener("click", () => poner(!abiertoGrupo[id]));
+    caras.addEventListener("click", () => poner(!abiertoGrupo[id]));
+    cab.classList.toggle("sn-abierto", !!abiertoGrupo[id]); panel.classList.toggle("sn-abierto", !!abiertoGrupo[id]);
+    btn.setAttribute("aria-expanded", String(!!abiertoGrupo[id])); if (abiertoGrupo[id]) btn.setAttribute("aria-label", T("sitio.gr.ocultar_grupo"));
     const corr = h("div", { class: "sn-corridas" });
     const dCorr = h("div", { class: "sn-corr-b" }, h("h3", { class: "sn-corr-t" }, T("sitio.gr.corr_t")), corr);   // siempre abierta (Pedro: es lo que sí interesa)
     const pie = x.admin ? h("div", { class: "ancha grupo-pie" }) : null;   // reservado desde el principio: solo quien administra lo ve
-    ranuras.push({ id, nombre, monitos, hoy: !!hoy, chico, nav: { cada, dCada, corr, dCorr, pie } });
-    return h("section", { class: "sn-viaje ancha" }, nombre, monitos, cuerpo, chico, dCorr, dCada, pie);
+    const llenarCaras = () => {   // de la lista de grupos (`caras`) cuando ya llegó; el hueco ya está reservado
+      const x = (grupoCache.lista || []).find((y) => y.id === id), c = (x && x.caras) || {};
+      caras.replaceChildren(...DS.carasGrupo({ caras: c.caras, mas: c.mas, textoMas: (n) => T("sitio.selector.mas", { n }) }));
+    };
+    ranuras.push({ id, nombre, monitos, hoy: !!hoy, chico, llenarCaras, abierto: () => !!abiertoGrupo[id], nav: { corr, dCorr, pie } });
+    return h("section", { class: "sn-viaje ancha" }, cab, panel, cuerpo, chico, dCorr, pie);
   }
   ranuras.push({ id, nombre, monitos, hoy: !!hoy, chico });
   return h("section", { class: "sn-viaje ancha" }, nombre, hoy ? monitos : null, cuerpo, chico, h("div", { class: "sn-pie" }, ligas));
@@ -169,13 +189,14 @@ async function sencilloLlenar(ranuras, turno) {
   for (const r of ranuras) {
     if (turno !== sencilloTurno) return;
     if (r.chico) r.chico.llenar();
+    if (r.llenarCaras) r.llenarCaras();
     if (!r.nombre.textContent) r.nombre.textContent = sencilloNombre(r.id);
   }
   if (navViajes()) {   // la lista de la caché puede venir vieja: se refresca en silencio y el chat chiquito se vuelve a llenar
     grupoGet("/api/grupos").then((l) => {
       if (turno !== sencilloTurno) return;
       grupoCache.lista = l;
-      ranuras.forEach((r) => r.chico && r.chico.llenar());
+      ranuras.forEach((r) => { if (r.chico) r.chico.llenar(); if (r.llenarCaras) r.llenarCaras(); });
       chatPonerGlobitos();
       selectorActualizar();
     }).catch(() => {});
@@ -188,8 +209,8 @@ async function sencilloLlenar(ranuras, turno) {
       const nueva = JSON.stringify(g);
       if (nueva === huella) return;
       huella = nueva;
-      const t = tarjetaMonitosGrupo(g);
-      if (t) r.monitos.replaceChildren(t); else r.monitos.remove();
+      const t = tarjetaMonitosGrupo(g, { todos: !!r.nav });   // con la barra nueva: todos, con sus líneas, y cargan al abrir el panel
+      if (t) { r.monitos.replaceChildren(t); if (r.nav && r.abierto()) t.abrir(); } else r.monitos.remove();
       if (!r.nombre.textContent) r.nombre.textContent = g.grupo.nombre;
       if (r.nav) sencilloLlenarGrupo(r, g);
     };
@@ -201,15 +222,9 @@ async function sencilloLlenar(ranuras, turno) {
   }));
 }
 
-/** Con la barra nueva: llena lo cerrado de la tarjeta de un grupo (docs/PLAN_VIAJES.md «Todo el grupo en su tarjeta»). Cada desplegable conserva si estaba abierto. */
+/** Con la barra nueva: llena corridas y ajustes de la tarjeta de un grupo (docs/PLAN_VIAJES.md «Todo el grupo en su tarjeta»). */
 function sencilloLlenarGrupo(r, g) {
   const n = r.nav;
-  const c = g.cada_quien;
-  if (c) {
-    n.dCada.querySelector("summary small").textContent = `· ${c.resumen}`;
-    n.cada.replaceChildren(...c.filas.map((f) => h("div", { class: "sn-fila" }, DS.avatar({ iniciales: f.iniciales, color: f.usuario_id, foto: f.foto }),
-      h("span", { class: "sn-fila-n" }, f.nombre), h("span", { class: "sn-fila-l mu" }, f.linea))));
-  } else n.dCada.remove();
   const l = listaCorridasGrupo(g);
   if (l) n.corr.replaceChildren(...l); else n.dCorr.remove();
   if (n.pie && g.admin_url) n.pie.replaceChildren(DS.boton(T("sitio.gr.ajustes_invitar"), { variante: "texto", chico: true, href: g.admin_url }));

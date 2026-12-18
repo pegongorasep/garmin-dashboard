@@ -106,8 +106,10 @@ function monitoMenuNuevo(quieto) {
   if (quieto) return false;
   try { return !localStorage.getItem("monito-menu-visto"); } catch (e) { return false; }
 }
-function tarjetaMonitosGrupo(g) {
-  const lista = g.monitos || [];
+/** `todos` (tarjeta de Viajes al abrir al grupo): sin tarjeta ni «Corren juntos», TODOS en una cuadrícula que se acomoda en filas, en el orden de `orden` (Python),
+ *  con sus dos líneas (`km`, `ses`: ya redactadas) bajo el nombre. No carga ni anima nada hasta que se llama `fila.abrir()` (al abrir el panel). */
+function tarjetaMonitosGrupo(g, { todos = false } = {}) {
+  const lista = todos ? [...(g.monitos || [])].sort((a, b) => (a.orden ?? 0) - (b.orden ?? 0)) : g.monitos || [];
   if (!lista.length) return null;
   const quieto = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
   const lugares = lista.map((q) => {
@@ -117,7 +119,8 @@ function tarjetaMonitosGrupo(g) {
     const nombre = q.yo ? T("sitio.gr.monito_tu") : q.nombre;
     const mio = !!q.yo && hayViaje();   // tu monito abre «Mi monito» (en la zona del viaje de este grupo); los de los demás bailan
     const boton = h("button", { type: "button", class: "gm-uno", hidden: "", "aria-label": mio ? T("sitio.monito.menu_etq") : T("sitio.gr.monito_baila", { nombre }), ...(mio ? { "aria-haspopup": "menu" } : {}) },
-      svg, mio ? h("span", { class: "gm-mas" + (monitoMenuNuevo(quieto) ? " gm-pulso" : ""), "aria-hidden": "true" }, "⋯") : null, h("span", { class: "gm-n" }, nombre));
+      svg, mio ? h("span", { class: "gm-mas" + (monitoMenuNuevo(quieto) ? " gm-pulso" : ""), "aria-hidden": "true" }, "⋯") : null, h("span", { class: "gm-n" }, nombre),
+      todos ? h("span", { class: "gm-ls" }, q.km ? h("span", { class: "gm-l" + (q.ses ? "" : " gm-l-mu") }, q.km) : null, q.ses ? h("span", { class: "gm-l" }, q.ses) : null) : null);
     return { q, svg, boton, mono: null, baila: 0, llega: false, visible: false };
   });
   const bailar = (l) => {
@@ -179,11 +182,11 @@ function tarjetaMonitosGrupo(g) {
       if (l.visible) ponMono(l);
     });
   };
-  const fila = h("div", { class: "gm-fila" }, lugares.map((l) => l.boton));
+  const fila = h("div", { class: "gm-fila" + (todos ? " gm-todos" : "") }, lugares.map((l) => l.boton));
   const hueco = () => parseFloat(getComputedStyle(fila).columnGap) || 8;
   // antes de conocer el ancho no se ven doce apretados: solo los 6 de menor turno
-  mostrar(Math.min(lista.length, 6));
-  if (typeof ResizeObserver !== "undefined") {
+  mostrar(todos ? lista.length : Math.min(lista.length, 6));
+  if (!todos && typeof ResizeObserver !== "undefined") {
     const mira = new ResizeObserver((cambios) => {
       if (!fila.isConnected) { mira.disconnect(); return; }
       const ancho = cambios[cambios.length - 1].contentRect.width;
@@ -192,11 +195,11 @@ function tarjetaMonitosGrupo(g) {
     mira.observe(fila);
   }
   const liga = document.getElementById("dif-corredor-js"), cosas = document.getElementById("dif-vestuario-js");
-  Promise.resolve(typeof CORREDOR === "undefined" && cosas && typeof VESTUARIO === "undefined" ? pedirGuion(cosas).catch(() => null) : null)   // el vestuario va antes que el corredor
+  const cargar = () => Promise.resolve(typeof CORREDOR === "undefined" && cosas && typeof VESTUARIO === "undefined" ? pedirGuion(cosas).catch(() => null) : null)   // el vestuario va antes que el corredor
     .then(() => (typeof CORREDOR === "undefined" && liga ? pedirGuion(liga) : null)).then(() => {
     if (typeof CORREDOR === "undefined") return;
     listo = true;
-    if (fila.clientWidth > 0) { cuantos = null; mostrar(monitosCaben(lista.length, fila.clientWidth, hueco())); }
+    if (!todos && fila.clientWidth > 0) { cuantos = null; mostrar(monitosCaben(lista.length, fila.clientWidth, hueco())); }
     lugares.forEach(ponMono);
     if (quieto) return;
     if (!window.IntersectionObserver) return llegar();
@@ -205,6 +208,8 @@ function tarjetaMonitosGrupo(g) {
     }, { threshold: 0.5 });
     ojo.observe(fila);
   }).catch(() => {});
+  if (todos) { let pedido = false; fila.abrir = () => { if (!pedido) { pedido = true; cargar(); } }; return fila; }
+  cargar();
   return DS.tarjeta({ titulo: T("sitio.gr.monitos"), clase: "ancha" }, fila);
 }
 

@@ -227,6 +227,7 @@ def api_grupo(gid: int, request: Request, usuario=Depends(actual), db: Session =
         db.info.pop("memo_base", None)
     nombres = {u.id: nombre_de(u) for _, u in miembros}
     fotos = con_foto(db, [u.id for _, u in miembros])
+    semana = grupos_resumen.semana_monitos(miembros, res["tarjetas"], request.state.idioma, nombres) if interruptor.viajes(usuario) else None   # líneas de cada monito al abrir al grupo (docs/PLAN_VIAJES.md H); sin interruptor la respuesta no cambia
     salida = {"grupo": {"id": gid, "nombre": db.get(Grupo, gid).nombre}, "yo": usuario.id,
             "miembros": [{"usuario_id": u.id, "nombre": nombres[u.id],
                           "foto": f"/perfil/foto/{u.id}" if u.id in fotos else None,
@@ -235,10 +236,8 @@ def api_grupo(gid: int, request: Request, usuario=Depends(actual), db: Session =
             "total": res["total"], "insignias": res["insignias"], "novedades": res["novedades"],
             "emoji_cat": grupos_resumen.EMOJI_CATEGORIA, "admin_url": f"/grupos/{gid}", "admin": p[1].rol == "admin",
             "viaje": _viaje().resumen(db, gid, p[1].rol == "admin", request.state.idioma),
-            "monitos": _viaje().monitos(db, gid, usuario.id, _viaje().hoy_de(request, db, usuario)),
+            "monitos": _viaje().monitos(db, gid, usuario.id, _viaje().hoy_de(request, db, usuario), semana),
             "corridas": {"items": f["items"], "siguiente": f["siguiente"]}}
-    if interruptor.viajes(usuario):   # «Cómo va cada quien» de la tarjeta de Viajes (docs/PLAN_VIAJES.md); sin interruptor la respuesta no cambia
-        salida["cada_quien"] = grupos_resumen.cada_quien(miembros, res["tarjetas"], res["total"], request.state.idioma, nombres, set(fotos), iniciales)
     return salida
 
 
