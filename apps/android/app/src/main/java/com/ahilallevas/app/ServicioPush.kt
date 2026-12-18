@@ -11,6 +11,8 @@ import com.google.firebase.messaging.RemoteMessage
 
 /** Recibe los avisos FCM: con la app abierta o cerrada muestra la notificación; tocar abre la `url`. */
 class ServicioPush : FirebaseMessagingService() {
+    override fun attachBaseContext(base: Context) = super.attachBaseContext(IdiomaApp.envolver(base))
+
 
     override fun onNewToken(token: String) {
         if (AlmacenSesion(applicationContext).leer() != null) RegistroPush.encolar(applicationContext, token)

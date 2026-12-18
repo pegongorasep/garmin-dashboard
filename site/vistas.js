@@ -390,6 +390,7 @@ async function iniciar() {
       datos = await resp.json();
       // Idioma: el de data.json (lo manda la web); sin él, el del navegador.
       const idioma = idiomaDe(datos.idioma || navigator.language);
+      if (datos.idioma) avisarIdiomaApp(idioma);   // the native app follows the account's language
       if (idioma !== IDIOMA) {
         await cargarIdioma(idioma);   // si falla, se queda en el idioma que sí cargó
         pintarTabs();

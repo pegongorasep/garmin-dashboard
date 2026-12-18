@@ -23,9 +23,10 @@ Solo existe dentro de la app y solo en páginas de ahilallevas.com (`Urls.puedeU
 |---|---|
 | `AhiApp.salir()` | abre la pantalla nativa de salida (GPS) |
 | `AhiApp.sesionCerrada()` | la web cerró sesión: la app vuelve a su pantalla de entrada |
+| `AhiApp.idioma(codigo)` | `"es"` o `"en"`: el idioma de la cuenta (Python lo decide; el JS solo lo reenvía tras cargar `data.json`). La app lo aplica a todas sus pantallas nativas (salida, franja, canales de notificación, selector de zona del monito), lo guarda y no hace nada si ya es el actual o si el código no es válido. Antes de entrar manda el idioma del teléfono; al cerrar sesión se queda el último |
 | `AhiApp.compartir(texto, url)` | hoja de compartir del sistema (hoy la web no la usa) |
 
-Android: `PuenteJs.kt`. iOS: mismo nombre y mismas funciones (`WKScriptMessageHandler`).
+Android: `PuenteJs.kt` (`idioma` -> `IdiomaApp.kt`: `LocaleManager` en API 33+, preferencias y contexto envuelto en 26-32; las actividades declaran `locale` en `configChanges`, así el WebView principal no se recarga). iOS: mismo nombre y mismas funciones (`WKScriptMessageHandler`); `idioma` = aplicar ese idioma a la app (p. ej. `Bundle`/`UserDefaults["AppleLanguages"]` y refrescar las vistas nativas).
 
 ## 3. App → servidor (API JSON en `/api/app/`, `web/app_nativa.py`)
 

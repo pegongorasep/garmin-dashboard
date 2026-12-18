@@ -127,6 +127,8 @@ private sealed class Fase {
 }
 
 class SalidaActivity : ComponentActivity() {
+    override fun attachBaseContext(newBase: Context) = super.attachBaseContext(IdiomaApp.envolver(newBase))
+
     private var fase by mutableStateOf<Fase>(Fase.Lista)
     private var permisoNegado by mutableStateOf(false)
     private var sinNotificaciones by mutableStateOf(false)

@@ -40,6 +40,8 @@ import kotlinx.coroutines.launch
  * recuperar) y se detiene al Terminar o Descartar. Lee la salida de `SalidaCurso.actual`.
  */
 class ServicioSalida : Service() {
+    override fun attachBaseContext(base: Context) = super.attachBaseContext(IdiomaApp.envolver(base))
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var escuchando = false
     private val cliente by lazy { LocationServices.getFusedLocationProviderClient(this) }
@@ -154,14 +156,16 @@ class ServicioSalida : Service() {
             .build()
     }
 
-    private fun crearCanal() {
-        val nm = getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(
-            NotificationChannel(CANAL, getString(R.string.salida_canal), NotificationManager.IMPORTANCE_LOW),
-        )
-    }
+    private fun crearCanal() = crearCanal(this)
 
     companion object {
+        /** Creates (or renames, when the app language changed) the outing channel; same id keeps the user's channel settings. */
+        fun crearCanal(c: Context) {
+            c.getSystemService(NotificationManager::class.java).createNotificationChannel(
+                NotificationChannel(CANAL, c.getString(R.string.salida_canal), NotificationManager.IMPORTANCE_LOW),
+            )
+        }
+
         private const val CANAL = "salida"
         private const val ID_NOTIF = 1001
 

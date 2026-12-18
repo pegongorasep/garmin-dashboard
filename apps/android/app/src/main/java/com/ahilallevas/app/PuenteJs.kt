@@ -46,4 +46,12 @@ class PuenteJs(
     fun sesionCerrada() {
         if (confiable()) principal.post(alSesionCerrada)
     }
+
+    /** The web tells the app the account's language ("es" | "en"); the app follows it (IdiomaApp). Anything else is ignored. */
+    @JavascriptInterface
+    fun idioma(codigo: String?) {
+        if (!confiable()) return
+        val c = IdiomaApp.decidir(codigo, null) ?: return
+        principal.post { IdiomaApp.aplicar(contexto, c) }
+    }
 }

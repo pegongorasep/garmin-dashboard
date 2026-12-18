@@ -45,6 +45,8 @@ import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import java.io.File
 
 class MainActivity : ComponentActivity() {
+    override fun attachBaseContext(newBase: Context) = super.attachBaseContext(IdiomaApp.envolver(newBase))
+
     private var webView: WebView? = null
     private var selector: ValueCallback<Array<Uri>>? = null
     private var fotoCamara: Uri? = null

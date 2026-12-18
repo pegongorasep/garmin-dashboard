@@ -56,6 +56,10 @@ async function cargarIdioma(idioma) {
   try { localStorage.setItem("idioma", idioma); } catch (e) {}
   return true;
 }
+/** Inside the native app only: tells it the account's language (docs/CONTRATO_APP.md §2). No-op in plain Chrome/PWA. */
+function avisarIdiomaApp(idioma) {
+  try { if (window.AhiApp && window.AhiApp.idioma) window.AhiApp.idioma(idioma); } catch (e) {}
+}
 /** Plural simple: Tn("sitio.corrida", 3) usa sitio.corrida_1 o sitio.corrida_n con {n}. */
 const Tn = (base, n, vars) => T(`${base}_${n === 1 ? "1" : "n"}`, { n, ...(vars || {}) });
 const LOCALES = { es: "es-MX", en: "en-US" };
