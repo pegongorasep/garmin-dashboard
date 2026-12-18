@@ -1,4 +1,4 @@
-"""Viajes V8a (docs/PLAN_VIAJES.md): el interruptor de Viajes ya no existe; la barra Viajes | Entreno es para todos."""
+"""Viajes V8a (docs/historial/PLAN_VIAJES.md): el interruptor de Viajes ya no existe; la barra Viajes | Entreno es para todos."""
 import re
 from pathlib import Path
 

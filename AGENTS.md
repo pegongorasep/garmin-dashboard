@@ -50,7 +50,7 @@ Imports: siempre de paquete (`from dashboard.metricas import semana`, `from plan
 ### `web/`
 - `app.py`: `crear_app()` configura y registra routers (sin rutas). `deps.py`: dependencias de rutas. `modelos.py`: tablas. `db.py`, `config.py` (`Settings`), `errores.py`, `version.py`.
 - Cuentas: `entrada.py` (entrar, invitaciones, `/salud`), `auth.py`, `google.py`, `correo.py`, `perfil.py`, `privacidad.py`, `onboarding.py`, `primer_inicio.py`, `cuenta.py`, `admin.py`, `permisos.py`.
-- Sitio y modos: `sitio.py` (`/`, `/data.json`, estáticos; siempre al final), `letra.py` (tamaño de letra), `viajes_orden.py`, `caminata.py`, `aprende.py`.
+- Sitio: `sitio.py` (`/`, `/data.json`, estáticos; siempre al final), `letra.py` (tamaño de letra), `viajes_orden.py` (`ui.sencillo`: orden de Viajes), `caminata.py`, `aprende.py`.
 - Pruebas de cuentas: `cuentas_prueba.py` + `datos_prueba.py` (solo admin y `.test`). CLI: `cli.py` (`crear-admin|invitar|importar|notificar-semana|notificar-domingo`), `importar.py`.
 - Uso: `uso.py` (`POST /api/uso`, tabla `uso_diario`: aperturas, pantallas y toques de notificación por día; `site/uso.js`, `contar_pantalla` en Aprende y Ajustes; `docs/PLAN_USO.md`); `uso.resumen` arma `/admin/uso` (solo admin, anónimo, GROUP BY; ruta en `admin.py`).
 - Avisos: `push.py` (Web Push), `notificaciones.py` (`/notificaciones`), `avisos.py` (chat, grupo, semana, corridas).
@@ -58,6 +58,7 @@ Imports: siempre de paquete (`from dashboard.metricas import semana`, `from plan
 - Cálculo y plan: `calculo.py` (`calcular`: arma el `data.json`), `plan_vivo.py` (lógica pura), `plan_web.py`, `plan_nuevo.py`, `cambios.py` (`aplicar_cambio`: TODA escritura de ajustes/planes/inbody).
 - Ajustes y cuerpo: `ajustes_web.py`, `zonas_web.py`, `cuerpo_forma.py`, `cuerpo_vistas.py`, `cuerpo_importar.py`, `inbody_lectura.py`, `inbody_haiku.py`, `formatos.py`.
 - Atleta: `atleta.py` (sin rutas: `resolver`, `prefijo`, `crudo_de`, `plan_guardado`; el «hoy» de una persona es `hora.hoy_de`).
+- Fotos del chat: `fotos_chat.py` (recodifica y guarda; bucket privado `FOTOS_BUCKET` o `FOTOS_DIR` local; `chat.py` las recibe y sirve).
 - Actividad: `actividad_web.py`, `manual.py`, `semana_plan.py`, `logros.py`.
 - Social: `grupos.py`, `grupos_resumen.py`, `feed.py` (feed de actividades de corridas y perfiles, reacciones y comentarios), `persona.py`, `chat.py` (chat por grupo, solo miembros).
 - Coach y MCP: `coach.py`, `oauth.py`, `mcp_servidor.py` (`/mcp`).
@@ -65,7 +66,7 @@ Imports: siempre de paquete (`from dashboard.metricas import semana`, `from plan
 - `plantillas/` (Jinja2; `_x.html` parciales), `estaticos/` (js/css de las páginas Jinja), `alembic/` + `alembic.ini` (migraciones), `requirements.txt`.
 
 ### `site/` (el JS solo pinta; sin librerías)
-- `index.html`, `catalogo.html` (`/diseno`), `base.js` (utilidades, `T()`), `app.js` (Hoy y navegación), `vista_*.js` (comun, plan, progreso, grupo, viajes, monito, semanas: selector y calendario de semanas; `vista_grupo.js` = página del grupo, `vista_chat.js` = chat, `vista_feed.js` = feed y perfil de una persona), `vistas.js` (arranque; va al final), `charts.js`.
+- `index.html`, `catalogo.html` (`/diseno`), `base.js` (utilidades, `T()`), `app.js` (Hoy y navegación), `vista_*.js` (comun, plan, progreso, grupo, viajes, monito, semanas: selector y calendario de semanas; `vista_grupo.js` = página del grupo, `vista_chat.js` = chat, `vista_feed.js` = feed y perfil de una persona; todos ven Viajes | Entreno, salvo el coach y el build local de Pedro, sin `ui.entreno`: `conViajes()` false, solo Entreno), `vistas.js` (arranque; va al final), `charts.js`.
 - `componentes.js`/`.css` (objeto `DS`), `arte.js`, `celebraciones.js`, `celebra_hoy.js`, `styles.css`, `tokens.css` e `iconos.js` (GENERADOS por `scripts/tokens.py`).
 - Tu viaje: `viaje_mapa.js` (`VIAJE_MAPA`: trazo, mapa y corredor) + `viaje_pasaporte.js` (`VIAJE_PASAPORTE`: sellos, credencial, escenas) + `viaje.js` (pantalla) y `viaje.css`, `viaje_hoy.js`, `viaje_dibujos.js`, `escenas.js` + `escenas_<pais>.js`, `vestuario.js`, `corredor.js` (el monito).
 - `pronto.js` (pide `data.json` primero), `notif.js`, `franja.js`, `actualizar.js`, `sw.js` (service worker, `VERSION`), `manifest.webmanifest`, `i18n/{es,en}.json` (generados, sí se versionan).

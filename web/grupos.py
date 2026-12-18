@@ -206,12 +206,12 @@ def api_lista(request: Request, usuario=Depends(actual), db: Session = Depends(g
     from . import chat   # import tardío: chat usa este módulo
     pendientes = chat.sin_leer(db, usuario.id, [g.id for g in gs])
     lista = [{"id": g.id, "nombre": g.nombre, "miembros_n": len(miembros[g.id]), "cabezas": cabezas[g.id], "sin_leer": pendientes[g.id]} for g in gs]
-    # chat chiquito de las tarjetas de Viajes (docs/PLAN_VIAJES.md V3)
+    # chat chiquito de las tarjetas de Viajes (docs/historial/PLAN_VIAJES.md V3)
     recientes = chat.ultimos(db, request, usuario, [g.id for g in gs])
     caras = caras_de(db, usuario.id, miembros, _viaje().hoy_de(request, db, usuario))
     for x in lista:
         x["chat"] = {"ultimos": recientes[x["id"]], "sin_leer": x["sin_leer"]}
-        x["caras"] = caras[x["id"]]   # selector de grupos (docs/PLAN_VIAJES.md «Tarjetitas para cambiar de grupo»)
+        x["caras"] = caras[x["id"]]   # selector de grupos (docs/historial/PLAN_VIAJES.md «Tarjetitas para cambiar de grupo»)
     return lista
 
 
@@ -232,7 +232,7 @@ def api_grupo(gid: int, request: Request, usuario=Depends(actual), db: Session =
         db.info.pop("memo_base", None)
     nombres = {u.id: nombre_de(u) for _, u in miembros}
     fotos = con_foto(db, [u.id for _, u in miembros])
-    semana = grupos_resumen.semana_monitos(miembros, res["tarjetas"], request.state.idioma, nombres)   # líneas de cada monito al abrir al grupo (docs/PLAN_VIAJES.md H)
+    semana = grupos_resumen.semana_monitos(miembros, res["tarjetas"], request.state.idioma, nombres)   # líneas de cada monito al abrir al grupo (docs/historial/PLAN_VIAJES.md H)
     salida = {"grupo": {"id": gid, "nombre": db.get(Grupo, gid).nombre}, "yo": usuario.id,
             "miembros": [{"usuario_id": u.id, "nombre": nombres[u.id],
                           "foto": f"/perfil/foto/{u.id}" if u.id in fotos else None,

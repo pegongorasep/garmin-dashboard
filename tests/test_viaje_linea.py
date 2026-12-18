@@ -1,4 +1,4 @@
-"""Viajes V2 (docs/PLAN_VIAJES.md): `ui.hoy_linea`, la línea de hoy de Viajes. Pura (`viajes_orden.linea_hoy`) y en el data.json."""
+"""Viajes V2 (docs/historial/PLAN_VIAJES.md): `ui.hoy_linea`, la línea de hoy de Viajes. Pura (`viajes_orden.linea_hoy`) y en el data.json."""
 from test_web_entreno import _cliente, _sesion
 from web import viajes_orden
 

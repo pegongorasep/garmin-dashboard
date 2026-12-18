@@ -20,8 +20,8 @@ Pedro: «que se puedan mandar imágenes en el chat, como en WhatsApp» (inscripc
 - El chat chiquito de la tarjeta no pinta la foto: «📷 Foto» (más el texto si hay). Los avisos push dicen «📷 Foto».
 
 ## Fases
-- **F1 servidor**: columnas en `chat_mensajes` (clave de la foto, ancho, alto), migración; `web/fotos_chat.py`
+- **F1 servidor** (hecho 2026-12-17): columnas en `chat_mensajes` (clave de la foto, ancho, alto), migración; `web/fotos_chat.py`
   (guardar/leer/borrar: GCS con `FOTOS_BUCKET`, carpeta local en desarrollo y pruebas); POST del chat acepta la foto;
   GET de la foto con membresía; borrado al borrar mensaje/cuenta/grupo; `FOTOS_BUCKET` en `web.yml`.
-- **F2 sitio**: botón de adjuntar en la caja del chat, achicar en el teléfono, «subiendo…», foto en la burbuja con su
+- **F2 sitio** (hecho 2026-12-17): botón de adjuntar en la caja del chat, achicar en el teléfono, «subiendo…», foto en la burbuja con su
   espacio reservado, visor en grande, «📷 Foto» en el chat chiquito y en avisos.

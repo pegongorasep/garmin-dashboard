@@ -1,4 +1,4 @@
-"""Quitar usuarios.juntos_visto (la lista de Juntos y su punto de «nuevo» ya no existen; docs/PLAN_VIAJES.md V8)
+"""Quitar usuarios.juntos_visto (la lista de Juntos y su punto de «nuevo» ya no existen; docs/historial/PLAN_VIAJES.md V8)
 
 Revision ID: 0051
 Revises: 0050

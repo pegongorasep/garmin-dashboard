@@ -1,5 +1,7 @@
 # Plan: Viajes primero (2026-12-17)
 
+Hecho 2026-12-17: V1–V8 completos (V8d: textos sin uso y documentación al día; este plan pasó a `docs/historial/`).
+
 Acordado con Pedro el 2026-12-17. Interruptor: solo admins (Pedro es el único) y cuentas de prueba. Boceto aprobado: artifact «Así quedaría Viajes»
 (https://claude.ai/artifact/VPKyBH482HE99HsX9nsPu4). Dos pestañas: **Viajes** (junta Hoy y Grupos) y **Entreno**
 (Semana · Plan · Progreso · Cuerpo).

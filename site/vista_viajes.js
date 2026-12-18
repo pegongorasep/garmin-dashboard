@@ -2,7 +2,7 @@
 // Python decide qué viajes salen y en qué orden (ui.sencillo); aquí solo se pinta, con lo que ya existe (tarjetaCamino, monitos, feed).
 
 /** ¿La persona ve Viajes? Todas en su propia página (la web pone `ui.entreno` y, antes de data.json, <main data-grupos>); el coach viendo a su
- *  atleta y el build local de Pedro no tienen Viajes: solo Entreno (Semana, Plan, Progreso, Cuerpo). docs/PLAN_VIAJES.md V1. */
+ *  atleta y el build local de Pedro no tienen Viajes: solo Entreno (Semana, Plan, Progreso, Cuerpo). docs/historial/PLAN_VIAJES.md V1. */
 const conViajes = () => (datos && datos.ui ? !datos.ui.coach && "entreno" in datos.ui : !!$("app") && $("app").dataset.grupos != null);
 /** ¿Tiene Entreno (Hoy, Plan, Progreso)? Sin Viajes, siempre; con Viajes lo decide Python (ui.entreno; antes de data.json, <main data-entreno>). */
 const hayEntreno = () => !conViajes() || (datos && datos.ui ? !!datos.ui.entreno : !!$("app") && $("app").dataset.entreno === "1");
@@ -67,7 +67,7 @@ function sencilloTarjetaGrupo(x, ranuras) {
   else if (x.admin) cuerpo = h("a", { class: "card viaje-hoy ancha", href: `#juntos/${id}/viaje`, "aria-label": T("sitio.viaje.g_elegir") },
     DS.ico("globo"), h("span", { class: "vh-n" }, T("sitio.viaje.g_sin_ruta_admin")), h("span", { class: "vh-ver" }, T("sitio.viaje.g_elegir")));
   else cuerpo = h("div", { class: "card viaje-hoy ancha" }, DS.ico("globo"), h("span", { class: "vh-n vh-llego" }, T("sitio.viaje.g_sin_ruta_otros")));
-  // todo el grupo en su tarjeta (docs/PLAN_VIAJES.md): nombre con caritas y chevron, panel de monitos cerrado y «Últimas corridas»; entran cuando llega el detalle del grupo
+  // todo el grupo en su tarjeta (docs/historial/PLAN_VIAJES.md): nombre con caritas y chevron, panel de monitos cerrado y «Últimas corridas»; entran cuando llega el detalle del grupo
   const caras = h("span", { class: "sn-caras", "aria-hidden": "true" }, ...[0, 1, 2].map(() => DS.esqueleto({ forma: "circulo" })));
   const btn = h("button", { type: "button", class: "sn-pastilla sn-ver", "aria-expanded": "false", "aria-label": T("sitio.gr.ver_grupo") }, caras, DS.ico("flecha-abajo"));   // caritas y chevron: un solo botón
   const cab = h("div", { class: "sn-cab" }, nombre, btn);
@@ -181,7 +181,7 @@ async function sencilloLlenar(ranuras, turno) {
   }));
 }
 
-/** Llena corridas y ajustes de la tarjeta de un grupo (docs/PLAN_VIAJES.md «Todo el grupo en su tarjeta»). */
+/** Llena corridas y ajustes de la tarjeta de un grupo (docs/historial/PLAN_VIAJES.md «Todo el grupo en su tarjeta»). */
 function sencilloLlenarGrupo(r, g) {
   const n = r.nav;
   const l = listaCorridasGrupo(g);
@@ -207,7 +207,7 @@ function filaMasViajes() {
 }
 
 /** Lo de arriba de Viajes con la barra nueva, en este orden: saludo, el renglón de la línea de hoy con el «+», aviso de la key,
- *  invitaciones de arriba, Tu semana y el resultado de la carrera (docs/PLAN_VIAJES.md V2). */
+ *  invitaciones de arriba, Tu semana y el resultado de la carrera (docs/historial/PLAN_VIAJES.md V2). */
 const arribaViajes = (d, inv) => [saludoHoy(d, true), filaMasViajes(), avisoKeyRechazada(), inv.arriba, tarjetaTuSemana(d), tarjetaResultadoCarrera(d)];
 
 /** El selector de grupos de Viajes (barra nueva): una tarjetita por elemento de `ui.sencillo`, en el orden de Python. Id = el del grupo o «tu». */

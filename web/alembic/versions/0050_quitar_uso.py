@@ -1,4 +1,4 @@
-"""Quitar usuarios.uso (el modo sencillo ya no existe; docs/PLAN_VIAJES.md V8)
+"""Quitar usuarios.uso (el modo sencillo ya no existe; docs/historial/PLAN_VIAJES.md V8)
 
 Revision ID: 0050
 Revises: 0049

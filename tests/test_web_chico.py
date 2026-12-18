@@ -1,4 +1,4 @@
-"""Viajes V3 (docs/PLAN_VIAJES.md): chat chiquito de las tarjetas. `/api/grupos` trae `chat` para todos; el orden de `ui.sencillo` lo cuenta."""
+"""Viajes V3 (docs/historial/PLAN_VIAJES.md): chat chiquito de las tarjetas. `/api/grupos` trae `chat` para todos; el orden de `ui.sencillo` lo cuenta."""
 from web import viajes_orden
 from web.modelos import ChatLeido, ChatMensaje
 from ayudas import post_grupos as post, tres, uid_de

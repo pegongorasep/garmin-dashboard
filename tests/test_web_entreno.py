@@ -1,4 +1,4 @@
-"""Viajes V1 (docs/PLAN_VIAJES.md): la barra Viajes | Entreno es para todos; `ui.entreno` dice si hay Entreno. Menú, letra y primer inicio."""
+"""Viajes V1 (docs/historial/PLAN_VIAJES.md): la barra Viajes | Entreno es para todos; `ui.entreno` dice si hay Entreno. Menú, letra y primer inicio."""
 from datetime import date
 
 from ayudas import crear_usuario

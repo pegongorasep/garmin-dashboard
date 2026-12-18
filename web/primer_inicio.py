@@ -35,7 +35,7 @@ CAMINAR = ("walking", "casual_walking", "speed_walking")   # typeKey de Garmin q
 
 
 def entreno(db: Session, u: Usuario, plan: bool) -> bool:
-    """¿Tiene Entreno (V1 de docs/PLAN_VIAJES.md)? Con plan, o con alguna actividad que no sea caminar (de Garmin o a mano)."""
+    """¿Tiene Entreno (V1 de docs/historial/PLAN_VIAJES.md)? Con plan, o con alguna actividad que no sea caminar (de Garmin o a mano)."""
     if plan:
         return True
     if _hay(db, ActividadManual.id, ActividadManual.usuario_id == u.id, ActividadManual.tipo != "caminar"):

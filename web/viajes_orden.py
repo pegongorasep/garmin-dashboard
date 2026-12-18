@@ -2,7 +2,7 @@
 
 Solo da el orden y el estado: lo que se pinta (monitos, línea, %) ya viene en `ui.viajes_grupo` y `ui.viaje`.
 Forma exacta: {viajes: [{tipo: "grupo", grupo_id, estado: en_camino|llego|sin_ruta, admin, linea} | {tipo: "personal", estado: en_camino|llego, linea}],
-puede_empezar: bool}. Orden (docs/PLAN_VIAJES.md V3): los grupos más activos primero (actividades de sus miembros más mensajes de
+puede_empezar: bool}. Orden (docs/historial/PLAN_VIAJES.md V3): los grupos más activos primero (actividades de sus miembros más mensajes de
 persona en el chat, últimos 7 días; `actividad_grupos`), desempate lo más nuevo y luego el nombre; el estado del viaje ya no manda. Siempre al
 final, Tu viaje (personal). Grupos en pausa no salen. Consultas: 1 (grupos de la persona) + 1 (miembros de los que van en camino) + 2 de `viaje_km`
 (km por persona) y 1 (miembros de todos) + 2 (actividades) + 1 (mensajes) + 1 (último mensaje), todas agrupadas."""
@@ -110,7 +110,7 @@ def linea_grupo(estado: str, tarjeta: dict | None, idioma: str = "es", propio: b
 
 
 def linea_hoy(base: dict, viaje: dict | None, de_grupo: list[dict], idioma: str = "es") -> dict | None:
-    """`ui.hoy_linea` {texto, estado: toca|descanso|hecho} (V2 de docs/PLAN_VIAJES.md): lo de hoy en una línea para arriba de Viajes.
+    """`ui.hoy_linea` {texto, estado: toca|descanso|hecho} (V2 de docs/historial/PLAN_VIAJES.md): lo de hoy en una línea para arriba de Viajes.
     Pura: `base` = el data.json sin la parte de la persona (usa `hoy.tarjeta` y `plan.semanas`), `viaje` = `ui.viaje`, `de_grupo` = `ui.viajes_grupo`.
     None si no hay una sesión que decir (sin plan, en pausa, plan terminado). Con «toca» suma `≈ N km` (los km de la sesión que ya estima el plan)
     y, si esos km alcanzan lo que falta para el siguiente lugar de un viaje en camino (el primero), «y X llega a Y»."""

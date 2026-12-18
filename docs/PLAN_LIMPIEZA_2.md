@@ -5,7 +5,7 @@ Architecture (nada de repositorios, interfaces ni capas). Cada fase = un commit 
 
 Fuera de este plan (decidido): los validadores largos (`cuerpo_forma.medicion_desde_form`, `manual.validar`,
 `inbody_haiku._validar`, `validar.problemas`) y los `except Exception` que ya tienen sentido. V8 (limpieza de Viajes)
-sigue en `PLAN_VIAJES.md` y va después de V7.
+sigue en `historial/PLAN_VIAJES.md` y va después de V7.
 
 ## Reglas de la hora (decididas con Pedro)
 

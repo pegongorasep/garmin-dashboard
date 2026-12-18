@@ -30,7 +30,7 @@ INSTALAR_URL = "/instalar?ver=1"   # desde el ☰: la página sale aunque haya d
 
 def menu_de(idioma: str = "es", modo: str = "completo") -> list[dict]:
     """Lo que pinta el JS junto al ?; el plan vive en la pestaña Plan."""
-    if modo in ("viajes", "viajes_plan"):   # V6 de docs/PLAN_VIAJES.md: «viajes_plan» = el mismo menú más «Hacer un plan para correr» (sin plan)
+    if modo in ("viajes", "viajes_plan"):   # V6 de docs/historial/PLAN_VIAJES.md: «viajes_plan» = el mismo menú más «Hacer un plan para correr» (sin plan)
         claves = [("perfil", "/perfil"), ("ajustes", "/ajustes"), ("notificaciones", "/notificaciones"), ("monito", "/#monito")]
         if modo == "viajes_plan":
             claves.append(("plan_nuevo", "/plan/nuevo"))
