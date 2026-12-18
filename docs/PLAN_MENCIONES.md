@@ -1,4 +1,6 @@
-# Menciones en el chat del grupo (2026-12-18)
+# Menciones en el chat del grupo (2026-12-18) — M1 a M3 hechas (v283)
+
+Pendiente: menú `@` en el chat chico (hoy solo resalta; `/api/grupos` no trae `miembros`).
 
 Pedro: «que en el chat se pueda etiquetar a alguien del grupo, como en WhatsApp».
 
