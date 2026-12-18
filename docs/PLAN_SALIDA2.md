@@ -1,0 +1,22 @@
+# Plan: salida 2 (acordado con Pedro el 2026-12-18)
+
+Contrato app ↔ web: `CONTRATO_APP.md` (lo nuevo de aquí se anota ahí). Código y comentarios en inglés.
+
+**S1 App: arreglos y salida en curso.** Sin la barra negra de título (tema sin ActionBar, fondo de marca). Ícono: el logo del mismo
+tamaño exacto que el de la web; el aro dorado en la mera orilla del círculo visible (`scripts/iconos_pwa.py --variant app`).
+Franja nativa arriba del WebView mientras hay salida en curso: «● Salida en curso · 23:41 · 3.2 km · Volver ›» (en vivo; tocarla abre la salida).
+`AhiApp.salir()` con una salida en curso la abre, nunca empieza otra. En la pantalla de salida, arriba a la izquierda «← Ir a la app (la salida sigue)».
+
+**S2 App: mapa de la salida.** Semáforo GPS junto al tiempo: verde (precisión ≤ 10 m y punto en los últimos 3 s), amarillo (10–20 m o 3–10 s),
+rojo (> 20 m o > 10 s sin punto). Escala abajo a la izquierda (50/100/200/500 m, 1/2 km según el zoom; ranura fija). Ruta coloreada por ritmo,
+relativa a la propia salida (lento → rápido, colores de la marca), en vivo y en el resumen con leyenda chica. Tramos sin señal: punteados y grises.
+
+**S3 Web: paquete del monito.** `GET /api/app/monito` (cookie `sesion`): `{hash}` barato; con `?bajar=1` el paquete: página `monito_salida.html` +
+`corredor.js`, `vestuario.js`, tokens (los mismos archivos de `site/`, sin copias), foto (data URL), zonas `[{id, nombre, viste}]` (lo puesto en cada
+zona con algo ganado, como «Mi monito») y `zona_inicial` (la del viaje personal; si no hay, el primer viaje de grupo). `hash` = dibujos + foto + puesto
+por zona. La página expone `AhiMonito.poner({zona, pose: quieto|camina|corre, lado: izq|der})`. Sin consultas de más; pruebas.
+
+**S4 App: el monito en la salida.** Baja el paquete al abrir la app y al tocar ▶ (pregunta el hash; nunca hace esperar la salida; si termina a media
+salida, cambia solo). Lo guarda en una carpeta propia y lo reemplaza de un jalón (nunca a medias). Una ventanita WebView transparente sobre el
+caminito carga la página **desde el celular** y sigue la posición; la app le manda `poner`. Tocar al monito: lista nativa de zonas (del paquete);
+recuerda la última elegida. Sin paquete: el monito nativo de antes.
