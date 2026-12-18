@@ -73,6 +73,7 @@
     <string name="salida_gps_bueno">GPS good</string>
     <string name="salida_gps_debil">GPS weak</string>
     <string name="salida_gps_sin_senal">GPS no signal</string>
+    <string name="salida_ver_todo">Show all</string>
     <string name="salida_leyenda_lento">slow</string>
     <string name="salida_leyenda_rapido">fast</string>
     <string name="monito_zona_titulo">Pick your zone</string>

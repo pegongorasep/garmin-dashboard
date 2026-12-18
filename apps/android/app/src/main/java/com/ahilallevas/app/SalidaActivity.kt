@@ -55,6 +55,13 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableDoubleStateOf
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -683,8 +690,16 @@ class SalidaActivity : ComponentActivity() {
         val pincel = remember { Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFC0CBD8.toInt(); typeface = Typeface.DEFAULT_BOLD } }
         val libreX = (tam.width - 2 * margen).toDouble().coerceAtLeast(1.0)
         val libreY = (tam.height - 2 * margen).toDouble().coerceAtLeast(1.0)
-        val objetivo = if (vivo && tam == IntSize.Zero) encuadreVivo.actual else if (vivo) encuadreVivo.actualizar(m, libreX, libreY) else Caminito.ajustar(m, libreX, libreY)
-        val anim = tween<Float>(300)
+        val auto = if (vivo && tam == IntSize.Zero) encuadreVivo.actual else if (vivo) encuadreVivo.actualizar(m, libreX, libreY) else Caminito.ajustar(m, libreX, libreY)
+        // Pinch zoom on top of the auto framing (ZoomMapa); z == 1 is the auto framing.
+        var zoom by remember { mutableDoubleStateOf(1.0) }
+        var gesto by remember { mutableStateOf(false) }
+        val zMax = ZoomMapa.zoomMax(auto.ladoM, libreX, libreY, tam.width.toDouble())
+        val z = zoom.coerceIn(1.0, zMax).let { if (it < ZoomMapa.UMBRAL_AUTO) 1.0 else it }
+        val enZoom = ZoomMapa.activo(z)
+        val seguir = if (vivo && enZoom) m.lastOrNull() else null
+        val objetivo = Encuadre(seguir?.x ?: auto.cx, seguir?.y ?: auto.cy, ZoomMapa.lado(auto.ladoM, z, zMax))
+        val anim: androidx.compose.animation.core.AnimationSpec<Float> = if (gesto) androidx.compose.animation.core.snap() else tween(300)
         val cx by animateFloatAsState(objetivo.cx.toFloat(), anim, label = "cx")
         val cy by animateFloatAsState(objetivo.cy.toFloat(), anim, label = "cy")
         val lado by animateFloatAsState(objetivo.ladoM.toFloat(), anim, label = "lado")
@@ -702,7 +717,26 @@ class SalidaActivity : ComponentActivity() {
         )
         val overlayListo = monito != null && monito.listo
         Box(modifier) {
-        Canvas(Modifier.fillMaxSize().background(Superficie, RoundedCornerShape(16.dp)).onSizeChanged { tam = it }) {
+        val zMaxActual = rememberUpdatedState(zMax)
+        Canvas(
+            Modifier.fillMaxSize().background(Superficie, RoundedCornerShape(16.dp)).onSizeChanged { tam = it }
+                .pointerInput(Unit) {
+                    detectTransformGestures { _, _, factor, _ ->
+                        if (factor != 1f) {
+                            gesto = true
+                            zoom = ZoomMapa.aplicar(zoom, factor.toDouble(), zMaxActual.value)
+                        }
+                    }
+                }
+                .pointerInput(Unit) {
+                    awaitEachGesture {
+                        awaitFirstDown(requireUnconsumed = false)
+                        do { val e = awaitPointerEvent() } while (e.changes.any { it.pressed })
+                        gesto = false
+                    }
+                }
+                .pointerInput(Unit) { detectTapGestures(onDoubleTap = { zoom = 1.0 }) },
+        ) {
             if (m.isEmpty()) return@Canvas
             val xy = Caminito.aPantalla(m, Encuadre(cx.toDouble(), cy.toDouble(), lado.toDouble()), size.width, size.height, margen)
             val trazoPx = 4.dp.toPx()
@@ -744,6 +778,14 @@ class SalidaActivity : ComponentActivity() {
                 val fin = xy.last()
                 val fase = if (anima) paso.value.toDouble() else 0.0
                 dibujarMonito(PoseMonito.de(marcha, fase), Offset(fin.first, fin.second), 44.dp.toPx() / PoseMonito.ALTO, mira)
+            }
+        }
+        // «Ver todo»: fixed slot (always laid out, only drawn while zoomed in) so the layout never changes height.
+        Box(Modifier.align(Alignment.TopEnd).padding(8.dp).width(88.dp).height(32.dp)) {
+            if (enZoom) {
+                TextButton(onClick = { zoom = 1.0 }, Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)) {
+                    Text(stringResource(R.string.salida_ver_todo), color = Tinta2, fontSize = 12.sp)
+                }
             }
         }
         if (monito != null && vivo && m.isNotEmpty() && tam != IntSize.Zero) {
