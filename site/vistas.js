@@ -102,7 +102,7 @@ const ALIAS_RUTA = { cuerpo: "progreso/cuerpo", detalles: "plan" };
 // Cuántos grupos hay: con data.json, el suyo; antes, el que la web puso en <main data-grupos> (sin atributo: 0).
 const nGrupos = () => datos && ui().grupos != null ? ui().grupos : parseInt(($("app") && $("app").dataset.grupos) || "0", 10) || 0;
 /** La barra de pestañas Viajes | Entreno: sin Entreno no hay barra; sin Viajes (coach, build local) tampoco: Entreno lleva su propio segmento. */
-const pintarTabs = () => $("tabs").replaceChildren(...(!conViajes() || !hayEntreno() ? [] : [DS.tabs({ items: tabsViajes(), actual: null })]));
+const pintarTabs = () => { $("tabs").replaceChildren(...(!conViajes() || !hayEntreno() ? [] : [DS.tabs({ items: tabsViajes(), actual: null })])); pintarFlotante(vistaActual); };
 let ultimoEntreno = "#hoy";   // la pestaña Entreno abre el último segmento que viste
 const ENTRENO = ["hoy", "plan", "progreso"];
 const RUTA_ENTRENO = { hoy: "#hoy", plan: "#plan", progreso: "#progreso", cuerpo: "#progreso/cuerpo" };
@@ -261,17 +261,17 @@ function mostrarEntreno(v) {
   });
 }
 
-/** «Empezar» (salir a caminar o correr con GPS): solo dentro de la app nativa (`ui.app`) y solo en Hoy y Viajes. Llama al puente `window.AhiApp`. */
+/** «Empezar» (salir a caminar o correr con GPS): solo dentro de la app nativa (`ui.app`), en todas las vistas. Con pestañas, círculo ▶ al centro de la barra; sin ellas, pastilla abajo a la derecha. Llama al puente `window.AhiApp`. */
 function pintarFlotante(v) {
-  const hay = !!(datos && ui().app && window.AhiApp && window.AhiApp.salir && (v === "hoy" || v === "viaje"));
+  const hay = !!(datos && ui().app && window.AhiApp && window.AhiApp.salir);
   let el = document.getElementById("flotante-app");
-  document.body.classList.toggle("con-flotante", hay);
   if (!hay) { if (el) el.hidden = true; return; }
   if (!el) {
     el = DS.flotante(T("sitio.app.empezar"), { ico: "play", onclick: () => window.AhiApp.salir() });
     el.id = "flotante-app";
     document.body.append(el);
   }
+  el.classList.toggle("en-barra", !!$("tabs").firstChild);
   el.hidden = false;
 }
 

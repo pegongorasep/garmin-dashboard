@@ -391,3 +391,10 @@ console.log(JSON.stringify([textoConMenciones(t, [[0, 4, false], [11, 16, true],
     a, b = json.loads(subprocess.run(["node"], input=js, capture_output=True, text=True, check=True).stdout)
     assert a == [{"tag": "span", "class": "chat-mencion", "hijos": ["@Ana"]}, " ve <b>", {"tag": "span", "class": "chat-mencion chat-mencion-tu", "hijos": ["@Luis"]}, "</b> ok"]
     assert b == ["hola"]
+
+
+def test_flotante_empezar_en_la_barra():
+    css = (ROOT / "site" / "styles.css").read_text(encoding="utf-8")
+    assert ".flotante.en-barra" in css and "con-flotante" not in css
+    vistas = (ROOT / "site" / "vistas.js").read_text(encoding="utf-8")
+    assert "con-flotante" not in vistas and '"en-barra"' in vistas and "pintarFlotante(vistaActual)" in vistas

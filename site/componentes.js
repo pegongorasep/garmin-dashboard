@@ -168,9 +168,10 @@ const DS = (() => {
       : h("button", { class: clase, type: tipo, disabled: !!deshabilitado, "aria-busy": carg ? "true" : null, onclick, ...resto }, ...hijos);
   };
 
-  /** Pastilla flotante abajo a la derecha, sobre la barra de pestañas (solo dentro de la app nativa: «Empezar»). Recibe el texto y { ico, onclick }. */
+  /** Botón flotante de acción (solo dentro de la app nativa: «Empezar»). Recibe el texto y { ico, onclick }. Con tabs: círculo con solo el ícono al centro de la barra
+   *  (`.en-barra`); sin tabs: pastilla abajo a la derecha. El texto va siempre en `aria-label`. */
   const flotante = (texto, { ico: nombreIco, onclick } = {}) =>
-    h("button", { class: "flotante", type: "button", onclick }, nombreIco ? ico(nombreIco) : null, texto);
+    h("button", { class: "flotante", type: "button", "aria-label": texto, onclick }, nombreIco ? ico(nombreIco) : null, h("span", { class: "flotante-texto" }, texto));
 
   /** Botón redondo de solo ícono. Recibe el nombre del ícono, su etiqueta accesible y { onclick, expandido }. */
   const botonIco = (nombre, etiqueta, { onclick, expandido } = {}) =>
