@@ -279,6 +279,8 @@ def calcular(db: Session, usuario: Usuario, ahora_utc: datetime | None = None, p
         fecha = hora.local(ahora_naive, cfg["timezone"]).date().isoformat()
         recordatorio = {"fecha": fecha, "url": f"{pref}/actividad/nueva?tipo=correr&fecha={fecha}"}
     salida["ui"]["recordatorio_corrida"] = recordatorio
+    if not pref:
+        salida["ui"]["zona"] = cfg["timezone"]   # el JS la compara con la del teléfono (`POST /api/zona`); al coach no se le manda
     if viaje and not pref:
         if interruptor.viajes(usuario):   # ¿hay Entreno (la otra pestaña)? solo la propia persona
             salida["ui"]["entreno"] = primer_inicio.entreno(db, usuario, hechos.plan)

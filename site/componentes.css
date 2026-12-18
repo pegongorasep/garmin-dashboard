@@ -1004,3 +1004,4 @@ a.cb-auto:focus-visible, .cb-mas:focus-visible { outline: 2px solid var(--focus)
 #selector-grupos:empty { display: none; }
 #tabs:empty + #selector-grupos { bottom: env(safe-area-inset-bottom, 0px); }
 body.con-selector { padding-bottom: calc(76px + 6rem + env(safe-area-inset-bottom, 0px)); }
+.aviso-pasajero { position: fixed; z-index: 70; left: var(--space-16); right: var(--space-16); bottom: calc(5rem + env(safe-area-inset-bottom, 0px)); pointer-events: none; }   /* aviso de una vez: flota sobre la página, no empuja nada */

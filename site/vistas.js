@@ -386,10 +386,30 @@ async function iniciar() {
     pintarTabs();
     repintarVistas();
     precargarGrupo();
+    seguirZonaDelTelefono();
     sincronizarNotificaciones();   // R5: con las notificaciones encendidas, este navegador queda suscrito sin tocar nada
   } finally {
     document.body.classList.remove("cargando-app");   // cualquier excepción inesperada también deja ver la página
   }
+}
+
+/** La zona sigue al teléfono: si la del dispositivo difiere de `ui.zona` (la decide Python), la web la cambia y avisa una sola vez.
+ *  Solo la propia persona (con `ui.zona`, sin coach, con csrf); una vez por carga. */
+async function seguirZonaDelTelefono() {
+  const app = $("app"), u = ui();
+  let local = "";
+  try { local = Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch (e) { return; }
+  if (!local || !u.zona || u.coach || !app.dataset.csrf || local === u.zona) return;
+  try {
+    const r = await fetch("/api/zona", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ csrf: app.dataset.csrf, zona: local }) });
+    if (r.status !== 200) return;
+    const { texto } = await r.json();
+    const caja = h("div", { class: "aviso-pasajero" }, DS.aviso({ clase: "ok", simbolo: "✓", texto }));
+    document.body.append(caja);
+    setTimeout(() => caja.remove(), 5000);
+    recargarDatos();   // el «hoy» pudo cambiar
+  } catch (e) { /* sin red: se intenta en la próxima carga */ }
 }
 
 /** Al terminar una sincronización (franja:lista): vuelve a pedir data.json y repinta sin recargar la página.

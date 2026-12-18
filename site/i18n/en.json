@@ -1156,6 +1156,7 @@
 "sitio.zb.seg": "{k}: {m} minutes, {p} %",
 "sitio.zb.tip": "{k} · {m} min · {p} %",
 "sitio.zc.titulo": "Minutes per zone",
+"sitio.zona_cambiada": "We changed your time zone to {lugar}",
 "sitio.zona_objetivo": "Target zone: {z}{lpm} · {min} min of work",
 "sitio.zonas.cambiar": "My zones",
 "sitio.zonas.origen_calculadas": "Your zones are an estimate from your data. You can set your own.",
