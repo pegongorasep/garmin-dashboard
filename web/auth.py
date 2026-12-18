@@ -147,6 +147,8 @@ def crear_admin(db: Session, correo: str) -> Usuario:
         u = Usuario(correo=correo)
         db.add(u)
     u.es_admin, u.borrado = True, None
+    if u.verificado is None:
+        u.verificado = ahora()
     db.commit()
     return u
 
@@ -237,6 +239,8 @@ def gastar_codigo(db: Session, secret_key: str, correo: str, codigo: str) -> Usu
 def crear_sesion(db: Session, usuario: Usuario) -> str:
     """Valor para la cookie (en claro); en la base solo su hash."""
     valor = nuevo_token()
+    if usuario.verificado is None:   # primera vez que entra de verdad: ya no es una cuenta sin verificar
+        usuario.verificado = ahora()
     db.add(Sesion(id=hash_token(valor), usuario_id=usuario.id, expira=ahora() + timedelta(days=DIAS_SESION)))
     db.commit()
     return valor

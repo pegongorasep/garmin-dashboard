@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from .atleta import crudo_de
 from . import admin, auth, cuenta, datos_prueba, hora
 from .deps import actual, formulario, get_db, settings as get_settings
-from .modelos import Usuario
+from .modelos import Usuario, ahora
 
 DOMINIO = "prueba.test"
 RE_NOMBRE = re.compile(r"[a-z0-9][a-z0-9._-]{0,29}")
@@ -43,7 +43,7 @@ def crear(request: Request, form=Depends(formulario), usuario=Depends(actual), d
     correo = f"{nombre}@{DOMINIO}"
     if db.scalar(select(Usuario.id).where(Usuario.correo == correo)) is not None:
         return admin.pagina(request, db, quien, prueba_error=request.state.t("admin.prueba_ya_existe", correo=correo))
-    u = Usuario(correo=correo)
+    u = Usuario(correo=correo, verificado=ahora())   # la crea el admin: nunca es una cuenta sin verificar
     db.add(u)
     db.commit()
     return _con_liga(request, db, quien, u, settings)

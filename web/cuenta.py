@@ -113,7 +113,7 @@ def zip_de(db: Session, u: Usuario) -> bytes:
     return buf.getvalue()
 
 
-def borrar_cuenta(db: Session, u: Usuario) -> None:
+def borrar_cuenta(db: Session, u: Usuario, registrar: bool = True) -> None:
     """Borra todas las filas de la persona (Coach en ambos sentidos, OAuth, sesiones, ligas, invitaciones...) y deja
     solo un registro anónimo con la fecha."""
     uid = u.id
@@ -130,7 +130,8 @@ def borrar_cuenta(db: Session, u: Usuario) -> None:
                    AvisoOculto, Sincronizacion, Logro, SuscripcionPush, NotificacionApagada, NotificacionEnviada, Lectura, LecturaInbody, FormatoVisto, VestuarioPuesto, UsoDiario):
         db.execute(sa.delete(modelo).where(modelo.usuario_id == uid))
     db.delete(u)
-    db.add(CuentaBorrada())
+    if registrar:   # `cuentas_borradas` cuenta personas que se fueron; las que nunca entraron (limpieza) no cuentan
+        db.add(CuentaBorrada())
     db.commit()
 
 router = APIRouter()
