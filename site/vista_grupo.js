@@ -363,7 +363,7 @@ function chatPonerGlobitos() {
 }
 /** Vuelve a pedir la lista de grupos (trae `sin_leer`) y actualiza los globitos; los fallos se ignoran. */
 function chatRefrescarLista() {
-  grupoGet("/api/grupos").then((l) => { grupoCache.lista = l; chatPonerGlobitos(); }).catch(() => {});
+  grupoGet("/api/grupos").then((l) => { grupoCache.lista = l; l.forEach((x) => { if (grupoLeidos.delete(String(x.id))) x.sin_leer = 0; }); chatPonerGlobitos(); }).catch(() => {});
 }
 
 /** Grupo | Chat bajo el encabezado del grupo; la pestaña Chat lleva el globito de sin leer (su lugar siempre está reservado). El coach no ve el chat.
@@ -500,6 +500,7 @@ function chatPintar(S, { abajo = false, delta = false } = {}) {
 }
 
 /** Avisa que ya se leyó hasta lo visible (el mayor id a la vista), y apaga el globito local cuando no queda nada pendiente. */
+const grupoLeidos = new Set();   // grupos que acabo de marcar leídos: una respuesta de /api/grupos pedida antes no los pisa
 function chatMarcar(S) {
   if (!chatALaVista(S) || S.visto <= S.leido) return;
   const hasta = S.visto;
@@ -508,6 +509,7 @@ function chatMarcar(S) {
   if (hasta >= S.ultimo) {
     const x = (grupoCache.lista || []).find((y) => String(y.id) === String(S.id));
     if (x) x.sin_leer = 0;
+    grupoLeidos.add(String(S.id));   // la lista que viene en camino no debe prender otra vez el puntito
     chatPonerGlobitos();
   }
 }
@@ -688,7 +690,7 @@ function chatLleno(S, r) {
   if (typeof r.leido === "number") {
     const n = S.msgs.filter((m) => m.tipo !== "auto" && !m.yo && !m.borrado && m.id > r.leido).length;
     const x = (grupoCache.lista || []).find((y) => String(y.id) === String(S.id));
-    if (x && !chatALaVista(S)) { x.sin_leer = n; chatPonerGlobitos(); }
+    if (x && !chatALaVista(S)) { x.sin_leer = n; grupoLeidos.delete(String(S.id)); chatPonerGlobitos(); }
   }
   if (S.M.panel === "chat") chatMostrar(S);
 }

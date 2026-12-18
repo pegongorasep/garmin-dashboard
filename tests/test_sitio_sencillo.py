@@ -41,3 +41,27 @@ def test_textos_del_modo_sencillo_en_los_dos_idiomas():
     codigo = (SITE / "vista_sencillo.js").read_text(encoding="utf-8")
     import re
     assert set(re.findall(r'T\("(sitio\.sencillo\.[\w]+)"', codigo)) <= claves
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="sin node")
+def test_chat_chiquito_conserva_lo_escrito_y_el_foco_al_repintar():
+    src = (SITE / "vista_sencillo.js").read_text(encoding="utf-8")
+    i = src.index("const borradoresChico")
+    fn = src[i:src.index("\n}\n", src.index("function sencilloChatChico(")) + 3]
+    js = """
+const T = (k) => k, grupoCache = { lista: [] }, chatPonerGlobitos = () => {}, chatPost = async () => ({ texto: "x" });
+const chatChicoAbrir = () => "", chatTextoError = () => "", sencilloMensajeChico = (m) => m;
+const nuevaCaja = () => { const c = new EventTarget(); c.value = ""; return c; };
+const DS = { chatChico: (o) => { const campo = nuevaCaja(), n = { dataset: {}, isConnected: true, poner() {}, caja: { querySelector: () => campo, foco: () => { n.foco = true; } } };
+  n.opts = o; n.campo = campo; return n; } };
+""" + fn + """
+const a = sencilloChatChico(3);
+a.campo.value = "hola que"; a.campo.dispatchEvent(new Event("input")); a.campo.dispatchEvent(new Event("focusin"));
+a.isConnected = false;   // el repintado quita el nodo viejo
+const b = sencilloChatChico(3), otro = sencilloChatChico(4);
+setTimeout(() => {
+  const antes = [b.campo.value, b.foco === true, otro.campo.value, !otro.foco];
+  b.opts.caja.onEnviar("hola").then(() => { const c = sencilloChatChico(3); console.log(JSON.stringify([...antes, c.campo.value])); });
+}, 5);
+"""
+    assert json.loads(subprocess.run(["node"], input=js, capture_output=True, text=True, check=True).stdout) == ["hola que", True, "", True, ""]

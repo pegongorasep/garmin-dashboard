@@ -99,6 +99,8 @@ function sencilloMensajeChico(m) {
 
 /** El chat chiquito de la tarjeta de un grupo (DS.chatChico). Se pinta vacío con su altura ya reservada y `sencilloLlenar` le pone los mensajes
  *  cuando llega /api/grupos. Enviar usa el mismo POST del chat; el servidor ya marca lo previo como leído al contestar (ver no marca leído). */
+const borradoresChico = {};   // {grupoId: texto}: lo que se está escribiendo en cada chat chiquito, para que un repintado no lo pierda
+let focoChico = null;         // el grupo cuya caja tenía el foco
 function sencilloChatChico(id) {
   const alAbrir = () => { location.hash = `#juntos/${id}/chat`; };
   const entrada = () => (grupoCache.lista || []).find((x) => x.id === id);
@@ -107,11 +109,20 @@ function sencilloChatChico(id) {
       onEnviar: async (texto) => {
         let m;
         try { m = await chatPost(`/api/grupos/${encodeURIComponent(id)}/chat`, { texto }); } catch (e) { throw new Error(chatTextoError(e, "sitio.chat.err_envio")); }
+        delete borradoresChico[id];
         const x = entrada();
         if (x) { x.chat = { ultimos: [...((x.chat && x.chat.ultimos) || []), m].slice(-2), sin_leer: 0 }; x.sin_leer = 0; }
         chico.poner(x ? x.chat.ultimos.map(sencilloMensajeChico) : [sencilloMensajeChico(m)], chatChicoAbrir(0));
         chatPonerGlobitos();
       } } });
+  const campo = chico.caja.querySelector("textarea");
+  if (campo) {
+    if (borradoresChico[id]) { campo.value = borradoresChico[id]; campo.dispatchEvent(new Event("input")); }   // el input reajusta altura y botón
+    campo.addEventListener("input", () => { if (campo.value) borradoresChico[id] = campo.value; else delete borradoresChico[id]; });
+    campo.addEventListener("focusin", () => { focoChico = id; });
+    campo.addEventListener("focusout", () => setTimeout(() => { if (chico.isConnected && focoChico === id) focoChico = null; }));   // al quitar el nodo en un repintado no cuenta
+    if (focoChico === id) queueMicrotask(() => { if (chico.isConnected) chico.caja.foco(); });   // ya montado: devuelve el foco
+  }
   chico.dataset.grupo = String(id);   // chatPonerGlobitos actualiza su «Abrir chat · N nuevos»
   chico.llenar = () => { const x = entrada(); if (x && x.chat) chico.poner(x.chat.ultimos.map(sencilloMensajeChico), chatChicoAbrir(x.sin_leer || 0)); };
   return chico;
