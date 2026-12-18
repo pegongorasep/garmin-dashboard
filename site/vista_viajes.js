@@ -99,7 +99,8 @@ function sencilloMensajeChico(m) {
   if (m.tipo === "auto") return DS.chatAuto({ texto: m.texto });
   const nombre = m.autor ? m.autor.nombre : "";
   return DS.burbujaChat({ yo: m.yo, borrado: m.borrado, textoBorrado: T("sitio.chat.borrado"), nombre, foto: m.autor && m.autor.foto,
-    iniciales: chatIniciales(nombre), color: m.autor ? m.autor.id : 0, autor: m.autor ? m.autor.id : "", texto: m.texto });
+    iniciales: chatIniciales(nombre), color: m.autor ? m.autor.id : 0, autor: m.autor ? m.autor.id : "", texto: m.texto,
+    imagen: m.foto || null, altImagen: T("sitio.chat.foto_de", { nombre: m.yo ? T("sitio.gr.f.yo") : nombre }) });
 }
 
 /** El chat chiquito de la tarjeta de un grupo (DS.chatChico). Se pinta vacío con su altura ya reservada y `sencilloLlenar` le pone los mensajes
@@ -116,9 +117,10 @@ function sencilloChatChico(id) {
     verMas: T("sitio.chico.ver_mas"), verMenos: T("sitio.chico.ver_menos"), expandido: !!expandidoChico[id],
     alExpandir: (si) => { if (si) expandidoChico[id] = true; else delete expandidoChico[id]; if (si) chico.poner(lista().map(sencilloMensajeChico)); },
     caja: { max: 500, etiqueta: T("sitio.chat.escribir"), placeholder: T("sitio.chat.placeholder"), enviarTxt: T("sitio.chat.enviar"),
-      onEnviar: async (texto) => {
+      foto: { adjuntar: T("sitio.chat.adjuntar"), quitar: T("sitio.chat.quitar_foto"), subiendo: T("sitio.chat.subiendo") },
+      onEnviar: async (texto, foto) => {
         let m;
-        try { m = await chatPost(`/api/grupos/${encodeURIComponent(id)}/chat`, { texto }); } catch (e) { throw new Error(chatTextoError(e, "sitio.chat.err_envio")); }
+        try { m = await chatPost(`/api/grupos/${encodeURIComponent(id)}/chat`, foto ? { texto, foto } : { texto }); } catch (e) { throw new Error(chatTextoError(e, "sitio.chat.err_envio")); }
         delete borradoresChico[id];
         const x = entrada();
         if (x) { x.chat = { ultimos: [...((x.chat && x.chat.ultimos) || []), m].slice(-MAX_CHICO), sin_leer: 0 }; x.sin_leer = 0; }

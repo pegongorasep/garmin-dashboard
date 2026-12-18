@@ -17,7 +17,7 @@ Pedro: «que se puedan mandar imágenes en el chat, como en WhatsApp» (inscripc
   la achica antes de subirla (canvas) para que suba rápido.
 - Límite: 30 fotos al día por persona.
 - Altura fija: la burbuja reserva el espacio con el ancho/alto que guarda el servidor; tocarla la abre en grande.
-- El chat chiquito de la tarjeta no pinta la foto: «📷 Foto» (más el texto si hay). Los avisos push dicen «📷 Foto».
+- El chat chiquito de la tarjeta muestra una miniatura (3em de alto, toca = visor) y «📷 texto» («📷 Foto» sin texto); los avisos push igual.
 
 ## Fases
 - **F1 servidor** (hecho 2026-12-17): columnas en `chat_mensajes` (clave de la foto, ancho, alto), migración; `web/fotos_chat.py`
@@ -25,3 +25,4 @@ Pedro: «que se puedan mandar imágenes en el chat, como en WhatsApp» (inscripc
   GET de la foto con membresía; borrado al borrar mensaje/cuenta/grupo; `FOTOS_BUCKET` en `web.yml`.
 - **F2 sitio** (hecho 2026-12-17): botón de adjuntar en la caja del chat, achicar en el teléfono, «subiendo…», foto en la burbuja con su
   espacio reservado, visor en grande, «📷 Foto» en el chat chiquito y en avisos.
+- **F3 chat chico** (hecho 2026-12-18): `ultimos` manda `foto` y «📷 texto»; miniatura de altura fija en la fila (`.chc-foto`); adjuntar en la caja del chat chico.

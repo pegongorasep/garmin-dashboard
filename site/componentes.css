@@ -976,6 +976,11 @@ a.cb-auto:focus-visible, .cb-mas:focus-visible { outline: 2px solid var(--focus)
 .chc-fila .cb { margin-top: 0; }   /* aviso automático: solo su píldora y un respiro */
 .chc-fila .cb { width: 100%; margin: 0; }
 .chc-fila .cb-col { min-width: 0; gap: 0; }
+.chc-fila.chc-foto { height: 5em; }   /* con miniatura (3em): fija y conocida, no salta al cargar */
+.chc-fila.chc-foto.chc-sigue { height: 4em; }
+.chc-fila.chc-foto .cb-burbuja { display: flex; align-items: center; gap: var(--space-6); }
+.chc-fila .cb-foto { flex: none; width: auto; height: 3em; max-width: 5em; margin: 0; }
+.chc-fila .cb-texto { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .chc-fila .cb-nombre { padding: 0 var(--space-8); font-size: 11px; line-height: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .chc-fila .cb-burbuja { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: color-mix(in srgb, var(--accent) 7%, var(--surface)); box-shadow: none; }
 .chc-fila .cb.yo .cb-burbuja { background: var(--accent); color: var(--on-accent); }

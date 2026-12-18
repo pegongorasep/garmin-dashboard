@@ -142,4 +142,5 @@ def test_chat_chiquito_dice_foto(web_ctx, tmp_path):
     with web_ctx.sesiones() as db:
         u = db.get(Usuario, uid_de(web_ctx, "b@x.com"))
         t = chat.ultimos(db, R, u, [gid])[gid]
-    assert [x["texto"] for x in t] == ["📷 Foto mira", "📷 Foto"] and all("foto" not in x for x in t)
+    assert [x.get("texto") or "" for x in t] == ["mira", ""]
+    assert all(x["foto"]["url"] == f"/api/grupos/{gid}/chat/foto/{x['id']}" and x["foto"]["ancho"] > 0 for x in t)

@@ -88,12 +88,6 @@ def auto(db: Session, autor_id: int | None, grupo_ids: list[int] | None, dato: d
         return 0
 
 
-def texto_foto(idioma: str, texto: str | None) -> str:
-    """«📷 Foto» (y el texto, si lo hay): lo que dicen el chat chiquito y los avisos de un mensaje con foto."""
-    base = i18n.t("chat.foto", idioma)
-    return f"{base} {texto}" if texto else base
-
-
 def _err(request: Request, clave: str, status: int):
     return JSONResponse({"error": i18n.t(f"chat.err.{clave}", request.state.idioma)}, status_code=status)
 
@@ -198,10 +192,7 @@ def ultimos(db: Session, request: Request, usuario: Usuario, grupo_ids: list[int
     for gid in grupo_ids:
         filas = list(db.scalars(select(ChatMensaje).where(ChatMensaje.grupo_id == gid).order_by(ChatMensaje.id.desc()).limit(3 * n)))[::-1]
         msgs = _armar(db, request, usuario, gid, False, filas)[-n:]
-        for j in msgs:   # el chat chiquito no pinta la foto: «📷 Foto» (más el texto si hay)
-            if j.pop("foto", None) is not None:
-                j["texto"] = texto_foto(request.state.idioma, j.get("texto"))
-        out[gid] = msgs
+        out[gid] = msgs   # con foto, el chat chiquito pinta la miniatura y el texto tal cual (el «📷» queda para los avisos)
     return out
 
 

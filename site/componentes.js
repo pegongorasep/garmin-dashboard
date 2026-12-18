@@ -994,7 +994,8 @@ const DS = (() => {
   const chatChico = ({ mensajes = null, vacio = "", titulo = "", abrir = "", etiqueta = "", alAbrir, caja = {}, verMas = "", verMenos = "", expandido = false, alExpandir } = {}) => {
     let abierto = false, todos = null;
     const lista = h("div", { class: "chc-lista", role: "button", tabindex: "0", "aria-label": etiqueta, "aria-expanded": "false",
-      onclick: () => nodo.expandir(!abierto), onkeydown: (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); nodo.expandir(!abierto); } } });
+      onclick: (ev) => { if (!ev.target.closest(".cb-foto")) nodo.expandir(!abierto); },   // tocar una miniatura abre el visor, no expande
+      onkeydown: (ev) => { if ((ev.key === "Enter" || ev.key === " ") && !ev.target.closest(".cb-foto")) { ev.preventDefault(); nodo.expandir(!abierto); } } });
     const cajaNodo = chatCaja(caja);
     const nuevos = h("span", { class: "chc-nuevos", hidden: true });
     const btnAbrir = h("button", { type: "button", class: "chc-btn chc-abrir", "aria-label": abrir, onclick: () => alAbrir && alAbrir() }, ico("expandir"));
@@ -1011,7 +1012,7 @@ const DS = (() => {
       lista.replaceChildren(...(ver.length ? ver.map((n, i) => {
         const clave = n.dataset && n.dataset.autor, ant = i ? ver[i - 1].dataset && ver[i - 1].dataset.autor : "";   // se agrupa sobre lo que se ve: el primero visible siempre trae nombre y foto
         const tipo = n.classList && n.classList.contains("cb-auto") ? " chc-aviso" : (clave && clave === ant ? " chc-sigue" : "");
-        return h("div", { class: `chc-fila${tipo}` }, n);
+        return h("div", { class: `chc-fila${tipo}${n.querySelector && n.querySelector(".cb-foto") ? " chc-foto" : ""}` }, n);
       }) : [h("p", { class: "chc-vacio" }, vacio)]));
       if (eraEsq) [...lista.children].forEach((n) => n.classList.add("esq-entra"));
       if (abierto) lista.scrollTop = lista.scrollHeight;

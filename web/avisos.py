@@ -27,6 +27,11 @@ CLAVE_COACH = "coach:"
 PENDIENTES = "avisar_cambios"           # llave de `db.info`: ids de cambios que esperan su aviso
 
 
+def _texto_foto(idioma: str, texto: str | None) -> str:
+    """«📷 texto», o «📷 Foto» sin texto: lo que dice el aviso de un mensaje con foto."""
+    return f"📷 {texto}" if texto else i18n.t("chat.foto", idioma)
+
+
 def _nombre(db, recibe: Usuario, autor: Usuario, idioma: str) -> str:
     """El nombre del autor tal como lo vería quien recibe en Juntos; si no lo ve, «Alguien»."""
     return grupos.nombre_de(autor) if permisos.puede_ver_social(db, recibe, autor.id) else i18n.t("notif.alguien", idioma)
@@ -91,7 +96,7 @@ def chat_mensaje(db, settings, autor: Usuario, grupo_id: int, texto: str, *, con
             if u.borrado is not None or (visto is not None and visto >= presente):
                 continue
             quien = _de_pila(autor, push.idioma_de(u))
-            t = lambda idioma, quien=quien: (i18n.t("notif.prueba_t", idioma), i18n.t("notif.chat_x", idioma, nombre=quien, grupo=g.nombre, texto=(f"{i18n.t('chat.foto', idioma)} {corto}".strip() if con_foto else corto)))   # noqa: E731
+            t = lambda idioma, quien=quien: (i18n.t("notif.prueba_t", idioma), i18n.t("notif.chat_x", idioma, nombre=quien, grupo=g.nombre, texto=(_texto_foto(idioma, corto) if con_foto else corto)))   # noqa: E731
             avisos.append(push.Aviso(u, "chat", t, _url_grupo(u, grupo_id, "/chat"), f"chat-{grupo_id}", f"chat:{grupo_id}:{marca}", urgente=True))
         return push.notificar_varios(db, settings, avisos, mandar) if avisos else 0
     except Exception as e:   # noqa: BLE001
