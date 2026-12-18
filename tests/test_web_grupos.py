@@ -271,14 +271,15 @@ def _dos(web_ctx):
     return a, b, gid, ua, ub
 
 
-def test_api_requiere_sesion_y_miembro(web_ctx, regla_vieja):
+def test_api_requiere_sesion_y_miembro(web_ctx):
     a, b, gid, ua, ub = _dos(web_ctx)
     anon = web_ctx.cliente()
     assert anon.get("/api/grupos").status_code == 401 and anon.get(f"/api/grupos/{gid}").status_code == 401
     c = sesion(web_ctx, "c@x.com")
     assert c.get(f"/api/grupos/{gid}").status_code == 404 and c.get("/api/grupos").json() == []
-    assert a.get("/api/grupos").json() == [{"id": gid, "nombre": "Los Fieras", "miembros_n": 2,
-                                            "cabezas": [{"foto": None, "color": 1}, {"foto": None, "color": 2}], "sin_leer": 0}]   # b sale aunque no lleve km
+    lista = [{k: v for k, v in x.items() if k not in ("chat", "caras")} for x in a.get("/api/grupos").json()]   # `chat` y `caras` los cubren sus pruebas
+    assert lista == [{"id": gid, "nombre": "Los Fieras", "miembros_n": 2,
+                      "cabezas": [{"foto": None, "color": 1}, {"foto": None, "color": 2}], "sin_leer": 0}]   # b sale aunque no lleve km
 
 
 def test_api_forma_y_lista_blanca(web_ctx):
@@ -440,13 +441,9 @@ def test_semana_monitos_orden_lineas_y_privacidad(web_ctx):
     assert r[4]["km"] == "" and r[4]["ses"] == ""   # no comparte actividades: sin números
 
 
-def test_monitos_con_lineas_solo_con_el_interruptor(web_ctx, regla_vieja):
+def test_monitos_con_lineas(web_ctx):
     a, b, gid, ua, ub = _dos(web_ctx)
-    assert all("km" not in x and "ses" not in x for x in a.get(f"/api/grupos/{gid}").json()["monitos"])
-    with web_ctx.sesiones() as db:
-        db.get(Usuario, ua).es_admin = True
-        db.commit()
     d = a.get(f"/api/grupos/{gid}").json()
     assert "cada_quien" not in d
     assert len(d["monitos"]) == 2 and all({"km", "ses", "orden"} <= set(x) for x in d["monitos"])
-    assert all("km" not in x for x in b.get(f"/api/grupos/{gid}").json()["monitos"])
+    assert all({"km", "ses", "orden"} <= set(x) for x in b.get(f"/api/grupos/{gid}").json()["monitos"])

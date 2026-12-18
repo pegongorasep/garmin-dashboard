@@ -18,7 +18,7 @@ from dashboard import validar
 from dashboard.ajustes import normalizar_config
 from dashboard.fechas import ZONA_DEFAULT
 
-from . import cambios, datos, hora, interruptor, logros, manual, plan_vivo, primer_inicio, tubo, viaje_estado, viaje_grupo
+from . import cambios, datos, hora, logros, manual, plan_vivo, primer_inicio, tubo, viaje_estado, viaje_grupo
 from .modelos import ActividadManual, Ajustes, CacheData, DatoGarmin, InBody, MiembroGrupo, Plan, Subida, Usuario, ahora
 
 log = logging.getLogger("web.calculo")
@@ -44,14 +44,9 @@ def menu_de(idioma: str = "es", modo: str = "completo") -> list[dict]:
 
 
 def ui_modo(usuario, idioma: str = "es", tiene_plan: bool = True) -> dict:
-    """Lo que `sitio.data_de` agrega a `ui` (fuera de la caché) para la propia persona: modo, letra (solo sencillo) y su ☰."""
-    if interruptor.viajes(usuario):   # la barra Viajes | Entreno gana sobre el modo sencillo (V1 de docs/PLAN_VIAJES.md)
-        return {"modo": "completo", "nav": "viajes", "menu": menu_de(idioma, "viajes" if tiene_plan else "viajes_plan"),
-                "letra": usuario.letra if usuario.letra in ("grande", "muy_grande") else "normal"}
-    if (usuario.uso or "") != "sencillo":
-        return {"modo": "completo"}
-    return {"modo": "sencillo", "letra": usuario.letra if usuario.letra in ("grande", "muy_grande") else "normal",
-            "menu": menu_de(idioma, "sencillo")}
+    """Lo que `sitio.data_de` agrega a `ui` (fuera de la caché) para la propia persona: modo, letra y su ☰."""
+    return {"modo": "completo", "menu": menu_de(idioma, "viajes" if tiene_plan else "viajes_plan"),
+            "letra": usuario.letra if usuario.letra in ("grande", "muy_grande") else "normal"}
 
 
 def menu_admin(idioma: str = "es") -> dict:
@@ -255,9 +250,8 @@ def _ui_recordatorio(cfg: dict, ahora_naive: datetime, pref: str) -> dict:
 
 def _ui_viaje(db: Session, usuario: Usuario, salida: dict, base: dict, cfg: dict, hechos, n_grupos: int, ahora_naive: datetime) -> None:
     """Tu viaje en Hoy (`ui.entreno`, `ui.viaje`, `ui.viajes_grupo`, `ui.sencillo`, `ui.hoy_linea`); solo la propia persona. Nunca tumba el data.json."""
-    if interruptor.viajes(usuario):   # ¿hay Entreno (la otra pestaña)? solo la propia persona
-        salida["ui"]["entreno"] = primer_inicio.entreno(db, usuario, hechos.plan)
-        salida["ui"]["entreno_plan"] = hechos.plan
+    salida["ui"]["entreno"] = primer_inicio.entreno(db, usuario, hechos.plan)   # ¿hay Entreno (la otra pestaña)? solo la propia persona
+    salida["ui"]["entreno_plan"] = hechos.plan
     # fuera de la caché y solo de la propia persona; sin Hoy en modo inicial (`hechos.actividad`). Nunca tumba el data.json.
     hoy_viaje = hora.hoy_de(ahora_naive, cfg)
     estado_viaje = viaje_estado.para_hoy(db, usuario, hoy_viaje, hechos.saltados, hechos.actividad, cfg["idioma"])
@@ -268,11 +262,9 @@ def _ui_viaje(db: Session, usuario: Usuario, salida: dict, base: dict, cfg: dict
         de_grupo = viaje_grupo.para_hoy(db, usuario, hoy_viaje, cfg["idioma"])
         if de_grupo:
             salida["ui"]["viajes_grupo"] = de_grupo
-    if (usuario.uso or "") == "sencillo" or interruptor.viajes(usuario):   # el orden y estado de la pantalla única (reusa lo de arriba)
-        from . import viaje_sencillo
-        salida["ui"]["sencillo"] = viaje_sencillo.armar(db, usuario, hoy_viaje, estado_viaje, salida["ui"].get("viajes_grupo") or [], cfg["idioma"])
-    if interruptor.viajes(usuario) and hechos.plan:   # la línea de hoy de Viajes (V2); pura, nunca tumba el data.json
-        from . import viaje_sencillo
+    from . import viaje_sencillo   # el orden y estado de la pantalla única (reusa lo de arriba)
+    salida["ui"]["sencillo"] = viaje_sencillo.armar(db, usuario, hoy_viaje, estado_viaje, salida["ui"].get("viajes_grupo") or [], cfg["idioma"])
+    if hechos.plan:   # la línea de hoy de Viajes (V2); pura, nunca tumba el data.json
         try:
             linea = viaje_sencillo.linea_hoy(base, estado_viaje, salida["ui"].get("viajes_grupo") or [], cfg["idioma"])
         except Exception:   # noqa: BLE001 - Viajes no depende de esta línea

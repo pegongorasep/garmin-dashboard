@@ -105,7 +105,7 @@ def test_cache_se_reusa_y_se_invalida(web_ctx, carpeta):
         assert db.get(CacheData, uid).huella != h2
 
 
-def test_ruta_data_json_de_la_web_sirve_el_del_usuario(web_ctx, regla_vieja, carpeta):
+def test_ruta_data_json_de_la_web_sirve_el_del_usuario(web_ctx, carpeta):
     uid = usuario_pedro(web_ctx)
     with web_ctx.sesiones() as db:
         importar.importar_carpeta(db, db.get(Usuario, uid), carpeta, salt="42")
@@ -116,7 +116,7 @@ def test_ruta_data_json_de_la_web_sirve_el_del_usuario(web_ctx, regla_vieja, car
     assert "<title>" in cl.get("/").text
     r = cl.get("/data.json")
     assert r.status_code == 200 and validar.problemas(r.json()) == []
-    assert r.json()["ui"]["menu"] == calculo.MENU
+    assert r.json()["ui"]["menu"] in (calculo.menu_de("es", "viajes"), calculo.menu_de("es", "viajes_plan"))
 
 
 def test_data_con_claves_prohibidas_no_se_sirve(web_ctx, monkeypatch):

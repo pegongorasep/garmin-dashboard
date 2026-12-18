@@ -1367,7 +1367,6 @@ console.log(JSON.stringify([antes, uno, otro, hay()]));
 @con_node
 def test_pasaporte_con_la_barra_nueva_solo_pone_por_ganar_lo_que_va_en_camino_y_pliega_el_resto():
     r = _escenario(PASAPORTE + """
-globalThis.navViajes = () => true;
 const marca = (q, p) => ({ ...q, por_ganar: p });
 const e = libro([a.id], [{ pais: "yucatan", nombre: "Yucatán", cuenta: "1 de 3", sellos: [a, marca(falta, true), marca(lejos, false)] }]);
 abrir();

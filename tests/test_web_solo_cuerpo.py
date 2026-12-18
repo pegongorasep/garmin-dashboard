@@ -16,7 +16,7 @@ def test_ajustes_uso_ya_no_existe(web_ctx):
     assert cl.post("/ajustes/uso", data={"csrf": token(cl)}).status_code in (404, 405)
 
 
-def test_persona_solo_cuerpo_migrada_conserva_mediciones_y_ve_todo(web_ctx, regla_vieja):
+def test_persona_solo_cuerpo_migrada_conserva_mediciones_y_ve_todo(web_ctx):
     """La migración 0019 deja uso NULL y sin_plan; sus mediciones se quedan y el data.json trae todo (no el mínimo de antes)."""
     from dashboard import validar
     uid, cl = nuevo(web_ctx, uso="cuerpo")
@@ -30,7 +30,7 @@ def test_persona_solo_cuerpo_migrada_conserva_mediciones_y_ve_todo(web_ctx, regl
     assert validar.problemas(d) == []
     assert not d["ui"].get("solo_cuerpo") and d["ui"]["sin_plan"] is True
     assert len(d["composicion"]["mediciones"]) == 1
-    assert {m["url"] for m in d["ui"]["menu"]} == {"/ajustes", "/aprende", "/instalar?ver=1", "/modo", "/salir"}
+    assert {m["url"] for m in d["ui"]["menu"]} == set(["/perfil", "/ajustes", "/notificaciones", "/#monito", "/plan/nuevo", "/aprende", "/instalar?ver=1", "/salir"])
     assert cl.get("/ajustes").status_code == 200 and cl.get("/cuerpo").status_code == 200
 
 

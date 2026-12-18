@@ -24,12 +24,12 @@ def enviar(cl, nombre="Luis", apellido="Pérez", foto=None, acepto="on", **extra
     return cl.post("/perfil", data={"csrf": tk, "nombre": nombre, "apellido": apellido, **({"acepto": acepto} if acepto else {}), **extra}, files=archivos)
 
 
-def test_cuenta_existente_va_a_perfil_una_sola_vez(web_ctx, regla_vieja):
+def test_cuenta_existente_va_a_perfil_una_sola_vez(web_ctx):
     uid, cl = usuario_sin_nombre(web_ctx)
     assert cl.get("/").headers["location"] == "/perfil"
     assert cl.get("/bienvenida").headers["location"] == "/perfil"
     r = enviar(cl)
-    assert r.status_code == 303 and r.headers["location"] == "/modo?primera=1"
+    assert r.status_code == 303 and r.headers["location"] == "/instalar?siguiente=/"
     assert cl.get("/").headers.get("location") != "/perfil"
     assert cl.get("/bienvenida").headers.get("location") != "/perfil"
     with web_ctx.sesiones() as db:
@@ -121,7 +121,7 @@ def test_el_avatar_sin_foto_muestra_iniciales_y_clase_de_color(web_ctx):
     assert f'src="/perfil/foto/{uid}"' in cl.get("/perfil").text
 
 
-def test_invitacion_perfil_inicio_sin_pasar_por_bienvenida(web_ctx, regla_vieja):
+def test_invitacion_perfil_inicio_sin_pasar_por_bienvenida(web_ctx):
     from web.modelos import Consentimiento
     from web.privacidad import VERSION_AVISO
     uid, cl = usuario_sin_nombre(web_ctx, "i@x.com")
@@ -132,7 +132,7 @@ def test_invitacion_perfil_inicio_sin_pasar_por_bienvenida(web_ctx, regla_vieja)
     with web_ctx.sesiones() as db:
         assert db.query(Consentimiento).count() == 0 and db.get(Usuario, uid).nombre is None
     r = enviar(cl)
-    assert r.status_code == 303 and r.headers["location"] == "/modo?primera=1"
+    assert r.status_code == 303 and r.headers["location"] == "/instalar?siguiente=/"
     with web_ctx.sesiones() as db:
         assert db.query(Consentimiento).one().version_aviso == VERSION_AVISO
     assert cl.get("/").status_code == 200

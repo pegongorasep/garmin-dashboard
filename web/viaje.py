@@ -17,7 +17,7 @@ from dashboard import viaje as v
 
 from .atleta import crudo_de
 from . import hora
-from . import interruptor, perfil, tubo, vestuario, viaje_estado, viaje_km
+from . import perfil, tubo, vestuario, viaje_estado, viaje_km
 from .deps import actual, formulario, get_db
 from .modelos import AvisoOculto, Grupo, MiembroGrupo, PasoLugar, Sello, Usuario, Viaje, ViajeTramo
 
@@ -200,7 +200,7 @@ def _compostelas(request: Request, usuario: Usuario, pais: dict, fechas: dict, d
     return salida
 
 
-def pasaporte(db: Session, request: Request, usuario: Usuario, *, hoy: date, inscritas: set, de_regreso: set, viste: dict | None = None, completas: set | None = None, por_ganar: bool = False) -> dict:
+def pasaporte(db: Session, request: Request, usuario: Usuario, *, hoy: date, inscritas: set, de_regreso: set, viste: dict | None = None, completas: set | None = None) -> dict:
     """El pasaporte: una hoja por país con un hueco por ruta personal (sello si hay fila en `sellos`, silueta si no) y, después, los
     sellos de grupo de ese país. Los sellos salen de la tabla, nunca se recalculan."""
     filas = list(db.scalars(select(Sello).where(Sello.usuario_id == usuario.id).order_by(Sello.fecha, Sello.id)))
@@ -242,9 +242,8 @@ def pasaporte(db: Session, request: Request, usuario: Usuario, *, hoy: date, ins
                                "grupo": True, "grupo_nombre": grupo_nombre})
         con_grupo = {x["ruta"] for x in camino}
         slots = [x for x in slots if not (x["estado"] == "candado" and x["ruta"] in con_grupo)] + camino
-        if por_ganar:   # V5 (solo con interruptor): los huecos de rutas que van en camino (tuyas inscritas o de un grupo tuyo); el resto, plegado en el sitio
-            for x in slots:
-                x["por_ganar"] = x["estado"] == "en_camino" and not x["hecho"]
+        for x in slots:   # V5: los huecos de rutas que van en camino (tuyas inscritas o de un grupo tuyo); el resto, plegado en el sitio
+            x["por_ganar"] = x["estado"] == "en_camino" and not x["hecho"]
         extra = {}
         if datos_viaje.con_credencial(pid):   # el Camino: su credencial y, si ya llegó, su Compostela (y su Fisterrana)
             cred, desde = _credencial(db, request, usuario, pid, pais, fechas)
@@ -416,7 +415,7 @@ def armar(db: Session, request: Request, usuario: Usuario, pais_id: str | None =
     respuesta = {**respuesta_viaje(pais_id=pais_id, pais=pais, idioma=idioma, estado=estado, previa=previa, ruta=ruta, rv=rv, av=av, sentido=sentido,
                                    textos=textos, filas=filas),
                  "sobrante": sobrante, "parada": parada, "siguiente": siguiente, "recomendada": recomendada,
-                 "pasaporte": pasaporte(db, request, usuario, hoy=hoy, inscritas=inscritas, de_regreso=de_regreso, viste=viste, completas=completas, por_ganar=interruptor.viajes(usuario)), "foto": perfil.urls_foto(db, [usuario.id]).get(usuario.id),
+                 "pasaporte": pasaporte(db, request, usuario, hoy=hoy, inscritas=inscritas, de_regreso=de_regreso, viste=viste, completas=completas), "foto": perfil.urls_foto(db, [usuario.id]).get(usuario.id),
                  "reloj": usuario.id in tubo.con_reloj(db, [usuario.id])}
     puesto = viste.get(pais_id, []) if estado in ("en_camino", "llego") else []   # la zona del viaje (sin viaje, sin nada)
     return {**respuesta, **({"viste": puesto} if puesto else {})}   # sin nada, las claves no salen

@@ -1,8 +1,8 @@
-"""Viajes V1 (docs/PLAN_VIAJES.md): el interruptor decide quién ve la barra Viajes | Entreno y `ui.entreno`."""
+"""Viajes V1 (docs/PLAN_VIAJES.md): la barra Viajes | Entreno es para todos; `ui.entreno` dice si hay Entreno. Menú, letra y primer inicio."""
 from datetime import date
 
 from ayudas import crear_usuario
-from web import auth, datos_prueba, interruptor, primer_inicio
+from web import auth, datos_prueba, primer_inicio
 from web.modelos import ActividadManual, Consentimiento, DatoGarmin, Usuario
 from web.privacidad import VERSION_AVISO
 
@@ -24,31 +24,22 @@ def _cliente(ctx, valor):
     return cl
 
 
-def test_la_regla_del_interruptor():
-    normal, admin, prueba = (Usuario(correo=c, es_admin=a) for c, a in (("n@ejemplo.com", False), ("a@ejemplo.com", True), ("p@prueba.test", False)))
-    assert [interruptor.viajes(u) for u in (normal, admin, prueba)] == [True, True, True]   # V7: todos
 
 
-def test_sin_interruptor_la_app_es_igual_que_antes(web_ctx, regla_vieja):
+
+
+def test_todos_traen_entreno_en_el_data_json(web_ctx):
     _, valor = _sesion(web_ctx, "normal@ejemplo.com")
     cl = _cliente(web_ctx, valor)
     ui = cl.get("/data.json").json()["ui"]
-    assert "nav" not in ui and "entreno" not in ui and "entreno_plan" not in ui and ui["modo"] == "completo"
-    assert "data-nav" not in cl.get("/").text and "data-entreno" not in cl.get("/").text
+    assert ui["entreno"] is False and ui["entreno_plan"] is False and "nav" not in ui
+    assert "data-nav" not in cl.get("/").text and "data-entreno" not in cl.get("/").text and "data-grupos" in cl.get("/").text
 
 
-def test_con_interruptor_sale_nav_y_data_nav(web_ctx):
-    _, valor = _sesion(web_ctx, "jefe@ejemplo.com", es_admin=True)
-    cl = _cliente(web_ctx, valor)
-    ui = cl.get("/data.json").json()["ui"]
-    assert ui["nav"] == "viajes" and ui["entreno"] is False and ui["entreno_plan"] is False
-    assert 'data-nav="viajes"' in cl.get("/").text and "data-entreno" not in cl.get("/").text
-
-
-def test_el_interruptor_gana_al_modo_sencillo(web_ctx):
+def test_el_modo_sencillo_guardado_ya_no_cambia_nada(web_ctx):
     _, valor = _sesion(web_ctx, "sencillo@prueba.test", uso="sencillo")
     ui = _cliente(web_ctx, valor).get("/data.json").json()["ui"]
-    assert ui["nav"] == "viajes" and ui["modo"] == "completo"
+    assert ui["modo"] == "completo" and ui["entreno"] is False
     assert "data-modo" not in _cliente(web_ctx, valor).get("/").text
 
 
@@ -103,28 +94,23 @@ def test_menu_viajes_sin_plan_ofrece_hacerlo_y_con_plan_no(web_ctx):
     assert sin.index("/plan/nuevo") == con.index("/aprende") and "/plan/nuevo" not in con
 
 
-def test_sin_interruptor_el_menu_es_el_de_hoy(web_ctx, regla_vieja):
-    from web import calculo
-    _, valor = _sesion(web_ctx, "normal6@ejemplo.com")
-    ui = _cliente(web_ctx, valor).get("/data.json").json()["ui"]
-    assert ui["menu"] == calculo.menu_de("es") and "menu_admin" not in ui and "letra" not in ui
 
 
-def test_letra_para_quien_tiene_el_interruptor(web_ctx, regla_vieja):
+def test_letra_para_todos(web_ctx):
     _, valor = _sesion(web_ctx, "letra6@prueba.test", letra="grande")
     cl = _cliente(web_ctx, valor)
     assert cl.get("/data.json").json()["ui"]["letra"] == "grande"
     assert 'data-letra="grande"' in cl.get("/").text
     assert 'data-letra="grande"' in cl.get("/ajustes").text
     _, otro = _sesion(web_ctx, "sinletra6@ejemplo.com", letra="grande")
-    assert "data-letra" not in _cliente(web_ctx, otro).get("/").text
+    assert 'data-letra="grande"' in _cliente(web_ctx, otro).get("/").text
 
 
-def test_ajustes_trae_el_renglon_de_letra_solo_con_interruptor(web_ctx, regla_vieja):
+def test_ajustes_trae_el_renglon_de_letra_a_todos(web_ctx):
     _, valor = _sesion(web_ctx, "aj6@prueba.test")
     _, otro = _sesion(web_ctx, "aj6n@ejemplo.com")
     assert "/letra?volver=ajustes" in _cliente(web_ctx, valor).get("/ajustes").text
-    assert "/letra?volver=ajustes" not in _cliente(web_ctx, otro).get("/ajustes").text
+    assert "/letra?volver=ajustes" in _cliente(web_ctx, otro).get("/ajustes").text
     cl = _cliente(web_ctx, valor)
     pag = cl.get("/letra?volver=ajustes").text
     assert 'name="volver" value="ajustes"' in pag
@@ -133,9 +119,9 @@ def test_ajustes_trae_el_renglon_de_letra_solo_con_interruptor(web_ctx, regla_vi
     assert r.status_code == 303 and r.headers["location"] == "/ajustes"
 
 
-def test_primer_inicio_con_interruptor_va_a_instalar_y_sin_el_a_modo(web_ctx, regla_vieja):
+def test_primer_inicio_va_a_instalar(web_ctx):
     from tests.test_web_perfil import enviar, usuario_sin_nombre
     _, cl = usuario_sin_nombre(web_ctx, "p6@prueba.test")
     assert enviar(cl).headers["location"] == "/instalar?siguiente=/"
     _, cl2 = usuario_sin_nombre(web_ctx, "p6@ejemplo.com")
-    assert enviar(cl2).headers["location"] == "/modo?primera=1"
+    assert enviar(cl2).headers["location"] == "/instalar?siguiente=/"

@@ -11,7 +11,7 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import auth, interruptor, onboarding, permisos
+from . import auth, onboarding, permisos
 from .deps import actual, formulario, get_db, render
 from .modelos import Ajustes, Consentimiento, FotoPerfil, ahora
 from .privacidad import VERSION_AVISO
@@ -145,9 +145,9 @@ def perfil_post(request: Request, form=Depends(formulario), usuario=Depends(actu
     elif form.get("quitar_foto") == "on":
         quitar_foto(db, usuario.id)
     db.commit()
-    if era_primera and interruptor.viajes(usuario):   # V6: sin preguntar el modo; directo a instalar la app
+    if era_primera:   # V6: sin preguntar el modo; directo a instalar la app
         return RedirectResponse("/instalar?siguiente=/", 303)
-    return RedirectResponse("/modo?primera=1" if era_primera else "/perfil?ok=1", 303)   # la primera vez, elegir el modo (y luego instalar la app)
+    return RedirectResponse("/perfil?ok=1", 303)
 
 
 @router.post("/privacidad/aceptar")

@@ -1,12 +1,11 @@
 """Modo sencillo: qué viajes salen en la pantalla única y en qué orden (`ui.sencillo`). Lógica; solo la propia persona.
 
 Solo da el orden y el estado: lo que se pinta (monitos, línea, %) ya viene en `ui.viajes_grupo` y `ui.viaje`.
-Forma exacta: {viajes: [{tipo: "grupo", grupo_id, estado: en_camino|llego|sin_ruta, admin} | {tipo: "personal", estado: en_camino|llego}],
-puede_empezar: bool}. Orden: en camino con la actividad más reciente primero, luego recién llegados, al final los grupos sin ruta.
-Con el interruptor de Viajes (docs/PLAN_VIAJES.md V3) el orden es: los grupos más activos primero (actividades de sus miembros más mensajes de
+Forma exacta: {viajes: [{tipo: "grupo", grupo_id, estado: en_camino|llego|sin_ruta, admin, linea} | {tipo: "personal", estado: en_camino|llego, linea}],
+puede_empezar: bool}. Orden (docs/PLAN_VIAJES.md V3): los grupos más activos primero (actividades de sus miembros más mensajes de
 persona en el chat, últimos 7 días; `actividad_grupos`), desempate lo más nuevo y luego el nombre; el estado del viaje ya no manda. Siempre al
 final, Tu viaje (personal). Grupos en pausa no salen. Consultas: 1 (grupos de la persona) + 1 (miembros de los que van en camino) + 2 de `viaje_km`
-(km por persona) y, con interruptor, 1 (miembros de todos) + 2 (actividades) + 1 (mensajes) + 1 (último mensaje), todas agrupadas."""
+(km por persona) y 1 (miembros de todos) + 2 (actividades) + 1 (mensajes) + 1 (último mensaje), todas agrupadas."""
 import logging
 from datetime import date, datetime, timedelta
 
@@ -16,7 +15,7 @@ from sqlalchemy.orm import Session
 
 from dashboard import i18n
 
-from . import interruptor, viaje_km
+from . import viaje_km
 from .modelos import ActividadManual, ChatMensaje, DatoGarmin, Grupo, MiembroGrupo, Viaje
 
 log = logging.getLogger("ahi.sencillo")
@@ -75,9 +74,8 @@ def armar(db: Session, usuario, hoy: date, viaje: dict | None, de_grupo: list[di
         log.exception("ui.sencillo de usuario %s", yo)
         db.rollback()
         filas, en_camino, miembros, km = [], {}, {}, {}
-    nuevo = interruptor.viajes(usuario)
     mensajes, activos = {}, {}
-    if nuevo and filas:
+    if filas:
         try:
             from . import chat   # import tardío: chat importa más módulos de la web
             mensajes = chat.ultimo_por_grupo(db, [f[0] for f in filas])
@@ -89,17 +87,17 @@ def armar(db: Session, usuario, hoy: date, viaje: dict | None, de_grupo: list[di
     def reciente(uids, desde):
         return max((f for u in uids for f, _ in km.get(u, []) if f >= desde), default=NUNCA)
 
-    items = []   # (con interruptor -actividad 7 días; sin él, estado; -fecha, nombre, entrada)
+    items = []   # (-actividad 7 días, -fecha, nombre, entrada)
     for gid, rol, nombre, desde in filas:
         estado = estados.get(gid, "sin_ruta")
         ult = reciente(miembros.get(gid, []), desde) if estado == "en_camino" else NUNCA
-        if nuevo and gid in mensajes:
+        if gid in mensajes:
             ult = max(ult, mensajes[gid].date())
-        items.append((-activos.get(gid, 0) if nuevo else _RANGO[estado], -ult.toordinal(), nombre.casefold(), {"tipo": "grupo", "grupo_id": gid, "estado": estado, "admin": rol == "admin",
-                                                                                              **({"linea": linea_grupo(estado, por_grupo.get(gid), idioma)} if nuevo else {})}))
+        items.append((-activos.get(gid, 0), -ult.toordinal(), nombre.casefold(), {"tipo": "grupo", "grupo_id": gid, "estado": estado, "admin": rol == "admin",
+                                                                              "linea": linea_grupo(estado, por_grupo.get(gid), idioma)}))
     if personal:
         ult = max((f for f, _ in km.get(yo, [])), default=NUNCA) if personal == "en_camino" else NUNCA
-        items.append((1 if nuevo else _RANGO[personal], -ult.toordinal(), "", {"tipo": "personal", "estado": personal, **({"linea": linea_grupo(personal, viaje, idioma, True)} if nuevo else {})}))
+        items.append((1, -ult.toordinal(), "", {"tipo": "personal", "estado": personal, "linea": linea_grupo(personal, viaje, idioma, True)}))
     items.sort(key=lambda i: i[:3])
     return {"viajes": [i[3] for i in items], "puede_empezar": personal != "en_camino"}
 
@@ -109,9 +107,6 @@ def linea_grupo(estado: str, tarjeta: dict | None, idioma: str = "es", propio: b
     if estado == "en_camino" and tarjeta and tarjeta.get("ruta"):
         return i18n.t("viaje.tarjetita.camino", idioma, lugar=tarjeta["ruta"], pct=f"{int(tarjeta.get('pct') or 0)}")
     return i18n.t(("viaje.tarjetita.llegaste" if propio else "viaje.tarjetita.llego") if estado == "llego" else "viaje.tarjetita.sin_ruta", idioma)
-
-
-_RANGO = {"en_camino": 0, "llego": 1, "sin_ruta": 2}
 
 
 def linea_hoy(base: dict, viaje: dict | None, de_grupo: list[dict], idioma: str = "es") -> dict | None:

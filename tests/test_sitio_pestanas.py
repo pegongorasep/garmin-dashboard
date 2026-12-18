@@ -1,4 +1,4 @@
-"""Animaciones A1: las cuatro pestañas fijas y los estados vacíos de Plan y Grupos (sitio con node y stubs)."""
+"""Viajes | Entreno: quién ve Viajes (nunca el coach) y los estados vacíos de Plan y Grupos (sitio con node y stubs)."""
 import json
 import shutil
 import subprocess
@@ -20,33 +20,28 @@ def _node(js):
     return json.loads(subprocess.run(["node"], input=js, capture_output=True, text=True, check=True).stdout)
 
 
-def _pestanas(datos, atributo=None):
-    """Las pestañas que arma vistas.js con ese data.json (None = aún no llega) y ese <main data-grupos> (None = sin atributo)."""
+def _viajes(datos, atributos=None):
+    """Lo que dicen `conViajes`, `hayEntreno` y `planEntreno` (vista_sencillo.js) con ese data.json (None = aún no llega) y esos atributos de <main>."""
     js = """
-const datos=%s, atributo=%s; const T=(k)=>k;
-const $=()=>({dataset: atributo===null?{}:{grupos:atributo}}); const ui=()=>(datos&&datos.ui)||{};
+const datos=%s, atributos=%s; const $=()=>({dataset: atributos});
 %s
-console.log(JSON.stringify(tabsDef().map((t)=>t.id)));
-""" % (json.dumps(datos), json.dumps(atributo), _trozo("vistas.js", "const nGrupos", "let juntosNuevo") + " = false;")
+console.log(JSON.stringify({viajes: conViajes(), entreno: hayEntreno(), plan: planEntreno()}));
+""" % (json.dumps(datos), json.dumps(atributos), _trozo("vista_sencillo.js", "/** ¿La persona ve Viajes?", "\n\n"))
     return _node(js)
 
 
-FIJAS = ["hoy", "plan", "progreso"]
-WEB = {"crear": "/grupos/nuevo", "invitar": "/grupos"}
+def test_con_viajes_en_la_web_propia_antes_y_despues_del_data_json():
+    assert _viajes(None, {"grupos": "0"}) == {"viajes": True, "entreno": False, "plan": True}   # solo <main data-grupos>: sin barra hasta saber si hay Entreno
+    assert _viajes(None, {"grupos": "0", "entreno": "1"}) == {"viajes": True, "entreno": True, "plan": True}
+    assert _viajes({"ui": {"entreno": True, "entreno_plan": False}}) == {"viajes": True, "entreno": True, "plan": False}
+    assert _viajes({"ui": {"entreno": False, "entreno_plan": False}}) == {"viajes": True, "entreno": False, "plan": False}
 
 
-@pytest.mark.parametrize("datos,atributo,grupos", [
-    (None, "0", True),     # web propia antes de data.json, aun sin grupos
-    (None, "2", True),
-    (None, None, False),   # coach o build local antes de data.json
-    ({"ui": {"grupos": 0, "sin_plan": True, "vacios": {"grupos": WEB}}}, "0", True),
-    ({"ui": {"grupos": 0, "vacios": {"grupos": None}, "coach": {"nombre": "Ana"}}}, None, False),
-    ({"ui": {"grupos": 0}}, None, False),   # build local estático
-    ({"ui": {"grupos": 0}}, "0", False),    # sin la clave nueva: como antes
-    ({"ui": {"grupos": 1}}, "1", True),
-])
-def test_pestanas_fijas_y_grupos_solo_en_la_web_propia(datos, atributo, grupos):
-    assert _pestanas(datos, atributo) == FIJAS + (["grupo"] if grupos else [])
+def test_el_coach_y_el_build_local_no_tienen_viajes_solo_entreno_completo():
+    assert _viajes(None, {}) == {"viajes": False, "entreno": True, "plan": True}   # coach o build local antes de data.json
+    assert _viajes({"ui": {"coach": {"nombre": "Ana"}}}) == {"viajes": False, "entreno": True, "plan": True}
+    assert _viajes({"ui": {"coach": {"nombre": "Ana"}, "entreno": True}}) == {"viajes": False, "entreno": True, "plan": True}
+    assert _viajes({"ui": {"grupos": 0}}) == {"viajes": False, "entreno": True, "plan": True}   # build local estático
 
 
 def test_grupos_sin_ningun_grupo_no_pide_nada():

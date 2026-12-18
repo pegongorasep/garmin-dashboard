@@ -220,9 +220,25 @@ def caso_k(web_ctx):
     return m, cl, ["#viaje", f"#viaje/g/{m.g2}", f"#viaje/g/{m.g1}", "#viaje/g/99999", "#viaje/tu", "#viaje/mio", "#viaje/mio/pasaporte", f"#juntos/{m.g1}"], {}
 
 
+def caso_l(web_ctx):
+    """El sitio del coach (/a/<id>): sin Viajes, sin pestañas; Entreno (Semana, Plan, Progreso, Cuerpo) con su segmento, y #viaje, #juntos o #monito caen en Hoy."""
+    from web.modelos import Coach
+    m = Mundo(web_ctx)
+    atleta, _ = m.persona("Atleta", con_datos=True)
+    cid, cl = m.persona("Coach")
+    with web_ctx.sesiones() as db:
+        db.add(Coach(atleta_id=atleta, coach_id=cid))
+        db.commit()
+    r = cl.get(f"/a/{atleta}/data.json")
+    assert r.status_code == 200 and r.json()["ui"]["coach"] and "entreno" not in r.json()["ui"]
+    capturado = m.capturar
+    m.capturar = lambda c: {**capturado(c), "/data.json": r.json()}   # el sitio del coach pide data.json relativo a /a/<id>/
+    return m, cl, ["#hoy", "#plan", "#progreso", "#progreso/cuerpo", "#ayuda", "#viaje", "#juntos", "#viaje/mio", "#monito"], {}
+
+
 CASOS = {"a_sin_nada": caso_a, "b_con_plan": caso_b, "c_viaje_personal": caso_c, "d_grupo_con_viaje": caso_d,
          "e_sencillo": caso_e, "f_carrera": caso_f, "g_plan_terminado": caso_g, "h_lunes_tu_semana": caso_h,
-         "i_barra_viajes": caso_i, "j_barra_sin_entreno": caso_j, "k_pastillas": caso_k}
+         "i_barra_viajes": caso_i, "j_barra_sin_entreno": caso_j, "k_pastillas": caso_k, "l_coach": caso_l}
 
 
 @pytest.mark.parametrize("caso", CASOS)
@@ -246,6 +262,13 @@ def test_cada_pantalla_se_pinta_con_datos_reales(web_ctx, caso):
         assert vistas["#progreso"]["segmento"] == ["hoy", "plan", "progreso*", "cuerpo"]
         assert vistas["#progreso/cuerpo"]["segmento"] == ["hoy", "plan", "progreso", "cuerpo*"]
         assert vistas["#juntos"]["hash"] == "#viaje" and vistas["#progreso/viaje"]["hash"] == "#viaje/mio"
+    if caso == "l_coach":
+        vistas = {p["ruta"]: p for p in res["pantallas"]}
+        assert all(p["barra"] == [] for p in vistas.values())   # sin pestañas Viajes | Entreno
+        assert vistas["#hoy"]["segmento"] == ["hoy*", "plan", "progreso", "cuerpo"] and vistas["#plan"]["segmento"] == ["hoy", "plan*", "progreso", "cuerpo"]
+        assert vistas["#progreso"]["segmento"] == ["hoy", "plan", "progreso*", "cuerpo"] and vistas["#progreso/cuerpo"]["segmento"] == ["hoy", "plan", "progreso", "cuerpo*"]
+        for r in ("#viaje", "#juntos", "#viaje/mio", "#monito"):   # nunca la pantalla de Viajes: caen en Hoy (con su segmento de Entreno)
+            assert vistas[r]["visibles"] == ["vista-hoy"] and vistas[r]["segmento"] == ["hoy*", "plan", "progreso", "cuerpo"], vistas[r]
     if caso == "i_barra_viajes":   # un solo elemento: no hay fila de pastillas
         assert vistas["#viaje"]["hash"] == "#viaje"
     if caso == "k_pastillas":

@@ -620,7 +620,7 @@ const VIAJE = (() => {
     const nombrePais = (x) => [h("div", { class: "p-pais" }, `${x.nombre} · ${x.cuenta}`, x.variante ? h("small", {}, x.variante) : null, x.completo ? h("small", { class: "p-completo" }, T("sitio.viaje.pas_completo")) : null)];
     const lista = (grupos) => grupos.flatMap(({ x, falta }) => [...nombrePais(x), ...pares(falta)]);
     // Con la barra nueva (Viajes): «Por ganar» solo trae lo que va en camino; el resto de sellos, plegado debajo (Python marca `por_ganar`).
-    const nuevo = typeof navViajes === "function" && navViajes() && hojas.some((x) => x.sellos.some((q) => "por_ganar" in q));
+    const nuevo = hojas.some((x) => x.sellos.some((q) => "por_ganar" in q));
     const enCamino = nuevo ? faltan.map(({ x, falta }) => ({ x, falta: falta.filter((q) => q.por_ganar) })).filter((y) => y.falta.length) : faltan;
     const resto = nuevo ? faltan.map(({ x, falta }) => ({ x, falta: falta.filter((q) => !q.por_ganar) })).filter((y) => y.falta.length) : [];
     const nResto = resto.reduce((n, y) => n + y.falta.length, 0);

@@ -187,7 +187,7 @@ La cuenta regresiva, el aviso de zonas y el de repetir se quedan en Semana. En `
 
 Se borra todo lo viejo; nada queda detrás de un interruptor.
 
-- **Interruptor:**
+- **Interruptor** (hecho 2026-12-17, V8a, v276; sin Viajes quedan el coach y el build local: `conViajes()` en `vista_sencillo.js`, solo Entreno):
   - se borran `web/interruptor.py`, `ui.nav`, `data-nav`, `navViajes()` y cada `if` que los usaba;
   - **prueba nueva** `tests/test_sin_interruptor.py`: falla si existe `web/interruptor.py` o si aparece `interruptor`,
     `data-nav` o `navViajes` en `web/` o `site/`.

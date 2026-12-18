@@ -278,7 +278,7 @@ def pausa(m, quien, gid=None):
         db.commit()
 
 
-def test_cabezas_la_propia_primero_y_las_dos_con_mas_km_de_la_semana(web_ctx, regla_vieja):
+def test_cabezas_la_propia_primero_y_las_dos_con_mas_km_de_la_semana(web_ctx):
     nombres = ("Ana", "Beto", "Carla", "Dani", "Eli")
     m = Mundo(web_ctx, nombres, dia_ini=25)   # miércoles: la semana empieza el lunes 23
     m.corre("Beto", 22, 30.0)                  # domingo anterior: no cuenta
@@ -294,7 +294,7 @@ def test_cabezas_la_propia_primero_y_las_dos_con_mas_km_de_la_semana(web_ctx, re
     foto = lambda n: f"/perfil/foto/{m.ids[n]}"   # noqa: E731
     # sin viaje: el color va por orden de membresía. Carla (9 km) y Eli (6) en orden alfabético
     g = lista(m)[m.gid]
-    assert set(g) == {"id", "nombre", "miembros_n", "cabezas", "sin_leer"} and g["miembros_n"] == 5
+    assert set(g) == {"id", "nombre", "miembros_n", "cabezas", "sin_leer", "chat", "caras"} and g["miembros_n"] == 5
     assert g["cabezas"] == [{"foto": foto("Ana"), "color": 1}, {"foto": None, "color": 3}, {"foto": foto("Eli"), "color": 5}]
     # quien está entre las que más llevan no sale dos veces, y va primero
     assert [c["color"] for c in lista(m, "Eli")[m.gid]["cabezas"]] == [5, 2, 3]
@@ -324,13 +324,14 @@ def test_cabezas_con_viaje_usan_su_color_y_cada_grupo_el_suyo(m):
     assert lista(m)[m.gid]["cabezas"] == [{"foto": None, "color": c["Ana"]}]
 
 
-def test_cabezas_pide_los_km_una_sola_vez(m, monkeypatch, regla_vieja):
+def test_cabezas_pide_los_km_una_sola_vez(m, monkeypatch):
     otro_grupo(m, "Otros", "Carla", "Ana")
     llamadas = []
     real = viaje_km.de_personas
     monkeypatch.setattr(viaje_km, "de_personas", lambda db, ids, desde: llamadas.append((set(ids), desde)) or real(db, ids, desde))
     lista(m)
-    assert llamadas == [({m.ids["Beto"], m.ids["Carla"]}, date(2026, 11, 16))]
+    una = ({m.ids["Beto"], m.ids["Carla"]}, date(2026, 11, 16))
+    assert llamadas == [una, una]   # una de `cabezas_de` y una de `caras_de` (Viajes V3), ninguna por grupo
 
 
 
@@ -345,14 +346,13 @@ def test_cabezas_sin_km_gana_la_foto_como_en_los_cabezones(web_ctx):
 
 # --- las caritas del selector de grupos de Viajes (`GET /api/grupos` › `caras`) ---------------------------------------------------------
 
-def test_caras_del_selector_sin_ti_las_que_mas_corren_y_mas_n(web_ctx, regla_vieja):
+def test_caras_del_selector_sin_ti_las_que_mas_corren_y_mas_n(web_ctx):
     m = Mundo(web_ctx, ("Ana", "Beto", "Carla", "Dani", "Eli", "Fer"), dia_ini=25)
     m.corre("Ana", 23, 50.0)                   # quien mira: nunca sale
     m.corre("Fer", 23, 9.0)
     m.corre("Dani", 24, 7.0)
     m.corre("Beto", 24, 0.5)                   # menos de 1 km cuenta 0
     with web_ctx.sesiones() as db:
-        db.query(Usuario).filter_by(id=m.ids["Ana"]).one().es_admin = True   # el interruptor de Viajes
         db.add(FotoPerfil(usuario_id=m.ids["Eli"], contenido=b"x", tipo="image/webp"))
         db.commit()
     g = lista(m)[m.gid]
@@ -363,4 +363,3 @@ def test_caras_del_selector_sin_ti_las_que_mas_corren_y_mas_n(web_ctx, regla_vie
     pausa(m, "Fer")                                                  # quien está en pausa no sale ni cuenta
     g = lista(m)[m.gid]
     assert g["caras"]["mas"] == 1 and "F" not in [c["iniciales"][0] for c in g["caras"]["caras"]]
-    assert "caras" not in lista(m, "Beto")[m.gid]                   # sin interruptor, la respuesta no cambia

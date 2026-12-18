@@ -21,15 +21,6 @@ let subProgreso = "corridas";   // "corridas" | "cuerpo" | "viaje", lo decide la
 /** ¿Hay «Tu viaje»? Es privado: no en el sitio del coach. */
 const hayViaje = () => !ui().coach;
 
-/** Control segmentado Corridas | Cuerpo | Tu viaje. Cambia la ruta; mostrarVista hace el resto. */
-function selectorProgreso() {
-  if (navViajes()) return null;   // con la barra nueva el segmento vive arriba (entrenoSegmento)
-  const opciones = [{ id: "corridas", texto: T("sitio.prog.corridas") }, { id: "cuerpo", texto: T("sitio.prog.cuerpo") }];
-  if (hayViaje()) opciones.push({ id: "viaje", texto: T("sitio.prog.viaje") });
-  return DS.segmento({ id: "prog-subtabs", clase: "ancha", etiqueta: T("sitio.prog.titulo"), activo: subProgreso, opciones,
-    onCambio: (id) => { location.hash = id === "cuerpo" ? "#progreso/cuerpo" : id === "viaje" ? "#progreso/viaje" : "#progreso"; } });
-}
-
 /** Pide el script y los estilos de Tu viaje (solo al abrir el segmento). Las ligas `<link rel="x-diferido">` de index.html traen la versión. */
 const diferidos = {};
 /** Pide un script de su `<link rel="x-diferido">`. Mientras va en camino se comparte: la tarjeta de Hoy y el segmento pueden pedirlo a la
@@ -160,7 +151,7 @@ function renderProgreso(d) {
   const raiz = $("vista-progreso");
   const prog = d.progreso || {};
   const hayCorridas = (prog.corridas || []).length || (prog.semanas || []).some((x) => (x.minutos || 0) > 0);
-  raiz.replaceChildren(...[selectorProgreso(),
+  raiz.replaceChildren(...[
     h("div", { class: "sub", id: "prog-corridas", hidden: subProgreso !== "corridas" }, ...(!hayCorridas ? [progresoVacio()] : [   // sin una sola corrida: un estado vacío que dice cómo llenarlo
       DS.segmento({ etiqueta: T("sitio.prog.periodo"), modo: "grupo", clase: "ancha", activo: periodoTodo ? "todo" : periodo, opciones: opcionesPeriodo(d).map((p) => ({ id: p.todo ? "todo" : p.n, texto: p.todo ? T("sitio.prog.todo") : T("sitio.prog.n_sem", { n: p.n }) })),
         onCambio: (n) => { periodoTodo = n === "todo"; periodo = periodoTodo ? periodo : Number(n); renderProgreso(d); mostrarSubvista(); REDIBUJAR.progreso(); } }),
@@ -171,8 +162,7 @@ function renderProgreso(d) {
       tarjetaSegura(() => tarjetaLogros(d)),
       tarjetaSegura(() => (d.detalles && d.detalles.carga ? tarjetaCarga(d.detalles) : null))]).filter(Boolean)),
     h("div", { class: "sub", id: "prog-cuerpo", hidden: subProgreso !== "cuerpo" },
-      ...[tarjetaSegura(cabCuerpo), tarjetaSegura(() => tarjetaComposicion(d.composicion)), tarjetaSegura(() => tarjetaRecuperacion(d))].filter(Boolean)),
-    hayViaje() && !navViajes() ? h("div", { class: "sub", id: "prog-viaje", hidden: subProgreso !== "viaje" }) : null].filter(Boolean));
+      ...[tarjetaSegura(cabCuerpo), tarjetaSegura(() => tarjetaComposicion(d.composicion)), tarjetaSegura(() => tarjetaRecuperacion(d))].filter(Boolean))].filter(Boolean));
 }
 
 /** Muestra Corridas o Cuerpo según `subProgreso` y marca el botón elegido. */

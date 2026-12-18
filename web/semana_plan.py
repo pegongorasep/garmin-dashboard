@@ -4,7 +4,7 @@ from dashboard.metricas.semana import faltan   # la regla de «lo que falta» vi
 
 
 def semana_vs_plan(actual: dict, con_plan: bool) -> dict:
-    """{minutos, objetivo, faltan} de la semana actual; sin `con_plan` (interruptor apagado) solo los minutos."""
+    """{minutos, objetivo, faltan} de la semana actual; sin `con_plan` solo los minutos."""
     out = {"minutos": round((actual.get("stats") or {}).get("minutos") or 0), "objetivo": None, "faltan": []}
     if con_plan and actual.get("plan"):
         out.update(objetivo=actual["plan"].get("plan_min"), faltan=faltan(actual.get("sesiones") or []))

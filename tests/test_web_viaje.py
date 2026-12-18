@@ -388,7 +388,7 @@ CLAVES_SELLO = {"id", "ruta", "nombre", "dibujo", "km", "hecho", "fecha", "grupo
                 "idas", "regresos", "dorado", "numero", "cuentas", "inicio", "de_paso"}
 
 
-def test_pasaporte_vacio_trae_un_hueco_por_ruta_personal_y_lista_blanca(web_ctx, regla_vieja):
+def test_pasaporte_vacio_trae_un_hueco_por_ruta_personal_y_lista_blanca(web_ctx):
     uid, cl = listo(web_ctx)
     p = cl.get("/api/viaje").json()["pasaporte"]
     assert set(p) == CLAVES_PAS and p["total"] == 0 and p["texto_total"] == "0 sellos" and p["orden"] == []
@@ -396,7 +396,7 @@ def test_pasaporte_vacio_trae_un_hueco_por_ruta_personal_y_lista_blanca(web_ctx,
     assert [h["pais"] for h in p["hojas"]] == ["yucatan", "holanda", "camino_primitivo"]
     assert set(hoja) == CLAVES_HOJA and hoja["pais"] == "yucatan" and hoja["cuenta"] == "0 de 5"
     assert [x["ruta"] for x in hoja["sellos"]] == ["progreso", "izamal", "chichen", "campeche", "cancun"]
-    assert all(set(x) == CLAVES_SELLO and not x["hecho"] and x["fecha"] == "" and "termina la ruta" in x["detalle"] for x in hoja["sellos"])
+    assert all(set(x) == CLAVES_SELLO | {"por_ganar"} and not x["hecho"] and x["fecha"] == "" and "termina la ruta" in x["detalle"] for x in hoja["sellos"])
 
 
 def test_pasaporte_sello_hecho_con_fecha_y_sello_de_grupo_y_ruta_perdida(web_ctx):
@@ -1043,12 +1043,9 @@ def test_monito_en_un_sello_de_grupo_y_consultas_constantes(web_ctx):
     assert consultas() == pocas
 
 
-# --- Viajes V5: `por_ganar` solo con interruptor ---------------------------------------------------------------------------------
-def test_pasaporte_por_ganar_solo_con_interruptor(web_ctx, regla_vieja):
-    uid, cl = listo(web_ctx, "v5@x.test")   # cuenta .test: tiene el interruptor
+# --- Viajes V5: `por_ganar` marca lo que va en camino ---------------------------------------------------------------------------------
+def test_pasaporte_por_ganar_marca_lo_que_va_en_camino(web_ctx):
+    uid, cl = listo(web_ctx, "v5@x.com")
     elegir(cl, "izamal")
     sellos = {x["ruta"]: x for x in cl.get("/api/viaje").json()["pasaporte"]["hojas"][0]["sellos"]}
     assert sellos["izamal"]["por_ganar"] is True and sellos["chichen"]["por_ganar"] is False
-    _, otro = listo(web_ctx, "v5b@x.com")   # sin interruptor: la respuesta no cambia
-    elegir(otro, "izamal")
-    assert all("por_ganar" not in x for x in otro.get("/api/viaje").json()["pasaporte"]["hojas"][0]["sellos"])

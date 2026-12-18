@@ -4,16 +4,15 @@
 /** ¿Está la cuenta en modo sencillo? Antes de tener data.json lo dice <main data-modo> (así no parpadea la barra de pestañas). */
 const sencillo = () => (datos && datos.ui ? datos.ui.modo === "sencillo" : !!$("app") && $("app").dataset.modo === "sencillo");
 
-/** Barra nueva «Viajes | Entreno» (interruptor de Python: ui.nav, y antes de data.json <main data-nav>; docs/PLAN_VIAJES.md V1). */
-const navViajes = () => (datos && datos.ui ? datos.ui.nav === "viajes" : !!$("app") && $("app").dataset.nav === "viajes");
-/** ¿Tiene Entreno (Hoy, Plan, Progreso)? Lo decide Python (ui.entreno; antes de data.json, <main data-entreno>). */
-const hayEntreno = () => (datos && datos.ui ? !!datos.ui.entreno : !!$("app") && $("app").dataset.entreno === "1");
-/** ¿Tiene plan para mostrar la parte Plan de Entreno? Antes de data.json se supone que sí. */
-const planEntreno = () => (datos && datos.ui ? !!datos.ui.entreno_plan : true);
-/** ¿Se pinta la pantalla #viaje (sencillo o la barra nueva)? */
-const enViajes = () => sencillo() || navViajes();
+/** ¿La persona ve Viajes? Todas en su propia página (la web pone `ui.entreno` y, antes de data.json, <main data-grupos>); el coach viendo a su
+ *  atleta y el build local de Pedro no tienen Viajes: solo Entreno (Semana, Plan, Progreso, Cuerpo). docs/PLAN_VIAJES.md V1. */
+const conViajes = () => (datos && datos.ui ? !datos.ui.coach && "entreno" in datos.ui : !!$("app") && $("app").dataset.grupos != null);
+/** ¿Tiene Entreno (Hoy, Plan, Progreso)? Sin Viajes, siempre; con Viajes lo decide Python (ui.entreno; antes de data.json, <main data-entreno>). */
+const hayEntreno = () => !conViajes() || (datos && datos.ui ? !!datos.ui.entreno : !!$("app") && $("app").dataset.entreno === "1");
+/** ¿Tiene plan para mostrar la parte Plan de Entreno? Antes de data.json y sin Viajes se supone que sí. */
+const planEntreno = () => !conViajes() || !(datos && datos.ui) || !!datos.ui.entreno_plan;
 
-/** A dónde manda una ruta con la barra nueva: Juntos (la lista) y Progreso › Tu viaje son de Viajes; sin Entreno, Hoy, Plan y Progreso también. */
+/** A dónde manda una ruta (con Viajes): Juntos (la lista) y Progreso › Tu viaje son de Viajes; sin Entreno, Hoy, Plan y Progreso también. */
 function rutaViajes(ruta) {
   const [a, b, c] = ruta.replace(/^grupo(?=\/|$)/, "juntos").split("/");
   if (a === "juntos" && !b) return "viaje";
@@ -76,48 +75,38 @@ function sencilloTarjetaGrupo(x, ranuras) {
   const id = x.grupo_id, hoy = (ui().viajes_grupo || []).find((y) => y.grupo_id === id && viajeEnCurso(y));
   const nombre = h("h2", { class: "sn-n" }, sencilloNombre(id));
   const monitos = h("div", { class: "sn-monitos ancha" });
-  if (navViajes()) monitos.append(h("div", { class: "sn-monitos-esq" }, ...[0, 1, 2].map(() => DS.esqueleto({ forma: "circulo", ancho: "4.5em" }))));   // espera suave mientras llega el detalle del grupo
-  const chico = navViajes() && !deCoach() ? sencilloChatChico(id) : null;   // con la barra nueva el chat vive en la tarjeta (V3); si no, la liga de siempre
-  let chat = null;
-  if (!chico) {
-    chat = DS.boton(T("sitio.chat.entrada"), { variante: "texto", chico: true, href: `#juntos/${id}/chat` });
-    chat.append(DS.globito({ n: 0, grupo: id }));   // lo llena chatPonerGlobitos cuando llega la lista de grupos (trae `sin_leer`)
-  }
-  const nav = navViajes();
-  const ligas = nav ? [] : [DS.boton(T("sitio.sencillo.ver_grupo"), { variante: "texto", chico: true, href: `#juntos/${id}` }), chat].filter(Boolean);   // el mapa ya lo abre la tarjeta lineal
+  monitos.append(h("div", { class: "sn-monitos-esq" }, ...[0, 1, 2].map(() => DS.esqueleto({ forma: "circulo", ancho: "4.5em" }))));   // espera suave mientras llega el detalle del grupo
+  const chico = sencilloChatChico(id);   // el chat vive en la tarjeta (V3)
   let cuerpo;
   if (hoy) cuerpo = tarjetaCamino({ ...hoy, corto: true, monitos: false });
   else if (x.admin) cuerpo = h("a", { class: "card viaje-hoy ancha", href: `#juntos/${id}/viaje`, "aria-label": T("sitio.viaje.g_elegir") },
     DS.ico("globo"), h("span", { class: "vh-n" }, T("sitio.viaje.g_sin_ruta_admin")), h("span", { class: "vh-ver" }, T("sitio.viaje.g_elegir")));
   else cuerpo = h("div", { class: "card viaje-hoy ancha" }, DS.ico("globo"), h("span", { class: "vh-n vh-llego" }, T("sitio.viaje.g_sin_ruta_otros")));
-  if (nav) {   // todo el grupo en su tarjeta (docs/PLAN_VIAJES.md): nombre con caritas y chevron, panel de monitos cerrado y «Últimas corridas»; entran cuando llega el detalle del grupo
-    const caras = h("span", { class: "sn-caras", "aria-hidden": "true" }, ...[0, 1, 2].map(() => DS.esqueleto({ forma: "circulo" })));
-    const btn = h("button", { type: "button", class: "sn-pastilla sn-ver", "aria-expanded": "false", "aria-label": T("sitio.gr.ver_grupo") }, caras, DS.ico("flecha-abajo"));   // caritas y chevron: un solo botón
-    const cab = h("div", { class: "sn-cab" }, nombre, btn);
-    const panel = h("div", { class: "sn-panel" }, h("div", { class: "sn-panel-i" }, h("div", { class: "sn-caja" }, monitos)));
-    const poner = (on) => {   // el estado se guarda por grupo en memoria: un repintado lo deja igual
-      if (on) abiertoGrupo[id] = true; else delete abiertoGrupo[id];
-      btn.setAttribute("aria-expanded", String(on));
-      btn.setAttribute("aria-label", T(on ? "sitio.gr.ocultar_grupo" : "sitio.gr.ver_grupo"));
-      cab.classList.toggle("sn-abierto", on);
-      panel.classList.toggle("sn-abierto", on);
-      if (on && monitos.firstChild && monitos.firstChild.abrir) monitos.firstChild.abrir();   // los monitos cargan y llegan corriendo solo al abrir
-    };
-    btn.addEventListener("click", () => poner(!abiertoGrupo[id]));
-    cab.classList.toggle("sn-abierto", !!abiertoGrupo[id]); panel.classList.toggle("sn-abierto", !!abiertoGrupo[id]);
-    btn.setAttribute("aria-expanded", String(!!abiertoGrupo[id])); if (abiertoGrupo[id]) btn.setAttribute("aria-label", T("sitio.gr.ocultar_grupo"));
-    const corr = h("div", { class: "sn-corridas" });
-    const dCorr = h("div", { class: "sn-corr-b" }, h("h3", { class: "sn-corr-t" }, T("sitio.gr.corr_t")), corr);   // siempre abierta (Pedro: es lo que sí interesa)
-    const pie = x.admin ? h("div", { class: "ancha grupo-pie" }) : null;   // reservado desde el principio: solo quien administra lo ve
-    const llenarCaras = () => {   // de la lista de grupos (`caras`) cuando ya llegó; el hueco ya está reservado
-      const x = (grupoCache.lista || []).find((y) => y.id === id), c = (x && x.caras) || {};
-      DS.sustituye(caras, ...DS.carasGrupo({ caras: c.caras, mas: c.mas, textoMas: (n) => T("sitio.selector.mas", { n }) }));
-    };
-    ranuras.push({ id, nombre, monitos, hoy: !!hoy, chico, llenarCaras, abierto: () => !!abiertoGrupo[id], nav: { corr, dCorr, pie } });
-    return h("section", { class: "sn-viaje ancha" }, cab, panel, cuerpo, chico, dCorr, pie);
-  }
-  ranuras.push({ id, nombre, monitos, hoy: !!hoy, chico });
-  return h("section", { class: "sn-viaje ancha" }, nombre, hoy ? monitos : null, cuerpo, chico, h("div", { class: "sn-pie" }, ligas));
+  // todo el grupo en su tarjeta (docs/PLAN_VIAJES.md): nombre con caritas y chevron, panel de monitos cerrado y «Últimas corridas»; entran cuando llega el detalle del grupo
+  const caras = h("span", { class: "sn-caras", "aria-hidden": "true" }, ...[0, 1, 2].map(() => DS.esqueleto({ forma: "circulo" })));
+  const btn = h("button", { type: "button", class: "sn-pastilla sn-ver", "aria-expanded": "false", "aria-label": T("sitio.gr.ver_grupo") }, caras, DS.ico("flecha-abajo"));   // caritas y chevron: un solo botón
+  const cab = h("div", { class: "sn-cab" }, nombre, btn);
+  const panel = h("div", { class: "sn-panel" }, h("div", { class: "sn-panel-i" }, h("div", { class: "sn-caja" }, monitos)));
+  const poner = (on) => {   // el estado se guarda por grupo en memoria: un repintado lo deja igual
+    if (on) abiertoGrupo[id] = true; else delete abiertoGrupo[id];
+    btn.setAttribute("aria-expanded", String(on));
+    btn.setAttribute("aria-label", T(on ? "sitio.gr.ocultar_grupo" : "sitio.gr.ver_grupo"));
+    cab.classList.toggle("sn-abierto", on);
+    panel.classList.toggle("sn-abierto", on);
+    if (on && monitos.firstChild && monitos.firstChild.abrir) monitos.firstChild.abrir();   // los monitos cargan y llegan corriendo solo al abrir
+  };
+  btn.addEventListener("click", () => poner(!abiertoGrupo[id]));
+  cab.classList.toggle("sn-abierto", !!abiertoGrupo[id]); panel.classList.toggle("sn-abierto", !!abiertoGrupo[id]);
+  btn.setAttribute("aria-expanded", String(!!abiertoGrupo[id])); if (abiertoGrupo[id]) btn.setAttribute("aria-label", T("sitio.gr.ocultar_grupo"));
+  const corr = h("div", { class: "sn-corridas" });
+  const dCorr = h("div", { class: "sn-corr-b" }, h("h3", { class: "sn-corr-t" }, T("sitio.gr.corr_t")), corr);   // siempre abierta (Pedro: es lo que sí interesa)
+  const pie = x.admin ? h("div", { class: "ancha grupo-pie" }) : null;   // reservado desde el principio: solo quien administra lo ve
+  const llenarCaras = () => {   // de la lista de grupos (`caras`) cuando ya llegó; el hueco ya está reservado
+    const x = (grupoCache.lista || []).find((y) => y.id === id), c = (x && x.caras) || {};
+    DS.sustituye(caras, ...DS.carasGrupo({ caras: c.caras, mas: c.mas, textoMas: (n) => T("sitio.selector.mas", { n }) }));
+  };
+  ranuras.push({ id, nombre, monitos, hoy: !!hoy, chico, llenarCaras, abierto: () => !!abiertoGrupo[id], nav: { corr, dCorr, pie } });
+  return h("section", { class: "sn-viaje ancha" }, cab, panel, cuerpo, chico, dCorr, pie);
 }
 
 /** Un mensaje del chat chiquito (lo que trae `chat.ultimos` de /api/grupos): aviso automático como tarjetita; de persona, burbuja de una línea con «Nombre: texto». */
@@ -179,16 +168,14 @@ async function sencilloLlenar(ranuras, turno) {
     if (r.llenarCaras) r.llenarCaras();
     if (!r.nombre.textContent) r.nombre.textContent = sencilloNombre(r.id);
   }
-  if (navViajes()) {   // la lista de la caché puede venir vieja: se refresca en silencio y el chat chiquito se vuelve a llenar
-    grupoGet("/api/grupos").then((l) => {
-      if (turno !== sencilloTurno) return;
-      grupoCache.lista = l;
-      ranuras.forEach((r) => { if (r.chico) r.chico.llenar(); if (r.llenarCaras) r.llenarCaras(); });
-      chatPonerGlobitos();
-      selectorActualizar();
-    }).catch(() => {});
-  }
-  await Promise.all(ranuras.filter((r) => r.hoy || r.nav).map(async (r) => {
+  grupoGet("/api/grupos").then((l) => {   // la lista de la caché puede venir vieja: se refresca en silencio y el chat chiquito se vuelve a llenar
+    if (turno !== sencilloTurno) return;
+    grupoCache.lista = l;
+    ranuras.forEach((r) => { if (r.chico) r.chico.llenar(); if (r.llenarCaras) r.llenarCaras(); });
+    chatPonerGlobitos();
+    selectorActualizar();
+  }).catch(() => {});
+  await Promise.all(ranuras.map(async (r) => {
     let huella = null;
     const pintar = () => {   // del detalle del grupo (caché o recién bajado): monitos, y con la barra nueva «Cómo va cada quien», corridas y ajustes
       const g = grupoCache.grupos[r.id];
@@ -196,10 +183,10 @@ async function sencilloLlenar(ranuras, turno) {
       const nueva = JSON.stringify(g);
       if (nueva === huella) return;
       huella = nueva;
-      const t = tarjetaMonitosGrupo(g, { todos: !!r.nav });   // con la barra nueva: todos, con sus líneas, y cargan al abrir el panel
-      if (t) { DS.sustituye(r.monitos, t); if (r.nav && r.abierto()) t.abrir(); } else r.monitos.remove();
+      const t = tarjetaMonitosGrupo(g, { todos: true });   // todos, con sus líneas, y cargan al abrir el panel
+      if (t) { DS.sustituye(r.monitos, t); if (r.abierto()) t.abrir(); } else r.monitos.remove();
       if (!r.nombre.textContent) r.nombre.textContent = g.grupo.nombre;
-      if (r.nav) sencilloLlenarGrupo(r, g);
+      sencilloLlenarGrupo(r, g);
     };
     try {
       if (grupoCache.grupos[r.id]) pintar();
@@ -209,7 +196,7 @@ async function sencilloLlenar(ranuras, turno) {
   }));
 }
 
-/** Con la barra nueva: llena corridas y ajustes de la tarjeta de un grupo (docs/PLAN_VIAJES.md «Todo el grupo en su tarjeta»). */
+/** Llena corridas y ajustes de la tarjeta de un grupo (docs/PLAN_VIAJES.md «Todo el grupo en su tarjeta»). */
 function sencilloLlenarGrupo(r, g) {
   const n = r.nav;
   const l = listaCorridasGrupo(g);
@@ -305,56 +292,46 @@ function tuPasaporteNodo() {
   return h("div", { class: "tv-pas" }, sellos, ver);
 }
 
-/** #viaje: la pantalla única del modo sencillo (y, con la barra nueva, Viajes: solo la tarjeta del grupo elegido). */
+/** #viaje: Viajes (solo la tarjeta del grupo elegido). */
 function renderSencillo() {
   const raiz = $("vista-viaje"), turno = ++sencilloTurno;
   if (!raiz) return;
-  const s = ui().sencillo || { viajes: [], puede_empezar: true }, ranuras = [], nav = navViajes();
+  const s = ui().sencillo || { viajes: [], puede_empezar: true }, ranuras = [];
   const tuViaje = () => {
     const t = tarjetaViajeHoy();
     if (!t) return null;
-    // con la barra nueva: tu monito arriba, el mapa y la tira del pasaporte; en modo sencillo, la tarjeta sola
-    return h("section", { class: "sn-viaje ancha" }, h("h2", { class: "sn-n" }, T("sitio.sencillo.mi_viaje")), ...(nav ? tuMonitoNodo(ui().viaje) : []), t, ...(nav ? [tuPasaporteNodo()] : []));
+    // tu monito arriba, el mapa y la tira del pasaporte
+    return h("section", { class: "sn-viaje ancha" }, h("h2", { class: "sn-n" }, T("sitio.sencillo.mi_viaje")), ...tuMonitoNodo(ui().viaje), t, tuPasaporteNodo());
   };
-  let tarjetas, tu = null;
-  if (nav) {
-    tu = s.viajes.some((x) => x.tipo !== "grupo") ? tuViaje() : null;
-    const elementos = s.viajes.filter((x) => x.tipo === "grupo" || tu).map((x) => ({ id: x.tipo === "grupo" ? String(x.grupo_id) : "tu", x }));
-    const ids = elementos.map((e) => e.id), elegida = selectorElegido(ids);
-    tarjetas = elementos.filter((e) => e.id === elegida).map((e) => (e.id === "tu" ? tu : sencilloTarjetaGrupo(e.x, ranuras)));
-    const previa = document.querySelector("#selector-grupos .selector-grupos"), despl = previa ? previa.scrollLeft : 0;
-    const caja = $("selector-grupos");
-    selectorElementos = elementos;
-    if (caja) {
-      caja.replaceChildren(...(elementos.length > 1 ? [DS.selectorGrupos({ etiqueta: T("sitio.selector.etiqueta"), actual: elegida, textoMas: (n) => T("sitio.selector.mas", { n }),
-        items: elementos.map(selectorItem),
-        onCambio: (id) => {   // sin ensuciar el historial: «atrás» no recorre tarjetitas
-          selectorGuardar(id); focoChico = null;
-          history.replaceState(null, "", id === "tu" ? "#viaje/tu" : `#viaje/g/${id}`);
-          renderSencillo();
-          window.scrollTo(0, 0);
-        } })] : []));
-      const nueva = caja.firstChild;
-      if (nueva) nueva.scrollLeft = despl;
-      document.body.classList.toggle("con-selector", !!nueva);
-      if (nueva) nueva.poner(elegida);   // la elegida a la vista
-    }
-    if (elegida) selectorGuardar(elegida);
-  } else {
-    tarjetas = s.viajes.map((x) => (x.tipo === "grupo" ? sencilloTarjetaGrupo(x, ranuras) : tuViaje())).filter(Boolean);
+  const tu = s.viajes.some((x) => x.tipo !== "grupo") ? tuViaje() : null;
+  const elementos = s.viajes.filter((x) => x.tipo === "grupo" || tu).map((x) => ({ id: x.tipo === "grupo" ? String(x.grupo_id) : "tu", x }));
+  const ids = elementos.map((e) => e.id), elegida = selectorElegido(ids);
+  const tarjetas = elementos.filter((e) => e.id === elegida).map((e) => (e.id === "tu" ? tu : sencilloTarjetaGrupo(e.x, ranuras)));
+  const previa = document.querySelector("#selector-grupos .selector-grupos"), despl = previa ? previa.scrollLeft : 0;
+  const caja = $("selector-grupos");
+  selectorElementos = elementos;
+  if (caja) {
+    caja.replaceChildren(...(elementos.length > 1 ? [DS.selectorGrupos({ etiqueta: T("sitio.selector.etiqueta"), actual: elegida, textoMas: (n) => T("sitio.selector.mas", { n }),
+      items: elementos.map(selectorItem),
+      onCambio: (id) => {   // sin ensuciar el historial: «atrás» no recorre tarjetitas
+        selectorGuardar(id); focoChico = null;
+        history.replaceState(null, "", id === "tu" ? "#viaje/tu" : `#viaje/g/${id}`);
+        renderSencillo();
+        window.scrollTo(0, 0);
+      } })] : []));
+    const nueva = caja.firstChild;
+    if (nueva) nueva.scrollLeft = despl;
+    document.body.classList.toggle("con-selector", !!nueva);
+    if (nueva) nueva.poner(elegida);   // la elegida a la vista
   }
-  const hayGrupos = s.viajes.some((x) => x.tipo === "grupo") || nGrupos() > 0;
-  const feed = hayGrupos && !nav ? h("section", { class: "juntos-feed ancha", "data-titulo": T("sitio.sencillo.amigos"), "aria-label": T("sitio.sencillo.amigos") }) : null;
-  if (feed) pintarFeed(feed);
-  const inv = nav ? invitaciones() : {};
+  if (elegida) selectorGuardar(elegida);
+  const inv = invitaciones();
   raiz.replaceChildren(...[
-    ...(nav ? arribaViajes(datos, inv) : []),
-    nav && hayEntreno() ? null : DS.boton(T("sitio.sencillo.anotar"), { href: "/caminata/nueva", class: "boton grande ancha" }),
+    ...arribaViajes(datos, inv),
+    hayEntreno() ? null : DS.boton(T("sitio.sencillo.anotar"), { href: "/caminata/nueva", class: "boton grande ancha" }),
     ...(tarjetas.length ? tarjetas : [DS.tarjeta({ clase: "ancha" }, DS.estadoVacio({ arte: ARTE.personas({ libres: true }), titulo: T("sitio.sencillo.vacio_t"), texto: T("sitio.sencillo.vacio_x") }))]),
-    feed, sencilloLigas(s), inv.abajo].filter(Boolean));
-  if (feed) feedRefrescar();
-  if (ranuras.length) sencilloLlenar(ranuras, turno);
-  else if (nav) sencilloLlenar([], turno);   // los puntos y nombres de el selector necesita la lista de grupos aunque la elegida sea Tu viaje
+    sencilloLigas(s), inv.abajo].filter(Boolean));
+  sencilloLlenar(ranuras, turno);   // los puntos y nombres del selector necesitan la lista de grupos aunque la elegida sea Tu viaje
   DS.animar.unaVez();
 }
 
@@ -366,7 +343,7 @@ function renderSencilloMio(pasaporte = false) {
   quitarSelector();
   ++sencilloTurno;
   subProgreso = "viaje";
-  raiz.replaceChildren(h("div", { class: "ancha" }, DS.boton(navViajes() ? `← ${T("sitio.viajes.volver")}` : T("sitio.sencillo.volver"), { variante: "texto", chico: true, onclick: () => { location.hash = "#viaje"; } })),
+  raiz.replaceChildren(h("div", { class: "ancha" }, DS.boton(`← ${T("sitio.viajes.volver")}`, { variante: "texto", chico: true, onclick: () => { location.hash = "#viaje"; } })),
     h("div", { class: "sub", id: "prog-viaje" }));
   abrirViaje();
 }

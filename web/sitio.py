@@ -16,7 +16,7 @@ from dashboard import i18n
 from dashboard.ajustes import ConfigError
 from viaje import catalogo_vestuario, ciudades
 
-from . import ROOT, auth, calculo, interruptor, oauth, onboarding, primer_inicio, push, sync_web, version
+from . import ROOT, auth, calculo, oauth, onboarding, primer_inicio, push, sync_web, version
 from .admin import es_admin, ve_diseno
 from .deps import actual, formulario, get_db, render
 from .modelos import AvisoOculto, Usuario
@@ -119,17 +119,10 @@ def inicio(request: Request, usuario=Depends(actual), db=Depends(get_db)):
     attrs = {"data-nombre": usuario.nombre or "", "data-avisos-ocultos": json.dumps(ocultos), "data-csrf": campo,
              "data-grupos": str(calculo.contar_grupos(db, usuario)),
              "data-notif": push.estado(usuario), "data-notif-clave": push.clave_publica(request.app.state.settings)}
-    sencillo = (usuario.uso or "") == "sencillo" and not interruptor.viajes(usuario)
-    if interruptor.viajes(usuario):   # el JS no pinta la barra antes de tener data.json (V1 de docs/PLAN_VIAJES.md)
-        attrs["data-nav"] = "viajes"
-        if primer_inicio.entreno(db, usuario, primer_inicio.tiene_plan(db, usuario)):
-            attrs["data-entreno"] = "1"
-    if interruptor.viajes(usuario) and usuario.letra in ("grande", "muy_grande"):   # la letra de quien tiene el interruptor (V6)
+    if primer_inicio.entreno(db, usuario, primer_inicio.tiene_plan(db, usuario)):   # el JS no pinta la barra antes de tener data.json (V1 de docs/PLAN_VIAJES.md)
+        attrs["data-entreno"] = "1"
+    if usuario.letra in ("grande", "muy_grande"):   # la letra crece desde el primer cuadro (V6)
         html = html.replace('<html lang="es">', f'<html lang="es" data-letra="{usuario.letra}">', 1)
-    if sencillo:   # el JS no pinta la barra antes de tener data.json; la letra crece desde el primer cuadro
-        attrs["data-modo"] = "sencillo"
-        if usuario.letra in ("grande", "muy_grande"):
-            html = html.replace('<html lang="es">', f'<html lang="es" data-letra="{usuario.letra}">', 1)
     html = html.replace('<main id="app">', '<main id="app" ' + " ".join(f'{k}="{escape(v, quote=True)}"' for k, v in attrs.items()) + ">", 1)
     if auth.es_correo_prueba(usuario.correo):
         html = html.replace('<body class="cargando-app">', '<body class="cargando-app">' + barra_prueba(usuario.correo, request.state.idioma), 1)
@@ -191,7 +184,7 @@ def data_de(request: Request, db, usuario, atleta_id: int, pref: str = "") -> Re
                                   viaje=atleta.id == getattr(usuario, 'id', None))   # Tu viaje en Hoy: solo la propia persona
         propia = atleta.id == getattr(usuario, "id", None)
         if propia:
-            salida = {**salida, "ui": {**salida["ui"], **calculo.ui_modo(usuario, request.state.idioma, (primer_inicio.tiene_plan(db, usuario) if interruptor.viajes(usuario) else True))}}   # modo y letra: fuera de la caché
+            salida = {**salida, "ui": {**salida["ui"], **calculo.ui_modo(usuario, request.state.idioma, primer_inicio.tiene_plan(db, usuario))}}   # modo y letra: fuera de la caché
         else:   # el coach siempre ve el sitio completo y sin la liga de cambiar de modo (es de la cuenta propia)
             salida = {**salida, "ui": {**salida["ui"], "menu": [i for i in salida["ui"].get("menu") or [] if i["url"] != "/modo"]}}
         if es_admin(usuario, request.app.state.settings):

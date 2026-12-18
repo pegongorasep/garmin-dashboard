@@ -9,7 +9,7 @@ import anyio
 from fastapi import Depends, HTTPException, Request
 from fastapi.responses import Response
 
-from . import auth, interruptor
+from . import auth
 
 
 def settings(request: Request):
@@ -32,7 +32,7 @@ def actual(request: Request, db=Depends(get_db)):
     request.state.sin_sesion = u is None   # `render` lo usa: una página sin sesión borra la copia de data.json
     if u is not None and auth.es_correo_prueba(u.correo):
         request.state.cuenta_prueba = u.correo
-    if u is not None and ((u.uso or "") == "sencillo" or interruptor.viajes(u)) and u.letra in ("grande", "muy_grande"):
+    if u is not None and u.letra in ("grande", "muy_grande"):
         request.state.letra = u.letra   # `render` y `/` lo ponen en <html data-letra>
     return u
 

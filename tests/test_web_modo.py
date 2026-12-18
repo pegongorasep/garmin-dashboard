@@ -1,5 +1,5 @@
 """S1: modo sencillo y tamaño de letra en la cuenta."""
-from web import calculo, modo
+from web import modo
 from web.modelos import Coach, Usuario
 from ayudas import listo, post
 from test_web_perfil import enviar, usuario_sin_nombre
@@ -15,18 +15,6 @@ def urls(cl, ruta="/data.json"):
     return [i["url"] for i in cl.get(ruta).json()["ui"]["menu"]]
 
 
-def test_cuenta_nueva_ve_la_pregunta_tras_el_perfil(web_ctx, regla_vieja):
-    uid, cl = usuario_sin_nombre(web_ctx)
-    r = enviar(cl)
-    assert r.status_code == 303 and r.headers["location"] == "/modo?primera=1"
-    pagina = cl.get("/modo?primera=1").text
-    assert "¿Cómo quieres usar Ahí la Llevas?" in pagina and "Caminar con mis amigos" in pagina and "Entrenar y ver todo" in pagina
-    r = post(cl, "/modo?primera=1", uso="sencillo", primera="1")
-    assert r.headers["location"] == "/letra?primera=1"
-    assert cuenta(web_ctx, uid)[0] == "sencillo"
-    assert 'aria-pressed="true"' in cl.get("/letra?primera=1").text.split("letra-grande")[1][:200]   # Grande de entrada
-    r = post(cl, "/letra?primera=1", letra="muy_grande", primera="1")
-    assert r.headers["location"] == "/instalar?siguiente=/" and cuenta(web_ctx, uid) == ("sencillo", "muy_grande")
 
 
 def test_completo_la_primera_vez_va_a_instalar(web_ctx):
@@ -44,22 +32,6 @@ def test_cuenta_vieja_no_ve_la_pregunta(web_ctx):
     assert r.headers["location"] == "/perfil?ok=1"
 
 
-def test_cambiar_de_modo_ida_y_vuelta(web_ctx, regla_vieja):
-    uid, cl = listo(web_ctx)
-    ui = cl.get("/data.json").json()["ui"]
-    assert ui["modo"] == "completo" and "letra" not in ui
-    assert "/modo" in urls(cl) and urls(cl)[-1] == "/salir"
-    r = post(cl, "/modo", uso="sencillo")
-    assert r.status_code == 303 and r.headers["location"] == "/"
-    ui = cl.get("/data.json").json()["ui"]
-    assert ui["modo"] == "sencillo" and ui["letra"] == "normal"
-    assert urls(cl) == ["/perfil", "/letra", "/notificaciones", "/modo", "/bienvenida", "/instalar?ver=1", "/salir"]
-    assert post(cl, "/letra", letra="grande").headers["location"] == "/"
-    assert cl.get("/data.json").json()["ui"]["letra"] == "grande"
-    post(cl, "/modo", uso="completo")
-    ui = cl.get("/data.json").json()["ui"]
-    assert ui["modo"] == "completo" and "letra" not in ui and cuenta(web_ctx, uid) == (None, "grande")   # no se borra nada
-    assert urls(cl) == [i["url"] for i in calculo.menu_de("es")]
 
 
 def test_valores_raros_caen_al_default(web_ctx):

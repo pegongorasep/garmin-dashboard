@@ -31,7 +31,8 @@ def sencillo(m, quien="Ana", dia=24, viaje=None):
     with m.ctx.sesiones() as db:
         u = db.get(Usuario, m.ids[quien])
         de_grupo = viaje_grupo.para_hoy(db, u, date(2026, 11, dia), "es")
-        return viaje_sencillo.armar(db, u, date(2026, 11, dia), viaje, de_grupo)
+        r = viaje_sencillo.armar(db, u, date(2026, 11, dia), viaje, de_grupo)
+        return {**r, "viajes": [{k: v for k, v in x.items() if k != "linea"} for x in r["viajes"]]}   # la línea de cada tarjetita la prueba test_viaje_linea
 
 
 def mundo(web_ctx):
@@ -41,7 +42,7 @@ def mundo(web_ctx):
     return m
 
 
-def test_varios_grupos_en_su_orden(web_ctx, regla_vieja):
+def test_varios_grupos_en_su_orden(web_ctx):
     m = mundo(web_ctx)
     g2 = grupo(m, "Alfa", "Ana", "Dora")
     g3 = grupo(m, "Zeta", "Ana", "Beto")                  # sin viaje, Ana administra
@@ -62,14 +63,14 @@ def test_varios_grupos_en_su_orden(web_ctx, regla_vieja):
     assert r == {"viajes": [
         {"tipo": "grupo", "grupo_id": g2, "estado": "en_camino", "admin": True},
         {"tipo": "grupo", "grupo_id": m.gid, "estado": "en_camino", "admin": True},
+        {"tipo": "grupo", "grupo_id": g4, "estado": "sin_ruta", "admin": False},   # el estado ya no manda: sin actividad, por nombre (Beta, Llegaron, Zeta)
         {"tipo": "grupo", "grupo_id": g6, "estado": "llego", "admin": True},
-        {"tipo": "grupo", "grupo_id": g4, "estado": "sin_ruta", "admin": False},
         {"tipo": "grupo", "grupo_id": g3, "estado": "sin_ruta", "admin": True}], "puede_empezar": True}
     assert g5 not in [v.get("grupo_id") for v in r["viajes"]]   # en pausa: no sale
     assert validar.problemas({"ui": {"sencillo": r}}) == [] or "ui.sencillo" not in " ".join(validar.problemas({"ui": {"sencillo": r}}))
 
 
-def test_grupo_sin_ruta_tras_abandonar(web_ctx, regla_vieja):
+def test_grupo_sin_ruta_tras_abandonar(web_ctx):
     m = mundo(web_ctx)
     m.elegir("progreso")
     cl = m.cl["Ana"]
@@ -78,19 +79,19 @@ def test_grupo_sin_ruta_tras_abandonar(web_ctx, regla_vieja):
     assert sencillo(m, "Beto")["viajes"] == [{"tipo": "grupo", "grupo_id": m.gid, "estado": "sin_ruta", "admin": False}]
 
 
-def test_viaje_personal_ordena_y_decide_puede_empezar(web_ctx, regla_vieja):
+def test_viaje_personal_ordena_y_decide_puede_empezar(web_ctx):
     m = mundo(web_ctx)
     g2 = grupo(m, "Alfa", "Ana", "Dora")
     m.elegir("progreso", gid=g2)
     m.corre("Dora", 23, 3.0)
     en = sencillo(m, viaje={"estado": "en_camino"})
     assert en["puede_empezar"] is False
-    assert en["viajes"] == [{"tipo": "grupo", "grupo_id": g2, "estado": "en_camino", "admin": True},
-                            {"tipo": "personal", "estado": "en_camino"}, {"tipo": "grupo", "grupo_id": m.gid, "estado": "sin_ruta", "admin": True}]
-    m.corre("Ana", 24, 2.0)   # su caminata personal es la más reciente: sube al primer lugar
-    assert sencillo(m, viaje={"estado": "en_camino"})["viajes"][0] == {"tipo": "personal", "estado": "en_camino"}
+    assert en["viajes"] == [{"tipo": "grupo", "grupo_id": g2, "estado": "en_camino", "admin": True},   # Tu viaje va siempre al final (V3)
+                            {"tipo": "grupo", "grupo_id": m.gid, "estado": "sin_ruta", "admin": True}, {"tipo": "personal", "estado": "en_camino"}]
+    m.corre("Ana", 24, 2.0)
+    assert sencillo(m, viaje={"estado": "en_camino"})["viajes"][-1] == {"tipo": "personal", "estado": "en_camino"}
     llego = sencillo(m, viaje={"estado": "llego"})
-    assert llego["puede_empezar"] is True and llego["viajes"][1] == {"tipo": "personal", "estado": "llego"}
+    assert llego["puede_empezar"] is True and llego["viajes"][-1] == {"tipo": "personal", "estado": "llego"}
     for raro in (None, {"estado": "invitar", "ocultar": "/x"}):   # invitar o nada: no hay viaje personal
         r = sencillo(m, viaje=raro)
         assert r["puede_empezar"] is True and all(v["tipo"] == "grupo" for v in r["viajes"])
@@ -101,7 +102,7 @@ def test_sin_grupos(web_ctx):
     assert sencillo(m, "Dora") == {"viajes": [], "puede_empezar": True}
 
 
-def test_pocas_consultas_no_por_grupo(web_ctx, regla_vieja):
+def test_pocas_consultas_no_por_grupo(web_ctx):
     m = mundo(web_ctx)
     m.elegir("progreso")   # con algo en camino (lo que cuesta) y luego tres grupos más
     cuentas = []
@@ -120,13 +121,11 @@ def test_pocas_consultas_no_por_grupo(web_ctx, regla_vieja):
             finally:
                 sa.event.remove(db.get_bind(), "before_cursor_execute", cuenta)
         cuentas.append(len(n))
-    assert cuentas[0] == cuentas[1] <= 4   # nada por grupo ni por miembro
+    assert cuentas[0] == cuentas[1] <= 9   # nada por grupo ni por miembro (los 9: grupos, miembros, km, actividades, mensajes)
 
 
-def test_data_json_solo_en_sencillo_y_propio(web_ctx, regla_vieja):
+def test_data_json_trae_sencillo_solo_a_la_propia_persona(web_ctx):
     uid, cl = listo(web_ctx, "a@x.com")
-    assert "sencillo" not in cl.get("/data.json").json()["ui"]   # completo
-    post(cl, "/modo", uso="sencillo")
     datos = cl.get("/data.json").json()
     assert datos["ui"]["sencillo"] == {"viajes": [], "puede_empezar": True} and validar.problemas(datos) == []
     with web_ctx.sesiones() as db:
@@ -136,7 +135,7 @@ def test_data_json_solo_en_sencillo_y_propio(web_ctx, regla_vieja):
         db.add(MiembroGrupo(grupo_id=g.id, usuario_id=uid, rol="miembro"))
         db.commit()
         gid = g.id
-    assert cl.get("/data.json").json()["ui"]["sencillo"]["viajes"] == [{"tipo": "grupo", "grupo_id": gid, "estado": "sin_ruta", "admin": False}]
+    assert cl.get("/data.json").json()["ui"]["sencillo"]["viajes"] == [{"tipo": "grupo", "grupo_id": gid, "estado": "sin_ruta", "admin": False, "linea": "Sin ruta aún"}]
     uid_c, coach = listo(web_ctx, "c@x.com", con_plan=False)
     with web_ctx.sesiones() as db:
         db.add(Coach(atleta_id=uid, coach_id=uid_c))
@@ -144,20 +143,14 @@ def test_data_json_solo_en_sencillo_y_propio(web_ctx, regla_vieja):
     assert "sencillo" not in coach.get(f"/a/{uid}/data.json").json()["ui"]
 
 
-def test_letra_y_modo_en_el_html(web_ctx, regla_vieja):
+def test_letra_en_el_html(web_ctx):
     uid, cl = listo(web_ctx)
-    inicio = cl.get("/").text
-    assert "data-letra" not in inicio and "data-modo" not in inicio   # completo
-    post(cl, "/modo", uso="sencillo")
-    inicio = cl.get("/").text
-    assert 'data-modo="sencillo"' in inicio and "data-letra" not in inicio   # letra normal
+    assert "data-letra" not in cl.get("/").text   # letra normal
     post(cl, "/letra", letra="grande")
-    assert '<html lang="es" data-letra="grande">' in cl.get("/").text and 'data-modo="sencillo"' in cl.get("/").text
+    assert '<html lang="es" data-letra="grande">' in cl.get("/").text
     assert 'data-letra="grande"' in cl.get("/modo").text   # páginas Jinja
     post(cl, "/letra", letra="muy_grande")
     assert 'data-letra="muy_grande"' in cl.get("/letra").text
-    post(cl, "/modo", uso="completo")   # en completo no se aplica nunca, aunque la cuenta guarde la letra
-    assert "data-letra" not in cl.get("/").text and "data-letra" not in cl.get("/letra").text
 
 
 def test_validar_acepta_y_rechaza():
