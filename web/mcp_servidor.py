@@ -18,7 +18,7 @@ from starlette.concurrency import run_in_threadpool
 from dashboard.metricas import semana as mt_semana
 
 from . import ajustes_web as aw
-from . import avisos, calculo, cambios, cuerpo_forma, oauth, plan_vivo
+from . import avisos, calculo, cambios, cuerpo_forma, hora, oauth, plan_vivo
 from .modelos import Cambio, Coach, Usuario
 from .permisos import puede_editar, puede_ver
 from .plan_web import _fecha
@@ -169,7 +169,7 @@ def _guardar(db, actor, a, desc, paquete, resumen=None) -> dict:
 
 
 def _hoy(ahora, crudo) -> date:
-    return aw.hoy_de(lambda: ahora.replace(tzinfo=timezone.utc), crudo)
+    return hora.hoy_de(ahora, crudo)
 
 
 def agregar_carrera(db, actor, ahora, atleta, *, fecha: str, nombre: str = "Carrera", distancia_km: float | None = None, resumen: str | None = None) -> dict:

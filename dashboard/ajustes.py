@@ -10,6 +10,7 @@ from pathlib import Path
 
 import yaml
 
+from dashboard.fechas import ZONA_DEFAULT
 from dashboard.metricas.zonas import fc_max_de_perfil, normalizar_zonas
 
 ROOT = Path(__file__).parent.parent
@@ -298,7 +299,7 @@ def normalizar_config(crudo: dict) -> dict:
     }
 
 
-def crudo_desde_respuestas(inicio: str, edad=None, fc_max=None, zona="America/Merida", pierna=(), titulo="Mi entreno", inbody=False) -> dict:
+def crudo_desde_respuestas(inicio: str, edad=None, fc_max=None, zona=ZONA_DEFAULT, pierna=(), titulo="Mi entreno", inbody=False) -> dict:
     """`config.yaml` crudo de una persona nueva (lo usa el asistente del plan, `web/plan_nuevo.py`): perfil, inicio, 12 semanas de
     arranque (el plan v6 las reemplaza al guardar), días de pierna e InBody."""
     perfil = {"titulo": (str(titulo).strip() or "Mi entreno")[:60], "zona_horaria": zona}
@@ -324,7 +325,7 @@ def cargar_config(user_dir=None) -> dict:
 def config_por_defecto() -> dict:
     """Config con solo valores por defecto, para quien no tiene config.yaml (repos nuevos que solo son tubo de datos:
     garmin_connect.py solo necesita los tipos de actividad)."""
-    return normalizar_config({"perfil": {"zona_horaria": "America/Merida", "fc_max": 190},
+    return normalizar_config({"perfil": {"zona_horaria": ZONA_DEFAULT, "fc_max": 190},
                               "corrida": {"inicio": "2026-01-05"}})
 
 

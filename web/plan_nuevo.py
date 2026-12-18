@@ -13,6 +13,7 @@ from fastapi.responses import JSONResponse, RedirectResponse
 
 from plan import motor_v6
 from dashboard.ajustes import ConfigError, crudo_desde_respuestas, normalizar_config
+from dashboard.fechas import ZONA_DEFAULT
 from plan.nivel import NIVELES as NIVELES_V6, PISO_NIVEL, UMBRALES as UMBRALES_NIVEL, hay_corrida_garmin, nivel_desde_datos, nivel_sin_reloj
 
 from . import ajustes_web as aw
@@ -60,7 +61,7 @@ def valores_iniciales(nivel: str, ev: dict, crudo: dict | None, hoy: date) -> di
     return {"nivel": nivel, "frecuencia_actual": "", "corrida_larga": "", "dias": "3", "intensos": str(min(len(ev.get("dias_intensos", [])), 5)),
             "objetivo": OBJETIVOS[nivel][0] if OBJETIVOS[nivel] else "", "km": "10", "fecha": "",
             "calidad_desde": CALIDAD_DESDE_DEFECTO.get(nivel, ""), "ajuste_pct": "0",
-            "inicio": proximo_lunes(hoy).isoformat(), "edad": str(perfil.get("edad") or ""), "zona": perfil.get("zona_horaria") or "America/Merida"}
+            "inicio": proximo_lunes(hoy).isoformat(), "edad": str(perfil.get("edad") or ""), "zona": perfil.get("zona_horaria") or ZONA_DEFAULT}
 
 
 def preset_carrera(params, hoy: date) -> dict:
@@ -190,7 +191,7 @@ def crudo_nuevo(crudo: dict | None, plan: dict, v: dict, sensor: str | None) -> 
     semanas = max(len(plan["weeks"]), 1)
     if crudo is None:
         nuevo = crudo_desde_respuestas(plan["start"], edad=int(v["edad"]) if v["edad"] else None,
-                                       zona=v["zona"] or "America/Merida")
+                                       zona=v["zona"] or ZONA_DEFAULT)
         nuevo["perfil"]["sensor"] = sensor or "banda"
     else:
         nuevo = copy.deepcopy(crudo)
@@ -330,7 +331,7 @@ def contexto(request, db, usuario, atleta_id):
         return None, redir
     crudo = aw.crudo_de(db, atleta)
     hoy = aw.hoy_de(request.app.state.reloj, crudo or {})
-    base = crudo or {"perfil": {"zona_horaria": "America/Merida", "fc_max": 190}, "corrida": {"inicio": "2026-01-05"}}
+    base = crudo or {"perfil": {"zona_horaria": ZONA_DEFAULT, "fc_max": 190}, "corrida": {"inicio": "2026-01-05"}}
     d = calculo.datos_de(db, atleta, base)
     cfg = normalizar_config(base)
     fin_hoy = datetime.combine(hoy, time.max)  # las actividades manuales se guardan a mediodía, incluso si se anotan antes

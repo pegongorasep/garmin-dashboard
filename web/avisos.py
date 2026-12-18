@@ -12,7 +12,7 @@ from sqlalchemy import select
 
 from dashboard import i18n
 
-from . import grupos, permisos, push
+from . import grupos, hora, permisos, push
 from .modelos import Cambio, ChatLeido, Comentario, Grupo, MiembroGrupo, NotificacionEnviada, Usuario, ahora
 
 log = logging.getLogger("web.avisos")
@@ -558,15 +558,9 @@ HORA_DOMINGO = 19   # hora local de la persona
 
 def hora_local(db, usuario_id: int, ahora_utc):
     """Fecha y hora local de la persona (su zona de `ajustes`; sin ajustes, Mérida). Lectura barata: no calcula nada."""
-    from zoneinfo import ZoneInfo
     from .modelos import Ajustes
     aj = db.get(Ajustes, usuario_id)
-    zona = (((aj.config if aj else None) or {}).get("perfil") or {}).get("zona_horaria") or "America/Merida"
-    try:
-        tz = ZoneInfo(zona)
-    except Exception:   # noqa: BLE001 - zona rara: la de fábrica
-        tz = ZoneInfo("America/Merida")
-    return ahora_utc.replace(tzinfo=timezone.utc).astimezone(tz)
+    return hora.local(ahora_utc, hora.zona_de(aj.config if aj else None))
 
 
 def texto_domingo(ts: dict, idioma: str) -> tuple[str, str]:

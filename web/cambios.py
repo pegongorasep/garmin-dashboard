@@ -4,7 +4,6 @@ import copy
 import threading
 from contextlib import contextmanager
 from datetime import date
-from zoneinfo import ZoneInfo
 
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
@@ -13,7 +12,7 @@ from dashboard.basculas import catalogo
 from dashboard.basculas.forma import convertir
 from dashboard.fechas import lunes as _lunes
 
-from . import avisos
+from . import avisos, hora
 from .modelos import Ajustes, Cambio, InBody, Plan, Usuario, ahora
 from .permisos import puede_editar
 
@@ -128,8 +127,7 @@ def _salto_fijo(c: Cambio, actuales: dict | None, hoy: date | None) -> bool:
         return False
     if _saltos(c.antes["ajustes"]) == _saltos(actuales):
         return False
-    tz = ZoneInfo(((actuales or {}).get("perfil") or {}).get("zona_horaria") or "America/Merida")
-    hecho = c.fecha.replace(tzinfo=ZoneInfo("UTC")).astimezone(tz).date()
+    hecho = hora.local(c.fecha, hora.zona_de(actuales)).date()
     return _lunes(hecho) != _lunes(hoy)
 
 

@@ -12,8 +12,9 @@ from sqlalchemy.orm import Session
 
 from dashboard import i18n
 from dashboard.ajustes import SENSORES, ConfigError, normalizar_config
+from dashboard.fechas import ZONA_DEFAULT
 
-from . import cambios, interruptor
+from . import cambios, hora, interruptor
 from . import cuerpo_forma as cf
 from . import cuerpo_importar as ci
 from . import formatos
@@ -44,8 +45,7 @@ def prefijo(usuario: Usuario, atleta: Usuario) -> str:
 
 
 def hoy_de(reloj, crudo: dict) -> date:
-    tz = ((crudo or {}).get("perfil") or {}).get("zona_horaria") or "America/Merida"
-    return reloj().astimezone(ZoneInfo(tz)).date()
+    return hora.hoy_de(reloj, crudo)
 
 
 def crudo_de(db: Session, atleta: Usuario) -> dict | None:
@@ -63,7 +63,7 @@ def plan_guardado(db: Session, atleta: Usuario) -> dict | None:
 def valores_form(crudo: dict, atleta: Usuario) -> dict:
     perfil = crudo.get("perfil") or {}
     cfg = normalizar_config({**crudo, "perfil": {**perfil, "sensor": perfil.get("sensor") or atleta.sensor or "banda"}})
-    return {"titulo": perfil.get("titulo", "Mi entreno"), "zona": perfil.get("zona_horaria", "America/Merida"),
+    return {"titulo": perfil.get("titulo", "Mi entreno"), "zona": perfil.get("zona_horaria", ZONA_DEFAULT),
             "edad": perfil.get("edad") or "", "fc_max": perfil.get("fc_max") or "", "sensor": cfg["sensor"], "inbody": cfg["inbody"]}
 
 
@@ -108,7 +108,7 @@ def diferencias(viejo: dict, nuevo: dict) -> list[str]:  # etiquetas en español
 
 def contexto_ajustes(db, atleta: Usuario, usuario: Usuario, crudo: dict, valores: dict | None = None, **extra) -> dict:
     return {"atleta": atleta, "pref": prefijo(usuario, atleta), "v": valores or valores_form(crudo, atleta), "zonas":
-            sorted(set(ZONAS) | {(crudo.get("perfil") or {}).get("zona_horaria", "America/Merida")}),
+            sorted(set(ZONAS) | {(crudo.get("perfil") or {}).get("zona_horaria", ZONA_DEFAULT)}),
             "sensores": SENSORES, "errores": {}, "error": None,
             "letra_fila": interruptor.viajes(usuario) and atleta.id == usuario.id, **extra}
 
@@ -250,10 +250,10 @@ def ajustes_post_atleta(request: Request, atleta_id: int, form=Depends(formulari
     return guardar_ajustes(request, form, usuario, db, atleta_id)
 
 # ---------- historial ----------
-def fila_historial(db, c, tz, crudo, hoy, snaps, pendientes, idioma="es"):
+def fila_historial(db, c, zona, crudo, hoy, snaps, pendientes, idioma="es"):
     base = cambios.puede_deshacer_base(c, crudo, hoy)
     orden = cambios.orden_ok(c, snaps)
-    return {"c": c, "quien": cambios.autor_texto(db, c, idioma), "cuando": c.fecha.replace(tzinfo=ZoneInfo("UTC")).astimezone(tz).strftime("%d/%m/%Y %H:%M"),
+    return {"c": c, "quien": cambios.autor_texto(db, c, idioma), "cuando": hora.local(c.fecha, zona).strftime("%d/%m/%Y %H:%M"),
             "puede": base and orden, "espera_deshacer": base and not orden, "via": c.via,
             "pendiente": cambios.es_pendiente(c), "puede_aceptar": cambios.puede_aceptar(c, pendientes),
             "resumen": cambios.resumen(c, tope=None), "lineas_nota": len((c.nota or "").splitlines())}
@@ -263,10 +263,10 @@ def pantalla_historial(request, usuario, db, atleta_id, **extra):
     if redir:
         return redir
     crudo = crudo_de(db, atleta) or {}
-    tz = ZoneInfo((crudo.get("perfil") or {}).get("zona_horaria") or "America/Merida")
+    zona = hora.zona_de(crudo)
     hoy = hoy_de(request.app.state.reloj, crudo)
     snaps, pendientes = cambios.instantanea(db, atleta.id, cambios.CAMPOS), cambios.pendientes_de(db, atleta.id)
-    filas = [fila_historial(db, c, tz, crudo, hoy, snaps, pendientes, request.state.idioma) for c in cambios.historial(db, atleta.id)]
+    filas = [fila_historial(db, c, zona, crudo, hoy, snaps, pendientes, request.state.idioma) for c in cambios.historial(db, atleta.id)]
     return render(request, "historial.html", atleta=atleta, pref=prefijo(usuario, atleta), filas=filas,
                   es_atleta=usuario.id == atleta.id, **extra)
 

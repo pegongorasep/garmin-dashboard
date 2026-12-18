@@ -3,8 +3,7 @@ import hashlib
 import json
 import logging
 import os
-from datetime import date, datetime, timedelta
-from zoneinfo import ZoneInfo
+from datetime import date, datetime, timedelta, timezone
 
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
@@ -17,8 +16,9 @@ from dashboard.metricas import semana as mt_semana
 from dashboard import i18n
 from dashboard import validar
 from dashboard.ajustes import normalizar_config
+from dashboard.fechas import ZONA_DEFAULT
 
-from . import cambios, datos, interruptor, logros, manual, plan_vivo, primer_inicio, tubo, viaje_estado
+from . import cambios, datos, hora, interruptor, logros, manual, plan_vivo, primer_inicio, tubo, viaje_estado
 from .modelos import ActividadManual, Ajustes, CacheData, DatoGarmin, InBody, MiembroGrupo, Plan, Subida, Usuario, ahora
 
 log = logging.getLogger("web.calculo")
@@ -102,7 +102,7 @@ def config_de(db: Session, usuario: Usuario, menu: list | None = None, idioma: s
         aj = db.get(Ajustes, usuario.id)
     idioma = idioma or usuario.idioma or "es"
     # sin ajustes (nadie los tiene al registrarse): el motor usa los de fábrica y la persona queda sin plan, con o sin copia
-    base = crudo_nuevo if crudo_nuevo is not None else aj.config if aj else {"perfil": {"zona_horaria": "America/Merida", "fc_max": 190}, "corrida": {"inicio": "2026-01-05"}}   # los de fábrica (config_por_defecto)
+    base = crudo_nuevo if crudo_nuevo is not None else aj.config if aj else {"perfil": {"zona_horaria": ZONA_DEFAULT, "fc_max": 190}, "corrida": {"inicio": "2026-01-05"}}   # los de fábrica (config_por_defecto)
     crudo = {**base, "menu": menu_de(idioma) if menu is None else menu,
              "plan_acciones": plan_acciones(idioma), "idioma": idioma}
     crudo["zonas_url"] = ZONAS_URL
@@ -276,7 +276,7 @@ def calcular(db: Session, usuario: Usuario, ahora_utc: datetime | None = None, p
                              **({"sync": sync} if sync is not None and not pref else {})}}
     recordatorio = None
     if editable and not repo_id:
-        fecha = ahora_naive.replace(tzinfo=ZoneInfo("UTC")).astimezone(ZoneInfo(cfg["timezone"])).date().isoformat()
+        fecha = hora.local(ahora_naive, cfg["timezone"]).date().isoformat()
         recordatorio = {"fecha": fecha, "url": f"{pref}/actividad/nueva?tipo=correr&fecha={fecha}"}
     salida["ui"]["recordatorio_corrida"] = recordatorio
     if viaje and not pref:
@@ -284,7 +284,7 @@ def calcular(db: Session, usuario: Usuario, ahora_utc: datetime | None = None, p
             salida["ui"]["entreno"] = primer_inicio.entreno(db, usuario, hechos.plan)
             salida["ui"]["entreno_plan"] = hechos.plan
         # fuera de la caché y solo de la propia persona; sin Hoy en modo inicial (`hechos.actividad`). Nunca tumba el data.json.
-        hoy_viaje = ahora_naive.replace(tzinfo=ZoneInfo("UTC")).astimezone(ZoneInfo(cfg["timezone"])).date()
+        hoy_viaje = hora.hoy_de(ahora_naive, cfg)
         estado_viaje = viaje_estado.para_hoy(db, usuario, hoy_viaje, hechos.saltados, hechos.actividad, cfg["idioma"])
         if estado_viaje is not None:
             salida["ui"]["viaje"] = estado_viaje
@@ -365,7 +365,7 @@ def _ui_saltos(cfg: dict, ui: dict, ahora_naive: datetime, editable: bool) -> di
              "repetir_esta": None, "repetir_pasada": None}
     if not editable or not ui.get("repetir_url"):
         return vacio
-    hoy = ahora_naive.replace(tzinfo=ZoneInfo("UTC")).astimezone(ZoneInfo(cfg["timezone"])).date()
+    hoy = hora.hoy_de(ahora_naive, cfg)
     cfg = plan_vivo.con_pausas(cfg, hoy)
     inicio = date.fromisoformat(cfg["plan_start"])
     sec = mt_semana.secuencia_de(cfg)
@@ -403,8 +403,7 @@ def _calcular_cacheado(db: Session, usuario: Usuario, ahora_utc: datetime | None
         aj = db.get(Ajustes, usuario.id)
     cfg = config_de(db, usuario, idioma=idioma, aj=aj) if cfg is None else cfg
     idioma = cfg["idioma"]   # el de la petición, o el de la cuenta, o es: la caché lo lleva en su huella
-    tz = ZoneInfo(cfg["timezone"])
-    local = (ahora_utc.replace(tzinfo=ZoneInfo("UTC")) if ahora_utc else datetime.now(ZoneInfo("UTC"))).astimezone(tz)
+    local = hora.local(ahora_utc or datetime.now(timezone.utc), cfg["timezone"])
     if os.environ.get("AHI_SIN_CACHE"):
         return _armar(db, usuario, aj.config if aj else {}, cfg, local, bool(aj))
     h = huella(db, usuario, local.date().isoformat(), idioma, aj)
@@ -431,7 +430,7 @@ def calcular_propuesta(db: Session, usuario: Usuario, crudo_nuevo: dict, ahora_u
     cfg = config_de(db, usuario, idioma=idioma, crudo_nuevo=crudo_nuevo)
     if plan is not None:
         cfg = {**cfg, "sin_plan": False}
-    local = (ahora_utc.replace(tzinfo=ZoneInfo("UTC")) if ahora_utc else datetime.now(ZoneInfo("UTC"))).astimezone(ZoneInfo(cfg["timezone"]))
+    local = hora.local(ahora_utc or datetime.now(timezone.utc), cfg["timezone"])
     return _armar(db, usuario, crudo_nuevo, cfg, local, editable, plan)
 
 
