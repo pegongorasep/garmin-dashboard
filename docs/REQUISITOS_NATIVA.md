@@ -64,6 +64,8 @@ Acordados con Pedro el 2026-12-18. Plan de ejecución: `PLAN_NATIVA.md`.
 
 ## 8. Contrato entre apps y servidor (lo mismo en Android e iOS)
 
+Resumen de toda la frontera (incluye la cookie `ahi_app` y las reglas del contenedor): `CONTRATO_APP.md`.
+
 Todo bajo `/api/app/` (JSON, sin CSRF, sin cookies salvo `sesion` donde se dice; límite de peticiones por IP).
 
 - `POST /api/app/codigo` `{correo, idioma}` → 200 siempre (si es válido manda el código; crea la cuenta si no existe).
