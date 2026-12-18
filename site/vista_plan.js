@@ -150,8 +150,8 @@ function tarjetaPlan(plan, { editarUrls = {}, textoDescarga = "", sel = null, al
     }
   }
   for (const g of grupos) {
-    linea.append(h("div", { class: "bloque" }, h("div", { class: "nota" }, T("sitio.plan.bloque", { n: g.bloque })),
-      h("div", { class: "semanas" }, g.items.map(([x, i]) => {
+    const nSem = g.items.length;
+    const cuadrosBloque = g.items.map(([x, i]) => {
         const vol = h("span", { class: "sem-vol", "aria-hidden": "true" }, textoVolumen(x) || " ");
         vols.push([vol, x]);
         const esta = cal ? !!x.actual : x.n === actual;
@@ -166,7 +166,9 @@ function tarjetaPlan(plan, { editarUrls = {}, textoDescarga = "", sel = null, al
             iconosSemana(x).map((k) => DS.burbuja(h("span", { class: "sem-ev", "data-ev": k }, DS.ico(ICONO_MARCA[k])), textoBurbuja(x, k)))),
           h("span", {}, tipoSemana(x.etiqueta || x.kind)),
           marcaProgreso(x, esta ? x.n : null), vol);
-      }))));
+      });
+    linea.append(h("div", { class: "bloque", "data-cols": nSem >= 5 ? "5" : "4", "data-largo": nSem > 5 ? "si" : "no" },
+      h("div", { class: "nota" }, T("sitio.plan.bloque", { n: g.bloque })), pistaSemanas(cuadrosBloque, nSem > 5)));
   }
   const est = esActual ? plan.estado_sesiones ?? [] : w.estados ?? [];   // el estado de cada semana lo calcula Python
   const puedeEditar = !cal || w.editable !== false;   // la vuelta pasada y la quitada no se editan
@@ -189,6 +191,28 @@ function tarjetaPlan(plan, { editarUrls = {}, textoDescarga = "", sel = null, al
     ...listaEventos(plan.eventos));
   pintarSesiones();
   return c;
+}
+
+/** Las semanas de un bloque en una sola fila. Hasta 5 caben (el CSS decide las columnas por `data-cols`); con más, la fila se desliza
+ * por dentro con flechas y un degradado del lado que tiene semanas ocultas. Las flechas ocupan una ranura fija (no cambian la altura). */
+function pistaSemanas(cuadros, desliza) {
+  const fila = h("div", { class: "semanas" }, cuadros);
+  if (!desliza) return fila;
+  const flecha = (lado) => h("button", { type: "button", class: `sem-flecha ${lado}`, "aria-label": T(lado === "izq" ? "sitio.plan.mas_ant" : "sitio.plan.mas_sig"),
+    onclick: () => fila.scrollBy({ left: (lado === "izq" ? -1 : 1) * fila.clientWidth, behavior: "smooth" }) }, DS.ico("flecha"));
+  const pista = h("div", { class: "sem-pista", "data-mas-izq": "no", "data-mas-der": "si" }, fila, flecha("izq"), flecha("der"));
+  const estado = () => {
+    pista.dataset.masIzq = fila.scrollLeft > 1 ? "si" : "no";
+    pista.dataset.masDer = fila.scrollLeft + fila.clientWidth < fila.scrollWidth - 1 ? "si" : "no";
+  };
+  fila.addEventListener("scroll", estado, { passive: true });
+  const abrir = () => {   // deja a la vista la semana abierta (o la de hoy) sin mover la página
+    const t = fila.querySelector('.sem[aria-pressed="true"]') || fila.querySelector(".sem.actual");
+    if (t) fila.scrollLeft = Math.max(0, t.offsetLeft - fila.offsetLeft - (fila.clientWidth - t.offsetWidth) / 2);
+    estado();
+  };
+  if (typeof requestAnimationFrame === "function") requestAnimationFrame(abrir);
+  return pista;
 }
 
 /** Donde abre la vista previa de repetir: la semana nueva (la primera repetida desde la de hoy); null = la de hoy. */

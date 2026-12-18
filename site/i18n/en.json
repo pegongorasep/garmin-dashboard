@@ -686,6 +686,8 @@
 "sitio.plan.guardado": "We saved your plan.",
 "sitio.plan.hechas": "Plan: {h} of {t} sessions{inc}",
 "sitio.plan.listo": "Done",
+"sitio.plan.mas_ant": "Earlier weeks",
+"sitio.plan.mas_sig": "Later weeks",
 "sitio.plan.min_de": "{a} of {b} minutes",
 "sitio.plan.n_sem": "Your {n} weeks",
 "sitio.plan.nota": "{d} Tap a week to see its sessions.",

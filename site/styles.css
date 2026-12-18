@@ -149,7 +149,32 @@ a.hoy-linea { color: var(--accent); }
 
 /* Plan: las 12 semanas */
 .linea { display: grid; gap: var(--space-10); }
-.bloque .semanas { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--space-6); margin-top: var(--space-4); }
+/* Columnas por bloque (`data-cols` lo pone Python/JS según sus semanas): hasta 4 = 4 columnas, 5 o más = 5. Con más de 5 la fila se desliza. */
+.bloque { --cols: 4; }
+.bloque[data-cols="5"] { --cols: 5; }
+.bloque .semanas { display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: var(--space-6); margin-top: var(--space-4); }
+.bloque[data-largo="si"] .semanas { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: calc((100% - 4 * var(--space-6)) / 5); overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; }
+.bloque[data-largo="si"] .semanas::-webkit-scrollbar { display: none; }
+.bloque[data-largo="si"] .sem { scroll-snap-align: start; }
+.sem-pista { position: relative; }
+.sem-pista::before, .sem-pista::after { content: ""; position: absolute; top: var(--space-4); bottom: 0; width: 28px; pointer-events: none; z-index: 1; opacity: 0; }
+.sem-pista::before { left: 0; background: linear-gradient(to right, var(--surface), transparent); }
+.sem-pista::after { right: 0; background: linear-gradient(to left, var(--surface), transparent); }
+.sem-pista[data-mas-izq="si"]::before, .sem-pista[data-mas-der="si"]::after { opacity: 1; }
+.sem-flecha { position: absolute; top: 50%; z-index: 2; display: grid; place-items: center; width: 28px; height: 28px; margin-top: calc(-14px + var(--space-2)); padding: 0; border: 0; border-radius: 50%; background: var(--page); color: var(--ink); box-shadow: var(--shadow-card); cursor: pointer; visibility: hidden; }
+.sem-flecha .ico { width: 16px; height: 16px; }
+.sem-flecha.izq { left: 0; transform: scaleX(-1); }
+.sem-flecha.der { right: 0; }
+.sem-pista[data-mas-izq="si"] .sem-flecha.izq, .sem-pista[data-mas-der="si"] .sem-flecha.der { visibility: visible; }
+.sem-flecha:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+/* 5 columnas (~55px en 360px): letra y relleno más chicos para que el cuadro siga conteniendo todo */
+.bloque[data-cols="5"] .sem { padding: 18px 2px 6px; font-size: 10px; min-width: 0; }
+.bloque[data-cols="5"] .sem > span:not([class]) { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bloque[data-cols="5"] .sem strong { font-size: 15px; }
+.bloque[data-cols="5"] .sem-cab { gap: var(--space-2); }
+.bloque[data-cols="5"] .sem-ev .ico { width: 13px; height: 13px; }
+.bloque[data-cols="5"] .sem-vol { font-size: 10px; }
+.bloque[data-cols="5"] .sem-prog { font-size: 11px; }
 .sem { position: relative; font: inherit; color: var(--ink); background: var(--page); border: 1.5px solid transparent; border-radius: var(--radius-inner); padding: 18px 4px 8px; display: flex; flex-direction: column; align-items: center; gap: 1px; cursor: pointer; font-size: 11px; min-height: 84px; }
 .sem strong { font-size: 16px; line-height: 20px; }
 .sem.desc { border: 1.5px dashed var(--muted); background: transparent; }

@@ -686,6 +686,8 @@
 "sitio.plan.guardado": "Guardamos tu plan.",
 "sitio.plan.hechas": "Plan: {h} de {t} sesiones{inc}",
 "sitio.plan.listo": "Listo",
+"sitio.plan.mas_ant": "Semanas anteriores",
+"sitio.plan.mas_sig": "Semanas siguientes",
 "sitio.plan.min_de": "{a} de {b} minutos",
 "sitio.plan.n_sem": "Tus {n} semanas",
 "sitio.plan.nota": "{d} Toca una semana para ver sus sesiones.",

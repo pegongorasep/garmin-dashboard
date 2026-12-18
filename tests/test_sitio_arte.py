@@ -123,3 +123,26 @@ def test_lo_animado_respeta_reducir_movimiento():
     assert len(nombres) == len(set(nombres)), nombres   # un nombre repetido pisaría la animación anterior (p. ej. la del logo)
     html = (SITE / "index.html").read_text(encoding="utf-8")
     assert html.index("componentes.js") < html.index("arte.js") < html.index("vistas.js")
+
+
+@con_node
+def test_plan_bloque_hasta_5_semanas_en_una_fila_y_con_mas_flechas():
+    """Un bloque de 5 semanas es una sola fila (5 columnas); uno de 7 desliza por dentro y trae sus dos flechas (ranura fija)."""
+    src = (SITE / "vista_plan.js").read_text(encoding="utf-8")
+    fuente = src[src.index("function pistaSemanas("):src.index("/** Donde abre la vista previa")]
+    js = """
+globalThis.T = (k) => k;
+%s
+const cuadros = (n) => Array.from({ length: n }, () => new Nodo("button"));
+const cinco = pistaSemanas(cuadros(5), false), siete = pistaSemanas(cuadros(7), true);
+const clases = (n) => (n.attrs.class || "");
+console.log(JSON.stringify([clases(cinco), cinco.hijos.length, clases(siete), siete.hijos.map((x) => clases(x)), siete.dataset.masDer, siete.dataset.masIzq]));
+""" % fuente
+    cinco, n5, siete, hijos, der, izq = _node(js)
+    assert cinco == "semanas" and n5 == 5
+    assert siete == "sem-pista" and hijos[0] == "semanas" and {"sem-flecha izq", "sem-flecha der"} <= set(hijos)
+    assert (der, izq) == ("si", "no")
+    # La cantidad de columnas sale de la cantidad de semanas del bloque (el JS solo lo anota; el CSS lo pinta).
+    assert '"data-cols": nSem >= 5 ? "5" : "4", "data-largo": nSem > 5 ? "si" : "no"' in src
+    css = (SITE / "styles.css").read_text(encoding="utf-8")
+    assert 'repeat(var(--cols), minmax(0, 1fr))' in css and '.bloque[data-cols="5"] { --cols: 5; }' in css
