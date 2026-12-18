@@ -140,6 +140,8 @@
 "sitio.chico.nuevos": "{n} nuevos",
 "sitio.chico.titulo": "Chat del grupo",
 "sitio.chico.vacio": "Aún no hay mensajes",
+"sitio.chico.ver_mas": "Ver más",
+"sitio.chico.ver_menos": "Ver menos",
 "sitio.cmp.anterior": "Semana anterior",
 "sitio.cmp.pasada": "Semana pasada",
 "sitio.cmp.sin": "{p} sin corridas",

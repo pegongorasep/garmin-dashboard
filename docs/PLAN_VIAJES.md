@@ -133,6 +133,11 @@ La cuenta regresiva, el aviso de zonas y el de repetir se quedan en Semana. En `
 - Páginas aparte que se quedan: chat completo (`#juntos/<id>/chat`, «←» regresa a `#viaje/g/<id>`), mapa del grupo, persona,
   todas las corridas y los ajustes del grupo.
 - Chat chiquito: **4 mensajes** (antes 2), con su altura reservada para 4.
+- Chat chiquito expandible (2026-12-17): «Ver más» o tocar los mensajes lo expande en su sitio a una altura fija de 12 renglones con scroll propio, los
+  últimos 20 mensajes (mismo `GET /api/grupos/<id>/chat?previa=1` del chat completo, sin endpoint nuevo) y pegado al final; «Ver menos» lo regresa. «Abrir chat» sigue
+  abriendo el completo. El estado vive en memoria por grupo (`expandidoChico`) y sobrevive repintados. Solo expandir/colapsar cambia la altura.
+- La tarjeta lineal dentro del grupo va sin monitos (`tarjetaCamino({..., monitos: false})`; los grandes de arriba ya son ellos): sin corredor ni piquito,
+  la línea sube y el dibujo mide 82 px en vez de 118 (`.vr-sin`, `Y_SIN` en `viaje_hoy.js`). Los demás usos no cambian.
 
 ## V4 · Dentro del grupo y chat completo
 

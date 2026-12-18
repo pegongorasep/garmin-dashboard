@@ -140,6 +140,8 @@
 "sitio.chico.nuevos": "{n} new",
 "sitio.chico.titulo": "Group chat",
 "sitio.chico.vacio": "No messages yet",
+"sitio.chico.ver_mas": "Show more",
+"sitio.chico.ver_menos": "Show less",
 "sitio.cmp.anterior": "Previous week",
 "sitio.cmp.pasada": "Last week",
 "sitio.cmp.sin": "{p}: no runs",

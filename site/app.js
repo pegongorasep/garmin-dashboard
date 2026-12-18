@@ -913,7 +913,7 @@ function tarjetaCamino(v) {
   const el = h("a", { class: "card viaje-ruta ancha", href: (grupo ? `#juntos/${v.grupo_id}/viaje` : enViajes() ? "#viaje/mio" : "#progreso/viaje"),
     "aria-label": [titulo, falta, km, T(abrir)].filter(Boolean).join(". ") },
     h("span", { class: "vr-cab" }, h("span", { class: "vr-t" }, titulo)),
-    v.lugares ? h("span", { class: "vr-dib", "aria-hidden": "true" }) : null,
+    v.lugares ? h("span", { class: v.monitos === false ? "vr-dib vr-sin" : "vr-dib", "aria-hidden": "true" }) : null,
     h("span", { class: "vr-pie" }, h("span", { class: "vr-falta" }, falta), h("span", { class: "vr-km" }, km)),
     renglonPie(v));
   // sin el código (sin red) la tarjeta se queda con sus textos

@@ -65,3 +65,45 @@ setTimeout(() => {
 }, 5);
 """
     assert json.loads(subprocess.run(["node"], input=js, capture_output=True, text=True, check=True).stdout) == ["hola que", True, "", True, ""]
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="sin node")
+def test_chat_chiquito_se_expande_en_su_sitio_y_recuerda_el_estado():
+    src = (SITE / "vista_sencillo.js").read_text(encoding="utf-8")
+    i = src.index("const borradoresChico")
+    fn = src[i:src.index("\n}\n", src.index("function sencilloChatChico(")) + 3]
+    js = """
+const T = (k) => k, chatPonerGlobitos = () => {}, chatPost = async () => ({ texto: "nuevo" });
+const chatChicoNuevos = () => "", chatTextoError = () => "", sencilloMensajeChico = (m) => m.texto, selectorActualizar = () => {};
+const grupoCache = { lista: [{ id: 3, chat: { ultimos: [{ texto: "a" }], sin_leer: 0 } }] };
+let pedidos = [];
+const grupoGet = async (url) => { pedidos.push(url); return { mensajes: Array.from({ length: 30 }, (_, i) => ({ texto: "m" + i })) }; };
+const nuevaCaja = () => { const c = new EventTarget(); c.value = ""; return c; };
+const DS = { chatChico: (o) => { const campo = nuevaCaja(), n = { dataset: {}, isConnected: true, vistos: null, ocupadoVeces: 0,
+  poner(m) { if (m !== undefined) n.vistos = m; }, ocupado(si) { if (si) n.ocupadoVeces++; }, caja: { querySelector: () => campo, foco() {} } };
+  n.opts = o; n.campo = campo; return n; } };
+""" + fn + """
+(async () => {
+  const a = sencilloChatChico(3);
+  const antes = [a.opts.expandido, a.vistos];
+  a.opts.alExpandir(true);
+  await new Promise((r) => setTimeout(r, 5));
+  const abierto = [a.vistos.length, a.vistos[0], a.vistos[19], a.ocupadoVeces, pedidos];
+  const b = sencilloChatChico(3);   // repintado: sigue expandido
+  await b.opts.caja.onEnviar("hola");
+  const enviado = [b.opts.expandido, b.vistos.length, b.vistos[19]];
+  b.opts.alExpandir(false);
+  const c = sencilloChatChico(3);
+  console.log(JSON.stringify([antes, abierto, [b.opts.expandido], enviado, c.opts.expandido]));
+})();
+"""
+    r = json.loads(subprocess.run(["node"], input=js, capture_output=True, text=True, check=True).stdout)
+    assert r[0] == [False, None]
+    assert r[1] == [20, "m10", "m29", 1, ["/api/grupos/3/chat?previa=1"]]   # los últimos 20 del chat del grupo, sin marcar presencia
+    assert r[2] == [True] and r[3] == [True, 20, "nuevo"] and r[4] is False
+
+
+def test_mapita_del_grupo_en_viajes_va_sin_monitos():
+    assert "monitos: false" in (SITE / "vista_sencillo.js").read_text(encoding="utf-8")
+    assert 'v.monitos === false' in (SITE / "viaje_hoy.js").read_text(encoding="utf-8")
+    assert 'v.monitos === false' in (SITE / "app.js").read_text(encoding="utf-8")

@@ -4,7 +4,7 @@
 // dibuja. Usa corredor.js y viaje_dibujos.js; se pide solo con viaje en curso.
 const VIAJE_HOY = (() => {
   // Y = la línea; arriba los corredores (escala K, pies PIES sobre la línea, SEP entre ellos), abajo los dibujos (base a BASE, escala KD) y nombres (NOM)
-  const ALTO = 118, Y = 62, K = 0.62, PIES = 13, SEP = 27, SEP_MUCHOS = 21, KD = 0.6, BASE = 38, NOM = 53, MARGEN = 18;
+  const ALTO_CON = 118, Y_CON = 62, Y_SIN = 26, K = 0.62, PIES = 13, SEP = 27, SEP_MUCHOS = 21, KD = 0.6, BASE = 38, NOM = 53, MARGEN = 18;
   const ESPERA = 500, CARRERA = 2800, LETRERO = 1400;   // ms: antes de salir, corriendo y lo que se queda «Pasaste…»
   const AVANCE = { dura: 1600, saltos: 3, alto: 7, meta: false };   // el festejo tras avanzar
   const LLEGADA = { dura: 4200, saltos: 6, alto: 14, meta: true };   // el de la meta: más y más alto, con papelitos
@@ -52,6 +52,7 @@ const VIAJE_HOY = (() => {
   /** El dibujo dentro de la tarjeta. `pinta(k, ms, corre, fiesta, letrero)`: dónde va, qué hace y qué dice. */
   function dibujo(el, v) {
     const caja = el.querySelector(".vr-dib"), titulo = el.querySelector(".vr-t"), falta = el.querySelector(".vr-falta"), kms = el.querySelector(".vr-km");
+    const sin = v.monitos === false, Y = sin ? Y_SIN : Y_CON, ALTO = ALTO_CON - (Y_CON - Y);   // sin monitos (tarjeta de un grupo en Viajes) la línea sube y la tarjeta mide menos (.vr-sin)
     const finales = [titulo.textContent, falta.textContent, kms.textContent];   // los de Python, para cuando queda quieto
     let W = 0, svg, hecho, corredor, piquito, marca, papeles = null, lugares = [], ultimo = [v.km, 0, false, null, null];
     let grupo = null, medio = 22 * K;   // quienes corren (en un grupo) y su medio ancho: se calculan en arma(), según el ancho
@@ -60,7 +61,7 @@ const VIAJE_HOY = (() => {
       W = caja.clientWidth;
       if (!W) return;   // Hoy escondido: se arma al verse
       // en un grupo salen a lo más 3 (las de menor turno); la lista trae primero a quien mira: se voltea para que vaya al frente (y encima)
-      grupo = v.corredores ? elegir(v.corredores, caben(v.corredores.length)).map((c) => ({ foto: c.foto, reloj: c.reloj, viste: c.viste, color: DIBUJOS.col("g" + c.color) })).reverse() : null;
+      grupo = v.corredores && !sin ? elegir(v.corredores, caben(v.corredores.length)).map((c) => ({ foto: c.foto, reloj: c.reloj, viste: c.viste, color: DIBUJOS.col("g" + c.color) })).reverse() : null;
       medio = CORREDOR.caja ? CORREDOR.caja(grupo ? grupo.length : 1, 0, K, grupo && grupo.length > 3 ? SEP_MUCHOS : SEP).x1 : 22 * K;
       caja.replaceChildren();
       papeles = null;
@@ -98,9 +99,10 @@ const VIAJE_HOY = (() => {
         else { puestos.push([x0, x0 + w]); s.texto = t; }
       });
       // el piquito y el punto del km exacto; luego quienes corren (encima)
-      piquito = nodo("path", { fill: "var(--ink)", opacity: 0.85 }, svg);
+      piquito = sin ? null : nodo("path", { fill: "var(--ink)", opacity: 0.85 }, svg);
       marca = nodo("circle", { r: 6, fill: "var(--accent)", stroke: "var(--surface)", "stroke-width": 2.5 }, svg);
-      corredor = grupo ? CORREDOR.peloton(svg, grupo, 0, grupo.length > 3 ? SEP_MUCHOS : SEP) : CORREDOR.monito(svg, { foto: v.foto, reloj: v.reloj, viste: v.viste });
+      if (sin) corredor = { x, coloca() {}, pose() {} };   // nadie corre: solo el punto del km
+      else corredor = grupo ? CORREDOR.peloton(svg, grupo, 0, grupo.length > 3 ? SEP_MUCHOS : SEP) : CORREDOR.monito(svg, { foto: v.foto, reloj: v.reloj, viste: v.viste });
       corredor.x = x;
       pinta(...ultimo);
     }
@@ -135,7 +137,7 @@ const VIAJE_HOY = (() => {
       marca.setAttribute("cy", Y);
       const donde = Math.min(Math.max(xk, medio + 2), W - medio - 2);   // quienes corren no se salen de la tarjeta; el piquito sí apunta al km exacto
       const pb = Math.min(Math.max(xk, donde - medio + 5), donde + medio - 5);
-      piquito.setAttribute("d", `M${pb - 5} ${Y - PIES + 2}L${pb + 5} ${Y - PIES + 2}L${xk} ${Y - 7}Z`);
+      if (piquito) piquito.setAttribute("d", `M${pb - 5} ${Y - PIES + 2}L${pb + 5} ${Y - PIES + 2}L${xk} ${Y - 7}Z`);
       let salto = corre ? Math.abs(Math.sin(ms / 95)) * 2 : 0, lado = 1;
       if (fiesta) {
         const vuelta = (fiesta.f / fiesta.dura) * fiesta.saltos;
@@ -184,7 +186,7 @@ const VIAJE_HOY = (() => {
     // «¡Nuevo: <cosa>!» con su frase (`v.paso` = {cosa, nombre, dato}, la cosa del último lugar cruzado; en un grupo, la de quien mira): un globito junto al
     // monito, una sola vez por teléfono y cuenta y cosa, cuando la tarjeta
     // está a la vista y ya terminó de correr. No cambia la altura de la tarjeta (va encima del dibujo) y se queda hasta tocarlo o tocar fuera.
-    const hayPaso = !!v.paso && !!v.paso.cosa && !!v.paso.dato;
+    const hayPaso = v.monitos !== false && !!v.paso && !!v.paso.cosa && !!v.paso.dato;
     const llavePaso = cuenta === undefined || cuenta === null || !hayPaso ? null : `viaje-cosa-${cuenta}-${v.paso.cosa}`;   // la llave vieja (`viaje-paso-…`, por objeto) ya no cuenta
     const fija = !!opciones.globo;
     function globito(repetir) {   // `repetir`: tocó al monito, sale otra vez aunque ya lo haya visto
