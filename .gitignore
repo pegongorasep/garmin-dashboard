@@ -2,6 +2,7 @@
 .venv/
 __pycache__/
 data/
+!tests/datos_falsos/data/
 .garminconnect/
 site/data.json
 .pytest_cache/
