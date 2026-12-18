@@ -34,7 +34,8 @@ ESTATICOS_SITE = {"base.js": "text/javascript", "app.js": "text/javascript", "no
                   "sw.js": "text/javascript", "manifest.webmanifest": "application/manifest+json",
                   "icono-192.png": "image/png", "icono-512.png": "image/png", "icono-maskable-512.png": "image/png",
                   "icono-aviso.png": "image/png",
-                  "apple-touch-icon.png": "image/png", "dibujo-github.svg": "image/svg+xml"}
+                  "apple-touch-icon.png": "image/png", "dibujo-github.svg": "image/svg+xml",
+                  "google5818f826513bb1cf.html": "text/html"}   # Google Search Console ownership (Play developer website); keep it
 FUENTES = {"Lexend-latin.woff2"}
 _PREFIJOS_ESTATICOS = ("/estaticos/", "/fuentes/", "/i18n/")
 _TEXTO = (".js", ".css", ".svg", ".webmanifest", ".json")
