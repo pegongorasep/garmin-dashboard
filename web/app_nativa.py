@@ -20,6 +20,7 @@ from .modelos import ActividadManual, Usuario, ahora
 router = APIRouter()
 
 MARCA_UA = "AhiLaLlevasApp/"
+COOKIE_APP = "ahi_app"   # "android/<version>" or "ios/<version>": the Android WebView sends its default UA from the service worker
 NONCE_SEGUNDOS = 600
 MAX_NONCES = 5000
 _candado = threading.Lock()
@@ -27,8 +28,10 @@ _nonces: dict[str, float] = {}   # nonce -> expira (monotónico); una sola insta
 
 
 def es_app(request: Request) -> bool:
-    """¿Pide la app nativa? (`ui.app`)"""
-    return MARCA_UA in request.headers.get("user-agent", "")
+    """¿Pide la app nativa? (`ui.app`): by the UA marker or by the `ahi_app` cookie (the service worker's fetches carry the default UA)."""
+    if MARCA_UA in request.headers.get("user-agent", ""):
+        return True
+    return request.cookies.get(COOKIE_APP, "").startswith(("android/", "ios/"))
 
 
 def _nuevo_nonce() -> str:

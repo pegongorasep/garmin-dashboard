@@ -14,6 +14,12 @@ class InicioTest {
         assertEquals(Pantalla.WEB, Inicio.pantallaInicial("abc"))
     }
 
+    @Test fun cookieAppMarcaAndroidYVersion() {
+        val c = Inicio.cookieApp("1.2", base)
+        assertTrue(c.startsWith("ahi_app=android/1.2;") && c.contains("HttpOnly") && c.contains("Secure"))
+        assertFalse(Inicio.cookieApp("1.2", "http://10.0.2.2:8000").contains("Secure"))
+    }
+
     @Test fun cookieSecureSoloEnHttps() {
         val c = Inicio.cookie("v", base)
         assertEquals("sesion=v; Path=/; Max-Age=5184000; HttpOnly; SameSite=Lax; Secure", c)

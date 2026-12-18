@@ -16,6 +16,12 @@ object Inicio {
         return "sesion=$valor; Path=/; Max-Age=${diasSesion * 86400}; HttpOnly; SameSite=Lax$secure"
     }
 
+    /** Marks the app for the server (`web/app_nativa.es_app`): service worker requests do not carry the custom User-Agent. */
+    fun cookieApp(version: String, base: String): String {
+        val secure = if (base.startsWith("https://")) "; Secure" else ""
+        return "ahi_app=android/$version; Path=/; Max-Age=${365 * 86400}; HttpOnly; SameSite=Lax$secure"
+    }
+
     private val CORREO = Pattern.compile("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")
 
     fun correoValido(correo: String): Boolean = CORREO.matcher(correo.trim()).matches()

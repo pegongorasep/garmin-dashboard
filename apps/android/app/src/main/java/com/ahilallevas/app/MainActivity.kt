@@ -100,6 +100,11 @@ class MainActivity : ComponentActivity() {
         }
         val base = BuildConfig.BASE_URL
         val api = ApiApp(base, TransporteHttp(Urls.userAgent("Android", BuildConfig.VERSION_NAME)))
+        CookieManager.getInstance().apply {   // on every start, with or without a saved session
+            setAcceptCookie(true)
+            setCookie(base, Inicio.cookieApp(BuildConfig.VERSION_NAME, base))
+            flush()
+        }
 
         // Al arrancar: con sesión guardada va directo a la web (la cookie se pone antes de cargarla).
         val guardada = almacen.leer()
@@ -272,12 +277,16 @@ class MainActivity : ComponentActivity() {
             // si ya entró otra sesión mientras tanto, no se toca
             if (almacen.leer() == vieja) almacen.borrar()
         }.start()
-        CookieManager.getInstance().removeAllCookies { CookieManager.getInstance().flush() }
+        CookieManager.getInstance().removeAllCookies {
+            CookieManager.getInstance().setCookie(BuildConfig.BASE_URL, Inicio.cookieApp(BuildConfig.VERSION_NAME, BuildConfig.BASE_URL))   // keep the app marker
+            CookieManager.getInstance().flush()
+        }
     }
 
     private fun ponerCookie(base: String, valor: String, listo: () -> Unit) {
         val cm = CookieManager.getInstance()
         cm.setAcceptCookie(true)
+        cm.setCookie(base, Inicio.cookieApp(BuildConfig.VERSION_NAME, base))
         cm.setCookie(base, Inicio.cookie(valor, base)) {
             cm.flush()
             listo()

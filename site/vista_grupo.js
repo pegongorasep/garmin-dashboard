@@ -51,6 +51,12 @@ function tarjetaViajeGrupo(g) {
   return h("div", { class: "card viaje-hoy ancha" }, DS.ico("globo"), h("span", { class: "vh-n vh-llego" }, T("sitio.viaje.g_sin_ruta_otros")));
 }
 
+/** Five skeleton rows (avatar circle + line) with the same height as the real rows of `listaCorridasGrupo`; replaced when the data arrives. */
+function esqueletoCorridas() {
+  return h("ul", { class: "corr-lista" }, ...[58, 72, 46, 64, 52].map((w) =>
+    h("li", {}, h("span", { class: "corr-fila" }, DS.esqueleto({ forma: "circulo", ancho: "2.2em" }), DS.esqueleto({ forma: "linea", ancho: `${w}%` })))));
+}
+
 /** Las filas de «Últimas corridas y caminatas del grupo» (hasta 5, compactas: `g.corridas`, de quienes comparten sin pausa) y «Ver todas ›», sin tarjeta alrededor
  *  (la tarjeta de Viajes las mete en un desplegable). Sin corridas, null. */
 function listaCorridasGrupo(g) {
@@ -307,8 +313,7 @@ async function cargarViajeGrupo(id) {
 async function cargarCorridasGrupo(id) {
   const turno = ++grupoTurno, raiz = $("vista-grupo");
   if (!(nGrupos() > 0)) { pintarSinGrupos(); return; }
-  raiz.replaceChildren(h("div", { class: "ancha", role: "status", "aria-label": T("sitio.gr.cargando") }, h("ul", { class: "corr-lista" }, ...[58, 72, 46, 64, 52].map((w) =>
-    h("li", {}, h("span", { class: "corr-fila" }, DS.esqueleto({ forma: "circulo", ancho: "2.2em" }), DS.esqueleto({ forma: "linea", ancho: `${w}%` })))))));
+  raiz.replaceChildren(h("div", { class: "ancha", role: "status", "aria-label": T("sitio.gr.cargando") }, esqueletoCorridas()));
   const url = (antes) => `/api/juntos/feed?grupo=${encodeURIComponent(id)}&solo=run_walk${antes ? `&antes=${encodeURIComponent(antes)}` : ""}`;
   try {
     const nombreConocido = () => {

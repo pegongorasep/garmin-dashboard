@@ -78,3 +78,15 @@ def test_ui_app_solo_con_el_user_agent(web_ctx):
     assert con.json()["ui"]["app"] is True
     assert "app" not in cl.get("/data.json").json()["ui"]   # la caché no los mezcla
     assert app_nativa.MARCA_UA in UA["user-agent"]
+
+
+def test_ui_app_by_cookie_alone(web_ctx):
+    from tests.ayudas import entrar
+    crear_usuario(web_ctx, "c@x.com", con_ajustes=True)
+    cl = entrar(web_ctx, web_ctx.cliente(), "c@x.com")
+    cl.cookies.set(app_nativa.COOKIE_APP, "android/1.0")
+    assert cl.get("/data.json").json()["ui"]["app"] is True   # default WebView UA, cookie only
+    cl.cookies.set(app_nativa.COOKIE_APP, "basura")
+    assert "app" not in cl.get("/data.json").json()["ui"]
+    cl.cookies.delete(app_nativa.COOKIE_APP)
+    assert "app" not in cl.get("/data.json").json()["ui"]

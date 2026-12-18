@@ -83,7 +83,7 @@ function sencilloTarjetaGrupo(x, ranuras) {
   btn.addEventListener("click", () => poner(!abiertoGrupo[id]));
   cab.classList.toggle("sn-abierto", !!abiertoGrupo[id]); panel.classList.toggle("sn-abierto", !!abiertoGrupo[id]);
   btn.setAttribute("aria-expanded", String(!!abiertoGrupo[id])); if (abiertoGrupo[id]) btn.setAttribute("aria-label", T("sitio.gr.ocultar_grupo"));
-  const corr = h("div", { class: "sn-corridas" });
+  const corr = h("div", { class: "sn-corridas" }, esqueletoCorridas());   // skeleton until the group detail arrives
   const dCorr = h("div", { class: "sn-corr-b" }, h("h3", { class: "sn-corr-t" }, T("sitio.gr.corr_t")), corr);   // siempre abierta (Pedro: es lo que sí interesa)
   const pie = x.admin ? h("div", { class: "ancha grupo-pie" }) : null;   // reservado desde el principio: solo quien administra lo ve
   const llenarCaras = () => {   // de la lista de grupos (`caras`) cuando ya llegó; el hueco ya está reservado
@@ -179,7 +179,7 @@ async function sencilloLlenar(ranuras, turno) {
       if (grupoCache.grupos[r.id]) pintar();
       await grupoBajar(r.id);
       pintar();
-    } catch (e) { if (!grupoCache.grupos[r.id]) r.monitos.remove(); }
+    } catch (e) { if (!grupoCache.grupos[r.id]) { r.monitos.remove(); r.nav.dCorr.remove(); } }
   }));
 }
 
