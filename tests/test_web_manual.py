@@ -4,7 +4,8 @@ from datetime import date, datetime, timedelta
 
 import pytest
 
-from dashboard import metrics
+from dashboard.metricas import comun as m_comun
+from dashboard.metricas import corridas as m_corridas
 from dashboard import validar
 from dashboard.ajustes import normalizar_config
 from web import calculo, cuenta, grupos_resumen, manual
@@ -73,16 +74,16 @@ def test_classify_mapa_fijo_de_las_manuales_y_walking_de_garmin():
     esperado = {"running": "run", "walking": "caminar", "hiit": "hiit", "strength_training": "fuerza", "cycling": "cardio",
                 "lap_swimming": "cardio", "elliptical": "cardio", "yoga": "movilidad", "hiking": "otra", "sport": "otra", "other": "otra"}
     for tk, cat in esperado.items():
-        assert metrics.classify({"manual": True, "activityType": {"typeKey": tk}}, cfg) == cat
-    assert metrics.classify({"activityType": {"typeKey": "walking"}}, cfg) == "caminar"   # Garmin, sin umbral de duración
-    assert metrics.classify({"activityType": {"typeKey": "hiking"}}, cfg) is None
+        assert m_comun.classify({"manual": True, "activityType": {"typeKey": tk}}, cfg) == cat
+    assert m_comun.classify({"activityType": {"typeKey": "walking"}}, cfg) == "caminar"   # Garmin, sin umbral de duración
+    assert m_comun.classify({"activityType": {"typeKey": "hiking"}}, cfg) is None
 
 
 def test_categoria_propia_que_se_queda_con_el_tipo_no_rompe_la_manual():
     cfg = normalizar_config({"perfil": {"zona_horaria": "America/Merida", "fc_max": 190}, "corrida": {"inicio": "2026-01-05"},
                              "actividades": {"categorias": [{"id": "cf", "nombre": "CF", "letra": "CF", "tipos": ["hiit", "strength_training"]}]}})
     assert "caminar" in {c["id"] for c in cfg["categorias"]} and "otra" in {c["id"] for c in cfg["categorias"]}
-    assert metrics.classify({"manual": True, "activityType": {"typeKey": "hiit"}}, cfg) == "cf"
+    assert m_comun.classify({"manual": True, "activityType": {"typeKey": "hiit"}}, cfg) == "cf"
 
 
 def test_unir_encadenadas_no_junta_las_manuales():
@@ -90,9 +91,9 @@ def test_unir_encadenadas_no_junta_las_manuales():
     g = {"id": "g1", "startTimeLocal": "2026-11-24T12:00:00", "duration": 3600, "activityType": {"typeKey": "strength_training"}}
     m1 = {"id": "m1", "manual": True, "startTimeLocal": "2026-11-24T12:00:00", "duration": 1800, "activityType": {"typeKey": "hiit"}}
     m2 = {"id": "m2", "manual": True, "startTimeLocal": "2026-11-24T12:00:00", "duration": 1800, "activityType": {"typeKey": "yoga"}}
-    assert len(metrics.unir_encadenadas([g, m1, m2], cfg)) == 3
+    assert len(m_corridas.unir_encadenadas([g, m1, m2], cfg)) == 3
     g2 = {**g, "id": "g2", "startTimeLocal": "2026-11-24T13:00:00", "activityType": {"typeKey": "hiit"}}
-    assert len(metrics.unir_encadenadas([g, g2], cfg)) == 1   # dos de Garmin pegadas siguen juntándose
+    assert len(m_corridas.unir_encadenadas([g, g2], cfg)) == 1   # dos de Garmin pegadas siguen juntándose
 
 
 # --- el motor las ve ---
@@ -138,7 +139,7 @@ def test_garmin_y_a_mano_el_mismo_dia_no_se_juntan(web_ctx):
         fila(db, uid, tipo="gimnasio", distancia_m=None)
         d = calculo.datos_de(db, db.get(Usuario, uid))
         cfg = calculo.config_de(db, db.get(Usuario, uid))
-        assert len(metrics.unir_encadenadas(d["activities"], cfg)) == 2
+        assert len(m_corridas.unir_encadenadas(d["activities"], cfg)) == 2
 
 
 def test_tarjeta_del_grupo_cuenta_la_manual(web_ctx, monkeypatch):

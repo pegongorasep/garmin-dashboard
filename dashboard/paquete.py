@@ -24,7 +24,7 @@ import subprocess
 from pathlib import Path
 
 from dashboard import ajustes
-from dashboard import metrics
+from dashboard.metricas import carreras as m_carreras
 from dashboard import validar as validar_json
 
 ESQUEMA = 1
@@ -83,7 +83,7 @@ def _actividades(lista: list, salt: str) -> list:
     config = ajustes.config_por_defecto()
     out = []
     for a in lista or []:
-        item = {"id": id_opaco(salt, a["activityId"]), "es_carrera": bool(metrics.es_carrera(a, config)),
+        item = {"id": id_opaco(salt, a["activityId"]), "es_carrera": bool(m_carreras.es_carrera(a, config)),
                 **_campos(a, _ACTIVIDAD), **_con_prefijo(a, "fastestSplit_")}
         out.append(item)
     return out
@@ -150,11 +150,6 @@ def armar(data_dir, salt: str) -> dict:
             "meta": _campos(_leer(d / "meta.json", {}), ["pulled_at", "pulled_at_utc"]),
         },
     }
-
-
-def a_archivos(paquete: dict) -> dict:
-    """El paquete como el contenido de los archivos de data/ que lee `build.load_data` (dict nombre -> JSON)."""
-    return dict(paquete["archivos"])
 
 
 def validar(paquete) -> list:

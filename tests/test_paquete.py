@@ -18,8 +18,7 @@ HAY_DATOS = (ROOT / "data" / "activities.json").exists() and (ROOT / "config.yam
 def escribir_paquete(pq: dict, destino: Path) -> Path:
     """Deja el paquete como archivos de data/ (lo mismo que hace la web al leer lo guardado)."""
     (destino / "data").mkdir(parents=True)
-    a = paquete.a_archivos(pq)
-    for nombre, contenido in a.items():
+    for nombre, contenido in pq["archivos"].items():
         (destino / "data" / f"{nombre}.json").write_text(json.dumps(contenido))
     return destino
 
@@ -107,13 +106,14 @@ def test_validar_detecta_problemas(tmp_path):
 
 
 def test_es_carrera_del_paquete_manda_sobre_el_nombre():
-    from dashboard import metrics
+    from dashboard.metricas import carreras as m_carreras
+    from dashboard.metricas import comun as m_comun
     cfg = ajustes.config_por_defecto()
     base = {"activityType": {"typeKey": "running"}, "startTimeLocal": "2026-11-01 07:00:00"}
-    assert metrics.es_carrera({**base, "es_carrera": True}, cfg)
-    assert not metrics.es_carrera({**base, "es_carrera": False, "activityName": "Carrera 5K"}, cfg)
-    assert metrics.es_carrera({**base, "activityName": "Carrera 5K"}, cfg)
-    assert metrics.id_de({"id": "ab", "activityId": 1}) == "ab" and metrics.id_de({"activityId": 7}) == 7
+    assert m_carreras.es_carrera({**base, "es_carrera": True}, cfg)
+    assert not m_carreras.es_carrera({**base, "es_carrera": False, "activityName": "Carrera 5K"}, cfg)
+    assert m_carreras.es_carrera({**base, "activityName": "Carrera 5K"}, cfg)
+    assert m_comun.id_de({"id": "ab", "activityId": 1}) == "ab" and m_comun.id_de({"activityId": 7}) == 7
 
 
 def test_paquete_detalles_solo_pulso_derivado():

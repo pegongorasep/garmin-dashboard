@@ -10,7 +10,7 @@ ROOT = Path(__file__).parent.parent
 from dashboard import build
 from dashboard import semanal
 from plan import pasos
-from dashboard import metrics as m
+from dashboard.metricas import semana as m_semana
 from plan import motor_v6 as v6
 from dashboard import reloj_plan as rp
 from plan import simulador as sim
@@ -332,7 +332,7 @@ def test_build_convierte_y_asigna_sesiones(clave):
         cw = build.convert_week(w, zonas)
         assert len(cw["sessions"]) == len(w["sessions"])
         corridas = [{"fecha": "2026-12-05", "minutos": s["minutes"], "luz": "verde", "zonas": {}} for s in w["sessions"]]   # una corrida por sesión
-        estado = m.assign_sessions(w, corridas, cfg)
+        estado = m_semana.assign_sessions(w, corridas, cfg)
         assert len(estado) == len(w["sessions"]) and {e["id"] for e in estado} == {s["id"] for s in w["sessions"]}
         assert sum(e["estado"] == "hecha" for e in estado) >= len(w["sessions"]) - 1 or len(w["sessions"]) <= 1
         assert semanal.cumplimiento(len(w["sessions"]), len(w["sessions"])) == "completa"

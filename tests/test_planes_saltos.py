@@ -6,7 +6,7 @@ import pytest
 from ayudas import cfg_de, crudo_carrera, crudo_con, INI, plan_carrera
 
 ROOT = Path(__file__).parent.parent
-from dashboard import metrics as m
+from dashboard.metricas import semana as m_semana
 from dashboard.ajustes import normalizar_config
 from web import plan_vivo
 from web.errores import ErrorT
@@ -22,29 +22,29 @@ def plan_corto(n=12):
 # --- secuencia ---
 
 def test_secuencia_sin_saltos_igual_que_antes():
-    assert m.secuencia_semanas(INI, [2], 4, ["2026-11-16"]) == [1, None, 2, 2, 3, 4]
-    assert m.secuencia_semanas(INI, [], 3, [], []) == [1, 2, 3]
+    assert m_semana.secuencia_semanas(INI, [2], 4, ["2026-11-16"]) == [1, None, 2, 2, 3, 4]
+    assert m_semana.secuencia_semanas(INI, [], 3, [], []) == [1, 2, 3]
 
 
 def test_repetir_alarga_una_semana():
     salto = [{"lunes": LUN(5).isoformat(), "semana": 5, "quita": []}]
-    sec = m.secuencia_semanas(INI, [], 12, [], salto)
+    sec = m_semana.secuencia_semanas(INI, [], 12, [], salto)
     assert sec == [1, 2, 3, 4, 5, 5, 6, 7, 8, 9, 10, 11, 12] and len(sec) == 13
 
 
 def test_retomar_desde_x():
-    sec = m.secuencia_semanas(INI, [], 12, [], [{"lunes": LUN(4).isoformat(), "semana": 3, "quita": []}])
+    sec = m_semana.secuencia_semanas(INI, [], 12, [], [{"lunes": LUN(4).isoformat(), "semana": 3, "quita": []}])
     assert sec[:7] == [1, 2, 3, 4, 3, 4, 5] and len(sec) == 4 + 10   # actual 5, x 3: tres semanas más
 
 
 def test_salto_con_quita_mantiene_el_largo():
-    sec = m.secuencia_semanas(INI, [], 12, [], [{"lunes": LUN(5).isoformat(), "semana": 5, "quita": [11]}])
+    sec = m_semana.secuencia_semanas(INI, [], 12, [], [{"lunes": LUN(5).isoformat(), "semana": 5, "quita": [11]}])
     assert len(sec) == 12 and 11 not in sec and sec[-1] == 12 and sec[4:6] == [5, 5]
 
 
 def test_salto_y_pausa_juntos():
     pausa = [LUN(2).isoformat()]
-    sec = m.secuencia_semanas(INI, [], 12, pausa, [{"lunes": LUN(5).isoformat(), "semana": 4, "quita": []}])
+    sec = m_semana.secuencia_semanas(INI, [], 12, pausa, [{"lunes": LUN(5).isoformat(), "semana": 4, "quita": []}])
     # calendario: 1, 2, pausa, 3, 4, (salto en la semana 6 del calendario) 4, 5, ...
     assert sec[:8] == [1, 2, None, 3, 4, 4, 5, 6] and len(sec) == 12 + 1 + 1 + 1 - 1 + 0 or sec.count(None) == 1
     assert sec.count(None) == 1 and sec[-1] == 12
@@ -53,28 +53,28 @@ def test_salto_y_pausa_juntos():
 def test_varios_saltos_en_orden_de_fecha_y_quita_acumulada():
     s1 = {"lunes": LUN(5).isoformat(), "semana": 5, "quita": [11]}
     s2 = {"lunes": LUN(7).isoformat(), "semana": 6, "quita": [10]}
-    a = m.secuencia_semanas(INI, [], 12, [], [s2, s1])
-    assert a == m.secuencia_semanas(INI, [], 12, [], [s1, s2])
+    a = m_semana.secuencia_semanas(INI, [], 12, [], [s2, s1])
+    assert a == m_semana.secuencia_semanas(INI, [], 12, [], [s1, s2])
     assert 10 not in a[7:] and 11 not in a[5:]
 
 
 def test_saltos_mal_formados_se_ignoran():
     malos = [{"lunes": "ayer", "semana": 2}, {"semana": 2}, {"lunes": LUN(1).isoformat(), "semana": "x"}, "x", None]
-    assert m.secuencia_semanas(INI, [], 5, [], malos) == [1, 2, 3, 4, 5]
+    assert m_semana.secuencia_semanas(INI, [], 5, [], malos) == [1, 2, 3, 4, 5]
     c = normalizar_config(crudo_con({"saltos": malos + [{"lunes": LUN(1).isoformat(), "semana": 1}, {"lunes": "2026-11-10", "semana": 1}]}))
     assert c["saltos"] == [{"lunes": LUN(1).isoformat(), "semana": 1, "quita": []}]
 
 
 def test_config_sin_saltos_funciona():
     c = normalizar_config(crudo_con())
-    assert c["saltos"] == [] and m.semana_del_plan(HOY, c) == 5
-    assert m.semana_del_plan(HOY, {"plan_start": "2026-11-09", "plan_semanas": 12}) == 5
+    assert c["saltos"] == [] and m_semana.semana_del_plan(HOY, c) == 5
+    assert m_semana.semana_del_plan(HOY, {"plan_start": "2026-11-09", "plan_semanas": 12}) == 5
 
 
 def test_semana_del_plan_y_en_pausa_respetan_saltos():
     c = cfg_de(crudo_con({"saltos": [{"lunes": LUN(5).isoformat(), "semana": 5, "quita": []}]}))
-    assert [m.semana_del_plan(LUN(i), c) for i in (4, 5, 6)] == [5, 5, 6]
-    assert m.semana_del_plan(LUN(12), c) == 12 and m.semana_del_plan(LUN(13), c) is None
+    assert [m_semana.semana_del_plan(LUN(i), c) for i in (4, 5, 6)] == [5, 5, 6]
+    assert m_semana.semana_del_plan(LUN(12), c) == 12 and m_semana.semana_del_plan(LUN(13), c) is None
 
 
 # --- repetir / retomar ---
@@ -85,7 +85,7 @@ def test_repetir_agrega_salto_y_devuelve_info():
     assert nuevo["corrida"]["saltos"] == [{"lunes": LUN(5).isoformat(), "semana": 5, "quita": []}]
     assert crudo == crudo_con()   # no muta
     assert info == {"k": 1, "quita": [], "fin": (LUN(13) - timedelta(days=1)).isoformat(), "objetivo": False}
-    assert [m.semana_del_plan(LUN(i), cfg_de(nuevo)) for i in (4, 5, 6)] == [5, 5, 6]
+    assert [m_semana.semana_del_plan(LUN(i), cfg_de(nuevo)) for i in (4, 5, 6)] == [5, 5, 6]
 
 
 def test_retomar_desde_x_y_fuera_de_rango():
@@ -94,9 +94,9 @@ def test_retomar_desde_x_y_fuera_de_rango():
     assert nuevo["corrida"]["saltos"] == [{"lunes": LUN(4).isoformat(), "semana": 3, "quita": []}]
     assert info["k"] == 2 and info["fin"] == (LUN(14) - timedelta(days=1)).isoformat()   # actual 5, x 3: dos semanas más
     cfg = cfg_de(nuevo)
-    assert [m.semana_del_plan(LUN(i), cfg) for i in (3, 4, 5, 6)] == [4, 3, 4, 5]
+    assert [m_semana.semana_del_plan(LUN(i), cfg) for i in (3, 4, 5, 6)] == [4, 3, 4, 5]
     nuevo, info = plan_vivo.retomar(crudo, plan_corto(), cfg_de(crudo), HOY, 5)   # x = la actual: nada se mueve
-    assert info["k"] == 0 and [m.semana_del_plan(LUN(i), cfg_de(nuevo)) for i in (4, 5)] == [5, 6]
+    assert info["k"] == 0 and [m_semana.semana_del_plan(LUN(i), cfg_de(nuevo)) for i in (4, 5)] == [5, 6]
     for mala in (0, 6, -1, "x"):
         with pytest.raises(ErrorT):
             plan_vivo.retomar(crudo, plan_corto(), cfg_de(crudo), HOY, mala)
@@ -122,7 +122,7 @@ def test_viaje_se_queda_en_su_fecha_y_cae_en_otra_semana_del_plan():
     nuevo, _ = plan_vivo.repetir(crudo, plan, cfg, HOY)
     cfg2 = cfg_de(nuevo)
     # el viaje sigue en la semana del calendario 6; ahora esa semana es la 6 del plan (antes la 7)
-    assert m.semana_del_plan(LUN(6), cfg2) == 6
+    assert m_semana.semana_del_plan(LUN(6), cfg2) == 6
     assert [w["n"] for w in plan_vivo.plan_efectivo(plan, cfg2)["weeks"] if w.get("evento") == "viaje"] == [6]
 
 
@@ -136,7 +136,7 @@ def test_carrera_objetivo_se_detecta():
 
 def _calendario(crudo, plan, hoy):
     cfg = cfg_de(crudo, hoy)
-    sec = m.secuencia_de(cfg)
+    sec = m_semana.secuencia_de(cfg)
     return {w["n"]: [i for i, n in enumerate(sec) if n == w["n"]] for w in plan["weeks"]}, len(sec)
 
 
@@ -148,7 +148,7 @@ def test_carrera_objetivo_taper_y_carrera_en_su_fecha():
     assert info["objetivo"] and info["k"] == 1 and info["quita"] == [11]   # la última de carga antes del taper (12 es descarga)
     despues, largo2 = _calendario(nuevo, plan, HOY)
     assert largo2 == largo == 14 and despues[13] == antes[13] and despues[14] == antes[14]
-    assert 11 not in [n for n in m.secuencia_de(cfg_de(nuevo))]
+    assert 11 not in [n for n in m_semana.secuencia_de(cfg_de(nuevo))]
     assert info["fin"] == (LUN(14) - timedelta(days=1)).isoformat()
     # retomar a la semana 3 (k = 2): se quitan las 2 últimas de carga
     nuevo, info = plan_vivo.retomar(crudo, plan, cfg_de(crudo), HOY, 3)
@@ -162,7 +162,7 @@ def test_dos_saltos_seguidos_no_quitan_la_misma_semana():
     crudo = crudo_carrera(plan)
     n1, i1 = plan_vivo.repetir(crudo, plan, cfg_de(crudo), HOY)
     n2, i2 = plan_vivo.repetir(n1, plan, cfg_de(n1, LUN(5) + timedelta(days=1)), LUN(5) + timedelta(days=1))
-    assert i1["quita"] == [11] and i2["quita"] == [10] and len(m.secuencia_de(cfg_de(n2))) == 14
+    assert i1["quita"] == [11] and i2["quita"] == [10] and len(m_semana.secuencia_de(cfg_de(n2))) == 14
 
 
 def test_carrera_objetivo_sin_semanas_de_carga_no_se_permite():
@@ -198,7 +198,7 @@ def _dia(i, d=2):
 
 
 def _sec(crudo, hoy):
-    return m.secuencia_de(cfg_de(crudo, hoy))
+    return m_semana.secuencia_de(cfg_de(crudo, hoy))
 
 
 def _rep(crudo, plan, hoy):
@@ -313,7 +313,7 @@ def test_r1_al_azar_semilla_fija():
             hoy += timedelta(days=r.choice([0, 1, 2, 7, 14]))
             a = _sec(crudo, hoy)
             i = (hoy - INI).days // 7
-            n = m.semana_del_plan(hoy, cfg_de(crudo, hoy))
+            n = m_semana.semana_del_plan(hoy, cfg_de(crudo, hoy))
             x = None if n is None or r.random() < .5 else r.randint(1, n)
             try:
                 c2, _ = _rep(crudo, plan, hoy) if x is None else _ret(crudo, plan, hoy, x)

@@ -104,7 +104,7 @@ def volver(usuario, atleta) -> str:
     pref = prefijo(usuario, atleta)
     return f"{pref}/plan/acciones?ok=1" if pref else "/?ok=plan#plan"
 
-def accion(nombre: str, hacer, desc_de=None):
+def accion(nombre: str, hacer):
     """Registra POST /plan/<nombre>. `hacer(crudo, cfg, plan, form, hoy, data)` devuelve (crudo, plan o None, descripción)."""
     def ruta(request: Request, atleta_id: int | None = None, form=Depends(formulario), usuario=Depends(actual), db=Depends(get_db)):
         atleta, redir = resolver(db, usuario, atleta_id)

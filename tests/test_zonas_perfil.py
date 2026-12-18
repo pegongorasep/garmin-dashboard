@@ -6,7 +6,7 @@ import pytest
 
 from ayudas import AHORA, CONFIG_FIXTURE
 from dashboard import ajustes, build
-from dashboard import metrics as m
+from dashboard.metricas import zonas as m_zonas
 from test_zonas_garmin import PROPIO, _data
 
 ROOT = Path(__file__).parent.parent
@@ -15,27 +15,27 @@ RESERVA = {"metodo": "reserva", "fc_max": 190, "fc_reposo": 60}
 
 
 def test_validar_zonas():
-    assert m.validar_zonas({"metodo": "edad", "edad": 40}) == {}
-    assert m.validar_zonas({"metodo": "edad", "edad": 9}) == {"edad": "edad"}
-    assert m.validar_zonas({"metodo": "edad", "edad": "40"}) == {"edad": "edad"}
-    assert m.validar_zonas({"metodo": "xx"}) == {"metodo": "metodo"} and m.validar_zonas(None) == {"metodo": "metodo"}
-    assert m.validar_zonas({"metodo": "reserva", "fc_max": 119, "fc_reposo": 60}) == {"fc_max": "fc_max"}
-    assert m.validar_zonas({"metodo": "reserva", "fc_max": 190, "fc_reposo": 29}) == {"fc_reposo": "fc_reposo"}
-    assert m.validar_zonas({**MANUAL}) == {}
-    assert m.validar_zonas({**MANUAL, "pisos": [110, 130]}) == {"pisos": "pisos"}
-    assert m.validar_zonas({**MANUAL, "pisos": [110, 130, 130, 160, 175]}) == {"pisos": "pisos_orden"}
-    assert m.validar_zonas({**MANUAL, "pisos": [110, 130, 145, 160, 190]}) == {"pisos": "pisos_max"}
-    assert m.validar_zonas({**MANUAL, "fc_max": 231}) == {"fc_max": "fc_max"}
+    assert m_zonas.validar_zonas({"metodo": "edad", "edad": 40}) == {}
+    assert m_zonas.validar_zonas({"metodo": "edad", "edad": 9}) == {"edad": "edad"}
+    assert m_zonas.validar_zonas({"metodo": "edad", "edad": "40"}) == {"edad": "edad"}
+    assert m_zonas.validar_zonas({"metodo": "xx"}) == {"metodo": "metodo"} and m_zonas.validar_zonas(None) == {"metodo": "metodo"}
+    assert m_zonas.validar_zonas({"metodo": "reserva", "fc_max": 119, "fc_reposo": 60}) == {"fc_max": "fc_max"}
+    assert m_zonas.validar_zonas({"metodo": "reserva", "fc_max": 190, "fc_reposo": 29}) == {"fc_reposo": "fc_reposo"}
+    assert m_zonas.validar_zonas({**MANUAL}) == {}
+    assert m_zonas.validar_zonas({**MANUAL, "pisos": [110, 130]}) == {"pisos": "pisos"}
+    assert m_zonas.validar_zonas({**MANUAL, "pisos": [110, 130, 130, 160, 175]}) == {"pisos": "pisos_orden"}
+    assert m_zonas.validar_zonas({**MANUAL, "pisos": [110, 130, 145, 160, 190]}) == {"pisos": "pisos_max"}
+    assert m_zonas.validar_zonas({**MANUAL, "fc_max": 231}) == {"fc_max": "fc_max"}
 
 
 def test_zonas_de_perfil():
-    z = m.zonas_de_perfil({"metodo": "edad"}, 40)   # máxima 180
+    z = m_zonas.zonas_de_perfil({"metodo": "edad"}, 40)   # máxima 180
     assert z[0] == ("Z1", 90, 108) and z[4] == ("Z5", 162, 180)
-    z = m.zonas_de_perfil(RESERVA, None)
-    assert z == m.zones(190, 60, [50, 60, 70, 80, 90]) and z[0][1] == 125
-    z = m.zonas_de_perfil(MANUAL)
+    z = m_zonas.zonas_de_perfil(RESERVA, None)
+    assert z == m_zonas.zones(190, 60, [50, 60, 70, 80, 90]) and z[0][1] == 125
+    z = m_zonas.zonas_de_perfil(MANUAL)
     assert z[0] == ("Z1", 110, 130) and z[4] == ("Z5", 175, 190)
-    assert m.zonas_de_perfil({"metodo": "edad"}, None) is None and m.zonas_de_perfil(None) is None
+    assert m_zonas.zonas_de_perfil({"metodo": "edad"}, None) is None and m_zonas.zonas_de_perfil(None) is None
 
 
 def _crudo(**perfil):
@@ -67,7 +67,7 @@ def _build(config, hr=()):
 def test_build_elige_el_perfil_sin_garmin(zp, origen):
     out = _build({**CONFIG_FIXTURE, "edad": 40, "zonas_perfil": zp})
     assert out["ui"]["zonas_origen"] == origen and len(out["zonas"]) == 5
-    esperado = m.zonas_de_perfil(zp, 40)
+    esperado = m_zonas.zonas_de_perfil(zp, 40)
     assert [(z["piso"], z["techo"]) for z in out["zonas"]] == [(a, b) for _, a, b in esperado]
 
 

@@ -7,7 +7,7 @@ from alembic import command
 from alembic.config import Config
 
 from dashboard import basculas
-from dashboard import metrics as m
+from dashboard.metricas import inbody as m_inbody
 from dashboard.basculas.forma import con_pct_de_barras, convertir, pct_de_barras
 
 FIX = Path(__file__).parent / "fixtures"
@@ -101,25 +101,25 @@ def test_convertir_sin_bloques_no_pone_bascula_y_traduce_ids():
 def test_hoja_dorada_igual_que_antes():
     """La salida de composicion() para las 4 mediciones de Pedro es la de antes del cambio de forma."""
     dorada = json.loads((FIX / "composicion_pedro.json").read_text(encoding="utf-8"))
-    assert json.loads(json.dumps(m.composicion(PEDRO))) == dorada
+    assert json.loads(json.dumps(m_inbody.composicion(PEDRO))) == dorada
     nuevas = {"mediciones": [convertir(x) for x in PEDRO["mediciones"]], "prime": PEDRO["prime"]}   # ya en forma nueva
-    assert json.loads(json.dumps(m.composicion(nuevas))) == dorada
+    assert json.loads(json.dumps(m_inbody.composicion(nuevas))) == dorada
 
 
 def test_hoja_de_la_medicion_mas_reciente_con_hoja():
     meds = [*PEDRO["mediciones"], {"fecha": "2026-12-01", "peso_kg": 90, "mme_kg": 38, "pgc": 25}]
-    c = m.composicion({"mediciones": meds})
+    c = m_inbody.composicion({"mediciones": meds})
     assert c["hoja"]["fecha"] == "2026-11-13" and c["ultima"]["peso_kg"] == 90   # la última no trae hoja
 
 
 def test_hoja_con_rango_visceral_propio():
     meds = [{**x} for x in PEDRO["mediciones"]]
     meds[-1] = {**meds[-1], "grasa_visceral_rango": [1, 12]}
-    assert m.composicion({"mediciones": meds})["visceral"]["rango"] == [1, 12]
+    assert m_inbody.composicion({"mediciones": meds})["visceral"]["rango"] == [1, 12]
 
 
 def test_data_json_sin_crudos_nuevos():
-    c = m.composicion(PEDRO)
+    c = m_inbody.composicion(PEDRO)
     textos = json.dumps(c)
     for k in ('"rangos": {', '"pct": {', '"origen"', '"estimados"', '"escalas"'):
         assert k not in textos.replace('"rangos": [', ""), k
@@ -308,7 +308,7 @@ def test_migracion_0043_bascula_de_id_a_etiqueta(tmp_path):
         sin = lambda x: {k: n for k, n in x.items() if k != "bascula"}  # noqa: E731
         assert [sin(x) for x in v] == [sin(x) for x in meds] and v == [convertir(x) for x in meds]   # nada más cambia
         assert json.loads(con.execute(sa.text("select despues from cambios")).scalar()) == {"inbody": v}
-        assert json.loads(json.dumps(m.composicion({"mediciones": v[:4], "prime": PEDRO["prime"]}))) == json.loads(
+        assert json.loads(json.dumps(m_inbody.composicion({"mediciones": v[:4], "prime": PEDRO["prime"]}))) == json.loads(
             (FIX / "composicion_pedro.json").read_text(encoding="utf-8"))
         command.downgrade(cfg, "0042")
         assert [x["bascula"] for x in leer(con)] == ["inbody120"] * 4 + ["570", "generica", "generica"]
@@ -361,7 +361,7 @@ def test_hoja_secciones_nuevas_solo_con_dato():
     assert h["agua"][0]["id"] == "ecw" and h["segmental_ecw"] == {"tronco": 0.38} and h["control_peso"] == {"control_magra_kg": 1.0}
     assert h["investigacion_valores"] == {"smi": 8.2, "kcal_recomendadas": 2400} and "composicion_valores" not in h
     assert "segmental_magra" not in h and "rangos" not in h
-    c = m.composicion({"mediciones": [{**minima, "bascula": "InBody 270"}]})
+    c = m_inbody.composicion({"mediciones": [{**minima, "bascula": "InBody 270"}]})
     assert c["ultima"]["puntuacion"] == 110 and c["mediciones"][0]["bascula"] == "InBody 270"
 
 

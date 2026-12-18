@@ -3,7 +3,7 @@ from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from dashboard import build
-from dashboard import metrics as m
+from dashboard.metricas import semana as m_semana
 import planes_v6
 from dashboard.ajustes import normalizar_config
 from ayudas import CONFIG as CONFIG_WEB, CONFIG_BUILD as CONFIG, fixture
@@ -82,8 +82,8 @@ def test_huella_cambia_con_la_ultima_corrida():
 
 def test_carrera_de_paso_no_tiene_opciones_suaves():
     ses = {"easy": {"minutes": 40}, "carrera": True}
-    assert m.opciones_hoy("normal", ses) == []
-    assert m.opciones_hoy("normal", {"easy": {"minutes": 20}}) == ["suave", "normal"]
+    assert m_semana.opciones_hoy("normal", ses) == []
+    assert m_semana.opciones_hoy("normal", {"easy": {"minutes": 20}}) == ["suave", "normal"]
 
 
 def test_x_toma_la_ultima_semana_con_todo_hecho_con_tope():

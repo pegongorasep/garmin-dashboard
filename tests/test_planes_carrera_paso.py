@@ -3,7 +3,7 @@ import copy
 import json
 from datetime import date, timedelta
 
-from dashboard import metrics as m
+from dashboard.metricas import semana as m_semana
 import planes_v6
 from dashboard.ajustes import normalizar_config
 from web import plan_vivo
@@ -86,7 +86,7 @@ def test_repetir_deja_la_carrera_en_su_fecha_y_reemplaza_la_larga_de_la_semana_q
     cfg = cfg_de(nuevo, HOY_D)
     assert info["k"] == 1
     efectivo = plan_vivo.plan_efectivo(plan, cfg)
-    assert m.semana_del_plan(LUN(6) + timedelta(days=5), cfg) == 5   # la fecha de la carrera cae ahora en la semana 5 del plan
+    assert m_semana.semana_del_plan(LUN(6) + timedelta(days=5), cfg) == 5   # la fecha de la carrera cae ahora en la semana 5 del plan
     assert any(s["name"].startswith("Carrera: ") for s in ses(efectivo, 5))
     assert not any(s["name"].startswith("Carrera: ") for s in ses(efectivo, 6))
     assert nuevo["corrida"]["metas"] == c["corrida"]["metas"]
@@ -112,12 +112,12 @@ def test_una_corrida_ese_dia_cuenta_como_la_sesion_de_carrera():
     dia = (LUN(6) + timedelta(days=5)).isoformat()
     corridas = [{"fecha": (LUN(6) + timedelta(days=1)).isoformat(), "minutos": 20, "luz": "verde"},
                 {"fecha": dia, "minutos": 48, "luz": "verde"}]
-    estado = {e["id"]: e for e in m.assign_sessions(semana, corridas, cfg)}
+    estado = {e["id"]: e for e in m_semana.assign_sessions(semana, corridas, cfg)}
     assert estado[carrera["id"]]["estado"] == "hecha" and estado[carrera["id"]]["fecha"] == dia
     # una carrera corta (5K en 25 min) también cuenta, aunque la larga del plan fuera de más minutos
     c5 = con_carrera(km=5)
     semana5 = next(w for w in plan_vivo.plan_efectivo(plan, cfg_de(c5))["weeks"] if w["n"] == 6)
-    est = {e["id"]: e for e in m.assign_sessions(semana5, [{"fecha": dia, "minutos": 25, "luz": "amarillo"}], cfg_de(c5))}
+    est = {e["id"]: e for e in m_semana.assign_sessions(semana5, [{"fecha": dia, "minutos": 25, "luz": "amarillo"}], cfg_de(c5))}
     assert est[carrera["id"]]["estado"] == "hecha"
 
 

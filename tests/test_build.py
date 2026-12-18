@@ -8,6 +8,8 @@ from ayudas import AHORA, CONFIG_BUILD as CONFIG, CONFIG_FIXTURE, fixture
 
 ROOT = Path(__file__).parent.parent
 from dashboard import build
+from dashboard.metricas import comun as m_comun
+from dashboard.metricas import corridas as m_corridas
 from dashboard import semanal
 from dashboard import validar
 from dashboard.construir import semanas as construir_semanas
@@ -369,7 +371,7 @@ def test_dia_futuro_vacio_sin_categoria_planeada():
 
 
 def _unidas(data, config=CONFIG_FIXTURE):
-    return {**data, "activities": build.m.unir_encadenadas(data["activities"], config)}
+    return {**data, "activities": m_corridas.unir_encadenadas(data["activities"], config)}
 
 
 def test_otras_del_dia_una_entrada_por_sesion_unida():
@@ -694,7 +696,7 @@ def test_mejora_otras_e_intensidad_por_semana():
     out = build.build(data, build.load(ROOT / "plan" / "plan.example.json"), CONFIG_FIXTURE, AHORA)
     # entrenos de la semana (Progreso › Corridas): uno por tipo con su cuenta, primero corridas, luego CrossFit
     ent = out["progreso"]["semanas"][-1]["entrenos"]
-    corridas = sum(1 for a in data["activities"] if build.m.classify(a, CONFIG_FIXTURE) == "run" and a["startTimeLocal"] >= "2026-11-02")
+    corridas = sum(1 for a in data["activities"] if m_comun.classify(a, CONFIG_FIXTURE) == "run" and a["startTimeLocal"] >= "2026-11-02")
     assert ent[-1] == {"icono": "rayo", "nombre": "CrossFit", "n": 5}
     assert sum(e["n"] for e in ent[:-1]) == corridas and all(e["icono"] in ("correr", "medalla") for e in ent[:-1])
     # 80/20: misma cuenta que la barra de Detalles; porcentajes Z1–Z2 / Z3 / Z4–Z5, Z0 fuera

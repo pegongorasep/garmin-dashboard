@@ -78,7 +78,7 @@ def test_golden(nombre):
 
 
 def test_una_sola_fuente():
-    from dashboard import metrics as m
+    from dashboard.metricas import semana as m_semana
     from dashboard import semanal
     out = generar("plan_lun_sig")
     con_progreso = [w for w in out["plan"]["semanas"] if "progreso" in w]
@@ -95,6 +95,6 @@ def test_una_sola_fuente():
     assert semanal.volumen({"minutos": 30, "km": 4.5}, "km") == 4.5 and semanal.volumen({"minutos": 30, "km": 4.5}) == 30
     assert semanal.conteo([{"estado": "hecha"}, {"estado": "incompleta"}, {"estado": "pendiente"}]) == {"hechas": 1, "incompletas": 1, "total": 3}
     est = [{"estado": "pendiente", "tipo": t} for t in ("facil", "facil", "calidad", "larga")]
-    assert m.faltan(est) == [{"k": "facil", "n": 2}, {"k": "calidad"}, {"k": "larga"}]
-    assert m.faltan([{"estado": "hecha", "tipo": "larga"}]) == [] and m.faltan_texto([{"estado": "hecha", "tipo": "larga"}]) == ""
-    assert "2" in m.faltan_texto(est)
+    assert m_semana.faltan(est) == [{"k": "facil", "n": 2}, {"k": "calidad"}, {"k": "larga"}]
+    assert m_semana.faltan([{"estado": "hecha", "tipo": "larga"}]) == [] and m_semana.faltan_texto([{"estado": "hecha", "tipo": "larga"}]) == ""
+    assert "2" in m_semana.faltan_texto(est)

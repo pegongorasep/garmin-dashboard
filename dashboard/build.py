@@ -13,7 +13,12 @@ from zoneinfo import ZoneInfo
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))   # se corre como archivo: la raíz del repo al path
 from dashboard import i18n  # noqa: E402
-from dashboard import metrics as m
+from dashboard.metricas import carreras as m_carreras
+from dashboard.metricas import corridas as m_corridas
+from dashboard.metricas import inbody as m_inbody
+from dashboard.metricas import recuperacion as m_recuperacion
+from dashboard.metricas import semana as m_semana
+from dashboard.metricas import zonas as m_zonas
 from dashboard import plan_i18n  # noqa: F401
 from dashboard import semanal
 from dashboard.celebraciones import celebraciones
@@ -128,42 +133,42 @@ def build(data: dict, plan: dict, config: dict, ahora: datetime) -> dict:
 
 def _build(data: dict, plan: dict, config: dict, ahora: datetime) -> dict:
     # La FC máx viene del reloj; config["max_hr"] es solo respaldo si Garmin no la da.
-    reloj = m.watch_max_hr(data["hr_zones"])
+    reloj = m_zonas.watch_max_hr(data["hr_zones"])
     config = {**config, "max_hr": reloj or config["max_hr"]}
     # La FC en reposo solo cuenta si esa noche hubo sueño registrado (señal, promedio 7 días, zonas y gráfica).
-    data = {**data, "daily_summaries": m.rhr_con_sueno(data["daily_summaries"], data["sleep"])}
+    data = {**data, "daily_summaries": m_recuperacion.rhr_con_sueno(data["daily_summaries"], data["sleep"])}
     # Una sola vez se decide qué corrida es carrera (ignora la bandera por nombre del tubo): todo lo demás lo lee ya decidido.
-    actividades, historial = m.marcar(data["activities"], data.get("historial"), config)
+    actividades, historial = m_carreras.marcar(data["activities"], data.get("historial"), config)
     data = {**data, "activities": actividades, "historial": historial}
-    fc_max = m.max_hr_progress(data["activities"], config, data["details"])
+    fc_max = m_zonas.max_hr_progress(data["activities"], config, data["details"])
     # Una sesión grabada en varias partes seguidas (fuerza + hiit) es UNA para todo lo que cuenta sesiones.
-    data = {**data, "activities": m.unir_encadenadas(data["activities"], config)}
+    data = {**data, "activities": m_corridas.unir_encadenadas(data["activities"], config)}
     hoy = ahora.date()
     ayer = hoy - timedelta(days=1)
-    rhr = m.rhr_7d(data["daily_summaries"], hoy) or 60
+    rhr = m_recuperacion.rhr_7d(data["daily_summaries"], hoy) or 60
     # Las zonas son las que Garmin dice (running, o DEFAULT); sin ellas, las calculadas con Karvonen como siempre.
-    zonas_g = m.zonas_garmin(data["hr_zones"])
+    zonas_g = m_zonas.zonas_garmin(data["hr_zones"])
     # Sin Garmin: las que la persona eligió (edad, reserva, manual); sin Garmin conectado y con edad, por edad.
     zp = None if zonas_g else config.get("zonas_perfil")
     if not zonas_g and not zp and config.get("garmin_conectado", True) is False and config.get("edad") is not None:
         zp = {"metodo": "edad"}
-    zonas_p = m.zonas_de_perfil(zp, config.get("edad"), config["zone_pcts"]) if zp else None
-    zonas = zonas_g or zonas_p or m.zones(config["max_hr"], rhr, config["zone_pcts"])
+    zonas_p = m_zonas.zonas_de_perfil(zp, config.get("edad"), config["zone_pcts"]) if zp else None
+    zonas = zonas_g or zonas_p or m_zonas.zones(config["max_hr"], rhr, config["zone_pcts"])
     zonas_origen = "garmin" if zonas_g else zp["metodo"] if zonas_p else "calculadas"
     zonas_plan = zonas_g or (zonas_p if zonas_origen in ("reserva", "manual") else [])
     # El aviso «configura tus zonas en Garmin» sale con zonas calculadas o con las de fábrica de Garmin.
-    sugerir_zonas = (zonas_origen == "calculadas" or m.zonas_de_fabrica(data["hr_zones"])) and config.get("garmin_conectado", True)
+    sugerir_zonas = (zonas_origen == "calculadas" or m_zonas.zonas_de_fabrica(data["hr_zones"])) and config.get("garmin_conectado", True)
     config = {**config, "zonas": zonas}   # derivadas de este día: esfuerzo, ritmo a FC ref y plan vs real las leen de aquí
 
-    sigs = m.signals(hoy, data, config)
+    sigs = m_recuperacion.signals(hoy, data, config)
     prev = light_on(ayer, data, config)["color"]
-    luz = m.traffic_light(sigs, prev)
+    luz = m_recuperacion.traffic_light(sigs, prev)
 
     repetidas = config.get("semanas_repetidas", [])
     semana_plan, estado = week_assignment(hoy, data, config, plan)
     n = semana_plan["n"] if semana_plan else None
 
-    tarjeta = m.today_card(hoy, luz, estado, data["activities"], config)
+    tarjeta = m_semana.today_card(hoy, luz, estado, data["activities"], config)
     if tarjeta["sesion_id"] and semana_plan:
         ses = next(s for s in semana_plan["sessions"] if s["id"] == tarjeta["sesion_id"])
         tarjeta["sesion"] = convert_session(ses, zonas_plan)
@@ -180,16 +185,16 @@ def _build(data: dict, plan: dict, config: dict, ahora: datetime) -> dict:
         tarjeta = {**tarjeta, "tipo": "plan_terminado", "texto": tt("motor.build.plan_terminado"), "version": None, "sesion_id": None,
                    "prueba": prueba_resultado(data, config, plan),
                    "siguiente": tt("motor.build.siguiente_bloque"), "siguiente_url": "/plan/acciones#siguiente"}
-    elif m.en_pausa(hoy, config):   # semana de viaje sin correr o de enfermedad: el plan espera
+    elif m_semana.en_pausa(hoy, config):   # semana de viaje sin correr o de enfermedad: el plan espera
         tarjeta = {**tarjeta, "tipo": "pausa", "texto": tt("motor.build.pausa"),
                    "version": None, "sesion_id": None}
-    ayer_dato = m.ayer_duro(hoy, data["activities"], data["details"], config)
+    ayer_dato = m_recuperacion.ayer_duro(hoy, data["activities"], data["details"], config)
     tarjeta["repetir"] = bool(luz.get("repetir_semana"))
-    tarjeta["motivo"] = m.motivo(sigs, config, ayer_dato) if tarjeta["version"] in ("suave", "descanso") else None
-    tarjeta["opciones"] = m.opciones_hoy(tarjeta["version"], tarjeta.get("sesion"))
+    tarjeta["motivo"] = m_recuperacion.motivo(sigs, config, ayer_dato) if tarjeta["version"] in ("suave", "descanso") else None
+    tarjeta["opciones"] = m_semana.opciones_hoy(tarjeta["version"], tarjeta.get("sesion"))
     tarjeta["recomendada"] = tarjeta["version"] if tarjeta["opciones"] else None
-    tarjeta["arriba_id"] = m.sesion_arriba(tarjeta, estado)
-    manana_id = tarjeta.get("proxima_id") or ((m._elegir_pendiente(hoy + timedelta(days=1), estado)[0] or {}).get("id")
+    tarjeta["arriba_id"] = m_semana.sesion_arriba(tarjeta, estado)
+    manana_id = tarjeta.get("proxima_id") or ((m_semana._elegir_pendiente(hoy + timedelta(days=1), estado)[0] or {}).get("id")
                                               if estado and tarjeta["version"] == "descanso" else None)
 
     pulled = data["meta"].get("pulled_at_utc")
@@ -199,7 +204,7 @@ def _build(data: dict, plan: dict, config: dict, ahora: datetime) -> dict:
     if "garmin_ultima_subida" in config:   # la web la pone siempre (None sin repo); el build local usa el pull de Garmin
         ultima = config.get("garmin_ultima_subida")
         datos_al = ultima.replace(tzinfo=ZoneInfo("UTC")).astimezone(ahora.tzinfo).isoformat(timespec="minutes") if ultima else None
-    filas = m.run_rows(data["activities"], data["details"], config)
+    filas = m_corridas.run_rows(data["activities"], data["details"], config)
     semanas_hoy, semana_hoy_idx = build_semanas(hoy, data, config, plan)
     libres = build_semanas_libres(hoy, data, config) if config.get("sin_plan") else []
     semanas_12 = build_weeks(hoy, data, config, plan)
@@ -208,9 +213,9 @@ def _build(data: dict, plan: dict, config: dict, ahora: datetime) -> dict:
     mejora = build_mejora(hoy, filas, zonas, data, config, plan)
     racha_json = semanal.racha_semanas(semanas_hoy, semana_hoy_idx, hoy, data, config, libre=bool(config.get("sin_plan")))
     sem_pasada = resumen_semana_pasada(hoy, data, config, plan, semanas_hoy)
-    retomar = retomar_sugerido(hoy, data, config, plan, semanas_hoy, n, m.en_pausa(hoy, config))
+    retomar = retomar_sugerido(hoy, data, config, plan, semanas_hoy, n, m_semana.en_pausa(hoy, config))
     # Sin Garmin conectado no hay reloj donde configurar la FC máx: el aviso no aplica.
-    aviso_fc = m.max_hr_above_watch(fc_max["estimacion"], reloj, fc_max.get("pulso_pico") or "banda", fc_max.get("pico")) \
+    aviso_fc = m_zonas.max_hr_above_watch(fc_max["estimacion"], reloj, fc_max.get("pulso_pico") or "banda", fc_max.get("pico")) \
         if config.get("garmin_conectado", True) else None
     carreras_json = build_carreras(hoy, data, config)
     corridas_l = list(corridas_todas(data, config).values())
@@ -237,7 +242,7 @@ def _build(data: dict, plan: dict, config: dict, ahora: datetime) -> dict:
         "plan": {"inicio": plan["start"], "semana_actual": n, "semanas_repetidas": repetidas,
                  "nivel": (plan.get("meta") or {}).get("nivel"), "largo": len(plan["weeks"]),
                  "bloques": sorted({w["block"] for w in plan["weeks"] if w.get("block") is not None}),
-                 **({"faltan": m.faltan_texto(estado)} if m.faltan_texto(estado) else {}),
+                 **({"faltan": m_semana.faltan_texto(estado)} if m_semana.faltan_texto(estado) else {}),
                  **eventos_plan(config),
                  "semanas": semanas_plan(plan, zonas_plan, hoy, semanas_hoy, config, semanal.ritmo_facil(filas, hoy)),
                  **({"calendario": cal[0], "calendario_titulo": cal[1]} if (cal := calendario_plan(
@@ -245,10 +250,10 @@ def _build(data: dict, plan: dict, config: dict, ahora: datetime) -> dict:
                  "estado_sesiones": [{**e, "minutos": r1(e["minutos"]),
                                          "corrida": corrida_de_sesion(e, semana_plan, data, config)} for e in estado]},
         "carreras": carreras_json,
-        "mejores_marcas": m.mejores_marcas(historial_corridas(data, config), hoy),
-        "progreso": {"fc_ref": m.fc_referencia(zonas),
+        "mejores_marcas": m_carreras.mejores_marcas(historial_corridas(data, config), hoy),
+        "progreso": {"fc_ref": m_zonas.fc_referencia(zonas),
                      "periodos": periodos_p,
-                     "resumen": {str(k): m.progress_summary(filas, hoy, k, m.fc_referencia(zonas)) for k in (4, 8, 12)},
+                     "resumen": {str(k): m_corridas.progress_summary(filas, hoy, k, m_zonas.fc_referencia(zonas)) for k in (4, 8, 12)},
                      "corridas": build_runs(data, config, plan),
                      "semanas": semanas_12,
                      "mejora": mejora,
@@ -256,12 +261,12 @@ def _build(data: dict, plan: dict, config: dict, ahora: datetime) -> dict:
                                             for i in semanal.serie_semanas(hoy, plan, config)],
                      "numeros": build_numeros(hoy, filas, mejora["modo"], claves_p),
                      "dias": build_days(hoy, data)},
-        "composicion": m.composicion(data.get("inbody") if config.get("inbody", True) else None),
+        "composicion": m_inbody.composicion(data.get("inbody") if config.get("inbody", True) else None),
         "ui": {**build_ui(config, plan, categorias_presentes(config, data)), "zonas_origen": zonas_origen, "avisos": huellas_avisos(
             tarjeta, aviso_fc,
             fc_max, luz, n, (sem_pasada or {}).get("sugerencia"), (sem_pasada or {}).get("inicio"), sugerir_zonas, retomar)},
         "idioma": i18n.actual(),   # el sitio pinta en el mismo idioma que los textos del motor
-        "ayuda": armar_ayuda(config, plan, zonas, m.fc_referencia(zonas)),
+        "ayuda": armar_ayuda(config, plan, zonas, m_zonas.fc_referencia(zonas)),
         "tipos": tipos.catalogo_json({tipos.forma_de(x) for w in plan["weeks"] for x in w["sessions"]}),
         "detalles": build_details(hoy, data, config, fc_max, reloj, plan),
     }

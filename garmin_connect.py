@@ -16,7 +16,9 @@ import requests
 from dotenv import load_dotenv
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))   # se corre como archivo: la raíz del repo al path
-from dashboard import metrics  # noqa: E402
+from dashboard.metricas import carreras as m_carreras  # noqa: E402
+from dashboard.metricas import corridas as m_corridas  # noqa: E402
+from dashboard.metricas import zonas as m_zonas  # noqa: E402
 from dashboard.ajustes import USER_DIR, ConfigError, cargar_config, config_por_defecto  # noqa: E402
 
 load_dotenv(USER_DIR / ".env")
@@ -207,7 +209,7 @@ def detalle_serie(c: Client, key: str) -> dict:
     cada 5 s. No se guarda GPS: solo tiempo, distancia y FC."""
     # maxChartSize alto: sin él Garmin entrega ~250 puntos sin importar la duración; así llega 1 muestra por segundo
     d = c.get(f"/activity-service/activity/{key}/details", {"maxChartSize": 5000, "maxPolylineSize": 0}) or {}
-    return {"ritmos_km": metrics.ritmos_km_de_detalle(d), "serie": metrics.serie_de_detalle(d)}
+    return {"ritmos_km": m_corridas.ritmos_km_de_detalle(d), "serie": m_corridas.serie_de_detalle(d)}
 
 
 def load_json(path: Path) -> dict:
@@ -244,9 +246,9 @@ def pull_activity_details(c: Client, activities: list, avance=None) -> dict:
     def _vigente(a) -> bool:
         tipo = a["activityType"]["typeKey"]
         es_corrida = tipo in RUN_TYPES
-        carrera = es_corrida and metrics.es_carrera(a, CONFIG)
+        carrera = es_corrida and m_carreras.es_carrera(a, CONFIG)
         reciente = (hoy - date.fromisoformat(a["startTimeLocal"][:10])).days <= 7
-        return metrics.detalle_vigente(cache.get(str(a["activityId"])), es_corrida, carrera, reciente)
+        return m_corridas.detalle_vigente(cache.get(str(a["activityId"])), es_corrida, carrera, reciente)
 
     # solo las que de verdad se van a pedir cuentan en el aviso `detalles` (las de la caché salen al instante)
     por_pedir = {a["activityId"] for a in con_detalle if not _vigente(a)}
@@ -258,9 +260,9 @@ def pull_activity_details(c: Client, activities: list, avance=None) -> dict:
                 ultimo = _avisa_detalles(avance, k, n, ultimo)
         tipo = a["activityType"]["typeKey"]
         key, es_corrida = str(a["activityId"]), tipo in RUN_TYPES
-        carrera = es_corrida and metrics.es_carrera(a, CONFIG)
+        carrera = es_corrida and m_carreras.es_carrera(a, CONFIG)
         reciente = (hoy - date.fromisoformat(a["startTimeLocal"][:10])).days <= 7
-        if metrics.detalle_vigente(cache.get(key), es_corrida, carrera, reciente):
+        if m_corridas.detalle_vigente(cache.get(key), es_corrida, carrera, reciente):
             out[key] = cache[key]
             continue
         if frenado:
@@ -291,7 +293,7 @@ def _detalle(c: Client, key: str, es_corrida: bool, carrera: bool) -> dict:
     rpe = s.get("directWorkoutRpe")
     out = {"rpe": rpe / 10 if rpe is not None else None,
            "feel": s.get("directWorkoutFeel"),
-           "pulso": metrics.pulso_de_detalle(detalle)}   # solo "banda"/"muñeca": nada del dispositivo
+           "pulso": m_zonas.pulso_de_detalle(detalle)}   # solo "banda"/"muñeca": nada del dispositivo
     if es_corrida:
         out["splits"] = tramos(detalle)
         extra = detalle_serie(c, key)

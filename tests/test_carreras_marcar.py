@@ -1,7 +1,7 @@
 """Celebraciones C3: qué corrida es carrera (`metricas/carreras.marcar`), la config nueva y el nombre ya no cuenta."""
 import pytest
 
-from dashboard import metrics as m
+from dashboard.metricas import carreras as m_carreras
 from dashboard.ajustes import ConfigError, normalizar_config
 from dashboard.metricas.carreras import inicio_de, marcar, ref_de, ritmos_de, stats_carrera
 
@@ -50,7 +50,7 @@ def test_sin_distancia_cuenta_la_mas_larga_del_dia():
 def test_el_nombre_no_cuenta_y_la_bandera_vieja_del_tubo_se_ignora():
     a = corrida("2026-11-20", activityName="Carrera 10K", es_carrera=True)
     assert si([a], cfg()) == [False]
-    assert m.es_carrera(a, {**BASE, "carreras": []})   # la del tubo sigue igual: decide qué detalle baja
+    assert m_carreras.es_carrera(a, {**BASE, "carreras": []})   # la del tubo sigue igual: decide qué detalle baja
 
 
 def test_marca_manual_gana_a_todo_y_quita():

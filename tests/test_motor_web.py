@@ -13,7 +13,7 @@ ROOT = Path(__file__).parent.parent
 
 from dashboard import ajustes
 from dashboard import build
-from dashboard import metrics as m
+from dashboard.metricas import semana as m_semana
 
 FIX = ROOT / "tests" / "fixtures"
 
@@ -87,7 +87,7 @@ def test_menu_y_acciones_url_los_pone_quien_llama():
 
 def test_sugerencia_repetir_dice_donde():
     cfg = ajustes.cargar_config(FIX)
-    assert m.sugerencia_semana(0, 3, 0, 10, 10, cfg)["texto"] == "Considera repetir una semana (en tu Plan, «Repetir semanas»)"
+    assert m_semana.sugerencia_semana(0, 3, 0, 10, 10, cfg)["texto"] == "Considera repetir una semana (en tu Plan, «Repetir semanas»)"
 
 
 class ClienteFalso:

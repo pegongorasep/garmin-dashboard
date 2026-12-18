@@ -5,7 +5,7 @@ from ayudas import AHORA, CONFIG_FIXTURE, fixture, PROPIO
 
 ROOT = Path(__file__).parent.parent
 from dashboard import build
-from dashboard import metrics as m
+from dashboard.metricas import zonas as m_zonas
 from dashboard import paquete
 from dashboard import validar
 
@@ -36,26 +36,26 @@ def test_validar_paquete_rechaza_campos_de_zonas_fuera_de_la_lista(tmp_path):
 
 
 def test_zonas_garmin_prefiere_running_y_cae_a_default():
-    z = m.zonas_garmin([FABRICA, PROPIO])
+    z = m_zonas.zonas_garmin([FABRICA, PROPIO])
     assert z[0] == ("Z1", 118, 132) and z[4] == ("Z5", 174, 190)   # RUNNING gana aunque venga después
-    assert m.zonas_garmin([FABRICA])[0] == ("Z1", 126, 137)
-    assert m.zonas_garmin({**FABRICA}) is not None                  # un dict suelto también vale
+    assert m_zonas.zonas_garmin([FABRICA])[0] == ("Z1", 126, 137)
+    assert m_zonas.zonas_garmin({**FABRICA}) is not None                  # un dict suelto también vale
 
 
 def test_zonas_garmin_none_si_falta_o_es_incoherente():
-    assert m.zonas_garmin([]) is None and m.zonas_garmin(None) is None
-    assert m.zonas_garmin([{"sport": "DEFAULT", "maxHeartRateUsed": 190}]) is None     # perfil viejo del paquete
-    assert m.zonas_garmin([{**PROPIO, "zone3Floor": 100}]) is None                     # no crecen
-    assert m.zonas_garmin([{**PROPIO, "zone5Floor": 195}]) is None                     # el piso pasa de la máxima
-    assert m.zonas_garmin([{**PROPIO, "zone2Floor": None}]) is None
+    assert m_zonas.zonas_garmin([]) is None and m_zonas.zonas_garmin(None) is None
+    assert m_zonas.zonas_garmin([{"sport": "DEFAULT", "maxHeartRateUsed": 190}]) is None     # perfil viejo del paquete
+    assert m_zonas.zonas_garmin([{**PROPIO, "zone3Floor": 100}]) is None                     # no crecen
+    assert m_zonas.zonas_garmin([{**PROPIO, "zone5Floor": 195}]) is None                     # el piso pasa de la máxima
+    assert m_zonas.zonas_garmin([{**PROPIO, "zone2Floor": None}]) is None
 
 
 def test_zonas_de_fabrica():
-    assert m.zonas_de_fabrica([FABRICA]) is True
+    assert m_zonas.zonas_de_fabrica([FABRICA]) is True
     pct_max = {"sport": "DEFAULT", "maxHeartRateUsed": 190, "zone1Floor": 95, "zone2Floor": 114, "zone3Floor": 133,
                "zone4Floor": 152, "zone5Floor": 171}
-    assert m.zonas_de_fabrica([pct_max]) is True
-    assert m.zonas_de_fabrica([PROPIO]) is False and m.zonas_de_fabrica([]) is False
+    assert m_zonas.zonas_de_fabrica([pct_max]) is True
+    assert m_zonas.zonas_de_fabrica([PROPIO]) is False and m_zonas.zonas_de_fabrica([]) is False
 
 
 def _data(hr):
@@ -82,7 +82,7 @@ def test_build_sin_zonas_de_garmin_sigue_como_antes():
         assert [z["piso"] for z in out["zonas"]] != [118, 132, 146, 160, 174] and len(out["zonas"]) == 5
         if not hr:   # lo de siempre: Karvonen con la FC máx del config y la FC en reposo promedio
             assert out["zonas"] == [{"zona": z, "piso": lo, "techo": hi} for z, lo, hi in
-                                    m.zones(CONFIG_FIXTURE["max_hr"], out["rhr_promedio_7d"], CONFIG_FIXTURE["zone_pcts"])]
+                                    m_zonas.zones(CONFIG_FIXTURE["max_hr"], out["rhr_promedio_7d"], CONFIG_FIXTURE["zone_pcts"])]
         assert out["ui"]["avisos"]["zonas_garmin"]
 
 

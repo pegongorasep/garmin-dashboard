@@ -24,7 +24,7 @@ Local de Pedro: `garmin_connect.py` -> `dashboard/build.py` -> `site/data.json` 
 
 Convención: todo módulo con rutas es `router = APIRouter()` con funciones de primer nivel y dependencias de `web/deps.py` (`get_db`, `actual`, `render`, `formulario`, `campos`, `cuerpo`, `settings`, `doble`; leen `request.app.state`), registrado con `app.include_router(x.router)` en `crear_app()`. Sin `router` = lógica pura o utilería. Única excepción: `mcp_servidor.montar_mcp(app, settings)` (monta una sub-app ASGI en `/mcp` y su lifespan; no cabe en un router).
 
-Imports: siempre de paquete (`from dashboard import metrics as m`, `from plan import pasos`, `from scripts import subir`); nada de `sys.path` ni imports planos. Solo los puntos de entrada que se corren como archivo (`garmin_connect.py`, `reloj.py`, `dashboard/build.py`, `scripts/subir.py`, `scripts/web_local.py`) insertan la raíz del repo en `sys.path` una vez; `pytest` usa `pythonpath = ["."]` (`pyproject.toml`).
+Imports: siempre de paquete (`from dashboard.metricas import semana`, `from plan import pasos`, `from scripts import subir`); nada de `sys.path` ni imports planos. Solo los puntos de entrada que se corren como archivo (`garmin_connect.py`, `reloj.py`, `dashboard/build.py`, `scripts/subir.py`, `scripts/web_local.py`) insertan la raíz del repo en `sys.path` una vez; `pytest` usa `pythonpath = ["."]` (`pyproject.toml`).
 
 
 ### Raíz
@@ -35,7 +35,7 @@ Imports: siempre de paquete (`from dashboard import metrics as m`, `from plan im
 
 ### `dashboard/` (motor; funciones puras salvo donde se indica)
 - `build.py`: `build`/`main`: data/ + plan + config -> `data.json` (lista blanca) y `site/i18n/*.json`; el código vive en `construir/` (`cargar`, `comun`, `sesiones`, `semanas`, `actividades`, `progreso`, `ui`).
-- `metrics.py`: fachada sin I/O que re-exporta `metricas/` (`comun`, `zonas`, `carga`, `recuperacion`, `semana`, `corridas`, `carreras`, `inbody`); el código nuevo importa de `dashboard.metricas.*`.
+- `metricas/`: cálculos puros sin I/O, un módulo por tema (`comun`, `zonas`, `carga`, `recuperacion`, `semana`, `corridas`, `carreras`, `inbody`); se importa de `dashboard.metricas.<tema>`.
 - `basculas/`: una sola InBody: `catalogo.yaml` (claves, nunca se renombran), `inbody.yaml` (acomodo único), `forma.py`, `__init__.py` (etiqueta `bascula`). Puro.
 - `semanal.py`: cifras de la semana y del plan. `fechas.py`: `lunes(d)`. `ajustes.py`: `cargar_config`/`normalizar_config` + `defaults.yaml` (defaults del motor).
 - `paquete.py`: el paquete que sube cada repo (lista blanca, ids opacos). `validar.py`: revisa `data.json` (también CLI).
@@ -87,7 +87,7 @@ Detalle de cada módulo (reglas finas de Tu viaje, chat, avisos, vestuario, etc.
 4. Prueba en `tests/test_ajustes.py`; agrega el caso de config sin la clave.
 
 **Campo nuevo de `data.json`**
-1. Calcúlalo en Python (`dashboard/build.py`, `metrics.py` o `semanal.py`); el JS solo lo pinta.
+1. Calcúlalo en Python (`dashboard/build.py`, `metricas/` o `semanal.py`); el JS solo lo pinta.
 2. Si es una clave de primer nivel, agrégala a `CLAVES` en `dashboard/validar.py` (lista blanca; sin eso `validar` y `tests/test_build.py` fallan). Las obligatorias van en `OBLIGATORIAS`.
 3. Nunca ids de Garmin, nombres de actividades, GPS ni nada de `PROHIBIDAS` (`validar.py`); URLs solo las permitidas (`ui.acciones_url`, `ui.repo_estado`).
 4. Si viene de un campo nuevo de Garmin, súbelo también en la lista blanca de `dashboard/paquete.py` (y documéntalo en su docstring).

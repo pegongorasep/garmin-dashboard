@@ -8,7 +8,8 @@ import pytest
 
 from dashboard import build
 import planes_v6
-from dashboard import metrics as m
+from dashboard.metricas import corridas as m_corridas
+from dashboard.metricas import semana as m_semana
 from dashboard import reloj_plan as rp
 from dashboard import validar
 from dashboard.ajustes import ConfigError, normalizar_config
@@ -64,8 +65,8 @@ def test_viaje_sin_correr_pausa_la_semana_y_el_plan_se_reanuda_donde_iba():
     c = plan_vivo.agregar_evento(CONFIG, "viaje", fecha_semana(3, 1), fecha_semana(3, 5), correr=False)
     cfg = cfg_de(c)
     assert cfg["pausas"] == [LUNES(3).isoformat()]
-    assert [m.semana_del_plan(LUNES(n), cfg) for n in (1, 2, 3, 4, 5)] == [1, 2, None, 3, 4]
-    assert m.en_pausa(HOY_D, cfg) and not m.en_pausa(date(2026, 11, 18), cfg)
+    assert [m_semana.semana_del_plan(LUNES(n), cfg) for n in (1, 2, 3, 4, 5)] == [1, 2, None, 3, 4]
+    assert m_semana.en_pausa(HOY_D, cfg) and not m_semana.en_pausa(date(2026, 11, 18), cfg)
     assert plan_vivo.plan_efectivo(plan_base(c), cfg)["weeks"] == plan_base()["weeks"]   # el plan no se toca
     assert build.ultima_semana(cfg, plan_base()) == LUNES(13)   # 12 semanas + 1 de pausa
 
@@ -92,7 +93,7 @@ def test_enfermedad_abierta_pausa_hasta_hoy_y_ya_estoy_bien_la_cierra():
     c2 = plan_vivo.cerrar_evento(c, e["id"], fecha_semana(3, 0))
     assert cfg_de(c2, date(2026, 12, 30))["pausas"] == [LUNES(2).isoformat(), LUNES(3).isoformat()]   # ya no crece
     cfg = cfg_de(c2)
-    assert [m.semana_del_plan(LUNES(n), cfg) for n in (1, 2, 3, 4, 5)] == [1, None, None, 2, 3]
+    assert [m_semana.semana_del_plan(LUNES(n), cfg) for n in (1, 2, 3, 4, 5)] == [1, None, None, 2, 3]
     c3 = plan_vivo.quitar_evento(c2, e["id"])
     assert cfg_de(c3)["pausas"] == [] and plan_vivo.quitar_evento is not None
     with pytest.raises(ConfigError):
@@ -103,7 +104,7 @@ def test_pausas_y_repetidas_juntas():
     c = con({"semanas_repetidas": [2]})
     c = plan_vivo.agregar_evento(c, "lesion", fecha_semana(4, 0), fecha_semana(4, 6))
     cfg = cfg_de(c)
-    assert [m.semana_del_plan(LUNES(n), cfg) for n in range(1, 7)] == [1, 2, 2, None, 3, 4]
+    assert [m_semana.semana_del_plan(LUNES(n), cfg) for n in range(1, 7)] == [1, 2, 2, None, 3, 4]
 
 
 def test_evento_invalido():
@@ -300,8 +301,8 @@ def test_sensor_muneca_no_calcula_deriva():
          "hrTimeInZone_1": 0, "hrTimeInZone_2": 3600, "hrTimeInZone_3": 0, "hrTimeInZone_4": 0, "hrTimeInZone_5": 0}
     det = {"x1": {"serie": serie}}
     cfg = {**cfg_banda, "zonas": [("Z1", 100, 120), ("Z2", 121, 160), ("Z3", 161, 170), ("Z4", 171, 180), ("Z5", 181, 190)]}
-    fb = m.run_rows([a], det, cfg)[0]
-    fm = m.run_rows([a], det, {**cfg, "sensor": "muñeca"})[0]
+    fb = m_corridas.run_rows([a], det, cfg)[0]
+    fm = m_corridas.run_rows([a], det, {**cfg, "sensor": "muñeca"})[0]
     assert fb["deriva_pct"] is not None and fm["deriva_pct"] is None and fm["deriva_ok"] is None
 
 
