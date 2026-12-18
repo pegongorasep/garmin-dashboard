@@ -168,11 +168,7 @@ function recuperacionHoy(d) {
 function saludoHoy(d, enViaje = false) {
   const nombre = ($("app") && $("app").dataset.nombre) || "";
   const titulo = h("h1", {}, nombre ? T("sitio.hoy.hola", { nombre }) : T("sitio.hoy.hola_sin"));
-  if (enViaje) {   // arriba de Viajes: solo el saludo con el «+» a la derecha (la línea de hoy va aparte)
-    const reg = (ui().primer_inicio || {}).registrar;
-    return h("header", { class: "hoy-saludo hoy-saludo-fila ancha" }, titulo,
-      reg ? h("a", { class: "card-mas", href: reg, "aria-label": T("sitio.pi.registrar_a"), title: T("sitio.pi.registrar_a") }, "+") : null);
-  }
+  if (enViaje) return h("header", { class: "hoy-saludo hoy-saludo-fila ancha" }, titulo);   // arriba de Viajes: solo el saludo, en su renglón (el «+» va abajo, con la línea de hoy)
   return h("header", { class: "hoy-saludo ancha" }, titulo,
     h("p", { class: "hoy-estado" }, (d.hoy && d.hoy.titular) || "\u00a0"),
     d.hoy && d.hoy.semaforo ? recuperacionHoy(d) : null);

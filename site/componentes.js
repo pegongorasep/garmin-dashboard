@@ -873,7 +873,7 @@ const DS = (() => {
     return form;
   };
 
-  /** Chat chiquito de las tarjetas de Viajes: mide lo mismo siempre. Cerrado, tres renglones reservados con 0 a 3 mensajes; abierto, una altura fija mayor
+  /** Chat chiquito de las tarjetas de Viajes: mide lo mismo siempre. Cerrado, una caja de altura fija con los últimos cinco mensajes pegados abajo (los renglones miden lo que su contenido: los avisos automáticos menos que los de persona); abierto, una altura fija mayor
    *  con su propio scroll vertical, los últimos veinte mensajes y pegado al final. Solo expandir/colapsar cambia la altura, nunca elegir ni escribir.
    *  Es una caja con fondo y aro de acento. Su encabezado (44px) trae `titulo`, el globito redondo con el número de nuevos, el botón de ícono «Abrir chat»
    *  (`abrir` es su aria-label) y la flecha que expande/colapsa (aria-expanded, gira al abrir; `verMas`/`verMenos` son su aria-label); abajo, la caja para escribir.
@@ -881,7 +881,7 @@ const DS = (() => {
    *  Recibe { mensajes (nodos ya armados con burbujaChat/chatAuto; null = aún sin datos), vacio (texto tenue con 0 mensajes), titulo, abrir (texto del botón),
    *  etiqueta, alAbrir() (el botón «Abrir chat»: el chat completo), caja (las opciones de chatCaja), verMas / verMenos (textos del botón), etiquetaLista,
    *  expandido (arranca abierto), alExpandir(abierto) (se llama al cambiar; quien lo usa trae los 20 mensajes) }. Tocar los mensajes también expande o colapsa.
-   *  El nodo trae `poner(mensajes, nuevos)` (guarda hasta 20; cerrado muestra los últimos tres; abierto, todos y baja al final; `undefined` = no tocar los mensajes;
+   *  El nodo trae `poner(mensajes, nuevos)` (guarda hasta 20; cerrado muestra los últimos cinco (lo que no cabe se corta arriba con desvanecido); abierto, todos y baja al final; `undefined` = no tocar los mensajes;
    *  `nuevos` = texto de «N nuevos», "" lo quita, `undefined` no lo toca), `expandir(abierto)`, `expandido`, `ocupado(si)` (aria-busy), `caja`. */
   const chatChico = ({ mensajes = null, vacio = "", titulo = "", abrir = "", etiqueta = "", alAbrir, caja = {}, verMas = "", verMenos = "", expandido = false, alExpandir } = {}) => {
     let abierto = false, todos = null;
@@ -898,8 +898,8 @@ const DS = (() => {
     const pinta = () => {
       const msgs = todos;
       if (msgs == null) { lista.replaceChildren(); return; }
-      const ver = abierto ? msgs.slice(-20) : msgs.slice(-3);
-      lista.replaceChildren(...(ver.length ? ver.map((n) => h("div", { class: "chc-fila" }, n)) : [h("p", { class: "chc-vacio" }, vacio)]));
+      const ver = abierto ? msgs.slice(-20) : msgs.slice(-5);
+      lista.replaceChildren(...(ver.length ? ver.map((n) => h("div", { class: n.classList && n.classList.contains("cb-auto") ? "chc-fila chc-aviso" : "chc-fila" }, n)) : [h("p", { class: "chc-vacio" }, vacio)]));
       if (abierto) lista.scrollTop = lista.scrollHeight;
     };
     nodo.poner = (msgs, textoNuevos) => {

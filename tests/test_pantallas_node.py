@@ -196,7 +196,7 @@ def caso_i(web_ctx):
     m = Mundo(web_ctx)
     _, cl = m.persona("Entrena", con_datos=True)
     m.viaje(cl)
-    return m, cl, ["#viaje", "#hoy", "#plan", "#progreso", "#progreso/cuerpo", "#juntos", "#progreso/viaje", "#viaje/mio"], {"#viaje": {"saludo": ".hoy-saludo-fila .card-mas", "linea": ".hoy-linea"}, "#viaje/mio": {"mapa": ".v-mapa", "nivel": "#v-nivel-pas"}}
+    return m, cl, ["#viaje", "#hoy", "#plan", "#progreso", "#progreso/cuerpo", "#juntos", "#progreso/viaje", "#viaje/mio"], {"#viaje": {"saludo": ".hoy-fila-mas .card-mas", "linea": ".hoy-linea"}, "#viaje/mio": {"mapa": ".v-mapa", "nivel": "#v-nivel-pas"}}
 
 
 def caso_j(web_ctx):

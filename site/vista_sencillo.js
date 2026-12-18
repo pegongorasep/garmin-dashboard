@@ -238,9 +238,18 @@ function lineaHoyViajes() {
   return l.estado === "toca" ? h("a", { class: "hoy-linea ancha", href: "#hoy" }, l.texto) : h("p", { class: "hoy-linea ancha" }, l.texto);
 }
 
-/** Lo de arriba de Viajes con la barra nueva, en este orden: saludo con «+», aviso de la key, invitaciones de arriba, Tu semana,
- *  el resultado de la carrera y la línea de hoy (docs/PLAN_VIAJES.md V2). */
-const arribaViajes = (d, inv) => [saludoHoy(d, true), avisoKeyRechazada(), inv.arriba, tarjetaTuSemana(d), tarjetaResultadoCarrera(d), lineaHoyViajes()];
+/** El renglón de abajo del saludo de Viajes: la línea de hoy a la izquierda (si hay) y el «+» (registrar actividad, 44px) a la derecha. Altura fija. */
+function filaMasViajes() {
+  const reg = (ui().primer_inicio || {}).registrar, linea = lineaHoyViajes();
+  if (!reg && !linea) return null;
+  if (linea) linea.classList.remove("ancha");
+  return h("div", { class: "hoy-fila-mas ancha" }, linea,
+    reg ? h("a", { class: "card-mas", href: reg, "aria-label": T("sitio.pi.registrar_a"), title: T("sitio.pi.registrar_a") }, "+") : null);
+}
+
+/** Lo de arriba de Viajes con la barra nueva, en este orden: saludo, el renglón de la línea de hoy con el «+», aviso de la key,
+ *  invitaciones de arriba, Tu semana y el resultado de la carrera (docs/PLAN_VIAJES.md V2). */
+const arribaViajes = (d, inv) => [saludoHoy(d, true), filaMasViajes(), avisoKeyRechazada(), inv.arriba, tarjetaTuSemana(d), tarjetaResultadoCarrera(d)];
 
 /** El selector de grupos de Viajes (barra nueva): una tarjetita por elemento de `ui.sencillo`, en el orden de Python. Id = el del grupo o «tu». */
 const SELECTOR_GUARDADO = "viajes.selector";

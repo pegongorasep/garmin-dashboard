@@ -318,10 +318,13 @@ def test_chat_chico_se_abre_suave_y_suelta_el_scroll():
 
 def test_chat_chico_tres_cerrado_y_botones_en_el_encabezado():
     js = (ROOT / "site" / "componentes.js").read_text()
-    assert "msgs.slice(-3)" in js and "msgs.slice(-4)" not in js
+    assert "msgs.slice(-5)" in js and "msgs.slice(-3)" not in js
     assert re.search(r'class: "chc-btn chc-abrir", "aria-label"', js)
     assert re.search(r'class: "chc-btn chc-ver", "aria-label": verMas, "aria-expanded": "false"', js)
-    assert re.search(r"\.chc-lista\s*\{[^}]*repeat\(3,", CSS)
+    assert re.search(r"\.chc-lista\s*\{[^}]*flex-direction:\s*column;\s*justify-content:\s*flex-end;\s*height:\s*calc\(10\.5em \+ 2 \* var\(--space-4\)\)", CSS)
+    assert re.search(r"\.chc-fila\.chc-aviso\s*\{\s*height:\s*2\.25em", CSS) and re.search(r"\.chc-fila\s*\{[^}]*height:\s*3\.5em", CSS)
+    assert "chc-fila chc-aviso" in js and re.search(r"chc-abierto\) \.chc-lista\s*\{[^}]*mask-image", CSS)
+    assert re.search(r"\.cb-lado\s*\{[^}]*width:\s*28px", CSS) and re.search(r"\.cb-lado \.avatar\.xs\s*\{\s*width:\s*28px;\s*height:\s*28px", CSS)
     assert re.search(r"\.chc-btn\s*\{[^}]*width:\s*44px;\s*height:\s*44px", CSS)
     assert re.search(r"\.chc-nuevos\s*\{[^}]*width:\s*22px;\s*height:\s*22px", CSS)
     assert re.search(r"chc-abierto \.chc-ver \.ico\s*\{\s*transform:\s*rotate\(180deg\)", CSS)

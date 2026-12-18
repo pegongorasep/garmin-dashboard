@@ -42,9 +42,12 @@ body > .pie { margin-top: auto; padding-inline: 0; }   /* pie al fondo si el con
 /* Hoy: saludo grande de dos líneas; la segunda siempre ocupa su lugar (elegir no cambia el alto) */
 .hoy-saludo { display: grid; gap: var(--space-2); }
 .hoy-saludo h1 { margin: 0; font: 700 28px/34px var(--font-sans); }
-.hoy-saludo-fila { display: flex; align-items: center; justify-content: space-between; gap: var(--space-8); }
-.hoy-saludo-fila h1 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hoy-saludo-fila { display: block; }
+.hoy-saludo-fila h1 { min-width: 0; overflow-wrap: anywhere; }   /* en Viajes el saludo ocupa su renglón completo y puede pasar a dos líneas */
 .hoy-saludo-fila .card-mas { margin: 0; }
+.hoy-fila-mas { display: flex; align-items: center; gap: var(--space-8); height: 44px; }   /* altura fija: la línea de hoy a la izquierda, el «+» a la derecha */
+.hoy-fila-mas .hoy-linea { flex: 1; }
+.hoy-fila-mas .card-mas { margin: 0 0 0 auto; }
 .hoy-linea { display: block; margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; height: 22px; font: 500 15px/22px var(--font-sans); color: var(--ink-2); text-decoration: none; }
 a.hoy-linea { color: var(--accent); }
 .hoy-estado { margin: 0; min-height: 22px; font: 500 15px/22px var(--font-sans); color: var(--ink-2); }
