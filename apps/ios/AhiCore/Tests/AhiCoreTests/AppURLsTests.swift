@@ -36,3 +36,9 @@ final class AppURLsTests: XCTestCase {
                        "Mozilla/5.0 Safari/1 AhiLaLlevasApp/0.1.0 (ios)")
     }
 }
+
+extension AppURLsTests {
+    func testApplicationNameForWebKit() {
+        XCTAssertEqual(AppURLs.applicationName(version: "0.1.0"), "AhiLaLlevasApp/0.1.0 (ios)")
+    }
+}

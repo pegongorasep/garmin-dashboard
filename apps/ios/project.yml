@@ -1,6 +1,7 @@
 name: AhiLaLlevas
 options:
   bundleIdPrefix: com.ahilallevas
+  developmentLanguage: es
   deploymentTarget:
     iOS: "17.0"
   createIntermediateGroups: true
@@ -17,6 +18,13 @@ targets:
     type: application
     platform: iOS
     sources: [AhiLaLlevas]
+    info:
+      path: AhiLaLlevas/Info.plist
+      properties:
+        CFBundleLocalizations: [es, en]
+        NSCameraUsageDescription: "To take a photo for your profile or your group chat."
+        # Service workers only run in WKWebView for app-bound domains (localhost: Debug server).
+        WKAppBoundDomains: [ahilallevas.com, localhost]
     dependencies:
       - package: AhiCore
     settings:

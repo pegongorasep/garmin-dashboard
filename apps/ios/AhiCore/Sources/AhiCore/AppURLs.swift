@@ -24,4 +24,9 @@ public enum AppURLs {
     public static func userAgent(webView: String, version: String) -> String {
         "\(webView) AhiLaLlevasApp/\(version) (ios)"
     }
+
+    /// Value for `WKWebViewConfiguration.applicationNameForUserAgent` (WebKit appends it to its own UA).
+    public static func applicationName(version: String) -> String {
+        "AhiLaLlevasApp/\(version) (ios)"
+    }
 }

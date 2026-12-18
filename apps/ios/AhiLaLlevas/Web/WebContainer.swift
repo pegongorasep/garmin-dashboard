@@ -1,0 +1,206 @@
+import SwiftUI
+import WebKit
+import OSLog
+import AhiCore
+
+private let checkLog = Logger(subsystem: "com.ahilallevas.app", category: "check")
+
+/// SwiftUI host. The brand background fills everything; the web view itself is pinned by Auto Layout
+/// (see `WebViewController`), never left to intrinsic size (the recurring 0-height bug).
+struct WebContainer: View {
+    var body: some View {
+        ZStack {
+            Color(red: 0x11 / 255, green: 0x1a / 255, blue: 0x24 / 255).ignoresSafeArea()
+            WebControllerHost().ignoresSafeArea()   // the controller applies the safe area and keyboard itself
+        }
+    }
+}
+
+private struct WebControllerHost: UIViewControllerRepresentable {
+    func makeUIViewController(context: Context) -> WebViewController { WebViewController() }
+    func updateUIViewController(_ vc: WebViewController, context: Context) {}
+}
+
+/// Owns the single `WKWebView`: UA, cookie, bridge, links, downloads, back gesture.
+final class WebViewController: UIViewController {
+    private let base = AppConfig.baseURL
+    private var webView: WKWebView!
+    private var bridge: BridgeHandler!
+    private var downloadFile: URL?
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        view.backgroundColor = UIColor(red: 0x11 / 255, green: 0x1a / 255, blue: 0x24 / 255, alpha: 1)
+
+        let config = WKWebViewConfiguration()
+        config.applicationNameForUserAgent = AppURLs.applicationName(version: AppConfig.version)
+        config.limitsNavigationsToAppBoundDomains = true   // required for the service worker (WKAppBoundDomains in Info.plist)
+        config.allowsInlineMediaPlayback = true
+        bridge = BridgeHandler(base: base, urlProvider: { [weak self] in self?.webView?.url?.absoluteString },
+                               presenter: { [weak self] in self })
+        config.userContentController.add(bridge, name: "AhiApp")
+        config.userContentController.addUserScript(WKUserScript(
+            source: BridgeCall.userScript(base: base), injectionTime: .atDocumentStart, forMainFrameOnly: true))
+
+        let w = WKWebView(frame: .zero, configuration: config)
+        w.translatesAutoresizingMaskIntoConstraints = false
+        w.navigationDelegate = self
+        w.uiDelegate = self
+        w.allowsBackForwardNavigationGestures = true
+        w.isOpaque = false
+        w.backgroundColor = view.backgroundColor
+        w.scrollView.backgroundColor = view.backgroundColor
+        w.scrollView.contentInsetAdjustmentBehavior = .never   // the constraints below already respect the safe area
+        #if DEBUG
+        w.isInspectable = true
+        #endif
+        view.addSubview(w)
+        // Fixed constraints: all four edges, below the status bar / above the home bar and the keyboard.
+        NSLayoutConstraint.activate([
+            w.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
+            w.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
+            w.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor),
+            w.bottomAnchor.constraint(equalTo: view.keyboardLayoutGuide.topAnchor),
+        ])
+        webView = w
+        w.accessibilityIdentifier = "web.view"
+
+        // The app marker cookie goes in before the first load, on every start (contract section 1).
+        setAppCookie { [weak self] in
+            guard let self, let url = URL(string: self.base) else { return }
+            self.webView.load(URLRequest(url: url))
+        }
+    }
+
+    private func setAppCookie(done: @escaping () -> Void) {
+        guard let url = URL(string: base) else { return done() }
+        let header = Startup.appCookie(version: AppConfig.version, base: base)
+        let cookies = HTTPCookie.cookies(withResponseHeaderFields: ["Set-Cookie": header], for: url)
+        let store = webView.configuration.websiteDataStore.httpCookieStore
+        let group = DispatchGroup()
+        for c in cookies { group.enter(); store.setCookie(c) { group.leave() } }
+        group.notify(queue: .main, execute: done)
+    }
+
+    /// DEBUG self-check: written to the unified log (category `check`), read with `simctl spawn booted log show`.
+    private func runSelfCheck(after url: URL?) {
+        guard AppConfig.selfCheck else { return }
+        let js = "JSON.stringify({w: innerWidth, h: innerHeight, puente: !!window.AhiApp, path: location.pathname, app: !!document.querySelector('[data-app], .app-mode')})"
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
+            guard let self else { return }
+            self.webView.configuration.websiteDataStore.httpCookieStore.getAllCookies { cookies in
+                let marks = cookies.filter { $0.name == "ahi_app" }.map { "\($0.name)=\($0.value) httpOnly=\($0.isHTTPOnly) secure=\($0.isSecure)" }
+                checkLog.notice("selfcheck cookies=\(marks, privacy: .public)")
+            }
+            self.webView.evaluateJavaScript(js) { result, error in
+                let screen = UIScreen.main.bounds.size
+                let frame = self.webView.frame.size
+                checkLog.notice("selfcheck url=\(url?.absoluteString ?? "-", privacy: .public) js=\(String(describing: result), privacy: .public) error=\(String(describing: error), privacy: .public) webview=\(Int(frame.width))x\(Int(frame.height)) screen=\(Int(screen.width))x\(Int(screen.height)) ua=\(self.webView.value(forKey: "userAgent") as? String ?? "-", privacy: .public)")
+            }
+        }
+    }
+}
+
+// MARK: - Navigation, links, downloads
+
+extension WebViewController: WKNavigationDelegate, WKDownloadDelegate {
+    func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
+                 decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+        guard let url = action.request.url else { return decisionHandler(.cancel) }
+        // about:blank and similar in-page schemes stay; same site opens inside; everything else goes to Safari.
+        if url.scheme == "about" { return decisionHandler(.allow) }
+        if AppURLs.isInternal(url.absoluteString, base: base) { return decisionHandler(.allow) }
+        UIApplication.shared.open(url)
+        decisionHandler(.cancel)
+    }
+
+    func webView(_ webView: WKWebView, decidePolicyFor response: WKNavigationResponse,
+                 decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void) {
+        let disposition = (response.response as? HTTPURLResponse)?.value(forHTTPHeaderField: "Content-Disposition") ?? ""
+        let attachment = disposition.lowercased().hasPrefix("attachment")
+        decisionHandler(attachment || !response.canShowMIMEType ? .download : .allow)
+    }
+
+    func webView(_ webView: WKWebView, navigationResponse: WKNavigationResponse, didBecome download: WKDownload) {
+        download.delegate = self
+    }
+
+    func webView(_ webView: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload) {
+        download.delegate = self
+    }
+
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        runSelfCheck(after: webView.url)
+    }
+
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+        checkLog.error("navigation failed: \(error.localizedDescription, privacy: .public)")
+    }
+
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        checkLog.error("provisional navigation failed: \(error.localizedDescription, privacy: .public)")
+    }
+
+    // Downloads (e.g. "my data"): temp file, then the share sheet ("Save to Files").
+    func download(_ download: WKDownload, decideDestinationUsing response: URLResponse,
+                  suggestedFilename: String, completionHandler: @escaping (URL?) -> Void) {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let file = dir.appendingPathComponent(suggestedFilename.isEmpty ? "download" : suggestedFilename)
+        downloadFile = file
+        completionHandler(file)
+    }
+
+    func downloadDidFinish(_ download: WKDownload) {
+        guard let file = downloadFile else { return }
+        downloadFile = nil
+        present(UIActivityViewController(activityItems: [file], applicationActivities: nil), animated: true)
+    }
+
+    func download(_ download: WKDownload, didFailWithError error: Error, resumeData: Data?) {
+        checkLog.error("download failed: \(error.localizedDescription, privacy: .public)")
+    }
+}
+
+extension WebViewController: WKUIDelegate {
+    // target=_blank and window.open: same site loads in place, others go to Safari.
+    func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
+                 for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
+        guard let url = action.request.url else { return nil }
+        if AppURLs.isInternal(url.absoluteString, base: base) { webView.load(action.request) } else { UIApplication.shared.open(url) }
+        return nil
+    }
+    // The photo picker for <input type=file> is native to WKWebView (NSCameraUsageDescription covers the camera option).
+}
+
+// MARK: - JS bridge
+
+/// Receives `window.AhiApp.*` calls. Only the base site may use it (checked on every message, like `Urls.puedeUsarPuente`).
+final class BridgeHandler: NSObject, WKScriptMessageHandler {
+    private let base: String
+    private let urlProvider: () -> String?
+    private let presenter: () -> UIViewController?
+
+    init(base: String, urlProvider: @escaping () -> String?, presenter: @escaping () -> UIViewController?) {
+        self.base = base; self.urlProvider = urlProvider; self.presenter = presenter
+    }
+
+    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+        let sender = message.frameInfo.request.url?.absoluteString ?? urlProvider()
+        guard AppURLs.canUseBridge(sender, base: base), let call = BridgeCall.parse(message.body) else { return }
+        switch call {
+        case .share(let text, let url):
+            guard let content = BridgeCall.shareContent(text: text, url: url) else { return }
+            presenter()?.present(UIActivityViewController(activityItems: [content], applicationActivities: nil), animated: true)
+        case .outing:
+            // STUB (phase I7: native outing screen). Contract: opens the native outing screen.
+            checkLog.notice("bridge stub salir() (I7)")
+        case .sessionClosed:
+            // STUB (phase I3: native login). Contract: delete the saved session and return to the entry screen.
+            checkLog.notice("bridge stub sesionCerrada() (I3)")
+        case .language(let code):
+            // STUB (phase I4: AppLanguage). Contract: apply "es"/"en" to the native screens.
+            checkLog.notice("bridge stub idioma(\(code ?? "nil", privacy: .public)) (I4)")
+        }
+    }
+}
