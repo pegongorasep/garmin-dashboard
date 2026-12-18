@@ -164,3 +164,14 @@ def test_la_pagina_sin_sesion_borra_ella_misma():
     assert _pagina(con_sw=False) == {"copias": ["/i18n/es.json"], "mensajes": []}
     assert _pagina(con_cache=False) == {"copias": todas, "mensajes": ["OLVIDAR"]}   # sin Cache Storage no truena
     assert _pagina(olvidar=False) == {"copias": todas, "mensajes": []}
+
+
+def test_menu_salir_abre_dialogo_y_la_pagina_sigue_de_respaldo():
+    """The ☰ «Salir» opens a confirmation dialog in the site JS; the plain /salir page stays as the no-JS fallback."""
+    from pathlib import Path
+    raiz = Path(__file__).resolve().parent.parent
+    js = (raiz / "site" / "vistas.js").read_text(encoding="utf-8")
+    assert 'i.url === "/salir"' in js and "confirmarSalir" in js and 'fetch("/salir"' in js
+    assert (raiz / "web" / "plantillas" / "salir.html").exists()
+    css = (raiz / "site" / "componentes.css").read_text(encoding="utf-8")
+    assert ".dialogo.dialogo-version" in css and "max-height: 85vh" not in css   # the update dialog must not size itself with vh

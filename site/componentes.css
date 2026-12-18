@@ -34,7 +34,7 @@ a:focus-visible, summary:focus-visible, .tabla-scroll:focus-visible, .zbar div:f
 .badge.ok { background: var(--ok); color: var(--on-ok); }
 .badge.warn { background: var(--warn); color: var(--on-warn); }
 .badge.bad { background: var(--bad); color: var(--on-bad); }
-.dialogo-version { width: min(92vw, 360px); }
+.dialogo.dialogo-version { width: min(92%, 360px); max-height: none; overflow: visible; }
 .dv-cuerpo { margin: var(--space-8) 0 0; font-size: 14px; line-height: 20px; color: var(--muted); }
 .dv-botones { display: flex; justify-content: flex-end; gap: var(--space-8); margin-top: var(--space-14); }
 .aviso-fondo { border-radius: var(--radius-inner); padding: 10px 12px; font-size: 13px; }
@@ -625,7 +625,7 @@ html:not(.js) dialog.dialogo-pagina:not([open]) { display: block; position: stat
 html:not(.js) dialog.dialogo-pagina [data-cierra] { display: none; }
 
 /* Diálogo nativo (DS.dialogo) */
-.dialogo { width: min(92vw, 420px); max-height: 85vh; padding: var(--space-14); border: 0; border-radius: var(--radius-card); background: var(--surface); color: var(--ink); box-shadow: var(--shadow-card), 0 0 0 1px var(--ring); }
+.dialogo { width: min(92%, 420px); max-height: calc(100% - 2em); padding: var(--space-14); border: 0; border-radius: var(--radius-card); background: var(--surface); color: var(--ink); box-shadow: var(--shadow-card), 0 0 0 1px var(--ring); }
 .dialogo::backdrop { background: color-mix(in srgb, var(--page) 75%, transparent); }
 .dl-cab { display: flex; align-items: center; justify-content: space-between; gap: var(--space-8); }
 .dl-t { margin: 0; font: 600 15px/20px var(--font-sans); }

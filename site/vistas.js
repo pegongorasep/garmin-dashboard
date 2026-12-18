@@ -127,9 +127,25 @@ function puedeInstalar() {
 
 /** Las ligas de ui.menu y, aparte y con su letrero, las de ui.menu_admin (Python solo la manda a quien es admin). */
 function itemsMenu() {
-  const liga = (i) => ({ texto: i.texto, href: i.url, icono: i.icono || ICONO_MENU[i.url.replace(/^\/a\/\d+/, "")] || "punto" });
+  const liga = (i) => ({ texto: i.texto, href: i.url, icono: i.icono || ICONO_MENU[i.url.replace(/^\/a\/\d+/, "")] || "punto",
+    onclick: i.url === "/salir" ? confirmarSalir : undefined });
   const adm = ui().menu_admin, propias = (ui().menu || []).filter((i) => !i.url.startsWith("/instalar") || puedeInstalar());
   return [...propias.map(liga), ...(adm ? [{ separador: true }, { titulo: adm.titulo }, ...adm.items.map(liga)] : [])];
+}
+
+/** «Salir» del ☰: pide confirmar en un diálogo y manda el mismo POST /salir que la página (sin CSRF a mano, sin JS queda la página /salir). */
+function confirmarSalir(ev) {
+  const csrf = $("app").dataset.csrf;
+  if (!csrf) return;   // sin token no hay POST posible: la liga lleva a la página de siempre
+  ev.preventDefault();
+  if (menuAbierto) ponerMenu(false, false);
+  const d = grupoDialogo(T("sitio.salir.titulo"), [h("p", {}, T("sitio.salir.texto")), h("div", { class: "botones" },
+    DS.boton(T("sitio.salir.si"), { onclick: async (e) => {
+      e.currentTarget.disabled = true;
+      try { await fetch("/salir", { method: "POST", credentials: "same-origin", body: new URLSearchParams({ csrf }) }); } catch (_) { /* sin red: la página de entrada lo dirá */ }
+      location.assign("/");   // sin sesión carga la entrada, que avisa a la app nativa (sesionCerrada)
+    } }),
+    DS.boton(T("sitio.ds.cancelar"), { variante: "sec", onclick: () => d.close() }))]);
 }
 
 let menuAbierto = false;
