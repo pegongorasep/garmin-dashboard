@@ -53,7 +53,7 @@ def test_las_cosas_caben_en_su_region_y_las_regiones_no_se_enciman():
 
 
 @con_node
-@pytest.mark.parametrize("archivo", ["vestuario.js", "corredor.js", "vista_progreso.js", "vista_grupo.js"])
+@pytest.mark.parametrize("archivo", ["vestuario.js", "corredor.js", "vista_progreso.js", "vista_grupo.js", "vista_chat.js", "vista_feed.js"])
 def test_node_check(archivo):
     r = subprocess.run(["node", "--check", str(SITE / archivo)], capture_output=True, text=True)
     assert r.returncode == 0, r.stderr[-800:]
