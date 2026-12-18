@@ -29,6 +29,7 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 from dashboard import i18n
 
+from .db import deshacer
 from .modelos import NotificacionApagada, NotificacionEnviada, Sesion, SuscripcionPush, ahora
 
 log = logging.getLogger("web.push")
@@ -270,12 +271,10 @@ def notificar_varios(db, settings, avisos: list, mandar=None) -> int:
 
 
 def _falla(db, e) -> None:
-    log.warning("push: no se pudo avisar (%s)", type(e).__name__)
     if isinstance(e, SQLAlchemyError):
-        try:
-            db.rollback()
-        except Exception:   # noqa: BLE001
-            pass
+        deshacer(db, "push: no se pudo avisar", e, log)
+    else:
+        log.warning("push: no se pudo avisar (%s)", type(e).__name__)
 
 
 def _quiere(db, usuario, tipo: str) -> bool:

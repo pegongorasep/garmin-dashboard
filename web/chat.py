@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 from dashboard import i18n
 
 from . import avisos, grupos
+from .db import deshacer
 from .deps import actual, formulario, get_db, settings as get_settings
 from .feed import EMOJIS
 from .modelos import ChatLeido, ChatMensaje, ChatReaccion, MiembroGrupo, Usuario, ahora
@@ -82,11 +83,7 @@ def auto(db: Session, autor_id: int | None, grupo_ids: list[int] | None, dato: d
         db.commit()
         return hechos
     except Exception as e:   # noqa: BLE001
-        log.warning("chat: automático (%s)", type(e).__name__)
-        try:
-            db.rollback()
-        except Exception:   # noqa: BLE001
-            pass
+        deshacer(db, "chat: automático", e, log)
         return 0
 
 

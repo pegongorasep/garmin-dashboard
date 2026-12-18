@@ -13,6 +13,7 @@ from sqlalchemy import select
 from dashboard import i18n
 
 from .atleta import crudo_de
+from .db import deshacer
 from . import grupos, hora, permisos, push
 from .modelos import Cambio, ChatLeido, Comentario, Grupo, MiembroGrupo, NotificacionEnviada, Usuario, ahora
 
@@ -95,7 +96,7 @@ def chat_mensaje(db, settings, autor: Usuario, grupo_id: int, texto: str, mandar
         return push.notificar_varios(db, settings, avisos, mandar) if avisos else 0
     except Exception as e:   # noqa: BLE001
         log.warning("avisos: chat (%s)", type(e).__name__)
-        _deshacer(db)
+        deshacer(db, "")
         return 0
 
 
@@ -117,11 +118,7 @@ def enviar_pendientes(db, settings, mandar=None) -> None:
         try:
             _cambio(db, settings, cid, mandar)
         except Exception as e:   # noqa: BLE001
-            log.warning("avisos: cambio (%s)", type(e).__name__)
-            try:
-                db.rollback()
-            except Exception:   # noqa: BLE001
-                pass
+            deshacer(db, "avisos: cambio", e, log)
 
 
 def _cambio(db, settings, cambio_id: int, mandar) -> None:
@@ -193,11 +190,7 @@ def _sesion_cumplida(db, settings, u: Usuario, actividad: dict, ahora_utc) -> bo
             return False
         return cumple_sesion(calculo.calcular_base(db, u, ahora_utc), actividad)
     except Exception as e:   # noqa: BLE001
-        log.warning("avisos: sesión de la corrida (%s)", type(e).__name__)
-        try:
-            db.rollback()
-        except Exception:   # noqa: BLE001
-            pass
+        deshacer(db, "avisos: sesión de la corrida", e, log)
         return False
 
 
@@ -267,7 +260,7 @@ def chat_celebraciones(db, request, u: Usuario, hoy: date) -> int:
         return n
     except Exception as e:   # noqa: BLE001
         log.warning("avisos: celebraciones del chat (%s)", type(e).__name__)
-        _deshacer(db)
+        deshacer(db, "")
         return 0
 
 
@@ -284,7 +277,7 @@ def chat_actividades(db, u: Usuario, acts: list, hoy: date) -> int:
         return n
     except Exception as e:   # noqa: BLE001
         log.warning("avisos: actividades del chat (%s)", type(e).__name__)
-        _deshacer(db)
+        deshacer(db, "")
         return 0
 
 
@@ -354,15 +347,8 @@ def actividad_grupo(db, settings, usuario: Usuario, acts: list, hoy: date, manda
         return push.notificar_varios(db, settings, avisos, mandar) if avisos else 0
     except Exception as e:   # noqa: BLE001
         log.warning("avisos: actividad de grupo (%s)", type(e).__name__)
-        _deshacer(db)
+        deshacer(db, "")
         return 0
-
-
-def _deshacer(db) -> None:
-    try:
-        db.rollback()
-    except Exception:   # noqa: BLE001
-        pass
 
 
 def _paradas_de(pais: str, ruta_id: str, sentido: str, idioma: str) -> dict | None:
@@ -443,7 +429,7 @@ def ciudades(db, settings, usuario: Usuario, acts: list, hoy: date, mandar=None)
         return push.notificar_varios(db, settings, avisos, mandar) if avisos else 0
     except Exception as e:   # noqa: BLE001
         log.warning("avisos: ciudades del grupo (%s)", type(e).__name__)
-        _deshacer(db)
+        deshacer(db, "")
         return 0
 
 
@@ -462,7 +448,7 @@ def avisar_actividad(db, request, u: Usuario, acts: list) -> None:
         actividad_grupo(db, st.settings, u, acts, hoy, st.mandar_push)
     except Exception as e:   # noqa: BLE001
         log.warning("avisos: grupo (%s)", type(e).__name__)
-        _deshacer(db)
+        deshacer(db, "")
 
 
 def actividades_de_garmin(actividades: list, previas: set) -> list:
@@ -541,12 +527,8 @@ def semana(db, settings, ahora_utc=None, ensayo: bool = False, mandar=None) -> d
             if not ensayo and push.notificar_varios(db, settings, [aviso_semana(u, *p)], mandar):
                 cuentas["avisadas"] += 1
         except Exception as e:   # noqa: BLE001
-            log.warning("avisos: semana (%s)", type(e).__name__)
             cuentas["errores"] += 1
-            try:
-                db.rollback()
-            except Exception:   # noqa: BLE001
-                pass
+            deshacer(db, "avisos: semana", e, log)
     return cuentas
 
 
@@ -606,10 +588,6 @@ def domingo(db, settings, ahora_utc=None, ensayo: bool = False, mandar=None) -> 
             if ts and not ensayo and push.notificar_varios(db, settings, [aviso_domingo(u, ts)], mandar):
                 cuentas["avisadas"] += 1
         except Exception as e:   # noqa: BLE001
-            log.warning("avisos: domingo (%s)", type(e).__name__)
             cuentas["errores"] += 1
-            try:
-                db.rollback()
-            except Exception:   # noqa: BLE001
-                pass
+            deshacer(db, "avisos: domingo", e, log)
     return cuentas

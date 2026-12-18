@@ -5,6 +5,8 @@ aunque su petición esté esperando hilo (de `actual` a la ruta). Con un tope ba
 hilo a quienes las tienen. Por eso: 5 conexiones fijas y hasta 40 extra (se cierran al devolverse). Cloud Run admite 80
 peticiones a la vez: con 45 conexiones no alcanza para trabarse (harían falta 45 retenidas + 40 hilos esperando). Neon con
 pooler las admite de sobra."""
+import logging
+
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
@@ -20,3 +22,13 @@ def crear_motor(url: str):
 
 def crear_sesiones(motor) -> sessionmaker:
     return sessionmaker(bind=motor, expire_on_commit=False)
+
+
+def deshacer(db, donde: str, e: BaseException | None = None, log: logging.Logger | None = None) -> None:
+    """Rollback que nunca truena. Con `e`, deja `donde (TipoDeError)` en el log (pasa el `log` del módulo para conservar su nombre)."""
+    if e is not None:
+        (log or logging.getLogger(__name__)).warning("%s (%s)", donde, type(e).__name__)
+    try:
+        db.rollback()
+    except Exception:   # noqa: BLE001
+        pass
