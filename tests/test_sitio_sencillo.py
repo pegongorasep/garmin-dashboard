@@ -50,7 +50,7 @@ def test_chat_chiquito_conserva_lo_escrito_y_el_foco_al_repintar():
     fn = src[i:src.index("\n}\n", src.index("function sencilloChatChico(")) + 3]
     js = """
 const T = (k) => k, grupoCache = { lista: [] }, chatPonerGlobitos = () => {}, chatPost = async () => ({ texto: "x" });
-const chatChicoAbrir = () => "", chatTextoError = () => "", sencilloMensajeChico = (m) => m;
+const chatChicoNuevos = () => "", chatTextoError = () => "", sencilloMensajeChico = (m) => m;
 const nuevaCaja = () => { const c = new EventTarget(); c.value = ""; return c; };
 const DS = { chatChico: (o) => { const campo = nuevaCaja(), n = { dataset: {}, isConnected: true, poner() {}, caja: { querySelector: () => campo, foco: () => { n.foco = true; } } };
   n.opts = o; n.campo = campo; return n; } };

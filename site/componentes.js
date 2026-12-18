@@ -840,18 +840,22 @@ const DS = (() => {
   };
 
   /** Chat chiquito de las tarjetas de Viajes: SIEMPRE mide lo mismo (dos renglones reservados con 0, 1 o 2 mensajes), «Abrir chat» y la caja para escribir.
-   *  Recibe { mensajes (nodos ya armados con burbujaChat/chatAuto; null = aún sin datos), vacio (texto tenue con 0 mensajes), abrir (texto del botón), etiqueta,
-   *  alAbrir() (tocar los mensajes o «Abrir chat»), caja (las opciones de chatCaja) }. El nodo trae `poner(mensajes, abrir)` (deja los últimos dos; el más viejo sale; `undefined` = no tocar los mensajes), `caja`. */
-  const chatChico = ({ mensajes = null, vacio = "", abrir = "", etiqueta = "", alAbrir, caja = {} } = {}) => {
+   *  Es un bloque aparte (línea arriba, fondo suave) con su encabezado (ícono + `titulo`, y a la derecha «N nuevos»).
+   *  Recibe { mensajes (nodos ya armados con burbujaChat/chatAuto; null = aún sin datos), vacio (texto tenue con 0 mensajes), titulo (encabezado), abrir (texto del botón), etiqueta,
+   *  alAbrir() (tocar los mensajes o «Abrir chat»), caja (las opciones de chatCaja) }. El nodo trae `poner(mensajes, nuevos)` (deja los últimos dos; el más viejo sale;
+   *  `undefined` = no tocar los mensajes; `nuevos` = texto de «N nuevos», "" lo quita, `undefined` no lo toca), `caja`. */
+  const chatChico = ({ mensajes = null, vacio = "", titulo = "", abrir = "", etiqueta = "", alAbrir, caja = {} } = {}) => {
     const lista = h("div", { class: "chc-lista", role: "link", tabindex: "0", "aria-label": etiqueta,
       onclick: () => alAbrir && alAbrir(), onkeydown: (ev) => { if (ev.key === "Enter" && alAbrir) { ev.preventDefault(); alAbrir(); } } });
     const pie = boton(abrir, { variante: "texto", chico: true, onclick: () => alAbrir && alAbrir() });
     pie.classList.add("chc-abrir");
     const cajaNodo = chatCaja(caja);
-    const nodo = h("div", { class: "chat-chico" }, lista, pie, cajaNodo);
+    const nuevos = h("span", { class: "chc-nuevos" });
+    const cab = h("div", { class: "chc-cab" }, ico("personas"), h("span", { class: "chc-titulo" }, titulo), nuevos);
+    const nodo = h("div", { class: "chat-chico" }, cab, lista, pie, cajaNodo);
     nodo.caja = cajaNodo;
-    nodo.poner = (msgs, textoAbrir) => {
-      if (textoAbrir != null) pie.textContent = textoAbrir;
+    nodo.poner = (msgs, textoNuevos) => {
+      if (textoNuevos != null) nuevos.textContent = textoNuevos;
       if (msgs !== undefined) lista.replaceChildren(...(msgs == null ? [] : msgs.length ? msgs.slice(-2).map((n) => h("div", { class: "chc-fila" }, n)) : [h("p", { class: "chc-vacio" }, vacio)]));
     };
     nodo.poner(mensajes);

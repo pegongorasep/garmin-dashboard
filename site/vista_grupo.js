@@ -352,13 +352,13 @@ async function cargarCorridasGrupo(id) {
 
 // ---- Chat del grupo (#juntos/<id>/chat): la API (web/chat.py) decide todo; aquí solo se pinta y se pregunta por mensajes nuevos ----
 const chatSinLeer = (id) => { const x = (grupoCache.lista || []).find((y) => String(y.id) === String(id)); return x ? x.sin_leer || 0 : 0; };
-const chatChicoAbrir = (n) => (n > 0 ? T("sitio.chico.abrir_n", { n }) : T("sitio.chico.abrir"));
+const chatChicoNuevos = (n) => (n > 0 ? T("sitio.chico.nuevos", { n }) : "");
 /** Las iniciales (hasta dos) de un nombre, para el avatar de una burbuja. */
 const chatIniciales = (nombre) => nombre.split(/\s+/).filter(Boolean).slice(0, 2).map((x) => x[0].toUpperCase()).join("") || "?";
 /** Pone en todos los globitos de la pantalla (pestaña Chat, «Tus grupos», tarjeta del modo sencillo) lo que dice la lista en caché. */
 function chatPonerGlobitos() {
   document.querySelectorAll(".globito[data-grupo]").forEach((el) => { const n = chatSinLeer(el.dataset.grupo); DS.globito.poner(el, n, T("sitio.chat.sin_leer", { n })); });
-  document.querySelectorAll(".chat-chico[data-grupo]").forEach((el) => el.poner(undefined, chatChicoAbrir(chatSinLeer(el.dataset.grupo))));   // «Abrir chat · N nuevos» de las tarjetas de Viajes
+  document.querySelectorAll(".chat-chico[data-grupo]").forEach((el) => el.poner(undefined, chatChicoNuevos(chatSinLeer(el.dataset.grupo))));   // «N nuevos» del encabezado del chat chico de las tarjetas de Viajes
   pintarPuntoViajes();
 }
 /** Vuelve a pedir la lista de grupos (trae `sin_leer`) y actualiza los globitos; los fallos se ignoran. */

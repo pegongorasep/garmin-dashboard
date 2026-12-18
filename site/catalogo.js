@@ -384,13 +384,13 @@ def("Grupo", "Burbujas del chat", "DS.burbujaChat()", "Mensajes del grupo: los t
     DS.burbujaChat({ nombre: "Luis", iniciales: "L", color: 3, borrado: true, textoBorrado: "Mensaje borrado" })));
 def("Grupo", "Caja del chat", "DS.chatCaja()", "Donde se escribe: crece hasta 4 líneas, el contador «n/500» solo se ve cerca del límite (su lugar está reservado), Enter envía y Mayús+Enter hace un salto (en el teléfono, Enter hace un salto). Si falla el envío el texto se queda y sale un aviso pequeño.",
   DS.chatCaja({ max: 500, etiqueta: "Mensaje para el grupo", placeholder: "Escribe un mensaje", enviarTxt: "Enviar", onEnviar: async () => {} }));
-def("Grupo", "Chat chiquito", "DS.chatChico()", "El chat de las tarjetas de Viajes: siempre mide lo mismo (dos renglones reservados aunque haya 0 o 1 mensajes; con 0, un texto tenue), con «Abrir chat · N nuevos» y la caja para escribir. Al enviar, el mensaje entra abajo y el más viejo sale. Tocar los mensajes o «Abrir chat» abre el chat completo; los avisos automáticos son tarjetitas (DS.chatAuto) y los mensajes de persona, burbujas de una línea con «…».",
+def("Grupo", "Chat chiquito", "DS.chatChico()", "El chat de las tarjetas de Viajes: siempre mide lo mismo (dos renglones reservados aunque haya 0 o 1 mensajes; con 0, un texto tenue), con su encabezado («Chat del grupo» y «N nuevos» a la derecha), «Abrir chat» y la caja para escribir, todo en un bloque aparte (línea arriba y fondo suave). Al enviar, el mensaje entra abajo y el más viejo sale. Tocar los mensajes o «Abrir chat» abre el chat completo; los avisos automáticos son tarjetitas (DS.chatAuto) y los mensajes de persona, burbujas de una línea con «…».",
   h("div", {},
-    DS.chatChico({ mensajes: [DS.chatAuto({ texto: "Luis corrió 5.2 km" }), DS.burbujaChat({ nombre: "Ana", iniciales: "A", color: 1, texto: "Ana: ¿Salimos mañana a las 6? Hace fresco, ojo con la ropa", mostrarAutor: true })],
-      vacio: "Aún no hay mensajes", abrir: "Abrir chat · 2 nuevos", etiqueta: "Últimos mensajes del grupo", alAbrir: () => {},
-      caja: { max: 500, etiqueta: "Mensaje para el grupo", placeholder: "Escribe un mensaje", enviarTxt: "Enviar", onEnviar: async () => {} } }),
+    (() => { const c = DS.chatChico({ titulo: "Chat del grupo", mensajes: [DS.chatAuto({ texto: "Luis corrió 5.2 km" }), DS.burbujaChat({ nombre: "Ana", iniciales: "A", color: 1, texto: "Ana: ¿Salimos mañana a las 6? Hace fresco, ojo con la ropa", mostrarAutor: true })],
+      vacio: "Aún no hay mensajes", abrir: "Abrir chat", etiqueta: "Últimos mensajes del grupo", alAbrir: () => {},
+      caja: { max: 500, etiqueta: "Mensaje para el grupo", placeholder: "Escribe un mensaje", enviarTxt: "Enviar", onEnviar: async () => {} } }); c.poner(undefined, "2 nuevos"); return c; })(),
     h("div", { style: "height: var(--space-10)" }),
-    DS.chatChico({ mensajes: [], vacio: "Aún no hay mensajes", abrir: "Abrir chat", etiqueta: "Últimos mensajes del grupo", alAbrir: () => {},
+    DS.chatChico({ titulo: "Chat del grupo", mensajes: [], vacio: "Aún no hay mensajes", abrir: "Abrir chat", etiqueta: "Últimos mensajes del grupo", alAbrir: () => {},
       caja: { max: 500, etiqueta: "Mensaje para el grupo", placeholder: "Escribe un mensaje", enviarTxt: "Enviar", onEnviar: async () => {} } })));
 def("Grupo", "Comentarios de una actividad", "DS.panelComentarios()", "Dentro del detalle abierto de una actividad: la lista (solo texto plano), la caja con contador de 280 y la línea de quién los ve. `nodo.pintar({ items })` la llena. Va con el botón 💬 de la fila de reacciones (DS.botonComentarios) y, en las pestañas, con el puntito de «nuevo» (item `punto`, `nuevo`).",
   (() => {

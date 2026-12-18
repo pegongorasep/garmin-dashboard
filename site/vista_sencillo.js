@@ -104,7 +104,7 @@ let focoChico = null;         // el grupo cuya caja tenía el foco
 function sencilloChatChico(id) {
   const alAbrir = () => { location.hash = `#juntos/${id}/chat`; };
   const entrada = () => (grupoCache.lista || []).find((x) => x.id === id);
-  const chico = DS.chatChico({ mensajes: null, vacio: T("sitio.chico.vacio"), abrir: T("sitio.chico.abrir"), etiqueta: T("sitio.chico.mensajes"), alAbrir,
+  const chico = DS.chatChico({ mensajes: null, vacio: T("sitio.chico.vacio"), titulo: T("sitio.chico.titulo"), abrir: T("sitio.chico.abrir"), etiqueta: T("sitio.chico.mensajes"), alAbrir,
     caja: { max: 500, etiqueta: T("sitio.chat.escribir"), placeholder: T("sitio.chat.placeholder"), enviarTxt: T("sitio.chat.enviar"),
       onEnviar: async (texto) => {
         let m;
@@ -112,7 +112,7 @@ function sencilloChatChico(id) {
         delete borradoresChico[id];
         const x = entrada();
         if (x) { x.chat = { ultimos: [...((x.chat && x.chat.ultimos) || []), m].slice(-2), sin_leer: 0 }; x.sin_leer = 0; }
-        chico.poner(x ? x.chat.ultimos.map(sencilloMensajeChico) : [sencilloMensajeChico(m)], chatChicoAbrir(0));
+        chico.poner(x ? x.chat.ultimos.map(sencilloMensajeChico) : [sencilloMensajeChico(m)], chatChicoNuevos(0));
         chatPonerGlobitos();
       } } });
   const campo = chico.caja.querySelector("textarea");
@@ -123,8 +123,8 @@ function sencilloChatChico(id) {
     campo.addEventListener("focusout", () => setTimeout(() => { if (chico.isConnected && focoChico === id) focoChico = null; }));   // al quitar el nodo en un repintado no cuenta
     if (focoChico === id) queueMicrotask(() => { if (chico.isConnected) chico.caja.foco(); });   // ya montado: devuelve el foco
   }
-  chico.dataset.grupo = String(id);   // chatPonerGlobitos actualiza su «Abrir chat · N nuevos»
-  chico.llenar = () => { const x = entrada(); if (x && x.chat) chico.poner(x.chat.ultimos.map(sencilloMensajeChico), chatChicoAbrir(x.sin_leer || 0)); };
+  chico.dataset.grupo = String(id);   // chatPonerGlobitos actualiza su «N nuevos»
+  chico.llenar = () => { const x = entrada(); if (x && x.chat) chico.poner(x.chat.ultimos.map(sencilloMensajeChico), chatChicoNuevos(x.sin_leer || 0)); };
   return chico;
 }
 
