@@ -11,14 +11,14 @@ def dar_interruptor(web_ctx, correo):
         db.commit()
 
 
-def test_sin_interruptor_no_trae_chat(web_ctx):
+def test_sin_interruptor_no_trae_chat(web_ctx, regla_vieja):
     a, b, c, gid = tres(web_ctx)
     post(b, f"/api/grupos/{gid}/chat", texto="hola")
     lista = a.get("/api/grupos").json()
     assert "chat" not in lista[0] and lista[0]["sin_leer"] == 1
 
 
-def test_con_interruptor_trae_los_ultimos(web_ctx):
+def test_con_interruptor_trae_los_ultimos(web_ctx, regla_vieja):
     a, b, c, gid = tres(web_ctx)
     dar_interruptor(web_ctx, "a@x.com")
     assert a.get("/api/grupos").json()[0]["chat"] == {"ultimos": [], "sin_leer": 0}
@@ -44,7 +44,7 @@ def test_ver_no_marca_leido_y_contestar_si(web_ctx):
     assert x["chat"]["sin_leer"] == 0 and [m["texto"] for m in x["chat"]["ultimos"]] == ["hola", "va"]
 
 
-def test_orden_nuevo_por_mensaje_y_tu_viaje_al_final(web_ctx):
+def test_orden_nuevo_por_mensaje_y_tu_viaje_al_final(web_ctx, regla_vieja):
     m = mundo(web_ctx)
     g2 = grupo(m, "Alfa", "Ana", "Dora")
     m.elegir("progreso")                       # Los Fieras: Beto corre el 21
@@ -69,7 +69,7 @@ def test_actividad_grupos_es_pura():
     assert viaje_sencillo.actividad_grupos({1: [10, 11], 2: [12], 3: []}, {10: 2, 11: 1, 12: 5}, {2: 1, 3: 4}) == {1: 3, 2: 6, 3: 4}
 
 
-def test_el_grupo_con_mas_actividad_va_primero_aunque_el_otro_tenga_lo_mas_nuevo(web_ctx):
+def test_el_grupo_con_mas_actividad_va_primero_aunque_el_otro_tenga_lo_mas_nuevo(web_ctx, regla_vieja):
     m = mundo(web_ctx)
     g2 = grupo(m, "Alfa", "Ana", "Dora")
     m.elegir("progreso")

@@ -59,7 +59,7 @@ def test_lista_solo_columnas_y_atrasados(web_ctx):
         assert secreto not in t
 
 
-def test_permiso_de_ver_el_sistema_de_diseno(web_ctx):
+def test_permiso_de_ver_el_sistema_de_diseno(web_ctx, regla_vieja):
     admin_id, cl = admin_listo(web_ctx)
     b, cl_b = listo(web_ctx, "b@x.com")
     assert cl_b.get("/diseno").status_code == 404

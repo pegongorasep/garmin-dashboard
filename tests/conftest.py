@@ -81,3 +81,11 @@ def gh_con_secretos(gh, ctx):
     f = ConSecretos()
     ctx.app.state.github_app = f
     return f
+
+
+@pytest.fixture
+def regla_vieja(monkeypatch):
+    """V7: `interruptor.viajes` ya es True para todos. Las pruebas de los caminos sin Viajes (los que V8 borra) piden la regla
+    de la prueba (solo admins y cuentas `.test`) para seguir cubriéndolos hasta entonces."""
+    from web import auth, interruptor
+    monkeypatch.setattr(interruptor, "viajes", lambda u: bool(u.es_admin) or auth.es_correo_prueba(u.correo))

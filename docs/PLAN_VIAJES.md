@@ -181,6 +181,7 @@ La cuenta regresiva, el aviso de zonas y el de repetir se quedan en Semana. En `
 - `interruptor.viajes` regresa `True` para todos. Quien estaba en modo sencillo queda en Viajes sin Entreno (si no
   tiene plan ni corridas) y conserva su letra.
 - Se publica y Pedro revisa con una cuenta suya y una de prueba de quien solo camina.
+- Hecho 2026-12-17 (v275): `interruptor.viajes` regresa `True`; los `if` siguen hasta V8.
 
 ## V8 · Limpieza (obligatoria)
 

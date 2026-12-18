@@ -31,7 +31,7 @@ def _contar(ctx, cl, ruta):
     return len(consultas)
 
 
-def test_consultas_de_las_peticiones_calientes(web_ctx):
+def test_consultas_de_las_peticiones_calientes(web_ctx, regla_vieja):
     _, valor = _cuenta_llena(web_ctx, "ana@ejemplo.com")   # sin el interruptor de Viajes (las .test lo tienen y hacen consultas de más)
     cl = web_ctx.cliente()
     cl.cookies.set(auth.COOKIE_SESION, valor)

@@ -41,7 +41,7 @@ def mundo(web_ctx):
     return m
 
 
-def test_varios_grupos_en_su_orden(web_ctx):
+def test_varios_grupos_en_su_orden(web_ctx, regla_vieja):
     m = mundo(web_ctx)
     g2 = grupo(m, "Alfa", "Ana", "Dora")
     g3 = grupo(m, "Zeta", "Ana", "Beto")                  # sin viaje, Ana administra
@@ -69,7 +69,7 @@ def test_varios_grupos_en_su_orden(web_ctx):
     assert validar.problemas({"ui": {"sencillo": r}}) == [] or "ui.sencillo" not in " ".join(validar.problemas({"ui": {"sencillo": r}}))
 
 
-def test_grupo_sin_ruta_tras_abandonar(web_ctx):
+def test_grupo_sin_ruta_tras_abandonar(web_ctx, regla_vieja):
     m = mundo(web_ctx)
     m.elegir("progreso")
     cl = m.cl["Ana"]
@@ -78,7 +78,7 @@ def test_grupo_sin_ruta_tras_abandonar(web_ctx):
     assert sencillo(m, "Beto")["viajes"] == [{"tipo": "grupo", "grupo_id": m.gid, "estado": "sin_ruta", "admin": False}]
 
 
-def test_viaje_personal_ordena_y_decide_puede_empezar(web_ctx):
+def test_viaje_personal_ordena_y_decide_puede_empezar(web_ctx, regla_vieja):
     m = mundo(web_ctx)
     g2 = grupo(m, "Alfa", "Ana", "Dora")
     m.elegir("progreso", gid=g2)
@@ -101,7 +101,7 @@ def test_sin_grupos(web_ctx):
     assert sencillo(m, "Dora") == {"viajes": [], "puede_empezar": True}
 
 
-def test_pocas_consultas_no_por_grupo(web_ctx):
+def test_pocas_consultas_no_por_grupo(web_ctx, regla_vieja):
     m = mundo(web_ctx)
     m.elegir("progreso")   # con algo en camino (lo que cuesta) y luego tres grupos más
     cuentas = []
@@ -123,7 +123,7 @@ def test_pocas_consultas_no_por_grupo(web_ctx):
     assert cuentas[0] == cuentas[1] <= 4   # nada por grupo ni por miembro
 
 
-def test_data_json_solo_en_sencillo_y_propio(web_ctx):
+def test_data_json_solo_en_sencillo_y_propio(web_ctx, regla_vieja):
     uid, cl = listo(web_ctx, "a@x.com")
     assert "sencillo" not in cl.get("/data.json").json()["ui"]   # completo
     post(cl, "/modo", uso="sencillo")
@@ -144,7 +144,7 @@ def test_data_json_solo_en_sencillo_y_propio(web_ctx):
     assert "sencillo" not in coach.get(f"/a/{uid}/data.json").json()["ui"]
 
 
-def test_letra_y_modo_en_el_html(web_ctx):
+def test_letra_y_modo_en_el_html(web_ctx, regla_vieja):
     uid, cl = listo(web_ctx)
     inicio = cl.get("/").text
     assert "data-letra" not in inicio and "data-modo" not in inicio   # completo

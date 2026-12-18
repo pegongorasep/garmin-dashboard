@@ -271,7 +271,7 @@ def _dos(web_ctx):
     return a, b, gid, ua, ub
 
 
-def test_api_requiere_sesion_y_miembro(web_ctx):
+def test_api_requiere_sesion_y_miembro(web_ctx, regla_vieja):
     a, b, gid, ua, ub = _dos(web_ctx)
     anon = web_ctx.cliente()
     assert anon.get("/api/grupos").status_code == 401 and anon.get(f"/api/grupos/{gid}").status_code == 401
@@ -440,7 +440,7 @@ def test_semana_monitos_orden_lineas_y_privacidad(web_ctx):
     assert r[4]["km"] == "" and r[4]["ses"] == ""   # no comparte actividades: sin números
 
 
-def test_monitos_con_lineas_solo_con_el_interruptor(web_ctx):
+def test_monitos_con_lineas_solo_con_el_interruptor(web_ctx, regla_vieja):
     a, b, gid, ua, ub = _dos(web_ctx)
     assert all("km" not in x and "ses" not in x for x in a.get(f"/api/grupos/{gid}").json()["monitos"])
     with web_ctx.sesiones() as db:

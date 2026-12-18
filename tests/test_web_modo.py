@@ -15,7 +15,7 @@ def urls(cl, ruta="/data.json"):
     return [i["url"] for i in cl.get(ruta).json()["ui"]["menu"]]
 
 
-def test_cuenta_nueva_ve_la_pregunta_tras_el_perfil(web_ctx):
+def test_cuenta_nueva_ve_la_pregunta_tras_el_perfil(web_ctx, regla_vieja):
     uid, cl = usuario_sin_nombre(web_ctx)
     r = enviar(cl)
     assert r.status_code == 303 and r.headers["location"] == "/modo?primera=1"
@@ -44,7 +44,7 @@ def test_cuenta_vieja_no_ve_la_pregunta(web_ctx):
     assert r.headers["location"] == "/perfil?ok=1"
 
 
-def test_cambiar_de_modo_ida_y_vuelta(web_ctx):
+def test_cambiar_de_modo_ida_y_vuelta(web_ctx, regla_vieja):
     uid, cl = listo(web_ctx)
     ui = cl.get("/data.json").json()["ui"]
     assert ui["modo"] == "completo" and "letra" not in ui

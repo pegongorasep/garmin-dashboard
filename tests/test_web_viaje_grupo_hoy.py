@@ -278,7 +278,7 @@ def pausa(m, quien, gid=None):
         db.commit()
 
 
-def test_cabezas_la_propia_primero_y_las_dos_con_mas_km_de_la_semana(web_ctx):
+def test_cabezas_la_propia_primero_y_las_dos_con_mas_km_de_la_semana(web_ctx, regla_vieja):
     nombres = ("Ana", "Beto", "Carla", "Dani", "Eli")
     m = Mundo(web_ctx, nombres, dia_ini=25)   # miércoles: la semana empieza el lunes 23
     m.corre("Beto", 22, 30.0)                  # domingo anterior: no cuenta
@@ -324,7 +324,7 @@ def test_cabezas_con_viaje_usan_su_color_y_cada_grupo_el_suyo(m):
     assert lista(m)[m.gid]["cabezas"] == [{"foto": None, "color": c["Ana"]}]
 
 
-def test_cabezas_pide_los_km_una_sola_vez(m, monkeypatch):
+def test_cabezas_pide_los_km_una_sola_vez(m, monkeypatch, regla_vieja):
     otro_grupo(m, "Otros", "Carla", "Ana")
     llamadas = []
     real = viaje_km.de_personas
@@ -345,7 +345,7 @@ def test_cabezas_sin_km_gana_la_foto_como_en_los_cabezones(web_ctx):
 
 # --- las caritas del selector de grupos de Viajes (`GET /api/grupos` › `caras`) ---------------------------------------------------------
 
-def test_caras_del_selector_sin_ti_las_que_mas_corren_y_mas_n(web_ctx):
+def test_caras_del_selector_sin_ti_las_que_mas_corren_y_mas_n(web_ctx, regla_vieja):
     m = Mundo(web_ctx, ("Ana", "Beto", "Carla", "Dani", "Eli", "Fer"), dia_ini=25)
     m.corre("Ana", 23, 50.0)                   # quien mira: nunca sale
     m.corre("Fer", 23, 9.0)

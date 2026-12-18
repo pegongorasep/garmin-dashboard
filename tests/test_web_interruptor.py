@@ -26,10 +26,10 @@ def _cliente(ctx, valor):
 
 def test_la_regla_del_interruptor():
     normal, admin, prueba = (Usuario(correo=c, es_admin=a) for c, a in (("n@ejemplo.com", False), ("a@ejemplo.com", True), ("p@prueba.test", False)))
-    assert [interruptor.viajes(u) for u in (normal, admin, prueba)] == [False, True, True]
+    assert [interruptor.viajes(u) for u in (normal, admin, prueba)] == [True, True, True]   # V7: todos
 
 
-def test_sin_interruptor_la_app_es_igual_que_antes(web_ctx):
+def test_sin_interruptor_la_app_es_igual_que_antes(web_ctx, regla_vieja):
     _, valor = _sesion(web_ctx, "normal@ejemplo.com")
     cl = _cliente(web_ctx, valor)
     ui = cl.get("/data.json").json()["ui"]
@@ -103,14 +103,14 @@ def test_menu_viajes_sin_plan_ofrece_hacerlo_y_con_plan_no(web_ctx):
     assert sin.index("/plan/nuevo") == con.index("/aprende") and "/plan/nuevo" not in con
 
 
-def test_sin_interruptor_el_menu_es_el_de_hoy(web_ctx):
+def test_sin_interruptor_el_menu_es_el_de_hoy(web_ctx, regla_vieja):
     from web import calculo
     _, valor = _sesion(web_ctx, "normal6@ejemplo.com")
     ui = _cliente(web_ctx, valor).get("/data.json").json()["ui"]
     assert ui["menu"] == calculo.menu_de("es") and "menu_admin" not in ui and "letra" not in ui
 
 
-def test_letra_para_quien_tiene_el_interruptor(web_ctx):
+def test_letra_para_quien_tiene_el_interruptor(web_ctx, regla_vieja):
     _, valor = _sesion(web_ctx, "letra6@prueba.test", letra="grande")
     cl = _cliente(web_ctx, valor)
     assert cl.get("/data.json").json()["ui"]["letra"] == "grande"
@@ -120,7 +120,7 @@ def test_letra_para_quien_tiene_el_interruptor(web_ctx):
     assert "data-letra" not in _cliente(web_ctx, otro).get("/").text
 
 
-def test_ajustes_trae_el_renglon_de_letra_solo_con_interruptor(web_ctx):
+def test_ajustes_trae_el_renglon_de_letra_solo_con_interruptor(web_ctx, regla_vieja):
     _, valor = _sesion(web_ctx, "aj6@prueba.test")
     _, otro = _sesion(web_ctx, "aj6n@ejemplo.com")
     assert "/letra?volver=ajustes" in _cliente(web_ctx, valor).get("/ajustes").text
@@ -133,7 +133,7 @@ def test_ajustes_trae_el_renglon_de_letra_solo_con_interruptor(web_ctx):
     assert r.status_code == 303 and r.headers["location"] == "/ajustes"
 
 
-def test_primer_inicio_con_interruptor_va_a_instalar_y_sin_el_a_modo(web_ctx):
+def test_primer_inicio_con_interruptor_va_a_instalar_y_sin_el_a_modo(web_ctx, regla_vieja):
     from tests.test_web_perfil import enviar, usuario_sin_nombre
     _, cl = usuario_sin_nombre(web_ctx, "p6@prueba.test")
     assert enviar(cl).headers["location"] == "/instalar?siguiente=/"

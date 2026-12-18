@@ -16,7 +16,7 @@ def test_ajustes_uso_ya_no_existe(web_ctx):
     assert cl.post("/ajustes/uso", data={"csrf": token(cl)}).status_code in (404, 405)
 
 
-def test_persona_solo_cuerpo_migrada_conserva_mediciones_y_ve_todo(web_ctx):
+def test_persona_solo_cuerpo_migrada_conserva_mediciones_y_ve_todo(web_ctx, regla_vieja):
     """La migración 0019 deja uso NULL y sin_plan; sus mediciones se quedan y el data.json trae todo (no el mínimo de antes)."""
     from dashboard import validar
     uid, cl = nuevo(web_ctx, uso="cuerpo")

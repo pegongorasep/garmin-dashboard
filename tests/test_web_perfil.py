@@ -24,7 +24,7 @@ def enviar(cl, nombre="Luis", apellido="Pérez", foto=None, acepto="on", **extra
     return cl.post("/perfil", data={"csrf": tk, "nombre": nombre, "apellido": apellido, **({"acepto": acepto} if acepto else {}), **extra}, files=archivos)
 
 
-def test_cuenta_existente_va_a_perfil_una_sola_vez(web_ctx):
+def test_cuenta_existente_va_a_perfil_una_sola_vez(web_ctx, regla_vieja):
     uid, cl = usuario_sin_nombre(web_ctx)
     assert cl.get("/").headers["location"] == "/perfil"
     assert cl.get("/bienvenida").headers["location"] == "/perfil"
@@ -121,7 +121,7 @@ def test_el_avatar_sin_foto_muestra_iniciales_y_clase_de_color(web_ctx):
     assert f'src="/perfil/foto/{uid}"' in cl.get("/perfil").text
 
 
-def test_invitacion_perfil_inicio_sin_pasar_por_bienvenida(web_ctx):
+def test_invitacion_perfil_inicio_sin_pasar_por_bienvenida(web_ctx, regla_vieja):
     from web.modelos import Consentimiento
     from web.privacidad import VERSION_AVISO
     uid, cl = usuario_sin_nombre(web_ctx, "i@x.com")

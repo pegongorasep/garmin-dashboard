@@ -15,7 +15,7 @@ def nombres(lista):
     return [x["nombre"] for x in lista]
 
 
-def test_sin_viaje_tu_y_quienes_mas_llevan_esta_semana_todos_con_turno(web_ctx):
+def test_sin_viaje_tu_y_quienes_mas_llevan_esta_semana_todos_con_turno(web_ctx, regla_vieja):
     m = Mundo(web_ctx, NOMBRES)
     for n, km in zip(NOMBRES, (0, 3, 0, 9, 0.5, 7, 0)):
         if km:

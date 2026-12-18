@@ -243,7 +243,7 @@ def test_inbody_de_otro_usuario_404(web_ctx):
     assert "2026-11-20" not in cl_b.get("/cuerpo").text
 
 
-def test_el_menu_de_la_web_es_corto(web_ctx):
+def test_el_menu_de_la_web_es_corto(web_ctx, regla_vieja):
     _, cl = listo(web_ctx)
     urls = [i["url"] for i in cl.get("/data.json").json()["ui"]["menu"]]
     assert urls == ["/ajustes", "/aprende", "/instalar?ver=1", "/modo", "/salir"]

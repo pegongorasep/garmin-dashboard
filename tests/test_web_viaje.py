@@ -388,7 +388,7 @@ CLAVES_SELLO = {"id", "ruta", "nombre", "dibujo", "km", "hecho", "fecha", "grupo
                 "idas", "regresos", "dorado", "numero", "cuentas", "inicio", "de_paso"}
 
 
-def test_pasaporte_vacio_trae_un_hueco_por_ruta_personal_y_lista_blanca(web_ctx):
+def test_pasaporte_vacio_trae_un_hueco_por_ruta_personal_y_lista_blanca(web_ctx, regla_vieja):
     uid, cl = listo(web_ctx)
     p = cl.get("/api/viaje").json()["pasaporte"]
     assert set(p) == CLAVES_PAS and p["total"] == 0 and p["texto_total"] == "0 sellos" and p["orden"] == []
@@ -1044,7 +1044,7 @@ def test_monito_en_un_sello_de_grupo_y_consultas_constantes(web_ctx):
 
 
 # --- Viajes V5: `por_ganar` solo con interruptor ---------------------------------------------------------------------------------
-def test_pasaporte_por_ganar_solo_con_interruptor(web_ctx):
+def test_pasaporte_por_ganar_solo_con_interruptor(web_ctx, regla_vieja):
     uid, cl = listo(web_ctx, "v5@x.test")   # cuenta .test: tiene el interruptor
     elegir(cl, "izamal")
     sellos = {x["ruta"]: x for x in cl.get("/api/viaje").json()["pasaporte"]["hojas"][0]["sellos"]}
