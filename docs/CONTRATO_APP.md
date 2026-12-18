@@ -56,7 +56,7 @@ App use (S4, Android; iOS must mirror): on app open (after session) and when an 
 ## 5. No es contrato, pero la app debe cumplirlo (si no, la web se ve mal)
 
 Son reglas del contenedor nativo, no funciones. iOS debe hacer lo mismo:
-- El WebView ocupa todo el espacio disponible con tamaño fijo (Android: `MATCH_PARENT`). Con `WRAP_CONTENT` el CSS `vh` vale 0 y el chat se encoge.
+- **Todo** WebView (el principal y la ventanita del monito) ocupa todo su espacio con tamaño fijo (Android: `MATCH_PARENT`; iOS: frame/constraints fijos). Con `WRAP_CONTENT` el alto de la página vale 0: el chat se encogió y el monito no se veía. `tests/test_android_webview.py` lo vigila.
 - El WebView va debajo de la barra de estado y arriba de la barra de gestos y del teclado (Android: `systemBarsPadding` + `imePadding`; iOS: safe area). La web no lee ni recibe el alto de la pantalla: lo da el propio navegador.
 - Atrás de Android = atrás de la web; ligas fuera de ahilallevas.com en el navegador; elegir foto, descargar.
 - Icon: generated from the same source as the PWA (`scripts/iconos_pwa.py`, `--variant app`); the app variant adds a gold ring; never hand-drawn.
