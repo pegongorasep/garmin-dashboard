@@ -97,4 +97,17 @@ class CarpetaSalidaTest {
         assertEquals(5123L, ce.getLong("distancia_m"))
         assertEquals(270L, ce.getLong("duracion_s")) // 300 s - 30 s de pausa
     }
+
+    @Test fun hayPendienteSoloSiNoEstaCerradaYGuardada() {
+        val files = Files.createTempDirectory("files").toFile()
+        assertFalse(CarpetaSalida.hayPendiente(files))
+        val c = CarpetaSalida(File(CarpetaSalida.raiz(files), "x"))
+        val e = EstadoSalida("x", 1_000, "UTC")
+        c.guardarEstado(e)
+        assertTrue(CarpetaSalida.hayPendiente(files)) // en curso
+        c.guardarEstado(e.terminar(2_000))
+        assertTrue(CarpetaSalida.hayPendiente(files)) // terminada sin guardar
+        c.guardarEstado(e.terminar(2_000).copy(guardada = true))
+        assertFalse(CarpetaSalida.hayPendiente(files))
+    }
 }

@@ -1,11 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Silueta blanca del logo para la barra de notificaciones. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="24dp"
-    android:height="24dp"
-    android:viewportWidth="24"
-    android:viewportHeight="24">
-    <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M12,4a8,8 0,1 0,0 16a8,8 0,1 0,0 -16zM12,8a4,4 0,1 1,0 8a4,4 0,1 1,0 -8z"
-        android:fillType="evenOdd" />
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="64" android:viewportHeight="64">
+    <group android:translateX="0" android:translateY="1">
+        <path android:fillColor="#FFFFFF" android:pathData="M6,42a4,4 0 0 1 8,0v8a4,4 0 0 1 -8,0z"/>
+        <path android:fillColor="#FFFFFF" android:pathData="M17,34a4,4 0 0 1 8,0v16a4,4 0 0 1 -8,0z"/>
+        <path android:fillColor="#FFFFFF" android:pathData="M28,26a4,4 0 0 1 8,0v24a4,4 0 0 1 -8,0z"/>
+        <path android:fillColor="#FFFFFF" android:pathData="M39,19a4,4 0 0 1 8,0v31a4,4 0 0 1 -8,0z"/>
+        <path android:fillColor="#FFFFFF" android:pathData="M50,12a4,4 0 0 1 8,0v38a4,4 0 0 1 -8,0z"/>
+    </group>
 </vector>

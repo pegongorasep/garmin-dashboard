@@ -13,11 +13,13 @@ data class PuntoGps(val tMs: Long, val lat: Double, val lon: Double, val precisi
 
 /**
  * Cálculo en vivo (solo para mostrar; los números oficiales los da el servidor).
- * Ignora puntos con precisión > 30 m y saltos imposibles (> 12 m/s).
+ * Un punto cuenta solo si su precisión es <= 20 m, está a >= 5 m del último que contó y no es un salto
+ * imposible (> 12 m/s). Parado (< 0.5 m/s respecto al punto crudo anterior) no suma ni mueve el caminito.
  */
 class SalidaEnVivo {
     private val trazo = ArrayList<PuntoGps>()
     private var anterior: PuntoGps? = null
+    private var crudo: PuntoGps? = null // último punto con buena precisión, cuente o no (para la velocidad)
     private val ventana = ArrayDeque<Pair<Long, Double>>() // (tMs, distancia acumulada)
 
     var distanciaM = 0.0
@@ -26,12 +28,17 @@ class SalidaEnVivo {
     /** Devuelve true si el punto se aceptó. */
     fun agregar(p: PuntoGps): Boolean {
         if (p.precision > PRECISION_MAX_M || p.precision < 0) return false
+        val c = crudo
+        if (c != null && p.tMs <= c.tMs) return false
+        crudo = p
         val a = anterior
         if (a != null) {
             val dt = (p.tMs - a.tMs) / 1000.0
             if (dt <= 0) return false
             val d = distanciaM(a, p)
             if (d / dt > VELOCIDAD_MAX_MS) return false
+            if (d < DISTANCIA_MIN_M) return false
+            if (c != null && distanciaM(c, p) / ((p.tMs - c.tMs) / 1000.0) < VELOCIDAD_MIN_MS) return false
             distanciaM += d
         }
         anterior = p
@@ -44,6 +51,7 @@ class SalidaEnVivo {
     /** Tras una pausa: el siguiente punto no suma distancia desde el anterior. */
     fun cortarTramo() {
         anterior = null
+        crudo = null
         ventana.clear()
     }
 
@@ -64,7 +72,9 @@ class SalidaEnVivo {
     fun trazoCopia(): List<PuntoGps> = ArrayList(trazo)
 
     companion object {
-        const val PRECISION_MAX_M = 30.0
+        const val PRECISION_MAX_M = 20.0
+        const val DISTANCIA_MIN_M = 5.0
+        const val VELOCIDAD_MIN_MS = 0.5
         const val VELOCIDAD_MAX_MS = 12.0
         const val VENTANA_MS = 30_000L
         const val RITMO_CORRIDA_S_KM = 540.0
@@ -96,37 +106,6 @@ class SalidaEnVivo {
                 previoMs = abs
             }
             return v
-        }
-    }
-}
-
-/** El «caminito»: proyección equirectangular simple, ajustada al cuadro. */
-object Caminito {
-    /** Devuelve (x, y) en el cuadro `ancho` x `alto`, con `margen` en los bordes; el norte queda arriba. */
-    fun proyectar(puntos: List<PuntoGps>, ancho: Float, alto: Float, margen: Float): List<Pair<Float, Float>> {
-        if (puntos.isEmpty()) return emptyList()
-        val lat0 = puntos.map { it.lat }.average()
-        val k = cos(Math.toRadians(lat0))
-        val xs = puntos.map { it.lon * k }
-        val ys = puntos.map { it.lat }
-        val minX = xs.min(); val maxX = xs.max()
-        val minY = ys.min(); val maxY = ys.max()
-        val dx = maxX - minX
-        val dy = maxY - minY
-        val libreX = max(ancho - 2 * margen, 1f)
-        val libreY = max(alto - 2 * margen, 1f)
-        val escala = when {
-            dx < 1e-9 && dy < 1e-9 -> 0.0
-            dx < 1e-9 -> libreY / dy
-            dy < 1e-9 -> libreX / dx
-            else -> min(libreX / dx, libreY / dy)
-        }
-        val offX = (ancho - dx * escala) / 2
-        val offY = (alto - dy * escala) / 2
-        return puntos.indices.map { i ->
-            val x = (offX + (xs[i] - minX) * escala).toFloat()
-            val y = (offY + (maxY - ys[i]) * escala).toFloat()
-            x to y
         }
     }
 }

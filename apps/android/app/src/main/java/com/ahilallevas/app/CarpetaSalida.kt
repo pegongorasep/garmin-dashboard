@@ -127,6 +127,10 @@ class CarpetaSalida(val dir: File) {
         fun todas(filesDir: File): List<CarpetaSalida> =
             raiz(filesDir).listFiles { f -> f.isDirectory }?.map { CarpetaSalida(it) }.orEmpty()
 
+        /** Hay una salida sin cerrar en disco (en curso, o terminada sin guardar ni descartar). */
+        fun hayPendiente(filesDir: File): Boolean =
+            todas(filesDir).any { c -> c.leerEstado()?.let { !(it.terminada && it.guardada) } == true }
+
         fun linea(p: PuntoGps): String =
             "${p.tMs},${p.lat},${p.lon},${p.precision},${p.alt?.toString() ?: ""}"
 

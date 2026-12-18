@@ -28,6 +28,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedButton
@@ -359,7 +365,7 @@ class SalidaActivity : ComponentActivity() {
                 }
             }
             Spacer(Modifier.height(12.dp))
-            DibujoCaminito(trazo, Modifier.weight(1f).fillMaxWidth())
+            DibujoCaminito(trazo, Modifier.weight(1f).fillMaxWidth(), vivo = true)
             Spacer(Modifier.height(12.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Contorno(
@@ -495,17 +501,34 @@ class SalidaActivity : ComponentActivity() {
         }
     }
 
+    /**
+     * `vivo`: el cuadro sube por escalones (animado ~300 ms), solo se aleja y se recentra al pasar el 80 %.
+     * Si no, la ruta completa ajustada (mínimo 500 m).
+     */
     @Composable
-    private fun DibujoCaminito(puntos: List<PuntoGps>, modifier: Modifier) {
-        Canvas(modifier.background(Superficie, RoundedCornerShape(16.dp))) {
-            if (puntos.isEmpty()) return@Canvas
-            val m = 20.dp.toPx()
-            val xy = Caminito.proyectar(puntos, size.width, size.height, m)
+    private fun DibujoCaminito(puntos: List<PuntoGps>, modifier: Modifier, vivo: Boolean = false) {
+        val densidad = LocalDensity.current
+        val margen = with(densidad) { 20.dp.toPx() }
+        var tam by remember { mutableStateOf(IntSize.Zero) }
+        val encuadreVivo = remember { EncuadreVivo() }
+        val m = remember(puntos) { Caminito.aMetros(Caminito.suavizar(puntos)) }
+        val libreX = (tam.width - 2 * margen).toDouble().coerceAtLeast(1.0)
+        val libreY = (tam.height - 2 * margen).toDouble().coerceAtLeast(1.0)
+        val objetivo = if (vivo && tam == IntSize.Zero) encuadreVivo.actual else if (vivo) encuadreVivo.actualizar(m, libreX, libreY) else Caminito.ajustar(m, libreX, libreY)
+        val anim = tween<Float>(300)
+        val cx by animateFloatAsState(objetivo.cx.toFloat(), anim, label = "cx")
+        val cy by animateFloatAsState(objetivo.cy.toFloat(), anim, label = "cy")
+        val lado by animateFloatAsState(objetivo.ladoM.toFloat(), anim, label = "lado")
+        Canvas(modifier.background(Superficie, RoundedCornerShape(16.dp)).onSizeChanged { tam = it }) {
+            if (m.isEmpty()) return@Canvas
+            val xy = Caminito.aPantalla(m, Encuadre(cx.toDouble(), cy.toDouble(), lado.toDouble()), size.width, size.height, margen)
             val ruta = Path()
             xy.forEachIndexed { i, (x, y) -> if (i == 0) ruta.moveTo(x, y) else ruta.lineTo(x, y) }
-            drawPath(ruta, Acento, style = Stroke(width = 4.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
-            val fin = xy.last()
-            drawCircle(Tinta, 6.dp.toPx(), Offset(fin.first, fin.second))
+            clipRect {
+                drawPath(ruta, Acento, style = Stroke(width = 4.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+                val fin = xy.last()
+                drawCircle(Tinta, 6.dp.toPx(), Offset(fin.first, fin.second))
+            }
         }
     }
 

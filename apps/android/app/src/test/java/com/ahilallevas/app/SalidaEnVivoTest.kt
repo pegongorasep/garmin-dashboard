@@ -22,14 +22,14 @@ class SalidaEnVivoTest {
 
     @Test fun distanciaDeRutaSintetica() {
         val v = SalidaEnVivo()
-        ruta(3.0, 100).forEach { assertTrue(v.agregar(it)) }
-        assertEquals(300.0, v.distanciaM, 2.0)
+        ruta(3.0, 100).forEach { v.agregar(it) }
+        assertEquals(300.0, v.distanciaM, 6.0) // sube de 5 m en 5 m: pierde menos de un paso
     }
 
     @Test fun ignoraPrecisionMala() {
         val v = SalidaEnVivo()
         v.agregar(p(0, 19.0))
-        assertFalse(v.agregar(p(1000, 19.001, prec = 45.0)))
+        assertFalse(v.agregar(p(1000, 19.001, prec = 25.0)))
         assertEquals(0.0, v.distanciaM, 0.0)
         assertTrue(v.agregar(p(2000, 19.00005)))
         assertEquals(5.6, v.distanciaM, 0.5)
@@ -40,7 +40,7 @@ class SalidaEnVivoTest {
         v.agregar(p(0, 19.0))
         assertFalse(v.agregar(p(1000, 19.01))) // 1.1 km en 1 s
         assertEquals(0.0, v.distanciaM, 0.0)
-        assertTrue(v.agregar(p(2000, 19.00002)))
+        assertTrue(v.agregar(p(2000, 19.00006)))
     }
 
     @Test fun ignoraTiempoQueNoAvanza() {
@@ -107,8 +107,8 @@ class SalidaEnVivoTest {
         val pts = ruta(3.0, 10) + ruta(3.0, 10, desde = 600_000, lat0 = 19.01) // segundo tramo lejos
         val e = EstadoSalida("x", inicio, "UTC").pausar(inicio + 20_000).seguir(inicio + 590_000)
         val v = SalidaEnVivo.desdePuntos(pts, e)
-        assertEquals(60.0, v.distanciaM, 2.0) // 30 m + 30 m, sin el salto
-        assertEquals(22, v.trazoCopia().size)
+        assertEquals(60.0, v.distanciaM, 12.0) // 30 m + 30 m, sin el salto
+        assertTrue(v.trazoCopia().size in 10..22)
     }
 
     @Test fun recuperarMarcaPausaDesdeElUltimoPunto() {
@@ -117,23 +117,36 @@ class SalidaEnVivoTest {
         assertEquals(100_000L, e.tiempoActivoMs(500_000))
     }
 
-    @Test fun caminitoCabeEnElCuadro() {
-        val pts = ruta(3.0, 100)
-        val xy = Caminito.proyectar(pts, 400f, 300f, 20f)
-        assertEquals(pts.size, xy.size)
-        xy.forEach { (x, y) ->
-            assertTrue(x in 20f - 0.01f..380f + 0.01f)
-            assertTrue(y in 20f - 0.01f..280f + 0.01f)
-        }
-        // norte arriba: el ultimo punto (mas al norte) tiene menor y
-        assertTrue(xy.last().second < xy.first().second)
+    @Test fun puntoACincoMetrosNoEntra() {
+        val v = SalidaEnVivo()
+        v.agregar(p(0, 19.0))
+        assertFalse(v.agregar(p(5_000, 19.00003))) // 3.3 m
+        assertTrue(v.agregar(p(8_000, 19.00006))) // 6.7 m desde el ultimo que conto
+        assertEquals(2, v.trazoCopia().size)
     }
 
-    @Test fun caminitoUnSoloPuntoVaAlCentro() {
-        val xy = Caminito.proyectar(listOf(p(0, 19.0)), 400f, 300f, 20f)
-        assertEquals(200f, xy[0].first, 0.01f)
-        assertEquals(150f, xy[0].second, 0.01f)
-        assertTrue(Caminito.proyectar(emptyList(), 1f, 1f, 0f).isEmpty())
+    @Test fun precisionMayorA20Descarta() {
+        val v = SalidaEnVivo()
+        v.agregar(p(0, 19.0))
+        assertFalse(v.agregar(p(5_000, 19.001, prec = 21.0)))
+        assertTrue(v.agregar(p(10_000, 19.001, prec = 20.0)))
+    }
+
+    @Test fun paradoNoSumaNiMueve() {
+        val v = SalidaEnVivo()
+        ruta(3.0, 10).forEach { v.agregar(it) }
+        val d = v.distanciaM
+        val n = v.trazoCopia().size
+        // 5 minutos parado con ruido de ~1 m
+        (1..300).forEach { s -> v.agregar(p(10_000L + s * 1000L, 19.0 + 30.0 / 111_195.0 + (s % 2) * 0.00001)) }
+        assertEquals(d, v.distanciaM, 0.0)
+        assertEquals(n, v.trazoCopia().size)
+    }
+
+    @Test fun velocidadMinimaDescartaDerivaLenta() {
+        val v = SalidaEnVivo()
+        v.agregar(p(0, 19.0))
+        assertFalse(v.agregar(p(20_000, 19.00006))) // 6.7 m en 20 s = 0.33 m/s
     }
 
     @Test fun formatos() {

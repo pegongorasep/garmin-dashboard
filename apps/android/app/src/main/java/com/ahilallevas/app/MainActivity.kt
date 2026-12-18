@@ -2,7 +2,6 @@ package com.ahilallevas.app
 
 import android.Manifest
 import android.annotation.SuppressLint
-import android.app.AlertDialog
 import android.app.DownloadManager
 import android.content.ActivityNotFoundException
 import android.content.Context
@@ -44,6 +43,7 @@ class MainActivity : ComponentActivity() {
     private var fotoCamara: Uri? = null
     private lateinit var almacen: AlmacenSesion
     private val pantalla = mutableStateOf<Pantalla?>(null)
+    private val avisoNotif = mutableStateOf(false)
 
     /** URL actual para el puente (hilo JavaBridge): WebView solo se toca en el hilo principal. */
     /** Destino pedido por un aviso al abrir (una vez); null = la base. */
@@ -82,6 +82,12 @@ class MainActivity : ComponentActivity() {
         ServicioPush.crearCanal(applicationContext)
         if (savedInstanceState == null) destinoAviso = Push.destino(intent?.getStringExtra(Push.EXTRA_URL), BuildConfig.BASE_URL)
         SubidaSalida.reencolarPendientes(applicationContext)
+        // Proceso muerto con una salida a medias (p. ej. se reinstaló la app): se ofrece Seguir / Terminar.
+        if (savedInstanceState == null && SalidaCurso.actual == null && almacen.leer() != null &&
+            CarpetaSalida.hayPendiente(filesDir)
+        ) {
+            startActivity(Intent(this, SalidaActivity::class.java))
+        }
         val base = BuildConfig.BASE_URL
         val api = ApiApp(base, TransporteHttp(Urls.userAgent("Android", BuildConfig.VERSION_NAME)))
 
@@ -111,6 +117,13 @@ class MainActivity : ComponentActivity() {
         )
 
         setContent {
+            if (avisoNotif.value && pantalla.value == Pantalla.WEB) {
+                PermisoAvisos(
+                    alPermitir = { avisoNotif.value = false; pedirNotif.launch(Manifest.permission.POST_NOTIFICATIONS) },
+                    alAhoraNo = { avisoNotif.value = false },
+                )
+                return@setContent
+            }
             when (pantalla.value) {
                 Pantalla.ENTRADA -> Entrada(acciones)
                 Pantalla.WEB -> AndroidView(
@@ -222,12 +235,7 @@ class MainActivity : ComponentActivity() {
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
         ) return
         a.permisoPedido = true
-        AlertDialog.Builder(this)
-            .setTitle(R.string.push_permiso_titulo)
-            .setMessage(R.string.push_permiso_texto)
-            .setPositiveButton(R.string.push_permiso_si) { _, _ -> pedirNotif.launch(Manifest.permission.POST_NOTIFICATIONS) }
-            .setNegativeButton(R.string.push_permiso_no, null)
-            .show()
+        avisoNotif.value = true
     }
 
     /**
