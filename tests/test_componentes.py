@@ -325,3 +325,13 @@ def test_chat_chico_tres_cerrado_y_botones_en_el_encabezado():
     assert re.search(r"\.chc-btn\s*\{[^}]*width:\s*44px;\s*height:\s*44px", CSS)
     assert re.search(r"\.chc-nuevos\s*\{[^}]*width:\s*22px;\s*height:\s*22px", CSS)
     assert re.search(r"chc-abierto \.chc-ver \.ico\s*\{\s*transform:\s*rotate\(180deg\)", CSS)
+
+
+def test_chat_completo_solo_traba_scroll_a_la_vista():
+    """Regresar de chat completo a Viajes deja #vista-grupo oculto con su panel de chat sin ocultar:
+    las reglas que traban el scroll de la página deben exigir que #vista-grupo esté a la vista."""
+    css = (ROOT / "site" / "styles.css").read_text(encoding="utf-8")
+    reglas = [l for l in css.splitlines() if l.startswith("body:has(") and ".grupo-panel.chat" in l]
+    assert reglas
+    for l in reglas:
+        assert "#vista-grupo:not([hidden]) >" in l, l
