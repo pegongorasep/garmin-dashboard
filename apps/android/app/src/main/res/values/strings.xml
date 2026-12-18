@@ -69,4 +69,6 @@
     <string name="push_permiso_texto">Te mandamos avisos de tu grupo, tu semana y tus sesiones. Puedes apagarlos cuando quieras en los ajustes del celular.</string>
     <string name="push_permiso_si">Activar avisos</string>
     <string name="push_permiso_no">Ahora no</string>
+    <string name="franja_salida">● Salida en curso · %1$s · %2$s km · Volver ›</string>
+    <string name="salida_ir_app">← Ir a la app (la salida sigue)</string>
 </resources>

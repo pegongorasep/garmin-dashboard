@@ -37,10 +37,7 @@ class PuenteJs(
     @JavascriptInterface
     fun salir() {
         if (!confiable()) return
-        contexto.startActivity(
-            Intent(contexto, SalidaActivity::class.java)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
-        )
+        contexto.startActivity(SalidaActivity.intentAbrir(contexto).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
     /** La web cerró la sesión: se borra la guardada y se vuelve a la entrada nativa. */

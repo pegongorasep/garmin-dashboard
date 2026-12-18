@@ -76,5 +76,12 @@ class SalidaActiva(
 }
 
 object SalidaCurso {
-    @Volatile var actual: SalidaActiva? = null
+    private val flujo = MutableStateFlow<SalidaActiva?>(null)
+
+    /** Observable view of [actual] (the strip over the web observes it; no polling). */
+    val enCurso: StateFlow<SalidaActiva?> = flujo
+
+    var actual: SalidaActiva?
+        get() = flujo.value
+        set(v) { flujo.value = v }
 }

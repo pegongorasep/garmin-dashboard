@@ -131,6 +131,10 @@ class CarpetaSalida(val dir: File) {
         fun hayPendiente(filesDir: File): Boolean =
             todas(filesDir).any { c -> c.leerEstado()?.let { !(it.terminada && it.guardada) } == true }
 
+        /** The first outing on disk that was never finished (running or recoverable), with its folder. */
+        fun enCursoPendiente(filesDir: File): Pair<CarpetaSalida, EstadoSalida>? =
+            todas(filesDir).firstNotNullOfOrNull { c -> c.leerEstado()?.takeIf { !it.terminada }?.let { c to it } }
+
         fun linea(p: PuntoGps): String =
             "${p.tMs},${p.lat},${p.lon},${p.precision},${p.alt?.toString() ?: ""}"
 

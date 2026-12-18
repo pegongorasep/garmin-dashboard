@@ -11,7 +11,9 @@ import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -110,14 +112,30 @@ class SalidaActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val marca = 0xFF111A24.toInt()
+        enableEdgeToEdge(statusBarStyle = SystemBarStyle.dark(marca), navigationBarStyle = SystemBarStyle.dark(marca))
         decidir()
         setContent { Contenido() }
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 val f = fase
-                if (f is Fase.Bateria) fase = f.volver else finish()
+                if (f is Fase.Bateria) fase = f.volver else irAApp()
             }
         })
+    }
+
+    /** Back to the web app without touching the outing (service and state keep running). */
+    private fun irAApp() {
+        startActivity(
+            Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+        )
+        finish()
+    }
+
+    companion object {
+        /** Opens the outing screen; if it already exists it is brought to front (never a second one). */
+        fun intentAbrir(c: Context): Intent =
+            Intent(c, SalidaActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_SINGLE_TOP)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -261,6 +279,9 @@ class SalidaActivity : ComponentActivity() {
     @Composable
     private fun Contenido() {
         Column(Modifier.fillMaxSize().background(Fondo).systemBarsPadding().padding(horizontal = 24.dp)) {
+            TextButton(onClick = { irAApp() }) {
+                Text(stringResource(R.string.salida_ir_app), color = Tinta2, fontSize = 14.sp)
+            }
             when (val f = fase) {
                 Fase.Permisos -> PantallaPermisos()
                 Fase.Lista -> PantallaLista()

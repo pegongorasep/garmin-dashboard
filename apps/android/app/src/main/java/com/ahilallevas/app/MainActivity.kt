@@ -37,7 +37,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.core.content.FileProvider
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import java.io.File
@@ -49,6 +51,8 @@ class MainActivity : ComponentActivity() {
     private lateinit var almacen: AlmacenSesion
     private val pantalla = mutableStateOf<Pantalla?>(null)
     private val avisoNotif = mutableStateOf(false)
+    /** Outing on disk that is not running (process died); the live one comes from SalidaCurso. */
+    private val salidaPendiente = mutableStateOf<SalidaPendiente?>(null)
 
     /** URL actual para el puente (hilo JavaBridge): WebView solo se toca en el hilo principal. */
     /** Destino pedido por un aviso al abrir (una vez); null = la base. */
@@ -134,8 +138,11 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             // Contenedor con el fondo de la marca y el espacio de las barras y del teclado (el chat no queda tapado).
-            Box(Modifier.fillMaxSize().background(Color(0xFF111A24)).systemBarsPadding().imePadding()) {
-                Raiz(acciones, savedInstanceState)
+            Column(Modifier.fillMaxSize().background(Color(0xFF111A24)).systemBarsPadding().imePadding()) {
+                if (pantalla.value == Pantalla.WEB) {
+                    FranjaSalidaVista(salidaPendiente.value) { startActivity(SalidaActivity.intentAbrir(this@MainActivity)) }
+                }
+                Box(Modifier.weight(1f).fillMaxWidth()) { Raiz(acciones, savedInstanceState) }
             }
         }
 
@@ -299,6 +306,22 @@ class MainActivity : ComponentActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         webView?.saveState(outState)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        refrescarPendiente()
+    }
+
+    /** Reads a never-finished outing from disk (off the main thread) for the strip. */
+    private fun refrescarPendiente() {
+        val dir = filesDir
+        Thread {
+            val p = CarpetaSalida.enCursoPendiente(dir)?.let { (c, e) ->
+                SalidaPendiente(e, SalidaEnVivo.desdePuntos(c.leerPuntos(), e).distanciaM)
+            }
+            runOnUiThread { salidaPendiente.value = p }
+        }.start()
     }
 
     override fun onPause() {
