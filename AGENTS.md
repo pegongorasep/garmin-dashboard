@@ -2,7 +2,7 @@
 
 ## 1. Qué es
 
-- **Ahí la Llevas** (https://ahilallevas.com): web de entrenamiento con datos de Garmin Connect. Cuentas solo por invitación.
+- **Ahí la Llevas** (https://ahilallevas.com): web de entrenamiento con datos de Garmin Connect. Registro abierto (antes solo por invitación).
 - Este repo es el **motor** (Python en `dashboard/` y `plan/`, JS que solo pinta en `site/`) y la **web** (`web/`, FastAPI + SQLAlchemy/Alembic).
 - Cada persona tiene un repo-tubo de GitHub (creado desde `plantilla_v5/`) que baja sus datos de Garmin y los sube a la web.
 - La web guarda los datos en la base (SQLite en local, Postgres/Neon en producción) y calcula el `data.json` de cada quien al pedirlo.
