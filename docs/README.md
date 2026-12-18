@@ -2,6 +2,8 @@
 
 Vigentes:
 
+- `REQUISITOS_NATIVA.md` y `PLAN_NATIVA.md`: apps nativas (Android primero, luego iOS) y registro abierto.
+
 - `PLAN_DEUDA_Y_SEMANA.md`: plan en curso (deuda técnica y semana).
 - `PLAN_LIMPIEZA_2.md`: plan en curso (revisión técnica: hora por persona, utilerías, pasos con nombre).
 - `REQUISITOS_V5.md` y `PLAN_V5.md`: la web Ahí la Llevas (cuentas, repos-tubo, coach).
