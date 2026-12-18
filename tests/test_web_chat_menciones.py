@@ -112,10 +112,20 @@ def test_mencionado_no_recibe_ademas_el_de_chat(m):
     assert sorted(t[3] for t in m.textos) == sorted([f"chat-{m.gid}", f"mencion-{m.gid}-{j['id']}"])
 
 
-def test_mencion_apagada_no_la_recibe_ni_el_de_chat(m):
+def test_mencion_apagada_recibe_el_de_chat(m):
     b = m.ids["Beto"]
     with m.ctx.sesiones() as db:
         db.add(NotificacionApagada(usuario_id=b, tipo="mencion"))
+        db.commit()
+    escribe(m, "Ana", f"@{{{b}}} ven")
+    assert a_quienes(m) == ["b", "c"] and {t[3] for t in m.textos} == {f"chat-{m.gid}"}
+
+
+def test_mencion_apagada_y_silenciado_no_recibe_nada(m):
+    b = m.ids["Beto"]
+    with m.ctx.sesiones() as db:
+        db.add(NotificacionApagada(usuario_id=b, tipo="mencion"))
+        db.execute(sa.update(MiembroGrupo).where(MiembroGrupo.usuario_id == b).values(chat_silenciado=True))
         db.commit()
     escribe(m, "Ana", f"@{{{b}}} ven")
     assert a_quienes(m) == ["c"]

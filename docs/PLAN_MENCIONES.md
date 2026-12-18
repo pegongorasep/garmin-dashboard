@@ -11,7 +11,7 @@ nombre se ve resaltado. Así se puede silenciar un grupo platicador sin perderse
 1. La mención **atraviesa el silencio** del chat. No atraviesa: tener el chat abierto (< 30 s), haber apagado el interruptor
    «Menciones» en `/notificaciones`, ni una cuenta borrada.
 2. Interruptor propio en `/notificaciones`: tipo nuevo `mencion` en `push.TIPOS` (encendido por defecto). Quien apaga «Chat»
-   sigue recibiendo menciones; quien apaga «Menciones», no.
+   sigue recibiendo menciones; quien apaga «Menciones» recibe ese mensaje como aviso normal del chat (si no lo silenció).
 3. Un mensaje con mención manda a esa persona **un solo aviso** (el de mención, no además el del chat), con `tag` propio
    (`mencion-<grupo>-<mensaje>`) para que el siguiente mensaje del chat no lo tape.
 4. Sin `@todos`, sin menciones en comentarios del feed, sin lista de «tus menciones». Quedan para después si se piden.

@@ -80,7 +80,7 @@ def chat_mensaje(db, settings, autor: Usuario, grupo_id: int, texto: str, *, con
     Cada mensaje manda su push (clave `chat:<grupo>:<mensaje>`: solo evita repetir el mismo); salen urgentes (`Urgency: high`).
     `tag` `chat-<id>`: el teléfono muestra una sola notificación por grupo (el sw la renueva con cada mensaje).
     A los `mencionados` (ids con ficha ya validada) les llega, en lugar del aviso de chat, uno tipo «mencion» que atraviesa el silencio
-    del chat (no el chat abierto, ni el interruptor «mencion»); `tag` `mencion-<grupo>-<mensaje>`. Los nombres salen sin fichas."""
+    del chat (no el chat abierto; con «mencion» apagado reciben el aviso normal de chat si no lo silenciaron); `tag` `mencion-<grupo>-<mensaje>`. Los nombres salen sin fichas."""
     try:
         g = db.get(Grupo, grupo_id)
         if g is None:
@@ -107,7 +107,7 @@ def chat_mensaje(db, settings, autor: Usuario, grupo_id: int, texto: str, *, con
             if u.borrado is not None or (visto is not None and visto >= presente):
                 continue
             quien = _de_pila(autor, push.idioma_de(u))
-            if u.id in quieren:
+            if u.id in quieren and push._quiere(db, u, "mencion"):   # «Menciones» apagado: cae al aviso normal del chat
                 t = lambda idioma, quien=quien: (i18n.t("notif.prueba_t", idioma), i18n.t("notif.mencion_x", idioma, nombre=quien, grupo=g.nombre, texto=(_texto_foto(idioma, corto_en(idioma)) if con_foto else corto_en(idioma))))   # noqa: E731
                 avisos.append(push.Aviso(u, "mencion", t, _url_grupo(u, grupo_id, "/chat"), f"mencion-{grupo_id}-{marca}", f"mencion:{grupo_id}:{marca}", urgente=True))
                 continue
