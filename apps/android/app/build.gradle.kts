@@ -4,6 +4,12 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
+// Push (FCM): el plugin solo se aplica si `app/google-services.json` existe (no está en el repo; ver README).
+// Sin el archivo el proyecto compila igual y la app corre sin push.
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
+}
+
 // Para apuntar a la web local: ./gradlew assembleDebug -PbaseUrl=http://10.0.2.2:8000
 val baseUrl = (project.findProperty("baseUrl") as String?) ?: "https://ahilallevas.com"
 
@@ -60,6 +66,8 @@ dependencies {
     implementation(libs.googleid)
     implementation(libs.play.services.location)
     implementation(libs.androidx.work.runtime.ktx)
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.messaging)
     testImplementation(libs.junit)
     testImplementation("org.json:json:20240303") // org.json real (en la JVM el de Android es un molde)
 }

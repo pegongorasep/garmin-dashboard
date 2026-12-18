@@ -1,12 +1,16 @@
 package com.ahilallevas.app
 
+import android.Manifest
 import android.annotation.SuppressLint
+import android.app.AlertDialog
 import android.app.DownloadManager
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.Environment
 import android.provider.MediaStore
@@ -42,6 +46,11 @@ class MainActivity : ComponentActivity() {
     private val pantalla = mutableStateOf<Pantalla?>(null)
 
     /** URL actual para el puente (hilo JavaBridge): WebView solo se toca en el hilo principal. */
+    /** Destino pedido por un aviso al abrir (una vez); null = la base. */
+    private var destinoAviso: String? = null
+    private val pedirNotif =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+
     @Volatile private var urlActual: String? = null
 
     private val elegirArchivo =
@@ -70,6 +79,8 @@ class MainActivity : ComponentActivity() {
         installSplashScreen()
         super.onCreate(savedInstanceState)
         almacen = AlmacenSesion(applicationContext)
+        ServicioPush.crearCanal(applicationContext)
+        if (savedInstanceState == null) destinoAviso = Push.destino(intent?.getStringExtra(Push.EXTRA_URL), BuildConfig.BASE_URL)
         SubidaSalida.reencolarPendientes(applicationContext)
         val base = BuildConfig.BASE_URL
         val api = ApiApp(base, TransporteHttp(Urls.userAgent("Android", BuildConfig.VERSION_NAME)))
@@ -78,6 +89,7 @@ class MainActivity : ComponentActivity() {
         val guardada = almacen.leer()
         if (Inicio.pantallaInicial(guardada) == Pantalla.WEB && guardada != null) {
             ponerCookie(base, guardada) { pantalla.value = Pantalla.WEB }
+            RegistroPush.sincronizar(applicationContext)
         } else {
             pantalla.value = Pantalla.ENTRADA
         }
@@ -93,6 +105,8 @@ class MainActivity : ComponentActivity() {
                 // Cuenta nueva o no, se abre la web: ella lleva sola al onboarding.
                 almacen.guardar(s.valor)
                 ponerCookie(base, s.valor) { pantalla.value = Pantalla.WEB }
+                RegistroPush.sincronizar(applicationContext)
+                explicarNotificaciones()
             },
         )
 
@@ -180,7 +194,9 @@ class MainActivity : ComponentActivity() {
             descargar(url, userAgent, contentDisposition, mimeType)
         }
 
-        if (estado != null) w.restoreState(estado) else w.loadUrl(base)
+        val aviso = destinoAviso
+        destinoAviso = null
+        if (estado != null) w.restoreState(estado) else w.loadUrl(aviso ?: base)
         return w
     }
 
@@ -190,11 +206,44 @@ class MainActivity : ComponentActivity() {
         if (Inicio.esEntrar(url, base)) cerrarSesionLocal()
     }
 
-    /** Borra la sesión guardada y las cookies y vuelve a la entrada nativa. */
+    /** Un aviso tocado con la app ya abierta: carga su `url` (la activity es singleTop). */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        val destino = Push.destino(intent.getStringExtra(Push.EXTRA_URL), BuildConfig.BASE_URL) ?: return
+        val w = webView
+        if (w != null) w.loadUrl(destino) else destinoAviso = destino
+    }
+
+    /** Primer login (Android 13+): si aún no se pidió el permiso de notificaciones, explica y lo pide. */
+    private fun explicarNotificaciones() {
+        if (Build.VERSION.SDK_INT < 33) return
+        val a = AlmacenPush(applicationContext)
+        if (a.permisoPedido ||
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        ) return
+        a.permisoPedido = true
+        AlertDialog.Builder(this)
+            .setTitle(R.string.push_permiso_titulo)
+            .setMessage(R.string.push_permiso_texto)
+            .setPositiveButton(R.string.push_permiso_si) { _, _ -> pedirNotif.launch(Manifest.permission.POST_NOTIFICATIONS) }
+            .setNegativeButton(R.string.push_permiso_no, null)
+            .show()
+    }
+
+    /**
+     * Cierra la sesión local y vuelve a la entrada. Primero (en segundo plano, best effort) se quita el token
+     * en el servidor con la sesión que aún está guardada; solo después se borra la sesión local.
+     */
     private fun cerrarSesionLocal() {
         if (pantalla.value == Pantalla.ENTRADA) return
-        almacen.borrar()
+        val vieja = almacen.leer()
+        val ctx = applicationContext
         pantalla.value = Pantalla.ENTRADA
+        Thread {
+            RegistroPush.quitar(ctx, vieja)
+            // si ya entró otra sesión mientras tanto, no se toca
+            if (almacen.leer() == vieja) almacen.borrar()
+        }.start()
         CookieManager.getInstance().removeAllCookies { CookieManager.getInstance().flush() }
     }
 

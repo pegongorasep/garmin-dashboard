@@ -31,3 +31,11 @@ Para que salga el botón de Google hace falta el id del cliente OAuth **Web** (e
 (o ponlo en `~/.gradle/gradle.properties` como `googleWebClientId=...`). Vacío = sin botón de Google, solo correo.
 Además, en Google Cloud Console hay que crear un cliente OAuth de tipo **Android** con el paquete `com.ahilallevas.app` y el SHA-1 de la llave
 de firma (debug: `./gradlew signingReport`; release: el de la llave de Play). Sin él, Google rechaza el inicio de sesión.
+
+## Push (A4)
+Avisos con Firebase Cloud Messaging. El archivo `google-services.json` **no está en el repo** (está en `.gitignore`):
+1. En la [consola de Firebase](https://console.firebase.google.com) crea (o abre) el proyecto y agrega una app Android con el paquete `com.ahilallevas.app`.
+2. Baja `google-services.json` (Configuración del proyecto > General > Tus apps) y ponlo en `apps/android/app/`.
+3. Compila de nuevo. El plugin y la inicialización solo se activan si el archivo existe; sin él la app compila y corre, sin push.
+El servidor debe tener la cuenta de servicio de ese mismo proyecto de Firebase para mandar los mensajes (`notification {title, body}` + `data {url, tipo, tag}`).
+El token se registra en `POST /api/app/dispositivo` tras el login (y al cambiar, con reintentos) y se quita con `DELETE` al cerrar sesión.

@@ -59,4 +59,9 @@
     <string name="salida_canal">Outing in progress</string>
     <string name="salida_notif_titulo">Out and about</string>
     <string name="salida_notif_pausa">Paused</string>
+    <string name="push_canal">Alerts</string>
+    <string name="push_permiso_titulo">Want notifications?</string>
+    <string name="push_permiso_texto">We send alerts about your group, your week and your sessions. You can turn them off anytime in your phone settings.</string>
+    <string name="push_permiso_si">Turn on alerts</string>
+    <string name="push_permiso_no">Not now</string>
 </resources>

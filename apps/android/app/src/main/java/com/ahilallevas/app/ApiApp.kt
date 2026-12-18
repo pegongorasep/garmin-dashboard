@@ -88,6 +88,14 @@ class ApiApp(private val base: String, private val transporte: Transporte) {
     fun descartarSalida(id: String): Resultado<Unit> =
         llamar("DELETE", "/api/app/salida/$id", null) { Unit }
 
+    /** Registra el token FCM de este celular (cookie `sesion` en el transporte). Idempotente. */
+    fun registrarDispositivo(token: String): Resultado<Unit> =
+        llamar("POST", "/api/app/dispositivo", cuerpoDispositivo(token, true)) { Unit }
+
+    /** Quita el token FCM al cerrar sesión. */
+    fun borrarDispositivo(token: String): Resultado<Unit> =
+        llamar("DELETE", "/api/app/dispositivo", cuerpoDispositivo(token, false)) { Unit }
+
     private fun <T : Any> llamar(
         metodo: String,
         ruta: String,
@@ -115,6 +123,9 @@ class ApiApp(private val base: String, private val transporte: Transporte) {
     }
 
     companion object {
+        fun cuerpoDispositivo(token: String, conPlataforma: Boolean): JSONObject =
+            JSONObject().put("token_fcm", token).apply { if (conPlataforma) put("plataforma", "android") }
+
         fun salidaDe(j: JSONObject): SalidaServidor? {
             val tipo = j.optString("tipo")
             if (tipo.isEmpty() || !j.has("distancia_m")) return null

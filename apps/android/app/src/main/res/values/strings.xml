@@ -60,4 +60,9 @@
     <string name="salida_canal">Salida en curso</string>
     <string name="salida_notif_titulo">Saliendo</string>
     <string name="salida_notif_pausa">En pausa</string>
+    <string name="push_canal">Avisos</string>
+    <string name="push_permiso_titulo">¿Te avisamos?</string>
+    <string name="push_permiso_texto">Te mandamos avisos de tu grupo, tu semana y tus sesiones. Puedes apagarlos cuando quieras en los ajustes del celular.</string>
+    <string name="push_permiso_si">Activar avisos</string>
+    <string name="push_permiso_no">Ahora no</string>
 </resources>
