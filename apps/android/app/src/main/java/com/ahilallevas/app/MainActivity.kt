@@ -19,6 +19,7 @@ import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
+import android.view.ViewGroup
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Toast
@@ -177,6 +178,8 @@ class MainActivity : ComponentActivity() {
     private fun crearWebView(ctx: Context, estado: Bundle?): WebView {
         val base = BuildConfig.BASE_URL
         val w = WebView(ctx)
+        // Explicit MATCH_PARENT: with the default WRAP_CONTENT params, CSS vh/dvh resolve to 0.
+        w.layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         webView = w
         with(w.settings) {
             javaScriptEnabled = true
