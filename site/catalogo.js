@@ -313,8 +313,12 @@ def("Datos", "Barra de zonas", "DS.barraZonas()", "Minutos por zona con la meta 
   DS.tarjeta({ titulo: "Una actividad (sin meta: la de 80 % es semanal)" }, DS.barraZonas(distEj, { compacta: true, sinMeta: true, leyenda: true })));
 def("Navegación", "Pestañas inferiores", "DS.tabs()", "La barra de abajo de la app (aquí sin fijar a la pantalla).",
   h("div", { style: "position:relative" }, DS.tabs({ actual: "plan", items: [{ id: "hoy", texto: "Hoy", icono: "hoy", href: "#" }, { id: "plan", texto: "Plan", icono: "plan", href: "#" }, { id: "progreso", texto: "Progreso", icono: "progreso", href: "#" }] })));
-def("Navegación", "Pastillas de grupos", "DS.pastillas()", "La fila fija de Viajes, cerca del pulgar: una pastilla por grupo (y Tu viaje al final) y se ve un solo grupo a la vez. La elegida va rellena sin cambiar de tamaño ni de grosor; desliza a los lados si no caben; el puntito avisa de mensajes nuevos.",
-  DS.pastillas({ etiqueta: "Tus viajes y grupos", actual: "b", items: [{ id: "a", texto: "Los Fieras", nuevo: true }, { id: "b", texto: "Trotones del parque" }, { id: "c", texto: "Familia" }, { id: "tu", texto: "Tu viaje" }] }));
+def("Navegación", "Selector de grupos", "DS.selectorGrupos()", "La fila fija de Viajes, cerca del pulgar: una tarjetita por grupo (y Tu viaje al final) con nombre, destino y avance, y las caritas de quienes corren con el grupo (sin ti). Se ve un solo grupo a la vez. La elegida cambia borde y fondo, nunca tamaño ni grosor; desliza a los lados; el puntito avisa de mensajes nuevos.",
+  DS.selectorGrupos({ etiqueta: "Tus viajes y grupos", actual: "b", textoMas: (n) => `+${n}`, items: [
+    { id: "a", titulo: "Los Fieras", linea: "Oaxaca · 42 %", nuevo: true, caras: [{ color: 1, iniciales: "AB" }, { color: 3, iniciales: "CD" }, { color: 5, iniciales: "EF" }], mas: 2 },
+    { id: "b", titulo: "Trotones del parque", linea: "Ya llegaron", caras: [{ color: 2, iniciales: "GH" }] },
+    { id: "c", titulo: "Familia", linea: "Sin ruta aún", caras: [] },
+    { id: "tu", titulo: "Tu viaje", linea: "Mérida · 10 %", globo: true }] }));
 
 // Gráficas
 const una = [[20, "Z2"]];

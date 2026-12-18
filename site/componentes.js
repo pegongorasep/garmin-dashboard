@@ -346,18 +346,32 @@ const DS = (() => {
       h("a", { href: it.href, "data-tab": it.id, "data-nuevo": it.punto ? String(!!it.nuevo) : null, "aria-current": it.id === actual ? "page" : null },
         ico(it.icono), it.texto, it.punto ? h("span", { class: "tab-punto", "aria-hidden": "true" }) : null)));
 
-  /** Fila de pastillas (una por viaje o grupo; se elige una a la vez). Recibe { items:[{id, texto, nuevo}], actual (id), etiqueta, onCambio(id) }.
-   *  La elegida va rellena (mismo tamaño y grosor que las demás); `nuevo` enciende el puntito de la pastilla (el de DS.tabs). Desliza a los lados
-   *  si no caben y la elegida se desplaza a la vista. `caja.poner(id)` cambia la elegida sin repintar. */
-  const pastillas = ({ items = [], actual, etiqueta, onCambio } = {}) => {
-    const caja = h("div", { class: "pastillas", role: "tablist", "aria-label": etiqueta });
-    const botones = items.map((it) => h("button", { type: "button", role: "tab", "data-id": it.id, "data-nuevo": String(!!it.nuevo), onclick: () => { if (it.id !== caja.dataset.actual) { caja.poner(it.id); if (onCambio) onCambio(it.id); } } },
-      h("span", { class: "pastilla-t" }, it.texto), h("span", { class: "tab-punto", "aria-hidden": "true" })));
+  /** Selector de grupos de Viajes: una fila que desliza a los lados de tarjetitas (una por grupo y «Tu viaje» al final); se elige una a la vez.
+   *  Recibe { items:[{id, titulo, linea, caras:[{foto, color, iniciales}], mas, globo, nuevo}], actual (id), etiqueta, textoMas(n), onCambio(id) }.
+   *  Tres renglones de una línea (nombre, destino y %, caritas con «+N») con altura reservada: la elegida solo cambia borde y fondo, nunca tamaño ni grosor.
+   *  `globo` pone el ícono de globo en vez de caritas. `caja.llenar(items)` cambia lo de cada tarjetita sin repintar; `caja.poner(id)` cambia la elegida. */
+  const selectorGrupos = ({ items = [], actual, etiqueta, textoMas = (n) => `+${n}`, onCambio } = {}) => {
+    const caja = h("div", { class: "selector-grupos", role: "tablist", "aria-label": etiqueta });
+    const cara = (c) => h("span", { class: `avatar ${["av-0", "av-1", "av-2", "av-3", "av-4", "av-5"][(Number(c.color) || 0) % 6]} sg-cara` }, c.foto ? h("img", { src: c.foto, alt: "", onerror: (ev) => ev.target.remove() }) : c.iniciales || "?");
+    const tarjetas = items.map((it) => {
+      const caras = h("span", { class: "sg-caras", "aria-hidden": "true" });
+      const t = h("span", { class: "sg-t" }), l = h("span", { class: "sg-l" });
+      const b = h("button", { type: "button", role: "tab", class: "sg-tarjeta", "data-id": it.id, onclick: () => { if (it.id !== caja.dataset.actual) { caja.poner(it.id); if (onCambio) onCambio(it.id); } } },
+        t, l, caras, h("span", { class: "tab-punto", "aria-hidden": "true" }));
+      b.llenar = (x) => {
+        t.textContent = x.titulo || ""; l.textContent = x.linea || "";
+        b.dataset.nuevo = String(!!x.nuevo);
+        caras.replaceChildren(...(x.globo ? [ico("globo")] : [...(x.caras || []).slice(0, 3).map(cara), (x.mas || 0) > 0 ? h("span", { class: "sg-mas" }, textoMas(x.mas)) : null].filter(Boolean)));
+      };
+      b.llenar(it);
+      return b;
+    });
+    caja.llenar = (xs) => { for (const x of xs) { const b = tarjetas.find((y) => y.dataset.id === x.id); if (b) b.llenar(x); } };
     caja.poner = (id) => {
       caja.dataset.actual = id;
-      for (const b of botones) { const on = b.dataset.id === id; b.setAttribute("aria-selected", String(on)); b.tabIndex = on ? 0 : -1; if (on && b.scrollIntoView) b.scrollIntoView({ inline: "nearest", block: "nearest" }); }
+      for (const b of tarjetas) { const on = b.dataset.id === id; b.setAttribute("aria-selected", String(on)); b.tabIndex = on ? 0 : -1; if (on && b.scrollIntoView) b.scrollIntoView({ inline: "center", block: "nearest" }); }
     };
-    caja.append(...botones);
+    caja.append(...tarjetas);
     caja.poner(actual);
     return caja;
   };
@@ -980,7 +994,7 @@ const DS = (() => {
 
   return {
     animar, barrasPasos, listaPasos, primerosPasos, cuentaRegresiva, ico, logo, marca, avatar, tarjeta, pie, cargando, errorCarga, estadoVacio, aviso, dialogoVersion, avisoCoach, confirmacion, bannerCambio, filaHistorial,
-    pastillas, boton, botonIco, dialogo, filaMuestra, burbuja, campo, opciones, chip, copiar, formulario, filaCampos, insignia, punto, estado,
+    selectorGrupos, boton, botonIco, dialogo, filaMuestra, burbuja, campo, opciones, chip, copiar, formulario, filaCampos, insignia, punto, estado,
     encabezado, menu, pasos, segmento, desplegable, botonDespliega, senales, tabla, ranking, hojaInBody, filaSesion, barraTroteCaminata,
     leyenda, graficaLinea, graficaBarras, tabs, selectorSemana, anilloPlan, diaCal, calendario, curvaFc, tile, tiles, barraZonas, ibGrupo, ibPuntuacion,
     anilloMini, barraFina, puntosSemana, miniSemana, semanaPlanTarjeta, chipReaccion, botonReaccion, selectorReaccion, tarjetaMiembro, filaActividad, botonComentarios, panelComentarios, cabeceraPersona, selectorUnidad,

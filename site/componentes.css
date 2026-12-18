@@ -139,7 +139,7 @@ button.dia:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px;
 .tabs a { position: relative; }
 .tab-punto { position: absolute; top: 6px; left: calc(50% + 13px); width: 9px; height: 9px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--surface); opacity: 0; pointer-events: none; }   /* ocupa su lugar siempre: encender no mueve nada */
 .tabs a[data-nuevo="true"] .tab-punto { opacity: 1; }
-.pastillas button[data-nuevo="true"] .tab-punto { opacity: 1; }
+.selector-grupos button[data-nuevo="true"] .tab-punto { opacity: 1; }
 .tabs svg { width: 20px; height: 20px; padding: 3px 12px; border-radius: var(--radius-pill); }
 .tabs a[aria-current="page"] { color: var(--ink); }
 .tabs a[aria-current="page"] svg { background: var(--accent-bg); color: var(--accent); }
@@ -966,17 +966,23 @@ a.cb-auto:focus-visible, .cb-mas:focus-visible { outline: 2px solid var(--focus)
 .mchico-op:hover { background: var(--ring); }
 .mchico-op:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; background: var(--ring); }
 
-/* Pastillas de Viajes: una fila que desliza a los lados; la elegida va rellena sin cambiar tamaño ni grosor de letra */
-.pastillas { display: flex; gap: var(--space-8); padding: var(--space-8) 16px; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; background: var(--page); border-top: 1px solid var(--grid); }
-.pastillas::-webkit-scrollbar { display: none; }
-.pastillas button { position: relative; flex: none; scroll-snap-align: center; min-height: 36px; max-width: 12rem; padding: 0 14px; border: 1px solid var(--grid); border-radius: var(--radius-pill); background: var(--surface); color: var(--ink-2); font: 600 13px/1 var(--font-sans); cursor: pointer; }
-.pastillas button[aria-selected="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-.pastillas button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-.pastilla-t { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pastillas .tab-punto { top: 3px; left: auto; right: 3px; }
+/* Selector de grupos de Viajes: tarjetitas que deslizan a los lados (scroll-snap). Todas miden lo mismo; la elegida solo cambia borde y fondo, sin cambio de grosor */
+.selector-grupos { display: flex; gap: var(--space-8); padding: var(--space-8) 16px; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; background: var(--page); border-top: 1px solid var(--grid); }
+.selector-grupos::-webkit-scrollbar { display: none; }
+.sg-tarjeta { --sg-fondo: var(--surface); position: relative; flex: none; scroll-snap-align: center; box-sizing: border-box; display: grid; grid-template-rows: 1.25rem 1.1rem 1.5rem; align-content: center; justify-items: start; gap: 1px; width: 128px; min-height: 5.5rem; padding: 6px 10px; border: 2px solid transparent; border-radius: var(--radius-inner); background: var(--sg-fondo); color: var(--ink); text-align: left; font: 400 12px/1.1 var(--font-sans); cursor: pointer; }
+.sg-tarjeta[aria-selected="true"] { --sg-fondo: color-mix(in srgb, var(--accent) 12%, var(--surface)); border-color: var(--accent); }
+.sg-tarjeta:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.sg-t, .sg-l { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sg-t { font: 600 13.5px/1.25rem var(--font-sans); }
+.sg-l { color: var(--ink-2); font-size: 12px; line-height: 1.1rem; }
+.sg-caras { display: flex; align-items: center; height: 1.5rem; max-width: 100%; color: var(--ink-2); }
+.sg-caras svg { width: 20px; height: 20px; }
+.sg-cara { width: 20px; height: 20px; font-size: 9px; box-shadow: none; outline: 2px solid var(--sg-fondo); }
+.sg-cara + .sg-cara { margin-left: -6px; }
+.sg-mas { margin-left: var(--space-4); font: 600 11px/1 var(--font-sans); color: var(--ink-2); }
+.selector-grupos .tab-punto { top: 4px; left: auto; right: 4px; }
 /* La fila fija de Viajes va pegada encima de la barra de pestañas (o al fondo si no hay barra) */
-#pastillas { position: fixed; inset: auto 0 calc(62px + env(safe-area-inset-bottom, 0px)) 0; z-index: 9; }
-#pastillas:empty { display: none; }
-#tabs:empty + #pastillas { bottom: env(safe-area-inset-bottom, 0px); }
-#pastillas .pastillas { padding-bottom: var(--space-8); }
-body.con-pastillas { padding-bottom: calc(76px + 3.5rem + env(safe-area-inset-bottom, 0px)); }
+#selector-grupos { position: fixed; inset: auto 0 calc(62px + env(safe-area-inset-bottom, 0px)) 0; z-index: 9; }
+#selector-grupos:empty { display: none; }
+#tabs:empty + #selector-grupos { bottom: env(safe-area-inset-bottom, 0px); }
+body.con-selector { padding-bottom: calc(76px + 6rem + env(safe-area-inset-bottom, 0px)); }

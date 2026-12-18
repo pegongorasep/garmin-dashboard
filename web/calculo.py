@@ -296,7 +296,7 @@ def calcular(db: Session, usuario: Usuario, ahora_utc: datetime | None = None, p
                 salida["ui"]["viajes_grupo"] = de_grupo
         if (usuario.uso or "") == "sencillo" or interruptor.viajes(usuario):   # el orden y estado de la pantalla única (reusa lo de arriba)
             from . import viaje_sencillo
-            salida["ui"]["sencillo"] = viaje_sencillo.armar(db, usuario, hoy_viaje, estado_viaje, salida["ui"].get("viajes_grupo") or [])
+            salida["ui"]["sencillo"] = viaje_sencillo.armar(db, usuario, hoy_viaje, estado_viaje, salida["ui"].get("viajes_grupo") or [], cfg["idioma"])
         if interruptor.viajes(usuario) and hechos.plan:   # la línea de hoy de Viajes (V2); pura, nunca tumba el data.json
             from . import viaje_sencillo
             try:

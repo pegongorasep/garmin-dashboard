@@ -52,11 +52,12 @@ def _conteos_semana(db: Session, grupo_ids: list[int], hoy: date) -> dict[int, i
     return actividad_grupos(miembros, actividades, mensajes)
 
 
-def armar(db: Session, usuario, hoy: date, viaje: dict | None, de_grupo: list[dict]) -> dict:
+def armar(db: Session, usuario, hoy: date, viaje: dict | None, de_grupo: list[dict], idioma: str = "es") -> dict:
     """`viaje` = `ui.viaje` y `de_grupo` = `ui.viajes_grupo` ya calculados (se reutilizan, no se recalculan). Nunca tumba el data.json."""
     yo = usuario.id
     personal = viaje["estado"] if isinstance(viaje, dict) and viaje.get("estado") in ("en_camino", "llego") else None
     estados = {t["grupo_id"]: t["estado"] for t in de_grupo or []}
+    por_grupo = {t["grupo_id"]: t for t in de_grupo or []}
     try:
         filas = db.execute(select(MiembroGrupo.grupo_id, MiembroGrupo.rol, Grupo.nombre, Viaje.desde)
                            .join(Grupo, Grupo.id == MiembroGrupo.grupo_id)
@@ -94,12 +95,20 @@ def armar(db: Session, usuario, hoy: date, viaje: dict | None, de_grupo: list[di
         ult = reciente(miembros.get(gid, []), desde) if estado == "en_camino" else NUNCA
         if nuevo and gid in mensajes:
             ult = max(ult, mensajes[gid].date())
-        items.append((-activos.get(gid, 0) if nuevo else _RANGO[estado], -ult.toordinal(), nombre.casefold(), {"tipo": "grupo", "grupo_id": gid, "estado": estado, "admin": rol == "admin"}))
+        items.append((-activos.get(gid, 0) if nuevo else _RANGO[estado], -ult.toordinal(), nombre.casefold(), {"tipo": "grupo", "grupo_id": gid, "estado": estado, "admin": rol == "admin",
+                                                                                              **({"linea": linea_grupo(estado, por_grupo.get(gid), idioma)} if nuevo else {})}))
     if personal:
         ult = max((f for f, _ in km.get(yo, [])), default=NUNCA) if personal == "en_camino" else NUNCA
-        items.append((1 if nuevo else _RANGO[personal], -ult.toordinal(), "", {"tipo": "personal", "estado": personal}))
+        items.append((1 if nuevo else _RANGO[personal], -ult.toordinal(), "", {"tipo": "personal", "estado": personal, **({"linea": linea_grupo(personal, viaje, idioma, True)} if nuevo else {})}))
     items.sort(key=lambda i: i[:3])
     return {"viajes": [i[3] for i in items], "puede_empezar": personal != "en_camino"}
+
+
+def linea_grupo(estado: str, tarjeta: dict | None, idioma: str = "es", propio: bool = False) -> str:
+    """La segunda línea de la tarjetita del selector de grupos: «Oaxaca · 42 %» (en camino), «Ya llegaron» («Ya llegaste» si es Tu viaje) o «Sin ruta aún». Pura; texto fijo."""
+    if estado == "en_camino" and tarjeta and tarjeta.get("ruta"):
+        return i18n.t("viaje.tarjetita.camino", idioma, lugar=tarjeta["ruta"], pct=f"{int(tarjeta.get('pct') or 0)}")
+    return i18n.t(("viaje.tarjetita.llegaste" if propio else "viaje.tarjetita.llego") if estado == "llego" else "viaje.tarjetita.sin_ruta", idioma)
 
 
 _RANGO = {"en_camino": 0, "llego": 1, "sin_ruta": 2}

@@ -76,7 +76,7 @@ def _viaje_grupo_vale(x) -> bool:
 
 
 def _sencillo_vale(x) -> bool:
-    """`ui.sencillo`: {viajes: [grupo {tipo, grupo_id, estado, admin} | personal {tipo, estado}], puede_empezar}; nada de nombres."""
+    """`ui.sencillo`: {viajes: [grupo {tipo, grupo_id, estado, admin, linea?} | personal {tipo, estado}], puede_empezar}; nada de nombres."""
     if not isinstance(x, dict) or set(x) != {"viajes", "puede_empezar"} or type(x["puede_empezar"]) is not bool or not isinstance(x["viajes"], list):
         return False
 
@@ -84,9 +84,9 @@ def _sencillo_vale(x) -> bool:
         if not isinstance(v, dict):
             return False
         if v.get("tipo") == "grupo":
-            return (set(v) == {"tipo", "grupo_id", "estado", "admin"} and type(v["grupo_id"]) is int and type(v["admin"]) is bool
+            return (set(v) - {"linea"} == {"tipo", "grupo_id", "estado", "admin"} and (type(v.get("linea", "")) is str and len(v.get("linea", "")) <= 120) and type(v["grupo_id"]) is int and type(v["admin"]) is bool
                     and v["estado"] in ("en_camino", "llego", "sin_ruta"))
-        return v.get("tipo") == "personal" and set(v) == {"tipo", "estado"} and v["estado"] in ("en_camino", "llego")
+        return v.get("tipo") == "personal" and set(v) - {"linea"} == {"tipo", "estado"} and type(v.get("linea", "")) is str and len(v.get("linea", "")) <= 120 and v["estado"] in ("en_camino", "llego")
     return len(x["viajes"]) <= 200 and all(vale(v) for v in x["viajes"])
 
 

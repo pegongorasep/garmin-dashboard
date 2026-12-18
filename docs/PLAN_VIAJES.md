@@ -111,7 +111,19 @@ La cuenta regresiva, el aviso de zonas y el de repetir se quedan en Semana. En `
 - Ruta: `#viaje` = la última elegida (sessionStorage) o la primera; `#viaje/g/<id>` = ese grupo (id que no existe: la primera);
   `#viaje/tu` = Tu viaje; `#viaje/mio` sigue siendo el mapa grande. Cambiar de pastilla usa `history.replaceState`.
 - Orden manual de las pastillas: después, si hace falta.
-- El diseño de las pastillas no convenció (la idea sí: abajo, cerca del pulgar). Rediseño (íconos, carrusel…) después, por separado.
+- El diseño de las pastillas no convenció (la idea sí: abajo, cerca del pulgar): lo reemplazan las tarjetitas (sección siguiente).
+
+**Tarjetitas para cambiar de grupo** (decidido con Pedro 2026-12-17; sustituye a `DS.pastillas`, ahora `DS.selectorGrupos`, contenedor `#selector-grupos`).
+- Misma fila fija abajo y mismo comportamiento (tocar elige, `replaceState`, recuerda la última, puntito de no leídos, «Tu viaje» al final,
+  la elegida se desliza a la vista), pero con tarjetitas de 128 px de ancho y alto fijo, scroll-snap, radio 16, borde de 2 px transparente;
+  la elegida = borde de acento y fondo suave, sin cambio de grosor. Sin barra de avance.
+- Tres renglones de una línea con «…»: nombre del grupo; destino y avance («Oaxaca · 42 %», «Ya llegaron», «Sin ruta aún»; Python los decide en
+  `ui.sencillo[].linea` con `viaje_sencillo.linea_grupo`, claves `viaje.tarjetita.*`); y las caritas.
+- Caritas: `GET /api/grupos` › `caras` {caras: [{foto, color, iniciales}], mas} (solo con el interruptor de Viajes). Son los miembros sin pausa
+  SIN quien mira, hasta 3 (`grupos.CARAS`), elegidos con `dashboard.viaje.peloton` (más km de la semana, con foto, alfabético) y pintados
+  en ese orden; `mas` = los que no caben («+N»). Foto o iniciales con el color del viaje del grupo. Nunca nombres completos; el `data.json` solo
+  lleva el renglón de texto. «Tu viaje» lleva el ícono de globo en vez de caritas.
+- Las ranuras de los tres renglones existen siempre (las caritas llegan con la lista de grupos): la altura no cambia al llegar los datos.
 
 **Todo el grupo en su tarjeta** (decidido con Pedro 2026-12-17: con las pastillas, la página del grupo sobra).
 - La tarjeta del grupo elegido en Viajes trae, en orden: nombre y monitos; la tarjeta lineal del viaje (abre el mapa); el chat

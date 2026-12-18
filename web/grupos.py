@@ -24,6 +24,7 @@ _TURNO_CUPO = threading.Lock()
 MAX_GRUPOS = 5          # por persona (los que crea o a los que se une)
 DIAS_LIGA = 7
 CORRIDAS_GRUPO = 5      # corridas en la tarjeta de la página del grupo
+CARAS = 3               # caritas en el selector de grupos de Viajes (sin quien mira)
 CABEZAS = 3             # circulitos por grupo en «Tus grupos»
 
 
@@ -133,6 +134,31 @@ def cabezas_de(db: Session, yo: int, miembros: dict[int, list[tuple[MiembroGrupo
     return salida
 
 
+def iniciales(nombre: str) -> str:
+    """Las iniciales (hasta dos) de un nombre, en mayúscula; «?» si no hay."""
+    return "".join(x[0] for x in nombre.split()[:2]).upper() or "?"
+
+
+def caras_de(db: Session, yo: int, miembros: dict[int, list[tuple[MiembroGrupo, Usuario]]], hoy: date) -> dict[int, dict]:
+    """Las caritas del selector de grupos de Viajes: {grupo_id: {caras: [{foto, color, iniciales}], mas}}. Son los miembros sin pausa SIN quien mira
+    (hasta `CARAS`), elegidos con la misma regla de los cabezones (`dashboard.viaje.peloton`: más km esta semana a 1 decimal, con foto, alfabético)
+    y pintados en ese orden; `mas` = cuántos faltan por mostrar. El color es el del viaje del grupo (`viaje_grupo.colores_de`). Solo se llama
+    para grupos de quien mira (`api_lista`); no sale ningún nombre completo."""
+    activos = {gid: {u.id: u for m, u in ms if not m.pausado and u.id != yo} for gid, ms in miembros.items()}
+    otros = {u for a in activos.values() for u in a}
+    km = {u: sum(k for _, k in acts) for u, acts in viaje_km.de_personas(db, otros, lunes(hoy)).items()} if otros else {}
+    tramos = _viaje().tramos_de_grupos(db, miembros)
+    fotos = con_foto(db, otros)
+    salida = {}
+    for gid, a in activos.items():
+        filas = [{"uid": u, "km": km.get(u, 0.0), "yo": False, "foto": u in fotos} for u in sorted(a, key=lambda u: (nombre_de(a[u]).casefold(), u))]
+        salen, total = peloton(filas, CARAS, CARAS)
+        color = _viaje().colores_de(tramos.get(gid, ()), [*a, yo] if gid in tramos else [u.id for _, u in miembros[gid]])
+        salida[gid] = {"caras": [{"foto": f"/perfil/foto/{f['uid']}" if f["foto"] else None, "color": color[f["uid"]], "iniciales": iniciales(nombre_de(a[f["uid"]]))}
+                                 for f in salen], "mas": total - len(salen)}
+    return salida
+
+
 router = APIRouter()
 
 
@@ -177,8 +203,10 @@ def api_lista(request: Request, usuario=Depends(actual), db: Session = Depends(g
     lista = [{"id": g.id, "nombre": g.nombre, "miembros_n": len(miembros[g.id]), "cabezas": cabezas[g.id], "sin_leer": pendientes[g.id]} for g in gs]
     if interruptor.viajes(usuario):   # chat chiquito de las tarjetas de Viajes (docs/PLAN_VIAJES.md V3); sin interruptor la respuesta no cambia
         recientes = chat.ultimos(db, request, usuario, [g.id for g in gs])
+        caras = caras_de(db, usuario.id, miembros, _viaje().hoy_de(request, db, usuario))
         for x in lista:
             x["chat"] = {"ultimos": recientes[x["id"]], "sin_leer": x["sin_leer"]}
+            x["caras"] = caras[x["id"]]   # selector de grupos (docs/PLAN_VIAJES.md «Tarjetitas para cambiar de grupo»)
     return lista
 
 

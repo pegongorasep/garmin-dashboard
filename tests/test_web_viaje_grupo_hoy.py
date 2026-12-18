@@ -341,3 +341,26 @@ def test_cabezas_sin_km_gana_la_foto_como_en_los_cabezones(web_ctx):
         db.commit()
     # Ana mira: tú, y como nadie lleva km, las dos con foto (Dani y Eli) antes que Beto y Carla
     assert [c["color"] for c in lista(m)[m.gid]["cabezas"]] == [1, 4, 5]
+
+
+# --- las caritas del selector de grupos de Viajes (`GET /api/grupos` › `caras`) ---------------------------------------------------------
+
+def test_caras_del_selector_sin_ti_las_que_mas_corren_y_mas_n(web_ctx):
+    m = Mundo(web_ctx, ("Ana", "Beto", "Carla", "Dani", "Eli", "Fer"), dia_ini=25)
+    m.corre("Ana", 23, 50.0)                   # quien mira: nunca sale
+    m.corre("Fer", 23, 9.0)
+    m.corre("Dani", 24, 7.0)
+    m.corre("Beto", 24, 0.5)                   # menos de 1 km cuenta 0
+    with web_ctx.sesiones() as db:
+        db.query(Usuario).filter_by(id=m.ids["Ana"]).one().es_admin = True   # el interruptor de Viajes
+        db.add(FotoPerfil(usuario_id=m.ids["Eli"], contenido=b"x", tipo="image/webp"))
+        db.commit()
+    g = lista(m)[m.gid]
+    assert g["caras"]["mas"] == 2                                   # 5 personas sin Ana: salen 3 y faltan 2
+    assert [c["iniciales"] for c in g["caras"]["caras"]] == ["DP", "EP", "FP"]   # Fer y Dani (más km) y Eli (con foto), en orden alfabético
+    assert all(c["color"] != lista(m)[m.gid]["cabezas"][0]["color"] for c in g["caras"]["caras"])
+    assert [bool(c["foto"]) for c in g["caras"]["caras"]] == [False, True, False]
+    pausa(m, "Fer")                                                  # quien está en pausa no sale ni cuenta
+    g = lista(m)[m.gid]
+    assert g["caras"]["mas"] == 1 and "F" not in [c["iniciales"][0] for c in g["caras"]["caras"]]
+    assert "caras" not in lista(m, "Beto")[m.gid]                   # sin interruptor, la respuesta no cambia

@@ -207,7 +207,7 @@ def caso_j(web_ctx):
 
 
 def caso_k(web_ctx):
-    """Pastillas de Viajes: dos grupos y Tu viaje (3 pastillas, una sola tarjeta de grupo a la vez)."""
+    """Selector de grupos de Viajes (tarjetitas): dos grupos y Tu viaje (3 pastillas, una sola tarjeta de grupo a la vez)."""
     m = Mundo(web_ctx)
     uid, cl = m.persona("Pastillas", con_datos=True)
     bid, _ = m.persona("Beto")
@@ -231,7 +231,7 @@ def test_cada_pantalla_se_pinta_con_datos_reales(web_ctx, caso):
     no = {"#hoy": {"viaje": ".viaje-ruta", "semana": ".tu-semana"}} if caso == "i_barra_viajes" else None
     if caso == "d_grupo_con_viaje":   # V4: dentro del grupo ya no hay Grupo | Chat; el chat completo tampoco lo lleva
         no = {f"#juntos/{m.gid}/chat": {"segmento": ".segmento.dos"}}
-    cuenta = {r: {"pastillas": ".pastillas button", "grupos": ".sn-viaje .chat-chico", "g2": f'.pastillas button[data-id="{m.g2}"][aria-selected="true"]', "g1": f'.pastillas button[data-id="{m.g1}"][aria-selected="true"]', "desp": ".sn-viaje details.sn-d", "abiertos": ".sn-viaje details.sn-d[open]", "ver_grupo": 'a[href^="#juntos/"]:not([href*="/chat"]):not([href*="/viaje"]):not([href*="/corridas"]):not([href*="persona"])', "miembros": ".sn-d .miembro"} for r in rutas} if caso == "k_pastillas" else None
+    cuenta = {r: {"pastillas": ".selector-grupos .sg-tarjeta", "grupos": ".sn-viaje .chat-chico", "g2": f'.selector-grupos .sg-tarjeta[data-id="{m.g2}"][aria-selected="true"]', "g1": f'.selector-grupos .sg-tarjeta[data-id="{m.g1}"][aria-selected="true"]', "desp": ".sn-viaje details.sn-d", "abiertos": ".sn-viaje details.sn-d[open]", "ver_grupo": 'a[href^="#juntos/"]:not([href*="/chat"]):not([href*="/viaje"]):not([href*="/corridas"]):not([href*="persona"])', "miembros": ".sn-d .miembro"} for r in rutas} if caso == "k_pastillas" else None
     res = pintar(m.capturar(cl), rutas, espera, no, cuenta)
     exigir(res, rutas)
     if caso == "d_grupo_con_viaje":
