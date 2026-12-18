@@ -3,6 +3,7 @@
 Vigentes:
 
 - `PLAN_DEUDA_Y_SEMANA.md`: plan en curso (deuda técnica y semana).
+- `PLAN_LIMPIEZA_2.md`: plan en curso (revisión técnica: hora por persona, utilerías, pasos con nombre).
 - `REQUISITOS_V5.md` y `PLAN_V5.md`: la web Ahí la Llevas (cuentas, repos-tubo, coach).
 - `DUDAS.md`: decisiones y hallazgos por versión.
 - `INVESTIGACION_PLANES.md`: reglas de seguridad y base científica del motor de planes v6.
