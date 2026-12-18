@@ -915,7 +915,8 @@ html:not(.js) dialog.dialogo-autorizar:not([open]) { display: none; }
 .cb-auto { display: block; margin: var(--space-4) auto; max-width: 90%; padding: var(--space-4) var(--space-10); border-radius: var(--radius-pill); background: var(--grid); color: var(--ink-2); font: 400 12.5px/17px var(--font-sans); text-align: center; text-decoration: none; overflow-wrap: anywhere; }
 a.cb-auto:hover { background: var(--ring); color: var(--ink); }
 a.cb-auto:focus-visible, .cb-mas:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-.cb { display: flex; align-items: flex-end; gap: var(--space-6); margin-top: var(--space-2); min-width: 0; }
+.cb { display: flex; align-items: flex-end; gap: var(--space-6); margin-top: var(--space-8); min-width: 0; }
+.cb.sigue { margin-top: var(--space-2); }   /* consecutivo del mismo autor: pegado al anterior */
 .cb.yo { justify-content: flex-end; }
 .cb-lado { flex: none; width: 28px; }
 .cb-lado .avatar.xs { width: 28px; height: 28px; font-size: 12px; }   /* el lugar de la foto existe aunque no se pinte (los consecutivos del mismo autor) */
@@ -962,7 +963,10 @@ a.cb-auto:focus-visible, .cb-mas:focus-visible { outline: 2px solid var(--focus)
 .chat-chico.chc-abierto .chc-lista { display: block; height: calc(28em + 2 * var(--space-4)); overflow-y: auto; }   /* altura fija: 8 renglones, scroll adentro; sin overscroll-behavior: al llegar a un extremo el scroll sigue a la página */
 .chat-chico.chc-abierto .chc-vacio { margin: 0; padding: var(--space-12) 0; }
 .chc-fila { display: flex; align-items: center; flex: none; min-width: 0; height: 3.5em; overflow: hidden; }   /* de persona: renglón de nombre y burbuja */
-.chc-fila.chc-aviso { height: 2.25em; }   /* aviso automático: solo su píldora y un respiro */
+.chc-fila.chc-aviso { height: 2.25em; }
+.chc-fila.chc-sigue { height: 2.5em; }   /* consecutivo del mismo autor: solo la burbuja, alineada con la primera */
+.chc-fila.chc-sigue .cb-nombre, .chc-fila.chc-sigue .cb-lado > * { display: none; }
+.chc-fila .cb { margin-top: 0; }   /* aviso automático: solo su píldora y un respiro */
 .chc-fila .cb { width: 100%; margin: 0; }
 .chc-fila .cb-col { min-width: 0; gap: 0; }
 .chc-fila .cb-nombre { padding: 0 var(--space-8); font-size: 11px; line-height: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }

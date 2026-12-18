@@ -814,9 +814,9 @@ const DS = (() => {
     : h("div", { class: "cb-auto" }, texto));
 
   /** Un mensaje del chat. Recibe { yo, borrado, textoBorrado, nombre, foto, iniciales, color, mostrarAutor (nombre y foto; los consecutivos del mismo
-   *  autor los omiten pero conservan el lugar), texto, hora, reacciones [{emoji, n, mia}], etiquetaChip(r), etiquetaMenu, onChip(emoji), onMenu() }.
+   *  autor los omiten pero conservan el lugar y quedan más juntos), autor (clave del autor, se guarda en data-autor; sin ella no se agrupa), texto, hora, reacciones [{emoji, n, mia}], etiquetaChip(r), etiquetaMenu, onChip(emoji), onMenu() }.
    *  Mantener presionado (o clic derecho) y el botón ⋯ llaman a onMenu: el menú lo arma quien llama. */
-  const burbujaChat = ({ yo = false, borrado = false, textoBorrado = "", nombre = "", foto, iniciales = "?", color = 0, mostrarAutor = true, texto = "", hora = "",
+  const burbujaChat = ({ yo = false, borrado = false, textoBorrado = "", nombre = "", foto, iniciales = "?", color = 0, mostrarAutor = true, autor = "", texto = "", hora = "",
     reacciones = [], etiquetaChip, etiquetaMenu = "", onChip, onMenu } = {}) => {
     const lado = yo ? null : h("span", { class: "cb-lado", "aria-hidden": "true" }, mostrarAutor && !borrado ? avatar({ iniciales, color, foto }) : null);
     if (lado && lado.firstChild) lado.firstChild.classList.add("xs");
@@ -834,9 +834,11 @@ const DS = (() => {
     const mas = h("button", { type: "button", class: "cb-mas", "aria-label": etiquetaMenu, hidden: !conMenu, onclick: () => onMenu && onMenu() }, "⋯");
     const chips = reacciones.length ? h("div", { class: "cb-reacs" }, reacciones.map((r) =>
       chipReaccion({ emoji: r.emoji, n: r.n, mia: r.mia, etiqueta: etiquetaChip ? etiquetaChip(r) : r.emoji, onclick: () => onChip && onChip(r.emoji) }))) : null;
-    return h("div", { class: `cb${yo ? " yo" : ""}${borrado ? " borrado" : ""}` }, lado,
+    const nodoCb = h("div", { class: `cb${yo ? " yo" : ""}${borrado ? " borrado" : ""}${mostrarAutor ? "" : " sigue"}` }, lado,
       h("div", { class: "cb-col" }, mostrarAutor && !yo && !borrado ? h("span", { class: "cb-nombre" }, nombre) : null,
         h("div", { class: "cb-fila" }, yo ? mas : null, cuerpo, yo ? null : mas), chips));
+    if (!borrado) nodoCb.dataset.autor = yo ? "yo" : String(autor);   // la clave de quien escribió: chatChico agrupa por ella
+    return nodoCb;
   };
 
   /** Caja para escribir en el chat, siempre abajo: un campo que crece hasta 4 líneas, el contador «n/max» (solo cerca del límite; su lugar está
@@ -878,6 +880,8 @@ const DS = (() => {
    *  Es una caja con fondo y aro de acento. Su encabezado (44px) trae `titulo`, el globito redondo con el número de nuevos, el botón de ícono «Abrir chat»
    *  (`abrir` es su aria-label) y la flecha que expande/colapsa (aria-expanded, gira al abrir; `verMas`/`verMenos` son su aria-label); abajo, la caja para escribir.
    *  Los mensajes son burbujas: de otros a la izquierda con su carita y nombre; los tuyos a la derecha con el acento.
+   *  Agrupa como WhatsApp: en una racha de burbujas con el mismo `data-autor` (el `autor` de burbujaChat; los tuyos son «yo») solo la primera visible lleva nombre y foto; las demás son renglones `.chc-sigue`
+   *  (solo la burbuja, más cortos). Un aviso automático, un borrado u otra persona cortan la racha.
    *  Recibe { mensajes (nodos ya armados con burbujaChat/chatAuto; null = aún sin datos), vacio (texto tenue con 0 mensajes), titulo, abrir (texto del botón),
    *  etiqueta, alAbrir() (el botón «Abrir chat»: el chat completo), caja (las opciones de chatCaja), verMas / verMenos (textos del botón), etiquetaLista,
    *  expandido (arranca abierto), alExpandir(abierto) (se llama al cambiar; quien lo usa trae los 20 mensajes) }. Tocar los mensajes también expande o colapsa.
@@ -899,7 +903,11 @@ const DS = (() => {
       const msgs = todos;
       if (msgs == null) { lista.replaceChildren(); return; }
       const ver = abierto ? msgs.slice(-20) : msgs.slice(-5);
-      lista.replaceChildren(...(ver.length ? ver.map((n) => h("div", { class: n.classList && n.classList.contains("cb-auto") ? "chc-fila chc-aviso" : "chc-fila" }, n)) : [h("p", { class: "chc-vacio" }, vacio)]));
+      lista.replaceChildren(...(ver.length ? ver.map((n, i) => {
+        const clave = n.dataset && n.dataset.autor, ant = i ? ver[i - 1].dataset && ver[i - 1].dataset.autor : "";   // se agrupa sobre lo que se ve: el primero visible siempre trae nombre y foto
+        const tipo = n.classList && n.classList.contains("cb-auto") ? " chc-aviso" : (clave && clave === ant ? " chc-sigue" : "");
+        return h("div", { class: `chc-fila${tipo}` }, n);
+      }) : [h("p", { class: "chc-vacio" }, vacio)]));
       if (abierto) lista.scrollTop = lista.scrollHeight;
     };
     nodo.poner = (msgs, textoNuevos) => {

@@ -495,7 +495,7 @@ function chatNodos(S) {
     if (dia !== diaPrev) { out.push(DS.chatDia(chatDiaTexto(f))); diaPrev = dia; prev = null; }
     if (m.tipo === "auto") { out.push(DS.chatAuto({ texto: m.texto, href: m.url })); prev = null; continue; }
     const nombre = m.autor ? m.autor.nombre : "";
-    const mismo = !!(prev && !prev.borrado && !m.borrado && prev.autor && m.autor && prev.autor.id === m.autor.id);
+    const mismo = !!(prev && !prev.borrado && !m.borrado && (m.yo ? prev.yo : !prev.yo && prev.autor && m.autor && prev.autor.id === m.autor.id));
     out.push(DS.burbujaChat({ yo: m.yo, borrado: m.borrado, textoBorrado: T("sitio.chat.borrado"), nombre, foto: m.autor && m.autor.foto,
       iniciales: chatIniciales(nombre), color: m.autor ? m.autor.id : 0,
       mostrarAutor: !mismo, texto: m.texto, hora: chatHora(f), reacciones: m.reacciones || [],

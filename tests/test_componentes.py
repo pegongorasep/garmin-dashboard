@@ -323,7 +323,7 @@ def test_chat_chico_tres_cerrado_y_botones_en_el_encabezado():
     assert re.search(r'class: "chc-btn chc-ver", "aria-label": verMas, "aria-expanded": "false"', js)
     assert re.search(r"\.chc-lista\s*\{[^}]*flex-direction:\s*column;\s*justify-content:\s*flex-end;\s*height:\s*calc\(10\.5em \+ 2 \* var\(--space-4\)\)", CSS)
     assert re.search(r"\.chc-fila\.chc-aviso\s*\{\s*height:\s*2\.25em", CSS) and re.search(r"\.chc-fila\s*\{[^}]*height:\s*3\.5em", CSS)
-    assert "chc-fila chc-aviso" in js and re.search(r"chc-abierto\) \.chc-lista\s*\{[^}]*mask-image", CSS)
+    assert "chc-aviso" in js and "chc-sigue" in js and re.search(r"\.chc-fila\.chc-sigue\s*\{\s*height:\s*2\.5em", CSS) and "dataset.autor" in js and re.search(r"chc-abierto\) \.chc-lista\s*\{[^}]*mask-image", CSS)
     assert re.search(r"\.cb-lado\s*\{[^}]*width:\s*28px", CSS) and re.search(r"\.cb-lado \.avatar\.xs\s*\{\s*width:\s*28px;\s*height:\s*28px", CSS)
     assert re.search(r"\.chc-btn\s*\{[^}]*width:\s*44px;\s*height:\s*44px", CSS)
     assert re.search(r"\.chc-nuevos\s*\{[^}]*width:\s*22px;\s*height:\s*22px", CSS)
@@ -338,3 +338,13 @@ def test_chat_completo_solo_traba_scroll_a_la_vista():
     assert reglas
     for l in reglas:
         assert "#vista-grupo:not([hidden]) >" in l, l
+
+
+def test_chat_agrupa_consecutivos_como_whatsapp():
+    js = (ROOT / "site" / "componentes.js").read_text()
+    css = (ROOT / "site" / "componentes.css").read_text()
+    grupo = (ROOT / "site" / "vista_grupo.js").read_text()
+    assert 'dataset.autor = yo ? "yo"' in js and "clave && clave === ant" in js   # racha sobre lo visible
+    assert re.search(r"\.chc-fila\.chc-sigue \.cb-nombre,[^{]*\.cb-lado > \*\s*\{\s*display:\s*none", css)
+    assert re.search(r"\.cb\.sigue\s*\{\s*margin-top:\s*var\(--space-2\)", css)
+    assert "m.yo ? prev.yo" in grupo and "mostrarAutor: !mismo" in grupo
