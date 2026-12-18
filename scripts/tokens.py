@@ -13,7 +13,6 @@ FUENTE = ROOT / "diseno" / "tokens.json"
 SALIDA = ROOT / "site" / "tokens.css"
 ICONOS = ROOT / "diseno" / "iconos"
 SALIDA_ICONOS = ROOT / "site" / "iconos.js"
-TEMAS = ("oscuro", "claro")
 
 
 def _valor(token: dict, tema: str):

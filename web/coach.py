@@ -11,8 +11,6 @@ from .modelos import Coach, Usuario
 
 log = logging.getLogger("web.coach")
 
-NEUTRO = "Si esa persona tiene cuenta, ya tiene acceso."
-
 router = APIRouter()
 
 

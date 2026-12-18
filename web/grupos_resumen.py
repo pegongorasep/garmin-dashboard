@@ -224,22 +224,6 @@ def tarjetas(db: Session, miembros: list[tuple[MiembroGrupo, Usuario]]) -> dict[
 CATEGORIAS_NOMBRE = ("crossfit", "hiit", "fuerza", "gym", "pesas", "bici", "cardio", "nado", "natacion", "caminata", "walking", "caminar", "movilidad", "yoga", "otra")
 
 
-def _linea_cada_quien(t: dict, idioma: str) -> str:
-    """«14.2 km · 2 gym · 1 CrossFit»: solo lo que hizo esta semana. Sin nada: «Aún nada esta semana»; en pausa: «En pausa»."""
-    if t["estado"] == "pausa":
-        return tr("grupos.cada.pausa", idioma)
-    s = t.get("semana") or {}
-    partes = []
-    if (s.get("km") or 0) > 0:
-        partes.append(tr("grupos.cada.km", idioma, km=f"{s['km']:.1f}"))
-    por_nombre: dict = {}
-    for cat, n in (s.get("otras") or {}).items():
-        nombre = tr(f"grupos.cat.{cat if cat in CATEGORIAS_NOMBRE else 'otra'}", idioma)
-        por_nombre[nombre] = por_nombre.get(nombre, 0) + n
-    partes += [f"{n} {nombre}" for nombre, n in por_nombre.items()]
-    return " · ".join(partes) or tr("grupos.cada.nada", idioma)
-
-
 def semana_monitos(miembros: list[tuple[MiembroGrupo, Usuario]], tarjetas: dict, idioma: str, nombres: dict) -> dict[int, dict]:
     """Lo que lleva cada monito de la tarjeta de Viajes al abrir al grupo: {usuario_id: {km, ses, orden}} ya con texto y traducido.
     `km` «14.2 km» (vacío si no corrió), `ses` «3 sesiones» (corridas más otras actividades de la semana). Sin nada: `km` «Aún nada esta semana»;

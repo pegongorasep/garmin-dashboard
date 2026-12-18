@@ -9,8 +9,6 @@ El sitio solo pinta estos bloques.
 from dashboard.i18n import lista as _lista, tt
 from dashboard.plan_i18n import nombre as _nombre_ses
 
-PRUEBAS = ("fc_fija", "trote_continuo", "5k")   # los textos de cada prueba salen del catálogo (motor.ayuda.pru.*)
-
 
 def _t(clave: str, **v) -> str:
     return tt("motor.ayuda." + clave, **v)

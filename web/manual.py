@@ -27,7 +27,6 @@ TIPOS = {
     "deporte": {"type_key": "sport", "unidad": "oculta", "obligatoria": False},
     "otra": {"type_key": "other", "unidad": "km", "obligatoria": False},   # distancia opcional
 }
-CLAVE_DE_TYPE_KEY = {v["type_key"]: k for k, v in TIPOS.items()}
 MAX_NOTA = 280
 MAX_DURACION_S = 24 * 3600
 MAX_DISTANCIA_M = 1_000_000

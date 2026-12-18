@@ -278,7 +278,6 @@ ETIQ_AJUSTE = {"perfil.titulo": "el título", "perfil.zona_horaria": "la zona ho
                "perfil.zonas.fc_max": "la FC máxima de tus zonas", "perfil.zonas.fc_reposo": "la FC en reposo de tus zonas",
                "perfil.zonas.pisos": "dónde empieza cada zona", "perfil.sensor": "el sensor", "inbody": "InBody",
                "corrida.inicio": "el inicio del plan", "corrida.nivel": "el nivel", "corrida.dias": "los días de corrida"}
-ETIQ_CAMPO = {"peso_kg": "peso (kg)", "mme_kg": "masa muscular (kg)", "pgc": "% de grasa", "grasa_kg": "grasa (kg)"}
 NOMBRE_PASO = {"run": "trote", "walk": "caminata"}
 
 
