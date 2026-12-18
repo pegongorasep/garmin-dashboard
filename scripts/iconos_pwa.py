@@ -3,8 +3,9 @@
     python scripts/iconos_pwa.py                 # --variant web: PNGs in site/ (PWA)
     python scripts/iconos_pwa.py --variant app   # Android adaptive icon + notification icon (+ gold ring)
 
-The `app` variant uses the same BARRAS, background and the PWA maskable proportion (logo = 55% of the
-whole canvas, exactly as in icono-maskable-512.png; the launcher mask shows the central 72 of 108 dp), and only adds a thin gold ring
+The `app` variant draws the logo at exactly the size Chrome gives the installed PWA: Chrome maps the maskable icon's
+80% safe zone onto the adaptive icon's 66/108 safe zone (WebappsIconUtils.MASKABLE_TO_ADAPTIVE_SCALING_FACTOR), so the
+maskable image spans CANVAS_DP * (66/108) / 0.8 = 82.5 dp of the 108 dp canvas. It only adds a thin gold ring
 at the very edge of the visible circle (token `oro` of diseno/tokens.json) in the full-color
 icon. The iOS AppIcon must also come from here (reuse BARRAS, MASK_SCALE and `RING_*`); never hand-draw it.
 """
@@ -21,8 +22,12 @@ BARRAS = [(6, 38, 16, (0x39, 0x87, 0xe5)), (17, 30, 24, (0x19, 0x9e, 0x70)), (28
 
 
 ANDROID_RES = Path(__file__).resolve().parent.parent / "apps" / "android" / "app" / "src" / "main" / "res"
-MASK_SCALE = .55          # the PWA maskable icon: logo viewBox (64) = 55% of the canvas
+MASKABLE_LOGO = .55       # logo viewBox (64) = 55% of icono-maskable-512.png (see MASKABLE below)
 CANVAS_DP = 108
+# Chromium WebappsIconUtils: MASKABLE_SAFE_ZONE_RATIO = 4/5, ADAPTIVE_SAFE_ZONE_RATIO = 66/108; the maskable image is
+# shrunk by their ratio inside the adaptive canvas. Same formula here, so the app logo equals the PWA's by construction.
+MASKABLE_IN_CANVAS = (66 / 108) / (4 / 5)   # = 0.764: fraction of the 108 dp canvas the maskable image occupies
+MASK_SCALE = MASKABLE_LOGO * MASKABLE_IN_CANVAS   # logo viewBox as a fraction of the canvas
 VISIBLE_DP = 72           # adaptive icon: 72 of 108 dp are visible (launcher mask)
 RING_W = 1.8              # dp
 RING_R = VISIBLE_DP / 2 - RING_W / 2   # dp: the ring's outer edge touches the visible circle (radius 36)
@@ -136,7 +141,7 @@ if __name__ == "__main__":
             print("escrito", rel, file=sys.stderr)
         raise SystemExit(0)
     for nombre, tam, esc in [("icono-192.png", 192, .8), ("icono-512.png", 512, .8),
-                             ("icono-maskable-512.png", 512, .55), ("apple-touch-icon.png", 180, .8)]:
+                             ("icono-maskable-512.png", 512, MASKABLE_LOGO), ("apple-touch-icon.png", 180, .8)]:
         (SITE / nombre).write_bytes(png(tam, pintar(tam, esc)))
         print("escrito", nombre, file=sys.stderr)
     (SITE / "icono-aviso.png").write_bytes(png(96, silueta(96, .92), 6))
