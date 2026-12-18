@@ -24,7 +24,11 @@ import android.webkit.WebViewClient
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -78,6 +82,12 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
+        // Android 15+ dibuja bajo las barras: fondo de la marca detrás y barras con íconos claros.
+        val marca = 0xFF111A24.toInt()
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(marca),
+            navigationBarStyle = SystemBarStyle.dark(marca),
+        )
         almacen = AlmacenSesion(applicationContext)
         ServicioPush.crearCanal(applicationContext)
         if (savedInstanceState == null) destinoAviso = Push.destino(intent?.getStringExtra(Push.EXTRA_URL), BuildConfig.BASE_URL)
@@ -117,21 +127,9 @@ class MainActivity : ComponentActivity() {
         )
 
         setContent {
-            if (avisoNotif.value && pantalla.value == Pantalla.WEB) {
-                PermisoAvisos(
-                    alPermitir = { avisoNotif.value = false; pedirNotif.launch(Manifest.permission.POST_NOTIFICATIONS) },
-                    alAhoraNo = { avisoNotif.value = false },
-                )
-                return@setContent
-            }
-            when (pantalla.value) {
-                Pantalla.ENTRADA -> Entrada(acciones)
-                Pantalla.WEB -> AndroidView(
-                    modifier = Modifier.fillMaxSize(),
-                    factory = { ctx -> crearWebView(ctx, savedInstanceState) },
-                    onRelease = { webView = null; urlActual = null },
-                )
-                null -> Box(Modifier.fillMaxSize().background(Color(0xFF111A24)))
+            // Contenedor con el fondo de la marca y el espacio de las barras y del teclado (el chat no queda tapado).
+            Box(Modifier.fillMaxSize().background(Color(0xFF111A24)).systemBarsPadding().imePadding()) {
+                Raiz(acciones, savedInstanceState)
             }
         }
 
@@ -146,6 +144,28 @@ class MainActivity : ComponentActivity() {
                 }
             }
         })
+    }
+
+    @androidx.compose.runtime.Composable
+    private fun Raiz(acciones: EntradaAcciones, savedInstanceState: Bundle?) {
+        run {
+            if (avisoNotif.value && pantalla.value == Pantalla.WEB) {
+                PermisoAvisos(
+                    alPermitir = { avisoNotif.value = false; pedirNotif.launch(Manifest.permission.POST_NOTIFICATIONS) },
+                    alAhoraNo = { avisoNotif.value = false },
+                )
+                return@run
+            }
+            when (pantalla.value) {
+                Pantalla.ENTRADA -> Entrada(acciones)
+                Pantalla.WEB -> AndroidView(
+                    modifier = Modifier.fillMaxSize(),
+                    factory = { ctx -> crearWebView(ctx, savedInstanceState) },
+                    onRelease = { webView = null; urlActual = null },
+                )
+                null -> Box(Modifier.fillMaxSize().background(Color(0xFF111A24)))
+            }
+        }
     }
 
     @SuppressLint("SetJavaScriptEnabled", "JavascriptInterface")

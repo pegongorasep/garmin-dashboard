@@ -38,6 +38,10 @@
     <string name="salida_cancelar">Cancelar</string>
     <string name="salida_en_pausa">En pausa</string>
     <string name="salida_ritmo">Ritmo %1$s min/km</string>
+    <string name="salida_ritmo_ahora">Ahora %1$s</string>
+    <string name="salida_ritmo_promedio">Promedio %1$s</string>
+    <string name="salida_km_aviso">km %1$d · %2$s</string>
+    <string name="salida_notif_ultimo_km">último km %1$s</string>
     <string name="salida_confirma_titulo">¿Terminar la salida?</string>
     <string name="salida_resumen_titulo">Tu salida</string>
     <string name="salida_guardar">Guardar</string>

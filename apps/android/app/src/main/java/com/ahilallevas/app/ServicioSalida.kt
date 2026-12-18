@@ -11,7 +11,11 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
+import android.os.Build
 import android.os.IBinder
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
 import android.os.Looper
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
@@ -76,6 +80,9 @@ class ServicioSalida : Service() {
             }
         }
         scope.launch {
+            salida.vista.map { it.ultimoKm?.numero }.distinctUntilChanged().collect { if (it != null) vibrar() }
+        }
+        scope.launch {
             while (isActive) {
                 delay(5_000)
                 val nm = getSystemService(NotificationManager::class.java)
@@ -109,6 +116,16 @@ class ServicioSalida : Service() {
         escuchando = false
     }
 
+    /** Vibración corta al cumplir un km (suena aunque la pantalla esté apagada). */
+    private fun vibrar() {
+        val v: Vibrator? = if (Build.VERSION.SDK_INT >= 31) {
+            getSystemService(VibratorManager::class.java)?.defaultVibrator
+        } else {
+            @Suppress("DEPRECATION") getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+        }
+        v?.vibrate(VibrationEffect.createOneShot(250L, VibrationEffect.DEFAULT_AMPLITUDE))
+    }
+
     override fun onDestroy() {
         dejarDeEscuchar()
         scope.cancel()
@@ -117,7 +134,9 @@ class ServicioSalida : Service() {
 
     private fun notificacion(s: SalidaActiva): Notification {
         val ahora = System.currentTimeMillis()
-        val texto = FormatoSalida.notificacion(s.vista.value.distanciaM, s.estado.tiempoActivoMs(ahora))
+        val v = s.vista.value
+        var texto = FormatoSalida.notificacion(v.distanciaM, s.estado.tiempoActivoMs(ahora))
+        v.ultimoKm?.let { texto += " · " + getString(R.string.salida_notif_ultimo_km, FormatoSalida.parcialKm(it.ms)) }
         val abrir = PendingIntent.getActivity(
             this, 0,
             Intent(this, SalidaActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),

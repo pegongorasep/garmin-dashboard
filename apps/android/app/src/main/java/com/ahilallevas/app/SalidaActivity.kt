@@ -28,6 +28,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.graphics.drawscope.clipRect
@@ -55,6 +56,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -77,6 +79,9 @@ private val Tinta = Color(0xFFE9EEF4)
 private val Tinta2 = Color(0xFFC0CBD8)
 private val Acento = Color(0xFF52CFC2)
 private val Aviso = Color(0xFFFF8A80)
+private val MonoRopa = Color(0xFF2B3358)
+private val MonoAtras = Color(0xFF1B2140)
+private val Tenis = Color(0xFFE0503C)
 
 /** Lo que muestra el resumen de una salida terminada (números del celular). */
 class DatosResumen(val id: String, val distanciaM: Double, val duracionMs: Long, val trazo: List<PuntoGps>)
@@ -355,17 +360,43 @@ class SalidaActivity : ComponentActivity() {
                 Text(FormatoSalida.distancia(vista.distanciaM), color = Tinta, fontSize = 36.sp, fontWeight = FontWeight.SemiBold)
                 Text(" km", color = Tinta2, fontSize = 18.sp, modifier = Modifier.padding(bottom = 5.dp))
             }
-            // Altura fija: el ritmo tiene su ranura aunque no se muestre.
+            // Altura fija: el ritmo (de corrida) y el aviso de km tienen su ranura aunque no se muestren.
             Box1(Modifier.height(28.dp)) {
-                vista.ritmoSKm?.let {
+                if (vista.ritmoSKm != null) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        Text(
+                            stringResource(R.string.salida_ritmo_ahora, FormatoSalida.ritmoOVacio(vista.ritmoSKm)),
+                            color = Tinta2, fontSize = 14.sp,
+                        )
+                        Text(
+                            stringResource(R.string.salida_ritmo_promedio, FormatoSalida.ritmoOVacio(vista.ritmoPromSKm)),
+                            color = Tinta2, fontSize = 14.sp,
+                        )
+                    }
+                }
+            }
+            var avisoKm by remember { mutableStateOf<ParcialKm?>(null) }
+            val kmNuevo = vista.ultimoKm
+            LaunchedEffect(kmNuevo?.numero) {
+                if (kmNuevo != null) {
+                    avisoKm = kmNuevo
+                    delay(4_000)
+                    avisoKm = null
+                }
+            }
+            Box1(Modifier.height(24.dp)) {
+                avisoKm?.let {
                     Text(
-                        stringResource(R.string.salida_ritmo, FormatoSalida.ritmo(it)),
-                        color = Tinta2, fontSize = 18.sp,
+                        stringResource(R.string.salida_km_aviso, it.numero, FormatoSalida.parcialKm(it.ms)),
+                        color = Acento, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
                     )
                 }
             }
             Spacer(Modifier.height(12.dp))
-            DibujoCaminito(trazo, Modifier.weight(1f).fillMaxWidth(), vivo = true)
+            DibujoCaminito(
+                trazo, Modifier.weight(1f).fillMaxWidth(), vivo = true,
+                marcha = Marchas.de(pausado, vista.ritmoRealSKm, vista.ultimoMovMs, ahora),
+            )
             Spacer(Modifier.height(12.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Contorno(
@@ -506,7 +537,7 @@ class SalidaActivity : ComponentActivity() {
      * Si no, la ruta completa ajustada (mínimo 500 m).
      */
     @Composable
-    private fun DibujoCaminito(puntos: List<PuntoGps>, modifier: Modifier, vivo: Boolean = false) {
+    private fun DibujoCaminito(puntos: List<PuntoGps>, modifier: Modifier, vivo: Boolean = false, marcha: Marcha = Marcha.QUIETO) {
         val densidad = LocalDensity.current
         val margen = with(densidad) { 20.dp.toPx() }
         var tam by remember { mutableStateOf(IntSize.Zero) }
@@ -519,6 +550,18 @@ class SalidaActivity : ComponentActivity() {
         val cx by animateFloatAsState(objetivo.cx.toFloat(), anim, label = "cx")
         val cy by animateFloatAsState(objetivo.cy.toFloat(), anim, label = "cy")
         val lado by animateFloatAsState(objetivo.ladoM.toFloat(), anim, label = "lado")
+        val lado0 = remember { intArrayOf(1) }
+        val mira = Lados.de(m, lado0[0]).also { lado0[0] = it }
+        val ctx = androidx.compose.ui.platform.LocalContext.current
+        val reducido = remember { Settings.Global.getFloat(ctx.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }
+        val anima = vivo && marcha != Marcha.QUIETO && !reducido
+        val paso = androidx.compose.animation.core.rememberInfiniteTransition(label = "paso").animateFloat(
+            0f, (2 * Math.PI).toFloat(),
+            androidx.compose.animation.core.infiniteRepeatable(
+                tween(if (marcha == Marcha.CORRE) 560 else 1000, easing = androidx.compose.animation.core.LinearEasing),
+            ),
+            label = "fase",
+        )
         Canvas(modifier.background(Superficie, RoundedCornerShape(16.dp)).onSizeChanged { tam = it }) {
             if (m.isEmpty()) return@Canvas
             val xy = Caminito.aPantalla(m, Encuadre(cx.toDouble(), cy.toDouble(), lado.toDouble()), size.width, size.height, margen)
@@ -526,10 +569,43 @@ class SalidaActivity : ComponentActivity() {
             xy.forEachIndexed { i, (x, y) -> if (i == 0) ruta.moveTo(x, y) else ruta.lineTo(x, y) }
             clipRect {
                 drawPath(ruta, Acento, style = Stroke(width = 4.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+                if (!vivo) {
+                    val fin = xy.last()
+                    drawCircle(Tinta, 6.dp.toPx(), Offset(fin.first, fin.second))
+                }
+            }
+            if (vivo) {
                 val fin = xy.last()
-                drawCircle(Tinta, 6.dp.toPx(), Offset(fin.first, fin.second))
+                val fase = if (anima) paso.value.toDouble() else 0.0
+                dibujarMonito(PoseMonito.de(marcha, fase), Offset(fin.first, fin.second), 44.dp.toPx() / PoseMonito.ALTO, mira)
             }
         }
+    }
+
+    /** El monito de la web, simplificado: trazos redondeados con borde blanco; `mira` +1 derecha, -1 izquierda. */
+    private fun DrawScope.dibujarMonito(pose: Pose, pies: Offset, e: Float, mira: Int) {
+        val halo = Color.White
+        fun o(p: P2) = Offset(pies.x + p.x * mira * e, pies.y + p.y * e)
+        fun trazo(a: P2, b: P2, ancho: Float, color: Color) {
+            drawLine(halo, o(a), o(b), (ancho + 4.8f) * e, StrokeCap.Round)
+            drawLine(color, o(a), o(b), ancho * e, StrokeCap.Round)
+        }
+        fun lado(i: Int, pierna: Color, brazo: Color, soloAtras: Boolean) {
+            trazo(pose.cadera, pose.rodillas[i], 7f, pierna)
+            trazo(pose.rodillas[i], pose.pies[i], 5.5f, pierna)
+            drawCircle(Tenis, 3.2f * e, o(pose.pies[i]))
+            if (!soloAtras) return
+            trazo(pose.hombro, pose.codos[i], 5f, brazo)
+            trazo(pose.codos[i], pose.manos[i], 5f, brazo)
+        }
+        lado(1, MonoAtras, MonoAtras, true)
+        trazo(pose.cadera, pose.hombro, 12f, Acento)
+        lado(0, MonoRopa, MonoRopa, true)
+        val c = o(pose.cabeza)
+        val r = PoseMonito.CABEZA_R * e
+        drawCircle(halo, r + 2.4f * e, c)
+        drawCircle(Acento, r, c)
+        drawLine(halo, Offset(c.x - r * 0.93f, c.y - r * 0.3f), Offset(c.x + r * 0.93f, c.y - r * 0.3f), r * 0.22f, StrokeCap.Round)
     }
 
     @Composable

@@ -22,8 +22,17 @@ class SalidaEnVivo {
     private var crudo: PuntoGps? = null // último punto con buena precisión, cuente o no (para la velocidad)
     private val ventana = ArrayDeque<Pair<Long, Double>>() // (tMs, distancia acumulada)
 
+    private val marcador = MarcadorKm()
+
     var distanciaM = 0.0
         private set
+
+    /** Tiempo en movimiento (ms): suma los tramos entre puntos buenos que van a >= 0.5 m/s (sin pausas ni paradas). */
+    var movimientoMs = 0L
+        private set
+
+    /** Cada km cumplido, en orden. */
+    val kms: List<ParcialKm> get() = marcador.parciales
 
     /** Devuelve true si el punto se aceptó. */
     fun agregar(p: PuntoGps): Boolean {
@@ -31,6 +40,11 @@ class SalidaEnVivo {
         val c = crudo
         if (c != null && p.tMs <= c.tMs) return false
         crudo = p
+        if (c != null) {
+            val dtC = (p.tMs - c.tMs) / 1000.0
+            val v = distanciaM(c, p) / dtC
+            if (dtC <= MOV_GAP_MAX_S && v >= VELOCIDAD_MIN_MS && v <= VELOCIDAD_MAX_MS) movimientoMs += (dtC * 1000).toLong()
+        }
         val a = anterior
         if (a != null) {
             val dt = (p.tMs - a.tMs) / 1000.0
@@ -40,6 +54,7 @@ class SalidaEnVivo {
             if (d < DISTANCIA_MIN_M) return false
             if (c != null && distanciaM(c, p) / ((p.tMs - c.tMs) / 1000.0) < VELOCIDAD_MIN_MS) return false
             distanciaM += d
+            marcador.registrar(distanciaM, movimientoMs)
         }
         anterior = p
         trazo.add(p)
@@ -66,6 +81,9 @@ class SalidaEnVivo {
         return dt / (d / 1000.0)
     }
 
+    /** Segundos por km de toda la salida, o null sin dato confiable. */
+    fun ritmoPromedio(): Double? = Ritmos.promedio(distanciaM, movimientoMs)
+
     /** El ritmo solo se muestra si va más rápido que 9:00 min/km. */
     fun ritmoParaMostrar(): Double? = ritmoReciente()?.takeIf { it < RITMO_CORRIDA_S_KM }
 
@@ -76,6 +94,7 @@ class SalidaEnVivo {
         const val DISTANCIA_MIN_M = 5.0
         const val VELOCIDAD_MIN_MS = 0.5
         const val VELOCIDAD_MAX_MS = 12.0
+        const val MOV_GAP_MAX_S = 15.0
         const val VENTANA_MS = 30_000L
         const val RITMO_CORRIDA_S_KM = 540.0
         private const val RADIO_TIERRA_M = 6_371_000.0
@@ -122,6 +141,13 @@ object FormatoSalida {
         return if (h > 0) String.format(Locale.US, "%d:%02d:%02d", h, m, seg)
         else String.format(Locale.US, "%02d:%02d", m, seg)
     }
+
+    const val SIN_RITMO = "–:––"
+
+    /** m:ss de un ritmo, o «–:––» si no hay dato. */
+    fun ritmoOVacio(sKm: Double?): String = if (sKm == null) SIN_RITMO else ritmo(sKm)
+
+    fun parcialKm(ms: Long): String = ritmo(ms / 1000.0)
 
     fun ritmo(sKm: Double): String {
         val s = sKm.toInt()

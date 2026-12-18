@@ -10,6 +10,13 @@ data class VistaSalida(
     val ritmoSKm: Double?,
     /** Sube con cada punto aceptado: la pantalla redibuja el caminito. */
     val version: Int,
+    /** Ritmo reciente sin el corte de 9:00 (para saber si camina o corre). */
+    val ritmoRealSKm: Double? = null,
+    val ritmoPromSKm: Double? = null,
+    /** Último km cumplido en esta sesión (no los de antes de recuperar la salida). */
+    val ultimoKm: ParcialKm? = null,
+    /** Reloj de pared del último punto que contó. */
+    val ultimoMovMs: Long = 0L,
 )
 
 /** La salida en curso. Todo corre en el hilo principal (servicio y pantalla). */
@@ -23,16 +30,29 @@ class SalidaActiva(
         private set
     val vivo: SalidaEnVivo = SalidaEnVivo.desdePuntos(previos, estadoInicial)
     private var version = 0
+    private var kmsVistos = vivo.kms.size
+    private var ultimoKm: ParcialKm? = null
+    private var ultimoMovMs = 0L
     private val _vista = MutableStateFlow(armar())
     val vista: StateFlow<VistaSalida> = _vista
 
-    private fun armar() = VistaSalida(estado, vivo.distanciaM, vivo.ritmoParaMostrar(), version)
+    private fun armar() = VistaSalida(
+        estado, vivo.distanciaM, vivo.ritmoParaMostrar(), version,
+        vivo.ritmoReciente(), vivo.ritmoPromedio(), ultimoKm, ultimoMovMs,
+    )
 
     /** Punto del GPS (tMs relativo al inicio). Ignorado en pausa o si ya terminó. */
     fun punto(p: PuntoGps) {
         if (estado.pausado || estado.terminada || p.tMs < 0) return
         carpeta.agregarPunto(p)
-        if (vivo.agregar(p)) version++
+        if (vivo.agregar(p)) {
+            version++
+            ultimoMovMs = reloj()
+            if (vivo.kms.size > kmsVistos) {
+                ultimoKm = vivo.kms.last()
+                kmsVistos = vivo.kms.size
+            }
+        }
         _vista.value = armar()
     }
 
