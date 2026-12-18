@@ -1,0 +1,102 @@
+package com.ahilallevas.app
+
+import java.net.HttpURLConnection
+import java.net.URL
+import org.json.JSONObject
+
+/** Resultado de una llamada a la API de las apps. */
+sealed class Resultado<out T> {
+    data class Ok<T>(val valor: T) : Resultado<T>()
+    /** 400: código malo, vencido o token no válido. */
+    object Invalido : Resultado<Nothing>()
+    /** 429: demasiados intentos. */
+    object Limite : Resultado<Nothing>()
+    /** Sin internet o servidor caído. */
+    object Red : Resultado<Nothing>()
+}
+
+data class Sesion(val valor: String, val nuevo: Boolean)
+
+data class RespuestaHttp(val codigo: Int, val cuerpo: String)
+
+/** Transporte: método, URL completa, cuerpo JSON (o null). Se cambia en las pruebas. */
+fun interface Transporte {
+    fun enviar(metodo: String, url: String, cuerpo: String?): RespuestaHttp
+}
+
+/** Transporte real con `HttpURLConnection` (llamar desde `Dispatchers.IO`). */
+class TransporteHttp(private val userAgent: String) : Transporte {
+    override fun enviar(metodo: String, url: String, cuerpo: String?): RespuestaHttp {
+        val c = URL(url).openConnection() as HttpURLConnection
+        try {
+            c.requestMethod = metodo
+            c.connectTimeout = 15_000
+            c.readTimeout = 20_000
+            c.setRequestProperty("User-Agent", userAgent)
+            c.setRequestProperty("Accept", "application/json")
+            if (cuerpo != null) {
+                c.doOutput = true
+                c.setRequestProperty("Content-Type", "application/json")
+                c.outputStream.use { it.write(cuerpo.toByteArray(Charsets.UTF_8)) }
+            }
+            val codigo = c.responseCode
+            val flujo = if (codigo < 400) c.inputStream else c.errorStream
+            val texto = flujo?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
+            return RespuestaHttp(codigo, texto)
+        } finally {
+            c.disconnect()
+        }
+    }
+}
+
+/** Cliente de la API de las apps en /api/app (docs/REQUISITOS_NATIVA.md, sección 8). Bloquea: usar en IO. */
+class ApiApp(private val base: String, private val transporte: Transporte) {
+
+    fun nonce(): Resultado<String> = llamar("GET", "/api/app/nonce", null) { j ->
+        j.optString("nonce").takeIf { it.isNotEmpty() }
+    }
+
+    /** Pide el código por correo. El servidor siempre contesta 200. */
+    fun pedirCodigo(correo: String, idioma: String): Resultado<Unit> =
+        llamar("POST", "/api/app/codigo", JSONObject().put("correo", correo).put("idioma", idioma)) { Unit }
+
+    fun entrar(correo: String, codigo: String): Resultado<Sesion> =
+        llamar("POST", "/api/app/entrar", JSONObject().put("correo", correo).put("codigo", codigo), ::sesionDe)
+
+    fun google(idToken: String, nonce: String): Resultado<Sesion> =
+        llamar("POST", "/api/app/google", JSONObject().put("id_token", idToken).put("nonce", nonce), ::sesionDe)
+
+    private fun <T : Any> llamar(
+        metodo: String,
+        ruta: String,
+        cuerpo: JSONObject?,
+        leer: (JSONObject) -> T?,
+    ): Resultado<T> {
+        val r = try {
+            transporte.enviar(metodo, base.trimEnd('/') + ruta, cuerpo?.toString())
+        } catch (e: java.io.IOException) {
+            return Resultado.Red
+        }
+        return when {
+            r.codigo == 429 -> Resultado.Limite
+            r.codigo in 400..499 -> Resultado.Invalido
+            r.codigo !in 200..299 -> Resultado.Red
+            else -> {
+                val v = try {
+                    leer(if (r.cuerpo.isBlank()) JSONObject() else JSONObject(r.cuerpo))
+                } catch (e: org.json.JSONException) {
+                    null
+                }
+                if (v == null) Resultado.Red else Resultado.Ok(v)
+            }
+        }
+    }
+
+    companion object {
+        fun sesionDe(j: JSONObject): Sesion? {
+            val valor = j.optString("sesion")
+            if (valor.isEmpty()) return null
+            return Sesion(valor, j.optBoolean("nuevo", false))
+        }
+    }
+}

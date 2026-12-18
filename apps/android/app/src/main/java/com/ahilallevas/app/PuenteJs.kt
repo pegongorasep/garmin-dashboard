@@ -2,6 +2,8 @@ package com.ahilallevas.app
 
 import android.content.Context
 import android.content.Intent
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import android.webkit.JavascriptInterface
 
@@ -10,7 +12,11 @@ class PuenteJs(
     private val contexto: Context,
     private val urlActual: () -> String?,
     private val base: String,
+    /** Se llama en el hilo principal (el puente corre en el hilo JavaBridge). */
+    private val alSesionCerrada: () -> Unit = {},
 ) {
+    private val principal = Handler(Looper.getMainLooper())
+
     private fun confiable() = Urls.puedeUsarPuente(urlActual(), base)
 
     @JavascriptInterface
@@ -34,10 +40,10 @@ class PuenteJs(
         if (confiable()) Log.i(TAG, "salir() (pendiente de A2/A3)")
     }
 
-    /** De A2/A3: por ahora solo registra. */
+    /** La web cerró la sesión: se borra la guardada y se vuelve a la entrada nativa. */
     @JavascriptInterface
     fun sesionCerrada() {
-        if (confiable()) Log.i(TAG, "sesionCerrada() (pendiente de A2/A3)")
+        if (confiable()) principal.post(alSesionCerrada)
     }
 
     private companion object {

@@ -7,6 +7,10 @@ plugins {
 // Para apuntar a la web local: ./gradlew assembleDebug -PbaseUrl=http://10.0.2.2:8000
 val baseUrl = (project.findProperty("baseUrl") as String?) ?: "https://ahilallevas.com"
 
+// Cliente OAuth «Web» de Google (el id que el servidor ya usa). Vacío = sin botón de Google.
+// ./gradlew assembleDebug -PgoogleWebClientId=xxx.apps.googleusercontent.com
+val googleWebClientId = (project.findProperty("googleWebClientId") as String?) ?: ""
+
 android {
     namespace = "com.ahilallevas.app"
     compileSdk = 36
@@ -18,6 +22,7 @@ android {
         versionCode = 1
         versionName = "0.1.0"
         buildConfigField("String", "BASE_URL", "\"$baseUrl\"")
+        buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"$googleWebClientId\"")
     }
 
     buildTypes {
@@ -48,5 +53,11 @@ dependencies {
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.foundation)
+    implementation(libs.androidx.compose.material3)
+    implementation(libs.kotlinx.coroutines.android)
+    implementation(libs.androidx.credentials)
+    implementation(libs.androidx.credentials.play)
+    implementation(libs.googleid)
     testImplementation(libs.junit)
+    testImplementation("org.json:json:20240303") // org.json real (en la JVM el de Android es un molde)
 }

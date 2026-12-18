@@ -5,6 +5,7 @@ import android.app.DownloadManager
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Bundle
 import android.os.Environment
@@ -22,7 +23,11 @@ import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.core.content.FileProvider
@@ -33,6 +38,11 @@ class MainActivity : ComponentActivity() {
     private var webView: WebView? = null
     private var selector: ValueCallback<Array<Uri>>? = null
     private var fotoCamara: Uri? = null
+    private lateinit var almacen: AlmacenSesion
+    private val pantalla = mutableStateOf<Pantalla?>(null)
+
+    /** URL actual para el puente (hilo JavaBridge): WebView solo se toca en el hilo principal. */
+    @Volatile private var urlActual: String? = null
 
     private val elegirArchivo =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
@@ -59,12 +69,42 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
+        almacen = AlmacenSesion(applicationContext)
+        val base = BuildConfig.BASE_URL
+        val api = ApiApp(base, TransporteHttp(Urls.userAgent("Android", BuildConfig.VERSION_NAME)))
+
+        // Al arrancar: con sesión guardada va directo a la web (la cookie se pone antes de cargarla).
+        val guardada = almacen.leer()
+        if (Inicio.pantallaInicial(guardada) == Pantalla.WEB && guardada != null) {
+            ponerCookie(base, guardada) { pantalla.value = Pantalla.WEB }
+        } else {
+            pantalla.value = Pantalla.ENTRADA
+        }
+
+        val acciones = EntradaAcciones(
+            api = api,
+            idioma = if (java.util.Locale.getDefault().language == "en") "en" else "es",
+            googleDisponible = BuildConfig.GOOGLE_WEB_CLIENT_ID.isNotEmpty(),
+            pedirGoogle = { nonce ->
+                GoogleLogin.pedirToken(this, BuildConfig.GOOGLE_WEB_CLIENT_ID, nonce)
+            },
+            alEntrar = { s ->
+                // Cuenta nueva o no, se abre la web: ella lleva sola al onboarding.
+                almacen.guardar(s.valor)
+                ponerCookie(base, s.valor) { pantalla.value = Pantalla.WEB }
+            },
+        )
 
         setContent {
-            AndroidView(
-                modifier = Modifier.fillMaxSize(),
-                factory = { ctx -> crearWebView(ctx, savedInstanceState) },
-            )
+            when (pantalla.value) {
+                Pantalla.ENTRADA -> Entrada(acciones)
+                Pantalla.WEB -> AndroidView(
+                    modifier = Modifier.fillMaxSize(),
+                    factory = { ctx -> crearWebView(ctx, savedInstanceState) },
+                    onRelease = { webView = null; urlActual = null },
+                )
+                null -> Box(Modifier.fillMaxSize().background(Color(0xFF111A24)))
+            }
         }
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
@@ -96,9 +136,20 @@ class MainActivity : ComponentActivity() {
             setAcceptCookie(true)
             setAcceptThirdPartyCookies(w, false)
         }
-        w.addJavascriptInterface(PuenteJs(applicationContext, { w.url }, base), "AhiApp")
+        w.addJavascriptInterface(
+            PuenteJs(applicationContext, { urlActual }, base) { cerrarSesionLocal() },
+            "AhiApp",
+        )
 
         w.webViewClient = object : WebViewClient() {
+            override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
+                alCambiarUrl(url, base)
+            }
+
+            override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) {
+                alCambiarUrl(url, base)
+            }
+
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 val url = request.url.toString()
                 if (Urls.esInterna(url, base)) return false
@@ -130,6 +181,29 @@ class MainActivity : ComponentActivity() {
 
         if (estado != null) w.restoreState(estado) else w.loadUrl(base)
         return w
+    }
+
+    /** Hilo principal. Si la web mandó a /entrar estando en la app, la sesión venció. */
+    private fun alCambiarUrl(url: String?, base: String) {
+        urlActual = url
+        if (Inicio.esEntrar(url, base)) cerrarSesionLocal()
+    }
+
+    /** Borra la sesión guardada y las cookies y vuelve a la entrada nativa. */
+    private fun cerrarSesionLocal() {
+        if (pantalla.value == Pantalla.ENTRADA) return
+        almacen.borrar()
+        pantalla.value = Pantalla.ENTRADA
+        CookieManager.getInstance().removeAllCookies { CookieManager.getInstance().flush() }
+    }
+
+    private fun ponerCookie(base: String, valor: String, listo: () -> Unit) {
+        val cm = CookieManager.getInstance()
+        cm.setAcceptCookie(true)
+        cm.setCookie(base, Inicio.cookie(valor, base)) {
+            cm.flush()
+            listo()
+        }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {

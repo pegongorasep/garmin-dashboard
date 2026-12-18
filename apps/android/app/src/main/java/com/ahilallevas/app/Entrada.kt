@@ -1,0 +1,252 @@
+package com.ahilallevas.app
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+// Colores de diseno/tokens.json (tema oscuro).
+private val Fondo = Color(0xFF111A24)
+private val Superficie = Color(0xFF1A2532)
+private val Tinta = Color(0xFFE9EEF4)
+private val Tinta2 = Color(0xFFC0CBD8)
+private val Acento = Color(0xFF52CFC2)
+private val Error = Color(0xFFFF8A80)
+
+private enum class Paso { INICIO, CORREO, CODIGO }
+
+private enum class Falla { RED, CODIGO, LIMITE, CORREO, GOOGLE }
+
+/** Lo que la pantalla necesita del exterior; la Activity lo arma. */
+class EntradaAcciones(
+    val api: ApiApp,
+    val idioma: String,
+    val googleDisponible: Boolean,
+    val pedirGoogle: suspend (nonce: String) -> GoogleResultado,
+    val alEntrar: (Sesion) -> Unit,
+)
+
+@Composable
+fun Entrada(acc: EntradaAcciones) {
+    val scope = rememberCoroutineScope()
+    var paso by remember { mutableStateOf(Paso.INICIO) }
+    var correo by remember { mutableStateOf("") }
+    var codigo by remember { mutableStateOf("") }
+    var falla by remember { mutableStateOf<Falla?>(null) }
+    var ocupado by remember { mutableStateOf(false) }
+    var reenviado by remember { mutableStateOf(false) }
+
+    fun <T> trabajar(bloque: suspend () -> T, fin: (T) -> Unit) {
+        if (ocupado) return
+        ocupado = true
+        falla = null
+        scope.launch {
+            val r = bloque()
+            ocupado = false
+            fin(r)
+        }
+    }
+
+    suspend fun <T> enIo(f: () -> T): T = withContext(Dispatchers.IO) { f() }
+
+    fun resultadoSesion(r: Resultado<Sesion>, malo: Falla) {
+        when (r) {
+            is Resultado.Ok -> acc.alEntrar(r.valor)
+            Resultado.Invalido -> falla = malo
+            Resultado.Limite -> falla = Falla.LIMITE
+            Resultado.Red -> falla = Falla.RED
+        }
+    }
+
+    fun entrarConGoogle() = trabajar({
+        when (val n = enIo { acc.api.nonce() }) {
+            is Resultado.Ok -> when (val g = acc.pedirGoogle(n.valor)) {
+                is GoogleResultado.Token -> enIo { acc.api.google(g.idToken, n.valor) }
+                GoogleResultado.Cancelado -> null
+                GoogleResultado.Falla -> Resultado.Invalido
+            }
+            Resultado.Limite -> Resultado.Limite
+            else -> Resultado.Red
+        }
+    }) { r -> if (r != null) resultadoSesion(r, Falla.GOOGLE) }
+
+    fun pedirCodigo(alTerminar: () -> Unit) {
+        val c = correo.trim()
+        if (!Inicio.correoValido(c)) {
+            falla = Falla.CORREO
+            return
+        }
+        trabajar({ enIo { acc.api.pedirCodigo(c, acc.idioma) } }) { r ->
+            when (r) {
+                is Resultado.Ok -> alTerminar()
+                Resultado.Limite -> falla = Falla.LIMITE
+                else -> falla = Falla.RED
+            }
+        }
+    }
+
+    fun enviarCodigo() {
+        if (codigo.length != 6) {
+            falla = Falla.CODIGO
+            return
+        }
+        trabajar({ enIo { acc.api.entrar(correo.trim(), codigo) } }) { r -> resultadoSesion(r, Falla.CODIGO) }
+    }
+
+    Column(
+        Modifier.fillMaxSize().background(Fondo).systemBarsPadding().imePadding()
+            .verticalScroll(rememberScrollState()).padding(horizontal = 28.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Spacer(Modifier.height(32.dp))
+        Logo(Modifier.size(88.dp))
+        Spacer(Modifier.height(12.dp))
+        Text(stringResource(R.string.app_name), color = Tinta, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(32.dp))
+
+        when (paso) {
+            Paso.INICIO -> {
+                if (acc.googleDisponible) {
+                    BotonLleno(stringResource(R.string.entrada_google), !ocupado) { entrarConGoogle() }
+                    Spacer(Modifier.height(12.dp))
+                    BotonBorde(stringResource(R.string.entrada_correo), !ocupado) { paso = Paso.CORREO }
+                } else {
+                    BotonLleno(stringResource(R.string.entrada_correo), !ocupado) { paso = Paso.CORREO }
+                }
+            }
+            Paso.CORREO -> {
+                Text(stringResource(R.string.entrada_correo_titulo), color = Tinta, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(16.dp))
+                Campo(correo, { correo = it; falla = null }, stringResource(R.string.entrada_correo_campo),
+                    KeyboardType.Email, TextAlign.Start)
+                Spacer(Modifier.height(16.dp))
+                BotonLleno(stringResource(R.string.entrada_mandar_codigo), !ocupado) {
+                    pedirCodigo { paso = Paso.CODIGO; codigo = ""; reenviado = false }
+                }
+                TextButton(onClick = { paso = Paso.INICIO; falla = null }) {
+                    Text(stringResource(R.string.entrada_volver), color = Tinta2)
+                }
+            }
+            Paso.CODIGO -> {
+                Text(stringResource(R.string.entrada_codigo_titulo), color = Tinta, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(8.dp))
+                Text(stringResource(R.string.entrada_codigo_aviso, correo.trim()), color = Tinta2,
+                    fontSize = 14.sp, textAlign = TextAlign.Center)
+                Spacer(Modifier.height(16.dp))
+                Campo(codigo, { codigo = Inicio.soloCodigo(it); falla = null },
+                    stringResource(R.string.entrada_codigo_campo), KeyboardType.NumberPassword, TextAlign.Center)
+                Spacer(Modifier.height(16.dp))
+                BotonLleno(stringResource(R.string.entrada_entrar), !ocupado) { enviarCodigo() }
+                TextButton(onClick = { pedirCodigo { reenviado = true } }, enabled = !ocupado) {
+                    Text(stringResource(if (reenviado) R.string.entrada_reenviado else R.string.entrada_reenviar), color = Acento)
+                }
+                TextButton(onClick = { paso = Paso.CORREO; falla = null }) {
+                    Text(stringResource(R.string.entrada_cambiar_correo), color = Tinta2)
+                }
+            }
+        }
+
+        falla?.let {
+            Spacer(Modifier.height(12.dp))
+            Text(stringResource(textoDe(it)), color = Error, fontSize = 14.sp, textAlign = TextAlign.Center)
+        }
+        Spacer(Modifier.height(32.dp))
+    }
+}
+
+private fun textoDe(f: Falla) = when (f) {
+    Falla.RED -> R.string.entrada_error_red
+    Falla.CODIGO -> R.string.entrada_error_codigo
+    Falla.LIMITE -> R.string.entrada_error_limite
+    Falla.CORREO -> R.string.entrada_error_correo
+    Falla.GOOGLE -> R.string.entrada_error_google
+}
+
+@Composable
+private fun BotonLleno(texto: String, activo: Boolean, alTocar: () -> Unit) {
+    Button(
+        onClick = alTocar, enabled = activo,
+        modifier = Modifier.fillMaxWidth().height(52.dp),
+        colors = ButtonDefaults.buttonColors(containerColor = Acento, contentColor = Fondo,
+            disabledContainerColor = Superficie, disabledContentColor = Tinta2),
+    ) { Text(texto, fontWeight = FontWeight.SemiBold, fontSize = 16.sp) }
+}
+
+@Composable
+private fun BotonBorde(texto: String, activo: Boolean, alTocar: () -> Unit) {
+    OutlinedButton(
+        onClick = alTocar, enabled = activo,
+        modifier = Modifier.fillMaxWidth().height(52.dp),
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = Tinta),
+    ) { Text(texto, fontSize = 16.sp) }
+}
+
+@Composable
+private fun Campo(valor: String, alCambiar: (String) -> Unit, etiqueta: String, teclado: KeyboardType, alinear: TextAlign) {
+    OutlinedTextField(
+        value = valor, onValueChange = alCambiar, singleLine = true,
+        label = { Text(etiqueta) },
+        modifier = Modifier.fillMaxWidth(),
+        keyboardOptions = KeyboardOptions(keyboardType = teclado),
+        textStyle = androidx.compose.ui.text.TextStyle(color = Tinta, fontSize = 20.sp, textAlign = alinear,
+            letterSpacing = if (teclado == KeyboardType.NumberPassword) 6.sp else 0.sp),
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedBorderColor = Acento, unfocusedBorderColor = Tinta2,
+            focusedLabelColor = Acento, unfocusedLabelColor = Tinta2, cursorColor = Acento,
+            focusedContainerColor = Superficie, unfocusedContainerColor = Superficie,
+        ),
+    )
+}
+
+/** Logo de 5 barras (igual que ic_splash.xml, viewport 108). */
+@Composable
+private fun Logo(modifier: Modifier) {
+    Canvas(modifier) {
+        val k = size.width / 108f
+        // x, y, alto de cada barra (ancho 8), con el desplazamiento -4,-2 del ícono.
+        val barras = listOf(Triple(30f, 60f, 18f), Triple(42f, 52f, 26f), Triple(54f, 40f, 38f),
+            Triple(66f, 48f, 30f), Triple(78f, 56f, 22f))
+        for ((x, y, h) in barras) {
+            drawRect(Acento, Offset((x - 4) * k, (y - 2) * k), Size(8 * k, h * k))
+        }
+    }
+}

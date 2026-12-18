@@ -1,7 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Ahí la Llevas</string>
+    <string name="app_name" translatable="false">Ahí la Llevas</string>
     <string name="compartir">Compartir</string>
     <string name="elegir_archivo">Elegir archivo</string>
     <string name="descargando">Descargando…</string>
+    <string name="entrada_google">Continuar con Google</string>
+    <string name="entrada_correo">Continuar con correo</string>
+    <string name="entrada_correo_titulo">Entra con tu correo</string>
+    <string name="entrada_correo_campo">Correo</string>
+    <string name="entrada_mandar_codigo">Mandarme el código</string>
+    <string name="entrada_volver">Volver</string>
+    <string name="entrada_codigo_titulo">Escribe tu código</string>
+    <string name="entrada_codigo_aviso">Te mandamos un código de 6 dígitos a %1$s.</string>
+    <string name="entrada_codigo_campo">Código</string>
+    <string name="entrada_entrar">Entrar</string>
+    <string name="entrada_reenviar">Reenviar código</string>
+    <string name="entrada_reenviado">Código reenviado</string>
+    <string name="entrada_cambiar_correo">Cambiar correo</string>
+    <string name="entrada_error_red">No hay conexión. Revisa tu internet e intenta de nuevo.</string>
+    <string name="entrada_error_codigo">El código no es correcto o ya venció. Pide uno nuevo.</string>
+    <string name="entrada_error_limite">Demasiados intentos. Espera unos minutos y vuelve a intentar.</string>
+    <string name="entrada_error_correo">Escribe un correo válido.</string>
+    <string name="entrada_error_google">No pudimos entrar con Google. Intenta de nuevo o usa tu correo.</string>
 </resources>

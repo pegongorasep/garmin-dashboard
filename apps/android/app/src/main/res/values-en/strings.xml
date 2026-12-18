@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="compartir">Share</string>
+    <string name="elegir_archivo">Choose file</string>
+    <string name="descargando">Downloading…</string>
+    <string name="entrada_google">Continue with Google</string>
+    <string name="entrada_correo">Continue with email</string>
+    <string name="entrada_correo_titulo">Sign in with your email</string>
+    <string name="entrada_correo_campo">Email</string>
+    <string name="entrada_mandar_codigo">Send me the code</string>
+    <string name="entrada_volver">Back</string>
+    <string name="entrada_codigo_titulo">Enter your code</string>
+    <string name="entrada_codigo_aviso">We sent a 6-digit code to %1$s.</string>
+    <string name="entrada_codigo_campo">Code</string>
+    <string name="entrada_entrar">Sign in</string>
+    <string name="entrada_reenviar">Resend code</string>
+    <string name="entrada_reenviado">Code resent</string>
+    <string name="entrada_cambiar_correo">Change email</string>
+    <string name="entrada_error_red">No connection. Check your internet and try again.</string>
+    <string name="entrada_error_codigo">The code is wrong or has expired. Ask for a new one.</string>
+    <string name="entrada_error_limite">Too many attempts. Wait a few minutes and try again.</string>
+    <string name="entrada_error_correo">Enter a valid email.</string>
+    <string name="entrada_error_google">We could not sign you in with Google. Try again or use your email.</string>
+</resources>
