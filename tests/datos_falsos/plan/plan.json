@@ -1,0 +1,1193 @@
+{
+ "start": "2026-11-09",
+ "weeks": [
+  {
+   "n": 1,
+   "block": 1,
+   "kind": "carga",
+   "focus": "Larga 40'",
+   "sessions": [
+    {
+     "id": "z2a",
+     "tipo": "z2",
+     "name": "Z2 #1",
+     "minutes": 20,
+     "steps": [
+      {
+       "kind": "run",
+       "minutes": 20,
+       "zone": "Z2",
+       "note": "arranca suave; camina si pasas el techo"
+      }
+     ],
+     "easy": {
+      "name": "Suave",
+      "minutes": 15,
+      "steps": [
+       {
+        "kind": "run",
+        "minutes": 15,
+        "zone": "Z2",
+        "note": ""
+       }
+      ]
+     }
+    },
+    {
+     "id": "z2b",
+     "tipo": "z2",
+     "name": "Z2 #2",
+     "minutes": 20,
+     "steps": [
+      {
+       "kind": "run",
+       "minutes": 20,
+       "zone": "Z2",
+       "note": "arranca suave; camina si pasas el techo"
+      }
+     ],
+     "easy": {
+      "name": "Suave",
+      "minutes": 15,
+      "steps": [
+       {
+        "kind": "run",
+        "minutes": 15,
+        "zone": "Z2",
+        "note": ""
+       }
+      ]
+     }
+    },
+    {
+     "id": "larga",
+     "tipo": "larga",
+     "name": "Larga",
+     "minutes": 40,
+     "steps": [
+      {
+       "kind": "run",
+       "minutes": 40,
+       "zone": "Z2",
+       "note": "ritmo cómodo; si pasas el techo, camina hasta bajar"
+      }
+     ],
+     "easy": {
+      "name": "Suave",
+      "minutes": 30,
+      "steps": [
+       {
+        "kind": "run",
+        "minutes": 30,
+        "zone": "Z2",
+        "note": ""
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "n": 2,
+   "block": 1,
+   "kind": "carga",
+   "focus": "Larga 50' · picos Z3 opcionales",
+   "sessions": [
+    {
+     "id": "z2a",
+     "tipo": "z2",
+     "name": "Z2 #1",
+     "minutes": 25,
+     "steps": [
+      {
+       "kind": "run",
+       "minutes": 10,
+       "zone": "Z2",
+       "note": "arranca suave; camina si pasas el techo"
+      },
+      {
+       "kind": "run",
+       "minutes": 1,
+       "zone": "Z3",
+       "note": "opcional",
+       "optional": true
+      },
+      {
+       "kind": "run",
+       "minutes": 3,
+       "zone": "Z2",
+       "note": ""
+      },
+      {
+       "kind": "run",
+       "minutes": 1,
+       "zone": "Z3",
+       "note": "opcional",
+       "optional": true
+      },
+      {
+       "kind": "run",
+       "minutes": 10,
+       "zone": "Z2",
+       "note": ""
+      }
+     ],
+     "easy": {
+      "name": "Suave",
+      "minutes": 20,
+      "steps": [
+       {
+        "kind": "run",
+        "minutes": 20,
+        "zone": "Z2",
+        "note": ""
+       }
+      ]
+     }
+    },
+    {
+     "id": "z2b",
+     "tipo": "z2",
+     "name": "Z2 #2",
+     "minutes": 25,
+     "steps": [
+      {
+       "kind": "run",
+       "minutes": 25,
+       "zone": "Z2",
+       "note": "arranca suave; camina si pasas el techo"
+      }
+     ],
+     "easy": {
+      "name": "Suave",
+      "minutes": 20,
+      "steps": [
+       {
+        "kind": "run",
+        "minutes": 20,
+        "zone": "Z2",
+        "note": ""
+       }
+      ]
+     }
+    },
+    {
+     "id": "larga",
+     "tipo": "larga",
+     "name": "Larga",
+     "minutes": 50,
+     "steps": [
+      {
+       "kind": "run",
+       "minutes": 50,
+       "zone": "Z2",
+       "note": "ritmo cómodo; si pasas el techo, camina hasta bajar"
+      }
+     ],
+     "easy": {
+      "name": "Suave",
+      "minutes": 35,
+      "steps": [
+       {
+        "kind": "run",
+        "minutes": 35,
+        "zone": "Z2",
+        "note": ""
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "n": 3,
+   "block": 2,
+   "kind": "carga",
+   "focus": "Larga 40'",
+   "sessions": [
+    {
+     "id": "z2a",
+     "tipo": "z2",
+     "name": "Z2 #1",
+     "minutes": 20,
+     "steps": [
+      {
+       "kind": "run",
+       "minutes": 20,
+       "zone": "Z2",
+       "note": "arranca suave; camina si pasas el techo"
+      }
+     ],
+     "easy": {
+      "name": "Suave",
+      "minutes": 15,
+      "steps": [
+       {
+        "kind": "run",
+        "minutes": 15,
+        "zone": "Z2",
+        "note": ""
+       }
+      ]
+     }
+    },
+    {
+     "id": "z2b",
+     "tipo": "z2",
+     "name": "Z2 #2",
+     "minutes": 20,
+     "steps": [
+      {
+       "kind": "run",
+       "minutes": 20,
+       "zone": "Z2",
+       "note": "arranca suave; camina si pasas el techo"
+      }
+     ],
+     "easy": {
+      "name": "Suave",
+      "minutes": 15,
+      "steps": [
+       {
+        "kind": "run",
+        "minutes": 15,
+        "zone": "Z2",
+        "note": ""
+       }
+      ]
+     }
+    },
+    {
+     "id": "larga",
+     "tipo": "larga",
+     "name": "Larga",
+     "minutes": 40,
+     "steps": [
+      {
+       "kind": "run",
+       "minutes": 40,
+       "zone": "Z2",
+       "note": "ritmo cómodo; si pasas el techo, camina hasta bajar"
+      }
+     ],
+     "easy": {
+      "name": "Suave",
+      "minutes": 30,
+      "steps": [
+       {
+        "kind": "run",
+        "minutes": 30,
+        "zone": "Z2",
+        "note": ""
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "n": 4,
+   "block": 2,
+   "kind": "carga",
+   "focus": "Larga 50' · picos Z3 opcionales",
+   "sessions": [
+    {
+     "id": "z2a",
+     "tipo": "z2",
+     "name": "Z2 #1",
+     "minutes": 25,
+     "steps": [
+      {
+       "kind": "run",
+       "minutes": 10,
+       "zone": "Z2",
+       "note": "arranca suave; camina si pasas el techo"
+      },
+      {
+       "kind": "run",
+       "minutes": 1,
+       "zone": "Z3",
+       "note": "opcional",
+       "optional": true
+      },
+      {
+       "kind": "run",
+       "minutes": 3,
+       "zone": "Z2",
+       "note": ""
+      },
+      {
+       "kind": "run",
+       "minutes": 1,
+       "zone": "Z3",
+       "note": "opcional",
+       "optional": true
+      },
+      {
+       "kind": "run",
+       "minutes": 10,
+       "zone": "Z2",
+       "note": ""
+      }
+     ],
+     "easy": {
+      "name": "Suave",
+      "minutes": 20,
+      "steps": [
+       {
+        "kind": "run",
+        "minutes": 20,
+        "zone": "Z2",
+        "note": ""
+       }
+      ]
+     }
+    },
+    {
+     "id": "z2b",
+     "tipo": "z2",
+     "name": "Z2 #2",
+     "minutes": 25,
+     "steps": [
+      {
+       "kind": "run",
+       "minutes": 25,
+       "zone": "Z2",
+       "note": "arranca suave; camina si pasas el techo"
+      }
+     ],
+     "easy": {
+      "name": "Suave",
+      "minutes": 20,
+      "steps": [
+       {
+        "kind": "run",
+        "minutes": 20,
+        "zone": "Z2",
+        "note": ""
+       }
+      ]
+     }
+    },
+    {
+     "id": "larga",
+     "tipo": "larga",
+     "name": "Larga",
+     "minutes": 50,
+     "steps": [
+      {
+       "kind": "run",
+       "minutes": 50,
+       "zone": "Z2",
+       "note": "ritmo cómodo; si pasas el techo, camina hasta bajar"
+      }
+     ],
+     "easy": {
+      "name": "Suave",
+      "minutes": 35,
+      "steps": [
+       {
+        "kind": "run",
+        "minutes": 35,
+        "zone": "Z2",
+        "note": ""
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "n": 5,
+   "block": 3,
+   "kind": "carga",
+   "focus": "Larga 40'",
+   "sessions": [
+    {
+     "id": "z2a",
+     "tipo": "z2",
+     "name": "Z2 #1",
+     "minutes": 20,
+     "steps": [
+      {
+       "kind": "run",
+       "minutes": 20,
+       "zone": "Z2",
+       "note": "arranca suave; camina si pasas el techo"
+      }
+     ],
+     "easy": {
+      "name": "Suave",
+      "minutes": 15,
+      "steps": [
+       {
+        "kind": "run",
+        "minutes": 15,
+        "zone": "Z2",
+        "note": ""
+       }
+      ]
+     }
+    },
+    {
+     "id": "z2b",
+     "tipo": "z2",
+     "name": "Z2 #2",
+     "minutes": 20,
+     "steps": [
+      {
+       "kind": "run",
+       "minutes": 20,
+       "zone": "Z2",
+       "note": "arranca suave; camina si pasas el techo"
+      }
+     ],
+     "easy": {
+      "name": "Suave",
+      "minutes": 15,
+      "steps": [
+       {
+        "kind": "run",
+        "minutes": 15,
+        "zone": "Z2",
+        "note": ""
+       }
+      ]
+     }
+    },
+    {
+     "id": "larga",
+     "tipo": "larga",
+     "name": "Larga",
+     "minutes": 40,
+     "steps": [
+      {
+       "kind": "run",
+       "minutes": 40,
+       "zone": "Z2",
+       "note": "ritmo cómodo; si pasas el techo, camina hasta bajar"
+      }
+     ],
+     "easy": {
+      "name": "Suave",
+      "minutes": 30,
+      "steps": [
+       {
+        "kind": "run",
+        "minutes": 30,
+        "zone": "Z2",
+        "note": ""
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "n": 6,
+   "block": 3,
+   "kind": "carga",
+   "focus": "Larga 50' · picos Z3 opcionales",
+   "sessions": [
+    {
+     "id": "z2a",
+     "tipo": "z2",
+     "name": "Z2 #1",
+     "minutes": 25,
+     "steps": [
+      {
+       "kind": "run",
+       "minutes": 10,
+       "zone": "Z2",
+       "note": "arranca suave; camina si pasas el techo"
+      },
+      {
+       "kind": "run",
+       "minutes": 1,
+       "zone": "Z3",
+       "note": "opcional",
+       "optional": true
+      },
+      {
+       "kind": "run",
+       "minutes": 3,
+       "zone": "Z2",
+       "note": ""
+      },
+      {
+       "kind": "run",
+       "minutes": 1,
+       "zone": "Z3",
+       "note": "opcional",
+       "optional": true
+      },
+      {
+       "kind": "run",
+       "minutes": 10,
+       "zone": "Z2",
+       "note": ""
+      }
+     ],
+     "easy": {
+      "name": "Suave",
+      "minutes": 20,
+      "steps": [
+       {
+        "kind": "run",
+        "minutes": 20,
+        "zone": "Z2",
+        "note": ""
+       }
+      ]
+     }
+    },
+    {
+     "id": "z2b",
+     "tipo": "z2",
+     "name": "Z2 #2",
+     "minutes": 25,
+     "steps": [
+      {
+       "kind": "run",
+       "minutes": 25,
+       "zone": "Z2",
+       "note": "arranca suave; camina si pasas el techo"
+      }
+     ],
+     "easy": {
+      "name": "Suave",
+      "minutes": 20,
+      "steps": [
+       {
+        "kind": "run",
+        "minutes": 20,
+        "zone": "Z2",
+        "note": ""
+       }
+      ]
+     }
+    },
+    {
+     "id": "larga",
+     "tipo": "larga",
+     "name": "Larga",
+     "minutes": 50,
+     "steps": [
+      {
+       "kind": "run",
+       "minutes": 50,
+       "zone": "Z2",
+       "note": "ritmo cómodo; si pasas el techo, camina hasta bajar"
+      }
+     ],
+     "easy": {
+      "name": "Suave",
+      "minutes": 35,
+      "steps": [
+       {
+        "kind": "run",
+        "minutes": 35,
+        "zone": "Z2",
+        "note": ""
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "n": 7,
+   "block": 4,
+   "kind": "carga",
+   "focus": "Larga 40'",
+   "sessions": [
+    {
+     "id": "z2a",
+     "tipo": "z2",
+     "name": "Z2 #1",
+     "minutes": 20,
+     "steps": [
+      {
+       "kind": "run",
+       "minutes": 20,
+       "zone": "Z2",
+       "note": "arranca suave; camina si pasas el techo"
+      }
+     ],
+     "easy": {
+      "name": "Suave",
+      "minutes": 15,
+      "steps": [
+       {
+        "kind": "run",
+        "minutes": 15,
+        "zone": "Z2",
+        "note": ""
+       }
+      ]
+     }
+    },
+    {
+     "id": "z2b",
+     "tipo": "z2",
+     "name": "Z2 #2",
+     "minutes": 20,
+     "steps": [
+      {
+       "kind": "run",
+       "minutes": 20,
+       "zone": "Z2",
+       "note": "arranca suave; camina si pasas el techo"
+      }
+     ],
+     "easy": {
+      "name": "Suave",
+      "minutes": 15,
+      "steps": [
+       {
+        "kind": "run",
+        "minutes": 15,
+        "zone": "Z2",
+        "note": ""
+       }
+      ]
+     }
+    },
+    {
+     "id": "larga",
+     "tipo": "larga",
+     "name": "Larga",
+     "minutes": 40,
+     "steps": [
+      {
+       "kind": "run",
+       "minutes": 40,
+       "zone": "Z2",
+       "note": "ritmo cómodo; si pasas el techo, camina hasta bajar"
+      }
+     ],
+     "easy": {
+      "name": "Suave",
+      "minutes": 30,
+      "steps": [
+       {
+        "kind": "run",
+        "minutes": 30,
+        "zone": "Z2",
+        "note": ""
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "n": 8,
+   "block": 4,
+   "kind": "carga",
+   "focus": "Larga 50' · picos Z3 opcionales",
+   "sessions": [
+    {
+     "id": "z2a",
+     "tipo": "z2",
+     "name": "Z2 #1",
+     "minutes": 25,
+     "steps": [
+      {
+       "kind": "run",
+       "minutes": 10,
+       "zone": "Z2",
+       "note": "arranca suave; camina si pasas el techo"
+      },
+      {
+       "kind": "run",
+       "minutes": 1,
+       "zone": "Z3",
+       "note": "opcional",
+       "optional": true
+      },
+      {
+       "kind": "run",
+       "minutes": 3,
+       "zone": "Z2",
+       "note": ""
+      },
+      {
+       "kind": "run",
+       "minutes": 1,
+       "zone": "Z3",
+       "note": "opcional",
+       "optional": true
+      },
+      {
+       "kind": "run",
+       "minutes": 10,
+       "zone": "Z2",
+       "note": ""
+      }
+     ],
+     "easy": {
+      "name": "Suave",
+      "minutes": 20,
+      "steps": [
+       {
+        "kind": "run",
+        "minutes": 20,
+        "zone": "Z2",
+        "note": ""
+       }
+      ]
+     }
+    },
+    {
+     "id": "z2b",
+     "tipo": "z2",
+     "name": "Z2 #2",
+     "minutes": 25,
+     "steps": [
+      {
+       "kind": "run",
+       "minutes": 25,
+       "zone": "Z2",
+       "note": "arranca suave; camina si pasas el techo"
+      }
+     ],
+     "easy": {
+      "name": "Suave",
+      "minutes": 20,
+      "steps": [
+       {
+        "kind": "run",
+        "minutes": 20,
+        "zone": "Z2",
+        "note": ""
+       }
+      ]
+     }
+    },
+    {
+     "id": "larga",
+     "tipo": "larga",
+     "name": "Larga",
+     "minutes": 50,
+     "steps": [
+      {
+       "kind": "run",
+       "minutes": 50,
+       "zone": "Z2",
+       "note": "ritmo cómodo; si pasas el techo, camina hasta bajar"
+      }
+     ],
+     "easy": {
+      "name": "Suave",
+      "minutes": 35,
+      "steps": [
+       {
+        "kind": "run",
+        "minutes": 35,
+        "zone": "Z2",
+        "note": ""
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "n": 9,
+   "block": 5,
+   "kind": "carga",
+   "focus": "Larga 40'",
+   "sessions": [
+    {
+     "id": "z2a",
+     "tipo": "z2",
+     "name": "Z2 #1",
+     "minutes": 20,
+     "steps": [
+      {
+       "kind": "run",
+       "minutes": 20,
+       "zone": "Z2",
+       "note": "arranca suave; camina si pasas el techo"
+      }
+     ],
+     "easy": {
+      "name": "Suave",
+      "minutes": 15,
+      "steps": [
+       {
+        "kind": "run",
+        "minutes": 15,
+        "zone": "Z2",
+        "note": ""
+       }
+      ]
+     }
+    },
+    {
+     "id": "z2b",
+     "tipo": "z2",
+     "name": "Z2 #2",
+     "minutes": 20,
+     "steps": [
+      {
+       "kind": "run",
+       "minutes": 20,
+       "zone": "Z2",
+       "note": "arranca suave; camina si pasas el techo"
+      }
+     ],
+     "easy": {
+      "name": "Suave",
+      "minutes": 15,
+      "steps": [
+       {
+        "kind": "run",
+        "minutes": 15,
+        "zone": "Z2",
+        "note": ""
+       }
+      ]
+     }
+    },
+    {
+     "id": "larga",
+     "tipo": "larga",
+     "name": "Larga",
+     "minutes": 40,
+     "steps": [
+      {
+       "kind": "run",
+       "minutes": 40,
+       "zone": "Z2",
+       "note": "ritmo cómodo; si pasas el techo, camina hasta bajar"
+      }
+     ],
+     "easy": {
+      "name": "Suave",
+      "minutes": 30,
+      "steps": [
+       {
+        "kind": "run",
+        "minutes": 30,
+        "zone": "Z2",
+        "note": ""
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "n": 10,
+   "block": 5,
+   "kind": "carga",
+   "focus": "Larga 50' · picos Z3 opcionales",
+   "sessions": [
+    {
+     "id": "z2a",
+     "tipo": "z2",
+     "name": "Z2 #1",
+     "minutes": 25,
+     "steps": [
+      {
+       "kind": "run",
+       "minutes": 10,
+       "zone": "Z2",
+       "note": "arranca suave; camina si pasas el techo"
+      },
+      {
+       "kind": "run",
+       "minutes": 1,
+       "zone": "Z3",
+       "note": "opcional",
+       "optional": true
+      },
+      {
+       "kind": "run",
+       "minutes": 3,
+       "zone": "Z2",
+       "note": ""
+      },
+      {
+       "kind": "run",
+       "minutes": 1,
+       "zone": "Z3",
+       "note": "opcional",
+       "optional": true
+      },
+      {
+       "kind": "run",
+       "minutes": 10,
+       "zone": "Z2",
+       "note": ""
+      }
+     ],
+     "easy": {
+      "name": "Suave",
+      "minutes": 20,
+      "steps": [
+       {
+        "kind": "run",
+        "minutes": 20,
+        "zone": "Z2",
+        "note": ""
+       }
+      ]
+     }
+    },
+    {
+     "id": "z2b",
+     "tipo": "z2",
+     "name": "Z2 #2",
+     "minutes": 25,
+     "steps": [
+      {
+       "kind": "run",
+       "minutes": 25,
+       "zone": "Z2",
+       "note": "arranca suave; camina si pasas el techo"
+      }
+     ],
+     "easy": {
+      "name": "Suave",
+      "minutes": 20,
+      "steps": [
+       {
+        "kind": "run",
+        "minutes": 20,
+        "zone": "Z2",
+        "note": ""
+       }
+      ]
+     }
+    },
+    {
+     "id": "larga",
+     "tipo": "larga",
+     "name": "Larga",
+     "minutes": 50,
+     "steps": [
+      {
+       "kind": "run",
+       "minutes": 50,
+       "zone": "Z2",
+       "note": "ritmo cómodo; si pasas el techo, camina hasta bajar"
+      }
+     ],
+     "easy": {
+      "name": "Suave",
+      "minutes": 35,
+      "steps": [
+       {
+        "kind": "run",
+        "minutes": 35,
+        "zone": "Z2",
+        "note": ""
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "n": 11,
+   "block": 6,
+   "kind": "carga",
+   "focus": "Larga 40'",
+   "sessions": [
+    {
+     "id": "z2a",
+     "tipo": "z2",
+     "name": "Z2 #1",
+     "minutes": 20,
+     "steps": [
+      {
+       "kind": "run",
+       "minutes": 20,
+       "zone": "Z2",
+       "note": "arranca suave; camina si pasas el techo"
+      }
+     ],
+     "easy": {
+      "name": "Suave",
+      "minutes": 15,
+      "steps": [
+       {
+        "kind": "run",
+        "minutes": 15,
+        "zone": "Z2",
+        "note": ""
+       }
+      ]
+     }
+    },
+    {
+     "id": "z2b",
+     "tipo": "z2",
+     "name": "Z2 #2",
+     "minutes": 20,
+     "steps": [
+      {
+       "kind": "run",
+       "minutes": 20,
+       "zone": "Z2",
+       "note": "arranca suave; camina si pasas el techo"
+      }
+     ],
+     "easy": {
+      "name": "Suave",
+      "minutes": 15,
+      "steps": [
+       {
+        "kind": "run",
+        "minutes": 15,
+        "zone": "Z2",
+        "note": ""
+       }
+      ]
+     }
+    },
+    {
+     "id": "larga",
+     "tipo": "larga",
+     "name": "Larga",
+     "minutes": 40,
+     "steps": [
+      {
+       "kind": "run",
+       "minutes": 40,
+       "zone": "Z2",
+       "note": "ritmo cómodo; si pasas el techo, camina hasta bajar"
+      }
+     ],
+     "easy": {
+      "name": "Suave",
+      "minutes": 30,
+      "steps": [
+       {
+        "kind": "run",
+        "minutes": 30,
+        "zone": "Z2",
+        "note": ""
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "n": 12,
+   "block": 6,
+   "kind": "carga",
+   "focus": "Larga 50' · picos Z3 opcionales",
+   "sessions": [
+    {
+     "id": "z2a",
+     "tipo": "z2",
+     "name": "Z2 #1",
+     "minutes": 25,
+     "steps": [
+      {
+       "kind": "run",
+       "minutes": 10,
+       "zone": "Z2",
+       "note": "arranca suave; camina si pasas el techo"
+      },
+      {
+       "kind": "run",
+       "minutes": 1,
+       "zone": "Z3",
+       "note": "opcional",
+       "optional": true
+      },
+      {
+       "kind": "run",
+       "minutes": 3,
+       "zone": "Z2",
+       "note": ""
+      },
+      {
+       "kind": "run",
+       "minutes": 1,
+       "zone": "Z3",
+       "note": "opcional",
+       "optional": true
+      },
+      {
+       "kind": "run",
+       "minutes": 10,
+       "zone": "Z2",
+       "note": ""
+      }
+     ],
+     "easy": {
+      "name": "Suave",
+      "minutes": 20,
+      "steps": [
+       {
+        "kind": "run",
+        "minutes": 20,
+        "zone": "Z2",
+        "note": ""
+       }
+      ]
+     }
+    },
+    {
+     "id": "z2b",
+     "tipo": "z2",
+     "name": "Z2 #2",
+     "minutes": 25,
+     "steps": [
+      {
+       "kind": "run",
+       "minutes": 25,
+       "zone": "Z2",
+       "note": "arranca suave; camina si pasas el techo"
+      }
+     ],
+     "easy": {
+      "name": "Suave",
+      "minutes": 20,
+      "steps": [
+       {
+        "kind": "run",
+        "minutes": 20,
+        "zone": "Z2",
+        "note": ""
+       }
+      ]
+     }
+    },
+    {
+     "id": "larga",
+     "tipo": "larga",
+     "name": "Larga",
+     "minutes": 50,
+     "steps": [
+      {
+       "kind": "run",
+       "minutes": 50,
+       "zone": "Z2",
+       "note": "ritmo cómodo; si pasas el techo, camina hasta bajar"
+      }
+     ],
+     "easy": {
+      "name": "Suave",
+      "minutes": 35,
+      "steps": [
+       {
+        "kind": "run",
+        "minutes": 35,
+        "zone": "Z2",
+        "note": ""
+       }
+      ]
+     }
+    }
+   ]
+  }
+ ]
+}

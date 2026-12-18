@@ -1,0 +1,23 @@
+# Persona inventada para las pruebas (generado por tests/datos_falsos/generar.py).
+perfil:
+  titulo: Mi entreno
+  zona_horaria: America/Merida
+  edad: 31
+  fc_max: 189
+  fc_max_piso: 183
+  fc_max_correa_desde: 2026-10-26
+corrida:
+  nivel: intermedio
+  intensidad: z2_poca_z3
+  calidad_tipos: []
+  caminatas: false
+  inicio: 2026-11-09
+  semanas: 12
+  base_min: {z2: 20, larga: 40}
+  semanas_repetidas: []
+  carreras: [2026-11-21]
+actividades:
+  categorias:
+    - {id: crossfit, nombre: CrossFit, letra: CF, tipos: [hiit, strength_training], intensa: true, icono: rayo}
+  dias_pierna: []
+inbody: true

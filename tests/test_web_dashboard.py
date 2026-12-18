@@ -17,7 +17,6 @@ from web.modelos import Ajustes, Base, Consentimiento, CacheData, DatoGarmin, Us
 from web.privacidad import VERSION_AVISO
 
 ROOT = Path(__file__).parent.parent
-HAY_DATOS = (ROOT / "data" / "activities.json").exists() and (ROOT / "config.yaml").exists()
 AHORA_UTC = datetime(2026, 11, 25, 18, 0)   # 12:00 en Mérida
 
 
@@ -29,25 +28,24 @@ def usuario_pedro(ctx):
         return u.id
 
 
-def esperado(local: bool = False):   # local = el build de Pedro (dashboard/build.py), sin lo que pone la web
-    cfg = ajustes.cargar_config(ROOT)
+def esperado(carpeta, local: bool = False):   # local = el build de Pedro (dashboard/build.py), sin lo que pone la web
+    cfg = ajustes.cargar_config(carpeta)
     if not local:
         cfg = {**cfg, "menu": calculo.MENU,
-               "plan_acciones": calculo.PLAN_ACCIONES, "editar_urls": calculo.editar_urls(build.load_plan(ROOT)), "idioma": "es",
+               "plan_acciones": calculo.PLAN_ACCIONES, "editar_urls": calculo.editar_urls(build.load_plan(carpeta)), "idioma": "es",
                "plan_url": calculo.PLAN_URL, "zonas_url": calculo.ZONAS_URL, "aprende_url": calculo.APRENDE_URL, "cuerpo_nuevo": "/cuerpo/nuevo", "garmin_conectado": False, "garmin_ultima_subida": None}
     ahora = AHORA_UTC.replace(tzinfo=ZoneInfo("UTC")).astimezone(ZoneInfo(cfg["timezone"]))
-    return build.build(build.load_data(ROOT), build.load_plan(ROOT), cfg, ahora)
+    return build.build(build.load_data(carpeta), build.load_plan(carpeta), cfg, ahora)
 
 
 def norm(d):
     return json.loads(json.dumps(d, sort_keys=True, ensure_ascii=False))
 
 
-@pytest.mark.skipif(not HAY_DATOS, reason="no hay datos personales")
-def test_dashboard_de_pedro_importado_igual_al_de_build(web_ctx):
+def test_dashboard_de_pedro_importado_igual_al_de_build(web_ctx, carpeta):
     uid = usuario_pedro(web_ctx)
     with web_ctx.sesiones() as db:
-        importar.importar_carpeta(db, db.get(Usuario, uid), ROOT, salt="42")
+        importar.importar_carpeta(db, db.get(Usuario, uid), carpeta, salt="42")
         web = calculo.calcular(db, db.get(Usuario, uid), ahora_utc=AHORA_UTC)
         assert validar.problemas(web) == []
         assert "serie" not in json.dumps(web)
@@ -59,17 +57,16 @@ def test_dashboard_de_pedro_importado_igual_al_de_build(web_ctx):
     web["ui"].pop("logros")   # solo la web, fuera de la caché (Celebraciones C4)
     web["ui"].pop("zona")   # solo la web: el JS la compara con la del teléfono (`POST /api/zona`)
     web["ui"].update(propuesta_url=None, plan_nuevo_url=None, retomar_url=None, retomar_opciones=[], repetir_esta=None, repetir_pasada=None, carrera_url=None)   # solo la web, fuera de la caché (P3)
-    esp = norm(esperado())
+    esp = norm(esperado(carpeta))
     assert norm(web) == esp
     # El build local de Pedro (sin lo que pone la web) también pasa la validación de privacidad.
-    assert validar.problemas(esperado(local=True)) == []
+    assert validar.problemas(esperado(carpeta, local=True)) == []
 
 
-@pytest.mark.skipif(not HAY_DATOS, reason="no hay datos personales")
-def test_el_orden_de_las_filas_guardadas_no_cambia_el_resultado(web_ctx):
+def test_el_orden_de_las_filas_guardadas_no_cambia_el_resultado(web_ctx, carpeta):
     uid = usuario_pedro(web_ctx)
     with web_ctx.sesiones() as db:
-        importar.importar_carpeta(db, db.get(Usuario, uid), ROOT, salt="42")
+        importar.importar_carpeta(db, db.get(Usuario, uid), carpeta, salt="42")
         u = db.get(Usuario, uid)
         antes = norm(calculo.calcular(db, u, ahora_utc=AHORA_UTC))
         cache = db.get(CacheData, uid)
@@ -86,11 +83,10 @@ def test_el_orden_de_las_filas_guardadas_no_cambia_el_resultado(web_ctx):
         assert norm(calculo.calcular(db, u, ahora_utc=AHORA_UTC)) == antes
 
 
-@pytest.mark.skipif(not HAY_DATOS, reason="no hay datos personales")
-def test_cache_se_reusa_y_se_invalida(web_ctx):
+def test_cache_se_reusa_y_se_invalida(web_ctx, carpeta):
     uid = usuario_pedro(web_ctx)
     with web_ctx.sesiones() as db:
-        importar.importar_carpeta(db, db.get(Usuario, uid), ROOT, salt="42")
+        importar.importar_carpeta(db, db.get(Usuario, uid), carpeta, salt="42")
         u = db.get(Usuario, uid)
         calculo.calcular(db, u, ahora_utc=AHORA_UTC)
         h1 = db.get(CacheData, uid).huella
@@ -109,11 +105,10 @@ def test_cache_se_reusa_y_se_invalida(web_ctx):
         assert db.get(CacheData, uid).huella != h2
 
 
-@pytest.mark.skipif(not HAY_DATOS, reason="no hay datos personales")
-def test_ruta_data_json_de_la_web_sirve_el_del_usuario(web_ctx, regla_vieja):
+def test_ruta_data_json_de_la_web_sirve_el_del_usuario(web_ctx, regla_vieja, carpeta):
     uid = usuario_pedro(web_ctx)
     with web_ctx.sesiones() as db:
-        importar.importar_carpeta(db, db.get(Usuario, uid), ROOT, salt="42")
+        importar.importar_carpeta(db, db.get(Usuario, uid), carpeta, salt="42")
         db.add(Consentimiento(usuario_id=uid, version_aviso=VERSION_AVISO))
         db.commit()
     from ayudas import entrar
@@ -211,14 +206,13 @@ def test_settings_exigen_secret_key_fuera_de_localhost_y_arreglan_la_url_de_post
     assert s.oidc_audience == "http://localhost:8000"
 
 
-@pytest.mark.skipif(not HAY_DATOS, reason="no hay datos personales")
-def test_semanas_del_plan_web_y_build_traen_las_mismas_claves(web_ctx):
+def test_semanas_del_plan_web_y_build_traen_las_mismas_claves(web_ctx, carpeta):
     """Las palomitas del Plan salen de plan.semanas[]: la web debe traer las mismas claves que build."""
     uid = usuario_pedro(web_ctx)
     with web_ctx.sesiones() as db:
-        importar.importar_carpeta(db, db.get(Usuario, uid), ROOT, salt="42")
+        importar.importar_carpeta(db, db.get(Usuario, uid), carpeta, salt="42")
         web = calculo.calcular(db, db.get(Usuario, uid), ahora_utc=AHORA_UTC)
-    esp = esperado()["plan"]["semanas"]
+    esp = esperado(carpeta)["plan"]["semanas"]
     assert [sorted(w) for w in web["plan"]["semanas"]] == [sorted(w) for w in esp]
     assert any("cumplimiento" in w for w in web["plan"]["semanas"]) and all("estados" in w for w in web["plan"]["semanas"] if "progreso" not in w or "cumplimiento" in w)
 

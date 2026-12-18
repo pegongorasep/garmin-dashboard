@@ -35,7 +35,6 @@ from ayudas import (
 )
 
 ROOT = Path(__file__).parent.parent
-HAY_DATOS = (ROOT / "data" / "activities.json").exists() and (ROOT / "config.yaml").exists()
 
 
 # --- OIDC ---
@@ -179,8 +178,7 @@ def test_subida_de_un_repo_no_vinculado_no_guarda_nada(ctx):
         assert db.query(DatoGarmin).count() == 0
 
 
-@pytest.mark.skipif(not HAY_DATOS, reason="no hay datos personales")
-def test_regla_de_oro_por_el_tubo(ctx):
+def test_regla_de_oro_por_el_tubo(ctx, carpeta):
     """Los archivos de data/ -> paquete -> endpoint -> base -> data.json == build() con los archivos de data/."""
     uid = usuario_amigo(ctx, repo_id=777)
     with ctx.sesiones() as db:
@@ -189,19 +187,19 @@ def test_regla_de_oro_por_el_tubo(ctx):
         # solo ajustes, plan e InBody de Pedro; los datos entran por el tubo
         import shutil, tempfile
         with tempfile.TemporaryDirectory() as t:
-            shutil.copy(ROOT / "config.yaml", t)
-            shutil.copytree(ROOT / "plan", Path(t) / "plan", ignore=shutil.ignore_patterns("__pycache__"))
+            shutil.copy(carpeta / "config.yaml", t)
+            shutil.copytree(carpeta / "plan", Path(t) / "plan", ignore=shutil.ignore_patterns("__pycache__"))
             importar.importar_carpeta(db, db.get(Usuario, uid), t)
-    pq = paquete.armar(ROOT / "data", salt="777")
+    pq = paquete.armar(carpeta / "data", salt="777")
     assert subir(ctx.cliente(), token(ctx), pq).status_code == 200
     ahora_utc = datetime(2026, 11, 25, 18, 0)
     with ctx.sesiones() as db:
         web = calculo.calcular(db, db.get(Usuario, uid), ahora_utc=ahora_utc)
         ultima_subida = tubo.ultima_subida(db, uid)
-    cfg = ajustes.cargar_config(ROOT)
+    cfg = ajustes.cargar_config(carpeta)
     from zoneinfo import ZoneInfo
     local = ahora_utc.replace(tzinfo=ZoneInfo("UTC")).astimezone(ZoneInfo(cfg["timezone"]))
-    esp = build.build(build.load_data(ROOT), build.load_plan(ROOT), {**cfg, "modo": "web", "menu": calculo.MENU, "plan_acciones": calculo.PLAN_ACCIONES, "editar_urls": calculo.editar_urls(build.load_plan(ROOT)), "idioma": "es", "plan_url": calculo.PLAN_URL, "zonas_url": calculo.ZONAS_URL, "aprende_url": calculo.APRENDE_URL, "cuerpo_nuevo": "/cuerpo/nuevo",
+    esp = build.build(build.load_data(carpeta), build.load_plan(carpeta), {**cfg, "modo": "web", "menu": calculo.MENU, "plan_acciones": calculo.PLAN_ACCIONES, "editar_urls": calculo.editar_urls(build.load_plan(carpeta)), "idioma": "es", "plan_url": calculo.PLAN_URL, "zonas_url": calculo.ZONAS_URL, "aprende_url": calculo.APRENDE_URL, "cuerpo_nuevo": "/cuerpo/nuevo",
                       "acciones_url": "https://github.com/amigo/garmin-prueba/actions/workflows/deploy.yml", "garmin_conectado": True,
                       "garmin_ultima_subida": ultima_subida}, local)
     web["ui"].pop("repo_estado")   # depende de la hora de la última subida; se prueba aparte

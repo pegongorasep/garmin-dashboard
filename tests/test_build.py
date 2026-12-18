@@ -161,12 +161,10 @@ def test_tamano_menor_300kb(salida):
     assert len(json.dumps(salida, ensure_ascii=False).encode()) < 300 * 1024
 
 
-def test_privacidad_con_datos_reales():
-    if not (ROOT / "data" / "activities.json").exists():
-        pytest.skip("no hay data/ local")
-    out = build.build(build.load_data(), build.load_plan(), CONFIG, datetime.now(ZoneInfo(CONFIG["timezone"])))
-    extras = {a["activityName"] for a in json.loads((ROOT / "data" / "activities.json").read_text())}
-    perfil = json.loads((ROOT / "data" / "profile.json").read_text())
+def test_privacidad_con_datos_reales(carpeta):
+    out = build.build(build.load_data(carpeta), build.load_plan(carpeta), CONFIG, datetime.now(ZoneInfo(CONFIG["timezone"])))
+    extras = {a["activityName"] for a in json.loads((carpeta / "data" / "activities.json").read_text())}
+    perfil = json.loads((carpeta / "data" / "profile.json").read_text())
     # Un nombre de Garmin que coincide con un texto del catálogo (p. ej. una actividad llamada «HIIT») no es una fuga.
     catalogo = {build.i18n.t(f"motor.tipo.{t}") for t in ("strength_training", "hiit", "cycling", "yoga")} | {c["nombre"] for c in CONFIG["categorias"]}
     extras -= catalogo
@@ -212,12 +210,10 @@ def test_estado_sesiones_con_corrida(salida):
     assert c["techo_ok"] is False and c["tolerancia_min"] == 4 and c["caminadora"] is False
 
 
-def test_escenario_real_12_nov():
-    if not (ROOT / "data" / "activities.json").exists():
-        pytest.skip("no hay data/ local")
+def test_escenario_real_12_nov(carpeta):
     cfg = {**CONFIG, "plan_start": "2026-11-09"}
     ahora = datetime(2026, 11, 14, 12, 0, tzinfo=ZoneInfo("America/Merida"))
-    out = build.build(build.load_data(), build.load_plan(), cfg, ahora)
+    out = build.build(build.load_data(carpeta), build.load_plan(carpeta), cfg, ahora)
     c = next(e["corrida"] for e in out["plan"]["estado_sesiones"] if e["corrida"])   # la corrida del jueves (la larga cuenta en cualquier día)
     assert c["km"] == 4.36 and c["pct_trote"] == 71.4
     # Los minutos sobre el techo dependen de las zonas que Garmin devuelva al refrescar data/ (hoy 0.2, antes más de 2):
@@ -237,12 +233,10 @@ def _semana(data, hoy, ini, config=CONFIG_FIXTURE):
     return build.build_semana(ini, hoy, data, config, plan)
 
 
-def test_semanas_hoy_escenario_real():
-    if not (ROOT / "data" / "activities.json").exists():
-        pytest.skip("no hay data/ local")
+def test_semanas_hoy_escenario_real(carpeta):
     cfg = {**CONFIG, "plan_start": "2026-11-09"}
     ahora = datetime(2026, 11, 14, 12, 0, tzinfo=ZoneInfo("America/Merida"))
-    out = build.build(build.load_data(), build.load_plan(), cfg, ahora)
+    out = build.build(build.load_data(carpeta), build.load_plan(carpeta), cfg, ahora)
     semanas = out["semanas_hoy"]
     previas = [x for x in semanas if x.get("antes_plan")]
     assert len(semanas) == 12 + len(previas) and len(previas) <= 13 and semanas[:len(previas)] == previas

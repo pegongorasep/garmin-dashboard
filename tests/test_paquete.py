@@ -12,8 +12,6 @@ from dashboard import build
 from dashboard import paquete
 from dashboard import validar
 
-HAY_DATOS = (ROOT / "data" / "activities.json").exists() and (ROOT / "config.yaml").exists()
-
 
 def escribir_paquete(pq: dict, destino: Path) -> Path:
     """Deja el paquete como archivos de data/ (lo mismo que hace la web al leer lo guardado)."""
@@ -30,14 +28,13 @@ def sin_menu(d: dict) -> dict:
     return d
 
 
-@pytest.mark.skipif(not HAY_DATOS, reason="no hay datos personales en data/")
 @pytest.mark.parametrize("dia", ["2026-11-25", "2026-11-10", "2026-10-20", "2026-12-30"])
-def test_regla_de_oro_build_crudo_igual_a_build_con_paquete(tmp_path, dia):
-    cfg = ajustes.cargar_config(ROOT)
+def test_regla_de_oro_build_crudo_igual_a_build_con_paquete(tmp_path, dia, carpeta):
+    cfg = ajustes.cargar_config(carpeta)
     ahora = datetime.fromisoformat(dia + "T12:00:00").replace(tzinfo=ZoneInfo(cfg["timezone"]))
-    plan = build.load_plan(ROOT)
-    crudo = build.load_data(ROOT)
-    pq = paquete.armar(ROOT / "data", salt="123456")
+    plan = build.load_plan(carpeta)
+    crudo = build.load_data(carpeta)
+    pq = paquete.armar(carpeta / "data", salt="123456")
     assert paquete.validar(pq) == []
     user = escribir_paquete(pq, tmp_path)
     (user / "plan").mkdir()
@@ -47,16 +44,15 @@ def test_regla_de_oro_build_crudo_igual_a_build_con_paquete(tmp_path, dia):
     assert a == b
 
 
-@pytest.mark.skipif(not HAY_DATOS, reason="no hay datos personales en data/")
-def test_paquete_de_pedro_sin_claves_prohibidas_ni_perfil():
-    pq = paquete.armar(ROOT / "data", salt="s")
+def test_paquete_sin_claves_prohibidas_ni_perfil(carpeta):
+    pq = paquete.armar(carpeta / "data", salt="s")
     texto = json.dumps(pq)
     for k in validar.PROHIBIDAS - {"serie", "splits"}:
         assert f'"{k}"' not in texto
     assert "profile" not in pq["archivos"] and "displayName" not in texto
     assert paquete.validar(pq) == []
     # los ids son opacos y nunca el activityId original
-    reales = {str(a["activityId"]) for a in json.loads((ROOT / "data" / "activities.json").read_text())}
+    reales = {str(a["activityId"]) for a in json.loads((carpeta / "data" / "activities.json").read_text())}
     assert not (reales & {a["id"] for a in pq["archivos"]["activities"]})
     assert not (reales & set(pq["archivos"]["activity_details"]))
 

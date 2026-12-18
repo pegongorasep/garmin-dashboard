@@ -5,6 +5,7 @@ import pytest
 
 from ayudas import Falsa, ConSecretos, jwks_falso
 from dashboard import i18n
+from datos import CARPETAS
 
 i18n.ESTRICTO = True   # en pruebas, una clave que falta lanza error
 
@@ -89,3 +90,9 @@ def regla_vieja(monkeypatch):
     de la prueba (solo admins y cuentas `.test`) para seguir cubriéndolos hasta entonces."""
     from web import auth, interruptor
     monkeypatch.setattr(interruptor, "viajes", lambda u: bool(u.es_admin) or auth.es_correo_prueba(u.correo))
+
+
+@pytest.fixture(params=CARPETAS)
+def carpeta(request):
+    """Carpeta de una persona (config.yaml, plan/, data/): los datos falsos y, si existen, los de Pedro."""
+    return request.param
