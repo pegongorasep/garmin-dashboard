@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block titulo %}{{ t("borrarc.titulo_pagina") }}{% endblock %}
+{% block clase %}ancha{% endblock %}
+{% block clase_pie %}ancha{% endblock %}
+{% block contenido %}
+<h1 class="pag-t">{{ t("borrarc.titulo") }}</h1>
+<div class="texto">
+<p>{{ t("borrarc.intro")|safe }}</p>
+
+<h2 class="pag-h">{{ t("borrarc.h1") }}</h2>
+<ol>
+  <li>{{ t("borrarc.p1")|safe }}</li>
+  <li>{{ t("borrarc.p2")|safe }}</li>
+  <li>{{ t("borrarc.p3")|safe }}</li>
+</ol>
+
+<h2 class="pag-h">{{ t("borrarc.h2") }}</h2>
+<p>{% if settings.admin_correo %}{{ t("borrarc.alt", correo=("<strong>" ~ settings.admin_correo|e ~ "</strong>")|safe)|safe }}{% else %}{{ t("borrarc.alt_sin") }}{% endif %}</p>
+
+<h2 class="pag-h">{{ t("borrarc.h3") }}</h2>
+<ul>
+  <li>{{ t("borrarc.b1") }}</li>
+  <li>{{ t("borrarc.b2") }}</li>
+  <li>{{ t("borrarc.b3") }}</li>
+</ul>
+
+<h2 class="pag-h">{{ t("borrarc.h4") }}</h2>
+<ul>
+  <li>{{ t("borrarc.k1") }}</li>
+  <li>{{ t("borrarc.k2") }}</li>
+  <li>{{ t("borrarc.k3") }}</li>
+</ul>
+<p>{{ t("borrarc.ver")|safe }}</p>
+</div>
+{% endblock %}
