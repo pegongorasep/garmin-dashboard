@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<!-- The monito of the native app's outing screen. Loaded from local files (WebViewAssetLoader), never from the network.
+     monito_datos.js is written by the app from the package (`archivos`); it sets window.AHI_MONITO_DATA. See docs/CONTRATO_APP.md. -->
+<title>Monito</title>
+<link rel="stylesheet" href="tokens.css">
+<style>html, body { margin: 0; height: 100%; background: transparent !important; overflow: hidden; } #monito { display: block; width: 100%; height: 100%; }</style>
+</head>
+<body>
+<svg id="monito" xmlns="http://www.w3.org/2000/svg" viewBox="-26 -80 52 88" preserveAspectRatio="xMidYMax meet" aria-hidden="true"></svg>
+<script src="monito_datos.js"></script>
+<script src="vestuario.js"></script>
+<script src="corredor.js"></script>
+<script src="monito_salida.js"></script>
+</body>
+</html>

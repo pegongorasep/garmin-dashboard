@@ -31,7 +31,21 @@ Android: `PuenteJs.kt`. iOS: mismo nombre y mismas funciones (`WKScriptMessageHa
 
 - Entrada: `GET nonce`, `POST codigo`, `POST entrar`, `POST google` (`POST apple` en iOS) → `{sesion, nuevo}`.
 - Push: `POST/DELETE dispositivo` (token FCM).
+- Monito (S3, `web/app_monito.py`): `GET monito` (cookie `sesion`; 401 `{"error":"sesion"}` sin ella) -> `{hash}` barato (sin bytes de la foto). Con `?bajar=1` ->
+  `{hash, archivos: {nombre: texto}, foto: data URL|null, reloj: bool, zonas: [{id, nombre, viste: [ids de cosa]}], zona_inicial: id|null}`. `archivos` = `monito_salida.html`,
+  `monito_salida.js`, `corredor.js`, `vestuario.js`, `tokens.css` (los mismos de `site/`) y `monito_datos.js` (generado: `window.AHI_MONITO_DATA = {foto, reloj, zonas, zona_inicial};`).
+  `zonas` = las zonas con algo ganado o con un viaje en curso, con lo puesto como «Mi monito»; `zona_inicial` = la del viaje personal; si no, la del primer viaje de grupo; si no, la primera zona.
+  El `hash` cambia al ganar o elegir una cosa, cambiar la foto o cambiar un dibujo. Solo datos de la propia persona.
 - Salidas: `POST salida` (puntos; el servidor calcula los números), `PATCH salida/{id}` (tipo), `DELETE salida/{id}`.
+
+### Página local del monito (pantalla de salida sin red)
+
+La app guarda TODOS los `archivos` del paquete en una misma carpeta (tal cual, con esos nombres; reemplazo de un jalón) y carga `monito_salida.html` desde ahí con
+WebViewAssetLoader (mismo origen para todos; sin red). La página carga en orden `monito_datos.js` (define `window.AHI_MONITO_DATA`), `vestuario.js`, `corredor.js`,
+`monito_salida.js`; fondo transparente, sin scripts en línea. Sin más datos que mandar: la app no inyecta nada.
+`window.AhiMonito.poner({zona, pose, lado})`: `zona` = id de `zonas` (omitida = la última o `zona_inicial`; una desconocida = monito sin cosas), `pose` = `"quieto"|"camina"|"corre"`
+(`camina` = la carrera más lenta; con «reducir movimiento» todo queda `quieto`), `lado` = `"izq"|"der"` (espejo). Se puede llamar en cada cambio de pose; solo redibuja al cambiar de zona.
+Al cargar ya dibuja el monito quieto en `zona_inicial`.
 
 ## 4. Servidor → app
 

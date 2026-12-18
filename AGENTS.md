@@ -57,6 +57,7 @@ Imports: siempre de paquete (`from dashboard.metricas import semana`, `from plan
 - Garmin y GitHub: `tubo.py` (`/api/tubo/*`), `registro.py` (logs del tubo), `datos.py`, `github_app.py`, `conexion.py`, `sincronizar.py`, `sync_web.py`, `garmin_key.py`.
 - Cálculo y plan: `calculo.py` (`calcular`: arma el `data.json`), `plan_vivo.py` (lógica pura), `plan_web.py`, `plan_nuevo.py`, `cambios.py` (`aplicar_cambio`: TODA escritura de ajustes/planes/inbody).
 - Ajustes y cuerpo: `ajustes_web.py`, `zonas_web.py`, `cuerpo_forma.py`, `cuerpo_vistas.py`, `cuerpo_importar.py`, `inbody_lectura.py`, `inbody_haiku.py`, `formatos.py`.
+- App nativa, monito: `app_monito.py` (`GET /api/app/monito`: hash y paquete de archivos de `site/` para la salida sin red; `site/monito_salida.html|js`, `AhiMonito.poner`; docs/CONTRATO_APP.md).
 - Atleta: `atleta.py` (sin rutas: `resolver`, `prefijo`, `crudo_de`, `plan_guardado`; el «hoy» de una persona es `hora.hoy_de`).
 - Fotos del chat: `fotos_chat.py` (recodifica y guarda; bucket privado `FOTOS_BUCKET` o `FOTOS_DIR` local; `chat.py` las recibe y sirve).
 - Actividad: `actividad_web.py`, `manual.py`, `semana_plan.py`, `logros.py`.
