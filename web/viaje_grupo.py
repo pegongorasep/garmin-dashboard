@@ -22,7 +22,8 @@ import viaje as datos_viaje
 from dashboard import viaje as v
 from dashboard.fechas import lunes
 
-from . import ajustes_web, grupos, hora, interruptor, perfil, tubo, vestuario, viaje_km, viaje_lugares
+from .atleta import crudo_de
+from . import grupos, hora, interruptor, perfil, tubo, vestuario, viaje_km, viaje_lugares
 from .deps import actual, formulario, get_db
 from .modelos import Ajustes, Grupo, MiembroGrupo, Sello, Viaje, ViajeTramo
 from .viaje import SEMANAS_META, _lado, _t, filas_viaje, pasaporte, respuesta_viaje, textos_viaje
@@ -38,7 +39,7 @@ DIAS_LLEGO = 3   # en Hoy, «¡Llegaron!» se quita solo pasados estos días des
 
 
 def hoy_de(request: Request, db: Session, usuario) -> date:
-    return hora.hoy_de(request.app.state.reloj, ajustes_web.crudo_de(db, usuario))
+    return hora.hoy_de(request.app.state.reloj, crudo_de(db, usuario))
 
 
 def viaje_de(db: Session, grupo_id: int, bloquear: bool = False) -> Viaje | None:

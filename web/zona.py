@@ -6,7 +6,7 @@ from zoneinfo import ZoneInfo
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
 
-from . import ajustes_web as aw
+from .atleta import crudo_de
 from . import cambios, hora
 from .deps import actual, formulario, get_db
 
@@ -27,7 +27,7 @@ def cambiar_zona(request: Request, form=Depends(formulario), usuario=Depends(act
         ZoneInfo(zona)
     except Exception:   # noqa: BLE001 - nombre inválido
         raise HTTPException(400, "zona inválida") from None
-    crudo = aw.crudo_de(db, usuario)
+    crudo = crudo_de(db, usuario)
     # sin ajustes guardados, o misma hora (Mérida y Ciudad de México): no hay nada que cambiar ni avisar
     if crudo is None or zona == hora.zona_de(crudo) or hora.misma_hora(zona, hora.zona_de(crudo), request.app.state.reloj()):
         return Response(status_code=204)

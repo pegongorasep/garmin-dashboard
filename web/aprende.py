@@ -12,8 +12,8 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from .atleta import crudo_de
 from . import ROOT, calculo, uso
-from . import ajustes_web as aw
 from .zonas_web import FC_MAX_INVENTADA, datos_de_form, previa
 from .deps import actual, formulario, get_db, render
 from .modelos import Lectura, ahora
@@ -164,7 +164,7 @@ def sigue_con(leidas: dict[str, Lectura], idioma: str = IDIOMA_CONTENIDO) -> dic
 
 def _fc_max_real(db: Session, usuario) -> bool:
     """¿Hay una FC máxima de la persona (edad o FC máxima propia distinta de la de fábrica)? Garmin ya cubre `origen == "garmin"`."""
-    perfil = (aw.crudo_de(db, usuario) or {}).get("perfil") or {}
+    perfil = (crudo_de(db, usuario) or {}).get("perfil") or {}
     return bool(perfil.get("edad")) or perfil.get("fc_max") not in (None, FC_MAX_INVENTADA)
 
 

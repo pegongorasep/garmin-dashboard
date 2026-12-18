@@ -12,6 +12,7 @@ from sqlalchemy import select
 
 from dashboard import i18n
 
+from .atleta import crudo_de
 from . import grupos, hora, permisos, push
 from .modelos import Cambio, ChatLeido, Comentario, Grupo, MiembroGrupo, NotificacionEnviada, Usuario, ahora
 
@@ -231,11 +232,10 @@ def corrida_llegada(db, request, u: Usuario, actividades: list, previas: set, av
     """Lo que llama el tubo tras guardar la subida. `avisar` = el push personal «ya llegó tu corrida» (no en la primera subida ni
     si la persona pidió la sincronización); `grupo` = chat, push y ciudades del grupo (todo menos la primera subida: `previas`
     deja solo lo nuevo). Nunca lanza."""
-    from . import ajustes_web   # aquí adentro: ajustes_web -> onboarding -> tubo -> avisos
     try:
         if not avisar and not grupo:
             return
-        hoy = ajustes_web.hoy_de(request.app.state.reloj, ajustes_web.crudo_de(db, u) or {})
+        hoy = hora.hoy_de(request.app.state.reloj, crudo_de(db, u) or {})
         if avisar:
             corrida(db, request.app.state.settings, u, corridas_nuevas(db, u, actividades, previas, hoy), request.app.state.mandar_push,
                     request.app.state.reloj().astimezone(timezone.utc).replace(tzinfo=None))
@@ -450,12 +450,11 @@ def ciudades(db, settings, usuario: Usuario, acts: list, hoy: date, mandar=None)
 def avisar_actividad(db, request, u: Usuario, acts: list) -> None:
     """Lo que llaman los guardados (caminata, actividad a mano, subida de Garmin) tras su commit: avisos de actividad y de ciudad al grupo.
     `acts`: [{clave, fecha, clase «correr»|«caminar», km}]. Nunca lanza ni frena el guardado."""
-    from . import ajustes_web   # aquí adentro: ajustes_web -> onboarding -> tubo -> avisos
     try:
         st = request.app.state
         if not acts:
             return
-        hoy = ajustes_web.hoy_de(st.reloj, ajustes_web.crudo_de(db, u) or {})
+        hoy = hora.hoy_de(st.reloj, crudo_de(db, u) or {})
         chat_actividades(db, u, acts, hoy)
         if not st.settings.cookie_segura:
             return

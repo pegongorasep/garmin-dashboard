@@ -1,7 +1,7 @@
 """F5a: dar y quitar acceso de coach."""
 import re
 
-from web import ajustes_web, sitio as sitio_web
+from web import atleta as atleta_web, sitio as sitio_web
 from web.modelos import Cambio, Coach
 from ayudas import crudo, csrf_de, dar, listo
 
@@ -130,7 +130,7 @@ def test_el_coach_repite_la_semana_desde_la_pagina_de_su_atleta(web_ctx):
 def test_coach_sin_permiso_de_edicion_no_ve_repetir_ni_recibe_token(web_ctx, monkeypatch):
     uid_a, _, _, coach = _coach_de(web_ctx)
     token = csrf_de(coach.get("/coach").text)
-    for modulo in (sitio_web, ajustes_web):
+    for modulo in (sitio_web, atleta_web):
         monkeypatch.setattr(modulo, "puede_editar", lambda db, actor, atleta_id: False)
     assert "data-csrf" not in _main(coach.get(f"/a/{uid_a}/").text)
     ui = coach.get(f"/a/{uid_a}/data.json").json()["ui"]

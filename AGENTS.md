@@ -57,6 +57,7 @@ Imports: siempre de paquete (`from dashboard import metrics as m`, `from plan im
 - Garmin y GitHub: `tubo.py` (`/api/tubo/*`), `registro.py` (logs del tubo), `datos.py`, `github_app.py`, `conexion.py`, `sincronizar.py`, `sync_web.py`, `garmin_key.py`.
 - Cálculo y plan: `calculo.py` (`calcular`: arma el `data.json`), `plan_vivo.py` (lógica pura), `plan_web.py`, `plan_nuevo.py`, `cambios.py` (`aplicar_cambio`: TODA escritura de ajustes/planes/inbody).
 - Ajustes y cuerpo: `ajustes_web.py`, `zonas_web.py`, `cuerpo_forma.py`, `cuerpo_vistas.py`, `cuerpo_importar.py`, `inbody_lectura.py`, `inbody_haiku.py`, `formatos.py`.
+- Atleta: `atleta.py` (sin rutas: `resolver`, `prefijo`, `crudo_de`, `plan_guardado`; el «hoy» de una persona es `hora.hoy_de`).
 - Actividad: `actividad_web.py`, `manual.py`, `semana_plan.py`, `logros.py`.
 - Social: `grupos.py`, `grupos_resumen.py`, `feed.py`, `persona.py`, `chat.py` (chat por grupo, solo miembros).
 - Coach y MCP: `coach.py`, `oauth.py`, `mcp_servidor.py` (`/mcp`).
@@ -108,7 +109,7 @@ Detalle de cada módulo (reglas finas de Tu viaje, chat, avisos, vestuario, etc.
 **Ruta nueva de la web**
 1. Crea `web/<tema>.py` con `router = APIRouter()` y funciones de primer nivel que importan de `web/deps.py` (copia `web/coach.py`); regístralo con `app.include_router(<tema>.router)` en `crear_app()` de `web/app.py` (la tupla de módulos; el orden importa: `plan_nuevo` antes de `plan_web` porque `/plan/nuevo` no debe chocar con `/plan/{...}`; `sitio` va siempre al final por su `/{archivo}`).
 2. **Ninguna ruta es `async def`**: la web es un solo proceso con un solo event loop, y una ruta `async` que espera un correo, a GitHub, a la base o calcula frena a todos. Con `def` corre en un hilo. Todo POST declara `form=Depends(formulario)` antes de `usuario`/`db` (verifica el CSRF, 403 si falla); en plantillas el campo es `csrf` (viene de `render`). Sin cookies (APIs): `campos` (formulario sin CSRF) o `cuerpo(request)` (bytes), de `deps.py`; son lo único que usa el loop. En un middleware o app ASGI, lo síncrono va con `run_in_threadpool`. Nunca la misma Session en dos hilos a la vez. Antes de una llamada de red lenta con la base ya consultada, `db.commit()` (suelta la conexión). `tests/test_web_velocidad.py` lo vigila. Las escrituras de un mismo remitente van de una en una (`_UnoALaVez`, `app.py`); lo que sea de un solo uso o con límite entre remitentes distintos debe aguantar hilos a la vez. Sin sesión: `RedirectResponse("/entrar", 303)`.
-3. Toda consulta de datos de una persona pasa por `permisos.puede_ver` / `puede_editar` (si no puede: 404). Páginas de edición: `ajustes_web.resolver(db, usuario, atleta_id)`; la ruta se repite bajo `/a/{atleta_id}/...` para el coach.
+3. Toda consulta de datos de una persona pasa por `permisos.puede_ver` / `puede_editar` (si no puede: 404). Páginas de edición: `atleta.resolver(db, usuario, atleta_id)`; la ruta se repite bajo `/a/{atleta_id}/...` para el coach.
 4. Toda escritura a `ajustes`, `planes` o `inbody` va por `cambios.aplicar_cambio`.
 5. Textos por i18n, plantilla en `web/plantillas/`. Rutas públicas o de API que no deba cachear el service worker: `sw.js` ya ignora `/api`, `/oauth`, `/mcp`, `/admin`.
 6. Prueba en `tests/test_web_<tema>.py` con la fixture `web_ctx`.

@@ -11,7 +11,8 @@ from dashboard.ajustes import ConfigError, crudo_desde_respuestas, normalizar_co
 from dashboard.fechas import lunes
 from dashboard.metricas import zonas as mz
 
-from . import ajustes_web as aw
+from .atleta import crudo_de, resolver, prefijo
+from . import hora
 from . import cambios
 from .deps import actual, formulario, get_db, render
 from .modelos import DatoGarmin
@@ -109,31 +110,31 @@ def descripcion(despues: dict) -> str:
 
 
 def contexto(db, usuario, atleta, request, valores=None, errores=None, **extra) -> dict:
-    crudo = aw.crudo_de(db, atleta)
+    crudo = crudo_de(db, atleta)
     garmin = zonas_de_garmin(db, atleta)
     v = valores if valores is not None else valores_iniciales(crudo)
     guardadas = mz.normalizar_zonas(((crudo or {}).get("perfil") or {}).get("zonas"), ((crudo or {}).get("perfil") or {}).get("edad"))
     p = None
     if not garmin:
         p = previa(datos_de_form(v), request.state.t)
-    return {"atleta": atleta, "pref": aw.prefijo(usuario, atleta), "garmin": tabla(garmin) if garmin else None,
+    return {"atleta": atleta, "pref": prefijo(usuario, atleta), "garmin": tabla(garmin) if garmin else None,
             "de_fabrica": bool(garmin) and de_fabrica(db, atleta), "guardadas": guardadas, "v": v, "errores": errores or {},
             "p": p, "pisos": PISOS, "zonas_nombres": ZONAS, "ok": request.query_params.get("ok"),
             "rangos": {"edad": mz.EDAD_RANGO, "fc_max": mz.FC_MAX_RANGO, "fc_reposo": mz.FC_REPOSO_RANGO}, **extra}
 
 
 def pantalla(request, usuario, db, atleta_id, valores=None, errores=None, status=200, **extra):
-    atleta, redir = aw.resolver(db, usuario, atleta_id)
+    atleta, redir = resolver(db, usuario, atleta_id)
     if redir:
         return redir
     return render(request, "zonas.html", status=status, **contexto(db, usuario, atleta, request, valores, errores, **extra))
 
 
 def guardar(request, form, usuario, db, atleta_id):
-    atleta, redir = aw.resolver(db, usuario, atleta_id)
+    atleta, redir = resolver(db, usuario, atleta_id)
     if redir:
         return redir
-    pref = aw.prefijo(usuario, atleta)
+    pref = prefijo(usuario, atleta)
     if zonas_de_garmin(db, atleta):   # Garmin siempre gana: aquí no se cambia nada
         return RedirectResponse(f"{pref}/ajustes/zonas", 303)
     datos = datos_de_form(form)
@@ -142,9 +143,9 @@ def guardar(request, form, usuario, db, atleta_id):
                **{k: str(form.get(k, "")).strip() for k in ("edad", "fc_max", "fc_max_m", "fc_reposo", *PISOS)}}
     if errores:
         return pantalla(request, usuario, db, atleta_id, valores, errores, status=400)
-    crudo = aw.crudo_de(db, atleta)
+    crudo = crudo_de(db, atleta)
     try:
-        nuevo = crudo_con_zonas(atleta, crudo, datos, aw.hoy_de(request.app.state.reloj, crudo or {}))
+        nuevo = crudo_con_zonas(atleta, crudo, datos, hora.hoy_de(request.app.state.reloj, crudo or {}))
     except ConfigError as ex:
         return pantalla(request, usuario, db, atleta_id, valores, {}, status=400, error=str(ex))
     if crudo is not None and (crudo.get("perfil") or {}) == nuevo["perfil"]:
@@ -158,7 +159,7 @@ def guardar(request, form, usuario, db, atleta_id):
 
 
 def previa_json(request, usuario, db, atleta_id):
-    atleta, redir = aw.resolver(db, usuario, atleta_id)
+    atleta, redir = resolver(db, usuario, atleta_id)
     if redir:
         return redir
     q = request.query_params

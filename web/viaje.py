@@ -15,7 +15,9 @@ from dashboard import i18n
 from dashboard import vestuario as vestuario_motor
 from dashboard import viaje as v
 
-from . import ajustes_web, interruptor, perfil, tubo, vestuario, viaje_estado, viaje_km
+from .atleta import crudo_de
+from . import hora
+from . import interruptor, perfil, tubo, vestuario, viaje_estado, viaje_km
 from .deps import actual, formulario, get_db
 from .modelos import AvisoOculto, Grupo, MiembroGrupo, PasoLugar, Sello, Usuario, Viaje, ViajeTramo
 
@@ -364,7 +366,7 @@ def armar(db: Session, request: Request, usuario: Usuario, pais_id: str | None =
     blanca; uno raro se ignora) solo se mira para ver las rutas de un país antes de empezar, sin ruta tras abandonar (`sin_ruta`) o, tras
     llegar, antes de elegir la siguiente (`previa`: se ve como «sin empezar» de ese país, con lo que sobró). Con el viaje en camino, `?pais=`
     solo deja mirar (`previa` y `textos.mirando` = por qué no se elige; nada se guarda ni se cambia); sin él manda el viaje."""
-    hoy = ajustes_web.hoy_de(request.app.state.reloj, ajustes_web.crudo_de(db, usuario))
+    hoy = hora.hoy_de(request.app.state.reloj, crudo_de(db, usuario))
     idioma = request.state.idioma
     viaje_estado.revisar(db, usuario, hoy)
     viaje_real = viaje_estado.viaje_de(db, usuario)
@@ -442,7 +444,7 @@ def elegir(request: Request, form=Depends(formulario), usuario=Depends(actual), 
     if sentido not in v.SENTIDOS or (sentido == "regreso" and (viaje is None or (
             viaje.pais != pais and not viaje_estado.puede_regreso(db, usuario.id, pais, datos_viaje.ruta_de(pais, ruta))))):
         return JSONResponse({"error": "sentido"}, status_code=400, headers=_SIN_CACHE)
-    hoy: date = ajustes_web.hoy_de(request.app.state.reloj, ajustes_web.crudo_de(db, usuario))
+    hoy: date = hora.hoy_de(request.app.state.reloj, crudo_de(db, usuario))
     try:
         if viaje is not None and viaje.pais != pais:
             viaje_estado.cambiar_pais(db, usuario, pais, hoy)   # solo si ya llegó (sin ruta en curso); si no, ValueError -> 400
@@ -469,7 +471,7 @@ def abandonar(request: Request, form=Depends(formulario), usuario=Depends(actual
     ruta = str(form.get("ruta") or "")
     if not ruta:
         return JSONResponse({"error": "ruta"}, status_code=400, headers=_SIN_CACHE)
-    viaje_estado.abandonar(db, usuario, ruta, ajustes_web.hoy_de(request.app.state.reloj, ajustes_web.crudo_de(db, usuario)))
+    viaje_estado.abandonar(db, usuario, ruta, hora.hoy_de(request.app.state.reloj, crudo_de(db, usuario)))
     return JSONResponse(armar(db, request, usuario), headers=_SIN_CACHE)
 
 

@@ -3,9 +3,9 @@
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import RedirectResponse
 
+from .atleta import prefijo
 from . import cambios
 from . import cuerpo_forma as cf
-from .ajustes_web import prefijo
 from .deps import actual, get_db, render
 from .modelos import Usuario
 from .permisos import puede_ver

@@ -14,48 +14,20 @@ from dashboard import i18n
 from dashboard.ajustes import SENSORES, ConfigError, normalizar_config
 from dashboard.fechas import ZONA_DEFAULT
 
-from . import cambios, hora, interruptor
+from . import cambios, hora, interruptor, uso
 from . import cuerpo_forma as cf
 from . import cuerpo_importar as ci
 from . import formatos
 from .deps import actual, formulario, get_db, render
-from .modelos import Ajustes, Cambio, Plan, Subida, Usuario, ahora
+from .modelos import Cambio, Subida, Usuario, ahora
 from .errores import ErrorT, texto
 from .onboarding import ZONAS
-from .permisos import puede_editar
+from .atleta import crudo_de, prefijo, resolver
 
 ETIQUETAS = {"titulo": "el título", "timezone": "la zona horaria", "edad": "la edad", "max_hr": "la FC máxima",
              "sensor": "el sensor", "inbody": "InBody"}
 # Dónde mostrar un error de `normalizar_config`: (fragmento del mensaje, campo del formulario)
 ERROR_CAMPO = [("zona", "zona"), ("fc_max", "fc_max"), ("edad", "edad"), ("sensor", "sensor")]
-
-
-def resolver(db: Session, usuario: Usuario | None, atleta_id: int | None):
-    """(atleta, None) si `usuario` puede editarlo; (None, respuesta) si hay que ir a /entrar. 404 si no puede."""
-    if usuario is None:
-        return None, RedirectResponse("/entrar", 303)
-    aid = atleta_id or usuario.id
-    if not puede_editar(db, usuario, aid):
-        raise HTTPException(404)
-    return db.get(Usuario, aid), None
-
-
-def prefijo(usuario: Usuario, atleta: Usuario) -> str:
-    return "" if usuario.id == atleta.id else f"/a/{atleta.id}"
-
-
-def hoy_de(reloj, crudo: dict) -> date:
-    return hora.hoy_de(reloj, crudo)
-
-
-def crudo_de(db: Session, atleta: Usuario) -> dict | None:
-    fila = db.get(Ajustes, atleta.id)
-    return copy.deepcopy(fila.config) if fila else None
-
-
-def plan_guardado(db: Session, atleta: Usuario) -> dict | None:
-    fila = db.get(Plan, atleta.id)
-    return copy.deepcopy(fila.plan) if fila else None
 
 
 # --- formulario de ajustes <-> crudo ---
@@ -173,7 +145,6 @@ def garmin_extra(request, db, usuario, atleta) -> dict:
 @router.get("/ajustes")
 def ajustes_get(request: Request, usuario=Depends(actual), db=Depends(get_db)):
     if usuario is not None:
-        from . import uso   # aquí y no arriba: uso.py importa este módulo
         uso.contar_pantalla(request, db, usuario, "ajustes")
     return pantalla_ajustes(request, usuario, db, None)
 
@@ -264,7 +235,7 @@ def pantalla_historial(request, usuario, db, atleta_id, **extra):
         return redir
     crudo = crudo_de(db, atleta) or {}
     zona = hora.zona_de(crudo)
-    hoy = hoy_de(request.app.state.reloj, crudo)
+    hoy = hora.hoy_de(request.app.state.reloj, crudo)
     snaps, pendientes = cambios.instantanea(db, atleta.id, cambios.CAMPOS), cambios.pendientes_de(db, atleta.id)
     filas = [fila_historial(db, c, zona, crudo, hoy, snaps, pendientes, request.state.idioma) for c in cambios.historial(db, atleta.id)]
     return render(request, "historial.html", atleta=atleta, pref=prefijo(usuario, atleta), filas=filas,
@@ -292,7 +263,7 @@ def historial_accion(request: Request, form, usuario, db, atleta_id, accion: str
             return RedirectResponse(f"{pref}/historial?ok=orden_visto#c{cambio_id}", 303)
         return RedirectResponse(f"{pref}/historial?ok=visto", 303)
     try:
-        cambios.deshacer(db, usuario, cambio_id, hoy=hoy_de(request.app.state.reloj, crudo_de(db, atleta)))
+        cambios.deshacer(db, usuario, cambio_id, hoy=hora.hoy_de(request.app.state.reloj, crudo_de(db, atleta)))
     except cambios.SinPermiso:
         raise HTTPException(404) from None
     except cambios.NoSeDeshace as ex:

@@ -17,7 +17,7 @@ from starlette.concurrency import run_in_threadpool
 
 from dashboard.metricas import semana as mt_semana
 
-from . import ajustes_web as aw
+from .atleta import crudo_de, plan_guardado
 from . import avisos, calculo, cambios, cuerpo_forma, hora, oauth, plan_vivo
 from .modelos import Cambio, Coach, Usuario
 from .permisos import puede_editar, puede_ver
@@ -101,7 +101,7 @@ def progreso(db, actor, atleta, ahora) -> dict:
 
 def ver_ajustes(db, actor, atleta, ahora) -> dict:
     a = resolver(db, actor, atleta)
-    crudo = aw.crudo_de(db, a)
+    crudo = crudo_de(db, a)
     if crudo is None:
         raise Rechazo("Esa persona aún no tiene ajustes.")
     return {"ajustes": crudo}
@@ -109,7 +109,7 @@ def ver_ajustes(db, actor, atleta, ahora) -> dict:
 
 def historial(db, actor, atleta, ahora) -> dict:
     a = resolver(db, actor, atleta)
-    crudo = aw.crudo_de(db, a)
+    crudo = crudo_de(db, a)
     hoy = _hoy(ahora, crudo)
     snaps = cambios.instantanea(db, a.id, cambios.CAMPOS)
     return {"cambios": [{"id": c.id, "fecha": c.fecha.isoformat(timespec="minutes"), "quien": cambios.autor_texto(db, c),
@@ -145,10 +145,10 @@ def _editable(db, actor, atleta) -> tuple[Usuario, dict, dict | None, date]:
     if not puede_editar(db, actor, a.id):
         raise Rechazo("Solo puedes ver a esa persona, no cambiarle el plan.")
     _con_plan(a)
-    crudo = aw.crudo_de(db, a)
+    crudo = crudo_de(db, a)
     if crudo is None:
         raise Rechazo("Esa persona aún no tiene ajustes ni plan.")
-    return a, crudo, aw.plan_guardado(db, a), None
+    return a, crudo, plan_guardado(db, a), None
 
 RESUMEN = ("Siempre manda `resumen`: una descripción detallada para la persona, en lenguaje normal y en segunda persona. "
            "Incluye qué cambiaste (semana, día y sesión, con los valores de antes y de después), por qué lo cambiaste "
@@ -277,7 +277,7 @@ def deshacer(db, actor, ahora, atleta, *, cambio_id: int, resumen: str | None = 
     """Deshace un cambio (el `cambio_id` viene en la respuesta de cada escritura o en `historial`)."""
     try:
         c = db.get(Cambio, cambio_id)
-        hoy = _hoy(ahora, aw.crudo_de(db, db.get(Usuario, c.atleta_id))) if c is not None else None
+        hoy = _hoy(ahora, crudo_de(db, db.get(Usuario, c.atleta_id))) if c is not None else None
         nuevo = cambios.deshacer(db, actor, cambio_id, via="ia", hoy=hoy, nota=resumen)
     except cambios.SinPermiso:
         raise Rechazo("No encontré ese cambio o no tienes permiso.") from None

@@ -1,5 +1,5 @@
 """Formulario de actividad a mano (parte 2, E5): /actividad/nueva, /actividad/{id} y /actividad/{id}/borrar.
-También bajo `/a/<id>` para el coach. `ajustes_web.resolver` decide con `puede_editar` (404 si no hay acceso);
+También bajo `/a/<id>` para el coach. `resolver` decide con `puede_editar` (404 si no hay acceso);
 una actividad que no es de la persona también da 404. Todo POST lleva CSRF (`formulario`)."""
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse, RedirectResponse, Response
@@ -7,9 +7,9 @@ from fastapi.responses import JSONResponse, RedirectResponse, Response
 from dashboard.metricas import carreras as mt_carreras
 from datetime import date
 
-from . import avisos, calculo, cambios, manual, plan_vivo
+from .atleta import crudo_de, resolver, prefijo
+from . import avisos, calculo, cambios, hora, manual, plan_vivo
 from .deps import actual, doble, formulario, get_db, render
-from .ajustes_web import crudo_de, hoy_de, prefijo, resolver
 from .modelos import ActividadManual, ahora
 
 PRINCIPALES = ("correr", "caminar", "crossfit", "gimnasio")
@@ -42,7 +42,7 @@ def _fecha_minutos(valores):
 
 def pantalla(request, db, usuario, atleta, valores, errores=None, fila=None, status=200):
     fecha, minutos = _fecha_minutos(valores)
-    opciones = opciones_de(db, atleta, hoy_de(request.app.state.reloj, crudo_de(db, atleta)))(fecha, minutos) if fecha and minutos else []
+    opciones = opciones_de(db, atleta, hora.hoy_de(request.app.state.reloj, crudo_de(db, atleta)))(fecha, minutos) if fecha and minutos else []
     tipo = valores.get("tipo") or "correr"
     grupo = tipo if tipo in PRINCIPALES else "otra"
     return render(request, "actividad_form.html", status=status, atleta=atleta, pref=prefijo(usuario, atleta),
@@ -64,7 +64,7 @@ def ver(request, usuario, db, atleta_id, actividad_id=None):
     if actividad_id is not None:
         fila = propia(db, atleta, actividad_id)
         return pantalla(request, db, usuario, atleta, manual.valores_de(fila), fila=fila)
-    hoy = hoy_de(request.app.state.reloj, crudo_de(db, atleta))
+    hoy = hora.hoy_de(request.app.state.reloj, crudo_de(db, atleta))
     q = request.query_params
     tipo = q.get("tipo") if q.get("tipo") in manual.TIPOS else "correr"
     fecha = q.get("fecha") or hoy.isoformat()
@@ -78,7 +78,7 @@ def guardar(request, form, usuario, db, atleta_id, actividad_id=None):
     campos = dict(form.items())
     if campos.get("tipo") == "otra":   # «Otra» abre la lista con los demás tipos
         campos["tipo"] = campos.get("otro") or "otra"
-    hoy = hoy_de(request.app.state.reloj, crudo_de(db, atleta))
+    hoy = hora.hoy_de(request.app.state.reloj, crudo_de(db, atleta))
     datos, errores = manual.validar(campos, hoy, opciones_de(db, atleta, hoy))
     if errores:
         return pantalla(request, db, usuario, atleta, campos, errores, fila, status=400)
@@ -108,7 +108,7 @@ def sesiones(request, usuario, db, atleta_id):
         return JSONResponse({"sesiones": []})
     if minutos != minutos or not 0 < minutos <= manual.MAX_DURACION_S / 60:
         return JSONResponse({"sesiones": []})
-    hoy = hoy_de(request.app.state.reloj, crudo_de(db, atleta))
+    hoy = hora.hoy_de(request.app.state.reloj, crudo_de(db, atleta))
     return JSONResponse({"sesiones": [{"id": i, "nombre": n, "minutos": m} for i, n, m in opciones_de(db, atleta, hoy)(fecha, minutos)]},
                         headers={"Cache-Control": "no-store"})
 

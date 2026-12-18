@@ -9,7 +9,9 @@ import viaje as datos_viaje
 from dashboard import i18n
 from dashboard import vestuario as motor
 
-from . import ajustes_web, perfil, tubo, viaje_estado
+from .atleta import crudo_de
+from . import hora
+from . import perfil, tubo, viaje_estado
 from . import vestuario as vestuario_web
 from .deps import actual, formulario, get_db
 from .modelos import PasoLugar, VestuarioPuesto, ahora
@@ -33,7 +35,7 @@ def _lleva(request: Request, nombres: list[str]) -> str:
 def armar(db, request: Request, usuario, zona: str | None) -> dict:
     """Lo que pinta «Mi monito» de esta persona en `zona` (una rara cae a la primera zona con cosas). Consultas acotadas (lo ganado, lo elegido, lo de Hoy para `falta`, la foto y el reloj): ninguna por cosa."""
     idioma = request.state.idioma
-    hoy = ajustes_web.hoy_de(request.app.state.reloj, ajustes_web.crudo_de(db, usuario))
+    hoy = hora.hoy_de(request.app.state.reloj, crudo_de(db, usuario))
     en_viaje = viaje_estado.para_hoy(db, usuario, hoy, set(), False, idioma) or {}   # la zona del viaje en curso y lo que falta para el siguiente lugar
     filas = db.execute(sa.select(PasoLugar.pais, PasoLugar.lugar, sa.func.min(PasoLugar.fecha)).where(
         PasoLugar.usuario_id == usuario.id).group_by(PasoLugar.pais, PasoLugar.lugar)).all()   # todo lo cruzado, de todas las zonas

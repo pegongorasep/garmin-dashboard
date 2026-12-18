@@ -11,9 +11,11 @@ from dashboard.metricas import semana as mt_semana
 from plan import pasos
 from dashboard.ajustes import ConfigError, normalizar_config
 from dashboard import i18n, porques
+from . import ajustes_web as aw
+from . import hora
+from .atleta import crudo_de, plan_guardado, prefijo, resolver
 from .errores import ErrorT, texto
 
-from . import ajustes_web as aw
 from .admin import es_admin
 from .deps import actual, doble, formulario, get_db, render
 from . import calculo, cambios, plan_vivo
@@ -43,7 +45,7 @@ def fecha_larga(iso: str, idioma: str) -> str:
 def contexto(db, atleta, crudo, hoy, idioma=None):
     """Lo que muestra /plan: config con pausas, plan guardado y estado de hoy."""
     cfg = plan_vivo.con_pausas(normalizar_config(crudo), hoy)
-    plan = aw.plan_guardado(db, atleta) or {"start": cfg["plan_start"], "weeks": []}
+    plan = plan_guardado(db, atleta) or {"start": cfg["plan_start"], "weeks": []}
     efectivo = plan_vivo.plan_efectivo(plan, cfg, hoy)
     n = mt_semana.semana_del_plan(hoy, cfg)
     terminado = bool(plan["weeks"]) and c_comun.plan_terminado(hoy, cfg, efectivo)
@@ -52,13 +54,13 @@ def contexto(db, atleta, crudo, hoy, idioma=None):
             "porque_dolor": f"{calculo.APRENDE_URL}/{porques.DOLOR}"}   # «¿Por qué?» de «Estoy enfermo o lastimado»
 
 def pagina(request, usuario, db, atleta_id, status=200, **extra):
-    atleta, redir = aw.resolver(db, usuario, atleta_id)
+    atleta, redir = resolver(db, usuario, atleta_id)
     if redir:
         return redir
-    crudo = aw.crudo_de(db, atleta)
+    crudo = crudo_de(db, atleta)
     if crudo is None:
         return RedirectResponse("/bienvenida", 303)
-    hoy = aw.hoy_de(request.app.state.reloj, crudo)
+    hoy = hora.hoy_de(request.app.state.reloj, crudo)
     ctx = {**aw.contexto_ajustes(db, atleta, usuario, crudo), **contexto(db, atleta, crudo, hoy, request.state.idioma), **extra}
     return render(request, "plan.html", status=status, ok=request.query_params.get("ok"),
                   admin=es_admin(usuario, request.app.state.settings),   # lo del reloj es de quien mira, no del atleta
@@ -76,11 +78,11 @@ def plan_reloj(request: Request, atleta_id: int | None = None, usuario=Depends(a
     if not puede_ver(db, usuario, aid):
         raise HTTPException(404)
     atleta = db.get(Usuario, aid)
-    crudo = aw.crudo_de(db, atleta)
-    plan = aw.plan_guardado(db, atleta)
+    crudo = crudo_de(db, atleta)
+    plan = plan_guardado(db, atleta)
     if crudo is None or not plan:
         raise HTTPException(404)
-    hoy = aw.hoy_de(request.app.state.reloj, crudo)
+    hoy = hora.hoy_de(request.app.state.reloj, crudo)
     cfg = plan_vivo.con_pausas(normalizar_config(crudo), hoy)
     efectivo = {k: v for k, v in plan_vivo.plan_efectivo(plan, cfg, hoy).items() if k != "por_lunes"}   # `por_lunes` no sale del cálculo
     cuerpo = json.dumps(efectivo, ensure_ascii=False, indent=1)
@@ -90,31 +92,31 @@ doble(router, "get", "/plan/reloj.json", plan_reloj)
 
 def ver_plan(request: Request, atleta_id: int | None = None, usuario=Depends(actual), db=Depends(get_db)):
     """El plan vive en la pestaña Plan del sitio: /plan solo redirige (tras comprobar sesión y permiso)."""
-    atleta, redir = aw.resolver(db, usuario, atleta_id)
+    atleta, redir = resolver(db, usuario, atleta_id)
     if redir:
         return redir
-    pref = aw.prefijo(usuario, atleta)
+    pref = prefijo(usuario, atleta)
     return RedirectResponse(f"{pref}/plan/acciones" if pref else "/#plan", 303)
 doble(router, "get", "/plan", ver_plan)
 
 def volver(usuario, atleta) -> str:
     """Adónde regresa un POST del plan: la pestaña Plan (para quien ve su propio sitio) o la página de acciones."""
-    pref = aw.prefijo(usuario, atleta)
+    pref = prefijo(usuario, atleta)
     return f"{pref}/plan/acciones?ok=1" if pref else "/?ok=plan#plan"
 
 def accion(nombre: str, hacer, desc_de=None):
     """Registra POST /plan/<nombre>. `hacer(crudo, cfg, plan, form, hoy, data)` devuelve (crudo, plan o None, descripción)."""
     def ruta(request: Request, atleta_id: int | None = None, form=Depends(formulario), usuario=Depends(actual), db=Depends(get_db)):
-        atleta, redir = aw.resolver(db, usuario, atleta_id)
+        atleta, redir = resolver(db, usuario, atleta_id)
         if redir:
             return redir
-        crudo = aw.crudo_de(db, atleta)
+        crudo = crudo_de(db, atleta)
         if crudo is None:
             return RedirectResponse("/bienvenida", 303)
-        hoy = aw.hoy_de(request.app.state.reloj, crudo)
+        hoy = hora.hoy_de(request.app.state.reloj, crudo)
         try:
             cfg = normalizar_config(crudo)
-            plan = aw.plan_guardado(db, atleta)
+            plan = plan_guardado(db, atleta)
             nuevo_crudo, nuevo_plan, descripcion = hacer(db, atleta, crudo, plan_vivo.con_pausas(cfg, hoy), plan, form, hoy)
         except (ConfigError, ValueError, KeyError) as ex:
             return pagina(request, usuario, db, atleta_id, status=400, error=texto(ex, request.state.t) if not isinstance(ex, KeyError) else request.state.t("err.faltan"))
@@ -170,18 +172,18 @@ for nombre, fn in (("viaje", viaje), ("enfermedad", enfermo), ("carrera", carrer
 
 def propuesta(request: Request, accion: str = "", semana: str = "", atleta_id: int | None = None, usuario=Depends(actual), db=Depends(get_db)):
     """Vista previa de «Repetir semanas»: calcula el plan que quedaría sin guardar nada (ni la caché)."""
-    atleta, redir = aw.resolver(db, usuario, atleta_id)
+    atleta, redir = resolver(db, usuario, atleta_id)
     if redir:
         return redir
-    crudo = aw.crudo_de(db, atleta)
+    crudo = crudo_de(db, atleta)
     if crudo is None:
         raise HTTPException(404)
-    hoy = aw.hoy_de(request.app.state.reloj, crudo)
+    hoy = hora.hoy_de(request.app.state.reloj, crudo)
     t = request.state.t
     sin_cache = {"Cache-Control": "no-store"}
     try:
         cfg = plan_vivo.con_pausas(normalizar_config(crudo), hoy)
-        plan = aw.plan_guardado(db, atleta) or {"weeks": []}
+        plan = plan_guardado(db, atleta) or {"weeks": []}
         if accion == "repetir":
             nuevo, info = plan_vivo.repetir(crudo, plan, cfg, hoy)
             x = None
@@ -204,7 +206,7 @@ def propuesta(request: Request, accion: str = "", semana: str = "", atleta_id: i
     fin = fecha_larga(info["fin"], request.state.idioma)
     frase = None if aviso else (
         t("plan.prev_fin_mas", f=fin, k=mas) if mas > 1 else t("plan.prev_fin_1", f=fin) if mas == 1 else t("plan.prev_fin", f=fin))
-    pref = aw.prefijo(usuario, atleta)
+    pref = prefijo(usuario, atleta)
     return JSONResponse({"plan": data["plan"], "info": info, "aviso": aviso, "texto": frase,
                          "aplicar": {"url": f"{pref}/plan/{accion}", "semana": x}}, headers=sin_cache)
 doble(router, "get", "/plan/propuesta.json", propuesta)
@@ -212,17 +214,17 @@ doble(router, "get", "/plan/propuesta.json", propuesta)
 # rutas con id en la ruta: se registran aparte para leer el parámetro
 def con_id(sufijo, que, descripcion, con_plan=False):
     def ruta(request: Request, ident: str, atleta_id: int | None = None, form=Depends(formulario), usuario=Depends(actual), db=Depends(get_db)):
-        atleta, redir = aw.resolver(db, usuario, atleta_id)
+        atleta, redir = resolver(db, usuario, atleta_id)
         if redir:
             return redir
-        crudo = aw.crudo_de(db, atleta)
+        crudo = crudo_de(db, atleta)
         if crudo is None:
             return RedirectResponse("/bienvenida", 303)
-        hoy = aw.hoy_de(request.app.state.reloj, crudo)
+        hoy = hora.hoy_de(request.app.state.reloj, crudo)
         try:
             if con_plan:   # `que` devuelve (ajustes, plan nuevo o None)
                 cfg = plan_vivo.con_pausas(normalizar_config(crudo), hoy)
-                nuevo, nuevo_plan = que(crudo, ident, hoy, aw.plan_guardado(db, atleta), cfg)
+                nuevo, nuevo_plan = que(crudo, ident, hoy, plan_guardado(db, atleta), cfg)
             else:
                 nuevo, nuevo_plan = que(crudo, ident, hoy), None
         except (ConfigError, ValueError) as ex:
@@ -250,10 +252,10 @@ def sesion_de(plan, n, sid):
     return w, s
 
 def editor(request, usuario, db, atleta_id, n, sid, status=200, filas=None, veces=None, error=None):
-    atleta, redir = aw.resolver(db, usuario, atleta_id)
+    atleta, redir = resolver(db, usuario, atleta_id)
     if redir:
         return redir
-    plan = aw.plan_guardado(db, atleta)
+    plan = plan_guardado(db, atleta)
     w, s = sesion_de(plan, n, sid)
     puede = s.get("tipo") in plan_vivo.TIPOS_EDITABLES
     if filas is None:
@@ -263,7 +265,7 @@ def editor(request, usuario, db, atleta_id, n, sid, status=200, filas=None, vece
             puede, filas, veces, error = False, [], {}, texto(ex, request.state.t)
     vacias = max(0, 4 - len(filas)) if puede else 0
     filas = filas + [{"tipo": "trote", "min": "", "zona": "Z2", "grupo": 0, "nota": "", "opcional": False}] * vacias
-    return render(request, "sesion.html", status=status, atleta=atleta, pref=aw.prefijo(usuario, atleta), n=n, w=w, s=s,
+    return render(request, "sesion.html", status=status, atleta=atleta, pref=prefijo(usuario, atleta), n=n, w=w, s=s,
                   filas=filas, veces=veces or {}, puede=puede, error=error, grupos=range(1, plan_vivo.MAX_GRUPOS + 1),
                   zonas=plan_vivo.ZONAS, minutos=pasos.suma(s["steps"]))
 
@@ -272,10 +274,10 @@ def sesion_get(request: Request, n: int, sid: str, atleta_id: int | None = None,
 doble(router, "get", "/plan/sesion/{n}/{sid}", sesion_get)
 
 def sesion_post(request: Request, n: int, sid: str, atleta_id: int | None = None, form=Depends(formulario), usuario=Depends(actual), db=Depends(get_db)):
-    atleta, redir = aw.resolver(db, usuario, atleta_id)
+    atleta, redir = resolver(db, usuario, atleta_id)
     if redir:
         return redir
-    plan = aw.plan_guardado(db, atleta)
+    plan = plan_guardado(db, atleta)
     w, s = sesion_de(plan, n, sid)
     filas, veces = [], {}
     for i in range(1, int(form.get("filas", 0) or 0) + 1):

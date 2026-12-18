@@ -16,8 +16,8 @@ from fastapi.responses import Response
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from . import auth
-from .ajustes_web import crudo_de, hoy_de
+from .atleta import crudo_de
+from . import auth, hora
 from .deps import cuerpo
 from .modelos import (ActividadManual, ChatMensaje, DatoGarmin, Invitacion, Logro, MiembroGrupo, NotificacionApagada, NotificacionEnviada, Plan,
                       Subida, SuscripcionPush, Sincronizacion, UsoDiario, Usuario, Viaje)
@@ -82,7 +82,7 @@ def contar_pantalla(request: Request, db: Session, usuario, pantalla: str) -> No
     """Para las páginas Jinja: cuenta que `usuario` entró a `pantalla`. Si truena, la página sigue igual."""
     try:
         with db.begin_nested():
-            sumar(db, usuario.id, hoy_de(request.app.state.reloj, crudo_de(db, usuario)), f"p:{pantalla}")
+            sumar(db, usuario.id, hora.hoy_de(request.app.state.reloj, crudo_de(db, usuario)), f"p:{pantalla}")
         db.commit()
     except Exception:   # noqa: BLE001  contar nunca tumba una página
         pass
@@ -108,7 +108,7 @@ def uso(request: Request):
         try:
             u = auth.usuario_de_sesion(db, sesion)
             if u is not None and dentro_del_tope(u.id):
-                sumar(db, u.id, hoy_de(request.app.state.reloj, crudo_de(db, u)), evento)
+                sumar(db, u.id, hora.hoy_de(request.app.state.reloj, crudo_de(db, u)), evento)
                 db.commit()
         finally:
             db.close()

@@ -7,7 +7,8 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import admin, ajustes_web, auth, cuenta, datos_prueba, hora
+from .atleta import crudo_de
+from . import admin, auth, cuenta, datos_prueba, hora
 from .deps import actual, formulario, get_db, settings as get_settings
 from .modelos import Usuario
 
@@ -55,7 +56,7 @@ def liga(request: Request, form=Depends(formulario), usuario=Depends(actual), db
 
 
 def _hoy(request: Request, db: Session, u: Usuario):
-    return hora.hoy_de(request.app.state.reloj, ajustes_web.crudo_de(db, u))
+    return hora.hoy_de(request.app.state.reloj, crudo_de(db, u))
 
 
 @router.post("/admin/prueba/llenar")

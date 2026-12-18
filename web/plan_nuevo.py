@@ -2,7 +2,7 @@
 Paso 1 «Lo que vimos en tu Garmin» + nivel; paso 2 preguntas según el nivel; paso 3 vista previa; Confirmar guarda el plan.
 Todo se decide en Python (qué preguntas, validación, plan); las plantillas solo pintan. Las respuestas viajan en campos ocultos
 y al confirmar el plan se vuelve a generar (es determinista), así que lo que se guarda es lo que se vio.
-Cada ruta pasa por `ajustes_web.resolver` (`puede_editar`; 404 si no hay acceso) y todo POST lleva CSRF (`formulario`)."""
+Cada ruta pasa por `resolver` (`puede_editar`; 404 si no hay acceso) y todo POST lleva CSRF (`formulario`)."""
 import copy
 import logging
 import secrets
@@ -16,7 +16,8 @@ from dashboard.ajustes import ConfigError, crudo_desde_respuestas, normalizar_co
 from dashboard.fechas import ZONA_DEFAULT
 from plan.nivel import NIVELES as NIVELES_V6, PISO_NIVEL, UMBRALES as UMBRALES_NIVEL, hay_corrida_garmin, nivel_desde_datos, nivel_sin_reloj
 
-from . import ajustes_web as aw
+from .atleta import crudo_de, resolver, prefijo
+from . import hora
 from .deps import actual, doble, formulario, get_db, render
 from . import calculo, cambios
 from .plan_vivo import soltar_meta
@@ -326,18 +327,18 @@ router = APIRouter()
 
 def contexto(request, db, usuario, atleta_id):
     """(atleta, contexto base) o (None, respuesta). Calcula el nivel desde las actividades guardadas (barato: se hace por petición)."""
-    atleta, redir = aw.resolver(db, usuario, atleta_id)
+    atleta, redir = resolver(db, usuario, atleta_id)
     if redir:
         return None, redir
-    crudo = aw.crudo_de(db, atleta)
-    hoy = aw.hoy_de(request.app.state.reloj, crudo or {})
+    crudo = crudo_de(db, atleta)
+    hoy = hora.hoy_de(request.app.state.reloj, crudo or {})
     base = crudo or {"perfil": {"zona_horaria": ZONA_DEFAULT, "fc_max": 190}, "corrida": {"inicio": "2026-01-05"}}
     d = calculo.datos_de(db, atleta, base)
     cfg = normalizar_config(base)
     fin_hoy = datetime.combine(hoy, time.max)  # las actividades manuales se guardan a mediodía, incluso si se anotan antes
     calculado = nivel_desde_datos(d["activities"], fin_hoy, cfg, d["details"])
     sin_garmin = not hay_corrida_garmin(d["activities"], fin_hoy, cfg)
-    return atleta, {"atleta": atleta, "pref": aw.prefijo(usuario, atleta), "crudo": crudo, "hoy": hoy, "calculado": calculado,
+    return atleta, {"atleta": atleta, "pref": prefijo(usuario, atleta), "crudo": crudo, "hoy": hoy, "calculado": calculado,
                     "sin_garmin": sin_garmin, "espera_historial": bool(atleta.repo_id and atleta.historial_pendiente),
                     "niveles": NIVELES_V6, "dias": DIAS, "zonas": sorted(set(ZONAS)), "evidencia": evidencia_en_palabras(calculado, request.state.t),
                     "opciones_km": [(str(d), request.state.t("pn.km_op", km=d)) for d in DISTANCIAS],
@@ -501,6 +502,6 @@ def confirmar(request: Request, atleta_id: int | None = None, form=Depends(formu
     if atleta.sin_plan:
         atleta.sin_plan = False
         db.commit()
-    pref = aw.prefijo(usuario, atleta)
+    pref = prefijo(usuario, atleta)
     return RedirectResponse(f"{pref}/plan/acciones?ok=nuevo" if pref else "/?ok=plan_nuevo#plan", 303)
 doble(router, "post", "/plan/nuevo/confirmar", confirmar)

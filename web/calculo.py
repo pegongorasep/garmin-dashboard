@@ -18,7 +18,7 @@ from dashboard import validar
 from dashboard.ajustes import normalizar_config
 from dashboard.fechas import ZONA_DEFAULT
 
-from . import cambios, datos, hora, interruptor, logros, manual, plan_vivo, primer_inicio, tubo, viaje_estado
+from . import cambios, datos, hora, interruptor, logros, manual, plan_vivo, primer_inicio, tubo, viaje_estado, viaje_grupo
 from .modelos import ActividadManual, Ajustes, CacheData, DatoGarmin, InBody, MiembroGrupo, Plan, Subida, Usuario, ahora
 
 log = logging.getLogger("web.calculo")
@@ -292,7 +292,6 @@ def calcular(db: Session, usuario: Usuario, ahora_utc: datetime | None = None, p
             salida["ui"]["viaje"] = estado_viaje
             _viaje_en_tu_semana(db, usuario, salida, estado_viaje)
         if n_grupos:
-            from . import viaje_grupo   # import tardío: viaje_grupo usa ajustes_web, que usa este módulo
             de_grupo = viaje_grupo.para_hoy(db, usuario, hoy_viaje, cfg["idioma"])
             if de_grupo:
                 salida["ui"]["viajes_grupo"] = de_grupo

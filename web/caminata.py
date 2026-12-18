@@ -6,8 +6,8 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import RedirectResponse
 from sqlalchemy import select
 
-from . import avisos, manual
-from .ajustes_web import crudo_de, hoy_de
+from .atleta import crudo_de
+from . import avisos, hora, manual
 from .deps import actual, formulario, get_db, render
 from .modelos import ActividadManual, MiembroGrupo
 
@@ -79,7 +79,7 @@ def _pantalla(request, db, usuario, hoy, v, errores=None, status=200):
 def nueva(request: Request, usuario=Depends(actual), db=Depends(get_db)):
     if usuario is None:
         return RedirectResponse("/entrar", 303)
-    hoy = hoy_de(request.app.state.reloj, crudo_de(db, usuario))
+    hoy = hora.hoy_de(request.app.state.reloj, crudo_de(db, usuario))
     return _pantalla(request, db, usuario, hoy, {"dia": "hoy"})
 
 
@@ -87,7 +87,7 @@ def nueva(request: Request, usuario=Depends(actual), db=Depends(get_db)):
 def guardar(request: Request, form=Depends(formulario), usuario=Depends(actual), db=Depends(get_db)):
     if usuario is None:
         return RedirectResponse("/entrar", 303)
-    hoy = hoy_de(request.app.state.reloj, crudo_de(db, usuario))
+    hoy = hora.hoy_de(request.app.state.reloj, crudo_de(db, usuario))
     campos = dict(form.items())
     if campos.get("dia") not in DIAS:
         campos["dia"] = "hoy"
