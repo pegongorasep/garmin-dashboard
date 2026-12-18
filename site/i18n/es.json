@@ -126,6 +126,7 @@
 "sitio.chat.err_envio": "No se pudo enviar. Tu mensaje sigue aquí.",
 "sitio.chat.escribir": "Mensaje para el grupo",
 "sitio.chat.foto_de": "Foto de {nombre}",
+"sitio.chat.menciones": "Mencionar a alguien del grupo",
 "sitio.chat.nuevos": "Mensajes nuevos ↓",
 "sitio.chat.opciones": "Opciones del mensaje de {nombre}",
 "sitio.chat.placeholder": "Escribe un mensaje",

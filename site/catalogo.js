@@ -385,6 +385,7 @@ def("Grupo", "Burbujas del chat", "DS.burbujaChat()", "Mensajes del grupo: los t
     DS.burbujaChat({ nombre: "Ana", iniciales: "A", color: 1, texto: "¿Salimos mañana a las 6?", hora: "6:41 p. m.", etiquetaMenu: "Opciones", onMenu: () => {} }),
     DS.burbujaChat({ nombre: "Ana", iniciales: "A", color: 1, mostrarAutor: false, texto: "Hace fresco, ojo.", hora: "6:41 p. m.",
       reacciones: [{ emoji: "👏", n: 2, mia: true }, { emoji: "🔥", n: 1, mia: false }], etiquetaMenu: "Opciones", onMenu: () => {} }),
+    DS.burbujaChat({ nombre: "Ana", iniciales: "A", color: 1, mostrarAutor: false, texto: "@Luis ¿te sumas? Tú también, @Pedro.", menciones: [[0, 5, false], [26, 33, true]], hora: "6:42 p. m." }),
     DS.burbujaChat({ yo: true, texto: "Va, ahí nos vemos.", hora: "6:44 p. m.", etiquetaMenu: "Opciones", onMenu: () => {} }),
     DS.chatAuto({ texto: "Luis corrió 5.2 km", href: "#" }),
     DS.burbujaChat({ nombre: "Luis", iniciales: "L", color: 3, borrado: true, textoBorrado: "Mensaje borrado" })));

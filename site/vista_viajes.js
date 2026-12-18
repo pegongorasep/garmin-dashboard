@@ -99,7 +99,7 @@ function sencilloMensajeChico(m) {
   if (m.tipo === "auto") return DS.chatAuto({ texto: m.texto });
   const nombre = m.autor ? m.autor.nombre : "";
   return DS.burbujaChat({ yo: m.yo, borrado: m.borrado, textoBorrado: T("sitio.chat.borrado"), nombre, foto: m.autor && m.autor.foto,
-    iniciales: chatIniciales(nombre), color: m.autor ? m.autor.id : 0, autor: m.autor ? m.autor.id : "", texto: m.texto,
+    iniciales: chatIniciales(nombre), color: m.autor ? m.autor.id : 0, autor: m.autor ? m.autor.id : "", texto: m.texto, menciones: m.menciones || null,
     imagen: m.foto || null, altImagen: T("sitio.chat.foto_de", { nombre: m.yo ? T("sitio.gr.f.yo") : nombre }) });
 }
 

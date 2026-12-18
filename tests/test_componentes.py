@@ -378,3 +378,16 @@ def test_esqueleto_suave_es_un_solo_componente_y_respeta_movimiento_reducido():
     assert "prefers-reduced-motion: reduce) { .esq { animation: none; }" in css
     sencillo = (ROOT / "site" / "vista_viajes.js").read_text(encoding="utf-8")
     assert sencillo.count("DS.esqueleto(") >= 5 and "DS.sustituye(" in sencillo
+
+
+@con_node
+def test_menciones_se_resaltan_por_tramos_sin_innerhtml():
+    ini = COMPONENTES_JS.index("const textoConMenciones")
+    fin = COMPONENTES_JS.index("const burbujaChat")
+    js = "const h = (tag, a, ...hijos) => ({ tag, class: a.class, hijos });\n" + COMPONENTES_JS[ini:fin] + """
+const t = "@Ana ve <b>@Luis</b> ok";
+console.log(JSON.stringify([textoConMenciones(t, [[0, 4, false], [11, 16, true], [99, 120, false]]), textoConMenciones("hola", null)]));
+"""
+    a, b = json.loads(subprocess.run(["node"], input=js, capture_output=True, text=True, check=True).stdout)
+    assert a == [{"tag": "span", "class": "chat-mencion", "hijos": ["@Ana"]}, " ve <b>", {"tag": "span", "class": "chat-mencion chat-mencion-tu", "hijos": ["@Luis"]}, "</b> ok"]
+    assert b == ["hola"]

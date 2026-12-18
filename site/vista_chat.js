@@ -61,7 +61,7 @@ function chatNodos(S) {
     const mismo = !!(prev && !prev.borrado && !m.borrado && (m.yo ? prev.yo : !prev.yo && prev.autor && m.autor && prev.autor.id === m.autor.id));
     out.push(DS.burbujaChat({ yo: m.yo, borrado: m.borrado, textoBorrado: T("sitio.chat.borrado"), nombre, foto: m.autor && m.autor.foto,
       iniciales: chatIniciales(nombre), color: m.autor ? m.autor.id : 0,
-      mostrarAutor: !mismo, texto: m.texto || "", imagen: m.foto || null, altImagen: T("sitio.chat.foto_de", { nombre: m.yo ? T("sitio.gr.f.yo") : nombre }), hora: chatHora(f), reacciones: m.reacciones || [],
+      mostrarAutor: !mismo, texto: m.texto || "", menciones: m.menciones || null, imagen: m.foto || null, altImagen: T("sitio.chat.foto_de", { nombre: m.yo ? T("sitio.gr.f.yo") : nombre }), hora: chatHora(f), reacciones: m.reacciones || [],
       etiquetaChip: (r) => T("sitio.chat.reaccion_aria", { emoji: r.emoji, n: r.n }), etiquetaMenu: T("sitio.chat.opciones", { nombre: m.yo ? T("sitio.gr.f.yo") : nombre }),
       onChip: m.yo ? null : (emoji) => chatReaccionar(S, m, emoji), onMenu: () => chatMenu(S, m) }));
     prev = m;
@@ -220,12 +220,12 @@ async function chatPrevia(S) {
 /** Con la respuesta previa, arma el chat dentro de su panel y actualiza el globito de sin leer. */
 function chatLleno(S, r) {
   const url = `/api/grupos/${encodeURIComponent(S.id)}/chat`;
-  S.hayAnteriores = !!r.anteriores; S.silenciado = !!r.silenciado; S.emojis = r.emojis || [];
+  S.miembros = r.miembros || []; S.hayAnteriores = !!r.anteriores; S.silenciado = !!r.silenciado; S.emojis = r.emojis || [];
   S.items = h("div", { class: "chat-items" });
   S.anteriores = h("div", { class: "chat-anteriores", hidden: "" });
   S.lista = h("div", { class: "chat-lista cb-lista", role: "log", "aria-live": "polite", "aria-label": T("sitio.chat.tab_chat"), tabindex: "0" }, S.anteriores, S.items);
   S.nuevos = h("button", { type: "button", class: "boton chico chat-nuevos", hidden: "", onclick: () => { S.nuevos.hidden = true; chatPintar(S, { abajo: true }); } }, T("sitio.chat.nuevos"));
-  S.caja = DS.chatCaja({ max: r.max || 500, etiqueta: T("sitio.chat.escribir"), placeholder: T("sitio.chat.placeholder"), enviarTxt: T("sitio.chat.enviar"),
+  S.caja = DS.chatCaja({ miembros: () => S.miembros, etiquetaMenciones: T("sitio.chat.menciones"), max: r.max || 500, etiqueta: T("sitio.chat.escribir"), placeholder: T("sitio.chat.placeholder"), enviarTxt: T("sitio.chat.enviar"),
     foto: { adjuntar: T("sitio.chat.adjuntar"), quitar: T("sitio.chat.quitar_foto"), subiendo: T("sitio.chat.subiendo") },
     onEnviar: async (texto, foto) => {
       try {

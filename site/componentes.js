@@ -892,16 +892,31 @@ const DS = (() => {
   };
 
   /** Un mensaje del chat. Recibe { imagen {url, ancho, alto} (foto del mensaje; va sobre el texto), altImagen, yo, borrado, textoBorrado, nombre, foto, iniciales, color, mostrarAutor (nombre y foto; los consecutivos del mismo
-   *  autor los omiten pero conservan el lugar y quedan más juntos), autor (clave del autor, se guarda en data-autor; sin ella no se agrupa), texto, hora, reacciones [{emoji, n, mia}], etiquetaChip(r), etiquetaMenu, onChip(emoji), onMenu() }.
+   *  autor los omiten pero conservan el lugar y quedan más juntos), autor (clave del autor, se guarda en data-autor; sin ella no se agrupa), texto, menciones [[inicio, fin, esTu]] (tramos de `texto` que se resaltan), hora, reacciones [{emoji, n, mia}], etiquetaChip(r), etiquetaMenu, onChip(emoji), onMenu() }.
    *  Mantener presionado (o clic derecho) y el botón ⋯ llaman a onMenu: el menú lo arma quien llama. */
+  /** Parte `texto` en nodos: lo normal como texto y cada tramo [inicio, fin, esTu] de `menciones` (índices de String.slice) en un span `.chat-mencion` (`-tu` si te mencionan a ti). Solo textContent. */
+  const textoConMenciones = (texto, menciones) => {
+    const tramos = (menciones || []).filter((m) => Array.isArray(m) && m[0] >= 0 && m[1] > m[0] && m[1] <= texto.length).sort((a, b) => a[0] - b[0]);
+    const out = [];
+    let i = 0;
+    for (const [ini, fin, tu] of tramos) {
+      if (ini < i) continue;
+      if (ini > i) out.push(texto.slice(i, ini));
+      out.push(h("span", { class: `chat-mencion${tu ? " chat-mencion-tu" : ""}` }, texto.slice(ini, fin)));
+      i = fin;
+    }
+    if (i < texto.length) out.push(texto.slice(i));
+    return out;
+  };
+
   const burbujaChat = ({ yo = false, borrado = false, textoBorrado = "", nombre = "", foto, iniciales = "?", color = 0, mostrarAutor = true, autor = "", texto = "", hora = "",
-    imagen = null, altImagen = "", reacciones = [], etiquetaChip, etiquetaMenu = "", onChip, onMenu } = {}) => {
+    imagen = null, altImagen = "", menciones = null, reacciones = [], etiquetaChip, etiquetaMenu = "", onChip, onMenu } = {}) => {
     const lado = yo ? null : h("span", { class: "cb-lado", "aria-hidden": "true" }, mostrarAutor && !borrado ? avatar({ iniciales, color, foto }) : null);
     if (lado && lado.firstChild) lado.firstChild.classList.add("xs");
     let menuAbierto = false;   // un toque largo abre el menú: al soltar no debe abrirse también la foto
     const verFoto = !borrado && imagen && imagen.url ? fotoBurbuja(imagen, altImagen, () => !menuAbierto) : null;
     const cuerpo = h("div", { class: "cb-burbuja" }, borrado ? h("span", { class: "cb-borrado" }, textoBorrado) : verFoto,
-      borrado ? null : (texto || !verFoto ? h("span", { class: "cb-texto" }, texto) : null),
+      borrado ? null : (texto || !verFoto ? h("span", { class: "cb-texto" }, ...textoConMenciones(texto, menciones)) : null),
       !borrado && hora ? h("time", { class: "cb-hora" }, hora) : null);
     const conMenu = !borrado && onMenu;
     let reloj = 0, x0 = 0, y0 = 0;
@@ -925,7 +940,7 @@ const DS = (() => {
   /** Caja para escribir en el chat, siempre abajo: un campo que crece hasta 4 líneas, el contador «n/max» (solo cerca del límite; su lugar está
    *  reservado), el aviso de error y el botón. Recibe { max, etiqueta, placeholder, enviarTxt, onEnviar(texto) -> promesa (si falla, el texto se queda) }.
    *  Enter envía con ratón y teclado; Mayús+Enter hace un salto de línea; en pantallas táctiles Enter hace salto. El nodo trae `error(texto)`, `foco()`, `valor()`. */
-  const chatCaja = ({ max = 500, etiqueta, placeholder, enviarTxt, onEnviar, foto = null } = {}) => {
+  const chatCaja = ({ max = 500, etiqueta, placeholder, enviarTxt, onEnviar, foto = null, miembros = null, etiquetaMenciones = "" } = {}) => {
     const campo = h("textarea", { class: "cc-campo", rows: "1", maxlength: String(max), "aria-label": etiqueta, placeholder });
     const cuenta = h("span", { class: "cc-cuenta", "aria-hidden": "true" });
     const enviar = h("button", { type: "submit", class: "boton chico cc-enviar", disabled: true }, enviarTxt);
@@ -964,10 +979,59 @@ const DS = (() => {
       const texto = campo.value.trim();
       if ((!texto && !adjunto) || enviando) return;
       enviando = true; enviar.disabled = true; error.textContent = "";
+      const aEnviar = fichasMenciones(texto);
       if (adjunto) { enviar.textContent = foto.subiendo; if (adjuntar) adjuntar.disabled = true; pintarPrevia(); }
-      try { await onEnviar(texto, adjunto ? adjunto.blob : null); campo.value = ""; adjunto = null; } catch (err) { error.textContent = err && err.message ? err.message : ""; }
+      try { await onEnviar(aEnviar, adjunto ? adjunto.blob : null); campo.value = ""; recordados.clear(); cierraMenu(); adjunto = null; } catch (err) { error.textContent = err && err.message ? err.message : ""; }
       enviando = false; enviar.textContent = enviarTxt; if (adjuntar) adjuntar.disabled = false; pintarPrevia(); ajustar(); campo.focus();
     };
+    // Menciones: `miembros` ([{id, nombre, foto}] o función que los da) abre el menú al teclear «@» (al inicio o tras un espacio). Se recuerda {nombre -> id}; al enviar, cada «@Nombre» intacto pasa a «@{id}».
+    const recordados = new Map();
+    let menu = null, abierto = false, coinc = [], activo = 0, desde = -1;
+    const sinAcento = (t) => String(t).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+    const lista = () => (typeof miembros === "function" ? miembros() : miembros) || [];
+    function cierraMenu() { abierto = false; if (menu) { const m = menu; menu = null; m.cerrar(); } }
+    const pintaActivo = () => { if (menu) menu.activar(activo); };
+    const elegir = (m) => {
+      const fin = campo.selectionStart;
+      campo.value = `${campo.value.slice(0, desde)}@${m.nombre} ${campo.value.slice(fin)}`;
+      recordados.set(m.nombre, m.id);
+      const pos = desde + m.nombre.length + 2;
+      cierraMenu();
+      campo.focus(); campo.setSelectionRange(pos, pos);
+      ajustar();
+    };
+    const revisaMenu = () => {
+      if (!miembros) return;
+      const pos = campo.selectionStart, antes = campo.value.slice(0, pos), a = antes.lastIndexOf("@");
+      const q = a >= 0 && (a === 0 || /\s/.test(antes[a - 1])) ? antes.slice(a + 1) : null;
+      if (q === null || /\n/.test(q)) return cierraMenu();
+      const f = sinAcento(q);
+      const c = lista().filter((m) => sinAcento(m.nombre).startsWith(f) || sinAcento(m.nombre).split(/\s+/).some((w) => w.startsWith(f)));
+      if (!c.length) return cierraMenu();
+      const igual = menu && c.length === coinc.length && c.every((m, i) => m === coinc[i]);
+      desde = a; coinc = c;
+      if (igual) return;
+      activo = 0;
+      if (menu) { const m = menu; menu = null; m.cerrar(); }
+      menu = menuChico(form, c.slice(0, 6).map((m) => ({ texto: m.nombre, foto: m.foto, alElegir: () => elegir(m) })), { etiqueta: etiquetaMenciones, sinFoco: true, alCerrar: () => { abierto = false; menu = null; } });
+      abierto = !!menu;
+      pintaActivo();
+    };
+    const fichasMenciones = (texto) => [...recordados.entries()].sort((x, y) => y[0].length - x[0].length).reduce((t, [nombre, id]) => {
+      const re = new RegExp(`(^|\\s)@${nombre.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![^\\s.,;:!?\\u00bf\\u00a1)])`, "g");
+      return t.replace(re, (_, esp) => `${esp}@{${id}}`);
+    }, texto);
+    campo.addEventListener("keydown", (e) => {
+      if (!abierto || !menu) return;
+      const n = Math.min(coinc.length, 6);
+      if (e.key === "ArrowDown") { e.preventDefault(); activo = (activo + 1) % n; pintaActivo(); }
+      else if (e.key === "ArrowUp") { e.preventDefault(); activo = (activo + n - 1) % n; pintaActivo(); }
+      else if ((e.key === "Enter" || e.key === "Tab") && !e.isComposing) { e.preventDefault(); e.stopImmediatePropagation(); elegir(coinc[activo]); }
+      else if (e.key === "Escape") { e.preventDefault(); cierraMenu(); }
+    }, true);
+    campo.addEventListener("input", revisaMenu);
+    campo.addEventListener("click", revisaMenu);
+    campo.addEventListener("blur", () => setTimeout(() => { if (!form.contains(document.activeElement)) cierraMenu(); }, 150));
     const toque = !!(window.matchMedia && matchMedia("(pointer: coarse)").matches);
     campo.addEventListener("input", () => { error.textContent = ""; ajustar(); });
     campo.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing && !toque) { e.preventDefault(); mandar(); } });
@@ -1050,12 +1114,14 @@ const DS = (() => {
    *  opción; flechas/Inicio/Fin se mueven, Escape cierra y devuelve el foco al ancla; tocar fuera, hacer scroll, cambiar de pantalla o Tab lo cierran.
    *  Tocar otra vez el ancla con el menú abierto lo cierra (devuelve null). Devuelve {cerrar}. `etiqueta`: nombre del menú para lectores de pantalla. */
   let menuChicoAbierto = null;
-  const menuChico = (ancla, opciones = [], { etiqueta = "", alCerrar } = {}) => {
+  const menuChico = (ancla, opciones = [], { etiqueta = "", alCerrar, sinFoco = false } = {}) => {
     if (menuChicoAbierto) { const mismo = menuChicoAbierto.ancla === ancla; menuChicoAbierto.cerrar(false); if (mismo) return null; }
-    const botones = opciones.map((o) => h("button", { type: "button", role: "menuitem", class: "mchico-op", onclick: (ev) => { cerrar(ev.detail === 0); if (o.alElegir) o.alElegir(); } }, o.texto));
+    const botones = opciones.map((o) => h("button", { type: "button", role: "menuitem", class: "mchico-op", tabindex: sinFoco ? "-1" : null, onclick: (ev) => { cerrar(ev.detail === 0); if (o.alElegir) o.alElegir(); } },
+      sinFoco && o.foto !== undefined ? avatar({ iniciales: (o.texto || "?").slice(0, 1).toUpperCase(), color: 0, foto: o.foto }) : null, o.texto));
+    if (sinFoco) botones.forEach((b) => { if (b.firstChild && b.firstChild.classList && b.firstChild.classList.contains("avatar")) b.firstChild.classList.add("xs"); });
     const caja = h("div", { class: "mchico", role: "menu", "aria-label": etiqueta || null }, botones);
     const fuera = (ev) => { if (!caja.contains(ev.target) && !ancla.contains(ev.target)) cerrar(false); };
-    const sola = () => cerrar(false);
+    const sola = (ev) => { if (sinFoco && ev && ev.target && ev.target.nodeType === 1 && ancla.contains(ev.target)) return; cerrar(false); };   // sin foco: el scroll de la propia caja al escribir no lo cierra
     const teclas = (ev) => {
       const i = botones.indexOf(document.activeElement);
       if (ev.key === "Escape") { ev.preventDefault(); cerrar(true); }
@@ -1073,7 +1139,7 @@ const DS = (() => {
       window.removeEventListener("resize", sola);
       window.removeEventListener("hashchange", sola);
       caja.remove();
-      if (devuelveFoco && ancla.focus) ancla.focus({ preventScroll: true });
+      if (devuelveFoco && !sinFoco && ancla.focus) ancla.focus({ preventScroll: true });
       if (alCerrar) alCerrar();
     }
     document.body.append(caja);
@@ -1083,13 +1149,14 @@ const DS = (() => {
     caja.style.top = Math.max(m, Math.min(abajo ? a.bottom + 4 : a.top - 4 - c.height, vh - c.height - m)) + "px";
     caja.style.left = Math.max(m, Math.min(a.left + a.width / 2 - c.width / 2, vw - c.width - m)) + "px";
     document.addEventListener("pointerdown", fuera, true);
-    document.addEventListener("keydown", teclas, true);
+    if (!sinFoco) document.addEventListener("keydown", teclas, true);
     window.addEventListener("scroll", sola, true);
     window.addEventListener("resize", sola);
     window.addEventListener("hashchange", sola);
-    if (botones[0]) botones[0].focus({ preventScroll: true });
+    if (sinFoco) caja.addEventListener("mousedown", (ev) => ev.preventDefault());   // tocar una opción no le quita el foco a la caja de texto
+    else if (botones[0]) botones[0].focus({ preventScroll: true });
     menuChicoAbierto = { ancla, caja, cerrar };
-    return { cerrar: () => cerrar(true) };
+    return { cerrar: () => cerrar(true), activar: (i) => botones.forEach((b, j) => { b.classList.toggle("activo", i === j); b.setAttribute("aria-selected", String(i === j)); }) };
   };
 
   // Globito de una ciudad (Hoy y mapa de Tu viaje): uno a la vez, encima del contenedor (nunca cambia su altura) y sin irse solo: se cierra al tocarlo,
