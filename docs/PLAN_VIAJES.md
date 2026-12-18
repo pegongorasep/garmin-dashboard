@@ -102,6 +102,16 @@ La cuenta regresiva, el aviso de zonas y el de repetir se quedan en Semana. En `
 - **Puntito:** la pestaña Viajes lleva punto cuando algún grupo tiene `sin_leer > 0` y estás en Entreno. Reusa
   `punto`/`nuevo` de `DS.tabs`.
 
+**Pastillas abajo** (decidido con Pedro 2026-12-17: con varios grupos Viajes era muy largo y no se veía dónde empieza y acaba cada uno).
+- Arriba sigue lo de siempre (saludo, avisos, Tu semana, resultado de carrera, línea de hoy); debajo solo se pinta **la tarjeta
+  del elemento elegido** (grupo o Tu viaje), más «Anotar caminata» si aplica e invitaciones abajo.
+- Una fila fija de pastillas (`DS.pastillas`, `#pastillas` encima de la barra de pestañas o al fondo si no hay barra), una por
+  elemento de `ui.sencillo` en el orden de Python (más activo primero, Tu viaje al final). Desliza a los lados; la elegida va
+  rellena sin cambiar de tamaño; punto en las de grupo con `sin_leer > 0`. Con un solo elemento no hay fila. Sin tope de grupos.
+- Ruta: `#viaje` = la última elegida (sessionStorage) o la primera; `#viaje/g/<id>` = ese grupo (id que no existe: la primera);
+  `#viaje/tu` = Tu viaje; `#viaje/mio` sigue siendo el mapa grande. Cambiar de pastilla usa `history.replaceState`.
+- Orden manual de las pastillas: después, si hace falta.
+
 ## V4 · Dentro del grupo y chat completo
 
 - `#juntos/<id>` (con interruptor) ya no tiene el segmento Grupo | Chat. El orden queda así:

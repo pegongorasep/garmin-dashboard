@@ -346,6 +346,22 @@ const DS = (() => {
       h("a", { href: it.href, "data-tab": it.id, "data-nuevo": it.punto ? String(!!it.nuevo) : null, "aria-current": it.id === actual ? "page" : null },
         ico(it.icono), it.texto, it.punto ? h("span", { class: "tab-punto", "aria-hidden": "true" }) : null)));
 
+  /** Fila de pastillas (una por viaje o grupo; se elige una a la vez). Recibe { items:[{id, texto, nuevo}], actual (id), etiqueta, onCambio(id) }.
+   *  La elegida va rellena (mismo tamaño y grosor que las demás); `nuevo` enciende el puntito de la pastilla (el de DS.tabs). Desliza a los lados
+   *  si no caben y la elegida se desplaza a la vista. `caja.poner(id)` cambia la elegida sin repintar. */
+  const pastillas = ({ items = [], actual, etiqueta, onCambio } = {}) => {
+    const caja = h("div", { class: "pastillas", role: "tablist", "aria-label": etiqueta });
+    const botones = items.map((it) => h("button", { type: "button", role: "tab", "data-id": it.id, "data-nuevo": String(!!it.nuevo), onclick: () => { if (it.id !== caja.dataset.actual) { caja.poner(it.id); if (onCambio) onCambio(it.id); } } },
+      h("span", { class: "pastilla-t" }, it.texto), h("span", { class: "tab-punto", "aria-hidden": "true" })));
+    caja.poner = (id) => {
+      caja.dataset.actual = id;
+      for (const b of botones) { const on = b.dataset.id === id; b.setAttribute("aria-selected", String(on)); b.tabIndex = on ? 0 : -1; if (on && b.scrollIntoView) b.scrollIntoView({ inline: "nearest", block: "nearest" }); }
+    };
+    caja.append(...botones);
+    caja.poner(actual);
+    return caja;
+  };
+
   /** Selector de semana. Recibe { texto, onAnterior, onSiguiente, sinAnterior, sinSiguiente }. */
   const selectorSemana = ({ texto, onAnterior, onSiguiente, sinAnterior, sinSiguiente } = {}) =>
     h("div", { class: "sel" },
@@ -964,7 +980,7 @@ const DS = (() => {
 
   return {
     animar, barrasPasos, listaPasos, primerosPasos, cuentaRegresiva, ico, logo, marca, avatar, tarjeta, pie, cargando, errorCarga, estadoVacio, aviso, dialogoVersion, avisoCoach, confirmacion, bannerCambio, filaHistorial,
-    boton, botonIco, dialogo, filaMuestra, burbuja, campo, opciones, chip, copiar, formulario, filaCampos, insignia, punto, estado,
+    pastillas, boton, botonIco, dialogo, filaMuestra, burbuja, campo, opciones, chip, copiar, formulario, filaCampos, insignia, punto, estado,
     encabezado, menu, pasos, segmento, desplegable, botonDespliega, senales, tabla, ranking, hojaInBody, filaSesion, barraTroteCaminata,
     leyenda, graficaLinea, graficaBarras, tabs, selectorSemana, anilloPlan, diaCal, calendario, curvaFc, tile, tiles, barraZonas, ibGrupo, ibPuntuacion,
     anilloMini, barraFina, puntosSemana, miniSemana, semanaPlanTarjeta, chipReaccion, botonReaccion, selectorReaccion, tarjetaMiembro, filaActividad, botonComentarios, panelComentarios, cabeceraPersona, selectorUnidad,

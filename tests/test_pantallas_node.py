@@ -84,8 +84,7 @@ class Mundo:
         """Las respuestas reales (GET) que el sitio pide: se sirven tal cual al `fetch` de node."""
         urls = ["/data.json", "/api/viaje", "/api/monito", "/api/sync", "/api/grupos", "/api/juntos/nuevo", "/api/juntos/feed",
                 "/api/juntos/feed?solo=run"]
-        if self.gid:
-            g = self.gid
+        for g in ([self.gid] + getattr(self, "otros", []) if self.gid else []):
             urls += [f"/api/grupos/{g}", f"/api/grupos/{g}/viaje", f"/api/grupos/{g}/chat?previa=1", f"/api/grupos/{g}/chat",
                      f"/api/juntos/feed?grupo={g}&solo=run_walk", f"/api/juntos/feed?grupo={g}&solo=run"]
         urls += [f"/api/juntos/persona/{p}" for p in self.personas]
@@ -98,9 +97,9 @@ class Mundo:
         return out
 
 
-def pintar(respuestas, rutas, espera=None, espera_no=None):
+def pintar(respuestas, rutas, espera=None, espera_no=None, cuenta=None):
     """Corre el sitio en node con esas respuestas y recorre `rutas`; devuelve lo que vio (errores, pantallas, GET sin respuesta)."""
-    entrada = {"respuestas": respuestas, "rutas": rutas, "espera": espera or {}, "esperaNo": espera_no or {}, "idioma": "es-MX",
+    entrada = {"respuestas": respuestas, "rutas": rutas, "espera": espera or {}, "esperaNo": espera_no or {}, "cuenta": cuenta or {}, "idioma": "es-MX",
                "i18n": {i: json.loads((SITE / "i18n" / f"{i}.json").read_text(encoding="utf-8")) for i in ("es", "en")}}
     r = subprocess.run(["node", str(DOM)], input=json.dumps(entrada), capture_output=True, text=True, timeout=60, cwd=str(SITE.parent))
     assert r.returncode == 0, r.stderr[-2000:]
@@ -207,9 +206,23 @@ def caso_j(web_ctx):
     return m, cl, ["#viaje", "#hoy", "#plan", "#progreso"], {}
 
 
+def caso_k(web_ctx):
+    """Pastillas de Viajes: dos grupos y Tu viaje (3 pastillas, una sola tarjeta de grupo a la vez)."""
+    m = Mundo(web_ctx)
+    uid, cl = m.persona("Pastillas", con_datos=True)
+    bid, _ = m.persona("Beto")
+    m.viaje(cl)
+    m.grupo(uid, bid)
+    m.g1 = m.gid
+    m.otros = [m.g1]
+    m.grupo(uid, bid)
+    m.g2 = m.gid
+    return m, cl, ["#viaje", f"#viaje/g/{m.g2}", f"#viaje/g/{m.g1}", "#viaje/g/99999", "#viaje/tu", "#viaje/mio"], {}
+
+
 CASOS = {"a_sin_nada": caso_a, "b_con_plan": caso_b, "c_viaje_personal": caso_c, "d_grupo_con_viaje": caso_d,
          "e_sencillo": caso_e, "f_carrera": caso_f, "g_plan_terminado": caso_g, "h_lunes_tu_semana": caso_h,
-         "i_barra_viajes": caso_i, "j_barra_sin_entreno": caso_j}
+         "i_barra_viajes": caso_i, "j_barra_sin_entreno": caso_j, "k_pastillas": caso_k}
 
 
 @pytest.mark.parametrize("caso", CASOS)
@@ -218,7 +231,8 @@ def test_cada_pantalla_se_pinta_con_datos_reales(web_ctx, caso):
     no = {"#hoy": {"viaje": ".viaje-ruta", "semana": ".tu-semana"}} if caso == "i_barra_viajes" else None
     if caso == "d_grupo_con_viaje":   # V4: dentro del grupo ya no hay Grupo | Chat; el chat completo tampoco lo lleva
         no = {f"#juntos/{m.gid}": {"segmento": ".segmento.dos"}, f"#juntos/{m.gid}/chat": {"segmento": ".segmento.dos"}}
-    res = pintar(m.capturar(cl), rutas, espera, no)
+    cuenta = {r: {"pastillas": ".pastillas button", "grupos": ".sn-viaje .chat-chico", "g2": f'.pastillas button[data-id="{m.g2}"][aria-selected="true"]', "g1": f'.pastillas button[data-id="{m.g1}"][aria-selected="true"]'} for r in rutas} if caso == "k_pastillas" else None
+    res = pintar(m.capturar(cl), rutas, espera, no, cuenta)
     exigir(res, rutas)
     if caso == "d_grupo_con_viaje":
         assert not any(v for p in res["pantallas"] for v in p["hayNo"].values()), res["pantallas"]
@@ -232,6 +246,17 @@ def test_cada_pantalla_se_pinta_con_datos_reales(web_ctx, caso):
         assert vistas["#progreso"]["segmento"] == ["hoy", "plan", "progreso*", "cuerpo"]
         assert vistas["#progreso/cuerpo"]["segmento"] == ["hoy", "plan", "progreso", "cuerpo*"]
         assert vistas["#juntos"]["hash"] == "#viaje" and vistas["#progreso/viaje"]["hash"] == "#viaje/mio"
+    if caso == "i_barra_viajes":   # un solo elemento: no hay fila de pastillas
+        assert vistas["#viaje"]["hash"] == "#viaje"
+    if caso == "k_pastillas":
+        v = {p["ruta"]: p for p in res["pantallas"]}
+        elegida = [(v[r]["cuenta"]["g1"], v[r]["cuenta"]["g2"]) for r in rutas[:4]]
+        assert elegida[1] == (0, 1) and elegida[2] == (1, 0), elegida   # #viaje/g/<id> pinta ese grupo
+        assert elegida[3] == elegida[0] and sum(elegida[0]) == 1   # un id que no existe cae al primero, igual que #viaje
+        assert [v[r]["cuenta"]["pastillas"] for r in rutas[:5]] == [3] * 5 and [v[r]["cuenta"]["grupos"] for r in rutas[:5]] == [1, 1, 1, 1, 0]
+        assert v["#viaje/mio"]["cuenta"]["pastillas"] == 0
+        # el grupo pintado es el pedido (y uno que no existe cae al primero, el mismo de #viaje)
+        assert v["#viaje"]["muestra"] == v["#viaje/g/99999"]["muestra"]
     if caso == "j_barra_sin_entreno":
         assert all(p["barra"] == [] and p["segmento"] == [] and p["hash"] == "#viaje" for p in res["pantallas"])
 

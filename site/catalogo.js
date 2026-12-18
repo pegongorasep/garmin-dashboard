@@ -313,6 +313,8 @@ def("Datos", "Barra de zonas", "DS.barraZonas()", "Minutos por zona con la meta 
   DS.tarjeta({ titulo: "Una actividad (sin meta: la de 80 % es semanal)" }, DS.barraZonas(distEj, { compacta: true, sinMeta: true, leyenda: true })));
 def("Navegación", "Pestañas inferiores", "DS.tabs()", "La barra de abajo de la app (aquí sin fijar a la pantalla).",
   h("div", { style: "position:relative" }, DS.tabs({ actual: "plan", items: [{ id: "hoy", texto: "Hoy", icono: "hoy", href: "#" }, { id: "plan", texto: "Plan", icono: "plan", href: "#" }, { id: "progreso", texto: "Progreso", icono: "progreso", href: "#" }] })));
+def("Navegación", "Pastillas de grupos", "DS.pastillas()", "La fila fija de Viajes, cerca del pulgar: una pastilla por grupo (y Tu viaje al final) y se ve un solo grupo a la vez. La elegida va rellena sin cambiar de tamaño ni de grosor; desliza a los lados si no caben; el puntito avisa de mensajes nuevos.",
+  DS.pastillas({ etiqueta: "Tus viajes y grupos", actual: "b", items: [{ id: "a", texto: "Los Fieras", nuevo: true }, { id: "b", texto: "Trotones del parque" }, { id: "c", texto: "Familia" }, { id: "tu", texto: "Tu viaje" }] }));
 
 // Gráficas
 const una = [[20, "Z2"]];

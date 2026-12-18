@@ -301,6 +301,7 @@ function mostrarVista() {
   }
   mostrarSubvista();
   mostrarEntreno(v);
+  if (v !== "viaje") quitarPastillas();
   if (v === "viaje" && datos) { if (sub === "mio") renderSencilloMio(); else renderSencillo(); }
   REDIBUJAR[v]();
   CELEBRA_HOY.revisar();

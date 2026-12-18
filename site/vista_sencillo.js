@@ -114,6 +114,7 @@ function sencilloChatChico(id) {
         if (x) { x.chat = { ultimos: [...((x.chat && x.chat.ultimos) || []), m].slice(-2), sin_leer: 0 }; x.sin_leer = 0; }
         chico.poner(x ? x.chat.ultimos.map(sencilloMensajeChico) : [sencilloMensajeChico(m)], chatChicoNuevos(0));
         chatPonerGlobitos();
+        pastillasActualizar();
       } } });
   const campo = chico.caja.querySelector("textarea");
   if (campo) {
@@ -135,6 +136,7 @@ async function sencilloLlenar(ranuras, turno) {
     if (!grupoCache.lista) await grupoBajar(null);
   } catch (e) { /* los nombres que falten se quedan vacíos */ }
   chatPonerGlobitos();
+  pastillasActualizar();
   for (const r of ranuras) {
     if (turno !== sencilloTurno) return;
     if (r.chico) r.chico.llenar();
@@ -146,6 +148,7 @@ async function sencilloLlenar(ranuras, turno) {
       grupoCache.lista = l;
       ranuras.forEach((r) => r.chico && r.chico.llenar());
       chatPonerGlobitos();
+      pastillasActualizar();
     }).catch(() => {});
   }
   await Promise.all(ranuras.filter((r) => r.hoy).map(async (r) => {
@@ -170,20 +173,69 @@ function lineaHoyViajes() {
  *  el resultado de la carrera y la línea de hoy (docs/PLAN_VIAJES.md V2). */
 const arribaViajes = (d, inv) => [saludoHoy(d, true), avisoKeyRechazada(), inv.arriba, tarjetaTuSemana(d), tarjetaResultadoCarrera(d), lineaHoyViajes()];
 
-/** #viaje: la pantalla única del modo sencillo (y, con la barra nueva, Viajes). */
+/** Las pastillas de Viajes (barra nueva): una por elemento de `ui.sencillo`, en el orden de Python. Id = el del grupo o «tu». */
+const PASTILLA_GUARDADA = "viajes.pastilla";
+const pastillaLeer = () => { try { return sessionStorage.getItem(PASTILLA_GUARDADA); } catch (e) { return null; } };
+const pastillaGuardar = (id) => { try { sessionStorage.setItem(PASTILLA_GUARDADA, id); } catch (e) { /* sin almacenamiento: solo no se recuerda */ } };
+/** Cuál se ve: #viaje/g/<id> o #viaje/tu si existen; #viaje, la última elegida (si sigue ahí) o la primera; un id que no existe, la primera. */
+function pastillaElegida(ids) {
+  const [, sub, id] = location.hash.slice(1).split("?")[0].split("/");
+  const quiere = sub === "g" ? id : sub === "tu" ? "tu" : sub ? null : pastillaLeer();
+  return ids.includes(quiere) ? quiere : ids[0];
+}
+/** Pone el puntito (mensajes sin leer) y el nombre de cada pastilla con lo que ya haya en la caché de grupos. */
+function pastillasActualizar() {
+  const caja = document.querySelector("#pastillas .pastillas");
+  if (!caja) return;
+  const lista = grupoCache.lista || [];
+  for (const b of caja.querySelectorAll("button")) {
+    const id = b.dataset.id;
+    if (id === "tu") continue;
+    const x = lista.find((y) => String(y.id) === id);
+    b.dataset.nuevo = String(!!(x && x.sin_leer > 0));
+    const t = b.querySelector(".pastilla-t");
+    if (t) t.textContent = sencilloNombre(Number(id)) || T("sitio.pastillas.grupo");
+  }
+}
+const quitarPastillas = () => { const c = $("pastillas"); if (c) c.replaceChildren(); document.body.classList.remove("con-pastillas"); };
+
+/** #viaje: la pantalla única del modo sencillo (y, con la barra nueva, Viajes: solo la tarjeta de la pastilla elegida). */
 function renderSencillo() {
   const raiz = $("vista-viaje"), turno = ++sencilloTurno;
   if (!raiz) return;
-  const s = ui().sencillo || { viajes: [], puede_empezar: true }, ranuras = [];
-  const tarjetas = s.viajes.map((x) => {
-    if (x.tipo === "grupo") return sencilloTarjetaGrupo(x, ranuras);
-    const t = tarjetaViajeHoy();
-    return t ? h("section", { class: "sn-viaje ancha" }, h("h2", { class: "sn-n" }, T("sitio.sencillo.mi_viaje")), t) : null;
-  }).filter(Boolean);
+  const s = ui().sencillo || { viajes: [], puede_empezar: true }, ranuras = [], nav = navViajes();
+  const tuViaje = () => { const t = tarjetaViajeHoy(); return t ? h("section", { class: "sn-viaje ancha" }, h("h2", { class: "sn-n" }, T("sitio.sencillo.mi_viaje")), t) : null; };
+  let tarjetas, tu = null;
+  if (nav) {
+    tu = s.viajes.some((x) => x.tipo !== "grupo") ? tuViaje() : null;
+    const elementos = s.viajes.filter((x) => x.tipo === "grupo" || tu).map((x) => ({ id: x.tipo === "grupo" ? String(x.grupo_id) : "tu", x }));
+    const ids = elementos.map((e) => e.id), elegida = pastillaElegida(ids);
+    tarjetas = elementos.filter((e) => e.id === elegida).map((e) => (e.id === "tu" ? tu : sencilloTarjetaGrupo(e.x, ranuras)));
+    const previa = document.querySelector("#pastillas .pastillas"), despl = previa ? previa.scrollLeft : 0;
+    const caja = $("pastillas");
+    if (caja) {
+      caja.replaceChildren(...(elementos.length > 1 ? [DS.pastillas({ etiqueta: T("sitio.pastillas.etiqueta"), actual: elegida,
+        items: elementos.map((e) => ({ id: e.id, texto: e.id === "tu" ? T("sitio.pastillas.tu") : sencilloNombre(e.x.grupo_id) || T("sitio.pastillas.grupo"),
+          nuevo: e.id !== "tu" && ((grupoCache.lista || []).find((y) => y.id === e.x.grupo_id) || {}).sin_leer > 0 })),
+        onCambio: (id) => {   // sin ensuciar el historial: «atrás» no recorre pastillas
+          pastillaGuardar(id); focoChico = null;
+          history.replaceState(null, "", id === "tu" ? "#viaje/tu" : `#viaje/g/${id}`);
+          renderSencillo();
+          window.scrollTo(0, 0);
+        } })] : []));
+      const nueva = caja.firstChild;
+      if (nueva) nueva.scrollLeft = despl;
+      document.body.classList.toggle("con-pastillas", !!nueva);
+      if (nueva) nueva.poner(elegida);   // la elegida a la vista
+    }
+    if (elegida) pastillaGuardar(elegida);
+  } else {
+    tarjetas = s.viajes.map((x) => (x.tipo === "grupo" ? sencilloTarjetaGrupo(x, ranuras) : tuViaje())).filter(Boolean);
+  }
   const hayGrupos = s.viajes.some((x) => x.tipo === "grupo") || nGrupos() > 0;
-  const feed = hayGrupos && !navViajes() ? h("section", { class: "juntos-feed ancha", "data-titulo": T("sitio.sencillo.amigos"), "aria-label": T("sitio.sencillo.amigos") }) : null;
+  const feed = hayGrupos && !nav ? h("section", { class: "juntos-feed ancha", "data-titulo": T("sitio.sencillo.amigos"), "aria-label": T("sitio.sencillo.amigos") }) : null;
   if (feed) pintarFeed(feed);
-  const nav = navViajes(), inv = nav ? invitaciones() : {};
+  const inv = nav ? invitaciones() : {};
   raiz.replaceChildren(...[
     ...(nav ? arribaViajes(datos, inv) : []),
     nav && hayEntreno() ? null : DS.boton(T("sitio.sencillo.anotar"), { href: "/caminata/nueva", class: "boton grande ancha" }),
@@ -191,12 +243,14 @@ function renderSencillo() {
     feed, sencilloLigas(s), inv.abajo].filter(Boolean));
   if (feed) feedRefrescar();
   if (ranuras.length) sencilloLlenar(ranuras, turno);
+  else if (nav) sencilloLlenar([], turno);   // los puntos y nombres de las pastillas necesitan la lista de grupos aunque la elegida sea Tu viaje
   DS.animar.unaVez();
 }
 
 /** #viaje/mio: el mapa personal (el mismo de Progreso › Tu viaje) con su «← Volver». */
 function renderSencilloMio() {
   const raiz = $("vista-viaje");
+  quitarPastillas();
   ++sencilloTurno;
   subProgreso = "viaje";
   raiz.replaceChildren(h("div", { class: "ancha" }, DS.boton(navViajes() ? `← ${T("sitio.viajes.volver")}` : T("sitio.sencillo.volver"), { variante: "texto", chico: true, onclick: () => { location.hash = "#viaje"; } })),
