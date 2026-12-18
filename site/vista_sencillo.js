@@ -105,7 +105,7 @@ function sencilloMensajeChico(m) {
   if (m.tipo === "auto") return DS.chatAuto({ texto: m.texto });
   const nombre = m.autor ? m.autor.nombre : "";
   return DS.burbujaChat({ yo: m.yo, borrado: m.borrado, textoBorrado: T("sitio.chat.borrado"), nombre, foto: m.autor && m.autor.foto,
-    iniciales: chatIniciales(nombre), color: m.autor ? m.autor.id : 0, texto: m.yo || !nombre ? m.texto : `${nombre}: ${m.texto}` });
+    iniciales: chatIniciales(nombre), color: m.autor ? m.autor.id : 0, texto: m.texto });
 }
 
 /** El chat chiquito de la tarjeta de un grupo (DS.chatChico). Se pinta vacío con su altura ya reservada y `sencilloLlenar` le pone los mensajes

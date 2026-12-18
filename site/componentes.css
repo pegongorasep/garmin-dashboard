@@ -942,26 +942,31 @@ a.cb-auto:focus-visible, .cb-mas:focus-visible { outline: 2px solid var(--focus)
 .cc-error { margin: 0; min-width: 0; color: var(--bad); font: 400 12.5px/1.2em var(--font-sans); }
 .cc-cuenta { flex: none; min-width: 7ch; text-align: right; color: var(--muted); font: 400 12px/1.2em var(--font-sans); font-variant-numeric: tabular-nums; }
 /* Chat chiquito (DS.chatChico): bloque aparte con encabezado; cuatro renglones reservados siempre (0 a 4 mensajes no cambian la altura); abierto («Ver más») mide doce renglones con scroll propio */
-.chat-chico { box-sizing: border-box; display: grid; gap: var(--space-4); min-width: 0; padding: var(--space-8) var(--space-10) var(--space-10); border-top: 1px solid var(--grid); border-radius: var(--radius-card); background: var(--page); font-size: 14.5px; }
-.chc-cab { display: flex; align-items: center; gap: var(--space-6); height: 1.6em; min-width: 0; color: var(--ink); font: 600 13.5px/1.6em var(--font-sans); }
-.chc-cab .ico { color: var(--ink-2); }
+.chat-chico { box-sizing: border-box; display: grid; gap: var(--space-4); min-width: 0; padding: 0 var(--space-10) var(--space-10); border-radius: var(--radius-card); background: color-mix(in srgb, var(--accent) 14%, var(--surface)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 25%, transparent); font-size: 14.5px; }
+.chc-cab { display: flex; align-items: center; gap: var(--space-4); height: 44px; min-width: 0; color: var(--ink); font: 600 13.5px/1.6em var(--font-sans); }
 .chc-titulo { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.chc-nuevos { flex: none; color: var(--accent); font: 600 12.5px/1.6em var(--font-sans); white-space: nowrap; }
-.chc-lista { box-sizing: border-box; display: grid; grid-template-rows: repeat(4, 2.5em); align-content: end; height: calc(10em + 2 * var(--space-4)); padding: var(--space-4); border-radius: var(--radius-card); background: var(--surface); overflow: hidden; cursor: pointer; transition: height 220ms ease; }   /* altura fija en cada estado; solo cambia al expandir, con transición */
+.chc-nuevos { flex: none; box-sizing: border-box; width: 22px; height: 22px; border-radius: var(--radius-pill); background: var(--accent); color: var(--on-accent); font: 700 12px/22px var(--font-sans); text-align: center; font-variant-numeric: tabular-nums; }
+.chc-nuevos[hidden] { display: none; }
+.chc-btn { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--ink-2); cursor: pointer; }
+.chc-abrir, .chc-ver { flex: none; }
+.chc-btn:hover { background: var(--accent-bg); color: var(--ink); }
+.chc-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.chc-ver .ico { transition: transform 220ms ease; }
+.chat-chico.chc-abierto .chc-ver .ico { transform: rotate(180deg); }
+@media (prefers-reduced-motion: reduce) { .chc-ver .ico { transition: none; } }
+.chc-lista { box-sizing: border-box; display: grid; grid-template-rows: repeat(3, 3.5em); align-content: end; height: calc(10.5em + 2 * var(--space-4)); padding: var(--space-4); border-radius: var(--radius-inner); overflow: hidden; cursor: pointer; transition: height 220ms ease; }   /* altura fija en cada estado; solo cambia al expandir, con transición */
 @media (prefers-reduced-motion: reduce) { .chc-lista { transition: none; } }
 .chc-lista:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-.chat-chico.chc-abierto .chc-lista { display: block; height: calc(30em + 2 * var(--space-4)); overflow-y: auto; }   /* altura fija: 12 renglones, scroll adentro; sin overscroll-behavior: al llegar a un extremo el scroll sigue a la página */
+.chat-chico.chc-abierto .chc-lista { display: block; height: calc(28em + 2 * var(--space-4)); overflow-y: auto; }   /* altura fija: 8 renglones, scroll adentro; sin overscroll-behavior: al llegar a un extremo el scroll sigue a la página */
 .chat-chico.chc-abierto .chc-vacio { margin: 0; padding: var(--space-12) 0; }
-.chc-pie { display: flex; align-items: center; justify-content: space-between; gap: var(--space-8); }
-.chc-pie .boton { min-height: 44px; }
-.chc-fila { display: flex; align-items: center; min-width: 0; height: 2.5em; overflow: hidden; }
+.chc-fila { display: flex; align-items: center; min-width: 0; height: 3.5em; overflow: hidden; }
 .chc-fila .cb { width: 100%; margin: 0; }
-.chc-fila .cb-nombre { display: none; }
-.chc-fila .cb-col { min-width: 0; }
-.chc-fila .cb-burbuja { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chc-fila .cb-col { min-width: 0; gap: 0; }
+.chc-fila .cb-nombre { padding: 0 var(--space-8); font-size: 11px; line-height: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.chc-fila .cb-burbuja { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: color-mix(in srgb, var(--accent) 7%, var(--surface)); box-shadow: none; }
+.chc-fila .cb.yo .cb-burbuja { background: var(--accent); color: var(--on-accent); }
 .chc-fila .cb-auto { margin: 0 auto; max-width: 100%; box-sizing: border-box; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.chc-vacio { grid-row: 1 / 5; align-self: center; margin: 0; color: var(--muted); font: 400 13px/18px var(--font-sans); text-align: center; }
-.chc-abrir, .chc-ver { flex: none; }
+.chc-vacio { grid-row: 1 / 4; align-self: center; margin: 0; color: var(--muted); font: 400 13px/18px var(--font-sans); text-align: center; }
 .cb-lista { box-sizing: border-box; padding: var(--space-4); border-radius: var(--radius-card); background: var(--page); }   /* el fondo donde van las burbujas */
 .cb-texto { min-width: 0; }
 .chat-items { min-width: 0; }

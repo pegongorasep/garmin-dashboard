@@ -212,3 +212,14 @@ Se borra todo lo viejo; nada queda detrás de un interruptor.
   «Aún nada esta semana» o «En pausa»). Orden: km, sesiones, nombre.
 - Python (`grupos_resumen.cada_quien`) arma `cada_quien` en `GET /api/grupos/<id>` solo con el interruptor; sale de las tarjetas ya con privacidad
   (quien no comparte actividades va solo con nombre y avatar). La página vieja `#juntos/<id>` y `grupoTarjetaMiembro` no cambian.
+
+## C1 · Chat chiquito con burbujas (2026-12-17)
+
+- `DS.chatChico` va en una caja con fondo de acento suave (`color-mix` del acento al 14 % sobre `--surface`) y aro interior de acento al 25 %; sin línea arriba.
+- Encabezado de 44 px: «Chat del grupo», globito redondo de 22 px con solo el número de nuevos (aria-label «N mensajes nuevos», `sitio.chico.nuevos`), botón de ícono
+  `expandir` (abre el chat completo) y flecha (`flecha-abajo`) que expande/colapsa con `aria-expanded` y gira 180° en 220 ms (sin movimiento con reduced-motion).
+  Se quitaron los botones «Abrir chat» y «Ver más» del pie. Sin caritas en el encabezado.
+- Mensajes como burbujas: de otros a la izquierda con carita y nombre chico arriba; los tuyos a la derecha con acento. Renglones de 3.5em, una línea con «…».
+- Cerrado muestra los **últimos 3** (el servidor sigue mandando 4; basta con el recorte del JS). Abierto: hasta 20 con scroll propio, pegado al final.
+- La caja para escribir ya existía (`chatCaja`), se queda abajo.
+

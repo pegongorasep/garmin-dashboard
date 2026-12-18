@@ -869,39 +869,42 @@ const DS = (() => {
     return form;
   };
 
-  /** Chat chiquito de las tarjetas de Viajes: mide lo mismo siempre. Cerrado, cuatro renglones reservados con 0 a 4 mensajes; abierto («Ver más»), una altura fija mayor
-   *  (doce renglones) con su propio scroll vertical, los últimos veinte mensajes y pegado al final. Solo expandir/colapsar cambia la altura, nunca elegir ni escribir.
-   *  Tiene «Abrir chat», «Ver más / Ver menos» (aria-expanded, 44px) y la caja para escribir; es un bloque aparte (línea arriba, fondo suave) con su encabezado
-   *  (ícono + `titulo`, y a la derecha «N nuevos»).
+  /** Chat chiquito de las tarjetas de Viajes: mide lo mismo siempre. Cerrado, tres renglones reservados con 0 a 3 mensajes; abierto, una altura fija mayor
+   *  con su propio scroll vertical, los últimos veinte mensajes y pegado al final. Solo expandir/colapsar cambia la altura, nunca elegir ni escribir.
+   *  Es una caja con fondo y aro de acento. Su encabezado (44px) trae `titulo`, el globito redondo con el número de nuevos, el botón de ícono «Abrir chat»
+   *  (`abrir` es su aria-label) y la flecha que expande/colapsa (aria-expanded, gira al abrir; `verMas`/`verMenos` son su aria-label); abajo, la caja para escribir.
+   *  Los mensajes son burbujas: de otros a la izquierda con su carita y nombre; los tuyos a la derecha con el acento.
    *  Recibe { mensajes (nodos ya armados con burbujaChat/chatAuto; null = aún sin datos), vacio (texto tenue con 0 mensajes), titulo, abrir (texto del botón),
    *  etiqueta, alAbrir() (el botón «Abrir chat»: el chat completo), caja (las opciones de chatCaja), verMas / verMenos (textos del botón), etiquetaLista,
    *  expandido (arranca abierto), alExpandir(abierto) (se llama al cambiar; quien lo usa trae los 20 mensajes) }. Tocar los mensajes también expande o colapsa.
-   *  El nodo trae `poner(mensajes, nuevos)` (guarda hasta 20; cerrado muestra los últimos cuatro; abierto, todos y baja al final; `undefined` = no tocar los mensajes;
+   *  El nodo trae `poner(mensajes, nuevos)` (guarda hasta 20; cerrado muestra los últimos tres; abierto, todos y baja al final; `undefined` = no tocar los mensajes;
    *  `nuevos` = texto de «N nuevos», "" lo quita, `undefined` no lo toca), `expandir(abierto)`, `expandido`, `ocupado(si)` (aria-busy), `caja`. */
   const chatChico = ({ mensajes = null, vacio = "", titulo = "", abrir = "", etiqueta = "", alAbrir, caja = {}, verMas = "", verMenos = "", expandido = false, alExpandir } = {}) => {
     let abierto = false, todos = null;
     const lista = h("div", { class: "chc-lista", role: "button", tabindex: "0", "aria-label": etiqueta, "aria-expanded": "false",
       onclick: () => nodo.expandir(!abierto), onkeydown: (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); nodo.expandir(!abierto); } } });
-    const pieAbrir = boton(abrir, { variante: "texto", chico: true, onclick: () => alAbrir && alAbrir() });
-    pieAbrir.classList.add("chc-abrir");
-    const pieVer = boton(verMas, { variante: "texto", chico: true, "aria-expanded": "false", onclick: () => nodo.expandir(!abierto) });
-    pieVer.classList.add("chc-ver");
-    const pie = h("div", { class: "chc-pie" }, pieAbrir, pieVer);
     const cajaNodo = chatCaja(caja);
-    const nuevos = h("span", { class: "chc-nuevos" });
-    const cab = h("div", { class: "chc-cab" }, ico("personas"), h("span", { class: "chc-titulo" }, titulo), nuevos);
-    const nodo = h("div", { class: "chat-chico" }, cab, lista, pie, cajaNodo);
+    const nuevos = h("span", { class: "chc-nuevos", hidden: true });
+    const btnAbrir = h("button", { type: "button", class: "chc-btn chc-abrir", "aria-label": abrir, onclick: () => alAbrir && alAbrir() }, ico("expandir"));
+    const btnVer = h("button", { type: "button", class: "chc-btn chc-ver", "aria-label": verMas, "aria-expanded": "false", onclick: () => nodo.expandir(!abierto) }, ico("flecha-abajo"));
+    const cab = h("div", { class: "chc-cab" }, h("span", { class: "chc-titulo" }, titulo), nuevos, btnAbrir, btnVer);
+    const nodo = h("div", { class: "chat-chico" }, cab, lista, cajaNodo);
     nodo.caja = cajaNodo;
     lista.addEventListener("transitionend", () => { if (abierto) lista.scrollTop = lista.scrollHeight; });   // al terminar de abrir, sigue pegada al final
     const pinta = () => {
       const msgs = todos;
       if (msgs == null) { lista.replaceChildren(); return; }
-      const ver = abierto ? msgs.slice(-20) : msgs.slice(-4);
+      const ver = abierto ? msgs.slice(-20) : msgs.slice(-3);
       lista.replaceChildren(...(ver.length ? ver.map((n) => h("div", { class: "chc-fila" }, n)) : [h("p", { class: "chc-vacio" }, vacio)]));
       if (abierto) lista.scrollTop = lista.scrollHeight;
     };
     nodo.poner = (msgs, textoNuevos) => {
-      if (textoNuevos != null) nuevos.textContent = textoNuevos;
+      if (textoNuevos != null) {   // `textoNuevos` = «N nuevos»: el globito lleva solo el número y el texto completo va en aria-label
+        const n = (String(textoNuevos).match(/\d+/) || [""])[0];
+        nuevos.textContent = n;
+        nuevos.hidden = !n;
+        if (n) { nuevos.setAttribute("role", "img"); nuevos.setAttribute("aria-label", textoNuevos); } else { nuevos.removeAttribute("role"); nuevos.removeAttribute("aria-label"); }
+      }
       if (msgs !== undefined) { todos = msgs; pinta(); }
     };
     nodo.expandir = (si, sinAviso) => {
@@ -911,8 +914,8 @@ const DS = (() => {
       nodo.expandido = si;
       nodo.classList.toggle("chc-abierto", si);
       lista.setAttribute("aria-expanded", String(si));
-      pieVer.setAttribute("aria-expanded", String(si));
-      pieVer.lastChild.textContent = si ? verMenos : verMas;
+      btnVer.setAttribute("aria-expanded", String(si));
+      btnVer.setAttribute("aria-label", si ? verMenos : verMas);
       pinta();
       if (alExpandir && !sinAviso) alExpandir(si);
     };

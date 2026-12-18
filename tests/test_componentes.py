@@ -314,3 +314,14 @@ def test_chat_chico_se_abre_suave_y_suelta_el_scroll():
     assert re.search(r"\.chc-lista\s*\{[^}]*transition:\s*height\s+2\d\dms\s+ease", CSS)
     assert re.search(r"@media \(prefers-reduced-motion: reduce\)\s*\{\s*\.chc-lista\s*\{\s*transition:\s*none", CSS)
     assert "overscroll-behavior" not in texto
+
+
+def test_chat_chico_tres_cerrado_y_botones_en_el_encabezado():
+    js = (ROOT / "site" / "componentes.js").read_text()
+    assert "msgs.slice(-3)" in js and "msgs.slice(-4)" not in js
+    assert re.search(r'class: "chc-btn chc-abrir", "aria-label"', js)
+    assert re.search(r'class: "chc-btn chc-ver", "aria-label": verMas, "aria-expanded": "false"', js)
+    assert re.search(r"\.chc-lista\s*\{[^}]*repeat\(3,", CSS)
+    assert re.search(r"\.chc-btn\s*\{[^}]*width:\s*44px;\s*height:\s*44px", CSS)
+    assert re.search(r"\.chc-nuevos\s*\{[^}]*width:\s*22px;\s*height:\s*22px", CSS)
+    assert re.search(r"chc-abierto \.chc-ver \.ico\s*\{\s*transform:\s*rotate\(180deg\)", CSS)
