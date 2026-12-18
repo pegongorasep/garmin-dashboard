@@ -31,7 +31,7 @@ def _remitente(request: Request) -> str:
     sesion = request.cookies.get(auth.COOKIE_SESION)
     if sesion:
         return "s:" + auth.hash_token(sesion)
-    ip = request.headers.get("x-forwarded-for", "").split(",")[0].strip() or (request.client.host if request.client else "")
+    ip = auth.ip_de(request)
     return "i:" + ip
 
 

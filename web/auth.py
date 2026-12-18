@@ -127,8 +127,8 @@ class LimitePorIp:
 
 
 def ip_de(request) -> str:
-    """IP de quien pide (Cloud Run pone la real al inicio de X-Forwarded-For)."""
-    return request.headers.get("x-forwarded-for", "").split(",")[0].strip() or (request.client.host if request.client else "")
+    """IP de quien pide. Cloud Run agrega la real al FINAL de X-Forwarded-For; lo de antes lo pudo escribir quien pide."""
+    return request.headers.get("x-forwarded-for", "").split(",")[-1].strip() or (request.client.host if request.client else "")
 
 
 def es_correo_prueba(correo: str) -> bool:
