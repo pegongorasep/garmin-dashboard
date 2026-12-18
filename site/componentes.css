@@ -947,9 +947,10 @@ a.cb-auto:focus-visible, .cb-mas:focus-visible { outline: 2px solid var(--focus)
 .chc-cab .ico { color: var(--ink-2); }
 .chc-titulo { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .chc-nuevos { flex: none; color: var(--accent); font: 600 12.5px/1.6em var(--font-sans); white-space: nowrap; }
-.chc-lista { box-sizing: border-box; display: grid; grid-template-rows: repeat(4, 2.5em); align-content: end; height: calc(10em + 2 * var(--space-4)); padding: var(--space-4); border-radius: var(--radius-card); background: var(--surface); overflow: hidden; cursor: pointer; }
+.chc-lista { box-sizing: border-box; display: grid; grid-template-rows: repeat(4, 2.5em); align-content: end; height: calc(10em + 2 * var(--space-4)); padding: var(--space-4); border-radius: var(--radius-card); background: var(--surface); overflow: hidden; cursor: pointer; transition: height 220ms ease; }   /* altura fija en cada estado; solo cambia al expandir, con transición */
+@media (prefers-reduced-motion: reduce) { .chc-lista { transition: none; } }
 .chc-lista:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-.chat-chico.chc-abierto .chc-lista { display: block; height: calc(30em + 2 * var(--space-4)); overflow-y: auto; overscroll-behavior: contain; }   /* altura fija: 12 renglones, scroll adentro */
+.chat-chico.chc-abierto .chc-lista { display: block; height: calc(30em + 2 * var(--space-4)); overflow-y: auto; }   /* altura fija: 12 renglones, scroll adentro; sin overscroll-behavior: al llegar a un extremo el scroll sigue a la página */
 .chat-chico.chc-abierto .chc-vacio { margin: 0; padding: var(--space-12) 0; }
 .chc-pie { display: flex; align-items: center; justify-content: space-between; gap: var(--space-8); }
 .chc-pie .boton { min-height: 44px; }

@@ -892,6 +892,7 @@ const DS = (() => {
     const cab = h("div", { class: "chc-cab" }, ico("personas"), h("span", { class: "chc-titulo" }, titulo), nuevos);
     const nodo = h("div", { class: "chat-chico" }, cab, lista, pie, cajaNodo);
     nodo.caja = cajaNodo;
+    lista.addEventListener("transitionend", () => { if (abierto) lista.scrollTop = lista.scrollHeight; });   // al terminar de abrir, sigue pegada al final
     const pinta = () => {
       const msgs = todos;
       if (msgs == null) { lista.replaceChildren(); return; }

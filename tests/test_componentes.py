@@ -306,3 +306,11 @@ def test_toda_animacion_usada_tiene_sus_keyframes():
     usadas = set(re.findall(r"\b(ahi-[\w-]+)", "".join(re.findall(r"animation(?:-name)?:([^;}]+)", css))))
     assert usadas <= set(definidas), usadas - set(definidas)
     assert len(definidas) == len(set(definidas))   # sin nombres repetidos: la segunda definición ganaría en silencio
+
+
+def test_chat_chico_se_abre_suave_y_suelta_el_scroll():
+    reglas = re.findall(r"\.(?:chat-chico[^{]*)?chc-lista[^{]*\{[^}]*\}", CSS)
+    texto = " ".join(reglas)
+    assert re.search(r"\.chc-lista\s*\{[^}]*transition:\s*height\s+2\d\dms\s+ease", CSS)
+    assert re.search(r"@media \(prefers-reduced-motion: reduce\)\s*\{\s*\.chc-lista\s*\{\s*transition:\s*none", CSS)
+    assert "overscroll-behavior" not in texto
