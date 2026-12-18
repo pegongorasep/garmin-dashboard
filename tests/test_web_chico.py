@@ -18,14 +18,14 @@ def test_sin_interruptor_no_trae_chat(web_ctx):
     assert "chat" not in lista[0] and lista[0]["sin_leer"] == 1
 
 
-def test_con_interruptor_trae_los_cuatro_ultimos(web_ctx):
+def test_con_interruptor_trae_los_ultimos(web_ctx):
     a, b, c, gid = tres(web_ctx)
     dar_interruptor(web_ctx, "a@x.com")
     assert a.get("/api/grupos").json()[0]["chat"] == {"ultimos": [], "sin_leer": 0}
     for t in ("cero", "uno", "dos", "tres", "cuatro"):
         post(b, f"/api/grupos/{gid}/chat", texto=t)
     x = a.get("/api/grupos").json()[0]
-    assert [m["texto"] for m in x["chat"]["ultimos"]] == ["uno", "dos", "tres", "cuatro"] and x["chat"]["sin_leer"] == 5 == x["sin_leer"]
+    assert [m["texto"] for m in x["chat"]["ultimos"]] == ["cero", "uno", "dos", "tres", "cuatro"] and x["chat"]["sin_leer"] == 5 == x["sin_leer"]
     assert "chat" not in b.get("/api/grupos").json()[0]   # b no tiene el interruptor
 
 
@@ -90,3 +90,13 @@ def test_el_grupo_con_mas_actividad_va_primero_aunque_el_otro_tenga_lo_mas_nuevo
                     ChatMensaje(grupo_id=m.gid, tipo="auto", clave="x")])
         db.commit()
     assert ids(sencillo(m, viaje=personal)) == [g2, m.gid, "personal"]
+
+
+def test_trae_hasta_veinte_mensajes_por_grupo(web_ctx):
+    a, b, c, gid = tres(web_ctx)
+    dar_interruptor(web_ctx, "a@x.com")
+    with web_ctx.sesiones() as db:   # directo a la base: el POST tiene límite de ritmo
+        db.add_all([ChatMensaje(grupo_id=gid, autor_id=uid_de(web_ctx, "b@x.com"), texto=f"m{i}") for i in range(25)])
+        db.commit()
+    t = [m["texto"] for m in a.get("/api/grupos").json()[0]["chat"]["ultimos"]]
+    assert t == [f"m{i}" for i in range(5, 25)]

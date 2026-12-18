@@ -75,7 +75,7 @@ def test_chat_chiquito_se_expande_en_su_sitio_y_recuerda_el_estado():
     js = """
 const T = (k) => k, chatPonerGlobitos = () => {}, chatPost = async () => ({ texto: "nuevo" });
 const chatChicoNuevos = () => "", chatTextoError = () => "", sencilloMensajeChico = (m) => m.texto, selectorActualizar = () => {};
-const grupoCache = { lista: [{ id: 3, chat: { ultimos: [{ texto: "a" }], sin_leer: 0 } }] };
+const grupoCache = { lista: [{ id: 3, chat: { ultimos: Array.from({ length: 20 }, (_, i) => ({ texto: "m" + (i + 10) })), sin_leer: 0 } }] };
 let pedidos = [];
 const grupoGet = async (url) => { pedidos.push(url); return { mensajes: Array.from({ length: 30 }, (_, i) => ({ texto: "m" + i })) }; };
 const nuevaCaja = () => { const c = new EventTarget(); c.value = ""; return c; };
@@ -99,7 +99,7 @@ const DS = { chatChico: (o) => { const campo = nuevaCaja(), n = { dataset: {}, i
 """
     r = json.loads(subprocess.run(["node"], input=js, capture_output=True, text=True, check=True).stdout)
     assert r[0] == [False, None]
-    assert r[1] == [20, "m10", "m29", 1, ["/api/grupos/3/chat?previa=1"]]   # los últimos 20 del chat del grupo, sin marcar presencia
+    assert r[1] == [20, "m10", "m29", 0, []]   # los 20 ya venían en /api/grupos: expandir no pide nada
     assert r[2] == [True] and r[3] == [True, 20, "nuevo"] and r[4] is False
 
 

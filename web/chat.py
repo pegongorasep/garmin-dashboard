@@ -182,8 +182,8 @@ def sin_leer(db: Session, usuario_id: int, grupo_ids: list[int]) -> dict[int, in
     return out
 
 
-def ultimos(db: Session, request: Request, usuario: Usuario, grupo_ids: list[int], n: int = 4) -> dict[int, list[dict]]:
-    """Los últimos `n` mensajes visibles de cada grupo (armados con `_armar`; una consulta por grupo, pocas filas) para el chat chiquito de
+def ultimos(db: Session, request: Request, usuario: Usuario, grupo_ids: list[int], n: int = 20) -> dict[int, list[dict]]:
+    """Los últimos `n` (20: los que muestra expandido; cerrado se ven los últimos 5) visibles de cada grupo (armados con `_armar`; una consulta por grupo, pocas filas) para el chat chiquito de
     las tarjetas de Viajes. No toca `visto` ni `leido`: ver no marca leído."""
     out = {}
     for gid in grupo_ids:

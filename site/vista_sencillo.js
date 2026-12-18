@@ -132,34 +132,22 @@ function sencilloMensajeChico(m) {
 const borradoresChico = {};   // {grupoId: texto}: lo que se está escribiendo en cada chat chiquito, para que un repintado no lo pierda
 let focoChico = null;         // el grupo cuya caja tenía el foco
 const expandidoChico = {};    // {grupoId: true}: qué chats chiquitos están expandidos (en memoria, para que un repintado los deje igual)
-const completoChico = {};     // {grupoId: [mensajes]}: los últimos 20 que bajó el chat del grupo al expandir
 const MAX_CHICO = 20;
 function sencilloChatChico(id) {
   const alAbrir = () => { location.hash = `#juntos/${id}/chat`; };
   const entrada = () => (grupoCache.lista || []).find((x) => x.id === id);
-  const lista = () => (expandidoChico[id] && completoChico[id]) || (entrada() && entrada().chat && entrada().chat.ultimos) || [];
-  /** Al expandir pide el chat del grupo (el mismo GET del chat completo; `previa=1`: no cuenta como presencia ni marca leído) y se queda con los últimos 20. */
-  const bajar = async () => {
-    chico.ocupado(true);
-    try {
-      const r = await grupoGet(`/api/grupos/${encodeURIComponent(id)}/chat?previa=1`);
-      completoChico[id] = (r.mensajes || []).slice(-MAX_CHICO);
-    } catch (e) { /* sin red: se quedan los que ya había */ }
-    chico.ocupado(false);
-    if (chico.isConnected !== false && expandidoChico[id]) chico.poner(lista().map(sencilloMensajeChico));
-  };
+  const lista = () => (entrada() && entrada().chat && entrada().chat.ultimos) || [];   // /api/grupos ya trae los últimos 20: expandir no pide nada
   const chico = DS.chatChico({ mensajes: null, vacio: T("sitio.chico.vacio"), titulo: T("sitio.chico.titulo"), abrir: T("sitio.chico.abrir"), etiqueta: T("sitio.chico.mensajes"), alAbrir,
     verMas: T("sitio.chico.ver_mas"), verMenos: T("sitio.chico.ver_menos"), expandido: !!expandidoChico[id],
-    alExpandir: (si) => { if (si) expandidoChico[id] = true; else delete expandidoChico[id]; if (si) { chico.poner(lista().map(sencilloMensajeChico)); bajar(); } },
+    alExpandir: (si) => { if (si) expandidoChico[id] = true; else delete expandidoChico[id]; if (si) chico.poner(lista().map(sencilloMensajeChico)); },
     caja: { max: 500, etiqueta: T("sitio.chat.escribir"), placeholder: T("sitio.chat.placeholder"), enviarTxt: T("sitio.chat.enviar"),
       onEnviar: async (texto) => {
         let m;
         try { m = await chatPost(`/api/grupos/${encodeURIComponent(id)}/chat`, { texto }); } catch (e) { throw new Error(chatTextoError(e, "sitio.chat.err_envio")); }
         delete borradoresChico[id];
         const x = entrada();
-        if (x) { x.chat = { ultimos: [...((x.chat && x.chat.ultimos) || []), m].slice(-4), sin_leer: 0 }; x.sin_leer = 0; }
-        if (completoChico[id]) completoChico[id] = [...completoChico[id], m].slice(-MAX_CHICO);
-        chico.poner(x || completoChico[id] ? lista().map(sencilloMensajeChico) : [sencilloMensajeChico(m)], chatChicoNuevos(0));
+        if (x) { x.chat = { ultimos: [...((x.chat && x.chat.ultimos) || []), m].slice(-MAX_CHICO), sin_leer: 0 }; x.sin_leer = 0; }
+        chico.poner(x ? lista().map(sencilloMensajeChico) : [sencilloMensajeChico(m)], chatChicoNuevos(0));
         chatPonerGlobitos();
         selectorActualizar();
       } } });
@@ -173,7 +161,6 @@ function sencilloChatChico(id) {
   }
   chico.dataset.grupo = String(id);   // chatPonerGlobitos actualiza su «N nuevos»
   chico.llenar = () => { const x = entrada(); if (x && x.chat) chico.poner(lista().map(sencilloMensajeChico), chatChicoNuevos(x.sin_leer || 0)); };
-  if (expandidoChico[id] && !completoChico[id]) queueMicrotask(bajar);   // repintado con el chat abierto y aún sin los 20: los pide
   return chico;
 }
 
