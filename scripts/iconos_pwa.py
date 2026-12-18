@@ -3,6 +3,7 @@
     python scripts/iconos_pwa.py                 # --variant web: PNGs in site/ (PWA)
     python scripts/iconos_pwa.py --variant app   # Android adaptive icon + notification icon (+ gold ring)
     python scripts/iconos_pwa.py --variant play  # Google Play graphics in apps/android/play/ (icon 512 + feature 1024x500)
+    python scripts/iconos_pwa.py --variant ios   # iOS AppIcon: one opaque 1024x1024 PNG + Contents.json in apps/ios/
 
 The `app` variant draws the logo at exactly the size Chrome gives the installed PWA: Chrome maps the maskable icon's
 80% safe zone onto the adaptive icon's 66/108 safe zone (WebappsIconUtils.MASKABLE_TO_ADAPTIVE_SCALING_FACTOR), so the
@@ -34,6 +35,8 @@ RING_W = 1.8              # dp
 RING_R = VISIBLE_DP / 2 - RING_W / 2   # dp: the ring's outer edge touches the visible circle (radius 36)
 PLAY_DIR = Path(__file__).resolve().parent.parent / "apps" / "android" / "play"
 PLAY_ICON_PX = 512
+IOS_ICONSET = Path(__file__).resolve().parent.parent / "apps" / "ios" / "AhiLaLlevas" / "Assets.xcassets" / "AppIcon.appiconset"
+IOS_ICON_PX = 1024
 PLAY_FEATURE_SIZE = (1024, 500)   # width, height
 PLAY_FEATURE_LOGO = .6            # logo viewBox as a fraction of the feature graphic's height
 # Play applies its own mask to the 512 icon, so the whole square plays the role of the launcher's visible circle
@@ -164,6 +167,15 @@ def play_files():
     return {"icon-512.png": icon, "feature-1024x500.png": png(h, pintar(h, PLAY_FEATURE_LOGO, ancho=w), 2, ancho=w)}
 
 
+def ios_files():
+    """{file name: bytes} of the iOS AppIcon set: one opaque 1024 RGB PNG (iOS applies the mask) with the Play icon's geometry."""
+    ring = (PLAY_RING_R, PLAY_RING_W / 2, tuple(int(gold()[i:i + 2], 16) for i in (1, 3, 5)))
+    icon = png(IOS_ICON_PX, pintar(IOS_ICON_PX, PLAY_ICON_LOGO, anillo=ring), 2)
+    contents = {"images": [{"filename": "AppIcon.png", "idiom": "universal", "platform": "ios", "size": "1024x1024"}],
+                "info": {"author": "xcode", "version": 1}}
+    return {"AppIcon.png": icon, "Contents.json": json.dumps(contents, indent=2) + "\n"}
+
+
 def png(tam, filas, tipo_color=2, ancho=None):
     """tipo_color: 2 = RGB, 6 = RGBA. tam = alto; ancho = tam si no se da."""
     def trozo(t, d):
@@ -177,6 +189,12 @@ if __name__ == "__main__":
         for rel, text in android_files().items():
             (ANDROID_RES / rel).write_text(text)
             print("escrito", rel, file=sys.stderr)
+        raise SystemExit(0)
+    if "--variant" in sys.argv and sys.argv[sys.argv.index("--variant") + 1] == "ios":
+        IOS_ICONSET.mkdir(parents=True, exist_ok=True)
+        for nombre, datos in ios_files().items():
+            (IOS_ICONSET / nombre).write_bytes(datos if isinstance(datos, bytes) else datos.encode())
+            print("escrito", nombre, file=sys.stderr)
         raise SystemExit(0)
     if "--variant" in sys.argv and sys.argv[sys.argv.index("--variant") + 1] == "play":
         PLAY_DIR.mkdir(exist_ok=True)
