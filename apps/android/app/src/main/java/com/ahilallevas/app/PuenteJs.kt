@@ -37,6 +37,7 @@ class PuenteJs(
     @JavascriptInterface
     fun salir() {
         if (!confiable()) return
+        MonitoPaquete.sincronizar(contexto)   // background; never delays the outing
         contexto.startActivity(SalidaActivity.intentAbrir(contexto).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 

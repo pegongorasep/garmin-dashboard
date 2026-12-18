@@ -116,6 +116,7 @@ class MainActivity : ComponentActivity() {
         if (Inicio.pantallaInicial(guardada) == Pantalla.WEB && guardada != null) {
             ponerCookie(base, guardada) { pantalla.value = Pantalla.WEB }
             RegistroPush.sincronizar(applicationContext)
+            MonitoPaquete.sincronizar(applicationContext)
         } else {
             pantalla.value = Pantalla.ENTRADA
         }
@@ -132,6 +133,7 @@ class MainActivity : ComponentActivity() {
                 almacen.guardar(s.valor)
                 ponerCookie(base, s.valor) { pantalla.value = Pantalla.WEB }
                 RegistroPush.sincronizar(applicationContext)
+                MonitoPaquete.sincronizar(applicationContext)
                 explicarNotificaciones()
             },
         )

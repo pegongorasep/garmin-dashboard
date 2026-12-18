@@ -47,6 +47,8 @@ WebViewAssetLoader (mismo origen para todos; sin red). La página carga en orden
 (`camina` = la carrera más lenta; con «reducir movimiento» todo queda `quieto`), `lado` = `"izq"|"der"` (espejo). Se puede llamar en cada cambio de pose; solo redibuja al cambiar de zona.
 Al cargar ya dibuja el monito quieto en `zona_inicial`.
 
+App use (S4, Android; iOS must mirror): on app open (after session) and when an outing starts it asks `GET monito` and, only if the `hash` differs from the stored one, `?bajar=1`; it writes all `archivos` to a temp folder and renames it over `monito/` (`.hash` inside; the old one stays on any failure; errors silent; the outing never waits). The outing screen puts a fixed-size transparent WebView over the runner's position on the caminito, sends `poner({zona, pose, lado})` only on change (pose from pace/pause, lado from east-west heading), and falls back to the native monito without a package. Tapping it lists the package `zonas` (only with 2 or more); the choice is remembered on the device (default `zona_inicial`).
+
 ## 4. Servidor → app
 
 - Push FCM: `notification {title, body}` + `data {url, tipo, tag}`; al tocarlo la app abre `url` en el WebView.

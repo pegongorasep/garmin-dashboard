@@ -96,6 +96,14 @@ class ApiApp(private val base: String, private val transporte: Transporte) {
     fun borrarDispositivo(token: String): Resultado<Unit> =
         llamar("DELETE", "/api/app/dispositivo", cuerpoDispositivo(token, false)) { Unit }
 
+    /** Monito package hash (cheap, no photo bytes); cookie `sesion` in the transport. */
+    fun monitoHash(): Resultado<String> =
+        llamar("GET", "/api/app/monito", null) { j -> j.optString("hash").takeIf { it.isNotEmpty() } }
+
+    /** The whole monito package (`?bajar=1`): hash and files by name. */
+    fun monitoPaquete(): Resultado<PaqueteMonito> =
+        llamar("GET", "/api/app/monito?bajar=1", null, ::paqueteDe)
+
     private fun <T : Any> llamar(
         metodo: String,
         ruta: String,
@@ -139,6 +147,15 @@ class ApiApp(private val base: String, private val transporte: Transporte) {
             )
         }
 
+        fun paqueteDe(j: JSONObject): PaqueteMonito? {
+            val hash = j.optString("hash")
+            val a = j.optJSONObject("archivos") ?: return null
+            if (hash.isEmpty() || a.length() == 0) return null
+            val archivos = LinkedHashMap<String, String>()
+            for (k in a.keys()) archivos[k] = a.optString(k)
+            return PaqueteMonito(hash, archivos)
+        }
+
         fun sesionDe(j: JSONObject): Sesion? {
             val valor = j.optString("sesion")
             if (valor.isEmpty()) return null
@@ -146,3 +163,6 @@ class ApiApp(private val base: String, private val transporte: Transporte) {
         }
     }
 }
+
+/** The monito package as served: its hash and every file by name (docs/CONTRATO_APP.md, "Local monito page"). */
+data class PaqueteMonito(val hash: String, val archivos: Map<String, String>)

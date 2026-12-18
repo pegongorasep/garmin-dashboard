@@ -27,6 +27,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
@@ -97,6 +100,14 @@ private val Tenis = Color(0xFFE0503C)
 /** Lo que muestra el resumen de una salida terminada (números del celular). */
 class DatosResumen(val id: String, val distanciaM: Double, val duracionMs: Long, val trazo: List<PuntoGps>)
 
+private const val MONITO_DP = 64
+
+/** Everything the caminito needs to host the monito overlay; `alTocar` is null with fewer than two zones (nothing to pick). */
+class MonitoVista(
+    val carpeta: CarpetaMonito, val recarga: Int, val estado: EstadoMonito,
+    val listo: Boolean, val alListo: (Boolean) -> Unit, val alTocar: (() -> Unit)?,
+)
+
 private sealed class Fase {
     object Permisos : Fase()
     object Lista : Fase()
@@ -123,6 +134,7 @@ class SalidaActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val marca = 0xFF111A24.toInt()
         enableEdgeToEdge(statusBarStyle = SystemBarStyle.dark(marca), navigationBarStyle = SystemBarStyle.dark(marca))
+        MonitoPaquete.sincronizar(this)
         decidir()
         setContent { Contenido() }
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
@@ -224,6 +236,7 @@ class SalidaActivity : ComponentActivity() {
         carpeta.guardarEstado(estado)
         SalidaCurso.actual = SalidaActiva(carpeta, estado, emptyList())
         ServicioSalida.arrancar(this)
+        MonitoPaquete.sincronizar(this)   // in the background; the outing never waits for it
         fase = Fase.Curso
     }
 
@@ -377,6 +390,22 @@ class SalidaActivity : ComponentActivity() {
         }
         val trazo = remember(vista.version) { salida.vivo.trazoCopia() }
         val pausado = vista.estado.pausado
+        // Local monito overlay (S4): only with a usable package; otherwise the native one is drawn.
+        val carpetaMonito = remember { MonitoPaquete.carpeta(applicationContext) }
+        val recarga by MonitoPaquete.version.collectAsState()
+        val datosMonito = remember(recarga) { if (carpetaMonito.listo()) carpetaMonito.datos() else null }
+        val prefsMonito = remember { getSharedPreferences("monito", Context.MODE_PRIVATE) }
+        var zonaGuardada by remember { mutableStateOf(prefsMonito.getString("zona", null)) }
+        var overlayListo by remember(recarga) { mutableStateOf(false) }
+        var eligiendo by remember { mutableStateOf(false) }
+        val marcha = Marchas.de(pausado, vista.ritmoRealSKm, vista.ultimoMovMs, ahora)
+        val mira = remember { intArrayOf(1) }.also { it[0] = Lados.de(Caminito.aMetros(Caminito.suavizar(trazo)), it[0]) }[0]
+        val monito = datosMonito?.let { d ->
+            MonitoVista(
+                carpetaMonito, recarga, EstadoMonito(ReglasMonito.zonaElegida(zonaGuardada, d), ReglasMonito.pose(marcha), ReglasMonito.lado(mira)),
+                overlayListo, { overlayListo = it }, if (ReglasMonito.hayQueElegir(d)) ({ eligiendo = true }) else null,
+            )
+        }
 
         Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
             Spacer(Modifier.height(24.dp))
@@ -434,7 +463,7 @@ class SalidaActivity : ComponentActivity() {
             Spacer(Modifier.height(12.dp))
             DibujoCaminito(
                 trazo, Modifier.weight(1f).fillMaxWidth(), vivo = true,
-                marcha = Marchas.de(pausado, vista.ritmoRealSKm, vista.ultimoMovMs, ahora),
+                marcha = marcha, monito = monito,
             )
             Spacer(Modifier.height(12.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -447,6 +476,34 @@ class SalidaActivity : ComponentActivity() {
             TextButton(onClick = { abrirBateria() }) {
                 Text(stringResource(R.string.salida_bateria_link), color = Tinta2, fontSize = 13.sp)
             }
+        }
+        if (eligiendo && datosMonito != null) {
+            val actual = ReglasMonito.zonaElegida(zonaGuardada, datosMonito)
+            AlertDialog(
+                onDismissRequest = { eligiendo = false },
+                title = { Text(stringResource(R.string.monito_zona_titulo)) },
+                text = {
+                    Column {
+                        for (z in datosMonito.zonas) {
+                            TextButton(onClick = {
+                                zonaGuardada = z.id
+                                prefsMonito.edit().putString("zona", z.id).apply()
+                                eligiendo = false
+                            }) {
+                                Text(
+                                    (if (z.id == actual) "✓ " else "") + z.nombre,
+                                    color = if (z.id == actual) Acento else Tinta2,
+                                    fontWeight = if (z.id == actual) FontWeight.SemiBold else FontWeight.Normal,
+                                )
+                            }
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { eligiendo = false }) { Text(stringResource(R.string.salida_cerrar), color = Tinta2) }
+                },
+                containerColor = Superficie, titleContentColor = Tinta,
+            )
         }
         if (confirmar) {
             AlertDialog(
@@ -609,7 +666,10 @@ class SalidaActivity : ComponentActivity() {
      * Si no, la ruta completa ajustada (mínimo 500 m).
      */
     @Composable
-    private fun DibujoCaminito(puntos: List<PuntoGps>, modifier: Modifier, vivo: Boolean = false, marcha: Marcha = Marcha.QUIETO) {
+    private fun DibujoCaminito(
+        puntos: List<PuntoGps>, modifier: Modifier, vivo: Boolean = false, marcha: Marcha = Marcha.QUIETO,
+        monito: MonitoVista? = null,
+    ) {
         val densidad = LocalDensity.current
         val margen = with(densidad) { 20.dp.toPx() }
         var tam by remember { mutableStateOf(IntSize.Zero) }
@@ -640,7 +700,9 @@ class SalidaActivity : ComponentActivity() {
             ),
             label = "fase",
         )
-        Canvas(modifier.background(Superficie, RoundedCornerShape(16.dp)).onSizeChanged { tam = it }) {
+        val overlayListo = monito != null && monito.listo
+        Box(modifier) {
+        Canvas(Modifier.fillMaxSize().background(Superficie, RoundedCornerShape(16.dp)).onSizeChanged { tam = it }) {
             if (m.isEmpty()) return@Canvas
             val xy = Caminito.aPantalla(m, Encuadre(cx.toDouble(), cy.toDouble(), lado.toDouble()), size.width, size.height, margen)
             val trazoPx = 4.dp.toPx()
@@ -678,11 +740,23 @@ class SalidaActivity : ComponentActivity() {
                 pincel.textSize = 11.sp.toPx()
                 drawContext.canvas.nativeCanvas.drawText(b.etiqueta, x0, y - tick - 3.dp.toPx(), pincel)
             }
-            if (vivo) {
+            if (vivo && !overlayListo) {   // native faceless monito: fallback until the local package page is loaded
                 val fin = xy.last()
                 val fase = if (anima) paso.value.toDouble() else 0.0
                 dibujarMonito(PoseMonito.de(marcha, fase), Offset(fin.first, fin.second), 44.dp.toPx() / PoseMonito.ALTO, mira)
             }
+        }
+        if (monito != null && vivo && m.isNotEmpty() && tam != IntSize.Zero) {
+            val fin = Caminito.aPantalla(m, Encuadre(cx.toDouble(), cy.toDouble(), lado.toDouble()), tam.width.toFloat(), tam.height.toFloat(), margen).last()
+            val lado64 = with(densidad) { MONITO_DP.dp.roundToPx() }
+            // The feet sit at 91 % of the page height (viewBox -80..8, feet at y = 0); centered on the position.
+            val dx = (fin.first - lado64 / 2f).toInt()
+            val dy = (fin.second - lado64 * 0.91f).toInt()
+            Box(Modifier.offset { IntOffset(dx, dy) }.size(MONITO_DP.dp)) {
+                MonitoSuperpuesto(monito.carpeta, monito.recarga, monito.estado, monito.listo, monito.alListo, Modifier.fillMaxSize())
+                if (monito.alTocar != null) Box(Modifier.fillMaxSize().clickable { monito.alTocar.invoke() })
+            }
+        }
         }
     }
 

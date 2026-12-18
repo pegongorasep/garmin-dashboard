@@ -76,4 +76,5 @@
     <string name="salida_gps_sin_senal">GPS sin señal</string>
     <string name="salida_leyenda_lento">lento</string>
     <string name="salida_leyenda_rapido">rápido</string>
+    <string name="monito_zona_titulo">Elige tu zona</string>
 </resources>
