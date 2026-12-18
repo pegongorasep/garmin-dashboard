@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.graphics.Bitmap
 import android.graphics.Color as AColor
 import android.view.View
+import android.view.ViewGroup
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
@@ -36,6 +37,8 @@ fun MonitoSuperpuesto(carpeta: CarpetaMonito, recarga: Int, estado: EstadoMonito
                 .addPathHandler("/monito/", WebViewAssetLoader.InternalStoragePathHandler(ctx, carpeta.dir))
                 .build()
             WebView(ctx).apply {
+                // MATCH_PARENT, as in MainActivity: with WRAP_CONTENT the page's viewport height is 0 and the monito collapses (docs/CONTRATO_APP.md §5)
+                layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
                 setBackgroundColor(AColor.TRANSPARENT)
                 isFocusable = false
                 isFocusableInTouchMode = false
