@@ -218,6 +218,7 @@
   --viaje-tinta-verde: #2f6b4f;
   --viaje-tinta-morada: #5d3f8f;
   --shadow-card: 0 0 0 1px rgba(180, 200, 230, 0.10);
+  --shadow-flotante: 0 4px 14px rgba(0, 0, 0, 0.45);
 }
 @media (prefers-color-scheme: light) {
   :root:not([data-theme="dark"]) {
@@ -297,6 +298,7 @@
     --viaje-g11: #5f7d00;
     --viaje-g12: #00a5bd;
     --shadow-card: 0 1px 2px rgba(29, 42, 58, 0.06), 0 0 0 1px rgba(29, 42, 58, 0.07);
+    --shadow-flotante: 0 4px 14px rgba(29, 42, 58, 0.22);
   }
 }
 :root[data-theme="light"] {
@@ -376,6 +378,7 @@
   --viaje-g11: #5f7d00;
   --viaje-g12: #00a5bd;
   --shadow-card: 0 1px 2px rgba(29, 42, 58, 0.06), 0 0 0 1px rgba(29, 42, 58, 0.07);
+  --shadow-flotante: 0 4px 14px rgba(29, 42, 58, 0.22);
 }
 .t-marca { font: 600 19px/1 var(--font-sans); letter-spacing: -0.01em; }
 .t-titular { font: 600 17px/22px var(--font-sans); }

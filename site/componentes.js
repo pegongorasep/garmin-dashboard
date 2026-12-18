@@ -168,6 +168,10 @@ const DS = (() => {
       : h("button", { class: clase, type: tipo, disabled: !!deshabilitado, "aria-busy": carg ? "true" : null, onclick, ...resto }, ...hijos);
   };
 
+  /** Pastilla flotante abajo a la derecha, sobre la barra de pestañas (solo dentro de la app nativa: «Empezar»). Recibe el texto y { ico, onclick }. */
+  const flotante = (texto, { ico: nombreIco, onclick } = {}) =>
+    h("button", { class: "flotante", type: "button", onclick }, nombreIco ? ico(nombreIco) : null, texto);
+
   /** Botón redondo de solo ícono. Recibe el nombre del ícono, su etiqueta accesible y { onclick, expandido }. */
   const botonIco = (nombre, etiqueta, { onclick, expandido } = {}) =>
     h("button", { class: "boton-ico", type: "button", "aria-label": etiqueta, "aria-expanded": expandido === undefined ? null : String(expandido), onclick }, ico(nombre));
@@ -1214,7 +1218,7 @@ const DS = (() => {
 
   return {
     animar, barrasPasos, listaPasos, primerosPasos, cuentaRegresiva, ico, logo, marca, avatar, tarjeta, pie, cargando, errorCarga, estadoVacio, aviso, dialogoVersion, avisoCoach, confirmacion, bannerCambio, filaHistorial,
-    selectorGrupos, boton, botonIco, dialogo, filaMuestra, burbuja, campo, opciones, chip, copiar, formulario, filaCampos, insignia, punto, estado,
+    selectorGrupos, boton, flotante, botonIco, dialogo, filaMuestra, burbuja, campo, opciones, chip, copiar, formulario, filaCampos, insignia, punto, estado,
     encabezado, menu, pasos, segmento, desplegable, botonDespliega, senales, tabla, ranking, hojaInBody, filaSesion, barraTroteCaminata,
     leyenda, graficaLinea, graficaBarras, tabs, selectorSemana, anilloPlan, diaCal, calendario, curvaFc, tile, tiles, barraZonas, ibGrupo, ibPuntuacion,
     anilloMini, barraFina, puntosSemana, miniSemana, semanaPlanTarjeta, chipReaccion, botonReaccion, selectorReaccion, tarjetaMiembro, filaActividad, botonComentarios, panelComentarios, cabeceraPersona, selectorUnidad,

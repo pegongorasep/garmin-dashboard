@@ -555,7 +555,7 @@ function tarjetaViajeHoy() {
 /** La cuenta para `NOTIF`: la web la pone en <main> solo en tu propia página; el coach viendo a su atleta nunca suscribe ni invita. */
 function cuentaNotif() {
   const ds = $("app").dataset;
-  return deCoach() || !ds.csrf || !ds.notif ? null : { estado: ds.notif, clave: ds.notifClave, csrf: ds.csrf };
+  return deCoach() || (ui() || {}).app || !ds.csrf || !ds.notif ? null : { estado: ds.notif, clave: ds.notifClave, csrf: ds.csrf };
 }
 let notifToque = false;   // hay permiso, pero este navegador solo deja suscribirse tras un toque
 

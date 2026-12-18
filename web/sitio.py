@@ -16,7 +16,7 @@ from dashboard import i18n
 from dashboard.ajustes import ConfigError
 from viaje import catalogo_vestuario, ciudades
 
-from . import ROOT, auth, calculo, oauth, onboarding, primer_inicio, push, sync_web, version
+from . import ROOT, app_nativa, auth, calculo, oauth, onboarding, primer_inicio, push, sync_web, version
 from .admin import es_admin, ve_diseno
 from .deps import actual, formulario, get_db, render
 from .modelos import AvisoOculto, Usuario
@@ -183,6 +183,8 @@ def data_de(request: Request, db, usuario, atleta_id: int, pref: str = "") -> Re
                                   registrar=atleta.id == getattr(usuario, 'id', None),   # el coach no escribe logros de su atleta
                                   viaje=atleta.id == getattr(usuario, 'id', None))   # Tu viaje en Hoy: solo la propia persona
         propia = atleta.id == getattr(usuario, "id", None)
+        if app_nativa.es_app(request):   # fuera de la caché (que es igual para app y navegador)
+            salida = {**salida, "ui": {**salida["ui"], "app": True}}
         if propia:
             salida = {**salida, "ui": {**salida["ui"], **calculo.ui_modo(usuario, request.state.idioma, primer_inicio.tiene_plan(db, usuario))}}   # letra y ☰: fuera de la caché
         if es_admin(usuario, request.app.state.settings):

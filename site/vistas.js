@@ -122,7 +122,7 @@ const ICONO_MENU = { "/instalar?ver=1": "flecha-abajo", "/ajustes": "editar", "/
 /** «Instalar app» solo tiene sentido en un teléfono o tableta donde la app no está instalada (eso solo lo sabe el navegador). */
 function puedeInstalar() {
   const ua = navigator.userAgent || "", instalada = (window.matchMedia && matchMedia("(display-mode: standalone)").matches) || navigator.standalone;
-  return !instalada && (/iPhone|iPad|iPod|Android/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1));
+  return !ui().app && !instalada && (/iPhone|iPad|iPod|Android/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1));
 }
 
 /** Las ligas de ui.menu y, aparte y con su letrero, las de ui.menu_admin (Python solo la manda a quien es admin). */
@@ -261,6 +261,20 @@ function mostrarEntreno(v) {
   });
 }
 
+/** «Empezar» (salir a caminar o correr con GPS): solo dentro de la app nativa (`ui.app`) y solo en Hoy y Viajes. Llama al puente `window.AhiApp`. */
+function pintarFlotante(v) {
+  const hay = !!(datos && ui().app && window.AhiApp && window.AhiApp.salir && (v === "hoy" || v === "viaje"));
+  let el = document.getElementById("flotante-app");
+  document.body.classList.toggle("con-flotante", hay);
+  if (!hay) { if (el) el.hidden = true; return; }
+  if (!el) {
+    el = DS.flotante(T("sitio.app.empezar"), { ico: "play", onclick: () => window.AhiApp.salir() });
+    el.id = "flotante-app";
+    document.body.append(el);
+  }
+  el.hidden = false;
+}
+
 function mostrarVista() {
   let ruta = location.hash.slice(1).split("?")[0];   // "#hoy?sem=+1" solo se lee al arrancar
   const conViaje = conViajes();
@@ -285,6 +299,7 @@ function mostrarVista() {
     else a.removeAttribute("aria-current");
   }
   pintarPuntoViajes();
+  pintarFlotante(v);
   if (ENTRENO.includes(v)) {
     ultimoEntreno = v === "progreso" && sub === "cuerpo" ? "#progreso/cuerpo" : `#${v}`;
     const e = document.querySelector('.tabs [data-tab="entreno"]');

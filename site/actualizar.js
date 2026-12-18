@@ -15,6 +15,7 @@
       caches.keys().then((ks) => Promise.all(ks.map((k) => caches.open(k).then((c) => c.keys().then((rs) =>
         Promise.all(rs.filter((r) => new URL(r.url).pathname.endsWith("/data.json")).map((r) => c.delete(r)))))))).catch(() => {});
     } catch (_) {}   // sin Cache Storage no hay copia que borrar
+    try { if (window.AhiApp && window.AhiApp.sesionCerrada) window.AhiApp.sesionCerrada(); } catch (_) {}   // dentro de la app nativa: vuelve a su pantalla de entrada
   }
   if (!("serviceWorker" in navigator)) return;
   const texto = yo && yo.dataset.texto, accion = yo && yo.dataset.accion;

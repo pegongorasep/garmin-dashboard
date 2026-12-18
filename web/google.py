@@ -67,6 +67,29 @@ def verificar_id_token(token: str, settings, jwks: dict, nonce: str) -> dict:
 router = APIRouter()
 
 
+def usuario_de_google(db, sub: str, correo: str, existente, invitacion: str = "") -> tuple[Usuario | None, str]:
+    """La cuenta de quien entró con Google (por `sub`, por correo, con invitación, o nueva: registro abierto) y le guarda el `sub`.
+    (None, clave i18n del rechazo) si no se puede. Lo usan la web (`vuelta`) y la app nativa (`app_nativa`)."""
+    u = existente or auth.buscar_por_correo(db, correo)
+    if u is not None and existente is None:
+        if u.google_sub:   # esa cuenta ya tiene otra cuenta de Google
+            return None, "google.cuenta_otra"
+        u.google_sub = sub
+        db.commit()
+    if u is None and invitacion:
+        u = auth.aceptar_invitacion(db, invitacion, correo)
+        if u is not None:
+            u.google_sub = sub
+            db.commit()
+    if u is None:   # registro abierto: sin invitación también se crea
+        u = auth.crear_o_buscar(db, correo)
+        if u is None:
+            return None, "google.verificar"
+        u.google_sub = sub
+        db.commit()
+    return u, ""
+
+
 def b64(b: bytes) -> str:
     return base64.urlsafe_b64encode(b).rstrip(b"=").decode()
 
@@ -129,23 +152,9 @@ def vuelta(request: Request, state: str = "", code: str = "", error: str = "",
         resp.delete_cookie(COOKIE, path="/entrar/google")
         return resp
 
-    u = existente or auth.buscar_por_correo(db, correo)
-    if u is not None and existente is None:
-        if u.google_sub:   # esa cuenta ya tiene otra cuenta de Google
-            return rechazo(request, "google.cuenta_otra")
-        u.google_sub = sub
-        db.commit()
-    if u is None and c.get("i"):
-        u = auth.aceptar_invitacion(db, c["i"], correo)
-        if u is not None:
-            u.google_sub = sub
-            db.commit()
-    if u is None:   # registro abierto: sin invitación también se crea
-        u = auth.crear_o_buscar(db, correo)
-        if u is None:
-            return rechazo(request, "google.verificar")
-        u.google_sub = sub
-        db.commit()
+    u, clave = usuario_de_google(db, sub, correo, existente, c.get("i", ""))
+    if u is None:
+        return rechazo(request, clave)
 
     resp = RedirectResponse(oauth.destino_login(request.cookies.get(oauth.COOKIE_VOLVER, ""), onboarding.completo(db, u)), 303)
     poner_sesion(resp, auth.crear_sesion(db, u), settings)

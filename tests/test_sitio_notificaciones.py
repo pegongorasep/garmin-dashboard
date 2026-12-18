@@ -128,7 +128,7 @@ def hoy(js, *, estado="encendidas", coach=False, guardado=None, **entorno):
     fuente = src[src.index("function cuentaNotif("):src.index("/** Cuenta regresiva de la carrera")]
     stubs = """
 const guardado = %s, atrib = { csrf: "c", notif: %s, notifClave: CLAVE }; const $ = () => ({ dataset: atrib });
-const deCoach = () => %s; let pintados = 0; const renderHoy = () => { pintados++; }; const datos = {};
+const deCoach = () => %s; let pintados = 0; const renderHoy = () => { pintados++; }; const datos = {}; const ui = () => ({});
 globalThis.location = {}; globalThis.localStorage = { getItem: (k) => guardado[k] ?? null, setItem: (k, v) => { guardado[k] = v; } };
 DS.aviso = (p) => ({ ...p, quitado: false, remove() { this.quitado = true; } });
 """ % (json.dumps(guardado or {}), json.dumps(estado), json.dumps(coach))
