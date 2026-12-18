@@ -66,7 +66,8 @@ def datos_de(db: Session, u: Usuario) -> dict[str, object]:
         "formatos_vistos.json": [{"tipo": f.tipo, "modelo_leido": f.modelo_leido, "encabezados": f.encabezados, "veces": f.veces,
                                   "primera": _fecha(f.primera), "ultima": _fecha(f.ultima)}
                                  for f in db.scalars(select(FormatoVisto).where(FormatoVisto.usuario_id == u.id).order_by(FormatoVisto.id))],
-        "chat.json": {"mensajes": [{"grupo": c.grupo_id, "texto": c.texto, "fecha": _fecha(c.creado)} for c in
+        "chat.json": {"mensajes": [{"grupo": c.grupo_id, "texto": c.texto, "fecha": _fecha(c.creado),
+                                    "foto": None if c.foto_ancho is None else {"ancho": c.foto_ancho, "alto": c.foto_alto}} for c in
                                    db.scalars(select(ChatMensaje).where(ChatMensaje.autor_id == u.id, ChatMensaje.tipo == "persona",
                                                                         ChatMensaje.borrado.is_(False)).order_by(ChatMensaje.id))],
                       "reacciones": [{"mensaje": r.mensaje_id, "emoji": r.emoji, "fecha": _fecha(r.creada)} for r in

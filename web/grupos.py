@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 from dashboard.fechas import lunes
 from dashboard.viaje import peloton
 
-from . import auth, grupos_resumen, interruptor, permisos, viaje_km
+from . import auth, fotos_chat, grupos_resumen, interruptor, permisos, viaje_km
 from .deps import actual, formulario, get_db, render, settings as get_settings
 from .modelos import ChatLeido, ChatMensaje, ChatReaccion, Grupo, InvitacionGrupo, MiembroGrupo, Comentario, ReaccionActividad, Usuario, ahora
 
@@ -51,6 +51,8 @@ def _viaje():
 
 def _borrar_grupo(db: Session, grupo_id: int) -> None:
     _viaje().borrar(db, grupo_id)   # el viaje y sus tramos se van; los sellos nunca
+    for clave in db.scalars(select(ChatMensaje.foto_clave).where(ChatMensaje.grupo_id == grupo_id, ChatMensaje.foto_clave.isnot(None))).all():
+        fotos_chat.pedir_borrar(db, grupo_id, clave)   # sus fotos se borran tras el commit
     db.execute(sa.delete(ChatReaccion).where(ChatReaccion.mensaje_id.in_(select(ChatMensaje.id).where(ChatMensaje.grupo_id == grupo_id))))
     db.execute(sa.delete(ChatMensaje).where(ChatMensaje.grupo_id == grupo_id))
     db.execute(sa.delete(ChatLeido).where(ChatLeido.grupo_id == grupo_id))
@@ -86,8 +88,11 @@ def quitar_de_todos(db: Session, usuario_id: int) -> None:
     # chat: sus mensajes quedan como «Mensaje borrado» (sin texto ni autor); sus reacciones y su leído se van
     db.execute(sa.delete(ChatReaccion).where(ChatReaccion.usuario_id == usuario_id))
     db.execute(sa.delete(ChatLeido).where(ChatLeido.usuario_id == usuario_id))
+    for gid, clave in db.execute(select(ChatMensaje.grupo_id, ChatMensaje.foto_clave).where(
+            ChatMensaje.autor_id == usuario_id, ChatMensaje.foto_clave.isnot(None))).all():
+        fotos_chat.pedir_borrar(db, gid, clave)   # sus fotos se borran tras el commit
     db.execute(sa.update(ChatMensaje).where(ChatMensaje.autor_id == usuario_id)
-               .values(autor_id=None, texto=None, dato=None, borrado=True))
+               .values(autor_id=None, texto=None, dato=None, borrado=True, foto_clave=None, foto_ancho=None, foto_alto=None))
     db.execute(sa.update(InvitacionGrupo).where(InvitacionGrupo.creada_por == usuario_id).values(creada_por=None))
     db.execute(sa.update(Grupo).where(Grupo.creado_por == usuario_id).values(creado_por=None))
 

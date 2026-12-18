@@ -13,7 +13,7 @@ from starlette.responses import Response
 
 from dashboard import i18n
 
-from . import (actividad_web, caminata, admin, aprende, ajustes_web, cuerpo_vistas, errores_js, uso, zonas_web, auth, chat, coach, conexion, correo, cuenta, cuentas_prueba, entrada, feed,
+from . import (fotos_chat, actividad_web, caminata, admin, aprende, ajustes_web, cuerpo_vistas, errores_js, uso, zonas_web, auth, chat, coach, conexion, correo, cuenta, cuentas_prueba, entrada, feed,
                garmin_key, google, grupos, mcp_servidor, modo, monito, notificaciones, oauth, onboarding, perfil, persona, plan_nuevo, plan_web, push, sitio, sync_web, tubo, version, viaje, viaje_grupo, zona)
 from .config import WEB, Settings, desde_entorno
 from .db import crear_motor, crear_sesiones
@@ -150,6 +150,7 @@ def crear_app(settings: Settings | None = None, motor=None, enviar=None, reloj=N
     motor = motor or crear_motor(settings.database_url)
     app = FastAPI(title="Ahí la Llevas", docs_url=None, redoc_url=None, openapi_url=None)
     app.state.settings, app.state.motor, app.state.sesiones = settings, motor, crear_sesiones(motor)
+    fotos_chat.configurar(settings)
     app.state.enviar = enviar or correo.enviar
     app.state.mandar_push = mandar_push or push.mandar_http   # las pruebas lo cambian: jamás tocan la red
     app.state.memoria_idioma = auth.MemoriaIdioma()   # idioma por sesión (solo eso; ver auth.MemoriaIdioma)

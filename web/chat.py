@@ -6,14 +6,14 @@ from datetime import datetime, timedelta
 
 import sqlalchemy as sa
 from fastapi import APIRouter, Depends, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from dashboard import i18n
 
-from . import avisos, grupos
+from . import avisos, fotos_chat, grupos
 from .db import deshacer
 from .deps import actual, formulario, get_db, settings as get_settings
 from .feed import EMOJIS
@@ -25,6 +25,7 @@ log = logging.getLogger(__name__)
 MAX_TEXTO = 500
 POR_PAGINA = 50
 MAX_POR_MINUTO = 20
+MAX_FOTOS_DIA = 30       # fotos por persona en 24 h (cuentan aunque luego las borre)
 VISTO_CADA_S = 15        # cada cuánto el sondeo renueva `chat_leido.visto` (sin push a quien lo tuvo abierto hace < 30 s); `fuera=1` lo pone en nulo y la siguiente pregunta lo escribe de inmediato
 TIPOS_AUTO = ("corrida", "caminata", "ciudad", "llegada", "semana", "plan", "carrera", "record")
 _SIN_AUTOR = ("ciudad", "llegada")   # avisos del grupo entero: no necesitan nombre
@@ -87,6 +88,12 @@ def auto(db: Session, autor_id: int | None, grupo_ids: list[int] | None, dato: d
         return 0
 
 
+def texto_foto(idioma: str, texto: str | None) -> str:
+    """«📷 Foto» (y el texto, si lo hay): lo que dicen el chat chiquito y los avisos de un mensaje con foto."""
+    base = i18n.t("chat.foto", idioma)
+    return f"{base} {texto}" if texto else base
+
+
 def _err(request: Request, clave: str, status: int):
     return JSONResponse({"error": i18n.t(f"chat.err.{clave}", request.state.idioma)}, status_code=status)
 
@@ -130,6 +137,8 @@ def _json(request: Request, usuario: Usuario, admin: bool, m: ChatMensaje, autor
             "autor": None if autor is None else {"id": autor.id, "nombre": _pila(autor),
                                                   "foto": f"/perfil/foto/{autor.id}" if autor.id in fotos else None},
             "texto": None if m.borrado else m.texto, "borrado": bool(m.borrado), "creado": m.creado.isoformat(),
+            **({"foto": {"url": f"/api/grupos/{m.grupo_id}/chat/foto/{m.id}", "ancho": m.foto_ancho, "alto": m.foto_alto}}
+               if m.foto_clave and not m.borrado else {}),
             "reacciones": [] if m.borrado else reacc.get(m.id, []),
             "puede_borrar": not m.borrado and (admin or m.autor_id == usuario.id)}
 
@@ -188,7 +197,11 @@ def ultimos(db: Session, request: Request, usuario: Usuario, grupo_ids: list[int
     out = {}
     for gid in grupo_ids:
         filas = list(db.scalars(select(ChatMensaje).where(ChatMensaje.grupo_id == gid).order_by(ChatMensaje.id.desc()).limit(3 * n)))[::-1]
-        out[gid] = _armar(db, request, usuario, gid, False, filas)[-n:]
+        msgs = _armar(db, request, usuario, gid, False, filas)[-n:]
+        for j in msgs:   # el chat chiquito no pinta la foto: «📷 Foto» (más el texto si hay)
+            if j.pop("foto", None) is not None:
+                j["texto"] = texto_foto(request.state.idioma, j.get("texto"))
+        out[gid] = msgs
     return out
 
 
@@ -248,7 +261,9 @@ def api_enviar(gid: int, request: Request, form=Depends(formulario), usuario=Dep
     if err is not None:
         return err
     texto = str(form.get("texto", "")).strip()
-    if not texto:
+    archivo = form.get("foto")
+    crudo = archivo.file.read(fotos_chat.MAX_BYTES + 1) if archivo is not None and getattr(archivo, "filename", "") else b""
+    if not texto and not crudo:
         return _err(request, "vacio", 400)
     if len(texto) > MAX_TEXTO:
         return _err(request, "largo", 400)
@@ -256,19 +271,54 @@ def api_enviar(gid: int, request: Request, form=Depends(formulario), usuario=Dep
         ChatMensaje.autor_id == usuario.id, ChatMensaje.tipo == "persona", ChatMensaje.creado > ahora() - timedelta(minutes=1)))
     if recientes >= MAX_POR_MINUTO:
         return _err(request, "tope", 429)
-    m = ChatMensaje(grupo_id=gid, autor_id=usuario.id, tipo="persona", texto=texto)
-    db.add(m)
-    db.flush()
+    foto = None
+    if crudo:
+        hoy = db.scalar(select(sa.func.count()).select_from(ChatMensaje).where(
+            ChatMensaje.autor_id == usuario.id, ChatMensaje.foto_ancho.isnot(None), ChatMensaje.creado > ahora() - timedelta(days=1)))
+        if hoy >= MAX_FOTOS_DIA:
+            return _err(request, "foto_dia", 429)
+        try:
+            jpeg, ancho, alto = fotos_chat.recodificar(crudo)
+        except fotos_chat.FotoInvalida as e:
+            return _err(request, e.args[0], 400)
+        db.commit()   # suelta la conexión antes de la red (GCS)
+        foto = (fotos_chat.guardar(settings, gid, jpeg), ancho, alto)
+    m = ChatMensaje(grupo_id=gid, autor_id=usuario.id, tipo="persona", texto=texto or None)
+    if foto:
+        m.foto_clave, m.foto_ancho, m.foto_alto = foto
+    try:
+        db.add(m)
+        db.flush()
+    except Exception:
+        db.rollback()
+        if foto:
+            fotos_chat.borrar(settings, gid, foto[0])
+        raise
     _leido(db, gid, usuario.id).ultimo_id = max(_leido(db, gid, usuario.id).ultimo_id, m.id)   # lo propio no cuenta como sin leer
     db.commit()
     respuesta = _armar(db, request, usuario, gid, miembro.rol == "admin", [m])[0]
-    avisos.chat_mensaje(db, settings, usuario, gid, texto, mandar=request.app.state.mandar_push, mensaje_id=m.id)
+    avisos.chat_mensaje(db, settings, usuario, gid, texto, con_foto=bool(foto), mandar=request.app.state.mandar_push, mensaje_id=m.id)
     return respuesta
 
 
 def _mensaje(db: Session, gid: int, mid: int) -> ChatMensaje | None:
     m = db.get(ChatMensaje, mid)
     return m if m is not None and m.grupo_id == gid else None
+
+
+@router.get("/api/grupos/{gid}/chat/foto/{mid}")
+def api_foto(gid: int, mid: int, usuario=Depends(actual), db: Session = Depends(get_db), settings=Depends(get_settings)):
+    """La foto de un mensaje, solo para miembros del grupo (404 si no, o si el mensaje o su foto se borraron)."""
+    err, _ = _entrada(db, usuario, gid)
+    if err is not None:
+        return err
+    m = _mensaje(db, gid, mid)
+    clave = None if m is None or m.borrado else m.foto_clave
+    db.commit()   # suelta la conexión antes de la red
+    datos = fotos_chat.leer(settings, gid, clave) if clave else None
+    if datos is None:
+        return JSONResponse({"error": "No encontrado."}, status_code=404)
+    return Response(datos, media_type="image/jpeg", headers={"Cache-Control": "private, max-age=31536000, immutable"})
 
 
 @router.post("/api/grupos/{gid}/chat/leido")
@@ -314,6 +364,8 @@ def api_borrar(gid: int, mid: int, request: Request, form=Depends(formulario), u
     admin = miembro.rol == "admin"
     if not (admin or (m.tipo == "persona" and m.autor_id == usuario.id)):
         return _err(request, "no_puedes", 403)
+    fotos_chat.pedir_borrar(db, gid, m.foto_clave)   # se borra el objeto tras el commit
+    m.foto_clave = None
     m.borrado, m.texto = True, None   # de un automático se conserva `dato` fuera de vista; la clave sigue ocupada (no vuelve a salir)
     db.execute(sa.delete(ChatReaccion).where(ChatReaccion.mensaje_id == m.id))
     db.commit()

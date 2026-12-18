@@ -68,7 +68,7 @@ def comentario(db, settings, autor: Usuario, dueno_id: int, clave: str, mandar=N
         return 0
 
 
-def chat_mensaje(db, settings, autor: Usuario, grupo_id: int, texto: str, *, mandar=None, mensaje_id: int | None = None) -> int:
+def chat_mensaje(db, settings, autor: Usuario, grupo_id: int, texto: str, *, con_foto: bool = False, mandar=None, mensaje_id: int | None = None) -> int:
     """Un mensaje de persona del chat avisa a los demás miembros del grupo (pausados incluidos: siguen leyendo), menos a quien lo
     silenció, a quien tuvo el chat abierto hace < 30 s y a quien tiene apagado el tipo «chat». Un solo lote de envío (3 s en total).
     Cada mensaje manda su push (clave `chat:<grupo>:<mensaje>`: solo evita repetir el mismo); salen urgentes (`Urgency: high`).
@@ -91,7 +91,7 @@ def chat_mensaje(db, settings, autor: Usuario, grupo_id: int, texto: str, *, man
             if u.borrado is not None or (visto is not None and visto >= presente):
                 continue
             quien = _de_pila(autor, push.idioma_de(u))
-            t = lambda idioma, quien=quien: (i18n.t("notif.prueba_t", idioma), i18n.t("notif.chat_x", idioma, nombre=quien, grupo=g.nombre, texto=corto))   # noqa: E731
+            t = lambda idioma, quien=quien: (i18n.t("notif.prueba_t", idioma), i18n.t("notif.chat_x", idioma, nombre=quien, grupo=g.nombre, texto=(f"{i18n.t('chat.foto', idioma)} {corto}".strip() if con_foto else corto)))   # noqa: E731
             avisos.append(push.Aviso(u, "chat", t, _url_grupo(u, grupo_id, "/chat"), f"chat-{grupo_id}", f"chat:{grupo_id}:{marca}", urgente=True))
         return push.notificar_varios(db, settings, avisos, mandar) if avisos else 0
     except Exception as e:   # noqa: BLE001

@@ -9,3 +9,4 @@ site/data.json
 web/dev.db
 .claude/worktrees/
 *.fit
+web/fotos_dev/

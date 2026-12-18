@@ -31,6 +31,8 @@ class Settings:
     github_app_client_id: str = ""
     github_app_client_secret: str = ""
     github_app_private_key: str = ""
+    fotos_bucket: str = ""           # FOTOS_BUCKET: bucket privado de las fotos del chat; vacío = carpeta local
+    fotos_dir: str = ""              # FOTOS_DIR: carpeta local (vacío = web/fotos_dev/)
     extra: dict = field(default_factory=dict)
 
     def __post_init__(self):
@@ -76,4 +78,5 @@ def desde_entorno() -> Settings:
                     github_app_id=e.get("GITHUB_APP_ID", ""), github_app_slug=e.get("GITHUB_APP_SLUG", ""),
                     github_app_client_id=e.get("GITHUB_APP_CLIENT_ID", ""),
                     github_app_client_secret=e.get("GITHUB_APP_CLIENT_SECRET", ""),
-                    github_app_private_key=e.get("GITHUB_APP_PRIVATE_KEY", "").replace("\\n", "\n"))
+                    github_app_private_key=e.get("GITHUB_APP_PRIVATE_KEY", "").replace("\\n", "\n"),
+                    fotos_bucket=e.get("FOTOS_BUCKET", ""), fotos_dir=e.get("FOTOS_DIR", ""))

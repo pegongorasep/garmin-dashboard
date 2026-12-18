@@ -88,6 +88,9 @@ class ChatMensaje(Base):
     texto: Mapped[str | None] = mapped_column(sa.String(500), nullable=True)
     dato: Mapped[dict | None] = mapped_column(sa.JSON, nullable=True)
     clave: Mapped[str | None] = mapped_column(sa.String(120), nullable=True)
+    foto_clave: Mapped[str | None] = mapped_column(sa.String(60), nullable=True)   # objeto en fotos_chat (opaco); nulo al borrar la foto
+    foto_ancho: Mapped[int | None] = mapped_column(nullable=True)   # se quedan al borrar el mensaje (cuentan para el tope diario)
+    foto_alto: Mapped[int | None] = mapped_column(nullable=True)
     borrado: Mapped[bool] = mapped_column(default=False)
     creado: Mapped[datetime] = mapped_column(default=ahora)
 
