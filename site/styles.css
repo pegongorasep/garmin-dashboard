@@ -263,6 +263,16 @@ a.hoy-linea { color: var(--accent); }
 /* Modo sencillo: la pantalla de viajes (#viaje); cada tarjeta reserva su lugar y nada cambia de altura al cargar */
 .sn-viaje { display: grid; gap: var(--space-8); align-content: start; }
 .sn-viaje > * { margin: 0; min-width: 0; }
+/* Tu viaje en Viajes: tu monito grande, la semana y la tira del pasaporte; todo de altura fija (se llena al llegar) */
+.tv-mono { display: block; height: 190px; border-radius: var(--radius-card); background: var(--viaje-tierra); overflow: hidden; }
+.tv-mono svg { display: block; width: 100%; height: 100%; }
+.tv-semana { height: 1.5lh; margin: 0; text-align: center; color: var(--ink-2); font-size: 14px; font-variant-numeric: tabular-nums; }
+.tv-pas { display: grid; grid-template-rows: 80px 1.5lh; gap: var(--space-4); }
+.tv-sellos { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-4); height: 80px; overflow: hidden; }
+.tv-sello { display: block; height: 80px; min-width: 0; }
+.tv-sello svg { display: block; width: 100%; height: 100%; }
+.tv-vacio { grid-column: 1 / -1; align-self: center; margin: 0; text-align: center; color: var(--muted); font-size: 14px; }
+.tv-ver { justify-self: end; font-size: 14px; color: var(--accent); text-decoration: none; }
 .sn-n { font: 600 19px/24px var(--font-sans); min-height: 24px; overflow-wrap: anywhere; }
 .sn-monitos { min-height: 10em; }
 .sn-corridas { display: grid; gap: var(--space-8); }

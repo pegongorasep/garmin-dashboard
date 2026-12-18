@@ -302,7 +302,7 @@ function mostrarVista() {
   mostrarSubvista();
   mostrarEntreno(v);
   if (v !== "viaje") quitarSelector();
-  if (v === "viaje" && datos) { if (sub === "mio") renderSencilloMio(); else renderSencillo(); }
+  if (v === "viaje" && datos) { if (sub === "mio") renderSencilloMio(sub2 === "pasaporte"); else renderSencillo(); }
   REDIBUJAR[v]();
   CELEBRA_HOY.revisar();
   const mismoGrupo = v === "grupo" && /^\d+$/.test(sub || "") && grupoMontadoVivo(sub);   // la página de ese grupo ya está montada: solo cambia de panel

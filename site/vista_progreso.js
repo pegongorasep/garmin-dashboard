@@ -108,7 +108,7 @@ async function abrirViaje() {
     const resp = await fetch("/api/viaje", { credentials: "same-origin", headers: { Accept: "application/json" } });
     if (!resp.ok) throw new Error(String(resp.status));
     const json = await resp.json();
-    VIAJE.pintar(caja, json, { csrf: ($("app") && $("app").dataset.csrf) || "" });
+    VIAJE.pintar(caja, json, { csrf: ($("app") && $("app").dataset.csrf) || "", ...(mioNivel === "pasaporte" && location.hash.includes("/pasaporte") ? { estado: { nivel: "pasaporte" } } : {}) });
     caja.dataset.listo = "1";
   } catch (e) {
     caja.replaceChildren(DS.errorCarga({ titulo: T("sitio.viaje.error_t"), texto: T("sitio.viaje.error_x"), onReintentar: () => { abrirViaje(); } }));

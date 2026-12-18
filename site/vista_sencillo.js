@@ -27,12 +27,12 @@ function rutaViajes(ruta) {
 /** A dónde manda una ruta en modo sencillo: no hay Hoy, Plan, Progreso ni lista de Juntos; todo eso es #viaje. Quedan #viaje/mio, #ayuda y
  *  #juntos/<id>[/viaje] o #juntos/persona/<id>. `ruta` va sin «#» y ya con los alias viejos aplicados. */
 function rutaSencillo(ruta) {
-  const [a, b] = ruta.replace(/^grupo(?=\/|$)/, "juntos").split("/");
+  const [a, b, c] = ruta.replace(/^grupo(?=\/|$)/, "juntos").split("/");
   if (a === "progreso" && b === "viaje") return "viaje/mio";
   if (a === "ayuda") return "ayuda";
   if (a === "monito") return ruta;
   if (a === "juntos" && b) return ruta.replace(/^grupo/, "juntos");
-  if (a === "viaje" && b === "mio") return "viaje/mio";
+  if (a === "viaje" && b === "mio") return c === "pasaporte" ? "viaje/mio/pasaporte" : "viaje/mio";
   return "viaje";
 }
 
@@ -274,12 +274,59 @@ function selectorActualizar() {
 }
 const quitarSelector = () => { const c = $("selector-grupos"); if (c) c.replaceChildren(); document.body.classList.remove("con-selector"); };
 
+/** Tu viaje en Viajes: tu monito en grande (con lo que llevas en la zona de tu viaje; tocarlo abre Mi monito) y tus km de la semana. Altura fija:
+ *  la ranura mide lo mismo antes y después de que llegue el dibujo. Los números de la semana ya vienen en `semanas_hoy` (Python). */
+function tuMonitoNodo(v) {
+  const href = v.zona ? `#monito/${v.zona}` : "#monito";
+  const ranura = h("a", { class: "tv-mono", href, "aria-label": T("sitio.tuviaje.monito_aria") });
+  cargarViajeHoy().then(() => {
+    if (typeof CORREDOR === "undefined" || !ranura.isConnected) return;
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("viewBox", "-50 -90 100 96"); svg.setAttribute("aria-hidden", "true");
+    const fig = CORREDOR.figura(svg, { foto: v.foto || null, reloj: !!v.reloj, viste: v.viste });
+    fig.coloca(0, 0, 1, 1); fig.pose("quieto");
+    ranura.replaceChildren(svg);
+  }).catch(() => {});
+  const s = ((datos && datos.semanas_hoy) || []).find((x) => x.estado === "actual"), st = (s && s.stats) || {};
+  const cifras = st.corridas ? [Tn("sitio.corrida", st.corridas), st.km != null ? T("sitio.km_n", { n: fmt(st.km) }) : null].filter(Boolean).join(" · ") : T("sitio.sin_corridas");
+  return [ranura, h("p", { class: "tv-semana" }, h("b", {}, T("sitio.tuviaje.semana")), " · ", cifras)];
+}
+
+let tuPasCache = null;   // la respuesta de /api/viaje mientras no cambie tu viaje
+window.addEventListener("viaje:cambio", () => { tuPasCache = null; });
+/** La tira del pasaporte: tus últimos sellos (el más reciente primero; los dorados salen como en el pasaporte) y «Ver pasaporte ›». Altura fija; llena al llegar. */
+function tuPasaporteNodo() {
+  const sellos = h("div", { class: "tv-sellos", "aria-live": "polite" });
+  const vacio = () => sellos.replaceChildren(h("p", { class: "tv-vacio" }, T("sitio.tuviaje.pas_vacio")));
+  const ver = h("a", { class: "tv-ver", href: "#viaje/mio/pasaporte" }, T("sitio.tuviaje.ver_pas"));
+  const pide = () => (tuPasCache ? Promise.resolve(tuPasCache) : fetch("/api/viaje", { credentials: "same-origin", headers: { Accept: "application/json" } })
+    .then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.json(); }).then((j) => { tuPasCache = j; return j; }));
+  cargarViaje().then(pide).then((j) => {
+    if (!sellos.isConnected) return;
+    const pas = j.pasaporte, ganados = {};
+    if (pas) pas.hojas.forEach((x) => x.sellos.forEach((q) => { if (q.hecho) ganados[q.id] = q; }));
+    const mios = pas ? pas.orden.map((id) => ganados[id]).filter(Boolean).reverse().slice(0, 4) : [];
+    if (!mios.length) { vacio(); return; }
+    sellos.replaceChildren(...mios.map((q) => {
+      const a = h("a", { class: "tv-sello", href: "#viaje/mio/pasaporte", "aria-label": [q.nombre, q.fecha].filter(Boolean).join(". ") });
+      a.innerHTML = VIAJE.sello(q, VIAJE.giro(q.id));
+      return a;
+    }));
+  }).catch(() => { if (sellos.isConnected) vacio(); });
+  return h("div", { class: "tv-pas" }, sellos, ver);
+}
+
 /** #viaje: la pantalla única del modo sencillo (y, con la barra nueva, Viajes: solo la tarjeta del grupo elegido). */
 function renderSencillo() {
   const raiz = $("vista-viaje"), turno = ++sencilloTurno;
   if (!raiz) return;
   const s = ui().sencillo || { viajes: [], puede_empezar: true }, ranuras = [], nav = navViajes();
-  const tuViaje = () => { const t = tarjetaViajeHoy(); return t ? h("section", { class: "sn-viaje ancha" }, h("h2", { class: "sn-n" }, T("sitio.sencillo.mi_viaje")), t) : null; };
+  const tuViaje = () => {
+    const t = tarjetaViajeHoy();
+    if (!t) return null;
+    // con la barra nueva: tu monito arriba, el mapa y la tira del pasaporte; en modo sencillo, la tarjeta sola
+    return h("section", { class: "sn-viaje ancha" }, h("h2", { class: "sn-n" }, T("sitio.sencillo.mi_viaje")), ...(nav ? tuMonitoNodo(ui().viaje) : []), t, ...(nav ? [tuPasaporteNodo()] : []));
+  };
   let tarjetas, tu = null;
   if (nav) {
     tu = s.viajes.some((x) => x.tipo !== "grupo") ? tuViaje() : null;
@@ -322,8 +369,10 @@ function renderSencillo() {
   DS.animar.unaVez();
 }
 
+let mioNivel = "mapa";   // #viaje/mio/pasaporte abre el pasaporte en vez del mapa
 /** #viaje/mio: el mapa personal (el mismo de Progreso › Tu viaje) con su «← Volver». */
-function renderSencilloMio() {
+function renderSencilloMio(pasaporte = false) {
+  mioNivel = pasaporte ? "pasaporte" : "mapa";
   const raiz = $("vista-viaje");
   quitarSelector();
   ++sencilloTurno;

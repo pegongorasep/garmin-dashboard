@@ -358,3 +358,13 @@ def test_pastilla_de_caras_y_caja_de_monitos():
     assert re.search(r"\.sn-caja\s*\{[^}]*border-radius:\s*var\(--radius-card\)", css)
     assert re.search(r"\.gm-todos\s*\{\s*display:\s*flex;\s*flex-wrap:\s*wrap;\s*justify-content:\s*center", css)
     assert 'class: "sn-pastilla sn-ver"' in js and 'class: "sn-caja"' in js
+
+
+def test_tu_viaje_en_viajes_tiene_monito_semana_y_tira_del_pasaporte():
+    sen = (ROOT / "site" / "vista_sencillo.js").read_text()
+    assert "tuMonitoNodo" in sen and "CORREDOR.figura" in sen and "#monito/${v.zona}" in sen
+    assert "tuPasaporteNodo" in sen and "#viaje/mio/pasaporte" in sen and "VIAJE.sello" in sen
+    assert 'c === "pasaporte" ? "viaje/mio/pasaporte"' in sen
+    css = (ROOT / "site" / "styles.css").read_text()
+    for clase in (".tv-mono", ".tv-semana", ".tv-pas", ".tv-sellos"):
+        assert clase in css

@@ -196,7 +196,7 @@ def caso_i(web_ctx):
     m = Mundo(web_ctx)
     _, cl = m.persona("Entrena", con_datos=True)
     m.viaje(cl)
-    return m, cl, ["#viaje", "#hoy", "#plan", "#progreso", "#progreso/cuerpo", "#juntos", "#progreso/viaje", "#viaje/mio"], {"#viaje": {"saludo": ".hoy-fila-mas .card-mas", "linea": ".hoy-linea"}, "#viaje/mio": {"mapa": ".v-mapa", "nivel": "#v-nivel-pas"}}
+    return m, cl, ["#viaje", "#hoy", "#plan", "#progreso", "#progreso/cuerpo", "#juntos", "#progreso/viaje", "#viaje/mio", "#viaje/mio/pasaporte"], {"#viaje": {"saludo": ".hoy-fila-mas .card-mas", "linea": ".hoy-linea"}, "#viaje/mio": {"mapa": ".v-mapa", "nivel": "#v-nivel-pas"}}
 
 
 def caso_j(web_ctx):
@@ -217,7 +217,7 @@ def caso_k(web_ctx):
     m.otros = [m.g1]
     m.grupo(uid, bid)
     m.g2 = m.gid
-    return m, cl, ["#viaje", f"#viaje/g/{m.g2}", f"#viaje/g/{m.g1}", "#viaje/g/99999", "#viaje/tu", "#viaje/mio", f"#juntos/{m.g1}"], {}
+    return m, cl, ["#viaje", f"#viaje/g/{m.g2}", f"#viaje/g/{m.g1}", "#viaje/g/99999", "#viaje/tu", "#viaje/mio", "#viaje/mio/pasaporte", f"#juntos/{m.g1}"], {}
 
 
 CASOS = {"a_sin_nada": caso_a, "b_con_plan": caso_b, "c_viaje_personal": caso_c, "d_grupo_con_viaje": caso_d,
