@@ -77,4 +77,9 @@
     <string name="salida_leyenda_lento">slow</string>
     <string name="salida_leyenda_rapido">fast</string>
     <string name="monito_zona_titulo">Pick your zone</string>
+    <string name="salida_volver">← Back</string>
+    <string name="salida_centrar">Center</string>
+    <string name="salida_buscando_gps">Finding GPS…</string>
+    <string name="salida_listo_sin_permiso">Location permission needed</string>
+    <string name="salida_dar_permiso">Allow location</string>
 </resources>

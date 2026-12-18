@@ -55,12 +55,12 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -75,6 +75,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.nativeCanvas
+import kotlin.math.max
 import kotlin.math.min
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -117,8 +118,8 @@ class MonitoVista(
 )
 
 private sealed class Fase {
-    object Permisos : Fase()
-    object Lista : Fase()
+    /** Ready: the live layout with a start button; GPS warms up but nothing is recorded. */
+    object Listo : Fase()
     class Bateria(val volver: Fase) : Fase()
     class Recuperar(val carpeta: CarpetaSalida, val estado: EstadoSalida) : Fase()
     object Curso : Fase()
@@ -129,14 +130,20 @@ private sealed class Fase {
 class SalidaActivity : ComponentActivity() {
     override fun attachBaseContext(newBase: Context) = super.attachBaseContext(IdiomaApp.envolver(newBase))
 
-    private var fase by mutableStateOf<Fase>(Fase.Lista)
+    private var fase by mutableStateOf<Fase>(Fase.Listo)
     private var permisoNegado by mutableStateOf(false)
     private var sinNotificaciones by mutableStateOf(false)
+    private var conPermiso by mutableStateOf(false)
+    private var pidioPermiso = false
+    private var visible = false
+    private var fixListo by mutableStateOf<FixListo?>(null)
+    private val escucha by lazy { EscuchaListo(this) { fixListo = it } }
 
     private val pedirPermisos =
         registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r ->
             permisoNegado = r[Manifest.permission.ACCESS_FINE_LOCATION] != true
             sinNotificaciones = Build.VERSION.SDK_INT >= 33 && r[Manifest.permission.POST_NOTIFICATIONS] == false
+            conPermiso = ServicioSalida.tienePermiso(this)
             decidir()
         }
 
@@ -176,7 +183,27 @@ class SalidaActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        if (fase is Fase.Permisos) decidir() // volvió de Ajustes
+        val antes = conPermiso
+        conPermiso = ServicioSalida.tienePermiso(this)
+        if (conPermiso != antes) permisoNegado = false // came back from Settings
+        sincronizarEscucha()
+    }
+
+    override fun onStart() {
+        super.onStart()
+        visible = true
+        sincronizarEscucha()
+    }
+
+    override fun onStop() {
+        visible = false
+        sincronizarEscucha()
+        super.onStop()
+    }
+
+    /** Ready-screen location updates run only while this screen is the ready one, visible and permitted. */
+    private fun sincronizarEscucha() {
+        if (visible && fase is Fase.Listo && ServicioSalida.tienePermiso(this)) escucha.iniciar() else escucha.detener()
     }
 
     // ---------- Decisiones ----------
@@ -205,16 +232,13 @@ class SalidaActivity : ComponentActivity() {
                 }
             }
         }
-        if (!ServicioSalida.tienePermiso(this)) {
-            fase = Fase.Permisos
-            return
+        fase = Fase.Listo
+        conPermiso = ServicioSalida.tienePermiso(this)
+        if (!conPermiso && !pidioPermiso) { // no explanatory screen: the system dialog right away
+            pidioPermiso = true
+            pedir()
         }
-        fase = Fase.Lista
-        val prefs = getSharedPreferences("salida", Context.MODE_PRIVATE)
-        if (!prefs.getBoolean("bateria_vista", false)) {
-            prefs.edit().putBoolean("bateria_vista", true).apply()
-            fase = Fase.Bateria(Fase.Lista)
-        }
+        sincronizarEscucha()
     }
 
     private fun datosDe(c: CarpetaSalida, e: EstadoSalida): DatosResumen {
@@ -237,9 +261,10 @@ class SalidaActivity : ComponentActivity() {
 
     private fun empezar() {
         if (!ServicioSalida.tienePermiso(this)) {
-            fase = Fase.Permisos
+            if (permisoNegado) abrirAjustes() else pedir()
             return
         }
+        escucha.detener()
         val ahora = System.currentTimeMillis()
         val estado = EstadoSalida(UUID.randomUUID().toString(), ahora, java.time.ZoneId.systemDefault().id)
         val carpeta = CarpetaSalida(File(CarpetaSalida.raiz(filesDir), estado.id))
@@ -252,7 +277,7 @@ class SalidaActivity : ComponentActivity() {
 
     private fun seguirRecuperada(c: CarpetaSalida, e: EstadoSalida) {
         if (!ServicioSalida.tienePermiso(this)) {
-            fase = Fase.Permisos
+            if (permisoNegado) abrirAjustes() else pedir()
             return
         }
         val puntos = c.leerPuntos()
@@ -312,11 +337,11 @@ class SalidaActivity : ComponentActivity() {
     private fun Contenido() {
         Column(Modifier.fillMaxSize().background(Fondo).systemBarsPadding().padding(horizontal = 24.dp)) {
             TextButton(onClick = { irAApp() }) {
-                Text(stringResource(R.string.salida_ir_app), color = Tinta2, fontSize = 14.sp)
+                Text(stringResource(if (fase is Fase.Listo) R.string.salida_volver else R.string.salida_ir_app), color = Tinta2, fontSize = 14.sp)
             }
+            LaunchedEffect(fase) { sincronizarEscucha() }
             when (val f = fase) {
-                Fase.Permisos -> PantallaPermisos()
-                Fase.Lista -> PantallaLista()
+                Fase.Listo -> PantallaListo()
                 is Fase.Bateria -> PantallaBateria(f)
                 is Fase.Recuperar -> PantallaRecuperar(f)
                 Fase.Curso -> PantallaCurso()
@@ -324,42 +349,6 @@ class SalidaActivity : ComponentActivity() {
                 is Fase.Subida -> PantallaSubida(f.datos)
             }
         }
-    }
-
-    @Composable
-    private fun PantallaPermisos() = Centrado {
-        Titulo(stringResource(R.string.salida_permisos_titulo))
-        Parrafo(stringResource(R.string.salida_permisos_ubicacion))
-        if (Build.VERSION.SDK_INT >= 33) Parrafo(stringResource(R.string.salida_permisos_notif))
-        if (permisoNegado) {
-            Spacer(Modifier.height(8.dp))
-            Text(stringResource(R.string.salida_permiso_negado), color = Aviso, textAlign = TextAlign.Center)
-            Spacer(Modifier.height(12.dp))
-            Lleno(stringResource(R.string.salida_ir_ajustes)) { abrirAjustes() }
-            Spacer(Modifier.height(8.dp))
-            Contorno(stringResource(R.string.salida_permisos_continuar)) { pedir() }
-        } else {
-            Spacer(Modifier.height(16.dp))
-            Lleno(stringResource(R.string.salida_permisos_continuar)) { pedir() }
-        }
-        Spacer(Modifier.height(8.dp))
-        TextButton(onClick = { finish() }) { Text(stringResource(R.string.salida_cerrar), color = Tinta2) }
-    }
-
-    @Composable
-    private fun PantallaLista() = Centrado {
-        Titulo(stringResource(R.string.salida_lista_titulo))
-        if (sinNotificaciones) {
-            Text(stringResource(R.string.salida_notif_negada), color = Tinta2, textAlign = TextAlign.Center, fontSize = 13.sp)
-            Spacer(Modifier.height(12.dp))
-        }
-        Spacer(Modifier.height(16.dp))
-        Lleno(stringResource(R.string.salida_empezar)) { empezar() }
-        Spacer(Modifier.height(8.dp))
-        TextButton(onClick = { abrirBateria() }) {
-            Text(stringResource(R.string.salida_bateria_link), color = Tinta2, fontSize = 13.sp)
-        }
-        TextButton(onClick = { finish() }) { Text(stringResource(R.string.salida_cerrar), color = Tinta2) }
     }
 
     @Composable
@@ -400,7 +389,140 @@ class SalidaActivity : ComponentActivity() {
         }
         val trazo = remember(vista.version) { salida.vivo.trazoCopia() }
         val pausado = vista.estado.pausado
-        // Local monito overlay (S4): only with a usable package; otherwise the native one is drawn.
+        val marcha = Marchas.de(pausado, vista.ritmoRealSKm, vista.ultimoMovMs, ahora)
+        MonitoEleccion(marcha, trazo) { monito ->
+            Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+                Marcador(
+                    vista.estado.tiempoActivoMs(ahora), vista.distanciaM, pausado,
+                    MapaSalida.senal(
+                        vista.ultimaPrecisionM.takeIf { vista.ultimoFixMs > 0L },
+                        if (vista.ultimoFixMs > 0L) ahora - vista.ultimoFixMs else null,
+                    ),
+                )
+                // Altura fija: el ritmo (de corrida) y el aviso de km tienen su ranura aunque no se muestren.
+                Box1(Modifier.height(28.dp)) {
+                    if (vista.ritmoSKm != null) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                            Text(
+                                stringResource(R.string.salida_ritmo_ahora, FormatoSalida.ritmoOVacio(vista.ritmoSKm)),
+                                color = Tinta2, fontSize = 14.sp,
+                            )
+                            Text(
+                                stringResource(R.string.salida_ritmo_promedio, FormatoSalida.ritmoOVacio(vista.ritmoPromSKm)),
+                                color = Tinta2, fontSize = 14.sp,
+                            )
+                        }
+                    }
+                }
+                var avisoKm by remember { mutableStateOf<ParcialKm?>(null) }
+                val kmNuevo = vista.ultimoKm
+                LaunchedEffect(kmNuevo?.numero) {
+                    if (kmNuevo != null) {
+                        avisoKm = kmNuevo
+                        delay(4_000)
+                        avisoKm = null
+                    }
+                }
+                Box1(Modifier.height(24.dp)) {
+                    avisoKm?.let {
+                        Text(
+                            stringResource(R.string.salida_km_aviso, it.numero, FormatoSalida.parcialKm(it.ms)),
+                            color = Acento, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+                DibujoCaminito(
+                    trazo, Modifier.weight(1f).fillMaxWidth(), vivo = true,
+                    marcha = marcha, monito = monito,
+                )
+                Spacer(Modifier.height(12.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Contorno(
+                        stringResource(if (pausado) R.string.salida_seguir else R.string.salida_pausa),
+                        Modifier.weight(1f),
+                    ) { if (pausado) salida.seguir() else salida.pausar() }
+                    Lleno(stringResource(R.string.salida_terminar), Modifier.weight(1f)) { confirmar = true }
+                }
+                TextButton(onClick = { abrirBateria() }) {
+                    Text(stringResource(R.string.salida_bateria_link), color = Tinta2, fontSize = 13.sp)
+                }
+            }
+        }
+        if (confirmar) {
+            AlertDialog(
+                onDismissRequest = { confirmar = false },
+                title = { Text(stringResource(R.string.salida_confirma_titulo)) },
+                confirmButton = {
+                    TextButton(onClick = { confirmar = false; terminar() }) {
+                        Text(stringResource(R.string.salida_terminar), color = Acento)
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { confirmar = false }) {
+                        Text(stringResource(R.string.salida_cancelar), color = Tinta2)
+                    }
+                },
+                containerColor = Superficie, titleContentColor = Tinta,
+            )
+        }
+    }
+
+    /**
+     * Ready state: the live layout (clock at 0:00, 0.0 km, map centered on the current fix, monito) with a start button
+     * where the live controls go. Location updates here only warm up the GPS; nothing is recorded until ▶.
+     * Every note has a fixed slot, so the layout never changes height.
+     */
+    @Composable
+    private fun PantallaListo() {
+        var ahora by remember { mutableLongStateOf(System.currentTimeMillis()) }
+        LaunchedEffect(Unit) {
+            while (true) {
+                ahora = System.currentTimeMillis()
+                delay(1_000)
+            }
+        }
+        val fix = fixListo
+        val trazo = remember(fix) { listOfNotNull(fix?.punto) }
+        val senal = MapaSalida.senal(fix?.punto?.precision, fix?.let { ahora - it.tomadoMs })
+        MonitoEleccion(Marcha.QUIETO, trazo) { monito ->
+            Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+                Marcador(0L, 0.0, false, senal)
+                Box1(Modifier.height(28.dp)) {
+                    if (!conPermiso) {
+                        Text(stringResource(R.string.salida_listo_sin_permiso), color = Aviso, fontSize = 14.sp, textAlign = TextAlign.Center, maxLines = 1)
+                    } else if (senal != SenalGps.BUENA) {
+                        Text(stringResource(R.string.salida_buscando_gps), color = Tinta2, fontSize = 14.sp, maxLines = 1)
+                    }
+                }
+                Box1(Modifier.height(24.dp)) {
+                    if (sinNotificaciones) {
+                        Text(stringResource(R.string.salida_notif_negada), color = Tinta2, textAlign = TextAlign.Center, fontSize = 11.sp, lineHeight = 12.sp, maxLines = 2)
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+                DibujoCaminito(trazo, Modifier.weight(1f).fillMaxWidth(), vivo = true, marcha = Marcha.QUIETO, monito = monito)
+                Spacer(Modifier.height(12.dp))
+                Lleno("▶  " + stringResource(R.string.salida_empezar)) { empezar() }
+                TextButton(onClick = { if (conPermiso) abrirBateria() else if (permisoNegado) abrirAjustes() else pedir() }) {
+                    Text(
+                        stringResource(
+                            when {
+                                conPermiso -> R.string.salida_bateria_link
+                                permisoNegado -> R.string.salida_ir_ajustes
+                                else -> R.string.salida_dar_permiso
+                            },
+                        ),
+                        color = if (conPermiso) Tinta2 else Acento, fontSize = 13.sp,
+                    )
+                }
+            }
+        }
+    }
+
+    /** Local monito overlay (S4) state plus the zone picker dialog; [contenido] gets the monito view (null = native monito). */
+    @Composable
+    private fun MonitoEleccion(marcha: Marcha, trazo: List<PuntoGps>, contenido: @Composable (MonitoVista?) -> Unit) {
         val carpetaMonito = remember { MonitoPaquete.carpeta(applicationContext) }
         val recarga by MonitoPaquete.version.collectAsState()
         val datosMonito = remember(recarga) { if (carpetaMonito.listo()) carpetaMonito.datos() else null }
@@ -408,7 +530,6 @@ class SalidaActivity : ComponentActivity() {
         var zonaGuardada by remember { mutableStateOf(prefsMonito.getString("zona", null)) }
         var overlayListo by remember(recarga) { mutableStateOf(false) }
         var eligiendo by remember { mutableStateOf(false) }
-        val marcha = Marchas.de(pausado, vista.ritmoRealSKm, vista.ultimoMovMs, ahora)
         val mira = remember { intArrayOf(1) }.also { it[0] = Lados.de(Caminito.aMetros(Caminito.suavizar(trazo)), it[0]) }[0]
         val monito = datosMonito?.let { d ->
             MonitoVista(
@@ -416,77 +537,7 @@ class SalidaActivity : ComponentActivity() {
                 overlayListo, { overlayListo = it }, if (ReglasMonito.hayQueElegir(d)) ({ eligiendo = true }) else null,
             )
         }
-
-        Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Spacer(Modifier.height(24.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    FormatoSalida.tiempo(vista.estado.tiempoActivoMs(ahora)),
-                    color = Tinta, fontSize = 64.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false,
-                )
-                Spacer(Modifier.width(8.dp))
-                SemaforoGps(
-                    MapaSalida.senal(
-                        vista.ultimaPrecisionM.takeIf { vista.ultimoFixMs > 0L },
-                        if (vista.ultimoFixMs > 0L) ahora - vista.ultimoFixMs else null,
-                    ),
-                )
-            }
-            if (pausado) Text(stringResource(R.string.salida_en_pausa), color = Acento, fontSize = 16.sp)
-            Spacer(Modifier.height(8.dp))
-            Row(verticalAlignment = Alignment.Bottom) {
-                Text(FormatoSalida.distancia(vista.distanciaM), color = Tinta, fontSize = 36.sp, fontWeight = FontWeight.SemiBold)
-                Text(" km", color = Tinta2, fontSize = 18.sp, modifier = Modifier.padding(bottom = 5.dp))
-            }
-            // Altura fija: el ritmo (de corrida) y el aviso de km tienen su ranura aunque no se muestren.
-            Box1(Modifier.height(28.dp)) {
-                if (vista.ritmoSKm != null) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                        Text(
-                            stringResource(R.string.salida_ritmo_ahora, FormatoSalida.ritmoOVacio(vista.ritmoSKm)),
-                            color = Tinta2, fontSize = 14.sp,
-                        )
-                        Text(
-                            stringResource(R.string.salida_ritmo_promedio, FormatoSalida.ritmoOVacio(vista.ritmoPromSKm)),
-                            color = Tinta2, fontSize = 14.sp,
-                        )
-                    }
-                }
-            }
-            var avisoKm by remember { mutableStateOf<ParcialKm?>(null) }
-            val kmNuevo = vista.ultimoKm
-            LaunchedEffect(kmNuevo?.numero) {
-                if (kmNuevo != null) {
-                    avisoKm = kmNuevo
-                    delay(4_000)
-                    avisoKm = null
-                }
-            }
-            Box1(Modifier.height(24.dp)) {
-                avisoKm?.let {
-                    Text(
-                        stringResource(R.string.salida_km_aviso, it.numero, FormatoSalida.parcialKm(it.ms)),
-                        color = Acento, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
-                    )
-                }
-            }
-            Spacer(Modifier.height(12.dp))
-            DibujoCaminito(
-                trazo, Modifier.weight(1f).fillMaxWidth(), vivo = true,
-                marcha = marcha, monito = monito,
-            )
-            Spacer(Modifier.height(12.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Contorno(
-                    stringResource(if (pausado) R.string.salida_seguir else R.string.salida_pausa),
-                    Modifier.weight(1f),
-                ) { if (pausado) salida.seguir() else salida.pausar() }
-                Lleno(stringResource(R.string.salida_terminar), Modifier.weight(1f)) { confirmar = true }
-            }
-            TextButton(onClick = { abrirBateria() }) {
-                Text(stringResource(R.string.salida_bateria_link), color = Tinta2, fontSize = 13.sp)
-            }
-        }
+        contenido(monito)
         if (eligiendo && datosMonito != null) {
             val actual = ReglasMonito.zonaElegida(zonaGuardada, datosMonito)
             AlertDialog(
@@ -515,22 +566,25 @@ class SalidaActivity : ComponentActivity() {
                 containerColor = Superficie, titleContentColor = Tinta,
             )
         }
-        if (confirmar) {
-            AlertDialog(
-                onDismissRequest = { confirmar = false },
-                title = { Text(stringResource(R.string.salida_confirma_titulo)) },
-                confirmButton = {
-                    TextButton(onClick = { confirmar = false; terminar() }) {
-                        Text(stringResource(R.string.salida_terminar), color = Acento)
-                    }
-                },
-                dismissButton = {
-                    TextButton(onClick = { confirmar = false }) {
-                        Text(stringResource(R.string.salida_cancelar), color = Tinta2)
-                    }
-                },
-                containerColor = Superficie, titleContentColor = Tinta,
+    }
+
+    /** Clock + GPS light + distance, shared by the ready and live screens. */
+    @Composable
+    private fun Marcador(tiempoMs: Long, distanciaM: Double, pausado: Boolean, senal: SenalGps) {
+        Spacer(Modifier.height(24.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                FormatoSalida.tiempo(tiempoMs),
+                color = Tinta, fontSize = 64.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false,
             )
+            Spacer(Modifier.width(8.dp))
+            SemaforoGps(senal)
+        }
+        if (pausado) Text(stringResource(R.string.salida_en_pausa), color = Acento, fontSize = 16.sp)
+        Spacer(Modifier.height(8.dp))
+        Row(verticalAlignment = Alignment.Bottom) {
+            Text(FormatoSalida.distancia(distanciaM), color = Tinta, fontSize = 36.sp, fontWeight = FontWeight.SemiBold)
+            Text(" km", color = Tinta2, fontSize = 18.sp, modifier = Modifier.padding(bottom = 5.dp))
         }
     }
 
@@ -694,15 +748,23 @@ class SalidaActivity : ComponentActivity() {
         val libreX = (tam.width - 2 * margen).toDouble().coerceAtLeast(1.0)
         val libreY = (tam.height - 2 * margen).toDouble().coerceAtLeast(1.0)
         val auto = if (vivo && tam == IntSize.Zero) encuadreVivo.actual else if (vivo) encuadreVivo.actualizar(m, libreX, libreY) else Caminito.ajustar(m, libreX, libreY)
-        // Pinch zoom on top of the auto framing (ZoomMapa); z == 1 is the auto framing.
-        var zoom by remember { mutableDoubleStateOf(1.0) }
-        var gesto by remember { mutableStateOf(false) }
+        // Pinch zoom + pan on top of the auto framing (ZoomMapa / VistaMapa); z == 1 without pan is the auto framing.
+        // Live: auto follows the runner; once the person pans, the centre stays where they left it until «Center».
+        var vista by remember { mutableStateOf(VistaMapa.AUTO) }
+        val gesto = remember { mutableStateOf(false) }
         val zMax = ZoomMapa.zoomMax(auto.ladoM, libreX, libreY, tam.width.toDouble())
-        val z = zoom.coerceIn(1.0, zMax).let { if (it < ZoomMapa.UMBRAL_AUTO) 1.0 else it }
-        val enZoom = ZoomMapa.activo(z)
-        val seguir = if (vivo && enZoom) m.lastOrNull() else null
-        val objetivo = Encuadre(seguir?.x ?: auto.cx, seguir?.y ?: auto.cy, ZoomMapa.lado(auto.ladoM, z, zMax))
-        val anim: androidx.compose.animation.core.AnimationSpec<Float> = if (gesto) androidx.compose.animation.core.snap() else tween(300)
+        val z = vista.zoom.coerceIn(ZoomMapa.ZOOM_MIN, max(1.0, zMax))
+        val ladoObjetivo = ZoomMapa.lado(auto.ladoM, z, zMax)
+        val pxPorM = min(libreX, libreY) / ladoObjetivo
+        val seguir = if (vivo && !vista.conPan && z != 1.0) m.lastOrNull() else null
+        var cxObj = vista.panX ?: seguir?.x ?: auto.cx
+        var cyObj = vista.panY ?: seguir?.y ?: auto.cy
+        if (vista.conPan && m.isNotEmpty()) {
+            cxObj = ZoomMapa.limitarCentro(cxObj, m.minOf { it.x }, m.maxOf { it.x }, tam.width / 2.0 / pxPorM)
+            cyObj = ZoomMapa.limitarCentro(cyObj, m.minOf { it.y }, m.maxOf { it.y }, tam.height / 2.0 / pxPorM)
+        }
+        val objetivo = Encuadre(cxObj, cyObj, ladoObjetivo)
+        val anim: androidx.compose.animation.core.AnimationSpec<Float> = if (gesto.value) androidx.compose.animation.core.snap() else tween(300)
         val cx by animateFloatAsState(objetivo.cx.toFloat(), anim, label = "cx")
         val cy by animateFloatAsState(objetivo.cy.toFloat(), anim, label = "cy")
         val lado by animateFloatAsState(objetivo.ladoM.toFloat(), anim, label = "lado")
@@ -720,7 +782,12 @@ class SalidaActivity : ComponentActivity() {
         )
         val overlayListo = monito != null && monito.listo
         Box(modifier.clip(RoundedCornerShape(16.dp)).background(Superficie)) {
-        val zMaxActual = rememberUpdatedState(zMax)
+        // Latest-state callbacks for the single gesture detector (its pointerInput block never restarts).
+        val alGesto = rememberUpdatedState<(Double, Offset) -> Unit> { escala, pan ->
+            vista = vista.gesto(escala, zMax, cxObj, cyObj, pan.x.toDouble(), pan.y.toDouble(), pxPorM)
+        }
+        val alFin = rememberUpdatedState<() -> Unit> { vista = vista.alTerminar(zMax) }
+        val alDobleToque = rememberUpdatedState<() -> Unit> { vista = VistaMapa.AUTO }
         if (BuildConfig.HAS_MAPS_KEY && m.isNotEmpty() && tam != IntSize.Zero) {
             // Street map behind the canvas; same center and metres-per-dp as the canvas projection.
             val origen = suave.first()
@@ -733,22 +800,7 @@ class SalidaActivity : ComponentActivity() {
         }
         Canvas(
             Modifier.fillMaxSize().onSizeChanged { tam = it }
-                .pointerInput(Unit) {
-                    detectTransformGestures { _, _, factor, _ ->
-                        if (factor != 1f) {
-                            gesto = true
-                            zoom = ZoomMapa.aplicar(zoom, factor.toDouble(), zMaxActual.value)
-                        }
-                    }
-                }
-                .pointerInput(Unit) {
-                    awaitEachGesture {
-                        awaitFirstDown(requireUnconsumed = false)
-                        do { val e = awaitPointerEvent() } while (e.changes.any { it.pressed })
-                        gesto = false
-                    }
-                }
-                .pointerInput(Unit) { detectTapGestures(onDoubleTap = { zoom = 1.0 }) },
+                .pointerInput(Unit) { detectarMapa(gesto, alGesto, alFin, alDobleToque) },
         ) {
             if (m.isEmpty()) return@Canvas
             val xy = Caminito.aPantalla(m, Encuadre(cx.toDouble(), cy.toDouble(), lado.toDouble()), size.width, size.height, margen)
@@ -793,11 +845,11 @@ class SalidaActivity : ComponentActivity() {
                 dibujarMonito(PoseMonito.de(marcha, fase), Offset(fin.first, fin.second), 44.dp.toPx() / PoseMonito.ALTO, mira)
             }
         }
-        // «Ver todo»: fixed slot (always laid out, only drawn while zoomed in) so the layout never changes height.
+        // «Center» (live) / «Show all» (summary): fixed slot, always laid out, only drawn once the view is not the auto one.
         Box(Modifier.align(Alignment.TopEnd).padding(8.dp).width(88.dp).height(32.dp)) {
-            if (enZoom) {
-                TextButton(onClick = { zoom = 1.0 }, Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)) {
-                    Text(stringResource(R.string.salida_ver_todo), color = Tinta2, fontSize = 12.sp)
+            if (!vista.esAuto) {
+                TextButton(onClick = { vista = VistaMapa.AUTO }, Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)) {
+                    Text(stringResource(if (vivo) R.string.salida_centrar else R.string.salida_ver_todo), color = Tinta2, fontSize = 12.sp)
                 }
             }
         }
@@ -885,5 +937,55 @@ class SalidaActivity : ComponentActivity() {
             modifier = modifier.height(52.dp),
             colors = ButtonDefaults.outlinedButtonColors(contentColor = Tinta),
         ) { Text(texto, fontSize = 16.sp) }
+    }
+}
+
+/**
+ * One detector for the whole map: pinch (accumulated freely, snapped to auto only when the fingers lift), one-finger
+ * pan (after the touch slop) and double tap (back to auto). A single pointerInput so nothing eats the pinch.
+ */
+private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.detectarMapa(
+    gesto: androidx.compose.runtime.MutableState<Boolean>,
+    alGesto: androidx.compose.runtime.State<(Double, Offset) -> Unit>,
+    alFin: androidx.compose.runtime.State<() -> Unit>,
+    alDobleToque: androidx.compose.runtime.State<() -> Unit>,
+) {
+    val holgura = viewConfiguration.touchSlop
+    var ultimoToque = -1_000_000L
+    var ultimaPos = Offset.Zero
+    awaitEachGesture {
+        val abajo = awaitFirstDown(requireUnconsumed = false)
+        gesto.value = true
+        var recorrido = Offset.Zero
+        var moviendo = false
+        var varios = false
+        var ultimoMs = abajo.uptimeMillis
+        do {
+            val e = awaitPointerEvent()
+            ultimoMs = e.changes.maxOf { it.uptimeMillis }
+            if (e.changes.count { it.pressed } > 1) varios = true
+            val escala = e.calculateZoom()
+            val pan = e.calculatePan()
+            if (!moviendo && !varios) {
+                recorrido += pan
+                if (recorrido.getDistance() > holgura) moviendo = true
+            }
+            if (moviendo || varios) {
+                alGesto.value(escala.toDouble(), pan)
+                e.changes.forEach { if (it.positionChanged()) it.consume() }
+            }
+        } while (e.changes.any { it.pressed })
+        gesto.value = false
+        if (moviendo || varios) {
+            alFin.value()
+        } else if (ultimoMs - abajo.uptimeMillis < 300) {
+            if (abajo.uptimeMillis - ultimoToque < 300 && (abajo.position - ultimaPos).getDistance() < holgura * 6) {
+                ultimoToque = -1_000_000L
+                alDobleToque.value()
+            } else {
+                ultimoToque = ultimoMs
+                ultimaPos = abajo.position
+            }
+        }
     }
 }
