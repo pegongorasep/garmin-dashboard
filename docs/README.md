@@ -3,6 +3,7 @@
 Vigentes:
 
 - `REQUISITOS_NATIVA.md` y `PLAN_NATIVA.md`: apps nativas (Android primero, luego iOS) y registro abierto.
+- `CONTRATO_APP.md`: la frontera completa entre las apps nativas y la web/servidor.
 
 - `PLAN_DEUDA_Y_SEMANA.md`: plan en curso (deuda técnica y semana).
 - `PLAN_LIMPIEZA_2.md`: plan en curso (revisión técnica: hora por persona, utilerías, pasos con nombre).

@@ -6,7 +6,7 @@ import android.os.Handler
 import android.os.Looper
 import android.webkit.JavascriptInterface
 
-/** Puente `AhiApp` para la web. Solo se agrega al WebView; la página se verifica al cargar. */
+/** The `AhiApp` JS bridge: part of the app↔web contract (docs/CONTRATO_APP.md). Add a function only there and in iOS too. */
 class PuenteJs(
     private val contexto: Context,
     private val urlActual: () -> String?,
