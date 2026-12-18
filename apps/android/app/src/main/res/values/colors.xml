@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Colores de diseno/tokens.json: page (oscuro) y accent (oscuro). -->
+    <color name="marca_fondo">#111a24</color>
+    <color name="marca_acento">#52cfc2</color>
+</resources>

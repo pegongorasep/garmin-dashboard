@@ -1,0 +1,220 @@
+package com.ahilallevas.app
+
+import android.annotation.SuppressLint
+import android.app.DownloadManager
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Bundle
+import android.os.Environment
+import android.provider.MediaStore
+import android.webkit.CookieManager
+import android.webkit.URLUtil
+import android.webkit.ValueCallback
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.OnBackPressedCallback
+import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.core.content.FileProvider
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import java.io.File
+
+class MainActivity : ComponentActivity() {
+    private var webView: WebView? = null
+    private var selector: ValueCallback<Array<Uri>>? = null
+    private var fotoCamara: Uri? = null
+
+    private val elegirArchivo =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+            val cb = selector ?: return@registerForActivityResult
+            selector = null
+            var uris: Array<Uri>? = null
+            if (r.resultCode == RESULT_OK) {
+                val datos = r.data
+                uris = when {
+                    datos?.clipData != null -> {
+                        val clip = datos.clipData!!
+                        Array(clip.itemCount) { clip.getItemAt(it).uri }
+                    }
+                    datos?.data != null -> arrayOf(datos.data!!)
+                    fotoCamara != null -> arrayOf(fotoCamara!!)
+                    else -> null
+                }
+            }
+            fotoCamara = null
+            cb.onReceiveValue(uris)
+        }
+
+    @SuppressLint("SetJavaScriptEnabled", "JavascriptInterface")
+    override fun onCreate(savedInstanceState: Bundle?) {
+        installSplashScreen()
+        super.onCreate(savedInstanceState)
+
+        setContent {
+            AndroidView(
+                modifier = Modifier.fillMaxSize(),
+                factory = { ctx -> crearWebView(ctx, savedInstanceState) },
+            )
+        }
+
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                val w = webView
+                if (w != null && w.canGoBack()) {
+                    w.goBack()
+                } else {
+                    isEnabled = false
+                    onBackPressedDispatcher.onBackPressed()
+                }
+            }
+        })
+    }
+
+    @SuppressLint("SetJavaScriptEnabled", "JavascriptInterface")
+    private fun crearWebView(ctx: Context, estado: Bundle?): WebView {
+        val base = BuildConfig.BASE_URL
+        val w = WebView(ctx)
+        webView = w
+        with(w.settings) {
+            javaScriptEnabled = true
+            domStorageEnabled = true
+            mediaPlaybackRequiresUserGesture = false
+            mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+            userAgentString = Urls.userAgent(userAgentString, BuildConfig.VERSION_NAME)
+        }
+        CookieManager.getInstance().apply {
+            setAcceptCookie(true)
+            setAcceptThirdPartyCookies(w, false)
+        }
+        w.addJavascriptInterface(PuenteJs(applicationContext, { w.url }, base), "AhiApp")
+
+        w.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                val url = request.url.toString()
+                if (Urls.esInterna(url, base)) return false
+                abrirFuera(request.url)
+                return true
+            }
+        }
+        w.webChromeClient = object : WebChromeClient() {
+            override fun onShowFileChooser(
+                view: WebView,
+                callback: ValueCallback<Array<Uri>>,
+                params: FileChooserParams,
+            ): Boolean {
+                selector?.onReceiveValue(null)
+                selector = callback
+                return try {
+                    elegirArchivo.launch(armarSelector(params))
+                    true
+                } catch (e: ActivityNotFoundException) {
+                    selector = null
+                    callback.onReceiveValue(null)
+                    false
+                }
+            }
+        }
+        w.setDownloadListener { url, userAgent, contentDisposition, mimeType, _ ->
+            descargar(url, userAgent, contentDisposition, mimeType)
+        }
+
+        if (estado != null) w.restoreState(estado) else w.loadUrl(base)
+        return w
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        webView?.saveState(outState)
+    }
+
+    override fun onPause() {
+        CookieManager.getInstance().flush()
+        super.onPause()
+    }
+
+    override fun onDestroy() {
+        selector?.onReceiveValue(null)
+        selector = null
+        super.onDestroy()
+    }
+
+    private fun abrirFuera(uri: Uri) {
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, uri))
+        } catch (e: ActivityNotFoundException) {
+            Toast.makeText(this, uri.toString(), Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    /** Galería y, si la página pide imagen (accept o capture), también la cámara. */
+    private fun armarSelector(params: WebChromeClient.FileChooserParams): Intent {
+        val tipos = params.acceptTypes.filter { it.isNotBlank() }
+        val pideImagen = tipos.isEmpty() || tipos.any { it.startsWith("image") }
+        val soloImagen = tipos.isNotEmpty() && tipos.all { it.startsWith("image") }
+
+        val contenido = Intent(Intent.ACTION_GET_CONTENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = if (soloImagen) "image/*" else "*/*"
+            if (tipos.size > 1 || (tipos.isNotEmpty() && !soloImagen)) {
+                putExtra(Intent.EXTRA_MIME_TYPES, tipos.toTypedArray())
+            }
+            putExtra(
+                Intent.EXTRA_ALLOW_MULTIPLE,
+                params.mode == WebChromeClient.FileChooserParams.MODE_OPEN_MULTIPLE,
+            )
+        }
+
+        val camara = if (pideImagen) intentCamara() else null
+        // Con capture, la cámara va primero; el selector sigue disponible.
+        return Intent(Intent.ACTION_CHOOSER).apply {
+            putExtra(Intent.EXTRA_INTENT, contenido)
+            putExtra(Intent.EXTRA_TITLE, getString(R.string.elegir_archivo))
+            if (camara != null) putExtra(Intent.EXTRA_INITIAL_INTENTS, arrayOf(camara))
+        }
+    }
+
+    private fun intentCamara(): Intent? {
+        val captura = Intent(MediaStore.ACTION_IMAGE_CAPTURE)
+        if (captura.resolveActivity(packageManager) == null) return null
+        return try {
+            val carpeta = File(cacheDir, "fotos").apply { mkdirs() }
+            val archivo = File.createTempFile("foto_", ".jpg", carpeta)
+            val uri = FileProvider.getUriForFile(this, "$packageName.fotos", archivo)
+            fotoCamara = uri
+            captura.putExtra(MediaStore.EXTRA_OUTPUT, uri)
+            captura.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+            captura
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    private fun descargar(url: String, userAgent: String, disposicion: String?, mime: String?) {
+        try {
+            val nombre = URLUtil.guessFileName(url, disposicion, mime)
+            val cookie = CookieManager.getInstance().getCookie(url)
+            val pedido = DownloadManager.Request(Uri.parse(url)).apply {
+                setMimeType(mime)
+                addRequestHeader("User-Agent", userAgent)
+                if (cookie != null) addRequestHeader("Cookie", cookie)
+                setTitle(nombre)
+                setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, nombre)
+            }
+            (getSystemService(DOWNLOAD_SERVICE) as DownloadManager).enqueue(pedido)
+            Toast.makeText(this, R.string.descargando, Toast.LENGTH_SHORT).show()
+        } catch (e: Exception) {
+            abrirFuera(Uri.parse(url))
+        }
+    }
+}

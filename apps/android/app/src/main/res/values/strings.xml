@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Ahí la Llevas</string>
+    <string name="compartir">Compartir</string>
+    <string name="elegir_archivo">Elegir archivo</string>
+    <string name="descargando">Descargando…</string>
+</resources>
