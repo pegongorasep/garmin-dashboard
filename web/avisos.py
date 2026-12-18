@@ -14,7 +14,7 @@ from dashboard import i18n
 
 from .atleta import crudo_de
 from .db import deshacer
-from . import grupos, hora, permisos, push
+from . import grupos, hora, menciones, permisos, push
 from .modelos import Cambio, ChatLeido, Comentario, Grupo, MiembroGrupo, NotificacionEnviada, Usuario, ahora
 
 log = logging.getLogger("web.avisos")
@@ -73,30 +73,47 @@ def comentario(db, settings, autor: Usuario, dueno_id: int, clave: str, mandar=N
         return 0
 
 
-def chat_mensaje(db, settings, autor: Usuario, grupo_id: int, texto: str, *, con_foto: bool = False, mandar=None, mensaje_id: int | None = None) -> int:
+def chat_mensaje(db, settings, autor: Usuario, grupo_id: int, texto: str, *, con_foto: bool = False, mandar=None, mensaje_id: int | None = None,
+                 mencionados: list[int] | None = None) -> int:
     """Un mensaje de persona del chat avisa a los demás miembros del grupo (pausados incluidos: siguen leyendo), menos a quien lo
     silenció, a quien tuvo el chat abierto hace < 30 s y a quien tiene apagado el tipo «chat». Un solo lote de envío (3 s en total).
     Cada mensaje manda su push (clave `chat:<grupo>:<mensaje>`: solo evita repetir el mismo); salen urgentes (`Urgency: high`).
-    `tag` `chat-<id>`: el teléfono muestra una sola notificación por grupo (el sw la renueva con cada mensaje)."""
+    `tag` `chat-<id>`: el teléfono muestra una sola notificación por grupo (el sw la renueva con cada mensaje).
+    A los `mencionados` (ids con ficha ya validada) les llega, en lugar del aviso de chat, uno tipo «mencion» que atraviesa el silencio
+    del chat (no el chat abierto, ni el interruptor «mencion»); `tag` `mencion-<grupo>-<mensaje>`. Los nombres salen sin fichas."""
     try:
         g = db.get(Grupo, grupo_id)
         if g is None:
             return 0
         presente = ahora() - timedelta(seconds=CHAT_PRESENTE_S)
         marca = mensaje_id if mensaje_id is not None else ahora().strftime("%Y%m%d%H%M%S%f")
-        corto = " ".join(texto.split())
-        corto = corto if len(corto) <= CHAT_TEXTO else corto[:CHAT_TEXTO - 1].rstrip() + "…"
+        noms = menciones.nombres(db, grupo_id, menciones.ids_de(texto))
+        quieren = set(mencionados or ())
+        cortos: dict[str, str] = {}
+
+        def corto_en(idioma: str) -> str:
+            if idioma not in cortos:
+                c = " ".join((menciones.armar(texto, noms, idioma)[0] or "").split())
+                cortos[idioma] = c if len(c) <= CHAT_TEXTO else c[:CHAT_TEXTO - 1].rstrip() + "…"
+            return cortos[idioma]
         filas = db.execute(
             select(Usuario, ChatLeido.visto).select_from(MiembroGrupo).join(Usuario, Usuario.id == MiembroGrupo.usuario_id)
             .outerjoin(ChatLeido, (ChatLeido.grupo_id == MiembroGrupo.grupo_id) & (ChatLeido.usuario_id == MiembroGrupo.usuario_id))
-            .where(MiembroGrupo.grupo_id == grupo_id, MiembroGrupo.usuario_id != autor.id,
-                   MiembroGrupo.chat_silenciado.is_(False)).order_by(Usuario.id)).all()
+            .where(MiembroGrupo.grupo_id == grupo_id, MiembroGrupo.usuario_id != autor.id).order_by(Usuario.id)).all()
+        silenciados = set(db.scalars(select(MiembroGrupo.usuario_id).where(
+            MiembroGrupo.grupo_id == grupo_id, MiembroGrupo.chat_silenciado.is_(True))))
         avisos = []
         for u, visto in filas:
             if u.borrado is not None or (visto is not None and visto >= presente):
                 continue
             quien = _de_pila(autor, push.idioma_de(u))
-            t = lambda idioma, quien=quien: (i18n.t("notif.prueba_t", idioma), i18n.t("notif.chat_x", idioma, nombre=quien, grupo=g.nombre, texto=(_texto_foto(idioma, corto) if con_foto else corto)))   # noqa: E731
+            if u.id in quieren:
+                t = lambda idioma, quien=quien: (i18n.t("notif.prueba_t", idioma), i18n.t("notif.mencion_x", idioma, nombre=quien, grupo=g.nombre, texto=(_texto_foto(idioma, corto_en(idioma)) if con_foto else corto_en(idioma))))   # noqa: E731
+                avisos.append(push.Aviso(u, "mencion", t, _url_grupo(u, grupo_id, "/chat"), f"mencion-{grupo_id}-{marca}", f"mencion:{grupo_id}:{marca}", urgente=True))
+                continue
+            if u.id in silenciados:
+                continue
+            t = lambda idioma, quien=quien: (i18n.t("notif.prueba_t", idioma), i18n.t("notif.chat_x", idioma, nombre=quien, grupo=g.nombre, texto=(_texto_foto(idioma, corto_en(idioma)) if con_foto else corto_en(idioma))))   # noqa: E731
             avisos.append(push.Aviso(u, "chat", t, _url_grupo(u, grupo_id, "/chat"), f"chat-{grupo_id}", f"chat:{grupo_id}:{marca}", urgente=True))
         return push.notificar_varios(db, settings, avisos, mandar) if avisos else 0
     except Exception as e:   # noqa: BLE001

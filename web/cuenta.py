@@ -9,7 +9,7 @@ from fastapi.responses import RedirectResponse, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import auth, grupos, push, viaje_estado
+from . import auth, grupos, menciones, push, viaje_estado
 from .deps import actual, formulario, get_db, render
 from .modelos import (ChatMensaje, ChatReaccion, ActividadManual, FotoPerfil, Logro, Ajustes, CacheData, Cambio, ClienteOAuth, CodigoOAuth, Coach, Consentimiento, DatoGarmin, InBody,
                       CodigoLogin, Invitacion, LigaLogin, Plan, Sesion, CuentaBorrada, Subida, TokenOAuth, Usuario, AvisoOculto, Sincronizacion,
@@ -66,7 +66,7 @@ def datos_de(db: Session, u: Usuario) -> dict[str, object]:
         "formatos_vistos.json": [{"tipo": f.tipo, "modelo_leido": f.modelo_leido, "encabezados": f.encabezados, "veces": f.veces,
                                   "primera": _fecha(f.primera), "ultima": _fecha(f.ultima)}
                                  for f in db.scalars(select(FormatoVisto).where(FormatoVisto.usuario_id == u.id).order_by(FormatoVisto.id))],
-        "chat.json": {"mensajes": [{"grupo": c.grupo_id, "texto": c.texto, "fecha": _fecha(c.creado),
+        "chat.json": {"mensajes": [{"grupo": c.grupo_id, "texto": menciones.legible(db, c.grupo_id, c.texto, push.idioma_de(u)), "fecha": _fecha(c.creado),
                                     "foto": None if c.foto_ancho is None else {"ancho": c.foto_ancho, "alto": c.foto_alto}} for c in
                                    db.scalars(select(ChatMensaje).where(ChatMensaje.autor_id == u.id, ChatMensaje.tipo == "persona",
                                                                         ChatMensaje.borrado.is_(False)).order_by(ChatMensaje.id))],

@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 
 from dashboard import i18n
 
-from . import avisos, fotos_chat, grupos
+from . import avisos, fotos_chat, grupos, menciones
 from .db import deshacer
 from .deps import actual, formulario, get_db, settings as get_settings
 from .feed import EMOJIS
@@ -92,8 +92,7 @@ def _err(request: Request, clave: str, status: int):
     return JSONResponse({"error": i18n.t(f"chat.err.{clave}", request.state.idioma)}, status_code=status)
 
 
-def _pila(u: Usuario) -> str:
-    return (u.nombre or "").split()[0] if (u.nombre or "").strip() else (u.apodo or u.correo.split("@")[0])
+_pila = menciones.pila
 
 
 def _miembro(db: Session, usuario: Usuario, gid: int) -> MiembroGrupo | None:
@@ -112,7 +111,8 @@ def _leido(db: Session, gid: int, uid: int) -> ChatLeido:
     return fila
 
 
-def _json(request: Request, usuario: Usuario, admin: bool, m: ChatMensaje, autores: dict, fotos: set, reacc: dict) -> dict | None:
+def _json(request: Request, usuario: Usuario, admin: bool, m: ChatMensaje, autores: dict, fotos: set, reacc: dict,
+          noms: dict | None = None) -> dict | None:
     idioma = request.state.idioma
     if m.tipo == "auto":
         if m.borrado:
@@ -127,10 +127,11 @@ def _json(request: Request, usuario: Usuario, admin: bool, m: ChatMensaje, autor
         return {"id": m.id, "tipo": "auto", "texto": texto, "url": url if isinstance(url, str) and url.startswith("/") else None,
                 "creado": m.creado.isoformat()}
     autor = None if m.borrado else autores.get(m.autor_id)
+    texto, tramos = (None, []) if m.borrado else menciones.armar(m.texto, noms or {}, idioma, usuario.id)
     return {"id": m.id, "tipo": "persona", "yo": m.autor_id == usuario.id,
             "autor": None if autor is None else {"id": autor.id, "nombre": _pila(autor),
                                                   "foto": f"/perfil/foto/{autor.id}" if autor.id in fotos else None},
-            "texto": None if m.borrado else m.texto, "borrado": bool(m.borrado), "creado": m.creado.isoformat(),
+            "texto": texto, **({"menciones": tramos} if tramos else {}), "borrado": bool(m.borrado), "creado": m.creado.isoformat(),
             **({"foto": {"url": f"/api/grupos/{m.grupo_id}/chat/foto/{m.id}", "ancho": m.foto_ancho, "alto": m.foto_alto}}
                if m.foto_clave and not m.borrado else {}),
             "reacciones": [] if m.borrado else reacc.get(m.id, []),
@@ -155,11 +156,12 @@ def _armar(db: Session, request: Request, usuario: Usuario, gid: int, admin: boo
             if uid == usuario.id:
                 propias.setdefault(mid, set()).add(emoji)
     reacc = {mid: [{"emoji": e, "n": c[e], "mia": e in propias.get(mid, set())} for e in EMOJIS if e in c] for mid, c in cuenta.items()}
+    noms = menciones.nombres(db, gid, set().union(*(menciones.ids_de(m.texto) for m in filas if m.tipo == "persona" and not m.borrado)))
     salida = []
     for m in filas:
         if m.tipo == "auto" and m.autor_id in pausados:
             continue
-        j = _json(request, usuario, admin, m, autores, fotos, reacc)
+        j = _json(request, usuario, admin, m, autores, fotos, reacc, noms)
         if j is not None:
             salida.append(j)
     return salida
@@ -241,7 +243,11 @@ def api_chat(gid: int, request: Request, despues: int | None = None, antes: int 
         if fila.visto is None or fila.visto < ahora() - timedelta(seconds=VISTO_CADA_S):   # presencia sin escribir en cada sondeo
             fila.visto = ahora()
     db.commit()
-    return {"mensajes": mensajes, "anteriores": anteriores, "silenciado": bool(miembro.chat_silenciado), "yo": usuario.id,
+    otros = db.scalars(select(Usuario).join(MiembroGrupo, MiembroGrupo.usuario_id == Usuario.id).where(
+        MiembroGrupo.grupo_id == gid, Usuario.id != usuario.id, Usuario.borrado.is_(None)).order_by(Usuario.id)).all()
+    con_foto = grupos.con_foto(db, [u.id for u in otros]) if otros else set()
+    miembros = [{"id": u.id, "nombre": _pila(u), "foto": f"/perfil/foto/{u.id}" if u.id in con_foto else None} for u in otros]
+    return {"mensajes": mensajes, "miembros": miembros, "anteriores": anteriores, "silenciado": bool(miembro.chat_silenciado), "yo": usuario.id,
             "emojis": list(EMOJIS), "max": MAX_TEXTO, "leido": leido}
 
 
@@ -258,6 +264,7 @@ def api_enviar(gid: int, request: Request, form=Depends(formulario), usuario=Dep
         return _err(request, "vacio", 400)
     if len(texto) > MAX_TEXTO:
         return _err(request, "largo", 400)
+    texto, mencionados = menciones.validar(db, gid, texto)
     recientes = db.scalar(select(sa.func.count()).select_from(ChatMensaje).where(
         ChatMensaje.autor_id == usuario.id, ChatMensaje.tipo == "persona", ChatMensaje.creado > ahora() - timedelta(minutes=1)))
     if recientes >= MAX_POR_MINUTO:
@@ -288,7 +295,8 @@ def api_enviar(gid: int, request: Request, form=Depends(formulario), usuario=Dep
     _leido(db, gid, usuario.id).ultimo_id = max(_leido(db, gid, usuario.id).ultimo_id, m.id)   # lo propio no cuenta como sin leer
     db.commit()
     respuesta = _armar(db, request, usuario, gid, miembro.rol == "admin", [m])[0]
-    avisos.chat_mensaje(db, settings, usuario, gid, texto, con_foto=bool(foto), mandar=request.app.state.mandar_push, mensaje_id=m.id)
+    avisos.chat_mensaje(db, settings, usuario, gid, texto, con_foto=bool(foto), mandar=request.app.state.mandar_push, mensaje_id=m.id,
+                       mencionados=mencionados)
     return respuesta
 
 
