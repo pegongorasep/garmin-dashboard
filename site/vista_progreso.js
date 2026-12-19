@@ -190,11 +190,11 @@ function graficaCorridas(d, ancho, id) {
   const { aire, dominio, prog } = contextoPeriodo(d);
   const ref = prog.fc_ref;
   const cfg = {
-    ritmo: { filtro: (r) => r.ritmo_ref_s != null, y: (r) => r.ritmo_ref_s, prom: (r) => r.ritmo_ref_prom_s,
+    ritmo: { filtro: (r) => r.ritmo_ref_s != null, y: (r) => U.pace(r.ritmo_ref_s), prom: (r) => U.pace(r.ritmo_ref_prom_s),
       nota: T("sitio.gc.ritmo_nota", { ref }),
       extra: { fmtY: mmss, invertir: true, etiqueta: T("sitio.gc.ritmo_et", { ref }) },
       vacio: T("sitio.gc.ritmo_vacio"),
-      texto: (r) => T("sitio.gc.ritmo_txt", { f: fechaLarga(r.fecha), r: mmss(r.ritmo_ref_s), ref, fc: r.fc_trote ? T("sitio.gc.trotaste", { v: fmt(r.fc_trote, 0) }) : "" }) },
+      texto: (r) => T("sitio.gc.ritmo_txt", { f: fechaLarga(r.fecha), r: mmss(U.pace(r.ritmo_ref_s)), ref, fc: r.fc_trote ? T("sitio.gc.trotaste", { v: fmt(r.fc_trote, 0) }) : "" }) },
     deriva: { filtro: (r) => r.deriva_pct != null, y: (r) => r.deriva_pct, all: true,
       nota: T("sitio.gc.deriva_nota"),
       extra: { fmtY: (v) => fmt(v, 0), ref: { y: 5, etiqueta: "5 %" }, etiqueta: T("sitio.gc.deriva_et") },
@@ -227,11 +227,11 @@ function graficaVolumen(d, ancho) {
   return h("div", {}, h("p", { class: "nota" }, T("sitio.vol.nota")),
     barChart({ ancho, semanas: barras, clases: ["s1", "walk", "s2"], etiqueta: T("sitio.vol.et"),
       entrenos: semanas.some((s) => (s.entrenos || []).length) ? (b) => b.s.entrenos || [] : null,
-      texto: (b) => T("sitio.vol.txt", { f: fechaLarga(b.inicio), m: fmt(b.s.minutos, 0), plan: b.s.plan_min ? T("sitio.vol.plan", { p: b.s.plan_min }) : "", k: fmt(b.s.km), p: partes(b.s), e: textoEntrenos(b.s.entrenos) }) }),
+      texto: (b) => T("sitio.vol.txt", { f: fechaLarga(b.inicio), m: fmt(b.s.minutos, 0), plan: b.s.plan_min ? T("sitio.vol.plan", { p: b.s.plan_min }) : "", k: fmt(U.dist(b.s.km)), p: partes(b.s), e: textoEntrenos(b.s.entrenos) }) }),
     leyendaIconos(semanas, [[COLOR_CLASE.s1, T("sitio.vol.trote")], [COLOR_CLASE.walk, T("sitio.vol.camina")],
       ...(sueltas ? [[COLOR_CLASE.s2, T("sitio.vol.corrida")]] : []), ["raya", T("sitio.vol.plan_l")]]),
     tablaDatos(sueltas ? [...cols, T("sitio.vol.corrida")] : cols, semanas.slice().reverse().map((s) =>
-      [fechaLarga(s.inicio), fmt(s.minutos, 0), s.plan_min ?? "—", fmt(s.km), fmt(s.min_trote, 0), fmt(s.min_camina, 0),
+      [fechaLarga(s.inicio), fmt(s.minutos, 0), s.plan_min ?? "—", fmt(U.dist(s.km)), fmt(s.min_trote, 0), fmt(s.min_camina, 0),
         ...(sueltas ? [fmt(s.min_sin_desglose || 0, 0)] : [])]), T("sitio.vol.tabla")));
 }
 
@@ -239,10 +239,10 @@ function graficaKm(d, ancho) {
   const semanas = ventanaSemanas((d.progreso || {}).semanas || [], opsDe(d));
   if (!semanas.some((s) => (s.km || 0) > 0)) return DS.estadoVacio({ icono: null, titulo: T("sitio.vol.sin") });
   return h("div", {}, h("p", { class: "nota" }, T("sitio.km.nota")),
-    barChart({ ancho, semanas: semanas.map((s) => ({ inicio: s.inicio, actual: s.actual, valores: [s.km || 0], s })), clases: ["s1"],
+    barChart({ ancho, semanas: semanas.map((s) => ({ inicio: s.inicio, actual: s.actual, valores: [U.dist(s.km || 0)], s })), clases: ["s1"],
       etiqueta: T("sitio.km.et"),
-      texto: (b) => T("sitio.km.txt", { f: fechaLarga(b.inicio), k: fmt(b.s.km) }) }),
-    tablaDatos(T("sitio.km.cols").split(","), semanas.slice().reverse().map((s) => [fechaLarga(s.inicio), fmt(s.km)]), T("sitio.vol.tabla")));
+      texto: (b) => T("sitio.km.txt", { f: fechaLarga(b.inicio), k: fmt(U.dist(b.s.km)) }) }),
+    tablaDatos(T("sitio.km.cols").split(","), semanas.slice().reverse().map((s) => [fechaLarga(s.inicio), fmt(U.dist(s.km))]), T("sitio.vol.tabla")));
 }
 
 function tarjetaCorridasProgreso(d) {
@@ -259,10 +259,10 @@ function tarjetaCorridasProgreso(d) {
 
 function tablaCorridas(corridas) {
   const orden = corridas.slice().sort((a, b) => b.fecha.localeCompare(a.fecha));
-  const celdas = (r) => [fechaLarga(r.fecha), h("span", { class: "con-ico" }, DS.ico(r.icono || (r.carrera ? "medalla" : "correr")), `${r.sesion || "—"}${r.carrera ? T("sitio.tc.carrera") : ""}`), fmt(r.minutos, 0), fmt(r.km),
+  const celdas = (r) => [fechaLarga(r.fecha), h("span", { class: "con-ico" }, DS.ico(r.icono || (r.carrera ? "medalla" : "correr")), `${r.sesion || "—"}${r.carrera ? T("sitio.tc.carrera") : ""}`), fmt(r.minutos, 0), fmt(U.dist(r.km)),
     r.pct_trote == null ? "—" : `${fmt(r.pct_trote, 0)} %`,
-    r.caminadora ? T("sitio.tc.cam") : r.ritmo_trote_s == null ? "—" : mmss(r.ritmo_trote_s),
-    r.ritmo_ref_s == null ? "—" : mmss(r.ritmo_ref_s), r.deriva_pct == null ? "—" : `${fmt(r.deriva_pct, 1)} %`,
+    r.caminadora ? T("sitio.tc.cam") : r.ritmo_trote_s == null ? "—" : mmss(U.pace(r.ritmo_trote_s)),
+    r.ritmo_ref_s == null ? "—" : mmss(U.pace(r.ritmo_ref_s)), r.deriva_pct == null ? "—" : `${fmt(r.deriva_pct, 1)} %`,
     r.fc_prom == null ? "—" : fmt(r.fc_prom, 0), textoEsfuerzo(r) || "—"];
   const cab = T("sitio.tc.cab").split(",");
   return [DS.desplegable({ titulo: T("sitio.tc.ver"), liga: true },
@@ -314,9 +314,9 @@ function datosMarcas(d) {
   return (d.mejores_marcas || []).map((x) => {
     const larga = x.clave === "larga";
     const fecha = fechaConAnio(x.fecha, d.generado);
-    return { icono: x.icono || "medalla", nombre: x.nombre, nueva: !!x.nuevo, valor: larga ? `${fmt(x.distancia_km, 2)} km` : tiempoLargo(x.tiempo_s),
+    return { icono: x.icono || "medalla", nombre: x.nombre, nueva: !!x.nuevo, valor: larga ? `${fmt(U.dist(x.distancia_km), 2)} ${U.label()}` : tiempoLargo(x.tiempo_s),
       fecha: larga ? `${tiempoLargo(x.tiempo_s)} · ${fecha}` : fecha,
-      etiqueta: T("sitio.mc.etiqueta", { n: x.nombre, v: larga ? T("sitio.mc.km_en", { d: fmt(x.distancia_km, 2), t: tiempoLargo(x.tiempo_s) }) : tiempoLargo(x.tiempo_s), f: fecha, nueva: x.nuevo ? T("sitio.mc.nueva") : "" }) };
+      etiqueta: T("sitio.mc.etiqueta", { n: x.nombre, v: larga ? T("sitio.mc.km_en", { d: fmt(U.dist(x.distancia_km), 2), t: tiempoLargo(x.tiempo_s) }) : tiempoLargo(x.tiempo_s), f: fecha, nueva: x.nuevo ? T("sitio.mc.nueva") : "" }) };
   });
 }
 
@@ -353,21 +353,21 @@ function comparacionCarrera(c) {
   const k = c.comparacion;
   if (!k) return null;
   const rel = (v, unidad, menosBueno) => (v === 0 || v == null ? null : `${unidad(Math.abs(v))} ${v < 0 ? menosBueno[0] : menosBueno[1]}`);
-  const partes = [rel(k.dif_tiempo_s, tiempoLargo, [T("sitio.cc.mas_rapido"), T("sitio.cc.mas_lento")]), rel(k.dif_ritmo_s, (s) => `${mmss(s)} /km`, [T("sitio.cc.menos_km"), T("sitio.cc.mas_km")]),
+  const partes = [rel(k.dif_tiempo_s, tiempoLargo, [T("sitio.cc.mas_rapido"), T("sitio.cc.mas_lento")]), rel(k.dif_ritmo_s, (s) => `${mmss(U.pace(s))} ${U.paceLabel()}`, [T("sitio.cc.menos_km"), T("sitio.cc.mas_km")]),
     rel(k.dif_fc, (v) => `${fmt(v, 0)} ${T("sitio.lpm")}`, [T("sitio.cc.menos_fc"), T("sitio.cc.mas_fc")])].filter(Boolean);
   return h("div", {}, h("h3", {}, T("sitio.cc.titulo")),
-    h("p", { class: "nota" }, T("sitio.cc.en", { f: fechaConAnio(k.fecha), d: fmt(k.distancia_km, 2), t: tiempoLargo(k.tiempo_s) })),
+    h("p", { class: "nota" }, T("sitio.cc.en", { f: fechaConAnio(k.fecha), d: fmt(U.dist(k.distancia_km), 2), t: tiempoLargo(k.tiempo_s) })),
     h("p", {}, partes.length ? T("sitio.cc.ahora", { p: partes.join(" · ") }) : T("sitio.cc.igual")));
 }
 
 /** Una carrera como entrada de DS.ranking: fecha, resumen, filas de datos y, abajo, ritmo por km, zonas y comparación. */
 function carreraDetalle(c, abierta) {
-  return { icono: c.icono || "medalla", fecha: fechaLarga(c.fecha), resumen: `${fmt(c.distancia_km, 2)} km · ${tiempoLargo(c.tiempo_s)}`, abierta,
+  return { icono: c.icono || "medalla", fecha: fechaLarga(c.fecha), resumen: `${fmt(U.dist(c.distancia_km), 2)} ${U.label()} · ${tiempoLargo(c.tiempo_s)}`, abierta,
     filas: [
-      filaStat(T("sitio.cd.dist"), `${fmt(c.distancia_km, 2)} km`), filaStat(T("sitio.cd.tiempo"), tiempoLargo(c.tiempo_s)),
-      filaStat(T("sitio.cd.ritmo"), c.ritmo_s ? `${mmss(c.ritmo_s)} /km` : null),
+      filaStat(T("sitio.cd.dist"), `${fmt(U.dist(c.distancia_km), 2)} ${U.label()}`), filaStat(T("sitio.cd.tiempo"), tiempoLargo(c.tiempo_s)),
+      filaStat(T("sitio.cd.ritmo"), c.ritmo_s ? `${mmss(U.pace(c.ritmo_s))} ${U.paceLabel()}` : null),
       filaStat(T("sitio.cd.fc"), c.fc_prom != null ? `${fmt(c.fc_prom, 0)} / ${c.fc_max != null ? fmt(c.fc_max, 0) : "—"} ${T("sitio.lpm")}` : null),
-      filaStat(T("sitio.cd.km_rapido"), c.km_mas_rapido_s ? `${mmss(c.km_mas_rapido_s)} /km` : null),
+      filaStat(T("sitio.cd.km_rapido"), c.km_mas_rapido_s ? `${mmss(c.km_mas_rapido_s)} /km` : null), // unidades: ok (fastest km; U4 turns it into the fastest mile)
       filaStat(T("sitio.cd.cadencia"), c.cadencia ? T("sitio.cd.pasos", { c: c.cadencia }) : null),
       filaStat(T("sitio.cd.desnivel"), c.desnivel_m != null ? `+${c.desnivel_m} m` : null)].filter(Boolean),
     cuerpo: [barrasKm(c), zonasCarrera(c), comparacionCarrera(c)].filter(Boolean) };

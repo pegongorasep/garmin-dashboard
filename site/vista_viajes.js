@@ -251,7 +251,7 @@ function tuMonitoNodo(v) {
     DS.sustituye(ranura, svg);
   }).catch(() => {});
   const s = ((datos && datos.semanas_hoy) || []).find((x) => x.estado === "actual"), st = (s && s.stats) || {};
-  const cifras = st.corridas ? [Tn("sitio.corrida", st.corridas), st.km != null ? T("sitio.km_n", { n: fmt(st.km) }) : null].filter(Boolean).join(" · ") : T("sitio.sin_corridas");
+  const cifras = st.corridas ? [Tn("sitio.corrida", st.corridas), st.km != null ? T("sitio.km_n", { n: fmt(U.dist(st.km)) }) : null].filter(Boolean).join(" · ") : T("sitio.sin_corridas");
   return [ranura, h("p", { class: "tv-semana" }, h("b", {}, T("sitio.tuviaje.semana")), " · ", cifras)];
 }
 

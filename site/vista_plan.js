@@ -177,7 +177,7 @@ function tarjetaPlan(plan, { editarUrls = {}, textoDescarga = "", sel = null, al
     return filaSesion(s, est.find((e) => e.id === s.id), { cuerpo: [...cuerpoPlan(s), ligaPorque((porques.sesiones || {})[clave]),
       editar ? DS.boton(T("sitio.plan.editar"), { variante: "sec", chico: true, href: editar }) : null].filter(Boolean) });
   }));
-  const textoSesion = (s) => (unidad === "km" && s.km_est != null ? T("sitio.plan.vol_km_est", { k: fmt(s.km_est, 1) }) : T("sitio.min_n", { n: s.minutes }));
+  const textoSesion = (s) => (unidad === "km" && s.km_est != null ? T("sitio.plan.vol_km_est", { k: fmt(U.dist(s.km_est), 1) }) : T("sitio.min_n", { n: s.minutes }));
   const pintarSesiones = () => filas.querySelectorAll(".fila-ses").forEach((f, i) => { const sm = f.querySelector(".fs-n small"); if (sm && w.sessions[i]) sm.textContent = `· ${textoSesion(w.sessions[i])}`; });
   pintarSesiones();   // la unidad ya puede ser km al abrir (p. ej. el perfil de otra persona): las filas nacen en minutos
   REPINTAR_UNIDAD.push({ conectado: () => c.isConnected, pintar: () => { vols.forEach(([v, x]) => { v.textContent = textoVolumen(x) || " "; }); pintarSesiones(); } });
@@ -309,7 +309,7 @@ function listaEventos(eventos) {
   if (!(eventos || []).length) return [];
   return [h("h3", { class: "titular" }, T("sitio.ev.titulo")),
     ...eventos.map((e) => h("p", { class: "nota" },
-      `${nombreEvento(e.tipo)}${e.nombre ? ` «${e.nombre}»` : ""} · ${fechaLarga(e.desde)}${e.hasta && e.hasta !== e.desde ? T("sitio.ev.al", { h: fechaLarga(e.hasta) }) : e.hasta ? "" : T("sitio.ev.sigue")}${e.distancia_km ? ` · ${e.distancia_km} km` : ""}`))];
+      `${nombreEvento(e.tipo)}${e.nombre ? ` «${e.nombre}»` : ""} · ${fechaLarga(e.desde)}${e.hasta && e.hasta !== e.desde ? T("sitio.ev.al", { h: fechaLarga(e.hasta) }) : e.hasta ? "" : T("sitio.ev.sigue")}${e.distancia_km ? ` · ${U.mi() ? fmt(U.dist(e.distancia_km, 1), 1) : e.distancia_km} ${U.label()}` : ""}`))];
 }
 
 /** Contexto del periodo elegido: corridas al aire libre dentro del periodo y el dominio del eje x. */

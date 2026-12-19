@@ -94,6 +94,26 @@ function sv(tag, attrs, ...hijos) {
 
 const fmt = (n, d = 1) => (n === null || n === undefined ? "—" : Number(n).toLocaleString(LOCALES[IDIOMA] || "es-MX", { maximumFractionDigits: d }));
 
+/** Distance and pace units (km or miles). Python decides (`ui.distancia`); numbers in data.json stay metric and only get converted here
+ *  to paint. With "km" every helper returns its input untouched, so km accounts see exactly what they always saw. */
+const U = (() => {
+  const KM_PER_MI = 1.609344;
+  const unit = () => ((typeof datos !== "undefined" && datos && datos.ui && datos.ui.distancia) === "mi" ? "mi" : "km");   // `datos` (app.js) is not there in the design catalog
+  const mi = () => unit() === "mi";
+  return {
+    unit, mi,
+    /** Kilometers -> the person's unit; `dec` rounds only when converting. */
+    dist: (km, dec) => (km === null || km === undefined || !mi() ? km : dec === undefined ? km / KM_PER_MI : Math.round((km / KM_PER_MI) * 10 ** dec) / 10 ** dec),
+    /** Seconds per km -> seconds per unit. */
+    pace: (s) => (s === null || s === undefined || !mi() ? s : s * KM_PER_MI),
+    /** Km/h -> the person's unit per hour. */
+    speed: (kmh) => (kmh === null || kmh === undefined || !mi() ? kmh : kmh / KM_PER_MI),
+    label: () => unit(),
+    paceLabel: () => `/${unit()}`,
+    speedLabel: () => (mi() ? "mph" : "km/h"),
+  };
+})();
+
 function parseFecha(iso) {
   // "YYYY-MM-DD" como fecha local, sin saltos por zona horaria
   const [y, m, d] = iso.slice(0, 10).split("-").map(Number);

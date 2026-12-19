@@ -45,10 +45,10 @@ function comparacion(s) {
   if (!a || s.estado === "futura") return null;
   const previa = T(s.estado === "actual" ? "sitio.cmp.pasada" : "sitio.cmp.anterior");
   if (!a.minutos && !a.km) return T("sitio.cmp.sin", { p: previa });
-  const total = T("sitio.cmp.total", { p: previa, m: fmt(a.minutos, 0), k: fmt(a.km) });
+  const total = T("sitio.cmp.total", { p: previa, m: fmt(a.minutos, 0), k: fmt(U.dist(a.km)) });
   // Solo se compara cuando esta semana ya la superó; a media semana una flecha ▼ asusta sin razón.
   if ((st.minutos || 0) < a.minutos) return total;
-  const dm = Math.round(st.minutos - a.minutos), dk = Math.round(((st.km || 0) - a.km) * 10) / 10;
+  const dm = Math.round(st.minutos - a.minutos), dk = Math.round((U.dist(st.km || 0) - U.dist(a.km)) * 10) / 10;
   return T("sitio.cmp.supero", { t: total, a: flecha(dm, T("sitio.min_n", { n: Math.abs(dm) })), b: flecha(dk, T("sitio.km_n", { n: fmt(Math.abs(dk)) })) });
 }
 
@@ -136,8 +136,9 @@ function menuCarrera(a) {
 /** El detalle de una actividad (todo viene calculado de Python; lo que falta no se pinta). */
 function detalleActividad(dt, a) {
   const tile = (k, valor, unidad) => (valor == null ? null : DS.tile({ k: T(`sitio.act.${k}`), valor, unidad }));
-  const ritmo = dt.ritmo_s != null ? tile("ritmo", mmss(dt.ritmo_s), `/${dt.ritmo_unidad || "km"}`) : tile("vel", dt.vel_kmh != null ? fmt(dt.vel_kmh, 1) : null, "km/h");
-  const tiles = [tile("duracion", fmt(dt.duracion_min, 0), T("sitio.sl.min")), tile("dist", dt.km != null ? fmt(dt.km) : null, "km"), ritmo,
+  const nado = dt.ritmo_unidad === "100 m";   // swimming pace is per 100 m: not converted
+  const ritmo = dt.ritmo_s != null ? (nado ? tile("ritmo", mmss(dt.ritmo_s), `/${dt.ritmo_unidad}`) : tile("ritmo", mmss(U.pace(dt.ritmo_s)), U.paceLabel())) : tile("vel", dt.vel_kmh != null ? fmt(U.speed(dt.vel_kmh), 1) : null, U.speedLabel());
+  const tiles = [tile("duracion", fmt(dt.duracion_min, 0), T("sitio.sl.min")), tile("dist", dt.km != null ? fmt(U.dist(dt.km)) : null, U.label()), ritmo,
     tile("fc", dt.fc_prom != null ? fmt(dt.fc_prom, 0) : null, T("sitio.lpm")), tile("fcmax", dt.fc_max != null ? fmt(dt.fc_max, 0) : null, T("sitio.lpm")),
     tile("kcal", dt.kcal != null ? fmt(dt.kcal, 0) : null, "kcal"), tile("desnivel", dt.desnivel_m != null ? fmt(dt.desnivel_m, 0) : null, "m"),
     tile("cadencia", dt.cadencia != null ? fmt(dt.cadencia, 0) : null, T("sitio.act.ppm"))].filter(Boolean);
@@ -155,7 +156,7 @@ function detalleActividad(dt, a) {
 
 /** Una actividad del día: tipo, minutos, km y FC prom.; en corridas, la sesión del plan y si se hizo. Al tocarla se abre su detalle. */
 function filaActividad(a) {
-  const datos = [T("sitio.min_n", { n: fmt(a.minutos, 0) }), a.km != null ? T("sitio.km_n", { n: fmt(a.km) }) : null,
+  const datos = [T("sitio.min_n", { n: fmt(a.minutos, 0) }), a.km != null ? T("sitio.km_n", { n: fmt(U.dist(a.km)) }) : null,
     a.fc_prom != null ? `${fmt(a.fc_prom, 0)} ${T("sitio.lpm")}` : null,
     a.manual && a.rpe != null ? T("sitio.dia.esfuerzo_n", { v: fmt(a.rpe, 0) }) : null].filter(Boolean).join(" · ");
   const ses = a.sesion ? `${a.sesion.nombre} · ${["hecha", "incompleta", "extra", "no_hecha", "pendiente"].includes(a.sesion.estado) ? T(`sitio.dia.${a.sesion.estado}`) : a.sesion.estado}` : null;
@@ -254,9 +255,9 @@ function lineaDeriva(c) {
 /** Fila de una corrida hecha o extra: estado + título, y al abrirla datos, techo y detalle de trote/caminata. */
 function filaCorrida(estado, titulo, c, extra = {}) {
   c = c || {};
-  const datos = [c.minutos != null ? `${fmt(c.minutos, 0)}'` : null, c.km != null ? T("sitio.km_n", { n: fmt(c.km) }) : null,
+  const datos = [c.minutos != null ? `${fmt(c.minutos, 0)}'` : null, c.km != null ? T("sitio.km_n", { n: fmt(U.dist(c.km)) }) : null,
     c.pct_trote != null ? T("sitio.trote_pct", { v: fmt(c.pct_trote, 0) }) : null,
-    c.ritmo_trote_s ? `${mmss(c.ritmo_trote_s)} /km${c.caminadora ? ` (${T("sitio.caminadora")})` : ""}` : null, textoEsfuerzo(c) || null].filter(Boolean);
+    c.ritmo_trote_s ? `${mmss(U.pace(c.ritmo_trote_s))} ${U.paceLabel()}${c.caminadora ? ` (${T("sitio.caminadora")})` : ""}` : null, textoEsfuerzo(c) || null].filter(Boolean);
   return DS.filaSesion({ nombre: titulo, estado, ...extra, cuerpo: [
     c.carrera ? DS.chip(T("sitio.carrera_chip"), "neutro") : null,
     datos.length ? h("p", {}, datos.join(" · ")) : null,
@@ -264,7 +265,7 @@ function filaCorrida(estado, titulo, c, extra = {}) {
     c.techo_ok !== undefined ? lineaTecho(c) : null,
     c.deriva_pct != null ? lineaDeriva(c) : null,
     DS.desplegable({ titulo: T("sitio.ver_detalle"), liga: true }, ...detalleTrote({ trote: c.trote_min != null ? c : null, caminadora: c.caminadora }),
-      c.ritmo_ref_s ? h("p", {}, T("sitio.ritmo_fc", { fc: (datos.progreso || {}).fc_ref, r: mmss(c.ritmo_ref_s) })) : null)].filter(Boolean) });
+      c.ritmo_ref_s ? h("p", {}, T("sitio.ritmo_fc", { fc: (datos.progreso || {}).fc_ref, r: mmss(U.pace(c.ritmo_ref_s)) })) : null)].filter(Boolean) });
 }
 
 const filaHecha = (e) => filaCorrida(estadoSesion(e), `${e.name} · ${e.fecha ? fechaCorta(e.fecha) : ""}`, e.corrida);

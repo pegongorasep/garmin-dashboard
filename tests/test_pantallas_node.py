@@ -236,9 +236,24 @@ def caso_l(web_ctx):
     return m, cl, ["#hoy", "#plan", "#progreso", "#progreso/cuerpo", "#ayuda", "#viaje", "#juntos", "#viaje/mio", "#monito"], {}
 
 
+def caso_m(web_ctx):
+    """Cuenta en millas (U3): con datos, plan y viaje; todas las pantallas de Entreno se pintan y data.json trae ui.distancia = mi."""
+    m = Mundo(web_ctx)
+    _, cl = m.persona("Millas", con_datos=True, unidades="mi")
+    m.viaje(cl)
+    capturado = m.capturar
+
+    def con_millas(c):
+        out = capturado(c)
+        assert out["/data.json"]["ui"]["distancia"] == "mi"
+        return out
+    m.capturar = con_millas
+    return m, cl, FUERA + ["#progreso/viaje", "#viaje"], {}
+
+
 CASOS = {"a_sin_nada": caso_a, "b_con_plan": caso_b, "c_viaje_personal": caso_c, "d_grupo_con_viaje": caso_d,
          "e_sencillo": caso_e, "f_carrera": caso_f, "g_plan_terminado": caso_g, "h_lunes_tu_semana": caso_h,
-         "i_barra_viajes": caso_i, "j_barra_sin_entreno": caso_j, "k_pastillas": caso_k, "l_coach": caso_l}
+         "i_barra_viajes": caso_i, "j_barra_sin_entreno": caso_j, "k_pastillas": caso_k, "l_coach": caso_l, "m_millas": caso_m}
 
 
 @pytest.mark.parametrize("caso", CASOS)

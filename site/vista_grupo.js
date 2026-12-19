@@ -65,7 +65,7 @@ function listaCorridasGrupo(g) {
   const filas = c.items.map((it) => {
     const nombre = it.mia ? T("sitio.gr.f.yo") : it.nombre.split(/\s+/)[0];
     const camina = it.cat === "caminar", ritmo = camina ? null : (it.detalle || {}).ritmo_s;
-    const partes = [nombre, camina ? T("sitio.gr.corr_caminata") : null, it.km != null ? T("sitio.km_n", { n: fmt(it.km, 1) }) : null, ritmo ? `${mmss(ritmo)} /km` : null, fechaCorta(it.fecha)].filter(Boolean);
+    const partes = [nombre, camina ? T("sitio.gr.corr_caminata") : null, it.km != null ? T("sitio.km_n", { n: fmt(it.km, 1) }) : null, ritmo ? `${mmss(ritmo)} /km` : null, fechaCorta(it.fecha)].filter(Boolean); // unidades: ok (U6: social)
     const iniciales = it.nombre.split(/\s+/).filter(Boolean).slice(0, 2).map((x) => x[0].toUpperCase()).join("") || "?";
     const av = DS.avatar({ iniciales, color: it.usuario_id, foto: it.foto });
     av.classList.add("sm");

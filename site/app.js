@@ -81,7 +81,7 @@ function detalleTrote(u) {
     ? T("sitio.patron", { c: T(tr.caminatas === 1 ? "sitio.caminata_1" : "sitio.caminata_n", { n: tr.caminatas }), a: mmss((tr.patron_trote_min || 0) * 60), b: mmss((tr.patron_camina_min || 0) * 60) })
     : T("sitio.sin_caminatas");
   const ritmo = tr.ritmo_trote_s
-    ? (tr.fc_trote ? T("sitio.ritmo_trotando_fc", { r: mmss(tr.ritmo_trote_s), fc: fmt(tr.fc_trote, 0) }) : T("sitio.ritmo_trotando", { r: mmss(tr.ritmo_trote_s) })) + (u.caminadora ? ` · ${T("sitio.caminadora")}` : "")
+    ? (tr.fc_trote ? T("sitio.ritmo_trotando_fc", { r: mmss(U.pace(tr.ritmo_trote_s)), fc: fmt(tr.fc_trote, 0) }) : T("sitio.ritmo_trotando", { r: mmss(U.pace(tr.ritmo_trote_s)) })) + (u.caminadora ? ` · ${T("sitio.caminadora")}` : "")
     : null;
   return [barraRW(tr), h("p", { class: "nota" }, patron), ritmo ? h("p", {}, ritmo) : null].filter(Boolean);
 }
@@ -217,7 +217,7 @@ const nombrePrueba = (tipo) => T(`sitio.prueba.${tipo}`);
 
 /** "7:42 /km", "93 % de trote" o "25:00" según la prueba. */
 function valorPrueba(tipo, v) {
-  return tipo === "trote_continuo" ? (v >= 95 ? T("sitio.prueba.seguidos", { v: fmt(v, 0) }) : T("sitio.prueba.pct_trote", { v: fmt(v, 0) })) : tipo === "5k" ? tiempoLargo(v) : `${mmss(v)} /km`;
+  return tipo === "trote_continuo" ? (v >= 95 ? T("sitio.prueba.seguidos", { v: fmt(v, 0) }) : T("sitio.prueba.pct_trote", { v: fmt(v, 0) })) : tipo === "5k" ? tiempoLargo(v) : `${mmss(U.pace(v))} ${U.paceLabel()}`;
 }
 
 /** Tarjeta "Plan terminado": resultado de la prueba contra el inicio (o contra la prueba anterior) y el siguiente paso. */
@@ -229,10 +229,10 @@ function tarjetaPlanTerminado(d) {
   if (!p) c.append(DS.estado("nd", "—", T("sitio.fin.falta"), T("sitio.estado.falta")));
   else {
     c.append(h("p", { class: "big" }, p.valor == null ? T("sitio.fin.sin_resultado", { p: nombrePrueba(p.tipo) }) : valorPrueba(p.tipo, p.valor)),
-      h("p", { class: "nota" }, T("sitio.fin.prueba", { p: nombrePrueba(p.tipo), fecha: fechaCorta(p.fecha), km: p.km ? ` · ${fmt(p.km, 2)} km` : "" })));
+      h("p", { class: "nota" }, T("sitio.fin.prueba", { p: nombrePrueba(p.tipo), fecha: fechaCorta(p.fecha), km: p.km ? ` · ${fmt(U.dist(p.km), 2)} ${U.label()}` : "" })));
     if (p.base && p.dif != null) {
       const donde = p.base.fuente === "prueba" ? T("sitio.fin.prueba_del", { fecha: fechaCorta(p.base.fecha) }) : p.base.fuente === "mejor_5k" ? T("sitio.fin.mejor5k", { fecha: fechaCorta(p.base.fecha) }) : T("sitio.fin.inicio");
-      const mag = p.tipo === "trote_continuo" ? T("sitio.fin.puntos", { v: fmt(Math.abs(p.dif), 0) }) : p.tipo === "5k" ? tiempoLargo(Math.abs(p.dif)) : T("sitio.fin.spkm", { v: fmt(Math.abs(p.dif), 0) });
+      const mag = p.tipo === "trote_continuo" ? T("sitio.fin.puntos", { v: fmt(Math.abs(p.dif), 0) }) : p.tipo === "5k" ? tiempoLargo(Math.abs(p.dif)) : T("sitio.fin.spkm", { v: fmt(U.pace(Math.abs(p.dif)), 0) });
       const mejor = T(p.tipo === "trote_continuo" ? "sitio.fin.mas_trote" : "sitio.fin.mas_rapido"), peor = T(p.tipo === "trote_continuo" ? "sitio.fin.menos_trote" : "sitio.fin.mas_lento");
       c.append(p.mejor == null ? DS.estado("nd", "=", T("sitio.fin.igual", { donde, v: valorPrueba(p.tipo, p.base.valor) }), T("sitio.estado.igual"))
         : DS.estado(p.mejor ? "ok" : "warn", p.mejor ? "✓" : "!", T("sitio.fin.comp", { mag, dir: p.mejor ? mejor : peor, donde, v: valorPrueba(p.tipo, p.base.valor) }), T(p.mejor ? "sitio.estado.mejor" : "sitio.estado.peor")));
@@ -248,7 +248,7 @@ function lineaSemana(st, vacio, extra = [], clase = "titular") {
   st = st || {};
   const partes = st.corridas
     ? [Tn("sitio.corrida", st.corridas), st.minutos != null ? T("sitio.min_n", { n: fmt(st.minutos, 0) }) : null,
-      st.km != null ? T("sitio.km_n", { n: fmt(st.km) }) : null, st.pct_trote != null ? T("sitio.trote_pct", { v: fmt(st.pct_trote, 0) }) : null, ...extra].filter(Boolean)
+      st.km != null ? T("sitio.km_n", { n: fmt(U.dist(st.km)) }) : null, st.pct_trote != null ? T("sitio.trote_pct", { v: fmt(st.pct_trote, 0) }) : null, ...extra].filter(Boolean)
     : [vacio];
   return h("p", { class: clase }, partes.join(" · "));
 }
@@ -366,7 +366,7 @@ function tarjetaResultadoCarrera(d) {
   const extra = [c.km_mas_rapido_s ? T("sitio.rc.extra", { km: mmss(c.km_mas_rapido_s) }) : null,
     c.fc_prom != null ? T("sitio.rc.fc", { fc: fmt(c.fc_prom, 0) }) : null].filter(Boolean).join(" · ");
   return DS.tarjeta({ titulo: [DS.ico("medalla"), T("sitio.rc.titulo")], clase: "carrera ancha" },
-    h("p", { class: "big" }, T("sitio.rc.linea", { km: fmt(c.distancia_km, 2), t: tiempoLargo(c.tiempo_s), r: c.ritmo_s ? mmss(c.ritmo_s) : "—" })),
+    h("p", { class: "big" }, T("sitio.rc.linea", { km: fmt(U.dist(c.distancia_km), 2), t: tiempoLargo(c.tiempo_s), r: c.ritmo_s ? mmss(U.pace(c.ritmo_s)) : "—" })),
     logro ? h("p", {}, logro) : null,
     comp ? h("p", { class: "nota" }, comp) : null,
     extra ? h("p", { class: "nota" }, extra) : null,
@@ -382,7 +382,7 @@ function tarjetaTuSemana(d) {
   const min = Math.round(r.minutos || 0);
   const tiempo = min >= 60 ? T("sitio.h_min", { h: Math.floor(min / 60), m: String(min % 60).padStart(2, "0") }) : T("sitio.min_n", { n: min });
   const d_ = r.destacado, v = r.viaje;
-  const logro = !d_ ? null : d_.tipo === "record" ? T("sitio.ts.record", { marca: d_.marca }) : d_.tipo === "larga" ? T("sitio.ts.larga", { km: fmt(d_.km) }) : T("sitio.ts.completa");
+  const logro = !d_ ? null : d_.tipo === "record" ? T("sitio.ts.record", { marca: d_.marca }) : d_.tipo === "larga" ? T("sitio.ts.larga", { km: fmt(U.dist(d_.km)) }) : T("sitio.ts.completa");
   const verSemana = () => {
     semIdx = idx;
     if ($("hoy-semana")) pintarSemana(d);
@@ -392,7 +392,7 @@ function tarjetaTuSemana(d) {
   };
   return DS.tarjeta({ titulo: T("sitio.ts.titulo"), clase: "tu-semana ancha" },
     h("p", { class: "big" }, r.sesiones_total != null ? T("sitio.ts.sesiones", { a: r.sesiones_hechas, b: r.sesiones_total }) : Tn("sitio.corrida", r.corridas)),
-    h("p", {}, T("sitio.ts.cifras", { km: fmt(r.km), t: tiempo })),
+    h("p", {}, T("sitio.ts.cifras", { km: fmt(U.dist(r.km)), t: tiempo })),
     logro ? h("p", {}, logro) : null,
     v ? h("p", { class: "nota" }, T("sitio.ts.viaje", { km: fmt(v.km), lugar: v.lugar })) : null,
     idx >= 0 ? DS.boton(T("sitio.ts.ver"), { variante: "texto", chico: true, onclick: verSemana }) : null);
@@ -646,7 +646,7 @@ function renderHoySinPlan(d) {
     nada ? null : DS.tarjeta({ titulo: T("sitio.sl.titulo"), clase: "ancha", accion },
       sl.actividades ? DS.tiles({ etiqueta: T("sitio.sl.titulo") },
         DS.tile({ k: T("sitio.sl.minutos"), valor: fmt(sl.minutos, 0), unidad: T("sitio.sl.min"), deltas: dif(sl.minutos, sl.promedio_minutos, T("sitio.sl.min")) }),
-        DS.tile({ k: T("sitio.sl.km"), valor: fmt(sl.km, 1), unidad: "km", deltas: dif(sl.km, sl.promedio_km, "km") }),
+        DS.tile({ k: T("sitio.sl.km"), valor: fmt(U.dist(sl.km), 1), unidad: U.label(), deltas: dif(sl.km, U.dist(sl.promedio_km), U.label()) }),
         DS.tile({ k: T("sitio.sl.racha"), valor: String(racha), unidad: T(racha === 1 ? "sitio.sl.semana_1" : "sitio.sl.semana_n") }))
         : DS.estadoVacio({ icono: null, titulo: T("sitio.sl.vacia"), texto: T("sitio.sl.vacia_x") }),
       h("div", { class: "cal-caja" }, ...dias)),

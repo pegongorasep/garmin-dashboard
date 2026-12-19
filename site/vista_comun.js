@@ -61,7 +61,7 @@ function elegirUnidad(u) {
 
 /** El selector min / km de la página; todos los selectores abiertos marcan siempre la unidad vigente. */
 function selectorUnidad() {
-  const caja = DS.selectorUnidad({ etiqueta: T("sitio.u.etiqueta"), activo: unidad, textos: { min: T("sitio.u.min"), km: T("sitio.u.km") }, onCambio: elegirUnidad });
+  const caja = DS.selectorUnidad({ etiqueta: T("sitio.u.etiqueta"), activo: unidad, textos: { min: T("sitio.u.min"), km: U.mi() ? U.label() : T("sitio.u.km") }, onCambio: elegirUnidad });
   REPINTAR_UNIDAD.push({ conectado: () => caja.isConnected, pintar: () => caja.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.id === unidad))) });
   return caja;
 }
@@ -70,8 +70,8 @@ function selectorUnidad() {
  *  km estimado que manda Python (≈); sin estimado (sin corridas aún, o actividades ocultas) se queda en minutos. */
 function textoVolumen(x) {
   const hecho = x.minutos != null;
-  if (unidad === "km" && hecho) return T("sitio.plan.vol_km", { k: fmt(x.km || 0, 1) });
-  if (unidad === "km" && x.plan_km != null) return T("sitio.plan.vol_km_est", { k: fmt(x.plan_km, 1) });
+  if (unidad === "km" && hecho) return T("sitio.plan.vol_km", { k: fmt(U.dist(x.km || 0), 1) });
+  if (unidad === "km" && x.plan_km != null) return T("sitio.plan.vol_km_est", { k: fmt(U.dist(x.plan_km), 1) });
   if (hecho) return x.plan_min ? T("sitio.plan.vol_hp", { h: fmt(x.minutos, 0), p: x.plan_min }) : T("sitio.plan.vol_h", { h: fmt(x.minutos, 0) });
   return x.plan_min ? T("sitio.plan.vol_p", { p: x.plan_min }) : "";
 }
