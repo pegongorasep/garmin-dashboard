@@ -8,6 +8,9 @@ options:
 packages:
   AhiCore:
     path: AhiCore
+  GoogleSignIn:
+    url: https://github.com/google/GoogleSignIn-iOS
+    exactVersion: 9.1.0
 settings:
   base:
     SWIFT_VERSION: "5.9"
@@ -25,8 +28,18 @@ targets:
         NSCameraUsageDescription: "To take a photo for your profile or your group chat."
         # Service workers only run in WKWebView for app-bound domains (localhost: Debug server).
         WKAppBoundDomains: [ahilallevas.com, localhost]
+        # Google Sign-In: the iOS OAuth client (not secret) and the web client the server verifies (audience).
+        GIDClientID: $(GOOGLE_IOS_CLIENT_ID)
+        GIDServerClientID: $(GOOGLE_WEB_CLIENT_ID)
+        CFBundleURLTypes:
+          - CFBundleURLSchemes: [$(GOOGLE_IOS_REVERSED_CLIENT_ID)]
+        # Debug only: the local server (./run_web.sh --temporal) is plain http.
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
     dependencies:
       - package: AhiCore
+      - package: GoogleSignIn
+        product: GoogleSignIn
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.ahilallevas.app
@@ -37,6 +50,12 @@ targets:
         INFOPLIST_KEY_UIApplicationSupportedInterfaceOrientations: UIInterfaceOrientationPortrait
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: UIInterfaceOrientationPortrait
         TARGETED_DEVICE_FAMILY: "1"
+        # Pedro creates the iOS client in Google Cloud Console (bundle com.ahilallevas.app) and pastes its ID here;
+        # the reversed ID is the same ID written backwards ("com.googleusercontent.apps.<number>-<hash>").
+        # Empty: the Google button is hidden.
+        GOOGLE_IOS_CLIENT_ID: ""
+        GOOGLE_IOS_REVERSED_CLIENT_ID: "com.googleusercontent.apps.unset"
+        GOOGLE_WEB_CLIENT_ID: "1006997393722-6liogd8nvruqvkhh661if5blu52rts2h.apps.googleusercontent.com"
 schemes:
   AhiLaLlevas:
     build:

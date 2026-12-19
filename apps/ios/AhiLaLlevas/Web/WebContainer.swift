@@ -8,16 +8,19 @@ private let checkLog = Logger(subsystem: "com.ahilallevas.app", category: "check
 /// SwiftUI host. The brand background fills everything; the web view itself is pinned by Auto Layout
 /// (see `WebViewController`), never left to intrinsic size (the recurring 0-height bug).
 struct WebContainer: View {
+    let session: String
+
     var body: some View {
         ZStack {
             Color(red: 0x11 / 255, green: 0x1a / 255, blue: 0x24 / 255).ignoresSafeArea()
-            WebControllerHost().ignoresSafeArea()   // the controller applies the safe area and keyboard itself
+            WebControllerHost(session: session).ignoresSafeArea()   // the controller applies the safe area and keyboard itself
         }
     }
 }
 
 private struct WebControllerHost: UIViewControllerRepresentable {
-    func makeUIViewController(context: Context) -> WebViewController { WebViewController() }
+    let session: String
+    func makeUIViewController(context: Context) -> WebViewController { WebViewController(session: session) }
     func updateUIViewController(_ vc: WebViewController, context: Context) {}
 }
 
@@ -27,6 +30,13 @@ final class WebViewController: UIViewController {
     private var webView: WKWebView!
     private var bridge: BridgeHandler!
     private var downloadFile: URL?
+    private let session: String
+
+    init(session: String) {
+        self.session = session
+        super.init(nibName: nil, bundle: nil)
+    }
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -74,8 +84,9 @@ final class WebViewController: UIViewController {
 
     private func setAppCookie(done: @escaping () -> Void) {
         guard let url = URL(string: base) else { return done() }
-        let header = Startup.appCookie(version: AppConfig.version, base: base)
-        let cookies = HTTPCookie.cookies(withResponseHeaderFields: ["Set-Cookie": header], for: url)
+        // The app marker and the saved session (same value the web would have set) go in before the first load.
+        let headers = [Startup.appCookie(version: AppConfig.version, base: base), Startup.sessionCookie(session, base: base)]
+        let cookies = headers.flatMap { HTTPCookie.cookies(withResponseHeaderFields: ["Set-Cookie": $0], for: url) }
         let store = webView.configuration.websiteDataStore.httpCookieStore
         let group = DispatchGroup()
         for c in cookies { group.enter(); store.setCookie(c) { group.leave() } }
@@ -109,6 +120,11 @@ extension WebViewController: WKNavigationDelegate, WKDownloadDelegate {
         guard let url = action.request.url else { return decisionHandler(.cancel) }
         // about:blank and similar in-page schemes stay; same site opens inside; everything else goes to Safari.
         if url.scheme == "about" { return decisionHandler(.allow) }
+        // The web's entry page means the session expired: back to the native entry screen.
+        if Startup.isEntry(url.absoluteString, base: base) {
+            Task { @MainActor in AppModel.shared.signOut() }
+            return decisionHandler(.cancel)
+        }
         if AppURLs.isInternal(url.absoluteString, base: base) { return decisionHandler(.allow) }
         UIApplication.shared.open(url)
         decisionHandler(.cancel)
@@ -196,8 +212,7 @@ final class BridgeHandler: NSObject, WKScriptMessageHandler {
             // STUB (phase I7: native outing screen). Contract: opens the native outing screen.
             checkLog.notice("bridge stub salir() (I7)")
         case .sessionClosed:
-            // STUB (phase I3: native login). Contract: delete the saved session and return to the entry screen.
-            checkLog.notice("bridge stub sesionCerrada() (I3)")
+            Task { @MainActor in AppModel.shared.signOut() }
         case .language(let code):
             // STUB (phase I4: AppLanguage). Contract: apply "es"/"en" to the native screens.
             checkLog.notice("bridge stub idioma(\(code ?? "nil", privacy: .public)) (I4)")
