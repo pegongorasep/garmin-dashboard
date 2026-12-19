@@ -635,6 +635,16 @@ class UsoDiario(Base):
     veces: Mapped[int] = mapped_column(default=1)
 
 
+class Bloqueo(Base):
+    """Moderation: `bloqueador_id` blocked `bloqueado_id`. Neither sees the other's content (`moderation.hidden`); one row per pair."""
+    __tablename__ = "bloqueos"
+    __table_args__ = (sa.UniqueConstraint("bloqueador_id", "bloqueado_id", name="uq_bloqueo_par"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    bloqueador_id: Mapped[int] = mapped_column(sa.ForeignKey("usuarios.id"), index=True)
+    bloqueado_id: Mapped[int] = mapped_column(sa.ForeignKey("usuarios.id"), index=True)
+    creado: Mapped[datetime] = mapped_column(default=ahora)
+
+
 class Reporte(Base):
     """Moderation: one person reporting a piece of content or another person. One report per (reporter, kind, target)."""
     __tablename__ = "reportes"

@@ -14,11 +14,12 @@ from dashboard import i18n
 from dashboard.ajustes import SENSORES, ConfigError, normalizar_config
 from dashboard.fechas import ZONA_DEFAULT
 
-from . import app_nativa, cambios, hora, primer_inicio, unidades_web, uso
+from . import app_nativa, cambios, grupos, hora, primer_inicio, unidades_web, uso
 from . import cuerpo_forma as cf
 from . import cuerpo_importar as ci
 from . import formatos
 from .deps import actual, formulario, get_db, render
+from .moderation import blocks as moderation_blocks
 from .modelos import Cambio, Subida, Usuario, ahora
 from .errores import ErrorT, texto
 from .onboarding import ZONAS
@@ -132,9 +133,16 @@ def pantalla_ajustes(request, usuario, db, atleta_id, **extra):
     if crudo is None:
         return render(request, "ajustes_sin_plan.html", atleta=atleta, pref=prefijo(usuario, atleta),
                       letra_fila=atleta.id == usuario.id, unidad_fila=atleta.id == usuario.id and unidades_web.UNITS_SETTING_VISIBLE, unidad_cuenta=unidades_web.de_cuenta(atleta),
-                      **garmin_extra(request, db, usuario, atleta))
+                      **garmin_extra(request, db, usuario, atleta), **bloqueos_extra(db, usuario, atleta, request))
     return render(request, "ajustes.html", **contexto_ajustes(db, atleta, usuario, crudo, ok=request.query_params.get("ok"),
-                  **garmin_extra(request, db, usuario, atleta), **extra))
+                  **garmin_extra(request, db, usuario, atleta), **bloqueos_extra(db, usuario, atleta, request), **extra))
+
+def bloqueos_extra(db, usuario, atleta, request) -> dict:
+    """The people this person blocked, to unblock them (only on their own Ajustes; a coach never sees them)."""
+    if atleta.id != usuario.id:
+        return {}
+    return {"bloqueados": [{"id": u.id, "nombre": grupos.nombre_de(u)} for u in moderation_blocks.blocked_by(db, usuario.id)],
+            "desbloqueado": request.query_params.get("desbloqueado") == "1"}
 
 def garmin_extra(request, db, usuario, atleta) -> dict:
     if atleta.id != usuario.id:   # un coach viendo a su atleta no ve ni toca su conexión

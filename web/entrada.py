@@ -5,7 +5,7 @@ from fastapi.responses import RedirectResponse
 from dashboard import i18n
 
 from . import auth, oauth, onboarding
-from .deps import actual, formulario, get_db, poner_sesion, render
+from .deps import actual, formulario, get_db, pagina_suspendida, poner_sesion, render
 from .modelos import Invitacion, Usuario
 from .privacidad import VERSION_AVISO
 
@@ -53,6 +53,8 @@ def entrar_codigo(request: Request, form=Depends(formulario), usuario=Depends(ac
             return resp
         return render(request, "entrar.html", status=400, mensaje=request.state.t("entrar.mensaje_liga"),
                       correo=auth.normalizar_correo(correo_in), error=request.state.t("entrar.codigo_mal"))
+    if u.suspendido is not None:
+        return pagina_suspendida(request)
     resp = RedirectResponse(oauth.destino_login(request.cookies.get(oauth.COOKIE_VOLVER, ""), onboarding.completo(db, u)), 303)
     poner_sesion(resp, auth.crear_sesion(db, u), request.app.state.settings)
     resp.delete_cookie(oauth.COOKIE_VOLVER, path="/")
@@ -72,6 +74,8 @@ def liga(request: Request, token: str, form=Depends(formulario), db=Depends(get_
     u = auth.gastar_liga(db, token)
     if u is None:
         return render(request, "liga.html", status=400, no_valida=True)
+    if u.suspendido is not None:
+        return pagina_suspendida(request)
     volver = request.cookies.get(oauth.COOKIE_VOLVER, "")
     resp = RedirectResponse(oauth.volver_seguro(volver), 303)   # conexión de una IA a medias
     poner_sesion(resp, auth.crear_sesion(db, u), request.app.state.settings)

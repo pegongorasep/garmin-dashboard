@@ -18,6 +18,7 @@ from dashboard.viaje import peloton
 
 from . import auth, fotos_chat, grupos_resumen, permisos, viaje_km
 from .deps import actual, formulario, get_db, render, settings as get_settings
+from .moderation.hidden import hidden_for
 from .modelos import ChatLeido, ChatMensaje, ChatReaccion, Grupo, InvitacionGrupo, MiembroGrupo, Comentario, ReaccionActividad, Usuario, ahora
 
 log = logging.getLogger(__name__)
@@ -130,7 +131,8 @@ def cabezas_de(db: Session, yo: int, miembros: dict[int, list[tuple[MiembroGrupo
     (`viaje_grupo.colores_de`); sin viaje, el orden de membresía de todos (una pausa no recorre los de los demás). Los km de todos los
     grupos se piden de una vez."""
     activos = {gid: {u.id: u for m, u in ms if not m.pausado} for gid, ms in miembros.items()}
-    otros = {u for a in activos.values() if yo in a for u in a if u != yo}
+    ocultos = hidden_for(db, yo).people   # blocked or reported people never show as a face (their color stays taken: the others keep theirs)
+    otros = {u for a in activos.values() if yo in a for u in a if u != yo and u not in ocultos}
     km = {u: sum(k for _, k in acts) for u, acts in viaje_km.de_personas(db, otros, lunes(hoy)).items()}
     tramos = _viaje().tramos_de_grupos(db, miembros)
     fotos = con_foto(db, {u for a in activos.values() for u in a} | {yo})   # antes de elegir: la foto desempata
@@ -141,7 +143,7 @@ def cabezas_de(db: Session, yo: int, miembros: dict[int, list[tuple[MiembroGrupo
             continue
         # la misma regla de los cabezones (`dashboard.viaje.peloton`): tú, más km, con foto, alfabético
         filas = [{"uid": u, "km": km.get(u, 0.0), "yo": u == yo, "foto": u in fotos}
-                 for u in sorted(a, key=lambda u: (nombre_de(a[u]).casefold(), u))]
+                 for u in sorted(a, key=lambda u: (nombre_de(a[u]).casefold(), u)) if u not in ocultos]
         salen, _ = peloton(filas, CABEZAS, CABEZAS)
         salen.sort(key=lambda f: not f["yo"])   # estable: tú primero, los demás alfabético
         elegidos[gid] = [f["uid"] for f in salen]
@@ -165,13 +167,14 @@ def caras_de(db: Session, yo: int, miembros: dict[int, list[tuple[MiembroGrupo, 
     y pintados en ese orden; `mas` = cuántos faltan por mostrar. El color es el del viaje del grupo (`viaje_grupo.colores_de`). Solo se llama
     para grupos de quien mira (`api_lista`); no sale ningún nombre completo."""
     activos = {gid: {u.id: u for m, u in ms if not m.pausado and u.id != yo} for gid, ms in miembros.items()}
-    otros = {u for a in activos.values() for u in a}
+    ocultos = hidden_for(db, yo).people
+    otros = {u for a in activos.values() for u in a if u not in ocultos}
     km = {u: sum(k for _, k in acts) for u, acts in viaje_km.de_personas(db, otros, lunes(hoy)).items()} if otros else {}
     tramos = _viaje().tramos_de_grupos(db, miembros)
     fotos = con_foto(db, otros)
     salida = {}
     for gid, a in activos.items():
-        filas = [{"uid": u, "km": km.get(u, 0.0), "yo": False, "foto": u in fotos} for u in sorted(a, key=lambda u: (nombre_de(a[u]).casefold(), u))]
+        filas = [{"uid": u, "km": km.get(u, 0.0), "yo": False, "foto": u in fotos} for u in sorted(a, key=lambda u: (nombre_de(a[u]).casefold(), u)) if u not in ocultos]
         salen, total = peloton(filas, CARAS, CARAS)
         color = _viaje().colores_de(tramos.get(gid, ()), [*a, yo] if gid in tramos else [u.id for _, u in miembros[gid]])
         salida[gid] = {"caras": [{"foto": f"/perfil/foto/{f['uid']}" if f["foto"] else None, "color": color[f["uid"]], "iniciales": iniciales(nombre_de(a[f["uid"]]))}
@@ -248,12 +251,18 @@ def api_grupo(gid: int, request: Request, usuario=Depends(actual), db: Session =
     nombres = {u.id: nombre_de(u) for _, u in miembros}
     fotos = con_foto(db, [u.id for _, u in miembros])
     semana = grupos_resumen.semana_monitos(miembros, res["tarjetas"], request.state.idioma, nombres)   # líneas de cada monito al abrir al grupo (docs/historial/PLAN_VIAJES.md H)
+    # Blocked (or reported) people: totals above stay (shared group data); their faces, names, cards and news do not show to this person.
+    ocultos = hidden_for(db, usuario.id).people
+    miembros = [(m, u) for m, u in miembros if u.id not in ocultos]
+    novedades = [n for n in res["novedades"] if n.get("usuario_id") not in ocultos]
+    insignias = [{**i, "usuario_ids": [x for x in i["usuario_ids"] if x not in ocultos]} for i in res["insignias"]]
+    insignias = [i for i in insignias if i["usuario_ids"]]
     salida = {"grupo": {"id": gid, "nombre": db.get(Grupo, gid).nombre}, "yo": usuario.id,
             "miembros": [{"usuario_id": u.id, "nombre": nombres[u.id],
                           "foto": f"/perfil/foto/{u.id}" if u.id in fotos else None,
                           "tarjeta": res["tarjetas"][u.id]}
                          for m, u in miembros],
-            "total": res["total"], "insignias": res["insignias"], "novedades": res["novedades"],
+            "total": res["total"], "insignias": insignias, "novedades": novedades,
             "emoji_cat": grupos_resumen.EMOJI_CATEGORIA, "admin_url": f"/grupos/{gid}", "admin": p[1].rol == "admin",
             "viaje": _viaje().resumen(db, gid, p[1].rol == "admin", request.state.idioma),
             "monitos": _viaje().monitos(db, gid, usuario.id, _viaje().hoy_de(request, db, usuario), semana),

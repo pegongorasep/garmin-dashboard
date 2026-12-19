@@ -43,16 +43,18 @@ def clave_actividad(secret: str, uid: int, fecha: str, cat: str, minutos, n: int
     return hmac.new(secret.encode(), msg, hashlib.sha256).hexdigest()[:24]
 
 
-def _visibles(db: Session, viewer: Usuario) -> tuple[list[Usuario], set[int]]:
+def _visibles(db: Session, viewer: Usuario, ocultos: set[int] | None = None) -> tuple[list[Usuario], set[int]]:
     """(quiénes aparecen en el feed de `viewer`, de ellos a quiénes asiste como coach). Mismas reglas que
-    `permisos.puede_ver_social` y `puede_ver_actividades`, pero en lote (`permisos.ve_social` y `atletas_de`)."""
+    `permisos.puede_ver_social` y `puede_ver_actividades`, pero en lote (`permisos.ve_social` y `atletas_de`). Sin quienes `viewer` reportó
+    o bloqueó, ni quienes lo bloquearon (`moderation.hidden`): así ni ven ni reaccionan ni comentan lo del otro, ni le llega su aviso."""
+    ocultos = hidden_for(db, viewer.id).people if ocultos is None else ocultos
     mios = select(MiembroGrupo.grupo_id).where(MiembroGrupo.usuario_id == viewer.id)
     filas = db.execute(select(MiembroGrupo.usuario_id, MiembroGrupo.pausado)
                        .where(MiembroGrupo.grupo_id.in_(mios), MiembroGrupo.usuario_id != viewer.id)).all()
     activos: dict[int, bool] = {}
     for uid, pausado in filas:
         activos[uid] = activos.get(uid, False) or not pausado
-    ids = [uid for uid, ok in sorted(activos.items()) if ok][:MAX_PERSONAS]
+    ids = [uid for uid, ok in sorted(activos.items()) if ok and uid not in ocultos][:MAX_PERSONAS]
     por_id, coach = permisos.ve_social(db, viewer, ids), permisos.atletas_de(db, viewer, ids)
     out = [viewer] + [por_id[uid] for uid in ids if uid in por_id and (uid in coach or por_id[uid].compartir_actividades)]
     return out, coach
@@ -125,10 +127,13 @@ def _nombres_visibles(db: Session, viewer: Usuario, ids: set[int]) -> dict[int, 
 
 
 def reacciones_de(db: Session, viewer: Usuario, claves: list[str]) -> dict:
-    """{clave: {emoji: {n, quienes [nombres de quienes el que mira ve en sus grupos], mia}}} (solo n >= 1)."""
+    """{clave: {emoji: {n, quienes [nombres de quienes el que mira ve en sus grupos], mia}}} (solo n >= 1), sin las reacciones de
+    quienes `viewer` reportó o bloqueó (ni en la cuenta)."""
     if not claves:
         return {}
-    filas = db.scalars(select(ReaccionActividad).where(ReaccionActividad.clave.in_(claves)).order_by(ReaccionActividad.id)).all()
+    ocultos = hidden_for(db, viewer.id).people
+    filas = [r for r in db.scalars(select(ReaccionActividad).where(ReaccionActividad.clave.in_(claves)).order_by(ReaccionActividad.id)).all()
+             if r.de_id not in ocultos]
     nombres = _nombres_visibles(db, viewer, {r.de_id for r in filas if r.emoji in EMOJIS})
     out: dict = {}
     for r in filas:
@@ -200,14 +205,14 @@ def feed(db: Session, viewer: Usuario, secret: str, *, antes: str | None = None,
     `datos`: el data.json base de `persona` ya calculado en esta petición (el perfil lo calcula para sus tarjetas).
     `solo`: "run" deja solo corridas; "run_walk", corridas y caminatas (otro valor = todo). `grupo`: solo miembros de ese grupo sin pausa en él (quien mira incluido si
     comparte); None si quien mira no es miembro."""
-    visibles, coach = _visibles(db, viewer)
+    ocultos = hidden_for(db, viewer.id).people
+    visibles, coach = _visibles(db, viewer, ocultos)
     cats = {"run": {"run"}, "run_walk": {"run", "caminar"}}.get(solo or "")
     if grupo is not None:
         activos = _del_grupo(db, viewer, grupo)
         if activos is None:
             return None
         visibles = [d for d in visibles if d.id in activos and (d.id != viewer.id or d.compartir_actividades)]
-    ocultos = hidden_for(db, viewer.id).people
     duenos = [d for d in visibles if (persona is None or d.id == persona) and d.id not in ocultos]
     items: list[dict] = []
     for d in duenos:

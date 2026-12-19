@@ -125,6 +125,13 @@ function chatQuitar(S, m) {
   if (S.repintar) S.repintar(); else chatPintar(S);
 }
 
+/** The person was just blocked: none of their messages stay on screen. */
+function chatQuitarDe(S, uid) {
+  if (!(S.vivo ? S.vivo() : chatVivo(S))) return;
+  S.msgs = S.msgs.filter((x) => !(x.autor && x.autor.id === uid));
+  if (S.repintar) S.repintar(); else chatPintar(S);
+}
+
 async function chatBorrar(S, m) {
   try {
     await chatPost(`/api/grupos/${encodeURIComponent(S.id)}/chat/${m.id}/borrar`, {});
@@ -157,11 +164,30 @@ function modReportar(tipo, id, alTerminar) {
     h("div", { class: "botones" }, enviar, DS.boton(T("sitio.ds.cancelar"), { variante: "sec", onclick: () => d.close() }))]);
 }
 
+/** Block dialog (chat message menu, a person's profile): says what happens, then asks. After blocking the server hides that person both ways
+ *  (they are not told); `alTerminar` runs when the thanks dialog closes (the caller removes them from view). */
+function modBloquear(id, nombre, alTerminar) {
+  const error = h("p", { class: "coments-error", role: "alert" });
+  const si = DS.boton(T("sitio.mod.bloq_si"), { onclick: async () => {
+    si.disabled = true;
+    error.textContent = "";
+    try {
+      await chatPost("/api/bloqueos", { id: String(id) });
+      d.close();
+      const g = grupoDialogo(T("sitio.mod.bloq_listo_t"), [h("p", {}, T("sitio.mod.bloq_listo_x", { nombre })), h("div", { class: "botones" }, DS.boton(T("sitio.mod.listo"), { onclick: () => g.close() }))]);
+      g.addEventListener("close", () => { if (alTerminar) alTerminar(); });
+    } catch (e) { error.textContent = chatTextoError(e, "sitio.mod.bloq_err"); si.disabled = false; }
+  } });
+  const d = grupoDialogo(T("sitio.mod.bloq_t", { nombre }), [h("p", {}, T("sitio.mod.bloq_x")), error,
+    h("div", { class: "botones" }, si, DS.boton(T("sitio.ds.cancelar"), { variante: "sec", onclick: () => d.close() }))]);
+}
+
 /** El menú de un mensaje: los emojis y, si se puede, «Borrar» (que pide confirmar). Es un diálogo del sistema de diseño: no se corta en el borde de la lista. */
 function chatMenu(S, m) {
   const cuerpo = m.yo ? [] : [DS.selectorReaccion({ emojis: S.emojis, onElegir: (e) => { d.close(); chatReaccionar(S, m, e); } })];
   if (m.puede_borrar) cuerpo.push(DS.boton(T("sitio.chat.borrar"), { variante: "sec", onclick: () => { d.close(); chatConfirmarBorrar(S, m); } }));
   if (!m.yo) cuerpo.push(DS.boton(T("sitio.mod.reportar"), { variante: "texto", onclick: () => { d.close(); modReportar(m.foto ? "chat_foto" : "chat_mensaje", m.id, () => chatQuitar(S, m)); } }));
+  if (!m.yo && m.autor && m.autor.id) cuerpo.push(DS.boton(T("sitio.mod.bloquear"), { variante: "texto", onclick: () => { d.close(); modBloquear(m.autor.id, m.autor.nombre, () => chatQuitarDe(S, m.autor.id)); } }));
   if (!cuerpo.length) return;
   const d = grupoDialogo(T("sitio.chat.reaccionar"), h("div", { class: "cb-menu" }, cuerpo));
 }

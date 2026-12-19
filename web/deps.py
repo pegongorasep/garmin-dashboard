@@ -37,6 +37,11 @@ def actual(request: Request, db=Depends(get_db)):
     return u
 
 
+def pagina_suspendida(request: Request) -> Response:
+    """Sign-in of an account the admin suspended: a clear page (no session is created), not a bounce back to /entrar."""
+    return render(request, "mensaje.html", status=403, titulo=request.state.t("mod.suspendida_t"), texto=request.state.t("mod.suspendida_x"), sin_volver=True)
+
+
 def render(request: Request, nombre: str, status: int = 200, **ctx) -> Response:
     cfg = request.app.state.settings
     cookie = request.cookies.get(auth.COOKIE_CSRF)

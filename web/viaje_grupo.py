@@ -25,6 +25,7 @@ from dashboard.fechas import lunes
 from .atleta import crudo_de
 from . import grupos, hora, perfil, premios, tubo, vestuario, viaje_km, viaje_lugares
 from .deps import actual, formulario, get_db
+from .moderation.hidden import hidden_for
 from .modelos import Ajustes, Grupo, MiembroGrupo, Sello, Viaje, ViajeTramo
 from .viaje import SEMANAS_META, _lado, _t, filas_viaje, pasaporte, respuesta_viaje, textos_viaje
 from .viaje_estado import rutas_inscritas, sentido_de, vista_hoy
@@ -64,7 +65,8 @@ def _rutas_del_pais(pais: str, idioma: str = "es") -> list[dict]:
 class _Datos:
     """Lo que hace falta para contar: los tramos del viaje, los km de cada persona y (si se pide) los miembros. Pocas consultas fijas."""
 
-    def __init__(self, db: Session, viaje: Viaje | None, grupo_id: int, hoy: date | None = None, miembros: bool = False):
+    def __init__(self, db: Session, viaje: Viaje | None, grupo_id: int, hoy: date | None = None, miembros: bool = False, viewer: int | None = None):
+        self.ocultos: set[int] = hidden_for(db, viewer).people if viewer is not None else set()   # blocked/reported people: no face or name for `viewer`; their km still count
         self.tramos: list[ViajeTramo] = self.leer_tramos(db, viaje)
         self.miembros = grupos.miembros_de(db, grupo_id) if miembros else []
         activos = {u.id for m, u in self.miembros if not m.pausado}
@@ -367,10 +369,11 @@ def _personas(d: _Datos, tramos: list[ViajeTramo], ruta_km: float, yo: int, tota
     """(personas, otros, peloton) sin ranking. Con nombre, color y corredor solo quien sigue en el grupo y no está pausado; el resto, junto,
     en gris."""
     activos, color = _colores(d)
-    filas_t = [{"usuario_id": t.usuario_id, "nombre": grupos.nombre_de(activos[t.usuario_id]) if t.usuario_id in activos else None,
-                "km": d.km_vivo(t), "cerrado": t.usuario_id not in activos} for t in tramos]
+    visibles = {k: u for k, u in activos.items() if k not in d.ocultos}   # a blocked person goes gray with the others: the group total stays whole
+    filas_t = [{"usuario_id": t.usuario_id, "nombre": grupos.nombre_de(activos[t.usuario_id]) if t.usuario_id in visibles else None,
+                "km": d.km_vivo(t), "cerrado": t.usuario_id not in visibles} for t in tramos]
     con_tramo = {t.usuario_id for t in tramos}
-    filas_t += [{"usuario_id": uid, "nombre": grupos.nombre_de(u), "km": 0.0, "cerrado": False} for uid, u in activos.items() if uid not in con_tramo]
+    filas_t += [{"usuario_id": uid, "nombre": grupos.nombre_de(u), "km": 0.0, "cerrado": False} for uid, u in visibles.items() if uid not in con_tramo]
     filas = v.reparto(filas_t, ruta_km)   # quien sigue en el grupo sale siempre, aunque aún no tenga km en esta ruta
     nombrados = [f for f in filas if not f["gris"]]
     grises = [f for f in filas if f["gris"]]
@@ -428,8 +431,8 @@ def monitos(db: Session, grupo_id: int, yo: int, hoy: date, semana: dict | None 
     Cada uno trae `mascota` (id, la que eligió en la zona del viaje) y `baile` {zona, nivel} (el que elige o su más alto ganado) solo si los tiene.
     -> [{nombre (el de pila), foto, color, yo, turno, viste?, mascota?, baile?, km?, ses?, orden?}]"""
     viaje = viaje_de(db, grupo_id)
-    d = _Datos(db, viaje, grupo_id, miembros=True)
-    activos = {u.id: u for m, u in d.miembros if not m.pausado}
+    d = _Datos(db, viaje, grupo_id, miembros=True, viewer=yo)
+    activos = {u.id: u for m, u in d.miembros if not m.pausado and u.id not in d.ocultos}
     if yo not in activos:
         activos = {u.id: u for m, u in d.miembros if u.id == yo}
     if viaje is not None and viaje.ruta:
@@ -461,6 +464,7 @@ def _corredores_hoy(d: _Datos, tramos: list[ViajeTramo], yo: int) -> list[dict]:
     """Las cabecitas de la tarjeta de Hoy: todas las de quien sigue en el grupo sin pausar (hasta `grupos.MAX_MIEMBROS`), con su `turno`
     según `v.peloton` (el JS pinta las que quepan). Salen la propia primero y los demás en orden alfabético. -> [{foto, reloj, color, turno, viste?, mascota?}]"""
     activos, color = _colores(d)
+    activos = {k: u for k, u in activos.items() if k not in d.ocultos}
     km: dict[int, float] = {}
     for t in tramos:
         if t.usuario_id in activos:
@@ -493,7 +497,7 @@ def _tarjeta_hoy(db: Session, grupo_id: int, yo: int, hoy: date, idioma: str) ->
     viaje = viaje_de(db, grupo_id)
     if viaje is None:
         return None
-    d = _Datos(db, viaje, grupo_id, miembros=True)
+    d = _Datos(db, viaje, grupo_id, miembros=True, viewer=yo)
     _revisar(db, viaje, d, hoy)
     _lugares(db, viaje, d)
     db.commit()
@@ -557,7 +561,7 @@ def armar(db: Session, request: Request, usuario, grupo: Grupo, admin: bool, pai
     hoy = hoy_de(request, db, usuario)
     idioma = request.state.idioma
     viaje = viaje_de(db, grupo.id)
-    d = _Datos(db, viaje, grupo.id, hoy, miembros=True)
+    d = _Datos(db, viaje, grupo.id, hoy, miembros=True, viewer=usuario.id)
     if viaje is not None:
         _revisar(db, viaje, d, hoy)
         _lugares(db, viaje, d)

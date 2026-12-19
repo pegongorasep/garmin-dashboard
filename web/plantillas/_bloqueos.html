@@ -1,0 +1,16 @@
+{% from "componentes.html" import boton, tarjeta, aviso %}
+{% if bloqueados %}
+{% if desbloqueado %}{% call aviso("ok") %}{{ t("aj.bloq_listo") }}{% endcall %}{% endif %}
+{% call tarjeta() %}
+  <div class="texto" id="bloqueos">
+    <h2 class="pag-h">{{ t("aj.bloq_t") }}</h2>
+    <p>{{ t("aj.bloq_a") }}</p>
+    {% for b in bloqueados %}
+    <form class="acciones" method="post" action="/ajustes/bloqueos/{{ b.id }}/quitar">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <span>{{ b.nombre }}</span> {{ boton(t("aj.bloq_quitar"), "sec", chico=True, tipo="submit") }}
+    </form>
+    {% endfor %}
+  </div>
+{% endcall %}
+{% endif %}

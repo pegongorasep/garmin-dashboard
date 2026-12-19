@@ -69,7 +69,9 @@ def _permite(request: Request) -> bool:
     return limite.permite(auth.ip_de(request))
 
 
-def _sesion(db, u: Usuario) -> dict:
+def _sesion(db, u: Usuario) -> dict | JSONResponse:
+    if u.suspendido is not None:   # the app shows its own «account suspended» message
+        return JSONResponse({"error": "suspendida"}, status_code=403)
     return {"sesion": auth.crear_sesion(db, u), "nuevo": not onboarding.completo(db, u)}
 
 

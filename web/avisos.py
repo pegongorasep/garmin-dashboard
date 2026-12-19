@@ -15,6 +15,7 @@ from dashboard import i18n
 from .atleta import crudo_de
 from .db import deshacer
 from . import grupos, hora, menciones, permisos, premios, push
+from .moderation.hidden import blocked_with
 from .modelos import Cambio, ChatLeido, Comentario, Grupo, MiembroGrupo, NotificacionEnviada, Usuario, ahora
 
 log = logging.getLogger("web.avisos")
@@ -43,7 +44,7 @@ def reaccion(db, settings, reactor: Usuario, dueno_id: int, clave: str, mandar=N
         if dueno_id == reactor.id:
             return 0
         dueno = db.get(Usuario, dueno_id)
-        if dueno is None:
+        if dueno is None or reactor.id in blocked_with(db, dueno_id):   # a blocked person's reaction never reaches the blocker
             return 0
         texto = lambda idioma: (i18n.t("notif.prueba_t", idioma), i18n.t("notif.reaccion_x", idioma, nombre=_nombre(db, dueno, reactor, idioma)))   # noqa: E731
         return push.notificar(db, settings, dueno, "social", texto, URL_JUNTOS, f"reac:{clave}"[:60], clave=f"reac:{reactor.id}:{clave}", mandar=mandar)
@@ -62,7 +63,7 @@ def comentario(db, settings, autor: Usuario, dueno_id: int, clave: str, mandar=N
         avisos = []
         for uid in sorted(ids):
             u = db.get(Usuario, uid)
-            if u is None or u.borrado is not None or not any(d.id == dueno_id for d in feed.duenos_visibles(db, u)):
+            if u is None or u.borrado is not None or not any(d.id == dueno_id for d in feed.duenos_visibles(db, u)) or autor.id in blocked_with(db, uid):
                 continue
             k = "notif.comentario_x" if uid == dueno_id else "notif.comentario_tambien_x"
             texto = lambda idioma, u=u, k=k: (i18n.t("notif.prueba_t", idioma), i18n.t(k, idioma, nombre=_nombre(db, u, autor, idioma)))   # noqa: E731
@@ -103,8 +104,9 @@ def chat_mensaje(db, settings, autor: Usuario, grupo_id: int, texto: str, *, con
         silenciados = set(db.scalars(select(MiembroGrupo.usuario_id).where(
             MiembroGrupo.grupo_id == grupo_id, MiembroGrupo.chat_silenciado.is_(True))))
         avisos = []
+        bloqueados = blocked_with(db, autor.id)   # nobody blocked in either direction gets a push about this message
         for u, visto in filas:
-            if u.borrado is not None or (visto is not None and visto >= presente):
+            if u.borrado is not None or u.id in bloqueados or (visto is not None and visto >= presente):
                 continue
             quien = _de_pila(autor, push.idioma_de(u))
             if u.id in quieren and push._quiere(db, u, "mencion"):   # «Menciones» apagado: cae al aviso normal del chat
@@ -328,7 +330,8 @@ def _grupos_activos(db, u: Usuario) -> list:
 def _texto_del_dia(db, miembros, hoy: date, recibe_id: int, idioma: str) -> str:
     """Lo que hizo el grupo hoy, armado desde la base (quienes comparten y no pausaron; sin quien recibe)."""
     from . import viaje_km
-    quienes = {u.id: u for m, u in miembros if not m.pausado and u.compartir_actividades and u.id != recibe_id}
+    ocultos = blocked_with(db, recibe_id)   # the receiver never reads the name of someone they blocked (or who blocked them)
+    quienes = {u.id: u for m, u in miembros if not m.pausado and u.compartir_actividades and u.id != recibe_id and u.id not in ocultos}
     por = viaje_km.con_clase(db, list(quienes), hoy)
     gente = []
     for uid, u in quienes.items():
@@ -359,9 +362,10 @@ def actividad_grupo(db, settings, usuario: Usuario, acts: list, hoy: date, manda
             return 0
         huella = hashlib.sha256("|".join(sorted(a["clave"] for a in acts)).encode()).hexdigest()[:20]
         avisos = []
+        bloqueados = blocked_with(db, usuario.id)
         for g, miembros in _grupos_activos(db, usuario):
             for m, u in miembros:
-                if m.pausado or u.id == usuario.id:
+                if m.pausado or u.id == usuario.id or u.id in bloqueados:
                     continue
                 texto = lambda idioma, gn=g.nombre, ms=miembros, uid=u.id: (gn, _texto_del_dia(db, ms, hoy, uid, idioma))   # noqa: E731
                 avisos.append(push.Aviso(u, "grupo", texto, _url_grupo(u, g.id), f"grupo-{g.id}-{hoy.isoformat()}", f"grupoact:{g.id}:{huella}"))

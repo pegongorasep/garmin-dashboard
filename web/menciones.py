@@ -34,9 +34,10 @@ def nombres(db, gid: int, ids) -> dict[int, str]:
     return {u.id: pila(u) for u in db.scalars(q)}
 
 
-def validar(db, gid: int, texto: str) -> tuple[str, list[int]]:
-    """(texto a guardar, ids mencionados): las fichas de no miembros, o de más de `MAX`, quedan como `@<id>` sin llaves."""
-    vivos = set(nombres(db, gid, ids_de(texto)))
+def validar(db, gid: int, texto: str, excluir=()) -> tuple[str, list[int]]:
+    """(texto a guardar, ids mencionados): las fichas de no miembros, de las personas en `excluir` (bloqueos), o de más de `MAX`,
+    quedan como `@<id>` sin llaves."""
+    vivos = set(nombres(db, gid, ids_de(texto) - set(excluir)))
     mencionados: list[int] = []
 
     def cambia(m):

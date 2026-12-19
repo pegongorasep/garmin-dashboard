@@ -160,7 +160,7 @@ def caso_d(web_ctx):
     g = m.gid
     return m, cl, FUERA + ["#juntos", f"#juntos/{g}", f"#juntos/{g}/viaje", f"#juntos/{g}/chat", f"#juntos/{g}/corridas", f"#juntos/persona/{bid}", "#viaje"], {
         "#viaje": {"chat_chico": ".chat-chico", "mapa_sin_monitos": ".sn-viaje .viaje-ruta .vr-dib.vr-sin", "monitos_del_grupo": ".sn-panel .gm-todos .gm-uno"}, "#juntos": {"grupo": ".card"}, f"#juntos/{g}/viaje": {"mapa": ".v-mapa"}, f"#juntos/{g}/chat": {"mensaje": ".chat-burbuja, .burbuja, [class*=burbuja]", "mencion": ".cb-texto .chat-mencion.chat-mencion-tu"},
-        f"#juntos/persona/{bid}": {"reportar_persona": ".acciones.ancha .boton"}}
+        f"#juntos/persona/{bid}": {"reportar_y_bloquear_persona": ".acciones.ancha .boton"}}
 
 
 def caso_e(web_ctx):

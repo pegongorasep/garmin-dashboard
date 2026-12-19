@@ -143,7 +143,8 @@ function pintarPersona(p) {
       nivel: p.nivel ? T(`sitio.gr.p.nivel.${p.nivel}`) : null, grupos: p.mia ? T("sitio.gr.p.tus_grupos", { grupos: enComun }) : T("sitio.gr.p.en_comun", { grupos: enComun }) })),
   ];
   if (!p.mia) partes.push(h("div", { class: "acciones ancha" }, DS.boton(T("sitio.mod.reportar_persona"), { variante: "texto", chico: true,
-    onclick: () => modReportar("persona", p.usuario_id, () => { location.hash = personaVolver; }) })));
+    onclick: () => modReportar("persona", p.usuario_id, () => { location.hash = personaVolver; }) }),
+  DS.boton(T("sitio.mod.bloquear_persona"), { variante: "texto", chico: true, onclick: () => modBloquear(p.usuario_id, p.nombre, () => { location.hash = personaVolver; }) })));
   let semanaPos = partes.length + 1;   // las actividades van justo después de la semana
   if (p.pausa) partes.push(sec(T("sitio.gr.p.semana_t"), oculto("sitio.gr.p.pausa")));
   else {

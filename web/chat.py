@@ -15,7 +15,7 @@ import viaje as datos_viaje
 from dashboard import i18n
 
 from . import avisos, fotos_chat, grupos, menciones
-from .moderation.hidden import hidden_for
+from .moderation.hidden import Hidden, hidden_for
 from .db import deshacer
 from .deps import actual, formulario, get_db, settings as get_settings
 from .feed import EMOJIS
@@ -147,7 +147,8 @@ def _json(request: Request, usuario: Usuario, admin: bool, m: ChatMensaje, autor
             "puede_borrar": not m.borrado and (admin or m.autor_id == usuario.id)}
 
 
-def _armar(db: Session, request: Request, usuario: Usuario, gid: int, admin: bool, filas: list[ChatMensaje]) -> list[dict]:
+def _armar(db: Session, request: Request, usuario: Usuario, gid: int, admin: bool, filas: list[ChatMensaje], ocultos: Hidden | None = None) -> list[dict]:
+    ocultos = ocultos or hidden_for(db, usuario.id)   # what this person reported or blocked: gone for them only
     ids_autor = {m.autor_id for m in filas if m.autor_id is not None}
     autores = {u.id: u for u in db.scalars(select(Usuario).where(Usuario.id.in_(ids_autor), Usuario.borrado.is_(None)))} if ids_autor else {}
     fotos = grupos.con_foto(db, list(ids_autor)) if ids_autor else set()
@@ -158,15 +159,14 @@ def _armar(db: Session, request: Request, usuario: Usuario, gid: int, admin: boo
     if filas:
         for mid, emoji, uid in db.execute(select(ChatReaccion.mensaje_id, ChatReaccion.emoji, ChatReaccion.usuario_id)
                                           .where(ChatReaccion.mensaje_id.in_([m.id for m in filas]))):
-            if emoji not in EMOJIS:
+            if emoji not in EMOJIS or uid in ocultos.people:
                 continue
             cuenta.setdefault(mid, {}).setdefault(emoji, 0)
             cuenta[mid][emoji] += 1
             if uid == usuario.id:
                 propias.setdefault(mid, set()).add(emoji)
     reacc = {mid: [{"emoji": e, "n": c[e], "mia": e in propias.get(mid, set())} for e in EMOJIS if e in c] for mid, c in cuenta.items()}
-    noms = menciones.nombres(db, gid, set().union(*(menciones.ids_de(m.texto) for m in filas if m.tipo == "persona" and not m.borrado)))
-    ocultos = hidden_for(db, usuario.id)   # what this person reported: gone for them only
+    noms = menciones.nombres(db, gid, set().union(*(menciones.ids_de(m.texto) for m in filas if m.tipo == "persona" and not m.borrado)) - ocultos.people)
     salida = []
     for m in filas:
         if (m.tipo == "auto" and m.autor_id in pausados) or ocultos.message(m):
@@ -179,7 +179,7 @@ def _armar(db: Session, request: Request, usuario: Usuario, gid: int, admin: boo
 
 def sin_leer(db: Session, usuario_id: int, grupo_ids: list[int]) -> dict[int, int]:
     """Mensajes de persona de otros, no borrados, que la persona aún no lee, por grupo (una consulta). Sin renglón de leído,
-    cuentan solo los posteriores a su ingreso al grupo. Los automáticos no cuentan."""
+    cuentan solo los posteriores a su ingreso al grupo. Los automáticos no cuentan. Tampoco cuenta lo que esa persona no ve (reportado o de alguien bloqueado)."""
     out = {g: 0 for g in grupo_ids}
     if not grupo_ids:
         return out
@@ -192,6 +192,11 @@ def sin_leer(db: Session, usuario_id: int, grupo_ids: list[int]) -> dict[int, in
                 sa.or_(sa.and_(L.id.isnot(None), ChatMensaje.id > L.ultimo_id),
                        sa.and_(L.id.is_(None), ChatMensaje.creado > M.unido)))
          .group_by(ChatMensaje.grupo_id))
+    ocultos = hidden_for(db, usuario_id)
+    if ocultos.chat:
+        q = q.where(ChatMensaje.id.not_in(ocultos.chat))
+    if ocultos.people:
+        q = q.where(sa.or_(ChatMensaje.autor_id.is_(None), ChatMensaje.autor_id.not_in(ocultos.people)))
     for g, n in db.execute(q):
         out[g] = n
     return out
@@ -201,9 +206,10 @@ def ultimos(db: Session, request: Request, usuario: Usuario, grupo_ids: list[int
     """Los últimos `n` (20: los que muestra expandido; cerrado se ven los últimos 5) visibles de cada grupo (armados con `_armar`; una consulta por grupo, pocas filas) para el chat chiquito de
     las tarjetas de Viajes. No toca `visto` ni `leido`: ver no marca leído."""
     out = {}
+    ocultos = hidden_for(db, usuario.id)
     for gid in grupo_ids:
         filas = list(db.scalars(select(ChatMensaje).where(ChatMensaje.grupo_id == gid).order_by(ChatMensaje.id.desc()).limit(3 * n)))[::-1]
-        msgs = _armar(db, request, usuario, gid, False, filas)[-n:]
+        msgs = _armar(db, request, usuario, gid, False, filas, ocultos)[-n:]
         out[gid] = msgs   # con foto, el chat chiquito pinta la miniatura y el texto tal cual (el «📷» queda para los avisos)
     return out
 
@@ -243,7 +249,8 @@ def api_chat(gid: int, request: Request, despues: int | None = None, antes: int 
         filas = list(db.scalars(q.order_by(ChatMensaje.id.desc()).limit(POR_PAGINA + 1)))
         anteriores = len(filas) > POR_PAGINA
         filas = filas[:POR_PAGINA][::-1]
-    mensajes = _armar(db, request, usuario, gid, miembro.rol == "admin", filas)
+    ocultos = hidden_for(db, usuario.id)
+    mensajes = _armar(db, request, usuario, gid, miembro.rol == "admin", filas, ocultos)
     leido = None
     if previa:
         fila = db.scalar(select(ChatLeido).where(ChatLeido.grupo_id == gid, ChatLeido.usuario_id == usuario.id))
@@ -254,7 +261,7 @@ def api_chat(gid: int, request: Request, despues: int | None = None, antes: int 
             fila.visto = ahora()
     db.commit()
     otros = db.scalars(select(Usuario).join(MiembroGrupo, MiembroGrupo.usuario_id == Usuario.id).where(
-        MiembroGrupo.grupo_id == gid, Usuario.id != usuario.id, Usuario.borrado.is_(None)).order_by(Usuario.id)).all()
+        MiembroGrupo.grupo_id == gid, Usuario.id != usuario.id, Usuario.borrado.is_(None), Usuario.id.not_in(ocultos.blocked)).order_by(Usuario.id)).all()   # the mention picker never offers a blocked person
     con_foto = grupos.con_foto(db, [u.id for u in otros]) if otros else set()
     miembros = [{"id": u.id, "nombre": _pila(u), "foto": f"/perfil/foto/{u.id}" if u.id in con_foto else None} for u in otros]
     return {"mensajes": mensajes, "miembros": miembros, "anteriores": anteriores, "silenciado": bool(miembro.chat_silenciado), "yo": usuario.id,
@@ -274,7 +281,7 @@ def api_enviar(gid: int, request: Request, form=Depends(formulario), usuario=Dep
         return _err(request, "vacio", 400)
     if len(texto) > MAX_TEXTO:
         return _err(request, "largo", 400)
-    texto, mencionados = menciones.validar(db, gid, texto)
+    texto, mencionados = menciones.validar(db, gid, texto, excluir=hidden_for(db, usuario.id).blocked)   # nobody blocked (either way) can be mentioned
     recientes = db.scalar(select(sa.func.count()).select_from(ChatMensaje).where(
         ChatMensaje.autor_id == usuario.id, ChatMensaje.tipo == "persona", ChatMensaje.creado > ahora() - timedelta(minutes=1)))
     if recientes >= MAX_POR_MINUTO:
@@ -322,7 +329,7 @@ def api_foto(gid: int, mid: int, usuario=Depends(actual), db: Session = Depends(
     if err is not None:
         return err
     m = _mensaje(db, gid, mid)
-    clave = None if m is None or m.borrado else m.foto_clave
+    clave = None if m is None or m.borrado or hidden_for(db, usuario.id).message(m) else m.foto_clave
     db.commit()   # suelta la conexión antes de la red
     datos = fotos_chat.leer(settings, gid, clave) if clave else None
     if datos is None:
