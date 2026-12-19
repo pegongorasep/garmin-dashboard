@@ -40,8 +40,8 @@ Scripted outings with the result the app must show. Every platform runs the same
 `expected` is what the Android engine does under the current `apps/shared/gps_rules.json` (the first recording was
 the Android app before the engine was extracted; since G5 each rule change re-records only the fixtures it touches,
 and the commit explains the diff). Odd results are part of the record: the point of the fixtures is to see them.
-`recovery` still counts its plausible jump over the dead time as moving time (more than the clock): the replay does
-not cut the step at a pause that starts at the last saved fix.
+`recovery` and `recovery_far_jump`: the dead time is a pause after the last saved fix, so the jump over it counts
+nothing (plan rule 6), however plausible.
 
 ## Regenerating
 

@@ -309,7 +309,7 @@ class OutingEngine(private val rules: OutingRules = OutingRules()) {
 
         /**
          * Rebuilds an outing from its saved fixes and pauses (the app came back, or the summary is shown).
-         * A fix inside a pause is skipped; a pause between two fixes cuts the step. It sets no GPS light data.
+         * A fix inside a pause is skipped; a pause between two fixes, or after the last one, cuts the step. It sets no GPS light data.
          */
         fun replay(fixes: List<Fix>, pauses: List<PauseSpan>, rules: OutingRules = OutingRules()): OutingEngine {
             val engine = OutingEngine(rules)
@@ -324,6 +324,8 @@ class OutingEngine(private val rules: OutingRules = OutingRules()) {
                 engine.accept(fix)
                 previousMs = fix.tMs
             }
+            // A pause after the last fix (the app came back after dying) cuts the step to the next live fix.
+            if (hasPauseStartBetween(previousMs, Long.MAX_VALUE, pauses)) engine.cutStep()
             return engine
         }
 
@@ -337,7 +339,7 @@ class OutingEngine(private val rules: OutingRules = OutingRules()) {
 
         private fun hasPauseStartBetween(afterMs: Long, upToMs: Long, pauses: List<PauseSpan>): Boolean {
             for (pause in pauses) {
-                if (pause.startMs > afterMs && pause.startMs <= upToMs) return true
+                if (pause.startMs >= afterMs && pause.startMs < upToMs) return true
             }
             return false
         }

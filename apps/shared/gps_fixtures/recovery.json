@@ -156,11 +156,11 @@
     {"type": "fix", "t_ms": 360000, "lat": 19.4265524, "lon": -99.1267799, "accuracy_m": 5.1, "alt_m": null}
   ],
   "expected": {
-    "distance_m": 960.324,
-    "moving_ms": 360000,
+    "distance_m": 457.745,
+    "moving_ms": 148000,
     "elapsed_ms": 170000,
     "splits_ms": [],
-    "avg_pace_s_km": 374.87,
+    "avg_pace_s_km": 323.32,
     "current_pace_s_km": null,
     "gait": "still",
     "gps_status": "none",
