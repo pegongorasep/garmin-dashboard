@@ -45,3 +45,12 @@ preparar el terreno para una suscripción futura (lo que se cobra es lo social: 
 | E2 | Igual, con alguien con Galaxy Watch | ¿FC completa o cortada? |
 | E3 | Despertar en segundo plano al haber corrida nueva (Android) | ¿Llega sin abrir la app? |
 | E4 | Salud con Apple Watch real (requiere la cuenta de Apple pagada) | Datos, retraso, iPhone bloqueado |
+
+### Resultado E1 (2026-12-19, Pixel 9 de Pedro, Garmin → Health Connect)
+
+- Llegan todas las sesiones (correr, HIIT, fuerza) con tipo; sin título (sin nombres: bien para privacidad).
+- Distancia, duración, FC promedio y máxima **idénticas** a las del tubo de Garmin (7088 m, 149/158 el 18-dic).
+- FC: ~1 lectura cada 12 s (260 en 55 min), hueco máximo 14–33 s. Alcanza para minutos por zona; no es por segundo.
+- FC en reposo diaria: sí. Ruta: no (Garmin no la escribe; no la necesitamos).
+- Al conectar, Garmin rellenó solo ~5 días hacia atrás: el historial de alguien nuevo depende de la fuente.
+- Pendiente: retraso real de una corrida nueva (E1b), Pixel Watch (Fitbit sin permiso de escritura aún), E3.
