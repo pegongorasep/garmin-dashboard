@@ -33,7 +33,6 @@ object MapaSalida {
 
     const val NIVELES = 12
     const val GAP = -1
-    const val GAP_MAX_MS = OutingRules.TRAIL_GAP_MS
     const val P_LENTO = 0.10
     const val P_RAPIDO = 0.90
     private const val SUAVIZADO_VEL = 3 // segments of the moving average of the speed
@@ -54,11 +53,11 @@ object MapaSalida {
     }
 
     /**
-     * One level per segment between consecutive points: [GAP] when the time between them exceeds 10 s, otherwise
+     * One level per segment between consecutive points: [GAP] when the time between them exceeds `gapMaxMs`, otherwise
      * 0 (slowest) .. [NIVELES]-1 (fastest), relative to this outing: smoothed speed scaled between its 10th and
      * 90th percentile. [puntos] should already be smoothed in position.
      */
-    fun niveles(puntos: List<PuntoGps>): IntArray {
+    fun niveles(puntos: List<PuntoGps>, gapMaxMs: Long = OutingRules().trailGapMs): IntArray {
         val n = puntos.size - 1
         if (n <= 0) return IntArray(0)
         val vel = DoubleArray(n)
@@ -66,7 +65,7 @@ object MapaSalida {
         for (i in 0 until n) {
             val a = puntos[i]; val b = puntos[i + 1]
             val dt = (b.tMs - a.tMs)
-            if (dt > GAP_MAX_MS || dt <= 0) { hueco[i] = true; continue }
+            if (dt > gapMaxMs || dt <= 0) { hueco[i] = true; continue }
             vel[i] = Geo.distanceM(a.lat, a.lon, b.lat, b.lon) / (dt / 1000.0)
         }
         // Moving average over neighbours that are not gaps.

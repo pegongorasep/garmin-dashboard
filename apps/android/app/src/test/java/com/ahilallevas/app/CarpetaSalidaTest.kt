@@ -78,7 +78,7 @@ class CarpetaSalidaTest {
             PuntoGps(1000, 19.40001, -99.10001, 3.5, null),
         )
         val j = ContratoSalida.json(e, pts, 5123.4)
-        assertEquals(setOf("id", "inicio", "fin", "zona", "pausas", "puntos", "celular"), j.keys().asSequence().toSet())
+        assertEquals(setOf("id", "inicio", "fin", "zona", "pausas", "puntos", "celular", "rules_version"), j.keys().asSequence().toSet())
         assertEquals("11111111-2222-3333-4444-555555555555", j.getString("id"))
         assertEquals("2025-12-18T07:01:02Z", j.getString("inicio"))
         assertEquals("2025-12-18T07:06:02Z", j.getString("fin"))

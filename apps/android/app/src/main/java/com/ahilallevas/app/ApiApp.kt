@@ -1,5 +1,6 @@
 package com.ahilallevas.app
 
+import com.ahilallevas.app.outing.OutingRules
 import java.net.HttpURLConnection
 import java.net.URL
 import org.json.JSONObject
@@ -103,6 +104,10 @@ class ApiApp(private val base: String, private val transporte: Transporte) {
     /** The whole monito package (`?bajar=1`): hash and files by name. */
     fun monitoPaquete(): Resultado<PaqueteMonito> =
         llamar("GET", "/api/app/monito?bajar=1", null, ::paqueteDe)
+
+    /** The GPS numbers (`GET /api/app/gps`, public). A value outside its range already fell back to the default. */
+    fun reglasGps(): Resultado<OutingRules> =
+        llamar("GET", "/api/app/gps", null) { j -> GpsRulesJson.parse(j) }
 
     private fun <T : Any> llamar(
         metodo: String,

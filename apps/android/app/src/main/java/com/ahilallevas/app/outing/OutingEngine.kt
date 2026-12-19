@@ -7,7 +7,7 @@ package com.ahilallevas.app.outing
  * All times are milliseconds since the start of the outing. Fixes must arrive in order. The engine does not read
  * any clock: the caller says when a fix was received and what time it is now.
  */
-class OutingEngine {
+class OutingEngine(private val rules: OutingRules = OutingRules()) {
     private val counted = ArrayList<Fix>()
     private var lastCounted: Fix? = null // anchor of the next step; null at the start and after a cut
     private var lastGood: Fix? = null // last fix with an acceptable accuracy, counted or not (for the speed)
@@ -97,7 +97,7 @@ class OutingEngine {
 
     /** Seconds per km of the whole outing (distance over time in movement), or null without reliable data. */
     fun avgPaceSKm(): Double? {
-        if (distanceM < OutingRules.AVG_MIN_DIST_M || movingMs < OutingRules.AVG_MIN_MOVING_MS) return null
+        if (distanceM < rules.avgMinDistM || movingMs < rules.avgMinMovingMs) return null
         return movingMs / 1000.0 / (distanceM / 1000.0)
     }
 
@@ -117,15 +117,15 @@ class OutingEngine {
 
     /** The rules for one fix, in order. Returns true when the fix counted as a point of the route. */
     private fun accept(fix: Fix): Boolean {
-        if (fix.accuracyM > OutingRules.MAX_ACCURACY_M || fix.accuracyM < 0) return false
+        if (fix.accuracyM > rules.maxAccuracyM || fix.accuracyM < 0) return false
         val good = lastGood
         if (good != null && fix.tMs <= good.tMs) return false
         lastGood = fix
         if (good != null) {
             val seconds = (fix.tMs - good.tMs) / 1000.0
             val speed = Geo.distanceM(good, fix) / seconds
-            val longEnough = seconds <= OutingRules.MOVING_TIME_MAX_STEP_MS / 1000.0
-            if (longEnough && speed >= OutingRules.MIN_MOVING_SPEED_MPS && speed <= OutingRules.MAX_SPEED_MPS) {
+            val longEnough = seconds <= rules.movingTimeMaxStepMs / 1000.0
+            if (longEnough && speed >= rules.minMovingSpeedMps && speed <= rules.maxSpeedMps) {
                 movingMs += (seconds * 1000).toLong()
             }
         }
@@ -134,11 +134,11 @@ class OutingEngine {
             val seconds = (fix.tMs - anchor.tMs) / 1000.0
             if (seconds <= 0) return false
             val step = Geo.distanceM(anchor, fix)
-            if (step / seconds > OutingRules.MAX_SPEED_MPS) return false
-            if (step < OutingRules.MIN_STEP_M) return false
+            if (step / seconds > rules.maxSpeedMps) return false
+            if (step < rules.minStepM) return false
             if (good != null) {
                 val goodSeconds = (fix.tMs - good.tMs) / 1000.0
-                if (Geo.distanceM(good, fix) / goodSeconds < OutingRules.MIN_MOVING_SPEED_MPS) return false
+                if (Geo.distanceM(good, fix) / goodSeconds < rules.minMovingSpeedMps) return false
             }
             distanceM += step
             splitTracker.register(distanceM, movingMs)
@@ -146,7 +146,7 @@ class OutingEngine {
         lastCounted = fix
         counted.add(fix)
         paceWindow.add(PaceSample(fix.tMs, distanceM))
-        while (paceWindow.size > 1 && paceWindow[0].tMs < fix.tMs - OutingRules.PACE_WINDOW_MS) paceWindow.removeAt(0)
+        while (paceWindow.size > 1 && paceWindow[0].tMs < fix.tMs - rules.paceWindowMs) paceWindow.removeAt(0)
         return true
     }
 
@@ -166,7 +166,7 @@ class OutingEngine {
         val last = paceWindow[paceWindow.size - 1]
         val seconds = (last.tMs - first.tMs) / 1000.0
         val meters = last.distanceM - first.distanceM
-        if (seconds < OutingRules.PACE_MIN_SPAN_MS / 1000.0 || meters < OutingRules.PACE_MIN_DIST_M) return null
+        if (seconds < rules.paceMinSpanMs / 1000.0 || meters < rules.paceMinDistM) return null
         return seconds / (meters / 1000.0)
     }
 
@@ -184,15 +184,15 @@ class OutingEngine {
     /** The pace to show now: hidden when paused, without data, without a recent fix or slower than 30:00 per km. */
     private fun currentPaceSKm(recentPace: Double?, nowMs: Long): Double? {
         if (isPaused || recentPace == null) return null
-        if (isStale(nowMs, OutingRules.PACE_STALE_MS)) return null
-        if (recentPace > OutingRules.SLOWEST_PACE_S_KM) return null
+        if (isStale(nowMs, rules.paceStaleMs)) return null
+        if (recentPace > rules.slowestPaceSKm) return null
         return recentPace
     }
 
     private fun gaitOf(recentPace: Double?, nowMs: Long): Gait {
         if (isPaused || recentPace == null) return Gait.STILL
-        if (isStale(nowMs, OutingRules.GAIT_STALE_MS)) return Gait.STILL
-        if (recentPace < OutingRules.RUN_PACE_S_KM) return Gait.RUN
+        if (isStale(nowMs, rules.gaitStaleMs)) return Gait.STILL
+        if (recentPace < rules.runPaceSKm) return Gait.RUN
         return Gait.WALK
     }
 
@@ -202,7 +202,7 @@ class OutingEngine {
         val fix = lastFix
         val received = lastFixReceivedMs
         if (fix == null || received == null) return GpsStatus.NONE
-        return gpsStatus(fix.accuracyM, nowMs - received)
+        return gpsStatus(fix.accuracyM, nowMs - received, rules)
     }
 
     // ---------- Route ----------
@@ -233,20 +233,20 @@ class OutingEngine {
 
     private fun linkKind(a: Fix, b: Fix): TrailKind {
         val ms = b.tMs - a.tMs
-        return if (ms > OutingRules.TRAIL_GAP_MS || ms <= 0) TrailKind.GAP else TrailKind.MOVING
+        return if (ms > rules.trailGapMs || ms <= 0) TrailKind.GAP else TrailKind.MOVING
     }
 
     private class PaceSample(val tMs: Long, val distanceM: Double)
 
     companion object {
         /**
-         * GPS light: good = accuracy up to 10 m and a fix in the last 3 s; weak = up to 20 m and 10 s;
-         * none otherwise, or with no fix at all (`accuracyM` or `ageMs` null).
+         * GPS light: good = accuracy up to `goodAccuracyM` and a fix in the last `goodFixAgeMs`; weak = up to
+         * `maxAccuracyM` and `weakFixAgeMs`; none otherwise, or with no fix at all (`accuracyM` or `ageMs` null).
          */
-        fun gpsStatus(accuracyM: Double?, ageMs: Long?): GpsStatus {
+        fun gpsStatus(accuracyM: Double?, ageMs: Long?, rules: OutingRules = OutingRules()): GpsStatus {
             if (accuracyM == null || ageMs == null || accuracyM < 0) return GpsStatus.NONE
-            if (accuracyM > OutingRules.MAX_ACCURACY_M || ageMs > OutingRules.WEAK_FIX_AGE_MS) return GpsStatus.NONE
-            if (accuracyM <= OutingRules.GOOD_ACCURACY_M && ageMs <= OutingRules.GOOD_FIX_AGE_MS) return GpsStatus.GOOD
+            if (accuracyM > rules.maxAccuracyM || ageMs > rules.weakFixAgeMs) return GpsStatus.NONE
+            if (accuracyM <= rules.goodAccuracyM && ageMs <= rules.goodFixAgeMs) return GpsStatus.GOOD
             return GpsStatus.WEAK
         }
 
@@ -254,8 +254,8 @@ class OutingEngine {
          * Rebuilds an outing from its saved fixes and pauses (the app came back, or the summary is shown).
          * A fix inside a pause is skipped; a pause between two fixes cuts the step. It sets no GPS light data.
          */
-        fun replay(fixes: List<Fix>, pauses: List<PauseSpan>): OutingEngine {
-            val engine = OutingEngine()
+        fun replay(fixes: List<Fix>, pauses: List<PauseSpan>, rules: OutingRules = OutingRules()): OutingEngine {
+            val engine = OutingEngine(rules)
             engine.pauses.addAll(pauses)
             var previousMs = Long.MIN_VALUE
             for (fix in fixes) {

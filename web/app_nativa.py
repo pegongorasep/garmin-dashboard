@@ -13,7 +13,7 @@ from sqlalchemy import select
 
 from dashboard import i18n
 
-from . import auth, avisos, google, onboarding, push, salidas
+from . import auth, avisos, google, gps_reglas, onboarding, push, salidas
 from .deps import cuerpo, get_db
 from .modelos import ActividadManual, Usuario, ahora
 
@@ -131,6 +131,12 @@ def _dueno(request: Request, db) -> Usuario | None:
 
 def _sin_sesion() -> JSONResponse:
     return JSONResponse({"error": "sesion"}, status_code=401)
+
+
+@router.get("/api/app/gps")
+def reglas_gps():
+    """The numbers of the GPS rules: `{version, rules}`. Public (just numbers); the app asks at open and keeps them."""
+    return JSONResponse(gps_reglas.cargar(), headers={"Cache-Control": "no-cache"})
 
 
 @router.post("/api/app/salida")

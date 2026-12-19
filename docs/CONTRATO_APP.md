@@ -38,7 +38,12 @@ Android: `PuenteJs.kt` (`idioma` -> `IdiomaApp.kt`: `LocaleManager` en API 33+, 
   `monito_salida.js`, `corredor.js`, `vestuario.js`, `tokens.css` (los mismos de `site/`) y `monito_datos.js` (generado: `window.AHI_MONITO_DATA = {foto, reloj, zonas, zona_inicial};`).
   `zonas` = las zonas con algo ganado o con un viaje en curso, con lo puesto como «Mi monito»; `zona_inicial` = la del viaje personal; si no, la del primer viaje de grupo; si no, la primera zona.
   El `hash` cambia al ganar o elegir una cosa, cambiar la foto o cambiar un dibujo. Solo datos de la propia persona.
-- Salidas: `POST salida` (puntos; el servidor calcula los números), `PATCH salida/{id}` (tipo), `DELETE salida/{id}`.
+- Salidas: `POST salida` (puntos; el servidor calcula los números; lleva `rules_version`), `PATCH salida/{id}` (tipo), `DELETE salida/{id}`.
+- Números del GPS (`docs/PLAN_GPS.md` §7, `web/gps_reglas.py`): `GET gps` (pública, sin sesión) -> `{version, rules: {clave: número}}`, las claves de `apps/shared/gps_rules.json`
+  (fuente única; `scripts/gps_rules.py` genera los defaults compilados `OutingRules`). La app lo pide al abrir y lo guarda; sin red o con error usa lo guardado o los defaults.
+  Un valor fuera de su `min`/`max` (los de su copia compilada, no los que mande el servidor) se ignora y se queda el default. `EARTH_RADIUS_M` y `SPLIT_M` son fijos y no se sirven.
+  Cada salida **congela** sus números al empezar (se guardan con la salida, también para recuperarla) y `POST salida` manda `rules_version` (entero). Hoy el servidor lo ignora:
+  guardarlo y recalcular con esa versión es trabajo de G6. **iOS debe hacer lo mismo** (pedir al abrir, guardar, validar rangos, congelar por salida, mandar `rules_version`).
 
 ### Página local del monito (pantalla de salida sin red)
 

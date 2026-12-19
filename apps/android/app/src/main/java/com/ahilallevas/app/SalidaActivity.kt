@@ -268,7 +268,10 @@ class SalidaActivity : ComponentActivity() {
         }
         escucha.detener()
         val ahora = System.currentTimeMillis()
-        val estado = EstadoSalida(UUID.randomUUID().toString(), ahora, java.time.ZoneId.systemDefault().id)
+        val estado = EstadoSalida(
+            UUID.randomUUID().toString(), ahora, java.time.ZoneId.systemDefault().id,
+            rules = GpsRulesStore(this).current(),   // frozen for this outing
+        )
         val carpeta = CarpetaSalida(File(CarpetaSalida.raiz(filesDir), estado.id))
         carpeta.guardarEstado(estado)
         SalidaCurso.actual = SalidaActiva(carpeta, estado, emptyList())
@@ -483,7 +486,7 @@ class SalidaActivity : ComponentActivity() {
         }
         val fix = fixListo
         val trazo = remember(fix) { listOfNotNull(fix?.punto) }
-        val senal = OutingEngine.gpsStatus(fix?.punto?.precision, fix?.let { ahora - it.tomadoMs })
+        val senal = OutingEngine.gpsStatus(fix?.punto?.precision, fix?.let { ahora - it.tomadoMs }, remember { GpsRulesStore(this@SalidaActivity).current() })
         MonitoEleccion(Marcha.QUIETO, trazo) { monito ->
             Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
                 Marcador(0L, 0.0, false, senal)
@@ -783,7 +786,8 @@ class SalidaActivity : ComponentActivity() {
         val encuadreVivo = remember { EncuadreVivo() }
         val suave = remember(puntos) { Caminito.suavizar(puntos) }
         val m = remember(suave) { Caminito.aMetros(suave) }
-        val niveles = remember(suave) { MapaSalida.niveles(suave) }
+        val gapMaxMs = remember { (SalidaCurso.actual?.estado?.rules ?: GpsRulesStore(this@SalidaActivity).current()).trailGapMs }
+        val niveles = remember(suave) { MapaSalida.niveles(suave, gapMaxMs) }
         // Reused between frames: one path per color level plus one for the gaps (no per-frame allocation of paths).
         val caminos = remember { Array(MapaSalida.NIVELES + 1) { Path() } }
         val ultimoFin = remember { IntArray(MapaSalida.NIVELES + 1) }

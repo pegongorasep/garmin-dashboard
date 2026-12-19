@@ -31,7 +31,7 @@ object OutingAdapter {
 
     /** The outing as it was saved: the same result live, after the app comes back and in the summary. */
     fun replay(puntos: List<PuntoGps>, estado: EstadoSalida): OutingEngine =
-        OutingEngine.replay(puntos.map { fixOf(it) }, pausesOf(estado))
+        OutingEngine.replay(puntos.map { fixOf(it) }, pausesOf(estado), estado.rules)
 
     fun distanceM(puntos: List<PuntoGps>, estado: EstadoSalida): Double = replay(puntos, estado).distanceM
 

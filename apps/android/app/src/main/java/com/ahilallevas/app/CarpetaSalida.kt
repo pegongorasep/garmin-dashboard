@@ -1,5 +1,6 @@
 package com.ahilallevas.app
 
+import com.ahilallevas.app.outing.OutingRules
 import java.io.File
 import org.json.JSONArray
 import org.json.JSONObject
@@ -15,6 +16,8 @@ data class EstadoSalida(
     val terminadaMs: Long? = null,
     /** La persona tocó Guardar: ya se puede (y debe) subir. */
     val guardada: Boolean = false,
+    /** The GPS numbers this outing started with: they do not change halfway, and a recovered outing keeps them. */
+    val rules: OutingRules = OutingRules(),
 ) {
     val pausado: Boolean get() = terminadaMs == null && pausas.lastOrNull()?.let { it.finMs == null } == true
     val terminada: Boolean get() = terminadaMs != null
@@ -59,6 +62,7 @@ data class EstadoSalida(
         })
         .put("terminada_ms", terminadaMs ?: JSONObject.NULL)
         .put("guardada", guardada)
+        .put("rules", GpsRulesJson.toJson(rules))
 
     companion object {
         fun deJson(j: JSONObject): EstadoSalida? {
@@ -77,6 +81,7 @@ data class EstadoSalida(
                 pausas = pausas,
                 terminadaMs = if (j.isNull("terminada_ms")) null else j.optLong("terminada_ms"),
                 guardada = j.optBoolean("guardada", false),
+                rules = j.optJSONObject("rules")?.let { GpsRulesJson.parse(it) } ?: OutingRules(),
             )
         }
     }

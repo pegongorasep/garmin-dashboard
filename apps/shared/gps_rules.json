@@ -1,0 +1,124 @@
+{
+  "comment": "Single source of the GPS outing numbers (docs/PLAN_GPS.md, sections 2 and 7). Edit here, then run scripts/gps_rules.py; the server serves `rules` at GET /api/app/gps. Bump `version` with every change of a value. Times in ms, distances in m, speeds in m/s, paces in s/km. Apps ignore a served value outside min..max and keep their default.",
+  "version": 1,
+  "rules": {
+    "max_accuracy_m": {
+      "value": 20,
+      "min": 5,
+      "max": 50,
+      "comment": "A fix with a worse accuracy (or with no accuracy) is ignored; also the weak limit of the GPS light."
+    },
+    "good_accuracy_m": {
+      "value": 10,
+      "min": 3,
+      "max": 30,
+      "comment": "GPS light is green up to this accuracy..."
+    },
+    "good_fix_age_ms": {
+      "value": 3000,
+      "min": 1000,
+      "max": 10000,
+      "comment": "...and a fix no older than this."
+    },
+    "weak_fix_age_ms": {
+      "value": 10000,
+      "min": 3000,
+      "max": 30000,
+      "comment": "GPS light is yellow up to max_accuracy_m and a fix no older than this; red otherwise."
+    },
+    "max_speed_mps": {
+      "value": 12,
+      "min": 8,
+      "max": 20,
+      "comment": "Faster than this between two fixes is a jump, not a person."
+    },
+    "min_moving_speed_mps": {
+      "value": 0.5,
+      "min": 0.1,
+      "max": 1.5,
+      "comment": "Slower than this between two fixes is standing still."
+    },
+    "min_step_m": {
+      "value": 5,
+      "min": 0,
+      "max": 15,
+      "comment": "A fix closer than this to the last one that counted does not count."
+    },
+    "moving_time_max_step_ms": {
+      "value": 15000,
+      "min": 5000,
+      "max": 60000,
+      "comment": "Time in movement only grows with steps at most this far apart in time."
+    },
+    "trail_gap_ms": {
+      "value": 10000,
+      "min": 3000,
+      "max": 60000,
+      "comment": "The drawn route is dashed when two counted fixes are more than this far apart in time."
+    },
+    "pace_window_ms": {
+      "value": 30000,
+      "min": 10000,
+      "max": 120000,
+      "comment": "Pace right now: the last stretch of counted fixes this long..."
+    },
+    "pace_min_span_ms": {
+      "value": 10000,
+      "min": 3000,
+      "max": 60000,
+      "comment": "...needs at least this much time..."
+    },
+    "pace_min_dist_m": {
+      "value": 5,
+      "min": 1,
+      "max": 50,
+      "comment": "...and at least this much distance."
+    },
+    "pace_stale_ms": {
+      "value": 10000,
+      "min": 3000,
+      "max": 60000,
+      "comment": "The pace is hidden without a counted fix in this time."
+    },
+    "slowest_pace_s_km": {
+      "value": 1800,
+      "min": 900,
+      "max": 3600,
+      "comment": "The pace is hidden when slower than this (30:00 per km)."
+    },
+    "gait_stale_ms": {
+      "value": 6000,
+      "min": 2000,
+      "max": 30000,
+      "comment": "The runner figure stands still without a counted fix in this time."
+    },
+    "run_pace_s_km": {
+      "value": 540,
+      "min": 300,
+      "max": 900,
+      "comment": "Running when the pace is faster than this (9:00 per km)."
+    },
+    "avg_min_dist_m": {
+      "value": 50,
+      "min": 10,
+      "max": 500,
+      "comment": "The average pace needs at least this much distance..."
+    },
+    "avg_min_moving_ms": {
+      "value": 10000,
+      "min": 3000,
+      "max": 120000,
+      "comment": "...and this much time in movement."
+    }
+  },
+  "fixed": {
+    "earth_radius_m": {
+      "value": 6371000,
+      "comment": "Mean Earth radius of the haversine distance."
+    },
+    "split_m": {
+      "value": 1000,
+      "comment": "Distance of one split."
+    }
+  }
+}

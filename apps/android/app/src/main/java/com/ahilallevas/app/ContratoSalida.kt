@@ -22,6 +22,7 @@ object ContratoSalida {
             .put("inicio", iso(estado.inicioMs))
             .put("fin", iso(fin))
             .put("zona", estado.zona)
+            .put("rules_version", estado.rules.version)
             .put("pausas", pausas)
             .put("puntos", pts)
             .put(
