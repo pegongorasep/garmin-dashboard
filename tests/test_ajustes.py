@@ -132,3 +132,9 @@ def test_tolerancia_facil_min(tmp_path):
     assert cfg(tmp_path, MINIMA + "umbrales: {tolerancia_facil_min: 0}\n")["tolerancia_facil_min"] == 0
     for raro in ("-1", "mucho", "null"):
         assert cfg(tmp_path, MINIMA + "umbrales: {tolerancia_facil_min: %s}\n" % raro)["tolerancia_facil_min"] == 2
+
+
+def test_unidades_default_km_y_valor_raro(tmp_path):
+    assert cfg(tmp_path, MINIMA)["unidades"] == "km"   # config without the key
+    assert cfg(tmp_path, MINIMA + "unidades: mi\n")["unidades"] == "mi"
+    assert cfg(tmp_path, MINIMA + "unidades: leguas\n")["unidades"] == "km"

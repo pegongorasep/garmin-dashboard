@@ -16,6 +16,9 @@ umbrales:
 # Sin plan de running (solo ver cómo va). Se pone en la raíz de config.yaml: `sin_plan: true`. Por defecto, con plan.
 sin_plan: false
 
+# Unidad de distancia y ritmo: km | mi. Se pone en la raíz de config.yaml: `unidades: mi`. Por defecto, km.
+unidades: km
+
 # Categorías para quien no defina `actividades.categorias`. Lo no listado no se muestra. `caminar` (todas las caminatas
 # de Garmin) y `otra` (solo lo registrado a mano: senderismo, deporte, otra actividad) se agregan siempre.
 categorias:

@@ -1,6 +1,6 @@
 """Textos y categorías de la interfaz, eventos del plan, huellas/avisos y titular de hoy."""
 import hashlib
-from dashboard import i18n, plan_i18n
+from dashboard import i18n, plan_i18n, unidades
 from dashboard.metricas import comun
 from dashboard.ajustes import CLASES
 from dashboard.i18n import tt
@@ -43,6 +43,7 @@ def build_ui(config: dict, plan: dict, cats: list | None = None) -> dict:
         "nombre_intensa": nombre,
         "acciones_url": acciones,
         "sin_plan": bool(config.get("sin_plan", False)),
+        "distancia": unidades.normalize(config.get("unidades")),   # km | mi: unidad de distancia y ritmo (los números siguen en métrico)
         "sync": {"puede": False, "url_autorizar": None, "historial_pendiente": False, "key_rechazada": False, "migrar": False, "repo": None},   # solo en la web (la pone web/sync_web.sync_ui): botón «Sincronizar»; sin ella el sitio pinta lo de siempre
         "plan_acciones": list(config.get("plan_acciones") or []),   # solo en la web: [{texto, url}] sobre el plan
         "repetir_url": "/plan/repetir" if config.get("plan_url") else None,   # solo en la web: POST del botón de Hoy que abre «Repetir semanas»
