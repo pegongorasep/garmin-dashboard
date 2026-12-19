@@ -46,7 +46,7 @@ def detalle_vigente(entrada, es_corrida: bool, es_carrera: bool = False, recient
         return False
     if "pulso" not in entrada:      # detalle viejo, sin el sensor de pulso: se vuelve a pedir una vez
         return False
-    if es_corrida and "serie" not in entrada and reciente:   # Garmin had no series (404): ask again for 7 days
+    if es_corrida and not entrada.get("serie") and reciente:   # no series yet (Garmin 404, or an empty one): ask again for 7 days
         return False
     return (not es_corrida or "splits" in entrada) and (not es_carrera or "ritmos_km" in entrada)
 

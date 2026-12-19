@@ -33,4 +33,5 @@ def test_missing_series_is_pending_for_a_week():
     sin_serie = {"rpe": 5, "pulso": "banda", "splits": []}
     assert not corridas.detalle_vigente(sin_serie, True, reciente=True)      # asked again
     assert corridas.detalle_vigente(sin_serie, True, reciente=False)         # after 7 days, left as is
-    assert corridas.detalle_vigente({**sin_serie, "serie": []}, True, reciente=True)
+    assert not corridas.detalle_vigente({**sin_serie, "serie": []}, True, reciente=True)
+    assert corridas.detalle_vigente({**sin_serie, "serie": [[0, 0, 100]]}, True, reciente=True)
