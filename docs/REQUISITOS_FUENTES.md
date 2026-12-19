@@ -53,4 +53,14 @@ preparar el terreno para una suscripción futura (lo que se cobra es lo social: 
 - FC: ~1 lectura cada 12 s (260 en 55 min), hueco máximo 14–33 s. Alcanza para minutos por zona; no es por segundo.
 - FC en reposo diaria: sí. Ruta: no (Garmin no la escribe; no la necesitamos).
 - Al conectar, Garmin rellenó solo ~5 días hacia atrás: el historial de alguien nuevo depende de la fuente.
-- Pendiente: retraso real de una corrida nueva (E1b), Pixel Watch (Fitbit sin permiso de escritura aún), E3.
+- Retraso real (E1b): Garmin escribe ~23 s después de sincronizar.
+
+### Resultado E3 y Pixel Watch (2026-12-19)
+
+- Revisión automática cada ~15 min (WorkManager) con permiso de segundo plano: **funciona sin abrir la app**. El
+  permiso de segundo plano no lo dio el diálogo; Pedro lo activó a mano en Health Connect (la app debe guiarlo).
+- Changes API trae altas, reescrituras y **borrados** (la corrida borrada en Garmin llegó como `deleted`).
+- Pixel Watch (Google Health, `com.fitbit.FitbitMobile`): al principio no escribía ejercicios en Health Connect
+  (falla conocida desde abril 2026). Se arregló quitando permisos a Google Health, forzar detención, borrar caché y
+  reconectar; entonces escribió hasta la corrida vieja de las 12:58 (detectada 17 min después) y una nueva (4 min).
+  La app debe traer una ayuda «¿No aparecen tus entrenos?» con esos pasos (y para Samsung: dar todos los permisos).
