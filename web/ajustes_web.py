@@ -14,7 +14,7 @@ from dashboard import i18n
 from dashboard.ajustes import SENSORES, ConfigError, normalizar_config
 from dashboard.fechas import ZONA_DEFAULT
 
-from . import cambios, hora, unidades_web, uso
+from . import app_nativa, cambios, hora, unidades_web, uso
 from . import cuerpo_forma as cf
 from . import cuerpo_importar as ci
 from . import formatos
@@ -139,7 +139,7 @@ def pantalla_ajustes(request, usuario, db, atleta_id, **extra):
 def garmin_extra(request, db, usuario, atleta) -> dict:
     if atleta.id != usuario.id:   # un coach viendo a su atleta no ve ni toca su conexión
         return {}
-    return {"garmin": contexto_garmin(db, atleta, request.state.t, request.app.state.settings),
+    return {"fuentes_fila": app_nativa.es_app(request), "garmin": contexto_garmin(db, atleta, request.state.t, request.app.state.settings),
             "garmin_aviso": request.query_params.get("garmin")}
 
 @router.get("/ajustes")
@@ -205,7 +205,8 @@ def guardar_ajustes(request: Request, form, usuario, db, atleta_id):
         msg = texto(ex, request.state.t)
         campo = ex.campo if hasattr(ex, "clave") else campo_del_error(str(ex))
         extra = {"errores": {campo: msg}} if campo else {"error": msg}
-        return render(request, "ajustes.html", status=400, **contexto_ajustes(db, atleta, usuario, crudo, {**valores_form(crudo, atleta), **valores}, **extra))
+        return render(request, "ajustes.html", status=400, **contexto_ajustes(db, atleta, usuario, crudo, {**valores_form(crudo, atleta), **valores},
+                      **garmin_extra(request, db, usuario, atleta), **extra))
     cambios.aplicar_cambio(db, atleta, usuario, cambios.via_de(usuario, atleta), "Ajustes: cambió " + ", ".join(cambios_txt), {"ajustes": nuevo})
     if (nuevo.get("perfil") or {}).get("sensor") in SENSORES and atleta.sensor != nuevo["perfil"]["sensor"]:
         atleta.sensor = nuevo["perfil"]["sensor"]   # copia de consulta rápida; la verdad está en los ajustes

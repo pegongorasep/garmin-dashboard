@@ -33,6 +33,17 @@ class PrefsSyncStore(context: Context) : SyncStore {
         get() = prefs.getString("last_reported_error", null)
         set(v) = prefs.edit().putString("last_reported_error", v).apply()
 
+    override var connectedAt: Instant?
+        get() = instant("connected_at")
+        set(v) = putInstant("connected_at", v)
+    override var origins: List<String>
+        get() = prefs.getString("origins", null)?.let { s -> JSONArray(s).let { a -> List(a.length()) { a.getString(it) } } } ?: emptyList()
+        set(v) = prefs.edit().putString("origins", JSONArray(v).toString()).apply()
+    /** The «Connect your watch» offer was already shown once (it is never shown again). Not part of the sync state: survives disconnect. */
+    var offered: Boolean
+        get() = prefs.getBoolean("offered", false)
+        set(v) = prefs.edit().putBoolean("offered", v).apply()
+
     private fun instant(key: String): Instant? = if (prefs.contains(key)) Instant.ofEpochMilli(prefs.getLong(key, 0)) else null
     private fun putInstant(key: String, v: Instant?) =
         prefs.edit().apply { if (v == null) remove(key) else putLong(key, v.toEpochMilli()) }.apply()

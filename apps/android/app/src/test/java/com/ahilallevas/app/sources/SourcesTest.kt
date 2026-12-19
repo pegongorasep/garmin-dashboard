@@ -33,6 +33,8 @@ class FakeStore : SyncStore {
     override var lastSuccess: Instant? = null
     override var lastError: String? = null
     override var lastReportedError: String? = null
+    override var connectedAt: Instant? = null
+    override var origins: List<String> = emptyList()
 }
 
 class FakeHc : HcGateway {
@@ -200,6 +202,7 @@ class SyncTest {
         assertEquals(2, acts().getJSONObject(0).getJSONArray("fc").length())
         assertEquals("t1b", store.token)
         assertEquals(listOf("s1"), store.sentIds)
+        assertEquals(listOf(GARMIN), store.origins)   // the connect screen lists the apps that sent data
         assertEquals(listOf(NewActivity("correr", 5.0)), shown)
     }
 

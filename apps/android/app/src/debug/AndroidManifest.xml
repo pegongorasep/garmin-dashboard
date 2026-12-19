@@ -2,28 +2,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- Debug only: the extra read permissions of the Health Connect probe (E1); the real ones live in src/main. -->
-    <uses-permission android:name="android.permission.health.READ_EXERCISE_ROUTES" />
-    <uses-permission android:name="android.permission.health.READ_STEPS" />
-    <uses-permission android:name="android.permission.health.READ_TOTAL_CALORIES_BURNED" />
-    <uses-permission android:name="android.permission.health.READ_HEALTH_DATA_HISTORY" />
-
     <!-- Solo en debug: permite http://10.0.2.2:8000 (la web local). -->
     <application
         android:usesCleartextTraffic="true"
-        tools:replace="android:usesCleartextTraffic">
-
-        <activity
-            android:name="com.ahilallevas.app.sources.probe.HealthConnectProbeActivity"
-            android:exported="true"
-            android:label="@string/probe_label"
-            android:icon="@mipmap/ic_launcher"
-            android:roundIcon="@mipmap/ic_launcher_round"
-            android:theme="@android:style/Theme.Material.Light.NoActionBar">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity>
-    </application>
+        tools:replace="android:usesCleartextTraffic" />
 </manifest>

@@ -39,9 +39,14 @@ interface SyncStore {
     var lastSuccess: Instant?
     var lastError: String?
     var lastReportedError: String?
+    /** When the person connected (shown on the connect screen). */
+    var connectedAt: Instant?
+    /** Packages (data origins) of the apps whose sessions were uploaded, newest last (shown on the connect screen). */
+    var origins: List<String>
 
     fun reset() {
         token = null; tokenKinds = null; sentIds = emptyList(); rescanSince = null; lastSuccess = null; lastError = null; lastReportedError = null
+        connectedAt = null; origins = emptyList()
     }
 }
 
@@ -204,6 +209,7 @@ class SourceSync(
         store.sentIds = (store.sentIds.filter { it !in deleted } + uploaded.map { it.id }).distinct().takeLast(MAX_SENT)
         store.rescanSince = null
         store.lastSuccess = now()
+        store.origins = (store.origins + uploaded.map { it.app }).distinct().takeLast(MAX_ORIGINS)
         if (store.lastError != null && store.lastError == store.lastReportedError) store.lastError = null
     }
 
@@ -219,6 +225,7 @@ class SourceSync(
         const val MAX_RESCAN_DAYS = 30L
         const val MAX_RESTING = 400
         const val MAX_SENT = 1000
+        const val MAX_ORIGINS = 10
         private val lock = Mutex()   // the periodic worker and the «app opened» run never overlap
     }
 }

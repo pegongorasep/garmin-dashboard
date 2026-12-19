@@ -7,6 +7,7 @@
 <p class="acciones pag-s">{{ ((atleta.nombre or "") ~ " " ~ (atleta.apellido or ""))|trim }} {{ boton(t("perfil.editar"), "texto", chico=True, href="/perfil") }}</p>
 {% if letra_fila %}<p class="acciones pag-s">{{ t("web.menu.letra") }} {{ boton(t("comun.editar"), "texto", chico=True, href="/letra?volver=ajustes") }}</p>{% endif %}
 {% if unidad_fila %}{% include "_unidades_fila.html" %}{% endif %}
+{% if fuentes_fila %}{% include "_fuentes_fila.html" %}{% endif %}
 {% call tarjeta() %}
   <div class="texto">
   <h2 class="pag-h">{{ t("aj.sp_t") }}</h2>

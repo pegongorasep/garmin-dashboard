@@ -5,6 +5,7 @@ import android.content.Intent
 import android.os.Handler
 import android.os.Looper
 import android.webkit.JavascriptInterface
+import com.ahilallevas.app.sources.ConnectActivity
 
 /** The `AhiApp` JS bridge: part of the app↔web contract (docs/CONTRATO_APP.md). Add a function only there and in iOS too. */
 class PuenteJs(
@@ -39,6 +40,13 @@ class PuenteJs(
         if (!confiable()) return
         MonitoPaquete.sincronizar(contexto)   // background; never delays the outing
         contexto.startActivity(SalidaActivity.intentAbrir(contexto).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+
+    /** Opens the native «Connect your watch» screen (Health Connect; docs/PLAN_FUENTES.md, F4b). */
+    @JavascriptInterface
+    fun conectarReloj() {
+        if (!confiable()) return
+        contexto.startActivity(ConnectActivity.intent(contexto).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
     /** La web cerró la sesión: se borra la guardada y se vuelve a la entrada nativa. */

@@ -20,6 +20,7 @@ import com.ahilallevas.app.TransporteHttp
 import com.ahilallevas.app.Urls
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.time.Instant
 import java.util.concurrent.TimeUnit
 
 /**
@@ -44,6 +45,7 @@ object Sources {
         val store = PrefsSyncStore(c)
         store.reset()
         store.connected = true
+        store.connectedAt = Instant.now()
         schedule(c)
     }
 

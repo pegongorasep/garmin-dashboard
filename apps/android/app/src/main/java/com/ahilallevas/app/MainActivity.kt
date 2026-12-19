@@ -140,6 +140,10 @@ class MainActivity : ComponentActivity() {
         setContent {
             BarrasDelTema(this)
             // Contenedor con el fondo de la marca y el espacio de las barras y del teclado (el chat no queda tapado).
+            // First start in the app: offer «Connect your watch» once, after the notifications explanation (if any).
+            androidx.compose.runtime.LaunchedEffect(pantalla.value, avisoNotif.value) {
+                if (pantalla.value == Pantalla.WEB && !avisoNotif.value) ofrecerReloj()
+            }
             Column(Modifier.fillMaxSize().background(Paleta.fondo).systemBarsPadding().imePadding()) {
                 if (pantalla.value == Pantalla.WEB) {
                     FranjaSalidaVista(salidaPendiente.value) { startActivity(SalidaActivity.intentAbrir(this@MainActivity)) }
@@ -264,6 +268,16 @@ class MainActivity : ComponentActivity() {
         if (w != null) w.loadUrl(destino) else destinoAviso = destino
     }
 
+    /** Once ever, when there is something to connect (docs/PLAN_FUENTES.md, F4b); the screen itself marks the offer as shown. */
+    private fun ofrecerReloj() {
+        val store = com.ahilallevas.app.sources.PrefsSyncStore(applicationContext)
+        val disponibilidad = com.ahilallevas.app.sources.HcAvailability.of(com.ahilallevas.app.sources.Sources.status(this))
+        if (com.ahilallevas.app.sources.ConnectModel.shouldOffer(store.offered, store.connected, disponibilidad)) {
+            store.offered = true   // never twice, whatever the person does
+            startActivity(com.ahilallevas.app.sources.ConnectActivity.intent(this, offer = true))
+        }
+    }
+
     /** Primer login (Android 13+): si aún no se pidió el permiso de notificaciones, explica y lo pide. */
     private fun explicarNotificaciones() {
         if (Build.VERSION.SDK_INT < 33) return
@@ -283,6 +297,7 @@ class MainActivity : ComponentActivity() {
         if (pantalla.value == Pantalla.ENTRADA) return
         val vieja = almacen.leer()
         val ctx = applicationContext
+        com.ahilallevas.app.sources.Sources.disconnect(ctx)   // the next person on this phone starts with nothing connected
         pantalla.value = Pantalla.ENTRADA
         Thread {
             RegistroPush.quitar(ctx, vieja)
