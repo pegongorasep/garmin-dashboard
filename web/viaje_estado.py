@@ -320,11 +320,23 @@ def _tarjeta(db: Session, usuario: Usuario, pais: dict, ruta: dict, sentido: str
             "reloj": usuario.id in tubo.con_reloj(db, [usuario.id]), **_viste(db, usuario, zona)}
 
 
+def _km_antes(actividades: list, t: ViajeTramo, km: float) -> float | None:
+    """Los km de la tarjeta antes de lo último que se sumó (el día más reciente con km nuevos): para repetir la carrera del monito en Hoy y en
+    el mapa grande. Solo un número (sin fechas). None si no hay nada que repetir."""
+    por_dia: dict = {}
+    for f, k in v.eventos_netos(actividades, t.desde, t.descuento_km):
+        por_dia[f] = por_dia.get(f, 0.0) + k
+    if not por_dia or km <= 0.0:
+        return None
+    ultimo = por_dia[max(por_dia)]
+    return round(max(0.0, km - ultimo), 3) if ultimo > 0.0 else None
+
+
 def para_hoy(db: Session, usuario: Usuario, hoy: date, saltados: set, con_actividad: bool, idioma: str = "es") -> dict | None:
     """Lo que Hoy sabe de Tu viaje (`ui.viaje`), barato: 1 consulta sin viaje; con viaje en camino, 7 (viaje, tramos, los km de Garmin y
     a mano, la foto, el reloj y lo que lleva puesto; ya terminado, 5) mientras no haya un lugar nuevo que anotar.
     En el regreso, `ruta` es el lugar al que se regresa y `lugares` van del destino al inicio.
-    Lista blanca exacta y sin fechas: invitar {estado, ocultar} | en_camino {estado, pct, falta: {lugar, km}, y lo de `_tarjeta`, paso? {cosa, nombre, dato}, zona, viste?} |
+    Lista blanca exacta y sin fechas: invitar {estado, ocultar} | en_camino {estado, pct, falta: {lugar, km}, y lo de `_tarjeta`, paso? {cosa, nombre, dato}, zona, viste?, km_antes? (los km antes de lo último que se sumó)} |
     llego {estado, y lo de `_tarjeta` con km = total, zona, viste?}.
     Tras abandonar la ruta (viaje sin ruta) no hay nada que mostrar: None.
     `invitar` solo con actividades y si no dijo «Ahora no» (`saltados` = sus `avisos_ocultos` ya leídos). Si algo truena, None y se
@@ -349,11 +361,14 @@ def para_hoy(db: Session, usuario: Usuario, hoy: date, saltados: set, con_activi
             viaje_lugares.revisar(db, tramos, "p", None, 0.0, commit=True)   # un viaje ya terminado: se anota una vez
             return {"estado": "llego", **_tarjeta(db, usuario, pais, ruta, sentido, viaje.pais, None, idioma)}
         previos = v.previos([t.km_fijo for t in tramos if t.cerrado and t.ruta == ruta["id"] and sentido_de(t) == sentido], ruta["km"])
-        km = previos + _km_del_tramo(db, usuario, ult)
+        actividades = _acts(db, usuario.id, ult)
+        km_tramo = v.km_tramo(actividades, ult.desde, ult.descuento_km, ult.km_fijo)
+        km = previos + km_tramo
         if km >= ruta["km"] - 0.01 and revisar(db, usuario, hoy) is not None:
             return {"estado": "llego", **_tarjeta(db, usuario, pais, ruta, sentido, viaje.pais, None, idioma)}
         viaje_lugares.revisar(db, tramos, "p", ruta, km, commit=True)
-        return {"estado": "en_camino", **_tarjeta(db, usuario, pais, ruta, sentido, viaje.pais, km, idioma)}
+        antes = _km_antes(actividades, ult, km)
+        return {"estado": "en_camino", **_tarjeta(db, usuario, pais, ruta, sentido, viaje.pais, km, idioma), **({} if antes is None else {"km_antes": antes})}
     except Exception:   # noqa: BLE001 - Hoy no depende del viaje
         log.exception("ui.viaje de usuario %s", usuario.id)
         db.rollback()

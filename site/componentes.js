@@ -1233,8 +1233,26 @@ const DS = (() => {
   const selectorUnidad = ({ etiqueta, activo = "min", textos = { min: "min", km: "km" }, onCambio } = {}) =>
     segmento({ etiqueta, modo: "grupo", clase: "unidad", activo, opciones: [{ id: "min", texto: textos.min }, { id: "km", texto: textos.km }], onCambio });
 
+  /** El ↻ «repetir la carrera de los monitos» (la tarjeta de Tu viaje, la de un grupo y el mapa grande: el mismo botón). `kmAntes` y `km` = lo que
+   *  trae Python; sin km nuevos que repetir, o con «reducir movimiento», devuelve null (no hay botón). Tocarlo nunca abre la liga que lo envuelve.
+   *  `alTocar(kmAntes)` corre la carrera; el tamaño y el lugar los pone el CSS de quien lo recibe (`.vr-rep`). */
+  const repetirViaje = (kmAntes, km, alTocar) => {
+    const quieto = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (typeof kmAntes !== "number" || typeof km !== "number" || !(kmAntes >= 0 && kmAntes < km) || quieto || typeof requestAnimationFrame !== "function") return null;
+    const b = document.createElement("span");
+    b.className = "vr-rep";
+    b.setAttribute("role", "button");
+    b.setAttribute("tabindex", "0");
+    b.setAttribute("aria-label", T("sitio.viaje.repetir"));
+    if (typeof icono === "function") b.appendChild(icono("repetir", 18));
+    const va = (e) => { e.preventDefault(); e.stopPropagation(); alTocar(kmAntes); };
+    b.addEventListener("click", va);
+    b.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") va(e); });
+    return b;
+  };
+
   return {
-    animar, barrasPasos, listaPasos, primerosPasos, cuentaRegresiva, ico, logo, marca, avatar, tarjeta, pie, cargando, errorCarga, estadoVacio, aviso, dialogoVersion, avisoCoach, confirmacion, bannerCambio, filaHistorial,
+    repetirViaje, animar, barrasPasos, listaPasos, primerosPasos, cuentaRegresiva, ico, logo, marca, avatar, tarjeta, pie, cargando, errorCarga, estadoVacio, aviso, dialogoVersion, avisoCoach, confirmacion, bannerCambio, filaHistorial,
     selectorGrupos, boton, flotante, botonIco, dialogo, filaMuestra, burbuja, campo, opciones, chip, copiar, formulario, filaCampos, insignia, punto, estado,
     encabezado, menu, pasos, segmento, desplegable, botonDespliega, senales, tabla, ranking, hojaInBody, filaSesion, barraTroteCaminata,
     leyenda, graficaLinea, graficaBarras, tabs, selectorSemana, anilloPlan, diaCal, calendario, curvaFc, tile, tiles, barraZonas, ibGrupo, ibPuntuacion,

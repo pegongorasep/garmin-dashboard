@@ -362,10 +362,11 @@ const VIAJE_MAPA = (() => {
       });
     }
     const visto = o.llave ? leerKm(o.llave) : undefined;
-    const desde = visto === undefined || sinMovimiento() || typeof IntersectionObserver === "undefined" ? km : desdeDe(visto, km);
+    let desde = visto === undefined || sinMovimiento() || typeof IntersectionObserver === "undefined" ? km : desdeDe(visto, km);
     const anima = desde < km;
-    const letrero = anima ? h("div", { class: "v-paso", role: "status" }, h("span", { hidden: true })) : null;
-    const pasos = ruta.paradas.filter((s) => s.km > desde && s.km <= km), pasados = new Set();
+    let letrero = anima ? h("div", { class: "v-paso", role: "status" }, h("span", { hidden: true })) : null;
+    let pasos = ruta.paradas.filter((s) => s.km > desde && s.km <= km);
+    const pasados = new Set();
     let cuadro = 0, bailaId = 0, ojo = null, ms = 0, antes = null, ultimo = 0, anotado = false, avisado = false;
     const alMeta = () => { if (o.alMeta && !avisado && mapa.isConnected !== false) { avisado = true; o.alMeta(); } };
     function parar() {
@@ -404,6 +405,23 @@ const VIAJE_MAPA = (() => {
     }
     if (o.mio && quienes.monos) monitoMio(svg, quienes, o.lista.findIndex((q) => q && q.yo), o.mio, { bailando: () => cuadro || bailaId, pinta: () => pinta(km, 0, false), marca: (id) => { bailaId = id; } });
     mapa.parar = parar;
+    /** «Repetir» (el ↻ de arriba): corre otra vez desde `k` (los km de antes de lo último que se sumó); no hace nada si ya va corriendo. */
+    mapa.repetir = (k) => {
+      if (cuadro || !svg.isConnected) return;
+      parar();
+      desde = k;
+      pasos = ruta.paradas.filter((s) => s.km > desde && s.km <= km);
+      pasados.clear();
+      ms = 0;
+      antes = null;
+      ultimo = 0;
+      anotado = true;   // lo visto ya es `km`
+      if (!letrero) letrero = h("div", { class: "v-paso", role: "status" }, h("span", { hidden: true }));
+      letrero.firstChild.hidden = true;
+      mapa.append(letrero);
+      escena();
+      cuadro = requestAnimationFrame(tic);
+    };
     if (anima) { mapa.append(letrero); escena(); } else pinta(km, 0, false);
     if (visto === undefined) return;   // mirando otra ruta (o sin almacenamiento): quieto y sin tocar lo guardado
     if (typeof IntersectionObserver === "undefined") { guardarKm(o.llave, km); if (o.alMeta) setTimeout(alMeta); return; }

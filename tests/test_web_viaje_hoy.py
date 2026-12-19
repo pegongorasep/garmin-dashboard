@@ -86,6 +86,17 @@ def test_empezar_quita_la_invitacion_y_en_camino_y_llegaste(web_ctx):
     assert viaje(cl)["estado"] == "en_camino"
 
 
+def test_km_antes_es_lo_de_antes_del_ultimo_dia_con_km(web_ctx):
+    uid, cl = listo(web_ctx)
+    empezar(cl)
+    assert "km_antes" not in viaje(cl)   # nada que repetir sin km
+    garmin(web_ctx, uid, "b", "2026-11-26", 10)
+    garmin(web_ctx, uid, "c", "2026-11-27", 3)
+    garmin(web_ctx, uid, "d", "2026-11-27", 1)
+    v = viaje(cl)
+    assert (v["km"], v["km_antes"]) == (14.0, 10.0)   # el último día suma 4 km
+
+
 def test_casi_en_la_meta_no_se_redondea_a_llegado_y_la_foto_es_la_propia(web_ctx):
     uid, cl = listo(web_ctx)
     empezar(cl)

@@ -64,7 +64,7 @@ const VIAJE_HOY = (() => {
       // en un grupo salen a lo más 3 (las de menor turno); la lista trae primero a quien mira: se voltea para que vaya al frente (y encima)
       grupo = v.corredores && !sin ? elegir(v.corredores, caben(v.corredores.length)).map((c) => ({ foto: c.foto, reloj: c.reloj, viste: c.viste, color: DIBUJOS.col("g" + c.color) })).reverse() : null;
       medio = CORREDOR.caja ? CORREDOR.caja(grupo ? grupo.length : 1, 0, K, grupo && grupo.length > 3 ? SEP_MUCHOS : SEP).x1 : 22 * K;
-      caja.replaceChildren(...[...(caja.children || [])].filter((n) => n.classList.contains("vr-rep") || n.classList.contains("vr-con")));   // el botón de repetir y la carrera de monitos se quedan
+      caja.replaceChildren(...[...(caja.children || [])].filter((n) => n.classList.contains("vr-con")));   // la carrera de monitos se queda
       papeles = null;
       svg = nodo("svg", { viewBox: `0 0 ${W} ${ALTO}` });
       caja.appendChild(svg);
@@ -173,10 +173,10 @@ const VIAJE_HOY = (() => {
     if (!el.isConnected) return;   // Hoy se volvió a pintar mientras llegaba el código: esa tarjeta nueva se pinta aparte
     const d = dibujo(el, v), deGrupo = typeof v.grupo === "string", llave = llaveDe(cuenta, v), visto = llave ? leer(llave) : undefined;
     const miraPantalla = typeof IntersectionObserver !== "undefined";
-    const desde = visto === undefined || sinMovimiento() || !miraPantalla ? v.km : desdeDe(visto, v.km);
+    let desde = visto === undefined || sinMovimiento() || !miraPantalla ? v.km : desdeDe(visto, v.km);
     const anima = desde < v.km, festejo = v.km >= v.total ? LLEGADA : AVANCE;
     let cuadro = 0, ojo = null, ms = 0, antes = null, paso = -LETRERO, lugar = "", festejando = false;
-    const pasados = new Set(v.lugares.filter((s) => s.km <= desde).map((s) => s.km));
+    let pasados = new Set(v.lugares.filter((s) => s.km <= desde).map((s) => s.km));
     const parar = () => {
       if (cuadro) cancelAnimationFrame(cuadro);
       cuadro = 0;
@@ -316,18 +316,10 @@ const VIAJE_HOY = (() => {
       };
       cuadroM = requestAnimationFrame(tm);
     }
-    if (sin && typeof v.km_antes === "number" && v.km_antes >= 0 && v.km_antes < v.km && !sinMovimiento() && typeof requestAnimationFrame === "function") {
-      const rep = document.createElement("span");
-      rep.className = "vr-rep";
-      rep.setAttribute("role", "button");
-      rep.setAttribute("tabindex", "0");
-      rep.setAttribute("aria-label", T("sitio.viaje.repetir"));
-      if (typeof icono === "function") rep.appendChild(icono("repetir", 18));
-      const va = (e) => { e.preventDefault(); e.stopPropagation(); carreraMonitos(v.km_antes, false); };   // la tarjeta es una liga: tocar esto no la abre
-      rep.addEventListener("click", va);
-      rep.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") va(e); });
-      el.querySelector(".vr-dib").appendChild(rep);
-    }
+    // El ↻ en el renglón del título (ranura fija a la derecha: el título se corta antes de llegar). Sin monitos corre la carrera sobre el mapa que crece;
+    // con ellos, la de siempre otra vez desde `v.km_antes`.
+    const cab = el.querySelector(".vr-cab"), rep = cab && typeof DS !== "undefined" && DS.repetirViaje ? DS.repetirViaje(v.km_antes, v.km, (k) => { if (sin) carreraMonitos(k, false); else reinicia(k); }) : null;
+    if (rep) cab.appendChild(rep);
 
     if (hayPaso) el.querySelector(".vr-dib").addEventListener("click", (e) => { if (e.target.closest && e.target.closest(".v-corredor")) globito(true); });
     d.pinta(desde, 0, false, null, null);
@@ -338,6 +330,19 @@ const VIAJE_HOY = (() => {
     if (visto === undefined) return;
     if (!miraPantalla) { guardar(llave, v.km); return; }
 
+    /** «Repetir»: el monito corre otra vez desde `k` (los km de antes de lo último) con el mismo festejo; solo si no va corriendo ya. */
+    function reinicia(k) {
+      if (cuadro || !el.isConnected) return;
+      parar();
+      desde = k;
+      ms = 0;
+      antes = null;
+      paso = -LETRERO;
+      festejando = false;
+      pasados = new Set(v.lugares.filter((s) => s.km <= desde).map((s) => s.km));
+      d.pinta(desde, 0, false, null, null);
+      cuadro = requestAnimationFrame(tic);
+    }
     function tic(t) {
       cuadro = 0;
       if (!el.isConnected) { parar(); return; }

@@ -88,7 +88,7 @@ const VIAJE = (() => {
    *  Una ruta con `puede_regreso` tiene dos botones («Hacer la ida» y «Hacer el regreso») en el lugar del de siempre.
    *  `o`: { tramos(x), leyenda(x), llegada() (tapa el mapa en la ruta recién terminada), boton(x, sentido) -> {texto, alTocar(boton)}, menu() (el ⋯ de
    *  la ruta en curso; sin él no hay), corredores(x) -> {lista: [{foto, color}], resto, k} (quién va en el mapa), quien ("p" | "g<id>", para
-   *  recordar lo visto), paso (clave del letrero al pasar por un lugar), repetir(tipo, x, boton) (los botones junto al mapa; `llegada` los
+   *  recordar lo visto), kmAntes(x) (los km antes de lo último que se sumó: da el ↻ de repetir la carrera; undefined = sin botón), paso (clave del letrero al pasar por un lugar), repetir(tipo, x, boton) (los botones junto al mapa; `llegada` los
    *  recibe para ponerlos en su pantalla), sola (la escena que sale sola, ver `escenaSola`), titulo, sub, aviso }; todo menos `sub` y `aviso`
    *  puede faltar. Devuelve {nodo, montar(), cierraSola()}: `montar` va ya puesta en la página; `cierraSola`, al cerrarse `sola`. */
   /** «Mi monito ›»: la liga de la derecha del renglón bajo el mapa (el mismo lugar en el personal y en el de grupo; el renglón ya existe, no suma altura).
@@ -98,6 +98,10 @@ const VIAJE = (() => {
     if (!puedeMonito(d)) return null;
     return h("a", { class: "v-monito", id: "v-monito", href: `#monito/${d.pais.id}` }, T("sitio.viaje.hoy_monito"));
   }
+  /** Los km antes de lo último que se sumó, de la tarjeta de Hoy de esa misma ruta y sentido (`ui.viaje` o una de `ui.viajes_grupo`); undefined si no hay nada que repetir. */
+  const kmAntesDe = (c, x) => (c && c.estado === "en_camino" && c.ruta_id === x.id && c.sentido === x.sentido && typeof c.km_antes === "number" ? c.km_antes : undefined);
+  const kmAntesPersonal = (x) => kmAntesDe(typeof ui === "function" ? ui().viaje : null, x);
+  const kmAntesGrupo = (quien) => (x) => kmAntesDe(typeof ui === "function" ? (ui().viajes_grupo || []).find((y) => "g" + y.grupo_id === quien) : null, x);
   function tarjetaViaje(d, mira, est, o) {
     const solo = d.estado === "en_camino";
     const elegida = () => d.rutas.find((x) => x.id === mira.id);
@@ -123,6 +127,7 @@ const VIAJE = (() => {
       const tapa = !!o.llegada && !!d.ruta && x.id === d.ruta.id && !mira.todo && !corre;
       if (mapa.parar) mapa.parar();
       mapa.parar = null;
+      mapa.repetir = null;
       const van = !mira.todo && o.corredores && typeof CORREDOR !== "undefined" ? o.corredores(x) : null;
       // mapa grande con muchos pueblos: Python dice qué lugares llevan nombre y si abre acercado; aquí solo se acerca (viewBox) o se ve todo
       const cerca = v.cerca && !mira.todo ? v.cerca : null, zz = cerca ? zoomDe(d, x, cerca.ancho_km) : 1, acerca = !!cerca && zz > 1.2 && !mira.lejos, zk = acerca ? zz : 1;
@@ -143,10 +148,12 @@ const VIAJE = (() => {
       }
       const zoom = T(!mira.todo ? "sitio.viaje.ver_todo" : d.ruta && x.id === d.ruta.id ? "sitio.viaje.ver_ruta" : "sitio.viaje.ver_una");
       const botonZoom = h("button", { type: "button", id: "v-zoom", onclick: () => { mira.todo = !mira.todo; pintarMapa(); mapa.querySelector("#v-zoom").focus({ preventScroll: true }); } }, zoom);
+      // el ↻ de la carrera del monito: otra pastilla de la fila de arriba, la última (solo con la ruta en curso y sus corredores en el mapa)
+      const repetir = solo && !mira.todo && !tapa && geo.cuerpo && o.kmAntes ? DS.repetirViaje(o.kmAntes(x), v.km, (k) => { if (mapa.repetir) mapa.repetir(k); }) : null;
       const etq = h("span", { class: "v-etq" }, mira.todo ? d.pais.nombre : reg ? v.titulo : T("sitio.viaje.de_a", { inicio: d.mapa.inicio.nombre, ruta: x.nombre }));
       // con una ruta en curso los botones de repetir ocupan la izquierda: «Ver zona» va a la derecha (al ver la zona ya no hay de esos botones)
       mapa.append(h("div", { class: "v-chips" }, ...(tapa ? [h("span", {}), etq] : !solo || mira.todo ? [botonZoom, etq]
-        : [reps.length ? h("div", { class: "v-rep" }, reps) : h("span", {}), etq, botonZoom])));
+        : [reps.length ? h("div", { class: "v-rep" }, reps) : h("span", {}), etq, botonZoom, repetir])));
       if (cerca && zz > 1.2 && !mira.todo) {   // solo en rutas que abren de cerca: «Ver todo» / «Acercar» (mismo lugar y tamaño)
         mapa.append(h("button", { type: "button", id: "v-cerca", class: "v-cerca", onclick: () => { mira.lejos = acerca; pintarMapa(); mapa.querySelector("#v-cerca").focus({ preventScroll: true }); } },
           T(acerca ? "sitio.viaje.cerca_todo" : "sitio.viaje.cerca_acercar")));
@@ -287,7 +294,7 @@ const VIAJE = (() => {
       const pasaporte = d.pasaporte && est.nivel === "pasaporte";
       const mirando = !!(d.textos && d.textos.mirando);
       const tarjeta = pasaporte ? null : tarjetaViaje(d, mira, est, { llegada: llego ? llegada : null, boton: mirando ? null : accion, aviso, menu: () => menuAbandonar(false, abandonar),
-        corredores: () => { const q = quienes(); return { ...q, lista: q.lista.map((c) => ({ ...c, yo: true })), k: 0.95 }; }, quien: "p", paso: "sitio.viaje.paso", sola,
+        corredores: () => { const q = quienes(); return { ...q, lista: q.lista.map((c) => ({ ...c, yo: true })), k: 0.95 }; }, quien: "p", kmAntes: kmAntesPersonal, paso: "sitio.viaje.paso", sola,
         repetir: (t, x, volver) => verEscena(t, x, { quien: "p", ...quienes(), volver }),
         titulo: T(mirando ? "sitio.viaje.mirando_t" : llego || previa ? "sitio.viaje.siguiente_t" : suelto ? "sitio.viaje.sin_ruta_t" : "sitio.viaje.empezar_t"),
         sub: mirando ? d.textos.mirando : T(llego || previa ? "sitio.viaje.siguiente_x" : suelto ? "sitio.viaje.sin_ruta_x" : "sitio.viaje.rutas_x") });
@@ -401,7 +408,7 @@ const VIAJE = (() => {
       }
       const mirando = !!(d.textos && d.textos.mirando);
       const tarjeta = tarjetaViaje(d, mira, est, { tramos: vacio ? null : tramos, leyenda: vacio ? null : leyenda, boton: puede && !mirando ? accion : null, aviso,
-        corredores, quien, paso: "sitio.viaje.g_paso", sola,
+        corredores, quien, kmAntes: kmAntesGrupo(quien), paso: "sitio.viaje.g_paso", sola,
         repetir: (t, x, volver) => verEscena(t, x, { quien, grupo: true, ...enEscena(x), volver }),
         menu: puede ? () => menuAbandonar(true, abandonar) : null,
         llegada: llego ? llegada : null,
