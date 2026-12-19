@@ -138,8 +138,21 @@ recuperar y en el servidor se corre **la misma** función sobre los mismos datos
 | G1 Fixtures | `gps_fixtures.py`, los 9 fixtures; `expected` grabado del Android **de hoy** (corredor sobre `SalidaActiva`) | Kotlin tests verdes; los `expected` se leen y tienen sentido |
 | G2 Motor Android | `outing/` con `OutingRules`, `Geo`, `Fix`, `OutingEngine`, `OutingSnapshot`; `SalidaActiva`, servicio, recuperación y resumen lo usan; borra `SalidaEnVivo`/`MarcadorKm`/`Ritmos`/`Marchas`/`senal` viejos (pruebas pasan a `OutingEngineTest`) | mismos fixtures sin tocar `expected`; `assembleDebug` |
 | G3 Adaptador Android | `FixSource` único (servicio + «Listo»); semáforo con la hora del punto; pose, escala y formatos fuera del motor | Kotlin tests; emulador: km y tiempo crecen con GPS falso |
-| G4 Reglas generadas | `gps_rules.json`, `scripts/gps_rules.py`, `OutingRules.kt` generado, `test_gps_paridad.py` | pytest |
+| G4 Reglas generadas y del servidor | `gps_rules.json` (con `version`), `scripts/gps_rules.py`, `OutingRules.kt` generado (defaults), `test_gps_paridad.py`; `GET /api/app/gps` sirve los números (ver §7) | pytest + Kotlin |
 | G5 Reglas nuevas | lo que Pedro apruebe de §5 (2–5), una regla por commit; cada uno cambia los `expected` que toca y nada más | Kotlin tests; diff de `expected` revisado |
 | G6 Servidor | `salida.py` con las reglas y `salida_reglas.py` generado; `test_gps_fixtures.py`; el `celular` del envío ≈ el del servidor | pytest completo; deploy |
 | G7 Swift (= I5) | `AhiCore/Outing/` línea por línea, `OutingRules.swift` generado, `OutingFixturesTests.swift` | `swift test`, `test_gps_paridad.py` |
 | G8 Adaptador iOS (en I7) | CoreLocation → `Fix`, fondo, pausa apaga el GPS | XCUITest + `simctl location` (km y tiempo crecen; pausa los congela) |
+
+## 7. Números desde el servidor (idea de Pedro, aprobada 2026-12-18)
+
+Las **reglas** (la lógica) van compiladas en las apps; los **números** de la tabla de §2 los sirve el servidor, así se
+afinan sin publicar app nueva.
+- Fuente única: `gps_rules.json` del repo (cambiar = commit + deploy; las pruebas de fixtures lo validan). Lleva `version`.
+- `GET /api/app/gps` -> `{version, rules: {...}}`. La app lo pide al abrir, lo guarda y, sin red o con error, usa lo
+  guardado o los defaults compilados (el mismo json). Una salida congela los números al empezar (no cambian a medias).
+- Rangos: cada número trae `min`/`max` en el json; servidor y apps ignoran un valor fuera de rango y usan el default.
+- La salida que se sube lleva `rules_version`; el servidor recalcula con esa versión (guarda las viejas) para dar lo
+  mismo que vio el celular.
+- Fijos (no se sirven): `EARTH_RADIUS_M` y `SPLIT_M` (definición de km/milla). Todo lo demás de la tabla se sirve.
+- Entra a CONTRATO_APP §3 y a iOS igual.
