@@ -33,7 +33,7 @@ Es la referencia de cómo se ven y se mueven los bailes y las mascotas: el códi
   - Camino: perrito peregrino o burro.
 - **Grupos.**
   - Al tocar el monito de alguien, baila su baile elegido.
-  - Al expandir los monitos, cada uno baila una vez su baile al llegar, escalonados. Tocarlo lo repite.
+  - Al expandir los monitos, todos bailan una vez su baile al mismo tiempo, en cuanto llegan. Tocarlo lo repite.
   - Con «reducir movimiento» no hay baile automático; al tocar, sale una pose quieta.
 - **Avisos.**
   - Al ganar un premio sale un globito propio.
@@ -95,7 +95,7 @@ Es la referencia de cómo se ven y se mueven los bailes y las mascotas: el códi
 ### B6. Grupos: cada quien su baile
 - En `g.monitos[]` agrega `baile: {zona, nivel}` (el elegido en la zona del viaje del grupo; sin baile, nada).
 - Tocar un monito baila su baile; sin baile, el baile básico de hoy.
-- Al expandir: tras llegar corriendo, cada uno baila una vez, escalonado unos 400 ms.
+- Al expandir: en cuanto llegan corriendo, todos bailan una vez al mismo tiempo (no escalonados).
 - Con «reducir movimiento»: no baila solo; al tocar, pose quieta.
 
 ### B7. Avisos y sello de oro
