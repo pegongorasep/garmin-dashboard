@@ -1,7 +1,14 @@
+import sys
+import types
 from pathlib import Path
 
 import pytest
 
+# garmin-fit-sdk installs a stray top-level `tests` package; a regular package always beats this namespace one,
+# so `from tests.x import ...` would land there. Pin `tests` to this folder before any test module imports it.
+_aqui = types.ModuleType("tests")
+_aqui.__path__ = [str(Path(__file__).resolve().parent)]
+sys.modules["tests"] = _aqui
 
 from ayudas import Falsa, ConSecretos, jwks_falso
 from dashboard import i18n
