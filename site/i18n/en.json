@@ -1112,6 +1112,7 @@
 "sitio.viaje.pas_ver_todos": "See all stamps ({n}) ›",
 "sitio.viaje.paso": "You passed {lugar}",
 "sitio.viaje.recomendada": "Recommended",
+"sitio.viaje.repetir": "Replay the runners",
 "sitio.viaje.rutas_t": "Routes",
 "sitio.viaje.rutas_x": "Tap a route to see it on the map. Each route remembers where you were.",
 "sitio.viaje.seguir_esta": "Continue this route",

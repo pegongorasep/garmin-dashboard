@@ -464,6 +464,21 @@ def _corredores_hoy(d: _Datos, tramos: list[ViajeTramo], yo: int) -> list[dict]:
              **({"viste": d.viste[f["uid"]]} if f["uid"] in d.viste else {})} for f in salen]
 
 
+def _km_antes(d: _Datos, tramos: list[ViajeTramo], km: float) -> float | None:
+    """Los km de la tarjeta antes de lo último que se sumó (el día más reciente con km nuevos de las personas del grupo): para repetir la
+    carrera de los monitos en Hoy y Viajes. Solo un número (sin fechas). None si no hay nada que repetir."""
+    por_dia: dict = {}
+    for t in tramos:
+        if t.cerrado or t.km_fijo is not None:
+            continue
+        for f, k in v.eventos_netos(d.suyas(t), t.desde, t.descuento_km):
+            por_dia[f] = por_dia.get(f, 0.0) + k
+    if not por_dia:
+        return None
+    ultimo = por_dia[max(por_dia)]
+    return round(max(0.0, km - ultimo), 3) if ultimo > 0.0 and km > 0.0 else None
+
+
 def _tarjeta_hoy(db: Session, grupo_id: int, yo: int, hoy: date, idioma: str) -> dict | None:
     """La tarjeta de Hoy de un grupo (sin su id ni su nombre) o None si no hay nada que mostrar. Revisa la llegada y hace commit."""
     viaje = viaje_de(db, grupo_id)
@@ -492,7 +507,9 @@ def _tarjeta_hoy(db: Session, grupo_id: int, yo: int, hoy: date, idioma: str) ->
     d.relojes = tubo.con_reloj(db, [u.id for m, u in d.miembros if not m.pausado])
     _viste_de(db, d, viaje.pais)
     km = None if llego else sum(d.km_vivo(t) for t in tramos)
-    return {"estado": "llego" if llego else "en_camino", **vista_hoy(pais, ruta, sentido, viaje.pais, km, idioma), "corredores": _corredores_hoy(d, tramos, yo)}
+    antes = None if km is None else _km_antes(d, tramos, km)
+    return {"estado": "llego" if llego else "en_camino", **vista_hoy(pais, ruta, sentido, viaje.pais, km, idioma), "corredores": _corredores_hoy(d, tramos, yo),
+            **({} if antes is None else {"km_antes": antes})}
 
 
 def para_hoy(db: Session, usuario, hoy: date, idioma: str = "es") -> list[dict]:
@@ -500,7 +517,7 @@ def para_hoy(db: Session, usuario, hoy: date, idioma: str = "es") -> list[dict]:
     viaje en curso o recién llegado, ordenadas por nombre de grupo. Abrirla revisa la llegada (`_revisar`, idempotente): los sellos salen al
     abrir Hoy. En el regreso, `ruta` es el lugar al que se regresa y `lugares` van en ese orden.
     Lista blanca exacta y sin fechas: en_camino {estado, grupo_id, grupo, ruta_id, ruta, sentido, km, total, lugares, corredores, zona, pct,
-    falta: {lugar, km}, paso? {cosa, nombre, dato}} (el globito de quien mira; cada corredor trae su `viste`) | llego (lo mismo sin pct, falta ni paso, con km = total; hasta `DIAS_LLEGO` días tras la última llegada, `viajes.llegada`; sin ella, la fecha del sello del grupo).
+    falta: {lugar, km}, paso? {cosa, nombre, dato}, km_antes? (los km antes de lo último que se sumó, para repetir la carrera)} (el globito de quien mira; cada corredor trae su `viste`) | llego (lo mismo sin pct, falta ni paso, con km = total; hasta `DIAS_LLEGO` días tras la última llegada, `viajes.llegada`; sin ella, la fecha del sello del grupo).
     Un grupo que truena se omite y se registra: Hoy nunca se cae por el viaje."""
     yo = usuario.id
     try:

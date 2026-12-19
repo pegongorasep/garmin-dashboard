@@ -8,6 +8,7 @@ const VIAJE_HOY = (() => {
   const ESPERA = 500, CARRERA = 2800, LETRERO = 1400;   // ms: antes de salir, corriendo y lo que se queda «Pasaste…»
   const AVANCE = { dura: 1600, saltos: 3, alto: 7, meta: false };   // el festejo tras avanzar
   const LLEGADA = { dura: 4200, saltos: 6, alto: 14, meta: true };   // el de la meta: más y más alto, con papelitos
+  const CRECE = 300, QUEDA = 1500;   // ms: la tarjeta sin monitos crece/encoge, y se quedan tras festejar
   const MAX_CABECITAS = 3;   // en un grupo, a lo más 3 corredores en la tarjeta (los de menor turno)
   /** Cuántas cabecitas salen en la tarjeta: a lo más `MAX_CABECITAS` y a lo más `n` (el ancho ya no cuenta). */
   const caben = (n) => Math.max(1, Math.min(n, MAX_CABECITAS));
@@ -50,8 +51,8 @@ const VIAJE_HOY = (() => {
   const desdeDe = (visto, km) => (typeof visto === "number" && visto >= 0 && km - visto >= 0.05 ? visto : km);
 
   /** El dibujo dentro de la tarjeta. `pinta(k, ms, corre, fiesta, letrero)`: dónde va, qué hace y qué dice. */
-  function dibujo(el, v) {
-    const caja = el.querySelector(".vr-dib"), titulo = el.querySelector(".vr-t"), falta = el.querySelector(".vr-falta"), kms = el.querySelector(".vr-km");
+  function dibujo(el, v, cajaDada) {
+    const caja = cajaDada || el.querySelector(".vr-dib"), titulo = el.querySelector(".vr-t"), falta = el.querySelector(".vr-falta"), kms = el.querySelector(".vr-km");
     const sin = v.monitos === false, Y = sin ? Y_SIN : Y_CON, ALTO = ALTO_CON - (Y_CON - Y);   // sin monitos (tarjeta de un grupo en Viajes) la línea sube y la tarjeta mide menos (.vr-sin)
     const finales = [titulo.textContent, falta.textContent, kms.textContent];   // los de Python, para cuando queda quieto
     let W = 0, svg, hecho, corredor, piquito, marca, papeles = null, lugares = [], ultimo = [v.km, 0, false, null, null];
@@ -63,7 +64,7 @@ const VIAJE_HOY = (() => {
       // en un grupo salen a lo más 3 (las de menor turno); la lista trae primero a quien mira: se voltea para que vaya al frente (y encima)
       grupo = v.corredores && !sin ? elegir(v.corredores, caben(v.corredores.length)).map((c) => ({ foto: c.foto, reloj: c.reloj, viste: c.viste, color: DIBUJOS.col("g" + c.color) })).reverse() : null;
       medio = CORREDOR.caja ? CORREDOR.caja(grupo ? grupo.length : 1, 0, K, grupo && grupo.length > 3 ? SEP_MUCHOS : SEP).x1 : 22 * K;
-      caja.replaceChildren();
+      caja.replaceChildren(...[...(caja.children || [])].filter((n) => n.classList.contains("vr-rep") || n.classList.contains("vr-con")));   // el botón de repetir y la carrera de monitos se quedan
       papeles = null;
       svg = nodo("svg", { viewBox: `0 0 ${W} ${ALTO}` });
       caja.appendChild(svg);
@@ -251,6 +252,83 @@ const VIAJE_HOY = (() => {
       sePone(() => { poniendo = false; globito(); });
     }
 
+    // Tarjeta sin monitos (de un grupo en Viajes): con km nuevos, crece a la altura con monitos, ellos corren sobre el mismo camino y vuelve a su altura.
+    // «Repetir» (↻, ranura fija en la esquina) la corre otra vez desde `v.km_antes` (los km antes de lo último que se sumó; Python lo trae).
+    const sin = v.monitos === false;
+    let activa = false, cuadroM = 0;
+    function carreraMonitos(desdeM, guardaVisto) {
+      const caja = el.querySelector(".vr-dib");
+      if (activa || !el.isConnected || !caja || sinMovimiento()) return;
+      const con = document.createElement("div");
+      con.className = "vr-con";
+      caja.appendChild(con);
+      const dc = dibujo(el, { ...v, monitos: true }, con);
+      dc.arma();
+      if (!dc.ancho()) { con.remove(); return; }
+      activa = true;
+      const pasadosM = new Set(v.lugares.filter((s) => s.km <= desdeM).map((s) => s.km));
+      const inicio = CRECE + 300, fin = inicio + CARRERA + festejo.dura + QUEDA, svgs = () => [...caja.children].filter((n) => n.tagName === "svg");
+      let t0 = null, pasoM = -LETRERO, lugarM = "", guardado = !guardaVisto, cierra = false;
+      dc.pinta(desdeM, 0, false, null, null);
+      caja.style.overflow = "hidden";   // mientras crece, lo que aún no cabe no se ve
+      caja.style.height = ALTO_CON + "px";
+      con.style.opacity = "1";
+      svgs().forEach((n) => { n.style.opacity = "0"; });
+      const acaba = () => {
+        con.remove();
+        caja.style.height = "";
+        caja.style.overflow = "";
+        svgs().forEach((n) => { n.style.opacity = ""; });
+        activa = false;
+        cuadroM = 0;
+      };
+      const tm = (t) => {
+        cuadroM = 0;
+        if (!el.isConnected) { acaba(); return; }
+        if (t0 === null) t0 = t;
+        const ms = t - t0, m = ms - inicio, u = Math.min(Math.max(m / CARRERA, 0), 1), k = u >= 1 ? v.km : desdeM + (v.km - desdeM) * suave(u), f = m - CARRERA;
+        v.lugares.forEach((s) => {
+          if (k < s.km || pasadosM.has(s.km)) return;
+          pasadosM.add(s.km);
+          if (s.km < v.total) { pasoM = ms; lugarM = s.nombre; dc.brinca(s.km); }
+        });
+        if (ms >= fin) {   // vuelve a su altura: sin monitos, el punto ya en su km
+          if (!cierra) {
+            cierra = true;
+            d.pinta(v.km, 0, false, null, null);
+            con.style.opacity = "0";
+            svgs().forEach((n) => { n.style.opacity = ""; });
+            caja.style.height = "";
+            setTimeout(acaba, CRECE + 40);
+          }
+          return;
+        }
+        let fiesta = null, letrero = ms - pasoM < LETRERO ? T("sitio.viaje.hoy_g_paso", { lugar: lugarM }) : null;
+        if (f >= 0 && f < festejo.dura) {
+          if (!guardado) { guardado = true; guardar(llave, v.km); }
+          if (f < 40 && festejo.meta) dc.late();
+          fiesta = { ...festejo, f };
+          letrero = festejo.meta ? T("sitio.viaje.hoy_g_llegaron", { ruta: v.ruta }) : T("sitio.viaje.hoy_g_avanzo", { n: num(v.km - desdeM) });
+        }
+        if (f >= festejo.dura) dc.pinta(v.km, 0, false, null, null);
+        else dc.pinta(k, ms, m > 0 && u < 1, fiesta, letrero);
+        cuadroM = requestAnimationFrame(tm);
+      };
+      cuadroM = requestAnimationFrame(tm);
+    }
+    if (sin && typeof v.km_antes === "number" && v.km_antes >= 0 && v.km_antes < v.km && !sinMovimiento() && typeof requestAnimationFrame === "function") {
+      const rep = document.createElement("span");
+      rep.className = "vr-rep";
+      rep.setAttribute("role", "button");
+      rep.setAttribute("tabindex", "0");
+      rep.setAttribute("aria-label", T("sitio.viaje.repetir"));
+      if (typeof icono === "function") rep.appendChild(icono("repetir", 18));
+      const va = (e) => { e.preventDefault(); e.stopPropagation(); carreraMonitos(v.km_antes, false); };   // la tarjeta es una liga: tocar esto no la abre
+      rep.addEventListener("click", va);
+      rep.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") va(e); });
+      el.querySelector(".vr-dib").appendChild(rep);
+    }
+
     if (hayPaso) el.querySelector(".vr-dib").addEventListener("click", (e) => { if (e.target.closest && e.target.closest(".v-corredor")) globito(true); });
     d.pinta(desde, 0, false, null, null);
     const arma = () => { d.arma(); esconder(); if (fija) globito(true); };   // armar borra el dibujo (y el globito): en /diseno vuelve a salir
@@ -294,6 +372,7 @@ const VIAJE_HOY = (() => {
       else if (r >= 0.95 && !cuadro) {
         const ya = leer(llave);   // la misma tarjeta sale en Hoy y en «Tus grupos»: si ya corrió en la otra, aquí queda quieta
         if (!festejando && typeof ya === "number" && ya >= v.km) { d.pinta(v.km, 0, false, null, null); parar(); anunciar(); return; }
+        if (sin) { parar(); carreraMonitos(desde, true); return; }   // sin monitos: crece y corren en el mapa chico
         antes = null; cuadro = requestAnimationFrame(tic);
         if (!sinMovimiento() && nueva() && !escondida) { escondida = true; esconder(); }   // va a ponérsela al terminar de correr
       }
