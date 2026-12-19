@@ -37,10 +37,11 @@ Scripted outings with the result the app must show. Every platform runs the same
 
 ## The expected values are recorded, not computed by hand
 
-`expected` is what the Android app does today (they were recorded before the engine was extracted, and must stay the
-same until a rule is changed on purpose in a later phase; then only the fixtures that rule touches change).
-Odd results are part of the record: the point of the fixtures is to see them (for example, the standing-still
-jitter adds distance, and coming back from `restart` draws the jump as moving).
+`expected` is what the Android engine does under the current `apps/shared/gps_rules.json` (the first recording was
+the Android app before the engine was extracted; since G5 each rule change re-records only the fixtures it touches,
+and the commit explains the diff). Odd results are part of the record: the point of the fixtures is to see them.
+`recovery` still counts its plausible jump over the dead time as moving time (more than the clock): the replay does
+not cut the step at a pause that starts at the last saved fix.
 
 ## Regenerating
 

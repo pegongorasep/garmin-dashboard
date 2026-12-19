@@ -61,12 +61,19 @@ class MapaSalidaTest {
     }
 
     @Test fun gapsAreMarked() {
-        val n = MapaSalida.niveles(linea(List(10) { 3.0 }, hueco = 4))
+        val line = linea(List(10) { 3.0 }, hueco = 4)
+        val n = MapaSalida.niveles(line, setOf(line[5].tMs))
         assertEquals(MapaSalida.GAP, n[4])
         assertTrue(n.filterIndexed { i, _ -> i != 4 }.all { it >= 0 })
         assertEquals(0, MapaSalida.niveles(emptyList()).size)
         assertEquals(0, MapaSalida.niveles(linea(emptyList())).size)
-        assertTrue(MapaSalida.niveles(linea(List(3) { 3.0 }, hueco = 0)).take(1).all { it == MapaSalida.GAP })
+        val first = linea(List(3) { 3.0 }, hueco = 0)
+        assertTrue(MapaSalida.niveles(first, setOf(first[1].tMs)).take(1).all { it == MapaSalida.GAP })
+    }
+
+    @Test fun aLongStopWithoutAGapIsNotDashed() {
+        val line = linea(List(10) { 3.0 }, hueco = 4) // 12 s between two points, but the engine did not call it a gap
+        assertTrue(MapaSalida.niveles(line).all { it >= 0 })
     }
 
     @Test fun gradientEnds() {

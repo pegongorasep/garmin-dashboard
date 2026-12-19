@@ -253,6 +253,6 @@
     "current_pace_s_km": 736.35,
     "gait": "walk",
     "gps_status": "good",
-    "trail_kinds": ["moving", "gap", "moving"]
+    "trail_kinds": ["moving"]
   }
 }

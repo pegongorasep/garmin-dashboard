@@ -53,11 +53,12 @@ object MapaSalida {
     }
 
     /**
-     * One level per segment between consecutive points: [GAP] when the time between them exceeds `gapMaxMs`, otherwise
+     * One level per segment between consecutive points: [GAP] when it ends at a time of `gapEnds` (signal lost or a
+     * pause before that point; a normal stop is not a gap), otherwise
      * 0 (slowest) .. [NIVELES]-1 (fastest), relative to this outing: smoothed speed scaled between its 10th and
      * 90th percentile. [puntos] should already be smoothed in position.
      */
-    fun niveles(puntos: List<PuntoGps>, gapMaxMs: Long = OutingRules().signalGapMs): IntArray {
+    fun niveles(puntos: List<PuntoGps>, gapEnds: Set<Long> = emptySet()): IntArray {
         val n = puntos.size - 1
         if (n <= 0) return IntArray(0)
         val vel = DoubleArray(n)
@@ -65,7 +66,7 @@ object MapaSalida {
         for (i in 0 until n) {
             val a = puntos[i]; val b = puntos[i + 1]
             val dt = (b.tMs - a.tMs)
-            if (dt > gapMaxMs || dt <= 0) { hueco[i] = true; continue }
+            if (b.tMs in gapEnds || dt <= 0) { hueco[i] = true; continue }
             vel[i] = Geo.distanceM(a.lat, a.lon, b.lat, b.lon) / (dt / 1000.0)
         }
         // Moving average over neighbours that are not gaps.

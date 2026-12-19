@@ -37,6 +37,9 @@ object OutingAdapter {
 
     fun trail(puntos: List<PuntoGps>, estado: EstadoSalida): List<PuntoGps> =
         replay(puntos, estado).countedFixes().map { pointOf(it) }
+
+    /** Times of the route points that follow a signal gap or a pause (the route is dashed up to them). */
+    fun gaps(puntos: List<PuntoGps>, estado: EstadoSalida): Set<Long> = replay(puntos, estado).gapBeforeMs()
 }
 
 /** La salida en curso. Todo corre en el hilo principal (servicio y pantalla). */
@@ -62,6 +65,9 @@ class SalidaActiva(
 
     /** The fixes that counted, to draw the route. */
     fun trazo(): List<PuntoGps> = engine.countedFixes().map { OutingAdapter.pointOf(it) }
+
+    /** Times of the route points that follow a signal gap or a pause (dashed). */
+    fun huecos(): Set<Long> = engine.gapBeforeMs()
 
     /** Punto del GPS (tMs relativo al inicio). Ignorado en pausa (solo cuenta para la luz del GPS) o si ya terminó. */
     fun punto(p: PuntoGps) {

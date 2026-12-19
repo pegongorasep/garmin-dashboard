@@ -16,6 +16,8 @@ class OutingEngine(private val rules: OutingRules = OutingRules()) {
     private val splitTracker = SplitTracker()
     private val pauses = ArrayList<PauseSpan>()
     private var endedMs: Long? = null
+    private val gapBefore = HashSet<Long>() // counted fixes whose link from the previous counted fix is a gap (dashed)
+    private var gapPending = false // signal lost or a pause since the last counted fix
 
     private var lastFix: Fix? = null // last fix received, whatever its accuracy (for the GPS light)
     private var lastFixReceivedMs: Long? = null
@@ -36,6 +38,9 @@ class OutingEngine(private val rules: OutingRules = OutingRules()) {
 
     /** The fixes that counted, in order (the route before any drawing smoothing). */
     fun countedFixes(): List<Fix> = ArrayList(counted)
+
+    /** Times of the counted fixes reached after a signal gap or a pause: the route is dashed up to each of them. */
+    fun gapBeforeMs(): Set<Long> = HashSet(gapBefore)
 
     /**
      * A live fix, `receivedMs` being when it reached the app. Returns true when it counted.
@@ -127,9 +132,7 @@ class OutingEngine(private val rules: OutingRules = OutingRules()) {
             // First fix of the outing, or the first after a cut: it only starts the route.
             startWindow(fix)
             lastGood = fix
-            lastCounted = fix
-            counted.add(fix)
-            paceWindow.add(PaceSample(fix.tMs, distanceM))
+            recordCounted(fix)
             return true
         }
         val anchorSeconds = (fix.tMs - anchor.tMs) / 1000.0
@@ -144,11 +147,18 @@ class OutingEngine(private val rules: OutingRules = OutingRules()) {
         if (step < rules.minStepM) return false
         distanceM += step
         splitTracker.register(distanceM, movingMs)
+        recordCounted(fix)
+        return true
+    }
+
+    /** The fix becomes the last point of the route; a gap or pause since the previous one marks the link as dashed. */
+    private fun recordCounted(fix: Fix) {
+        if (gapPending && counted.isNotEmpty()) gapBefore.add(fix.tMs)
+        gapPending = false
         lastCounted = fix
         counted.add(fix)
         paceWindow.add(PaceSample(fix.tMs, distanceM))
         while (paceWindow.size > 1 && paceWindow[0].tMs < fix.tMs - rules.paceWindowMs) paceWindow.removeAt(0)
-        return true
     }
 
     /**
@@ -157,6 +167,7 @@ class OutingEngine(private val rules: OutingRules = OutingRules()) {
      * like any jump (the next one is judged against the same last fix), a too slow one only moves the reference.
      */
     private fun acceptAfterGap(good: Fix, fix: Fix): Boolean {
+        gapPending = true
         val ms = fix.tMs - good.tMs
         val step = Geo.distanceM(good, fix)
         val speed = step / (ms / 1000.0)
@@ -167,10 +178,7 @@ class OutingEngine(private val rules: OutingRules = OutingRules()) {
         distanceM += step
         movingMs += ms
         splitTracker.register(distanceM, movingMs)
-        lastCounted = fix
-        counted.add(fix)
-        paceWindow.add(PaceSample(fix.tMs, distanceM))
-        while (paceWindow.size > 1 && paceWindow[0].tMs < fix.tMs - rules.paceWindowMs) paceWindow.removeAt(0)
+        recordCounted(fix)
         return true
     }
 
@@ -200,6 +208,7 @@ class OutingEngine(private val rules: OutingRules = OutingRules()) {
 
     /** The next fix does not measure a step from the previous one. */
     private fun cutStep() {
+        gapPending = true
         lastCounted = null
         lastGood = null
         window.clear()
@@ -281,8 +290,7 @@ class OutingEngine(private val rules: OutingRules = OutingRules()) {
     }
 
     private fun linkKind(a: Fix, b: Fix): TrailKind {
-        val ms = b.tMs - a.tMs
-        return if (ms > rules.signalGapMs || ms <= 0) TrailKind.GAP else TrailKind.MOVING
+        return if (b.tMs in gapBefore || b.tMs <= a.tMs) TrailKind.GAP else TrailKind.MOVING
     }
 
     private class PaceSample(val tMs: Long, val distanceM: Double)

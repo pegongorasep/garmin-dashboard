@@ -110,7 +110,7 @@ private val MonoAtras = Color(0xFF1B2140)
 private val Tenis = Color(0xFFE0503C)
 
 /** Lo que muestra el resumen de una salida terminada (números del celular). */
-class DatosResumen(val id: String, val distanciaM: Double, val duracionMs: Long, val trazo: List<PuntoGps>)
+class DatosResumen(val id: String, val distanciaM: Double, val duracionMs: Long, val trazo: List<PuntoGps>, val huecos: Set<Long> = emptySet())
 
 private const val MONITO_DP = 64
 
@@ -246,7 +246,8 @@ class SalidaActivity : ComponentActivity() {
 
     private fun datosDe(c: CarpetaSalida, e: EstadoSalida): DatosResumen {
         val puntos = c.leerPuntos()
-        return DatosResumen(e.id, OutingAdapter.distanceM(puntos, e), e.tiempoActivoMs(0), OutingAdapter.trail(puntos, e))
+        val motor = OutingAdapter.replay(puntos, e)
+        return DatosResumen(e.id, motor.distanceM, e.tiempoActivoMs(0), motor.countedFixes().map { OutingAdapter.pointOf(it) }, motor.gapBeforeMs())
     }
 
     private fun pedir() {
@@ -393,6 +394,7 @@ class SalidaActivity : ComponentActivity() {
             }
         }
         val trazo = remember(vista.version) { salida.trazo() }
+        val huecos = remember(vista.version) { salida.huecos() }
         val pausado = vista.estado.pausado
         val ahoraSalida = salida.snapshot(ahora)
         val marcha = Marcha.de(ahoraSalida.gait)
@@ -436,7 +438,7 @@ class SalidaActivity : ComponentActivity() {
                 Spacer(Modifier.height(8.dp))
                 DibujoCaminito(
                     trazo, Modifier.weight(1f).fillMaxWidth(), vivo = true,
-                    marcha = marcha, monito = monito,
+                    marcha = marcha, monito = monito, huecos = huecos,
                 )
                 Spacer(Modifier.height(12.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -642,7 +644,7 @@ class SalidaActivity : ComponentActivity() {
             Titulo(stringResource(R.string.salida_resumen_titulo))
             Numeros(d.distanciaM, d.duracionMs)
             Spacer(Modifier.height(12.dp))
-            DibujoCaminito(d.trazo, Modifier.weight(1f).fillMaxWidth())
+            DibujoCaminito(d.trazo, Modifier.weight(1f).fillMaxWidth(), huecos = d.huecos)
             LeyendaRitmo()
             Spacer(Modifier.height(12.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -716,7 +718,7 @@ class SalidaActivity : ComponentActivity() {
                 if (falloCambio) Text(stringResource(R.string.salida_cambiar_error), color = Aviso, fontSize = 13.sp)
             }
             Spacer(Modifier.height(12.dp))
-            DibujoCaminito(d.trazo, Modifier.weight(1f).fillMaxWidth())
+            DibujoCaminito(d.trazo, Modifier.weight(1f).fillMaxWidth(), huecos = d.huecos)
             LeyendaRitmo()
             Spacer(Modifier.height(12.dp))
             Lleno(stringResource(R.string.salida_cerrar)) { finish() }
@@ -778,7 +780,7 @@ class SalidaActivity : ComponentActivity() {
     @Composable
     private fun DibujoCaminito(
         puntos: List<PuntoGps>, modifier: Modifier, vivo: Boolean = false, marcha: Marcha = Marcha.QUIETO,
-        monito: MonitoVista? = null,
+        monito: MonitoVista? = null, huecos: Set<Long> = emptySet(),
     ) {
         val densidad = LocalDensity.current
         val margen = with(densidad) { 20.dp.toPx() }
@@ -786,8 +788,7 @@ class SalidaActivity : ComponentActivity() {
         val encuadreVivo = remember { EncuadreVivo() }
         val suave = remember(puntos) { Caminito.suavizar(puntos) }
         val m = remember(suave) { Caminito.aMetros(suave) }
-        val gapMaxMs = remember { (SalidaCurso.actual?.estado?.rules ?: GpsRulesStore(this@SalidaActivity).current()).signalGapMs }
-        val niveles = remember(suave) { MapaSalida.niveles(suave, gapMaxMs) }
+        val niveles = remember(suave, huecos) { MapaSalida.niveles(suave, huecos) }
         // Reused between frames: one path per color level plus one for the gaps (no per-frame allocation of paths).
         val caminos = remember { Array(MapaSalida.NIVELES + 1) { Path() } }
         val ultimoFin = remember { IntArray(MapaSalida.NIVELES + 1) }
