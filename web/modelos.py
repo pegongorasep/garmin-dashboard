@@ -29,6 +29,7 @@ class Usuario(Base):
     sensor: Mapped[str] = mapped_column(sa.String(10), default="banda")   # banda | muñeca
     historial_desde: Mapped[str | None] = mapped_column(sa.String(10))    # pedido pendiente: la siguiente corrida lo baja
     idioma: Mapped[str | None] = mapped_column(sa.String(5))              # es | en; None = el del navegador
+    unidades: Mapped[str | None] = mapped_column(sa.String(2))              # None = km | km | mi (unidad de distancia)
     letra: Mapped[str | None] = mapped_column(sa.String(12))              # None = normal | grande | muy_grande
     sin_plan: Mapped[bool] = mapped_column(default=False, server_default=sa.false())   # L1: sin plan de running (solo ver cómo va). Se fija en «¿Quieres un plan?» del onboarding (por defecto No = True); lo demás, con plan
     nombre: Mapped[str | None] = mapped_column(sa.String(60))             # G1: None = aún no lo ha dicho (se le pide en /perfil)

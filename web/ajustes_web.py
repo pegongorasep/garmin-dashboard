@@ -14,7 +14,7 @@ from dashboard import i18n
 from dashboard.ajustes import SENSORES, ConfigError, normalizar_config
 from dashboard.fechas import ZONA_DEFAULT
 
-from . import cambios, hora, uso
+from . import cambios, hora, unidades_web, uso
 from . import cuerpo_forma as cf
 from . import cuerpo_importar as ci
 from . import formatos
@@ -82,7 +82,7 @@ def contexto_ajustes(db, atleta: Usuario, usuario: Usuario, crudo: dict, valores
     return {"atleta": atleta, "pref": prefijo(usuario, atleta), "v": valores or valores_form(crudo, atleta), "zonas":
             sorted(set(ZONAS) | {(crudo.get("perfil") or {}).get("zona_horaria", ZONA_DEFAULT)}),
             "sensores": SENSORES, "errores": {}, "error": None,
-            "letra_fila": atleta.id == usuario.id, **extra}
+            "letra_fila": atleta.id == usuario.id, "unidad_cuenta": unidades_web.de_cuenta(atleta), **extra}
 
 
 def campo_del_error(mensaje: str):
@@ -131,7 +131,7 @@ def pantalla_ajustes(request, usuario, db, atleta_id, **extra):
     crudo = crudo_de(db, atleta)
     if crudo is None:
         return render(request, "ajustes_sin_plan.html", atleta=atleta, pref=prefijo(usuario, atleta),
-                      letra_fila=atleta.id == usuario.id,
+                      letra_fila=atleta.id == usuario.id, unidad_cuenta=unidades_web.de_cuenta(atleta),
                       **garmin_extra(request, db, usuario, atleta))
     return render(request, "ajustes.html", **contexto_ajustes(db, atleta, usuario, crudo, ok=request.query_params.get("ok"),
                   **garmin_extra(request, db, usuario, atleta), **extra))

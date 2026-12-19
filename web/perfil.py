@@ -11,7 +11,7 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import auth, onboarding, permisos
+from . import auth, onboarding, permisos, unidades_web
 from .deps import actual, formulario, get_db, render
 from .modelos import Ajustes, Consentimiento, FotoPerfil, ahora
 from .privacidad import VERSION_AVISO
@@ -136,6 +136,8 @@ def perfil_post(request: Request, form=Depends(formulario), usuario=Depends(actu
                 return pantalla(request, usuario, db, 400, t(e.args[0]), valores)
     era_primera = not onboarding.completo(db, usuario)
     usuario.nombre, usuario.apellido = nombre, apellido
+    if era_primera:
+        unidades_web.fijar_si_falta(usuario, request.headers.get("accept-language"))
     if falta_aviso:
         db.add(Consentimiento(usuario_id=usuario.id, version_aviso=VERSION_AVISO))
         if db.get(Ajustes, usuario.id) is None:

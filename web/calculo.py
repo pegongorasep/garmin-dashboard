@@ -10,7 +10,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.exc import StaleDataError
 
-from dashboard import build
+from dashboard import build, unidades
 from dashboard.construir import cargar
 from dashboard.metricas import semana as mt_semana
 from dashboard import i18n
@@ -97,6 +97,7 @@ def config_de(db: Session, usuario: Usuario, menu: list | None = None, idioma: s
     base = crudo_nuevo if crudo_nuevo is not None else aj.config if aj else {"perfil": {"zona_horaria": ZONA_DEFAULT, "fc_max": 190}, "corrida": {"inicio": "2026-01-05"}}   # los de fábrica (config_por_defecto)
     crudo = {**base, "menu": menu_de(idioma) if menu is None else menu,
              "plan_acciones": plan_acciones(idioma), "idioma": idioma}
+    crudo["unidades"] = unidades.normalize(usuario.unidades)   # km | mi: lo de la cuenta manda sobre el config
     crudo["zonas_url"] = ZONAS_URL
     crudo["aprende_url"] = APRENDE_URL
     if aj is not None and not usuario.sin_plan:
@@ -177,7 +178,7 @@ def huella(db: Session, usuario: Usuario, hoy_local: str, idioma: str = "es", aj
         select(func.max(Subida.fecha)).where(Subida.usuario_id == usuario.id, Subida.ok.is_(True)).scalar_subquery())).one()
     partes = [hoy_local, idioma, json.dumps([menu_de(idioma), plan_acciones(idioma), PLAN_URL]), n, str(ultimo), aj.version if aj else 0, str(aj.actualizado) if aj else "",
               pl_v or 0, str(pl_act) if pl_act else "", (str(ib_n), str(ib_ult)),
-              usuario.repo, usuario.repo_id, usuario.historial_pendiente, str(subida), usuario.sensor, bool(usuario.sin_plan), CODIGO,
+              usuario.repo, usuario.repo_id, usuario.historial_pendiente, str(subida), usuario.sensor, bool(usuario.sin_plan), unidades.normalize(usuario.unidades), CODIGO,
               (str(man_n), str(man_ult))]
     return hashlib.sha256(json.dumps(partes, default=str).encode()).hexdigest()
 

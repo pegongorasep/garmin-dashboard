@@ -7,6 +7,7 @@
 <h1 class="pag-t">{{ t("aj.titulo") }}</h1>
 {% if not pref %}<p class="acciones pag-s">{{ ((atleta.nombre or "") ~ " " ~ (atleta.apellido or ""))|trim }} {{ boton(t("perfil.editar"), "texto", chico=True, href="/perfil") }}</p>{% endif %}
 {% if letra_fila %}<p class="acciones pag-s">{{ t("web.menu.letra") }} {{ boton(t("comun.editar"), "texto", chico=True, href="/letra?volver=ajustes") }}</p>{% endif %}
+{% if letra_fila %}{% include "_unidades_fila.html" %}{% endif %}
 {% if ok == "1" %}{% call aviso("ok") %}{{ t("aj.guardado", liga=pref ~ "/historial")|safe }}{% endcall %}{% endif %}
 {% if ok == "sin" %}{% call aviso("warn") %}{{ t("aj.sin") }}{% endcall %}{% endif %}
 {% if error %}{% call aviso("bad", rol="alert") %}{{ error }}{% endcall %}{% endif %}
