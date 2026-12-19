@@ -398,3 +398,14 @@ def test_flotante_empezar_en_la_barra():
     assert ".flotante.en-barra" in css and "con-flotante" not in css
     vistas = (ROOT / "site" / "vistas.js").read_text(encoding="utf-8")
     assert "con-flotante" not in vistas and '"en-barra"' in vistas and "pintarFlotante(vistaActual)" in vistas
+
+
+def test_chat_chico_reacciona_como_el_completo_y_un_toque_largo_abre_un_solo_menu():
+    """Touching the small chat's messages never expands it (only the arrow does); its bubbles get the full chat's menu and chips;
+    Android's contextmenu on the same long press must not open a second menu (closing one left the other open)."""
+    js = (ROOT / "site" / "componentes.js").read_text()
+    viajes = (ROOT / "site" / "vista_viajes.js").read_text()
+    assert 'class: "chc-lista", role: "region"' in js and "nodo.expandir(!abierto); }," not in js.split('class: "chc-lista"')[1].split("\n")[0]
+    assert re.search(r'"contextmenu", \(e\) => \{ e\.preventDefault\(\); if \(menuAbierto\) return;', js)
+    assert "onMenu: S ? () => chatMenu(S, m) : null" in viajes and "chatReaccionar(S, m, emoji)" in viajes
+    assert re.search(r"\.v-chips > \.vr-rep svg\s*\{\s*width:\s*18px;\s*height:\s*18px", (ROOT / "site" / "viaje.css").read_text())

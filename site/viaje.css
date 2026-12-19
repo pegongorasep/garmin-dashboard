@@ -17,7 +17,8 @@
 .v-chips > * { pointer-events: auto; background: var(--surface); color: var(--ink); border-radius: var(--radius-pill); min-height: 44px; padding: 0 var(--space-12); box-shadow: var(--shadow-card); font: 600 12.5px/44px var(--font-sans); border: 0; }
 .v-chips > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .v-chips button { cursor: pointer; }
-.v-chips > .vr-rep { display: grid; place-items: center; flex: none; width: 44px; height: 44px; margin: 0; padding: 0; color: var(--muted); }   /* el ↻ de repetir la carrera: otra pastilla de la fila de arriba, a la derecha */
+.v-chips > .vr-rep { display: grid; place-items: center; flex: none; width: 44px; height: 44px; margin: 0; padding: 0; color: var(--muted); }
+.v-chips > .vr-rep svg { width: 18px; height: 18px; }   /* .v-mapa svg stretches every svg to the map size: keep the icon at its own size */   /* el ↻ de repetir la carrera: otra pastilla de la fila de arriba, a la derecha */
 .v-chips > :empty { visibility: hidden; }   /* sin botón de zoom queda solo el hueco, sin pastilla */
 .v-chips button:focus-visible, .v-ruta:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 /* El botón de elegir o, con el regreso abierto, «Hacer la ida» y «Hacer el regreso»: siempre un renglón del mismo alto. */

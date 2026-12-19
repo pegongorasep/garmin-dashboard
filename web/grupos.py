@@ -225,7 +225,7 @@ def api_lista(request: Request, usuario=Depends(actual), db: Session = Depends(g
     recientes = chat.ultimos(db, request, usuario, [g.id for g in gs])
     caras = caras_de(db, usuario.id, miembros, _viaje().hoy_de(request, db, usuario))
     for x in lista:
-        x["chat"] = {"ultimos": recientes[x["id"]], "sin_leer": x["sin_leer"]}
+        x["chat"] = {"ultimos": recientes[x["id"]], "sin_leer": x["sin_leer"], "emojis": list(chat.EMOJIS)}
         x["caras"] = caras[x["id"]]   # selector de grupos (docs/historial/PLAN_VIAJES.md «Tarjetitas para cambiar de grupo»)
     return lista
 

@@ -943,10 +943,10 @@ const DS = (() => {
     let reloj = 0, x0 = 0, y0 = 0;
     const soltar = () => { clearTimeout(reloj); reloj = 0; };
     if (conMenu) {
-      cuerpo.addEventListener("pointerdown", (e) => { if (e.pointerType === "mouse") return; x0 = e.clientX; y0 = e.clientY; soltar(); menuAbierto = false; reloj = setTimeout(() => { reloj = 0; menuAbierto = true; onMenu(); }, 500); });
+      cuerpo.addEventListener("pointerdown", (e) => { if (e.pointerType === "mouse") { menuAbierto = false; return; } x0 = e.clientX; y0 = e.clientY; soltar(); menuAbierto = false; reloj = setTimeout(() => { reloj = 0; menuAbierto = true; onMenu(); }, 500); });
       cuerpo.addEventListener("pointermove", (e) => { if (reloj && Math.hypot(e.clientX - x0, e.clientY - y0) > 10) soltar(); });
       ["pointerup", "pointercancel", "pointerleave"].forEach((ev) => cuerpo.addEventListener(ev, soltar));
-      cuerpo.addEventListener("contextmenu", (e) => { e.preventDefault(); onMenu(); });
+      cuerpo.addEventListener("contextmenu", (e) => { e.preventDefault(); if (menuAbierto) return; soltar(); menuAbierto = true; onMenu(); });   // Android fires contextmenu on the same long press: open one menu, not two
     }
     const mas = h("button", { type: "button", class: "cb-mas", "aria-label": etiquetaMenu, hidden: !conMenu, onclick: () => onMenu && onMenu() }, "⋯");
     const chips = reacciones.length ? h("div", { class: "cb-reacs" }, reacciones.map((r) =>
@@ -1073,14 +1073,12 @@ const DS = (() => {
    *  (solo la burbuja, más cortos). Un aviso automático, un borrado u otra persona cortan la racha.
    *  Recibe { mensajes (nodos ya armados con burbujaChat/chatAuto; null = aún sin datos), vacio (texto tenue con 0 mensajes), titulo, abrir (texto del botón),
    *  etiqueta, alAbrir() (el botón «Abrir chat»: el chat completo), caja (las opciones de chatCaja), verMas / verMenos (textos del botón), etiquetaLista,
-   *  expandido (arranca abierto), alExpandir(abierto) (se llama al cambiar; quien lo usa trae los 20 mensajes) }. Tocar los mensajes también expande o colapsa.
+   *  expandido (arranca abierto), alExpandir(abierto) (se llama al cambiar; quien lo usa trae los 20 mensajes) }. Only the arrow button expands or collapses; the messages react like in the full chat.
    *  El nodo trae `poner(mensajes, nuevos)` (guarda hasta 20; cerrado muestra los últimos cinco (lo que no cabe se corta arriba con desvanecido); abierto, todos y baja al final; `undefined` = no tocar los mensajes;
    *  `nuevos` = texto de «N nuevos», "" lo quita, `undefined` no lo toca), `expandir(abierto)`, `expandido`, `ocupado(si)` (aria-busy), `caja`. */
   const chatChico = ({ mensajes = null, vacio = "", titulo = "", abrir = "", etiqueta = "", alAbrir, caja = {}, verMas = "", verMenos = "", expandido = false, alExpandir } = {}) => {
     let abierto = false, todos = null;
-    const lista = h("div", { class: "chc-lista", role: "button", tabindex: "0", "aria-label": etiqueta, "aria-expanded": "false",
-      onclick: (ev) => { if (!ev.target.closest(".cb-foto")) nodo.expandir(!abierto); },   // tocar una miniatura abre el visor, no expande
-      onkeydown: (ev) => { if ((ev.key === "Enter" || ev.key === " ") && !ev.target.closest(".cb-foto")) { ev.preventDefault(); nodo.expandir(!abierto); } } });
+    const lista = h("div", { class: "chc-lista", role: "region", "aria-label": etiqueta });   // the messages work as in the full chat; only the arrow expands
     const cajaNodo = chatCaja(caja);
     const nuevos = h("span", { class: "chc-nuevos", hidden: true });
     const btnAbrir = h("button", { type: "button", class: "chc-btn chc-abrir", "aria-label": abrir, onclick: () => alAbrir && alAbrir() }, ico("expandir"));
@@ -1117,7 +1115,6 @@ const DS = (() => {
       abierto = si;
       nodo.expandido = si;
       nodo.classList.toggle("chc-abierto", si);
-      lista.setAttribute("aria-expanded", String(si));
       btnVer.setAttribute("aria-expanded", String(si));
       btnVer.setAttribute("aria-label", si ? verMenos : verMas);
       pinta();

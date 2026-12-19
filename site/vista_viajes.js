@@ -95,12 +95,15 @@ function sencilloTarjetaGrupo(x, ranuras) {
 }
 
 /** Un mensaje del chat chiquito (lo que trae `chat.ultimos` de /api/grupos): aviso automático como tarjetita; de persona, burbuja de una línea con «Nombre: texto». */
-function sencilloMensajeChico(m) {
+function sencilloMensajeChico(m, S) {
   if (m.tipo === "auto") return DS.chatAuto({ texto: m.texto });
-  const nombre = m.autor ? m.autor.nombre : "";
+  const nombre = m.autor ? m.autor.nombre : "", quien = m.yo ? T("sitio.gr.f.yo") : nombre;
   return DS.burbujaChat({ yo: m.yo, borrado: m.borrado, textoBorrado: T("sitio.chat.borrado"), nombre, foto: m.autor && m.autor.foto,
     iniciales: chatIniciales(nombre), color: m.autor ? m.autor.id : 0, autor: m.autor ? m.autor.id : "", texto: m.texto, menciones: m.menciones || null,
-    imagen: m.foto || null, altImagen: T("sitio.chat.foto_de", { nombre: m.yo ? T("sitio.gr.f.yo") : nombre }) });
+    imagen: m.foto || null, altImagen: T("sitio.chat.foto_de", { nombre: quien }), reacciones: m.reacciones || [],
+    // the same touches as the full chat: long press or «⋯» opens the menu, a chip adds or removes that reaction
+    etiquetaChip: (r) => T("sitio.chat.reaccion_aria", { emoji: r.emoji, n: r.n }), etiquetaMenu: T("sitio.chat.opciones", { nombre: quien }),
+    onChip: S && !m.yo ? (emoji) => chatReaccionar(S, m, emoji) : null, onMenu: S ? () => chatMenu(S, m) : null });
 }
 
 /** El chat chiquito de la tarjeta de un grupo (DS.chatChico). Se pinta vacío con su altura ya reservada y `sencilloLlenar` le pone los mensajes
@@ -113,9 +116,12 @@ function sencilloChatChico(id) {
   const alAbrir = () => { location.hash = `#juntos/${id}/chat`; };
   const entrada = () => (grupoCache.lista || []).find((x) => x.id === id);
   const lista = () => (entrada() && entrada().chat && entrada().chat.ultimos) || [];   // /api/grupos ya trae los últimos 20: expandir no pide nada
+  const S = { id, get emojis() { return (entrada() && entrada().chat && entrada().chat.emojis) || []; }, get msgs() { return lista(); },
+    get caja() { return chico.caja; }, vivo: () => chico.isConnected, repintar: () => chico.poner(lista().map(pinta)) };   // the full chat's reaction code works on this
+  const pinta = (m) => sencilloMensajeChico(m, S);
   const chico = DS.chatChico({ mensajes: null, vacio: T("sitio.chico.vacio"), titulo: T("sitio.chico.titulo"), abrir: T("sitio.chico.abrir"), etiqueta: T("sitio.chico.mensajes"), alAbrir,
     verMas: T("sitio.chico.ver_mas"), verMenos: T("sitio.chico.ver_menos"), expandido: !!expandidoChico[id],
-    alExpandir: (si) => { if (si) expandidoChico[id] = true; else delete expandidoChico[id]; if (si) chico.poner(lista().map(sencilloMensajeChico)); },
+    alExpandir: (si) => { if (si) expandidoChico[id] = true; else delete expandidoChico[id]; if (si) chico.poner(lista().map(pinta)); },
     caja: { max: 500, etiqueta: T("sitio.chat.escribir"), placeholder: T("sitio.chat.placeholder"), enviarTxt: T("sitio.chat.enviar"),
       foto: { adjuntar: T("sitio.chat.adjuntar"), quitar: T("sitio.chat.quitar_foto"), subiendo: T("sitio.chat.subiendo") },
       onEnviar: async (texto, foto) => {
@@ -124,7 +130,7 @@ function sencilloChatChico(id) {
         delete borradoresChico[id];
         const x = entrada();
         if (x) { x.chat = { ultimos: [...((x.chat && x.chat.ultimos) || []), m].slice(-MAX_CHICO), sin_leer: 0 }; x.sin_leer = 0; }
-        chico.poner(x ? lista().map(sencilloMensajeChico) : [sencilloMensajeChico(m)], chatChicoNuevos(0));
+        chico.poner(x ? lista().map(pinta) : [pinta(m)], chatChicoNuevos(0));
         chatPonerGlobitos();
         selectorActualizar();
       } } });
@@ -137,7 +143,7 @@ function sencilloChatChico(id) {
     if (focoChico === id) queueMicrotask(() => { if (chico.isConnected) chico.caja.foco(); });   // ya montado: devuelve el foco
   }
   chico.dataset.grupo = String(id);   // chatPonerGlobitos actualiza su «N nuevos»
-  chico.llenar = () => { const x = entrada(); if (x && x.chat) chico.poner(lista().map(sencilloMensajeChico), chatChicoNuevos(x.sin_leer || 0)); else chico.poner([]); };
+  chico.llenar = () => { const x = entrada(); if (x && x.chat) chico.poner(lista().map(pinta), chatChicoNuevos(x.sin_leer || 0)); else chico.poner([]); };
   return chico;
 }
 

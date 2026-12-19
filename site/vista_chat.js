@@ -107,23 +107,24 @@ function chatSumar(S, nuevos) {
   return de.length;
 }
 
+/** S is the full chat's state, or a small chat's adapter ({id, emojis, msgs, caja, vivo(), repintar()}: vista_viajes). */
 async function chatReaccionar(S, m, emoji) {
   try {
     const nuevo = await chatPost(`/api/grupos/${encodeURIComponent(S.id)}/chat/${m.id}/reaccion`, { emoji });
-    if (!chatVivo(S)) return;
+    if (!(S.vivo ? S.vivo() : chatVivo(S))) return;
     const i = S.msgs.findIndex((x) => x.id === m.id);
     if (i >= 0) S.msgs[i] = nuevo;
-    chatPintar(S);
+    if (S.repintar) S.repintar(); else chatPintar(S);
   } catch (e) { S.caja.error(chatTextoError(e, "sitio.chat.err_accion")); }
 }
 
 async function chatBorrar(S, m) {
   try {
     await chatPost(`/api/grupos/${encodeURIComponent(S.id)}/chat/${m.id}/borrar`, {});
-    if (!chatVivo(S)) return;
+    if (!(S.vivo ? S.vivo() : chatVivo(S))) return;
     const i = S.msgs.findIndex((x) => x.id === m.id);
     if (i >= 0) S.msgs[i] = { ...S.msgs[i], texto: null, borrado: true, reacciones: [], puede_borrar: false };
-    chatPintar(S);
+    if (S.repintar) S.repintar(); else chatPintar(S);
   } catch (e) { S.caja.error(chatTextoError(e, "sitio.chat.err_accion")); }
 }
 

@@ -7,7 +7,7 @@ from test_web_sencillo import grupo, mundo, sencillo
 
 def test_trae_los_ultimos(web_ctx):
     a, b, c, gid = tres(web_ctx)
-    assert a.get("/api/grupos").json()[0]["chat"] == {"ultimos": [], "sin_leer": 0}
+    assert a.get("/api/grupos").json()[0]["chat"] == {"ultimos": [], "sin_leer": 0, "emojis": ["👏", "🔥", "💪", "🚀", "❤️", "😂", "🫡", "🏆"]}
     for t in ("cero", "uno", "dos", "tres", "cuatro"):
         post(b, f"/api/grupos/{gid}/chat", texto=t)
     x = a.get("/api/grupos").json()[0]
