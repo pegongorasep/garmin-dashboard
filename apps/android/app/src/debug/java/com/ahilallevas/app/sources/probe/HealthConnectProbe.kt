@@ -127,6 +127,7 @@ class HealthConnectProbe(
             HealthPermission.getReadPermission(StepsRecord::class),
             HealthPermission.getReadPermission(TotalCaloriesBurnedRecord::class),
             "android.permission.health.READ_HEALTH_DATA_HISTORY",
+            BackgroundCheckWorker.BACKGROUND_PERMISSION,
         )
 
         /** Samples are (time, bpm), sorted by time. Pure, so it is unit-testable. */

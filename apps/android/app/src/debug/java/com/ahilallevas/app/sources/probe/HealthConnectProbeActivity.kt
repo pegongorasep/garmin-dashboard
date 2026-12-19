@@ -40,6 +40,24 @@ class HealthConnectProbeActivity : ComponentActivity() {
         buttons.addView(Button(this).apply { text = "Leer"; setOnClickListener { loadReport() } })
         buttons.addView(Button(this).apply { text = "Copiar"; setOnClickListener { copy() } })
         root.addView(buttons)
+        val bgButtons = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        bgButtons.addView(Button(this).apply {
+            text = "Activar revisión automática"
+            setOnClickListener {
+                askNotifications()
+                BackgroundCheckWorker.enablePeriodic(this@HealthConnectProbeActivity)
+                output.append("\n\n(revisión automática activada, cada 15 min)")
+            }
+        })
+        bgButtons.addView(Button(this).apply {
+            text = "Revisar ahora"
+            setOnClickListener {
+                askNotifications()
+                BackgroundCheckWorker.runNow(this@HealthConnectProbeActivity)
+                output.append("\n\n(revisión en cola; toca «Leer» en unos segundos)")
+            }
+        })
+        root.addView(bgButtons)
         output = TextView(this).apply {
             typeface = android.graphics.Typeface.MONOSPACE
             textSize = 11f
@@ -78,6 +96,12 @@ class HealthConnectProbeActivity : ComponentActivity() {
         permissionLauncher.launch(HealthConnectProbe.PERMISSIONS)
     }
 
+    private fun askNotifications() {
+        if (android.os.Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 7)
+    }
+
     private fun openStore() {
         val uri = Uri.parse("market://details?id=com.google.android.apps.healthdata")
         runCatching { startActivity(Intent(Intent.ACTION_VIEW, uri)) }
@@ -89,7 +113,8 @@ class HealthConnectProbeActivity : ComponentActivity() {
         show("Leyendo...")
         scope.launch {
             val text = try {
-                HealthConnectProbe(HealthConnectClient.getOrCreate(this@HealthConnectProbeActivity)).report()
+                HealthConnectProbe(HealthConnectClient.getOrCreate(this@HealthConnectProbeActivity)).report() +
+                    "\n\nBACKGROUND LOG (newest first)\n" + BackgroundLog.readNewestFirst(this@HealthConnectProbeActivity)
             } catch (e: Exception) {
                 "ERROR: ${e.javaClass.simpleName}: ${e.message}"
             }
