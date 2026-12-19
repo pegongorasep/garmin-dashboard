@@ -18,6 +18,7 @@ class Settings:
     resend_api_key: str = ""
     correo_de: str = "Ahí la Llevas <entrar@ahilallevas.com>"
     oidc_audience: str = ""
+    exigir_reglas: bool = True   # terms of use gate (web/reglas_uso.py); tests turn it off in the shared fixture
     admin_correo: str = ""
     # URL de las llaves públicas de GitHub Actions (se cambia solo en pruebas)
     jwks_url: str = "https://token.actions.githubusercontent.com/.well-known/jwks"

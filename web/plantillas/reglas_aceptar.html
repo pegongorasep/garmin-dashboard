@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% from "componentes.html" import boton, aviso %}
+{% block titulo %}{{ t("reg.titulo_pagina") }}{% endblock %}
+{% block contenido %}
+<h1 class="pag-t">{{ t("reg.aceptar_t") }}</h1>
+<p>{{ t("reg.aceptar_x") }}</p>
+{% if error %}{% call aviso("bad", rol="alert") %}{{ t("reg.err_casilla") }}{% endcall %}{% endif %}
+<form class="pila" method="post" action="/reglas/aceptar">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="siguiente" value="{{ siguiente }}">
+  <label><input type="checkbox" name="acepto" required> {{ t("reg.acepto")|safe }}</label>
+  {{ boton(t("reg.continuar"), tipo="submit") }}
+</form>
+<p><a href="/salir">{{ t("reg.salir") }}</a></p>
+{% endblock %}

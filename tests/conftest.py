@@ -47,7 +47,7 @@ def web_ctx():
 
     c = Ctx()
     c.settings = Settings(database_url="sqlite://", secret_key="prueba-secreta", base_url="https://ahilallevas.test",
-                          admin_correo="pedro@example.com")
+                          admin_correo="pedro@example.com", exigir_reglas=False)
     c.motor = crear_motor(c.settings.database_url)
     Base.metadata.create_all(c.motor)
     c.sesiones = crear_sesiones(c.motor)

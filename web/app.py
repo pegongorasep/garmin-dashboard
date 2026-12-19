@@ -4,7 +4,10 @@ import asyncio
 from datetime import datetime, timezone
 
 import jwt
+from urllib.parse import quote
+
 from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.concurrency import run_in_threadpool
@@ -16,7 +19,7 @@ from dashboard import i18n
 from .sources import routes as sources_routes
 from .moderation import blocks as moderation_blocks, queue as moderation_queue, reports as moderation_reports
 from . import (borrar_cuenta, fotos_chat, actividad_web, caminata, admin, aprende, ajustes_web, app_monito, app_nativa, cuerpo_vistas, errores_js, fc_perfil, uso, zonas_web, auth, chat, coach, conexion, correo, cuenta, cuentas_prueba, entrada, feed,
-               garmin_key, google, grupos, mcp_servidor, letra, monito, notificaciones, oauth, onboarding, perfil, persona, plan_nuevo, plan_web, push, sitio, sync_web, tubo, unidades_web, version, viaje, viaje_grupo, zona)
+               garmin_key, google, grupos, mcp_servidor, letra, monito, notificaciones, oauth, onboarding, perfil, persona, plan_nuevo, plan_web, push, sitio, sync_web, tubo, unidades_web, version, viaje, viaje_grupo, zona, deps, reglas)
 from .config import WEB, Settings, desde_entorno
 from .db import crear_motor, crear_sesiones
 
@@ -147,6 +150,14 @@ async def _cabeceras(request: Request, call_next):
     return resp
 
 
+def _reglas_pendientes(request: Request, exc):
+    """Terms not accepted yet: pages go to the interstitial, JSON/API callers get a 403 they can recognize."""
+    ruta = request.url.path
+    if ruta.startswith("/api/") or ruta.endswith(".json"):
+        return JSONResponse({"error": "reglas"}, status_code=403)
+    return RedirectResponse("/reglas/aceptar" + ("?siguiente=" + quote(ruta) if request.method == "GET" else ""), 303)
+
+
 def crear_app(settings: Settings | None = None, motor=None, enviar=None, reloj=None, mandar_push=None) -> FastAPI:
     settings = settings or desde_entorno()
     motor = motor or crear_motor(settings.database_url)
@@ -163,6 +174,7 @@ def crear_app(settings: Settings | None = None, motor=None, enviar=None, reloj=N
     app.state.plantillas.env.filters["est"] = version.con_version   # {{ "/base.js"|est }}: el archivo con su versión
     app.state.plantillas.env.globals["version_app"] = version.version_app   # {{ version_app() }}: «v186» en el pie
     app.mount("/estaticos", StaticFiles(directory=str(WEB / "estaticos")), name="estaticos")
+    app.add_exception_handler(deps.ReglasPendientes, _reglas_pendientes)
     app.add_middleware(_UnoALaVez)   # el primero que se agrega queda pegado a las rutas
     app.middleware("http")(_idioma_de_la_peticion)
     app.middleware("http")(_cabeceras)
@@ -170,7 +182,7 @@ def crear_app(settings: Settings | None = None, motor=None, enviar=None, reloj=N
 
     # El orden importa: /plan/nuevo antes de /plan/{...}; el sitio (`/{archivo}`) siempre al final.
     for modulo in (entrada, tubo, onboarding, ajustes_web, cuerpo_vistas, fc_perfil, zonas_web, actividad_web, caminata, plan_nuevo, plan_web, coach, oauth, perfil, grupos, feed, chat,
-                   persona, notificaciones, aprende, cuenta, borrar_cuenta, admin, cuentas_prueba, google, app_nativa, app_monito, conexion, sync_web, garmin_key, errores_js, uso, viaje, viaje_grupo, monito, letra, unidades_web, zona, sources_routes, moderation_reports, moderation_blocks, moderation_queue):
+                   persona, notificaciones, aprende, cuenta, borrar_cuenta, admin, cuentas_prueba, google, app_nativa, app_monito, conexion, sync_web, garmin_key, errores_js, uso, viaje, viaje_grupo, monito, letra, unidades_web, zona, sources_routes, moderation_reports, moderation_blocks, moderation_queue, reglas):
         app.include_router(modulo.router)
     mcp_servidor.montar_mcp(app, settings)
     app.include_router(sitio.router)

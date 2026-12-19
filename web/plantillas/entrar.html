@@ -3,6 +3,7 @@
 {% block titulo %}{{ t("entrar.titulo_pagina") }}{% endblock %}
 {% block contenido %}
 <h1 class="pag-t">{{ t("entrar.titulo") }}</h1>
+{% if error %}{% call aviso("bad", rol="alert") %}{{ error }}{% endcall %}{% endif %}
 {% if mensaje %}
 {% include "_codigo.html" %}
 {% else %}
@@ -14,6 +15,7 @@
 <form class="pila" method="post" action="/entrar" data-un-envio>
   <input type="hidden" name="csrf" value="{{ csrf }}">
   {{ campo(t("comun.correo"), "correo", tipo="email", requerido=True, extra={"autocomplete": "email", "autofocus": true}) }}
+  <label class="casilla"><input type="checkbox" name="reglas" required> {{ t("reg.casilla")|safe }}</label>
   {{ boton(t("entrar.mandar_codigo"), tipo="submit") }}
 </form>
 {% endif %}

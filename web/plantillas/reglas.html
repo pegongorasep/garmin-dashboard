@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block titulo %}{{ t("reg.titulo_pagina") }}{% endblock %}
+{% block clase %}ancha{% endblock %}
+{% block clase_pie %}ancha{% endblock %}
+{% block contenido %}
+{% from "componentes.html" import tarjeta %}
+<h1 class="pag-t">{{ t("reg.titulo") }}</h1>
+<p class="pag-s">{{ t("reg.version", v=version) }}</p>
+<div class="texto">
+{% call tarjeta() %}<p>{{ t("reg.resumen")|safe }}</p>{% endcall %}
+{% for n in range(1, 7) %}
+<h2 class="pag-h">{{ t("reg.h" ~ n) }}</h2>
+<p>{{ t("reg.p" ~ n)|safe }}</p>
+{% endfor %}
+</div>
+{% endblock %}

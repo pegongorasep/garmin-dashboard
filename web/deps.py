@@ -9,7 +9,11 @@ import anyio
 from fastapi import Depends, HTTPException, Request
 from fastapi.responses import Response
 
-from . import auth
+from . import auth, reglas_uso
+
+
+class ReglasPendientes(Exception):
+    """The person has not accepted the current terms of use; `crear_app` turns it into a redirect (pages) or a 403 (APIs)."""
 
 
 def settings(request: Request):
@@ -34,6 +38,8 @@ def actual(request: Request, db=Depends(get_db)):
         request.state.cuenta_prueba = u.correo
     if u is not None and u.letra in ("grande", "muy_grande"):
         request.state.letra = u.letra   # `render` y `/` lo ponen en <html data-letra>
+    if reglas_uso.pendiente(request.app.state.settings, u) and not reglas_uso.exenta(request.url.path):
+        raise ReglasPendientes()
     return u
 
 

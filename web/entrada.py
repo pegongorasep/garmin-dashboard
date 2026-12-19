@@ -4,7 +4,7 @@ from fastapi.responses import RedirectResponse
 
 from dashboard import i18n
 
-from . import auth, oauth, onboarding
+from . import auth, oauth, onboarding, reglas_uso
 from .deps import actual, formulario, get_db, pagina_suspendida, poner_sesion, render
 from .modelos import Invitacion, Usuario
 from .privacidad import VERSION_AVISO
@@ -34,10 +34,14 @@ def entrar_form(request: Request, usuario=Depends(actual)):
 @router.post("/entrar")
 def entrar(request: Request, form=Depends(formulario), db=Depends(get_db)):
     correo_in = str(form.get("correo", ""))
+    if request.app.state.settings.exigir_reglas and form.get("reglas") != "on":   # the sign-up checkbox (browsers enforce it too)
+        return render(request, "entrar.html", status=400, error=request.state.t("reg.err_casilla"))
     limite = request.app.state.__dict__.setdefault("limite_codigos_ip", auth.LimitePorIp())
     if limite.permite(auth.ip_de(request)):   # registro abierto: si el correo no tiene cuenta se crea
         u = auth.crear_o_buscar(db, correo_in)
         if u:
+            if form.get("reglas") == "on":
+                reglas_uso.aceptar_si_nueva(db, u)
             _mandar_codigo(request, db, u, u.idioma or request.state.idioma)
     return render(request, "entrar.html", mensaje=request.state.t("entrar.mensaje_liga"), correo=auth.normalizar_correo(str(form.get("correo", ""))))   # siempre lo mismo
 
@@ -100,8 +104,12 @@ def invitacion(request: Request, token: str, form=Depends(formulario), usuario=D
         return render(request, "invitacion.html", status=400, no_valida=True)
     if not auth.correo_valido(correo_in):
         return render(request, "invitacion.html", status=400, nota=None, token=token, error=request.state.t("invitacion.correo_invalido"))
+    if request.app.state.settings.exigir_reglas and form.get("reglas") != "on":
+        return render(request, "invitacion.html", status=400, nota=None, token=token, error=request.state.t("reg.err_casilla"))
     u = auth.aceptar_invitacion(db, token, correo_in) or auth.buscar_por_correo(db, correo_in)
     if u:
+        if form.get("reglas") == "on":
+            reglas_uso.aceptar_si_nueva(db, u)
         _mandar_codigo(request, db, u, u.idioma or request.state.idioma)
     return render(request, "invitacion.html", mensaje=request.state.t("entrar.mensaje_liga"), correo=auth.normalizar_correo(correo_in))   # igual exista o no la cuenta
 
