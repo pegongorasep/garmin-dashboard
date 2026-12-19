@@ -973,27 +973,28 @@ a.cb-auto:focus-visible, .cb-mas:focus-visible { outline: 2px solid var(--focus)
 .chat-chico:not(.chc-abierto) .chc-lista { -webkit-mask-image: linear-gradient(to bottom, transparent, canvastext 2.5em); mask-image: linear-gradient(to bottom, transparent, canvastext 2.5em); }   /* lo que no cabe se corta arriba con un desvanecido (solo el alfa cuenta) */
 .chat-chico.chc-abierto .chc-lista { display: block; height: calc(28em + 2 * var(--space-4)); overflow-y: auto; }   /* altura fija: 8 renglones, scroll adentro; sin overscroll-behavior: al llegar a un extremo el scroll sigue a la página */
 .chat-chico.chc-abierto .chc-vacio { margin: 0; padding: var(--space-12) 0; }
-.chc-fila { display: flex; align-items: center; flex: none; min-width: 0; height: 3.5em; overflow: hidden; }   /* de persona: renglón de nombre y burbuja */
-.chc-fila.chc-aviso { height: 2.25em; }
-.chc-fila.chc-sigue { height: 2.5em; }   /* consecutivo del mismo autor: solo la burbuja, alineada con la primera */
+.chc-fila { display: flex; align-items: center; flex: none; min-width: 0; min-height: 3.5em; }   /* person row: name and bubble; a long message wraps (never an ellipsis); the box keeps its fixed height and the oldest rows go off the top */
+.chc-fila.chc-aviso { min-height: 2.25em; }
+.chc-fila.chc-sigue { min-height: 2.5em; }   /* consecutivo del mismo autor: solo la burbuja, alineada con la primera */
 .chc-fila.chc-sigue .cb-nombre, .chc-fila.chc-sigue .cb-lado > * { display: none; }
 .chc-fila .cb { margin-top: 0; }   /* aviso automático: solo su píldora y un respiro */
 .chc-fila .cb { width: 100%; margin: 0; }
 .chc-fila .cb-col { min-width: 0; gap: 0; }
-.chc-fila.chc-foto { height: 5em; }   /* con miniatura (3em): fija y conocida, no salta al cargar */
-.chc-fila.chc-foto.chc-sigue { height: 4em; }
+.chc-fila.chc-foto { min-height: 5em; }   /* con miniatura (3em): fija y conocida, no salta al cargar */
+.chc-fila.chc-foto.chc-sigue { min-height: 4em; }
 .chc-fila.chc-foto .cb-burbuja { display: flex; align-items: center; gap: var(--space-6); }
 .chc-fila .cb-foto { flex: none; width: auto; height: 3em; max-width: 5em; margin: 0; }
-.chc-fila .cb-texto { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.chc-fila .cb-texto { flex: 1; min-width: 0; }
 .chc-fila .cb-nombre { padding: 0 var(--space-8); font-size: 11px; line-height: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
-.chc-fila .cb-burbuja { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: color-mix(in srgb, var(--accent) 7%, var(--surface)); box-shadow: none; }
+.chc-fila .cb-burbuja { white-space: normal; overflow-wrap: anywhere; background: color-mix(in srgb, var(--accent) 7%, var(--surface)); box-shadow: none; }
 .chc-fila .cb.yo .cb-burbuja { background: var(--accent); color: var(--on-accent); }
 .chc-fila .cb-auto { margin: 0 auto; max-width: 100%; box-sizing: border-box; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .chc-vacio { margin: auto 0; color: var(--muted); font: 400 13px/18px var(--font-sans); text-align: center; }
 .cb-lista { box-sizing: border-box; padding: var(--space-4); border-radius: var(--radius-card); background: var(--page); }   /* el fondo donde van las burbujas */
 .cb-texto { min-width: 0; }
-.chat-mencion { color: var(--ink); background: color-mix(in srgb, var(--accent) 16%, transparent); border-radius: var(--radius-control); padding: 0 .15em; }
-.chat-mencion-tu { background: color-mix(in srgb, var(--accent) 32%, transparent); box-shadow: inset 0 -2px 0 var(--accent); }
+.chat-mencion { color: var(--accent); font-weight: 700; }
+.cb.yo .chat-mencion { color: var(--on-accent); }   /* on your own accent bubble the accent would vanish: bold is the mark */
+.chat-mencion-tu { background: color-mix(in srgb, var(--accent) 16%, transparent); border-radius: var(--radius-control); padding: 0 .15em; }
 .chat-items { min-width: 0; }
 /* Foto de avatar que todavía carga: el círculo (ya con su tamaño) brilla como un esqueleto y la imagen espera invisible */
 .avatar.av-cargando { background: linear-gradient(100deg, var(--esq-base-av) 30%, var(--esq-brillo-av) 50%, var(--esq-base-av) 70%) 100% 0 / 300% 100%, var(--esq-base-av); animation: esq-pasa 1.4s ease-in-out infinite; --esq-base-av: color-mix(in srgb, var(--ink) 9%, var(--surface)); --esq-brillo-av: color-mix(in srgb, var(--ink) 4%, var(--surface)); }

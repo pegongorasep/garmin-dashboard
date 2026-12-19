@@ -322,8 +322,8 @@ def test_chat_chico_tres_cerrado_y_botones_en_el_encabezado():
     assert re.search(r'class: "chc-btn chc-abrir", "aria-label"', js)
     assert re.search(r'class: "chc-btn chc-ver", "aria-label": verMas, "aria-expanded": "false"', js)
     assert re.search(r"\.chc-lista\s*\{[^}]*flex-direction:\s*column;\s*justify-content:\s*flex-end;\s*height:\s*calc\(10\.5em \+ 2 \* var\(--space-4\)\)", CSS)
-    assert re.search(r"\.chc-fila\.chc-aviso\s*\{\s*height:\s*2\.25em", CSS) and re.search(r"\.chc-fila\s*\{[^}]*height:\s*3\.5em", CSS)
-    assert "chc-aviso" in js and "chc-sigue" in js and re.search(r"\.chc-fila\.chc-sigue\s*\{\s*height:\s*2\.5em", CSS) and "dataset.autor" in js and re.search(r"chc-abierto\) \.chc-lista\s*\{[^}]*mask-image", CSS)
+    assert re.search(r"\.chc-fila\.chc-aviso\s*\{\s*min-height:\s*2\.25em", CSS) and re.search(r"\.chc-fila\s*\{[^}]*min-height:\s*3\.5em", CSS)
+    assert "chc-aviso" in js and "chc-sigue" in js and re.search(r"\.chc-fila\.chc-sigue\s*\{\s*min-height:\s*2\.5em", CSS) and "dataset.autor" in js and re.search(r"chc-abierto\) \.chc-lista\s*\{[^}]*mask-image", CSS)
     assert re.search(r"\.cb-lado\s*\{[^}]*width:\s*28px", CSS) and re.search(r"\.cb-lado \.avatar\.xs\s*\{\s*width:\s*28px;\s*height:\s*28px", CSS)
     assert re.search(r"\.chc-btn\s*\{[^}]*width:\s*44px;\s*height:\s*44px", CSS)
     assert re.search(r"\.chc-nuevos\s*\{[^}]*width:\s*22px;\s*height:\s*22px", CSS)
@@ -389,7 +389,7 @@ const t = "@Ana ve <b>@Luis</b> ok";
 console.log(JSON.stringify([textoConMenciones(t, [[0, 4, false], [11, 16, true], [99, 120, false]]), textoConMenciones("hola", null)]));
 """
     a, b = json.loads(subprocess.run(["node"], input=js, capture_output=True, text=True, check=True).stdout)
-    assert a == [{"tag": "span", "class": "chat-mencion", "hijos": ["@Ana"]}, " ve <b>", {"tag": "span", "class": "chat-mencion chat-mencion-tu", "hijos": ["@Luis"]}, "</b> ok"]
+    assert a == ["@", {"tag": "span", "class": "chat-mencion", "hijos": ["Ana"]}, " ve <b>", "@", {"tag": "span", "class": "chat-mencion chat-mencion-tu", "hijos": ["Luis"]}, "</b> ok"]
     assert b == ["hola"]
 
 

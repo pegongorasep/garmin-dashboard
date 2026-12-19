@@ -921,7 +921,9 @@ const DS = (() => {
     for (const [ini, fin, tu] of tramos) {
       if (ini < i) continue;
       if (ini > i) out.push(texto.slice(i, ini));
-      out.push(h("span", { class: `chat-mencion${tu ? " chat-mencion-tu" : ""}` }, texto.slice(ini, fin)));
+      const arroba = texto[ini] === "@" ? 1 : 0;   // like WhatsApp: the @ in normal text, only the name colored
+      if (arroba) out.push("@");
+      out.push(h("span", { class: `chat-mencion${tu ? " chat-mencion-tu" : ""}` }, texto.slice(ini + arroba, fin)));
       i = fin;
     }
     if (i < texto.length) out.push(texto.slice(i));
