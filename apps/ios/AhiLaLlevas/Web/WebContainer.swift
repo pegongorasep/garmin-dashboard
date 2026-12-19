@@ -9,19 +9,22 @@ private let checkLog = Logger(subsystem: "com.ahilallevas.app", category: "check
 /// (see `WebViewController`), never left to intrinsic size (the recurring 0-height bug).
 struct WebContainer: View {
     let session: String
+    @ObservedObject private var settings = AppSettings.shared
 
     var body: some View {
         ZStack {
-            Color(red: 0x11 / 255, green: 0x1a / 255, blue: 0x24 / 255).ignoresSafeArea()
-            WebControllerHost(session: session).ignoresSafeArea()   // the controller applies the safe area and keyboard itself
+            Color(settings.palette.background).ignoresSafeArea()
+            WebControllerHost(session: session, isLight: settings.isLight).ignoresSafeArea()   // the controller applies the safe area and keyboard itself
         }
+        .preferredColorScheme(settings.colorScheme)
     }
 }
 
 private struct WebControllerHost: UIViewControllerRepresentable {
     let session: String
+    let isLight: Bool
     func makeUIViewController(context: Context) -> WebViewController { WebViewController(session: session) }
-    func updateUIViewController(_ vc: WebViewController, context: Context) {}
+    func updateUIViewController(_ vc: WebViewController, context: Context) { vc.applyTheme(isLight: isLight) }
 }
 
 /// Owns the single `WKWebView`: UA, cookie, bridge, links, downloads, back gesture.
@@ -40,7 +43,7 @@ final class WebViewController: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = UIColor(red: 0x11 / 255, green: 0x1a / 255, blue: 0x24 / 255, alpha: 1)
+        view.backgroundColor = UIColor(Palette.of(isLight: AppTheme.loadIsLight()).background)
 
         let config = WKWebViewConfiguration()
         config.applicationNameForUserAgent = AppURLs.applicationName(version: AppConfig.version)
@@ -80,6 +83,15 @@ final class WebViewController: UIViewController {
             guard let self, let url = URL(string: self.base) else { return }
             self.webView.load(URLRequest(url: url))
         }
+    }
+
+    /// Native chrome follows the web's theme (the page itself is painted by the web).
+    func applyTheme(isLight: Bool) {
+        let bg = UIColor(Palette.of(isLight: isLight).background)
+        overrideUserInterfaceStyle = isLight ? .light : .dark
+        view.backgroundColor = bg
+        webView?.backgroundColor = bg
+        webView?.scrollView.backgroundColor = bg
     }
 
     private func setAppCookie(done: @escaping () -> Void) {
@@ -214,8 +226,9 @@ final class BridgeHandler: NSObject, WKScriptMessageHandler {
         case .sessionClosed:
             Task { @MainActor in AppModel.shared.signOut() }
         case .language(let code):
-            // STUB (phase I4: AppLanguage). Contract: apply "es"/"en" to the native screens.
-            checkLog.notice("bridge stub idioma(\(code ?? "nil", privacy: .public)) (I4)")
+            Task { @MainActor in AppSettings.shared.setLanguage(code) }
+        case .theme(let theme):
+            Task { @MainActor in AppSettings.shared.setTheme(theme) }
         }
     }
 }

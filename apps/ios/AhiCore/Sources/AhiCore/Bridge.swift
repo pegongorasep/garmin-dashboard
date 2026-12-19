@@ -5,10 +5,11 @@ public enum BridgeCall: Equatable {
     case outing                        // AhiApp.salir()
     case sessionClosed                 // AhiApp.sesionCerrada()
     case language(String?)             // AhiApp.idioma(code)
+    case theme(String?)                // AhiApp.tema("light"|"dark")
     case share(text: String?, url: String?)   // AhiApp.compartir(texto, url)
 
-    /// The four function names, as the web calls them. Adding one means writing it in the contract and in Android too.
-    public static let functionNames = ["salir", "sesionCerrada", "idioma", "compartir"]
+    /// The function names, as the web calls them. Adding one means writing it in the contract and in Android too.
+    public static let functionNames = ["salir", "sesionCerrada", "idioma", "tema", "compartir"]
 
     /// Parses the message the user script posts: `{fn: String, args: [Any]}`. Unknown functions are ignored (nil).
     public static func parse(_ body: Any) -> BridgeCall? {
@@ -19,6 +20,7 @@ public enum BridgeCall: Equatable {
         case "salir": return .outing
         case "sesionCerrada": return .sessionClosed
         case "idioma": return .language(str(0))
+        case "tema": return .theme(str(0))
         case "compartir": return .share(text: str(0), url: str(1))
         default: return nil
         }

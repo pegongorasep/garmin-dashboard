@@ -6,6 +6,7 @@ final class BridgeTests: XCTestCase {
         XCTAssertEqual(BridgeCall.parse(["fn": "salir", "args": []]), .outing)
         XCTAssertEqual(BridgeCall.parse(["fn": "sesionCerrada", "args": []]), .sessionClosed)
         XCTAssertEqual(BridgeCall.parse(["fn": "idioma", "args": ["en"]]), .language("en"))
+        XCTAssertEqual(BridgeCall.parse(["fn": "tema", "args": ["light"]]), .theme("light"))
         XCTAssertEqual(BridgeCall.parse(["fn": "compartir", "args": ["hola", "https://x.com"]]),
                        .share(text: "hola", url: "https://x.com"))
     }
