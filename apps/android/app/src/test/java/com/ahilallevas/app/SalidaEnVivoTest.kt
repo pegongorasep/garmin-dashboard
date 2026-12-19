@@ -54,14 +54,14 @@ class SalidaEnVivoTest {
         val v = SalidaEnVivo()
         ruta(1.4, 60).forEach { v.agregar(it) } // 1.4 m/s = ~714 s/km
         assertEquals(714.0, v.ritmoReciente()!!, 15.0)
-        assertNull(v.ritmoParaMostrar()) // mas lento que 9:00
+        assertNotNull(v.ritmoReciente()) // walking pace is kept (no 9:00 cut)
     }
 
     @Test fun ritmoRecienteCorriendo() {
         val v = SalidaEnVivo()
         ruta(3.0, 60).forEach { v.agregar(it) } // 3 m/s = ~333 s/km
         assertEquals(333.0, v.ritmoReciente()!!, 10.0)
-        assertNotNull(v.ritmoParaMostrar())
+        assertNotNull(v.ritmoReciente())
     }
 
     @Test fun ritmoSoloUsaLosUltimos30s() {
@@ -155,5 +155,16 @@ class SalidaEnVivoTest {
         assertEquals("1:02:03", FormatoSalida.tiempo(3_723_000))
         assertEquals("5:42", FormatoSalida.ritmo(342.0))
         assertEquals("2.3 km · 31 min", FormatoSalida.notificacion(2300.0, 1_865_000))
+    }
+
+    @Test fun formatosMillas() {
+        val mi = DistanceUnit.MILES
+        assertEquals("1.00", FormatoSalida.distancia(1609.344, mi))
+        assertEquals("mi", FormatoSalida.unidadDistancia(mi))
+        assertEquals("/mi", FormatoSalida.unidadRitmo(mi))
+        assertEquals("/km", FormatoSalida.unidadRitmo())
+        assertEquals("9:39", FormatoSalida.ritmo(360.0, mi)) // 6:00/km = 9:39/mi
+        assertEquals("–:––", FormatoSalida.ritmoOVacio(null, mi))
+        assertEquals("1.4 mi · 31 min", FormatoSalida.notificacion(2300.0, 1_865_000, mi))
     }
 }

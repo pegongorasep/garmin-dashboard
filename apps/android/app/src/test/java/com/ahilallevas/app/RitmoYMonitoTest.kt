@@ -88,4 +88,12 @@ class RitmoYMonitoTest {
         for (s in 21..80) v.agregar(PuntoGps(s * 1000L, 19.0 + 60.0 / 111_195.0, -99.0, 5.0, null))
         assertEquals(antes.toDouble(), v.movimientoMs.toDouble(), 1_500.0)
     }
+
+    @Test fun ritmoActualIncluyeCaminar() {
+        assertEquals(720.0, Ritmos.actual(720.0, false, 1_000, 5_000)!!, 0.0) // walking 12:00/km
+        assertNull(Ritmos.actual(720.0, true, 1_000, 5_000)) // paused
+        assertNull(Ritmos.actual(720.0, false, 1_000, 20_000)) // no recent points
+        assertNull(Ritmos.actual(null, false, 1_000, 5_000))
+        assertNull(Ritmos.actual(2_400.0, false, 1_000, 5_000)) // slower than 30 min/km
+    }
 }

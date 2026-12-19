@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.StateFlow
 data class VistaSalida(
     val estado: EstadoSalida,
     val distanciaM: Double,
+    /** Recent pace in s/km at any speed (walking included); the screen decides when to show it. */
     val ritmoSKm: Double?,
     /** Sube con cada punto aceptado: la pantalla redibuja el caminito. */
     val version: Int,
@@ -42,7 +43,7 @@ class SalidaActiva(
     val vista: StateFlow<VistaSalida> = _vista
 
     private fun armar() = VistaSalida(
-        estado, vivo.distanciaM, vivo.ritmoParaMostrar(), version,
+        estado, vivo.distanciaM, vivo.ritmoReciente(), version,
         vivo.ritmoReciente(), vivo.ritmoPromedio(), ultimoKm, ultimoMovMs, ultimoFixMs, ultimaPrecisionM,
     )
 

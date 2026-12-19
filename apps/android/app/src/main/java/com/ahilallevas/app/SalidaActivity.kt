@@ -102,6 +102,7 @@ private val Tinta = Color(0xFFE9EEF4)
 private val Tinta2 = Color(0xFFC0CBD8)
 private val Acento = Color(0xFF52CFC2)
 private val Aviso = Color(0xFFFF8A80)
+private val COLOR_BORDE_TRAZO = Color(0xFF0B1219)
 private val MonoRopa = Color(0xFF2B3358)
 private val MonoAtras = Color(0xFF1B2140)
 private val Tenis = Color(0xFFE0503C)
@@ -390,30 +391,24 @@ class SalidaActivity : ComponentActivity() {
         val trazo = remember(vista.version) { salida.vivo.trazoCopia() }
         val pausado = vista.estado.pausado
         val marcha = Marchas.de(pausado, vista.ritmoRealSKm, vista.ultimoMovMs, ahora)
+        val unidad = DistanceUnit.KM // the web will decide the unit later (like language); only KM is wired today
         MonitoEleccion(marcha, trazo) { monito ->
             Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-                Marcador(
-                    vista.estado.tiempoActivoMs(ahora), vista.distanciaM, pausado,
+                // Layout A: GPS row, time | distance | pace, average + km notice row, then the map (weight 1).
+                FilaSenal(
                     MapaSalida.senal(
                         vista.ultimaPrecisionM.takeIf { vista.ultimoFixMs > 0L },
                         if (vista.ultimoFixMs > 0L) ahora - vista.ultimoFixMs else null,
                     ),
+                    pausado,
                 )
-                // Altura fija: el ritmo (de corrida) y el aviso de km tienen su ranura aunque no se muestren.
-                Box1(Modifier.height(28.dp)) {
-                    if (vista.ritmoSKm != null) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                            Text(
-                                stringResource(R.string.salida_ritmo_ahora, FormatoSalida.ritmoOVacio(vista.ritmoSKm)),
-                                color = Tinta2, fontSize = 14.sp,
-                            )
-                            Text(
-                                stringResource(R.string.salida_ritmo_promedio, FormatoSalida.ritmoOVacio(vista.ritmoPromSKm)),
-                                color = Tinta2, fontSize = 14.sp,
-                            )
-                        }
-                    }
-                }
+                val ritmoAhora = Ritmos.actual(vista.ritmoSKm, pausado, vista.ultimoMovMs, ahora)
+                TresCifras(
+                    FormatoSalida.tiempo(vista.estado.tiempoActivoMs(ahora)),
+                    FormatoSalida.distancia(vista.distanciaM, unidad),
+                    FormatoSalida.ritmoOVacio(ritmoAhora, unidad),
+                    FormatoSalida.unidadDistancia(unidad), FormatoSalida.unidadRitmo(unidad),
+                )
                 var avisoKm by remember { mutableStateOf<ParcialKm?>(null) }
                 val kmNuevo = vista.ultimoKm
                 LaunchedEffect(kmNuevo?.numero) {
@@ -423,15 +418,23 @@ class SalidaActivity : ComponentActivity() {
                         avisoKm = null
                     }
                 }
-                Box1(Modifier.height(24.dp)) {
+                Row(Modifier.fillMaxWidth().height(20.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        stringResource(
+                            R.string.salida_promedio_fila,
+                            FormatoSalida.ritmoOVacio(vista.ritmoPromSKm, unidad), FormatoSalida.unidadRitmo(unidad),
+                        ),
+                        color = Tinta2, fontSize = 13.sp, maxLines = 1, softWrap = false,
+                    )
+                    Spacer(Modifier.weight(1f))
                     avisoKm?.let {
                         Text(
-                            stringResource(R.string.salida_km_aviso, it.numero, FormatoSalida.parcialKm(it.ms)),
-                            color = Acento, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
+                            stringResource(R.string.salida_km_fila, it.numero, FormatoSalida.parcialKm(it.ms, unidad)),
+                            color = Acento, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false,
                         )
                     }
                 }
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(8.dp))
                 DibujoCaminito(
                     trazo, Modifier.weight(1f).fillMaxWidth(), vivo = true,
                     marcha = marcha, monito = monito,
@@ -565,6 +568,50 @@ class SalidaActivity : ComponentActivity() {
                 },
                 containerColor = Superficie, titleContentColor = Tinta,
             )
+        }
+    }
+
+    /** Top row (20 dp, fixed): GPS dot + text on the left; activity type on the right once it is known (not live today). */
+    @Composable
+    private fun FilaSenal(senal: SenalGps, pausado: Boolean) {
+        val (color, texto) = when (senal) {
+            SenalGps.BUENA -> Color(0xFF0CA30C) to R.string.salida_gps_bueno
+            SenalGps.DEBIL -> Color(0xFFFAB219) to R.string.salida_gps_debil
+            SenalGps.SIN_SENAL -> Color(0xFFD03B3B) to R.string.salida_gps_sin_senal
+        }
+        Row(Modifier.fillMaxWidth().height(20.dp), verticalAlignment = Alignment.CenterVertically) {
+            Canvas(Modifier.size(10.dp)) { drawCircle(color) }
+            Spacer(Modifier.width(6.dp))
+            Text(stringResource(texto), color = Tinta2, fontSize = 12.sp, maxLines = 1, softWrap = false)
+            Spacer(Modifier.weight(1f))
+            if (pausado) Text(stringResource(R.string.salida_en_pausa), color = Acento, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        }
+    }
+
+    /** Time (left) | distance (center) | pace (right): equal columns, fixed height, values shrink to fit one line. */
+    @Composable
+    private fun TresCifras(tiempo: String, distancia: String, ritmo: String, unidadDist: String, unidadRitmo: String) {
+        Row(Modifier.fillMaxWidth().height(68.dp), verticalAlignment = Alignment.CenterVertically) {
+            Cifra(stringResource(R.string.salida_label_tiempo), tiempo, "", Alignment.Start, Modifier.weight(1f))
+            Cifra(stringResource(R.string.salida_label_distancia), distancia, unidadDist, Alignment.CenterHorizontally, Modifier.weight(1f))
+            Cifra(stringResource(R.string.salida_label_ritmo), ritmo, unidadRitmo, Alignment.End, Modifier.weight(1f))
+        }
+    }
+
+    @Composable
+    private fun Cifra(etiqueta: String, valor: String, unidad: String, alinea: Alignment.Horizontal, modifier: Modifier) {
+        val tam = when { valor.length <= 5 -> 34.sp; valor.length == 6 -> 30.sp; else -> 26.sp }
+        Column(modifier, horizontalAlignment = alinea) {
+            Text(etiqueta, color = Tinta2, fontSize = 12.sp, maxLines = 1, softWrap = false)
+            Row(Modifier.height(44.dp), verticalAlignment = Alignment.Bottom) {
+                Text(
+                    valor, color = Tinta, fontSize = tam, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false,
+                    style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"),
+                )
+                if (unidad.isNotEmpty()) {
+                    Text(" $unidad", color = Tinta2, fontSize = 12.sp, maxLines = 1, softWrap = false, modifier = Modifier.padding(bottom = 6.dp))
+                }
+            }
         }
     }
 
@@ -804,7 +851,8 @@ class SalidaActivity : ComponentActivity() {
         ) {
             if (m.isEmpty()) return@Canvas
             val xy = Caminito.aPantalla(m, Encuadre(cx.toDouble(), cy.toDouble(), lado.toDouble()), size.width, size.height, margen)
-            val trazoPx = 4.dp.toPx()
+            val trazoPx = 7.dp.toPx()
+            val bordePx = 11.dp.toPx()
             caminos.forEach { it.rewind() }
             ultimoFin.fill(-1)
             for (i in niveles.indices) {
@@ -815,6 +863,10 @@ class SalidaActivity : ComponentActivity() {
                 ultimoFin[b] = i + 1
             }
             clipRect {
+                // Dark outline under the whole trail so GPS jitter between passes reads as one path.
+                for (b in 0 until MapaSalida.NIVELES) {
+                    drawPath(caminos[b], COLOR_BORDE_TRAZO, style = Stroke(width = bordePx, cap = StrokeCap.Round, join = StrokeJoin.Round))
+                }
                 for (b in 0 until MapaSalida.NIVELES) {
                     drawPath(caminos[b], Color(MapaSalida.colorNivel(b)), style = Stroke(width = trazoPx, cap = StrokeCap.Round, join = StrokeJoin.Round))
                 }
@@ -822,16 +874,17 @@ class SalidaActivity : ComponentActivity() {
                     caminos[MapaSalida.NIVELES], Color(MapaSalida.COLOR_GAP),
                     style = Stroke(width = trazoPx * 0.75f, cap = StrokeCap.Butt, pathEffect = PathEffect.dashPathEffect(floatArrayOf(trazoPx * 2f, trazoPx * 2f))),
                 )
-                if (xy.size == 1) drawCircle(Color(MapaSalida.colorNivel(MapaSalida.NIVELES / 2)), trazoPx, Offset(xy[0].first, xy[0].second))
+                if (xy.size == 1) drawCircle(COLOR_BORDE_TRAZO, bordePx / 2f, Offset(xy[0].first, xy[0].second))
+                if (xy.size == 1) drawCircle(Color(MapaSalida.colorNivel(MapaSalida.NIVELES / 2)), trazoPx / 2f, Offset(xy[0].first, xy[0].second))
                 if (!vivo) {
                     val fin = xy.last()
                     drawCircle(Tinta, 6.dp.toPx(), Offset(fin.first, fin.second))
                 }
             }
-            // Scale bar, bottom-left (fixed slot inside the canvas).
+            // Scale bar, bottom-right (the Google logo sits bottom-left; the Center / Show all chip is top-right).
             val libre = min(size.width - 2 * margen, size.height - 2 * margen).coerceAtLeast(1f)
             MapaSalida.escala(libre.toDouble() / lado, size.width.toDouble())?.let { b ->
-                val x0 = 12.dp.toPx(); val y = size.height - 14.dp.toPx(); val x1 = x0 + b.px.toFloat()
+                val x1 = size.width - 12.dp.toPx(); val y = size.height - 14.dp.toPx(); val x0 = x1 - b.px.toFloat()
                 val w = 2.dp.toPx(); val tick = 5.dp.toPx()
                 drawLine(Tinta2, Offset(x0, y), Offset(x1, y), w)
                 drawLine(Tinta2, Offset(x0, y - tick), Offset(x0, y), w)

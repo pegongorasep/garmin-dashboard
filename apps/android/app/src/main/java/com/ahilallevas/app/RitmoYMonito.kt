@@ -46,6 +46,19 @@ object Ritmos {
         if (distanciaM < DIST_MIN_PROMEDIO_M || movimientoMs < MOV_MIN_PROMEDIO_MS) return null
         return movimientoMs / 1000.0 / (distanciaM / 1000.0)
     }
+
+    const val ACTUAL_FRESCO_MS = 10_000L
+    const val ACTUAL_MAX_S_KM = 1_800.0 // slower than 30 min/km is not movement worth a number
+
+    /**
+     * Pace to show right now (seconds per km): the recent pace whenever there is movement, walking included;
+     * null (shown as "–:––") when paused, with no recent points, or with no data.
+     */
+    fun actual(recienteSKm: Double?, pausado: Boolean, ultimoMovMs: Long, ahoraMs: Long): Double? {
+        if (pausado || recienteSKm == null) return null
+        if (ahoraMs - ultimoMovMs > ACTUAL_FRESCO_MS) return null
+        return recienteSKm.takeIf { it <= ACTUAL_MAX_S_KM }
+    }
 }
 
 enum class Marcha { QUIETO, CAMINA, CORRE }

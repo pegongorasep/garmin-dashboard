@@ -84,9 +84,6 @@ class SalidaEnVivo {
     /** Segundos por km de toda la salida, o null sin dato confiable. */
     fun ritmoPromedio(): Double? = Ritmos.promedio(distanciaM, movimientoMs)
 
-    /** El ritmo solo se muestra si va más rápido que 9:00 min/km. */
-    fun ritmoParaMostrar(): Double? = ritmoReciente()?.takeIf { it < RITMO_CORRIDA_S_KM }
-
     fun trazoCopia(): List<PuntoGps> = ArrayList(trazo)
 
     companion object {
@@ -129,9 +126,20 @@ class SalidaEnVivo {
     }
 }
 
+/** Distance system of the outing screen. The web will decide it (like language); only KM is wired today. */
+enum class DistanceUnit(val metersPerUnit: Double) {
+    KM(1000.0),
+    MILES(1609.344),
+}
+
 /** Textos de números (sin recursos: unidades y formato de reloj). */
 object FormatoSalida {
-    fun distancia(m: Double): String = String.format(Locale.US, "%.2f", m / 1000.0)
+    fun distancia(m: Double, unit: DistanceUnit = DistanceUnit.KM): String =
+        String.format(Locale.US, "%.2f", m / unit.metersPerUnit)
+
+    fun unidadDistancia(unit: DistanceUnit = DistanceUnit.KM): String = if (unit == DistanceUnit.KM) "km" else "mi"
+
+    fun unidadRitmo(unit: DistanceUnit = DistanceUnit.KM): String = "/" + unidadDistancia(unit)
 
     fun tiempo(ms: Long): String {
         val s = max(ms, 0L) / 1000
@@ -144,16 +152,18 @@ object FormatoSalida {
 
     const val SIN_RITMO = "–:––"
 
-    /** m:ss de un ritmo, o «–:––» si no hay dato. */
-    fun ritmoOVacio(sKm: Double?): String = if (sKm == null) SIN_RITMO else ritmo(sKm)
+    /** m:ss of a pace given in seconds per km, expressed per [unit]; "–:––" when unknown. */
+    fun ritmoOVacio(sKm: Double?, unit: DistanceUnit = DistanceUnit.KM): String =
+        if (sKm == null) SIN_RITMO else ritmo(sKm, unit)
 
-    fun parcialKm(ms: Long): String = ritmo(ms / 1000.0)
+    fun parcialKm(ms: Long, unit: DistanceUnit = DistanceUnit.KM): String = ritmo(ms / 1000.0, unit)
 
-    fun ritmo(sKm: Double): String {
-        val s = sKm.toInt()
+    /** [sKm] is always seconds per km; one mile takes 1.609344 times as long. */
+    fun ritmo(sKm: Double, unit: DistanceUnit = DistanceUnit.KM): String {
+        val s = (sKm * unit.metersPerUnit / 1000.0).toInt()
         return String.format(Locale.US, "%d:%02d", s / 60, s % 60)
     }
 
-    fun notificacion(m: Double, ms: Long): String =
-        String.format(Locale.US, "%.1f km · %d min", m / 1000.0, max(ms, 0L) / 60_000)
+    fun notificacion(m: Double, ms: Long, unit: DistanceUnit = DistanceUnit.KM): String =
+        String.format(Locale.US, "%.1f %s · %d min", m / unit.metersPerUnit, unidadDistancia(unit), max(ms, 0L) / 60_000)
 }

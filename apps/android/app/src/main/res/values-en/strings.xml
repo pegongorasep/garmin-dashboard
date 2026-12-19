@@ -39,6 +39,11 @@
     <string name="salida_ritmo">Pace %1$s min/km</string>
     <string name="salida_ritmo_ahora">Now %1$s</string>
     <string name="salida_ritmo_promedio">Average %1$s</string>
+    <string name="salida_label_tiempo">Time</string>
+    <string name="salida_label_distancia">Distance</string>
+    <string name="salida_label_ritmo">Pace</string>
+    <string name="salida_promedio_fila">Average %1$s %2$s</string>
+    <string name="salida_km_fila">Km %1$d in %2$s</string>
     <string name="salida_km_aviso">km %1$d · %2$s</string>
     <string name="salida_notif_ultimo_km">last km %1$s</string>
     <string name="salida_confirma_titulo">Finish the outing?</string>
