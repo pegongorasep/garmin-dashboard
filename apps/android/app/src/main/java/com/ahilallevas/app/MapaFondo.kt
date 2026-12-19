@@ -9,7 +9,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.model.CameraPosition
 import com.google.android.gms.maps.model.LatLng
@@ -22,10 +25,11 @@ import com.google.maps.android.compose.rememberCameraPositionState
 /**
  * Passive Google Maps street background of the outing map. Every map gesture is off; the camera is set
  * (no animation) on each frame from our own framing so the map and the canvas drawn on top stay aligned.
- * Invisible until tiles have rendered, so offline the dark canvas background shows.
+ * [bottomPad] keeps the Google logo above the navigation bar; it moves the map centre up by half of it, so the caller
+ * must compensate. Invisible until tiles have rendered, so offline the dark canvas background shows.
  */
 @Composable
-fun MapaFondo(lat: Double, lon: Double, metrosPorDp: Double, modifier: Modifier = Modifier) {
+fun MapaFondo(lat: Double, lon: Double, metrosPorDp: Double, modifier: Modifier = Modifier, bottomPad: Dp = 0.dp) {
     val ctx = LocalContext.current
     val camara = rememberCameraPositionState()
     var cargado by remember { mutableStateOf(false) }
@@ -54,6 +58,7 @@ fun MapaFondo(lat: Double, lon: Double, metrosPorDp: Double, modifier: Modifier 
         cameraPositionState = camara,
         properties = propiedades,
         uiSettings = ajustes,
+        contentPadding = PaddingValues(bottom = bottomPad),
         onMapLoaded = { cargado = true },
     )
 }

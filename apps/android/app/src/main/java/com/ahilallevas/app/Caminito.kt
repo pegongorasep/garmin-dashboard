@@ -60,10 +60,13 @@ object Caminito {
         return Encuadre((m.maxOf { it.x } + m.minOf { it.x }) / 2, (m.maxOf { it.y } + m.minOf { it.y }) / 2, lado)
     }
 
-    /** (x, y) en px del cuadro `ancho` x `alto` con `margen`; el norte queda arriba. */
-    fun aPantalla(m: List<Metros>, e: Encuadre, ancho: Float, alto: Float, margen: Float): List<Pair<Float, Float>> {
+    /**
+     * (x, y) en px del cuadro `ancho` x `alto` con `margen`; el norte queda arriba. `offsetY` baja el cuadro dentro de
+     * una pantalla más alta (la zona libre entre la tarjeta de arriba y los controles de abajo).
+     */
+    fun aPantalla(m: List<Metros>, e: Encuadre, ancho: Float, alto: Float, margen: Float, offsetY: Float = 0f): List<Pair<Float, Float>> {
         val s = pxPorM((ancho - 2 * margen).toDouble().coerceAtLeast(1.0), (alto - 2 * margen).toDouble().coerceAtLeast(1.0), e.ladoM)
-        return m.map { ((ancho / 2 + (it.x - e.cx) * s).toFloat()) to ((alto / 2 - (it.y - e.cy) * s).toFloat()) }
+        return m.map { ((ancho / 2 + (it.x - e.cx) * s).toFloat()) to ((offsetY + alto / 2 - (it.y - e.cy) * s).toFloat()) }
     }
 }
 

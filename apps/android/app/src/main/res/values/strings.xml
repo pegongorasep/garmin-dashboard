@@ -79,7 +79,8 @@
     <string name="salida_gps_bueno">GPS bueno</string>
     <string name="salida_gps_debil">GPS débil</string>
     <string name="salida_gps_sin_senal">GPS sin señal</string>
-    <string name="salida_ver_todo">Ver todo</string>
+    <string name="salida_ver_todo">Ver toda la ruta</string>
+    <string name="salida_espera_luz">Espera a que la luz esté verde para empezar</string>
     <string name="salida_leyenda_lento">lento</string>
     <string name="salida_leyenda_rapido">rápido</string>
     <string name="monito_zona_titulo">Elige tu zona</string>
