@@ -1,0 +1,182 @@
+import SwiftUI
+import AhiCore
+
+/// State of the «Connect your watch» screen, read from the stored sync state (port of Android `ConnectActivity`).
+@MainActor
+final class ConnectViewModel: ObservableObject {
+    @Published var availability: HkAvailability = .unavailable
+    @Published var connected = false
+    @Published var connectedAt: Date?
+    @Published var lastSuccess: Date?
+    @Published var lastError: String?
+    @Published var origins: [String] = []
+    @Published var busy = false
+
+    var step: ConnectStep { ConnectModel.step(availability: availability, connected: connected, lastError: lastError) }
+
+    func refresh() {
+        availability = HkAvailability.of(healthDataAvailable: Sources.status() == .available)
+        connected = Sources.isConnected
+        connectedAt = Sources.connectedAt
+        lastSuccess = Sources.lastSuccess
+        lastError = Sources.lastError
+        origins = Sources.origins
+    }
+
+    func connect() {
+        guard !busy else { return }
+        busy = true
+        Task {
+            let requested = await Sources.requestAccess()
+            if ConnectModel.shouldConnect(requested: requested), !Sources.isConnected { Sources.connect() }
+            busy = false
+            refresh()
+        }
+    }
+
+    func disconnect() {
+        Sources.disconnect()
+        refresh()
+    }
+}
+
+struct ConnectView: View {
+    @ObservedObject private var settings = AppSettings.shared
+    @StateObject private var model = ConnectViewModel()
+    @State private var helpOpen = false
+    let close: () -> Void
+    // The sync runs in the background: refresh the numbers while the screen is open.
+    private let ticker = Timer.publish(every: 5, on: .main, in: .common).autoconnect()
+
+    private var p: UIPalette { UIPalette(settings.palette) }
+    private func tr(_ key: String) -> String { settings.tr(key) }
+
+    var body: some View {
+        ZStack {
+            p.background.ignoresSafeArea()
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    HStack {
+                        Text(tr("connect.title")).font(.system(size: 26, weight: .bold)).foregroundStyle(p.ink)
+                            .accessibilityIdentifier("connect.title")
+                        Spacer()
+                        Button(tr("connect.close"), action: close).foregroundStyle(p.accent).accessibilityIdentifier("connect.close")
+                    }
+                    switch model.step {
+                    case .unsupported: body2(tr("connect.unsupported"))
+                    case .intro: intro
+                    case .permissionDenied:
+                        card {
+                            Text(tr("connect.denied.title")).font(.system(size: 18, weight: .semibold)).foregroundStyle(p.ink)
+                            body2(tr("connect.denied.text"))
+                            primary(tr("connect.denied.button")) { openHealth() }
+                        }
+                        status
+                    case .connected: status
+                    }
+                    if model.step != .unsupported { help }
+                }
+                .padding(.horizontal, 24).padding(.vertical, 16)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .preferredColorScheme(settings.colorScheme)
+        .onAppear { model.refresh() }
+        .onReceive(ticker) { _ in model.refresh() }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in model.refresh() }
+    }
+
+    @ViewBuilder private var intro: some View {
+        body2(tr("connect.intro"))
+        card {
+            Text(tr("connect.reads.title")).font(.system(size: 18, weight: .semibold)).foregroundStyle(p.ink)
+            body2("•  " + tr("connect.reads.1"))
+            body2("•  " + tr("connect.reads.2"))
+            body2("•  " + tr("connect.reads.3"))
+            body2(tr("connect.reads.only"))
+        }
+        primary(tr("connect.connect")) { model.connect() }.disabled(model.busy).accessibilityIdentifier("connect.connect")
+    }
+
+    @ViewBuilder private var status: some View {
+        card {
+            Text(tr("connect.status.title")).font(.system(size: 18, weight: .semibold)).foregroundStyle(p.accent)
+            if let at = model.connectedAt {
+                body2(String(format: tr("connect.since"), at.formatted(date: .abbreviated, time: .omitted)))
+            }
+            body2(model.lastSuccess.map { String(format: tr("connect.last"), agoText(ConnectModel.ago(now: Date(), then: $0))) } ?? tr("connect.last.never"))
+            if let kind = ConnectModel.errorKind(model.lastError) {
+                Text(String(format: tr("connect.error"), errorText(kind))).font(.system(size: 15)).foregroundStyle(p.error)
+            }
+            body2(model.origins.isEmpty ? tr("connect.apps.none")
+                  : String(format: tr("connect.apps"), model.origins.map(ConnectModel.appLabel).joined(separator: ", ")))
+            Button { model.disconnect() } label: {
+                Text(tr("connect.disconnect")).foregroundStyle(p.ink).frame(maxWidth: .infinity, minHeight: 48)
+                    .overlay(RoundedRectangle(cornerRadius: 10).stroke(p.ink2, lineWidth: 1))
+            }.accessibilityIdentifier("connect.disconnect")
+            Text(tr("connect.disconnect.note")).font(.system(size: 13)).foregroundStyle(p.ink2)
+        }
+    }
+
+    /// «Your workouts do not show up?»: closed by default.
+    @ViewBuilder private var help: some View {
+        card {
+            Button { helpOpen.toggle() } label: {
+                HStack {
+                    Text(tr("connect.help.title")).font(.system(size: 16, weight: .semibold)).foregroundStyle(p.ink)
+                    Spacer()
+                    Text(helpOpen ? "−" : "+").font(.system(size: 18)).foregroundStyle(p.accent)
+                }
+            }
+            if helpOpen {
+                body2(tr("connect.help.apple"))
+                body2(tr("connect.help.garmin"))
+            }
+        }
+    }
+
+    private func agoText(_ a: Ago) -> String {
+        switch a.unit {
+        case .now: return tr("connect.ago.now")
+        case .minutes: return String(format: tr("connect.ago.min"), a.n)
+        case .hours: return String(format: tr("connect.ago.h"), a.n)
+        case .days: return String(format: tr("connect.ago.d"), a.n)
+        }
+    }
+
+    private func errorText(_ k: ConnectErrorKind) -> String {
+        switch k {
+        case .noPermission: return tr("connect.err.permission")
+        case .health: return tr("connect.err.health")
+        case .network: return tr("connect.err.network")
+        case .session: return tr("connect.err.session")
+        case .limit: return tr("connect.err.limit")
+        case .server: return tr("connect.err.server")
+        case .rejected: return tr("connect.err.rejected")
+        case .other: return tr("connect.err.other")
+        }
+    }
+
+    /// The Health app (its permissions live in Sharing > Apps); this app's settings page if the Health link is refused.
+    private func openHealth() {
+        guard let health = URL(string: "x-apple-health://") else { return }
+        UIApplication.shared.open(health) { ok in
+            if !ok, let s = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(s) }
+        }
+    }
+
+    private func body2(_ text: String) -> some View { Text(text).font(.system(size: 15)).foregroundStyle(p.ink2).fixedSize(horizontal: false, vertical: true) }
+
+    private func primary(_ text: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(text).font(.system(size: 16, weight: .semibold)).foregroundStyle(p.onAccent)
+                .frame(maxWidth: .infinity, minHeight: 52).background(p.accent, in: RoundedRectangle(cornerRadius: 12))
+        }
+    }
+
+    private func card<C: View>(@ViewBuilder _ content: () -> C) -> some View {
+        VStack(alignment: .leading, spacing: 10, content: content)
+            .padding(16).frame(maxWidth: .infinity, alignment: .leading)
+            .background(p.surface, in: RoundedRectangle(cornerRadius: 14))
+    }
+}

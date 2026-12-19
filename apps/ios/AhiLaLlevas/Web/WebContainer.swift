@@ -85,6 +85,19 @@ final class WebViewController: UIViewController {
         }
     }
 
+    // A native sync that changed data while the page is showing: the page re-fetches data.json quietly (no bar, no reload).
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        DataRefresh.shared.listener = { [weak self] in
+            DispatchQueue.main.async { self?.webView?.evaluateJavaScript("window.AhiDatos && AhiDatos.refrescar()", completionHandler: nil) }
+        }
+    }
+
+    override func viewWillDisappear(_ animated: Bool) {
+        DataRefresh.shared.listener = nil
+        super.viewWillDisappear(animated)
+    }
+
     /// Native chrome follows the web's theme (the page itself is painted by the web).
     func applyTheme(isLight: Bool) {
         let bg = UIColor(Palette.of(isLight: isLight).background)
@@ -220,6 +233,12 @@ final class BridgeHandler: NSObject, WKScriptMessageHandler {
         case .share(let text, let url):
             guard let content = BridgeCall.shareContent(text: text, url: url) else { return }
             presenter()?.present(UIActivityViewController(activityItems: [content], applicationActivities: nil), animated: true)
+        case .connectWatch:
+            Task { @MainActor in
+                guard let host = self.presenter() else { return }
+                let screen = UIHostingController(rootView: ConnectView(close: { [weak host] in host?.dismiss(animated: true) }))
+                host.present(screen, animated: true)
+            }
         case .outing:
             // STUB (phase I7: native outing screen). Contract: opens the native outing screen.
             checkLog.notice("bridge stub salir() (I7)")

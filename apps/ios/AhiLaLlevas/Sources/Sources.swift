@@ -23,6 +23,7 @@ enum Sources {
     /// Bundle identifiers of the sources that sent workouts (for the connect screen).
     static var origins: [String] { store.origins }
     static var lastError: String? { store.lastError }
+    static var lastSuccess: Date? { store.lastSuccess }
 
     static func status() -> SourcesStatus { source.available() ? .available : .unavailable }
 
@@ -93,6 +94,7 @@ enum Sources {
         let sync = SourceSync(hk: source, store: store, uploader: AppUploader(api: api), notifier: ActivityNotifier(), device: device)
         let r = await sync.run()
         log.notice("sync reason=\(reason, privacy: .public) result=\(String(describing: r), privacy: .public)")
+        DataRefresh.shared.afterRun(r)   // the open page re-fetches its data when this run changed something
         return r
     }
 }

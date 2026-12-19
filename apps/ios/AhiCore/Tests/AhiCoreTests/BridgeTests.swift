@@ -4,6 +4,7 @@ import XCTest
 final class BridgeTests: XCTestCase {
     func testParsesTheFourFunctions() {
         XCTAssertEqual(BridgeCall.parse(["fn": "salir", "args": []]), .outing)
+        XCTAssertEqual(BridgeCall.parse(["fn": "conectarReloj", "args": []]), .connectWatch)
         XCTAssertEqual(BridgeCall.parse(["fn": "sesionCerrada", "args": []]), .sessionClosed)
         XCTAssertEqual(BridgeCall.parse(["fn": "idioma", "args": ["en"]]), .language("en"))
         XCTAssertEqual(BridgeCall.parse(["fn": "tema", "args": ["light"]]), .theme("light"))

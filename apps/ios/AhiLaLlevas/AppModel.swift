@@ -26,6 +26,7 @@ final class AppModel: ObservableObject {
     /// Deletes the saved session and the web's cookies, then shows the entry screen.
     func signOut() {
         guard screen == .web else { return }
+        Sources.disconnect()   // the next person on this phone starts with nothing connected
         SessionStore.delete()
         session = nil
         let store = WKWebsiteDataStore.default()

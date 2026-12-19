@@ -321,6 +321,598 @@
           }
         }
       }
+    },
+    "connect.title": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conecta tu reloj"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connect your watch"
+          }
+        }
+      }
+    },
+    "connect.intro": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ahí la Llevas puede traer tus entrenos del reloj sin que hagas nada. Los lee de Apple Salud, donde tu Apple Watch, Garmin y otros relojes los dejan."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ahí la Llevas can bring in your workouts from your watch without you doing anything. It reads them from Apple Health, where your Apple Watch, Garmin and other watches leave them."
+          }
+        }
+      }
+    },
+    "connect.reads.title": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Qué leemos"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What we read"
+          }
+        }
+      }
+    },
+    "connect.reads.1": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tus entrenos: correr, caminar y otros"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your workouts: runs, walks and others"
+          }
+        }
+      }
+    },
+    "connect.reads.2": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La distancia de cada entreno"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The distance of each workout"
+          }
+        }
+      }
+    },
+    "connect.reads.3": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu frecuencia cardiaca, también en reposo"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your heart rate, also at rest"
+          }
+        }
+      }
+    },
+    "connect.reads.only": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo desde que conectas: no leemos tu historial. Nada más: ni pasos, ni sueño, ni ubicación."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only from the moment you connect: we do not read your history. Nothing else: no steps, no sleep, no location."
+          }
+        }
+      }
+    },
+    "connect.connect": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conectar"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connect"
+          }
+        }
+      }
+    },
+    "connect.unsupported": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este dispositivo no tiene Apple Salud, así que aquí no se puede conectar un reloj."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This device does not have Apple Health, so a watch cannot be connected here."
+          }
+        }
+      }
+    },
+    "connect.denied.title": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Falta un permiso"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A permission is missing"
+          }
+        }
+      }
+    },
+    "connect.denied.text": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para traer tus entrenos hace falta el permiso de entrenos. Actívalo en Salud > Compartir > Apps > Ahí la Llevas."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To bring in your workouts we need the workouts permission. Turn it on in Health > Sharing > Apps > Ahí la Llevas."
+          }
+        }
+      }
+    },
+    "connect.denied.button": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrir Apple Salud"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Apple Health"
+          }
+        }
+      }
+    },
+    "connect.status.title": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conectado"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connected"
+          }
+        }
+      }
+    },
+    "connect.since": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conectado desde %@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connected since %@"
+          }
+        }
+      }
+    },
+    "connect.last": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Última revisión: %@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last check: %@"
+          }
+        }
+      }
+    },
+    "connect.last.never": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Última revisión: todavía no"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last check: not yet"
+          }
+        }
+      }
+    },
+    "connect.ago.now": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "hace un momento"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "just now"
+          }
+        }
+      }
+    },
+    "connect.ago.min": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "hace %d min"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d min ago"
+          }
+        }
+      }
+    },
+    "connect.ago.h": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "hace %d h"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d h ago"
+          }
+        }
+      }
+    },
+    "connect.ago.d": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "hace %d d"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d d ago"
+          }
+        }
+      }
+    },
+    "connect.error": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Último problema: %@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last problem: %@"
+          }
+        }
+      }
+    },
+    "connect.err.permission": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "falta un permiso en Apple Salud"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "a permission is missing in Apple Health"
+          }
+        }
+      }
+    },
+    "connect.err.health": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Salud no está disponible"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Health is not available"
+          }
+        }
+      }
+    },
+    "connect.err.network": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "no hay conexión a internet"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "no internet connection"
+          }
+        }
+      }
+    },
+    "connect.err.session": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "tu sesión expiró; abre la app de nuevo"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "your session expired; open the app again"
+          }
+        }
+      }
+    },
+    "connect.err.limit": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "demasiadas subidas seguidas; se reintenta solo"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "too many uploads in a row; it retries by itself"
+          }
+        }
+      }
+    },
+    "connect.err.server": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "el servidor tuvo un problema; se reintenta solo"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "the server had a problem; it retries by itself"
+          }
+        }
+      }
+    },
+    "connect.err.rejected": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "el servidor no aceptó un entreno"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "the server did not accept a workout"
+          }
+        }
+      }
+    },
+    "connect.err.other": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "algo salió mal; se reintenta solo"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "something went wrong; it retries by itself"
+          }
+        }
+      }
+    },
+    "connect.apps": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apps que ya mandaron entrenos: %@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apps that already sent workouts: %@"
+          }
+        }
+      }
+    },
+    "connect.apps.none": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todavía no ha llegado ningún entreno."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No workout has arrived yet."
+          }
+        }
+      }
+    },
+    "connect.disconnect": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desconectar"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Disconnect"
+          }
+        }
+      }
+    },
+    "connect.disconnect.note": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dejamos de leer Apple Salud. Lo que ya llegó se queda en tu cuenta."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "We stop reading Apple Health. What already arrived stays in your account."
+          }
+        }
+      }
+    },
+    "connect.help.title": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿No aparecen tus entrenos?"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your workouts do not show up?"
+          }
+        }
+      }
+    },
+    "connect.help.apple": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre Salud > Compartir > Apps > Ahí la Llevas y activa todo. Los entrenos de Garmin llegan cuando Garmin Connect los guarda en Apple Salud."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Health > Sharing > Apps > Ahí la Llevas and turn everything on. Garmin workouts arrive once Garmin Connect saves them to Apple Health."
+          }
+        }
+      }
+    },
+    "connect.help.garmin": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre Garmin Connect para que sincronice tu reloj. Tus entrenos llegan unos segundos después."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Garmin Connect so it syncs your watch. Your workouts arrive a few seconds later."
+          }
+        }
+      }
+    },
+    "connect.close": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cerrar"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Close"
+          }
+        }
+      }
     }
   }
 }
