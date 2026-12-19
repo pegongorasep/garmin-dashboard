@@ -126,7 +126,9 @@ private val MonoAtras = Color(0xFF1B2140)
 private val Tenis = Color(0xFFE0503C)
 
 /** Lo que muestra el resumen de una salida terminada (números del celular). */
-class DatosResumen(val id: String, val distanciaM: Double, val duracionMs: Long, val trazo: List<PuntoGps>, val huecos: Set<Long> = emptySet())
+class DatosResumen(val id: String, val distanciaM: Double, val duracionMs: Long, val trazo: List<PuntoGps>, val huecos: Set<Long> = emptySet(),
+    val ritmoPromSKm: Double? = null, val ultimoKm: Split? = null,
+)
 
 private const val MONITO_DP = 64
 
@@ -309,7 +311,10 @@ class SalidaActivity : ComponentActivity() {
     private fun datosDe(c: CarpetaSalida, e: EstadoSalida): DatosResumen {
         val puntos = c.leerPuntos()
         val motor = OutingAdapter.replay(puntos, e)
-        return DatosResumen(e.id, motor.distanceM, e.tiempoActivoMs(0), motor.countedFixes().map { OutingAdapter.pointOf(it) }, motor.gapBeforeMs())
+        return DatosResumen(
+            e.id, motor.distanceM, e.tiempoActivoMs(0), motor.countedFixes().map { OutingAdapter.pointOf(it) }, motor.gapBeforeMs(),
+            motor.avgPaceSKm(), motor.lastSplit,
+        )
     }
 
     private fun pedir() {
@@ -550,7 +555,11 @@ class SalidaActivity : ComponentActivity() {
         val senal = OutingEngine.gpsStatus(fix?.punto?.precision, fix?.let { ahora - it.tomadoMs }, remember { GpsRulesStore(this@SalidaActivity).current() })
         MonitoEleccion(Marcha.QUIETO, trazo) { monito ->
             Box(Modifier.fillMaxSize()) {
-                DibujoCaminito(trazo, Modifier.fillMaxSize(), vivo = true, marcha = Marcha.QUIETO, monito = monito, pantallaCompleta = true)
+                // Centrar sits to the left of the battery button (36 dp + 8 dp gap), or of the wider permission pill.
+                DibujoCaminito(
+                    trazo, Modifier.fillMaxSize(), vivo = true, marcha = Marcha.QUIETO, monito = monito, pantallaCompleta = true,
+                    centrarDesplazaDp = if (conPermiso) 44 else 160,
+                )
                 val buscando = conPermiso && senal != GpsStatus.GOOD
                 val (colorGps, textoGps) = estadoGps(senal)
                 TarjetaSalida(
@@ -748,7 +757,7 @@ class SalidaActivity : ComponentActivity() {
         Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
             Spacer(Modifier.height(24.dp))
             Titulo(stringResource(R.string.salida_resumen_titulo))
-            Numeros(d.distanciaM, d.duracionMs)
+            NumerosResumen(d.distanciaM, d.duracionMs, d.ritmoPromSKm, d.ritmoPromSKm, d.ultimoKm)
             Spacer(Modifier.height(12.dp))
             DibujoCaminito(d.trazo, Modifier.weight(1f).fillMaxWidth(), huecos = d.huecos)
             LeyendaRitmo()
@@ -800,13 +809,13 @@ class SalidaActivity : ComponentActivity() {
             Titulo(stringResource(R.string.salida_resumen_titulo))
             val s = servidor
             if (s == null) {
-                Numeros(d.distanciaM, d.duracionMs)
+                NumerosResumen(d.distanciaM, d.duracionMs, d.ritmoPromSKm, d.ritmoPromSKm, d.ultimoKm)
                 Text(stringResource(R.string.salida_por_subir), color = Acento, fontSize = 14.sp)
             } else {
-                Numeros(s.distanciaM, (s.movimientoS * 1000).toLong().takeIf { it > 0 } ?: (s.duracionS * 1000).toLong())
-                s.ritmoSKm?.let {
-                    Text(stringResource(R.string.salida_ritmo, FormatoSalida.ritmo(it)), color = Tinta2, fontSize = 16.sp)
-                }
+                NumerosResumen(
+                    s.distanciaM, (s.movimientoS * 1000).toLong().takeIf { it > 0 } ?: (s.duracionS * 1000).toLong(),
+                    s.ritmoSKm, s.ritmoSKm, d.ultimoKm,
+                )
                 Spacer(Modifier.height(8.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
@@ -839,12 +848,38 @@ class SalidaActivity : ComponentActivity() {
 
     // ---------- Piezas ----------
 
+    /**
+     * Summary numbers in the live card style: time | distance | pace (average of the whole outing) over a fixed 20 dp row
+     * with the average and the last km. Fixed height: a missing value shows the dash placeholder, never collapses.
+     */
     @Composable
-    private fun Numeros(distanciaM: Double, duracionMs: Long) {
-        Text(FormatoSalida.tiempo(duracionMs), color = Tinta, fontSize = 48.sp, fontWeight = FontWeight.Bold)
-        Row(verticalAlignment = Alignment.Bottom) {
-            Text(FormatoSalida.distancia(distanciaM), color = Tinta, fontSize = 32.sp, fontWeight = FontWeight.SemiBold)
-            Text(" km", color = Tinta2, fontSize = 16.sp, modifier = Modifier.padding(bottom = 4.dp))
+    private fun NumerosResumen(distanciaM: Double, duracionMs: Long, ritmoSKm: Double?, promedioSKm: Double?, ultimoKm: Split?) {
+        val unidad = DistanceUnit.KM // same wiring as the live screen
+        Column(Modifier.fillMaxWidth().padding(horizontal = 26.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth().height(54.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Cifra(stringResource(R.string.salida_label_tiempo), FormatoSalida.tiempo(duracionMs), "", Alignment.Start, Modifier.weight(1f))
+                Cifra(
+                    stringResource(R.string.salida_label_distancia), FormatoSalida.distancia(distanciaM, unidad),
+                    FormatoSalida.unidadDistancia(unidad), Alignment.CenterHorizontally, Modifier.weight(1f),
+                )
+                Cifra(
+                    stringResource(R.string.salida_label_ritmo), FormatoSalida.ritmoOVacio(ritmoSKm, unidad),
+                    FormatoSalida.unidadRitmo(unidad), Alignment.End, Modifier.weight(1f),
+                )
+            }
+            Row(Modifier.fillMaxWidth().height(20.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    stringResource(R.string.salida_promedio_fila, FormatoSalida.ritmoOVacio(promedioSKm, unidad), FormatoSalida.unidadRitmo(unidad)),
+                    color = Tinta2, fontSize = 14.sp, maxLines = 1, softWrap = false,
+                )
+                Spacer(Modifier.weight(1f))
+                ultimoKm?.let {
+                    Text(
+                        stringResource(R.string.salida_km_fila, it.number, FormatoSalida.parcialKm(it.ms, unidad)),
+                        color = Acento, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false,
+                    )
+                }
+            }
         }
     }
 
@@ -871,7 +906,7 @@ class SalidaActivity : ComponentActivity() {
     private fun DibujoCaminito(
         puntos: List<PuntoGps>, modifier: Modifier, vivo: Boolean = false, marcha: Marcha = Marcha.QUIETO,
         monito: MonitoVista? = null, huecos: Set<Long> = emptySet(),
-        pantallaCompleta: Boolean = false, conAjuste: Boolean = false,
+        pantallaCompleta: Boolean = false, conAjuste: Boolean = false, centrarDesplazaDp: Int = 0,
     ) {
         val densidad = LocalDensity.current
         val margen = with(densidad) { 20.dp.toPx() }
@@ -1007,7 +1042,7 @@ class SalidaActivity : ComponentActivity() {
         }
         // «Center» (live) / «Show all» (summary): fixed slot, always laid out, only drawn once the view is not the auto one.
         val centrar = vivo && (!vista.esAuto || ajusteTodo)
-        val ranura = if (pantallaCompleta) Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = BAJO_TARJETA_DP.dp, end = 12.dp)
+        val ranura = if (pantallaCompleta) Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = BAJO_TARJETA_DP.dp, end = (12 + centrarDesplazaDp).dp)
         else Modifier.align(Alignment.TopEnd).padding(8.dp)
         Box(ranura.width(if (vivo) 88.dp else 128.dp).height(32.dp), contentAlignment = Alignment.CenterEnd) {
             if (centrar || (!vivo && !vista.esAuto)) {
