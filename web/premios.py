@@ -179,6 +179,24 @@ def revisar_tras_actividad(db: Session, usuario_id: int, hoy: date) -> None:
         db.rollback()
 
 
+def estrenar(db: Session, uids, hoy: date) -> None:
+    """Silent first revision (backfill) of each of `uids` that never had one. Without it, a group member who has not saved an activity or opened
+    Mi monito since the launch shows no dance even with many km. One query when everybody already has the mark. Commits; never raises."""
+    uids = sorted(set(uids))
+    if not uids:
+        return
+    try:
+        ya = set(db.scalars(sa.select(Premio.usuario_id).where(Premio.usuario_id.in_(uids), Premio.zona == MARCA_ZONA, Premio.clave == MARCA_CLAVE)))
+        faltan = [u for u in uids if u not in ya]
+        for uid in faltan:
+            revisar(db, uid, hoy)
+        if faltan:
+            db.commit()
+    except Exception:   # noqa: BLE001 - prizes never break a page
+        log.exception("premios: estreno de %s", uids)
+        db.rollback()
+
+
 GLOBITO_DIAS = 2   # a prize is «new» for the day it is won and the next
 
 

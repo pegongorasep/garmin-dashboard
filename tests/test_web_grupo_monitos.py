@@ -89,4 +89,4 @@ def test_baile_y_mascota_de_cada_quien_en_la_zona_del_viaje_con_pocas_consultas(
             monitos_de(db, m.gid, m.ids["Beto"], date(2026, 12, 1))
         finally:
             sa.event.remove(db.get_bind(), "before_cursor_execute", escucha)
-    assert base == len(consultas) and sum("premios" in c for c in consultas) <= 2   # prizes: one query for pets, one for dances (+ the choice, no `premios`)
+    assert base == len(consultas) and sum("premios" in c for c in consultas) <= 3   # prizes: the first-revision mark, one query for pets, one for dances (+ the choice, no `premios`)

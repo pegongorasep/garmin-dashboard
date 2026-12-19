@@ -192,3 +192,17 @@ def test_report_counts_only(web_ctx):
         assert "personas: 1" in txt and "x.com" not in txt
         assert db.scalar(sa.select(sa.func.count()).select_from(Premio)) == 0
     assert callable(cli.main)
+
+
+def test_group_monitos_give_a_silent_first_revision_to_members_who_never_had_one(web_ctx):
+    """A member with km who saved nothing and never opened Mi monito since the launch still shows their dance in the group (silently, no notice)."""
+    from web import viaje_grupo
+    with web_ctx.sesiones() as db:
+        ana, beto = usuario(db, "Ana"), usuario(db, "Beto")
+        g, _ = grupo(db, [ana, beto], "yucatan", "cancun", date(2026, 11, 1))
+        corre(db, beto, "2026-11-05", 40)
+        db.commit()
+        bailes = {m["nombre"]: m.get("baile") for m in viaje_grupo.monitos(db, g.id, ana, HOY)}
+        assert bailes == {"Ana": {"zona": "yucatan", "nivel": 1}, "Beto": {"zona": "yucatan", "nivel": 1}}
+        assert db.scalar(sa.select(sa.func.count()).select_from(Premio).where(Premio.avisado.is_(False))) == 0   # backfill: no notices
+        premios.estrenar(db, [ana, beto], HOY)   # second time: nothing to do

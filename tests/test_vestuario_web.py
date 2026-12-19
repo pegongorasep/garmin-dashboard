@@ -185,4 +185,5 @@ def test_las_consultas_de_viste_no_crecen_con_los_miembros(m):
         db.commit()
     muchas = len([s for s in sentencias(m.ctx, lambda: m.ver()) if "pasos_lugar" in s and "SELECT" in s])
     assert pocas == muchas
+    m.cl["Ana"].get(f"/api/grupos/{m.gid}")   # the members' one-time silent prize revision (premios.estrenar) happens on the first group page
     assert len([s for s in sentencias(m.ctx, lambda: m.cl["Ana"].get(f"/api/grupos/{m.gid}")) if "pasos_lugar" in s and "SELECT" in s]) == 1

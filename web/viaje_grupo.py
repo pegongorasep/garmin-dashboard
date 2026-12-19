@@ -445,6 +445,8 @@ def monitos(db: Session, grupo_id: int, yo: int, hoy: date, semana: dict | None 
     fotos = perfil.urls_foto(db, list(activos))   # una sola consulta, antes de elegir: la foto desempata
     relojes = tubo.con_reloj(db, list(activos))
     zona = viaje.pais if viaje is not None and (viaje.ruta or not viaje.abandonado) else None   # grupo sin ruta: sin nada; quien mira en pausa, sin nada
+    if zona is not None:
+        premios.estrenar(db, list(activos), hoy)   # members who never had their silent first revision get it now (else: no dance shown)
     _viste_de(db, d, zona)
     bailes = premios.bailes_de(db, list(activos), zona)
     filas = [{"uid": u, "km": km.get(u, 0.0), "yo": u == yo, "foto": fotos.get(u)} for u in sorted(activos, key=nombre)]
