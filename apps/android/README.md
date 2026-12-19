@@ -39,3 +39,11 @@ Avisos con Firebase Cloud Messaging. El archivo `google-services.json` **no est�
 3. Compila de nuevo. El plugin y la inicialización solo se activan si el archivo existe; sin él la app compila y corre, sin push.
 El servidor debe tener la cuenta de servicio de ese mismo proyecto de Firebase para mandar los mensajes (`notification {title, body}` + `data {url, tipo, tag}`).
 El token se registra en `POST /api/app/dispositivo` tras el login (y al cambiar, con reintentos) y se quita con `DELETE` al cerrar sesión.
+
+## Prueba Health Connect (E1, solo debug)
+Sonda para ver qué escribe Garmin Connect en Health Connect (`docs/REQUISITOS_FUENTES.md`, E1). Solo existe en el APK debug (`app/src/debug/`, paquete `sources.probe`); el release no la trae.
+1. `./gradlew assembleDebug` e instala: `adb install -r app/build/outputs/apk/debug/app-debug.apk`.
+2. En el lanzador aparece un segundo ícono, **Prueba Health Connect**. Ábrelo.
+3. Toca **Pedir permisos** y acepta todo (incluido el historial); luego **Leer**.
+4. Sale el reporte: permisos, sesiones de 60 días (distancia, FC, ruta, retraso) y FC en reposo de 14 días. **Copiar** lo manda al portapapeles para pegarlo en el chat.
+Si Health Connect no está instalado o necesita actualizarse, la pantalla lo dice. Para promoverla a la app, mueve `HealthConnectProbe.kt` a `src/main/.../sources`.
