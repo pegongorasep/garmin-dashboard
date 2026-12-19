@@ -7,29 +7,41 @@ from dashboard.metricas.comun import carrera_de, classify, day_of, id_de
 from dashboard.metricas.zonas import fc_referencia, pulso_de, zonas_de, zone_minutes
 
 
-def _indices_detalle(d: dict) -> dict:
-    return {x["key"]: x["metricsIndex"] for x in d.get("metricDescriptors") or []}
+PAUSA_MIN_S = 10   # a gap longer than this with (almost) no distance is a pause: it does not count as time
 
 
-def ritmos_km_de_detalle(d: dict) -> list:
-    """Segundos de cada kilómetro completo del `/details` de una actividad (no se guarda GPS)."""
-    idx = _indices_detalle(d)
-    if "sumDistance" not in idx or "sumDuration" not in idx:
-        return []
-    return ritmos_por_km([(r["metrics"][idx["sumDistance"]], r["metrics"][idx["sumDuration"]])
-                          for r in d.get("activityDetailMetrics") or []])
+def registros_de_fit(crudos: list) -> list:
+    """[(timestamp, metros, fc)] of FIT records -> [(seg, metros, fc)] seconds of moving time from the first record.
+    Gaps over `PAUSA_MIN_S` s where the distance did not advance (auto-pause) are not counted, like the timer.
+    Records without timestamp are dropped. Pure: only these three values ever come in (no GPS)."""
+    out, previo, quitado, inicio = [], None, 0.0, None
+    for ts, metros, fc in sorted((r for r in crudos if r[0] is not None), key=lambda r: r[0]):
+        t = ts.timestamp() if hasattr(ts, "timestamp") else float(ts)
+        if previo is not None:
+            hueco = t - previo[0]
+            if hueco > PAUSA_MIN_S and (metros is None or previo[1] is None or metros - previo[1] < 1):
+                quitado += hueco
+        previo = (t, metros if metros is not None else (previo[1] if previo else None))
+        inicio = t if inicio is None else inicio
+        out.append((t - inicio - quitado, metros, fc))
+    return out
 
 
-def serie_de_detalle(d: dict, paso: int = 5) -> list:
-    """Serie [seg, metros, fc] (enteros) de un `/details`, una muestra cada `paso` segundos. Sin lat/lon ni nada más.
-    Si falta tiempo, distancia o FC en los descriptores, devuelve []."""
-    idx = _indices_detalle(d)
-    if not {"sumDuration", "sumDistance", "directHeartRate"} <= set(idx):
+def ritmos_km_de_registros(registros: list) -> list:
+    """Segundos de cada kilómetro completo de [(seg, metros, fc)] (no se guarda GPS)."""
+    pts = [(m, s) for s, m, _ in registros if m is not None]
+    if pts and pts[0][0] > 0:   # the first record usually already has a few meters: start the first km at distance 0
+        pts.insert(0, (0.0, pts[0][1]))
+    return ritmos_por_km(pts)
+
+
+def serie_de_registros(registros: list, paso: int = 5) -> list:
+    """Serie [seg, metros, fc] (enteros) de [(seg, metros, fc)], una muestra cada `paso` segundos. Sin GPS ni nada más.
+    Si ningún registro trae FC, devuelve []."""
+    if not any(fc is not None for _, _, fc in registros):
         return []
     out, siguiente = [], 0
-    for r in d.get("activityDetailMetrics") or []:
-        mt = r["metrics"]
-        seg, metros, fc = (mt[idx[k]] for k in ("sumDuration", "sumDistance", "directHeartRate"))
+    for seg, metros, fc in registros:
         if seg is None or seg < siguiente:
             continue
         out.append([round(seg), round(metros or 0), None if fc is None else round(fc)])

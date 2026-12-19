@@ -4,11 +4,13 @@ Auth: POST con 'Authorization: ApiKey <key>' devuelve un JWT en texto plano
 (vive 24h, sin refresh); el resto de llamadas usan 'Authorization: Bearer <jwt>'.
 """
 import argparse
+import io
 import json
 import os
 import re
 import sys
 import time
+import zipfile
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
@@ -116,8 +118,8 @@ class Client:
         self.session.headers["Authorization"] = f"Bearer {token}"
         self.dormir = dormir
 
-    def get(self, path: str, params: dict | None = None):
-        """GET con reintentos: un 429 (demasiadas peticiones) o un 5xx esperan y se reintentan; luego, el error."""
+    def _pide(self, path: str, params: dict | None):
+        """GET con reintentos: un 429 (demasiadas peticiones) o un 5xx esperan y se reintentan; devuelve la respuesta."""
         _anota(ruta=ruta_limpia(path))
         for intento in range(len(ESPERAS_429) + 1):
             resp = self.session.get(f"{BASE_URL}{path}", params=params or {}, timeout=60)
@@ -128,10 +130,20 @@ class Client:
                 self.dormir(espera)
                 continue
             break
+        return resp
+
+    def get(self, path: str, params: dict | None = None):
+        resp = self._pide(path, params)
         if resp.status_code == 204:
             return None
         resp.raise_for_status()
         return resp.json()
+
+    def get_bytes(self, path: str, params: dict | None = None) -> bytes:
+        """Igual que `get` (mismos reintentos) pero devuelve el cuerpo crudo (p. ej. el ZIP de un .fit)."""
+        resp = self._pide(path, params)
+        resp.raise_for_status()
+        return resp.content
 
 
 def es_429(e: Exception) -> bool:
@@ -204,20 +216,33 @@ def pull_historial(c: Client, desde: str | None = None) -> list:
         start += page
 
 
-def detalle_serie(c: Client, key: str) -> dict:
-    """Serie de la actividad (`/details`, una sola llamada): ritmo de cada km (para carreras) y [seg, metros, fc]
-    cada 5 s. No se guarda GPS: solo tiempo, distancia y FC."""
-    # maxChartSize alto: sin él Garmin entrega ~250 puntos sin importar la duración; así llega 1 muestra por segundo
+def detalle_serie(c: Client, key: str) -> dict | None:
+    """Serie de la actividad desde el .fit original (descarga oficial, un ZIP): ritmo de cada km (para carreras) y
+    [seg, metros, fc] cada 5 s. Del .fit solo se leen tiempo, distancia y FC: nada de GPS ni lo demás."""
     try:
-        d = c.get(f"/activity-service/activity/{key}/details", {"maxChartSize": 5000, "maxPolylineSize": 0}) or {}
+        zip_bytes = c.get_bytes(f"/download-service/files/activity/{key}")
     except requests.HTTPError as e:
-        # Garmin sometimes has no series for an activity (just recorded, manual, imported): 404. Skip the series;
-        # the rest of the sync goes on (a single activity used to stop everyone's whole download).
+        # Garmin sometimes has no file for an activity (just recorded, manual, imported): 404. Skip the series.
         if getattr(e.response, "status_code", None) != 404:
             raise
-        print("[garmin] activity without a series (404): pending, asked again in the next syncs", flush=True)
+        print("[garmin] activity without a .fit file (404): pending, asked again in the next syncs", flush=True)
         return None
-    return {"ritmos_km": m_corridas.ritmos_km_de_detalle(d), "serie": m_corridas.serie_de_detalle(d)}
+    registros = m_corridas.registros_de_fit(_registros_fit(zip_bytes))
+    return {"ritmos_km": m_corridas.ritmos_km_de_registros(registros), "serie": m_corridas.serie_de_registros(registros)}
+
+
+def _registros_fit(zip_bytes: bytes) -> list:
+    """[(timestamp, metros, fc)] de los `record` del .fit dentro del ZIP. Se descarta todo lo demás al instante."""
+    from garmin_fit_sdk import Decoder, Stream   # lazy: only run syncs need the FIT SDK
+    with zipfile.ZipFile(io.BytesIO(zip_bytes)) as z:
+        nombre = next(n for n in z.namelist() if n.lower().endswith(".fit"))
+        fit = z.read(nombre)
+    mensajes, errores = Decoder(Stream.from_byte_array(bytearray(fit))).read(
+        apply_scale_and_offset=True, convert_datetimes_to_dates=True, convert_types_to_strings=False,
+        enable_crc_check=False, expand_sub_fields=False, expand_components=False, merge_heart_rates=False)
+    if errores:
+        raise ValueError(f"FIT decode error ({len(errores)})")
+    return [(r.get("timestamp"), r.get("distance"), r.get("heart_rate")) for r in mensajes.get("record_mesgs") or []]
 
 
 def load_json(path: Path) -> dict:

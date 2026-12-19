@@ -17,6 +17,10 @@ class ClienteFalso:
         self.acts = [{"activityId": i, "startTimeLocal": f"{hoy} 07:00:00", "activityType": {"typeKey": "running"}}
                      for i in range(n)]
 
+    def get_bytes(self, path, params=None):
+        import requests
+        raise requests.HTTPError(response=type("R", (), {"status_code": 404})())   # no .fit: series stay pending
+
     def get(self, path, params=None):
         if path.endswith("search/activities"):
             return self.acts if (params or {}).get("start", 0) == 0 else []
@@ -182,7 +186,7 @@ def test_detalles_con_garmin_frenando_siguen_sin_tronar(aislado):
         def get(self, path, params=None):
             if "/activity/" in path:
                 Frena.pedidos += 1
-                if Frena.pedidos > 2:   # la primera corrida (detalle + serie) pasa; luego Garmin frena
+                if Frena.pedidos > 1:   # la primera actividad pasa; luego Garmin frena
                     raise requests.HTTPError("429", response=_Resp(429))
             return super().get(path, params)
 
@@ -373,6 +377,10 @@ class ListaFalsa:
     def __init__(self, fechas, tipo="running"):
         self.acts = [{"activityId": i, "startTimeLocal": f"{d} 07:00:00", "activityType": {"typeKey": tipo}, "distance": 5000.0,
                       "duration": 1800.0} for i, d in enumerate(fechas)]
+
+    def get_bytes(self, path, params=None):
+        import requests
+        raise requests.HTTPError(response=type("R", (), {"status_code": 404})())   # no .fit: series stay pending
 
     def get(self, path, params=None):
         if path.endswith("search/activities"):

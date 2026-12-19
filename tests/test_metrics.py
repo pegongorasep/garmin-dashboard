@@ -761,36 +761,50 @@ def test_run_check_variada_suma_su_z3_planeado_a_la_tolerancia():
 ZONAS_T = m_zonas.zones(190, 60, [50, 60, 70, 80, 90])   # Z1 125, Z2 138, Z3 151, Z4 164, Z5 177
 
 
-def detalle_t(filas):
-    claves = ["sumDuration", "sumDistance", "directHeartRate", "directLatitude"]
-    return {"metricDescriptors": [{"key": k, "metricsIndex": i} for i, k in enumerate(claves)],
-            "activityDetailMetrics": [{"metrics": [s, d, fc, 20.9]} for s, d, fc in filas]}
+def regs(filas):
+    return [(s, d, fc) for s, d, fc in filas]
 
 
-def test_serie_de_detalle_cada_5s_sin_gps():
-    filas = [(t, t * 3.0, 140 + t % 3) for t in range(0, 31)]     # una muestra por segundo
-    serie = m_corridas.serie_de_detalle(detalle_t(filas))
+def test_serie_de_registros_cada_5s():
+    serie = m_corridas.serie_de_registros(regs([(t, t * 3.0, 140 + t % 3) for t in range(0, 31)]))
     assert [x[0] for x in serie] == [0, 5, 10, 15, 20, 25, 30]
-    assert all(len(x) == 3 for x in serie)                           # solo [seg, metros, fc]
+    assert all(len(x) == 3 for x in serie)
     assert serie[1] == [5, 15, 142]
 
 
-def test_serie_de_detalle_sin_descriptor_es_vacia():
-    d = detalle_t([(0, 0, 140), (5, 10, 141)])
-    d["metricDescriptors"] = [x for x in d["metricDescriptors"] if x["key"] != "directHeartRate"]
-    assert m_corridas.serie_de_detalle(d) == []
-    assert m_corridas.serie_de_detalle({}) == []
+def test_serie_de_registros_sin_fc_es_vacia():
+    assert m_corridas.serie_de_registros(regs([(0, 0, None), (5, 10, None)])) == []
+    assert m_corridas.serie_de_registros([]) == []
 
 
-def test_serie_de_detalle_muestras_gruesas_no_se_repiten():
-    serie = m_corridas.serie_de_detalle(detalle_t([(0, 0, 100), (12, 30, 120), (13, 33, 121), (30, 80, 130)]))
+def test_serie_de_registros_fc_o_distancia_faltante():
+    serie = m_corridas.serie_de_registros(regs([(0, None, 100), (5, 10, None), (10, 20, 120)]))
+    assert serie == [[0, 0, 100], [5, 10, None], [10, 20, 120]]
+
+
+def test_serie_de_registros_muestras_gruesas_no_se_repiten():
+    serie = m_corridas.serie_de_registros(regs([(0, 0, 100), (12, 30, 120), (13, 33, 121), (30, 80, 130)]))
     assert [x[0] for x in serie] == [0, 12, 30]
 
 
-def test_ritmos_km_de_detalle():
-    d = detalle_t([(0, 0, 140), (300, 1000, 140), (620, 2000, 140)])
-    assert m_corridas.ritmos_km_de_detalle(d) == [300, 320]
-    assert m_corridas.ritmos_km_de_detalle({}) == []
+def test_ritmos_km_de_registros():
+    assert m_corridas.ritmos_km_de_registros(regs([(0, 0, 140), (300, 1000, 140), (620, 2000, 140)])) == [300, 320]
+    assert m_corridas.ritmos_km_de_registros(regs([(1, 3, 140), (301, 1003, 140)])) == [299]   # first record at 3 m
+    assert m_corridas.ritmos_km_de_registros([]) == []
+
+
+def test_registros_de_fit_quita_pausas_y_toma_segundos_desde_el_inicio():
+    base = 1_700_000_000
+    crudos = [(base + 0, 0.0, 120), (base + 1, 3.0, 121), (base + 61, 3.0, 90),   # 60 s paused, no distance
+              (base + 62, 6.0, 95), (base + 70, None, None)]                        # gap of 8 s: not a pause
+    r = m_corridas.registros_de_fit(crudos)
+    assert [round(x[0]) for x in r] == [0, 1, 1, 2, 10]
+    assert r[2][1] == 3.0 and r[4][1] is None
+
+
+def test_registros_de_fit_ignora_sin_timestamp_y_ordena():
+    r = m_corridas.registros_de_fit([(20, 5.0, 100), (None, 1.0, 1), (10, 0.0, 90)])
+    assert r == [(0, 0.0, 90), (10, 5.0, 100)]
 
 
 def test_zona_de_fc_limites():
