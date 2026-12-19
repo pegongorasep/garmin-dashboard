@@ -44,10 +44,8 @@ privacidad actualizada. Empezar en cuanto F4 tenga una versión que mandar a pru
 
 **F6. iOS** (cuando esté la cuenta de Apple): mismo módulo con HealthKit en `AhiCore`, misma corrida estándar.
 
-## Dudas para Pedro
+## Decisiones de Pedro (2026-12-19)
 
-1. Edad → FC máxima: ¿cambiamos 220 − edad por Tanaka (208 − 0.7 × edad) para todos? A los 30 años: 190 → 187; a los
-   60: 160 → 166. Afecta a quien hoy usa el método «edad».
-2. ¿Al conectar Health Connect traemos lo que haya de los últimos 30 días, o solo de ahí en adelante?
-3. Alguien con el repo de Garmin que además conecta Health Connect: sus corridas de Garmin llegan dos veces y gana el
-   tubo (F2). ¿Le ofrecemos Health Connect igual o se lo ocultamos?
+1. FC máxima por edad: Tanaka (208 − 0.7 × edad) para todos, también para quien hoy usa el método «edad».
+2. Al conectar Health Connect: solo de ahí en adelante (sin historial).
+3. Health Connect se ofrece a todos, también a quien tiene el repo de Garmin (gana el repo en duplicados).
