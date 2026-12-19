@@ -369,7 +369,10 @@ def para_hoy(db: Session, usuario: Usuario, hoy: date, saltados: set, con_activi
             return {"estado": "llego", **_tarjeta(db, usuario, pais, ruta, sentido, viaje.pais, None, idioma)}
         viaje_lugares.revisar(db, tramos, "p", ruta, km, commit=True)
         antes = _km_antes(actividades, ult, km)
-        return {"estado": "en_camino", **_tarjeta(db, usuario, pais, ruta, sentido, viaje.pais, km, idioma), **({} if antes is None else {"km_antes": antes})}
+        tarjeta = _tarjeta(db, usuario, pais, ruta, sentido, viaje.pais, km, idioma)
+        if (premio := premios.globito(db, usuario.id, hoy, idioma)) is not None:   # dances B7: a new prize takes the place of the «new thing» globito
+            tarjeta["paso"] = premio
+        return {"estado": "en_camino", **tarjeta, **({} if antes is None else {"km_antes": antes})}
     except Exception:   # noqa: BLE001 - Hoy no depende del viaje
         log.exception("ui.viaje de usuario %s", usuario.id)
         db.rollback()

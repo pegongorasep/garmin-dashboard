@@ -11,6 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+import viaje as datos_viaje
 from dashboard import i18n
 
 from . import avisos, fotos_chat, grupos, menciones
@@ -27,7 +28,7 @@ POR_PAGINA = 50
 MAX_POR_MINUTO = 20
 MAX_FOTOS_DIA = 30       # fotos por persona en 24 h (cuentan aunque luego las borre)
 VISTO_CADA_S = 15        # cada cuánto el sondeo renueva `chat_leido.visto` (sin push a quien lo tuvo abierto hace < 30 s); `fuera=1` lo pone en nulo y la siguiente pregunta lo escribe de inmediato
-TIPOS_AUTO = ("corrida", "caminata", "ciudad", "llegada", "semana", "plan", "carrera", "record")
+TIPOS_AUTO = ("corrida", "caminata", "ciudad", "llegada", "semana", "plan", "carrera", "record", "premio")
 _SIN_AUTOR = ("ciudad", "llegada")   # avisos del grupo entero: no necesitan nombre
 
 
@@ -49,6 +50,13 @@ def texto_auto(dato, idioma: str, nombre: str | None = None) -> str | None:
         if not lugar:
             return None
         vars["lugar"] = lugar
+    if tipo == "premio":   # dances B7: {zona, clave}; the text names the dance, the pet or the gold stamp of the zone
+        zona, clave = dato.get("zona"), dato.get("clave")
+        if zona not in datos_viaje.PAISES or clave not in ("baile1", "baile2", "baile3", "mascota", "oro"):
+            return None
+        if clave.startswith("baile"):
+            return i18n.t("chat.auto.premio_baile", idioma, nombre=nombre, baile=i18n.t(f"monito.baile.{zona}", idioma, n=clave[-1]))
+        return i18n.t(f"chat.auto.premio_{clave}", idioma, nombre=nombre, zona=datos_viaje.cargar(zona, idioma)["corto"])
     return i18n.t(f"chat.auto.{tipo}", idioma, **vars)
 
 

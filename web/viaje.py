@@ -19,7 +19,7 @@ from .atleta import crudo_de
 from . import hora
 from . import perfil, premios, tubo, vestuario, viaje_estado, viaje_km
 from .deps import actual, formulario, get_db
-from .modelos import AvisoOculto, Grupo, MiembroGrupo, PasoLugar, Sello, Usuario, Viaje, ViajeTramo
+from .modelos import AvisoOculto, Grupo, MiembroGrupo, PasoLugar, Premio, Sello, Usuario, Viaje, ViajeTramo
 
 router = APIRouter()
 
@@ -200,6 +200,15 @@ def _compostelas(request: Request, usuario: Usuario, pais: dict, fechas: dict, d
     return salida
 
 
+def _sello_oro(request: Request, pais: dict, hecho: bool) -> dict:
+    """The gold zone stamp (dances B7): one per zone, gold when the person has the `oro` prize, a pending hole otherwise. Not a route: no scenes."""
+    zona = pais["corto"]
+    return {"id": f"{pais['pais']}/oro/z", "ruta": "oro", "nombre": _t(request, "viaje.sello_oro_nombre", zona=zona), "estado": "hecho" if hecho else "candado",
+            "hecho": hecho, "dorado": True, "zona_oro": True, "numero": None, "cuentas": "", "grupo": False, "grupo_nombre": "", "fecha": "", "dibujo": "",
+            "detalle": _t(request, "viaje.sello_oro_hecho" if hecho else "viaje.sello_oro_falta", zona=zona), "reciente": False, "de_paso": False,
+            "por_ganar": False, "escenas": {}, "escenas_regreso": {}}
+
+
 def pasaporte(db: Session, request: Request, usuario: Usuario, *, hoy: date, inscritas: set, de_regreso: set, viste: dict | None = None, completas: set | None = None) -> dict:
     """El pasaporte: una hoja por país con un hueco por ruta personal (sello si hay fila en `sellos`, silueta si no) y, después, los
     sellos de grupo de ese país. Los sellos salen de la tabla, nunca se recalculan."""
@@ -210,6 +219,7 @@ def pasaporte(db: Session, request: Request, usuario: Usuario, *, hoy: date, ins
     completas = completas or set()
     hojas, todos = [], []
     idioma = request.state.idioma
+    con_oro = set(db.scalars(select(Premio.zona).where(Premio.usuario_id == usuario.id, Premio.clave == "oro")))   # dances B7
     en_grupo = db.execute(select(Grupo.id, Grupo.nombre, Viaje.pais, Viaje.ruta).join(MiembroGrupo, MiembroGrupo.grupo_id == Grupo.id)
                           .join(Viaje, Viaje.grupo_id == Grupo.id)
                           .where(MiembroGrupo.usuario_id == usuario.id, MiembroGrupo.pausado.is_(False), Viaje.ruta.is_not(None))
@@ -248,7 +258,7 @@ def pasaporte(db: Session, request: Request, usuario: Usuario, *, hoy: date, ins
         if datos_viaje.con_credencial(pid):   # el Camino: su credencial y, si ya llegó, su Compostela (y su Fisterrana)
             cred, desde = _credencial(db, request, usuario, pid, pais, fechas)
             extra = {"credencial": cred, **_compostelas(request, usuario, pais, fechas, desde)}
-        hojas.append({"pais": pid, "nombre": pais["nombre"], "variante": pais["variante"], "cuenta": _t(request, "viaje.pas_cuenta", n=hechos, m=total), "completo": pid in completas, "sellos": slots, **extra})
+        hojas.append({"pais": pid, "nombre": pais["nombre"], "variante": pais["variante"], "cuenta": _t(request, "viaje.pas_cuenta", n=hechos, m=total), "completo": pid in completas, "sellos": slots, "oro": _sello_oro(request, pais, pid in con_oro), **extra})
         todos += [x for x in slots if x["hecho"]]
     orden = [f"{f.pais}/{f.ruta}/{f.clave}" for f in filas if f.pais in datos_viaje.PAISES]
     return {"total": len(todos), "texto_total": _t(request, "viaje.pas_total_uno" if len(todos) == 1 else "viaje.pas_total", n=len(todos)),

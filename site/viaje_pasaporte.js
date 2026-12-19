@@ -30,7 +30,8 @@ const VIAJE_PASAPORTE = (() => {
     const ls = lineas(x.nombre), y0 = ls.length > 1 ? 27 : 32;
     const txt = ls.map((q, i) => `<text x="60" y="${y0 + i * 10}" text-anchor="middle" font-size="9" font-weight="700" letter-spacing=".3" fill="currentColor">${esc(q)}</text>`).join("");
     const fecha = on && x.fecha ? `<text x="60" y="${x.grupo ? 98 : 100}" text-anchor="middle" font-size="8.5" font-weight="600" fill="currentColor">${esc(x.fecha)}</text>` : "";
-    const arte = `<g transform="translate(60 ${ls.length > 2 ? 90 : 88}) scale(.7)" style="${MONO}" opacity="${on ? 1 : 0.5}">${dib(x.dibujo)}</g>`;
+    const estrella = '<path d="M0-12L3.5-4L12-3L5.5 3L7.5 12L0 7.5L-7.5 12L-5.5 3L-12-3L-3.5-4Z" fill="currentColor" opacity=".85"/>';   // the gold zone stamp has no route drawing
+    const arte = `<g transform="translate(60 ${ls.length > 2 ? 90 : 88}) scale(.7)" style="${MONO}" opacity="${on ? 1 : 0.5}">${x.zona_oro ? estrella : dib(x.dibujo)}</g>`;
     return `<svg class="p-sello${on ? "" : " p-hueco"}${oro ? " p-dorado" : ""}" viewBox="0 0 120 120" focusable="false" aria-hidden="true" style="color:${tinta};transform:rotate(${on ? giro : 0}deg)">`
       + `${aros}<g opacity="${on ? 1 : 0.7}">${txt}</g>${arte}${fecha}${marcas}</svg>`;
   }
@@ -47,9 +48,9 @@ const VIAJE_PASAPORTE = (() => {
   function pasaporteNodo(pas, est, o) {
     const hojas = pas.hojas, ganados = {};
     hojas.forEach((x) => x.sellos.forEach((q) => { if (q.hecho) ganados[q.id] = q; }));
-    const mios = pas.orden.map((id) => ganados[id]).filter(Boolean);
+    const mios = [...pas.orden.map((id) => ganados[id]).filter(Boolean), ...hojas.map((x) => x.oro).filter((q) => q && q.hecho)];   // the gold zone stamps go after the route ones
     const credDe = {}, hojaDe = {};   // id de sello -> la hoja de su país si trae credencial (el Camino) / la hoja de su país (para «Ver en grande»)
-    hojas.forEach((x) => x.sellos.forEach((q) => { hojaDe[q.id] = x; if (x.credencial) credDe[q.id] = x; }));
+    hojas.forEach((x) => [...x.sellos, ...(x.oro ? [x.oro] : [])].forEach((q) => { hojaDe[q.id] = x; if (x.credencial) credDe[q.id] = x; }));
 
     // Un solo panel abierto a la vez, justo debajo de lo que se tocó: tocarlo otra vez lo esconde y la hoja crece hacia abajo.
     let abierto = null;   // {boton, panel}
@@ -86,6 +87,7 @@ const VIAJE_PASAPORTE = (() => {
       const grande = zona ? h("a", { class: "p-grande", href: `#monito/${zona.pais}` }, T("sitio.monito.ver_en_grande")) : null;   // Mi monito, en la zona de esta hoja
       const det = h("p", { class: "p-det" });
       det.replaceChildren(...[h("span", { class: "p-dice" }, q.detalle), q.cuentas ? h("span", { class: "p-cuentas" }, q.cuentas) : null].filter(Boolean));
+      if (q.zona_oro) return [det, grande].filter(Boolean);   // the gold zone stamp: only what it says
       const hoja = credDe[q.id] || null;   // en el Camino, además, la credencial
       const reps = h("div", { class: "v-rep" }, ["ida", "regreso"].flatMap((s) => {   // las de ida y, si las hay, las del regreso
         if (s === "regreso" && !q.inicio) return [];
@@ -117,7 +119,7 @@ const VIAJE_PASAPORTE = (() => {
     const cab = (titulo, cuenta, id) => h("div", { class: "p-cab" }, h("h3", { id }, titulo), cuenta ? h("span", {}, cuenta) : null);
     const parte = (id, hijos) => h("div", { class: "p-sellos", role: "group", "aria-labelledby": id }, hijos);
 
-    const faltan = hojas.map((x) => ({ x, falta: x.sellos.filter((q) => !q.hecho) })).filter((y) => y.falta.length);
+    const faltan = hojas.map((x) => ({ x, falta: [...x.sellos, ...(x.oro ? [x.oro] : [])].filter((q) => !q.hecho) })).filter((y) => y.falta.length);
     const mias = mios.length ? parte("p-t-mio", pares(mios)) : h("div", { class: "p-centro", role: "group", "aria-labelledby": "p-t-mio" }, h("p", {}, T("sitio.viaje.pas_vacio")));
     const nombrePais = (x) => [h("div", { class: "p-pais" }, `${x.nombre} · ${x.cuenta}`, x.variante ? h("small", {}, x.variante) : null, x.completo ? h("small", { class: "p-completo" }, T("sitio.viaje.pas_completo")) : null)];
     const lista = (grupos) => grupos.flatMap(({ x, falta }) => [...nombrePais(x), ...pares(falta)]);

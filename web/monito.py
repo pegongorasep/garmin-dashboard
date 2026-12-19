@@ -47,6 +47,7 @@ def _revisar_premios(db, usuario_id: int, hoy) -> None:
     try:
         premios_web.revisar(db, usuario_id, hoy)
         db.commit()
+        premios_web.avisar(db, usuario_id)
     except Exception:   # noqa: BLE001 - prizes never break Mi monito
         log.exception("monito: revisión de premios de %s", usuario_id)
         db.rollback()

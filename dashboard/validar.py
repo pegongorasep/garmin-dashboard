@@ -42,6 +42,13 @@ def _paso_vale(paso) -> bool:
             and isinstance(paso["nombre"], str) and isinstance(paso["dato"], str))
 
 
+def _premio_vale(paso) -> bool:
+    """The «new prize» globito that takes the place of `paso` (dances B7): {cosa «premio_<zone>_<clave>», titulo, dato, zona}."""
+    return (isinstance(paso, dict) and set(paso) == {"cosa", "titulo", "dato", "zona"}
+            and re.fullmatch(r"premio_(yucatan|holanda|camino_primitivo)_(baile[123]|mascota|oro)", str(paso["cosa"])) is not None
+            and paso["zona"] in ("yucatan", "holanda", "camino_primitivo") and isinstance(paso["titulo"], str) and isinstance(paso["dato"], str))
+
+
 def _zona_vale(zona) -> bool:
     """El id de la zona (país) del viaje: la usan «Mi monito» y sus entradas. Nunca un id de lugar."""
     return isinstance(zona, str) and re.fullmatch(r"[a-z_]{3,20}", zona) is not None
@@ -73,7 +80,7 @@ def _viaje_grupo_vale(x) -> bool:
     formas = {"en_camino": tarjeta | {"pct", "falta"}, "llego": tarjeta}
     if not isinstance(x, dict) or set(x) - {"paso", "zona", "km_antes"} != formas.get(str(x.get("estado")), None):
         return False
-    if "paso" in x and (x["estado"] != "en_camino" or not _paso_vale(x["paso"])):
+    if "paso" in x and (x["estado"] != "en_camino" or not (_paso_vale(x["paso"]) or _premio_vale(x["paso"]))):
         return False
     corredores = x["corredores"]
     if "km_antes" in x and (x["estado"] != "en_camino" or isinstance(x["km_antes"], bool) or not isinstance(x["km_antes"], (int, float)) or not 0 <= x["km_antes"] <= x["km"]):
@@ -152,7 +159,7 @@ def problemas(datos: dict) -> list:
                 and ("falta" not in viaje or set(viaje["falta"]) == {"lugar", "km"})
                 and ("zona" not in viaje or _zona_vale(viaje["zona"])) and ("mascota" not in viaje or _mascota_vale(viaje["mascota"]))
                 and ("km_antes" not in viaje or (viaje["estado"] == "en_camino" and _km_antes_vale(viaje["km_antes"], viaje["km"])))
-                and ("paso" not in viaje or _paso_vale(viaje["paso"])) and ("viste" not in viaje or (viaje["estado"] != "invitar" and _viste_vale(viaje["viste"])))):
+                and ("paso" not in viaje or (_paso_vale(viaje["paso"]) or _premio_vale(viaje["paso"]))) and ("viste" not in viaje or (viaje["estado"] != "invitar" and _viste_vale(viaje["viste"])))):
             out.append("ui.viaje no vale")
     de_grupo = (datos.get("ui") or {}).get("viajes_grupo")   # los viajes de grupo en Hoy
     if de_grupo is not None and not (isinstance(de_grupo, list) and all(_viaje_grupo_vale(x) for x in de_grupo)):

@@ -17,6 +17,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 import viaje as datos_viaje
+from dashboard import i18n
 from dashboard import premios as motor
 from dashboard import viaje as v
 
@@ -140,6 +141,27 @@ def revisar(db: Session, uid: int, hoy: date) -> list[Premio]:
     return nuevos
 
 
+def avisar(db: Session, uid: int) -> int:
+    """B7: one automatic group-chat notice per prize not yet handled (`avisado=False`), then marks it handled (also when there is nobody to tell:
+    not sharing, no groups or all paused). Silent backfill rows are born handled. The chat id `u<id>:premio:<zone>:<clave>` never repeats.
+    Commits; never raises. Returns how many notices were written."""
+    from . import chat   # inside: chat -> avisos -> premios
+    try:
+        pendientes = db.scalars(sa.select(Premio).where(Premio.usuario_id == uid, Premio.avisado.is_(False), Premio.clave.in_(CLAVES_TODAS),
+                                                       Premio.zona != MARCA_ZONA).order_by(Premio.id)).all()
+        n = 0
+        for p in pendientes:
+            dato = {"tipo": "premio", "zona": p.zona, "clave": p.clave, "url": f"/#juntos/persona/{uid}"}
+            n += chat.auto(db, uid, None, dato, f"u{uid}:premio:{p.zona}:{p.clave}")
+            p.avisado = True
+        db.commit()
+        return n
+    except Exception:   # noqa: BLE001 - notices never break a save
+        log.exception("premios: avisos de %s", uid)
+        db.rollback()
+        return 0
+
+
 def revisar_tras_actividad(db: Session, usuario_id: int, hoy: date) -> None:
     """Called where a saved activity revises the viajes (`avisos.avisar_actividad`): revises the person and every member of their groups
     that have a viaje (their km count for all of them). Commits; a failure only logs and never reaches the caller."""
@@ -150,9 +172,39 @@ def revisar_tras_actividad(db: Session, usuario_id: int, hoy: date) -> None:
         for uid in sorted({usuario_id, *otros}):
             revisar(db, uid, hoy)
         db.commit()
+        for uid in sorted({usuario_id, *otros}):
+            avisar(db, uid)
     except Exception:   # noqa: BLE001 - prizes never break a save
         log.exception("premios: revisión de %s", usuario_id)
         db.rollback()
+
+
+GLOBITO_DIAS = 2   # a prize is «new» for the day it is won and the next
+
+
+def globito(db: Session, uid: int, hoy: date, idioma: str) -> dict | None:
+    """The own globito of a freshly won prize, in the shape of Hoy's `paso`: {cosa «premio_<zona>_<clave>» (the seen-key), titulo, dato, zona} or None.
+    New = won in the last `GLOBITO_DIAS` days of the person's local date, never the silent backfill (rows born with the person's first revision,
+    same day as the «inicio» mark). The most recent one; between prizes of one day the highest (gold, pet, dance 3...)."""
+    from datetime import timedelta
+    filas = db.scalars(sa.select(Premio).where(Premio.usuario_id == uid, Premio.fecha >= hoy - timedelta(days=GLOBITO_DIAS - 1))).all()
+    marca = next((p.fecha for p in filas if (p.zona, p.clave) == (MARCA_ZONA, MARCA_CLAVE)), None)
+    orden = {c: i for i, c in enumerate(CLAVES_TODAS)}
+    ganados = [p for p in filas if p.zona in datos_viaje.PAISES and p.clave in orden and p.fecha != marca]
+    if not ganados:
+        return None
+    p = max(ganados, key=lambda q: (q.fecha, orden[q.clave]))
+    zona = datos_viaje.cargar(p.zona, idioma)["corto"]
+    if p.clave == "oro":
+        titulo, dato = i18n.t("viaje.premio_oro", idioma, zona=zona), i18n.t("viaje.premio_oro_x", idioma)
+    elif p.clave == "mascota":
+        elegida = p.eleccion is not None
+        titulo = i18n.t("viaje.premio_mascota", idioma, zona=zona)
+        dato = i18n.t("viaje.premio_mascota_hecha" if elegida else "viaje.premio_mascota_x", idioma)
+    else:
+        titulo = i18n.t("viaje.premio_baile", idioma, baile=i18n.t(f"monito.baile.{p.zona}", idioma, n=p.clave[-1]))
+        dato = i18n.t("viaje.premio_baile_x", idioma)
+    return {"cosa": f"premio_{p.zona}_{p.clave}", "titulo": titulo, "dato": dato, "zona": p.zona}
 
 
 def reporte(db: Session) -> str:

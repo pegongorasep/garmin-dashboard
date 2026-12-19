@@ -1,0 +1,138 @@
+"""Dances B7: prize notices in the group chat, the own globito and the gold zone stamp in the passport."""
+from datetime import date, timedelta
+
+import sqlalchemy as sa
+
+from ayudas import listo
+from test_web_premios import HOY, corre, grupo, usuario, viaje_personal
+from web import chat, premios
+from web.modelos import ChatMensaje, MiembroGrupo, Premio, Usuario
+
+
+def avisos_de(db, uid):
+    return sorted(m.clave for m in db.scalars(sa.select(ChatMensaje).where(ChatMensaje.autor_id == uid, ChatMensaje.clave.like("%:premio:%"))))
+
+
+def mundo(db):
+    """Ana and Beto in a group on Cancún; both already revised once (so later prizes are not silent). Ana runs 40 km: baile1 for both."""
+    ana, beto = usuario(db, "Ana"), usuario(db, "Beto")
+    premios.revisar(db, ana, HOY)
+    premios.revisar(db, beto, HOY)
+    g, _ = grupo(db, [ana, beto], "yucatan", "cancun", date(2026, 11, 1))
+    corre(db, ana, "2026-11-05", 40)
+    db.commit()
+    return ana, beto, g
+
+
+def test_every_new_prize_writes_one_notice_and_never_repeats(web_ctx):
+    with web_ctx.sesiones() as db:
+        ana, beto, _ = mundo(db)
+        premios.revisar_tras_actividad(db, ana, HOY)
+        assert avisos_de(db, ana) == [f"u{ana}:premio:yucatan:baile1"]
+        assert avisos_de(db, beto) == [f"u{beto}:premio:yucatan:baile1"]   # Ana's km count for Beto too
+        assert all(p.avisado for p in db.scalars(sa.select(Premio)))
+        premios.revisar_tras_actividad(db, ana, HOY)
+        assert len(avisos_de(db, ana)) == 1
+        m = db.scalar(sa.select(ChatMensaje).where(ChatMensaje.autor_id == ana))
+        assert m.dato == {"tipo": "premio", "zona": "yucatan", "clave": "baile1", "url": f"/#juntos/persona/{ana}"}
+        assert chat.texto_auto(m.dato, "es", "Ana") == "Ana ganó el baile Jarana 1"
+        assert chat.texto_auto(m.dato, "en", "Ana") == "Ana won the dance Jarana 1"
+
+
+def test_pet_and_gold_texts_and_junk_data():
+    assert chat.texto_auto({"tipo": "premio", "zona": "yucatan", "clave": "mascota"}, "es", "Ana") == "Ana ganó su mascota de Yucatán"
+    assert chat.texto_auto({"tipo": "premio", "zona": "yucatan", "clave": "oro"}, "es", "Ana") == "Ana ganó el sello de oro de Yucatán"
+    assert chat.texto_auto({"tipo": "premio", "zona": "marte", "clave": "oro"}, "es", "Ana") is None
+    assert chat.texto_auto({"tipo": "premio", "zona": "yucatan", "clave": "x"}, "es", "Ana") is None
+    assert chat.texto_auto({"tipo": "premio", "zona": "yucatan", "clave": "oro"}, "es", None) is None
+
+
+def test_silent_backfill_never_notifies(web_ctx):
+    with web_ctx.sesiones() as db:
+        ana = usuario(db)
+        grupo(db, [ana, usuario(db, "Beto")], "yucatan", "cancun", date(2026, 11, 1))
+        corre(db, ana, "2026-11-05", 300)
+        db.commit()
+        premios.revisar_tras_actividad(db, ana, HOY)   # first revision: everything already won is silent
+        assert db.scalar(sa.select(sa.func.count()).select_from(ChatMensaje)) == 0
+        assert db.scalar(sa.select(sa.func.count()).select_from(Premio).where(Premio.avisado.is_(False))) == 0
+
+
+def test_paused_group_and_not_sharing_get_nothing_but_the_prize_is_marked(web_ctx):
+    with web_ctx.sesiones() as db:
+        ana, beto, _ = mundo(db)
+        db.execute(sa.update(MiembroGrupo).where(MiembroGrupo.usuario_id == ana).values(pausado=True))
+        db.get(Usuario, beto).compartir_actividades = False
+        db.commit()
+        premios.revisar_tras_actividad(db, ana, HOY)
+        assert avisos_de(db, ana) == [] and avisos_de(db, beto) == []
+        assert premios.ganados_de(db, ana, "yucatan")["baile1"].avisado and premios.ganados_de(db, beto, "yucatan")["baile1"].avisado
+
+
+def test_a_failure_while_noticing_does_not_raise(web_ctx, monkeypatch):
+    with web_ctx.sesiones() as db:
+        ana, _, _ = mundo(db)
+        monkeypatch.setattr(chat, "auto", lambda *a: 1 / 0)
+        premios.revisar_tras_actividad(db, ana, HOY)   # logs, does not raise
+        assert premios.avisar(db, ana) == 0
+
+
+def test_globito_is_new_for_two_days_never_for_the_backfill(web_ctx):
+    with web_ctx.sesiones() as db:
+        ana = usuario(db)
+        viaje_personal(db, ana, "yucatan", "progreso", date(2026, 11, 1))
+        corre(db, ana, "2026-11-02", 300)
+        db.commit()
+        premios.revisar(db, ana, HOY)   # silent backfill: no globito
+        assert premios.globito(db, ana, HOY, "es") is None
+        corre(db, ana, "2026-11-10", 400)
+        db.commit()
+        later = date(2026, 12, 3)
+        premios.revisar(db, ana, later)
+        g = premios.globito(db, ana, later, "es")
+        assert g["zona"] == "yucatan" and g["cosa"].startswith("premio_yucatan_") and g["titulo"]
+        assert premios.globito(db, ana, date(2026, 12, 4), "es") is not None and premios.globito(db, ana, date(2026, 12, 5), "es") is None
+        assert "Jarana" in premios.globito(db, ana, later, "es")["titulo"] or "mascota" in premios.globito(db, ana, later, "es")["titulo"]
+
+
+def test_globito_texts(web_ctx):
+    with web_ctx.sesiones() as db:
+        ana = usuario(db)
+        premios.revisar(db, ana, HOY)
+        day = date(2026, 12, 3)
+        db.add(Premio(usuario_id=ana, zona="yucatan", clave="baile2", fecha=day, avisado=True))
+        db.commit()
+        assert premios.globito(db, ana, day, "es")["titulo"] == "¡Nuevo baile: Jarana 2!"
+        db.add(Premio(usuario_id=ana, zona="yucatan", clave="mascota", fecha=day, avisado=True))
+        db.commit()
+        g = premios.globito(db, ana, day, "es")
+        assert g["titulo"] == "¡Ganaste tu mascota de Yucatán!" and g["dato"] == "Elige en Mi monito"
+        db.add(Premio(usuario_id=ana, zona="yucatan", clave="oro", fecha=day, avisado=True))
+        db.commit()
+        assert premios.globito(db, ana, day, "es")["titulo"] == "¡Sello de oro de Yucatán!"
+
+
+def test_hoy_card_brings_the_prize_globito_in_place_of_the_new_thing(web_ctx):
+    uid, cl = listo(web_ctx)
+    token = cl.get("/").text.split('data-csrf="')[1].split('"')[0]
+    assert cl.post("/api/viaje/elegir", data={"csrf": token, "pais": "yucatan", "ruta": "progreso"}).status_code == 200
+    with web_ctx.sesiones() as db:
+        hoy = web_ctx.app.state.reloj().date()
+        premios.revisar(db, uid, hoy - timedelta(days=9))   # the «first revision» mark, long before
+        db.add(Premio(usuario_id=uid, zona="yucatan", clave="baile1", fecha=hoy, avisado=True))
+        db.commit()
+    v = cl.get("/data.json").json()["ui"]["viaje"]
+    assert v["estado"] == "en_camino" and v["paso"]["zona"] == "yucatan" and v["paso"]["titulo"] == "¡Nuevo baile: Jarana 1!"
+
+
+def test_passport_has_a_gold_zone_stamp_pending_then_gold(web_ctx):
+    uid, cl = listo(web_ctx)
+    hojas = cl.get("/api/viaje").json()["pasaporte"]["hojas"]
+    assert [h["oro"]["hecho"] for h in hojas] == [False] * 3 and hojas[0]["oro"]["estado"] == "candado" and "Yucatán" in hojas[0]["oro"]["nombre"]
+    with web_ctx.sesiones() as db:
+        db.add(Premio(usuario_id=uid, zona="yucatan", clave="oro", fecha=HOY, avisado=True))
+        db.commit()
+    p = cl.get("/api/viaje").json()["pasaporte"]
+    oro = p["hojas"][0]["oro"]
+    assert oro["hecho"] and oro["dorado"] and oro["zona_oro"] and oro["id"] == "yucatan/oro/z" and not p["hojas"][1]["oro"]["hecho"]
+    assert p["total"] == 0 and oro["id"] not in p["orden"]   # it is not a route stamp

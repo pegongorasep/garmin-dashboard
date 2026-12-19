@@ -206,10 +206,10 @@ const VIAJE_HOY = (() => {
       g.style.left = Math.max(2, aDer ? donde + med + 4 : donde - med - 4 - ancho) + "px";
       g.setAttribute("role", "status");
       const nuevo = document.createElement("b");
-      nuevo.textContent = T("sitio.viaje.cosa_nueva", { nombre: v.paso.nombre || "" });
+      nuevo.textContent = v.paso.titulo || T("sitio.viaje.cosa_nueva", { nombre: v.paso.nombre || "" });   // a new prize brings its own title (dances B7)
       const ver = document.createElement("a");   // «Verla en grande ›»: Mi monito, en la zona de este viaje
       ver.className = "vr-globo-ver";
-      ver.href = v.zona ? `#monito/${v.zona}` : "#monito";
+      ver.href = v.paso.zona ? `#monito/${v.paso.zona}` : v.zona ? `#monito/${v.zona}` : "#monito";   // a prize can be from another zone than the viaje
       ver.textContent = T("sitio.monito.ver_grande");
       ver.addEventListener("click", (e) => e.stopPropagation());
       g.append(nuevo, document.createElement("br"), v.paso.dato, ver);
