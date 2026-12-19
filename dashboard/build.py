@@ -148,13 +148,14 @@ def _build(data: dict, plan: dict, config: dict, ahora: datetime) -> dict:
     rhr = m_recuperacion.rhr_7d(data["daily_summaries"], hoy) or 60
     # Las zonas son las que Garmin dice (running, o DEFAULT); sin ellas, las calculadas con Karvonen como siempre.
     zonas_g = m_zonas.zonas_garmin(data["hr_zones"])
-    # Sin Garmin: las que la persona eligió (edad, reserva, manual); sin Garmin conectado y con edad, por edad.
+    # Sin Garmin: las que la persona eligió (edad, reserva, manual); sin Garmin conectado, máxima y reposo (`zonas_sin_garmin`).
     zp = None if zonas_g else config.get("zonas_perfil")
-    if not zonas_g and not zp and config.get("garmin_conectado", True) is False and config.get("edad") is not None:
-        zp = {"metodo": "edad"}
     zonas_p = m_zonas.zonas_de_perfil(zp, config.get("edad"), config["zone_pcts"]) if zp else None
-    zonas = zonas_g or zonas_p or m_zonas.zones(config["max_hr"], rhr, config["zone_pcts"])
-    zonas_origen = "garmin" if zonas_g else zp["metodo"] if zonas_p else "calculadas"
+    zonas_n = None
+    if not zonas_g and not zonas_p and config.get("garmin_conectado", True) is False:
+        zonas_n = m_zonas.zonas_sin_garmin(config, m_recuperacion.rhr_7d(data.get("resting_phone") or [], hoy), reloj, config["zone_pcts"])
+    zonas = zonas_g or zonas_p or (zonas_n[0] if zonas_n else None) or m_zonas.zones(config["max_hr"], rhr, config["zone_pcts"])
+    zonas_origen = "garmin" if zonas_g else zp["metodo"] if zonas_p else zonas_n[1] if zonas_n else "calculadas"
     zonas_plan = zonas_g or (zonas_p if zonas_origen in ("reserva", "manual") else [])
     # El aviso «configura tus zonas en Garmin» sale con zonas calculadas o con las de fábrica de Garmin.
     sugerir_zonas = (zonas_origen == "calculadas" or m_zonas.zonas_de_fabrica(data["hr_zones"])) and config.get("garmin_conectado", True)
@@ -257,12 +258,12 @@ def _build(data: dict, plan: dict, config: dict, ahora: datetime) -> dict:
                      "corridas": build_runs(data, config, plan),
                      "semanas": semanas_12,
                      "mejora": mejora,
-                     "intensidad_semanas": [{"inicio": i.isoformat(), "actual": i == monday(hoy), **intensidad_semana(data["activities"], i)}
+                     "intensidad_semanas": [{"inicio": i.isoformat(), "actual": i == monday(hoy), **intensidad_semana(data["activities"], i, data["details"], config)}
                                             for i in semanal.serie_semanas(hoy, plan, config)],
                      "numeros": build_numeros(hoy, filas, mejora["modo"], claves_p),
                      "dias": build_days(hoy, data)},
         "composicion": m_inbody.composicion(data.get("inbody") if config.get("inbody", True) else None),
-        "ui": {**build_ui(config, plan, categorias_presentes(config, data)), "zonas_origen": zonas_origen, "avisos": huellas_avisos(
+        "ui": {**build_ui(config, plan, categorias_presentes(config, data)), "zonas_origen": zonas_origen, "pedir_nacimiento": m_zonas.pedir_nacimiento(config, reloj, zonas_g, zonas_p), "avisos": huellas_avisos(
             tarjeta, aviso_fc,
             fc_max, luz, n, (sem_pasada or {}).get("sugerencia"), (sem_pasada or {}).get("inicio"), sugerir_zonas, retomar)},
         "idioma": i18n.actual(),   # el sitio pinta en el mismo idioma que los textos del motor

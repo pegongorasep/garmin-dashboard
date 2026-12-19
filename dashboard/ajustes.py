@@ -12,7 +12,7 @@ import yaml
 
 from dashboard import unidades
 from dashboard.fechas import ZONA_DEFAULT
-from dashboard.metricas.zonas import fc_max_de_perfil, normalizar_zonas
+from dashboard.metricas.zonas import FC_MAX_RANGO, FC_REPOSO_RANGO, fc_max_de_perfil, normalizar_zonas, tanaka
 
 ROOT = Path(__file__).parent.parent
 USER_DIR = Path(os.environ.get("GARMIN_USER_DIR") or ROOT)
@@ -221,6 +221,14 @@ def _saltos(brutos) -> list:
     return out
 
 
+FC_MAX_FABRICA = 190   # la FC máxima que el motor inventa cuando la persona no tiene ajustes
+
+
+def _entero_en(v, lo, hi):
+    """Entero (no bool) entre lo y hi, o None."""
+    return int(v) if isinstance(v, (int, float)) and not isinstance(v, bool) and lo <= v <= hi else None
+
+
 def normalizar_config(crudo: dict) -> dict:
     """Config plana lista para build/metrics/garmin_connect a partir del dict crudo. Truena con ConfigError.
     La clave `modo` de configs viejas ("pages" o "web") se ignora: la web es el único modo."""
@@ -231,9 +239,17 @@ def normalizar_config(crudo: dict) -> dict:
 
     tz = _requerido(perfil, "zona_horaria", "perfil")
     edad, fc_max = perfil.get("edad"), perfil.get("fc_max")
+    # Año de nacimiento (opcional; ausente o raro = desconocido): manda sobre `edad` y nunca sale en un data.json.
+    anio = _entero_en(perfil.get("anio_nacimiento"), 1900, date.today().year)
+    if anio is not None:
+        edad = date.today().year - anio
     if fc_max is None and edad is None:
         raise ConfigError("Falta `fc_max` o `edad` en la sección `perfil` de config.yaml")
-    max_hr = fc_max if fc_max is not None else 220 - edad
+    max_hr = fc_max if fc_max is not None else tanaka(edad)
+    # Lo que la persona escribió (opcional): la máxima (190 es la de fábrica del motor, no suya) y el reposo.
+    fc_max_escrita = _entero_en(fc_max, *FC_MAX_RANGO)
+    fc_max_escrita = None if fc_max_escrita == FC_MAX_FABRICA else fc_max_escrita
+    fc_reposo_escrita = _entero_en(perfil.get("fc_reposo"), *FC_REPOSO_RANGO)
     # Zonas elegidas por la persona (sin Garmin): la FC máxima del resto del motor sigue al método elegido.
     zonas_perfil = normalizar_zonas(perfil.get("zonas"), edad)
     if zonas_perfil and fc_max_de_perfil(zonas_perfil, edad) is not None:
@@ -283,7 +299,8 @@ def normalizar_config(crudo: dict) -> dict:
         "editar_urls": dict(cfg.get("editar_urls") or {}),   # solo la web: {"<n>/<id>": url}
         **umbrales,
         "titulo": perfil.get("titulo") or "Mi entreno",
-        "timezone": tz, "edad": edad,
+        "timezone": tz, "edad": edad, "anio_nacimiento": anio,
+        "fc_max_escrita": fc_max_escrita, "fc_reposo_escrita": fc_reposo_escrita,
         "max_hr": max_hr, "max_hr_floor": perfil.get("fc_max_piso", max_hr), "zonas_perfil": zonas_perfil,
         "fc_max_correa_desde": _fecha(desde, "perfil.fc_max_correa_desde") if desde else None,
         "carreras": sorted({c["fecha"] for c in carreras}),   # solo fechas: lo lee el tubo (`es_carrera`)

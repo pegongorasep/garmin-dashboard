@@ -13,6 +13,11 @@ def zones(max_hr: float, rhr: float, pcts: list) -> list:
     return [(f"Z{i + 1}", pisos[i], techos[i]) for i in range(len(pcts))]
 
 
+def tanaka(edad) -> int:
+    """FC máxima estimada por edad (Tanaka): 208 − 0.7 × edad, redondeada. Sustituye a 220 − edad para todos."""
+    return round(208 - 0.7 * edad)
+
+
 METODOS_ZONAS = ("edad", "reserva", "manual")
 EDAD_RANGO, FC_MAX_RANGO, FC_REPOSO_RANGO = (10, 99), (120, 230), (30, 110)
 
@@ -71,21 +76,21 @@ def normalizar_zonas(crudo, edad=None):
 
 
 def fc_max_de_perfil(perfil, edad=None):
-    """FC máxima que implica el método: 220 − edad (edad), la escrita (reserva y manual); None si no hay perfil usable."""
+    """FC máxima que implica el método: Tanaka (edad), la escrita (reserva y manual); None si no hay perfil usable."""
     if not perfil:
         return None
     if perfil["metodo"] == "edad":
-        return 220 - edad if _num(edad) is not None else None
+        return tanaka(edad) if _num(edad) is not None else None
     return perfil.get("fc_max")
 
 
 def zonas_de_perfil(perfil, edad=None, pcts=(50, 60, 70, 80, 90)):
     """Zonas [(zona, piso, techo)] (forma de `zones`) del perfil elegido por la persona, o None si no sirve.
-    Edad: % de la máxima (220 − edad). Reserva: Karvonen con su máxima y su reposo. Manual: sus 5 pisos y su máxima."""
+    Edad: % de la máxima (Tanaka). Reserva: Karvonen con su máxima y su reposo. Manual: sus 5 pisos y su máxima."""
     if not perfil or validar_zonas({**perfil, "edad": edad}):
         return None
     if perfil["metodo"] == "edad":
-        return zones(220 - edad, 0, list(pcts))
+        return zones(tanaka(edad), 0, list(pcts))
     if perfil["metodo"] == "reserva":
         return zones(perfil["fc_max"], perfil["fc_reposo"], list(pcts))
     pisos = list(perfil["pisos"])
@@ -188,16 +193,64 @@ def minutos_zona_serie(serie: list, zonas: list, max_hueco: int = 10) -> dict:
     return minutos
 
 
+MAX_HUECO_MUESTRAS_S = 60   # phone samples come ~every 12 s; a longer gap (a pause) counts nothing
+
+
+def minutos_zona_muestras(muestras: list, zonas: list, max_hueco: int = MAX_HUECO_MUESTRAS_S) -> dict:
+    """Minutos en Z0..Z5 de las muestras de un teléfono [[seg desde el inicio, lpm], ...]. Cada muestra pesa el tiempo hasta la
+    siguiente; un hueco de más de `max_hueco` s no cuenta nada. La última muestra no pesa (no se sabe cuánto duró)."""
+    minutos = dict.fromkeys(["Z0", *ZONAS], 0.0)
+    pts = sorted((m for m in muestras or [] if isinstance(m, (list, tuple)) and len(m) >= 2 and m[1]), key=lambda m: m[0])
+    for (seg, fc), (sig, _) in zip(pts, pts[1:]):
+        peso = sig - seg
+        if 0 < peso <= max_hueco:
+            minutos[zona_de_fc(fc, zonas)] += peso / 60
+    return minutos
+
+
+def minutos_muestras_z1_z5(activity: dict, details: dict, zonas: list):
+    """Minutos en Z1..Z5 de una actividad con muestras de teléfono; None si no las trae."""
+    muestras = (details.get(str(id_de(activity))) or {}).get("fc_muestras")
+    if not muestras:
+        return None
+    zm = minutos_zona_muestras(muestras, zonas)
+    return {z: zm[z] for z in ZONAS}
+
+
 def zona_minutos(activity: dict, details: dict, zonas: list):
-    """Minutos en Z0..Z5 de una actividad: de la serie de FC si existe; si no, de las zonas del reloj
+    """Minutos en Z0..Z5 de una actividad: de la serie de FC si existe; si no, de las muestras del teléfono; si no, de las zonas del reloj
     (`hrTimeInZone_*`, con Z0 = duración − suma). None si no hay ni uno ni otro. Fuente del esfuerzo, la carga y el plan vs real."""
     serie = (details.get(str(id_de(activity))) or {}).get("serie")
     if serie:
         return minutos_zona_serie(serie, zonas)
+    muestras = (details.get(str(id_de(activity))) or {}).get("fc_muestras")
+    if muestras:
+        return minutos_zona_muestras(muestras, zonas)
     if activity.get("hrTimeInZone_1") is None:
         return None
     zm = zone_minutes(activity)
     return {"Z0": max(0.0, (activity.get("duration") or 0) / 60 - sum(zm.values())), **zm}
+
+
+def zonas_sin_garmin(config: dict, reposo_telefono, reloj=None, pcts=(50, 60, 70, 80, 90)):
+    """Zonas de quien no tiene zonas de Garmin: (zonas, origen) o None si no hay de dónde sacar una FC máxima.
+    Máxima: la escrita por la persona > la del reloj de Garmin > Tanaka por edad (o año de nacimiento).
+    Reposo: el escrito > el promedio de 7 días del teléfono (`reposo_telefono`). Con máxima y reposo, Karvonen (origen
+    «calculadas»); solo con máxima, % de la máxima (origen «edad» si salió de Tanaka, «calculadas» si no)."""
+    edad = config.get("edad")
+    por_edad = tanaka(edad) if _num(edad) is not None else None
+    mx = config.get("fc_max_escrita") or reloj or por_edad
+    if not mx:
+        return None
+    reposo = config.get("fc_reposo_escrita") or reposo_telefono
+    if reposo and reposo < mx:
+        return zones(mx, round(reposo), list(pcts)), "calculadas"
+    return zones(mx, 0, list(pcts)), "edad" if mx == por_edad else "calculadas"
+
+
+def pedir_nacimiento(config: dict, reloj, zonas_g, zonas_p) -> bool:
+    """¿No hay de dónde sacar la FC máxima (sin zonas de Garmin ni propias, sin máxima ni edad)? Entonces el sitio pide el año."""
+    return not (zonas_g or zonas_p or reloj or config.get("fc_max_escrita") or _num(config.get("edad")) is not None)
 
 
 def fc_referencia(zonas: list) -> int:

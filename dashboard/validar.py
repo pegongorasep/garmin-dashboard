@@ -23,7 +23,8 @@ PROHIBIDAS = {"activityId", "activityName", "ownerDisplayName", "ownerFullName",
               "userProfileId", "uuid", "activityUUID", "displayName", "locationName", "profileImageUrl",
               "ownerProfileImageUrlSmall", "fullName", "emailAddress", "birthDate", "dateOfBirth",
               "ritmo_facil", "ritmo_min_km",   # el ritmo real nunca se publica: solo el km estimado (plan_km, km_est)
-              "startLatitude", "startLongitude", "endLatitude", "endLongitude", "splitSummaries", "splits", "serie"}   # `serie` = FC por segundo: nunca se publica
+              "startLatitude", "startLongitude", "endLatitude", "endLongitude", "splitSummaries", "splits", "serie",
+              "fc_muestras"}   # `serie` = FC por segundo y `fc_muestras` = FC del teléfono: nunca se publican
 
 
 # Ligas que el banner `ui.repo_estado` puede traer (a GitHub y a la página de la key de Garmin); ninguna otra URL.

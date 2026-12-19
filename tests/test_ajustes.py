@@ -27,7 +27,7 @@ def test_config_de_pedro_da_el_dict_plano():
 
 def test_minima_usa_defaults(tmp_path):
     c = cfg(tmp_path, MINIMA)
-    assert c["max_hr"] == 190 and c["max_hr_floor"] == 190 and c["fc_max_correa_desde"] is None
+    assert c["max_hr"] == 187 and c["max_hr_floor"] == 187 and c["fc_max_correa_desde"] is None   # Tanaka at 30
     assert [x["id"] for x in c["categorias"]] == ["fuerza", "hiit", "cardio", "movilidad", "caminar", "otra"]
     assert c["nivel"] == "intermedio" and c["plan_semanas"] == 12 and c["base_min"] == {"z2": 20, "larga": 40}
     assert c["inbody"] is True and "walking" not in c["tipos_con_detalle"]

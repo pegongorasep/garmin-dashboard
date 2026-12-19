@@ -34,7 +34,7 @@ secciones:
 en_tu_plan: "Con zonas de Garmin, tus sesiones muestran las pulsaciones y «Mis zonas» queda solo para leer. Si parecen las de fábrica, tu Plan puede sugerirte configurarlas, incluso si usaste «% FCR» sin cambiar los porcentajes. Si ya las revisaste, cierra el aviso con «Entendido»."
 mito:
   dice: "las zonas que trae el reloj ya son las mías."
-  es: "al principio salen de tu perfil, y la máxima suele ser 220 menos tu edad. Es un punto de partida."
+  es: "al principio salen de tu perfil, y la máxima suele ser 208 menos 0.7 por tu edad. Es un punto de partida."
 fuentes:
   - "Garmin, manual del Forerunner 165: Configurar zonas de frecuencia cardiaca"
   - "Garmin, manual del Forerunner 55: Configurar las zonas de frecuencia cardiaca"

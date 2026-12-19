@@ -165,7 +165,7 @@ def sigue_con(leidas: dict[str, Lectura], idioma: str = IDIOMA_CONTENIDO) -> dic
 def _fc_max_real(db: Session, usuario) -> bool:
     """¿Hay una FC máxima de la persona (edad o FC máxima propia distinta de la de fábrica)? Garmin ya cubre `origen == "garmin"`."""
     perfil = (crudo_de(db, usuario) or {}).get("perfil") or {}
-    return bool(perfil.get("edad")) or perfil.get("fc_max") not in (None, FC_MAX_INVENTADA)
+    return bool(perfil.get("edad") or perfil.get("anio_nacimiento")) or perfil.get("fc_max") not in (None, FC_MAX_INVENTADA)
 
 
 def mis_zonas(db: Session, usuario) -> dict | None:

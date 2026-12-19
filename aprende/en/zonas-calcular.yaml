@@ -7,7 +7,7 @@ puntos:
 secciones:
   - titulo: "From your age"
     parrafos:
-      - "First your max heart rate is estimated: 220 minus your age. Each zone starts at a percentage of that number."
+      - "First your max heart rate is estimated: 208 minus 0.7 times your age. Each zone starts at a percentage of that number."
       - "At 40, the estimated maximum is 180. Z2 starts at 60 percent, which is 108 beats."
   - titulo: "With your reserve"
     parrafos:

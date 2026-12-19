@@ -196,7 +196,7 @@ def build_days(hoy: date, data: dict) -> list:
 def build_details(hoy: date, data: dict, config: dict, fc_max: dict, reloj, plan: dict = None) -> dict:
     ini, acts = monday(hoy), data["activities"]
     carga = lambda s: {k: r1(v) for k, v in mt_carga.week_load(acts, data["details"], s, config).items()}  # noqa: E731
-    dist = mt_carga.week_distribution(acts, ini)
+    dist = mt_carga.week_distribution(acts, ini, data["details"], config)
     semanas = []
     for s in semanal.serie_semanas(hoy, plan, config):
         c = mt_carga.week_load(acts, data["details"], s, config)
@@ -205,7 +205,8 @@ def build_details(hoy: date, data: dict, config: dict, fc_max: dict, reloj, plan
                         "carga_corrida": r1(c["run"])})
     return {
         "distribucion": {"minutos": {z: r1(v) for z, v in dist["minutos"].items()},
-                         "bajo": r1(dist["bajo"]), "limbo": r1(dist["limbo"]), "alto": r1(dist["alto"])},
+                         "bajo": r1(dist["bajo"]), "limbo": r1(dist["limbo"]), "alto": r1(dist["alto"]),
+                         **({} if mt_carga.week_has_hr(acts, ini, data["details"]) else {"sin_fc": True})},
         "carga": carga(ini), "carga_anterior": carga(ini - timedelta(days=7)), "carga_semanas": semanas,
         "fc_max": {**fc_max, "config": config["max_hr"], "fuente": "reloj" if reloj else "respaldo"},
         "umbrales": {k: config[k] for k in ("rhr_tolerance_bpm", "sleep_min_hours", "esfuerzo_duro",

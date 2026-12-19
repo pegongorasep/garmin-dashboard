@@ -18,7 +18,7 @@ secciones:
       - "Garmin: si tu reloj ya tiene tus zonas, usamos esas primero."
       - "Con tu pulso en reposo: la cuenta usa tu pulso máximo y el de reposo. Es más precisa porque parte de tu corazón, no de tu edad."
       - "Las tuyas: si ya las sabes por una prueba o por un entrenador, las escribes tal cual."
-      - "Por tu edad: 220 menos tu edad. Es la más sencilla y la más gruesa. Un estudio con más de 18 mil personas la corrige a 208 menos 0.7 por tu edad, y aun así el error típico es de unos 10 latidos."
+      - "Por tu edad: 208 menos 0.7 por tu edad (fórmula de Tanaka, de un estudio con más de 18 mil personas). Es la más sencilla y la más gruesa: el error típico es de unos 10 latidos."
   - titulo: "Cómo saber si te quedan"
     parrafos:
       - "Haz la prueba de hablar. En Z2 puedes decir una frase completa sin jadear. Si el reloj dice Z2 y no puedes, créele a tu respiración y baja el paso."
@@ -28,7 +28,7 @@ secciones:
       - "Cámbialas cuando quieras en Ajustes, en «Mis zonas». Si tu reloj ya las manda, se cambian en Garmin Connect y aquí se actualizan solas."
 en_tu_plan: "Tus sesiones fáciles piden Z1 y Z2, y casi todo el plan es así. Si tus zonas vienen de Garmin, de tu reserva o de tus números, cada sesión te muestra las pulsaciones. Si vienen solo de tu edad, te muestra la zona y no el número, porque es una estimación gruesa."
 mito:
-  dice: "tu pulso máximo es 220 menos tu edad."
+  dice: "tu pulso máximo sale exacto de tu edad."
   es: "es un promedio. A ti te puede quedar 10 latidos arriba o abajo, y eso mueve todas tus zonas. Por eso conviene usar datos tuyos."
 fuentes:
   - "Tanaka, Monahan y Seals, 2001 (JACC): estimación de la FC máxima por edad"

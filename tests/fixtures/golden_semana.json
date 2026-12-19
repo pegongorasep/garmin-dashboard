@@ -2387,7 +2387,8 @@
       "Z3": 0.0,
       "Z4": 0.0,
       "Z5": 0.0
-     }
+     },
+     "sin_fc": true
     },
     {
      "actual": false,
@@ -2401,7 +2402,8 @@
       "Z3": 0.0,
       "Z4": 0.0,
       "Z5": 0.0
-     }
+     },
+     "sin_fc": true
     },
     {
      "actual": false,
@@ -2415,7 +2417,8 @@
       "Z3": 0.0,
       "Z4": 0.0,
       "Z5": 0.0
-     }
+     },
+     "sin_fc": true
     },
     {
      "actual": false,
@@ -2429,7 +2432,8 @@
       "Z3": 0.0,
       "Z4": 0.0,
       "Z5": 0.0
-     }
+     },
+     "sin_fc": true
     },
     {
      "actual": false,
@@ -2443,7 +2447,8 @@
       "Z3": 0.0,
       "Z4": 0.0,
       "Z5": 0.0
-     }
+     },
+     "sin_fc": true
     },
     {
      "actual": false,
@@ -2457,7 +2462,8 @@
       "Z3": 0.0,
       "Z4": 0.0,
       "Z5": 0.0
-     }
+     },
+     "sin_fc": true
     },
     {
      "actual": false,
@@ -2471,7 +2477,8 @@
       "Z3": 0.0,
       "Z4": 0.0,
       "Z5": 0.0
-     }
+     },
+     "sin_fc": true
     },
     {
      "actual": false,
@@ -2485,7 +2492,8 @@
       "Z3": 0.0,
       "Z4": 0.0,
       "Z5": 0.0
-     }
+     },
+     "sin_fc": true
     },
     {
      "actual": false,
@@ -2499,7 +2507,8 @@
       "Z3": 0.0,
       "Z4": 0.0,
       "Z5": 0.0
-     }
+     },
+     "sin_fc": true
     },
     {
      "actual": false,
@@ -2546,9 +2555,24 @@
    ],
    "mejora": {
     "deriva": {
+     "cuando": null,
      "fecha": null,
      "motivo": "Aún no hay una corrida larga con banda que cumpla",
      "ok": null,
+     "por_que": [
+      {
+       "fecha": "2026-11-03",
+       "texto": "duró 30 min y pide 40 o más"
+      },
+      {
+       "fecha": "2026-10-30",
+       "texto": "duró 35 min y pide 40 o más"
+      },
+      {
+       "fecha": "2026-10-24",
+       "texto": "no trae el detalle del pulso"
+      }
+     ],
      "valor": null
     },
     "modo": "trote",
@@ -3151,6 +3175,8 @@
      "hoy": false
     }
    ],
+   "fin": "2026-11-08",
+   "inicio": "2026-11-02",
    "intensidad": {
     "alto": 0.0,
     "bajo": 80.0,
@@ -4446,6 +4472,789 @@
     }
    }
   ],
+  "semanas_libres": [
+   {
+    "actividades": 3,
+    "dias": [
+     {
+      "actividades": [],
+      "dia_semana": "lun",
+      "fecha": "2026-10-19",
+      "futuro": false,
+      "hoy": false
+     },
+     {
+      "actividades": [],
+      "dia_semana": "mar",
+      "fecha": "2026-10-20",
+      "futuro": false,
+      "hoy": false
+     },
+     {
+      "actividades": [
+       {
+        "carrera": false,
+        "cat": "run",
+        "detalle": {
+         "cadencia": null,
+         "curva_fc": null,
+         "desnivel_m": null,
+         "duracion_min": 25.0,
+         "fc_max": 180,
+         "fc_prom": 140,
+         "kcal": null,
+         "km": 3.0,
+         "pulso": "banda",
+         "ritmo_s": 500,
+         "ritmo_unidad": "km",
+         "ritmos_km": null,
+         "te_aerobico": null,
+         "te_anaerobico": null,
+         "te_etiqueta": null,
+         "vel_kmh": null,
+         "zonas": {
+          "alto": 0.0,
+          "bajo": 80.0,
+          "limbo": 20.0,
+          "minutos": {
+           "Z1": 5.0,
+           "Z2": 15.0,
+           "Z3": 5.0,
+           "Z4": 0.0,
+           "Z5": 0.0
+          }
+         }
+        },
+        "esfuerzo": 4.0,
+        "fc_prom": 140,
+        "icono": "correr",
+        "km": 3.0,
+        "minutos": 25,
+        "nombre": "Corrida",
+        "partes": [],
+        "ref": "e09d9248c1",
+        "rpe": null,
+        "sesion": null,
+        "trote": null
+       }
+      ],
+      "dia_semana": "mié",
+      "fecha": "2026-10-21",
+      "futuro": false,
+      "hoy": false
+     },
+     {
+      "actividades": [],
+      "dia_semana": "jue",
+      "fecha": "2026-10-22",
+      "futuro": false,
+      "hoy": false
+     },
+     {
+      "actividades": [
+       {
+        "carrera": false,
+        "cat": "run",
+        "detalle": {
+         "cadencia": null,
+         "curva_fc": null,
+         "desnivel_m": null,
+         "duracion_min": 40.0,
+         "fc_max": 180,
+         "fc_prom": 140,
+         "kcal": null,
+         "km": 5.5,
+         "pulso": "banda",
+         "ritmo_s": 436,
+         "ritmo_unidad": "km",
+         "ritmos_km": null,
+         "te_aerobico": null,
+         "te_anaerobico": null,
+         "te_etiqueta": null,
+         "vel_kmh": null,
+         "zonas": {
+          "alto": 0.0,
+          "bajo": 80.0,
+          "limbo": 20.0,
+          "minutos": {
+           "Z1": 5.0,
+           "Z2": 15.0,
+           "Z3": 5.0,
+           "Z4": 0.0,
+           "Z5": 0.0
+          }
+         }
+        },
+        "esfuerzo": 3.6,
+        "fc_prom": 140,
+        "icono": "correr",
+        "km": 5.5,
+        "minutos": 40,
+        "nombre": "Corrida",
+        "partes": [],
+        "ref": "7867d3fb7a",
+        "rpe": null,
+        "sesion": null,
+        "trote": null
+       }
+      ],
+      "dia_semana": "vie",
+      "fecha": "2026-10-23",
+      "futuro": false,
+      "hoy": false
+     },
+     {
+      "actividades": [
+       {
+        "carrera": false,
+        "cat": "run",
+        "detalle": {
+         "cadencia": null,
+         "curva_fc": null,
+         "desnivel_m": null,
+         "duracion_min": 50.0,
+         "fc_max": 180,
+         "fc_prom": 140,
+         "kcal": null,
+         "km": 7.0,
+         "pulso": "banda",
+         "ritmo_s": 429,
+         "ritmo_unidad": "km",
+         "ritmos_km": null,
+         "te_aerobico": null,
+         "te_anaerobico": null,
+         "te_etiqueta": null,
+         "vel_kmh": null,
+         "zonas": {
+          "alto": 0.0,
+          "bajo": 80.0,
+          "limbo": 20.0,
+          "minutos": {
+           "Z1": 5.0,
+           "Z2": 15.0,
+           "Z3": 5.0,
+           "Z4": 0.0,
+           "Z5": 0.0
+          }
+         }
+        },
+        "esfuerzo": 3.3,
+        "fc_prom": 140,
+        "icono": "correr",
+        "km": 7.0,
+        "minutos": 50,
+        "nombre": "Corrida",
+        "partes": [],
+        "ref": "09f3585f63",
+        "rpe": null,
+        "sesion": null,
+        "trote": null
+       }
+      ],
+      "dia_semana": "sáb",
+      "fecha": "2026-10-24",
+      "futuro": false,
+      "hoy": false
+     },
+     {
+      "actividades": [],
+      "dia_semana": "dom",
+      "fecha": "2026-10-25",
+      "futuro": false,
+      "hoy": false
+     }
+    ],
+    "fin": "2026-10-25",
+    "inicio": "2026-10-19",
+    "intensidad": {
+     "alto": 0.0,
+     "bajo": 80.0,
+     "limbo": 20.0,
+     "minutos": {
+      "Z1": 15.0,
+      "Z2": 45.0,
+      "Z3": 15.0,
+      "Z4": 0.0,
+      "Z5": 0.0
+     }
+    },
+    "km": 15.5,
+    "minutos": 115.0,
+    "promedio_km": 0.0,
+    "promedio_minutos": 0.0,
+    "racha_semanas": 3,
+    "recuperacion": null
+   },
+   {
+    "actividades": 5,
+    "dias": [
+     {
+      "actividades": [
+       {
+        "carrera": false,
+        "cat": "run",
+        "detalle": {
+         "cadencia": null,
+         "curva_fc": null,
+         "desnivel_m": null,
+         "duracion_min": 30.0,
+         "fc_max": 180,
+         "fc_prom": 140,
+         "kcal": null,
+         "km": 4.0,
+         "pulso": "banda",
+         "ritmo_s": 450,
+         "ritmo_unidad": "km",
+         "ritmos_km": null,
+         "te_aerobico": null,
+         "te_anaerobico": null,
+         "te_etiqueta": null,
+         "vel_kmh": null,
+         "zonas": {
+          "alto": 0.0,
+          "bajo": 80.0,
+          "limbo": 20.0,
+          "minutos": {
+           "Z1": 5.0,
+           "Z2": 15.0,
+           "Z3": 5.0,
+           "Z4": 0.0,
+           "Z5": 0.0
+          }
+         }
+        },
+        "esfuerzo": 3.8,
+        "fc_prom": 140,
+        "icono": "correr",
+        "km": 4.0,
+        "minutos": 30,
+        "nombre": "Corrida",
+        "partes": [],
+        "ref": "1920af91c7",
+        "rpe": null,
+        "sesion": null,
+        "trote": null
+       }
+      ],
+      "dia_semana": "lun",
+      "fecha": "2026-10-26",
+      "futuro": false,
+      "hoy": false
+     },
+     {
+      "actividades": [
+       {
+        "carrera": false,
+        "cat": "crossfit",
+        "detalle": {
+         "cadencia": null,
+         "curva_fc": null,
+         "desnivel_m": null,
+         "duracion_min": 30.0,
+         "fc_max": 180,
+         "fc_prom": 140,
+         "kcal": null,
+         "km": 4.5,
+         "pulso": "banda",
+         "ritmo_s": null,
+         "ritmo_unidad": "km",
+         "ritmos_km": null,
+         "te_aerobico": null,
+         "te_anaerobico": null,
+         "te_etiqueta": null,
+         "vel_kmh": 9.0,
+         "zonas": {
+          "alto": 0.0,
+          "bajo": 80.0,
+          "limbo": 20.0,
+          "minutos": {
+           "Z1": 5.0,
+           "Z2": 15.0,
+           "Z3": 5.0,
+           "Z4": 0.0,
+           "Z5": 0.0
+          }
+         }
+        },
+        "esfuerzo": 3.8,
+        "fc_prom": 140,
+        "icono": "rayo",
+        "km": 4.5,
+        "minutos": 30,
+        "nombre": "CrossFit",
+        "partes": [],
+        "rpe": null,
+        "sesion": null,
+        "trote": null
+       }
+      ],
+      "dia_semana": "mar",
+      "fecha": "2026-10-27",
+      "futuro": false,
+      "hoy": false
+     },
+     {
+      "actividades": [
+       {
+        "carrera": false,
+        "cat": "run",
+        "detalle": {
+         "cadencia": null,
+         "curva_fc": null,
+         "desnivel_m": null,
+         "duracion_min": 30.0,
+         "fc_max": 180,
+         "fc_prom": 140,
+         "kcal": null,
+         "km": 4.5,
+         "pulso": "banda",
+         "ritmo_s": 400,
+         "ritmo_unidad": "km",
+         "ritmos_km": null,
+         "te_aerobico": null,
+         "te_anaerobico": null,
+         "te_etiqueta": null,
+         "vel_kmh": null,
+         "zonas": {
+          "alto": 0.0,
+          "bajo": 80.0,
+          "limbo": 20.0,
+          "minutos": {
+           "Z1": 5.0,
+           "Z2": 15.0,
+           "Z3": 5.0,
+           "Z4": 0.0,
+           "Z5": 0.0
+          }
+         }
+        },
+        "esfuerzo": 3.8,
+        "fc_prom": 140,
+        "icono": "correr",
+        "km": 4.5,
+        "minutos": 30,
+        "nombre": "Corrida",
+        "partes": [],
+        "ref": "12d66579d1",
+        "rpe": null,
+        "sesion": null,
+        "trote": {
+         "camina_min": 10.0,
+         "pct_trote": 66.7,
+         "trote_min": 20.0
+        }
+       }
+      ],
+      "dia_semana": "mié",
+      "fecha": "2026-10-28",
+      "futuro": false,
+      "hoy": false
+     },
+     {
+      "actividades": [],
+      "dia_semana": "jue",
+      "fecha": "2026-10-29",
+      "futuro": false,
+      "hoy": false
+     },
+     {
+      "actividades": [
+       {
+        "carrera": false,
+        "cat": "run",
+        "detalle": {
+         "cadencia": null,
+         "curva_fc": null,
+         "desnivel_m": null,
+         "duracion_min": 35.0,
+         "fc_max": 180,
+         "fc_prom": 140,
+         "kcal": null,
+         "km": 4.8,
+         "pulso": "banda",
+         "ritmo_s": 438,
+         "ritmo_unidad": "km",
+         "ritmos_km": null,
+         "te_aerobico": null,
+         "te_anaerobico": null,
+         "te_etiqueta": null,
+         "vel_kmh": null,
+         "zonas": {
+          "alto": 0.0,
+          "bajo": 80.0,
+          "limbo": 20.0,
+          "minutos": {
+           "Z1": 5.0,
+           "Z2": 15.0,
+           "Z3": 5.0,
+           "Z4": 0.0,
+           "Z5": 0.0
+          }
+         }
+        },
+        "esfuerzo": 3.7,
+        "fc_prom": 140,
+        "icono": "correr",
+        "km": 4.8,
+        "minutos": 35,
+        "nombre": "Corrida",
+        "partes": [],
+        "ref": "1191777c20",
+        "rpe": null,
+        "sesion": null,
+        "trote": null
+       },
+       {
+        "carrera": false,
+        "cat": "run",
+        "detalle": {
+         "cadencia": null,
+         "curva_fc": null,
+         "desnivel_m": null,
+         "duracion_min": 20.0,
+         "fc_max": 180,
+         "fc_prom": 140,
+         "kcal": null,
+         "km": 2.5,
+         "pulso": "banda",
+         "ritmo_s": 480,
+         "ritmo_unidad": "km",
+         "ritmos_km": null,
+         "te_aerobico": null,
+         "te_anaerobico": null,
+         "te_etiqueta": null,
+         "vel_kmh": null,
+         "zonas": {
+          "alto": 0.0,
+          "bajo": 80.0,
+          "limbo": 20.0,
+          "minutos": {
+           "Z1": 5.0,
+           "Z2": 15.0,
+           "Z3": 5.0,
+           "Z4": 0.0,
+           "Z5": 0.0
+          }
+         }
+        },
+        "esfuerzo": 4.0,
+        "fc_prom": 140,
+        "icono": "correr",
+        "km": 2.5,
+        "minutos": 20,
+        "nombre": "Corrida",
+        "partes": [],
+        "ref": "1191777c20",
+        "rpe": null,
+        "sesion": null,
+        "trote": null
+       }
+      ],
+      "dia_semana": "vie",
+      "fecha": "2026-10-30",
+      "futuro": false,
+      "hoy": false
+     },
+     {
+      "actividades": [],
+      "dia_semana": "sáb",
+      "fecha": "2026-10-31",
+      "futuro": false,
+      "hoy": false
+     },
+     {
+      "actividades": [],
+      "dia_semana": "dom",
+      "fecha": "2026-11-01",
+      "futuro": false,
+      "hoy": false
+     }
+    ],
+    "fin": "2026-11-01",
+    "inicio": "2026-10-26",
+    "intensidad": {
+     "alto": 0.0,
+     "bajo": 80.0,
+     "limbo": 20.0,
+     "minutos": {
+      "Z1": 25.0,
+      "Z2": 75.0,
+      "Z3": 25.0,
+      "Z4": 0.0,
+      "Z5": 0.0
+     }
+    },
+    "km": 15.8,
+    "minutos": 145.0,
+    "promedio_km": 3.9,
+    "promedio_minutos": 28.8,
+    "racha_semanas": 3,
+    "recuperacion": null
+   },
+   {
+    "actividades": 4,
+    "dias": [
+     {
+      "actividades": [
+       {
+        "carrera": false,
+        "cat": "crossfit",
+        "detalle": {
+         "cadencia": null,
+         "curva_fc": null,
+         "desnivel_m": null,
+         "duracion_min": 30.0,
+         "fc_max": 180,
+         "fc_prom": 140,
+         "kcal": null,
+         "km": 4.5,
+         "pulso": "banda",
+         "ritmo_s": null,
+         "ritmo_unidad": "km",
+         "ritmos_km": null,
+         "te_aerobico": null,
+         "te_anaerobico": null,
+         "te_etiqueta": null,
+         "vel_kmh": 9.0,
+         "zonas": {
+          "alto": 0.0,
+          "bajo": 80.0,
+          "limbo": 20.0,
+          "minutos": {
+           "Z1": 5.0,
+           "Z2": 15.0,
+           "Z3": 5.0,
+           "Z4": 0.0,
+           "Z5": 0.0
+          }
+         }
+        },
+        "esfuerzo": 3.8,
+        "fc_prom": 140,
+        "icono": "rayo",
+        "km": 4.5,
+        "minutos": 30,
+        "nombre": "CrossFit",
+        "partes": [],
+        "rpe": 6.0,
+        "sesion": null,
+        "trote": null
+       }
+      ],
+      "dia_semana": "lun",
+      "fecha": "2026-11-02",
+      "futuro": false,
+      "hoy": false
+     },
+     {
+      "actividades": [
+       {
+        "carrera": false,
+        "cat": "run",
+        "detalle": {
+         "cadencia": null,
+         "curva_fc": null,
+         "desnivel_m": null,
+         "duracion_min": 30.0,
+         "fc_max": 180,
+         "fc_prom": 140,
+         "kcal": null,
+         "km": 4.5,
+         "pulso": "banda",
+         "ritmo_s": 400,
+         "ritmo_unidad": "km",
+         "ritmos_km": null,
+         "te_aerobico": null,
+         "te_anaerobico": null,
+         "te_etiqueta": null,
+         "vel_kmh": null,
+         "zonas": {
+          "alto": 0.0,
+          "bajo": 80.0,
+          "limbo": 20.0,
+          "minutos": {
+           "Z1": 5.0,
+           "Z2": 15.0,
+           "Z3": 5.0,
+           "Z4": 0.0,
+           "Z5": 0.0
+          }
+         }
+        },
+        "esfuerzo": 3.8,
+        "fc_prom": 140,
+        "icono": "correr",
+        "km": 4.5,
+        "minutos": 30,
+        "nombre": "Corrida",
+        "partes": [],
+        "ref": "69fc2fcacc",
+        "rpe": 4.0,
+        "sesion": null,
+        "trote": {
+         "camina_min": 10.0,
+         "pct_trote": 66.7,
+         "trote_min": 20.0
+        }
+       },
+       {
+        "carrera": false,
+        "cat": "crossfit",
+        "detalle": {
+         "cadencia": null,
+         "curva_fc": null,
+         "desnivel_m": null,
+         "duracion_min": 30.0,
+         "fc_max": 180,
+         "fc_prom": 140,
+         "kcal": null,
+         "km": 4.5,
+         "pulso": "banda",
+         "ritmo_s": null,
+         "ritmo_unidad": "km",
+         "ritmos_km": null,
+         "te_aerobico": null,
+         "te_anaerobico": null,
+         "te_etiqueta": null,
+         "vel_kmh": 9.0,
+         "zonas": {
+          "alto": 0.0,
+          "bajo": 80.0,
+          "limbo": 20.0,
+          "minutos": {
+           "Z1": 5.0,
+           "Z2": 15.0,
+           "Z3": 5.0,
+           "Z4": 0.0,
+           "Z5": 0.0
+          }
+         }
+        },
+        "esfuerzo": 3.8,
+        "fc_prom": 140,
+        "icono": "rayo",
+        "km": 4.5,
+        "minutos": 30,
+        "nombre": "CrossFit",
+        "partes": [],
+        "rpe": null,
+        "sesion": null,
+        "trote": null
+       }
+      ],
+      "dia_semana": "mar",
+      "fecha": "2026-11-03",
+      "futuro": false,
+      "hoy": false
+     },
+     {
+      "actividades": [
+       {
+        "carrera": false,
+        "cat": "run",
+        "detalle": {
+         "cadencia": null,
+         "curva_fc": null,
+         "desnivel_m": null,
+         "duracion_min": 28.0,
+         "fc_max": 180,
+         "fc_prom": 140,
+         "kcal": null,
+         "km": 3.9,
+         "pulso": "banda",
+         "ritmo_s": 431,
+         "ritmo_unidad": "km",
+         "ritmos_km": null,
+         "te_aerobico": null,
+         "te_anaerobico": null,
+         "te_etiqueta": null,
+         "vel_kmh": null,
+         "zonas": {
+          "alto": 0.0,
+          "bajo": 80.0,
+          "limbo": 20.0,
+          "minutos": {
+           "Z1": 5.0,
+           "Z2": 15.0,
+           "Z3": 5.0,
+           "Z4": 0.0,
+           "Z5": 0.0
+          }
+         }
+        },
+        "esfuerzo": 3.9,
+        "fc_prom": 140,
+        "icono": "correr",
+        "km": 3.9,
+        "minutos": 28,
+        "nombre": "Corrida",
+        "partes": [],
+        "ref": "4bb2cb97dd",
+        "rpe": null,
+        "sesion": null,
+        "trote": null
+       }
+      ],
+      "dia_semana": "mié",
+      "fecha": "2026-11-04",
+      "futuro": false,
+      "hoy": true
+     },
+     {
+      "actividades": [],
+      "dia_semana": "jue",
+      "fecha": "2026-11-05",
+      "futuro": true,
+      "hoy": false
+     },
+     {
+      "actividades": [],
+      "dia_semana": "vie",
+      "fecha": "2026-11-06",
+      "futuro": true,
+      "hoy": false
+     },
+     {
+      "actividades": [],
+      "dia_semana": "sáb",
+      "fecha": "2026-11-07",
+      "futuro": true,
+      "hoy": false
+     },
+     {
+      "actividades": [],
+      "dia_semana": "dom",
+      "fecha": "2026-11-08",
+      "futuro": true,
+      "hoy": false
+     }
+    ],
+    "fin": "2026-11-08",
+    "inicio": "2026-11-02",
+    "intensidad": {
+     "alto": 0.0,
+     "bajo": 80.0,
+     "limbo": 20.0,
+     "minutos": {
+      "Z1": 20.0,
+      "Z2": 60.0,
+      "Z3": 20.0,
+      "Z4": 0.0,
+      "Z5": 0.0
+     }
+    },
+    "km": 8.4,
+    "minutos": 118.0,
+    "promedio_km": 7.8,
+    "promedio_minutos": 65.0,
+    "racha_semanas": 3,
+    "recuperacion": {
+     "hrv_7d": 34.0,
+     "rhr_7d": 60.0,
+     "sueño_7d": 6.94
+    }
+   }
+  ],
   "tipos": {
    "catalogo": [
     {
@@ -5330,7 +6139,8 @@
      "Z3": 0.0,
      "Z4": 0.0,
      "Z5": 0.0
-    }
+    },
+    "sin_fc": true
    },
    "fc_max": {
     "config": 190,
@@ -8502,7 +9312,8 @@
       "Z3": 0.0,
       "Z4": 0.0,
       "Z5": 0.0
-     }
+     },
+     "sin_fc": true
     },
     {
      "actual": false,
@@ -8516,7 +9327,8 @@
       "Z3": 0.0,
       "Z4": 0.0,
       "Z5": 0.0
-     }
+     },
+     "sin_fc": true
     },
     {
      "actual": false,
@@ -8530,7 +9342,8 @@
       "Z3": 0.0,
       "Z4": 0.0,
       "Z5": 0.0
-     }
+     },
+     "sin_fc": true
     },
     {
      "actual": false,
@@ -8544,7 +9357,8 @@
       "Z3": 0.0,
       "Z4": 0.0,
       "Z5": 0.0
-     }
+     },
+     "sin_fc": true
     },
     {
      "actual": false,
@@ -8558,7 +9372,8 @@
       "Z3": 0.0,
       "Z4": 0.0,
       "Z5": 0.0
-     }
+     },
+     "sin_fc": true
     },
     {
      "actual": false,
@@ -8572,7 +9387,8 @@
       "Z3": 0.0,
       "Z4": 0.0,
       "Z5": 0.0
-     }
+     },
+     "sin_fc": true
     },
     {
      "actual": false,
@@ -8586,7 +9402,8 @@
       "Z3": 0.0,
       "Z4": 0.0,
       "Z5": 0.0
-     }
+     },
+     "sin_fc": true
     },
     {
      "actual": false,
@@ -8600,7 +9417,8 @@
       "Z3": 0.0,
       "Z4": 0.0,
       "Z5": 0.0
-     }
+     },
+     "sin_fc": true
     },
     {
      "actual": false,
@@ -8656,14 +9474,30 @@
       "Z3": 0.0,
       "Z4": 0.0,
       "Z5": 0.0
-     }
+     },
+     "sin_fc": true
     }
    ],
    "mejora": {
     "deriva": {
+     "cuando": null,
      "fecha": null,
      "motivo": "Aún no hay una corrida larga con banda que cumpla",
      "ok": null,
+     "por_que": [
+      {
+       "fecha": "2026-11-03",
+       "texto": "duró 30 min y pide 40 o más"
+      },
+      {
+       "fecha": "2026-10-30",
+       "texto": "duró 35 min y pide 40 o más"
+      },
+      {
+       "fecha": "2026-10-24",
+       "texto": "no trae el detalle del pulso"
+      }
+     ],
      "valor": null
     },
     "modo": "trote",
@@ -10364,7 +11198,8 @@
       "Z3": 0.0,
       "Z4": 0.0,
       "Z5": 0.0
-     }
+     },
+     "sin_fc": true
     },
     "kind": "carga",
     "n": 2,
@@ -10505,7 +11340,8 @@
       "Z3": 0.0,
       "Z4": 0.0,
       "Z5": 0.0
-     }
+     },
+     "sin_fc": true
     },
     "kind": "carga",
     "n": 2,
@@ -11650,7 +12486,21 @@
     "tipo": "sesion",
     "version": "normal"
    },
-   "titular": "Hoy toca: Larga · Z2 · 50 min"
+   "titular": "Hoy toca: Larga · Z2 · 50 min",
+   "tu_semana": {
+    "corridas": 2,
+    "desde": "2026-11-08T18:00",
+    "destacado": {
+     "km": 4.5,
+     "tipo": "larga"
+    },
+    "fin": "2026-11-08",
+    "inicio": "2026-11-02",
+    "km": 8.4,
+    "minutos": 58.0,
+    "sesiones_hechas": 2,
+    "sesiones_total": 3
+   }
   },
   "idioma": "es",
   "mejores_marcas": [
@@ -13572,7 +14422,8 @@
       "Z3": 0.0,
       "Z4": 0.0,
       "Z5": 0.0
-     }
+     },
+     "sin_fc": true
     },
     {
      "actual": false,
@@ -13586,7 +14437,8 @@
       "Z3": 0.0,
       "Z4": 0.0,
       "Z5": 0.0
-     }
+     },
+     "sin_fc": true
     },
     {
      "actual": false,
@@ -13600,7 +14452,8 @@
       "Z3": 0.0,
       "Z4": 0.0,
       "Z5": 0.0
-     }
+     },
+     "sin_fc": true
     },
     {
      "actual": false,
@@ -13614,7 +14467,8 @@
       "Z3": 0.0,
       "Z4": 0.0,
       "Z5": 0.0
-     }
+     },
+     "sin_fc": true
     },
     {
      "actual": false,
@@ -13628,7 +14482,8 @@
       "Z3": 0.0,
       "Z4": 0.0,
       "Z5": 0.0
-     }
+     },
+     "sin_fc": true
     },
     {
      "actual": false,
@@ -13642,7 +14497,8 @@
       "Z3": 0.0,
       "Z4": 0.0,
       "Z5": 0.0
-     }
+     },
+     "sin_fc": true
     },
     {
      "actual": false,
@@ -13656,7 +14512,8 @@
       "Z3": 0.0,
       "Z4": 0.0,
       "Z5": 0.0
-     }
+     },
+     "sin_fc": true
     },
     {
      "actual": false,
@@ -13670,7 +14527,8 @@
       "Z3": 0.0,
       "Z4": 0.0,
       "Z5": 0.0
-     }
+     },
+     "sin_fc": true
     },
     {
      "actual": false,
@@ -13684,7 +14542,8 @@
       "Z3": 0.0,
       "Z4": 0.0,
       "Z5": 0.0
-     }
+     },
+     "sin_fc": true
     },
     {
      "actual": false,
@@ -13731,9 +14590,24 @@
    ],
    "mejora": {
     "deriva": {
+     "cuando": null,
      "fecha": null,
      "motivo": "Aún no hay una corrida larga con banda que cumpla",
      "ok": null,
+     "por_que": [
+      {
+       "fecha": "2026-11-03",
+       "texto": "duró 30 min y pide 40 o más"
+      },
+      {
+       "fecha": "2026-10-30",
+       "texto": "duró 35 min y pide 40 o más"
+      },
+      {
+       "fecha": "2026-10-24",
+       "texto": "no trae el detalle del pulso"
+      }
+     ],
      "valor": null
     },
     "modo": "trote",
@@ -16300,7 +17174,8 @@
      "Z3": 0.0,
      "Z4": 0.0,
      "Z5": 0.0
-    }
+    },
+    "sin_fc": true
    },
    "fc_max": {
     "config": 190,
@@ -16423,7 +17298,21 @@
     "tipo": "plan_terminado",
     "version": null
    },
-   "titular": null
+   "titular": null,
+   "tu_semana": {
+    "corridas": 2,
+    "desde": "2026-11-09T00:00",
+    "destacado": {
+     "km": 4.5,
+     "tipo": "larga"
+    },
+    "fin": "2026-11-08",
+    "inicio": "2026-11-02",
+    "km": 8.4,
+    "minutos": 58.0,
+    "sesiones_hechas": 2,
+    "sesiones_total": 3
+   }
   },
   "idioma": "es",
   "mejores_marcas": [
@@ -18267,7 +19156,8 @@
       "Z3": 0.0,
       "Z4": 0.0,
       "Z5": 0.0
-     }
+     },
+     "sin_fc": true
     },
     {
      "actual": false,
@@ -18281,7 +19171,8 @@
       "Z3": 0.0,
       "Z4": 0.0,
       "Z5": 0.0
-     }
+     },
+     "sin_fc": true
     },
     {
      "actual": false,
@@ -18295,7 +19186,8 @@
       "Z3": 0.0,
       "Z4": 0.0,
       "Z5": 0.0
-     }
+     },
+     "sin_fc": true
     },
     {
      "actual": false,
@@ -18309,7 +19201,8 @@
       "Z3": 0.0,
       "Z4": 0.0,
       "Z5": 0.0
-     }
+     },
+     "sin_fc": true
     },
     {
      "actual": false,
@@ -18323,7 +19216,8 @@
       "Z3": 0.0,
       "Z4": 0.0,
       "Z5": 0.0
-     }
+     },
+     "sin_fc": true
     },
     {
      "actual": false,
@@ -18337,7 +19231,8 @@
       "Z3": 0.0,
       "Z4": 0.0,
       "Z5": 0.0
-     }
+     },
+     "sin_fc": true
     },
     {
      "actual": false,
@@ -18351,7 +19246,8 @@
       "Z3": 0.0,
       "Z4": 0.0,
       "Z5": 0.0
-     }
+     },
+     "sin_fc": true
     },
     {
      "actual": false,
@@ -18365,7 +19261,8 @@
       "Z3": 0.0,
       "Z4": 0.0,
       "Z5": 0.0
-     }
+     },
+     "sin_fc": true
     },
     {
      "actual": false,
@@ -18421,14 +19318,30 @@
       "Z3": 0.0,
       "Z4": 0.0,
       "Z5": 0.0
-     }
+     },
+     "sin_fc": true
     }
    ],
    "mejora": {
     "deriva": {
+     "cuando": null,
      "fecha": null,
      "motivo": "Aún no hay una corrida larga con banda que cumpla",
      "ok": null,
+     "por_que": [
+      {
+       "fecha": "2026-11-03",
+       "texto": "duró 30 min y pide 40 o más"
+      },
+      {
+       "fecha": "2026-10-30",
+       "texto": "duró 35 min y pide 40 o más"
+      },
+      {
+       "fecha": "2026-10-24",
+       "texto": "no trae el detalle del pulso"
+      }
+     ],
      "valor": null
     },
     "modo": "trote",
@@ -20186,7 +21099,8 @@
       "Z3": 0.0,
       "Z4": 0.0,
       "Z5": 0.0
-     }
+     },
+     "sin_fc": true
     },
     "kind": null,
     "n": null,
@@ -23166,7 +24080,8 @@
       "Z3": 0.0,
       "Z4": 0.0,
       "Z5": 0.0
-     }
+     },
+     "sin_fc": true
     },
     {
      "actual": false,
@@ -23180,7 +24095,8 @@
       "Z3": 0.0,
       "Z4": 0.0,
       "Z5": 0.0
-     }
+     },
+     "sin_fc": true
     },
     {
      "actual": false,
@@ -23194,7 +24110,8 @@
       "Z3": 0.0,
       "Z4": 0.0,
       "Z5": 0.0
-     }
+     },
+     "sin_fc": true
     },
     {
      "actual": false,
@@ -23208,7 +24125,8 @@
       "Z3": 0.0,
       "Z4": 0.0,
       "Z5": 0.0
-     }
+     },
+     "sin_fc": true
     },
     {
      "actual": false,
@@ -23222,7 +24140,8 @@
       "Z3": 0.0,
       "Z4": 0.0,
       "Z5": 0.0
-     }
+     },
+     "sin_fc": true
     },
     {
      "actual": false,
@@ -23236,7 +24155,8 @@
       "Z3": 0.0,
       "Z4": 0.0,
       "Z5": 0.0
-     }
+     },
+     "sin_fc": true
     },
     {
      "actual": false,
@@ -23250,7 +24170,8 @@
       "Z3": 0.0,
       "Z4": 0.0,
       "Z5": 0.0
-     }
+     },
+     "sin_fc": true
     },
     {
      "actual": false,
@@ -23264,7 +24185,8 @@
       "Z3": 0.0,
       "Z4": 0.0,
       "Z5": 0.0
-     }
+     },
+     "sin_fc": true
     },
     {
      "actual": false,
@@ -23278,7 +24200,8 @@
       "Z3": 0.0,
       "Z4": 0.0,
       "Z5": 0.0
-     }
+     },
+     "sin_fc": true
     },
     {
      "actual": false,
@@ -23325,9 +24248,24 @@
    ],
    "mejora": {
     "deriva": {
+     "cuando": null,
      "fecha": null,
      "motivo": "Aún no hay una corrida larga con banda que cumpla",
      "ok": null,
+     "por_que": [
+      {
+       "fecha": "2026-11-03",
+       "texto": "duró 30 min y pide 40 o más"
+      },
+      {
+       "fecha": "2026-10-30",
+       "texto": "duró 35 min y pide 40 o más"
+      },
+      {
+       "fecha": "2026-10-24",
+       "texto": "no trae el detalle del pulso"
+      }
+     ],
      "valor": null
     },
     "modo": "trote",
@@ -25885,7 +26823,8 @@
      "Z3": 0.0,
      "Z4": 0.0,
      "Z5": 0.0
-    }
+    },
+    "sin_fc": true
    },
    "fc_max": {
     "config": 190,
@@ -27637,7 +28576,8 @@
       "Z3": 0.0,
       "Z4": 0.0,
       "Z5": 0.0
-     }
+     },
+     "sin_fc": true
     },
     {
      "actual": false,
@@ -27651,7 +28591,8 @@
       "Z3": 0.0,
       "Z4": 0.0,
       "Z5": 0.0
-     }
+     },
+     "sin_fc": true
     },
     {
      "actual": false,
@@ -27665,7 +28606,8 @@
       "Z3": 0.0,
       "Z4": 0.0,
       "Z5": 0.0
-     }
+     },
+     "sin_fc": true
     },
     {
      "actual": false,
@@ -27679,7 +28621,8 @@
       "Z3": 0.0,
       "Z4": 0.0,
       "Z5": 0.0
-     }
+     },
+     "sin_fc": true
     },
     {
      "actual": false,
@@ -27693,7 +28636,8 @@
       "Z3": 0.0,
       "Z4": 0.0,
       "Z5": 0.0
-     }
+     },
+     "sin_fc": true
     },
     {
      "actual": false,
@@ -27707,7 +28651,8 @@
       "Z3": 0.0,
       "Z4": 0.0,
       "Z5": 0.0
-     }
+     },
+     "sin_fc": true
     },
     {
      "actual": false,
@@ -27721,7 +28666,8 @@
       "Z3": 0.0,
       "Z4": 0.0,
       "Z5": 0.0
-     }
+     },
+     "sin_fc": true
     },
     {
      "actual": false,
@@ -27735,7 +28681,8 @@
       "Z3": 0.0,
       "Z4": 0.0,
       "Z5": 0.0
-     }
+     },
+     "sin_fc": true
     },
     {
      "actual": false,
@@ -27777,7 +28724,8 @@
       "Z3": 0.0,
       "Z4": 0.0,
       "Z5": 0.0
-     }
+     },
+     "sin_fc": true
     },
     {
      "actual": true,
@@ -27791,14 +28739,26 @@
       "Z3": 0.0,
       "Z4": 0.0,
       "Z5": 0.0
-     }
+     },
+     "sin_fc": true
     }
    ],
    "mejora": {
     "deriva": {
+     "cuando": null,
      "fecha": null,
      "motivo": "Aún no hay una corrida larga con banda que cumpla",
      "ok": null,
+     "por_que": [
+      {
+       "fecha": "2026-11-03",
+       "texto": "duró 30 min y pide 40 o más"
+      },
+      {
+       "fecha": "2026-10-28",
+       "texto": "duró 30 min y pide 40 o más"
+      }
+     ],
      "valor": null
     },
     "modo": "trote",
@@ -28840,7 +29800,8 @@
       "Z3": 0.0,
       "Z4": 0.0,
       "Z5": 0.0
-     }
+     },
+     "sin_fc": true
     },
     "kind": null,
     "n": null,
@@ -28942,7 +29903,8 @@
       "Z3": 0.0,
       "Z4": 0.0,
       "Z5": 0.0
-     }
+     },
+     "sin_fc": true
     },
     "kind": null,
     "n": null,
@@ -29591,7 +30553,7 @@
     "lista": [
      {
       "t": "Z2 #1 y Z2 #2",
-      "x": "corridas suaves en Z2 (115–134 lpm): puedes platicar mientras corres. Si te pasas del techo, camina hasta bajar."
+      "x": "corridas suaves en Z2 (113–132 lpm): puedes platicar mientras corres. Si te pasas del techo, camina hasta bajar."
      },
      {
       "t": "Larga",
@@ -29626,8 +30588,8 @@
    {
     "lista": [
      {
-      "t": "Ritmo a 124 lpm",
-      "x": "llevamos el ritmo de cada corrida al aire libre a 124 lpm (la mitad de tu Z2): ritmo × FC que llevaste ÷ 124. Es tu eficiencia aeróbica: si mejoras, a la misma FC vas más rápido. Solo cuentan corridas cuyo trote cayó en Z2; no carreras ni caminadora. El calor y el cansancio suben la FC: mira la tendencia, no una corrida suelta. En Progreso ves el promedio de tus últimas 4 corridas válidas contra tus semanas 1–2."
+      "t": "Ritmo a 122 lpm",
+      "x": "llevamos el ritmo de cada corrida al aire libre a 122 lpm (la mitad de tu Z2): ritmo × FC que llevaste ÷ 122. Es tu eficiencia aeróbica: si mejoras, a la misma FC vas más rápido. Solo cuentan corridas cuyo trote cayó en Z2; no carreras ni caminadora. El calor y el cansancio suben la FC: mira la tendencia, no una corrida suelta. En Progreso ves el promedio de tus últimas 4 corridas válidas contra tus semanas 1–2."
      },
      {
       "t": "Deriva cardiaca",
@@ -29645,23 +30607,23 @@
     "lista": [
      {
       "t": "Z1",
-      "x": "96–115 lpm · recuperación y calentar"
+      "x": "94–113 lpm · recuperación y calentar"
      },
      {
       "t": "Z2",
-      "x": "115–134 lpm · tu base aeróbica: el grueso de tus corridas"
+      "x": "113–132 lpm · tu base aeróbica: el grueso de tus corridas"
      },
      {
       "t": "Z3",
-      "x": "134–153 lpm · medio, “el limbo”"
+      "x": "132–151 lpm · medio, “el limbo”"
      },
      {
       "t": "Z4",
-      "x": "153–172 lpm · fuerte"
+      "x": "151–170 lpm · fuerte"
      },
      {
       "t": "Z5",
-      "x": "172–191 lpm · máximo"
+      "x": "170–189 lpm · máximo"
      }
     ],
     "parrafos": [
@@ -31654,7 +32616,7 @@
      "sueño_h": 6.94
     }
    ],
-   "fc_ref": 124,
+   "fc_ref": 122,
    "intensidad_semanas": [
     {
      "actual": false,
@@ -31668,7 +32630,8 @@
       "Z3": 0.0,
       "Z4": 0.0,
       "Z5": 0.0
-     }
+     },
+     "sin_fc": true
     },
     {
      "actual": false,
@@ -31682,7 +32645,8 @@
       "Z3": 0.0,
       "Z4": 0.0,
       "Z5": 0.0
-     }
+     },
+     "sin_fc": true
     },
     {
      "actual": false,
@@ -31696,7 +32660,8 @@
       "Z3": 0.0,
       "Z4": 0.0,
       "Z5": 0.0
-     }
+     },
+     "sin_fc": true
     },
     {
      "actual": false,
@@ -31710,7 +32675,8 @@
       "Z3": 0.0,
       "Z4": 0.0,
       "Z5": 0.0
-     }
+     },
+     "sin_fc": true
     },
     {
      "actual": false,
@@ -31724,7 +32690,8 @@
       "Z3": 0.0,
       "Z4": 0.0,
       "Z5": 0.0
-     }
+     },
+     "sin_fc": true
     },
     {
      "actual": false,
@@ -31738,7 +32705,8 @@
       "Z3": 0.0,
       "Z4": 0.0,
       "Z5": 0.0
-     }
+     },
+     "sin_fc": true
     },
     {
      "actual": false,
@@ -31752,7 +32720,8 @@
       "Z3": 0.0,
       "Z4": 0.0,
       "Z5": 0.0
-     }
+     },
+     "sin_fc": true
     },
     {
      "actual": false,
@@ -31766,7 +32735,8 @@
       "Z3": 0.0,
       "Z4": 0.0,
       "Z5": 0.0
-     }
+     },
+     "sin_fc": true
     },
     {
      "actual": false,
@@ -31780,7 +32750,8 @@
       "Z3": 0.0,
       "Z4": 0.0,
       "Z5": 0.0
-     }
+     },
+     "sin_fc": true
     },
     {
      "actual": false,
@@ -31794,7 +32765,8 @@
       "Z3": 0.0,
       "Z4": 0.0,
       "Z5": 0.0
-     }
+     },
+     "sin_fc": true
     },
     {
      "actual": false,
@@ -31827,9 +32799,20 @@
    ],
    "mejora": {
     "deriva": {
+     "cuando": null,
      "fecha": null,
      "motivo": "Aún no hay una corrida larga con banda que cumpla",
      "ok": null,
+     "por_que": [
+      {
+       "fecha": "2026-11-03",
+       "texto": "duró 30 min y pide 40 o más"
+      },
+      {
+       "fecha": "2026-10-28",
+       "texto": "duró 30 min y pide 40 o más"
+      }
+     ],
      "valor": null
     },
     "modo": "trote",
@@ -31838,10 +32821,10 @@
      "actual_s": null,
      "cambio": null,
      "dif_s": null,
-     "fc_ref": 124,
+     "fc_ref": 122,
      "inicio_s": null,
      "mejora": null,
-     "motivo": "Aún no hay corridas al aire libre con el trote en Z2 (a 124 lpm)",
+     "motivo": "Aún no hay corridas al aire libre con el trote en Z2 (a 122 lpm)",
      "n": 0,
      "valor": null
     }
@@ -33345,28 +34328,28 @@
   },
   "zonas": [
    {
-    "piso": 96,
-    "techo": 115,
+    "piso": 94,
+    "techo": 113,
     "zona": "Z1"
    },
    {
-    "piso": 115,
-    "techo": 134,
+    "piso": 113,
+    "techo": 132,
     "zona": "Z2"
    },
    {
-    "piso": 134,
-    "techo": 153,
+    "piso": 132,
+    "techo": 151,
     "zona": "Z3"
    },
    {
-    "piso": 153,
-    "techo": 172,
+    "piso": 151,
+    "techo": 170,
     "zona": "Z4"
    },
    {
-    "piso": 172,
-    "techo": 191,
+    "piso": 170,
+    "techo": 189,
     "zona": "Z5"
    }
   ]

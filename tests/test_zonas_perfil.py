@@ -84,7 +84,7 @@ def test_lpm_en_el_plan_solo_con_reserva_o_manual():
 
 
 def test_sin_garmin_conectado_y_con_edad_pasa_a_edad():
-    out = _build({**CONFIG_FIXTURE, "edad": 40, "garmin_conectado": False})
+    out = _build({**CONFIG_FIXTURE, "edad": 40, "fc_max_escrita": None, "garmin_conectado": False})   # no typed max: Tanaka (40 -> 180)
     assert out["ui"]["zonas_origen"] == "edad" and out["zonas"][0]["piso"] == 90
     out = _build({**CONFIG_FIXTURE, "edad": None, "garmin_conectado": False})
     assert out["ui"]["zonas_origen"] == "calculadas"

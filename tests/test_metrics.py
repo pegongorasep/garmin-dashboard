@@ -486,7 +486,7 @@ def test_max_hr_above_watch():
     assert m_zonas.max_hr_above_watch(189, 189) is None
     assert m_zonas.max_hr_above_watch(None, 189) is None
     assert "192" in m_zonas.max_hr_above_watch(192, 189)
-    assert "Garmin Connect" in m_zonas.max_hr_above_watch(None, None) and "220" in m_zonas.max_hr_above_watch(192, None)
+    assert "Garmin Connect" in m_zonas.max_hr_above_watch(None, None) and "208" in m_zonas.max_hr_above_watch(192, None)
 
 
 def test_motivo():
@@ -1127,3 +1127,43 @@ def test_deriva_con_serie_que_empieza_despues_del_metro_cero():
     zonas = [("Z1", 100, 120), ("Z2", 121, 160), ("Z3", 161, 170), ("Z4", 171, 180), ("Z5", 181, 190)]
     r = m_corridas.deriva(serie, {"minutos": 60, "pct_trote": 100}, zonas)
     assert r["pct"] is not None and r["motivo"] is None
+
+
+# --- Sources F3a: Tanaka, phone samples, hierarchy, card gating ---
+
+def test_tanaka_replaces_220_minus_age():
+    assert m_zonas.tanaka(40) == 180 and m_zonas.tanaka(30) == 187 and m_zonas.tanaka(55) == 170
+    assert m_zonas.fc_max_de_perfil({"metodo": "edad"}, 30) == 187
+    assert m_zonas.zonas_de_perfil({"metodo": "edad"}, 30)[-1][2] == 187
+
+
+def test_samples_to_zone_minutes_weights_by_gap_and_drops_long_gaps():
+    zonas = m_zonas.zones(180, 0, [50, 60, 70, 80, 90])   # Z1 90, Z2 108, Z3 126, Z4 144, Z5 162
+    # 0->12 s at 100 (Z1), 12->24 at 130 (Z3), 24->144 gap of 120 s counts nothing, 144->156 at 170 (Z5); last sample weighs 0
+    m = m_zonas.minutos_zona_muestras([[0, 100], [12, 130], [24, 130], [144, 170], [156, 170]], zonas)
+    assert m["Z1"] == 12 / 60 and m["Z3"] == 12 / 60 and m["Z5"] == 12 / 60 and m["Z0"] == 0
+    assert m_zonas.minutos_zona_muestras([[0, 100], [60, 100], [121, 100]], zonas)["Z1"] == 1.0   # exactly 60 s counts, 61 s does not
+
+
+def test_zonas_sin_garmin_hierarchy():
+    zon = m_zonas.zonas_sin_garmin
+    # nothing: no zones
+    assert zon({}, None) is None
+    # Tanaka only: % of max, origin «edad»
+    z, o = zon({"edad": 30}, None)
+    assert o == "edad" and z[-1][2] == 187 and z[0][1] == round(0.5 * 187)
+    # Tanaka + phone rest: Karvonen
+    z, o = zon({"edad": 30}, 60)
+    assert o == "calculadas" and z[0][1] == round(60 + 0.5 * (187 - 60))
+    # typed max beats Garmin's watch max beats Tanaka; typed rest beats phone rest
+    assert zon({"edad": 30, "fc_max_escrita": 195}, None, reloj=185)[0][-1][2] == 195
+    assert zon({"edad": 30}, None, reloj=185)[0][-1][2] == 185
+    z, _ = zon({"fc_max_escrita": 190, "fc_reposo_escrita": 50}, 70)
+    assert z[0][1] == round(50 + 0.5 * 140)
+
+
+def test_pedir_nacimiento_only_without_any_max():
+    assert m_zonas.pedir_nacimiento({}, None, None, None) is True
+    assert m_zonas.pedir_nacimiento({"edad": 30}, None, None, None) is False
+    assert m_zonas.pedir_nacimiento({"fc_max_escrita": 180}, None, None, None) is False
+    assert m_zonas.pedir_nacimiento({}, 185, None, None) is False

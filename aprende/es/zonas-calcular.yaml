@@ -11,7 +11,7 @@ puntos:
 secciones:
   - titulo: "Por tu edad"
     parrafos:
-      - "Primero se estima tu pulso máximo: 220 menos tu edad. Cada zona empieza en un porcentaje de ese número."
+      - "Primero se estima tu pulso máximo: 208 menos 0.7 por tu edad. Cada zona empieza en un porcentaje de ese número."
       - "Con 40 años, la máxima estimada es 180. La Z2 empieza en el 60 por ciento, que son 108 latidos."
   - titulo: "Con tu reserva"
     parrafos:

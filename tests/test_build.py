@@ -525,9 +525,9 @@ def test_mejora_por_ritmo_sin_caminatas():
     out = build.build(data, plan, {**CONFIG_CORREDOR, "plan_start": "2026-11-09"}, datetime(2026, 11, 24, 12, 0, tzinfo=ZoneInfo("America/Mexico_City")))
     mj = out["progreso"]["mejora"]
     assert mj["modo"] == "ritmo"
-    r = mj["ritmo"]   # 400 y 375 s/km a 145 lpm, llevados a 142: 408 y 383; el plan empieza el 9 nov (semanas 1–2 = 383)
-    assert (r["fc_ref"], r["n"], r["actual_s"], r["inicio_s"], r["dif_s"]) == (142, 4, 396, 383, 13)
-    assert r["valor"] == "6:36 /km" and r["cambio"] == "▲ 13 s vs inicio" and r["mejora"] is False
+    r = mj["ritmo"]   # 400 y 375 s/km a 145 lpm, llevados a 140 (Tanaka a los 30): 413 y 388; el plan empieza el 9 nov (semanas 1–2 = 383)
+    assert (r["fc_ref"], r["n"], r["actual_s"], r["inicio_s"], r["dif_s"]) == (140, 4, 401, 388, 13)
+    assert r["valor"] == "6:41 /km" and r["cambio"] == "▲ 13 s vs inicio" and r["mejora"] is False
 
 
 def test_mejora_con_caminatas_sigue_en_trote(salida):

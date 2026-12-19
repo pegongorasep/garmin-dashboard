@@ -717,13 +717,23 @@ function bloqueCarga(s) {
  *  Sin minutos en zonas, no se pinta. */
 function intensidadCompacta(s) {
   const dist = s.intensidad;
-  if (!dist || !dist.minutos) return null;
+  if (!dist || !dist.minutos || dist.sin_fc || ui().pedir_nacimiento) return null;   // sin FC en la semana, o sin edad ni máxima: no hay zonas que pintar
   const barra = DS.barraZonas(dist, { etiquetas: true });
   if (!barra) return null;
   return h("div", { class: "int-sem" }, barra, h("p", { class: "nota" }, T("sitio.int.bajo_meta", { v: fmt(dist.bajo, 0) })));
 }
 
+/** Sin edad ni FC máxima (Python decide, `ui.pedir_nacimiento`): en lugar de la tarjeta de zonas, pide el año de nacimiento. */
+function tarjetaPedirAnio() {
+  const url = ui().zonas_url;
+  return DS.tarjeta({ titulo: T("sitio.int.titulo") },
+    DS.estadoVacio({ icono: null, titulo: T("sitio.zonas.pedir_t"), texto: T("sitio.zonas.pedir_x"),
+      accion: url ? { texto: T("sitio.zonas.pedir_boton"), href: url } : undefined }));
+}
+
 function zonaBar(dist) {
+  if (dist.sin_fc) return null;   // ninguna actividad de la semana trae FC: sin tarjeta
+  if (ui().pedir_nacimiento) return tarjetaPedirAnio();
   const z = ["Z1", "Z2", "Z3", "Z4", "Z5"];
   const total = z.reduce((a, k) => a + dist.minutos[k], 0);
   const raiz = DS.tarjeta({ titulo: [T("sitio.int.titulo"), DS.chip(T("sitio.int.ref"), "neutro")] });

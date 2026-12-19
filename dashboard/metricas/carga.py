@@ -3,16 +3,32 @@
 from datetime import date, timedelta
 
 from dashboard.metricas.comun import ZONAS, classify, day_of, id_de
-from dashboard.metricas.zonas import zona_minutos, zonas_de, zone_minutes
+from dashboard.metricas.zonas import minutos_muestras_z1_z5, zona_minutos, zonas_de, zone_minutes
 
 
-def week_distribution(activities: list, week_start: date) -> dict:
-    """Minutos por zona de la semana (lun–dom) y % bajo/limbo/alto sobre Z1–Z5."""
+def tiene_fc(activity: dict, details: dict) -> bool:
+    """¿La actividad trae FC (promedio, zonas del reloj o muestras del teléfono)?"""
+    return bool(activity.get("averageHR") or activity.get("hrTimeInZone_1") is not None
+                or (details.get(str(id_de(activity))) or {}).get("fc_muestras"))
+
+
+def week_has_hr(activities: list, week_start: date, details: dict) -> bool:
+    """¿Alguna actividad de la semana (lun–dom) trae FC? Sin ella la tarjeta de zonas no se muestra."""
+    fin = week_start + timedelta(days=7)
+    return any(tiene_fc(a, details) for a in activities if week_start <= day_of(a) < fin)
+
+
+def week_distribution(activities: list, week_start: date, details: dict = None, config: dict = None) -> dict:
+    """Minutos por zona de la semana (lun–dom) y % bajo/limbo/alto sobre Z1–Z5. Con `details` y `config`, una actividad sin zonas
+    del reloj pero con muestras de FC del teléfono cuenta por sus muestras."""
     fin = week_start + timedelta(days=7)
     minutos = dict.fromkeys(ZONAS, 0.0)
     for a in activities:
         if week_start <= day_of(a) < fin:
-            for z, m in zone_minutes(a).items():
+            muestras = None
+            if details and config and a.get("hrTimeInZone_1") is None:
+                muestras = minutos_muestras_z1_z5(a, details, zonas_de(config))
+            for z, m in (muestras or zone_minutes(a)).items():
                 minutos[z] += m
     total = sum(minutos.values())
     grupos = {"bajo": minutos["Z1"] + minutos["Z2"], "limbo": minutos["Z3"],

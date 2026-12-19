@@ -14,7 +14,7 @@ secciones:
       - "Garmin: if your watch already has your zones, we use those first."
       - "With your resting heart rate: the math uses your max and resting heart rates. It's more precise because it starts from your heart, not your age."
       - "Your own: if you already know them from a test or a coach, you enter them as they are."
-      - "From your age: 220 minus your age. It's the simplest and the roughest. A study of more than 18,000 people corrects it to 208 minus 0.7 times your age, and even then the typical error is about 10 beats."
+      - "From your age: 208 minus 0.7 times your age (the Tanaka formula, from a study of more than 18,000 people). It's the simplest and the roughest: the typical error is about 10 beats."
   - titulo: "How to tell if they fit you"
     parrafos:
       - "Do the talk test. In Z2 you can say a full sentence without panting. If the watch says Z2 and you can't, believe your breathing and slow down."
@@ -24,7 +24,7 @@ secciones:
       - "Change them whenever you like in Settings, under “My zones”. If your watch already sends them, change them in Garmin Connect and they update here on their own."
 en_tu_plan: "Your easy sessions call for Z1 and Z2, and almost the whole plan is like that. If your zones come from Garmin, your reserve or your own numbers, each session shows you the heart rate. If they come only from your age, it shows the zone and not the number, because it's a rough estimate."
 mito:
-  dice: "your max heart rate is 220 minus your age."
+  dice: "your max heart rate follows exactly from your age."
   es: "it's an average. Yours may be 10 beats higher or lower, and that moves all your zones. That's why it's better to use your own data."
 fuentes:
   - "Tanaka, Monahan and Seals, 2001 (JACC): estimating max heart rate from age"

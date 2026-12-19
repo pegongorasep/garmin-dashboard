@@ -194,11 +194,15 @@ def dia_de_semana(d: date, hoy: date, runs: list, sesiones: list, data: dict, co
             "actividades": actividades_del_dia(d, acts or [], config, sesiones, data["details"])}
 
 
-def intensidad_semana(acts: list, ini: date) -> dict:
-    """Minutos por zona (Z1–Z5, Z0 fuera) de corridas + actividades de la semana y % bajo / limbo / alto: la cuenta de 80/20."""
-    d = mt_carga.week_distribution(acts, ini)
-    return {"minutos": {z: r1(v) for z, v in d["minutos"].items()}, "bajo": r1(d["bajo"]), "limbo": r1(d["limbo"]),
-            "alto": r1(d["alto"])}
+def intensidad_semana(acts: list, ini: date, details: dict = None, config: dict = None) -> dict:
+    """Minutos por zona (Z1–Z5, Z0 fuera) de corridas + actividades de la semana y % bajo / limbo / alto: la cuenta de 80/20.
+    `sin_fc: True` (solo si aplica) = ninguna actividad de la semana trae FC: el sitio no pinta la tarjeta."""
+    d = mt_carga.week_distribution(acts, ini, details, config)
+    out = {"minutos": {z: r1(v) for z, v in d["minutos"].items()}, "bajo": r1(d["bajo"]), "limbo": r1(d["limbo"]),
+           "alto": r1(d["alto"])}
+    if not mt_carga.week_has_hr(acts, ini, details or {}):
+        out["sin_fc"] = True
+    return out
 
 
 def build_semana_libre(hoy: date, data: dict, config: dict, lunes: date | None = None) -> dict:
@@ -229,7 +233,7 @@ def build_semana_libre(hoy: date, data: dict, config: dict, lunes: date | None =
     return {"inicio": ini.isoformat(), "fin": (ini + timedelta(days=6)).isoformat(),
             "dias": dias, "actividades": len(esta), "minutos": min_s, "km": km_s,
             "promedio_minutos": r1(sum(p[0] for p in prev) / 4), "promedio_km": r1(sum(p[1] for p in prev) / 4),
-            "intensidad": intensidad_semana(data["activities"], ini) if esta else None,
+            "intensidad": intensidad_semana(data["activities"], ini, data["details"], config) if esta else None,
             "recuperacion": recuperacion or None, "racha_semanas": racha}
 
 
@@ -282,7 +286,7 @@ def build_semana(ini: date, hoy: date, data: dict, config: dict, plan: dict) -> 
                      **({"faltan": mt_semana.faltan_texto(sesiones)} if not pasada and ini <= hoy and mt_semana.faltan_texto(sesiones) else {})} if semana else None,
             "anterior": {k: previas[k] for k in ("minutos", "km", "min_trote")},
             "dias": dias, "sesiones": sesiones, "extras": extras,
-            "intensidad": intensidad_semana(data["activities"], ini)}
+            "intensidad": intensidad_semana(data["activities"], ini, data["details"], config)}
 
 
 def resumen_semana_pasada(hoy: date, data: dict, config: dict, plan: dict, semanas_hoy: list = ()):

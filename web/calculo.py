@@ -19,7 +19,7 @@ from dashboard.ajustes import normalizar_config
 from dashboard.fechas import ZONA_DEFAULT
 
 from . import cambios, datos, hora, logros, manual, plan_vivo, primer_inicio, tubo, viaje_estado, viaje_grupo
-from .modelos import ActividadManual, Ajustes, CacheData, DatoGarmin, InBody, MiembroGrupo, Plan, Subida, Usuario, ahora
+from .modelos import ActividadManual, ActivityHeartRate, Ajustes, CacheData, DatoGarmin, InBody, MiembroGrupo, Plan, RestingHeartRate, Subida, Usuario, ahora
 
 log = logging.getLogger("web.calculo")
 MINUTOS_CACHE = 30
@@ -137,6 +137,15 @@ def datos_de(db: Session, usuario: Usuario, crudo: dict | None = None) -> dict:
         d["activities"] = sorted([*d["activities"], *(manual.a_actividad(f) for f in a_mano)],
                                  key=lambda a: (a.get("startTimeLocal") or "", str(a.get("id") or "")), reverse=True)
         d["details"] = {**d["details"], **{f"m{f.id}": x for f in a_mano if (x := manual.detalle_de(f))}}
+        muestras = dict(db.execute(select(ActivityHeartRate.actividad_id, ActivityHeartRate.samples)
+                                   .where(ActivityHeartRate.actividad_id.in_([f.id for f in a_mano]))).all())
+        for f in a_mano:   # phone heart-rate samples feed the zone minutes like the Garmin `serie`; never leave in data.json
+            if muestras.get(f.id):
+                d["details"][f"m{f.id}"] = {**d["details"].get(f"m{f.id}", {}), "fc_muestras": muestras[f.id]}
+    # resting heart rate from a phone source, in the shape of Garmin's daily summaries (the motor averages the last 7 days)
+    reposo = db.execute(select(RestingHeartRate.fecha, RestingHeartRate.bpm).where(RestingHeartRate.usuario_id == usuario.id)
+                        .order_by(RestingHeartRate.fecha.desc()).limit(30)).all()
+    d["resting_phone"] = [{"calendarDate": f.isoformat(), "heartRate": {"restingValue": b}} for f, b in reposo]
     d["inbody"] = inbody_de(db, usuario.id, crudo if crudo is not None else (db.get(Ajustes, usuario.id).config))
     return d
 
@@ -166,7 +175,7 @@ def huella(db: Session, usuario: Usuario, hoy_local: str, idioma: str = "es", aj
     ajustes con los que se va a calcular; así, si alguien los cambia justo ahora, lo calculado no queda guardado con la huella nueva."""
     if aj is _CARGAR:
         aj = db.get(Ajustes, usuario.id)
-    n, ultimo, man_n, man_ult, ib_n, ib_ult, pl_v, pl_act, subida = db.execute(select(
+    n, ultimo, man_n, man_ult, ib_n, ib_ult, pl_v, pl_act, subida, reposo_sig = db.execute(select(
         select(func.count(DatoGarmin.id)).where(DatoGarmin.usuario_id == usuario.id).scalar_subquery(),
         select(func.max(DatoGarmin.actualizado)).where(DatoGarmin.usuario_id == usuario.id).scalar_subquery(),
         select(func.count(ActividadManual.id)).where(ActividadManual.usuario_id == usuario.id).scalar_subquery(),
@@ -175,11 +184,13 @@ def huella(db: Session, usuario: Usuario, hoy_local: str, idioma: str = "es", aj
         select(func.max(InBody.actualizado)).where(InBody.usuario_id == usuario.id).scalar_subquery(),
         select(Plan.version).where(Plan.usuario_id == usuario.id).scalar_subquery(),
         select(Plan.actualizado).where(Plan.usuario_id == usuario.id).scalar_subquery(),
-        select(func.max(Subida.fecha)).where(Subida.usuario_id == usuario.id, Subida.ok.is_(True)).scalar_subquery())).one()
+        select(func.max(Subida.fecha)).where(Subida.usuario_id == usuario.id, Subida.ok.is_(True)).scalar_subquery(),
+        select(func.coalesce(func.sum(RestingHeartRate.bpm * 1000 + 1), 0)).where(RestingHeartRate.usuario_id == usuario.id)
+        .scalar_subquery())).one()
     partes = [hoy_local, idioma, json.dumps([menu_de(idioma), plan_acciones(idioma), PLAN_URL]), n, str(ultimo), aj.version if aj else 0, str(aj.actualizado) if aj else "",
               pl_v or 0, str(pl_act) if pl_act else "", (str(ib_n), str(ib_ult)),
               usuario.repo, usuario.repo_id, usuario.historial_pendiente, str(subida), usuario.sensor, bool(usuario.sin_plan), unidades.normalize(usuario.unidades), CODIGO,
-              (str(man_n), str(man_ult))]
+              (str(man_n), str(man_ult)), str(reposo_sig)]   # reposo_sig: changes with any resting-HR row (count and values)
     return hashlib.sha256(json.dumps(partes, default=str).encode()).hexdigest()
 
 
