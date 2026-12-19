@@ -17,7 +17,7 @@ class _Client:
 
 
 def test_series_404_is_skipped():
-    assert garmin_connect.detalle_serie(_Client(404), "1") == {"ritmos_km": [], "serie": []}
+    assert garmin_connect.detalle_serie(_Client(404), "1") is None
 
 
 def test_series_other_errors_still_raise():
@@ -26,3 +26,11 @@ def test_series_other_errors_still_raise():
     except requests.HTTPError:
         return
     raise AssertionError("a 500 must still raise")
+
+
+def test_missing_series_is_pending_for_a_week():
+    from dashboard.metricas import corridas
+    sin_serie = {"rpe": 5, "pulso": "banda", "splits": []}
+    assert not corridas.detalle_vigente(sin_serie, True, reciente=True)      # asked again
+    assert corridas.detalle_vigente(sin_serie, True, reciente=False)         # after 7 days, left as is
+    assert corridas.detalle_vigente({**sin_serie, "serie": []}, True, reciente=True)

@@ -215,8 +215,8 @@ def detalle_serie(c: Client, key: str) -> dict:
         # the rest of the sync goes on (a single activity used to stop everyone's whole download).
         if getattr(e.response, "status_code", None) != 404:
             raise
-        print("[garmin] activity without a series (404): skipped", flush=True)
-        d = {}
+        print("[garmin] activity without a series (404): pending, asked again in the next syncs", flush=True)
+        return None
     return {"ritmos_km": m_corridas.ritmos_km_de_detalle(d), "serie": m_corridas.serie_de_detalle(d)}
 
 
@@ -305,9 +305,10 @@ def _detalle(c: Client, key: str, es_corrida: bool, carrera: bool) -> dict:
     if es_corrida:
         out["splits"] = tramos(detalle)
         extra = detalle_serie(c, key)
-        out["serie"] = extra["serie"]
-        if carrera:
-            out["ritmos_km"] = extra["ritmos_km"]
+        if extra is not None:   # None = Garmin had no series yet: the key stays out, so it is pending
+            out["serie"] = extra["serie"]
+            if carrera:
+                out["ritmos_km"] = extra["ritmos_km"]
     return out
 
 
