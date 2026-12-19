@@ -7,18 +7,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MapaSalidaTest {
-    @Test fun gpsLight() {
-        assertEquals(SenalGps.BUENA, MapaSalida.senal(5.0, 1_000))
-        assertEquals(SenalGps.BUENA, MapaSalida.senal(10.0, 3_000))
-        assertEquals(SenalGps.DEBIL, MapaSalida.senal(10.1, 1_000))
-        assertEquals(SenalGps.DEBIL, MapaSalida.senal(5.0, 3_001))
-        assertEquals(SenalGps.DEBIL, MapaSalida.senal(20.0, 10_000))
-        assertEquals(SenalGps.SIN_SENAL, MapaSalida.senal(20.1, 1_000))
-        assertEquals(SenalGps.SIN_SENAL, MapaSalida.senal(5.0, 10_001))
-        assertEquals(SenalGps.SIN_SENAL, MapaSalida.senal(null, null))
-        assertEquals(SenalGps.SIN_SENAL, MapaSalida.senal(5.0, null))
-    }
-
     @Test fun scaleFitsTheCanvas() {
         // 500 m across 320 px -> 0.64 px/m; 35 % of 400 px = 140 px -> 200 m is 128 px, 500 m is 320 px
         val b = MapaSalida.escala(0.64, 400.0)!!

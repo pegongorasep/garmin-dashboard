@@ -1,5 +1,6 @@
 package com.ahilallevas.app
 
+import com.ahilallevas.app.outing.OutingSnapshot
 import java.io.File
 import java.util.Locale
 import org.json.JSONArray
@@ -156,13 +157,25 @@ object GpsFixtureFiles {
     }
 
     private fun number(v: Double?): String = if (v == null) "null" else String.format(Locale.US, "%.2f", v)
+}
 
-    /** Collapses per-segment kinds ("moving", "moving", "gap", ...) into runs of equal kinds. */
-    fun runsOf(segmentKinds: List<String>): List<String> {
-        val runs = ArrayList<String>()
-        for (kind in segmentKinds) {
-            if (runs.isEmpty() || runs[runs.size - 1] != kind) runs.add(kind)
-        }
-        return runs
+object FixtureResults {
+    /** The fixture view of what the engine says at one moment. */
+    fun of(snapshot: OutingSnapshot): FixtureResult {
+        val splits = ArrayList<Long>()
+        for (split in snapshot.splits) splits.add(split.ms)
+        val kinds = ArrayList<String>()
+        for (segment in snapshot.trail) kinds.add(segment.kind.name.lowercase())
+        return FixtureResult(
+            distanceM = snapshot.distanceM,
+            movingMs = snapshot.movingMs,
+            elapsedMs = snapshot.elapsedMs,
+            splitsMs = splits,
+            avgPaceSKm = snapshot.avgPaceSKm,
+            currentPaceSKm = snapshot.currentPaceSKm,
+            gait = snapshot.gait.name.lowercase(),
+            gpsStatus = snapshot.gpsStatus.name.lowercase(),
+            trailKinds = kinds,
+        )
     }
 }

@@ -1,77 +1,20 @@
 package com.ahilallevas.app
 
+import com.ahilallevas.app.outing.Gait
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
 
-/** Un km cumplido: su número (1, 2, ...) y cuánto tardó (tiempo en movimiento). */
-data class ParcialKm(val numero: Int, val ms: Long)
+enum class Marcha {
+    QUIETO, CAMINA, CORRE;
 
-/**
- * Detecta cada km cumplido. Se alimenta con (distancia, tiempo en movimiento) de cada punto que cuenta
- * y reparte el cruce por interpolación lineal entre el punto anterior y el actual.
- */
-class MarcadorKm {
-    private val _parciales = ArrayList<ParcialKm>()
-    private var tUltimoMs = 0.0
-    private var distAntM = 0.0
-    private var movAntMs = 0.0
-
-    val parciales: List<ParcialKm> get() = _parciales
-
-    /** Devuelve el último km cumplido con este punto, o null si no se cumplió ninguno. */
-    fun registrar(distM: Double, movMs: Long): ParcialKm? {
-        var ultimo: ParcialKm? = null
-        var k = _parciales.size + 1
-        while (distM >= k * 1000.0 && distM > distAntM) {
-            val frac = (k * 1000.0 - distAntM) / (distM - distAntM)
-            val t = movAntMs + frac * (movMs - movAntMs)
-            ultimo = ParcialKm(k, (t - tUltimoMs).toLong().coerceAtLeast(0))
-            _parciales.add(ultimo)
-            tUltimoMs = t
-            k++
+    companion object {
+        /** The drawing pose for what the outing engine says the person is doing. */
+        fun de(gait: Gait): Marcha = when (gait) {
+            Gait.STILL -> QUIETO
+            Gait.WALK -> CAMINA
+            Gait.RUN -> CORRE
         }
-        distAntM = distM
-        movAntMs = movMs.toDouble()
-        return ultimo
-    }
-}
-
-object Ritmos {
-    const val DIST_MIN_PROMEDIO_M = 50.0
-    const val MOV_MIN_PROMEDIO_MS = 10_000L
-
-    /** Segundos por km de toda la salida (distancia / tiempo en movimiento), o null sin dato confiable. */
-    fun promedio(distanciaM: Double, movimientoMs: Long): Double? {
-        if (distanciaM < DIST_MIN_PROMEDIO_M || movimientoMs < MOV_MIN_PROMEDIO_MS) return null
-        return movimientoMs / 1000.0 / (distanciaM / 1000.0)
-    }
-
-    const val ACTUAL_FRESCO_MS = 10_000L
-    const val ACTUAL_MAX_S_KM = 1_800.0 // slower than 30 min/km is not movement worth a number
-
-    /**
-     * Pace to show right now (seconds per km): the recent pace whenever there is movement, walking included;
-     * null (shown as "–:––") when paused, with no recent points, or with no data.
-     */
-    fun actual(recienteSKm: Double?, pausado: Boolean, ultimoMovMs: Long, ahoraMs: Long): Double? {
-        if (pausado || recienteSKm == null) return null
-        if (ahoraMs - ultimoMovMs > ACTUAL_FRESCO_MS) return null
-        return recienteSKm.takeIf { it <= ACTUAL_MAX_S_KM }
-    }
-}
-
-enum class Marcha { QUIETO, CAMINA, CORRE }
-
-object Marchas {
-    const val SIN_PUNTOS_MS = 6_000L
-
-    /** Quieto en pausa, sin ritmo reciente o sin puntos nuevos hace > 6 s; corre bajo 9:00 min/km. */
-    fun de(pausado: Boolean, ritmoRealSKm: Double?, ultimoMovMs: Long, ahoraMs: Long): Marcha = when {
-        pausado || ritmoRealSKm == null -> Marcha.QUIETO
-        ahoraMs - ultimoMovMs > SIN_PUNTOS_MS -> Marcha.QUIETO
-        ritmoRealSKm < SalidaEnVivo.RITMO_CORRIDA_S_KM -> Marcha.CORRE
-        else -> Marcha.CAMINA
     }
 }
 

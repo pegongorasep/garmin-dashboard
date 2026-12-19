@@ -1,29 +1,12 @@
 package com.ahilallevas.app
 
+import com.ahilallevas.app.outing.Geo
+import com.ahilallevas.app.outing.OutingRules
 import kotlin.math.max
 import kotlin.math.min
 
-/** GPS quality shown next to the clock. */
-enum class SenalGps { BUENA, DEBIL, SIN_SENAL }
-
-/** Pure helpers for the outing map overlays (GPS light, scale bar, pace colors). No Android, testable on the JVM. */
+/** Pure helpers for the outing map overlays (scale bar, pace colors). No Android, testable on the JVM. */
 object MapaSalida {
-    const val GPS_BUENO_M = 10.0
-    const val GPS_DEBIL_M = 20.0
-    const val GPS_BUENO_MS = 3_000L
-    const val GPS_DEBIL_MS = 10_000L
-
-    /**
-     * Traffic light: good = accuracy <= 10 m and a fix in the last 3 s; weak = 10-20 m or 3-10 s without a fix;
-     * none = > 20 m or > 10 s without a fix (or no fix at all: [precisionM] null / [edadMs] null).
-     */
-    fun senal(precisionM: Double?, edadMs: Long?): SenalGps {
-        if (precisionM == null || edadMs == null || precisionM < 0) return SenalGps.SIN_SENAL
-        if (precisionM > GPS_DEBIL_M || edadMs > GPS_DEBIL_MS) return SenalGps.SIN_SENAL
-        if (precisionM <= GPS_BUENO_M && edadMs <= GPS_BUENO_MS) return SenalGps.BUENA
-        return SenalGps.DEBIL
-    }
-
     // ---------- Scale bar ----------
 
     val ESCALAS_M = intArrayOf(20, 50, 100, 200, 500, 1_000, 2_000, 5_000)
@@ -50,7 +33,7 @@ object MapaSalida {
 
     const val NIVELES = 12
     const val GAP = -1
-    const val GAP_MAX_MS = 10_000L
+    const val GAP_MAX_MS = OutingRules.TRAIL_GAP_MS
     const val P_LENTO = 0.10
     const val P_RAPIDO = 0.90
     private const val SUAVIZADO_VEL = 3 // segments of the moving average of the speed
@@ -84,7 +67,7 @@ object MapaSalida {
             val a = puntos[i]; val b = puntos[i + 1]
             val dt = (b.tMs - a.tMs)
             if (dt > GAP_MAX_MS || dt <= 0) { hueco[i] = true; continue }
-            vel[i] = SalidaEnVivo.distanciaM(a, b) / (dt / 1000.0)
+            vel[i] = Geo.distanceM(a.lat, a.lon, b.lat, b.lon) / (dt / 1000.0)
         }
         // Moving average over neighbours that are not gaps.
         val r = SUAVIZADO_VEL / 2

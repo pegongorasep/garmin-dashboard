@@ -318,7 +318,7 @@ class MainActivity : ComponentActivity() {
         val dir = filesDir
         Thread {
             val p = CarpetaSalida.enCursoPendiente(dir)?.let { (c, e) ->
-                SalidaPendiente(e, SalidaEnVivo.desdePuntos(c.leerPuntos(), e).distanciaM)
+                SalidaPendiente(e, OutingAdapter.distanceM(c.leerPuntos(), e))
             }
             runOnUiThread { salidaPendiente.value = p }
         }.start()

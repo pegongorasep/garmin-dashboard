@@ -24,7 +24,7 @@ class SubidaSalidaWorker(contexto: Context, params: WorkerParameters) : Coroutin
         val sesion = AlmacenSesion(applicationContext).leer() ?: return@withContext Result.failure()
 
         val puntos = carpeta.leerPuntos()
-        val distancia = SalidaEnVivo.desdePuntos(puntos, estado).distanciaM
+        val distancia = OutingAdapter.distanceM(puntos, estado)
         val api = ApiApp(
             BuildConfig.BASE_URL,
             TransporteHttp(Urls.userAgent("Android", BuildConfig.VERSION_NAME), sesion),

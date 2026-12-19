@@ -74,6 +74,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.nativeCanvas
+import com.ahilallevas.app.outing.GpsStatus
+import com.ahilallevas.app.outing.OutingEngine
+import com.ahilallevas.app.outing.Split
 import kotlin.math.max
 import kotlin.math.min
 import androidx.compose.ui.graphics.StrokeCap
@@ -243,8 +246,7 @@ class SalidaActivity : ComponentActivity() {
 
     private fun datosDe(c: CarpetaSalida, e: EstadoSalida): DatosResumen {
         val puntos = c.leerPuntos()
-        val vivo = SalidaEnVivo.desdePuntos(puntos, e)
-        return DatosResumen(e.id, vivo.distanciaM, e.tiempoActivoMs(0), vivo.trazoCopia())
+        return DatosResumen(e.id, OutingAdapter.distanceM(puntos, e), e.tiempoActivoMs(0), OutingAdapter.trail(puntos, e))
     }
 
     private fun pedir() {
@@ -387,30 +389,25 @@ class SalidaActivity : ComponentActivity() {
                 delay(1_000)
             }
         }
-        val trazo = remember(vista.version) { salida.vivo.trazoCopia() }
+        val trazo = remember(vista.version) { salida.trazo() }
         val pausado = vista.estado.pausado
-        val marcha = Marchas.de(pausado, vista.ritmoRealSKm, vista.ultimoMovMs, ahora)
+        val ahoraSalida = salida.snapshot(ahora)
+        val marcha = Marcha.de(ahoraSalida.gait)
         val unidad = DistanceUnit.KM // the web will decide the unit later (like language); only KM is wired today
         MonitoEleccion(marcha, trazo) { monito ->
             Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
                 // Layout A: GPS row, time | distance | pace, average + km notice row, then the map (weight 1).
-                FilaSenal(
-                    MapaSalida.senal(
-                        vista.ultimaPrecisionM.takeIf { vista.ultimoFixMs > 0L },
-                        if (vista.ultimoFixMs > 0L) ahora - vista.ultimoFixMs else null,
-                    ),
-                    pausado,
-                )
-                val ritmoAhora = Ritmos.actual(vista.ritmoSKm, pausado, vista.ultimoMovMs, ahora)
+                FilaSenal(ahoraSalida.gpsStatus, pausado)
+                val ritmoAhora = ahoraSalida.currentPaceSKm
                 TresCifras(
                     FormatoSalida.tiempo(vista.estado.tiempoActivoMs(ahora)),
                     FormatoSalida.distancia(vista.distanciaM, unidad),
                     FormatoSalida.ritmoOVacio(ritmoAhora, unidad),
                     FormatoSalida.unidadDistancia(unidad), FormatoSalida.unidadRitmo(unidad),
                 )
-                var avisoKm by remember { mutableStateOf<ParcialKm?>(null) }
+                var avisoKm by remember { mutableStateOf<Split?>(null) }
                 val kmNuevo = vista.ultimoKm
-                LaunchedEffect(kmNuevo?.numero) {
+                LaunchedEffect(kmNuevo?.number) {
                     if (kmNuevo != null) {
                         avisoKm = kmNuevo
                         delay(4_000)
@@ -428,7 +425,7 @@ class SalidaActivity : ComponentActivity() {
                     Spacer(Modifier.weight(1f))
                     avisoKm?.let {
                         Text(
-                            stringResource(R.string.salida_km_fila, it.numero, FormatoSalida.parcialKm(it.ms, unidad)),
+                            stringResource(R.string.salida_km_fila, it.number, FormatoSalida.parcialKm(it.ms, unidad)),
                             color = Acento, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false,
                         )
                     }
@@ -486,14 +483,14 @@ class SalidaActivity : ComponentActivity() {
         }
         val fix = fixListo
         val trazo = remember(fix) { listOfNotNull(fix?.punto) }
-        val senal = MapaSalida.senal(fix?.punto?.precision, fix?.let { ahora - it.tomadoMs })
+        val senal = OutingEngine.gpsStatus(fix?.punto?.precision, fix?.let { ahora - it.tomadoMs })
         MonitoEleccion(Marcha.QUIETO, trazo) { monito ->
             Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
                 Marcador(0L, 0.0, false, senal)
                 Box1(Modifier.height(28.dp)) {
                     if (!conPermiso) {
                         Text(stringResource(R.string.salida_listo_sin_permiso), color = Aviso, fontSize = 14.sp, textAlign = TextAlign.Center, maxLines = 1)
-                    } else if (senal != SenalGps.BUENA) {
+                    } else if (senal != GpsStatus.GOOD) {
                         Text(stringResource(R.string.salida_buscando_gps), color = Tinta2, fontSize = 14.sp, maxLines = 1)
                     }
                 }
@@ -572,11 +569,11 @@ class SalidaActivity : ComponentActivity() {
 
     /** Top row (20 dp, fixed): GPS dot + text on the left; activity type on the right once it is known (not live today). */
     @Composable
-    private fun FilaSenal(senal: SenalGps, pausado: Boolean) {
+    private fun FilaSenal(senal: GpsStatus, pausado: Boolean) {
         val (color, texto) = when (senal) {
-            SenalGps.BUENA -> Color(0xFF0CA30C) to R.string.salida_gps_bueno
-            SenalGps.DEBIL -> Color(0xFFFAB219) to R.string.salida_gps_debil
-            SenalGps.SIN_SENAL -> Color(0xFFD03B3B) to R.string.salida_gps_sin_senal
+            GpsStatus.GOOD -> Color(0xFF0CA30C) to R.string.salida_gps_bueno
+            GpsStatus.WEAK -> Color(0xFFFAB219) to R.string.salida_gps_debil
+            GpsStatus.NONE -> Color(0xFFD03B3B) to R.string.salida_gps_sin_senal
         }
         Row(Modifier.fillMaxWidth().height(20.dp), verticalAlignment = Alignment.CenterVertically) {
             Canvas(Modifier.size(10.dp)) { drawCircle(color) }
@@ -616,7 +613,7 @@ class SalidaActivity : ComponentActivity() {
 
     /** Clock + GPS light + distance, shared by the ready and live screens. */
     @Composable
-    private fun Marcador(tiempoMs: Long, distanciaM: Double, pausado: Boolean, senal: SenalGps) {
+    private fun Marcador(tiempoMs: Long, distanciaM: Double, pausado: Boolean, senal: GpsStatus) {
         Spacer(Modifier.height(24.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -742,11 +739,11 @@ class SalidaActivity : ComponentActivity() {
 
     /** GPS light: dot + short label in a fixed-size slot, so the layout never changes with the signal. */
     @Composable
-    private fun SemaforoGps(senal: SenalGps) {
+    private fun SemaforoGps(senal: GpsStatus) {
         val (color, texto) = when (senal) {
-            SenalGps.BUENA -> Color(0xFF0CA30C) to R.string.salida_gps_bueno
-            SenalGps.DEBIL -> Color(0xFFFAB219) to R.string.salida_gps_debil
-            SenalGps.SIN_SENAL -> Color(0xFFD03B3B) to R.string.salida_gps_sin_senal
+            GpsStatus.GOOD -> Color(0xFF0CA30C) to R.string.salida_gps_bueno
+            GpsStatus.WEAK -> Color(0xFFFAB219) to R.string.salida_gps_debil
+            GpsStatus.NONE -> Color(0xFFD03B3B) to R.string.salida_gps_sin_senal
         }
         Column(Modifier.width(60.dp).height(44.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Spacer(Modifier.height(4.dp))

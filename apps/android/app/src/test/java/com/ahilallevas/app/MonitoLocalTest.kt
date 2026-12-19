@@ -2,6 +2,7 @@ package com.ahilallevas.app
 
 import java.io.File
 import java.nio.file.Files
+import com.ahilallevas.app.outing.Gait
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -21,10 +22,9 @@ class MonitoLocalTest {
         assertEquals("corre", ReglasMonito.pose(Marcha.CORRE))
         assertEquals("der", ReglasMonito.lado(1))
         assertEquals("izq", ReglasMonito.lado(-1))
-        // Paused or without a recent pace the gait is quieto; slow pace walks, fast runs.
-        assertEquals("quieto", ReglasMonito.pose(Marchas.de(true, 300.0, 1000, 2000)))
-        assertEquals("camina", ReglasMonito.pose(Marchas.de(false, 700.0, 1000, 2000)))
-        assertEquals("corre", ReglasMonito.pose(Marchas.de(false, 330.0, 1000, 2000)))
+        assertEquals("quieto", ReglasMonito.pose(Marcha.de(Gait.STILL)))
+        assertEquals("camina", ReglasMonito.pose(Marcha.de(Gait.WALK)))
+        assertEquals("corre", ReglasMonito.pose(Marcha.de(Gait.RUN)))
         // Heading: moving west faces left, east faces right.
         assertEquals("izq", ReglasMonito.lado(Lados.de(listOf(Metros(0.0, 0.0), Metros(-30.0, 0.0)), 1)))
         assertEquals("der", ReglasMonito.lado(Lados.de(listOf(Metros(0.0, 0.0), Metros(30.0, 0.0)), -1)))

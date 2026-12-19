@@ -1,5 +1,10 @@
 package com.ahilallevas.app
 
+import com.ahilallevas.app.outing.Fix
+import com.ahilallevas.app.outing.OutingEngine
+import com.ahilallevas.app.outing.OutingSnapshot
+import com.ahilallevas.app.outing.PauseSpan
+import com.ahilallevas.app.outing.Split
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -7,21 +12,32 @@ import kotlinx.coroutines.flow.StateFlow
 data class VistaSalida(
     val estado: EstadoSalida,
     val distanciaM: Double,
-    /** Recent pace in s/km at any speed (walking included); the screen decides when to show it. */
-    val ritmoSKm: Double?,
     /** Sube con cada punto aceptado: la pantalla redibuja el caminito. */
     val version: Int,
-    /** Ritmo reciente sin el corte de 9:00 (para saber si camina o corre). */
-    val ritmoRealSKm: Double? = null,
     val ritmoPromSKm: Double? = null,
     /** Último km cumplido en esta sesión (no los de antes de recuperar la salida). */
-    val ultimoKm: ParcialKm? = null,
-    /** Reloj de pared del último punto que contó. */
-    val ultimoMovMs: Long = 0L,
-    /** Wall clock of the last GPS fix (any accuracy), 0 if none yet; with [ultimaPrecisionM] it drives the GPS light. */
-    val ultimoFixMs: Long = 0L,
-    val ultimaPrecisionM: Double = -1.0,
+    val ultimoKm: Split? = null,
 )
+
+/** Glue between what the app saves on disk (`PuntoGps`, `EstadoSalida`) and the outing engine. */
+object OutingAdapter {
+    fun fixOf(p: PuntoGps): Fix = Fix(p.tMs, p.lat, p.lon, p.precision, p.alt)
+
+    fun pointOf(f: Fix): PuntoGps = PuntoGps(f.tMs, f.lat, f.lon, f.accuracyM, f.altM)
+
+    /** The pauses of the saved state, in time since the start of the outing. */
+    fun pausesOf(estado: EstadoSalida): List<PauseSpan> =
+        estado.pausas.map { PauseSpan(it.iniMs - estado.inicioMs, it.finMs?.let { end -> end - estado.inicioMs }) }
+
+    /** The outing as it was saved: the same result live, after the app comes back and in the summary. */
+    fun replay(puntos: List<PuntoGps>, estado: EstadoSalida): OutingEngine =
+        OutingEngine.replay(puntos.map { fixOf(it) }, pausesOf(estado))
+
+    fun distanceM(puntos: List<PuntoGps>, estado: EstadoSalida): Double = replay(puntos, estado).distanceM
+
+    fun trail(puntos: List<PuntoGps>, estado: EstadoSalida): List<PuntoGps> =
+        replay(puntos, estado).countedFixes().map { pointOf(it) }
+}
 
 /** La salida en curso. Todo corre en el hilo principal (servicio y pantalla). */
 class SalidaActiva(
@@ -32,51 +48,45 @@ class SalidaActiva(
 ) {
     var estado: EstadoSalida = estadoInicial
         private set
-    val vivo: SalidaEnVivo = SalidaEnVivo.desdePuntos(previos, estadoInicial)
+    private val engine: OutingEngine = OutingAdapter.replay(previos, estadoInicial)
     private var version = 0
-    private var kmsVistos = vivo.kms.size
-    private var ultimoKm: ParcialKm? = null
-    private var ultimoMovMs = 0L
-    private var ultimoFixMs = 0L
-    private var ultimaPrecisionM = -1.0
     private val _vista = MutableStateFlow(armar())
     val vista: StateFlow<VistaSalida> = _vista
 
-    private fun armar() = VistaSalida(
-        estado, vivo.distanciaM, vivo.ritmoReciente(), version,
-        vivo.ritmoReciente(), vivo.ritmoPromedio(), ultimoKm, ultimoMovMs, ultimoFixMs, ultimaPrecisionM,
-    )
+    private fun armar() = VistaSalida(estado, engine.distanceM, version, engine.avgPaceSKm(), engine.lastSplit)
 
-    /** Punto del GPS (tMs relativo al inicio). Ignorado en pausa o si ya terminó. */
+    private fun relativo(ms: Long): Long = ms - estado.inicioMs
+
+    /** What the screen shows at the wall-clock time `ahoraMs`. */
+    fun snapshot(ahoraMs: Long): OutingSnapshot = engine.snapshot(relativo(ahoraMs))
+
+    /** The fixes that counted, to draw the route. */
+    fun trazo(): List<PuntoGps> = engine.countedFixes().map { OutingAdapter.pointOf(it) }
+
+    /** Punto del GPS (tMs relativo al inicio). Ignorado en pausa (solo cuenta para la luz del GPS) o si ya terminó. */
     fun punto(p: PuntoGps) {
         if (estado.terminada || p.tMs < 0) return
-        ultimoFixMs = reloj()
-        ultimaPrecisionM = p.precision
-        if (estado.pausado) {
-            _vista.value = armar()
-            return
-        }
-        carpeta.agregarPunto(p)
-        if (vivo.agregar(p)) {
-            version++
-            ultimoMovMs = reloj()
-            if (vivo.kms.size > kmsVistos) {
-                ultimoKm = vivo.kms.last()
-                kmsVistos = vivo.kms.size
-            }
-        }
+        if (!estado.pausado) carpeta.agregarPunto(p)
+        if (engine.add(OutingAdapter.fixOf(p), relativo(reloj()))) version++
         _vista.value = armar()
     }
 
-    fun pausar() = cambiar(estado.pausar(reloj()))
+    fun pausar() {
+        val ahora = reloj()
+        engine.pause(relativo(ahora))
+        cambiar(estado.pausar(ahora))
+    }
 
     fun seguir() {
-        vivo.cortarTramo()
-        cambiar(estado.seguir(reloj()))
+        val ahora = reloj()
+        engine.resume(relativo(ahora))
+        cambiar(estado.seguir(ahora))
     }
 
     fun terminar(): EstadoSalida {
-        cambiar(estado.terminar(reloj()))
+        val ahora = reloj()
+        engine.finish(relativo(ahora))
+        cambiar(estado.terminar(ahora))
         return estado
     }
 

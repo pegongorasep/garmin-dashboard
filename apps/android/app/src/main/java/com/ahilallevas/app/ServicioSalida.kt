@@ -82,7 +82,7 @@ class ServicioSalida : Service() {
             }
         }
         scope.launch {
-            salida.vista.map { it.ultimoKm?.numero }.distinctUntilChanged().collect { if (it != null) vibrar() }
+            salida.vista.map { it.ultimoKm?.number }.distinctUntilChanged().collect { if (it != null) vibrar() }
         }
         scope.launch {
             while (isActive) {
