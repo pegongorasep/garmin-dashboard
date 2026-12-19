@@ -6,7 +6,7 @@ from viaje import PAISES, cargar
 TABLA = {
     "yucatan": (35, 262, 523, 785),
     "holanda": (32, 179, 357, 536),
-    "camino_primitivo": (47, 399, 798, 1197),
+    "camino_primitivo": (47, 133, 267, 400),   # nested routes: the road is the 400 km to Fisterra, once
 }
 
 

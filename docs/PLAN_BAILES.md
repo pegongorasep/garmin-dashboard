@@ -10,12 +10,13 @@ Es la referencia de cómo se ven y se mueven los bailes y las mascotas: el códi
   - Baile 2: 1/3 de la suma de las rutas personales.
   - Baile 3: 2/3 de esa suma.
   - Mascota: la suma completa.
+  - Una ruta que es el principio de otra más larga cuenta una sola vez (el Camino: todas salen de Grado; su camino son los 400 km a Fisterra). Cambio de Pedro, 2026-12-19: antes daba 399/798/1197.
 
   | Zona | Baile 1 | Baile 2 | Baile 3 | Mascota |
   |---|---|---|---|---|
   | Yucatán | 35 | 262 | 523 | 785 |
   | Holanda | 32 | 179 | 357 | 536 |
-  | Camino | 47 | 399 | 798 | 1197 |
+  | Camino | 47 | 133 | 267 | 400 |
 
 - **Km en una zona.** Son tus km del viaje personal en esa zona más todos los km de cada viaje de grupo en esa zona del que eres miembro.
   - Del grupo cuentan los km de cualquier miembro, pero solo los que se corrieron desde que entraste (`MiembroGrupo.unido`).

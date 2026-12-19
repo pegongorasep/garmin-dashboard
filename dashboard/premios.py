@@ -9,13 +9,17 @@ MASCOTAS = {"yucatan": ("flamenco", "iguana"), "holanda": ("vaca", "bici"), "cam
 
 @lru_cache(maxsize=None)
 def _umbrales(zona: str) -> tuple:
-    km = [r["km"] for r in cargar(zona)["rutas"]]   # personal routes only
-    total = sum(km)
+    rutas = cargar(zona)["rutas"]   # personal routes only
+    km = [r["km"] for r in rutas]
+    # The road of the zone, each km once: a route whose stops are the start of a longer route is the same road (the Camino: every route starts in
+    # Grado and goes further), so only the longest counts. Yucatán and Holanda have separate routes: all count.
+    paradas = [[p["id"] for p in r["paradas"]] for r in rutas]
+    total = sum(r["km"] for r, a in zip(rutas, paradas) if not any(o != a and o[:len(a)] == a for o in paradas))
     return tuple(int(round(v)) for v in (min(km), total / 3, 2 * total / 3, total))
 
 
 def umbrales(zona: str) -> dict:
-    """{baile1, baile2, baile3, mascota} in whole km: shortest personal route, 1/3 and 2/3 of the personal routes' sum, and the sum."""
+    """{baile1, baile2, baile3, mascota} in whole km: shortest personal route, 1/3 and 2/3 of the zone's road (routes that are the start of a longer one count once), and the whole road."""
     return dict(zip(CLAVES, _umbrales(zona)))
 
 
