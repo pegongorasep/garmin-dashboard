@@ -11,7 +11,8 @@ from sqlalchemy.orm import Session
 
 from . import auth, grupos, menciones, push, salidas, viaje_estado
 from .deps import actual, formulario, get_db, render
-from .modelos import (RutaSalida, ChatMensaje, ChatReaccion, ActividadManual, FotoPerfil, Logro, Ajustes, CacheData, Cambio, ClienteOAuth, CodigoOAuth, Coach, Consentimiento, DatoGarmin, InBody,
+from .sources import store as sources_store
+from .modelos import (ActivityHeartRate, RestingHeartRate, SourceDiagnostic, RutaSalida, ChatMensaje, ChatReaccion, ActividadManual, FotoPerfil, Logro, Ajustes, CacheData, Cambio, ClienteOAuth, CodigoOAuth, Coach, Consentimiento, DatoGarmin, InBody,
                       CodigoLogin, Invitacion, LigaLogin, Plan, Sesion, CuentaBorrada, Subida, TokenOAuth, Usuario, AvisoOculto, Sincronizacion,
                       NotificacionApagada, NotificacionEnviada, SuscripcionPush, Dispositivo, Lectura, LecturaInbody, FormatoVisto, PasoLugar, Premio, PremioKm, Sello, UsoDiario, VestuarioPuesto, Viaje, ViajeTramo)
 
@@ -42,13 +43,19 @@ def datos_de(db: Session, u: Usuario) -> dict[str, object]:
                               db.scalars(select(DatoGarmin).where(DatoGarmin.usuario_id == u.id).order_by(DatoGarmin.id))],
         "actividades_manuales.json": [{"fecha": a.fecha.isoformat(), "tipo": a.tipo, "distancia_m": a.distancia_m,
                                        "duracion_s": a.duracion_s, "esfuerzo": a.esfuerzo, "fc_prom": a.fc_prom, "nota": a.nota, "sesion": a.sesion,
-                                       "origen": a.origen, "inicio": _fecha(a.inicio) if a.inicio else None, "fin": _fecha(a.fin) if a.fin else None, "oculta": a.oculta,
+                                       "origen": a.origen, "source_id": a.source_id, "fc_max": a.fc_max, "inicio": _fecha(a.inicio) if a.inicio else None, "fin": _fecha(a.fin) if a.fin else None, "oculta": a.oculta,
                                        "creada": _fecha(a.creada), "actualizada": _fecha(a.actualizada)}
                                       for a in db.scalars(select(ActividadManual).where(ActividadManual.usuario_id == u.id)
                                                           .order_by(ActividadManual.fecha, ActividadManual.id))],
         "rutas_salida.json": [{"salida_id": a.salida_id, "fecha": a.fecha.isoformat(), "puntos": r.puntos}
                               for r, a in db.execute(select(RutaSalida, ActividadManual).join(ActividadManual, ActividadManual.id == RutaSalida.actividad_id)
                                                      .where(ActividadManual.usuario_id == u.id).order_by(ActividadManual.id))],
+        "frecuencia_cardiaca_actividades.json": [{"fuente": a.origen, "source_id": a.source_id, "fecha": a.fecha.isoformat(), "muestras": h.samples}
+                                                 for h, a in db.execute(select(ActivityHeartRate, ActividadManual).join(ActividadManual, ActividadManual.id == ActivityHeartRate.actividad_id)
+                                                                        .where(ActividadManual.usuario_id == u.id).order_by(ActividadManual.id))],
+        "frecuencia_cardiaca_reposo.json": [{"fecha": r.fecha.isoformat(), "bpm": r.bpm, "fuente": r.fuente} for r in
+                                            db.scalars(select(RestingHeartRate).where(RestingHeartRate.usuario_id == u.id).order_by(RestingHeartRate.fecha))],
+        "diagnosticos_fuentes.json": [{"fuente": d.fuente, "datos": d.datos, "fecha": _fecha(d.creado)} for d in sources_store.diagnostics_of(db, u.id)],
         "historial_cambios.json": [{"fecha": _fecha(c.fecha), "via": c.via, "hecho_por_ti": c.autor_id == u.id,
                                     "descripcion": c.descripcion, "antes": c.antes, "despues": c.despues}
                                    for c in db.scalars(select(Cambio).where(Cambio.atleta_id == u.id).order_by(Cambio.id))],
@@ -136,7 +143,7 @@ def borrar_cuenta(db: Session, u: Usuario, registrar: bool = True) -> None:
     db.execute(sa.delete(Invitacion).where(Invitacion.creada_por == uid))
     salidas.borrar_rutas_de(db, uid)
     for modelo in (CacheData, LigaLogin, CodigoLogin, Sesion, Consentimiento, DatoGarmin, FotoPerfil, Subida, Ajustes, Plan, InBody, ActividadManual,
-                   AvisoOculto, Sincronizacion, Logro, SuscripcionPush, Dispositivo, NotificacionApagada, NotificacionEnviada, Lectura, LecturaInbody, FormatoVisto, VestuarioPuesto, Premio, PremioKm, UsoDiario):
+                   AvisoOculto, Sincronizacion, Logro, SuscripcionPush, Dispositivo, NotificacionApagada, NotificacionEnviada, Lectura, LecturaInbody, FormatoVisto, VestuarioPuesto, Premio, PremioKm, UsoDiario, RestingHeartRate, SourceDiagnostic):
         db.execute(sa.delete(modelo).where(modelo.usuario_id == uid))
     db.delete(u)
     if registrar:   # `cuentas_borradas` cuenta personas que se fueron; las que nunca entraron (limpieza) no cuentan

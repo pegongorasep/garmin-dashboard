@@ -318,6 +318,7 @@ class InBody(Base):
 class ActividadManual(Base):
     """Actividad registrada a mano (E4). La nota es privada: la ven la persona y su coach, nunca el motor ni los grupos."""
     __tablename__ = "actividades_manuales"
+    __table_args__ = (sa.UniqueConstraint("usuario_id", "origen", "source_id", name="uq_actividad_fuente"),)
     id: Mapped[int] = mapped_column(primary_key=True)
     usuario_id: Mapped[int] = mapped_column(sa.ForeignKey("usuarios.id"), index=True)
     fecha: Mapped[date] = mapped_column(sa.Date)
@@ -326,6 +327,8 @@ class ActividadManual(Base):
     duracion_s: Mapped[int] = mapped_column()
     esfuerzo: Mapped[int | None] = mapped_column()
     fc_prom: Mapped[int | None] = mapped_column()
+    fc_max: Mapped[int | None] = mapped_column()   # only from phone sources (web/sources)
+    source_id: Mapped[str | None] = mapped_column(sa.String(128))   # id in the source (Health Connect / Apple Health); with `origen` = hc | apple
     nota: Mapped[str | None] = mapped_column(sa.String(280))
     sesion: Mapped[str | None] = mapped_column(sa.String(40))   # id de la sesión del plan que eligió (solo correr); None = la app decide
     origen: Mapped[str] = mapped_column(sa.String(10), default="mano", server_default="mano")   # «mano» o «app» (salida con GPS)
@@ -344,6 +347,35 @@ class RutaSalida(Base):
     actividad_id: Mapped[int] = mapped_column(sa.ForeignKey("actividades_manuales.id"), unique=True)
     puntos: Mapped[list] = mapped_column(sa.JSON)
     resumen: Mapped[dict | None] = mapped_column(sa.JSON)   # lo que respondió el servidor (y la zona), para repetir la respuesta
+
+
+class ActivityHeartRate(Base):
+    """Heart-rate samples [[seconds_from_start, bpm], ...] of a phone-source activity. Private: never in data.json, feed, groups or coach."""
+    __tablename__ = "activity_heart_rate"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    actividad_id: Mapped[int] = mapped_column(sa.ForeignKey("actividades_manuales.id"), unique=True)
+    samples: Mapped[list] = mapped_column(sa.JSON)
+
+
+class RestingHeartRate(Base):
+    """Resting heart rate per person per day, from a phone source."""
+    __tablename__ = "resting_heart_rate"
+    __table_args__ = (sa.UniqueConstraint("usuario_id", "fecha"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    usuario_id: Mapped[int] = mapped_column(sa.ForeignKey("usuarios.id", ondelete="CASCADE"), index=True)
+    fecha: Mapped[date] = mapped_column(sa.Date)
+    bpm: Mapped[int] = mapped_column()
+    fuente: Mapped[str] = mapped_column(sa.String(10))
+
+
+class SourceDiagnostic(Base):
+    """Small whitelisted diagnostic dict sent with each upload; only the last few per person are kept (`web.cli diagnostico-fuentes`)."""
+    __tablename__ = "source_diagnostics"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    usuario_id: Mapped[int] = mapped_column(sa.ForeignKey("usuarios.id", ondelete="CASCADE"), index=True)
+    fuente: Mapped[str] = mapped_column(sa.String(10))
+    datos: Mapped[dict] = mapped_column(sa.JSON)
+    creado: Mapped[datetime] = mapped_column(default=ahora)
 
 
 class Cambio(Base):

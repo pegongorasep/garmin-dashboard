@@ -41,6 +41,8 @@ def main(argv=None, settings=None, motor=None) -> int:
     p.add_argument("--ensayo", action="store_true", help="no manda ni guarda nada: solo cuenta a quién avisaría")
     p = sub.add_parser("notificar-domingo", help="aviso «Tu semana» del domingo a las 19:00 locales de cada quien (idempotente por semana); imprime solo cuentas")
     p.add_argument("--ensayo", action="store_true", help="no manda ni guarda nada: solo cuenta a quién avisaría")
+    p = sub.add_parser("diagnostico-fuentes", help="imprime los últimos diagnósticos que subió la app de una cuenta (Health Connect / Apple Salud)")
+    p.add_argument("correo")
     sub.add_parser("premios-reporte", help="cuántas personas alcanzarían cada premio de baile por zona con sus km de hoy (anónimo; no escribe nada)")
     sub.add_parser("limpiar-cuentas", help="borra las cuentas que nunca entraron (sin verificar, de más de 24 h); imprime cuántas")
     args = ap.parse_args(argv)
@@ -56,6 +58,14 @@ def main(argv=None, settings=None, motor=None) -> int:
             print("(una sola vez, vence en 14 días)", file=sys.stderr)
         elif args.cmd == "limpiar-cuentas":
             print(f"Cuentas sin verificar borradas: {cuentas_limpieza.limpiar_sin_verificar(db)}")
+        elif args.cmd == "diagnostico-fuentes":
+            from .sources import store as sources_store
+            u = auth.buscar_por_correo(db, args.correo)
+            if u is None:
+                print(f"No hay cuenta con {args.correo}", file=sys.stderr)
+                return 1
+            for d in sources_store.diagnostics_of(db, u.id):
+                print(json.dumps({"fuente": d.fuente, "fecha": d.creado.isoformat(timespec="seconds"), **d.datos}, ensure_ascii=False))
         elif args.cmd == "premios-reporte":
             from . import premios
             print(premios.reporte(db))

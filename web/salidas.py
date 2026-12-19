@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from dashboard.metricas import salida as mt_salida
 
 from . import hora
-from .modelos import ActividadManual, DatoGarmin, RutaSalida, ahora
+from .modelos import ActividadManual, ActivityHeartRate, DatoGarmin, RutaSalida, ahora
 
 MAX_PUNTOS = 50_000
 MAX_PAUSAS = 1_000
@@ -135,9 +135,11 @@ def ocultar_duplicados(db: Session, usuario_id: int) -> None:
 
 def borrar_ruta(db: Session, actividad_id: int) -> None:
     db.execute(sa.delete(RutaSalida).where(RutaSalida.actividad_id == actividad_id))
+    db.execute(sa.delete(ActivityHeartRate).where(ActivityHeartRate.actividad_id == actividad_id))   # phone-source samples (web/sources)
 
 
 def borrar_rutas_de(db: Session, usuario_id: int) -> None:
     """Todas las rutas de una persona (al borrar o reiniciar su cuenta)."""
     ids = select(ActividadManual.id).where(ActividadManual.usuario_id == usuario_id)
     db.execute(sa.delete(RutaSalida).where(RutaSalida.actividad_id.in_(ids)))
+    db.execute(sa.delete(ActivityHeartRate).where(ActivityHeartRate.actividad_id.in_(ids)))
