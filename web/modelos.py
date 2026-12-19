@@ -545,6 +545,22 @@ class VestuarioPuesto(Base):
     actualizado: Mapped[datetime] = mapped_column(sa.DateTime, default=ahora, onupdate=ahora)
 
 
+class Premio(Base):
+    """A prize won in a zone (docs/PLAN_BAILES.md): `clave` = baile1|baile2|baile3|mascota|oro. Never deleted. `fecha` = the day it was won;
+    `eleccion` = the pet chosen (only for mascota, null until chosen, then forever); `avisado` = whether its notices are already handled (B7).
+    The row (zona «_», clave «inicio») marks that the person was already revised once (the silent backfill at launch)."""
+    __tablename__ = "premios"
+    __table_args__ = (sa.UniqueConstraint("usuario_id", "zona", "clave"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    usuario_id: Mapped[int] = mapped_column(sa.ForeignKey("usuarios.id", ondelete="CASCADE"), index=True)
+    zona: Mapped[str] = mapped_column(sa.String(20))
+    clave: Mapped[str] = mapped_column(sa.String(10))
+    fecha: Mapped[date] = mapped_column(sa.Date)
+    eleccion: Mapped[str | None] = mapped_column(sa.String(20), nullable=True)
+    avisado: Mapped[bool] = mapped_column(default=False, server_default=sa.false())
+    creado: Mapped[datetime] = mapped_column(sa.DateTime, default=ahora)
+
+
 class PasoLugar(Base):
     """La fecha en que una persona pasó por un lugar de Tu viaje (id del yaml), una por lugar, ruta y origen (`clave` como en `Sello`).
     Se conserva aunque se borre la corrida o el grupo. Hoy no se muestra ni sale por la API (solo en «descargar mis datos»)."""

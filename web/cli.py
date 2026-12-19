@@ -41,6 +41,7 @@ def main(argv=None, settings=None, motor=None) -> int:
     p.add_argument("--ensayo", action="store_true", help="no manda ni guarda nada: solo cuenta a quién avisaría")
     p = sub.add_parser("notificar-domingo", help="aviso «Tu semana» del domingo a las 19:00 locales de cada quien (idempotente por semana); imprime solo cuentas")
     p.add_argument("--ensayo", action="store_true", help="no manda ni guarda nada: solo cuenta a quién avisaría")
+    sub.add_parser("premios-reporte", help="cuántas personas alcanzarían cada premio de baile por zona con sus km de hoy (anónimo; no escribe nada)")
     sub.add_parser("limpiar-cuentas", help="borra las cuentas que nunca entraron (sin verificar, de más de 24 h); imprime cuántas")
     args = ap.parse_args(argv)
 
@@ -55,6 +56,9 @@ def main(argv=None, settings=None, motor=None) -> int:
             print("(una sola vez, vence en 14 días)", file=sys.stderr)
         elif args.cmd == "limpiar-cuentas":
             print(f"Cuentas sin verificar borradas: {cuentas_limpieza.limpiar_sin_verificar(db)}")
+        elif args.cmd == "premios-reporte":
+            from . import premios
+            print(premios.reporte(db))
         elif args.cmd == "crear-admin":
             u = auth.crear_admin(db, args.correo)
             if args.github_owner:

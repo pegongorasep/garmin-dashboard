@@ -1,0 +1,138 @@
+"""Prizes per zone (docs/PLAN_BAILES.md B2): km in each zone, the stored prizes and their revision. No routes yet.
+
+Km in a zone = personal viaje km in that zone + km of every GROUP viaje in that zone the person belongs to (any member's km, but only
+what was run since the person joined, `MiembroGrupo.unido`). Three groups in the same zone count three times. Personal tramos keep their
+zone after `viaje_estado.cambiar_pais` because the zone comes from each tramo's route, not from `Viaje.pais`.
+Clipping group km to «since I joined»: a tramo that began on/after the join day counts whole; one that began before is counted as its km
+(the fixed km, or the live ones) minus what its own activities added before the join day (`eventos_netos`, same discount rules as Tu viaje).
+That is exact for open tramos and for tramos closed after joining; a tramo closed before joining comes out 0 (its fixed km are all pre-join).
+Known approximation: `unido` is a UTC instant, so the join day is its UTC date.
+Prizes are never deleted or downgraded. The row (zona «_», clave «inicio») is a per-person mark: the first revision of a person stores what
+they already qualify for with `avisado=True` (silent backfill at launch); later ones with `avisado=False` (B7 sends the notices)."""
+import logging
+from datetime import date
+
+import sqlalchemy as sa
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+import viaje as datos_viaje
+from dashboard import premios as motor
+from dashboard import viaje as v
+
+from . import viaje_km
+from .modelos import MiembroGrupo, PasoLugar, Premio, Sello, Usuario, Viaje, ViajeTramo
+
+log = logging.getLogger(__name__)
+MARCA_ZONA, MARCA_CLAVE = "_", "inicio"   # the per-person «already revised once» row
+CLAVES_TODAS = motor.CLAVES + ("oro",)
+
+
+def _zona_de(ruta_id: str, grupo: bool) -> str | None:
+    return datos_viaje.buscar_ruta(ruta_id, grupo=grupo)[0]
+
+
+def km_por_zona(db: Session, uid: int) -> dict[str, float]:
+    """{zone: km} as defined in the module docstring. A fixed number of queries (personal tramos, group tramos, 2 for activities)."""
+    propios = db.scalars(sa.select(ViajeTramo).join(Viaje, Viaje.id == ViajeTramo.viaje_id).where(Viaje.usuario_id == uid)).all()
+    de_grupo = db.execute(sa.select(ViajeTramo, MiembroGrupo.unido).join(Viaje, Viaje.id == ViajeTramo.viaje_id).join(
+        MiembroGrupo, sa.and_(MiembroGrupo.grupo_id == Viaje.grupo_id, MiembroGrupo.usuario_id == uid))).all()
+    trabajos = [(t, False, None) for t in propios] + [(t, True, unido.date()) for t, unido in de_grupo]
+    de = lambda t, grupo: t.usuario_id if grupo else uid   # noqa: E731 - whose activities fill the tramo (None: deleted account)
+    gente = {de(t, g) for t, g, _ in trabajos} - {None}
+    desdes = [t.desde for t, _, _ in trabajos]
+    acts = viaje_km.de_personas(db, gente, min(desdes)) if desdes else {}
+    km: dict[str, float] = {}
+    for t, grupo, unido in trabajos:
+        zona = _zona_de(t.ruta, grupo)
+        if zona is None:
+            continue
+        mias = v.sin_previo(acts.get(de(t, grupo), []), t.desde, t.previo_km)
+        total = v.km_tramo(mias, t.desde, t.descuento_km, t.km_fijo)
+        if grupo and t.desde < unido:
+            antes = sum(k for f, k in v.eventos_netos(mias, t.desde, t.descuento_km) if f < unido)
+            total = max(0.0, total - antes)
+        km[zona] = km.get(zona, 0.0) + total
+    return {z: round(k, 3) for z, k in km.items()}
+
+
+def _alcanzados_todas(db: Session, uid: int) -> dict[str, set]:
+    """{zone: ids of the places reached}: places passed (`PasoLugar`, personal and group) and destinations of the routes with a stamp."""
+    out: dict[str, set] = {}
+    for pais, lugar in db.execute(sa.select(PasoLugar.pais, PasoLugar.lugar).where(PasoLugar.usuario_id == uid)):
+        out.setdefault(pais, set()).add(lugar)
+    for pais, ruta, clave in db.execute(sa.select(Sello.pais, Sello.ruta, Sello.clave).where(Sello.usuario_id == uid, Sello.idas >= 1)):
+        _, r = datos_viaje.buscar_ruta(ruta, grupo=clave != "p")
+        if r is not None:
+            out.setdefault(pais, set()).add(r["paradas"][-1]["id"])
+    return out
+
+
+def alcanzados(db: Session, uid: int, zona: str) -> set:
+    """Ids of the places of the zone the person reached, personal or group."""
+    return _alcanzados_todas(db, uid).get(zona, set())
+
+
+def calificados(db: Session, uid: int) -> dict[str, list[str]]:
+    """{zone: [claves]} the person qualifies for now (km prizes and gold), without writing anything."""
+    km, vistos = km_por_zona(db, uid), _alcanzados_todas(db, uid)
+    return {z: motor.ganados(z, km.get(z, 0.0)) + (["oro"] if motor.sello_oro(z, vistos.get(z, ())) else []) for z in datos_viaje.PAISES}
+
+
+def ganados_de(db: Session, uid: int, zona: str) -> dict[str, Premio]:
+    """{clave: Premio} stored for the person in the zone."""
+    return {p.clave: p for p in db.scalars(sa.select(Premio).where(Premio.usuario_id == uid, Premio.zona == zona, Premio.clave.in_(CLAVES_TODAS)))}
+
+
+def _insertar(db: Session, uid: int, zona: str, clave: str, hoy: date, avisado: bool) -> Premio | None:
+    """One row in a savepoint; None if another request inserted it first."""
+    try:
+        with db.begin_nested():
+            p = Premio(usuario_id=uid, zona=zona, clave=clave, fecha=hoy, avisado=avisado)
+            db.add(p)
+        return p
+    except IntegrityError:
+        return None
+
+
+def revisar(db: Session, uid: int, hoy: date) -> list[Premio]:
+    """Stores the prizes the person now qualifies for and has not got (never deletes) and returns the new ones. Does not commit.
+    Silent backfill on the person's first revision (see the module docstring)."""
+    ya = set(db.execute(sa.select(Premio.zona, Premio.clave).where(Premio.usuario_id == uid)).all())
+    primera = (MARCA_ZONA, MARCA_CLAVE) not in ya
+    nuevos = []
+    for zona, claves in calificados(db, uid).items():
+        for clave in claves:
+            if (zona, clave) not in ya and (p := _insertar(db, uid, zona, clave, hoy, avisado=primera)) is not None:
+                nuevos.append(p)
+    if primera:
+        _insertar(db, uid, MARCA_ZONA, MARCA_CLAVE, hoy, avisado=True)
+    return nuevos
+
+
+def revisar_tras_actividad(db: Session, usuario_id: int, hoy: date) -> None:
+    """Called where a saved activity revises the viajes (`avisos.avisar_actividad`): revises the person and every member of their groups
+    that have a viaje (their km count for all of them). Commits; a failure only logs and never reaches the caller."""
+    try:
+        grupos = sa.select(MiembroGrupo.grupo_id).where(MiembroGrupo.usuario_id == usuario_id)
+        otros = db.scalars(sa.select(MiembroGrupo.usuario_id).join(Viaje, Viaje.grupo_id == MiembroGrupo.grupo_id).where(
+            MiembroGrupo.grupo_id.in_(grupos))).all()
+        for uid in sorted({usuario_id, *otros}):
+            revisar(db, uid, hoy)
+        db.commit()
+    except Exception:   # noqa: BLE001 - prizes never break a save
+        log.exception("premios: revisión de %s", usuario_id)
+        db.rollback()
+
+
+def reporte(db: Session) -> str:
+    """Anonymous table for `web.cli premios-reporte`: per zone, how many people reach each prize with their current km. Writes nothing."""
+    cuentas: dict[str, dict[str, int]] = {z: dict.fromkeys(CLAVES_TODAS, 0) for z in datos_viaje.PAISES}
+    personas = db.scalars(sa.select(Usuario.id).where(Usuario.borrado.is_(None))).all()
+    for uid in personas:
+        for zona, claves in calificados(db, uid).items():
+            for c in claves:
+                cuentas[zona][c] += 1
+    filas = [f"{'zona':<18}" + "".join(f"{c:>9}" for c in CLAVES_TODAS)]
+    filas += [f"{z:<18}" + "".join(f"{n[c]:>9}" for c in CLAVES_TODAS) for z, n in cuentas.items()]
+    return "\n".join([*filas, f"personas: {len(personas)}"])

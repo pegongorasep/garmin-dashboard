@@ -14,7 +14,7 @@ from dashboard import i18n
 
 from .atleta import crudo_de
 from .db import deshacer
-from . import grupos, hora, menciones, permisos, push
+from . import grupos, hora, menciones, permisos, premios, push
 from .modelos import Cambio, ChatLeido, Comentario, Grupo, MiembroGrupo, NotificacionEnviada, Usuario, ahora
 
 log = logging.getLogger("web.avisos")
@@ -463,6 +463,7 @@ def avisar_actividad(db, request, u: Usuario, acts: list) -> None:
             return
         hoy = hora.hoy_de(st.reloj, crudo_de(db, u) or {})
         chat_actividades(db, u, acts, hoy)
+        premios.revisar_tras_actividad(db, u.id, hoy)   # dances B2: stored prizes (never raises)
         if not st.settings.cookie_segura:
             return
         ciudades(db, st.settings, u, acts, hoy, st.mandar_push)

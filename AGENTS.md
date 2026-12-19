@@ -61,6 +61,7 @@ Imports: siempre de paquete (`from dashboard.metricas import semana`, `from plan
 - App nativa, monito: `app_monito.py` (`GET /api/app/monito`: hash y paquete de archivos de `site/` para la salida sin red; `site/monito_salida.html|js`, `AhiMonito.poner`; docs/CONTRATO_APP.md).
 - Atleta: `atleta.py` (sin rutas: `resolver`, `prefijo`, `crudo_de`, `plan_guardado`; el «hoy» de una persona es `hora.hoy_de`).
 - Fotos del chat: `fotos_chat.py` (recodifica y guarda; bucket privado `FOTOS_BUCKET` o `FOTOS_DIR` local; `chat.py` las recibe y sirve).
+- Premios (bailes, mascotas, sello de oro; `docs/PLAN_BAILES.md`): `premios.py` (sin rutas: `km_por_zona` personal + grupos desde `unido`, `revisar` guarda en `premios` lo ganado sin borrar nunca, `ganados_de`; se llama desde `avisos.avisar_actividad`; CLI `premios-reporte`).
 - Actividad: `actividad_web.py`, `manual.py`, `semana_plan.py`, `logros.py`.
 - Social: `grupos.py`, `grupos_resumen.py`, `feed.py` (feed de actividades de corridas y perfiles, reacciones y comentarios), `persona.py`, `chat.py` (chat por grupo, solo miembros).
 - Coach y MCP: `coach.py`, `oauth.py`, `mcp_servidor.py` (`/mcp`).
