@@ -216,18 +216,11 @@ def pull_historial(c: Client, desde: str | None = None) -> list:
         start += page
 
 
-def detalle_serie(c: Client, key: str) -> dict | None:
+def detalle_serie(c: Client, key: str) -> dict:
     """Serie de la actividad desde el .fit original (descarga oficial, un ZIP): ritmo de cada km (para carreras) y
-    [seg, metros, fc] cada 5 s. Del .fit solo se leen tiempo, distancia y FC: nada de GPS ni lo demás."""
-    try:
-        zip_bytes = c.get_bytes(f"/download-service/files/activity/{key}")
-    except requests.HTTPError as e:
-        # Garmin sometimes has no file for an activity (just recorded, manual, imported): 404. Skip the series.
-        if getattr(e.response, "status_code", None) != 404:
-            raise
-        print("[garmin] activity without a .fit file (404): pending, asked again in the next syncs", flush=True)
-        return None
-    registros = m_corridas.registros_de_fit(_registros_fit(zip_bytes))
+    [seg, metros, fc] cada 5 s. Del .fit solo se leen tiempo, distancia y FC: nada de GPS ni lo demás.
+    Cualquier fallo (HTTP, ZIP, FIT) se propaga: `pull_activity_details` deja la actividad pendiente."""
+    registros = m_corridas.registros_de_fit(_registros_fit(c.get_bytes(f"/download-service/files/activity/{key}")))
     return {"ritmos_km": m_corridas.ritmos_km_de_registros(registros), "serie": m_corridas.serie_de_registros(registros)}
 
 
@@ -305,9 +298,10 @@ def pull_activity_details(c: Client, activities: list, avance=None) -> dict:
             continue
         try:
             nuevo = _detalle(c, key, es_corrida, carrera)
-        except requests.HTTPError as e:
+        except Exception as e:   # noqa: BLE001 - one activity must not stop the sync (KeyRechazada is SystemExit: passes)
             if not es_429(e):
-                raise
+                _pendiente(e, key, cache, out, hoy)
+                continue
             frenado = True
             _suma("faltan")
             print(f"[garmin] Garmin sigue frenando: faltan detalles de {len(con_detalle) - i + 1} actividades, van en la siguiente corrida", flush=True)
@@ -317,6 +311,17 @@ def pull_activity_details(c: Client, activities: list, avance=None) -> dict:
         out[key] = nuevo
     path.write_text(json.dumps(out, separators=(",", ":")))   # compacto: la serie de FC es larga
     return out
+
+
+def _pendiente(e: Exception, key: str, cache: dict, out: dict, hoy: date) -> None:
+    """A failed fetch of one activity: all or nothing. Keeps what was cached (never a partial detail), marks it pending
+    (asked again for 7 days, `detalle_vigente`) and logs only the error class: no ids, names or messages."""
+    estado = getattr(getattr(e, "response", None), "status_code", None)
+    if estado == 401:
+        raise e   # the token itself is bad: not an activity problem, the sync fails loudly
+    _suma("pendientes")
+    print(f"[garmin] one activity detail failed ({type(e).__name__}{f' {estado}' if estado else ''}): pending", flush=True)
+    out[key] = {**cache.get(key, {}), "pendiente_desde": hoy.isoformat()}
 
 
 def _detalle(c: Client, key: str, es_corrida: bool, carrera: bool) -> dict:
@@ -330,10 +335,9 @@ def _detalle(c: Client, key: str, es_corrida: bool, carrera: bool) -> dict:
     if es_corrida:
         out["splits"] = tramos(detalle)
         extra = detalle_serie(c, key)
-        if extra is not None:   # None = Garmin had no series yet: the key stays out, so it is pending
-            out["serie"] = extra["serie"]
-            if carrera:
-                out["ritmos_km"] = extra["ritmos_km"]
+        out["serie"] = extra["serie"]
+        if carrera:
+            out["ritmos_km"] = extra["ritmos_km"]
     return out
 
 

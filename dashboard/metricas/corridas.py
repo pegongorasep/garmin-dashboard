@@ -54,11 +54,13 @@ def detalle_vigente(entrada, es_corrida: bool, es_carrera: bool = False, recient
     el ritmo por km). Sin RPE solo se vuelve a pedir en los últimos 7 días (`reciente`): Pedro puede ponerlo después."""
     if not entrada:
         return False
+    if "pendiente_desde" in entrada:   # a failed fetch (garmin_connect): asked again in each sync for 7 days, then left as is
+        return not reciente
     if entrada.get("rpe") is None and reciente:
         return False
     if "pulso" not in entrada:      # detalle viejo, sin el sensor de pulso: se vuelve a pedir una vez
         return False
-    if es_corrida and not entrada.get("serie") and reciente:   # no series yet (Garmin 404, or an empty one): ask again for 7 days
+    if es_corrida and not entrada.get("serie") and reciente:   # entries cached without series (older versions): ask again for 7 days
         return False
     return (not es_corrida or "splits" in entrada) and (not es_carrera or "ritmos_km" in entrada)
 

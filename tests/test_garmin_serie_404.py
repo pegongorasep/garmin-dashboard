@@ -1,9 +1,8 @@
-import io
-import zipfile
-
 import requests
 
 import garmin_connect
+from ayudas import zip_con_fit
+from dashboard.metricas import corridas
 
 
 class _Resp:
@@ -11,7 +10,7 @@ class _Resp:
         self.status_code = status
 
 
-class _Client:
+class _ClientError:
     def __init__(self, status):
         self.status = status
 
@@ -19,74 +18,60 @@ class _Client:
         raise requests.HTTPError(response=_Resp(self.status))
 
 
-def test_series_404_is_skipped():
-    assert garmin_connect.detalle_serie(_Client(404), "1") is None
-
-
-def test_series_other_errors_still_raise():
-    try:
-        garmin_connect.detalle_serie(_Client(500), "1")
-    except requests.HTTPError:
-        return
-    raise AssertionError("a 500 must still raise")
-
-
-def test_missing_series_is_pending_for_a_week():
-    from dashboard.metricas import corridas
-    sin_serie = {"rpe": 5, "pulso": "banda", "splits": []}
-    assert not corridas.detalle_vigente(sin_serie, True, reciente=True)      # asked again
-    assert corridas.detalle_vigente(sin_serie, True, reciente=False)         # after 7 days, left as is
-    assert not corridas.detalle_vigente({**sin_serie, "serie": []}, True, reciente=True)
-    assert corridas.detalle_vigente({**sin_serie, "serie": [[0, 0, 100]]}, True, reciente=True)
-
-
-def _zip(nombre="a.fit", datos=b"x"):
-    buf = io.BytesIO()
-    with zipfile.ZipFile(buf, "w") as z:
-        z.writestr(nombre, datos)
-    return buf.getvalue()
+def test_download_errors_propagate_so_the_activity_stays_pending():
+    for status in (404, 500):
+        try:
+            garmin_connect.detalle_serie(_ClientError(status), "1")
+        except requests.HTTPError:
+            continue
+        raise AssertionError("an HTTP error must propagate")
 
 
 class _ClientZip:
     def get_bytes(self, path, params=None):
         assert path == "/download-service/files/activity/7"
-        return _zip()
+        return zip_con_fit(60, 4.0, 150)
 
 
-def test_detalle_serie_from_zip(monkeypatch):
-    seen = {}
-
-    class FakeDecoder:
-        def __init__(self, stream):
-            pass
-
-        def read(self, **kw):
-            base = __import__("datetime").datetime(2026, 1, 1, tzinfo=__import__("datetime").timezone.utc)
-            td = __import__("datetime").timedelta
-            recs = [{"timestamp": base + td(seconds=i), "distance": i * 4.0, "heart_rate": 140,
-                     "position_lat": 1, "position_long": 2} for i in range(0, 501)]
-            seen["kw"] = kw
-            return {"record_mesgs": recs}, []
-
-    import garmin_fit_sdk
-    monkeypatch.setattr(garmin_fit_sdk, "Decoder", FakeDecoder)
+def test_detalle_serie_from_a_real_fit_without_gps():
     r = garmin_connect.detalle_serie(_ClientZip(), "7")
-    assert r["ritmos_km"] == [250, 250]
-    assert len(r["serie"]) == 101 and r["serie"][1] == [5, 20, 140]
+    assert len(r["serie"]) == 13 and r["serie"][1] == [5, 20, 150]
+    assert r["ritmos_km"] == []   # 240 m only
     assert "position" not in str(r)
 
 
-def test_detalle_serie_decode_errors_raise(monkeypatch):
-    import pytest
-    import garmin_fit_sdk
+def test_detalle_serie_km_paces():
+    class C:
+        def get_bytes(self, path, params=None):
+            return zip_con_fit(500, 4.0)
+    assert garmin_connect.detalle_serie(C(), "7")["ritmos_km"] == [250, 250]
 
-    class Bad:
-        def __init__(self, s):
-            pass
 
-        def read(self, **kw):
-            return {}, ["boom"]
+def test_fit_without_heart_rate_gives_empty_series():
+    class C:
+        def get_bytes(self, path, params=None):
+            return zip_con_fit(20, 3.0, None)
+    assert garmin_connect.detalle_serie(C(), "7")["serie"] == []
 
-    monkeypatch.setattr(garmin_fit_sdk, "Decoder", Bad)
-    with pytest.raises(ValueError):
-        garmin_connect.detalle_serie(_ClientZip(), "7")
+
+def test_pending_marker_is_asked_again_for_a_week_only():
+    marca = {"rpe": 5, "pulso": "banda", "splits": [], "serie": [[0, 0, 1]], "pendiente_desde": "2026-12-18"}
+    assert not corridas.detalle_vigente(marca, True, reciente=True)        # asked again in each sync
+    assert corridas.detalle_vigente(marca, True, reciente=False)           # after 7 days, left as is
+    assert not corridas.detalle_vigente({"pendiente_desde": "2026-12-18"}, False, reciente=True)
+    assert corridas.detalle_vigente({"pendiente_desde": "2026-12-01"}, True, reciente=False)
+    assert not corridas.detalle_vigente(None, True, reciente=False)        # never fetched: fetched once
+
+
+def test_old_entries_without_series_are_still_asked_again_when_recent():
+    sin_serie = {"rpe": 5, "pulso": "banda", "splits": []}
+    assert not corridas.detalle_vigente(sin_serie, True, reciente=True)
+    assert corridas.detalle_vigente(sin_serie, True, reciente=False)
+    assert not corridas.detalle_vigente({**sin_serie, "serie": []}, True, reciente=True)
+    assert corridas.detalle_vigente({**sin_serie, "serie": [[0, 0, 100]]}, True, reciente=True)
+
+
+def test_paquete_drops_the_pending_marker():
+    from dashboard import paquete
+    out = paquete._detalles({"1": {"pendiente_desde": "2026-12-18"}, "2": {"rpe": 3, "pendiente_desde": "x"}}, "salt")
+    assert all("pendiente_desde" not in v for v in out.values()) and sorted(map(len, out.values())) == [0, 1]

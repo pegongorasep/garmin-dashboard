@@ -585,3 +585,19 @@ class ConSecretos(Falsa):
             from web.github_app import GitHubError
             raise GitHubError(500, "x")
         return [{"name": n, "updated_at": None} for n in self.secs]
+
+
+def zip_con_fit(segundos: int = 40, metros_por_s: float = 3.0, fc: int | None = 140) -> bytes:
+    """A ZIP holding a tiny hand-built .fit (record messages with timestamp, distance and heart_rate only: no GPS)."""
+    import io
+    import struct
+    import zipfile
+    cuerpo = struct.pack("<BBBHB", 0x40, 0, 0, 20, 3)                       # definition of `record` (global msg 20)
+    cuerpo += bytes([253, 4, 0x86, 5, 4, 0x86, 3, 1, 0x02])                 # timestamp u32, distance u32, heart_rate u8
+    for s in range(segundos + 1):
+        cuerpo += struct.pack("<BIIB", 0, 1_100_000_000 + s, round(s * metros_por_s * 100), 255 if fc is None else fc)
+    cab = struct.pack("<BBHI4sH", 14, 0x10, 2100, len(cuerpo), b".FIT", 0)
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr("1_ACTIVITY.fit", cab + cuerpo + b"\x00\x00")
+    return buf.getvalue()

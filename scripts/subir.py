@@ -63,7 +63,7 @@ CAMPOS_REGISTRO = {
     "http": _ent(100, 599),
     "ruta": _rx(r"(?:/[A-Za-z0-9_.\-]{1,40}){1,8}", 120),
     "lugar": _rx(r"[A-Za-z0-9_]{1,40}\.py:[0-9]{1,5}", 60),
-    "actividades": _ent(0, 100000), "detalles": _ent(0, 100000), "faltan": _ent(0, 100000),
+    "actividades": _ent(0, 100000), "detalles": _ent(0, 100000), "faltan": _ent(0, 100000), "pendientes": _ent(0, 100000),
     "esperas_429": _ent(0, 100000), "esperas_5xx": _ent(0, 100000),
     "segundos": _ent(0, 86400), "subida_http": _ent(100, 599),
     "subida": lambda v: v in (SUBIDO, NO_VINCULADO, FALLO),
@@ -114,7 +114,7 @@ def _anota_bajada(inicio: float, reloj, e: BaseException | None = None) -> None:
     """Lo que dejó garmin_connect (RESUMEN) más, si falló, la clase del error, su código HTTP y el lugar. Nunca el mensaje."""
     try:
         g = getattr(sys.modules.get("garmin_connect"), "RESUMEN", None) or {}
-        campos = {k: g.get(k) for k in ("paso", "actividades", "detalles", "faltan", "esperas_429", "esperas_5xx", "ruta")}
+        campos = {k: g.get(k) for k in ("paso", "actividades", "detalles", "faltan", "pendientes", "esperas_429", "esperas_5xx", "ruta")}
         campos["segundos"] = int(reloj() - inicio)
         if e is not None:
             campos.update(error=type(e).__name__, http=getattr(getattr(e, "response", None), "status_code", None),

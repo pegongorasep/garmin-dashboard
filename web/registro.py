@@ -43,7 +43,7 @@ CAMPOS = {   # campo -> regla; un valor que no la cumple se descarta
     "http": _entero(100, 599),
     "ruta": _patron(r"(?:/[A-Za-z0-9_.\-]{1,40}){1,8}", 120),            # camino de Garmin sin consulta, dígitos vueltos N
     "lugar": _patron(r"[A-Za-z0-9_]{1,40}\.py:[0-9]{1,5}", 60),          # archivo.py:línea del motor
-    "actividades": _entero(0, MAX_CUENTA), "detalles": _entero(0, MAX_CUENTA), "faltan": _entero(0, MAX_CUENTA),
+    "actividades": _entero(0, MAX_CUENTA), "detalles": _entero(0, MAX_CUENTA), "faltan": _entero(0, MAX_CUENTA), "pendientes": _entero(0, MAX_CUENTA),
     "esperas_429": _entero(0, MAX_CUENTA), "esperas_5xx": _entero(0, MAX_CUENTA),
     "segundos": _entero(0, 86400), "subida_http": _entero(100, 599),
     "subida": _de("subido", "no_vinculado", "fallo"),

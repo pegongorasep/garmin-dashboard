@@ -18,8 +18,8 @@ class ClienteFalso:
                      for i in range(n)]
 
     def get_bytes(self, path, params=None):
-        import requests
-        raise requests.HTTPError(response=type("R", (), {"status_code": 404})())   # no .fit: series stay pending
+        from ayudas import zip_con_fit
+        return zip_con_fit()
 
     def get(self, path, params=None):
         if path.endswith("search/activities"):
@@ -197,17 +197,81 @@ def test_detalles_con_garmin_frenando_siguen_sin_tronar(aislado):
     assert (aislado / "meta.json").exists()
 
 
-def test_detalles_otro_error_si_truena(aislado):
+def test_detalles_otro_error_deja_pendiente_y_sigue(aislado, capsys):
     import requests
 
     class Truena(ClienteFalso):
         def get(self, path, params=None):
-            if "/activity/" in path:
+            if path.endswith("/activity/0"):
                 raise requests.HTTPError("404", response=_Resp(404))
             return super().get(path, params)
 
+    (aislado / "activity_details.json").write_text(json.dumps({"0": {"rpe": 3, "splits": [], "serie": [[0, 0, 1]]}}))
+    gc.main([], cliente=Truena(2))
+    det = json.loads((aislado / "activity_details.json").read_text())
+    assert det["1"]["serie"] and "pendiente_desde" not in det["1"]          # the next activity went on
+    assert det["0"]["rpe"] == 3 and det["0"]["serie"] == [[0, 0, 1]]        # the old entry is kept
+    assert det["0"]["pendiente_desde"] == date.today().isoformat()
+    assert gc.RESUMEN["pendientes"] == 1 and (aislado / "meta.json").exists()
+    assert "one activity detail failed (HTTPError 404): pending" in capsys.readouterr().out
+
+
+def test_detalle_fallido_sin_cache_es_solo_marca_y_no_trae_nada_parcial(aislado):
+    import requests
+
+    class SinFit(ClienteFalso):
+        def get_bytes(self, path, params=None):
+            raise requests.HTTPError("500", response=_Resp(500))
+
+    gc.main([], cliente=SinFit(1))
+    det = json.loads((aislado / "activity_details.json").read_text())
+    assert det == {"0": {"pendiente_desde": date.today().isoformat()}}      # not even the rpe or splits (all or nothing)
+
+
+def test_detalle_con_zip_malo_o_fit_roto_queda_pendiente(aislado):
+    class ZipMalo(ClienteFalso):
+        def get_bytes(self, path, params=None):
+            return b"not a zip"
+
+    gc.main([], cliente=ZipMalo(1))
+    assert "pendiente_desde" in json.loads((aislado / "activity_details.json").read_text())["0"]
+
+
+def test_key_rechazada_si_para_todo(aislado):
+    class Rechaza(ClienteFalso):
+        def get(self, path, params=None):
+            if "/activity/" in path:
+                raise gc.KeyRechazada("no")
+            return super().get(path, params)
+
+    with pytest.raises(gc.KeyRechazada):
+        gc.main([], cliente=Rechaza(1))
+
+
+def test_un_401_no_es_de_una_actividad_y_truena(aislado):
+    import requests
+
+    class SinToken(ClienteFalso):
+        def get(self, path, params=None):
+            if "/activity/" in path:
+                raise requests.HTTPError("401", response=_Resp(401))
+            return super().get(path, params)
+
     with pytest.raises(requests.HTTPError):
-        gc.main([], cliente=Truena(2))
+        gc.main([], cliente=SinToken(1))
+
+
+def test_la_lista_de_actividades_fallida_truena(aislado):
+    import requests
+
+    class SinLista(ClienteFalso):
+        def get(self, path, params=None):
+            if path.endswith("search/activities"):
+                raise requests.HTTPError("500", response=_Resp(500))
+            return super().get(path, params)
+
+    with pytest.raises(requests.HTTPError):
+        gc.main([], cliente=SinLista(1))
 
 
 # --- F2: registro técnico del tubo ---
@@ -379,8 +443,8 @@ class ListaFalsa:
                       "duration": 1800.0} for i, d in enumerate(fechas)]
 
     def get_bytes(self, path, params=None):
-        import requests
-        raise requests.HTTPError(response=type("R", (), {"status_code": 404})())   # no .fit: series stay pending
+        from ayudas import zip_con_fit
+        return zip_con_fit()
 
     def get(self, path, params=None):
         if path.endswith("search/activities"):
