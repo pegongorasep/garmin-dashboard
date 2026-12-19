@@ -1,0 +1,1567 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Bailes y mascotas</title>
+<style>
+/* Sample: dances per zone and level (plain and wearing items) and pets. The monito is the real drawing: site/vestuario.js + site/corredor.js copied verbatim,
+   plus the small `poseH` hook in corredor.js (marked). Colours: site/tokens.css copied verbatim. */
+/* Generado por scripts/tokens.py desde diseno/tokens.json (Ahí la Llevas v2). No lo edites a mano. */
+@font-face {
+  font-family: Lexend;
+  src: url("fuentes/Lexend-latin.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+:root {
+  color-scheme: dark;
+  --space-2: 2px;
+  --space-4: 4px;
+  --space-6: 6px;
+  --space-8: 8px;
+  --space-10: 10px;
+  --space-12: 12px;
+  --space-14: 14px;
+  --space-16: 16px;
+  --space-24: 24px;
+  --radius-card: 20px;
+  --radius-inner: 16px;
+  --radius-control: 12px;
+  --radius-bar: 13px;
+  --radius-pill: 999px;
+  --font-sans: Lexend, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --page: #111a24;
+  --surface: #1a2532;
+  --ink: #e9eef4;
+  --ink-2: #c0cbd8;
+  --muted: #95a4b5;
+  --grid: #2a3746;
+  --ring: rgba(180, 200, 230, 0.10);
+  --accent: #52cfc2;
+  --on-accent: #111a24;
+  --accent-bg: rgba(82, 207, 194, 0.18);
+  --seleccion: rgba(180, 200, 230, 0.20);
+  --pasar: rgba(180, 200, 230, 0.10);
+  --focus: #52cfc2;
+  --z1: #3987e5;
+  --z2: #199e70;
+  --z3: #9085e9;
+  --z4: #e5632f;
+  --z5: #c0417f;
+  --g0: #67655f;
+  --g1: #96948e;
+  --g2: #4590e8;
+  --g3: #2bb89b;
+  --g4: #ee9a2c;
+  --g5: #ee5a54;
+  --serie-1: #3987e5;
+  --serie-2: #d95926;
+  --caminata: #8a8882;
+  --morado: #b79df2;
+  --oro: #fab219;
+  --liston: #ee5a54;
+  --axis: #445468;
+  --sin-dato: #222f3e;
+  --cat-1: #3987e5;
+  --cat-2: #199e70;
+  --cat-3: #9085e9;
+  --cat-4: #c98500;
+  --ok: #0ca30c;
+  --warn: #fab219;
+  --bad: #d03b3b;
+  --on-ok: #ffffff;
+  --on-warn: #0b0b0b;
+  --on-bad: #ffffff;
+  --ok-bg: #12301a;
+  --warn-bg: #33290c;
+  --bad-bg: #3a1717;
+  --bien: #4cc47a;
+  --mal: #f0b43c;
+  --bad-texto: #ff8a80;
+  --viaje-mar: #153a4d;
+  --viaje-mar2: #25566c;
+  --viaje-tierra: #2c5348;
+  --viaje-orilla: #6f6a45;
+  --viaje-mata: #3f7358;
+  --viaje-mata2: #4f8a66;
+  --viaje-camino: #f2f5e6;
+  --viaje-falta: #86a78f;
+  --viaje-rosa: #f08ab2;
+  --viaje-dorado: #ffd257;
+  --viaje-dorado-fondo: #40340c;
+  --viaje-i1: #d8cba8;
+  --viaje-i2: #a08c64;
+  --viaje-i3: #f0b63a;
+  --viaje-i4: #e0614f;
+  --viaje-i5: #5a9be0;
+  --viaje-i6: #eef2f5;
+  --viaje-i7: #58ac66;
+  --viaje-i8: #8a6548;
+  --viaje-g0: #9aa7a2;
+  --viaje-g1: #ff5a4f;
+  --viaje-g2: #ff9f2e;
+  --viaje-g3: #ffe55c;
+  --viaje-g4: #1fc9a4;
+  --viaje-g5: #4ba3ff;
+  --viaje-g6: #7d7bff;
+  --viaje-g7: #c65cf0;
+  --viaje-g8: #ff5fb4;
+  --viaje-g9: #c98a5e;
+  --viaje-g10: #14211e;
+  --viaje-g11: #b4e64c;
+  --viaje-g12: #6fe3f5;
+  --viaje-mono-halo: #ffffff;
+  --viaje-mono-ropa: #2b3358;
+  --viaje-mono-ropa2: #1b2140;
+  --viaje-mono-tenis: #e0503c;
+  --viaje-mono-reloj: #10131c;
+  --viaje-mono-reloj-cara: #f4f6f8;
+  --viaje-obj-paja: #e9d6a3;
+  --viaje-obj-paja2: #f1e2b5;
+  --viaje-obj-paja-borde: #8a6d2a;
+  --viaje-obj-banda: #b5483a;
+  --viaje-obj-flor1: #d6338c;
+  --viaje-obj-flor2: #e45aa6;
+  --viaje-obj-flor3: #b01f73;
+  --viaje-obj-flor-centro: #ffd257;
+  --viaje-obj-delft: #2a62b5;
+  --viaje-obj-delft-borde: #173d78;
+  --viaje-obj-blanco: #f4f7fb;
+  --viaje-obj-gorra: #8fa3b5;
+  --viaje-obj-gorra2: #6f8397;
+  --viaje-obj-gorra-borde: #4d6073;
+  --viaje-obj-tulipan: #e0436c;
+  --viaje-obj-tulipan-borde: #8c1f3d;
+  --viaje-obj-tallo: #3f7358;
+  --viaje-obj-pan: #e0a85a;
+  --viaje-obj-pan-borde: #8a5a1c;
+  --viaje-obj-semilla: #fff6dc;
+  --viaje-obj-cubo: #f2c14e;
+  --viaje-obj-cubo-borde: #9a6f10;
+  --viaje-obj-vidrio: #8fc7e8;
+  --viaje-obj-waffle: #d9993f;
+  --viaje-obj-waffle-borde: #7a4a14;
+  --viaje-obj-waffle-rejilla: #9b5f1c;
+  --viaje-obj-madera: #9a6a3a;
+  --viaje-obj-madera-borde: #5e3d1d;
+  --viaje-obj-cuero: #6e4426;
+  --viaje-obj-cuero-borde: #3d2412;
+  --viaje-obj-mochila: #6f7d3d;
+  --viaje-obj-mochila-borde: #3f4a1d;
+  --viaje-obj-calabaza: #d9a441;
+  --viaje-obj-calabaza-borde: #8a5f14;
+  --viaje-obj-fieltro: #5b3f2c;
+  --viaje-obj-fieltro-borde: #2f1f14;
+  --viaje-obj-capa: #7a5236;
+  --viaje-obj-capa-borde: #45291a;
+  --viaje-obj-concha: #f6e2ae;
+  --viaje-obj-concha-borde: #a7802f;
+  --viaje-esc-alba1: #4457a6;
+  --viaje-esc-alba2: #c9799a;
+  --viaje-esc-alba3: #f9ab78;
+  --viaje-esc-alba4: #ffe3a8;
+  --viaje-esc-tarde1: #1c2150;
+  --viaje-esc-tarde2: #7a3f6d;
+  --viaje-esc-tarde3: #f08a4b;
+  --viaje-esc-tarde4: #ffd27a;
+  --viaje-esc-sol: #fff0b8;
+  --viaje-esc-oro: #ffd75e;
+  --viaje-esc-blanco: #ffffff;
+  --viaje-esc-crema: #fdf3e0;
+  --viaje-esc-sombra: #000000;
+  --viaje-esc-rojo: #e0503c;
+  --viaje-esc-rojo2: #c9412f;
+  --viaje-esc-coral: #ee6a45;
+  --viaje-esc-naranja: #ee8a58;
+  --viaje-esc-amarillo: #f2b640;
+  --viaje-esc-rosa: #e2707f;
+  --viaje-esc-rosa2: #ea6fa4;
+  --viaje-esc-turquesa: #46a79b;
+  --viaje-esc-morado: #7d6bd0;
+  --viaje-esc-pluma: #f7f5f2;
+  --viaje-esc-pluma2: #dedad5;
+  --viaje-esc-piedra: #e9d3a6;
+  --viaje-esc-piedra2: #f1dfb8;
+  --viaje-esc-piedra3: #d6bc8a;
+  --viaje-esc-piedra4: #c9ae7c;
+  --viaje-esc-piedra5: #b8935f;
+  --viaje-esc-piedra6: #a98a5c;
+  --viaje-esc-caliza: #c9a574;
+  --viaje-esc-caliza2: #e3c696;
+  --viaje-esc-ocre: #8f6d43;
+  --viaje-esc-madera: #6b4630;
+  --viaje-esc-oscuro: #5b4636;
+  --viaje-esc-oscuro2: #3a2a1c;
+  --viaje-esc-vino: #4a3346;
+  --viaje-esc-plaza: #cbb59a;
+  --viaje-esc-plaza2: #e6d6bd;
+  --viaje-esc-junta: #b59d80;
+  --viaje-esc-calle: #7d7078;
+  --viaje-esc-selva: #233d2e;
+  --viaje-esc-selva2: #2f5238;
+  --viaje-esc-noche1: #141a42;
+  --viaje-esc-noche2: #2b2d66;
+  --viaje-esc-noche3: #5a4583;
+  --viaje-esc-manana1: #7cc1e8;
+  --viaje-esc-manana2: #bfe3f2;
+  --viaje-esc-manana3: #fdecc8;
+  --viaje-esc-mar1: #4fb3bf;
+  --viaje-esc-mar2: #35959f;
+  --viaje-esc-mar3: #2d3a6e;
+  --viaje-esc-arena: #ecd09a;
+  --viaje-esc-caribe1: #bdf0dc;
+  --viaje-esc-caribe2: #7ddfd2;
+  --viaje-esc-caribe3: #3fc6cd;
+  --viaje-esc-caribe4: #2699c6;
+  --viaje-esc-caribe5: #1f6aad;
+  --viaje-esc-hoja: #3f9a55;
+  --viaje-cred-papel: #f1e8d2;
+  --viaje-cred-borde: #c9b88f;
+  --viaje-cred-tinta: #3b2f22;
+  --viaje-cred-tenue: #6f6048;
+  --viaje-tinta-roja: #a8352b;
+  --viaje-tinta-azul: #2a4f8f;
+  --viaje-tinta-verde: #2f6b4f;
+  --viaje-tinta-morada: #5d3f8f;
+  --shadow-card: 0 0 0 1px rgba(180, 200, 230, 0.10);
+  --shadow-flotante: 0 4px 14px rgba(0, 0, 0, 0.45);
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    color-scheme: light;
+    --page: #eef3f7;
+    --surface: #ffffff;
+    --ink: #1d2a3a;
+    --ink-2: #44546a;
+    --muted: #5e6e80;
+    --grid: #d8e1ea;
+    --ring: rgba(29, 42, 58, 0.07);
+    --accent: #177e75;
+    --on-accent: #ffffff;
+    --accent-bg: rgba(23, 126, 117, 0.12);
+    --seleccion: rgba(29, 42, 58, 0.12);
+    --pasar: rgba(29, 42, 58, 0.06);
+    --focus: #177e75;
+    --z1: #2a78d6;
+    --z2: #1baf7a;
+    --z3: #6250d6;
+    --z4: #eb6834;
+    --z5: #a8326e;
+    --g0: #b5b3ad;
+    --g1: #7d7b75;
+    --g2: #2a78d6;
+    --g3: #139c82;
+    --g4: #d9780f;
+    --g5: #c42f34;
+    --serie-1: #2a78d6;
+    --serie-2: #eb6834;
+    --caminata: #8f8d86;
+    --morado: #7a3fc4;
+    --oro: #d9780f;
+    --liston: #c42f34;
+    --axis: #b4c1ce;
+    --sin-dato: #e6ecf2;
+    --cat-1: #2a78d6;
+    --cat-2: #1baf7a;
+    --cat-3: #6250d6;
+    --cat-4: #eda100;
+    --ok-bg: #e6f5e6;
+    --warn-bg: #fdf3d9;
+    --bad-bg: #fae3e3;
+    --bien: #0b7a35;
+    --mal: #8a5300;
+    --bad-texto: #b42318;
+    --viaje-mar: #b9e0ea;
+    --viaje-mar2: #8ecadb;
+    --viaje-tierra: #d3e8b4;
+    --viaje-orilla: #f6e7b6;
+    --viaje-mata: #8dbb72;
+    --viaje-mata2: #6fa15d;
+    --viaje-camino: #ffffff;
+    --viaje-falta: #7f9a68;
+    --viaje-rosa: #b0305f;
+    --viaje-dorado: #7d5200;
+    --viaje-dorado-fondo: #ffefb8;
+    --viaje-i1: #e8dcc0;
+    --viaje-i2: #bda77c;
+    --viaje-i3: #f2b632;
+    --viaje-i4: #d9503f;
+    --viaje-i5: #3b7fc4;
+    --viaje-i6: #ffffff;
+    --viaje-i7: #4b9a56;
+    --viaje-i8: #6b4a35;
+    --viaje-g0: #9e9e9e;
+    --viaje-g1: #d62424;
+    --viaje-g2: #f57c00;
+    --viaje-g3: #b59a00;
+    --viaje-g4: #007a63;
+    --viaje-g5: #1976d2;
+    --viaje-g6: #2a2f9e;
+    --viaje-g7: #8e24aa;
+    --viaje-g8: #e0479a;
+    --viaje-g9: #7a4a2e;
+    --viaje-g10: #1f262b;
+    --viaje-g11: #5f7d00;
+    --viaje-g12: #00a5bd;
+    --shadow-card: 0 1px 2px rgba(29, 42, 58, 0.06), 0 0 0 1px rgba(29, 42, 58, 0.07);
+    --shadow-flotante: 0 4px 14px rgba(29, 42, 58, 0.22);
+  }
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --page: #eef3f7;
+  --surface: #ffffff;
+  --ink: #1d2a3a;
+  --ink-2: #44546a;
+  --muted: #5e6e80;
+  --grid: #d8e1ea;
+  --ring: rgba(29, 42, 58, 0.07);
+  --accent: #177e75;
+  --on-accent: #ffffff;
+  --accent-bg: rgba(23, 126, 117, 0.12);
+  --seleccion: rgba(29, 42, 58, 0.12);
+  --pasar: rgba(29, 42, 58, 0.06);
+  --focus: #177e75;
+  --z1: #2a78d6;
+  --z2: #1baf7a;
+  --z3: #6250d6;
+  --z4: #eb6834;
+  --z5: #a8326e;
+  --g0: #b5b3ad;
+  --g1: #7d7b75;
+  --g2: #2a78d6;
+  --g3: #139c82;
+  --g4: #d9780f;
+  --g5: #c42f34;
+  --serie-1: #2a78d6;
+  --serie-2: #eb6834;
+  --caminata: #8f8d86;
+  --morado: #7a3fc4;
+  --oro: #d9780f;
+  --liston: #c42f34;
+  --axis: #b4c1ce;
+  --sin-dato: #e6ecf2;
+  --cat-1: #2a78d6;
+  --cat-2: #1baf7a;
+  --cat-3: #6250d6;
+  --cat-4: #eda100;
+  --ok-bg: #e6f5e6;
+  --warn-bg: #fdf3d9;
+  --bad-bg: #fae3e3;
+  --bien: #0b7a35;
+  --mal: #8a5300;
+  --bad-texto: #b42318;
+  --viaje-mar: #b9e0ea;
+  --viaje-mar2: #8ecadb;
+  --viaje-tierra: #d3e8b4;
+  --viaje-orilla: #f6e7b6;
+  --viaje-mata: #8dbb72;
+  --viaje-mata2: #6fa15d;
+  --viaje-camino: #ffffff;
+  --viaje-falta: #7f9a68;
+  --viaje-rosa: #b0305f;
+  --viaje-dorado: #7d5200;
+  --viaje-dorado-fondo: #ffefb8;
+  --viaje-i1: #e8dcc0;
+  --viaje-i2: #bda77c;
+  --viaje-i3: #f2b632;
+  --viaje-i4: #d9503f;
+  --viaje-i5: #3b7fc4;
+  --viaje-i6: #ffffff;
+  --viaje-i7: #4b9a56;
+  --viaje-i8: #6b4a35;
+  --viaje-g0: #9e9e9e;
+  --viaje-g1: #d62424;
+  --viaje-g2: #f57c00;
+  --viaje-g3: #b59a00;
+  --viaje-g4: #007a63;
+  --viaje-g5: #1976d2;
+  --viaje-g6: #2a2f9e;
+  --viaje-g7: #8e24aa;
+  --viaje-g8: #e0479a;
+  --viaje-g9: #7a4a2e;
+  --viaje-g10: #1f262b;
+  --viaje-g11: #5f7d00;
+  --viaje-g12: #00a5bd;
+  --shadow-card: 0 1px 2px rgba(29, 42, 58, 0.06), 0 0 0 1px rgba(29, 42, 58, 0.07);
+  --shadow-flotante: 0 4px 14px rgba(29, 42, 58, 0.22);
+}
+.t-marca { font: 600 19px/1 var(--font-sans); letter-spacing: -0.01em; }
+.t-titular { font: 600 17px/22px var(--font-sans); }
+.t-titulo-tarjeta { font: 600 14px/18px var(--font-sans); }
+.t-numero-xl { font: 600 34px/38px var(--font-sans); }
+.t-numero { font: 600 22px/26px var(--font-sans); }
+.t-numero-anillo { font: 600 15px/18px var(--font-sans); }
+.t-cuerpo { font: 400 14px/20px var(--font-sans); }
+.t-cuerpo-fuerte { font: 600 13.5px/19px var(--font-sans); }
+.t-secundario { font: 400 12.5px/17px var(--font-sans); }
+.t-etiqueta { font: 600 11px/14px var(--font-sans); }
+.t-chip { font: 700 10.5px/12px var(--font-sans); letter-spacing: 0.06em; }
+
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font:15px/1.45 var(--font-sans);padding-inline:max(16px,env(safe-area-inset-left,0px)) max(16px,env(safe-area-inset-right,0px));padding-block:20px 48px}
+main{max-width:400px;margin:0 auto;display:grid;gap:14px}
+h1{font-size:1.25rem;margin:0}h2{font-size:1.05rem;margin:14px 0 0}
+p{margin:0;color:var(--ink-2);font-size:.85rem}
+.lista{display:grid;gap:14px}
+.card{background:var(--surface);border:1px solid var(--grid);border-radius:20px;padding:10px 14px 10px 8px;height:190px;display:grid;grid-template-columns:140px 1fr;gap:8px;align-items:center}
+.card svg{display:block;width:140px;height:162px}
+.card.mascota svg{width:140px;height:120px}
+.txt{display:grid;gap:6px;align-content:center;height:100%}
+.txt b{font-size:.9rem;line-height:1.25;height:2.5em;overflow:hidden}
+.txt span{color:var(--muted);font-size:.76rem;line-height:1.3;height:6.5em;overflow:hidden}
+button{font:600 .8rem var(--font-sans);height:36px;border-radius:12px;border:1px solid var(--accent);background:var(--accent-bg);color:var(--ink);cursor:pointer}
+.card.ancha{display:flex;flex-direction:column;align-items:stretch;height:210px;padding:12px 14px;gap:6px}
+.card.ancha b{font-size:.95rem;line-height:1.25;height:1.25em;overflow:hidden}
+.card.ancha svg{width:100%;height:100px}
+.card.ancha .fila{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.card.elige{grid-template-columns:1fr;grid-template-rows:1.3em 3.9em 1fr 36px;height:400px;padding:12px 14px;gap:8px;align-items:stretch}
+.card.elige>b{font-size:.95rem;line-height:1.3;overflow:hidden}
+.elige .msg{color:var(--muted);font-size:.76rem;line-height:1.3;height:3.9em;overflow:hidden}
+.elige .ops{display:grid;grid-template-columns:1fr 1fr;gap:8px;min-height:0}
+.op{border:2px solid var(--grid);border-radius:16px;padding:6px;display:grid;grid-template-rows:1fr 1.3em 1.2em 34px;gap:3px;min-height:0;background:var(--surface)}
+.op.sel{border-color:var(--accent);background:var(--accent-bg)}
+.op svg{display:block;width:100%;height:100%;min-height:0}
+.op .nom{font-size:.85rem;line-height:1.3;text-align:center;font-weight:600}
+.op .tag{font-size:.72rem;line-height:1.2;text-align:center;visibility:hidden;color:var(--ink-2)}
+.op.sel .tag{visibility:visible}
+.op button{height:34px}
+.op button:disabled{opacity:.45;cursor:default}
+</style>
+</head>
+<body>
+<main>
+ <div><h1>Bailes y mascotas</h1><p>Cada zona tiene su baile, con tres niveles que se ganan por los km que llevas en su ruta: el baile 1 al llegar a los primeros km, el 2 más adelante y el 3 más adelante todavía; la mascota llega al final de la zona y es una de dos que eliges para siempre. Los km son de cada zona (Yucatán 35 / 262 / 523 / 785 km para los bailes 1, 2, 3 y la mascota; Holanda 32 / 179 / 357 / 536; Camino 47 / 399 / 798 / 1197). El sello de oro es aparte: llegar a todos los destinos de la zona. Cada tarjeta se repite sola; «Repetir» la reinicia.</p></div>
+ <h2>Bailes</h2><p>Los nueve bailes con el monito sin ropa. Cada nivel suma una figura nueva (no solo una vuelta). Se ve cómo se distingue cada zona: Yucatán erguido y de taconeos finos, Holanda pesado y viajero, Camino ligero y de saltos altos.</p><div id="bailes" class="lista"></div>
+ <h2>Bailes con ropa</h2><p>Los mismos nueve bailes, pero el monito lleva lo que ya ganó: más cosas mientras más nivel. Los bailes no usan objetos: cada nivel cambia el movimiento. La única excepción es la charola de la jarana 3, que va en la cabeza y toma el lugar del sombrero durante ese baile.</p><div id="ropa" class="lista"></div>
+ <h2>Mascotas</h2><p>La mascota es el premio del último tramo de la zona: al ganarla escoges uno de dos animalitos (o la bici) que corre junto al monito y festeja con él. La elección es para siempre: no se puede cambiar después, ni en Mi monito. Escoge bien.</p><div id="mascotas" class="lista"></div>
+</main>
+<script>
+// El vestuario del monito (docs/PLAN_VESTUARIO.md): el dibujo de cada cosa que se gana en un lugar y las regiones del cuerpo donde puede ir. Solo datos y
+// dibujos (SVG a mano, sin librerías); colores solo con variables de tokens.css (--viaje-obj-*, --viaje-mono-*). Lo pinta corredor.js: `quien.viste` = ids de
+// cosa (los de viaje/vestuario/*.yaml; una prueba exige un dibujo por cosa y ninguno de sobra). Zona nueva = sus dibujos aquí. Muestra aprobada:
+// docs/muestras/vestuario_*.html y mi_monito.html (fuente: docs/muestras/vestuario_fuente/).
+// CONVENCIÓN: un solo catálogo por parte del cuerpo. `COSAS` tiene una sección por ranura, en el orden de `ORDEN`, sin importar de qué zona sea la cosa
+// (Yucatán, Holanda, Camino...); una mejora va justo después de su base. Zona nueva = agrega sus cosas dentro de las secciones de sus ranuras (no abras una
+// sección por zona). Las ranuras son las de `viaje.RANURAS` (Python; la prueba del vestuario exige las mismas). Las regiones y los tamaños de cada
+// ranura están en un solo lugar: la tabla «TAMAÑOS FIJOS POR RANURA» de abajo y `REGIONES`.
+const VESTUARIO = (() => {
+  // ══ El vestuario (docs/PLAN_VESTUARIO.md 2, 6a, 6c) ══
+  // `monito` (el cabezón de siempre, Hoy/mapa/grupo) y `figura` (cabeza chica, cuello, brazos y piernas largos: «Mi monito»; 5 cabezas de alto).
+  // Los dos comparten el catálogo de cosas: cada cosa se dibuja una vez en el marco de su parte del cuerpo (ver vest_helpers) y cada cuerpo dice dónde está cada marco.
+  const CAPAS = ["atras", "brazo", "medio", "frente", "arriba"];   // brazo: lo que va en el brazo de atrás (pulsera), encima de él y debajo del torso
+  const ORDEN = ["espalda", "torso", "hombros", "cintura", "pecho", "cuello", "pies", "muneca", "cabeza", "mano"];   // en este orden se pintan las cosas puestas
+  const MINI = new Set(["cabeza", "espalda", "hombros", "torso"]);   // nivel mini (mapa, pelotón apretado): solo lo que se lee de lejos
+  // ══ Vestuario: cada cosa se dibuja UNA vez en el marco de su parte del cuerpo (docs/PLAN_VESTUARIO.md 6a, 6c) ══
+  // Marcos (cada cuerpo dice dónde está cada uno en cada pose: traslación, giro y escala; la cosa se acomoda sola):
+  //   cabeza  origen en el centro de la cara, unidad = radio / 15 (el monito mide 15). Los sombreros se APOYAN arriba (y <= -9.5): pueden tapar la franja blanca y el borde del aro, nunca la cara.
+  //   cuello  origen en la base del cuello (el hombro), sigue al tronco; +y baja por el pecho.
+  //   tronco  origen en el hombro, +y baja hacia la cadera (largo `d.L`), +x es el frente, -x la espalda; sigue la inclinación. El torso es una cápsula de radio 6.
+  //   muneca  la muñeca de ATRÁS (la que no lleva reloj): origen al 74 % del antebrazo, +x = la dirección del antebrazo.
+  //   mano    la mano de atrás (la del bastón): origen en la mano, sin giro; `d.suelo` = de la mano al piso.
+  //   pie0 / pie1  cada pie, sin giro.
+  // TAMAÑOS FIJOS POR RANURA (en unidades de su marco; el torso mide 12 de ancho y `d.L` + 12 de alto, la cabeza 30 de diámetro):
+  //   ranura    ancho x alto máximos                      cómo se agarra
+  //   cabeza    36 x 19 (1.2 x el diámetro, sobre la cara) se apoya arriba; tapa la franja y el borde del aro, nunca la cara
+  //   cuello    14 x 7                                    rodea el cuello
+  //   hombros   cápsula del torso (+1.2) / capa 22 x 26   sigue el contorno redondeado de tronco y hombros; la capa cae por detrás
+  //   torso     10 de ancho, de hombro a cadera           estampado sobre el cuerpo
+  //   pecho     10 x 5 (botón, medalla, lentes)           cordón o cinta desde el cuello, o pegado a la playera
+  //   espalda   10.5 x 15 (nada más alto que el tronco)   asoma 10 por la espalda; correa sobre el hombro; lo que cuelga, de un cordón
+  //   cintura   cinturón 13 de largo; hebilla o bolsa 5   cinturón sobre la cadera; todo cuelga de él
+  //   muneca    banda de 2.6 x 6.4 (como la correa del reloj) rodea el antebrazo de atrás
+  //   mano      bastón 3 de ancho; mejoras de 4 a 7       la mano lo toma; lo demás cuelga de él con cordón o lazo
+  //   pies      cada zapato dentro de 12 x 12             en el pie
+  //   mejora    siempre más chica que su base (<= 70 %) y sin taparla, agarrada a ella (cordón, lazo o encima)
+  // Una cosa tiene 2 o 3 colores de los tokens, el mismo contorno oscuro (1.2) y como mucho un brillo. NINGUNA cosa lleva halo propio: el único borde
+  // blanco lo pinta `cuerpo()` una vez para toda la silueta (cuerpo y cosas juntos) con `silueta()`.
+  // `d` = {L, suelo} del cuerpo; una cosa puede ser texto o función de `d`. Capas: atras | brazo | medio | frente | arriba.
+  // Parte: {capa, marco, svg, detalle?: solo en la figura grande, mece?: [grados, px, py]: se mece al correr}.
+  const token = (pref) => (n) => `var(--${pref}${n})`, V = token("viaje-obj-"), MONO = token("viaje-mono-");   // (--viaje-obj-<n> y --viaje-mono-<n>: los revisa la prueba del vestuario)
+  const R = (r, partes) => ({ r, partes }), MEJ = (sobre, partes) => ({ sobre, partes });
+  const TUL = (x, y, k, r) => `<g transform="translate(${x} ${y}) rotate(${r}) scale(${k})"><path d="M0 11V0" stroke="${V("tallo")}" stroke-width="2" stroke-linecap="round"/><path d="M-6-10c0 7 2.5 11 6 11s6-4 6-11l-3 2.5-3-4-3 4z" fill="${V("tulipan")}" stroke="${V("tulipan-borde")}" stroke-width="1.3" stroke-linejoin="round"/></g>`;
+  const COLLAR = () => { let s = ""; for (let i = 0; i < 7; i++) s += `<circle cx="${(-5 + 10 * i / 6).toFixed(1)}" cy="${(-2.6 + 3.4 * Math.sin(Math.PI * i / 6)).toFixed(1)}" r="1.3" fill="${V("tallo")}" stroke="${V("cuero-borde")}" stroke-width=".6"/>`; return s + `<circle cx="0" cy="2.4" r="1.5" fill="${V("tallo")}" stroke="${V("cuero-borde")}" stroke-width=".8"/>`; };
+  const BUFANDA = (c, b) => `<rect x="-6.5" y="-3.2" width="13" height="5.6" rx="2.8" fill="${c}" stroke="${b}" stroke-width="1"/><path d="M-3.2-2.6v4.4M.6-2.8v4.8M4.2-2.6v4.4" stroke="${V("blanco")}" stroke-width="1"/>`;
+  // Un patín chico (5 de ancho): bota blanca y cuchilla; cuelga de su cordón por arriba (origen = donde se amarra).
+  const SKATE = (x, y, r) => `<g transform="translate(${x} ${y}) rotate(${r}) scale(.85)"><path d="M-2 0h3.6v3.2l2.2 1v1.6h-5.8z" fill="${V("blanco")}" stroke="${V("gorra-borde")}" stroke-width="1" stroke-linejoin="round"/><path d="M-2.6 6.8h7.4" stroke="${V("gorra")}" stroke-width="1.2" stroke-linecap="round"/><path d="M-1.2 5.8v1M2.6 5.8v1" stroke="${V("gorra-borde")}" stroke-width=".8"/></g>`;
+  const PIE = (svg) => [{ capa: "frente", marco: "pie0", svg }, { capa: "frente", marco: "pie1", svg }];
+  // Un estampado de playera: sigue la cápsula del torso (11.4 sobre 12), de hombro a cadera, con contorno oscuro.
+  const ESTAMPA = (relleno, borde, extra = "") => (d) => `<path d="M0 .6V${d.L - .6}" stroke="${borde}" stroke-width="11.6" stroke-linecap="round"/><path d="M0 .6V${d.L - .6}" stroke="${relleno}" stroke-width="9.6" stroke-linecap="round"/>` + (typeof extra === "function" ? extra(d) : extra);
+  // La pulsera: una banda delgada (2.6) que rodea el antebrazo de atrás, como la correa del reloj en el otro brazo.
+  const BANDA = "M0-3.2V3.2";
+  const PULSERA = (dentro) => `<path d="${BANDA}" fill="none" stroke="${V("gorra-borde")}" stroke-width="3.8" stroke-linecap="butt"/>` + dentro;
+  const PULSERA7 = () => PULSERA(["banda", "calabaza", "cubo", "tallo", "vidrio", "delft", "flor1"].map((c, i) => `<path d="M0 ${(-3.2 + i * 6.4 / 7).toFixed(2)}V${(-3.2 + (i + 1) * 6.4 / 7).toFixed(2)}" fill="none" stroke="${V(c)}" stroke-width="2.6"/>`).join(""));
+  // Camino de Santiago: colores y piezas sueltas
+  const OB = (n) => V(n), DORADO = "var(--viaje-dorado)", DORADO_FONDO = "var(--viaje-dorado-fondo)";
+  const O = OB;
+  const concha = (x, y, k, oro) => {
+    const rel = oro ? DORADO : O("concha"), borde = oro ? DORADO_FONDO : O("concha-borde");
+    return `<g transform="translate(${x} ${y}) scale(${k})"><path d="M0 4.5L-6.3-1.8Q-6.6-7.4 0-7.6Q6.6-7.4 6.3-1.8Z" fill="${rel}" stroke="${borde}" stroke-width="1.2" stroke-linejoin="round"/><path d="M0 4.5L-4.4-5.6M0 4.5L-1.5-7.3M0 4.5L1.5-7.3M0 4.5L4.4-5.6" stroke="${borde}" stroke-width=".8" fill="none"/><path d="M-2.6 4.6h5.2" stroke="${borde}" stroke-width="1.4"/></g>`;
+  };
+  const BOTA = `<path d="M-0.6-5L0 0L5 0" fill="none" stroke="${O("cuero-borde")}" stroke-width="8.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M-0.6-5L0 0L5 0" fill="none" stroke="${O("cuero")}" stroke-width="6.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M-2.6 2.9H7.6" stroke="${O("cuero-borde")}" stroke-width="1.6" stroke-linecap="round"/>`;
+  // Lentes colgados de la playera (ranura pecho): un cordón en V desde el cuello; se ven completos con o sin foto.
+  const LENTES = (lente, aro, grosor) => `<g transform="translate(2.2 6.3)"><path d="M-2.8-1.6L0-3.4L2.8-1.6" fill="none" stroke="${aro}" stroke-width=".8" stroke-linejoin="round"/><g fill="${lente}" stroke="${aro}" stroke-width="${grosor}"><circle cx="-2.8" cy="0" r="1.9"/><circle cx="2.8" cy="0" r="1.9"/></g><path d="M-.9-.3Q0-1 .9-.3" fill="none" stroke="${aro}" stroke-width=".9"/></g>`;
+  // Un sombrero: ala (elipse de 36 de ancho = 1.2 x la cabeza) apoyada sobre la frente y copa encima.
+  const ALA = (rx, ry, rel, borde, cy = -12) => `<ellipse cx="0" cy="${cy}" rx="${rx}" ry="${ry}" fill="${rel}" stroke="${borde}" stroke-width="1.2"/>`;
+  const COSAS = {
+    // ── ESPALDA: nada más alta que el tronco; asoma 10 por la espalda; siempre con correa o cordón ──
+    hamaca: R("espalda", [{ capa: "atras", marco: "tronco", mece: [3, -8, 0], svg: `<rect x="-15.8" y=".2" width="8.4" height="11.6" rx="3.8" fill="${V("blanco")}" stroke="${V("gorra-borde")}" stroke-width="1.2"/><path d="M-13.4 .8V11.2M-11.6 .8V11.2" stroke="${V("tulipan")}" stroke-width="1.5"/><path d="M-12.5 .8V11.2" stroke="${V("delft")}" stroke-width="1.2"/><path d="M-15.8 3.6h8.4M-15.8 8.6h8.4" stroke="${V("cuero-borde")}" stroke-width="1"/>` },
+      { capa: "medio", marco: "tronco", svg: `<path d="M-8 .6Q-5.2 2.4-6.2 7" fill="none" stroke="${V("cuero-borde")}" stroke-width="1.6" stroke-linecap="round"/>` }]),
+    mochila_cubo: R("espalda", [{ capa: "atras", marco: "tronco", svg: `<path d="M-16.6 1.2L-15.2-1.6H-6.2L-7.6 1.2Z" fill="${V("paja2")}" stroke="${V("cubo-borde")}" stroke-width="1.2" stroke-linejoin="round"/><rect x="-16.6" y="1.2" width="9" height="10.6" rx=".8" fill="${V("cubo")}" stroke="${V("cubo-borde")}" stroke-width="1.2"/><rect x="-14.1" y="4.2" width="4" height="4" fill="${V("vidrio")}" stroke="${V("cubo-borde")}" stroke-width="1"/>` },
+      { capa: "medio", marco: "tronco", svg: `<path d="M-6.8-1.2Q-5.4 2.4-6.2 7" fill="none" stroke="${V("cubo-borde")}" stroke-width="1.7" stroke-linecap="round"/>` }]),
+    patines: R("espalda", [{ capa: "atras", marco: "tronco", mece: [8, -8, 0], svg: `<path d="M-6.6-.2Q-10.8-2.4-14 2.4" fill="none" stroke="${V("gorra-borde")}" stroke-width="1.1" stroke-linecap="round"/><path d="M-10.6 -1.3V3.4M-14.4 2.2V4.4" stroke="${V("gorra-borde")}" stroke-width=".9"/>` + SKATE(-10.4, 3.2, -6) + SKATE(-14.2, 4.2, 8) }]),
+    // mochila: 10.2 x 14 (menos que el tronco), con correa sobre el hombro
+    mochila: R("espalda", [{ capa: "atras", marco: "tronco", svg: `<rect x="-16.8" y="-1.5" width="10.2" height="14" rx="3" fill="${O("mochila")}" stroke="${O("mochila-borde")}" stroke-width="1.2"/><path d="M-16.8 4H-6.6" stroke="${O("mochila-borde")}" stroke-width=".9"/>` },
+      { capa: "atras", marco: "tronco", detalle: true, svg: `<rect x="-15.2" y="7.2" width="7" height="4" rx="1" fill="none" stroke="${O("mochila-borde")}" stroke-width=".8"/>` },
+      { capa: "medio", marco: "tronco", svg: `<path d="M-6.8-1.2Q-5.4 2.4-6.2 7" fill="none" stroke="${O("mochila-borde")}" stroke-width="1.7" stroke-linecap="round"/>` }]),
+    // torre: chica (5 x 5), cuelga de un cordón desde el fondo de la mochila
+    torrecita: MEJ("mochila", [{ capa: "atras", marco: "tronco", mece: [9, -10.4, 12.5], svg: `<path d="M-10.4 12.5V14.4" stroke="${O("mochila-borde")}" stroke-width="1"/><path d="M-13.4 18.6V14.4H-12V15.6H-11V14.4H-9.8V15.6H-8.6V18.6Z" fill="${O("gorra")}" stroke="${O("gorra-borde")}" stroke-width=".9" stroke-linejoin="round"/><path d="M-11.8 18.6v-1.6a1 1 0 0 1 2 0v1.6" fill="${O("gorra-borde")}"/>` }]),
+    // concha: 7.6 x 7.3, centrada en la mochila (que se sigue viendo arriba y abajo); la dorada ocupa el mismo lugar y la reemplaza
+    concha: MEJ("mochila", [{ capa: "atras", marco: "tronco", svg: concha(-11.7, 5.6, .6, false) }]),
+    concha_oro: MEJ("concha", [{ capa: "atras", marco: "tronco", mece: [4, -11.7, 5.6], svg: concha(-11.7, 5.6, .78, true) }]),
+    // compostela: un tubito de 2.8 x 11 atado al costado de la mochila con dos tiras
+    tubo_compostela: MEJ("mochila", [{ capa: "atras", marco: "tronco", mece: [5, -17.4, 0], svg: `<rect x="-19.6" y="0" width="2.8" height="11" rx="1.4" fill="${O("paja2")}" stroke="${O("paja-borde")}" stroke-width="1"/><path d="M-19.6 3H-14.6M-19.6 8H-14.6" stroke="${O("banda")}" stroke-width="1.3"/>` }]),
+    // estrella: una cuenta chica cosida en la esquina de la mochila
+    estrella_mar: MEJ("mochila", [{ capa: "atras", marco: "tronco", mece: [7, -9.4, 9.6], svg: `<g transform="translate(-9.6 9.4) rotate(-12)"><path d="M0.0 -3.4L0.9 -1.2L3.2 -1.0L1.5 0.5L2.0 2.8L0.0 1.5L-2.0 2.8L-1.5 0.5L-3.2 -1.0L-0.9 -1.2Z" fill="${O("waffle")}" stroke="${O("waffle-borde")}" stroke-width=".9" stroke-linejoin="round"/></g>` }]),
+    // ── TORSO: un estampado sobre el cuerpo, que sigue su cápsula ──
+    playera_amarilla: R("torso", [{ capa: "medio", marco: "tronco", svg: ESTAMPA(V("cubo"), V("cubo-borde"), `<path d="M-3-3Q0 .6 3-3" fill="none" stroke="${V("cubo-borde")}" stroke-width="1.1"/>`) },
+      { capa: "medio", marco: "tronco", detalle: true, svg: `<rect x="1.4" y="3" width="2.6" height="2.6" rx=".4" fill="none" stroke="${V("cubo-borde")}" stroke-width=".7"/>` }]),
+    guayabera: R("torso", [{ capa: "medio", marco: "tronco", svg: ESTAMPA(V("blanco"), V("gorra-borde"), (d) => `<path d="M-1.6-1.4V${d.L}M1.6-1.4V${d.L}" stroke="${V("gorra")}" stroke-width=".9"/>`) },
+      { capa: "medio", marco: "tronco", detalle: true, svg: (d) => `<g fill="none" stroke="${V("gorra-borde")}" stroke-width=".7"><rect x="-3.7" y="1.6" width="2.2" height="2.6"/><rect x="1.5" y="1.6" width="2.2" height="2.6"/><rect x="-3.7" y="${d.L - 4.4}" width="2.2" height="2.6"/><rect x="1.5" y="${d.L - 4.4}" width="2.2" height="2.6"/></g>` }]),
+    playera_rayas: R("torso", [{ capa: "medio", marco: "tronco", svg: ESTAMPA(V("blanco"), V("delft-borde"), (d) => { let s = ""; for (let y = 1; y <= d.L - .4; y += 3.5) s += `M-4.4 ${y.toFixed(1)}H4.4`; return `<path d="${s}" stroke="${V("delft")}" stroke-width="1.9"/>`; }) }]),
+    playera_naranja: R("torso", [{ capa: "medio", marco: "tronco", svg: ESTAMPA(V("calabaza"), V("calabaza-borde"), `<path d="M-3-3Q0 .6 3-3" fill="none" stroke="${V("blanco")}" stroke-width="1.4"/>`) }]),
+    // ── HOMBROS: prendas que siguen la cápsula del tronco (radio 6) y los hombros ──
+    impermeable: R("hombros", [{ capa: "atras", marco: "tronco", svg: `<ellipse cx="-6.4" cy="-1.8" rx="3.4" ry="4.2" transform="rotate(-18 -6.4 -1.8)" fill="${V("cubo")}" stroke="${V("cubo-borde")}" stroke-width="1.2"/>` },
+      { capa: "medio", marco: "tronco", mece: [3, 0, 0], svg: (d) => `<path d="M0 .4V${d.L - .4}" stroke="${V("cubo-borde")}" stroke-width="13.6" stroke-linecap="round"/><path d="M0 .4V${d.L - .4}" stroke="${V("cubo")}" stroke-width="11.6" stroke-linecap="round"/><path d="M2.2-1.2V${d.L + 3.6}" stroke="${V("cubo-borde")}" stroke-width=".9"/><path d="M-4.6 ${d.L + 3}Q0 ${d.L + 5} 4.6 ${d.L + 3}" fill="none" stroke="${V("cubo-borde")}" stroke-width=".9"/>` },
+      { capa: "medio", marco: "tronco", detalle: true, svg: `<g fill="${V("cubo-borde")}"><circle cx="4.2" cy="3.6" r=".8"/><circle cx="4.2" cy="6.4" r=".8"/><circle cx="4.2" cy="9.2" r=".8"/></g>` }]),
+    toalla: R("hombros", [{ capa: "frente", marco: "tronco", mece: [4, 0, -3], svg: `<path d="M-6.8 9.4V0A6.8 6.8 0 0 1 6.8 0V7.2" fill="none" stroke="${V("tulipan-borde")}" stroke-width="4.6" stroke-linejoin="round"/><path d="M-6.8 9.4V0A6.8 6.8 0 0 1 6.8 0V7.2" fill="none" stroke="${V("tulipan")}" stroke-width="3.2" stroke-linejoin="round"/>` },
+      { capa: "frente", marco: "tronco", mece: [4, 0, -3], detalle: true, svg: `<path d="M-8.4 6.4h3.2M-8.4 8.2h3.2M5.2 4.4h3.2M5.2 6.2h3.2" stroke="${V("blanco")}" stroke-width=".9"/>` }]),
+    // capa: cae por detrás desde los hombros y asoma por los lados; el broche cruza el cuello
+    capa: R("hombros", [{ capa: "atras", marco: "tronco", mece: [5, 2, -3], svg: `<path d="M-1.5-5.4Q-9.6-4.6-10.2 3.4Q-11.4 12-10.6 18.6Q-3 20.4 4.6 18.6Q7.8 11.4 7.6 3.4Q6.6-4.2-1.5-5.4Z" fill="${O("capa")}" stroke="${O("capa-borde")}" stroke-width="1.2" stroke-linejoin="round"/>` },
+      { capa: "medio", marco: "tronco", svg: `<path d="M-4.8-1.4Q0 1.4 4.8-1.4" fill="none" stroke="${O("capa-borde")}" stroke-width="1.5" stroke-linecap="round"/><circle cx="0" cy=".7" r="1.3" fill="${O("concha")}" stroke="${O("concha-borde")}" stroke-width=".8"/>` },
+      { capa: "atras", marco: "tronco", detalle: true, mece: [5, 2, -3], svg: `<path d="M-2.4-3Q-3.6 8-2.6 17.6M2.4-3Q3.6 8 2.6 17.6" fill="none" stroke="${O("capa-borde")}" stroke-width=".7"/>` }]),
+    // ── CINTURA: cinturón sobre la cadera; lo demás cuelga de él ──
+    faja_grecas: R("cintura", [{ capa: "frente", marco: "tronco", svg: (d) => `<path d="M-6.4 ${d.L - .4}H6.4" stroke="${V("tulipan-borde")}" stroke-width="3.8"/><path d="M-6.4 ${d.L - .4}H6.4" stroke="${V("banda")}" stroke-width="2.4"/>` },
+      { capa: "frente", marco: "tronco", detalle: true, svg: (d) => `<path d="M-5.6 ${d.L + .1}h1.4v-1.4h1.4v1.4h1.4v-1.4h1.4v1.4h1.4v-1.4h1.4v1.4h1.4v-1.4h1.4v1.4" fill="none" stroke="${V("blanco")}" stroke-width=".7"/>` }]),
+    rinonera_stroop: R("cintura", [{ capa: "frente", marco: "tronco", svg: (d) => `<path d="M-6.4 ${d.L - .4}H6" stroke="${V("cuero-borde")}" stroke-width="2.2"/><circle cx="7.4" cy="${d.L + 1.2}" r="3.5" fill="${V("waffle")}" stroke="${V("waffle-borde")}" stroke-width="1.2"/><path d="M5.2 ${d.L - .1}l4.4 2.6M5.2 ${d.L + 2.5}l4.4-2.6" stroke="${V("waffle-rejilla")}" stroke-width=".9" fill="none"/>` }]),
+    cantimplora: R("cintura", [{ capa: "frente", marco: "tronco", mece: [6, 6.5, 0], svg: (d) => `<path d="M-6.4 ${d.L - .4}H6.4" stroke="${V("cuero-borde")}" stroke-width="2"/><path d="M6.4 ${d.L - .6}L7 ${d.L + .4}" stroke="${V("cuero-borde")}" stroke-width="1.2"/><rect x="4.4" y="${d.L + .2}" width="5" height="4.6" rx="2" fill="${V("gorra")}" stroke="${V("gorra-borde")}" stroke-width="1"/><rect x="5.6" y="${d.L - 1.2}" width="2.4" height="1.6" rx=".6" fill="${V("madera")}" stroke="${V("madera-borde")}" stroke-width=".7"/>` }]),
+    // ── PECHO: chico, del tamaño de un botón; siempre agarrado del cuello o de la playera ──
+    lentes_sol: R("pecho", [{ capa: "frente", marco: "tronco", mece: [6, 2.2, 3.4], svg: LENTES(MONO("reloj"), V("gorra"), 1) }]),
+    lentes_redondos: R("pecho", [{ capa: "frente", marco: "tronco", mece: [6, 2.2, 3.4], svg: LENTES(V("vidrio"), V("madera-borde"), 1.2) }]),
+    pin_kukulkan: R("pecho", [{ capa: "frente", marco: "tronco", svg: `<circle cx="3.2" cy="6" r="2.4" fill="${V("cubo")}" stroke="${V("cubo-borde")}" stroke-width="1"/><path d="M1.6 6.6Q2.4 4.8 3.2 6T4.9 5.4" fill="none" stroke="${V("tallo")}" stroke-width="1" stroke-linecap="round"/>` }]),
+    medalla_mondrian: R("pecho", [{ capa: "frente", marco: "tronco", mece: [7, 3.4, 4.2], svg: `<path d="M1.4 4.2L3.1 6M5.6 4.2L3.9 6" fill="none" stroke="${V("tulipan")}" stroke-width="1.5"/><rect x="1.2" y="5.8" width="4.6" height="2.6" fill="${V("blanco")}" stroke="${V("gorra-borde")}" stroke-width=".9"/><rect x="1.6" y="6.2" width="1.5" height="1.8" fill="${V("tulipan")}"/><rect x="4.2" y="7.2" width="1.2" height=".8" fill="${V("delft")}"/><rect x="4.2" y="6.2" width="1.2" height=".8" fill="${V("cubo")}"/>` }]),
+    // ── CUELLO ──
+    jade: R("cuello", [{ capa: "frente", marco: "cuello", svg: COLLAR() }]),
+    paliacate: R("cuello", [{ capa: "frente", marco: "cuello", mece: [5, .5, -3], svg: `<path d="M-5.4-3.2H6.4L.5 3.2Z" fill="${V("banda")}" stroke="${V("tulipan-borde")}" stroke-width="1" stroke-linejoin="round"/>` },
+      { capa: "frente", marco: "cuello", detalle: true, svg: `<g fill="${V("semilla")}"><circle cx="-2.2" cy="-1.2" r=".8"/><circle cx="1.8" cy="-1.4" r=".8"/><circle cx="4" cy="-1" r=".8"/><circle cx=".6" cy="1" r=".8"/></g>` }]),
+    bufanda_delft: R("cuello", [{ capa: "frente", marco: "cuello", svg: BUFANDA(V("delft"), V("delft-borde")) },
+      { capa: "frente", marco: "cuello", mece: [9, 2, 1.8], svg: `<path d="M1 1.4L4.2 3.6L2.6 4.2L-.2 2.2z" fill="${V("delft")}" stroke="${V("delft-borde")}" stroke-width="1" stroke-linejoin="round"/>` }]),
+    bufanda_roja: R("cuello", [{ capa: "frente", marco: "cuello", svg: BUFANDA(V("tulipan"), V("tulipan-borde")) },
+      { capa: "frente", marco: "cuello", mece: [9, 2, 1.8], svg: `<path d="M1 1.4L4.2 3.6L2.6 4.2L-.2 2.2z" fill="${V("tulipan")}" stroke="${V("tulipan-borde")}" stroke-width="1" stroke-linejoin="round"/>` }]),
+    // ── PIES ──
+    huaraches: R("pies", PIE(`<path d="M-2.4-.4H5.4" stroke="${V("pan-borde")}" stroke-width="7" stroke-linecap="round"/><path d="M-2.4-.4H5.4" stroke="${V("pan")}" stroke-width="5" stroke-linecap="round"/><path d="M-1-2.2L4.4 2M4.4-2.2L-1 2" fill="none" stroke="${V("cuero")}" stroke-width="1.2" stroke-linecap="round"/>`)),
+    zuecos: R("pies", PIE(`<path d="M-3.6-3.4Q-3.8 3.4-3.4 3.4H8Q10.2 3.4 9.8 1.2Q9.2-.8 7-1.4Q3.5-1.8 1.8-3.4Z" fill="${V("pan")}" stroke="${V("pan-borde")}" stroke-width="1.2" stroke-linejoin="round"/><path d="M2.6-1.4Q5.2-.6 6.6.4" fill="none" stroke="${V("pan-borde")}" stroke-width=".8"/>`)),
+    botas_hule: R("pies", PIE(`<path d="M-.8-8L0-.6L5.4-.6" fill="none" stroke="${V("cuero-borde")}" stroke-width="8.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M-.8-8L0-.6L5.4-.6" fill="none" stroke="${V("tallo")}" stroke-width="6.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M-4.2-7.6H2.6" stroke="${V("blanco")}" stroke-width="1.2"/><path d="M-2.8 3H7.4" stroke="${V("cuero-borde")}" stroke-width="1.8" stroke-linecap="round"/>`)),
+    botas: R("pies", PIE(BOTA)),
+    calcetines: MEJ("botas", PIE(`<path d="M-0.8-7.8V-5.2" stroke="${O("blanco")}" stroke-width="7.6"/><path d="M-4.6-6.6H3" stroke="${O("banda")}" stroke-width="1.5"/>`)),
+    // ── MUÑECA (la de atrás: el reloj va en la de enfrente): una banda delgada que rodea el antebrazo ──
+    pulsera_siete: R("muneca", [{ capa: "brazo", marco: "muneca", svg: PULSERA7() }]),
+    pulsera_plata: R("muneca", [{ capa: "brazo", marco: "muneca", svg: PULSERA(`<path d="${BANDA}" fill="none" stroke="${V("blanco")}" stroke-width="2.2"/>`) }]),
+    // ── CABEZA: sombreros de 1.2 x la cabeza, apoyados arriba (tapan la franja y el borde del aro, nunca la cara) ──
+    jipi: R("cabeza", [{ capa: "arriba", marco: "cabeza", svg: ALA(18, 3.2, V("paja"), V("paja-borde")) + `<path d="M-9.2-12.4Q-9.2-25 0-25T9.2-12.4Z" fill="${V("paja2")}" stroke="${V("paja-borde")}" stroke-width="1.2" stroke-linejoin="round"/><path d="M-9-14.4H9" stroke="${V("banda")}" stroke-width="2.2"/>` },
+      { capa: "arriba", marco: "cabeza", detalle: true, svg: `<g transform="translate(-5.6 -18.6)"><circle r="1.9" fill="${V("flor1")}"/><circle cx="2.4" cy="1.2" r="1.7" fill="${V("flor2")}"/><circle cx="-1.8" cy="1.8" r="1.6" fill="${V("flor3")}"/></g>` }]),
+    sombrero_playa: R("cabeza", [{ capa: "arriba", marco: "cabeza", svg: ALA(18, 3.4, V("blanco"), V("paja-borde"), -12.2) + `<path d="M-8.4-12.4Q-8.4-22.6 0-22.6T8.4-12.4Z" fill="${V("blanco")}" stroke="${V("paja-borde")}" stroke-width="1.2" stroke-linejoin="round"/><path d="M-8.2-14.6H8.2" stroke="${V("delft")}" stroke-width="2.6"/>` }]),
+    corona_tulipanes: R("cabeza", [{ capa: "arriba", marco: "cabeza", svg: `<path d="M-15-9.8Q0-21.6 15-9.8" fill="none" stroke="${V("tallo")}" stroke-width="2.6" stroke-linecap="round"/>` + TUL(-12.2, -15.8, .55, -28) + TUL(12.2, -15.8, .55, 28) + TUL(0, -19.2, .62, 0) }]),
+    gorra_tulipan: R("cabeza", [{ capa: "arriba", marco: "cabeza", svg: `<path d="M-14.5-9.4Q-14.5-23 0-23T14.5-9.4Z" fill="${V("gorra")}" stroke="${V("gorra-borde")}" stroke-width="1.2" stroke-linejoin="round"/><path d="M8-12.4Q15-13 19-10.6Q14-9.8 8-10.2Z" fill="${V("gorra2")}" stroke="${V("gorra-borde")}" stroke-width="1.2" stroke-linejoin="round"/>` + TUL(-4.6, -17.2, .6, -10) }]),
+    foquito: R("cabeza", [{ capa: "arriba", marco: "cabeza", svg: `<path d="M-14.5-9.8Q0-16.8 14.5-9.8" fill="none" stroke="${V("tulipan-borde")}" stroke-width="4.2" stroke-linecap="round"/><path d="M-14.5-9.8Q0-16.8 14.5-9.8" fill="none" stroke="${V("banda")}" stroke-width="2.6" stroke-linecap="round"/><rect x="-2" y="-18.6" width="4" height="4.4" rx=".8" fill="${V("gorra")}" stroke="${V("gorra-borde")}" stroke-width="1"/><path d="M-1.9-18.4Q-4.8-20-4.4-22.8A4.4 4.4 0 0 1 4.4-22.8Q4.8-20 1.9-18.4Z" fill="${V("cubo")}" stroke="${V("cubo-borde")}" stroke-width="1.1"/>` }]),
+    sombrero_quesero: R("cabeza", [{ capa: "arriba", marco: "cabeza", svg: ALA(16, 3, V("paja"), V("paja-borde")) + `<rect x="-8.5" y="-20.4" width="17" height="8.6" rx="1.4" fill="${V("paja2")}" stroke="${V("paja-borde")}" stroke-width="1.2"/><path d="M-8.5-14.6h17" stroke="${V("delft")}" stroke-width="2.4"/><rect x="-6" y="-25.2" width="12" height="5" rx="1.4" fill="${V("cubo")}" stroke="${V("cubo-borde")}" stroke-width="1.1"/>` },
+      { capa: "arriba", marco: "cabeza", detalle: true, svg: `<g fill="${V("cubo-borde")}"><circle cx="-2.4" cy="-22.6" r=".8"/><circle cx="2.2" cy="-22.2" r=".6"/></g>` }]),
+    sombrero: R("cabeza", [{ capa: "arriba", marco: "cabeza", svg: ALA(18, 3.2, O("fieltro"), O("fieltro-borde"), -12.2) + `<path d="M-10-12.4Q-10-24.6 0-24.6T10-12.4Z" fill="${O("fieltro")}" stroke="${O("fieltro-borde")}" stroke-width="1.2" stroke-linejoin="round"/><path d="M-10-14.6H10" stroke="${O("cuero")}" stroke-width="2.2"/>` }]),
+    flor_sombrero: MEJ("sombrero", [{ capa: "arriba", marco: "cabeza", svg: `<g transform="translate(-6.6 -14.8) scale(.95)"><g fill="${O("flor1")}" stroke="${O("flor3")}" stroke-width=".6"><circle cx="0" cy="-2.1" r="1.7"/><circle cx="2" cy="-.6" r="1.7"/><circle cx="1.2" cy="1.7" r="1.7"/><circle cx="-1.2" cy="1.7" r="1.7"/><circle cx="-2" cy="-.6" r="1.7"/></g><circle r="1.2" fill="${O("flor-centro")}"/></g>` }]),
+    // ── MANO ──
+    baston: R("mano", [{ capa: "frente", marco: "mano", svg: (d) => `<path d="M1-16.4V${d.suelo}" stroke="${O("madera-borde")}" stroke-width="3.8" stroke-linecap="round"/><path d="M1-16.4V${d.suelo}" stroke="${O("madera")}" stroke-width="2.2" stroke-linecap="round"/><circle cx="1" cy="-16.4" r="2.2" fill="${O("madera")}" stroke="${O("madera-borde")}" stroke-width="1.1"/>` }]),
+    // un lazo: dos orejas y dos puntas que cuelgan, atado al bastón
+    cinta_roja: MEJ("baston", [{ capa: "frente", marco: "mano", mece: [10, 1, -10.9], svg: `<path d="M1-10.9L-.9-5.2L.2-5.8L1-4.8M1-10.9L3.1-5.4L1.9-6L1-4.8" fill="${O("banda")}" stroke="${O("tulipan-borde")}" stroke-width=".8" stroke-linejoin="round"/><path d="M1-10.9C-1.4-13.8-4-12-2.8-10.2C-1.8-9.2 0-9.9 1-10.9ZM1-10.9C3.4-13.8 6-12 4.8-10.2C3.8-9.2 2-9.9 1-10.9Z" fill="${O("banda")}" stroke="${O("tulipan-borde")}" stroke-width=".9" stroke-linejoin="round"/><circle cx="1" cy="-10.9" r="1.1" fill="${O("tulipan-borde")}"/>` }]),
+    empunadura: MEJ("baston", [{ capa: "frente", marco: "mano", svg: `<rect x="-1" y="-7.4" width="4" height="6" rx="1.2" fill="${O("cuero")}" stroke="${O("cuero-borde")}" stroke-width=".9"/><path d="M-1-5.6l4-1.2M-1-3.6l4-1.2" stroke="${O("cuero-borde")}" stroke-width=".8"/>` }]),
+    calabaza: MEJ("baston", [{ capa: "frente", marco: "mano", mece: [8, 1.6, -15.9], svg: `<path d="M1.6-15.9Q4.5-15.9 5-14.4" stroke="${O("madera-borde")}" stroke-width="1" fill="none"/><g fill="${O("calabaza")}" stroke="${O("calabaza-borde")}" stroke-width="1.1"><circle cx="5.4" cy="-12" r="1.9"/><circle cx="5.4" cy="-7.8" r="3"/></g>` }]),
+    borla: MEJ("calabaza", [{ capa: "frente", marco: "mano", mece: [14, 5.4, -4.9], svg: `<path d="M5.4-4.9v1.8" stroke="${O("banda")}" stroke-width="1.3"/><path d="M4.1-3.2h2.6l.9 4h-4.4z" fill="${O("banda")}" stroke="${O("tulipan-borde")}" stroke-width=".6" stroke-linejoin="round"/>` }]),
+
+  };
+  /** La ranura de una cosa; una mejora usa la de su base. */
+  const ranuraDe = (id) => { const p = COSAS[id]; return !p ? null : p.sobre ? ranuraDe(p.sobre) : p.r; };
+  // Regiones fijas: una caja por ranura, en el marco de su parte. Una cosa solo se dibuja dentro de la de su ranura (una mejora, dentro de la de su base).
+  // Frente (x >= -6.6) y espalda (x <= -6.6) del tronco no se enciman. Lo que no cuenta: las capas sobre el cuerpo (torso, hombros) y el brazo (mano, muñeca), que en cada pose cruza el tronco.
+  const REGIONES = {
+    cabeza: { marco: "cabeza", caja: () => [-19, -28, 19, -9.5] },
+    cuello: { marco: "cuello", caja: () => [-6.6, -3.6, 8, 3.4] },
+    pecho: { marco: "tronco", caja: () => [-1.5, 3.6, 8.5, 8] },
+    cintura: { marco: "tronco", caja: (d) => [-6.6, d.L - 2.4, 11.5, d.L + 5] },
+    espalda: { marco: "tronco", caja: (d) => [-19.6, -4, -6.6, d.L + 8] },
+    hombros: { marco: "tronco", caja: (d) => [-12.5, -7.5, 9, d.L + 8] },
+    torso: { marco: "tronco", caja: (d) => [-7.2, -6.8, 7.2, d.L + 6.8] },
+    muneca: { marco: "muneca", caja: () => [-3, -5.2, 4.5, 5.2] },
+    mano: { marco: "mano", caja: (d) => [-4, -18, 8, d.suelo + 1.5] },
+    pies: { marco: ["pie0", "pie1"], caja: () => [-9, -8.4, 12, 6] },
+  };
+  const SIN_CONTAR = (a, b) => a === "torso" || b === "torso" || a === "hombros" || b === "hombros" || a === "mano" || b === "mano" || a === "muneca" || b === "muneca";
+
+  // El recuadro (viewBox) de cada cosa suelta dibujada en el monito en «quieto» (la fila de la credencial, «Mi monito»); lo mide la herramienta de la muestra.
+  const CAJAS = {sombrero_playa: "-17 -71 37 16", corona_tulipanes: "-17 -74 37 18", gorra_tulipan: "-14 -72 35 17", foquito: "-14 -71 31 15", sombrero_quesero: "-15 -73 33 18", jade: "-7 -34 14 10", paliacate: "-6 -33 13 8", bufanda_delft: "-7 -33 14 9", bufanda_roja: "-7 -33 14 9", impermeable: "-12 -35 18 22", toalla: "-8 -30 16 11", playera_amarilla: "-4 -33 8 15", guayabera: "-3 -31 6 14", playera_rayas: "-5 -29 10 11", playera_naranja: "-4 -33 8 15", lentes_sol: "-3 -27 11 7", lentes_redondos: "-3 -27 11 7", pin_kukulkan: "0 -26 7 6", medalla_mondrian: "0 -26 7 6", hamaca: "-17 -30 12 14", mochila_cubo: "-18 -32 13 16", patines: "-18 -31 13 13", faja_grecas: "-7 -19 14 2", rinonera_stroop: "-7 -21 19 9", cantimplora: "-7 -20 17 8", pulsera_plata: "6 -21 6 6", huaraches: "-7 -4 17 7", zuecos: "-9 -5 24 9", botas_hule: "-9 -9 21 13", baston: "8 -36 7 36", empunadura: "8 -25 6 8", calabaza: "11 -34 9 13", borla: "13 -23 6 8", botas: "-8 -6 21 9", calcetines: "-10 -9 18 4", mochila: "-18 -31 13 15", sombrero: "-17 -73 37 18", capa: "-12 -35 21 26", concha: "-16 -29 9 9", concha_oro: "-18 -30 12 11", jipi: "-17 -73 37 18", pulsera_siete: "6 -21 6 6", cinta_roja: "6 -30 10 9", torrecita: "-14 -17 6 8", tubo_compostela: "-21 -30 7 13", flor_sombrero: "-10 -66 9 8", estrella_mar: "-14 -24 8 9",};
+  return { COSAS, REGIONES, SIN_CONTAR, CAJAS, CAPAS, ORDEN, MINI, ranuraDe };
+})();
+
+</script>
+<script>
+// El corredor «cabezón» de Tu viaje: en el mapa (viaje.js) y en las escenas, y la figura grande de «Mi monito». SVG a mano, sin librerías; colores solo con
+// variables de tokens.css. El origen está en los pies y mira a la derecha. Se pide solo al abrir Tu viaje (vista_progreso.js), después de vestuario.js.
+// El dibujo es el de las muestras aprobadas (docs/muestras/viaje2_pagina.html, vestuario_*.html y mi_monito.html).
+const CORREDOR = (() => {
+  const HALO = "var(--viaje-mono-halo)", ROPA = "var(--viaje-mono-ropa)", ATRAS = "var(--viaje-mono-ropa2)", TENIS = "var(--viaje-mono-tenis)";
+  const RELOJ = "var(--viaje-mono-reloj)", RELOJ_CARA = "var(--viaje-mono-reloj-cara)";
+  const M = { cadera: -18, hombro: -29, inclina: 3, muslo: 9, brazo: 8, gana: 11, r: 15, cy: -47, cuello: 1.5, g: { torso: 12, muslo: 7, pierna: 5.5, tenis: 6.5, brazo: 5 } };
+  // Lo que ocupa uno (con escala 1): a cada lado de los pies, hacia arriba y hacia abajo. En pelotón: entre uno y otro, y la insignia «+N».
+  const MEDIO = 22, ALTO = 75, BAJO = 4, SEP = 33, SEP_MUCHOS = 22, MAS = 32;
+  const el = (tag, at = {}, padre) => {
+    const n = document.createElementNS("http://www.w3.org/2000/svg", tag);
+    for (const k in at) n.setAttribute(k, at[k]);
+    if (padre) padre.appendChild(n);
+    return n;
+  };
+
+  // ══ Dos cuerpos y vestuario (docs/PLAN_VESTUARIO.md 6a–6d) ══
+  // `monito` (el cabezón de siempre, Hoy/mapa/grupo) y `figura` (cabeza chica, cuello, brazos y piernas largos: «Mi monito»; 5 cabezas de alto).
+  // Los dos comparten el catálogo de cosas de vestuario.js: cada cosa se dibuja una vez en el marco de su parte del cuerpo y cada cuerpo dice dónde está cada marco.
+  // Sin vestuario.js (no llegó) el monito sale igual, sin cosas.
+  const VEST = typeof VESTUARIO === "undefined" ? { COSAS: {}, REGIONES: {}, SIN_CONTAR: () => false, CAJAS: {}, CAPAS: ["atras", "brazo", "medio", "frente", "arriba"], ORDEN: [], MINI: new Set(), ranuraDe: () => null } : VESTUARIO;
+  const { COSAS, REGIONES, SIN_CONTAR, CAJAS, CAPAS, ORDEN, MINI, ranuraDe } = VEST;
+  const REDUCIDO = !!(typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches);   // sin movimiento secundario
+  // Tres niveles de detalle: «grande» = la figura de «Mi monito» (las cosas con su capa `detalle`); «normal» = el monito con el dibujo simple de cada cosa
+  // (Hoy, grupo, pasaporte); «mini» = solo lo que se lee de lejos (`MINI`: cabeza, espalda, hombros y torso), sin reloj y con el borde blanco más grueso.
+  // Es mini cuando el monito se ve chico: de menos de `MINI_PX` de alto en pantalla (el monito mide `ALTO` = 75 unidades, o sea escala < 0.8) o, en un
+  // pelotón, cuando son más de 3 (van achocados). `quien.nivel` lo fija a mano; si no, `quien.alto` (px) decide; sin ninguno, normal.
+  const MINI_PX = 60;
+  const nivelDe = (alto) => (alto > 0 && alto < MINI_PX ? "mini" : "normal");
+  let recortes = 0;   // cada cara con su recorte: puede haber varios mapas en la página
+
+  /** La cabeza: la foto recortada en círculo; sin foto (o si no carga), un color con banda. `color` = el aro de su tramo en el grupo. */
+  function cabeza(padre, r, foto, color, E = 2.4) {
+    const fuera = el("g", {}, padre), g = el("g", {}, fuera), tinta = color || "var(--accent)";
+    el("circle", { r: r + E, fill: HALO }, g);
+    el("circle", { r, fill: tinta }, g);
+    el("path", { d: `M${-r * 0.93} ${-r * 0.3}Q0 ${-r * 0.75} ${r * 0.93} ${-r * 0.3}`, fill: "none", stroke: HALO, "stroke-width": r * 0.22 }, g);
+    if (foto) {   // la foto va encima: mientras carga se ve la banda
+      const id = "v-cara" + ++recortes;
+      el("circle", { r }, el("clipPath", { id }, g));
+      const img = el("image", { x: -r, y: -r, width: 2 * r, height: 2 * r, preserveAspectRatio: "xMidYMid slice", "clip-path": `url(#${id})` }, g);
+      const aro = el("circle", { r, fill: "none", stroke: tinta, "stroke-width": color ? 3 : 2.2 }, g);
+      img.addEventListener("error", () => { img.remove(); aro.remove(); });
+      img.setAttribute("href", foto);
+    }
+    // la cara no se voltea cuando el corredor mira a la izquierda
+    return { pon: (x, y) => fuera.setAttribute("transform", `translate(${x} ${y})`), mira: (lado) => g.setAttribute("transform", `scale(${lado} 1)`) };
+  }
+
+  const mas = (p, a, l) => [p[0] + Math.sin(a) * l, p[1] + Math.cos(a) * l];
+  const pt = (p) => p[0].toFixed(1) + " " + p[1].toFixed(1);
+  function huesos(M, modo, fase) {
+    const corre = modo === "corre", cadera = [0, M.cadera], hombro = [corre ? M.inclina : 0, M.hombro];
+    return { cadera, hombro, lados: [0, Math.PI].map((o, i) => {
+      const pierna = corre ? Math.sin(fase + o) * 0.8 : (i ? -0.22 : 0.22), dobla = corre ? Math.max(0, Math.cos(fase + o)) * 1.25 + 0.1 : 0;   // la rodilla se dobla al llevar la pierna adelante
+      const rodilla = mas(cadera, pierna, M.muslo), pie = mas(rodilla, pierna - dobla, M.muslo);
+      const brazo = corre ? -Math.sin(fase + o) * 0.85 : modo === "festeja" ? (i ? -1 : 1) * 2.35 : (i ? -0.62 : 0.7);
+      const codo = mas(hombro, brazo, M.brazo), mano = mas(codo, corre ? brazo + 1.45 : modo === "festeja" ? brazo + (i ? -0.35 : 0.35) : brazo, M.brazo);
+      if (modo === "mira" && i) {   // el brazo de enfrente doblado hacia arriba: mira su reloj
+        const c = mas(hombro, 0.2, M.brazo);   // el brazo baja pegado al cuerpo y el antebrazo sale hacia el frente, por debajo del pecho
+        return { rodilla, pie, codo: c, mano: mas(c, 1.3, M.brazo) };
+      }
+      if (modo === "gana") {   // brazos largos y abiertos, por fuera de la cabeza (en «festeja» quedan detrás de ella)
+        const s = i ? -1 : 1, alza = mas(hombro, s * (1.65 + 0.2 * Math.sin(fase)), M.gana);
+        return { rodilla, pie, codo: alza, mano: mas(alza, s * (2.5 + 0.35 * Math.sin(fase)), M.gana) };
+      }
+      return { rodilla, pie, codo, mano };
+    }) };
+  }
+  const trazo = (padre, color, ancho, cap = "round") => el("path", { fill: "none", stroke: color, "stroke-width": ancho, "stroke-linecap": cap, "stroke-linejoin": "round" }, padre);
+
+  /** La silueta blanca de una cosa: el mismo dibujo con todo en blanco y los trazos más gruesos en `w` (= 2 x el borde). Las cosas no llevan halo propio:
+   `cuerpo()` pinta UNA vez, debajo de todo, la silueta del cuerpo y de todas las cosas juntas, y así el borde blanco es uno solo y delgado. */
+  function silueta(s, w) {
+    const pila = [{ sw: 0, fill: true }];
+    return s.replace(/<(\/?)(\w+)([^>]*?)(\/?)>/g, (m, cierra, tag, at, auto) => {
+      if (cierra) { if (tag === "g") pila.pop(); return m; }
+      const A = {}; (at.match(/[\w:-]+="[^"]*"/g) || []).forEach((p) => { const i = p.indexOf("="); A[p.slice(0, i)] = p.slice(i + 2, -1); });
+      const her = pila[pila.length - 1], sw = A["stroke-width"] !== undefined ? parseFloat(A["stroke-width"]) : her.sw;
+      const lleno = A.fill !== undefined ? A.fill !== "none" : her.fill;
+      delete A.opacity;
+      if (tag === "g") { if (A.fill !== undefined && lleno) A.fill = HALO; if (A.stroke !== undefined) A.stroke = HALO; if (A["stroke-width"] !== undefined) A["stroke-width"] = sw + w; if (!auto) pila.push({ sw, fill: lleno }); }
+      else { A.fill = lleno ? HALO : "none"; A.stroke = HALO; A["stroke-width"] = +(sw + w).toFixed(2); A["stroke-linecap"] = "round"; A["stroke-linejoin"] = "round"; }
+      return "<" + tag + Object.keys(A).map((k) => ` ${k}="${A[k]}"`).join("") + (auto ? "/" : "") + ">";
+    });
+  }
+  // Los cuerpos. `M` = huesos (largos y dónde va la cabeza), `g` = grosores, `k` = escala de cada marco (1 = como se dibujaron las cosas), `L` = largo del tronco en su marco,
+  // `suelo` = de la mano al piso en el marco de la mano. La figura: cabeza de radio 8 (1/5 del alto) apoyada en el tronco, sin palito de cuello (los palitos son solo brazos y piernas; `sube` = el marco del cuello va arriba del tronco, bajo la barbilla), tronco de 16 y piernas de 39; unas 5 cabezas de alto.
+  const CUERPOS = {
+    monito: { nombre: "monito", M, g: M.g, E: 1.5, k: { cabeza: 1, cuello: 1, tronco: 1, muneca: 1, mano: 1, pie: 1, reloj: 1 }, L: 11, suelo: 15.4 },
+    figura: { nombre: "figura", M: { cadera: -39, hombro: -55, inclina: 5, muslo: 20, brazo: 13.3, gana: 15, r: 8, cy: -68, cuello: 1.2 },
+      g: { torso: 14, muslo: 6.4, pierna: 4.8, tenis: 5.2, brazo: 3.8, cuello: 4.4 }, E: 1.4, sube: 1,
+      k: { cabeza: 8 / 15, cuello: 0.9, tronco: 14 / 12, muneca: 0.8, mano: 1.5, pie: 0.8, reloj: 0.8 }, L: 16 / (14 / 12), suelo: 21.3 },
+  };
+  /** Dónde está cada marco en esta pose: {x, y, r (grados), k}. La cosa se pinta dentro de `translate rotate scale` de su marco. */
+  function marcos(d, H) {
+    const [hx, hy] = H.hombro, [cx, cy] = H.cadera, rad = 180 / Math.PI, a = H.lados[0];
+    const lean = Math.atan2(hx - cx, cy - hy) * rad, dir = Math.atan2(a.mano[1] - a.codo[1], a.mano[0] - a.codo[0]) * rad;
+    return {
+      cabeza: { x: hx + d.M.cuello, y: d.M.cy, r: 0, k: d.k.cabeza },
+      cuello: { x: hx + (d.sube || 0) * Math.sin(lean / rad), y: hy - (d.sube || 0) * Math.cos(lean / rad), r: lean, k: d.k.cuello },
+      tronco: { x: hx, y: hy, r: lean, k: d.k.tronco },
+      muneca: { x: a.codo[0] + 0.74 * (a.mano[0] - a.codo[0]), y: a.codo[1] + 0.74 * (a.mano[1] - a.codo[1]), r: dir, k: d.k.muneca },
+      mano: { x: a.mano[0], y: a.mano[1], r: 0, k: d.k.mano },
+      pie0: { x: H.lados[0].pie[0], y: H.lados[0].pie[1], r: 0, k: d.k.pie },
+      pie1: { x: H.lados[1].pie[0], y: H.lados[1].pie[1], r: 0, k: d.k.pie },
+    };
+  }
+  const tf = (m) => `translate(${m.x.toFixed(2)} ${m.y.toFixed(2)})` + (m.r ? ` rotate(${m.r.toFixed(2)})` : "") + (m.k !== 1 ? ` scale(${m.k.toFixed(4)})` : "");
+  const dibujo = (x, d) => (typeof x.svg === "function" ? x.svg(d) : x.svg);
+
+  /** El reloj (quien.reloj): en la muñeca del brazo de enfrente. La correa cruza el antebrazo al 74 % y la carátula va encima, sin girar. `k` = escala (la figura es más delgada). */
+  function reloj(padre, k = 1, haloG, E = 1.5) {
+    const hr = el("circle", { r: 4.4 * k + E, fill: HALO }, haloG), g = el("g", {}, padre), correa = trazo(g, RELOJ, 3.6 * k, "butt"), cara = el("g", {}, g), c = el("g", { transform: `scale(${k})` }, cara);
+    el("circle", { r: 4.4, fill: RELOJ }, c);
+    el("circle", { r: 3.3, fill: RELOJ_CARA }, c);
+    el("path", { d: "M0 0L-1.6 -1.6M0 0L2.1 -1", fill: "none", stroke: RELOJ, "stroke-width": 0.8, "stroke-linecap": "round" }, c);
+    return (codo, mano) => {
+      const dx = mano[0] - codo[0], dy = mano[1] - codo[1], l = Math.hypot(dx, dy) || 1, nx = -dy / l, ny = dx / l, a = 3.2 * k;
+      const p = [codo[0] + dx * 0.74, codo[1] + dy * 0.74];
+      correa.setAttribute("d", `M${pt([p[0] - nx * a, p[1] - ny * a])}L${pt([p[0] + nx * a, p[1] + ny * a])}`);
+      cara.setAttribute("transform", `translate(${pt(p)})`); hr.setAttribute("cx", p[0].toFixed(1)); hr.setAttribute("cy", p[1].toFixed(1));
+    };
+  }
+
+  /** Un cuerpo (`d` de CUERPOS) dentro de `padre`. `quien`: {foto, color, reloj, viste (ids de cosa), nivel: "mini", regiones}.
+   `pose("quieto" | "mira" | "corre" | "festeja" | "gana", fase)` y `coloca(x, y, escala, lado)`. Al animar solo cambian `transform`: las cosas no se vuelven a dibujar. */
+  function cuerpo(d, padre, quien = {}) {
+    const gr = d.g, g = el("g", { class: "v-corredor" }, padre), grande = d.nombre === "figura", mini = (quien.nivel || (grande ? "grande" : nivelDe(quien.alto))) === "mini";
+    const E = mini ? 3 : d.E, capaHalo = el("g", { class: "v-halo" }, g), tw = (w) => trazo(capaHalo, HALO, w + 2 * E);   // el borde blanco: uno solo, debajo de todo
+    const haloT = tw(gr.torso), haloN = d.cuello ? tw(gr.cuello) : null;
+    const lado = (frente) => {
+      const c = el("g", {}, g), t = frente ? ROPA : ATRAS;
+      return { c, muslo: trazo(c, t, gr.muslo), pierna: trazo(c, t, gr.pierna), tenis: trazo(c, TENIS, gr.tenis), brazo: trazo(c, t, gr.brazo),
+        h: { muslo: tw(gr.muslo), pierna: tw(gr.pierna), tenis: tw(gr.tenis), brazo: tw(gr.brazo) } };
+    };
+    const viste = (quien.viste || []).filter((p) => COSAS[p] && (!mini || MINI.has(ranuraDe(p))));
+    const capas = { halo: capaHalo, atras: el("g", {}, g), brazo: null, medio: null, frente: null, arriba: null, regiones: null }, partes = [];
+    const atras = lado(false);
+    capas.brazo = el("g", {}, g);   // sobre el brazo de atrás (pulsera), bajo el torso
+    const torso = trazo(g, "var(--accent)", gr.torso), cuello = d.cuello ? trazo(g, ROPA, gr.cuello) : null;
+    capas.medio = el("g", {}, g);
+    const delante = lado(true);
+    capas.frente = el("g", {}, g);
+    const ponReloj = quien.reloj && !mini ? reloj(delante.c, d.k.reloj, capaHalo, E) : null;   // con reloj Garmin: se ve en su muñeca y, quieta, lo mira
+    const cara = cabeza(g, d.M.r, quien.foto, quien.color, E);   // el aro de color y la foto nunca se tapan: lo de la cabeza va encima del aro (y <= -13.4), no sobre la cara
+    capas.arriba = el("g", {}, g);
+    capas.regiones = el("g", { class: "v-regiones" }, g);
+    viste.forEach((id) => COSAS[id].partes.forEach((x) => {
+      if (x.detalle && !grande) return;   // la capa `detalle` solo se ve en la figura grande
+      const s = dibujo(x, d), k = d.k[x.marco.replace(/\d$/, "")];
+      [[capas[x.capa], s, "v-pieza"], [capaHalo, silueta(s, (2 * E) / k), "v-silueta"]].forEach(([capa, svg, clase]) => {   // la cosa y su silueta blanca (en la capa del borde)
+        const w = el("g", {}, capa), m = x.mece ? el("g", {}, w) : null;   // w: el marco; m: el vaivén (capa, bufanda, borla, lo que cuelga)
+        el("g", { class: clase, "data-pieza": id }, m || w).innerHTML = svg;
+        partes.push({ marco: x.marco, w, m, mece: x.mece });
+      });
+    }));
+    if (quien.regiones) Object.keys(REGIONES).forEach((r) => [].concat(REGIONES[r].marco).forEach((marco) => {   // «Ver regiones»: cada caja, punteada, en su marco
+      const [x0, y0, x1, y1] = REGIONES[r].caja(d), w = el("g", {}, capas.regiones);
+      el("rect", { x: x0, y: y0, width: x1 - x0, height: y1 - y0, fill: "none", stroke: "var(--accent)", "stroke-width": 0.9, "stroke-dasharray": "2.4 1.8" }, w);
+      el("text", { x: x0 + 0.6, y: y0 + 2.6, "font-size": 2.8, fill: "var(--muted)", "font-family": "var(--font-sans)" }, w).textContent = r;
+      partes.push({ marco, w, m: null });
+    }));
+    function pose(modo, fase = 0) { poseH(huesos(d.M, ponReloj && modo === "quieto" ? "mira" : modo, fase), modo, fase); }
+    /** Poses the body from an explicit skeleton `H` ({cadera, hombro, lados: [{rodilla, pie, codo, mano} x2]}, the shape `huesos` returns): bones, worn items and
+     the secondary sway ("corre" and "baila" sway). Lets a dance or any custom pose drive the real monito. */
+    function poseH(H, modo = "baila", fase = 0) {
+      [atras, delante].forEach((p, i) => {
+        const s = H.lados[i], dedo = [s.pie[0] + gr.tenis * 0.7, s.pie[1]];
+        const ds = { muslo: `M${pt(H.cadera)}L${pt(s.rodilla)}`, pierna: `M${pt(s.rodilla)}L${pt(s.pie)}`, tenis: `M${pt(s.pie)}L${pt(dedo)}`, brazo: `M${pt(H.hombro)}L${pt(s.codo)}L${pt(s.mano)}` };
+        Object.keys(ds).forEach((k) => { p[k].setAttribute("d", ds[k]); p.h[k].setAttribute("d", ds[k]); });
+        if (i === 1 && ponReloj) ponReloj(s.codo, s.mano);
+      });
+      const t = `M${pt(H.cadera)}L${pt(H.hombro)}`;
+      haloT.setAttribute("d", t); torso.setAttribute("d", t);
+      if (cuello) { const n = `M${pt(H.hombro)}L${pt([H.hombro[0] + d.M.cuello * 0.8, d.M.cy + d.M.r * 0.6])}`; cuello.setAttribute("d", n); haloN.setAttribute("d", n); }
+      const F = marcos(d, H), bal = !REDUCIDO && (modo === "corre" || modo === "baila");
+      partes.forEach((x) => {
+        x.w.setAttribute("transform", tf(F[x.marco]));
+        if (x.m) x.m.setAttribute("transform", bal ? `rotate(${(x.mece[0] * Math.sin(fase - 1.3)).toFixed(2)} ${x.mece[1]} ${x.mece[2]})` : "");   // movimiento secundario: se mece al correr
+      });
+      cara.pon(H.hombro[0] + d.M.cuello, d.M.cy);
+    }
+    const coloca = (x, y, k = 1, haciaDonde = 1) => {
+      g.setAttribute("transform", `translate(${x} ${y}) scale(${k * haciaDonde} ${k})`);
+      cara.mira(haciaDonde);
+    };
+    pose("quieto");
+    return { g, pose, poseH, coloca, d };
+  }
+  const monito = (padre, quien) => cuerpo(CUERPOS.monito, padre, quien);
+  const figura = (padre, quien) => cuerpo(CUERPOS.figura, padre, quien);
+
+  /** La distancia entre corredores según cuántos son: con más de 3, más juntos (achocados). */
+  const sepDe = (n) => (n <= 3 ? SEP : SEP_MUCHOS);
+
+  /** Lo que ocupan `n` corredores juntos (más la insignia si `resto` > 0), respecto al punto donde van: {x0, x1, y0, y1}. `sep` = distancia entre ellos. */
+  function caja(n, resto, k = 1, sep = null) {
+    if (sep === null) sep = sepDe(n);
+    const medio = ((n - 1) * sep) / 2 + MEDIO;
+    return { x0: -medio * k, x1: (medio + (resto > 0 ? MAS : 0)) * k, y0: -ALTO * k, y1: BAJO * k };
+  }
+
+  /** Varios corredores juntos y parejos (uno solo también vale), en el orden de la lista; `resto` > 0 agrega «+N» a la derecha.
+   `sep` = distancia entre ellos (sin ella, `sepDe(n)`; `alto` = cuántos px mide cada uno en pantalla, para el nivel de detalle; más chica, más encimados: la tarjeta de Hoy). Quien trae `yo` va en su lugar de la fila
+   pero pintado encima de los demás. */
+  function peloton(padre, lista, resto = 0, sep = null, alto = 0) {
+    const g = el("g", { class: "v-peloton", "aria-hidden": "true" }, padre);
+    const apretado = lista.length > 3;   // más de 3: van achocados, mini
+    const todos = lista.map((q) => monito(g, apretado && !(q && q.nivel) ? { ...q, nivel: "mini" } : alto && !(q && (q.nivel || q.alto)) ? { ...q, alto } : q)), n = todos.length;
+    if (sep === null) sep = sepDe(n);
+    lista.forEach((q, i) => { if (q && q.yo) g.appendChild(todos[i].g); });   // encima: su nodo al final, `todos[i]` sigue siendo el lugar i
+    let insignia = null;
+    if (resto > 0) {
+      insignia = el("g", { class: "v-mas-n" }, g);
+      el("circle", { r: 14, fill: "var(--surface)", stroke: "var(--ink)", "stroke-width": 1.5 }, insignia);
+      el("text", { y: 5, "text-anchor": "middle", "font-size": 14, "font-weight": 700, "font-family": "var(--font-sans)", fill: "var(--ink)" }, insignia).textContent = "+" + resto;
+    }
+    return {
+      g,
+      monos: todos,   // cada monito de la fila, en el orden de `lista` (para tocar o animar uno solo)
+      pose(modo, fase = 0) { todos.forEach((m, i) => m.pose(modo, fase + i * 1.9)); },
+      coloca(x, y, k = 1, lado = 1) {
+        todos.forEach((m, i) => m.coloca(x + (i - (n - 1) / 2) * sep * k, y, k, lado));
+        if (insignia) insignia.setAttribute("transform", `translate(${x + (((n - 1) / 2) * sep + MEDIO + MAS / 2) * k} ${y + M.cy * k}) scale(${k})`);
+      },
+    };
+  }
+
+  /** Una cosa suelta (la fila de «Mi monito», el pasaporte): un `<svg>` con su recuadro, dibujada como va en «quieto» en el monito; "" si no existe. */
+  const CAJA_PIEZA = CAJAS;
+  function pieza(nombre) {
+    const p = COSAS[nombre];
+    if (!p || !CAJA_PIEZA[nombre]) return "";
+    const d = CUERPOS.monito, F = marcos(d, huesos(d.M, "quieto", 0));
+    const dentro = CAPAS.map((c) => p.partes.filter((x) => x.capa === c && !x.detalle).map((x) => `<g transform="${tf(F[x.marco])}">${dibujo(x, d)}</g>`).join("")).join("");
+    return `<svg viewBox="${CAJA_PIEZA[nombre]}" focusable="false" aria-hidden="true">${dentro}</svg>`;
+  }
+
+  // ── Revisiones de regiones (para la consola y la prueba) ──
+  const mundo = (m, [x0, y0, x1, y1]) => {   // la caja de un marco, ya en el mundo (el cuadro que la contiene)
+    const c = Math.cos((m.r * Math.PI) / 180), s = Math.sin((m.r * Math.PI) / 180);
+    const ps = [[x0, y0], [x1, y0], [x0, y1], [x1, y1]].map(([x, y]) => [m.x + m.k * (c * x - s * y), m.y + m.k * (s * x + c * y)]);
+    return [Math.min(...ps.map((p) => p[0])), Math.min(...ps.map((p) => p[1])), Math.max(...ps.map((p) => p[0])), Math.max(...ps.map((p) => p[1]))];
+  };
+  /** Pares de regiones que se enciman en «quieto» (sin contar las capas sobre el cuerpo ni mano/muñeca). [] = bien. */
+  function regionesEncimadas(cual = "monito") {
+    const d = CUERPOS[cual], F = marcos(d, huesos(d.M, "quieto", 0)), lista = [];
+    Object.keys(REGIONES).forEach((r) => [].concat(REGIONES[r].marco).forEach((m) => lista.push([r, mundo(F[m], REGIONES[r].caja(d))])));
+    const fuera = [];
+    for (let i = 0; i < lista.length; i++) for (let j = i + 1; j < lista.length; j++) {
+      const [a, A] = lista[i], [b, B] = lista[j];
+      if (a === b || SIN_CONTAR(a, b)) continue;
+      if (A[0] < B[2] - 0.01 && B[0] < A[2] - 0.01 && A[1] < B[3] - 0.01 && B[1] < A[3] - 0.01) fuera.push(a + " / " + b);
+    }
+    return fuera;
+  }
+  /** Revisa en el navegador (getBBox) que cada parte de cada cosa quede dentro de la región de su ranura (la de su base, si es mejora). Devuelve las que se salen. */
+  function revisa(ids, cual = "monito", tolerancia = 1) {
+    const d = CUERPOS[cual], fuera = [], svg = el("svg", { width: 0, height: 0, style: "position:absolute" }, document.body);
+    ids.forEach((id) => {
+      const r = REGIONES[ranuraDe(id)];
+      if (!r) return;
+      const [x0, y0, x1, y1] = r.caja(d);
+      COSAS[id].partes.forEach((x) => {
+        const g = el("g", {}, svg); g.innerHTML = dibujo(x, d);
+        const b = g.getBBox();
+        if (![].concat(r.marco).includes(x.marco)) fuera.push(`${id}: frame ${x.marco}, region frame ${r.marco}`);
+        else if (b.x < x0 - tolerancia || b.y < y0 - tolerancia || b.x + b.width > x1 + tolerancia || b.y + b.height > y1 + tolerancia)
+          fuera.push(`${id}${x.detalle ? " (detalle)" : ""}: [${b.x.toFixed(1)} ${b.y.toFixed(1)} ${(b.x + b.width).toFixed(1)} ${(b.y + b.height).toFixed(1)}] fuera de ${ranuraDe(id)} [${x0} ${y0} ${x1} ${y1}]`);
+        g.remove();
+      });
+    });
+    svg.remove();
+    return fuera;
+  }
+
+  return { monito, figura, peloton, caja, sepDe, pieza, revisa, regionesEncimadas, ranuraDe, nivelDe, ORDEN, MINI_PX, datos: { COSAS, CUERPOS, REGIONES, huesos, marcos, tf, dibujo } };
+})();
+
+</script>
+<script>
+// ══ Page script: dances + pets. The monito is the REAL one (CORREDOR.monito), posed through the poseH hook. ══
+const D = CORREDOR.datos, MM = D.CUERPOS.monito.M;
+const HALO = "var(--viaje-mono-halo)";
+const el = (tag, at = {}, padre) => {
+  const n = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const k in at) n.setAttribute(k, at[k]);
+  if (padre) padre.appendChild(n);
+  return n;
+};
+const mas = (p, a, l) => [p[0] + Math.sin(a) * l, p[1] + Math.cos(a) * l];
+const pt = (p) => p[0].toFixed(1) + " " + p[1].toFixed(1);
+const trazo = (padre, color, ancho, cap = "round") => el("path", { fill: "none", stroke: color, "stroke-width": ancho, "stroke-linecap": cap, "stroke-linejoin": "round" }, padre);
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const lerpP = (p, q, t) => [lerp(p[0], q[0], t), lerp(p[1], q[1], t)];
+const smooth = (a, b, t) => { const u = clamp((t - a) / (b - a), 0, 1); return u * u * (3 - 2 * u); };
+const lerpH = (A, B, t) => ({ cadera: lerpP(A.cadera, B.cadera, t), hombro: lerpP(A.hombro, B.hombro, t),
+  lados: A.lados.map((s, i) => { const b = B.lados[i]; return { rodilla: lerpP(s.rodilla, b.rodilla, t), pie: lerpP(s.pie, b.pie, t), codo: lerpP(s.codo, b.codo, t), mano: lerpP(s.mano, b.mano, t) }; }) });
+const lerpA = (a, b, t) => a.map((p, i) => [lerp(p[0], b[i][0], t), lerp(p[1], b[i][1], t)]);   // arms [[upper, fore], [upper, fore]]
+const huesosC = (modo, fase) => D.huesos(MM, modo, fase);
+// Same skeleton as huesosAngulos (companions walking the bike): thigh angle a + shin bend d, arm angles.
+function huesosAngulos(s) {
+  const cadera = [0, MM.cadera], hombro = [s.lean || 0, MM.hombro];
+  return { cadera, hombro, lados: [0, 1].map((i) => {
+    const { a, d } = s.legs[i], rodilla = mas(cadera, a, MM.muslo), pie = mas(rodilla, a - d, MM.muslo);
+    const codo = mas(hombro, s.arms[i][0], MM.brazo), mano = mas(codo, s.arms[i][1], MM.brazo);
+    return { rodilla, pie, codo, mano };
+  }) };
+}
+// Dance skeleton: feet are given as targets in the body frame (0 = standing on the ground, negative = up) and the knees are solved (two-bone IK
+// with the monito's own bone lengths), so a heel tap, a high knee or a squat is just a foot position. arms = absolute angles from straight down.
+function skel({ lean = 0, feet, knees = [1, 1], arms }) {
+  const cadera = [0, MM.cadera], hombro = [lean, MM.hombro];
+  return { cadera, hombro, lados: [0, 1].map((i) => {
+    const vx = feet[i][0] - cadera[0], vy = feet[i][1] - cadera[1], len = Math.hypot(vx, vy) || 1;
+    const dist = Math.min(len, 2 * MM.muslo - 0.05), ux = vx / len, uy = vy / len, half = dist / 2;
+    const h = Math.sqrt(Math.max(0, MM.muslo * MM.muslo - half * half));
+    const rodilla = [cadera[0] + ux * half + uy * h * knees[i], cadera[1] + uy * half - ux * h * knees[i]];
+    const pie = [cadera[0] + ux * dist, cadera[1] + uy * dist];
+    const codo = mas(hombro, arms[i][0], MM.brazo), mano = mas(codo, arms[i][1], MM.brazo);
+    return { rodilla, pie, codo, mano };
+  }) };
+}
+const sxMin = (v) => (Math.abs(v) < 0.06 ? (v < 0 ? -0.06 : 0.06) : v);
+
+// ── The only dance prop: the jarana tray, as a wardrobe piece in the frame of the head (so the real silhouette/halo code handles it) ──
+const yT = -18.5;
+VESTUARIO.COSAS.baile_charola = { r: "cabeza", partes: [{ capa: "arriba", marco: "cabeza", mece: [5, 0, yT], svg:
+  `<path d="M-17 ${yT}H17" stroke="#7a4f14" stroke-width="4.6" stroke-linecap="round"/><path d="M-17 ${yT}H17" stroke="#c8923a" stroke-width="3" stroke-linecap="round"/>` +
+  `<rect x="-3" y="${yT - 17}" width="6" height="15.5" rx="1.6" fill="#2f8f5b" stroke="#1d5a3a" stroke-width="1"/><rect x="-1.8" y="${yT - 21}" width="3.6" height="5" rx="1" fill="#2f8f5b" stroke="#1d5a3a" stroke-width="1"/>` +
+  [-11.5, 8].map((x) => `<path d="M${x} ${yT - 11}L${x + 7} ${yT - 11}L${x + 5.6} ${yT - 1.5}L${x + 1.4} ${yT - 1.5}Z" fill="#bfe6f5" stroke="#4d6073" stroke-width="1" stroke-linejoin="round"/>`).join("") }] };
+const ranuraDe = CORREDOR.ranuraDe;
+// Outfits: real item ids of viaje/vestuario/<zone>.yaml. More km = more won: level 1 = 1-2 items, level 2 = about half, level 3 = one per slot.
+const ROPA = {
+  yucatan: [["playera_amarilla", "huaraches"], ["jipi", "playera_amarilla", "huaraches", "paliacate", "faja_grecas", "lentes_sol"],
+    ["jipi", "guayabera", "huaraches", "paliacate", "faja_grecas", "lentes_sol", "pulsera_siete", "toalla", "hamaca"]],
+  holanda: [["playera_naranja", "botas_hule"], ["gorra_tulipan", "bufanda_delft", "playera_naranja", "rinonera_stroop", "botas_hule"],
+    ["gorra_tulipan", "bufanda_delft", "playera_naranja", "rinonera_stroop", "medalla_mondrian", "pulsera_plata", "botas_hule", "impermeable", "mochila_cubo"]],
+  camino: [["sombrero", "botas"], ["sombrero", "flor_sombrero", "mochila", "concha", "botas"],
+    ["sombrero", "flor_sombrero", "capa", "mochila", "concha", "torrecita", "botas", "calcetines"]],
+};
+/** What the monito wears: the outfit minus whatever the dance prop takes the place of (the hat, for the tray), plus the props. */
+function viste(zona, nivel, props, conRopa) {
+  const base = conRopa ? ROPA[zona][nivel - 1] : [], quita = new Set(props.map(ranuraDe));
+  return base.filter((id) => !quita.has(ranuraDe(id))).concat(props);
+}
+
+// ── Companion drawing helpers: flat fills, round strokes, white halo like the monito ──
+const sh = (padre, tag, at) => el(tag, { stroke: HALO, "stroke-width": 1.2, "stroke-linejoin": "round", ...at }, padre);
+// A limb: halo stroke under a colour stroke; returns a setter taking a list of points.
+function pata(padre, col, w, halo = HALO, hw = 1.1) {
+  const h = trazo(padre, halo, w + 2 * hw), c = trazo(padre, col, w);
+  return (pts) => { const d = "M" + pts.map(pt).join("L"); h.setAttribute("d", d); c.setAttribute("d", d); };
+}
+const legPts = (hip, ang, bend, len) => { const k = mas(hip, ang, len); return [hip, k, mas(k, ang - bend, len)]; };
+const lerpL = (A, B, t) => A.map((p, i) => lerpP(p, B[i], t));
+const flexBend = (ph) => Math.max(0, Math.cos(ph)) * 1.0 + 0.1;
+let uid = 0;
+
+// ── Flamingo: long thin legs, neck bobbing; celebration = wings open + stands on one leg ──
+function flamenco(padre) {
+  const g = el("g", {}, padre), body = el("g", {}, g), ROSA = "#f48fb1", OSC = "#e06a93";
+  const wingB = sh(body, "path", { fill: OSC });
+  const legB = pata(body, "#d9608a", 1.7), legF = pata(body, "#ec7ca0", 1.7);
+  sh(body, "path", { d: "M-6 -18L-13 -14L-6 -12Z", fill: OSC });
+  sh(body, "ellipse", { cx: 0, cy: -17, rx: 7.5, ry: 4.6, fill: ROSA });
+  const wingF = sh(body, "path", { fill: "#ff9fbf", "stroke-width": 0.9 });
+  const nh = trazo(body, HALO, 2.8 + 2.4), nc = trazo(body, ROSA, 2.8);
+  const head = sh(body, "circle", { r: 2.4, fill: ROSA }), beak = sh(body, "path", { fill: "#f7c6d4", "stroke-width": 0.9 });
+  const tip = el("path", { fill: "#222" }, body), eye = el("circle", { r: 0.6, fill: "#222" }, body);
+  const wing = (open, a, b) => { const t = lerpP(a, b, open); return `M2 -19Q${(t[0] + 4) / 2} ${t[1] - 3} ${pt(t)}Q-3 -14 2 -15Z`; };
+  function pose(ph, c, u) {
+    const run = 1 - c, hipB = [-1.5, -14], hipF = [2, -14];
+    const rb = legPts(hipB, Math.sin(ph + Math.PI) * 0.65, flexBend(ph + Math.PI), 7), rf = legPts(hipF, Math.sin(ph) * 0.65, flexBend(ph), 7);
+    const stand = [hipB, [hipB[0], -7], [hipB[0], 0]], tuck = [hipF, [hipF[0] + 3.5, -9], [hipF[0] + 0.5, -7.5]];
+    legB(lerpL(rb, stand, c)); legF(lerpL(rf, tuck, c));
+    body.setAttribute("transform", `translate(0 ${(-Math.abs(Math.sin(ph)) * 0.9 * run).toFixed(2)})`);
+    const w = c * (0.8 + 0.2 * Math.sin(u * 28));
+    wingB.setAttribute("d", wing(w, [-8, -15.5], [-12, -31]));
+    wingF.setAttribute("d", wing(w, [-8, -15.5], [9, -30]));
+    const hx = 8 + 1.6 * Math.sin(ph + 0.5) * run, hy = -30 + Math.cos(ph * 2) * run - 2 * c;
+    const nd = `M4 -18C10 -20 3 -25 ${(hx - 1).toFixed(1)} ${(hy + 2).toFixed(1)}`;
+    nh.setAttribute("d", nd); nc.setAttribute("d", nd);
+    head.setAttribute("cx", hx); head.setAttribute("cy", hy);
+    beak.setAttribute("d", `M${hx + 1.5} ${hy - 0.8}L${hx + 6} ${hy + 1.4}L${hx + 1.5} ${hy + 1.8}Z`);
+    tip.setAttribute("d", `M${hx + 4.2} ${hy + 0.6}L${hx + 6} ${hy + 1.4}L${hx + 4} ${hy + 1.5}Z`);
+    eye.setAttribute("cx", hx + 0.4); eye.setAttribute("cy", hy - 0.5);
+  }
+  return { g, pose };
+}
+
+// ── Holstein cow: black-and-white, trotting; tail swings; celebration = hop with a bell jingle ──
+function vaca(padre) {
+  const g = el("g", {}, padre), body = el("g", {}, g), id = "cow" + (uid++), OUT = "#2a2a2a", BL = "#f6f6f6", BLF = "#d4d4d4";
+  const clip = el("clipPath", { id }, el("defs", {}, g));
+  el("rect", { x: -10, y: -22, width: 21, height: 11, rx: 5 }, clip);
+  const legs = [[-6.5, 0, BLF], [7, Math.PI, BLF], [-6.5, Math.PI, BL], [7, 0, BL]].map(([x, o, col]) => ({ x, o, set: pata(body, col, 2.4, OUT, 0.8) }));
+  const tail = trazo(body, OUT, 1.4), tuft = el("circle", { r: 1.7, fill: OUT }, body);
+  el("rect", { x: -10, y: -22, width: 21, height: 11, rx: 5, fill: BL, stroke: OUT, "stroke-width": 1.1 }, body);
+  const pat = el("g", { "clip-path": `url(#${id})` }, body);
+  [[-5, -18, 4, 3.2], [3, -12, 3.8, 2.8], [7, -20, 3, 2.4]].forEach(([cx, cy, rx, ry]) => el("ellipse", { cx, cy, rx, ry, fill: OUT }, pat));
+  const head = el("g", {}, body);
+  el("ellipse", { cx: 0, cy: 0, rx: 4.8, ry: 4.1, fill: BL, stroke: OUT, "stroke-width": 1.1 }, head);
+  el("ellipse", { cx: -1.6, cy: -2.3, rx: 2.6, ry: 1.7, fill: OUT }, head);
+  el("ellipse", { cx: -3.6, cy: -2.6, rx: 2.5, ry: 1.2, fill: OUT, transform: "rotate(-25 -3.6 -2.6)" }, head);
+  el("ellipse", { cx: 3, cy: 1.6, rx: 2.7, ry: 2.1, fill: "#f4a9b8", stroke: OUT, "stroke-width": 0.8 }, head);
+  el("circle", { cx: 0.9, cy: -0.9, r: 0.8, fill: OUT }, head);
+  el("path", { d: "M-1.2 -4.6L-0.4 -6.6L0.8 -4.6Z", fill: "#f2e3b8", stroke: OUT, "stroke-width": 0.6 }, head);
+  const collar = el("path", { d: "M-1 4L3 3.4", stroke: "#c0392b", "stroke-width": 1.8, "stroke-linecap": "round", fill: "none" }, head);
+  const bell = el("g", {}, head);
+  el("circle", { cx: 0, cy: 2.4, r: 2, fill: "#f2c14e", stroke: OUT, "stroke-width": 0.8 }, bell);
+  el("circle", { cx: 0, cy: 3.4, r: 0.55, fill: OUT }, bell);
+  const ring = el("path", { d: "M5.5 4L8 3M5.8 6.2L8.6 6.2M-4 4L-6.6 3", stroke: "#f2c14e", "stroke-width": 1.2, "stroke-linecap": "round", fill: "none" }, head);
+  function pose(ph, c, u) {
+    const run = 1 - c, hop = 6 * Math.abs(Math.sin(2 * Math.PI * u)) * c;
+    legs.forEach((l, i) => {
+      const front = i === 1 || i === 3, a = lerp(Math.sin(ph + l.o) * 0.55, front ? 0.45 : -0.3, c), bend = lerp(Math.max(0, Math.cos(ph + l.o)) * 0.9 + 0.1, 0.9, c);
+      l.set(legPts([l.x, -11], a, bend, 5.2));
+    });
+    body.setAttribute("transform", `translate(0 ${(-hop - Math.abs(Math.sin(ph)) * 0.8 * run).toFixed(2)})`);
+    const ta = -(0.35 + 0.55 * Math.sin(ph + 1) * run + 0.6 * Math.sin(u * 40) * c), tp = mas([-10, -19], ta, 9);
+    tail.setAttribute("d", `M-10 -19L${pt(tp)}`); tuft.setAttribute("cx", tp[0]); tuft.setAttribute("cy", tp[1]);
+    head.setAttribute("transform", `translate(13.5 -16) rotate(${(Math.sin(ph) * 5 * run - 8 * c).toFixed(1)})`);
+    bell.setAttribute("transform", `rotate(${(Math.sin(ph * 2) * 10 * run + Math.sin(u * 45) * 35 * c).toFixed(1)} 1 3)`);
+    ring.setAttribute("opacity", (c * (Math.sin(u * 45) > 0 ? 1 : 0.25)).toFixed(2));
+  }
+  return { g, pose };
+}
+
+// ── Little dog (pilgrim): tan and white, tongue out, wagging tail, yellow scallop shell on a bandana; celebration = jump and spin ──
+function perrito(padre) {
+  const g = el("g", {}, padre), inner = el("g", {}, g), TAN = "#d8a15f", TAN2 = "#a8723a", CREMA = "#f3e2c2";
+  const legs = [[-6, 0.5 + 2.2, TAN2], [4.5, 0.5, TAN2], [-6, 2.2, TAN], [4.5, 0, TAN]].map(([x, o, col]) => ({ x, o, set: pata(inner, col, 2.8, HALO, 1) }));
+  const tail = pata(inner, TAN, 2.4);
+  sh(inner, "ellipse", { cx: -1, cy: -13, rx: 8.5, ry: 4.8, fill: TAN });
+  el("ellipse", { cx: 5, cy: -11.5, rx: 3.2, ry: 3, fill: CREMA }, inner);
+  const band = el("path", { d: "M3 -16.5L9.5 -15L5.8 -9Z", fill: "#d94f4f", stroke: HALO, "stroke-width": 0.8, "stroke-linejoin": "round" }, inner);
+  const shell = el("g", { transform: "translate(5.9 -12.4)" }, inner);
+  el("path", { d: "M0 1.8L-2.6 -1.2Q0 -3.2 2.6 -1.2Z", fill: "#f2c14e", stroke: "#8a6508", "stroke-width": 0.5, "stroke-linejoin": "round" }, shell);
+  el("path", { d: "M0 1.6L-1 -1.6M0 1.6L0 -2M0 1.6L1 -1.6", stroke: "#8a6508", "stroke-width": 0.4, fill: "none" }, shell);
+  const head = el("g", {}, inner);
+  sh(head, "circle", { r: 4.8, fill: TAN });
+  el("ellipse", { cx: 4, cy: 1.6, rx: 3.5, ry: 2.5, fill: CREMA }, head);
+  const tongue = el("path", { d: "M3.6 3.6Q3.9 8 6.2 6.6Q6.6 4.4 6 3.4Z", fill: "#f06b86", stroke: "#b8304f", "stroke-width": 0.4 }, head);
+  el("circle", { cx: 7.2, cy: 0.5, r: 1.3, fill: "#222" }, head);
+  el("circle", { cx: 2, cy: -1.2, r: 0.9, fill: "#222" }, head);
+  const ear = sh(head, "ellipse", { cx: -1.8, cy: -0.6, rx: 2.1, ry: 3.7, fill: "#8f5a2c" });
+  function pose(ph0, c, u) {
+    const ph = ph0 * 1.5, run = 1 - c;
+    legs.forEach((l, i) => {
+      const front = i === 1 || i === 3, a = lerp(Math.sin(ph + l.o) * 0.9, front ? 0.5 : -0.4, c), bend = lerp(Math.max(0, Math.cos(ph + l.o)) * 1.0 + 0.2, 0.9, c);
+      l.set(legPts([l.x, -10], a, bend, 5));
+    });
+    const hop = 11 * Math.sin(Math.PI * u) * c, th = 2 * Math.PI * u, cs = Math.cos(th), sx = c > 0.02 && u > 0 && u < 1 ? (Math.abs(cs) < 0.05 ? 0.05 : cs) : 1;
+    inner.setAttribute("transform", `translate(2 ${(-hop - Math.abs(Math.sin(ph)) * 1.1 * run).toFixed(2)}) scale(${sx.toFixed(3)} 1) translate(-2 0)`);
+    const tp = mas([-9, -15], -(2.5 + 0.6 * Math.sin(ph * 2) * run + 0.7 * Math.sin(u * 50) * c), 7);
+    tail([[-9, -15], tp]);
+    head.setAttribute("transform", `translate(9.5 ${(-19 + Math.sin(ph * 2) * 0.6 * run).toFixed(1)}) rotate(${(-6 * c).toFixed(1)})`);
+    tongue.setAttribute("transform", `scale(1 ${(0.85 + 0.3 * Math.sin(ph * 2 + 1)).toFixed(2)})`);
+    ear.setAttribute("transform", `rotate(${(14 + 14 * Math.sin(ph * 2 + 2) * run + 20 * c).toFixed(1)} -1.8 -3)`);
+  }
+  return { g, pose };
+}
+
+// ── Dutch bike (opafiets): black, basket with a tulip; the monito walks it. Same pose() signature as an animal. ──
+function bici(padre) {
+  const g = el("g", {}, padre), OSC = "#222", wheels = [];
+  const rueda = (cx) => {
+    el("circle", { cx, cy: -8, r: 8, fill: "none", stroke: HALO, "stroke-width": 4 }, g);
+    el("circle", { cx, cy: -8, r: 8, fill: "none", stroke: OSC, "stroke-width": 1.8 }, g);
+    const sp = el("g", {}, g);
+    el("path", { d: `M${cx - 7} -8H${cx + 7}M${cx} -15V-1M${cx - 5} -13L${cx + 5} -3M${cx + 5} -13L${cx - 5} -3`, stroke: "#8a96a5", "stroke-width": 0.7, fill: "none" }, sp);
+    el("circle", { cx: cx + 5.2, cy: -8, r: 1.1, fill: "#e0503c" }, sp);
+    wheels.push([sp, cx]);
+  };
+  rueda(-14); rueda(14);
+  const frame = (d, w, col = OSC) => { el("path", { d, fill: "none", stroke: HALO, "stroke-width": w + 2, "stroke-linecap": "round", "stroke-linejoin": "round" }, g); el("path", { d, fill: "none", stroke: col, "stroke-width": w, "stroke-linecap": "round", "stroke-linejoin": "round" }, g); };
+  frame("M-14 -8L-6 -8L-9 -20M-6 -8L8 -22M-14 -8L-9 -20M14 -8L10.5 -22M8 -22L11 -25", 1.8);
+  frame("M9 -25.5Q11.5 -27 13.5 -24.5", 1.6);
+  frame("M-12 -21.5L-5 -21.5", 2.6, "#6b4a2f");
+  // basket in front of the handlebar, with a tulip
+  const cesto = el("g", {}, g);
+  el("path", { d: "M12.5 -25.5L24 -25.5L22.4 -18.5L14 -18.5Z", fill: "#b98a4e", stroke: "#7a5530", "stroke-width": 1, "stroke-linejoin": "round" }, cesto);
+  el("path", { d: "M14 -22.5L22.8 -22.5M17 -25.5L16.4 -18.5M20 -25.5L20.6 -18.5", stroke: "#7a5530", "stroke-width": 0.6, fill: "none" }, cesto);
+  const tul = el("g", {}, cesto);
+  el("path", { d: "M18 -25.5V-33", stroke: "#2f8f5b", "stroke-width": 1.2, "stroke-linecap": "round", fill: "none" }, tul);
+  el("path", { d: "M18 -28Q22 -28.5 22.5 -31Q19.5 -30 18 -28Z", fill: "#2f8f5b" }, tul);
+  el("path", { d: "M15.6 -33Q15.4 -37.5 18 -37.5Q20.6 -37.5 20.4 -33Q19 -34.2 18 -33Q17 -34.2 15.6 -33Z", fill: "#e5384b", stroke: HALO, "stroke-width": 0.7, "stroke-linejoin": "round" }, tul);
+  const bell = el("circle", { cx: 7, cy: -27.4, r: 1.7, fill: "#f2c14e", stroke: OSC, "stroke-width": 0.7 }, g);
+  const ring = el("path", { d: "M3.6 -30L1.6 -32M3.2 -27.6L0.4 -27.6M4.2 -25L2 -23.4M10 -30.6L11.6 -33", stroke: "#f2c14e", "stroke-width": 1.2, "stroke-linecap": "round", fill: "none" }, g);
+  function pose(ph, c, u, dist) {
+    wheels.forEach(([sp, cx]) => sp.setAttribute("transform", `rotate(${(dist / 8 * 57.3).toFixed(1)} ${cx} -8)`));
+    tul.setAttribute("transform", `rotate(${(Math.sin(dist * 0.25) * 4 * (1 - c) + Math.sin(u * 30) * 3 * c).toFixed(1)} 18 -25.5)`);
+    bell.setAttribute("r", (1.7 + 0.5 * c * Math.abs(Math.sin(u * 45))).toFixed(2));
+    ring.setAttribute("opacity", (c * (Math.sin(u * 45) > 0 ? 1 : 0.2)).toFixed(2));
+  }
+  return { g, pose };
+}
+
+
+// ── Iguana: green, low, long tail, scurries; celebration = push-ups (chest and head bob) with the crest up ──
+function iguana(padre) {
+  const g = el("g", {}, padre), VERDE = "#6bb04f", OSC = "#3f7d33", CLARO = "#b5da86", CRESTA = "#2e6b2a";
+  const legs = [[-6, 0.5 + 2.4, OSC, false], [5.5, 0.5, OSC, true], [-6, 2.4, VERDE, false], [5.5, 0, VERDE, true]].map(([x, o, col, front]) => ({ x, o, front, set: pata(g, col, 2.2, HALO, 0.9) }));
+  const body = el("g", {}, g);
+  const tailA = pata(body, VERDE, 3.4), tailB = pata(body, VERDE, 1.9);
+  sh(body, "ellipse", { cx: 0, cy: -7.5, rx: 9.5, ry: 3.7, fill: VERDE });
+  el("ellipse", { cx: 0, cy: -5.8, rx: 7.5, ry: 1.7, fill: CLARO }, body);
+  el("path", { d: "M-4 -10.6L-3.2 -8.2M0 -10.9L0.8 -8.3M4 -10.6L4.4 -8.4", stroke: OSC, "stroke-width": 1.1, "stroke-linecap": "round", fill: "none" }, body);
+  const cresta = el("g", {}, body);
+  el("path", { d: "M-8.5 -10.6" + [...Array(8)].map(() => "l1 -3.2l1 3.2").join("") + "Z", fill: CRESTA, stroke: HALO, "stroke-width": 0.7, "stroke-linejoin": "round" }, cresta);
+  const head = el("g", {}, body);
+  sh(head, "ellipse", { cx: 2, cy: 0.4, rx: 5.2, ry: 3.1, fill: VERDE });
+  el("path", { d: "M-1 2.6Q0 7 3.4 5.2Q3 3.4 2.6 2.8Z", fill: CLARO, stroke: OSC, "stroke-width": 0.6, "stroke-linejoin": "round" }, head);
+  el("circle", { cx: 1.6, cy: -1, r: 1.2, fill: "#f2b13a", stroke: "#222", "stroke-width": 0.4 }, head);
+  el("circle", { cx: 1.8, cy: -1, r: 0.5, fill: "#222" }, head);
+  el("circle", { cx: 6.4, cy: -0.4, r: 0.4, fill: "#222" }, head);
+  el("path", { d: "M4 1.6Q6 2.2 7 1.4", stroke: OSC, "stroke-width": 0.6, fill: "none", "stroke-linecap": "round" }, head);
+  function pose(ph0, c, u) {
+    const ph = ph0 * 1.3, run = 1 - c, push = Math.abs(Math.sin(u * Math.PI * 6)), hf = 3.4 * c * push;
+    legs.forEach((l, i) => {
+      const r = legPts([l.x, -6], Math.sin(ph + l.o) * 0.85, Math.max(0, Math.cos(ph + l.o)) * 0.7 + 0.5, 3.2);
+      const cel = l.front ? [[l.x, -6 - hf], [l.x + 1.2, -6 - hf + (6 + hf) / 2], [l.x, 0]] : legPts([l.x, -6], 0.15, 0.7, 3.1);
+      l.set(lerpL(r, cel, c));
+    });
+    const ang = Math.asin(Math.min(1, hf / 11.5)) * 57.3, bob = -Math.abs(Math.sin(ph)) * 0.6 * run;
+    body.setAttribute("transform", `translate(0 ${bob.toFixed(2)}) rotate(${(-ang + Math.sin(ph) * 2.5 * run).toFixed(1)} -6 -6)`);
+    const pts = [0, 1, 2, 3, 4, 5].map((i) => [-8 - i * 4.4, -7 + i * 0.8 + Math.sin(ph * 0.9 - i * 0.9) * 1.6 * (i / 5) * run - c * i * 0.9]);
+    tailA(pts.slice(0, 4)); tailB(pts.slice(3));
+    cresta.setAttribute("transform", `translate(0 -10.6) scale(1 ${(1 + 1.1 * c).toFixed(2)}) translate(0 10.6)`);
+    head.setAttribute("transform", `translate(10 ${(-9.5 - c * push * 1.5).toFixed(1)}) rotate(${(Math.sin(ph * 0.7) * 4 * run - c * (6 + 16 * push)).toFixed(1)})`);
+  }
+  return { g, pose };
+}
+
+// ── Donkey (burro): grey, long ears, small saddle bags; celebration = bucks (kicks the back legs up) and the ears flap ──
+function burro(padre) {
+  const g = el("g", {}, padre), body = el("g", {}, g), GRIS = "#9aa1a9", OSC = "#6f767d", CLARO = "#dcdfe2", CREMA = "#efe8da";
+  const legs = [[-6.5, 0.5 + 3.1, OSC, false], [7, 0.5, OSC, true], [-6.5, 3.1, GRIS, false], [7, 0, GRIS, true]].map(([x, o, col, front]) => ({ x, o, front, set: pata(body, col, 2.6, HALO, 0.9) }));
+  const tail = pata(body, OSC, 1.6), tuft = el("circle", { r: 1.9, fill: "#4a4f55" }, body);
+  sh(body, "ellipse", { cx: 0, cy: -17, rx: 11, ry: 5.3, fill: GRIS });
+  el("ellipse", { cx: 1, cy: -14, rx: 8, ry: 2.2, fill: CLARO }, body);
+  const bolsas = el("g", {}, body);
+  el("path", { d: "M-5.5 -21.8Q0 -23.4 5.5 -21.8L5.5 -17.6L-5.5 -17.6Z", fill: "#c0563b", stroke: HALO, "stroke-width": 0.8, "stroke-linejoin": "round" }, bolsas);
+  el("rect", { x: -4.8, y: -17.6, width: 9.6, height: 6.2, rx: 1.6, fill: "#a8774a", stroke: "#6b4a2a", "stroke-width": 0.8 }, bolsas);
+  el("path", { d: "M-4.8 -15H4.8M-1 -17.6V-14", stroke: "#6b4a2a", "stroke-width": 0.6, fill: "none" }, bolsas);
+  pata(body, GRIS, 5.6, HALO, 0.9)([[8, -19], [13, -26]]);
+  const head = el("g", {}, body);
+  const earB = el("g", {}, head), earF = el("g", {}, head);
+  [[earB, OSC], [earF, GRIS]].forEach(([e, col]) => {
+    el("path", { d: "M0 0C-2.5 -3 -2.8 -8 -1 -11C1 -9 2 -4 1.4 0Z", fill: col, stroke: HALO, "stroke-width": 0.8, "stroke-linejoin": "round" }, e);
+    el("path", { d: "M-0.2 -1.5C-1.2 -4 -1.2 -7 -0.6 -8.6C0.4 -7 0.8 -4 0.8 -1.5Z", fill: "#e7b8b0" }, e);
+  });
+  sh(head, "ellipse", { cx: 3.5, cy: 1.8, rx: 6.2, ry: 3.4, fill: GRIS, transform: "rotate(28 3.5 1.8)" });
+  el("ellipse", { cx: 8, cy: 4.4, rx: 2.8, ry: 2.3, fill: CREMA }, head);
+  el("circle", { cx: 9.6, cy: 4.4, r: 0.5, fill: "#222" }, head);
+  el("circle", { cx: 3.6, cy: 0.4, r: 0.9, fill: "#222" }, head);
+  function pose(ph, c, u) {
+    const run = 1 - c, kick = Math.max(0, Math.sin(u * Math.PI * 6));
+    legs.forEach((l) => {
+      const a0 = Math.sin(ph + l.o) * 0.5, b0 = Math.max(0, Math.cos(ph + l.o)) * 0.9 + 0.1;
+      const a = l.front ? lerp(a0, 0.1, c) : lerp(a0, -(0.35 + 0.9 * kick), c), bend = l.front ? lerp(b0, 0.2, c) : lerp(b0, 0.25 + 0.2 * kick, c);
+      l.set(legPts([l.x, -14], a, bend, 7));
+    });
+    body.setAttribute("transform", `translate(0 ${(-Math.abs(Math.sin(ph)) * 0.8 * run).toFixed(2)}) rotate(${(12 * c * kick).toFixed(1)} 8 -14)`);
+    const tp = mas([-11, -19], -(0.5 + 0.4 * Math.sin(ph + 1) * run + 0.5 * kick * c), 7);
+    tail([[-11, -19], tp]); tuft.setAttribute("cx", tp[0]); tuft.setAttribute("cy", tp[1]);
+    bolsas.setAttribute("transform", `rotate(${(Math.sin(ph * 2) * 2 * run).toFixed(1)} 0 -21)`);
+    head.setAttribute("transform", `translate(13.5 -27) rotate(${(Math.sin(ph) * 3 * run - 6 * c * kick).toFixed(1)})`);
+    const flap = Math.sin(u * 70) * 32 * c;
+    earF.setAttribute("transform", `translate(1 -0.5) rotate(${(12 + Math.sin(ph * 2) * 6 * run + flap).toFixed(1)})`);
+    earB.setAttribute("transform", `translate(0 -0.5) rotate(${(-8 + Math.sin(ph * 2 + 1) * 6 * run - flap).toFixed(1)})`);
+  }
+  return { g, pose };
+}
+
+// ══ Choreographies: each returns {H, x, off, k, sx, fase, air, puffs?, snap?} for time t (s). off = body offset (+ down). ══
+// NO objects in any dance (clothes are already won): levels differ by MOVEMENT. Only exception: jarana N3 balances the tray on the head (it replaces the hat).
+// Rule for every figure: the hands' key action is at the sides or in front at chest/shoulder height, never just above the head (the head covers it).
+// snap = {i | at, a, dy?, flip?}: a small burst mark at a hand (i) or at a body-frame point (at); flip draws it pointing down.
+/** Two-bone arm solver: absolute angles [upper, fore] (from straight down) so the hand reaches `target` from the shoulder. bend = +-1 picks the elbow side. */
+function armTo(lean, target, bend) {
+  const vx = target[0] - lean, vy = target[1] - MM.hombro, d = Math.min(Math.hypot(vx, vy), 2 * MM.brazo - 0.05), a = Math.atan2(vx, vy), f = Math.acos(d / (2 * MM.brazo));
+  return [a + bend * f, a - bend * f];
+}
+// ── Yucatán · jarana: upright, stiff torso, FAST tiny heel taps (5 per second). N2: sideways cross-step zapateado, arms out with snaps. N3: tray descent. ──
+const JA_ARMS = (p) => [[2.0 + 0.04 * Math.sin(p * 0.4), 2.9], [-2.0 - 0.04 * Math.sin(p * 0.4), -2.9]], JA_OPEN = [[1.57, 1.57], [-1.57, -1.57]];
+const JA_STAMPS = [1.8, 3.4];   // N2: the two turning points of the cross-step, where the half turn and the stamp happen
+function jarana(t, nivel) {
+  const p = t * 2 * Math.PI * 5, q = Math.sin(p);
+  let amp = 1, sq = 0, ow = 0, fin = 0, cw = 0, x = 0, face = 1, off = 0, snap = null, pl = 0;
+  if (nivel === 2) {   // cross-step zapateado travelling left and right
+    cw = smooth(0.9, 1.2, t) * (1 - smooth(4.2, 4.5, t));
+    if (t >= 1 && t <= 4.2) { const tt = t - 1; x = 14 * Math.sin(2 * Math.PI * tt / 3.2); face = clamp(4 * Math.cos(2 * Math.PI * tt / 3.2), -1, 1); }
+  }
+  if (nivel === 3) {   // tray: taps, slow balanced descent to a deep squat, heel taps down low, back up, final stamp
+    sq = smooth(1.4, 3.2, t) * (1 - smooth(4.6, 5.6, t));
+    pl = smooth(3.1, 3.3, t) * (1 - smooth(4.5, 4.7, t));
+    fin = smooth(6.0, 6.2, t);
+    amp = clamp(1 - smooth(1.2, 1.5, t) + smooth(5.4, 5.6, t), 0, 1) * (1 - fin);
+    ow = Math.max(smooth(1.3, 2.0, t) * (1 - smooth(5.0, 5.6, t)), smooth(6.05, 6.35, t));
+  }
+  const a = Math.max(0, q) * amp, b = Math.max(0, -q) * amp;
+  let feet = [[2 + 3.2 * a, -3 * a], [-2 + 3.2 * b, -3 * b]];
+  off = -0.7 * Math.abs(q) * amp;
+  let arms = JA_ARMS(p);
+  if (nivel === 2 && cw > 0) {
+    const pp = 2 * Math.PI * t / 0.4, wv = 0.5 + 0.5 * Math.sin(2 * Math.PI * t / 0.8);
+    const cross = [[1 + 4.5 * Math.sin(pp), -3 * Math.max(0, Math.cos(pp))], [-1 - 4.5 * Math.sin(pp), -3 * Math.max(0, -Math.cos(pp))]];
+    feet = [lerpP(feet[0], cross[0], cw), lerpP(feet[1], cross[1], cw)];
+    JA_STAMPS.forEach((s) => {   // lift one foot just before the switch, then stamp
+      feet[0][1] -= 6 * cw * smooth(s - 0.3, s - 0.08, t) * (1 - smooth(s - 0.08, s, t));
+      if (t >= s && t - s < 0.14) off += 1.6 * (1 - (t - s) / 0.14);
+    });
+    // arms OUT at shoulder height; the hand that snaps flexes the elbow a little, the two alternate
+    const out = [[lerp(1.5, 1.7, wv), lerp(1.57, 1.25, wv)], [-lerp(1.5, 1.7, 1 - wv), -lerp(1.57, 1.25, 1 - wv)]];
+    arms = lerpA(arms, out, cw);
+    snap = { i: wv > 0.5 ? 0 : 1, a: cw };
+  }
+  if (nivel === 3) {
+    const o = 9 * sq;
+    feet = feet.map((f, i) => [lerp(f[0], i ? -4.5 : 4.5, sq), f[1] - o]);
+    const tp = Math.sin(2 * Math.PI * t * 3);   // small heel taps while low, one foot then the other
+    feet[0][1] -= 2.6 * Math.max(0, tp) * pl; feet[1][1] -= 2.6 * Math.max(0, -tp) * pl;
+    off += o;
+    arms = lerpA(arms, JA_OPEN, ow);
+    const up = smooth(6.2, 6.5, t) * (1 - smooth(6.5, 6.56, t)), hit = smooth(6.5, 6.56, t) * (1 - smooth(6.56, 6.85, t));
+    feet[0] = [lerp(feet[0][0], 6, smooth(6.2, 6.5, t)), feet[0][1] - 7 * up];
+    off += 1.5 * hit;
+  }
+  return { H: skel({ feet, arms }), x, off, sx: sxMin(face), fase: t * 14, air: 0.1, snap };
+}
+
+// ── Holanda · klompendans: GROUNDED and HEAVY, no jumps. A stomp every 0.45 s, sway, high knees, hands on hips, dust on each stomp.
+//    N2: heel-toe points, then stomp-stomp-CLAP (the knee rises high and the hands clap under it). N3: the windmill: arms out like sails turning, side-steps round a wide circle, deep knee bend and one big stomp. ──
+const KL_P = 3.8, KL_WALK = 1.9, KL_T = 0.9, HIP = (t) => [[1.0 + 0.04 * Math.sin(t * 7), -0.45], [-1.0 - 0.04 * Math.sin(t * 7), 0.45]];
+const KL_LINK = (t) => { const s = Math.sin(2 * Math.PI * t / 1.4); return [[1.2 + 0.6 * s, 1.5 + 0.6 * s], [0.9 + 0.6 * s, 1.2 + 0.6 * s]]; };
+const KL_C0 = 3.85, KL_CYC = 1.35, KL_NCYC = 2;   // N2: two stomp-stomp-clap cycles; in a cycle: stomp at 0.30, stomp at 0.75, knee up + clap at ~1.14, foot down at 1.30
+const KL_MP = 5.2, KL_MR = 14, KL_MTURN = 1.2, KL_SAIL = 1.5708;   // N3: circle period and radius, seconds per sail turn, sails horizontal
+const klBump = (u, a, b, h) => (u > a && u < b ? h * Math.sin(Math.PI * (u - a) / (b - a)) : 0);
+const klCycle = (t) => { const c = clamp(Math.floor((t - KL_C0) / KL_CYC), 0, KL_NCYC - 1), u = t - KL_C0 - c * KL_CYC; return { c, u, up: smooth(0.9, 1.05, u) * (1 - smooth(1.22, 1.33, u)) }; };
+// N3 sail phase (in full turns x KL_MTURN seconds): speeds up for 0.5 s, steady, slows down; exactly 3 turns, ending horizontal at t = 5.0.
+const klPhase = (t) => { const u = t - 0.9; if (u < 0) return 0; if (u < 0.5) return u * u; if (u < 3.6) return 0.25 + u - 0.5; if (u < 4.1) { const v = u - 3.6; return 3.35 + v - v * v; } return 3.6; };
+const klFin3 = (t) => smooth(4.5, 5.2, t);
+// N1 crosses the card back and forth for the whole dance; N2 does one pass (until KL_WALK) and then stays on the spot; N3 side-steps round a circle.
+const klTrav = (t, nivel) => (nivel === 1 || (nivel === 2 && t < KL_WALK) ? 16 * Math.sin(2 * Math.PI * t / KL_P) : 0);
+const klX = (t, nivel) => (nivel === 3 ? KL_MR * (1 - klFin3(t)) * Math.sin(2 * Math.PI * t / KL_MP) : klTrav(t, nivel));
+const klFace = (t, nivel) => (nivel === 1 ? clamp(5 * Math.cos(2 * Math.PI * t / KL_P), -1, 1) : nivel === 3 ? 1
+  : lerp(clamp(5 * Math.cos(2 * Math.PI * Math.min(t, KL_WALK) / KL_P), -1, 1), 1, smooth(1.95, 2.2, t)));
+const klLandings = (nivel) => {
+  const L = [];
+  if (nivel === 1) for (let tl = 0.45; tl <= 3.8 + 1e-6; tl += 0.45) L.push({ t: tl, s: 1 });
+  if (nivel === 2) {
+    for (let tl = 0.45; tl <= 1.85 + 1e-6; tl += 0.45) L.push({ t: tl, s: 1 });
+    for (let c = 0; c < KL_NCYC; c++) [0.30, 0.75, 1.30].forEach((u) => L.push({ t: KL_C0 + c * KL_CYC + u, s: u > 1 ? 1.2 : 1 }));
+  }
+  if (nivel === 3) { for (let tl = 0.45; tl <= 5.4 + 1e-6; tl += 0.45) L.push({ t: tl, s: 1 }); L.push({ t: 6.65, s: 2.4 }); }
+  return L;
+};
+const KL_L = [1, 2, 3].map(klLandings);
+// Heel-toe point (N2, 2.0-3.8 s): in each 0.9 s window one foot points heel forward, taps, swings back to point the toe, taps; the other stays planted.
+const klPoint = (t, i) => {
+  const w = (t - 2.0) / KL_T;
+  if (w < 0 || w >= 2 || Math.floor(w) % 2 !== i) return [0, 0];
+  const v = w - Math.floor(w), go = smooth(0, 0.12, v), swing = smooth(0.45, 0.6, v);
+  return [5 * go - 9 * swing + 4 * smooth(0.9, 1.0, v), -(1.6 * (0.5 - 0.5 * Math.cos(4 * Math.PI * v)) + 3 * Math.sin(Math.PI * go) + 3 * Math.sin(Math.PI * swing))];
+};
+function klompendans(t, nivel) {
+  const T = KL_T, paso = (q) => (q < 0.5 ? [lerp(-3, 4, smooth(0, 0.5, q)), -11 * Math.sin(Math.PI * Math.pow(q / 0.5, 0.7))] : [lerp(4, -3, (q - 0.5) / 0.5), 0]);
+  let feet = [paso((t / T) % 1), paso((t / T + 0.5) % 1)], arms = HIP(t), snap = null, pw = 0, k = 1, d = 0, cw = 0;
+  if (nivel === 2) {
+    pw = smooth(1.9, 2.05, t) * (1 - smooth(3.8, 3.95, t));
+    if (pw > 0) feet = [lerpP(feet[0], klPoint(t, 0), pw), lerpP(feet[1], klPoint(t, 1), pw)];
+    arms = lerpA(arms, KL_LINK(t), smooth(1.7, 1.95, t) * (1 - smooth(3.7, 3.95, t)));   // partner-hold swing while pointing
+    cw = smooth(3.75, 3.9, t);
+    if (cw > 0) {   // stomp-stomp-clap: the planted stance, two stomps, then one knee rises high and the hands clap beneath it
+      const { c, u, up } = klCycle(t), r = c % 2, stance = [[3.5, 0], [-3.5, 0]];
+      const cyc = [0, 1].map((i) => lerpP([stance[i][0], -klBump(u, i ? 0.5 : 0.05, i ? 0.75 : 0.30, 6)], [8.5, -11.7], i === r ? up : 0));
+      feet = [lerpP(feet[0], cyc[0], cw), lerpP(feet[1], cyc[1], cw)];
+      const pulse = smooth(1.05, 1.12, u) * (1 - smooth(1.16, 1.24, u)), apart = 3.4 * (1 - pulse);
+      const clap = [armTo(0, [5 - apart / 2, -14.5], -1), armTo(0, [5 + apart / 2, -14.5], -1)];
+      arms = lerpA(arms, clap, up * cw);
+      if (pulse > 0.05) snap = { at: [5, -14.5], dy: 0, flip: true, a: pulse };
+    }
+  }
+  let lean = 3.2 * Math.cos(2 * Math.PI * t / T) * (1 - 0.8 * pw) * (1 - cw), off = 0.5;
+  if (nivel === 3) {   // side-steps: heavy lift and stomp, one foot per 0.45 s beat, facing front while circling
+    const n = Math.floor(t / 0.45), f = (t / 0.45) % 1, lift = t < 5.4 ? 6.5 * Math.sin(Math.PI * f) : 0;
+    feet = [[3.5, n % 2 === 0 ? -lift : 0], [-3.5, n % 2 === 1 ? -lift : 0]];
+    lean = 2 * Math.cos(2 * Math.PI * t / T);
+    const th = 1.5708 + 2 * Math.PI * (t >= 5.0 ? 0 : klPhase(t) / KL_MTURN), ww = smooth(0.3, 0.9, t) * (1 - smooth(5.0, 5.5, t));
+    arms = lerpA(HIP(t), [[th, th], [th - Math.PI, th - Math.PI]], ww);   // both arms straight, one sail each side, turning together
+    d = Math.cos(2 * Math.PI * t / KL_MP) * (1 - klFin3(t)); k = 1 + 0.1 * d; off += 3.2 * d;
+  }
+  KL_L[nivel - 1].forEach((l) => { const a = t - l.t; if (a >= 0 && a < 0.14) off += 1.4 * (1 - a / 0.14); });
+  if (nivel === 3 && t > 5.8) {   // deep knee-bend, then one big stomp
+    const c = smooth(5.8, 6.2, t), o = 6.5 * c, lift = 9 * smooth(6.3, 6.55, t) * (1 - smooth(6.58, 6.65, t));
+    feet = [[lerp(feet[0][0], 5, smooth(6.3, 6.55, t)), -o - lift], [lerp(feet[1][0], -3, c), -o]];
+    feet[0][0] = lerp(feet[0][0], 3, 1 - smooth(6.3, 6.55, t));
+    off = o + 1.2 * (smooth(6.63, 6.66, t) - smooth(6.66, 6.9, t)); lean = 0; k = 1;
+  }
+  const x = klX(t, nivel), sx = sxMin(klFace(t, nivel));
+  const puffs = KL_L[nivel - 1].filter((l) => t - l.t >= 0 && t - l.t < 0.45).map((l) => ({ x: klX(l.t, nivel) + Math.sign(klFace(l.t, nivel) || 1) * 6, u: (t - l.t) / 0.45, s: l.s }));
+  return { H: skel({ lean, feet, knees: [1, 1], arms }), x, off, k, sx, fase: t * 5, air: 0, puffs, snap };
+}
+
+// ── Camino · muiñeira: LIGHT and airy, the ONLY dance that hops; quick and bouncy, circling with depth.
+//    N1: small hops with forward kicks, one arm up / one out with snaps. N2: fast punteado steps, then one big split leap.
+//    N3: hop turns (each hop spins the body in the air), then two high side jumps with a heel click at the top; ends planted, arms out wide. ──
+const MU_H = 0.55, MU_P = [2.8, 5.5, 4.4], MU_R = [13, 15, 13];
+const MU_UP = [2.4, 3.0], MU_OUT = [1.5, 1.6];
+const MU_J = [[2.75, 0, 8], [3.7, 8, 0]], MU_JD = 0.8, MU_STOP = 4.5;   // N3 side jumps: [start, x from, x to]; the jump lasts MU_JD s; planted from MU_STOP
+const muFin = (t, nivel) => (nivel === 3 ? smooth(2.0, 2.6, t) : 0);
+const muTh = (t, nivel) => 2 * Math.PI * t / MU_P[nivel - 1];
+const muJx = (t) => { for (const [t0, a, b] of MU_J) if (t >= t0 && t < t0 + MU_JD) return lerp(a, b, smooth(0, 1, (t - t0) / MU_JD)); return t >= MU_J[0][0] && t < MU_J[1][0] ? 8 : 0; };
+const muX = (t, nivel) => MU_R[nivel - 1] * (1 - muFin(t, nivel)) * Math.sin(muTh(t, nivel)) + (nivel === 3 ? muJx(t) : 0);
+const muFace = (t, nivel) => {
+  if (nivel !== 3) return clamp(4 * Math.cos(muTh(t, nivel)), -1, 1);
+  const n = Math.floor(t / MU_H), e = smooth(0.12, 0.88, (t / MU_H) % 1);   // hop turn: half a turn in the air on each of the first four hops
+  return Math.cos(Math.PI * (n < 4 ? n + e : 4));
+};
+function muineira(t, nivel) {
+  const fin = muFin(t, nivel), d = Math.cos(muTh(t, nivel)) * (1 - fin), k = 1 + 0.1 * d, stop = nivel === 3 && t >= MU_STOP;
+  let mode = "kick", t0 = 0, step = MU_H, amp = 10, side = 1;
+  if (nivel === 2 && t >= 1.1 && t < 3.3) { mode = "punt"; t0 = 1.1; step = MU_H / 2; amp = 4.5; }   // eight quick little bounces
+  else if (nivel === 2 && t >= 3.3 && t < 4.4) { mode = "leap"; t0 = 3.3; step = 1.1; amp = 15; }   // one big split leap (peak kept well inside the frame)
+  else if (nivel === 3 && t >= MU_J[0][0]) {
+    const j = MU_J.findIndex(([a]) => t >= a && t < a + MU_JD);
+    if (j >= 0 && !stop) { mode = "click"; t0 = MU_J[j][0]; step = MU_JD; amp = 14; side = MU_J[j][2] > MU_J[j][1] ? 1 : -1; }   // high side jump, heels click at the top
+    else { mode = "stand"; amp = 0; }
+  }
+  const n = Math.floor((t - t0) / step), u = ((t - t0) / step) % 1, s = Math.sin(Math.PI * u);
+  const hopH = stop ? 0 : amp * 4 * u * (1 - u), S = stop ? 0 : s;
+  let feet, sw = 0, ck = 0;
+  if (mode === "punt") { const fx = 4.5 * Math.cos(Math.PI * u) * (n % 2 ? 1 : -1); feet = [[fx, -3.5 * S], [-fx, -2 * S]]; }   // feet cross over and point while bouncing
+  else if (mode === "leap") {   // legs spread in the air
+    sw = smooth(0.12, 0.38, u) * (1 - smooth(0.62, 0.88, u));
+    feet = [[lerp(2, 11, sw), -lerp(5 * S, 6, sw)], [lerp(-2, -10, sw), -lerp(5 * S, 6, sw)]];
+  } else if (mode === "click") {   // both feet meet to one side at the top of the jump
+    ck = smooth(0.3, 0.42, u) * (1 - smooth(0.58, 0.7, u));
+    feet = [lerpP([2.5, -5 * S], [side * 5.8 + 0.9, -10], ck), lerpP([-2.5, -5 * S], [side * 5.8 - 0.9, -10], ck)];
+  } else if (mode === "stand") feet = [[3, 0], [-3, 0]];
+  else { const nn = Math.floor(t / MU_H), kick = nn % 2; feet = [[0, 0], [0, 0]]; feet[kick] = [3 + 7 * S, -6 * S]; feet[1 - kick] = [-2 - S, -5 * S]; }   // forward kick
+  const w = stop ? 1 : (Math.cos(Math.PI * t / MU_H) + 1) / 2, wob = 0.08 * Math.sin(t * 9);
+  let arms = [[lerp(MU_OUT[0], MU_UP[0], w) + wob, lerp(MU_OUT[1], MU_UP[1], w)], [lerp(MU_OUT[0], MU_UP[0], 1 - w) - wob, lerp(MU_OUT[1], MU_UP[1], 1 - w)]];
+  if (sw > 0) arms = lerpA(arms, [[2.8, 3.1], [-2.8, -3.1]], sw);
+  if (nivel === 3) arms = lerpA(arms, [[1.57, 1.57], [-1.57, -1.57]], smooth(2.45, 2.75, t));   // arms out wide at shoulder height from the jumps on
+  let puffs, snap = stop || sw > 0.2 ? null : w > 0.65 ? { i: 0, a: (w - 0.65) / 0.35 } : w < 0.35 ? { i: 1, a: (0.35 - w) / 0.35 } : null;
+  if (nivel === 3) {
+    if (t >= 2.4) snap = ck > 0.5 ? { at: [side * 5.8, -10], dy: 0, a: (ck - 0.5) * 2 } : null;   // spark where the heels meet
+    puffs = [];
+    [MU_J[0][0] + MU_JD, MU_J[1][0] + MU_JD].forEach((tl) => { if (t - tl >= 0 && t - tl < 0.4) puffs.push({ x: muX(tl, 3), u: (t - tl) / 0.4, s: 0.7 }); });
+  }
+  return { H: skel({ feet, arms }), x: muX(t, nivel), off: 3.2 * d - hopH * k, k, sx: sxMin(muFace(t, nivel)), fase: t * 7, air: hopH / 10, puffs, snap };
+}
+
+// ══ Cards ══
+const ZONAS = {
+  yucatan: { nombre: "Yucatán", baile: "Jarana", f: jarana, dur: [2.2, 5.0, 7.0], kms: [35, 262, 523, 785],
+    props: [[], [], ["baile_charola"]], desc: [
+      "Erguido y tieso, brazos curvos sobre la cabeza y taconeos finos y muy rápidos.",
+      "Nuevo: zapateado cruzado de lado a lado con media vuelta y pisotón; brazos abiertos tronando los dedos.",
+      "Charola en la cabeza: baja lento a sentadilla honda con brazos abiertos, taconea abajo, sube y pisotón."] },
+  holanda: { nombre: "Holanda", baile: "Klompendans", f: klompendans, dur: [3.8, 7.0, 7.2], kms: [32, 179, 357, 536],
+    props: [[], [], []], desc: [
+      "Pesado y sin saltos: manos en la cintura, balanceo y pisotones que levantan polvo.",
+      "Nuevo: puntea talón y punta, y pisa, pisa, palmada: la rodilla sube y las manos aplauden abajo.",
+      "Nuevo: el molino. Brazos girando como aspas, pasos de lado en círculo y remate agachado con gran pisotón."] },
+  camino: { nombre: "Camino", baile: "Muiñeira", f: muineira, dur: [2.8, 5.5, 5.4], kms: [47, 399, 798, 1197],
+    props: [[], [], []], desc: [
+      "Ligero y aéreo: brinquitos con patadas al frente, un brazo arriba y otro afuera tronando los dedos.",
+      "Nuevo: pasitos cruzados rapidísimos (punteado) y un gran salto con las piernas abiertas y los brazos en alto.",
+      "Nuevo: brincos con giro en el aire y dos saltos de lado chocando los talones; remata con brazos abiertos."] },
+};
+const BAILES = [];
+Object.keys(ZONAS).forEach((z) => [1, 2, 3].forEach((n) => { const Z = ZONAS[z]; BAILES.push({ zona: z, nivel: n, f: (t) => Z.f(t, n), dur: Z.dur[n - 1], props: Z.props[n - 1],
+  t: `${Z.nombre} · ${Z.baile} ${n} (${Z.kms[n - 1]} km)`, d: Z.desc[n - 1] }); }));
+const PAUSA = 0.9, COLOR = "var(--viaje-g1)";
+const ahora = () => performance.now();
+const tarjeta = (cont, t, d) => {
+  const card = document.createElement("div");
+  card.className = "card";
+  card.innerHTML = `<svg viewBox="-50 -100 100 116" role="img" aria-label="${t}"></svg><div class="txt"><b>${t}</b><span>${d}</span><button type="button">Repetir</button></div>`;
+  cont.appendChild(card);
+  return card;
+};
+const lista = [];
+function construirBaile(cont, c, conRopa) {
+  const card = tarjeta(cont, c.t, c.d), svg = card.querySelector("svg");
+  const sombra = el("ellipse", { cx: 0, cy: 3, rx: 20, ry: 3.2, fill: "var(--ink)", opacity: 0.12 }, svg);
+  const m = CORREDOR.monito(svg, { color: COLOR, viste: viste(c.zona, c.nivel, c.props, conRopa) });
+  const puffs = [0, 1, 2, 3].map(() => { const g = el("g", { opacity: 0 }, svg); [0, 1, 2].forEach(() => el("circle", { r: 2, fill: "var(--ink)" }, g)); return g; });
+  const snap = el("path", { d: "M0 -4L0 -9M-3.5 -3L-7 -6.5M3.5 -3L7 -6.5", stroke: "var(--ink)", "stroke-width": 1.3, "stroke-linecap": "round", fill: "none", opacity: 0 }, svg);
+  const o = { c, m, sombra, puffs, snap, t0: ahora() };
+  card.querySelector("button").addEventListener("click", () => { o.t0 = ahora(); });
+  lista.push(o);
+}
+function aplicar(o, t) {
+  const r = o.c.f(t), k = r.k || 1, x = r.x || 0, off = r.off || 0, sx = r.sx === undefined ? 1 : r.sx;
+  o.m.poseH(r.H, "baila", r.fase || 0);
+  o.m.coloca(x, off, k, sx);
+  o.sombra.setAttribute("cx", x.toFixed(1)); o.sombra.setAttribute("rx", (20 * k * (1 - 0.3 * (r.air || 0))).toFixed(1));
+  o.puffs.forEach((g, i) => {
+    const p = r.puffs && r.puffs[i];
+    if (!p) { g.setAttribute("opacity", 0); return; }
+    g.setAttribute("opacity", (0.4 * (1 - p.u)).toFixed(2));
+    [...g.children].forEach((ci, j) => { const dir = j - 1; ci.setAttribute("cx", (p.x + dir * (2 + 7 * p.u) * p.s).toFixed(1)); ci.setAttribute("cy", (2.5 - 2.5 * p.u * p.s * (j === 1 ? 1.6 : 0.6)).toFixed(1)); ci.setAttribute("r", ((1.3 + 2.4 * p.u) * p.s).toFixed(2)); });
+  });
+  if (r.snap) {
+    const h = r.snap.at || r.H.lados[r.snap.i].mano, flick = Math.sin(t * 70) > -0.2 ? 1 : 0.15;
+    o.snap.setAttribute("transform", `translate(${(x + k * sx * h[0]).toFixed(1)} ${(off + k * h[1] + (r.snap.dy === undefined ? -3 : r.snap.dy)).toFixed(1)})${r.snap.flip ? " scale(1 -1)" : ""}`);
+    o.snap.setAttribute("opacity", (clamp(r.snap.a * 1.5, 0, 1) * flick).toFixed(2));
+  } else o.snap.setAttribute("opacity", 0);
+}
+
+// ══ Pets (the companions sample, with the real monito wearing its zone's items) ══
+
+const CICLO = 4.6, CORRE = 3.5;   // seconds: run, then celebrate for the rest
+function reloj(now, o) {   // shared timing: c = celebration weight, u = 0..1 progress of the celebration
+  const t = ((now - o.t0) / 1000) % CICLO, dt = Math.min(0.05, Math.max(0, (now - o.last) / 1000));
+  o.last = now;
+  const c = smooth(CORRE - 0.1, CORRE + 0.2, t) * (1 - smooth(CICLO - 0.2, CICLO, t)), u = clamp((t - CORRE) / (CICLO - CORRE), 0, 1);
+  o.ph += dt * 2 * Math.PI * 2.4 * (1 - c) * o.vel; o.dist += dt * 42 * (1 - c) * o.vel;
+  return { c, u };
+}
+function marcha(ph) {   // monito walking beside the bike: hands on the handlebar
+  return huesosAngulos({ lean: 2, legs: [{ a: Math.sin(ph) * 0.45, d: Math.max(0, Math.cos(ph)) * 0.5 }, { a: Math.sin(ph + Math.PI) * 0.45, d: Math.max(0, Math.cos(ph + Math.PI)) * 0.5 }], arms: [[1.1, 1.3], [0.95, 1.2]] });
+}
+function monitoPose(o, now, c) {
+  const run = o.walk ? marcha(o.ph) : huesosC("corre", o.ph);
+  o.m.poseH(lerpH(run, huesosC("gana", now / 90), c), "baila", o.ph);
+}
+const MASCOTAS = [
+  { n: "Flamenco", t: "Yucatán · Flamenco (785 km)", d: "Trota junto al monito. Al festejar abre las alas y se para en una pata.", mk: flamenco, mx: 20, cx: -18, zona: "yucatan" },
+  { n: "Iguana", t: "Yucatán · Iguana (785 km)", d: "Corre pegada al suelo con su cola larga. Al festejar sube y baja la cabeza como en lagartijas, con la cresta en alto.", mk: iguana, mx: 20, cx: -10, zona: "yucatan" },
+  { n: "Vaca", t: "Holanda · Vaca (536 km)", d: "Trota con su campanita al cuello. Al festejar da un brinco y suena.", mk: vaca, mx: 20, cx: -18, zona: "holanda" },
+  { n: "Bici", t: "Holanda · Bici (536 km)", d: "El monito camina junto a su bici. Festeja con timbrazos.", mk: bici, mx: -2, cx: 4, walk: true, vel: 0.5, zona: "holanda" },
+  { n: "Perrito", t: "Camino · Perrito peregrino (1197 km)", d: "Con su pañoleta y una conchita del Camino. Al festejar salta y da vueltas.", mk: perrito, mx: 20, cx: -18, zona: "camino" },
+  { n: "Burro", t: "Camino · Burro (1197 km)", d: "Con sus alforjas al lomo y orejas largas. Al festejar patea con las patas de atrás y mueve las orejas.", mk: burro, mx: 20, cx: -18, zona: "camino" },
+];
+const mascotas = [];
+let mapa = null;
+function montarMascota(svg, c) {   // draws one companion + the monito into an svg and registers it to animate
+  const suelo = el("path", { d: "M-50 7H60", stroke: "var(--ink)", "stroke-width": 1.2, opacity: 0.18, "stroke-dasharray": "7 9", "stroke-linecap": "round" }, svg);
+  el("ellipse", { cx: c.mx, cy: 2.5, rx: 17, ry: 2.8, fill: "var(--ink)", opacity: 0.12 }, svg);
+  el("ellipse", { cx: c.cx, cy: 5, rx: c.walk ? 17 : 11, ry: 2, fill: "var(--ink)", opacity: 0.1 }, svg);
+  const comp = c.mk(el("g", { transform: `translate(${c.cx} 3)` }, svg)), m = CORREDOR.monito(svg, { color: COLOR, viste: ROPA[c.zona][2] });
+  m.coloca(c.mx, 0, 1, 1);
+  const o = { c, suelo, comp, m, mx: c.mx, walk: !!c.walk, vel: c.vel || 1, t0: ahora(), last: ahora(), ph: 0, dist: 0 };
+  mascotas.push(o);
+  return o;
+}
+function construirMascota(cont, c) {
+  const card = document.createElement("div");
+  card.className = "card mascota";
+  card.innerHTML = `<svg viewBox="-50 -84 110 94" role="img" aria-label="${c.t}"></svg><div class="txt"><b>${c.t}</b><span>${c.d}</span><button type="button">Repetir</button></div>`;
+  cont.appendChild(card);
+  const o = montarMascota(card.querySelector("svg"), c);
+  card.querySelector("button").addEventListener("click", () => { o.t0 = o.last = ahora(); o.ph = 0; });
+}
+// «Elige tu compañero»: mock of the moment you win it. Two options of a zone side by side; the choice is FINAL (it cannot be changed later).
+// Fixed height: picking only changes border colour and background; the «Elegido» tag has its own reserved line (visibility), buttons are just disabled.
+function construirElige(cont) {
+  const card = document.createElement("div");
+  card.className = "card elige";
+  card.innerHTML = `<b>Elige tu compañero</b><span class="msg"></span><div class="ops">${[0, 1].map(() => `<div class="op"><svg viewBox="-50 -84 110 94" role="img"></svg><b class="nom"></b><span class="tag">✓ Elegido</span><button type="button">Elegir</button></div>`).join("")}</div><button type="button" class="zona"></button>`;
+  cont.appendChild(card);
+  const ZS = Object.keys(ZONAS), eleg = {}, slots = [...card.querySelectorAll(".op")].map((op) => ({ op, svg: op.querySelector("svg"), btn: op.querySelector("button"), o: null }));
+  let z = 0;
+  const marca = () => slots.forEach((s, i) => { s.op.classList.toggle("sel", eleg[ZS[z]] === i); s.btn.disabled = eleg[ZS[z]] !== undefined; });
+  const pinta = () => {
+    const zona = ZS[z], Z = ZONAS[zona], opts = MASCOTAS.filter((c) => c.zona === zona);
+    card.querySelector(".msg").textContent = `¡Llegaste a los ${Z.kms[3]} km de ${Z.nombre}! Elige uno. Es para siempre: escoge bien.`;
+    card.querySelector(".zona").textContent = "Zona: " + Z.nombre;
+    slots.forEach((s, i) => {
+      if (s.o) mascotas.splice(mascotas.indexOf(s.o), 1);
+      s.svg.replaceChildren();
+      s.o = montarMascota(s.svg, opts[i]);
+      s.op.querySelector(".nom").textContent = opts[i].n;
+      s.svg.setAttribute("aria-label", opts[i].t);
+    });
+    marca();
+  };
+  slots.forEach((s, i) => s.btn.addEventListener("click", () => { eleg[ZS[z]] = i; marca(); }));
+  card.querySelector(".zona").addEventListener("click", () => { z = (z + 1) % ZS.length; pinta(); });
+  pinta();
+}
+function construirMapa(cont) {   // how it reads tiny on a route (scale 0.45; the real monito turns «mini» by itself below 60 px)
+  const card = document.createElement("div");
+  card.className = "card ancha";
+  card.innerHTML = `<b>Así se vería en el mapa</b><svg viewBox="0 0 300 100" role="img" aria-label="Mascota pequeña sobre una ruta"></svg><div class="fila"><button type="button" data-a="otro"></button><button type="button" data-a="repetir">Repetir</button></div>`;
+  cont.appendChild(card);
+  const svg = card.querySelector("svg"), Dd = "M14 78C70 78 84 34 142 46S232 84 286 36";
+  el("rect", { x: 0, y: 0, width: 300, height: 100, rx: 14, fill: "var(--page)" }, svg);
+  const ruta = el("path", { d: Dd, fill: "none", stroke: "var(--grid)", "stroke-width": 6, "stroke-linecap": "round" }, svg);
+  el("path", { d: Dd, fill: "none", stroke: "var(--accent)", "stroke-width": 2, "stroke-dasharray": "2 7", "stroke-linecap": "round" }, svg);
+  el("circle", { cx: 14, cy: 78, r: 4, fill: "var(--accent)" }, svg);
+  el("circle", { cx: 286, cy: 36, r: 5, fill: "none", stroke: "var(--accent)", "stroke-width": 2 }, svg);
+  const g = el("g", {}, svg), esc = el("g", { transform: "scale(0.45)" }, g);
+  const opciones = MASCOTAS.map((c) => {
+    const cg = el("g", { transform: `translate(${c.cx} 3)`, display: "none" }, esc);
+    return { n: c.n, c, zona: c.zona, cg, comp: c.mk(cg) };
+  });
+  const o = { sel: 0, opciones, m: null, g, ruta, L: ruta.getTotalLength(), t0: ahora(), last: ahora(), ph: 0, dist: 0, vel: 1, walk: false };
+  const elegir = (i) => {
+    o.sel = i % opciones.length;
+    const p = opciones[o.sel];
+    opciones.forEach((q, j) => q.cg.setAttribute("display", j === o.sel ? "" : "none"));
+    if (o.m) o.m.g.remove();
+    o.walk = !!p.c.walk; o.vel = p.c.vel || 1; o.dist = 0;
+    o.m = CORREDOR.monito(esc, { color: COLOR, viste: ROPA[p.zona][2], alto: 75 * 0.45 });
+    o.m.coloca(p.c.mx, 0, 1, 1);
+    card.querySelector('[data-a="otro"]').textContent = "Mascota: " + p.n;
+  };
+  elegir(0);
+  card.querySelector('[data-a="otro"]').addEventListener("click", () => elegir(o.sel + 1));
+  card.querySelector('[data-a="repetir"]').addEventListener("click", () => { o.t0 = o.last = ahora(); o.ph = 0; o.dist = 0; });
+  mapa = o;
+}
+
+// ══ Build and run ══
+const $ = (id) => document.getElementById(id);
+BAILES.forEach((c) => construirBaile($("bailes"), c, false));
+BAILES.forEach((c) => construirBaile($("ropa"), c, true));
+construirElige($("mascotas"));
+MASCOTAS.forEach((c) => construirMascota($("mascotas"), c));
+construirMapa($("mascotas"));
+function cuadro(now) {
+  lista.forEach((o) => aplicar(o, Math.min(((now - o.t0) / 1000) % (o.c.dur + PAUSA), o.c.dur)));
+  mascotas.forEach((o) => {
+    const { c, u } = reloj(now, o);
+    monitoPose(o, now, c);
+    o.m.coloca(o.mx, -(1.5 * Math.abs(Math.sin(o.ph)) * (1 - c)), 1, 1);
+    o.comp.pose(o.ph, c, u, o.dist);
+    o.suelo.setAttribute("stroke-dashoffset", (o.dist % 16).toFixed(1));
+  });
+  const { c, u } = reloj(now, mapa);
+  monitoPose(mapa, now, c);
+  mapa.opciones[mapa.sel].comp.pose(mapa.ph, c, u, mapa.dist);
+  const p = mapa.ruta.getPointAtLength(14 + (mapa.dist * 1.3) % (mapa.L - 28));
+  mapa.g.setAttribute("transform", `translate(${p.x.toFixed(1)} ${(p.y + 1).toFixed(1)})`);
+  requestAnimationFrame(cuadro);
+}
+requestAnimationFrame(cuadro);
+
+</script>
+</body>
+</html>
