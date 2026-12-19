@@ -258,6 +258,21 @@ const BAILES = (() => {
     };
   }
 
+  /** The dances are written with the monito's bones (MM). Another body (the tall «figura» of Mi monito: hip -39, shoulder -55, head at -68) gets the same pose
+   rebuilt on its own bones: same joint angles, legs/torso/arms stretched to its lengths, and the travel and jumps scaled like the legs. Without this the
+   body danced at monito size while the head stayed at the figura's height, floating above it. */
+  function aCuerpo(r, B) {
+    if (!B || B === MM) return r;
+    const sL = B.muslo / MM.muslo, sT = (B.hombro - B.cadera) / (MM.hombro - MM.cadera), sA = B.brazo / MM.brazo, H = r.H;
+    const cadera = [H.cadera[0] * sL, B.cadera], hombro = [cadera[0] + (H.hombro[0] - H.cadera[0]) * sT, cadera[1] + (H.hombro[1] - H.cadera[1]) * sT];
+    const de = (o, p, q, s) => [q[0] + (p[0] - o[0]) * s, q[1] + (p[1] - o[1]) * s];
+    const lados = H.lados.map((l) => ({ rodilla: de(H.cadera, l.rodilla, cadera, sL), pie: de(H.cadera, l.pie, cadera, sL), codo: de(H.hombro, l.codo, hombro, sA), mano: de(H.hombro, l.mano, hombro, sA) }));
+    const out = { ...r, H: { cadera, hombro, lados }, x: (r.x || 0) * sL, off: (r.off || 0) * sL };
+    if (r.puffs) out.puffs = r.puffs.map((p) => ({ ...p, x: p.x * sL }));
+    if (r.snap && r.snap.at) out.snap = { ...r.snap, at: [r.snap.at[0] * sL, r.snap.at[1] * sL] };
+    return out;
+  }
+
   const SITIO_X = 0.3, SITIO_MAX = 5;   // `enSitio`: how much of the sideways travel is kept, and its limit (monito units)
 
   /** Plays one dance once on `mono` (a runner from CORREDOR.monito/figura; `svgPadre` = the svg it was drawn in) and restores it standing ("quieto") at the end.
@@ -294,7 +309,7 @@ const BAILES = (() => {
     }
     capa = el("g", { transform: `translate(${base.x} ${base.y}) scale(${base.k})` }, svgPadre);
     const dibuja = marcas(capa);
-    const cuadro = (t) => { const r0 = Z.f(t, nivel), r = enSitio ? { ...r0, x: clamp((r0.x || 0) * SITIO_X, -SITIO_MAX, SITIO_MAX) } : r0; pon(cuerpo, r, base); dibuja(r, t); };
+    const cuadro = (t) => { const r0 = Z.f(t, nivel), r1 = enSitio ? { ...r0, x: clamp((r0.x || 0) * SITIO_X, -SITIO_MAX, SITIO_MAX) } : r0, r = aCuerpo(r1, cuerpo.d.M); pon(cuerpo, r, base); dibuja(r, t); };
     const termina = () => { if (fin) return; fin = true; restaura(); if (alTerminar) alTerminar(); };
     if (quieto) { cuadro(dur * STILL_AT); plazo = setTimeout(termina, STILL_MS); return cancelar; }
     const t0 = ahora();
@@ -310,5 +325,5 @@ const BAILES = (() => {
     return cancelar;
   }
 
-  return { ...ZONAS, animar, skel, armTo, smooth, clamp, lerp, lerpP, lerpA, sxMin, MM };
+  return { ...ZONAS, animar, aCuerpo, skel, armTo, smooth, clamp, lerp, lerpP, lerpA, sxMin, MM };
 })();

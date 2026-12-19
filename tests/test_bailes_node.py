@@ -86,3 +86,17 @@ console.log(JSON.stringify({ antes, durante, oculto, despues, terminado, quietoT
     assert "baile_charola" in r["durante"]
     assert r["oculto"] == "none" and r["terminado"] == 1 and r["quietoTerminado"] == 0
     assert "baile_charola" not in r["despues"] and r["despues"] == ["botas", "sombrero"]
+
+
+@con_node
+def test_en_la_figura_alta_el_cuerpo_baila_a_su_tamano_y_la_cabeza_no_flota():
+    """Mi monito draws the tall «figura»: the dance is rebuilt on its bones, so the shoulders stay just under its head (cy -68) in every frame."""
+    r = _node("""
+const F = CORREDOR.datos.CUERPOS.figura.M, out = [];
+for (const z of %s) for (const n of [1, 2, 3]) for (let t = 0; t <= BAILES[z].dur[n - 1]; t += 0.05) {
+  const H = BAILES.aCuerpo(BAILES[z].f(t, n), F).H, gap = H.hombro[1] - (F.cy + F.r);
+  if (!(gap > -2 && gap < 8)) out.push(`${z}${n} t=${t.toFixed(2)} gap ${gap.toFixed(1)}`);
+}
+console.log(JSON.stringify(out));
+""" % json.dumps(ZONAS))
+    assert r == [], r[:10]
