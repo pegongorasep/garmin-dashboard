@@ -39,6 +39,10 @@ cada fase = un commit, Sonnet ejecuta, Opus revisa y publica.
 - Pantalla «Conecta tu reloj» (Ajustes y primer inicio): explica y pide permisos de Health Connect.
 - Diagnóstico que sube con cada lote (permisos dados, app de origen, lecturas de FC por minuto, errores; nada
   personal), para revisar a distancia el Samsung del papá/hermano de Pedro con una consulta de admin.
+- Aviso en el teléfono al llegar una corrida o caminata nueva (como el «tu actividad está lista» de Garmin):
+  «Llegó tu corrida: 5.2 km» y al tocarlo abre la app. Solo correr/caminar, una vez por actividad, nunca por una
+  reescritura ni por una que quedó oculta como duplicado (la respuesta de `POST /api/app/actividades` dice cuáles
+  son nuevas y visibles). Igual en iOS (F6).
 - La prueba de `src/debug` se borra al final.
 
 **F5. Google Play** (lo hace Pedro con mi ayuda): declaración de permisos de salud en la consola, política de
