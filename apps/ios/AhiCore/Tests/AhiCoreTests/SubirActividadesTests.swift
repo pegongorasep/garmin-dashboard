@@ -1,0 +1,48 @@
+import XCTest
+@testable import AhiCore
+
+// Port of Android `SubirActividadesTest.kt`.
+
+private struct FakeTransport: HttpTransport {
+    let response: HttpResponse?
+    func send(_ request: HttpRequest) async throws -> HttpResponse {
+        guard let r = response else { throw URLError(.notConnectedToInternet) }
+        return r
+    }
+}
+
+final class SubirActividadesTests: XCTestCase {
+    private func api(_ status: Int?, _ body: String = "") -> AppAPI {
+        AppAPI(base: "https://x.test/", transport: FakeTransport(response: status.map { HttpResponse(status: $0, body: Data(body.utf8)) }))
+    }
+    private let body: [String: Any] = ["fuente": "apple"]
+
+    func testOkReadsTheNotices() async {
+        let r = await api(200, #"{"nuevas":2,"avisar":[{"tipo":"correr","km":5.2},{"tipo":"caminar","km":1.0},{"tipo":"yoga","km":9}]}"#).uploadActivities(body)
+        XCTAssertEqual(r, .ok([NewActivity("correr", 5.2), NewActivity("caminar", 1.0)]))
+    }
+
+    func testOkWithoutNoticesIsEmpty() async {
+        let r = await api(200, #"{"nuevas":0}"#).uploadActivities(body)
+        XCTAssertEqual(r, .ok([]))
+    }
+
+    func testRetryableAndRefusedAreTold() async {
+        let r1 = await api(nil).uploadActivities(body)
+        let r2 = await api(401).uploadActivities(body)
+        let r3 = await api(429).uploadActivities(body)
+        let r4 = await api(503).uploadActivities(body)
+        let r5 = await api(422, #"{"error":"tipo"}"#).uploadActivities(body)
+        XCTAssertEqual(r1, .retry("red"))
+        XCTAssertEqual(r2, .retry("sesion"))
+        XCTAssertEqual(r3, .retry("limite"))
+        XCTAssertEqual(r4, .retry("http_503"))
+        XCTAssertEqual(r5, .rejected("http_422_tipo"))
+    }
+
+    func testRequestGoesToTheActivitiesEndpoint() {
+        let req = api(200).activitiesRequest(body: Data("{}".utf8))
+        XCTAssertEqual(req.url, "https://x.test/api/app/actividades")
+        XCTAssertEqual(req.method, "POST")
+    }
+}

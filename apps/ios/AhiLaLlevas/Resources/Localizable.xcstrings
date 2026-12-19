@@ -289,6 +289,38 @@
           }
         }
       }
+    },
+    "sources.arrived_run": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Llegó tu corrida: %@ km"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your run arrived: %@ km"
+          }
+        }
+      }
+    },
+    "sources.arrived_walk": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Llegó tu caminata: %@ km"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your walk arrived: %@ km"
+          }
+        }
+      }
     }
   }
 }

@@ -1,0 +1,28 @@
+import Foundation
+import AhiCore
+
+/// The sync state kept in `UserDefaults` (port of Android `PrefsSyncStore`). Survives launches and background wake-ups.
+final class DefaultsSyncStore: SyncStore {
+    private let d: UserDefaults
+    private func key(_ k: String) -> String { "sources.\(k)" }
+
+    init(_ defaults: UserDefaults = .standard) { d = defaults }
+
+    private func date(_ k: String) -> Date? { d.object(forKey: key(k)) == nil ? nil : Date(timeIntervalSince1970: d.double(forKey: key(k))) }
+    private func set(_ k: String, _ v: Date?) { if let v { d.set(v.timeIntervalSince1970, forKey: key(k)) } else { d.removeObject(forKey: key(k)) } }
+    private func set(_ k: String, _ v: String?) { if let v { d.set(v, forKey: key(k)) } else { d.removeObject(forKey: key(k)) } }
+
+    var connected: Bool { get { d.bool(forKey: key("connected")) } set { d.set(newValue, forKey: key("connected")) } }
+    var token: String? { get { d.string(forKey: key("token")) } set { set("token", newValue) } }
+    var tokenKinds: String? { get { d.string(forKey: key("tokenKinds")) } set { set("tokenKinds", newValue) } }
+    var sentIds: [String] { get { d.stringArray(forKey: key("sentIds")) ?? [] } set { d.set(newValue, forKey: key("sentIds")) } }
+    var rescanSince: Date? { get { date("rescanSince") } set { set("rescanSince", newValue) } }
+    var lastSuccess: Date? { get { date("lastSuccess") } set { set("lastSuccess", newValue) } }
+    var lastError: String? { get { d.string(forKey: key("lastError")) } set { set("lastError", newValue) } }
+    var lastReportedError: String? { get { d.string(forKey: key("lastReportedError")) } set { set("lastReportedError", newValue) } }
+    var connectedAt: Date? { get { date("connectedAt") } set { set("connectedAt", newValue) } }
+    var origins: [String] { get { d.stringArray(forKey: key("origins")) ?? [] } set { d.set(newValue, forKey: key("origins")) } }
+
+    /// True once `enableBackgroundDelivery` succeeded (diagnostic).
+    var backgroundDelivery: Bool { get { d.bool(forKey: key("backgroundDelivery")) } set { d.set(newValue, forKey: key("backgroundDelivery")) } }
+}

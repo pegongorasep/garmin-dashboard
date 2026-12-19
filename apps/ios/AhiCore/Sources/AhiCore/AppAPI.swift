@@ -60,6 +60,11 @@ public struct AppAPI {
         post("/api/app/google", ["id_token": idToken, "nonce": nonce])
     }
 
+    /// Standard activity batch (`POST /api/app/actividades`, web/sources/standard.py); the transport carries the `sesion` cookie.
+    public func activitiesRequest(body: Data) -> HttpRequest {
+        HttpRequest(method: "POST", url: base + "/api/app/actividades", body: body)
+    }
+
     private func post(_ path: String, _ fields: [String: String]) -> HttpRequest {
         HttpRequest(method: "POST", url: base + path,
                     body: try? JSONSerialization.data(withJSONObject: fields, options: [.sortedKeys]))
@@ -91,7 +96,36 @@ public struct AppAPI {
         }
     }
 
+    /// Tells apart what a retry can fix (network, 429, 5xx, expired session) from a refused body (422, 413...).
+    /// `avisar` keeps only visible runs and walks (port of Android `subirActividades`).
+    public static func interpretUpload(_ r: HttpResponse) -> UploadResult {
+        switch r.status {
+        case 200..<300:
+            let json: [String: Any]
+            if r.body.allSatisfy({ $0 == 0x20 || $0 == 0x0A }) { json = [:] }
+            else if let j = (try? JSONSerialization.jsonObject(with: r.body)) as? [String: Any] { json = j }
+            else { return .retry("respuesta") }
+            let items = (json["avisar"] as? [[String: Any]] ?? []).compactMap { i -> NewActivity? in
+                guard let t = i["tipo"] as? String, t == "correr" || t == "caminar", let km = (i["km"] as? NSNumber)?.doubleValue else { return nil }
+                return NewActivity(t, km)
+            }
+            return .ok(items)
+        case 401, 403: return .retry("sesion")
+        case 429: return .retry("limite")
+        case 400..<500:
+            let error = ((try? JSONSerialization.jsonObject(with: r.body)) as? [String: Any])?["error"] as? String ?? ""
+            return .rejected("http_\(r.status)_" + error.prefix(20))
+        default: return .retry("http_\(r.status)")
+        }
+    }
+
     // MARK: calls
+
+    /// Uploads one standard batch; never throws (network trouble is `.retry("red")`).
+    public func uploadActivities(_ body: [String: Any]) async -> UploadResult {
+        guard let data = try? JSONSerialization.data(withJSONObject: body) else { return .rejected("cuerpo") }
+        do { return Self.interpretUpload(try await transport.send(activitiesRequest(body: data))) } catch { return .retry("red") }
+    }
 
     private func call<T: Equatable>(_ request: HttpRequest, read: ([String: Any]) -> T?) async -> ApiResult<T> {
         do { return Self.interpret(try await transport.send(request), read: read) } catch { return .network }

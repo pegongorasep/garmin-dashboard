@@ -1,0 +1,217 @@
+import Foundation
+import HealthKit
+import AhiCore
+
+enum HealthKitSourceError: Error { case noAnchor }
+
+/// HealthKit as an `HkGateway` (port of Android `HealthConnectSource`). Anchored queries are the changes token: they only return
+/// what was added or deleted after the anchors, so the first token («now») means no history. Reads never leave the phone except
+/// through `SourceSync` (the standard upload).
+final class HealthKitSource: HkGateway, @unchecked Sendable {
+    static let pageLimit = 500
+    private let store = HKHealthStore()
+    private let defaults: DefaultsSyncStore
+
+    init(defaults: DefaultsSyncStore = DefaultsSyncStore()) { self.defaults = defaults }
+
+    // MARK: types
+
+    private static let distanceTypes: [HKQuantityType] = [.distanceWalkingRunning, .distanceCycling, .distanceSwimming].compactMap { HKQuantityType.quantityType(forIdentifier: $0) }
+    private static let heartRate = HKQuantityType(.heartRate)
+    private static let restingHeartRate = HKQuantityType(.restingHeartRate)
+    private static let workout = HKObjectType.workoutType()
+
+    static func sampleTypes(for kinds: Set<HkKind>) -> [HKSampleType] {
+        var out: [HKSampleType] = []
+        if kinds.contains(.workout) { out.append(workout) }
+        if kinds.contains(.distance) { out += distanceTypes }
+        if kinds.contains(.heartRate) { out.append(heartRate) }
+        if kinds.contains(.resting) { out.append(restingHeartRate) }
+        return out
+    }
+
+    /// What the connect screen asks the system for (read only).
+    static var readTypes: Set<HKObjectType> { Set(sampleTypes(for: Set(HkKind.allCases))) }
+
+    func requestAuthorization() async throws {
+        try await store.requestAuthorization(toShare: [], read: Self.readTypes)
+    }
+
+    // MARK: HkGateway
+
+    func available() -> Bool { HKHealthStore.isHealthDataAvailable() }
+
+    func kinds() async -> Set<HkKind> { available() ? Set(HkKind.allCases) : [] }
+
+    func backgroundDelivery() async -> Bool { defaults.backgroundDelivery }
+
+    func newToken(kinds: Set<HkKind>) async throws -> String {
+        var anchors: [String: String] = [:]
+        for type in Self.sampleTypes(for: kinds) {
+            let now = HKQuery.predicateForSamples(withStart: Date(), end: nil, options: [])
+            let r = try await anchored(type, anchor: nil, predicate: now, limit: HKObjectQueryNoLimit)
+            guard let a = r.anchor else { throw HealthKitSourceError.noAnchor }
+            anchors[type.identifier] = Self.encode(a)
+        }
+        return Self.encode(anchors)
+    }
+
+    func changes(token: String) async throws -> ChangesPage {
+        guard var anchors = Self.decodeToken(token) else { return ChangesPage(changes: [], next: token, hasMore: false) }
+        var changes: [HkChange] = []
+        var windows: [String: (from: Date, to: Date)] = [:]
+        var more = false
+        for type in Self.sampleTypes(for: Set(HkKind.allCases)) {
+            guard let anchor = anchors[type.identifier].flatMap(Self.decodeAnchor) else { continue }
+            let r = try await anchored(type, anchor: anchor, predicate: nil, limit: Self.pageLimit)
+            if let a = r.anchor { anchors[type.identifier] = Self.encode(a) }
+            if r.added.count + r.deleted.count >= Self.pageLimit { more = true }
+            for s in r.added { collect(s, type: type, into: &changes, windows: &windows) }
+            if type == Self.workout { changes += r.deleted.map { .deleted($0.uuid.uuidString) } }
+        }
+        for (origin, w) in windows { changes.append(.seriesUpsert(origin: origin, from: w.from, to: w.to)) }
+        return ChangesPage(changes: changes, next: Self.encode(anchors), hasMore: more)
+    }
+
+    private func collect(_ s: HKSample, type: HKSampleType, into changes: inout [HkChange], windows: inout [String: (from: Date, to: Date)]) {
+        if let w = s as? HKWorkout {
+            changes.append(.sessionUpsert(Self.session(w)))
+        } else if type == Self.restingHeartRate, let q = s as? HKQuantitySample {
+            changes.append(.restingUpsert(HkResting(time: q.endDate, offset: Self.offset(q), bpm: Int64(Self.bpm(q).rounded()))))
+        } else {
+            // Heart rate or distance changed: coalesce into one window per source (many samples arrive together).
+            let origin = s.sourceRevision.source.bundleIdentifier
+            let cur = windows[origin]
+            windows[origin] = (min(cur?.from ?? s.startDate, s.startDate), max(cur?.to ?? s.endDate, s.endDate))
+        }
+    }
+
+    func distanceM(_ s: HkSession) async throws -> Double? {
+        if let d = s.reportedDistanceM, d > 0 { return d }
+        let type = Self.distanceType(for: s.activityType)
+        let samples = try await query(type, window: (s.start, s.end), strict: true)
+        let meters = samples.compactMap { $0 as? HKQuantitySample }
+            .filter { $0.sourceRevision.source.bundleIdentifier == s.origin }
+            .reduce(0.0) { $0 + $1.quantity.doubleValue(for: .meter()) }
+        return meters > 0 ? meters : nil
+    }
+
+    func heartSamples(_ s: HkSession) async throws -> [HrSample] {
+        try await query(Self.heartRate, window: (s.start, s.end), strict: true)
+            .compactMap { $0 as? HKQuantitySample }
+            .filter { $0.sourceRevision.source.bundleIdentifier == s.origin }
+            .map { HrSample(time: $0.startDate, bpm: Int64(Self.bpm($0).rounded())) }
+    }
+
+    func sessionsOverlapping(origin: String, from: Date, to: Date) async throws -> [HkSession] {
+        try await query(Self.workout, window: (from, to), strict: false).compactMap { $0 as? HKWorkout }
+            .filter { $0.sourceRevision.source.bundleIdentifier == origin }.map(Self.session)
+    }
+
+    func sessionsModifiedSince(_ since: Date, now: Date) async throws -> [HkSession] {
+        // HealthKit has no modification date: workouts that ended since then.
+        try await query(Self.workout, window: (since, now), strict: false).compactMap { $0 as? HKWorkout }.map(Self.session)
+    }
+
+    func restingSince(_ since: Date, now: Date) async throws -> [HkResting] {
+        try await query(Self.restingHeartRate, window: (since, now), strict: false).compactMap { $0 as? HKQuantitySample }
+            .map { HkResting(time: $0.endDate, offset: Self.offset($0), bpm: Int64(Self.bpm($0).rounded())) }
+    }
+
+    // MARK: HealthKit objects to plain values
+
+    private static func session(_ w: HKWorkout) -> HkSession {
+        let tz = (w.metadata?[HKMetadataKeyTimeZone] as? String).flatMap { TimeZone(identifier: $0) }
+        let type = distanceType(for: w.workoutActivityType)
+        let meters = w.statistics(for: type)?.sumQuantity()?.doubleValue(for: .meter())
+        return HkSession(id: w.uuid.uuidString, start: w.startDate, end: w.endDate,
+                         startOffset: tz?.secondsFromGMT(for: w.startDate), endOffset: tz?.secondsFromGMT(for: w.endDate),
+                         activityType: w.workoutActivityType, origin: w.sourceRevision.source.bundleIdentifier, reportedDistanceM: meters)
+    }
+
+    private static func distanceType(for t: HKWorkoutActivityType) -> HKQuantityType {
+        switch t {
+        case .cycling: return HKQuantityType(.distanceCycling)
+        case .swimming: return HKQuantityType(.distanceSwimming)
+        default: return HKQuantityType(.distanceWalkingRunning)
+        }
+    }
+
+    private static func offset(_ s: HKSample) -> Int? {
+        (s.metadata?[HKMetadataKeyTimeZone] as? String).flatMap { TimeZone(identifier: $0) }?.secondsFromGMT(for: s.endDate)
+    }
+
+    private static func bpm(_ s: HKQuantitySample) -> Double {
+        s.quantity.doubleValue(for: HKUnit.count().unitDivided(by: .minute()))
+    }
+
+    // MARK: query wrappers
+
+    private func anchored(_ type: HKSampleType, anchor: HKQueryAnchor?, predicate: NSPredicate?, limit: Int) async throws
+        -> (added: [HKSample], deleted: [HKDeletedObject], anchor: HKQueryAnchor?) {
+        try await withCheckedThrowingContinuation { c in
+            let q = HKAnchoredObjectQuery(type: type, predicate: predicate, anchor: anchor, limit: limit) { _, added, deleted, newAnchor, error in
+                if let error { c.resume(throwing: error) } else { c.resume(returning: (added ?? [], deleted ?? [], newAnchor)) }
+            }
+            store.execute(q)
+        }
+    }
+
+    private func query(_ type: HKSampleType, window: (Date, Date), strict: Bool) async throws -> [HKSample] {
+        let options: HKQueryOptions = strict ? [.strictStartDate, .strictEndDate] : []
+        let predicate = HKQuery.predicateForSamples(withStart: window.0, end: window.1, options: options)
+        return try await withCheckedThrowingContinuation { c in
+            let q = HKSampleQuery(sampleType: type, predicate: predicate, limit: HKObjectQueryNoLimit, sortDescriptors: nil) { _, samples, error in
+                if let error { c.resume(throwing: error) } else { c.resume(returning: samples ?? []) }
+            }
+            store.execute(q)
+        }
+    }
+
+    // MARK: token coding (a JSON map: sample type identifier -> archived anchor)
+
+    private static func encode(_ a: HKQueryAnchor) -> String {
+        ((try? NSKeyedArchiver.archivedData(withRootObject: a, requiringSecureCoding: true)) ?? Data()).base64EncodedString()
+    }
+
+    private static func decodeAnchor(_ s: String) -> HKQueryAnchor? {
+        Data(base64Encoded: s).flatMap { try? NSKeyedUnarchiver.unarchivedObject(ofClass: HKQueryAnchor.self, from: $0) }
+    }
+
+    private static func encode(_ anchors: [String: String]) -> String {
+        (try? JSONSerialization.data(withJSONObject: anchors, options: [.sortedKeys])).flatMap { String(data: $0, encoding: .utf8) } ?? "{}"
+    }
+
+    private static func decodeToken(_ t: String) -> [String: String]? {
+        (try? JSONSerialization.jsonObject(with: Data(t.utf8))) as? [String: String]
+    }
+
+    // MARK: background delivery
+
+    private var observers: [HKObserverQuery] = []
+
+    /// Wakes the app when a workout or a resting heart rate arrives (call at every launch while connected).
+    /// `onChange` must call the completion handler when its run ends.
+    func startObserving(onChange: @escaping (@escaping () -> Void) -> Void) {
+        stopObserving()
+        let watched: [(HKSampleType, HKUpdateFrequency)] = [(Self.workout, .immediate), (Self.restingHeartRate, .hourly)]
+        for (type, frequency) in watched {
+            let q = HKObserverQuery(sampleType: type, predicate: nil) { _, completion, error in
+                if error != nil { completion(); return }
+                onChange(completion)
+            }
+            store.execute(q)
+            observers.append(q)
+            store.enableBackgroundDelivery(for: type, frequency: frequency) { [defaults] ok, _ in
+                if type == Self.workout { defaults.backgroundDelivery = ok }
+            }
+        }
+    }
+
+    func stopObserving() {
+        observers.forEach { store.stop($0) }
+        observers = []
+        for type in [Self.workout as HKSampleType, Self.restingHeartRate] { store.disableBackgroundDelivery(for: type) { _, _ in } }
+        defaults.backgroundDelivery = false
+    }
+}

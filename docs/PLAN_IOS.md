@@ -94,6 +94,7 @@ en equipo personal). De pago ($99) = Sign in with Apple, push (llave APNs), Test
 | I13 Apple en la app | botón «Continuar con Apple», capacidad, `/api/app/apple` | en el iPhone de Pedro (el simulador sirve con cuenta Apple iniciada) | **pago** |
 | I14 Push | Firebase + APNs, permiso, registro/borrado, tocar abre `url` | `simctl push` (tocar, gratis); token real en iPhone | **pago** |
 | I15 Tienda | firma de distribución, TestFlight, ficha, etiquetas de privacidad, cuenta de prueba | Pedro en TestFlight | **pago** |
+| I17 Salud (HealthKit) | `HealthKitSource` (anclas, observador + entrega en segundo plano, `BGAppRefreshTask`, subida al abrir), lógica pura en `AhiCore/Sources` (espejo de `sources` de Android), `Sources.connect/disconnect/isConnected/status`, aviso local «Llegó tu corrida»; la pantalla de conexión viene después (F6b, igual que la de Android) | `swift test` (`SourcesTests`, `SubirActividadesTests`), `xcodebuild build`, `test_ios_paridad.py` | gratis (lectura real: **pago**, ver sección 6) |
 | I16 (después) Live Activity | tiempo y km en la pantalla bloqueada y la Isla Dinámica | XCUITest + iPhone | gratis/pago |
 
 ## 4. Decisiones para Pedro (con recomendación)
@@ -127,3 +128,26 @@ Pasos de consola de Pedro: cliente OAuth tipo iOS en Google Cloud (gratis, antes
     en: «Ahí la Llevas uses your location only while you record an outing, to measure distance, time and pace and draw your route. Only you see the route.»
   - `NSLocationTemporaryUsageDescriptionDictionary` (`outing`) es: «Para medir bien tu salida hace falta la ubicación exacta.» en: «Measuring your outing accurately needs your precise location.»
   - `NSCameraUsageDescription` es: «Para tomar una foto para tu perfil o para el chat de tu grupo.» en: «To take a photo for your profile or your group chat.»
+
+## 6. Salud (HealthKit, `docs/PLAN_FUENTES.md` F6a)
+
+Mismo contrato que Android (`POST /api/app/actividades`, `fuente: "apple"`; `docs/CONTRATO_APP.md` sección 3). Código: `apps/ios/AhiCore/Sources/AhiCore/Sources/`
+(puro: `StandardConverter`, `ExerciseTypes`, `SourceSync`, `Diagnostics`; probado con `SourcesTests`/`SubirActividadesTests`, espejo de los `*Test.kt`)
+y `apps/ios/AhiLaLlevas/Sources/` (`HealthKitSource`, `DefaultsSyncStore`, `ActivityNotifier`, `Sources`).
+
+- **Solo desde que la persona conecta**: la primera corrida toma las anclas de `HKAnchoredObjectQuery` (tipos: entrenamientos, distancia caminar/correr, bici y nado,
+  frecuencia cardiaca y en reposo) y manda un diagnóstico; después solo llegan altas y borrados. Las anclas avanzan solo tras un 2xx (el servidor es idempotente).
+  Red de seguridad: se ignoran entrenamientos que terminaron más de 2 días antes de conectar.
+- **Disparadores**: `HKObserverQuery` + `enableBackgroundDelivery` (entrenamientos inmediato, frecuencia en reposo cada hora), `BGAppRefreshTask`
+  (`com.ahilallevas.app.sources.refresh`, cada ~15 min si el sistema quiere) y una corrida al abrir la app. Una sola corrida a la vez.
+- **Diferencias con Android**: HealthKit nunca dice qué permisos de lectura se negaron (un tipo negado solo no trae datos; `no_permission` no existe en la práctica);
+  no hay token que caduque (`expired` queda sin usar); no hay cinta como tipo propio (`running` cubre cinta); `crossTraining` también es `crossfit`;
+  `sessionsModifiedSince` usa la fecha de fin porque HealthKit no guarda fecha de modificación; la distancia sale de las estadísticas del entrenamiento y, si faltan,
+  de las muestras de la misma fuente; el diagnóstico trae `ios` en vez de `android`.
+- **Aviso local** «Llegó tu corrida: 5.2 km» / «Llegó tu caminata»: se pide el permiso de avisos al conectar; textos en `Localizable.xcstrings` (`sources.arrived_*`).
+- **Construcción sin firma**: `project.yml` declara `NSHealthShareUsageDescription` (es/en en `InfoPlist.strings`), `BGTaskSchedulerPermittedIdentifiers`, `UIBackgroundModes: fetch`
+  y las capacidades HealthKit + entrega en segundo plano (el `.entitlements` se genera y no se versiona); compila y arranca en el simulador sin firmar.
+- **Falta la cuenta de Apple de pago** para: instalar en el iPhone de Pedro con HealthKit y entrega en segundo plano (la entrega en segundo plano de HealthKit exige
+  un App ID con esa capacidad, que puede requerir equipo de pago), comprobar que un entrenamiento real del Apple Watch llega solo (entrega en segundo plano, ancla
+  después de reiniciar el teléfono, `BGAppRefreshTask`), la hoja real de permisos de Salud (el simulador solo tiene datos falsos) y la etiqueta de privacidad «Salud/Fitness» en App Store Connect.
+  El simulador sí sirve para la lógica (`swift test`) y para comprobar que la app arranca; la pantalla de conexión (F6b) y el botón de Ajustes llegan después de la de Android.

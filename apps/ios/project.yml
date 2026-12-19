@@ -26,6 +26,10 @@ targets:
       properties:
         CFBundleLocalizations: [es, en]
         NSCameraUsageDescription: "To take a photo for your profile or your group chat."
+        # Apple Health (docs/PLAN_FUENTES.md F6a). The es/en texts live in Resources/*.lproj/InfoPlist.strings.
+        NSHealthShareUsageDescription: "Ahi la Llevas reads your workouts, their distance and heart rate, and your resting heart rate from Apple Health, only from the moment you connect."
+        BGTaskSchedulerPermittedIdentifiers: [com.ahilallevas.app.sources.refresh]
+        UIBackgroundModes: [fetch]
         # Service workers only run in WKWebView for app-bound domains (localhost: Debug server).
         WKAppBoundDomains: [ahilallevas.com, localhost]
         # Google Sign-In: the iOS OAuth client (not secret) and the web client the server verifies (audience).
@@ -36,6 +40,13 @@ targets:
         # Debug only: the local server (./run_web.sh --temporal) is plain http.
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
+    # HealthKit needs a signed build on a real device (paid account for background delivery); the simulator build is unsigned.
+    entitlements:
+      path: AhiLaLlevas/AhiLaLlevas.entitlements
+      properties:
+        com.apple.developer.healthkit: true
+        com.apple.developer.healthkit.access: []
+        com.apple.developer.healthkit.background-delivery: true
     dependencies:
       - package: AhiCore
       - package: GoogleSignIn
