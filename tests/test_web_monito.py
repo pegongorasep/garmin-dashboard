@@ -14,7 +14,7 @@ from test_web_viaje_hoy import garmin, token
 
 D = date
 
-CLAVES = {"zona", "titulo", "zonas", "viste", "cuenta", "completo", "lleva", "cosas", "foto", "reloj"}
+CLAVES = {"zona", "titulo", "zonas", "viste", "cuenta", "completo", "lleva", "cosas", "foto", "reloj", "bailes", "baile"}   # + "mascota" solo si ya se ganó (tests/test_web_monito_bailes.py)
 CLAVES_COSA = {"id", "nombre", "lugar", "estado", "dato", "fecha", "mejora_de", "gana", "falta", "ranura"}
 
 
@@ -116,7 +116,7 @@ def test_falta_solo_para_el_siguiente_lugar_de_la_ruta_en_curso(web_ctx):
     assert next(x for x in d["cosas"] if x["id"] == "bufanda_delft")["estado"] == "puesta"
     pasos(web_ctx, uid, "yucatan", ["valladolid"])
     otra = api(cl, "yucatan").json()
-    assert otra["zona"] == "yucatan" and "falta" not in json.dumps(otra)   # otra zona: sin viaje en curso, sin falta
+    assert otra["zona"] == "yucatan" and "falta" not in json.dumps(otra["cosas"])   # otra zona: sin viaje en curso, sin falta
 
 
 def test_vestuario_completo_y_la_hoja_del_pasaporte(web_ctx):
@@ -141,8 +141,8 @@ def test_consultas_acotadas_no_crecen_con_las_cosas(web_ctx):
     pasos(web_ctx, uid, "holanda", list(datos_viaje.vestuario("holanda")["lugares"]))
     pasos(web_ctx, uid, "yucatan", list(datos_viaje.vestuario("yucatan")["lugares"]))
     muchas = len(sentencias(web_ctx, lambda: api(cl, "holanda")))
-    assert muchas <= pocas + 3 and muchas <= 16   # tener muchas cosas no agrega consultas (nada por cosa)
-    assert len([s for s in sentencias(web_ctx, lambda: api(cl, "holanda")) if "pasos_lugar" in s and "SELECT" in s]) == 1   # lo ganado, una sola vez (ya no una por cosa)
+    assert muchas <= pocas + 6 and muchas <= 24   # (los premios de la zona, B4, suman un grupo fijo de consultas) tener muchas cosas no agrega consultas (nada por cosa)
+    assert len([s for s in sentencias(web_ctx, lambda: api(cl, "holanda")) if "pasos_lugar" in s and "SELECT" in s and "min(" in s.lower()]) == 1   # lo ganado, una sola vez (ya no una por cosa)
 
 
 def test_validar_acepta_la_zona_y_la_rechaza_rara():

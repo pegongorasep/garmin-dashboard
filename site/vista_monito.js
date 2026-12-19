@@ -2,6 +2,8 @@
 // cosas de la zona en el orden de la ruta. Python lo decide todo (`GET /api/monito`: estado de cada cosa, fechas, textos); aquí solo se pinta. Se pide al abrir
 // la pantalla (vista_progreso.js, `cargarMonito`) junto con vestuario.js y corredor.js. Muestra aprobada: docs/muestras/mi_monito.html.
 // Altura fija: el renglón de la frase mide siempre lo mismo y su ranura de botones (Ponértela / Quitártela, V5) está reservada (`.mm-acc`).
+// Premios de la zona (docs/PLAN_BAILES.md B4): el renglón «Baile» (3 niveles; tocar uno libre lo elige y lo baila una vez con bailes.js) y, si ya ganó la mascota,
+// la tarjeta «Elige tu compañero» (altura fija, para siempre) o la mascota (mascotas.js) junto al monito. Python decide estados y textos; aquí solo se pinta.
 const MONITO = (() => {
   const sinMovimiento = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
   const CANDADO = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
@@ -12,6 +14,16 @@ const MONITO = (() => {
     return r.json();
   }
 
+  async function enviar(ruta, campos) {   // POST de un premio (baile / mascota); devuelve la respuesta nueva de /api/monito
+    const r = await fetch(ruta, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" },
+      body: new URLSearchParams({ csrf: ($("app") && $("app").dataset.csrf) || "", ...campos }) });
+    if (!r.ok) throw new Error(String(r.status));
+    return r.json();
+  }
+  const SVG = (tag, at = {}, padre) => { const n = document.createElementNS("http://www.w3.org/2000/svg", tag); for (const k in at) n.setAttribute(k, at[k]); if (padre) padre.appendChild(n); return n; };
+  // Dónde se para la figura grande y su mascota en la escena (viewBox -50..50): la bici va a la derecha, caminada; las demás, a la izquierda.
+  const LUGAR = { bici: { fig: -18, pet: 22 }, iguana: { fig: 16, pet: -14 } }, LUGAR_X = { fig: 14, pet: -24 };
+
   async function poner(zona, ranura, cosa) {   // POST de Ponértela / Quitártela (cosa vacía = quitar); devuelve la respuesta nueva de /api/monito
     const r = await fetch("/api/monito/poner", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" },
       body: new URLSearchParams({ csrf: ($("app") && $("app").dataset.csrf) || "", zona, ranura, cosa }) });
@@ -21,7 +33,7 @@ const MONITO = (() => {
 
   /** Pinta la pantalla de `d` (la respuesta de la API) dentro de `raiz`. `op` = { volver (hash), vigente() }. `elegida` = la cosa que sigue resaltada al repintar (sin animar la entrada). */
   function pinta(raiz, d, op, elegida) {
-    let sel = null, anim = 0, bailando = 0, fig = null;
+    let sel = null, anim = 0, bailando = 0, fig = null, pet = null, cancelaBaile = null, mascLoop = 0, eligeLoop = 0;
     const quieto = sinMovimiento();
     const vive = () => raiz.isConnected && op.vigente();
     const atras = DS.boton(T("sitio.monito.volver"), { variante: "texto", chico: true, onclick: () => { location.hash = op.volver || "#"; } });
@@ -37,6 +49,8 @@ const MONITO = (() => {
     const lista = h("div", { class: "mm-lista" });
     const acc = h("div", { class: "mm-acc" });   // el lugar reservado de Ponértela / Quitártela
     const quien = { foto: d.foto || null, reloj: !!d.reloj, viste: d.viste };
+    const hayMascotas = typeof MASCOTAS !== "undefined", mascotaId = d.mascota && d.mascota.elegida, nombreMascota = (id) => ((d.mascota && d.mascota.opciones.find((o) => o.id === id)) || {}).nombre || "";
+    const lugar = hayMascotas && mascotaId && MASCOTAS.LISTA[mascotaId] ? (LUGAR[mascotaId] || LUGAR_X) : null, X0 = lugar ? lugar.fig : 0;
 
     const chips = h("div", { class: "mm-chips", role: "tablist", "aria-label": T("sitio.monito.zonas") },
       d.zonas.map((z) => h("button", { type: "button", role: "tab", "aria-selected": z.id === d.zona ? "true" : "false", "data-zona": z.id, onclick: () => cambiar(z.id) }, z.nombre)));
@@ -50,20 +64,25 @@ const MONITO = (() => {
         pinta(raiz, nuevo, op);
       } catch (e) { /* sin red: se queda como estaba */ }
     }
-    function detener() { cancelAnimationFrame(anim); clearInterval(bailando); }
+    function detener() {
+      cancelAnimationFrame(anim); clearInterval(bailando); cancelAnimationFrame(mascLoop); cancelAnimationFrame(eligeLoop);
+      if (cancelaBaile) { cancelaBaile(); cancelaBaile = null; if (pet) pet.paso(performance.now(), "quieto"); }
+    }
 
     function figura(entra) {
       detener();
       escena.replaceChildren(); chico.replaceChildren();
-      escena.setAttribute("aria-label", `${d.lleva}. ${T("sitio.monito.baila")}`);
+      escena.setAttribute("aria-label", `${d.lleva}. ${lugar ? T("sitio.monito.mascota_tuya", { nombre: nombreMascota(mascotaId) }) + ". " : ""}${T("sitio.monito.baila")}`);
+      pet = lugar ? MASCOTAS.dibujar(escena, mascotaId, { x: lugar.pet, y: 0 }) : null;   // detrás de la figura
+      if (pet) pet.paso(0, "quieto");
       fig = CORREDOR.figura(escena, quien);
       const m = CORREDOR.monito(chico, quien); m.coloca(0, 0, 1, 1); m.pose("quieto");   // el monito chico (tamaño real) refleja lo puesto
-      if (quieto || !entra) { fig.coloca(0, 0, 1, 1); fig.pose("quieto"); return; }
+      if (quieto || !entra) { fig.coloca(X0, 0, 1, 1); fig.pose("quieto"); return; }
       const t0 = performance.now();
       const tic = (t) => {
         if (!vive()) return;
         const k = Math.min(1, (t - t0) / 1100);
-        fig.coloca(-100 * (1 - k) * (1 - k), 0, 1, 1);
+        fig.coloca(X0 - 100 * (1 - k) * (1 - k), 0, 1, 1);
         if (k < 1) { fig.pose("corre", (t - t0) / 95); anim = requestAnimationFrame(tic); } else fig.pose("quieto");
       };
       anim = requestAnimationFrame(tic);
@@ -74,8 +93,8 @@ const MONITO = (() => {
       let n = 0;
       bailando = setInterval(() => {
         if (!vive()) { detener(); return; }
-        n++; fig.pose(n % 2 ? "festeja" : "gana", n * 0.9); fig.coloca(0, n % 2 ? -3 : 0, 1, 1);
-        if (n > 8) { detener(); fig.coloca(0, 0, 1, 1); fig.pose("quieto"); }
+        n++; fig.pose(n % 2 ? "festeja" : "gana", n * 0.9); fig.coloca(X0, n % 2 ? -3 : 0, 1, 1);
+        if (n > 8) { detener(); fig.coloca(X0, 0, 1, 1); fig.pose("quieto"); }
       }, 220);
     }
     function brilla(id) {   // esa cosa brilla en la figura
@@ -103,6 +122,87 @@ const MONITO = (() => {
     }
     escena.addEventListener("click", baila);
 
+    // ── Baile: tres niveles de la zona (estado y textos vienen de Python). Libre o elegido: se elige (POST) y se baila una vez; por ganar: solo dice cuánto falta. ──
+    function bailar(nivel) {
+      if (!fig || typeof BAILES === "undefined") return;
+      detener();
+      const fin = () => { cancelaBaile = null; cancelAnimationFrame(mascLoop); if (pet) pet.paso(performance.now(), "quieto"); };
+      cancelaBaile = BAILES.animar(fig, escena, d.zona, nivel, { quieto, base: { x: X0, y: 0, k: 1 }, alTerminar: fin });
+      if (pet && !quieto) {   // la mascota festeja mientras dura el baile
+        const tic = (ms) => { if (!vive() || !cancelaBaile) return; pet.paso(ms, "festeja"); mascLoop = requestAnimationFrame(tic); };
+        mascLoop = requestAnimationFrame(tic);
+      }
+    }
+    const baileRow = h("div", { class: "mm-baile", role: "group", "aria-label": T("sitio.monito.baile") });
+    function pintaBaile() {
+      baileRow.replaceChildren(...(d.bailes || []).map((b) => {
+        const cand = b.estado === "candado";
+        const boton = h("button", { type: "button", class: "mm-baile-b" + (cand ? " cand" : ""), "data-nivel": String(b.nivel), "aria-pressed": b.estado === "elegido" ? "true" : "false", onclick: () => tocaBaile(b) },
+          h("span", { class: "mm-baile-n" }, h("b", {}, b.nombre), cand ? h("span", { class: "mm-candado-c", role: "img", "aria-label": T("sitio.monito.candado") }) : null),
+          h("span", { class: "mm-baile-f" }, b.falta || ""),
+          h("span", { class: "mm-baile-e" }, b.estado === "elegido" ? T("sitio.monito.baile_elegido") : ""));
+        const c = boton.querySelector(".mm-candado-c"); if (c) c.innerHTML = CANDADO;
+        return boton;
+      }));
+    }
+    async function tocaBaile(b) {
+      if (b.estado === "candado") { frase.textContent = b.falta || T("sitio.monito.baile_candado"); return; }
+      acc.replaceChildren();
+      bailar(b.nivel);
+      if (b.estado === "elegido") return;
+      try {
+        const nuevo = await enviar("/api/monito/baile", { zona: d.zona, nivel: String(b.nivel) });
+        if (!vive()) return;
+        d.bailes = nuevo.bailes; d.baile = nuevo.baile;
+        pintaBaile();
+      } catch (e) { if (vive()) frase.textContent = T("sitio.monito.baile_error"); }
+    }
+    pintaBaile();
+
+    // ── «Elige tu compañero»: la mascota ganada y sin elegir. Elegir pide confirmar (es para siempre); altura fija, nada se mueve al elegir. ──
+    function tarjetaElige() {
+      let pick = -1;
+      const msg = h("span", { class: "mm-elige-msg" }, T("sitio.monito.mascota_msg", { zona: d.titulo })), pregunta = h("span", { class: "mm-elige-q", role: "alert" });
+      const si = DS.boton(T("sitio.monito.mascota_si"), { chico: true, onclick: async () => {
+        si.disabled = no.disabled = true;
+        try {
+          const nuevo = await enviar("/api/monito/mascota", { zona: d.zona, opcion: d.mascota.opciones[pick].id });
+          if (!vive()) return;
+          detener();
+          pinta(raiz, nuevo, op);
+        } catch (e) { if (vive()) { pregunta.textContent = T("sitio.monito.mascota_error"); no.disabled = false; } }
+      } });
+      const no = DS.boton(T("sitio.monito.mascota_no"), { chico: true, variante: "sec", onclick: () => marca(-1) });
+      si.disabled = no.disabled = true;
+      const ops = d.mascota.opciones.map((o, i) => {
+        const svg = SVG("svg", { viewBox: "-50 -84 110 94", role: "img", "aria-label": o.nombre });
+        const tag = h("span", { class: "mm-op-tag" }, T("sitio.monito.mascota_elegida"));
+        const boton = DS.boton(T("sitio.monito.mascota_elegir"), { chico: true, onclick: () => marca(i) });
+        return { o, svg, boton, caja: h("div", { class: "mm-op" }, svg, h("b", { class: "mm-op-nom" }, o.nombre), tag, boton) };
+      });
+      function marca(i) {
+        pick = i;
+        ops.forEach((x, j) => { x.caja.classList.toggle("sel", j === i); x.boton.disabled = j === i; });
+        pregunta.textContent = i < 0 ? "" : T("sitio.monito.mascota_confirma", { nombre: ops[i].o.nombre });
+        si.disabled = no.disabled = i < 0;
+      }
+      if (hayMascotas) {
+        const parejas = ops.map((x) => {
+          SVG("ellipse", { cx: 5, cy: 2.5, rx: 17, ry: 2.8, fill: "var(--ink)", opacity: 0.12 }, x.svg);
+          return MASCOTAS.pareja(x.svg, x.o.id, quien);
+        });
+        if (quieto) parejas.forEach((p) => p.paso(0, "quieto"));
+        else {
+          const tic = (ms) => { if (!vive()) return; parejas.forEach((p) => p.paso(ms, "ciclo")); eligeLoop = requestAnimationFrame(tic); };
+          eligeLoop = requestAnimationFrame(tic);
+        }
+      }
+      return h("div", { class: "mm-elige" }, h("b", { class: "mm-elige-t" }, T("sitio.monito.mascota_titulo")), msg,
+        h("div", { class: "mm-ops" }, ops.map((x) => x.caja)), pregunta, h("div", { class: "mm-elige-acc" }, no, si));
+    }
+    const premios = h("div", { class: "mm-premios" }, d.mascota && !mascotaId ? tarjetaElige() : null,
+      h("p", { class: "mm-baile-t" }, T("sitio.monito.baile")), baileRow);
+
     lista.append(...d.cosas.map((x) => {
       const ganada = x.estado !== "candado";
       const l3 = x.falta || x.mejora_de || (x.estado === "guardada" ? T("sitio.monito.guardada_x") : "");
@@ -123,7 +223,7 @@ const MONITO = (() => {
           h("div", { class: "mm-esc" }, escena),
           h("div", { class: "mm-cuenta" }, chico, h("div", { class: "mm-num" }, cuenta, completo), h("span", { class: "mm-zona" }, d.titulo)),
           h("div", { class: "mm-frase", "aria-live": "polite" }, frase, acc)),
-        lista));
+        premios, lista));
     figura(!elegida);
     const x = elegida && d.cosas.find((c) => c.id === elegida);
     if (x) toca(x, lista.querySelector(`.mm-fila[data-id="${elegida}"]`));

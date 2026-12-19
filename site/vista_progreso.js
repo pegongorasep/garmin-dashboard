@@ -53,6 +53,7 @@ async function cargarMonito(zona) {
   try {
     await Promise.resolve(pide("dif-vestuario-js", () => typeof VESTUARIO === "undefined" && typeof CORREDOR === "undefined")).catch(() => null);   // antes del corredor, que lo lee al declararse
     await pide("dif-corredor-js", () => typeof CORREDOR === "undefined");
+    await Promise.all([pide("dif-bailes-js", () => typeof BAILES === "undefined"), pide("dif-mascotas-js", () => typeof MASCOTAS === "undefined")].map((p) => Promise.resolve(p).catch(() => null)));   // los premios son un extra: sin ellos la pantalla sigue (después del corredor)
     await pide("dif-vista-monito-js", () => typeof MONITO === "undefined");
     if (turno !== monitoTurno) return;
     await MONITO.abrir(raiz, zona, { volver: monitoVolver, vigente: () => turno === monitoTurno });

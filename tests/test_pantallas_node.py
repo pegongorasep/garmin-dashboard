@@ -16,7 +16,7 @@ import pytest
 
 from ayudas import csrf_de, post_grupos
 from web import auth, datos_prueba
-from web.modelos import Consentimiento, DatoGarmin, Grupo, MiembroGrupo, Usuario
+from web.modelos import Consentimiento, DatoGarmin, Grupo, MiembroGrupo, Premio, Usuario
 from web.privacidad import VERSION_AVISO
 
 SITE = Path(__file__).resolve().parent.parent / "site"
@@ -136,7 +136,10 @@ def caso_c(web_ctx):
     uid, cl = m.persona("Viaja", con_datos=True)
     m.viaje(cl)
     m.corre(uid, 24, 5.0, "v1")
-    return m, cl, FUERA + ["#progreso/viaje", "#monito"], {"#progreso/viaje": {"mapa": ".v-mapa"}, "#monito": {"cosas": ".mm-cosa, [class*=mm-]"}}
+    with web_ctx.sesiones() as db:   # premios ganados en Yucatán: dos bailes y la mascota sin elegir (se pinta «Elige tu compañero»)
+        db.add_all(Premio(usuario_id=uid, zona="yucatan", clave=c, fecha=HOY.date(), avisado=True) for c in ("baile1", "baile2", "mascota"))
+        db.commit()
+    return m, cl, FUERA + ["#progreso/viaje", "#monito"], {"#progreso/viaje": {"mapa": ".v-mapa"}, "#monito": {"cosas": ".mm-cosa, [class*=mm-]", "bailes": ".mm-baile-b", "elige": ".mm-elige .mm-op svg"}}
 
 
 def caso_d(web_ctx):
