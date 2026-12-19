@@ -93,8 +93,8 @@ def test_sugerencia_repetir_dice_donde():
 class ClienteFalso:
     """Sin red: responde lo mínimo que pide garmin_connect."""
     def get_bytes(self, path, params=None):
-        import requests
-        raise requests.HTTPError(response=type("R", (), {"status_code": 404})())   # no .fit: series stay pending
+        from ayudas import zip_con_fit
+        return zip_con_fit()
 
     def get(self, path, params=None):
         if "dailysummaries" in path:
