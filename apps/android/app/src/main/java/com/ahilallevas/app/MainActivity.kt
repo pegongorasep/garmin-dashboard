@@ -25,9 +25,7 @@ import android.webkit.WebViewClient
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
-import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.activity.result.contract.ActivityResultContracts
@@ -90,11 +88,8 @@ class MainActivity : ComponentActivity() {
         installSplashScreen()
         super.onCreate(savedInstanceState)
         // Android 15+ dibuja bajo las barras: fondo de la marca detrás y barras con íconos claros.
-        val marca = 0xFF111A24.toInt()
-        enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.dark(marca),
-            navigationBarStyle = SystemBarStyle.dark(marca),
-        )
+        TemaApp.cargar(this)
+        TemaApp.barras(this)
         almacen = AlmacenSesion(applicationContext)
         ServicioPush.crearCanal(applicationContext)
         if (savedInstanceState == null) destinoAviso = Push.destino(intent?.getStringExtra(Push.EXTRA_URL), BuildConfig.BASE_URL)
@@ -141,8 +136,9 @@ class MainActivity : ComponentActivity() {
         )
 
         setContent {
+            BarrasDelTema(this)
             // Contenedor con el fondo de la marca y el espacio de las barras y del teclado (el chat no queda tapado).
-            Column(Modifier.fillMaxSize().background(Color(0xFF111A24)).systemBarsPadding().imePadding()) {
+            Column(Modifier.fillMaxSize().background(Paleta.fondo).systemBarsPadding().imePadding()) {
                 if (pantalla.value == Pantalla.WEB) {
                     FranjaSalidaVista(salidaPendiente.value) { startActivity(SalidaActivity.intentAbrir(this@MainActivity)) }
                 }
@@ -180,7 +176,7 @@ class MainActivity : ComponentActivity() {
                     factory = { ctx -> crearWebView(ctx, savedInstanceState) },
                     onRelease = { webView = null; urlActual = null },
                 )
-                null -> Box(Modifier.fillMaxSize().background(Color(0xFF111A24)))
+                null -> Box(Modifier.fillMaxSize().background(Paleta.fondo))
             }
         }
     }

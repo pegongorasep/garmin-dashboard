@@ -44,12 +44,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 // Colores de diseno/tokens.json (tema oscuro).
-private val Fondo = Color(0xFF111A24)
-private val Superficie = Color(0xFF1A2532)
-private val Tinta = Color(0xFFE9EEF4)
-private val Tinta2 = Color(0xFFC0CBD8)
-private val Acento = Color(0xFF52CFC2)
-private val Error = Color(0xFFFF8A80)
+private val Fondo get() = Paleta.fondo
+private val Superficie get() = Paleta.superficie
+private val Tinta get() = Paleta.tinta
+private val Tinta2 get() = Paleta.tinta2
+private val Acento get() = Paleta.acento
+private val Error get() = Paleta.error
 
 private enum class Paso { INICIO, CORREO, CODIGO }
 
@@ -206,7 +206,7 @@ private fun BotonLleno(texto: String, activo: Boolean, alTocar: () -> Unit) {
     Button(
         onClick = alTocar, enabled = activo,
         modifier = Modifier.fillMaxWidth().height(52.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = Acento, contentColor = Fondo,
+        colors = ButtonDefaults.buttonColors(containerColor = Acento, contentColor = Paleta.sobreAcento,
             disabledContainerColor = Superficie, disabledContentColor = Tinta2),
     ) { Text(texto, fontWeight = FontWeight.SemiBold, fontSize = 16.sp) }
 }

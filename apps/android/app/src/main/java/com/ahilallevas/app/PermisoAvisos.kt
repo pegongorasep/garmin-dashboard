@@ -27,10 +27,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 // Colores de diseno/tokens.json (tema oscuro), como en Entrada.kt.
-private val Fondo = Color(0xFF111A24)
-private val Tinta = Color(0xFFE9EEF4)
-private val Tinta2 = Color(0xFFC0CBD8)
-private val Acento = Color(0xFF52CFC2)
+private val Fondo get() = Paleta.fondo
+private val Tinta get() = Paleta.tinta
+private val Tinta2 get() = Paleta.tinta2
+private val Acento get() = Paleta.acento
 
 /** Pantalla (no diálogo) que explica el permiso de notificaciones antes de pedirlo al sistema. */
 @Composable
@@ -52,7 +52,7 @@ fun PermisoAvisos(alPermitir: () -> Unit, alAhoraNo: () -> Unit) {
         Button(
             onClick = alPermitir,
             modifier = Modifier.fillMaxWidth().height(52.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = Acento, contentColor = Fondo),
+            colors = ButtonDefaults.buttonColors(containerColor = Acento, contentColor = Paleta.sobreAcento),
         ) { Text(stringResource(R.string.push_permiso_si), fontSize = 16.sp, fontWeight = FontWeight.SemiBold) }
         Spacer(Modifier.height(8.dp))
         TextButton(onClick = alAhoraNo) { Text(stringResource(R.string.push_permiso_no), color = Tinta2) }

@@ -60,6 +60,10 @@ async function cargarIdioma(idioma) {
 function avisarIdiomaApp(idioma) {
   try { if (window.AhiApp && window.AhiApp.idioma) window.AhiApp.idioma(idioma); } catch (e) {}
 }
+/** Inside the native app only: tells it the web's theme, "light" | "dark" (docs/CONTRATO_APP.md §2). No-op in plain Chrome/PWA. */
+function avisarTemaApp(tema) {
+  try { if (window.AhiApp && window.AhiApp.tema) window.AhiApp.tema(tema); } catch (e) {}
+}
 /** Plural simple: Tn("sitio.corrida", 3) usa sitio.corrida_1 o sitio.corrida_n con {n}. */
 const Tn = (base, n, vars) => T(`${base}_${n === 1 ? "1" : "n"}`, { n, ...(vars || {}) });
 const LOCALES = { es: "es-MX", en: "en-US" };

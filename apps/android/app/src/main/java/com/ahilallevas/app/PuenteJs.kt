@@ -54,4 +54,11 @@ class PuenteJs(
         val c = IdiomaApp.decidir(codigo, null) ?: return
         principal.post { IdiomaApp.aplicar(contexto, c) }
     }
+
+    /** The web tells the app its theme ("light" | "dark"); native screens follow it (TemaApp). Anything else is ignored. */
+    @JavascriptInterface
+    fun tema(tema: String?) {
+        if (!confiable()) return
+        principal.post { TemaApp.aplicar(contexto, tema) }
+    }
 }

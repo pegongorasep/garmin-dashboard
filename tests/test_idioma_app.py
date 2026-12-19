@@ -33,3 +33,17 @@ def test_avisar_idioma_app_llama_si_existe_y_no_falla_si_no():
 
 def test_vistas_reenvia_el_idioma_de_data_json():
     assert "avisarIdiomaApp(idioma)" in (SITE / "vistas.js").read_text()
+
+
+SCRIPT_TEMA = SCRIPT.replace("avisarIdiomaApp('es')", "avisarTemaApp('light')").replace("{ idioma: (c)", "{ tema: (c)").replace("AhiApp: { idioma: () =>", "AhiApp: { tema: () =>").replace("without idioma", "without tema")
+
+
+def test_avisar_tema_app_llama_si_existe_y_no_falla_si_no():
+    r = subprocess.run(["node", "-e", SCRIPT_TEMA, str(SITE / "base.js")], capture_output=True, text=True, timeout=30)
+    assert r.returncode == 0, r.stderr
+    assert json.loads(r.stdout) == ["light"]
+
+
+def test_vistas_reenvia_el_tema_al_cargar_y_al_cambiar():
+    src = (SITE / "vistas.js").read_text()
+    assert "avisarTemaApp(temaActual())" in src and "avisarTemaApp(nuevo)" in src

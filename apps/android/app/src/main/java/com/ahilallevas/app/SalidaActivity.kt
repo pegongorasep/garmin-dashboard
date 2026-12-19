@@ -13,9 +13,8 @@ import android.graphics.Typeface
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
-import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
+import androidx.compose.ui.graphics.toArgb
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -96,13 +95,13 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 // Colores de diseno/tokens.json (tema oscuro), como en Entrada.kt.
-private val Fondo = Color(0xFF111A24)
-private val Superficie = Color(0xFF1A2532)
-private val Tinta = Color(0xFFE9EEF4)
-private val Tinta2 = Color(0xFFC0CBD8)
-private val Acento = Color(0xFF52CFC2)
-private val Aviso = Color(0xFFFF8A80)
-private val COLOR_BORDE_TRAZO = Color(0xFF0B1219)
+private val Fondo get() = Paleta.fondo
+private val Superficie get() = Paleta.superficie
+private val Tinta get() = Paleta.tinta
+private val Tinta2 get() = Paleta.tinta2
+private val Acento get() = Paleta.acento
+private val Aviso get() = Paleta.error
+private val COLOR_BORDE_TRAZO get() = Paleta.bordeTrazo
 private val MonoRopa = Color(0xFF2B3358)
 private val MonoAtras = Color(0xFF1B2140)
 private val Tenis = Color(0xFFE0503C)
@@ -150,11 +149,11 @@ class SalidaActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val marca = 0xFF111A24.toInt()
-        enableEdgeToEdge(statusBarStyle = SystemBarStyle.dark(marca), navigationBarStyle = SystemBarStyle.dark(marca))
+        TemaApp.cargar(this)
+        TemaApp.barras(this)
         MonitoPaquete.sincronizar(this)
         decidir()
-        setContent { Contenido() }
+        setContent { BarrasDelTema(this); Contenido() }
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 val f = fase
@@ -791,7 +790,7 @@ class SalidaActivity : ComponentActivity() {
         // Reused between frames: one path per color level plus one for the gaps (no per-frame allocation of paths).
         val caminos = remember { Array(MapaSalida.NIVELES + 1) { Path() } }
         val ultimoFin = remember { IntArray(MapaSalida.NIVELES + 1) }
-        val pincel = remember { Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFC0CBD8.toInt(); typeface = Typeface.DEFAULT_BOLD } }
+        val pincel = remember { Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Tinta2.toArgb(); typeface = Typeface.DEFAULT_BOLD } }
         val libreX = (tam.width - 2 * margen).toDouble().coerceAtLeast(1.0)
         val libreY = (tam.height - 2 * margen).toDouble().coerceAtLeast(1.0)
         val auto = if (vivo && tam == IntSize.Zero) encuadreVivo.actual else if (vivo) encuadreVivo.actualizar(m, libreX, libreY) else Caminito.ajustar(m, libreX, libreY)
@@ -979,7 +978,7 @@ class SalidaActivity : ComponentActivity() {
         Button(
             onClick = alTocar,
             modifier = modifier.height(52.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = Acento, contentColor = Fondo),
+            colors = ButtonDefaults.buttonColors(containerColor = Acento, contentColor = Paleta.sobreAcento),
         ) { Text(texto, fontSize = 16.sp, fontWeight = FontWeight.SemiBold) }
     }
 

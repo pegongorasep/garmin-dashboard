@@ -29,8 +29,9 @@ fun MapaFondo(lat: Double, lon: Double, metrosPorDp: Double, modifier: Modifier 
     val ctx = LocalContext.current
     val camara = rememberCameraPositionState()
     var cargado by remember { mutableStateOf(false) }
-    val estilo = remember { MapStyleOptions.loadRawResourceStyle(ctx, R.raw.map_style_dark) }
-    val propiedades = remember {
+    val recurso = Paleta.estiloMapa
+    val estilo = remember(recurso) { MapStyleOptions.loadRawResourceStyle(ctx, recurso) }
+    val propiedades = remember(estilo) {
         MapProperties(
             mapStyleOptions = estilo, isBuildingEnabled = false, isIndoorEnabled = false,
             isTrafficEnabled = false, isMyLocationEnabled = false,

@@ -67,13 +67,13 @@ fun FranjaSalidaVista(pendiente: SalidaPendiente?, alToque: () -> Unit) {
         metros = pendiente.distanciaM
     }
     Box(
-        Modifier.fillMaxWidth().height(FranjaSalida.ALTO_DP.dp).background(Color(0xFF1A2532)).clickable(onClick = alToque)
+        Modifier.fillMaxWidth().height(FranjaSalida.ALTO_DP.dp).background(Paleta.superficie).clickable(onClick = alToque)
             .padding(horizontal = 16.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
         Text(
             stringResource(R.string.franja_salida, FranjaSalida.tiempo(estado, ahora), FranjaSalida.km(metros)),
-            color = Color(0xFF52CFC2), fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+            color = Paleta.acento, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
             maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
     }
