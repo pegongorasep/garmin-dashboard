@@ -37,6 +37,8 @@ cada fase = un commit, Sonnet ejecuta, Opus revisa y publica.
 - Paquete `com.ahilallevas.app.sources` en `src/main` (sale de la prueba): permisos, lectura por changes token,
   conversión a la corrida estándar, subida en lote, revisión automática según el resultado de E3.
 - Pantalla «Conecta tu reloj» (Ajustes y primer inicio): explica y pide permisos de Health Connect.
+- Diagnóstico que sube con cada lote (permisos dados, app de origen, lecturas de FC por minuto, errores; nada
+  personal), para revisar a distancia el Samsung del papá/hermano de Pedro con una consulta de admin.
 - La prueba de `src/debug` se borra al final.
 
 **F5. Google Play** (lo hace Pedro con mi ayuda): declaración de permisos de salud en la consola, política de
