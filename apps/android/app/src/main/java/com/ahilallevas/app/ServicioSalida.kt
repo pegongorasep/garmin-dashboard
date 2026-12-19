@@ -50,15 +50,7 @@ class ServicioSalida : Service() {
         override fun onLocationResult(r: LocationResult) {
             val s = SalidaCurso.actual ?: return
             for (l in r.locations) {
-                s.punto(
-                    PuntoGps(
-                        tMs = l.time - s.estado.inicioMs,
-                        lat = l.latitude,
-                        lon = l.longitude,
-                        precision = if (l.hasAccuracy()) l.accuracy.toDouble() else 999.0,
-                        alt = if (l.hasAltitude()) l.altitude else null,
-                    ),
-                )
+                s.punto(FixSource.point(l, s.estado.inicioMs))
             }
         }
     }

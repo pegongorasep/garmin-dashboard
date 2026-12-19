@@ -27,7 +27,7 @@ class EscuchaListo(context: Context, private val alFix: (FixListo) -> Unit) {
     }
 
     private fun aFix(l: android.location.Location) = FixListo(
-        PuntoGps(0L, l.latitude, l.longitude, if (l.hasAccuracy()) l.accuracy.toDouble() else 999.0, null),
+        FixSource.point(l, startMs = l.time),
         l.time,
     )
 
