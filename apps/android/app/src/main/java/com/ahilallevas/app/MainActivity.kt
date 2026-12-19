@@ -328,6 +328,10 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         refrescarPendiente()
+        // A native sync that changed data while the page is open: the page re-fetches data.json quietly (no bar, no reload).
+        com.ahilallevas.app.sources.DataRefresh.listener = {
+            runOnUiThread { webView?.evaluateJavascript("window.AhiDatos && AhiDatos.refrescar()", null) }
+        }
     }
 
     /** Reads a never-finished outing from disk (off the main thread) for the strip. */
@@ -342,6 +346,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onPause() {
+        com.ahilallevas.app.sources.DataRefresh.listener = null
         CookieManager.getInstance().flush()
         super.onPause()
     }

@@ -465,6 +465,9 @@ const ES_SITIO = !!$("app");
 if (ES_SITIO) {
 window.addEventListener("viaje:cambio", () => recargarDatos(true));
 window.addEventListener("franja:lista", () => recargarDatos());
+/** Hook for the Android app (`evaluateJavascript`): a native sync (Health Connect) changed data on the server while this page is open;
+ *  re-fetch data.json quietly, like after `franja:lista` (no bar, no reload). Plain Chrome never calls it. */
+window.AhiDatos = { refrescar: () => recargarDatos() };
 window.addEventListener("franja:mes", () => {   // llegó otro mes del historial: «Llevamos N de 12 meses» de Hoy se pone al día
   const barras = (((datos || {}).ui || {}).primer_inicio || {}).barras;
   if (barras && barras.vista === "historial") recargarDatos();

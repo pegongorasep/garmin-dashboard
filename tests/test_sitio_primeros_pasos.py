@@ -26,7 +26,7 @@ globalThis.localStorage = { getItem: (k) => { if (%s) throw new Error("no"); ret
 globalThis.window = { matchMedia: true }; globalThis.matchMedia = () => ({ matches: %s });
 globalThis.fetch = async (url, o) => { posts.push([url, Object.fromEntries(o.body)]); return { ok: %s, url }; };
 globalThis.setTimeout = (f, ms) => timers.push([f, ms]);
-const $ = () => ({ dataset: { csrf: "c" } }); const ui = () => ({ primer_inicio: PI }); const recargarDatos = async () => { recargas++; };
+const $ = () => ({ dataset: { csrf: "c" } }); const ui = () => ({ primer_inicio: PI, app: globalThis.EN_APP }); const recargarDatos = async () => { recargas++; };
 Nodo.prototype.addEventListener = function (e, f) { (this.al = this.al || {})[e] = f; };
 Nodo.prototype.remove = function () { this.quitado = true; };
 const texto = (n) => n.texto !== undefined ? n.texto : (n.hijos || []).map(texto).join(" ");
@@ -58,6 +58,33 @@ def test_grande_sin_garmin():
     assert r["barras"][1] == ["var(--grid)", "a-asoma"]               # la que sigue se asoma
     assert r["barras"][2:] == [["var(--grid)"]] * 3
     assert r["visto"] == {"pasos-7": "1"}
+
+
+def _reloj(app, puente):
+    b = barras("reloj", ["cuenta"], "reloj", ["plan", "grupo", "inbody"])
+    b["pasos"][1] = {"id": "reloj", "hecho": False, "url": None, "saltar": "paso_reloj"}
+    return pintar(b) if False else correr("""
+PI = { registrar: "/actividad/nueva", barras: %s }; globalThis.EN_APP = %s; window.AhiApp = %s; let abierto = 0;
+if (%s) window.AhiApp.conectarReloj = () => { abierto++; };
+const c = tarjetaPrimerosPasos(); const bs = botones(c);
+if (bs.length && bs[0].al && bs[0].al.click) bs[0].al.click();
+console.log(JSON.stringify({ texto: texto(c), botones: bs.map((x) => [texto(x), x.attrs.href || null]), abierto }));
+""" % (json.dumps(b), json.dumps(app), "{}", json.dumps(puente)))
+
+
+def test_reloj_dentro_de_la_app_abre_la_pantalla_nativa():
+    r = _reloj(True, True)
+    assert "sitio.pi.reloj_t" in r["texto"] and "sitio.pi.reloj_x" in r["texto"]
+    assert r["botones"][:2] == [["sitio.pi.reloj_b", None], ["sitio.pi.reloj_no", None]] and r["abierto"] == 1
+    assert all(b[1] != "/garmin" for b in r["botones"])
+
+
+def test_reloj_fuera_de_la_app_solo_dice_que_la_descargues():
+    web = _reloj(False, False)
+    assert "sitio.pi.reloj_web" in web["texto"] and web["abierto"] == 0
+    assert [b[0] for b in web["botones"]][0] == "sitio.pi.reloj_no"
+    vieja = _reloj(True, False)   # inside the app but without the bridge (older app, iOS for now)
+    assert "sitio.pi.reloj_vieja" in vieja["texto"] and vieja["botones"][0][0] == "sitio.pi.reloj_no"
 
 
 def test_historial_se_arma_sin_boton_ni_saltar():
@@ -284,3 +311,10 @@ def test_sin_mas_corridas_no_hay_lista_y_datos_viejos_sin_la_clave():
     r = _hoy(LISTA % 1, sesiones=[{"id": "b", "estado": "pendiente"}], tarjeta={"tipo": "sesion", "sesion_id": "b"})
     assert r["arriba"]["filas"] == ["hoy:b"] and r["lista"] is None
     assert _hoy(LISTA % 1, tarjeta={"tipo": "hecha_hoy", "sesion_id": None, "proxima_id": "c"})["arriba"]["filas"] == ["pend:c"]
+
+
+def test_gancho_de_la_app_para_refrescar_datos():
+    """The Android app calls `AhiDatos.refrescar()` (evaluateJavascript) after a native sync changed data; it reuses recargarDatos."""
+    src = (SITE / "vistas.js").read_text(encoding="utf-8")
+    assert "window.AhiDatos = { refrescar: () => recargarDatos() };" in src
+    assert src.index("async function recargarDatos(") < src.index("window.AhiDatos")

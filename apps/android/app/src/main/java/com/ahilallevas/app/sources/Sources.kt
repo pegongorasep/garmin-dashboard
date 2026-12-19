@@ -97,7 +97,7 @@ class SourcesWorker(context: Context, params: WorkerParameters) : CoroutineWorke
             DeviceInfo(BuildConfig.VERSION_NAME, Build.VERSION.SDK_INT, Build.MODEL ?: ""),
         )
         // A failed run is retried by the next periodic tick (15 min); no extra backoff needed.
-        sync.run()
+        DataRefresh.afterRun(sync.run())
         Result.success()
     }
 }

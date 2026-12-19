@@ -14,7 +14,7 @@ from dashboard import i18n
 from dashboard.ajustes import SENSORES, ConfigError, normalizar_config
 from dashboard.fechas import ZONA_DEFAULT
 
-from . import app_nativa, cambios, hora, unidades_web, uso
+from . import app_nativa, cambios, hora, primer_inicio, unidades_web, uso
 from . import cuerpo_forma as cf
 from . import cuerpo_importar as ci
 from . import formatos
@@ -139,7 +139,8 @@ def pantalla_ajustes(request, usuario, db, atleta_id, **extra):
 def garmin_extra(request, db, usuario, atleta) -> dict:
     if atleta.id != usuario.id:   # un coach viendo a su atleta no ve ni toca su conexión
         return {}
-    return {"fuentes_fila": app_nativa.es_app(request), "garmin": contexto_garmin(db, atleta, request.state.t, request.app.state.settings),
+    tubo = primer_inicio.tiene_tubo(db, atleta)   # the Garmin section is only for people who already have the tube
+    return {"fuentes_fila": app_nativa.es_app(request), "garmin": contexto_garmin(db, atleta, request.state.t, request.app.state.settings) if tubo else None,
             "garmin_aviso": request.query_params.get("garmin")}
 
 @router.get("/ajustes")
@@ -191,7 +192,7 @@ def guardar_ajustes(request: Request, form, usuario, db, atleta_id):
         return redir
     crudo = crudo_de(db, atleta)
     if crudo is None:
-        return RedirectResponse("/bienvenida", 303)
+        return RedirectResponse("/bienvenida" if primer_inicio.tiene_tubo(db, atleta) else "/ajustes", 303)
     pref = prefijo(usuario, atleta)
     valores = {k: form.get(k, "") for k in form.keys()}
     for k in ("inbody",):

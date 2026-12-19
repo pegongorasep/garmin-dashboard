@@ -169,7 +169,7 @@ def revisar_corrida(app, settings, cache: dict, db: Session, u: Usuario, viva: S
 
 def sync_ui(settings, u: Usuario) -> dict | None:
     """`ui.sync` del data.json: None (sin la GitHub App configurada) deja el default de siempre."""
-    if not settings.app_github:
+    if not settings.app_github or not u.repo_id:   # without the tube (phone sources) there is no sync button, bar or authorize prompt
         return None
     listo = conexion._gh_listo(u)
     return {"puede": listo, "url_autorizar": URL_APP if u.repo_id and not listo else None, "historial_pendiente": bool(u.historial_pendiente),
@@ -217,6 +217,8 @@ router = APIRouter()
 
 def estado_de(request: Request, db: Session, settings, usuario: Usuario) -> dict:
     """Lo que pinta la franja de `usuario`: {"sinc": {...} | None}. Lo usan /api/sync (la propia) y /admin/sync/<id>."""
+    if not usuario.repo_id:   # phone sources: no tube, so never a bar
+        return {"sinc": None}
     viva = sincronizar.actual(db, usuario.id)
     if viva is not None:
         cache = request.app.state.__dict__.setdefault("sync_cache", {})   # uno por app

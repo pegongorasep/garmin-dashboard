@@ -37,7 +37,7 @@ def test_sin_app_ajustes_sin_dialogo(ctx):
 def test_ui_sync_repo_solo_la_propia_cuenta(ctx, gh):
     u = Usuario(correo="r@x.mx", repo="ana/ahilallevas-datos", repo_id=7)
     assert sync_web.sync_ui(ctx.settings, u)["repo"] == "ana/ahilallevas-datos"
-    assert sync_web.sync_ui(ctx.settings, Usuario(correo="s@x.mx"))["repo"] is None
+    assert sync_web.sync_ui(ctx.settings, Usuario(correo="s@x.mx")) is None   # no tube (phone sources): no sync button
     # el coach viendo a su atleta no recibe ui.sync: sitio.py solo lo calcula si atleta.id == usuario.id
     assert "if atleta.id == getattr(usuario, 'id', None) else None" in (RAIZ / "web" / "sitio.py").read_text()
 
@@ -91,7 +91,7 @@ def test_los_tres_lugares_abren_el_dialogo_y_el_sw_sube_version():
     assert "else dialogoAutorizar(sy.url_autorizar)" in vistas and "location.href = sy.url_autorizar" not in vistas
     assert "avisoMigrar" not in app   # el aviso rojo se fue: el botón del encabezado autoriza
     sw = (SITE / "sw.js").read_text(encoding="utf-8")
-    assert 'VERSION = "v309"' in sw and "/dibujo-github.svg" in sw
+    assert 'VERSION = "v310"' in sw and "/dibujo-github.svg" in sw
 
 
 def test_ruta_estatica_del_dibujo(ctx):

@@ -22,8 +22,17 @@ def progreso(cl, url="/data.json"):
     return d["ui"]["vacios"]["progreso"]
 
 
-def cuenta(ctx, correo="p@x.com"):
+def con_tubo(ctx, uid):
+    """The old tube flow (an installed GitHub App, no repo yet): only these accounts are offered Garmin."""
+    with ctx.sesiones() as db:
+        db.get(Usuario, uid).gh_instalacion = 77
+        db.commit()
+
+
+def cuenta(ctx, correo="p@x.com", tubo=True):
     uid = crear_usuario(ctx, correo, con_ajustes=True)
+    if tubo:
+        con_tubo(ctx, uid)
     return uid, entrar(ctx, ctx.cliente(), correo)
 
 
@@ -55,6 +64,11 @@ def test_los_tres_estados(web_ctx):
     assert progreso(cl) == {"estado": "sin_corridas", "conectar": None, "registrar": "/actividad/nueva"}
 
 
+def test_sin_tubo_nunca_se_ofrece_conectar_garmin(web_ctx):
+    uid, cl = cuenta(web_ctx, "nuevo@x.com", tubo=False)
+    assert progreso(cl) == {"estado": "sin_corridas", "conectar": None, "registrar": "/actividad/nueva"}
+
+
 def test_garmin_saltado_solo_ofrece_registrar(web_ctx):
     uid, cl = cuenta(web_ctx)
     saltar(web_ctx, uid)
@@ -66,6 +80,7 @@ def test_garmin_saltado_solo_ofrece_registrar(web_ctx):
 
 def test_coach_con_y_sin_permiso(web_ctx):
     uid, atl = listo(web_ctx, "atl@x.com")
+    con_tubo(web_ctx, uid)
     _, coach = listo(web_ctx, "coach@x.com", con_plan=False)
     dar(atl, "coach@x.com")
     url = f"/a/{uid}/data.json"

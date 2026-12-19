@@ -1,9 +1,11 @@
 """Primer inicio (ui.primer_inicio): las barras de los primeros pasos, «+ Registrar actividad» y la lista del coach."""
 import copy
+import json
+from datetime import date
 
 from dashboard import validar
 from web import primer_inicio
-from web.modelos import Ajustes, Consentimiento, InBody, Grupo, MiembroGrupo, Usuario
+from web.modelos import ActividadManual, DatoGarmin, SourceDiagnostic, Ajustes, Consentimiento, InBody, Grupo, MiembroGrupo, Usuario
 from web.privacidad import VERSION_AVISO
 from ayudas import CONFIG, crear_usuario, dar, entrar, listo
 
@@ -38,6 +40,11 @@ def test_cuenta_nueva_registra_primera_corrida_desde_hoy(web_ctx):
     assert despues["semana_libre"]["actividades"] == 1
     assert despues["semana_libre"]["minutos"] == 30
     assert antes["ui"]["primer_inicio"]["sin_actividad"] is True and despues["ui"]["primer_inicio"]["sin_actividad"] is False
+
+
+def con_tubo(ctx, uid):
+    """An account in the old tube flow (GitHub App installed, no repo yet): the «garmin» step still applies to them."""
+    cambiar(ctx, uid, gh_instalacion=7)
 
 
 def barras(cl):
@@ -84,6 +91,7 @@ def resumen(b):
 
 def test_cuenta_nueva_cinco_pasos_y_garmin_primero(web_ctx):
     uid, cl = nuevo(web_ctx)
+    con_tubo(web_ctx, uid)
     b = barras(cl)
     assert resumen(b) == ("garmin", 1, "garmin", ["plan", "grupo", "inbody"])
     assert b["llave"] == uid and b["liga"] == "/bienvenida/liga" and b["ocultar"] == "/avisos/ocultar"
@@ -96,7 +104,8 @@ def test_cuenta_nueva_cinco_pasos_y_garmin_primero(web_ctx):
 
 
 def test_saltar_cada_uno_en_orden_hasta_cinco(web_ctx):
-    _, cl = nuevo(web_ctx)
+    uid, cl = nuevo(web_ctx)
+    con_tubo(web_ctx, uid)
     token = cl.get("/").text.split('data-csrf="')[1].split('"')[0]
     assert cl.post("/avisos/ocultar", data={"id": "garmin", "huella": "0"}).status_code == 403   # sin CSRF
     assert barras(cl)["hechos"] == 1 and token
@@ -110,6 +119,7 @@ def test_saltar_cada_uno_en_orden_hasta_cinco(web_ctx):
 
 def test_el_siguiente_es_el_primero_pendiente_y_cada_paso_se_cumple(web_ctx):
     uid, cl = nuevo(web_ctx)
+    con_tubo(web_ctx, uid)
     poner_inbody(web_ctx, uid)
     assert resumen(barras(cl)) == ("garmin", 2, "garmin", ["plan", "grupo"])
     cambiar(web_ctx, uid, repo_id=5)
@@ -141,6 +151,7 @@ def test_cuenta_que_ya_existia_con_pendientes_ve_la_compacta(web_ctx):
 
 def test_garmin_saltado_y_luego_conectado_vuelve_a_esperar_si_faltan_pasos(web_ctx):
     uid, cl = nuevo(web_ctx)
+    con_tubo(web_ctx, uid)
     saltar(cl, "garmin")
     assert barras(cl)["vista"] == "compacta"
     cambiar(web_ctx, uid, repo_id=5, historial_pendiente=True)
@@ -160,6 +171,7 @@ def test_coach_ve_la_lista_sin_barras(web_ctx):
 
 def test_conexiones_de_ajustes_muestra_conectar_sin_copia(web_ctx):
     uid, cl = nuevo(web_ctx)
+    con_tubo(web_ctx, uid)
     cl.post("/avisos/ocultar", data={"id": "garmin", "huella": "0", "csrf": cl.get("/").text.split('data-csrf="')[1].split('"')[0]})
     html = cl.get("/ajustes").text
     assert 'href="/bienvenida"' in html and "Conectar Garmin" in html   # también si quitó la tarjeta
@@ -179,3 +191,61 @@ def test_discreto_es_si_la_persona_tiene_garmin(web_ctx):
         db.get(Usuario, uid).repo_id = 123
         db.commit()
     assert pi(cl)["discreto"] is True
+
+
+# --- F4c: people without the tube see «Conecta tu reloj» instead of the Garmin step
+
+def test_sin_tubo_el_primer_paso_es_el_reloj(web_ctx):
+    uid, cl = nuevo(web_ctx)
+    b = barras(cl)
+    assert resumen(b) == ("reloj", 1, "reloj", ["plan", "grupo", "inbody"])
+    assert [p["id"] for p in b["pasos"]] == ["cuenta", "reloj", "plan", "grupo", "inbody"]
+    assert {"id": "reloj", "hecho": False, "url": None, "saltar": "paso_reloj"} in b["pasos"]
+    assert "/bienvenida" not in json.dumps(cl.get("/data.json").json()["ui"])   # nowhere in Hoy (bars, empty states)
+    assert b["meses"] is None
+
+
+def test_sin_tubo_se_cumple_con_datos_del_telefono_o_se_salta(web_ctx):
+    uid, cl = nuevo(web_ctx)
+    with web_ctx.sesiones() as db:
+        db.add(SourceDiagnostic(usuario_id=uid, fuente="hc", datos={"permisos": 3}))
+        db.commit()
+    assert resumen(barras(cl)) == ("compacta", 2, "plan", [])
+    with web_ctx.sesiones() as db:
+        db.query(SourceDiagnostic).delete()
+        db.commit()
+    assert barras(cl)["vista"] == "reloj"
+    with web_ctx.sesiones() as db:
+        db.add(ActividadManual(usuario_id=uid, origen="apple", source_id="x1", fecha=date(2026, 11, 20), tipo="correr", duracion_s=1800))
+        db.commit()
+    assert resumen(barras(cl))[:2] == ("compacta", 2)
+    uid2, cl2 = nuevo(web_ctx, "otro@x.com")
+    saltar(cl2, "paso_reloj")
+    assert resumen(barras(cl2)) == ("compacta", 2, "plan", [])
+
+
+def test_con_tubo_el_flujo_de_siempre_sigue_igual(web_ctx):
+    uid, cl = nuevo(web_ctx)
+    cambiar(web_ctx, uid, repo_id=5)
+    assert resumen(barras(cl))[:3] == ("compacta", 2, "plan")
+    assert all(p["id"] != "reloj" for p in barras(cl)["pasos"])
+    uid2, cl2 = nuevo(web_ctx, "viejo@x.com")
+    with web_ctx.sesiones() as db:   # connected Garmin before (data in the base), tube since dropped
+        db.add(DatoGarmin(usuario_id=uid2, tipo="dia", clave="2026-11-24", contenido={"calendarDate": "2026-11-24"}))
+        db.commit()
+    assert resumen(barras(cl2))[:3] == ("garmin", 1, "garmin")
+
+
+def test_ajustes_sin_tubo_no_muestra_garmin_pero_con_tubo_si(web_ctx):
+    uid, cl = nuevo(web_ctx)
+    poner_plan(web_ctx, uid)
+    assert "/bienvenida" not in cl.get("/ajustes").text and "Conectar Garmin" not in cl.get("/ajustes").text
+    con_tubo(web_ctx, uid)
+    assert "/bienvenida" in cl.get("/ajustes").text
+
+
+def test_sin_tubo_no_hay_barra_de_sincronizacion(web_ctx):
+    uid, cl = nuevo(web_ctx)
+    assert cl.get("/api/sync").json() == {"sinc": None}
+    sy = cl.get("/data.json").json()["ui"]["sync"]
+    assert not sy["puede"] and sy["url_autorizar"] is None   # the inert default: no sync button, no authorize prompt

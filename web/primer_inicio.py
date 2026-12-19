@@ -3,14 +3,17 @@ También `ui.vacios` (los estados vacíos de las pestañas, ver `vacios`).
 Va fuera de la caché de calcular (depende de grupos y avisos, no de la huella)."""
 from typing import NamedTuple
 
-from sqlalchemy import select
+from sqlalchemy import exists, or_, select
 from sqlalchemy.orm import Session
 
-from .modelos import ActividadManual, Ajustes, AvisoOculto, DatoGarmin, InBody, MiembroGrupo, Usuario, ahora
+from .modelos import ActividadManual, Ajustes, AvisoOculto, DatoGarmin, InBody, MiembroGrupo, SourceDiagnostic, Usuario, ahora
 
 AVISO_GARMIN = "garmin"
-# paso que se puede saltar -> aviso (`avisos_ocultos`) con el que se da por saltado; en el orden en que se ofrecen
+AVISO_RELOJ = "paso_reloj"
+# paso que se puede saltar -> aviso (`avisos_ocultos`) con el que se da por saltado; en el orden en que se ofrecen.
+# El primer paso es «garmin» (la copia de GitHub) solo para quien ya tiene el tubo; para los demás es «reloj» (`SALTOS_RELOJ`).
 SALTOS = {"garmin": AVISO_GARMIN, "plan": "paso_plan", "grupo": "paso_grupo", "inbody": "paso_inbody"}
+SALTOS_RELOJ = {"reloj": AVISO_RELOJ, **{k: v for k, v in SALTOS.items() if k != "garmin"}}
 
 
 class Hechos(NamedTuple):
@@ -20,17 +23,29 @@ class Hechos(NamedTuple):
     inbody: bool
     actividad: bool     # tiene al menos una actividad (de Garmin o a mano)
     plan: bool          # tiene plan (ajustes y no «sin plan»)
+    tubo: bool          # ya tiene (o tuvo) el tubo de Garmin: conserva el flujo de siempre; los demás no lo ven nunca
+    reloj: bool         # ya mandó datos desde el teléfono (Health Connect / Apple Salud)
 
 
 def hechos_de(db: Session, u: Usuario, a_mano: list, tiene_plan: bool) -> Hechos:
     """Una consulta por dato (grupos, avisos ocultos, InBody, actividades de Garmin); `a_mano`: sus actividades a mano ya leídas."""
+    tipos = set(db.scalars(select(DatoGarmin.tipo).where(DatoGarmin.usuario_id == u.id).distinct()))
+    tubo = bool(u.repo_id or u.gh_instalacion or tipos)
     return Hechos(list(db.scalars(select(MiembroGrupo.grupo_id).where(MiembroGrupo.usuario_id == u.id))),
                   set(db.scalars(select(AvisoOculto.aviso_id).where(AvisoOculto.usuario_id == u.id))),
                   _hay(db, InBody.id, InBody.usuario_id == u.id),
-                  bool(a_mano) or _hay(db, DatoGarmin.id, DatoGarmin.usuario_id == u.id, DatoGarmin.tipo == "actividad"),
-                  tiene_plan)
+                  bool(a_mano) or "actividad" in tipos,
+                  tiene_plan, tubo, not tubo and _datos_de_telefono(db, u))
 
 
+def _datos_de_telefono(db: Session, u: Usuario) -> bool:
+    """¿Ya mandó datos desde el teléfono (un diagnóstico de la subida o una actividad de Health Connect / Apple Salud)? Una sola consulta."""
+    algo = or_(exists().where(SourceDiagnostic.usuario_id == u.id),
+               exists().where(ActividadManual.usuario_id == u.id, ActividadManual.origen.in_(FUENTES_TELEFONO)))
+    return bool(db.scalar(select(algo)))
+
+
+FUENTES_TELEFONO = ("hc", "apple")
 CAMINAR = ("walking", "casual_walking", "speed_walking")   # typeKey de Garmin que no cuentan como entrenar
 
 
@@ -48,6 +63,11 @@ def tiene_plan(db: Session, u: Usuario) -> bool:
     return db.get(Ajustes, u.id) is not None and not u.sin_plan
 
 
+def tiene_tubo(db: Session, u: Usuario) -> bool:
+    """¿Tiene (o tuvo) el tubo de Garmin? Solo ellos ven la guía de GitHub y la sección Garmin de Ajustes."""
+    return bool(u.repo_id or u.gh_instalacion) or _hay(db, DatoGarmin.id, DatoGarmin.usuario_id == u.id)
+
+
 def garmin_saltado(db: Session, u: Usuario) -> bool:
     """Dijo «No tengo Garmin» en Hoy."""
     return db.get(AvisoOculto, (u.id, AVISO_GARMIN)) is not None
@@ -60,8 +80,8 @@ def esperando_historial(u: Usuario) -> bool:
 def _progreso(u: Usuario, hechos: Hechos, pref: str, editable: bool) -> dict:
     """Lo que ofrece Progreso mientras no hay ni una corrida (con corridas el sitio no lo usa). Conectar es solo de la propia persona
     y si no lo saltó; mientras llega el historial no hay botones."""
-    estado = "sin_garmin" if not u.repo_id else "esperando" if esperando_historial(u) else "sin_corridas"
-    conectar = "/bienvenida" if estado == "sin_garmin" and not pref and AVISO_GARMIN not in hechos.saltados else None
+    estado = ("sin_garmin" if hechos.tubo else "sin_corridas") if not u.repo_id else "esperando" if esperando_historial(u) else "sin_corridas"
+    conectar = "/bienvenida" if estado == "sin_garmin" and hechos.tubo and not pref and AVISO_GARMIN not in hechos.saltados else None
     registrar = f"{pref}/actividad/nueva" if estado != "esperando" and editable else None
     return {"estado": estado, "conectar": conectar, "registrar": registrar}
 
@@ -94,29 +114,31 @@ def manuales(db: Session, u: Usuario) -> list:
 
 
 def _cumplidos(u: Usuario, hechos: Hechos) -> dict:
-    return {"garmin": bool(u.repo_id), "plan": hechos.plan, "grupo": bool(hechos.grupos), "inbody": hechos.inbody}
+    return {"garmin": bool(u.repo_id), "reloj": hechos.reloj, "plan": hechos.plan, "grupo": bool(hechos.grupos), "inbody": hechos.inbody}
 
 
 def _barras(u: Usuario, hechos: Hechos) -> dict:
     """Los 5 primeros pasos (las 5 barras del logo). Hecho = cumplido o saltado; la cuenta siempre lo está.
-    vista: "garmin" (grande: falta Garmin) | "historial" (grande: llega el historial) | "compacta" | "completa" (5 de 5:
+    vista: "garmin" (grande: falta Garmin, solo con tubo) | "reloj" (grande: falta conectar el reloj desde el teléfono; el paso que
+    reemplaza a «garmin» para quien nunca tuvo el tubo; sin url: el sitio abre la app o dice que la descargue) | "historial" (grande: llega el historial) | "compacta" | "completa" (5 de 5:
     el sitio solo se despide si ese teléfono la vio incompleta). `siguiente`: el paso del botón, en el orden de SALTOS.
     `lista`: los demás pendientes que enlistan las vistas grandes. El plan espera mientras falte el historial.
     `llave`: con qué recuerda el teléfono cuántas barras vio de esta cuenta."""
     saltados = hechos.saltados
     cumplidos, espera = _cumplidos(u, hechos), esperando_historial(u)
-    urls = {"garmin": "/bienvenida", "plan": "/plan/nuevo", "grupo": "/grupos", "inbody": "/cuerpo"}
+    saltos = SALTOS if hechos.tubo else SALTOS_RELOJ
+    urls = {"garmin": "/bienvenida", "reloj": None, "plan": "/plan/nuevo", "grupo": "/grupos", "inbody": "/cuerpo"}
     pasos = [{"id": "cuenta", "hecho": True, "url": None, "saltar": None},
-             *({"id": p, "hecho": cumplidos[p] or aviso in saltados, "url": urls[p], "saltar": aviso} for p, aviso in SALTOS.items())]
+             *({"id": p, "hecho": cumplidos[p] or aviso in saltados, "url": urls[p], "saltar": aviso} for p, aviso in saltos.items())]
     hechos = sum(p["hecho"] for p in pasos)
     pendientes = [p["id"] for p in pasos if not p["hecho"] and not (espera and p["id"] == "plan")]
-    vista = "completa" if hechos == len(pasos) else "historial" if espera else "garmin" if "garmin" in pendientes else "compacta"
-    siguiente = pendientes[0] if vista in ("garmin", "compacta") else None
-    lista = [p for p in pendientes if p != siguiente] if vista in ("garmin", "historial") else []
+    vista = "completa" if hechos == len(pasos) else "historial" if espera else "garmin" if "garmin" in pendientes else "reloj" if "reloj" in pendientes else "compacta"
+    siguiente = pendientes[0] if vista in ("garmin", "reloj", "compacta") else None
+    lista = [p for p in pendientes if p != siguiente] if vista in ("garmin", "reloj", "historial") else []
     from . import sincronizar   # aquí adentro: sincronizar -> tubo
     meses = sincronizar.meses(u, ahora().date()) if vista == "historial" else None
     return {"llave": u.id, "vista": vista, "hechos": hechos, "siguiente": siguiente, "lista": lista, "pasos": pasos,
-            "liga": "/bienvenida/liga", "ocultar": "/avisos/ocultar", "meses": meses}
+            "liga": "/bienvenida/liga" if saltos is SALTOS else None, "ocultar": "/avisos/ocultar", "meses": meses}
 
 
 def de(db: Session, u: Usuario, pref: str = "", editable: bool = True, hechos: Hechos | None = None) -> dict:

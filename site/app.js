@@ -447,6 +447,13 @@ function tarjetaPasos(b) {
     Object.assign(props, { cuenta: T("sitio.pi.cuenta", { n }), titulo: T("sitio.pi.garmin_t"), texto: T("sitio.pi.garmin_x"), nota: csrf ? msg : null,
       acciones: [DS.boton(T("sitio.pi.conectar"), { href: paso.url }), csrf ? DS.boton(T("sitio.pi.liga"), { variante: "sec", onclick: mandar }) : null,
         saltar(T("sitio.pi.sin_garmin"))].filter(Boolean) });
+  } else if (vista === "reloj") {
+    // Python decides the step; inside the Android app (ui.app + the bridge) it opens the native screen, anywhere else it is only a line of text.
+    const enApp = !!ui().app, puente = !!(window.AhiApp && window.AhiApp.conectarReloj);
+    const abrir = () => { try { window.AhiApp.conectarReloj(); } catch (e) { /* sin puente: nada */ } };
+    Object.assign(props, { cuenta: T("sitio.pi.cuenta", { n }), titulo: T("sitio.pi.reloj_t"),
+      texto: T(enApp && puente ? "sitio.pi.reloj_x" : enApp ? "sitio.pi.reloj_vieja" : "sitio.pi.reloj_web"),
+      acciones: [enApp && puente ? DS.boton(T("sitio.pi.reloj_b"), { onclick: abrir }) : null, saltar(T("sitio.pi.reloj_no"))].filter(Boolean) });
   } else if (vista === "historial") {
     const m = b.meses;   // historial por bloques de un mes: cuántos van (ausente en datos viejos)
     Object.assign(props, { titulo: T("sitio.pi.historial_t"), mientras: T("sitio.pi.mientras"),

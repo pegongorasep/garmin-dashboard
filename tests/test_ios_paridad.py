@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parent.parent
 ANDROID = ROOT / "apps" / "android" / "app" / "src" / "test" / "java" / "com" / "ahilallevas" / "app" / "sources"
 IOS = ROOT / "apps" / "ios" / "AhiCore" / "Tests" / "AhiCoreTests"
 # Android tests of screens that iOS has not built yet (the connect screen comes after F4b/F6b); remove from here when ported.
-PENDING = {"ConnectModelTest"}
+PENDING = {"ConnectModelTest", "DataRefreshTest"}   # DataRefreshTest: the iOS web view refresh comes with F6b
 
 
 def _cases(kotlin: str) -> list[str]:

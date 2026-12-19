@@ -181,7 +181,7 @@ def test_sync_ui_migrar_y_prioridad(ctx, gh):
     u.gh_instalacion = 5
     assert sync_web.sync_ui(ctx.settings, u)["migrar"] is False         # con instalación
     u2 = Usuario(correo="n@x.mx")
-    assert sync_web.sync_ui(ctx.settings, u2)["migrar"] is False        # sin copia
+    assert sync_web.sync_ui(ctx.settings, u2) is None                   # sin copia: nada de sincronizar
 
 
 def test_sin_aviso_migrar_y_boton_autorizar_en_el_encabezado():

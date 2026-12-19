@@ -80,13 +80,13 @@ const DS = (() => {
   const listaPasos = (items = []) => h("div", { class: "pi-lista" },
     items.map((p) => h("a", { class: "pi-paso", href: p.href }, p.texto, h("span", { "aria-hidden": "true" }, "\u203a"))));
 
-  /** Primeros pasos con barras. Recibe { vista: "garmin" | "historial" (grandes y centradas) | "compacta" | "completa" (altura fija:
+  /** Primeros pasos con barras. Recibe { vista: "garmin" | "reloj" | "historial" (grandes y centradas) | "compacta" | "completa" (altura fija:
    *  barras chicas, una línea y la fila del botón), barras (lo de barrasPasos), cuenta (línea chica bajo las barras), titulo (en las
    *  chicas, la línea), texto, acciones: [nodos], nota (nodo con su ranura), mientras (rótulo de la lista), lista: [{ texto, href }] }.
    *  Se anima cuando el nodo o uno de arriba tiene `anim`. */
   const primerosPasos = ({ vista = "compacta", barras = {}, cuenta, titulo, texto, acciones = [], nota, mientras, lista = [] } = {}) => {
     const dibujo = barrasPasos({ ...barras, espera: vista === "historial", brinca: vista === "completa" });
-    if (vista !== "garmin" && vista !== "historial") return tarjeta({ clase: "pi-tarjeta pi-compacta" },
+    if (!["garmin", "reloj", "historial"].includes(vista)) return tarjeta({ clase: "pi-tarjeta pi-compacta" },
       h("div", { class: "pi-fila" }, dibujo, h("p", { class: "pi-linea" }, titulo)), h("div", { class: "pi-acciones" }, acciones));
     return tarjeta({ clase: `pi-tarjeta pi-grande${vista === "historial" ? " pi-espera" : ""}` }, dibujo,
       cuenta ? h("p", { class: "pi-cuenta" }, cuenta) : null,

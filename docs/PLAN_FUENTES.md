@@ -44,6 +44,10 @@ cada fase = un commit, Sonnet ejecuta, Opus revisa y publica.
   reescritura ni por una que quedó oculta como duplicado (la respuesta de `POST /api/app/actividades` dice cuáles
   son nuevas y visibles). Igual en iOS (F6).
 - La prueba de `src/debug` se borra al final.
+- **F4c (hecho)**: quien no tiene el tubo (sin `repo_id`, instalación ni datos de Garmin) ya no ve nada de `/bienvenida`: ni en Hoy,
+  ni Progreso, ni Ajustes, ni la franja de sincronizar. Su primer paso es «Conecta tu reloj» (abre la pantalla nativa en la app Android;
+  fuera de ella dice «descarga la app» y puede anotar a mano); cuenta como hecho al llegar datos del teléfono. Sin «esperando historial».
+  Cuando una sincronización nativa trae algo nuevo y la página está abierta, la app llama `AhiDatos.refrescar()` (docs/CONTRATO_APP.md).
 
 **F5. Google Play** (lo hace Pedro con mi ayuda): declaración de permisos de salud en la consola, política de
 privacidad actualizada. Empezar en cuanto F4 tenga una versión que mandar a prueba interna.
