@@ -24,6 +24,14 @@ fotos, feed, comentarios, menciones, mapas y avisos del grupo. Lista para desblo
 **M3. Reglas de uso**: página de reglas (es/en, cero tolerancia a contenido ofensivo), aceptación en el registro y una
 sola vez para quien ya tiene cuenta.
 
+**R1. Cuenta para los revisores** (Pedro, 2026-12-19): Apple y Google piden una cuenta con la que el revisor entre y vea
+la app funcionando. Un «mundo de demostración» en producción, separado de la gente real: la cuenta del revisor y unas
+4 personas inventadas, todas de prueba, en un grupo propio con chat, fotos, viaje del grupo, plan, corridas y premios
+(se reusan `cuentas_prueba` y `datos_prueba`). Entrar sin correo real: esa única cuenta acepta un código fijo guardado
+solo como hash (Secret Manager), que se escribe en el formulario de la tienda; nadie más puede usarlo. El mundo de
+demostración nunca se mezcla con grupos, mapas, rankings ni `/admin/uso` de la gente real, y se puede reiniciar desde
+`/admin` (los datos se mueven solos con la fecha para que siempre haya «esta semana»). Va antes de mandar a revisión.
+
 **A1–A3. Apple** (al final, con la cuenta pagada): Iniciar sesión con Apple (web e iOS), borrar la cuenta desde la app,
 etiquetas de privacidad, cuenta de prueba para el revisor, capturas y textos de la tienda.
 
