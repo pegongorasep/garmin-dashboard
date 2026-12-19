@@ -1,0 +1,53 @@
+# Plan: fuentes de datos (Health Connect, Salud de Apple) — borrador 2026-12-19
+
+Requisitos y resultados de experimentos: `docs/REQUISITOS_FUENTES.md`. Este plan se aprueba antes de construir;
+cada fase = un commit, Sonnet ejecuta, Opus revisa y publica.
+
+## Lo que ya existe y se reusa
+
+- `ActividadManual` (`origen` «mano»/«app») ya entra al `data.json` (`calculo` → `manual.a_actividad`), al feed, a los
+  premios y a la descarga/borrado de cuenta. Las corridas de las fuentes nuevas entran por el mismo camino.
+- `salidas.ocultar_duplicados` ya oculta salidas del botón ▶ que se enciman > 50 % con Garmin. Se generaliza.
+- Zonas por método `edad` / `reserva` / `manual` (`dashboard/metricas/zonas.py`, `web/zonas_web.py`). Hoy la edad usa
+  220 − edad.
+
+## Fases
+
+**F1. Servidor: corrida estándar (`web/sources/`)**
+- `web/sources/standard.py`: valida la corrida estándar (inicio con zona horaria, duración, distancia, tipo, fuente,
+  id en la fuente; opcionales: FC promedio/máxima, lecturas de FC `[[segundo, bpm], ...]`, FC en reposo diaria).
+- `web/sources/store.py`: upsert idempotente por (persona, fuente, id en la fuente) en `ActividadManual` con
+  `origen` = `hc` | `apple`; las lecturas de FC en una tabla aparte (`fc_actividad`, como `RutaSalida`): nunca salen en
+  un `data.json`, feed ni grupo. Borrado en la fuente = se borra aquí.
+- `web/sources/routes.py`: `POST /api/app/actividades` (lote, sesión de la app, límite de tamaño) y
+  `DELETE /api/app/actividades/{fuente}/{id}`. Migración Alembic. `cuenta.py`: descarga y borrado incluyen lo nuevo.
+- Pruebas `tests/test_web_sources.py`.
+
+**F2. Duplicados para todas las fuentes**
+- `web/sources/dedupe.py` reemplaza a `salidas.ocultar_duplicados`: encimadas > 50 % = la misma; gana la que trae FC;
+  empate: Garmin > Health Connect / Salud > botón ▶. Se oculta (`oculta`), nunca se borra.
+
+**F3. Zonas sin Garmin**
+- Las lecturas de FC de F1 entran al motor como el `serie` de Garmin → minutos por zona y carga salen solos.
+- Registro: paso opcional «año de nacimiento / FC máxima / FC en reposo» con «Saltar» (reusa los métodos de zonas).
+- Reposo: el que escriba > promedio de 7 días de la fuente. Letrerito único si una corrida muestra máxima mayor.
+- La tarjeta de zonas y carga sale solo si la semana tiene FC; sin edad ni máxima, pide el año de nacimiento.
+
+**F4. Android: lectura real**
+- Paquete `com.ahilallevas.app.sources` en `src/main` (sale de la prueba): permisos, lectura por changes token,
+  conversión a la corrida estándar, subida en lote, revisión automática según el resultado de E3.
+- Pantalla «Conecta tu reloj» (Ajustes y primer inicio): explica y pide permisos de Health Connect.
+- La prueba de `src/debug` se borra al final.
+
+**F5. Google Play** (lo hace Pedro con mi ayuda): declaración de permisos de salud en la consola, política de
+privacidad actualizada. Empezar en cuanto F4 tenga una versión que mandar a prueba interna.
+
+**F6. iOS** (cuando esté la cuenta de Apple): mismo módulo con HealthKit en `AhiCore`, misma corrida estándar.
+
+## Dudas para Pedro
+
+1. Edad → FC máxima: ¿cambiamos 220 − edad por Tanaka (208 − 0.7 × edad) para todos? A los 30 años: 190 → 187; a los
+   60: 160 → 166. Afecta a quien hoy usa el método «edad».
+2. ¿Al conectar Health Connect traemos lo que haya de los últimos 30 días, o solo de ahí en adelante?
+3. Alguien con el repo de Garmin que además conecta Health Connect: sus corridas de Garmin llegan dos veces y gana el
+   tubo (F2). ¿Le ofrecemos Health Connect igual o se lo ocultamos?
