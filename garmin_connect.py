@@ -208,7 +208,15 @@ def detalle_serie(c: Client, key: str) -> dict:
     """Serie de la actividad (`/details`, una sola llamada): ritmo de cada km (para carreras) y [seg, metros, fc]
     cada 5 s. No se guarda GPS: solo tiempo, distancia y FC."""
     # maxChartSize alto: sin él Garmin entrega ~250 puntos sin importar la duración; así llega 1 muestra por segundo
-    d = c.get(f"/activity-service/activity/{key}/details", {"maxChartSize": 5000, "maxPolylineSize": 0}) or {}
+    try:
+        d = c.get(f"/activity-service/activity/{key}/details", {"maxChartSize": 5000, "maxPolylineSize": 0}) or {}
+    except requests.HTTPError as e:
+        # Garmin sometimes has no series for an activity (just recorded, manual, imported): 404. Skip the series;
+        # the rest of the sync goes on (a single activity used to stop everyone's whole download).
+        if getattr(e.response, "status_code", None) != 404:
+            raise
+        print("[garmin] activity without a series (404): skipped", flush=True)
+        d = {}
     return {"ritmos_km": m_corridas.ritmos_km_de_detalle(d), "serie": m_corridas.serie_de_detalle(d)}
 
 
