@@ -122,6 +122,18 @@ function tarjetaMonitosGrupo(g, { todos = false } = {}) {
   });
   // su baile (`q.baile` {zona, nivel}, de Python) si bailes.js llegó; si no, el baile básico de siempre
   const baileDe = (l) => (l.q.baile && typeof BAILES !== "undefined" && BAILES[l.q.baile.zona] ? l.q.baile : null);
+  // The pet (mascotas.js, small at its monito's feet, inside the same box) celebrates while its owner dances; with reduced motion, one still celebrate pose.
+  const petFesteja = (l) => {
+    if (!l.pet) return;
+    if (quieto) { l.pet.paso(performance.now(), "festeja", 0.5); setTimeout(() => l.pet.paso(performance.now(), "quieto"), 900); return; }
+    cancelAnimationFrame(l.petRaf);
+    const tic = (ms) => {
+      if (!l.baila || !l.visible) { l.pet.paso(ms, "quieto"); l.petRaf = 0; return; }
+      l.pet.paso(ms, "festeja");
+      l.petRaf = requestAnimationFrame(tic);
+    };
+    l.petRaf = requestAnimationFrame(tic);
+  };
   const bailar = (l) => {
     if (!l.mono || l.baila || l.llega || !l.visible) return;
     const propio = baileDe(l);
@@ -129,6 +141,7 @@ function tarjetaMonitosGrupo(g, { todos = false } = {}) {
       l.baila = -1;
       const cancela = BAILES.animar(l.mono, l.svg, propio.zona, propio.nivel, { quieto, enSitio: true, alTerminar: () => { l.baila = 0; l.cancela = null; } });
       if (l.baila) l.cancela = cancela;
+      petFesteja(l);
       return;
     }
     const ini = performance.now(), dura = quieto ? 900 : 1800;
@@ -141,6 +154,7 @@ function tarjetaMonitosGrupo(g, { todos = false } = {}) {
       l.baila = requestAnimationFrame(paso);
     };
     l.baila = requestAnimationFrame(paso);
+    petFesteja(l);
   };
   const enViaje = (ui().viajes_grupo || []).find((x) => x.grupo_id === (g.grupo || {}).id), aMonito = `#monito${enViaje && enViaje.zona ? `/${enViaje.zona}` : ""}`;
   // tu monito abre un menú chico (Ver mi monito · Bailar); los de los demás bailan directo
@@ -164,7 +178,7 @@ function tarjetaMonitosGrupo(g, { todos = false } = {}) {
         if (!l.visible) { l.llega = false; l.svg.style.transform = ""; return; }   // se escondió corriendo
         const k = Math.min(1, Math.max(0, (t - ini - i * 130) / 750)), x = l.desde * Math.pow(1 - k, 2);
         l.svg.style.transform = k < 1 ? `translateX(${x.toFixed(1)}px)` : "";
-        if (k < 1) { l.mono.pose("corre", (t - ini) / 70); falta = true; } else { l.mono.pose("quieto"); l.llega = false; }
+        if (k < 1) { l.mono.pose("corre", (t - ini) / 70); if (l.pet) l.pet.paso(t, "corre"); falta = true; } else { l.mono.pose("quieto"); if (l.pet) l.pet.paso(t, "quieto"); l.llega = false; }
       });
       if (falta) requestAnimationFrame(paso);
       else if (!bailaron) { bailaron = true; ven.forEach(bailar); }   // al llegar el último, todos bailan una vez a la vez (no escalonados)
@@ -175,6 +189,8 @@ function tarjetaMonitosGrupo(g, { todos = false } = {}) {
     if (l.mono || !listo) return;
     l.mono = CORREDOR.monito(l.svg, { foto: l.q.foto, reloj: l.q.reloj, viste: l.q.viste, color: "var(--" + "viaje-g" + l.q.color + ")" });
     l.mono.pose("quieto");
+    // The pet fits only in front, at the feet (the box is as wide as the monito): small, same box, nothing changes size
+    if (typeof MASCOTAS !== "undefined" && l.q.mascota && MASCOTAS.LISTA[l.q.mascota]) { l.pet = MASCOTAS.dibujar(l.svg, l.q.mascota, { x: 11, y: 3, k: 0.4 }); l.pet.paso(0, "quieto"); }
     if (!quieto && !llego) l.svg.style.transform = "translateX(-200vw)";   // fuera de la tarjeta hasta que se vea
   };
   /** Muestra los `n` que tocan; los demás quedan `hidden` (y si uno bailaba, se cancela). Solo actúa si cambió cuántos caben. */
@@ -185,6 +201,7 @@ function tarjetaMonitosGrupo(g, { todos = false } = {}) {
     lugares.forEach((l, i) => {
       l.visible = ven.has(i);
       l.boton.hidden = !l.visible;
+      if (!l.visible && l.petRaf) { cancelAnimationFrame(l.petRaf); l.petRaf = 0; }
       if (!l.visible && l.baila) { if (l.cancela) { l.cancela(); l.cancela = null; } else cancelAnimationFrame(l.baila); l.baila = 0; l.boton.classList.remove("gm-baila"); if (l.mono) l.mono.pose("quieto"); }
       if (l.visible) ponMono(l);
     });
@@ -205,6 +222,7 @@ function tarjetaMonitosGrupo(g, { todos = false } = {}) {
   const cargar = () => Promise.resolve(typeof CORREDOR === "undefined" && cosas && typeof VESTUARIO === "undefined" ? pedirGuion(cosas).catch(() => null) : null)   // el vestuario va antes que el corredor
     .then(() => (typeof CORREDOR === "undefined" && liga ? pedirGuion(liga) : null))
     .then(() => (typeof CORREDOR !== "undefined" && typeof BAILES === "undefined" && bailesLiga && lista.some((q) => q.baile) ? pedirGuion(bailesLiga).catch(() => null) : null))   // los bailes son un extra
+    .then(() => (typeof cargarMascotas === "function" ? cargarMascotas(lista.some((q) => q.mascota)) : null))   // the pets are an extra
     .then(() => {
     if (typeof CORREDOR === "undefined") return;
     listo = true;

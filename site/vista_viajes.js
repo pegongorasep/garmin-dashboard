@@ -242,13 +242,27 @@ function tuMonitoNodo(v) {
   const href = v.zona ? `#monito/${v.zona}` : "#monito";
   const ranura = h("a", { class: "tv-mono", href, "aria-label": T("sitio.tuviaje.monito_aria") },
     h("span", { class: "tv-mono-esq" }, DS.esqueleto({ forma: "circulo", ancho: "96px", alto: "96px" }), DS.esqueleto({ forma: "linea", ancho: "72px" })));
-  cargarViajeHoy().then(() => {
+  cargarViajeHoy(!!v.mascota).then(() => {
     if (typeof CORREDOR === "undefined" || !ranura.isConnected) return;
     const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
     svg.setAttribute("viewBox", "-50 -90 100 96"); svg.setAttribute("aria-hidden", "true");
+    // Your pet (`v.mascota`, chosen in Mi monito) stands beside the figure, same spots as in Mi monito (the bike is on the right)
+    const lugar = typeof MASCOTAS !== "undefined" && v.mascota && MASCOTAS.LISTA[v.mascota] ? ({ bici: { fig: -18, pet: 22 }, iguana: { fig: 16, pet: -14 } }[v.mascota] || { fig: 14, pet: -24 }) : null;
+    const pet = lugar ? MASCOTAS.dibujar(svg, v.mascota, { x: lugar.pet, y: 0 }) : null;
     const fig = CORREDOR.figura(svg, { foto: v.foto || null, reloj: !!v.reloj, viste: v.viste });
-    fig.coloca(0, 0, 1, 1); fig.pose("quieto");
+    fig.coloca(lugar ? lugar.fig : 0, 0, 1, 1); fig.pose("quieto");
+    if (pet) pet.paso(0, "quieto");
     DS.sustituye(ranura, svg);
+    // A short celebration when it appears (monito and pet together); with reduced motion, the pet only stands still
+    if (pet && !(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches)) {
+      const ini = performance.now(), tic = (t) => {
+        const ms = t - ini;
+        if (!svg.isConnected || ms > 1800) { fig.pose("quieto"); pet.paso(t, "quieto"); return; }
+        fig.pose(Math.floor(ms / 225) % 2 ? "festeja" : "gana", ms / 90); pet.paso(t, "festeja");
+        requestAnimationFrame(tic);
+      };
+      requestAnimationFrame(tic);
+    }
   }).catch(() => {});
   const s = ((datos && datos.semanas_hoy) || []).find((x) => x.estado === "actual"), st = (s && s.stats) || {};
   const cifras = st.corridas ? [Tn("sitio.corrida", st.corridas), st.km != null ? T("sitio.km_n", { n: fmt(U.dist(st.km)) }) : null].filter(Boolean).join(" · ") : T("sitio.sin_corridas");

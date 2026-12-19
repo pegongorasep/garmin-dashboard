@@ -153,7 +153,7 @@ def caso_d(web_ctx):
     m.viaje_de_grupo(cl)
     with web_ctx.sesiones() as db:   # Yucatán prizes: a dance and a chosen pet for the viewer, a dance for Beto (the group monitos and maps carry them)
         db.add_all([Premio(usuario_id=uid, zona="yucatan", clave=c, fecha=HOY.date(), avisado=True, eleccion="flamenco" if c == "mascota" else None) for c in ("baile1", "mascota")]
-                   + [Premio(usuario_id=bid, zona="yucatan", clave="baile2", fecha=HOY.date(), avisado=True)])
+                   + [Premio(usuario_id=bid, zona="yucatan", clave=c, fecha=HOY.date(), avisado=True, eleccion="iguana" if c == "mascota" else None) for c in ("baile2", "mascota")])
         db.commit()
     assert post_grupos(cb, f"/api/grupos/{m.gid}/chat", texto="¿Salimos mañana?").status_code == 200
     assert post_grupos(cb, f"/api/grupos/{m.gid}/chat", texto=f"@{{{uid}}} ¿vienes?").status_code == 200   # mención: el chat la resalta
