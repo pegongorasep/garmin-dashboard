@@ -122,7 +122,7 @@ recuperar y en el servidor se corre **la misma** función sobre los mismos datos
   corredores (Kotlin y Swift) nombran cada fixture; ningún archivo de `outing/` importa algo de plataforma; los nombres
   públicos de `OutingEngine.kt` y `OutingEngine.swift` coinciden (se leen los dos archivos).
 
-## 5. Decisiones para Pedro (con recomendación)
+## 5. Decisiones (Pedro aprobó las cinco recomendaciones el 2026-12-18; también: punteado solo cuando faltó señal, no tras una parada)
 
 1. **¿El servidor sigue exactamente las mismas reglas?** Recomiendo **sí**: lo que ves en el celular es lo que se guarda.
    Lo ya guardado no se recalcula; solo cambian las salidas nuevas.
