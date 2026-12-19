@@ -258,11 +258,14 @@ const BAILES = (() => {
     };
   }
 
+  const SITIO_X = 0.3, SITIO_MAX = 5;   // `enSitio`: how much of the sideways travel is kept, and its limit (monito units)
+
   /** Plays one dance once on `mono` (a runner from CORREDOR.monito/figura; `svgPadre` = the svg it was drawn in) and restores it standing ("quieto") at the end.
    `zona` = yucatan | holanda | camino_primitivo, `nivel` = 1..3. Options: `alTerminar()`, `quieto` (reduced motion: one still mid-dance pose for ~900 ms, no motion),
-   `base` {x, y, k} (where the caller placed the runner; default 0, 0, 1; its `lado` is not touched). Jarana 3 swaps in a twin of the runner carrying the tray instead of
+   `base` {x, y, k} (where the caller placed the runner; default 0, 0, 1; its `lado` is not touched), `enSitio` (keep the dance on the spot: the sideways travel, up to +-16
+   units, is cut to +-SITIO_MAX so crowded neighbours (the group row) do not run into each other; the body, the jumps and the look stay as in the sample). Jarana 3 swaps in a twin of the runner carrying the tray instead of
    the hat (the original is hidden meanwhile). Returns `cancelar()`, which stops and restores right away (without calling `alTerminar`). */
-  function animar(mono, svgPadre, zona, nivel, { alTerminar, quieto = false, base: b } = {}) {
+  function animar(mono, svgPadre, zona, nivel, { alTerminar, quieto = false, enSitio = false, base: b } = {}) {
     const Z = ZONAS[zona], dur = Z && Z.dur[nivel - 1];
     const base = { x: 0, y: 0, k: 1, ...b };
     let fin = false, raf = 0, plazo = 0, gemelo = null, capa = null;
@@ -291,7 +294,7 @@ const BAILES = (() => {
     }
     capa = el("g", { transform: `translate(${base.x} ${base.y}) scale(${base.k})` }, svgPadre);
     const dibuja = marcas(capa);
-    const cuadro = (t) => { const r = Z.f(t, nivel); pon(cuerpo, r, base); dibuja(r, t); };
+    const cuadro = (t) => { const r0 = Z.f(t, nivel), r = enSitio ? { ...r0, x: clamp((r0.x || 0) * SITIO_X, -SITIO_MAX, SITIO_MAX) } : r0; pon(cuerpo, r, base); dibuja(r, t); };
     const termina = () => { if (fin) return; fin = true; restaura(); if (alTerminar) alTerminar(); };
     if (quieto) { cuadro(dur * STILL_AT); plazo = setTimeout(termina, STILL_MS); return cancelar; }
     const t0 = ahora();

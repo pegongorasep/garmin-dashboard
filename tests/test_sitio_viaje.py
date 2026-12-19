@@ -1244,12 +1244,13 @@ def test_monitos_del_grupo_pinta_los_que_manda_python_y_bailan_al_tocar():
     trozo = fuente[fuente.index("const MONITO_CAJA"):fuente.index("function pintarGrupo(g)")]
     js = """
 const poses = [], cuadros = [];
+let ms = 0;
 const nodo = (tag) => ({ tag, attrs: {}, hijos: [], oye: {}, style: {}, offsetLeft: 40, offsetWidth: 60, classList: { toggle() {}, remove() {} }, setAttribute(k, v) { this.attrs[k] = v; },
   addEventListener(e, f) { this.oye[e] = f; }, querySelector() { return null; } });
 globalThis.window = globalThis;
 globalThis.document = { createElementNS: (_, t) => nodo(t), getElementById: () => ({}) };
 globalThis.requestAnimationFrame = (f) => { cuadros.push(f); return cuadros.length; };
-globalThis.performance = { now: () => 0 };
+globalThis.performance = { now: () => ms };
 const h = (tag, at, ...hijos) => ({ ...nodo(tag), attrs: at, hijos: hijos.flat() });
 const menus = [];
 const DS = { tarjeta: (o, ...hijos) => ({ titulo: o.titulo, hijos }), menuChico: (ancla, ops, o) => { menus.push({ ancla, ops, o }); return {}; } };
@@ -1264,7 +1265,6 @@ const t = tarjetaMonitosGrupo({ monitos: [{ nombre: "Ana", foto: "/perfil/foto/1
 const botones = t.hijos[0].hijos;
 setTimeout(() => {
   const lejos = botones.map((b) => b.hijos[0].style.transform);
-  let ms = 0;
   cuadros.shift()(ms += 100);
   const corriendo = botones.map((b) => b.hijos[0].style.transform);
   botones[0].oye.click();   // mientras llegan, tocar no hace nada
@@ -1292,9 +1292,52 @@ setTimeout(() => {
     assert r["marca"][0].startswith("gm-mas") and r["marca"][1] == "1"   # la marca «⋯» está siempre; el primer toque anota que ya la vieron
     assert r["caras"] == [{"foto": "/perfil/foto/1", "color": "var(--viaje-g2)"}, {"foto": None, "color": "var(--viaje-g1)"}]
     assert r["lejos"] == ["translateX(-200vw)"] * 2 and all(x.startswith("translateX(-") for x in r["corriendo"]) and r["quietos"] == ["", ""]
-    assert "corre" in r["llegaron"] and r["llegaron"][-1] == "quieto" and r["llegaron"].count("quieto") == 4   # parados al cargar y al llegar
+    assert "corre" in r["llegaron"] and r["llegaron"][-1] == "quieto" and r["llegaron"].count("quieto") == 6 and {"gana", "festeja"} <= set(r["llegaron"])   # parados al cargar y al llegar, y los dos bailan al llegar (el básico, sin `baile`)
     assert {"gana", "festeja"} <= set(r["baile"]) and "corre" not in r["baile"] and r["baile"][-1] == "quieto"
     assert r["vacio"] is None
+
+
+@con_node
+def test_monitos_del_grupo_bailan_su_baile_en_su_sitio_todos_a_la_vez_al_llegar():
+    fuente = (SITE / "vista_grupo.js").read_text(encoding="utf-8")
+    trozo = fuente[fuente.index("const MONITO_CAJA"):fuente.index("function pintarGrupo(g)")]
+    js = """
+const llamadas = [], cuadros = [];
+let ms = 0;
+const nodo = (tag) => ({ tag, attrs: {}, hijos: [], oye: {}, style: {}, offsetLeft: 40, offsetWidth: 60, classList: { toggle() {}, remove() {} }, setAttribute(k, v) { this.attrs[k] = v; },
+  addEventListener(e, f) { this.oye[e] = f; }, querySelector() { return null; } });
+globalThis.window = globalThis;
+globalThis.document = { createElementNS: (_, t) => nodo(t), getElementById: () => null };
+globalThis.requestAnimationFrame = (f) => { cuadros.push(f); return cuadros.length; };
+globalThis.performance = { now: () => ms };
+const h = (tag, at, ...hijos) => ({ ...nodo(tag), attrs: at, hijos: hijos.flat() });
+const DS = { tarjeta: (o, ...hijos) => ({ titulo: o.titulo, hijos }), menuChico: () => ({}) };
+globalThis.localStorage = { getItem: () => "1", setItem() {} };
+const T = (k) => k;
+const CORREDOR = { monito: () => ({ pose() {} }) };
+const fines = [];
+const BAILES = { yucatan: {}, animar: (mono, svg, zona, nivel, o) => { llamadas.push([zona, nivel, o.enSitio, !!o.quieto, cuadros.length]); fines.push(o.alTerminar); return () => {}; } };
+const pedirGuion = () => Promise.resolve();
+const hayViaje = () => true, ui = () => ({ viajes_grupo: [] });
+globalThis.location = { hash: "" };
+""" + trozo + """
+const t = tarjetaMonitosGrupo({ monitos: [{ nombre: "Ana", foto: null, color: 2, yo: false, baile: { zona: "yucatan", nivel: 2 } },
+  { nombre: "Beto", foto: null, color: 1, yo: false, baile: { zona: "yucatan", nivel: 3 } }, { nombre: "Carla", foto: null, color: 3, yo: false, baile: { zona: "marte", nivel: 1 } }] });
+const botones = t.hijos[0].hijos;
+setTimeout(() => {
+  while (cuadros.length) cuadros.shift()(ms += 100);
+  const alLlegar = llamadas.map((x) => x.slice());
+  fines.forEach((f) => f());
+  botones[1].oye.click();
+  console.log(JSON.stringify({ alLlegar, tras: llamadas.length }));
+}, 0);
+"""
+    r = subprocess.run(["node", "-"], input=js, capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr[-1500:]
+    r = json.loads(r.stdout)
+    # the two with a known dance start in the same instant (no frame between them) and on the spot; the one with an unknown zone falls back to the basic dance
+    assert [x[:4] for x in r["alLlegar"]] == [["yucatan", 2, True, False], ["yucatan", 3, True, False]] and r["alLlegar"][0][4] == r["alLlegar"][1][4]
+    assert r["tras"] == 3   # tapping plays that person's own dance again
 
 
 @con_node

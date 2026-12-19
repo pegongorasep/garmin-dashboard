@@ -120,8 +120,17 @@ function tarjetaMonitosGrupo(g, { todos = false } = {}) {
       todos ? h("span", { class: "gm-ls" }, q.km ? h("span", { class: "gm-l" + (q.ses ? "" : " gm-l-mu") }, q.km) : null, q.ses ? h("span", { class: "gm-l" }, q.ses) : null) : null);
     return { q, svg, boton, mono: null, baila: 0, llega: false, visible: false };
   });
+  // su baile (`q.baile` {zona, nivel}, de Python) si bailes.js llegó; si no, el baile básico de siempre
+  const baileDe = (l) => (l.q.baile && typeof BAILES !== "undefined" && BAILES[l.q.baile.zona] ? l.q.baile : null);
   const bailar = (l) => {
     if (!l.mono || l.baila || l.llega || !l.visible) return;
+    const propio = baileDe(l);
+    if (propio) {   // en su sitio: los vecinos están cerca; con «reducir movimiento», una pose quieta
+      l.baila = -1;
+      const cancela = BAILES.animar(l.mono, l.svg, propio.zona, propio.nivel, { quieto, enSitio: true, alTerminar: () => { l.baila = 0; l.cancela = null; } });
+      if (l.baila) l.cancela = cancela;
+      return;
+    }
     const ini = performance.now(), dura = quieto ? 900 : 1800;
     l.boton.classList.toggle("gm-baila", !quieto);
     const paso = (t) => {
@@ -142,7 +151,7 @@ function tarjetaMonitosGrupo(g, { todos = false } = {}) {
     try { localStorage.setItem("monito-menu-visto", "1"); } catch (e) { /* sin almacenamiento */ }
     DS.menuChico(l.boton, [{ texto: T("sitio.monito.menu_ver"), alElegir: () => { location.hash = aMonito; } }, { texto: T("sitio.monito.menu_bailar"), alElegir: () => bailar(l) }], { etiqueta: T("sitio.monito.menu_etq") });
   }));
-  let listo = false, llego = false, cuantos = null;   // listo: corredor.js ya está; llego: ya corrieron a su lugar (una vez)
+  let listo = false, llego = false, cuantos = null, bailaron = false;   // listo: corredor.js ya está; llego: ya corrieron a su lugar (una vez)
   // llegan corriendo desde la izquierda, uno tras otro, y se quedan parados (solo los que se ven)
   const llegar = () => {
     llego = true;
@@ -158,6 +167,7 @@ function tarjetaMonitosGrupo(g, { todos = false } = {}) {
         if (k < 1) { l.mono.pose("corre", (t - ini) / 70); falta = true; } else { l.mono.pose("quieto"); l.llega = false; }
       });
       if (falta) requestAnimationFrame(paso);
+      else if (!bailaron) { bailaron = true; ven.forEach(bailar); }   // al llegar el último, todos bailan una vez a la vez (no escalonados)
     };
     requestAnimationFrame(paso);
   };
@@ -175,7 +185,7 @@ function tarjetaMonitosGrupo(g, { todos = false } = {}) {
     lugares.forEach((l, i) => {
       l.visible = ven.has(i);
       l.boton.hidden = !l.visible;
-      if (!l.visible && l.baila) { cancelAnimationFrame(l.baila); l.baila = 0; l.boton.classList.remove("gm-baila"); if (l.mono) l.mono.pose("quieto"); }
+      if (!l.visible && l.baila) { if (l.cancela) { l.cancela(); l.cancela = null; } else cancelAnimationFrame(l.baila); l.baila = 0; l.boton.classList.remove("gm-baila"); if (l.mono) l.mono.pose("quieto"); }
       if (l.visible) ponMono(l);
     });
   };
@@ -191,9 +201,11 @@ function tarjetaMonitosGrupo(g, { todos = false } = {}) {
     });
     mira.observe(fila);
   }
-  const liga = document.getElementById("dif-corredor-js"), cosas = document.getElementById("dif-vestuario-js");
+  const liga = document.getElementById("dif-corredor-js"), cosas = document.getElementById("dif-vestuario-js"), bailesLiga = document.getElementById("dif-bailes-js");
   const cargar = () => Promise.resolve(typeof CORREDOR === "undefined" && cosas && typeof VESTUARIO === "undefined" ? pedirGuion(cosas).catch(() => null) : null)   // el vestuario va antes que el corredor
-    .then(() => (typeof CORREDOR === "undefined" && liga ? pedirGuion(liga) : null)).then(() => {
+    .then(() => (typeof CORREDOR === "undefined" && liga ? pedirGuion(liga) : null))
+    .then(() => (typeof CORREDOR !== "undefined" && typeof BAILES === "undefined" && bailesLiga && lista.some((q) => q.baile) ? pedirGuion(bailesLiga).catch(() => null) : null))   // los bailes son un extra
+    .then(() => {
     if (typeof CORREDOR === "undefined") return;
     listo = true;
     if (!todos && fila.clientWidth > 0) { cuantos = null; mostrar(monitosCaben(lista.length, fila.clientWidth, hueco())); }
@@ -289,6 +301,8 @@ async function cargarViajeGrupo(id) {
       if (!nombreConocido()) pedidos.push(grupoBajar(id));
       const [d] = await Promise.all(pedidos);
       if (turno !== grupoTurno) return;
+      await cargarMascotas((d.rutas || []).some((x) => x.vista && x.vista.peloton && hayMascota(null, x.vista.peloton.corredores)));
+      if (turno !== grupoTurno) return;
       const nombre = nombreConocido() || T("sitio.tab.grupo");
       const caja = h("div", { class: "ancha", id: "grupo-viaje" });
       raiz.replaceChildren(
@@ -301,8 +315,6 @@ async function cargarViajeGrupo(id) {
     } catch (e) {
       if (turno !== grupoTurno) return;
       const fuera = e && /: 404$/.test(e.message || "");
-      await cargarMascotas((d.rutas || []).some((x) => x.vista && x.vista.peloton && hayMascota(null, x.vista.peloton.corredores)));
-      if (turno !== grupoTurno) return;
       raiz.replaceChildren(DS.errorCarga(fuera
         ? { titulo: T("sitio.viaje.g_fuera_t"), texto: T("sitio.viaje.g_fuera_x"), onReintentar: () => { location.hash = "#juntos"; } }
         : { titulo: T("sitio.viaje.g_error_t"), texto: T("sitio.viaje.error_x"), onReintentar: () => pintar() }));
