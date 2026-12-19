@@ -9,10 +9,10 @@ class OutingRulesTest {
     private fun fix(tMs: Long, lat: Double, accuracy: Double) = Fix(tMs, lat, -99.0, accuracy, null)
 
     @Test fun servedValuesInsideTheRangeAreUsed() {
-        val r = OutingRules.fromValues(7, mapOf("max_accuracy_m" to 15.0, "pace_stale_ms" to 8_000.0))
+        val r = OutingRules.fromValues(7, mapOf("max_accuracy_m" to 15.0, "stale_ms" to 8_000.0))
         assertEquals(7, r.version)
         assertEquals(15.0, r.maxAccuracyM, 0.0)
-        assertEquals(8_000L, r.paceStaleMs)
+        assertEquals(8_000L, r.staleMs)
         assertEquals(OutingRules().maxSpeedMps, r.maxSpeedMps, 0.0) // not served: the default stays
     }
 
@@ -36,7 +36,7 @@ class OutingRulesTest {
     }
 
     @Test fun valuesRoundTrip() {
-        val r = OutingRules.fromValues(4, mapOf("min_step_m" to 3.0, "gait_stale_ms" to 7_000.0))
+        val r = OutingRules.fromValues(4, mapOf("min_step_m" to 3.0, "stale_ms" to 7_000.0))
         assertEquals(r, OutingRules.fromValues(4, r.toValues()))
     }
 

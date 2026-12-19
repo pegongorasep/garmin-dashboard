@@ -57,7 +57,7 @@ object MapaSalida {
      * 0 (slowest) .. [NIVELES]-1 (fastest), relative to this outing: smoothed speed scaled between its 10th and
      * 90th percentile. [puntos] should already be smoothed in position.
      */
-    fun niveles(puntos: List<PuntoGps>, gapMaxMs: Long = OutingRules().trailGapMs): IntArray {
+    fun niveles(puntos: List<PuntoGps>, gapMaxMs: Long = OutingRules().signalGapMs): IntArray {
         val n = puntos.size - 1
         if (n <= 0) return IntArray(0)
         val vel = DoubleArray(n)

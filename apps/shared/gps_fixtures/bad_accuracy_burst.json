@@ -125,7 +125,7 @@
     {"type": "fix", "t_ms": 120000, "lat": 19.430974, "lon": -99.1332083, "accuracy_m": 4.6, "alt_m": null}
   ],
   "expected": {
-    "distance_m": 184.374,
+    "distance_m": 184.375,
     "moving_ms": 120000,
     "elapsed_ms": 121000,
     "splits_ms": [],

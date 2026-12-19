@@ -56,12 +56,6 @@
       "max": 60000,
       "comment": "Without a valid fix for longer than this the signal was lost: the step back counts distance and time only if its speed is between min_moving_speed_mps and max_speed_mps, else nothing."
     },
-    "trail_gap_ms": {
-      "value": 10000,
-      "min": 3000,
-      "max": 60000,
-      "comment": "The drawn route is dashed when two counted fixes are more than this far apart in time."
-    },
     "pace_window_ms": {
       "value": 30000,
       "min": 10000,
@@ -80,23 +74,17 @@
       "max": 50,
       "comment": "...and at least this much distance."
     },
-    "pace_stale_ms": {
-      "value": 10000,
-      "min": 3000,
-      "max": 60000,
-      "comment": "The pace is hidden without a counted fix in this time."
-    },
     "slowest_pace_s_km": {
       "value": 1800,
       "min": 900,
       "max": 3600,
       "comment": "The pace is hidden when slower than this (30:00 per km)."
     },
-    "gait_stale_ms": {
+    "stale_ms": {
       "value": 6000,
       "min": 2000,
       "max": 30000,
-      "comment": "The runner figure stands still without a counted fix in this time."
+      "comment": "The pace is hidden and the runner figure stands still without a counted fix in this time."
     },
     "run_pace_s_km": {
       "value": 540,
@@ -119,7 +107,7 @@
   },
   "fixed": {
     "earth_radius_m": {
-      "value": 6371000,
+      "value": 6371008.8,
       "comment": "Mean Earth radius of the haversine distance."
     },
     "split_m": {

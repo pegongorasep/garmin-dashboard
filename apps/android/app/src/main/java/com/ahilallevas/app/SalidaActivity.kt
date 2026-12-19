@@ -786,7 +786,7 @@ class SalidaActivity : ComponentActivity() {
         val encuadreVivo = remember { EncuadreVivo() }
         val suave = remember(puntos) { Caminito.suavizar(puntos) }
         val m = remember(suave) { Caminito.aMetros(suave) }
-        val gapMaxMs = remember { (SalidaCurso.actual?.estado?.rules ?: GpsRulesStore(this@SalidaActivity).current()).trailGapMs }
+        val gapMaxMs = remember { (SalidaCurso.actual?.estado?.rules ?: GpsRulesStore(this@SalidaActivity).current()).signalGapMs }
         val niveles = remember(suave) { MapaSalida.niveles(suave, gapMaxMs) }
         // Reused between frames: one path per color level plus one for the gaps (no per-frame allocation of paths).
         val caminos = remember { Array(MapaSalida.NIVELES + 1) { Path() } }

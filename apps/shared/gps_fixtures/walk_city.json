@@ -1005,10 +1005,10 @@
     {"type": "fix", "t_ms": 1000030, "lat": 19.4331809, "lon": -99.1313385, "accuracy_m": 4.6, "alt_m": null}
   ],
   "expected": {
-    "distance_m": 1312.652,
+    "distance_m": 1312.654,
     "moving_ms": 1000030,
     "elapsed_ms": 1001030,
-    "splits_ms": [760557],
+    "splits_ms": [760556],
     "avg_pace_s_km": 761.84,
     "current_pace_s_km": 716.64,
     "gait": "walk",

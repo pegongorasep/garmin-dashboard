@@ -233,14 +233,14 @@ class OutingEngine(private val rules: OutingRules = OutingRules()) {
     /** The pace to show now: hidden when paused, without data, without a recent fix or slower than 30:00 per km. */
     private fun currentPaceSKm(recentPace: Double?, nowMs: Long): Double? {
         if (isPaused || recentPace == null) return null
-        if (isStale(nowMs, rules.paceStaleMs)) return null
+        if (isStale(nowMs, rules.staleMs)) return null
         if (recentPace > rules.slowestPaceSKm) return null
         return recentPace
     }
 
     private fun gaitOf(recentPace: Double?, nowMs: Long): Gait {
         if (isPaused || recentPace == null) return Gait.STILL
-        if (isStale(nowMs, rules.gaitStaleMs)) return Gait.STILL
+        if (isStale(nowMs, rules.staleMs)) return Gait.STILL
         if (recentPace < rules.runPaceSKm) return Gait.RUN
         return Gait.WALK
     }
@@ -282,7 +282,7 @@ class OutingEngine(private val rules: OutingRules = OutingRules()) {
 
     private fun linkKind(a: Fix, b: Fix): TrailKind {
         val ms = b.tMs - a.tMs
-        return if (ms > rules.trailGapMs || ms <= 0) TrailKind.GAP else TrailKind.MOVING
+        return if (ms > rules.signalGapMs || ms <= 0) TrailKind.GAP else TrailKind.MOVING
     }
 
     private class PaceSample(val tMs: Long, val distanceM: Double)

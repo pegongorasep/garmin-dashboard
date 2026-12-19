@@ -27,20 +27,16 @@ data class OutingRules(
     val minStepM: Double = 5.0,
     /** Without a valid fix for longer than this the signal was lost: the step back counts distance and time only if its speed is between min_moving_speed_mps and max_speed_mps, else nothing. */
     val signalGapMs: Long = 10_000L,
-    /** The drawn route is dashed when two counted fixes are more than this far apart in time. */
-    val trailGapMs: Long = 10_000L,
     /** Pace right now: the last stretch of counted fixes this long... */
     val paceWindowMs: Long = 30_000L,
     /** ...needs at least this much time... */
     val paceMinSpanMs: Long = 10_000L,
     /** ...and at least this much distance. */
     val paceMinDistM: Double = 5.0,
-    /** The pace is hidden without a counted fix in this time. */
-    val paceStaleMs: Long = 10_000L,
     /** The pace is hidden when slower than this (30:00 per km). */
     val slowestPaceSKm: Double = 1_800.0,
-    /** The runner figure stands still without a counted fix in this time. */
-    val gaitStaleMs: Long = 6_000L,
+    /** The pace is hidden and the runner figure stands still without a counted fix in this time. */
+    val staleMs: Long = 6_000L,
     /** Running when the pace is faster than this (9:00 per km). */
     val runPaceSKm: Double = 540.0,
     /** The average pace needs at least this much distance... */
@@ -59,13 +55,11 @@ data class OutingRules(
         "moving_window_ms" to movingWindowMs.toDouble(),
         "min_step_m" to minStepM,
         "signal_gap_ms" to signalGapMs.toDouble(),
-        "trail_gap_ms" to trailGapMs.toDouble(),
         "pace_window_ms" to paceWindowMs.toDouble(),
         "pace_min_span_ms" to paceMinSpanMs.toDouble(),
         "pace_min_dist_m" to paceMinDistM,
-        "pace_stale_ms" to paceStaleMs.toDouble(),
         "slowest_pace_s_km" to slowestPaceSKm,
-        "gait_stale_ms" to gaitStaleMs.toDouble(),
+        "stale_ms" to staleMs.toDouble(),
         "run_pace_s_km" to runPaceSKm,
         "avg_min_dist_m" to avgMinDistM,
         "avg_min_moving_ms" to avgMinMovingMs.toDouble(),
@@ -73,7 +67,7 @@ data class OutingRules(
 
     companion object {
         /** Mean Earth radius of the haversine distance. Fixed: never served. */
-        const val EARTH_RADIUS_M = 6_371_000.0
+        const val EARTH_RADIUS_M = 6371008.8
 
         /** Distance of one split. Fixed: never served. */
         const val SPLIT_M = 1_000.0
@@ -89,13 +83,11 @@ data class OutingRules(
             "moving_window_ms" to 3_000.0..30_000.0,
             "min_step_m" to 0.0..15.0,
             "signal_gap_ms" to 3_000.0..60_000.0,
-            "trail_gap_ms" to 3_000.0..60_000.0,
             "pace_window_ms" to 10_000.0..120_000.0,
             "pace_min_span_ms" to 3_000.0..60_000.0,
             "pace_min_dist_m" to 1.0..50.0,
-            "pace_stale_ms" to 3_000.0..60_000.0,
             "slowest_pace_s_km" to 900.0..3_600.0,
-            "gait_stale_ms" to 2_000.0..30_000.0,
+            "stale_ms" to 2_000.0..30_000.0,
             "run_pace_s_km" to 300.0..900.0,
             "avg_min_dist_m" to 10.0..500.0,
             "avg_min_moving_ms" to 3_000.0..120_000.0,
@@ -115,13 +107,11 @@ data class OutingRules(
                 movingWindowMs = pick("moving_window_ms", values)?.toLong() ?: d.movingWindowMs,
                 minStepM = pick("min_step_m", values) ?: d.minStepM,
                 signalGapMs = pick("signal_gap_ms", values)?.toLong() ?: d.signalGapMs,
-                trailGapMs = pick("trail_gap_ms", values)?.toLong() ?: d.trailGapMs,
                 paceWindowMs = pick("pace_window_ms", values)?.toLong() ?: d.paceWindowMs,
                 paceMinSpanMs = pick("pace_min_span_ms", values)?.toLong() ?: d.paceMinSpanMs,
                 paceMinDistM = pick("pace_min_dist_m", values) ?: d.paceMinDistM,
-                paceStaleMs = pick("pace_stale_ms", values)?.toLong() ?: d.paceStaleMs,
                 slowestPaceSKm = pick("slowest_pace_s_km", values) ?: d.slowestPaceSKm,
-                gaitStaleMs = pick("gait_stale_ms", values)?.toLong() ?: d.gaitStaleMs,
+                staleMs = pick("stale_ms", values)?.toLong() ?: d.staleMs,
                 runPaceSKm = pick("run_pace_s_km", values) ?: d.runPaceSKm,
                 avgMinDistM = pick("avg_min_dist_m", values) ?: d.avgMinDistM,
                 avgMinMovingMs = pick("avg_min_moving_ms", values)?.toLong() ?: d.avgMinMovingMs,

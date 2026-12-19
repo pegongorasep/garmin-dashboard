@@ -33,7 +33,7 @@ class MapaSalidaTest {
         vels.forEachIndexed { i, v ->
             val dt = if (i == hueco) 12_000L else dtMs
             t += dt
-            lon += v * (dt / 1000.0) / 111_195.0
+            lon += v * (dt / 1000.0) / 111_195.08
             out.add(PuntoGps(t, 0.0, lon, 5.0, null))
         }
         return out

@@ -11,7 +11,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class GpsRulesTest {
-    private val served = OutingRules.fromValues(5, mapOf("max_accuracy_m" to 12.0, "gait_stale_ms" to 4_000.0))
+    private val served = OutingRules.fromValues(5, mapOf("max_accuracy_m" to 12.0, "stale_ms" to 4_000.0))
 
     @Test fun jsonRoundTrip() {
         assertEquals(served, GpsRulesJson.parse(GpsRulesJson.toJson(served)))
