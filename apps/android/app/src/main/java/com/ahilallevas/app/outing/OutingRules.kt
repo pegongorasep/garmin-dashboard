@@ -19,8 +19,10 @@ data class OutingRules(
     val weakFixAgeMs: Long = 10_000L,
     /** Faster than this between two fixes is a jump, not a person. */
     val maxSpeedMps: Double = 12.0,
-    /** Slower than this between two fixes is standing still. */
+    /** Slower than this over the moving window (and after a signal gap) is standing still. */
     val minMovingSpeedMps: Double = 0.5,
+    /** Moving or standing is decided over this window: the route must have moved in a straight line at least min_moving_speed_mps times the window (GPS dancing in place does not count). */
+    val movingWindowMs: Long = 15_000L,
     /** A fix closer than this to the last one that counted does not count. */
     val minStepM: Double = 5.0,
     /** Without a valid fix for longer than this the signal was lost: the step back counts distance and time only if its speed is between min_moving_speed_mps and max_speed_mps, else nothing. */
@@ -54,6 +56,7 @@ data class OutingRules(
         "weak_fix_age_ms" to weakFixAgeMs.toDouble(),
         "max_speed_mps" to maxSpeedMps,
         "min_moving_speed_mps" to minMovingSpeedMps,
+        "moving_window_ms" to movingWindowMs.toDouble(),
         "min_step_m" to minStepM,
         "signal_gap_ms" to signalGapMs.toDouble(),
         "trail_gap_ms" to trailGapMs.toDouble(),
@@ -83,6 +86,7 @@ data class OutingRules(
             "weak_fix_age_ms" to 3_000.0..30_000.0,
             "max_speed_mps" to 8.0..20.0,
             "min_moving_speed_mps" to 0.1..1.5,
+            "moving_window_ms" to 3_000.0..30_000.0,
             "min_step_m" to 0.0..15.0,
             "signal_gap_ms" to 3_000.0..60_000.0,
             "trail_gap_ms" to 3_000.0..60_000.0,
@@ -108,6 +112,7 @@ data class OutingRules(
                 weakFixAgeMs = pick("weak_fix_age_ms", values)?.toLong() ?: d.weakFixAgeMs,
                 maxSpeedMps = pick("max_speed_mps", values) ?: d.maxSpeedMps,
                 minMovingSpeedMps = pick("min_moving_speed_mps", values) ?: d.minMovingSpeedMps,
+                movingWindowMs = pick("moving_window_ms", values)?.toLong() ?: d.movingWindowMs,
                 minStepM = pick("min_step_m", values) ?: d.minStepM,
                 signalGapMs = pick("signal_gap_ms", values)?.toLong() ?: d.signalGapMs,
                 trailGapMs = pick("trail_gap_ms", values)?.toLong() ?: d.trailGapMs,

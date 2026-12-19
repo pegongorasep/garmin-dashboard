@@ -126,10 +126,10 @@
   ],
   "expected": {
     "distance_m": 184.374,
-    "moving_ms": 113000,
+    "moving_ms": 120000,
     "elapsed_ms": 121000,
     "splits_ms": [],
-    "avg_pace_s_km": 612.88,
+    "avg_pace_s_km": 650.85,
     "current_pace_s_km": 600.10,
     "gait": "walk",
     "gps_status": "good",

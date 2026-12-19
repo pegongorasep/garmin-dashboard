@@ -173,6 +173,15 @@ def recovery_far_jump():
     )
 
 
+def long_stop_then_walk():
+    t = Track(random.Random(11), heading=0.0)
+    t.fix(0, 0.5, 4.0)
+    t.move(0, 60, 3.0, noise_m=0.5, accuracy=(3.0, 5.0))
+    t.stand(60, 120, noise_m=0.8, accuracy=5.0)
+    last = t.move(180, 60, 1.3, noise_m=0.5, accuracy=(3.0, 5.0))
+    return "Run 60 s, stand 120 s at a light (GPS fixes keep arriving), then walk 60 s.", t.events, last + 1000
+
+
 def traffic_light_stop():
     t = Track(random.Random(9), heading=0.0)
     t.fix(0, 0.5, 4.0)
@@ -193,6 +202,7 @@ SCENARIOS = {
     "recovery": recovery,
     "recovery_far_jump": recovery_far_jump,
     "traffic_light_stop": traffic_light_stop,
+    "long_stop_then_walk": long_stop_then_walk,
 }
 
 

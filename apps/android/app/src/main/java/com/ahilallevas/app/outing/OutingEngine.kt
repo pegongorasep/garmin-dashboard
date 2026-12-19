@@ -11,6 +11,7 @@ class OutingEngine(private val rules: OutingRules = OutingRules()) {
     private val counted = ArrayList<Fix>()
     private var lastCounted: Fix? = null // anchor of the next step; null at the start and after a cut
     private var lastGood: Fix? = null // last fix with an acceptable accuracy, counted or not (for the speed)
+    private val window = ArrayList<Fix>() // valid fixes of the last moving window (plus one before it)
     private val paceWindow = ArrayList<PaceSample>()
     private val splitTracker = SplitTracker()
     private val pauses = ArrayList<PauseSpan>()
@@ -24,7 +25,7 @@ class OutingEngine(private val rules: OutingRules = OutingRules()) {
     var distanceM = 0.0
         private set
 
-    /** Time in movement: the sum of the steps between good fixes that go at 0.5 m/s or more, and of the plausible steps after a signal gap. */
+    /** Time in movement: the time between valid fixes while the person moves (window rule), plus the plausible steps after a signal gap. */
     var movingMs = 0L
         private set
 
@@ -121,28 +122,28 @@ class OutingEngine(private val rules: OutingRules = OutingRules()) {
         val good = lastGood
         if (good != null && fix.tMs <= good.tMs) return false
         if (good != null && fix.tMs - good.tMs > rules.signalGapMs) return acceptAfterGap(good, fix)
-        lastGood = fix
-        if (good != null) {
-            val seconds = (fix.tMs - good.tMs) / 1000.0
-            val speed = Geo.distanceM(good, fix) / seconds
-            if (speed >= rules.minMovingSpeedMps && speed <= rules.maxSpeedMps) {
-                movingMs += (seconds * 1000).toLong()
-            }
-        }
         val anchor = lastCounted
-        if (anchor != null) {
-            val seconds = (fix.tMs - anchor.tMs) / 1000.0
-            if (seconds <= 0) return false
-            val step = Geo.distanceM(anchor, fix)
-            if (step / seconds > rules.maxSpeedMps) return false
-            if (step < rules.minStepM) return false
-            if (good != null) {
-                val goodSeconds = (fix.tMs - good.tMs) / 1000.0
-                if (Geo.distanceM(good, fix) / goodSeconds < rules.minMovingSpeedMps) return false
-            }
-            distanceM += step
-            splitTracker.register(distanceM, movingMs)
+        if (good == null || anchor == null) {
+            // First fix of the outing, or the first after a cut: it only starts the route.
+            startWindow(fix)
+            lastGood = fix
+            lastCounted = fix
+            counted.add(fix)
+            paceWindow.add(PaceSample(fix.tMs, distanceM))
+            return true
         }
+        val anchorSeconds = (fix.tMs - anchor.tMs) / 1000.0
+        val step = Geo.distanceM(anchor, fix)
+        if (step / anchorSeconds > rules.maxSpeedMps) return false // a jump: ignored, not even part of the window
+        lastGood = fix
+        window.add(fix)
+        while (window.size > 2 && window[1].tMs <= fix.tMs - rules.movingWindowMs) window.removeAt(0)
+        if (!isMoving()) return false
+        val seconds = (fix.tMs - good.tMs) / 1000.0
+        if (Geo.distanceM(good, fix) / seconds <= rules.maxSpeedMps) movingMs += fix.tMs - good.tMs
+        if (step < rules.minStepM) return false
+        distanceM += step
+        splitTracker.register(distanceM, movingMs)
         lastCounted = fix
         counted.add(fix)
         paceWindow.add(PaceSample(fix.tMs, distanceM))
@@ -161,6 +162,7 @@ class OutingEngine(private val rules: OutingRules = OutingRules()) {
         val speed = step / (ms / 1000.0)
         if (speed > rules.maxSpeedMps) return false
         lastGood = fix
+        startWindow(fix) // the window starts over after a gap
         if (speed < rules.minMovingSpeedMps) return false
         distanceM += step
         movingMs += ms
@@ -172,10 +174,35 @@ class OutingEngine(private val rules: OutingRules = OutingRules()) {
         return true
     }
 
+    /**
+     * Rule 3: moving or standing, decided over the last `movingWindowMs` and not from one fix to the next. The mean
+     * position of the first fixes of the window against the mean of the last ones (so the GPS dancing in place does
+     * not look like walking) must have moved at least `minMovingSpeedMps` times the window. With less than half a
+     * window of data (the start, after a cut or a gap) the person gets the benefit of the doubt.
+     */
+    private fun isMoving(): Boolean {
+        val n = window.size
+        val spanMs = window[n - 1].tMs - window[0].tMs
+        if (n < 3 || spanMs < rules.movingWindowMs / 2) return true
+        val group = maxOf(1, minOf(3, n / 3))
+        val first = mean(window.subList(0, group))
+        val last = mean(window.subList(n - group, n))
+        return Geo.distanceM(first.first, first.second, last.first, last.second) >= rules.minMovingSpeedMps * rules.movingWindowMs / 1000.0
+    }
+
+    private fun mean(fixes: List<Fix>): Pair<Double, Double> =
+        Pair(fixes.sumOf { it.lat } / fixes.size, fixes.sumOf { it.lon } / fixes.size)
+
+    private fun startWindow(fix: Fix) {
+        window.clear()
+        window.add(fix)
+    }
+
     /** The next fix does not measure a step from the previous one. */
     private fun cutStep() {
         lastCounted = null
         lastGood = null
+        window.clear()
         paceWindow.clear()
     }
 

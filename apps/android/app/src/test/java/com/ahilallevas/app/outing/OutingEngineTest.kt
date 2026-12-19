@@ -63,7 +63,7 @@ class OutingEngineTest {
         val engine = OutingEngine()
         addAt(engine, fix(0, 19.0))
         assertFalse(addAt(engine, fix(5_000, 19.00003))) // 3.3 m
-        assertTrue(addAt(engine, fix(8_000, 19.00006))) // 6.7 m from the last one that counted
+        assertTrue(addAt(engine, fix(8_000, 19.00008))) // 8.9 m from the last one that counted (more than 0.5 m/s over the window)
         assertEquals(2, engine.countedFixes().size)
     }
 
@@ -99,7 +99,8 @@ class OutingEngineTest {
         addRoute(engine, 3.0, 20)
         val before = engine.movingMs
         for (s in 21..80) addAt(engine, fix(s * 1000L, 19.0 + 60.0 / 111_195.0))
-        assertEquals(before.toDouble(), engine.movingMs.toDouble(), 1_500.0)
+        // The moving window needs a few seconds to see the person stopped: that is the natural respite of rule 3.
+        assertEquals(before.toDouble(), engine.movingMs.toDouble(), 12_000.0)
     }
 
     @Test fun splitCrossingIsInterpolated() {

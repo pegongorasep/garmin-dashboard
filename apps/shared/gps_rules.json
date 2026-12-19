@@ -36,7 +36,13 @@
       "value": 0.5,
       "min": 0.1,
       "max": 1.5,
-      "comment": "Slower than this between two fixes is standing still."
+      "comment": "Slower than this over the moving window (and after a signal gap) is standing still."
+    },
+    "moving_window_ms": {
+      "value": 15000,
+      "min": 3000,
+      "max": 30000,
+      "comment": "Moving or standing is decided over this window: the route must have moved in a straight line at least min_moving_speed_mps times the window (GPS dancing in place does not count)."
     },
     "min_step_m": {
       "value": 5,

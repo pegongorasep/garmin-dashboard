@@ -75,7 +75,7 @@ recuperar y en el servidor se corre **la misma** función sobre los mismos datos
 | `GOOD_ACCURACY_M` | 10 | – | 10 |
 | `MAX_SPEED_MPS` | 12 | 12 | 12 |
 | `MIN_MOVING_SPEED_MPS` | 0.5 (punto a punto) | 0.5 | 0.5 (en ventana) |
-| `MOVING_WINDOW_MS` | – | (racha > 10 s) | **10 000** (se afina con el fixture de baile) |
+| `MOVING_WINDOW_MS` | – | (racha > 10 s) | **15 000** (aprobado 10 s; con 10 s el baile de `standstill_jitter` aún sumaba ~32 m, con 15 s ~0) |
 | `MIN_STEP_M` | 5 | – | 5 |
 | `SIGNAL_GAP_MS` | 15 000 tiempo / 10 000 dibujo | – | **10 000** |
 | `STALE_MS` | 10 000 ritmo / 6 000 monito | – | **6 000** |
