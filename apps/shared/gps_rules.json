@@ -1,6 +1,6 @@
 {
   "comment": "Single source of the GPS outing numbers (docs/PLAN_GPS.md, sections 2 and 7). Edit here, then run scripts/gps_rules.py; the server serves `rules` at GET /api/app/gps. Bump `version` with every change of a value. Times in ms, distances in m, speeds in m/s, paces in s/km. Apps ignore a served value outside min..max and keep their default.",
-  "version": 1,
+  "version": 2,
   "rules": {
     "max_accuracy_m": {
       "value": 20,
@@ -44,11 +44,11 @@
       "max": 15,
       "comment": "A fix closer than this to the last one that counted does not count."
     },
-    "moving_time_max_step_ms": {
-      "value": 15000,
-      "min": 5000,
+    "signal_gap_ms": {
+      "value": 10000,
+      "min": 3000,
       "max": 60000,
-      "comment": "Time in movement only grows with steps at most this far apart in time."
+      "comment": "Without a valid fix for longer than this the signal was lost: the step back counts distance and time only if its speed is between min_moving_speed_mps and max_speed_mps, else nothing."
     },
     "trail_gap_ms": {
       "value": 10000,

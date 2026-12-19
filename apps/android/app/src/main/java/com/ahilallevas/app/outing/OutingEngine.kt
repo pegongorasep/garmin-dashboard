@@ -24,7 +24,7 @@ class OutingEngine(private val rules: OutingRules = OutingRules()) {
     var distanceM = 0.0
         private set
 
-    /** Time in movement: the sum of the steps between good fixes that go at 0.5 m/s or more. */
+    /** Time in movement: the sum of the steps between good fixes that go at 0.5 m/s or more, and of the plausible steps after a signal gap. */
     var movingMs = 0L
         private set
 
@@ -120,12 +120,12 @@ class OutingEngine(private val rules: OutingRules = OutingRules()) {
         if (fix.accuracyM > rules.maxAccuracyM || fix.accuracyM < 0) return false
         val good = lastGood
         if (good != null && fix.tMs <= good.tMs) return false
+        if (good != null && fix.tMs - good.tMs > rules.signalGapMs) return acceptAfterGap(good, fix)
         lastGood = fix
         if (good != null) {
             val seconds = (fix.tMs - good.tMs) / 1000.0
             val speed = Geo.distanceM(good, fix) / seconds
-            val longEnough = seconds <= rules.movingTimeMaxStepMs / 1000.0
-            if (longEnough && speed >= rules.minMovingSpeedMps && speed <= rules.maxSpeedMps) {
+            if (speed >= rules.minMovingSpeedMps && speed <= rules.maxSpeedMps) {
                 movingMs += (seconds * 1000).toLong()
             }
         }
@@ -143,6 +143,28 @@ class OutingEngine(private val rules: OutingRules = OutingRules()) {
             distanceM += step
             splitTracker.register(distanceM, movingMs)
         }
+        lastCounted = fix
+        counted.add(fix)
+        paceWindow.add(PaceSample(fix.tMs, distanceM))
+        while (paceWindow.size > 1 && paceWindow[0].tMs < fix.tMs - rules.paceWindowMs) paceWindow.removeAt(0)
+        return true
+    }
+
+    /**
+     * Rule 5: the signal was lost (no valid fix for more than `signalGapMs`). The step from the last valid fix to this
+     * one counts distance and time together when its speed is believable, else nothing: a too fast fix is ignored
+     * like any jump (the next one is judged against the same last fix), a too slow one only moves the reference.
+     */
+    private fun acceptAfterGap(good: Fix, fix: Fix): Boolean {
+        val ms = fix.tMs - good.tMs
+        val step = Geo.distanceM(good, fix)
+        val speed = step / (ms / 1000.0)
+        if (speed > rules.maxSpeedMps) return false
+        lastGood = fix
+        if (speed < rules.minMovingSpeedMps) return false
+        distanceM += step
+        movingMs += ms
+        splitTracker.register(distanceM, movingMs)
         lastCounted = fix
         counted.add(fix)
         paceWindow.add(PaceSample(fix.tMs, distanceM))

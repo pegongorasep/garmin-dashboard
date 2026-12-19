@@ -157,6 +157,22 @@ def recovery():
     )
 
 
+def recovery_far_jump():
+    t = Track(random.Random(10), heading=135.0)
+    t.fix(0, 1.0, 4.0)
+    t.move(0, 90, 3.0, noise_m=1.0, accuracy=(3.0, 6.0))
+    t.mark("restart", 300_000)
+    t.advance(5000.0)  # 5 km away when the app comes back: nobody travels that fast on foot
+    for second in range(1, 61):
+        t.advance(3.0)
+        t.fix(300_000 + second * 1000, 1.0, round(t.rng.uniform(3.0, 6.0), 1))
+    return (
+        "Run 90 s, the process dies, the app comes back at 300 s and the first fixes are 5 km away (23 m/s over the "
+        "gap): the step back counts nothing, the fixes keep being judged against the last good one.",
+        t.events, 380_000,
+    )
+
+
 def traffic_light_stop():
     t = Track(random.Random(9), heading=0.0)
     t.fix(0, 0.5, 4.0)
@@ -175,6 +191,7 @@ SCENARIOS = {
     "jump_outlier": jump_outlier,
     "pause_resume": pause_resume,
     "recovery": recovery,
+    "recovery_far_jump": recovery_far_jump,
     "traffic_light_stop": traffic_light_stop,
 }
 

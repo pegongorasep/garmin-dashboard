@@ -8,7 +8,7 @@ package com.ahilallevas.app.outing
  */
 data class OutingRules(
     /** Version of the numbers; an outing uploads the version it used. */
-    val version: Int = 1,
+    val version: Int = 2,
     /** A fix with a worse accuracy (or with no accuracy) is ignored; also the weak limit of the GPS light. */
     val maxAccuracyM: Double = 20.0,
     /** GPS light is green up to this accuracy... */
@@ -23,8 +23,8 @@ data class OutingRules(
     val minMovingSpeedMps: Double = 0.5,
     /** A fix closer than this to the last one that counted does not count. */
     val minStepM: Double = 5.0,
-    /** Time in movement only grows with steps at most this far apart in time. */
-    val movingTimeMaxStepMs: Long = 15_000L,
+    /** Without a valid fix for longer than this the signal was lost: the step back counts distance and time only if its speed is between min_moving_speed_mps and max_speed_mps, else nothing. */
+    val signalGapMs: Long = 10_000L,
     /** The drawn route is dashed when two counted fixes are more than this far apart in time. */
     val trailGapMs: Long = 10_000L,
     /** Pace right now: the last stretch of counted fixes this long... */
@@ -55,7 +55,7 @@ data class OutingRules(
         "max_speed_mps" to maxSpeedMps,
         "min_moving_speed_mps" to minMovingSpeedMps,
         "min_step_m" to minStepM,
-        "moving_time_max_step_ms" to movingTimeMaxStepMs.toDouble(),
+        "signal_gap_ms" to signalGapMs.toDouble(),
         "trail_gap_ms" to trailGapMs.toDouble(),
         "pace_window_ms" to paceWindowMs.toDouble(),
         "pace_min_span_ms" to paceMinSpanMs.toDouble(),
@@ -84,7 +84,7 @@ data class OutingRules(
             "max_speed_mps" to 8.0..20.0,
             "min_moving_speed_mps" to 0.1..1.5,
             "min_step_m" to 0.0..15.0,
-            "moving_time_max_step_ms" to 5_000.0..60_000.0,
+            "signal_gap_ms" to 3_000.0..60_000.0,
             "trail_gap_ms" to 3_000.0..60_000.0,
             "pace_window_ms" to 10_000.0..120_000.0,
             "pace_min_span_ms" to 3_000.0..60_000.0,
@@ -109,7 +109,7 @@ data class OutingRules(
                 maxSpeedMps = pick("max_speed_mps", values) ?: d.maxSpeedMps,
                 minMovingSpeedMps = pick("min_moving_speed_mps", values) ?: d.minMovingSpeedMps,
                 minStepM = pick("min_step_m", values) ?: d.minStepM,
-                movingTimeMaxStepMs = pick("moving_time_max_step_ms", values)?.toLong() ?: d.movingTimeMaxStepMs,
+                signalGapMs = pick("signal_gap_ms", values)?.toLong() ?: d.signalGapMs,
                 trailGapMs = pick("trail_gap_ms", values)?.toLong() ?: d.trailGapMs,
                 paceWindowMs = pick("pace_window_ms", values)?.toLong() ?: d.paceWindowMs,
                 paceMinSpanMs = pick("pace_min_span_ms", values)?.toLong() ?: d.paceMinSpanMs,
