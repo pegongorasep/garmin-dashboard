@@ -962,7 +962,7 @@ const DS = (() => {
   const chatCaja = ({ max = 500, etiqueta, placeholder, enviarTxt, onEnviar, foto = null, miembros = null, etiquetaMenciones = "" } = {}) => {
     const campo = h("textarea", { class: "cc-campo", rows: "1", maxlength: String(max), "aria-label": etiqueta, placeholder });
     const cuenta = h("span", { class: "cc-cuenta", "aria-hidden": "true" });
-    const enviar = h("button", { type: "submit", class: "boton chico cc-enviar", disabled: true }, enviarTxt);
+    const enviar = h("button", { type: "submit", class: "cc-enviar", "aria-label": enviarTxt, title: enviarTxt, disabled: true }, ico("enviar"));
     const error = h("p", { class: "cc-error", role: "alert" });
     const cerca = max - 100;   // la cuenta solo se ve cuando ya falta poco
     let adjunto = null, enviando = false;   // adjunto: { blob, vista }
@@ -999,9 +999,9 @@ const DS = (() => {
       if ((!texto && !adjunto) || enviando) return;
       enviando = true; enviar.disabled = true; error.textContent = "";
       const aEnviar = fichasMenciones(texto);
-      if (adjunto) { enviar.textContent = foto.subiendo; if (adjuntar) adjuntar.disabled = true; pintarPrevia(); }
+      if (adjunto) { enviar.title = enviar.ariaLabel = foto.subiendo; if (adjuntar) adjuntar.disabled = true; pintarPrevia(); }
       try { await onEnviar(aEnviar, adjunto ? adjunto.blob : null); campo.value = ""; recordados.clear(); cierraMenu(); adjunto = null; } catch (err) { error.textContent = err && err.message ? err.message : ""; }
-      enviando = false; enviar.textContent = enviarTxt; if (adjuntar) adjuntar.disabled = false; pintarPrevia(); ajustar(); campo.focus();
+      enviando = false; enviar.title = enviar.ariaLabel = enviarTxt; if (adjuntar) adjuntar.disabled = false; pintarPrevia(); ajustar(); campo.focus();
     };
     // Menciones: `miembros` ([{id, nombre, foto}] o función que los da) abre el menú al teclear «@» (al inicio o tras un espacio). Se recuerda {nombre -> id}; al enviar, cada «@Nombre» intacto pasa a «@{id}».
     const recordados = new Map();
@@ -1055,7 +1055,7 @@ const DS = (() => {
     campo.addEventListener("input", () => { error.textContent = ""; ajustar(); });
     campo.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing && !toque) { e.preventDefault(); mandar(); } });
     const form = h("form", { class: "cc", onsubmit: (e) => { e.preventDefault(); mandar(); } },
-      previa, h("div", { class: "cc-fila" }, adjuntar, campo, enviar, archivo), h("div", { class: "cc-pie" }, error, cuenta));
+      previa, h("div", { class: "cc-fila" }, h("div", { class: "cc-pastilla" }, campo, adjuntar), enviar, archivo), h("div", { class: "cc-pie" }, error, cuenta));
     form.error = (t) => { error.textContent = t || ""; };
     form.foco = () => campo.focus();
     form.valor = () => campo.value;

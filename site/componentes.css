@@ -925,10 +925,14 @@ a.cb-auto:focus-visible, .cb-mas:focus-visible { outline: 2px solid var(--focus)
 .cb-menu { display: grid; gap: var(--space-10); }
 .cc { display: grid; gap: var(--space-2); min-width: 0; }
 .cc-fila { display: flex; align-items: flex-end; gap: var(--space-8); }
-.cc-campo { flex: 1; min-width: 0; box-sizing: border-box; height: 38px; max-height: 98px; padding: 8px 12px; resize: none; font: 400 14.5px/20px var(--font-sans); color: var(--ink); background: var(--page); border: 1px solid var(--axis); border-radius: var(--radius-control); }
-.cc-campo:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
-.cc-enviar { flex: none; height: 38px; }
-.cc-adjuntar { flex: none; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 44px; height: 44px; margin: -3px 0; padding: 0; border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--ink-2); cursor: pointer; }
+.cc-pastilla { flex: 1; min-width: 0; display: flex; align-items: flex-end; box-sizing: border-box; min-height: 44px; background: color-mix(in srgb, var(--surface) 90%, var(--ink)); border-radius: var(--radius-pill); }
+.cc-pastilla:focus-within { outline: 2px solid var(--focus); outline-offset: 1px; }
+.cc-campo { flex: 1; min-width: 0; box-sizing: border-box; height: 38px; max-height: 98px; margin: 3px 0; padding: 9px 4px 9px 18px; resize: none; font: 400 14.5px/20px var(--font-sans); color: var(--ink); background: transparent; border: 0; outline: 0; }
+.cc-enviar { flex: none; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 44px; height: 44px; padding: 0; border: 0; border-radius: var(--radius-pill); background: var(--accent); color: var(--on-accent); cursor: pointer; }
+.cc-enviar:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.cc-campo:last-child { padding-right: 14px; }
+.cc-enviar:disabled { opacity: .45; cursor: default; }
+.cc-adjuntar { flex: none; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 44px; height: 44px; padding: 0; border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--ink-2); cursor: pointer; }
 .cc-adjuntar:hover { background: var(--accent-bg); color: var(--ink); }
 .cc-adjuntar:focus-visible, .cc-quitar:focus-visible, .cb-foto:focus-visible, .vf-cerrar:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .cc-adjuntar:disabled { opacity: .5; cursor: default; }
