@@ -1,2 +1,3 @@
 "NSCameraUsageDescription" = "Para tomar una foto para tu perfil o para el chat de tu grupo.";
 "NSHealthShareUsageDescription" = "Ahí la Llevas lee de Salud tus entrenamientos (corridas, caminatas y más), su distancia y frecuencia cardiaca, y tu frecuencia cardiaca en reposo, solo desde que te conectas, para mostrarlos en tu entrenamiento.";
+"NSHealthUpdateUsageDescription" = "Ahí la Llevas no guarda nada en Salud; solo lee tus entrenamientos.";

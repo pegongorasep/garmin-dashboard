@@ -27,9 +27,12 @@ targets:
       path: AhiLaLlevas/Info.plist
       properties:
         CFBundleLocalizations: [es, en]
+        # Only standard HTTPS: skips the export-compliance question on every TestFlight upload.
+        ITSAppUsesNonExemptEncryption: false
         NSCameraUsageDescription: "To take a photo for your profile or your group chat."
         # Apple Health (docs/PLAN_FUENTES.md F6a). The es/en texts live in Resources/*.lproj/InfoPlist.strings.
         NSHealthShareUsageDescription: "Ahi la Llevas reads your workouts, their distance and heart rate, and your resting heart rate from Apple Health, only from the moment you connect."
+        NSHealthUpdateUsageDescription: "Ahi la Llevas does not write to Apple Health; it only reads your workouts."
         BGTaskSchedulerPermittedIdentifiers: [com.ahilallevas.app.sources.refresh]
         UIBackgroundModes: [fetch]
         # Service workers only run in WKWebView for app-bound domains (localhost: Debug server).
