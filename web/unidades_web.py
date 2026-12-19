@@ -9,6 +9,8 @@ from .deps import actual, formulario, get_db
 
 router = APIRouter()
 
+UNITS_SETTING_VISIBLE = False   # flip to True once the site paints miles (U3); until then the selector would change nothing
+
 
 def de_cuenta(usuario) -> str:
     """The unit the person sees: their choice, or km when they never had one."""

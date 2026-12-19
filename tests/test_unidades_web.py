@@ -5,7 +5,7 @@ import zipfile
 
 from ayudas import csrf_de, listo
 from test_web_perfil import enviar, usuario_sin_nombre
-from web import calculo
+from web import calculo, unidades_web
 from web.modelos import Usuario
 
 
@@ -45,6 +45,12 @@ def test_cambiar_en_ajustes_y_data_json(web_ctx):
     assert cl.get("/data.json").json()["ui"]["distancia"] == "mi"   # la caché no sirve la unidad vieja
     post(cl, "/unidades", unidades="furlongs")
     assert unidad(web_ctx, uid) == "mi"
+    assert 'name="unidades"' not in cl.get("/ajustes").text   # row hidden until the site paints miles
+
+
+def test_la_fila_aparece_si_se_enciende(web_ctx, monkeypatch):
+    monkeypatch.setattr(unidades_web, "UNITS_SETTING_VISIBLE", True)
+    uid, cl = listo(web_ctx)
     assert 'name="unidades"' in cl.get("/ajustes").text
 
 
