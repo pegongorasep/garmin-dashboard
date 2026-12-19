@@ -57,6 +57,7 @@ Imports: siempre de paquete (`from dashboard.metricas import semana`, `from plan
 - Avisos: `push.py` (Web Push y, para la app nativa, FCM HTTP v1 a los `dispositivos`; `FCM_PROYECTO` vive en Secret Manager/variables de Cloud Run como las demás y, vacío, no manda por FCM; rutas `/api/app/dispositivo` en `app_nativa.py`), `notificaciones.py` (`/notificaciones`), `avisos.py` (chat, grupo, semana, corridas).
 - Garmin y GitHub: `tubo.py` (`/api/tubo/*`), `registro.py` (logs del tubo), `datos.py`, `github_app.py`, `conexion.py`, `sincronizar.py`, `sync_web.py`, `garmin_key.py`.
 - Cálculo y plan: `calculo.py` (`calcular`: arma el `data.json`), `plan_vivo.py` (lógica pura), `plan_web.py`, `plan_nuevo.py`, `cambios.py` (`aplicar_cambio`: TODA escritura de ajustes/planes/inbody).
+- Perfil de FC: `fc_perfil.py` (año de nacimiento, FC máxima y reposo opcionales: paso `/fc/inicio` del primer inicio, campos en Mis zonas, y la sugerencia de Hoy `ui.sugerir_fc_max` con `/ajustes/fc-max/aceptar|rechazar`; `perfil.fc_max_rechazada`).
 - Ajustes y cuerpo: `ajustes_web.py`, `zonas_web.py`, `cuerpo_forma.py`, `cuerpo_vistas.py`, `cuerpo_importar.py`, `inbody_lectura.py`, `inbody_haiku.py`, `formatos.py`.
 - App nativa, monito: `app_monito.py` (`GET /api/app/monito`: hash y paquete de archivos de `site/` para la salida sin red; `site/monito_salida.html|js`, `AhiMonito.poner`; docs/CONTRATO_APP.md).
 - Atleta: `atleta.py` (sin rutas: `resolver`, `prefijo`, `crudo_de`, `plan_guardado`; el «hoy» de una persona es `hora.hoy_de`).

@@ -250,6 +250,7 @@ def normalizar_config(crudo: dict) -> dict:
     fc_max_escrita = _entero_en(fc_max, *FC_MAX_RANGO)
     fc_max_escrita = None if fc_max_escrita == FC_MAX_FABRICA else fc_max_escrita
     fc_reposo_escrita = _entero_en(perfil.get("fc_reposo"), *FC_REPOSO_RANGO)
+    fc_max_rechazada = _entero_en(perfil.get("fc_max_rechazada"), *FC_MAX_RANGO)   # a suggested max the person said «No» to
     # Zonas elegidas por la persona (sin Garmin): la FC máxima del resto del motor sigue al método elegido.
     zonas_perfil = normalizar_zonas(perfil.get("zonas"), edad)
     if zonas_perfil and fc_max_de_perfil(zonas_perfil, edad) is not None:
@@ -292,7 +293,8 @@ def normalizar_config(crudo: dict) -> dict:
         "menu": list(cfg.get("menu") or []),   # solo la web: [{texto, url}] para ui.menu
         "acciones_url": cfg.get("acciones_url"),
         "plan_acciones": [{"texto": str(i["texto"]), "url": str(i["url"])} for i in cfg.get("plan_acciones") or []],   # solo la web
-        "zonas_url": cfg.get("zonas_url") or None,   # solo la web: página «Mis zonas» (sin ella, sin botón)
+        "zonas_url": cfg.get("zonas_url") or None,
+        "fc_max_url": cfg.get("fc_max_url") or None,   # solo la web: POST de la sugerencia de FC máxima (`ui.sugerir_fc_max`)   # solo la web: página «Mis zonas» (sin ella, sin botón)
         "aprende_url": cfg.get("aprende_url") or None,   # solo la web: raíz de Aprende para las ligas «¿Por qué?» (sin ella, sin ligas)
         "plan_url": cfg.get("plan_url") or None,   # solo la web: página del plan, botón «Ajustar mi plan» (sin ella, sin botón)
         "cuerpo_nuevo": cfg.get("cuerpo_nuevo") or None,   # solo la web: liga de «Agregar medición» (sin ella, sin botón)
@@ -300,7 +302,7 @@ def normalizar_config(crudo: dict) -> dict:
         **umbrales,
         "titulo": perfil.get("titulo") or "Mi entreno",
         "timezone": tz, "edad": edad, "anio_nacimiento": anio,
-        "fc_max_escrita": fc_max_escrita, "fc_reposo_escrita": fc_reposo_escrita,
+        "fc_max_escrita": fc_max_escrita, "fc_reposo_escrita": fc_reposo_escrita, "fc_max_rechazada": fc_max_rechazada,
         "max_hr": max_hr, "max_hr_floor": perfil.get("fc_max_piso", max_hr), "zonas_perfil": zonas_perfil,
         "fc_max_correa_desde": _fecha(desde, "perfil.fc_max_correa_desde") if desde else None,
         "carreras": sorted({c["fecha"] for c in carreras}),   # solo fechas: lo lee el tubo (`es_carrera`)

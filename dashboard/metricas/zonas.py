@@ -253,6 +253,57 @@ def pedir_nacimiento(config: dict, reloj, zonas_g, zonas_p) -> bool:
     return not (zonas_g or zonas_p or reloj or config.get("fc_max_escrita") or _num(config.get("edad")) is not None)
 
 
+SUGERIR_VENTANA_DIAS = 14   # how far back an activity can suggest a new max
+SUGERIR_MARGEN = 3          # bpm above the max in use before the hint shows
+SUGERIR_MUESTRAS = 3        # consecutive samples ...
+SUGERIR_SEGUNDOS = 30       # ... or seconds at or above the value count as sustained
+
+
+def _lecturas_fc(detalle: dict) -> list:
+    """[(segundos, lpm)] ordenadas de lo que trae el detalle de una actividad: `serie` de Garmin ([seg, metros, fc]) o
+    `fc_muestras` del teléfono ([seg, lpm]). Sin FC o con valores raros, lista vacía."""
+    crudo = [(m[0], m[2]) for m in detalle.get("serie") or [] if isinstance(m, (list, tuple)) and len(m) >= 3] or \
+            [(m[0], m[1]) for m in detalle.get("fc_muestras") or [] if isinstance(m, (list, tuple)) and len(m) >= 2]
+    return sorted((s, fc) for s, fc in crudo if _num(s) is not None and _num(fc) is not None and 0 < fc <= FC_MAX_RANGO[1])
+
+
+def fc_sostenida(lecturas: list) -> int | None:
+    """La FC más alta mantenida: el mayor valor v tal que hubo 3 lecturas seguidas (o al menos 30 s de lecturas seguidas) a v o más.
+    Un pico suelto no cuenta. None si no hay lecturas suficientes."""
+    mejor = None
+    n = len(lecturas)
+    for i in range(n):
+        for j in range(i + 1, n):
+            if j - i + 1 >= SUGERIR_MUESTRAS or lecturas[j][0] - lecturas[i][0] >= SUGERIR_SEGUNDOS:
+                piso = min(fc for _, fc in lecturas[i:j + 1])
+                mejor = piso if mejor is None else max(mejor, piso)
+                break
+    return round(mejor) if mejor is not None else None
+
+
+def sugerir_fc_max(config: dict, actividades: list, details: dict, hoy, reloj, zonas_g):
+    """FC máxima que Hoy sugiere usar (int) o None. Solo sin Garmin: sin zonas de Garmin ni del reloj, sin método de zonas escrito que
+    ya traiga su máxima (reserva, manual) y con una máxima en uso (escrita o por edad). Cuenta una corrida de los últimos 14 días cuya FC
+    sostenida supera la máxima en uso por 3 lpm o más; el valor que la persona ya rechazó (`fc_max_rechazada`) no se vuelve a preguntar,
+    uno más alto sí."""
+    if zonas_g or reloj or config.get("garmin_conectado", True) is not False:
+        return None
+    if (config.get("zonas_perfil") or {}).get("metodo") in ("reserva", "manual"):
+        return None
+    edad = config.get("edad")
+    en_uso = config.get("fc_max_escrita") or (tanaka(edad) if _num(edad) is not None else None)
+    if not en_uso:
+        return None
+    desde = hoy - timedelta(days=SUGERIR_VENTANA_DIAS)
+    mejor = 0
+    for a in actividades:
+        if desde <= day_of(a) <= hoy:
+            v = fc_sostenida(_lecturas_fc(details.get(str(id_de(a))) or {}))
+            mejor = max(mejor, v or 0)
+    rechazada = config.get("fc_max_rechazada") or 0
+    return mejor if mejor >= en_uso + SUGERIR_MARGEN and mejor > rechazada else None
+
+
 def fc_referencia(zonas: list) -> int:
     """FC de referencia para comparar ritmos: la mitad de Z2."""
     _, piso, techo = zonas[1]

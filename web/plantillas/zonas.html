@@ -25,6 +25,13 @@
   </div>
 {% endcall %}
 {% else %}
+<form class="pila" method="post" action="{{ pref }}/ajustes/zonas/fc" id="fc-form">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <h2 class="pag-h">{{ t("fc.titulo") }}</h2>
+  <p class="pag-s">{{ t("fc.por_que") }}</p>
+  {% include "_fc_campos.html" %}
+  <div class="acciones">{{ boton(t("comun.guardar"), tipo="submit") }}</div>
+</form>
 <form class="pila" method="post" action="{{ pref }}/ajustes/zonas" id="zonas-form" data-previa="{{ pref }}/ajustes/zonas/previa" data-vacia="{{ t('zonas.previa_vacia') }}">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <fieldset class="opciones zonas-metodos">

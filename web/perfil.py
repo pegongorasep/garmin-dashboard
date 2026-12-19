@@ -147,8 +147,8 @@ def perfil_post(request: Request, form=Depends(formulario), usuario=Depends(actu
     elif form.get("quitar_foto") == "on":
         quitar_foto(db, usuario.id)
     db.commit()
-    if era_primera:   # V6: sin preguntar el modo; directo a instalar la app
-        return RedirectResponse("/instalar?siguiente=/", 303)
+    if era_primera:   # optional heart-rate step (it can be skipped), then install the app
+        return RedirectResponse("/fc/inicio", 303)
     return RedirectResponse("/perfil?ok=1", 303)
 
 

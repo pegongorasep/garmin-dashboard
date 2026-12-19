@@ -1,0 +1,7 @@
+{# The three optional heart-rate fields (birth year, max, resting). Expects fc_valores (or v), fc_errores (or errores), fc_rangos (or rangos). #}
+{% set vv = fc_valores if fc_valores is defined else v %}
+{% set ee = fc_errores if fc_errores is defined else errores %}
+{% set rr = fc_rangos if fc_rangos is defined else rangos %}
+{{ campo(t("fc.f.anio"), "anio_nacimiento", "text", vv.anio_nacimiento, opcional=t("comun.opcional"), corto=True, error=ee.get("anio_nacimiento"), ayuda=t("fc.ayuda_anio"), extra={"inputmode": "numeric", "autocomplete": "off", "maxlength": 4}) }}
+{{ campo(t("fc.f.fc_max"), "fc_max", "text", vv.fc_max, opcional=t("comun.opcional"), corto=True, error=ee.get("fc_max"), extra={"inputmode": "numeric", "autocomplete": "off", "maxlength": 3}) }}
+{{ campo(t("fc.f.fc_reposo"), "fc_reposo", "text", vv.fc_reposo, opcional=t("comun.opcional"), corto=True, error=ee.get("fc_reposo"), extra={"inputmode": "numeric", "autocomplete": "off", "maxlength": 3}) }}

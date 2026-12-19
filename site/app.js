@@ -597,6 +597,26 @@ function tarjetaNotificaciones() {
   return el;
 }
 
+/** Una corrida llegó más alto que la FC máxima en uso (Python decide: `ui.sugerir_fc_max` = {valor}; sin la clave, nada). «Usar» la guarda como tu máxima,
+ *  «No» no vuelve a preguntar por ese valor. Solo en tu cuenta (el coach no la ve) y con sesión. */
+function avisoSugerirFcMax() {
+  const sug = ui().sugerir_fc_max, url = ui().fc_max_url;
+  if (!sug || !sug.valor || !url || ui().coach) return null;
+  const app = $("app");
+  if (!app || !app.dataset.csrf) return null;
+  const responder = (accion) => async () => {
+    try {
+      const r = await fetch(`${url}/${accion}`, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({ csrf: app.dataset.csrf, valor: String(sug.valor) }) });
+      if (!r.ok) return;
+    } catch (e) { return; }
+    if (accion === "aceptar") location.reload();   // las zonas cambian: se vuelve a pedir data.json
+    else { delete ui().sugerir_fc_max; repintarVistas(); }
+  };
+  return DS.aviso({ clase: "warn", simbolo: "!", extra: "ancha", titulo: T("sitio.fc.sugerir_t", { v: sug.valor }), texto: T("sitio.fc.sugerir_x"),
+    accion: { texto: T("sitio.fc.usar", { v: sug.valor }), onclick: responder("aceptar") }, onEntendido: responder("rechazar"), textoEntendido: T("sitio.fc.no") });
+}
+
 /** Cuenta regresiva de la carrera (la decide Python: `cuenta_regresiva`; sin la clave, nada). El nombre lo escribe la persona: va como texto. */
 function cuentaRegresiva(d) {
   const c = d.cuenta_regresiva;
@@ -661,6 +681,7 @@ function renderHoySinPlan(d) {
     cuentaRegresiva(d),
     
     d.aviso_zonas ? avisoCerrable("zonas", { clase: "warn", simbolo: "!", extra: "ancha", texto: d.aviso_zonas }) : null,
+    avisoSugerirFcMax(),
     invita.abajo].filter(Boolean));
 }
 
@@ -688,6 +709,7 @@ function renderHoy(d) {
     ...(conViajes() ? [] : [tarjetaResultadoCarrera(d)]),   // con Viajes el resultado va arriba de Viajes
     ...slotSemanaPasada(d),
     d.aviso_zonas ? avisoCerrable("zonas", { clase: "warn", simbolo: "!", extra: "ancha", texto: d.aviso_zonas }) : null,
+    avisoSugerirFcMax(),
     invita.abajo].filter(Boolean));
   pintarSemana(d);
   DS.animar.entrada();

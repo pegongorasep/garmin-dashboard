@@ -263,7 +263,9 @@ def _build(data: dict, plan: dict, config: dict, ahora: datetime) -> dict:
                      "numeros": build_numeros(hoy, filas, mejora["modo"], claves_p),
                      "dias": build_days(hoy, data)},
         "composicion": m_inbody.composicion(data.get("inbody") if config.get("inbody", True) else None),
-        "ui": {**build_ui(config, plan, categorias_presentes(config, data)), "zonas_origen": zonas_origen, "pedir_nacimiento": m_zonas.pedir_nacimiento(config, reloj, zonas_g, zonas_p), "avisos": huellas_avisos(
+        "ui": {**build_ui(config, plan, categorias_presentes(config, data)), "zonas_origen": zonas_origen, "pedir_nacimiento": m_zonas.pedir_nacimiento(config, reloj, zonas_g, zonas_p),
+               **({"sugerir_fc_max": {"valor": sug_fc_max}} if (sug_fc_max := m_zonas.sugerir_fc_max(config, data["activities"], data["details"], hoy, reloj, zonas_g)) else {}),
+               "avisos": huellas_avisos(
             tarjeta, aviso_fc,
             fc_max, luz, n, (sem_pasada or {}).get("sugerencia"), (sem_pasada or {}).get("inicio"), sugerir_zonas, retomar)},
         "idioma": i18n.actual(),   # el sitio pinta en el mismo idioma que los textos del motor

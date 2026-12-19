@@ -65,6 +65,7 @@ def plan_acciones(idioma: str = "es") -> list[dict]:
             (("viaje", "/plan/acciones#viaje"), ("enfermo", "/plan/acciones#enfermo"), ("carrera", "/plan/acciones#carrera"))]
 
 
+FC_MAX_URL = "/ajustes/fc-max"   # POST /aceptar y /rechazar: la sugerencia de FC máxima de Hoy (web/fc_perfil.py)
 ZONAS_URL = "/ajustes/zonas"   # «Mis zonas»: a donde llevan los avisos y textos que hablan de zonas
 APRENDE_URL = "/aprende"   # raíz de las ligas «¿Por qué?» (ui.porques); el coach usa la misma, sin prefijo
 PLAN_URL = "/plan/acciones"   # la página del plan (ajustes en el camino, eventos, rehacer): botón «Ajustar mi plan»
@@ -99,6 +100,7 @@ def config_de(db: Session, usuario: Usuario, menu: list | None = None, idioma: s
              "plan_acciones": plan_acciones(idioma), "idioma": idioma}
     crudo["unidades"] = unidades.normalize(usuario.unidades)   # km | mi: lo de la cuenta manda sobre el config
     crudo["zonas_url"] = ZONAS_URL
+    crudo["fc_max_url"] = FC_MAX_URL
     crudo["aprende_url"] = APRENDE_URL
     if aj is not None and not usuario.sin_plan:
         crudo["plan_url"] = PLAN_URL
@@ -222,7 +224,7 @@ def con_prefijo(salida: dict, pref: str) -> dict:
     ui = salida["ui"]
     ui = {**ui, "menu": [{**m, "url": f(m["url"])} for m in ui.get("menu") or []],
           "plan_acciones": [{**a, "url": f(a["url"])} for a in ui.get("plan_acciones") or []],
-          "plan_url": f(ui.get("plan_url")), "zonas_url": f(ui.get("zonas_url")), "repetir_url": f(ui.get("repetir_url")),
+          "plan_url": f(ui.get("plan_url")), "zonas_url": f(ui.get("zonas_url")), "fc_max_url": f(ui.get("fc_max_url")), "repetir_url": f(ui.get("repetir_url")),
           "propuesta_url": f(ui.get("propuesta_url")), "plan_nuevo_url": f(ui.get("plan_nuevo_url")), "retomar_url": f(ui.get("retomar_url")),
           "editar_urls": {k: f(v) for k, v in (ui.get("editar_urls") or {}).items()}}
     if ui.get("cuerpo_nuevo"):

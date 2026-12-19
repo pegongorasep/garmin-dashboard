@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% from "componentes.html" import boton, campo, aviso %}
+{% block titulo %}{{ t("fc.titulo_pagina") }}{% endblock %}
+{% block contenido %}
+<h1 class="pag-t">{{ t("fc.titulo") }}</h1>
+<p class="pag-s">{{ t("fc.por_que") }}</p>
+{% if error %}{% call aviso("bad", rol="alert") %}{{ error }}{% endcall %}{% endif %}
+<form class="pila" method="post" action="/fc/inicio">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  {% include "_fc_campos.html" %}
+  <div class="acciones">
+    {{ boton(t("bv.continuar"), tipo="submit") }}
+    {{ boton(t("fc.saltar"), "sec", tipo="submit", nombre="saltar", valor="1") }}
+  </div>
+</form>
+{% endblock %}

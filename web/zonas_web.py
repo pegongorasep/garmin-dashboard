@@ -110,6 +110,7 @@ def descripcion(despues: dict) -> str:
 
 
 def contexto(db, usuario, atleta, request, valores=None, errores=None, **extra) -> dict:
+    from . import fc_perfil   # here: fc_perfil imports this module
     crudo = crudo_de(db, atleta)
     garmin = zonas_de_garmin(db, atleta)
     v = valores if valores is not None else valores_iniciales(crudo)
@@ -120,7 +121,8 @@ def contexto(db, usuario, atleta, request, valores=None, errores=None, **extra) 
     return {"atleta": atleta, "pref": prefijo(usuario, atleta), "garmin": tabla(garmin) if garmin else None,
             "de_fabrica": bool(garmin) and de_fabrica(db, atleta), "guardadas": guardadas, "v": v, "errores": errores or {},
             "p": p, "pisos": PISOS, "zonas_nombres": ZONAS, "ok": request.query_params.get("ok"),
-            "rangos": {"edad": mz.EDAD_RANGO, "fc_max": mz.FC_MAX_RANGO, "fc_reposo": mz.FC_REPOSO_RANGO}, **extra}
+            "rangos": {"edad": mz.EDAD_RANGO, "fc_max": mz.FC_MAX_RANGO, "fc_reposo": mz.FC_REPOSO_RANGO},
+            "fc_valores": fc_perfil.valores_de(crudo), "fc_errores": {}, "fc_rangos": fc_perfil.rangos(), **extra}
 
 
 def pantalla(request, usuario, db, atleta_id, valores=None, errores=None, status=200, **extra):

@@ -33,7 +33,7 @@ def esperado(carpeta, local: bool = False):   # local = el build de Pedro (dashb
     if not local:
         cfg = {**cfg, "menu": calculo.MENU,
                "plan_acciones": calculo.PLAN_ACCIONES, "editar_urls": calculo.editar_urls(build.load_plan(carpeta)), "idioma": "es",
-               "plan_url": calculo.PLAN_URL, "zonas_url": calculo.ZONAS_URL, "aprende_url": calculo.APRENDE_URL, "cuerpo_nuevo": "/cuerpo/nuevo", "garmin_conectado": False, "garmin_ultima_subida": None}
+               "plan_url": calculo.PLAN_URL, "zonas_url": calculo.ZONAS_URL, "fc_max_url": calculo.FC_MAX_URL, "aprende_url": calculo.APRENDE_URL, "cuerpo_nuevo": "/cuerpo/nuevo", "garmin_conectado": False, "garmin_ultima_subida": None}
     ahora = AHORA_UTC.replace(tzinfo=ZoneInfo("UTC")).astimezone(ZoneInfo(cfg["timezone"]))
     return build.build(build.load_data(carpeta), build.load_plan(carpeta), cfg, ahora)
 

@@ -50,6 +50,7 @@ def build_ui(config: dict, plan: dict, cats: list | None = None) -> dict:
         "propuesta_url": None, "plan_nuevo_url": None, "retomar_url": None, "retomar_opciones": [],
         "repetir_esta": None, "repetir_pasada": None,   # solo en la web (calculo.calcular, fuera de la caché y solo si puede editar): vista previa y POST de «Repetir semanas»; lo que el diálogo ofrece (la semana pasada solo si aplica) y las demás semanas anteriores con sus fechas [{semana, desde, hasta}]
         "zonas_url": config.get("zonas_url") or None,   # solo en la web: página «Mis zonas»; null = sin botón
+        "fc_max_url": config.get("fc_max_url") or None,   # solo en la web: POST {url}/aceptar y {url}/rechazar de la sugerencia de FC máxima (`ui.sugerir_fc_max`)
         "plan_url": config.get("plan_url") or None,   # solo en la web: url del plan (botón «Ajustar mi plan»; null = sin botón
         "cuerpo_nuevo": config.get("cuerpo_nuevo") or None,   # solo en la web: url de «Agregar medición»; null = sin botón
         "coach": None,   # solo en la web: {nombre, volver} cuando un coach ve a su atleta (la web lo pone al servir; nunca en la caché)
