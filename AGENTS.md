@@ -42,6 +42,7 @@ Imports: siempre de paquete (`from dashboard.metricas import semana`, `from plan
 - `i18n.py` (catálogo es/en: `t`, `tt`, `usar`), `plan_i18n.py` (textos del plan), `tipos.py` (tipos de entreno), `ayuda.py` (página de ayuda), `reloj_plan.py` (sin red).
 - `celebraciones.py`, `porques.py`, `cuenta_regresiva.py`: lo que Hoy muestra de logros, ligas «¿Por qué?» a Aprende y la próxima carrera. Puros.
 - `construir/semanas.tu_semana`: `hoy.tu_semana` (domingo desde las 18:00 y lunes; destacado, `desde` hora local); `web/calculo` le agrega `viaje` {km, lugar}. JS: `tarjetaTuSemana` (el lunes reemplaza a la semana pasada).
+- `premios.py`: premios por zona (3 bailes, mascota, sello de oro); umbrales de km sacados del yaml de la zona (`umbrales`, `ganados`, `siguiente`, `sello_oro`). Puro; docs/PLAN_BAILES.md.
 - `viaje.py` (cuentas puras de Tu viaje; rutas en `viaje/<pais>.yaml`, lector `viaje/__init__.py`) y `vestuario.py` (puro; catálogo en `viaje/vestuario/<zona>.yaml`).
 
 ### `plan/` (motor de planes v6; solo se genera al crear el plan)
