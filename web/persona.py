@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session
 from dashboard import semanal
 
 from . import calculo, feed, grupos, logros, permisos, semana_plan
+from .moderation.hidden import hidden_for
 from .deps import actual, get_db, settings as get_settings
 from .modelos import Grupo, MiembroGrupo, Plan, Usuario
 
@@ -60,7 +61,7 @@ def _datos(db: Session, dueno: Usuario) -> dict | None:
 
 def perfil(db: Session, viewer: Usuario, dueno_id: int, secret: str) -> dict | None:
     """El perfil de `dueno_id` visto por `viewer`; None = 404."""
-    if not permisos.puede_ver_social(db, viewer, dueno_id):
+    if not permisos.puede_ver_social(db, viewer, dueno_id) or dueno_id in hidden_for(db, viewer.id).people:
         return None
     dueno = db.get(Usuario, dueno_id)
     mia = viewer.id == dueno.id

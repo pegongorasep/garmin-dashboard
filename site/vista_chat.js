@@ -118,6 +118,13 @@ async function chatReaccionar(S, m, emoji) {
   } catch (e) { S.caja.error(chatTextoError(e, "sitio.chat.err_accion")); }
 }
 
+/** The reporter no longer sees a message they reported (the server hides it from now on). */
+function chatQuitar(S, m) {
+  if (!(S.vivo ? S.vivo() : chatVivo(S))) return;
+  S.msgs = S.msgs.filter((x) => x.id !== m.id);
+  if (S.repintar) S.repintar(); else chatPintar(S);
+}
+
 async function chatBorrar(S, m) {
   try {
     await chatPost(`/api/grupos/${encodeURIComponent(S.id)}/chat/${m.id}/borrar`, {});
@@ -128,10 +135,33 @@ async function chatBorrar(S, m) {
   } catch (e) { S.caja.error(chatTextoError(e, "sitio.chat.err_accion")); }
 }
 
+/** Report dialog (chat message/photo, feed comment, person): reason picker + optional note. `tipo`: chat_mensaje | chat_foto | comentario | persona.
+ *  After sending, the server hides that content for this person only; `alTerminar` runs when the thanks dialog closes (the caller removes it from view). */
+function modReportar(tipo, id, alTerminar) {
+  let motivo = "ofensivo";
+  const nota = h("textarea", { class: "coments-caja", rows: "2", maxlength: "500", "aria-label": T("sitio.mod.nota"), placeholder: T("sitio.mod.nota_ph") });
+  const error = h("p", { class: "coments-error", role: "alert" });
+  const enviar = DS.boton(T("sitio.mod.enviar"), { onclick: async () => {
+    enviar.disabled = true;
+    error.textContent = "";
+    try {
+      await chatPost("/api/reportes", { tipo, id: String(id), motivo, nota: nota.value.trim() });
+      d.close();
+      const g = grupoDialogo(T("sitio.mod.gracias_t"), [h("p", {}, T("sitio.mod.gracias_x")), h("div", { class: "botones" }, DS.boton(T("sitio.mod.listo"), { onclick: () => g.close() }))]);
+      g.addEventListener("close", () => { if (alTerminar) alTerminar(); });
+    } catch (e) { error.textContent = chatTextoError(e, "sitio.mod.err"); enviar.disabled = false; }
+  } });
+  const motivos = DS.segmento({ etiqueta: T("sitio.mod.titulo"), modo: "grupo", activo: motivo,
+    opciones: ["ofensivo", "spam", "otro"].map((x) => ({ id: x, texto: T(`sitio.mod.${x}`) })), onCambio: (x) => { motivo = x; } });
+  const d = grupoDialogo(T("sitio.mod.titulo"), [motivos, nota, error,
+    h("div", { class: "botones" }, enviar, DS.boton(T("sitio.ds.cancelar"), { variante: "sec", onclick: () => d.close() }))]);
+}
+
 /** El menú de un mensaje: los emojis y, si se puede, «Borrar» (que pide confirmar). Es un diálogo del sistema de diseño: no se corta en el borde de la lista. */
 function chatMenu(S, m) {
   const cuerpo = m.yo ? [] : [DS.selectorReaccion({ emojis: S.emojis, onElegir: (e) => { d.close(); chatReaccionar(S, m, e); } })];
   if (m.puede_borrar) cuerpo.push(DS.boton(T("sitio.chat.borrar"), { variante: "sec", onclick: () => { d.close(); chatConfirmarBorrar(S, m); } }));
+  if (!m.yo) cuerpo.push(DS.boton(T("sitio.mod.reportar"), { variante: "texto", onclick: () => { d.close(); modReportar(m.foto ? "chat_foto" : "chat_mensaje", m.id, () => chatQuitar(S, m)); } }));
   if (!cuerpo.length) return;
   const d = grupoDialogo(T("sitio.chat.reaccionar"), h("div", { class: "cb-menu" }, cuerpo));
 }

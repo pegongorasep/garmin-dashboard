@@ -92,7 +92,7 @@ def usuario_de_token(db: Session, token: str | None, ahora) -> Usuario | None:
     if t is None or t.expira_acceso <= ahora:
         return None
     u = db.get(Usuario, t.usuario_id)
-    return u if u and u.borrado is None else None
+    return u if u and u.borrado is None and u.suspendido is None else None
 
 
 def revocar(db: Session, token_id: int, usuario_id: int) -> bool:

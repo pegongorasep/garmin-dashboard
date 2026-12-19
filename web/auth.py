@@ -255,7 +255,7 @@ def usuario_de_sesion(db: Session, valor: str | None) -> Usuario | None:
     if fila is None:
         return None
     s, u = fila
-    if s.expira < ahora() or u.borrado is not None:
+    if s.expira < ahora() or u.borrado is not None or u.suspendido is not None:
         return None
     if ahora() - s.ultima_vez > timedelta(hours=1):
         s.ultima_vez, s.expira = ahora(), ahora() + timedelta(days=DIAS_SESION)

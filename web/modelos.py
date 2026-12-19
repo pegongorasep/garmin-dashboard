@@ -44,6 +44,7 @@ class Usuario(Base):
     notificaciones: Mapped[bool | None] = mapped_column()   # R5: el interruptor de la cuenta. None = nunca elegido | True = encendidas | False = apagadas
     verificado: Mapped[datetime | None] = mapped_column()   # primera vez que entró de verdad (código, liga o Google); None = nunca (se limpia a las 24 h, web/cuentas_limpieza.py)
     ve_diseno: Mapped[bool | None] = mapped_column()   # el admin le dio permiso de ver /diseno (None = no; el admin lo ve siempre)
+    suspendido: Mapped[datetime | None] = mapped_column()   # moderation: the admin suspended the account (sessions and tokens stop working); None = active
 
 
 class FotoPerfil(Base):
@@ -632,3 +633,21 @@ class UsoDiario(Base):
     dia: Mapped[date] = mapped_column(sa.Date, index=True)
     evento: Mapped[str] = mapped_column(sa.String(30))
     veces: Mapped[int] = mapped_column(default=1)
+
+
+class Reporte(Base):
+    """Moderation: one person reporting a piece of content or another person. One report per (reporter, kind, target)."""
+    __tablename__ = "reportes"
+    __table_args__ = (sa.UniqueConstraint("reportante_id", "tipo", "objetivo_id", name="uq_reporte_unico"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    reportante_id: Mapped[int] = mapped_column(sa.ForeignKey("usuarios.id"), index=True)
+    tipo: Mapped[str] = mapped_column(sa.String(16))        # chat_mensaje | chat_foto | comentario | persona
+    objetivo_id: Mapped[int] = mapped_column()              # message id, comment id or user id (persona)
+    reportado_id: Mapped[int | None] = mapped_column(sa.ForeignKey("usuarios.id"), index=True)   # author of the content (or the person)
+    grupo_id: Mapped[int | None] = mapped_column()          # group of the chat message, when there is one
+    motivo: Mapped[str] = mapped_column(sa.String(10))      # ofensivo | spam | otro
+    nota: Mapped[str | None] = mapped_column(sa.String(500))
+    creado: Mapped[datetime] = mapped_column(default=ahora, index=True)
+    estado: Mapped[str] = mapped_column(sa.String(10), default="abierto", index=True)   # abierto | descartado | atendido
+    resuelto_por: Mapped[int | None] = mapped_column(sa.ForeignKey("usuarios.id"))
+    resuelto_en: Mapped[datetime | None] = mapped_column()

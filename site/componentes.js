@@ -766,7 +766,7 @@ const DS = (() => {
   /** Comentarios de una actividad: lista, caja con contador y la línea de quién los ve. Solo texto plano (todo entra con nodos de texto,
    *  nunca como HTML). Recibe { max, ayuda, etiquetaCaja, placeholder, enviarTxt, borrarTxt, vacio, onEnviar(texto) → Promise, onBorrar(item) → Promise }.
    *  Devuelve el nodo; `nodo.pintar({ cargando, error, items:[{id, nombre, cuando, texto, puede_borrar}] })` lo llena. */
-  const panelComentarios = ({ max = 280, ayuda, etiquetaCaja, placeholder, enviarTxt, borrarTxt, vacio, cargandoTxt, onEnviar, onBorrar } = {}) => {
+  const panelComentarios = ({ max = 280, ayuda, etiquetaCaja, placeholder, enviarTxt, borrarTxt, vacio, cargandoTxt, onEnviar, onBorrar, reportarTxt, onReportar } = {}) => {
     const lista = h("ul", { class: "coments-lista", "aria-live": "polite" });
     const caja = h("textarea", { class: "coments-caja", rows: "2", maxlength: String(max), "aria-label": etiquetaCaja, placeholder });
     const cuenta = h("span", { class: "coments-cuenta" }, `0/${max}`);
@@ -787,7 +787,8 @@ const DS = (() => {
       lista.replaceChildren(...(cargando ? [h("li", { class: "coments-aviso" }, cargandoTxt)]
         : items.length ? items.map((c) => h("li", { class: "coment" },
           h("div", { class: "coment-cab" }, h("span", { class: "coment-nombre" }, c.nombre), h("span", { class: "coment-cuando" }, c.cuando),
-            c.puede_borrar ? h("button", { type: "button", class: "coment-borrar", "aria-label": `${borrarTxt}: ${c.nombre}`, onclick: () => onBorrar(c) }, borrarTxt) : null),
+            c.puede_borrar ? h("button", { type: "button", class: "coment-borrar", "aria-label": `${borrarTxt}: ${c.nombre}`, onclick: () => onBorrar(c) }, borrarTxt) : null,
+            c.puede_reportar && onReportar ? h("button", { type: "button", class: "coment-borrar", "aria-label": `${reportarTxt}: ${c.nombre}`, onclick: () => onReportar(c) }, reportarTxt) : null),
           h("p", { class: "coment-texto" }, c.texto)))
           : [h("li", { class: "coments-aviso" }, vacio)]));
     };

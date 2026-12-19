@@ -41,11 +41,12 @@ function feedPostComentarios(url, campos) {
 
 function feedComentarios(it, alCambiar) {
   let estado = { cargando: true, items: [], listo: false };
-  const aItems = (r) => r.comentarios.map((c) => ({ id: c.id, texto: c.texto, puede_borrar: c.puede_borrar,
+  const aItems = (r) => r.comentarios.map((c) => ({ id: c.id, texto: c.texto, puede_borrar: c.puede_borrar, puede_reportar: c.puede_reportar,
     nombre: c.mia ? T("sitio.gr.f.yo") : c.nombre || T("sitio.gr.f.alguien"), cuando: feedCuando(c.creado.slice(0, 10)) }));
   const recibir = (r) => { estado = { listo: true, items: aItems(r) }; it.comentarios = r.n; panel.pintar(estado); alCambiar(); };
   const panel = DS.panelComentarios({ max: 280, ayuda: T("sitio.gr.f.com_ayuda"), etiquetaCaja: T("sitio.gr.f.com_caja"), placeholder: T("sitio.gr.f.com_ph"),
-    enviarTxt: T("sitio.gr.f.com_enviar"), borrarTxt: T("sitio.gr.f.com_borrar"), vacio: T("sitio.gr.f.com_vacio"), cargandoTxt: T("sitio.gr.f.com_cargando"),
+    enviarTxt: T("sitio.gr.f.com_enviar"), borrarTxt: T("sitio.gr.f.com_borrar"), reportarTxt: T("sitio.mod.reportar"),
+    onReportar: (c) => modReportar("comentario", c.id, () => { estado = { ...estado, items: estado.items.filter((x) => x.id !== c.id) }; it.comentarios = Math.max(0, (it.comentarios || 1) - 1); panel.pintar(estado); alCambiar(); }), vacio: T("sitio.gr.f.com_vacio"), cargandoTxt: T("sitio.gr.f.com_cargando"),
     onEnviar: async (texto) => recibir(await feedPostComentarios("/api/juntos/comentar", { dueno: String(it.usuario_id), clave: it.clave, texto })),
     onBorrar: async (c) => { try { recibir(await feedPostComentarios("/api/juntos/comentario/borrar", { id: String(c.id) })); } catch (e) { panel.pintar({ ...estado, error: e.message }); } } });
   panel.cargar = async () => {
@@ -141,6 +142,8 @@ function pintarPersona(p) {
     DS.tarjeta({ clase: "ancha" }, DS.cabeceraPersona({ nombre: p.nombre, foto: p.foto, iniciales: personaIniciales(p.nombre), color: p.usuario_id,
       nivel: p.nivel ? T(`sitio.gr.p.nivel.${p.nivel}`) : null, grupos: p.mia ? T("sitio.gr.p.tus_grupos", { grupos: enComun }) : T("sitio.gr.p.en_comun", { grupos: enComun }) })),
   ];
+  if (!p.mia) partes.push(h("div", { class: "acciones ancha" }, DS.boton(T("sitio.mod.reportar_persona"), { variante: "texto", chico: true,
+    onclick: () => modReportar("persona", p.usuario_id, () => { location.hash = personaVolver; }) })));
   let semanaPos = partes.length + 1;   // las actividades van justo después de la semana
   if (p.pausa) partes.push(sec(T("sitio.gr.p.semana_t"), oculto("sitio.gr.p.pausa")));
   else {

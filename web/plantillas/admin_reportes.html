@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% from "componentes.html" import boton, tarjeta %}
+{% block titulo %}{{ t("mod.adm.titulo_pagina") }}{% endblock %}
+{% block clase %}ancha{% endblock %}
+{% block contenido %}
+{% include "_nav.html" %}
+<h1 class="pag-t">{{ t("mod.adm.titulo") }}</h1>
+<p class="pag-s">{{ t("mod.adm.explica") }}</p>
+<div class="acciones">{{ boton(t("adm.uso.volver"), "texto", chico=True, href="/admin") }}</div>
+
+{% for r in reportes %}
+{% call tarjeta(t("mod.adm.tipo." ~ r.tipo) ~ " · " ~ t("mod.motivo." ~ r.motivo)) %}
+<p>{{ t("mod.adm.de", quien=r.reportante.correo if r.reportante else "—", fecha=r.creado) }}</p>
+{% if r.nota %}<p>{{ t("mod.adm.nota") }}: {{ r.nota }}</p>{% endif %}
+{% if r.reportado %}<p>{{ t("mod.adm.sobre", quien=r.reportado.nombre, correo=r.reportado.correo) }}{% if r.reportado.suspendido %} · <b>{{ t("mod.adm.suspendida") }}</b>{% endif %}</p>{% endif %}
+{% if r.tipo != "persona" %}
+  {% if r.contenido.borrado %}<p><i>{{ t("mod.adm.ya_borrado") }}</i></p>
+  {% else %}
+    {% if r.contenido.texto %}<blockquote>{{ r.contenido.texto }}</blockquote>{% endif %}
+    {% if r.contenido.foto %}<p><a href="/admin/reportes/{{ r.id }}/foto" target="_blank" rel="noopener">{{ t("mod.adm.ver_foto") }}</a></p>{% endif %}
+  {% endif %}
+{% endif %}
+<div class="acciones">
+  {% if r.tipo != "persona" and not r.contenido.borrado %}
+  <form method="post" action="/admin/reportes/{{ r.id }}/borrar"><input type="hidden" name="csrf" value="{{ csrf }}">{{ boton(t("mod.adm.borrar"), "sec", chico=True, tipo="submit") }}</form>
+  {% endif %}
+  {% for g in r.grupos %}
+  <form method="post" action="/admin/reportes/{{ r.id }}/sacar"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="grupo_id" value="{{ g.id }}">{{ boton(t("mod.adm.sacar", grupo=g.nombre), "sec", chico=True, tipo="submit") }}</form>
+  {% endfor %}
+  {% if r.reportado and not r.reportado.borrado %}
+    {% if r.reportado.suspendido %}
+    <form method="post" action="/admin/reportes/{{ r.id }}/reactivar"><input type="hidden" name="csrf" value="{{ csrf }}">{{ boton(t("mod.adm.reactivar"), "sec", chico=True, tipo="submit") }}</form>
+    {% else %}
+    <form method="post" action="/admin/reportes/{{ r.id }}/suspender"><input type="hidden" name="csrf" value="{{ csrf }}">{{ boton(t("mod.adm.suspender"), "peligro", chico=True, tipo="submit") }}</form>
+    {% endif %}
+  {% endif %}
+  <form method="post" action="/admin/reportes/{{ r.id }}/descartar"><input type="hidden" name="csrf" value="{{ csrf }}">{{ boton(t("mod.adm.descartar"), "texto", chico=True, tipo="submit") }}</form>
+</div>
+{% endcall %}
+{% else %}
+<p>{{ t("mod.adm.vacio") }}</p>
+{% endfor %}
+{% endblock %}

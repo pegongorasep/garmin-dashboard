@@ -17,6 +17,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from . import avisos, calculo, grupos, grupos_resumen, permisos
+from .moderation.hidden import hidden_for
 from .deps import actual, formulario, get_db, settings as get_settings
 from .modelos import Comentario, MiembroGrupo, ReaccionActividad, Usuario, ahora
 
@@ -141,10 +142,18 @@ def reacciones_de(db: Session, viewer: Usuario, claves: list[str]) -> dict:
     return {k: {e: v[e] for e in EMOJIS if e in v} for k, v in out.items()}
 
 
-def conteo_comentarios(db: Session, claves: list[str]) -> dict[str, int]:
+def conteo_comentarios(db: Session, claves: list[str], viewer_id: int | None = None) -> dict[str, int]:
+    """Comments per activity key; with `viewer_id`, without what that person reported."""
     if not claves:
         return {}
-    filas = db.execute(select(Comentario.clave, sa.func.count()).where(Comentario.clave.in_(claves)).group_by(Comentario.clave)).all()
+    q = select(Comentario.clave, sa.func.count()).where(Comentario.clave.in_(claves))
+    if viewer_id is not None:
+        ocultos = hidden_for(db, viewer_id)
+        if ocultos.comments:
+            q = q.where(Comentario.id.not_in(ocultos.comments))
+        if ocultos.people:
+            q = q.where(Comentario.autor_id.not_in(ocultos.people))
+    filas = db.execute(q.group_by(Comentario.clave)).all()
     return {k: n for k, n in filas}
 
 
@@ -154,7 +163,8 @@ def _comentario_json(db: Session, viewer: Usuario, c: Comentario, nombres: dict,
         nombres[c.autor_id] = grupos.nombre_de(db.get(Usuario, c.autor_id)) if permisos.puede_ver_social(db, viewer, c.autor_id) else ""
     return {"id": c.id, "texto": c.texto, "creado": c.creado.isoformat(timespec="seconds"), "nombre": nombres[c.autor_id],
             "usuario_id": c.autor_id if nombres[c.autor_id] else None, "mia": c.autor_id == viewer.id,
-            "puede_borrar": puede_borrar_comentario(db, viewer, c)}
+            "puede_borrar": puede_borrar_comentario(db, viewer, c),
+            "puede_reportar": c.autor_id != viewer.id and bool(nombres[c.autor_id])}
 
 
 def puede_borrar_comentario(db: Session, quien: Usuario, c: Comentario) -> bool:
@@ -170,6 +180,8 @@ def puede_borrar_comentario(db: Session, quien: Usuario, c: Comentario) -> bool:
 def comentarios_de(db: Session, viewer: Usuario, dueno_id: int, clave: str) -> dict:
     filas = db.scalars(select(Comentario).where(Comentario.clave == clave, Comentario.dueno_id == dueno_id)
                        .order_by(Comentario.id).limit(MAX_POR_ACTIVIDAD)).all()
+    ocultos = hidden_for(db, viewer.id)
+    filas = [c for c in filas if not ocultos.comment(c)]
     nombres: dict = {}
     return {"clave": clave, "n": len(filas), "comentarios": [_comentario_json(db, viewer, c, nombres, set()) for c in filas]}
 
@@ -195,7 +207,8 @@ def feed(db: Session, viewer: Usuario, secret: str, *, antes: str | None = None,
         if activos is None:
             return None
         visibles = [d for d in visibles if d.id in activos and (d.id != viewer.id or d.compartir_actividades)]
-    duenos = [d for d in visibles if persona is None or d.id == persona]
+    ocultos = hidden_for(db, viewer.id).people
+    duenos = [d for d in visibles if (persona is None or d.id == persona) and d.id not in ocultos]
     items: list[dict] = []
     for d in duenos:
         items += actividades_de(db, d, secret, d.id == viewer.id or d.id in coach or bool(d.compartir_plan),
@@ -208,7 +221,7 @@ def feed(db: Session, viewer: Usuario, secret: str, *, antes: str | None = None,
     por_id = {d.id: d for d in duenos}
     con_foto = grupos.con_foto(db, {x["usuario_id"] for x in pagina})
     reac = reacciones_de(db, viewer, [x["clave"] for x in pagina])
-    ncom = conteo_comentarios(db, [x["clave"] for x in pagina])
+    ncom = conteo_comentarios(db, [x["clave"] for x in pagina], viewer.id)
     salida = []
     for x in pagina:
         u = por_id[x["usuario_id"]]

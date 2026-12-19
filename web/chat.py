@@ -15,6 +15,7 @@ import viaje as datos_viaje
 from dashboard import i18n
 
 from . import avisos, fotos_chat, grupos, menciones
+from .moderation.hidden import hidden_for
 from .db import deshacer
 from .deps import actual, formulario, get_db, settings as get_settings
 from .feed import EMOJIS
@@ -165,9 +166,10 @@ def _armar(db: Session, request: Request, usuario: Usuario, gid: int, admin: boo
                 propias.setdefault(mid, set()).add(emoji)
     reacc = {mid: [{"emoji": e, "n": c[e], "mia": e in propias.get(mid, set())} for e in EMOJIS if e in c] for mid, c in cuenta.items()}
     noms = menciones.nombres(db, gid, set().union(*(menciones.ids_de(m.texto) for m in filas if m.tipo == "persona" and not m.borrado)))
+    ocultos = hidden_for(db, usuario.id)   # what this person reported: gone for them only
     salida = []
     for m in filas:
-        if m.tipo == "auto" and m.autor_id in pausados:
+        if (m.tipo == "auto" and m.autor_id in pausados) or ocultos.message(m):
             continue
         j = _json(request, usuario, admin, m, autores, fotos, reacc, noms)
         if j is not None:
@@ -360,6 +362,14 @@ def api_silenciar(gid: int, form=Depends(formulario), usuario=Depends(actual), d
     return {"silenciado": miembro.chat_silenciado}
 
 
+def borrar_mensaje(db: Session, m: ChatMensaje) -> None:
+    """Deletes a message (and its photo object after the commit). The caller commits; also used by the moderation queue."""
+    fotos_chat.pedir_borrar(db, m.grupo_id, m.foto_clave)   # se borra el objeto tras el commit
+    m.foto_clave = None
+    m.borrado, m.texto = True, None   # de un automático se conserva `dato` fuera de vista; la clave sigue ocupada (no vuelve a salir)
+    db.execute(sa.delete(ChatReaccion).where(ChatReaccion.mensaje_id == m.id))
+
+
 @router.post("/api/grupos/{gid}/chat/{mid}/borrar")
 def api_borrar(gid: int, mid: int, request: Request, form=Depends(formulario), usuario=Depends(actual), db: Session = Depends(get_db)):
     err, miembro = _entrada(db, usuario, gid)
@@ -371,10 +381,7 @@ def api_borrar(gid: int, mid: int, request: Request, form=Depends(formulario), u
     admin = miembro.rol == "admin"
     if not (admin or (m.tipo == "persona" and m.autor_id == usuario.id)):
         return _err(request, "no_puedes", 403)
-    fotos_chat.pedir_borrar(db, gid, m.foto_clave)   # se borra el objeto tras el commit
-    m.foto_clave = None
-    m.borrado, m.texto = True, None   # de un automático se conserva `dato` fuera de vista; la clave sigue ocupada (no vuelve a salir)
-    db.execute(sa.delete(ChatReaccion).where(ChatReaccion.mensaje_id == m.id))
+    borrar_mensaje(db, m)
     db.commit()
     return {"id": m.id, "borrado": True}
 
@@ -385,7 +392,7 @@ def api_reaccion(gid: int, mid: int, request: Request, form=Depends(formulario),
     if err is not None:
         return err
     m = _mensaje(db, gid, mid)
-    if m is None or m.borrado or m.tipo != "persona":
+    if m is None or m.borrado or m.tipo != "persona" or hidden_for(db, usuario.id).message(m):
         return _err(request, "no_encontrado", 404)
     if m.autor_id == usuario.id:
         return _err(request, "propio", 400)

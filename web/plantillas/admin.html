@@ -152,6 +152,11 @@
 <div class="acciones">{{ boton(t("adm.uso.abrir"), "texto", chico=True, href="/admin/uso") }}</div>
 {% endcall %}
 
+{% call tarjeta(t("mod.adm.titulo")) %}
+<p>{{ t("mod.adm.nota_panel") }}</p>
+<div class="acciones">{{ boton(t("mod.adm.abrir"), "texto", chico=True, href="/admin/reportes") }}</div>
+{% endcall %}
+
 {% call tarjeta(t("sim.titulo")) %}
 <p>{{ t("admin.simulador_nota") }}</p>
 <div class="acciones">{{ boton(t("sim.abrir"), "texto", chico=True, href="/admin/simulador") }}</div>

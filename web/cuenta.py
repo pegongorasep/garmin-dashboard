@@ -14,7 +14,7 @@ from .deps import actual, formulario, get_db, render
 from .sources import store as sources_store
 from .modelos import (ActivityHeartRate, RestingHeartRate, SourceDiagnostic, RutaSalida, ChatMensaje, ChatReaccion, ActividadManual, FotoPerfil, Logro, Ajustes, CacheData, Cambio, ClienteOAuth, CodigoOAuth, Coach, Consentimiento, DatoGarmin, InBody,
                       CodigoLogin, Invitacion, LigaLogin, Plan, Sesion, CuentaBorrada, Subida, TokenOAuth, Usuario, AvisoOculto, Sincronizacion,
-                      NotificacionApagada, NotificacionEnviada, SuscripcionPush, Dispositivo, Lectura, LecturaInbody, FormatoVisto, PasoLugar, Premio, PremioKm, Sello, UsoDiario, VestuarioPuesto, Viaje, ViajeTramo)
+                      NotificacionApagada, NotificacionEnviada, SuscripcionPush, Dispositivo, Lectura, LecturaInbody, FormatoVisto, PasoLugar, Premio, PremioKm, Reporte, Sello, UsoDiario, VestuarioPuesto, Viaje, ViajeTramo)
 
 PALABRA = "BORRAR"
 
@@ -83,6 +83,8 @@ def datos_de(db: Session, u: Usuario) -> dict[str, object]:
                                                                         ChatMensaje.borrado.is_(False)).order_by(ChatMensaje.id))],
                       "reacciones": [{"mensaje": r.mensaje_id, "emoji": r.emoji, "fecha": _fecha(r.creada)} for r in
                                      db.scalars(select(ChatReaccion).where(ChatReaccion.usuario_id == u.id).order_by(ChatReaccion.id))]},
+        "reportes.json": [{"tipo": r.tipo, "motivo": r.motivo, "nota": r.nota, "fecha": _fecha(r.creado), "estado": r.estado} for r in
+                          db.scalars(select(Reporte).where(Reporte.reportante_id == u.id).order_by(Reporte.id))],
         "viaje.json": _viaje_json(db, u),
         "uso.json": _uso(db, u),
         "conexiones_ia.json": [{"nombre": n, "creada": _fecha(t.creado), "ultimo_uso": _fecha(t.ultimo_uso)} for t, n in conex],
@@ -141,6 +143,8 @@ def borrar_cuenta(db: Session, u: Usuario, registrar: bool = True) -> None:
     grupos.quitar_de_todos(db, uid)
     viaje_estado.borrar_viaje(db, uid)
     db.execute(sa.delete(Invitacion).where(Invitacion.creada_por == uid))
+    db.execute(sa.update(Reporte).where(Reporte.resuelto_por == uid).values(resuelto_por=None))
+    db.execute(sa.delete(Reporte).where(sa.or_(Reporte.reportante_id == uid, Reporte.reportado_id == uid)))   # made by the person, or about them
     salidas.borrar_rutas_de(db, uid)
     for modelo in (CacheData, LigaLogin, CodigoLogin, Sesion, Consentimiento, DatoGarmin, FotoPerfil, Subida, Ajustes, Plan, InBody, ActividadManual,
                    AvisoOculto, Sincronizacion, Logro, SuscripcionPush, Dispositivo, NotificacionApagada, NotificacionEnviada, Lectura, LecturaInbody, FormatoVisto, VestuarioPuesto, Premio, PremioKm, UsoDiario, RestingHeartRate, SourceDiagnostic):
