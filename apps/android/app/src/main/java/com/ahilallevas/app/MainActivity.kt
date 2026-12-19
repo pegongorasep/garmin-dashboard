@@ -94,6 +94,7 @@ class MainActivity : ComponentActivity() {
         ServicioPush.crearCanal(applicationContext)
         if (savedInstanceState == null) destinoAviso = Push.destino(intent?.getStringExtra(Push.EXTRA_URL), BuildConfig.BASE_URL)
         SubidaSalida.reencolarPendientes(applicationContext)
+        com.ahilallevas.app.sources.Sources.onAppOpen(applicationContext)
         GpsRulesStore.refresh(applicationContext)
         // Proceso muerto con una salida a medias (p. ej. se reinstaló la app): se ofrece Seguir / Terminar.
         if (savedInstanceState == null && SalidaCurso.actual == null && almacen.leer() != null &&

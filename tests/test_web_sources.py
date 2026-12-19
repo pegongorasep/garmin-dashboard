@@ -135,3 +135,23 @@ def test_export_and_account_delete(web_ctx):
         cuenta.borrar_cuenta(db, u)
         for m in (ActividadManual, ActivityHeartRate, RestingHeartRate, SourceDiagnostic):
             assert db.scalar(select(m)) is None
+
+
+def test_avisar_lists_only_new_visible_runs_and_walks(web_ctx, monkeypatch):
+    from web import avisos
+    monkeypatch.setattr(avisos, "avisar_actividad", lambda db, request, u, acts: None)
+    uid, cl = listo(web_ctx)
+    r = send(cl, body(act("a", fc=[[0, 100], [60, 140]]), act("w", tipo="caminar", distancia_m=2340, inicio="2026-11-26T07:00:00-06:00", fin="2026-11-26T07:30:00-06:00"),
+                      act("g", tipo="gimnasio", distancia_m=None, inicio="2026-11-23T07:00:00-06:00", fin="2026-11-23T07:30:00-06:00")))
+    assert r.status_code == 200, r.text
+    assert r.json()["avisar"] == [{"tipo": "correr", "km": 5.0}, {"tipo": "caminar", "km": 2.3}]
+    assert send(cl, body(act("a", distancia_m=5100, fc=[[0, 100], [60, 140]]))).json()["avisar"] == []   # rewrite: no notice
+    # an outing from the ▶ button of the same minutes with heart rate wins over a phone-source row without it: hidden, no notice
+    from datetime import datetime
+    from web.modelos import ActividadManual
+    with web_ctx.sesiones() as db:
+        db.add(ActividadManual(usuario_id=uid, fecha=datetime(2026, 11, 22).date(), tipo="correr", distancia_m=5000, duracion_s=1800, origen="app",
+                               source_id="o1", inicio=datetime(2026, 11, 22, 13, 0), fin=datetime(2026, 11, 22, 13, 30), fc_prom=150, zona="America/Mexico_City"))
+        db.commit()
+    r = send(cl, body(act("late", inicio="2026-11-22T07:00:00-06:00", fin="2026-11-22T07:30:00-06:00", fc_prom=None, fc_max=None)))
+    assert r.status_code == 200 and r.json()["nuevas"] == 1 and r.json()["avisar"] == []

@@ -55,4 +55,6 @@ def upload(request: Request, db=Depends(get_db)):
             for f in fresh if f is not None and not f.oculta and f.distancia_m and f.tipo in ("correr", "caminar")]
     if news:
         avisos.avisar_actividad(db, request, u, news)
-    return {**counts, "borradas": deleted, "reposo": len(v["reposo"])}
+    # Visible new runs/walks of this batch: the app shows its own «your run arrived» notice for each.
+    notice = [{"tipo": n["clase"], "km": round(n["km"], 1)} for n in news]
+    return {**counts, "borradas": deleted, "reposo": len(v["reposo"]), "avisar": notice}

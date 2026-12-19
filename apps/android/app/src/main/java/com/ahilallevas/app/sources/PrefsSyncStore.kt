@@ -1,0 +1,39 @@
+package com.ahilallevas.app.sources
+
+import android.content.Context
+import org.json.JSONArray
+import java.time.Instant
+
+/** [SyncStore] in app-private SharedPreferences. The Health Connect token is not a secret; the data it points to never leaves Health Connect. */
+class PrefsSyncStore(context: Context) : SyncStore {
+    private val prefs = context.getSharedPreferences("sources_hc", Context.MODE_PRIVATE)
+
+    override var connected: Boolean
+        get() = prefs.getBoolean("connected", false)
+        set(v) = prefs.edit().putBoolean("connected", v).apply()
+    override var token: String?
+        get() = prefs.getString("token", null)
+        set(v) = prefs.edit().putString("token", v).apply()
+    override var tokenKinds: String?
+        get() = prefs.getString("token_kinds", null)
+        set(v) = prefs.edit().putString("token_kinds", v).apply()
+    override var sentIds: List<String>
+        get() = prefs.getString("sent_ids", null)?.let { s -> JSONArray(s).let { a -> List(a.length()) { a.getString(it) } } } ?: emptyList()
+        set(v) = prefs.edit().putString("sent_ids", JSONArray(v).toString()).apply()
+    override var rescanSince: Instant?
+        get() = instant("rescan_since")
+        set(v) = putInstant("rescan_since", v)
+    override var lastSuccess: Instant?
+        get() = instant("last_success")
+        set(v) = putInstant("last_success", v)
+    override var lastError: String?
+        get() = prefs.getString("last_error", null)
+        set(v) = prefs.edit().putString("last_error", v).apply()
+    override var lastReportedError: String?
+        get() = prefs.getString("last_reported_error", null)
+        set(v) = prefs.edit().putString("last_reported_error", v).apply()
+
+    private fun instant(key: String): Instant? = if (prefs.contains(key)) Instant.ofEpochMilli(prefs.getLong(key, 0)) else null
+    private fun putInstant(key: String, v: Instant?) =
+        prefs.edit().apply { if (v == null) remove(key) else putLong(key, v.toEpochMilli()) }.apply()
+}

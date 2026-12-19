@@ -1,0 +1,224 @@
+package com.ahilallevas.app.sources
+
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import org.json.JSONArray
+import org.json.JSONObject
+import java.time.Duration
+import java.time.Instant
+import java.time.ZoneId
+
+/** A new visible run or walk the server reported in the upload response (`avisar`). */
+data class NewActivity(val type: String, val km: Double)
+
+sealed class UploadResult {
+    data class Ok(val notices: List<NewActivity>) : UploadResult()
+    /** Network, server, rate limit or expired session: try again later, keep everything. */
+    data class Retry(val code: String) : UploadResult()
+    /** The server refused this body (4xx other than 401/429). */
+    data class Rejected(val code: String) : UploadResult()
+}
+
+fun interface Uploader {
+    suspend fun upload(body: JSONObject): UploadResult
+}
+
+fun interface Notifier {
+    fun show(items: List<NewActivity>)
+}
+
+/** What survives between runs. The real one is [PrefsSyncStore]. */
+interface SyncStore {
+    var connected: Boolean
+    var token: String?
+    /** The record kinds the stored token was taken for. */
+    var tokenKinds: String?
+    var sentIds: List<String>
+    /** Re-read sessions modified since this instant (set after an expired token or a permission change). */
+    var rescanSince: Instant?
+    var lastSuccess: Instant?
+    var lastError: String?
+    var lastReportedError: String?
+
+    fun reset() {
+        token = null; tokenKinds = null; sentIds = emptyList(); rescanSince = null; lastSuccess = null; lastError = null; lastReportedError = null
+    }
+}
+
+data class DeviceInfo(val appVersion: String, val android: Int, val model: String)
+
+sealed class RunResult {
+    object NotConnected : RunResult()
+    data class Failed(val code: String) : RunResult()
+    data class Done(val sent: Int, val deleted: Int, val resting: Int) : RunResult()
+}
+
+/**
+ * One sync run (docs/PLAN_FUENTES.md, F4): read what changed in Health Connect since the stored token, convert it and upload.
+ * The token only moves forward after every batch got a 2xx, so a failed run reads the same changes again (the server is idempotent).
+ */
+class SourceSync(
+    private val hc: HcGateway,
+    private val store: SyncStore,
+    private val uploader: Uploader,
+    private val notifier: Notifier,
+    private val device: DeviceInfo,
+    private val zone: () -> ZoneId = { ZoneId.systemDefault() },
+    private val now: () -> Instant = { Instant.now() },
+) {
+    private class Pending(
+        val sessions: LinkedHashMap<String, HcSession> = LinkedHashMap(),
+        val series: MutableList<HcChange.SeriesUpsert> = mutableListOf(),
+        val resting: MutableList<HcResting> = mutableListOf(),
+        val deleted: LinkedHashSet<String> = LinkedHashSet(),
+    )
+
+    suspend fun run(): RunResult = lock.withLock { runLocked() }
+
+    private suspend fun runLocked(): RunResult {
+        if (!store.connected) return RunResult.NotConnected
+        val previousError = store.lastError
+        val result = try {
+            attempt(previousError)
+        } catch (e: Exception) {
+            RunResult.Failed(errorCode(e))
+        }
+        if (result is RunResult.Failed) store.lastError = result.code
+        return result
+    }
+
+    private suspend fun attempt(previousError: String?): RunResult {
+        if (!hc.available()) return RunResult.Failed("hc_unavailable")
+        val granted = hc.granted()
+        val kinds = Permissions.kindsOf(granted)
+        if (Kind.SESSION !in kinds) return RunResult.Failed("no_permission")
+        val background = Permissions.BACKGROUND in granted
+        val t = now()
+        val kindsKey = kinds.map { it.name }.sorted().joinToString(",")
+        val stored = store.token
+        if (stored == null) {   // first run after connecting: from now on only, no history
+            store.token = hc.newToken(kinds)
+            store.tokenKinds = kindsKey
+            store.lastSuccess = t
+            store.rescanSince = null
+            val diag = Diagnostics.build(device, granted, background, emptyList(), previousError)
+            send(JSONObject().put("fuente", "hc").put("diagnostico", JSONObject(diag)))
+            return RunResult.Done(0, 0, 0)
+        }
+        var token: String = stored
+        var rescan = store.rescanSince
+        val since = store.lastSuccess ?: t
+        if (store.tokenKinds != kindsKey) {   // permissions changed: the old token does not cover the new kinds
+            rescan = rescan ?: since
+            token = hc.newToken(kinds)
+            store.token = token; store.tokenKinds = kindsKey; store.rescanSince = rescan
+        }
+        val pending = Pending()
+        var pages = 0
+        while (pages++ < MAX_PAGES) {
+            val page = hc.changes(token)
+            if (page.expired) {   // the gap is lost: new token now, and sessions modified since the last good run are re-read
+                rescan = rescan ?: since
+                token = hc.newToken(kinds)
+                store.token = token; store.tokenKinds = kindsKey; store.rescanSince = rescan
+                break
+            }
+            collect(page.changes, pending)
+            token = page.next
+            if (!page.hasMore) break
+        }
+        if (rescan != null) {
+            val from = maxOf(rescan, t.minus(Duration.ofDays(MAX_RESCAN_DAYS)))
+            hc.sessionsModifiedSince(from, t).forEach { pending.sessions[it.id] = it }
+            if (Kind.RESTING in kinds) pending.resting += hc.restingSince(from, t)
+        }
+        for (s in pending.series.flatMap { hc.sessionsOverlapping(it.origin, it.from, it.to) }) pending.sessions[s.id] = s
+        pending.deleted.removeAll(pending.sessions.keys)
+
+        val z = zone()
+        val activities = pending.sessions.values.sortedBy { it.start }.mapNotNull { s ->
+            val distance = if (Kind.DISTANCE in kinds) hc.distanceM(s) else null
+            val samples = if (Kind.HEART_RATE in kinds) hc.heartSamples(s) else emptyList()
+            StandardConverter.activity(s, distance, samples, z, t)
+        }
+        val sent = store.sentIds.toSet()
+        val deleted = pending.deleted.filter { it in sent }
+        val resting = StandardConverter.resting(pending.resting, z).takeLast(MAX_RESTING)
+
+        val errorChanged = previousError != null && previousError != store.lastReportedError
+        if (activities.isEmpty() && deleted.isEmpty() && resting.isEmpty() && !errorChanged) {
+            finish(token, emptyList(), emptyList())
+            return RunResult.Done(0, 0, 0)
+        }
+        val diag = Diagnostics.build(device, granted, background, activities, previousError)
+        var uploaded = emptyList<StdActivity>()
+        var first = true
+        val chunks = activities.chunked(BATCH).ifEmpty { listOf(emptyList()) }
+        for (chunk in chunks) {
+            val body = JSONObject().put("fuente", "hc").put("actividades", JSONArray(chunk.map { it.json() }))
+            if (first) {
+                body.put("borradas", JSONArray(deleted)).put("reposo", JSONArray(resting)).put("diagnostico", JSONObject(diag))
+                first = false
+            }
+            when (val r = send(body)) {
+                is UploadResult.Ok -> uploaded = uploaded + chunk
+                is UploadResult.Retry -> return RunResult.Failed(r.code)
+                is UploadResult.Rejected -> {
+                    // One bad item must not block the rest forever: send them one by one and drop the refused ones.
+                    store.lastError = r.code
+                    if (chunk.size > 1) {
+                        for (one in chunk) {
+                            when (val r1 = send(JSONObject().put("fuente", "hc").put("actividades", JSONArray().put(one.json())))) {
+                                is UploadResult.Ok -> uploaded = uploaded + one
+                                is UploadResult.Retry -> return RunResult.Failed(r1.code)
+                                is UploadResult.Rejected -> store.lastError = r1.code
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        store.lastReportedError = store.lastError ?: previousError
+        finish(token, uploaded, deleted)
+        return RunResult.Done(uploaded.size, deleted.size, resting.size)
+    }
+
+    private fun collect(changes: List<HcChange>, p: Pending) {
+        for (c in changes) when (c) {
+            is HcChange.SessionUpsert -> p.sessions[c.session.id] = c.session
+            is HcChange.SeriesUpsert -> p.series += c
+            is HcChange.RestingUpsert -> p.resting += c.resting
+            is HcChange.Deleted -> p.deleted += c.recordId
+        }
+    }
+
+    private suspend fun send(body: JSONObject): UploadResult {
+        val r = uploader.upload(body)
+        if (r is UploadResult.Ok && r.notices.isNotEmpty()) notifier.show(r.notices)   // right away: a retry will not report them again
+        return r
+    }
+
+    /** Everything went through: move the token forward (it is already in `store` when it was just taken). */
+    private fun finish(token: String, uploaded: List<StdActivity>, deleted: List<String>) {
+        store.token = token
+        store.sentIds = (store.sentIds.filter { it !in deleted } + uploaded.map { it.id }).distinct().takeLast(MAX_SENT)
+        store.rescanSince = null
+        store.lastSuccess = now()
+        if (store.lastError != null && store.lastError == store.lastReportedError) store.lastError = null
+    }
+
+    private fun errorCode(e: Exception): String = when (e) {
+        is SecurityException -> "security"
+        is java.io.IOException -> "io"
+        else -> e.javaClass.simpleName.take(40).ifEmpty { "error" }
+    }
+
+    companion object {
+        const val BATCH = 20
+        const val MAX_PAGES = 50
+        const val MAX_RESCAN_DAYS = 30L
+        const val MAX_RESTING = 400
+        const val MAX_SENT = 1000
+        private val lock = Mutex()   // the periodic worker and the «app opened» run never overlap
+    }
+}

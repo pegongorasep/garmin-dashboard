@@ -1,0 +1,103 @@
+package com.ahilallevas.app.sources
+
+import org.json.JSONArray
+import org.json.JSONObject
+import java.time.Duration
+import java.time.Instant
+import java.time.ZoneId
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
+
+/** One activity in the standard upload format (web/sources/standard.py). */
+data class StdActivity(
+    val id: String,
+    val start: String,
+    val end: String,
+    val zone: String,
+    val type: String,
+    val distanceM: Long?,
+    val durationS: Long,
+    val app: String,
+    val hrAvg: Int?,
+    val hrMax: Int?,
+    /** (seconds since the start, bpm). */
+    val hr: List<Pair<Long, Int>>,
+) {
+    fun json(): JSONObject = JSONObject().apply {
+        put("id", id)
+        put("inicio", start)
+        put("fin", end)
+        put("zona", zone)
+        put("tipo", type)
+        put("distancia_m", distanceM ?: JSONObject.NULL)
+        put("duracion_s", durationS)
+        put("app", app)
+        put("fc_prom", hrAvg ?: JSONObject.NULL)
+        put("fc_max", hrMax ?: JSONObject.NULL)
+        if (hr.isNotEmpty()) put("fc", JSONArray().also { a -> hr.forEach { (t, b) -> a.put(JSONArray().put(t).put(b)) } })
+    }
+
+    /** Heart rate samples per minute of the session (for the diagnostic). */
+    fun hrPerMinute(): Double? =
+        if (hr.isEmpty() || durationS <= 0) null else hr.size / (durationS / 60.0)
+}
+
+/** Pure conversion from Health Connect data to the standard format. Every rule mirrors the server validation: one bad item would reject the batch. */
+object StandardConverter {
+    const val MAX_SAMPLES = 20_000
+    const val MIN_BPM = 25L
+    const val MAX_BPM = 250L
+    const val MAX_DURATION_S = 24 * 3600L
+    const val MAX_DISTANCE_M = 1_000_000.0
+    const val MAX_APP = 100
+    const val MAX_ID = 128
+    private val NEEDS_DISTANCE = setOf("correr", "caminar")
+
+    /** Null = the session cannot be sent (no distance for a run/walk, absurd length, future...). */
+    fun activity(s: HcSession, distanceM: Double?, samples: List<HrSample>, zone: ZoneId, now: Instant): StdActivity? {
+        val span = Duration.between(s.start, s.end).seconds
+        if (span <= 0 || span > MAX_DURATION_S || s.start.isAfter(now.plus(Duration.ofHours(23))) || s.id.isBlank() || s.id.length > MAX_ID) return null
+        val type = ExerciseTypes.typeKey(s.exerciseType)
+        val distance = distanceM?.takeIf { it > 0 && it <= MAX_DISTANCE_M }?.let { Math.round(it) }
+        if (type in NEEDS_DISTANCE && (distance == null || distance <= 0)) return null
+        val points = heartPoints(samples, s.start, s.end)
+        val bpm = points.map { it.second }
+        return StdActivity(
+            id = s.id,
+            start = iso(s.start, s.startOffset, zone),
+            end = iso(s.end, s.endOffset, zone),
+            zone = zone.id,
+            type = type,
+            distanceM = distance,
+            durationS = span,
+            app = s.origin.take(MAX_APP),
+            hrAvg = if (bpm.isEmpty()) null else Math.round(bpm.average()).toInt(),
+            hrMax = bpm.maxOrNull(),
+            hr = points,
+        )
+    }
+
+    /** Samples inside the session, valid bpm only, sorted, one per second at most, thinned to the server limit. */
+    fun heartPoints(samples: List<HrSample>, start: Instant, end: Instant): List<Pair<Long, Int>> {
+        val inside = samples.asSequence()
+            .filter { it.bpm in MIN_BPM..MAX_BPM && !it.time.isBefore(start) && !it.time.isAfter(end) }
+            .map { Duration.between(start, it.time).seconds to it.bpm.toInt() }
+            .sortedBy { it.first }
+            .distinctBy { it.first }
+            .toList()
+        if (inside.size <= MAX_SAMPLES) return inside
+        val step = (inside.size + MAX_SAMPLES - 1) / MAX_SAMPLES
+        return inside.filterIndexed { i, _ -> i % step == 0 }
+    }
+
+    /** Daily resting heart rate: the last valid reading of each local day. */
+    fun resting(records: List<HcResting>, zone: ZoneId): List<JSONObject> =
+        records.filter { it.bpm in MIN_BPM..MAX_BPM }
+            .groupBy { it.time.atZone(it.offset ?: zone.rules.getOffset(it.time)).toLocalDate() }
+            .map { (day, list) -> JSONObject().put("fecha", day.toString()).put("bpm", list.maxByOrNull { it.time }!!.bpm) }
+            .sortedBy { it.getString("fecha") }
+
+    fun iso(t: Instant, offset: ZoneOffset?, zone: ZoneId): String =
+        t.truncatedTo(ChronoUnit.SECONDS).atOffset(offset ?: zone.rules.getOffset(t)).format(DateTimeFormatter.ISO_OFFSET_DATE_TIME)
+}

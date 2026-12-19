@@ -47,3 +47,10 @@ Sonda para ver qué escribe Garmin Connect en Health Connect (`docs/REQUISITOS_F
 3. Toca **Pedir permisos** y acepta todo (incluido el historial); luego **Leer**.
 4. Sale el reporte: permisos, sesiones de 60 días (distancia, FC, ruta, retraso) y FC en reposo de 14 días. **Copiar** lo manda al portapapeles para pegarlo en el chat.
 Si Health Connect no está instalado o necesita actualizarse, la pantalla lo dice. Para promoverla a la app, mueve `HealthConnectProbe.kt` a `src/main/.../sources`.
+
+## Health Connect (F4a, `docs/PLAN_FUENTES.md`)
+Paquete `com.ahilallevas.app.sources` (en `src/main`; la sonda de arriba sigue solo en debug hasta F4b). Lee Health Connect por *changes token* **solo desde que la persona conecta** (sin historial), convierte las sesiones a la actividad estándar y las sube a `POST /api/app/actividades` (`docs/CONTRATO_APP.md`).
+- API para la pantalla (F4b): `Sources.isAvailable(ctx)`, `Permissions.ALL` (los permisos que se piden), `Sources.connect(ctx)` (tras dar permisos: guarda la marca, programa el trabajo), `Sources.disconnect(ctx)`, `Sources.isConnected(ctx)`. `MainActivity` llama `Sources.onAppOpen` al abrir.
+- `SourceSync` (motor, probado en la JVM con un Health Connect falso), `StandardConverter` (puro), `ExerciseTypes` (tipo de Health Connect a clave del servidor; lo desconocido es `otra`), `HealthConnectSource` (la lectura real), `PrefsSyncStore`, `Sources.kt` (`SourcesWorker`: cada 15 min con red + una vez al abrir), `ActivityNotifier` («Llegó tu corrida: 5.2 km»).
+- Cada lote lleva un diagnóstico sin datos personales (`diagnostico-fuentes <correo>` en el CLI de la web lo lista).
+- Manifiesto: permisos de lectura (ejercicio, distancia, FC, FC en reposo y lectura en segundo plano), el filtro `ACTION_SHOW_PERMISSIONS_RATIONALE` en `MainActivity` y el alias `ViewPermissionUsageActivity` (Android 14).

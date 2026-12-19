@@ -89,4 +89,6 @@
     <string name="salida_buscando_gps">Buscando GPS…</string>
     <string name="salida_listo_sin_permiso">Falta el permiso de ubicación</string>
     <string name="salida_dar_permiso">Dar permiso de ubicación</string>
+    <string name="sources_llego_corrida">Llegó tu corrida: %1$s km</string>
+    <string name="sources_llego_caminata">Llegó tu caminata: %1$s km</string>
 </resources>

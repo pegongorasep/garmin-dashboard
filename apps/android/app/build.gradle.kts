@@ -110,8 +110,7 @@ dependencies {
     implementation(libs.androidx.webkit)
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.messaging)
-    // E1 probe (docs/REQUISITOS_FUENTES.md): Health Connect lives only in the debug build.
-    debugImplementation(libs.health.connect)
+    implementation(libs.health.connect)
     testImplementation(libs.junit)
     testImplementation("org.json:json:20240303") // org.json real (en la JVM el de Android es un molde)
 }

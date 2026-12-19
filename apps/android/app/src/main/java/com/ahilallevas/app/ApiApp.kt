@@ -28,6 +28,13 @@ data class SalidaServidor(
     val actividadId: Long,
 )
 
+/** Result of an activity batch upload. */
+sealed class SubidaActividades {
+    data class Ok(val avisos: List<Pair<String, Double>>) : SubidaActividades()
+    data class Reintentar(val codigo: String) : SubidaActividades()
+    data class Rechazada(val codigo: String) : SubidaActividades()
+}
+
 data class RespuestaHttp(val codigo: Int, val cuerpo: String)
 
 /** Transporte: método, URL completa, cuerpo JSON (o null). Se cambia en las pruebas. */
@@ -109,6 +116,29 @@ class ApiApp(private val base: String, private val transporte: Transporte) {
     fun reglasGps(): Resultado<OutingRules> =
         llamar("GET", "/api/app/gps", null) { j -> GpsRulesJson.parse(j) }
 
+    /**
+     * Standard activity batch (`POST /api/app/actividades`, web/sources/standard.py); cookie `sesion` in the transport.
+     * Tells apart what a retry can fix (network, 429, 5xx, expired session) from a refused body (422, 413...).
+     */
+    fun subirActividades(cuerpo: JSONObject): SubidaActividades {
+        val r = try {
+            transporte.enviar("POST", base.trimEnd('/') + "/api/app/actividades", cuerpo.toString())
+        } catch (e: java.io.IOException) {
+            return SubidaActividades.Reintentar("red")
+        }
+        return when {
+            r.codigo in 200..299 -> try {
+                SubidaActividades.Ok(avisosDe(if (r.cuerpo.isBlank()) JSONObject() else JSONObject(r.cuerpo)))
+            } catch (e: org.json.JSONException) {
+                SubidaActividades.Reintentar("respuesta")
+            }
+            r.codigo == 401 || r.codigo == 403 -> SubidaActividades.Reintentar("sesion")
+            r.codigo == 429 -> SubidaActividades.Reintentar("limite")
+            r.codigo in 400..499 -> SubidaActividades.Rechazada("http_${r.codigo}_" + (try { JSONObject(r.cuerpo).optString("error") } catch (e: Exception) { "" }).take(20))
+            else -> SubidaActividades.Reintentar("http_${r.codigo}")
+        }
+    }
+
     private fun <T : Any> llamar(
         metodo: String,
         ruta: String,
@@ -150,6 +180,16 @@ class ApiApp(private val base: String, private val transporte: Transporte) {
                 tipo = tipo,
                 actividadId = j.optLong("actividad_id", 0),
             )
+        }
+
+        /** `avisar` of the upload response: [{tipo, km}] of the new visible runs and walks. */
+        fun avisosDe(j: JSONObject): List<Pair<String, Double>> {
+            val a = j.optJSONArray("avisar") ?: return emptyList()
+            return (0 until a.length()).mapNotNull { i ->
+                val o = a.optJSONObject(i) ?: return@mapNotNull null
+                val tipo = o.optString("tipo")
+                if (tipo != "correr" && tipo != "caminar") null else tipo to o.optDouble("km", 0.0)
+            }
         }
 
         fun paqueteDe(j: JSONObject): PaqueteMonito? {
