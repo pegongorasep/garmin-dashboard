@@ -46,6 +46,10 @@ privacidad actualizada. Empezar en cuanto F4 tenga una versión que mandar a pru
 
 **F6. iOS** (cuando esté la cuenta de Apple): mismo módulo con HealthKit en `AhiCore`, misma corrida estándar.
 
+**F7. Congelar y luego quitar el tubo** (después de F4 y F6): cuando salgan las dos apps, el repo-tubo deja de
+ofrecerse a gente nueva (quien lo tiene lo conserva); cuando nadie dependa de él, se borra (tubo, Personal API key,
+GitHub App, plantilla). `/reloj` de Pedro no depende del tubo.
+
 ## Decisiones de Pedro (2026-12-19)
 
 1. FC máxima por edad: Tanaka (208 − 0.7 × edad) para todos, también para quien hoy usa el método «edad».
