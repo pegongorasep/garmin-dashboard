@@ -10,7 +10,7 @@ from .. import avisos
 from ..app_nativa import _dueno, _error, _permite, _sin_sesion
 from ..deps import cuerpo, get_db
 from ..modelos import ahora
-from . import standard, store
+from . import dedupe, standard, store
 
 router = APIRouter()
 
@@ -50,6 +50,7 @@ def upload(request: Request, db=Depends(get_db)):
     if v["diagnostico"]:
         store.add_diagnostic(db, u.id, source, v["diagnostico"] | {"recibido": ahora().isoformat(timespec="seconds")})
     db.commit()
+    dedupe.hide_duplicates(db, u.id)   # before the notices: a hidden new row must not notify
     news = [{"clave": f"m{f.id}", "fecha": f.fecha, "clase": f.tipo, "km": f.distancia_m / 1000}
             for f in fresh if f is not None and not f.oculta and f.distancia_m and f.tipo in ("correr", "caminar")]
     if news:

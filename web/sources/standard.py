@@ -70,6 +70,15 @@ def _samples(raw, duration_s: float) -> list | None:
     return out
 
 
+def _offset_zone(start: datetime) -> str | None:
+    """A fixed-offset IANA name («Etc/GMT+6» is UTC-6) for a whole-hour offset; None otherwise."""
+    minutes = round(start.utcoffset().total_seconds() / 60)
+    if minutes % 60:
+        return None
+    hours = minutes // 60
+    return "UTC" if hours == 0 else f"Etc/GMT{-hours:+d}" if -12 <= hours <= 14 else None
+
+
 def activity(d, now_utc: datetime) -> dict:
     """One activity, validated: id, inicio/fin (UTC naive), fecha (local), tipo, distancia_m, duracion_s, app, fc_prom, fc_max, fc."""
     if not isinstance(d, dict):
@@ -90,6 +99,7 @@ def activity(d, now_utc: datetime) -> dict:
             local_date = start.astimezone(ZoneInfo(zone)).date()
         except Exception:   # noqa: BLE001 - unknown, empty or non-string zone
             raise SourceError("zona") from None
+    zone_name = zone if zone is not None else _offset_zone(start)
     kind = d.get("tipo")
     if kind not in manual.TIPOS:
         raise SourceError("tipo")
@@ -109,7 +119,7 @@ def activity(d, now_utc: datetime) -> dict:
     samples = _samples(d.get("fc"), span)
     return {"id": sid.strip(), "inicio": start_utc, "fin": end.astimezone(timezone.utc).replace(tzinfo=None), "fecha": local_date,
             "tipo": kind, "distancia_m": None if distance is None else round(distance), "duracion_s": round(duration), "app": app,
-            "fc_prom": _bpm(d.get("fc_prom"), "fc"), "fc_max": _bpm(d.get("fc_max"), "fc"), "fc": samples}
+            "fc_prom": _bpm(d.get("fc_prom"), "fc"), "fc_max": _bpm(d.get("fc_max"), "fc"), "fc": samples, "zona": zone_name}
 
 
 def resting(raw) -> list[dict]:

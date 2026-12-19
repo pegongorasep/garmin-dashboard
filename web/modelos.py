@@ -335,6 +335,7 @@ class ActividadManual(Base):
     salida_id: Mapped[str | None] = mapped_column(sa.String(36), unique=True)   # UUID que genera el celular; idempotencia
     inicio: Mapped[datetime | None] = mapped_column()   # UTC naive; solo salidas de la app
     fin: Mapped[datetime | None] = mapped_column()
+    zona: Mapped[str | None] = mapped_column(sa.String(64))   # IANA zone of the activity (phone sources and outings); None = unknown
     oculta: Mapped[bool] = mapped_column(default=False, server_default=sa.false())   # duplicada con Garmin: no cuenta ni se muestra
     creada: Mapped[datetime] = mapped_column(default=ahora)
     actualizada: Mapped[datetime] = mapped_column(default=ahora)

@@ -20,8 +20,9 @@ from sqlalchemy.orm import Session
 
 from dashboard import paquete as paquete_mod
 
-from . import avisos, cambios, datos, importar, registro, salidas
+from . import avisos, cambios, datos, importar, registro
 from .deps import cuerpo, get_db
+from .sources import dedupe
 from .modelos import Ajustes, Cambio, DatoGarmin, Sincronizacion, Subida, Usuario, ahora
 
 log = logging.getLogger("web.tubo")
@@ -404,7 +405,7 @@ def subida(request: Request, db=Depends(get_db)):
     u.historial_desde = None   # el pedido pendiente se cumplió con esta subida
     db.commit()
     try:   # N4: llegó una actividad de Garmin que se encima con una salida de la app: la salida se oculta
-        salidas.ocultar_duplicados(db, u.id)
+        dedupe.hide_duplicates(db, u.id)
     except Exception:   # noqa: BLE001
         log.warning("no se revisaron las salidas de %s", u.id, exc_info=True)
     try:   # N3: «ya llegó tu corrida»; pase lo que pase, la respuesta al tubo es la misma

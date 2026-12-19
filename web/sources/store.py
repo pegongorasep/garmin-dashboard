@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 from ..modelos import ActividadManual, ActivityHeartRate, RestingHeartRate, SourceDiagnostic, ahora
 
 KEEP_DIAGNOSTICS = 20
-FIELDS = ("fecha", "tipo", "distancia_m", "duracion_s", "fc_prom", "fc_max", "inicio", "fin")
+FIELDS = ("fecha", "tipo", "distancia_m", "duracion_s", "fc_prom", "fc_max", "inicio", "fin", "zona")
 
 
 def find(db: Session, user_id: int, source: str, source_id: str) -> ActividadManual | None:

@@ -9,6 +9,7 @@ from sqlalchemy import select
 
 from ayudas import listo
 from web import cuenta, manual, salidas, viaje_km
+from web.sources import dedupe
 from web.modelos import ActividadManual, DatoGarmin, RutaSalida, Usuario
 
 LAT0, LON0, M_LAT = 19.4, -99.1, 111_195
@@ -145,7 +146,7 @@ def test_garmin_que_no_se_encima_no_oculta_y_llegar_despues_si(web_ctx):
         db.add(DatoGarmin(usuario_id=uid, tipo="actividad", clave="g2", contenido={
             "id": 2, "startTimeLocal": "2026-11-25T07:05:00", "duration": 1500, "activityType": {"typeKey": "running"}}))
         db.commit()
-        salidas.ocultar_duplicados(db, uid)   # lo que corre el tubo al llegar datos de Garmin
+        dedupe.hide_duplicates(db, uid)   # lo que corre el tubo al llegar datos de Garmin
         assert db.get(ActividadManual, j["actividad_id"]).oculta is True
         assert manual.de_persona(db, uid) == []
 

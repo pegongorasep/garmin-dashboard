@@ -11,14 +11,14 @@ from sqlalchemy.orm import Session
 from dashboard.metricas import salida as mt_salida
 
 from . import hora
-from .modelos import ActividadManual, ActivityHeartRate, DatoGarmin, RutaSalida, ahora
+from .modelos import ActividadManual, ActivityHeartRate, RutaSalida
+from .sources import dedupe
 
 MAX_PUNTOS = 50_000
 MAX_PAUSAS = 1_000
 MAX_BYTES = 2 * 1024 * 1024
 MAX_DURACION_S = 24 * 3600
 TIPOS = ("caminar", "correr")
-ENCIMADA = 0.5   # más de la mitad de la salida dentro de una actividad de Garmin: la salida se oculta
 
 
 class Invalida(ValueError):
@@ -88,49 +88,14 @@ def guardar(db: Session, usuario_id: int, v: dict) -> ActividadManual:
         raise Invalida("vacia")
     fila = ActividadManual(usuario_id=usuario_id, fecha=hora.local(v["inicio"], v["zona"]).date(), tipo=r["tipo"],
                            distancia_m=r["distancia_m"], duracion_s=r["movimiento_s"], origen="app", salida_id=v["id"],
-                           inicio=v["inicio"], fin=v["fin"])
+                           inicio=v["inicio"], fin=v["fin"], zona=v["zona"])
     db.add(fila)
     db.flush()
     resumen = {k: r[k] for k in ("distancia_m", "duracion_s", "ritmo_s_km")} | {"zona": v["zona"]}
     db.add(RutaSalida(actividad_id=fila.id, puntos=v["puntos"], resumen=resumen))
     db.commit()
-    ocultar_duplicados(db, usuario_id)
+    dedupe.hide_duplicates(db, usuario_id)
     return fila
-
-
-def _local_naive(d: datetime, zona: str) -> datetime:
-    return hora.local(d, zona).replace(tzinfo=None)
-
-
-def ocultar_duplicados(db: Session, usuario_id: int) -> None:
-    """Marca `oculta` las salidas de la app que se encimen más de la mitad con una actividad de Garmin del mismo día (y quita la marca
-    si ya no hay tal actividad). Hace commit solo si algo cambió. Los tiempos de Garmin son locales; los de la salida, de su zona."""
-    filas = list(db.scalars(select(ActividadManual).where(ActividadManual.usuario_id == usuario_id, ActividadManual.origen == "app",
-                                                          ActividadManual.inicio.is_not(None), ActividadManual.fin.is_not(None))))
-    if not filas:
-        return
-    c = DatoGarmin.contenido
-    inicio_g = c["startTimeLocal"].as_string()
-    desde = (min(f.fecha for f in filas) - timedelta(days=1)).isoformat()
-    garmin = []
-    for ini, dur in db.execute(select(inicio_g, c["duration"].as_float()).where(
-            DatoGarmin.usuario_id == usuario_id, DatoGarmin.tipo == "actividad", inicio_g >= desde)):
-        try:
-            a = datetime.fromisoformat(str(ini).replace(" ", "T")[:19])
-        except ValueError:
-            continue
-        if dur and dur > 0:
-            garmin.append((a, a + timedelta(seconds=dur)))
-    cambio = False
-    for f in filas:
-        rutas = db.scalar(select(RutaSalida.resumen).where(RutaSalida.actividad_id == f.id)) or {}
-        zona = rutas.get("zona") or "UTC"
-        ini, fin = _local_naive(f.inicio, zona), _local_naive(f.fin, zona)
-        dup = any(mt_salida.fraccion_encimada(ini, fin, a, b) > ENCIMADA for a, b in garmin)
-        if dup != f.oculta:
-            f.oculta, f.actualizada, cambio = dup, ahora(), True   # `actualizada` cambia la huella: el data.json se recalcula
-    if cambio:
-        db.commit()
 
 
 def borrar_ruta(db: Session, actividad_id: int) -> None:
