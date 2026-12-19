@@ -161,8 +161,10 @@ const CORREDOR = (() => {
       el("text", { x: x0 + 0.6, y: y0 + 2.6, "font-size": 2.8, fill: "var(--muted)", "font-family": "var(--font-sans)" }, w).textContent = r;
       partes.push({ marco, w, m: null });
     }));
-    function pose(modo, fase = 0) {
-      const H = huesos(d.M, ponReloj && modo === "quieto" ? "mira" : modo, fase);
+    function pose(modo, fase = 0) { poseH(huesos(d.M, ponReloj && modo === "quieto" ? "mira" : modo, fase), modo, fase); }
+    /** Poses the body from an explicit skeleton `H` ({cadera, hombro, lados: [{rodilla, pie, codo, mano} x2]}, the shape `huesos` returns): bones, worn items and
+     the secondary sway ("corre" and "baila" sway). Lets a dance (bailes.js) or any custom pose drive the real monito. */
+    function poseH(H, modo = "baila", fase = 0) {
       [atras, delante].forEach((p, i) => {
         const s = H.lados[i], dedo = [s.pie[0] + gr.tenis * 0.7, s.pie[1]];
         const ds = { muslo: `M${pt(H.cadera)}L${pt(s.rodilla)}`, pierna: `M${pt(s.rodilla)}L${pt(s.pie)}`, tenis: `M${pt(s.pie)}L${pt(dedo)}`, brazo: `M${pt(H.hombro)}L${pt(s.codo)}L${pt(s.mano)}` };
@@ -172,7 +174,7 @@ const CORREDOR = (() => {
       const t = `M${pt(H.cadera)}L${pt(H.hombro)}`;
       haloT.setAttribute("d", t); torso.setAttribute("d", t);
       if (cuello) { const n = `M${pt(H.hombro)}L${pt([H.hombro[0] + d.M.cuello * 0.8, d.M.cy + d.M.r * 0.6])}`; cuello.setAttribute("d", n); haloN.setAttribute("d", n); }
-      const F = marcos(d, H), bal = !REDUCIDO && modo === "corre";
+      const F = marcos(d, H), bal = !REDUCIDO && (modo === "corre" || modo === "baila");
       partes.forEach((x) => {
         x.w.setAttribute("transform", tf(F[x.marco]));
         if (x.m) x.m.setAttribute("transform", bal ? `rotate(${(x.mece[0] * Math.sin(fase - 1.3)).toFixed(2)} ${x.mece[1]} ${x.mece[2]})` : "");   // movimiento secundario: se mece al correr
@@ -184,7 +186,7 @@ const CORREDOR = (() => {
       cara.mira(haciaDonde);
     };
     pose("quieto");
-    return { g, pose, coloca, d };
+    return { g, pose, poseH, coloca, d, quien };
   }
   const monito = (padre, quien) => cuerpo(CUERPOS.monito, padre, quien);
   const figura = (padre, quien) => cuerpo(CUERPOS.figura, padre, quien);
