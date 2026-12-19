@@ -39,3 +39,7 @@ Para que agregarla después sea fácil:
 - Dentro de las apps, Apple y Google exigen su cobro (15 % para desarrolladores pequeños); por decidir: precio por
   tienda, qué queda gratis (la propuesta: registrar y ver tus datos gratis; monitos, viajes y lo social de pago),
   qué pasa con quien ya usa la app.
+- **Comprar en un lado, usar en todos** (Apple 3.1.3(b) «multiplatform services», Google igual): se vale si la app
+  también ofrece la compra con el cobro de su tienda; no se vale, dentro de la app, decir ni ligar «más barato en la web»
+  (salvo EE. UU.). Si ya pagó en otro lado, la app solo dice «Ya tienes tu suscripción». Precios distintos por tienda sí.
+  En la web, la cuota fija por cobro pesa mucho a 1 USD/mes: mejor anual. Revisar las reglas de nuevo al construirla.
