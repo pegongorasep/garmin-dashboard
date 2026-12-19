@@ -32,6 +32,36 @@ solo como hash (Secret Manager), que se escribe en el formulario de la tienda; n
 demostración nunca se mezcla con grupos, mapas, rankings ni `/admin/uso` de la gente real, y se puede reiniciar desde
 `/admin` (los datos se mueven solos con la fecha para que siempre haya «esta semana»). Va antes de mandar a revisión.
 
+**R1, cómo se arma (hecho en código `web/demo_mundo.py`; lo de abajo lo corre Pedro).**
+La cuenta del revisor es `REVISOR_CORREO` (elige una dirección que termine en `.test`, p. ej. `revisor@revisor.test`; si no termina
+en `.test` la función se apaga sola) y entra con un código fijo cuyo hash es `REVISOR_CODIGO_HASH`. Las 4 personas inventadas son
+`ana|beto|carla|dani@demo.test`. Todo está en inglés (los revisores lo leen así).
+
+1. Elige un código largo (16+ caracteres) y saca solo su hash. No se muestra al teclear y solo imprime el hash:
+   `python3 -c "import getpass,hashlib;print(hashlib.sha256(getpass.getpass('Código: ').strip().encode()).hexdigest())"`
+   Guarda el código en tu gestor de contraseñas (lo vas a pegar en los formularios de las tiendas); el hash no es secreto fuerte, pero tampoco va al repo ni al chat.
+2. Secret Manager (pega el hash con `--data-file=-`, sin comillas ni salto de línea extra):
+   `printf '%s' '<hash>' | gcloud secrets create REVISOR_CODIGO_HASH --data-file=- --project <proyecto>`
+   `gcloud secrets add-iam-policy-binding REVISOR_CODIGO_HASH --member serviceAccount:servidor-web@<proyecto>.iam.gserviceaccount.com --role roles/secretmanager.secretAccessor --project <proyecto>`
+3. Variable del repo (no es secreto; `web.yml` la pasa a la web y al Job `ahi-cli`; sin ella el despliegue no lleva nada de esto):
+   `gh variable set REVISOR_CORREO --body revisor@revisor.test`
+4. Despliega: `gh workflow run web.yml` y `gh run watch`. Si el secreto no existe, el despliegue falla a propósito en ese paso: créalo primero.
+5. Arma el mundo (la primera vez; después se renueva solo al entrar el revisor con datos de más de 7 días, o a mano):
+   `gcloud run jobs execute ahi-cli --region <región> --args="-m,web.cli,demo-reiniciar" --wait` (imprime solo «Mundo de demostración listo: 5 cuentas»).
+   También sirve el botón «Reiniciar mundo de demostración» en `/admin`.
+6. Prueba tú mismo en un navegador privado: entra con el correo del revisor y el código; debes ver Hoy con su semana, Grupos con «Demo Runners»
+   (chat con 2 fotos y una mención, viaje por Yucatán) y el premio de baile.
+7. Formularios de las tiendas (Apple «Sign-in information» y Google Play «App access»): usuario = el correo del revisor; contraseña/código = el código del paso 1.
+   Texto sugerido: «Sign in with the email and the 'code' shown here: on the sign-in screen enter the email, tap send code, then type the fixed
+   code above instead of an emailed one. The account is pre-filled with a demo group, chat, plan and runs. No real data. Reports, blocking and
+   the rules are in Settings and in each chat/profile.» Marca «App access required» en Google.
+8. Rotar el código: repite 1 y 2 (`gcloud secrets versions add`) y vuelve a desplegar. Apagarlo: borra la variable `REVISOR_CORREO` del repo y despliega
+   (sin hash el código no abre nada).
+
+Garantías (probadas en `tests/test_web_demo.py`): solo esa cuenta acepta el código (comparación de tiempo constante, 10 intentos por hora por IP, nada se escribe en el log);
+la gente de `demo.test` y el revisor son cuentas `.test`, así que no reciben correo ni push y no cuentan en `/admin/uso` ni en `premios-reporte`;
+nadie real comparte grupo con ellas y el grupo de demostración rechaza (404) a cualquier cuenta que no sea `.test`, aunque tenga una liga de invitación.
+
 **A1–A3. Apple** (al final, con la cuenta pagada): Iniciar sesión con Apple (web e iOS), borrar la cuenta desde la app,
 etiquetas de privacidad, cuenta de prueba para el revisor, capturas y textos de la tienda.
 

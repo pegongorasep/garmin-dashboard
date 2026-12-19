@@ -44,6 +44,7 @@ def main(argv=None, settings=None, motor=None) -> int:
     p = sub.add_parser("diagnostico-fuentes", help="imprime los últimos diagnósticos que subió la app de una cuenta (Health Connect / Apple Salud)")
     p.add_argument("correo")
     sub.add_parser("premios-reporte", help="cuántas personas alcanzarían cada premio de baile por zona con sus km de hoy (anónimo; no escribe nada)")
+    sub.add_parser("demo-reiniciar", help="rebuilds the store reviewers' demo world relative to today (REVISOR_CORREO must be set); prints only counts")
     sub.add_parser("limpiar-cuentas", help="borra las cuentas que nunca entraron (sin verificar, de más de 24 h); imprime cuántas")
     args = ap.parse_args(argv)
 
@@ -58,6 +59,15 @@ def main(argv=None, settings=None, motor=None) -> int:
             print("(una sola vez, vence en 14 días)", file=sys.stderr)
         elif args.cmd == "limpiar-cuentas":
             print(f"Cuentas sin verificar borradas: {cuentas_limpieza.limpiar_sin_verificar(db)}")
+        elif args.cmd == "demo-reiniciar":
+            from datetime import datetime, timezone
+            from . import demo_mundo, fotos_chat
+            if not (settings.revisor_correo and auth.es_correo_prueba(settings.revisor_correo)):
+                print("Falta REVISOR_CORREO (una dirección .test)", file=sys.stderr)
+                return 1
+            fotos_chat.configurar(settings)
+            ids = demo_mundo.construir(db, settings, datetime.now(timezone.utc).replace(tzinfo=None))
+            print(f"Mundo de demostración listo: {len(ids)} cuentas")
         elif args.cmd == "diagnostico-fuentes":
             from .sources import store as sources_store
             u = auth.buscar_por_correo(db, args.correo)

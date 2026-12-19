@@ -4,7 +4,7 @@ from fastapi.responses import RedirectResponse
 
 from dashboard import i18n
 
-from . import auth, oauth, onboarding, reglas_uso
+from . import auth, demo_mundo, oauth, onboarding, reglas_uso
 from .deps import actual, formulario, get_db, pagina_suspendida, poner_sesion, render
 from .modelos import Invitacion, Usuario
 from .privacidad import VERSION_AVISO
@@ -48,7 +48,7 @@ def entrar(request: Request, form=Depends(formulario), db=Depends(get_db)):
 @router.post("/entrar/codigo")
 def entrar_codigo(request: Request, form=Depends(formulario), usuario=Depends(actual), db=Depends(get_db)):
     correo_in = str(form.get("correo", ""))
-    u = auth.gastar_codigo(db, request.app.state.settings.secret_key, correo_in, str(form.get("codigo", "")))
+    u = demo_mundo.gastar_codigo(db, request, correo_in, str(form.get("codigo", "")))
     if u is None:
         if usuario and usuario.correo == auth.normalizar_correo(correo_in):
             # doble envío: el primero ya entró y el código es de un solo uso; no se crea otra sesión

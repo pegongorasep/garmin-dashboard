@@ -256,7 +256,7 @@ def globito(db: Session, uid: int, hoy: date, idioma: str) -> dict | None:
 def reporte(db: Session) -> str:
     """Anonymous table for `web.cli premios-reporte`: per zone, how many people reach each prize with their current km. Writes nothing."""
     cuentas: dict[str, dict[str, int]] = {z: dict.fromkeys(CLAVES_TODAS, 0) for z in datos_viaje.PAISES}
-    personas = db.scalars(sa.select(Usuario.id).where(Usuario.borrado.is_(None))).all()
+    personas = db.scalars(sa.select(Usuario.id).where(Usuario.borrado.is_(None), Usuario.correo.notlike("%.test"))).all()   # test and demo accounts do not count
     for uid in personas:
         for zona, claves in calificados(db, uid).items():
             for c in claves:

@@ -35,6 +35,8 @@ class Settings:
     fotos_bucket: str = ""           # FOTOS_BUCKET: bucket privado de las fotos del chat; vacío = carpeta local
     fotos_dir: str = ""              # FOTOS_DIR: carpeta local (vacío = web/fotos_dev/)
     fcm_proyecto: str = ""           # FCM_PROYECTO: proyecto de Firebase para el push nativo; vacío = sin FCM
+    revisor_correo: str = ""         # REVISOR_CORREO: the store reviewers' account (a `.test` address; web/demo_mundo.py); empty = no demo world
+    revisor_codigo_hash: str = ""    # REVISOR_CODIGO_HASH: sha256 hex of the fixed sign-in code of that account; empty = the code is disabled
     extra: dict = field(default_factory=dict)
 
     def __post_init__(self):
@@ -82,4 +84,5 @@ def desde_entorno() -> Settings:
                     github_app_client_secret=e.get("GITHUB_APP_CLIENT_SECRET", ""),
                     github_app_private_key=e.get("GITHUB_APP_PRIVATE_KEY", "").replace("\\n", "\n"),
                     fotos_bucket=e.get("FOTOS_BUCKET", ""), fotos_dir=e.get("FOTOS_DIR", ""),
-                    fcm_proyecto=e.get("FCM_PROYECTO", ""))
+                    fcm_proyecto=e.get("FCM_PROYECTO", ""), revisor_correo=e.get("REVISOR_CORREO", "").lower(),
+                    revisor_codigo_hash=e.get("REVISOR_CODIGO_HASH", "").lower())

@@ -13,7 +13,7 @@ from sqlalchemy import select
 
 from dashboard import i18n
 
-from . import auth, avisos, google, gps_reglas, onboarding, push, salidas
+from . import auth, avisos, demo_mundo, google, gps_reglas, onboarding, push, salidas
 from .deps import cuerpo, get_db
 from .modelos import ActividadManual, Usuario, ahora
 
@@ -102,7 +102,7 @@ def entrar(request: Request, db=Depends(get_db)):
     if not _permite(request):
         return _error(429)
     d = _json(request)
-    u = auth.gastar_codigo(db, request.app.state.settings.secret_key, str(d.get("correo", "")), str(d.get("codigo", "")))
+    u = demo_mundo.gastar_codigo(db, request, str(d.get("correo", "")), str(d.get("codigo", "")))
     return _error() if u is None else _sesion(db, u)
 
 

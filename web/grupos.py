@@ -22,6 +22,7 @@ from .moderation.hidden import hidden_for
 from .modelos import ChatLeido, ChatMensaje, ChatReaccion, Grupo, InvitacionGrupo, MiembroGrupo, Comentario, ReaccionActividad, Usuario, ahora
 
 log = logging.getLogger(__name__)
+DOMINIO_DEMO = "demo.test"   # the invented people of the store reviewers' world (web/demo_mundo.py)
 MAX_MIEMBROS = 12
 _TURNO_CUPO = threading.Lock()
 MAX_GRUPOS = 5          # por persona (los que crea o a los que se une)
@@ -33,6 +34,12 @@ CABEZAS = 3             # circulitos por grupo en «Tus grupos»
 
 def nombre_de(u: Usuario) -> str:
     return ((u.nombre or "") + " " + (u.apellido or "")).strip() or u.correo
+
+
+def es_demo(db: Session, grupo_id: int) -> bool:
+    """True for the reviewers' demo group (it has invented `@demo.test` members): real people can never join it."""
+    return db.scalar(select(Usuario.id).join(MiembroGrupo, MiembroGrupo.usuario_id == Usuario.id).where(
+        MiembroGrupo.grupo_id == grupo_id, Usuario.correo.like(f"%@{DOMINIO_DEMO}")).limit(1)) is not None
 
 
 def miembros_de(db: Session, grupo_id: int) -> list[tuple[MiembroGrupo, Usuario]]:
@@ -296,6 +303,11 @@ def nuevo_post(request: Request, form=Depends(formulario), usuario=Depends(actua
     return RedirectResponse(f"/grupos/{g.id}", 303)
 
 
+def _cerrado_a(db: Session, usuario: Usuario, grupo: Grupo) -> bool:
+    """The demo group only takes `.test` accounts: no invite link can bring a real person into it."""
+    return not auth.es_correo_prueba(usuario.correo) and es_demo(db, grupo.id)
+
+
 @router.get("/grupos/unirse/{token}")
 def unirse_get(token: str, request: Request, usuario=Depends(actual), db: Session = Depends(get_db)):
     if usuario is None:
@@ -306,6 +318,8 @@ def unirse_get(token: str, request: Request, usuario=Depends(actual), db: Sessio
     grupo = db.get(Grupo, inv.grupo_id)
     if permisos.es_miembro(db, usuario, grupo.id):
         return RedirectResponse(f"/grupos/{grupo.id}", 303)
+    if _cerrado_a(db, usuario, grupo):
+        return render(request, "grupo_unirse.html", status=404, atleta=usuario, pref="", estado="invalida", grupo=None, token=token)
     estado = "ok"
     return render(request, "grupo_unirse.html", atleta=usuario, pref="", estado=estado, grupo=grupo, token=token)
 
@@ -320,6 +334,8 @@ def unirse_post(token: str, request: Request, form=Depends(formulario), usuario=
     grupo = db.get(Grupo, inv.grupo_id)
     if permisos.es_miembro(db, usuario, grupo.id):
         return RedirectResponse(f"/grupos/{grupo.id}", 303)
+    if _cerrado_a(db, usuario, grupo):
+        return render(request, "grupo_unirse.html", status=404, atleta=usuario, pref="", estado="invalida", grupo=None, token=token)
 
     def rechazo(estado):
         return render(request, "grupo_unirse.html", status=403, atleta=usuario, pref="", estado=estado, grupo=grupo, token=token)

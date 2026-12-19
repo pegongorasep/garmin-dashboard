@@ -292,7 +292,7 @@ def test_solo_las_cuentas_de_prueba_usan_el_generador():
     lo_importan = [f.relative_to(raiz).as_posix() for carpeta in ("web", "dashboard", "plan", "scripts")
                    for f in sorted((raiz / carpeta).rglob("*.py"))
                    if f.name != "datos_prueba.py" and re.search(r"^\s*(from|import)\b.*\bdatos_prueba\b", f.read_text(), re.M)]
-    assert lo_importan == ["web/cuentas_prueba.py", "scripts/seed_local.py"]   # the seed script only touches the SQLite dev DB
+    assert lo_importan == ["web/cuentas_prueba.py", "web/demo_mundo.py", "scripts/seed_local.py"]   # the seed script only touches the SQLite dev DB
 
 
 def test_borrar_una_cuenta_con_datos_respeta_las_llaves_foraneas(web_ctx):
