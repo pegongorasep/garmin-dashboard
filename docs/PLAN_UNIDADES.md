@@ -48,7 +48,7 @@ Solo **distancia y ritmo** (mi, min/mi). Peso, InBody, FC, minutos y metros de n
   región de `Accept-Language` (el WebView de la app manda la del teléfono, así que no hace falta cambiar el login nativo).
   Millas: `US`, `LR`, `MM` (y `GB`, ver decisión 2). Sin región («en» a secas) = km. Cuentas existentes: km.
 - **Caché del `data.json`**: la unidad entra en la llave, igual que el idioma; quien mira es quien decide (como el idioma hoy).
-- **Parciales por milla**: Python los calcula de la `serie` con `ritmos_por(puntos, tramo_m)` (generaliza `ritmos_por_km`).
+- **Parciales por milla**: Python los calcula de la `serie` con `ritmos_por(puntos, tramo_m)` (generaliza `ritmos_por_km`). Sin `serie` (manuales, viejas): se muestran los parciales por km de Garmin, tal cual (decisión de Pedro, 2026-12-18).
   Si solo hay `ritmos_km` de Garmin sin serie, en millas no se muestran (mejor nada que mezclar).
 - **Formularios**: actividad a mano pide distancia en la unidad de la persona («mi») y guarda metros (`to_meters`); al editar
   muestra el valor convertido. Natación sigue en metros. Crear plan: la carrera se elige por nombre (5K/10K/21K/42K), sin cambio;
@@ -80,4 +80,4 @@ Orden: U1 → U2 → U3 dan ya un sitio usable en millas; U4–U7 completan; U8 
    confunde. La ruta sigue medida en km de geografía real; solo se muestra convertida y redondeada a millas enteras en los totales.
 2. **Reino Unido**: recomiendo **km** por defecto (muchos corredores ingleses entrenan en km; las carreras son 5K/10K) y
    millas solo para `US`, `LR`, `MM`. Se cambia en Ajustes si alguien prefiere.
-3. **Parciales sin serie**: recomiendo esconder «por milla» cuando solo hay parciales por km de Garmin, en vez de mostrarlos en km.
+3. **Parciales sin serie**: decidido: se muestran por km (Pedro, 2026-12-18). Tu viaje en millas y Reino Unido en km: aprobados.
