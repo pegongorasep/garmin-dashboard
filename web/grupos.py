@@ -3,6 +3,7 @@
 Solo miembros ven un grupo (a los demás, 404). La liga de invitación se guarda como hash y vale hasta que expira.
 Aquí NO se muestran datos de entrenamiento: G3 agrega las tarjetas de avance, que respetan `MiembroGrupo.pausado`.
 """
+import logging
 import threading
 from datetime import date, timedelta
 
@@ -19,6 +20,7 @@ from . import auth, fotos_chat, grupos_resumen, permisos, viaje_km
 from .deps import actual, formulario, get_db, render, settings as get_settings
 from .modelos import ChatLeido, ChatMensaje, ChatReaccion, Grupo, InvitacionGrupo, MiembroGrupo, Comentario, ReaccionActividad, Usuario, ahora
 
+log = logging.getLogger(__name__)
 MAX_MIEMBROS = 12
 _TURNO_CUPO = threading.Lock()
 MAX_GRUPOS = 5          # por persona (los que crea o a los que se une)
@@ -49,7 +51,19 @@ def _viaje():
     return viaje_grupo
 
 
+def _congelar_recibos(db: Session, uids) -> None:
+    """B8: refreshes the prize-km receipts of `uids` before their group tramos / membership go (the receipt stays frozen after). Never breaks the caller."""
+    from . import premios   # inside: premios imports models only, but keep it lazy like _viaje
+    for uid in uids:
+        try:
+            with db.begin_nested():
+                premios.refrescar_recibos(db, uid)
+        except Exception:   # noqa: BLE001 - leaving a group never fails over prizes
+            log.exception("grupos: recibos de %s", uid)
+
+
 def _borrar_grupo(db: Session, grupo_id: int) -> None:
+    _congelar_recibos(db, db.scalars(select(MiembroGrupo.usuario_id).where(MiembroGrupo.grupo_id == grupo_id)).all())
     _viaje().borrar(db, grupo_id)   # el viaje y sus tramos se van; los sellos nunca
     for clave in db.scalars(select(ChatMensaje.foto_clave).where(ChatMensaje.grupo_id == grupo_id, ChatMensaje.foto_clave.isnot(None))).all():
         fotos_chat.pedir_borrar(db, grupo_id, clave)   # sus fotos se borran tras el commit
@@ -64,6 +78,7 @@ def _borrar_grupo(db: Session, grupo_id: int) -> None:
 def _salir(db: Session, grupo_id: int, usuario_id: int) -> None:
     """Quita a la persona; si era la única se borra el grupo; si era la admin, la más antigua pasa a admin.
     Antes fija sus km del viaje del grupo (si lo hay): se quedan en gris y sin su nombre."""
+    _congelar_recibos(db, [usuario_id])
     _viaje().cierra(db, grupo_id, usuario_id)
     db.execute(sa.delete(ChatLeido).where(ChatLeido.grupo_id == grupo_id, ChatLeido.usuario_id == usuario_id))   # sus mensajes se quedan
     db.execute(sa.delete(MiembroGrupo).where(MiembroGrupo.grupo_id == grupo_id, MiembroGrupo.usuario_id == usuario_id))

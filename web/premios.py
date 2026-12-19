@@ -8,7 +8,9 @@ Clipping group km to «since I joined»: a tramo that began on/after the join da
 That is exact for open tramos and for tramos closed after joining; a tramo closed before joining comes out 0 (its fixed km are all pre-join).
 Known approximation: `unido` is a UTC instant, so the join day is its UTC date.
 Prizes are never deleted or downgraded. The row (zona «_», clave «inicio») is a per-person mark: the first revision of a person stores what
-they already qualify for with `avisado=True` (silent backfill at launch); later ones with `avisado=False` (B7 sends the notices)."""
+they already qualify for with `avisado=True` (silent backfill at launch); later ones with `avisado=False` (B7 sends the notices).
+B8: km per zone = the sum of receipts (`PremioKm`, one per tramo). `refrescar_recibos` updates the receipts of the tramos the person reaches now and
+never deletes: leaving a group or deleting it freezes that group's receipt. The mark «recibos» says the first refresh was done (`estrenar`)."""
 import logging
 from datetime import date
 
@@ -22,10 +24,11 @@ from dashboard import premios as motor
 from dashboard import viaje as v
 
 from . import viaje_km
-from .modelos import MiembroGrupo, PasoLugar, Premio, Sello, Usuario, VestuarioPuesto, Viaje, ViajeTramo
+from .modelos import MiembroGrupo, PasoLugar, Premio, PremioKm, Sello, Usuario, VestuarioPuesto, Viaje, ViajeTramo, ahora
 
 log = logging.getLogger(__name__)
 MARCA_ZONA, MARCA_CLAVE = "_", "inicio"   # the per-person «already revised once» row
+MARCA_RECIBOS = "recibos"   # (zona «_») the person already has their first prize-km receipts (B8)
 CLAVES_TODAS = motor.CLAVES + ("oro",)
 RANURA_BAILE = "baile"   # `VestuarioPuesto` slot where the chosen dance is stored (cosa = «baile1».."baile3")
 
@@ -34,18 +37,19 @@ def _zona_de(ruta_id: str, grupo: bool) -> str | None:
     return datos_viaje.buscar_ruta(ruta_id, grupo=grupo)[0]
 
 
-def km_por_zona(db: Session, uid: int) -> dict[str, float]:
-    """{zone: km} as defined in the module docstring. A fixed number of queries (personal tramos, group tramos, 2 for activities)."""
+def _aportes(db: Session, uid: int) -> list[tuple[int, str, int | None, float]]:
+    """[(tramo_id, zone, group id or None, km)] for the tramos the person reaches NOW (personal and current groups). A fixed number of queries
+    (personal tramos, group tramos, 2 for activities)."""
     propios = db.scalars(sa.select(ViajeTramo).join(Viaje, Viaje.id == ViajeTramo.viaje_id).where(Viaje.usuario_id == uid)).all()
-    de_grupo = db.execute(sa.select(ViajeTramo, MiembroGrupo.unido).join(Viaje, Viaje.id == ViajeTramo.viaje_id).join(
+    de_grupo = db.execute(sa.select(ViajeTramo, MiembroGrupo.unido, Viaje.grupo_id).join(Viaje, Viaje.id == ViajeTramo.viaje_id).join(
         MiembroGrupo, sa.and_(MiembroGrupo.grupo_id == Viaje.grupo_id, MiembroGrupo.usuario_id == uid))).all()
-    trabajos = [(t, False, None) for t in propios] + [(t, True, unido.date()) for t, unido in de_grupo]
+    trabajos = [(t, False, None, None) for t in propios] + [(t, True, unido.date(), gid) for t, unido, gid in de_grupo]
     de = lambda t, grupo: t.usuario_id if grupo else uid   # noqa: E731 - whose activities fill the tramo (None: deleted account)
-    gente = {de(t, g) for t, g, _ in trabajos} - {None}
-    desdes = [t.desde for t, _, _ in trabajos]
+    gente = {de(t, g) for t, g, _, _ in trabajos} - {None}
+    desdes = [t.desde for t, *_ in trabajos]
     acts = viaje_km.de_personas(db, gente, min(desdes)) if desdes else {}
-    km: dict[str, float] = {}
-    for t, grupo, unido in trabajos:
+    out = []
+    for t, grupo, unido, gid in trabajos:
         zona = _zona_de(t.ruta, grupo)
         if zona is None:
             continue
@@ -54,8 +58,30 @@ def km_por_zona(db: Session, uid: int) -> dict[str, float]:
         if grupo and t.desde < unido:
             antes = sum(k for f, k in v.eventos_netos(mias, t.desde, t.descuento_km) if f < unido)
             total = max(0.0, total - antes)
-        km[zona] = km.get(zona, 0.0) + total
-    return {z: round(k, 3) for z, k in km.items()}
+        out.append((t.id, zona, gid, total))
+    return out
+
+
+def refrescar_recibos(db: Session, uid: int) -> None:
+    """Upserts the receipt of every tramo the person reaches now. NEVER deletes or touches receipts of other tramos (frozen: a group left or
+    deleted). Does not commit."""
+    aportes = _aportes(db, uid)
+    if not aportes:
+        return
+    viejos = {r.tramo_id: r for r in db.scalars(sa.select(PremioKm).where(PremioKm.usuario_id == uid, PremioKm.tramo_id.in_([a[0] for a in aportes])))}
+    for tramo_id, zona, gid, km in aportes:
+        r = viejos.get(tramo_id)
+        if r is None:
+            db.add(PremioKm(usuario_id=uid, tramo_id=tramo_id, zona=zona, grupo_id=gid, km=km, actualizado=ahora()))
+        elif abs(r.km - km) > 1e-9 or r.zona != zona:
+            r.km, r.zona, r.actualizado = km, zona, ahora()
+    db.flush()
+
+
+def km_por_zona(db: Session, uid: int) -> dict[str, float]:
+    """{zone: km} = the sum of the person's receipts by zone (one query; see the module docstring)."""
+    filas = db.execute(sa.select(PremioKm.zona, sa.func.sum(PremioKm.km)).where(PremioKm.usuario_id == uid).group_by(PremioKm.zona)).all()
+    return {z: round(float(k), 3) for z, k in filas}
 
 
 def _alcanzados_todas(db: Session, uid: int) -> dict[str, set]:
@@ -127,8 +153,9 @@ def _insertar(db: Session, uid: int, zona: str, clave: str, hoy: date, avisado: 
 
 
 def revisar(db: Session, uid: int, hoy: date) -> list[Premio]:
-    """Stores the prizes the person now qualifies for and has not got (never deletes) and returns the new ones. Does not commit.
+    """Refreshes the receipts, then stores the prizes the person now qualifies for and has not got (never deletes) and returns the new ones. Does not commit.
     Silent backfill on the person's first revision (see the module docstring)."""
+    refrescar_recibos(db, uid)
     ya = set(db.execute(sa.select(Premio.zona, Premio.clave).where(Premio.usuario_id == uid)).all())
     primera = (MARCA_ZONA, MARCA_CLAVE) not in ya
     nuevos = []
@@ -180,16 +207,17 @@ def revisar_tras_actividad(db: Session, usuario_id: int, hoy: date) -> None:
 
 
 def estrenar(db: Session, uids, hoy: date) -> None:
-    """Silent first revision (backfill) of each of `uids` that never had one. Without it, a group member who has not saved an activity or opened
+    """First receipts + revision of each of `uids` without the «recibos» mark (silent for those without the «inicio» mark, see `revisar`). Without it, a group member who has not saved an activity or opened
     Mi monito since the launch shows no dance even with many km. One query when everybody already has the mark. Commits; never raises."""
     uids = sorted(set(uids))
     if not uids:
         return
     try:
-        ya = set(db.scalars(sa.select(Premio.usuario_id).where(Premio.usuario_id.in_(uids), Premio.zona == MARCA_ZONA, Premio.clave == MARCA_CLAVE)))
+        ya = set(db.scalars(sa.select(Premio.usuario_id).where(Premio.usuario_id.in_(uids), Premio.zona == MARCA_ZONA, Premio.clave == MARCA_RECIBOS)))
         faltan = [u for u in uids if u not in ya]
         for uid in faltan:
             revisar(db, uid, hoy)
+            _insertar(db, uid, MARCA_ZONA, MARCA_RECIBOS, hoy, avisado=True)
         if faltan:
             db.commit()
     except Exception:   # noqa: BLE001 - prizes never break a page

@@ -561,6 +561,20 @@ class Premio(Base):
     creado: Mapped[datetime] = mapped_column(sa.DateTime, default=ahora)
 
 
+class PremioKm(Base):
+    """Receipt of the km a person got from one `ViajeTramo` (docs/PLAN_BAILES.md B8), per zone. `tramo_id` has no FK: the tramo may be deleted
+    (group deleted) and the receipt stays frozen. `grupo_id` null = personal viaje. Prize km per zone = the sum of the person's receipts."""
+    __tablename__ = "premios_km"
+    __table_args__ = (sa.UniqueConstraint("usuario_id", "tramo_id"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    usuario_id: Mapped[int] = mapped_column(sa.ForeignKey("usuarios.id", ondelete="CASCADE"), index=True)
+    tramo_id: Mapped[int] = mapped_column(sa.Integer)
+    zona: Mapped[str] = mapped_column(sa.String(20))
+    grupo_id: Mapped[int | None] = mapped_column(sa.Integer, nullable=True)
+    km: Mapped[float] = mapped_column(sa.Float, default=0.0)
+    actualizado: Mapped[datetime] = mapped_column(sa.DateTime, default=ahora, onupdate=ahora)
+
+
 class PasoLugar(Base):
     """La fecha en que una persona pasó por un lugar de Tu viaje (id del yaml), una por lugar, ruta y origen (`clave` como en `Sello`).
     Se conserva aunque se borre la corrida o el grupo. Hoy no se muestra ni sale por la API (solo en «descargar mis datos»)."""

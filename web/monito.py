@@ -43,11 +43,9 @@ def _lleva(request: Request, nombres: list[str]) -> str:
 
 
 def _revisar_premios(db, usuario_id: int, hoy) -> None:
-    """Puts the prizes the person already qualifies for (silent backfill for people who have not uploaded since the launch). Never breaks the screen."""
+    """First receipts and silent revision for people who never had one (one query when done); opening never recounts. Never breaks the screen."""
     try:
-        premios_web.revisar(db, usuario_id, hoy)
-        db.commit()
-        premios_web.avisar(db, usuario_id)
+        premios_web.estrenar(db, [usuario_id], hoy)
     except Exception:   # noqa: BLE001 - prizes never break Mi monito
         log.exception("monito: revisión de premios de %s", usuario_id)
         db.rollback()

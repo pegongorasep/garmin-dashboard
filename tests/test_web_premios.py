@@ -5,7 +5,8 @@ import sqlalchemy as sa
 
 from dashboard import premios as motor
 from web import cli, cuenta, premios
-from web.modelos import DatoGarmin, Grupo, MiembroGrupo, PasoLugar, Premio, Sello, Usuario, Viaje, ViajeTramo
+from web import grupos
+from web.modelos import DatoGarmin, Grupo, MiembroGrupo, PasoLugar, Premio, PremioKm, Sello, Usuario, Viaje, ViajeTramo
 
 HOY = date(2026, 12, 1)
 
@@ -48,6 +49,13 @@ def grupo(db, miembros, pais, ruta, desde, unidos=None):
     return g, v
 
 
+def km(db, uid):
+    """km per zone after refreshing the receipts (what `revisar` does before reading them)."""
+    premios.refrescar_recibos(db, uid)
+    db.commit()
+    return premios.km_por_zona(db, uid)
+
+
 def test_personal_km_per_zone_keeps_old_tramos(web_ctx):
     with web_ctx.sesiones() as db:
         a = usuario(db)
@@ -57,7 +65,7 @@ def test_personal_km_per_zone_keeps_old_tramos(web_ctx):
         corre(db, a, "2026-11-05", 35)
         corre(db, a, "2026-11-06", 12)
         db.commit()
-        assert premios.km_por_zona(db, a) == {"yucatan": 35.0, "holanda": 12.0}
+        assert km(db, a) == {"yucatan": 35.0, "holanda": 12.0}
 
 
 def test_group_km_only_since_joined_and_any_member(web_ctx):
@@ -74,9 +82,9 @@ def test_group_km_only_since_joined_and_any_member(web_ctx):
         corre(db, carla, "2026-11-20", 10)
         db.add(ViajeTramo(viaje_id=v.id, ruta="cancun", usuario_id=carla, desde=date(2026, 11, 1), km_fijo=40.0, cerrado=True))
         db.commit()
-        assert premios.km_por_zona(db, ana)["yucatan"] == 100 + 30 + 20 + 40
-        assert premios.km_por_zona(db, beto)["yucatan"] == 30 + 20 + 10   # Ana's 100 and Carla's Nov 2 run do not count
-        assert premios.km_por_zona(db, carla) == {}
+        assert km(db, ana)["yucatan"] == 100 + 30 + 20 + 40
+        assert km(db, beto)["yucatan"] == 30 + 20 + 10   # Ana's 100 and Carla's Nov 2 run do not count
+        assert km(db, carla) == {}
 
 
 def test_three_groups_in_a_zone_count_three_times(web_ctx):
@@ -86,7 +94,7 @@ def test_three_groups_in_a_zone_count_three_times(web_ctx):
         for _ in range(3):
             grupo(db, [a], "yucatan", "cancun", date(2026, 11, 1))
         db.commit()
-        assert premios.km_por_zona(db, a) == {"yucatan": 30.0}
+        assert km(db, a) == {"yucatan": 30.0}
 
 
 def test_prizes_are_kept_after_leaving_the_group(web_ctx):
@@ -99,9 +107,78 @@ def test_prizes_are_kept_after_leaving_the_group(web_ctx):
         assert [p.clave for p in premios.revisar(db, a, HOY)] == ["baile1"]
         db.execute(sa.delete(MiembroGrupo).where(MiembroGrupo.grupo_id == g.id))
         db.commit()
-        assert premios.km_por_zona(db, a) == {}
+        assert km(db, a) == {"yucatan": 40.0}   # the group's receipt stays frozen
         assert premios.revisar(db, a, HOY) == []
         assert set(premios.ganados_de(db, a, "yucatan")) == {"baile1"}
+
+
+def test_leaving_a_group_keeps_its_km(web_ctx):
+    with web_ctx.sesiones() as db:
+        a, b = usuario(db, "Ana"), usuario(db, "Beto")
+        corre(db, a, "2026-11-05", 10)
+        corre(db, b, "2026-11-06", 5)
+        g, _ = grupo(db, [a, b], "yucatan", "cancun", date(2026, 11, 1))
+        db.commit()
+        assert km(db, a) == {"yucatan": 15.0}
+        grupos._salir(db, g.id, a)
+        db.commit()
+        assert premios.km_por_zona(db, a) == {"yucatan": 15.0}
+        assert km(db, a) == {"yucatan": 15.0}   # refreshing never touches the frozen receipt
+        assert km(db, b) == {"yucatan": 15.0}
+
+
+def test_deleting_a_group_keeps_km_for_the_member(web_ctx):
+    with web_ctx.sesiones() as db:
+        a = usuario(db)
+        corre(db, a, "2026-11-05", 12)
+        g, _ = grupo(db, [a], "yucatan", "cancun", date(2026, 11, 1))
+        db.commit()
+        assert km(db, a) == {"yucatan": 12.0}
+        grupos._salir(db, g.id, a)   # last member: the group and its tramos go
+        db.commit()
+        assert db.scalar(sa.select(sa.func.count()).select_from(ViajeTramo)) == 0
+        assert premios.km_por_zona(db, a) == {"yucatan": 12.0}
+
+
+def test_leaving_without_a_prior_refresh_still_freezes_the_km(web_ctx):
+    with web_ctx.sesiones() as db:
+        a = usuario(db)
+        corre(db, a, "2026-11-05", 7)
+        g, _ = grupo(db, [a], "yucatan", "cancun", date(2026, 11, 1))
+        db.commit()
+        assert premios.km_por_zona(db, a) == {}
+        grupos._salir(db, g.id, a)
+        db.commit()
+        assert premios.km_por_zona(db, a) == {"yucatan": 7.0}
+
+
+def test_a_deleted_activity_lowers_the_receipt_of_a_current_group(web_ctx):
+    with web_ctx.sesiones() as db:
+        a = usuario(db)
+        corre(db, a, "2026-11-05", 10)
+        corre(db, a, "2026-11-06", 5)
+        grupo(db, [a], "yucatan", "cancun", date(2026, 11, 1))
+        db.commit()
+        assert km(db, a) == {"yucatan": 15.0}
+        db.execute(sa.delete(DatoGarmin).where(DatoGarmin.usuario_id == a, DatoGarmin.clave == "a" + str(db.scalar(sa.select(sa.func.max(sa.cast(sa.func.substr(DatoGarmin.clave, 2), sa.Integer)))))))
+        db.commit()
+        assert km(db, a) == {"yucatan": 10.0}
+
+
+def test_estrenar_runs_once_and_is_silent_without_inicio_mark(web_ctx):
+    with web_ctx.sesiones() as db:
+        a = usuario(db)
+        viaje_personal(db, a, "yucatan", "progreso", date(2026, 11, 1))
+        corre(db, a, "2026-11-05", 36)
+        db.commit()
+        premios.estrenar(db, [a], HOY)
+        assert db.scalar(sa.select(sa.func.count()).select_from(PremioKm)) == 1
+        assert (a, "_", "recibos") in {(p.usuario_id, p.zona, p.clave) for p in db.scalars(sa.select(Premio))}
+        assert premios.ganados_de(db, a, "yucatan")["baile1"].avisado   # no «inicio» mark before: silent
+        corre(db, a, "2026-11-06", 300)
+        db.commit()
+        premios.estrenar(db, [a], HOY)   # already done: no recount
+        assert premios.km_por_zona(db, a) == {"yucatan": 36.0}
 
 
 def test_first_revision_is_silent_later_ones_are_not(web_ctx):
@@ -165,8 +242,10 @@ def test_account_download_and_deletion(web_ctx):
         db.commit()
         u = db.get(Usuario, a)
         assert cuenta.datos_de(db, u)["viaje.json"]["premios"] == [{"zona": "yucatan", "clave": "baile1", "fecha": "2026-12-01", "eleccion": None}]
+        assert cuenta.datos_de(db, u)["viaje.json"]["premios_km"] == [{"zona": "yucatan", "grupo": False, "km": 36.0}]
         cuenta.borrar_cuenta(db, u)
         assert db.scalar(sa.select(sa.func.count()).select_from(Premio)) == 0
+        assert db.scalar(sa.select(sa.func.count()).select_from(PremioKm)) == 0
 
 
 def test_activity_hook_never_raises_and_revises_the_whole_group(web_ctx, monkeypatch):

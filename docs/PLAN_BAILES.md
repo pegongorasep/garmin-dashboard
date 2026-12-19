@@ -104,6 +104,16 @@ Es la referencia de cómo se ven y se mueven los bailes y las mascotas: el códi
 - El sello de oro de la zona va en el pasaporte, con el estilo dorado que ya existe.
 - Pruebas: sin repetir avisos, nada al estrenar, nada en grupos pausados y nada si no comparte.
 
+### B8. Contador de km con recibos (acordado 2026-12-19)
+Problema: los km por zona se recontaban con los grupos en los que estás *ahorita*; al salir de un grupo (o si se borra) se perdían sus km para el siguiente premio.
+- Tabla `premios_km` (recibos): `usuario_id`, `tramo_id` (el `ViajeTramo` que dio los km; sin FK, el tramo puede borrarse), `zona`, `grupo_id` (nulo = viaje personal), `km`, `actualizado`. UNIQUE(usuario_id, tramo_id). Migración 0057; entra en descarga y borrado de cuenta.
+- **Un recibo por tramo**: el mismo cálculo de hoy (`km_por_zona`: `sin_previo`, `km_tramo`, recorte desde `unido`), pero guardado tramo por tramo.
+- **Refrescar** (`premios.refrescar_recibos(db, uid)`): recalcula y actualiza los recibos de los tramos que hoy le tocan (personales y de sus grupos actuales); así se corrige solo si una corrida se borra o se edita. Los recibos de tramos que ya no le tocan (saliste del grupo, o el grupo se borró) **se quedan congelados**: ese es el recibo del grupo.
+- **Tus km por zona = la suma de tus recibos** (`km_por_zona` lee la tabla; una consulta).
+- Se refresca: en `revisar` (tras cada actividad, para ti y los de tus grupos), al salir de un grupo (`grupos._salir`, antes de borrar la membresía) y antes de borrar un grupo (`grupos._borrar_grupo`, para todos sus miembros).
+- Mi monito ya no recuenta al abrirse: solo lee recibos y premios. Abrir la app nunca cuenta.
+- Estreno: marca nueva `zona="_"`, `clave="recibos"`; `premios.estrenar` (página del grupo y Mi monito) hace una vez por persona el primer refresco + revisión. Lo que se gane en una persona que ya tenía la marca «inicio» sí avisa (es real); quien no tenía «inicio» sigue siendo silencioso.
+
 ## Después (no entra aquí)
 - Dato curioso de las salidas (Mérida, La Haya, Oviedo).
 - Globito «Llegaste a X · ganaste Y».
