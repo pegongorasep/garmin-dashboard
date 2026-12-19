@@ -23,7 +23,7 @@ from dashboard import viaje as v
 from dashboard.fechas import lunes
 
 from .atleta import crudo_de
-from . import grupos, hora, perfil, tubo, vestuario, viaje_km, viaje_lugares
+from . import grupos, hora, perfil, premios, tubo, vestuario, viaje_km, viaje_lugares
 from .deps import actual, formulario, get_db
 from .modelos import Ajustes, Grupo, MiembroGrupo, Sello, Viaje, ViajeTramo
 from .viaje import SEMANAS_META, _lado, _t, filas_viaje, pasaporte, respuesta_viaje, textos_viaje
@@ -70,6 +70,7 @@ class _Datos:
         activos = {u.id for m, u in self.miembros if not m.pausado}
         self.fotos: dict[int, str] = {}   # la llena `armar`
         self.relojes: set[int] = set()   # quiénes tienen Garmin conectado (con `fotos`)
+        self.mascotas: dict[int, str] = {}   # la mascota elegida de cada quien en la zona del viaje (con `viste`; una sola consulta)
         self.viste: dict[int, list[str]] = {}   # lo que lleva puesto cada quien en la zona del viaje (la llena quien arma; una sola consulta)
         uids = {t.usuario_id for t in self.tramos if not t.cerrado and t.usuario_id is not None} | activos
         desdes = [t.desde for t in self.tramos if not t.cerrado] + ([hoy - timedelta(days=27)] if hoy and activos else [])
@@ -384,9 +385,9 @@ def _personas(d: _Datos, tramos: list[ViajeTramo], ruta_km: float, yo: int, tota
         personas.append({"nombre": f["nombre"] if n == 1 else f"{f['nombre']} ({n})", "color": color[f["usuario_id"]], "km": kms[i],
                          "pct": pcts[i], "yo": f["usuario_id"] == yo})
     salen, pueden = v.peloton([{"color": color[f["usuario_id"]], "foto": d.fotos.get(f["usuario_id"]), "reloj": f["usuario_id"] in d.relojes, "km": f["bruto"],
-                                "yo": f["usuario_id"] == yo, "viste": d.viste.get(f["usuario_id"])} for f in nombrados], EN_ESCENAS, EN_MAPA)
-    corredores = [{"color": q["color"], "foto": q["foto"], "reloj": q["reloj"], "mapa": q["mapa"], "yo": q["yo"], **({"viste": q["viste"]} if q["viste"] else {})}
-                  for q in salen]
+                                "yo": f["usuario_id"] == yo, "viste": d.viste.get(f["usuario_id"]), "mascota": d.mascotas.get(f["usuario_id"])} for f in nombrados], EN_ESCENAS, EN_MAPA)
+    corredores = [{"color": q["color"], "foto": q["foto"], "reloj": q["reloj"], "mapa": q["mapa"], "yo": q["yo"], **({"viste": q["viste"]} if q["viste"] else {}),
+                   **({"mascota": q["mascota"]} if q["mascota"] else {})} for q in salen]
     peloton = {"corredores": corredores, "mas_mapa": pueden - sum(q["mapa"] for q in corredores), "mas": pueden - len(corredores)}
     return personas, {"km": kms[-1], "pct": pcts[-1]}, peloton
 
@@ -413,8 +414,10 @@ def resumen(db: Session, grupo_id: int, admin: bool, idioma: str = "es") -> dict
 
 
 def _viste_de(db: Session, d: "_Datos", zona: str | None) -> None:
-    """Llena `d.viste` con lo que lleva cada miembro sin pausar en `zona` (una sola consulta para todo el grupo; sin zona, nadie lleva nada)."""
-    d.viste = vestuario.de_varias(db, [u.id for m, u in d.miembros if not m.pausado], zona)
+    """Llena `d.viste` y `d.mascotas` con lo que lleva y la mascota que eligió cada miembro sin pausar en `zona` (una sola consulta para todo el grupo; sin zona, nada)."""
+    uids = [u.id for m, u in d.miembros if not m.pausado]
+    d.viste = vestuario.de_varias(db, uids, zona)
+    d.mascotas = premios.mascotas_de(db, uids, zona)
 
 
 def monitos(db: Session, grupo_id: int, yo: int, hoy: date, semana: dict | None = None) -> list[dict]:
@@ -422,7 +425,8 @@ def monitos(db: Session, grupo_id: int, yo: int, hoy: date, semana: dict | None 
     `turno` según `v.peloton` (tú, más km, con foto, alfabético; el JS pinta los que quepan). Con viaje en camino cuentan los km de la vuelta en curso; si no, los de
     esta semana (correr y caminar). Solo miembros sin pausa; quien mira en pausa sale solo. En orden alfabético, sin km.
     `semana` ({uid: {km, ses, orden}}, de `grupos_resumen.semana_monitos`): suma esas tres claves a cada uno.
-    -> [{nombre (el de pila), foto, color, yo, turno, viste?, km?, ses?, orden?}]"""
+    Cada uno trae `mascota` (id, la que eligió en la zona del viaje) y `baile` {zona, nivel} (el que elige o su más alto ganado) solo si los tiene.
+    -> [{nombre (el de pila), foto, color, yo, turno, viste?, mascota?, baile?, km?, ses?, orden?}]"""
     viaje = viaje_de(db, grupo_id)
     d = _Datos(db, viaje, grupo_id, miembros=True)
     activos = {u.id: u for m, u in d.miembros if not m.pausado}
@@ -440,17 +444,20 @@ def monitos(db: Session, grupo_id: int, yo: int, hoy: date, semana: dict | None 
     nombre = lambda u: (grupos.nombre_de(activos[u]).casefold(), u)   # noqa: E731
     fotos = perfil.urls_foto(db, list(activos))   # una sola consulta, antes de elegir: la foto desempata
     relojes = tubo.con_reloj(db, list(activos))
-    _viste_de(db, d, viaje.pais if viaje is not None and (viaje.ruta or not viaje.abandonado) else None)   # grupo sin ruta: sin nada; quien mira en pausa, sin nada
+    zona = viaje.pais if viaje is not None and (viaje.ruta or not viaje.abandonado) else None   # grupo sin ruta: sin nada; quien mira en pausa, sin nada
+    _viste_de(db, d, zona)
+    bailes = premios.bailes_de(db, list(activos), zona)
     filas = [{"uid": u, "km": km.get(u, 0.0), "yo": u == yo, "foto": fotos.get(u)} for u in sorted(activos, key=nombre)]
     salen, _ = v.peloton(filas, grupos.MAX_MIEMBROS, grupos.MAX_MIEMBROS)
     return [{"nombre": (activos[f["uid"]].nombre or grupos.nombre_de(activos[f["uid"]])).split()[0], "foto": f["foto"], "reloj": f["uid"] in relojes,
              "color": color[f["uid"]], "yo": f["yo"], "turno": f["turno"], **({"viste": d.viste[f["uid"]]} if f["uid"] in d.viste else {}),
+             **({"mascota": d.mascotas[f["uid"]]} if f["uid"] in d.mascotas else {}), **({"baile": {"zona": zona, "nivel": bailes[f["uid"]]}} if f["uid"] in bailes else {}),
              **((semana or {}).get(f["uid"], {}))} for f in salen]
 
 
 def _corredores_hoy(d: _Datos, tramos: list[ViajeTramo], yo: int) -> list[dict]:
     """Las cabecitas de la tarjeta de Hoy: todas las de quien sigue en el grupo sin pausar (hasta `grupos.MAX_MIEMBROS`), con su `turno`
-    según `v.peloton` (el JS pinta las que quepan). Salen la propia primero y los demás en orden alfabético. -> [{foto, reloj, color, turno, viste?}]"""
+    según `v.peloton` (el JS pinta las que quepan). Salen la propia primero y los demás en orden alfabético. -> [{foto, reloj, color, turno, viste?, mascota?}]"""
     activos, color = _colores(d)
     km: dict[int, float] = {}
     for t in tramos:
@@ -461,7 +468,7 @@ def _corredores_hoy(d: _Datos, tramos: list[ViajeTramo], yo: int) -> list[dict]:
     salen, _ = v.peloton(filas, grupos.MAX_MIEMBROS, grupos.MAX_MIEMBROS)
     salen.sort(key=lambda f: not f["yo"])   # estable: la propia primero, los demás alfabético
     return [{"foto": f["foto"], "reloj": f["uid"] in d.relojes, "color": color[f["uid"]], "turno": f["turno"],
-             **({"viste": d.viste[f["uid"]]} if f["uid"] in d.viste else {})} for f in salen]
+             **({"viste": d.viste[f["uid"]]} if f["uid"] in d.viste else {}), **({"mascota": d.mascotas[f["uid"]]} if f["uid"] in d.mascotas else {})} for f in salen]
 
 
 def _km_antes(d: _Datos, tramos: list[ViajeTramo], km: float) -> float | None:

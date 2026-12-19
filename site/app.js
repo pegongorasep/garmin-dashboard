@@ -540,7 +540,7 @@ function tarjetaCamino(v) {
     h("span", { class: "vr-pie" }, h("span", { class: "vr-falta" }, falta), h("span", { class: "vr-km" }, km)),
     renglonPie(v));
   // sin el código (sin red) la tarjeta se queda con sus textos
-  if (v.lugares) cargarViajeHoy().then(() => VIAJE_HOY.pintar(el, v, (((ui().primer_inicio || {}).barras) || {}).llave)).catch(() => {});
+  if (v.lugares) cargarViajeHoy(hayMascota(v, v.corredores)).then(() => VIAJE_HOY.pintar(el, v, (((ui().primer_inicio || {}).barras) || {}).llave)).catch(() => {});
   return el;
 }
 

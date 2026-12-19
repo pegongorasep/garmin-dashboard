@@ -260,11 +260,11 @@ def test_hoy_anota_y_sin_nada_nuevo_no_consulta_de_mas(web_ctx):
             u = db.get(Usuario, uid)
             lista = sentencias(web_ctx, lambda: viaje_estado.para_hoy(db, u, N(26), set(), True))
         return lista
-    assert len(para_hoy()) == 8   # 7 de antes + la de lo elegido (vestuario_puesto, V5)
+    assert len(para_hoy()) == 9   # 7 de antes + la de lo elegido (vestuario_puesto, V5) + la de la mascota (premios, B5)
     # ya terminado y anotado: viaje, tramos, la foto, el reloj y lo que lleva puesto (lo ganado y lo elegido), nada más
     corrida(web_ctx, uid, "b", "2026-11-26", 50)
     cl.get("/data.json")   # llega
-    assert mios(web_ctx, uid) == {"tixkokob": N(25), "izamal": N(26)} and len(para_hoy()) == 6
+    assert mios(web_ctx, uid) == {"tixkokob": N(25), "izamal": N(26)} and len(para_hoy()) == 7
     lista = sentencias(web_ctx, lambda: cl.get("/api/viaje"))
     assert not [s for s in lista if s.startswith(("INSERT", "UPDATE"))]
 

@@ -6,6 +6,7 @@ const CORREDOR = (() => {
   const RELOJ = "var(--viaje-mono-reloj)", RELOJ_CARA = "var(--viaje-mono-reloj-cara)";
   const M = { cadera: -18, hombro: -29, inclina: 3, muslo: 9, brazo: 8, gana: 11, r: 15, cy: -47, cuello: 1.5, g: { torso: 12, muslo: 7, pierna: 5.5, tenis: 6.5, brazo: 5 } };
   // Lo que ocupa uno (con escala 1): a cada lado de los pies, hacia arriba y hacia abajo. En pelotón: entre uno y otro, y la insignia «+N».
+  const MASC_DX = 21, MASC_K = 0.55;   // la mascota: cuánto va detrás de su monito y a qué escala
   const MEDIO = 22, ALTO = 75, BAJO = 4, SEP = 33, SEP_MUCHOS = 22, MAS = 32;
   const el = (tag, at = {}, padre) => {
     const n = document.createElementNS("http://www.w3.org/2000/svg", tag);
@@ -207,6 +208,10 @@ const CORREDOR = (() => {
   function peloton(padre, lista, resto = 0, sep = null, alto = 0) {
     const g = el("g", { class: "v-peloton", "aria-hidden": "true" }, padre);
     const apretado = lista.length > 3;   // más de 3: van achocados, mini
+    // La mascota de quien la eligió (`q.mascota`, mascotas.js, que se pide solo si alguien la trae): trota detrás de su monito, chica, en una capa bajo todos.
+    // No cambia ninguna caja (`caja` no la cuenta); con «reducir movimiento» queda quieta; con más de 3 corredores no salen.
+    const capaM = typeof MASCOTAS !== "undefined" && !apretado ? el("g", { class: "v-mascotas" }, g) : null;
+    const mascotas = lista.map((q) => (capaM && q && q.mascota && MASCOTAS.LISTA[q.mascota] ? MASCOTAS.dibujar(capaM, q.mascota) : null));
     const todos = lista.map((q) => monito(g, apretado && !(q && q.nivel) ? { ...q, nivel: "mini" } : alto && !(q && (q.nivel || q.alto)) ? { ...q, alto } : q)), n = todos.length;
     if (sep === null) sep = sepDe(n);
     lista.forEach((q, i) => { if (q && q.yo) g.appendChild(todos[i].g); });   // encima: su nodo al final, `todos[i]` sigue siendo el lugar i
@@ -219,9 +224,14 @@ const CORREDOR = (() => {
     return {
       g,
       monos: todos,   // cada monito de la fila, en el orden de `lista` (para tocar o animar uno solo)
-      pose(modo, fase = 0) { todos.forEach((m, i) => m.pose(modo, fase + i * 1.9)); },
+      pose(modo, fase = 0) {
+        todos.forEach((m, i) => m.pose(modo, fase + i * 1.9));
+        const ms = typeof performance !== "undefined" ? performance.now() : 0, mm = REDUCIDO ? "quieto" : modo === "corre" ? "corre" : modo === "festeja" || modo === "gana" ? "festeja" : "quieto";
+        mascotas.forEach((p) => { if (p) p.paso(ms, mm); });
+      },
       coloca(x, y, k = 1, lado = 1) {
         todos.forEach((m, i) => m.coloca(x + (i - (n - 1) / 2) * sep * k, y, k, lado));
+        mascotas.forEach((p, i) => { if (p) p.coloca(x + (i - (n - 1) / 2) * sep * k - lado * MASC_DX * k, y + 3 * k, k * MASC_K, lado); });
         if (insignia) insignia.setAttribute("transform", `translate(${x + (((n - 1) / 2) * sep + MEDIO + MAS / 2) * k} ${y + M.cy * k}) scale(${k})`);
       },
     };

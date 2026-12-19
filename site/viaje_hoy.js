@@ -62,9 +62,10 @@ const VIAJE_HOY = (() => {
       W = caja.clientWidth;
       if (!W) return;   // Hoy escondido: se arma al verse
       // en un grupo salen a lo más 3 (las de menor turno); la lista trae primero a quien mira: se voltea para que vaya al frente (y encima)
-      grupo = v.corredores && !sin ? elegir(v.corredores, caben(v.corredores.length)).map((c) => ({ foto: c.foto, reloj: c.reloj, viste: c.viste, color: DIBUJOS.col("g" + c.color) })).reverse() : null;
+      grupo = v.corredores && !sin ? elegir(v.corredores, caben(v.corredores.length)).map((c) => ({ foto: c.foto, reloj: c.reloj, viste: c.viste, mascota: c.mascota, color: DIBUJOS.col("g" + c.color) })).reverse() : null;
       medio = CORREDOR.caja ? CORREDOR.caja(grupo ? grupo.length : 1, 0, K, grupo && grupo.length > 3 ? SEP_MUCHOS : SEP).x1 : 22 * K;
       caja.replaceChildren(...[...(caja.children || [])].filter((n) => n.classList.contains("vr-con")));   // la carrera de monitos se queda
+      if ((grupo ? grupo.some((c) => c.mascota) : v.mascota) && !sin) medio += 20 * K;   // la mascota va detrás: que no se salga de la tarjeta
       papeles = null;
       svg = nodo("svg", { viewBox: `0 0 ${W} ${ALTO}` });
       caja.appendChild(svg);
@@ -103,7 +104,7 @@ const VIAJE_HOY = (() => {
       piquito = sin ? null : nodo("path", { fill: "var(--ink)", opacity: 0.85 }, svg);
       marca = nodo("circle", { r: 6, fill: "var(--accent)", stroke: "var(--surface)", "stroke-width": 2.5 }, svg);
       if (sin) corredor = { x, coloca() {}, pose() {} };   // nadie corre: solo el punto del km
-      else corredor = grupo ? CORREDOR.peloton(svg, grupo, 0, grupo.length > 3 ? SEP_MUCHOS : SEP) : CORREDOR.monito(svg, { foto: v.foto, reloj: v.reloj, viste: v.viste });
+      else corredor = grupo ? CORREDOR.peloton(svg, grupo, 0, grupo.length > 3 ? SEP_MUCHOS : SEP) : v.mascota ? CORREDOR.peloton(svg, [{ foto: v.foto, reloj: v.reloj, viste: v.viste, mascota: v.mascota }], 0) : CORREDOR.monito(svg, { foto: v.foto, reloj: v.reloj, viste: v.viste });
       corredor.x = x;
       pinta(...ultimo);
     }

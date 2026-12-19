@@ -125,7 +125,7 @@ def test_costo_en_consultas(web_ctx):
             assert viaje_estado.para_hoy(db, usuario, date(2026, 11, 25), set(), True)["estado"] == "en_camino"
         finally:
             sa.event.remove(db.get_bind(), "before_cursor_execute", contar)
-    assert len(cuenta) <= 7, cuenta   # viaje, tramos, km de Garmin y a mano, foto, reloj y lo que lleva puesto
+    assert len(cuenta) <= 8, cuenta   # viaje, tramos, km de Garmin y a mano, foto, reloj, lo que lleva puesto y su mascota
 
 
 def test_privacidad_coach_y_grupo_no_lo_ven(web_ctx):

@@ -17,7 +17,7 @@ from dashboard import viaje as v
 
 from .atleta import crudo_de
 from . import hora
-from . import perfil, tubo, vestuario, viaje_estado, viaje_km
+from . import perfil, premios, tubo, vestuario, viaje_estado, viaje_km
 from .deps import actual, formulario, get_db
 from .modelos import AvisoOculto, Grupo, MiembroGrupo, PasoLugar, Sello, Usuario, Viaje, ViajeTramo
 
@@ -418,7 +418,8 @@ def armar(db: Session, request: Request, usuario: Usuario, pais_id: str | None =
                  "pasaporte": pasaporte(db, request, usuario, hoy=hoy, inscritas=inscritas, de_regreso=de_regreso, viste=viste, completas=completas), "foto": perfil.urls_foto(db, [usuario.id]).get(usuario.id),
                  "reloj": usuario.id in tubo.con_reloj(db, [usuario.id])}
     puesto = viste.get(pais_id, []) if estado in ("en_camino", "llego") else []   # la zona del viaje (sin viaje, sin nada)
-    return {**respuesta, **({"viste": puesto} if puesto else {})}   # sin nada, las claves no salen
+    pet = premios.mascotas_de(db, [usuario.id], pais_id).get(usuario.id) if estado in ("en_camino", "llego") else None
+    return {**respuesta, **({"viste": puesto} if puesto else {}), **({"mascota": pet} if pet else {})}   # sin nada, las claves no salen
 
 
 @router.get("/api/viaje")

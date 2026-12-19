@@ -21,11 +21,12 @@ from dashboard import premios as motor
 from dashboard import viaje as v
 
 from . import viaje_km
-from .modelos import MiembroGrupo, PasoLugar, Premio, Sello, Usuario, Viaje, ViajeTramo
+from .modelos import MiembroGrupo, PasoLugar, Premio, Sello, Usuario, VestuarioPuesto, Viaje, ViajeTramo
 
 log = logging.getLogger(__name__)
 MARCA_ZONA, MARCA_CLAVE = "_", "inicio"   # the per-person «already revised once» row
 CLAVES_TODAS = motor.CLAVES + ("oro",)
+RANURA_BAILE = "baile"   # `VestuarioPuesto` slot where the chosen dance is stored (cosa = «baile1».."baile3")
 
 
 def _zona_de(ruta_id: str, grupo: bool) -> str | None:
@@ -82,6 +83,35 @@ def calificados(db: Session, uid: int) -> dict[str, list[str]]:
 def ganados_de(db: Session, uid: int, zona: str) -> dict[str, Premio]:
     """{clave: Premio} stored for the person in the zone."""
     return {p.clave: p for p in db.scalars(sa.select(Premio).where(Premio.usuario_id == uid, Premio.zona == zona, Premio.clave.in_(CLAVES_TODAS)))}
+
+
+def mascotas_de(db: Session, uids, zona: str | None) -> dict[int, str]:
+    """{uid: pet id} chosen in `zona` by each of `uids` (only people who chose; absent otherwise). One query for everybody; no zone or nobody, no query."""
+    uids = sorted(set(uids))
+    if zona is None or not uids:
+        return {}
+    filas = db.execute(sa.select(Premio.usuario_id, Premio.eleccion).where(Premio.usuario_id.in_(uids), Premio.zona == zona, Premio.clave == "mascota",
+                                                                          Premio.eleccion.is_not(None)))
+    return {uid: pet for uid, pet in filas if zona in motor.MASCOTAS and pet in motor.MASCOTAS[zona]}
+
+
+def bailes_de(db: Session, uids, zona: str | None) -> dict[int, int]:
+    """{uid: level 1..3} of the dance each of `uids` dances in `zona`: the chosen one if it was won, else the highest won (absent if none won).
+    Two queries for everybody (prizes and choices); no zone or nobody, no query."""
+    uids = sorted(set(uids))
+    if zona is None or not uids:
+        return {}
+    ganados: dict[int, set[int]] = {}
+    for uid, clave in db.execute(sa.select(Premio.usuario_id, Premio.clave).where(Premio.usuario_id.in_(uids), Premio.zona == zona,
+                                                                                  Premio.clave.in_(("baile1", "baile2", "baile3")))):
+        ganados.setdefault(uid, set()).add(int(clave[-1]))
+    puestos = {uid: cosa for uid, cosa in db.execute(sa.select(VestuarioPuesto.usuario_id, VestuarioPuesto.cosa).where(
+        VestuarioPuesto.usuario_id.in_(list(ganados)), VestuarioPuesto.zona == zona, VestuarioPuesto.ranura == RANURA_BAILE))} if ganados else {}
+    out = {}
+    for uid, niveles in ganados.items():
+        elegido = int(puestos[uid][-1]) if puestos.get(uid) in ("baile1", "baile2", "baile3") else None
+        out[uid] = elegido if elegido in niveles else max(niveles)
+    return out
 
 
 def _insertar(db: Session, uid: int, zona: str, clave: str, hoy: date, avisado: bool) -> Premio | None:

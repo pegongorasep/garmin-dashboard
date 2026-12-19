@@ -27,7 +27,7 @@ from .viaje import _SIN_CACHE, _fecha, _num
 
 router = APIRouter()
 log = logging.getLogger(__name__)
-RANURA_BAILE = "baile"   # ranura de `VestuarioPuesto` donde se guarda el baile elegido (cosa = «baile1».."baile3")
+RANURA_BAILE = premios_web.RANURA_BAILE   # ranura de `VestuarioPuesto` donde se guarda el baile elegido (cosa = «baile1».."baile3")
 
 
 def _t(request: Request, clave: str, **vars) -> str:

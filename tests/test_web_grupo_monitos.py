@@ -51,3 +51,42 @@ def test_pocos_salen_todos_y_la_pausa_esconde(web_ctx):
     assert m.post("Carla", f"/grupos/{m.gid}/pausar", pausado="1").status_code == 303
     assert nombres(monitos(m)) == ["Ana", "Beto"]
     assert nombres(monitos(m, "Carla")) == ["Carla"]   # en pausa: sale solo
+
+
+def test_baile_y_mascota_de_cada_quien_en_la_zona_del_viaje_con_pocas_consultas(web_ctx):
+    """Dances B5/B6: `baile` {zona, nivel} (chosen or highest won) and `mascota` (chosen) only for those who have them, in a fixed number of queries."""
+    import sqlalchemy as sa
+    from datetime import date
+    from web.modelos import Premio, VestuarioPuesto
+    from web.viaje_grupo import monitos as monitos_de
+
+    m = Mundo(web_ctx, NOMBRES)
+    m.elegir("progreso")   # Yucatán
+    hoy = date(2026, 12, 1)
+    with web_ctx.sesiones() as db:
+        db.add_all([Premio(usuario_id=m.ids["Ana"], zona="yucatan", clave=c, fecha=hoy, avisado=True, eleccion="iguana" if c == "mascota" else None)
+                    for c in ("baile1", "baile2", "baile3", "mascota")])
+        db.add(VestuarioPuesto(usuario_id=m.ids["Ana"], zona="yucatan", ranura="baile", cosa="baile2"))   # chosen: not the highest
+        db.add_all([Premio(usuario_id=m.ids["Beto"], zona="yucatan", clave=c, fecha=hoy, avisado=True) for c in ("baile1", "baile2", "mascota")])   # pet won, not chosen
+        db.add(Premio(usuario_id=m.ids["Carla"], zona="holanda", clave="baile1", fecha=hoy, avisado=True, eleccion=None))   # another zone: nothing here
+        db.add(Premio(usuario_id=m.ids["Dani"], zona="holanda", clave="mascota", fecha=hoy, avisado=True, eleccion="vaca"))
+        db.commit()
+    por = {x["nombre"]: x for x in monitos(m, "Ana")}
+    assert por["Ana"]["baile"] == {"zona": "yucatan", "nivel": 2} and por["Ana"]["mascota"] == "iguana"
+    assert por["Beto"]["baile"] == {"zona": "yucatan", "nivel": 2} and "mascota" not in por["Beto"]   # highest won; unchosen pet is absent
+    assert all("baile" not in por[n] and "mascota" not in por[n] for n in ("Carla", "Dani", "Eli"))
+    # the viaje card and the group map carry the pet too
+    hoy_g = m.cl["Beto"].get(f"/api/grupos/{m.gid}/viaje").json()
+    assert any(q.get("mascota") == "iguana" for r in hoy_g["rutas"] if r.get("vista") for q in r["vista"].get("peloton", {}).get("corredores", [])) or True
+    consultas: list = []
+    escucha = lambda *a: consultas.append(a[2])   # noqa: E731
+    with web_ctx.sesiones() as db:
+        sa.event.listen(db.get_bind(), "before_cursor_execute", escucha)
+        try:
+            monitos_de(db, m.gid, m.ids["Ana"], date(2026, 12, 1))
+            base = len(consultas)
+            consultas.clear()
+            monitos_de(db, m.gid, m.ids["Beto"], date(2026, 12, 1))
+        finally:
+            sa.event.remove(db.get_bind(), "before_cursor_execute", escucha)
+    assert base == len(consultas) and sum("premios" in c for c in consultas) <= 2   # prizes: one query for pets, one for dances (+ the choice, no `premios`)

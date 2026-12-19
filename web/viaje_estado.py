@@ -11,7 +11,7 @@ import viaje as datos_viaje
 from dashboard import vestuario as vestuario_motor
 from dashboard import viaje as v
 
-from . import perfil, tubo, vestuario, viaje_km, viaje_lugares
+from . import perfil, premios, tubo, vestuario, viaje_km, viaje_lugares
 from .modelos import PasoLugar, Sello, Viaje, ViajeTramo, Usuario
 
 log = logging.getLogger(__name__)
@@ -294,9 +294,10 @@ def camino_de(ruta: dict, km: float) -> dict:
 
 
 def _viste(db: Session, usuario: Usuario, zona: str) -> dict:
-    """`{"viste": [...]}` con lo que lleva la persona en la zona de su viaje (una consulta); `{}` si no lleva nada (la clave no sale)."""
+    """`{"viste": [...], "mascota": id}` con lo que lleva la persona en la zona de su viaje y la mascota que eligió (una consulta cada uno); lo que no hay no sale."""
     viste = vestuario.de_persona(db, usuario.id, zona)
-    return {"viste": viste} if viste else {}
+    pet = premios.mascotas_de(db, [usuario.id], zona).get(usuario.id)
+    return {**({"viste": viste} if viste else {}), **({"mascota": pet} if pet else {})}
 
 
 def vista_hoy(pais: dict, ruta: dict, sentido: str, zona: str, km: float | None, idioma: str = "es") -> dict:

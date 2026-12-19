@@ -301,6 +301,8 @@ async function cargarViajeGrupo(id) {
     } catch (e) {
       if (turno !== grupoTurno) return;
       const fuera = e && /: 404$/.test(e.message || "");
+      await cargarMascotas((d.rutas || []).some((x) => x.vista && x.vista.peloton && hayMascota(null, x.vista.peloton.corredores)));
+      if (turno !== grupoTurno) return;
       raiz.replaceChildren(DS.errorCarga(fuera
         ? { titulo: T("sitio.viaje.g_fuera_t"), texto: T("sitio.viaje.g_fuera_x"), onReintentar: () => { location.hash = "#juntos"; } }
         : { titulo: T("sitio.viaje.g_error_t"), texto: T("sitio.viaje.error_x"), onReintentar: () => pintar() }));

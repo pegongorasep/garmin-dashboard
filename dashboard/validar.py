@@ -53,6 +53,11 @@ def _viste_vale(viste) -> bool:
             and all(re.fullmatch(r"[a-z_]{3,16}", str(x)) for x in viste))
 
 
+def _mascota_vale(mascota) -> bool:
+    """The pet a person chose in the zone of the trip (an id like «vaca»; never anything else)."""
+    return isinstance(mascota, str) and re.fullmatch(r"[a-z_]{3,16}", mascota) is not None
+
+
 def _foto_vale(foto) -> bool:
     return foto is None or bool(re.fullmatch(r"/perfil/foto/\d+", str(foto)))
 
@@ -76,8 +81,8 @@ def _viaje_grupo_vale(x) -> bool:
     return (type(x["grupo_id"]) is int and ("zona" not in x or _zona_vale(x["zona"])) and x["sentido"] in ("ida", "regreso") and _lugares_valen(x["lugares"])
             and ("falta" not in x or (isinstance(x["falta"], dict) and set(x["falta"]) == {"lugar", "km"}))
             and isinstance(corredores, list) and len(corredores) <= 12
-            and all(isinstance(c, dict) and set(c) - {"reloj", "viste"} in ({"foto", "color"}, {"foto", "color", "turno"}) and type(c.get("reloj", False)) is bool and _foto_vale(c["foto"])
-                    and ("viste" not in c or _viste_vale(c["viste"]))
+            and all(isinstance(c, dict) and set(c) - {"reloj", "viste", "mascota"} in ({"foto", "color"}, {"foto", "color", "turno"}) and type(c.get("reloj", False)) is bool and _foto_vale(c["foto"])
+                    and ("viste" not in c or _viste_vale(c["viste"])) and ("mascota" not in c or _mascota_vale(c["mascota"]))
                     and type(c["color"]) is int and 1 <= c["color"] <= 12
                     and ("turno" not in c or (type(c["turno"]) is int and 0 <= c["turno"] < 12)) for c in corredores))
 
@@ -139,13 +144,13 @@ def problemas(datos: dict) -> list:
     if viaje is not None:
         tarjeta = {"estado", "ruta_id", "ruta", "sentido", "km", "total", "lugares", "foto"}
         formas = {"invitar": {"estado", "ocultar"}, "en_camino": tarjeta | {"pct", "falta"}, "llego": tarjeta}
-        if not isinstance(viaje, dict) or set(viaje) - {"reloj", "paso", "viste", "zona", "km_antes"} != formas.get(viaje.get("estado"), None):
+        if not isinstance(viaje, dict) or set(viaje) - {"reloj", "paso", "viste", "mascota", "zona", "km_antes"} != formas.get(viaje.get("estado"), None):
             out.append("ui.viaje no vale")
         elif "lugares" in viaje and not (
                 _lugares_valen(viaje["lugares"]) and _foto_vale(viaje["foto"])
                 and viaje["sentido"] in ("ida", "regreso")
                 and ("falta" not in viaje or set(viaje["falta"]) == {"lugar", "km"})
-                and ("zona" not in viaje or _zona_vale(viaje["zona"]))
+                and ("zona" not in viaje or _zona_vale(viaje["zona"])) and ("mascota" not in viaje or _mascota_vale(viaje["mascota"]))
                 and ("km_antes" not in viaje or (viaje["estado"] == "en_camino" and _km_antes_vale(viaje["km_antes"], viaje["km"])))
                 and ("paso" not in viaje or _paso_vale(viaje["paso"])) and ("viste" not in viaje or (viaje["estado"] != "invitar" and _viste_vale(viaje["viste"])))):
             out.append("ui.viaje no vale")

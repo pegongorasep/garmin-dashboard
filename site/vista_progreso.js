@@ -33,14 +33,23 @@ function pedirGuion(liga) {
   }));
 }
 
-/** Lo que necesita la tarjeta de Tu viaje en Hoy: el corredor, los dibujos y la tarjeta (sin el mapa ni sus estilos). */
-function cargarViajeHoy() {
+/** Pide mascotas.js (las mascotas junto al monito) solo cuando alguien trae una: `hay` = ¿hay alguna en los datos? Es un extra: si no llega, el monito sale solo. Va después del corredor. */
+function cargarMascotas(hay) {
+  const liga = document.getElementById("dif-mascotas-js");
+  return hay && liga && typeof MASCOTAS === "undefined" && typeof CORREDOR !== "undefined" ? pedirGuion(liga).catch(() => null) : Promise.resolve();
+}
+/** ¿Alguna de las `lista` (corredores de un viaje) o el propio viaje `v` trae mascota? */
+const hayMascota = (v, lista) => !!(v && v.mascota) || (lista || []).some((q) => q && q.mascota);
+
+/** Lo que necesita la tarjeta de Tu viaje en Hoy: el corredor, los dibujos y la tarjeta (sin el mapa ni sus estilos). `conMascota`: pide también mascotas.js. */
+function cargarViajeHoy(conMascota = false) {
   const si = (id, falta) => (falta() ? pedirGuion(document.getElementById(id)) : null);
   // el vestuario va antes que el corredor (corredor.js lo lee al declararse); si no llega, el monito sale sin cosas
   return Promise.resolve(document.getElementById("dif-vestuario-js") ? si("dif-vestuario-js", () => typeof VESTUARIO === "undefined" && typeof CORREDOR === "undefined") : null)
     .catch(() => null)
     .then(() => si("dif-corredor-js", () => typeof CORREDOR === "undefined"))
     .then(() => si("dif-viaje-dibujos-js", () => typeof DIBUJOS === "undefined"))
+    .then(() => cargarMascotas(conMascota))
     .then(() => si("dif-viaje-hoy-js", () => typeof VIAJE_HOY === "undefined"));
 }
 
@@ -102,6 +111,7 @@ async function abrirViaje() {
     const resp = await fetch("/api/viaje", { credentials: "same-origin", headers: { Accept: "application/json" } });
     if (!resp.ok) throw new Error(String(resp.status));
     const json = await resp.json();
+    await cargarMascotas(hayMascota(json));
     VIAJE.pintar(caja, json, { csrf: ($("app") && $("app").dataset.csrf) || "", ...(mioNivel === "pasaporte" && location.hash.includes("/pasaporte") ? { estado: { nivel: "pasaporte" } } : {}) });
     caja.dataset.listo = "1";
   } catch (e) {
