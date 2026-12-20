@@ -1,10 +1,26 @@
 {% extends "base.html" %}
-{% from "componentes.html" import boton, tarjeta %}
+{% from "componentes.html" import boton, tarjeta, aviso %}
 {% block titulo %}{{ t("grupos.titulo_pagina") }}{% endblock %}
 {% block contenido %}
 {% include "_nav.html" %}
 <h1 class="pag-t">{{ t("grupos.titulo") }}</h1>
 <p class="pag-s">{{ t("grupos.ayuda") }}</p>
+{% if error %}{% call aviso("bad", rol="alert") %}{{ error }}{% endcall %}{% endif %}
+{% if invitaciones %}
+<h2 class="pag-h">{{ t("grupos.inv_t") }}</h2>
+<ul class="pila">
+  {% for i in invitaciones %}
+  <li>{% call tarjeta() %}
+    <p class="card-t">{{ i.grupo }}</p>
+    <p class="pag-s">{{ t("grupos.inv_de", nombre=i.de) }} · {{ t("grupos.inv_personas", n=i.miembros) }}</p>
+    <div class="acciones">
+      <form method="post" action="/api/invitaciones/{{ i.id }}/aceptar"><input type="hidden" name="csrf" value="{{ csrf }}">{{ boton(t("grupos.inv_unirme"), tipo="submit", chico=True) }}</form>
+      <form method="post" action="/api/invitaciones/{{ i.id }}/rechazar"><input type="hidden" name="csrf" value="{{ csrf }}">{{ boton(t("grupos.inv_no"), "texto", tipo="submit", chico=True) }}</form>
+    </div>
+  {% endcall %}</li>
+  {% endfor %}
+</ul>
+{% endif %}
 {% if grupos %}
 <ul class="pila">
   {% for g in grupos %}

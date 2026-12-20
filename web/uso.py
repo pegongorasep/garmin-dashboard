@@ -19,7 +19,7 @@ from sqlalchemy.orm import Session
 from .atleta import crudo_de
 from . import auth, hora
 from .deps import cuerpo
-from .modelos import (ActividadManual, ChatMensaje, DatoGarmin, Invitacion, Logro, MiembroGrupo, NotificacionApagada, NotificacionEnviada, Plan,
+from .modelos import (ActividadManual, ChatMensaje, DatoGarmin, Invitacion, InvitacionPersona, Logro, MiembroGrupo, NotificacionApagada, NotificacionEnviada, Plan,
                       Subida, SuscripcionPush, Sincronizacion, UsoDiario, Usuario, Viaje)
 from .push import TIPOS
 from .viaje_km import CORRER
@@ -120,7 +120,7 @@ def uso(request: Request):
 # --- U2: lo que muestra /admin/uso (solo cuentas del admin; nada de correos ni nombres) ---
 
 DIAS_VISTA = (7, 30, 90)
-CLAVES_ENVIADAS = {"chat": "chat:", "coach": "coach:", "corrida": "corrida:", "semana": "semana:", "domingo": "domingo:"}   # `grupo`: dos prefijos; `social`: las respuestas a comentarios no guardan clave
+CLAVES_ENVIADAS = {"invitacion_grupo": "invitacion:", "chat": "chat:", "coach": "coach:", "corrida": "corrida:", "semana": "semana:", "domingo": "domingo:"}   # `grupo`: dos prefijos; `social`: las respuestas a comentarios no guardan clave
 DIAS_SIN_SINCRONIZAR = 3
 SEMANAS_ALTA = 8
 
@@ -213,6 +213,14 @@ def resumen(db: Session, hoy: date, dias: int, admin_id: int | None = None) -> d
                 tocadas[ev[5:]] = tocadas.get(ev[5:], 0) + n
     notificaciones = [{"tipo": t, "enviadas": None if t in ("social", "prueba") else enviadas.get(t, 0), "tocadas": n} for t, n in tocadas.items()]
 
+    # group invitations by search per day (UTC): sent and accepted, anonymous counts of live non-test accounts
+    invitaciones: dict[date, list[int]] = {}
+    for col, filtro, i in ((InvitacionPersona.creada, InvitacionPersona.creada >= desde_dt, 0),
+                           (InvitacionPersona.respondida, sa.and_(InvitacionPersona.respondida >= desde_dt, InvitacionPersona.estado == "aceptada"), 1)):
+        for dia, n in db.execute(sa.select(sa.func.date(col), sa.func.count()).where(filtro, InvitacionPersona.de_id.in_(ids)).group_by(sa.func.date(col))):
+            invitaciones.setdefault(date.fromisoformat(str(dia)), [0, 0])[i] = int(n)
+    invitaciones_dia = [{"dia": d.isoformat(), "enviadas": v[0], "aceptadas": v[1]} for d, v in sorted(invitaciones.items(), reverse=True)]
+
     # por persona
     ultimo_dia = {u: max(d for d in v if d >= desde) for u, v in abrir.items() if any(d >= desde for d in v)}
     chat = {u: int(n) for u, n in db.execute(sa.select(ChatMensaje.autor_id, sa.func.count()).where(
@@ -295,7 +303,7 @@ def resumen(db: Session, hoy: date, dias: int, admin_id: int | None = None) -> d
              "apagadas": sorted(apagadas.items()), "instalada": len([u for u in activas_ventana if "app" in por_evento.get(u, {})]), "abren": len(activas_ventana),
              "en": len([u for u in personas.values() if u.idioma == "en"]), "es": len([u for u in personas.values() if u.idioma == "es"]),
              "sin_idioma": len([u for u in personas.values() if u.idioma not in ("es", "en")])}
-    return {"dias": dias, "hoy": hoy.isoformat(), "cifras": cifras, "barras": barras, "pantallas": pantallas, "notificaciones": notificaciones, "filas": filas,
+    return {"dias": dias, "hoy": hoy.isoformat(), "cifras": cifras, "barras": barras, "pantallas": pantallas, "notificaciones": notificaciones, "invitaciones": invitaciones_dia, "filas": filas,
             "sin_entrar": sin_entrar, "retencion": retencion, "embudo": embudo, "sirve": sirve, "salud": salud}
 
 

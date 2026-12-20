@@ -65,6 +65,13 @@
 </form>
 <h2 class="pag-h">{{ t("grupos.invitar") }}</h2>
 {% if lleno %}<p>{{ t("grupos.err_lleno") }}</p>{% else %}
+<div class="inv-panel" id="inv-panel" data-grupo="{{ grupo.id }}" data-csrf="{{ csrf }}" data-enviada="{{ t('grupos.inv_enviada') }}" data-invitar="{{ t('grupos.inv_invitar') }}" data-ya="{{ t('grupos.inv_ya_esta') }}" data-enviada-x="{{ t('grupos.inv_enviada_x') }}" data-sin="{{ t('grupos.inv_sin_res') }}" data-error="{{ t('grupos.inv_error') }}" data-limite="{{ t('grupos.inv_limite') }}" data-lleno="{{ t('grupos.inv_lleno') }}">
+  <label class="campo"><span class="campo-t">{{ t("grupos.inv_buscar_et") }}</span>
+    <input type="search" id="inv-q" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="40" placeholder="{{ t('grupos.inv_buscar_ph') }}"></label>
+  <p class="inv-estado" id="inv-estado" role="status" aria-live="polite"></p>
+  <ul class="inv-res" id="inv-res" aria-label="{{ t('grupos.inv_buscar_et') }}"></ul>
+</div>
+<p class="pag-s">{{ t("grupos.inv_o_liga") }}</p>
 <div id="grupo-liga" class="pila" data-caja>
 <form class="acciones" method="post" action="/grupos/{{ grupo.id }}/invitar#grupo-liga" data-copiar-liga="grupo-liga">
   <input type="hidden" name="csrf" value="{{ csrf }}">
@@ -82,4 +89,5 @@
 </form>
 {% endcall %}
 <script src="{{ '/estaticos/copiar_liga.js'|est }}"></script>
+<script src="{{ '/estaticos/invitar_persona.js'|est }}"></script>
 {% endblock %}

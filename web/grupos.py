@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 from dashboard.fechas import lunes
 from dashboard.viaje import peloton
 
-from . import auth, fotos_chat, grupos_resumen, permisos, viaje_km
+from . import auth, fotos_chat, grupos_resumen, invitaciones_persona, permisos, viaje_km
 from .deps import actual, formulario, get_db, render, settings as get_settings
 from .moderation.hidden import hidden_for
 from .modelos import ChatLeido, ChatMensaje, ChatReaccion, Grupo, InvitacionGrupo, MiembroGrupo, Comentario, ReaccionActividad, Usuario, ahora
@@ -79,6 +79,7 @@ def _borrar_grupo(db: Session, grupo_id: int) -> None:
     db.execute(sa.delete(ChatMensaje).where(ChatMensaje.grupo_id == grupo_id))
     db.execute(sa.delete(ChatLeido).where(ChatLeido.grupo_id == grupo_id))
     db.execute(sa.delete(InvitacionGrupo).where(InvitacionGrupo.grupo_id == grupo_id))
+    invitaciones_persona.borrar_de_grupo(db, grupo_id)
     db.execute(sa.delete(MiembroGrupo).where(MiembroGrupo.grupo_id == grupo_id))
     db.execute(sa.delete(Grupo).where(Grupo.id == grupo_id))
 
@@ -90,6 +91,7 @@ def _salir(db: Session, grupo_id: int, usuario_id: int) -> None:
     _viaje().cierra(db, grupo_id, usuario_id)
     db.execute(sa.delete(ChatLeido).where(ChatLeido.grupo_id == grupo_id, ChatLeido.usuario_id == usuario_id))   # sus mensajes se quedan
     db.execute(sa.delete(MiembroGrupo).where(MiembroGrupo.grupo_id == grupo_id, MiembroGrupo.usuario_id == usuario_id))
+    invitaciones_persona.cancelar(db, grupo_id=grupo_id, de_id=usuario_id)   # what this person sent from here dies with their place
     db.flush()
     resto = db.scalars(select(MiembroGrupo).where(MiembroGrupo.grupo_id == grupo_id)
                        .order_by(MiembroGrupo.unido, MiembroGrupo.id)).all()
@@ -106,6 +108,7 @@ def quitar_de_todos(db: Session, usuario_id: int) -> None:
     """Para borrar la cuenta: sale de todos sus grupos y no deja referencias."""
     for gid in db.scalars(select(MiembroGrupo.grupo_id).where(MiembroGrupo.usuario_id == usuario_id)).all():
         _salir(db, gid, usuario_id)
+    invitaciones_persona.borrar_de_persona(db, usuario_id)
     db.execute(sa.delete(ReaccionActividad).where(sa.or_(ReaccionActividad.de_id == usuario_id, ReaccionActividad.dueno_id == usuario_id)))
     db.execute(sa.delete(Comentario).where(sa.or_(Comentario.autor_id == usuario_id, Comentario.dueno_id == usuario_id)))
     # chat: sus mensajes quedan como «Mensaje borrado» (sin texto ni autor); sus reacciones y su leído se van
@@ -239,13 +242,18 @@ def sin_sesion():
     return RedirectResponse("/entrar", 303)
 
 
+_ERRORES_INV = {"nombre": "grupos.inv_err_nombre", "lleno": "grupos.inv_err_lleno", "muchos": "grupos.inv_err_muchos", "no_disponible": "grupos.inv_err_no_disponible"}
+
+
 @router.get("/grupos")
 def lista(request: Request, usuario=Depends(actual), db: Session = Depends(get_db)):
     if usuario is None:
         return sin_sesion()
     gs = grupos_de(db, usuario.id)
     cuantos = {g.id: len(miembros_de(db, g.id)) for g in gs}
-    return render(request, "grupos.html", atleta=usuario, pref="", grupos=gs, cuantos=cuantos)
+    pendientes = invitaciones_persona.pendientes_de(db, usuario)
+    db.commit()   # keeps the «vencida» marks
+    return render(request, "grupos.html", atleta=usuario, pref="", grupos=gs, cuantos=cuantos, invitaciones=pendientes, error=request.state.t(_ERRORES_INV[request.query_params["invitacion"]]) if request.query_params.get("invitacion") in _ERRORES_INV else None)
 
 
 @router.get("/api/grupos")
@@ -337,6 +345,26 @@ def _cerrado_a(db: Session, usuario: Usuario, grupo: Grupo) -> bool:
     return not auth.es_correo_prueba(usuario.correo) and es_demo(db, grupo.id)
 
 
+def unir(request: Request, db: Session, usuario: Usuario, grupo: Grupo) -> str | None:
+    """THE way into a group (invite link and accepted invitation share it): needs name and surname, room in the group (`MAX_MIEMBROS`) and
+    fewer than `MAX_GRUPOS` groups; adds the member and starts the group's trip. Commits. Returns None, or `nombre` | `lleno` | `muchos`.
+    The caller already checked the demo-group wall (`_cerrado_a`) and that the person is not a member."""
+    if not (usuario.nombre and usuario.apellido):
+        return "nombre"
+    db.commit()   # nada retenido mientras se espera el turno
+    with _TURNO_CUPO:   # dos entradas a la vez a un grupo casi lleno: cuenta y alta de una en una
+        db.expire_all()
+        if len(miembros_de(db, grupo.id)) >= MAX_MIEMBROS:
+            return "lleno"
+        if len(grupos_de(db, usuario.id)) >= MAX_GRUPOS:
+            return "muchos"
+        db.add(MiembroGrupo(grupo_id=grupo.id, usuario_id=usuario.id))
+        db.flush()
+        _viaje().entra(db, grupo.id, usuario.id, _viaje().hoy_de(request, db, usuario), request.app.state.reloj)
+        db.commit()
+    return None
+
+
 @router.get("/grupos/unirse/{token}")
 def unirse_get(token: str, request: Request, usuario=Depends(actual), db: Session = Depends(get_db)):
     if usuario is None:
@@ -368,19 +396,11 @@ def unirse_post(token: str, request: Request, form=Depends(formulario), usuario=
 
     def rechazo(estado):
         return render(request, "grupo_unirse.html", status=403, atleta=usuario, pref="", estado=estado, grupo=grupo, token=token)
-    if not (usuario.nombre and usuario.apellido):
+    problema = unir(request, db, usuario, grupo)
+    if problema == "nombre":
         return RedirectResponse("/perfil", 303)
-    db.commit()   # nada retenido mientras se espera el turno
-    with _TURNO_CUPO:   # dos entradas a la vez a un grupo casi lleno: cuenta y alta de una en una
-        db.expire_all()
-        if len(miembros_de(db, grupo.id)) >= MAX_MIEMBROS:
-            return rechazo("lleno")
-        if len(grupos_de(db, usuario.id)) >= MAX_GRUPOS:
-            return rechazo("muchos")
-        db.add(MiembroGrupo(grupo_id=grupo.id, usuario_id=usuario.id))
-        db.flush()
-        _viaje().entra(db, grupo.id, usuario.id, _viaje().hoy_de(request, db, usuario), request.app.state.reloj)
-        db.commit()
+    if problema:
+        return rechazo(problema)
     return RedirectResponse(f"/grupos/{grupo.id}", 303)
 
 
@@ -417,6 +437,7 @@ def pausar(gid: int, request: Request, form=Depends(formulario), usuario=Depends
     pausa = form.get("pausado") == "1"
     if pausa and not p[1].pausado:
         _viaje().cierra(db, gid, usuario.id)   # sus km quedan fijos (en gris) mientras está en pausa
+        invitaciones_persona.cancelar(db, grupo_id=gid, de_id=usuario.id)   # pausing: what they sent from this group is withdrawn
     p[1].pausado = pausa
     if not pausa:
         _viaje().entra(db, gid, usuario.id, _viaje().hoy_de(request, db, usuario), request.app.state.reloj)   # vuelve a sumar desde hoy

@@ -82,7 +82,7 @@ class Mundo:
 
     def capturar(self, cl):
         """Las respuestas reales (GET) que el sitio pide: se sirven tal cual al `fetch` de node."""
-        urls = ["/data.json", "/api/viaje", "/api/monito", "/api/sync", "/api/grupos"]
+        urls = ["/data.json", "/api/viaje", "/api/monito", "/api/sync", "/api/grupos", "/api/invitaciones"]
         for g in ([self.gid] + getattr(self, "otros", []) if self.gid else []):
             urls += [f"/api/grupos/{g}", f"/api/grupos/{g}/viaje", f"/api/grupos/{g}/chat?previa=1", f"/api/grupos/{g}/chat",
                      f"/api/juntos/feed?grupo={g}&solo=run_walk", f"/api/juntos/feed?grupo={g}&solo=run"]
@@ -260,9 +260,25 @@ def caso_m(web_ctx):
     return m, cl, FUERA + ["#progreso/viaje", "#viaje"], {}
 
 
+def caso_n(web_ctx):
+    """U3: someone invited to a group by search: the invitation card (group, who, [Unirme] [No, gracias]) sits on top of Viajes."""
+    from datetime import timedelta
+    from web.modelos import InvitacionPersona, ahora
+    m = Mundo(web_ctx)
+    uid, _ = m.persona("Ana", con_datos=True)
+    bid, _ = m.persona("Beto")
+    cid, cl = m.persona("Invitada")
+    m.grupo(uid, bid)
+    with web_ctx.sesiones() as db:
+        db.add(InvitacionPersona(grupo_id=m.gid, de_id=uid, para_id=cid, vence=ahora() + timedelta(days=30)))
+        db.commit()
+    assert [i["grupo"] for i in cl.get("/api/invitaciones").json()["invitaciones"]] == ["Los Fieras"]
+    return m, cl, ["#viaje"], {"#viaje": {"invitacion": ".sn-invs .sn-inv", "botones": ".sn-invs .sn-inv .boton"}}
+
+
 CASOS = {"a_sin_nada": caso_a, "b_con_plan": caso_b, "c_viaje_personal": caso_c, "d_grupo_con_viaje": caso_d,
          "e_sencillo": caso_e, "f_carrera": caso_f, "g_plan_terminado": caso_g, "h_lunes_tu_semana": caso_h,
-         "i_barra_viajes": caso_i, "j_barra_sin_entreno": caso_j, "k_pastillas": caso_k, "l_coach": caso_l, "m_millas": caso_m}
+         "i_barra_viajes": caso_i, "j_barra_sin_entreno": caso_j, "k_pastillas": caso_k, "l_coach": caso_l, "m_millas": caso_m, "n_invitacion": caso_n}
 
 
 @pytest.mark.parametrize("caso", CASOS)

@@ -221,9 +221,44 @@ function filaMasViajes() {
     reg ? h("a", { class: "card-mas", href: reg, "aria-label": T("sitio.pi.registrar_a"), title: T("sitio.pi.registrar_a") }, "+") : null);
 }
 
+/** Invitations to a group sent by search (GET /api/invitaciones; Python decides which are pending and valid): one card each on top of Viajes with
+ *  [Unirme] [No, gracias]. The box stays hidden (no height) until there is something to show, so people without invitations see no change. */
+function cajaInvitaciones() {
+  const caja = h("div", { class: "sn-invs ancha", hidden: "" });
+  if (deCoach()) return caja;
+  const responder = async (inv, aceptar, fila, botones) => {
+    botones.forEach((b) => { b.disabled = true; });
+    let clave = "error";
+    try {
+      const r = await fetchRed(`/api/invitaciones/${inv.id}/${aceptar ? "aceptar" : "rechazar"}`, { method: "POST", credentials: "same-origin",
+        body: new URLSearchParams({ csrf: $("app").dataset.csrf || "", json: "1" }) });
+      const j = await r.json().catch(() => ({}));
+      if (r.ok) { if (aceptar) { location.reload(); return; } fila.remove(); if (!caja.children.length) caja.hidden = true; return; }
+      clave = { nombre: "nombre", lleno: "lleno", muchos: "muchos", no_disponible: "no_disponible" }[j.estado] || "error";
+    } catch (e) { /* queda el error */ }
+    fila.querySelector(".sn-inv-e").textContent = T(`sitio.inv.${clave}`);
+    botones.forEach((b) => { b.disabled = false; });
+  };
+  fetchRed("/api/invitaciones", { credentials: "same-origin" }).then((r) => (r.ok ? r.json() : { invitaciones: [] })).then((j) => {
+    const lista = j.invitaciones || [];
+    if (!lista.length || !caja.isConnected) return;
+    caja.replaceChildren(...lista.map((inv) => {
+      const si = DS.boton(T("sitio.inv.unirme"), { chico: true }), no = DS.boton(T("sitio.inv.no"), { variante: "texto", chico: true });
+      const fila = DS.tarjeta({ clase: "ancha sn-inv" }, h("h3", {}, inv.grupo),
+        h("p", {}, `${T("sitio.inv.de", { nombre: inv.de })} · ${T("sitio.inv.personas", { n: inv.miembros })}`),
+        h("p", { class: "sn-inv-e", role: "alert" }), h("div", { class: "botones" }, si, no));
+      si.onclick = () => responder(inv, true, fila, [si, no]);
+      no.onclick = () => responder(inv, false, fila, [si, no]);
+      return fila;
+    }));
+    caja.hidden = false;
+  }).catch(() => {});
+  return caja;
+}
+
 /** Lo de arriba de Viajes con la barra nueva, en este orden: saludo, el renglón de la línea de hoy con el «+», aviso de la key,
  *  invitaciones de arriba, Tu semana y el resultado de la carrera (docs/historial/PLAN_VIAJES.md V2). */
-const arribaViajes = (d, inv) => [saludoHoy(d, true), filaMasViajes(), avisoKeyRechazada(), inv.arriba, tarjetaTuSemana(d), tarjetaResultadoCarrera(d)];
+const arribaViajes = (d, inv) => [saludoHoy(d, true), cajaInvitaciones(), filaMasViajes(), avisoKeyRechazada(), inv.arriba, tarjetaTuSemana(d), tarjetaResultadoCarrera(d)];
 
 /** El selector de grupos de Viajes (barra nueva): una tarjetita por elemento de `ui.sencillo`, en el orden de Python. Id = el del grupo o «tu». */
 const SELECTOR_GUARDADO = "viajes.selector";

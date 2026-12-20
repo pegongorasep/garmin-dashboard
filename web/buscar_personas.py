@@ -18,7 +18,7 @@ from sqlalchemy.orm import Session
 from . import auth, perfil, usuario_nombre
 from .deps import actual, get_db
 from .moderation.hidden import blocked_with
-from .modelos import MiembroGrupo, Usuario
+from .modelos import InvitacionPersona, MiembroGrupo, Usuario, ahora
 
 router = APIRouter()
 MIN_Q = 2
@@ -60,8 +60,11 @@ def buscar(db: Session, yo: Usuario, texto: str, grupo_id: int | None = None) ->
     ids = [u.id for u in halladas]
     en_comun = set(db.scalars(select(MiembroGrupo.usuario_id).where(MiembroGrupo.usuario_id.in_(ids), MiembroGrupo.grupo_id.in_(mios))).all())
     ya_en_grupo: set[int] = set()
+    enviadas: set[int] = set()
     if grupo_id is not None and db.scalar(select(MiembroGrupo.id).where(MiembroGrupo.grupo_id == grupo_id, MiembroGrupo.usuario_id == yo.id)):
         ya_en_grupo = set(db.scalars(select(MiembroGrupo.usuario_id).where(MiembroGrupo.grupo_id == grupo_id, MiembroGrupo.usuario_id.in_(ids))).all())
+        enviadas = set(db.scalars(select(InvitacionPersona.para_id).where(
+            InvitacionPersona.grupo_id == grupo_id, InvitacionPersona.para_id.in_(ids), InvitacionPersona.estado == "pendiente", InvitacionPersona.vence > ahora())).all())
     exacto = q.replace(" ", "")
     halladas.sort(key=lambda u: (u.id not in en_comun, u.usuario != exacto, u.usuario))
     halladas = halladas[:MAX_RESULTADOS]
@@ -71,6 +74,7 @@ def buscar(db: Session, yo: Usuario, texto: str, grupo_id: int | None = None) ->
         fila = {"id": u.id, "usuario": u.usuario, "nombre": u.nombre, "apellido": u.apellido, "foto": fotos.get(u.id)}
         if grupo_id is not None:
             fila["miembro"] = u.id in ya_en_grupo
+            fila["invitada"] = u.id in enviadas   # «Invitación enviada»: only pending ones; a decline is never shown
         out.append(fila)
     return out
 

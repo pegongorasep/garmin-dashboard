@@ -42,6 +42,13 @@
 </table></div>
 {% endcall %}
 
+{% call tarjeta(t("adm.uso.inv_t")) %}
+{% if r.invitaciones %}<div class="sim-scroll"><table class="sim-matriz">
+  <thead><tr><th>{{ t("adm.uso.inv_dia") }}</th><th>{{ t("adm.uso.inv_enviadas") }}</th><th>{{ t("adm.uso.inv_aceptadas") }}</th></tr></thead>
+  <tbody>{% for d in r.invitaciones %}<tr><th scope="row">{{ d.dia }}</th><td>{{ d.enviadas }}</td><td>{{ d.aceptadas }}</td></tr>{% endfor %}</tbody>
+</table></div>{% else %}<p>{{ t("adm.uso.nadie") }}</p>{% endif %}
+{% endcall %}
+
 {% call tarjeta(t("adm.uso.personas_t", n=r.dias)) %}
 {% if r.filas %}<div class="sim-scroll"><table class="sim-matriz">
   <thead><tr><th>{{ t("adm.uso.persona") }}</th><th>{{ t("adm.uso.dias_activos") }}</th><th>{{ t("adm.uso.aper_dia") }}</th><th>{{ t("adm.uso.ultimo") }}</th><th>{{ t("adm.uso.pantallas") }}</th><th>{{ t("adm.uso.tocadas") }}</th><th>{{ t("adm.uso.garmin") }}</th><th>{{ t("adm.uso.chat") }}</th><th>{{ t("adm.uso.semanas") }}</th></tr></thead>

@@ -124,6 +124,20 @@ def chat_mensaje(db, settings, autor: Usuario, grupo_id: int, texto: str, *, con
         return 0
 
 
+def invitacion_grupo(db, settings, invitado: Usuario, quien: Usuario, grupo: Grupo, invitacion_id: int, mandar=None) -> int:
+    """Push to someone invited to a group by search: «{nombre} te invita a {grupo}». Type `invitacion_grupo` (own toggle in /notificaciones);
+    tapping opens the Grupos tab where the invitation card waits. Once per invitation (clave). Never raises."""
+    try:
+        if invitado.id in blocked_with(db, quien.id):
+            return 0
+        t = lambda idioma: (i18n.t("notif.prueba_t", idioma), i18n.t("notif.invitacion_x", idioma, nombre=_de_pila(quien, idioma), grupo=grupo.nombre))   # noqa: E731
+        return push.notificar(db, settings, invitado, "invitacion_grupo", t, "/#viaje", f"invitacion-{invitacion_id}", f"invitacion:{invitacion_id}", mandar)
+    except Exception as e:   # noqa: BLE001
+        log.warning("avisos: invitación (%s)", type(e).__name__)
+        deshacer(db, "")
+        return 0
+
+
 # --- cambios del coach o de la IA ---
 
 def anotar_cambio(db, c: Cambio) -> None:

@@ -227,6 +227,22 @@ class InvitacionGrupo(Base):
     expira: Mapped[datetime] = mapped_column()
 
 
+class InvitacionPersona(Base):
+    """Invitation to a group sent to a person found by search (docs/PLAN_USUARIOS.md). estado: pendiente|aceptada|rechazada|vencida|cancelada.
+    One pending row per (group, invitee); rows are history afterwards (the 30-day «no, gracias» memory lives here)."""
+    __tablename__ = "invitaciones_persona"
+    __table_args__ = (sa.Index("uq_invpersona_pendiente", "grupo_id", "para_id", unique=True,
+                               sqlite_where=sa.text("estado = 'pendiente'"), postgresql_where=sa.text("estado = 'pendiente'")),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    grupo_id: Mapped[int] = mapped_column(sa.ForeignKey("grupos.id"), index=True)
+    de_id: Mapped[int] = mapped_column(sa.ForeignKey("usuarios.id"), index=True)
+    para_id: Mapped[int] = mapped_column(sa.ForeignKey("usuarios.id"), index=True)
+    estado: Mapped[str] = mapped_column(sa.String(12), default="pendiente")
+    creada: Mapped[datetime] = mapped_column(default=ahora)
+    respondida: Mapped[datetime | None] = mapped_column()
+    vence: Mapped[datetime] = mapped_column()
+
+
 class Invitacion(Base):
     __tablename__ = "invitaciones"
     token_hash: Mapped[str] = mapped_column(sa.String(64), primary_key=True)

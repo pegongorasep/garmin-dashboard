@@ -36,7 +36,7 @@ from .modelos import NotificacionApagada, NotificacionEnviada, Dispositivo, Sesi
 
 log = logging.getLogger("web.push")
 
-TIPOS = ("social", "coach", "corrida", "semana", "domingo", "grupo", "chat", "mencion")
+TIPOS = ("social", "coach", "corrida", "semana", "domingo", "grupo", "chat", "mencion", "invitacion_grupo")
 MAX_POR_PERSONA = 10
 DIAS_CLAVES = 60             # `notificaciones_enviadas` se poda al insertar
 TOPE_S = 3.0                 # tiempo total de un envío (todos los dispositivos en paralelo)
