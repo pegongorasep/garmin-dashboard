@@ -81,3 +81,13 @@ def test_descargar_mis_datos_trae_la_letra(web_ctx):
     with web_ctx.sesiones() as db:
         datos = c.datos_de(db, db.get(Usuario, uid))["cuenta.json"]
     assert "uso" not in datos and datos["letra"] == "grande"
+
+
+def test_native_app_skips_the_install_page(web_ctx):
+    uid, cl = usuario_sin_nombre(web_ctx)
+    enviar(cl)
+    browser = cl.get("/instalar?siguiente=/", follow_redirects=False)
+    assert browser.status_code == 200
+    for ua in ("AhiLaLlevasApp/0.1.0 (ios)", "AhiLaLlevasApp/0.1.0 (android)"):
+        r = cl.get("/instalar?siguiente=/", headers={"user-agent": ua}, follow_redirects=False)
+        assert r.status_code == 303 and r.headers["location"] == "/"

@@ -98,6 +98,8 @@ def pie_sitio(idioma: str, csrf: str = "", ruta: str = "/") -> str:
 
 @router.get("/instalar")
 def instalar(request: Request, siguiente: str = "/"):
+    if app_nativa.es_app(request):   # already inside the native app: nothing to install, go straight on
+        return RedirectResponse(oauth.ruta_relativa(siguiente), 303)
     return render(request, "instalar.html", siguiente=oauth.ruta_relativa(siguiente))
 
 @router.get("/")
