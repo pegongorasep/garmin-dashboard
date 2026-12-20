@@ -7,6 +7,7 @@ import AhiCore
 /// exactly like any other sign-in. «Volver» closes it (nothing was created).
 struct NewAccountView: View {
     let url: URL
+    let cookie: RegistrationCookie?
     let api: AppAPI
     let palette: UIPalette
     let backTitle: String
@@ -15,7 +16,7 @@ struct NewAccountView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            NewAccountWeb(url: url, onHandoff: { handoff in
+            NewAccountWeb(url: url, cookie: cookie, onHandoff: { handoff in
                 Task { @MainActor in
                     if case .ok(let session) = await api.handoff(liga: handoff.liga) {
                         if let next = handoff.next { PushManager.pendingURL = AppConfig.baseURL.trimmingSuffix("/") + next }
@@ -38,6 +39,7 @@ private extension String {
 
 private struct NewAccountWeb: UIViewRepresentable {
     let url: URL
+    let cookie: RegistrationCookie?
     let onHandoff: (NewAccountHandoff) -> Void
 
     func makeCoordinator() -> Coordinator { Coordinator(onHandoff: onHandoff) }
@@ -51,10 +53,23 @@ private struct NewAccountWeb: UIViewRepresentable {
         w.isOpaque = false
         w.accessibilityIdentifier = "newaccount.web"
         // The app marker cookie (contract section 1), as in the main web view.
-        let cookie = HTTPCookie(properties: [.domain: URL(string: AppConfig.baseURL)?.host ?? "", .path: "/", .name: "ahi_app",
+        let marker = HTTPCookie(properties: [.domain: URL(string: AppConfig.baseURL)?.host ?? "", .path: "/", .name: "ahi_app",
                                              .value: "ios/\(AppConfig.version)", .secure: AppConfig.baseURL.hasPrefix("https://") ? "TRUE" : "FALSE"])
         let load: @MainActor @Sendable () -> Void = { _ = w.load(URLRequest(url: url)) }
-        if let cookie { w.configuration.websiteDataStore.httpCookieStore.setCookie(cookie, completionHandler: load) } else { load() }
+        let store = w.configuration.websiteDataStore.httpCookieStore
+        let host = URL(string: AppConfig.baseURL)?.host ?? ""
+        // The registration cookie goes in first (the same attributes the server's would have; Secure only on https), then the app marker.
+        var registration: HTTPCookie?
+        if let c = cookie {
+            var props: [HTTPCookiePropertyKey: Any] = [.domain: host, .path: "/", .name: c.name, .value: c.value,
+                                                       .maximumAge: String(c.maxAge)]
+            if c.secure && AppConfig.baseURL.hasPrefix("https://") { props[.secure] = "TRUE" }
+            registration = HTTPCookie(properties: props)
+        }
+        let withMarker: @MainActor @Sendable () -> Void = {
+            if let marker { store.setCookie(marker, completionHandler: load) } else { load() }
+        }
+        if let registration { store.setCookie(registration, completionHandler: withMarker) } else { withMarker() }
         return w
     }
 

@@ -26,9 +26,12 @@ data class Sesion(val valor: String, val nuevo: Boolean)
  * Answer of a sign-in call: a session, or `Nueva` = this sign-in would create an account, so the app opens [url]
  * (`/cuenta/nueva/<token>`, «¿Es tu primera vez?») in a WebView (docs/CONTRATO_APP.md, `nuevo_ok`).
  */
+/** The cookie the app must set in its WebView before opening the question page: it binds the registration to this device. */
+data class CookieRegistro(val nombre: String, val valor: String, val maxAge: Int, val secure: Boolean)
+
 sealed class Entrada {
     data class Con(val sesion: Sesion) : Entrada()
-    data class Nueva(val url: String) : Entrada()
+    data class Nueva(val url: String, val cookie: CookieRegistro) : Entrada()
 }
 
 /** Lo que el servidor calcula de una salida guardada. `tipo` es «caminar» o «correr». */
@@ -227,7 +230,12 @@ class ApiApp(private val base: String, private val transporte: Transporte) {
         fun entradaDe(j: JSONObject): Entrada? {
             if (j.optString("estado") == "nuevo") {
                 val url = j.optString("url")
-                return if (url.startsWith("/cuenta/nueva/")) Entrada.Nueva(url) else null
+                val c = j.optJSONObject("cookie") ?: return null
+                val nombre = c.optString("name")
+                val valor = c.optString("value")
+                // only the registration cookie, with a plain token value: the server cannot make the app set anything else
+                if (nombre != "registro_nuevo" || valor.isEmpty() || !valor.all { it.isLetterOrDigit() || it == '-' || it == '_' }) return null
+                return if (url.startsWith("/cuenta/nueva/")) Entrada.Nueva(url, CookieRegistro(nombre, valor, c.optInt("max_age", 1800), c.optBoolean("secure", true))) else null
             }
             return sesionDe(j)?.let { Entrada.Con(it) }
         }

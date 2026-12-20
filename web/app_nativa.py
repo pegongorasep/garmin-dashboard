@@ -69,9 +69,10 @@ def _permite(request: Request) -> bool:
     return limite.permite(auth.ip_de(request))
 
 
-def _nuevo_url(token: str) -> dict:
-    """Answer for «this sign-in would create an account»: the app opens `url` in its WebView (docs/CONTRATO_APP.md, `nuevo_ok`)."""
-    return {"estado": "nuevo", "url": f"/cuenta/nueva/{token}"}
+def _nuevo_url(request: Request, token: str) -> dict:
+    """Answer for «this sign-in would create an account»: the app sets `cookie` in its WebView and opens `url` there (docs/CONTRATO_APP.md)."""
+    from . import registro_nuevo
+    return {"estado": "nuevo", "url": f"/cuenta/nueva/{token}", "cookie": registro_nuevo.cookie_para_app(token, request.app.state.settings)}
 
 
 def _sesion(db, u: Usuario) -> dict | JSONResponse:
@@ -122,7 +123,7 @@ def entrar(request: Request, db=Depends(get_db)):
         from . import registro_nuevo
         token = registro_nuevo.gastar_codigo(db, request.app.state.settings.secret_key, str(d.get("correo", "")), str(d.get("codigo", "")), desde_app=True)
         if token:
-            return _nuevo_url(token)
+            return _nuevo_url(request, token)
     return _error() if u is None else _sesion(db, u)
 
 
@@ -155,7 +156,7 @@ def entrar_google(request: Request, db=Depends(get_db)):
     ask = d.get("nuevo_ok") is True and registro_nuevo.preguntar(correo)
     u, clave = google.usuario_de_google(db, sub, correo, existente, crear=not ask)
     if clave == google.NUEVO:
-        return _nuevo_url(registro_nuevo.abrir(db, "google", correo, sub, desde_app=True))
+        return _nuevo_url(request, registro_nuevo.abrir(db, "google", correo, sub, desde_app=True))
     return _error() if u is None else _sesion(db, u)
 
 
@@ -175,7 +176,7 @@ def entrar_apple(request: Request, db=Depends(get_db)):
     email = auth.normalizar_correo(str(claims.get("email", "")))
     u = apple.user_from_apple(db, claims, create=not (d.get("nuevo_ok") is True and registro_nuevo.preguntar(email)))
     if u == apple.WOULD_CREATE:
-        return _nuevo_url(registro_nuevo.abrir(db, "apple", email, str(claims["sub"]), desde_app=True))
+        return _nuevo_url(request, registro_nuevo.abrir(db, "apple", email, str(claims["sub"]), desde_app=True))
     return _error() if u is None else _sesion(db, u)
 
 

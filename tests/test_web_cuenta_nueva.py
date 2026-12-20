@@ -301,13 +301,23 @@ def test_app_correo_nuevo_responde_estado_nuevo_solo_si_anuncia_soporte(web_ctx)
     assert r.json()["sesion"] and n_usuarios(web_ctx, "viejita@x.com") == 1
 
 
+def webview_de(ctx, respuesta):
+    """The app's WebView: app UA + the cookie the native answer told it to set before opening the page."""
+    c = respuesta["cookie"]
+    assert c["name"] == "registro_nuevo" and c["path"] == "/" and c["max_age"] > 0
+    wv = ctx.cliente()
+    wv.headers.update(UA)
+    wv.cookies.set(c["name"], c["value"])
+    return wv
+
+
 def test_app_flujo_completo_entrega_la_sesion_por_la_liga(web_ctx):
     cl = web_ctx.cliente()
     api(cl, "/api/app/codigo", correo="nuevo@x.com", idioma="es", nuevo_ok=True)
-    url = api(cl, "/api/app/entrar", correo="nuevo@x.com", codigo=codigo_de(web_ctx), nuevo_ok=True).json()["url"]
-    assert web_ctx.cliente().get(url).status_code == 400   # a plain browser (no app marker) cannot open it
-    wv = web_ctx.cliente()
-    wv.headers.update(UA)
+    resp = api(cl, "/api/app/entrar", correo="nuevo@x.com", codigo=codigo_de(web_ctx), nuevo_ok=True).json()
+    url = resp["url"]
+    assert web_ctx.cliente().get(url).status_code == 400   # a plain browser (no cookie) cannot open it
+    wv = webview_de(web_ctx, resp)
     assert "primera vez" in wv.get(url).text
     r = wv.post(url + "/crear", data={"csrf": csrf_de(wv.get(url).text)})
     assert r.status_code == 303 and r.headers["location"].startswith("/app/listo?c=")
@@ -322,9 +332,11 @@ def test_app_ya_tengo_cuenta_por_codigo_entrega_la_sesion_de_la_vieja(web_ctx):
     uid = crear_usuario(web_ctx, "viejo@x.com")
     cl = web_ctx.cliente()
     api(cl, "/api/app/codigo", correo="otro@x.com", idioma="es", nuevo_ok=True)
-    url = api(cl, "/api/app/entrar", correo="otro@x.com", codigo=codigo_de(web_ctx), nuevo_ok=True).json()["url"]
-    wv = web_ctx.cliente()
-    wv.headers.update(UA)
+    resp = api(cl, "/api/app/entrar", correo="otro@x.com", codigo=codigo_de(web_ctx), nuevo_ok=True).json()
+    url = resp["url"]
+    wv = webview_de(web_ctx, resp)
+    html = wv.get(url + "/entrar")   # not chosen yet: refused
+    assert html.status_code == 400
     wv.get(url)
     tengo_cuenta(wv, url)
     r = probar_vieja_por_codigo(web_ctx, wv, "viejo@x.com")
@@ -332,6 +344,31 @@ def test_app_ya_tengo_cuenta_por_codigo_entrega_la_sesion_de_la_vieja(web_ctx):
     assert api(cl, "/api/app/liga", liga=r.headers["location"].split("c=")[1]).status_code == 200
     with web_ctx.sesiones() as db:
         assert auth.buscar_por_correo(db, "otro@x.com").id == uid
+
+
+def test_ataque_enlace_reenviado_a_otro_webview_de_la_app(web_ctx):
+    """The attacker's own app registration, link forwarded to a victim whose app WebView has the app UA but NOT the cookie."""
+    uid = crear_usuario(web_ctx, "victima@x.com")
+    atacante = web_ctx.cliente()
+    api(atacante, "/api/app/codigo", correo="atacante@x.com", idioma="es", nuevo_ok=True)
+    resp = api(atacante, "/api/app/entrar", correo="atacante@x.com", codigo=codigo_de(web_ctx), nuevo_ok=True).json()
+    victima = web_ctx.cliente()
+    victima.headers.update(UA)
+    assert victima.get(resp["url"]).status_code == 400
+    assert victima.post(resp["url"] + "/tengo", data={"csrf": csrf_de(victima.get("/entrar").text)}).status_code == 400
+    # even proving the victim's own account in that WebView attaches nothing
+    post(victima, "/entrar", correo="victima@x.com")
+    codigo_a(web_ctx, victima, "victima@x.com")
+    with web_ctx.sesiones() as db:
+        assert auth.buscar_por_correo(db, "atacante@x.com") is None
+        assert db.get(Usuario, uid) is not None and db.query(Usuario).count() == 1
+
+
+def test_la_pagina_de_ya_tengo_cuenta_dice_que_se_va_a_agregar(web_ctx):
+    cl = web_ctx.cliente()
+    url = con_google(web_ctx, cl)
+    tengo_cuenta(cl, url)
+    assert "entrar también con este Google (nueva@x.com)" in cl.get(url + "/entrar").text
 
 
 def test_app_apple_nuevo_responde_estado_nuevo_y_la_vieja_app_crea(web_ctx):

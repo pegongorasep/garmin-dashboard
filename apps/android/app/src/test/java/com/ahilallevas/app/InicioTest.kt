@@ -14,6 +14,13 @@ class InicioTest {
         assertEquals(Pantalla.WEB, Inicio.pantallaInicial("abc"))
     }
 
+    @Test fun cookieRegistroSoloSecureEnHttps() {
+        val c = CookieRegistro("registro_nuevo", "abc", 1800, true)
+        assertEquals("registro_nuevo=abc; Path=/; Max-Age=1800; HttpOnly; SameSite=Lax; Secure", Inicio.cookieRegistro(c, base))
+        assertFalse(Inicio.cookieRegistro(c, "http://10.0.2.2:8000").contains("Secure"))
+        assertFalse(Inicio.cookieRegistro(c.copy(secure = false), base).contains("Secure"))
+    }
+
     @Test fun listoLeeLaLigaYElDestinoPermitido() {
         assertEquals(Inicio.Listo("abc-_1", null), Inicio.listo("$base/app/listo?c=abc-_1", base))
         assertEquals(Inicio.Listo("abc", "/cuenta/formas"), Inicio.listo("$base/app/listo?c=abc&next=%2Fcuenta%2Fformas", base))

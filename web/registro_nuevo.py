@@ -21,7 +21,7 @@ from sqlalchemy import func, select
 
 from dashboard import i18n
 
-from . import app_nativa, auth, google, oauth, onboarding, reglas_uso
+from . import auth, google, oauth, onboarding, reglas_uso
 from .deps import actual, formulario, get_db, pagina_suspendida, poner_sesion, render
 from .formas_entrar import es_relay
 from .modelos import RegistroPendiente, Usuario, ahora
@@ -124,15 +124,17 @@ def _de_navegador(request: Request, token: str) -> bool:
     return hmac.compare_digest(request.cookies.get(COOKIE, ""), token) if request.cookies.get(COOKIE) else False
 
 
+def cookie_para_app(token: str, cfg) -> dict:
+    """What the native app sets in its WebView cookie store BEFORE opening the question page (the same cookie a browser gets):
+    the identity stays bound to the device that proved it, so a link forwarded to anyone else is refused."""
+    return {"name": COOKIE, "value": token, "path": "/", "max_age": MIN_REGISTRO * 60, "secure": bool(cfg.cookie_segura)}
+
+
 def _propia(request: Request, db, token: str) -> RegistroPendiente | None:
-    """The registration if the request belongs to its flow: right cookie, or (app registrations) the app's own WebView on its first
-    visit. Anyone else holding the link gets nothing."""
+    """The registration if this request carries its cookie (always: browsers get it when they prove the identity, the apps set it
+    from the native answer). Anyone else holding the link gets nothing, whatever their User-Agent."""
     p = de_token(db, token)
-    if p is None:
-        return None
-    if _de_navegador(request, token):
-        return p
-    return p if p.desde_app and app_nativa.es_app(request) else None
+    return p if p is not None and _de_navegador(request, token) else None
 
 
 def en_curso(request: Request, db) -> RegistroPendiente | None:
@@ -244,19 +246,12 @@ def _no_vale(request: Request):
                   sin_volver=True)
 
 
-def _app_primera_vez(resp: Response, request: Request, token: str, p: RegistroPendiente) -> None:
-    if p.desde_app and not _de_navegador(request, token):
-        _cookie(resp, token, request.app.state.settings)   # the app's own WebView takes the flow
-
-
 @router.get("/cuenta/nueva/{token}")
 def pregunta(request: Request, token: str, db=Depends(get_db)):
     p = _propia(request, db, token)
     if p is None or p.usado_en is not None:
         return _no_vale(request)
-    resp = render(request, "cuenta_nueva.html", token=token, p=p, via=request.state.t("nuevo.via_" + p.metodo), relay=es_relay(p.correo))
-    _app_primera_vez(resp, request, token, p)
-    return resp
+    return render(request, "cuenta_nueva.html", token=token, p=p, via=request.state.t("nuevo.via_" + p.metodo), relay=es_relay(p.correo))
 
 
 @router.post("/cuenta/nueva/{token}/crear")
@@ -314,7 +309,6 @@ def tengo_cuenta(request: Request, token: str, form=Depends(formulario), db=Depe
     p.tiene_cuenta_en = ahora()
     db.commit()
     resp = RedirectResponse(f"/cuenta/nueva/{token}/entrar", 303)
-    _app_primera_vez(resp, request, token, p)
     return resp
 
 
@@ -323,7 +317,9 @@ def entrar_vieja(request: Request, token: str, db=Depends(get_db)):
     p = _propia(request, db, token)
     if p is None or p.usado_en is not None or p.tiene_cuenta_en is None:
         return _no_vale(request)
-    return render(request, "cuenta_nueva_entrar.html", token=token, p=p, via=request.state.t("nuevo.via_" + p.metodo), web=not p.desde_app)
+    t = request.state.t
+    quien = {"correo": p.correo, "google": t("nuevo.quien_google", correo=p.correo), "apple": t("nuevo.quien_apple")}[p.metodo]
+    return render(request, "cuenta_nueva_entrar.html", token=token, p=p, quien=quien, web=not p.desde_app)
 
 
 @router.get("/app/listo")

@@ -4,6 +4,7 @@
 {% block contenido %}
 <h1 class="pag-t">{{ t("nuevo.entrar_titulo") }}</h1>
 <p>{{ t("nuevo.entrar_texto") }}</p>
+<p><strong>{{ t("nuevo.entrar_agregara", quien=quien) }}</strong></p>
 {% if web %}
 {% if settings.google_client_id %}{{ boton(t("comun.continuar_google"), href="/entrar/google") }}{% endif %}
 {% if settings.apple_services_id %}{% with texto=t("comun.continuar_apple"), href="/entrar/apple" %}{% include "_boton_apple.html" %}{% endwith %}{% endif %}

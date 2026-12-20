@@ -35,7 +35,7 @@ import kotlinx.coroutines.withContext
  */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-fun NuevaCuenta(url: String, api: ApiApp, alEntrar: (Sesion, String?) -> Unit, alCancelar: () -> Unit) {
+fun NuevaCuenta(url: String, cookie: CookieRegistro?, api: ApiApp, alEntrar: (Sesion, String?) -> Unit, alCancelar: () -> Unit) {
     val scope = rememberCoroutineScope()
     var falla by remember { mutableStateOf(false) }
     val base = BuildConfig.BASE_URL
@@ -49,7 +49,13 @@ fun NuevaCuenta(url: String, api: ApiApp, alEntrar: (Sesion, String?) -> Unit, a
                     settings.javaScriptEnabled = true
                     settings.domStorageEnabled = true
                     settings.userAgentString = Urls.userAgent(settings.userAgentString, BuildConfig.VERSION_NAME)
-                    CookieManager.getInstance().setAcceptCookie(true)
+                    val cm = CookieManager.getInstance()
+                    cm.setAcceptCookie(true)
+                    // Bind the registration to THIS WebView before the page loads; a link opened anywhere else is refused by the server.
+                    if (cookie != null) {
+                        cm.setCookie(base, Inicio.cookieRegistro(cookie, base))
+                        cm.flush()
+                    }
                     webViewClient = object : WebViewClient() {
                         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                             val u = request.url.toString()

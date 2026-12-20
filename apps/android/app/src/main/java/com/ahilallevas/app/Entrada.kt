@@ -67,7 +67,7 @@ class EntradaAcciones(
     val pedirGoogle: suspend (nonce: String) -> GoogleResultado,
     val alEntrar: (Sesion) -> Unit,
     /** The sign-in would create an account: open the site's «¿Es tu primera vez?» page (path from the server). */
-    val alNueva: (String) -> Unit,
+    val alNueva: (String, CookieRegistro) -> Unit,
 )
 
 @Composable
@@ -100,7 +100,7 @@ fun Entrada(acc: EntradaAcciones) {
         when (r) {
             is Resultado.Ok -> when (val e = r.valor) {
                 is Entrada.Con -> acc.alEntrar(e.sesion)
-                is Entrada.Nueva -> acc.alNueva(e.url)
+                is Entrada.Nueva -> acc.alNueva(e.url, e.cookie)
             }
             Resultado.Invalido -> falla = malo
             Resultado.Limite -> falla = Falla.LIMITE

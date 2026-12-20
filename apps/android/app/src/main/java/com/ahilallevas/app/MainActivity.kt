@@ -53,6 +53,7 @@ class MainActivity : ComponentActivity() {
     private val avisoNotif = mutableStateOf(false)
     /** Absolute URL of the «¿Es tu primera vez?» page while the sign-in waits for the answer. */
     private val urlNueva = mutableStateOf<String?>(null)
+    private val cookieNueva = mutableStateOf<CookieRegistro?>(null)
     /** Outing on disk that is not running (process died); the live one comes from SalidaCurso. */
     private val salidaPendiente = mutableStateOf<SalidaPendiente?>(null)
 
@@ -130,7 +131,8 @@ class MainActivity : ComponentActivity() {
             pedirGoogle = { nonce ->
                 GoogleLogin.pedirToken(this, BuildConfig.GOOGLE_WEB_CLIENT_ID, nonce)
             },
-            alNueva = { ruta ->
+            alNueva = { ruta, cookie ->
+                cookieNueva.value = cookie
                 urlNueva.value = base.trimEnd('/') + ruta
                 pantalla.value = Pantalla.NUEVA
             },
@@ -190,6 +192,7 @@ class MainActivity : ComponentActivity() {
                 Pantalla.ENTRADA -> Entrada(acciones)
                 Pantalla.NUEVA -> NuevaCuenta(
                     url = urlNueva.value ?: BuildConfig.BASE_URL,
+                    cookie = cookieNueva.value,
                     api = acciones.api,
                     alEntrar = { s, siguiente ->
                         if (siguiente != null) destinoAviso = BuildConfig.BASE_URL.trimEnd('/') + siguiente

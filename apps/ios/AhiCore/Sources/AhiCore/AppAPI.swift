@@ -28,7 +28,17 @@ public struct Session: Equatable {
 /// site's «¿Es tu primera vez?» page (`/cuenta/nueva/<token>`) in a web view (docs/CONTRATO_APP.md, `nuevo_ok`).
 public enum EntryOutcome: Equatable {
     case session(Session)
-    case newAccount(path: String)
+    case newAccount(path: String, cookie: RegistrationCookie)
+}
+
+/// The cookie the app sets in its web view BEFORE opening the question page: it binds the registration to this device,
+/// so a link forwarded to anyone else is refused by the server.
+public struct RegistrationCookie: Equatable {
+    public let name: String
+    public let value: String
+    public let maxAge: Int
+    public let secure: Bool
+    public init(name: String, value: String, maxAge: Int, secure: Bool) { self.name = name; self.value = value; self.maxAge = maxAge; self.secure = secure }
 }
 
 public struct HttpRequest: Equatable {
@@ -121,8 +131,12 @@ public struct AppAPI {
     /// `{estado: "nuevo", url}` (only a path under `/cuenta/nueva/`) or a normal `{sesion, nuevo}`.
     public static func parseEntry(_ json: [String: Any]) -> EntryOutcome? {
         if (json["estado"] as? String) == "nuevo" {
-            guard let path = json["url"] as? String, path.hasPrefix("/cuenta/nueva/") else { return nil }
-            return .newAccount(path: path)
+            guard let path = json["url"] as? String, path.hasPrefix("/cuenta/nueva/"),
+                  let c = json["cookie"] as? [String: Any], (c["name"] as? String) == "registro_nuevo",
+                  let value = c["value"] as? String, !value.isEmpty,
+                  value.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "-" || $0 == "_" }) else { return nil }
+            return .newAccount(path: path, cookie: RegistrationCookie(
+                name: "registro_nuevo", value: value, maxAge: (c["max_age"] as? Int) ?? 1800, secure: (c["secure"] as? Bool) ?? true))
         }
         return parseSession(json).map { .session($0) }
     }

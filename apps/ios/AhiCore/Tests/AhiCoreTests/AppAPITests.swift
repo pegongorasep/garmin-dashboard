@@ -184,18 +184,21 @@ final class NewAccountTests: XCTestCase {
     typealias Fake = AppAPITests.Fake
 
     func testStateNuevoGivesTheQuestionPath() async {
-        let f = Fake(200, #"{"estado":"nuevo","url":"/cuenta/nueva/abc"}"#)
+        let f = Fake(200, #"{"estado":"nuevo","url":"/cuenta/nueva/abc","cookie":{"name":"registro_nuevo","value":"abc","path":"/","max_age":1800,"secure":true}}"#)
         let r149 = await api(f).enter(email: "a@b.com", code: "1")
-        XCTAssertEqual(r149, .ok(.newAccount(path: "/cuenta/nueva/abc")))
+        XCTAssertEqual(r149, .ok(.newAccount(path: "/cuenta/nueva/abc", cookie: RegistrationCookie(name: "registro_nuevo", value: "abc", maxAge: 1800, secure: true))))
         let r842 = await api(f).google(idToken: "t", nonce: "n")
-        XCTAssertEqual(r842, .ok(.newAccount(path: "/cuenta/nueva/abc")))
+        XCTAssertEqual(r842, .ok(.newAccount(path: "/cuenta/nueva/abc", cookie: RegistrationCookie(name: "registro_nuevo", value: "abc", maxAge: 1800, secure: true))))
         let r445 = await api(f).apple(identityToken: "t", nonce: "n")
-        XCTAssertEqual(r445, .ok(.newAccount(path: "/cuenta/nueva/abc")))
+        XCTAssertEqual(r445, .ok(.newAccount(path: "/cuenta/nueva/abc", cookie: RegistrationCookie(name: "registro_nuevo", value: "abc", maxAge: 1800, secure: true))))
     }
     func testOnlyAPathUnderCuentaNuevaIsAccepted() async {
         let a: ApiResult<EntryOutcome> = await api(Fake(200, #"{"estado":"nuevo","url":"https://evil.example/x"}"#)).enter(email: "a@b.com", code: "1")
         let b: ApiResult<EntryOutcome> = await api(Fake(200, #"{"estado":"nuevo"}"#)).enter(email: "a@b.com", code: "1")
+        let c: ApiResult<EntryOutcome> = await api(Fake(200, #"{"estado":"nuevo","url":"/cuenta/nueva/abc"}"#)).enter(email: "a@b.com", code: "1")
+        let d: ApiResult<EntryOutcome> = await api(Fake(200, #"{"estado":"nuevo","url":"/cuenta/nueva/abc","cookie":{"name":"sesion","value":"x"}}"#)).enter(email: "a@b.com", code: "1")
         XCTAssertEqual(a, .server); XCTAssertEqual(b, .server)
+        XCTAssertEqual(c, .server); XCTAssertEqual(d, .server)   // no cookie / not the registration cookie: refused
     }
     func testHandoffTradesTheLigaForTheSession() async {
         let f = Fake(200, #"{"sesion":"s2","nuevo":true}"#)

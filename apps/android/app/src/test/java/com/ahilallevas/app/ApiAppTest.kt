@@ -38,8 +38,11 @@ class ApiAppTest {
     }
 
     @Test fun estadoNuevoDaLaPaginaDeLaPregunta() {
-        val (a, _) = api(200, """{"estado":"nuevo","url":"/cuenta/nueva/abc"}""")
-        assertEquals(Resultado.Ok(Entrada.Nueva("/cuenta/nueva/abc")), a.entrar("a@b.com", "1"))
+        val (a, _) = api(200, """{"estado":"nuevo","url":"/cuenta/nueva/abc","cookie":{"name":"registro_nuevo","value":"abc","path":"/","max_age":1800,"secure":true}}""")
+        assertEquals(Resultado.Ok(Entrada.Nueva("/cuenta/nueva/abc", CookieRegistro("registro_nuevo", "abc", 1800, true))), a.entrar("a@b.com", "1"))
+        // no cookie, or a cookie that is not the registration one: error (the page would be refused anyway)
+        assertEquals(Resultado.Servidor, api(200, """{"estado":"nuevo","url":"/cuenta/nueva/abc"}""").first.entrar("a@b.com", "1"))
+        assertEquals(Resultado.Servidor, api(200, """{"estado":"nuevo","url":"/cuenta/nueva/abc","cookie":{"name":"sesion","value":"x"}}""").first.entrar("a@b.com", "1"))
         // only a path of /cuenta/nueva/ is accepted: anything else is an error, never a URL to open
         assertEquals(Resultado.Servidor, api(200, """{"estado":"nuevo","url":"https://malo.example/x"}""").first.google("t", "n"))
         assertEquals(Resultado.Servidor, api(200, """{"estado":"nuevo"}""").first.entrar("a@b.com", "1"))

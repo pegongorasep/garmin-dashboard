@@ -11,6 +11,7 @@ struct EntryView: View {
     @State private var resendingFlag = false
     /// The sign-in would create an account: the site's «¿Es tu primera vez?» page, shown over this screen until it ends.
     @State private var questionURL: URL?
+    @State private var questionCookie: RegistrationCookie?
     @FocusState private var focus: Bool
     @Environment(\.colorScheme) private var colorScheme
     private let api = AppAPI(base: AppConfig.baseURL, transport: URLSessionTransport(
@@ -49,7 +50,7 @@ struct EntryView: View {
         .preferredColorScheme(settings.colorScheme)
         .fullScreenCover(isPresented: Binding(get: { questionURL != nil }, set: { if !$0 { questionURL = nil } })) {
             if let url = questionURL {
-                NewAccountView(url: url, api: api, palette: p, backTitle: tr("entry.back")) { questionURL = nil }
+                NewAccountView(url: url, cookie: questionCookie, api: api, palette: p, backTitle: tr("entry.back")) { questionURL = nil }
             }
         }
         .onChange(of: state) { log($0) }
@@ -172,7 +173,9 @@ struct EntryView: View {
     private func handle(_ outcome: EntryOutcome?) {
         switch outcome {
         case .session(let s): AppModel.shared.signIn(s)
-        case .newAccount(let path): questionURL = NewAccountHandoff.questionURL(path: path, base: AppConfig.baseURL)
+        case .newAccount(let path, let cookie):
+            questionCookie = cookie
+            questionURL = NewAccountHandoff.questionURL(path: path, base: AppConfig.baseURL)
         case nil: break
         }
     }

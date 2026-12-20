@@ -22,6 +22,12 @@ object Inicio {
         return "ahi_app=android/$version; Path=/; Max-Age=${365 * 86400}; HttpOnly; SameSite=Lax$secure"
     }
 
+    /** `Set-Cookie`-style string for the registration cookie (same attributes as the server's, `Secure` only on https). */
+    fun cookieRegistro(c: CookieRegistro, base: String): String {
+        val secure = if (c.secure && base.startsWith("https://")) "; Secure" else ""
+        return "${c.nombre}=${c.valor}; Path=/; Max-Age=${c.maxAge}; HttpOnly; SameSite=Lax$secure"
+    }
+
     /** Where the «¿Es tu primera vez?» WebView ended: `liga` (one use, to trade for the session) and an optional site path to open next. */
     data class Listo(val liga: String, val siguiente: String?)
 
