@@ -131,7 +131,11 @@ function itemsMenu() {
   const liga = (i) => ({ texto: i.texto, href: i.url, icono: i.icono || ICONO_MENU[i.url.replace(/^\/a\/\d+/, "")] || "punto",
     onclick: i.url === "/salir" ? confirmarSalir : undefined });
   const adm = ui().menu_admin, propias = (ui().menu || []).filter((i) => !i.url.startsWith("/instalar") || puedeInstalar());
-  return [...propias.map(liga), ...(adm ? [{ separador: true }, { titulo: adm.titulo }, ...adm.items.map(liga)] : [])];
+  // Inside the native apps (App Store 5.1.1(v)): an explicit entry to delete the account, right before «Salir» (the page asks to type the word).
+  const borrar = { texto: T("sitio.menu.borrar_cuenta"), href: "/privacidad/mis-datos", icono: "punto" };
+  const items = propias.map(liga);
+  if (ui().app) { const corte = propias.findIndex((i) => i.url === "/salir"); items.splice(corte < 0 ? items.length : corte, 0, borrar); }
+  return [...items, ...(adm ? [{ separador: true }, { titulo: adm.titulo }, ...adm.items.map(liga)] : [])];
 }
 
 /** «Salir» del ☰: pide confirmar en un diálogo y manda el mismo POST /salir que la página (sin CSRF a mano, sin JS queda la página /salir). */

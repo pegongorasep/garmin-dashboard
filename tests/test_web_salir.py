@@ -50,6 +50,13 @@ def test_cuenta_borrada(web_ctx):
     assert mal.status_code == 400 and MARCA not in mal.text
     r = cl.post("/privacidad/mis-datos/borrar", data={"csrf": token, "confirmar": PALABRA})
     assert r.status_code == 200 and MARCA in r.text
+    # The native apps learn about the deletion from the signed-out page (actualizar.js calls AhiApp.sesionCerrada when data-olvidar is set).
+    assert "data-olvidar" in r.text
+
+
+def test_menu_de_la_app_ofrece_borrar_cuenta():
+    js = (Path(__file__).resolve().parents[1] / "site" / "vistas.js").read_text()
+    assert 'ui().app' in js and 'href: "/privacidad/mis-datos"' in js and "sitio.menu.borrar_cuenta" in js
 
 
 # --- sw.js y actualizar.js de verdad, en node, con Cache Storage y red de mentiras
