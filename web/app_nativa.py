@@ -13,7 +13,7 @@ from sqlalchemy import select
 
 from dashboard import i18n
 
-from . import auth, avisos, demo_mundo, google, gps_reglas, onboarding, push, salidas
+from . import apple, auth, avisos, demo_mundo, google, gps_reglas, onboarding, push, salidas
 from .deps import cuerpo, get_db
 from .modelos import ActividadManual, Usuario, ahora
 
@@ -122,6 +122,22 @@ def entrar_google(request: Request, db=Depends(get_db)):
     sub, correo = str(claims["sub"]), auth.normalizar_correo(claims["email"])
     existente = db.scalar(select(Usuario).where(Usuario.google_sub == sub, Usuario.borrado.is_(None)))
     u, _ = google.usuario_de_google(db, sub, correo, existente)
+    return _error() if u is None else _sesion(db, u)
+
+
+@router.post("/api/app/apple")
+def entrar_apple(request: Request, db=Depends(get_db)):
+    if not _permite(request):
+        return _error(429)
+    d = _json(request)
+    token, n = str(d.get("identity_token", "")), str(d.get("nonce", ""))
+    if not token or not _gastar_nonce(n):
+        return _error()
+    try:
+        claims = apple.verify_identity_token(token, apple.jwks(request.app), n)
+    except (apple.AppleError, httpx.HTTPError):
+        return _error()
+    u = apple.user_from_apple(db, claims)
     return _error() if u is None else _sesion(db, u)
 
 

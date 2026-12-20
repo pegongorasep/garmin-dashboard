@@ -1,0 +1,346 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Compañeros</title>
+<style>
+/* Sample: companions earned with the gold zone stamp. The monito is copied from site/corredor.js; each companion runs beside it. */
+:root{--page:#111a24;--surface:#1a2532;--ink:#e9eef4;--ink-2:#c0cbd8;--muted:#95a4b5;--grid:#2a3746;--accent:#52cfc2;--accent-bg:rgba(82,207,194,.18);
+ --viaje-mono-halo:#fff;--viaje-mono-ropa:#2b3358;--viaje-mono-ropa2:#1b2140;--viaje-mono-tenis:#e0503c;--viaje-g1:#ff5a4f;--font-sans:Lexend,system-ui,-apple-system,sans-serif}
+@media (prefers-color-scheme:light){:root{--page:#f3f6f9;--surface:#fff;--ink:#1d2a3a;--ink-2:#44546a;--muted:#5e6e80;--grid:#d9e1ea;--accent:#177e75;--accent-bg:rgba(23,126,117,.12)}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font:15px/1.45 var(--font-sans);padding-inline:max(16px,env(safe-area-inset-left,0px)) max(16px,env(safe-area-inset-right,0px));padding-block:20px 48px}
+main{max-width:460px;margin:0 auto;display:grid;gap:14px}
+h1{font-size:1.25rem;margin:0}
+p{margin:0;color:var(--ink-2);font-size:.85rem}
+.card{background:var(--surface);border:1px solid var(--grid);border-radius:20px;padding:10px 14px 10px 8px;height:176px;display:grid;grid-template-columns:150px 1fr;gap:8px;align-items:center}
+.card svg{display:block;width:150px;height:112px}
+.txt{display:grid;gap:6px;align-content:center;height:100%}
+.txt b{font-size:.95rem;line-height:1.25;height:2.5em;overflow:hidden}
+.txt span{color:var(--muted);font-size:.78rem;line-height:1.3;height:5.2em;overflow:hidden}
+.card.wide{display:flex;flex-direction:column;align-items:stretch;height:210px;padding:12px 14px;gap:6px}
+.card.wide b{font-size:.95rem;line-height:1.25;height:1.25em;overflow:hidden}
+.card.wide svg{width:100%;height:100px}
+.card.wide .fila{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+button{font:600 .8rem var(--font-sans);height:36px;border-radius:12px;border:1px solid var(--accent);background:var(--accent-bg);color:var(--ink);cursor:pointer}
+</style>
+</head>
+<body>
+<main>
+ <div><h1>Compañeros</h1><p>El premio del sello dorado de una zona (llegar a todos sus destinos): un animalito que corre junto al monito y festeja con él. Cada tarjeta se repite sola; «Repetir» la reinicia.</p></div>
+ <div id="cards" style="display:grid;gap:14px"></div>
+</main>
+<script>
+// ── The monito: same drawing as site/corredor.js (CORREDOR.monito), without wardrobe/photo/watch ──
+const HALO = "var(--viaje-mono-halo)", ROPA = "var(--viaje-mono-ropa)", ATRAS = "var(--viaje-mono-ropa2)", TENIS = "var(--viaje-mono-tenis)";
+const M = { cadera: -18, hombro: -29, inclina: 3, muslo: 9, brazo: 8, gana: 11, r: 15, cy: -47, cuello: 1.5, g: { torso: 12, muslo: 7, pierna: 5.5, tenis: 6.5, brazo: 5 } };
+const E = 1.5;
+const el = (tag, at = {}, padre) => {
+  const n = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const k in at) n.setAttribute(k, at[k]);
+  if (padre) padre.appendChild(n);
+  return n;
+};
+const mas = (p, a, l) => [p[0] + Math.sin(a) * l, p[1] + Math.cos(a) * l];
+const pt = (p) => p[0].toFixed(1) + " " + p[1].toFixed(1);
+const trazo = (padre, color, ancho, cap = "round") => el("path", { fill: "none", stroke: color, "stroke-width": ancho, "stroke-linecap": cap, "stroke-linejoin": "round" }, padre);
+
+function huesos(modo, fase) {   // verbatim from corredor.js (minus "mira")
+  const corre = modo === "corre", cadera = [0, M.cadera], hombro = [corre ? M.inclina : 0, M.hombro];
+  return { cadera, hombro, cabeza: [hombro[0] + M.cuello, M.cy], lados: [0, Math.PI].map((o, i) => {
+    const pierna = corre ? Math.sin(fase + o) * 0.8 : (i ? -0.22 : 0.22), dobla = corre ? Math.max(0, Math.cos(fase + o)) * 1.25 + 0.1 : 0;
+    const rodilla = mas(cadera, pierna, M.muslo), pie = mas(rodilla, pierna - dobla, M.muslo);
+    const brazo = corre ? -Math.sin(fase + o) * 0.85 : modo === "festeja" ? (i ? -1 : 1) * 2.35 : (i ? -0.62 : 0.7);
+    const codo = mas(hombro, brazo, M.brazo), mano = mas(codo, corre ? brazo + 1.45 : modo === "festeja" ? brazo + (i ? -0.35 : 0.35) : brazo, M.brazo);
+    if (modo === "gana") {
+      const s = i ? -1 : 1, alza = mas(hombro, s * (1.65 + 0.2 * Math.sin(fase)), M.gana);
+      return { rodilla, pie, codo: alza, mano: mas(alza, s * (2.5 + 0.35 * Math.sin(fase)), M.gana) };
+    }
+    return { rodilla, pie, codo, mano };
+  }) };
+}
+// Same skeleton driven by explicit angles (used for the walk beside the bike).
+function huesosAngulos(s) {
+  const cadera = [0, M.cadera], hombro = [s.lean || 0, M.hombro];
+  return { cadera, hombro, cabeza: [hombro[0] + M.cuello, M.cy], lados: [0, 1].map((i) => {
+    const { a, d } = s.legs[i], rodilla = mas(cadera, a, M.muslo), pie = mas(rodilla, a - d, M.muslo);
+    const codo = mas(hombro, s.arms[i][0], M.brazo), mano = mas(codo, s.arms[i][1], M.brazo);
+    return { rodilla, pie, codo, mano };
+  }) };
+}
+const lerp = (a, b, t) => a + (b - a) * t;
+const lerpP = (p, q, t) => [lerp(p[0], q[0], t), lerp(p[1], q[1], t)];
+const lerpH = (A, B, t) => ({ cadera: lerpP(A.cadera, B.cadera, t), hombro: lerpP(A.hombro, B.hombro, t), cabeza: lerpP(A.cabeza, B.cabeza, t),
+  lados: A.lados.map((s, i) => { const b = B.lados[i]; return { rodilla: lerpP(s.rodilla, b.rodilla, t), pie: lerpP(s.pie, b.pie, t), codo: lerpP(s.codo, b.codo, t), mano: lerpP(s.mano, b.mano, t) }; }) });
+
+function monito(padre) {
+  const g = el("g", {}, padre), halo = el("g", {}, g), tw = (w) => trazo(halo, HALO, w + 2 * E), gr = M.g;
+  const haloT = tw(gr.torso), haloN = tw(5);
+  const lado = (frente) => {
+    const c = el("g", {}, g), t = frente ? ROPA : ATRAS;
+    return { c, muslo: trazo(c, t, gr.muslo), pierna: trazo(c, t, gr.pierna), tenis: trazo(c, TENIS, gr.tenis), brazo: trazo(c, t, gr.brazo),
+      h: { muslo: tw(gr.muslo), pierna: tw(gr.pierna), tenis: tw(gr.tenis), brazo: tw(gr.brazo) } };
+  };
+  const atras = lado(false), torso = trazo(g, "var(--accent)", gr.torso), cuello = trazo(g, ROPA, 5), delante = lado(true);
+  const cab = el("g", {}, g), cg = el("g", {}, cab);
+  el("circle", { r: M.r + 2.4, fill: HALO }, cg);
+  el("circle", { r: M.r, fill: "var(--viaje-g1)" }, cg);
+  el("path", { d: `M${-M.r * 0.93} ${-M.r * 0.3}Q0 ${-M.r * 0.75} ${M.r * 0.93} ${-M.r * 0.3}`, fill: "none", stroke: HALO, "stroke-width": M.r * 0.22 }, cg);
+  function pose(H) {
+    [atras, delante].forEach((p, i) => {
+      const s = H.lados[i], dedo = [s.pie[0] + gr.tenis * 0.7, s.pie[1]];
+      const ds = { muslo: `M${pt(H.cadera)}L${pt(s.rodilla)}`, pierna: `M${pt(s.rodilla)}L${pt(s.pie)}`, tenis: `M${pt(s.pie)}L${pt(dedo)}`, brazo: `M${pt(H.hombro)}L${pt(s.codo)}L${pt(s.mano)}` };
+      Object.keys(ds).forEach((k) => { p[k].setAttribute("d", ds[k]); p.h[k].setAttribute("d", ds[k]); });
+    });
+    const t = `M${pt(H.cadera)}L${pt(H.hombro)}`;
+    haloT.setAttribute("d", t); torso.setAttribute("d", t);
+    const n = `M${pt(H.hombro)}L${pt([H.hombro[0] + M.cuello * 0.8, H.cabeza[1] + M.r * 0.6])}`;
+    cuello.setAttribute("d", n); haloN.setAttribute("d", n);
+    cab.setAttribute("transform", `translate(${pt(H.cabeza)})`);
+  }
+  return { g, pose, place: (x, y) => g.setAttribute("transform", `translate(${x} ${y})`) };
+}
+
+// ── Companion drawing helpers: flat fills, round strokes, white halo like the monito ──
+const sh = (padre, tag, at) => el(tag, { stroke: HALO, "stroke-width": 1.2, "stroke-linejoin": "round", ...at }, padre);
+// A limb: halo stroke under a colour stroke; returns a setter taking a list of points.
+function pata(padre, col, w, halo = HALO, hw = 1.1) {
+  const h = trazo(padre, halo, w + 2 * hw), c = trazo(padre, col, w);
+  return (pts) => { const d = "M" + pts.map(pt).join("L"); h.setAttribute("d", d); c.setAttribute("d", d); };
+}
+const legPts = (hip, ang, bend, len) => { const k = mas(hip, ang, len); return [hip, k, mas(k, ang - bend, len)]; };
+const lerpL = (A, B, t) => A.map((p, i) => lerpP(p, B[i], t));
+const flexBend = (ph) => Math.max(0, Math.cos(ph)) * 1.0 + 0.1;
+const smooth = (a, b, t) => { const u = Math.min(1, Math.max(0, (t - a) / (b - a))); return u * u * (3 - 2 * u); };
+let uid = 0;
+
+// ── Flamingo: long thin legs, neck bobbing; celebration = wings open + stands on one leg ──
+function flamenco(padre) {
+  const g = el("g", {}, padre), body = el("g", {}, g), ROSA = "#f48fb1", OSC = "#e06a93";
+  const wingB = sh(body, "path", { fill: OSC });
+  const legB = pata(body, "#d9608a", 1.7), legF = pata(body, "#ec7ca0", 1.7);
+  sh(body, "path", { d: "M-6 -18L-13 -14L-6 -12Z", fill: OSC });
+  sh(body, "ellipse", { cx: 0, cy: -17, rx: 7.5, ry: 4.6, fill: ROSA });
+  const wingF = sh(body, "path", { fill: "#ff9fbf", "stroke-width": 0.9 });
+  const nh = trazo(body, HALO, 2.8 + 2.4), nc = trazo(body, ROSA, 2.8);
+  const head = sh(body, "circle", { r: 2.4, fill: ROSA }), beak = sh(body, "path", { fill: "#f7c6d4", "stroke-width": 0.9 });
+  const tip = el("path", { fill: "#222" }, body), eye = el("circle", { r: 0.6, fill: "#222" }, body);
+  const wing = (open, a, b) => { const t = lerpP(a, b, open); return `M2 -19Q${(t[0] + 4) / 2} ${t[1] - 3} ${pt(t)}Q-3 -14 2 -15Z`; };
+  function pose(ph, c, u) {
+    const run = 1 - c, hipB = [-1.5, -14], hipF = [2, -14];
+    const rb = legPts(hipB, Math.sin(ph + Math.PI) * 0.65, flexBend(ph + Math.PI), 7), rf = legPts(hipF, Math.sin(ph) * 0.65, flexBend(ph), 7);
+    const stand = [hipB, [hipB[0], -7], [hipB[0], 0]], tuck = [hipF, [hipF[0] + 3.5, -9], [hipF[0] + 0.5, -7.5]];
+    legB(lerpL(rb, stand, c)); legF(lerpL(rf, tuck, c));
+    body.setAttribute("transform", `translate(0 ${(-Math.abs(Math.sin(ph)) * 0.9 * run).toFixed(2)})`);
+    const w = c * (0.8 + 0.2 * Math.sin(u * 28));
+    wingB.setAttribute("d", wing(w, [-8, -15.5], [-12, -31]));
+    wingF.setAttribute("d", wing(w, [-8, -15.5], [9, -30]));
+    const hx = 8 + 1.6 * Math.sin(ph + 0.5) * run, hy = -30 + Math.cos(ph * 2) * run - 2 * c;
+    const nd = `M4 -18C10 -20 3 -25 ${(hx - 1).toFixed(1)} ${(hy + 2).toFixed(1)}`;
+    nh.setAttribute("d", nd); nc.setAttribute("d", nd);
+    head.setAttribute("cx", hx); head.setAttribute("cy", hy);
+    beak.setAttribute("d", `M${hx + 1.5} ${hy - 0.8}L${hx + 6} ${hy + 1.4}L${hx + 1.5} ${hy + 1.8}Z`);
+    tip.setAttribute("d", `M${hx + 4.2} ${hy + 0.6}L${hx + 6} ${hy + 1.4}L${hx + 4} ${hy + 1.5}Z`);
+    eye.setAttribute("cx", hx + 0.4); eye.setAttribute("cy", hy - 0.5);
+  }
+  return { g, pose };
+}
+
+// ── Holstein cow: black-and-white, trotting; tail swings; celebration = hop with a bell jingle ──
+function vaca(padre) {
+  const g = el("g", {}, padre), body = el("g", {}, g), id = "cow" + (uid++), OUT = "#2a2a2a", BL = "#f6f6f6", BLF = "#d4d4d4";
+  const clip = el("clipPath", { id }, el("defs", {}, g));
+  el("rect", { x: -10, y: -22, width: 21, height: 11, rx: 5 }, clip);
+  const legs = [[-6.5, 0, BLF], [7, Math.PI, BLF], [-6.5, Math.PI, BL], [7, 0, BL]].map(([x, o, col]) => ({ x, o, set: pata(body, col, 2.4, OUT, 0.8) }));
+  const tail = trazo(body, OUT, 1.4), tuft = el("circle", { r: 1.7, fill: OUT }, body);
+  el("rect", { x: -10, y: -22, width: 21, height: 11, rx: 5, fill: BL, stroke: OUT, "stroke-width": 1.1 }, body);
+  const pat = el("g", { "clip-path": `url(#${id})` }, body);
+  [[-5, -18, 4, 3.2], [3, -12, 3.8, 2.8], [7, -20, 3, 2.4]].forEach(([cx, cy, rx, ry]) => el("ellipse", { cx, cy, rx, ry, fill: OUT }, pat));
+  const head = el("g", {}, body);
+  el("ellipse", { cx: 0, cy: 0, rx: 4.8, ry: 4.1, fill: BL, stroke: OUT, "stroke-width": 1.1 }, head);
+  el("ellipse", { cx: -1.6, cy: -2.3, rx: 2.6, ry: 1.7, fill: OUT }, head);
+  el("ellipse", { cx: -3.6, cy: -2.6, rx: 2.5, ry: 1.2, fill: OUT, transform: "rotate(-25 -3.6 -2.6)" }, head);
+  el("ellipse", { cx: 3, cy: 1.6, rx: 2.7, ry: 2.1, fill: "#f4a9b8", stroke: OUT, "stroke-width": 0.8 }, head);
+  el("circle", { cx: 0.9, cy: -0.9, r: 0.8, fill: OUT }, head);
+  el("path", { d: "M-1.2 -4.6L-0.4 -6.6L0.8 -4.6Z", fill: "#f2e3b8", stroke: OUT, "stroke-width": 0.6 }, head);
+  const collar = el("path", { d: "M-1 4L3 3.4", stroke: "#c0392b", "stroke-width": 1.8, "stroke-linecap": "round", fill: "none" }, head);
+  const bell = el("g", {}, head);
+  el("circle", { cx: 0, cy: 2.4, r: 2, fill: "#f2c14e", stroke: OUT, "stroke-width": 0.8 }, bell);
+  el("circle", { cx: 0, cy: 3.4, r: 0.55, fill: OUT }, bell);
+  const ring = el("path", { d: "M5.5 4L8 3M5.8 6.2L8.6 6.2M-4 4L-6.6 3", stroke: "#f2c14e", "stroke-width": 1.2, "stroke-linecap": "round", fill: "none" }, head);
+  function pose(ph, c, u) {
+    const run = 1 - c, hop = 6 * Math.abs(Math.sin(2 * Math.PI * u)) * c;
+    legs.forEach((l, i) => {
+      const front = i === 1 || i === 3, a = lerp(Math.sin(ph + l.o) * 0.55, front ? 0.45 : -0.3, c), bend = lerp(Math.max(0, Math.cos(ph + l.o)) * 0.9 + 0.1, 0.9, c);
+      l.set(legPts([l.x, -11], a, bend, 5.2));
+    });
+    body.setAttribute("transform", `translate(0 ${(-hop - Math.abs(Math.sin(ph)) * 0.8 * run).toFixed(2)})`);
+    const ta = -(0.35 + 0.55 * Math.sin(ph + 1) * run + 0.6 * Math.sin(u * 40) * c), tp = mas([-10, -19], ta, 9);
+    tail.setAttribute("d", `M-10 -19L${pt(tp)}`); tuft.setAttribute("cx", tp[0]); tuft.setAttribute("cy", tp[1]);
+    head.setAttribute("transform", `translate(13.5 -16) rotate(${(Math.sin(ph) * 5 * run - 8 * c).toFixed(1)})`);
+    bell.setAttribute("transform", `rotate(${(Math.sin(ph * 2) * 10 * run + Math.sin(u * 45) * 35 * c).toFixed(1)} 1 3)`);
+    ring.setAttribute("opacity", (c * (Math.sin(u * 45) > 0 ? 1 : 0.25)).toFixed(2));
+  }
+  return { g, pose };
+}
+
+// ── Little dog (pilgrim): tan and white, tongue out, wagging tail, yellow scallop shell on a bandana; celebration = jump and spin ──
+function perrito(padre) {
+  const g = el("g", {}, padre), inner = el("g", {}, g), TAN = "#d8a15f", TAN2 = "#a8723a", CREMA = "#f3e2c2";
+  const legs = [[-6, 0.5 + 2.2, TAN2], [4.5, 0.5, TAN2], [-6, 2.2, TAN], [4.5, 0, TAN]].map(([x, o, col]) => ({ x, o, set: pata(inner, col, 2.8, HALO, 1) }));
+  const tail = pata(inner, TAN, 2.4);
+  sh(inner, "ellipse", { cx: -1, cy: -13, rx: 8.5, ry: 4.8, fill: TAN });
+  el("ellipse", { cx: 5, cy: -11.5, rx: 3.2, ry: 3, fill: CREMA }, inner);
+  const band = el("path", { d: "M3 -16.5L9.5 -15L5.8 -9Z", fill: "#d94f4f", stroke: HALO, "stroke-width": 0.8, "stroke-linejoin": "round" }, inner);
+  const shell = el("g", { transform: "translate(5.9 -12.4)" }, inner);
+  el("path", { d: "M0 1.8L-2.6 -1.2Q0 -3.2 2.6 -1.2Z", fill: "#f2c14e", stroke: "#8a6508", "stroke-width": 0.5, "stroke-linejoin": "round" }, shell);
+  el("path", { d: "M0 1.6L-1 -1.6M0 1.6L0 -2M0 1.6L1 -1.6", stroke: "#8a6508", "stroke-width": 0.4, fill: "none" }, shell);
+  const head = el("g", {}, inner);
+  sh(head, "circle", { r: 4.8, fill: TAN });
+  el("ellipse", { cx: 4, cy: 1.6, rx: 3.5, ry: 2.5, fill: CREMA }, head);
+  const tongue = el("path", { d: "M3.6 3.6Q3.9 8 6.2 6.6Q6.6 4.4 6 3.4Z", fill: "#f06b86", stroke: "#b8304f", "stroke-width": 0.4 }, head);
+  el("circle", { cx: 7.2, cy: 0.5, r: 1.3, fill: "#222" }, head);
+  el("circle", { cx: 2, cy: -1.2, r: 0.9, fill: "#222" }, head);
+  const ear = sh(head, "ellipse", { cx: -1.8, cy: -0.6, rx: 2.1, ry: 3.7, fill: "#8f5a2c" });
+  function pose(ph0, c, u) {
+    const ph = ph0 * 1.5, run = 1 - c;
+    legs.forEach((l, i) => {
+      const front = i === 1 || i === 3, a = lerp(Math.sin(ph + l.o) * 0.9, front ? 0.5 : -0.4, c), bend = lerp(Math.max(0, Math.cos(ph + l.o)) * 1.0 + 0.2, 0.9, c);
+      l.set(legPts([l.x, -10], a, bend, 5));
+    });
+    const hop = 11 * Math.sin(Math.PI * u) * c, th = 2 * Math.PI * u, cs = Math.cos(th), sx = c > 0.02 && u > 0 && u < 1 ? (Math.abs(cs) < 0.05 ? 0.05 : cs) : 1;
+    inner.setAttribute("transform", `translate(2 ${(-hop - Math.abs(Math.sin(ph)) * 1.1 * run).toFixed(2)}) scale(${sx.toFixed(3)} 1) translate(-2 0)`);
+    const tp = mas([-9, -15], -(2.5 + 0.6 * Math.sin(ph * 2) * run + 0.7 * Math.sin(u * 50) * c), 7);
+    tail([[-9, -15], tp]);
+    head.setAttribute("transform", `translate(9.5 ${(-19 + Math.sin(ph * 2) * 0.6 * run).toFixed(1)}) rotate(${(-6 * c).toFixed(1)})`);
+    tongue.setAttribute("transform", `scale(1 ${(0.85 + 0.3 * Math.sin(ph * 2 + 1)).toFixed(2)})`);
+    ear.setAttribute("transform", `rotate(${(14 + 14 * Math.sin(ph * 2 + 2) * run + 20 * c).toFixed(1)} -1.8 -3)`);
+  }
+  return { g, pose };
+}
+
+// ── Dutch bike (opafiets): black, basket with a tulip; the monito walks it. Same pose() signature as an animal. ──
+function bici(padre) {
+  const g = el("g", {}, padre), OSC = "#222", wheels = [];
+  const rueda = (cx) => {
+    el("circle", { cx, cy: -8, r: 8, fill: "none", stroke: HALO, "stroke-width": 4 }, g);
+    el("circle", { cx, cy: -8, r: 8, fill: "none", stroke: OSC, "stroke-width": 1.8 }, g);
+    const sp = el("g", {}, g);
+    el("path", { d: `M${cx - 7} -8H${cx + 7}M${cx} -15V-1M${cx - 5} -13L${cx + 5} -3M${cx + 5} -13L${cx - 5} -3`, stroke: "#8a96a5", "stroke-width": 0.7, fill: "none" }, sp);
+    el("circle", { cx: cx + 5.2, cy: -8, r: 1.1, fill: "#e0503c" }, sp);
+    wheels.push([sp, cx]);
+  };
+  rueda(-14); rueda(14);
+  const frame = (d, w, col = OSC) => { el("path", { d, fill: "none", stroke: HALO, "stroke-width": w + 2, "stroke-linecap": "round", "stroke-linejoin": "round" }, g); el("path", { d, fill: "none", stroke: col, "stroke-width": w, "stroke-linecap": "round", "stroke-linejoin": "round" }, g); };
+  frame("M-14 -8L-6 -8L-9 -20M-6 -8L8 -22M-14 -8L-9 -20M14 -8L10.5 -22M8 -22L11 -25", 1.8);
+  frame("M9 -25.5Q11.5 -27 13.5 -24.5", 1.6);
+  frame("M-12 -21.5L-5 -21.5", 2.6, "#6b4a2f");
+  // basket in front of the handlebar, with a tulip
+  const cesto = el("g", {}, g);
+  el("path", { d: "M12.5 -25.5L24 -25.5L22.4 -18.5L14 -18.5Z", fill: "#b98a4e", stroke: "#7a5530", "stroke-width": 1, "stroke-linejoin": "round" }, cesto);
+  el("path", { d: "M14 -22.5L22.8 -22.5M17 -25.5L16.4 -18.5M20 -25.5L20.6 -18.5", stroke: "#7a5530", "stroke-width": 0.6, fill: "none" }, cesto);
+  const tul = el("g", {}, cesto);
+  el("path", { d: "M18 -25.5V-33", stroke: "#2f8f5b", "stroke-width": 1.2, "stroke-linecap": "round", fill: "none" }, tul);
+  el("path", { d: "M18 -28Q22 -28.5 22.5 -31Q19.5 -30 18 -28Z", fill: "#2f8f5b" }, tul);
+  el("path", { d: "M15.6 -33Q15.4 -37.5 18 -37.5Q20.6 -37.5 20.4 -33Q19 -34.2 18 -33Q17 -34.2 15.6 -33Z", fill: "#e5384b", stroke: HALO, "stroke-width": 0.7, "stroke-linejoin": "round" }, tul);
+  const bell = el("circle", { cx: 7, cy: -27.4, r: 1.7, fill: "#f2c14e", stroke: OSC, "stroke-width": 0.7 }, g);
+  const ring = el("path", { d: "M3.6 -30L1.6 -32M3.2 -27.6L0.4 -27.6M4.2 -25L2 -23.4M10 -30.6L11.6 -33", stroke: "#f2c14e", "stroke-width": 1.2, "stroke-linecap": "round", fill: "none" }, g);
+  function pose(ph, c, u, dist) {
+    wheels.forEach(([sp, cx]) => sp.setAttribute("transform", `rotate(${(dist / 8 * 57.3).toFixed(1)} ${cx} -8)`));
+    tul.setAttribute("transform", `rotate(${(Math.sin(dist * 0.25) * 4 * (1 - c) + Math.sin(u * 30) * 3 * c).toFixed(1)} 18 -25.5)`);
+    bell.setAttribute("r", (1.7 + 0.5 * c * Math.abs(Math.sin(u * 45))).toFixed(2));
+    ring.setAttribute("opacity", (c * (Math.sin(u * 45) > 0 ? 1 : 0.2)).toFixed(2));
+  }
+  return { g, pose };
+}
+
+// ── Scene: one card = ground + shadows + monito running (or walking the bike) + companion, with a «festeja» moment ──
+const CICLO = 4.6, CORRE = 3.5;   // seconds: run, then celebrate for the rest
+function reloj(now, o) {   // shared timing: c = celebration weight, u = 0..1 progress of the celebration, k = running weight
+  const t = ((now - o.t0) / 1000) % CICLO, dt = Math.min(0.05, Math.max(0, (now - o.last) / 1000));
+  o.last = now;
+  const c = smooth(CORRE - 0.1, CORRE + 0.2, t) * (1 - smooth(CICLO - 0.2, CICLO, t)), u = Math.min(1, Math.max(0, (t - CORRE) / (CICLO - CORRE)));
+  o.ph += dt * 2 * Math.PI * 2.4 * (1 - c) * o.vel; o.dist += dt * 42 * (1 - c) * o.vel;
+  return { c, u };
+}
+function marcha(ph) {   // monito walking beside the bike: hands on the handlebar
+  const w = ph * 1.0;
+  return huesosAngulos({ lean: 2, legs: [{ a: Math.sin(w) * 0.45, d: Math.max(0, Math.cos(w)) * 0.5 }, { a: Math.sin(w + Math.PI) * 0.45, d: Math.max(0, Math.cos(w + Math.PI)) * 0.5 }], arms: [[1.1, 1.3], [0.95, 1.2]] });
+}
+function monitoPose(o, now, c) {
+  const run = o.walk ? marcha(o.ph) : huesos("corre", o.ph);
+  o.m.pose(lerpH(run, huesos("gana", now / 90), c));
+}
+
+const CARTAS = [
+  { t: "Yucatán · Flamenco", d: "Trota junto al monito. Al festejar abre las alas y se para en una pata.", mk: flamenco, mx: 20, cx: -18 },
+  { t: "Holanda · Vaca", d: "Trota con su campanita al cuello. Al festejar da un brinco y suena.", mk: vaca, mx: 20, cx: -18 },
+  { t: "Holanda · Bici (opción)", d: "Alternativa para Holanda: el monito camina junto a su bici. Festeja con timbrazos.", mk: bici, mx: -2, cx: 4, walk: true, vel: 0.5 },
+  { t: "Camino · Perrito peregrino", d: "Con su pañoleta y una conchita del Camino. Al festejar salta y da vueltas.", mk: perrito, mx: 20, cx: -18 },
+];
+const lista = [];
+function escena(svg, c) {
+  const suelo = el("path", { d: "M-50 7H60", stroke: "var(--ink)", "stroke-width": 1.2, opacity: 0.18, "stroke-dasharray": "7 9", "stroke-linecap": "round" }, svg);
+  el("ellipse", { cx: c.mx, cy: 2.5, rx: 17, ry: 2.8, fill: "var(--ink)", opacity: 0.12 }, svg);
+  el("ellipse", { cx: c.cx, cy: 5, rx: c.walk ? 17 : 11, ry: 2, fill: "var(--ink)", opacity: 0.1 }, svg);
+  const comp = c.mk(el("g", { transform: `translate(${c.cx} 3)` }, svg)), m = monito(svg);
+  m.place(c.mx, 0);
+  return { suelo, comp, m };
+}
+CARTAS.forEach((c) => {
+  const card = document.createElement("div");
+  card.className = "card";
+  card.innerHTML = `<svg viewBox="-50 -72 110 82" role="img" aria-label="${c.t}"></svg><div class="txt"><b>${c.t}</b><span>${c.d}</span><button type="button">Repetir</button></div>`;
+  document.getElementById("cards").appendChild(card);
+  const o = { ...escena(card.querySelector("svg"), c), walk: !!c.walk, vel: c.vel || 1, t0: performance.now(), last: performance.now(), ph: 0, dist: 0 };
+  card.querySelector("button").addEventListener("click", () => { o.t0 = o.last = performance.now(); o.ph = 0; });
+  lista.push(o);
+});
+
+// ── 5th card: how it reads tiny on a route (scale 0.45); the button swaps the companion ──
+const mapa = (() => {
+  const card = document.createElement("div");
+  card.className = "card wide";
+  card.innerHTML = `<b>Así se vería en el mapa</b><svg viewBox="0 0 300 100" role="img" aria-label="Compañero pequeño sobre una ruta"></svg><div class="fila"><button type="button" data-a="otro">Compañero: Flamenco</button><button type="button" data-a="repetir">Repetir</button></div>`;
+  document.getElementById("cards").appendChild(card);
+  const svg = card.querySelector("svg"), D = "M14 78C70 78 84 34 142 46S232 84 286 36";
+  el("rect", { x: 0, y: 0, width: 300, height: 100, rx: 14, fill: "var(--page)" }, svg);
+  const ruta = el("path", { d: D, fill: "none", stroke: "var(--grid)", "stroke-width": 6, "stroke-linecap": "round" }, svg);
+  el("path", { d: D, fill: "none", stroke: "var(--accent)", "stroke-width": 2, "stroke-dasharray": "2 7", "stroke-linecap": "round" }, svg);
+  el("circle", { cx: 14, cy: 78, r: 4, fill: "var(--accent)" }, svg);
+  el("circle", { cx: 286, cy: 36, r: 5, fill: "none", stroke: "var(--accent)", "stroke-width": 2 }, svg);
+  const g = el("g", {}, svg), esc = el("g", { transform: "scale(0.45)" }, g);
+  const opciones = [["Flamenco", flamenco], ["Vaca", vaca], ["Perrito", perrito]].map(([n, mk]) => {
+    const cg = el("g", { transform: "translate(-18 3)", display: "none" }, esc);
+    return { n, cg, comp: mk(cg) };
+  });
+  const m = monito(esc);
+  m.place(20, 0);
+  const o = { sel: 0, opciones, m, g, ruta, L: ruta.getTotalLength(), t0: performance.now(), last: performance.now(), ph: 0, dist: 0, vel: 1 };
+  const elegir = (i) => { o.sel = i % opciones.length; opciones.forEach((p, j) => p.cg.setAttribute("display", j === o.sel ? "" : "none")); card.querySelector('[data-a="otro"]').textContent = "Compañero: " + opciones[o.sel].n; };
+  elegir(0);
+  card.querySelector('[data-a="otro"]').addEventListener("click", () => elegir(o.sel + 1));
+  card.querySelector('[data-a="repetir"]').addEventListener("click", () => { o.t0 = o.last = performance.now(); o.ph = 0; o.dist = 0; });
+  return o;
+})();
+
+function cuadro(now) {
+  lista.forEach((o) => {
+    const { c, u } = reloj(now, o);
+    monitoPose(o, now, c);
+    o.m.place(o.m.g.getAttribute("transform").match(/translate\(([-\d.]+)/)[1], -(1.5 * Math.abs(Math.sin(o.ph)) * (1 - c)).toFixed(2));
+    o.comp.pose(o.ph, c, u, o.dist);
+    o.suelo.setAttribute("stroke-dashoffset", (o.dist % 16).toFixed(1));
+  });
+  const { c, u } = reloj(now, mapa);
+  monitoPose(mapa, now, c);
+  mapa.opciones[mapa.sel].comp.pose(mapa.ph, c, u, mapa.dist);
+  const p = mapa.ruta.getPointAtLength(14 + (mapa.dist * 1.3) % (mapa.L - 28));
+  mapa.g.setAttribute("transform", `translate(${p.x.toFixed(1)} ${(p.y + 1).toFixed(1)})`);
+  requestAnimationFrame(cuadro);
+}
+requestAnimationFrame(cuadro);
+</script>
+</body>
+</html>

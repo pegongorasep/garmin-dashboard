@@ -1,4 +1,5 @@
 import Foundation
+import CryptoKit
 
 /// Outcome of a call to the app API (port of Android `Resultado`).
 public enum ApiResult<T: Equatable>: Equatable {
@@ -50,6 +51,11 @@ public struct AppAPI {
         self.transport = transport
     }
 
+    /// SHA-256 as lowercase hex: what the app gives Apple as `request.nonce` (the server compares the token's claim to it).
+    public static func sha256Hex(_ text: String) -> String {
+        SHA256.hash(data: Data(text.utf8)).map { String(format: "%02x", $0) }.joined()
+    }
+
     // MARK: request building (pure)
 
     public func nonceRequest() -> HttpRequest { HttpRequest(method: "GET", url: base + "/api/app/nonce", body: nil) }
@@ -64,6 +70,10 @@ public struct AppAPI {
 
     public func googleRequest(idToken: String, nonce: String) -> HttpRequest {
         post("/api/app/google", ["id_token": idToken, "nonce": nonce])
+    }
+
+    public func appleRequest(identityToken: String, nonce: String) -> HttpRequest {
+        post("/api/app/apple", ["identity_token": identityToken, "nonce": nonce])
     }
 
     /// Standard activity batch (`POST /api/app/actividades`, web/sources/standard.py); the transport carries the `sesion` cookie.
@@ -171,6 +181,11 @@ public struct AppAPI {
 
     public func enter(email: String, code: String) async -> ApiResult<Session> {
         await call(enterRequest(email: email, code: code), read: Self.parseSession)
+    }
+
+    /// `nonce` is the raw one from `nonce()`; Apple got `AppAPI.sha256Hex(nonce)`.
+    public func apple(identityToken: String, nonce: String) async -> ApiResult<Session> {
+        await call(appleRequest(identityToken: identityToken, nonce: nonce), read: Self.parseSession)
     }
 
     public func google(idToken: String, nonce: String) async -> ApiResult<Session> {

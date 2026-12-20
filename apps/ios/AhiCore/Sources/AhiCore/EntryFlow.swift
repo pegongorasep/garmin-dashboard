@@ -2,7 +2,7 @@ import Foundation
 
 public enum EntryStep: Equatable { case start, email, code }
 
-public enum EntryFailure: Equatable { case offline, timeout, server, code, limit, email, google }
+public enum EntryFailure: Equatable { case offline, timeout, server, code, limit, email, google, apple }
 
 /// Pure state of the native entry screen (port of the Android `Entrada` state: INICIO -> CORREO -> CODIGO).
 public struct EntryState: Equatable {
@@ -74,6 +74,12 @@ public struct EntryState: Equatable {
         default: failure = Self.failure(of: result, bad: bad)
         }
         return nil
+    }
+
+    /// Apple ended without a token: a cancel changes nothing; a failure shows the Apple message.
+    public mutating func appleEnded(cancelled: Bool) {
+        busy = false
+        if !cancelled { failure = .apple }
     }
 
     /// A step before the real call failed (e.g. the nonce): stop busy and show why.

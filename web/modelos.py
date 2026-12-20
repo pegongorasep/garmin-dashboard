@@ -26,6 +26,7 @@ class Usuario(Base):
     repo: Mapped[str | None] = mapped_column(sa.String(200))          # "owner/nombre"
     repo_id: Mapped[int | None] = mapped_column(sa.BigInteger, index=True)
     google_sub: Mapped[str | None] = mapped_column(sa.String(64), unique=True)   # login con Google
+    apple_sub: Mapped[str | None] = mapped_column(sa.String(64), unique=True)   # Sign in with Apple (iOS app)
     sensor: Mapped[str] = mapped_column(sa.String(10), default="banda")   # banda | muñeca
     historial_desde: Mapped[str | None] = mapped_column(sa.String(10))    # pedido pendiente: la siguiente corrida lo baja
     idioma: Mapped[str | None] = mapped_column(sa.String(5))              # es | en; None = el del navegador

@@ -34,7 +34,7 @@ def datos_de(db: Session, u: Usuario) -> dict[str, object]:
     return {
         "cuenta.json": {"correo": u.correo, "apodo": u.apodo, "nombre": u.nombre, "apellido": u.apellido,
                         "foto": "foto_perfil.webp" if foto else None, "repo": u.repo, "sensor": u.sensor, "creado": _fecha(u.creado),
-                        "ve_sistema_de_diseno": bool(u.ve_diseno), "letra": u.letra, "unidades": u.unidades,
+                        "ve_sistema_de_diseno": bool(u.ve_diseno), "letra": u.letra, "unidades": u.unidades, "apple_ligada": bool(u.apple_sub),
                         "reglas_aceptadas": _fecha(u.reglas_aceptadas), "reglas_version": u.reglas_version},
         "ajustes.json": ajustes.config if ajustes else None,
         "plan.json": plan.plan if plan else None,

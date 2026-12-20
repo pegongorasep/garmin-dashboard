@@ -4,11 +4,12 @@ import AhiCore
 
 private let entryLog = Logger(subsystem: "com.ahilallevas.app", category: "check")
 
-/// Native entry screen: Google or email -> code (port of Android `Entrada`).
+/// Native entry screen: Apple, Google or email -> code (port of Android `Entrada`).
 struct EntryView: View {
     @ObservedObject private var settings = AppSettings.shared
     @State private var state = EntryState()
     @FocusState private var focus: Bool
+    @Environment(\.colorScheme) private var colorScheme
     private let api = AppAPI(base: AppConfig.baseURL, transport: URLSessionTransport(
         userAgent: AppURLs.applicationName(version: AppConfig.version)))
 
@@ -50,6 +51,11 @@ struct EntryView: View {
     // MARK: steps
 
     @ViewBuilder private var start: some View {
+        // Apple is always shown, first, with the same size as the other options (App Store guideline 4.8).
+        AppleButton(dark: colorScheme == .dark, enabled: !state.busy) { signInWithApple() }
+            .frame(maxWidth: .infinity, minHeight: 52, maxHeight: 52)
+            .overlay { if state.busy { ProgressView().tint(p.ink2) } }
+        Spacer().frame(height: 12)
         if GoogleLogin.isAvailable {
             filled("entry.google", id: "entry.google") { signInWithGoogle() }
             Spacer().frame(height: 12)
@@ -122,6 +128,24 @@ struct EntryView: View {
         }
     }
 
+    private func signInWithApple() {
+        guard state.begin() else { return }
+        Task {
+            switch await api.nonce() {
+            case .ok(let nonce):
+                switch await AppleLogin.requestToken(hashedNonce: AppAPI.sha256Hex(nonce)) {
+                case .token(let t):
+                    if let s = state.signedIn(await api.apple(identityToken: t, nonce: nonce), bad: .apple) {
+                        AppModel.shared.signIn(s)
+                    }
+                case .cancelled: state.appleEnded(cancelled: true)
+                case .failed: state.appleEnded(cancelled: false)
+                }
+            case let r: state.failed(r, bad: .apple)
+            }
+        }
+    }
+
     private func message(_ f: EntryFailure) -> String {
         switch f {
         case .offline: return tr("entry.error.offline")
@@ -131,6 +155,7 @@ struct EntryView: View {
         case .limit: return tr("entry.error.limit")
         case .email: return tr("entry.error.email")
         case .google: return tr("entry.error.google")
+        case .apple: return tr("entry.error.apple")
         }
     }
 

@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Bailes de Yucatán (jarana)</title>
+<style>
+/* Sample: the real monito drawing (copied from site/corredor.js) dancing the jarana in 3 levels, next to the basic group dance. */
+:root{--page:#111a24;--surface:#1a2532;--ink:#e9eef4;--ink-2:#c0cbd8;--muted:#95a4b5;--grid:#2a3746;--accent:#52cfc2;--accent-bg:rgba(82,207,194,.18);
+ --viaje-mono-halo:#fff;--viaje-mono-ropa:#2b3358;--viaje-mono-ropa2:#1b2140;--viaje-mono-tenis:#e0503c;--viaje-g1:#ff5a4f;--font-sans:Lexend,system-ui,-apple-system,sans-serif}
+@media (prefers-color-scheme:light){:root{--page:#f3f6f9;--surface:#fff;--ink:#1d2a3a;--ink-2:#44546a;--muted:#5e6e80;--grid:#d9e1ea;--accent:#177e75;--accent-bg:rgba(23,126,117,.12)}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font:15px/1.45 var(--font-sans);padding-inline:max(16px,env(safe-area-inset-left,0px)) max(16px,env(safe-area-inset-right,0px));padding-block:20px 48px}
+main{max-width:460px;margin:0 auto;display:grid;gap:14px}
+h1{font-size:1.25rem;margin:0}
+p{margin:0;color:var(--ink-2);font-size:.85rem}
+.card{background:var(--surface);border:1px solid var(--grid);border-radius:20px;padding:10px 14px 10px 8px;height:196px;display:grid;grid-template-columns:132px 1fr;gap:8px;align-items:center}
+.card svg{display:block;width:132px;height:172px}
+.txt{display:grid;gap:6px;align-content:center;height:100%}
+.txt b{font-size:.95rem;line-height:1.25;height:2.5em;overflow:hidden}
+.txt span{color:var(--muted);font-size:.78rem;line-height:1.3;height:5.2em;overflow:hidden}
+button{font:600 .8rem var(--font-sans);height:36px;border-radius:12px;border:1px solid var(--accent);background:var(--accent-bg);color:var(--ink);cursor:pointer}
+</style>
+</head>
+<body>
+<main>
+ <div><h1>Bailes de Yucatán</h1><p>El mismo monito bailando jarana en tres niveles (se gana con los km de la ruta de Yucatán), junto al baile básico que ya tienen todos. Cada uno se repite solo; «Repetir» lo reinicia.</p></div>
+ <div id="cards" style="display:grid;gap:14px"></div>
+</main>
+<script>
+// ── The monito: same drawing as site/corredor.js (CORREDOR.monito), without wardrobe/photo/watch ──
+const HALO = "var(--viaje-mono-halo)", ROPA = "var(--viaje-mono-ropa)", ATRAS = "var(--viaje-mono-ropa2)", TENIS = "var(--viaje-mono-tenis)";
+const M = { cadera: -18, hombro: -29, inclina: 3, muslo: 9, brazo: 8, gana: 11, r: 15, cy: -47, cuello: 1.5, g: { torso: 12, muslo: 7, pierna: 5.5, tenis: 6.5, brazo: 5 } };
+const E = 1.5;
+const el = (tag, at = {}, padre) => {
+  const n = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const k in at) n.setAttribute(k, at[k]);
+  if (padre) padre.appendChild(n);
+  return n;
+};
+const mas = (p, a, l) => [p[0] + Math.sin(a) * l, p[1] + Math.cos(a) * l];
+const pt = (p) => p[0].toFixed(1) + " " + p[1].toFixed(1);
+const trazo = (padre, color, ancho, cap = "round") => el("path", { fill: "none", stroke: color, "stroke-width": ancho, "stroke-linecap": cap, "stroke-linejoin": "round" }, padre);
+
+// Existing poses (verbatim from corredor.js, minus "mira"): used for the basic dance.
+function huesos(modo, fase) {
+  const corre = modo === "corre", cadera = [0, M.cadera], hombro = [corre ? M.inclina : 0, M.hombro];
+  return { cadera, hombro, cabeza: [hombro[0] + M.cuello, M.cy], lados: [0, Math.PI].map((o, i) => {
+    const pierna = corre ? Math.sin(fase + o) * 0.8 : (i ? -0.22 : 0.22), dobla = corre ? Math.max(0, Math.cos(fase + o)) * 1.25 + 0.1 : 0;
+    const rodilla = mas(cadera, pierna, M.muslo), pie = mas(rodilla, pierna - dobla, M.muslo);
+    const brazo = corre ? -Math.sin(fase + o) * 0.85 : modo === "festeja" ? (i ? -1 : 1) * 2.35 : (i ? -0.62 : 0.7);
+    const codo = mas(hombro, brazo, M.brazo), mano = mas(codo, corre ? brazo + 1.45 : modo === "festeja" ? brazo + (i ? -0.35 : 0.35) : brazo, M.brazo);
+    if (modo === "gana") {
+      const s = i ? -1 : 1, alza = mas(hombro, s * (1.65 + 0.2 * Math.sin(fase)), M.gana);
+      return { rodilla, pie, codo: alza, mano: mas(alza, s * (2.5 + 0.35 * Math.sin(fase)), M.gana) };
+    }
+    return { rodilla, pie, codo, mano };
+  }) };
+}
+// NEW: the same skeleton, driven by explicit angles (same mas() and M lengths). spec:
+//   lean/drop = shoulder offset (bow), legs = [{a, d}, {a, d}] (thigh angle, extra shin bend), arms = [[upper, fore], [upper, fore]] (angles from straight down).
+function huesosJarana(s) {
+  const cadera = [0, M.cadera], hombro = [s.lean || 0, M.hombro + (s.drop || 0)];
+  return { cadera, hombro, cabeza: [hombro[0] + M.cuello, M.cy + (s.drop || 0) * 1.2], lados: [0, 1].map((i) => {
+    const { a, d } = s.legs[i], rodilla = mas(cadera, a, M.muslo), pie = mas(rodilla, a - d, M.muslo);
+    const codo = mas(hombro, s.arms[i][0], M.brazo), mano = mas(codo, s.arms[i][1], M.brazo);
+    return { rodilla, pie, codo, mano };
+  }) };
+}
+
+function monito(padre) {
+  const g = el("g", {}, padre), halo = el("g", {}, g), tw = (w) => trazo(halo, HALO, w + 2 * E), gr = M.g;
+  const haloT = tw(gr.torso), haloN = tw(1.5 * 0 + 5);
+  const lado = (frente) => {
+    const c = el("g", {}, g), t = frente ? ROPA : ATRAS;
+    return { c, muslo: trazo(c, t, gr.muslo), pierna: trazo(c, t, gr.pierna), tenis: trazo(c, TENIS, gr.tenis), brazo: trazo(c, t, gr.brazo),
+      h: { muslo: tw(gr.muslo), pierna: tw(gr.pierna), tenis: tw(gr.tenis), brazo: tw(gr.brazo) } };
+  };
+  const atras = lado(false), torso = trazo(g, "var(--accent)", gr.torso), cuello = trazo(g, ROPA, 5), delante = lado(true);
+  // head: color circle with band (no photo in the sample)
+  const cab = el("g", {}, g), cg = el("g", {}, cab);
+  el("circle", { r: M.r + 2.4, fill: HALO }, cg);
+  el("circle", { r: M.r, fill: "var(--viaje-g1)" }, cg);
+  el("path", { d: `M${-M.r * 0.93} ${-M.r * 0.3}Q0 ${-M.r * 0.75} ${M.r * 0.93} ${-M.r * 0.3}`, fill: "none", stroke: HALO, "stroke-width": M.r * 0.22 }, cg);
+  const extra = el("g", {}, g);   // what rides on the head (tray, sparkle): moves with the head
+  function pose(H) {
+    [atras, delante].forEach((p, i) => {
+      const s = H.lados[i], dedo = [s.pie[0] + gr.tenis * 0.7, s.pie[1]];
+      const ds = { muslo: `M${pt(H.cadera)}L${pt(s.rodilla)}`, pierna: `M${pt(s.rodilla)}L${pt(s.pie)}`, tenis: `M${pt(s.pie)}L${pt(dedo)}`, brazo: `M${pt(H.hombro)}L${pt(s.codo)}L${pt(s.mano)}` };
+      Object.keys(ds).forEach((k) => { p[k].setAttribute("d", ds[k]); p.h[k].setAttribute("d", ds[k]); });
+    });
+    const t = `M${pt(H.cadera)}L${pt(H.hombro)}`;
+    haloT.setAttribute("d", t); torso.setAttribute("d", t);
+    const n = `M${pt(H.hombro)}L${pt([H.hombro[0] + M.cuello * 0.8, H.cabeza[1] + M.r * 0.6])}`;
+    cuello.setAttribute("d", n); haloN.setAttribute("d", n);
+    cab.setAttribute("transform", `translate(${pt(H.cabeza)})`);
+    extra.setAttribute("transform", `translate(${pt(H.cabeza)})`);
+  }
+  return { g, pose, extra, place: (x, y, sx) => g.setAttribute("transform", `translate(${x} ${y}) scale(${sx} 1)`) };
+}
+
+// ── Tray (charola) with a bottle and two glasses, drawn around the head centre; and a sparkle ──
+function charola(padre) {
+  const g = el("g", {}, padre), y = -(M.r + 3.5);
+  el("path", { d: `M-17 ${y}L17 ${y}`, stroke: "#c8923a", "stroke-width": 3, "stroke-linecap": "round" }, g);
+  el("path", { d: `M-17 ${y + 2.2}L17 ${y + 2.2}`, stroke: HALO, "stroke-width": 0.8, opacity: 0 }, g);
+  el("rect", { x: -3, y: y - 17, width: 6, height: 15.5, rx: 1.6, fill: "#2f8f5b", stroke: HALO, "stroke-width": 0.9 }, g);   // bottle
+  el("rect", { x: -1.8, y: y - 21, width: 3.6, height: 5, rx: 1, fill: "#2f8f5b", stroke: HALO, "stroke-width": 0.9 }, g);
+  [-11.5, 8].forEach((x) => el("path", { d: `M${x} ${y - 11}L${x + 7} ${y - 11}L${x + 5.6} ${y - 1.5}L${x + 1.4} ${y - 1.5}Z`, fill: "#bfe6f5", stroke: HALO, "stroke-width": 0.9, "stroke-linejoin": "round" }, g));   // glasses
+  return g;
+}
+function chispa(padre) {
+  const g = el("g", { opacity: 0 }, padre);
+  el("path", { d: "M0 -8C1 -2 2 -1 8 0C2 1 1 2 0 8C-1 2 -2 1 -8 0C-2 -1 -1 -2 0 -8Z", fill: "#f2c14e", stroke: HALO, "stroke-width": 0.9, "stroke-linejoin": "round" }, g);
+  return g;
+}
+
+// ── Choreography: each returns {H, sx, hop, tray?, tilt?, spark?} for time t (seconds) ──
+const smooth = (a, b, t) => { const u = Math.min(1, Math.max(0, (t - a) / (b - a))); return u * u * (3 - 2 * u); };
+const FRENTE = 0.14;   // base stance
+function zapateado(t, brazos) {   // alternating heel taps + small hops, arms up and out
+  const p = t * 2 * Math.PI * 1.8, a = Math.sin(p), tapA = Math.max(0, a), tapB = Math.max(0, -a);
+  return { hop: 1.9 * Math.abs(Math.sin(p * 2 / 2)) * 1, legs: [{ a: FRENTE * 0.5 + 0.62 * tapA, d: 0.3 * tapA }, { a: -FRENTE * 0.5 + 0.62 * tapB, d: 0.3 * tapB }], arms: brazos(p) };
+}
+const brazosFijos = (p) => [[2.15 + 0.07 * Math.sin(p), 2.85], [-2.15 - 0.07 * Math.sin(p), -2.85]];   // curved, raised, held
+const brazosBarrido = (w) => (p) => [[1.75 + 0.55 * Math.sin(w * p), 2.5 + 0.4 * Math.sin(w * p)], [-1.75 - 0.55 * Math.sin(w * p), -2.5 - 0.4 * Math.sin(w * p)]];
+function nivel1(t) { const z = zapateado(t, brazosFijos); return { H: huesosJarana({ legs: z.legs, arms: z.arms }), sx: 1, hop: z.hop }; }
+function nivel2(t) {   // 0-1.0 zapateado, 1.0-2.1 turn + sweeps, 2.1-3.0 zapateado with sweeps
+  const z = zapateado(t, t < 1.0 ? brazosFijos : brazosBarrido(0.9));
+  const u = smooth(1.0, 2.1, t), th = 2 * Math.PI * u, sx = u > 0 && u < 1 ? (Math.abs(Math.cos(th)) < 0.04 ? 0.04 : Math.cos(th)) : 1;
+  const legs = u > 0 && u < 1 ? [{ a: 0.3, d: 0.2 }, { a: -0.3, d: 0.2 }] : z.legs;   // feet together-ish while spinning
+  return { H: huesosJarana({ legs, arms: z.arms }), sx, hop: u > 0 && u < 1 ? 2.5 * Math.sin(Math.PI * u) : z.hop };
+}
+function nivel3(t) {   // level 2 timing with the tray, then the remate: bow, pause, sparkle
+  const z = zapateado(t, t < 1.0 ? brazosFijos : brazosBarrido(0.9));
+  const u = smooth(1.0, 2.1, t), spin = u > 0 && u < 1, th = 2 * Math.PI * u, sx = spin ? (Math.abs(Math.cos(th)) < 0.04 ? 0.04 : Math.cos(th)) : 1;
+  const rem = t > 2.9, bow = smooth(2.9, 3.35, t) * (1 - smooth(3.95, 4.45, t));
+  const legs = spin ? [{ a: 0.3, d: 0.2 }, { a: -0.3, d: 0.2 }] : rem ? [{ a: 0.1 + 0.25 * bow, d: 0.15 * bow }, { a: -0.1, d: 0 }] : z.legs;
+  const arms = rem ? [[2.15 - 0.35 * bow, 2.85], [-2.15 + 0.35 * bow, -2.85]] : z.arms;
+  const H = huesosJarana({ legs, arms, lean: 7 * bow, drop: 5 * bow });
+  const spark = smooth(3.4, 3.6, t) * (1 - smooth(4.3, 4.5, t));
+  return { H, sx, hop: spin ? 2.5 * Math.sin(Math.PI * u) : rem ? 0 : z.hop, tray: true, tilt: 9 * bow + 1.2 * Math.sin(t * 11) * (rem ? 0 : 1), spark, sparkT: (t - 3.4) };
+}
+function basico(t) {   // the group dance (vista_grupo.js bailar): alternates "gana"/"festeja" every 225 ms, phase ms/90, 1.8 s
+  const ms = t * 1000;
+  return { H: ms < 1800 ? huesos(Math.floor(ms / 225) % 2 ? "festeja" : "gana", ms / 90) : huesos("quieto", 0), sx: 1, hop: 0 };
+}
+
+// ── Cards ──
+const CARTAS = [
+  { t: "Básico (todos)", d: "El baile que ya tiene todo el mundo al tocar su monito en el grupo: brazos arriba y abajo.", dur: 1.8, f: basico },
+  { t: "Jarana · nivel 1 — ruta más corta (35 km)", d: "Zapateado: taconeos alternados con saltitos y los brazos en alto, como en la jarana.", dur: 2.4, f: nivel1 },
+  { t: "Jarana · nivel 2 — mitad de Yucatán (393 km)", d: "Zapateado, una vuelta completa y barridos de brazos.", dur: 3.0, f: nivel2 },
+  { t: "Jarana · nivel 3 — Yucatán completa (785 km)", d: "Todo lo anterior y el remate: charola con botella y copas en la cabeza, reverencia y una chispa.", dur: 4.6, f: nivel3 },
+];
+const PAUSA = 0.9;
+const lista = CARTAS.map((c) => {
+  const card = document.createElement("div");
+  card.className = "card";
+  card.innerHTML = `<svg viewBox="-45 -100 90 116" role="img" aria-label="${c.t}"></svg><div class="txt"><b>${c.t}</b><span>${c.d}</span><button type="button">Repetir</button></div>`;
+  document.getElementById("cards").appendChild(card);
+  const svg = card.querySelector("svg");
+  el("ellipse", { cx: 0, cy: 3, rx: 20, ry: 3.2, fill: "var(--ink)", opacity: 0.12 }, svg);
+  const m = monito(svg), tray = c.f === nivel3 ? charola(m.extra) : null, sp = c.f === nivel3 ? chispa(m.extra) : null;
+  if (sp) sp.setAttribute("transform", "translate(22 -30)");
+  const o = { c, m, tray, sp, t0: performance.now() };
+  card.querySelector("button").addEventListener("click", () => { o.t0 = performance.now(); });
+  return o;
+});
+function cuadro(now) {
+  lista.forEach((o) => {
+    const t = ((now - o.t0) / 1000) % (o.c.dur + PAUSA), r = o.c.f(Math.min(t, o.c.dur));
+    o.m.pose(r.H);
+    o.m.place(0, -(r.hop || 0), r.sx);
+    if (o.tray) o.tray.setAttribute("transform", `rotate(${(r.tilt || 0).toFixed(2)})`);
+    if (o.sp) { const k = r.spark || 0; o.sp.setAttribute("opacity", k.toFixed(2)); o.sp.firstChild.setAttribute("transform", `scale(${(0.6 + 0.6 * k + 0.2 * Math.sin((r.sparkT || 0) * 14)).toFixed(2)})`); }
+  });
+  requestAnimationFrame(cuadro);
+}
+requestAnimationFrame(cuadro);
+</script>
+</body>
+</html>

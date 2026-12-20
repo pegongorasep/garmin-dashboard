@@ -322,6 +322,22 @@
         }
       }
     },
+    "entry.error.apple": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No pudimos entrar con Apple. Intenta de nuevo o usa tu correo."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "We could not sign you in with Apple. Try again or use your email."
+          }
+        }
+      }
+    },
     "sources.arrived_run": {
       "localizations": {
         "es": {

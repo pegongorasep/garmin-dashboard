@@ -33,7 +33,7 @@ Android: `PuenteJs.kt` (`conectarReloj` -> `sources/ConnectActivity.kt`; `idioma
 
 ## 3. App → servidor (API JSON en `/api/app/`, `web/app_nativa.py`)
 
-- Entrada: `GET nonce`, `POST codigo`, `POST entrar`, `POST google` (`POST apple` en iOS) → `{sesion, nuevo}`.
+- Entrada: `GET nonce`, `POST codigo` (`{ok: true}` siempre; la app solo avanza si llega ese 2xx), `POST entrar`, `POST google` (`{id_token, nonce}`), `POST apple` solo iOS (Sign in with Apple: `{identity_token, nonce}` con el nonce **crudo** de `GET nonce`; la app le pasa a Apple `sha256(nonce)` en hex y el servidor lo compara con el claim `nonce`; verifica RS256 contra las llaves de Apple, `iss` `https://appleid.apple.com`, `aud` `com.ahilallevas.app`, `exp`; usa `sub` y `email`, que puede ser de relay privado; guarda `usuarios.apple_sub`; `web/apple.py`) → `{sesion, nuevo}`. Android no tiene Apple.
 - Push: `POST/DELETE dispositivo`. Android: `{token_fcm, plataforma: "android"}`. iOS (APNs directo, sin Firebase): `{token_apns (hex), plataforma: "ios", entorno: "production"|"sandbox"}` (sandbox = builds de Debug; el servidor guarda `ios-dev`); el DELETE lleva `{token_apns}`. La app lo manda al iniciar sesión y cuando el token o el entorno cambian, y lo borra al cerrar sesión.
 - Monito (S3, `web/app_monito.py`): `GET monito` (cookie `sesion`; 401 `{"error":"sesion"}` sin ella) -> `{hash}` barato (sin bytes de la foto). Con `?bajar=1` ->
   `{hash, archivos: {nombre: texto}, foto: data URL|null, reloj: bool, zonas: [{id, nombre, viste: [ids de cosa]}], zona_inicial: id|null}`. `archivos` = `monito_salida.html`,

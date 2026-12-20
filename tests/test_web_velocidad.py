@@ -14,7 +14,7 @@ from web import auth, deps
 from web.db import crear_motor
 
 BASE = "https://ahilallevas.test"
-SIN_CSRF = {"/api/tubo/instrucciones", "/api/tubo/avance", "/api/tubo/subida", "/api/tubo/registro", "/api/error", "/api/uso", "/api/app/codigo", "/api/app/entrar", "/api/app/google", "/api/app/salida", "/api/app/dispositivo", "/oauth/registro", "/oauth/token"}   # sin cookies
+SIN_CSRF = {"/api/tubo/instrucciones", "/api/tubo/avance", "/api/tubo/subida", "/api/tubo/registro", "/api/error", "/api/uso", "/api/app/codigo", "/api/app/entrar", "/api/app/google", "/api/app/apple", "/api/app/salida", "/api/app/dispositivo", "/oauth/registro", "/oauth/token"}   # sin cookies
 
 
 def _rutas():

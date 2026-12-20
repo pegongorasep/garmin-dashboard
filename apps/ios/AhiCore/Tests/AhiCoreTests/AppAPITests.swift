@@ -79,6 +79,14 @@ final class AppAPITests: XCTestCase {
         XCTAssertEqual(json(g.last), ["id_token": "tok", "nonce": "n1"])
         XCTAssertEqual(g.last?.url, "https://ahilallevas.com/api/app/google")
     }
+    func testAppleSendsRawNonceAndTokenAndHashIsHex() async {
+        let f = Fake(200, #"{"sesion":"s","nuevo":true}"#)
+        let r = await api(f).apple(identityToken: "tok", nonce: "n1")
+        XCTAssertEqual(r, .ok(Session(value: "s", isNew: true)))
+        XCTAssertEqual(f.last?.url, "https://ahilallevas.com/api/app/apple")
+        XCTAssertEqual(json(f.last), ["identity_token": "tok", "nonce": "n1"])
+        XCTAssertEqual(AppAPI.sha256Hex("abc"), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
+    }
     func testCodeRequestSendsEmailAndLanguage() async {
         let f = Fake(200, #"{"ok": true}"#)
         let r = await api(f).requestCode(email: "a@b.com", language: "es")
@@ -156,6 +164,12 @@ final class EntryFailureMappingTests: XCTestCase {
             var s = EntryState(); _ = s.begin()
             XCTAssertNil(s.signedIn(result, bad: .code)); XCTAssertEqual(s.failure, want); XCTAssertFalse(s.busy)
         }
+    }
+    func testAppleCancelIsSilentAndFailureShowsMessage() {
+        var s = EntryState(); _ = s.begin(); s.appleEnded(cancelled: true)
+        XCTAssertNil(s.failure); XCTAssertFalse(s.busy)
+        _ = s.begin(); s.appleEnded(cancelled: false); XCTAssertEqual(s.failure, .apple)
+        _ = s.begin(); XCTAssertNil(s.signedIn(.invalid, bad: .apple)); XCTAssertEqual(s.failure, .apple)
     }
     func testNonceFailureStopsBusy() {
         var s = EntryState(); _ = s.begin()
