@@ -795,8 +795,17 @@ class SalidaActivity : ComponentActivity() {
         var servidor by remember { mutableStateOf<SalidaServidor?>(null) }
         var tipo by remember { mutableStateOf<String?>(null) }
         var falloCambio by remember { mutableStateOf(false) }
+        // Upload state shown under the numbers: null = fine, "retrying" = tried and will retry, "failed" = gave up (retry button).
+        var fallo by remember { mutableStateOf<String?>(null) }
         LaunchedEffect(d.id) {
             WorkManager.getInstance(ctx).getWorkInfosForUniqueWorkFlow(SubidaSalida.nombre(d.id)).collect { lista ->
+                val w = lista.lastOrNull()
+                fallo = when {
+                    w == null -> null
+                    w.state == WorkInfo.State.FAILED -> "failed"
+                    w.state == WorkInfo.State.ENQUEUED && w.runAttemptCount > 0 -> "retrying"
+                    else -> null
+                }
                 val ok = lista.firstOrNull { it.state == WorkInfo.State.SUCCEEDED }
                 if (ok != null && servidor == null) {
                     servidor = SubidaSalida.servidorDe(ok.outputData)
@@ -810,7 +819,20 @@ class SalidaActivity : ComponentActivity() {
             val s = servidor
             if (s == null) {
                 NumerosResumen(d.distanciaM, d.duracionMs, d.ritmoPromSKm, d.ritmoPromSKm, d.ultimoKm)
-                Text(stringResource(R.string.salida_por_subir), color = Acento, fontSize = 14.sp)
+                // Fixed-height slot: the status text and the retry button never change the layout height.
+                Row(Modifier.height(48.dp), verticalAlignment = Alignment.CenterVertically) {
+                    when (fallo) {
+                        "failed" -> {
+                            Text(stringResource(R.string.salida_subida_fallo), color = Aviso, fontSize = 14.sp)
+                            // Same outing id: the server saves it once, so retrying never duplicates.
+                            TextButton(onClick = { SubidaSalida.encolar(ctx, d.id) }) {
+                                Text(stringResource(R.string.salida_reintentar), color = Acento, fontSize = 14.sp)
+                            }
+                        }
+                        "retrying" -> Text(stringResource(R.string.salida_subida_reintentando), color = Aviso, fontSize = 14.sp)
+                        else -> Text(stringResource(R.string.salida_por_subir), color = Acento, fontSize = 14.sp)
+                    }
+                }
             } else {
                 NumerosResumen(
                     s.distanciaM, (s.movimientoS * 1000).toLong().takeIf { it > 0 } ?: (s.duracionS * 1000).toLong(),

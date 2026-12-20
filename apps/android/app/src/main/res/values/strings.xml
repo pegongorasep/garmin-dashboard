@@ -147,4 +147,7 @@
     <string name="fuentes_priv_control">Tú mandas: puedes desconectar cuando quieras en «Conecta tu reloj», o quitar los permisos en Health Connect.</string>
     <string name="fuentes_priv_liga">Leer el aviso de privacidad</string>
     <string name="fuentes_priv_cerrar">Cerrar</string>
+    <string name="salida_subida_fallo">No se pudo subir la salida. Está guardada en tu celular.</string>
+    <string name="salida_subida_reintentando">Sin conexión o el servidor no contesta. Reintentando…</string>
+    <string name="salida_reintentar">Reintentar</string>
 </resources>

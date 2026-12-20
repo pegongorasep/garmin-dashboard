@@ -146,4 +146,7 @@
     <string name="fuentes_priv_control">You are in control: you can disconnect any time in “Connect your watch”, or remove the permissions in Health Connect.</string>
     <string name="fuentes_priv_liga">Read the privacy notice</string>
     <string name="fuentes_priv_cerrar">Close</string>
+    <string name="salida_subida_fallo">Could not upload the outing. It is saved on your phone.</string>
+    <string name="salida_subida_reintentando">No connection or the server is not answering. Retrying…</string>
+    <string name="salida_reintentar">Retry</string>
 </resources>
