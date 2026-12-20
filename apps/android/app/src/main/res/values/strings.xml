@@ -150,4 +150,8 @@
     <string name="salida_subida_fallo">No se pudo subir la salida. Está guardada en tu celular.</string>
     <string name="salida_subida_reintentando">Sin conexión o el servidor no contesta. Reintentando…</string>
     <string name="salida_reintentar">Reintentar</string>
+    <string name="update_title">Hay una versión nueva</string>
+    <string name="update_forced_body">Necesitas actualizar para seguir usando Ahí la Llevas.</string>
+    <string name="update_action">Actualizar</string>
+    <string name="update_later">Ahora no</string>
 </resources>

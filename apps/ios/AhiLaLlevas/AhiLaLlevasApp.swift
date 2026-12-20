@@ -12,6 +12,7 @@ struct AhiLaLlevasApp: App {
     var body: some Scene {
         WindowGroup {
             RootView()
+                .updateGate()
                 .onOpenURL { url in if !GIDSignIn.sharedInstance.handle(url) { PushManager.openLink(url) } }
                 .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
                     if let url = activity.webpageURL { PushManager.openLink(url) }

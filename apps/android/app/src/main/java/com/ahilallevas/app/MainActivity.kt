@@ -91,6 +91,7 @@ class MainActivity : ComponentActivity() {
         TemaApp.cargar(this)
         TemaApp.barras(this)
         almacen = AlmacenSesion(applicationContext)
+        lifecycle.addObserver(UpdatePromptUi(this))   // in-app update prompt (optional / forced)
         ServicioPush.crearCanal(applicationContext)
         if (savedInstanceState == null) destinoAviso = destinoDe(intent)
         SubidaSalida.reencolarPendientes(applicationContext)

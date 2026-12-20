@@ -149,4 +149,8 @@
     <string name="salida_subida_fallo">Could not upload the outing. It is saved on your phone.</string>
     <string name="salida_subida_reintentando">No connection or the server is not answering. Retrying…</string>
     <string name="salida_reintentar">Retry</string>
+    <string name="update_title">A new version is available</string>
+    <string name="update_forced_body">You need to update to keep using Ahí la Llevas.</string>
+    <string name="update_action">Update</string>
+    <string name="update_later">Not now</string>
 </resources>

@@ -34,6 +34,16 @@ def set_build_number(n)
   File.write(PROJECT_YML, text.sub(/CURRENT_PROJECT_VERSION: "\d+"/, %(CURRENT_PROJECT_VERSION: "#{n}")))
 end
 
+VERSION_SCRIPT = File.expand_path("../../../scripts/version_app.py", __dir__)
+MODOS = { "opcional" => "opcional", "obligatoria" => "obligatorio", "obligatorio" => "obligatorio", "nada" => "nada" }
+
+# actualizacion:opcional|obligatoria|nada -> the mode written to web/versiones_app.json (nil = leave the file alone)
+def update_mode(options)
+  raw = options[:actualizacion].to_s
+  return nil if raw.empty? || raw == "nada"
+  MODOS[raw] || UI.user_error!("actualizacion must be opcional, obligatoria or nada")
+end
+
 platform :ios do
   desc "Read-only: print the latest TestFlight build number (proves the API key works)"
   lane :check do
@@ -62,16 +72,21 @@ platform :ios do
     n
   end
 
-  desc "Build and upload to TestFlight. Options: notas:\"what changed\""
+  desc "Build and upload to TestFlight. Options: notas:\"what changed\" actualizacion:opcional|obligatoria|nada"
   lane :beta do |options|
+    modo = update_mode(options)
     n = build
     upload_to_testflight(
       api_key: asc_key,
       ipa: File.expand_path("../build/AhiLaLlevas.ipa", __dir__),
-      skip_waiting_for_build_processing: true,
+      skip_waiting_for_build_processing: modo.nil?, # with an update mode, wait so the build is really available first
       changelog: options[:notas],
       distribute_external: false
     )
-    UI.success("Uploaded build #{n} to TestFlight (processing on Apple's side)")
+    if modo
+      sh("python3", VERSION_SCRIPT, "ios", n.to_s, modo)
+      UI.important("Falta: commit + push + gh workflow run web.yml (web/versiones_app.json: ios #{n} #{modo})")
+    end
+    UI.success("Uploaded build #{n} to TestFlight")
   end
 end

@@ -35,3 +35,15 @@ scripts/subir_android.sh --lane aab        # solo el .aab
 scripts/subir_android.sh --lane apk        # APK firmado para el Pixel: adb install -r <ruta que imprime>
 ```
 Si la API de Play aún no responde: `version_code:N` a mano.
+
+## Aviso de actualización (opcional / obligatoria)
+Las apps preguntan al servidor (`GET /api/app/version`) si hay un build más nuevo. Lo que responde sale de `web/versiones_app.json`
+(`{"ios": {"build": N, "modo": ...}, "android": {...}}`; `modo` = `nada` | `opcional` | `obligatorio`). No hay pantalla de admin: se decide **al publicar**.
+- Pídele a Claude «sube iOS, obligatoria» (o `opcional`). Por debajo: `scripts/subir_ios.sh --actualizacion obligatoria "notas"` / `scripts/subir_android.sh --actualizacion opcional "notas"`
+  (o `actualizacion:obligatoria` en la lane `beta` / `interna`). Sin `--actualizacion` el archivo no se toca (no avisa a nadie).
+- iOS espera a que Apple termine de procesar el build antes de tocar el archivo; Android lo toca al subir. Luego la lane imprime «Falta: commit + push + gh workflow run web.yml»:
+  el archivo viaja con el deploy de la web (Claude lo hace). Mientras no se despliegue, nadie ve el aviso.
+- A mano: `scripts/version_app.py <ios|android> <build> <nada|opcional|obligatorio>` (nunca baja el build). `nada` apaga el aviso.
+- ⚠️ Tienda pública (App Store / producción de Play): `obligatoria` solo cuando la tienda **ya aprobó y publicó** ese build; corre `scripts/version_app.py` entonces, no al subir. Si no, la gente queda bloqueada sin nada que instalar.
+  En TestFlight / prueba interna sí es seguro al subir (el build ya está disponible para testers; quien no es tester de ese build no podrá actualizar: úsalo solo si todos lo son).
+- Ya con la app en App Store: pon `IOS_APP_STORE_ID` (el número de la URL de la tienda) en las variables de Cloud Run; sin él, iOS manda a TestFlight.

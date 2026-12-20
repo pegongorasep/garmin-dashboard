@@ -29,6 +29,16 @@ def local_last
   File.exist?(LAST_VERSION_FILE) ? File.read(LAST_VERSION_FILE).to_i : 0
 end
 
+VERSION_SCRIPT = File.expand_path("../../../scripts/version_app.py", __dir__)
+MODOS = { "opcional" => "opcional", "obligatoria" => "obligatorio", "obligatorio" => "obligatorio", "nada" => "nada" }
+
+# actualizacion:opcional|obligatoria|nada -> the mode written to web/versiones_app.json (nil = leave the file alone)
+def update_mode(options)
+  raw = options[:actualizacion].to_s
+  return nil if raw.empty? || raw == "nada"
+  MODOS[raw] || UI.user_error!("actualizacion must be opcional, obligatoria or nada")
+end
+
 platform :android do
   desc "Build the release .aab (needs no Play access). Options: version_code:N"
   lane :aab do |options|
@@ -48,8 +58,9 @@ platform :android do
     path
   end
 
-  desc "Upload to Play internal testing (Friends and Family). Options: notas:\"...\" version_code:N draft:true"
+  desc "Upload to Play internal testing (Friends and Family). Options: notas:\"...\" version_code:N draft:true actualizacion:opcional|obligatoria|nada"
   lane :interna do |options|
+    modo = update_mode(options)
     code = options[:version_code]
     if code.nil?
       remote = begin
@@ -78,5 +89,9 @@ platform :android do
     upload_to_play_store(args)
     File.write(LAST_VERSION_FILE, code.to_s)
     UI.success("Uploaded versionCode #{code} to internal testing")
+    if modo
+      sh("python3", VERSION_SCRIPT, "android", code.to_s, modo)
+      UI.important("Falta: commit + push + gh workflow run web.yml (web/versiones_app.json: android #{code} #{modo})")
+    end
   end
 end
