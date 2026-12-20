@@ -41,3 +41,14 @@ def test_kotlin_defaults_match_the_json():
         valor = gps_rules.number(clave, regla["value"])
         assert re.search(rf"val {nombre}: (Long|Double) = {re.escape(valor)},", kt), clave
         assert f'"{clave}" to {float(regla["min"]):_}..{float(regla["max"]):_}' in kt, clave
+
+
+def test_swift_defaults_match_the_json():
+    """Parity: the compiled defaults and ranges of the iOS OutingRules.swift are the numbers of gps_rules.json."""
+    fuente = json.loads(gps_rules.SOURCE.read_text())
+    sw = gps_rules.SWIFT.read_text()
+    assert f"public var version: Int = {fuente['version']}\n" in sw
+    for clave, regla in fuente["rules"].items():
+        valor = gps_rules.swift_number(clave, regla["value"])
+        assert re.search(rf"public var {gps_rules.camel(clave)}: (Int64|Double) = {re.escape(valor)}\n", sw), clave
+        assert f'"{clave}": {float(regla["min"]):_}...{float(regla["max"]):_},' in sw, clave

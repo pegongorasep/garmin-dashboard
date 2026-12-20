@@ -21,7 +21,7 @@ Solo existe dentro de la app y solo en páginas de ahilallevas.com (`Urls.puedeU
 
 | Función | Hace |
 |---|---|
-| `AhiApp.salir()` | abre la pantalla nativa de salida (GPS); iOS aún no la expone, así que la web no muestra «Empezar» |
+| `AhiApp.salir()` | abre la pantalla nativa de salida (GPS). Android: `SalidaActivity`; iOS: `OutingView` a pantalla completa sobre la web (CoreLocation con `UIBackgroundModes: location`, MapKit, monito local en un `WKWebView` de 64 pt; `apps/ios/AhiLaLlevas/Outing/`). Al guardar, iOS sube la salida con el mismo `POST salida` y llama `AhiDatos.refrescar()` |
 | `AhiApp.sesionCerrada()` | la web cerró sesión: la app vuelve a su pantalla de entrada |
 | `AhiApp.idioma(codigo)` | `"es"` o `"en"`: el idioma de la cuenta (Python lo decide; el JS solo lo reenvía tras cargar `data.json`). La app lo aplica a todas sus pantallas nativas (salida, franja, canales de notificación, selector de zona del monito), lo guarda y no hace nada si ya es el actual o si el código no es válido. Antes de entrar manda el idioma del teléfono; al cerrar sesión se queda el último |
 | `AhiApp.tema(t)` | `"light"` o `"dark"`: el tema de la web (`localStorage["tema"]`, por defecto oscuro; el JS lo manda al cargar y cada vez que se cambia). La app lo aplica a todas sus pantallas nativas (entrada, salida, franja, permiso de avisos, barras del sistema, estilo del mapa), lo guarda y no hace nada si ya es el actual o si el valor no es válido. Colores: `diseno/tokens.json` (oscuro/claro) |

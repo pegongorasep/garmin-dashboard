@@ -34,7 +34,11 @@ targets:
         NSHealthShareUsageDescription: "Ahi la Llevas reads your workouts, their distance and heart rate, and your resting heart rate from Apple Health, only from the moment you connect."
         NSHealthUpdateUsageDescription: "Ahi la Llevas does not write to Apple Health; it only reads your workouts."
         BGTaskSchedulerPermittedIdentifiers: [com.ahilallevas.app.sources.refresh]
-        UIBackgroundModes: [fetch]
+        # `location`: the native outing keeps measuring with the screen off (docs/PLAN_IOS.md, phase iOS-3).
+        UIBackgroundModes: [fetch, location]
+        # The es/en texts live in Resources/*.lproj/InfoPlist.strings.
+        NSLocationWhenInUseUsageDescription: "Ahi la Llevas uses your precise location while you are out, to measure distance and draw your path on the map."
+        NSLocationAlwaysAndWhenInUseUsageDescription: "Ahi la Llevas uses your precise location while you are out, even with the screen off, to measure distance and draw your path. It does not use it when no outing is in progress."
         # Branded launch screen (Android splash look); assets from scripts/iconos_pwa.py --variant ios.
         UILaunchScreen:
           UIColorName: LaunchBackground

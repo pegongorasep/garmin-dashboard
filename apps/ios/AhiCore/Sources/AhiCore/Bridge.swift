@@ -10,8 +10,7 @@ public enum BridgeCall: Equatable {
     case connectWatch                  // AhiApp.conectarReloj()
 
     /// The function names, as the web calls them. Adding one means writing it in the contract and in Android too.
-    /// `salir` is parsed but not exposed: the native outing does not exist on iOS yet (phase I7), so the web keeps its plain-browser behavior.
-    public static let functionNames = ["sesionCerrada", "idioma", "tema", "compartir", "conectarReloj"]
+    public static let functionNames = ["salir", "sesionCerrada", "idioma", "tema", "compartir", "conectarReloj"]
 
     /// Parses the message the user script posts: `{fn: String, args: [Any]}`. Unknown functions are ignored (nil).
     public static func parse(_ body: Any) -> BridgeCall? {

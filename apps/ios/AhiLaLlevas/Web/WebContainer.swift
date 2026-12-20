@@ -97,6 +97,29 @@ final class WebViewController: UIViewController {
         DataRefresh.shared.listener = { [weak self] in
             DispatchQueue.main.async { self?.webView?.evaluateJavaScript("window.AhiDatos && AhiDatos.refrescar()", completionHandler: nil) }
         }
+        guard presentedViewController == nil else { return }
+        // An outing that went up while the native screen covered the page: the page re-fetches its data.
+        if OutingUploadSignal.uploaded { OutingUploadSignal.uploaded = false; DataRefresh.shared.listener?() }
+        // Uploads that did not go up (no network, expired session) try again whenever the page shows.
+        Task { @MainActor in if await OutingSync.uploadPending() { DataRefresh.shared.listener?() } }
+        // Outing left unfinished (the app was closed): the screen opens on it, as on Android.
+        if !openedPendingOuting {
+            openedPendingOuting = true
+            if OutingSync.hasPending() { presentOuting() }
+        }
+        OutingSync.refreshRules()
+        OutingSync.syncMonito()
+    }
+
+    private var openedPendingOuting = false
+
+    /// The native outing screen, full screen over the page (`AhiApp.salir()`).
+    func presentOuting() {
+        guard presentedViewController == nil else { return }
+        let host = UIHostingController(rootView: OutingView(close: { [weak self] in self?.dismiss(animated: true) }))
+        host.modalPresentationStyle = .fullScreen
+        host.view.backgroundColor = UIColor(Palette.of(isLight: AppTheme.loadIsLight()).background)
+        present(host, animated: true)
     }
 
     override func viewWillDisappear(_ animated: Bool) {
@@ -246,8 +269,7 @@ final class BridgeHandler: NSObject, WKScriptMessageHandler {
                 host.present(screen, animated: true)
             }
         case .outing:
-            // STUB (phase I7: native outing screen). Contract: opens the native outing screen.
-            checkLog.notice("bridge stub salir() (I7)")
+            Task { @MainActor in (self.presenter() as? WebViewController)?.presentOuting() }
         case .sessionClosed:
             Task { @MainActor in AppModel.shared.signOut() }
         case .language(let code):

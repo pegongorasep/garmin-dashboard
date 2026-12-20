@@ -36,8 +36,8 @@ public protocol HttpTransport {
 
 /// Client of `/api/app/` entry calls (docs/CONTRATO_APP.md section 3; port of Android `ApiApp`).
 public struct AppAPI {
-    private let base: String
-    private let transport: HttpTransport
+    let base: String
+    let transport: HttpTransport
 
     public init(base: String, transport: HttpTransport) {
         self.base = base.hasSuffix("/") ? String(base.dropLast()) : base
@@ -138,7 +138,7 @@ public struct AppAPI {
         do { return Self.interpretUpload(try await transport.send(activitiesRequest(body: data))) } catch { return .retry("red") }
     }
 
-    private func call<T: Equatable>(_ request: HttpRequest, read: ([String: Any]) -> T?) async -> ApiResult<T> {
+    func call<T: Equatable>(_ request: HttpRequest, read: ([String: Any]) -> T?) async -> ApiResult<T> {
         do { return Self.interpret(try await transport.send(request), read: read) } catch { return .network }
     }
 

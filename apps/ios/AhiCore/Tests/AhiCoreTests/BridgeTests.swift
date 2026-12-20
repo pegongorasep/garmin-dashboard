@@ -25,7 +25,7 @@ final class BridgeTests: XCTestCase {
     func testUserScriptDefinesAllFunctionsOnBaseOrigin() {
         let js = BridgeCall.userScript(base: "https://ahilallevas.com")
         for f in BridgeCall.functionNames { XCTAssertTrue(js.contains("\(f): function")) }
-        XCTAssertFalse(js.contains("salir:"))   // no native outing yet: the web must not show «Salir»
+        XCTAssertTrue(js.contains("salir: function"))   // the native outing exists: the web shows «Empezar»
         XCTAssertTrue(js.contains("location.origin !== 'https://ahilallevas.com'"))
         XCTAssertTrue(BridgeCall.userScript(base: "http://localhost:8000").contains("'http://localhost:8000'"))
     }
