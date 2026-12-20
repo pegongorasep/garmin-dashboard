@@ -6,7 +6,7 @@ import pytest
 from web.modelos import Coach, Usuario
 from ayudas import crear_usuario, entrar, listo
 
-SECCIONES = ["/ajustes", "/ajustes/zonas", "/plan/acciones", "/cuerpo", "/historial", "/coach", "/conexiones", "/notificaciones", "/privacidad/mis-datos"]
+SECCIONES = ["/ajustes", "/ajustes/zonas", "/plan/acciones", "/cuerpo", "/historial", "/coach", "/conexiones", "/notificaciones", "/cuenta/formas", "/privacidad/mis-datos"]
 
 
 def barra(html):
@@ -17,7 +17,7 @@ def barra(html):
 @pytest.mark.parametrize("pagina, actual", [
     ("/ajustes", "/ajustes"), ("/perfil", "/ajustes"), ("/plan/acciones", "/plan/acciones"), ("/cuerpo", "/cuerpo"), ("/cuerpo/nuevo", "/cuerpo"),
     ("/historial", "/historial"), ("/coach", "/coach"), ("/conexiones", "/conexiones"), ("/ayuda/conector", "/conexiones"),
-    ("/notificaciones", "/notificaciones"), ("/privacidad/mis-datos", "/privacidad/mis-datos")])
+    ("/notificaciones", "/notificaciones"), ("/cuenta/formas", "/cuenta/formas"), ("/privacidad/mis-datos", "/privacidad/mis-datos")])
 def test_cada_seccion_se_resalta(web_ctx, pagina, actual):
     _, cl = listo(web_ctx)
     r = cl.get(pagina)

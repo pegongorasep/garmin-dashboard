@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% from "componentes.html" import boton, campo, aviso, tarjeta %}
+{% block titulo %}{{ t("formas.titulo_pagina") }}{% endblock %}
+{% block clase %}ancha{% endblock %}
+{% block contenido %}
+{% set seccion = "formas" %}{% include "_nav.html" %}
+<h1 class="pag-t">{{ t("formas.titulo") }}</h1>
+<p>{{ t("formas.intro") }}</p>
+{% if ok %}{% call aviso("ok") %}{{ ok }}{% endcall %}{% endif %}
+{% if error %}{% call aviso("bad") %}{{ error }}{% endcall %}{% endif %}
+
+{% call tarjeta(t("formas.correos_t")) %}
+<ul class="lista-formas">
+  <li><span>{{ atleta.correo }}</span> <small>({{ t("formas.principal") }})</small></li>
+  {% for c in extras %}
+  <li><span>{{ c.correo }}</span>
+    <form method="post" action="/cuenta/formas/principal" style="display:inline"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="id" value="{{ c.id }}">{{ boton(t("formas.hacer_principal"), "sec", chico=True, tipo="submit") }}</form>
+    <form method="post" action="/cuenta/formas/quitar" style="display:inline"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="id" value="{{ c.id }}">{{ boton(t("formas.quitar"), "texto", chico=True, tipo="submit") }}</form>
+  </li>
+  {% endfor %}
+</ul>
+{% endcall %}
+
+{% call tarjeta(t("formas.agregar_t")) %}
+{% if pendiente %}
+<p>{{ t("formas.mandado", correo=pendiente) }}</p>
+<form class="pila" method="post" action="/cuenta/formas/codigo">
+  <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="correo" value="{{ pendiente }}">
+  {{ campo(t("formas.codigo"), "codigo", requerido=True, extra={"autocomplete": "one-time-code", "inputmode": "numeric", "maxlength": "6"}) }}
+  <div class="acciones">{{ boton(t("formas.codigo_boton"), tipo="submit") }}</div>
+</form>
+{% elif puede_agregar %}
+<p>{{ t("formas.agregar_texto") }}</p>
+<form class="pila" method="post" action="/cuenta/formas/agregar">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  {{ campo(t("formas.correo"), "correo", tipo="email", requerido=True) }}
+  <div class="acciones">{{ boton(t("formas.agregar_boton"), tipo="submit") }}</div>
+</form>
+{% else %}<p>{{ t("formas.tope") }}</p>{% endif %}
+{% endcall %}
+
+{% if settings.google_client_id or google_ligada %}
+{% call tarjeta(t("formas.google_t")) %}
+{% if google_ligada %}<p>{{ t("formas.google_ligada") }}</p>
+<form method="post" action="/cuenta/formas/google/quitar"><input type="hidden" name="csrf" value="{{ csrf }}">
+  <div class="acciones">{{ boton(t("formas.google_quitar"), "sec", tipo="submit") }}</div></form>
+{% else %}<p>{{ t("formas.google_ligar") }}</p>
+<div class="acciones">{{ boton(t("formas.google_boton"), href="/entrar/google?ligar=1") }}</div>{% endif %}
+{% endcall %}
+{% endif %}
+
+{% call tarjeta(t("formas.apple_t")) %}
+{% if apple_ligada %}<p>{{ t("formas.apple_ligada") }}</p>
+{% if puede_quitar_apple %}<form method="post" action="/cuenta/formas/apple/quitar"><input type="hidden" name="csrf" value="{{ csrf }}">
+  <div class="acciones">{{ boton(t("formas.apple_quitar"), "sec", tipo="submit") }}</div></form>
+{% else %}<p>{{ t("formas.apple_aviso") }}</p>{% endif %}
+{% else %}<p>{{ t("formas.apple_no") }}</p>{% endif %}
+{% endcall %}
+{% endblock %}

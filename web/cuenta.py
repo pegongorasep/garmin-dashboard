@@ -13,7 +13,7 @@ from . import auth, grupos, menciones, push, salidas, viaje_estado
 from .deps import actual, formulario, get_db, render
 from .sources import store as sources_store
 from .modelos import (ActivityHeartRate, Bloqueo, RestingHeartRate, SourceDiagnostic, RutaSalida, ChatMensaje, ChatReaccion, ActividadManual, FotoPerfil, Logro, Ajustes, CacheData, Cambio, ClienteOAuth, CodigoOAuth, Coach, Consentimiento, DatoGarmin, InBody,
-                      CodigoLogin, CorreoCuenta, Invitacion, LigaLogin, Plan, Sesion, CuentaBorrada, Subida, TokenOAuth, Usuario, AvisoOculto, Sincronizacion,
+                      CodigoLogin, CorreoCuenta, PruebaCorreo, Invitacion, LigaLogin, Plan, Sesion, CuentaBorrada, Subida, TokenOAuth, Usuario, AvisoOculto, Sincronizacion,
                       NotificacionApagada, NotificacionEnviada, SuscripcionPush, Dispositivo, Lectura, LecturaInbody, FormatoVisto, PasoLugar, Premio, PremioKm, Reporte, Sello, UsoDiario, VestuarioPuesto, Viaje, ViajeTramo)
 
 PALABRA = "BORRAR"
@@ -151,7 +151,7 @@ def borrar_cuenta(db: Session, u: Usuario, registrar: bool = True) -> None:
     db.execute(sa.delete(Bloqueo).where(sa.or_(Bloqueo.bloqueador_id == uid, Bloqueo.bloqueado_id == uid)))   # both directions
     db.execute(sa.delete(Reporte).where(sa.or_(Reporte.reportante_id == uid, Reporte.reportado_id == uid)))   # made by the person, or about them
     salidas.borrar_rutas_de(db, uid)
-    for modelo in (CorreoCuenta, CacheData, LigaLogin, CodigoLogin, Sesion, Consentimiento, DatoGarmin, FotoPerfil, Subida, Ajustes, Plan, InBody, ActividadManual,
+    for modelo in (CorreoCuenta, PruebaCorreo, CacheData, LigaLogin, CodigoLogin, Sesion, Consentimiento, DatoGarmin, FotoPerfil, Subida, Ajustes, Plan, InBody, ActividadManual,
                    AvisoOculto, Sincronizacion, Logro, SuscripcionPush, Dispositivo, NotificacionApagada, NotificacionEnviada, Lectura, LecturaInbody, FormatoVisto, VestuarioPuesto, Premio, PremioKm, UsoDiario, RestingHeartRate, SourceDiagnostic):
         db.execute(sa.delete(modelo).where(modelo.usuario_id == uid))
     db.delete(u)
@@ -166,7 +166,7 @@ router = APIRouter()
 def mis_datos(request: Request, usuario=Depends(actual)):
     if usuario is None:
         return RedirectResponse("/entrar", 303)
-    return render(request, "mis_datos.html", atleta=usuario, pref="", palabra=PALABRA, google_ligada=bool(usuario.google_sub))
+    return render(request, "mis_datos.html", atleta=usuario, pref="", palabra=PALABRA)
 
 
 @router.get("/privacidad/mis-datos/descargar")

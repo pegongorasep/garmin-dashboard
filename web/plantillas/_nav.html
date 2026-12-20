@@ -8,7 +8,7 @@
     {% for id, ruta, clave, del_atleta in [
         ("general", "/ajustes", "nav.general", True), ("zonas", "/ajustes/zonas", "nav.zonas", True), ("plan", "/plan/acciones", "nav.plan", True), ("inbody", "/cuerpo", "nav.cuerpo", True),
         ("historial", "/historial", "nav.historial", True), ("coach", "/coach", "nav.coach", False), ("ia", "/conexiones", "nav.conexiones", False),
-        ("notificaciones", "/notificaciones", "nav.notificaciones", False), ("datos", "/privacidad/mis-datos", "nav.mis_datos", False)]
+        ("notificaciones", "/notificaciones", "nav.notificaciones", False), ("formas", "/cuenta/formas", "nav.formas", False), ("datos", "/privacidad/mis-datos", "nav.mis_datos", False)]
         if del_atleta or not pref %}
     <li><a href="{{ pref ~ ruta if del_atleta else ruta }}"{% if id == seccion %} aria-current="page"{% endif %}>{{ t(clave) }}</a></li>
     {% endfor %}

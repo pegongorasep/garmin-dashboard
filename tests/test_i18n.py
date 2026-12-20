@@ -51,7 +51,7 @@ def test_paginas_de_la_web_en_ingles(web_ctx):
     uid, c = listo(web_ctx)
     c.cookies.set("idioma", "en")
     rutas = ["/ajustes", "/plan/acciones", "/cuerpo", "/cuerpo/nuevo", "/historial", "/coach", "/conexiones", "/ayuda/conector",
-             "/privacidad", "/privacidad/mis-datos", "/salir"]
+             "/privacidad", "/privacidad/mis-datos", "/cuenta/formas", "/salir"]
     for ruta in rutas:
         r = c.get(ruta)
         assert r.status_code == 200, (ruta, r.status_code, r.headers.get('location'))

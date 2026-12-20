@@ -674,3 +674,19 @@ class CorreoCuenta(Base):
     correo: Mapped[str] = mapped_column(sa.String(320), unique=True)
     verificado_en: Mapped[datetime | None] = mapped_column(default=None)
     creado: Mapped[datetime] = mapped_column(default=ahora)
+
+
+class PruebaCorreo(Base):
+    """Proof (6-digit code sent to `correo`) that the requester owns that email: to add it or to merge accounts.
+    Bound to the requesting account and session. `verificado_en` set = the code was right (kept, valid until `expira`)."""
+    __tablename__ = "pruebas_correo"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    usuario_id: Mapped[int] = mapped_column(sa.ForeignKey("usuarios.id"), index=True)
+    correo: Mapped[str] = mapped_column(sa.String(320), index=True)
+    codigo_hash: Mapped[str] = mapped_column(sa.String(64))
+    sesion_hash: Mapped[str | None] = mapped_column(sa.String(64), default=None)
+    creado: Mapped[datetime] = mapped_column(default=ahora)
+    expira: Mapped[datetime] = mapped_column()
+    intentos: Mapped[int] = mapped_column(default=0)
+    verificado_en: Mapped[datetime | None] = mapped_column(default=None)
+    usada_en: Mapped[datetime | None] = mapped_column(default=None)

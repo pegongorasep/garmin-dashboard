@@ -148,7 +148,7 @@ def vuelta(request: Request, state: str = "", code: str = "", error: str = "",
             return rechazo(request, "google.ligada_otra")
         usuario.google_sub = sub
         db.commit()
-        resp = RedirectResponse("/privacidad/mis-datos", 303)
+        resp = RedirectResponse("/cuenta/formas?m=google_ligada", 303)
         resp.delete_cookie(COOKIE, path="/entrar/google")
         return resp
 

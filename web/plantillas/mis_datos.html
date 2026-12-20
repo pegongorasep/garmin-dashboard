@@ -7,13 +7,7 @@
 <h1 class="pag-t">{{ t("datos.titulo") }}</h1>
 <p>{{ t("datos.intro")|safe }}</p>
 
-{% if settings.google_client_id %}
-{% call tarjeta(t("datos.google")) %}
-{% if google_ligada %}<p>{{ t("datos.google_ligada") }}</p>
-{% else %}<p>{{ t("datos.google_ligar") }}</p>
-<div class="acciones">{{ boton(t("datos.google_boton"), href="/entrar/google?ligar=1") }}</div>{% endif %}
-{% endcall %}
-{% endif %}
+<p>{{ t("formas.en_mis_datos") }} {{ boton(t("formas.ir"), "sec", chico=True, href="/cuenta/formas") }}</p>
 
 <p>{{ t("datos.reglas")|safe }}</p>
 

@@ -107,9 +107,9 @@ def test_ligar_cuenta_de_google(web_ctx):
     crear_usuario(web_ctx, "a@x.com")
     activar(web_ctx, email="distinto@gmail.com")
     cl = entrar(web_ctx, web_ctx.cliente(), "a@x.com")
-    assert "Ligar mi cuenta de Google" in cl.get("/privacidad/mis-datos").text
+    assert "Agregar Google" in cl.get("/cuenta/formas").text
     r = vuelta(cl, empezar(web_ctx, cl, ligar=1))
-    assert r.status_code == 303 and r.headers["location"] == "/privacidad/mis-datos"
+    assert r.status_code == 303 and r.headers["location"] == "/cuenta/formas?m=google_ligada"
     with web_ctx.sesiones() as db:
         assert auth.buscar_por_correo(db, "a@x.com").google_sub == "sub-1"
         assert auth.buscar_por_correo(db, "distinto@gmail.com") is None
