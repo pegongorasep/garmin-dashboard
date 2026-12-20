@@ -81,6 +81,7 @@ Imports: siempre de paquete (`from dashboard.metricas import semana`, `from plan
 
 ### Otras carpetas
 - `apps/ios/`: app de iOS (SwiftUI, iOS 17+; `project.yml` de XcodeGen, el `.xcodeproj` no se versiona; lógica pura en el paquete `AhiCore`). Compilar: `cd apps/ios && xcodegen generate && xcodebuild -scheme AhiLaLlevas -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build`; pruebas de lógica: `cd apps/ios/AhiCore && swift test`. Ícono: `scripts/iconos_pwa.py --variant ios`. Plan: `docs/PLAN_IOS.md`.
+- Publicar apps: `scripts/subir_ios.sh` y `scripts/subir_android.sh` (fastlane en `apps/*/fastlane`); `docs/PUBLICAR_APPS.md`.
 - `i18n/`: `es.yaml` (referencia) y `en.yaml`. `aprende/es|en/`: lecturas (cambiar una = cambiar las dos). `diseno/`: `tokens.json`, `iconos/*.svg`.
 - `scripts/`: `subir.py` (lo corre `motor.yml`), `tokens.py`, `iconos_pwa.py` (ÚNICA fuente del logo: PNG de la PWA `--variant web` y los íconos del lanzador/notificación de Android `--variant app`, con aro dorado; el AppIcon de iOS saldrá de aquí también; nunca se dibuja a mano). `plantilla_v5/`: README de la plantilla de repos-tubo (`PLANTILLA_V5_URL`).
 - `.github/workflows/`: `web.yml` (pruebas, imagen, Cloud Run), `deploy.yml` (tubo de Pedro), `motor.yml` (tubo de todos, vía `stable`), `respaldo.yml`, `prueba_respaldo.yml` (lunes: restaura el último respaldo en un Postgres desechable y revisa que esté completo), `notificar.yml` (jueves: te faltan sesiones; cada hora del domingo y lunes 0–6 UTC: `avisos.domingo`, push «Tu semana» a las 19:00 locales de cada quien, tipo `domingo`), `limpiar_cuentas.yml` (diario 10:00 UTC: `web.cli limpiar-cuentas` borra cuentas sin verificar de más de 24 h, `web/cuentas_limpieza.py`), `keepalive.yml`.
@@ -145,6 +146,7 @@ Seguridad y privacidad
 - El `data.json` público sale de una **lista blanca**: sin IDs de Garmin, nombres de actividades, GPS, nombre ni fecha de nacimiento. `dashboard/validar.py` y `tests/test_build.py` lo vigilan. Nunca un token de GitHub en el sitio.
 - La FC por segundo (`serie`) y los `splits` pueden subir a la web dentro de `activity_details`, pero nunca salen en un `data.json`.
 - Cookies HttpOnly/Secure/SameSite=Lax, CSRF en todo POST, tokens solo como hash, `permisos.puede_ver/puede_editar` en toda consulta de datos de una persona.
+- `secretos/` (llaves de firma y de las tiendas): ignorado por git y Docker; nunca se lee, imprime, sube ni copia a otro lado.
 - Secretos y variables (`DATABASE_URL`, `SECRET_KEY`, `RESEND_API_KEY`, `OIDC_AUDIENCE`...) viven en Google Secret Manager; nunca en el repo ni en el chat. El admin en producción corre como Cloud Run Job, nunca con la cadena de la base en la compu (única excepción: `./run_web.sh`, ver CLAUDE.md).
 
 Compatibilidad

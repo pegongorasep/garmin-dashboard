@@ -1,0 +1,77 @@
+# iOS release lanes. Secrets live in <repo root>/secretos (git-ignored): asc_api_key.json
+# ({"key_id", "issuer_id", "key_filepath"}); the .p8 sits next to it.
+default_platform(:ios)
+
+KEYS_DIR = File.expand_path("../../../secretos", __dir__) # <repo root>/secretos (git-ignored)
+PROJECT_YML = File.expand_path("../project.yml", __dir__)
+
+def asc_key
+  cfg = JSON.parse(File.read(File.join(KEYS_DIR, "asc_api_key.json")))
+  app_store_connect_api_key(
+    key_id: cfg["key_id"],
+    issuer_id: cfg["issuer_id"],
+    key_filepath: File.expand_path(cfg["key_filepath"], KEYS_DIR),
+    in_house: false
+  )
+end
+
+# gym passes the API key to `xcodebuild archive` but not to `-exportArchive`; add it there
+# so automatic signing can fetch the distribution certificate and profiles.
+def export_auth_args
+  cfg = JSON.parse(File.read(File.join(KEYS_DIR, "asc_api_key.json")))
+  path = File.expand_path(cfg["key_filepath"], KEYS_DIR)
+  "-allowProvisioningUpdates -authenticationKeyPath '#{path}' " \
+    "-authenticationKeyID #{cfg['key_id']} -authenticationKeyIssuerID #{cfg['issuer_id']}"
+end
+
+def latest_build(key)
+  latest_testflight_build_number(app_identifier: "com.ahilallevas.app", api_key: key)
+end
+
+def set_build_number(n)
+  text = File.read(PROJECT_YML)
+  raise "CURRENT_PROJECT_VERSION not found" unless text.match?(/CURRENT_PROJECT_VERSION: "\d+"/)
+  File.write(PROJECT_YML, text.sub(/CURRENT_PROJECT_VERSION: "\d+"/, %(CURRENT_PROJECT_VERSION: "#{n}")))
+end
+
+platform :ios do
+  desc "Read-only: print the latest TestFlight build number (proves the API key works)"
+  lane :check do
+    key = asc_key
+    UI.success("Latest TestFlight build: #{latest_build(key)}")
+  end
+
+  desc "Bump build number, generate the project, archive and export the .ipa (no upload)"
+  lane :build do
+    key = asc_key # also exported to gym/xcodebuild as -authenticationKey* (automatic signing)
+    n = latest_build(key) + 1
+    set_build_number(n)
+    sh("cd .. && xcodegen generate")
+    build_app(
+      project: "AhiLaLlevas.xcodeproj",
+      scheme: "AhiLaLlevas",
+      export_method: "app-store",
+      output_directory: "build",
+      output_name: "AhiLaLlevas.ipa",
+      clean: false,
+      xcargs: "-allowProvisioningUpdates",
+      export_xcargs: export_auth_args,
+      export_options: { signingStyle: "automatic", teamID: "8S9257SG3Q" }
+    )
+    UI.success("Built build number #{n}: #{File.expand_path('../build/AhiLaLlevas.ipa', __dir__)}")
+    n
+  end
+
+  desc "Build and upload to TestFlight. Options: notas:\"what changed\""
+  lane :beta do |options|
+    n = build
+    upload_to_testflight(
+      api_key: asc_key,
+      ipa: File.expand_path("../build/AhiLaLlevas.ipa", __dir__),
+      skip_waiting_for_build_processing: true,
+      changelog: options[:notas],
+      distribute_external: false
+    )
+    UI.success("Uploaded build #{n} to TestFlight (processing on Apple's side)")
+  end
+end

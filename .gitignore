@@ -12,3 +12,18 @@ web/dev.db
 *.fit
 web/fotos_dev/
 web/fotos_dev/
+
+# Secrets (keys): never committed or sent to Docker
+secretos
+secretos/
+
+# fastlane / release outputs
+apps/*/fastlane/report.xml
+apps/*/fastlane/README.md
+apps/*/fastlane/Preview.html
+apps/*/fastlane/test_output
+apps/ios/build/
+*.ipa
+*.dSYM.zip
+*.aab
+apps/android/fastlane/metadata/

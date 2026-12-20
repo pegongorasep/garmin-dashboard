@@ -3,6 +3,7 @@
 Vigentes:
 
 - `REQUISITOS_NATIVA.md` y `PLAN_NATIVA.md`: apps nativas (Android primero, luego iOS) y registro abierto.
+- `PUBLICAR_APPS.md`: subir las apps a TestFlight y a la prueba interna de Play con un comando.
 - `CONTRATO_APP.md`: la frontera completa entre las apps nativas y la web/servidor.
 
 - `PLAN_DEUDA_Y_SEMANA.md`: plan en curso (deuda técnica y semana).

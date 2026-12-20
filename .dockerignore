@@ -20,3 +20,6 @@ requirements-reloj.txt
 web/dev.db
 .garminconnect/
 *.db
+
+secretos/
+secretos

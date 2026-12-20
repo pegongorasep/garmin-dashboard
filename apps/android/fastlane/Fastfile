@@ -1,0 +1,82 @@
+# Android release lanes. Secrets live in <repo root>/secretos (git-ignored):
+# upload.properties (+ upload.jks) for signing, play-service-account.json for the Play API.
+default_platform(:android)
+
+ANDROID_DIR = File.expand_path("..", __dir__)
+SECRETS = File.expand_path("../../../secretos", __dir__)
+LAST_VERSION_FILE = File.join(SECRETS, "last_android_version_code")
+JAVA_HOME_AS = "/Applications/Android Studio.app/Contents/jbr/Contents/Home"
+
+def gradle_env
+  ENV["JAVA_HOME"] ||= JAVA_HOME_AS
+  # Signing: local.properties RELEASE_SIGNING must point at secretos/upload.properties
+  props = File.join(ANDROID_DIR, "local.properties")
+  unless File.exist?(props) && File.read(props).include?("RELEASE_SIGNING=")
+    UI.user_error!("Add RELEASE_SIGNING=<repo>/secretos/upload.properties to apps/android/local.properties")
+  end
+end
+
+def version_name
+  "0.1.#{ENV['VERSION_PATCH'] || 0}"
+end
+
+def gradle_build(task, code, name)
+  gradle_env
+  sh("cd '#{ANDROID_DIR}' && ./gradlew #{task} -PversionCode=#{code} -PversionName=#{name}")
+end
+
+def local_last
+  File.exist?(LAST_VERSION_FILE) ? File.read(LAST_VERSION_FILE).to_i : 0
+end
+
+platform :android do
+  desc "Build the release .aab (needs no Play access). Options: version_code:N"
+  lane :aab do |options|
+    code = (options[:version_code] || local_last + 1).to_i
+    gradle_build("bundleRelease", code, options[:version_name] || version_name)
+    path = File.join(ANDROID_DIR, "app/build/outputs/bundle/release/app-release.aab")
+    UI.success("AAB (versionCode #{code}): #{path}")
+    path
+  end
+
+  desc "Build a release-signed APK for sideloading (adb install -r <path>)"
+  lane :apk do |options|
+    code = (options[:version_code] || local_last + 1).to_i
+    gradle_build("assembleRelease", code, options[:version_name] || version_name)
+    path = File.join(ANDROID_DIR, "app/build/outputs/apk/release/app-release.apk")
+    UI.success("APK (versionCode #{code}): #{path}")
+    path
+  end
+
+  desc "Upload to Play internal testing (Friends and Family). Options: notas:\"...\" version_code:N draft:true"
+  lane :interna do |options|
+    code = options[:version_code]
+    if code.nil?
+      remote = begin
+        google_play_track_version_codes(track: "internal").max.to_i
+      rescue StandardError => e
+        UI.important("Play API not reachable (#{e.class}); using the local counter. Pass version_code:N to override.")
+        0
+      end
+      code = [remote, local_last].max + 1
+    end
+    code = code.to_i
+    gradle_build("bundleRelease", code, options[:version_name] || version_name)
+    notas = options[:notas]
+    args = {
+      track: "internal",
+      aab: File.join(ANDROID_DIR, "app/build/outputs/bundle/release/app-release.aab"),
+      release_status: options[:draft] ? "draft" : "completed",
+      skip_upload_metadata: true, skip_upload_images: true, skip_upload_screenshots: true,
+      skip_upload_changelogs: true
+    }
+    if notas
+      FileUtils.mkdir_p(File.join(ANDROID_DIR, "fastlane/metadata/android/es-419/changelogs"))
+      File.write(File.join(ANDROID_DIR, "fastlane/metadata/android/es-419/changelogs/#{code}.txt"), notas)
+      args[:skip_upload_changelogs] = false
+    end
+    upload_to_play_store(args)
+    File.write(LAST_VERSION_FILE, code.to_s)
+    UI.success("Uploaded versionCode #{code} to internal testing")
+  end
+end
