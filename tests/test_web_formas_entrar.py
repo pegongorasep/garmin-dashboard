@@ -74,7 +74,7 @@ def test_taken_email_goes_to_merge_placeholder_and_changes_nothing(web_ctx):
     r = _poner(cl, _codigo(web_ctx), "otra@x.com")
     loc = r.headers["location"]
     assert loc.startswith("/cuenta/unir/")
-    assert "Pronto podrás unirlas" in cl.get(loc).text
+    assert "Unir tus cuentas" in cl.get(loc).text
     assert _extras(web_ctx, uid) == [] and _extras(web_ctx, otra) == []
     with web_ctx.sesiones() as db:
         p = db.scalar(select(PruebaCorreo))

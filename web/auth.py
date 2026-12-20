@@ -147,7 +147,7 @@ def es_correo_prueba(correo: str) -> bool:
 def _buscar(db: Session, correo: str, con_borradas: bool) -> Usuario | None:
     """The account whose main email or whose extra email is `correo` (the single place that looks accounts up by email)."""
     correo = normalizar_correo(correo)
-    filtro = [] if con_borradas else [Usuario.borrado.is_(None)]
+    filtro = [] if con_borradas else [Usuario.borrado.is_(None), Usuario.fusionada_en.is_(None)]
     u = db.scalar(select(Usuario).where(Usuario.correo == correo, *filtro))
     if u is not None:
         return u
@@ -232,7 +232,7 @@ def gastar_liga(db: Session, token: str) -> Usuario | None:
     if r.rowcount != 1:
         return None
     u = db.get(Usuario, liga.usuario_id)
-    return u if u and u.borrado is None else None
+    return u if u and u.borrado is None and u.fusionada_en is None else None
 
 
 # --- código de 6 dígitos por correo ---
@@ -302,7 +302,7 @@ def usuario_de_sesion(db: Session, valor: str | None) -> Usuario | None:
     if fila is None:
         return None
     s, u = fila
-    if s.expira < ahora() or u.borrado is not None or u.suspendido is not None:
+    if s.expira < ahora() or u.borrado is not None or u.fusionada_en is not None or u.suspendido is not None:
         return None
     if ahora() - s.ultima_vez > timedelta(hours=1):
         s.ultima_vez, s.expira = ahora(), ahora() + timedelta(days=DIAS_SESION)

@@ -92,7 +92,7 @@ def usuario_del_token(db: Session, claims: dict) -> Usuario:
         repo_id = int(claims["repository_id"])
     except (TypeError, ValueError):
         raise TuboError(401, "token sin repositorio") from None
-    u = db.scalar(select(Usuario).where(Usuario.repo_id == repo_id, Usuario.borrado.is_(None)))
+    u = db.scalar(select(Usuario).where(Usuario.repo_id == repo_id, Usuario.borrado.is_(None), Usuario.fusionada_en.is_(None)))
     if u is None:
         raise TuboError(403, "repo no vinculado")
     return u

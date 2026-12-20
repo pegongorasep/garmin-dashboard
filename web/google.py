@@ -139,13 +139,18 @@ def vuelta(request: Request, state: str = "", code: str = "", error: str = "",
     except (GoogleError, httpx.HTTPError, KeyError):
         return rechazo(request, "google.verificar")
     sub, correo = str(claims["sub"]), auth.normalizar_correo(claims["email"])
-    existente = db.scalar(select(Usuario).where(Usuario.google_sub == sub, Usuario.borrado.is_(None)))
+    existente = db.scalar(select(Usuario).where(Usuario.google_sub == sub, Usuario.borrado.is_(None), Usuario.fusionada_en.is_(None)))
 
     if c.get("l"):   # ligar a la cuenta con sesión
         if usuario is None:
             return RedirectResponse("/entrar", 303)
-        if existente is not None and existente.id != usuario.id:
-            return rechazo(request, "google.ligada_otra")
+        if existente is not None and existente.id != usuario.id:   # signed in with the Google of ANOTHER account: proof for the merge page
+            from . import fusion
+            cookie = request.cookies.get(auth.COOKIE_SESION)
+            p = fusion.crear_prueba_sub(db, usuario, "google", sub, auth.hash_token(cookie) if cookie else None)
+            resp = RedirectResponse(f"/cuenta/unir/{p.id}", 303)
+            resp.delete_cookie(COOKIE, path="/entrar/google")
+            return resp
         usuario.google_sub = sub
         db.commit()
         resp = RedirectResponse("/cuenta/formas?m=google_ligada", 303)

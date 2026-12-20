@@ -120,7 +120,7 @@ def entrar_google(request: Request, db=Depends(get_db)):
     except (google.GoogleError, httpx.HTTPError):
         return _error()
     sub, correo = str(claims["sub"]), auth.normalizar_correo(claims["email"])
-    existente = db.scalar(select(Usuario).where(Usuario.google_sub == sub, Usuario.borrado.is_(None)))
+    existente = db.scalar(select(Usuario).where(Usuario.google_sub == sub, Usuario.borrado.is_(None), Usuario.fusionada_en.is_(None)))
     u, _ = google.usuario_de_google(db, sub, correo, existente)
     return _error() if u is None else _sesion(db, u)
 

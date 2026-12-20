@@ -13,7 +13,7 @@ from . import auth, grupos, menciones, push, salidas, viaje_estado
 from .deps import actual, formulario, get_db, render
 from .sources import store as sources_store
 from .modelos import (ActivityHeartRate, Bloqueo, RestingHeartRate, SourceDiagnostic, RutaSalida, ChatMensaje, ChatReaccion, ActividadManual, FotoPerfil, Logro, Ajustes, CacheData, Cambio, ClienteOAuth, CodigoOAuth, Coach, Consentimiento, DatoGarmin, InBody,
-                      CodigoLogin, CorreoCuenta, PruebaCorreo, Invitacion, LigaLogin, Plan, Sesion, CuentaBorrada, Subida, TokenOAuth, Usuario, AvisoOculto, Sincronizacion,
+                      CodigoLogin, CorreoCuenta, PruebaCorreo, Invitacion, LigaLogin, Plan, Sesion, CuentaBorrada, Subida, TokenOAuth, Usuario, Fusion, AvisoOculto, Sincronizacion,
                       NotificacionApagada, NotificacionEnviada, SuscripcionPush, Dispositivo, Lectura, LecturaInbody, FormatoVisto, PasoLugar, Premio, PremioKm, Reporte, Sello, UsoDiario, VestuarioPuesto, Viaje, ViajeTramo)
 
 PALABRA = "BORRAR"
@@ -36,6 +36,9 @@ def datos_de(db: Session, u: Usuario) -> dict[str, object]:
                         "foto": "foto_perfil.webp" if foto else None, "repo": u.repo, "sensor": u.sensor, "creado": _fecha(u.creado),
                         "ve_sistema_de_diseno": bool(u.ve_diseno), "letra": u.letra, "unidades": u.unidades, "apple_ligada": bool(u.apple_sub),
                         "reglas_aceptadas": _fecha(u.reglas_aceptadas), "reglas_version": u.reglas_version},
+        "uniones_de_cuentas.json": [{"fecha": _fecha(f.creado), "metodo": f.metodo, "deshecha": _fecha(f.deshecha_en),
+                                     "correo_de_la_otra_cuenta": f.movido.get("correo_principal", {}).get("original")}
+                                    for f in db.scalars(select(Fusion).where(Fusion.queda_id == u.id).order_by(Fusion.id))],
         "ajustes.json": ajustes.config if ajustes else None,
         "plan.json": plan.plan if plan else None,
         "inbody.json": [{"fecha": i.fecha, **i.valores} for i in
@@ -138,6 +141,10 @@ def borrar_cuenta(db: Session, u: Usuario, registrar: bool = True) -> None:
     """Borra todas las filas de la persona (Coach en ambos sentidos, OAuth, sesiones, ligas, invitaciones...) y deja
     solo un registro anónimo con la fecha."""
     uid = u.id
+    for otra in db.scalars(select(Usuario).where(Usuario.fusionada_en == uid)).all():   # accounts merged into this one go with it (no orphan data)
+        borrar_cuenta(db, otra, registrar=False)
+    db.execute(sa.update(Usuario).where(Usuario.fusionada_en == uid).values(fusionada_en=None))
+    db.execute(sa.delete(Fusion).where(sa.or_(Fusion.queda_id == uid, Fusion.absorbida_id == uid)))
     db.execute(sa.update(Cambio).where(Cambio.autor_id == uid).values(autor_id=None))   # lo que hizo en datos de otros queda sin autor
     db.execute(sa.update(Invitacion).where(Invitacion.usada_por == uid).values(usada_por=None))
     db.execute(sa.delete(CodigoOAuth).where(CodigoOAuth.usuario_id == uid))
@@ -180,6 +187,8 @@ def descargar(usuario=Depends(actual), db: Session = Depends(get_db)):
 @router.post("/privacidad/mis-datos/borrar")
 def borrar(request: Request, form=Depends(formulario), usuario=Depends(actual), db: Session = Depends(get_db)):
     if usuario is None:
+        return RedirectResponse("/entrar", 303)
+    if usuario.fusionada_en is not None:   # a merged account cannot sign in; never offered
         return RedirectResponse("/entrar", 303)
     if str(form.get("confirmar", "")).strip() != PALABRA:
         return render(request, "mis_datos.html", status=400, atleta=usuario, pref="", palabra=PALABRA,

@@ -62,7 +62,7 @@ def user_from_apple(db, claims: dict) -> Usuario | None:
     (open sign-up). None when it cannot be done (no usable email for a new person, or the email belongs to an account
     already linked to another Apple identity). The email may be a private-relay address; that is fine."""
     sub = str(claims["sub"])
-    existing = db.scalar(select(Usuario).where(Usuario.apple_sub == sub, Usuario.borrado.is_(None)))
+    existing = db.scalar(select(Usuario).where(Usuario.apple_sub == sub, Usuario.borrado.is_(None), Usuario.fusionada_en.is_(None)))
     if existing is not None:
         return existing
     verified = claims.get("email_verified") in (True, "true")

@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% from "componentes.html" import boton, aviso, tarjeta %}
+{% block titulo %}{{ t("fusion.titulo") }}{% endblock %}
+{% block clase %}ancha{% endblock %}
+{% block contenido %}
+<h1 class="pag-t">{{ t("fusion.titulo") }}</h1>
+<p>{{ t("fusion.intro") }}</p>
+{% if error %}{% call aviso("bad") %}{{ error }}{% endcall %}{% endif %}
+<form class="pila" method="post" action="/cuenta/unir/{{ prueba_id }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  {% for r in (mia, otra) %}
+  {% call tarjeta(r.correo) %}
+  <ul class="lista-formas">
+    <li>{{ t("fusion.km", km=r.km) }} · {{ t("fusion.actividades", n=r.actividades) }}</li>
+    <li>{{ t("fusion.plan_si") if r.tiene_plan else t("fusion.plan_no") }}</li>
+    <li>{{ t("fusion.grupos", n=r.grupos|length) }}{% if r.grupos %}: {{ r.grupos|join(", ") }}{% endif %}</li>
+    <li>{{ t("fusion.creada", fecha=r.creado.strftime("%Y-%m-%d")) }}</li>
+  </ul>
+  {% if ambos %}<label><input type="radio" name="queda" value="{{ r.id }}" {% if r.id == queda_id %}checked{% endif %}> {{ t("fusion.queda_esta") }}</label>{% endif %}
+  {% endcall %}
+  {% endfor %}
+  {% if not ambos %}<p>{{ t("fusion.queda_sola", correo=(mia if mia.id == queda_id else otra).correo) }}</p>{% endif %}
+  <p>{{ t("fusion.nota") }}</p>
+  <div class="acciones">{{ boton(t("fusion.confirmar"), tipo="submit") }} {{ boton(t("comun.volver"), "sec", href="/cuenta/formas") }}</div>
+</form>
+{% endblock %}

@@ -48,6 +48,7 @@ class Usuario(Base):
     suspendido: Mapped[datetime | None] = mapped_column()   # moderation: the admin suspended the account (sessions and tokens stop working); None = active
     reglas_aceptadas: Mapped[datetime | None] = mapped_column()   # terms of use: when the person accepted them (UTC); None = not yet
     reglas_version: Mapped[int | None] = mapped_column()   # terms of use: the version accepted (web/reglas_uso.py VERSION)
+    fusionada_en: Mapped[int | None] = mapped_column(sa.ForeignKey("usuarios.id"))   # merged: this account was absorbed by that one (web/fusion.py); it can no longer sign in and its rows stay intact
 
 
 class FotoPerfil(Base):
@@ -690,3 +691,18 @@ class PruebaCorreo(Base):
     intentos: Mapped[int] = mapped_column(default=0)
     verificado_en: Mapped[datetime | None] = mapped_column(default=None)
     usada_en: Mapped[datetime | None] = mapped_column(default=None)
+    tipo: Mapped[str] = mapped_column(sa.String(10), default="correo", server_default="correo")   # correo | google | apple: what proves the other account (for google/apple, `correo` holds "<tipo>:<sub>")
+
+
+class Fusion(Base):
+    """A merge of two accounts (web/fusion.py): `absorbida_id` was folded into `queda_id`. `movido` lists exactly what moved (emails,
+    subs, devices, group memberships), so `fusion.deshacer` can reverse it. Nothing is ever deleted by a merge."""
+    __tablename__ = "fusiones"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    queda_id: Mapped[int] = mapped_column(sa.ForeignKey("usuarios.id"), index=True)
+    absorbida_id: Mapped[int] = mapped_column(sa.ForeignKey("usuarios.id"), index=True)
+    creado: Mapped[datetime] = mapped_column(default=ahora)
+    metodo: Mapped[str] = mapped_column(sa.String(10))   # correo | google | apple | admin
+    movido: Mapped[dict] = mapped_column(sa.JSON, default=dict)
+    deshecha_en: Mapped[datetime | None] = mapped_column(default=None)
+    deshacer_token_hash: Mapped[str | None] = mapped_column(sa.String(64), index=True, default=None)   # hash of the one-use undo link token

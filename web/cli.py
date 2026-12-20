@@ -46,6 +46,11 @@ def main(argv=None, settings=None, motor=None) -> int:
     sub.add_parser("premios-reporte", help="cuántas personas alcanzarían cada premio de baile por zona con sus km de hoy (anónimo; no escribe nada)")
     sub.add_parser("demo-reiniciar", help="rebuilds the store reviewers' demo world relative to today (REVISOR_CORREO must be set); prints only counts")
     sub.add_parser("limpiar-cuentas", help="borra las cuentas que nunca entraron (sin verificar, de más de 24 h); imprime cuántas")
+    p = sub.add_parser("deshacer-union", help="undoes an account merge (web/fusion.py) by its id in `fusiones`")
+    p.add_argument("fusion_id", type=int)
+    p = sub.add_parser("revisar-cuentas", help="prints both accounts' summary and what a merge would do; changes nothing")
+    p.add_argument("correo1")
+    p.add_argument("correo2")
     args = ap.parse_args(argv)
 
     settings = settings or desde_entorno()
@@ -111,6 +116,21 @@ def main(argv=None, settings=None, motor=None) -> int:
             from . import avisos
             c = avisos.domingo(db, settings, ensayo=args.ensayo)
             print(("Ensayo: " if args.ensayo else "") + ", ".join(f"{k}={v}" for k, v in c.items()))
+        elif args.cmd == "deshacer-union":
+            from . import fusion
+            from .modelos import Fusion
+            f = db.get(Fusion, args.fusion_id)
+            if f is None:
+                print("No existe esa unión", file=sys.stderr)
+                return 1
+            try:
+                fusion.deshacer(db, f)
+            except fusion.FusionError as e:
+                print(f"No se pudo deshacer: {e.codigo}", file=sys.stderr)
+                return 1
+            print(f"Unión #{f.id} deshecha")
+        elif args.cmd == "revisar-cuentas":
+            return _revisar_cuentas(db, settings, args)
         elif args.cmd == "cargar-plan-viejo":
             return _cargar_plan_viejo(db, args)
         else:
@@ -181,6 +201,26 @@ def _cargar_plan_viejo(db, args) -> int:
     print(f"Listo (cambio #{c.id}). El plan anterior quedó guardado en ese cambio.")
     print(f"Para deshacer: en la web, Cambios, «Deshacer» el cambio #{c.id}; o con el Job: "
           f"gcloud run jobs execute ahi-cli --args=\"-m,web.cli,deshacer-cambio,{c.id}\"")
+    return 0
+
+
+def _revisar_cuentas(db, settings, args) -> int:
+    """Read-only: both summaries and the outcome a merge would have (who stays, refusal if any)."""
+    from . import fusion
+    cuentas = [auth.buscar_por_correo(db, c) for c in (args.correo1, args.correo2)]
+    if None in cuentas:
+        print("Falta una de las cuentas", file=sys.stderr)
+        return 1
+    for u in cuentas:
+        r = fusion.resumen(db, u)
+        print(f"#{r['id']} {r['correo']}: {r['km']} km, {r['actividades']} actividades, plan={r['tiene_plan']}, grupos={len(r['grupos'])}, "
+              f"conectada={r['conectada']}, tiene_datos={r['tiene_datos']}, creada={r['creado']:%Y-%m-%d}")
+    queda, absorbida, ambos = fusion.decidir(db, *cuentas)
+    razon = fusion.razon_rechazo(db, queda, absorbida, settings)
+    print(f"Se quedaría #{queda.id}; #{absorbida.id} quedaría guardada sin poder entrar" + ("; las dos tienen datos: la persona escoge" if ambos else ""))
+    print("Rechazo: " + razon if razon else "Se puede unir")
+    for g in fusion._plan_grupos(db, queda, absorbida):
+        print(f"  grupo {g['grupo_id']}: {g['accion']}")
     return 0
 
 

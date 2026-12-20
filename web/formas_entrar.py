@@ -1,6 +1,6 @@
 """«Formas de entrar»: the person's own sign-in methods (main email, extra emails, Google, Apple) and how to add an email.
 Adding an email always goes through a code sent TO THAT EMAIL; the answer never says whether the email already has an account.
-If it does, the proof is kept (verified) and the person is sent to the merge page (phase C3). Only the person themself (no coach view)."""
+If it does, the proof is kept (verified) and the person is sent to the merge page (web/fusion.py). Only the person themself (no coach view)."""
 import hmac
 import secrets
 import threading
@@ -12,9 +12,9 @@ from sqlalchemy import func, select
 
 from dashboard import i18n
 
-from . import auth
-from .deps import actual, formulario, get_db, render
-from .modelos import CorreoCuenta, PruebaCorreo, ahora
+from . import auth, fusion, viaje_grupo
+from .deps import actual, formulario, get_db, poner_sesion, render
+from .modelos import CorreoCuenta, PruebaCorreo, Usuario, ahora
 
 router = APIRouter()
 
@@ -23,7 +23,7 @@ MIN_PRUEBA_VERIFICADA = 30   # minutes a verified proof stays usable (merge page
 INTENTOS_PRUEBA = 5
 ENVIOS_POR_HORA = 5        # per requester, and per target email
 AVISOS = {"agregado", "ya_tuyo", "tope", "quitado", "principal", "google_ligada", "google_quitada", "apple_quitada",
-          "no_apple", "no_se_pudo"}
+          "no_apple", "no_se_pudo", "unidas"}
 _TURNO = threading.Lock()   # routes run in threads: without it a burst would skip the hourly limit
 
 
@@ -158,15 +158,98 @@ def codigo(request: Request, form=Depends(formulario), usuario=Depends(actual), 
     return RedirectResponse(f"/cuenta/unir/{p.id}", 303)   # belongs to another account (or a deleted one): never added here
 
 
+def _union(db, usuario, prueba_id: int, sesion, settings):
+    """(proof, other account, error code or None). Everything the merge needs, re-checked on every GET and POST."""
+    p = fusion.prueba_valida(db, usuario, prueba_id, sesion)
+    if p is None:
+        return None, None, "sin_prueba"
+    otra = fusion.otra_de(db, p)
+    if otra is None:
+        return p, None, "sin_prueba"
+    if otra.id == usuario.id:
+        return p, otra, "misma"
+    return p, otra, fusion.razon_rechazo(db, usuario, otra, settings)
+
+
+def _pagina_union(request, db, usuario, otra, p, error: str = "", status: int = 200):
+    queda, absorbida, ambos = fusion.decidir(db, usuario, otra)
+    mia, suya = fusion.resumen(db, usuario), fusion.resumen(db, otra)
+    return render(request, "unir_cuentas.html", status=status, atleta=usuario, pref="", prueba_id=p.id, mia=mia, otra=suya, ambos=ambos,
+                  queda_id=queda.id, error=error)
+
+
 @router.get("/cuenta/unir/{prueba_id}")
 def unir(request: Request, prueba_id: int, usuario=Depends(actual), db=Depends(get_db)):
-    """Placeholder until phase C3 builds the merge page."""
+    """Preview of the merge: both accounts side by side, which one stays, what moves."""
     if usuario is None:
         return RedirectResponse("/entrar", 303)
-    p = prueba_verificada(db, usuario, prueba_id)
-    if p is None:
+    p, otra, err = _union(db, usuario, prueba_id, _sesion_hash(request), request.app.state.settings)
+    if err == "misma":
+        return RedirectResponse("/cuenta/formas?m=ya_tuyo", 303)
+    if err == "sin_prueba":
         return RedirectResponse("/cuenta/formas?m=no_se_pudo", 303)
-    return render(request, "mensaje.html", titulo=request.state.t("formas.unir_titulo"), texto=request.state.t("formas.unir_pronto"))
+    if err:
+        return render(request, "mensaje.html", status=400, titulo=request.state.t("fusion.titulo"), texto=request.state.t("fusion.no_" + err))
+    return _pagina_union(request, db, usuario, otra, p)
+
+
+@router.post("/cuenta/unir/{prueba_id}")
+def unir_confirmar(request: Request, prueba_id: int, form=Depends(formulario), usuario=Depends(actual), db=Depends(get_db)):
+    if usuario is None:
+        return RedirectResponse("/entrar", 303)
+    cfg = request.app.state.settings
+    p, otra, err = _union(db, usuario, prueba_id, _sesion_hash(request), cfg)
+    if err in ("sin_prueba", "misma"):
+        return RedirectResponse("/cuenta/formas?m=no_se_pudo", 303)
+    if err:
+        return render(request, "mensaje.html", status=400, titulo=request.state.t("fusion.titulo"), texto=request.state.t("fusion.no_" + err))
+    queda, absorbida, ambos = fusion.decidir(db, usuario, otra)
+    if ambos:   # both hold data: the person chooses (default = the one with more activities)
+        try:
+            elegida = int(form.get("queda", ""))
+        except (TypeError, ValueError):
+            elegida = queda.id
+        if elegida not in (usuario.id, otra.id):
+            return RedirectResponse("/cuenta/formas?m=no_se_pudo", 303)
+        queda, absorbida = (usuario, otra) if elegida == usuario.id else (otra, usuario)
+    yo, quien = usuario.id, absorbida.id
+    try:
+        f = fusion.fusionar(db, queda, absorbida, p.tipo, settings=cfg, prueba=p,
+                            hoy=viaje_grupo.hoy_de(request, db, queda), reloj=request.app.state.reloj)
+    except fusion.FusionError as e:
+        db.rollback()
+        return render(request, "mensaje.html", status=400, titulo=request.state.t("fusion.titulo"), texto=request.state.t("fusion.no_" + e.codigo))
+    request.app.state.memoria_idioma.olvidar_persona(quien)
+    fusion.avisar(cfg, request.app.state.enviar, f, db.get(Usuario, queda.id))
+    resp = RedirectResponse("/cuenta/formas?m=unidas", 303)
+    if quien == yo:   # they were signed in to the absorbed account: new session for the one that stays
+        poner_sesion(resp, auth.crear_sesion(db, db.get(Usuario, queda.id)), cfg)
+    return resp
+
+
+@router.get("/cuenta/deshacer-union/{token}")
+def deshacer_ver(request: Request, token: str, db=Depends(get_db)):
+    """Works without a session: the link in the email is the proof."""
+    if fusion.fusion_por_token(db, token) is None:
+        return render(request, "mensaje.html", status=404, titulo=request.state.t("fusion.deshacer_titulo"), texto=request.state.t("fusion.deshacer_invalido"))
+    return render(request, "deshacer_union.html", token=token)
+
+
+@router.post("/cuenta/deshacer-union/{token}")
+def deshacer_hacer(request: Request, token: str, form=Depends(formulario), db=Depends(get_db)):
+    f = fusion.fusion_por_token(db, token)
+    if f is None:
+        return render(request, "mensaje.html", status=404, titulo=request.state.t("fusion.deshacer_titulo"), texto=request.state.t("fusion.deshacer_invalido"))
+    ids = (f.queda_id, f.absorbida_id)
+    try:
+        fusion.deshacer(db, f, hoy=None, reloj=request.app.state.reloj)
+    except fusion.FusionError as e:
+        db.rollback()
+        clave = "fusion.deshacer_no" if e.codigo == "no_se_puede" else "fusion.deshacer_invalido"
+        return render(request, "mensaje.html", status=400, titulo=request.state.t("fusion.deshacer_titulo"), texto=request.state.t(clave))
+    for i in ids:
+        request.app.state.memoria_idioma.olvidar_persona(i)
+    return render(request, "mensaje.html", titulo=request.state.t("fusion.deshacer_titulo"), texto=request.state.t("fusion.deshecha"))
 
 
 @router.post("/cuenta/formas/quitar")
