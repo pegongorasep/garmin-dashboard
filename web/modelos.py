@@ -664,3 +664,13 @@ class Reporte(Base):
     estado: Mapped[str] = mapped_column(sa.String(10), default="abierto", index=True)   # abierto | descartado | atendido
     resuelto_por: Mapped[int | None] = mapped_column(sa.ForeignKey("usuarios.id"))
     resuelto_en: Mapped[datetime | None] = mapped_column()
+
+
+class CorreoCuenta(Base):
+    """Extra verified email of an account (the main one is `usuarios.correo`); signing in with it reaches the same account."""
+    __tablename__ = "correos_cuenta"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    usuario_id: Mapped[int] = mapped_column(sa.ForeignKey("usuarios.id"), index=True)
+    correo: Mapped[str] = mapped_column(sa.String(320), unique=True)
+    verificado_en: Mapped[datetime | None] = mapped_column(default=None)
+    creado: Mapped[datetime] = mapped_column(default=ahora)

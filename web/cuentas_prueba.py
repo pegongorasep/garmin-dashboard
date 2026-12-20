@@ -4,7 +4,6 @@ de una persona real (a lo demás, 404). Lo inventado lo arma `datos_prueba`."""
 import re
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .atleta import crudo_de
@@ -41,7 +40,7 @@ def crear(request: Request, form=Depends(formulario), usuario=Depends(actual), d
     if not RE_NOMBRE.fullmatch(nombre):
         return admin.pagina(request, db, quien, prueba_error=request.state.t("admin.prueba_nombre_malo"))
     correo = f"{nombre}@{DOMINIO}"
-    if db.scalar(select(Usuario.id).where(Usuario.correo == correo)) is not None:
+    if not auth.correo_libre(db, correo):
         return admin.pagina(request, db, quien, prueba_error=request.state.t("admin.prueba_ya_existe", correo=correo))
     u = Usuario(correo=correo, verificado=ahora())   # la crea el admin: nunca es una cuenta sin verificar
     db.add(u)

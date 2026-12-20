@@ -93,7 +93,7 @@ def codigo(request: Request, db=Depends(get_db)):
             cfg = request.app.state.settings
             c = auth.crear_codigo(db, cfg.secret_key, u)
             if c:
-                request.app.state.enviar(cfg, u.correo, i18n.t("correo.codigo_asunto", idioma), i18n.t("correo.codigo_texto", idioma, codigo=c))
+                request.app.state.enviar(cfg, auth.normalizar_correo(str(d.get("correo", ""))), i18n.t("correo.codigo_asunto", idioma), i18n.t("correo.codigo_texto", idioma, codigo=c))
     return {"ok": True}   # siempre lo mismo
 
 

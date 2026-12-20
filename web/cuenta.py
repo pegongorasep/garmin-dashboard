@@ -13,7 +13,7 @@ from . import auth, grupos, menciones, push, salidas, viaje_estado
 from .deps import actual, formulario, get_db, render
 from .sources import store as sources_store
 from .modelos import (ActivityHeartRate, Bloqueo, RestingHeartRate, SourceDiagnostic, RutaSalida, ChatMensaje, ChatReaccion, ActividadManual, FotoPerfil, Logro, Ajustes, CacheData, Cambio, ClienteOAuth, CodigoOAuth, Coach, Consentimiento, DatoGarmin, InBody,
-                      CodigoLogin, Invitacion, LigaLogin, Plan, Sesion, CuentaBorrada, Subida, TokenOAuth, Usuario, AvisoOculto, Sincronizacion,
+                      CodigoLogin, CorreoCuenta, Invitacion, LigaLogin, Plan, Sesion, CuentaBorrada, Subida, TokenOAuth, Usuario, AvisoOculto, Sincronizacion,
                       NotificacionApagada, NotificacionEnviada, SuscripcionPush, Dispositivo, Lectura, LecturaInbody, FormatoVisto, PasoLugar, Premio, PremioKm, Reporte, Sello, UsoDiario, VestuarioPuesto, Viaje, ViajeTramo)
 
 PALABRA = "BORRAR"
@@ -32,7 +32,7 @@ def datos_de(db: Session, u: Usuario) -> dict[str, object]:
                        .where(TokenOAuth.usuario_id == u.id).order_by(TokenOAuth.creado)).all()
     foto = db.get(FotoPerfil, u.id)
     return {
-        "cuenta.json": {"correo": u.correo, "apodo": u.apodo, "nombre": u.nombre, "apellido": u.apellido,
+        "cuenta.json": {"correo": u.correo, "correos_extra": [c.correo for c in db.scalars(select(CorreoCuenta).where(CorreoCuenta.usuario_id == u.id).order_by(CorreoCuenta.id))], "apodo": u.apodo, "nombre": u.nombre, "apellido": u.apellido,
                         "foto": "foto_perfil.webp" if foto else None, "repo": u.repo, "sensor": u.sensor, "creado": _fecha(u.creado),
                         "ve_sistema_de_diseno": bool(u.ve_diseno), "letra": u.letra, "unidades": u.unidades, "apple_ligada": bool(u.apple_sub),
                         "reglas_aceptadas": _fecha(u.reglas_aceptadas), "reglas_version": u.reglas_version},
@@ -151,7 +151,7 @@ def borrar_cuenta(db: Session, u: Usuario, registrar: bool = True) -> None:
     db.execute(sa.delete(Bloqueo).where(sa.or_(Bloqueo.bloqueador_id == uid, Bloqueo.bloqueado_id == uid)))   # both directions
     db.execute(sa.delete(Reporte).where(sa.or_(Reporte.reportante_id == uid, Reporte.reportado_id == uid)))   # made by the person, or about them
     salidas.borrar_rutas_de(db, uid)
-    for modelo in (CacheData, LigaLogin, CodigoLogin, Sesion, Consentimiento, DatoGarmin, FotoPerfil, Subida, Ajustes, Plan, InBody, ActividadManual,
+    for modelo in (CorreoCuenta, CacheData, LigaLogin, CodigoLogin, Sesion, Consentimiento, DatoGarmin, FotoPerfil, Subida, Ajustes, Plan, InBody, ActividadManual,
                    AvisoOculto, Sincronizacion, Logro, SuscripcionPush, Dispositivo, NotificacionApagada, NotificacionEnviada, Lectura, LecturaInbody, FormatoVisto, VestuarioPuesto, Premio, PremioKm, UsoDiario, RestingHeartRate, SourceDiagnostic):
         db.execute(sa.delete(modelo).where(modelo.usuario_id == uid))
     db.delete(u)

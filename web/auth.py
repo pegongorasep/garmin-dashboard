@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from dashboard import i18n
 
-from .modelos import CodigoLogin, Dispositivo, Invitacion, LigaLogin, Sesion, SuscripcionPush, Usuario, ahora
+from .modelos import CodigoLogin, CorreoCuenta, Dispositivo, Invitacion, LigaLogin, Sesion, SuscripcionPush, Usuario, ahora
 
 COOKIE_SESION = "sesion"
 COOKIE_CSRF = "csrf"
@@ -20,6 +20,7 @@ DIAS_INVITACION = 14
 MIN_LIGA = 15
 DIAS_SESION = 60
 LIGAS_POR_HORA = 5
+MAX_CORREOS_EXTRA = 5   # extra (verified) emails per account, besides the main one
 MIN_CODIGO = 10
 INTENTOS_CODIGO = 5
 MENSAJE_LIGA = i18n.t("entrar.mensaje_liga")   # en español; la web lo pide en el idioma de la persona
@@ -76,6 +77,9 @@ def aceptar_invitacion(db: Session, token: str, correo: str) -> Usuario | None:
     usuario = Usuario(correo=correo)
     db.add(usuario)
     db.flush()
+    if _es_extra_de_otro(db, correo):   # an extra email was added at the same moment: the invitation is not spent
+        db.rollback()
+        return None
     inv.usada_por, inv.usada_en = usuario.id, ahora()
     db.commit()
     return usuario
@@ -93,6 +97,10 @@ def crear_o_buscar(db: Session, correo: str) -> Usuario | None:
     try:
         u = Usuario(correo=correo)
         db.add(u)
+        db.flush()
+        if _es_extra_de_otro(db, correo):   # an extra email was added at the same moment
+            db.rollback()
+            return buscar_por_correo(db, correo)
         db.commit()
     except IntegrityError:
         db.rollback()
@@ -136,13 +144,52 @@ def es_correo_prueba(correo: str) -> bool:
     return normalizar_correo(correo).partition("@")[2].endswith(".test")
 
 
+def _buscar(db: Session, correo: str, con_borradas: bool) -> Usuario | None:
+    """The account whose main email or whose extra email is `correo` (the single place that looks accounts up by email)."""
+    correo = normalizar_correo(correo)
+    filtro = [] if con_borradas else [Usuario.borrado.is_(None)]
+    u = db.scalar(select(Usuario).where(Usuario.correo == correo, *filtro))
+    if u is not None:
+        return u
+    return db.scalar(select(Usuario).join(CorreoCuenta, CorreoCuenta.usuario_id == Usuario.id)
+                     .where(CorreoCuenta.correo == correo, *filtro))
+
+
 def buscar_por_correo(db: Session, correo: str) -> Usuario | None:
-    return db.scalar(select(Usuario).where(Usuario.correo == normalizar_correo(correo), Usuario.borrado.is_(None)))
+    """The non-deleted account of this email, main or extra (normalized)."""
+    return _buscar(db, correo, False)
+
+
+def _es_extra_de_otro(db: Session, correo: str) -> bool:
+    return db.scalar(select(CorreoCuenta.id).where(CorreoCuenta.correo == correo)) is not None
+
+
+def correo_libre(db: Session, correo: str) -> bool:
+    """True if no account (even a soft-deleted one) uses this email, as main or extra."""
+    correo = normalizar_correo(correo)
+    return db.scalar(select(Usuario.id).where(Usuario.correo == correo)) is None and not _es_extra_de_otro(db, correo)
+
+
+def agregar_correo(db: Session, usuario: Usuario, correo: str) -> bool:
+    """Adds a verified extra email to the account (the caller already proved the person owns it). False if it is invalid,
+    already used by any account (main or extra, this one included) or the account has MAX_CORREOS_EXTRA. Commits."""
+    correo = normalizar_correo(correo)
+    if not correo_valido(correo) or not correo_libre(db, correo):
+        return False
+    if db.scalar(select(func.count()).select_from(CorreoCuenta).where(CorreoCuenta.usuario_id == usuario.id)) >= MAX_CORREOS_EXTRA:
+        return False
+    try:
+        db.add(CorreoCuenta(usuario_id=usuario.id, correo=correo, verificado_en=ahora()))
+        db.commit()
+    except IntegrityError:   # a race lost against another request: the unique column decides
+        db.rollback()
+        return False
+    return True
 
 
 def crear_admin(db: Session, correo: str) -> Usuario:
     correo = normalizar_correo(correo)
-    u = db.scalar(select(Usuario).where(Usuario.correo == correo))
+    u = _buscar(db, correo, True)
     if u is None:
         u = Usuario(correo=correo)
         db.add(u)

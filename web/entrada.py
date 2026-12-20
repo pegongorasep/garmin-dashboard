@@ -12,12 +12,19 @@ from .privacidad import VERSION_AVISO
 router = APIRouter()
 
 
-def _mandar_codigo(request: Request, db, usuario, idioma: str = "es") -> None:
+def _mandar_codigo(request: Request, db, usuario, idioma: str = "es", para: str | None = None) -> None:
+    """The code goes to `para` (the address the person typed, main or extra of this account); default the main email."""
     settings = request.app.state.settings
     codigo = auth.crear_codigo(db, settings.secret_key, usuario)
     if codigo:
-        request.app.state.enviar(settings, usuario.correo, i18n.t("correo.codigo_asunto", idioma),
+        request.app.state.enviar(settings, para or usuario.correo, i18n.t("correo.codigo_asunto", idioma),
                                  i18n.t("correo.codigo_texto", idioma, codigo=codigo))
+
+
+def _es_su_correo(db, usuario, correo: str) -> bool:
+    """True if `correo` (main or extra) belongs to this signed-in account."""
+    u = auth.buscar_por_correo(db, correo)
+    return u is not None and u.id == usuario.id
 
 
 @router.get("/salud")
@@ -42,7 +49,7 @@ def entrar(request: Request, form=Depends(formulario), db=Depends(get_db)):
         if u:
             if form.get("reglas") == "on":
                 reglas_uso.aceptar_si_nueva(db, u)
-            _mandar_codigo(request, db, u, u.idioma or request.state.idioma)
+            _mandar_codigo(request, db, u, u.idioma or request.state.idioma, auth.normalizar_correo(correo_in))
     return render(request, "entrar.html", mensaje=request.state.t("entrar.mensaje_liga"), correo=auth.normalizar_correo(str(form.get("correo", ""))))   # siempre lo mismo
 
 @router.post("/entrar/codigo")
@@ -50,7 +57,7 @@ def entrar_codigo(request: Request, form=Depends(formulario), usuario=Depends(ac
     correo_in = str(form.get("correo", ""))
     u = demo_mundo.gastar_codigo(db, request, correo_in, str(form.get("codigo", "")))
     if u is None:
-        if usuario and usuario.correo == auth.normalizar_correo(correo_in):
+        if usuario and _es_su_correo(db, usuario, correo_in):
             # doble envío: el primero ya entró y el código es de un solo uso; no se crea otra sesión
             resp = RedirectResponse(oauth.destino_login(request.cookies.get(oauth.COOKIE_VOLVER, ""), onboarding.completo(db, usuario)), 303)
             resp.delete_cookie(oauth.COOKIE_VOLVER, path="/")
@@ -99,7 +106,7 @@ def invitacion_form(request: Request, token: str, usuario=Depends(actual), db=De
 def invitacion(request: Request, token: str, form=Depends(formulario), usuario=Depends(actual), db=Depends(get_db)):
     correo_in = str(form.get("correo", ""))
     if auth.invitacion_vigente(db, token) is None:
-        if usuario and usuario.correo == auth.normalizar_correo(correo_in):
+        if usuario and _es_su_correo(db, usuario, correo_in):
             return RedirectResponse("/", 303)   # doble envío: ya se creó la cuenta y ya hay sesión
         return render(request, "invitacion.html", status=400, no_valida=True)
     if not auth.correo_valido(correo_in):
@@ -110,7 +117,7 @@ def invitacion(request: Request, token: str, form=Depends(formulario), usuario=D
     if u:
         if form.get("reglas") == "on":
             reglas_uso.aceptar_si_nueva(db, u)
-        _mandar_codigo(request, db, u, u.idioma or request.state.idioma)
+        _mandar_codigo(request, db, u, u.idioma or request.state.idioma, auth.normalizar_correo(correo_in))
     return render(request, "invitacion.html", mensaje=request.state.t("entrar.mensaje_liga"), correo=auth.normalizar_correo(correo_in))   # igual exista o no la cuenta
 
 @router.post("/idioma")
