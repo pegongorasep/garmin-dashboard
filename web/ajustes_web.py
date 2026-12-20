@@ -178,6 +178,7 @@ def ajustes_compartir(request: Request, form=Depends(formulario), usuario=Depend
         return RedirectResponse("/entrar", 303)
     usuario.compartir_actividades = form.get("compartir_actividades") == "1"
     usuario.compartir_plan = form.get("compartir_plan") == "1"
+    usuario.buscable_por_nombre = form.get("buscable_por_nombre") == "1"
     db.commit()
     return RedirectResponse("/ajustes?ok=1", 303)
 

@@ -1744,6 +1744,8 @@ aj.comp_a: "These options apply to all your groups. Weekly totals (km and time) 
 aj.comp_act: "Share my activities"
 aj.comp_act_n: "If you turn it off, your groups only see your weekly totals."
 aj.comp_plan: "Share my plan"
+aj.comp_buscable: "Let people find me by name"
+aj.comp_buscable_n: "If you turn it off, people only find you with your exact @username."
 aj.comp_plan_n: "If you turn it off, nobody sees your calendar or your plan progress."
 aj.sp_t: "Running plan"
 aj.sp_a: "You are not following a plan right now: you see what you do each week. When you want one, we'll build it."

@@ -194,7 +194,7 @@ def test_migracion_0024_de_ida_y_vuelta_con_datos(tmp_path):
     with eng.begin() as con:
         cfg.attributes["connection"] = con
         command.upgrade(cfg, "0023")
-        con.execute(sa.insert(Usuario.__table__).values(correo="a@x.com"))
+        con.execute(sa.text("INSERT INTO usuarios (correo, es_admin, creado, sensor, sin_plan, compartir_actividades, compartir_plan, historial_pendiente) VALUES ('a@x.com', 0, '2026-11-01', 'banda', 0, 1, 1, 0)"))   # raw SQL: the ORM table already has later columns
         command.upgrade(cfg, "0024")
         con.execute(sa.text("INSERT INTO logros (usuario_id, tipo, clave, fecha, detalle, creado) VALUES (1, 'semana', '2026-11-16', '2026-11-16', '{}', '2026-11-20')"))
         assert any(set(u["column_names"]) == {"usuario_id", "tipo", "clave"} for u in inspect(con).get_unique_constraints("logros"))

@@ -7,6 +7,7 @@
     <p>{{ t("aj.comp_a") }}</p>
     {{ opcion("compartir_actividades", t("aj.comp_act"), valor="1", nota=t("aj.comp_act_n"), marcado=atleta.compartir_actividades) }}
     {{ opcion("compartir_plan", t("aj.comp_plan"), valor="1", nota=t("aj.comp_plan_n"), marcado=atleta.compartir_plan) }}
+    {{ opcion("buscable_por_nombre", t("aj.comp_buscable"), valor="1", nota=t("aj.comp_buscable_n"), marcado=atleta.buscable_por_nombre) }}
     <div class="acciones">{{ boton(t("comun.guardar"), tipo="submit") }}</div>
   </form>
 {% endcall %}

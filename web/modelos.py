@@ -48,6 +48,7 @@ class Usuario(Base):
     suspendido: Mapped[datetime | None] = mapped_column()   # moderation: the admin suspended the account (sessions and tokens stop working); None = active
     reglas_aceptadas: Mapped[datetime | None] = mapped_column()   # terms of use: when the person accepted them (UTC); None = not yet
     reglas_version: Mapped[int | None] = mapped_column()   # terms of use: the version accepted (web/reglas_uso.py VERSION)
+    buscable_por_nombre: Mapped[bool] = mapped_column(default=True, server_default=sa.true())   # people search: off = found only by their exact @username
     usuario: Mapped[str | None] = mapped_column(sa.String(20), unique=True, index=True)   # @handle (web/usuario_nombre.py): lowercase, unique; NULL only for deleted/merged accounts
     fusionada_en: Mapped[int | None] = mapped_column(sa.ForeignKey("usuarios.id"))   # merged: this account was absorbed by that one (web/fusion.py); it can no longer sign in and its rows stay intact
 

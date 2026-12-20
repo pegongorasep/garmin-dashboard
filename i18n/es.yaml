@@ -1744,6 +1744,8 @@ aj.comp_a: "Estas opciones valen para todos tus grupos. Los totales de la semana
 aj.comp_act: "Compartir mis actividades"
 aj.comp_act_n: "Si lo apagas, tus grupos solo ven tus totales de la semana."
 aj.comp_plan: "Compartir mi plan"
+aj.comp_buscable: "Que me encuentren por nombre"
+aj.comp_buscable_n: "Si lo apagas, solo te encuentran con tu @usuario exacto."
 aj.comp_plan_n: "Si lo apagas, nadie ve tu calendario ni tu avance del plan."
 aj.sp_t: "Plan de running"
 aj.sp_a: "Ahora no sigues un plan: ves lo que haces cada semana. Cuando quieras uno, lo armamos."

@@ -31,7 +31,7 @@ una invitación que ella acepta, como en Strava; la liga queda como segunda opci
 
 - **U1 · @usuario** (✅ hecho, migración 0069): columna `usuarios.usuario` única + migración que asigna uno a todas las cuentas; se crea al
   registrarse; se edita en el perfil; sale en el perfil de la persona. Unir cuentas (`fusion`) libera el de la absorbida.
-- **U2 · buscar**: `GET /api/personas/buscar?q=` (con sesión, límites por minuto), con las reglas 3 y 8; el ajuste
+- **U2 · buscar** (✅ hecho, migración 0070): `GET /api/personas/buscar?q=` (con sesión, límites por minuto), con las reglas 3 y 8; el ajuste
   «Que me encuentren».
 - **U3 · invitar**: tabla `invitaciones_persona` (grupo, de, para, estado, creada, vence); en la página del grupo,
   botón **Invitar** → buscador arriba y «o comparte una liga» abajo; push al invitado; tarjeta de pendientes en
