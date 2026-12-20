@@ -35,6 +35,10 @@ targets:
         NSHealthUpdateUsageDescription: "Ahi la Llevas does not write to Apple Health; it only reads your workouts."
         BGTaskSchedulerPermittedIdentifiers: [com.ahilallevas.app.sources.refresh]
         UIBackgroundModes: [fetch]
+        # Branded launch screen (Android splash look); assets from scripts/iconos_pwa.py --variant ios.
+        UILaunchScreen:
+          UIColorName: LaunchBackground
+          UIImageName: LaunchLogo
         # Service workers only run in WKWebView for app-bound domains (localhost: Debug server).
         WKAppBoundDomains: [ahilallevas.com, localhost]
         # Google Sign-In: the iOS OAuth client (not secret) and the web client the server verifies (audience).
@@ -61,7 +65,6 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.ahilallevas.app
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         GENERATE_INFOPLIST_FILE: YES
-        INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_CFBundleDisplayName: "Ahí la Llevas"
         INFOPLIST_KEY_UIApplicationSupportedInterfaceOrientations: UIInterfaceOrientationPortrait
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: UIInterfaceOrientationPortrait

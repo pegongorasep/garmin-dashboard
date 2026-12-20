@@ -3,7 +3,7 @@
     python scripts/iconos_pwa.py                 # --variant web: PNGs in site/ (PWA)
     python scripts/iconos_pwa.py --variant app   # Android adaptive icon + notification icon (+ gold ring)
     python scripts/iconos_pwa.py --variant play  # Google Play graphics in apps/android/play/ (icon 512 + feature 1024x500)
-    python scripts/iconos_pwa.py --variant ios   # iOS AppIcon: one opaque 1024x1024 PNG + Contents.json in apps/ios/
+    python scripts/iconos_pwa.py --variant ios   # iOS AppIcon (one opaque 1024x1024 PNG) + launch screen logo and color
 
 The `app` variant draws the logo at exactly the size Chrome gives the installed PWA: Chrome maps the maskable icon's
 80% safe zone onto the adaptive icon's 66/108 safe zone (WebappsIconUtils.MASKABLE_TO_ADAPTIVE_SCALING_FACTOR), so the
@@ -37,6 +37,9 @@ PLAY_DIR = Path(__file__).resolve().parent.parent / "apps" / "android" / "play"
 PLAY_ICON_PX = 512
 IOS_ICONSET = Path(__file__).resolve().parent.parent / "apps" / "ios" / "AhiLaLlevas" / "Assets.xcassets" / "AppIcon.appiconset"
 IOS_ICON_PX = 1024
+IOS_ASSETS = IOS_ICONSET.parent
+IOS_SPLASH_SCALE = 3              # launch logo: the Android ic_splash 108 dp canvas drawn at 3 px per point
+IOS_SPLASH_BG = "#111a24"         # same as Android `marca_fondo` (token page, dark): the launch screen is dark in both appearances
 PLAY_FEATURE_SIZE = (1024, 500)   # width, height
 PLAY_FEATURE_LOGO = .6            # logo viewBox as a fraction of the feature graphic's height
 # Play applies its own mask to the 512 icon, so the whole square plays the role of the launcher's visible circle
@@ -176,6 +179,48 @@ def ios_files():
     return {"AppIcon.png": icon, "Contents.json": json.dumps(contents, indent=2) + "\n"}
 
 
+def splash_rows(tam):
+    """Transparent RGBA rows of the launch logo: the 5 bars at the same place as Android's ic_splash (group offset 22, 23 of a 108 canvas)."""
+    ss = 4
+    filas = []
+    for j in range(tam):
+        fila = bytearray()
+        for i in range(tam):
+            acc = [0, 0, 0, 0]
+            for sj in range(ss):
+                for si in range(ss):
+                    px = (i * ss + si + .5) / (tam * ss) * 108 - 22
+                    py = (j * ss + sj + .5) / (tam * ss) * 108 - 23
+                    for x, y, h, col in BARRAS:
+                        if dentro(px, py, x, y, 8, h, 4):
+                            acc[0] += col[0]; acc[1] += col[1]; acc[2] += col[2]; acc[3] += 255
+                            break
+            n = ss * ss
+            a = acc[3] // n
+            # premultiplied sums -> straight color of the covered samples
+            cov = acc[3] // 255
+            rgb = [acc[k] // cov if cov else 0 for k in range(3)]
+            fila += bytes((*rgb, a))
+        filas.append(b"\x00" + bytes(fila))
+    return filas
+
+
+def ios_launch_files():
+    """{path relative to Assets.xcassets: bytes/text}: LaunchLogo (transparent PNG) and LaunchBackground (same color in both appearances)."""
+    tam = 108 * IOS_SPLASH_SCALE
+    comp = [round(int(IOS_SPLASH_BG[i:i + 2], 16) / 255, 3) for i in (1, 3, 5)]
+    def color(extra):
+        return {"idiom": "universal", **extra, "color": {"color-space": "srgb", "components": {
+            "red": str(comp[0]), "green": str(comp[1]), "blue": str(comp[2]), "alpha": "1.000"}}}
+    bg = {"colors": [color({}), color({"appearances": [{"appearance": "luminosity", "value": "dark"}]})],
+          "info": {"author": "xcode", "version": 1}}
+    logo = {"images": [{"filename": "LaunchLogo.png", "idiom": "universal", "scale": f"{IOS_SPLASH_SCALE}x"}],
+            "info": {"author": "xcode", "version": 1}}
+    return {"LaunchLogo.imageset/LaunchLogo.png": png(tam, splash_rows(tam), 6),
+            "LaunchLogo.imageset/Contents.json": json.dumps(logo, indent=2) + "\n",
+            "LaunchBackground.colorset/Contents.json": json.dumps(bg, indent=2) + "\n"}
+
+
 def png(tam, filas, tipo_color=2, ancho=None):
     """tipo_color: 2 = RGB, 6 = RGBA. tam = alto; ancho = tam si no se da."""
     def trozo(t, d):
@@ -195,6 +240,11 @@ if __name__ == "__main__":
         for nombre, datos in ios_files().items():
             (IOS_ICONSET / nombre).write_bytes(datos if isinstance(datos, bytes) else datos.encode())
             print("escrito", nombre, file=sys.stderr)
+        for rel, datos in ios_launch_files().items():
+            dest = IOS_ASSETS / rel
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_bytes(datos if isinstance(datos, bytes) else datos.encode())
+            print("escrito", rel, file=sys.stderr)
         raise SystemExit(0)
     if "--variant" in sys.argv and sys.argv[sys.argv.index("--variant") + 1] == "play":
         PLAY_DIR.mkdir(exist_ok=True)
