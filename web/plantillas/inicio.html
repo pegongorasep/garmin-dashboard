@@ -1,8 +1,0 @@
-{% extends "base.html" %}
-{% from "componentes.html" import boton %}
-{% block contenido %}
-<h1 class="pag-t">{{ t("inicio.titulo") }}</h1>
-<p>{{ t("inicio.intro") }}</p>
-<div class="acciones">{{ boton(t("entrar.titulo"), href="/entrar") }}</div>
-<p class="pag-s">{{ t("inicio.sin_cuenta") }}</p>
-{% endblock %}

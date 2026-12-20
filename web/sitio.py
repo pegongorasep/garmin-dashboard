@@ -105,7 +105,9 @@ def instalar(request: Request, siguiente: str = "/"):
 @router.get("/")
 def inicio(request: Request, usuario=Depends(actual), db=Depends(get_db)):
     if usuario is None:
-        return render(request, "inicio.html")
+        if app_nativa.es_app(request):   # the native apps have their own entry flow: straight to sign-in, never the marketing page
+            return RedirectResponse("/entrar", 303)
+        return render(request, "landing.html", status=200)   # public home: the landing (it changes with the language, so no shared cache)
     renueva = False
     if not onboarding.completo(db, usuario):
         renueva = onboarding.renueva_aviso(db, usuario)

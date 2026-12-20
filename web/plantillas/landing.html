@@ -1,0 +1,173 @@
+{% from "componentes.html" import pie %}
+<!doctype html>
+<html lang="{{ idioma }}"{% if letra %} data-letra="{{ letra }}"{% endif %}>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark light">
+<script src="{{ '/tema.js'|est }}"></script>
+<title>{{ t("landing.titulo") }}</title>
+<meta name="description" content="{{ t('landing.descripcion') }}">
+<link rel="canonical" href="{{ settings.base_url }}/">
+<meta property="og:title" content="{{ t('landing.titulo') }}">
+<meta property="og:description" content="{{ t('landing.descripcion') }}">
+<meta property="og:type" content="website">
+<link rel="icon" href="/icono-512.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="theme-color" content="#111a24">
+<link rel="stylesheet" href="{{ '/tokens.css'|est }}">
+<link rel="stylesheet" href="{{ '/componentes.css'|est }}">
+<link rel="stylesheet" href="{{ '/viaje.css'|est }}">
+<link rel="stylesheet" href="{{ '/estaticos/landing.css'|est }}">
+</head>
+<body>
+<a class="ld-skip" href="#viajes">{{ t("landing.saltar") }}</a>
+
+<header class="ld-top">
+  <div class="ld-ancho">
+    <a class="ld-marca" href="/" aria-label="{{ t('base.titulo') }}"><img src="/icono-512.png" alt="" width="32" height="32"><span>{{ t("base.titulo") }}</span></a>
+    <span id="ld-tema"></span>
+    <a class="entrar" href="/entrar">{{ t("landing.iniciar") }}</a>
+  </div>
+</header>
+
+<main>
+<section class="ld-hero" aria-labelledby="ld-h1">
+  <div class="ld-ancho">
+    <img class="ld-logo" src="/icono-512.png" alt="{{ t('landing.logo_alt') }}" width="220" height="220">
+    <div class="ld-texto">
+      <span class="chip ld-gratis">{{ t("landing.gratis") }}</span>
+      <h1 id="ld-h1">{{ t("base.titulo") }}</h1>
+      <p class="ld-prom">{{ t("landing.promesa") }}</p>
+      <div class="ld-botones">
+        <a class="boton" href="/entrar">{{ t("landing.crear") }}</a>
+        <a class="boton sec" href="/entrar">{{ t("landing.iniciar") }}</a>
+      </div>
+      <p class="ld-sub">{{ t("landing.sub") }}</p>
+    </div>
+  </div>
+</section>
+
+<section class="ld-sec" id="viajes" aria-labelledby="ld-h-viajes">
+  <div class="ld-ancho">
+    <div class="ld-cab">
+      <span class="ld-kicker">{{ t("landing.viajes_k") }}</span>
+      <h2 id="ld-h-viajes">{{ t("landing.viajes_h") }}</h2>
+      <p>{{ t("landing.viajes_p") }}</p>
+      <ul class="ld-lista">
+        <li>{{ t("landing.viajes_1") }}</li>
+        <li>{{ t("landing.viajes_2") }}</li>
+        <li>{{ t("landing.viajes_3") }}</li>
+      </ul>
+    </div>
+    <div class="ld-vis">
+      <div class="ld-mapa"><div class="v-mapa" id="ld-mapa" role="img" aria-label="{{ t('landing.mapa_alt') }}"></div></div>
+      <div class="ld-pie-mapa"><span id="ld-ruta-t"></span><b id="ld-ruta-km"></b></div>
+      <div class="ld-fila2">
+        <div class="ld-caja"><h3>{{ t("landing.pasaporte") }}</h3><div class="ld-sellos" id="ld-sellos"></div></div>
+        <div class="ld-caja"><h3>{{ t("landing.baile") }}</h3><svg class="ld-baile" id="ld-baile" viewBox="-50 -90 100 96" role="img" aria-label="{{ t('landing.baile_alt') }}"></svg></div>
+      </div>
+      <div class="ld-caja"><h3>{{ t("landing.ropa") }}</h3><div class="ld-piezas" id="ld-piezas"></div></div>
+    </div>
+  </div>
+</section>
+
+<section class="ld-sec inv" id="plan" aria-labelledby="ld-h-plan">
+  <div class="ld-ancho">
+    <div class="ld-cab">
+      <span class="ld-kicker">{{ t("landing.plan_k") }}</span>
+      <h2 id="ld-h-plan">{{ t("landing.plan_h") }}</h2>
+      <p>{{ t("landing.plan_p") }}</p>
+      <ul class="ld-lista">
+        <li>{{ t("landing.plan_1") }}</li>
+        <li>{{ t("landing.plan_2") }}</li>
+        <li>{{ t("landing.plan_3") }}</li>
+      </ul>
+    </div>
+    <div class="ld-vis"><div class="ld-plan" id="ld-plan"></div></div>
+  </div>
+</section>
+
+<section class="ld-sec" id="cuerpo" aria-labelledby="ld-h-cuerpo">
+  <div class="ld-ancho">
+    <div class="ld-cab">
+      <span class="ld-kicker">{{ t("landing.cuerpo_k") }}</span>
+      <h2 id="ld-h-cuerpo">{{ t("landing.cuerpo_h") }}</h2>
+      <p>{{ t("landing.cuerpo_p") }}</p>
+      <ul class="ld-lista">
+        <li>{{ t("landing.cuerpo_1") }}</li>
+        <li>{{ t("landing.cuerpo_2") }}</li>
+        <li>{{ t("landing.cuerpo_3") }}</li>
+      </ul>
+    </div>
+    <div class="ld-vis"><div id="ld-cuerpo"></div></div>
+  </div>
+</section>
+
+<section class="ld-sec inv" id="grupos" aria-labelledby="ld-h-grupos">
+  <div class="ld-ancho">
+    <div class="ld-cab">
+      <span class="ld-kicker">{{ t("landing.grupos_k") }}</span>
+      <h2 id="ld-h-grupos">{{ t("landing.grupos_h") }}</h2>
+      <p>{{ t("landing.grupos_p") }}</p>
+      <ul class="ld-lista">
+        <li>{{ t("landing.grupos_1") }}</li>
+        <li>{{ t("landing.grupos_2") }}</li>
+        <li>{{ t("landing.grupos_3") }}</li>
+      </ul>
+    </div>
+    <div class="ld-vis">
+      <div class="ld-mapa"><div class="v-mapa" id="ld-mapa-g" role="img" aria-label="{{ t('landing.mapa_g_alt') }}"></div></div>
+      <div class="ld-pie-mapa"><span id="ld-g-t"></span><b id="ld-g-km"></b></div>
+      <div class="ld-chat" id="ld-chat"></div>
+    </div>
+  </div>
+</section>
+
+<section class="ld-sec" id="relojes" aria-labelledby="ld-h-relojes">
+  <div class="ld-ancho ld-una-col">
+    <div class="ld-cab">
+      <span class="ld-kicker">{{ t("landing.relojes_k") }}</span>
+      <h2 id="ld-h-relojes">{{ t("landing.relojes_h") }}</h2>
+      <p>{{ t("landing.relojes_p") }}</p>
+    </div>
+    <ul class="ld-relojes">
+      <li class="ld-reloj"><b>Garmin</b><span>{{ t("landing.garmin") }}</span></li>
+      <li class="ld-reloj"><b>Apple Watch</b><span>{{ t("landing.apple") }}</span></li>
+      <li class="ld-reloj"><b>Android</b><span>{{ t("landing.android") }}</span></li>
+      <li class="ld-reloj"><b>{{ t("landing.celular") }}</b><span>{{ t("landing.celular_x") }}</span></li>
+    </ul>
+  </div>
+</section>
+
+<section class="ld-sec" id="app" aria-labelledby="ld-h-app">
+  <div class="ld-ancho ld-una-col">
+    <div class="ld-cab">
+      <span class="ld-kicker">{{ t("landing.app_k") }}</span>
+      <h2 id="ld-h-app">{{ t("landing.app_h") }}</h2>
+      <p>{{ t("landing.app_p") }}</p>
+    </div>
+    <div class="ld-tiendas">
+      <button class="ld-tienda" type="button" disabled aria-disabled="true"><small>{{ t("landing.app_store_a") }}</small>App Store<span class="chip neutro">{{ t("landing.muy_pronto") }}</span></button>
+      <button class="ld-tienda" type="button" disabled aria-disabled="true"><small>{{ t("landing.play_a") }}</small>Google Play<span class="chip neutro">{{ t("landing.muy_pronto") }}</span></button>
+    </div>
+    <div class="ld-web">
+      <a class="boton" href="/entrar">{{ t("landing.web") }}</a>
+      <span class="ld-web-nota">{{ t("landing.web_x") }}</span>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer class="ld-pie">
+  <div class="ld-ancho">{{ pie(t, idioma, csrf, "/") }}</div>
+</footer>
+
+<script src="{{ '/actualizar.js'|est }}" data-texto="{{ t('sitio.version_nueva') }}" data-accion="{{ t('sitio.version_actualizar') }}" data-cuerpo="{{ t('sitio.version_cuerpo') }}" data-luego="{{ t('sitio.version_luego') }}" data-actualizando="{{ t('sitio.version_actualizando') }}" data-cuerpo-v="{{ t('sitio.version_cuerpo_v') }}" data-accion-v="{{ t('sitio.version_actualizar_v') }}" data-buscando="{{ t('sitio.version_buscando') }}" data-al-dia="{{ t('sitio.version_al_dia') }}" data-olvidar="1"></script>
+{% for js in ("base", "iconos", "charts", "componentes", "arte", "celebraciones", "vestuario", "corredor", "viaje_dibujos", "viaje_mapa", "viaje_pasaporte", "bailes") %}
+<script src="{{ ('/' ~ js ~ '.js')|est }}"></script>
+{% endfor %}
+<script src="{{ '/estaticos/landing.js'|est }}"></script>
+</body>
+</html>
