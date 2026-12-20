@@ -44,12 +44,19 @@ function sencilloUnirme() {
   caja.focus();
 }
 
+/** No group yet (`ui.sin_grupo`, decided by Python): one compact card with the two ways in. Same content every time, so the height never changes. */
+function tarjetaSinGrupo() {
+  const crear = ((ui().vacios || {}).grupos || {}).crear || "/grupos/nuevo";
+  return DS.tarjeta({ clase: "ancha sn-sin-grupo" }, h("h3", {}, T("sitio.sencillo.sg_t")), h("p", {}, T("sitio.sencillo.sg_x")),
+    h("div", { class: "botones" }, DS.boton(T("sitio.sencillo.sg_crear"), { href: crear }), DS.boton(T("sitio.sencillo.sg_unirme"), { variante: "sec", onclick: sencilloUnirme })));
+}
+
 /** Las ligas discretas del final (y del estado vacío): crear grupo, unirse con una liga y, si hace falta, empezar el viaje propio. */
 function sencilloLigas(s) {
   const crear = ((ui().vacios || {}).grupos || {}).crear || "/grupos/nuevo";
   return h("div", { class: "sn-ligas ancha" },
-    DS.boton(T("sitio.sencillo.crear"), { variante: "texto", chico: true, href: crear }),
-    DS.boton(T("sitio.sencillo.unirme"), { variante: "texto", chico: true, onclick: sencilloUnirme }),
+    ...(ui().sin_grupo ? [] : [DS.boton(T("sitio.sencillo.crear"), { variante: "texto", chico: true, href: crear }),   // with no group the card above already offers both
+      DS.boton(T("sitio.sencillo.unirme"), { variante: "texto", chico: true, onclick: sencilloUnirme })]),
     s.puede_empezar ? DS.boton(T("sitio.sencillo.empezar"), { variante: "texto", chico: true, href: "#viaje/mio" }) : null);
 }
 
@@ -305,10 +312,10 @@ function renderSencillo() {
   if (!raiz) return;
   const s = ui().sencillo || { viajes: [], puede_empezar: true }, ranuras = [];
   const tuViaje = () => {
+    // Tu viaje is always there: monito, the trip card (or «Start my trip» when none is in progress), the passport strip and, with no group, the join-or-create card
     const t = tarjetaViajeHoy();
-    if (!t) return null;
-    // tu monito arriba, el mapa y la tira del pasaporte
-    return h("section", { class: "sn-viaje ancha" }, h("h2", { class: "sn-n" }, T("sitio.sencillo.mi_viaje")), ...tuMonitoNodo(ui().viaje), t, tuPasaporteNodo());
+    return h("section", { class: "sn-viaje ancha" }, h("h2", { class: "sn-n" }, T("sitio.sencillo.mi_viaje")), ...tuMonitoNodo(ui().viaje || {}),
+      t || DS.boton(T("sitio.sencillo.empezar"), { href: "#viaje/mio", class: "boton grande ancha" }), tuPasaporteNodo(), ui().sin_grupo ? tarjetaSinGrupo() : null);
   };
   const tu = s.viajes.some((x) => x.tipo !== "grupo") ? tuViaje() : null;
   const elementos = s.viajes.filter((x) => x.tipo === "grupo" || tu).map((x) => ({ id: x.tipo === "grupo" ? String(x.grupo_id) : "tu", x }));

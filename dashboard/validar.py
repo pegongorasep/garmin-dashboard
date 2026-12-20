@@ -106,7 +106,7 @@ def _sencillo_vale(x) -> bool:
         if v.get("tipo") == "grupo":
             return (set(v) - {"linea"} == {"tipo", "grupo_id", "estado", "admin"} and (type(v.get("linea", "")) is str and len(v.get("linea", "")) <= 120) and type(v["grupo_id"]) is int and type(v["admin"]) is bool
                     and v["estado"] in ("en_camino", "llego", "sin_ruta"))
-        return v.get("tipo") == "personal" and set(v) - {"linea"} == {"tipo", "estado"} and type(v.get("linea", "")) is str and len(v.get("linea", "")) <= 120 and v["estado"] in ("en_camino", "llego")
+        return v.get("tipo") == "personal" and set(v) - {"linea"} == {"tipo", "estado"} and type(v.get("linea", "")) is str and len(v.get("linea", "")) <= 120 and v["estado"] in ("en_camino", "llego", "sin_ruta")
     return len(x["viajes"]) <= 200 and all(vale(v) for v in x["viajes"])
 
 

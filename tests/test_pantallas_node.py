@@ -122,7 +122,8 @@ def exigir(res, rutas):
 def caso_a(web_ctx):
     m = Mundo(web_ctx)
     _, cl = m.persona("Nueva")
-    return m, cl, FUERA, {}
+    assert cl.get("/data.json").json()["ui"]["sin_grupo"] is True
+    return m, cl, FUERA + ["#viaje"], {"#viaje": {"sin_grupo": ".sn-sin-grupo", "tu_viaje": ".tv-mono"}}   # no group: Tu viaje and the join-or-create card
 
 
 def caso_b(web_ctx):

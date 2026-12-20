@@ -274,6 +274,7 @@ def _ui_viaje(db: Session, usuario: Usuario, salida: dict, base: dict, cfg: dict
         if de_grupo:
             salida["ui"]["viajes_grupo"] = de_grupo
     from . import viajes_orden   # el orden y estado de la pantalla única (reusa lo de arriba)
+    salida["ui"]["sin_grupo"] = not n_grupos   # no group: Tu viaje shows the «create or join» card
     salida["ui"]["sencillo"] = viajes_orden.armar(db, usuario, hoy_viaje, estado_viaje, salida["ui"].get("viajes_grupo") or [], cfg["idioma"])
     if hechos.plan:   # la línea de hoy de Viajes (V2); pura, nunca tumba el data.json
         try:

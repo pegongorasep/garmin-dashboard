@@ -65,7 +65,8 @@ def test_varios_grupos_en_su_orden(web_ctx):
         {"tipo": "grupo", "grupo_id": m.gid, "estado": "en_camino", "admin": True},
         {"tipo": "grupo", "grupo_id": g4, "estado": "sin_ruta", "admin": False},   # el estado ya no manda: sin actividad, por nombre (Beta, Llegaron, Zeta)
         {"tipo": "grupo", "grupo_id": g6, "estado": "llego", "admin": True},
-        {"tipo": "grupo", "grupo_id": g3, "estado": "sin_ruta", "admin": True}], "puede_empezar": True}
+        {"tipo": "grupo", "grupo_id": g3, "estado": "sin_ruta", "admin": True},
+        {"tipo": "personal", "estado": "sin_ruta"}], "puede_empezar": True}
     assert g5 not in [v.get("grupo_id") for v in r["viajes"]]   # en pausa: no sale
     assert validar.problemas({"ui": {"sencillo": r}}) == [] or "ui.sencillo" not in " ".join(validar.problemas({"ui": {"sencillo": r}}))
 
@@ -75,8 +76,8 @@ def test_grupo_sin_ruta_tras_abandonar(web_ctx):
     m.elegir("progreso")
     cl = m.cl["Ana"]
     assert cl.post(f"/api/grupos/{m.gid}/viaje/abandonar", data={"csrf": csrf_de(cl.get("/grupos/nuevo").text), "ruta": "progreso"}).status_code == 200
-    assert sencillo(m)["viajes"] == [{"tipo": "grupo", "grupo_id": m.gid, "estado": "sin_ruta", "admin": True}]
-    assert sencillo(m, "Beto")["viajes"] == [{"tipo": "grupo", "grupo_id": m.gid, "estado": "sin_ruta", "admin": False}]
+    assert sencillo(m)["viajes"][:1] == [{"tipo": "grupo", "grupo_id": m.gid, "estado": "sin_ruta", "admin": True}]
+    assert sencillo(m, "Beto")["viajes"][:1] == [{"tipo": "grupo", "grupo_id": m.gid, "estado": "sin_ruta", "admin": False}]
 
 
 def test_viaje_personal_ordena_y_decide_puede_empezar(web_ctx):
@@ -92,14 +93,15 @@ def test_viaje_personal_ordena_y_decide_puede_empezar(web_ctx):
     assert sencillo(m, viaje={"estado": "en_camino"})["viajes"][-1] == {"tipo": "personal", "estado": "en_camino"}
     llego = sencillo(m, viaje={"estado": "llego"})
     assert llego["puede_empezar"] is True and llego["viajes"][-1] == {"tipo": "personal", "estado": "llego"}
-    for raro in (None, {"estado": "invitar", "ocultar": "/x"}):   # invitar o nada: no hay viaje personal
+    for raro in (None, {"estado": "invitar", "ocultar": "/x"}):   # invitar o nada: Tu viaje sale igual, sin ruta (siempre al final)
         r = sencillo(m, viaje=raro)
-        assert r["puede_empezar"] is True and all(v["tipo"] == "grupo" for v in r["viajes"])
+        assert r["puede_empezar"] is True and r["viajes"][-1] == {"tipo": "personal", "estado": "sin_ruta"}
+        assert all(v["tipo"] == "grupo" for v in r["viajes"][:-1])
 
 
 def test_sin_grupos(web_ctx):
     m = mundo(web_ctx)
-    assert sencillo(m, "Dora") == {"viajes": [], "puede_empezar": True}
+    assert sencillo(m, "Dora") == {"viajes": [{"tipo": "personal", "estado": "sin_ruta"}], "puede_empezar": True}   # Tu viaje siempre sale
 
 
 def test_pocas_consultas_no_por_grupo(web_ctx):
@@ -127,7 +129,7 @@ def test_pocas_consultas_no_por_grupo(web_ctx):
 def test_data_json_trae_sencillo_solo_a_la_propia_persona(web_ctx):
     uid, cl = listo(web_ctx, "a@x.com")
     datos = cl.get("/data.json").json()
-    assert datos["ui"]["sencillo"] == {"viajes": [], "puede_empezar": True} and validar.problemas(datos) == []
+    assert datos["ui"]["sencillo"] == {"viajes": [{"tipo": "personal", "estado": "sin_ruta", "linea": "Empieza tu viaje"}], "puede_empezar": True} and validar.problemas(datos) == []
     with web_ctx.sesiones() as db:
         g = Grupo(nombre="Los Fieras")
         db.add(g)
@@ -135,7 +137,8 @@ def test_data_json_trae_sencillo_solo_a_la_propia_persona(web_ctx):
         db.add(MiembroGrupo(grupo_id=g.id, usuario_id=uid, rol="miembro"))
         db.commit()
         gid = g.id
-    assert cl.get("/data.json").json()["ui"]["sencillo"]["viajes"] == [{"tipo": "grupo", "grupo_id": gid, "estado": "sin_ruta", "admin": False, "linea": "Sin ruta aún"}]
+    assert cl.get("/data.json").json()["ui"]["sencillo"]["viajes"] == [{"tipo": "grupo", "grupo_id": gid, "estado": "sin_ruta", "admin": False, "linea": "Sin ruta aún"},
+                                                                          {"tipo": "personal", "estado": "sin_ruta", "linea": "Empieza tu viaje"}]
     uid_c, coach = listo(web_ctx, "c@x.com", con_plan=False)
     with web_ctx.sesiones() as db:
         db.add(Coach(atleta_id=uid, coach_id=uid_c))
@@ -163,6 +166,16 @@ def test_validar_acepta_y_rechaza():
                  {**bueno, "viajes": [{"tipo": "grupo", "grupo_id": 3, "estado": "sin_ruta", "admin": False, "nombre": "Ana"}]},
                  {**bueno, "viajes": [{"tipo": "grupo", "grupo_id": "3", "estado": "sin_ruta", "admin": False}]},
                  {**bueno, "viajes": [{"tipo": "grupo", "grupo_id": 3, "estado": "invitar", "admin": False}]},
-                 {**bueno, "viajes": [{"tipo": "personal", "estado": "sin_ruta"}]},
+                 {**bueno, "viajes": [{"tipo": "personal", "estado": "invitar"}]},
                  {**bueno, "viajes": [{"tipo": "otro", "estado": "llego"}]}):
         assert not ok(malo), malo
+
+
+def test_ui_sin_grupo_solo_sin_grupos(web_ctx):
+    """`ui.sin_grupo` (the join-or-create card of Tu viaje) is true only with no group."""
+    from web import calculo
+    m = mundo(web_ctx)
+    with m.ctx.sesiones() as db:
+        assert calculo.calcular(db, db.get(Usuario, m.ids["Dora"]), viaje=True)["ui"]["sin_grupo"] is True
+        assert calculo.calcular(db, db.get(Usuario, m.ids["Ana"]), viaje=True)["ui"]["sin_grupo"] is False
+

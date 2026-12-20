@@ -1,10 +1,10 @@
 """Modo sencillo: qué viajes salen en la pantalla única y en qué orden (`ui.sencillo`). Lógica; solo la propia persona.
 
 Solo da el orden y el estado: lo que se pinta (monitos, línea, %) ya viene en `ui.viajes_grupo` y `ui.viaje`.
-Forma exacta: {viajes: [{tipo: "grupo", grupo_id, estado: en_camino|llego|sin_ruta, admin, linea} | {tipo: "personal", estado: en_camino|llego, linea}],
+Forma exacta: {viajes: [{tipo: "grupo", grupo_id, estado: en_camino|llego|sin_ruta, admin, linea} | {tipo: "personal", estado: en_camino|llego|sin_ruta, linea}],
 puede_empezar: bool}. Orden (docs/historial/PLAN_VIAJES.md V3): los grupos más activos primero (actividades de sus miembros más mensajes de
 persona en el chat, últimos 7 días; `actividad_grupos`), desempate lo más nuevo y luego el nombre; el estado del viaje ya no manda. Siempre al
-final, Tu viaje (personal). Grupos en pausa no salen. Consultas: 1 (grupos de la persona) + 1 (miembros de los que van en camino) + 2 de `viaje_km`
+final, Tu viaje (personal; siempre sale, `sin_ruta` si aún no empieza). Grupos en pausa no salen. Consultas: 1 (grupos de la persona) + 1 (miembros de los que van en camino) + 2 de `viaje_km`
 (km por persona) y 1 (miembros de todos) + 2 (actividades) + 1 (mensajes) + 1 (último mensaje), todas agrupadas."""
 import logging
 from datetime import date, datetime, timedelta
@@ -95,9 +95,10 @@ def armar(db: Session, usuario, hoy: date, viaje: dict | None, de_grupo: list[di
             ult = max(ult, mensajes[gid].date())
         items.append((-activos.get(gid, 0), -ult.toordinal(), nombre.casefold(), {"tipo": "grupo", "grupo_id": gid, "estado": estado, "admin": rol == "admin",
                                                                               "linea": linea_grupo(estado, por_grupo.get(gid), idioma)}))
-    if personal:
-        ult = max((f for f, _ in km.get(yo, [])), default=NUNCA) if personal == "en_camino" else NUNCA
-        items.append((1, -ult.toordinal(), "", {"tipo": "personal", "estado": personal, "linea": linea_grupo(personal, viaje, idioma, True)}))
+    # Tu viaje is always there (Pedro, 2026-12-20): with no trip in progress it is «sin_ruta» (start one), with or without groups
+    ult = max((f for f, _ in km.get(yo, [])), default=NUNCA) if personal == "en_camino" else NUNCA
+    estado_personal = personal or "sin_ruta"
+    items.append((1, -ult.toordinal(), "", {"tipo": "personal", "estado": estado_personal, "linea": linea_grupo(estado_personal, viaje, idioma, True)}))
     items.sort(key=lambda i: i[:3])
     return {"viajes": [i[3] for i in items], "puede_empezar": personal != "en_camino"}
 
@@ -106,6 +107,8 @@ def linea_grupo(estado: str, tarjeta: dict | None, idioma: str = "es", propio: b
     """La segunda línea de la tarjetita del selector de grupos: «Oaxaca · 42 %» (en camino), «Ya llegaron» («Ya llegaste» si es Tu viaje) o «Sin ruta aún». Pura; texto fijo."""
     if estado == "en_camino" and tarjeta and tarjeta.get("ruta"):
         return i18n.t("viaje.tarjetita.camino", idioma, lugar=tarjeta["ruta"], pct=f"{int(tarjeta.get('pct') or 0)}")
+    if propio and estado == "sin_ruta":
+        return i18n.t("viaje.tarjetita.sin_viaje", idioma)
     return i18n.t(("viaje.tarjetita.llegaste" if propio else "viaje.tarjetita.llego") if estado == "llego" else "viaje.tarjetita.sin_ruta", idioma)
 
 
