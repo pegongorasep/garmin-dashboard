@@ -1,5 +1,6 @@
 import SwiftUI
 import GoogleSignIn
+import AhiCore
 
 @main
 struct AhiLaLlevasApp: App {
@@ -10,7 +11,11 @@ struct AhiLaLlevasApp: App {
 
     var body: some Scene {
         WindowGroup {
-            RootView().onOpenURL { _ = GIDSignIn.sharedInstance.handle($0) }
+            RootView()
+                .onOpenURL { url in if !GIDSignIn.sharedInstance.handle(url) { PushManager.openLink(url) } }
+                .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
+                    if let url = activity.webpageURL { PushManager.openLink(url) }
+                }
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { Sources.onAppOpen(); PushManager.start() }

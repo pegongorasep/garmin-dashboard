@@ -62,6 +62,8 @@ targets:
         # APNs: `development` here; the App Store export turns it into production.
         aps-environment: development
         com.apple.developer.applesignin: [Default]
+        # Universal Links for shared links (web/enlaces.py serves the apple-app-site-association file).
+        com.apple.developer.associated-domains: [applinks:ahilallevas.com]
         com.apple.developer.healthkit: true
         com.apple.developer.healthkit.access: []
         com.apple.developer.healthkit.background-delivery: true

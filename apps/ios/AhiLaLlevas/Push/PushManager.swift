@@ -83,6 +83,14 @@ enum PushManager {
         NotificationCenter.default.post(name: opened, object: nil)
     }
 
+    /// A shared link (Universal Link) was opened: same pending mechanism as a tapped notification, so it waits
+    /// for sign-in (the web view only exists once signed in) and loads right after.
+    @MainActor static func openLink(_ link: URL) {
+        guard let dest = AppLinks.destination(link, base: AppConfig.baseURL) else { return }
+        pendingURL = dest
+        NotificationCenter.default.post(name: opened, object: nil)
+    }
+
     @MainActor static func takePending() -> URL? {
         defer { pendingURL = nil }
         return pendingURL.flatMap(URL.init(string:))

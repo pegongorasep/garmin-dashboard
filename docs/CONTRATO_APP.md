@@ -63,6 +63,7 @@ App use (S4, Android; iOS must mirror): on app open (after session) and when an 
 
 - Push FCM (Android): `notification {title, body}` + `data {url, tipo, tag}`; al tocarlo la app abre `url` en el WebView.
 - Push APNs (iOS, `web/push.py`; secretos `APNS_KEY`, `APNS_KEY_ID`, `APNS_TEAM_ID`, vacíos = sin APNs): `{aps: {alert: {title, body}, sound, thread-id: tag}, url, tipo, tag}`, topic `com.ahilallevas.app`, JWT ES256. La app abre `url` en el WebView (solo rutas del sitio, `PushRules.destination`) y muestra el aviso también con la app abierta. Un token muerto (410, `BadDeviceToken`, `Unregistered`) borra la fila.
+- Enlaces compartidos (Universal Links iOS / App Links Android): `GET /.well-known/apple-app-site-association` y `/.well-known/assetlinks.json` (`web/enlaces.py`, públicos). Solo `/grupos/unirse/*` abre la app; la app carga ese camino y query sobre su base en el WebView (pendiente hasta tener sesión, como un aviso tocado). Nunca `/entrar`, `/oauth`, `/mcp`, `/admin`, `/api`. La lista vive en `enlaces.py`, `AppLinks.swift` y `EnlacesApp.kt`.
 
 ## 5. No es contrato, pero la app debe cumplirlo (si no, la web se ve mal)
 

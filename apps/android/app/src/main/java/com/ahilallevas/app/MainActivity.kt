@@ -92,7 +92,7 @@ class MainActivity : ComponentActivity() {
         TemaApp.barras(this)
         almacen = AlmacenSesion(applicationContext)
         ServicioPush.crearCanal(applicationContext)
-        if (savedInstanceState == null) destinoAviso = Push.destino(intent?.getStringExtra(Push.EXTRA_URL), BuildConfig.BASE_URL)
+        if (savedInstanceState == null) destinoAviso = destinoDe(intent)
         SubidaSalida.reencolarPendientes(applicationContext)
         com.ahilallevas.app.sources.Sources.onAppOpen(applicationContext)
         GpsRulesStore.refresh(applicationContext)
@@ -260,10 +260,17 @@ class MainActivity : ComponentActivity() {
         if (Inicio.esEntrar(url, base)) cerrarSesionLocal()
     }
 
+    /** Where an intent wants to go: a tapped notification's `url`, or a shared link (App Link). Pending until the web view exists, i.e. until signed in. */
+    private fun destinoDe(intent: Intent?): String? {
+        val base = BuildConfig.BASE_URL
+        if (intent?.action == Intent.ACTION_VIEW) return EnlacesApp.destino(intent.dataString, base)
+        return Push.destino(intent?.getStringExtra(Push.EXTRA_URL), base)
+    }
+
     /** Un aviso tocado con la app ya abierta: carga su `url` (la activity es singleTop). */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        val destino = Push.destino(intent.getStringExtra(Push.EXTRA_URL), BuildConfig.BASE_URL) ?: return
+        val destino = destinoDe(intent) ?: return
         val w = webView
         if (w != null) w.loadUrl(destino) else destinoAviso = destino
     }
