@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark light">
-<meta name="robots" content="noindex">
+{% block robots %}<meta name="robots" content="noindex">{% endblock %}
 <script src="{{ '/estaticos/tema.js'|est }}"></script>
 <title>{% block titulo %}{{ t("base.titulo") }}{% endblock %}</title>
 <link rel="manifest" href="/manifest.webmanifest">

@@ -1,10 +1,14 @@
-"""Universal Links (iOS) and App Links (Android): `/.well-known` files that let the native apps open shared links.
+"""Public files for other systems: Universal Links (iOS) and App Links (Android) in `/.well-known`, which let the native
+apps open shared links, plus `robots.txt` and `sitemap.xml` for search engines.
 
 Only person-to-person share links are listed (group invite links). Never sign-in, OAuth, MCP, admin or API paths.
 The same allowlist lives in the apps (`AppLinks` in AhiCore, `EnlacesApp` in Android): keep the three in sync.
 """
 from fastapi import APIRouter
-from fastapi.responses import JSONResponse
+from fastapi import Depends
+from fastapi.responses import JSONResponse, PlainTextResponse, Response
+
+from .deps import settings as get_settings
 
 router = APIRouter()
 
@@ -37,3 +41,23 @@ def assetlinks():
     return _json([{"relation": ["delegate_permission/common.handle_all_urls"],
                    "target": {"namespace": "android_app", "package_name": ANDROID_PACKAGE,
                               "sha256_cert_fingerprints": list(ANDROID_FINGERPRINTS)}}])
+
+
+# Pages search engines may index. Every other page carries `noindex` (web/plantillas/base.html); the landing is its own
+# template without it, and privacidad.html clears the block.
+INDEXABLE = ("/", "/privacidad")
+
+
+@router.get("/robots.txt")
+def robots(settings=Depends(get_settings)):
+    base = settings.base_url.rstrip("/")
+    return PlainTextResponse(f"User-agent: *\nAllow: /\n\nSitemap: {base}/sitemap.xml\n",
+                             headers={"Cache-Control": "public, max-age=86400"})
+
+
+@router.get("/sitemap.xml")
+def sitemap(settings=Depends(get_settings)):
+    base = settings.base_url.rstrip("/")
+    urls = "".join(f"<url><loc>{base}{p}</loc></url>" for p in INDEXABLE)
+    xml = f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{urls}</urlset>\n'
+    return Response(xml, media_type="application/xml", headers={"Cache-Control": "public, max-age=86400"})

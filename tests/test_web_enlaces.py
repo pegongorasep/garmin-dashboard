@@ -21,3 +21,20 @@ def test_assetlinks(web_ctx):
 
 def test_only_share_links(web_ctx):
     assert all(p.startswith("/grupos/unirse/") for p in enlaces.SHARED_PATHS)
+
+
+def test_robots_and_sitemap(web_ctx):
+    c = web_ctx.cliente()
+    r = c.get("/robots.txt", follow_redirects=False)
+    assert r.status_code == 200 and r.headers["content-type"].startswith("text/plain")
+    assert "Sitemap: " in r.text and r.text.strip().endswith("/sitemap.xml")
+    r = c.get("/sitemap.xml", follow_redirects=False)
+    assert r.status_code == 200 and r.headers["content-type"].startswith("application/xml")
+    assert r.text.count("<loc>") == len(enlaces.INDEXABLE) and "/privacidad</loc>" in r.text and "unirse" not in r.text
+
+
+def test_only_privacy_and_landing_are_indexable(web_ctx):
+    c = web_ctx.cliente()
+    assert 'name="robots"' not in c.get("/privacidad").text
+    assert 'name="robots"' not in c.get("/").text
+    assert 'content="noindex"' in c.get("/entrar").text
