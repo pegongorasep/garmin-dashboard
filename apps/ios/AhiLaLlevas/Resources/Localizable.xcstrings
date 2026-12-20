@@ -210,18 +210,50 @@
         }
       }
     },
-    "entry.error.network": {
+    "entry.error.offline": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "No hay conexión. Revisa tu internet e intenta de nuevo."
+            "value": "Sin conexión a internet. Revisa tus datos o Wi-Fi e intenta de nuevo."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No connection. Check your internet and try again."
+            "value": "No internet connection. Check your data or Wi-Fi and try again."
+          }
+        }
+      }
+    },
+    "entry.error.timeout": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La conexión tardó demasiado. Intenta de nuevo."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The connection took too long. Try again."
+          }
+        }
+      }
+    },
+    "entry.error.server": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Algo falló, intenta de nuevo."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Something went wrong, try again."
           }
         }
       }

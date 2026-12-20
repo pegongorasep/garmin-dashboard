@@ -7,7 +7,13 @@ public enum ApiResult<T: Equatable>: Equatable {
     case invalid
     /// 429: too many attempts.
     case limit
-    /// No internet, server down or a body that cannot be read.
+    /// No internet reachable (no connection, cellular data off for the app, connection lost, DNS/host unreachable).
+    case offline
+    /// The request timed out.
+    case timeout
+    /// The server answered with something unusable: 5xx, a redirect, or a body that cannot be read.
+    case server
+    /// Any other transport failure. Never a success.
     case network
 }
 
@@ -92,7 +98,20 @@ public struct AppAPI {
         return Session(value: v, isNew: json["nuevo"] as? Bool ?? false)
     }
 
-    /// Maps status and body: 429 -> limit, other 4xx -> invalid, non-2xx -> network, unreadable 2xx -> network.
+    /// Maps a thrown transport error: offline-like URLErrors -> offline, timedOut -> timeout, anything else -> network.
+    public static func classify<T: Equatable>(_ error: Error) -> ApiResult<T> {
+        guard let e = error as? URLError else { return .network }
+        switch e.code {
+        case .timedOut: return .timeout
+        case .notConnectedToInternet, .networkConnectionLost, .dataNotAllowed, .internationalRoamingOff, .callIsActive,
+             .cannotFindHost, .cannotConnectToHost, .dnsLookupFailed:
+            return .offline
+        default: return .network
+        }
+    }
+
+    /// Maps status and body: 429 -> limit, other 4xx -> invalid, 2xx with a readable body -> ok, everything else
+    /// (5xx, 3xx, status 0, unreadable body) -> server. Never ok without a 2xx.
     public static func interpret<T: Equatable>(_ r: HttpResponse, read: ([String: Any]) -> T?) -> ApiResult<T> {
         switch r.status {
         case 429: return .limit
@@ -101,9 +120,9 @@ public struct AppAPI {
             let json: [String: Any]
             if r.body.allSatisfy({ $0 == 0x20 || $0 == 0x0A }) { json = [:] }
             else if let j = (try? JSONSerialization.jsonObject(with: r.body)) as? [String: Any] { json = j }
-            else { return .network }
-            return read(json).map(ApiResult.ok) ?? .network
-        default: return .network
+            else { return .server }
+            return read(json).map(ApiResult.ok) ?? .server
+        default: return .server
         }
     }
 
@@ -139,14 +158,15 @@ public struct AppAPI {
     }
 
     func call<T: Equatable>(_ request: HttpRequest, read: ([String: Any]) -> T?) async -> ApiResult<T> {
-        do { return Self.interpret(try await transport.send(request), read: read) } catch { return .network }
+        do { return Self.interpret(try await transport.send(request), read: read) } catch { return Self.classify(error) }
     }
 
     public func nonce() async -> ApiResult<String> { await call(nonceRequest(), read: Self.parseNonce) }
 
-    /// The server always answers 200 (it does not reveal whether the email exists).
+    /// The server always answers 200 `{"ok": true}` (it does not reveal whether the email exists). Only that counts as
+    /// sent: any other body, status or error is not a success.
     public func requestCode(email: String, language: String) async -> ApiResult<Bool> {
-        await call(codeRequest(email: email, language: language)) { _ in true }
+        await call(codeRequest(email: email, language: language)) { ($0["ok"] as? Bool) == true ? true : nil }
     }
 
     public func enter(email: String, code: String) async -> ApiResult<Session> {

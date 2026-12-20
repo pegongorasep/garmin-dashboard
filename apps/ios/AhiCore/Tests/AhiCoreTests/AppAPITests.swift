@@ -4,11 +4,12 @@ import XCTest
 final class AppAPITests: XCTestCase {
     final class Fake: HttpTransport {
         var response: HttpResponse?
+        var error: Error = URLError(.notConnectedToInternet)
         var last: HttpRequest?
         init(_ status: Int = 200, _ body: String = "{}") { response = HttpResponse(status: status, body: Data(body.utf8)) }
         func send(_ request: HttpRequest) async throws -> HttpResponse {
             last = request
-            guard let r = response else { throw URLError(.notConnectedToInternet) }
+            guard let r = response else { throw error }
             return r
         }
     }
@@ -43,8 +44,30 @@ final class AppAPITests: XCTestCase {
         let r2 = await api(Fake(503, "")).nonce()
         let r3 = await api(Fake(200, "{}")).enter(email: "a@b.com", code: "1")
         let r4 = await api(Fake(200, "no json")).enter(email: "a@b.com", code: "1")
-        XCTAssertEqual(r1, .network); XCTAssertEqual(r2, .network)
-        XCTAssertEqual(r3, .network); XCTAssertEqual(r4, .network)
+        XCTAssertEqual(r1, .offline); XCTAssertEqual(r2, .server)
+        XCTAssertEqual(r3, .server); XCTAssertEqual(r4, .server)
+    }
+    func testTransportErrorsAreClassified() async {
+        func result(_ code: URLError.Code) async -> ApiResult<Bool> {
+            let f = Fake(); f.response = nil; f.error = URLError(code)
+            return await api(f).requestCode(email: "a@b.com", language: "es")
+        }
+        for c in [URLError.Code.notConnectedToInternet, .networkConnectionLost, .dataNotAllowed, .internationalRoamingOff, .cannotConnectToHost, .dnsLookupFailed] {
+            let r = await result(c); XCTAssertEqual(r, .offline, "\(c)")
+        }
+        let t = await result(.timedOut); XCTAssertEqual(t, .timeout)
+        let o = await result(.secureConnectionFailed); XCTAssertEqual(o, .network)
+        let f = Fake(); f.response = nil; f.error = CancellationError()
+        let x = await api(f).requestCode(email: "a@b.com", language: "es"); XCTAssertEqual(x, .network)
+    }
+    func testCodeRequestIsOkOnlyForConfirmedOkTrue() async {
+        for (status, body, want) in [(200, #"{"ok": true}"#, ApiResult<Bool>.ok(true)), (200, #"{"ok": false}"#, .server),
+                                     (200, "{}", .server), (200, "<html>captive</html>", .server), (204, "", .server),
+                                     (302, "", .server), (0, "", .server), (500, "{}", .server), (503, "", .server),
+                                     (400, "{}", .invalid), (429, "{}", .limit)] {
+            let r = await api(Fake(status, body)).requestCode(email: "a@b.com", language: "es")
+            XCTAssertEqual(r, want, "\(status) \(body)")
+        }
     }
     func testNonceAndGoogle() async {
         let f = Fake(200, #"{"nonce":"n1"}"#)
@@ -57,7 +80,7 @@ final class AppAPITests: XCTestCase {
         XCTAssertEqual(g.last?.url, "https://ahilallevas.com/api/app/google")
     }
     func testCodeRequestSendsEmailAndLanguage() async {
-        let f = Fake()
+        let f = Fake(200, #"{"ok": true}"#)
         let r = await api(f).requestCode(email: "a@b.com", language: "es")
         XCTAssertEqual(r, .ok(true))
         XCTAssertEqual(f.last?.url, "https://ahilallevas.com/api/app/codigo")
@@ -90,7 +113,7 @@ final class EntryFlowTests: XCTestCase {
     func testFailures() {
         var s = EntryState(); _ = s.begin()
         s.codeRequested(.limit, fromCodeStep: false); XCTAssertEqual(s.failure, .limit); XCTAssertFalse(s.busy)
-        _ = s.begin(); s.codeRequested(.network, fromCodeStep: false); XCTAssertEqual(s.failure, .network)
+        _ = s.begin(); s.codeRequested(.network, fromCodeStep: false); XCTAssertEqual(s.failure, .server)
         _ = s.begin(); XCTAssertNil(s.signedIn(.invalid, bad: .code)); XCTAssertEqual(s.failure, .code)
         _ = s.begin(); XCTAssertNil(s.signedIn(.invalid, bad: .google)); XCTAssertEqual(s.failure, .google)
         _ = s.begin(); XCTAssertNil(s.signedIn(.limit, bad: .code)); XCTAssertEqual(s.failure, .limit)
@@ -105,5 +128,38 @@ final class EntryFlowTests: XCTestCase {
         var s = EntryState(); s.step = .code; s.failure = .code
         s.changeEmail(); XCTAssertEqual(s.step, .email); XCTAssertNil(s.failure)
         s.failure = .email; s.back(); XCTAssertEqual(s.step, .start); XCTAssertNil(s.failure)
+    }
+}
+
+final class EntryFailureMappingTests: XCTestCase {
+    func testEveryFailedRequestStaysOnEmailStepWithItsMessage() {
+        let cases: [(ApiResult<Bool>, EntryFailure)] = [
+            (.offline, .offline), (.timeout, .timeout), (.server, .server), (.network, .server),
+            (.invalid, .server), (.limit, .limit), (.ok(false), .server)]
+        for (result, want) in cases {
+            var s = EntryState(); s.showEmail(); s.setEmail("a@b.com")
+            XCTAssertTrue(s.begin()); XCTAssertTrue(s.busy)
+            s.codeRequested(result, fromCodeStep: false)
+            XCTAssertEqual(s.step, .email, "\(result)"); XCTAssertEqual(s.failure, want); XCTAssertFalse(s.busy)
+            XCTAssertTrue(s.begin(), "retry possible")
+        }
+    }
+    func testResendFailureKeepsCodeStepButDoesNotSayResent() {
+        var s = EntryState(); s.step = .code
+        _ = s.begin(); s.codeRequested(.offline, fromCodeStep: true)
+        XCTAssertEqual(s.step, .code); XCTAssertFalse(s.resent); XCTAssertEqual(s.failure, .offline)
+    }
+    func testSignInFailuresMapAndNeverSignIn() {
+        let cases: [(ApiResult<Session>, EntryFailure)] = [
+            (.offline, .offline), (.timeout, .timeout), (.server, .server), (.network, .server), (.invalid, .code), (.limit, .limit)]
+        for (result, want) in cases {
+            var s = EntryState(); _ = s.begin()
+            XCTAssertNil(s.signedIn(result, bad: .code)); XCTAssertEqual(s.failure, want); XCTAssertFalse(s.busy)
+        }
+    }
+    func testNonceFailureStopsBusy() {
+        var s = EntryState(); _ = s.begin()
+        s.failed(ApiResult<String>.offline, bad: .google)
+        XCTAssertEqual(s.failure, .offline); XCTAssertFalse(s.busy)
     }
 }

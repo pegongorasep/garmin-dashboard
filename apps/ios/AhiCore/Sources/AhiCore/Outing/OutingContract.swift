@@ -112,7 +112,7 @@ public enum OutingUploader {
         case .ok(let r):
             folder.delete()
             return .uploaded(r)
-        case .network, .limit: return .retryLater
+        case .network, .offline, .timeout, .server, .limit: return .retryLater
         case .invalid: return .failed
         }
     }

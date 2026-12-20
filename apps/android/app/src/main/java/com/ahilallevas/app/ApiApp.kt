@@ -77,7 +77,10 @@ class ApiApp(private val base: String, private val transporte: Transporte) {
 
     /** Pide el código por correo. El servidor siempre contesta 200. */
     fun pedirCodigo(correo: String, idioma: String): Resultado<Unit> =
-        llamar("POST", "/api/app/codigo", JSONObject().put("correo", correo).put("idioma", idioma)) { Unit }
+        llamar("POST", "/api/app/codigo", JSONObject().put("correo", correo).put("idioma", idioma)) { j ->
+            // Only a confirmed {"ok": true} counts as sent; any other 2xx body is not a success.
+            if (j.optBoolean("ok", false)) Unit else null
+        }
 
     fun entrar(correo: String, codigo: String): Resultado<Sesion> =
         llamar("POST", "/api/app/entrar", JSONObject().put("correo", correo).put("codigo", codigo), ::sesionDe)

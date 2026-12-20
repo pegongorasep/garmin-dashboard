@@ -61,6 +61,15 @@ class ApiAppTest {
         assertEquals(Resultado.Ok(Unit), a.pedirCodigo("a@b.com", "es"))
         assertTrue(f.cuerpo!!.contains("\"idioma\":\"es\""))
     }
+
+    @Test fun codigoSoloEsExitoConOkVerdadero() {
+        for (cuerpo in listOf("""{"ok":false}""", "{}", "", "<html>captive</html>")) {
+            assertEquals(cuerpo, Resultado.Red, api(200, cuerpo).first.pedirCodigo("a@b.com", "es"))
+        }
+        assertEquals(Resultado.Red, api(503, """{"ok":true}""").first.pedirCodigo("a@b.com", "es"))
+        assertEquals(Resultado.Red, api(302, "").first.pedirCodigo("a@b.com", "es"))
+        assertEquals(Resultado.Limite, api(429, "{}").first.pedirCodigo("a@b.com", "es"))
+    }
 }
 
 class ApiAppSalidaTest {

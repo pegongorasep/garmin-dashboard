@@ -117,15 +117,16 @@ struct EntryView: View {
                 case .cancelled: state.googleEnded(cancelled: true)
                 case .failed: state.googleEnded(cancelled: false)
                 }
-            case .limit: _ = state.signedIn(.limit, bad: .google)
-            default: _ = state.signedIn(.network, bad: .google)
+            case let r: state.failed(r, bad: .google)
             }
         }
     }
 
     private func message(_ f: EntryFailure) -> String {
         switch f {
-        case .network: return tr("entry.error.network")
+        case .offline: return tr("entry.error.offline")
+        case .timeout: return tr("entry.error.timeout")
+        case .server: return tr("entry.error.server")
         case .code: return tr("entry.error.code")
         case .limit: return tr("entry.error.limit")
         case .email: return tr("entry.error.email")
@@ -157,7 +158,11 @@ struct EntryView: View {
 
     private func filled(_ key: String, id: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Text(tr(key)).font(.system(size: 16, weight: .semibold)).frame(maxWidth: .infinity, minHeight: 52)
+            ZStack {
+                Text(tr(key)).font(.system(size: 16, weight: .semibold)).opacity(state.busy ? 0 : 1)
+                if state.busy { ProgressView().tint(p.ink2).accessibilityIdentifier("entry.busy") }
+            }
+            .frame(maxWidth: .infinity, minHeight: 52)
         }
         .buttonStyle(.plain)
         .foregroundStyle(state.busy ? p.ink2 : p.onAccent)

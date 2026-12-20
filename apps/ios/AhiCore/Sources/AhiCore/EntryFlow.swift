@@ -2,7 +2,7 @@ import Foundation
 
 public enum EntryStep: Equatable { case start, email, code }
 
-public enum EntryFailure: Equatable { case network, code, limit, email, google }
+public enum EntryFailure: Equatable { case offline, timeout, server, code, limit, email, google }
 
 /// Pure state of the native entry screen (port of the Android `Entrada` state: INICIO -> CORREO -> CODIGO).
 public struct EntryState: Equatable {
@@ -48,10 +48,21 @@ public struct EntryState: Equatable {
     public mutating func codeRequested(_ result: ApiResult<Bool>, fromCodeStep: Bool) {
         busy = false
         switch result {
-        case .ok:
+        case .ok(true):
             if fromCodeStep { resent = true } else { step = .code; code = ""; resent = false }
-        case .limit: failure = .limit
-        default: failure = .network
+        case .ok(false): failure = .server
+        default: failure = Self.failure(of: result, bad: .server)
+        }
+    }
+
+    /// Failure to show for a result that is not a success; `bad` is what a 4xx means here.
+    public static func failure<T: Equatable>(of result: ApiResult<T>, bad: EntryFailure) -> EntryFailure {
+        switch result {
+        case .ok, .invalid: return bad
+        case .limit: return .limit
+        case .offline: return .offline
+        case .timeout: return .timeout
+        case .server, .network: return .server
         }
     }
 
@@ -60,11 +71,15 @@ public struct EntryState: Equatable {
         busy = false
         switch result {
         case .ok(let s): return s
-        case .invalid: failure = bad
-        case .limit: failure = .limit
-        case .network: failure = .network
+        default: failure = Self.failure(of: result, bad: bad)
         }
         return nil
+    }
+
+    /// A step before the real call failed (e.g. the nonce): stop busy and show why.
+    public mutating func failed<T: Equatable>(_ result: ApiResult<T>, bad: EntryFailure) {
+        busy = false
+        failure = Self.failure(of: result, bad: bad)
     }
 
     /// Google ended without a token: a cancel changes nothing; a failure shows the Google message.
