@@ -36,7 +36,7 @@ una invitación que ella acepta, como en Strava; la liga queda como segunda opci
 - **U3 · invitar** (✅ hecho, migración 0071): tabla `invitaciones_persona` (grupo, de, para, estado, creada, vence); en la página del grupo,
   botón **Invitar** → buscador arriba y «o comparte una liga» abajo; push al invitado; tarjeta de pendientes en
   Grupos; aceptar/no gracias; límites. Todo en la web (las apps lo ven en su WebView; el push abre la tarjeta).
-- **U4 · pulir**: descarga y borrado de cuenta incluyen lo nuevo; pruebas de privacidad (bloqueos, demo, borradas);
+- **U4 · pulir** (✅ hecho): descarga y borrado de cuenta incluyen lo nuevo; pruebas de privacidad (bloqueos, demo, borradas);
   `/admin/uso` cuenta invitaciones mandadas y aceptadas.
 
 ## Decisiones de Pedro (2026-12-20)

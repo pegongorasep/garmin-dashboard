@@ -1,4 +1,7 @@
 """Usernames U3/U4: invite to a group by search (permission, refusals, silence about declines, accept = link rules, push, cleanup)."""
+import io
+import json
+import zipfile
 from datetime import timedelta
 
 import sqlalchemy as sa
@@ -6,7 +9,7 @@ import sqlalchemy as sa
 from ayudas import csrf_de
 from test_web_avisos_grupo import suscribir
 from test_web_viaje_grupo import Mundo
-from web import grupos, push, uso
+from web import fusion, grupos, push, uso
 from web.modelos import (Bloqueo, Grupo, InvitacionPersona, MiembroGrupo, NotificacionApagada, Usuario, ahora)
 
 
@@ -290,3 +293,54 @@ def test_pages_render_the_panel_and_the_pending_card(web_ctx):
     r = cl.post(f"/api/invitaciones/{filas(m)[0].id}/aceptar", data={"csrf": csrf_de(cl.get("/grupos").text)}, follow_redirects=False)
     assert r.status_code == 303 and r.headers["location"] == "/grupos"
     assert [i.estado for i in filas(m)] == ["aceptada"]
+
+
+
+def test_delete_account_removes_sent_and_received_and_download_lists_them(web_ctx):
+    m = mundo(web_ctx)
+    did, d = persona(m, "Dani")
+    invitar(m, "Ana", d)
+    r = m.cl["Dani"].get("/privacidad/mis-datos/descargar")
+    inv = json.loads(zipfile.ZipFile(io.BytesIO(r.content)).read("invitaciones.json"))
+    assert inv["enviadas"] == [] and [(x["grupo"], x["persona"], x["estado"]) for x in inv["recibidas"]] == [("Los Fieras", "Ana P", "pendiente")]
+    r = m.cl["Ana"].get("/privacidad/mis-datos/descargar")
+    assert len(json.loads(zipfile.ZipFile(io.BytesIO(r.content)).read("invitaciones.json"))["enviadas"]) == 1
+    tok = csrf_de(m.cl["Dani"].get("/privacidad/mis-datos").text)
+    m.cl["Dani"].post("/privacidad/mis-datos/borrar", data={"csrf": tok, "confirmar": "BORRAR"})
+    assert filas(m) == []
+    _, e = persona(m, "Elena")
+    invitar(m, "Ana", e)
+    tok = csrf_de(m.cl["Ana"].get("/privacidad/mis-datos").text)
+    m.cl["Ana"].post("/privacidad/mis-datos/borrar", data={"csrf": tok, "confirmar": "BORRAR"})
+    assert filas(m) == []
+
+
+def test_merge_cancels_pending_of_the_absorbed_account(web_ctx):
+    m = mundo(web_ctx)
+    aid, _ = persona(m, "Absorbida")
+    qid, _ = persona(m, "Queda")
+    _, d = persona(m, "Dani")
+    with m.ctx.sesiones() as db:
+        db.add(MiembroGrupo(grupo_id=m.gid, usuario_id=aid))
+        db.commit()
+    invitar(m, "Absorbida", d)                  # sent by the absorbed account
+    with m.ctx.sesiones() as db:
+        u = db.get(Usuario, aid)
+        db.add(InvitacionPersona(grupo_id=m.gid, de_id=m.ids["Ana"], para_id=aid, vence=ahora() + timedelta(days=5)))   # received by it
+        db.commit()
+        f = fusion.fusionar(db, db.get(Usuario, qid), u, "correo")
+        assert len(f.movido["invitaciones_canceladas"]) == 2
+    assert {i.estado for i in filas(m)} == {"cancelada"}
+    assert "invitaciones_persona" in fusion.CLASIFICACION
+
+
+def test_admin_usage_counts_sent_and_accepted_per_day(web_ctx):
+    m = mundo(web_ctx)
+    _, d = persona(m, "Dani")
+    _, e = persona(m, "Elena")
+    invitar(m, "Ana", d)
+    invitar(m, "Ana", e)
+    responder(m, "Dani", filas(m)[0].id)
+    with m.ctx.sesiones() as db:
+        r = uso.resumen(db, ahora().date(), 7)
+    assert r["invitaciones"] == [{"dia": ahora().date().isoformat(), "enviadas": 2, "aceptadas": 1}]
