@@ -8,6 +8,7 @@ private let entryLog = Logger(subsystem: "com.ahilallevas.app", category: "check
 struct EntryView: View {
     @ObservedObject private var settings = AppSettings.shared
     @State private var state = EntryState()
+    @State private var resendingFlag = false
     @FocusState private var focus: Bool
     @Environment(\.colorScheme) private var colorScheme
     private let api = AppAPI(base: AppConfig.baseURL, transport: URLSessionTransport(
@@ -85,18 +86,36 @@ struct EntryView: View {
               keyboard: .numberPad, center: true, id: "entry.code.field")
         Spacer().frame(height: 16)
         filled("entry.enter", id: "entry.enter") { enter() }
-        plain(state.resent ? "entry.resent" : "entry.resend", color: p.accent, id: "entry.resend") { askCode(resend: true) }
-            .disabled(state.busy)
+        resendButton
         plain("entry.change_email", color: p.ink2, id: "entry.change_email") { state.changeEmail() }
     }
+
+    /// «Reenviar código»: same spinner as the other buttons while the request runs (same size, no layout jump); the
+    /// offline / timeout / server messages come from the shared failure line under the form.
+    private var resendButton: some View {
+        Button { askCode(resend: true) } label: {
+            ZStack {
+                Text(tr(state.resent ? "entry.resent" : "entry.resend")).opacity(resending ? 0 : 1)
+                if resending { ProgressView().tint(p.ink2).accessibilityIdentifier("entry.resend.busy") }
+            }
+            .frame(minHeight: 44)
+        }
+        .foregroundStyle(p.accent)
+        .disabled(state.busy)
+        .accessibilityIdentifier("entry.resend")
+    }
+
+    private var resending: Bool { resendingFlag && state.busy }
 
     // MARK: actions
 
     private func askCode(resend: Bool) {
         guard state.emailIsAskable(), state.begin() else { return }
         let email = state.trimmedEmail
+        resendingFlag = resend
         Task {
             let r = await api.requestCode(email: email, language: settings.language)
+            resendingFlag = false
             state.codeRequested(r, fromCodeStep: resend)
         }
     }
