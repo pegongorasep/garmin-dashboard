@@ -199,12 +199,41 @@ def pagina(request, usuario, db, grupo, settings, status=200, liga=None, error=N
     fotos = con_foto(db, [u.id for _, u in miembros])
     return render(request, "grupo.html", status=status, atleta=usuario, pref="", grupo=grupo, miembros=miembros,
                   yo=yo, fotos=fotos, por_id={u.id: u for _, u in miembros}, tarjetas=res["tarjetas"], total=res["total"], insignias=res["insignias"], novedades=res["novedades"], liga=(f"{settings.base_url.rstrip('/')}/grupos/unirse/{liga}" if liga else None),
-                  error=error, lleno=len(miembros) >= MAX_MIEMBROS)
+                  error=error, lleno=len(miembros) >= MAX_MIEMBROS,
+                  soy_admin=admin_de(grupo, yo), acciones=acciones_de(grupo, yo, miembros))
 
 def propio(request, usuario, db, gid):
     """(grupo, mi membresía) o None si no soy miembro (404 igual que si no existe)."""
     m = db.scalar(select(MiembroGrupo).where(MiembroGrupo.grupo_id == gid, MiembroGrupo.usuario_id == usuario.id))
     return (db.get(Grupo, gid), m) if m is not None else None
+
+def is_admin(db: Session, grupo: Grupo | None, usuario: Usuario | None) -> bool:
+    """The one admin check: the group's creator, or a member whose role is «admin». Non-members are never admins."""
+    if grupo is None or usuario is None:
+        return False
+    m = db.scalar(select(MiembroGrupo).where(MiembroGrupo.grupo_id == grupo.id, MiembroGrupo.usuario_id == usuario.id))
+    return m is not None and admin_de(grupo, m)
+
+
+def admin_de(grupo: Grupo, m: MiembroGrupo) -> bool:
+    """Same rule as `is_admin` when the membership row is already in hand (`propio`)."""
+    return m.rol == "admin" or grupo.creado_por == m.usuario_id
+
+
+def acciones_de(grupo: Grupo, yo: MiembroGrupo, miembros) -> dict[int, dict]:
+    """What the viewer may do to each member (the page only paints it): {user_id: {rol: creador|admin|miembro, quitar, hacer_admin, quitar_admin}}.
+    Only admins get actions; nobody gets any on the creator or on themselves."""
+    soy_admin = admin_de(grupo, yo)
+    salida = {}
+    for m, u in miembros:
+        creador = grupo.creado_por == u.id
+        es_adm = admin_de(grupo, m)
+        otro = u.id != yo.usuario_id and not creador
+        salida[u.id] = {"rol": "creador" if creador else "admin" if es_adm else "miembro",
+                        "quitar": soy_admin and otro, "hacer_admin": soy_admin and otro and not es_adm,
+                        "quitar_admin": soy_admin and otro and es_adm}
+    return salida
+
 
 def sin_sesion():
     return RedirectResponse("/entrar", 303)
@@ -270,8 +299,8 @@ def api_grupo(gid: int, request: Request, usuario=Depends(actual), db: Session =
                           "tarjeta": res["tarjetas"][u.id]}
                          for m, u in miembros],
             "total": res["total"], "insignias": insignias, "novedades": novedades,
-            "emoji_cat": grupos_resumen.EMOJI_CATEGORIA, "admin_url": f"/grupos/{gid}", "admin": p[1].rol == "admin",
-            "viaje": _viaje().resumen(db, gid, p[1].rol == "admin", request.state.idioma),
+            "emoji_cat": grupos_resumen.EMOJI_CATEGORIA, "admin_url": f"/grupos/{gid}", "admin": admin_de(p[0], p[1]),
+            "viaje": _viaje().resumen(db, gid, admin_de(p[0], p[1]), request.state.idioma),
             "monitos": _viaje().monitos(db, gid, usuario.id, _viaje().hoy_de(request, db, usuario), semana),
             "corridas": {"items": f["items"], "siguiente": f["siguiente"]}}
     return salida
@@ -404,7 +433,7 @@ def renombrar(gid: int, request: Request, form=Depends(formulario), usuario=Depe
     p = propio(request, usuario, db, gid)
     if p is None:
         return Response(status_code=404)
-    if p[1].rol != "admin":
+    if not admin_de(p[0], p[1]):
         return Response(status_code=403)
     nombre = " ".join(str(form.get("nombre", "")).split())[:60]
     if not nombre:
@@ -432,11 +461,38 @@ def quitar(gid: int, uid: int, request: Request, form=Depends(formulario), usuar
     p = propio(request, usuario, db, gid)
     if p is None:
         return Response(status_code=404)
-    if p[1].rol != "admin":
+    if not admin_de(p[0], p[1]):
         return Response(status_code=403)
     if uid == usuario.id or not db.scalar(select(MiembroGrupo.id).where(MiembroGrupo.grupo_id == gid, MiembroGrupo.usuario_id == uid)):
         return Response(status_code=404)
+    if p[0].creado_por == uid:
+        return Response(status_code=403)   # the creator can't be removed
     _salir(db, gid, uid)
+    db.commit()
+    return RedirectResponse(f"/grupos/{gid}", 303)
+
+
+@router.post("/grupos/{gid}/admin/{uid}")
+def cambiar_admin(gid: int, uid: int, request: Request, form=Depends(formulario), usuario=Depends(actual), db: Session = Depends(get_db)):
+    """An admin makes another member admin (`admin=1`) or takes it away (`admin=0`). 403 if the viewer isn't admin or the target is the
+    creator (never demoted); 404 if the viewer or the target isn't in the group. The last admin can't be demoted."""
+    if usuario is None:
+        return sin_sesion()
+    p = propio(request, usuario, db, gid)
+    if p is None:
+        return Response(status_code=404)
+    if not admin_de(p[0], p[1]):
+        return Response(status_code=403)
+    objetivo = db.scalar(select(MiembroGrupo).where(MiembroGrupo.grupo_id == gid, MiembroGrupo.usuario_id == uid))
+    if objetivo is None:
+        return Response(status_code=404)
+    hacer = form.get("admin") == "1"
+    if not hacer:
+        if p[0].creado_por == uid:
+            return Response(status_code=403)
+        if admin_de(p[0], objetivo) and sum(admin_de(p[0], m) for m, _ in miembros_de(db, gid)) <= 1:
+            return Response(status_code=403)
+    objetivo.rol = "admin" if hacer else "miembro"
     db.commit()
     return RedirectResponse(f"/grupos/{gid}", 303)
 

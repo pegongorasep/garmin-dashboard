@@ -639,7 +639,7 @@ def ver(gid: int, request: Request, pais: str | None = None, usuario=Depends(act
     p = grupos.propio(None, usuario, db, gid)
     if p is None:
         return JSONResponse({"error": "No encontrado."}, status_code=404, headers=_SIN_CACHE)
-    return JSONResponse(armar(db, request, usuario, p[0], p[1].rol == "admin", pais), headers=_SIN_CACHE)
+    return JSONResponse(armar(db, request, usuario, p[0], grupos.admin_de(p[0], p[1]), pais), headers=_SIN_CACHE)
 
 
 @router.post("/api/grupos/{gid}/viaje/elegir")
@@ -651,7 +651,7 @@ def elegir_ruta(gid: int, request: Request, form=Depends(formulario), usuario=De
     p = grupos.propio(None, usuario, db, gid)
     if p is None:
         return JSONResponse({"error": "No encontrado."}, status_code=404, headers=_SIN_CACHE)
-    if p[1].rol != "admin":
+    if not grupos.admin_de(p[0], p[1]):
         return JSONResponse({"error": "Solo quien administra el grupo."}, status_code=403, headers=_SIN_CACHE)
     pais, ruta = str(form.get("pais") or ""), str(form.get("ruta") or "")
     if ruta_de(pais, ruta) is None:
@@ -683,7 +683,7 @@ def abandonar_ruta(gid: int, request: Request, form=Depends(formulario), usuario
     p = grupos.propio(None, usuario, db, gid)
     if p is None:
         return JSONResponse({"error": "No encontrado."}, status_code=404, headers=_SIN_CACHE)
-    if p[1].rol != "admin":
+    if not grupos.admin_de(p[0], p[1]):
         return JSONResponse({"error": "Solo quien administra el grupo."}, status_code=403, headers=_SIN_CACHE)
     ruta = str(form.get("ruta") or "")
     if not ruta:

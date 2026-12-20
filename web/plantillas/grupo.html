@@ -12,8 +12,15 @@
   {% call tarjeta() %}
     <div class="acciones">
       {{ avatar(u, u.id in fotos) }}
-      <span class="card-t">{{ ((u.nombre or "") ~ " " ~ (u.apellido or ""))|trim or u.correo }}{% if m.rol == "admin" %} <small>({{ t("grupos.admin") }})</small>{% endif %}{% if u.id == atleta.id %} <small>({{ t("grupos.tu") }})</small>{% endif %}</span>
-      {% if yo.rol == "admin" and u.id != atleta.id %}
+      <span class="card-t">{{ ((u.nombre or "") ~ " " ~ (u.apellido or ""))|trim or u.correo }}{% set a = acciones[u.id] %}{% if a.rol == "creador" %} <small>({{ t("grupos.creador") }})</small>{% elif a.rol == "admin" %} <small>({{ t("grupos.admin") }})</small>{% endif %}{% if u.id == atleta.id %} <small>({{ t("grupos.tu") }})</small>{% endif %}</span>
+      {% if a.hacer_admin or a.quitar_admin %}
+      <form method="post" action="/grupos/{{ grupo.id }}/admin/{{ u.id }}">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="admin" value="{{ '0' if a.quitar_admin else '1' }}">
+        {{ boton(t("grupos.quitar_admin") if a.quitar_admin else t("grupos.hacer_admin"), "texto", chico=True, tipo="submit") }}
+      </form>
+      {% endif %}
+      {% if a.quitar %}
       <form method="post" action="/grupos/{{ grupo.id }}/quitar/{{ u.id }}">
         <input type="hidden" name="csrf" value="{{ csrf }}">
         {{ boton(t("grupos.quitar"), "texto", chico=True, tipo="submit") }}
@@ -40,7 +47,7 @@
   {% endfor %}
 </ul>
 {% if error %}{% call aviso("bad", rol="alert") %}{{ error }}{% endcall %}{% endif %}
-{% if yo.rol == "admin" %}
+{% if soy_admin %}
 <h2 class="pag-h">{{ t("grupos.cambiar_nombre") }}</h2>
 <form class="pila" method="post" action="/grupos/{{ grupo.id }}/nombre">
   <input type="hidden" name="csrf" value="{{ csrf }}">

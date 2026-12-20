@@ -19,7 +19,7 @@ from .moderation.hidden import Hidden, hidden_for
 from .db import deshacer
 from .deps import actual, formulario, get_db, settings as get_settings
 from .feed import EMOJIS
-from .modelos import ChatLeido, ChatMensaje, ChatReaccion, MiembroGrupo, Usuario, ahora
+from .modelos import ChatLeido, ChatMensaje, ChatReaccion, Grupo, MiembroGrupo, Usuario, ahora
 
 router = APIRouter()
 log = logging.getLogger(__name__)
@@ -250,7 +250,7 @@ def api_chat(gid: int, request: Request, despues: int | None = None, antes: int 
         anteriores = len(filas) > POR_PAGINA
         filas = filas[:POR_PAGINA][::-1]
     ocultos = hidden_for(db, usuario.id)
-    mensajes = _armar(db, request, usuario, gid, miembro.rol == "admin", filas, ocultos)
+    mensajes = _armar(db, request, usuario, gid, grupos.admin_de(db.get(Grupo, gid), miembro), filas, ocultos)
     leido = None
     if previa:
         fila = db.scalar(select(ChatLeido).where(ChatLeido.grupo_id == gid, ChatLeido.usuario_id == usuario.id))
@@ -311,7 +311,7 @@ def api_enviar(gid: int, request: Request, form=Depends(formulario), usuario=Dep
         raise
     _leido(db, gid, usuario.id).ultimo_id = max(_leido(db, gid, usuario.id).ultimo_id, m.id)   # lo propio no cuenta como sin leer
     db.commit()
-    respuesta = _armar(db, request, usuario, gid, miembro.rol == "admin", [m])[0]
+    respuesta = _armar(db, request, usuario, gid, grupos.admin_de(db.get(Grupo, gid), miembro), [m])[0]
     avisos.chat_mensaje(db, settings, usuario, gid, texto, con_foto=bool(foto), mandar=request.app.state.mandar_push, mensaje_id=m.id,
                        mencionados=mencionados)
     return respuesta
@@ -385,7 +385,7 @@ def api_borrar(gid: int, mid: int, request: Request, form=Depends(formulario), u
     m = _mensaje(db, gid, mid)
     if m is None or m.borrado:
         return _err(request, "no_encontrado", 404)
-    admin = miembro.rol == "admin"
+    admin = grupos.admin_de(db.get(Grupo, gid), miembro)
     if not (admin or (m.tipo == "persona" and m.autor_id == usuario.id)):
         return _err(request, "no_puedes", 403)
     borrar_mensaje(db, m)
@@ -413,4 +413,4 @@ def api_reaccion(gid: int, mid: int, request: Request, form=Depends(formulario),
     else:
         db.add(ChatReaccion(mensaje_id=mid, usuario_id=usuario.id, emoji=emoji))
     db.commit()
-    return _armar(db, request, usuario, gid, miembro.rol == "admin", [m])[0]
+    return _armar(db, request, usuario, gid, grupos.admin_de(db.get(Grupo, gid), miembro), [m])[0]
