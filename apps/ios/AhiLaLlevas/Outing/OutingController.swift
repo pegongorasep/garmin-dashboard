@@ -26,7 +26,7 @@ enum OutingPhase {
 /// the pure `OutingEngine` in the middle, files on disk so a killed app can recover. Everything runs on the main thread.
 @MainActor
 final class OutingController: NSObject, ObservableObject, CLLocationManagerDelegate {
-    @Published private(set) var phase: OutingPhase = .ready
+    @Published private(set) var phase: OutingPhase = .ready { didSet { publishLive() } }
     @Published private(set) var snapshot: OutingSnapshot?
     /// The counted route (what the map draws) and the times it is dashed up to; `routeVersion` goes up with each counted fix.
     @Published private(set) var trail: [GpsPoint] = []
@@ -38,6 +38,10 @@ final class OutingController: NSObject, ObservableObject, CLLocationManagerDeleg
     @Published private(set) var readyFix: (point: GpsPoint, receivedMs: Int64)?
     @Published private(set) var serverResult: OutingServerResult?
     @Published var changeFailed = false
+
+    /// One controller for the whole app: closing the screen (the outing keeps running) must not stop it, and the strip over
+    /// the web and the Live Activity read from it. Created the first time the outing screen opens.
+    static let shared = OutingController()
 
     private let manager = CLLocationManager()
     private let base = OutingSupport.baseDir
@@ -68,6 +72,33 @@ final class OutingController: NSObject, ObservableObject, CLLocationManagerDeleg
     var permissionDenied: Bool { authorization == .denied || authorization == .restricted }
     /// Precise location is needed: with approximate location every fix is worse than the accuracy limit.
     var canMeasure: Bool { hasPermission && !reducedAccuracy }
+
+    /// The screen came back (or opened): everything but a running outing is re-read from disk, as a fresh screen did.
+    func viewAppeared() {
+        if case .running = phase { return }
+        decide()
+    }
+
+    /// The screen went away: a running outing continues; the ready-screen GPS warm-up stops (it never runs in the background).
+    func viewDisappeared() { stopWarmUp() }
+
+    /// Feeds the strip over the web and the Live Activity with the running (or left unfinished) outing.
+    private func publishLive() {
+        let live = OutingLive.shared
+        switch phase {
+        case .running:
+            guard let s = state else { return }
+            live.set(active: true, paused: s.isPaused, activeMs: s.activeMs(Self.nowMs()), distanceM: engine.distanceM)
+            OutingLiveActivity.update(activeMs: s.activeMs(Self.nowMs()), distanceM: engine.distanceM, paused: s.isPaused)
+        case .recover(let f, let s):
+            let sum = summaryOf(f, s)
+            live.set(active: OutingStrip.isActive(isFinished: s.isFinished), paused: true, activeMs: sum.durationMs, distanceM: sum.distanceM)
+            OutingLiveActivity.end()
+        default:
+            live.set(active: false)
+            OutingLiveActivity.end()
+        }
+    }
 
     // MARK: Decisions (`decidir` on Android)
 
@@ -293,6 +324,7 @@ final class OutingController: NSObject, ObservableObject, CLLocationManagerDeleg
         let rel = Self.nowMs() - s.startMs
         let snap = engine.snapshot(rel)
         snapshot = snap
+        if case .running = phase { publishLive() }
         if let km = snap.lastSplit, km.number != lastKmNumber {
             if lastKmNumber != 0 { UINotificationFeedbackGenerator().notificationOccurred(.success) }   // a short buzz at each km
             lastKmNumber = km.number

@@ -22,7 +22,7 @@ targets:
   AhiLaLlevas:
     type: application
     platform: iOS
-    sources: [AhiLaLlevas]
+    sources: [AhiLaLlevas, Shared]
     info:
       path: AhiLaLlevas/Info.plist
       properties:
@@ -36,6 +36,8 @@ targets:
         BGTaskSchedulerPermittedIdentifiers: [com.ahilallevas.app.sources.refresh]
         # `location`: the native outing keeps measuring with the screen off (docs/PLAN_IOS.md, phase iOS-3).
         UIBackgroundModes: [fetch, location]
+        # Live Activity of the running outing (lock screen / Dynamic Island), started and updated locally by the app.
+        NSSupportsLiveActivities: true
         # The es/en texts live in Resources/*.lproj/InfoPlist.strings.
         NSLocationWhenInUseUsageDescription: "Ahi la Llevas uses your precise location while you are out, to measure distance and draw your path on the map."
         NSLocationAlwaysAndWhenInUseUsageDescription: "Ahi la Llevas uses your precise location while you are out, even with the screen off, to measure distance and draw your path. It does not use it when no outing is in progress."
@@ -67,6 +69,8 @@ targets:
       - package: AhiCore
       - package: GoogleSignIn
         product: GoogleSignIn
+      - target: OutingWidgets
+        embed: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.ahilallevas.app
@@ -82,6 +86,22 @@ targets:
         GOOGLE_IOS_CLIENT_ID: ""
         GOOGLE_IOS_REVERSED_CLIENT_ID: "com.googleusercontent.apps.unset"
         GOOGLE_WEB_CLIENT_ID: "1006997393722-6liogd8nvruqvkhh661if5blu52rts2h.apps.googleusercontent.com"
+  OutingWidgets:
+    type: app-extension
+    platform: iOS
+    sources: [OutingWidgets, Shared]
+    info:
+      path: OutingWidgets/Info.plist
+      properties:
+        CFBundleDisplayName: "Ahí la Llevas"
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.ahilallevas.app.outing
+        GENERATE_INFOPLIST_FILE: YES
+        SKIP_INSTALL: YES
+        TARGETED_DEVICE_FAMILY: "1"
 schemes:
   AhiLaLlevas:
     build:

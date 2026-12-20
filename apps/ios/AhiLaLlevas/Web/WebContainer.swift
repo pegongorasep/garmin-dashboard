@@ -1,6 +1,7 @@
 import SwiftUI
 import WebKit
 import OSLog
+import Combine
 import AhiCore
 
 private let checkLog = Logger(subsystem: "com.ahilallevas.app", category: "check")
@@ -34,6 +35,8 @@ final class WebViewController: UIViewController {
     private var bridge: BridgeHandler!
     private var downloadFile: URL?
     private let session: String
+    private var stripHeight: NSLayoutConstraint!
+    private var liveWatch: AnyCancellable?
 
     init(session: String) {
         self.session = session
@@ -69,13 +72,30 @@ final class WebViewController: UIViewController {
         #endif
         view.addSubview(w)
         // Fixed constraints: all four edges, below the status bar / above the home bar and the keyboard.
+        // The "outing in progress" strip: height 0 (hidden) until an outing runs; the web view sits right below it.
+        let strip = UIHostingController(rootView: OutingStripView(open: { [weak self] in self?.presentOuting() }))
+        addChild(strip)
+        strip.view.translatesAutoresizingMaskIntoConstraints = false
+        strip.view.backgroundColor = .clear
+        strip.view.clipsToBounds = true
+        strip.safeAreaRegions = []
+        view.addSubview(strip.view)
+        strip.didMove(toParent: self)
+        stripHeight = strip.view.heightAnchor.constraint(equalToConstant: OutingLive.shared.active ? OutingStrip.height : 0)
         NSLayoutConstraint.activate([
-            w.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
+            strip.view.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
+            strip.view.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
+            strip.view.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor),
+            stripHeight,
+            w.topAnchor.constraint(equalTo: strip.view.bottomAnchor),
             w.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
             w.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor),
             w.bottomAnchor.constraint(equalTo: view.keyboardLayoutGuide.topAnchor),
         ])
         webView = w
+        liveWatch = OutingLive.shared.$active.receive(on: DispatchQueue.main).sink { [weak self] on in
+            self?.stripHeight.constant = on ? OutingStrip.height : 0
+        }
         w.accessibilityIdentifier = "web.view"
 
         // The app marker cookie goes in before the first load, on every start (contract section 1).

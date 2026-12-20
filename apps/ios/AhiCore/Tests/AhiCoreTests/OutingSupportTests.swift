@@ -339,3 +339,24 @@ final class OutingUploaderTests: XCTestCase {
         XCTAssertEqual(Fix.make(timeMs: 5_000, lat: 1, lon: 2, horizontalAccuracy: 6, verticalAccuracy: 4, altitude: 3, startMs: 1_000).altM, 3)
     }
 }
+
+final class OutingStripTests: XCTestCase {
+    func testActiveOnlyWhileUnfinished() {
+        XCTAssertTrue(OutingStrip.isActive(isFinished: false))
+        XCTAssertFalse(OutingStrip.isActive(isFinished: true))
+        XCTAssertFalse(OutingStrip.isActive(isFinished: nil))
+    }
+
+    func testTextPieces() {
+        XCTAssertEqual(OutingStrip.time(activeMs: 1_865_000), "31:05")
+        XCTAssertEqual(OutingStrip.km(distanceM: 2340), "2.3")
+        XCTAssertEqual(OutingStrip.km(distanceM: -5), "0.0")
+    }
+
+    func testLiveActivityUpdateThrottle() {
+        XCTAssertTrue(OutingStrip.shouldUpdate(lastDistanceM: nil, distanceM: 0, lastPaused: nil, paused: false))
+        XCTAssertFalse(OutingStrip.shouldUpdate(lastDistanceM: 100, distanceM: 105, lastPaused: false, paused: false))
+        XCTAssertTrue(OutingStrip.shouldUpdate(lastDistanceM: 100, distanceM: 110, lastPaused: false, paused: false))
+        XCTAssertTrue(OutingStrip.shouldUpdate(lastDistanceM: 100, distanceM: 101, lastPaused: false, paused: true))
+    }
+}

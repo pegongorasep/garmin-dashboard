@@ -11,7 +11,7 @@ private let reserveBottom: CGFloat = 40 + 18 + 6 + 76 + 12
 /// The native outing screen, full screen over the web (port of Android `SalidaActivity`).
 struct OutingView: View {
     @ObservedObject private var settings = AppSettings.shared
-    @StateObject private var model = OutingController()
+    @ObservedObject private var model = OutingController.shared
     @State private var now = Date()
     @State private var confirmFinish = false
     @State private var discarding: OutingSummary?
@@ -42,7 +42,8 @@ struct OutingView: View {
         .preferredColorScheme(settings.colorScheme)
         .onReceive(ticker) { now = $0; model.refresh() }
         .onReceive(NotificationCenter.default.publisher(for: OutingSync.monitoInstalled)) { _ in monitoVersion += 1 }
-        .onAppear { OutingSync.refreshRules(); OutingSync.syncMonito() }
+        .onAppear { model.viewAppeared(); OutingSync.refreshRules(); OutingSync.syncMonito() }
+        .onDisappear { model.viewDisappeared() }
         .confirmationDialog(tr("outing.confirm.title"), isPresented: $confirmFinish, titleVisibility: .visible) {
             Button(tr("outing.finish")) { model.finish() }
             Button(tr("outing.cancel"), role: .cancel) {}
@@ -107,17 +108,18 @@ struct OutingView: View {
             Button(tr("outing.close"), role: .cancel) {}
         }
         .onChange(of: model.routeVersion) { _, _ in facing = MonitoRules.facing(model.trail, previous: facing) }
-        .overlay(alignment: .topLeading) { if !running { backButton } }
+        .overlay(alignment: .topLeading) { backButton(running: running) }
     }
 
-    private var backButton: some View {
+    /// While running it only goes back to the app: the outing keeps measuring and the strip over the web brings the screen back.
+    private func backButton(running: Bool) -> some View {
         Button(action: close) {
             Image(systemName: "chevron.left").font(.system(size: 14, weight: .bold)).foregroundStyle(p.ink2)
                 .frame(width: 36, height: 36).background(floating, in: Circle())
         }
         .padding(.leading, 12)
         .padding(.top, reserveTop + 6)
-        .accessibilityLabel(tr("outing.close"))
+        .accessibilityLabel(tr(running ? "outing.go_app" : "outing.close"))
     }
 
     private func gpsColor(_ s: GpsStatus) -> Color {

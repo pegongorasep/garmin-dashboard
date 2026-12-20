@@ -1601,6 +1601,38 @@
           }
         }
       }
+    },
+    "outing.strip": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "● Salida en curso · %@ · %@ km · Volver ›"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "● Outing in progress · %@ · %@ km · Back ›"
+          }
+        }
+      }
+    },
+    "outing.go_app": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ir a la app (la salida sigue)"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Go to the app (outing keeps going)"
+          }
+        }
+      }
     }
   }
 }
