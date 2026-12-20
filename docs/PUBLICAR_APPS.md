@@ -21,6 +21,16 @@ scripts/subir_ios.sh --lane build          # compila el .ipa sin subir (apps/ios
 ```
 El script cambia `CURRENT_PROJECT_VERSION` en `apps/ios/project.yml`: haz commit de ese cambio. Apple procesa el build unos minutos; luego sale en TestFlight (tester interno / Friends and Family).
 
+## Capturas del App Store (iOS)
+Se sacan con fastlane snapshot, con la app Debug y un servidor **local con datos falsos** (nunca producción). Pantallas: Hoy, Tu viaje, Grupo, Plan, Progreso; idiomas es-MX y en-US (iPhone 17 Pro Max, 6.9").
+```sh
+PYTHONUNBUFFERED=1 ./run_web.sh --temporal > /tmp/ahi_web.log 2>&1 &   # el código de entrada sale en ese log
+.venv/bin/python scripts/seed_local.py                                   # admin@prueba.test + grupo (id 1)
+cd apps/ios && BUNDLE_GEMFILE=../Gemfile bundle exec fastlane capturas   # PNG en apps/ios/fastlane/screenshots/ (fuera de git)
+BUNDLE_GEMFILE=../Gemfile bundle exec fastlane subir_capturas            # sube SOLO las capturas (sin metadata, binario ni revisión)
+```
+Revisa un par de PNG antes de subir. Si App Store Connect no tiene la localización es-MX, sube solo los idiomas que existan. Apaga el servidor al terminar.
+
 ## Android (Play, prueba interna = Friends and Family)
 Una sola vez, cuando Play apruebe la cuenta:
 1. Play Console: crear la app `com.ahilallevas.app` y subir **a mano el primer `.aab`** (`scripts/subir_android.sh --lane aab`; la API no puede crear la app). Prueba interna › crea la lista de testers (correos).

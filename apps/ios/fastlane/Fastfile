@@ -89,4 +89,34 @@ platform :ios do
     end
     UI.success("Uploaded build #{n} to TestFlight")
   end
+
+  desc "App Store screenshots with snapshot (Debug build, LOCAL server with fake data, never production). See docs/PUBLICAR_APPS.md"
+  lane :capturas do
+    # snapshot truncates the runtime to major.minor (asks for 26.3, the simulator is 26.3.1): target the newest
+    # simulator of that name by its UDID instead.
+    require "snapshot"
+    Snapshot::TestCommandGenerator.singleton_class.send(:define_method, :destination) do |devices|
+      sim = FastlaneCore::DeviceManager.simulators("iOS").select { |d| d.name == devices.first }
+                                       .max_by { |d| Gem::Version.new(d.os_version) }
+      UI.user_error!("No simulator named #{devices.first}") unless sim
+      ["-destination 'id=#{sim.udid}'"]
+    end
+    sh("cd .. && xcodegen generate")
+    snapshot
+  end
+
+  desc "Upload ONLY the screenshots in fastlane/screenshots to App Store Connect (no metadata, no binary, no review)"
+  lane :subir_capturas do
+    deliver(
+      api_key: asc_key,
+      app_identifier: "com.ahilallevas.app",
+      screenshots_path: File.expand_path("../screenshots", __dir__),
+      skip_metadata: true,
+      skip_binary_upload: true,
+      overwrite_screenshots: true,
+      submit_for_review: false,
+      run_precheck_before_submit: false,
+      force: true
+    )
+  end
 end
