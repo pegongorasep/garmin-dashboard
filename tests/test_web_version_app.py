@@ -34,7 +34,7 @@ def test_url_y_plataformas(web_ctx, fijar):
     cl = web_ctx.cliente()
     a = cl.get("/api/app/version?plataforma=android&build=1").json()
     assert a["accion"] == "opcional" and "play.google.com" in a["url"]
-    assert cl.get("/api/app/version?plataforma=ios&build=1").json()["url"] == ""
+    assert cl.get("/api/app/version?plataforma=ios&build=1").json()["url"].endswith("/id6849675279")
 
 
 @pytest.mark.parametrize("q", ["", "plataforma=ios", "build=1", "plataforma=windows&build=1", "plataforma=ios&build=x", "plataforma=ios&build=-1"])

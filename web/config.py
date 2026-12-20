@@ -41,7 +41,7 @@ class Settings:
     apns_team_id: str = ""           # APNS_TEAM_ID
     revisor_correo: str = ""         # REVISOR_CORREO: the store reviewers' account (a `.test` address; web/demo_mundo.py); empty = no demo world
     revisor_codigo_hash: str = ""    # REVISOR_CODIGO_HASH: sha256 hex of the fixed sign-in code of that account; empty = the code is disabled
-    ios_app_store_id: str = ""       # IOS_APP_STORE_ID: numeric App Store id for the update link; empty = the app falls back to TestFlight
+    ios_app_store_id: str = "6849675279"   # IOS_APP_STORE_ID: numeric App Store id for the update link (public); empty = TestFlight
     extra: dict = field(default_factory=dict)
 
     @property
@@ -94,7 +94,7 @@ def desde_entorno() -> Settings:
                     github_app_client_secret=e.get("GITHUB_APP_CLIENT_SECRET", ""),
                     github_app_private_key=e.get("GITHUB_APP_PRIVATE_KEY", "").replace("\\n", "\n"),
                     fotos_bucket=e.get("FOTOS_BUCKET", ""), fotos_dir=e.get("FOTOS_DIR", ""),
-                    fcm_proyecto=e.get("FCM_PROYECTO", ""), ios_app_store_id=e.get("IOS_APP_STORE_ID", ""),
+                    fcm_proyecto=e.get("FCM_PROYECTO", ""), ios_app_store_id=e.get("IOS_APP_STORE_ID", "6849675279"),
                     apns_key=e.get("APNS_KEY", "").replace("\\n", "\n"), apns_key_id=e.get("APNS_KEY_ID", ""), apns_team_id=e.get("APNS_TEAM_ID", ""),
                     revisor_correo=e.get("REVISOR_CORREO", "").lower(),
                     revisor_codigo_hash=e.get("REVISOR_CODIGO_HASH", "").lower())
