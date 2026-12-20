@@ -14,7 +14,7 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import RedirectResponse
 from sqlalchemy import select
 
-from . import apple, auth, fusion, oauth, onboarding
+from . import apple, auth, fusion, oauth, onboarding, registro_nuevo
 from .deps import actual, campos, get_db, pagina_suspendida, poner_sesion, render, settings as get_settings
 from .modelos import BoletoApple, Usuario, ahora
 
@@ -114,12 +114,20 @@ def finish(request: Request, t: str = "", usuario=Depends(actual), db=Depends(ge
         resp.delete_cookie(COOKIE, path=PATH)
         return resp
 
-    u = apple.user_from_apple(db, claims)
+    email = auth.normalizar_correo(str(claims.get("email", "")))
+    u = apple.user_from_apple(db, claims, create=not registro_nuevo.preguntar(email))
+    if u == apple.WOULD_CREATE:   # would create an account: ask «¿Es tu primera vez?» first (unless this IS the «Ya tengo cuenta» flow)
+        if registro_nuevo.en_curso(request, db) is not None:
+            return _reject(request, "nuevo.no_encontrada")
+        resp = registro_nuevo.parar(request, db, "apple", email, sub, None)
+        resp.delete_cookie(COOKIE, path=PATH)
+        return resp
     if u is None:
         return _reject(request, "apple.cuenta_otra")
     if u.suspendido is not None:
         return pagina_suspendida(request)
-    resp = RedirectResponse(oauth.destino_login(request.cookies.get(oauth.COOKIE_VOLVER, ""), onboarding.completo(db, u)), 303)
+    normal = oauth.destino_login(request.cookies.get(oauth.COOKIE_VOLVER, ""), onboarding.completo(db, u))
+    resp = registro_nuevo.vincular(db, request, u, normal) or RedirectResponse(normal, 303)
     poner_sesion(resp, auth.crear_sesion(db, u), settings)
     resp.delete_cookie(oauth.COOKIE_VOLVER, path="/")
     resp.delete_cookie(COOKIE, path=PATH)

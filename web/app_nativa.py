@@ -69,6 +69,11 @@ def _permite(request: Request) -> bool:
     return limite.permite(auth.ip_de(request))
 
 
+def _nuevo_url(token: str) -> dict:
+    """Answer for «this sign-in would create an account»: the app opens `url` in its WebView (docs/CONTRATO_APP.md, `nuevo_ok`)."""
+    return {"estado": "nuevo", "url": f"/cuenta/nueva/{token}"}
+
+
 def _sesion(db, u: Usuario) -> dict | JSONResponse:
     if u.suspendido is not None:   # the app shows its own «account suspended» message
         return JSONResponse({"error": "suspendida"}, status_code=403)
@@ -87,10 +92,20 @@ def codigo(request: Request, db=Depends(get_db)):
     d = _json(request)
     limite = request.app.state.__dict__.setdefault("limite_codigos_ip", auth.LimitePorIp())
     if limite.permite(auth.ip_de(request)):
-        u = auth.crear_o_buscar(db, str(d.get("correo", "")))
+        from . import registro_nuevo   # (imports this module)
+        correo = auth.normalizar_correo(str(d.get("correo", "")))
+        u = auth.buscar_por_correo(db, correo)
+        cfg = request.app.state.settings
+        if u is None and d.get("nuevo_ok") is True and auth.correo_valido(correo) and registro_nuevo.preguntar(correo):
+            # new address and an app that asks «¿Es tu primera vez?»: the code waits in a parked registration, nothing is created yet
+            idioma = d.get("idioma") if d.get("idioma") in i18n.idiomas() else "es"
+            c = registro_nuevo.pedir_codigo(db, cfg.secret_key, correo, desde_app=True)
+            if c:
+                request.app.state.enviar(cfg, correo, i18n.t("correo.codigo_asunto", idioma), i18n.t("correo.codigo_texto", idioma, codigo=c))
+            return {"ok": True}
+        u = u or auth.crear_o_buscar(db, correo)
         if u:
             idioma = d.get("idioma") if d.get("idioma") in i18n.idiomas() else (u.idioma or "es")
-            cfg = request.app.state.settings
             c = auth.crear_codigo(db, cfg.secret_key, u)
             if c:
                 request.app.state.enviar(cfg, auth.normalizar_correo(str(d.get("correo", ""))), i18n.t("correo.codigo_asunto", idioma), i18n.t("correo.codigo_texto", idioma, codigo=c))
@@ -103,6 +118,21 @@ def entrar(request: Request, db=Depends(get_db)):
         return _error(429)
     d = _json(request)
     u = demo_mundo.gastar_codigo(db, request, str(d.get("correo", "")), str(d.get("codigo", "")))
+    if u is None and d.get("nuevo_ok") is True:
+        from . import registro_nuevo
+        token = registro_nuevo.gastar_codigo(db, request.app.state.settings.secret_key, str(d.get("correo", "")), str(d.get("codigo", "")), desde_app=True)
+        if token:
+            return _nuevo_url(token)
+    return _error() if u is None else _sesion(db, u)
+
+
+@router.post("/api/app/liga")
+def canjear_liga(request: Request, db=Depends(get_db)):
+    """The end of the «¿Es tu primera vez?» flow inside the app: the WebView landed on `/app/listo?c=<liga>`; the app trades the
+    one-use `liga` for its session, exactly like a sign-in (`{sesion, nuevo}`)."""
+    if not _permite(request):
+        return _error(429)
+    u = auth.gastar_liga(db, str(_json(request).get("liga", "")))
     return _error() if u is None else _sesion(db, u)
 
 
@@ -121,7 +151,11 @@ def entrar_google(request: Request, db=Depends(get_db)):
         return _error()
     sub, correo = str(claims["sub"]), auth.normalizar_correo(claims["email"])
     existente = db.scalar(select(Usuario).where(Usuario.google_sub == sub, Usuario.borrado.is_(None), Usuario.fusionada_en.is_(None)))
-    u, _ = google.usuario_de_google(db, sub, correo, existente)
+    from . import registro_nuevo
+    ask = d.get("nuevo_ok") is True and registro_nuevo.preguntar(correo)
+    u, clave = google.usuario_de_google(db, sub, correo, existente, crear=not ask)
+    if clave == google.NUEVO:
+        return _nuevo_url(registro_nuevo.abrir(db, "google", correo, sub, desde_app=True))
     return _error() if u is None else _sesion(db, u)
 
 
@@ -137,7 +171,11 @@ def entrar_apple(request: Request, db=Depends(get_db)):
         claims = apple.verify_identity_token(token, apple.jwks(request.app), n)
     except (apple.AppleError, httpx.HTTPError):
         return _error()
-    u = apple.user_from_apple(db, claims)
+    from . import registro_nuevo
+    email = auth.normalizar_correo(str(claims.get("email", "")))
+    u = apple.user_from_apple(db, claims, create=not (d.get("nuevo_ok") is True and registro_nuevo.preguntar(email)))
+    if u == apple.WOULD_CREATE:
+        return _nuevo_url(registro_nuevo.abrir(db, "apple", email, str(claims["sub"]), desde_app=True))
     return _error() if u is None else _sesion(db, u)
 
 

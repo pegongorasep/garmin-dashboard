@@ -2,7 +2,7 @@ package com.ahilallevas.app
 
 import java.util.regex.Pattern
 
-enum class Pantalla { ENTRADA, WEB }
+enum class Pantalla { ENTRADA, NUEVA, WEB }
 
 /** Lógica pura de arranque y de la cookie de sesión (sin Android, probable en la JVM). */
 object Inicio {
@@ -20,6 +20,20 @@ object Inicio {
     fun cookieApp(version: String, base: String): String {
         val secure = if (base.startsWith("https://")) "; Secure" else ""
         return "ahi_app=android/$version; Path=/; Max-Age=${365 * 86400}; HttpOnly; SameSite=Lax$secure"
+    }
+
+    /** Where the «¿Es tu primera vez?» WebView ended: `liga` (one use, to trade for the session) and an optional site path to open next. */
+    data class Listo(val liga: String, val siguiente: String?)
+
+    /** [url] is the handoff page `/app/listo?c=<liga>[&next=/cuenta/formas]` of our own site, else null. `next` only from a short allow-list. */
+    fun listo(url: String?, base: String): Listo? {
+        if (url == null || !Urls.esInterna(url, base)) return null
+        val u = try { java.net.URI(url) } catch (e: Exception) { return null }
+        if (u.path != "/app/listo") return null
+        val q = (u.rawQuery ?: "").split("&").mapNotNull { p -> p.split("=", limit = 2).takeIf { it.size == 2 } }.associate { it[0] to it[1] }
+        val liga = q["c"]?.takeIf { it.isNotEmpty() && it.all { ch -> ch.isLetterOrDigit() || ch == '-' || ch == '_' } } ?: return null
+        val siguiente = q["next"]?.let { java.net.URLDecoder.decode(it, "UTF-8") }?.takeIf { it == "/cuenta/formas" }
+        return Listo(liga, siguiente)
     }
 
     private val CORREO = Pattern.compile("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")

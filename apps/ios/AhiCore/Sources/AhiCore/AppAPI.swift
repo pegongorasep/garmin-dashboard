@@ -24,6 +24,13 @@ public struct Session: Equatable {
     public init(value: String, isNew: Bool) { self.value = value; self.isNew = isNew }
 }
 
+/// Answer of a sign-in call: a session, or `.newAccount(path)` = this sign-in would create an account, so the app shows the
+/// site's «¿Es tu primera vez?» page (`/cuenta/nueva/<token>`) in a web view (docs/CONTRATO_APP.md, `nuevo_ok`).
+public enum EntryOutcome: Equatable {
+    case session(Session)
+    case newAccount(path: String)
+}
+
 public struct HttpRequest: Equatable {
     public let method: String
     public let url: String
@@ -61,20 +68,23 @@ public struct AppAPI {
     public func nonceRequest() -> HttpRequest { HttpRequest(method: "GET", url: base + "/api/app/nonce", body: nil) }
 
     public func codeRequest(email: String, language: String) -> HttpRequest {
-        post("/api/app/codigo", ["correo": email, "idioma": language])
+        post("/api/app/codigo", ["correo": email, "idioma": language, "nuevo_ok": true])
     }
 
     public func enterRequest(email: String, code: String) -> HttpRequest {
-        post("/api/app/entrar", ["correo": email, "codigo": code])
+        post("/api/app/entrar", ["correo": email, "codigo": code, "nuevo_ok": true])
     }
 
     public func googleRequest(idToken: String, nonce: String) -> HttpRequest {
-        post("/api/app/google", ["id_token": idToken, "nonce": nonce])
+        post("/api/app/google", ["id_token": idToken, "nonce": nonce, "nuevo_ok": true])
     }
 
     public func appleRequest(identityToken: String, nonce: String) -> HttpRequest {
-        post("/api/app/apple", ["identity_token": identityToken, "nonce": nonce])
+        post("/api/app/apple", ["identity_token": identityToken, "nonce": nonce, "nuevo_ok": true])
     }
+
+    /// End of the «¿Es tu primera vez?» flow: trades the one-use `liga` of `/app/listo?c=` for the session.
+    public func handoffRequest(liga: String) -> HttpRequest { post("/api/app/liga", ["liga": liga]) }
 
     /// Standard activity batch (`POST /api/app/actividades`, web/sources/standard.py); the transport carries the `sesion` cookie.
     public func activitiesRequest(body: Data) -> HttpRequest {
@@ -92,7 +102,7 @@ public struct AppAPI {
                     body: try? JSONSerialization.data(withJSONObject: ["token_apns": token], options: [.sortedKeys]))
     }
 
-    private func post(_ path: String, _ fields: [String: String]) -> HttpRequest {
+    private func post(_ path: String, _ fields: [String: Any]) -> HttpRequest {
         HttpRequest(method: "POST", url: base + path,
                     body: try? JSONSerialization.data(withJSONObject: fields, options: [.sortedKeys]))
     }
@@ -106,6 +116,15 @@ public struct AppAPI {
     public static func parseSession(_ json: [String: Any]) -> Session? {
         guard let v = json["sesion"] as? String, !v.isEmpty else { return nil }
         return Session(value: v, isNew: json["nuevo"] as? Bool ?? false)
+    }
+
+    /// `{estado: "nuevo", url}` (only a path under `/cuenta/nueva/`) or a normal `{sesion, nuevo}`.
+    public static func parseEntry(_ json: [String: Any]) -> EntryOutcome? {
+        if (json["estado"] as? String) == "nuevo" {
+            guard let path = json["url"] as? String, path.hasPrefix("/cuenta/nueva/") else { return nil }
+            return .newAccount(path: path)
+        }
+        return parseSession(json).map { .session($0) }
     }
 
     /// Maps a thrown transport error: offline-like URLErrors -> offline, timedOut -> timeout, anything else -> network.
@@ -179,16 +198,20 @@ public struct AppAPI {
         await call(codeRequest(email: email, language: language)) { ($0["ok"] as? Bool) == true ? true : nil }
     }
 
-    public func enter(email: String, code: String) async -> ApiResult<Session> {
-        await call(enterRequest(email: email, code: code), read: Self.parseSession)
+    public func enter(email: String, code: String) async -> ApiResult<EntryOutcome> {
+        await call(enterRequest(email: email, code: code), read: Self.parseEntry)
+    }
+
+    public func handoff(liga: String) async -> ApiResult<Session> {
+        await call(handoffRequest(liga: liga), read: Self.parseSession)
     }
 
     /// `nonce` is the raw one from `nonce()`; Apple got `AppAPI.sha256Hex(nonce)`.
-    public func apple(identityToken: String, nonce: String) async -> ApiResult<Session> {
-        await call(appleRequest(identityToken: identityToken, nonce: nonce), read: Self.parseSession)
+    public func apple(identityToken: String, nonce: String) async -> ApiResult<EntryOutcome> {
+        await call(appleRequest(identityToken: identityToken, nonce: nonce), read: Self.parseEntry)
     }
 
-    public func google(idToken: String, nonce: String) async -> ApiResult<Session> {
-        await call(googleRequest(idToken: idToken, nonce: nonce), read: Self.parseSession)
+    public func google(idToken: String, nonce: String) async -> ApiResult<EntryOutcome> {
+        await call(googleRequest(idToken: idToken, nonce: nonce), read: Self.parseEntry)
     }
 }

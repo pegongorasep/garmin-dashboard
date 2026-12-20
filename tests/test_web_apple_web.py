@@ -6,7 +6,7 @@ from urllib.parse import parse_qs, urlsplit
 import jwt
 from cryptography.hazmat.primitives.asymmetric import rsa
 
-from tests.ayudas import crear_usuario
+from tests.ayudas import crear_usuario, csrf_de
 from tests.test_web_cuentas import entrar
 from web import apple, apple_web, auth
 from web.modelos import BoletoApple, Usuario, ahora
@@ -55,7 +55,11 @@ def flow(ctx, cl, **q):
 
 def test_full_sign_in_creates_account_and_session(web_ctx):
     cl = web_ctx.cliente()
-    r = cl.get(flow(web_ctx, cl))
+    r = cl.get(flow(web_ctx, cl))   # a new identity: the question first (tests/test_web_cuenta_nueva.py), nothing created yet
+    assert r.status_code == 303 and r.headers["location"].startswith("/cuenta/nueva/")
+    with web_ctx.sesiones() as db:
+        assert db.query(Usuario).filter_by(apple_sub="web.sub.1").count() == 0
+    r = cl.post(r.headers["location"] + "/crear", data={"csrf": csrf_de(cl.get(r.headers["location"]).text)})
     assert r.status_code == 303 and auth.COOKIE_SESION in r.headers.get("set-cookie", "")
     with web_ctx.sesiones() as db:
         u = db.query(Usuario).filter_by(apple_sub="web.sub.1").one()

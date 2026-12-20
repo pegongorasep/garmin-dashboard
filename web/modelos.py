@@ -707,6 +707,29 @@ class BoletoApple(Base):
     usada_en: Mapped[datetime | None] = mapped_column(default=None)
 
 
+class RegistroPendiente(Base):
+    """A sign-in that WOULD create an account, parked until the person answers «¿Es tu primera vez?» (web/registro_nuevo.py).
+    The identity is already verified (emailed code entered, or Google/Apple token checked); `token_hash` is set when it is.
+    `usuario_id` is filled once «soy nuevo» created the account; `usado_en` once it is spent (created or attached to an old account)."""
+    __tablename__ = "registros_pendientes"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    token_hash: Mapped[str | None] = mapped_column(sa.String(64), unique=True, default=None)
+    metodo: Mapped[str] = mapped_column(sa.String(10))   # correo | google | apple
+    correo: Mapped[str] = mapped_column(sa.String(320), index=True)
+    sub: Mapped[str | None] = mapped_column(sa.String(255), default=None)
+    invitacion_hash: Mapped[str | None] = mapped_column(sa.String(64), default=None)
+    reglas: Mapped[bool] = mapped_column(default=False, server_default=sa.false())
+    desde_app: Mapped[bool] = mapped_column(default=False, server_default=sa.false())
+    codigo_hash: Mapped[str | None] = mapped_column(sa.String(64), default=None)   # email method: the code is pending until verified
+    intentos: Mapped[int] = mapped_column(default=0, server_default="0")
+    verificado_en: Mapped[datetime | None] = mapped_column(default=None)
+    tiene_cuenta_en: Mapped[datetime | None] = mapped_column(default=None)   # «Ya tengo cuenta» chosen: attaching is now allowed
+    creado: Mapped[datetime] = mapped_column(default=ahora)
+    expira: Mapped[datetime] = mapped_column()
+    usado_en: Mapped[datetime | None] = mapped_column(default=None)
+    usuario_id: Mapped[int | None] = mapped_column(default=None)
+
+
 class Fusion(Base):
     """A merge of two accounts (web/fusion.py): `absorbida_id` was folded into `queda_id`. `movido` lists exactly what moved (emails,
     subs, devices, group memberships), so `fusion.deshacer` can reverse it. Nothing is ever deleted by a merge."""

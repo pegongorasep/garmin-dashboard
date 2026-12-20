@@ -22,6 +22,15 @@ sealed class Resultado<out T> {
 
 data class Sesion(val valor: String, val nuevo: Boolean)
 
+/**
+ * Answer of a sign-in call: a session, or `Nueva` = this sign-in would create an account, so the app opens [url]
+ * (`/cuenta/nueva/<token>`, «¿Es tu primera vez?») in a WebView (docs/CONTRATO_APP.md, `nuevo_ok`).
+ */
+sealed class Entrada {
+    data class Con(val sesion: Sesion) : Entrada()
+    data class Nueva(val url: String) : Entrada()
+}
+
 /** Lo que el servidor calcula de una salida guardada. `tipo` es «caminar» o «correr». */
 data class SalidaServidor(
     val distanciaM: Double,
@@ -81,16 +90,20 @@ class ApiApp(private val base: String, private val transporte: Transporte) {
 
     /** Pide el código por correo. El servidor siempre contesta 200. */
     fun pedirCodigo(correo: String, idioma: String): Resultado<Unit> =
-        llamar("POST", "/api/app/codigo", JSONObject().put("correo", correo).put("idioma", idioma)) { j ->
+        llamar("POST", "/api/app/codigo", JSONObject().put("correo", correo).put("idioma", idioma).put("nuevo_ok", true)) { j ->
             // Only a confirmed {"ok": true} counts as sent; any other 2xx body is not a success.
             if (j.optBoolean("ok", false)) Unit else null
         }
 
-    fun entrar(correo: String, codigo: String): Resultado<Sesion> =
-        llamar("POST", "/api/app/entrar", JSONObject().put("correo", correo).put("codigo", codigo), ::sesionDe)
+    fun entrar(correo: String, codigo: String): Resultado<Entrada> =
+        llamar("POST", "/api/app/entrar", JSONObject().put("correo", correo).put("codigo", codigo).put("nuevo_ok", true), ::entradaDe)
 
-    fun google(idToken: String, nonce: String): Resultado<Sesion> =
-        llamar("POST", "/api/app/google", JSONObject().put("id_token", idToken).put("nonce", nonce), ::sesionDe)
+    fun google(idToken: String, nonce: String): Resultado<Entrada> =
+        llamar("POST", "/api/app/google", JSONObject().put("id_token", idToken).put("nonce", nonce).put("nuevo_ok", true), ::entradaDe)
+
+    /** End of the «¿Es tu primera vez?» flow: trades the one-use `liga` of `/app/listo?c=` for the session. */
+    fun liga(liga: String): Resultado<Sesion> =
+        llamar("POST", "/api/app/liga", JSONObject().put("liga", liga), ::sesionDe)
 
     /** Guarda una salida (cookie `sesion` en el transporte). Idempotente por `id`. */
     fun guardarSalida(cuerpo: JSONObject): Resultado<SalidaServidor> =
@@ -208,6 +221,15 @@ class ApiApp(private val base: String, private val transporte: Transporte) {
             val archivos = LinkedHashMap<String, String>()
             for (k in a.keys()) archivos[k] = a.optString(k)
             return PaqueteMonito(hash, archivos)
+        }
+
+        /** `{estado: "nuevo", url}` (only a path of `/cuenta/nueva/`) or a normal `{sesion, nuevo}`. */
+        fun entradaDe(j: JSONObject): Entrada? {
+            if (j.optString("estado") == "nuevo") {
+                val url = j.optString("url")
+                return if (url.startsWith("/cuenta/nueva/")) Entrada.Nueva(url) else null
+            }
+            return sesionDe(j)?.let { Entrada.Con(it) }
         }
 
         fun sesionDe(j: JSONObject): Sesion? {

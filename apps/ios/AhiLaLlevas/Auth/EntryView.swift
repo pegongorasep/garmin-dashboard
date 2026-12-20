@@ -9,6 +9,8 @@ struct EntryView: View {
     @ObservedObject private var settings = AppSettings.shared
     @State private var state = EntryState()
     @State private var resendingFlag = false
+    /// The sign-in would create an account: the site's «¿Es tu primera vez?» page, shown over this screen until it ends.
+    @State private var questionURL: URL?
     @FocusState private var focus: Bool
     @Environment(\.colorScheme) private var colorScheme
     private let api = AppAPI(base: AppConfig.baseURL, transport: URLSessionTransport(
@@ -45,6 +47,11 @@ struct EntryView: View {
             .accessibilityIdentifier("entry.screen")
         }
         .preferredColorScheme(settings.colorScheme)
+        .fullScreenCover(isPresented: Binding(get: { questionURL != nil }, set: { if !$0 { questionURL = nil } })) {
+            if let url = questionURL {
+                NewAccountView(url: url, api: api, palette: p, backTitle: tr("entry.back")) { questionURL = nil }
+            }
+        }
         .onChange(of: state) { log($0) }
         .onAppear { log(state); autoDriveForSelfCheck() }
     }
@@ -125,7 +132,7 @@ struct EntryView: View {
         let (email, code) = (state.trimmedEmail, state.code)
         Task {
             let r = await api.enter(email: email, code: code)
-            if let s = state.signedIn(r, bad: .code) { AppModel.shared.signIn(s) }
+            handle(state.signedIn(r, bad: .code))
         }
     }
 
@@ -136,9 +143,7 @@ struct EntryView: View {
             case .ok(let nonce):
                 switch await GoogleLogin.requestToken(nonce: nonce) {
                 case .token(let t):
-                    if let s = state.signedIn(await api.google(idToken: t, nonce: nonce), bad: .google) {
-                        AppModel.shared.signIn(s)
-                    }
+                    handle(state.signedIn(await api.google(idToken: t, nonce: nonce), bad: .google))
                 case .cancelled: state.googleEnded(cancelled: true)
                 case .failed: state.googleEnded(cancelled: false)
                 }
@@ -154,14 +159,21 @@ struct EntryView: View {
             case .ok(let nonce):
                 switch await AppleLogin.requestToken(hashedNonce: AppAPI.sha256Hex(nonce)) {
                 case .token(let t):
-                    if let s = state.signedIn(await api.apple(identityToken: t, nonce: nonce), bad: .apple) {
-                        AppModel.shared.signIn(s)
-                    }
+                    handle(state.signedIn(await api.apple(identityToken: t, nonce: nonce), bad: .apple))
                 case .cancelled: state.appleEnded(cancelled: true)
                 case .failed: state.appleEnded(cancelled: false)
                 }
             case let r: state.failed(r, bad: .apple)
             }
+        }
+    }
+
+    /// A session signs in; «would create an account» opens the question page (nothing is created before the person answers).
+    private func handle(_ outcome: EntryOutcome?) {
+        switch outcome {
+        case .session(let s): AppModel.shared.signIn(s)
+        case .newAccount(let path): questionURL = NewAccountHandoff.questionURL(path: path, base: AppConfig.baseURL)
+        case nil: break
         }
     }
 

@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% from "componentes.html" import boton, campo %}
+{% block titulo %}{{ t("nuevo.titulo_pagina") }}{% endblock %}
+{% block contenido %}
+<h1 class="pag-t">{{ t("nuevo.entrar_titulo") }}</h1>
+<p>{{ t("nuevo.entrar_texto") }}</p>
+{% if web %}
+{% if settings.google_client_id %}{{ boton(t("comun.continuar_google"), href="/entrar/google") }}{% endif %}
+{% if settings.apple_services_id %}{% with texto=t("comun.continuar_apple"), href="/entrar/apple" %}{% include "_boton_apple.html" %}{% endwith %}{% endif %}
+{% if settings.google_client_id or settings.apple_services_id %}<p class="pag-s">{{ t("comun.o_correo") }}</p>{% endif %}
+{% endif %}
+<form class="pila" method="post" action="/entrar" data-un-envio>
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="existente" value="1">
+  {{ campo(t("nuevo.correo_viejo"), "correo", tipo="email", requerido=True, extra={"autocomplete": "email", "autofocus": true}) }}
+  {{ boton(t("entrar.mandar_codigo"), tipo="submit") }}
+</form>
+{% if not web %}<p class="pag-s">{{ t("nuevo.entrar_app") }}</p>{% endif %}
+<p><a href="/cuenta/nueva/{{ token }}">{{ t("nuevo.volver") }}</a></p>
+{% endblock %}
+{% block scripts %}{% endblock %}

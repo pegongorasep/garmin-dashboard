@@ -66,6 +66,8 @@ class EntradaAcciones(
     val googleDisponible: Boolean,
     val pedirGoogle: suspend (nonce: String) -> GoogleResultado,
     val alEntrar: (Sesion) -> Unit,
+    /** The sign-in would create an account: open the site's «¿Es tu primera vez?» page (path from the server). */
+    val alNueva: (String) -> Unit,
 )
 
 @Composable
@@ -94,9 +96,12 @@ fun Entrada(acc: EntradaAcciones) {
 
     suspend fun <T> enIo(f: () -> T): T = withContext(Dispatchers.IO) { f() }
 
-    fun resultadoSesion(r: Resultado<Sesion>, malo: Falla) {
+    fun resultadoSesion(r: Resultado<Entrada>, malo: Falla) {
         when (r) {
-            is Resultado.Ok -> acc.alEntrar(r.valor)
+            is Resultado.Ok -> when (val e = r.valor) {
+                is Entrada.Con -> acc.alEntrar(e.sesion)
+                is Entrada.Nueva -> acc.alNueva(e.url)
+            }
             Resultado.Invalido -> falla = malo
             Resultado.Limite -> falla = Falla.LIMITE
             Resultado.Red -> falla = Falla.RED

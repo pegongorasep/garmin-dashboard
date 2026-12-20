@@ -51,6 +51,8 @@ class MainActivity : ComponentActivity() {
     private lateinit var almacen: AlmacenSesion
     private val pantalla = mutableStateOf<Pantalla?>(null)
     private val avisoNotif = mutableStateOf(false)
+    /** Absolute URL of the «¿Es tu primera vez?» page while the sign-in waits for the answer. */
+    private val urlNueva = mutableStateOf<String?>(null)
     /** Outing on disk that is not running (process died); the live one comes from SalidaCurso. */
     private val salidaPendiente = mutableStateOf<SalidaPendiente?>(null)
 
@@ -128,6 +130,10 @@ class MainActivity : ComponentActivity() {
             pedirGoogle = { nonce ->
                 GoogleLogin.pedirToken(this, BuildConfig.GOOGLE_WEB_CLIENT_ID, nonce)
             },
+            alNueva = { ruta ->
+                urlNueva.value = base.trimEnd('/') + ruta
+                pantalla.value = Pantalla.NUEVA
+            },
             alEntrar = { s ->
                 // Cuenta nueva o no, se abre la web: ella lleva sola al onboarding.
                 almacen.guardar(s.valor)
@@ -155,6 +161,10 @@ class MainActivity : ComponentActivity() {
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
+                if (pantalla.value == Pantalla.NUEVA) {   // back out of «¿Es tu primera vez?»: nothing was created
+                    pantalla.value = Pantalla.ENTRADA
+                    return
+                }
                 val w = webView
                 if (w != null && w.canGoBack()) {
                     w.goBack()
@@ -178,6 +188,15 @@ class MainActivity : ComponentActivity() {
             }
             when (pantalla.value) {
                 Pantalla.ENTRADA -> Entrada(acciones)
+                Pantalla.NUEVA -> NuevaCuenta(
+                    url = urlNueva.value ?: BuildConfig.BASE_URL,
+                    api = acciones.api,
+                    alEntrar = { s, siguiente ->
+                        if (siguiente != null) destinoAviso = BuildConfig.BASE_URL.trimEnd('/') + siguiente
+                        acciones.alEntrar(s)
+                    },
+                    alCancelar = { pantalla.value = Pantalla.ENTRADA },
+                )
                 Pantalla.WEB -> AndroidView(
                     modifier = Modifier.fillMaxSize(),
                     factory = { ctx -> crearWebView(ctx, savedInstanceState) },

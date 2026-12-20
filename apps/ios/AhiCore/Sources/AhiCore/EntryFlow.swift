@@ -66,8 +66,8 @@ public struct EntryState: Equatable {
         }
     }
 
-    /// Result of signing in; returns the session when it worked. `bad` is what a 4xx means here (`.code` or `.google`).
-    public mutating func signedIn(_ result: ApiResult<Session>, bad: EntryFailure) -> Session? {
+    /// Result of signing in; returns the outcome (a session, or «ask first» for a new account) when it worked. `bad` is what a 4xx means here (`.code` or `.google`).
+    public mutating func signedIn(_ result: ApiResult<EntryOutcome>, bad: EntryFailure) -> EntryOutcome? {
         busy = false
         switch result {
         case .ok(let s): return s

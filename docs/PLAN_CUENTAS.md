@@ -94,6 +94,7 @@ Hoy una cuenta tiene **un** correo (`usuarios.correo`) y, opcionales, `google_su
   comando con `--si` usa exactamente el mismo código, y queda anotado que lo hizo el admin.
 
 ## Por dónde entra la persona (sin autodetección)
+> **Entrada 1: construida (C4, `web/registro_nuevo.py`).** Ligada al navegador que probó la identidad; «Ya tengo cuenta» exige probar la cuenta vieja en el mismo flujo; apps con `nuevo_ok` (docs/CONTRATO_APP.md).
 1. **Al crear una cuenta** (cualquier forma: Apple, Google o correo, app o web), antes de crearla: «¿Es tu primera
    vez en Ahí la Llevas?» [Sí, soy nuevo] [Ya tengo cuenta]. «Ya tengo cuenta» → entra con lo que usaste antes →
    lo nuevo queda ligado a esa cuenta y no se crea otra. Es la que evita casi todos los duplicados.

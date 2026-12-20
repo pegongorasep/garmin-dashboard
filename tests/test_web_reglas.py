@@ -5,7 +5,7 @@ import zipfile
 
 import pytest
 
-from ayudas import csrf_de, listo
+from ayudas import codigo_de, csrf_de, listo
 from web import reglas_uso
 from web.modelos import Usuario
 
@@ -54,6 +54,10 @@ def test_el_registro_exige_la_casilla(estricta):
     assert r.status_code == 400 and not estricta.enviados
     r = anon.post("/entrar", data={"csrf": csrf_de(html), "correo": "nueva@x.com", "reglas": "on"})
     assert r.status_code == 200 and estricta.enviados
+    r = anon.post("/entrar/codigo", data={"csrf": csrf_de(html), "correo": "nueva@x.com", "codigo": codigo_de(estricta)})
+    assert r.status_code == 303   # to «¿Es tu primera vez?»; the box ticked travels with the parked registration
+    r = anon.post(r.headers["location"] + "/crear", data={"csrf": csrf_de(anon.get(r.headers["location"]).text)})
+    assert r.status_code == 303
     with estricta.sesiones() as db:
         u = db.query(Usuario).filter_by(correo="nueva@x.com").one()
         assert u.reglas_aceptadas is not None and u.reglas_version == reglas_uso.VERSION

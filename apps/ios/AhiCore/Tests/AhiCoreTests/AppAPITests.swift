@@ -15,20 +15,20 @@ final class AppAPITests: XCTestCase {
     }
     func api(_ f: Fake) -> AppAPI { AppAPI(base: "https://ahilallevas.com/", transport: f) }
     func json(_ r: HttpRequest?) -> [String: String] {
-        (try? JSONSerialization.jsonObject(with: r?.body ?? Data())) as? [String: String] ?? [:]
+        ((try? JSONSerialization.jsonObject(with: r?.body ?? Data())) as? [String: Any] ?? [:]).mapValues { "\($0)" }   // true -> "1"
     }
 
     func testEnterReadsSessionAndNew() async {
         let f = Fake(200, #"{"sesion":"abc","nuevo":true}"#)
         let r = await api(f).enter(email: "a@b.com", code: "123456")
-        XCTAssertEqual(r, .ok(Session(value: "abc", isNew: true)))
+        XCTAssertEqual(r, .ok(.session(Session(value: "abc", isNew: true))))
         XCTAssertEqual(f.last?.url, "https://ahilallevas.com/api/app/entrar")
         XCTAssertEqual(f.last?.method, "POST")
-        XCTAssertEqual(json(f.last), ["correo": "a@b.com", "codigo": "123456"])
+        XCTAssertEqual(json(f.last), ["correo": "a@b.com", "codigo": "123456", "nuevo_ok": "1"])
     }
     func testMissingNewIsFalse() async {
         let r = await api(Fake(200, #"{"sesion":"abc"}"#)).enter(email: "a@b.com", code: "1")
-        XCTAssertEqual(r, .ok(Session(value: "abc", isNew: false)))
+        XCTAssertEqual(r, .ok(.session(Session(value: "abc", isNew: false))))
     }
     func testBadCodeIs400() async {
         let r = await api(Fake(400, #"{"error":"no"}"#)).enter(email: "a@b.com", code: "1")
@@ -76,15 +76,15 @@ final class AppAPITests: XCTestCase {
         XCTAssertEqual(f.last?.method, "GET"); XCTAssertNil(f.last?.body)
         let g = Fake(200, #"{"sesion":"s","nuevo":false}"#)
         _ = await api(g).google(idToken: "tok", nonce: "n1")
-        XCTAssertEqual(json(g.last), ["id_token": "tok", "nonce": "n1"])
+        XCTAssertEqual(json(g.last), ["id_token": "tok", "nonce": "n1", "nuevo_ok": "1"])
         XCTAssertEqual(g.last?.url, "https://ahilallevas.com/api/app/google")
     }
     func testAppleSendsRawNonceAndTokenAndHashIsHex() async {
         let f = Fake(200, #"{"sesion":"s","nuevo":true}"#)
         let r = await api(f).apple(identityToken: "tok", nonce: "n1")
-        XCTAssertEqual(r, .ok(Session(value: "s", isNew: true)))
+        XCTAssertEqual(r, .ok(.session(Session(value: "s", isNew: true))))
         XCTAssertEqual(f.last?.url, "https://ahilallevas.com/api/app/apple")
-        XCTAssertEqual(json(f.last), ["identity_token": "tok", "nonce": "n1"])
+        XCTAssertEqual(json(f.last), ["identity_token": "tok", "nonce": "n1", "nuevo_ok": "1"])
         XCTAssertEqual(AppAPI.sha256Hex("abc"), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
     }
     func testCodeRequestSendsEmailAndLanguage() async {
@@ -92,7 +92,7 @@ final class AppAPITests: XCTestCase {
         let r = await api(f).requestCode(email: "a@b.com", language: "es")
         XCTAssertEqual(r, .ok(true))
         XCTAssertEqual(f.last?.url, "https://ahilallevas.com/api/app/codigo")
-        XCTAssertEqual(json(f.last), ["correo": "a@b.com", "idioma": "es"])
+        XCTAssertEqual(json(f.last), ["correo": "a@b.com", "idioma": "es", "nuevo_ok": "1"])
     }
 }
 
@@ -125,7 +125,7 @@ final class EntryFlowTests: XCTestCase {
         _ = s.begin(); XCTAssertNil(s.signedIn(.invalid, bad: .code)); XCTAssertEqual(s.failure, .code)
         _ = s.begin(); XCTAssertNil(s.signedIn(.invalid, bad: .google)); XCTAssertEqual(s.failure, .google)
         _ = s.begin(); XCTAssertNil(s.signedIn(.limit, bad: .code)); XCTAssertEqual(s.failure, .limit)
-        _ = s.begin(); XCTAssertEqual(s.signedIn(.ok(Session(value: "v", isNew: false)), bad: .code)?.value, "v")
+        _ = s.begin(); XCTAssertEqual(s.signedIn(.ok(.session(Session(value: "v", isNew: false))), bad: .code), .session(Session(value: "v", isNew: false)))
     }
     func testGoogleCancelIsSilentAndFailureShowsMessage() {
         var s = EntryState(); _ = s.begin(); s.googleEnded(cancelled: true)
@@ -158,7 +158,7 @@ final class EntryFailureMappingTests: XCTestCase {
         XCTAssertEqual(s.step, .code); XCTAssertFalse(s.resent); XCTAssertEqual(s.failure, .offline)
     }
     func testSignInFailuresMapAndNeverSignIn() {
-        let cases: [(ApiResult<Session>, EntryFailure)] = [
+        let cases: [(ApiResult<EntryOutcome>, EntryFailure)] = [
             (.offline, .offline), (.timeout, .timeout), (.server, .server), (.network, .server), (.invalid, .code), (.limit, .limit)]
         for (result, want) in cases {
             var s = EntryState(); _ = s.begin()
@@ -175,5 +175,53 @@ final class EntryFailureMappingTests: XCTestCase {
         var s = EntryState(); _ = s.begin()
         s.failed(ApiResult<String>.offline, bad: .google)
         XCTAssertEqual(s.failure, .offline); XCTAssertFalse(s.busy)
+    }
+}
+
+final class NewAccountTests: XCTestCase {
+    private let base = "https://ahilallevas.com"
+    func api(_ f: AppAPITests.Fake) -> AppAPI { AppAPI(base: "https://ahilallevas.com/", transport: f) }
+    typealias Fake = AppAPITests.Fake
+
+    func testStateNuevoGivesTheQuestionPath() async {
+        let f = Fake(200, #"{"estado":"nuevo","url":"/cuenta/nueva/abc"}"#)
+        let r149 = await api(f).enter(email: "a@b.com", code: "1")
+        XCTAssertEqual(r149, .ok(.newAccount(path: "/cuenta/nueva/abc")))
+        let r842 = await api(f).google(idToken: "t", nonce: "n")
+        XCTAssertEqual(r842, .ok(.newAccount(path: "/cuenta/nueva/abc")))
+        let r445 = await api(f).apple(identityToken: "t", nonce: "n")
+        XCTAssertEqual(r445, .ok(.newAccount(path: "/cuenta/nueva/abc")))
+    }
+    func testOnlyAPathUnderCuentaNuevaIsAccepted() async {
+        let a: ApiResult<EntryOutcome> = await api(Fake(200, #"{"estado":"nuevo","url":"https://evil.example/x"}"#)).enter(email: "a@b.com", code: "1")
+        let b: ApiResult<EntryOutcome> = await api(Fake(200, #"{"estado":"nuevo"}"#)).enter(email: "a@b.com", code: "1")
+        XCTAssertEqual(a, .server); XCTAssertEqual(b, .server)
+    }
+    func testHandoffTradesTheLigaForTheSession() async {
+        let f = Fake(200, #"{"sesion":"s2","nuevo":true}"#)
+        let h = await api(f).handoff(liga: "L1")
+        XCTAssertEqual(h, .ok(Session(value: "s2", isNew: true)))
+        XCTAssertEqual(f.last?.url, "https://ahilallevas.com/api/app/liga")
+        XCTAssertEqual(try? JSONSerialization.jsonObject(with: f.last?.body ?? Data()) as? [String: String], ["liga": "L1"])
+        let bad: ApiResult<Session> = await api(Fake(400, "{}")).handoff(liga: "L1")
+        XCTAssertEqual(bad, .invalid)
+    }
+    func testHandoffPageParsing() {
+        XCTAssertEqual(NewAccountHandoff.parse("\(base)/app/listo?c=abc-_1", base: base), NewAccountHandoff(liga: "abc-_1", next: nil))
+        XCTAssertEqual(NewAccountHandoff.parse("\(base)/app/listo?c=abc&next=%2Fcuenta%2Fformas", base: base)?.next, "/cuenta/formas")
+        XCTAssertNil(NewAccountHandoff.parse("\(base)/app/listo?c=abc&next=/admin", base: base)?.next)
+    }
+    func testHandoffRejectsAnythingElse() {
+        XCTAssertNil(NewAccountHandoff.parse("https://evil.example/app/listo?c=abc", base: base))
+        XCTAssertNil(NewAccountHandoff.parse("\(base)/app/listo", base: base))
+        XCTAssertNil(NewAccountHandoff.parse("\(base)/app/listo?c=", base: base))
+        XCTAssertNil(NewAccountHandoff.parse("\(base)/otra?c=abc", base: base))
+        XCTAssertNil(NewAccountHandoff.parse("\(base)/app/listo?c=a%20b", base: base))
+        XCTAssertNil(NewAccountHandoff.parse(nil, base: base))
+    }
+    func testQuestionURL() {
+        XCTAssertEqual(NewAccountHandoff.questionURL(path: "/cuenta/nueva/abc", base: "https://ahilallevas.com/")?.absoluteString,
+                       "https://ahilallevas.com/cuenta/nueva/abc")
+        XCTAssertNil(NewAccountHandoff.questionURL(path: "/admin", base: base))
     }
 }

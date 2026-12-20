@@ -4,7 +4,7 @@ from fastapi.responses import RedirectResponse
 
 from dashboard import i18n
 
-from . import auth, demo_mundo, oauth, onboarding, reglas_uso
+from . import auth, demo_mundo, oauth, onboarding, registro_nuevo, reglas_uso
 from .deps import actual, formulario, get_db, pagina_suspendida, poner_sesion, render
 from .modelos import Invitacion, Usuario
 from .privacidad import VERSION_AVISO
@@ -41,11 +41,22 @@ def entrar_form(request: Request, usuario=Depends(actual)):
 @router.post("/entrar")
 def entrar(request: Request, form=Depends(formulario), db=Depends(get_db)):
     correo_in = str(form.get("correo", ""))
-    if request.app.state.settings.exigir_reglas and form.get("reglas") != "on":   # the sign-up checkbox (browsers enforce it too)
+    solo_existente = form.get("existente") == "1"   # «Ya tengo cuenta» (web/registro_nuevo.py): never a new address, no checkbox
+    if request.app.state.settings.exigir_reglas and form.get("reglas") != "on" and not solo_existente:   # the sign-up checkbox (browsers enforce it too)
         return render(request, "entrar.html", status=400, error=request.state.t("reg.err_casilla"))
     limite = request.app.state.__dict__.setdefault("limite_codigos_ip", auth.LimitePorIp())
-    if limite.permite(auth.ip_de(request)):   # registro abierto: si el correo no tiene cuenta se crea
-        u = auth.crear_o_buscar(db, correo_in)
+    if limite.permite(auth.ip_de(request)):
+        correo = auth.normalizar_correo(correo_in)
+        u = auth.buscar_por_correo(db, correo)
+        if u is None and not solo_existente and auth.correo_valido(correo):
+            if registro_nuevo.preguntar(correo):   # a new address: the code waits in a parked registration, nothing is created yet
+                cfg = request.app.state.settings
+                codigo = registro_nuevo.pedir_codigo(db, cfg.secret_key, correo, reglas=form.get("reglas") == "on")
+                if codigo:
+                    request.app.state.enviar(cfg, correo, i18n.t("correo.codigo_asunto", request.state.idioma),
+                                             i18n.t("correo.codigo_texto", request.state.idioma, codigo=codigo))
+            else:
+                u = auth.crear_o_buscar(db, correo)   # test accounts keep the instant sign-up
         if u:
             if form.get("reglas") == "on":
                 reglas_uso.aceptar_si_nueva(db, u)
@@ -62,11 +73,17 @@ def entrar_codigo(request: Request, form=Depends(formulario), usuario=Depends(ac
             resp = RedirectResponse(oauth.destino_login(request.cookies.get(oauth.COOKIE_VOLVER, ""), onboarding.completo(db, usuario)), 303)
             resp.delete_cookie(oauth.COOKIE_VOLVER, path="/")
             return resp
+        token = registro_nuevo.gastar_codigo(db, request.app.state.settings.secret_key, correo_in, str(form.get("codigo", "")))
+        if token:   # right code for an address with no account: ask «¿Es tu primera vez?» before creating anything
+            resp = RedirectResponse(f"/cuenta/nueva/{token}", 303)
+            registro_nuevo._cookie(resp, token, request.app.state.settings)
+            return resp
         return render(request, "entrar.html", status=400, mensaje=request.state.t("entrar.mensaje_liga"),
                       correo=auth.normalizar_correo(correo_in), error=request.state.t("entrar.codigo_mal"))
     if u.suspendido is not None:
         return pagina_suspendida(request)
-    resp = RedirectResponse(oauth.destino_login(request.cookies.get(oauth.COOKIE_VOLVER, ""), onboarding.completo(db, u)), 303)
+    normal = oauth.destino_login(request.cookies.get(oauth.COOKIE_VOLVER, ""), onboarding.completo(db, u))
+    resp = registro_nuevo.vincular(db, request, u, normal) or RedirectResponse(normal, 303)   # «Ya tengo cuenta»: attach the parked identity
     poner_sesion(resp, auth.crear_sesion(db, u), request.app.state.settings)
     resp.delete_cookie(oauth.COOKIE_VOLVER, path="/")
     return resp
@@ -113,7 +130,16 @@ def invitacion(request: Request, token: str, form=Depends(formulario), usuario=D
         return render(request, "invitacion.html", status=400, nota=None, token=token, error=request.state.t("invitacion.correo_invalido"))
     if request.app.state.settings.exigir_reglas and form.get("reglas") != "on":
         return render(request, "invitacion.html", status=400, nota=None, token=token, error=request.state.t("reg.err_casilla"))
-    u = auth.aceptar_invitacion(db, token, correo_in) or auth.buscar_por_correo(db, correo_in)
+    correo = auth.normalizar_correo(correo_in)
+    u = auth.buscar_por_correo(db, correo)
+    if u is None and registro_nuevo.preguntar(correo):   # a new address: the invitation is spent only after «Sí, soy nuevo»
+        cfg = request.app.state.settings
+        codigo = registro_nuevo.pedir_codigo(db, cfg.secret_key, correo, invitacion=token, reglas=form.get("reglas") == "on")
+        if codigo:
+            request.app.state.enviar(cfg, correo, i18n.t("correo.codigo_asunto", request.state.idioma),
+                                     i18n.t("correo.codigo_texto", request.state.idioma, codigo=codigo))
+    elif u is None:
+        u = auth.aceptar_invitacion(db, token, correo_in)   # test accounts keep the instant sign-up
     if u:
         if form.get("reglas") == "on":
             reglas_uso.aceptar_si_nueva(db, u)

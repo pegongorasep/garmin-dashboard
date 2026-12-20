@@ -58,10 +58,14 @@ def verify_identity_token(token: str, keys: dict, raw_nonce: str, audience: str 
     return c
 
 
-def user_from_apple(db, claims: dict) -> Usuario | None:
+WOULD_CREATE = "would_create"   # returned by `user_from_apple(create=False)` when the sign-in would create an account
+
+
+def user_from_apple(db, claims: dict, create: bool = True) -> Usuario | None | str:
     """The account of this Apple identity: by `sub`, else by the verified email (linking it), else a new one
     (open sign-up). None when it cannot be done (no usable email for a new person, or the email belongs to an account
-    already linked to another Apple identity). The email may be a private-relay address; that is fine."""
+    already linked to another Apple identity). The email may be a private-relay address; that is fine.
+    With `create=False` it never creates: it returns WOULD_CREATE instead (the caller asks «¿Es tu primera vez?», web/registro_nuevo.py)."""
     sub = str(claims["sub"])
     existing = db.scalar(select(Usuario).where(Usuario.apple_sub == sub, Usuario.borrado.is_(None), Usuario.fusionada_en.is_(None)))
     if existing is not None:
@@ -73,6 +77,8 @@ def user_from_apple(db, claims: dict) -> Usuario | None:
     u = auth.buscar_por_correo(db, email)
     if u is not None and u.apple_sub:
         return None
+    if u is None and not create:
+        return WOULD_CREATE
     if u is None:
         u = auth.crear_o_buscar(db, email)
         if u is None:

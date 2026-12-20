@@ -3,7 +3,7 @@ from datetime import timedelta
 
 
 from web.modelos import Invitacion, Subida, Usuario, ahora
-from ayudas import csrf_de, listo
+from ayudas import codigo_de, csrf_de, listo
 
 
 def admin_listo(ctx):
@@ -99,6 +99,8 @@ def test_la_invitacion_usada_pasa_a_ya_usadas_con_su_correo(web_ctx):
     nuevo = web_ctx.cliente()
     assert nuevo.post(f"/invitacion/{token}", data={"csrf": csrf_de(nuevo.get(f"/invitacion/{token}").text),
                                                      "correo": "luis@x.com"}).status_code == 200
+    url = nuevo.post("/entrar/codigo", data={"csrf": csrf_de(nuevo.get("/entrar").text), "correo": "luis@x.com", "codigo": codigo_de(web_ctx)}).headers["location"]
+    assert nuevo.post(url + "/crear", data={"csrf": csrf_de(nuevo.get(url).text)}).status_code == 303   # «Sí, soy nuevo»
     t = cl.get("/admin").text
     assert "Revocar" not in t and "No hay invitaciones pendientes." in t
     assert "Ya usadas" in t and "para Luis · luis@x.com · entró el" in t

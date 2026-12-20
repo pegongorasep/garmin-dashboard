@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% from "componentes.html" import boton, aviso %}
+{% block titulo %}{{ t("nuevo.titulo_pagina") }}{% endblock %}
+{% block contenido %}
+<h1 class="pag-t">{{ t("nuevo.titulo") }}</h1>
+<p class="pag-s">{{ t("nuevo.entraste", via=via) }}</p>
+<form class="pila" method="post" action="/cuenta/nueva/{{ token }}/crear" data-un-envio>
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  {{ boton(t("nuevo.soy_nuevo"), tipo="submit") }}
+</form>
+<form class="pila" method="post" action="/cuenta/nueva/{{ token }}/tengo">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  {{ boton(t("nuevo.ya_tengo"), "sec", tipo="submit") }}
+</form>
+<p class="pag-s">{{ t("nuevo.explicacion") }}</p>
+{% endblock %}
+{% block scripts %}{% endblock %}

@@ -14,6 +14,21 @@ class InicioTest {
         assertEquals(Pantalla.WEB, Inicio.pantallaInicial("abc"))
     }
 
+    @Test fun listoLeeLaLigaYElDestinoPermitido() {
+        assertEquals(Inicio.Listo("abc-_1", null), Inicio.listo("$base/app/listo?c=abc-_1", base))
+        assertEquals(Inicio.Listo("abc", "/cuenta/formas"), Inicio.listo("$base/app/listo?c=abc&next=%2Fcuenta%2Fformas", base))
+        assertEquals(null, Inicio.listo("$base/app/listo?c=abc&next=/admin", base)?.siguiente)   // next only from the allow-list
+    }
+
+    @Test fun listoRechazaLoQueNoEsLaPaginaDeEntregaDelSitio() {
+        assertEquals(null, Inicio.listo("https://malo.example/app/listo?c=abc", base))
+        assertEquals(null, Inicio.listo("$base/app/listo", base))
+        assertEquals(null, Inicio.listo("$base/app/listo?c=", base))
+        assertEquals(null, Inicio.listo("$base/otra?c=abc", base))
+        assertEquals(null, Inicio.listo("$base/app/listo?c=a%20b", base))
+        assertEquals(null, Inicio.listo(null, base))
+    }
+
     @Test fun cookieAppMarcaAndroidYVersion() {
         val c = Inicio.cookieApp("1.2", base)
         assertTrue(c.startsWith("ahi_app=android/1.2;") && c.contains("HttpOnly") && c.contains("Secure"))

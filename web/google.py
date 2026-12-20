@@ -67,17 +67,24 @@ def verificar_id_token(token: str, settings, jwks: dict, nonce: str) -> dict:
 router = APIRouter()
 
 
-def usuario_de_google(db, sub: str, correo: str, existente, invitacion: str = "") -> tuple[Usuario | None, str]:
+NUEVO = "nuevo"   # second value of `usuario_de_google` when the sign-in would create an account and `crear` is False
+
+
+def usuario_de_google(db, sub: str, correo: str, existente, invitacion: str = "", crear: bool = True, invitacion_hash: str = "") -> tuple[Usuario | None, str]:
     """La cuenta de quien entró con Google (por `sub`, por correo, con invitación, o nueva: registro abierto) y le guarda el `sub`.
-    (None, clave i18n del rechazo) si no se puede. Lo usan la web (`vuelta`) y la app nativa (`app_nativa`)."""
+    (None, clave i18n del rechazo) si no se puede. Lo usan la web (`vuelta`) y la app nativa (`app_nativa`).
+    With `crear=False` nothing is created: when the sign-in would create an account it answers (None, NUEVO) so the caller can ask
+    «¿Es tu primera vez?» (web/registro_nuevo.py); `registro_nuevo` itself calls with `crear=True` once the person said so."""
     u = existente or auth.buscar_por_correo(db, correo)
     if u is not None and existente is None:
         if u.google_sub:   # esa cuenta ya tiene otra cuenta de Google
             return None, "google.cuenta_otra"
         u.google_sub = sub
         db.commit()
-    if u is None and invitacion:
-        u = auth.aceptar_invitacion(db, invitacion, correo)
+    if u is None and not crear:
+        return None, NUEVO
+    if u is None and (invitacion or invitacion_hash):
+        u = auth.aceptar_invitacion_hash(db, invitacion_hash or auth.hash_token(invitacion), correo)
         if u is not None:
             u.google_sub = sub
             db.commit()
@@ -157,13 +164,21 @@ def vuelta(request: Request, state: str = "", code: str = "", error: str = "",
         resp.delete_cookie(COOKIE, path="/entrar/google")
         return resp
 
-    u, clave = usuario_de_google(db, sub, correo, existente, c.get("i", ""))
+    from . import registro_nuevo   # (imports this module)
+    u, clave = usuario_de_google(db, sub, correo, existente, c.get("i", ""), crear=not registro_nuevo.preguntar(correo))
+    if clave == NUEVO:   # would create an account: ask «¿Es tu primera vez?» first (unless this IS the «Ya tengo cuenta» flow)
+        if registro_nuevo.en_curso(request, db) is not None:
+            return rechazo(request, "nuevo.no_encontrada")
+        resp = registro_nuevo.parar(request, db, "google", correo, sub, c.get("i", ""))
+        resp.delete_cookie(COOKIE, path="/entrar/google")
+        return resp
     if u is None:
         return rechazo(request, clave)
     if u.suspendido is not None:
         return pagina_suspendida(request)
 
-    resp = RedirectResponse(oauth.destino_login(request.cookies.get(oauth.COOKIE_VOLVER, ""), onboarding.completo(db, u)), 303)
+    normal = oauth.destino_login(request.cookies.get(oauth.COOKIE_VOLVER, ""), onboarding.completo(db, u))
+    resp = registro_nuevo.vincular(db, request, u, normal) or RedirectResponse(normal, 303)
     poner_sesion(resp, auth.crear_sesion(db, u), settings)
     resp.delete_cookie(oauth.COOKIE_VOLVER, path="/")
     resp.delete_cookie(COOKIE, path="/entrar/google")

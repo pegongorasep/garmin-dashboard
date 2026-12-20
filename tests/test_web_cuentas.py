@@ -11,6 +11,12 @@ def liga_nueva(ctx, correo) -> str:
         return "/entrar/liga/" + auth.crear_liga(db, auth.buscar_por_correo(db, correo))
 
 
+def soy_nuevo(cl, r):
+    """The code was right for an address with no account: answer «Sí, soy nuevo» (web/registro_nuevo.py)."""
+    assert r.status_code == 303 and r.headers["location"].startswith("/cuenta/nueva/")
+    return cl.post(r.headers["location"] + "/crear", data={"csrf": csrf_de(cl.get(r.headers["location"]).text)})
+
+
 def test_invitacion_de_un_solo_uso(web_ctx):
     with web_ctx.sesiones() as db:
         token = auth.crear_invitacion(db, None, "Adrián")
@@ -21,8 +27,9 @@ def test_invitacion_de_un_solo_uso(web_ctx):
     r = post(cl, f"/invitacion/{token}", correo="Nuevo@Ejemplo.com")
     assert auth.MENSAJE_LIGA in r.text
     assert len(web_ctx.enviados) == 1 and web_ctx.enviados[0][0] == "nuevo@ejemplo.com"
+    assert soy_nuevo(cl, con_codigo(cl, "nuevo@ejemplo.com", codigo_de(web_ctx))).status_code == 303   # spent after «Sí, soy nuevo»
     # segunda vez: ya no sirve
-    assert "ya se usó" in cl.get(f"/invitacion/{token}").text
+    assert "ya se usó" in web_ctx.cliente().get(f"/invitacion/{token}").text
     otro = web_ctx.cliente()
     r = otro.post(f"/invitacion/{token}", data={"csrf": csrf_de(otro.get("/entrar").text), "correo": "otro@ejemplo.com"})
     assert r.status_code == 400
@@ -62,9 +69,13 @@ def test_correo_nuevo_crea_cuenta_y_entra(web_ctx):
     cl = web_ctx.cliente()
     post(cl, "/entrar", correo="Nuevo@Ejemplo.com")
     with web_ctx.sesiones() as db:
-        assert auth.buscar_por_correo(db, "nuevo@ejemplo.com") is not None
+        assert auth.buscar_por_correo(db, "nuevo@ejemplo.com") is None   # nothing is created before «¿Es tu primera vez?»
     r = cl.post("/entrar/codigo", data={"csrf": csrf_de(cl.get("/entrar").text), "correo": "nuevo@ejemplo.com", "codigo": codigo_de(web_ctx)})
+    assert r.status_code == 303 and r.headers["location"].startswith("/cuenta/nueva/")
+    r = cl.post(r.headers["location"] + "/crear", data={"csrf": csrf_de(cl.get(r.headers["location"]).text)})
     assert r.status_code == 303 and auth.COOKIE_SESION in r.headers["set-cookie"]
+    with web_ctx.sesiones() as db:
+        assert auth.buscar_por_correo(db, "nuevo@ejemplo.com") is not None
 
 
 def test_correo_invalido_no_crea_ni_manda(web_ctx):
@@ -274,7 +285,7 @@ def test_invitacion_mas_codigo_crea_la_cuenta(web_ctx):
         token = auth.crear_invitacion(db, None)
     cl = web_ctx.cliente()
     post(cl, f"/invitacion/{token}", correo="nuevo@x.com")
-    r = con_codigo(cl, "nuevo@x.com", codigo_de(web_ctx))
+    r = soy_nuevo(cl, con_codigo(cl, "nuevo@x.com", codigo_de(web_ctx)))
     assert r.status_code == 303
     with web_ctx.sesiones() as db:
         assert auth.buscar_por_correo(db, "nuevo@x.com") is not None
@@ -318,7 +329,7 @@ def test_doble_envio_de_la_invitacion(web_ctx):
         token = auth.crear_invitacion(db, None)
     cl = web_ctx.cliente()
     post(cl, f"/invitacion/{token}", correo="nuevo2@x.com")
-    con_codigo(cl, "nuevo2@x.com", codigo_de(web_ctx))
+    soy_nuevo(cl, con_codigo(cl, "nuevo2@x.com", codigo_de(web_ctx)))
     # con sesión de esa cuenta: GET y POST de la invitación ya usada van a /
     assert cl.get(f"/invitacion/{token}").status_code == 303
     r = cl.post(f"/invitacion/{token}", data={"csrf": csrf_de(cl.get("/entrar/liga/x").text), "correo": "nuevo2@x.com"})

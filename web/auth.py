@@ -64,7 +64,14 @@ def invitacion_vigente(db: Session, token: str) -> Invitacion | None:
 def aceptar_invitacion(db: Session, token: str, correo: str) -> Usuario | None:
     """Crea la cuenta y gasta la invitación. None si la invitación no vale o el correo ya tiene cuenta
     (en ese caso la invitación NO se gasta)."""
-    inv = invitacion_vigente(db, token)
+    return aceptar_invitacion_hash(db, hash_token(token), correo)
+
+
+def aceptar_invitacion_hash(db: Session, token_hash: str, correo: str) -> Usuario | None:
+    """Same as `aceptar_invitacion`, from the invitation's stored hash (a parked registration keeps only the hash)."""
+    inv = db.get(Invitacion, token_hash)
+    if inv is not None and (inv.usada_en is not None or inv.expira < ahora()):
+        inv = None
     correo = normalizar_correo(correo)
     if inv is None or not correo_valido(correo) or buscar_por_correo(db, correo):
         return None

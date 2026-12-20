@@ -6,6 +6,7 @@ import jwt
 from cryptography.hazmat.primitives.asymmetric import rsa
 
 from web import auth
+from tests.ayudas import csrf_de
 from tests.test_web_cuentas import crear_usuario, entrar
 
 LLAVE = rsa.generate_private_key(public_exponent=65537, key_size=2048)
@@ -40,6 +41,13 @@ def vuelta(cl, estado, code="c"):
     return cl.get("/entrar/google/vuelta", params={"state": estado, "code": code})
 
 
+def crear_nuevo(cl, r):
+    """The sign-in would create an account: answer «Sí, soy nuevo» (web/registro_nuevo.py)."""
+    assert r.status_code == 303 and r.headers["location"].startswith("/cuenta/nueva/")
+    url = r.headers["location"]
+    return cl.post(url + "/crear", data={"csrf": csrf_de(cl.get(url).text)})
+
+
 def inv(ctx):
     with ctx.sesiones() as db:
         return auth.crear_invitacion(db, None)
@@ -57,7 +65,7 @@ def test_invitacion_mas_google_crea_cuenta(web_ctx):
     activar(web_ctx)
     t = inv(web_ctx)
     cl = web_ctx.cliente()
-    r = vuelta(cl, empezar(web_ctx, cl, inv=t))
+    r = crear_nuevo(cl, vuelta(cl, empezar(web_ctx, cl, inv=t)))
     assert r.status_code == 303 and auth.COOKIE_SESION in r.headers["set-cookie"]
     with web_ctx.sesiones() as db:
         u = auth.buscar_por_correo(db, "nueva@x.com")
@@ -68,7 +76,7 @@ def test_invitacion_mas_google_crea_cuenta(web_ctx):
 def test_google_sin_invitacion_crea_la_cuenta(web_ctx):
     activar(web_ctx)
     cl = web_ctx.cliente()
-    r = vuelta(cl, empezar(web_ctx, cl))
+    r = crear_nuevo(cl, vuelta(cl, empezar(web_ctx, cl)))
     assert r.status_code == 303 and auth.COOKIE_SESION in r.headers["set-cookie"]
     with web_ctx.sesiones() as db:
         assert auth.buscar_por_correo(db, "nueva@x.com").google_sub == "sub-1"

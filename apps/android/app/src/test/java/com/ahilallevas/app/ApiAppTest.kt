@@ -20,15 +20,42 @@ class ApiAppTest {
     @Test fun entrarOkLeeSesionYNuevo() {
         val (a, f) = api(200, """{"sesion":"abc","nuevo":true}""")
         val r = a.entrar("a@b.com", "123456")
-        assertEquals(Resultado.Ok(Sesion("abc", true)), r)
+        assertEquals(Resultado.Ok(Entrada.Con(Sesion("abc", true))), r)
         assertEquals("https://ahilallevas.com/api/app/entrar", f.url)
         assertEquals("POST", f.metodo)
         assertTrue(f.cuerpo!!.contains("\"codigo\":\"123456\""))
     }
 
+    @Test fun nuevoOkSeAnunciaEnLasLlamadasDeEntrada() {
+        val (a, f) = api(200, """{"ok":true}""")
+        a.pedirCodigo("a@b.com", "es")
+        assertTrue(f.cuerpo!!.contains("\"nuevo_ok\":true"))
+        val (b, g) = api(200, """{"sesion":"s","nuevo":false}""")
+        b.entrar("a@b.com", "123456")
+        assertTrue(g.cuerpo!!.contains("\"nuevo_ok\":true"))
+        b.google("t", "n")
+        assertTrue(g.cuerpo!!.contains("\"nuevo_ok\":true"))
+    }
+
+    @Test fun estadoNuevoDaLaPaginaDeLaPregunta() {
+        val (a, _) = api(200, """{"estado":"nuevo","url":"/cuenta/nueva/abc"}""")
+        assertEquals(Resultado.Ok(Entrada.Nueva("/cuenta/nueva/abc")), a.entrar("a@b.com", "1"))
+        // only a path of /cuenta/nueva/ is accepted: anything else is an error, never a URL to open
+        assertEquals(Resultado.Servidor, api(200, """{"estado":"nuevo","url":"https://malo.example/x"}""").first.google("t", "n"))
+        assertEquals(Resultado.Servidor, api(200, """{"estado":"nuevo"}""").first.entrar("a@b.com", "1"))
+    }
+
+    @Test fun ligaCambiaLaLigaPorLaSesion() {
+        val (a, f) = api(200, """{"sesion":"s2","nuevo":true}""")
+        assertEquals(Resultado.Ok(Sesion("s2", true)), a.liga("L1"))
+        assertEquals("https://ahilallevas.com/api/app/liga", f.url)
+        assertTrue(f.cuerpo!!.contains("\"liga\":\"L1\""))
+        assertEquals(Resultado.Invalido, api(400, """{"error":"no"}""").first.liga("L1"))
+    }
+
     @Test fun nuevoFaltanteEsFalso() {
         val (a, _) = api(200, """{"sesion":"abc"}""")
-        assertEquals(Resultado.Ok(Sesion("abc", false)), a.entrar("a@b.com", "1"))
+        assertEquals(Resultado.Ok(Entrada.Con(Sesion("abc", false))), a.entrar("a@b.com", "1"))
     }
 
     @Test fun codigoMaloEs400() {
