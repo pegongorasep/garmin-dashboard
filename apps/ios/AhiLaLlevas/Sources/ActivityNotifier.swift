@@ -43,3 +43,13 @@ final class NotificationDelegate: NSObject, UNUserNotificationCenterDelegate {
         completionHandler([.banner, .list, .sound])
     }
 }
+
+extension NotificationDelegate {
+    /// A tap on any notification (APNs push or the local «Llegó tu corrida»): a push carries `url`; the local one has none.
+    func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
+                                withCompletionHandler completionHandler: @escaping () -> Void) {
+        let url = PushRegistration.url(from: response.notification.request.content.userInfo)
+        Task { @MainActor in PushManager.open(url: url) }
+        completionHandler()
+    }
+}

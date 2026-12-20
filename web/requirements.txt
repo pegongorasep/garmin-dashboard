@@ -8,6 +8,7 @@ jinja2==3.1.6
 python-multipart==0.0.36
 itsdangerous==2.2.0
 httpx==0.29.0
+h2==4.4.1   # HTTP/2 for APNs (web/push.py)
 pyjwt[crypto]==2.15.1
 cryptography==51.0.1
 mcp==2.3.0

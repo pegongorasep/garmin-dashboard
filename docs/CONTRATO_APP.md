@@ -34,7 +34,7 @@ Android: `PuenteJs.kt` (`conectarReloj` -> `sources/ConnectActivity.kt`; `idioma
 ## 3. App → servidor (API JSON en `/api/app/`, `web/app_nativa.py`)
 
 - Entrada: `GET nonce`, `POST codigo`, `POST entrar`, `POST google` (`POST apple` en iOS) → `{sesion, nuevo}`.
-- Push: `POST/DELETE dispositivo` (token FCM).
+- Push: `POST/DELETE dispositivo`. Android: `{token_fcm, plataforma: "android"}`. iOS (APNs directo, sin Firebase): `{token_apns (hex), plataforma: "ios", entorno: "production"|"sandbox"}` (sandbox = builds de Debug; el servidor guarda `ios-dev`); el DELETE lleva `{token_apns}`. La app lo manda al iniciar sesión y cuando el token o el entorno cambian, y lo borra al cerrar sesión.
 - Monito (S3, `web/app_monito.py`): `GET monito` (cookie `sesion`; 401 `{"error":"sesion"}` sin ella) -> `{hash}` barato (sin bytes de la foto). Con `?bajar=1` ->
   `{hash, archivos: {nombre: texto}, foto: data URL|null, reloj: bool, zonas: [{id, nombre, viste: [ids de cosa]}], zona_inicial: id|null}`. `archivos` = `monito_salida.html`,
   `monito_salida.js`, `corredor.js`, `vestuario.js`, `tokens.css` (los mismos de `site/`) y `monito_datos.js` (generado: `window.AHI_MONITO_DATA = {foto, reloj, zonas, zona_inicial};`).
@@ -61,7 +61,8 @@ App use (S4, Android; iOS must mirror): on app open (after session) and when an 
 
 ## 4. Servidor → app
 
-- Push FCM: `notification {title, body}` + `data {url, tipo, tag}`; al tocarlo la app abre `url` en el WebView.
+- Push FCM (Android): `notification {title, body}` + `data {url, tipo, tag}`; al tocarlo la app abre `url` en el WebView.
+- Push APNs (iOS, `web/push.py`; secretos `APNS_KEY`, `APNS_KEY_ID`, `APNS_TEAM_ID`, vacíos = sin APNs): `{aps: {alert: {title, body}, sound, thread-id: tag}, url, tipo, tag}`, topic `com.ahilallevas.app`, JWT ES256. La app abre `url` en el WebView (solo rutas del sitio, `PushRules.destination`) y muestra el aviso también con la app abierta. Un token muerto (410, `BadDeviceToken`, `Unregistered`) borra la fila.
 
 ## 5. No es contrato, pero la app debe cumplirlo (si no, la web se ve mal)
 

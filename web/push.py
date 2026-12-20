@@ -184,6 +184,7 @@ class Envio:
     endpoint: str
     cabeceras: dict
     cuerpo: bytes
+    apns: bool = False  # iOS: HTTP/2 to APNs, the JWT is already in the headers
     fcm: bool = False   # N3: el token de acceso se pone al mandar (en el hilo del envío), no al preparar
 
 
@@ -219,8 +220,24 @@ def _uno_fcm(cliente: httpx.Client, e: Envio) -> int | None:
     return 401 if r.status_code == 403 else r.status_code
 
 
+def _uno_apns(cliente: httpx.Client, e: Envio) -> int | None:
+    """APNs. Returns 404 when the token is dead (410, or 400 BadDeviceToken, or 400/410 Unregistered), which deletes the row."""
+    r = cliente.post(e.endpoint, content=e.cuerpo, headers=e.cabeceras)
+    razon = ""
+    if r.status_code in (400, 410):
+        try:
+            razon = str(r.json().get("reason", ""))
+        except ValueError:
+            razon = ""
+    if r.status_code == 410 or razon in APNS_RAZONES_BORRAR:
+        return 404
+    return 401 if r.status_code == 403 else r.status_code
+
+
 def _uno(cliente: httpx.Client, e: Envio) -> int | None:
     try:
+        if e.apns:
+            return _uno_apns(cliente, e)
         if e.fcm:
             return _uno_fcm(cliente, e)
         return cliente.post(e.endpoint, content=e.cuerpo, headers=e.cabeceras).status_code
@@ -235,7 +252,7 @@ def mandar_http(envios: list[Envio]) -> list[int | None]:
         return []
     pool = ThreadPoolExecutor(max_workers=min(len(envios), MAX_POR_PERSONA))
     try:
-        with httpx.Client(follow_redirects=False, timeout=TOPE_S) as cliente:
+        with httpx.Client(follow_redirects=False, timeout=TOPE_S, http2=any(e.apns for e in envios)) as cliente:
             futuros = [pool.submit(_uno, cliente, e) for e in envios]
             wait(futuros, timeout=TOPE_S)
             return [f.result() if f.done() else None for f in futuros]
@@ -300,7 +317,7 @@ def notificar_varios(db, settings, avisos: list, mandar=None) -> int:
         muertos = [d for (destinos, _), cs in zip(preparados, resultado) for d, c in zip(destinos, cs) if c in _ESTADOS_BORRAR]
         if muertos:
             db.execute(delete(SuscripcionPush).where(SuscripcionPush.id.in_([d[1] for d in muertos if d[0] == "web"])))
-            db.execute(delete(Dispositivo).where(Dispositivo.id.in_([d[1] for d in muertos if d[0] == "fcm"])))
+            db.execute(delete(Dispositivo).where(Dispositivo.id.in_([d[1] for d in muertos if d[0] in ("fcm", "apns")])))
             db.commit()
         return sum(1 for cs in resultado for c in cs if c is not None and 200 <= c < 300)
     except Exception as e:   # noqa: BLE001
@@ -340,7 +357,9 @@ def puede_recibir(db, usuario, tipo: str, settings=None) -> bool:
         return False
     if db.scalars(_vigentes(usuario.id).limit(1)).first() is not None:
         return True
-    return (settings is None or bool(settings.fcm_proyecto)) and db.scalars(_vigentes_fcm(usuario.id).limit(1)).first() is not None
+    if settings is not None and not (settings.fcm_proyecto or settings.apns_activo):
+        return False
+    return db.scalars(_vigentes_fcm(usuario.id).limit(1)).first() is not None
 
 
 def _preparar(db, settings, a: Aviso):
@@ -359,8 +378,13 @@ def _preparar(db, settings, a: Aviso):
     destinos = [d for d in destinos if d[1] not in malos]
     if malos:
         db.execute(delete(SuscripcionPush).where(SuscripcionPush.id.in_(malos)))
-    if settings.fcm_proyecto:
-        destinos += [("fcm", f.id, f.plataforma, f.token, None) for f in db.execute(_vigentes_fcm(uid)).scalars().all()]
+    if settings.fcm_proyecto or settings.apns_activo:
+        for f in db.execute(_vigentes_fcm(uid)).scalars().all():
+            if f.plataforma in APNS_HOSTS:
+                if settings.apns_activo:
+                    destinos.append(("apns", f.id, f.plataforma, f.token, None))
+            elif settings.fcm_proyecto:
+                destinos.append(("fcm", f.id, f.plataforma, f.token, None))
     if not destinos:
         db.commit()
         return None
@@ -378,6 +402,13 @@ def _preparar(db, settings, a: Aviso):
 
     envios = []
     for clase, _, endpoint, p256dh, auth in destinos:
+        if clase == "apns":
+            try:
+                envios.append(_envio_apns(settings, endpoint, p256dh, a, payload))
+            except Exception as e:   # noqa: BLE001  (bad key: that device is skipped)
+                log.warning("push: armar el envío de APNs (%s)", type(e).__name__)
+                envios.append(None)
+            continue
         if clase == "fcm":
             envios.append(_envio_fcm(settings, endpoint, p256dh, titulo, cuerpo, a, payload))
             continue
@@ -405,9 +436,49 @@ def _envio_fcm(settings, plataforma: str, token: str, titulo: str, cuerpo: str, 
                  json.dumps({"message": msg}, ensure_ascii=False).encode(), fcm=True)
 
 
+# --- APNs (iOS, directo, sin Firebase) ---
+
+APNS_TOPIC = "com.ahilallevas.app"
+APNS_HOSTS = {"ios": "https://api.push.apple.com", "ios-dev": "https://api.sandbox.push.apple.com"}
+APNS_RAZONES_BORRAR = ("BadDeviceToken", "Unregistered", "DeviceTokenNotForTopic")
+VIDA_JWT_APNS_S = 50 * 60   # Apple wants a fresh token every 20-60 min
+_HEX_RE = re.compile(r"[0-9a-fA-F]{20,200}")
+_candado_apns = threading.Lock()
+_jwt_apns: dict = {"clave": None, "valor": "", "vence": 0.0}
+
+
+def jwt_apns(settings, ahora_ts: float | None = None) -> str:
+    """ES256 provider token (kid = key id, iss = team id), cached ~50 min per (key, key id, team)."""
+    t = time.time() if ahora_ts is None else ahora_ts
+    clave = (settings.apns_key, settings.apns_key_id, settings.apns_team_id)
+    with _candado_apns:
+        if _jwt_apns["clave"] == clave and t < _jwt_apns["vence"]:
+            return _jwt_apns["valor"]
+        valor = jwt.encode({"iss": settings.apns_team_id, "iat": int(t)}, settings.apns_key, algorithm="ES256",
+                           headers={"kid": settings.apns_key_id})
+        _jwt_apns.update(clave=clave, valor=valor, vence=t + VIDA_JWT_APNS_S)
+        return valor
+
+
+def _envio_apns(settings, plataforma: str, token: str, a: Aviso, payload: bytes) -> Envio | None:
+    """APNs alert: `aps` {alert, sound, thread-id} plus the custom keys `url`, `tipo`, `tag` (the app opens `url`). None if it cannot be sent."""
+    if plataforma not in APNS_HOSTS or not _HEX_RE.fullmatch(token or ""):
+        return None
+    d = json.loads(payload)
+    tag = d.get("tag", "")
+    aps = {"alert": {"title": d["titulo"], "body": d["cuerpo"]}, "sound": "default", **({"thread-id": tag} if tag else {})}
+    cuerpo = json.dumps({"aps": aps, "url": d["url"], "tipo": d.get("tipo", ""), "tag": tag}, ensure_ascii=False, separators=(",", ":")).encode()
+    ttl = TTL_URGENTE_S if a.urgente else TTL_S
+    cab = {"authorization": f"bearer {jwt_apns(settings)}", "apns-topic": APNS_TOPIC, "apns-push-type": "alert",
+           "apns-priority": "10" if a.urgente else "5", "apns-expiration": str(int(time.time()) + ttl), "content-type": "application/json",
+           **({"apns-collapse-id": tag[:64]} if tag else {})}
+    return Envio(f"{APNS_HOSTS[plataforma]}/3/device/{token}", cab, cuerpo, apns=True)
+
+
 # --- dispositivos nativos ---
 
-PLATAFORMAS = ("android", "ios")
+# "ios-dev" = an iOS device registered with a sandbox APNs token (debug builds); "ios" = production APNs.
+PLATAFORMAS = ("android", "ios", "ios-dev")
 
 
 def registrar_dispositivo(db, usuario_id: int, sesion_id: str, token: str, plataforma: str) -> None:

@@ -65,6 +65,17 @@ public struct AppAPI {
         HttpRequest(method: "POST", url: base + "/api/app/actividades", body: body)
     }
 
+    /// Registers this phone's APNs token (`POST /api/app/dispositivo`); `environment` = "production" | "sandbox".
+    public func deviceRequest(token: String, environment: String) -> HttpRequest {
+        post("/api/app/dispositivo", ["token_apns": token, "plataforma": "ios", "entorno": environment])
+    }
+
+    /// Removes it on sign-out (`DELETE /api/app/dispositivo`).
+    public func deleteDeviceRequest(token: String) -> HttpRequest {
+        HttpRequest(method: "DELETE", url: base + "/api/app/dispositivo",
+                    body: try? JSONSerialization.data(withJSONObject: ["token_apns": token], options: [.sortedKeys]))
+    }
+
     private func post(_ path: String, _ fields: [String: String]) -> HttpRequest {
         HttpRequest(method: "POST", url: base + path,
                     body: try? JSONSerialization.data(withJSONObject: fields, options: [.sortedKeys]))

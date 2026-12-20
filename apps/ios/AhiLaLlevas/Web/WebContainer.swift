@@ -80,8 +80,14 @@ final class WebViewController: UIViewController {
 
         // The app marker cookie goes in before the first load, on every start (contract section 1).
         setAppCookie { [weak self] in
-            guard let self, let url = URL(string: self.base) else { return }
+            guard let self, let url = PushManager.takePending() ?? URL(string: self.base) else { return }
             self.webView.load(URLRequest(url: url))
+        }
+        NotificationCenter.default.addObserver(forName: PushManager.opened, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, let url = PushManager.takePending() else { return }
+                self.webView.load(URLRequest(url: url))
+            }
         }
     }
 

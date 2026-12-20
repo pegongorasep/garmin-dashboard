@@ -21,11 +21,13 @@ final class AppModel: ObservableObject {
         SessionStore.save(s.value)
         session = s.value
         screen = .web
+        PushManager.start()
     }
 
     /// Deletes the saved session and the web's cookies, then shows the entry screen.
     func signOut() {
         guard screen == .web else { return }
+        if let session { PushManager.unregister(session: session) }   // while the session still works
         Sources.disconnect()   // the next person on this phone starts with nothing connected
         SessionStore.delete()
         session = nil

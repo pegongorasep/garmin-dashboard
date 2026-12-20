@@ -216,7 +216,9 @@ def registrar_dispositivo(request: Request, db=Depends(get_db)):
     if u is None:
         return _sin_sesion()
     d = _json(request)
-    token, plataforma = d.get("token_fcm"), d.get("plataforma")
+    token, plataforma = d.get("token_apns") or d.get("token_fcm"), d.get("plataforma")
+    if plataforma == "ios" and d.get("entorno") == "sandbox":
+        plataforma = "ios-dev"   # iOS debug builds get sandbox APNs tokens (docs/CONTRATO_APP.md)
     if not isinstance(token, str) or not 20 <= len(token) <= 500 or plataforma not in push.PLATAFORMAS:
         return _error()
     push.registrar_dispositivo(db, u.id, auth.hash_token(request.cookies.get(auth.COOKIE_SESION)), token, plataforma)
@@ -228,7 +230,8 @@ def quitar_dispositivo(request: Request, db=Depends(get_db)):
     u = _dueno(request, db)
     if u is None:
         return _sin_sesion()
-    token = _json(request).get("token_fcm")
+    d = _json(request)
+    token = d.get("token_apns") or d.get("token_fcm")
     if not isinstance(token, str) or not token:
         return _error()
     push.quitar_dispositivo(db, u.id, token)

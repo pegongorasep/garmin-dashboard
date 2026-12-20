@@ -141,6 +141,9 @@ jobs:
           fi
           # Leer la hoja de InBody con Haiku (CSV/Excel/PDF con texto no la necesitan): el secreto vive en Secret Manager
           SECRETOS="${SECRETOS},ANTHROPIC_API_KEY=ANTHROPIC_API_KEY:latest"
+          # APNs (iOS push, directo): the .p8 key lives in Secret Manager; the ids are not secret
+          SECRETOS="${SECRETOS},APNS_KEY=APNS_KEY:latest"
+          VARS="${VARS},APNS_KEY_ID=K43YV36C7K,APNS_TEAM_ID=8S9257SG3Q"
           gcloud run deploy "${SERVICIO}" \
             --project "${{ vars.GCP_PROYECTO }}" --region "${REGION}" --image "${IMAGEN}" \
             --min-instances 0 --max-instances 1 --memory 512Mi \
@@ -161,5 +164,5 @@ jobs:
             --command python --args="-m,web.cli,--help" \
             --memory 512Mi --max-retries 0 \
             --service-account "servidor-web@${{ vars.GCP_PROYECTO }}.iam.gserviceaccount.com" \
-            --set-secrets "SECRET_KEY=SECRET_KEY:latest,DATABASE_URL=DATABASE_URL:latest" \
-            --set-env-vars "${JOB_VARS}"
+            --set-secrets "SECRET_KEY=SECRET_KEY:latest,DATABASE_URL=DATABASE_URL:latest,APNS_KEY=APNS_KEY:latest" \
+            --set-env-vars "${JOB_VARS},APNS_KEY_ID=K43YV36C7K,APNS_TEAM_ID=8S9257SG3Q"
