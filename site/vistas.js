@@ -142,9 +142,8 @@ function confirmarSalir(ev) {
   if (menuAbierto) ponerMenu(false, false);
   const d = grupoDialogo(T("sitio.salir.titulo"), [h("p", {}, T("sitio.salir.texto")), h("div", { class: "botones" },
     DS.boton(T("sitio.salir.si"), { onclick: async (e) => {
-      e.currentTarget.disabled = true;
-      try { await fetch("/salir", { method: "POST", credentials: "same-origin", body: new URLSearchParams({ csrf }) }); } catch (_) { /* sin red: la página de entrada lo dirá */ }
-      location.assign("/");   // sin sesión carga la entrada, que avisa a la app nativa (sesionCerrada)
+      const res = await accion(e.currentTarget, () => fetchRed("/salir", { method: "POST", credentials: "same-origin", body: new URLSearchParams({ csrf }) }));
+      if (res.ok) location.assign("/");   // sin sesión carga la entrada, que avisa a la app nativa (sesionCerrada)
     } }),
     DS.boton(T("sitio.ds.cancelar"), { variante: "sec", onclick: () => d.close() }))]);
 }
@@ -235,10 +234,8 @@ function pintarEncabezado() {
   av.hidden = !lista.length;
   const csrf = $("app").dataset.csrf;
   const cerrar = (a) => async (caja) => {   // ✕ «Entendido»: solo InBody (lo decide Python con `cerrable`)
-    try {
-      const r = await fetch(`/historial/${a.id}/visto`, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ csrf }) });
-      if (!r.ok) return;
-    } catch (e) { return; }
+    const res = await accion(null, () => fetchRed(`/historial/${a.id}/visto`, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ csrf }) }), { clave: `visto-${a.id}` });
+    if (!res.ok) return;
     caja.style.height = `${caja.offsetHeight}px`;   // colapsa suave: alto → 0, luego se quita
     caja.classList.add("cerrando");
     requestAnimationFrame(() => { caja.style.height = "0px"; });

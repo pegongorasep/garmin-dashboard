@@ -38,13 +38,12 @@ function chatCuerpo(campos) {
   return f;
 }
 async function chatPost(url, campos, extra = {}) {
-  const r = await fetch(url, { method: "POST", headers: { Accept: "application/json" }, ...extra, body: chatCuerpo({ csrf: chatCsrf(), ...campos }) });
-  let j = null;
-  try { j = await r.json(); } catch (e) { /* sin cuerpo */ }
-  if (!r.ok) { const e = new Error((j && j.error) || ""); e.status = r.status; throw e; }
-  return j;
+  const foto = Object.values(campos).some((v) => typeof Blob !== "undefined" && v instanceof Blob);
+  const r = await fetchRed(url, { method: "POST", headers: { Accept: "application/json" }, ...extra, body: chatCuerpo({ csrf: chatCsrf(), ...campos }) }, foto ? 60000 : ESPERA_RED_MS);
+  if (!r.ok) throw await falloHttp(r);   // the server's own text (`error`) when it sent one, else offline / timeout / server error
+  try { return await r.json(); } catch (e) { return null; }
 }
-const chatTextoError = (e, clave) => (e && e.status && e.message ? e.message : T(clave));
+const chatTextoError = (e, clave) => textoError(e, clave);
 
 /** ¿La lista va pegada al final? Con el panel escondido no se puede medir: vale lo último que se midió (`alFondo`). */
 const chatCerca = (S) => (!S.lista || S.panel.hidden || !S.lista.clientHeight ? S.alFondo !== false : S.lista.scrollHeight - S.lista.scrollTop - S.lista.clientHeight < 80);

@@ -778,8 +778,9 @@ const DS = (() => {
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
       if (!largo() || enviar.disabled) return;
-      enviar.disabled = true;
+      enviar.disabled = true; enviar.classList.add("en-espera");
       try { await onEnviar(caja.value.trim()); caja.value = ""; cuenta.textContent = `0/${max}`; } catch (err) { error.textContent = err && err.message ? err.message : ""; enviar.disabled = !largo(); }
+      enviar.classList.remove("en-espera");
     });
     const nodo = h("div", { class: "coments" }, lista, form, h("p", { class: "coments-ayuda" }, ayuda));
     nodo.pintar = ({ cargando = false, error: fallo = "", items = [] } = {}) => {
@@ -1000,11 +1001,11 @@ const DS = (() => {
     const mandar = async () => {
       const texto = campo.value.trim();
       if ((!texto && !adjunto) || enviando) return;
-      enviando = true; enviar.disabled = true; error.textContent = "";
+      enviando = true; enviar.disabled = true; enviar.classList.add("en-espera"); error.textContent = "";
       const aEnviar = fichasMenciones(texto);
       if (adjunto) { enviar.title = enviar.ariaLabel = foto.subiendo; if (adjuntar) adjuntar.disabled = true; pintarPrevia(); }
       try { await onEnviar(aEnviar, adjunto ? adjunto.blob : null); campo.value = ""; recordados.clear(); cierraMenu(); adjunto = null; } catch (err) { error.textContent = err && err.message ? err.message : ""; }
-      enviando = false; enviar.title = enviar.ariaLabel = enviarTxt; if (adjuntar) adjuntar.disabled = false; pintarPrevia(); ajustar(); campo.focus();
+      enviando = false; enviar.classList.remove("en-espera"); enviar.title = enviar.ariaLabel = enviarTxt; if (adjuntar) adjuntar.disabled = false; pintarPrevia(); ajustar(); campo.focus();
     };
     // Menciones: `miembros` ([{id, nombre, foto}] o función que los da) abre el menú al teclear «@» (al inicio o tras un espacio). Se recuerda {nombre -> id}; al enviar, cada «@Nombre» intacto pasa a «@{id}».
     const recordados = new Map();

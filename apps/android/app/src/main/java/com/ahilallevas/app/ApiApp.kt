@@ -12,8 +12,12 @@ sealed class Resultado<out T> {
     object Invalido : Resultado<Nothing>()
     /** 429: demasiados intentos. */
     object Limite : Resultado<Nothing>()
-    /** Sin internet o servidor caído. */
+    /** Sin internet (no se pudo conectar). */
     object Red : Resultado<Nothing>()
+    /** El servidor no contestó a tiempo. */
+    object Tiempo : Resultado<Nothing>()
+    /** El servidor contestó con un error (5xx) o con algo ilegible. */
+    object Servidor : Resultado<Nothing>()
 }
 
 data class Sesion(val valor: String, val nuevo: Boolean)
@@ -150,20 +154,22 @@ class ApiApp(private val base: String, private val transporte: Transporte) {
     ): Resultado<T> {
         val r = try {
             transporte.enviar(metodo, base.trimEnd('/') + ruta, cuerpo?.toString())
+        } catch (e: java.net.SocketTimeoutException) {
+            return Resultado.Tiempo
         } catch (e: java.io.IOException) {
             return Resultado.Red
         }
         return when {
             r.codigo == 429 -> Resultado.Limite
             r.codigo in 400..499 -> Resultado.Invalido
-            r.codigo !in 200..299 -> Resultado.Red
+            r.codigo !in 200..299 -> Resultado.Servidor
             else -> {
                 val v = try {
                     leer(if (r.cuerpo.isBlank()) JSONObject() else JSONObject(r.cuerpo))
                 } catch (e: org.json.JSONException) {
                     null
                 }
-                if (v == null) Resultado.Red else Resultado.Ok(v)
+                if (v == null) Resultado.Servidor else Resultado.Ok(v)
             }
         }
     }

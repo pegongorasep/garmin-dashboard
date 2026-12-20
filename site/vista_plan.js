@@ -236,28 +236,27 @@ function abrirRepetirRetomar(inicial = null) {
   const cuerpo = d.querySelector(".dl-cuerpo");
   d.addEventListener("close", () => d.remove());
   const error = (txt) => cuerpo.replaceChildren(h("p", { class: "nota", role: "alert" }, txt), DS.boton(T("sitio.plan.rr_no"), { variante: "sec", onclick: () => d.close() }));
-  const aplicar = async (a) => {
-    try {
-      const body = new URLSearchParams({ csrf: app.dataset.csrf });
-      if (a.semana != null) body.set("semana", String(a.semana));
-      const r = await fetch(a.url, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body });
-      if (r.ok) location.reload(); else error(T("sitio.plan.rr_error"));
-    } catch (e) { error(T("sitio.plan.rr_error")); }
+  const aplicar = async (a, boton) => {
+    const body = new URLSearchParams({ csrf: app.dataset.csrf });
+    if (a.semana != null) body.set("semana", String(a.semana));
+    const res = await accion(boton, () => fetchRed(a.url, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body }),
+      { alFallar: (r) => { error(r.texto || T("sitio.plan.rr_error")); return true; } });
+    if (res.ok) location.reload();
   };
   const previa = async (accion, semana) => {
     cuerpo.replaceChildren(h("p", { class: "nota" }, T("sitio.plan.rr_cargando")));
     try {
       const q = new URLSearchParams({ accion, ...(semana != null ? { semana: String(semana) } : {}) });
-      const r = await fetch(`${u.propuesta_url}?${q}`, { headers: { Accept: "application/json" } });
+      const r = await fetchRed(`${u.propuesta_url}?${q}`, { headers: { Accept: "application/json" } });
       const resp = await r.json();
       if (!r.ok) return error(resp.error || T("sitio.plan.rr_error"));
       cuerpo.replaceChildren(
         ...(resp.aviso ? [DS.aviso({ clase: "warn", simbolo: "!", texto: resp.aviso })] : []),
         ...(resp.texto ? [h("p", { class: "nota" }, resp.texto)] : []),
         tarjetaPlan(resp.plan, { titulo: [T("sitio.plan.rr_propuesta"), resp.plan.calendario_titulo].filter(Boolean).join(" · "), sel: seleccionNueva(resp.plan), clase: "" }),
-        h("div", { class: "botones" }, DS.boton(T("sitio.plan.rr_aplicar"), { onclick: () => aplicar(resp.aplicar) }),
+        h("div", { class: "botones" }, DS.boton(T("sitio.plan.rr_aplicar"), { onclick: (ev) => aplicar(resp.aplicar, ev && ev.currentTarget) }),
           DS.boton(T("sitio.plan.rr_no"), { variante: "sec", onclick: () => d.close() })));
-    } catch (e) { error(T("sitio.plan.rr_error")); }
+    } catch (e) { error(e.tipo ? e.message : T("sitio.plan.rr_error")); }
   };
   // Una sola pregunta, y cada opción dice cuándo empieza. Python manda solo lo que aplica (`repetir_esta`, `repetir_pasada`, `retomar_opciones`).
   const esta = u.repetir_esta, pasada = u.repetir_pasada, antes = u.retomar_opciones || [];

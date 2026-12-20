@@ -17,6 +17,98 @@ function T(clave, vars) {
   if (t === undefined) t = clave;
   return vars ? t.replace(/\{(\w+)\}/g, (m, k) => (vars[k] === undefined ? m : vars[k])) : t;
 }
+/* ---- Acciones que hablan con el servidor: espera visible, un solo toque a la vez y un resultado claro ----
+   fetchRed(url, opts): fetch con tiempo límite (~15 s); si no hay respuesta lanza un Error con `tipo` ("offline" | "timeout" | "red") y el texto ya traducido.
+   textoFallo(tipo, status, mensaje): el texto para la persona (offline, timeout, server error o el mensaje del servidor).
+   accion(boton, hacer, {exito, clave, alFallar}): pone el botón en espera, bloquea toques repetidos, y avisa el éxito o el motivo del fallo. */
+const ESPERA_RED_MS = 15000;
+/** Classifies a failure. `err` = exception from fetch (or null), `status` = HTTP status (or 0), `enLinea` = navigator.onLine, `mensaje` = text the server sent. -> { tipo, texto } */
+function clasificarFallo({ err = null, status = 0, enLinea = true, mensaje = "" } = {}) {
+  if (err && err.tipo) return { tipo: err.tipo, texto: err.message };
+  if (err) {
+    const tipo = enLinea === false ? "offline" : err.name === "AbortError" || err.name === "TimeoutError" ? "timeout" : "red";
+    return { tipo, texto: textoFallo(tipo, 0, "") };
+  }
+  const tipo = status >= 500 ? "servidor" : "mensaje";
+  return { tipo, texto: textoFallo(tipo, status, mensaje) };
+}
+function textoFallo(tipo, status, mensaje) {
+  if (tipo === "offline") return T("sitio.red.offline");
+  if (tipo === "timeout") return T("sitio.red.timeout");
+  if (tipo === "red") return T("sitio.red.red");
+  if (tipo === "servidor") return T("sitio.red.servidor", { codigo: String(status || "") });
+  return mensaje || T("sitio.red.fallo", { codigo: String(status || "") });
+}
+async function fetchRed(url, opts = {}, ms = ESPERA_RED_MS) {
+  if (typeof navigator !== "undefined" && navigator.onLine === false) { const e = new Error(textoFallo("offline")); e.tipo = "offline"; throw e; }
+  const ctl = typeof AbortController === "function" ? new AbortController() : null;
+  const reloj = ctl ? setTimeout(() => ctl.abort(), ms) : null;
+  try {
+    return await fetch(url, ctl ? { ...opts, signal: ctl.signal } : opts);
+  } catch (err) {
+    const c = clasificarFallo({ err, enLinea: typeof navigator === "undefined" ? true : navigator.onLine });
+    const e = new Error(c.texto); e.tipo = c.tipo; throw e;
+  } finally { if (reloj) clearTimeout(reloj); }
+}
+/** The text the server sent in a failed response ({error|texto|mensaje}), "" if none. Reads a clone: the body stays available. */
+async function mensajeDe(resp) {
+  try { const j = await (typeof resp.clone === "function" ? resp.clone() : resp).json(); return String((j && (j.error || j.texto || j.mensaje)) || ""); } catch (e) { return ""; }
+}
+/** The Error to throw for a failed (not ok) response: `message` = what to tell the person (server text, or "server error"), plus `status` and `tipo`. */
+async function falloHttp(resp) {
+  const c = clasificarFallo({ status: resp.status, mensaje: await mensajeDe(resp) });
+  const e = new Error(c.texto);
+  e.status = resp.status; e.tipo = c.tipo;
+  return e;
+}
+/** The text to show for a caught error: its own (offline, timeout, server) when it has a `tipo`, else the screen's generic text `clave`. */
+const textoError = (e, clave) => (e && e.tipo && e.message ? e.message : T(clave));
+/** Short message at the bottom of the screen (role=alert for failures). Replaces the previous one. */
+function avisarAccion(texto, malo) {
+  if (typeof document === "undefined" || !document.body) return;
+  const viejo = document.getElementById("toast-accion");
+  if (viejo) viejo.remove();
+  const el = document.createElement("div");
+  el.id = "toast-accion";
+  el.className = `toast ${malo ? "malo" : "bien"}`;
+  el.setAttribute("role", malo ? "alert" : "status");
+  el.textContent = texto;
+  document.body.append(el);
+  setTimeout(() => el.remove(), malo ? 6000 : 2500);
+}
+const ACCIONES_EN_VUELO = new Set();
+/** Runs `hacer()` (returns a Response, or anything else = success) with the button busy and repeat taps ignored.
+ *  Returns { ok, resp, json, tipo, texto } and never throws. Failures show a message unless `alFallar(res)` returns true (the caller shows its own).
+ *  `exito` = text shown after success when nothing else visible changes. `clave` blocks repeats when there is no button. */
+async function accion(boton, hacer, { exito = "", clave = null, alFallar = null } = {}) {
+  const k = clave || boton;
+  if (k && ACCIONES_EN_VUELO.has(k)) return { ok: false, tipo: "ocupado", texto: "" };
+  if (k) ACCIONES_EN_VUELO.add(k);
+  const antes = boton ? !!boton.disabled : false;
+  if (boton) { boton.classList.add("en-espera"); boton.disabled = true; boton.setAttribute("aria-busy", "true"); }
+  let res;
+  try {
+    const r = await hacer();
+    if (r && typeof r === "object" && typeof r.ok === "boolean") {
+      if (r.ok) {
+        let json = null;
+        try { json = await (typeof r.clone === "function" ? r.clone() : r).json(); } catch (e) { /* sin cuerpo JSON */ }
+        res = { ok: true, resp: r, json };
+      } else {
+        const c = clasificarFallo({ status: r.status, mensaje: await mensajeDe(r) });
+        res = { ok: false, resp: r, ...c };
+      }
+    } else res = { ok: true, resp: null, json: r };
+  } catch (err) {
+    res = { ok: false, resp: null, ...clasificarFallo({ err, enLinea: typeof navigator === "undefined" ? true : navigator.onLine }) };
+  } finally {
+    if (k) ACCIONES_EN_VUELO.delete(k);
+    if (boton) { boton.classList.remove("en-espera"); boton.disabled = antes; boton.removeAttribute("aria-busy"); }
+  }
+  if (!res.ok) { if (!(alFallar && alFallar(res) === true)) avisarAccion(res.texto, true); }
+  else if (exito) avisarAccion(exito, false);
+  return res;
+}
 /** "en-US" → "en"; lo que no tengamos → "es". */
 function idiomaDe(pref) {
   const b = String(pref || "").slice(0, 2).toLowerCase();

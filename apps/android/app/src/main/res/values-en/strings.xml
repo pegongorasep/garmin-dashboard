@@ -17,6 +17,8 @@
     <string name="entrada_reenviado">Code resent</string>
     <string name="entrada_cambiar_correo">Change email</string>
     <string name="entrada_error_red">No connection. Check your internet and try again.</string>
+    <string name="entrada_error_tiempo">It took too long to respond. Try again.</string>
+    <string name="entrada_error_servidor">The server had a problem. Try again in a moment.</string>
     <string name="entrada_error_codigo">The code is wrong or has expired. Ask for a new one.</string>
     <string name="entrada_error_limite">Too many attempts. Wait a few minutes and try again.</string>
     <string name="entrada_error_correo">Enter a valid email.</string>

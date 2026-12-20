@@ -40,7 +40,7 @@ class SubidaSalidaWorker(contexto: Context, params: WorkerParameters) : Coroutin
                     ),
                 )
             }
-            Resultado.Red, Resultado.Limite -> Result.retry()
+            Resultado.Red, Resultado.Tiempo, Resultado.Servidor, Resultado.Limite -> Result.retry()
             Resultado.Invalido -> Result.failure() // sesión vencida o rechazo: se reintenta al abrir la app
         }
     }

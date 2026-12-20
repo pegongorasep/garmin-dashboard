@@ -15,9 +15,9 @@ const MONITO = (() => {
   }
 
   async function enviar(ruta, campos) {   // POST de un premio (baile / mascota); devuelve la respuesta nueva de /api/monito
-    const r = await fetch(ruta, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" },
+    const r = await fetchRed(ruta, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" },
       body: new URLSearchParams({ csrf: ($("app") && $("app").dataset.csrf) || "", ...campos }) });
-    if (!r.ok) throw new Error(String(r.status));
+    if (!r.ok) throw await falloHttp(r);
     return r.json();
   }
   const SVG = (tag, at = {}, padre) => { const n = document.createElementNS("http://www.w3.org/2000/svg", tag); for (const k in at) n.setAttribute(k, at[k]); if (padre) padre.appendChild(n); return n; };
@@ -25,9 +25,9 @@ const MONITO = (() => {
   const LUGAR = { bici: { fig: -18, pet: 22 }, iguana: { fig: 16, pet: -14 } }, LUGAR_X = { fig: 14, pet: -24 };
 
   async function poner(zona, ranura, cosa) {   // POST de Ponértela / Quitártela (cosa vacía = quitar); devuelve la respuesta nueva de /api/monito
-    const r = await fetch("/api/monito/poner", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" },
+    const r = await fetchRed("/api/monito/poner", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" },
       body: new URLSearchParams({ csrf: ($("app") && $("app").dataset.csrf) || "", zona, ranura, cosa }) });
-    if (!r.ok) throw new Error(String(r.status));
+    if (!r.ok) throw await falloHttp(r);
     return r.json();
   }
 
@@ -110,13 +110,13 @@ const MONITO = (() => {
       if (x.estado === "candado" || x.mejora_de) return;   // por ganar: sin botón; una mejora siempre sigue a su base
       const aviso = h("span", { class: "mm-aviso", role: "alert" });
       const boton = DS.boton(T(x.estado === "puesta" ? "sitio.monito.quitar" : "sitio.monito.poner"), { chico: true, variante: x.estado === "puesta" ? "sec" : undefined, onclick: async () => {
-        boton.disabled = true; aviso.textContent = "";
+        boton.disabled = true; boton.classList.add("en-espera"); aviso.textContent = "";
         try {
           const nuevo = await poner(d.zona, x.ranura, x.estado === "puesta" ? "" : x.id);
           if (!vive()) return;
           detener();
           pinta(raiz, nuevo, op, x.id);
-        } catch (e) { boton.disabled = false; aviso.textContent = T("sitio.monito.error_poner"); }
+        } catch (e) { boton.disabled = false; boton.classList.remove("en-espera"); aviso.textContent = textoError(e, "sitio.monito.error_poner"); }
       } });
       acc.append(aviso, boton);
     }
@@ -155,7 +155,7 @@ const MONITO = (() => {
         if (!vive()) return;
         d.bailes = nuevo.bailes; d.baile = nuevo.baile;
         pintaBaile();
-      } catch (e) { if (vive()) frase.textContent = T("sitio.monito.baile_error"); }
+      } catch (e) { if (vive()) frase.textContent = textoError(e, "sitio.monito.baile_error"); }
     }
     pintaBaile();
 
@@ -164,13 +164,13 @@ const MONITO = (() => {
       let pick = -1;
       const msg = h("span", { class: "mm-elige-msg" }, T("sitio.monito.mascota_msg", { zona: d.titulo })), pregunta = h("span", { class: "mm-elige-q", role: "alert" });
       const si = DS.boton(T("sitio.monito.mascota_si"), { chico: true, onclick: async () => {
-        si.disabled = no.disabled = true;
+        si.disabled = no.disabled = true; si.classList.add("en-espera");
         try {
           const nuevo = await enviar("/api/monito/mascota", { zona: d.zona, opcion: d.mascota.opciones[pick].id });
           if (!vive()) return;
           detener();
           pinta(raiz, nuevo, op);
-        } catch (e) { if (vive()) { pregunta.textContent = T("sitio.monito.mascota_error"); no.disabled = false; } }
+        } catch (e) { si.classList.remove("en-espera"); if (vive()) { pregunta.textContent = textoError(e, "sitio.monito.mascota_error"); no.disabled = false; } }
       } });
       const no = DS.boton(T("sitio.monito.mascota_no"), { chico: true, variante: "sec", onclick: () => marca(-1) });
       si.disabled = no.disabled = true;

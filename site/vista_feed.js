@@ -5,9 +5,9 @@ const feedAbiertas = new Set();
 
 /** Manda (o quita) una reacción a una actividad y devuelve las reacciones nuevas. El CSRF va como campo de formulario, nunca en JSON. */
 async function feedReaccionar(it, emoji) {
-  const r = await fetch("/api/juntos/reaccionar", { method: "POST", headers: { Accept: "application/json" },
+  const r = await fetchRed("/api/juntos/reaccionar", { method: "POST", headers: { Accept: "application/json" },
     body: new URLSearchParams({ csrf: $("app").dataset.csrf || "", dueno: String(it.usuario_id), clave: it.clave, emoji }) });
-  if (!r.ok) throw new Error(String(r.status));
+  if (!r.ok) throw await falloHttp(r);
   return (await r.json()).reacciones || {};
 }
 
@@ -31,10 +31,10 @@ function feedDetalle(it) {
 
 /** Comentarios de una actividad (texto plano: el panel los pinta como nodos de texto). Se bajan al abrir la fila la primera vez. */
 function feedPostComentarios(url, campos) {
-  return fetch(url, { method: "POST", headers: { Accept: "application/json" }, body: new URLSearchParams({ csrf: $("app").dataset.csrf || "", ...campos }) })
+  return fetchRed(url, { method: "POST", headers: { Accept: "application/json" }, body: new URLSearchParams({ csrf: $("app").dataset.csrf || "", ...campos }) })
     .then(async (r) => {
       if (r.status === 429) throw new Error(T("sitio.gr.f.com_limite"));
-      if (!r.ok) throw new Error(T("sitio.gr.f.com_err"));
+      if (!r.ok) throw await falloHttp(r);
       return r.json();
     });
 }
@@ -76,12 +76,10 @@ function feedFila(it, aviso, conPerfil = true) {
     }), it.mia ? null : DS.botonReaccion({ etiqueta: T("sitio.gr.f.reaccionar", { nombre: it.nombre }), onclick: elegir }), botonCom()].filter(Boolean));
   };
   const enviar = async (emoji) => {
-    try {
-      const antes = !!(it.reacciones[emoji] && it.reacciones[emoji].mia);
-      it.reacciones = await feedReaccionar(it, emoji);
-      aviso.replaceChildren();
-      repintar(antes ? null : emoji);
-    } catch (e) { aviso.replaceChildren(DS.aviso({ clase: "bad", simbolo: "!", texto: T("sitio.gr.err_reaccion") })); }
+    const antes = !!(it.reacciones[emoji] && it.reacciones[emoji].mia);
+    const res = await accion(null, async () => { it.reacciones = await feedReaccionar(it, emoji); return true; }, { clave: `reaccion-${it.clave}`, exito: "", alFallar: () => true });
+    if (res.ok) { aviso.replaceChildren(); repintar(antes ? null : emoji); return; }
+    if (res.tipo !== "ocupado") aviso.replaceChildren(DS.aviso({ clase: "bad", simbolo: "!", texto: res.tipo === "offline" || res.tipo === "timeout" || res.tipo === "servidor" ? res.texto : T("sitio.gr.err_reaccion") }));
   };
   const elegir = () => {
     const d = grupoDialogo(T("sitio.gr.f.reaccionar", { nombre: it.nombre }), [DS.selectorReaccion({ emojis: feedCache.emojis, onElegir: (e) => { d.close(); enviar(e); } })]);

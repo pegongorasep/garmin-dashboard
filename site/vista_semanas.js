@@ -123,11 +123,9 @@ function menuCarrera(a) {
   const url = ui().carrera_url, csrf = $("app").dataset.csrf;
   if (!url || !csrf || !a.ref) return null;
   const mandar = async () => {
-    try {
-      const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
-        body: new URLSearchParams({ csrf, ref: a.ref, valor: a.carrera ? "no" : "si" }) });
-      if (r.ok) location.reload(); else boton.textContent = T("sitio.act.carrera_err");
-    } catch (e) { boton.textContent = T("sitio.act.carrera_err"); }
+    const res = await accion(boton, () => fetchRed(url, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ csrf, ref: a.ref, valor: a.carrera ? "no" : "si" }) }));
+    if (res.ok) location.reload();
   };
   const boton = DS.boton(T(a.carrera ? "sitio.act.quitar_carrera" : "sitio.act.marcar_carrera"), { variante: "sec", chico: true, onclick: mandar });
   return h("details", { class: "act-mas" }, h("summary", { "aria-label": T("sitio.act.mas") }, "⋯"), boton);

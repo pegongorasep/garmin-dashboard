@@ -36,8 +36,9 @@ const NOTIF = (function () {
   }
 
   async function post(url, csrf, campos) {
-    const r = await fetch(url, { method: "POST", headers: { Accept: "application/json" }, body: new URLSearchParams({ ...campos, csrf }) });
-    if (!r.ok) throw new Error(`${url}: ${r.status}`);
+    const rojo = typeof fetchRed === "function";   // base.js is not loaded on the /notificaciones page
+    const r = await (rojo ? fetchRed : fetch)(url, { method: "POST", headers: { Accept: "application/json" }, body: new URLSearchParams({ ...campos, csrf }) });
+    if (!r.ok) throw rojo ? await falloHttp(r) : new Error(`${url}: ${r.status}`);
     return r.json();
   }
 

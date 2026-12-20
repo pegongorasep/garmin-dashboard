@@ -39,14 +39,19 @@ class ApiAppTest {
         assertEquals(Resultado.Limite, api(429, "{}").first.google("t", "n"))
     }
 
+    @Test fun sinRespuestaATiempoEsTiempo() {
+        val api = ApiApp("https://x", Transporte { _, _, _ -> throw java.net.SocketTimeoutException("slow") })
+        assertEquals(Resultado.Tiempo, api.nonce())
+    }
+
     @Test fun sinRedOServidorCaido() {
         assertEquals(Resultado.Red, ApiApp("https://x", Falso(null)).nonce())
-        assertEquals(Resultado.Red, api(503, "").first.nonce())
+        assertEquals(Resultado.Servidor, api(503, "").first.nonce())
     }
 
     @Test fun respuestaSinSesionOJsonRotoEsError() {
-        assertEquals(Resultado.Red, api(200, "{}").first.entrar("a@b.com", "1"))
-        assertEquals(Resultado.Red, api(200, "no json").first.entrar("a@b.com", "1"))
+        assertEquals(Resultado.Servidor, api(200, "{}").first.entrar("a@b.com", "1"))
+        assertEquals(Resultado.Servidor, api(200, "no json").first.entrar("a@b.com", "1"))
     }
 
     @Test fun nonceYGoogle() {
@@ -64,10 +69,10 @@ class ApiAppTest {
 
     @Test fun codigoSoloEsExitoConOkVerdadero() {
         for (cuerpo in listOf("""{"ok":false}""", "{}", "", "<html>captive</html>")) {
-            assertEquals(cuerpo, Resultado.Red, api(200, cuerpo).first.pedirCodigo("a@b.com", "es"))
+            assertEquals(cuerpo, Resultado.Servidor, api(200, cuerpo).first.pedirCodigo("a@b.com", "es"))
         }
-        assertEquals(Resultado.Red, api(503, """{"ok":true}""").first.pedirCodigo("a@b.com", "es"))
-        assertEquals(Resultado.Red, api(302, "").first.pedirCodigo("a@b.com", "es"))
+        assertEquals(Resultado.Servidor, api(503, """{"ok":true}""").first.pedirCodigo("a@b.com", "es"))
+        assertEquals(Resultado.Servidor, api(302, "").first.pedirCodigo("a@b.com", "es"))
         assertEquals(Resultado.Limite, api(429, "{}").first.pedirCodigo("a@b.com", "es"))
     }
 }

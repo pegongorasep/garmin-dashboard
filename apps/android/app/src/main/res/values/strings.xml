@@ -18,6 +18,8 @@
     <string name="entrada_reenviado">Código reenviado</string>
     <string name="entrada_cambiar_correo">Cambiar correo</string>
     <string name="entrada_error_red">No hay conexión. Revisa tu internet e intenta de nuevo.</string>
+    <string name="entrada_error_tiempo">La respuesta tardó demasiado. Intenta de nuevo.</string>
+    <string name="entrada_error_servidor">El servidor tuvo un problema. Intenta de nuevo en un momento.</string>
     <string name="entrada_error_codigo">El código no es correcto o ya venció. Pide uno nuevo.</string>
     <string name="entrada_error_limite">Demasiados intentos. Espera unos minutos y vuelve a intentar.</string>
     <string name="entrada_error_correo">Escribe un correo válido.</string>

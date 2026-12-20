@@ -12,9 +12,9 @@ const VIAJE = (() => {
 
   /** Lo que comparten Tu viaje y el del grupo. */
   async function pedirViaje(url, csrf, campos) {   // POST de «elegir» o «abandonar»; devuelve la respuesta nueva o lanza Error("<estado>")
-    const resp = await fetch(url, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" },
+    const resp = await fetchRed(url, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" },
       body: new URLSearchParams({ csrf: csrf || "", ...campos }) });
-    if (!resp.ok) throw new Error(String(resp.status));
+    if (!resp.ok) throw await falloHttp(resp);
     return resp.json();
   }
   function dialogoConfirma(titulo, texto, si, no, alSi, alCerrar) {
@@ -265,7 +265,7 @@ const VIAJE = (() => {
         enfocar(nuevo);
       } catch (e) {
         enviando = false; raiz.classList.remove("ocupado");
-        aviso.textContent = T("sitio.viaje.fallo");
+        aviso.textContent = textoError(e, "sitio.viaje.fallo");
         if (boton) boton.focus();
       }
     }
@@ -347,8 +347,8 @@ const VIAJE = (() => {
         enfocar(nuevo);
       } catch (e) {
         enviando = false; raiz.classList.remove("ocupado");
-        if (e && e.message === "403" && ops.recargar) { aviso.textContent = T("sitio.viaje.g_sin_permiso"); ops.recargar(T("sitio.viaje.g_sin_permiso")); return; }
-        aviso.textContent = T("sitio.viaje.fallo");
+        if (e && e.status === 403 && ops.recargar) { aviso.textContent = T("sitio.viaje.g_sin_permiso"); ops.recargar(T("sitio.viaje.g_sin_permiso")); return; }
+        aviso.textContent = textoError(e, "sitio.viaje.fallo");
         if (boton) boton.focus();
       }
     }

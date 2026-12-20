@@ -183,11 +183,9 @@ function avisoCerrable(id, props) {
   if (huella && ocultos[id] === huella) return null;
   if (!huella || ui().coach || !app.dataset.csrf) return DS.aviso(props);   // al coach, sin «Entendido»: se guardaría en su cuenta
   const entendido = async () => {
-    try {
-      const r = await fetch("/avisos/ocultar", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
-        body: new URLSearchParams({ csrf: app.dataset.csrf, id, huella }) });
-      if (!r.ok) return;
-    } catch (e) { return; }
+    const res = await accion(null, () => fetchRed("/avisos/ocultar", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ csrf: app.dataset.csrf, id, huella }) }), { clave: `avisos-ocultar-${id}` });
+    if (!res.ok) return;
     app.dataset.avisosOcultos = JSON.stringify({ ...ocultos, [id]: huella });
     repintarVistas();   // el hueco se cierra
   };
@@ -424,14 +422,13 @@ function tarjetaPasos(b) {
     if (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches) { guardarBarrasVistas(llave, n); return null; }
   }
   const csrf = $("app").dataset.csrf || "", paso = b.pasos.find((p) => p.id === b.siguiente);
-  const post = (url, extra = {}) => fetch(url, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+  const post = (url, extra = {}) => fetchRed(url, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({ csrf, ...extra }) });
   const saltar = (texto) => {
     if (!csrf) return null;
     const boton = DS.boton(texto, { variante: "texto", onclick: async () => {
-      boton.disabled = true;
-      try { if ((await post(b.ocultar, { id: paso.saltar, huella: "0" })).ok) await recargarDatos(); } catch (e) { /* sin red: todo sigue igual */ }
-      boton.disabled = false;
+      const res = await accion(boton, () => post(b.ocultar, { id: paso.saltar, huella: "0" }));
+      if (res.ok) await recargarDatos();
     } });
     return boton;
   };
@@ -511,12 +508,10 @@ function tarjetaViajeInvita() {
   const el = DS.aviso({ clase: "ok", simbolo: "✓", titulo: T("sitio.viaje.hoy_inv_t"), texto: T("sitio.viaje.hoy_inv_x"), extra: "ancha viaje-inv",
     accion: { texto: T("sitio.viaje.hoy_inv_boton"), onclick: () => { location.hash = "#progreso/viaje"; } }, textoEntendido: T("sitio.viaje.hoy_inv_no"),
     onEntendido: async () => {
-      el.remove();   // se va al instante; si no se pudo guardar, vuelve en la siguiente carga
-      try {
-        await fetch(v.ocultar, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
-          body: new URLSearchParams({ csrf: $("app").dataset.csrf || "" }) });
-        delete datos.ui.viaje;
-      } catch (e) { /* sin red: vuelve a salir */ }
+      el.remove();   // se va al instante; si no se pudo guardar, avisa y vuelve en la siguiente carga
+      const res = await accion(null, () => fetchRed(v.ocultar, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({ csrf: $("app").dataset.csrf || "" }) }), { clave: "viaje-ocultar" });
+      if (res.ok) delete datos.ui.viaje;
     } });
   return el;
 }
@@ -587,14 +582,16 @@ function tarjetaNotificaciones() {
   let ocupado = false;
   const tocar = {
     invitar: () => { recordar(); location.href = "/notificaciones"; },
-    aqui: async () => {
+    aqui: async (ev) => {
       if (ocupado) return;
       ocupado = true;
-      try {
+      const boton = ev && ev.currentTarget instanceof HTMLElement ? ev.currentTarget : null;
+      await accion(boton, async () => {
         await NOTIF.activar(cuenta);
         notifToque = false;
         if (NOTIF.tarjeta(cuenta.estado, false) !== "aqui") el.remove();   // activadas o bloqueadas: ya no toca; sin responder, se queda
-      } catch (e) { /* sin red o no se pudo: la tarjeta se queda para intentar otra vez */ }
+        return true;
+      }, { clave: "notif-activar" });   // sin red o no se pudo: avisa y la tarjeta se queda para intentar otra vez
       ocupado = false;
     },
   }[cual];
@@ -611,13 +608,12 @@ function avisoSugerirFcMax() {
   if (!sug || !sug.valor || !url || ui().coach) return null;
   const app = $("app");
   if (!app || !app.dataset.csrf) return null;
-  const responder = (accion) => async () => {
-    try {
-      const r = await fetch(`${url}/${accion}`, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
-        body: new URLSearchParams({ csrf: app.dataset.csrf, valor: String(sug.valor) }) });
-      if (!r.ok) return;
-    } catch (e) { return; }
-    if (accion === "aceptar") location.reload();   // las zonas cambian: se vuelve a pedir data.json
+  const responder = (queHacer) => async (ev) => {
+    const boton = ev && ev.currentTarget instanceof HTMLElement ? ev.currentTarget : null;
+    const res = await accion(boton, () => fetchRed(`${url}/${queHacer}`, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ csrf: app.dataset.csrf, valor: String(sug.valor) }) }), { clave: "fc-max" });
+    if (!res.ok) return;
+    if (queHacer === "aceptar") location.reload();   // las zonas cambian: se vuelve a pedir data.json
     else { delete ui().sugerir_fc_max; repintarVistas(); }
   };
   return DS.aviso({ clase: "warn", simbolo: "!", extra: "ancha", titulo: T("sitio.fc.sugerir_t", { v: sug.valor }), texto: T("sitio.fc.sugerir_x"),

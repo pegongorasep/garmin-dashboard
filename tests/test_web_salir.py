@@ -171,7 +171,7 @@ def test_menu_salir_abre_dialogo_y_la_pagina_sigue_de_respaldo():
     from pathlib import Path
     raiz = Path(__file__).resolve().parent.parent
     js = (raiz / "site" / "vistas.js").read_text(encoding="utf-8")
-    assert 'i.url === "/salir"' in js and "confirmarSalir" in js and 'fetch("/salir"' in js
+    assert 'i.url === "/salir"' in js and "confirmarSalir" in js and 'fetchRed("/salir"' in js
     assert (raiz / "web" / "plantillas" / "salir.html").exists()
     css = (raiz / "site" / "componentes.css").read_text(encoding="utf-8")
     assert ".dialogo.dialogo-version" in css and "max-height: 85vh" not in css   # the update dialog must not size itself with vh

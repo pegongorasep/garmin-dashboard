@@ -220,6 +220,21 @@ body.cargando-app > :not(#carga):not(dialog) * { visibility: hidden !important; 
 .boton.cargando { cursor: progress; }
 .boton.cargando::before { content: ""; width: 14px; height: 14px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: ahi-gira .8s linear infinite; }
 @keyframes ahi-gira { to { transform: rotate(360deg) } }
+/* En espera por una acción del servidor (base.js `accion`, un_envio.js): el texto se esconde (mismo ancho y alto) y un aro gira al centro; no cambia ni el tamaño ni el peso de la letra. */
+.en-espera { position: relative; color: transparent !important; cursor: progress; --giro: var(--ink); }
+.en-espera * { color: transparent !important; }
+.en-espera::after { content: ""; position: absolute; top: calc(50% - 8px); left: calc(50% - 8px); width: 16px; height: 16px; box-sizing: border-box; border-radius: 50%; border: 2px solid var(--giro); border-right-color: transparent; animation: ahi-gira .8s linear infinite; }
+.boton.en-espera { --giro: var(--on-accent); }
+.boton.en-espera:disabled { background: var(--accent); }
+.boton.sec.en-espera, .boton.texto.en-espera { --giro: var(--ink); background: transparent; }
+.boton.sec.en-espera:disabled { box-shadow: inset 0 0 0 1px var(--grid); background: transparent; }
+.boton.peligro.en-espera { --giro: var(--on-bad); }
+.boton.peligro.en-espera:disabled { background: var(--bad); }
+@media (prefers-reduced-motion: reduce) { .en-espera::after { animation: none; border-right-color: var(--giro); opacity: .5; } }
+/* Resultado de una acción: flota abajo, sin empujar nada. */
+.toast { position: fixed; z-index: 80; left: var(--space-16); right: var(--space-16); bottom: calc(5rem + env(safe-area-inset-bottom, 0px)); margin-inline: auto; max-width: 26rem; box-sizing: border-box; padding: var(--space-12) var(--space-16); border-radius: var(--radius-control); background: var(--surface); color: var(--ink); box-shadow: var(--shadow-flotante); font: 600 14px/20px var(--font-sans); text-align: center; border-inline-start: 4px solid var(--ok); }
+.toast.malo { border-inline-start-color: var(--bad); }
+.error-envio { margin: var(--space-8) 0 0; font: 600 13.5px/19px var(--font-sans); color: var(--bad-texto); }
 @media (prefers-reduced-motion: reduce) { .boton.cargando::before { animation: none; border-right-color: currentColor; opacity: .5; } }
 .boton-ico { width: 44px; height: 44px; flex: none; display: inline-grid; place-items: center; border: 0; border-radius: 50%; background: transparent; color: var(--ink-2); cursor: pointer; }
 .boton-ico:hover { background: var(--ring); color: var(--ink); }

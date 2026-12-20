@@ -337,6 +337,7 @@ def test_formularios_de_entrada_llevan_un_envio(web_ctx):
     t = cl.get("/entrar").text
     assert "data-un-envio" in t and "/estaticos/un_envio.js" in t
     assert cl.get("/estaticos/un_envio.js").status_code == 200
+    assert t.count("/estaticos/un_envio.js") == 1 and 'data-offline="Sin conexión a internet' in t   # one include, from base.html (every page with forms)
 
 
 def test_liga_sin_limite_para_ligas_de_prueba_del_admin(web_ctx):

@@ -17,6 +17,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -53,7 +54,10 @@ private val Error get() = Paleta.error
 
 private enum class Paso { INICIO, CORREO, CODIGO }
 
-private enum class Falla { RED, CODIGO, LIMITE, CORREO, GOOGLE }
+private enum class Falla { RED, TIEMPO, SERVIDOR, CODIGO, LIMITE, CORREO, GOOGLE }
+
+/** Which action is waiting for the server: its button shows the spinner. */
+private enum class Accion { NINGUNA, GOOGLE, MANDAR, ENTRAR, REENVIAR }
 
 /** Lo que la pantalla necesita del exterior; la Activity lo arma. */
 class EntradaAcciones(
@@ -72,15 +76,18 @@ fun Entrada(acc: EntradaAcciones) {
     var codigo by remember { mutableStateOf("") }
     var falla by remember { mutableStateOf<Falla?>(null) }
     var ocupado by remember { mutableStateOf(false) }
+    var enCurso by remember { mutableStateOf(Accion.NINGUNA) }
     var reenviado by remember { mutableStateOf(false) }
 
-    fun <T> trabajar(bloque: suspend () -> T, fin: (T) -> Unit) {
+    fun <T> trabajar(accion: Accion, bloque: suspend () -> T, fin: (T) -> Unit) {
         if (ocupado) return
         ocupado = true
+        enCurso = accion
         falla = null
         scope.launch {
             val r = bloque()
             ocupado = false
+            enCurso = Accion.NINGUNA
             fin(r)
         }
     }
@@ -93,10 +100,12 @@ fun Entrada(acc: EntradaAcciones) {
             Resultado.Invalido -> falla = malo
             Resultado.Limite -> falla = Falla.LIMITE
             Resultado.Red -> falla = Falla.RED
+            Resultado.Tiempo -> falla = Falla.TIEMPO
+            Resultado.Servidor -> falla = Falla.SERVIDOR
         }
     }
 
-    fun entrarConGoogle() = trabajar({
+    fun entrarConGoogle() = trabajar(Accion.GOOGLE, {
         when (val n = enIo { acc.api.nonce() }) {
             is Resultado.Ok -> when (val g = acc.pedirGoogle(n.valor)) {
                 is GoogleResultado.Token -> enIo { acc.api.google(g.idToken, n.valor) }
@@ -104,20 +113,24 @@ fun Entrada(acc: EntradaAcciones) {
                 GoogleResultado.Falla -> Resultado.Invalido
             }
             Resultado.Limite -> Resultado.Limite
+            Resultado.Tiempo -> Resultado.Tiempo
+            Resultado.Servidor -> Resultado.Servidor
             else -> Resultado.Red
         }
     }) { r -> if (r != null) resultadoSesion(r, Falla.GOOGLE) }
 
-    fun pedirCodigo(alTerminar: () -> Unit) {
+    fun pedirCodigo(accion: Accion, alTerminar: () -> Unit) {
         val c = correo.trim()
         if (!Inicio.correoValido(c)) {
             falla = Falla.CORREO
             return
         }
-        trabajar({ enIo { acc.api.pedirCodigo(c, acc.idioma) } }) { r ->
+        trabajar(accion, { enIo { acc.api.pedirCodigo(c, acc.idioma) } }) { r ->
             when (r) {
                 is Resultado.Ok -> alTerminar()
                 Resultado.Limite -> falla = Falla.LIMITE
+                Resultado.Tiempo -> falla = Falla.TIEMPO
+                Resultado.Servidor -> falla = Falla.SERVIDOR
                 else -> falla = Falla.RED
             }
         }
@@ -128,7 +141,7 @@ fun Entrada(acc: EntradaAcciones) {
             falla = Falla.CODIGO
             return
         }
-        trabajar({ enIo { acc.api.entrar(correo.trim(), codigo) } }) { r -> resultadoSesion(r, Falla.CODIGO) }
+        trabajar(Accion.ENTRAR, { enIo { acc.api.entrar(correo.trim(), codigo) } }) { r -> resultadoSesion(r, Falla.CODIGO) }
     }
 
     Column(
@@ -146,7 +159,7 @@ fun Entrada(acc: EntradaAcciones) {
         when (paso) {
             Paso.INICIO -> {
                 if (acc.googleDisponible) {
-                    BotonLleno(stringResource(R.string.entrada_google), !ocupado) { entrarConGoogle() }
+                    BotonLleno(stringResource(R.string.entrada_google), !ocupado, enCurso == Accion.GOOGLE) { entrarConGoogle() }
                     Spacer(Modifier.height(12.dp))
                     BotonBorde(stringResource(R.string.entrada_correo), !ocupado) { paso = Paso.CORREO }
                 } else {
@@ -159,8 +172,8 @@ fun Entrada(acc: EntradaAcciones) {
                 Campo(correo, { correo = it; falla = null }, stringResource(R.string.entrada_correo_campo),
                     KeyboardType.Email, TextAlign.Start)
                 Spacer(Modifier.height(16.dp))
-                BotonLleno(stringResource(R.string.entrada_mandar_codigo), !ocupado) {
-                    pedirCodigo { paso = Paso.CODIGO; codigo = ""; reenviado = false }
+                BotonLleno(stringResource(R.string.entrada_mandar_codigo), !ocupado, enCurso == Accion.MANDAR) {
+                    pedirCodigo(Accion.MANDAR) { paso = Paso.CODIGO; codigo = ""; reenviado = false }
                 }
                 TextButton(onClick = { paso = Paso.INICIO; falla = null }) {
                     Text(stringResource(R.string.entrada_volver), color = Tinta2)
@@ -175,9 +188,10 @@ fun Entrada(acc: EntradaAcciones) {
                 Campo(codigo, { codigo = Inicio.soloCodigo(it); falla = null },
                     stringResource(R.string.entrada_codigo_campo), KeyboardType.NumberPassword, TextAlign.Center)
                 Spacer(Modifier.height(16.dp))
-                BotonLleno(stringResource(R.string.entrada_entrar), !ocupado) { enviarCodigo() }
-                TextButton(onClick = { pedirCodigo { reenviado = true } }, enabled = !ocupado) {
-                    Text(stringResource(if (reenviado) R.string.entrada_reenviado else R.string.entrada_reenviar), color = Acento)
+                BotonLleno(stringResource(R.string.entrada_entrar), !ocupado, enCurso == Accion.ENTRAR) { enviarCodigo() }
+                TextButton(onClick = { pedirCodigo(Accion.REENVIAR) { reenviado = true } }, enabled = !ocupado) {
+                    if (enCurso == Accion.REENVIAR) CircularProgressIndicator(Modifier.size(18.dp), color = Acento, strokeWidth = 2.dp)
+                    else Text(stringResource(if (reenviado) R.string.entrada_reenviado else R.string.entrada_reenviar), color = Acento)
                 }
                 TextButton(onClick = { paso = Paso.CORREO; falla = null }) {
                     Text(stringResource(R.string.entrada_cambiar_correo), color = Tinta2)
@@ -195,6 +209,8 @@ fun Entrada(acc: EntradaAcciones) {
 
 private fun textoDe(f: Falla) = when (f) {
     Falla.RED -> R.string.entrada_error_red
+    Falla.TIEMPO -> R.string.entrada_error_tiempo
+    Falla.SERVIDOR -> R.string.entrada_error_servidor
     Falla.CODIGO -> R.string.entrada_error_codigo
     Falla.LIMITE -> R.string.entrada_error_limite
     Falla.CORREO -> R.string.entrada_error_correo
@@ -202,13 +218,17 @@ private fun textoDe(f: Falla) = when (f) {
 }
 
 @Composable
-private fun BotonLleno(texto: String, activo: Boolean, alTocar: () -> Unit) {
+private fun BotonLleno(texto: String, activo: Boolean, enCurso: Boolean = false, alTocar: () -> Unit) {
     Button(
         onClick = alTocar, enabled = activo,
         modifier = Modifier.fillMaxWidth().height(52.dp),
         colors = ButtonDefaults.buttonColors(containerColor = Acento, contentColor = Paleta.sobreAcento,
             disabledContainerColor = Superficie, disabledContentColor = Tinta2),
-    ) { Text(texto, fontWeight = FontWeight.SemiBold, fontSize = 16.sp) }
+    ) {
+        // Same fixed height: the spinner replaces the label, nothing moves.
+        if (enCurso) CircularProgressIndicator(Modifier.size(22.dp), color = Tinta2, strokeWidth = 2.dp)
+        else Text(texto, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+    }
 }
 
 @Composable
