@@ -137,7 +137,7 @@ function pintarPersona(p) {
     h("div", { class: "grupo-cab ancha" }, h("a", { href: personaVolver }, `← ${T("sitio.tab.grupo")}`)),
     p.mia ? DS.aviso({ clase: "ok", simbolo: "i", titulo: T("sitio.gr.p.asi_t"),
       texto: [T("sitio.gr.p.asi_a"), " ", h("a", { href: "/ajustes#compartir" }, T("sitio.gr.p.asi_ajustes"))], extra: "ancha" }) : null,
-    DS.tarjeta({ clase: "ancha" }, DS.cabeceraPersona({ nombre: p.nombre, foto: p.foto, iniciales: personaIniciales(p.nombre), color: p.usuario_id,
+    DS.tarjeta({ clase: "ancha" }, DS.cabeceraPersona({ nombre: p.nombre, usuario: p.usuario, foto: p.foto, iniciales: personaIniciales(p.nombre), color: p.usuario_id,
       nivel: p.nivel ? T(`sitio.gr.p.nivel.${p.nivel}`) : null, grupos: p.mia ? T("sitio.gr.p.tus_grupos", { grupos: enComun }) : T("sitio.gr.p.en_comun", { grupos: enComun }) })),
   ];
   if (!p.mia) partes.push(h("div", { class: "acciones ancha" }, DS.boton(T("sitio.mod.reportar_persona"), { variante: "texto", chico: true,

@@ -48,6 +48,7 @@ class Usuario(Base):
     suspendido: Mapped[datetime | None] = mapped_column()   # moderation: the admin suspended the account (sessions and tokens stop working); None = active
     reglas_aceptadas: Mapped[datetime | None] = mapped_column()   # terms of use: when the person accepted them (UTC); None = not yet
     reglas_version: Mapped[int | None] = mapped_column()   # terms of use: the version accepted (web/reglas_uso.py VERSION)
+    usuario: Mapped[str | None] = mapped_column(sa.String(20), unique=True, index=True)   # @handle (web/usuario_nombre.py): lowercase, unique; NULL only for deleted/merged accounts
     fusionada_en: Mapped[int | None] = mapped_column(sa.ForeignKey("usuarios.id"))   # merged: this account was absorbed by that one (web/fusion.py); it can no longer sign in and its rows stay intact
 
 
@@ -742,3 +743,8 @@ class Fusion(Base):
     movido: Mapped[dict] = mapped_column(sa.JSON, default=dict)
     deshecha_en: Mapped[datetime | None] = mapped_column(default=None)
     deshacer_token_hash: Mapped[str | None] = mapped_column(sa.String(64), index=True, default=None)   # hash of the one-use undo link token
+
+
+from . import usuario_nombre  # noqa: E402  (registers the hook that gives every new account a @handle)
+
+usuario_nombre.instalar()

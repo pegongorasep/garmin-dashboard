@@ -29,7 +29,7 @@ una invitación que ella acepta, como en Strava; la liga queda como segunda opci
 
 ## Fases (un commit cada una)
 
-- **U1 · @usuario**: columna `usuarios.usuario` única + migración que asigna uno a todas las cuentas; se crea al
+- **U1 · @usuario** (✅ hecho, migración 0069): columna `usuarios.usuario` única + migración que asigna uno a todas las cuentas; se crea al
   registrarse; se edita en el perfil; sale en el perfil de la persona. Unir cuentas (`fusion`) libera el de la absorbida.
 - **U2 · buscar**: `GET /api/personas/buscar?q=` (con sesión, límites por minuto), con las reglas 3 y 8; el ajuste
   «Que me encuentren».

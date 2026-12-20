@@ -9,9 +9,10 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import RedirectResponse, Response
 from PIL import Image, ImageOps, UnidentifiedImageError
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from . import auth, onboarding, permisos, unidades_web
+from . import auth, onboarding, permisos, unidades_web, usuario_nombre, usuario_web
 from .deps import actual, formulario, get_db, render
 from .modelos import Ajustes, Consentimiento, FotoPerfil, ahora
 from .privacidad import VERSION_AVISO
@@ -96,7 +97,7 @@ router = APIRouter()
 def pantalla(request, usuario, db, status=200, error=None, valores=None):
     prueba = auth.es_correo_prueba(usuario.correo)
     if valores is None:
-        valores = {"nombre": usuario.nombre or "", "apellido": usuario.apellido or ""}
+        valores = {"nombre": usuario.nombre or "", "apellido": usuario.apellido or "", "usuario": usuario.usuario or ""}
         if prueba and not usuario.nombre:   # llega lleno: así el navegador no mete el nombre de quien la está probando
             valores = {"nombre": usuario.correo.partition("@")[0].capitalize(), "apellido": request.state.t("perfil.apellido_prueba")}
     return render(request, "perfil.html", status=status, atleta=usuario, pref="", error=error, v=valores, prueba=prueba,
@@ -118,7 +119,8 @@ def perfil_post(request: Request, form=Depends(formulario), usuario=Depends(actu
     if usuario is None:
         return RedirectResponse("/entrar", 303)
     nombre, apellido = str(form.get("nombre", "")).strip()[:60], str(form.get("apellido", "")).strip()[:60]
-    valores = {"nombre": nombre, "apellido": apellido}
+    pedido = usuario_nombre.normalizar(str(form.get("usuario", "")))
+    valores = {"nombre": nombre, "apellido": apellido, "usuario": pedido or usuario.usuario or ""}
     t = request.state.t
     if not nombre or not apellido:
         return pantalla(request, usuario, db, 400, t("perfil.err_nombre"), valores)
@@ -134,8 +136,22 @@ def perfil_post(request: Request, form=Depends(formulario), usuario=Depends(actu
                 nueva = procesar_foto(crudo)
             except FotoInvalida as e:
                 return pantalla(request, usuario, db, 400, t(e.args[0]), valores)
+    if pedido and pedido != usuario.usuario:
+        e = usuario_web.estado(db, usuario, pedido)
+        if e != "ok":
+            return pantalla(request, usuario, db, 400, t("perfil.err_usuario_" + e), valores)
     era_primera = not onboarding.completo(db, usuario)
+    sin_nombre = not usuario.nombre
     usuario.nombre, usuario.apellido = nombre, apellido
+    if pedido and pedido != usuario.usuario:
+        usuario.usuario = pedido
+        try:
+            db.flush()   # the unique index decides a race lost between the live check and this save
+        except IntegrityError:
+            db.rollback()
+            return pantalla(request, usuario, db, 400, t("perfil.err_usuario_tomado"), valores)
+    elif sin_nombre and usuario_nombre.es_de_correo(usuario.usuario, usuario.correo):
+        usuario_nombre.asignar(db, usuario, nombre, apellido)   # first time with a name: the email-based handle becomes pedro.gongora
     if era_primera:
         unidades_web.fijar_si_falta(usuario, request.headers.get("accept-language"))
     if falta_aviso:
@@ -146,7 +162,11 @@ def perfil_post(request: Request, form=Depends(formulario), usuario=Depends(actu
         guardar_foto(db, usuario.id, nueva)
     elif form.get("quitar_foto") == "on":
         quitar_foto(db, usuario.id)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:   # somebody took the handle between the check and the save
+        db.rollback()
+        return pantalla(request, usuario, db, 400, t("perfil.err_usuario_tomado"), valores)
     if era_primera:   # optional heart-rate step (it can be skipped), then install the app
         return RedirectResponse("/fc/inicio", 303)
     return RedirectResponse("/perfil?ok=1", 303)

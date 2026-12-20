@@ -791,6 +791,7 @@ html:not(.js) dialog.dialogo-pagina [data-cierra] { display: none; }
 .pers-quien { flex: 1; min-width: 0; display: grid; }
 .pers-nombre { margin: 0; height: 1.3em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 20px/1.3em var(--font-sans); }
 .pers-nivel { margin: 0; height: 1.9em; display: flex; align-items: center; }
+.pers-usuario { margin: 0; height: 1.4em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.875em; color: var(--muted); }
 .pers-grupos { margin: 0; height: 2.6em; overflow: hidden; color: var(--ink-2); font: 400 13px/1.3em var(--font-sans); }
 .pers-sec { display: grid; gap: var(--space-8); align-content: start; }
 .pers-dato { margin: 0; font: 600 15px/1.4em var(--font-sans); overflow-wrap: anywhere; }

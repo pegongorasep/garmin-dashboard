@@ -34,6 +34,10 @@
   </div>
   {{ campo(t("perfil.nombre"), "nombre", valor=v.nombre, requerido=True, extra={"maxlength": 60, "autocomplete": "off" if prueba else "given-name"}) }}
   {{ campo(t("perfil.apellido"), "apellido", valor=v.apellido, requerido=True, extra={"maxlength": 60, "autocomplete": "off" if prueba else "family-name"}) }}
+  <div class="usuario-campo" id="usuario-campo" data-disponible="{{ t('perfil.usuario_disponible') }}" data-tomado="{{ t('perfil.usuario_tomado') }}" data-invalido="{{ t('perfil.usuario_invalido') }}" data-igual="{{ t('perfil.usuario_tuyo') }}">
+    {{ campo(t("perfil.usuario"), "usuario", valor=v.usuario, ayuda=t("perfil.usuario_ayuda"), extra={"maxlength": 20, "autocomplete": "off", "autocapitalize": "none", "spellcheck": "false"}) }}
+    <p class="usuario-estado" role="status" aria-live="polite"></p>
+  </div>
   {% if falta_aviso %}
   <h2 class="pag-h">{{ t("bv.p1_t") }}</h2>
   {% call tarjeta() %}
@@ -69,4 +73,5 @@
 </dialog>
 {% endblock %}
 {% block scripts %}<script src="{{ '/estaticos/foto.js'|est }}"></script>
+<script src="{{ '/estaticos/usuario.js'|est }}"></script>
 {% endblock %}

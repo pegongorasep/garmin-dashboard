@@ -146,7 +146,7 @@ def test_perfil_sin_campos_prohibidos(web_ctx, monkeypatch):
         for prohibido in ("Secreto", "Maraton", "Ruta", "activityId", "activityName", "ownerDisplayName", "startLatitude", "birthDate",
                           "correo", "a@x.com", "peso", "80.1", "hrv", "rhr", "composicion", "inbody", "fecha_nacimiento", "latitud", "gps"):
             assert prohibido.lower() not in crudo.lower(), prohibido
-        assert set(json.loads(crudo)) <= {"usuario_id", "nombre", "mia", "pausa", "foto", "nivel", "grupos", "comparte", "interruptores", "semana",
+        assert set(json.loads(crudo)) <= {"usuario_id", "usuario", "nombre", "mia", "pausa", "foto", "nivel", "grupos", "comparte", "interruptores", "semana",
                                           "plan", "progreso", "logros", "actividades", "emojis", "yo"}
 
 

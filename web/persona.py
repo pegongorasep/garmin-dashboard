@@ -69,7 +69,7 @@ def perfil(db: Session, viewer: Usuario, dueno_id: int, secret: str) -> dict | N
     # Verlo uno mismo respeta los interruptores: así lo ve un miembro de tus grupos.
     ver_plan = False if pausa else bool(dueno.compartir_plan) if mia else permisos.puede_ver_plan(db, viewer, dueno.id)
     ver_act = False if pausa else bool(dueno.compartir_actividades) if mia else permisos.puede_ver_actividades(db, viewer, dueno.id)
-    out = {"usuario_id": dueno.id, "nombre": grupos.nombre_de(dueno), "mia": mia, "pausa": pausa,
+    out = {"usuario_id": dueno.id, "usuario": dueno.usuario, "nombre": grupos.nombre_de(dueno), "mia": mia, "pausa": pausa,
            "foto": f"/perfil/foto/{dueno.id}" if grupos.perfil_tiene_foto(db, dueno.id) else None,
            "nivel": _nivel(db, dueno.id), "grupos": _en_comun(db, viewer, dueno),
            "comparte": {"plan": ver_plan, "actividades": ver_act},
