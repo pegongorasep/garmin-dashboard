@@ -22,7 +22,7 @@ MIN_PRUEBA = 10            # minutes a code lives
 MIN_PRUEBA_VERIFICADA = 30   # minutes a verified proof stays usable (merge page)
 INTENTOS_PRUEBA = 5
 ENVIOS_POR_HORA = 5        # per requester, and per target email
-AVISOS = {"agregado", "ya_tuyo", "tope", "quitado", "principal", "google_ligada", "google_quitada", "apple_quitada",
+AVISOS = {"agregado", "ya_tuyo", "tope", "quitado", "principal", "google_ligada", "apple_ligada", "google_quitada", "apple_quitada",
           "no_apple", "no_se_pudo", "unidas"}
 _TURNO = threading.Lock()   # routes run in threads: without it a burst would skip the hourly limit
 

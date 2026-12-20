@@ -7,8 +7,9 @@
 {% if mensaje %}
 {% include "_codigo.html" %}
 {% else %}
-{% if settings.google_client_id %}
-{{ boton(t("comun.continuar_google"), href="/entrar/google") }}
+{% if settings.google_client_id or settings.apple_services_id %}
+{% if settings.google_client_id %}{{ boton(t("comun.continuar_google"), href="/entrar/google") }}{% endif %}
+{% if settings.apple_services_id %}{% with texto=t("comun.continuar_apple"), href="/entrar/apple" %}{% include "_boton_apple.html" %}{% endwith %}{% endif %}
 <p class="pag-s">{{ t("comun.o_correo") }}</p>
 {% endif %}
 <p>{{ t("entrar.explicacion") }}</p>

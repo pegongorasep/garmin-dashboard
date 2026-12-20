@@ -1,4 +1,4 @@
-"""Sign in with Apple for the native iOS app: verifies the identity token and finds or creates the account.
+"""Sign in with Apple (native iOS app and, via `apple_web.py`, the web): verifies the identity token and finds or creates the account.
 No routes here (the route is `POST /api/app/apple` in `app_nativa.py`)."""
 import hashlib
 import secrets
@@ -41,14 +41,15 @@ def hashed_nonce(raw: str) -> str:
     return hashlib.sha256(raw.encode()).hexdigest()
 
 
-def verify_identity_token(token: str, keys: dict, raw_nonce: str) -> dict:
-    """Claims of the identity token, or AppleError (signature, iss, aud, exp, nonce, sub)."""
+def verify_identity_token(token: str, keys: dict, raw_nonce: str, audience: str = AUDIENCE) -> dict:
+    """Claims of the identity token, or AppleError (signature, iss, aud, exp, nonce, sub). `audience` is the app's bundle id
+    (native) or the web Services ID."""
     try:
         kid = jwt.get_unverified_header(token).get("kid")
         found = [k for k in jwt.PyJWKSet.from_dict(keys).keys if k.key_id == kid]
         if not found:
             raise AppleError("unknown key")
-        c = jwt.decode(token, found[0].key, algorithms=["RS256"], audience=AUDIENCE, issuer=ISSUER,
+        c = jwt.decode(token, found[0].key, algorithms=["RS256"], audience=audience, issuer=ISSUER,
                        options={"require": ["exp", "iss", "aud", "sub"]})
     except jwt.PyJWTError as e:
         raise AppleError(str(e))

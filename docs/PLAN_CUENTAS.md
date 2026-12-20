@@ -58,13 +58,21 @@ Hoy una cuenta tiene **un** correo (`usuarios.correo`) y, opcionales, `google_su
 - En la app, «Formas de entrar» también ofrece «Agregar Apple» (inicio de sesión nativo de Apple).
 - Necesita build nuevo de TestFlight.
 
-### C3b: «Entrar con Apple» en la web
+### C3b: «Entrar con Apple» en la web (CONSTRUIDO; falta configurar Apple)
 - Botón en `/entrar` y en «Formas de entrar» (ligar). Mismo flujo que Google: `/entrar/apple` → Apple →
   `/entrar/apple/vuelta`; el `sub` de Apple es el mismo que en la app, así que cae en la misma cuenta.
 - Apple regresa con un POST desde su dominio (`form_post`): la cookie del estado va con `SameSite=None; Secure` solo
   en esa ruta, y la ruta valida estado + nonce en lugar del CSRF normal. Se verifica el `id_token` (firma, `aud` =
   Services ID, `nonce`); no hace falta llave `.p8` porque no canjeamos el código.
-- Pasos de Pedro en Apple Developer (≈10 min): crear un **Services ID** (p. ej. `com.ahilallevas.web`), activar
+- Cómo se resolvió el POST de otro sitio: `POST /entrar/apple/vuelta` (única ruta sin CSRF; lee la cookie de estado
+  `SameSite=None; Secure; HttpOnly`, `path=/entrar/apple`) verifica y guarda un boleto de 2 min, un solo uso, ligado al
+  estado (tabla `boletos_apple`, migración 0067) y redirige 303 a `GET /entrar/apple/fin?t=…`, donde sí llega la cookie
+  de sesión Lax: ahí se entra, se liga (`apple_sub`) o, si el Apple es de otra cuenta, se manda a `/cuenta/unir/<id>`.
+  Código: `web/apple_web.py`. Sin `APPLE_SERVICES_ID` no hay botón y las rutas mandan a `/entrar`.
+- **Pedro, para activarlo**: (1) Apple Developer › Identifiers › nuevo **Services ID** `com.ahilallevas.web`; (2) activar Sign in with Apple,
+  Configure: dominio `ahilallevas.com`, return URL `https://ahilallevas.com/entrar/apple/vuelta`, el App ID principal es el de la app;
+  (3) en GitHub, variable del repo `APPLE_SERVICES_ID=com.ahilallevas.web` (Settings › Variables; `web.yml` la pasa a Cloud Run, no es
+  secreto ni hace falta llave .p8) y un deploy. Pasos de Pedro en Apple Developer (≈10 min): crear un **Services ID** (p. ej. `com.ahilallevas.web`), activar
   Sign in with Apple con dominio `ahilallevas.com` y regreso `https://ahilallevas.com/entrar/apple/vuelta`.
 - **Correos ocultos de Apple**: para que los códigos y avisos lleguen a `…@privaterelay.appleid.com`, el dominio que
   manda (Resend) se registra en Apple Developer › Sign in with Apple for Email Communication. Hoy no está: a quien

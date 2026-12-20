@@ -694,6 +694,19 @@ class PruebaCorreo(Base):
     tipo: Mapped[str] = mapped_column(sa.String(10), default="correo", server_default="correo")   # correo | google | apple: what proves the other account (for google/apple, `correo` holds "<tipo>:<sub>")
 
 
+class BoletoApple(Base):
+    """One-use ticket between Apple's cross-site form_post and our same-site continuation (web/apple_web.py). Stores only what the
+    identity token proved (sub, email), hashed lookup, bound to the state cookie. Rows are tiny and expire in 2 minutes."""
+    __tablename__ = "boletos_apple"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    token_hash: Mapped[str] = mapped_column(sa.String(64), unique=True)
+    estado_hash: Mapped[str] = mapped_column(sa.String(64))
+    claims: Mapped[dict] = mapped_column(sa.JSON)
+    ligar: Mapped[bool] = mapped_column(default=False, server_default=sa.false())
+    expira: Mapped[datetime] = mapped_column()
+    usada_en: Mapped[datetime | None] = mapped_column(default=None)
+
+
 class Fusion(Base):
     """A merge of two accounts (web/fusion.py): `absorbida_id` was folded into `queda_id`. `movido` lists exactly what moved (emails,
     subs, devices, group memberships), so `fusion.deshacer` can reverse it. Nothing is ever deleted by a merge."""

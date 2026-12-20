@@ -133,6 +133,10 @@ jobs:
             SECRETOS="${SECRETOS},GOOGLE_CLIENT_SECRET=GOOGLE_CLIENT_SECRET:latest"
             VARS="${VARS},GOOGLE_CLIENT_ID=${{ vars.GOOGLE_CLIENT_ID }}"
           fi
+          # Entrar con Apple en la web: solo si existe la variable del repo APPLE_SERVICES_ID (no es secreto; no hay llave .p8 porque no canjeamos el código)
+          if [ -n "${{ vars.APPLE_SERVICES_ID }}" ]; then
+            VARS="${VARS},APPLE_SERVICES_ID=${{ vars.APPLE_SERVICES_ID }}"
+          fi
           # Mundo de demostración para los revisores de las tiendas (docs/PLAN_TIENDAS.md, R1): solo si existe la variable del repo
           # REVISOR_CORREO (una dirección .test); su código vive como hash en el secreto REVISOR_CODIGO_HASH de Secret Manager
           if [ -n "${{ vars.REVISOR_CORREO }}" ]; then
