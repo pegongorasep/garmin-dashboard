@@ -7,7 +7,7 @@ from dashboard import i18n
 from test_sitio_arte import DOM, SITE, con_node
 from web.sitio import ESTATICOS_SITE
 
-TIPOS = ["sesion", "semana", "plan", "record", "carrera", "grasa", "musculo", "ambas", "prime"]
+TIPOS = ["sesion", "semana", "plan", "record", "carrera", "grasa", "musculo", "ambas", "prime", "cosa"]
 
 # Reloj de mentira: rAF y setTimeout avanzan con avanza(ms); los oyentes de clic se guardan en `on`.
 RELOJ = """
@@ -23,7 +23,7 @@ const avanza = (ms) => { const fin = ahora + ms; while (ahora < fin) { ahora += 
   const q = raf; raf = []; q.forEach((f) => f(ahora)); } };
 const clase = (n) => ((n.attrs || {}).class || "").split(" ");
 const boton = (nodo, c) => todos(nodo).find((n) => n.tag === "button" && clase(n).includes(c));
-const DATOS = { record: { antes_s: 1720, ahora_s: 1675 } };
+const DATOS = { record: { antes_s: 1720, ahora_s: 1675 }, cosa: { nuevas: ["hamaca"], viste: ["hamaca"] } };
 const tarjetaDe = (tipo, extra = {}) => CELEBRA.tarjeta({ titulo: "T " + tipo, lineas: ["a", "b"], escena: CELEBRA.escena(tipo, DATOS[tipo]), ...extra });
 """
 
@@ -126,7 +126,7 @@ console.log(JSON.stringify([fines, sin, boton(t.nodo, "cel-otra") === undefined,
     assert r == [1, [0, 0], True, False, False, "T semana"]
 
 
-def test_catalogo_trae_las_nueve_y_el_archivo_esta_dado_de_alta():
+def test_catalogo_trae_todas_y_el_archivo_esta_dado_de_alta():
     cat = (SITE / "catalogo.js").read_text(encoding="utf-8")
     bloque = cat[cat.index("const CELEBRACIONES"):cat.index("const raiz")]
     assert re.findall(r'^  \["(\w+)", "', bloque, re.M) == TIPOS
@@ -149,3 +149,47 @@ def test_catalogo_arma_cada_tarjeta_en_su_cuadro_final_y_los_textos_existen():
     usadas = (usadas - {"t_"}) | {f"t_{t}" for t in TIPOS}
     faltan = [k for k in usadas if f"sitio.celebra.{k}" not in es or f"sitio.celebra.{k}" not in en]
     assert not faltan, faltan
+
+
+# El monito de mentira: `figura` pone dos nodos `data-pieza` (la cosa y su silueta) en un `g` que sabe buscarlos.
+CORREDOR_FALSO = """
+const poses = [];
+globalThis.CORREDOR = { figura: (svg, quien) => {
+  const g = new Nodo("g"), piezas = ["hamaca", "hamaca", "otra"].map((id) => { const n = new Nodo("g"); n.setAttribute("data-pieza", id); n.style = {}; g.append(n); return n; });
+  g.querySelectorAll = (s) => piezas.filter((n) => s === `[data-pieza="${n.attrs["data-pieza"]}"]`);
+  svg.append(g);
+  return { g, quien, coloca: (x, y, k) => g.setAttribute("transform", `translate(${x} ${y}) scale(${k})`), pose: (m) => poses.push(m) };
+} };
+"""
+
+
+@con_node
+def test_escena_cosa_el_monito_la_recibe_cae_se_acomoda_y_pinta_sin_valores_rotos():
+    r = _node(CORREDOR_FALSO + """
+const e = CELEBRA.escena("cosa", { nuevas: ["hamaca", "otra"], viste: ["hamaca", "otra"], foto: null, reloj: true });
+const figura = todos(e.svg).find((n) => n.tag === "g" && n.querySelectorAll);
+const piezas = (id) => figura.querySelectorAll(`[data-pieza="${id}"]`);
+const malos = [], marca = (ms) => { e.pinta(ms); for (const n of todos(e.svg)) for (const [k, v] of Object.entries(n.attrs || {})) if (/NaN|undefined|null|Infinity/.test(v)) malos.push([ms, n.tag, k, v]); };
+e.pinta(0); const al_inicio = piezas("hamaca").map((n) => n.attrs.opacity);
+marca(0); marca(e.cruzo / 2); marca(e.dura / 2); marca(e.dura); marca(e.dura + 2000);
+e.pinta(e.dura + 2000);
+const al_final = [...piezas("hamaca"), ...piezas("otra")].map((n) => [n.attrs.opacity, n.attrs.transform]);
+console.log(JSON.stringify([malos, al_inicio, al_final, e.cruzo < e.dura, e.grande, poses.includes("gana")]));
+""")
+    malos, inicio, final, orden, grande, gana = r
+    assert not malos, malos[:4]
+    assert inicio == ["0", "0"]   # la cosa no está hasta que cae
+    assert final == [["1", "translate(0 0.00) scale(1.000)"]] * 3
+    assert orden and grande and gana
+
+
+@con_node
+def test_escena_cosa_sin_corredor_cargado_no_truena_y_la_tarjeta_pone_la_liga():
+    r = _node("""
+const e = CELEBRA.escena("cosa", { nuevas: ["hamaca"] }); e.pinta(0); e.pinta(e.dura);
+const t = CELEBRA.tarjeta({ titulo: "T", lineas: ["a"], liga: { texto: "Ver", href: "#monito/yucatan" }, escena: e });
+const sin = CELEBRA.tarjeta({ titulo: "T", lineas: ["a"], escena: CELEBRA.escena("sesion") });
+const lig = (x) => todos(x.nodo).filter((n) => n.tag === "a").map((n) => [n.attrs.href, n.attrs.class, n.hijos[0].texto]);
+console.log(JSON.stringify([lig(t), lig(sin)]));
+""")
+    assert r == [[["#monito/yucatan", "boton texto chico cel-liga", "Ver"]], []]

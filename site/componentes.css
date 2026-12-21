@@ -860,6 +860,7 @@ html:not(.js) dialog.dialogo-autorizar:not([open]) { display: none; }
 .cel-lineas p { margin: 0; }
 .cel-lineas.falta { opacity: 0; }
 .cel-otra { color: var(--accent); }
+.cel-liga { color: var(--accent); }
 @media (prefers-reduced-motion: no-preference) {
   .cel-t.pop { animation: cel-pop .5s cubic-bezier(.3, 1.7, .5, 1); }
 }

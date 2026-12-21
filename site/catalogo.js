@@ -552,9 +552,10 @@ const CELEBRACIONES = [
   ["musculo", "InBody: subió el músculo", {}, [T("sitio.celebra.l_musculo", { antes: "35.4", ahora: "36.1" })]],
   ["ambas", "InBody: grasa y músculo", {}, [T("sitio.celebra.l_grasa", { antes: "18.9", ahora: "17.6" }), T("sitio.celebra.l_musculo", { antes: "35.4", ahora: "36.1" })]],
   ["prime", "InBody: prime superado", {}, [T("sitio.celebra.l_prime", { ahora: "16.8" }), T("sitio.celebra.l_prime_antes", { antes: "17.2" })]],
+  ["cosa", "Viajes: ¡Ganaste!", { nuevas: ["hamaca"], viste: ["hamaca"] }, [T("sitio.celebra.l_cosa_en_grupo", { lugar: "Valladolid", grupo: "Los del domingo" }), "Dato de la cosa."]],
 ];
 for (const [tipo, nombre, datos, lineas] of CELEBRACIONES) {
-  const titulo = T(`sitio.celebra.t_${tipo}`, { dist: "5 km" });
+  const titulo = T(`sitio.celebra.t_${tipo}`, { dist: "5 km", nombre: "Hamaca" });
   def("Celebraciones", nombre, `CELEBRA.tarjeta() · ${tipo}`, "Se ve en su cuadro final; ↻ Repetir la anima. En la app se abre arriba de Hoy (o de Cuerpo), corre una vez y se recuerda en el teléfono. Con «reducir movimiento»: cuadro final y sin ↻.",
     CELEBRA.tarjeta({ titulo, lineas, escena: CELEBRA.escena(tipo, datos) }).nodo);
 }

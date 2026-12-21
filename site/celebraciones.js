@@ -1,4 +1,4 @@
-// Celebraciones de logros: nueve escenas dibujadas a mano en SVG (el monito, la meta, el confeti) y la tarjeta que las abre.
+// Celebraciones de logros: diez escenas dibujadas a mano en SVG (el monito, la meta, el confeti) y la tarjeta que las abre.
 // Aquí solo se dibuja; qué se celebra y con qué datos lo decide Python. Colores de tokens.css, movimiento de pinta(ms) (sin CSS).
 // Necesita base.js (sv, h, T). Referencia visual: docs/prototipos/celebraciones.html.
 const CELEBRA = (() => {
@@ -103,12 +103,12 @@ const CELEBRA = (() => {
   const texto = (svg, t, attrs) => { const n = el("text", { "text-anchor": "middle", "font-weight": 700, fill: "var(--ink)", ...attrs }, svg); n.textContent = t; return n; };
 
   // --- sesión y semana: el monito corre a la meta (en la semana, más grande, con listón rojo y confeti) ---
-  const CORREDOR = {
+  const CARRERAS = {
     sesion: { alto: 92, corrida: 1500, dura: 2500, meta: 232, final: 284 },
     semana: { alto: 158, corrida: 1800, dura: 4000, meta: 205, final: 262 },
   };
   const escenaCorredor = (tipo) => {
-    const c = CORREDOR[tipo], grande = tipo === "semana", piso = c.alto - 20;
+    const c = CARRERAS[tipo], grande = tipo === "semana", piso = c.alto - 20;
     const svg = lienzo(`0 0 340 ${c.alto}`, piso), estela = el("path", { stroke: "var(--muted)", "stroke-width": 2, "stroke-linecap": "round" }, svg);
     if (grande) {
       el("path", { d: `M${c.meta - 26} 30L${c.meta + 26} 14`, stroke: "var(--liston)", "stroke-width": 18, "stroke-linecap": "round" }, svg);
@@ -252,24 +252,52 @@ const CELEBRA = (() => {
     return { svg, pinta, dura: 4200, cruzo: 1900, grande: true };
   };
 
+  /** «¡Ganaste!» en Viajes: tu monito en grande (con lo que ya lleva, `CORREDOR.figura`) y la cosa nueva cae del cielo, se acomoda con un resalte y una
+   *  chispa, y llueve confeti. `datos`: { nuevas: [ids de cosa], viste: [ids], foto, reloj }. Sin CORREDOR (no cargó) solo hay la fiesta. Todo depende solo de `ms`. */
+  const escenaCosa = (datos = {}) => {
+    const svg = lienzo("0 0 340 150", 138), nuevas = datos.nuevas || [], hay = typeof CORREDOR !== "undefined";
+    const fig = hay ? CORREDOR.figura(svg, { foto: datos.foto || null, reloj: !!datos.reloj, viste: datos.viste || [] }) : null;
+    const piezas = nuevas.map((id) => (fig && fig.g && typeof fig.g.querySelectorAll === "function" ? [...fig.g.querySelectorAll(`[data-pieza="${id}"]`)] : []));
+    piezas.flat().forEach((n) => { if (n.style) { n.style.transformBox = "fill-box"; n.style.transformOrigin = "center"; } });
+    const TARDA = 350, CAE = 720, aterriza = 300 + CAE, cruzo = aterriza + 100, dura = cruzo + TARDA * Math.max(nuevas.length - 1, 0) + 1900;
+    const destello = chispas(svg, 170, 62), fiesta = confeti(svg, 170, 138);
+    const pinta = (ms) => {
+      const y = brinco(ms - cruzo, 520, 16);
+      if (fig) {
+        fig.coloca(170, 136 + y, 1.45, 1);
+        fig.pose(ms <= cruzo ? "quieto" : y < -1 ? "festeja" : "gana", ms / 90);
+      }
+      piezas.forEach((nodos, i) => {
+        const desde = 300 + TARDA * i, k = tramo(ms, desde, CAE), bump = tramo(ms, desde + CAE, 420);
+        const dy = -55 * (1 - k) ** 2, esc = 1 + .22 * Math.sin(Math.PI * bump);
+        nodos.forEach((n) => poner(n, { opacity: k > 0 ? 1 : 0, transform: `translate(0 ${dy.toFixed(2)}) scale(${esc.toFixed(3)})` }));
+      });
+      destello(ms - aterriza - 60);
+      fiesta(ms - cruzo);
+    };
+    return { svg, pinta, dura, cruzo, grande: true };
+  };
+
   const ESCENAS = {
+    cosa: escenaCosa,
     sesion: () => escenaCorredor("sesion"), semana: () => escenaCorredor("semana"), plan: escenaPlan, record: escenaRecord, carrera: escenaCarrera,
     grasa: () => escenaCuerpo(true, false), musculo: () => escenaCuerpo(false, true), ambas: () => escenaCuerpo(true, true), prime: escenaPrime,
   };
 
-  /** Dibujo de un logro. tipo: sesion | semana | plan | record | carrera | grasa | musculo | ambas | prime. `datos` solo lo usa
-   *  record ({ antes_s, ahora_s }: segundos). Devuelve { svg, dura (ms), cruzo (ms en que se «llega»: sale el título), pinta(ms), grande }. */
+  /** Dibujo de un logro. tipo: sesion | semana | plan | record | carrera | grasa | musculo | ambas | prime | cosa. `datos` solo lo usan
+   *  record ({ antes_s, ahora_s }: segundos) y cosa ({ nuevas, viste, foto, reloj }). Devuelve { svg, dura (ms), cruzo (ms en que se «llega»: sale el título), pinta(ms), grande }. */
   const escena = (tipo, datos = {}) => ESCENAS[tipo](datos);
 
-  /** Tarjeta que se abre arriba con la escena: { titulo, lineas: [texto], escena, onCerrar, onFin } → { nodo, jugar(), abrir() }.
+  /** Tarjeta que se abre arriba con la escena: { titulo, lineas: [texto], liga?: { texto, href }, escena, onCerrar, onFin } → { nodo, jugar(), abrir() }.
    *  Al crearse está abierta y en su cuadro final (así se repinta sin animar). `abrir()` la despliega y juega una vez; `jugar()` solo
    *  repite la animación. onFin: una vez, al acabar la primera animación. Con «reducir movimiento»: cuadro final, sin ↻, sin transición. */
-  const tarjeta = ({ titulo, lineas = [], escena: e, onCerrar, onFin } = {}) => {
+  const tarjeta = ({ titulo, lineas = [], liga, escena: e, onCerrar, onFin } = {}) => {
     const quieto = sinMov();
     let cuadro = 0, espera = 0, terminada = false, cerrada = false;
     const anuncio = h("p", { class: "sr", role: "status" });
     const t = h("h2", { class: "cel-t" }, titulo);
-    const detalle = h("div", { class: "cel-lineas" }, lineas.map((l) => h("p", {}, l)));
+    const detalle = h("div", { class: "cel-lineas" }, lineas.map((l) => h("p", {}, l)),
+      liga ? h("a", { class: "boton texto chico cel-liga", href: liga.href }, liga.texto) : null);
     const cuerpo = h("article", { class: `card cel-tarjeta${e.grande ? " grande" : ""}` },
       DS.botonIco("cerrar", T("sitio.celebra.cerrar"), { onclick: () => cerrar() }),
       t, h("div", { class: "cel-escena" }, e.svg), detalle,

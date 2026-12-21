@@ -16,11 +16,11 @@ globalThis.localStorage = new Almacen();
 Object.defineProperty(Nodo.prototype, "isConnected", { get() { return !!this.padre; } });
 Nodo.prototype.prepend = function (n) { n.padre = this; this.hijos.unshift(n); };
 Nodo.prototype.replaceWith = function (n) { const i = this.padre.hijos.indexOf(this); this.padre.hijos[i] = n; n.padre = this.padre; this.padre = null; };
-const hoyNodo = new Nodo("div"), appNodo = new Nodo("div"), progNodo = new Nodo("div"), cuerpoNodo = new Nodo("div");
-hoyNodo.hidden = false; appNodo.hidden = false; progNodo.hidden = false; cuerpoNodo.hidden = false;
-const $ = (id) => ({ "vista-hoy": hoyNodo, app: appNodo, "vista-progreso": progNodo, "prog-cuerpo": cuerpoNodo })[id];
-let llave = 7;
-const ui = () => ({ primer_inicio: llave === null ? {} : { barras: { llave } } });
+const hoyNodo = new Nodo("div"), appNodo = new Nodo("div"), progNodo = new Nodo("div"), cuerpoNodo = new Nodo("div"), viajeNodo = new Nodo("div");
+hoyNodo.hidden = false; appNodo.hidden = false; progNodo.hidden = false; cuerpoNodo.hidden = false; viajeNodo.hidden = false;
+const $ = (id) => ({ "vista-hoy": hoyNodo, app: appNodo, "vista-progreso": progNodo, "prog-cuerpo": cuerpoNodo, "vista-viaje": viajeNodo })[id];
+let llave = 7, uiViajes = {};
+const ui = () => ({ primer_inicio: llave === null ? {} : { barras: { llave } }, ...uiViajes });
 let nid = 0;   // temporizadores con su id (el reloj de RELOJ borra todos al cancelar uno)
 globalThis.setTimeout = (f, ms) => { timers.push({ f, en: ahora + ms, id: ++nid }); return nid; };
 globalThis.clearTimeout = (id) => { timers = timers.filter((t) => t.id !== id); };
@@ -38,6 +38,9 @@ const datosC = (cuerpo, ...hoy) => ({ generado: "2026-11-25T18:00-06:00", celebr
 const repintarCuerpo = (d) => { cuerpoNodo.hijos.forEach((n) => { n.padre = null; }); cuerpoNodo.hijos = []; cuerpoNodo.append(new Nodo("section")); CELEBRA_HOY.pintarCuerpo(d); };
 const tarjetasC = () => cuerpoNodo.hijos.filter((n) => clase(n).includes("cel-hueco"));
 const tarjetas = () => hoyNodo.hijos.filter((n) => clase(n).includes("cel-hueco"));
+const repintarViajes = () => { viajeNodo.hijos.forEach((n) => { n.padre = null; }); viajeNodo.hijos = []; viajeNodo.append(new Nodo("section")); CELEBRA_HOY.pintarViajes(); };
+const tarjetasV = () => viajeNodo.hijos.filter((n) => clase(n).includes("cel-hueco"));
+const paso = (cosa, extra = {}) => ({ cosa, nombre: "Hamaca " + cosa, dato: "Dato " + cosa, lugar: "Valladolid", nuevo: true, ...extra });
 """
 
 
@@ -392,3 +395,91 @@ cuerpoNodo.hidden = false; CELEBRA_HOY.revisar(); avanza(1100);
 console.log(JSON.stringify([solo_hoy, tarjetas().length, tarjetasC().length]));
 """)
     assert r == [[1, 0], 1, 1]
+
+
+# --- «¡Ganaste!» en Viajes ---
+
+@con_node
+def test_viajes_el_contenido_una_o_varias_cosas_grupo_premio_y_lo_ya_visto():
+    r = _node("""
+const it = (p, extra = {}) => ({ paso: p, zona: "yucatan", fuente: { viste: ["a"], foto: null, reloj: false }, ...extra });
+const c = (items, vistos) => { const r = CELEBRA_HOY.contenidoViajes(items, vistos); return r && { escena: r.escena, titulo: r.titulo, lineas: r.lineas, liga: r.liga, marcas: r.marcas, datos: r.datos }; };
+const premio = { cosa: "premio_yucatan_baile1", titulo: "Baile 1", dato: "Bailaste", zona: "holanda", nuevo: true };
+console.log(JSON.stringify([
+  c([]), c([it(paso("a", { nuevo: undefined }))]),                                // nada / no `nuevo`
+  c([it(paso("a"))]),                                                              // una, personal
+  c([it(paso("a"), { grupo: "Los del domingo" })]),                                // una, de un grupo
+  c([it(paso("a")), it(paso("b"), { grupo: "G" }), it(paso("a"), { grupo: "H" }), it(paso("c", { lugar: "Tizimín" })), it(paso("d"))]),   // varias y repetida
+  c([it(paso("a")), it(paso("b"))], { a: 1 }), c([it(paso("a"))], { a: 1 }),         // ya vista
+  c([it(premio, { zona: "yucatan" })]),                                            // premio: su titulo y su zona, sin lugar
+]));
+""")
+    nada, no_nuevo, una, grupo, varias, filtrada, vista, premio = r
+    assert nada is None and no_nuevo is None and vista is None
+    assert una == {"escena": "cosa", "titulo": 't_cosa{"nombre":"Hamaca a"}', "lineas": ['l_cosa_en{"lugar":"Valladolid"}', "Dato a"],
+                   "liga": {"texto": "ver_monito", "href": "#monito/yucatan"}, "marcas": {"a": 1},
+                   "datos": {"nuevas": ["a"], "viste": ["a"], "foto": None, "reloj": False}}
+    assert grupo["lineas"][0] == 'l_cosa_en_grupo{"lugar":"Valladolid","grupo":"Los del domingo"}'
+    assert varias["titulo"] == 't_cosas{"n":4}' and varias["marcas"] == {"a": 1, "b": 1, "c": 1, "d": 1} and varias["datos"]["nuevas"] == ["a", "b", "c", "d"]
+    assert len(varias["lineas"]) == 4 and varias["lineas"][-1] == "Dato a"   # 3 lugares y el dato de la primera
+    assert filtrada["titulo"] == 't_cosa{"nombre":"Hamaca b"}' and filtrada["marcas"] == {"b": 1}
+    assert premio["titulo"] == 't_cosa{"nombre":"Baile 1"}' and premio["lineas"] == ["Bailaste"] and premio["liga"]["href"] == "#monito/holanda"
+
+
+@con_node
+def test_viajes_junta_tu_viaje_y_los_grupos_con_el_monito_de_quien_mira():
+    r = _node("""
+const u = { viaje: { zona: "yucatan", viste: ["x"], foto: "f.png", reloj: true, paso: paso("a") },
+  viajes_grupo: [{ grupo: "G1", zona: "holanda", paso: paso("b"), corredores: [{ yo: false, viste: ["no"] }, { yo: true, viste: ["si"], foto: null, reloj: false }] }, { grupo: "G2", zona: "holanda" }] };
+console.log(JSON.stringify(CELEBRA_HOY.pasosViajes(u)));
+""")
+    assert r == [{"paso": {"cosa": "a", "nombre": "Hamaca a", "dato": "Dato a", "lugar": "Valladolid", "nuevo": True}, "zona": "yucatan", "fuente": {"viste": ["x"], "foto": "f.png", "reloj": True}},
+                 {"paso": {"cosa": "b", "nombre": "Hamaca b", "dato": "Dato b", "lugar": "Valladolid", "nuevo": True}, "grupo": "G1", "zona": "holanda", "fuente": {"viste": ["si"], "foto": None, "reloj": False}}]
+
+
+@con_node
+def test_viajes_sale_arriba_una_vez_por_telefono_y_cosa_y_sin_llave_no_sale():
+    r = _node("""
+const res = [];
+uiViajes = { viaje: { zona: "yucatan", paso: paso("a") }, viajes_grupo: [{ grupo: "G", zona: "yucatan", paso: paso("b"), corredores: [] }] };
+repintarViajes(); res.push(tarjetasV().length); avanza(1100);
+const t = tarjetasV(); res.push(t.length, viajeNodo.hijos.indexOf(t[0]), textos(t[0]).slice(0, 2));
+avanza(7000); res.push(guardado().viajes);                       // terminó: anotada
+repintarViajes(); res.push(tarjetasV()[0] === t[0], viajeNodo.hijos.indexOf(tarjetasV()[0]));   // se repinta Viajes: la tarjeta vuelve arriba, la misma
+boton(t[0], "boton-ico").on.click(); repintarViajes(); avanza(3000); res.push(tarjetasV().length);   // cerrada: no vuelve
+// otra cosa nueva después: sale solo ella
+uiViajes.viaje.paso = paso("c"); repintarViajes(); avanza(1100); const otra = tarjetasV()[0];
+res.push(otra !== t[0], textos(otra)[0]); avanza(7000); res.push(Object.keys(guardado().viajes).sort(), guardado().hoy);
+// otro teléfono (sin lo visto) y sin llave
+localStorage.removeItem("celebrado-7"); viajeNodo.hijos = []; repintarViajes(); avanza(1100); res.push(tarjetasV().length);
+llave = null; viajeNodo.hijos = []; repintarViajes(); avanza(3000); res.push(tarjetasV().length);
+console.log(JSON.stringify(res));
+""")
+    assert r[:4] == [0, 1, 0, ['t_cosas{"n":2}', 'l_cosa_en{"lugar":"Valladolid"}']]
+    assert r[4] == {"a": 1, "b": 1} and r[5:7] == [True, 0] and r[7] == 0
+    assert r[8] is True and r[9] == 't_cosa{"nombre":"Hamaca c"}' and r[10] == ["a", "b", "c"] and r[11] is None
+    assert r[12] == 1 and r[13] == 0
+
+
+@con_node
+def test_viajes_espera_a_que_cargue_el_monito_no_sale_en_otra_vista_y_conserva_el_registro_viejo():
+    r = _node("""
+const res = [];
+let listo; globalThis.cargarViajeHoy = () => new Promise((f) => { listo = f; });
+uiViajes = { viaje: { zona: "yucatan", paso: paso("a") } };
+localStorage.setItem("celebrado-7", JSON.stringify({ hoy: { x: "2026-11-20" }, cuerpo: "2026-11-01" }));   // un registro de antes, sin `viajes`
+repintarViajes(); avanza(3000); res.push(tarjetasV().length);          // aún no cargó el corredor
+globalThis.CORREDOR = { figura: () => ({ g: null, coloca() {}, pose() {} }) }; listo();
+await Promise.resolve(); await Promise.resolve();
+avanza(1100); res.push(tarjetasV().length);
+avanza(7000); res.push(guardado());
+boton(tarjetasV()[0], "boton-ico").on.click();                       // la cierra
+// en otra vista (el mapa de tu viaje) no sale
+viajeNodo.hijos = []; uiViajes.viaje.paso = paso("z"); CELEBRA_HOY.quitarViajes(); avanza(3000); res.push(tarjetasV().length);
+// Viajes escondido: espera
+viajeNodo.hidden = true; repintarViajes(); avanza(3000); res.push(tarjetasV().length); viajeNodo.hidden = false; CELEBRA_HOY.revisar(); avanza(1100); res.push(tarjetasV().length);
+console.log(JSON.stringify(res));
+""".replace("const res = [];", "const res = []; (async () => {", 1) + "})();")
+    assert r[:2] == [0, 1]
+    assert r[2] == {"hoy": {"x": "2026-11-20"}, "cuerpo": "2026-11-01", "viajes": {"a": 1}}
+    assert r[3:] == [0, 0, 1]

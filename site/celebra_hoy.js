@@ -1,5 +1,5 @@
-// Celebraciones en Hoy y en Progreso > Cuerpo: qué hay de nuevo para ESTE teléfono (localStorage `celebrado-<llave>` = { hoy: {id: fecha},
-// cuerpo: "fecha de la última medición InBody vista" }), qué dice la tarjeta y cuándo sale. Python decide qué se celebra
+// Celebraciones en Hoy, en Progreso > Cuerpo y en Viajes: qué hay de nuevo para ESTE teléfono (localStorage `celebrado-<llave>` = { hoy: {id: fecha},
+// cuerpo: "fecha de la última medición InBody vista", viajes: {cosa: 1} }), qué dice la tarjeta y cuándo sale. Python decide qué se celebra
 // (`datos.celebraciones.hoy` y `.cuerpo`); aquí solo se compara con lo ya visto. Sin llave (coach, build local) o sin almacenamiento no hay
 // nada. La lógica pura (`podar`, `nuevas`, `contenido`, `contenidoCuerpo`) va aparte del DOM (`pintar`, `pintarCuerpo`, `revisar`).
 const CELEBRA_HOY = (() => {
@@ -71,13 +71,52 @@ const CELEBRA_HOY = (() => {
     return titulo ? { escena: c.tipo, titulo: T(titulo), lineas, marcas: { [c.id]: c.fecha } } : null;
   };
 
+  /** Lo que se ganó en Viajes: `items` = [{ paso, grupo?, zona, fuente: {viste, foto, reloj} }] (un paso por viaje; `paso.nuevo` = lo cruzaste esta semana).
+   *  Solo los `nuevo`, uno por `cosa` y sin los ya vistos en este teléfono (`vistos` = {cosa: 1}). -> { escena: "cosa", titulo, lineas, liga, marcas, datos } o null. */
+  const contenidoViajes = (items, vistos = {}) => {
+    const lista = [], hay = new Set();
+    for (const x of items) {
+      const p = x && x.paso;
+      if (!p || !p.nuevo || !p.cosa || hay.has(p.cosa) || p.cosa in vistos) continue;
+      hay.add(p.cosa);
+      lista.push(x);
+    }
+    if (!lista.length) return null;
+    const nombreDe = (x) => x.paso.titulo || x.paso.nombre || "";
+    const lineas = lista.slice(0, 3).filter((x) => x.paso.lugar).map((x) => (x.grupo
+      ? T("sitio.celebra.l_cosa_en_grupo", { lugar: x.paso.lugar, grupo: x.grupo }) : T("sitio.celebra.l_cosa_en", { lugar: x.paso.lugar })));
+    if (lista[0].paso.dato) lineas.push(lista[0].paso.dato);
+    const primera = lista[0], fuente = primera.fuente || {};
+    return {
+      escena: "cosa",
+      titulo: lista.length === 1 ? T("sitio.celebra.t_cosa", { nombre: nombreDe(primera) }) : T("sitio.celebra.t_cosas", { n: lista.length }),
+      lineas,
+      liga: { texto: T("sitio.celebra.ver_monito"), href: (primera.paso.zona || primera.zona) ? `#monito/${primera.paso.zona || primera.zona}` : "#monito" },
+      marcas: Object.fromEntries(lista.map((x) => [x.paso.cosa, 1])),
+      datos: { nuevas: lista.map((x) => x.paso.cosa), viste: fuente.viste || [], foto: fuente.foto || null, reloj: !!fuente.reloj },
+    };
+  };
+
+  /** Los pasos de Viajes en `u` (= `ui()`): el de tu viaje y el de cada viaje de grupo, con el monito de quien mira. */
+  const pasosViajes = (u) => {
+    const items = [], v = (u || {}).viaje;
+    const mira = (x) => ({ viste: x.viste, foto: x.foto, reloj: x.reloj });
+    if (v && v.paso) items.push({ paso: v.paso, zona: v.paso.zona || v.zona, fuente: mira(v) });
+    for (const g of (u || {}).viajes_grupo || []) {
+      if (!g || !g.paso) continue;
+      const yo = (g.corredores || []).find((c) => c.yo) || {};
+      items.push({ paso: g.paso, grupo: typeof g.grupo === "string" ? g.grupo : "", zona: g.paso.zona || g.zona, fuente: mira(yo) });
+    }
+    return items;
+  };
+
   // ---------- memoria del teléfono ----------
 
   const llaveDe = () => {
     const l = ((((typeof ui === "function" ? ui() : {}).primer_inicio || {}).barras) || {}).llave;
     return l === undefined || l === null ? null : `celebrado-${l}`;
   };
-  /** { hoy?: {id: fecha}, cuerpo?: "fecha" } | null (primera vez: sin registro, o roto) | undefined (el teléfono no deja leer).
+  /** { hoy?: {id: fecha}, cuerpo?: "fecha", viajes?: {cosa: 1} } | null (primera vez: sin registro, o roto) | undefined (el teléfono no deja leer).
    *  Un registro de antes sin `cuerpo` es primera vez para cuerpo; uno sin `hoy` (lo creó Cuerpo), primera vez para Hoy. */
   const leer = (llave) => {
     let texto;
@@ -85,7 +124,7 @@ const CELEBRA_HOY = (() => {
     try {
       const v = JSON.parse(texto);
       const objeto = (x) => !!x && typeof x === "object" && !Array.isArray(x);
-      return objeto(v) && (objeto(v.hoy) || typeof v.cuerpo === "string") ? v : null;
+      return objeto(v) && (objeto(v.hoy) || typeof v.cuerpo === "string" || objeto(v.viajes)) ? v : null;
     } catch (e) { return null; }
   };
   const guardar = (llave, v) => { try { localStorage.setItem(llave, JSON.stringify(v)); return true; } catch (e) { return false; } };
@@ -103,6 +142,7 @@ const CELEBRA_HOY = (() => {
   const hoyIso = (d) => ((d && d.generado) || "").slice(0, 10) || new Date().toISOString().slice(0, 10);
   const anotar = (llave, nuevasMarcas, hoy) => actualizar(llave, (r) => ({ hoy: podar({ ...(r.hoy || {}), ...nuevasMarcas }, hoy) }));
   const anotarCuerpo = (llave, fecha) => actualizar(llave, () => ({ cuerpo: fecha }));
+  const anotarViajes = (llave, nuevasMarcas) => actualizar(llave, (r) => ({ viajes: { ...(r.viajes || {}), ...nuevasMarcas } }));
   /** Fecha de la última medición InBody que trae el data.json ("" si no hay: cualquier medición futura será nueva). */
   const fechaCuerpo = (d) => ((d.celebraciones || {}).cuerpo || {}).fecha || "";
 
@@ -113,6 +153,7 @@ const CELEBRA_HOY = (() => {
    *  { ids, nodo, mostrada, cerrada }, `pendiente` lo que falta mostrar { contenido, anota } y `espera` el temporizador. */
   const LUGARES = {
     hoy: { donde: () => $("vista-hoy"), visible: () => { const v = $("vista-hoy"); return !!v && !v.hidden && enApp(); } },
+    viajes: { donde: () => $("vista-viaje"), visible: () => { const v = $("vista-viaje"); return !!v && !v.hidden && enApp(); } },
     cuerpo: { donde: () => $("prog-cuerpo"), visible: () => { const c = $("prog-cuerpo"), p = $("vista-progreso"); return !!c && !c.hidden && !!p && !p.hidden && enApp(); } },
   };
   for (const l of Object.values(LUGARES)) Object.assign(l, { actual: null, pendiente: null, espera: 0 });
@@ -124,7 +165,7 @@ const CELEBRA_HOY = (() => {
     const { contenido: c, anota } = l.pendiente;
     l.pendiente = null;
     const nueva = { ids: Object.keys(c.marcas), mostrada: true, cerrada: false, nodo: null };
-    const t = CELEBRA.tarjeta({ titulo: c.titulo, lineas: c.lineas, escena: CELEBRA.escena(c.escena, c.datos),
+    const t = CELEBRA.tarjeta({ titulo: c.titulo, lineas: c.lineas, escena: CELEBRA.escena(c.escena, c.datos), liga: c.liga,
       onFin: anota, onCerrar: () => { nueva.cerrada = true; anota(); } });
     nueva.nodo = t.nodo;
     const vieja = l.actual;
@@ -189,5 +230,20 @@ const CELEBRA_HOY = (() => {
     preparar(l, c, () => anotarCuerpo(llave, fecha));
   }
 
-  return { podar, marcas, nuevas, contenido, contenidoCuerpo, pintar, pintarCuerpo, revisar };
+  let turnoViajes = 0;
+  /** Al pintar Viajes (#viaje): la tarjeta «¡Ganaste!» arriba, una vez por teléfono y cosa. Espera a que carguen corredor.js y vestuario.js. */
+  function pintarViajes() {
+    const l = LUGARES.viajes, turno = ++turnoViajes;
+    const llave = llaveDe(), reg = llave ? leer(llave) : undefined;
+    if (reg === undefined) { l.pendiente = null; return; }
+    const c = contenidoViajes(pasosViajes(typeof ui === "function" ? ui() : {}), (reg || {}).viajes || {});
+    const listo = () => preparar(l, c, () => anotarViajes(llave, c.marcas));
+    if (!c || typeof CORREDOR !== "undefined" || typeof cargarViajeHoy !== "function") { listo(); return; }
+    l.pendiente = null;
+    cargarViajeHoy().then(() => { if (turno === turnoViajes) listo(); }).catch(() => {});
+  }
+  /** Al salir de Viajes por otra pantalla que repinta #vista-viaje (el mapa de tu viaje): nada pendiente. */
+  function quitarViajes() { turnoViajes++; LUGARES.viajes.pendiente = null; clearTimeout(LUGARES.viajes.espera); LUGARES.viajes.espera = 0; }
+
+  return { podar, marcas, nuevas, contenido, contenidoCuerpo, contenidoViajes, pasosViajes, pintar, pintarCuerpo, pintarViajes, quitarViajes, revisar };
 })();

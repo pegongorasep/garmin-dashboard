@@ -380,6 +380,7 @@ function renderSencillo() {
     hayEntreno() ? null : DS.boton(T("sitio.sencillo.anotar"), { href: "/caminata/nueva", class: "boton grande ancha" }),
     ...(tarjetas.length ? tarjetas : [DS.tarjeta({ clase: "ancha" }, DS.estadoVacio({ arte: ARTE.personas({ libres: true }), titulo: T("sitio.sencillo.vacio_t"), texto: T("sitio.sencillo.vacio_x") }))]),
     sencilloLigas(s), inv.abajo].filter(Boolean));
+  CELEBRA_HOY.pintarViajes();   // «¡Ganaste!» arriba de todo (una vez por teléfono y cosa)
   sencilloLlenar(ranuras, turno);   // los puntos y nombres del selector necesitan la lista de grupos aunque la elegida sea Tu viaje
   DS.animar.unaVez();
 }
@@ -388,6 +389,7 @@ let mioNivel = "mapa";   // #viaje/mio/pasaporte abre el pasaporte en vez del ma
 /** #viaje/mio: el mapa personal (el mismo de Progreso › Tu viaje) con su «← Volver». */
 function renderSencilloMio(pasaporte = false) {
   mioNivel = pasaporte ? "pasaporte" : "mapa";
+  CELEBRA_HOY.quitarViajes();
   const raiz = $("vista-viaje");
   quitarSelector();
   ++sencilloTurno;
