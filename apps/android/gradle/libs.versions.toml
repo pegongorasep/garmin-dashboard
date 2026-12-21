@@ -12,6 +12,7 @@ googleid = "1.1.1"
 playLocation = "21.3.0"
 work = "2.10.1"
 webkit = "1.12.1"
+swipeRefresh = "1.1.0"
 firebaseBom = "34.2.0"
 googleServices = "4.4.3"
 healthConnect = "1.1.0"
@@ -32,6 +33,7 @@ androidx-credentials-play = { module = "androidx.credentials:credentials-play-se
 googleid = { module = "com.google.android.libraries.identity.googleid:googleid", version.ref = "googleid" }
 play-services-location = { module = "com.google.android.gms:play-services-location", version.ref = "playLocation" }
 androidx-work-runtime-ktx = { module = "androidx.work:work-runtime-ktx", version.ref = "work" }
+androidx-swiperefreshlayout = { module = "androidx.swiperefreshlayout:swiperefreshlayout", version.ref = "swipeRefresh" }
 androidx-webkit = { module = "androidx.webkit:webkit", version.ref = "webkit" }
 firebase-bom = { module = "com.google.firebase:firebase-bom", version.ref = "firebaseBom" }
 firebase-messaging = { module = "com.google.firebase:firebase-messaging" }

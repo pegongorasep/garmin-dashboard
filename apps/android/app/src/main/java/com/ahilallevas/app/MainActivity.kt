@@ -20,7 +20,10 @@ import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.view.ViewGroup
+import android.webkit.WebResourceError
 import android.webkit.WebView
+import androidx.compose.ui.graphics.toArgb
+import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import android.webkit.WebViewClient
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -202,13 +205,32 @@ class MainActivity : ComponentActivity() {
                 )
                 Pantalla.WEB -> AndroidView(
                     modifier = Modifier.fillMaxSize(),
-                    factory = { ctx -> crearWebView(ctx, savedInstanceState) },
-                    onRelease = { webView = null; urlActual = null },
+                    factory = { ctx -> crearRefrescable(ctx, savedInstanceState) },
+                    onRelease = { webView = null; urlActual = null; alTerminarCarga = null },
                 )
                 null -> Box(Modifier.fillMaxSize().background(Paleta.fondo))
             }
         }
     }
+
+    /** Pull-to-refresh around the web view: only at the very top of the page; release reloads it like a browser. Both MATCH_PARENT. */
+    private fun crearRefrescable(ctx: Context, estado: Bundle?): SwipeRefreshLayout {
+        val w = crearWebView(ctx, estado)
+        val capa = SwipeRefreshLayout(ctx)
+        capa.layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+        capa.addView(w, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        capa.setColorSchemeColors(Paleta.acento.toArgb())
+        capa.setProgressBackgroundColorSchemeColor(Paleta.superficie.toArgb())
+        capa.setOnChildScrollUpCallback { _, _ -> !PullRefresh.canPull(w.scrollY, w.canScrollVertically(-1)) }
+        capa.setOnRefreshListener {
+            val destino = PullRefresh.reloadTarget(w.url, urlActual, BuildConfig.BASE_URL)
+            if (w.url.isNullOrBlank() || w.url == "about:blank") w.loadUrl(destino ?: BuildConfig.BASE_URL) else w.reload()
+        }
+        alTerminarCarga = { capa.isRefreshing = false }
+        return capa
+    }
+
+    private var alTerminarCarga: (() -> Unit)? = null
 
     @SuppressLint("SetJavaScriptEnabled", "JavascriptInterface")
     private fun crearWebView(ctx: Context, estado: Bundle?): WebView {
@@ -236,6 +258,14 @@ class MainActivity : ComponentActivity() {
         w.webViewClient = object : WebViewClient() {
             override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
                 alCambiarUrl(url, base)
+            }
+
+            override fun onPageFinished(view: WebView, url: String?) {
+                alTerminarCarga?.invoke()
+            }
+
+            override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
+                if (request.isForMainFrame) alTerminarCarga?.invoke()
             }
 
             override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) {
