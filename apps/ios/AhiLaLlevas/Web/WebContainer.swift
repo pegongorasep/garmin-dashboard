@@ -98,6 +98,13 @@ final class WebViewController: UIViewController {
         }
         w.accessibilityIdentifier = "web.view"
 
+        // Pull-to-refresh: UIRefreshControl only fires with the page scrolled to the very top; release reloads like a browser.
+        let refresh = UIRefreshControl()
+        refresh.tintColor = UIColor(Palette.of(isLight: AppTheme.loadIsLight()).accent)
+        refresh.addTarget(self, action: #selector(reloadPage), for: .valueChanged)
+        w.scrollView.refreshControl = refresh
+        w.scrollView.bounces = true
+
         // The app marker cookie goes in before the first load, on every start (contract section 1).
         setAppCookie { [weak self] in
             guard let self, let url = PushManager.takePending() ?? URL(string: self.base + (AppConfig.startPath ?? "")) else { return }
@@ -132,6 +139,17 @@ final class WebViewController: UIViewController {
     }
 
     private var openedPendingOuting = false
+    private var lastURL: URL?
+
+    @objc private func reloadPage() {
+        if webView.url != nil, webView.url?.absoluteString != "about:blank" {
+            webView.reload()
+        } else if let target = PullRefresh.reloadTarget(current: nil, last: lastURL, base: base) {
+            webView.load(URLRequest(url: target))
+        }
+    }
+
+    private func endRefreshing() { webView?.scrollView.refreshControl?.endRefreshing() }
 
     /// The native outing screen, full screen over the page (`AhiApp.salir()`).
     func presentOuting() {
@@ -220,15 +238,19 @@ extension WebViewController: WKNavigationDelegate, WKDownloadDelegate {
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        lastURL = webView.url
+        endRefreshing()
         runSelfCheck(after: webView.url)
     }
 
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
         checkLog.error("navigation failed: \(error.localizedDescription, privacy: .public)")
+        endRefreshing()
     }
 
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
         checkLog.error("provisional navigation failed: \(error.localizedDescription, privacy: .public)")
+        endRefreshing()
     }
 
     // Downloads (e.g. "my data"): temp file, then the share sheet ("Save to Files").
