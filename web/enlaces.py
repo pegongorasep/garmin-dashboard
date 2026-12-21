@@ -19,11 +19,15 @@ IOS_APP_ID = "8S9257SG3Q.com.ahilallevas.app"   # Team ID + bundle id
 ANDROID_PACKAGE = "com.ahilallevas.app"
 
 # SHA-256 certificate fingerprints allowed to claim the Android links.
-# TODO: add the Play App Signing key SHA-256 (Play Console > Setup > App signing) once the account is approved,
-# and the upload key SHA-256 (`keytool -list -v -keystore upload.jks`) if release APKs signed with it are sideloaded.
 ANDROID_FINGERPRINTS = (
     # Debug keystore (~/.android/debug.keystore): lets the emulator verify the links.
     "04:D4:F1:6D:D2:59:43:2E:E0:94:EB:B7:BB:CD:F3:7E:7B:B6:C4:C9:71:D9:9A:17:B1:A5:EC:F1:7D:B3:17:77",
+    # Play App Signing key (Play Console > App integrity > App signing): what installs from Play are signed with.
+    "5D:1F:88:81:B0:C4:7E:23:33:9E:C2:03:85:1D:29:14:88:81:71:9D:E9:BE:8A:20:A9:3F:53:E3:A1:F8:3C:A1",
+    # The SHA-256 in Play's own «Digital Asset Links» snippet on that page.
+    "34:CA:A5:0C:51:E5:53:A5:78:EC:9F:44:D8:D4:B3:94:FA:04:A8:01:98:FF:CE:E7:AD:CF:F3:30:54:F8:B5:C8",
+    # Upload key (~/.ahilallevas-keys/upload.jks): sideloaded release builds.
+    "16:D2:A9:32:3F:33:65:2E:4C:CA:C5:AA:32:D5:E9:42:20:2B:51:E4:4C:13:EE:2A:21:51:DF:EB:9B:64:02:31",
 )
 
 
