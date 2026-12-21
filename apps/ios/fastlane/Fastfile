@@ -111,10 +111,16 @@ platform :ios do
 
   desc "Upload ONLY the screenshots in apps/ios/screenshots to App Store Connect (no metadata, no binary, no review)"
   lane :subir_capturas do
+    # The pinned deliver does not know the 6.9" size (1320x2868); Apple accepts 6.7" (1290x2796) in that slot,
+    # so upload resized copies (aspect ratio differs ~0.2%). The originals stay untouched.
+    require "tmpdir"
+    out = File.join(Dir.mktmpdir("capturas"), "screenshots")
+    FileUtils.cp_r(File.expand_path("../screenshots", __dir__), out)
+    Dir.glob(File.join(out, "**", "*.png")).each { |png| sh("sips", "-z", "2796", "1290", png, log: false) }
     deliver(
       api_key: asc_key,
       app_identifier: "com.ahilallevas.app",
-      screenshots_path: File.expand_path("../screenshots", __dir__),
+      screenshots_path: out,
       skip_metadata: true,
       skip_binary_upload: true,
       overwrite_screenshots: true,
