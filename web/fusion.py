@@ -35,7 +35,7 @@ VACIA, DATOS, CONTENIDO = "vacia", "datos", "contenido"
 CLASIFICACION: dict[str, str] = {
     # sessions, credentials, proofs, devices
     "sesiones": VACIA, "codigos_login": VACIA, "ligas_login": VACIA, "pruebas_correo": VACIA, "correos_cuenta": VACIA,
-    "dispositivos": VACIA, "suscripciones_push": VACIA, "oauth_codigos": VACIA, "oauth_tokens": VACIA, "invitaciones": VACIA,
+    "dispositivos": VACIA, "conexiones_fuente": VACIA, "suscripciones_push": VACIA, "oauth_codigos": VACIA, "oauth_tokens": VACIA, "invitaciones": VACIA,
     "fusiones": VACIA,
     # usage, consents, preferences, read markers, derived caches, logs of changes
     "uso_diario": VACIA, "consentimientos": VACIA, "avisos_ocultos": VACIA, "notificaciones_apagadas": VACIA,

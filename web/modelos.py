@@ -502,6 +502,17 @@ class Dispositivo(Base):
     ultimo_uso: Mapped[datetime] = mapped_column(default=ahora)
 
 
+class ConexionFuente(Base):
+    """A1: key of one Health connection on a phone. Sent as `X-Ahi-Conexion` on every upload; only its sha256 is stored."""
+    __tablename__ = "conexiones_fuente"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    usuario_id: Mapped[int] = mapped_column(sa.ForeignKey("usuarios.id"), index=True)
+    key_hash: Mapped[str] = mapped_column(sa.String(64), unique=True)
+    created_at: Mapped[datetime] = mapped_column(default=ahora)
+    last_used_at: Mapped[datetime | None] = mapped_column(nullable=True)
+    revoked_at: Mapped[datetime | None] = mapped_column(nullable=True)
+
+
 class NotificacionApagada(Base):
     """N1: tipos de aviso que la persona apagó (social, coach, corrida, semana). Sin fila = prendido."""
     __tablename__ = "notificaciones_apagadas"

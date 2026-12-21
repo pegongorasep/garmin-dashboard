@@ -169,3 +169,75 @@ def test_avisar_lists_only_new_visible_runs_and_walks(web_ctx, monkeypatch):
         db.commit()
     r = send(cl, body(act("late", inicio="2026-11-22T07:00:00-06:00", fin="2026-11-22T07:30:00-06:00", fc_prom=None, fc_max=None)))
     assert r.status_code == 200 and r.json()["nuevas"] == 1 and r.json()["avisar"] == []
+
+
+# --- A1: Health connection key checked on every upload ---
+
+def _key(cl):
+    r = cl.post("/api/app/conexion")
+    assert r.status_code == 200, r.text
+    return r.json()["conexion"]
+
+
+def _send_key(cl, key, d=None):
+    return cl.post("/api/app/actividades", content=json.dumps(d or body(act())), headers={"X-Ahi-Conexion": key})
+
+
+def test_connection_key_needs_session(web_ctx):
+    assert web_ctx.cliente().post("/api/app/conexion").status_code == 401
+    assert web_ctx.cliente().post("/api/app/conexion/revocar", headers={"X-Ahi-Conexion": "x"}).status_code == 401
+
+
+def test_upload_with_own_key_stores_and_marks_use(web_ctx):
+    from web.modelos import ConexionFuente
+    uid, cl = listo(web_ctx)
+    key = _key(cl)
+    assert _send_key(cl, key).status_code == 200 and len(rows(web_ctx)) == 1
+    with web_ctx.sesiones() as db:
+        c = db.scalar(select(ConexionFuente))
+        assert c.last_used_at is not None and c.usuario_id == uid
+        assert c.key_hash != key and key not in c.key_hash   # only the hash is stored
+
+
+def test_upload_with_other_accounts_key_is_409(web_ctx):
+    uid, cl = listo(web_ctx)
+    key = _key(cl)
+    _, cl2 = listo(web_ctx, correo="b@x.com")
+    r = _send_key(cl2, key)
+    assert (r.status_code, r.json()) == (409, {"error": "otra_cuenta"}) and not rows(web_ctx)
+
+
+def test_upload_with_unknown_or_revoked_key_is_409(web_ctx):
+    uid, cl = listo(web_ctx)
+    assert _send_key(cl, "nope").status_code == 409
+    key = _key(cl)
+    r = cl.post("/api/app/conexion/revocar", headers={"X-Ahi-Conexion": key})
+    assert r.status_code == 200
+    assert cl.post("/api/app/conexion/revocar", headers={"X-Ahi-Conexion": key}).status_code == 200   # idempotent
+    assert _send_key(cl, key).status_code == 409 and not rows(web_ctx)
+
+
+def test_revoke_does_not_touch_other_accounts_key(web_ctx):
+    uid, cl = listo(web_ctx)
+    key = _key(cl)
+    _, cl2 = listo(web_ctx, correo="b@x.com")
+    cl2.post("/api/app/conexion/revocar", headers={"X-Ahi-Conexion": key})
+    assert _send_key(cl, key).status_code == 200
+
+
+def test_upload_without_header_still_works(web_ctx):
+    uid, cl = listo(web_ctx)
+    assert send(cl, body(act())).status_code == 200
+
+
+def test_connection_keys_in_export_and_delete(web_ctx):
+    from web.modelos import ConexionFuente
+    uid, cl = listo(web_ctx)
+    key = _key(cl)
+    with web_ctx.sesiones() as db:
+        u = db.get(Usuario, uid)
+        z = zipfile.ZipFile(io.BytesIO(cuenta.zip_de(db, u)))
+        data = z.read("conexiones_fuente.json").decode()
+        assert key not in data and "key_hash" not in data and json.loads(data)[0]["creada"]
+        cuenta.borrar_cuenta(db, u)
+        assert db.scalar(select(ConexionFuente)) is None

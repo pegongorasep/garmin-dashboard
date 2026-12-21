@@ -1,15 +1,18 @@
 """POST /api/app/actividades: the phone apps upload activities in the standard format (web/sources/standard.py).
 Same auth, size limit and rate limit as the GPS outing upload; writes of one sender already go one at a time (`_UnoALaVez`)."""
 import json
+import logging
+import secrets
 from datetime import timezone
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
+from sqlalchemy import select
 
-from .. import avisos
+from .. import auth, avisos
 from ..app_nativa import _dueno, _error, _permite, _sin_sesion
 from ..deps import cuerpo, get_db
-from ..modelos import ahora
+from ..modelos import ConexionFuente, ahora
 from . import dedupe, standard, store
 
 router = APIRouter()
@@ -17,11 +20,60 @@ router = APIRouter()
 MAX_BYTES = 8 * 1024 * 1024
 
 
+log = logging.getLogger(__name__)
+HEADER = "X-Ahi-Conexion"
+
+
+def _conexion(db, header: str | None):
+    """The active connection row for a header key, or None (also for an empty header)."""
+    if not header:
+        return None
+    c = db.scalar(select(ConexionFuente).where(ConexionFuente.key_hash == auth.hash_token(header)))
+    return c if c is not None and c.revoked_at is None else None
+
+
+@router.post("/api/app/conexion")
+def crear_conexion(request: Request, db=Depends(get_db)):
+    """Creates a Health connection key for the session's account. The key is returned once; only its hash is kept."""
+    u = _dueno(request, db)
+    if u is None:
+        return _sin_sesion()
+    key = secrets.token_urlsafe(32)
+    db.add(ConexionFuente(usuario_id=u.id, key_hash=auth.hash_token(key)))
+    db.commit()
+    return {"conexion": key}
+
+
+@router.post("/api/app/conexion/revocar")
+def revocar_conexion(request: Request, db=Depends(get_db)):
+    """Revokes the key in the header, only if it belongs to the session's account. Idempotent."""
+    u = _dueno(request, db)
+    if u is None:
+        return _sin_sesion()
+    key = request.headers.get(HEADER)
+    if key:
+        c = db.scalar(select(ConexionFuente).where(ConexionFuente.key_hash == auth.hash_token(key),
+                                                   ConexionFuente.usuario_id == u.id))
+        if c is not None and c.revoked_at is None:
+            c.revoked_at = ahora()
+            db.commit()
+    return {"ok": True}
+
+
 @router.post("/api/app/actividades")
 def upload(request: Request, db=Depends(get_db)):
     u = _dueno(request, db)
     if u is None:
         return _sin_sesion()
+    key = request.headers.get(HEADER)
+    if key is None:
+        log.warning("upload without %s (old app version)", HEADER)
+    else:
+        c = _conexion(db, key)
+        if c is None or c.usuario_id != u.id:
+            return JSONResponse({"error": "otra_cuenta"}, status_code=409)
+        c.last_used_at = ahora()
+        db.commit()
     if not _permite(request):
         return _error(429)
     if int(request.headers.get("content-length") or 0) > MAX_BYTES:

@@ -14,7 +14,7 @@ from .deps import actual, formulario, get_db, render
 from .sources import store as sources_store
 from .modelos import (InvitacionPersona, Grupo, ActivityHeartRate, Bloqueo, RestingHeartRate, SourceDiagnostic, RutaSalida, ChatMensaje, ChatReaccion, ActividadManual, FotoPerfil, Logro, Ajustes, CacheData, Cambio, ClienteOAuth, CodigoOAuth, Coach, Consentimiento, DatoGarmin, InBody,
                       CodigoLogin, CorreoCuenta, PruebaCorreo, Invitacion, LigaLogin, Plan, Sesion, CuentaBorrada, Subida, TokenOAuth, Usuario, Fusion, AvisoOculto, Sincronizacion,
-                      NotificacionApagada, NotificacionEnviada, SuscripcionPush, Dispositivo, Lectura, LecturaInbody, FormatoVisto, PasoLugar, Premio, PremioKm, Reporte, Sello, UsoDiario, VestuarioPuesto, Viaje, ViajeTramo)
+                      NotificacionApagada, NotificacionEnviada, SuscripcionPush, Dispositivo, ConexionFuente, Lectura, LecturaInbody, FormatoVisto, PasoLugar, Premio, PremioKm, Reporte, Sello, UsoDiario, VestuarioPuesto, Viaje, ViajeTramo)
 
 PALABRA = "BORRAR"
 
@@ -74,6 +74,8 @@ def datos_de(db: Session, u: Usuario) -> dict[str, object]:
                                                                          .order_by(NotificacionApagada.tipo))],
                                 "dispositivos": [{"desde": _fecha(s.creada)} for s in
                                                  db.scalars(select(SuscripcionPush).where(SuscripcionPush.usuario_id == u.id).order_by(SuscripcionPush.creada))]},
+        "conexiones_fuente.json": [{"creada": _fecha(c.created_at), "ultimo_uso": _fecha(c.last_used_at), "revocada": _fecha(c.revoked_at)} for c in
+                                   db.scalars(select(ConexionFuente).where(ConexionFuente.usuario_id == u.id).order_by(ConexionFuente.id))],
         "lecturas.json": [{"articulo": l.articulo, "leida": l.leida, "fecha": _fecha(l.fecha)} for l in
                           db.scalars(select(Lectura).where(Lectura.usuario_id == u.id).order_by(Lectura.articulo))],
         "lecturas_inbody.json": [{"fecha": _fecha(l.creada)} for l in
@@ -170,7 +172,7 @@ def borrar_cuenta(db: Session, u: Usuario, registrar: bool = True) -> None:
     db.execute(sa.delete(Reporte).where(sa.or_(Reporte.reportante_id == uid, Reporte.reportado_id == uid)))   # made by the person, or about them
     salidas.borrar_rutas_de(db, uid)
     for modelo in (CorreoCuenta, PruebaCorreo, CacheData, LigaLogin, CodigoLogin, Sesion, Consentimiento, DatoGarmin, FotoPerfil, Subida, Ajustes, Plan, InBody, ActividadManual,
-                   AvisoOculto, Sincronizacion, Logro, SuscripcionPush, Dispositivo, NotificacionApagada, NotificacionEnviada, Lectura, LecturaInbody, FormatoVisto, VestuarioPuesto, Premio, PremioKm, UsoDiario, RestingHeartRate, SourceDiagnostic):
+                   AvisoOculto, Sincronizacion, Logro, SuscripcionPush, Dispositivo, ConexionFuente, NotificacionApagada, NotificacionEnviada, Lectura, LecturaInbody, FormatoVisto, VestuarioPuesto, Premio, PremioKm, UsoDiario, RestingHeartRate, SourceDiagnostic):
         db.execute(sa.delete(modelo).where(modelo.usuario_id == uid))
     db.delete(u)
     if registrar:   # `cuentas_borradas` cuenta personas que se fueron; las que nunca entraron (limpieza) no cuentan
