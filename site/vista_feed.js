@@ -200,7 +200,7 @@ function pintarPersona(p) {
     } else acts = sec(T("sitio.gr.p.act_t"), oculto("sitio.gr.p.no_act"));
     partes.splice(semanaPos, 0, acts);
   }
-  $("vista-grupo").replaceChildren(...partes);
+  $("vista-grupo").replaceChildren(...partes.filter(Boolean));   // a null child would be painted as the text «null» (the «ya no eres tú» notice is null on other people's profiles)
 }
 
 async function cargarPersona(id) {

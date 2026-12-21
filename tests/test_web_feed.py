@@ -254,3 +254,9 @@ def test_feed_grupo_pausa_no_comparte_y_no_miembro(web_ctx, monkeypatch):
     r = a.get(f"/api/grupos/{gid}").json()
     assert sorted(x["usuario_id"] for x in r["corridas"]["items"]) == sorted([ua, ue]) and r["corridas"]["siguiente"] is None
     assert c.get(f"/api/grupos/{gid}").status_code == 404
+
+
+def test_perfil_de_otra_persona_no_pinta_null():
+    """replaceChildren(null) writes the text «null»: the profile's optional blocks (the «así te ven» notice only on one's own) must be filtered."""
+    js = (ROOT / "site" / "vista_feed.js").read_text(encoding="utf-8")
+    assert '$("vista-grupo").replaceChildren(...partes.filter(Boolean));' in js
