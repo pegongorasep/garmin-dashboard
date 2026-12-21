@@ -1136,6 +1136,24 @@ console.log(JSON.stringify({ arranca, final, otra: [cuadros.length, globos(otra)
     assert r["otra"] == [0, 0, ""]
 
 
+@con_node
+def test_hoy_grupo_el_mapa_crece_para_que_quepa_el_globito_y_vuelve_al_cerrarlo():
+    r = _tarjeta_hoy(SIN_MONITOS + """
+const base = document.createElement;
+const clics = [];
+document.createElement = (tag) => { const e = base(tag); e.offsetHeight = 180; e.offsetTop = 4; e.addEventListener = (n, f) => { if (n === "click") clics.push(f); }; return e; };
+guardado["viaje-hoy-7-g4-progreso"] = "23";
+const el = tarjetaSin();
+VIAJE_HOY.pintar(el, sinMonitos(23), 7); ve(1); avanza(20000);
+const dib = el.partes[".vr-dib"], g = globos(el)[0];
+const abierto = [dib.style.height, globos(el).length];
+g.padre = dib; clics.at(-1)(); avanza(2000);
+console.log(JSON.stringify({ abierto, cerrado: dib.style.height || "" }));
+""")
+    assert r["abierto"][1] == 1 and int(r["abierto"][0][:-2]) >= 184   # the whole globito fits inside the grown map
+    assert r["cerrado"] == ""
+
+
 # Un viaje de grupo: la misma tarjeta con el pelotón de verdad (corredor.js) en lugar del corredor suelto.
 GRUPO = """
 const puestos = [], listas = [];

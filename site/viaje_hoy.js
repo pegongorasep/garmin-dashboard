@@ -228,6 +228,10 @@ const VIAJE_HOY = (() => {
       if (v.paso.lugar) g.append(T("sitio.viaje.cosa_en", { lugar: v.paso.lugar }), document.createElement("br"));
       g.append(v.paso.dato, ver);
       caja.appendChild(g);
+      if (dg !== d && caja.style.overflow === "hidden") {   // grown group map: grow it to fit the globito so its link is not cut off
+        const fin = g.offsetTop + g.offsetHeight + 6;
+        if (Number.isFinite(fin) && fin > ALTO_CON) caja.style.height = fin + "px";
+      }
       // sin temporizador: se queda hasta tocarlo, tocar fuera o Escape (en /diseno, siempre a la vista)
       if (!fija && typeof DS !== "undefined" && DS.globoUno) DS.globoUno(g, alCerrar);
       else g.addEventListener("click", () => { g.classList.add("vr-globo-fuera"); setTimeout(() => g.remove(), 400); if (alCerrar) alCerrar(); });
