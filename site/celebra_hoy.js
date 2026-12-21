@@ -104,7 +104,8 @@ const CELEBRA_HOY = (() => {
     if (v && v.paso) items.push({ paso: v.paso, zona: v.paso.zona || v.zona, fuente: mira(v) });
     for (const g of (u || {}).viajes_grupo || []) {
       if (!g || !g.paso) continue;
-      const yo = (g.corredores || []).find((c) => c.yo) || {};
+      // the Viajes card's corredores carry no `yo`: Python sends the viewer first (web/viaje_grupo._corredores_hoy)
+      const cs = g.corredores || [], yo = cs.find((c) => c.yo) || cs[0] || {};
       items.push({ paso: g.paso, grupo: typeof g.grupo === "string" ? g.grupo : "", zona: g.paso.zona || g.zona, fuente: mira(yo) });
     }
     return items;

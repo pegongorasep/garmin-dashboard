@@ -440,6 +440,16 @@ console.log(JSON.stringify(CELEBRA_HOY.pasosViajes(u)));
 
 
 @con_node
+def test_viajes_el_monito_del_grupo_es_el_primero_como_lo_manda_python():
+    # ui.viajes_grupo[].corredores comes without `yo` (web/viaje_grupo._corredores_hoy): the viewer is the first one
+    r = _node("""
+const u = { viajes_grupo: [{ grupo: "G1", zona: "camino_primitivo", paso: paso("b"), corredores: [{ foto: "yo.png", reloj: true, viste: ["baston"] }, { foto: "otro.png", viste: ["no"] }] }] };
+console.log(JSON.stringify(CELEBRA_HOY.pasosViajes(u)[0].fuente));
+""")
+    assert r == {"viste": ["baston"], "foto": "yo.png", "reloj": True}
+
+
+@con_node
 def test_viajes_sale_arriba_una_vez_por_telefono_y_cosa_y_sin_llave_no_sale():
     r = _node("""
 const res = [];
