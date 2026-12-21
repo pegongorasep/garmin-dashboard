@@ -24,7 +24,11 @@ Play Console -> Integridad de la app -> Firma de apps: copia el **SHA-1 del cert
 2. Credenciales -> la API key de Maps SDK for Android (la de `MAPS_API_KEY` en `local.properties`): Restricciones de aplicación = Apps de Android; agrega `com.ahilallevas.app` + el SHA-1 de Play (conserva el de la llave de subida y el de debug si los usas).
 3. Firebase (proyecto `ahilallevas`) -> Configuración -> la app Android: agrega el mismo SHA-1. Si cambia `google-services.json`, bájalo de nuevo a `apps/android/app/` y compila otra versión.
 
-## 4. Cuenta de servicio para publicar desde la terminal (recomendado: `gradle-play-publisher`)
+## 4. Cuenta de servicio para publicar desde la terminal
+
+**Hecho (2026-12-21):** cuenta `play-publisher@ahilallevas.iam.gserviceaccount.com` (API de Google Play activa en `ahilallevas`; en Play Console solo para «Ahí la Llevas»: ver info, publicar y administrar pistas de prueba). Llave en `secretos/play-service-account.json` (la crea Pedro con gcloud; nunca se lee). Subir: `cd apps/android && fastlane cerrada version_code:N version_name:X.Y.Z notas:"..."` (Alpha, pasa por revisión) o `fastlane interna ...`; sube también el `mapping.txt`.
+
+(Notas originales:) (recomendado: `gradle-play-publisher`)
 
 Recomiendo el plugin Gradle Play Publisher (`com.github.triplet.play`): vive en el mismo Gradle que ya compila el bundle (`./gradlew publishReleaseBundle --track internal`) y no necesita Ruby; Fastlane (`supply`) agrega Ruby y Bundler sin ganar nada aquí. No se instala todavía.
 

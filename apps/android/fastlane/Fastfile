@@ -12,7 +12,7 @@ SDK = File.expand_path("~/Library/Android/sdk")
 SCREENSHOTS_DIR = File.join(ANDROID_DIR, "screenshots")
 
 def gradle_env
-  ENV["JAVA_HOME"] ||= JAVA_HOME_AS
+  ENV["JAVA_HOME"] = JAVA_HOME_AS   # always: a JAVA_HOME pointing at JBR 25 would break Gradle
   # Signing: local.properties RELEASE_SIGNING must point at secretos/upload.properties
   props = File.join(ANDROID_DIR, "local.properties")
   unless File.exist?(props) && File.read(props).include?("RELEASE_SIGNING=")
@@ -43,6 +43,47 @@ def update_mode(options)
   MODOS[raw] || UI.user_error!("actualizacion must be opcional, obligatoria or nada")
 end
 
+# Builds the .aab with the next versionCode (above every track's highest and the local counter) and uploads it to `track`
+# with its R8 mapping.txt (deobfuscation file).
+def publicar(options, track)
+  modo = update_mode(options)
+  code = options[:version_code]
+  if code.nil?
+    remote = %w[internal alpha].map do |t|
+      begin
+        google_play_track_version_codes(track: t).max.to_i
+      rescue StandardError => e
+        UI.important("Play API: no version codes for #{t} (#{e.class}); counting it as 0. Pass version_code:N to override.")
+        0
+      end
+    end.max
+    code = [remote, local_last].max + 1
+  end
+  code = code.to_i
+  gradle_build("bundleRelease", code, options[:version_name] || version_name)
+  mapping = File.join(ANDROID_DIR, "app/build/outputs/mapping/release/mapping.txt")
+  args = {
+    track: track,
+    aab: File.join(ANDROID_DIR, "app/build/outputs/bundle/release/app-release.aab"),
+    release_status: options[:draft] ? "draft" : "completed",
+    skip_upload_metadata: true, skip_upload_images: true, skip_upload_screenshots: true,
+    skip_upload_changelogs: true
+  }
+  args[:mapping] = mapping if File.exist?(mapping)
+  if options[:notas]
+    FileUtils.mkdir_p(File.join(ANDROID_DIR, "fastlane/metadata/android/es-419/changelogs"))
+    File.write(File.join(ANDROID_DIR, "fastlane/metadata/android/es-419/changelogs/#{code}.txt"), options[:notas])
+    args[:skip_upload_changelogs] = false
+  end
+  upload_to_play_store(args)
+  File.write(LAST_VERSION_FILE, code.to_s)
+  UI.success("Uploaded versionCode #{code} to #{track}")
+  if modo
+    sh("python3", VERSION_SCRIPT, "android", code.to_s, modo)
+    UI.important("Falta: commit + push + gh workflow run web.yml (web/versiones_app.json: android #{code} #{modo})")
+  end
+end
+
 platform :android do
   desc "Build the release .aab (needs no Play access). Options: version_code:N"
   lane :aab do |options|
@@ -62,41 +103,14 @@ platform :android do
     path
   end
 
-  desc "Upload to Play internal testing (Friends and Family). Options: notas:\"...\" version_code:N draft:true actualizacion:opcional|obligatoria|nada"
+  desc "Upload to Play internal testing (Friends and Family). Options: notas:\"...\" version_code:N version_name:X.Y.Z draft:true actualizacion:opcional|obligatoria|nada"
   lane :interna do |options|
-    modo = update_mode(options)
-    code = options[:version_code]
-    if code.nil?
-      remote = begin
-        google_play_track_version_codes(track: "internal").max.to_i
-      rescue StandardError => e
-        UI.important("Play API not reachable (#{e.class}); using the local counter. Pass version_code:N to override.")
-        0
-      end
-      code = [remote, local_last].max + 1
-    end
-    code = code.to_i
-    gradle_build("bundleRelease", code, options[:version_name] || version_name)
-    notas = options[:notas]
-    args = {
-      track: "internal",
-      aab: File.join(ANDROID_DIR, "app/build/outputs/bundle/release/app-release.aab"),
-      release_status: options[:draft] ? "draft" : "completed",
-      skip_upload_metadata: true, skip_upload_images: true, skip_upload_screenshots: true,
-      skip_upload_changelogs: true
-    }
-    if notas
-      FileUtils.mkdir_p(File.join(ANDROID_DIR, "fastlane/metadata/android/es-419/changelogs"))
-      File.write(File.join(ANDROID_DIR, "fastlane/metadata/android/es-419/changelogs/#{code}.txt"), notas)
-      args[:skip_upload_changelogs] = false
-    end
-    upload_to_play_store(args)
-    File.write(LAST_VERSION_FILE, code.to_s)
-    UI.success("Uploaded versionCode #{code} to internal testing")
-    if modo
-      sh("python3", VERSION_SCRIPT, "android", code.to_s, modo)
-      UI.important("Falta: commit + push + gh workflow run web.yml (web/versiones_app.json: android #{code} #{modo})")
-    end
+    publicar(options, "internal")
+  end
+
+  desc "Upload to Play closed testing (track Alpha, list «Amigos»; goes to Google review). Same options as interna"
+  lane :cerrada do |options|
+    publicar(options, "alpha")
   end
 
   desc "Play phone screenshots (es-419, en-US) into apps/android/screenshots. Emulator-5554 only; local throwaway server on :8001"
