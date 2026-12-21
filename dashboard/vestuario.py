@@ -70,19 +70,33 @@ def puesto(coleccion: list, elecciones: dict | None = None) -> list:
     return out
 
 
-def paso(zona: str, vista: dict, km: float, idioma: str = IDIOMA_BASE, sentido: str = "ida") -> dict | None:
-    """Lo que dice el globito de «cosa nueva»: la cosa del último lugar que la ruta (`vista`, ya en su sentido) cruzó con `km` avanzados.
-    Da cosa todo lugar menos la salida, también el destino; el regreso no da nada. -> {cosa, nombre (ya escrito en `idioma`), dato, lugar (nombre del lugar como en `lugares[].nombre`)} o None.
-    Nunca el id del lugar ni fechas."""
+def _ultimo(zona: str, vista: dict, km: float, sentido: str) -> tuple | None:
+    """(stop, its vestuario entry) of the last place that gives a thing and was crossed with `km` advanced; None in the return trip."""
     if sentido == "regreso":
         return None
     lugares = vestuario(zona)["lugares"]
     for p in reversed(vista["paradas"]):
         if p["km"] <= km + 1e-6 and p["id"] in lugares:
-            x = lugares[p["id"]]
-            # `lugar` is the stop's name exactly as `lugares_de` shows it on the card (same source, `p["nombre"]`)
-            return {"cosa": x["cosa"], "nombre": i18n.t(f"viaje.cosa.{x['cosa']}", idioma), "dato": x["dato_en"] if idioma == "en" else x["dato"], "lugar": p["nombre"]}
+            return p, lugares[p["id"]]
     return None
+
+
+def paso(zona: str, vista: dict, km: float, idioma: str = IDIOMA_BASE, sentido: str = "ida") -> dict | None:
+    """Lo que dice el globito de «cosa nueva»: la cosa del último lugar que la ruta (`vista`, ya en su sentido) cruzó con `km` avanzados.
+    Da cosa todo lugar menos la salida, también el destino; el regreso no da nada. -> {cosa, nombre (ya escrito en `idioma`), dato, lugar (nombre del lugar como en `lugares[].nombre`)} o None.
+    Nunca el id del lugar ni fechas."""
+    hallado = _ultimo(zona, vista, km, sentido)
+    if hallado is None:
+        return None
+    p, x = hallado
+    # `lugar` is the stop's name exactly as `lugares_de` shows it on the card (same source, `p["nombre"]`)
+    return {"cosa": x["cosa"], "nombre": i18n.t(f"viaje.cosa.{x['cosa']}", idioma), "dato": x["dato_en"] if idioma == "en" else x["dato"], "lugar": p["nombre"]}
+
+
+def paso_id(zona: str, vista: dict, km: float, sentido: str = "ida") -> str | None:
+    """The id of the place `paso` talks about (for server-side lookups only; it never goes into the output)."""
+    hallado = _ultimo(zona, vista, km, sentido)
+    return None if hallado is None else hallado[0]["id"]
 
 
 def _num(x: float) -> str:

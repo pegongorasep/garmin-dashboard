@@ -2,7 +2,7 @@
 Cada ruta se hace en un `sentido` (ida o regreso) y sus km se guardan aparte en cada uno.
 La llegada se detecta al abrir (`revisar`): es idempotente, pues sale de las actividades y de filas con restricción única."""
 import logging
-from datetime import date
+from datetime import date, timedelta
 
 import sqlalchemy as sa
 from sqlalchemy.orm import Session
@@ -300,7 +300,22 @@ def _viste(db: Session, usuario: Usuario, zona: str) -> dict:
     return {**({"viste": viste} if viste else {}), **({"mascota": pet} if pet else {})}
 
 
-def vista_hoy(pais: dict, ruta: dict, sentido: str, zona: str, km: float | None, idioma: str = "es") -> dict:
+DIAS_NUEVO = 7   # `paso.nuevo`: the viewer crossed that place within this many days
+
+
+def marcar_nuevos(db: Session, usuario_id: int, hoy: date, pendientes: list) -> None:
+    """Sets `nuevo: True` on every `paso` in `pendientes` ([(paso, zona, place id)]) whose place the person crossed in the last `DIAS_NUEVO`
+    days (any route or origin). One query for all the cards of a request; the place id never reaches the output."""
+    if not pendientes:
+        return
+    cruzados = set(db.execute(sa.select(PasoLugar.pais, PasoLugar.lugar).where(
+        PasoLugar.usuario_id == usuario_id, PasoLugar.fecha >= hoy - timedelta(days=DIAS_NUEVO))).all())
+    for paso, zona, lugar in pendientes:
+        if (zona, lugar) in cruzados:
+            paso["nuevo"] = True
+
+
+def vista_hoy(pais: dict, ruta: dict, sentido: str, zona: str, km: float | None, idioma: str = "es", pendientes: list | None = None) -> dict:
     """Lo común de las tarjetas de Hoy (personal y de grupo): la ruta vista en su sentido (en el regreso `ruta` es el lugar al que se regresa y
     `lugares` van del destino al inicio) y su avance. `km` None = llegada (km = total, sin pct, falta ni paso); con km, `camino_de` y el globito
     `paso` si hay. -> {ruta_id, ruta, sentido, total, lugares, zona, km, [pct, falta, paso]}"""
@@ -311,13 +326,15 @@ def vista_hoy(pais: dict, ruta: dict, sentido: str, zona: str, km: float | None,
     paso = None if km is None else vestuario_motor.paso(zona, vista, km, idioma, sentido)   # el globito de «cosa nueva» (sin él, la clave no sale)
     if paso:
         avance["paso"] = paso
+        if pendientes is not None:   # the caller marks `nuevo` later with one query for all cards
+            pendientes.append((paso, zona, vestuario_motor.paso_id(zona, vista, km, sentido)))
     return {"ruta_id": ruta["id"], "ruta": vista["nombre"], "sentido": sentido, "total": ruta["km"],
             "lugares": lugares_de(salida, vista, zona, avance["km"], idioma, sentido), "zona": zona, **avance}
 
 
-def _tarjeta(db: Session, usuario: Usuario, pais: dict, ruta: dict, sentido: str, zona: str, km: float | None, idioma: str = "es") -> dict:
+def _tarjeta(db: Session, usuario: Usuario, pais: dict, ruta: dict, sentido: str, zona: str, km: float | None, idioma: str = "es", pendientes: list | None = None) -> dict:
     """Lo que pinta la tarjeta de Hoy del viaje personal: `vista_hoy` más la foto propia (la cara del corredor; None sin foto), el reloj y lo que lleva puesto."""
-    return {**vista_hoy(pais, ruta, sentido, zona, km, idioma), "foto": perfil.urls_foto(db, [usuario.id]).get(usuario.id),
+    return {**vista_hoy(pais, ruta, sentido, zona, km, idioma, pendientes), "foto": perfil.urls_foto(db, [usuario.id]).get(usuario.id),
             "reloj": usuario.id in tubo.con_reloj(db, [usuario.id]), **_viste(db, usuario, zona)}
 
 
@@ -333,7 +350,7 @@ def _km_antes(actividades: list, t: ViajeTramo, km: float) -> float | None:
     return round(max(0.0, km - ultimo), 3) if ultimo > 0.0 else None
 
 
-def para_hoy(db: Session, usuario: Usuario, hoy: date, saltados: set, con_actividad: bool, idioma: str = "es") -> dict | None:
+def para_hoy(db: Session, usuario: Usuario, hoy: date, saltados: set, con_actividad: bool, idioma: str = "es", pendientes: list | None = None) -> dict | None:
     """Lo que Hoy sabe de Tu viaje (`ui.viaje`), barato: 1 consulta sin viaje; con viaje en camino, 7 (viaje, tramos, los km de Garmin y
     a mano, la foto, el reloj y lo que lleva puesto; ya terminado, 5) mientras no haya un lugar nuevo que anotar.
     En el regreso, `ruta` es el lugar al que se regresa y `lugares` van del destino al inicio.
@@ -341,7 +358,10 @@ def para_hoy(db: Session, usuario: Usuario, hoy: date, saltados: set, con_activi
     llego {estado, y lo de `_tarjeta` con km = total, zona, viste?}.
     Tras abandonar la ruta (viaje sin ruta) no hay nada que mostrar: None.
     `invitar` solo con actividades y si no dijo «Ahora no» (`saltados` = sus `avisos_ocultos` ya leídos). Si algo truena, None y se
-    registra: Hoy nunca se cae por el viaje. Solo llega a la llegada con `revisar` (idempotente)."""
+    registra: Hoy nunca se cae por el viaje. Solo llega a la llegada con `revisar` (idempotente).
+    `paso.nuevo` (True si cruzó ese lugar en los últimos 7 días): con `pendientes` (lista compartida) lo marca quien la llama con `marcar_nuevos`; sin ella, aquí."""
+    propios = pendientes is None
+    pendientes = [] if propios else pendientes
     try:
         viaje = viaje_de(db, usuario)
         if viaje is None:
@@ -369,7 +389,9 @@ def para_hoy(db: Session, usuario: Usuario, hoy: date, saltados: set, con_activi
             return {"estado": "llego", **_tarjeta(db, usuario, pais, ruta, sentido, viaje.pais, None, idioma)}
         viaje_lugares.revisar(db, tramos, "p", ruta, km, commit=True)
         antes = _km_antes(actividades, ult, km)
-        tarjeta = _tarjeta(db, usuario, pais, ruta, sentido, viaje.pais, km, idioma)
+        tarjeta = _tarjeta(db, usuario, pais, ruta, sentido, viaje.pais, km, idioma, pendientes)
+        if propios:
+            marcar_nuevos(db, usuario.id, hoy, pendientes)
         if (premio := premios.globito(db, usuario.id, hoy, idioma)) is not None:   # dances B7: a new prize takes the place of the «new thing» globito
             tarjeta["paso"] = premio
         return {"estado": "en_camino", **tarjeta, **({} if antes is None else {"km_antes": antes})}

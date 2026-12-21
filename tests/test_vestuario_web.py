@@ -111,7 +111,7 @@ def test_ui_viaje_y_api_traen_viste_y_paso_solo_con_algo_ganado(web_ctx):
         assert "viste" not in x and "paso" not in x and "piezas" not in x
     garmin(web_ctx, uid, "b", "2026-11-26", 12)   # pasa Delft (km 11)
     for x in (viaje(cl), cl.get("/api/viaje").json()):
-        assert x["viste"] == ["bufanda_delft"] and x["paso"]["cosa"] == "bufanda_delft" and set(x["paso"]) == {"cosa", "nombre", "dato", "lugar"}
+        assert x["viste"] == ["bufanda_delft"] and x["paso"]["cosa"] == "bufanda_delft" and set(x["paso"]) - {"nuevo"} == {"cosa", "nombre", "dato", "lugar"}
     garmin(web_ctx, uid, "c", "2026-11-27", 15)   # 27 km: pasa Róterdam (km 25)
     u = viaje(cl)
     assert u["viste"] == ["bufanda_delft", "mochila_cubo"] and u["paso"]["cosa"] == "mochila_cubo" and u["paso"]["nombre"] == "Mochila cubo"

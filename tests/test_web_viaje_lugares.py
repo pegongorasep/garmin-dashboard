@@ -260,7 +260,7 @@ def test_hoy_anota_y_sin_nada_nuevo_no_consulta_de_mas(web_ctx):
             u = db.get(Usuario, uid)
             lista = sentencias(web_ctx, lambda: viaje_estado.para_hoy(db, u, N(26), set(), True))
         return lista
-    assert len(para_hoy()) == 10   # (+1: premios nuevos, B7) 7 de antes + la de lo elegido (vestuario_puesto, V5) + la de la mascota (premios, B5)
+    assert len(para_hoy()) == 11   # (+1: `paso.nuevo`, F3) (+1: premios nuevos, B7) 7 de antes + la de lo elegido (vestuario_puesto, V5) + la de la mascota (premios, B5)
     # ya terminado y anotado: viaje, tramos, la foto, el reloj y lo que lleva puesto (lo ganado y lo elegido), nada más
     corrida(web_ctx, uid, "b", "2026-11-26", 50)
     cl.get("/data.json")   # llega

@@ -265,14 +265,19 @@ def _ui_viaje(db: Session, usuario: Usuario, salida: dict, base: dict, cfg: dict
     salida["ui"]["entreno_plan"] = hechos.plan
     # fuera de la caché y solo de la propia persona; sin Hoy en modo inicial (`hechos.actividad`). Nunca tumba el data.json.
     hoy_viaje = hora.hoy_de(ahora_naive, cfg)
-    estado_viaje = viaje_estado.para_hoy(db, usuario, hoy_viaje, hechos.saltados, hechos.actividad, cfg["idioma"])
+    pendientes: list = []   # the `paso`s of every card: `nuevo` is marked once, with one query (viaje_estado.marcar_nuevos)
+    estado_viaje = viaje_estado.para_hoy(db, usuario, hoy_viaje, hechos.saltados, hechos.actividad, cfg["idioma"], pendientes)
     if estado_viaje is not None:
         salida["ui"]["viaje"] = estado_viaje
         _viaje_en_tu_semana(db, usuario, salida, estado_viaje)
     if n_grupos:
-        de_grupo = viaje_grupo.para_hoy(db, usuario, hoy_viaje, cfg["idioma"])
+        de_grupo = viaje_grupo.para_hoy(db, usuario, hoy_viaje, cfg["idioma"], pendientes)
         if de_grupo:
             salida["ui"]["viajes_grupo"] = de_grupo
+    try:
+        viaje_estado.marcar_nuevos(db, usuario.id, hoy_viaje, pendientes)
+    except Exception:   # noqa: BLE001 - the globito works without `nuevo`
+        db.rollback()
     from . import viajes_orden   # el orden y estado de la pantalla única (reusa lo de arriba)
     salida["ui"]["sin_grupo"] = not n_grupos   # no group: Tu viaje shows the «create or join» card
     salida["ui"]["sencillo"] = viajes_orden.armar(db, usuario, hoy_viaje, estado_viaje, salida["ui"].get("viajes_grupo") or [], cfg["idioma"])

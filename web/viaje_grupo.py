@@ -28,7 +28,7 @@ from .deps import actual, formulario, get_db
 from .moderation.hidden import hidden_for
 from .modelos import Ajustes, Grupo, MiembroGrupo, Sello, Viaje, ViajeTramo
 from .viaje import SEMANAS_META, _lado, _t, filas_viaje, pasaporte, respuesta_viaje, textos_viaje
-from .viaje_estado import rutas_inscritas, sentido_de, vista_hoy
+from .viaje_estado import marcar_nuevos, rutas_inscritas, sentido_de, vista_hoy
 from .viaje_estado import viaje_de as viaje_personal
 
 log = logging.getLogger(__name__)
@@ -492,7 +492,7 @@ def _km_antes(d: _Datos, tramos: list[ViajeTramo], km: float) -> float | None:
     return round(max(0.0, km - ultimo), 3) if ultimo > 0.0 and km > 0.0 else None
 
 
-def _tarjeta_hoy(db: Session, grupo_id: int, yo: int, hoy: date, idioma: str) -> dict | None:
+def _tarjeta_hoy(db: Session, grupo_id: int, yo: int, hoy: date, idioma: str, pendientes: list | None = None) -> dict | None:
     """La tarjeta de Hoy de un grupo (sin su id ni su nombre) o None si no hay nada que mostrar. Revisa la llegada y hace commit."""
     viaje = viaje_de(db, grupo_id)
     if viaje is None:
@@ -521,18 +521,21 @@ def _tarjeta_hoy(db: Session, grupo_id: int, yo: int, hoy: date, idioma: str) ->
     _viste_de(db, d, viaje.pais)
     km = None if llego else sum(d.km_vivo(t) for t in tramos)
     antes = None if km is None else _km_antes(d, tramos, km)
-    return {"estado": "llego" if llego else "en_camino", **vista_hoy(pais, ruta, sentido, viaje.pais, km, idioma), "corredores": _corredores_hoy(d, tramos, yo),
+    return {"estado": "llego" if llego else "en_camino", **vista_hoy(pais, ruta, sentido, viaje.pais, km, idioma, pendientes), "corredores": _corredores_hoy(d, tramos, yo),
             **({} if antes is None else {"km_antes": antes})}
 
 
-def para_hoy(db: Session, usuario, hoy: date, idioma: str = "es") -> list[dict]:
+def para_hoy(db: Session, usuario, hoy: date, idioma: str = "es", pendientes: list | None = None) -> list[dict]:
     """Lo que Hoy sabe de los viajes de grupo (`ui.viajes_grupo`): una tarjeta por cada grupo de la persona (donde no esté en pausa) con
     viaje en curso o recién llegado, ordenadas por nombre de grupo. Abrirla revisa la llegada (`_revisar`, idempotente): los sellos salen al
     abrir Hoy. En el regreso, `ruta` es el lugar al que se regresa y `lugares` van en ese orden.
     Lista blanca exacta y sin fechas: en_camino {estado, grupo_id, grupo, ruta_id, ruta, sentido, km, total, lugares, corredores, zona, pct,
     falta: {lugar, km}, paso? {cosa, nombre, dato}, km_antes? (los km antes de lo último que se sumó, para repetir la carrera)} (el globito de quien mira; cada corredor trae su `viste`) | llego (lo mismo sin pct, falta ni paso, con km = total; hasta `DIAS_LLEGO` días tras la última llegada, `viajes.llegada`; sin ella, la fecha del sello del grupo).
+    `paso.nuevo`: como en `viaje_estado.para_hoy` (`pendientes` compartida, o aquí con una sola consulta para todos los grupos).
     Un grupo que truena se omite y se registra: Hoy nunca se cae por el viaje."""
     yo = usuario.id
+    propios = pendientes is None
+    pendientes = [] if propios else pendientes
     try:
         suyos = db.execute(select(Grupo.id, Grupo.nombre).join(MiembroGrupo, MiembroGrupo.grupo_id == Grupo.id)
                            .join(Viaje, Viaje.grupo_id == Grupo.id)
@@ -544,13 +547,15 @@ def para_hoy(db: Session, usuario, hoy: date, idioma: str = "es") -> list[dict]:
     salida = []
     for gid, nombre in sorted(suyos, key=lambda g: (g[1].casefold(), g[0])):
         try:
-            tarjeta = _tarjeta_hoy(db, gid, yo, hoy, idioma)
+            tarjeta = _tarjeta_hoy(db, gid, yo, hoy, idioma, pendientes)
         except Exception:   # noqa: BLE001 - un grupo que truena no esconde los demás
             log.exception("ui.viajes_grupo del grupo %s", gid)
             db.rollback()
             continue
         if tarjeta is not None:
             salida.append({"grupo_id": gid, "grupo": nombre, **tarjeta})
+    if propios:
+        marcar_nuevos(db, yo, hoy, pendientes)
     return salida
 
 

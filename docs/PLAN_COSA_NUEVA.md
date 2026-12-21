@@ -48,3 +48,28 @@ Agreed with Pedro on 2026-12-21.
 - Bump `VERSION` in `site/sw.js` and its assertions. `/diseno` sample of the globito with the new text.
 - Tests: a node test for the group card (paso + km_antes before the place: after the run there is a `.vr-globo` with
   «¡Ganaste», the card is still grown; closing it collapses; ↻ shows it again).
+
+## Second round (2026-12-21, after Pedro tried it)
+
+The fall on the mini map works but «se ve muy poco». What must show is the big celebration card, like the InBody record one
+(`CELEBRA.tarjeta` + `CELEBRA_HOY`), at the top of the Viajes screen (above the group / trip card).
+
+### F3 · Python: `paso.nuevo`
+- `paso` (personal `ui.viaje` and the viewer's in each `ui.viajes_grupo`) gets `nuevo: true` when the viewer crossed that
+  place (table `pasos_lugar`, this zone, any route/origin) within the last 7 days (`hora` «hoy»). Absent otherwise.
+  Only the viewer's own data; still no dates nor place ids leave. `validar._paso_vale` accepts optional `nuevo` (bool).
+- One query per request for all cards (no query per group).
+
+### F4 · Site: the celebration card in Viajes
+- `CELEBRA_HOY`: a third place `viajes` (`#vista-viaje`), painted from `renderSencillo` (site/vista_viajes.js).
+  Collect the `paso` with `nuevo` from `ui.viaje` and `ui.viajes_grupo` (dedupe by `cosa`), keep the ones not yet seen on
+  this phone (same `celebrado-<llave>` record, new section `viajes: {cosa: 1}`; pruning keeps it small), one card for all.
+- Content: title «¡Ganaste: {nombre}!» (one) or «¡Ganaste {n} cosas!» (several); lines «En {lugar} · {grupo}» (or just
+  «En {lugar}» for the personal trip) and the `dato` of the first; a «Ver mi monito ›» link (`#monito/<zona>`).
+- New escena `cosa` in `CELEBRA` (site/celebraciones.js): the big monito (`CORREDOR.figura`) wearing what it has, the new
+  thing(s) fall on it and settle, sparkle and confetti; same contract `{svg, dura, cruzo, pinta(ms), grande}`. Needs
+  corredor.js + vestuario.js (already loaded in Viajes: `cargarViajeHoy`); wait for them before showing.
+- `CELEBRA.tarjeta` gets an optional `liga: {texto, href}` under the lines.
+- The globito and the mini-map fall stay as they are; the card does not replace them.
+- Tests (failing first where it's a behavior): pure content function (one / several / group name / seen filtered out),
+  the card shows in Viajes once per phone and thing (DOM harness), escena `cosa` paints at 0, mid and end without errors.

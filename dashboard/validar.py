@@ -38,10 +38,10 @@ def _lugares_valen(lugares) -> bool:
 
 
 def _paso_vale(paso) -> bool:
-    """El globito de «cosa nueva» en Hoy: el id de la cosa, su nombre, la frase y el nombre del lugar (opcional; nunca el id del lugar ni fechas)."""
-    return (isinstance(paso, dict) and set(paso) - {"lugar"} == {"cosa", "nombre", "dato"} and re.fullmatch(r"[a-z_]{3,16}", str(paso["cosa"])) is not None
+    """El globito de «cosa nueva» en Hoy: el id de la cosa, su nombre, la frase y el nombre del lugar (opcional; `nuevo`: True si la persona cruzó ese lugar en los últimos 7 días; nunca el id del lugar ni fechas)."""
+    return (isinstance(paso, dict) and set(paso) - {"lugar", "nuevo"} == {"cosa", "nombre", "dato"} and re.fullmatch(r"[a-z_]{3,16}", str(paso["cosa"])) is not None
             and isinstance(paso["nombre"], str) and isinstance(paso["dato"], str)
-            and ("lugar" not in paso or isinstance(paso["lugar"], str)))
+            and ("lugar" not in paso or isinstance(paso["lugar"], str)) and ("nuevo" not in paso or paso["nuevo"] is True))
 
 
 def _premio_vale(paso) -> bool:
