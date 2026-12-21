@@ -45,7 +45,7 @@
   };
   const buscar = async () => {
     const q = caja.value.trim(), mi = ++turno;
-    if (q.replace(/^@/, "").length < 2) { lista.replaceChildren(); estado.textContent = ""; return; }
+    if (q.replace(/^@/, "").replace(/[._\s-]/g, "").length < 3) { lista.replaceChildren(); estado.textContent = ""; return; }
     try {
       const r = await fetch("/api/personas/buscar?q=" + encodeURIComponent(q) + "&grupo_id=" + panel.dataset.grupo, { credentials: "same-origin" });
       if (mi !== turno) return;

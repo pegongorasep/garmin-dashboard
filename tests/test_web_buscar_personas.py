@@ -34,12 +34,13 @@ def yo(ctx, correo="yo@x.com", nombre="Yo", apellido="Mismo", usuario="yo.mismo"
     return entrar(ctx, ctx.cliente(), correo)
 
 
-def test_requires_session_and_two_chars(web_ctx):
+def test_requires_session_and_three_chars(web_ctx):
     assert web_ctx.cliente().get("/api/personas/buscar?q=ab").status_code == 401
     cl = yo(web_ctx)
     hacer(web_ctx, "a@x.com", "Ana", "Lopez", "ana.lopez")
     assert buscar(cl, "a") == [] and buscar(cl, "@a") == [] and buscar(cl, "") == []
-    assert [p["usuario"] for p in buscar(cl, "an")] == ["ana.lopez"]
+    assert buscar(cl, "an") == [] and buscar(cl, "a.n") == []   # 2 chars rejected
+    assert [p["usuario"] for p in buscar(cl, "ana")] == ["ana.lopez"]
 
 
 def test_matches_username_prefix_and_name_words_without_accents(web_ctx):
@@ -50,7 +51,7 @@ def test_matches_username_prefix_and_name_words_without_accents(web_ctx):
     assert [p["usuario"] for p in buscar(cl, "GOMEZ")] == ["jose.gomez"]            # last name, accents/case folded
     assert [p["usuario"] for p in buscar(cl, "jose nun")] == ["jose.gomez"]        # every typed word starts a name word
     assert [p["usuario"] for p in buscar(cl, "nunez gom")] == ["jose.gomez"]
-    assert buscar(cl, "omez") == []                                                 # not a word prefix
+    assert buscar(cl, "otro") == []
     assert buscar(cl, "pedro") == []
 
 
@@ -159,3 +160,36 @@ def test_toggle_in_ajustes_saves(web_ctx):
     cl.post("/ajustes/compartir", data={"csrf": tk, "buscable_por_nombre": "1"})
     with web_ctx.sesiones() as db:
         assert db.scalar(select(Usuario.buscable_por_nombre).where(Usuario.correo == "yo@x.com")) is True
+
+
+def test_separators_substring_and_one_typo(web_ctx):
+    cl = yo(web_ctx)
+    hacer(web_ctx, "l@x.com", "Leandro", "Peniche", "leandro.peniche")
+    for q in ("leandropeniche", "leandro peniche", "leandro_peniche", "andro.pen", "peniche", "leandropenichea", "leandropeniche", "leandroo", "leanrdopeniche"):
+        assert [p["usuario"] for p in buscar(cl, q)] == ["leandro.peniche"], q
+    assert buscar(cl, "leax") == [] and buscar(cl, "xxleandro") == []   # 4 chars: no typo tolerance; not a substring
+    assert buscar(cl, "leandropenichexy") == []   # two typos
+
+
+def test_typo_only_ranks_after_substring_and_exact(web_ctx):
+    cl = yo(web_ctx)
+    hacer(web_ctx, "a@x.com", "Zeta", "Uno", "xx.marcos")        # substring
+    hacer(web_ctx, "b@x.com", "Zeta", "Dos", "marcus")           # typo only
+    hacer(web_ctx, "c@x.com", "Zeta", "Tres", "marcos")          # exact normalized
+    assert [p["usuario"] for p in buscar(cl, "marcos")] == ["marcos", "xx.marcos", "marcus"]
+
+
+def test_name_typo_tolerance_from_five_chars(web_ctx):
+    cl = yo(web_ctx)
+    hacer(web_ctx, "g@x.com", "Gabriela", "Mendoza", "gabi.m")
+    assert [p["usuario"] for p in buscar(cl, "gabriella")] == ["gabi.m"]
+    assert [p["usuario"] for p in buscar(cl, "mendosa")] == ["gabi.m"]
+    assert buscar(cl, "gabx") == []
+
+
+def test_not_findable_only_exact_normalized_username(web_ctx):
+    cl = yo(web_ctx)
+    hacer(web_ctx, "p@x.com", "Leandro", "Peniche", "leandro.peniche", buscable_por_nombre=False)
+    assert [p["usuario"] for p in buscar(cl, "leandropeniche")] == ["leandro.peniche"]
+    assert [p["usuario"] for p in buscar(cl, "leandro peniche")] == ["leandro.peniche"]
+    assert buscar(cl, "peniche") == [] and buscar(cl, "leandropenichea") == [] and buscar(cl, "leandro") == []
