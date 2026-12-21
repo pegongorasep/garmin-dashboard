@@ -263,7 +263,10 @@ const VIAJE_HOY = (() => {
     }
     /** La cosa nueva: se la pone y luego el globito (o solo el globito, sin movimiento). Una sola vez a la vez. */
     function anunciar(repetir = false) {   // `repetir`: el ↻ pasó por el lugar de la cosa, cae y sale otra vez aunque ya la haya visto
-      if (poniendo || sin || !(repetir || nueva())) return;   // sin monitos (grupo en Viajes) no hay dónde caer: lo hace `carreraMonitos`
+      // group card in Viajes (no monitos): the fall happens in the grown map. With an unseen thing but no new km (the run already played on this
+      // phone, e.g. before the thing existed), it still grows and runs the last stretch from `km_antes` so the thing falls once.
+      if (sin) { if (!poniendo && nueva()) carreraMonitos(typeof v.km_antes === "number" ? v.km_antes : v.km, true); return; }
+      if (poniendo || !(repetir || nueva())) return;
       poniendo = true;
       sePone(() => { poniendo = false; globito(repetir); });
     }

@@ -1103,6 +1103,39 @@ console.log(JSON.stringify({ antes, a_medias, pausa, vistos: [...vistos], fin: [
     assert {"corre", "gana", "quieto"} <= set(r["posturas"]) and r["queda"] == [0, False]
 
 
+# Tarjeta de grupo SIN monitos (Viajes): el mapa chico crece, los monitos corren y cae la cosa nueva. Se amplía el DOM mínimo con lo que eso toca.
+SIN_MONITOS = """
+const _clases = () => { const c = clases(); c.contains = (x) => c.s.has(x); return c; };
+const caja = (extra = {}) => ({ ...elem("div"), style: {}, classList: _clases(), clientWidth: 320, addEventListener() {}, querySelectorAll: () => [],
+  append() {}, get children() { return this.childNodes; }, replaceChildren(...n) { this.childNodes = n; }, ...extra });
+document.createElement = (tag) => caja({ tag, tagName: tag.toUpperCase() });
+const tarjetaSin = () => { const dib = caja(), el = tarjeta(); el.partes[".vr-dib"] = dib; el.querySelectorAll = () => []; return el; };
+const sinMonitos = (km, extra = {}) => ({ ...viaje(km), grupo_id: 4, grupo: "Los {ruta}", monitos: false, km_antes: 17,
+  paso: { cosa: "gorro", nombre: "Gorro", dato: "un dato", lugar: "Dzibilchaltún" }, ...extra });
+const globos = (el) => el.partes[".vr-dib"].childNodes.filter((n) => n.className === "vr-globo vr-globo-der" || n.className === "vr-globo vr-globo-izq");
+"""
+
+
+@con_node
+def test_hoy_grupo_sin_km_nuevos_pero_con_cosa_sin_ver_crece_y_la_cae_una_sola_vez():
+    r = _tarjeta_hoy(SIN_MONITOS + """
+guardado["viaje-hoy-7-g4-progreso"] = "23";   // los km ya los vio en este teléfono: no hay km nuevos
+const el = tarjetaSin();
+VIAJE_HOY.pintar(el, sinMonitos(23), 7); ve(1);
+const dib = el.partes[".vr-dib"];
+const arranca = [cuadros.length, dib.style.height];
+avanza(20000);
+const final = { globos: globos(el).length, cosa: guardado["viaje-cosa-7-gorro"], crecida: dib.style.height };
+dib.childNodes.filter((n) => n.className && n.className.startsWith("vr-globo")).forEach((g) => g.remove());
+const otra = tarjetaSin();
+VIAJE_HOY.pintar(otra, sinMonitos(23), 7); ve(1); avanza(20000);   // la cosa ya está marcada: nada
+console.log(JSON.stringify({ arranca, final, otra: [cuadros.length, globos(otra).length, otra.partes[".vr-dib"].style.height || ""] }));
+""")
+    assert r["arranca"][0] == 1 and r["arranca"][1] == "118px"   # empezó a crecer y a correr
+    assert r["final"] == {"globos": 1, "cosa": "1", "crecida": "118px"}   # el globito salió y el mapa sigue crecido hasta cerrarlo
+    assert r["otra"] == [0, 0, ""]
+
+
 # Un viaje de grupo: la misma tarjeta con el pelotón de verdad (corredor.js) en lugar del corredor suelto.
 GRUPO = """
 const puestos = [], listas = [];

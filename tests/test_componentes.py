@@ -409,3 +409,37 @@ def test_chat_chico_reacciona_como_el_completo_y_un_toque_largo_abre_un_solo_men
     assert re.search(r'"contextmenu", \(e\) => \{ e\.preventDefault\(\); if \(menuAbierto\) return;', js)
     assert "onMenu: S ? () => chatMenu(S, m) : null" in viajes and "chatReaccionar(S, m, emoji)" in viajes
     assert re.search(r"\.v-chips > \.vr-rep svg\s*\{\s*width:\s*18px;\s*height:\s*18px", (ROOT / "site" / "viaje.css").read_text())
+
+
+@con_node
+def test_globo_uno_tocarlo_no_sigue_la_liga_de_la_tarjeta_y_tocar_fuera_solo_lo_cierra():
+    ini = COMPONENTES_JS.index("  let globoAbierto = null;")
+    fin = COMPONENTES_JS.index("  /** El globito de una ciudad")
+    js = """
+const oyentes = {}, ligas = new Set();
+globalThis.document = { addEventListener: (t, f) => { oyentes[t] = f; }, removeEventListener: (t) => { delete oyentes[t]; } };
+globalThis.setTimeout = (f) => { f(); return 0; };
+""" + COMPONENTES_JS[ini:fin].replace("let globoAbierto", "var globoAbierto") + """
+const nodo = (padre) => ({ padre, parentNode: padre, hijos: [], clicks: [], classList: { add() {} }, remove() {}, closest(s) { return s === "a" && ligas.has(this) ? this : null; },
+  addEventListener(t, f) { this.clicks.push(f); }, contains(x) { return x === this || this.hijos.some((h) => h.contains(x)); } });
+const dibujo = nodo(null), globo = nodo(dibujo), otro = nodo(dibujo), ver = nodo(globo), fuera = nodo(null);
+dibujo.hijos.push(globo, otro); globo.hijos.push(ver); ligas.add(ver);
+dibujo.contains = (x) => x === dibujo || [globo, otro, ver].includes(x);
+const toque = (objetivo, f) => { let frenos = 0; f({ target: objetivo, preventDefault: () => frenos++, stopPropagation() {} }); return frenos; };
+const sale = [];
+const abre = () => { const cierres = []; const cierra = DS_globoUno(globo, () => cierres.push(1)); return { cierres, cierra }; };
+let a = abre();
+const sobre_globito = [toque(globo, globo.clicks[0]), a.cierres.length];
+globo.clicks.length = 0; a = abre();
+const su_liga = [toque(ver, globo.clicks[0]), a.cierres.length];
+globo.clicks.length = 0; a = abre();
+const mismo_dibujo = [toque(otro, oyentes.click), a.cierres.length];
+globo.clicks.length = 0; a = abre();
+const afuera = [toque(fuera, oyentes.click), a.cierres.length];
+console.log(JSON.stringify({ sobre_globito, su_liga, mismo_dibujo, afuera }));
+""".replace("DS_globoUno", "globoUno")
+    r = json.loads(subprocess.run(["node", "-"], input=js, capture_output=True, text=True, check=True).stdout)
+    assert r["sobre_globito"] == [1, 1]   # tocar el globito: no sigue la liga de la tarjeta, y se cierra
+    assert r["su_liga"] == [0, 0]   # su «Verla en grande ›» sí navega y no lo cierra a la fuerza
+    assert r["mismo_dibujo"] == [1, 1]   # tocar otra parte del dibujo: solo lo cierra
+    assert r["afuera"] == [0, 1]   # tocar fuera de la tarjeta: lo cierra sin frenar la liga
