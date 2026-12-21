@@ -3,6 +3,13 @@ import XCTest
 
 // Port of Android `SubirActividadesTest.kt`.
 
+private final class SpyTransport: HttpTransport {
+    var last: HttpRequest?
+    let response: HttpResponse
+    init(_ response: HttpResponse) { self.response = response }
+    func send(_ request: HttpRequest) async throws -> HttpResponse { last = request; return response }
+}
+
 private struct FakeTransport: HttpTransport {
     let response: HttpResponse?
     func send(_ request: HttpRequest) async throws -> HttpResponse {
@@ -44,5 +51,31 @@ final class SubirActividadesTests: XCTestCase {
         let req = api(200).activitiesRequest(body: Data("{}".utf8))
         XCTAssertEqual(req.url, "https://x.test/api/app/actividades")
         XCTAssertEqual(req.method, "POST")
+    }
+
+    func testOtherAccountIsTold() async {
+        let r1 = await api(409, #"{"error":"otra_cuenta"}"#).uploadActivities(body, connection: "k")
+        let r2 = await api(409, #"{"error":"otro"}"#).uploadActivities(body, connection: "k")
+        XCTAssertEqual(r1, .otherAccount)
+        XCTAssertEqual(r2, .rejected("http_409_otro"))
+    }
+
+    func testUploadCarriesTheConnectionKeyHeader() async {
+        let t = SpyTransport(HttpResponse(status: 200, body: Data("{}".utf8)))
+        _ = await AppAPI(base: "https://x.test", transport: t).uploadActivities(body, connection: "KEY1")
+        XCTAssertEqual(t.last?.headers, ["X-Ahi-Conexion": "KEY1"])
+        let t2 = SpyTransport(HttpResponse(status: 200, body: Data("{}".utf8)))
+        _ = await AppAPI(base: "https://x.test", transport: t2).uploadActivities(body)
+        XCTAssertEqual(t2.last?.headers, [:])
+    }
+
+    func testCreateAndRevokeTheKey() async {
+        let t = SpyTransport(HttpResponse(status: 200, body: Data(#"{"conexion":"abc"}"#.utf8)))
+        let r = await AppAPI(base: "https://x.test", transport: t).createConnection()
+        XCTAssertEqual(r, .ok("abc"))
+        XCTAssertEqual(t.last?.url, "https://x.test/api/app/conexion")
+        _ = await AppAPI(base: "https://x.test", transport: t).revokeConnection(key: "abc")
+        XCTAssertEqual(t.last?.url, "https://x.test/api/app/conexion/revocar")
+        XCTAssertEqual(t.last?.headers, ["X-Ahi-Conexion": "abc"])
     }
 }

@@ -19,6 +19,16 @@ public enum ConnectStep: Equatable {
     case connected
 }
 
+/// What the first-start offer shows (port of Android `OfferScreen`; the connect steps are the normal screen).
+public enum OfferScreen: Equatable {
+    /// «¿Tienes un reloj inteligente?»: yes / no.
+    case question
+    /// The connect screen (Apple Health permission), driven by `ConnectStep`.
+    case steps
+    /// Connected: «¡Listo!» + «Seguir».
+    case done
+}
+
 /// Which error to show in plain words (the text lives in the string catalog).
 public enum ConnectErrorKind: Equatable { case noPermission, health, network, session, limit, server, rejected, other }
 
@@ -52,6 +62,26 @@ public enum ConnectModel {
     /// The first-start offer: once ever, only when there is something to connect and the person has not already.
     public static func shouldOffer(offered: Bool, connected: Bool, availability: HkAvailability) -> Bool {
         !offered && !connected && availability != .unavailable
+    }
+
+    /// The watch offer opens only on the web screen, and never while the system alerts dialog is up.
+    public static func canOfferWatch(web: Bool, alertsScreen: Bool, alertsDialogOpen: Bool) -> Bool {
+        web && !alertsScreen && !alertsDialogOpen
+    }
+
+    /// First-start offer: the question first; «yes» shows the connect steps; once connected, the done screen.
+    public static func offerScreen(step: ConnectStep, wantsConnect: Bool) -> OfferScreen {
+        if step == .connected { return .done }
+        return wantsConnect ? .steps : .question
+    }
+
+    /// After the Health sheet: a request that did not run goes back to the question.
+    public static func wantsConnectAfter(requested: Bool, before: Bool) -> Bool { shouldConnect(requested: requested) ? before : false }
+
+    /// «No tengo»: the offer stays marked as shown and the screen closes (returns true = finish).
+    public static func noWatch(store: SyncStore) -> Bool {
+        store.offered = true
+        return true
     }
 
     public static func ago(now: Date, then: Date) -> Ago {

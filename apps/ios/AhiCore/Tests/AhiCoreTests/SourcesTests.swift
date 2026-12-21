@@ -31,6 +31,8 @@ final class FakeStore: SyncStore {
     var lastReportedError: String?
     var connectedAt: Date?
     var origins: [String] = []
+    var connectionKey: String?
+    var offered = false
 }
 
 final class FakeHk: HkGateway {
@@ -340,6 +342,80 @@ final class SyncTests: XCTestCase {
         _ = await run()
         XCTAssertEqual(hk.modifiedAsked, NOW)
         XCTAssertEqual(store.token, "t2")
+    }
+
+    func testOtherAccountDisconnectsClearsTheKeyAndOffersAgain() async {
+        await connected()
+        store.connectionKey = "k1"; store.offered = true
+        feed([.sessionUpsert(session())])
+        net.results = [.otherAccount]
+        var r = await run()
+        XCTAssertEqual(r, .otherAccount)
+        XCTAssertFalse(store.connected)
+        XCTAssertNil(store.connectionKey)
+        XCTAssertNil(store.token)
+        XCTAssertTrue(store.sentIds.isEmpty)
+        XCTAssertFalse(store.offered)   // the current account is offered the connection next time
+        XCTAssertTrue(shown.items.isEmpty)
+        r = await run()
+        XCTAssertEqual(r, .notConnected)   // nothing more is uploaded
+    }
+
+    func testUnauthorizedDoesNotAdvanceTheToken() async {
+        await connected()
+        store.connectionKey = "k1"
+        feed([.sessionUpsert(session())])
+        net.results = [.retry("sesion")]
+        let r = await run()
+        XCTAssertEqual(r, .failed("sesion"))
+        XCTAssertEqual(store.token, "t1")
+        XCTAssertTrue(store.sentIds.isEmpty)
+        XCTAssertEqual(store.connectionKey, "k1")
+        XCTAssertTrue(store.connected)
+    }
+
+    func testServerErrorDoesNotAdvanceTheToken() async {
+        await connected()
+        feed([.sessionUpsert(session())])
+        net.results = [.retry("http_500")]
+        let r = await run()
+        XCTAssertEqual(r, .failed("http_500"))
+        XCTAssertEqual(store.token, "t1")
+        XCTAssertTrue(store.connected)
+    }
+
+    func testLogoutDisconnectsAndOffersTheNextAccount() {
+        store.connected = true; store.connectionKey = "k"; store.offered = true; store.token = "t"
+        ConnectionLifecycle.signOut(store)
+        XCTAssertFalse(store.connected)
+        XCTAssertNil(store.connectionKey)
+        XCTAssertNil(store.token)
+        XCTAssertFalse(store.offered)
+    }
+
+    func testPlainDisconnectKeepsTheOfferedFlag() {
+        store.connected = true; store.connectionKey = "k"; store.offered = true
+        ConnectionLifecycle.disconnect(store)
+        XCTAssertFalse(store.connected)
+        XCTAssertNil(store.connectionKey)
+        XCTAssertTrue(store.offered)
+    }
+
+    func testConnectedWithoutKeyGetsOneBeforeUploading() async {
+        store.connected = true
+        let fresh = await ConnectionLifecycle.ensureKey(store) { "new" }
+        XCTAssertEqual(fresh, "new")
+        XCTAssertEqual(store.connectionKey, "new")
+        store.connectionKey = "have"
+        let kept = await ConnectionLifecycle.ensureKey(store) { XCTFail("must not ask"); return nil }
+        XCTAssertEqual(kept, "have")
+    }
+
+    func testNoKeyWhenOfflineMeansNoUpload() async {
+        store.connected = true
+        let key = await ConnectionLifecycle.ensureKey(store) { nil }
+        XCTAssertNil(key)
+        XCTAssertNil(store.connectionKey)
     }
 
     // Extra (iOS only): the «no history» safety net.

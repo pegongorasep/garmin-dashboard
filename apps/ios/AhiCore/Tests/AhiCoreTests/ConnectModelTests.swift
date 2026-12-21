@@ -66,4 +66,33 @@ final class ConnectModelTests: XCTestCase {
         XCTAssertEqual(ConnectModel.appLabel("com.fitbit.FitbitMobile"), "Fitbit")
         XCTAssertEqual(ConnectModel.appLabel("com.example.app"), "com.example.app")
     }
+
+    func testAlertsDialogIsNeverCoveredByTheWatchOffer() {
+        // «Permitir» pressed: the system dialog is open: wait.
+        XCTAssertFalse(ConnectModel.canOfferWatch(web: true, alertsScreen: false, alertsDialogOpen: true))
+        XCTAssertFalse(ConnectModel.canOfferWatch(web: true, alertsScreen: true, alertsDialogOpen: false))
+        // Answered (allow/deny): now the offer.
+        XCTAssertTrue(ConnectModel.canOfferWatch(web: true, alertsScreen: false, alertsDialogOpen: false))
+        XCTAssertFalse(ConnectModel.canOfferWatch(web: false, alertsScreen: false, alertsDialogOpen: false))
+    }
+
+    func testOfferFlowQuestionThenConnectThenDone() {
+        XCTAssertEqual(ConnectModel.offerScreen(step: .intro, wantsConnect: false), .question)
+        XCTAssertEqual(ConnectModel.offerScreen(step: .intro, wantsConnect: true), .steps)
+        XCTAssertEqual(ConnectModel.offerScreen(step: .permissionDenied, wantsConnect: true), .steps)
+        XCTAssertEqual(ConnectModel.offerScreen(step: .connected, wantsConnect: true), .done)
+    }
+
+    func testDeniedPermissionGoesBackToTheQuestion() {
+        XCTAssertFalse(ConnectModel.wantsConnectAfter(requested: false, before: true))
+        XCTAssertTrue(ConnectModel.wantsConnectAfter(requested: true, before: true))
+    }
+
+    func testNoWatchMarksOfferedAndFinishes() {
+        let store = FakeStore()
+        store.connected = false
+        XCTAssertTrue(ConnectModel.noWatch(store: store))
+        XCTAssertTrue(store.offered)
+        XCTAssertFalse(store.connected)
+    }
 }

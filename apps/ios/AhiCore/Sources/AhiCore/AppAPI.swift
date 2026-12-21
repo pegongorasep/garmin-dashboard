@@ -45,6 +45,11 @@ public struct HttpRequest: Equatable {
     public let method: String
     public let url: String
     public let body: Data?
+    /// Extra request headers (e.g. the connection key of an upload).
+    public let headers: [String: String]
+    public init(method: String, url: String, body: Data?, headers: [String: String] = [:]) {
+        self.method = method; self.url = url; self.body = body; self.headers = headers
+    }
 }
 
 public struct HttpResponse: Equatable {
@@ -97,8 +102,20 @@ public struct AppAPI {
     public func handoffRequest(liga: String) -> HttpRequest { post("/api/app/liga", ["liga": liga]) }
 
     /// Standard activity batch (`POST /api/app/actividades`, web/sources/standard.py); the transport carries the `sesion` cookie.
-    public func activitiesRequest(body: Data) -> HttpRequest {
-        HttpRequest(method: "POST", url: base + "/api/app/actividades", body: body)
+    /// With the connection key as `X-Ahi-Conexion` when there is one.
+    public func activitiesRequest(body: Data, connection: String? = nil) -> HttpRequest {
+        HttpRequest(method: "POST", url: base + "/api/app/actividades", body: body,
+                    headers: connection.map { [Self.connectionHeader: $0] } ?? [:])
+    }
+
+    public static let connectionHeader = "X-Ahi-Conexion"
+
+    /// Creates the key of this account's Health connection (`POST /api/app/conexion`; returned once, the server keeps its hash).
+    public func connectionRequest() -> HttpRequest { post("/api/app/conexion", [:]) }
+
+    /// Revokes the key (`POST /api/app/conexion/revocar`, idempotent); the session is the cookie of the transport.
+    public func revokeConnectionRequest(key: String) -> HttpRequest {
+        HttpRequest(method: "POST", url: base + "/api/app/conexion/revocar", body: Data("{}".utf8), headers: [Self.connectionHeader: key])
     }
 
     /// Registers this phone's APNs token (`POST /api/app/dispositivo`); `environment` = "production" | "sandbox".
@@ -184,20 +201,34 @@ public struct AppAPI {
             }
             return .ok(items)
         case 401, 403: return .retry("sesion")
+        case 409 where uploadError(r) == "otra_cuenta": return .otherAccount
         case 429: return .retry("limite")
         case 400..<500:
-            let error = ((try? JSONSerialization.jsonObject(with: r.body)) as? [String: Any])?["error"] as? String ?? ""
+            let error = uploadError(r)
             return .rejected("http_\(r.status)_" + error.prefix(20))
         default: return .retry("http_\(r.status)")
         }
     }
 
+    private static func uploadError(_ r: HttpResponse) -> String {
+        ((try? JSONSerialization.jsonObject(with: r.body)) as? [String: Any])?["error"] as? String ?? ""
+    }
+
     // MARK: calls
 
     /// Uploads one standard batch; never throws (network trouble is `.retry("red")`).
-    public func uploadActivities(_ body: [String: Any]) async -> UploadResult {
+    public func uploadActivities(_ body: [String: Any], connection: String? = nil) async -> UploadResult {
         guard let data = try? JSONSerialization.data(withJSONObject: body) else { return .rejected("cuerpo") }
-        do { return Self.interpretUpload(try await transport.send(activitiesRequest(body: data))) } catch { return .retry("red") }
+        do { return Self.interpretUpload(try await transport.send(activitiesRequest(body: data, connection: connection))) } catch { return .retry("red") }
+    }
+
+    /// The new connection key; anything but a 2xx with a key is not a connection (offline, signed out...).
+    public func createConnection() async -> ApiResult<String> {
+        await call(connectionRequest()) { ($0["conexion"] as? String).flatMap { $0.isEmpty ? nil : $0 } }
+    }
+
+    public func revokeConnection(key: String) async -> ApiResult<Bool> {
+        await call(revokeConnectionRequest(key: key)) { _ in true }
     }
 
     func call<T: Equatable>(_ request: HttpRequest, read: ([String: Any]) -> T?) async -> ApiResult<T> {

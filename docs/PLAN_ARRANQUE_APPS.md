@@ -41,5 +41,5 @@ Agreed with Pedro on 2026-12-21. Android and iPhone must behave the same.
 ## Phases (one commit each; tests first for every behavior)
 - A1 · Server: table + migration, `POST /api/app/conexion`, check in `/api/app/actividades`, revoke, account download/delete, tests (`web_ctx`).
 - A2 · Android (done): first-start flow (alerts fix, question, «Seguir»), key on connect and on every upload, 409/401 handling, unit tests.
-- A3 · iPhone: the same in SwiftUI + AhiCore, tests.
+- A3 · iPhone (done): the same in SwiftUI + AhiCore, tests.
 - A4 · Builds: APK 0.6.0; iOS build for App Store review; docs/CONTRATO_APP.md updated.

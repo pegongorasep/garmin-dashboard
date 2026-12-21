@@ -11,6 +11,10 @@ final class ConnectViewModel: ObservableObject {
     @Published var lastError: String?
     @Published var origins: [String] = []
     @Published var busy = false
+    /// First-start offer: the person said «yes, connect it» (false = the question is showing).
+    @Published var wantsConnect = false
+    /// The last connect attempt did not go through (denied, offline or signed out).
+    @Published var connectFailed = false
 
     var step: ConnectStep { ConnectModel.step(availability: availability, connected: connected, lastError: lastError) }
 
@@ -23,12 +27,19 @@ final class ConnectViewModel: ObservableObject {
         origins = Sources.origins
     }
 
-    func connect() {
+    func connect(offer: Bool = false) {
         guard !busy else { return }
         busy = true
+        connectFailed = false
+        if offer { wantsConnect = true }
         Task {
             let requested = await Sources.requestAccess()
-            if ConnectModel.shouldConnect(requested: requested), !Sources.isConnected { Sources.connect() }
+            var ok = false
+            if ConnectModel.shouldConnect(requested: requested) { ok = Sources.isConnected ? true : await Sources.connectWithKey() }
+            if !ok {   // denied, offline or signed out: back to the question
+                connectFailed = true
+                wantsConnect = ConnectModel.wantsConnectAfter(requested: false, before: wantsConnect)
+            }
             busy = false
             refresh()
         }
@@ -44,6 +55,8 @@ struct ConnectView: View {
     @ObservedObject private var settings = AppSettings.shared
     @StateObject private var model = ConnectViewModel()
     @State private var helpOpen = false
+    /// Opened by the first-start offer: «¿Tienes un reloj inteligente?» first, «¡Listo!» + «Seguir» at the end.
+    var offer = false
     let close: () -> Void
     // The sync runs in the background: refresh the numbers while the screen is open.
     private let ticker = Timer.publish(every: 5, on: .main, in: .common).autoconnect()
@@ -51,10 +64,13 @@ struct ConnectView: View {
     private var p: UIPalette { UIPalette(settings.palette) }
     private func tr(_ key: String) -> String { settings.tr(key) }
 
+    private var offerScreen: OfferScreen { offer ? ConnectModel.offerScreen(step: model.step, wantsConnect: model.wantsConnect) : .steps }
+
     var body: some View {
         ZStack {
             p.background.ignoresSafeArea()
             ScrollView {
+                if offerScreen != .steps { offerBody } else {
                 VStack(alignment: .leading, spacing: 16) {
                     HStack {
                         Text(tr("connect.title")).font(.system(size: 26, weight: .bold)).foregroundStyle(p.ink)
@@ -78,12 +94,38 @@ struct ConnectView: View {
                 }
                 .padding(.horizontal, 24).padding(.vertical, 16)
                 .frame(maxWidth: .infinity, alignment: .leading)
+                }
             }
         }
         .preferredColorScheme(settings.colorScheme)
         .onAppear { model.refresh() }
         .onReceive(ticker) { _ in model.refresh() }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in model.refresh() }
+    }
+
+    /// The first-start offer: the question, or «¡Listo!» once connected.
+    @ViewBuilder private var offerBody: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Spacer().frame(height: 24)
+            if offerScreen == .done {
+                Text(tr("connect.done.title")).font(.system(size: 28, weight: .bold)).foregroundStyle(p.ink)
+                body2(tr("connect.done.text"))
+                primary(tr("connect.next"), action: close).accessibilityIdentifier("connect.next")
+            } else {
+                Text(tr("connect.question.title")).font(.system(size: 28, weight: .bold)).foregroundStyle(p.ink)
+                body2(tr("connect.question.text"))
+                if model.connectFailed { Text(tr("connect.fail")).font(.system(size: 15)).foregroundStyle(p.error) }
+                if model.busy { body2(tr("connect.connecting")) }
+                primary(tr("connect.yes")) { model.connect(offer: true) }.disabled(model.busy).accessibilityIdentifier("connect.yes")
+                Button { if Sources.noWatch() { close() } } label: {
+                    Text(tr("connect.no")).font(.system(size: 16)).foregroundStyle(p.ink)
+                        .frame(maxWidth: .infinity, minHeight: 52)
+                        .overlay(RoundedRectangle(cornerRadius: 12).stroke(p.ink2, lineWidth: 1))
+                }.disabled(model.busy).accessibilityIdentifier("connect.no")
+            }
+        }
+        .padding(.horizontal, 24).padding(.vertical, 16)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     @ViewBuilder private var intro: some View {
@@ -95,6 +137,7 @@ struct ConnectView: View {
             body2("•  " + tr("connect.reads.3"))
             body2(tr("connect.reads.only"))
         }
+        if model.connectFailed { Text(tr("connect.fail")).font(.system(size: 15)).foregroundStyle(p.error) }
         primary(tr("connect.connect")) { model.connect() }.disabled(model.busy).accessibilityIdentifier("connect.connect")
     }
 

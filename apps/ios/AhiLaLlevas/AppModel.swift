@@ -28,7 +28,9 @@ final class AppModel: ObservableObject {
     func signOut() {
         guard screen == .web else { return }
         if let session { PushManager.unregister(session: session) }   // while the session still works
-        Sources.disconnect()   // the next person on this phone starts with nothing connected
+        let key = Sources.currentKey
+        Sources.signOut()   // the next person on this phone starts with nothing connected and is offered the watch
+        if let session { Task { await Sources.revokeKey(key, session: session) } }   // best effort, with the session still valid
         SessionStore.delete()
         session = nil
         let store = WKWebsiteDataStore.default()

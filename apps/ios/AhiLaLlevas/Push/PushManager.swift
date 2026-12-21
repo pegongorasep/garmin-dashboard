@@ -33,6 +33,11 @@ enum PushManager {
         #endif
     }
 
+    /// The system alerts dialog is open: the watch offer waits for the answer so it never covers the dialog.
+    @MainActor static var alertsDialogOpen = false
+    /// Posted (main thread) when the alerts dialog was answered, allow or deny.
+    static let alertsAnswered = Notification.Name("AhiAlertsAnswered")
+
     /// A tapped notification's full URL that the web view has not shown yet (cold start or entry screen).
     @MainActor static var pendingURL: String?
 
@@ -42,8 +47,13 @@ enum PushManager {
         let center = UNUserNotificationCenter.current()
         if !defaults.bool(forKey: askedKey) {
             defaults.set(true, forKey: askedKey)
+            alertsDialogOpen = true
             center.requestAuthorization(options: [.alert, .sound, .badge]) { granted, _ in
-                if granted { DispatchQueue.main.async { UIApplication.shared.registerForRemoteNotifications() } }
+                DispatchQueue.main.async {
+                    alertsDialogOpen = false
+                    if granted { UIApplication.shared.registerForRemoteNotifications() }
+                    NotificationCenter.default.post(name: alertsAnswered, object: nil)
+                }
             }
         } else {
             UIApplication.shared.registerForRemoteNotifications()

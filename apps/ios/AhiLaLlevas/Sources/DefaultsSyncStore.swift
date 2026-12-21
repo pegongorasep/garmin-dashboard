@@ -23,6 +23,11 @@ final class DefaultsSyncStore: SyncStore {
     var connectedAt: Date? { get { date("connectedAt") } set { set("connectedAt", newValue) } }
     var origins: [String] { get { d.stringArray(forKey: key("origins")) ?? [] } set { d.set(newValue, forKey: key("origins")) } }
 
+    /// The connection key is a credential for uploads: kept in the Keychain like the session, not in defaults.
+    var connectionKey: String? { get { ConnectionKeyStore.read() } set { if let newValue { ConnectionKeyStore.save(newValue) } else { ConnectionKeyStore.delete() } } }
+    /// The first-start watch offer was shown for this account. Not part of the sync state: survives a plain disconnect.
+    var offered: Bool { get { d.bool(forKey: key("offered")) } set { d.set(newValue, forKey: key("offered")) } }
+
     /// True once `enableBackgroundDelivery` succeeded (diagnostic).
     var backgroundDelivery: Bool { get { d.bool(forKey: key("backgroundDelivery")) } set { d.set(newValue, forKey: key("backgroundDelivery")) } }
 }

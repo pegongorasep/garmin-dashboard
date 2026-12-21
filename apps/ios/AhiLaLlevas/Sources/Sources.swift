@@ -32,9 +32,29 @@ enum Sources {
         do { try await source.requestAuthorization(); return true } catch { log.error("authorization failed: \(error.localizedDescription, privacy: .public)"); return false }
     }
 
+    static var isOffered: Bool { store.offered }
+    /// Marks the first-start offer as shown: it is never shown twice for an account, whatever the person does.
+    static func markOffered() { store.offered = true }
+    /// «No tengo»: the offer stays marked as shown (true = close the screen).
+    static func noWatch() -> Bool { ConnectModel.noWatch(store: store) }
+    static var currentKey: String? { store.connectionKey }
+
+    private static func api(session: String) -> AppAPI {
+        AppAPI(base: AppConfig.baseURL, transport: URLSessionTransport(userAgent: AppURLs.applicationName(version: AppConfig.version), session: session))
+    }
+
+    /// Asks the server for this account's connection key, then starts reading. False (and nothing connected) when the key
+    /// could not be obtained, e.g. offline or signed out.
+    static func connectWithKey() async -> Bool {
+        guard let session = SessionStore.read(), case .ok(let key) = await api(session: session).createConnection() else { return false }
+        connect(key: key)
+        return true
+    }
+
     /// Starts reading from this moment on: a fresh anchor is taken by the first run.
-    static func connect() {
+    static func connect(key: String?) {
         store.reset()
+        store.connectionKey = key
         store.connected = true
         store.connectedAt = Date()
         ActivityNotifier.requestPermission()
@@ -43,10 +63,26 @@ enum Sources {
     }
 
     static func disconnect() {
-        store.reset()
-        store.connected = false
+        ConnectionLifecycle.disconnect(store)
+        stopTriggers()
+    }
+
+    /// Logout: like `disconnect`, and the next account is offered the connection again.
+    static func signOut() {
+        ConnectionLifecycle.signOut(store)
+        stopTriggers()
+    }
+
+    private static func stopTriggers() {
         source.stopObserving()
         BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: refreshTask)
+    }
+
+    /// Best effort: tells the server to drop this phone's key. Read the key with `currentKey` before `signOut`, and pass the
+    /// session explicitly (it is deleted right after).
+    static func revokeKey(_ key: String?, session: String?) async {
+        guard let key, let session else { return }
+        _ = await api(session: session).revokeConnection(key: key)
     }
 
     /// At every launch, before the app finishes starting: the background task handler must be registered now, and the
@@ -88,12 +124,16 @@ enum Sources {
     static func runOnce(reason: String) async -> RunResult? {
         guard store.connected else { return nil }
         guard let session = SessionStore.read() else { return nil }   // signed out: nothing to upload to
-        let api = AppAPI(base: AppConfig.baseURL, transport: URLSessionTransport(
-            userAgent: AppURLs.applicationName(version: AppConfig.version), session: session))
+        let api = api(session: session)
+        // Connected with an older version (no key yet): get one first; offline = try again next time, upload nothing.
+        guard let key = await ConnectionLifecycle.ensureKey(store, fetch: {
+            if case .ok(let k) = await api.createConnection() { return k } else { return nil }
+        }) else { return nil }
         let device = await MainActor.run { DeviceInfo(appVersion: AppConfig.version, os: UIDevice.current.systemVersion, model: UIDevice.current.model) }
-        let sync = SourceSync(hk: source, store: store, uploader: AppUploader(api: api), notifier: ActivityNotifier(), device: device)
+        let sync = SourceSync(hk: source, store: store, uploader: AppUploader(api: api, key: key), notifier: ActivityNotifier(), device: device)
         let r = await sync.run()
         log.notice("sync reason=\(reason, privacy: .public) result=\(String(describing: r), privacy: .public)")
+        if r == .otherAccount { stopTriggers() }   // the store is already cleared; stop observing
         DataRefresh.shared.afterRun(r)   // the open page re-fetches its data when this run changed something
         return r
     }
@@ -101,5 +141,6 @@ enum Sources {
 
 private struct AppUploader: Uploader {
     let api: AppAPI
-    func upload(_ body: [String: Any]) async -> UploadResult { await api.uploadActivities(body) }
+    let key: String
+    func upload(_ body: [String: Any]) async -> UploadResult { await api.uploadActivities(body, connection: key) }
 }

@@ -14,6 +14,7 @@ struct URLSessionTransport: HttpTransport {
         r.setValue(userAgent, forHTTPHeaderField: "User-Agent")
         r.setValue("application/json", forHTTPHeaderField: "Accept")
         if let session { r.setValue("sesion=\(session)", forHTTPHeaderField: "Cookie") }
+        for (k, v) in request.headers { r.setValue(v, forHTTPHeaderField: k) }
         if let body = request.body {
             r.httpBody = body
             r.setValue("application/json", forHTTPHeaderField: "Content-Type")

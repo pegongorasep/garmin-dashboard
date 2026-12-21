@@ -110,6 +110,9 @@ final class WebViewController: UIViewController {
             guard let self, let url = PushManager.takePending() ?? URL(string: self.base + (AppConfig.startPath ?? "")) else { return }
             self.webView.load(URLRequest(url: url))
         }
+        NotificationCenter.default.addObserver(forName: PushManager.alertsAnswered, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.offerWatchIfNeeded() }
+        }
         NotificationCenter.default.addObserver(forName: PushManager.opened, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated {
                 guard let self, let url = PushManager.takePending() else { return }
@@ -125,6 +128,7 @@ final class WebViewController: UIViewController {
             DispatchQueue.main.async { self?.webView?.evaluateJavaScript("window.AhiDatos && AhiDatos.refrescar()", completionHandler: nil) }
         }
         guard presentedViewController == nil else { return }
+        offerWatchIfNeeded()
         // An outing that went up while the native screen covered the page: the page re-fetches its data.
         if OutingUploadSignal.uploaded { OutingUploadSignal.uploaded = false; DataRefresh.shared.listener?() }
         // Uploads that did not go up (no network, expired session) try again whenever the page shows.
@@ -136,6 +140,18 @@ final class WebViewController: UIViewController {
         }
         OutingSync.refreshRules()
         OutingSync.syncMonito()
+    }
+
+    /// First start: offer «Connect your watch» once, after the system alerts dialog was answered (never over it).
+    func offerWatchIfNeeded() {
+        guard presentedViewController == nil, AppModel.shared.screen == .web,
+              ConnectModel.canOfferWatch(web: true, alertsScreen: false, alertsDialogOpen: PushManager.alertsDialogOpen),
+              ConnectModel.shouldOffer(offered: Sources.isOffered, connected: Sources.isConnected,
+                                       availability: HkAvailability.of(healthDataAvailable: Sources.status() == .available)) else { return }
+        Sources.markOffered()   // never twice, whatever the person does
+        let screen = UIHostingController(rootView: ConnectView(offer: true, close: { [weak self] in self?.dismiss(animated: true) }))
+        screen.modalPresentationStyle = .fullScreen
+        present(screen, animated: true)
     }
 
     private var openedPendingOuting = false

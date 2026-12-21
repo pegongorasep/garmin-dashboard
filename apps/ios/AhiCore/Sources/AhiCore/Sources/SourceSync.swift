@@ -14,6 +14,8 @@ public enum UploadResult: Equatable {
     case retry(String)
     /// The server refused this body (4xx other than 401/429).
     case rejected(String)
+    /// 409 `otra_cuenta`: the connection key belongs to another account (or was revoked). Nothing was stored.
+    case otherAccount
 }
 
 public protocol Uploader {
@@ -41,10 +43,15 @@ public protocol SyncStore: AnyObject {
     var connectedAt: Date? { get set }
     /// Bundle identifiers of the sources whose workouts were uploaded, newest last (shown on the connect screen).
     var origins: [String] { get set }
+    /// Connection key of this phone's Health connection (sent as `X-Ahi-Conexion`); nil until the server gave one.
+    var connectionKey: String? { get set }
+    /// The first-start watch offer was shown for this account. Survives a plain disconnect; cleared on logout / other account.
+    var offered: Bool { get set }
 }
 
 public extension SyncStore {
     func reset() {
+        connectionKey = nil
         token = nil; tokenKinds = nil; sentIds = []; rescanSince = nil; lastSuccess = nil; lastError = nil; lastReportedError = nil
         connectedAt = nil; origins = []
     }
@@ -53,6 +60,8 @@ public extension SyncStore {
 public enum RunResult: Equatable {
     case notConnected
     case failed(String)
+    /// The server said the key is of another account: the connection was dropped.
+    case otherAccount
     case done(sent: Int, deleted: Int, resting: Int)
 }
 
@@ -119,8 +128,9 @@ public final class SourceSync {
         if !store.connected { return .notConnected }
         let previousError = store.lastError
         let result: RunResult
-        do { result = try await attempt(previousError) } catch { result = .failed(Self.errorCode(error)) }
+        do { result = try await attempt(previousError) } catch is OtherAccountError { result = .otherAccount } catch { result = .failed(Self.errorCode(error)) }
         if case .failed(let code) = result { store.lastError = code }
+        if case .otherAccount = result { ConnectionLifecycle.signOut(store) }   // after this, no run uploads anything
         return result
     }
 
@@ -137,7 +147,7 @@ public final class SourceSync {
             store.lastSuccess = t
             store.rescanSince = nil
             let diag = Diagnostics.build(device: device, kinds: kinds, background: background, activities: [], lastError: previousError)
-            _ = await send(["fuente": "apple", "diagnostico": diag])
+            _ = try await send(["fuente": "apple", "diagnostico": diag])
             return .done(sent: 0, deleted: 0, resting: 0)
         }
         var token = stored
@@ -204,17 +214,19 @@ public final class SourceSync {
                 body["diagnostico"] = diag
                 first = false
             }
-            switch await send(body) {
+            switch try await send(body) {
             case .ok: uploaded += chunk
             case .retry(let code): return .failed(code)
+            case .otherAccount: throw OtherAccountError()
             case .rejected(let code):
                 // One bad item must not block the rest forever: send them one by one and drop the refused ones.
                 store.lastError = code
                 if chunk.count > 1 {
                     for one in chunk {
-                        switch await send(["fuente": "apple", "actividades": [one.json()]]) {
+                        switch try await send(["fuente": "apple", "actividades": [one.json()]]) {
                         case .ok: uploaded.append(one)
                         case .retry(let c): return .failed(c)
+                        case .otherAccount: throw OtherAccountError()
                         case .rejected(let c): store.lastError = c
                         }
                     }
@@ -237,8 +249,11 @@ public final class SourceSync {
         }
     }
 
-    private func send(_ body: [String: Any]) async -> UploadResult {
+    private struct OtherAccountError: Error {}
+
+    private func send(_ body: [String: Any]) async throws -> UploadResult {
         let r = await uploader.upload(body)
+        if case .otherAccount = r { throw OtherAccountError() }
         if case .ok(let notices) = r, !notices.isEmpty { notifier.show(notices) }   // right away: a retry will not report them again
         return r
     }
