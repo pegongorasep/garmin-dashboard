@@ -12,6 +12,7 @@ Vigentes:
 - `DUDAS.md`: decisiones y hallazgos por versión.
 - `INVESTIGACION_PLANES.md`: reglas de seguridad y base científica del motor de planes v6.
 - `DETALLE_MODULOS.md`: reglas finas de cada módulo (lo que AGENTS.md ya no carga entero; léelo con grep).
+- `MAPA_MODULOS.md` y `RECETAS.md`: el mapa de módulos, las recetas, invariantes y pruebas completos (salieron de AGENTS.md el 2026-12-20 para no cargarse en cada turno).
 - `PLAN_FOTOS_CHAT.md`: fotos en el chat del grupo (F1 a F3 hechas).
 - `PLAN_MENCIONES.md`: menciones (@) en el chat del grupo (M1 a M3 hechas, v283).
 - `PLAN_VESTUARIO.md`: vestuario del monito (V0 a V5 publicadas; bailes pendientes).

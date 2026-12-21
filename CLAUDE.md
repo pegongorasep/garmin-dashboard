@@ -36,10 +36,15 @@ git tag -f stable <sha> && git push -f origin stable
   Única excepción (decidida el 2026-11-27, mientras solo exista producción): `./run_web.sh`, que la tiene solo en memoria y
   nunca la imprime ni la guarda. Claude, al probar ahí, solo mira; para guardar algo usa únicamente la cuenta de Pedro y
   pregunta antes.
-- Respaldo: `respaldo.yml` (diario 09:00 UTC) deja `gs://<bucket>/respaldos/AAAA-MM-DD.sql.gz`. **Restaurar:**
-  `gcloud storage cp gs://<bucket>/respaldos/<fecha>.sql.gz .`, `gunzip`, y con una base vacía de Neon
-  `psql "$DATABASE_URL" < respaldo.sql` (la cadena se pega en la terminal desde Secret Manager, nunca en el chat);
-  luego `alembic -c web/alembic.ini stamp head` si la tabla `alembic_version` no vino en el respaldo.
-  `prueba_respaldo.yml` (lunes) restaura el último respaldo en un Postgres desechable y revisa que esté completo.
+- Respaldo diario (`respaldo.yml`); cómo restaurar: `docs/RECETAS.md` § Restaurar un respaldo.
 - Rutas especiales de la web: `/admin` (invitaciones), `/mcp` (conector del coach para Claude), `/diseno` (catálogo; el admin da permiso de verlo desde `/admin`).
-- Planes y decisiones de la web: `docs/REQUISITOS_V5.md`, `docs/PLAN_V5.md`, `docs/DUDAS.md` (sección v5).
+
+## Cómo usar las herramientas (ahorro de tokens)
+
+- **Esperas largas en segundo plano**: `gh run watch`, `gh workflow run` + seguimiento, la suite completa y builds de apps
+  van con `run_in_background: true` (o `Monitor` con un ciclo `until`); mientras, sigue con lo siguiente. Nunca en primer plano.
+- **Búsquedas amplias con `Explore`**: si para responder hay que barrer muchos archivos o no sabes dónde está algo tras
+  2–3 greps, usa el agente `Explore` y pide solo la conclusión (≤15 líneas). Para algo puntual, grep directo.
+- **Modelo por tarea**: arreglos chicos y claros, directo sin plan ni revisión de Opus; Opus solo para planear y revisar.
+- **Lee poco**: grep + rangos de líneas, nunca un archivo grande entero; salidas largas siempre con `| tail` (y `pipefail`).
+- Una tarea por sesión: al terminar una fase o tema, sugiere a Pedro `/clear`.

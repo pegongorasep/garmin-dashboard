@@ -1,0 +1,16 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "jq -e 'select((.tool_input.command // \"\") | test(\"(^|[;&|(]\\\\s*)gh run watch\")) | select(.tool_input.run_in_background != true)' >/dev/null 2>&1 && echo '{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"gh run watch takes minutes: rerun this same command with run_in_background: true and keep working meanwhile (CLAUDE.md, ahorro de tokens).\"}}' || true",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}
