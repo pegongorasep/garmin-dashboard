@@ -294,13 +294,14 @@ const CELEBRA = (() => {
     const piezas = nuevas.map((id) => (fig && fig.g && typeof fig.g.querySelectorAll === "function" ? [...fig.g.querySelectorAll(`[data-pieza="${id}"]`)] : []));
     piezas.flat().forEach((n) => { if (n.style) { n.style.transformBox = "fill-box"; n.style.transformOrigin = "center"; } });
     const vistas = nuevas.slice(0, 3), n = vistas.length, CX = 140, CY = 62;   // the center of the free area (the monito stands on the right)
-    const INICIO = 200, APARECE = 500, QUEDA = 1500, VUELA = 1000, CICLO = APARECE + QUEDA + VUELA, FESTEJOS = 3;
-    // One cheer (1100 ms): crouch, jump with both arms up, land, a short pause. The three of them are clearly separate.
-    const FESTEJO = 1100, AGACHA = 180, AIRE = 600, ATERRIZA = 120, ALTO = 26;
-    const sale = (i) => INICIO + CICLO * i + APARECE + QUEDA;   // when thing i starts to fly
-    const llega = (i) => sale(i) + VUELA;
+    const INICIO = 100, APARECE = 350, QUEDA = 900, VUELA = 650, CICLO = APARECE + QUEDA + VUELA, FESTEJOS = 3;
+    // One cheer (750 ms): crouch, jump with both arms up, land, a short pause. The three of them are clearly separate.
+    const FESTEJO = 750, AGACHA = 120, AIRE = 420, ATERRIZA = 90, ALTO = 26;
+    const sale = (i) => INICIO + CICLO * i;   // when thing i appears at the center
+    const vuela = (i) => sale(i) + APARECE + QUEDA;   // when thing i starts to fly
+    const llega = (i) => vuela(i) + VUELA;
     const ultima = n ? llega(n - 1) : INICIO + 100;
-    const fiestaIni = ultima + 300, cruzo = ultima + 150, dura = fiestaIni + FESTEJO * FESTEJOS + 500;
+    const fiestaIni = ultima + 150, cruzo = ultima + 100, dura = fiestaIni + FESTEJO * FESTEJOS + 300;
     const brillos = vistas.map(() => el("circle", { r: 34, fill: "var(--viaje-dorado)", opacity: 0 }, svg));
     const cosas = vistas.map((id) => suelta(svg, id));
     const rotulos = vistas.map((_, i) => {
@@ -323,12 +324,12 @@ const CELEBRA = (() => {
         fig.pose(ms < fiestaIni ? "quieto" : enFiesta ? (arriba ? "festeja" : "quieto") : "gana", ms / 90);
       }
       vistas.forEach((_, i) => {
-        const aparece = INICIO + CICLO * i, k = tramo(ms, aparece, APARECE), v = tramo(ms, sale(i), VUELA), se = suave(v);
+        const aparece = sale(i), k = tramo(ms, aparece, APARECE), v = tramo(ms, vuela(i), VUELA), se = suave(v);
         const pos = mezcla([CX, CY], destino, se), alto = (54 * (1 - se) + 14 * se) * Math.min(pop(k), 1.2), salto = v > 0 ? 0 : brinco(ms - aparece, APARECE, 8);
         const aqui = k > 0 && v < 1;
         poner(brillos[i], { cx: CX, cy: CY + salto, r: (34 * Math.min(pop(k), 1.2) * (1 - v)).toFixed(2), opacity: aqui ? (.42 * (1 - se)).toFixed(3) : 0 });
         cosas[i].ponla(pos[0], pos[1] + salto, Math.max(alto, .01), aqui ? 1 : 0);
-        poner(rotulos[i], { opacity: aqui ? (k * (1 - tramo(ms, sale(i), 200))).toFixed(3) : 0 });
+        poner(rotulos[i], { opacity: aqui ? (k * (1 - tramo(ms, vuela(i), 200))).toFixed(3) : 0 });
         (piezas[i] || []).forEach((nodo) => {
           const lleg = tramo(ms, llega(i), 420), esc = 1 + .22 * Math.sin(Math.PI * lleg);
           poner(nodo, { opacity: ms >= llega(i) ? 1 : 0, transform: `scale(${esc.toFixed(3)})` });
@@ -338,7 +339,7 @@ const CELEBRA = (() => {
       brillitos.forEach((b, i) => b(ms - fiestaIni - FESTEJO * i - AGACHA - 100));
       fiestas.forEach((f, i) => f((ms - fiestaIni - FESTEJO * i - AGACHA) * 2));   // faster than the other scenes so the confetti has settled by `dura`
     };
-    return { svg, pinta, dura, cruzo, grande: true, llega: vistas.map((_, i) => llega(i)) };   // `llega`: when each thing lands on the monito
+    return { svg, pinta, dura, cruzo, grande: true, sale: vistas.map((_, i) => sale(i)), llega: vistas.map((_, i) => llega(i)) };   // `sale`: when each thing appears (rows reveal then); `llega`: when it lands on the monito
   };
 
   const ESCENAS = {
@@ -359,13 +360,13 @@ const CELEBRA = (() => {
     let cuadro = 0, espera = 0, terminada = false, cerrada = false;
     const anuncio = h("p", { class: "sr", role: "status" });
     const t = h("h2", { class: "cel-t" }, titulo);
-    const reveladas = [];   // rows and lines that wait for their thing to land (scenes with `llega`)
+    const reveladas = [];   // rows and lines that wait for their thing to appear (scenes with `sale`)
     const fila = (x) => {
       const ico = h("span", { class: "cel-ico", "aria-hidden": "true" });
       if (typeof CORREDOR !== "undefined" && typeof CORREDOR.pieza === "function") ico.innerHTML = CORREDOR.pieza(x.id);
       return h("div", { class: "cel-fila" }, ico, h("span", {}, x.texto));
     };
-    const llegan = e.llega && e.llega.length ? e.llega : null;
+    const llegan = e.sale && e.sale.length ? e.sale : null;
     const nodosFilas = filas.map(fila), nodosLineas = lineas.map((l) => h("p", {}, l));
     nodosFilas.forEach((n, i) => reveladas.push([n, llegan ? llegan[Math.min(i, llegan.length - 1)] : 0]));
     nodosLineas.forEach((n) => reveladas.push([n, llegan ? llegan[llegan.length - 1] : 0]));
@@ -379,7 +380,7 @@ const CELEBRA = (() => {
     const nodo = h("div", { class: "cel-hueco" }, h("div", {}, cuerpo));
 
     const parar = () => { cancelAnimationFrame(cuadro); clearTimeout(espera); };
-    /** With `llega` each row shows when its thing lands (it only depends on `ms`); without it the whole detail waits for `cruzo`. */
+    /** With `sale` each row shows when its thing appears (it only depends on `ms`); without it the whole detail waits for `cruzo`. */
     const revela = (ms) => reveladas.forEach(([n, cuando]) => (ms >= cuando ? n.classList.remove("falta") : n.classList.add("falta")));
     const final = () => { e.pinta(e.dura + 2000); detalle.classList.remove("falta"); revela(Infinity); };
     const fin = () => { if (!terminada) { terminada = true; if (onFin) onFin(); } };

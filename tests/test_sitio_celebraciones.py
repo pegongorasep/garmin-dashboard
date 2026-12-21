@@ -274,7 +274,7 @@ e2.pinta(e2.dura); const a = cadena(e2); e2.pinta(e2.dura); const b = cadena(e2)
 console.log(JSON.stringify([e1.dura, e2.dura, b1, b2, a === b, a === c]));
 """)
     d1, d2, b1, b2, igual, quieto = r
-    assert 7000 <= d1 <= 7600 and abs((d2 - d1) - 3000) <= 200, (d1, d2)   # F7: three 1.1 s cheers
+    assert 4300 <= d1 <= 4800 and abs((d2 - d1) - 1900) <= 100, (d1, d2)   # F8: 1.9 s per thing + three 0.75 s cheers
     assert b1 == 3 and b2 == 3, (b1, b2)   # exactly three cheers, however many things
     assert igual and quieto   # from `dura` on it is the same still frame
 
@@ -312,17 +312,19 @@ const filas = todos(t.nodo).filter((n) => clase(n).includes("cel-fila")), dato =
 const ver = () => { const o = ocultos(t.nodo); return [...filas.map((f) => !o.has(f)), !o.has(dato)]; };
 const res = { final: ver() };
 t.jugar(); avanza(100); res.inicio = ver();
-avanza(e.llega[0] - 100 + 200); res.primera = ver();
-avanza(e.llega[1] - e.llega[0]); res.segunda = ver();
+avanza(e.sale[0] - 100 - 40); res.antes = ver();
+avanza(40 + 60); res.primera = ver(); res.antesDeLlegar = e.sale[0] + 60 < e.llega[0];
+avanza(e.sale[1] - e.sale[0]); res.segunda = ver();
 avanza(e.dura); res.fin = ver();
-res.llega = e.llega;
+res.sale = e.sale;
 console.log(JSON.stringify(res));
 """)
     assert r["final"] == [True, True, True], r
     assert r["inicio"] == [False, False, False], r
-    assert r["primera"] == [True, False, False], r
+    assert r["antes"] == [False, False, False], r   # not yet: its thing has not appeared
+    assert r["primera"] == [True, False, False] and r["antesDeLlegar"], r   # right after it appears, before it lands
     assert r["segunda"] == [True, True, True], r
-    assert r["fin"] == [True, True, True] and len(r["llega"]) == 2 and r["llega"][0] < r["llega"][1], r
+    assert r["fin"] == [True, True, True] and len(r["sale"]) == 2 and r["sale"][0] < r["sale"][1], r
 
 
 @con_node

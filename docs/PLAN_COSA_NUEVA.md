@@ -106,3 +106,6 @@ Viajes: only ✕ marks seen (`onFin` does not); `viajes_dia` in `celebrado-<llav
 - Rows (one per thing) and the `dato` line appear as each thing lands on the monito (`escena.llega: [ms...]`; the tarjeta reveals by `ms` only, space reserved with opacity 0). Final frame / reduced motion: all visible.
 - «Ver mi monito ›» now sits outside the hidden reveal and ↻ is never hidden: both always visible.
 - Three clear cheers of 1100 ms (crouch, jump 26 units with arms up, land, pause), each with its own confetti burst and gold glint; then still. `dura` = 7300 ms with 1 thing, 10300 ms with 2.
+
+## Sixth round (2026-12-21): F8
+- Rows and the `dato` appear when each thing appears at the center (`escena.sale`), not when it lands (`llega` stays for the landing spark). Normal speed: 350 ms appear + 900 ms hold + 650 ms fly per thing (1.9 s), three 750 ms cheers; `dura` = 4700 ms with 1 thing, 6600 ms with 2.
