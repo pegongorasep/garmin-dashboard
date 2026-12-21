@@ -31,7 +31,7 @@ git tag -f stable <sha> && git push -f origin stable
 
 ## Despliegue y producción
 
-- Deploy de la web: push a `main` y `gh workflow run web.yml` (pruebas e imagen a la vez → Cloud Run, Workload Identity Federation); seguirlo con `gh run watch`.
+- Deploy de la web: pruebas completas en la Mac, push a `main` y `gh workflow run web.yml` (una máquina: revisión, imagen y Cloud Run, Workload Identity Federation; ~2 min de Actions); seguirlo con `gh run watch`. Los arreglos se juntan: un deploy por tanda, no por arreglo. Las pruebas en Linux corren una vez al día en `pruebas.yml`.
 - Admin en producción: Cloud Run Job (`gcloud run jobs execute ahi-cli --args=...`), nunca con la cadena de la base en la compu.
   Única excepción (decidida el 2026-11-27, mientras solo exista producción): `./run_web.sh`, que la tiene solo en memoria y
   nunca la imprime ni la guarda. Claude, al probar ahí, solo mira; para guardar algo usa únicamente la cuenta de Pedro y

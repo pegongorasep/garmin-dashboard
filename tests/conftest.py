@@ -20,7 +20,7 @@ ROOT = Path(__file__).parent.parent
 
 
 def pytest_addoption(parser):
-    parser.addoption("--parte", metavar="i/n", help="correr solo la parte i de n (así reparte web.yml las pruebas entre máquinas)")
+    parser.addoption("--parte", metavar="i/n", help="correr solo la parte i de n (así reparte pruebas.yml las pruebas entre máquinas)")
 
 
 def pytest_collection_modifyitems(config, items):

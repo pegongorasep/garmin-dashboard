@@ -1,6 +1,7 @@
 name: Web
 
-# Despliegue manual de la web (Ahí la Llevas) a Google Cloud Run: revisión, pruebas e imagen a la vez -> `gcloud run deploy`.
+# Manual web deploy (Ahí la Llevas) to Google Cloud Run: review (pip-audit, ruff) + image -> `gcloud run deploy`.
+# The full test suite runs on Pedro's Mac before every push; on GitHub it runs once a day (pruebas.yml) to save Actions minutes.
 # Entra a Google con Workload Identity Federation (sin llaves JSON). Variables del repo (no secretos):
 # GCP_PROYECTO, GCP_PROVEEDOR_WIF, GCP_CUENTA_SERVICIO, ADMIN_CORREO (opcional: contacto del aviso de privacidad).
 on:
@@ -13,61 +14,11 @@ env:
   REGION: us-central1
   SERVICIO: ahi-la-llevas
   REPOSITORIO: web   # repo de Artifact Registry
-  UV_VERSION: "0.13.10"   # instalador de `revision` y `pruebas` (la imagen y los repos-tubo siguen con pip)
+  UV_VERSION: "0.13.10"   # installer for the review step (the image and the tube repos still use pip)
 
 jobs:
-  # Fallas de seguridad conocidas en las dependencias y estilo: máquina aparte para no retrasar las pruebas
-  revision:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
-        with:
-          python-version: "3.12"
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
-        with:
-          version: ${{ env.UV_VERSION }}
-          enable-cache: false
-      # Solo las dos herramientas, en la versión de requirements-dev.txt
-      - run: |
-          grep -E '^(pip-audit|ruff)==' requirements-dev.txt > "$RUNNER_TEMP/revision.txt"
-          uv pip install --system -r "$RUNNER_TEMP/revision.txt"
-      - run: pip-audit -r requirements.txt -r web/requirements.txt
-      - run: ruff check .
-
-  # Las pruebas se reparten entre las máquinas de `matrix.parte`, una y una (`--parte i/n`, tests/conftest.py).
-  # Para agregar una máquina solo se agrega su número a la lista; el último paso avisa cuándo conviene.
-  pruebas:
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        parte: [1, 2, 3, 4, 5, 6, 7]
-    env:
-      LIMITE_PRUEBAS_S: 50   # si pytest tarda más que esto en una máquina, sale el aviso
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
-        with:
-          python-version: "3.12"
-      # Sin caché: en las mediciones, guardarla y bajarla no ahorró nada
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
-        with:
-          version: ${{ env.UV_VERSION }}
-          enable-cache: false
-      - run: uv pip install --system -r requirements.txt -r web/requirements.txt -r requirements-dev.txt
-      # Con `bash -e`, si pytest falla el paso termina ahí (sin aviso)
-      - name: Pruebas
-        run: |
-          SECONDS=0
-          python -m pytest -q -n auto --dist worksteal tests --parte "${{ matrix.parte }}/${{ strategy.job-total }}"
-          echo "Parte ${{ matrix.parte }}/${{ strategy.job-total }}: ${SECONDS} s (límite ${LIMITE_PRUEBAS_S} s)" >> "$GITHUB_STEP_SUMMARY"
-          if [ "$SECONDS" -gt "$LIMITE_PRUEBAS_S" ]; then
-            echo "::warning title=Conviene otra máquina de pruebas::La parte ${{ matrix.parte }}/${{ strategy.job-total }} tardó ${SECONDS} s (límite ${LIMITE_PRUEBAS_S} s). Si se repite, agrega un número a matrix.parte en web.yml."
-          fi
-
-  # Se construye mientras corren las pruebas; solo se publica si todo pasa (job desplegar)
-  imagen:
+  # One machine: review (known vulnerabilities in the dependencies, style), image, deploy (saves Actions minutes)
+  desplegar:
     if: github.repository == 'pegongorasep/garmin-dashboard' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
@@ -75,6 +26,20 @@ jobs:
       id-token: write
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: false
+      # Only the two tools, at the versions of requirements-dev.txt
+      - name: Review
+        run: |
+          grep -E '^(pip-audit|ruff)==' requirements-dev.txt > "$RUNNER_TEMP/revision.txt"
+          uv pip install --system -r "$RUNNER_TEMP/revision.txt"
+          pip-audit -r requirements.txt -r web/requirements.txt
+          ruff check .
 
       - id: auth
         uses: google-github-actions/auth@v3
@@ -106,24 +71,9 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max,ignore-error=true
 
-  desplegar:
-    needs: [revision, pruebas, imagen]
-    if: github.repository == 'pegongorasep/garmin-dashboard' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      id-token: write
-    steps:
-      - id: auth
-        uses: google-github-actions/auth@v3
-        with:
-          workload_identity_provider: ${{ vars.GCP_PROVEEDOR_WIF }}
-          service_account: ${{ vars.GCP_CUENTA_SERVICIO }}
-
+      # Same machine as the image (one job = one billed minute less)
       - name: Desplegar en Cloud Run
         run: |
-          IMAGEN="${REGION}-docker.pkg.dev/${{ vars.GCP_PROYECTO }}/${REPOSITORIO}/${SERVICIO}:${GITHUB_SHA}"
-          echo "IMAGEN=${IMAGEN}" >> "$GITHUB_ENV"
           # Entrar con Google: solo si existe la variable del repo GOOGLE_CLIENT_ID (el secreto vive en Secret Manager)
           SECRETOS="SECRET_KEY=SECRET_KEY:latest,DATABASE_URL=DATABASE_URL:latest,RESEND_API_KEY=RESEND_API_KEY:latest"
           VARS="BASE_URL=https://ahilallevas.com,ADMIN_CORREO=${{ vars.ADMIN_CORREO }},FOTOS_BUCKET=ahilallevas-fotos-chat,FCM_PROYECTO=${{ vars.GCP_PROYECTO }}"

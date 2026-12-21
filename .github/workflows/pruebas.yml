@@ -1,0 +1,52 @@
+name: Pruebas
+
+# The full test suite on Linux, once a day, only if main changed in the last 24 h (and by hand when needed).
+# Before every push the suite already runs on Pedro's Mac; this catches what only fails on Linux.
+# Few machines on purpose (slower but fewer billed Actions minutes: each machine rounds up to the minute).
+# A failure sends GitHub's usual "run failed" email.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 8 * * *"   # 02:00 Mérida
+
+permissions:
+  contents: read
+
+env:
+  UV_VERSION: "0.13.10"
+
+jobs:
+  # Cheap gate: skips the suite when nothing reached main since yesterday's run
+  cambios:
+    if: github.repository == 'pegongorasep/garmin-dashboard'
+    runs-on: ubuntu-latest
+    outputs:
+      correr: ${{ steps.ver.outputs.correr }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: ver
+        run: |
+          ultimo=$(git log -1 --format=%ct)
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] || [ $(( $(date +%s) - ultimo )) -lt 90000 ]; then
+            echo "correr=1" >> "$GITHUB_OUTPUT"
+          fi
+
+  pruebas:
+    needs: cambios
+    if: needs.cambios.outputs.correr == '1'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        parte: [1, 2]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: false
+      - run: uv pip install --system -r requirements.txt -r web/requirements.txt -r requirements-dev.txt
+      - run: python -m pytest -q -n auto --dist worksteal tests --parte "${{ matrix.parte }}/${{ strategy.job-total }}"
