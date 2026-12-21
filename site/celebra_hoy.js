@@ -161,7 +161,7 @@ const CELEBRA_HOY = (() => {
   const enApp = () => { const app = $("app"); return !(app && app.hidden) && !document.hidden; };
   /** Dónde sale una tarjeta: `donde()` es el nodo que la recibe arriba, `visible()` si se ve, `actual` la tarjeta en pantalla
    *  { ids, nodo, mostrada, cerrada }, `pendiente` lo que falta mostrar { contenido, anota, opciones } y `espera` el temporizador.
-   *  `opciones`: { soloCerrar } (terminar la animación no anota, solo la ✕) y { juega() } (si false, la tarjeta sale ya en su cuadro final). */
+   *  `opciones`: { soloCerrar } (terminar la animación no anota, solo la ✕) y { juega() } (si false, la tarjeta entra animada pero con la escena ya en su cuadro final). */
   const LUGARES = {
     hoy: { donde: () => $("vista-hoy"), visible: () => { const v = $("vista-hoy"); return !!v && !v.hidden && enApp(); } },
     viajes: { donde: () => $("vista-viaje"), visible: () => { const v = $("vista-viaje"); return !!v && !v.hidden && enApp(); } },
@@ -183,7 +183,7 @@ const CELEBRA_HOY = (() => {
     l.actual = nueva;
     if (vieja && vieja.nodo && vieja.nodo.isConnected && !vieja.cerrada) vieja.nodo.replaceWith(t.nodo);
     else l.donde().prepend(t.nodo);
-    if (!o.juega || o.juega()) t.abrir();
+    t.abrir({ jugar: !o.juega || o.juega() });
   }
 
   /** Arma o cancela la espera de cada lugar según se vea. Se llama al pintar, al cambiar de vista y al volver a la app. */

@@ -173,7 +173,7 @@ def test_x_anota_y_no_vuelve_y_un_registro_nuevo_no_la_repite():
     r = _node("""
 primera();
 repintar(datos(ses("sesion:2026-11-25:0")));
-avanza(1100); boton(tarjetas()[0], "boton-ico").on.click();
+avanza(1100); boton(tarjetas()[0], "boton-ico").on.click(); avanza(300);
 const anotado = guardado().hoy, cerrada = clase(tarjetas()[0]).includes("cerrado");
 repintar(datos(ses("sesion:2026-11-25:0"))); avanza(3000);   // la cerrada no vuelve a salir
 console.log(JSON.stringify([anotado, cerrada, tarjetas().length]));
@@ -343,7 +343,7 @@ def test_inbody_x_anota_viejo_o_sin_mejora_no_celebra_y_sin_llave_nada():
 localStorage.setItem("celebrado-7", JSON.stringify({ hoy: {}, cuerpo: "2026-11-10" }));
 repintarCuerpo(datosC(rec("2026-11-05", "grasa"))); avanza(3000); const vieja = [tarjetasC().length, guardado().cuerpo];   // capturó una vieja
 repintarCuerpo(datosC(rec("2026-11-20", null))); avanza(3000); const sin = [tarjetasC().length, guardado().cuerpo];       // medición nueva sin mejora: solo anota
-repintarCuerpo(datosC(rec("2026-11-22", "musculo"))); avanza(1100); boton(tarjetasC()[0], "boton-ico").on.click();
+repintarCuerpo(datosC(rec("2026-11-22", "musculo"))); avanza(1100); boton(tarjetasC()[0], "boton-ico").on.click(); avanza(300);
 const x = [guardado().cuerpo, clase(tarjetasC()[0]).includes("cerrado")];
 repintarCuerpo(datosC(rec("2026-11-22", "musculo"))); avanza(3000);
 llave = null; localStorage.removeItem("celebrado-7"); repintarCuerpo(datosC(rec("2026-11-30", "grasa"))); avanza(3000);
@@ -538,3 +538,20 @@ def test_viajes_la_animacion_juega_la_primera_vez_del_dia_y_luego_aparece_ya_en_
     assert _dia({"hoy": {}, "viajes_dia": "2026-12-21"}, "2026-12-21")[0] is False          # already played today: it appears at its final frame
     assert _dia({"hoy": {}, "viajes_dia": "2026-12-21"}, "2026-12-22")[0] is True           # next day: plays again
     assert _dia({"hoy": {}}, "2026-12-21")[0] is True                                        # an old record (no viajes_dia) is valid
+
+
+@con_node
+def test_viajes_ya_jugada_hoy_entra_animada_sin_jugar_y_el_repintado_no_la_reanima():
+    r = _node(FECHA_FALSA + """
+fechaFalsa = "2026-12-21T09:00:00";
+localStorage.setItem("celebrado-7", JSON.stringify({ hoy: {}, viajes_dia: "2026-12-21" }));
+uiViajes = { viaje: { zona: "yucatan", paso: paso("a") } };
+repintarViajes();
+let entro = false;
+for (let i = 0; i < 40; i++) { if (tarjetasV()[0] && clase(tarjetasV()[0]).includes("entra")) entro = true; avanza(50); }
+const t = tarjetasV()[0], res = [entro, clase(t).includes("entra"), jugando(t)];
+repintarViajes(); avanza(1100);
+res.push(tarjetasV()[0] === t, clase(t).includes("entra"), clase(t).includes("cerrado"));
+console.log(JSON.stringify(res));
+""")
+    assert r == [True, False, False, True, False, False]   # slid in once, not playing; the repaint kept it as is

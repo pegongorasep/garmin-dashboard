@@ -21,6 +21,7 @@ globalThis.clearTimeout = () => { timers = []; };
 const avanza = (ms) => { const fin = ahora + ms; while (ahora < fin) { ahora += 50;
   const listos = timers.filter((t) => t.en <= ahora); timers = timers.filter((t) => t.en > ahora); listos.forEach((t) => t.f());
   const q = raf; raf = []; q.forEach((f) => f(ahora)); } };
+Nodo.prototype.remove = function () { this.quitado = true; };
 const clase = (n) => ((n.attrs || {}).class || "").split(" ");
 const boton = (nodo, c) => todos(nodo).find((n) => n.tag === "button" && clase(n).includes(c));
 const DATOS = { record: { antes_s: 1720, ahora_s: 1675 }, cosa: { nuevas: ["hamaca"], viste: ["hamaca"] } };
@@ -355,3 +356,46 @@ console.log(JSON.stringify([picos, maxAlto, antes, a === b]));
 """)
     picos, alto, antes, quieto = r
     assert picos == 3 and alto >= 22 and antes < 2 and quieto, r
+
+
+@con_node
+def test_abrir_sin_jugar_entra_con_animacion_y_no_juega_la_escena():
+    r = _node("""
+let fines = 0;
+const t = tarjetaDe("plan", { onFin: () => fines++ });
+t.abrir({ jugar: false });
+const al_abrir = [clase(t.nodo).includes("entra"), clase(t.nodo).includes("cerrado"), timers.length > 0];
+avanza(2000);
+console.log(JSON.stringify([al_abrir, clase(t.nodo).includes("entra"), clase(t.nodo).includes("cerrado"), raf.length, fines,
+  clase(todos(t.nodo).find((n) => clase(n).includes("cel-lineas"))).includes("falta")]));
+""")
+    assert r == [[True, False, True], False, False, 0, 0, False]   # slides in, never plays the scene, ends at its final frame
+
+
+@con_node
+def test_x_sale_con_fundido_luego_pliega_y_quita_el_nodo():
+    r = _node("""
+let cierres = 0;
+const t = tarjetaDe("plan", { onCerrar: () => cierres++ });
+t.abrir({ jugar: false }); avanza(1000);
+boton(t.nodo, "boton-ico").on.click();
+const a = [clase(t.nodo).includes("sale"), clase(t.nodo).includes("cerrado"), !!t.nodo.quitado];
+avanza(300);
+const b = [clase(t.nodo).includes("sale"), clase(t.nodo).includes("cerrado"), !!t.nodo.quitado];
+avanza(1000);
+console.log(JSON.stringify([cierres, a, b, !!t.nodo.quitado]));
+""")
+    assert r == [1, [True, False, False], [True, True, False], True]
+
+
+@con_node
+def test_reducir_movimiento_x_cierra_y_quita_al_instante():
+    r = _node("""
+quieto = true;
+const t = tarjetaDe("plan");
+t.abrir({ jugar: false });
+const entra = clase(t.nodo).includes("entra");
+boton(t.nodo, "boton-ico") ;
+console.log(JSON.stringify([entra, timers.length]));
+""")
+    assert r == [False, 0]

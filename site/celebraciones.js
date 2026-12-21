@@ -353,7 +353,7 @@ const CELEBRA = (() => {
   const escena = (tipo, datos = {}) => ESCENAS[tipo](datos);
 
   /** Tarjeta que se abre arriba con la escena: { titulo, lineas: [texto], filas?: [{ id (cosa), texto }] (una fila con el dibujo suelto de la cosa), liga?: { texto, href }, escena, onCerrar, onFin } → { nodo, jugar(), abrir() }.
-   *  Al crearse está abierta y en su cuadro final (así se repinta sin animar). `abrir()` la despliega y juega una vez; `jugar()` solo
+   *  Al crearse está abierta y en su cuadro final (así se repinta sin animar). `abrir()` la despliega (con entrada) y juega una vez, `abrir({ jugar: false })` solo entra; `jugar()` solo
    *  repite la animación. onFin: una vez, al acabar la primera animación. Con «reducir movimiento»: cuadro final, sin ↻, sin transición. */
   const tarjeta = ({ titulo, lineas = [], filas = [], liga, escena: e, onCerrar, onFin } = {}) => {
     const quieto = sinMov();
@@ -409,24 +409,36 @@ const CELEBRA = (() => {
       };
       cuadro = requestAnimationFrame(paso);
     };
-    const abrir = () => {
+    /** Unfolds the card with its entry animation (height + fade + slide). `jugar: false` leaves the scene at its final frame (already played today). */
+    const abrir = ({ jugar: juega = true } = {}) => {
       parar();
-      if (quieto) { final(); nodo.classList.remove("cerrado"); anuncio.textContent = titulo; return fin(); }
-      e.pinta(0);
-      if (llegan) revela(0); else detalle.classList.add("falta");
+      if (quieto) { final(); nodo.classList.remove("cerrado"); anuncio.textContent = titulo; return juega ? fin() : undefined; }
+      if (juega) {
+        e.pinta(0);
+        if (llegan) revela(0); else detalle.classList.add("falta");
+      }
       nodo.classList.add("cerrado");   // cerrada de golpe (sin transición) y a la siguiente se despliega
       nodo.classList.add("instante");
+      nodo.classList.add("entra");     // the card starts transparent, raised and slightly small
       void nodo.offsetHeight;
       nodo.classList.remove("instante");
       nodo.classList.remove("cerrado");
-      espera = setTimeout(jugar, 450);
+      setTimeout(() => nodo.classList.remove("entra"), 30);   // next tick: the transition runs to the final look
+      if (juega) espera = setTimeout(jugar, 450);
     };
     function cerrar() {
       if (cerrada) return;
       cerrada = true;
       parar();
-      nodo.classList.add("cerrado");
       if (onCerrar) onCerrar();
+      const ae = typeof document !== "undefined" ? document.activeElement : null;
+      if (ae && ae !== document.body && nodo.contains && nodo.contains(ae) && ae.blur) ae.blur();   // the ✕ is about to go away
+      if (quieto) { nodo.classList.add("cerrado"); nodo.remove(); return; }
+      nodo.classList.add("sale");   // fade + shrink, then fold the height, then drop the node
+      setTimeout(() => {
+        nodo.classList.add("cerrado");
+        setTimeout(() => nodo.remove(), 450);
+      }, 250);
     }
     final();
     return { nodo, jugar, abrir };
