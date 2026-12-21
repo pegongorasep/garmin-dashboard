@@ -1187,7 +1187,11 @@ const DS = (() => {
   const globoUno = (g, alCerrar) => {
     if (globoAbierto) globoAbierto();
     let hecho = false;
-    const fuera = (e) => { if (!g.contains(e.target)) cierra(); };
+    const fuera = (e) => {   // a tap on the same drawing only closes it (does not follow the card link)
+      if (g.contains(e.target)) return;
+      if (g.parentNode && g.parentNode.contains(e.target)) e.preventDefault();
+      cierra();
+    };
     const tecla = (e) => { if (e.key === "Escape") cierra(); };
     function cierra() {
       if (hecho) return;
@@ -1199,7 +1203,8 @@ const DS = (() => {
       setTimeout(() => g.remove(), 300);
       if (alCerrar) alCerrar();
     }
-    g.addEventListener("click", (e) => { if (!e.target.closest || !e.target.closest("a")) cierra(); });
+    // closing it never follows the card link it sits in (the trip cards are links); its own «Verla en grande ›» link still works
+    g.addEventListener("click", (e) => { if (!e.target.closest || !e.target.closest("a")) { e.preventDefault(); e.stopPropagation(); cierra(); } });
     setTimeout(() => { if (hecho) return; document.addEventListener("click", fuera, true); document.addEventListener("keydown", tecla, true); }, 0);
     globoAbierto = cierra;
     return cierra;
