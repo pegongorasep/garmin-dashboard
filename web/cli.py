@@ -90,15 +90,19 @@ def main(argv=None, settings=None, motor=None) -> int:
                 like = f"%{args.correo.lower()}%"
                 found = list(db.scalars(select(Usuario).where(
                     (Usuario.nombre.ilike(like)) | (Usuario.apodo.ilike(like)) | (Usuario.usuario.ilike(like)))))
+                exact = [f for f in found if (f.usuario or "") == args.correo.lower().lstrip("@")]
+                found = exact or found
                 if len(found) > 1:
-                    print(f"{len(found)} cuentas coinciden; usa el correo", file=sys.stderr)
+                    print(f"{len(found)} cuentas coinciden; usa el correo: " + ", ".join(f"#{f.id} @{f.usuario}" for f in found), file=sys.stderr)
                     return 1
                 u = found[0] if found else None
             if u is None:
                 print(f"No hay cuenta con {args.correo}", file=sys.stderr)
                 return 1
-            for line in _recent_activities(db, u.id, args.dias):
-                print(line)
+            lines = _recent_activities(db, u.id, args.dias)
+            print(f"Cuenta #{u.id} @{u.usuario}: {len(lines)} actividades en {args.dias} días", flush=True)
+            for line in lines:
+                print(line, flush=True)
         elif args.cmd == "premios-reporte":
             from . import premios
             print(premios.reporte(db))
