@@ -1,7 +1,7 @@
 """One duplicate rule for every automatic source (phone GPS ▶ button, Health Connect, Apple Health) and the Garmin tube.
 Two activities are the same one when they overlap more than half of the shorter. Garmin always wins; among phone rows the one with
-heart rate wins, then hc/apple beat the ▶ button, then the earliest id. Rows of the same origin never hide each other and hand-typed
-rows are never touched. Losers get `oculta`; nothing is ever deleted."""
+heart rate wins, then hc/apple beat the ▶ button, then the earliest id. Rows of the same origin count too (two apps writing the same
+run to Apple Health / Health Connect, e.g. the Workout app and adidas Running); hand-typed rows are never touched. Losers get `oculta`; nothing is ever deleted."""
 from datetime import datetime, timedelta
 
 from sqlalchemy import select
@@ -57,7 +57,7 @@ def hide_duplicates(db: Session, user_id: int) -> None:
         local_start = hora.local(r.inicio, zone).replace(tzinfo=None)
         local_end = hora.local(r.fin, zone).replace(tzinfo=None)
         duplicate = any(_same(local_start, local_end, a, b) for a, b in garmin) or any(
-            o.origen != r.origen and _same(r.inicio, r.fin, o.inicio, o.fin) and _priority(o) < _priority(r) for o in rows)
+            o.id != r.id and _same(r.inicio, r.fin, o.inicio, o.fin) and _priority(o) < _priority(r) for o in rows)
         if duplicate != r.oculta:
             r.oculta, r.actualizada, changed = duplicate, ahora(), True   # `actualizada` changes the data.json fingerprint
     if changed:

@@ -60,12 +60,16 @@ def test_app_loses_to_hc_without_hr_and_apple_ties(web_ctx):
         assert hidden(db, h, p, q) == [True, True, False]   # the one with HR wins
 
 
-def test_same_origin_and_hand_rows_untouched(web_ctx):
+def test_same_origin_two_apps_and_hand_rows_untouched(web_ctx):
+    """Two apps writing the same run to Apple Health (Workout app + adidas Running): one row stays; hand-typed rows are never touched."""
     uid, _ = listo(web_ctx)
     with web_ctx.sesiones() as db:
-        a, b, m = add(db, uid, "hc"), add(db, uid, "hc", offset=1), add(db, uid, "mano")
+        a, b, m = add(db, uid, "apple"), add(db, uid, "apple", offset=1, hr=150), add(db, uid, "mano")
         dedupe.hide_duplicates(db, uid)
-        assert hidden(db, a, b, m) == [False, False, False]
+        assert hidden(db, a, b, m) == [True, False, False]
+        c, d = add(db, uid, "hc", offset=200), add(db, uid, "hc", offset=240)   # two separate runs the same day
+        dedupe.hide_duplicates(db, uid)
+        assert hidden(db, c, d) == [False, False]
 
 
 def test_short_inside_long_counts_and_small_overlap_does_not(web_ctx):
