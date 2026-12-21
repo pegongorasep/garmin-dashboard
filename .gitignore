@@ -1,5 +1,7 @@
 .env
 .venv/
+apps/ios/screenshots/
+apps/ios/.ahi-captures-*/
 __pycache__/
 data/
 !tests/datos_falsos/data/

@@ -1,0 +1,20 @@
+# Capturas para las tiendas
+
+Desde la raíz del repo, con `.venv`, Bundler y XcodeGen instalados y un simulador iPhone 17 Pro Max disponible:
+
+```sh
+cd apps/ios
+BUNDLE_GEMFILE=../Gemfile bundle exec fastlane capturas
+```
+
+Fastlane levanta el servidor en `127.0.0.1:8001` con un SQLite nuevo y fotos temporales. La app Debug entra como `alex@example.invalid` mediante un código que el servidor imprime en un registro temporal. Al salir, Fastlane detiene su servidor y se descartan la base, las fotos y el registro.
+
+El comando genera las series es-MX y en-US. Abre `apps/ios/screenshots/screenshots.html` para revisar el encuadre y el contenido. Las capturas anteriores se reemplazan cuando la prueba termina bien y están todos los PNG. La subida a App Store Connect usa el carril aparte `subir_capturas`.
+
+## Si cambia la app
+
+- Edita [screens.json](ios/screens.json) para añadir, quitar o cambiar una pantalla. Cada entrada contiene el nombre del PNG, la ruta de la vista y un texto accesible que solo aparezca en esa vista una vez cargada, con su versión en cada idioma. El error de XCTest indica qué texto y ruta fallaron.
+- Si cambia el tamaño de pantalla o los idiomas, edita [Snapfile](../ios/fastlane/Snapfile). Agrega al JSON el texto de comprobación de cualquier idioma nuevo.
+- Si cambia el inicio de sesión nativo, actualiza el paso de entrada en [ScreenshotTests.swift](ios/ScreenshotTests.swift). Para cambiar los datos del perfil, edita [server.py](server.py), que reutiliza el generador de datos de demostración.
+
+El emulador Android puede reutilizar los datos con `.venv/bin/python -m apps.screenshots.server` desde la raíz y un build Debug con `assembleDebug -PbaseUrl=http://10.0.2.2:8001`. El servidor muestra el código de entrada en la consola y se detiene con Ctrl-C. La captura automática está configurada para iOS.

@@ -101,11 +101,15 @@ platform :ios do
       UI.user_error!("No simulator named #{devices.first}") unless sim
       ["-destination 'id=#{sim.udid}'"]
     end
-    sh("cd .. && xcodegen generate")
-    snapshot
+    require File.expand_path("../../screenshots/ios/capture", __dir__)
+    StoreScreenshots.capture do |stage, log|
+      sh("cd .. && xcodegen generate")
+      snapshot(output_directory: stage, launch_arguments: ["-AHI_CAPTURE_LOG #{log}"])
+    end
+    UI.success("Screenshots: #{StoreScreenshots::OUTPUT}/screenshots.html")
   end
 
-  desc "Upload ONLY the screenshots in fastlane/screenshots to App Store Connect (no metadata, no binary, no review)"
+  desc "Upload ONLY the screenshots in apps/ios/screenshots to App Store Connect (no metadata, no binary, no review)"
   lane :subir_capturas do
     deliver(
       api_key: asc_key,

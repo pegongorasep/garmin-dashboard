@@ -104,11 +104,13 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         SKIP_INSTALL: YES
         TARGETED_DEVICE_FAMILY: "1"
-  # UI tests that drive `fastlane snapshot` (App Store screenshots; docs/PUBLICAR_APPS.md). Debug only, local server.
+  # Debug UI tests for App Store screenshots (apps/screenshots/README.md).
   AhiLaLlevasUITests:
     type: bundle.ui-testing
     platform: iOS
-    sources: [AhiLaLlevasUITests]
+    sources:
+      - path: ../screenshots/ios
+        excludes: [capture.rb]
     dependencies:
       - target: AhiLaLlevas
     settings:
