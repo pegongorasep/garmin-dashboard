@@ -5,7 +5,11 @@ default_platform(:android)
 ANDROID_DIR = File.expand_path("..", __dir__)
 SECRETS = File.expand_path("../../../secretos", __dir__)
 LAST_VERSION_FILE = File.join(SECRETS, "last_android_version_code")
-JAVA_HOME_AS = "/Applications/Android Studio.app/Contents/jbr/Contents/Home"
+# Gradle 8.13 cannot run on Android Studio's JBR 25: prefer a JBR 21 when one is installed.
+JBR_21 = Dir.glob(File.expand_path("~/Library/Java/JavaVirtualMachines/jbr-21*/Contents/Home")).first
+JAVA_HOME_AS = JBR_21 || "/Applications/Android Studio.app/Contents/jbr/Contents/Home"
+SDK = File.expand_path("~/Library/Android/sdk")
+SCREENSHOTS_DIR = File.join(ANDROID_DIR, "screenshots")
 
 def gradle_env
   ENV["JAVA_HOME"] ||= JAVA_HOME_AS
@@ -93,5 +97,56 @@ platform :android do
       sh("python3", VERSION_SCRIPT, "android", code.to_s, modo)
       UI.important("Falta: commit + push + gh workflow run web.yml (web/versiones_app.json: android #{code} #{modo})")
     end
+  end
+
+  desc "Play phone screenshots (es-419, en-US) into apps/android/screenshots. Emulator-5554 only; local throwaway server on :8001"
+  lane :capturas do
+    require File.expand_path("../../screenshots/ios/capture", __dir__)
+    ENV["JAVA_HOME"] = JAVA_HOME_AS
+    adb = File.join(SDK, "platform-tools/adb")
+    booted = nil
+    UI.user_error!("Emulator not found: #{SDK}/emulator") unless File.exist?(File.join(SDK, "emulator/emulator"))
+    if `#{adb} devices`.include?("emulator-5554")
+      booted = false
+    else
+      booted = Process.spawn(File.join(SDK, "emulator/emulator"), "-avd", "Pixel_9_API_35", "-no-snapshot-save", "-no-audio",
+                             out: "/dev/null", err: "/dev/null")
+    end
+    begin
+      sh("#{adb} -s emulator-5554 wait-for-device")
+      sh("until [ \"$(#{adb} -s emulator-5554 shell getprop sys.boot_completed | tr -d '\\r')\" = 1 ]; do sleep 2; done")
+      # Debug build that talks to the throwaway server (10.0.2.2 = this Mac, cleartext allowed only in src/debug).
+      sh("cd '#{ANDROID_DIR}' && ./gradlew assembleDebug -PbaseUrl=http://10.0.2.2:#{StoreScreenshots::PORT} -q")
+      apk = File.join(ANDROID_DIR, "app/build/outputs/apk/debug/app-debug.apk")
+      sh("#{adb} -s emulator-5554 install -r '#{apk}'")
+      StoreScreenshots.with_server do |log|
+        Dir.mktmpdir("ahi-android-shots-") do |stage|
+          sh("cd '#{File.expand_path("../../..", __dir__)}' && .venv/bin/python apps/screenshots/android/capture.py '#{log}' '#{stage}'")
+          FileUtils.rm_rf(SCREENSHOTS_DIR)
+          FileUtils.mkdir_p(SCREENSHOTS_DIR)
+          FileUtils.cp_r(Dir.glob(File.join(stage, "*")), SCREENSHOTS_DIR)
+        end
+      end
+      UI.success("Screenshots: #{SCREENSHOTS_DIR}/<locale>/NN_name.png")
+    ensure
+      sh("#{adb} -s emulator-5554 emu kill") if booted
+    end
+  end
+
+  desc "Upload ONLY the screenshots in apps/android/screenshots to Play (internal track; needs the app to exist in Play Console)"
+  lane :subir_capturas do
+    require "tmpdir"
+    meta = Dir.mktmpdir("capturas-play")
+    Dir.glob(File.join(SCREENSHOTS_DIR, "*")).each do |dir|
+      next unless File.directory?(dir)
+      target = File.join(meta, File.basename(dir), "images", "phoneScreenshots")
+      FileUtils.mkdir_p(target)
+      FileUtils.cp(Dir.glob(File.join(dir, "*.png")), target)
+    end
+    upload_to_play_store(
+      track: "internal", metadata_path: meta,
+      skip_upload_apk: true, skip_upload_aab: true, skip_upload_metadata: true, skip_upload_changelogs: true,
+      skip_upload_images: true, skip_upload_screenshots: false
+    )
   end
 end

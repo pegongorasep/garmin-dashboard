@@ -11,7 +11,8 @@ module StoreScreenshots
   OUTPUT = File.join(ROOT, "apps/ios/screenshots")
   PORT = 8001
 
-  def self.capture
+  # Runs the disposable demo server (apps/screenshots/server.py) around the block; yields the log with sign-in codes.
+  def self.with_server
     begin
       TCPServer.open("127.0.0.1", PORT, &:close)
     rescue Errno::EADDRINUSE
@@ -20,18 +21,24 @@ module StoreScreenshots
 
     Dir.mktmpdir("ahi-capture-server-", "/tmp") do |server_dir|
       log = File.join(server_dir, "server.log")
+      server = Process.spawn(File.join(ROOT, ".venv/bin/python"), "-u", "-m", "apps.screenshots.server",
+                             chdir: ROOT, out: log, err: [:child, :out])
+      begin
+        wait_for_server(server)
+        yield log
+      ensure
+        stop_server(server)
+      end
+    end
+  end
+
+  def self.capture
+    with_server do |log|
       Dir.mktmpdir(".ahi-captures-", File.dirname(OUTPUT)) do |workspace|
         stage = File.join(workspace, "screenshots")
-        server = Process.spawn(File.join(ROOT, ".venv/bin/python"), "-u", "-m", "apps.screenshots.server",
-                               chdir: ROOT, out: log, err: [:child, :out])
-        begin
-          wait_for_server(server)
-          yield stage, log
-          write_gallery(stage)
-          replace_output(stage, workspace)
-        ensure
-          stop_server(server)
-        end
+        yield stage, log
+        write_gallery(stage)
+        replace_output(stage, workspace)
       end
     end
   end

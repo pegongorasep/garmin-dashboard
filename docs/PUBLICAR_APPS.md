@@ -57,3 +57,10 @@ Las apps preguntan al servidor (`GET /api/app/version`) si hay un build más nue
 - ⚠️ Tienda pública (App Store / producción de Play): `obligatoria` solo cuando la tienda **ya aprobó y publicó** ese build; corre `scripts/version_app.py` entonces, no al subir. Si no, la gente queda bloqueada sin nada que instalar.
   En TestFlight / prueba interna sí es seguro al subir (el build ya está disponible para testers; quien no es tester de ese build no podrá actualizar: úsalo solo si todos lo son).
 - Ya con la app en App Store: pon `IOS_APP_STORE_ID` (el número de la URL de la tienda) en las variables de Cloud Run; sin él, iOS manda a TestFlight.
+
+## Capturas de Play (Android)
+
+- `cd apps/android && BUNDLE_GEMFILE=../Gemfile bundle exec fastlane android capturas`: levanta el emulador `Pixel_9_API_35` (solo `emulator-5554`; lo apaga si lo prendió), compila el debug apuntando a `10.0.2.2:8001`, arranca el servidor desechable de `apps/screenshots/server.py` (el mismo de iOS) y corre `apps/screenshots/android/capture.py`.
+- Entra como `alex@example.invalid` con el código del registro del servidor, navega con CDP (`#hoy`, `#viaje/mio`…, las rutas de `apps/screenshots/ios/screens.json`), usa el modo demo de SystemUI (9:41) y `wm size 1080x2160` (Play pide ≤ 2:1; se restaura al final). Salen `apps/android/screenshots/{es-419,en-US}/NN_nombre.png` (ignorado por git).
+- Solo se sube con `fastlane android subir_capturas` (supply, solo capturas, pista interna); necesita que la app ya exista en Play Console. Nunca se corrió.
+- Gradle 8.13 no corre con el JBR 25 de Android Studio: el Fastfile prefiere `~/Library/Java/JavaVirtualMachines/jbr-21*`.
