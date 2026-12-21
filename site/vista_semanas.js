@@ -160,7 +160,7 @@ function filaActividad(a) {
   const ses = a.sesion ? `${a.sesion.nombre} · ${["hecha", "incompleta", "extra", "no_hecha", "pendiente"].includes(a.sesion.estado) ? T(`sitio.dia.${a.sesion.estado}`) : a.sesion.estado}` : null;
   // a mano: la marca y «Editar» (Python manda `manual` y, solo si puede editar, la ruta en ui.editar_manual); van en la misma línea del título, sin cambiar la altura
   const ruta = a.manual ? (ui().editar_manual || {})[a.id] : null;
-  const marca = a.manual ? [h("span", { class: "act-mano" }, T("sitio.dia.a_mano")),
+  const marca = a.manual ? [a.desde_app ? null : h("span", { class: "act-mano" }, T("sitio.dia.a_mano")),
     ruta ? h("a", { class: "act-editar", href: ruta, onclick: (e) => e.stopPropagation() }, T("sitio.dia.editar")) : null] : [];
   const cabeza = [h("span", { class: "act-t" }, DS.ico(a.icono || "punto"), a.nombre, ...marca), h("span", {}, [ses, datos].filter(Boolean).join(" · "))];
   if (!a.detalle) return h("div", { class: "act-fila" }, ...cabeza);

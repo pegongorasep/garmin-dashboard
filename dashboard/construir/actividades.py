@@ -161,7 +161,7 @@ def actividades_del_dia(d: date, acts: list, config: dict, sesiones=None, detail
         e = next((e for e in sesiones or [] if c == "run" and e["fecha"] == d.isoformat()
                   and e["minutos"] == a["duration"] / 60), None)
         km = (a.get("distance") or 0) / 1000
-        a_mano = {"manual": True, "id": str(a["id"])} if a.get("manual") else {}   # las de a mano llevan la marca y su id (la liga de editar la pone la web)
+        a_mano = {"manual": True, "id": str(a["id"]), **({"desde_app": True} if a.get("desde_app") else {})} if a.get("manual") else {}   # las de a mano llevan la marca y su id (la liga de editar la pone la web)
         out.append({**a_mano, "cat": c, "nombre": nombres[k][0], "icono": nombres[k][1], "minutos": round(a["duration"] / 60),
                     "km": r2(km) if km >= 0.05 else None, "fc_prom": round(a["averageHR"]) if a.get("averageHR") else None,
                     "carrera": carrera, **({"ref": mt_carreras.ref_de(a)} if c == "run" else {}), "sesion": {"nombre": e["name"], "estado": e["estado"]} if e else None,

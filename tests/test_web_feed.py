@@ -100,7 +100,7 @@ def test_e7_actividad_manual_lleva_marca_y_conserva_reacciones_sin_nota(web_ctx,
     assert item["manual"] is True and secreta not in json.dumps(item)
     assert reaccionar(b, ua, item["clave"]).status_code == 200
     js = (ROOT / "site" / "vista_feed.js").read_text(encoding="utf-8")
-    assert 'it.manual ? T("sitio.dia.a_mano")' in js
+    assert 'it.manual && !it.desde_app ? T("sitio.dia.a_mano")' in js
 
 
 def test_feed_real_no_filtra_nombres_ni_ids_ni_gps(web_ctx):

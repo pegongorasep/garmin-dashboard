@@ -155,6 +155,8 @@ def a_actividad(fila: ActividadManual) -> dict:
          "startTimeLocal": f"{fila.fecha.isoformat()}T12:00:00",
          "activityType": {"typeKey": info["type_key"]},
          "distance": fila.distancia_m, "duration": fila.duracion_s}
+    if fila.origen != "mano":
+        a["desde_app"] = True   # came from a phone source (app / hc / apple): the UI must not label it «a mano»
     if fila.fc_prom is not None:
         a["averageHR"] = fila.fc_prom
     if fila.sesion and fila.tipo == "correr":

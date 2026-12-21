@@ -67,6 +67,16 @@ def test_a_actividad_forma_de_garmin_sin_nota(web_ctx):
         assert "secreta" not in json.dumps(a)
 
 
+def test_a_actividad_marca_las_de_telefono_para_no_llamarlas_a_mano(web_ctx):
+    uid, _ = listo(web_ctx)
+    with web_ctx.sesiones() as db:
+        mano = manual.a_actividad(fila(db, uid))
+        assert "desde_app" not in mano
+        for origen in ("app", "hc", "apple"):
+            a = manual.a_actividad(fila(db, uid, origen=origen))
+            assert a["manual"] is True and a["desde_app"] is True
+
+
 # --- clasificación ---
 
 def test_classify_mapa_fijo_de_las_manuales_y_walking_de_garmin():
