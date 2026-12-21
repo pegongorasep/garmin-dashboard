@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ahí la Llevas · iOS screenshots</title>
+<style>
+  :root { color-scheme: light dark; font-family: system-ui, sans-serif; }
+  body { margin: 2rem auto; max-width: 100rem; padding: 0 1rem; }
+  ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: 1rem; list-style: none; padding: 0; }
+  a { display: grid; gap: .5rem; }
+  img { display: block; width: 100%; max-width: 25rem; height: auto; }
+</style>
+<main>
+  <h1>Ahí la Llevas · iOS screenshots</h1>
+  <% images_by_locale.each do |locale, images| -%>
+  <section>
+    <h2><%= CGI.escapeHTML(locale) %></h2>
+    <ul>
+      <% images.each do |_, name, filename| -%>
+      <% href = [locale, filename].map { |part| URI.encode_www_form_component(part).gsub("+", "%20") }.join("/") -%>
+      <li><a href="<%= href %>"><img src="<%= href %>" alt=""><span><%= CGI.escapeHTML(name) %></span></a></li>
+      <% end -%>
+    </ul>
+  </section>
+  <% end -%>
+</main>
+</html>

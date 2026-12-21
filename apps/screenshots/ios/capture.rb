@@ -1,7 +1,10 @@
+require "cgi"
+require "erb"
 require "json"
 require "net/http"
 require "socket"
 require "tmpdir"
+require "uri"
 
 module StoreScreenshots
   ROOT = File.expand_path("../../..", __dir__)
@@ -24,7 +27,7 @@ module StoreScreenshots
         begin
           wait_for_server(server)
           yield stage, log
-          verify_screenshots(stage)
+          write_gallery(stage)
           replace_output(stage, workspace)
         ensure
           stop_server(server)
@@ -65,15 +68,24 @@ module StoreScreenshots
     expected = screens.flat_map do |screen|
       screen.fetch("anchors").keys.map { |locale| [locale, screen.fetch("name")] }
     end
-    expected.each do |locale, name|
+    images = expected.map do |locale, name|
       files = Dir.glob(File.join(stage, locale, "*-#{name}.png"))
       unless files.size == 1 && File.size?(files.first)
         FastlaneCore::UI.user_error!("Expected one screenshot for #{locale}/#{name}")
       end
+      [locale, name, File.basename(files.first)]
     end
     unless Dir.glob(File.join(stage, "*", "*.png")).size == expected.size
       FastlaneCore::UI.user_error!("The screenshot output does not match screens.json")
     end
+    images
+  end
+
+  def self.write_gallery(stage)
+    images_by_locale = verify_screenshots(stage).group_by(&:first)
+    template = File.read(File.join(__dir__, "gallery.html.erb"))
+    html = ERB.new(template, trim_mode: "-").result_with_hash(images_by_locale: images_by_locale)
+    File.write(File.join(stage, "screenshots.html"), html, encoding: "UTF-8")
   end
 
   def self.replace_output(stage, workspace)

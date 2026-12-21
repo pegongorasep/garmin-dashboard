@@ -110,7 +110,7 @@ targets:
     platform: iOS
     sources:
       - path: ../screenshots/ios
-        excludes: [capture.rb]
+        excludes: [capture.rb, gallery.html.erb]
     dependencies:
       - target: AhiLaLlevas
     settings:
