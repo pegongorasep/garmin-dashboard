@@ -15,7 +15,7 @@ settings:
   base:
     SWIFT_VERSION: "5.9"
     MARKETING_VERSION: "0.1.0"
-    CURRENT_PROJECT_VERSION: "6"
+    CURRENT_PROJECT_VERSION: "7"
     DEVELOPMENT_TEAM: 8S9257SG3Q
     CODE_SIGN_STYLE: Automatic
 targets:
@@ -82,11 +82,10 @@ targets:
         INFOPLIST_KEY_UIApplicationSupportedInterfaceOrientations: UIInterfaceOrientationPortrait
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: UIInterfaceOrientationPortrait
         TARGETED_DEVICE_FAMILY: "1"
-        # Pedro creates the iOS client in Google Cloud Console (bundle com.ahilallevas.app) and pastes its ID here;
-        # the reversed ID is the same ID written backwards ("com.googleusercontent.apps.<number>-<hash>").
-        # Empty: the Google button is hidden.
-        GOOGLE_IOS_CLIENT_ID: ""
-        GOOGLE_IOS_REVERSED_CLIENT_ID: "com.googleusercontent.apps.unset"
+        # iOS OAuth client "Ahi la Llevas iOS" (Google Cloud project ahilallevas, bundle com.ahilallevas.app; public, no secret).
+        # The reversed ID is the same ID written backwards. Empty client ID: the Google button is hidden.
+        GOOGLE_IOS_CLIENT_ID: "1006997393722-keh06jgsthhq91a7hd1j34e4m7c5qan5.apps.googleusercontent.com"
+        GOOGLE_IOS_REVERSED_CLIENT_ID: "com.googleusercontent.apps.1006997393722-keh06jgsthhq91a7hd1j34e4m7c5qan5"
         GOOGLE_WEB_CLIENT_ID: "1006997393722-6liogd8nvruqvkhh661if5blu52rts2h.apps.googleusercontent.com"
   OutingWidgets:
     type: app-extension
