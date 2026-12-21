@@ -5,7 +5,7 @@ Paquete: `com.ahilallevas.app`. Proyecto de Google Cloud / Firebase: `ahilalleva
 ## 0. Antes de empezar (ya listo)
 
 - Llave de subida fuera del repo (`~/.ahilallevas-keys`, referida por `RELEASE_SIGNING` en `apps/android/local.properties`). Nunca la copies ni la imprimas.
-- `.aab` de prueba: `cd apps/android && ./gradlew bundleRelease -PversionCode=N -PversionName=X.Y.Z` -> `app/build/outputs/bundle/release/app-release.aab`. Cada subida necesita un `versionCode` mayor al anterior (el último generado: 2, versión 0.2.0).
+- `.aab` de prueba: `cd apps/android && ./gradlew bundleRelease -PversionCode=N -PversionName=X.Y.Z` -> `app/build/outputs/bundle/release/app-release.aab`. Cada subida necesita un `versionCode` mayor al anterior (el último generado: 3, versión 0.3.0, con R8; sube con él `app/build/outputs/mapping/release/mapping.txt` como archivo de desofuscación).
 - Pendientes de `PLAY_FICHA.md` sección 5: cuenta de prueba (registro abierto, basta un correo nuevo), video del servicio en primer plano, mínimo 2 capturas de teléfono, y que `https://ahilallevas.com/privacidad` y `/borrar-cuenta` carguen.
 
 ## 1. Crear la app
