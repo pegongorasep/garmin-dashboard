@@ -106,6 +106,20 @@ def test_diagnostics_cap_and_cli(web_ctx, capsys):
     assert len(capsys.readouterr().out.strip().splitlines()) == 20
 
 
+def test_recent_activities_cli(web_ctx, capsys):
+    uid, cl = listo(web_ctx)
+    send(cl, body(act("a"), act("b", distancia_m=5100)))
+    assert cli.main(["actividades-recientes", "a@x.com", "--dias", "100000"], settings=web_ctx.settings, motor=web_ctx.motor) == 0
+    lines = [json.loads(x) for x in capsys.readouterr().out.strip().splitlines()]
+    assert [(x["origen"], x["km"], x["source_id"]) for x in lines] == [("hc", 5.0, "a"), ("hc", 5.1, "b")]
+    assert cli.main(["actividades-recientes", "nadie@x.com"], settings=web_ctx.settings, motor=web_ctx.motor) == 1
+    with web_ctx.sesiones() as db:
+        db.get(Usuario, uid).nombre = "Daniela"
+        db.commit()
+    assert cli.main(["actividades-recientes", "daniela", "--dias", "100000"], settings=web_ctx.settings, motor=web_ctx.motor) == 0
+    assert len(capsys.readouterr().out.strip().splitlines()) == 2
+
+
 def test_new_only_notifies_once(web_ctx, monkeypatch):
     from web import avisos
     calls = []

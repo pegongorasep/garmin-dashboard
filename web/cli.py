@@ -48,6 +48,9 @@ def main(argv=None, settings=None, motor=None) -> int:
     sub.add_parser("limpiar-cuentas", help="borra las cuentas que nunca entraron (sin verificar, de más de 24 h); imprime cuántas")
     p = sub.add_parser("deshacer-union", help="undoes an account merge (web/fusion.py) by its id in `fusiones`")
     p.add_argument("fusion_id", type=int)
+    p = sub.add_parser("actividades-recientes", help="prints one account's recent activity rows (source, times, distance, hidden); changes nothing")
+    p.add_argument("correo")
+    p.add_argument("--dias", type=int, default=7)
     p = sub.add_parser("revisar-cuentas", help="prints both accounts' summary and what a merge would do; changes nothing")
     p.add_argument("correo1")
     p.add_argument("correo2")
@@ -81,6 +84,21 @@ def main(argv=None, settings=None, motor=None) -> int:
                 return 1
             for d in sources_store.diagnostics_of(db, u.id):
                 print(json.dumps({"fuente": d.fuente, "fecha": d.creado.isoformat(timespec="seconds"), **d.datos}, ensure_ascii=False))
+        elif args.cmd == "actividades-recientes":
+            u = auth.buscar_por_correo(db, args.correo) if "@" in args.correo else None
+            if u is None and "@" not in args.correo:   # a name: use it only when exactly one account matches
+                like = f"%{args.correo.lower()}%"
+                found = list(db.scalars(select(Usuario).where(
+                    (Usuario.nombre.ilike(like)) | (Usuario.apodo.ilike(like)) | (Usuario.usuario.ilike(like)))))
+                if len(found) > 1:
+                    print(f"{len(found)} cuentas coinciden; usa el correo", file=sys.stderr)
+                    return 1
+                u = found[0] if found else None
+            if u is None:
+                print(f"No hay cuenta con {args.correo}", file=sys.stderr)
+                return 1
+            for line in _recent_activities(db, u.id, args.dias):
+                print(line)
         elif args.cmd == "premios-reporte":
             from . import premios
             print(premios.reporte(db))
@@ -142,6 +160,28 @@ def main(argv=None, settings=None, motor=None) -> int:
         return 0
     finally:
         db.close()
+
+
+def _recent_activities(db, user_id: int, days: int) -> list[str]:
+    """One JSON line per activity row (manual/phone) and per Garmin activity in the last `days` days; no names or notes."""
+    from datetime import date, timedelta
+    from .modelos import ActividadManual, DatoGarmin
+    since = date.today() - timedelta(days=days)
+    out = []
+    for r in db.scalars(select(ActividadManual).where(ActividadManual.usuario_id == user_id, ActividadManual.fecha >= since)
+                        .order_by(ActividadManual.fecha, ActividadManual.id)):
+        out.append(json.dumps({
+            "id": r.id, "origen": r.origen, "fecha": r.fecha.isoformat(), "tipo": r.tipo, "km": round((r.distancia_m or 0) / 1000, 2),
+            "min": round(r.duracion_s / 60, 1), "inicio": r.inicio and r.inicio.isoformat(timespec="seconds"),
+            "fin": r.fin and r.fin.isoformat(timespec="seconds"), "zona": r.zona, "fc": r.fc_prom, "oculta": r.oculta,
+            "source_id": (r.source_id or "")[:12] or None, "salida": bool(r.salida_id),
+            "creada": r.creada.isoformat(timespec="seconds")}, ensure_ascii=False))
+    for (c,) in db.execute(select(DatoGarmin.contenido).where(DatoGarmin.usuario_id == user_id, DatoGarmin.tipo == "actividad")):
+        ini = str(c.get("startTimeLocal") or "")
+        if ini[:10] >= since.isoformat():
+            out.append(json.dumps({"origen": "garmin", "inicio_local": ini, "km": round((c.get("distance") or 0) / 1000, 2),
+                                   "min": round((c.get("duration") or 0) / 60, 1)}, ensure_ascii=False))
+    return out
 
 
 def _es_plan_viejo(p) -> bool:
