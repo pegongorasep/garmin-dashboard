@@ -42,11 +42,22 @@ def test_paso_es_la_cosa_del_ultimo_lugar_cruzado_y_el_destino_tambien_cuenta():
     ruta = datos_viaje.ruta_de("holanda", "kinderdijk")   # Delft 11, Róterdam 25, Kinderdijk 47
     assert motor.paso("holanda", ruta, 0) is None and motor.paso("holanda", ruta, 10.9) is None
     p = motor.paso("holanda", ruta, 11)
-    assert p == {"cosa": "bufanda_delft", "nombre": "Bufanda azul de Delft", "dato": datos_viaje.vestuario("holanda")["lugares"]["delft"]["dato"]}
+    assert p == {"cosa": "bufanda_delft", "nombre": "Bufanda azul de Delft", "dato": datos_viaje.vestuario("holanda")["lugares"]["delft"]["dato"],
+                 "lugar": "Delft"}
     assert motor.paso("holanda", ruta, 30)["cosa"] == "mochila_cubo"
     assert motor.paso("holanda", ruta, 47)["cosa"] == "zuecos"   # el destino da cosa (y hay sello y escena)
     en = motor.paso("holanda", ruta, 30, "en")
     assert en["dato"] == datos_viaje.vestuario("holanda")["lugares"]["rotterdam"]["dato_en"] and en["nombre"] == "Cube backpack"
+
+
+def test_paso_lugar_es_el_nombre_de_la_tarjeta():
+    from web.viaje_estado import lugares_de
+    pais = datos_viaje.cargar("holanda")
+    ruta = datos_viaje.ruta_de("holanda", "kinderdijk")
+    for idioma in ("es", "en"):
+        nombres = [x["nombre"] for x in lugares_de(pais["inicio"], ruta, "holanda", 30, idioma)]
+        p = motor.paso("holanda", ruta, 30, idioma)
+        assert p["lugar"] in nombres and p["lugar"] != "rotterdam"
 
 
 def test_paso_en_el_regreso_no_da_nada():
@@ -57,8 +68,8 @@ def test_paso_en_el_regreso_no_da_nada():
 
 def test_validar_paso_y_viste():
     bueno = {"cosa": "bufanda_delft", "nombre": "Bufanda", "dato": "hola"}
-    assert validar._paso_vale(bueno)
-    for malo in ({**bueno, "extra": 1}, {**bueno, "lugar": "delft"}, {**bueno, "cosa": "Bufanda!"}, {**bueno, "dato": 3}, {"objeto": "gorro", "donde": "cabeza", "dato": "x"}, None):
+    assert validar._paso_vale(bueno) and validar._paso_vale({**bueno, "lugar": "Delft"})
+    for malo in ({**bueno, "extra": 1}, {**bueno, "lugar": 3}, {**bueno, "otro": "delft"}, {**bueno, "cosa": "Bufanda!"}, {**bueno, "dato": 3}, {"objeto": "gorro", "donde": "cabeza", "dato": "x"}, None):
         assert not validar._paso_vale(malo)
     assert validar._viste_vale(["jade", "lentes_sol"])
     for malo in ([], ["jade", "jade"], ["Jade"], "jade", [3], ["a"], ["x" * 17], [f"cosa{'a' * i}" for i in range(31)], None):
@@ -100,7 +111,7 @@ def test_ui_viaje_y_api_traen_viste_y_paso_solo_con_algo_ganado(web_ctx):
         assert "viste" not in x and "paso" not in x and "piezas" not in x
     garmin(web_ctx, uid, "b", "2026-11-26", 12)   # pasa Delft (km 11)
     for x in (viaje(cl), cl.get("/api/viaje").json()):
-        assert x["viste"] == ["bufanda_delft"] and x["paso"]["cosa"] == "bufanda_delft" and set(x["paso"]) == {"cosa", "nombre", "dato"}
+        assert x["viste"] == ["bufanda_delft"] and x["paso"]["cosa"] == "bufanda_delft" and set(x["paso"]) == {"cosa", "nombre", "dato", "lugar"}
     garmin(web_ctx, uid, "c", "2026-11-27", 15)   # 27 km: pasa Róterdam (km 25)
     u = viaje(cl)
     assert u["viste"] == ["bufanda_delft", "mochila_cubo"] and u["paso"]["cosa"] == "mochila_cubo" and u["paso"]["nombre"] == "Mochila cubo"
@@ -141,7 +152,7 @@ def test_cada_quien_lleva_lo_suyo_en_la_tarjeta_del_grupo_en_el_mapa_y_en_los_mo
     m.corre("Ana", 21, 20.0)   # sola cruza Delft
     m.corre("Beto", 22, 8.0)   # juntos 28 km: cruzan Róterdam (Beto no llevaba km cuando se cruzó Delft)
     [t] = hoy(m, "Carla")
-    assert t["paso"]["cosa"] == "mochila_cubo" and set(t["paso"]) == {"cosa", "nombre", "dato"}   # el de quien mira
+    assert t["paso"]["cosa"] == "mochila_cubo" and set(t["paso"]) == {"cosa", "nombre", "dato", "lugar"}   # el de quien mira
     assert sorted(map(tuple, (c.get("viste", []) for c in t["corredores"]))) == [("bufanda_delft", "mochila_cubo"), ("lentes_redondos",), ("mochila_cubo",)]
     assert not any("viajes_grupo" in x for x in validar.problemas({"ui": {"viajes_grupo": [t]}}))
     assert "piezas" not in t and "viste" not in t   # lo de cada quien va en su cabecita, no arriba

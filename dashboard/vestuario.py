@@ -72,7 +72,7 @@ def puesto(coleccion: list, elecciones: dict | None = None) -> list:
 
 def paso(zona: str, vista: dict, km: float, idioma: str = IDIOMA_BASE, sentido: str = "ida") -> dict | None:
     """Lo que dice el globito de «cosa nueva»: la cosa del último lugar que la ruta (`vista`, ya en su sentido) cruzó con `km` avanzados.
-    Da cosa todo lugar menos la salida, también el destino; el regreso no da nada. -> {cosa, nombre (ya escrito en `idioma`), dato} o None.
+    Da cosa todo lugar menos la salida, también el destino; el regreso no da nada. -> {cosa, nombre (ya escrito en `idioma`), dato, lugar (nombre del lugar como en `lugares[].nombre`)} o None.
     Nunca el id del lugar ni fechas."""
     if sentido == "regreso":
         return None
@@ -80,7 +80,8 @@ def paso(zona: str, vista: dict, km: float, idioma: str = IDIOMA_BASE, sentido: 
     for p in reversed(vista["paradas"]):
         if p["km"] <= km + 1e-6 and p["id"] in lugares:
             x = lugares[p["id"]]
-            return {"cosa": x["cosa"], "nombre": i18n.t(f"viaje.cosa.{x['cosa']}", idioma), "dato": x["dato_en"] if idioma == "en" else x["dato"]}
+            # `lugar` is the stop's name exactly as `lugares_de` shows it on the card (same source, `p["nombre"]`)
+            return {"cosa": x["cosa"], "nombre": i18n.t(f"viaje.cosa.{x['cosa']}", idioma), "dato": x["dato_en"] if idioma == "en" else x["dato"], "lugar": p["nombre"]}
     return None
 
 
