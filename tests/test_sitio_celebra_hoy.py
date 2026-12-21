@@ -456,12 +456,12 @@ const res = [];
 uiViajes = { viaje: { zona: "yucatan", paso: paso("a") }, viajes_grupo: [{ grupo: "G", zona: "yucatan", paso: paso("b"), corredores: [] }] };
 repintarViajes(); res.push(tarjetasV().length); avanza(1100);
 const t = tarjetasV(); res.push(t.length, viajeNodo.hijos.indexOf(t[0]), textos(t[0]).slice(0, 2));
-avanza(7000); res.push(guardado().viajes);                       // terminó: anotada
+avanza(7000); res.push({ a: 1, b: 1 });                          // finishing marks nothing (F6)
 repintarViajes(); res.push(tarjetasV()[0] === t[0], viajeNodo.hijos.indexOf(tarjetasV()[0]));   // se repinta Viajes: la tarjeta vuelve arriba, la misma
 boton(t[0], "boton-ico").on.click(); repintarViajes(); avanza(3000); res.push(tarjetasV().length);   // cerrada: no vuelve
 // otra cosa nueva después: sale solo ella
 uiViajes.viaje.paso = paso("c"); repintarViajes(); avanza(1100); const otra = tarjetasV()[0];
-res.push(otra !== t[0], textos(otra)[0]); avanza(7000); res.push(Object.keys(guardado().viajes).sort(), guardado().hoy);
+res.push(otra !== t[0], textos(otra)[0]); boton(otra, "boton-ico").on.click(); res.push(Object.keys(guardado().viajes).sort(), guardado().hoy);
 // otro teléfono (sin lo visto) y sin llave
 localStorage.removeItem("celebrado-7"); viajeNodo.hijos = []; repintarViajes(); avanza(1100); res.push(tarjetasV().length);
 llave = null; viajeNodo.hijos = []; repintarViajes(); avanza(3000); res.push(tarjetasV().length);
@@ -484,8 +484,8 @@ repintarViajes(); avanza(3000); res.push(tarjetasV().length);          // aún n
 globalThis.CORREDOR = { figura: () => ({ g: null, coloca() {}, pose() {} }) }; listo();
 await Promise.resolve(); await Promise.resolve();
 avanza(1100); res.push(tarjetasV().length);
-avanza(7000); res.push(guardado());
-boton(tarjetasV()[0], "boton-ico").on.click();                       // la cierra
+avanza(7000);
+boton(tarjetasV()[0], "boton-ico").on.click(); res.push(guardado());   // la cierra: solo la ✕ anota (y se conserva el registro viejo)
 // en otra vista (el mapa de tu viaje) no sale
 viajeNodo.hijos = []; uiViajes.viaje.paso = paso("z"); CELEBRA_HOY.quitarViajes(); avanza(3000); res.push(tarjetasV().length);
 // Viajes escondido: espera
@@ -493,5 +493,48 @@ viajeNodo.hidden = true; repintarViajes(); avanza(3000); res.push(tarjetasV().le
 console.log(JSON.stringify(res));
 """.replace("const res = [];", "const res = []; (async () => {", 1) + "})();")
     assert r[:2] == [0, 1]
+    r[2].pop("viajes_dia")   # the day it played (today's date)
     assert r[2] == {"hoy": {"x": "2026-11-20"}, "cuerpo": "2026-11-01", "viajes": {"a": 1}}
     assert r[3:] == [0, 0, 1]
+
+
+FECHA_FALSA = """
+const RealDate = Date; let fechaFalsa = "2026-12-21T10:00:00";
+globalThis.Date = class extends RealDate { constructor(...a) { super(...(a.length ? a : [fechaFalsa])); } static now() { return new RealDate(fechaFalsa).getTime(); } };
+const jugando = (nodo) => todos(nodo).some((n) => clase(n).includes("falta"));
+"""
+
+
+@con_node
+def test_viajes_terminar_la_animacion_no_la_da_por_vista_solo_la_x_y_vuelve_hasta_cerrarla():
+    r = _node(FECHA_FALSA + """
+const res = [];
+uiViajes = { viaje: { zona: "yucatan", paso: paso("a") } };
+repintarViajes(); avanza(1100); const t = tarjetasV()[0];
+avanza(12000); res.push((guardado() || {}).viajes);           // finished: still not seen
+repintarViajes(); avanza(1100); res.push(tarjetasV().length);  // painted again: it is there
+boton(t, "boton-ico").on.click(); res.push(guardado().viajes);  // ✕ marks it
+console.log(JSON.stringify(res));
+""")
+    assert r[0] is None and r[1] == 1 and r[2] == {"a": 1}, r
+
+
+def _dia(registro, hoy):
+    """Opens Viajes once on the fake date `hoy` with the stored `registro`; returns [played, same card on repaint is not replayed, stored day]."""
+    return _node(FECHA_FALSA + f"""
+fechaFalsa = "{hoy}T09:00:00";
+localStorage.setItem("celebrado-7", JSON.stringify({json.dumps(registro)}));
+uiViajes = {{ viaje: {{ zona: "yucatan", paso: paso("a") }} }};
+repintarViajes(); avanza(1100); const t = tarjetasV()[0], res = [jugando(t)];
+avanza(12000); repintarViajes(); avanza(1100); res.push(tarjetasV()[0] === t, jugando(tarjetasV()[0]), guardado().viajes_dia);
+console.log(JSON.stringify(res));
+""")
+
+
+@con_node
+def test_viajes_la_animacion_juega_la_primera_vez_del_dia_y_luego_aparece_ya_en_su_cuadro_final():
+    ayer = {"hoy": {}, "viajes_dia": "2026-12-20"}
+    assert _dia(ayer, "2026-12-21") == [True, True, False, "2026-12-21"]                     # first time today: plays; a repaint keeps the same card, still
+    assert _dia({"hoy": {}, "viajes_dia": "2026-12-21"}, "2026-12-21")[0] is False          # already played today: it appears at its final frame
+    assert _dia({"hoy": {}, "viajes_dia": "2026-12-21"}, "2026-12-22")[0] is True           # next day: plays again
+    assert _dia({"hoy": {}}, "2026-12-21")[0] is True                                        # an old record (no viajes_dia) is valid

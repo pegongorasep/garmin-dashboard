@@ -1,5 +1,5 @@
 // Celebraciones en Hoy, en Progreso > Cuerpo y en Viajes: qué hay de nuevo para ESTE teléfono (localStorage `celebrado-<llave>` = { hoy: {id: fecha},
-// cuerpo: "fecha de la última medición InBody vista", viajes: {cosa: 1} }), qué dice la tarjeta y cuándo sale. Python decide qué se celebra
+// cuerpo: "fecha de la última medición InBody vista", viajes: {cosa: 1}, viajes_dia: "AAAA-MM-DD" (el día local en que la tarjeta de Viajes jugó su animación) }), qué dice la tarjeta y cuándo sale. Python decide qué se celebra
 // (`datos.celebraciones.hoy` y `.cuerpo`); aquí solo se compara con lo ya visto. Sin llave (coach, build local) o sin almacenamiento no hay
 // nada. La lógica pura (`podar`, `nuevas`, `contenido`, `contenidoCuerpo`) va aparte del DOM (`pintar`, `pintarCuerpo`, `revisar`).
 const CELEBRA_HOY = (() => {
@@ -125,7 +125,7 @@ const CELEBRA_HOY = (() => {
     try {
       const v = JSON.parse(texto);
       const objeto = (x) => !!x && typeof x === "object" && !Array.isArray(x);
-      return objeto(v) && (objeto(v.hoy) || typeof v.cuerpo === "string" || objeto(v.viajes)) ? v : null;
+      return objeto(v) && (objeto(v.hoy) || typeof v.cuerpo === "string" || objeto(v.viajes) || typeof v.viajes_dia === "string") ? v : null;
     } catch (e) { return null; }
   };
   const guardar = (llave, v) => { try { localStorage.setItem(llave, JSON.stringify(v)); return true; } catch (e) { return false; } };
@@ -144,6 +144,15 @@ const CELEBRA_HOY = (() => {
   const anotar = (llave, nuevasMarcas, hoy) => actualizar(llave, (r) => ({ hoy: podar({ ...(r.hoy || {}), ...nuevasMarcas }, hoy) }));
   const anotarCuerpo = (llave, fecha) => actualizar(llave, () => ({ cuerpo: fecha }));
   const anotarViajes = (llave, nuevasMarcas) => actualizar(llave, (r) => ({ viajes: { ...(r.viajes || {}), ...nuevasMarcas } }));
+  /** The phone's local date (YYYY-MM-DD): the Viajes card plays its animation the first time each local day. */
+  const diaLocal = () => { const d = new Date(), p = (n) => String(n).padStart(2, "0"); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; };
+  /** True (and remembers it) the first time today that the Viajes card is about to play; false if it already played today. */
+  const juegaHoyViajes = (llave) => {
+    const reg = leer(llave), dia = diaLocal();
+    if (reg === undefined || (reg && reg.viajes_dia === dia)) return false;
+    actualizar(llave, () => ({ viajes_dia: dia }));
+    return true;
+  };
   /** Fecha de la última medición InBody que trae el data.json ("" si no hay: cualquier medición futura será nueva). */
   const fechaCuerpo = (d) => ((d.celebraciones || {}).cuerpo || {}).fecha || "";
 
@@ -151,7 +160,8 @@ const CELEBRA_HOY = (() => {
 
   const enApp = () => { const app = $("app"); return !(app && app.hidden) && !document.hidden; };
   /** Dónde sale una tarjeta: `donde()` es el nodo que la recibe arriba, `visible()` si se ve, `actual` la tarjeta en pantalla
-   *  { ids, nodo, mostrada, cerrada }, `pendiente` lo que falta mostrar { contenido, anota } y `espera` el temporizador. */
+   *  { ids, nodo, mostrada, cerrada }, `pendiente` lo que falta mostrar { contenido, anota, opciones } y `espera` el temporizador.
+   *  `opciones`: { soloCerrar } (terminar la animación no anota, solo la ✕) y { juega() } (si false, la tarjeta sale ya en su cuadro final). */
   const LUGARES = {
     hoy: { donde: () => $("vista-hoy"), visible: () => { const v = $("vista-hoy"); return !!v && !v.hidden && enApp(); } },
     viajes: { donde: () => $("vista-viaje"), visible: () => { const v = $("vista-viaje"); return !!v && !v.hidden && enApp(); } },
@@ -163,17 +173,17 @@ const CELEBRA_HOY = (() => {
   function disparar(l) {
     l.espera = 0;
     if (!l.pendiente || !l.visible()) return;
-    const { contenido: c, anota } = l.pendiente;
+    const { contenido: c, anota, opciones: o = {} } = l.pendiente;
     l.pendiente = null;
     const nueva = { ids: Object.keys(c.marcas), mostrada: true, cerrada: false, nodo: null };
     const t = CELEBRA.tarjeta({ titulo: c.titulo, lineas: c.lineas, filas: c.filas, escena: CELEBRA.escena(c.escena, c.datos), liga: c.liga,
-      onFin: anota, onCerrar: () => { nueva.cerrada = true; anota(); } });
+      onFin: o.soloCerrar ? null : anota, onCerrar: () => { nueva.cerrada = true; anota(); } });
     nueva.nodo = t.nodo;
     const vieja = l.actual;
     l.actual = nueva;
     if (vieja && vieja.nodo && vieja.nodo.isConnected && !vieja.cerrada) vieja.nodo.replaceWith(t.nodo);
     else l.donde().prepend(t.nodo);
-    t.abrir();
+    if (!o.juega || o.juega()) t.abrir();
   }
 
   /** Arma o cancela la espera de cada lugar según se vea. Se llama al pintar, al cambiar de vista y al volver a la app. */
@@ -187,10 +197,10 @@ const CELEBRA_HOY = (() => {
 
   /** Deja listo el lugar tras pintar: la tarjeta que ya estaba vuelve en su lugar (mismo nodo, sin animar) y `c` (contenido nuevo o
    *  null) queda pendiente si no es lo que ya se mostró. `anota` lo da por visto. */
-  function preparar(l, c, anota) {
+  function preparar(l, c, anota, opciones = {}) {
     if (l.actual && l.actual.mostrada && !l.actual.cerrada && l.donde()) l.donde().prepend(l.actual.nodo);
     const yaMostrado = !!c && !!l.actual && Object.keys(c.marcas).every((id) => l.actual.ids.includes(id));
-    l.pendiente = c && !yaMostrado ? { contenido: c, anota } : null;
+    l.pendiente = c && !yaMostrado ? { contenido: c, anota, opciones } : null;
     clearTimeout(l.espera);
     l.espera = 0;
     revisar();
@@ -232,13 +242,13 @@ const CELEBRA_HOY = (() => {
   }
 
   let turnoViajes = 0;
-  /** Al pintar Viajes (#viaje): la tarjeta «¡Ganaste!» arriba, una vez por teléfono y cosa. Espera a que carguen corredor.js y vestuario.js. */
+  /** Al pintar Viajes (#viaje): la tarjeta «¡Ganaste!» arriba, cada vez que se abre Viajes hasta que la persona toca ✕ (solo ✕ la da por vista); la animación juega la primera vez de cada día. Espera a que carguen corredor.js y vestuario.js. */
   function pintarViajes() {
     const l = LUGARES.viajes, turno = ++turnoViajes;
     const llave = llaveDe(), reg = llave ? leer(llave) : undefined;
     if (reg === undefined) { l.pendiente = null; return; }
     const c = contenidoViajes(pasosViajes(typeof ui === "function" ? ui() : {}), (reg || {}).viajes || {});
-    const listo = () => preparar(l, c, () => anotarViajes(llave, c.marcas));
+    const listo = () => preparar(l, c, () => anotarViajes(llave, c.marcas), { soloCerrar: true, juega: () => juegaHoyViajes(llave) });
     if (!c || typeof CORREDOR !== "undefined" || typeof cargarViajeHoy !== "function") { listo(); return; }
     l.pendiente = null;
     cargarViajeHoy().then(() => { if (turno === turnoViajes) listo(); }).catch(() => {});

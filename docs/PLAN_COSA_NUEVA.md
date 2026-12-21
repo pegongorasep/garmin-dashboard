@@ -85,3 +85,19 @@ clothes), not his monito. Agreed design:
 3. Under the scene, one row per thing: small drawing + name + «Pola de Allande · The run club».
 4. The `dato` only with one thing. Title: one → «¡Ganaste: {nombre}!»; several → «¡Ganaste {n} cosas!».
 5. Loose drawings come from `vestuario.js` (`COSAS`, `CAJAS`), the same Mi monito uses; nothing new to draw.
+
+## Fourth round (2026-12-21): Pedro saw it in /diseno
+
+Likes it, but: names overlap (side by side), too fast, it freezes at the end, and it should not be seen only once.
+1. Shown every time Viajes opens until the person taps ✕ (only ✕ marks it seen; finishing the animation does not). Python's
+   7-day `nuevo` window ends it otherwise.
+2. The full animation plays the first time each day (phone's local date); later that day the card appears already at its
+   final frame, with ↻.
+3. One thing at a time at the center (never side by side): appears with glow (~0.5 s), holds (~1.5 s), flies to the monito
+   (~1 s), then the next. Long names wrap to two lines inside the scene width.
+4. After the last thing, the monito celebrates 3 times (hop + arms; a small gold glint on the new thing) and then stays
+   still; ↻ replays everything. No infinite loop. Reduced motion: final frame.
+
+Status F6 (done): scene `cosa` is one thing at a time (0.5 s appear + 1.5 s hold + 1 s fly = 3 s each, names wrap to 2 lines),
+then 3 cheers (700 ms each, gold glints) and a still final frame (`pinta` clamps at `dura`; dura = 5.9 s for 1 thing, 8.9 s for 2).
+Viajes: only ✕ marks seen (`onFin` does not); `viajes_dia` in `celebrado-<llave>` = local day it last played; same day → card at final frame.

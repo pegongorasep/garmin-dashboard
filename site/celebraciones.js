@@ -268,10 +268,24 @@ const CELEBRA = (() => {
     return { g, ponla };
   };
 
-  /** «¡Ganaste!» en Viajes: las cosas ganadas salen solas y grandes al centro, una tras otra (hasta 3), con un resplandor dorado, un brinquito y su nombre;
-   *  luego se achican y vuelan a tu monito (`CORREDOR.figura`, con su foto, reloj y ropa) que festeja a un lado, y se le acomodan con una chispa:
-   *  al final las lleva puestas. `datos`: { nuevas: [ids de cosa], nombres: [texto], viste: [ids], foto, reloj }. Sin CORREDOR (no cargó) salen solo las cosas
-   *  y la fiesta. Todo depende solo de `ms`. */
+  /** Splits a name into at most 2 lines of at most `max` characters (by words; the second line gets an ellipsis if it still does not fit).
+   *  Counts characters because getComputedTextLength is not available for a detached svg. */
+  const partir = (nombre, max) => {
+    const palabras = String(nombre || "").split(/\s+/).filter(Boolean), lineas = [""];
+    for (const p of palabras) {
+      const i = lineas.length - 1, junta = lineas[i] ? `${lineas[i]} ${p}` : p;
+      if (junta.length <= max || !lineas[i]) lineas[i] = junta;
+      else if (i === 0) lineas.push(p);
+      else lineas[1] = `${lineas[1]} ${p}`;
+    }
+    if (lineas[1] && lineas[1].length > max) lineas[1] = `${lineas[1].slice(0, max - 1).trimEnd()}…`;
+    return lineas.filter(Boolean);
+  };
+
+  /** «¡Ganaste!» en Viajes: las cosas ganadas salen de una en una al centro (nunca dos juntas): aparecen con un resplandor dorado y un brinquito (0.5 s), se quedan
+   *  (1.5 s) con su nombre debajo (hasta 2 renglones), y se achican y vuelan a tu monito (1 s, `CORREDOR.figura`, con su foto, reloj y ropa), donde se acomodan
+   *  con una chispa. Al final el monito festeja 3 veces (brinco y brazos arriba, con un brillito dorado sobre lo nuevo) y se queda quieto con todo puesto.
+   *  `datos`: { nuevas: [ids de cosa], nombres: [texto], viste: [ids], foto, reloj }. Sin CORREDOR (no cargó) salen solo las cosas. Todo depende solo de `ms`. */
   const escenaCosa = (datos = {}) => {
     const svg = lienzo("0 0 340 150", 138), nuevas = datos.nuevas || [], hay = typeof CORREDOR !== "undefined";
     const MX = 285, MY = 136, K = 1.3, destino = [MX, 78];   // where the monito stands and where the things settle on it
@@ -279,36 +293,44 @@ const CELEBRA = (() => {
     const fig = hay ? CORREDOR.figura(svg, { foto: datos.foto || null, reloj: !!datos.reloj, viste }) : null;
     const piezas = nuevas.map((id) => (fig && fig.g && typeof fig.g.querySelectorAll === "function" ? [...fig.g.querySelectorAll(`[data-pieza="${id}"]`)] : []));
     piezas.flat().forEach((n) => { if (n.style) { n.style.transformBox = "fill-box"; n.style.transformOrigin = "center"; } });
-    const vistas = nuevas.slice(0, 3), n = vistas.length, SEP = n > 2 ? 62 : 74, CX = 130, CY = 64;
-    const sitio = (i) => [CX + (i - (n - 1) / 2) * SEP, CY];
-    const TARDA = 520, SALE = 560, VUELA = 650, DESFASE = 220;
-    const vuelo = SALE + TARDA * Math.max(n - 1, 0) + 500;   // all shown: now they fly
-    const llega = (i) => vuelo + DESFASE * i + VUELA;
-    const cruzo = (n ? llega(n - 1) : 300) + 150, dura = cruzo + 1700;
+    const vistas = nuevas.slice(0, 3), n = vistas.length, CX = 140, CY = 62;   // the center of the free area (the monito stands on the right)
+    const INICIO = 200, APARECE = 500, QUEDA = 1500, VUELA = 1000, CICLO = APARECE + QUEDA + VUELA, FESTEJO = 700, FESTEJOS = 3;
+    const sale = (i) => INICIO + CICLO * i + APARECE + QUEDA;   // when thing i starts to fly
+    const llega = (i) => sale(i) + VUELA;
+    const ultima = n ? llega(n - 1) : INICIO + 100;
+    const fiestaIni = ultima + 300, cruzo = ultima + 150, dura = fiestaIni + FESTEJO * FESTEJOS + 300;
     const brillos = vistas.map(() => el("circle", { r: 34, fill: "var(--viaje-dorado)", opacity: 0 }, svg));
     const cosas = vistas.map((id) => suelta(svg, id));
-    const rotulos = vistas.map((_, i) => texto(svg, ((datos.nombres || [])[i]) || "", { x: sitio(i)[0], y: 112, "font-size": n > 2 ? 9 : 11, opacity: 0 }));
-    const destellos = vistas.map(() => chispas(svg, destino[0], destino[1])), fiesta = confeti(svg, MX, 138);
-    const pinta = (ms) => {
-      const y = brinco(ms - cruzo, 520, 16);
+    const rotulos = vistas.map((_, i) => {
+      const lineas = partir((datos.nombres || [])[i], 36), t = texto(svg, "", { x: CX, y: lineas.length > 1 ? 108 : 116, "font-size": 11, opacity: 0 });
+      if (lineas.length > 1) lineas.forEach((l, j) => { const r = el("tspan", { x: CX, dy: j ? 13 : 0 }, t); r.textContent = l; });
+      else t.textContent = lineas[0] || "";
+      return t;
+    });
+    const destellos = vistas.map(() => chispas(svg, destino[0], destino[1])), brillitos = Array.from({ length: FESTEJOS }, () => chispas(svg, destino[0], destino[1] - 4));
+    const fiesta = confeti(svg, MX, 138);
+    const pinta = (ms_) => {
+      const ms = Math.min(ms_, dura);   // from `dura` on it is always the same still frame
+      const j = Math.floor((ms - fiestaIni) / FESTEJO), enFiesta = ms >= fiestaIni && j < FESTEJOS, y = enFiesta ? brinco((ms - fiestaIni) % FESTEJO, FESTEJO - 100, 16) : 0;
       if (fig) {
         fig.coloca(MX, MY + y, K, -1);
-        fig.pose(ms <= 0 ? "quieto" : y < -1 ? "festeja" : ms < cruzo ? "festeja" : "gana", ms / 90);
+        fig.pose(ms < fiestaIni ? "quieto" : enFiesta ? "festeja" : "gana", ms / 90);
       }
       vistas.forEach((_, i) => {
-        const [x, yy] = sitio(i), aparece = 200 + TARDA * i, k = tramo(ms, aparece, SALE), v = tramo(ms, vuelo + DESFASE * i, VUELA), se = suave(v);
-        const pos = mezcla([x, yy], destino, se), alto = (54 * (1 - se) + 14 * se) * Math.min(pop(k), 1.2), salto = v > 0 ? 0 : brinco(ms - aparece - SALE * .4, 380, 7);
+        const aparece = INICIO + CICLO * i, k = tramo(ms, aparece, APARECE), v = tramo(ms, sale(i), VUELA), se = suave(v);
+        const pos = mezcla([CX, CY], destino, se), alto = (54 * (1 - se) + 14 * se) * Math.min(pop(k), 1.2), salto = v > 0 ? 0 : brinco(ms - aparece, APARECE, 8);
         const aqui = k > 0 && v < 1;
-        poner(brillos[i], { cx: x, cy: yy + salto, r: (34 * Math.min(pop(k), 1.2) * (1 - v)).toFixed(2), opacity: aqui ? (.42 * (1 - se)).toFixed(3) : 0 });
+        poner(brillos[i], { cx: CX, cy: CY + salto, r: (34 * Math.min(pop(k), 1.2) * (1 - v)).toFixed(2), opacity: aqui ? (.42 * (1 - se)).toFixed(3) : 0 });
         cosas[i].ponla(pos[0], pos[1] + salto, Math.max(alto, .01), aqui ? 1 : 0);
-        poner(rotulos[i], { opacity: aqui ? (k * (1 - tramo(ms, vuelo + DESFASE * i, 260))).toFixed(3) : 0 });
+        poner(rotulos[i], { opacity: aqui ? (k * (1 - tramo(ms, sale(i), 200))).toFixed(3) : 0 });
         (piezas[i] || []).forEach((nodo) => {
           const lleg = tramo(ms, llega(i), 420), esc = 1 + .22 * Math.sin(Math.PI * lleg);
           poner(nodo, { opacity: ms >= llega(i) ? 1 : 0, transform: `scale(${esc.toFixed(3)})` });
         });
         destellos[i](ms - llega(i));
       });
-      fiesta(ms - cruzo);
+      brillitos.forEach((b, i) => b(ms - fiestaIni - FESTEJO * i - 150));
+      fiesta((ms - fiestaIni) * 1.7);   // faster than the other scenes so the confetti has settled by `dura`
     };
     return { svg, pinta, dura, cruzo, grande: true };
   };

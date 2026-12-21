@@ -237,3 +237,58 @@ console.log(JSON.stringify([antes, grande, vuelo, fin, pedidos[0], e.svg.attrs.v
     assert fin["op"] == ["0", "0"] and fin["glow"] == ["0", "0"]               # at the end only the monito wearing them is left
     assert pedido["viste"] == ["x", "hamaca", "otra"] and pedido["foto"] == "f.png" and pedido["reloj"] is True   # the monito is asked to wear them
     assert caja == "0 0 340 150"
+
+
+# --- Cosa nueva F6: one thing at a time, slower, three cheers, then still ---
+
+ESCENA_COSA_F6 = CORREDOR_FALSO + """
+const hacer = (nuevas, nombres) => CELEBRA.escena("cosa", { nuevas, nombres, viste: [], foto: null, reloj: false });
+const grandes = (e) => todos(e.svg).filter((n) => n.tag === "g" && (n.attrs || {}).transform && n.attrs.transform.split("translate(").length === 3 && n.attrs.opacity !== "0");
+const nombresVisibles = (e) => todos(e.svg).filter((n) => n.tag === "text" && n.attrs.opacity !== "0" && n.attrs.opacity !== undefined);
+const cadena = (e) => JSON.stringify(todos(e.svg).map((n) => [n.tag, n.attrs]));
+"""
+
+
+@con_node
+def test_escena_cosa_una_sola_cosa_grande_y_un_solo_nombre_a_la_vez():
+    r = _node(ESCENA_COSA_F6 + """
+const e = hacer(["hamaca", "otra"], ["Hamaca", "Otra"]);
+let maxCosas = 0, maxNombres = 0; const vioCosa = [false, false];
+for (let ms = 0; ms <= e.dura + 500; ms += 50) { e.pinta(ms); const g = grandes(e); maxCosas = Math.max(maxCosas, g.length); maxNombres = Math.max(maxNombres, nombresVisibles(e).length);
+  nombresVisibles(e).forEach((n) => { const i = ["Hamaca", "Otra"].indexOf(n.textContent); if (i >= 0) vioCosa[i] = true; }); }
+console.log(JSON.stringify([maxCosas, maxNombres, vioCosa]));
+""")
+    assert r == [1, 1, [True, True]], r
+
+
+@con_node
+def test_escena_cosa_dura_unos_3_s_por_cosa_mas_tres_festejos_y_el_final_es_quieto():
+    r = _node(ESCENA_COSA_F6 + """
+const e1 = hacer(["hamaca"], ["Hamaca"]), e2 = hacer(["hamaca", "otra"], ["Hamaca", "Otra"]);
+const fig = (e) => todos(e.svg).find((n) => n.tag === "g" && n.querySelectorAll);
+const y = (e) => parseFloat(fig(e).attrs.transform.split("(")[1].split(" ")[1]);
+const brincos = (e) => { let n = 0, arriba = false; const base = (e.pinta(0), y(e));
+  for (let ms = 0; ms <= e.dura; ms += 25) { e.pinta(ms); const s = y(e) < base - 2; if (s && !arriba) n++; arriba = s; } return n; };
+const b1 = brincos(e1), b2 = brincos(e2);
+e2.pinta(e2.dura); const a = cadena(e2); e2.pinta(e2.dura); const b = cadena(e2); e2.pinta(e2.dura + 5000); const c = cadena(e2);
+console.log(JSON.stringify([e1.dura, e2.dura, b1, b2, a === b, a === c]));
+""")
+    d1, d2, b1, b2, igual, quieto = r
+    assert 5000 <= d1 <= 6500 and abs((d2 - d1) - 3000) <= 200, (d1, d2)
+    assert b1 == 3 and b2 == 3, (b1, b2)   # exactly three cheers, however many things
+    assert igual and quieto   # from `dura` on it is the same still frame
+
+
+@con_node
+def test_escena_cosa_el_nombre_largo_se_parte_en_dos_lineas_que_caben():
+    r = _node(ESCENA_COSA_F6 + """
+const largo = "Sombrero de paja tejido a mano por las artesanas de Becal en Campeche";
+const e = hacer(["hamaca"], [largo]); e.pinta(1000);
+const t = todos(e.svg).find((n) => n.tag === "text" && n.attrs.opacity !== "0");
+const lineas = (t.hijos || []).filter((n) => n.tag === "tspan").map((n) => n.textContent);
+console.log(JSON.stringify([lineas, t.textContent || null]));
+""")
+    lineas, directo = r
+    assert 1 <= len(lineas) <= 2 and directo is None, r
+    assert all(len(x) <= 40 for x in lineas), lineas
+    assert lineas[0].startswith("Sombrero de paja")
