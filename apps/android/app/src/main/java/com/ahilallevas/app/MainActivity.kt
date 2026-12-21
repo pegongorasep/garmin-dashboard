@@ -63,8 +63,10 @@ class MainActivity : ComponentActivity() {
     /** URL actual para el puente (hilo JavaBridge): WebView solo se toca en el hilo principal. */
     /** Destino pedido por un aviso al abrir (una vez); null = la base. */
     private var destinoAviso: String? = null
+    /** The system alerts dialog is open: the watch offer waits for the answer so it never covers the dialog. */
+    private val dialogoNotif = mutableStateOf(false)
     private val pedirNotif =
-        registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { dialogoNotif.value = false }
 
     @Volatile private var urlActual: String? = null
 
@@ -153,8 +155,8 @@ class MainActivity : ComponentActivity() {
             BarrasDelTema(this)
             // Contenedor con el fondo de la marca y el espacio de las barras y del teclado (el chat no queda tapado).
             // First start in the app: offer «Connect your watch» once, after the notifications explanation (if any).
-            androidx.compose.runtime.LaunchedEffect(pantalla.value, avisoNotif.value) {
-                if (pantalla.value == Pantalla.WEB && !avisoNotif.value) ofrecerReloj()
+            androidx.compose.runtime.LaunchedEffect(pantalla.value, avisoNotif.value, dialogoNotif.value) {
+                if (com.ahilallevas.app.sources.ConnectModel.canOfferWatch(pantalla.value == Pantalla.WEB, avisoNotif.value, dialogoNotif.value)) ofrecerReloj()
             }
             Column(Modifier.fillMaxSize().background(Paleta.fondo).systemBarsPadding().imePadding()) {
                 if (pantalla.value == Pantalla.WEB) {
@@ -186,7 +188,7 @@ class MainActivity : ComponentActivity() {
         run {
             if (avisoNotif.value && pantalla.value == Pantalla.WEB) {
                 PermisoAvisos(
-                    alPermitir = { avisoNotif.value = false; pedirNotif.launch(Manifest.permission.POST_NOTIFICATIONS) },
+                    alPermitir = { dialogoNotif.value = true; avisoNotif.value = false; pedirNotif.launch(Manifest.permission.POST_NOTIFICATIONS) },
                     alAhoraNo = { avisoNotif.value = false },
                 )
                 return@run
@@ -357,9 +359,11 @@ class MainActivity : ComponentActivity() {
         if (pantalla.value == Pantalla.ENTRADA) return
         val vieja = almacen.leer()
         val ctx = applicationContext
-        com.ahilallevas.app.sources.Sources.disconnect(ctx)   // the next person on this phone starts with nothing connected
+        val llaveConexion = com.ahilallevas.app.sources.Sources.currentKey(ctx)
+        com.ahilallevas.app.sources.Sources.signOut(ctx)   // the next person on this phone starts with nothing connected and is offered the watch
         pantalla.value = Pantalla.ENTRADA
         Thread {
+            com.ahilallevas.app.sources.Sources.revokeKey(ctx, llaveConexion)   // best effort, while the session is still stored
             RegistroPush.quitar(ctx, vieja)
             // si ya entró otra sesión mientras tanto, no se toca
             if (almacen.leer() == vieja) almacen.borrar()

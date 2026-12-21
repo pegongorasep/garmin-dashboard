@@ -35,6 +35,16 @@ enum class ConnectStep {
     CONNECTED,
 }
 
+/** What the first-start offer shows (opened with offer=true). */
+enum class OfferScreen {
+    /** «¿Tienes un reloj inteligente?»: yes / no. */
+    QUESTION,
+    /** The connect steps (install, permission, background), driven by [ConnectStep]. */
+    STEPS,
+    /** Connected: «¡Listo!» + «Seguir». */
+    DONE,
+}
+
 /** Which error to show in plain words (the text lives in the string resources). */
 enum class ErrorKind { NO_PERMISSION, HEALTH_CONNECT, NETWORK, SESSION, LIMIT, SERVER, REJECTED, OTHER }
 
@@ -68,6 +78,26 @@ object ConnectModel {
     /** The first-start offer: once ever, only when there is something to connect and the person has not already. */
     fun shouldOffer(offered: Boolean, connected: Boolean, availability: HcAvailability): Boolean =
         !offered && !connected && availability != HcAvailability.UNAVAILABLE
+
+    /** The watch offer opens only on the web screen, and never while the alerts screen or the system alerts dialog is up. */
+    fun canOfferWatch(web: Boolean, alertsScreen: Boolean, alertsDialogOpen: Boolean): Boolean =
+        web && !alertsScreen && !alertsDialogOpen
+
+    /** First-start offer: the question first; «yes» shows the connect steps; once connected, the done screen. */
+    fun offerScreen(step: ConnectStep, wantsConnect: Boolean): OfferScreen = when {
+        step == ConnectStep.CONNECTED -> OfferScreen.DONE
+        !wantsConnect -> OfferScreen.QUESTION
+        else -> OfferScreen.STEPS
+    }
+
+    /** After the permission dialog: a denied mandatory permission goes back to the question. */
+    fun wantsConnectAfter(granted: Set<String>, before: Boolean): Boolean = if (shouldConnect(granted)) before else false
+
+    /** «No tengo»: the offer stays marked as shown and the screen closes (returns true = finish). */
+    fun noWatch(store: SyncStore): Boolean {
+        store.offered = true
+        return true
+    }
 
     fun ago(now: Instant, then: Instant): Ago {
         val m = Duration.between(then, now).toMinutes()

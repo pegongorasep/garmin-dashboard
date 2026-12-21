@@ -15,6 +15,7 @@ import androidx.work.WorkerParameters
 import com.ahilallevas.app.AlmacenSesion
 import com.ahilallevas.app.ApiApp
 import com.ahilallevas.app.BuildConfig
+import com.ahilallevas.app.Resultado
 import com.ahilallevas.app.SubidaActividades
 import com.ahilallevas.app.TransporteHttp
 import com.ahilallevas.app.Urls
@@ -39,19 +40,57 @@ object Sources {
 
     fun isAvailable(context: Context): Boolean = HealthConnectSource(context.applicationContext).available()
 
+    /** The app API with the signed-in session (null = signed out). Blocking calls: use from IO. */
+    private fun api(c: Context): ApiApp? {
+        val session = AlmacenSesion(c).leer() ?: return null
+        return ApiApp(BuildConfig.BASE_URL, TransporteHttp(Urls.userAgent("Android", BuildConfig.VERSION_NAME), session))
+    }
+
+    /**
+     * Asks the server for this account's connection key, then starts reading. Blocking (network): call from IO.
+     * Returns false (and connects nothing) when the key could not be obtained, e.g. offline or signed out.
+     */
+    fun connectWithKey(context: Context): Boolean {
+        val c = context.applicationContext
+        val key = (api(c)?.crearConexion() as? Resultado.Ok)?.valor ?: return false
+        connect(c, key)
+        return true
+    }
+
     /** Starts reading from this moment on: a fresh token is taken by the first run. */
-    fun connect(context: Context) {
+    fun connect(context: Context, key: String?) {
         val c = context.applicationContext
         val store = PrefsSyncStore(c)
         store.reset()
+        store.connectionKey = key
         store.connected = true
         store.connectedAt = Instant.now()
         schedule(c)
     }
 
+    /** Best-effort: tells the server to drop this phone's key (needs the session still stored; read the key with [currentKey] before disconnecting). Blocking: call from IO. */
+    fun revokeKey(context: Context, key: String?) {
+        val c = context.applicationContext
+        if (key == null) return
+        try { api(c)?.revocarConexion(key) } catch (e: Exception) { /* best effort */ }
+    }
+
+    fun currentKey(context: Context): String? = PrefsSyncStore(context.applicationContext).connectionKey
+
     fun disconnect(context: Context) {
         val c = context.applicationContext
-        PrefsSyncStore(c).also { it.reset(); it.connected = false }
+        ConnectionLifecycle.disconnect(PrefsSyncStore(c))
+        cancelWork(c)
+    }
+
+    /** Logout: like [disconnect] and the next account is offered the connection again. */
+    fun signOut(context: Context) {
+        val c = context.applicationContext
+        ConnectionLifecycle.signOut(PrefsSyncStore(c))
+        cancelWork(c)
+    }
+
+    private fun cancelWork(c: Context) {
         WorkManager.getInstance(c).cancelUniqueWork(PERIODIC)
         WorkManager.getInstance(c).cancelUniqueWork(ONCE)
     }
@@ -85,11 +124,15 @@ class SourcesWorker(context: Context, params: WorkerParameters) : CoroutineWorke
         if (!store.connected) return@withContext Result.success()
         val session = AlmacenSesion(c).leer() ?: return@withContext Result.success()   // signed out: nothing to upload to
         val api = ApiApp(BuildConfig.BASE_URL, TransporteHttp(Urls.userAgent("Android", BuildConfig.VERSION_NAME), session))
+        // Connected with an older version (no key yet): get one first; offline = try again next tick, upload nothing.
+        val key = ConnectionLifecycle.ensureKey(store) { (api.crearConexion() as? Resultado.Ok)?.valor }
+            ?: return@withContext Result.success()
         val uploader = Uploader { body ->
-            when (val r = withContext(Dispatchers.IO) { api.subirActividades(body) }) {
+            when (val r = withContext(Dispatchers.IO) { api.subirActividades(body, key) }) {
                 is SubidaActividades.Ok -> UploadResult.Ok(r.avisos.map { NewActivity(it.first, it.second) })
                 is SubidaActividades.Reintentar -> UploadResult.Retry(r.codigo)
                 is SubidaActividades.Rechazada -> UploadResult.Rejected(r.codigo)
+                SubidaActividades.OtraCuenta -> UploadResult.OtherAccount
             }
         }
         val sync = SourceSync(
@@ -97,7 +140,9 @@ class SourcesWorker(context: Context, params: WorkerParameters) : CoroutineWorke
             DeviceInfo(BuildConfig.VERSION_NAME, Build.VERSION.SDK_INT, Build.MODEL ?: ""),
         )
         // A failed run is retried by the next periodic tick (15 min); no extra backoff needed.
-        DataRefresh.afterRun(sync.run())
+        val result = sync.run()
+        if (result is RunResult.OtherAccount) Sources.disconnect(c)   // the store is already cleared; stop the periodic work
+        DataRefresh.afterRun(result)
         Result.success()
     }
 }

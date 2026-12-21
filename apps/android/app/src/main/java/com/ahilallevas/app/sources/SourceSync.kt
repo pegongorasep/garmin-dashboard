@@ -17,6 +17,8 @@ sealed class UploadResult {
     data class Retry(val code: String) : UploadResult()
     /** The server refused this body (4xx other than 401/429). */
     data class Rejected(val code: String) : UploadResult()
+    /** 409 `otra_cuenta`: the connection key belongs to another account (or was revoked). Nothing was stored. */
+    object OtherAccount : UploadResult()
 }
 
 fun interface Uploader {
@@ -43,8 +45,13 @@ interface SyncStore {
     var connectedAt: Instant?
     /** Packages (data origins) of the apps whose sessions were uploaded, newest last (shown on the connect screen). */
     var origins: List<String>
+    /** Connection key of this phone's Health connection (sent as `X-Ahi-Conexion`); null until the server gave one. */
+    var connectionKey: String?
+    /** The first-start watch offer was shown for this account. Survives a plain disconnect; cleared on logout / other account. */
+    var offered: Boolean
 
     fun reset() {
+        connectionKey = null
         token = null; tokenKinds = null; sentIds = emptyList(); rescanSince = null; lastSuccess = null; lastError = null; lastReportedError = null
         connectedAt = null; origins = emptyList()
     }
@@ -55,6 +62,8 @@ data class DeviceInfo(val appVersion: String, val android: Int, val model: Strin
 sealed class RunResult {
     object NotConnected : RunResult()
     data class Failed(val code: String) : RunResult()
+    /** The server said the key is of another account: the connection was dropped. */
+    object OtherAccount : RunResult()
     data class Done(val sent: Int, val deleted: Int, val resting: Int) : RunResult()
 }
 
@@ -85,10 +94,13 @@ class SourceSync(
         val previousError = store.lastError
         val result = try {
             attempt(previousError)
+        } catch (e: OtherAccountException) {
+            RunResult.OtherAccount
         } catch (e: Exception) {
             RunResult.Failed(errorCode(e))
         }
         if (result is RunResult.Failed) store.lastError = result.code
+        if (result is RunResult.OtherAccount) ConnectionLifecycle.signOut(store)   // after this, no run uploads anything
         return result
     }
 
@@ -168,6 +180,7 @@ class SourceSync(
             when (val r = send(body)) {
                 is UploadResult.Ok -> uploaded = uploaded + chunk
                 is UploadResult.Retry -> return RunResult.Failed(r.code)
+                UploadResult.OtherAccount -> throw OtherAccountException()
                 is UploadResult.Rejected -> {
                     // One bad item must not block the rest forever: send them one by one and drop the refused ones.
                     store.lastError = r.code
@@ -177,6 +190,7 @@ class SourceSync(
                                 is UploadResult.Ok -> uploaded = uploaded + one
                                 is UploadResult.Retry -> return RunResult.Failed(r1.code)
                                 is UploadResult.Rejected -> store.lastError = r1.code
+                                UploadResult.OtherAccount -> throw OtherAccountException()
                             }
                         }
                     }
@@ -197,8 +211,11 @@ class SourceSync(
         }
     }
 
+    private class OtherAccountException : Exception()
+
     private suspend fun send(body: JSONObject): UploadResult {
         val r = uploader.upload(body)
+        if (r is UploadResult.OtherAccount) throw OtherAccountException()
         if (r is UploadResult.Ok && r.notices.isNotEmpty()) notifier.show(r.notices)   // right away: a retry will not report them again
         return r
     }

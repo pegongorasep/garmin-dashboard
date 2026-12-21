@@ -29,4 +29,36 @@ class SubirActividadesTest {
         assertEquals(SubidaActividades.Reintentar("http_503"), api(RespuestaHttp(503, "")).subirActividades(body))
         assertEquals(SubidaActividades.Rechazada("http_422_tipo"), api(RespuestaHttp(422, """{"error":"tipo"}""")).subirActividades(body))
     }
+
+    @Test fun otherAccountIsTold() {
+        assertEquals(SubidaActividades.OtraCuenta, api(RespuestaHttp(409, """{"error":"otra_cuenta"}""")).subirActividades(body, "k"))
+        assertEquals(SubidaActividades.Rechazada("http_409_otro"), api(RespuestaHttp(409, """{"error":"otro"}""")).subirActividades(body, "k"))
+    }
+
+    private class Spy(val r: RespuestaHttp) : Transporte {
+        var headers: Map<String, String>? = null
+        var url: String? = null
+        override fun enviar(metodo: String, url: String, cuerpo: String?) = r
+        override fun enviar(metodo: String, url: String, cuerpo: String?, cabeceras: Map<String, String>): RespuestaHttp {
+            headers = cabeceras; this.url = url; return r
+        }
+    }
+
+    @Test fun uploadCarriesTheConnectionKeyHeader() {
+        val t = Spy(RespuestaHttp(200, "{}"))
+        ApiApp("https://x.test", t).subirActividades(body, "KEY1")
+        assertEquals(mapOf("X-Ahi-Conexion" to "KEY1"), t.headers)
+        val t2 = Spy(RespuestaHttp(200, "{}"))
+        ApiApp("https://x.test", t2).subirActividades(body)
+        assertEquals(emptyMap<String, String>(), t2.headers)
+    }
+
+    @Test fun createAndRevokeTheKey() {
+        val t = Spy(RespuestaHttp(200, """{"conexion":"abc"}"""))
+        assertEquals(com.ahilallevas.app.Resultado.Ok("abc"), ApiApp("https://x.test", t).crearConexion())
+        assertEquals("https://x.test/api/app/conexion", t.url)
+        ApiApp("https://x.test", t).revocarConexion("abc")
+        assertEquals("https://x.test/api/app/conexion/revocar", t.url)
+        assertEquals(mapOf("X-Ahi-Conexion" to "abc"), t.headers)
+    }
 }

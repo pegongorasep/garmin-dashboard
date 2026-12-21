@@ -11,11 +11,16 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 /** Guarda la sesión cifrada: llave AES en Android Keystore, AES/GCM, texto en SharedPreferences. */
-class AlmacenSesion(contexto: Context) {
-    private val prefs = contexto.getSharedPreferences("sesion", Context.MODE_PRIVATE)
+class AlmacenSesion(
+    contexto: Context,
+    nombre: String = "sesion",
+    private val clave: String = "valor",
+    private val alias: String = "ahi_sesion",
+) {
+    private val prefs = contexto.getSharedPreferences(nombre, Context.MODE_PRIVATE)
 
     fun leer(): String? {
-        val guardado = prefs.getString(CLAVE, null) ?: return null
+        val guardado = prefs.getString(clave, null) ?: return null
         return try {
             val bytes = Base64.decode(guardado, Base64.NO_WRAP)
             val c = Cipher.getInstance(TRANSFORMACION)
@@ -31,19 +36,19 @@ class AlmacenSesion(contexto: Context) {
         val c = Cipher.getInstance(TRANSFORMACION)
         c.init(Cipher.ENCRYPT_MODE, llave())
         val cifrado = c.doFinal(valor.toByteArray(Charsets.UTF_8))
-        prefs.edit().putString(CLAVE, Base64.encodeToString(c.iv + cifrado, Base64.NO_WRAP)).apply()
+        prefs.edit().putString(clave, Base64.encodeToString(c.iv + cifrado, Base64.NO_WRAP)).apply()
     }
 
     fun borrar() {
-        prefs.edit().remove(CLAVE).apply()
+        prefs.edit().remove(clave).apply()
     }
 
     private fun llave(): SecretKey {
         val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-        (ks.getKey(ALIAS, null) as? SecretKey)?.let { return it }
+        (ks.getKey(alias, null) as? SecretKey)?.let { return it }
         val gen = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
         gen.init(
-            KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+            KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
                 .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
                 .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
                 .setKeySize(256)
@@ -53,8 +58,6 @@ class AlmacenSesion(contexto: Context) {
     }
 
     private companion object {
-        const val ALIAS = "ahi_sesion"
-        const val CLAVE = "valor"
         const val TRANSFORMACION = "AES/GCM/NoPadding"
         const val IV = 12
     }

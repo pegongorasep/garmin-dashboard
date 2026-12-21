@@ -1,6 +1,7 @@
 package com.ahilallevas.app.sources
 
 import android.content.Context
+import com.ahilallevas.app.AlmacenSesion
 import org.json.JSONArray
 import java.time.Instant
 
@@ -39,8 +40,14 @@ class PrefsSyncStore(context: Context) : SyncStore {
     override var origins: List<String>
         get() = prefs.getString("origins", null)?.let { s -> JSONArray(s).let { a -> List(a.length()) { a.getString(it) } } } ?: emptyList()
         set(v) = prefs.edit().putString("origins", JSONArray(v).toString()).apply()
-    /** The «Connect your watch» offer was already shown once (it is never shown again). Not part of the sync state: survives disconnect. */
-    var offered: Boolean
+    /** The connection key is a credential for uploads: stored encrypted like the session. */
+    private val keyStore = AlmacenSesion(context.applicationContext, "sources_key", "valor", "ahi_conexion")
+    override var connectionKey: String?
+        get() = keyStore.leer()
+        set(v) = if (v == null) keyStore.borrar() else keyStore.guardar(v)
+
+    /** The «Connect your watch» offer was already shown for this account. Not part of the sync state: survives a plain disconnect. */
+    override var offered: Boolean
         get() = prefs.getBoolean("offered", false)
         set(v) = prefs.edit().putBoolean("offered", v).apply()
 

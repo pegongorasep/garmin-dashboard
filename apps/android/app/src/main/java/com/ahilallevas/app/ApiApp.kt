@@ -49,6 +49,8 @@ sealed class SubidaActividades {
     data class Ok(val avisos: List<Pair<String, Double>>) : SubidaActividades()
     data class Reintentar(val codigo: String) : SubidaActividades()
     data class Rechazada(val codigo: String) : SubidaActividades()
+    /** 409 `otra_cuenta`: the connection key is of another account or revoked. */
+    object OtraCuenta : SubidaActividades()
 }
 
 data class RespuestaHttp(val codigo: Int, val cuerpo: String)
@@ -56,11 +58,17 @@ data class RespuestaHttp(val codigo: Int, val cuerpo: String)
 /** Transporte: método, URL completa, cuerpo JSON (o null). Se cambia en las pruebas. */
 fun interface Transporte {
     fun enviar(metodo: String, url: String, cuerpo: String?): RespuestaHttp
+
+    /** With extra request headers; transports that ignore them (tests) just delegate. */
+    fun enviar(metodo: String, url: String, cuerpo: String?, cabeceras: Map<String, String>): RespuestaHttp =
+        enviar(metodo, url, cuerpo)
 }
 
 /** Transporte real con `HttpURLConnection` (llamar desde `Dispatchers.IO`). */
 class TransporteHttp(private val userAgent: String, private val sesion: String? = null) : Transporte {
-    override fun enviar(metodo: String, url: String, cuerpo: String?): RespuestaHttp {
+    override fun enviar(metodo: String, url: String, cuerpo: String?): RespuestaHttp = enviar(metodo, url, cuerpo, emptyMap())
+
+    override fun enviar(metodo: String, url: String, cuerpo: String?, cabeceras: Map<String, String>): RespuestaHttp {
         val c = URL(url).openConnection() as HttpURLConnection
         try {
             c.requestMethod = metodo
@@ -69,6 +77,7 @@ class TransporteHttp(private val userAgent: String, private val sesion: String? 
             c.setRequestProperty("User-Agent", userAgent)
             c.setRequestProperty("Accept", "application/json")
             if (sesion != null) c.setRequestProperty("Cookie", "sesion=$sesion")
+            for ((k, v) in cabeceras) c.setRequestProperty(k, v)
             if (cuerpo != null) {
                 c.doOutput = true
                 c.setRequestProperty("Content-Type", "application/json")
@@ -143,9 +152,12 @@ class ApiApp(private val base: String, private val transporte: Transporte) {
      * Standard activity batch (`POST /api/app/actividades`, web/sources/standard.py); cookie `sesion` in the transport.
      * Tells apart what a retry can fix (network, 429, 5xx, expired session) from a refused body (422, 413...).
      */
-    fun subirActividades(cuerpo: JSONObject): SubidaActividades {
+    fun subirActividades(cuerpo: JSONObject, conexion: String? = null): SubidaActividades {
         val r = try {
-            transporte.enviar("POST", base.trimEnd('/') + "/api/app/actividades", cuerpo.toString())
+            transporte.enviar(
+                "POST", base.trimEnd('/') + "/api/app/actividades", cuerpo.toString(),
+                if (conexion == null) emptyMap() else mapOf(HEADER_CONEXION to conexion),
+            )
         } catch (e: java.io.IOException) {
             return SubidaActividades.Reintentar("red")
         }
@@ -156,20 +168,37 @@ class ApiApp(private val base: String, private val transporte: Transporte) {
                 SubidaActividades.Reintentar("respuesta")
             }
             r.codigo == 401 || r.codigo == 403 -> SubidaActividades.Reintentar("sesion")
+            r.codigo == 409 && (try { JSONObject(r.cuerpo).optString("error") } catch (e: Exception) { "" }) == "otra_cuenta" -> SubidaActividades.OtraCuenta
             r.codigo == 429 -> SubidaActividades.Reintentar("limite")
             r.codigo in 400..499 -> SubidaActividades.Rechazada("http_${r.codigo}_" + (try { JSONObject(r.cuerpo).optString("error") } catch (e: Exception) { "" }).take(20))
             else -> SubidaActividades.Reintentar("http_${r.codigo}")
         }
     }
 
+    /** Creates the connection key of this account's Health connection (returned once; the server keeps only its hash). */
+    fun crearConexion(): Resultado<String> =
+        llamar("POST", "/api/app/conexion", JSONObject()) { j -> j.optString("conexion").takeIf { it.isNotEmpty() } }
+
+    /** Revokes the key (idempotent); the session is the cookie of the transport. */
+    fun revocarConexion(llave: String): Resultado<Unit> =
+        llamar("POST", "/api/app/conexion/revocar", JSONObject(), mapOf(HEADER_CONEXION to llave)) { Unit }
+
     private fun <T : Any> llamar(
         metodo: String,
         ruta: String,
         cuerpo: JSONObject?,
         leer: (JSONObject) -> T?,
+    ): Resultado<T> = llamar(metodo, ruta, cuerpo, emptyMap(), leer)
+
+    private fun <T : Any> llamar(
+        metodo: String,
+        ruta: String,
+        cuerpo: JSONObject?,
+        cabeceras: Map<String, String>,
+        leer: (JSONObject) -> T?,
     ): Resultado<T> {
         val r = try {
-            transporte.enviar(metodo, base.trimEnd('/') + ruta, cuerpo?.toString())
+            transporte.enviar(metodo, base.trimEnd('/') + ruta, cuerpo?.toString(), cabeceras)
         } catch (e: java.net.SocketTimeoutException) {
             return Resultado.Tiempo
         } catch (e: java.io.IOException) {
@@ -191,6 +220,8 @@ class ApiApp(private val base: String, private val transporte: Transporte) {
     }
 
     companion object {
+        const val HEADER_CONEXION = "X-Ahi-Conexion"
+
         fun cuerpoDispositivo(token: String, conPlataforma: Boolean): JSONObject =
             JSONObject().put("token_fcm", token).apply { if (conPlataforma) put("plataforma", "android") }
 

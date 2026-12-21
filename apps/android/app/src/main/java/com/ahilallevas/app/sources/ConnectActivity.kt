@@ -47,8 +47,10 @@ import com.ahilallevas.app.IdiomaApp
 import com.ahilallevas.app.Paleta
 import com.ahilallevas.app.R
 import com.ahilallevas.app.TemaApp
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -79,6 +81,10 @@ class ConnectActivity : ComponentActivity() {
     private var granted by mutableStateOf<Set<String>>(emptySet())
     private var snapshot by mutableStateOf(ConnectSnapshot(null, null, null, emptyList()))
     private var permissionMissing by mutableStateOf(false)
+    /** First-start offer: the person said «yes, connect it» (false = the question is showing). */
+    private var wantsConnect by mutableStateOf(false)
+    private var connecting by mutableStateOf(false)
+    private var connectFailed by mutableStateOf(false)
     private var offer = false
 
     private val requestPermissions =
@@ -113,9 +119,19 @@ class ConnectActivity : ComponentActivity() {
         granted = result
         if (ConnectModel.shouldConnect(result)) {
             permissionMissing = false
-            if (!Sources.isConnected(this)) Sources.connect(this)
+            if (!Sources.isConnected(this)) {
+                connecting = true
+                connectFailed = false
+                lifecycleScope.launch {
+                    val ok = withContext(Dispatchers.IO) { Sources.connectWithKey(applicationContext) }
+                    connecting = false
+                    if (!ok) { connectFailed = true; wantsConnect = false }   // offline or signed out: back to the question
+                    refresh()
+                }
+            }
         } else {
             permissionMissing = true
+            wantsConnect = ConnectModel.wantsConnectAfter(result, wantsConnect)   // denied: back to the question
         }
         refresh()
     }
@@ -144,8 +160,11 @@ class ConnectActivity : ComponentActivity() {
     }
 
     private fun disconnect() {
+        val key = Sources.currentKey(this)
         Sources.disconnect(this)
         refresh()
+        val c = applicationContext
+        lifecycleScope.launch { withContext(Dispatchers.IO) { Sources.revokeKey(c, key) } }   // best effort
     }
 
     @Composable
@@ -158,6 +177,16 @@ class ConnectActivity : ComponentActivity() {
             }
         }
         val step = ConnectModel.step(availability, connected, granted)
+        val offerScreen = if (offer) ConnectModel.offerScreen(step, wantsConnect) else OfferScreen.STEPS
+        if (offerScreen != OfferScreen.STEPS) {
+            Column(
+                Modifier.fillMaxSize().background(Paleta.fondo).systemBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                if (offerScreen == OfferScreen.QUESTION) Question() else Done()
+            }
+            return
+        }
         Column(
             Modifier.fillMaxSize().background(Paleta.fondo).systemBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -182,9 +211,32 @@ class ConnectActivity : ComponentActivity() {
             }
             if (step == ConnectStep.INTRO || step == ConnectStep.NEEDS_BACKGROUND || step == ConnectStep.CONNECTED) Help()
             if (offer && step == ConnectStep.INTRO) {
-                TextButton(onClick = { finish() }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.fuentes_ahora_no), color = Paleta.tinta2) }
+                TextButton(onClick = { wantsConnect = false }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.fuentes_ahora_no), color = Paleta.tinta2) }
             }
         }
+    }
+
+    /** «¿Tienes un reloj inteligente?» (first start only). */
+    @Composable
+    private fun Question() {
+        Spacer(Modifier.height(24.dp))
+        Text(stringResource(R.string.fuentes_pregunta_t), color = Paleta.tinta, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+        Body(stringResource(R.string.fuentes_pregunta_texto))
+        if (permissionMissing) Text(stringResource(R.string.fuentes_permiso_falta), color = Paleta.error, fontSize = 15.sp)
+        if (connectFailed) Text(stringResource(R.string.fuentes_err_conectar), color = Paleta.error, fontSize = 15.sp)
+        Primary(stringResource(R.string.fuentes_si_conectar)) { connectFailed = false; wantsConnect = true }
+        OutlinedButton(onClick = { if (ConnectModel.noWatch(PrefsSyncStore(applicationContext))) finish() }, Modifier.fillMaxWidth().height(52.dp)) {
+            Text(stringResource(R.string.fuentes_no_tengo), color = Paleta.tinta, fontSize = 16.sp)
+        }
+    }
+
+    /** Connected (first start): what comes next is the app. */
+    @Composable
+    private fun Done() {
+        Spacer(Modifier.height(24.dp))
+        Text(stringResource(R.string.fuentes_listo_t), color = Paleta.tinta, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+        Body(stringResource(R.string.fuentes_listo_texto))
+        Primary(stringResource(R.string.fuentes_seguir)) { finish() }
     }
 
     @Composable
@@ -198,7 +250,9 @@ class ConnectActivity : ComponentActivity() {
             Body(stringResource(R.string.fuentes_leemos_solo))
         }
         if (permissionMissing) Text(stringResource(R.string.fuentes_permiso_falta), color = Paleta.error, fontSize = 15.sp)
-        Primary(stringResource(R.string.fuentes_conectar)) { requestPermissions.launch(Permissions.ALL) }
+        if (connectFailed) Text(stringResource(R.string.fuentes_err_conectar), color = Paleta.error, fontSize = 15.sp)
+        if (connecting) Body(stringResource(R.string.fuentes_conectando))
+        else Primary(stringResource(R.string.fuentes_conectar)) { requestPermissions.launch(Permissions.ALL) }
     }
 
     @Composable

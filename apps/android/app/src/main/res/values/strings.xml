@@ -103,6 +103,15 @@
     <string name="fuentes_leemos_3">Tu frecuencia cardiaca, también en reposo</string>
     <string name="fuentes_leemos_solo">Solo desde que conectas: no leemos tu historial. Nada más: ni pasos, ni sueño, ni ubicación.</string>
     <string name="fuentes_conectar">Conectar</string>
+    <string name="fuentes_pregunta_t">¿Tienes un reloj inteligente?</string>
+    <string name="fuentes_pregunta_texto">Si usas uno (Garmin, Samsung, Pixel Watch...), puedes traer tus entrenos a la app. Si no, entras directo.</string>
+    <string name="fuentes_si_conectar">Sí, conectarlo</string>
+    <string name="fuentes_no_tengo">No tengo</string>
+    <string name="fuentes_listo_t">¡Listo! Tu reloj está conectado</string>
+    <string name="fuentes_listo_texto">Tus entrenos nuevos aparecerán solos en la app.</string>
+    <string name="fuentes_seguir">Seguir</string>
+    <string name="fuentes_conectando">Conectando…</string>
+    <string name="fuentes_err_conectar">No pudimos conectar ahora. Revisa tu internet e inténtalo de nuevo.</string>
     <string name="fuentes_ahora_no">Ahora no</string>
     <string name="fuentes_permiso_falta">Hace falta el permiso de entrenos para traerlos. Puedes intentarlo de nuevo.</string>
     <string name="fuentes_sin_soporte">Este teléfono no tiene Health Connect, así que aquí no se puede conectar un reloj.</string>

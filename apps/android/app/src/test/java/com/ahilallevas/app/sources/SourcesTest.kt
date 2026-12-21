@@ -35,6 +35,8 @@ class FakeStore : SyncStore {
     override var lastReportedError: String? = null
     override var connectedAt: Instant? = null
     override var origins: List<String> = emptyList()
+    override var connectionKey: String? = null
+    override var offered: Boolean = false
 }
 
 class FakeHc : HcGateway {
@@ -291,6 +293,73 @@ class SyncTest {
         assertEquals(RunResult.Done(1, 0, 0), run())
         assertEquals(listOf("a"), store.sentIds)   // "b" was refused
         assertEquals("t1b", store.token)
+    }
+
+    @Test fun otherAccountDisconnectsClearsTheKeyAndOffersAgain() {
+        connected()
+        store.connectionKey = "k1"; store.offered = true
+        feed(HcChange.SessionUpsert(session()))
+        net.results += UploadResult.OtherAccount
+        assertEquals(RunResult.OtherAccount, run())
+        assertFalse(store.connected)
+        assertNull(store.connectionKey)
+        assertNull(store.token)
+        assertTrue(store.sentIds.isEmpty())
+        assertFalse(store.offered)   // the current account is offered the connection next time
+        assertTrue(shown.isEmpty())
+        assertEquals(RunResult.NotConnected, run())   // nothing more is uploaded
+    }
+
+    @Test fun unauthorizedDoesNotAdvanceTheToken() {
+        connected()
+        store.connectionKey = "k1"
+        feed(HcChange.SessionUpsert(session()))
+        net.results += UploadResult.Retry("sesion")
+        assertEquals(RunResult.Failed("sesion"), run())
+        assertEquals("t1", store.token)
+        assertTrue(store.sentIds.isEmpty())
+        assertEquals("k1", store.connectionKey)
+        assertTrue(store.connected)
+    }
+
+    @Test fun serverErrorDoesNotAdvanceTheToken() {
+        connected()
+        feed(HcChange.SessionUpsert(session()))
+        net.results += UploadResult.Retry("http_500")
+        assertEquals(RunResult.Failed("http_500"), run())
+        assertEquals("t1", store.token)
+        assertTrue(store.connected)
+    }
+
+    @Test fun logoutDisconnectsAndOffersTheNextAccount() {
+        store.connected = true; store.connectionKey = "k"; store.offered = true; store.token = "t"
+        ConnectionLifecycle.signOut(store)
+        assertFalse(store.connected)
+        assertNull(store.connectionKey)
+        assertNull(store.token)
+        assertFalse(store.offered)
+    }
+
+    @Test fun plainDisconnectKeepsTheOfferedFlag() {
+        store.connected = true; store.connectionKey = "k"; store.offered = true
+        ConnectionLifecycle.disconnect(store)
+        assertFalse(store.connected)
+        assertNull(store.connectionKey)
+        assertTrue(store.offered)
+    }
+
+    @Test fun connectedWithoutKeyGetsOneBeforeUploading() {
+        store.connected = true
+        assertEquals("new", runBlocking { ConnectionLifecycle.ensureKey(store) { "new" } })
+        assertEquals("new", store.connectionKey)
+        store.connectionKey = "have"
+        assertEquals("have", runBlocking { ConnectionLifecycle.ensureKey(store) { error("must not ask") } })
+    }
+
+    @Test fun noKeyWhenOfflineMeansNoUpload() {
+        store.connected = true
+        assertNull(runBlocking { ConnectionLifecycle.ensureKey(store) { null } })
+        assertNull(store.connectionKey)
     }
 
     @Test fun newTypesAndDistanceNeedTheirPermission() {

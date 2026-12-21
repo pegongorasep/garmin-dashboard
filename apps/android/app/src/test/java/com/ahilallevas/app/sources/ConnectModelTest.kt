@@ -74,4 +74,32 @@ class ConnectModelTest {
         assertEquals("Google Health", ConnectModel.appLabel("com.fitbit.FitbitMobile"))
         assertEquals("com.example.app", ConnectModel.appLabel("com.example.app"))
     }
+
+    @Test fun alertsDialogIsNeverCoveredByTheWatchOffer() {
+        // «Permitir» pressed: the alerts screen is gone but the system dialog is open: wait.
+        assertFalse(ConnectModel.canOfferWatch(web = true, alertsScreen = false, alertsDialogOpen = true))
+        assertFalse(ConnectModel.canOfferWatch(web = true, alertsScreen = true, alertsDialogOpen = false))
+        // Answered (allow/deny) or «Ahora no»: now the offer.
+        assertTrue(ConnectModel.canOfferWatch(web = true, alertsScreen = false, alertsDialogOpen = false))
+        assertFalse(ConnectModel.canOfferWatch(web = false, alertsScreen = false, alertsDialogOpen = false))
+    }
+
+    @Test fun offerFlowQuestionThenConnectThenDone() {
+        assertEquals(OfferScreen.QUESTION, ConnectModel.offerScreen(ConnectStep.INTRO, wantsConnect = false))
+        assertEquals(OfferScreen.STEPS, ConnectModel.offerScreen(ConnectStep.INTRO, wantsConnect = true))
+        assertEquals(OfferScreen.STEPS, ConnectModel.offerScreen(ConnectStep.NEEDS_BACKGROUND, wantsConnect = true))
+        assertEquals(OfferScreen.DONE, ConnectModel.offerScreen(ConnectStep.CONNECTED, wantsConnect = true))
+    }
+
+    @Test fun deniedPermissionGoesBackToTheQuestion() {
+        assertFalse(ConnectModel.wantsConnectAfter(granted = emptySet(), before = true))
+        assertTrue(ConnectModel.wantsConnectAfter(granted = Permissions.ALL, before = true))
+    }
+
+    @Test fun noWatchMarksOfferedAndFinishes() {
+        val store = FakeStore().also { it.connected = false }
+        assertTrue(ConnectModel.noWatch(store))
+        assertTrue(store.offered)
+        assertFalse(store.connected)
+    }
 }

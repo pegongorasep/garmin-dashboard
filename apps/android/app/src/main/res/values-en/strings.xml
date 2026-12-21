@@ -102,6 +102,15 @@
     <string name="fuentes_leemos_3">Your heart rate, also at rest</string>
     <string name="fuentes_leemos_solo">Only from the moment you connect: we do not read your history. Nothing else: no steps, no sleep, no location.</string>
     <string name="fuentes_conectar">Connect</string>
+    <string name="fuentes_pregunta_t">Do you have a smartwatch?</string>
+    <string name="fuentes_pregunta_texto">If you use one (Garmin, Samsung, Pixel Watch...), you can bring your workouts into the app. If not, you go straight in.</string>
+    <string name="fuentes_si_conectar">Yes, connect it</string>
+    <string name="fuentes_no_tengo">I don\'t have one</string>
+    <string name="fuentes_listo_t">Done! Your watch is connected</string>
+    <string name="fuentes_listo_texto">Your new workouts will show up in the app on their own.</string>
+    <string name="fuentes_seguir">Continue</string>
+    <string name="fuentes_conectando">Connecting…</string>
+    <string name="fuentes_err_conectar">We couldn\'t connect right now. Check your internet and try again.</string>
     <string name="fuentes_ahora_no">Not now</string>
     <string name="fuentes_permiso_falta">We need the workouts permission to bring them in. You can try again.</string>
     <string name="fuentes_sin_soporte">This phone does not have Health Connect, so a watch cannot be connected here.</string>
