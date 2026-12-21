@@ -274,7 +274,7 @@ e2.pinta(e2.dura); const a = cadena(e2); e2.pinta(e2.dura); const b = cadena(e2)
 console.log(JSON.stringify([e1.dura, e2.dura, b1, b2, a === b, a === c]));
 """)
     d1, d2, b1, b2, igual, quieto = r
-    assert 5000 <= d1 <= 6500 and abs((d2 - d1) - 3000) <= 200, (d1, d2)
+    assert 7000 <= d1 <= 7600 and abs((d2 - d1) - 3000) <= 200, (d1, d2)   # F7: three 1.1 s cheers
     assert b1 == 3 and b2 == 3, (b1, b2)   # exactly three cheers, however many things
     assert igual and quieto   # from `dura` on it is the same still frame
 
@@ -292,3 +292,64 @@ console.log(JSON.stringify([lineas, t.textContent || null]));
     assert 1 <= len(lineas) <= 2 and directo is None, r
     assert all(len(x) <= 40 for x in lineas), lineas
     assert lineas[0].startswith("Sombrero de paja")
+
+
+# --- Cosa nueva F7: rows appear as each thing is won, links always visible, three clear cheers ---
+
+TARJETA_F7 = ESCENA_COSA_F6 + """
+const armar = (n) => { const ids = ["hamaca", "otra"].slice(0, n), e = hacer(ids, ["Hamaca", "Otra"].slice(0, n));
+  const t = CELEBRA.tarjeta({ titulo: "T", lineas: ["Dato"], filas: ids.map((id) => ({ id, texto: id })), liga: { texto: "Ver", href: "#monito" }, escena: e });
+  return { e, t }; };
+const ocultos = (raiz) => { const s = new Set(); const baja = (n, oculto) => { const o = oculto || clase(n).includes("falta"); if (o) s.add(n); (n.hijos || []).forEach((x) => baja(x, o)); }; baja(raiz, false); return s; };
+"""
+
+
+@con_node
+def test_las_filas_aparecen_una_a_una_al_llegar_cada_cosa():
+    r = _node(TARJETA_F7 + """
+const { e, t } = armar(2);
+const filas = todos(t.nodo).filter((n) => clase(n).includes("cel-fila")), dato = todos(t.nodo).find((n) => n.tag === "p" && n.hijos[0].texto === "Dato");
+const ver = () => { const o = ocultos(t.nodo); return [...filas.map((f) => !o.has(f)), !o.has(dato)]; };
+const res = { final: ver() };
+t.jugar(); avanza(100); res.inicio = ver();
+avanza(e.llega[0] - 100 + 200); res.primera = ver();
+avanza(e.llega[1] - e.llega[0]); res.segunda = ver();
+avanza(e.dura); res.fin = ver();
+res.llega = e.llega;
+console.log(JSON.stringify(res));
+""")
+    assert r["final"] == [True, True, True], r
+    assert r["inicio"] == [False, False, False], r
+    assert r["primera"] == [True, False, False], r
+    assert r["segunda"] == [True, True, True], r
+    assert r["fin"] == [True, True, True] and len(r["llega"]) == 2 and r["llega"][0] < r["llega"][1], r
+
+
+@con_node
+def test_la_liga_y_repetir_se_ven_siempre_tambien_mientras_juega():
+    r = _node(TARJETA_F7 + """
+const { e, t } = armar(2);
+const liga = todos(t.nodo).find((n) => clase(n).includes("cel-liga")), otra = boton(t.nodo, "cel-otra");
+const vis = () => { const o = ocultos(t.nodo); return [!o.has(liga), !o.has(otra)]; };
+const res = [vis()];
+t.jugar(); res.push(vis()); avanza(e.cruzo / 2); res.push(vis()); avanza(e.dura / 2); res.push(vis());
+console.log(JSON.stringify(res));
+""")
+    assert r == [[True, True]] * 4, r
+
+
+@con_node
+def test_tres_festejos_claros_tras_la_ultima_cosa_y_luego_cuadro_quieto():
+    r = _node(ESCENA_COSA_F6 + """
+const e = hacer(["hamaca", "otra"], ["Hamaca", "Otra"]);
+const fig = todos(e.svg).find((n) => n.tag === "g" && n.querySelectorAll);
+const y = () => parseFloat(fig.attrs.transform.split("(")[1].split(" ")[1]);
+e.pinta(0); const base = y(); const ultima = e.llega[e.llega.length - 1];
+let picos = 0, arriba = false, maxAlto = 0, antes = 0;
+for (let ms = 0; ms <= e.dura; ms += 10) { e.pinta(ms); const alto = base - y(); if (ms < ultima) antes = Math.max(antes, alto);
+  else { maxAlto = Math.max(maxAlto, alto); const s = alto > 8; if (s && !arriba) picos++; arriba = s; } }
+e.pinta(e.dura); const a = cadena(e); e.pinta(e.dura + 4000); const b = cadena(e);
+console.log(JSON.stringify([picos, maxAlto, antes, a === b]));
+""")
+    picos, alto, antes, quieto = r
+    assert picos == 3 and alto >= 22 and antes < 2 and quieto, r

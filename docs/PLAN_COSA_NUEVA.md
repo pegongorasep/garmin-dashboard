@@ -101,3 +101,8 @@ Likes it, but: names overlap (side by side), too fast, it freezes at the end, an
 Status F6 (done): scene `cosa` is one thing at a time (0.5 s appear + 1.5 s hold + 1 s fly = 3 s each, names wrap to 2 lines),
 then 3 cheers (700 ms each, gold glints) and a still final frame (`pinta` clamps at `dura`; dura = 5.9 s for 1 thing, 8.9 s for 2).
 Viajes: only ✕ marks seen (`onFin` does not); `viajes_dia` in `celebrado-<llave>` = local day it last played; same day → card at final frame.
+
+## Fifth round (2026-12-21): F7
+- Rows (one per thing) and the `dato` line appear as each thing lands on the monito (`escena.llega: [ms...]`; the tarjeta reveals by `ms` only, space reserved with opacity 0). Final frame / reduced motion: all visible.
+- «Ver mi monito ›» now sits outside the hidden reveal and ↻ is never hidden: both always visible.
+- Three clear cheers of 1100 ms (crouch, jump 26 units with arms up, land, pause), each with its own confetti burst and gold glint; then still. `dura` = 7300 ms with 1 thing, 10300 ms with 2.

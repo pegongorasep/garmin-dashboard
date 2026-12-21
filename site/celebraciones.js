@@ -294,11 +294,13 @@ const CELEBRA = (() => {
     const piezas = nuevas.map((id) => (fig && fig.g && typeof fig.g.querySelectorAll === "function" ? [...fig.g.querySelectorAll(`[data-pieza="${id}"]`)] : []));
     piezas.flat().forEach((n) => { if (n.style) { n.style.transformBox = "fill-box"; n.style.transformOrigin = "center"; } });
     const vistas = nuevas.slice(0, 3), n = vistas.length, CX = 140, CY = 62;   // the center of the free area (the monito stands on the right)
-    const INICIO = 200, APARECE = 500, QUEDA = 1500, VUELA = 1000, CICLO = APARECE + QUEDA + VUELA, FESTEJO = 700, FESTEJOS = 3;
+    const INICIO = 200, APARECE = 500, QUEDA = 1500, VUELA = 1000, CICLO = APARECE + QUEDA + VUELA, FESTEJOS = 3;
+    // One cheer (1100 ms): crouch, jump with both arms up, land, a short pause. The three of them are clearly separate.
+    const FESTEJO = 1100, AGACHA = 180, AIRE = 600, ATERRIZA = 120, ALTO = 26;
     const sale = (i) => INICIO + CICLO * i + APARECE + QUEDA;   // when thing i starts to fly
     const llega = (i) => sale(i) + VUELA;
     const ultima = n ? llega(n - 1) : INICIO + 100;
-    const fiestaIni = ultima + 300, cruzo = ultima + 150, dura = fiestaIni + FESTEJO * FESTEJOS + 300;
+    const fiestaIni = ultima + 300, cruzo = ultima + 150, dura = fiestaIni + FESTEJO * FESTEJOS + 500;
     const brillos = vistas.map(() => el("circle", { r: 34, fill: "var(--viaje-dorado)", opacity: 0 }, svg));
     const cosas = vistas.map((id) => suelta(svg, id));
     const rotulos = vistas.map((_, i) => {
@@ -308,13 +310,17 @@ const CELEBRA = (() => {
       return t;
     });
     const destellos = vistas.map(() => chispas(svg, destino[0], destino[1])), brillitos = Array.from({ length: FESTEJOS }, () => chispas(svg, destino[0], destino[1] - 4));
-    const fiesta = confeti(svg, MX, 138);
+    const fiestas = Array.from({ length: FESTEJOS }, () => confeti(svg, MX, 138));   // one burst per cheer
     const pinta = (ms_) => {
       const ms = Math.min(ms_, dura);   // from `dura` on it is always the same still frame
-      const j = Math.floor((ms - fiestaIni) / FESTEJO), enFiesta = ms >= fiestaIni && j < FESTEJOS, y = enFiesta ? brinco((ms - fiestaIni) % FESTEJO, FESTEJO - 100, 16) : 0;
+      const j = Math.floor((ms - fiestaIni) / FESTEJO), enFiesta = ms >= fiestaIni && j < FESTEJOS, m = enFiesta ? (ms - fiestaIni) % FESTEJO : 0;
+      const y = enFiesta ? brinco(m - AGACHA, AIRE, ALTO) : 0;
+      // squash anchored at the feet: crouch before the jump, spring back on landing
+      const agacha = m < AGACHA ? m / AGACHA : m >= AGACHA + AIRE ? 1 - (m - AGACHA - AIRE) / ATERRIZA : 0, kk = K * (1 - .1 * Math.max(Math.min(agacha, 1), 0));
+      const arriba = enFiesta && m >= AGACHA && m < AGACHA + AIRE + ATERRIZA;
       if (fig) {
-        fig.coloca(MX, MY + y, K, -1);
-        fig.pose(ms < fiestaIni ? "quieto" : enFiesta ? "festeja" : "gana", ms / 90);
+        fig.coloca(MX, MY + y, enFiesta ? kk : K, -1);
+        fig.pose(ms < fiestaIni ? "quieto" : enFiesta ? (arriba ? "festeja" : "quieto") : "gana", ms / 90);
       }
       vistas.forEach((_, i) => {
         const aparece = INICIO + CICLO * i, k = tramo(ms, aparece, APARECE), v = tramo(ms, sale(i), VUELA), se = suave(v);
@@ -329,10 +335,10 @@ const CELEBRA = (() => {
         });
         destellos[i](ms - llega(i));
       });
-      brillitos.forEach((b, i) => b(ms - fiestaIni - FESTEJO * i - 150));
-      fiesta((ms - fiestaIni) * 1.7);   // faster than the other scenes so the confetti has settled by `dura`
+      brillitos.forEach((b, i) => b(ms - fiestaIni - FESTEJO * i - AGACHA - 100));
+      fiestas.forEach((f, i) => f((ms - fiestaIni - FESTEJO * i - AGACHA) * 2));   // faster than the other scenes so the confetti has settled by `dura`
     };
-    return { svg, pinta, dura, cruzo, grande: true };
+    return { svg, pinta, dura, cruzo, grande: true, llega: vistas.map((_, i) => llega(i)) };   // `llega`: when each thing lands on the monito
   };
 
   const ESCENAS = {
@@ -353,22 +359,29 @@ const CELEBRA = (() => {
     let cuadro = 0, espera = 0, terminada = false, cerrada = false;
     const anuncio = h("p", { class: "sr", role: "status" });
     const t = h("h2", { class: "cel-t" }, titulo);
+    const reveladas = [];   // rows and lines that wait for their thing to land (scenes with `llega`)
     const fila = (x) => {
       const ico = h("span", { class: "cel-ico", "aria-hidden": "true" });
       if (typeof CORREDOR !== "undefined" && typeof CORREDOR.pieza === "function") ico.innerHTML = CORREDOR.pieza(x.id);
       return h("div", { class: "cel-fila" }, ico, h("span", {}, x.texto));
     };
-    const detalle = h("div", { class: "cel-lineas" }, filas.map(fila), lineas.map((l) => h("p", {}, l)),
-      liga ? h("a", { class: "boton texto chico cel-liga", href: liga.href }, liga.texto) : null);
+    const llegan = e.llega && e.llega.length ? e.llega : null;
+    const nodosFilas = filas.map(fila), nodosLineas = lineas.map((l) => h("p", {}, l));
+    nodosFilas.forEach((n, i) => reveladas.push([n, llegan ? llegan[Math.min(i, llegan.length - 1)] : 0]));
+    nodosLineas.forEach((n) => reveladas.push([n, llegan ? llegan[llegan.length - 1] : 0]));
+    const detalle = h("div", { class: "cel-lineas" }, nodosFilas, nodosLineas);
+    const enlace = liga ? h("a", { class: "boton texto chico cel-liga", href: liga.href }, liga.texto) : null;   // always visible, outside the reveal
     const cuerpo = h("article", { class: `card cel-tarjeta${e.grande ? " grande" : ""}` },
       DS.botonIco("cerrar", T("sitio.celebra.cerrar"), { onclick: () => cerrar() }),
-      t, h("div", { class: "cel-escena" }, e.svg), detalle,
+      t, h("div", { class: "cel-escena" }, e.svg), detalle, enlace,
       quieto ? null : h("button", { type: "button", class: "boton texto chico cel-otra", "aria-label": T("sitio.celebra.repetir_aria"), onclick: () => jugar() }, `↻ ${T("sitio.celebra.repetir")}`),
       anuncio);
     const nodo = h("div", { class: "cel-hueco" }, h("div", {}, cuerpo));
 
     const parar = () => { cancelAnimationFrame(cuadro); clearTimeout(espera); };
-    const final = () => { e.pinta(e.dura + 2000); detalle.classList.remove("falta"); };
+    /** With `llega` each row shows when its thing lands (it only depends on `ms`); without it the whole detail waits for `cruzo`. */
+    const revela = (ms) => reveladas.forEach(([n, cuando]) => (ms >= cuando ? n.classList.remove("falta") : n.classList.add("falta")));
+    const final = () => { e.pinta(e.dura + 2000); detalle.classList.remove("falta"); revela(Infinity); };
     const fin = () => { if (!terminada) { terminada = true; if (onFin) onFin(); } };
     const cruzar = () => {
       detalle.classList.remove("falta");
@@ -381,13 +394,14 @@ const CELEBRA = (() => {
       parar();
       if (quieto) return final();
       e.pinta(0);
-      detalle.classList.add("falta");
+      if (llegan) revela(0); else detalle.classList.add("falta");
       t.classList.remove("pop");
       let t0 = null, cruzado = false;
       const paso = (ahora) => {
         if (t0 === null) t0 = ahora;
         const ms = Math.max(ahora - t0, 0);
         e.pinta(ms);
+        if (llegan) revela(ms);
         if (!cruzado && ms >= e.cruzo) { cruzado = true; cruzar(); }
         if (ms < e.dura) cuadro = requestAnimationFrame(paso);
         else fin();
@@ -398,7 +412,7 @@ const CELEBRA = (() => {
       parar();
       if (quieto) { final(); nodo.classList.remove("cerrado"); anuncio.textContent = titulo; return fin(); }
       e.pinta(0);
-      detalle.classList.add("falta");
+      if (llegan) revela(0); else detalle.classList.add("falta");
       nodo.classList.add("cerrado");   // cerrada de golpe (sin transición) y a la siguiente se despliega
       nodo.classList.add("instante");
       void nodo.offsetHeight;
