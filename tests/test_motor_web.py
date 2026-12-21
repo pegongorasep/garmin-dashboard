@@ -3,7 +3,7 @@ import json
 import os
 import subprocess
 import sys
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -100,7 +100,7 @@ class ClienteFalso:
         if "dailysummaries" in path:
             return {"data": [{"calendarDate": "2026-11-01", "heartRate": {"restingValue": 60}}]}
         if path.endswith("activities/search/activities"):
-            return [{"activityId": 7, "activityName": "Carrera X", "startTimeLocal": "2026-11-20 07:00:00",
+            return [{"activityId": 7, "activityName": "Carrera X", "startTimeLocal": f"{date.today() - timedelta(days=5)} 07:00:00",   # inside --dias-actividades 30
                      "activityType": {"typeKey": "running"}, "eventType": {"typeKey": "uncategorized"},
                      "distance": 3000.0, "duration": 1200.0}]
         if path.endswith("/details"):
