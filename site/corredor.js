@@ -214,7 +214,7 @@ const CORREDOR = (() => {
     const mascotas = lista.map((q) => (capaM && q && q.mascota && MASCOTAS.LISTA[q.mascota] ? MASCOTAS.dibujar(capaM, q.mascota) : null));
     const todos = lista.map((q) => monito(g, apretado && !(q && q.nivel) ? { ...q, nivel: "mini" } : alto && !(q && (q.nivel || q.alto)) ? { ...q, alto } : q)), n = todos.length;
     if (sep === null) sep = sepDe(n);
-    lista.forEach((q, i) => { if (q && q.yo) g.appendChild(todos[i].g); });   // encima: su nodo al final, `todos[i]` sigue siendo el lugar i
+    lista.forEach((q, i) => { if (q && q.yo) { g.appendChild(todos[i].g); todos[i].g.setAttribute("data-yo", "1"); } });   // `data-yo`: quien mira (la cosa nueva cae en él)   // encima: su nodo al final, `todos[i]` sigue siendo el lugar i
     let insignia = null;
     if (resto > 0) {
       insignia = el("g", { class: "v-mas-n" }, g);

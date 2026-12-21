@@ -23,7 +23,7 @@ def test_el_vestuario_completo_y_ver_en_grande_estan_en_el_pasaporte_y_el_globit
     assert "sitio.monito.ver_en_grande" in viaje and "#monito/${zona.pais}" in viaje and "sitio.viaje.pas_completo" in viaje
     hoy = (SITE / "viaje_hoy.js").read_text(encoding="utf-8")
     assert "sitio.monito.ver_grande" in hoy and "#monito/${v.zona}" in hoy
-    assert hoy.count("anunciar()") >= 3 and "sinMovimiento()" in hoy.split("function sePone")[0]   # con «reducir movimiento» no hay caída ni escondida
+    assert hoy.count("anunciar(") >= 3 and "sinMovimiento()" in hoy.split("function sePone")[0]   # con «reducir movimiento» no hay caída ni escondida
 
 
 def test_las_tarjetas_chicas_de_hoy_no_traen_mi_monito():

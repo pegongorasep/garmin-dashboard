@@ -91,3 +91,26 @@ def test_mapita_del_grupo_en_viajes_va_sin_monitos():
     assert "monitos: false" in (SITE / "vista_viajes.js").read_text(encoding="utf-8")
     assert 'v.monitos === false' in (SITE / "viaje_hoy.js").read_text(encoding="utf-8")
     assert 'v.monitos === false' in (SITE / "app.js").read_text(encoding="utf-8")
+
+
+def test_la_cosa_ganada_tambien_cae_en_la_tarjeta_de_grupo_de_viajes():
+    hoy = (SITE / "viaje_hoy.js").read_text(encoding="utf-8")
+    assert "const hayPaso = !!v.paso" in hoy and 'sitio.viaje.cosa_ganaste' in hoy and 'sitio.viaje.cosa_en' in hoy
+    assert "globito(repite, colapsa)" in hoy and "DS.globoUno(g, alCerrar)" in hoy   # se queda crecida hasta cerrar el globito
+    assert "data-yo" in (SITE / "corredor.js").read_text(encoding="utf-8")
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="sin node")
+def test_aplica_cosa_decide_primera_vez_y_repeticion():
+    fuente = (SITE / "viaje_hoy.js").read_text(encoding="utf-8")
+    js = fuente.split("function aplicaCosa")[1].split("/** Pinta la tarjeta")[0]
+    js = "function aplicaCosa" + js + """
+const lug = [{ nombre: "A", km: 0 }, { nombre: "B", km: 10 }, { nombre: "C", km: 20 }];
+const p = { cosa: "gorra", dato: "x", lugar: "B" };
+console.log(JSON.stringify([aplicaCosa(p, lug, 5, 12, true, false), aplicaCosa(p, lug, 5, 12, false, false),
+  aplicaCosa(p, lug, 5, 12, false, true), aplicaCosa(p, lug, 10, 15, false, true), aplicaCosa(p, lug, 0, 10, false, true),
+  aplicaCosa({ cosa: "c", dato: "d", titulo: "t" }, lug, 5, 12, false, true), aplicaCosa({ ...p, lugar: "Z" }, lug, 5, 12, false, true), aplicaCosa(null, lug, 0, 1, true, false)]));
+"""
+    r = subprocess.run(["node", "-"], input=js, capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr[-1500:]
+    assert json.loads(r.stdout) == [True, False, True, False, True, True, False, False]

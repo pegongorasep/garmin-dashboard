@@ -1183,8 +1183,8 @@ const DS = (() => {
   // Globito de una ciudad (Hoy y mapa de Tu viaje): uno a la vez, encima del contenedor (nunca cambia su altura) y sin irse solo: se cierra al tocarlo,
   // al tocar fuera o con Escape. Estilos `.vr-globo` + `.vr-globo-lugar` (componentes.css).
   let globoAbierto = null;
-  /** Deja `g` (ya dentro de su contenedor) como el único globito abierto; devuelve `cierra()`. */
-  const globoUno = (g) => {
+  /** Deja `g` (ya dentro de su contenedor) como el único globito abierto; devuelve `cierra()`; `alCerrar` (opcional) se llama al cerrarse. */
+  const globoUno = (g, alCerrar) => {
     if (globoAbierto) globoAbierto();
     let hecho = false;
     const fuera = (e) => { if (!g.contains(e.target)) cierra(); };
@@ -1197,6 +1197,7 @@ const DS = (() => {
       document.removeEventListener("keydown", tecla, true);
       g.classList.add("vr-globo-fuera");
       setTimeout(() => g.remove(), 300);
+      if (alCerrar) alCerrar();
     }
     g.addEventListener("click", (e) => { if (!e.target.closest || !e.target.closest("a")) cierra(); });
     setTimeout(() => { if (hecho) return; document.addEventListener("click", fuera, true); document.addEventListener("keydown", tecla, true); }, 0);

@@ -62,7 +62,7 @@ const VIAJE_HOY = (() => {
       W = caja.clientWidth;
       if (!W) return;   // Hoy escondido: se arma al verse
       // en un grupo salen a lo más 3 (las de menor turno); la lista trae primero a quien mira: se voltea para que vaya al frente (y encima)
-      grupo = v.corredores && !sin ? elegir(v.corredores, caben(v.corredores.length)).map((c) => ({ foto: c.foto, reloj: c.reloj, viste: c.viste, mascota: c.mascota, color: DIBUJOS.col("g" + c.color) })).reverse() : null;
+      grupo = v.corredores && !sin ? elegir(v.corredores, caben(v.corredores.length)).map((c) => ({ foto: c.foto, reloj: c.reloj, viste: c.viste, mascota: c.mascota, yo: c.yo, color: DIBUJOS.col("g" + c.color) })).reverse() : null;
       medio = CORREDOR.caja ? CORREDOR.caja(grupo ? grupo.length : 1, 0, K, grupo && grupo.length > 3 ? SEP_MUCHOS : SEP).x1 : 22 * K;
       caja.replaceChildren(...[...(caja.children || [])].filter((n) => n.classList.contains("vr-con")));   // la carrera de monitos se queda
       if ((grupo ? grupo.some((c) => c.mascota) : v.mascota) && !sin) medio += 20 * K;   // la mascota va detrás: que no se salga de la tarjeta
@@ -168,6 +168,16 @@ const VIAJE_HOY = (() => {
     };
   }
 
+  /** ¿Cae la cosa de `paso` ({cosa, dato, lugar?}) tras correr de `desde` a `km`? La primera vez (`nueva`) siempre; al repetir, si su lugar quedó en (desde, km]
+   (un premio sin `lugar`, como los de los bailes, siempre). */
+  function aplicaCosa(paso, lugares, desde, km, nueva, repetir) {
+    if (!paso || !paso.cosa || !paso.dato) return false;
+    if (!repetir) return !!nueva;
+    if (!paso.lugar) return true;
+    const s = (lugares || []).find((l) => l.nombre === paso.lugar);
+    return !!s && s.km > desde && s.km <= km;
+  }
+
   /** Pinta la tarjeta `el` (ya en la página) con `v` = `ui.viaje` o una de `ui.viajes_grupo`; `cuenta` = la llave de la cuenta en este teléfono (sin ella, quieto).
    `opciones.globo` (solo /diseno): el globito de `v.paso` siempre a la vista, sin guardar nada ni irse solo. */
   function pintar(el, v, cuenta, opciones = {}) {
@@ -176,7 +186,7 @@ const VIAJE_HOY = (() => {
     const miraPantalla = typeof IntersectionObserver !== "undefined";
     let desde = visto === undefined || sinMovimiento() || !miraPantalla ? v.km : desdeDe(visto, v.km);
     const anima = desde < v.km, festejo = v.km >= v.total ? LLEGADA : AVANCE;
-    let cuadro = 0, ojo = null, ms = 0, antes = null, paso = -LETRERO, lugar = "", festejando = false;
+    let repiteCosa = false, cuadro = 0, ojo = null, ms = 0, antes = null, paso = -LETRERO, lugar = "", festejando = false;
     let pasados = new Set(v.lugares.filter((s) => s.km <= desde).map((s) => s.km));
     const parar = () => {
       if (cuadro) cancelAnimationFrame(cuadro);
@@ -188,17 +198,19 @@ const VIAJE_HOY = (() => {
     // «¡Nuevo: <cosa>!» con su frase (`v.paso` = {cosa, nombre, dato}, la cosa del último lugar cruzado; en un grupo, la de quien mira): un globito junto al
     // monito, una sola vez por teléfono y cuenta y cosa, cuando la tarjeta
     // está a la vista y ya terminó de correr. No cambia la altura de la tarjeta (va encima del dibujo) y se queda hasta tocarlo o tocar fuera.
-    const hayPaso = v.monitos !== false && !!v.paso && !!v.paso.cosa && !!v.paso.dato;
+    const hayPaso = !!v.paso && !!v.paso.cosa && !!v.paso.dato;
     const llavePaso = cuenta === undefined || cuenta === null || !hayPaso ? null : `viaje-cosa-${cuenta}-${v.paso.cosa}`;   // la llave vieja (`viaje-paso-…`, por objeto) ya no cuenta
-    const fija = !!opciones.globo;
-    function globito(repetir) {   // `repetir`: tocó al monito, sale otra vez aunque ya lo haya visto
-      if (!hayPaso || !el.isConnected) return;
-      if (!repetir && !fija && (!llavePaso || leer(llavePaso) !== null)) return;   // visto (o el teléfono no deja recordarlo)
-      const caja = el.querySelector(".vr-dib"), xk = d.x(v.km), W = d.ancho();
-      if (!caja || xk === null || !W) return;
+    const fija = !!opciones.globo, sin = v.monitos === false;
+    let dg = d;   // el dibujo donde sale el globito: el de la tarjeta, o el de la carrera mientras el mapa chico de un grupo está crecido
+    /** `repetir`: tocó al monito, sale otra vez aunque ya lo haya visto. `alCerrar`: se llama al cerrarse. Devuelve si salió. */
+    function globito(repetir, alCerrar) {
+      if (!hayPaso || !el.isConnected) return false;
+      if (!repetir && !fija && (!llavePaso || leer(llavePaso) !== null)) return false;   // visto (o el teléfono no deja recordarlo)
+      const caja = el.querySelector(".vr-dib"), xk = dg.x(v.km), W = dg.ancho();
+      if (!caja || xk === null || !W) return false;
       caja.querySelectorAll(".vr-globo").forEach((x) => x.remove());
       if (llavePaso && !fija) guardar(llavePaso, 1);
-      const med = d.medio(), donde = Math.min(Math.max(xk, med + 2), W - med - 2), izq = donde - med - 8, der = W - donde - med - 8;
+      const med = dg.medio(), donde = Math.min(Math.max(xk, med + 2), W - med - 2), izq = donde - med - 8, der = W - donde - med - 8;
       const aDer = der >= izq, ancho = Math.min(190, Math.max(aDer ? der : izq, 110));
       const g = document.createElement("div");
       g.className = "vr-globo " + (aDer ? "vr-globo-der" : "vr-globo-izq");
@@ -206,17 +218,20 @@ const VIAJE_HOY = (() => {
       g.style.left = Math.max(2, aDer ? donde + med + 4 : donde - med - 4 - ancho) + "px";
       g.setAttribute("role", "status");
       const nuevo = document.createElement("b");
-      nuevo.textContent = v.paso.titulo || T("sitio.viaje.cosa_nueva", { nombre: v.paso.nombre || "" });   // a new prize brings its own title (dances B7)
+      nuevo.textContent = v.paso.titulo || T("sitio.viaje.cosa_ganaste", { nombre: v.paso.nombre || "" });   // a new prize brings its own title (dances B7)
       const ver = document.createElement("a");   // «Verla en grande ›»: Mi monito, en la zona de este viaje
       ver.className = "vr-globo-ver";
       ver.href = v.paso.zona ? `#monito/${v.paso.zona}` : v.zona ? `#monito/${v.zona}` : "#monito";   // a prize can be from another zone than the viaje
       ver.textContent = T("sitio.monito.ver_grande");
       ver.addEventListener("click", (e) => e.stopPropagation());
-      g.append(nuevo, document.createElement("br"), v.paso.dato, ver);
+      g.append(nuevo, document.createElement("br"));
+      if (v.paso.lugar) g.append(T("sitio.viaje.cosa_en", { lugar: v.paso.lugar }), document.createElement("br"));
+      g.append(v.paso.dato, ver);
       caja.appendChild(g);
       // sin temporizador: se queda hasta tocarlo, tocar fuera o Escape (en /diseno, siempre a la vista)
-      if (!fija && typeof DS !== "undefined" && DS.globoUno) DS.globoUno(g);
-      else g.addEventListener("click", () => { g.classList.add("vr-globo-fuera"); setTimeout(() => g.remove(), 400); });
+      if (!fija && typeof DS !== "undefined" && DS.globoUno) DS.globoUno(g, alCerrar);
+      else g.addEventListener("click", () => { g.classList.add("vr-globo-fuera"); setTimeout(() => g.remove(), 400); if (alCerrar) alCerrar(); });
+      return true;
     }
 
     // «Se la pone» (PLAN_VESTUARIO 6d): con una cosa nueva, el monito se detiene, la cosa cae y se le acomoda con un destello, y luego sale el globito (la misma
@@ -224,13 +239,13 @@ const VIAJE_HOY = (() => {
     // La cosa se esconde al empezar a correr (`escondida`) y siempre se muestra al terminar: así nunca queda sin ponerse.
     let escondida = false, poniendo = false;
     const nueva = () => hayPaso && !fija && !!llavePaso && leer(llavePaso) === null;
-    const cosaNodos = () => {   // la cosa nueva en el monito de quien mira (en un grupo, el último pintado: el que va al frente)
-      const monos = el.querySelectorAll(".vr-dib .v-corredor"), uno = monos[monos.length - 1];
+    const cosaNodos = () => {   // la cosa nueva en el monito de quien mira (en un grupo, el marcado `data-yo` por el pelotón; si no, el último pintado: el que va al frente)
+      const monos = el.querySelectorAll(".vr-dib .v-corredor"), uno = el.querySelector(".vr-dib .v-corredor[data-yo]") || monos[monos.length - 1];
       return uno ? [...uno.querySelectorAll(`[data-pieza="${v.paso.cosa}"]`)] : [];
     };
     const esconder = () => { if (escondida) cosaNodos().forEach((n) => { n.style.opacity = "0"; }); };
     function sePone(luego) {
-      const nodos = cosaNodos(), svg = el.querySelector(".vr-dib svg");
+      const nodos = cosaNodos(), svg = (nodos[0] && nodos[0].ownerSVGElement) || el.querySelector(".vr-dib svg");   // el svg de ese monito (en un grupo crecido no es el primero)
       escondida = false;
       nodos.forEach((n) => { n.style.opacity = ""; });
       if (!nodos.length || !nodos[0].animate || !svg) { luego(); return; }
@@ -247,15 +262,14 @@ const VIAJE_HOY = (() => {
       }, 740);
     }
     /** La cosa nueva: se la pone y luego el globito (o solo el globito, sin movimiento). Una sola vez a la vez. */
-    function anunciar() {
-      if (poniendo || !nueva()) return;
+    function anunciar(repetir = false) {   // `repetir`: el ↻ pasó por el lugar de la cosa, cae y sale otra vez aunque ya la haya visto
+      if (poniendo || sin || !(repetir || nueva())) return;   // sin monitos (grupo en Viajes) no hay dónde caer: lo hace `carreraMonitos`
       poniendo = true;
-      sePone(() => { poniendo = false; globito(); });
+      sePone(() => { poniendo = false; globito(repetir); });
     }
 
     // Tarjeta sin monitos (de un grupo en Viajes): con km nuevos, crece a la altura con monitos, ellos corren sobre el mismo camino y vuelve a su altura.
     // «Repetir» (↻, ranura fija en la esquina) la corre otra vez desde `v.km_antes` (los km antes de lo último que se sumó; Python lo trae).
-    const sin = v.monitos === false;
     let activa = false, cuadroM = 0;
     function carreraMonitos(desdeM, guardaVisto) {
       const caja = el.querySelector(".vr-dib");
@@ -267,6 +281,8 @@ const VIAJE_HOY = (() => {
       dc.arma();
       if (!dc.ancho()) { con.remove(); return; }
       activa = true;
+      const repite = !guardaVisto, aplica = aplicaCosa(v.paso, v.lugares, desdeM, v.km, nueva(), repite);   // la cosa cae al terminar de correr
+      if (aplica) { escondida = true; esconder(); dg = dc; }
       const pasadosM = new Set(v.lugares.filter((s) => s.km <= desdeM).map((s) => s.km));
       const inicio = CRECE + 300, fin = inicio + CARRERA + festejo.dura + QUEDA, svgs = () => [...caja.children].filter((n) => n.tagName === "svg");
       let t0 = null, pasoM = -LETRERO, lugarM = "", guardado = !guardaVisto, cierra = false;
@@ -282,6 +298,15 @@ const VIAJE_HOY = (() => {
         svgs().forEach((n) => { n.style.opacity = ""; });
         activa = false;
         cuadroM = 0;
+        dg = d;
+      };
+      const colapsa = () => {   // vuelve a su altura: sin monitos, el punto ya en su km
+        if (!el.isConnected) { acaba(); return; }
+        d.pinta(v.km, 0, false, null, null);
+        con.style.opacity = "0";
+        svgs().forEach((n) => { n.style.opacity = ""; });
+        caja.style.height = "";
+        setTimeout(acaba, CRECE + 40);
       };
       const tm = (t) => {
         cuadroM = 0;
@@ -293,14 +318,11 @@ const VIAJE_HOY = (() => {
           pasadosM.add(s.km);
           if (s.km < v.total) { pasoM = ms; lugarM = s.nombre; dc.brinca(s.km); }
         });
-        if (ms >= fin) {   // vuelve a su altura: sin monitos, el punto ya en su km
+        if (ms >= fin) {
           if (!cierra) {
             cierra = true;
-            d.pinta(v.km, 0, false, null, null);
-            con.style.opacity = "0";
-            svgs().forEach((n) => { n.style.opacity = ""; });
-            caja.style.height = "";
-            setTimeout(acaba, CRECE + 40);
+            if (!aplica || !el.isConnected) colapsa();
+            else sePone(() => { if (!globito(repite, colapsa)) colapsa(); });   // se queda crecida con el globito abierto: se encoge al cerrarlo
           }
           return;
         }
@@ -342,6 +364,8 @@ const VIAJE_HOY = (() => {
       festejando = false;
       pasados = new Set(v.lugares.filter((s) => s.km <= desde).map((s) => s.km));
       d.pinta(desde, 0, false, null, null);
+      repiteCosa = aplicaCosa(v.paso, v.lugares, k, v.km, false, true);
+      if (repiteCosa) { escondida = true; esconder(); }
       cuadro = requestAnimationFrame(tic);
     }
     function tic(t) {
@@ -363,7 +387,7 @@ const VIAJE_HOY = (() => {
         letrero = festejo.meta ? T(deGrupo ? "sitio.viaje.hoy_g_llegaron" : "sitio.viaje.hoy_llegaste", { ruta: v.ruta })
           : T(deGrupo ? "sitio.viaje.hoy_g_avanzo" : "sitio.viaje.hoy_avanzo", { n: num(v.km - desde) });
       }
-      if (f >= festejo.dura) { d.pinta(v.km, 0, false, null, null); parar(); anunciar(); return; }
+      if (f >= festejo.dura) { d.pinta(v.km, 0, false, null, null); parar(); anunciar(repiteCosa); repiteCosa = false; return; }
       d.pinta(k, ms, u > 0 && u < 1, fiesta, letrero);
       cuadro = requestAnimationFrame(tic);
     }
@@ -387,5 +411,5 @@ const VIAJE_HOY = (() => {
     ojo.observe(el);
   }
 
-  return { pintar, caben, elegir };
+  return { pintar, caben, elegir, aplicaCosa };
 })();
