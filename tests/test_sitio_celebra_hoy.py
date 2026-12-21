@@ -403,7 +403,7 @@ console.log(JSON.stringify([solo_hoy, tarjetas().length, tarjetasC().length]));
 def test_viajes_el_contenido_una_o_varias_cosas_grupo_premio_y_lo_ya_visto():
     r = _node("""
 const it = (p, extra = {}) => ({ paso: p, zona: "yucatan", fuente: { viste: ["a"], foto: null, reloj: false }, ...extra });
-const c = (items, vistos) => { const r = CELEBRA_HOY.contenidoViajes(items, vistos); return r && { escena: r.escena, titulo: r.titulo, lineas: r.lineas, liga: r.liga, marcas: r.marcas, datos: r.datos }; };
+const c = (items, vistos) => { const r = CELEBRA_HOY.contenidoViajes(items, vistos); return r && { escena: r.escena, titulo: r.titulo, lineas: r.lineas, filas: r.filas, liga: r.liga, marcas: r.marcas, datos: r.datos }; };
 const premio = { cosa: "premio_yucatan_baile1", titulo: "Baile 1", dato: "Bailaste", zona: "holanda", nuevo: true };
 console.log(JSON.stringify([
   c([]), c([it(paso("a", { nuevo: undefined }))]),                                // nada / no `nuevo`
@@ -416,14 +416,16 @@ console.log(JSON.stringify([
 """)
     nada, no_nuevo, una, grupo, varias, filtrada, vista, premio = r
     assert nada is None and no_nuevo is None and vista is None
-    assert una == {"escena": "cosa", "titulo": 't_cosa{"nombre":"Hamaca a"}', "lineas": ['l_cosa_en{"lugar":"Valladolid"}', "Dato a"],
+    assert una == {"escena": "cosa", "titulo": 't_cosa{"nombre":"Hamaca a"}', "lineas": ["Dato a"], "filas": [{"id": "a", "texto": "Hamaca a · Valladolid"}],
                    "liga": {"texto": "ver_monito", "href": "#monito/yucatan"}, "marcas": {"a": 1},
-                   "datos": {"nuevas": ["a"], "viste": ["a"], "foto": None, "reloj": False}}
-    assert grupo["lineas"][0] == 'l_cosa_en_grupo{"lugar":"Valladolid","grupo":"Los del domingo"}'
+                   "datos": {"nuevas": ["a"], "nombres": ["Hamaca a"], "viste": ["a"], "foto": None, "reloj": False}}
+    assert grupo["filas"] == [{"id": "a", "texto": "Hamaca a · Valladolid · Los del domingo"}] and grupo["lineas"] == ["Dato a"]
     assert varias["titulo"] == 't_cosas{"n":4}' and varias["marcas"] == {"a": 1, "b": 1, "c": 1, "d": 1} and varias["datos"]["nuevas"] == ["a", "b", "c", "d"]
-    assert len(varias["lineas"]) == 4 and varias["lineas"][-1] == "Dato a"   # 3 lugares y el dato de la primera
+    assert varias["lineas"] == []   # the dato only with one thing
+    assert [f["texto"] for f in varias["filas"]] == ["Hamaca a · Valladolid", "Hamaca b · Valladolid · G", "Hamaca c · Tizimín", "Hamaca d · Valladolid"]   # one row per thing (a repeated one once)
+    assert varias["datos"]["nombres"] == ["Hamaca a", "Hamaca b", "Hamaca c", "Hamaca d"]
     assert filtrada["titulo"] == 't_cosa{"nombre":"Hamaca b"}' and filtrada["marcas"] == {"b": 1}
-    assert premio["titulo"] == 't_cosa{"nombre":"Baile 1"}' and premio["lineas"] == ["Bailaste"] and premio["liga"]["href"] == "#monito/holanda"
+    assert premio["titulo"] == 't_cosa{"nombre":"Baile 1"}' and premio["lineas"] == ["Bailaste"] and premio["filas"] == [{"id": "premio_yucatan_baile1", "texto": "Baile 1"}] and premio["liga"]["href"] == "#monito/holanda"
 
 
 @con_node
@@ -455,7 +457,7 @@ localStorage.removeItem("celebrado-7"); viajeNodo.hijos = []; repintarViajes(); 
 llave = null; viajeNodo.hijos = []; repintarViajes(); avanza(3000); res.push(tarjetasV().length);
 console.log(JSON.stringify(res));
 """)
-    assert r[:4] == [0, 1, 0, ['t_cosas{"n":2}', 'l_cosa_en{"lugar":"Valladolid"}']]
+    assert r[:4] == [0, 1, 0, ['t_cosas{"n":2}']]   # two things: no dato line
     assert r[4] == {"a": 1, "b": 1} and r[5:7] == [True, 0] and r[7] == 0
     assert r[8] is True and r[9] == 't_cosa{"nombre":"Hamaca c"}' and r[10] == ["a", "b", "c"] and r[11] is None
     assert r[12] == 1 and r[13] == 0

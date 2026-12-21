@@ -80,8 +80,6 @@
 "sitio.celebra.l_antes": "Before: {tiempo}",
 "sitio.celebra.l_carrera": "✓ {km} km · {tiempo}",
 "sitio.celebra.l_carreras": "{n} races so far",
-"sitio.celebra.l_cosa_en": "In {lugar}",
-"sitio.celebra.l_cosa_en_grupo": "In {lugar} · {grupo}",
 "sitio.celebra.l_cumpliste": "You completed all {n} sessions",
 "sitio.celebra.l_cumpliste_uno": "You completed your session",
 "sitio.celebra.l_grasa": "↓ Fat {antes} % → {ahora} %",

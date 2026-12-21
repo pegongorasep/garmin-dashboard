@@ -859,6 +859,9 @@ html:not(.js) dialog.dialogo-autorizar:not([open]) { display: none; }
 .cel-lineas { font-size: 14px; line-height: 20px; transition: opacity .3s; }
 .cel-lineas p { margin: 0; }
 .cel-lineas.falta { opacity: 0; }
+.cel-fila { display: flex; align-items: center; justify-content: center; gap: var(--space-8); text-align: left; }
+.cel-ico { flex: none; width: 1.6em; height: 1.6em; }
+.cel-ico svg { display: block; width: 100%; height: 100%; }
 .cel-otra { color: var(--accent); }
 .cel-liga { color: var(--accent); }
 @media (prefers-reduced-motion: no-preference) {

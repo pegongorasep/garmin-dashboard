@@ -153,8 +153,9 @@ def test_catalogo_arma_cada_tarjeta_en_su_cuadro_final_y_los_textos_existen():
 
 # El monito de mentira: `figura` pone dos nodos `data-pieza` (la cosa y su silueta) en un `g` que sabe buscarlos.
 CORREDOR_FALSO = """
-const poses = [];
+const poses = [], pedidos = [];
 globalThis.CORREDOR = { figura: (svg, quien) => {
+  pedidos.push(quien);
   const g = new Nodo("g"), piezas = ["hamaca", "hamaca", "otra"].map((id) => { const n = new Nodo("g"); n.setAttribute("data-pieza", id); n.style = {}; g.append(n); return n; });
   g.querySelectorAll = (s) => piezas.filter((n) => s === `[data-pieza="${n.attrs["data-pieza"]}"]`);
   svg.append(g);
@@ -179,7 +180,7 @@ console.log(JSON.stringify([malos, al_inicio, al_final, e.cruzo < e.dura, e.gran
     malos, inicio, final, orden, grande, gana = r
     assert not malos, malos[:4]
     assert inicio == ["0", "0"]   # la cosa no está hasta que cae
-    assert final == [["1", "translate(0 0.00) scale(1.000)"]] * 3
+    assert final == [["1", "scale(1.000)"]] * 3
     assert orden and grande and gana
 
 
@@ -193,3 +194,46 @@ const lig = (x) => todos(x.nodo).filter((n) => n.tag === "a").map((n) => [n.attr
 console.log(JSON.stringify([lig(t), lig(sin)]));
 """)
     assert r == [[["#monito/yucatan", "boton texto chico cel-liga", "Ver"]], []]
+
+
+def _node_real(js):
+    """Like `_node` but with the real vestuario.js + corredor.js loaded before the scenes (no stub monito)."""
+    fuente = "".join((SITE / f).read_text(encoding="utf-8") for f in ("base.js", "iconos.js", "componentes.js", "vestuario.js", "corredor.js", "celebraciones.js"))
+    pre = "Nodo.prototype.appendChild = function (x) { x.padre = this; this.hijos.push(x); return x; };\n"
+    r = subprocess.run(["node"], input=DOM + pre + fuente + RELOJ + js, capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr[-1500:]
+    return json.loads(r.stdout)
+
+
+@con_node
+def test_escena_cosa_real_la_cosa_ganada_se_ve_aunque_el_monito_aun_no_la_lleve():
+    # Bug (Pedro's phone): the scene only animated `[data-pieza]` nodes of the monito, which exist just for things in `viste`. A won thing that
+    # is not worn (another thing holds its slot) never showed and the card was only a bare figure.
+    r = _node_real("""
+const e = CELEBRA.escena("cosa", { nuevas: ["hamaca"], viste: [], foto: null, reloj: false });
+const visibles = (ms) => { e.pinta(ms); return todos(e.svg).filter((n) => ["data-pieza", "data-cosa"].some((k) => (n.attrs || {})[k] === "hamaca") && (n.attrs || {}).opacity !== "0").length; };
+console.log(JSON.stringify([visibles(e.cruzo / 2), visibles(e.dura + 2000)]));
+""")
+    assert r[0] > 0 and r[1] > 0, r
+
+
+@con_node
+def test_escena_cosa_las_cosas_salen_grandes_vuelan_al_monito_y_al_final_las_lleva_puestas():
+    r = _node(CORREDOR_FALSO + """
+const e = CELEBRA.escena("cosa", { nuevas: ["hamaca", "otra"], nombres: ["Hamaca", "Otra"], viste: ["x"], foto: "f.png", reloj: true });
+const sueltas = () => todos(e.svg).filter((n) => n.tag === "g" && (n.attrs || {}).transform && n.attrs.transform.split("translate(").length === 3);
+const brillos = () => todos(e.svg).filter((n) => n.tag === "circle" && n.attrs.fill === "var(--viaje-dorado)");
+const textos = () => todos(e.svg).filter((n) => n.tag === "text").map((n) => [n.textContent, n.attrs.opacity]);
+const foto = (ms) => { e.pinta(ms); return { op: sueltas().map((n) => n.attrs.opacity), glow: brillos().map((n) => n.attrs.opacity), tx: textos(),
+  alto: sueltas().map((n) => +n.attrs.transform.split("scale(")[1].split(")")[0]) }; };
+const antes = foto(0), grande = foto(600), vuelo = foto(e.cruzo - 200), fin = foto(e.dura + 2000);
+console.log(JSON.stringify([antes, grande, vuelo, fin, pedidos[0], e.svg.attrs.viewBox]));
+""")
+    antes, grande, vuelo, fin, pedido, caja = r
+    assert antes["op"] == ["0", "0"] and antes["glow"] == ["0", "0"]          # nothing yet
+    assert grande["op"][0] == "1" and grande["glow"][0] != "0" and grande["tx"][0][0] == "Hamaca" and grande["tx"][0][1] != "0"   # the first one is big, glowing, named
+    assert grande["op"][1] == "0"                                              # the second one has not appeared
+    assert vuelo["alto"][0] < grande["alto"][0] or vuelo["op"][0] == "0"       # it shrinks toward the monito
+    assert fin["op"] == ["0", "0"] and fin["glow"] == ["0", "0"]               # at the end only the monito wearing them is left
+    assert pedido["viste"] == ["x", "hamaca", "otra"] and pedido["foto"] == "f.png" and pedido["reloj"] is True   # the monito is asked to wear them
+    assert caja == "0 0 340 150"

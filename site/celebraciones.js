@@ -252,27 +252,62 @@ const CELEBRA = (() => {
     return { svg, pinta, dura: 4200, cruzo: 1900, grande: true };
   };
 
-  /** «¡Ganaste!» en Viajes: tu monito en grande (con lo que ya lleva, `CORREDOR.figura`) y la cosa nueva cae del cielo, se acomoda con un resalte y una
-   *  chispa, y llueve confeti. `datos`: { nuevas: [ids de cosa], viste: [ids], foto, reloj }. Sin CORREDOR (no cargó) solo hay la fiesta. Todo depende solo de `ms`. */
+  /** A thing alone (the same drawing Mi monito shows: `CORREDOR.pieza`) as a `<g>` that can be put anywhere: `ponla(x, y, alto)` centers it at (x, y)
+   *  and scales it to `alto` units tall (or wide). A thing without a drawing (a prize) is a gold spark. */
+  const suelta = (svg, id) => {
+    const dibujo = typeof CORREDOR !== "undefined" && typeof CORREDOR.pieza === "function" ? CORREDOR.pieza(id) : "";
+    const m = /viewBox="(-?[\d.]+) (-?[\d.]+) ([\d.]+) ([\d.]+)"/.exec(dibujo || "");
+    const g = el("g", {}, svg);
+    let cx = 0, cy = 0, lado = 24;
+    if (m) {
+      const [x, y, w, hh] = m.slice(1).map(Number);
+      cx = x + w / 2; cy = y + hh / 2; lado = Math.max(w, hh);
+      g.innerHTML = dibujo.slice(dibujo.indexOf(">") + 1, dibujo.lastIndexOf("</svg>"));
+    } else el("path", { d: "M0-12Q2-2 12 0Q2 2 0 12Q-2 2-12 0Q-2-2 0-12Z", fill: "var(--viaje-dorado)" }, g);
+    const ponla = (x, y, alto, opacity = 1) => poner(g, { opacity, transform: `translate(${x.toFixed(2)} ${y.toFixed(2)}) scale(${(alto / lado).toFixed(4)}) translate(${-cx} ${-cy})` });
+    return { g, ponla };
+  };
+
+  /** «¡Ganaste!» en Viajes: las cosas ganadas salen solas y grandes al centro, una tras otra (hasta 3), con un resplandor dorado, un brinquito y su nombre;
+   *  luego se achican y vuelan a tu monito (`CORREDOR.figura`, con su foto, reloj y ropa) que festeja a un lado, y se le acomodan con una chispa:
+   *  al final las lleva puestas. `datos`: { nuevas: [ids de cosa], nombres: [texto], viste: [ids], foto, reloj }. Sin CORREDOR (no cargó) salen solo las cosas
+   *  y la fiesta. Todo depende solo de `ms`. */
   const escenaCosa = (datos = {}) => {
     const svg = lienzo("0 0 340 150", 138), nuevas = datos.nuevas || [], hay = typeof CORREDOR !== "undefined";
-    const fig = hay ? CORREDOR.figura(svg, { foto: datos.foto || null, reloj: !!datos.reloj, viste: datos.viste || [] }) : null;
+    const MX = 285, MY = 136, K = 1.3, destino = [MX, 78];   // where the monito stands and where the things settle on it
+    const viste = [...new Set([...(datos.viste || []), ...nuevas])];
+    const fig = hay ? CORREDOR.figura(svg, { foto: datos.foto || null, reloj: !!datos.reloj, viste }) : null;
     const piezas = nuevas.map((id) => (fig && fig.g && typeof fig.g.querySelectorAll === "function" ? [...fig.g.querySelectorAll(`[data-pieza="${id}"]`)] : []));
     piezas.flat().forEach((n) => { if (n.style) { n.style.transformBox = "fill-box"; n.style.transformOrigin = "center"; } });
-    const TARDA = 350, CAE = 720, aterriza = 300 + CAE, cruzo = aterriza + 100, dura = cruzo + TARDA * Math.max(nuevas.length - 1, 0) + 1900;
-    const destello = chispas(svg, 170, 62), fiesta = confeti(svg, 170, 138);
+    const vistas = nuevas.slice(0, 3), n = vistas.length, SEP = n > 2 ? 62 : 74, CX = 130, CY = 64;
+    const sitio = (i) => [CX + (i - (n - 1) / 2) * SEP, CY];
+    const TARDA = 520, SALE = 560, VUELA = 650, DESFASE = 220;
+    const vuelo = SALE + TARDA * Math.max(n - 1, 0) + 500;   // all shown: now they fly
+    const llega = (i) => vuelo + DESFASE * i + VUELA;
+    const cruzo = (n ? llega(n - 1) : 300) + 150, dura = cruzo + 1700;
+    const brillos = vistas.map(() => el("circle", { r: 34, fill: "var(--viaje-dorado)", opacity: 0 }, svg));
+    const cosas = vistas.map((id) => suelta(svg, id));
+    const rotulos = vistas.map((_, i) => texto(svg, ((datos.nombres || [])[i]) || "", { x: sitio(i)[0], y: 112, "font-size": n > 2 ? 9 : 11, opacity: 0 }));
+    const destellos = vistas.map(() => chispas(svg, destino[0], destino[1])), fiesta = confeti(svg, MX, 138);
     const pinta = (ms) => {
       const y = brinco(ms - cruzo, 520, 16);
       if (fig) {
-        fig.coloca(170, 136 + y, 1.45, 1);
-        fig.pose(ms <= cruzo ? "quieto" : y < -1 ? "festeja" : "gana", ms / 90);
+        fig.coloca(MX, MY + y, K, -1);
+        fig.pose(ms <= 0 ? "quieto" : y < -1 ? "festeja" : ms < cruzo ? "festeja" : "gana", ms / 90);
       }
-      piezas.forEach((nodos, i) => {
-        const desde = 300 + TARDA * i, k = tramo(ms, desde, CAE), bump = tramo(ms, desde + CAE, 420);
-        const dy = -55 * (1 - k) ** 2, esc = 1 + .22 * Math.sin(Math.PI * bump);
-        nodos.forEach((n) => poner(n, { opacity: k > 0 ? 1 : 0, transform: `translate(0 ${dy.toFixed(2)}) scale(${esc.toFixed(3)})` }));
+      vistas.forEach((_, i) => {
+        const [x, yy] = sitio(i), aparece = 200 + TARDA * i, k = tramo(ms, aparece, SALE), v = tramo(ms, vuelo + DESFASE * i, VUELA), se = suave(v);
+        const pos = mezcla([x, yy], destino, se), alto = (54 * (1 - se) + 14 * se) * Math.min(pop(k), 1.2), salto = v > 0 ? 0 : brinco(ms - aparece - SALE * .4, 380, 7);
+        const aqui = k > 0 && v < 1;
+        poner(brillos[i], { cx: x, cy: yy + salto, r: (34 * Math.min(pop(k), 1.2) * (1 - v)).toFixed(2), opacity: aqui ? (.42 * (1 - se)).toFixed(3) : 0 });
+        cosas[i].ponla(pos[0], pos[1] + salto, Math.max(alto, .01), aqui ? 1 : 0);
+        poner(rotulos[i], { opacity: aqui ? (k * (1 - tramo(ms, vuelo + DESFASE * i, 260))).toFixed(3) : 0 });
+        (piezas[i] || []).forEach((nodo) => {
+          const lleg = tramo(ms, llega(i), 420), esc = 1 + .22 * Math.sin(Math.PI * lleg);
+          poner(nodo, { opacity: ms >= llega(i) ? 1 : 0, transform: `scale(${esc.toFixed(3)})` });
+        });
+        destellos[i](ms - llega(i));
       });
-      destello(ms - aterriza - 60);
       fiesta(ms - cruzo);
     };
     return { svg, pinta, dura, cruzo, grande: true };
@@ -288,15 +323,20 @@ const CELEBRA = (() => {
    *  record ({ antes_s, ahora_s }: segundos) y cosa ({ nuevas, viste, foto, reloj }). Devuelve { svg, dura (ms), cruzo (ms en que se «llega»: sale el título), pinta(ms), grande }. */
   const escena = (tipo, datos = {}) => ESCENAS[tipo](datos);
 
-  /** Tarjeta que se abre arriba con la escena: { titulo, lineas: [texto], liga?: { texto, href }, escena, onCerrar, onFin } → { nodo, jugar(), abrir() }.
+  /** Tarjeta que se abre arriba con la escena: { titulo, lineas: [texto], filas?: [{ id (cosa), texto }] (una fila con el dibujo suelto de la cosa), liga?: { texto, href }, escena, onCerrar, onFin } → { nodo, jugar(), abrir() }.
    *  Al crearse está abierta y en su cuadro final (así se repinta sin animar). `abrir()` la despliega y juega una vez; `jugar()` solo
    *  repite la animación. onFin: una vez, al acabar la primera animación. Con «reducir movimiento»: cuadro final, sin ↻, sin transición. */
-  const tarjeta = ({ titulo, lineas = [], liga, escena: e, onCerrar, onFin } = {}) => {
+  const tarjeta = ({ titulo, lineas = [], filas = [], liga, escena: e, onCerrar, onFin } = {}) => {
     const quieto = sinMov();
     let cuadro = 0, espera = 0, terminada = false, cerrada = false;
     const anuncio = h("p", { class: "sr", role: "status" });
     const t = h("h2", { class: "cel-t" }, titulo);
-    const detalle = h("div", { class: "cel-lineas" }, lineas.map((l) => h("p", {}, l)),
+    const fila = (x) => {
+      const ico = h("span", { class: "cel-ico", "aria-hidden": "true" });
+      if (typeof CORREDOR !== "undefined" && typeof CORREDOR.pieza === "function") ico.innerHTML = CORREDOR.pieza(x.id);
+      return h("div", { class: "cel-fila" }, ico, h("span", {}, x.texto));
+    };
+    const detalle = h("div", { class: "cel-lineas" }, filas.map(fila), lineas.map((l) => h("p", {}, l)),
       liga ? h("a", { class: "boton texto chico cel-liga", href: liga.href }, liga.texto) : null);
     const cuerpo = h("article", { class: `card cel-tarjeta${e.grande ? " grande" : ""}` },
       DS.botonIco("cerrar", T("sitio.celebra.cerrar"), { onclick: () => cerrar() }),

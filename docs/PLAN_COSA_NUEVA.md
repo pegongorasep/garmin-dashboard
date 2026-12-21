@@ -73,3 +73,15 @@ The fall on the mini map works but «se ve muy poco». What must show is the big
 - The globito and the mini-map fall stay as they are; the card does not replace them.
 - Tests (failing first where it's a behavior): pure content function (one / several / group name / seen filtered out),
   the card shows in Viajes once per phone and thing (DOM harness), escena `cosa` paints at 0, mid and end without errors.
+
+## Third round (2026-12-21): show what you won
+
+Pedro saw the card: good size, but it doesn't show the things, and the figure is the generic celebration one (no photo, no
+clothes), not his monito. Agreed design:
+1. The things appear alone and big at the center, one after another (several side by side), with a gold glow behind and a
+   small hop, their name under each.
+2. Then they fly to the real monito (`CORREDOR.figura`: photo, clothes, watch) standing at one side, cheering, and settle
+   with the spark: it wears them.
+3. Under the scene, one row per thing: small drawing + name + «Pola de Allande · The run club».
+4. The `dato` only with one thing. Title: one → «¡Ganaste: {nombre}!»; several → «¡Ganaste {n} cosas!».
+5. Loose drawings come from `vestuario.js` (`COSAS`, `CAJAS`), the same Mi monito uses; nothing new to draw.

@@ -72,7 +72,7 @@ const CELEBRA_HOY = (() => {
   };
 
   /** Lo que se ganó en Viajes: `items` = [{ paso, grupo?, zona, fuente: {viste, foto, reloj} }] (un paso por viaje; `paso.nuevo` = lo cruzaste esta semana).
-   *  Solo los `nuevo`, uno por `cosa` y sin los ya vistos en este teléfono (`vistos` = {cosa: 1}). -> { escena: "cosa", titulo, lineas, liga, marcas, datos } o null. */
+   *  Solo los `nuevo`, uno por `cosa` y sin los ya vistos en este teléfono (`vistos` = {cosa: 1}). -> { escena: "cosa", titulo, lineas (the dato, only with one thing), filas [{id, texto}], liga, marcas, datos } o null. */
   const contenidoViajes = (items, vistos = {}) => {
     const lista = [], hay = new Set();
     for (const x of items) {
@@ -83,17 +83,17 @@ const CELEBRA_HOY = (() => {
     }
     if (!lista.length) return null;
     const nombreDe = (x) => x.paso.titulo || x.paso.nombre || "";
-    const lineas = lista.slice(0, 3).filter((x) => x.paso.lugar).map((x) => (x.grupo
-      ? T("sitio.celebra.l_cosa_en_grupo", { lugar: x.paso.lugar, grupo: x.grupo }) : T("sitio.celebra.l_cosa_en", { lugar: x.paso.lugar })));
-    if (lista[0].paso.dato) lineas.push(lista[0].paso.dato);
+    // one row per thing: «{name} · {place} · {group}» (a personal thing has no group; a prize has its title and no place)
+    const filas = lista.map((x) => ({ id: x.paso.cosa, texto: [nombreDe(x), x.paso.titulo ? "" : x.paso.lugar, x.grupo].filter(Boolean).join(" · ") }));
+    const lineas = lista.length === 1 && lista[0].paso.dato ? [lista[0].paso.dato] : [];
     const primera = lista[0], fuente = primera.fuente || {};
     return {
       escena: "cosa",
       titulo: lista.length === 1 ? T("sitio.celebra.t_cosa", { nombre: nombreDe(primera) }) : T("sitio.celebra.t_cosas", { n: lista.length }),
-      lineas,
+      lineas, filas,
       liga: { texto: T("sitio.celebra.ver_monito"), href: (primera.paso.zona || primera.zona) ? `#monito/${primera.paso.zona || primera.zona}` : "#monito" },
       marcas: Object.fromEntries(lista.map((x) => [x.paso.cosa, 1])),
-      datos: { nuevas: lista.map((x) => x.paso.cosa), viste: fuente.viste || [], foto: fuente.foto || null, reloj: !!fuente.reloj },
+      datos: { nuevas: lista.map((x) => x.paso.cosa), nombres: lista.map(nombreDe), viste: fuente.viste || [], foto: fuente.foto || null, reloj: !!fuente.reloj },
     };
   };
 
@@ -165,7 +165,7 @@ const CELEBRA_HOY = (() => {
     const { contenido: c, anota } = l.pendiente;
     l.pendiente = null;
     const nueva = { ids: Object.keys(c.marcas), mostrada: true, cerrada: false, nodo: null };
-    const t = CELEBRA.tarjeta({ titulo: c.titulo, lineas: c.lineas, escena: CELEBRA.escena(c.escena, c.datos), liga: c.liga,
+    const t = CELEBRA.tarjeta({ titulo: c.titulo, lineas: c.lineas, filas: c.filas, escena: CELEBRA.escena(c.escena, c.datos), liga: c.liga,
       onFin: anota, onCerrar: () => { nueva.cerrada = true; anota(); } });
     nueva.nodo = t.nodo;
     const vieja = l.actual;
