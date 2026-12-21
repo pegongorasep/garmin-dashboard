@@ -25,7 +25,7 @@ struct EntryView: View {
             p.background.ignoresSafeArea()
             ScrollView {
                 VStack(spacing: 0) {
-                    Logo(color: p.accent).frame(width: 88, height: 88).padding(.top, 32)
+                    Logo().frame(width: 88, height: 88).padding(.top, 32)
                     Text("Ahí la Llevas").font(.system(size: 28, weight: .bold)).foregroundStyle(p.ink).padding(.top, 12)
                         .accessibilityIdentifier("entry.title")
                     Spacer().frame(height: 32)
@@ -262,15 +262,19 @@ struct EntryView: View {
     }
 }
 
-/// The 5-bar logo (same bars as Android's `Logo`, viewport 108).
+/// The 5-bar logo: same bars and colors as `BARRAS` in scripts/iconos_pwa.py (viewBox 64, rounded, bottoms at y = 54).
 private struct Logo: View {
-    let color: Color
+    private static let bars: [(x: CGFloat, h: CGFloat, rgb: UInt32)] = [
+        (6, 16, 0x3987e5), (17, 24, 0x199e70), (28, 32, 0x9085e9), (39, 39, 0xe5632f), (50, 46, 0xc0417f),
+    ]
     var body: some View {
         Canvas { ctx, size in
-            let k = size.width / 108
-            // x, y, height of each bar (width 8), offset -4,-2 like the icon.
-            for (x, y, h) in [(30.0, 60.0, 18.0), (42, 52, 26), (54, 40, 38), (66, 48, 30), (78, 56, 22)] {
-                ctx.fill(Path(CGRect(x: (x - 4) * k, y: (y - 2) * k, width: 8 * k, height: h * k)), with: .color(color))
+            let k = size.width / 64
+            for bar in Self.bars {
+                let rect = CGRect(x: bar.x * k, y: (54 - bar.h) * k, width: 8 * k, height: bar.h * k)
+                let color = Color(red: Double(bar.rgb >> 16 & 0xff) / 255, green: Double(bar.rgb >> 8 & 0xff) / 255,
+                                  blue: Double(bar.rgb & 0xff) / 255)
+                ctx.fill(Path(roundedRect: rect, cornerRadius: 4 * k), with: .color(color))
             }
         }
     }
