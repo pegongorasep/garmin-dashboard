@@ -384,15 +384,6 @@ async function main() {
     ventanaEsc.hashchange && [...ventanaEsc.hashchange].forEach((f) => { try { f(evento("hashchange")); } catch (e) { errores.push(`hashchange ${ruta}: ${e && e.stack || e}`); } });
     await asentar(40);
     const vistas = (documento.getElementById("app") || documento).children.filter((n) => n.tag === "section" && !n.hidden);
-    const tap = (entrada.tocar || {})[ruta];
-    if (tap) {
-      const node = documento.querySelector(tap);
-      if (!node) errores.push(`${ruta}: nothing to tap at ${tap}`);
-      else {
-        try { node.click(); } catch (e) { errores.push(`tap ${tap}: ${e && e.stack || e}`); }
-        await asentar(10);
-      }
-    }
     pantallas.push({ ruta, visibles: vistas.map((v) => v.id), texto: vistas.map((v) => v.textContent.length), muestra: vistas.map((v) => v.textContent.slice(0, 160)), hay: Object.fromEntries(Object.entries((entrada.espera || {})[ruta] || {}).map(([k, sel]) => [k, vistas.some((v) => v.querySelector(sel) !== null)])), errores: errores.slice(antes),
       cuenta: Object.fromEntries(Object.entries((entrada.cuenta || {})[ruta] || {}).map(([k, sel]) => [k, documento.querySelectorAll(sel).length])),
       hayNo: Object.fromEntries(Object.entries((entrada.esperaNo || {})[ruta] || {}).map(([k, sel]) => [k, vistas.some((v) => v.querySelector(sel) !== null)])),

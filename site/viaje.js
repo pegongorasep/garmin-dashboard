@@ -4,8 +4,8 @@
 // Python decide el estado y los textos (GET /api/viaje); aquí solo se dibuja. Sin librerías. Colores solo con variables de tokens.css.
 const VIAJE = (() => {
   const { col, r, p, c, linea, dib } = DIBUJOS;   // viaje_dibujos.js, que se pide antes que este
-  const { W, rutaAlReves, piesDe, cuerpoDe, lugarLibre, mapaSVG, desdeDe, llaveKm, suave, ponerCorredor, toqueNombre,
-    soltarCorredor } = VIAJE_MAPA;   // viaje_mapa.js
+  const { W, zoomDe, ponerVB, rutaAlReves, piesDe, cuerpoDe, lugarLibre, mapaSVG, desdeDe, llaveKm, suave, ponerCorredor, toqueNombre,
+    arrastre, soltarCorredor } = VIAJE_MAPA;   // viaje_mapa.js
   // viaje_pasaporte.js
   const {
     selloSVG, giroDe, pasaporteNodo, nuevos, lado, llegadaPendiente, verEscena, solaPersonal, solaGrupo, cuandoSeVea, botonesRepetir,
@@ -17,21 +17,6 @@ const VIAJE = (() => {
     return icon;
   };
   const enlazar = (cb) => (ev) => { ev.preventDefault(); cb(); };
-
-  /** A tap on empty map opens the explorer: not a drag, nor a tap on a place or a runner, nor one that only closes a balloon or a menu. */
-  function tapOpens(svg, openExplorer) {
-    let pressed = null;
-    svg.addEventListener("pointerdown", (e) => {
-      const busy = !!document.querySelector(".mchico, .vr-globo-lugar:not(.vr-globo-fuera)");
-      pressed = busy ? null : { x: e.clientX, y: e.clientY };
-    });
-    svg.addEventListener("click", (e) => {
-      const from = pressed;
-      pressed = null;
-      if (!from || Math.hypot(e.clientX - from.x, e.clientY - from.y) > 6) return;
-      if (e.target && e.target.closest && !e.target.closest(".v-lugar, .v-yo")) openExplorer();
-    });
-  }
 
   /** Lo que comparten Tu viaje y el del grupo. */
   // POST de «elegir» o «abandonar»; devuelve la respuesta nueva o lanza Error("<estado>")
@@ -147,9 +132,9 @@ const VIAJE = (() => {
   }
   /** La tarjeta del mapa con la fila de rutas debajo, igual para Tu viaje y el del grupo. Tocar una ruta solo la muestra: cambian el mapa,
    *  la etiqueta y los datos, sin guardar nada ni reconstruir la tarjeta. Los datos de todas las rutas van encimados en la misma casilla,
-   *  así la tarjeta mide siempre lo de la más alta. Con una ruta en curso solo está esa: sin fila y sin botón
-   *  (el país entero se ve en el explorador).
-   *  `mira` ({id}) = lo que se está viendo; `est.fila` guarda el desplazamiento entre repintados.
+   *  así la tarjeta mide siempre lo de la más alta. Con una ruta en curso solo está esa: sin fila y sin botón, pero sí el de «Ver zona»
+   *  (el mapa de todas las rutas, con la tuya resaltada).
+   *  `mira` ({id, todo}) = lo que se está viendo; `est.fila` guarda el desplazamiento entre repintados.
    *  Una ruta con `puede_regreso` tiene dos botones («Hacer la ida» y «Hacer el regreso») en el lugar del de siempre.
    *  `o`: { tramos(x), leyenda(x), llegada() (tapa el mapa en la ruta recién terminada), boton(x, sentido) -> {texto, alTocar(boton)},
    *  menu() (el ⋯ de la ruta en curso; sin él no hay), corredores(x) -> {lista: [{foto, color}], resto, k} (quién va en el mapa),
@@ -187,7 +172,7 @@ const VIAJE = (() => {
     const chicos = solo ? [] : d.rutas.map((x) => h("small", {}, T("sitio.viaje.km_ruta", { km: kmDe(x) })));
     const botones = solo ? [] : d.rutas.map((x, j) => h("button", {
       type: "button", class: "v-ruta", id: "v-fila-" + x.id, "aria-pressed": "false",
-      onclick: () => { mira.id = x.id; o.aviso.textContent = ""; mostrar(); },
+      onclick: () => { mira.id = x.id; mira.todo = false; o.aviso.textContent = ""; mostrar(); },
     }, svgDib(x.dibujo), h("span", { class: "v-rn" }, x.nombre), chicos[j], h("span", { class: "v-slot" }, insignia(x))));
     const fila = solo ? null : h("div", { class: "v-fila-rutas", role: "group", "aria-label": T("sitio.viaje.rutas_t") }, botones);
     const refs = [];   // the lines the version selector swaps, per panel
@@ -224,68 +209,105 @@ const VIAJE = (() => {
       return b;
     }) : [];
 
+    // big map with many towns: Python says how wide the close view is; here the factor is applied (1 = the whole map)
+    function closeView(x) {
+      const near = x.vista.cerca && !mira.todo ? x.vista.cerca : null;
+      const factor = near ? zoomDe(d, x, near.ancho_km) : 1;
+      const offered = !!near && factor > 1.2;
+      const active = offered && !mira.lejos;
+      return { near, offered, active, scale: active ? factor : 1 };
+    }
+    // «Ver zona» (all the routes) and back to the one looked at
+    function zoomButton(x) {
+      const key = !mira.todo ? "sitio.viaje.ver_todo" : d.ruta && x.id === d.ruta.id ? "sitio.viaje.ver_ruta" : "sitio.viaje.ver_una";
+      const toggle = () => {
+        mira.todo = !mira.todo;
+        pintarMapa();
+        mapa.querySelector("#v-zoom").focus({ preventScroll: true });
+      };
+      return h("button", { type: "button", id: "v-zoom", onclick: toggle }, T(key));
+    }
+    // only on the routes that open close up: «Ver todo» / «Acercar» (same place and size)
+    function closeButton(active) {
+      const toggle = () => {
+        mira.lejos = active;
+        pintarMapa();
+        mapa.querySelector("#v-cerca").focus({ preventScroll: true });
+      };
+      const text = T(active ? "sitio.viaje.cerca_todo" : "sitio.viaje.cerca_acercar");
+      return h("button", { type: "button", id: "v-cerca", class: "v-cerca", onclick: toggle }, text);
+    }
     function pintarMapa() {
       const x = elegida();
       const v = x.vista;
-      const reg = x.sentido === "regreso";
+      const reg = !mira.todo && x.sentido === "regreso";
       const side = lado(x, x.sentido, d.mapa.inicio);
       const sola = o.sola && !o.sola.listo && o.sola.x.id === x.id && o.sola.x.sentido === side.sentido ? o.sola : null;
       // recién terminada: antes corre hasta la meta, sin la pantalla de «llegaste» encima
       const corre = !!sola && !!sola.enMapa;
-      const tapa = !!o.llegada && !!d.ruta && x.id === d.ruta.id && !corre;
+      const tapa = !!o.llegada && !!d.ruta && x.id === d.ruta.id && !mira.todo && !corre;
       if (mapa.parar) mapa.parar();
       mapa.parar = null;
       mapa.repetir = null;
-      const van = o.corredores && typeof CORREDOR !== "undefined" ? o.corredores(x) : null;
-      const geo = van && van.lista.length ? { cuerpo: cuerpoDe(van.lista.length, van.resto, van.k) } : {};
-      const explorable = !tapa && typeof MAPA_EXPLORAR !== "undefined";
-      // map units per px: names keep clear of the button
-      if (explorable) geo.explore = W / (mapa.clientWidth || 288);
-      // Python decides which places carry a name and which drawings go small or away
-      Object.assign(geo, { nombres: v.nombres || null, chicos: v.chicos, sinDibujo: v.sin_dibujo });
-      const tramos = o.tramos ? o.tramos(x) : null;
-      const reps = o.repetir ? botonesRepetir(side, (t, b) => o.repetir(t, side, b)) : [];
-      if (reps.length && !tapa && !solo) geo.rep = { n: reps.length, k: W / (mapa.clientWidth || 288) };
+      const van = !mira.todo && o.corredores && typeof CORREDOR !== "undefined" ? o.corredores(x) : null;
+      // Python says which places carry a name and whether it opens close up; here it only zooms (viewBox) or shows it all
+      const view = closeView(x);
+      const zk = view.scale;
+      const geo = van && van.lista.length ? { cuerpo: cuerpoDe(van.lista.length, van.resto, van.k / zk) } : {};
+      Object.assign(geo, {
+        z: zk,
+        eje: view.near && view.near.eje,
+        lejos: !!view.near && !view.active,
+        nombres: !mira.todo && v.nombres ? v.nombres : null,
+        sin: view.offered ? "ad" : null,
+        franja: view.active ? 58 / (mapa.clientWidth || 288) : 0,   // 58 px: the chips (8 + 44) and some air
+      });
+      const tramos = !mira.todo && o.tramos ? o.tramos(x) : null;
+      const reps = o.repetir && !mira.todo ? botonesRepetir(side, (t, b) => o.repetir(t, side, b)) : [];
+      if (reps.length && !tapa && !solo) geo.rep = { n: reps.length, k: W / (mapa.clientWidth || 288) / zk };
       geo.reg = reg;
-      geo.datos = v.datos || null;
-      mapa.innerHTML = mapaSVG({ d, ruta: x, km: v.km, alt: v.mapa_alt, tramos, geo });
+      geo.datos = !mira.todo && v.datos ? v.datos : null;
+      const rs = mira.todo ? d.rutas : [x];
+      const alt = mira.todo ? d.textos.mapa_alt : v.mapa_alt;
+      mapa.innerHTML = mapaSVG({ d, rs, ruta: x, km: v.km, todo: mira.todo, alt, tramos, geo });
       const svg = mapa.querySelector ? mapa.querySelector("svg") : null;
-      if (mapa.setAttribute) mapa.setAttribute("class", "v-mapa");
-      if (svg && svg.addEventListener) toqueNombre(svg, v.datos, mapa);
+      const pan = geo.vb ? ` v-pan v-pan-${geo.eje === "x" ? "x" : "xy"}` : "";
+      if (mapa.setAttribute) mapa.setAttribute("class", "v-mapa" + pan);
+      if (svg && svg.addEventListener) {
+        toqueNombre(svg, mira.todo ? null : v.datos, mapa);
+        if (geo.vb) {
+          arrastre(svg, geo);
+          geo.sigue = (P) => { if (!geo.movido) ponerVB(svg, geo.vb, geo.lim, P[0], P[1], geo.eje); };
+        }
+      }
+      const zoomToggle = zoomButton(x);
       // el ↻ de la carrera del monito: otra pastilla de la fila de arriba, la última (solo con la ruta en curso y sus corredores en
       // el mapa)
       const runAgain = (k) => { if (mapa.repetir) mapa.repetir(k); };
-      const repetir = solo && !tapa && geo.cuerpo && o.kmAntes ? DS.repetirViaje(o.kmAntes(x), v.km, runAgain) : null;
-      const etq = h("span", { class: "v-etq" }, reg ? v.titulo : T("sitio.viaje.de_a", { inicio: d.mapa.inicio.nombre, ruta: x.nombre }));
-      // con una ruta en curso los botones de repetir ocupan la izquierda; el hueco vacío deja la etiqueta a la derecha
-      const chips = tapa || !solo ? [h("span", {}), etq]
-        : [reps.length ? h("div", { class: "v-rep" }, reps) : h("span", {}), etq, repetir];
+      const withRepeat = solo && !mira.todo && !tapa && geo.cuerpo && o.kmAntes;
+      const repetir = withRepeat ? DS.repetirViaje(o.kmAntes(x), v.km, runAgain) : null;
+      const route = T("sitio.viaje.de_a", { inicio: d.mapa.inicio.nombre, ruta: x.nombre });
+      const etq = h("span", { class: "v-etq" }, mira.todo ? d.pais.nombre : reg ? v.titulo : route);
+      // con una ruta en curso los botones de repetir ocupan la izquierda: «Ver zona» va a la derecha (al ver la zona ya no hay de
+      // esos botones)
+      let chips;
+      if (tapa) chips = [h("span", {}), etq];
+      else if (!solo || mira.todo) chips = [zoomToggle, etq];
+      else chips = [reps.length ? h("div", { class: "v-rep" }, reps) : h("span", {}), etq, zoomToggle, repetir];
       mapa.append(h("div", { class: "v-chips" }, ...chips));
+      if (view.offered) mapa.append(closeButton(view.active));
       if (geo.esquina) mapa.append(h("div", { class: "v-rep en-" + geo.esquina }, reps));
-      if (explorable) {
-        mapa.append(h("button", { type: "button", id: "v-explorar", class: "v-explorar", onclick: explorar }, T("sitio.viaje.explorar")));
-        if (svg && svg.addEventListener) tapOpens(svg, explorar);
-      }
       if (tapa) mapa.append(o.llegada(reps));
       // solo corre (y recuerda) el mapa de la ruta en curso o recién terminada; mientras sale la escena de salida, espera quieto
       const recuerda = (corre || (solo && !(sola && sola.tipo === "salida"))) && d.ruta && x.id === d.ruta.id;
       const alMeta = corre ? () => sola.lanzar(cierraSola) : null;
       // en el regreso el camino y los lugares van al revés: el corredor sale del destino y mira hacia donde avanza sobre la curva
       if (geo.cuerpo) ponerCorredor(mapa, {
-        ...van, C: geo.C, muestras: geo.muestras, rep: geo.rep, cam: geo.cam, cuerpo: geo.cuerpo, exploreBox: geo.exploreBox,
-        mio: puedeMonito(d) ? d.pais.id : null, ruta: reg ? rutaAlReves(x, d.mapa.inicio) : x, km: v.km, tramos, paso: o.paso,
-        llave: recuerda ? llaveKm(o.quien, x.id, x.sentido) : null, alMeta,
+        ...van, k: van.k / zk, u: 1 / zk, sigue: geo.sigue, vb: geo.vb, C: geo.C, muestras: geo.muestras, rep: geo.rep, cam: geo.cam,
+        cuerpo: geo.cuerpo, mio: puedeMonito(d) ? d.pais.id : null, ruta: reg ? rutaAlReves(x, d.mapa.inicio) : x, km: v.km, tramos,
+        paso: o.paso, llave: recuerda ? llaveKm(o.quien, x.id, x.sentido) : null, alMeta,
       });
       else if (corre) mapa.parar = cuandoSeVea(mapa, alMeta);
-    }
-    /** The full-screen map of the whole country, with the route looked at. */
-    function explorar() {
-      const x = elegida();
-      const runners = o.corredores && typeof CORREDOR !== "undefined" ? o.corredores(x) : null;
-      MAPA_EXPLORAR.open({
-        d, ruta: x, km: x.vista.km, corredores: runners, tramos: o.tramos ? o.tramos(x) : null,
-        opener: () => mapa.querySelector("#v-explorar"),
-      });
     }
     // se repinta el mapa: queda la pantalla de «llegaste» o el corredor sale desde lo último visto
     function cierraSola() {
@@ -390,7 +412,7 @@ const VIAJE = (() => {
   /** Pinta Tu viaje en `raiz` con la respuesta de /api/viaje. `ops`: { csrf, url } para elegir ruta. */
   function pintar(raiz, d, ops = {}, foco0 = null) {
     const url = ops.url || "/api/viaje/elegir";
-    const mira = { id: rutaInicial(d) };
+    const mira = { id: rutaInicial(d), todo: false };
     let enviando = false;
     const est = ops.estado || (ops.estado = { nivel: "mapa" });
     const ruta = d.ruta;
@@ -527,7 +549,7 @@ const VIAJE = (() => {
     const puede = !!d.puede_elegir;
     const previa = !!d.previa;
     const urlVer = url.replace(/\/elegir$/, "");
-    const mira = { id: rutaInicial(d) };
+    const mira = { id: rutaInicial(d), todo: false };
     const est = ops.estado || (ops.estado = {});
     if (!est.nivel) est.nivel = "mapa";
     let enviando = false;

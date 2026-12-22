@@ -119,14 +119,14 @@ def _inside(point: tuple, polygon: list) -> bool:
 
 
 def on_land(pais: dict, lon: float, lat: float) -> bool:
-    """Is the point on the country's land (coast, land beyond the photo or island, and not on inner water)?"""
+    """Is the point on the country's land (coast or island, and not on inner water)?"""
     if pais["agua"] and _inside((lon, lat), pais["agua"]):
         return False
     if pais["isla"]:
         cx, cy, rx, ry = pais["isla"]
         if ((lon - cx) / rx) ** 2 + ((lat - cy) / ry) ** 2 <= 1:
             return True
-    return any(_inside((lon, lat), polygon) for polygon in [pais["costa"], *pais["land_beyond"]] if polygon)
+    return bool(pais["costa"]) and _inside((lon, lat), pais["costa"])
 
 
 def _point(x, donde: str) -> tuple:
@@ -225,8 +225,6 @@ def validar(crudo: dict, pais: str) -> dict:
            "costa": [[float(x), float(y)] for x, y in crudo.get("costa") or []],
            "agua": [[float(x), float(y)] for x, y in crudo["agua"]] if crudo.get("agua") else None,
            "isla": list(crudo["isla"]) if crudo.get("isla") else None,
-           # land outside the photo's coast, so that the explorer does not show sea where the country goes on
-           "land_beyond": [[[float(x), float(y)] for x, y in polygon] for polygon in crudo.get("land_beyond") or []],
            "deco": list(crudo.get("deco") or []), "mar": list(crudo.get("mar") or [])}
     tipo = crudo.get("tipo", "region")
     if tipo not in TIPOS:

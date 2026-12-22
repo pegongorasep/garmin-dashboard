@@ -38,10 +38,9 @@
   /** Paints route `x` of response `d` with `van` = {lista: [{viste, color, yo}], resto, k}. The still frame is the final one; `mapa.repetir(0)` runs it. */
   function pintarMapa(mapa, d, x, van) {
     const v = x.vista;
-    const geo = { cuerpo: cuerpoDe(van.lista.length, van.resto || 0, van.k), nombres: v.nombres, chicos: v.chicos, sinDibujo: v.sin_dibujo,
-      datos: v.datos };
-    mapa.innerHTML = mapaSVG({ d, ruta: x, km: v.km, alt: v.mapa_alt, tramos: null, geo });
-    ponerCorredor(mapa, { ...van, C: geo.C, muestras: geo.muestras, rep: geo.rep, cam: geo.cam, cuerpo: geo.cuerpo, mio: null,
+    const geo = { cuerpo: cuerpoDe(van.lista.length, van.resto || 0, van.k), z: 1, lejos: false, nombres: v.nombres, sin: null, franja: 0, reg: false, datos: v.datos };
+    mapa.innerHTML = mapaSVG({ d, rs: [x], ruta: x, km: v.km, todo: false, alt: v.mapa_alt, tramos: null, geo });
+    ponerCorredor(mapa, { ...van, u: 1, sigue: geo.sigue, vb: geo.vb, C: geo.C, muestras: geo.muestras, rep: geo.rep, cam: geo.cam, cuerpo: geo.cuerpo, mio: null,
       ruta: x, km: v.km, tramos: null, paso: "sitio.viaje.paso", llave: null });
   }
   /** Loops the run while the map is in view. `espera`: ms before the first run (so two maps never move in step). */

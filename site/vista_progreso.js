@@ -104,7 +104,6 @@ function cargarViaje() {
   const camara = document.getElementById("dif-mapa-camara-js");
   const mapa = document.getElementById("dif-viaje-mapa-js");
   const pasaporte = document.getElementById("dif-viaje-pasaporte-js");
-  const explorar = document.getElementById("dif-mapa-explorar-js");
   // los fondos propios de cada país
   const fondos = ["dif-escenas-yucatan-js", "dif-escenas-holanda-js", "dif-escenas-camino-primitivo-js"];
   const lugares = fondos.map((id) => document.getElementById(id));
@@ -134,7 +133,6 @@ function cargarViaje() {
     .then(() => (camara && typeof MAPA_CAMARA === "undefined" ? guion(camara) : null))
     .then(() => (mapa && typeof VIAJE_MAPA === "undefined" ? guion(mapa) : null))
     .then(() => (pasaporte && typeof VIAJE_PASAPORTE === "undefined" ? guion(pasaporte) : null))
-    .then(() => (explorar && typeof MAPA_EXPLORAR === "undefined" ? guion(explorar) : null))
     .then(() => guion(js));
   return diferidos.viaje;
 }

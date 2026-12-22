@@ -80,12 +80,62 @@ const VIAJE_MAPA = (() => {
     ];
   }
 
-  /** The projection of the photo of route `x`; it goes lower than the middle so that the runner fits above. */
-  const proyDe = (d, x) => {
+  /** The projection of the map of `rs` (the routes drawn): the same one to draw and to know how long a km is. */
+  const proyDe = (d, rs, todo) => {
     const start = d.mapa.inicio;
-    const points = [[start.lon, start.lat], ...x.paradas.map((q) => [q.lon, q.lat])];
-    return proy(points, start.lat, 66, 84, 50);
+    const points = [[start.lon, start.lat], ...rs.flatMap((x) => x.paradas.map((q) => [q.lon, q.lat]))];
+    const [mx, my, lower] = todo ? [48, 64, 16] : [66, 84, 50];   // a single route goes lower: the runner fits above
+    return proy(points, start.lat, mx, my, lower);
   };
+
+  /** How many times the map zooms in so that `ancho_km` of width are visible (1 = the whole map). */
+  function zoomDe(d, x, ancho_km) {
+    const start = d.mapa.inicio;
+    const project = proyDe(d, [x], false);
+    const degrees = ancho_km / (111.32 * Math.cos((start.lat * Math.PI) / 180));
+    const units = degrees * (project(start.lon + 1, start.lat)[0] - project(start.lon, start.lat)[0]);
+    return units > 0 ? Math.max(1, W / units) : 1;
+  }
+
+  // ── the window of the zoomed map ──
+  const viewBoxText = (vb) => fixed([vb.x, vb.y, vb.w, vb.h]);
+
+  /** With the «x» axis, the vertical middle of what the window shows (route, and the runners if they fall in it), so that it sits in the
+   *  free area below the chips. null if there is nothing to see. */
+  function visibleMiddle(vb, lim) {
+    const left = vb.x;
+    const right = vb.x + vb.w;
+    const unit = vb.w / W;
+    const extra = lim.extra;
+    let top = Infinity;
+    let bottom = -Infinity;
+    lim.S.forEach(([x, y]) => {
+      if (x < left || x > right) return;
+      top = Math.min(top, y);
+      bottom = Math.max(bottom, y);
+    });
+    if (extra && extra.x1 > left && extra.x0 < right) {
+      top = Math.min(top, extra.y0);
+      bottom = Math.max(bottom, extra.y1);
+    }
+    return top <= bottom ? (top - 40 * unit + bottom + 20 * unit) / 2 : null;
+  }
+
+  /** Puts the window of the zoomed map ({x, y, w, h}) with its center as close to (cx, cy) as possible without leaving `lim` (the area
+   *  of the route). With the «x» axis it only moves sideways. `vb.bt` = the strip at the top that the chips cover: the route is centered
+   *  in what stays free below. */
+  function ponerVB(svg, vb, lim, cx, cy, eje) {
+    const covered = vb.bt || 0;
+    const box = { x: lim.x0, y: lim.y0, w: lim.x1 - lim.x0, h: lim.y1 - lim.y0 };
+    // world and screen share units here (zoom 1): the camera only keeps the window inside the box
+    const camera = MAPA_CAMARA.create({ width: vb.w, height: vb.h - covered, limits: { box, minZoom: 1, maxZoom: 1 } });
+    camera.centerOn({ x: cx, y: eje === "x" ? lim.cy : cy });
+    const view = camera.viewBox();
+    vb.x = view.x;
+    const middle = eje === "x" && lim.S ? visibleMiddle(vb, lim) : null;
+    vb.y = middle === null ? view.y - covered : middle - (vb.h - covered) / 2 - covered;
+    svg.setAttribute("viewBox", viewBoxText(vb));
+  }
 
   // ── the route line ──
   /** The line of the route (curved) and how to place a km on it: {S: the points of the curve, N: the places, en(km)}. */
@@ -138,7 +188,7 @@ const VIAJE_MAPA = (() => {
   };
 
   /** The pieces of a group's walk, one after the other (each as long as its km) and a light dot at every joint. Python sends the order. */
-  function trozos(C, tramos, km) {
+  function trozos(C, tramos, km, u = 1) {
     let start = 0;
     let pieces = "";
     let joints = "";
@@ -148,10 +198,10 @@ const VIAJE_MAPA = (() => {
       const from = C.en(start);
       const to = C.en(end);
       const points = [from.q, ...C.S.slice(from.j + 1, to.j + 1), to.q];
-      pieces += `<path d="${dd(points)}" fill="none" stroke="${col(tramo.color)}" stroke-width="6"`
+      pieces += `<path d="${dd(points)}" fill="none" stroke="${col(tramo.color)}" stroke-width="${6 * u}"`
         + ` stroke-linecap="butt" stroke-linejoin="round"/>`;
       if (i < all.length - 1 && end < km) {
-        joints += `<circle cx="${to.q[0].toFixed(1)}" cy="${to.q[1].toFixed(1)}" r="4" fill="var(--surface)"/>`;
+        joints += `<circle cx="${to.q[0].toFixed(1)}" cy="${to.q[1].toFixed(1)}" r="${4 * u}" fill="var(--surface)"/>`;
       }
       start = end;
     });
@@ -159,11 +209,11 @@ const VIAJE_MAPA = (() => {
   }
 
   /** The line walked up to `km`: whole or, in a group, in colored pieces. */
-  function hechoSVG(C, km, tramos) {
+  function hechoSVG(C, km, tramos, u = 1) {
     const path = dd(C.en(km).hecho);
     const stroke = (color, width) => `<path d="${path}" fill="none" stroke="${color}" stroke-width="${width}"`
       + ` stroke-linecap="round" stroke-linejoin="round"/>`;
-    return stroke(col("camino"), 11) + (tramos ? trozos(C, tramos, km) : stroke("var(--accent)", 6));
+    return stroke(col("camino"), 11 * u) + (tramos ? trozos(C, tramos, km, u) : stroke("var(--accent)", 6 * u));
   }
 
   // ── where the runners stand ──
@@ -182,11 +232,11 @@ const VIAJE_MAPA = (() => {
   const HUECOS = [8, 22];   // distances from the point at which the sides are tried (map units)
 
   /** The spots to try around point `P`, best first: {id, x, y, n}. */
-  function spotsAround(P, size, raise) {
+  function spotsAround(P, size, raise, u) {
     const keepInside = (x) => Math.min(Math.max(x, 4 - size.x0), W - 4 - size.x1);
     const spots = [{ id: "arriba", x: keepInside(P[0]), y: P[1] - raise, n: 0 }];
     HUECOS.forEach((gap, ring) => {
-      const g = gap;
+      const g = gap * u;
       const right = P[0] + g - size.x0;
       const left = P[0] - g - size.x1;
       const middle = P[1] - (size.y0 + size.y1) / 2;
@@ -202,29 +252,37 @@ const VIAJE_MAPA = (() => {
 
   /** Where the still runners stand without covering anything. `P` = the point of the line, `c` = what they take from their feet
    *  ({x0, x1, y0, y1}, `CORREDOR.caja`), `pies` = how much they are raised above the point, `obst` = boxes of drawings, dots and place
-   *  names, `muestras` = points of the line (those closer than 16 to their own point do not count). First free spot: above (as always),
-   *  then right, left, below and diagonals at 8 and at 22, and above at 22. -> {x, y, id, n} (the feet) or null if there is none. */
-  function lugarLibre(P, c, pies, obst, muestras) {
-    const fits = (spot) => {
+   *  names, `muestras` = points of the line (those closer than 16 to their own point do not count), `vis` = the window of the zoomed map
+   *  (a spot inside it is preferred). First free spot: above (as always), then right, left, below and diagonals at 8 and at 22, and above
+   *  at 22. -> {x, y, id, n} (the feet) or null if there is none. */
+  function lugarLibre(P, c, pies, obst, muestras, u = 1, vis = null) {
+    const spots = spotsAround(P, c, pies, u);
+    const fits = (spot, inWindow) => {
       const box = ocupa([spot.x, spot.y], c);
+      if (inWindow) {
+        const top = vis.y + (vis.bt || 0);
+        if (box.x0 < vis.x + 4 || box.x1 > vis.x + vis.w - 4 || box.y0 < top + 4 || box.y1 > vis.y + vis.h - 4) return false;
+      }
       if (box.x0 < 4 || box.x1 > W - 4 || box.y0 < 4 || box.y1 > H - 4 || obst.some((other) => chocan(box, other))) return false;
-      return !muestras.some(([x, y]) => Math.hypot(x - P[0], y - P[1]) > 16 && x > box.x0 && x < box.x1 && y > box.y0 && y < box.y1);
+      return !muestras.some(([x, y]) => Math.hypot(x - P[0], y - P[1]) > 16 * u && x > box.x0 && x < box.x1 && y > box.y0 && y < box.y1);
     };
-    return spotsAround(P, c, pies).find(fits) || null;
+    const inside = vis && spots.find((spot) => fits(spot, true));   // first one inside the window
+    return inside || spots.find((spot) => fits(spot, false)) || null;
   }
 
   /** The corner for `n` buttons of 44 px: bottom left or right, or below the labels at the top. The one that does not cover the runners
-   *  and covers fewer places and less line. `sin` = a corner not to use (another button has it).
+   *  and covers fewer places and less line. `vb` = the window of the zoomed map; `sin` = a corner not to use (another button has it).
    *  -> {id: "ai" | "ad" | "si" | "sd", x0, y0, x1, y1} */
-  function esquina({ n, k, sin }, cuerpo, cam) {
+  function esquina({ n, k, vb, sin }, cuerpo, cam) {
+    const view = vb || { x: 0, y: 0, w: W, h: H };
     const width = (n * 44 + (n - 1) * 4) * k;
     const height = 44 * k;
     const margin = 8 * k;
     const top = 60 * k;
-    const corners = [["ai", margin, H - margin - height], ["ad", W - margin - width, H - margin - height],
-      ["si", margin, top], ["sd", W - margin - width, top]];
+    const corners = [["ai", margin, view.h - margin - height], ["ad", view.w - margin - width, view.h - margin - height],
+      ["si", margin, top], ["sd", view.w - margin - width, top]];
     const boxes = corners.filter(([id]) => id !== sin).map(([id, x0, y0]) => (
-      { id, x0, y0, x1: x0 + width, y1: y0 + height }));
+      { id, x0: view.x + x0, y0: view.y + y0, x1: view.x + x0 + width, y1: view.y + y0 + height }));
     const weight = (box) => {
       const onRunners = cuerpo && chocan(box, cuerpo) ? 1000 : 0;
       const places = cam.N.filter(([x, y]) => chocan(box, { x0: x - 16, x1: x + 16, y0: y - 40, y1: y + 8 }));
@@ -234,9 +292,6 @@ const VIAJE_MAPA = (() => {
     return boxes.reduce((best, box) => (weight(box) < weight(best) ? box : best));
   }
 
-  /** What the «Explore» button takes at the bottom right; `k` = map units per screen px. */
-  const exploreArea = (k) => ({ x0: W - 112 * k, x1: W, y0: H - 56 * k, y1: H });
-
   // ── the map in SVG ──
   /** The points around the places where nothing gets decorated: the line of every route, and every place with its drawing and name. */
   function busyPoints(cams) {
@@ -245,8 +300,8 @@ const VIAJE_MAPA = (() => {
   }
 
   /** A sea creature or a wave at (x, y). */
-  function seaSVG(x, y, creature) {
-    const place = `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})">`;
+  function seaSVG(x, y, u, creature) {
+    const place = `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${u.toFixed(3)})">`;
     if (creature) return `${place}<g class="v-flota">${creature()}</g></g>`;
     return `${place}<path class="v-ola" d="M-11 0q5.5 -6 11 0t11 0" fill="none" stroke="${col("mar2")}"`
       + ` stroke-width="2.5" stroke-linecap="round"/></g>`;
@@ -263,14 +318,16 @@ const VIAJE_MAPA = (() => {
   }
 
   /** The random decorations of land and sea (the ones that end up under a name, a drawing or the runners are removed later).
-   *  `isLand(x, y)`; `busy` = points to keep clear. */
-  function scatterDecorations({ mp, ruta, pr, busy, isLand }) {
-    const random = azar(ruta.id.charCodeAt(0) * 977 + (ruta.id.charCodeAt(1) || 0) * 31 + 7);
+   *  `isLand(x, y)`; `busy` = points to keep clear; `z`, `u` = zoom of the map and its inverse. */
+  function scatterDecorations({ mp, ruta, todo, z, u, pr, busy, isLand }) {
+    const seed = ruta ? ruta.id : "x";
+    const random = azar(seed.charCodeAt(0) * 977 + (seed.charCodeAt(1) || 0) * 31 + (todo ? 5 : 0) + 7);
     const decos = [];
     const mares = [];
-    const cap = 26;
-    const tries = 260;
-    const creatures = 2;
+    // same density on screen in every view: zoomed there are z² times more random points (and decorations z times smaller)
+    const cap = todo ? 1e9 : Math.round(26 * z * z);
+    const tries = todo ? 260 : Math.min(Math.round(260 * z * z), 4000);
+    const creatures = todo ? 2 : Math.round(2 * z * z);
     let used = 0;
     const taken = [pr(mp.isla[0], mp.isla[1])];
     const near = (points, x, y, distance) => points.some((o) => Math.hypot(o[0] - x, o[1] - y) < distance);
@@ -278,188 +335,236 @@ const VIAJE_MAPA = (() => {
       const x = 14 + random() * (W - 28);
       const y = 62 + random() * (H - 76);
       const size = random();
-      if (near(busy, x, y, 26) || near(taken, x, y, 30)) continue;
+      if (near(busy, x, y, 26 * u) || near(taken, x, y, 30 * u)) continue;
       if (isLand(x, y)) {
-        if ([[18, 0], [-18, 0], [0, 12]].some(([dx, dy]) => !isLand(x + dx, y + dy))) continue;
+        if ([[18, 0], [-18, 0], [0, 12]].some(([dx, dy]) => !isLand(x + dx * u, y + dy * u))) continue;
         if (decos.length >= cap) continue;
         taken.push([x, y]);
         const draw = DECO[mp.deco[size < 0.6 ? 0 : 1]];
-        if (draw) decos.push(landDeco(x, y, 0.8 + size * 0.4, draw));
+        if (draw) decos.push(landDeco(x, y, (0.8 + size * 0.4) * u, draw));
       } else {
-        const coast = [[24, 0], [-24, 0], [0, 18], [0, -26]].some(([dx, dy]) => isLand(x + dx, y + dy));
-        if (x <= 26 || x >= W - 26 || coast) continue;
+        const coast = [[24, 0], [-24, 0], [0, 18], [0, -26]].some(([dx, dy]) => isLand(x + dx * u, y + dy * u));
+        if (x <= 26 * u || x >= W - 26 * u || coast) continue;
         taken.push([x, y]);
         const creature = used < creatures ? DECO[mp.mar[used++ % mp.mar.length]] : null;
-        mares.push({ box: { x0: x - 16, x1: x + 16, y0: y - 24, y1: y + 8 }, svg: seaSVG(x, y, creature) });
+        mares.push({ box: { x0: x - 16 * u, x1: x + 16 * u, y0: y - 24 * u, y1: y + 8 * u }, svg: seaSVG(x, y, u, creature) });
       }
     }
     return { mares, decos };
   }
 
   /** The sea, the coast, the island and the inner water. */
-  function landSVG(mp, pr, coast, water) {
+  function landSVG(mp, pr, coast, water, u) {
     const [ix, iy] = pr(mp.isla[0], mp.isla[1]);
     const [jx, jy] = pr(mp.isla[0] + mp.isla[2], mp.isla[1] + mp.isla[3]);
     const shore = `<path d="${dd(coast)}Z" fill="${col("tierra")}"`;
-    const inner = water ? `<path d="${dd(water)}Z" fill="${col("mar")}" stroke="${col("orilla")}" stroke-width="3"/>` : "";
+    const inner = water ? `<path d="${dd(water)}Z" fill="${col("mar")}" stroke="${col("orilla")}" stroke-width="${3 * u}"/>` : "";
     return `<rect y="${-H}" width="${W}" height="${3 * H}" fill="${col("mar")}"/>`
-      + `${shore} stroke="${col("mar2")}" stroke-opacity=".45" stroke-width="22" stroke-linejoin="round"/>`
-      + `${shore} stroke="${col("orilla")}" stroke-width="9" stroke-linejoin="round"/>${shore}/>`
+      + `${shore} stroke="${col("mar2")}" stroke-opacity=".45" stroke-width="${22 * u}" stroke-linejoin="round"/>`
+      + `${shore} stroke="${col("orilla")}" stroke-width="${9 * u}" stroke-linejoin="round"/>${shore}/>`
       + `<ellipse cx="${ix.toFixed(1)}" cy="${iy.toFixed(1)}" rx="${Math.abs(jx - ix).toFixed(1)}" ry="${Math.abs(jy - iy).toFixed(1)}"`
-      + ` fill="${col("tierra")}" stroke="${col("orilla")}" stroke-width="4"/>`
+      + ` fill="${col("tierra")}" stroke="${col("orilla")}" stroke-width="${4 * u}"/>`
       + inner;
   }
 
-  /** The dotted line of the route. */
-  const routeSVG = (cam) =>
-    `<path d="${dd(cam.S)}" fill="none" stroke="${col("falta")}" stroke-width="5" stroke-linecap="round" stroke-dasharray="1 11"/>`;
+  /** The dotted line of every route drawn; in the whole-country view the finished ones and the current one stand out. */
+  function routesSVG({ d, rs, cams, todo, u }) {
+    return cams.map((cam, i) => {
+      const current = d.estado === "en_camino" && d.ruta && rs[i].id === d.ruta.id;
+      const done = todo && (rs[i].hecha || current);
+      const dashes = done ? "" : ` stroke-dasharray="${u} ${11 * u}"`;
+      return `<path d="${dd(cam.S)}" fill="none" stroke="${col(done ? "camino" : "falta")}" stroke-width="${(done ? 6 : 5) * u}"`
+        + ` stroke-linecap="round"${dashes}/>`;
+    }).join("");
+  }
+
+  /** The area the zoomed window can move in: the route with a margin, and everything the runners can take next to their point. */
+  function windowLimits({ cam, q0, cuerpo, u }) {
+    const xs = cam.N.map((q) => q[0]);
+    const ys = cam.N.map((q) => q[1]);
+    const margin = 30;
+    const lim = {
+      x0: Math.max(0, Math.min(...xs) - margin), x1: Math.min(W, Math.max(...xs) + margin),
+      y0: Math.max(0, Math.min(...ys) - margin), y1: Math.min(H, Math.max(...ys) + margin),
+      cy: (Math.min(...ys) + Math.max(...ys)) / 2,
+    };
+    // the runners show whole on opening: the area includes all they can take next to the point (`lugarLibre`: up to 22 away)
+    if (cuerpo) {
+      const width = cuerpo.x1 - cuerpo.x0;
+      const extra = {
+        x0: q0[0] - 22 * u - width, x1: q0[0] + 22 * u + width,
+        y0: q0[1] + cuerpo.y0 - 22 * u, y1: q0[1] + 22 * u + (cuerpo.y1 - cuerpo.y0),
+      };
+      lim.x0 = Math.max(0, Math.min(lim.x0, extra.x0 - 8));
+      lim.x1 = Math.min(W, Math.max(lim.x1, extra.x1 + 8));
+      lim.y0 = Math.min(lim.y0, extra.y0 - 8);
+      lim.y1 = Math.max(lim.y1, extra.y1 + 8);
+      lim.extra = extra;
+    }
+    lim.S = cam.S;
+    return lim;
+  }
 
   /** The places of the map: each one with its dot, its drawing and its name. The name looks for a spot that does not clash with another
    *  one. `add(...)` returns the SVG of a place; `blocks` collects what names and drawings take, so no decoration goes under them. */
-  function createPlaces({ geo, names, cuerpo, repeatBox, point, exploreBox }) {
+  function createPlaces({ todo, z, u, geo, names, freeTop, cuerpo, repeatBox, point }) {
     const boxes = [];   // what names and place dots take: [center x, y, width, weight]
     const blocks = [];
     const seen = new Set();
-    const small = new Set(geo.chicos || []);
-    const bare = new Set(geo.sinDibujo || []);
-    const clashes = (x, y, w) => boxes.some((b) => Math.abs(b[0] - x) < (b[2] + w) / 2 + 2 && Math.abs(b[1] - y) < 13);
+    const units = (n) => n * u;
+    const clashes = (x, y, w) => boxes.some((b) => Math.abs(b[0] - x) < (b[2] + w) / 2 + 2 * u && Math.abs(b[1] - y) < 13 * u);
 
-    const reserve = ([x, y]) => boxes.push([x, y - 9, 26], [x, y - 20, 26]);
+    const reserve = ([x, y]) => boxes.push([x, y - 9 * u, 26 * u], [x, y - 20 * u, 26 * u]);
 
     /** Spots where the name of the place at (x, y) may go, best first; `width` = the width of the name. */
     function nameSpots(x, y, width) {
       const right = x + width / 2;
       const left = x - width / 2;
       const spots = [
-        [x, y + 20], [right + 14, y + 4], [left - 14, y + 4], [x, y + 32], [right + 20, y + 16], [left - 20, y + 16], [x, y - 44],
-        [x, y + 46], [right + 30, y - 18], [left - 30, y - 18], [x, y - 76], [right + 12, y - 10], [left - 12, y - 10],
-        [right + 50, y + 4], [left - 50, y + 4], [x, y + 60], [x, y - 58], [x + 30, y - 44], [x - 30, y - 44],
+        [x, y + units(20)], [right + units(14), y + units(4)], [left - units(14), y + units(4)], [x, y + units(32)],
+        [right + units(20), y + units(16)], [left - units(20), y + units(16)], [x, y - units(44)], [x, y + units(46)],
+        [right + units(30), y - units(18)], [left - units(30), y - units(18)], [x, y - units(76)],
+        [right + units(12), y - units(10)], [left - units(12), y - units(10)], [right + units(50), y + units(4)],
+        [left - units(50), y + units(4)], [x, y + units(60)], [x, y - units(58)],
+        [x + units(30), y - units(44)], [x - units(30), y - units(44)],
       ];
       return spots.map(([m, o]) => [Math.min(Math.max(m, width / 2 + 5), W - width / 2 - 5), o]);
     }
 
     /** The first spot without clashes; if none, the one clear of the runners that overlaps least (covering another name weighs more). */
     function bestSpot(spots, width) {
-      const covered = [cuerpo, repeatBox, point, exploreBox];
+      const covered = [cuerpo, repeatBox, point];
       const free = ([m, o]) => {
-        const box = { x0: m - width / 2, x1: m + width / 2, y0: o - 10, y1: o + 3 };
-        return o > 12 && o < H - 6 && !covered.some((b) => b && chocan(b, box));
+        const box = { x0: m - width / 2, x1: m + width / 2, y0: o - units(10), y1: o + units(3) };
+        return o > Math.max(10, freeTop + units(12)) && o < H - 6 && !covered.some((b) => b && chocan(b, box));
       };
       const overlap = ([m, o]) => boxes.reduce((total, b) => {
-        if (Math.abs(b[1] - o + 4) >= 13) return total;
-        return total + Math.max(0, (b[2] + width) / 2 + 2 - Math.abs(b[0] - m)) * (b[3] || 1);
+        if (Math.abs(b[1] - o + units(4)) >= units(13)) return total;
+        return total + Math.max(0, (b[2] + width) / 2 + units(2) - Math.abs(b[0] - m)) * (b[3] || 1);
       }, 0);
-      return spots.find((q) => free(q) && !clashes(q[0], q[1] - 4, width))
+      return spots.find((q) => free(q) && !clashes(q[0], q[1] - units(4), width))
         || spots.filter(free).sort((a, b) => overlap(a) - overlap(b))[0]
         || spots[0];
     }
 
-    /** The size of the drawing of place `idx` (a goal is drawn bigger); 0 = no drawing. Python says which ones go small. */
-    const drawingScale = (idx, big) => {
-      if (bare.has(idx)) return 0;
-      if (small.has(idx)) return 0.4;
-      return big ? 1.15 : 0.82;
-    };
-
-    /** The drawing above the dot; what it takes goes to `blocks`. */
-    function drawingSVG(x, y, dibujo, on, scale) {
-      if (!scale) return "";
-      const tapa = fixed([x - 27 * scale, y - 7 - 51 * scale, x + 27 * scale, y - 7 + 2 * scale]);
-      const [x0, y0, x1, y1] = tapa.split(" ").map(Number);
-      blocks.push({ x0, y0, x1, y1 });
-      return `<g class="v-dibujo" data-ocupa="${tapa}">`
-        + `<g transform="translate(${x.toFixed(1)} ${(y - 7).toFixed(1)}) scale(${scale.toFixed(3)})">`
-        + `<g opacity="${on ? 1 : 0.82}">${dib(dibujo)}</g></g></g>`;
-    }
+    /** The size of the drawing of a place (a goal is drawn bigger). */
+    const drawingScale = (big) => (todo ? 0.62 : big ? 1.15 : geo.lejos ? 0.55 : 0.82) * u;
 
     function add(nombre, [x, y], dibujo, k, on, big, idx) {
       if (seen.has(nombre)) return "";
       seen.add(nombre);
       const visible = !names || names.has(idx);   // no name in sight: dot and drawing; the name shows on tap (`v-tap`)
-      const text = nombre + (k ? ` · ${k}` : "");
-      const width = text.length * 6.4;
-      const scale = drawingScale(idx, big);
+      const text = nombre + (todo || !k ? "" : ` · ${k}`);
+      const width = text.length * 6.4 * u;
+      const scale = drawingScale(big);
       // the name shown on tap goes above the drawing
       const [lx, ly] = visible
         ? bestSpot(nameSpots(x, y, width), width)
-        : [Math.min(Math.max(x, width / 2 + 5), W - width / 2 - 5), y - 11 - 51 * scale];
+        : [Math.min(Math.max(x, width / 2 + 5), W - width / 2 - 5), y - units(11) - 51 * scale];
       if (visible) {
-        boxes.push([lx, ly - 4, width, 10]);
-        blocks.push({ x0: lx - width / 2, x1: lx + width / 2, y0: ly - 11, y1: ly + 4 });
+        boxes.push([lx, ly - units(4), width, 10]);
+        blocks.push({ x0: lx - width / 2, x1: lx + width / 2, y0: ly - units(11), y1: ly + units(4) });
       }
-      const drawing = drawingSVG(x, y, dibujo, on, scale);
-      blocks.push({ x0: x - 8, x1: x + 8, y0: y - 8, y1: y + 8 });
-      const info = geo.datos ? geo.datos[idx] : null;   // Python brings its fact and its note already written
+      // what the drawing takes
+      const tapa = fixed([x - 27 * scale, y - units(7) - 51 * scale, x + 27 * scale, y - units(7) + 2 * scale]);
+      const [x0, y0, x1, y1] = tapa.split(" ").map(Number);
+      blocks.push({ x0, y0, x1, y1 }, { x0: x - units(8), x1: x + units(8), y0: y - units(8), y1: y + units(8) });
+      const font = z > 1 ? ` style="font-size:${units(11).toFixed(2)}px;stroke-width:${units(4).toFixed(2)}px"` : "";
+      const info = !todo && geo.datos ? geo.datos[idx] : null;   // Python brings its fact and its note already written
       const tappable = !!info && !!(info.dato || info.nota);
       const button = tappable
         ? ` tabindex="0" role="button" aria-label="${esc(T("sitio.viaje.lugar_ver", { lugar: nombre }))}"`
         : "";
       const at = `cx="${x.toFixed(1)}" cy="${y.toFixed(1)}"`;
-      const nameBox = visible ? ` data-caja="${fixed([lx - width / 2, ly - 11, lx + width / 2, ly + 4])}"` : "";
+      const nameBox = visible ? ` data-caja="${fixed([lx - width / 2, ly - units(11), lx + width / 2, ly + units(4)])}"` : "";
       return `<g class="v-lugar${tappable ? " vr-tocable" : ""}" data-km="${k}" data-nombre="${esc(nombre)}" data-i="${idx}"${button}>`
-        + `<circle ${at} r="14" fill="transparent"/>`
-        + `<circle class="v-punto" ${at} r="6" fill="${on ? "var(--accent)" : "var(--surface)"}"`
-        + ` stroke="var(--surface)" stroke-width="2.5"/>`
-        + drawing
+        + `<circle ${at} r="${units(14)}" fill="transparent"/>`
+        + `<circle class="v-punto" ${at} r="${units(6)}" fill="${on ? "var(--accent)" : "var(--surface)"}"`
+        + ` stroke="var(--surface)" stroke-width="${units(2.5)}"/>`
+        + `<g class="v-dibujo" data-ocupa="${tapa}">`
+        + `<g transform="translate(${x.toFixed(1)} ${(y - units(7)).toFixed(1)}) scale(${scale.toFixed(3)})">`
+        + `<g opacity="${on ? 1 : 0.82}">${dib(dibujo)}</g></g></g>`
         + `<text class="v-lbl${on ? "" : " v-no"}${visible ? "" : " v-tap"}" x="${lx.toFixed(1)}" y="${ly.toFixed(1)}"`
-        + `${nameBox}>${esc(text)}</text></g>`;
+        + `${font}${nameBox}>${esc(text)}</text></g>`;
     }
 
     return { add, reserve, blocks };
   }
 
-  /** All the places of the route. `reg` = the way back: km are counted from the destination. */
-  function placesSVG({ places, ini, ruta, cam, km, reg }) {
-    cam.N.forEach((n) => places.reserve(n));
-    const startKm = reg ? ruta.km : 0;
-    let svg = places.add(ini.nombre, cam.N[0], ini.dibujo, startKm, !reg || km >= ruta.km, reg, 0);   // the goal is drawn bigger
-    ruta.paradas.forEach((q, j) => {
-      const last = j === ruta.paradas.length - 1;
-      const k = reg ? kmReves(ruta.km, q.km) : q.km;
-      svg += places.add(q.nombre, cam.N[j + 1], q.dibujo, k, km >= k, last && !reg, j + 1);
-    });
+  /** All the places of the routes drawn. `reg` = the way back: km are counted from the destination. */
+  function placesSVG({ places, ini, rs, cams, km, todo, reg }) {
+    cams.forEach((cam, i) => cam.N.forEach((n, j) => {
+      if (!todo || !j || j === cams[i].N.length - 1) places.reserve(n);
+    }));
+    const startKm = reg ? rs[0].km : 0;
+    let svg = places.add(ini.nombre, cams[0].N[0], ini.dibujo, startKm, !reg || km >= rs[0].km, reg, 0);   // the goal is drawn bigger
+    rs.forEach((x, i) => x.paradas.forEach((q, j) => {
+      const last = j === x.paradas.length - 1;
+      const k = reg ? kmReves(x.km, q.km) : q.km;
+      if (todo && !last) return;
+      const on = todo ? !!x.hecha : km >= k;
+      svg += places.add(q.nombre, cams[i].N[j + 1], q.dibujo, k, on, last && !todo && !reg, j + 1);
+    }));
     return svg;
   }
 
-  /** The photo of a route in SVG: `km` = what the person has on it.
+  /** The map in SVG. `rs` = routes drawn, `ruta` = the person's, `km` = what they have, `todo` = every route of the country.
    *  `tramos` (group, optional) = [{km, color: "g1"…"g12"|"g0"}]: what is walked is painted in consecutive pieces, each as long as its km.
-   *  `geo`: {cuerpo} = what the raised runners take (`cuerpoDe`), so that names do not go under them; here `C`, the line, is set on it.
-   *  Runners are drawn apart (`ponerCorredor`). `nombres`, `datos`, `chicos` and `sinDibujo` come from Python (indices of places).
-   *  With `geo.explore` (map units per px) names keep clear of the «Explore» button; with `geo.rep` ({n, k}: how many repeat buttons and
-   *  map units per px) their corner is picked here (`geo.esquina`) and names do not go under them either. With `geo.reg` (the way back)
+   *  `geo` (only with one route): {cuerpo} = what the raised runners take (`cuerpoDe`), so that names do not go under them; here `C`, the
+   *  line, is set on it. Runners are drawn apart (`ponerCorredor`). With `geo.rep` ({n, k}: how many repeat buttons and map units per px)
+   *  their corner is picked here (`geo.esquina`) and names do not go under them either. With `geo.reg` (the way back of the only route)
    *  `km` is counted from the destination: what is walked starts there and so do the km of each place. */
-  function mapaSVG({ d, ruta, km, alt, tramos, geo = {} }) {
+  function mapaSVG({ d, rs, ruta, km, todo, alt, tramos, geo = {} }) {
     // projection
     const mp = d.mapa;
     const ini = mp.inicio;
-    const pr = proyDe(d, ruta);
+    const pr = proyDe(d, rs, todo);
+    // zoomed: what is drawn by hand shrinks z times in the map so that it looks as big on screen
+    const z = !todo && geo.z > 1 ? geo.z : 1;
+    const u = 1 / z;
     const coast = cat(mp.costa.map((q) => pr(...q)), 6, true);
     const water = mp.agua && cat(mp.agua.map((q) => pr(...q)), 6, true);
-    const cam = camino(ruta, ini, pr);
-    const reg = !!geo.reg;
-    const C = reg ? alReves(cam, ruta.km) : cam;
-    const names = geo.nombres ? new Set(geo.nombres) : null;   // the places with a name in sight (Python); null = all
+    const cams = rs.map((x) => camino(x, ini, pr));
+    const reg = !!geo.reg && !todo;
+    const C = todo ? null : reg ? alReves(cams[0], rs[0].km) : cams[0];
+    const names = !todo && geo.nombres ? new Set(geo.nombres) : null;   // the places with a name in sight (Python); null = all
     const isLand = (x, y) => dentro(x, y, coast) && !(water && dentro(x, y, water));
-    const scatter = scatterDecorations({ mp, ruta, pr, busy: busyPoints([cam]), isLand });
+    const scatter = scatterDecorations({ mp, ruta, todo, z, u, pr, busy: busyPoints(cams), isLand });
     geo.C = C;
-    geo.muestras = cam.S;
-    geo.cam = cam;
+    geo.muestras = cams.flatMap((q) => q.S);   // the line of every route drawn
+    geo.cam = cams[0];
 
-    // runners and the exact km
-    const cuerpo = geo.cuerpo ? ocupa(ancla(C.en(km).q, geo.cuerpo), geo.cuerpo) : null;
-    const [px, py] = C.en(km).q;
-    const point = { x0: px - 9, x1: px + 9, y0: py - 9, y1: py + 9 };   // the exact km: no name on top of it
-    const exploreBox = geo.explore ? exploreArea(geo.explore) : null;
-    geo.exploreBox = exploreBox;
-    if (geo.rep) geo.rep.sin = exploreBox ? "ad" : null;
-    const repeatBox = geo.rep ? esquina(geo.rep, cuerpo, cam) : null;
+    // runners, the exact km and the window
+    const cuerpo = C && geo.cuerpo ? ocupa(ancla(C.en(km).q, geo.cuerpo), geo.cuerpo) : null;
+    let point = null;   // the exact km: no name on top of it
+    if (C) {
+      const [x, y] = C.en(km).q;
+      point = { x0: x - 9 * u, x1: x + 9 * u, y0: y - 9 * u, y1: y + 9 * u };
+    }
+    const covered = geo.franja ? geo.franja * (W / z) : 0;   // `franja`: what the chips cover, as a fraction of the width
+    const vb = z > 1 ? { x: 0, y: 0, w: W / z, h: H / z, bt: covered } : null;
+    let viewBox = `0 0 ${W} ${H}`;
+    if (vb && C) {   // the window opens centered on the runner
+      const q0 = C.en(km).q;
+      const lim = windowLimits({ cam: cams[0], q0, cuerpo: geo.cuerpo, u });
+      ponerVB({ setAttribute() {} }, vb, lim, q0[0], q0[1], geo.eje);
+      Object.assign(geo, { vb, lim });
+      viewBox = viewBoxText(vb);
+    }
+    const freeTop = vb ? vb.y + vb.bt : 0;   // zoomed: no places nor names under the chips
+    if (geo.rep) {
+      geo.rep.vb = vb;
+      geo.rep.sin = geo.sin;
+    }
+    const repeatBox = C && geo.rep ? esquina(geo.rep, cuerpo, cams[0]) : null;
     if (repeatBox) geo.esquina = repeatBox.id;
 
-    // land, route and places
-    const head = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(alt)}">` + landSVG(mp, pr, coast, water);
-    let over = routeSVG(cam) + `<g class="v-hecho">${hechoSVG(C, km, tramos)}</g>`;
-    const places = createPlaces({ geo, names, cuerpo, repeatBox, point, exploreBox });
-    over += placesSVG({ places, ini, ruta, cam, km, reg });
+    // land, routes and places
+    const head = `<svg viewBox="${viewBox}" role="img" aria-label="${esc(alt)}">` + landSVG(mp, pr, coast, water, u);
+    let over = routesSVG({ d, rs, cams, todo, u });
+    if (C) over += `<g class="v-hecho">${hechoSVG(C, km, tramos, u)}</g>`;
+    const places = createPlaces({ todo, z, u, geo, names, freeTop, cuerpo, repeatBox, point });
+    over += placesSVG({ places, ini, rs, cams, km, todo, reg });
 
     // decorations: only the ones that end up under nothing
     const taken = [...places.blocks, cuerpo, point, repeatBox];
@@ -520,16 +625,16 @@ const VIAJE_MAPA = (() => {
   }));
 
   /** What the drawing, the dot and the name of each place take: the runners avoid it when they stop. */
-  function placeObstacles(places) {
+  function placeObstacles(places, u) {
     const numberAt = (node, attribute) => (node && node.getAttribute ? Number(node.getAttribute(attribute)) : NaN);
     return places.flatMap((place) => {
       const name = place.texto && place.texto.getAttribute ? numbersOf(place.texto, "data-caja") : [];
       const cx = numberAt(place.punto, "cx");
       const cy = numberAt(place.punto, "cy");
-      const drawing = place.dibujo ? numbersOf(place.dibujo, "data-ocupa") : [];
+      const drawing = numbersOf(place.dibujo, "data-ocupa");
       const boxes = [
         drawing.length === 4 ? boxOf(drawing) : null,
-        Number.isFinite(cx) && Number.isFinite(cy) ? { x0: cx - 7, x1: cx + 7, y0: cy - 7, y1: cy + 7 } : null,
+        Number.isFinite(cx) && Number.isFinite(cy) ? { x0: cx - 7 * u, x1: cx + 7 * u, y0: cy - 7 * u, y1: cy + 7 * u } : null,
         name.length === 4 && name.every(Number.isFinite) ? boxOf(name) : null,
       ];
       return boxes.filter(Boolean);
@@ -544,19 +649,19 @@ const VIAJE_MAPA = (() => {
   }
 
   /** The tail that joins the runners with their km: a little beak below their feet or, standing aside, a stick. */
-  function paintTail(tail, { P, sx, sy, anchorX, raise, o, size, aside }) {
+  function paintTail(tail, { P, sx, sy, anchorX, raise, o, size, u, aside }) {
     if (!aside) {
-      const feet = P[1] - raise + 2;
-      const x = Math.min(Math.max(P[0], anchorX + o.cuerpo.x0 + 5), anchorX + o.cuerpo.x1 - 5);
-      tail.setAttribute("d", `M${x - 5} ${feet}L${x + 5} ${feet}L${P[0]} ${P[1] - 5}Z`);
+      const feet = P[1] - raise + 2 * u;
+      const x = Math.min(Math.max(P[0], anchorX + o.cuerpo.x0 + 5 * u), anchorX + o.cuerpo.x1 - 5 * u);
+      tail.setAttribute("d", `M${x - 5 * u} ${feet}L${x + 5 * u} ${feet}L${P[0]} ${P[1] - 5 * u}Z`);
       tail.setAttribute("stroke", "none");
       return;
     }
-    const fx = Math.max(sx + size.x0 + 10, Math.min(P[0], sx + size.x1 - 10));
+    const fx = Math.max(sx + size.x0 + 10 * u, Math.min(P[0], sx + size.x1 - 10 * u));
     const fy = Math.max(sy + size.y0 + 30 * o.k, Math.min(P[1], sy));
     tail.setAttribute("d", `M${P[0]} ${P[1]}L${fx} ${fy}`);
     tail.setAttribute("stroke", "var(--ink)");
-    tail.setAttribute("stroke-width", 2);
+    tail.setAttribute("stroke-width", 2 * u);
     tail.setAttribute("stroke-linecap", "round");
   }
 
@@ -565,10 +670,8 @@ const VIAJE_MAPA = (() => {
     decorations.forEach(([node, box]) => node.classList.toggle("v-tapado", chocan(runners, box)));
     places.forEach((place) => {
       const on = k >= place.km;
-      if (place.dibujo) {
-        place.dibujo.classList.toggle("v-tapado", chocan(runners, boxOf(numbersOf(place.dibujo, "data-ocupa"))));
-        place.dibujo.firstChild.firstChild.setAttribute("opacity", on ? 1 : 0.82);
-      }
+      place.dibujo.classList.toggle("v-tapado", chocan(runners, boxOf(numbersOf(place.dibujo, "data-ocupa"))));
+      place.dibujo.firstChild.firstChild.setAttribute("opacity", on ? 1 : 0.82);
       place.punto.setAttribute("fill", on ? "var(--accent)" : "var(--surface)");
       place.texto.classList.toggle("v-no", !on);
     });
@@ -583,11 +686,12 @@ const VIAJE_MAPA = (() => {
     if (!svg) return;
     const { C, ruta, km } = o;
     const total = ruta.km;
+    const u = o.u || 1;
     const raise = piesDe(o.k);
     // above the line, below the runners
     const tail = addNode(svg, "path", { class: "v-piquito", fill: "var(--ink)", opacity: 0.85 });
     const mark = addNode(svg, "circle", {
-      class: "v-marca", r: 6, fill: "var(--accent)", stroke: "var(--surface)", "stroke-width": 2.5,
+      class: "v-marca", r: 6 * u, fill: "var(--accent)", stroke: "var(--surface)", "stroke-width": 2.5 * u,
     });
     const places = paintedPlaces(svg);
     // names in sight go above the stick of the point, below the runners
@@ -600,9 +704,9 @@ const VIAJE_MAPA = (() => {
     const decorations = [...svg.querySelectorAll(".v-deco")].map((node) => [node, boxOf(numbersOf(node, "data-ocupa"))]);
     // what the runners take from their feet, and the spot where they end up still (null = above, hiding what they cover)
     const size = { ...o.cuerpo, y0: o.cuerpo.y0 + raise, y1: o.cuerpo.y1 + raise };
-    const obstacles = placeObstacles(places);
-    if (o.exploreBox) obstacles.push(o.exploreBox);
-    const spot = lugarLibre(C.en(km).q, size, raise, obstacles, o.muestras || []);
+    const obstacles = placeObstacles(places, u);
+    if (o.vb && o.vb.bt) obstacles.push({ x0: o.vb.x, x1: o.vb.x + o.vb.w, y0: o.vb.y - 1000, y1: o.vb.y + o.vb.bt });   // below the chips
+    const spot = lugarLibre(C.en(km).q, size, raise, obstacles, o.muestras || [], u, o.vb || null);
     if (spot && o.rep && o.cam && mapa.querySelectorAll) moveRepeatButtons(mapa, o.rep, o.cam, ocupa([spot.x, spot.y], size));
 
     /** Paints the runners at km `k`; `ms` = time of the run, `running`, `slide` (0..1) = how far into the final spot. */
@@ -610,6 +714,7 @@ const VIAJE_MAPA = (() => {
       const P = C.en(k).q;
       const anchor = ancla(P, o.cuerpo);
       const side = C.en(Math.min(k + 2, total)).q[0] >= C.en(Math.max(k - 2, 0)).q[0] ? 1 : -1;
+      if (o.sigue) o.sigue(P);   // the zoomed map goes with the runner (until the person moves it)
       mark.setAttribute("cx", P[0]);
       mark.setAttribute("cy", P[1]);
       // still at the goal: from above (where it ran) to the free spot; running or with no free spot, above as always
@@ -619,7 +724,7 @@ const VIAJE_MAPA = (() => {
       const bob = running ? Math.abs(Math.sin(ms / 95)) * 2.5 : 0;
       const sy = P[1] - raise - bob + (spot ? (spot.y - top) * settled : 0);
       const stayed = Math.abs(sx - anchor[0]) < 0.5 && Math.abs(sy - top) < 0.5;
-      paintTail(tail, { P, sx, sy, anchorX: anchor[0], raise, o, size, aside: !(stayed || running || !spot) });
+      paintTail(tail, { P, sx, sy, anchorX: anchor[0], raise, o, size, u, aside: !(stayed || running || !spot) });
       squad.coloca(sx, sy, o.k, side);
       squad.pose(running ? "corre" : k >= total ? "festeja" : "quieto", running ? ms / 95 : 0);
       paintUnder(ocupa([sx, sy], size), k, decorations, places);
@@ -660,7 +765,7 @@ const VIAJE_MAPA = (() => {
     function scene() {
       const t = Math.min(Math.max((ms - ESPERA) / CARRERA, 0), 1);   // progress of the run
       const k = t >= 1 ? km : from + (km - from) * suave(t);
-      walked.innerHTML = hechoSVG(C, k, o.tramos);
+      walked.innerHTML = hechoSVG(C, k, o.tramos, u);
       paint(k, ms, t > 0 && t < 1, t >= 1 ? suave(Math.min((ms - ESPERA - CARRERA) / DESLIZA, 1)) : 0);
       steps.forEach((step) => {
         if (k < step.km || passed.has(step)) return;
@@ -855,12 +960,39 @@ const VIAJE_MAPA = (() => {
     });
   }
 
+  /** Dragging the zoomed map with a finger (pointer events): free or only sideways (`g.eje`), without leaving `g.lim`. A short tap does
+   *  not move it. */
+  function arrastre(svg, g) {
+    let start = null;
+    svg.addEventListener("pointerdown", (e) => {
+      if (!e.button) start = { x: e.clientX, y: e.clientY, vx: g.vb.x, vy: g.vb.y, id: e.pointerId, moving: false };
+    });
+    svg.addEventListener("pointermove", (e) => {
+      if (!start || e.pointerId !== start.id) return;
+      const dx = e.clientX - start.x;
+      const dy = e.clientY - start.y;
+      if (!start.moving) {
+        if (Math.hypot(dx, dy) < 6) return;
+        start.moving = true;
+        g.movido = true;
+        if (svg.setPointerCapture) {
+          try {
+            svg.setPointerCapture(e.pointerId);
+          } catch (x) { /* no capture: it goes on through the svg */ }
+        }
+      }
+      const perPixel = g.vb.w / (svg.clientWidth || W);
+      ponerVB(svg, g.vb, g.lim, start.vx - dx * perPixel + g.vb.w / 2, start.vy - dy * perPixel + g.vb.h / 2, g.eje);
+    });
+    ["pointerup", "pointercancel"].forEach((type) => svg.addEventListener(type, () => { start = null; }));
+  }
+
   /** Before the screen is replaced: cancels whatever is moving. */
   const soltarCorredor = (root) => root.querySelectorAll(".v-mapa").forEach((m) => {
     if (m.parar) m.parar();
   });
 
   // used by viaje_pasaporte.js and viaje.js
-  return { W, DECO, alReves, azar, camino, cat, cuerpoDe, dd, deSentido, dentro, desdeDe, esc, hechoSVG, leerKm, llaveKm,
-    lugarLibre, mapaSVG, piesDe, ponerCorredor, rutaAlReves, soltarCorredor, suave, toqueNombre };
+  return { W, arrastre, camino, cuerpoDe, deSentido, desdeDe, esc, leerKm, llaveKm, lugarLibre, mapaSVG, piesDe, ponerCorredor,
+    ponerVB, rutaAlReves, soltarCorredor, suave, toqueNombre, zoomDe };
 })();

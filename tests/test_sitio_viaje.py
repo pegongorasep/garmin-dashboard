@@ -111,7 +111,7 @@ globalThis.fetch = async (url, o) => { posts.push([url, Object.fromEntries(o.bod
 const espera = () => new Promise((ok) => setTimeout(ok, 0));
 const raiz = new Nodo("div");
 const el = (id) => raiz.querySelector("#" + id);
-const foto = () => ({ rutas: raiz.querySelectorAll(".v-ruta").length, accion: !!el("v-accion"),
+const foto = () => ({ rutas: raiz.querySelectorAll(".v-ruta").length, accion: !!el("v-accion"), zoom: !!el("v-zoom"),
   mas: !!el("v-mas"), paneles: raiz.querySelectorAll(".v-panel").length, titulo: raiz.querySelectorAll("h2").length, sub: raiz.querySelectorAll("p").length });
 const abandonar = (si) => { el("v-mas").toca("click"); el("v-abandonar").toca("click");
   const dl = document.body.hijos.at(-1); dl.querySelector(".botones").hijos[si ? 0 : 1].toca("click"); };
@@ -153,14 +153,14 @@ const cancelo = [foto(), foco, posts.length];
   console.log(JSON.stringify({ antes, menu, cerrado, cancelo, fallo, sin, mirando, posts }));
 })();
 """)
-    solo = {"rutas": 0, "accion": False, "mas": True, "paneles": 1, "titulo": 0}
+    solo = {"rutas": 0, "accion": False, "zoom": True, "mas": True, "paneles": 1, "titulo": 0}
     assert {k: val for k, val in r["antes"].items() if k != "sub"} == solo
     assert r["menu"] == [False, "true", "menu", "v-abandonar"] and r["cerrado"] == [True, "false", "v-mas"]
     assert r["cancelo"] == [r["antes"], "v-mas", 0]
     assert r["fallo"][1] == "v-mas" and r["fallo"][2] and r["fallo"][0]["mas"]
     sin, foco, texto = r["sin"]
     n = len(v.cargar("yucatan")["rutas"])
-    assert sin["rutas"] == n == sin["paneles"] and sin["accion"] and not sin["mas"] and sin["titulo"] == 1
+    assert sin["rutas"] == n == sin["paneles"] and sin["accion"] and sin["zoom"] and not sin["mas"] and sin["titulo"] == 1
     assert foco == "v-fila-izamal" and texto == "seguir_esta"
     assert r["mirando"] == [sin, "empezar_esta", 2]   # mirar otra ruta no guarda ni cambia la tarjeta
     assert r["posts"][:2] == [["/api/viaje/abandonar", {"csrf": "c", "ruta": "izamal"}]] * 2
@@ -182,7 +182,7 @@ respuesta = { ...suelto, puede_elegir: true };
 abandonar(true);
 setTimeout(() => console.log(JSON.stringify({ miembro, miembroSin, admin, sin: foto(), avisos, posts })), 0);
 """)
-    assert not r["miembro"]["mas"] and r["miembro"]["rutas"] == 0 and not r["miembro"]["accion"]
+    assert not r["miembro"]["mas"] and r["miembro"]["rutas"] == 0 and not r["miembro"]["accion"] and r["miembro"]["zoom"]
     assert r["miembroSin"]["rutas"] > 1 and not r["miembroSin"]["accion"] and not r["miembroSin"]["mas"]
     assert r["admin"]["mas"] and r["admin"]["rutas"] == 0 and r["sin"]["rutas"] > 1 and r["sin"]["accion"] and not r["sin"]["mas"]
     assert r["avisos"] == 1 and r["posts"] == [["/api/grupos/3/viaje/abandonar", {"csrf": "c", "ruta": "izamal"}]]
@@ -194,7 +194,7 @@ def test_sin_empezar_la_fila_con_boton_y_sin_menu():
 VIAJE.pintar(raiz, d, {});
 console.log(JSON.stringify([foto(), el("v-accion").textContent]));
 """, estado="sin_empezar", ruta=None)
-    assert r[0]["rutas"] > 1 and r[0]["accion"] and not r[0]["mas"] and r[1] == "empezar"
+    assert r[0]["rutas"] > 1 and r[0]["accion"] and r[0]["zoom"] and not r[0]["mas"] and r[1] == "empezar"
 
 
 @con_node
@@ -258,7 +258,7 @@ def test_el_corredor_se_pide_solo_al_abrir_tu_viaje_y_sin_colores_sueltos():
     assert 'id="dif-vestuario-js" href="vestuario.js"' in indice and '<script src="vestuario.js"' not in indice
     assert 'id="dif-escenas-js" href="escenas.js"' in indice and '<script src="escenas.js"' not in indice
     assert "escenas.js" in ESTATICOS_SITE and indice.index("dif-vestuario-js") < indice.index("dif-corredor-js") < indice.index("dif-escenas-js") < indice.index("dif-viaje-js")
-    for nombre in ("vestuario.js", "corredor.js", "viaje_dibujos.js", "viaje_hoy.js", "escenas.js", "escenas_yucatan.js", "escenas_holanda.js", "escenas_camino_primitivo.js", "mapa_camara.js", "viaje_mapa.js", "viaje_pasaporte.js", "mapa_explorar.js", "viaje.js"):
+    for nombre in ("vestuario.js", "corredor.js", "viaje_dibujos.js", "viaje_hoy.js", "escenas.js", "escenas_yucatan.js", "escenas_holanda.js", "escenas_camino_primitivo.js", "mapa_camara.js", "viaje_mapa.js", "viaje_pasaporte.js", "viaje.js"):
         assert not re.search(r"#[0-9a-fA-F]{6}\b|\brgba?\(", (SITE / nombre).read_text(encoding="utf-8")), nombre
 
 
@@ -877,7 +877,7 @@ const una = async (...rotos) => { pedidos = []; falla = new Set(rotos); delete d
     r = subprocess.run(["node", "-"], input=js, capture_output=True, text=True)
     assert r.returncode == 0, r.stderr[-1500:]
     bien, sin_fondos, sin_reproductor = json.loads(r.stdout)
-    todos = ["dif-vestuario-js", "dif-corredor-js", "dif-viaje-dibujos-js", "dif-escenas-js", "dif-escenas-yucatan-js", "dif-escenas-holanda-js", "dif-escenas-camino-primitivo-js", "dif-mapa-camara-js", "dif-viaje-mapa-js", "dif-viaje-pasaporte-js", "dif-mapa-explorar-js", "dif-viaje-js"]
+    todos = ["dif-vestuario-js", "dif-corredor-js", "dif-viaje-dibujos-js", "dif-escenas-js", "dif-escenas-yucatan-js", "dif-escenas-holanda-js", "dif-escenas-camino-primitivo-js", "dif-mapa-camara-js", "dif-viaje-mapa-js", "dif-viaje-pasaporte-js", "dif-viaje-js"]
     assert bien == [True, todos] and sin_fondos == [True, todos] and sin_reproductor == [False, todos[:4]]
     indice = (SITE / "index.html").read_text(encoding="utf-8")
     assert 'id="dif-escenas-yucatan-js" href="escenas_yucatan.js"' in indice and '<script src="escenas_yucatan.js"' not in indice
@@ -994,7 +994,7 @@ def test_en_el_regreso_lo_recorrido_sale_del_destino_y_avanza_sobre_la_misma_cur
     rutas = [(p, r) for p in v.PAISES for r in v.cargar(p)["rutas"] if r["paradas"][-1]["id"] != v.cargar(p)["inicio"]["id"]]
     casos = [{"r": _ruta(r), "ini": _mapa(v.cargar(p))["inicio"]} for p, r in rutas]
     fuente = "".join((SITE / f).read_text(encoding="utf-8") for f in ("viaje_dibujos.js", "viaje_mapa.js", "viaje_pasaporte.js", "viaje.js"))
-    fuente = fuente.replace("  return { W, DECO,", "  return { proy, W, DECO,")
+    fuente = fuente.replace("  return { W, arrastre,", "  return { alReves, proy, W, arrastre,")
     js = fuente + f"""
 console.log(JSON.stringify({json.dumps(casos)}.map((c) => {{
   const pr = VIAJE_MAPA.proy([[c.ini.lon, c.ini.lat], ...c.r.paradas.map((s) => [s.lon, s.lat])], c.ini.lat, 66, 84, 50);

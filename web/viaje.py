@@ -92,8 +92,7 @@ def gemelas(pais: dict) -> dict:
 
 def _mapa(pais: dict) -> dict:
     return {"inicio": {k: pais["inicio"][k] for k in ("nombre", "nombre_en", "lon", "lat", "dibujo")},   # sin el id del lugar
-            "costa": pais["costa"], "agua": pais["agua"], "isla": pais["isla"], "deco": pais["deco"], "mar": pais["mar"],
-            "land_beyond": pais["land_beyond"]}
+            "costa": pais["costa"], "agua": pais["agua"], "isla": pais["isla"], "deco": pais["deco"], "mar": pais["mar"]}
 
 
 def _life(pais: dict, hoy: date) -> dict:
@@ -133,9 +132,8 @@ def _en_mapa(request: Request, pais: dict, ruta: dict, vista: dict, sentido: str
     """Lo que una vista personal agrega: su título y dónde va el corredor en el mapa (siempre sobre el trazo de ida)."""
     pos, mira = v.corredor(pais["inicio"], ruta, vista["km"], sentido)
     titulo = _t(request, "viaje.regreso_a", inicio=pais["inicio"]["nombre"]) if sentido == "regreso" else ruta["nombre"]
-    nombres = v.nombres_visibles(ruta, vista["km"], sentido)
-    return {**vista, "titulo": titulo, "pos": pos, "mira": mira, "nombres": nombres, **v.dibujos_foto(pais["inicio"], ruta, nombres, sentido),
-            "datos": _datos_lugares(request, pais, ruta, vista["km"], sentido)}
+    return {**vista, "titulo": titulo, "pos": pos, "mira": mira, "nombres": v.nombres_visibles(ruta, vista["km"], sentido),
+            "cerca": v.abre_cerca(pais["inicio"], ruta), "datos": _datos_lugares(request, pais, ruta, vista["km"], sentido)}
 
 
 def _veces(request: Request, ruta: dict | None, pais: dict, idas: int, regresos: int) -> dict:

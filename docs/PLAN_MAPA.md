@@ -1,5 +1,7 @@
 # Plan: mapa vivo (piloto: Yucatán) — 2026-12-21
 
+**2026-12-22: explorer and zoom discarded by Pedro after trying them; the map stays as before, with tap reactions (phases P1–P4).**
+
 Pedido de Pedro: que el mapa de Tu viaje sea más grande, explorable y divertido, «que esté vivo»; que se pueda acercar y
 alejar; que haya cosas que se mueven (flamenco, lancha, jaguar) y que al tocarlas salga un dato curioso; algún easter
 egg; y arreglar de una vez que el zoom «a veces es de una manera y a veces de otra». Sin volverlo complicado.

@@ -131,7 +131,7 @@ def test_sin_empezar_lista_blanca_y_puede_elegir(m):
                                    "en_curso", "detalle", "vista", "escenas", "escenas_regreso", "regreso_km", "regreso_pct", "sentido", "puede_regreso",
                                    "sentidos", "version", "versiones"}
     assert set(a["rutas"][0]["vista"]) == {"km", "pct", "resumen", "linea", "mini", "mapa_alt", "personas", "otros", "peloton",
-                                           "titulo", "pos", "mira", "nombres", "chicos", "sin_dibujo", "datos"}
+                                           "titulo", "pos", "mira", "nombres", "cerca", "datos"}
     assert set(a["rutas"][0]["vista"]["peloton"]) == {"corredores", "mas_mapa", "mas"}
 
 
