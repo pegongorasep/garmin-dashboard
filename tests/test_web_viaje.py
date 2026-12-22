@@ -285,7 +285,8 @@ def test_sin_empezar_lista_blanca_exacta_y_sin_datos_privados(web_ctx):
     assert {x["id"] for x in d["rutas"]} == {"progreso", "izamal", "chichen", "campeche", "cancun"}
     assert all(set(x) == CLAVES_FILA for x in d["rutas"])
     assert all(set(x) == {"nombre", "lon", "lat", "km", "dibujo"} for x in d["rutas"][0]["paradas"])
-    assert set(d["mapa"]) == {"inicio", "costa", "agua", "isla", "deco", "mar", "land_beyond"} and d["recomendada"] in {x["id"] for x in d["rutas"]}
+    assert set(d["mapa"]) == {"inicio", "costa", "agua", "isla", "deco", "mar", "land_beyond", "vida", "vida_total"} and d["recomendada"] in {x["id"] for x in d["rutas"]}
+    assert d["mapa"]["vida_total"] == len(d["mapa"]["vida"]) and all("id" not in x and "escondites" not in x for x in d["mapa"]["vida"])
     texto = r.text
     assert not re.search(r"\d{4}-\d{2}-\d{2}", texto) and "secreto" not in texto and "activityName" not in texto
     assert sum(x["recomendada"] for x in d["rutas"]) == 1
@@ -464,6 +465,7 @@ def test_holanda_en_ingles_sale_con_nombres_en_ingles(web_ctx):
     cl.cookies.set("idioma", "en")
     h = cl.get("/api/viaje?pais=holanda").json()
     assert h["pais"]["nombre"] == "The Netherlands" and h["pais"]["corto"] == "Holland" and h["mapa"]["inicio"]["nombre"] == "The Hague"
+    assert "vida" not in h["mapa"] and "vida_total" not in h["mapa"]
     por = {r["id"]: r for r in h["rutas"]}
     assert por["amsterdam"]["nombre"] == "Amsterdam" and por["amsterdam"]["paradas"][-1]["nombre"] == "Amsterdam" and por["amsterdam"]["dato"] == "Its canals add up to about 100 km."
     assert por["kinderdijk"]["paradas"][1]["nombre"] == "Rotterdam"

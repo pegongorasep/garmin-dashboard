@@ -15,7 +15,7 @@ land_beyond: [[[-92.6, 18.45], [-94.5, 18.15], [-95.8, 18.75], [-96.2, 19.3], [-
 agua: null
 isla: [-86.92, 20.42, 0.1, 0.24]
 deco: [ceiba, agave]
-mar: [flamenco, lancha]
+mar: [gaviota, gaviota]
 tipo: region
 rutas:
   - id: progreso
@@ -95,3 +95,190 @@ grupo:
       - [merida, Mérida, -89.61, 20.96, 600, merida]
     dato: Le dieron la vuelta completa.
     dato_en: You went all the way around.
+
+# Map life (docs/PLAN_MAPA.md): hand-placed things with a curious fact. `dibujo` = its drawing; `nivel` 1-3 = from which zoom it shows.
+# Position: `lugar: [lon, lat]` (with `en: tierra|mar`), `sobre: <place id>` (stands on that route place and replaces its drawing) or
+# `escondites` (3 spots, one per day). Nothing may be closer than 40/25/12 km (level 1/2/3) to another thing or (unless `sobre`) to a route place.
+# Over each item, the public source(s) its fact was checked against (2026-12).
+vida:
+  # https://sciencenotes.org/why-are-flamingos-pink-the-science-of-the-color-and-amazing-facts/
+  - {dibujo: flamingos, nivel: 1, lugar: [-90.33, 20.82], en: tierra, reaccion: fly,
+     nombre: "Flamencos de Celestún", nombre_en: "Celestún flamingos",
+     dato: "Son rosas por lo que comen: algas y camarones diminutos.",
+     dato_en: "They are pink because of what they eat: algae and tiny shrimp."}
+  # https://lugares.inah.gob.mx/en/node/4335
+  - {dibujo: kukulkan, nivel: 1, sobre: chichen_itza, reaccion: glow,
+     nombre: "Pirámide de Kukulcán", nombre_en: "Pyramid of Kukulcán",
+     dato: "En los equinoccios, la sombra dibuja una serpiente que parece bajar por la escalera.",
+     dato_en: "At the equinoxes, the shadow draws a serpent that seems to slide down the stairs."}
+  # https://wwf.org.uk/node/346
+  - {dibujo: jaguar, nivel: 1, lugar: [-89.0, 18.45], en: tierra, reaccion: jump,
+     nombre: "Jaguar de Calakmul", nombre_en: "Calakmul jaguar",
+     dato: "Es el felino más grande de América, y es muy buen nadador.",
+     dato_en: "It is the largest cat in the Americas, and a great swimmer."}
+  # https://pulitzercenter.org/node/31276
+  - {dibujo: boat, nivel: 1, lugar: [-89.0, 21.82], en: mar, reaccion: jump,
+     nombre: "Lancha pulpera", nombre_en: "Octopus boat",
+     dato: "Aquí se pesca el pulpo maya, propio de las aguas de la península.",
+     dato_en: "Fishers here catch the Maya octopus, native to these waters."}
+  # https://oceanexplorer.noaa.gov/explorations/11maya/logs/oct14/oct14.html
+  - {dibujo: whaleshark, nivel: 1, lugar: [-87.3, 21.93], en: mar, reaccion: wiggle,
+     nombre: "Tiburón ballena de Holbox", nombre_en: "Holbox whale shark",
+     dato: "Es el pez más grande del mundo y come sobre todo plancton.",
+     dato_en: "It is the biggest fish in the world and eats mostly plankton."}
+  # https://whc.unesco.org/es/list/895
+  - {dibujo: pirates, nivel: 1, lugar: [-91.25, 20.35], en: mar, reaccion: wiggle,
+     nombre: "Barco pirata", nombre_en: "Pirate ship",
+     dato: "Los piratas atacaron Campeche muchas veces en la época colonial.",
+     dato_en: "Pirates attacked Campeche many times in colonial days."}
+  # https://lugares.inah.gob.mx/en/node/5545
+  - {dibujo: tulum, nivel: 1, sobre: tulum, reaccion: glow,
+     nombre: "Tulum", nombre_en: "Tulum",
+     dato: "Una ciudad maya amurallada, sobre un acantilado frente al Caribe.",
+     dato_en: "A walled Maya city on a cliff above the Caribbean."}
+  # https://www.mexicodesconocido.com.mx/atractivos-laguna-de-bacalar.html
+  - {dibujo: bacalar, nivel: 1, sobre: bacalar, reaccion: wiggle,
+     nombre: "Laguna de Bacalar", nombre_en: "Bacalar lagoon",
+     dato: "Le dicen la laguna de los siete colores.",
+     dato_en: "People call it the lagoon of seven colors."}
+  # https://www.yucatan.com.mx/merida/2025/07/15/el-verdadero-origen-de-las-marquesitas-yucatecas-quien-las-creo.html
+  - {dibujo: merida, nivel: 2, sobre: merida, reaccion: jump,
+     nombre: "Marquesitas de Mérida", nombre_en: "Mérida marquesitas",
+     dato: "La marquesita nació en Mérida: crujiente y con queso de bola.",
+     dato_en: "The marquesita was born in Mérida: crunchy, with Edam cheese."}
+  # https://escapadas.mexicodesconocido.com.mx/el-muelle-mas-grande-del-mundo-esta-en-mexico/
+  # https://www.posta.com.mx/yucatan/esta-es-la-razon-por-la-que-yucatan-tiene-el-muelle-mas-largo-del-mundo/vl2091963
+  - {dibujo: pier, nivel: 2, sobre: progreso, reaccion: wiggle,
+     nombre: "Muelle de Progreso", nombre_en: "Progreso pier",
+     dato: "Se mete más de 6 kilómetros al mar porque el agua es muy poco profunda.",
+     dato_en: "It reaches more than 6 kilometers out to sea because the water is very shallow."}
+  # https://maya.nmai.si.edu/sites/default/files/resources/The Legend of the Dwarf and the Governor of Uxmal.pdf
+  # https://www.ebsco.com/research-starters/anthropology/pre-hispanic-town-uxmal
+  - {dibujo: uxmal, nivel: 2, sobre: uxmal, reaccion: glow,
+     nombre: "Pirámide del Adivino", nombre_en: "Pyramid of the Magician",
+     dato: "Cuenta la leyenda que un enano la levantó en una sola noche.",
+     dato_en: "Legend says a dwarf built it in a single night."}
+  # https://whc.unesco.org/es/list/895
+  - {dibujo: campeche, nivel: 2, sobre: campeche, reaccion: jump,
+     nombre: "Campeche amurallada", nombre_en: "Walled Campeche",
+     dato: "Sus murallas y baluartes la defendían de los piratas.",
+     dato_en: "Its walls and bastions defended it from pirates."}
+  # https://mexiconewsdaily.com/yucatan-peninsula/the-history-of-cancun-how-mexico-built-a-paradise-from-scratch
+  - {dibujo: cancun, nivel: 2, sobre: cancun, reaccion: jump,
+     nombre: "Cancún", nombre_en: "Cancun",
+     dato: "Se planeó desde cero como destino turístico, hacia 1970.",
+     dato_en: "It was planned from scratch as a resort around 1970."}
+  # https://www.yucatan.com.mx/yucatan/2023/08/03/izamal-ciudad-amarilla-de-yucatan-a-que-debe-su-color-423046.html
+  - {dibujo: izamal, nivel: 2, sobre: izamal, reaccion: glow,
+     nombre: "Izamal", nombre_en: "Izamal",
+     dato: "Le dicen la Ciudad Amarilla por el color de sus fachadas.",
+     dato_en: "It is called the Yellow City for the color of its walls."}
+  # https://coral.org/where-we-work/western-caribbean/mexico/cozumel/
+  - {dibujo: reef, nivel: 2, lugar: [-86.5, 20.35], en: mar, reaccion: wiggle,
+     nombre: "Arrecife de Cozumel", nombre_en: "Cozumel reef",
+     dato: "Es parte del segundo arrecife de barrera más grande del mundo.",
+     dato_en: "It is part of the second largest barrier reef in the world."}
+  # https://en.wikipedia.org/wiki/Calakmul
+  - {dibujo: calakmul, nivel: 2, lugar: [-89.81, 18.11], en: tierra, reaccion: glow,
+     nombre: "Calakmul", nombre_en: "Calakmul",
+     dato: "Fue una de las grandes ciudades mayas, rival de Tikal.",
+     dato_en: "It was one of the great Maya cities, a rival of Tikal."}
+  # https://revista.unaminternacional.unam.mx/en/nota/12/el-agua-bajo-nuestros-pies-karst-infraestructura-y-vulnerabilidad-hidrica
+  - {dibujo: cenote, nivel: 2, lugar: [-88.2, 20.37], en: tierra, reaccion: jump,
+     nombre: "Cenote de Valladolid", nombre_en: "Valladolid cenote",
+     dato: "En Yucatán casi no hay ríos a la vista: el agua corre bajo tierra.",
+     dato_en: "Yucatán has almost no rivers in sight: the water runs underground."}
+  # https://en.wikivoyage.org/wiki/Akumal
+  # https://www.barcelo.com/guia-turismo/es/mexico/riviera-maya/que-ver/akumal/
+  - {dibujo: turtle, nivel: 2, lugar: [-87.05, 20.2], en: mar, reaccion: wiggle,
+     nombre: "Tortuga de Akumal", nombre_en: "Akumal turtle",
+     dato: "Akumal significa «lugar de tortugas» en maya.",
+     dato_en: "Akumal means “place of turtles” in Maya."}
+  # https://www.proyectosmexico.gob.mx/wp-content/uploads/2022/11/Presentacio%CC%81n-11112022_T_Maya.pdf
+  - {dibujo: train, nivel: 2, lugar: [-88.75, 20.9], en: tierra, reaccion: jump,
+     nombre: "El trencito", nombre_en: "The little train",
+     dato: "El Tren Maya pasa por Mérida, Izamal, Chichén Itzá, Valladolid y Cancún.",
+     dato_en: "The Maya Train stops in Mérida, Izamal, Chichén Itzá, Valladolid and Cancun."}
+  # https://mexiconewsdaily.com/travel/las-coloradas-pink-pools-a-salt-companys-sustainable-initiative/
+  # https://backyardnature.net/mexnat/pink.htm
+  - {dibujo: coloradas, nivel: 2, lugar: [-87.99, 21.52], en: tierra, reaccion: wiggle,
+     nombre: "Las Coloradas", nombre_en: "Las Coloradas",
+     dato: "El agua se ve rosa por organismos diminutos que aguantan mucha sal.",
+     dato_en: "The water looks pink because of tiny organisms that can live in lots of salt."}
+  # https://www.nsf.gov/science-matters/moment-changed-earth
+  - {dibujo: chicxulub, nivel: 2, lugar: [-89.38, 21.36], en: mar, reaccion: jump, sorpresa: asteroide,
+     nombre: "Cráter de Chicxulub", nombre_en: "Chicxulub crater",
+     dato: "Aquí cayó, hace unos 66 millones de años, el asteroide ligado al fin de los dinosaurios.",
+     dato_en: "The asteroid linked to the end of the dinosaurs hit here about 66 million years ago."}
+  # https://mexiconewsdaily.com/yucatan-peninsula/henequen-the-tainted-history-of-yucatans-green-gold
+  # https://www.elfinanciero.com.mx/peninsula/henequen-oro-verde-de-yucatan-se-convierte-en-cuerdas-tela/
+  - {dibujo: hacienda, nivel: 3, lugar: [-89.73, 20.73], en: tierra, reaccion: wiggle,
+     nombre: "Hacienda henequenera", nombre_en: "Henequen hacienda",
+     dato: "Del henequén salían cuerdas y costales; le decían «oro verde».",
+     dato_en: "Henequen made rope and sacks; people called it “green gold”."}
+  # https://www.iksurfmag.com/travel-guides/americas/mexico/el-cuyo/
+  - {dibujo: kite, nivel: 3, lugar: [-87.68, 21.63], en: mar, reaccion: fly,
+     nombre: "Kitesurf en El Cuyo", nombre_en: "Kitesurfing at El Cuyo",
+     dato: "En esta costa hay muchos días de viento, ideales para el kitesurf.",
+     dato_en: "This coast gets lots of windy days, great for kitesurfing."}
+  # https://www.npr.org/2008/07/28/92926828/hear-them-roar-noisy-new-world-monkeys
+  - {dibujo: monkeys, nivel: 3, lugar: [-89.45, 19.0], en: tierra, reaccion: jump,
+     nombre: "Monos aulladores", nombre_en: "Howler monkeys",
+     dato: "Su rugido se oye a varios kilómetros en la selva.",
+     dato_en: "Their roar carries for several kilometers through the jungle."}
+  # https://rainforest-alliance.org/species/keel-billed-toucan
+  - {dibujo: toucan, nivel: 3, lugar: [-88.95, 19.35], en: tierra, reaccion: fly,
+     nombre: "Tucán", nombre_en: "Toucan",
+     dato: "Su pico es enorme pero muy ligero: por dentro está casi hueco.",
+     dato_en: "Its bill is huge but very light: it is mostly hollow."}
+  # https://en.wikipedia.org/wiki/Turquoise-browed_motmot
+  - {dibujo: toh, nivel: 3, lugar: [-87.98, 20.55], en: tierra, reaccion: fly,
+     nombre: "Pájaro toh", nombre_en: "Toh bird",
+     dato: "Cuando ve un peligro, mueve la cola como péndulo.",
+     dato_en: "When it spots danger, it swings its tail like a pendulum."}
+  # https://www.poresto.com/yucatan/2026/5/11/los-beneficios-de-dormir-en-hamaca-que-pocos-conocen-en-yucatan.html
+  - {dibujo: hammock, nivel: 3, lugar: [-87.75, 20.4], en: tierra, reaccion: wiggle,
+     nombre: "Hamaca", nombre_en: "Hammock",
+     dato: "En Yucatán mucha gente duerme en hamaca porque es muy fresca.",
+     dato_en: "Many people in Yucatán sleep in hammocks because they are cool."}
+  # https://en.wikipedia.org/wiki/Mesoamerican_world_tree
+  - {dibujo: ceiba, nivel: 3, lugar: [-89.3, 20.4], en: tierra, reaccion: wiggle,
+     nombre: "Ceiba", nombre_en: "Ceiba tree",
+     dato: "Para los mayas, la ceiba unía el cielo, la tierra y el inframundo.",
+     dato_en: "For the Maya, the ceiba joined the sky, the earth and the underworld."}
+  # https://en.wikipedia.com/wiki/Melipona_beecheii
+  # https://www.worldwildlife.org/news/stories/in-the-yucatan-stingless-bees-provide-sustainable-livelihoods-and-a-connection-to-mayan-culture/
+  - {dibujo: melipona, nivel: 3, lugar: [-88.15, 21.14], en: tierra, reaccion: wiggle,
+     nombre: "Abejas meliponas", nombre_en: "Melipona bees",
+     dato: "No tienen aguijón para picar, y los mayas las crían desde hace siglos.",
+     dato_en: "They have no stinger, and the Maya have raised them for centuries."}
+  # https://www.unotv.com/estados/yucatan/el-pib-la-tradicion-yucateca-que-se-cocina-bajo-tierra/
+  - {dibujo: pib, nivel: 3, lugar: [-89.95, 20.92], en: tierra, reaccion: jump,
+     nombre: "Pib", nombre_en: "Pib",
+     dato: "El pib o mucbipollo se cuece bajo tierra, sobre todo en Hanal Pixán.",
+     dato_en: "Pib, or mucbipollo, is cooked underground, above all for Hanal Pixán (Day of the Dead)."}
+  # https://www.excelsior.com.mx/recetas/prepara-cochinita-pibil-desde-cero-receta-tradicional-yucateca
+  - {dibujo: cochinita, nivel: 3, lugar: [-89.36, 21.13], en: tierra, reaccion: jump,
+     nombre: "Cochinita pibil", nombre_en: "Cochinita pibil",
+     dato: "Lleva achiote y se cuece envuelta en hoja de plátano.",
+     dato_en: "It is seasoned with achiote and cooked wrapped in banana leaf."}
+  # Ley de Transporte del Estado de Yucatán: https://tizimin.gob.mx/FRACCIONI/ACTUALIZACION/Ley de Transporte del Estado de Yucatán 29-07-2020.pdf
+  - {dibujo: tricycle, nivel: 3, lugar: [-89.22, 20.7], en: tierra, reaccion: jump,
+     nombre: "Tricitaxi", nombre_en: "Pedal taxi",
+     dato: "Es un triciclo que el chofer mueve pedaleando y lleva hasta tres pasajeros.",
+     dato_en: "It is a tricycle the driver pedals, with room for up to three passengers."}
+  # https://yucatantoday.com/en/blog/the-traditional-maya-house
+  - {dibujo: mayahouse, nivel: 3, lugar: [-88.0, 20.0], en: tierra, reaccion: glow,
+     nombre: "Casa maya", nombre_en: "Maya house",
+     dato: "Con techo de palma y forma ovalada, es fresca y aguanta el viento.",
+     dato_en: "With its palm roof and oval shape, it stays cool and stands up to the wind."}
+  # https://www.yucatan.com.mx/merida/2025/03/18/veletas-en-yucatan-aun-abastecen-de-agua-a-yucatan.html
+  - {dibujo: windpump, nivel: 3, lugar: [-89.75, 21.03], en: tierra, reaccion: wiggle,
+     nombre: "Veleta", nombre_en: "Windpump",
+     dato: "A Mérida le decían la ciudad de las veletas: había miles para sacar agua.",
+     dato_en: "Mérida was called the city of windpumps: thousands of them drew water."}
+  # https://ngenespanol.com/el-mundo/aluxes-los-seres-mitologicos-que-cuidan-la-milpa-y-la-selva
+  - {dibujo: alux, nivel: 3, escondites: [[-89.55, 20.22], [-88.55, 19.6], [-87.85, 20.9]], en: tierra, reaccion: jump, sorpresa: alux,
+     nombre: "¡Un alux!", nombre_en: "An alux!",
+     dato: "¡Encontraste al alux! Dicen que cuida la milpa y que le gusta hacer travesuras.",
+     dato_en: "You found the alux! They say it guards the cornfield and loves to play tricks."}

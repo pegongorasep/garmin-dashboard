@@ -13,14 +13,13 @@ const VIAJE_MAPA = (() => {
   const DECO = {
     ceiba: () => linea("M0 0V-9", "i8", 2.5) + c(0, -12, 7, "mata2") + c(-5, -9, 5, "mata") + c(5, -9, 5, "mata"),
     agave: () => linea("M0 0L-7 -7M0 0L-3 -10M0 0L3 -10M0 0L7 -7", "mata2", 2.5),
-    flamenco: () => linea("M0 0V-11M3 0V-11", "rosa", 1.3) + `<ellipse cx="3" cy="-14" rx="8" ry="5" fill="${col("rosa")}"/>`
-      + linea("M-3 -15Q-9 -18 -5 -23Q-2 -27 -6 -28", "rosa", 2.4),
     lancha: () => p("M-14 -5H14L9 2H-9Z", "i6") + p("M-8 -5V-10H3V-5Z", "i4"),
     tulipan: () => linea("M0 0V-9", "i7", 2) + p("M-4.5 -9Q-4.5 -18 0 -18Q4.5 -18 4.5 -9Q0 -6 -4.5 -9Z", "rosa")
       + p("M0 -3Q-6 -8 -10 -6Q-5 -2 0 -3Z", "mata2"),
     vaca: () => `<ellipse cx="0" cy="-9" rx="10" ry="5.5" fill="${col("i6")}"/>`
       + c(-11, -11, 3.6, "i6") + c(3, -10, 2.6, "i8") + c(-4, -7, 1.8, "i8") + linea("M-6 -4V0M6 -4V0", "i8", 2),
     horreo: () => r(-6, -5, 2, 5, "i1") + r(4, -5, 2, 5, "i1") + r(-8, -13, 16, 8, "i3") + p("M-10 -13L0 -20L10 -13Z", "i4"),
+    gaviota: () => linea("M-8 0q4 -6 8 0q4 -6 8 0", "i6", 1.8),
     pesquero: () => p("M-12 -1H12L8 5H-8Z", "i4") + r(-4, -9, 6, 8, "i6") + linea("M5 -1V-14", "i8", 1.5),
     velero: () => p("M-12 -1H12L8 5H-8Z", "i8") + linea("M0 -1V-23", "i8", 1.6) + p("M2 -22V-4H13Z", "i6") + p("M-2 -19V-4H-10Z", "i6"),
   };

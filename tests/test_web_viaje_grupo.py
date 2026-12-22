@@ -126,6 +126,7 @@ def test_sin_empezar_lista_blanca_y_puede_elegir(m):
     ids = [r["id"] for r in a["rutas"]]
     assert ids[:3] == ["cancun", "bacalar", "vuelta"] and "progreso" in ids and len(ids) == len(set(ids))   # de grupo y personales, sin repetir
     assert a["textos"]["ritmo"] != b["textos"]["ritmo"]
+    assert a["mapa"]["vida_total"] == len(a["mapa"]["vida"]) > 0
     assert set(a["rutas"][0]) == {"id", "nombre", "km", "dato", "dibujo", "paradas", "base", "caminata", "avance_km", "pct", "hecha", "recomendada",
                                    "en_curso", "detalle", "vista", "escenas", "escenas_regreso", "regreso_km", "regreso_pct", "sentido", "puede_regreso",
                                    "sentidos", "version", "versiones"}

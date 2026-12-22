@@ -96,6 +96,12 @@ def _mapa(pais: dict) -> dict:
             "land_beyond": pais["land_beyond"]}
 
 
+def _life(pais: dict, hoy: date) -> dict:
+    """`mapa.vida` of the person's day and how many there are; a country without `vida` sends neither key."""
+    life = datos_viaje.vida_del_dia(pais, hoy)
+    return {"vida": life, "vida_total": len(life)} if life else {}
+
+
 def _fecha(request: Request, d: date) -> str:
     """«28 nov 2026» / «Nov 28, 2026»: la fecha de un sello, ya escrita por Python."""
     meses = i18n.t("motor.meses_cortos", request.state.idioma).split(",")
@@ -414,7 +420,7 @@ def filas_viaje(request: Request, *, pais: dict, rutas: list, ruta: dict | None,
 
 
 def respuesta_viaje(*, pais_id: str, pais: dict, idioma: str, estado: str, previa: bool, ruta: dict | None, rv: dict | None, av: dict | None,
-                    sentido: str, textos: dict, filas: list[dict], version: str = "correr") -> dict:
+                    sentido: str, textos: dict, filas: list[dict], hoy: date, version: str = "correr") -> dict:
     """Lo que comparten `/api/viaje` y `/api/grupos/{gid}/viaje`; cada `armar` le agrega lo suyo. `version` (`correr` | `caminar`): la de la ruta
     en curso o la última (la que traen las filas) y con qué se abre el selector; `puede_version`: se puede elegir al empezar (nunca en camino ni al mirar)."""
     fila = next((x for x in filas if ruta and x["id"] == ruta["id"]), None)
@@ -424,7 +430,7 @@ def respuesta_viaje(*, pais_id: str, pais: dict, idioma: str, estado: str, previ
             "pais": {"id": pais_id, "nombre": pais["nombre"], "corto": pais["corto"], "variante": datos_viaje.variante_de(pais, idioma)},
             "paises": [{"id": p, "corto": datos_viaje.cargar(p, idioma)["corto"]} for p in datos_viaje.PAISES], "previa": previa,
             "version": version, "puede_version": estado != "en_camino" and not textos.get("mirando"),
-            "mapa": _mapa(pais), "ruta": en_ruta, "km": av["km"] if av else 0.0, "pct": av["pct"] if av else 0.0,
+            "mapa": _mapa(pais) | _life(pais, hoy), "ruta": en_ruta, "km": av["km"] if av else 0.0, "pct": av["pct"] if av else 0.0,
             "faltan": av["faltan"] if av else 0.0, "textos": textos, "rutas": filas}
 
 
@@ -482,7 +488,7 @@ def armar(db: Session, request: Request, usuario: Usuario, pais_id: str | None =
                         escenas_en=inscritas, de_regreso=de_regreso, g=False)
     viste, completas = vestuario.de_zonas_completo(db, usuario.id, datos_viaje.PAISES)   # lo que lleva en cada zona: una sola consulta, también para el pasaporte
     respuesta = {**respuesta_viaje(pais_id=pais_id, pais=pais, idioma=idioma, estado=estado, previa=previa, ruta=ruta, rv=rv, av=av, sentido=sentido,
-                                   textos=textos, filas=filas, version=version),
+                                   textos=textos, filas=filas, hoy=hoy, version=version),
                  "sobrante": sobrante, "parada": parada, "siguiente": siguiente, "recomendada": recomendada,
                  "pasaporte": pasaporte(db, request, usuario, hoy=hoy, inscritas=inscritas, de_regreso=de_regreso, viste=viste, completas=completas), "foto": perfil.urls_foto(db, [usuario.id]).get(usuario.id),
                  "reloj": usuario.id in tubo.con_reloj(db, [usuario.id])}

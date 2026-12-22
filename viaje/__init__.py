@@ -1,6 +1,8 @@
 """Rutas de «Tu viaje» como datos: `viaje/<pais>.yaml`. Agregar una ruta = editar ese archivo (y su prueba de distancias).
 Cada lugar (paradas y ciudad de salida) lleva un `id` fijo: el mismo en todas las rutas; nunca se cambia (está en la base)."""
+import math
 import re
+from datetime import date
 from pathlib import Path
 
 import yaml
@@ -93,6 +95,121 @@ def derivar_caminata(ruta: dict) -> dict:
             "paradas": [{**p, "km": float(k), "km_base": p["km"]} for p, k in zip(ruta["paradas"], kms)]}
 
 
+# ---- Map life (docs/PLAN_MAPA.md): `vida` in the country's yaml, hand-placed things with a curious fact ----
+LIFE_MIN_KM = {1: 40.0, 2: 25.0, 3: 12.0}   # by level: nothing else (another thing or a route place) may be closer than this
+LIFE_REACTIONS = ("jump", "wiggle", "fly", "glow")
+LIFE_SURPRISES = ("alux", "asteroide")
+LIFE_HIDEOUTS = 3   # the alux moves between these, one per day
+KM_PER_DEGREE = 111.32
+
+
+def km_between(a: tuple, b: tuple) -> float:
+    """Flat-earth distance in km between two (lon, lat) points; good enough inside one country."""
+    squeeze = math.cos(math.radians((a[1] + b[1]) / 2))
+    return math.hypot((a[0] - b[0]) * squeeze, a[1] - b[1]) * KM_PER_DEGREE
+
+
+def _inside(point: tuple, polygon: list) -> bool:
+    x, y = point
+    inside = False
+    for (x0, y0), (x1, y1) in zip(polygon, polygon[1:] + polygon[:1]):
+        if (y0 > y) != (y1 > y) and x < x0 + (y - y0) / (y1 - y0) * (x1 - x0):
+            inside = not inside
+    return inside
+
+
+def on_land(pais: dict, lon: float, lat: float) -> bool:
+    """Is the point on the country's land (coast, land beyond the photo or island, and not on inner water)?"""
+    if pais["agua"] and _inside((lon, lat), pais["agua"]):
+        return False
+    if pais["isla"]:
+        cx, cy, rx, ry = pais["isla"]
+        if ((lon - cx) / rx) ** 2 + ((lat - cy) / ry) ** 2 <= 1:
+            return True
+    return any(_inside((lon, lat), polygon) for polygon in [pais["costa"], *pais["land_beyond"]] if polygon)
+
+
+def _point(x, donde: str) -> tuple:
+    if not isinstance(x, (list, tuple)) or len(x) != 2 or not all(isinstance(n, (int, float)) and not isinstance(n, bool) for n in x):
+        raise ViajeError(f"{donde}: cada posición es [longitud, latitud]")
+    return float(x[0]), float(x[1])
+
+
+def _life_item(item, places: dict, donde: str) -> dict:
+    if not isinstance(item, dict):
+        raise ViajeError(f"{donde}: cada cosa de `vida` es un mapa")
+    drawing = item.get("dibujo")
+    donde = f"{donde}/{drawing}"
+    for key in ("dibujo", "nombre", "nombre_en", "dato", "dato_en"):
+        if not isinstance(item.get(key), str) or not item[key].strip():
+            raise ViajeError(f"{donde}: falta «{key}»")
+    level = item.get("nivel")
+    if level not in LIFE_MIN_KM:
+        raise ViajeError(f"{donde}: nivel debe ser 1, 2 o 3")
+    if item.get("reaccion") not in (None, *LIFE_REACTIONS):
+        raise ViajeError(f"{donde}: reacción «{item['reaccion']}» desconocida")
+    if item.get("sorpresa") not in (None, *LIFE_SURPRISES):
+        raise ViajeError(f"{donde}: sorpresa «{item['sorpresa']}» desconocida")
+    out = {k: item[k] for k in ("dibujo", "nombre", "nombre_en", "dato", "dato_en", "nivel", "reaccion", "sorpresa") if item.get(k)}
+    if sum(k in item for k in ("lugar", "sobre", "escondites")) != 1:
+        raise ViajeError(f"{donde}: lleva una sola de `lugar`, `sobre` o `escondites`")
+    if "sobre" in item:   # it stands on a route place and takes the place of its drawing
+        if item["sobre"] not in places:
+            raise ViajeError(f"{donde}: el lugar «{item['sobre']}» no existe")
+        out["sobre"] = item["sobre"]
+        out["puntos"] = [places[item["sobre"]]]
+    elif "escondites" in item:
+        spots = item["escondites"]
+        if not isinstance(spots, list) or len(spots) != LIFE_HIDEOUTS:
+            raise ViajeError(f"{donde}: son {LIFE_HIDEOUTS} escondites")
+        out["puntos"] = [_point(x, donde) for x in spots]
+    else:
+        out["puntos"] = [_point(item["lugar"], donde)]
+    if "sobre" not in item:
+        if item.get("en") not in ("tierra", "mar"):
+            raise ViajeError(f"{donde}: `en` debe ser tierra o mar")
+        out["en"] = item["en"]
+    return out
+
+
+def _life(crudo: list, pais: dict) -> list:
+    """The country's `vida`, validated: known places, on land or sea as declared, and far enough from each other and from route places."""
+    donde = f"{pais['pais']}.vida"
+    places: dict = {pais["inicio"]["id"]: (pais["inicio"]["lon"], pais["inicio"]["lat"])}
+    for route in pais["rutas"] + pais["grupo"]:
+        for stop in route["paradas"]:
+            places.setdefault(stop["id"], (stop["lon"], stop["lat"]))
+    items = [_life_item(x, places, donde) for x in crudo]
+    for i, item in enumerate(items):
+        name = f"{donde}/{item['dibujo']}"
+        for point in item["puntos"]:
+            if "en" in item and on_land(pais, *point) != (item["en"] == "tierra"):
+                raise ViajeError(f"{name}: {list(point)} no está en {item['en']}")
+            for place, at in places.items():
+                gap = km_between(point, at)
+                if "sobre" not in item and gap < LIFE_MIN_KM[item["nivel"]]:
+                    raise ViajeError(f"{name}: a {gap:.0f} km del lugar «{place}» (mínimo {LIFE_MIN_KM[item['nivel']]:.0f})")
+            for other in items[:i]:
+                needed = LIFE_MIN_KM[max(item["nivel"], other["nivel"])]   # both show from the deeper of the two levels
+                gap = min(km_between(point, x) for x in other["puntos"])
+                if gap < needed:
+                    raise ViajeError(f"{name}: a {gap:.0f} km de «{other['dibujo']}» (mínimo {needed:.0f})")
+    return items
+
+
+def vida_del_dia(pais: dict, hoy: date) -> list:
+    """What the screen gets as `mapa.vida` (country already in the person's language): no ids, and each hider in today's hideout."""
+    out = []
+    for item in pais.get("vida") or []:
+        lon, lat = item["puntos"][hoy.toordinal() % len(item["puntos"])]
+        thing = {"dibujo": item["dibujo"], "lon": lon, "lat": lat, "nivel": item["nivel"], "nombre": item["nombre"], "dato": item["dato"]}
+        thing |= {k: item[k] for k in ("reaccion", "sorpresa") if k in item}
+        if "sobre" in item:
+            thing["sobre"] = True
+        out.append(thing)
+    return out
+
+
 def validar(crudo: dict, pais: str) -> dict:
     """El país ya armado; truena con `ViajeError` si algo no cuadra (km crecientes, última parada = km de la ruta, ids únicos)."""
     if not isinstance(crudo, dict) or crudo.get("pais") != pais:
@@ -131,6 +248,8 @@ def validar(crudo: dict, pais: str) -> dict:
             raise ViajeError(f"{pais}.puntos: el lugar «{x}» no existe en ninguna ruta")
     if tipo == "camino" and len(out["puntos"]) < 4:
         raise ViajeError(f"{pais}.puntos: una zona tipo camino necesita al menos 4 puntos (la mascota es el 4.º)")
+    if crudo.get("vida"):
+        out["vida"] = _life(crudo["vida"], out)
     return out
 
 
@@ -145,7 +264,7 @@ def _en_idioma(x, idioma: str):
         for k in ("nombre", "dato", "corto", "variante"):
             if o.get(f"{k}_en"):
                 o[k] = o[f"{k}_en"]
-    for k in ("inicio", "paradas", "rutas", "grupo", "rutas_caminata", "grupo_caminata"):
+    for k in ("inicio", "paradas", "rutas", "grupo", "rutas_caminata", "grupo_caminata", "vida"):
         if k in o:
             o[k] = _en_idioma(o[k], idioma)
     return o
