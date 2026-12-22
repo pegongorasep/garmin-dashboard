@@ -52,6 +52,8 @@ Compatibilidad
 - Dependencias fijas con `==`: motor `requirements.txt`, web `web/requirements.txt`, pruebas `requirements-dev.txt`.
 
 Código y diseño
+- JS nuevo o tocado: renglones de máximo 140 caracteres, un paso y una declaración por renglón, nombres descriptivos en inglés.
+  `tests/test_js_estilo.py` no deja que suban los renglones largos; si bajan, actualiza la base en el mismo commit (`docs/PLAN_JS_LEGIBLE.md`).
 - Lógica en Python; el JS solo pinta lo que Python decide. **Sin librerías de JS.** Colores y espacios solo con variables de `tokens.css`.
 - **Altura fija**: elegir no cambia la altura de nada; solo expandir/colapsar. Ranuras en `em`/`lh`, sin cambiar `font-weight` al elegir, gráficas de altura fija.
 - Solo la web (ahilallevas.com); sin respaldos para Pages.
