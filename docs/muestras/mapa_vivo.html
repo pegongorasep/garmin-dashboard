@@ -1,0 +1,931 @@
+<!doctype html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Muestra: el mapa vivo de Yucatán</title>
+<style>
+/* Values copied from site/tokens.css (dark by default, light with the phone's setting). */
+:root {
+  color-scheme: dark;
+  --page: #111a24; --surface: #1a2532; --ink: #e9eef4; --ink-2: #c0cbd8; --muted: #95a4b5; --grid: #2a3746;
+  --accent: #52cfc2; --on-accent: #111a24; --focus: #52cfc2;
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3), 0 0 0 1px rgba(180, 200, 230, 0.10);
+  --viaje-mar: #153a4d; --viaje-mar2: #25566c; --viaje-tierra: #2c5348; --viaje-orilla: #6f6a45; --viaje-mata: #3f7358;
+  --viaje-mata2: #4f8a66; --viaje-camino: #f2f5e6; --viaje-falta: #86a78f; --viaje-rosa: #f08ab2; --viaje-g8: #ff5fb4;
+  --viaje-i1: #d8cba8; --viaje-i2: #a08c64; --viaje-i3: #f0b63a; --viaje-i4: #e0614f; --viaje-i5: #5a9be0;
+  --viaje-i6: #eef2f5; --viaje-i7: #58ac66; --viaje-i8: #8a6548; --viaje-mono-ropa: #2b3358; --viaje-mono-tenis: #e0503c;
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    color-scheme: light;
+    --page: #f4f6f9; --surface: #ffffff; --ink: #1d2a3a; --ink-2: #44546a; --muted: #5f6f84; --grid: #e1e7ee;
+    --accent: #177e75; --on-accent: #ffffff; --focus: #177e75;
+    --shadow-card: 0 1px 2px rgba(29, 42, 58, 0.06), 0 0 0 1px rgba(29, 42, 58, 0.07);
+    --viaje-mar: #b9e0ea; --viaje-mar2: #8ecadb; --viaje-tierra: #d3e8b4; --viaje-orilla: #f6e7b6; --viaje-mata: #8dbb72;
+    --viaje-mata2: #6fa15d; --viaje-camino: #ffffff; --viaje-falta: #7f9a68; --viaje-rosa: #b0305f; --viaje-g8: #e0479a;
+    --viaje-i1: #e8dcc0; --viaje-i2: #bda77c; --viaje-i3: #f2b632; --viaje-i4: #d9503f; --viaje-i5: #3b7fc4;
+    --viaje-i6: #ffffff; --viaje-i7: #4b9a56; --viaje-i8: #6b4a35;
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--page); color: var(--ink); font: 14px/1.45 Lexend, system-ui, -apple-system, "Segoe UI", sans-serif; }
+html.explorer-open { overflow: hidden; }
+main { max-width: 430px; margin: 0 auto; padding: 16px 12px 40px; display: grid; gap: 12px; }
+h1 { margin: 0; font-size: 18px; }
+p { margin: 0; color: var(--ink-2); }
+button { font: inherit; color: inherit; cursor: pointer; }
+button:focus-visible,
+[role="button"]:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.routes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.routes button { min-height: 44px; border: 0; border-radius: 999px; background: var(--surface); box-shadow: var(--shadow-card); }
+.routes button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+.card { background: var(--surface); border-radius: 20px; box-shadow: var(--shadow-card); overflow: hidden; }
+.map { position: relative; aspect-ratio: 400 / 390; background: var(--viaje-mar); }
+.map > svg { display: block; width: 100%; height: 100%; }
+.explore { position: absolute; right: 8px; bottom: 8px; min-height: 44px; padding: 0 16px; border: 0; border-radius: 999px;
+  background: var(--surface); box-shadow: var(--shadow-card); font-weight: 600; }
+.card-text { padding: 12px 16px; height: 4.6lh; overflow: hidden; }
+.card-text b { display: block; }
+dialog { position: fixed; inset: 0; width: 100%; height: 100%; height: 100dvh;
+  max-width: none; max-height: none; margin: 0; padding: 0; border: 0;
+  background: var(--viaje-mar); color: var(--ink); overflow: hidden; }
+dialog > svg { display: block; width: 100%; height: 100%; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
+.control { position: absolute; width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 999px;
+  background: var(--surface); box-shadow: var(--shadow-card); font-size: 22px; line-height: 1; }
+.control svg { width: 22px; height: 22px; }
+.control-close { top: calc(12px + env(safe-area-inset-top)); right: 12px; }
+.control-in { bottom: calc(124px + env(safe-area-inset-bottom)); right: 12px; }
+.control-out { bottom: calc(72px + env(safe-area-inset-bottom)); right: 12px; }
+.control-center { bottom: calc(20px + env(safe-area-inset-bottom)); right: 12px; }
+.hint { position: absolute; top: calc(12px + env(safe-area-inset-top)); left: 12px; max-width: calc(100% - 80px);
+  min-height: 44px; margin: 0;
+  display: flex; align-items: center; padding: 6px 14px; border-radius: 999px; background: var(--surface); box-shadow: var(--shadow-card);
+  font-size: 12px; pointer-events: none; }
+.balloon { position: absolute; z-index: 3; width: 220px; padding: 8px 12px; border-radius: 14px; background: var(--ink); color: var(--page);
+  font-size: 12.5px; line-height: 17px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.3); cursor: pointer; }
+.balloon b { display: block; font-size: 13.5px; }
+
+/* drawings */
+.label { font: 600 11px Lexend, system-ui, sans-serif; fill: var(--ink); paint-order: stroke;
+  stroke: var(--viaje-tierra); stroke-width: 4px;
+  stroke-linejoin: round; text-anchor: middle; }
+.scaled { transform: scale(var(--map-k, 1)); }
+.thing { cursor: pointer; }
+.city { cursor: pointer; }
+.hit { fill: transparent; }
+dialog svg[data-level="1"] .level-2, dialog svg[data-level="1"] .level-3, dialog svg[data-level="2"] .level-3 { display: none; }
+.splash, .zzz { opacity: 0; }
+
+/* life: CSS only, transform and opacity */
+@media (prefers-reduced-motion: no-preference) {
+  .wave { animation: wave 4s ease-in-out infinite alternate; }
+  .gull { animation: bob 2.6s ease-in-out infinite alternate; }
+  .ripple { animation: ripple 3s ease-out infinite; }
+  .ripple-late { animation-delay: -1.5s; }
+  .flamingo-sway { animation: sway 3.2s ease-in-out infinite alternate; }
+  .flamingo-sway-late { animation: sway 4.1s ease-in-out -1.7s infinite alternate; }
+  .flamingo-neck { animation: dip 6s ease-in-out infinite; }
+  .flamingo-neck-late { animation: dip 7.5s ease-in-out -3.4s infinite; }
+  .boat-drift { animation: drift 11s ease-in-out infinite alternate; }
+  .boat-rock { animation: rock 2.4s ease-in-out infinite alternate; }
+  .boat-line { animation: bob 1.3s ease-in-out infinite alternate; }
+  .octopus { animation: peek 8s ease-in-out infinite; }
+  .jaguar-walk { animation: patrol 13s linear infinite; }
+  .jaguar-body { animation: step-bob 0.45s ease-in-out infinite alternate; }
+  .jaguar-leg-a { animation: stride 0.9s ease-in-out infinite alternate; }
+  .jaguar-leg-b { animation: stride 0.9s ease-in-out -0.9s infinite alternate; }
+  .jaguar-tail { animation: wag 1.1s ease-in-out infinite alternate; }
+  .turtle-orbit { animation: orbit 15s linear infinite; }
+  .flipper-a { animation: flap 1.2s ease-in-out infinite alternate; }
+  .flipper-b { animation: flap-back 1.2s ease-in-out infinite alternate; }
+  .diver { animation: dive 6s ease-in infinite; }
+  .splash { animation: splash 6s ease-out infinite; }
+  .me-bounce { animation: bob 0.8s ease-in-out infinite alternate; }
+}
+.paused * { animation-play-state: paused !important; }
+@keyframes wave { to { transform: translateX(7px); } }
+@keyframes bob { to { transform: translateY(-3px); } }
+@keyframes ripple { from { transform: scale(0.5); opacity: 0.9; } to { transform: scale(1.35); opacity: 0; } }
+@keyframes sway { from { transform: rotate(-3deg); } to { transform: rotate(3deg); } }
+@keyframes dip { 0%, 48% { transform: rotate(0deg); } 60%, 80% { transform: rotate(-128deg); } 70% { transform: rotate(-118deg); }
+  92%, 100% { transform: rotate(0deg); } }
+@keyframes drift { from { transform: translateX(-12px); } to { transform: translateX(12px); } }
+@keyframes rock { from { transform: rotate(-6deg); } to { transform: rotate(6deg); } }
+@keyframes peek { 0%, 55%, 100% { transform: translateY(9px); opacity: 0; } 65%, 85% { transform: translateY(0); opacity: 1; } }
+@keyframes patrol {
+  0% { transform: translateX(-22px) scaleX(1); } 44% { transform: translateX(22px) scaleX(1); }
+  50% { transform: translateX(22px) scaleX(-1); } 94% { transform: translateX(-22px) scaleX(-1); }
+  100% { transform: translateX(-22px) scaleX(1); } }
+@keyframes step-bob { to { transform: translateY(-1.2px); } }
+@keyframes stride { from { transform: rotate(-24deg); } to { transform: rotate(24deg); } }
+@keyframes wag { from { transform: rotate(-16deg); } to { transform: rotate(20deg); } }
+@keyframes orbit { to { transform: rotate(360deg); } }
+@keyframes flap { from { transform: rotate(-22deg); } to { transform: rotate(20deg); } }
+@keyframes flap-back { from { transform: rotate(22deg); } to { transform: rotate(-20deg); } }
+@keyframes dive {
+  0%, 30% { transform: translate(0, 0) rotate(0deg); opacity: 1; }
+  40% { transform: translate(7px, -11px) rotate(60deg); opacity: 1; }
+  52% { transform: translate(17px, 9px) rotate(175deg); opacity: 1; }
+  54%, 82% { transform: translate(17px, 12px) rotate(180deg); opacity: 0; }
+  83% { transform: translate(0, 0) rotate(0deg); opacity: 0; }
+  90%, 100% { transform: translate(0, 0) rotate(0deg); opacity: 1; } }
+@keyframes splash { 0%, 52% { transform: scale(0.2); opacity: 0; } 56% { transform: scale(1); opacity: 1; }
+  70%, 100% { transform: scale(1.5); opacity: 0; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Tu viaje · Yucatán (muestra)</h1>
+  <p>Toca los dibujos. Toca el mar, la tierra o «Explorar» para ver todo el mapa.</p>
+  <div class="routes" role="group" aria-label="Ruta de la foto"></div>
+  <section class="card">
+    <div class="map" id="photo"></div>
+    <div class="card-text" id="summary"></div>
+  </section>
+  <p>En el explorador: arrastra con un dedo, acerca con dos dedos o con doble toque.</p>
+</main>
+
+<dialog id="explorer" aria-label="Explorar el mapa de Yucatán">
+  <p class="hint">Aléjate para ver todo Yucatán</p>
+  <button type="button" class="control control-close" data-action="close" aria-label="Cerrar el mapa">✕</button>
+  <button type="button" class="control control-in" data-action="in" aria-label="Acercar">+</button>
+  <button type="button" class="control control-out" data-action="out" aria-label="Alejar">−</button>
+  <button type="button" class="control control-center" data-action="center" aria-label="Centrar en mí">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/>
+    </svg>
+  </button>
+</dialog>
+
+<script>
+"use strict";
+
+// ───────── camera: pure math, no DOM. zoom = screen pixels per world unit. ─────────
+const MapCamera = (() => {
+  const clampNumber = (value, low, high) => Math.min(Math.max(value, low), high);
+
+  function create({ width, height, limits = null }) {
+    const state = { cx: 0, cy: 0, zoom: 1, width, height, limits };
+
+    const clampZoom = (zoom) => {
+      if (!state.limits) return zoom;
+      return clampNumber(zoom, state.limits.minZoom, state.limits.maxZoom);
+    };
+
+    // Keeps the view inside the limits box; when the view is wider than the box, the box is centered.
+    function clampAxis(center, viewSize, start, size) {
+      if (viewSize >= size) return start + size / 2;
+      return clampNumber(center, start + viewSize / 2, start + size - viewSize / 2);
+    }
+
+    function clamp(newLimits = state.limits) {
+      state.limits = newLimits;
+      if (!state.limits) return api;
+      state.zoom = clampZoom(state.zoom);
+      const box = state.limits.box;
+      state.cx = clampAxis(state.cx, state.width / state.zoom, box.x, box.w);
+      state.cy = clampAxis(state.cy, state.height / state.zoom, box.y, box.h);
+      return api;
+    }
+
+    function toWorld(point) {
+      return {
+        x: state.cx + (point.x - state.width / 2) / state.zoom,
+        y: state.cy + (point.y - state.height / 2) / state.zoom,
+      };
+    }
+
+    function toScreen(point) {
+      return {
+        x: (point.x - state.cx) * state.zoom + state.width / 2,
+        y: (point.y - state.cy) * state.zoom + state.height / 2,
+      };
+    }
+
+    function fit(box, padding = 0) {
+      const freeWidth = state.width - 2 * padding;
+      const freeHeight = state.height - 2 * padding;
+      state.zoom = clampZoom(Math.min(freeWidth / box.w, freeHeight / box.h));
+      state.cx = box.x + box.w / 2;
+      state.cy = box.y + box.h / 2;
+      return clamp();
+    }
+
+    function centerOn(point, zoom = state.zoom) {
+      state.zoom = clampZoom(zoom);
+      state.cx = point.x;
+      state.cy = point.y;
+      return clamp();
+    }
+
+    // The world follows the finger: dx and dy are screen pixels.
+    function panBy(dx, dy) {
+      state.cx -= dx / state.zoom;
+      state.cy -= dy / state.zoom;
+      return clamp();
+    }
+
+    // Zooms so that the world point under `point` (screen pixels) stays there.
+    function zoomAt(point, factor) {
+      const anchor = toWorld(point);
+      state.zoom = clampZoom(state.zoom * factor);
+      state.cx = anchor.x - (point.x - state.width / 2) / state.zoom;
+      state.cy = anchor.y - (point.y - state.height / 2) / state.zoom;
+      return clamp();
+    }
+
+    function resize(newWidth, newHeight) {
+      state.width = newWidth;
+      state.height = newHeight;
+      return api;
+    }
+
+    function viewBox() {
+      const w = state.width / state.zoom;
+      const h = state.height / state.zoom;
+      return { x: state.cx - w / 2, y: state.cy - h / 2, w, h };
+    }
+
+    const api = { state, clamp, fit, centerOn, panBy, zoomAt, resize, viewBox, toWorld, toScreen };
+    return api;
+  }
+
+  return { create };
+})();
+
+// ───────── data: copied from viaje/yucatan.yaml ─────────
+const HOME = { id: "merida", name: "Mérida", lon: -89.62, lat: 20.97, drawing: "merida" };
+const COAST = [[-93, 17], [-92.5, 18.6], [-91.8, 18.65], [-91.2, 18.9], [-90.75, 19.3], [-90.72, 19.6], [-90.56, 19.84], [-90.49, 20.3],
+  [-90.4, 20.7], [-90.3, 21], [-90, 21.16], [-89.66, 21.3], [-89.2, 21.36], [-88.7, 21.46], [-88.2, 21.59], [-87.6, 21.5], [-87.2, 21.58],
+  [-86.92, 21.42], [-86.83, 21.2], [-86.78, 21.1], [-86.88, 20.88], [-87.05, 20.62], [-87.4, 20.25], [-87.48, 19.9], [-87.5, 19.3],
+  [-87.7, 18.7], [-87.8, 18.2], [-88.3, 17]];
+// Sample only: the YAML coast ends at 17°N, the explorer needs land below it.
+const COAST_SOUTH = [[-88.3, 14], [-90.5, 13.5], [-93, 14]];
+const ISLAND = [-86.92, 20.42, 0.1, 0.24];
+const stop = (id, name, lon, lat, km, drawing) => ({ id, name, lon, lat, km, drawing });
+const STOPS = {
+  chichen: stop("chichen_itza", "Chichén Itzá", -88.57, 20.68, 120, "piramide"),
+  valladolid: stop("valladolid", "Valladolid", -88.2, 20.69, 160, "cenote"),
+  cancun: stop("cancun", "Cancún", -86.85, 21.16, 310, "playa"),
+};
+const ROUTES = [
+  { id: "cancun", name: "Cancún", km: 310, done: 150, fact: "De lado a lado de la península, con tus piernas.",
+    stops: [STOPS.chichen, STOPS.valladolid, STOPS.cancun] },
+  { id: "campeche", name: "Campeche", km: 250, done: 150, fact: "Amurallada para defenderse de los piratas.",
+    stops: [stop("uxmal", "Uxmal", -89.77, 20.36, 80, "uxmal"), stop("hopelchen", "Hopelchén", -89.84, 19.75, 165, "pueblo"),
+      stop("campeche", "Campeche", -90.53, 19.85, 250, "baluarte")] },
+  { id: "vuelta", name: "La vuelta", km: 1300, done: 60, fact: "Le dieron la vuelta completa.",
+    stops: [stop("campeche", "Campeche", -90.53, 19.85, 170, "baluarte"), stop("bacalar", "Bacalar", -88.39, 18.68, 570, "laguna"),
+      stop("tulum", "Tulum", -87.46, 20.21, 800, "templo"), { ...STOPS.cancun, km: 930 }, { ...STOPS.chichen, km: 1130 },
+      { ...HOME, km: 1300 }] },
+];
+const OTHER_STOPS = [stop("dzibilchaltun", "Dzibilchaltún", -89.6, 21.09, 17, "templo"),
+  stop("progreso", "Progreso", -89.66, 21.28, 35, "faro"),
+  stop("tixkokob", "Tixkokob", -89.39, 21, 25, "pueblo"), stop("izamal", "Izamal", -89.02, 20.93, 70, "convento"),
+  stop("hoctun", "Hoctún", -89.2, 20.86, 48, "pueblo")];
+const OTHER_ROUTES = [["dzibilchaltun", "progreso"], ["tixkokob", "izamal"]];
+const PLACE_LEVELS = { merida: 1, campeche: 1, cancun: 1, bacalar: 1, hoctun: 3, tixkokob: 3, dzibilchaltun: 3, hopelchen: 3 };
+// Same shape the plan gives `mapa.vida`.
+const LIFE = [
+  { drawing: "flamingos", lon: -90.27, lat: 20.84, level: 1, name: "Flamencos de Celestún",
+    fact: "Son rosas por lo que comen: camarones y algas diminutas." },
+  { drawing: "boat", lon: -89.78, lat: 21.58, level: 1, name: "Lancha frente a Progreso",
+    fact: "Aquí se pesca el pulpo maya, que solo vive en estas aguas." },
+  { drawing: "jaguar", lon: -89.72, lat: 18.22, level: 1, name: "Jaguar de Calakmul",
+    fact: "Es el felino más grande de América, y le gusta nadar." },
+  { drawing: "turtle", lon: -86.98, lat: 20.12, level: 2, name: "Tortuga de Akumal",
+    fact: "Akumal significa «lugar de tortugas» en maya." },
+  { drawing: "cenote", lon: -88.22, lat: 20.43, level: 2, name: "Cenote de Valladolid",
+    fact: "En Yucatán casi no hay ríos a la vista: el agua corre bajo tierra." },
+];
+
+// ───────── drawings: flat style of viaje_mapa.js and viaje_dibujos.js, --viaje-* colors ─────────
+const color = (name) => `var(--viaje-${name})`;
+const rect = (x, y, width, height, fill) => `<rect x="${x}" y="${y}" width="${width}" height="${height}" fill="${color(fill)}"/>`;
+const path = (d, fill) => `<path d="${d}" fill="${color(fill)}"/>`;
+const circle = (x, y, radius, fill) => `<circle cx="${x}" cy="${y}" r="${radius}" fill="${color(fill)}"/>`;
+const ellipse = (x, y, rx, ry, fill, extra = "") => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${color(fill)}"${extra}/>`;
+const line = (d, stroke, width = 2) =>
+  `<path d="${d}" fill="none" stroke="${color(stroke)}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"/>`;
+const group = (className, inner) => `<g class="${className}">${inner}</g>`;
+const at = (x, y, inner) => `<g transform="translate(${x} ${y})">${inner}</g>`;
+const palm = (x, y, size = 1) => `<g transform="translate(${x} ${y}) scale(${size})">${line("M0 0Q3 -10 0 -20", "i8", 3)}`
+  + `${line("M0 -20Q-9 -27 -13 -17M0 -20Q9 -27 13 -17M0 -20Q-5 -32 -12 -28M0 -20Q5 -32 12 -28", "i7", 3)}</g>`;
+const door = (x) => path(`M${x - 4} 0V-8A4 4 0 0 1 ${x + 4} -8V0Z`, "i8");
+
+// Cities, as in site/viaje_dibujos.js.
+const CITIES = {
+  merida: rect(-16, -18, 32, 18, "i1") + rect(-16, -32, 9, 32, "i1") + rect(7, -32, 9, 32, "i1")
+    + path("M-17 -32L-11.5 -39L-6 -32ZM6 -32L11.5 -39L17 -32Z", "i4") + door(0) + circle(0, -16, 3, "i2"),
+  faro: path("M-8 0L-5 -34H5L8 0Z", "i6") + path("M-7.3 -8L-6.6 -16H6.6L7.3 -8ZM-5.9 -24L-5.2 -31H5.2L5.9 -24Z", "i4")
+    + rect(-5, -40, 10, 7, "i3") + path("M-7 -40L0 -47L7 -40Z", "i4"),
+  templo: rect(-18, -6, 36, 6, "i2") + rect(-14, -12, 28, 6, "i1") + rect(-9, -26, 18, 14, "i1") + rect(-3, -22, 6, 10, "i8")
+    + rect(-11, -29, 22, 4, "i2") + circle(0, -36, 5, "i3"),
+  convento: rect(-20, -16, 40, 16, "i3") + rect(-9, -28, 18, 28, "i3") + path("M-10 -28L0 -38L10 -28Z", "i6")
+    + [-17, -9, 3, 11].map((x) => path(`M${x} 0V-7A3 3 0 0 1 ${x + 6} -7V0Z`, "i6")).join("") + circle(0, -20, 3, "i6"),
+  piramide: [[-24, 0], [-20, -7], [-16, -14], [-12, -21], [-8, -28]]
+    .map(([x, y], index) => rect(x, y - 7, -2 * x, 7, index % 2 ? "i1" : "i2")).join("")
+    + rect(-4, -35, 8, 35, "i6") + rect(-7, -43, 14, 8, "i1") + rect(-2.5, -41, 5, 6, "i8"),
+  uxmal: path("M-22 0Q-20 -32 -9 -36H9Q20 -32 22 0Z", "i2") + path("M-5 0L-3 -36H3L5 0Z", "i1") + rect(-9, -45, 18, 9, "i1")
+    + rect(-2.5, -43, 5, 7, "i8"),
+  baluarte: path("M-24 0L-20 -18H20L24 0Z", "i2") + [-20, -11, -2, 7, 15].map((x) => rect(x, -23, 5, 6, "i2")).join("")
+    + rect(-5, -34, 10, 14, "i1") + path("M-6 -34Q0 -43 6 -34Z", "i4") + door(0),
+  playa: path("M-24 0Q0 -9 24 0Z", "i3") + palm(-11, -3, 1.2) + line("M9 -3L13 -22", "i6", 2)
+    + path("M0 -19Q11 -35 26 -15Q13 -22 0 -19Z", "i4") + path("M9 -21Q12 -28 15 -27Q19 -24 18 -18Q13 -21 9 -21Z", "i6"),
+  cenote: ellipse(0, -7, 22, 10, "i2") + ellipse(0, -5, 17, 7, "i5") + line("M-15 -12V-5M-9 -15V-7M10 -15V-6M15 -12V-7", "i7", 2.5),
+  pueblo: rect(-14, -12, 14, 12, "i6") + path("M-16 -12L-7 -20L2 -12Z", "i4") + rect(2, -9, 11, 9, "i1")
+    + path("M0 -9L7.5 -16L15 -9Z", "i8")
+    + rect(-9, -7, 4, 7, "i8"),
+  laguna: ellipse(0, -6, 26, 8, "i5") + rect(-16, -9, 24, 2, "i8") + rect(-15, -9, 2, 7, "i8")
+    + rect(5, -9, 2, 7, "i8") + palm(17, -5, 1.1),
+};
+
+// Filler, as DECO in site/viaje_mapa.js.
+const FILLER = {
+  ceiba: () => line("M0 0V-9", "i8", 2.5) + circle(0, -12, 7, "mata2") + circle(-5, -9, 5, "mata") + circle(5, -9, 5, "mata"),
+  agave: () => line("M0 0L-7 -7M0 0L-3 -10M0 0L3 -10M0 0L7 -7", "mata2", 2.5),
+  wave: () => group("wave", line("M-11 0q5.5 -6 11 0t11 0", "mar2", 2.5)),
+  gull: () => group("gull", line("M-8 0q4 -6 8 0q4 -6 8 0", "i6", 1.8)),
+};
+
+// One flamingo facing left: the neck is its own group, pivoting where it joins the body.
+function flamingo(swayClass, neckClass, bentLeg) {
+  const legs = bentLeg ? line("M0 0V-11M4 -11L8 -6L3 -4", "rosa", 1.4) : line("M0 0V-11M4 0V-11", "rosa", 1.4);
+  const neck = line("M0 0Q-7 -2 -3 -8Q1 -12 -2 -14", "g8", 2.6)
+    + circle(-3, -14, 2.9, "g8") + line("M-5.5 -14Q-9 -13.5 -8.5 -9.5", "i6", 2.2) + line("M-8.6 -11.5L-8.5 -9.5", "i8", 2.2)
+    + circle(-3.4, -15, 0.8, "i8");
+  return group(swayClass, legs
+    + path("M8 -18L15 -15L9 -12Z", "g8")
+    + ellipse(3, -15, 8.5, 5.5, "g8")
+    + path("M0 -17Q7 -19 11 -14Q5 -11 0 -17Z", "rosa")
+    + at(-3, -15, group(neckClass, neck)));
+}
+
+const THINGS = {
+  flamingos: ellipse(0, 1, 27, 7, "i5", ' opacity="0.75"')
+    + at(2, 1, group("ripple", '<ellipse rx="22" ry="5.5" fill="none" stroke="var(--viaje-i6)" stroke-width="1.2"/>'))
+    + at(9, -5, `<g transform="scale(-0.82 0.82)">${flamingo("flamingo-sway-late", "flamingo-neck-late", false)}</g>`)
+    + at(-9, 1, flamingo("flamingo-sway", "flamingo-neck", false))
+    + at(17, 4, `<g transform="scale(0.68)">${flamingo("flamingo-sway-late", "", true)}</g>`),
+
+  boat: group("boat-drift",
+    group("boat-rock",
+      line("M3 -9L21 -22", "i8", 1.6)
+      + group("boat-line", line("M21 -22V3", "i6", 0.8) + circle(21, 3, 1.8, "i4"))
+      + path("M-17 -6H16L10 3H-11Z", "i6") + path("M-15 -3H14L12.5 0H-13Z", "i4")
+      + rect(-12, -14, 9, 8, "i3") + rect(-10, -12, 5, 4, "i5")
+      + path("M0 -6Q0 -14 4 -14Q8 -14 8 -6Z", "i5") + circle(4, -16.5, 3, "i1") + path("M-1 -17.5Q4 -25 9 -17.5Z", "i3"))
+    + at(-22, 3, group("octopus", circle(0, -3, 4.5, "i4") + line("M-3 0Q-6 3 -8 1M0 0V4M3 0Q6 3 8 1", "i4", 1.8)
+      + circle(-1.6, -4, 0.9, "i6") + circle(1.6, -4, 0.9, "i6")))
+    + line("M-22 7q5 -4 10 0t10 0t10 0t10 0t10 0", "i6", 1.3)),
+
+  // Walks to the right by default; `jaguar-walk` turns it around at each end.
+  jaguar: ellipse(0, 1, 34, 6, "mata", ' opacity="0.8"')
+    + palm(-30, 0, 0.75) + palm(32, 0, 0.6)
+    + group("jaguar-walk", group("jaguar-body",
+      at(-13, -13, group("jaguar-tail", line("M0 0Q-10 1 -11 -7Q-11 -12 -7 -13", "i3", 3.4) + circle(-7, -13, 1.9, "i8")))
+      + at(-10, -9, group("jaguar-leg-b", line("M0 0V8.5", "i2", 4)))
+      + at(9, -9, group("jaguar-leg-a", line("M0 0V8.5", "i2", 4)))
+      + ellipse(0, -12, 14.5, 7.5, "i3")
+      + at(-7, -9, group("jaguar-leg-a", line("M0 0V8.5", "i3", 4.2) + line("M0 8.5H2", "i3", 3)))
+      + at(11, -9, group("jaguar-leg-b", line("M0 0V8.5", "i3", 4.2) + line("M0 8.5H2", "i3", 3)))
+      + circle(10.5, -23.5, 2.8, "i3") + circle(19, -23.5, 2.8, "i3") + circle(10.5, -23.5, 1.2, "i8") + circle(19, -23.5, 1.2, "i8")
+      + circle(15, -17, 7.6, "i3") + ellipse(17.5, -14.5, 4.6, 3.3, "i1")
+      + circle(13.2, -19, 1.2, "i8") + circle(18.6, -19, 1.2, "i8") + path("M16.3 -16.4H19.7L18 -14.4Z", "i8")
+      + [[-8, -14], [-2, -10], [-1, -16], [5, -13], [-9, -9], [4, -7.5]]
+        .map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.8" fill="none" stroke="${color("i8")}" stroke-width="1.2"/>`).join(""))),
+
+  // Orbits its own center; the turtle heads the way it swims (down, at the right-most point).
+  turtle: '<circle r="21" fill="none" stroke="var(--viaje-i6)" stroke-width="1.2" stroke-dasharray="2 7" opacity="0.6"/>'
+    + group("turtle-orbit", at(21, 0,
+      at(-6, 3, group("flipper-a", ellipse(-4, 1, 6, 2.8, "i7", ' transform="rotate(-28 -4 1)"')))
+      + at(6, 3, group("flipper-b", ellipse(4, 1, 6, 2.8, "i7", ' transform="rotate(28 4 1)"')))
+      + at(-5, -6, group("flipper-b", ellipse(-2, -1, 4, 2, "i7", ' transform="rotate(35 -2 -1)"')))
+      + at(5, -6, group("flipper-a", ellipse(2, -1, 4, 2, "i7", ' transform="rotate(-35 2 -1)"')))
+      + ellipse(0, 11, 4, 4.8, "i7") + circle(-1.8, 12, 0.9, "i8") + circle(1.8, 12, 0.9, "i8")
+      + ellipse(0, 0, 8.5, 10, "i8") + ellipse(0, 0, 7, 8.5, "mata")
+      + path("M0 -5L4 -2V3L0 6L-4 3V-2Z", "i2") + line("M0 -5V-8M4 -2L6.5 -4M4 3L6.5 5M0 6V8.5M-4 3L-6.5 5M-4 -2L-6.5 -4", "i2", 1)
+      + circle(-4, -14, 1.3, "i6") + circle(2, -18, 0.9, "i6"))),
+
+  cenote: ellipse(0, 0, 28, 15, "i2") + ellipse(0, 0, 24, 12, "i8") + ellipse(0, 3, 21, 8.5, "i5")
+    + at(2, 4, group("ripple", '<ellipse rx="13" ry="4.5" fill="none" stroke="var(--viaje-i6)" stroke-width="1.2"/>'))
+    + at(2, 4, group("ripple ripple-late", '<ellipse rx="13" ry="4.5" fill="none" stroke="var(--viaje-i6)" stroke-width="1.2"/>'))
+    + line("M7 -11V-1M13 -10V4M18 -7V-1", "i7", 2) + circle(13, 4, 1.6, "i7") + circle(7, -1, 1.6, "i7")
+    + palm(24, -4, 0.8) + rect(-24, -10, 13, 3.5, "i1")
+    + at(-15, -16, group("diver", circle(0, -7.5, 3.2, "i1") + line("M0 -4V2M0 -2L-4 1M0 -2L4 -5M0 2L-2.5 6M0 2L2.5 6", "i1", 2.2)
+      + line("M0 -3.5V1", "i4", 4.4)))
+    + at(2, 3, group("splash", line("M-6 0L-9 -8M0 -2V-12M6 0L9 -8", "i6", 2) + circle(-12, -5, 1.4, "i6") + circle(12, -5, 1.4, "i6"))),
+};
+
+// Placeholder runner: the site draws its own `monito` here.
+const ME = ellipse(0, 0, 11, 3.5, "mar2", ' opacity="0.45"')
+  + group("me-bounce", line("M-2 -9L-5 -2M2 -9L5 -3", "mono-ropa", 3) + circle(-5.5, -2, 2, "mono-tenis") + circle(5.5, -3, 2, "mono-tenis")
+    + line("M0 -18V-9", "i4", 6) + line("M-1 -16L-7 -12M1 -16L7 -19", "i1", 2.6) + circle(0, -25, 5.5, "i1")
+    + path("M-5.5 -26Q0 -35 5.5 -26Q0 -29 -5.5 -26Z", "i8"));
+
+// ───────── geometry ─────────
+const HOME_COS = Math.cos((HOME.lat * Math.PI) / 180);
+const KM_PER_DEGREE = 111.32;
+const UNITS_PER_DEGREE = 200;
+const UNITS_PER_KM = UNITS_PER_DEGREE / KM_PER_DEGREE;
+const worldPoint = (lon, lat) => [lon * HOME_COS * UNITS_PER_DEGREE, -lat * UNITS_PER_DEGREE];
+
+// Same projection as `proy` in site/viaje_mapa.js, for the 400 x 390 photo.
+function photoProjection(points, marginX = 66, marginY = 84, lower = 16) {
+  const xs = points.map(([lon]) => lon * HOME_COS);
+  const ys = points.map(([, lat]) => -lat);
+  const left = Math.min(...xs);
+  const right = Math.max(...xs);
+  const top = Math.min(...ys);
+  const bottom = Math.max(...ys);
+  const scaleX = (400 - 2 * marginX) / Math.max(right - left, 0.05);
+  const scaleY = (390 - 2 * marginY) / Math.max(bottom - top, 0.05);
+  const scale = Math.min(scaleX, scaleY);
+  return (lon, lat) => [
+    400 / 2 + (lon * HOME_COS - (left + right) / 2) * scale,
+    390 / 2 + lower + (-lat - (top + bottom) / 2) * scale,
+  ];
+}
+
+// Catmull-Rom smoothing, as `cat` in site/viaje_mapa.js.
+function smooth(points, steps, closed) {
+  const out = [];
+  const count = points.length;
+  const get = (i) => (closed ? points[(i + count) % count] : points[Math.max(0, Math.min(count - 1, i))]);
+  for (let i = 0; i < (closed ? count : count - 1); i++) {
+    const before = get(i - 1);
+    const from = get(i);
+    const to = get(i + 1);
+    const after = get(i + 2);
+    for (let k = 0; k < steps; k++) {
+      const t = k / steps;
+      const axis = (j) => 0.5 * (2 * from[j] + (to[j] - before[j]) * t
+        + (2 * before[j] - 5 * from[j] + 4 * to[j] - after[j]) * t * t
+        + (3 * from[j] - before[j] - 3 * to[j] + after[j]) * t * t * t);
+      out.push([axis(0), axis(1)]);
+    }
+  }
+  if (!closed) out.push(points[count - 1]);
+  return out;
+}
+
+const pathData = (points) => "M" + points.map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join("L");
+
+// The route's curve and the point at a given km (as `camino`).
+function routeCurve(route, project) {
+  const nodes = [HOME, ...route.stops].map((place) => project(place.lon, place.lat));
+  const points = [nodes[0]];
+  for (let i = 0; i < nodes.length - 1; i++) {
+    const from = nodes[i];
+    const to = nodes[i + 1];
+    const dx = to[0] - from[0];
+    const dy = to[1] - from[1];
+    [[0.3, 0.1], [0.68, -0.09]].forEach(([t, offset]) => {
+      const bend = offset * (i % 2 ? -1 : 1);
+      points.push([from[0] + dx * t - dy * bend, from[1] + dy * t + dx * bend]);
+    });
+    points.push(to);
+  }
+  const stepsPerPoint = 10;
+  const curve = smooth(points, stepsPerPoint, false);
+  const kms = [0, ...route.stops.map((place) => place.km)];
+  const splitAt = (km) => {
+    let i = 0;
+    while (i < kms.length - 2 && km > kms[i + 1]) i++;
+    const position = (i + (km - kms[i]) / (kms[i + 1] - kms[i])) * 3 * stepsPerPoint;
+    const index = Math.min(Math.floor(position), curve.length - 2);
+    const t = position - index;
+    const from = curve[index];
+    const to = curve[index + 1];
+    const here = [from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t];
+    return { here, done: [...curve.slice(0, index + 1), here] };
+  };
+  return { curve, splitAt };
+}
+
+function insidePolygon(x, y, polygon) {
+  let inside = false;
+  for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
+    const [ax, ay] = polygon[i];
+    const [bx, by] = polygon[j];
+    if ((ay > y) !== (by > y) && x < ((bx - ax) * (y - ay)) / (by - ay) + ax) inside = !inside;
+  }
+  return inside;
+}
+
+// ───────── map pieces (shared by the photo and the explorer) ─────────
+function seeded(seed) {
+  let value = seed;
+  return () => {
+    value = Math.imul(value ^ (value >>> 15), 1 | value);
+    value ^= value + Math.imul(value ^ (value >>> 7), 61 | value);
+    return ((value ^ (value >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// A thing with a constant size: the outer group places it, `.scaled` follows --map-k.
+const placed = ([x, y], inner) => `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><g class="scaled">${inner}</g></g>`;
+
+const stroked = (points, stroke, width, extra = "") =>
+  `<path d="${pathData(points)}" fill="none" stroke="${stroke}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"`
+  + ` vector-effect="non-scaling-stroke"${extra}/>`;
+
+function landSvg(project) {
+  const coast = smooth([...COAST, ...COAST_SOUTH].map(([lon, lat]) => project(lon, lat)), 6, true);
+  const [x, y] = project(ISLAND[0], ISLAND[1]);
+  const [edgeX, edgeY] = project(ISLAND[0] + ISLAND[2], ISLAND[1] + ISLAND[3]);
+  const shape = `d="${pathData(coast)}Z" fill="${color("tierra")}"`;
+  const rim = `stroke-linejoin="round" vector-effect="non-scaling-stroke"`;
+  const svg = `<path ${shape} stroke="${color("mar2")}" stroke-opacity=".45" stroke-width="22" ${rim}/>`
+    + `<path ${shape} stroke="${color("orilla")}" stroke-width="9" ${rim}/><path ${shape}/>`
+    + `<ellipse cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" rx="${Math.abs(edgeX - x).toFixed(1)}" ry="${Math.abs(edgeY - y).toFixed(1)}"`
+    + ` fill="${color("tierra")}" stroke="${color("orilla")}" stroke-width="4" vector-effect="non-scaling-stroke"/>`;
+  return { svg, coast };
+}
+
+function thingSvg(thing, index, project) {
+  const inner = `<circle class="hit" cy="-9" r="28"/>${THINGS[thing.drawing]}`;
+  const wrapped = `<g class="thing level-${thing.level}" data-thing="${index}" role="button" tabindex="0" aria-label="${thing.name}">`;
+  return wrapped + placed(project(thing.lon, thing.lat), inner) + "</g>";
+}
+
+function placeSvg(place, project, { reached, level, size, labelY = 19 }) {
+  const inner = `<circle class="hit" cy="-10" r="22"/>`
+    + `<circle r="5.5" fill="${reached ? "var(--accent)" : "var(--surface)"}" stroke="var(--surface)" stroke-width="2.5"/>`
+    + `<g transform="translate(0 -6) scale(${size})" opacity="${reached ? 1 : 0.85}">${CITIES[place.drawing]}</g>`
+    + `<text class="label" y="${labelY}">${place.name}</text>`;
+  return `<g class="city level-${level}" data-place="${place.id}" role="button" tabindex="0" aria-label="${place.name}">`
+    + placed(project(place.lon, place.lat), inner) + "</g>";
+}
+
+const meSvg = (point) => `<g class="me" aria-label="Tú">${placed(point, `<g transform="translate(0 -4)">${ME}</g>`)}</g>`;
+
+// Where each name of the photo goes: under its dot, over its drawing if that would overlap another name.
+function labelOffsets(places, project) {
+  const taken = [];
+  return places.map((place) => {
+    const [x, y] = project(place.lon, place.lat);
+    const half = place.name.length * 3.2;
+    const overlaps = (offset) => taken.some((box) => Math.abs(box.x - x) < box.half + half && Math.abs(box.y - y - offset) < 13);
+    const offset = [19, -40, 31].find((candidate) => !overlaps(candidate)) ?? 19;
+    taken.push({ x, y: y + offset, half });
+    return offset;
+  });
+}
+
+// Seeded ceibas, agaves, waves and gulls; `levels` = [{level, count}], `clear` = points to keep free.
+function fillerSvg({ coast, project, bounds, levels, clear, seed }) {
+  const random = seeded(seed);
+  let svg = "";
+  levels.forEach(({ level, count, keepOut }) => {
+    let placedCount = 0;
+    for (let attempt = 0; attempt < count * 12 && placedCount < count; attempt++) {
+      const x = bounds.x + random() * bounds.w;
+      const y = bounds.y + random() * bounds.h;
+      const pick = random();
+      if (clear.some(([cx, cy]) => Math.hypot(cx - x, cy - y) < keepOut)) continue;
+      const margin = keepOut / 3;
+      const samples = [[0, 0], [margin, 0], [-margin, 0], [0, margin], [0, -margin]];
+      const onLand = samples.filter(([dx, dy]) => insidePolygon(x + dx, y + dy, coast)).length;
+      if (onLand !== 0 && onLand !== samples.length) continue;
+      const name = onLand ? (pick < 0.6 ? "ceiba" : "agave") : (pick < 0.85 ? "wave" : "gull");
+      svg += `<g class="level-${level}">${placed([x, y], FILLER[name]())}</g>`;
+      placedCount++;
+    }
+  });
+  return svg;
+}
+
+// ───────── the photo ─────────
+function photoSvg(route) {
+  const points = [HOME, ...route.stops].map((place) => [place.lon, place.lat]);
+  const project = photoProjection(points);
+  const { svg: land, coast } = landSvg(project);
+  const curve = routeCurve(route, project);
+  const { here, done } = curve.splitAt(route.done);
+  const living = LIFE.filter((thing) => thing.level === 1);
+  const places = [HOME, ...route.stops.filter((place) => place.id !== HOME.id)];
+  const clear = [...curve.curve, ...places.map((p) => project(p.lon, p.lat)), ...living.map((t) => project(t.lon, t.lat))];
+  const filler = fillerSvg({
+    coast, project, clear, seed: 41, bounds: { x: 14, y: 40, w: 372, h: 340 },
+    levels: [{ level: 1, count: 26, keepOut: 34 }],
+  });
+  const offsets = labelOffsets(places, project);
+  return `<svg viewBox="0 0 400 390" role="group" aria-label="Mapa de la ruta ${route.name}">`
+    + `<rect width="400" height="390" fill="${color("mar")}"/>${land}${filler}`
+    + stroked(curve.curve, color("falta"), 5, ' stroke-dasharray="1 11"')
+    + stroked(done, color("camino"), 11) + stroked(done, "var(--accent)", 6)
+    + living.map((thing) => thingSvg(thing, LIFE.indexOf(thing), project)).join("")
+    + places.map((place, i) => {
+      const reached = place.id === HOME.id || route.done >= place.km;
+      return placeSvg(place, project, { reached, level: 1, size: 0.72, labelY: offsets[i] });
+    }).join("")
+    + meSvg(here) + "</svg>";
+}
+
+// ───────── the explorer ─────────
+const boxOf = (lonLeft, latTop, lonRight, latBottom) => {
+  const [x0, y0] = worldPoint(lonLeft, latTop);
+  const [x1, y1] = worldPoint(lonRight, latBottom);
+  return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+};
+const COUNTRY_BOX = boxOf(-91.3, 22.1, -86.4, 17.7);
+
+function uniquePlaces() {
+  const all = [HOME, ...ROUTES.flatMap((route) => route.stops), ...OTHER_STOPS];
+  return all.filter((place, index) => all.findIndex((other) => other.id === place.id) === index);
+}
+
+function explorerSvg(route) {
+  const project = worldPoint;
+  const { svg: land, coast } = landSvg(project);
+  const places = uniquePlaces();
+  const curve = routeCurve(route, project);
+  const { here, done } = curve.splitAt(route.done);
+  const otherCurves = [
+    ...ROUTES.filter((other) => other.id !== route.id),
+    ...OTHER_ROUTES.map((ids) => ({ km: 1, stops: ids.map((id, i) => ({ ...OTHER_STOPS.find((s) => s.id === id), km: (i + 1) / 2 })) })),
+  ].map((other) => routeCurve(other, project).curve);
+  const clear = [...curve.curve, ...places.map((p) => project(p.lon, p.lat)), ...LIFE.map((t) => project(t.lon, t.lat))];
+  const km = UNITS_PER_KM;
+  const filler = fillerSvg({
+    coast, project, clear, seed: 7, bounds: boxOf(-92, 22.4, -86.2, 17),
+    levels: [{ level: 1, count: 45, keepOut: 36 * km }, { level: 2, count: 130, keepOut: 15 * km },
+      { level: 3, count: 440, keepOut: 6 * km }],
+  });
+  const names = places.map((place) => {
+    const reached = place.id === HOME.id || route.stops.some((s) => s.id === place.id && route.done >= s.km);
+    return placeSvg(place, project, { reached, level: PLACE_LEVELS[place.id] || 2, size: 0.8 });
+  }).join("");
+  const svg = `<svg data-level="3" role="group" aria-label="Mapa de Yucatán">`
+    + `<rect x="${COUNTRY_BOX.x - 3000}" y="${COUNTRY_BOX.y - 3000}" width="9000" height="9000" fill="${color("mar")}"/>`
+    + land + filler
+    + otherCurves.map((points) => stroked(points, color("falta"), 4, ' stroke-dasharray="1 9"')).join("")
+    + stroked(curve.curve, color("camino"), 4, ' stroke-dasharray="1 10"')
+    + stroked(done, color("camino"), 11) + stroked(done, "var(--accent)", 6)
+    + names + LIFE.map((thing, index) => thingSvg(thing, index, project)).join("") + meSvg(here) + "</svg>";
+  return { svg, me: { x: here[0], y: here[1] } };
+}
+
+// ───────── gestures: pointers, pinch, double tap, wheel. They only talk to the camera. ─────────
+function createGestures(element, camera, { onChange, onTap }) {
+  const pointers = new Map();
+  let start = null;
+  let lastTap = null;
+  const local = (event) => {
+    const box = element.getBoundingClientRect();
+    return { x: event.clientX - box.left, y: event.clientY - box.top };
+  };
+  const pair = () => {
+    const [a, b] = [...pointers.values()];
+    return { middle: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, distance: Math.hypot(a.x - b.x, a.y - b.y) };
+  };
+
+  element.addEventListener("pointerdown", (event) => {
+    if (event.button) return;
+    pointers.set(event.pointerId, local(event));
+    if (element.setPointerCapture) element.setPointerCapture(event.pointerId);
+    start = pointers.size === 1 ? { ...local(event), target: event.target, moved: false } : { ...start, moved: true };
+  });
+
+  element.addEventListener("pointermove", (event) => {
+    const previous = pointers.get(event.pointerId);
+    if (!previous) return;
+    const next = local(event);
+    if (pointers.size === 1) {
+      if (!start.moved && Math.hypot(next.x - start.x, next.y - start.y) < 6) return;
+      start.moved = true;
+      pointers.set(event.pointerId, next);
+      camera.panBy(next.x - previous.x, next.y - previous.y);
+    } else {
+      const before = pair();
+      pointers.set(event.pointerId, next);
+      const after = pair();
+      if (before.distance > 0) camera.zoomAt(before.middle, after.distance / before.distance);
+      camera.panBy(after.middle.x - before.middle.x, after.middle.y - before.middle.y);
+    }
+    onChange();
+  });
+
+  const release = (event) => {
+    if (!pointers.delete(event.pointerId)) return;
+    if (pointers.size || !start || start.moved || event.type === "pointercancel") return;
+    const point = local(event);
+    const target = start.target;
+    if (onTap(target)) {
+      lastTap = null;
+      return;
+    }
+    const now = event.timeStamp;
+    if (lastTap && now - lastTap.time < 320 && Math.hypot(point.x - lastTap.x, point.y - lastTap.y) < 32) {
+      lastTap = null;
+      camera.zoomAt(point, 2);
+      onChange();
+    } else {
+      lastTap = { ...point, time: now };
+    }
+  };
+  element.addEventListener("pointerup", release);
+  element.addEventListener("pointercancel", release);
+
+  element.addEventListener("wheel", (event) => {
+    event.preventDefault();
+    camera.zoomAt(local(event), Math.exp(-event.deltaY * (event.ctrlKey ? 0.01 : 0.0015)));
+    onChange();
+  }, { passive: false });
+}
+
+// ───────── balloon: one at a time, next to what was tapped ─────────
+function showBalloon(host, anchor, name, fact) {
+  closeBalloons();
+  const balloon = document.createElement("div");
+  balloon.className = "balloon";
+  balloon.setAttribute("role", "status");
+  const title = document.createElement("b");
+  title.textContent = name;
+  balloon.append(title, fact);
+  host.append(balloon);
+  const hostBox = host.getBoundingClientRect();
+  const anchorBox = (anchor.querySelector(".hit") || anchor).getBoundingClientRect();
+  const center = anchorBox.left - hostBox.left + anchorBox.width / 2;
+  const left = Math.min(Math.max(6, center - balloon.offsetWidth / 2), hostBox.width - balloon.offsetWidth - 6);
+  const above = anchorBox.top - hostBox.top - balloon.offsetHeight - 4;
+  const below = anchorBox.bottom - hostBox.top + 4;
+  const top = above > 6 ? above : Math.min(below, hostBox.height - balloon.offsetHeight - 6);
+  balloon.style.left = `${left}px`;
+  balloon.style.top = `${top}px`;
+  balloon.addEventListener("click", closeBalloons);
+}
+
+function closeBalloons() {
+  document.querySelectorAll(".balloon").forEach((node) => node.remove());
+}
+
+// Opens the balloon of the thing or city under `target`; false when the tap was on empty map.
+function tapOn(host, target, route) {
+  const thingNode = target.closest ? target.closest("[data-thing]") : null;
+  const placeNode = target.closest ? target.closest("[data-place]") : null;
+  if (thingNode) {
+    const thing = LIFE[Number(thingNode.getAttribute("data-thing"))];
+    showBalloon(host, thingNode, thing.name, thing.fact);
+    return true;
+  }
+  if (placeNode) {
+    const place = uniquePlaces().find((p) => p.id === placeNode.getAttribute("data-place"));
+    const onRoute = route.stops.find((s) => s.id === place.id);
+    const isGoal = route.stops[route.stops.length - 1].id === place.id;
+    const distance = onRoute ? `Km ${onRoute.km} de tu ruta.` : "Fuera de tu ruta.";
+    showBalloon(host, placeNode, place.name, place.id === HOME.id ? "Aquí empieza el viaje." : (isGoal ? route.fact : distance));
+    return true;
+  }
+  closeBalloons();
+  return false;
+}
+
+// ───────── page ─────────
+function startPage() {
+  const photo = document.getElementById("photo");
+  const dialog = document.getElementById("explorer");
+  const routeBar = document.querySelector(".routes");
+  const summary = document.getElementById("summary");
+  let route = ROUTES[2];
+  let camera = null;
+  let svg = null;
+  let me = null;
+
+  function paintPhoto() {
+    closeBalloons();
+    photo.innerHTML = photoSvg(route) + '<button type="button" class="explore">Explorar</button>';
+    const title = document.createElement("b");
+    title.textContent = `Ruta ${route.name}`;
+    summary.replaceChildren(title, `Llevas ${route.done} de ${route.km} km. ${route.fact}`);
+    routeBar.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.route === route.id)));
+  }
+
+  // Only the viewBox, --map-k and the detail level change while moving: nothing is repainted.
+  function apply() {
+    const view = camera.viewBox();
+    svg.setAttribute("viewBox", [view.x, view.y, view.w, view.h].map((q) => q.toFixed(2)).join(" "));
+    svg.style.setProperty("--map-k", (1 / camera.state.zoom).toFixed(5));
+    const widthKm = view.w / UNITS_PER_KM;
+    svg.setAttribute("data-level", widthKm > 380 ? "1" : (widthKm > 140 ? "2" : "3"));
+    closeBalloons();
+  }
+
+  const openingZoom = () => camera.state.width / (100 * UNITS_PER_KM);
+
+  function measure() {
+    const box = svg.getBoundingClientRect();
+    camera.resize(box.width, box.height);
+    const minZoom = Math.min(box.width / COUNTRY_BOX.w, box.height / COUNTRY_BOX.h);
+    const maxZoom = Math.max(box.width / (15 * UNITS_PER_KM), minZoom);
+    camera.clamp({ box: COUNTRY_BOX, minZoom, maxZoom });
+  }
+
+  function openExplorer() {
+    const built = explorerSvg(route);
+    me = built.me;
+    closeBalloons();
+    dialog.querySelectorAll(":scope > svg").forEach((node) => node.remove());
+    dialog.insertAdjacentHTML("afterbegin", built.svg);
+    svg = dialog.querySelector(":scope > svg");
+    photo.classList.add("paused");
+    document.documentElement.classList.add("explorer-open");
+    dialog.showModal();
+    camera = MapCamera.create({ width: 1, height: 1 });
+    measure();
+    camera.centerOn(me, openingZoom());
+    apply();
+    createGestures(svg, camera, { onChange: apply, onTap: (target) => tapOn(dialog, target, route) });
+  }
+
+  function step(factor) {
+    camera.zoomAt({ x: camera.state.width / 2, y: camera.state.height / 2 }, factor);
+    apply();
+  }
+
+  const actions = {
+    close: () => dialog.close(),
+    in: () => step(1.6),
+    out: () => step(1 / 1.6),
+    center: () => {
+      camera.centerOn(me, openingZoom());
+      apply();
+    },
+  };
+
+  ROUTES.forEach((item) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.dataset.route = item.id;
+    button.textContent = item.name;
+    button.addEventListener("click", () => {
+      route = item;
+      paintPhoto();
+    });
+    routeBar.append(button);
+  });
+
+  photo.addEventListener("click", (event) => {
+    if (event.target.closest(".balloon")) return;
+    if (event.target.closest(".explore")) return openExplorer();
+    const hadBalloon = photo.querySelector(".balloon");
+    if (!tapOn(photo, event.target, route) && !hadBalloon) openExplorer();
+  });
+
+  dialog.addEventListener("click", (event) => {
+    const onButton = event.target.closest("[data-thing], [data-place]");
+    if (event.detail === 0 && onButton) tapOn(dialog, onButton, route);
+  });
+
+  dialog.querySelectorAll("[data-action]").forEach((button) => button.addEventListener("click", () => actions[button.dataset.action]()));
+
+  dialog.addEventListener("keydown", (event) => {
+    const pans = { ArrowLeft: [80, 0], ArrowRight: [-80, 0], ArrowUp: [0, 80], ArrowDown: [0, -80] };
+    const onButton = event.target.closest("[data-thing], [data-place]");
+    if (pans[event.key]) {
+      camera.panBy(...pans[event.key]);
+      apply();
+    } else if (event.key === "+" || event.key === "=") {
+      actions.in();
+    } else if (event.key === "-") {
+      actions.out();
+    } else if (event.key === "0") {
+      actions.center();
+    } else if ((event.key === "Enter" || event.key === " ") && onButton) {
+      tapOn(dialog, onButton, route);
+    } else {
+      return;
+    }
+    event.preventDefault();
+  });
+
+  photo.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter" && event.key !== " ") return;
+    const onButton = event.target.closest("[data-thing], [data-place]");
+    if (!onButton) return;
+    event.preventDefault();
+    tapOn(photo, onButton, route);
+  });
+
+  dialog.addEventListener("close", () => {
+    closeBalloons();
+    photo.classList.remove("paused");
+    document.documentElement.classList.remove("explorer-open");
+  });
+
+  window.addEventListener("resize", () => {
+    if (!dialog.open) return closeBalloons();
+    measure();
+    apply();
+  });
+
+  paintPhoto();
+}
+
+if (typeof document !== "undefined") startPage();
+</script>
+</body>
+</html>
