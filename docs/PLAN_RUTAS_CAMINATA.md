@@ -119,12 +119,11 @@ Al terminar cada fase: actualizar `docs/DETALLE_MODULOS.md` y marcarla aquí com
   6 y 16 semanas. Las dos rutas largas fallan: marcarlas `xfail` con el motivo hasta R2.
 - Nada de pantalla ni de base. Sin subir `VERSION`.
 
-**R2. Tope de grupo y recorte de rutas largas.** ⚠ Preguntar a Pedro antes (ver «Decisiones pendientes»).
+**R2. Tope de grupo y rutas largas más cortas.**
 - `MAX_MIEMBROS = 6`; prueba: el 7.º no entra («lleno»), un grupo que ya tenía 8 sigue igual.
 - Mirar en producción (Cloud Run Job, solo lectura; agregar si hace falta un subcomando `grupos-reporte` en `web/cli.py`
   que imprima solo conteos: grupos por tamaño y grupos con viaje en `vuelta`/`vuelta_holanda`, sin nombres).
-- Recortar o partir `vuelta` y `vuelta_holanda` según decida Pedro; quien ya va en ellas conserva su avance (ids de ruta
-  y de lugar nunca cambian: si se acorta, ruta nueva con id nuevo y la vieja oculta para elegir pero válida para quien va).
+- Bajar los km de `vuelta` y `vuelta_holanda` a ≤ 600 (mismo id, mismos lugares, paradas en proporción; ver Decisiones de Pedro).
 - Quitar los `xfail` de R1.
 
 **R3. Premios por contador (reemplaza km por puntos) + ritmo.**
@@ -132,8 +131,8 @@ Al terminar cada fase: actualizar `docs/DETALLE_MODULOS.md` y marcarla aquí com
   - región: rutas distintas terminadas (sello personal con ida, incluso de paso; o la ruta terminada por un grupo en el
     que estaba: tramo propio `terminado`/llegada del grupo después de `unido`). Caminata y carrera de la misma ruta = 1.
   - camino: lugares de `puntos` alcanzados (`PasoLugar` propio, personal o de grupo).
-  - Ojo: hoy `PasoLugar` y el sello `g<id>` piden ≥ 1 km. Para el contador NO se pide; decidir con Pedro si las cosas
-    del vestuario y el sello de grupo también dejan de pedirlo (ver pendientes). Prueba: miembro con 0 km recibe su punto.
+  - Hoy `PasoLugar` y el sello `g<id>` piden ≥ 1 km: quitar ese mínimo en los dos (decisión de Pedro). Prueba que falle
+    primero: miembro con 0 km recibe su lugar, su cosa, su sello de grupo y su punto.
 - `calificados` usa `motor.debidos(zona, puntos)` en vez de km; `sello_oro` igual. Lo ya ganado se respeta (`revisar`
   nunca borra; si alguien ya tiene premios de más por la regla vieja, simplemente no recibe nuevos hasta alcanzarlos).
 - Ritmo en `revisar`: por zona, a lo más un baile cada 7 días (por `Premio.fecha` del último) y la mascota ≥ 14 días
@@ -163,10 +162,11 @@ Al terminar cada fase: actualizar `docs/DETALLE_MODULOS.md` y marcarla aquí com
 **R6 (futuro). Tipo `secciones`**, cuando exista una zona así: viaje por secciones seguidas que empiezan donde te
 quedaste; personal y de grupo, avances distintos.
 
-## Decisiones pendientes (preguntar a Pedro en su fase)
+## Decisiones de Pedro sobre las preguntas (2026-12-21)
 
-1. (R2) Cómo recortar `vuelta` de Yucatán (1300 km) y `vuelta_holanda` (825 km): partir en dos rutas ≤ 600 o acortar.
-2. (R1) Salas está a 47 km: solo corriendo 15 km/sem son 3.1 semanas para el baile 1. ¿Se acepta (prueba ≤ 3.5) o se
-   pone un punto más cerca?
-3. (R3) «Todo cuenta desde que entras, sin mínimo de km»: ¿también para las cosas del vestuario y el sello de grupo
-   (hoy piden ≥ 1 km), o solo para el contador de premios?
+1. (R2) Las rutas largas se quedan **iguales** (mismo recorrido, mismos lugares, mismo id): solo se **bajan sus km** a
+   ≤ 600, con las paradas en proporción. Es una simulación. Si en producción algún grupo va en ellas, avisar a Pedro
+   antes (con la ruta más corta podrían llegar de golpe).
+2. (R1) Salas a 47 km está bien: 3 semanas corriendo solo es aceptable (la app es social). La prueba usa ≤ 3.5 semanas.
+3. (R3) **Se quita el mínimo de 1 km en todo**: contador de premios, cosas del vestuario (`PasoLugar`, `pasos_por_lugar`)
+   y sello de grupo `g<id>`. Todo cuenta desde que entras al grupo.
