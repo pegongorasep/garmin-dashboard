@@ -1,6 +1,6 @@
 # Plan: rutas de caminata, premios guardados y tres tipos de zona
 
-Estado: **diseño cerrado con Pedro (2026-12-21), sin construir.** Nada de esto depende de cobrar (eso es `PLAN_COBRO.md`).
+Estado: **diseño cerrado con Pedro (2026-12-21) y simplificado el mismo día (ver «Simplificación»); R1 hecha.** Nada de esto depende de cobrar (eso es `PLAN_COBRO.md`).
 
 ## Regla número uno (vale para todo)
 
@@ -32,16 +32,13 @@ caducan ni avisos para «volver». Nada que dependa de configurar metas.
    solo decide los premios nuevos; lo ya ganado se respeta.
 7. **Un contador, la misma regla en todas las zonas.** Cada zona tiene sus **puntos que cuentan** (Camino: sus lugares
    importantes; región: cada ruta distinta terminada; secciones: sus puntos marcados). Cada punto **nuevo para ti** suma 1;
-   repetir no suma. El premio sale por el contador, siempre en orden: baile 1 → baile 2 → baile 3 → mascota. Nunca
-   «el premio de tal lugar».
+   repetir no suma. **Cada punto nuevo da un premio, en orden: baile 1, baile 2, baile 3 y la mascota al 4.º punto**, igual
+   en todas las zonas. Nunca «el premio de tal lugar».
 8. **Cuenta desde que entras**: todo punto que el grupo alcanza después de que entraste te cuenta, sin mínimo de km.
    Lo de antes de entrar no cuenta. Quien entra a medio
    viaje lleva su contador más atrás y lo repone pasando por los puntos que le faltaron. El grupo decide a quién mete.
-9. **A su ritmo**: como máximo **un baile por semana**, y la mascota al menos **2 semanas** después del baile 3. Si
-   terminas varias rutas juntas (personal y grupos en paralelo), los premios quedan ganados y te van llegando a ese ritmo.
-   Lo más rápido posible: mascota a las ~4 semanas del primer baile.
-   (Por qué: hoy, en `web/premios.py`, los km de todo el grupo cuentan como tuyos y varios grupos en la misma zona
-   suman varias veces: un grupo de 6 saca la mascota del Camino en ~4½ semanas. La regla nueva no repite eso.)
+9. **Sin freno de ritmo** (simplificación): el premio llega cuando se gana el punto. El abuso de antes (los km de todo el
+   grupo contaban como tuyos y varios grupos en la zona sumaban varias veces) ya lo evitan el contador y el tope de 6.
 10. **Grupos de máximo 6 personas** (hoy `web/grupos.MAX_MIEMBROS = 12`). Los grupos que hoy tengan más se quedan; solo no
    entra nadie nuevo hasta bajar de 6.
 
@@ -64,13 +61,7 @@ caducan ni avisos para «volver». Nada que dependa de configurar metas.
 **3. Región (Yucatán, Holanda)**
 - Rutas distintas, en el orden que quieras. Cada **ruta distinta terminada** es un punto (personales y de grupo;
   repetir no cuenta; la misma ruta corriendo y caminando cuenta una vez; quien entra a media ruta la cuenta al terminarla el grupo).
-- La primera ruta siempre da el baile 1. Mascota = **4 rutas, o todas menos 2 si la zona tiene más de 6**:
-
-  | Rutas en la zona | Bailes en la ruta n.º | Mascota |
-  |---|---|---|
-  | 4, 5 o 6 | 1, 2, 3 | 4.ª |
-  | 7 | 1, 2, 4 | 5.ª |
-  | 8 | 1, 2, 4 | 6.ª |
+- Rutas 1.ª, 2.ª y 3.ª = bailes 1, 2 y 3; **4.ª ruta = mascota**, tenga la zona las rutas que tenga.
 
 - Todas las rutas = sello dorado de zona (como hoy, `premios.sello_oro`).
 
@@ -80,7 +71,7 @@ caducan ni avisos para «volver». Nada que dependa de configurar metas.
 - Perfil de referencia: corre 15 km/semana; camina 4 km/semana.
 - Baile 1 en ≤ 3 semanas para quien corre solo.
 - Mascota en ~3–4 meses para un grupo de 3 que corre, y lo mismo para uno de 3 que camina (versión caminata).
-- Caso más rápido (6 que corren 30 km/semana, varios grupos en la zona): nunca antes del piso de la regla 9.
+- Mascota para quien corre solo: ≤ 35 semanas.
 - Región: al menos 4 rutas. Camino: rutas que comparten inicio y camino. Secciones: seguidas y sin huecos.
 - Versiones caminata bien redondeadas y con los lugares en orden.
 
@@ -119,6 +110,12 @@ Al terminar cada fase: actualizar `docs/DETALLE_MODULOS.md` y marcarla aquí com
   6 y 16 semanas. Las dos rutas largas fallan: marcarlas `xfail` con el motivo hasta R2.
 - Nada de pantalla ni de base. Sin subir `VERSION`.
 
+**R1b. Regla única (simplificación).**
+- `dashboard/premios.puntos_para`: siempre `{baile1: 1, baile2: 2, baile3: 3, mascota: 4}` (camino: exige ≥ 4 `puntos`; la
+  mascota es el 4.º). Actualizar su docstring y pruebas (`tests/test_premios.py`).
+- `tests/test_rutas_reglas.py`: quitar el `xfail` de Yucatán en `test_mascota_grupo_de_3`; prueba nueva: mascota de quien
+  corre solo ≤ 35 semanas en toda zona. `docs/DETALLE_MODULOS.md`.
+
 **R2. Tope de grupo y rutas largas más cortas.**
 - `MAX_MIEMBROS = 6`; prueba: el 7.º no entra («lleno»), un grupo que ya tenía 8 sigue igual.
 - Mirar en producción (Cloud Run Job, solo lectura; agregar si hace falta un subcomando `grupos-reporte` en `web/cli.py`
@@ -135,9 +132,7 @@ Al terminar cada fase: actualizar `docs/DETALLE_MODULOS.md` y marcarla aquí com
     primero: miembro con 0 km recibe su lugar, su cosa, su sello de grupo y su punto.
 - `calificados` usa `motor.debidos(zona, puntos)` en vez de km; `sello_oro` igual. Lo ya ganado se respeta (`revisar`
   nunca borra; si alguien ya tiene premios de más por la regla vieja, simplemente no recibe nuevos hasta alcanzarlos).
-- Ritmo en `revisar`: por zona, a lo más un baile cada 7 días (por `Premio.fecha` del último) y la mascota ≥ 14 días
-  después del baile 3. Lo pendiente sale en la siguiente revisión (actividad propia o de alguien del grupo, o abrir
-  Mi monito). Pruebas con reloj fijo: 4 rutas el mismo día → baile 1 hoy, 2 a los 7 días, 3 a los 14, mascota a los 28.
+- Sin ritmo ni regla de transición: `revisar` guarda lo que toque en cuanto toca (ver Simplificación).
 - Mi monito: «te faltan N km» → «Te faltan N rutas» / «Te faltan N lugares» (i18n es/en; `site/i18n` regenerado).
 - Dejar `PremioKm` y sus recibos sin usar (no borrar tablas); `premios-reporte` del CLI pasa a contar puntos.
 - Sube `VERSION` de `site/sw.js` si cambió algo del sitio.
@@ -170,6 +165,16 @@ quedaste; personal y de grupo, avances distintos.
 2. (R1) Salas a 47 km está bien: 3 semanas corriendo solo es aceptable (la app es social). La prueba usa ≤ 3.5 semanas.
 3. (R3) **Se quita el mínimo de 1 km en todo**: contador de premios, cosas del vestuario (`PasoLugar`, `pasos_por_lugar`)
    y sello de grupo `g<id>`. Todo cuenta desde que entras al grupo.
-4. (R2) Yucatán: la mascota pide 5 rutas y las 5 más cortas suman 785 km (grupo de 3: ~17 semanas, sobre el tope de 16).
-   Pedro acepta **acortar un poco algunas rutas personales de Yucatán** (mismos lugares, paradas en proporción) hasta que
-   pase; entonces quitar los `xfail` de `test_mascota_grupo_de_3[yucatan-*]`.
+4. ~~(R2) Acortar rutas personales de Yucatán~~: ya no hace falta (ver Simplificación).
+
+## Simplificación (Pedro, 2026-12-21, tras la revisión de producto)
+
+Pedro quiere las reglas de negocio más sencillas posibles. Cambia lo de arriba así (el texto de arriba ya lo refleja):
+
+- **Una sola regla de premios en toda zona**: puntos 1, 2, 3 = bailes 1, 2, 3; punto 4 = mascota. Se quita la tabla
+  «todas menos 2 si hay más de 6». Con eso Yucatán pasa la prueba de grupo de 3 (~10.6 semanas) sin acortar rutas personales.
+- **Sin freno de ritmo**: nada de «un baile por semana» ni «mascota 2 semanas después».
+- **No se arregla**: grupos mezclados (corren y caminan) ni el atajo de elegir caminata corriendo; entrar a un grupo justo
+  antes de que llegue; el tipo `secciones` (ni se valida hasta que exista una zona).
+- **Sin regla especial el día del cambio** (R3): Pedro cree que nadie está cerca de un premio por km; lo ya ganado se respeta.
+- Sigue igual: tope de 6, rutas de grupo ≤ 600 km, caminata a ¼, sello dorado con todas las rutas.
