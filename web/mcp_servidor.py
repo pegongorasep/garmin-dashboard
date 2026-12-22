@@ -12,6 +12,7 @@ from datetime import date, timezone
 
 from dashboard import basculas
 from dashboard.ajustes import ConfigError, normalizar_config
+import anyio
 from sqlalchemy import select
 from starlette.concurrency import run_in_threadpool
 
@@ -340,6 +341,38 @@ def construir(app):
     return srv
 
 
+MCP_REQUEST_LIMIT_SECONDS = 30
+
+
+def close_when_done(inner, limit_seconds: float):
+    """ASGI wrapper: return as soon as the last body chunk is sent, and never keep a request open past `limit_seconds`.
+
+    In production some POST /mcp from Claude stayed open until Cloud Run's 300 s timeout after answering, and Cloud Run
+    bills every second a request is open (Dec 2026: ~90% of the instance time). Our tools answer in well under a second.
+    """
+    async def wrapped(scope, receive, send):
+        state = {"started": False, "finished": False}
+
+        async def tracking_send(message):
+            if message["type"] == "http.response.start":
+                state["started"] = True
+            elif message["type"] == "http.response.body" and not message.get("more_body", False):
+                state["finished"] = True
+            await send(message)
+            if state["finished"]:
+                scope_cancel.cancel()
+
+        with anyio.move_on_after(limit_seconds) as scope_cancel:
+            await inner(scope, receive, tracking_send)
+        if state["finished"]:
+            return
+        if not state["started"]:
+            await send({"type": "http.response.start", "status": 504, "headers": [(b"content-length", b"0")]})
+        await send({"type": "http.response.body", "body": b"", "more_body": False})
+
+    return wrapped
+
+
 def montar_mcp(app, settings) -> None:
     """Monta el servidor MCP como sub-app ASGI en `/mcp` (con su lifespan): no encaja en un `APIRouter`."""
     base = settings.base_url.rstrip("/")
@@ -350,7 +383,9 @@ def montar_mcp(app, settings) -> None:
     host = urlsplit(base).netloc
     seguridad = TransportSecuritySettings(enable_dns_rebinding_protection=True, allowed_hosts=[host, "localhost:*", "127.0.0.1:*"],
                                           allowed_origins=[base, "https://claude.ai", "https://chatgpt.com"])
-    interna = srv.streamable_http_app(streamable_http_path="/", stateless_http=True, json_response=True, transport_security=seguridad)
+    interna = close_when_done(
+        srv.streamable_http_app(streamable_http_path="/", stateless_http=True, json_response=True, transport_security=seguridad),
+        MCP_REQUEST_LIMIT_SECONDS)
     reto = f'Bearer resource_metadata="{base}/.well-known/oauth-protected-resource"'
 
     def quien(token) -> int | None:
