@@ -34,8 +34,8 @@ caducan ni avisos para «volver». Nada que dependa de configurar metas.
    importantes; región: cada ruta distinta terminada; secciones: sus puntos marcados). Cada punto **nuevo para ti** suma 1;
    repetir no suma. El premio sale por el contador, siempre en orden: baile 1 → baile 2 → baile 3 → mascota. Nunca
    «el premio de tal lugar».
-8. **Cuenta si saliste**: un punto alcanzado en un viaje de grupo te cuenta si aportaste **al menos 1 km** en ese viaje
-   desde que entraste (la misma regla que ya da el sello de grupo). Lo de antes de entrar no cuenta. Quien entra a medio
+8. **Cuenta desde que entras**: todo punto que el grupo alcanza después de que entraste te cuenta, sin mínimo de km.
+   Lo de antes de entrar no cuenta. Quien entra a medio
    viaje lleva su contador más atrás y lo repone pasando por los puntos que le faltaron. El grupo decide a quién mete.
 9. **A su ritmo**: como máximo **un baile por semana**, y la mascota al menos **2 semanas** después del baile 3. Si
    terminas varias rutas juntas (personal y grupos en paralelo), los premios quedan ganados y te van llegando a ese ritmo.
@@ -63,7 +63,7 @@ caducan ni avisos para «volver». Nada que dependa de configurar metas.
 
 **3. Región (Yucatán, Holanda)**
 - Rutas distintas, en el orden que quieras. Cada **ruta distinta terminada** es un punto (personales y de grupo;
-  repetir no cuenta; la misma ruta corriendo y caminando cuenta una vez; quien entra a media ruta y aporta 1 km, la cuenta).
+  repetir no cuenta; la misma ruta corriendo y caminando cuenta una vez; quien entra a media ruta la cuenta al terminarla el grupo).
 - La primera ruta siempre da el baile 1. Mascota = **4 rutas, o todas menos 2 si la zona tiene más de 6**:
 
   | Rutas en la zona | Bailes en la ruta n.º | Mascota |
