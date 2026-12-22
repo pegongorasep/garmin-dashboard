@@ -154,7 +154,7 @@ vida:
      dato_en: "Witches don't exist… but they're out there, say the Galicians."}
   # https://en.wikipedia.org/wiki/Trasgu
   # https://blog.telecable.es/10-seres-mitologia-asturiana/
-  - {dibujo: trasgu, lon: -6.2, lat: 43.23, en: tierra, reaccion: poof, sorpresa: trasgu,
+  - {dibujo: trasgu, lon: -6.2, lat: 43.22, en: tierra, reaccion: poof, sorpresa: trasgu,
      nombre: "¡Un trasgu!", nombre_en: "A trasgu!",
      dato: "Duende asturiano travieso: tiene un agujero en la mano.",
      dato_en: "A mischievous Asturian goblin with a hole in his hand."}

@@ -420,11 +420,16 @@ def("Grupo", "Comentarios de una actividad", "DS.panelComentarios()", "Dentro de
   })(),
   h("div", { class: "reacciones" }, DS.botonReaccion({ onclick: () => {} }), DS.botonComentarios({ n: 2, etiqueta: "Comentarios (2)", onclick: () => {} })));
 
-// The things of the map that react to a tap (Yucatán): tap one to see its reaction.
+// The things of the map that react to a tap (a sample of each country): tap one to see its reaction.
 const VIDA_MUESTRA = [
   ["flamingos", "fly"], ["jaguar", "jump"], ["hacienda", "walk"], ["train", "horn"], ["toh", "fly"], ["hammock", "hammock_swing"],
   ["cochinita", "steam"], ["turtle", "swim"], ["whaleshark", "swim"], ["pirates", "cannon_smoke"], ["ceiba", "leaves_fall"],
   ["melipona", "fly"], ["alux", "poof"], ["chicxulub", "fire"],
+  // Holanda
+  ["cow", "jump"], ["kabouter", "poof"], ["barrier", "splash"],
+  // Camino de Santiago
+  ["horreo", "open_doors"], ["cider", "bottle_pour"], ["queimada", "fire"], ["asturcon", "gallop"], ["wolf", "howl"], ["hospital", "fog"],
+  ["meiga", "fly"],
 ];
 const botonVida = ([dibujo, reaccion]) => {
   const arte = h("button", { type: "button", class: `cat-ciudad r-${reaccion}`, onclick: () => MAPA_VIDA.react(arte) });

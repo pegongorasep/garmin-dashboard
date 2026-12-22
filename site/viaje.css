@@ -327,6 +327,20 @@
   .mv-go.r-bulb_light .mv-flash { animation: mv-flash 0.9s ease-in-out 2; }
   .mv-go.r-coins .mv-coin { animation: mv-coin 1.3s ease-out; }
   .mv-go.r-skate .mv-p { animation: mv-ride 1.9s ease-in-out; }
+  .mv-go.r-open_doors .mv-door { animation: mv-door 1.9s ease-in-out; }
+  .mv-go.r-wall_walk .mv-p { animation: mv-stroll 1.9s ease-in-out; }
+  .mv-go.r-botafumeiro .mv-p { animation: mv-censer 1.9s ease-in-out; }
+  .mv-go.r-botafumeiro .mv-puff { animation: mv-puff 1.2s ease-out; }
+  .mv-go.r-bottle_pour .mv-p { animation: mv-tilt 1.9s ease-in-out; }
+  .mv-go.r-bottle_pour .mv-pour { animation: mv-pour 1.9s ease-in-out; }
+  .mv-go.r-dance .mv-puff { animation: mv-puff 1.2s ease-out; }
+  .mv-go.r-fire .mv-flame { animation: mv-flame 1.9s ease-in-out; }
+  .mv-go.r-fog .mv-fog { animation: mv-drift 1.4s ease-in-out; }
+  .mv-go.r-gallop .mv-p { animation: mv-gallop 0.6s ease-in-out 3; }
+  .mv-go.r-gallop .mv-p2 { animation: mv-gallop 0.6s ease-in-out 0.15s 3; }
+  .mv-go.r-gallop .mv-puff { animation: mv-puff 1.2s ease-out; }
+  .mv-go.r-howl .mv-p { animation: mv-howl 1.9s ease-in-out; }
+  .mv-go.r-howl .mv-puff { animation: mv-puff 1.2s ease-out 0.4s; }
   .mv-go .mv-late { animation-delay: 0.5s; }
 }
 /* without motion: the drawing only blinks softly (what hides, like the alux, shows up) */
@@ -367,3 +381,12 @@
 @keyframes mv-liftb { 30%, 75% { transform: rotate(55deg); } }
 @keyframes mv-coin { 0% { transform: translateY(6px); opacity: 0; } 20% { opacity: 1; } 65% { transform: translateY(-20px); opacity: 1; } 100% { transform: translateY(-14px); opacity: 0; } }
   50%, 78% { transform: translate(14px, 12px) rotate(180deg); opacity: 0; } 79% { transform: translate(0, 0) rotate(0deg); opacity: 0; } 100% { opacity: 1; } }
+@keyframes mv-door { 30%, 75% { transform: scale(0.15, 1); } }
+@keyframes mv-stroll { 45%, 55% { transform: translateX(36px); } }
+@keyframes mv-censer { 18% { transform: rotate(34deg); } 42% { transform: rotate(-34deg); } 66% { transform: rotate(24deg); } 86% { transform: rotate(-12deg); } }
+@keyframes mv-tilt { 25%, 75% { transform: rotate(-110deg); } }
+@keyframes mv-pour { 0%, 20% { opacity: 0; } 35%, 70% { opacity: 1; } 85%, 100% { opacity: 0; } }
+@keyframes mv-flame { 0% { transform: scale(0.2); opacity: 0; } 20% { transform: scale(1); opacity: 1; } 35% { transform: scale(0.85, 1.12); } 50% { transform: scale(1.08, 0.9); } 65% { transform: scale(0.9, 1.1); opacity: 1; } 80% { transform: scale(1); opacity: 0.9; } 100% { transform: scale(0.2); opacity: 0; } }
+@keyframes mv-drift { 0% { transform: translateX(-14px); opacity: 0; } 30%, 70% { opacity: 0.85; } 100% { transform: translateX(14px); opacity: 0; } }
+@keyframes mv-gallop { 25% { transform: translate(5px, -6px) rotate(-8deg); } 60% { transform: translate(9px, 0) rotate(5deg); } }
+@keyframes mv-howl { 30%, 80% { transform: rotate(-48deg); } }

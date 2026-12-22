@@ -16,7 +16,7 @@ from web.sitio import ESTATICOS_SITE
 
 con_node = pytest.mark.skipif(not shutil.which("node"), reason="node no está")
 
-DONE = ["yucatan", "holanda"]   # countries with their art: add yours here
+DONE = ["yucatan", "holanda", "camino_primitivo"]   # countries with their art: add yours here
 ART = [f"mapa_vida_{country}.js" for country in DONE]
 CSS = (SITE / "viaje.css").read_text(encoding="utf-8")
 DAY = date(2026, 12, 22)
@@ -192,13 +192,14 @@ console.log(JSON.stringify([ask([]), ask([{ x0: 95, y0: 80, x1: 140, y1: 120 }])
 
 @con_node
 def test_a_country_without_art_stays_as_before():
-    mapa, views = _payload("camino_primitivo")
+    mapa, views = _payload("holanda")
+    mapa["vida"] = [item | {"dibujo": "nowhere"} for item in mapa["vida"]]   # a country nobody has drawn yet
     result = _node(PAINT + f"""
 const mapa = {json.dumps(mapa)};
 const width = 360;
 const view = {json.dumps(views[0])};
 const {{ svg }} = paint(view);
-console.log(JSON.stringify([svg.includes("mv-thing"), MAPA_VIDA.strip({{ mapa, pais: {{ id: "camino_primitivo" }} }})]));
+console.log(JSON.stringify([svg.includes("mv-thing"), MAPA_VIDA.strip({{ mapa, pais: {{ id: "nowhere" }} }})]));
 """)
     assert result == [False, None]
 

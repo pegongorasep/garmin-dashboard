@@ -104,7 +104,8 @@ function cargarViaje() {
   const camara = document.getElementById("dif-mapa-camara-js");
   const mapa = document.getElementById("dif-viaje-mapa-js");
   const vida = document.getElementById("dif-mapa-vida-js");   // what reacts to a tap: an extra, the map opens without it
-  const vidaPaises = ["dif-mapa-vida-yucatan-js", "dif-mapa-vida-holanda-js"].map((id) => document.getElementById(id));
+  const vidaPaises = ["dif-mapa-vida-yucatan-js", "dif-mapa-vida-holanda-js", "dif-mapa-vida-camino-primitivo-js"]
+    .map((id) => document.getElementById(id));
   const pasaporte = document.getElementById("dif-viaje-pasaporte-js");
   // los fondos propios de cada país
   const fondos = ["dif-escenas-yucatan-js", "dif-escenas-holanda-js", "dif-escenas-camino-primitivo-js"];
