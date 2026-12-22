@@ -106,12 +106,12 @@ def alcanzados(db: Session, uid: int, zona: str) -> set:
 
 
 def puntos_por_zona(db: Session, uid: int) -> dict[str, int]:
-    """{zone: new points of the person}: region = distinct route ids finished (stamps with `idas` >= 1 in any source: personal, group or «de paso»; the
+    """{zone: new points of the person}: region = distinct route ids finished (a `<id>__caminata` stamp counts as `<id>`; stamps with `idas` >= 1 in any source: personal, group or «de paso»; the
     same route counts once); camino and any other type = places of the zone's `puntos` reached (`alcanzados`). Two queries."""
     vistos = _alcanzados_todas(db, uid)
     rutas: dict[str, set] = {}
     for pais, ruta in db.execute(sa.select(Sello.pais, Sello.ruta).where(Sello.usuario_id == uid, Sello.idas >= 1)):
-        rutas.setdefault(pais, set()).add(ruta)
+        rutas.setdefault(pais, set()).add(datos_viaje.ruta_base(ruta))   # walked and run = one point
     out = {}
     for z in datos_viaje.PAISES:
         d = datos_viaje.cargar(z)

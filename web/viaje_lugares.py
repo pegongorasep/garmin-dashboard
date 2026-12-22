@@ -59,7 +59,7 @@ def _sellos_de_paso(db: Session, clave: str, pasos: list) -> None:
     ganan: dict[tuple, list] = {}
     for u, pais, ruta, lugar, fecha, nueva in sorted(pasos, key=lambda p: p[4]):
         datos = datos_viaje.cargar(pais)
-        rutas = datos["rutas"] + ([r for r in datos["grupo"] if all(r["id"] != x["id"] for x in datos["rutas"])] if clave != "p" else [])
+        rutas = datos_viaje.rutas_de_version(datos, datos_viaje.es_caminata(ruta), grupo=clave != "p")
         recorrida = next((r for r in rutas if r["id"] == ruta), None) or datos_viaje.ruta_de(pais, ruta, grupo=clave != "p")
         for destino in v.rutas_que_completa(rutas, recorrida, lugar) if recorrida else []:
             g = ganan.setdefault((u, pais, destino), [fecha, 0])

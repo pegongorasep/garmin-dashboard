@@ -137,7 +137,7 @@ Al terminar cada fase: actualizar `docs/DETALLE_MODULOS.md` y marcarla aquí com
 - Dejar `PremioKm` y sus recibos sin usar (no borrar tablas); `premios-reporte` del CLI pasa a contar puntos.
 - Sube `VERSION` de `site/sw.js` si cambió algo del sitio.
 
-**R4. Versión caminata en el motor (sin pantalla).**
+**R4. Versión caminata en el motor (sin pantalla). ✅ hecha (2026-12-21): derivadas en `rutas_caminata`/`grupo_caminata`, `tests/test_viaje_caminata.py`.**
 - Diseño: la versión caminata es **otra ruta derivada**, generada por el lector a partir del yaml: id `<id>__caminata`,
   mismos lugares e ids de lugar, km de cada parada × ¼, total redondeado (a 5 km si < 100, a 10 km si ≥ 100; las paradas
   en proporción y nunca dos en el mismo km ni fuera de orden). Así tramos, sellos, `PasoLugar`, sellos de paso y regreso

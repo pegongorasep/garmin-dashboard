@@ -11,6 +11,10 @@ PAISES = ("yucatan", "holanda", "camino_primitivo")   # el primero es el que se 
 IDIOMA_BASE = "es"   # los textos del yaml están en español; `nombre_en` y `dato_en` son opcionales (sin ellos, sale el español)
 
 
+SUFIJO_CAMINATA = "__caminata"   # walking version of a route: id `<id>__caminata`, derived by the loader (docs/PLAN_RUTAS_CAMINATA.md)
+ESCALA_CAMINATA = 4              # walking routes are 1/4 of the length
+
+
 ID_LUGAR = re.compile(r"[a-z][a-z0-9_]{0,29}")
 
 
@@ -57,6 +61,38 @@ def _ruta(r: dict, ids: set, donde: str) -> dict:
             "dato": str(r.get("dato") or ""), "dato_en": str(r.get("dato_en") or "")}
 
 
+def es_caminata(ruta_id: str | None) -> bool:
+    """¿Es el id de la versión caminata de una ruta?"""
+    return bool(ruta_id) and ruta_id.endswith(SUFIJO_CAMINATA)
+
+
+def ruta_base(ruta_id: str) -> str:
+    """El id de la ruta sin el sufijo de caminata (el mismo id si ya es la versión corriendo)."""
+    return ruta_id[:-len(SUFIJO_CAMINATA)] if es_caminata(ruta_id) else ruta_id
+
+
+def km_caminata(km: float) -> int:
+    """Largo de la versión caminata: ¼, a 5 km si queda menos de 100 y a 10 km si no (mínimo 5)."""
+    cuarto = km / ESCALA_CAMINATA
+    paso = 5 if cuarto < 100 else 10
+    return max(paso, int(cuarto / paso + 0.5) * paso)
+
+
+def derivar_caminata(ruta: dict) -> dict:
+    """La versión caminata de una ruta: mismos lugares, km enteros en proporción al total redondeado, estrictamente crecientes y la
+    última parada en el total. Con más paradas que km, las paradas ganan (el total sube lo justo)."""
+    total = max(km_caminata(ruta["km"]), len(ruta["paradas"]))
+    n = len(ruta["paradas"])
+    kms = [max(1, int(p["km"] / ruta["km"] * total + 0.5)) for p in ruta["paradas"]]
+    kms[-1] = total
+    for i in range(1, n):   # forward: strictly increasing
+        kms[i] = max(kms[i], kms[i - 1] + 1)
+    for i in range(n - 2, -1, -1):   # backward: leave room for the last stop (= total)
+        kms[i] = min(kms[i], kms[i + 1] - 1)
+    return {**ruta, "id": ruta["id"] + SUFIJO_CAMINATA, "km": float(total), "caminata": True, "km_base": ruta["km"],   # km_base: the running km, to compare «de paso» arrivals exactly
+            "paradas": [{**p, "km": float(k), "km_base": p["km"]} for p, k in zip(ruta["paradas"], kms)]}
+
+
 def validar(crudo: dict, pais: str) -> dict:
     """El país ya armado; truena con `ViajeError` si algo no cuadra (km crecientes, última parada = km de la ruta, ids únicos)."""
     if not isinstance(crudo, dict) or crudo.get("pais") != pais:
@@ -84,6 +120,7 @@ def validar(crudo: dict, pais: str) -> dict:
         out[clave] = [_ruta(r, ids, f"{pais}.{clave}") for r in crudo.get(clave) or []]
         if not out[clave]:
             raise ViajeError(f"{pais}: «{clave}» no tiene rutas")
+        out[f"{clave}_caminata"] = [derivar_caminata(r) for r in out[clave]]   # separate lists: screens only list `rutas`/`grupo`
     puntos = crudo.get("puntos") or []
     if not isinstance(puntos, (list, tuple)):
         raise ViajeError(f"{pais}: puntos debe ser una lista de ids de lugar")
@@ -108,7 +145,7 @@ def _en_idioma(x, idioma: str):
         for k in ("nombre", "dato", "corto", "variante"):
             if o.get(f"{k}_en"):
                 o[k] = o[f"{k}_en"]
-    for k in ("inicio", "paradas", "rutas", "grupo"):
+    for k in ("inicio", "paradas", "rutas", "grupo", "rutas_caminata", "grupo_caminata"):
         if k in o:
             o[k] = _en_idioma(o[k], idioma)
     return o
@@ -140,7 +177,17 @@ def cargar(pais: str, idioma: str = IDIOMA_BASE) -> dict:
 
 def ruta_de(pais: str, ruta_id: str, grupo: bool = False, idioma: str = IDIOMA_BASE) -> dict | None:
     """La ruta con ese id (personal, o de grupo si `grupo`); None si no existe."""
-    return next((r for r in cargar(pais, idioma)["grupo" if grupo else "rutas"] if r["id"] == ruta_id), None)
+    clave = ("grupo" if grupo else "rutas") + ("_caminata" if es_caminata(ruta_id) else "")
+    return next((r for r in cargar(pais, idioma)[clave] if r["id"] == ruta_id), None)
+
+
+def rutas_de_version(datos: dict, caminata: bool, grupo: bool = False) -> list:
+    """Las rutas de un país ya cargado en una versión: las personales y, con `grupo`, también las de grupo que no repiten id."""
+    sufijo = "_caminata" if caminata else ""
+    rutas = list(datos["rutas" + sufijo])
+    if grupo:
+        rutas += [r for r in datos["grupo" + sufijo] if all(r["id"] != x["id"] for x in rutas)]
+    return rutas
 
 
 def buscar_ruta(ruta_id: str, grupo: bool = False) -> tuple[str, dict] | tuple[None, None]:
