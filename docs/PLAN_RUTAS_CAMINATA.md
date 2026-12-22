@@ -28,11 +28,19 @@ caducan ni avisos para «volver». Nada que dependa de configurar metas.
    Letrero discreto: «<ruta> · versión caminata».
 5. **El mérito vive en el pasaporte**: sello distinto corriendo / caminando. Repetir ya se ve con «×N».
    Los premios (bailes, mascota, cosas) **no** dicen cómo se ganaron.
-6. **Los premios se guardan, no se calculan.** Cada premio queda guardado con su fecha al ganarse; la regla solo decide
-   los nuevos. Así la regla puede cambiar otra vez sin que nadie pierda nada. Lo ya ganado se respeta.
+6. **Los premios se guardan y nunca se quitan** (ya es así desde `PLAN_BAILES.md`: `web/premios.py`). La regla nueva
+   solo decide los premios nuevos; lo ya ganado se respeta.
 7. **Premios siempre en orden**: baile 1 → baile 2 → baile 3 → mascota. El código da «el siguiente que te falta», nunca
    «el premio de tal lugar» (red de seguridad contra saltos).
-8. **Grupos de máximo 6 personas** (hoy `web/grupos.MAX_MIEMBROS = 12`). Los grupos que hoy tengan más se quedan; solo no
+8. **Aportaste tu parte**: una ruta de grupo cuenta para tus bailes y mascota solo si aportaste al menos **¼ de lo que te
+   tocaba** (largo de la ruta ÷ personas del grupo). Ej.: 300 km entre 6 → te tocan 50 → necesitas 12.5. Quien aporta
+   menos igual llega con el grupo y gana el sello y las cosas de cada lugar; solo no le cuenta para bailes y mascota.
+9. **A su ritmo**: como máximo **un baile por semana**, y la mascota al menos **2 semanas** después del baile 3. Si
+   terminas varias rutas juntas (personal y grupos en paralelo), los premios quedan ganados y te van llegando a ese ritmo.
+   Lo más rápido posible: mascota a las ~4 semanas del primer baile.
+   (Por qué: hoy, en `web/premios.py`, los km de todo el grupo cuentan como tuyos y varios grupos en la misma zona
+   suman varias veces: un grupo de 6 saca la mascota del Camino en ~4½ semanas. La regla nueva no repite eso.)
+10. **Grupos de máximo 6 personas** (hoy `web/grupos.MAX_MIEMBROS = 12`). Los grupos que hoy tengan más se quedan; solo no
    entra nadie nuevo hasta bajar de 6.
 
 ### Tres tipos de zona (cada zona lo declara en su `viaje/<zona>.yaml`)
@@ -68,6 +76,7 @@ caducan ni avisos para «volver». Nada que dependa de configurar metas.
 - Perfil de referencia: corre 15 km/semana; camina 4 km/semana.
 - Baile 1 en ≤ 3 semanas para quien corre solo.
 - Mascota en ~3–4 meses para un grupo de 3 que corre, y lo mismo para uno de 3 que camina (versión caminata).
+- Caso más rápido (6 que corren 30 km/semana, varios grupos en la zona): nunca antes del piso de la regla 9.
 - Región: al menos 4 rutas. Camino: rutas que comparten inicio y camino. Secciones: seguidas y sin huecos.
 - Versiones caminata bien redondeadas y con los lugares en orden.
 
@@ -76,8 +85,8 @@ ellas y respetarle el avance.
 
 ## Fases (un commit por fase)
 
-- **A. Premios guardados.** Tabla de premios ganados (migración; revisar `web/cuenta.py`), llenada con lo que cada quien
-  ya tiene por la regla actual; desde ahí se leen. Nadie pierde nada.
+- **A. Premios guardados: ya existe** (`web/premios.py`). Solo falta que los premios pendientes por el ritmo (regla 9)
+  se guarden ya ganados con la fecha en que se entregan.
 - **B. Pruebas de rutas y tope de grupo.** Simulador de tiempos y pruebas de arriba; recortar o partir las rutas que no
   pasen; `MAX_MIEMBROS = 6`.
 - **C. Reglas nuevas de premios.** Tipo en el yaml; Camino por destinos, región por rutas terminadas; siempre en orden.
