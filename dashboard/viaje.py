@@ -311,6 +311,7 @@ MAP_W, MAP_H = 400, 390   # the map frame (W and H of the site)
 MARGINS_ROUTE = (66, 84, 50)   # [mx, my, lower] of a single route (`proyDe`)
 CHIPS_H = 64   # the chips cover this much of the top of the frame
 CLOSE_BUTTON = (290, 345, 400, 390)   # bottom right corner of the long routes («Ver todo» / «Acercar»)
+CENTER_BUTTON = (328, 245, 400, 390)   # only in the close view: the «center» button above that pill
 # drawing id -> (width, height) in map units at scale 1 of the drawing together with its reaction «stage», anchored at its feet
 DRAWING_BOXES = {
     "flamingos": (40, 30), "jaguar": (40, 30), "hacienda": (46, 36), "train": (48, 28), "toh": (26, 32), "hammock": (40, 28),
@@ -444,9 +445,9 @@ def life_on_map(start: dict, route: dict, items: list, direction: str = "ida") -
     z = map_zoom(start, stops, near["ancho_km"]) if near else 1.0
     if z > 1.2:   # the site only offers the close view from here on
         u = 1 / z
-        # the window is dragged near the route and inside the frame; the chips at the top and the button's corner stay over it
+        # the window is dragged near the route and inside the frame; the chips at the top and the buttons' corner stay over it
         reachable = (2 * u, CHIPS_H * u, MAP_W - 2 * u, MAP_H - 2 * u)
         reach = DRAG_REACH_KM / near["ancho_km"] * MAP_W * u
-        button = (MAP_W - (MAP_W - CLOSE_BUTTON[0]) * u, MAP_H - (MAP_H - CLOSE_BUTTON[1]) * u, MAP_W, MAP_H)
-        out["vida_cerca"] = _fit(items, at, _place_boxes(names, points, big, 0.82, u) + [button], line, reachable, u, reach)
+        buttons = [(MAP_W - (MAP_W - x0) * u, MAP_H - (MAP_H - y0) * u, MAP_W, MAP_H) for x0, y0, _, _ in (CLOSE_BUTTON, CENTER_BUTTON)]
+        out["vida_cerca"] = _fit(items, at, _place_boxes(names, points, big, 0.82, u) + buttons, line, reachable, u, reach)
     return out

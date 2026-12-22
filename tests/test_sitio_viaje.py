@@ -8,6 +8,7 @@ import pytest
 from test_sitio_arte import DOM, SITE, con_node
 
 import viaje as v
+from dashboard import viaje as dashboard_viaje
 from web.sitio import ESTATICOS_SITE
 from web.viaje import _mapa, _ruta
 
@@ -1509,3 +1510,55 @@ console.log(JSON.stringify({ veces1: uno.veces, guardado1, quieta, veces2: otra.
 """)
     assert r["veces1"] == 1 and r["guardado1"] == ["y/a/p"] and r["quieta"] is None
     assert r["veces2"] == 2 and r["guardado2"] == ["y/a/p#2"] and r["llave"] == "1"
+
+
+def _close_up(km: float, route_id: str = "santiago", todo: str = "") -> tuple:
+    """The card of a route in progress that opens close up, painted; `todo` = what else to do before reading the «center» button."""
+    pais = v.cargar("camino_primitivo")
+    route = next(r for r in pais["rutas"] if r["id"] == route_id)
+    vista = {"km": km, "pct": 10, "resumen": "r", "linea": "l", "mini": "m", "mapa_alt": "a", "personas": [], "otros": {"km": 0, "pct": 0},
+             "cerca": dashboard_viaje.abre_cerca(pais["inicio"], route)}
+    row = {**_ruta(route), "vista": vista, "en_curso": True, "hecha": False, "recomendada": False, "avance_km": 0}
+    data = {"estado": "en_camino", "pais": {"id": "camino_primitivo", "nombre": "Camino"}, "paises": [], "mapa": _mapa(pais),
+            "ruta": _ruta(route), "rutas": [row], "recomendada": route_id, "textos": {}}
+    return _node(PANTALLA + f"const d = {json.dumps(data)};\n" + """
+const map = () => raiz.querySelector(".v-mapa");
+const read = () => { const b = el("v-center"); return b ? { label: b.attrs["aria-label"], svg: b.innerHTML.startsWith("<svg") } : null; };
+""" + todo)
+
+
+@con_node
+def test_the_center_button_exists_only_in_the_close_view_and_says_where_it_goes():
+    toggles = """
+VIAJE.pintar(raiz, d, {});
+const out = [read()];
+// this DOM keeps what was appended when `innerHTML` is written, so the map is emptied before each repaint
+const tap = (id) => { const button = el(id); map().hijos = []; button.toca("click"); };
+tap("v-cerca");   // «see all» of the pill
+out.push(read());
+tap("v-cerca");
+tap("v-zoom");    // the whole country
+out.push(read());
+tap("v-zoom");
+VIAJE.pintarGrupo(raiz, d, {});
+out.push(read());
+console.log(JSON.stringify(out));
+"""
+    me, far, country, group = _close_up(40, todo=toggles)
+    assert me == {"label": "center_me", "svg": True} and far is None and country is None
+    assert group == {"label": "center_group", "svg": True}
+    assert _close_up(0, todo=toggles)[0]["label"] == "center_start"
+    assert _close_up(5, route_id="salas", todo="VIAJE.pintar(raiz, d, {});\nconsole.log(JSON.stringify([read()]));") == [None]
+
+
+@con_node
+def test_a_tap_on_the_center_button_puts_the_window_where_the_map_opens():
+    out = _close_up(40, todo="""
+VIAJE.pintar(raiz, d, {});
+const opening = map().innerHTML.match(/viewBox="([^"]+)"/)[1];
+const svg = new Nodo("svg");
+map().append(svg);
+el("v-center").toca("click");
+console.log(JSON.stringify([opening, svg.attrs.viewBox]));
+""")
+    assert out[0] == out[1] and out[0] != "0 0 400 390"

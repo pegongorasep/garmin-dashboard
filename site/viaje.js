@@ -5,7 +5,7 @@
 const VIAJE = (() => {
   const { col, r, p, c, linea, dib } = DIBUJOS;   // viaje_dibujos.js, que se pide antes que este
   const { W, zoomDe, ponerVB, rutaAlReves, piesDe, cuerpoDe, lugarLibre, mapaSVG, desdeDe, llaveKm, suave, ponerCorredor, toqueNombre,
-    arrastre, soltarCorredor } = VIAJE_MAPA;   // viaje_mapa.js
+    arrastre, recenter, soltarCorredor } = VIAJE_MAPA;   // viaje_mapa.js
   // viaje_pasaporte.js
   const {
     selloSVG, giroDe, pasaporteNodo, nuevos, lado, llegadaPendiente, verEscena, solaPersonal, solaGrupo, cuandoSeVea, botonesRepetir,
@@ -143,6 +143,10 @@ const VIAJE = (() => {
    *  los recibe para ponerlos en su pantalla), sola (la escena que sale sola, ver `escenaSola`), titulo, sub, aviso }; todo menos `sub` y
    *  `aviso` puede faltar. Devuelve {nodo, montar(), cierraSola()}: `montar` va ya puesta en la página; `cierraSola`,
    *  al cerrarse `sola`. */
+  // crosshair: back to where the zoomed map opens
+  const CENTER_ICON = '<svg viewBox="0 0 24 24" focusable="false" aria-hidden="true" fill="none" stroke="currentColor"'
+    + ' stroke-width="1.75" stroke-linecap="round"><circle cx="12" cy="12" r="6.5"/><path d="M12 2.5v4M12 17.5v4M2.5 12h4M17.5 12h4"/>'
+    + '<circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/></svg>';
   /** «Mi monito ›»: la liga de la derecha del renglón bajo el mapa (el mismo lugar en el personal y en el de grupo; el renglón ya
    *  existe, no suma altura). Abre #monito/<zona> con el país que se mira. Solo con una ruta en curso o recién terminada; nada en el
    *  sitio del coach. */
@@ -238,6 +242,19 @@ const VIAJE = (() => {
       const text = T(active ? "sitio.viaje.cerca_todo" : "sitio.viaje.cerca_acercar");
       return h("button", { type: "button", id: "v-cerca", class: "v-cerca", onclick: toggle }, text);
     }
+    // only in the zoomed view, above the pill: back to the runner (or the group, or the start of a route with no progress)
+    function centerButton(x, geo) {
+      const group = String(o.quien).startsWith("g");
+      const key = !x.vista.km ? "sitio.viaje.center_start" : group ? "sitio.viaje.center_group" : "sitio.viaje.center_me";
+      const center = () => {
+        if (typeof MAPA_VIDA !== "undefined") MAPA_VIDA.close();
+        recenter(mapa.querySelector("svg"), geo);
+      };
+      const label = T(key);
+      const button = h("button", { type: "button", id: "v-center", class: "v-center", "aria-label": label, title: label, onclick: center });
+      button.innerHTML = CENTER_ICON;
+      return button;
+    }
     function pintarMapa() {
       const x = elegida();
       const v = x.vista;
@@ -280,7 +297,10 @@ const VIAJE = (() => {
         if (vida) MAPA_VIDA.wire(mapa, svg, tira, d);
         if (geo.vb) {
           arrastre(svg, geo);
-          geo.sigue = (P) => { if (!geo.movido) ponerVB(svg, geo.vb, P[0], P[1]); };
+          geo.sigue = (P) => {
+            geo.at = P;
+            if (!geo.movido) ponerVB(svg, geo.vb, P[0], P[1]);
+          };
         }
       }
       const zoomToggle = zoomButton(x);
@@ -299,6 +319,7 @@ const VIAJE = (() => {
       else chips = [reps.length ? h("div", { class: "v-rep" }, reps) : h("span", {}), etq, zoomToggle, repetir];
       mapa.append(h("div", { class: "v-chips" }, ...chips));
       if (view.offered) mapa.append(closeButton(view.active));
+      if (geo.vb) mapa.append(centerButton(x, geo));
       if (geo.esquina) mapa.append(h("div", { class: "v-rep en-" + geo.esquina }, reps));
       if (tapa) mapa.append(o.llegada(reps));
       // solo corre (y recuerda) el mapa de la ruta en curso o recién terminada; mientras sale la escena de salida, espera quieto

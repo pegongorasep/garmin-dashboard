@@ -106,6 +106,16 @@ const VIAJE_MAPA = (() => {
 
   const DRAG_REACH_KM = 22;   // how far from the route line the middle of the zoomed map can be dragged (dashboard/viaje.py has its twin)
 
+  // what stays over the bottom right corner of the zoomed map, as [width, height] in frame units: the «Ver todo» pill and the «center»
+  // button above it (dashboard/viaje.py has its twins)
+  const PILL_CORNER = [110, 45];
+  const CENTER_CORNER = [72, 145];
+  const GLIDE_MS = 300;   // how long the «center» button takes to bring the window back
+
+  /** The boxes the two buttons take in the window `view` ({x, y, w, h}); `u` = 1 / zoom. */
+  const buttonBoxes = (view, u) => [PILL_CORNER, CENTER_CORNER].map(([width, height]) => (
+    { x0: view.x + view.w - width * u, x1: view.x + view.w, y0: view.y + view.h - height * u, y1: view.y + view.h }));
+
   /** (x, y) if it is within `reach` of the line; otherwise the point `reach` away from the nearest point of the line, toward (x, y). */
   function nearLine(line, reach, x, y) {
     let nearest = line[0];
@@ -395,8 +405,8 @@ const VIAJE_MAPA = (() => {
   /** The places of the map: each one with its dot, its drawing and its name. The name looks for a spot that does not clash with another
    *  one. `add(...)` returns the SVG of a place; `blocks` collects what names and drawings take, so no decoration goes under them. */
   function createPlaces({ todo, z, u, geo, names, freeTop, cuerpo, repeatBox, point, life }) {
-    // zoomed, the «Ver todo» button stays over this corner of the frame: nothing can be dragged out from under it
-    const closeCorner = z > 1 ? { x0: W - 110 * u, x1: W, y0: H - 45 * u, y1: H } : null;
+    // zoomed, the buttons stay over this corner of the frame: nothing can be dragged out from under them
+    const corners = z > 1 ? buttonBoxes({ x: 0, y: 0, w: W, h: H }, u) : [];
     const boxes = [];   // what names and place dots take: [center x, y, width, weight]
     const blocks = [];
     const seen = new Set();
@@ -422,7 +432,7 @@ const VIAJE_MAPA = (() => {
 
     /** The first spot without clashes; if none, the one clear of the runners that overlaps least (covering another name weighs more). */
     function bestSpot(spots, width) {
-      const covered = [cuerpo, repeatBox, point, closeCorner, ...life];
+      const covered = [cuerpo, repeatBox, point, ...corners, ...life];
       const free = ([m, o]) => {
         const box = { x0: m - width / 2, x1: m + width / 2, y0: o - units(10), y1: o + units(3) };
         return o > Math.max(10, freeTop + units(12)) && o < H - 6 && !covered.some((b) => b && chocan(b, box));
@@ -545,6 +555,7 @@ const VIAJE_MAPA = (() => {
       vb.reach = kmUnits(pr, ini, DRAG_REACH_KM);
       ponerVB({ setAttribute() {} }, vb, q0[0], q0[1]);
       geo.vb = vb;
+      geo.at = q0;   // where the runner is: the «center» button goes back there
       viewBox = viewBoxText(vb);
     }
     const freeTop = vb ? vb.bt : 0;   // zoomed: no names in the strip that stays under the chips even dragged to the top
@@ -715,6 +726,7 @@ const VIAJE_MAPA = (() => {
     const size = { ...o.cuerpo, y0: o.cuerpo.y0 + raise, y1: o.cuerpo.y1 + raise };
     const obstacles = placeObstacles(places, u);
     if (o.vb && o.vb.bt) obstacles.push({ x0: o.vb.x, x1: o.vb.x + o.vb.w, y0: o.vb.y - 1000, y1: o.vb.y + o.vb.bt });   // below the chips
+    if (o.vb) obstacles.push(...buttonBoxes(o.vb, u));   // the window as it opens: they do not rest under the buttons
     const spot = lugarLibre(C.en(km).q, size, raise, obstacles, o.muestras || [], u, o.vb || null);
     if (spot && o.rep && o.cam && mapa.querySelectorAll) {
       const corner = moveRepeatButtons(mapa, o.rep, o.cam, ocupa([spot.x, spot.y], size));
@@ -991,6 +1003,7 @@ const VIAJE_MAPA = (() => {
         if (Math.hypot(dx, dy) < 6) return;
         start.moving = true;
         g.movido = true;
+        if (g.stopGlide) g.stopGlide();   // the finger wins over the «center» button
         if (svg.setPointerCapture) {
           try {
             svg.setPointerCapture(e.pointerId);
@@ -1007,6 +1020,47 @@ const VIAJE_MAPA = (() => {
     ["pointerup", "pointercancel"].forEach((type) => svg.addEventListener(type, () => { start = null; }));
   }
 
+  /** Glides the zoomed window back to the runner (`g.at`), clamped as on opening; from then on it follows the runner again. */
+  function recenter(svg, g) {
+    if (g.stopGlide) g.stopGlide();
+    const { x, y } = g.vb;
+    const place = (share) => {
+      const goal = { ...g.vb };
+      ponerVB({ setAttribute() {} }, goal, g.at[0], g.at[1]);
+      g.vb.x = share < 1 ? x + (goal.x - x) * share : goal.x;
+      g.vb.y = share < 1 ? y + (goal.y - y) * share : goal.y;
+      svg.setAttribute("viewBox", viewBoxText(g.vb));
+    };
+    const arrive = () => {
+      place(1);
+      g.movido = false;
+      g.stopGlide = null;
+    };
+    if (sinMovimiento() || typeof requestAnimationFrame !== "function") {
+      arrive();
+      return;
+    }
+    g.movido = true;   // meanwhile the runner does not pull the window
+    let begin = null;
+    let frame = 0;
+    const step = (time) => {
+      if (svg.isConnected === false) return;
+      if (begin === null) begin = time;
+      const share = Math.min((time - begin) / GLIDE_MS, 1);
+      if (share >= 1) {
+        arrive();
+        return;
+      }
+      place(suave(share));
+      frame = requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
+    g.stopGlide = () => {
+      cancelAnimationFrame(frame);
+      g.stopGlide = null;
+    };
+  }
+
   /** Before the screen is replaced: cancels whatever is moving. */
   const soltarCorredor = (root) => root.querySelectorAll(".v-mapa").forEach((m) => {
     if (m.parar) m.parar();
@@ -1014,5 +1068,5 @@ const VIAJE_MAPA = (() => {
 
   // used by viaje_pasaporte.js and viaje.js
   return { W, arrastre, camino, cuerpoDe, deSentido, desdeDe, esc, leerKm, llaveKm, lugarLibre, mapaSVG, piesDe, ponerCorredor,
-    ponerVB, rutaAlReves, soltarCorredor, suave, toqueNombre, zoomDe };
+    ponerVB, recenter, rutaAlReves, soltarCorredor, suave, toqueNombre, zoomDe };
 })();

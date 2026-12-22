@@ -35,6 +35,11 @@
 .v-mapa > .v-cerca { position: absolute; bottom: var(--space-8); right: var(--space-8); min-width: 7.5em; min-height: 44px; padding: 0 var(--space-12);
   background: var(--surface); color: var(--ink); border: 0; border-radius: var(--radius-pill); box-shadow: var(--shadow-card); font: 600 12.5px/44px var(--font-sans); cursor: pointer; }
 .v-mapa > .v-cerca:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+/* Zoomed only: «back to my monito», above that pill. */
+.v-mapa > .v-center { position: absolute; bottom: calc(44px + 2 * var(--space-8)); right: var(--space-8); display: grid; place-items: center; width: 44px; height: 44px;
+  padding: 0; background: var(--surface); color: var(--ink); border: 0; border-radius: var(--radius-pill); box-shadow: var(--shadow-card); cursor: pointer; }
+.v-mapa > .v-center svg { width: 22px; height: 22px; cursor: pointer; }
+.v-mapa > .v-center:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
 /* El corredor: el dibujo del lugar que queda debajo se esconde (su etiqueta se acomoda aparte). El letrero flota sobre el mapa. */
 .v-dibujo.v-tapado, .v-deco.v-tapado { opacity: 0; }

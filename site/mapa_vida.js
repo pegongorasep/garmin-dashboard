@@ -202,7 +202,7 @@ const MAPA_VIDA = (() => {
     host.appendChild(node);
     const box = host.getBoundingClientRect();
     const stageNode = target.querySelector(".mv-stage") || target.querySelector(".v-dibujo") || target;
-    const avoid = [...host.querySelectorAll(".v-corredor, .v-chips button, .v-cerca, .v-rep")].map((x) => boxIn(host, x));
+    const avoid = [...host.querySelectorAll(".v-corredor, .v-chips button, .v-cerca, .v-center, .v-rep")].map((x) => boxIn(host, x));
     const heightFor = (width) => {
       node.style.width = `${width}px`;
       return node.offsetHeight;

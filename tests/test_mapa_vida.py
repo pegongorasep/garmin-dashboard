@@ -290,20 +290,21 @@ const out = views.map((view) => {{
   const boxes = (pattern) => [...svg.matchAll(pattern)].map((m) => m[1].split(" ").map(Number));
   const names = boxes(/<text class="v-lbl(?: v-no)?" [^>]*data-caja="([^"]+)"/g);
   const things = boxes(/<g class="mv-thing[^"]*" data-i="\\d+" data-ocupa="([^"]+)"/g);
-  const button = [400 - 110 / z, 390 - 45 / z, 400, 390];
+  const buttons = [[400 - 110 / z, 390 - 45 / z, 400, 390], [400 - 72 / z, 390 - 145 / z, 400, 390]];
   const strip = geo.vb.bt;
   return {{
     id: view.x.id, reg: view.reg, km: view.km, expected: view.painted, names: names.length,
     clashes: names.flatMap((a, i) => names.slice(i + 1).filter((b) => overlap(a, b))).length,
     onThings: names.filter((a) => things.some((t) => overlap(a, t))).length,
-    hidden: names.filter((a) => a[0] < 0 || a[2] > 400 || a[1] < strip || a[3] > 390 || overlap(a, button)).length,
+    hidden: names.filter((a) => a[0] < 0 || a[2] > 400 || a[1] < strip || a[3] > 390 || buttons.some((b) => overlap(a, b))).length,
+    thingsUnder: things.filter((a) => buttons.some((b) => overlap(a, b))).length,
   }};
 }});
 console.log(JSON.stringify(out));
 """)
         for view in result:
             assert view["names"] == view["expected"], (country, view)
-            assert not view["clashes"] and not view["onThings"] and not view["hidden"], (country, view)
+            assert not view["clashes"] and not view["onThings"] and not view["hidden"] and not view["thingsUnder"], (country, view)
         checked.append(country)
     assert {"holanda", "camino_primitivo"} <= set(checked)
 
@@ -352,6 +353,13 @@ const reach = reachKm / x.vista.cerca.ancho_km * vb.w;
 def test_the_drag_reach_is_the_same_in_python_and_in_the_site():
     source = (SITE / "viaje_mapa.js").read_text(encoding="utf-8")
     assert int(re.search(r"const DRAG_REACH_KM = (\d+);", source).group(1)) == v.DRAG_REACH_KM == 22
+
+
+def test_the_corner_of_the_buttons_is_the_same_in_python_and_in_the_site():
+    source = (SITE / "viaje_mapa.js").read_text(encoding="utf-8")
+    for name, box in (("PILL_CORNER", v.CLOSE_BUTTON), ("CENTER_CORNER", v.CENTER_BUTTON)):
+        size = re.search(rf"const {name} = \[(\d+), (\d+)\];", source).groups()
+        assert [int(n) for n in size] == [v.MAP_W - box[0], v.MAP_H - box[1]], name
 
 
 @con_node
@@ -447,3 +455,59 @@ const lost = things.filter(({ box: [x0, y0, x1, y1] }) => {
 console.log(JSON.stringify({ lost, shown: things.length }));
 """)
     assert not result["lost"] and result["shown"] >= 3, result
+
+
+# frames are asked for by hand: `run(ms)` plays the pending one at that time
+FRAMES = """
+let pending = null;
+globalThis.requestAnimationFrame = (f) => { pending = f; return 1; };
+globalThis.cancelAnimationFrame = () => { pending = null; };
+globalThis.calm = false;
+globalThis.matchMedia = () => ({ matches: globalThis.calm });
+const run = (time) => { const frame = pending; pending = null; frame(time); };
+"""
+
+
+@con_node
+@pytest.mark.parametrize("country,route_id,direction", CORRIDOR)
+def test_the_center_button_glides_back_to_the_opening_view_and_follows_again(country, route_id, direction):
+    data = viaje.cargar(country)
+    stops = next(r for r in data["rutas"] + data["grupo"] if r["id"] == route_id)["paradas"]
+    result = _drag(country, route_id, direction, FRAMES + """
+ponerCorredorFollow();
+function ponerCorredorFollow() { geo.sigue = (P) => { geo.at = P; if (!geo.movido) VIAJE_MAPA.ponerVB(svg, vb, P[0], P[1]); }; }
+VIAJE_MAPA.ponerVB(svg, vb, geo.at[0], geo.at[1]);
+const opening = svg.viewBox;
+drag(150, 120);
+const dragged = svg.viewBox;
+VIAJE_MAPA.recenter(svg, geo);
+const before = svg.viewBox;
+run(1000);
+run(1150);
+const halfway = svg.viewBox;
+geo.sigue(geo.muestras[0]);   // the runner moves during the glide: the window is not yanked, it goes to where the runner is
+const still = svg.viewBox === halfway;
+geo.sigue([geo.C.en(km).q[0], geo.C.en(km).q[1]]);
+run(1300);
+const arrived = svg.viewBox;
+const done = !pending && !geo.movido;
+geo.sigue(geo.muestras[geo.muestras.length - 1]);
+const followed = svg.viewBox !== arrived;
+// reduced motion: at once
+geo.at = geo.C.en(km).q;
+globalThis.calm = true;
+drag(-150, -120);
+VIAJE_MAPA.recenter(svg, geo);
+const atOnce = svg.viewBox === opening && !pending && !geo.movido;
+// the finger wins over a glide in progress
+globalThis.calm = false;
+drag(150, 120);
+VIAJE_MAPA.recenter(svg, geo);
+drag(20, 20);
+const stopped = !pending && geo.movido && !geo.stopGlide;
+console.log(JSON.stringify({ opening, dragged, before, halfway, still, arrived, done, followed, atOnce, stopped }));
+""", km=stops[len(stops) // 2]["km"])
+    assert result["dragged"] != result["opening"] and result["before"] == result["dragged"]
+    assert result["halfway"] not in (result["opening"], result["dragged"]) and result["still"]
+    assert result["arrived"] == result["opening"]
+    assert result["done"] and result["followed"] and result["atOnce"] and result["stopped"]
