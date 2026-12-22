@@ -14,6 +14,7 @@ agua: null
 isla: [-86.92, 20.42, 0.1, 0.24]
 deco: [ceiba, agave]
 mar: [flamenco, lancha]
+tipo: region
 rutas:
   - id: progreso
     nombre: Progreso

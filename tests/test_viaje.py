@@ -188,3 +188,15 @@ def test_siguiente_tramo():
     assert v.siguiente_tramo(ant, date(2026, 2, 1), 9.0) == (date(2026, 1, 5), 3.5, 2.0)
     assert v.siguiente_tramo(None, date(2026, 2, 1), 9.0) == (date(2026, 2, 1), 0.0, 9.0)
     assert v.siguiente_tramo(None, date(2026, 2, 1)) == (date(2026, 2, 1), 0.0, None)
+
+
+def test_tipo_y_puntos_del_lector():
+    base = {"pais": "x", "inicio": ["a", "A", 0, 0, "a"], "costa": []}
+    r = {"id": "r", "nombre": "R", "km": 20, "paradas": [["p", "P", 0, 0, 10, "a"], ["q", "Q", 0, 0, 20, "a"]]}
+    ok = viaje.validar({**base, "rutas": [r], "grupo": [r]}, "x")
+    assert ok["tipo"] == "region" and ok["puntos"] == []
+    assert viaje.validar({**base, "tipo": "camino", "puntos": ["p", "q"], "rutas": [r], "grupo": [r]}, "x")["puntos"] == ["p", "q"]
+    with pytest.raises(viaje.ViajeError, match="tipo"):
+        viaje.validar({**base, "tipo": "otro", "rutas": [r], "grupo": [r]}, "x")
+    with pytest.raises(viaje.ViajeError, match="no existe"):
+        viaje.validar({**base, "puntos": ["zzz"], "rutas": [r], "grupo": [r]}, "x")

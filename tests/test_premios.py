@@ -49,3 +49,29 @@ def test_sello_oro(zona):
     assert premios.sello_oro(zona, todos | {"otro"})
     assert not premios.sello_oro(zona, set())
     assert not premios.sello_oro(zona, set(sorted(todos)[1:]))
+
+
+# ---- points table (docs/PLAN_RUTAS_CAMINATA.md, R1) ----
+def test_puntos_para_zonas_reales():
+    assert premios.puntos_para("camino_primitivo") == {"baile1": 1, "baile2": 2, "baile3": 3, "mascota": 4}
+    assert premios.puntos_para("yucatan") == {"baile1": 1, "baile2": 2, "baile3": 4, "mascota": 5}   # 7 distinct routes
+    assert premios.puntos_para("holanda")["mascota"] == 5
+
+
+@pytest.mark.parametrize("n,esperado", [(4, (1, 2, 3, 4)), (5, (1, 2, 3, 4)), (6, (1, 2, 3, 4)), (7, (1, 2, 4, 5)), (8, (1, 2, 4, 6)), (10, (1, 2, 4, 8))])
+def test_puntos_region_tabla(monkeypatch, n, esperado):
+    rutas = [{"id": f"r{i}"} for i in range(n - 1)]
+    monkeypatch.setattr(premios, "cargar", lambda z: {"tipo": "region", "rutas": rutas, "grupo": [{"id": "r0"}, {"id": f"r{n - 1}"}], "puntos": []})
+    premios.puntos_para.cache_clear()
+    try:
+        assert tuple(premios.puntos_para("x").values()) == esperado
+        assert premios.debidos("x", 0) == []
+        assert premios.debidos("x", 1) == ["baile1"]
+        assert premios.debidos("x", esperado[3]) == list(premios.CLAVES)
+    finally:
+        premios.puntos_para.cache_clear()
+
+
+def test_debidos_camino():
+    assert premios.debidos("camino_primitivo", 2) == ["baile1", "baile2"]
+    assert premios.debidos("camino_primitivo", 4) == list(premios.CLAVES)

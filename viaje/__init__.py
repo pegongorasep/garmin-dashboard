@@ -6,6 +6,7 @@ from pathlib import Path
 import yaml
 
 CARPETA = Path(__file__).parent
+TIPOS = ("camino", "secciones", "region")   # zone kinds (docs/PLAN_RUTAS_CAMINATA.md); `region` when the yaml says nothing
 PAISES = ("yucatan", "holanda", "camino_primitivo")   # el primero es el que se ve si nadie ha elegido
 IDIOMA_BASE = "es"   # los textos del yaml están en español; `nombre_en` y `dato_en` son opcionales (sin ellos, sale el español)
 
@@ -72,11 +73,23 @@ def validar(crudo: dict, pais: str) -> dict:
            "agua": [[float(x), float(y)] for x, y in crudo["agua"]] if crudo.get("agua") else None,
            "isla": list(crudo["isla"]) if crudo.get("isla") else None,
            "deco": list(crudo.get("deco") or []), "mar": list(crudo.get("mar") or [])}
+    tipo = crudo.get("tipo", "region")
+    if tipo not in TIPOS:
+        raise ViajeError(f"{pais}: tipo «{tipo}» no es válido ({', '.join(TIPOS)})")
+    out["tipo"] = tipo
     for clave in ("rutas", "grupo"):
         ids: set = set()
         out[clave] = [_ruta(r, ids, f"{pais}.{clave}") for r in crudo.get(clave) or []]
         if not out[clave]:
             raise ViajeError(f"{pais}: «{clave}» no tiene rutas")
+    puntos = crudo.get("puntos") or []
+    if not isinstance(puntos, (list, tuple)):
+        raise ViajeError(f"{pais}: puntos debe ser una lista de ids de lugar")
+    lugares = {p["id"] for r in out["rutas"] + out["grupo"] for p in r["paradas"]}
+    out["puntos"] = [_id_lugar(x, f"{pais}.puntos") for x in puntos]
+    for x in out["puntos"]:
+        if x not in lugares:
+            raise ViajeError(f"{pais}.puntos: el lugar «{x}» no existe en ninguna ruta")
     return out
 
 

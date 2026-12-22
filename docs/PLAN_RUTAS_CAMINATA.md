@@ -106,7 +106,7 @@ ellas y respetarle el avance.
 Antes de cada fase: leer esta sección y la de Decisiones. Bug encontrado = prueba que falle primero. Código en inglés.
 Al terminar cada fase: actualizar `docs/DETALLE_MODULOS.md` y marcarla aquí como hecha.
 
-**R1. Reglas de zona y pruebas de rutas (puro, sin cambiar nada visible).**
+**R1. Reglas de zona y pruebas de rutas (puro, sin cambiar nada visible). ✅ hecha (2026-12-21)**
 - `viaje/<zona>.yaml`: clave nueva `tipo: camino | secciones | region` (Camino → `camino`; Yucatán y Holanda → `region`);
   en el Camino, `puntos: [salas, pola_allande, lugo, santiago]` (ids de lugar). El lector valida `tipo` (por defecto `region`).
 - `dashboard/premios.py` (puro): `puntos_para(zona)` → cuántos puntos pide cada premio (región: tabla de la regla

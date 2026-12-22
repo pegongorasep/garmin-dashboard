@@ -16,6 +16,8 @@ agua: null
 isla: [-9.07, 42.48, 0.03, 0.05]
 deco: [horreo, vaca]
 mar: [pesquero, velero]
+tipo: camino
+puntos: [salas, pola_allande, lugo, santiago]   # the 4 places that count for prizes, in route order
 rutas:
   - id: salas
     nombre: Salas

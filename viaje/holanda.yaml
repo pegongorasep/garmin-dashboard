@@ -14,6 +14,7 @@ agua: [[5.06, 52.915], [5.32, 53.055], [5.39, 53.035], [5.43, 52.97], [5.38, 52.
 isla: [4.81, 53.09, 0.055, 0.1]
 deco: [tulipan, vaca]
 mar: [velero, lancha]
+tipo: region
 rutas:
   - id: keukenhof
     nombre: Keukenhof
