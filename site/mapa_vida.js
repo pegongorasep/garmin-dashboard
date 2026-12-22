@@ -29,6 +29,24 @@ const MAPA_VIDA = (() => {
   const esc = (s) => String(s).replace(/[&<>"]/g, (char) => ENTITIES[char]);
   const calm = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+  // ── drawing helpers shared by the country files (they need viaje_dibujos.js, loaded before) ──
+  function kit() {
+    const { col, r, p, c, linea } = DIBUJOS;
+    const ellipse = (x, y, rx, ry, fill, more = "") => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${col(fill)}"${more}/>`;
+    const ring = (x, y, rx, ry, stroke, more = "") => (
+      `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="none" stroke="${col(stroke)}" stroke-width="1.5"${more}/>`
+    );
+    const group = (className, inner) => `<g class="${className}">${inner}</g>`;
+    const at = (x, y, inner) => `<g transform="translate(${x} ${y})">${inner}</g>`;
+    const scaled = (x, y, k, inner) => `<g transform="translate(${x} ${y}) scale(${k})">${inner}</g>`;
+    const turn = (x, y, className, inner) => at(x, y, group(className, inner));
+    const puffs = (x, y, size = 4) => turn(x, y, "mv-fx mv-puff", c(0, 0, size, "i6"))
+      + turn(x, y, "mv-fx mv-puff mv-late", c(0, 0, size - 1, "i6"));
+    const splash = (x, y) => turn(x, y, "mv-fx mv-splash", linea("M-6 0L-9 -8M0 -2V-12M6 0L9 -8", "i6", 2) + c(-12, -5, 1.4, "i6")
+      + c(12, -5, 1.4, "i6"));
+    return { col, r, p, c, linea, ellipse, ring, group, at, scaled, turn, puffs, splash };
+  }
+
   // ── where each thing goes ──
   /** How the art of `drawing` sits in the map at (x, y) with the inverse zoom `u`: {k, dx, dy} of `translate(dx dy) scale(k)`. */
   function fit(drawing, x, y, u) {
@@ -275,5 +293,5 @@ const MAPA_VIDA = (() => {
       + `<g class="mv-art">${drawing.art}</g></svg>`;
   }
 
-  return { add, drawings, places, things, thingsSVG, placeReaction, placeBalloon, strip, wire, showPlace, react, preview, close };
+  return { add, kit, drawings, places, things, thingsSVG, placeReaction, placeBalloon, strip, wire, showPlace, react, preview, close };
 })();

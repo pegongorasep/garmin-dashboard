@@ -111,7 +111,7 @@ def test_catalogo_solo_carga_tokens_y_componentes():
     assert 'href="tokens.css"' in CATALOGO and 'href="componentes.css"' in CATALOGO and "styles.css" not in CATALOGO
     scripts = re.findall(r'<script src="([^"]+)"', CATALOGO)
     assert scripts == ["tema.js", "base.js", "iconos.js", "charts.js", "componentes.js", "componentes_nav.js", "componentes_datos.js", "componentes_grupo.js", "componentes_chat.js", "arte.js", "celebraciones.js",
-                       "vestuario.js", "corredor.js", "viaje_dibujos.js", "viaje_hoy.js", "escenas.js", "escenas_yucatan.js", "escenas_holanda.js", "escenas_camino_primitivo.js", "mapa_camara.js", "mapa_vida.js", "mapa_vida_yucatan.js", "viaje_mapa.js", "viaje_pasaporte.js", "viaje.js"]   # los nueve últimos: las escenas de Tu viaje
+                       "vestuario.js", "corredor.js", "viaje_dibujos.js", "viaje_hoy.js", "escenas.js", "escenas_yucatan.js", "escenas_holanda.js", "escenas_camino_primitivo.js", "mapa_camara.js", "mapa_vida.js", "mapa_vida_yucatan.js", "mapa_vida_holanda.js", "viaje_mapa.js", "viaje_pasaporte.js", "viaje.js"]   # los nueve últimos: las escenas de Tu viaje
     assert "Sistema de diseño" in CATALOGO and "data-theme" in CATALOGO
 
 

@@ -1,22 +1,10 @@
 // Yucatán's part of the tappable life of the map: the art of its `vida` and of its places that react (see mapa_vida.js for the format).
 // Flat drawings, base at (0,0) going up; colors are the --viaje-* tokens of viaje_dibujos.js.
 (() => {
-  const { col, r, p, c, linea } = DIBUJOS;   // viaje_dibujos.js, loaded before this one
+  const { col, r, p, c, linea, ellipse, ring, group, at, scaled, turn, puffs, splash } = MAPA_VIDA.kit();
 
-  const ellipse = (x, y, rx, ry, fill, more = "") => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${col(fill)}"${more}/>`;
-  const ring = (x, y, rx, ry, stroke, more = "") => (
-    `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="none" stroke="${col(stroke)}" stroke-width="1.5"${more}/>`
-  );
-  const group = (className, inner) => `<g class="${className}">${inner}</g>`;
-  const at = (x, y, inner) => `<g transform="translate(${x} ${y})">${inner}</g>`;
-  const scaled = (x, y, k, inner) => `<g transform="translate(${x} ${y}) scale(${k})">${inner}</g>`;
-  const turn = (x, y, className, inner) => at(x, y, group(className, inner));
   const palm = (x, y, size = 1) => scaled(x, y, size, linea("M0 0Q3 -10 0 -20", "i8", 3)
     + linea("M0 -20Q-9 -27 -13 -17M0 -20Q9 -27 13 -17M0 -20Q-5 -32 -12 -28M0 -20Q5 -32 12 -28", "i7", 3));
-  const puffs = (x, y, size = 4) => turn(x, y, "mv-fx mv-puff", c(0, 0, size, "i6"))
-    + turn(x, y, "mv-fx mv-puff mv-late", c(0, 0, size - 1, "i6"));
-  const splash = (x, y) => turn(x, y, "mv-fx mv-splash", linea("M-6 0L-9 -8M0 -2V-12M6 0L9 -8", "i6", 2) + c(-12, -5, 1.4, "i6")
-    + c(12, -5, 1.4, "i6"));
   const person = (skirt, shirt) => p("M-4.5 0L-2 -9H2L4.5 0Z", skirt) + linea("M0 -9V-13", shirt, 4) + c(0, -16.5, 2.8, "i1")
     + linea("M-2 -12L-6 -16M2 -12L6 -16", "i1", 1.3);
 

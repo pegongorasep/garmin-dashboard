@@ -165,7 +165,7 @@
 </footer>
 
 <script src="{{ '/actualizar.js'|est }}" data-texto="{{ t('sitio.version_nueva') }}" data-accion="{{ t('sitio.version_actualizar') }}" data-cuerpo="{{ t('sitio.version_cuerpo') }}" data-luego="{{ t('sitio.version_luego') }}" data-actualizando="{{ t('sitio.version_actualizando') }}" data-cuerpo-v="{{ t('sitio.version_cuerpo_v') }}" data-accion-v="{{ t('sitio.version_actualizar_v') }}" data-buscando="{{ t('sitio.version_buscando') }}" data-al-dia="{{ t('sitio.version_al_dia') }}" data-olvidar="1"></script>
-{% for js in ("base", "iconos", "charts", "componentes", "componentes_nav", "componentes_datos", "componentes_grupo", "componentes_chat", "arte", "celebraciones", "vestuario", "corredor", "viaje_dibujos", "mapa_camara", "mapa_vida", "mapa_vida_yucatan", "viaje_mapa", "viaje_pasaporte", "bailes") %}
+{% for js in ("base", "iconos", "charts", "componentes", "componentes_nav", "componentes_datos", "componentes_grupo", "componentes_chat", "arte", "celebraciones", "vestuario", "corredor", "viaje_dibujos", "mapa_camara", "mapa_vida", "mapa_vida_yucatan", "mapa_vida_holanda", "viaje_mapa", "viaje_pasaporte", "bailes") %}
 <script src="{{ ('/' ~ js ~ '.js')|est }}"></script>
 {% endfor %}
 <script src="{{ '/estaticos/landing.js'|est }}"></script>

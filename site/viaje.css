@@ -304,6 +304,29 @@
   .mv-go.r-dive .mv-splash { animation: mv-splash 1.9s ease-out; }
   .mv-go.r-splash .mv-splash { animation: mv-splash 1.4s ease-out; }
   .mv-go.r-colors .mv-wave { animation: mv-flash 1.2s ease-in-out; }
+  .mv-go.r-jump .mv-p2 { animation: mv-jump 1.7s ease-in-out 0.2s; }
+  .mv-go.r-jump .mv-flash { animation: mv-flash 0.9s ease-in-out 2; }
+  .mv-go.r-swim .mv-sail { animation: mv-walk 1.9s ease-in-out; }
+  .mv-go.r-splash .mv-shut { animation: mv-shut 1.8s ease-in-out; }
+  .mv-go.r-splash .mv-shutb { animation: mv-shutb 1.8s ease-in-out; }
+  .mv-go.r-bloom .mv-p { animation: mv-bloom 1.8s ease-in-out; }
+  .mv-go.r-bike_ride .mv-p { animation: mv-ride 1.9s ease-in-out; }
+  .mv-go.r-bike_ride .mv-pass { animation: mv-pass 1.9s linear; }
+  .mv-go.r-bike_ride .mv-spin { animation: mv-spin 1.9s linear; }
+  .mv-go.r-boat_pass .mv-pass { animation: mv-pass 1.9s linear; }
+  .mv-go.r-cheese_roll .mv-roll { animation: mv-roll 1.4s ease-in; }
+  .mv-go.r-water_gush .mv-gush { animation: mv-gush 1.9s ease-out; }
+  .mv-go.r-water_gush .mv-p { animation: mv-jig 0.6s ease-in-out 3; }
+  .mv-go.r-paint .mv-p { animation: mv-toll 0.6s ease-in-out 3; }
+  .mv-go.r-paint .mv-dab { animation: mv-dab 1.4s ease-out both; }
+  .mv-go.r-bridge_lift .mv-p { animation: mv-lift 1.9s ease-in-out; }
+  .mv-go.r-bridge_lift .mv-p2 { animation: mv-liftb 1.9s ease-in-out; }
+  .mv-go.r-blades_spin .mv-p { animation: mv-spin 1.9s ease-in-out; }
+  .mv-go.r-blades_spin .v-dibujo > g > g > path[stroke] { opacity: 0; }   /* the still sails of the windmill under the turning ones */
+  .mv-go.r-punt .mv-p { animation: mv-walk 1.9s ease-in-out; }
+  .mv-go.r-bulb_light .mv-flash { animation: mv-flash 0.9s ease-in-out 2; }
+  .mv-go.r-coins .mv-coin { animation: mv-coin 1.3s ease-out; }
+  .mv-go.r-skate .mv-p { animation: mv-ride 1.9s ease-in-out; }
   .mv-go .mv-late { animation-delay: 0.5s; }
 }
 /* without motion: the drawing only blinks softly (what hides, like the alux, shows up) */
@@ -331,4 +354,16 @@
 @keyframes mv-jig { 25% { transform: rotate(-14deg) translateY(-3px); } 75% { transform: rotate(14deg) translateY(-3px); } }
 @keyframes mv-slither { 0% { transform: translateY(-14px); opacity: 0; } 15% { opacity: 1; } 75%, 90% { transform: translateY(0); opacity: 1; } 100% { opacity: 0; } }
 @keyframes mv-dive { 0% { transform: translate(0, 0) rotate(0deg); } 22% { transform: translate(7px, -11px) rotate(60deg); } 44% { transform: translate(14px, 9px) rotate(175deg); opacity: 1; }
+@keyframes mv-shut { 35%, 75% { transform: translateX(7px); } }
+@keyframes mv-shutb { 35%, 75% { transform: translateX(-7px); } }
+@keyframes mv-bloom { 30%, 70% { transform: scale(1.7); } }
+@keyframes mv-ride { 30% { transform: translateX(-10px); } 70% { transform: translateX(14px); } }
+@keyframes mv-spin { to { transform: rotate(720deg); } }
+@keyframes mv-pass { 0% { transform: translateX(-24px); opacity: 0; } 15%, 85% { opacity: 1; } 100% { transform: translateX(24px); opacity: 0; } }
+@keyframes mv-roll { 0% { transform: translateX(0) rotate(0deg); opacity: 1; } 85% { opacity: 1; } 100% { transform: translateX(22px) rotate(540deg); opacity: 0; } }
+@keyframes mv-gush { 0% { transform: scale(0.2); opacity: 0; } 20%, 80% { transform: scale(1); opacity: 1; } 100% { transform: scale(1.2); opacity: 0; } }
+@keyframes mv-dab { 0% { transform: scale(0.2); opacity: 0; } 40%, 100% { transform: scale(1); opacity: 1; } }
+@keyframes mv-lift { 30%, 75% { transform: rotate(-55deg); } }
+@keyframes mv-liftb { 30%, 75% { transform: rotate(55deg); } }
+@keyframes mv-coin { 0% { transform: translateY(6px); opacity: 0; } 20% { opacity: 1; } 65% { transform: translateY(-20px); opacity: 1; } 100% { transform: translateY(-14px); opacity: 0; } }
   50%, 78% { transform: translate(14px, 12px) rotate(180deg); opacity: 0; } 79% { transform: translate(0, 0) rotate(0deg); opacity: 0; } 100% { opacity: 1; } }
