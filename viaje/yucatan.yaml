@@ -83,13 +83,13 @@ grupo:
   - id: vuelta
     nombre: Vuelta a la península
     nombre_en: Around the peninsula
-    km: 1300
+    km: 600
     paradas:
-      - [campeche, Campeche, -90.53, 19.85, 170, baluarte]
-      - [bacalar, Bacalar, -88.39, 18.68, 570, laguna]
-      - [tulum, Tulum, -87.46, 20.21, 800, templo]
-      - [cancun, Cancún, -86.85, 21.16, 930, playa, Cancun]
-      - [chichen_itza, Chichén Itzá, -88.57, 20.68, 1130, piramide, Chichen Itza]
-      - [merida, Mérida, -89.61, 20.96, 1300, merida]
+      - [campeche, Campeche, -90.53, 19.85, 78, baluarte]
+      - [bacalar, Bacalar, -88.39, 18.68, 263, laguna]
+      - [tulum, Tulum, -87.46, 20.21, 369, templo]
+      - [cancun, Cancún, -86.85, 21.16, 429, playa, Cancun]
+      - [chichen_itza, Chichén Itzá, -88.57, 20.68, 522, piramide, Chichen Itza]
+      - [merida, Mérida, -89.61, 20.96, 600, merida]
     dato: Le dieron la vuelta completa.
     dato_en: You went all the way around.

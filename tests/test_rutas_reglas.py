@@ -5,7 +5,6 @@ from viaje import PAISES, cargar
 
 MAX_PERSONAL, MAX_GRUPO = 400, 600
 CORRE, CAMINA = 15.0, 4.0   # km per week per person
-LARGAS = {"vuelta", "vuelta_holanda"}   # group routes above the cap until R2 shortens them
 
 
 def _distintas(zona):
@@ -18,12 +17,10 @@ def _ids(r):
 
 
 @pytest.mark.parametrize("zona", PAISES)
-def test_topes_de_km(zona, request):
+def test_topes_de_km(zona):
     d = cargar(zona)
     assert all(r["km"] <= MAX_PERSONAL for r in d["rutas"]), [r["id"] for r in d["rutas"] if r["km"] > MAX_PERSONAL]
     pasan = [r["id"] for r in d["grupo"] if r["km"] > MAX_GRUPO]
-    if pasan and set(pasan) <= LARGAS:
-        request.applymarker(pytest.mark.xfail(strict=True, reason="until R2: group route above 600 km"))
     assert not pasan
 
 

@@ -86,17 +86,17 @@ grupo:
   - id: vuelta_holanda
     nombre: Vuelta a Holanda
     nombre_en: Around Holland
-    km: 825
+    km: 600
     paradas:
-      - [eindhoven, Eindhoven, 5.47, 51.44, 135, pueblo]
-      - [maastricht, Maastricht, 5.69, 50.85, 225, puente]
-      - [arnhem, Arnhem, 5.9, 51.99, 385, puente]
-      - [zwolle, Zwolle, 6.08, 52.52, 455, pueblo]
-      - [groninga, Groninga, 6.57, 53.22, 560, torre, Groningen]
-      - [leeuwarden, Leeuwarden, 5.8, 53.2, 623, torre]
-      - [den_oever, Den Oever, 5.04, 52.93, 695, dique]
-      - [alkmaar, Alkmaar, 4.75, 52.63, 740, pueblo]
-      - [haarlem, Haarlem, 4.65, 52.39, 780, torre]
-      - [la_haya, La Haya, 4.3, 52.07, 825, binnenhof, The Hague]
+      - [eindhoven, Eindhoven, 5.47, 51.44, 98, pueblo]
+      - [maastricht, Maastricht, 5.69, 50.85, 164, puente]
+      - [arnhem, Arnhem, 5.9, 51.99, 280, puente]
+      - [zwolle, Zwolle, 6.08, 52.52, 331, pueblo]
+      - [groninga, Groninga, 6.57, 53.22, 407, torre, Groningen]
+      - [leeuwarden, Leeuwarden, 5.8, 53.2, 453, torre]
+      - [den_oever, Den Oever, 5.04, 52.93, 505, dique]
+      - [alkmaar, Alkmaar, 4.75, 52.63, 538, pueblo]
+      - [haarlem, Haarlem, 4.65, 52.39, 567, torre]
+      - [la_haya, La Haya, 4.3, 52.07, 600, binnenhof, The Hague]
     dato: Cerca de una cuarta parte del país está bajo el nivel del mar.
     dato_en: About a quarter of the country lies below sea level.

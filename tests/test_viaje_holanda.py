@@ -40,7 +40,7 @@ def test_los_dos_paises_estan_en_la_lista_y_sus_ids_no_chocan():
     assert not (ids[0] & ids[1] or ids[0] & ids[2] or ids[1] & ids[2])   # los tramos y los sellos se guardan por id de ruta, sin país
     h = viaje.cargar("holanda")
     assert [(r["id"], r["km"]) for r in h["rutas"]] == [("keukenhof", 32), ("kinderdijk", 47), ("amsterdam", 67), ("giethoorn", 165), ("maastricht", 225)]
-    assert [(r["id"], r["km"]) for r in h["grupo"]] == [("maastricht", 225), ("groninga", 240), ("vuelta_holanda", 825)]
+    assert [(r["id"], r["km"]) for r in h["grupo"]] == [("maastricht", 225), ("groninga", 240), ("vuelta_holanda", 600)]
     assert h["inicio"]["nombre"] == "La Haya" and h["corto"] == "Holanda"
 
 
