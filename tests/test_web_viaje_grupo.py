@@ -189,12 +189,12 @@ def test_llegada_con_tres_recorta_la_que_cruza_y_da_sellos(m):
     assert {p["nombre"]: p["km"] for p in r["personas"]} == {"Ana P": 10.0, "Beto P": 20.0, "Carla P": 5.0, "Dora P": 0.0}
     assert sum(p["km"] for p in r["personas"]) == 35
     ids = m.ids
-    assert m.sellos() == sorted([(ids[n], "progreso", f"g{m.gid}", "Los Fieras", D(2026, 11, 23)) for n in ("Ana", "Beto", "Carla")])   # fecha = la que cruzó
+    assert m.sellos() == sorted([(ids[n], "progreso", f"g{m.gid}", "Los Fieras", D(2026, 11, 23)) for n in ("Ana", "Beto", "Carla", "Dora")])   # fecha = la que cruzó; Dora (0 km) was in the group: no minimum
     with m.ctx.sesiones() as db:
         fijos = sorted(t.km_fijo for t in db.scalars(sa.select(ViajeTramo)))
         assert fijos == [0.0, 5.0, 10.0, 20.0] and all(t.cerrado and t.terminado for t in db.scalars(sa.select(ViajeTramo)))
         assert db.scalar(sa.select(Viaje.ruta)) is None
-    assert m.ver().json() == r and len(m.sellos()) == 3   # abrir otra vez no cambia nada
+    assert m.ver().json() == r and len(m.sellos()) == 4   # abrir otra vez no cambia nada
 
 
 def test_km_de_un_dia_antes_del_cruce_van_primero_y_mismo_dia_por_usuario(m):
@@ -217,9 +217,9 @@ def test_dos_aperturas_a_la_vez_dan_un_solo_sello(m):
         a.commit()
         assert viaje_grupo._revisar(b, vb, db_, None) is None   # la segunda ve la fila ya cambiada
         b.commit()
-    assert len(m.sellos()) == 1
+    assert len(m.sellos()) == 3   # one per member present, not duplicated by the second opening
     with m.ctx.sesiones() as db:
-        assert db.scalar(sa.select(Sello.idas)) == 1
+        assert set(db.scalars(sa.select(Sello.idas))) == {1}
         assert sorted(t.km_fijo for t in db.scalars(sa.select(ViajeTramo))) == [0.0, 0.0, 35.0]
 
 
@@ -238,7 +238,7 @@ def test_vuelta_repetida_empieza_de_cero_y_no_duplica_el_sello(m):
     m.ver()
     with m.ctx.sesiones() as db:   # solo Beto aportó en la segunda: una ida más, y abrir otra vez no la repite
         idas = {s.usuario_id: s.idas for s in db.scalars(sa.select(Sello))}
-    assert idas == {m.ids["Ana"]: 1, m.ids["Beto"]: 2, m.ids["Carla"]: 1}
+    assert idas == {m.ids["Ana"]: 2, m.ids["Beto"]: 2, m.ids["Carla"]: 2}   # everybody present at the second arrival, once each
 
 
 def test_tras_llegar_no_suma_hasta_que_el_admin_elija(m):
@@ -402,7 +402,7 @@ def test_borrar_cuenta_fija_km_deja_tramos_sin_dueno_y_sin_sello_para_ella(m):
     m.corre("Ana", 22, 30.0)
     r = m.ver().json()
     assert r["estado"] == "llego"
-    assert {s[0] for s in m.sellos()} == {m.ids["Ana"]}   # Carla no aportó 1 km y la cuenta borrada no tiene sello
+    assert {s[0] for s in m.sellos()} == {m.ids["Ana"], m.ids["Carla"]}   # Carla (0 km) was in the group at arrival; the deleted account has no stamp
 
 
 def test_borrar_el_grupo_borra_viaje_y_tramos_pero_nunca_sellos(m):
@@ -772,7 +772,7 @@ def test_grupo_regreso_km_aparte_llegada_sellos_y_textos(m):
     with m.ctx.sesiones() as db:
         sellos = {s.usuario_id: (s.idas, s.regresos) for s in db.scalars(sa.select(Sello))}
         assert lugares(db) == antes   # el regreso no anota lugares
-    assert sellos == {m.ids["Ana"]: (1, 0), m.ids["Beto"]: (1, 1), m.ids["Carla"]: (1, 0), m.ids["Dora"]: (0, 1)}
+    assert sellos == {m.ids["Ana"]: (1, 1), m.ids["Beto"]: (1, 1), m.ids["Carla"]: (1, 1), m.ids["Dora"]: (0, 1)}
     for quien, dorado in (("Beto", True), ("Dora", False)):
         hueco = next(x for h in m.cl[quien].get("/api/viaje").json()["pasaporte"]["hojas"] for x in h["sellos"] if x["grupo"])
         assert hueco["dorado"] is dorado and hueco["escenas_regreso"] == p["escenas_regreso"]

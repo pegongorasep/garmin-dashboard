@@ -49,6 +49,12 @@ def grupo(db, miembros, pais, ruta, desde, unidos=None):
     return g, v
 
 
+def llega(db, uid, ruta, clave="p", pais="yucatan", idas=1):
+    """A stamp: the person finished `ruta` (personal «p» or group «g<id>»)."""
+    db.add(Sello(usuario_id=uid, pais=pais, ruta=ruta, clave=clave, fecha=HOY, idas=idas))
+    db.commit()
+
+
 def km(db, uid):
     """km per zone after refreshing the receipts (what `revisar` does before reading them)."""
     premios.refrescar_recibos(db, uid)
@@ -101,13 +107,12 @@ def test_prizes_are_kept_after_leaving_the_group(web_ctx):
     with web_ctx.sesiones() as db:
         a = usuario(db)
         premios.revisar(db, a, HOY)   # first revision: the mark
-        corre(db, a, "2026-11-05", 40)
         g, _ = grupo(db, [a], "yucatan", "cancun", date(2026, 11, 1))
-        db.commit()
+        llega(db, a, "cancun", clave=f"g{g.id}")
         assert [p.clave for p in premios.revisar(db, a, HOY)] == ["baile1"]
         db.execute(sa.delete(MiembroGrupo).where(MiembroGrupo.grupo_id == g.id))
         db.commit()
-        assert km(db, a) == {"yucatan": 40.0}   # the group's receipt stays frozen
+        assert premios.puntos_de(db, a, "yucatan") == 1   # the group stamp stays
         assert premios.revisar(db, a, HOY) == []
         assert set(premios.ganados_de(db, a, "yucatan")) == {"baile1"}
 
@@ -168,29 +173,23 @@ def test_a_deleted_activity_lowers_the_receipt_of_a_current_group(web_ctx):
 def test_estrenar_runs_once_and_is_silent_without_inicio_mark(web_ctx):
     with web_ctx.sesiones() as db:
         a = usuario(db)
-        viaje_personal(db, a, "yucatan", "progreso", date(2026, 11, 1))
-        corre(db, a, "2026-11-05", 36)
-        db.commit()
+        llega(db, a, "progreso")
         premios.estrenar(db, [a], HOY)
-        assert db.scalar(sa.select(sa.func.count()).select_from(PremioKm)) == 1
         assert (a, "_", "recibos") in {(p.usuario_id, p.zona, p.clave) for p in db.scalars(sa.select(Premio))}
         assert premios.ganados_de(db, a, "yucatan")["baile1"].avisado   # no «inicio» mark before: silent
-        corre(db, a, "2026-11-06", 300)
-        db.commit()
+        llega(db, a, "izamal")
         premios.estrenar(db, [a], HOY)   # already done: no recount
-        assert premios.km_por_zona(db, a) == {"yucatan": 36.0}
+        assert set(premios.ganados_de(db, a, "yucatan")) == {"baile1"}
 
 
 def test_first_revision_is_silent_later_ones_are_not(web_ctx):
     with web_ctx.sesiones() as db:
         a = usuario(db)
-        viaje_personal(db, a, "yucatan", "progreso", date(2026, 11, 1))
-        corre(db, a, "2026-11-05", 300)
-        db.commit()
+        llega(db, a, "progreso")
+        llega(db, a, "izamal")
         nuevos = premios.revisar(db, a, HOY)
         assert [p.clave for p in nuevos] == ["baile1", "baile2"] and all(p.avisado for p in nuevos)
-        corre(db, a, "2026-11-10", 300)
-        db.commit()
+        llega(db, a, "chichen")
         nuevos = premios.revisar(db, a, HOY)
         assert [p.clave for p in nuevos] == ["baile3"] and not nuevos[0].avisado and nuevos[0].fecha == HOY
         assert premios.revisar(db, a, HOY) == []
@@ -201,9 +200,7 @@ def test_a_person_with_nothing_is_marked_so_the_next_prize_is_not_silent(web_ctx
     with web_ctx.sesiones() as db:
         a = usuario(db)
         assert premios.revisar(db, a, HOY) == []
-        viaje_personal(db, a, "yucatan", "progreso", date(2026, 11, 1))
-        corre(db, a, "2026-11-05", 36)
-        db.commit()
+        llega(db, a, "progreso")
         assert [(p.clave, p.avisado) for p in premios.revisar(db, a, HOY)] == [("baile1", False)]
 
 
@@ -221,7 +218,7 @@ def test_gold_when_every_destination_was_reached(web_ctx):
         db.add(Sello(usuario_id=a, pais="yucatan", ruta="progreso", clave="p", fecha=HOY, idas=1))
         db.commit()
         assert premios.alcanzados(db, a, "yucatan") == set(destinos)
-        assert [p.clave for p in premios.revisar(db, a, HOY)] == ["oro"]
+        assert [p.clave for p in premios.revisar(db, a, HOY)] == ["baile1", "oro"]   # the stamp is also the person's first point
 
 
 def test_concurrent_insert_is_tolerated(web_ctx):
@@ -235,10 +232,9 @@ def test_concurrent_insert_is_tolerated(web_ctx):
 def test_account_download_and_deletion(web_ctx):
     with web_ctx.sesiones() as db:
         a = usuario(db)
-        viaje_personal(db, a, "yucatan", "progreso", date(2026, 11, 1))
-        corre(db, a, "2026-11-05", 36)
-        db.commit()
+        llega(db, a, "progreso")
         premios.revisar(db, a, HOY)
+        db.add(PremioKm(usuario_id=a, tramo_id=1, zona="yucatan", grupo_id=None, km=36.0, actualizado=datetime(2026, 12, 1)))   # an old receipt, unused now
         db.commit()
         u = db.get(Usuario, a)
         assert cuenta.datos_de(db, u)["viaje.json"]["premios"] == [{"zona": "yucatan", "clave": "baile1", "fecha": "2026-12-01", "eleccion": None}]
@@ -252,11 +248,12 @@ def test_activity_hook_never_raises_and_revises_the_whole_group(web_ctx, monkeyp
     with web_ctx.sesiones() as db:
         ana, beto = usuario(db, "Ana"), usuario(db, "Beto")
         premios.revisar(db, beto, HOY)
-        grupo(db, [ana, beto], "yucatan", "cancun", date(2026, 11, 1))
-        corre(db, ana, "2026-11-05", 40)
+        g, _ = grupo(db, [ana, beto], "yucatan", "cancun", date(2026, 11, 1))
+        llega(db, beto, "cancun", clave=f"g{g.id}")   # the group arrived
+        corre(db, ana, "2026-11-05", 4)
         db.commit()
         premios.revisar_tras_actividad(db, ana, HOY)
-        assert set(premios.ganados_de(db, beto, "yucatan")) == {"baile1"}   # Ana's run counts for Beto too
+        assert set(premios.ganados_de(db, beto, "yucatan")) == {"baile1"}   # Ana's activity revises Beto too
         monkeypatch.setattr(premios, "revisar", lambda *a: 1 / 0)
         premios.revisar_tras_actividad(db, ana, HOY)   # logs, does not raise
 
@@ -264,10 +261,11 @@ def test_activity_hook_never_raises_and_revises_the_whole_group(web_ctx, monkeyp
 def test_report_counts_only(web_ctx):
     with web_ctx.sesiones() as db:
         a = usuario(db)
-        viaje_personal(db, a, "yucatan", "progreso", date(2026, 11, 1))
-        corre(db, a, "2026-11-05", 300)
-        db.commit()
+        for r in ("progreso", "izamal"):
+            llega(db, a, r)
         txt = premios.reporte(db)
+        assert "yucatan" in txt and "personas: 1" in txt
+        assert [ln.split() for ln in txt.splitlines() if ln.startswith("yucatan")] == [["yucatan", "1", "1", "0", "0", "0"]]
         assert "personas: 1" in txt and "x.com" not in txt
         assert db.scalar(sa.select(sa.func.count()).select_from(Premio)) == 0
     assert callable(cli.main)
@@ -279,10 +277,9 @@ def test_group_monitos_give_a_silent_first_revision_to_members_who_never_had_one
     with web_ctx.sesiones() as db:
         ana, beto = usuario(db, "Ana"), usuario(db, "Beto")
         g, _ = grupo(db, [ana, beto], "yucatan", "cancun", date(2026, 11, 1))
-        corre(db, beto, "2026-11-05", 40)
-        db.commit()
+        llega(db, beto, "progreso")
         bailes = {m["nombre"]: m.get("baile") for m in viaje_grupo.monitos(db, g.id, ana, HOY)}
-        assert bailes == {"Ana": {"zona": "yucatan", "nivel": 1}, "Beto": {"zona": "yucatan", "nivel": 1}}
+        assert bailes == {"Ana": None, "Beto": {"zona": "yucatan", "nivel": 1}}
         assert db.scalar(sa.select(sa.func.count()).select_from(Premio).where(Premio.avisado.is_(False))) == 0   # backfill: no notices
         premios.estrenar(db, [ana, beto], HOY)   # second time: nothing to do
 
@@ -312,3 +309,65 @@ def test_grupos_reporte_subcommand_prints_and_writes_nothing(web_ctx, capsys):
     assert cli.main(["grupos-reporte"], web_ctx.settings, web_ctx.motor) == 0
     out = capsys.readouterr().out
     assert "grupos: 1" in out and "vuelta: 1 grupos" in out and "ana" not in out.lower()
+
+
+# --- R3: prizes by points -------------------------------------------------------------------------------------------------------
+
+def test_region_points_are_distinct_routes_from_any_source_counted_once(web_ctx):
+    with web_ctx.sesiones() as db:
+        a = usuario(db)
+        assert premios.puntos_de(db, a, "yucatan") == 0
+        llega(db, a, "progreso")                      # personal
+        llega(db, a, "progreso", clave="g7")          # the same route with a group: still one point
+        llega(db, a, "cancun", clave="g7")            # a group route that is also a personal route id
+        db.add(Sello(usuario_id=a, pais="yucatan", ruta="izamal", clave="p", fecha=HOY, idas=1, de_paso=True))   # «de paso» counts
+        db.add(Sello(usuario_id=a, pais="yucatan", ruta="chichen", clave="g7", fecha=HOY, idas=0, regresos=1))   # return only: no
+        db.add(Sello(usuario_id=a, pais="holanda", ruta="keukenhof", clave="p", fecha=HOY, idas=1))             # another zone
+        db.commit()
+        assert premios.puntos_de(db, a, "yucatan") == 3 and premios.puntos_de(db, a, "holanda") == 1
+        assert premios.calificados(db, a)["yucatan"] == ["baile1", "baile2", "baile3"]
+        llega(db, a, "campeche")
+        assert premios.calificados(db, a)["yucatan"] == ["baile1", "baile2", "baile3", "mascota"]   # the 4th point is the pet
+        assert premios.calificados(db, a)["holanda"] == ["baile1"]
+
+
+def test_camino_points_are_the_zone_puntos_reached(web_ctx):
+    with web_ctx.sesiones() as db:
+        a = usuario(db)
+        for lugar in ("salas", "grandas", "lugo"):   # «grandas» is not one of the 4 points
+            db.add(PasoLugar(usuario_id=a, pais="camino_primitivo", ruta="santiago", clave="p", lugar=lugar, fecha=HOY))
+        db.add(PasoLugar(usuario_id=a, pais="camino_primitivo", ruta="santiago", clave="g3", lugar="lugo", fecha=HOY))   # unique per clave, same place
+        db.commit()
+        assert premios.puntos_de(db, a, "camino_primitivo") == 2 and premios.calificados(db, a)["camino_primitivo"] == ["baile1", "baile2"]
+        db.add_all([PasoLugar(usuario_id=a, pais="camino_primitivo", ruta="santiago", clave="g3", lugar=x, fecha=HOY) for x in ("pola_allande", "santiago")])
+        db.commit()
+        assert premios.puntos_de(db, a, "camino_primitivo") == 4
+        assert premios.calificados(db, a)["camino_primitivo"] == ["baile1", "baile2", "baile3", "mascota"]
+
+
+def test_joining_a_group_counts_its_arrival_only_if_it_comes_after(web_ctx):
+    """A member who joined before the group arrived gets the point (even with 0 km); one who joined after does not."""
+    from test_web_viaje_grupo import Mundo
+    from web import viaje_grupo
+    m = Mundo(web_ctx)
+    m.elegir("progreso")   # 35 km
+    with web_ctx.sesiones() as db:
+        tarde = m.nuevo(db, "Tarde", unir=False)
+        medio = m.nuevo(db, "Medio", unir=False)
+        db.commit()
+    m.corre("Ana", 21, 20.0)
+    m.ver()
+    with web_ctx.sesiones() as db:   # joins mid-route, through the real flow (opens his tramo)
+        db.add(MiembroGrupo(grupo_id=m.gid, usuario_id=medio, unido=datetime(2026, 11, 21, 12)))
+        viaje_grupo.entra(db, m.gid, medio, date(2026, 11, 21))
+        db.commit()
+    m.corre("Ana", 22, 16.0)
+    assert m.ver().json()["estado"] == "llego"
+    with web_ctx.sesiones() as db:
+        db.add(MiembroGrupo(grupo_id=m.gid, usuario_id=tarde))   # joins after the arrival
+        db.commit()
+        assert premios.puntos_de(db, m.ids["Carla"], "yucatan") == 1   # 0 km, was there
+        assert premios.puntos_de(db, m.ids["Ana"], "yucatan") == 1
+        assert premios.puntos_de(db, tarde, "yucatan") == 0
+        assert premios.puntos_de(db, medio, "yucatan") == 1   # joined mid-route: counts when the group arrives
+        assert premios.revisar(db, m.ids["Carla"], HOY)[0].clave == "baile1"

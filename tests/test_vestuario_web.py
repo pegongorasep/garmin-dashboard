@@ -150,19 +150,19 @@ def test_cada_quien_lleva_lo_suyo_en_la_tarjeta_del_grupo_en_el_mapa_y_en_los_mo
     assert m.elegir("kinderdijk", pais="holanda").status_code == 200   # Delft km 11, Róterdam km 25
     pasos(m.ctx, m.ids["Carla"], "holanda", ["leiden"], clave="p")   # algo suyo, de un viaje personal
     m.corre("Ana", 21, 20.0)   # sola cruza Delft
-    m.corre("Beto", 22, 8.0)   # juntos 28 km: cruzan Róterdam (Beto no llevaba km cuando se cruzó Delft)
+    m.corre("Beto", 22, 8.0)   # juntos 28 km: cruzan Róterdam (Beto and Carla ran nothing: no minimum km, the places are theirs too)
     [t] = hoy(m, "Carla")
-    assert t["paso"]["cosa"] == "mochila_cubo" and set(t["paso"]) == {"cosa", "nombre", "dato", "lugar"}   # el de quien mira
-    assert sorted(map(tuple, (c.get("viste", []) for c in t["corredores"]))) == [("bufanda_delft", "mochila_cubo"), ("lentes_redondos",), ("mochila_cubo",)]
+    assert t["paso"]["cosa"] == "mochila_cubo" and set(t["paso"]) == {"cosa", "nombre", "dato", "lugar", "nuevo"}   # el de quien mira
+    assert sorted(map(tuple, (c.get("viste", []) for c in t["corredores"]))) == [("bufanda_delft", "lentes_redondos", "mochila_cubo"), ("bufanda_delft", "mochila_cubo"), ("bufanda_delft", "mochila_cubo")]
     assert not any("viajes_grupo" in x for x in validar.problemas({"ui": {"viajes_grupo": [t]}}))
     assert "piezas" not in t and "viste" not in t   # lo de cada quien va en su cabecita, no arriba
     d = m.ver("Carla").json()
     assert d["paso"]["cosa"] == "mochila_cubo" and "piezas" not in d and "viste" not in d
     pel = next(r for r in d["rutas"] if r["en_curso"])["vista"]["peloton"]["corredores"]
-    assert sorted(map(tuple, (c.get("viste", []) for c in pel))) == [("bufanda_delft", "mochila_cubo"), ("lentes_redondos",), ("mochila_cubo",)]
-    assert next(c for c in pel if c["yo"])["viste"] == ["lentes_redondos"]
+    assert sorted(map(tuple, (c.get("viste", []) for c in pel))) == [("bufanda_delft", "lentes_redondos", "mochila_cubo"), ("bufanda_delft", "mochila_cubo"), ("bufanda_delft", "mochila_cubo")]
+    assert next(c for c in pel if c["yo"])["viste"] == ["bufanda_delft", "lentes_redondos", "mochila_cubo"]
     mon = m.cl["Beto"].get(f"/api/grupos/{m.gid}").json()["monitos"]
-    assert {x["nombre"]: x.get("viste") for x in mon} == {"Ana": ["bufanda_delft", "mochila_cubo"], "Beto": ["mochila_cubo"], "Carla": ["lentes_redondos"]}
+    assert {x["nombre"]: x.get("viste") for x in mon} == {"Ana": ["bufanda_delft", "mochila_cubo"], "Beto": ["bufanda_delft", "mochila_cubo"], "Carla": ["bufanda_delft", "lentes_redondos", "mochila_cubo"]}
     assert all("paso" not in x and "piezas" not in x for x in mon)
     texto = json.dumps([t, d, mon])   # nada de fechas ni ids de lugar de nadie
     assert not re.search(r"\d{4}-\d{2}-\d{2}", texto) and '"delft"' not in texto and '"rotterdam"' not in texto and '"leiden"' not in texto

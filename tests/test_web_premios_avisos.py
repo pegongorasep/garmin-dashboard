@@ -4,7 +4,7 @@ from datetime import date, timedelta
 import sqlalchemy as sa
 
 from ayudas import listo
-from test_web_premios import HOY, corre, grupo, usuario, viaje_personal
+from test_web_premios import HOY, corre, grupo, llega, usuario
 from web import chat, premios
 from web.modelos import ChatMensaje, MiembroGrupo, Premio, Usuario
 
@@ -14,13 +14,14 @@ def avisos_de(db, uid):
 
 
 def mundo(db):
-    """Ana and Beto in a group on Cancún; both already revised once (so later prizes are not silent). Ana runs 40 km: baile1 for both."""
+    """Ana and Beto in a group on Cancún; both already revised once (so later prizes are not silent). The group arrives at Cancún (stamp for both): baile1 for both."""
     ana, beto = usuario(db, "Ana"), usuario(db, "Beto")
     premios.revisar(db, ana, HOY)
     premios.revisar(db, beto, HOY)
     g, _ = grupo(db, [ana, beto], "yucatan", "cancun", date(2026, 11, 1))
     corre(db, ana, "2026-11-05", 40)
-    db.commit()
+    for u in (ana, beto):
+        llega(db, u, "cancun", clave=f"g{g.id}")
     return ana, beto, g
 
 
@@ -29,7 +30,7 @@ def test_every_new_prize_writes_one_notice_and_never_repeats(web_ctx):
         ana, beto, _ = mundo(db)
         premios.revisar_tras_actividad(db, ana, HOY)
         assert avisos_de(db, ana) == [f"u{ana}:premio:yucatan:baile1"]
-        assert avisos_de(db, beto) == [f"u{beto}:premio:yucatan:baile1"]   # Ana's km count for Beto too
+        assert avisos_de(db, beto) == [f"u{beto}:premio:yucatan:baile1"]   # the group's arrival counts for Beto too
         assert all(p.avisado for p in db.scalars(sa.select(Premio)))
         premios.revisar_tras_actividad(db, ana, HOY)
         assert len(avisos_de(db, ana)) == 1
@@ -51,8 +52,8 @@ def test_silent_backfill_never_notifies(web_ctx):
     with web_ctx.sesiones() as db:
         ana = usuario(db)
         grupo(db, [ana, usuario(db, "Beto")], "yucatan", "cancun", date(2026, 11, 1))
-        corre(db, ana, "2026-11-05", 300)
-        db.commit()
+        for r in ("progreso", "izamal", "chichen", "campeche"):
+            llega(db, ana, r)
         premios.revisar_tras_actividad(db, ana, HOY)   # first revision: everything already won is silent
         assert db.scalar(sa.select(sa.func.count()).select_from(ChatMensaje)) == 0
         assert db.scalar(sa.select(sa.func.count()).select_from(Premio).where(Premio.avisado.is_(False))) == 0
@@ -80,13 +81,10 @@ def test_a_failure_while_noticing_does_not_raise(web_ctx, monkeypatch):
 def test_globito_is_new_for_two_days_never_for_the_backfill(web_ctx):
     with web_ctx.sesiones() as db:
         ana = usuario(db)
-        viaje_personal(db, ana, "yucatan", "progreso", date(2026, 11, 1))
-        corre(db, ana, "2026-11-02", 300)
-        db.commit()
+        llega(db, ana, "progreso")
         premios.revisar(db, ana, HOY)   # silent backfill: no globito
         assert premios.globito(db, ana, HOY, "es") is None
-        corre(db, ana, "2026-11-10", 400)
-        db.commit()
+        llega(db, ana, "izamal")
         later = date(2026, 12, 3)
         premios.revisar(db, ana, later)
         g = premios.globito(db, ana, later, "es")

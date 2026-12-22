@@ -83,7 +83,8 @@ def _anotar(db: Session, tramos: list[ViajeTramo], clave: str, km: float) -> Non
             aportes = [(f, t.usuario_id, k) for t in vuelta for f, k in v.eventos_de_tramo(
                 v.sin_previo(acts.get(t.usuario_id, []), t.desde, t.previo_km), t.desde, t.descuento_km,
                 (t.km_fijo or 0.0) if t.cerrado else None)]
-            for lugar, fecha, quienes in v.pasos_por_lugar(ruta["paradas"], aportes):
+            presentes = [(t.usuario_id, t.desde) for t in vuelta if not t.cerrado and t.usuario_id is not None]   # in the group now, even with 0 km
+            for lugar, fecha, quienes in v.pasos_por_lugar(ruta["paradas"], aportes, presentes):
                 for u in quienes:
                     filas.setdefault((u, ruta_id, lugar), PasoLugar(usuario_id=u, pais=pais, ruta=ruta_id, clave=clave, lugar=lugar, fecha=fecha))
     atras = any(t.pasos_sello is None for t in tramos)   # de antes del sello de paso: también se revisan las filas ya guardadas

@@ -131,7 +131,7 @@ def _cruce(viaje: Viaje, d: _Datos) -> dict | None:
 
 def _revisar(db: Session, viaje: Viaje, d: _Datos, hoy: date | None) -> dict | None:
     """Si ya se cruzó la meta: fija los km de todos (la actividad que cruza se recorta), marca la vuelta como terminada, deja el viaje sin
-    ruta y da el sello (fecha de esa actividad) a quien aportó 1 km o más; si ya lo tenía, le suma una ida o un regreso. Con dos aperturas a
+    ruta y da el sello (fecha de esa actividad) a quien seguía en el grupo o aportó km (sin mínimo); si ya lo tenía, le suma una ida o un regreso. Con dos aperturas a
     la vez, la segunda ve la fila ya cambiada."""
     if viaje.ruta is None or _cruce(viaje, d) is None:
         return None
@@ -144,6 +144,10 @@ def _revisar(db: Session, viaje: Viaje, d: _Datos, hoy: date | None) -> dict | N
     if cr is None:
         return None
     ruta, sentido = bloq.ruta, sentido_de(bloq)
+    if sentido == "ida":   # annotate the places while everybody present still has an open tramo (0-km members get them too)
+        km_vivo = sum(d.km_vivo(t) for t in _de_la_ruta(d.tramos, ruta, "ida"))
+        viaje_lugares.revisar(db, d.tramos, f"g{bloq.grupo_id}", ruta_de(bloq.pais, ruta), km_vivo)
+    presentes = {t.usuario_id for t in _de_la_ruta(d.tramos, ruta, sentido) if not t.cerrado and t.usuario_id is not None}
     km_de: dict[int, float] = {}
     for t in _de_la_ruta(d.tramos, ruta, sentido):
         if not t.cerrado:
@@ -156,7 +160,7 @@ def _revisar(db: Session, viaje: Viaje, d: _Datos, hoy: date | None) -> dict | N
     fecha = cr["fecha"] or hoy or bloq.desde
     bloq.llegada = fecha   # la de esta vuelta (el sello guarda la primera)
     clave = f"g{bloq.grupo_id}"
-    uids = [u for u, km in km_de.items() if km >= 1.0]
+    uids = [u for u, km in km_de.items() if km > 0 or u in presentes]   # no minimum km: whoever was in the group at arrival, or ran for it
     nombre = db.get(Grupo, bloq.grupo_id).nombre
     for u in uids:   # sin idas si entró después de la ida (el regreso crea el sello solo con regresos)
         viaje_lugares.sumar_sello(db, u, bloq.pais, ruta, clave, fecha, sentido, nombre=nombre)

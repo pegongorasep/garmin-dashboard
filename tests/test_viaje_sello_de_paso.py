@@ -135,22 +135,21 @@ def test_hacia_atras_da_solo_el_sello_que_falta_con_la_fecha_del_paso(web_ctx):
 
 # --- grupo --------------------------------------------------------------------------------------------------------------------
 
-def test_grupo_camino_santiago_da_sellos_g_solo_a_quien_llevaba_un_km(web_ctx):
+def test_grupo_camino_santiago_da_sellos_g_a_todos_los_presentes_sin_minimo_de_km(web_ctx):
     m = Mundo(web_ctx)
     m.elegir("santiago", pais=CAMINO)
     m.corre("Ana", 21, 50.0)
-    m.corre("Beto", 21, 0.5)   # menos de 1 km: sin sello
+    m.corre("Beto", 21, 0.5)   # no minimum km: Beto and Carla (0 km) were in the group
     m.ver()
     a, b, c = (m.ids[n] for n in ("Ana", "Beto", "Carla"))
     g = f"g{m.gid}"
     assert sellos(web_ctx, clave=g) == {("salas", g): (1, 0, N(21), True)}
-    assert [x.usuario_id for x in _todos(web_ctx)] == [a]
-    m.corre("Carla", 22, 50.0)   # 100.5 km: pasa Pola; Carla llevaba 50 de los 100: sí
+    assert sorted(x.usuario_id for x in _todos(web_ctx)) == [a, b, c]
+    m.corre("Carla", 22, 50.0)   # 100.5 km: passes Pola
     m.ver(); m.ver()
     with web_ctx.sesiones() as db:
         por = {(s.usuario_id, s.ruta): s.idas for s in db.scalars(sa.select(Sello))}
-    assert por == {(a, "salas"): 1, (a, "pola_allande"): 1, (c, "pola_allande"): 1}
-    assert b not in {k[0] for k in por}
+    assert por == {(u, r): 1 for u in (a, b, c) for r in ("salas", "pola_allande")}
 
 
 def _todos(ctx):

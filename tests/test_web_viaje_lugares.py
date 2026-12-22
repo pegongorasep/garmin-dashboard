@@ -118,7 +118,9 @@ def test_piezas_puras():
     assert v.eventos_de_tramo(acts, N(1), 0.0, 30.0005)[-1] == (N(3), pytest.approx(10.0005))   # redondeo
     paradas = [{"id": "a", "km": 10}, {"id": "b", "km": 20}]
     r = v.pasos_por_lugar(paradas, [(N(2), 2, 12.0), (N(1), 1, 9.0), (N(1), 3, 0.5)])
-    assert r == [("a", N(2), [1, 2]), ("b", N(2), [1, 2])]   # quien lleva menos de 1 km no
+    assert r == [("a", N(2), [1, 2, 3]), ("b", N(2), [1, 2, 3])]   # no minimum km
+    r = v.pasos_por_lugar(paradas, [(N(2), 2, 12.0)], [(1, N(1)), (4, N(2)), (5, N(3))])   # present with 0 km from `desde` on
+    assert r == [("a", N(2), [1, 2, 4])]
     assert v.pasos_por_lugar(paradas, [(None, 1, 15.0), (N(4), 2, 6.0)]) == [("b", N(4), [1, 2])]
 
     class T:
@@ -391,17 +393,18 @@ def test_lugares_del_grupo_a_quien_aporto_un_km_tambien_a_quien_salio(m):
     m.ver()
     a, b = m.ids["Ana"], m.ids["Beto"]
     g = f"g{m.gid}"
-    assert pasos(m.ctx) == sorted([(a, "campeche", g, "uxmal", N(22)), (b, "campeche", g, "uxmal", N(22))])
+    c = m.ids["Carla"]
+    assert pasos(m.ctx) == sorted([(u, "campeche", g, "uxmal", N(22)) for u in (a, b, c, m.ids["Dora"])])   # Carla ran 0.5 km and Dora 0: no minimum
     m.corre("Dora", 23, 80.0)   # 170.5: pasa Hopelchén
     m.ver()
     d = m.ids["Dora"]
-    assert {x[0] for x in pasos(m.ctx) if x[3] == "hopelchen"} == {a, b, d}
-    assert {x[0] for x in pasos(m.ctx) if x[3] == "uxmal"} == {a, b}   # Dora aún no había aportado
+    assert {x[0] for x in pasos(m.ctx) if x[3] == "hopelchen"} == {a, b, c, d}
+    assert {x[0] for x in pasos(m.ctx) if x[3] == "uxmal"} == {a, b, c, d}   # Dora was already in the group (tramo open) when it passed Uxmal
     m.corre("Ana", 24, 100.0)   # llega
     r = m.ver()
     assert r.json()["estado"] == "llego" and "2026-11" not in r.text
     destino = {x[0]: x[4] for x in pasos(m.ctx) if x[3] == "campeche"}
-    assert destino == {a: N(24), b: N(24), d: N(24)}
+    assert destino == {a: N(24), b: N(24), c: N(24), d: N(24)}
     assert sorted(destino) == sorted(s[0] for s in m.sellos())   # los mismos que ganan el sello
     antes = pasos(m.ctx)
     lista = sentencias(m.ctx, m.ver)
@@ -415,16 +418,18 @@ def test_grupo_anterior_a_esta_version_y_borrar_grupo_o_cuenta(m):
     m.ver()
     antes = pasos(m.ctx)
     a, b = m.ids["Ana"], m.ids["Beto"]
-    assert {(x[0], x[3], x[4]) for x in antes} == {(a, "tixkokob", N(21)), (a, "izamal", N(22)), (b, "izamal", N(22))}
+    c = m.ids["Carla"]   # Carla never ran but was in the group
+    assert {(x[0], x[3], x[4]) for x in antes} == {(u, lg, f) for u in (a, b, c) for lg, f in (("tixkokob", N(21)), ("izamal", N(22)))}
     olvidar(m.ctx)
-    m.ver()   # viaje ya terminado: se calcula al abrirlo
-    assert pasos(m.ctx) == antes
+    m.ver()   # viaje ya terminado: se calcula al abrirlo (sus tramos ya están cerrados: quien llevaba 0 km no se reconstruye)
+    sin_cero = [x for x in antes if (x[0], x[3]) in {(a, "tixkokob"), (a, "izamal"), (b, "izamal")}]   # only those with their own km on that date
+    assert pasos(m.ctx) == sin_cero
     olvidar(m.ctx)
     for n in ("Beto", "Carla", "Ana"):
         m.post(n, f"/grupos/{m.gid}/salir")   # al borrarse el grupo, las fechas ya quedaron anotadas y se quedan
     with m.ctx.sesiones() as db:
         assert db.scalar(sa.select(sa.func.count()).select_from(Viaje)) == 0
-    assert pasos(m.ctx) == antes
+    assert pasos(m.ctx) == sin_cero
     with m.ctx.sesiones() as db:
         cuenta.borrar_cuenta(db, db.get(Usuario, a))
     assert {x[0] for x in pasos(m.ctx)} == {b}
@@ -435,10 +440,10 @@ def test_borrar_cuenta_en_un_grupo_anota_antes_y_quita_solo_lo_suyo(m):
     m.corre("Ana", 21, 90.0)
     with m.ctx.sesiones() as db:   # nadie había abierto el viaje
         cuenta.borrar_cuenta(db, db.get(Usuario, m.ids["Ana"]))
-    assert pasos(m.ctx) == []
+    assert {(x[0], x[3], x[4]) for x in pasos(m.ctx)} == {(m.ids[n], "uxmal", N(21)) for n in ("Beto", "Carla")}   # only Ana's own rows go
     m.corre("Beto", 22, 80.0)
     m.ver("Beto")
-    assert {(x[0], x[3], x[4]) for x in pasos(m.ctx)} == {(m.ids["Beto"], "hopelchen", N(22))}
+    assert {(x[0], x[3], x[4]) for x in pasos(m.ctx) if x[3] == "hopelchen"} == {(m.ids[n], "hopelchen", N(22)) for n in ("Beto", "Carla")}
 
 
 def test_un_error_al_anotar_no_tumba_el_grupo(m, monkeypatch):
@@ -454,3 +459,16 @@ def test_un_error_al_anotar_no_tumba_el_grupo(m, monkeypatch):
         assert viaje_grupo.viaje_de(db, m.gid) is not None
         assert db.scalar(sa.select(sa.func.count()).select_from(ViajeTramo).where(ViajeTramo.usuario_id == m.ids["Beto"],
                                                                                     ViajeTramo.cerrado.is_(True))) == 1
+
+
+def test_un_miembro_con_0_km_recibe_el_lugar_y_el_sello_de_grupo(m):
+    """R3: no minimum km. Carla never ran but was in the group when it passed Uxmal and arrived: place, group stamp."""
+    m.elegir("campeche")   # Uxmal 80, Hopelchén 165, Campeche 250
+    m.corre("Ana", 21, 90.0)
+    m.ver()
+    a, c = m.ids["Ana"], m.ids["Carla"]
+    assert {x[0] for x in pasos(m.ctx) if x[3] == "uxmal"} == {a, m.ids["Beto"], c}
+    m.corre("Ana", 22, 170.0)   # arrives
+    assert m.ver().json()["estado"] == "llego"
+    assert c in {s[0] for s in m.sellos() if s[2] == f"g{m.gid}"}
+    assert {x[0] for x in pasos(m.ctx) if x[3] == "campeche"} == {a, m.ids["Beto"], c}

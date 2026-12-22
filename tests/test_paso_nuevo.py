@@ -56,7 +56,7 @@ def test_grupo_nuevo_y_una_sola_consulta_de_pasos(web_ctx):
 
     assert hoy("Ana", 29)[0]["paso"]["nuevo"] is True   # crossed on the 22nd: 7 days later
     assert "nuevo" not in hoy("Ana", 30)[0]["paso"]   # 8 days
-    assert "nuevo" not in hoy("Beto", 29)[0]["paso"]   # the group crossed it, but Beto did not run
+    assert hoy("Beto", 29)[0]["paso"]["nuevo"] is True   # Beto did not run but was in the group: no minimum km
     n = sentencias(web_ctx, lambda: hoy("Ana", 29))
     assert sum("pasos_lugar" in s and s.lstrip().upper().startswith("SELECT") and "fecha >=" in s.replace("\n", " ") for s in n) == 1
 

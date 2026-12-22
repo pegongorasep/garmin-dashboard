@@ -123,7 +123,7 @@ Al terminar cada fase: actualizar `docs/DETALLE_MODULOS.md` y marcarla aquí com
 - Bajar los km de `vuelta` y `vuelta_holanda` a ≤ 600 (mismo id, mismos lugares, paradas en proporción; ver Decisiones de Pedro).
 - Quitar los `xfail` de R1.
 
-**R3. Premios por contador (reemplaza km por puntos) + ritmo.**
+**R3. Premios por contador (reemplaza km por puntos). ✅ hecha (2026-12-21): R3a motor y web, R3b texto de Mi monito.**
 - `web/premios.py`: `puntos_de(db, uid, zona)` = puntos nuevos para la persona desde que entró a cada grupo, sin mínimo de km:
   - región: rutas distintas terminadas (sello personal con ida, incluso de paso; o la ruta terminada por un grupo en el
     que estaba: tramo propio `terminado`/llegada del grupo después de `unido`). Caminata y carrera de la misma ruta = 1.

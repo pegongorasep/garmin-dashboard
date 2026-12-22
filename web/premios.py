@@ -1,6 +1,10 @@
-"""Prizes per zone (docs/PLAN_BAILES.md B2): km in each zone, the stored prizes and their revision. No routes yet.
+"""Prizes per zone (docs/PLAN_BAILES.md B2, docs/PLAN_RUTAS_CAMINATA.md R3): points in each zone, the stored prizes and their revision.
 
-Km in a zone = personal viaje km in that zone + km of every GROUP viaje in that zone the person belongs to (any member's km, but only
+R3: prizes come from POINTS, not km (`puntos_de`): region zone = distinct routes finished (any stamp with an arrival: personal, group or «de paso»; the
+group stamp `g<id>` is given to whoever was in the group when it arrived, no minimum km); camino zone = its `puntos` places reached (`PasoLugar` or
+a route destination). 1, 2, 3 points = dances, 4 = pet (`dashboard.premios.debidos`). The km receipts below (`PremioKm`) are no longer used for prizes.
+
+(Historic, B8) Km in a zone = personal viaje km in that zone + km of every GROUP viaje in that zone the person belongs to (any member's km, but only
 what was run since the person joined, `MiembroGrupo.unido`). Three groups in the same zone count three times. Personal tramos keep their
 zone after `viaje_estado.cambiar_pais` because the zone comes from each tramo's route, not from `Viaje.pais`.
 Clipping group km to «since I joined»: a tramo that began on/after the join day counts whole; one that began before is counted as its km
@@ -101,10 +105,29 @@ def alcanzados(db: Session, uid: int, zona: str) -> set:
     return _alcanzados_todas(db, uid).get(zona, set())
 
 
+def puntos_por_zona(db: Session, uid: int) -> dict[str, int]:
+    """{zone: new points of the person}: region = distinct route ids finished (stamps with `idas` >= 1 in any source: personal, group or «de paso»; the
+    same route counts once); camino and any other type = places of the zone's `puntos` reached (`alcanzados`). Two queries."""
+    vistos = _alcanzados_todas(db, uid)
+    rutas: dict[str, set] = {}
+    for pais, ruta in db.execute(sa.select(Sello.pais, Sello.ruta).where(Sello.usuario_id == uid, Sello.idas >= 1)):
+        rutas.setdefault(pais, set()).add(ruta)
+    out = {}
+    for z in datos_viaje.PAISES:
+        d = datos_viaje.cargar(z)
+        out[z] = len(rutas.get(z, ())) if d["tipo"] == "region" else len(set(d["puntos"]) & vistos.get(z, set()))
+    return out
+
+
+def puntos_de(db: Session, uid: int, zona: str) -> int:
+    """Number of new points of the person in the zone (see `puntos_por_zona`)."""
+    return puntos_por_zona(db, uid).get(zona, 0)
+
+
 def calificados(db: Session, uid: int) -> dict[str, list[str]]:
-    """{zone: [claves]} the person qualifies for now (km prizes and gold), without writing anything."""
-    km, vistos = km_por_zona(db, uid), _alcanzados_todas(db, uid)
-    return {z: motor.ganados(z, km.get(z, 0.0)) + (["oro"] if motor.sello_oro(z, vistos.get(z, ())) else []) for z in datos_viaje.PAISES}
+    """{zone: [claves]} the person qualifies for now (point prizes and gold), without writing anything."""
+    puntos, vistos = puntos_por_zona(db, uid), _alcanzados_todas(db, uid)
+    return {z: motor.debidos(z, puntos[z]) + (["oro"] if motor.sello_oro(z, vistos.get(z, ())) else []) for z in datos_viaje.PAISES}
 
 
 def ganados_de(db: Session, uid: int, zona: str) -> dict[str, Premio]:
@@ -153,9 +176,8 @@ def _insertar(db: Session, uid: int, zona: str, clave: str, hoy: date, avisado: 
 
 
 def revisar(db: Session, uid: int, hoy: date) -> list[Premio]:
-    """Refreshes the receipts, then stores the prizes the person now qualifies for and has not got (never deletes) and returns the new ones. Does not commit.
+    """Stores the prizes the person now qualifies for and has not got (never deletes) and returns the new ones. Does not commit.
     Silent backfill on the person's first revision (see the module docstring)."""
-    refrescar_recibos(db, uid)
     ya = set(db.execute(sa.select(Premio.zona, Premio.clave).where(Premio.usuario_id == uid)).all())
     primera = (MARCA_ZONA, MARCA_CLAVE) not in ya
     nuevos = []
@@ -255,7 +277,7 @@ def globito(db: Session, uid: int, hoy: date, idioma: str) -> dict | None:
 
 
 def reporte(db: Session) -> str:
-    """Anonymous table for `web.cli premios-reporte`: per zone, how many people reach each prize with their current km. Writes nothing."""
+    """Anonymous table for `web.cli premios-reporte`: per zone, how many people reach each prize with their current points. Writes nothing."""
     cuentas: dict[str, dict[str, int]] = {z: dict.fromkeys(CLAVES_TODAS, 0) for z in datos_viaje.PAISES}
     personas = db.scalars(sa.select(Usuario.id).where(Usuario.borrado.is_(None), Usuario.correo.notlike("%.test"))).all()   # test and demo accounts do not count
     for uid in personas:

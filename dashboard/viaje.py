@@ -315,9 +315,10 @@ def vueltas(tramos: list, ruta_km: float) -> list:
     return salida + [vuelta] if vuelta else salida
 
 
-def pasos_por_lugar(paradas: list, aportes: list) -> list:
+def pasos_por_lugar(paradas: list, aportes: list, presentes: list = ()) -> list:
     """Cuándo se pasó por cada lugar en una vuelta. `aportes` = [(fecha|None, persona|None, km)] de todos sus tramos; se recorren por fecha
-    (lo sin fecha, primero). -> [(id del lugar, fecha de la actividad que lo cruzó, [personas que llevaban 1 km o más a esa fecha])].
+    (lo sin fecha, primero). `presentes` = [(persona, desde)]: quienes siguen en el viaje (tramo abierto) desde esa fecha, aunque lleven 0 km.
+    -> [(id del lugar, fecha de la actividad que lo cruzó, [personas que aportaron a esa fecha o ya estaban presentes])]. Sin mínimo de km.
     Un lugar cruzado por km sin fecha no sale."""
     orden = sorted(aportes, key=lambda a: (a[0] or date.min, a[1] or 0))
     salida, acumulado, i = [], 0.0, 0
@@ -329,7 +330,8 @@ def pasos_por_lugar(paradas: list, aportes: list) -> list:
                 for f, quien, k in orden:
                     if quien is not None and (f is None or f <= fecha):
                         por[quien] = por.get(quien, 0.0) + k
-                salida.append((paradas[i]["id"], fecha, sorted(q for q, k in por.items() if k >= 1.0)))
+                quienes = set(por) | {q for q, desde in presentes if desde <= fecha}
+                salida.append((paradas[i]["id"], fecha, sorted(quienes)))
             i += 1
     return salida
 

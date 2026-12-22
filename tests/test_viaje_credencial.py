@@ -61,7 +61,7 @@ def test_compostela_es_de_quien_mira_y_no_sale_a_otros(web_ctx):
         h = hoja(m.ver(quien).json())
         assert h["credencial"]["casillas"][0]["nombre"] == "Oviedo"
     ana, beto = (hoja(m.ver(q).json()) for q in ("Ana", "Beto"))
-    assert ana["compostela"]["nombre"] == "Ana P" and "compostela" not in beto and beto["credencial"]["cuenta"].startswith("1 de")
+    assert ana["compostela"]["nombre"] == "Ana P" and beto["compostela"]["nombre"] == "Beto P"
     assert "Beto" not in str(ana) and "Ana" not in str(beto)   # nada de otros miembros
 
 
