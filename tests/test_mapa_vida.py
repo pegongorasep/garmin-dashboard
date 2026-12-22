@@ -308,52 +308,142 @@ console.log(JSON.stringify(out));
     assert {"holanda", "camino_primitivo"} <= set(checked)
 
 
-@con_node
-@pytest.mark.parametrize("country,route_id", [("camino_primitivo", "fisterra"), ("holanda", "vuelta_holanda")])
-def test_the_zoomed_map_drags_in_every_direction_up_to_the_frame(country, route_id):
+# a full-size drag harness: the zoomed map of one route and direction, with the finger moving `dx, dy` pixels on a 360 px wide map
+DRAG = """
+const d = { mapa, estado: "en_camino", ruta: null };
+const z = VIAJE_MAPA.zoomDe(d, x, x.vista.cerca.ancho_km);
+const geo = { z, reg, lejos: false, ancho: 360, franja: 58 / 360, eje: "x" };   // `eje`: an old cached payload changes nothing
+VIAJE_MAPA.mapaSVG({ d, rs: [x], ruta: x, km, todo: false, alt: "", geo });
+const handlers = {};
+const svg = { clientWidth: 360, viewBox: "", addEventListener: (type, fn) => { handlers[type] = fn; },
+  setAttribute(name, value) { this[name] = value; } };
+VIAJE_MAPA.arrastre(svg, geo);
+const vb = geo.vb;
+const middle = () => [vb.x + vb.w / 2, vb.y + (vb.h + vb.bt) / 2];
+const perPixel = vb.w / 360;
+const down = () => handlers.pointerdown({ button: 0, clientX: 0, clientY: 0, pointerId: 1 });
+const to = (dx, dy) => handlers.pointermove({ clientX: dx, clientY: dy, pointerId: 1 });
+const up = () => handlers.pointerup({ pointerId: 1 });
+const drag = (dx, dy) => { down(); to(dx, dy); up(); return middle(); };
+const distance = ([px, py]) => Math.min(...geo.muestras.slice(1).map(([bx, by], i) => {
+  const [ax, ay] = geo.muestras[i];
+  const along = Math.max(0, Math.min(1, ((px - ax) * (bx - ax) + (py - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2 || 1)));
+  return Math.hypot(px - ax - (bx - ax) * along, py - ay - (by - ay) * along);
+}));
+const inFrame = () => vb.x >= -1e-6 && vb.y >= -1e-6 && vb.x + vb.w <= 400 + 1e-6 && vb.y + vb.h <= 390 + 1e-6;
+"""
+CORRIDOR = [("camino_primitivo", "santiago", "ida"), ("camino_primitivo", "santiago", "regreso"), ("holanda", "vuelta_holanda", "ida")]
+
+
+def _drag(country: str, route_id: str, direction: str, script: str, km: float = 0) -> dict:
     data = viaje.cargar(country)
     route = next(r for r in data["rutas"] + data["grupo"] if r["id"] == route_id)
-    mapa = web_viaje._mapa(data)
+    mapa = web_viaje._mapa(data) | web_viaje._life(data, DAY)
     row = web_viaje._ruta(route)
-    row["vista"] = {"cerca": v.abre_cerca(data["inicio"], route)}
-    result = _node(f"""
-const mapa = {json.dumps(mapa)};
-const x = {json.dumps(row)};
-const d = {{ mapa, estado: "en_camino", ruta: null }};
-const z = VIAJE_MAPA.zoomDe(d, x, x.vista.cerca.ancho_km);
-const geo = {{ z, lejos: false, ancho: 360, franja: 58 / 360, eje: "x" }};   // `eje`: an old cached payload changes nothing
-VIAJE_MAPA.mapaSVG({{ d, rs: [x], ruta: x, km: 0, todo: false, alt: "", geo }});
-const place = VIAJE_MAPA.camino(x, mapa.inicio, (lon, lat) => [lon, lat]);
-const handlers = {{}};
-const svg = {{ clientWidth: 360, viewBox: "", addEventListener: (type, fn) => {{ handlers[type] = fn; }},
-  setAttribute(name, value) {{ this[name] = value; }} }};
-VIAJE_MAPA.arrastre(svg, geo);
-const opened = [geo.vb.x, geo.vb.y];
-const drag = (dx, dy) => {{
-  handlers.pointerdown({{ button: 0, clientX: 0, clientY: 0, pointerId: 1 }});
-  handlers.pointermove({{ clientX: dx, clientY: dy, pointerId: 1 }});
-  handlers.pointerup({{ pointerId: 1 }});
-  return svg.viewBox.split(" ").map(Number);
-}};
-drag(3, 3);
-const tap = svg.viewBox;
-const ends = {{ right: drag(9000, 0), left: drag(-9000, 0), down: drag(0, 9000), up: drag(0, -9000),
-  topLeft: drag(9000, 9000), bottomRight: drag(-9000, -9000) }};
-const before = drag(9000, 9000);
-const small = drag(-36, -18);
-console.log(JSON.stringify({{ opened, tap, ends, before, small, w: geo.vb.w, h: geo.vb.h }}));
+    row["vista"] = v.life_on_map(data["inicio"], row, mapa["vida"], direction) | {"cerca": v.abre_cerca(data["inicio"], route)}
+    values = {"mapa": mapa, "x": row, "reg": direction == "regreso", "km": km, "reachKm": v.DRAG_REACH_KM}
+    head = "".join(f"const {name} = {json.dumps(value)};\n" for name, value in values.items())
+    return _node(head + DRAG + """
+const lat = mapa.inicio.lat;
+const reach = reachKm / x.vista.cerca.ancho_km * vb.w;
+""" + script)
+
+
+def test_the_drag_reach_is_the_same_in_python_and_in_the_site():
+    source = (SITE / "viaje_mapa.js").read_text(encoding="utf-8")
+    assert int(re.search(r"const DRAG_REACH_KM = (\d+);", source).group(1)) == v.DRAG_REACH_KM == 22
+
+
+@con_node
+@pytest.mark.parametrize("country,route_id,direction", CORRIDOR)
+def test_no_drag_takes_the_zoomed_map_away_from_the_route_or_out_of_the_frame(country, route_id, direction):
+    result = _drag(country, route_id, direction, """
+let seed = 7;
+const random = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647 - 0.5; };
+let farthest = 0;
+let outside = 0;
+let jump = 0;
+for (let n = 0; n < 300; n++) {
+  down();
+  let [dx, dy] = [0, 0];
+  const [stepX, stepY] = [random() * 60, random() * 60];
+  for (let k = 0; k < 40; k++) {
+    const before = middle();
+    dx += stepX + random() * 4;
+    dy += stepY + random() * 4;
+    to(dx, dy);
+    const after = middle();
+    farthest = Math.max(farthest, distance(after));
+    outside += inFrame() ? 0 : 1;
+    if (k) jump = Math.max(jump, Math.hypot(after[0] - before[0], after[1] - before[1]) / perPixel);
+  }
+  up();
+}
+console.log(JSON.stringify({ farthest: farthest / reach, outside, jump }));
 """)
-    w, h = result["w"], result["h"]
-    far_x, far_y = 400 - w, 390 - h
-    assert 0 <= result["opened"][0] <= far_x and 0 <= result["opened"][1] <= far_y
-    assert result["tap"] == ""   # under the threshold: not a drag, the viewBox is not touched
-    near = lambda value: pytest.approx(value, abs=0.2)
-    ends = result["ends"]
-    assert ends["right"][0] == 0 and ends["left"][0] == near(far_x)
-    assert ends["down"][1] == 0 and ends["up"][1] == near(far_y)
-    assert ends["topLeft"][:2] == [0, 0]
-    assert ends["bottomRight"][:2] == [near(far_x), near(far_y)]
-    # the window moves exactly what the finger moves, with no jump on the first drag
-    per_pixel = w / 360
-    assert result["small"][0] == near(result["before"][0] + 36 * per_pixel)
-    assert result["small"][1] == near(result["before"][1] + 18 * per_pixel)
+    assert 0.99 < result["farthest"] <= 1 + 1e-6
+    assert not result["outside"]
+    assert result["jump"] < 90   # a move of at most 45 px slides; it never leaps across the map
+
+
+@con_node
+@pytest.mark.parametrize("country,route_id,direction", CORRIDOR)
+def test_a_drag_away_from_the_route_stops_at_the_reach_and_along_it_reaches_both_ends(country, route_id, direction):
+    result = _drag(country, route_id, direction, """
+const opened = middle();
+const tapped = (drag(3, 3), svg.viewBox);
+const away = [[9000, 0], [-9000, 0], [0, 9000], [0, -9000]].map(([dx, dy]) => distance(drag(dx, dy)) / reach);
+// the finger pulls the window along the route, point by point, from one end to the other
+const follow = (line) => {
+  down();
+  let [dx, dy] = [0, 0];
+  line.forEach(([px, py]) => {
+    const [cx, cy] = middle();
+    dx += (cx - px) / perPixel;
+    dy += (cy - py) / perPixel;
+    to(dx, dy);
+  });
+  up();
+  const [px, py] = line[line.length - 1];
+  const [cx, cy] = middle();
+  return [px > vb.x && px < vb.x + vb.w && py > vb.y + vb.bt && py < vb.y + vb.h, Math.hypot(cx - px, cy - py) / reach];
+};
+const ends = [follow(geo.muestras), follow([...geo.muestras].reverse())];
+// inside the limit the window moves exactly what the finger moves, with no jump on the first drag
+follow(geo.muestras.slice(0, Math.ceil(geo.muestras.length / 2)));
+const before = middle();
+const small = drag(-6, -4);
+console.log(JSON.stringify({ tapped, away, ends, moved: [(small[0] - before[0]) / perPixel, (small[1] - before[1]) / perPixel] }));
+""")
+    assert result["tapped"] == ""   # under the threshold: not a drag, the viewBox is not touched
+    assert all(share <= 1 + 1e-6 for share in result["away"]) and max(result["away"]) > 0.99
+    assert all(seen and apart <= 1 for seen, apart in result["ends"]), result["ends"]
+    assert result["moved"] == pytest.approx([6, 4], abs=0.01)
+
+
+@con_node
+@pytest.mark.parametrize("country,route_id,direction", CORRIDOR)
+def test_every_thing_of_the_close_view_can_be_dragged_whole_into_view(country, route_id, direction):
+    result = _drag(country, route_id, direction, """
+const pr = (() => {
+  // the projection of the map, from two places the line goes through
+  const cam = VIAJE_MAPA.camino(x, mapa.inicio, (lon, latitude) => [lon, latitude]);
+  const far = cam.N.findIndex(([lon, latitude]) => Math.abs(lon - cam.N[0][0]) > 0.2 && Math.abs(latitude - cam.N[0][1]) > 0.2);
+  const [a, b] = [cam.N[0], cam.N[far]];   // a round trip ends where it starts, so not the last place
+  const [p, q] = [geo.cam.N[0], geo.cam.N[far]];
+  const sx = (q[0] - p[0]) / (b[0] - a[0]);
+  const sy = (q[1] - p[1]) / (b[1] - a[1]);
+  return (lon, latitude) => [p[0] + (lon - a[0]) * sx, p[1] + (latitude - a[1]) * sy];
+})();
+const things = MAPA_VIDA.things({ vida: mapa.vida, shown: x.vista.vida_cerca, pr, u: 1 / z, keepClear: [], screenWidth: 360 });
+const lost = things.filter(({ box: [x0, y0, x1, y1] }) => {
+  // from each point of the line, pull the window toward the thing
+  return !geo.muestras.some(([px, py]) => {
+    VIAJE_MAPA.ponerVB(svg, vb, px, py);
+    drag((middle()[0] - (x0 + x1) / 2) / perPixel, (middle()[1] - (y0 + y1) / 2) / perPixel);
+    return x0 >= vb.x && x1 <= vb.x + vb.w && y0 >= vb.y + vb.bt && y1 <= vb.y + vb.h;
+  });
+}).map((t) => t.index);
+console.log(JSON.stringify({ lost, shown: things.length }));
+""")
+    assert not result["lost"] and result["shown"] >= 3, result

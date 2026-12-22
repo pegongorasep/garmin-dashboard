@@ -253,7 +253,7 @@ SECTIONS = (
      (("demo-today", ""),)),
     ("2. Al escoger ruta", "Sale en Tu viaje antes de empezar (o al terminar una ruta). Toca otra ruta para ver su mapa.",
      (("demo-choose-yucatan", "Yucatán"), ("demo-choose-holanda", "Holanda"), ("demo-choose-camino_primitivo", "Camino de Santiago"))),
-    ("3. Tu ruta en curso", "Sale en Tu viaje cuando ya vas en camino. El Camino abre acercado: arrastra el mapa hacia cualquier lado o toca «Ver todo».",
+    ("3. Tu ruta en curso", "Sale en Tu viaje cuando ya vas en camino. El Camino abre acercado: arrastra el mapa cerca de la ruta o toca «Ver todo».",
      (("demo-run-yucatan", "Yucatán, a media ruta"), ("demo-run-holanda", "Holanda, a media ruta"),
       ("demo-run-camino_primitivo", "Camino Primitivo completo"))),
     ("4. Viaje de grupo", "Sale en Juntos, dentro del grupo, en Viaje. Cada quien pinta su tramo con su color.",

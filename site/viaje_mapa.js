@@ -89,25 +89,62 @@ const VIAJE_MAPA = (() => {
     return proy(points, start.lat, mx, my, lower);
   };
 
+  /** How many map units `km` take, measured east from `start` with the projection `project`. */
+  function kmUnits(project, start, km) {
+    const degrees = km / (111.32 * Math.cos((start.lat * Math.PI) / 180));
+    return degrees * (project(start.lon + 1, start.lat)[0] - project(start.lon, start.lat)[0]);
+  }
+
   /** How many times the map zooms in so that `ancho_km` of width are visible (1 = the whole map). */
   function zoomDe(d, x, ancho_km) {
-    const start = d.mapa.inicio;
-    const project = proyDe(d, [x], false);
-    const degrees = ancho_km / (111.32 * Math.cos((start.lat * Math.PI) / 180));
-    const units = degrees * (project(start.lon + 1, start.lat)[0] - project(start.lon, start.lat)[0]);
+    const units = kmUnits(proyDe(d, [x], false), d.mapa.inicio, ancho_km);
     return units > 0 ? Math.max(1, W / units) : 1;
   }
 
   // ── the window of the zoomed map ──
   const viewBoxText = (vb) => fixed([vb.x, vb.y, vb.w, vb.h]);
 
+  const DRAG_REACH_KM = 22;   // how far from the route line the middle of the zoomed map can be dragged (dashboard/viaje.py has its twin)
+
+  /** (x, y) if it is within `reach` of the line; otherwise the point `reach` away from the nearest point of the line, toward (x, y). */
+  function nearLine(line, reach, x, y) {
+    let nearest = line[0];
+    let distance = Math.hypot(x - nearest[0], y - nearest[1]);
+    for (let i = 1; i < line.length; i++) {
+      const [ax, ay] = line[i - 1];
+      const dx = line[i][0] - ax;
+      const dy = line[i][1] - ay;
+      const length = dx * dx + dy * dy;
+      const along = length ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / length)) : 0;
+      const spot = [ax + dx * along, ay + dy * along];
+      const apart = Math.hypot(x - spot[0], y - spot[1]);
+      if (apart < distance) {
+        nearest = spot;
+        distance = apart;
+      }
+    }
+    if (distance <= reach) return [x, y];
+    const share = reach / distance;
+    return [nearest[0] + (x - nearest[0]) * share, nearest[1] + (y - nearest[1]) * share];
+  }
+
   /** Puts the window of the zoomed map ({x, y, w, h}) with (cx, cy) as close as possible to the middle of what the chips leave free,
-   *  without ever leaving the map frame (what «Ver todo» shows). `vb.bt` = the strip at the top that the chips cover. */
+   *  no farther than `vb.reach` from the route (`vb.line`) and without ever leaving the map frame (what «Ver todo» shows). `vb.bt` = the
+   *  strip at the top that the chips cover. */
   function ponerVB(svg, vb, cx, cy) {
+    const covered = vb.bt || 0;
+    if (vb.line) {
+      // where the line goes too close to the frame for the window to follow, the reach counts from as close as the window gets
+      const inside = ([x, y]) => [
+        Math.max(vb.w / 2, Math.min(W - vb.w / 2, x)),
+        Math.max((vb.h + covered) / 2, Math.min(H - (vb.h - covered) / 2, y)),
+      ];
+      [cx, cy] = nearLine(vb.line.map(inside), vb.reach, cx, cy);
+    }
     const frame = { x: 0, y: 0, w: W, h: H };
     // world and screen share units here (zoom 1): the camera only keeps the window inside the frame
     const camera = MAPA_CAMARA.create({ width: vb.w, height: vb.h, limits: { box: frame, minZoom: 1, maxZoom: 1 } });
-    camera.centerOn({ x: cx, y: cy - (vb.bt || 0) / 2 });
+    camera.centerOn({ x: cx, y: cy - covered / 2 });
     const view = camera.viewBox();
     vb.x = view.x;
     vb.y = view.y;
@@ -504,6 +541,8 @@ const VIAJE_MAPA = (() => {
     let viewBox = `0 0 ${W} ${H}`;
     if (vb && C) {   // the window opens centered on the runner
       const q0 = C.en(km).q;
+      vb.line = cams[0].S;
+      vb.reach = kmUnits(pr, ini, DRAG_REACH_KM);
       ponerVB({ setAttribute() {} }, vb, q0[0], q0[1]);
       geo.vb = vb;
       viewBox = viewBoxText(vb);
@@ -937,12 +976,12 @@ const VIAJE_MAPA = (() => {
     });
   }
 
-  /** Dragging the zoomed map with a finger (pointer events): any direction, without leaving the map frame. A short tap does not move
-   *  it. */
+  /** Dragging the zoomed map with a finger (pointer events): any direction, near the route and inside the map frame (`ponerVB`). Each
+   *  move starts from where the window is, so it slides along the limit without jumping. A short tap does not move it. */
   function arrastre(svg, g) {
     let start = null;
     svg.addEventListener("pointerdown", (e) => {
-      if (!e.button) start = { x: e.clientX, y: e.clientY, vx: g.vb.x, vy: g.vb.y, id: e.pointerId, moving: false };
+      if (!e.button) start = { x: e.clientX, y: e.clientY, id: e.pointerId, moving: false };
     });
     svg.addEventListener("pointermove", (e) => {
       if (!start || e.pointerId !== start.id) return;
@@ -959,8 +998,10 @@ const VIAJE_MAPA = (() => {
         }
       }
       const perPixel = g.vb.w / (svg.clientWidth || W);
-      const cx = start.vx - dx * perPixel + g.vb.w / 2;
-      const cy = start.vy - dy * perPixel + (g.vb.h + (g.vb.bt || 0)) / 2;
+      const cx = g.vb.x + g.vb.w / 2 - dx * perPixel;
+      const cy = g.vb.y + (g.vb.h + (g.vb.bt || 0)) / 2 - dy * perPixel;
+      start.x = e.clientX;
+      start.y = e.clientY;
       ponerVB(svg, g.vb, cx, cy);
     });
     ["pointerup", "pointercancel"].forEach((type) => svg.addEventListener(type, () => { start = null; }));

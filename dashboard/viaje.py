@@ -9,11 +9,12 @@ SENTIDOS = ("ida", "regreso")   # nulo en la base = ida. («vuelta» es otra cos
 CERCA_LUGARES = 9      # una ruta con tantos lugares (inicio incluido) o más y ...
 CERCA_EXTENSION_KM = 130   # ... tanta extensión (el lado mayor de su cuadro, en km) abre el mapa acercado
 CERCA_ANCHO_KM = 100   # lo ancho que se ve acercado
+DRAG_REACH_KM = 22   # how far from the route line the middle of the close view can be dragged (twin in site/viaje_mapa.js)
 
 
 def abre_cerca(inicio: dict, ruta: dict) -> dict | None:
     """¿El mapa de esta ruta abre acercado al monito? Solo si se amontonaría: muchos lugares y mucha extensión (el Camino sí; las rutas
-    cortas o de pocas paradas, no). -> {ancho_km} o None. Acercado se arrastra hacia cualquier lado, dentro del cuadro del mapa."""
+    cortas o de pocas paradas, no). -> {ancho_km} o None. Acercado se arrastra hacia cualquier lado, cerca de la ruta."""
     pts = [(inicio["lon"], inicio["lat"])] + [(q["lon"], q["lat"]) for q in ruta["paradas"]]
     ancho = (max(a for a, _ in pts) - min(a for a, _ in pts)) * math.cos(math.radians(inicio["lat"])) * 111.32
     alto = (max(b for _, b in pts) - min(b for _, b in pts)) * 111.32
@@ -383,14 +384,21 @@ def _place_boxes(names: list, points: list, big: int, small_scale: float, u: flo
     return boxes
 
 
-def _fit(items: list, points: list, obstacles: list, line: list, area: tuple, u: float) -> list:
-    """Indices of the items that fit, in priority (list) order: inside `area` and off the places, the line and the items already taken."""
+def _fit(items: list, points: list, obstacles: list, line: list, area: tuple, u: float, reach: float | None = None) -> list:
+    """Indices of the items that fit: inside `area` and off the places, the line and the items already taken. The first one wins a spot, in
+    priority (list) order or, with `reach` (close view), the closest to the line, and only if the window can get to it (`_can_be_seen`)."""
     taken, out = list(obstacles), []
     margin = 4 * u
-    for i, (item, (x, y)) in enumerate(zip(items, points)):
+    order = range(len(items))
+    if reach is not None:
+        order = sorted(order, key=lambda i: _line_distance(line, *points[i]))
+    for i in order:
+        item, (x, y) = items[i], points[i]
         width, height = DRAWING_BOXES[item["dibujo"]]
         box = (x - width / 2 * u, y - height * u, x + width / 2 * u, y + 2 * u)
         if box[0] < area[0] or box[1] < area[1] or box[2] > area[2] or box[3] > area[3]:
+            continue
+        if reach is not None and not _can_be_seen(box, line, u, reach):
             continue
         if any(_overlap(box, other) for other in taken):
             continue
@@ -398,7 +406,24 @@ def _fit(items: list, points: list, obstacles: list, line: list, area: tuple, u:
             continue
         taken.append(box)
         out.append(i)
-    return out
+    return sorted(out)
+
+
+def _line_distance(line: list, x: float, y: float) -> float:
+    return min(math.hypot(px - x, py - y) for px, py in line)
+
+
+def _can_be_seen(box: tuple, line: list, u: float, reach: float) -> bool:
+    """Can the close view be dragged so that `box` is whole in it, clear of the chips? Some middle of the free part of the window has to
+    hold the box, keep the window in the frame and be within `reach` of the line (`ponerVB` of the site)."""
+    half_w, half_free = MAP_W * u / 2, (MAP_H - CHIPS_H) * u / 2
+    x0 = max(box[2] - half_w, half_w)
+    x1 = min(box[0] + half_w, MAP_W - half_w)
+    y0 = max(box[3] - half_free, (MAP_H + CHIPS_H) * u / 2)
+    y1 = min(box[1] + half_free, MAP_H - half_free)
+    if x0 > x1 or y0 > y1:
+        return False
+    return any(math.hypot(px - min(max(px, x0), x1), py - min(max(py, y0), y1)) <= reach for px, py in line)
 
 
 def life_on_map(start: dict, route: dict, items: list, direction: str = "ida") -> dict:
@@ -419,8 +444,9 @@ def life_on_map(start: dict, route: dict, items: list, direction: str = "ida") -
     z = map_zoom(start, stops, near["ancho_km"]) if near else 1.0
     if z > 1.2:   # the site only offers the close view from here on
         u = 1 / z
-        # the window can be dragged anywhere in the frame; only the chips at the top and the button's corner stay over it
+        # the window is dragged near the route and inside the frame; the chips at the top and the button's corner stay over it
         reachable = (2 * u, CHIPS_H * u, MAP_W - 2 * u, MAP_H - 2 * u)
+        reach = DRAG_REACH_KM / near["ancho_km"] * MAP_W * u
         button = (MAP_W - (MAP_W - CLOSE_BUTTON[0]) * u, MAP_H - (MAP_H - CLOSE_BUTTON[1]) * u, MAP_W, MAP_H)
-        out["vida_cerca"] = _fit(items, at, _place_boxes(names, points, big, 0.82, u) + [button], line, reachable, u)
+        out["vida_cerca"] = _fit(items, at, _place_boxes(names, points, big, 0.82, u) + [button], line, reachable, u, reach)
     return out
