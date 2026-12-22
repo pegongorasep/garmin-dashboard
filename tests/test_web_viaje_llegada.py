@@ -1,7 +1,6 @@
 """docs/PLAN_LLEGADA.md L1: `llegada` in `ui.viaje` and `ui.viajes_grupo[i]` (the new arrival, its stamp and what it won)."""
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, timezone
 
-import sqlalchemy as sa
 
 from dashboard import validar
 from web import viaje_llegada
