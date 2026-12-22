@@ -110,7 +110,7 @@ Al terminar cada fase: actualizar `docs/DETALLE_MODULOS.md` y marcarla aquí com
   6 y 16 semanas. Las dos rutas largas fallan: marcarlas `xfail` con el motivo hasta R2.
 - Nada de pantalla ni de base. Sin subir `VERSION`.
 
-**R1b. Regla única (simplificación).**
+**R1b. Regla única (simplificación). ✅ hecha (2026-12-21)**
 - `dashboard/premios.puntos_para`: siempre `{baile1: 1, baile2: 2, baile3: 3, mascota: 4}` (camino: exige ≥ 4 `puntos`; la
   mascota es el 4.º). Actualizar su docstring y pruebas (`tests/test_premios.py`).
 - `tests/test_rutas_reglas.py`: quitar el `xfail` de Yucatán en `test_mascota_grupo_de_3`; prueba nueva: mascota de quien

@@ -67,9 +67,10 @@ def _semanas_a_mascota(zona, km_semana, factor):
     pide = premios.puntos_para(zona)["mascota"]
     d = cargar(zona)
     if d["tipo"] == "camino":
-        # any trip counts; the pet needs all the points: the longest route reaches them all
-        largo = max(_distintas(zona).values(), key=lambda r: r["km"])
-        return largo["km"] * factor / km_semana
+        # the pet is the 4th point: the shortest route that reaches it
+        ultimo = d["puntos"][pide - 1]
+        corto = min((r for r in _distintas(zona).values() if ultimo in _ids(r)), key=lambda r: r["km"])
+        return corto["km"] * factor / km_semana
     km = sum(r["km"] * factor for r in _rutas_que_cuentan(zona)[:pide])
     return km / km_semana
 
@@ -78,10 +79,13 @@ CASOS = [(z, perfil) for z in PAISES for perfil in ("corre", "camina")]
 
 
 @pytest.mark.parametrize("zona,perfil", CASOS)
-def test_mascota_grupo_de_3(zona, perfil, request):
+def test_mascota_grupo_de_3(zona, perfil):
     km_semana, factor = (3 * CORRE, 1.0) if perfil == "corre" else (3 * CAMINA, 0.25)
-    if zona == "yucatan":
-        # Real failure, not fixed by R2 (the 1300 km loop is not among the 5 shortest routes the pet needs): needs a decision on the zone.
-        request.applymarker(pytest.mark.xfail(strict=True, reason="Yucatán: the 5 shortest routes are 785 km, over 16 weeks for a group of 3"))
     semanas = _semanas_a_mascota(zona, km_semana, factor)
     assert 6 <= semanas <= 16, (zona, perfil, round(semanas, 1))
+
+
+@pytest.mark.parametrize("zona", PAISES)
+def test_mascota_corriendo_solo(zona):
+    semanas = _semanas_a_mascota(zona, CORRE, 1.0)
+    assert semanas <= 35, (zona, round(semanas, 1))

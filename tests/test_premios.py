@@ -53,23 +53,18 @@ def test_sello_oro(zona):
 
 # ---- points table (docs/PLAN_RUTAS_CAMINATA.md, R1) ----
 def test_puntos_para_zonas_reales():
-    assert premios.puntos_para("camino_primitivo") == {"baile1": 1, "baile2": 2, "baile3": 3, "mascota": 4}
-    assert premios.puntos_para("yucatan") == {"baile1": 1, "baile2": 2, "baile3": 4, "mascota": 5}   # 7 distinct routes
-    assert premios.puntos_para("holanda")["mascota"] == 5
+    for zona in ("camino_primitivo", "yucatan", "holanda"):
+        assert premios.puntos_para(zona) == {"baile1": 1, "baile2": 2, "baile3": 3, "mascota": 4}
 
 
-@pytest.mark.parametrize("n,esperado", [(4, (1, 2, 3, 4)), (5, (1, 2, 3, 4)), (6, (1, 2, 3, 4)), (7, (1, 2, 4, 5)), (8, (1, 2, 4, 6)), (10, (1, 2, 4, 8))])
-def test_puntos_region_tabla(monkeypatch, n, esperado):
-    rutas = [{"id": f"r{i}"} for i in range(n - 1)]
-    monkeypatch.setattr(premios, "cargar", lambda z: {"tipo": "region", "rutas": rutas, "grupo": [{"id": "r0"}, {"id": f"r{n - 1}"}], "puntos": []})
-    premios.puntos_para.cache_clear()
-    try:
-        assert tuple(premios.puntos_para("x").values()) == esperado
+def test_puntos_region_misma_regla_con_cualquier_numero_de_rutas(monkeypatch):
+    for n in (4, 7, 10):
+        rutas = [{"id": f"r{i}"} for i in range(n)]
+        monkeypatch.setattr(premios, "cargar", lambda z: {"tipo": "region", "rutas": rutas, "grupo": [], "puntos": []})
+        assert tuple(premios.puntos_para("x").values()) == (1, 2, 3, 4)
         assert premios.debidos("x", 0) == []
         assert premios.debidos("x", 1) == ["baile1"]
-        assert premios.debidos("x", esperado[3]) == list(premios.CLAVES)
-    finally:
-        premios.puntos_para.cache_clear()
+        assert premios.debidos("x", 4) == list(premios.CLAVES)
 
 
 def test_debidos_camino():

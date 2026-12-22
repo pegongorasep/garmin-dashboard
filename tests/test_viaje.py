@@ -195,7 +195,10 @@ def test_tipo_y_puntos_del_lector():
     r = {"id": "r", "nombre": "R", "km": 20, "paradas": [["p", "P", 0, 0, 10, "a"], ["q", "Q", 0, 0, 20, "a"]]}
     ok = viaje.validar({**base, "rutas": [r], "grupo": [r]}, "x")
     assert ok["tipo"] == "region" and ok["puntos"] == []
-    assert viaje.validar({**base, "tipo": "camino", "puntos": ["p", "q"], "rutas": [r], "grupo": [r]}, "x")["puntos"] == ["p", "q"]
+    r4 = {"id": "r4", "nombre": "R", "km": 40, "paradas": [["p", "P", 0, 0, 10, "a"], ["q", "Q", 0, 0, 20, "a"], ["s", "S", 0, 0, 30, "a"], ["t", "T", 0, 0, 40, "a"]]}
+    assert viaje.validar({**base, "tipo": "camino", "puntos": ["p", "q", "s", "t"], "rutas": [r4], "grupo": [r4]}, "x")["puntos"] == ["p", "q", "s", "t"]
+    with pytest.raises(viaje.ViajeError, match="al menos 4"):
+        viaje.validar({**base, "tipo": "camino", "puntos": ["p", "q"], "rutas": [r], "grupo": [r]}, "x")
     with pytest.raises(viaje.ViajeError, match="tipo"):
         viaje.validar({**base, "tipo": "otro", "rutas": [r], "grupo": [r]}, "x")
     with pytest.raises(viaje.ViajeError, match="no existe"):

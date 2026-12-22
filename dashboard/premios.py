@@ -36,17 +36,10 @@ def siguiente(zona: str, km: float) -> dict | None:
     return None
 
 
-@lru_cache(maxsize=None)
 def puntos_para(zona: str) -> dict:
-    """{prize key: points it needs} (docs/PLAN_RUTAS_CAMINATA.md), in the order the prizes are won.
-    camino / secciones: dances at points 1, 2, 3 and the pet at the last of the zone's `puntos` (the Camino: 4).
-    region: N = distinct routes (personal and group, by id). Dances at 1, 2, 3 when N <= 6 and at 1, 2, 4 when N >= 7;
-    pet = 4 when N <= 6, else N - 2 (N = 7 -> 5, 8 -> 6; beyond 8 the same rule is extrapolated)."""
-    d = cargar(zona)
-    if d["tipo"] != "region":
-        return dict(zip(CLAVES, (1, 2, 3, max(4, len(d["puntos"])))))
-    n = len({r["id"] for r in d["rutas"] + d["grupo"]})
-    return dict(zip(CLAVES, (1, 2, 3, 4) if n <= 6 else (1, 2, 4, n - 2)))
+    """{prize key: points it needs}: one rule for every zone type (docs/PLAN_RUTAS_CAMINATA.md): dances at points 1, 2, 3 and the pet at the 4th.
+    What a point is depends on the zone (camino: each of its `puntos`, which must be at least 4; region: each distinct route finished)."""
+    return dict(zip(CLAVES, (1, 2, 3, 4)))
 
 
 def debidos(zona: str, n_puntos: int) -> list[str]:

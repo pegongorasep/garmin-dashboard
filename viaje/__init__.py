@@ -90,6 +90,8 @@ def validar(crudo: dict, pais: str) -> dict:
     for x in out["puntos"]:
         if x not in lugares:
             raise ViajeError(f"{pais}.puntos: el lugar «{x}» no existe en ninguna ruta")
+    if tipo == "camino" and len(out["puntos"]) < 4:
+        raise ViajeError(f"{pais}.puntos: una zona tipo camino necesita al menos 4 puntos (la mascota es el 4.º)")
     return out
 
 
