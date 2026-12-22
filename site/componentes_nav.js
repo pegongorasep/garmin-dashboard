@@ -236,7 +236,10 @@
     const caja = h("div", { class: "mchico", role: "menu", "aria-label": etiqueta || null }, botones);
     const fuera = (ev) => { if (!caja.contains(ev.target) && !ancla.contains(ev.target)) cerrar(false); };
     // sin foco: el scroll de la propia caja al escribir no lo cierra
+    const openedAt = window.scrollY;
     const sola = (ev) => {
+      // the zoomed map moves the page 1 px and back while touched (holdGesture): that is not the person scrolling
+      if (ev && ev.type === "scroll" && ev.target === document && Math.abs(window.scrollY - openedAt) <= 1) return;
       if (sinFoco && ev && ev.target && ev.target.nodeType === 1 && ancla.contains(ev.target)) return;
       cerrar(false);
     };

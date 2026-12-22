@@ -1020,6 +1020,41 @@ const VIAJE_MAPA = (() => {
     ["pointerup", "pointercancel"].forEach((type) => svg.addEventListener(type, () => { start = null; }));
   }
 
+  const ANDROID_APP = /AhiLaLlevasApp\/\S+ \(android\)/;
+
+  /** A gesture that starts on the zoomed map (`box` with `v-pan`) is the map's from start to end: no page scroll, bounce or
+   *  pull-to-refresh, also after turning back. `touch-action` on the box (viaje.css) covers the browsers; this adds:
+   *  - `touchmove` is cancelled from the drag threshold on (below it a tap stays a tap).
+   *  - The Android app pulls to refresh natively, only while the page cannot scroll up: with the page at the top, it is moved 1 px
+   *    for as long as the finger is down. */
+  function holdGesture(box) {
+    let start = null;
+    let nudged = false;
+    box.addEventListener("touchstart", (e) => {
+      start = null;
+      if (!box.classList.contains("v-pan")) return;
+      const finger = e.touches[0];
+      start = { x: finger.clientX, y: finger.clientY, dragging: false };
+      if (!nudged && window.scrollY <= 0 && ANDROID_APP.test(navigator.userAgent)) {
+        window.scrollTo(window.scrollX, 1);
+        nudged = true;
+      }
+    }, { passive: true });
+    box.addEventListener("touchmove", (e) => {
+      if (!start) return;
+      const finger = e.touches[0];
+      start.dragging ||= Math.hypot(finger.clientX - start.x, finger.clientY - start.y) >= 6;
+      if (start.dragging && e.cancelable) e.preventDefault();
+    }, { passive: false });
+    const release = (e) => {
+      if (e.touches.length) return;   // another finger is still down
+      start = null;
+      if (nudged && window.scrollY <= 1) window.scrollTo(window.scrollX, 0);
+      nudged = false;
+    };
+    ["touchend", "touchcancel"].forEach((type) => box.addEventListener(type, release, { passive: true }));
+  }
+
   /** Glides the zoomed window back to the runner (`g.at`), clamped as on opening; from then on it follows the runner again. */
   function recenter(svg, g) {
     if (g.stopGlide) g.stopGlide();
@@ -1067,6 +1102,6 @@ const VIAJE_MAPA = (() => {
   });
 
   // used by viaje_pasaporte.js and viaje.js
-  return { W, arrastre, camino, cuerpoDe, deSentido, desdeDe, esc, leerKm, llaveKm, lugarLibre, mapaSVG, piesDe, ponerCorredor,
+  return { W, arrastre, camino, cuerpoDe, deSentido, desdeDe, esc, holdGesture, leerKm, llaveKm, lugarLibre, mapaSVG, piesDe, ponerCorredor,
     ponerVB, recenter, rutaAlReves, soltarCorredor, suave, toqueNombre, zoomDe };
 })();

@@ -1562,3 +1562,83 @@ el("v-center").toca("click");
 console.log(JSON.stringify([opening, svg.attrs.viewBox]));
 """)
     assert out[0] == out[1] and out[0] != "0 0 400 390"
+
+
+# A gesture that starts on the zoomed map is the map's: no page scroll nor pull-to-refresh (holdGesture in viaje_mapa.js).
+GESTURE = """
+const heard = new Map();
+const listen = Nodo.prototype.addEventListener;
+Nodo.prototype.addEventListener = function (type, fn, options) {
+  listen.call(this, type, fn);
+  const of = heard.get(this) || heard.set(this, {}).get(this);
+  (of[type] ||= []).push({ fn, options });
+};
+Object.assign(window, { scrollX: 0, scrollY: 0, scrollTo(x, y) { this.scrollY = y; } });
+Object.defineProperty(globalThis, "navigator", { value: { userAgent: "Mozilla/5.0 (iPhone)" }, writable: true, configurable: true });
+VIAJE.pintar(raiz, d, {});
+const box = map();
+let cancelled = 0;
+const touch = (type, ...points) => (heard.get(box)[type] || []).forEach(({ fn }) => fn({ cancelable: true,
+  touches: points.map(([clientX, clientY]) => ({ clientX, clientY })), preventDefault: () => { cancelled += 1; } }));
+const move = (x, y) => { const before = cancelled; touch("touchmove", [x, y]); return cancelled > before; };
+const down = () => touch("touchstart", [100, 100]);
+const tap = (id) => { const button = el(id); box.hijos = []; button.toca("click"); };
+"""
+
+
+@con_node
+def test_a_drag_that_starts_on_the_zoomed_map_cancels_the_touch_from_the_threshold_on():
+    r = _close_up(40, todo=GESTURE + """
+const zoomed = box.classList.contains("v-pan");
+const options = heard.get(box).touchmove.map((l) => l.options);
+down();
+const moves = [move(102, 103), move(100, 130), move(100, 101), move(100, 70)];   // still a tap; drag; back over the start; reverse
+touch("touchend");
+down();
+const tapAgain = move(101, 101);
+touch("touchcancel");
+tap("v-cerca");   // «see all»: the page scrolls as usual
+const whole = box.classList.contains("v-pan");
+down();
+console.log(JSON.stringify({ zoomed, options, moves, tapAgain, whole, after: move(100, 200) }));
+""")
+    assert r["zoomed"] is True and r["options"] == [{"passive": False}]
+    assert r["moves"] == [False, True, True, True] and r["tapAgain"] is False
+    assert r["whole"] is False and r["after"] is False
+
+
+@con_node
+def test_in_the_android_app_the_page_leaves_the_top_while_the_finger_is_on_the_zoomed_map():
+    r = _close_up(40, todo=GESTURE + """
+const seen = [];
+const cycle = (start = 0) => { window.scrollY = start; down(); const during = window.scrollY; touch("touchend"); seen.push([during, window.scrollY]); };
+cycle();   // browser and iOS: the page is left alone
+navigator.userAgent = "Mozilla/5.0 (Linux; Android 15) AhiLaLlevasApp/1.0 (android)";
+cycle();
+cycle(200);   // already scrolled: nothing to do
+tap("v-cerca");
+cycle();   // «see all»
+console.log(JSON.stringify(seen));
+""")
+    assert r == [[0, 0], [1, 0], [200, 200], [0, 0]]
+
+
+def test_touch_action_is_on_the_map_box_only_while_zoomed():
+    css = (SITE / "viaje.css").read_text(encoding="utf-8")
+    assert re.search(r"^\.v-mapa\.v-pan \{[^}]*touch-action: none;[^}]*overscroll-behavior: contain;", css, re.M)
+    assert css.count("touch-action") == 1
+
+
+@con_node
+def test_the_1_px_of_the_map_gesture_does_not_close_the_small_menu_but_a_real_scroll_does():
+    r = _pantalla("""
+Nodo.prototype.getBoundingClientRect = () => ({ top: 0, bottom: 0, left: 0, width: 0, height: 0 });
+Nodo.prototype.remove = () => {};
+document.documentElement = { clientWidth: 360 };
+Object.assign(window, { scrollY: 0, innerHeight: 700 });
+let closed = 0;
+DS.menuChico(new Nodo("button"), [{ texto: "a", alElegir() {} }], { alCerrar: () => { closed += 1; } });
+const scroll = (y) => { window.scrollY = y; [...ventana.scroll].forEach((f) => f({ type: "scroll", target: document })); return closed; };
+console.log(JSON.stringify([scroll(1), scroll(0), scroll(40)]));
+""")
+    assert r == [0, 0, 1]

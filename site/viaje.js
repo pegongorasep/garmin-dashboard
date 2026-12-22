@@ -5,7 +5,7 @@
 const VIAJE = (() => {
   const { col, r, p, c, linea, dib } = DIBUJOS;   // viaje_dibujos.js, que se pide antes que este
   const { W, zoomDe, ponerVB, rutaAlReves, piesDe, cuerpoDe, lugarLibre, mapaSVG, desdeDe, llaveKm, suave, ponerCorredor, toqueNombre,
-    arrastre, recenter, soltarCorredor } = VIAJE_MAPA;   // viaje_mapa.js
+    arrastre, holdGesture, recenter, soltarCorredor } = VIAJE_MAPA;   // viaje_mapa.js
   // viaje_pasaporte.js
   const {
     selloSVG, giroDe, pasaporteNodo, nuevos, lado, llegadaPendiente, verEscena, solaPersonal, solaGrupo, cuandoSeVea, botonesRepetir,
@@ -168,6 +168,7 @@ const VIAJE = (() => {
     const elegida = () => d.rutas.find((x) => x.id === mira.id);
     const vistas = solo ? [elegida()] : d.rutas;   // las rutas que tiene la tarjeta
     const mapa = h("div", { class: "v-mapa" });
+    holdGesture(mapa);
     const tira = typeof MAPA_VIDA !== "undefined" ? MAPA_VIDA.strip(d) : null;   // the «found N of M» strip, fixed height
     // the version the person looks at (running | walking): the km and the lines change, never any height; Python wrote both of each route
     const ver = () => est.version || d.version || "correr";

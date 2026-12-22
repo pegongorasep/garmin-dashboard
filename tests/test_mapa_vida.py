@@ -395,6 +395,20 @@ console.log(JSON.stringify({ farthest: farthest / reach, outside, jump }));
 
 
 @con_node
+def test_a_drag_the_browser_cancels_does_not_leave_the_map_stuck():
+    moved = _drag("camino_primitivo", "santiago", "ida", """
+const seen = [];
+down();
+to(40, 0);
+handlers.pointercancel({ pointerId: 1 });
+seen.push(middle(), (to(90, 0), middle()));   // nothing after the cancel
+seen.push(drag(-40, 0));
+console.log(JSON.stringify(seen));
+""", km=100)
+    assert moved[0] == moved[1] and moved[2] != moved[1]
+
+
+@con_node
 @pytest.mark.parametrize("country,route_id,direction", CORRIDOR)
 def test_a_drag_away_from_the_route_stops_at_the_reach_and_along_it_reaches_both_ends(country, route_id, direction):
     result = _drag(country, route_id, direction, """
