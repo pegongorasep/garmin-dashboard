@@ -38,7 +38,9 @@ jobs:
         run: |
           grep -E '^(pip-audit|ruff)==' requirements-dev.txt > "$RUNNER_TEMP/revision.txt"
           uv pip install --system -r "$RUNNER_TEMP/revision.txt"
-          pip-audit -r requirements.txt -r web/requirements.txt
+          # CVE-2026-137940: Pillow ImageMath div/mod overflow, no fixed release yet (2026-12-21).
+          # The web never uses ImageMath (only Image/ImageOps/ImageDraw); drop this once Pillow ships a fix.
+          pip-audit -r requirements.txt -r web/requirements.txt --ignore-vuln CVE-2026-137940
           ruff check .
 
       - id: auth
