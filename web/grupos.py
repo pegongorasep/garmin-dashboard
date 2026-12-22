@@ -23,7 +23,7 @@ from .modelos import ChatLeido, ChatMensaje, ChatReaccion, Grupo, InvitacionGrup
 
 log = logging.getLogger(__name__)
 DOMINIO_DEMO = "demo.test"   # the invented people of the store reviewers' world (web/demo_mundo.py)
-MAX_MIEMBROS = 12
+MAX_MIEMBROS = 6   # nobody new enters at 6; a group that already has more keeps working (nobody is removed)
 _TURNO_CUPO = threading.Lock()
 MAX_GRUPOS = 5          # por persona (los que crea o a los que se une)
 DIAS_LIGA = 7

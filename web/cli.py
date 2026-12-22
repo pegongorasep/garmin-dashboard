@@ -44,6 +44,7 @@ def main(argv=None, settings=None, motor=None) -> int:
     p = sub.add_parser("diagnostico-fuentes", help="imprime los últimos diagnósticos que subió la app de una cuenta (Health Connect / Apple Salud)")
     p.add_argument("correo")
     sub.add_parser("premios-reporte", help="cuántas personas alcanzarían cada premio de baile por zona con sus km de hoy (anónimo; no escribe nada)")
+    sub.add_parser("grupos-reporte", help="groups by member count and groups with a trip on the long routes (vuelta, vuelta_holanda) with their km; counts only, no names or ids (read-only)")
     sub.add_parser("demo-reiniciar", help="rebuilds the store reviewers' demo world relative to today (REVISOR_CORREO must be set); prints only counts")
     sub.add_parser("limpiar-cuentas", help="borra las cuentas que nunca entraron (sin verificar, de más de 24 h); imprime cuántas")
     p = sub.add_parser("deshacer-union", help="undoes an account merge (web/fusion.py) by its id in `fusiones`")
@@ -106,6 +107,9 @@ def main(argv=None, settings=None, motor=None) -> int:
         elif args.cmd == "premios-reporte":
             from . import premios
             print(premios.reporte(db))
+        elif args.cmd == "grupos-reporte":
+            from . import viaje_grupo
+            print(viaje_grupo.reporte(db))
         elif args.cmd == "crear-admin":
             u = auth.crear_admin(db, args.correo)
             if args.github_owner:

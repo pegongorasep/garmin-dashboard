@@ -285,3 +285,30 @@ def test_group_monitos_give_a_silent_first_revision_to_members_who_never_had_one
         assert bailes == {"Ana": {"zona": "yucatan", "nivel": 1}, "Beto": {"zona": "yucatan", "nivel": 1}}
         assert db.scalar(sa.select(sa.func.count()).select_from(Premio).where(Premio.avisado.is_(False))) == 0   # backfill: no notices
         premios.estrenar(db, [ana, beto], HOY)   # second time: nothing to do
+
+
+def test_grupos_reporte_counts_only(web_ctx):
+    with web_ctx.sesiones() as db:
+        ana, beto, carla = usuario(db, "Ana"), usuario(db, "Beto"), usuario(db, "Carla")
+        grupo(db, [ana, beto], "yucatan", "vuelta", date(2026, 11, 1))
+        grupo(db, [carla], "holanda", "vuelta_holanda", date(2026, 11, 1))
+        grupo(db, [ana, beto, carla], "yucatan", "progreso", date(2026, 11, 1))
+        corre(db, ana, "2026-11-05", 12.5)
+        corre(db, beto, "2026-11-06", 7.5)
+        db.commit()
+        from web import viaje_grupo
+        txt = viaje_grupo.reporte(db)
+    lineas = txt.splitlines()
+    assert "grupos: 3" in lineas and "  1: 1" in lineas and "  2: 1" in lineas and "  3: 1" in lineas
+    assert "vuelta: 1 grupos con viaje en curso" in lineas and "  km avanzados: 20.0" in lineas
+    assert "vuelta_holanda: 1 grupos con viaje en curso" in lineas and "  km avanzados: 0.0" in lineas
+    assert "x.com" not in txt and "Ana" not in txt
+
+
+def test_grupos_reporte_subcommand_prints_and_writes_nothing(web_ctx, capsys):
+    with web_ctx.sesiones() as db:
+        grupo(db, [usuario(db, "Ana")], "yucatan", "vuelta", date(2026, 11, 1))
+        db.commit()
+    assert cli.main(["grupos-reporte"], web_ctx.settings, web_ctx.motor) == 0
+    out = capsys.readouterr().out
+    assert "grupos: 1" in out and "vuelta: 1 grupos" in out and "ana" not in out.lower()

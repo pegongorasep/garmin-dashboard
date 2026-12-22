@@ -15,7 +15,7 @@ Hoy los pies pisan el camino y `ancla` los recorre en las orillas sin avisar. Ig
 tú siempre; luego más km (redondeados a 1 decimal; menos de 1 km cuenta como 0); en empate, quien tiene foto; luego alfabético. Los lugares se llenan
 siempre. Sale en orden alfabético.
 
-**Cuántos** (constantes en `web/viaje_grupo.py`): mapa y escenas hasta 6 con «+N». «Corren juntos» y Hoy mandan a todos (máximo 12 por grupo), cada uno con
+**Cuántos** (constantes en `web/viaje_grupo.py`): mapa y escenas hasta 6 con «+N». «Corren juntos» y Hoy mandan a todos (máximo 6 por grupo nuevo; los grupos de antes con más siguen igual), cada uno con
 `turno` (0 = tú; su lugar en la regla), y el JS pinta los de menor `turno` que quepan, en el orden en que vienen:
 - «Corren juntos»: una fila, mínimo 46 px por persona (más el hueco), máximo 120; se recalcula al cambiar el ancho (ResizeObserver) sin cambiar de
   altura por tocar; quien ya bailaba no se rompe.

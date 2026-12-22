@@ -447,3 +447,41 @@ def test_monitos_con_lineas(web_ctx):
     assert "cada_quien" not in d
     assert len(d["monitos"]) == 2 and all({"km", "ses", "orden"} <= set(x) for x in d["monitos"])
     assert all({"km", "ses", "orden"} <= set(x) for x in b.get(f"/api/grupos/{gid}").json()["monitos"])
+
+
+def _rellenar(ctx, gid, hasta):
+    """Add members straight to the table until the group has `hasta` people."""
+    with ctx.sesiones() as db:
+        n = db.query(MiembroGrupo).filter_by(grupo_id=gid).count()
+        for i in range(hasta - n):
+            u = Usuario(correo=f"rel{i}@x.com", nombre=f"Rel{i}", apellido="P")
+            db.add(u)
+            db.flush()
+            db.add(MiembroGrupo(grupo_id=gid, usuario_id=u.id))
+        db.commit()
+
+
+def test_el_septimo_no_entra_y_el_sexto_si(web_ctx):
+    from web import grupos
+    assert grupos.MAX_MIEMBROS == 6
+    a, b, c = sesion(web_ctx, "a@x.com"), sesion(web_ctx, "b@x.com"), sesion(web_ctx, "c@x.com")
+    gid = crear(a)
+    tk = liga(a, gid)
+    _rellenar(web_ctx, gid, 5)
+    assert post(b, f"/grupos/unirse/{tk}").headers["location"] == f"/grupos/{gid}"   # the 6th
+    r = post(c, f"/grupos/unirse/{tk}")                                            # the 7th
+    assert r.status_code == 403 and "lleno" in r.text.lower()
+    with web_ctx.sesiones() as db:
+        assert db.query(MiembroGrupo).filter_by(grupo_id=gid).count() == 6
+
+
+def test_un_grupo_que_ya_tenia_8_sigue_igual(web_ctx):
+    a, b = sesion(web_ctx, "a@x.com"), sesion(web_ctx, "b@x.com")
+    gid = crear(a)
+    tk = liga(a, gid)
+    _rellenar(web_ctx, gid, 8)
+    assert post(b, f"/grupos/unirse/{tk}").status_code == 403   # nobody new
+    assert a.get(f"/grupos/{gid}").status_code == 200           # the group still works
+    assert len(a.get(f"/api/grupos/{gid}").json()["monitos"]) == 8   # and all 8 are shown
+    with web_ctx.sesiones() as db:
+        assert db.query(MiembroGrupo).filter_by(grupo_id=gid).count() == 8   # nobody removed

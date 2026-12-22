@@ -116,7 +116,7 @@ Al terminar cada fase: actualizar `docs/DETALLE_MODULOS.md` y marcarla aquí com
 - `tests/test_rutas_reglas.py`: quitar el `xfail` de Yucatán en `test_mascota_grupo_de_3`; prueba nueva: mascota de quien
   corre solo ≤ 35 semanas en toda zona. `docs/DETALLE_MODULOS.md`.
 
-**R2. Tope de grupo y rutas largas más cortas.**
+**R2. Tope de grupo y rutas largas más cortas. ⏳ a medias (2026-12-21): hecho `MAX_MIEMBROS = 6` y `grupos-reporte`; falta acortar las rutas (esperar la revisión en producción).**
 - `MAX_MIEMBROS = 6`; prueba: el 7.º no entra («lleno»), un grupo que ya tenía 8 sigue igual.
 - Mirar en producción (Cloud Run Job, solo lectura; agregar si hace falta un subcomando `grupos-reporte` en `web/cli.py`
   que imprima solo conteos: grupos por tamaño y grupos con viaje en `vuelta`/`vuelta_holanda`, sin nombres).
