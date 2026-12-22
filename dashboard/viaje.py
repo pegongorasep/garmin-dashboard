@@ -6,21 +6,62 @@ from datetime import date, timedelta
 SENTIDOS = ("ida", "regreso")   # nulo en la base = ida. («vuelta» es otra cosa: una ruta completada una vez, `vueltas`)
 
 
-CERCA_LUGARES = 9      # una ruta con tantos lugares (inicio incluido) o más y ...
-CERCA_EXTENSION_KM = 130   # ... tanta extensión (el lado mayor de su cuadro, en km) abre el mapa acercado
-CERCA_ANCHO_KM = 100   # lo ancho que se ve acercado
-CERCA_EJE_X = 2.5      # tan alargada como esto (ancho / alto): solo se arrastra de lado
+# The photo of a route: the same frame, margins and drawing sizes as `site/viaje_mapa.js` (which paints it).
+PHOTO_W, PHOTO_H, PHOTO_MX, PHOTO_MY, PHOTO_LOWER = 400, 390, 66, 84, 50
+DRAWING, DRAWING_GOAL, DRAWING_SMALL = 0.82, 1.15, 0.4
 
 
-def abre_cerca(inicio: dict, ruta: dict) -> dict | None:
-    """¿El mapa de esta ruta abre acercado al monito? Solo si se amontonaría: muchos lugares y mucha extensión (el Camino sí; las rutas
-    cortas o de pocas paradas, no). -> {ancho_km, eje} o None; `eje` = «x» (casi horizontal: solo se arrastra de lado) o «xy» (libre)."""
-    pts = [(inicio["lon"], inicio["lat"])] + [(q["lon"], q["lat"]) for q in ruta["paradas"]]
-    ancho = (max(a for a, _ in pts) - min(a for a, _ in pts)) * math.cos(math.radians(inicio["lat"])) * 111.32
-    alto = (max(b for _, b in pts) - min(b for _, b in pts)) * 111.32
-    if len(pts) < CERCA_LUGARES or max(ancho, alto) < CERCA_EXTENSION_KM:
+def _photo_points(inicio: dict, ruta: dict) -> list:
+    """Where the start and each stop of the route fall on the photo (map units)."""
+    places = [inicio] + ruta["paradas"]
+    squeeze = math.cos(math.radians(inicio["lat"]))
+    xs = [p["lon"] * squeeze for p in places]
+    ys = [-p["lat"] for p in places]
+    scale = min((PHOTO_W - 2 * PHOTO_MX) / max(max(xs) - min(xs), 0.05), (PHOTO_H - 2 * PHOTO_MY) / max(max(ys) - min(ys), 0.05))
+    mid_x, mid_y = (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2
+    return [(PHOTO_W / 2 + (x - mid_x) * scale, PHOTO_H / 2 + PHOTO_LOWER + (y - mid_y) * scale) for x, y in zip(xs, ys)]
+
+
+def _drawing_box(point: tuple, size: float) -> tuple:
+    """(x0, y0, x1, y1) of a place drawing above its point."""
+    x, y = point
+    return x - 27 * size, y - 7 - 51 * size, x + 27 * size, y - 7 + 2 * size
+
+
+def _overlap(a: tuple, b: tuple) -> bool:
+    gap = 0.2   # the site rounds the boxes to one decimal
+    return a[0] < b[2] + gap and a[2] + gap > b[0] and a[1] < b[3] + gap and a[3] + gap > b[1]
+
+
+def dibujos_foto(inicio: dict, ruta: dict, nombres: list, sentido: str = "ida") -> dict:
+    """Which place drawings of the photo go small so that no two overlap (`chicos`) and, where not even that is enough, which places
+    keep only their dot (`sin_dibujo`). Indices as in `nombres_visibles`. The goal never gives way; then come the start, the places
+    with a name in sight (`nombres`) and the rest."""
+    places = [inicio] + ruta["paradas"]
+    points = _photo_points(inicio, ruta)
+    goal = 0 if sentido == "regreso" else len(places) - 1
+    first = {}
+    for i, place in enumerate(places):   # the site paints each name once (a round trip ends where it starts)
+        first.setdefault(place["nombre"], i)
+    order = sorted(first.values(), key=lambda i: (i != goal, i != 0, i not in nombres, i))
+    size = {i: DRAWING_GOAL if i == goal else DRAWING for i in order}
+
+    def clash():
+        for n, b in enumerate(order):
+            for a in order[:n]:
+                if size[a] and size[b] and _overlap(_drawing_box(points[a], size[a]), _drawing_box(points[b], size[b])):
+                    return a, b
         return None
-    return {"ancho_km": CERCA_ANCHO_KM, "eje": "x" if ancho >= CERCA_EJE_X * max(alto, 1.0) else "xy"}
+
+    while pair := clash():
+        a, b = pair
+        if size[b] > DRAWING_SMALL:
+            size[b] = DRAWING_SMALL
+        elif a != goal and size[a] > DRAWING_SMALL and not _overlap(_drawing_box(points[a], DRAWING_SMALL), _drawing_box(points[b], size[b])):
+            size[a] = DRAWING_SMALL   # only when that is enough to keep both
+        else:
+            size[b] = 0
+    return {"chicos": sorted(i for i in order if size[i] == DRAWING_SMALL), "sin_dibujo": sorted(i for i in order if not size[i])}
 
 
 def nombres_visibles(ruta: dict, km: float, sentido: str = "ida") -> list:

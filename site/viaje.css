@@ -19,7 +19,7 @@
 .v-chips button { cursor: pointer; }
 .v-chips > .vr-rep { display: grid; place-items: center; flex: none; width: 44px; height: 44px; margin: 0; padding: 0; color: var(--muted); }
 .v-chips > .vr-rep svg { width: 18px; height: 18px; }   /* .v-mapa svg stretches every svg to the map size: keep the icon at its own size */   /* el ↻ de repetir la carrera: otra pastilla de la fila de arriba, a la derecha */
-.v-chips > :empty { visibility: hidden; }   /* sin botón de zoom queda solo el hueco, sin pastilla */
+.v-chips > :empty { visibility: hidden; }   /* sin botón queda solo el hueco, sin pastilla */
 .v-chips button:focus-visible, .v-ruta:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 /* El botón de elegir o, con el regreso abierto, «Hacer la ida» y «Hacer el regreso»: siempre un renglón del mismo alto. */
 .v-acciones { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-8); }
@@ -28,14 +28,9 @@
 .v-acciones > [hidden] { display: none; }
 .v-lbl { font: 600 11px var(--font-sans); fill: var(--ink); paint-order: stroke; stroke: var(--viaje-tierra); stroke-width: 4px; stroke-linejoin: round; text-anchor: middle; }
 .v-lbl.v-no { fill: var(--ink-2); font-weight: 600; }
-/* Mapa con muchos pueblos: el nombre de un lugar sin nombre a la vista sale al tocarlo (un momento); acercado se arrastra con el dedo. */
+/* Mapa con muchos pueblos: el nombre de un lugar sin nombre a la vista sale al tocarlo (un momento). */
 .v-lbl.v-tap { display: none; pointer-events: none; }
 .v-lbl.v-tap.v-ver { display: inline; }
-.v-mapa.v-pan svg { cursor: grab; touch-action: none; user-select: none; }
-.v-mapa.v-pan-x svg { touch-action: pan-y; }   /* solo de lado: el scroll vertical de la página sigue */
-.v-mapa > .v-cerca { position: absolute; bottom: var(--space-8); left: var(--space-8); min-width: 7.5em; min-height: 44px; padding: 0 var(--space-12);
-  background: var(--surface); color: var(--ink); border: 0; border-radius: var(--radius-pill); box-shadow: var(--shadow-card); font: 600 12.5px/44px var(--font-sans); cursor: pointer; }
-.v-mapa > .v-cerca:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
 /* El corredor: el dibujo del lugar que queda debajo se esconde (su etiqueta se acomoda aparte). El letrero flota sobre el mapa. */
 .v-dibujo.v-tapado, .v-deco.v-tapado { opacity: 0; }
@@ -242,7 +237,6 @@
 .dl-cuerpo .compo p { font-size: 15px; line-height: 1.45; max-width: 32ch; color: var(--viaje-cred-tinta); }
 .compo-concha, .compo-concha svg { display: block; width: 64px; height: 64px; }
 .compo small { font: 400 11px/1.4 var(--font-sans); color: var(--viaje-cred-tenue); max-width: 36ch; }
-.v-mapa:has(> .v-cerca) .v-paso { right: calc(7.5em + 3 * var(--space-8) + 2 * var(--space-12)); }   /* el letrero no queda bajo «Ver todo» (abajo a la derecha) */
 /* Tu monito en el mapa: la marca «⋯» (círculo de acento con borde blanco, como una notificación) junto a su cabeza invita a tocarlo; pulsa una vez por teléfono hasta el primer toque */
 .v-yo-mas circle { fill: var(--accent); stroke: var(--surface); stroke-width: 2; transform-box: fill-box; transform-origin: center; }
 .v-yo-mas text { fill: var(--on-accent); font: 700 12px var(--font-sans); text-anchor: middle; pointer-events: none; }
