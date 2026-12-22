@@ -5,7 +5,6 @@ candado|elegido|libre, falta? (solo el siguiente por ganar)}], baile (el nivel e
 (solo si se ganó: {opciones [{id, nombre}], elegida id|nulo}). Python decide estado, fechas y textos; el JS solo pinta.
 El baile elegido vive en `VestuarioPuesto` (ranura «baile», cosa «baileN»): el vestuario ignora toda ranura que no es del catálogo (`motor.puesto`)."""
 import logging
-import math
 
 import sqlalchemy as sa
 from fastapi import APIRouter, Depends, Request
@@ -63,14 +62,18 @@ def _premios(request: Request, db, usuario, zona: str, nombre_zona: str) -> dict
     nivel_ganado = [n for n in (1, 2, 3) if f"baile{n}" in ganados]
     elegido = _baile_elegido(db, usuario.id, zona)
     baile = elegido if elegido in nivel_ganado else (nivel_ganado[-1] if nivel_ganado else None)
-    umbrales = motor_premios.umbrales(zona)
+    puntos_pide = motor_premios.puntos_para(zona)
+    region = datos_viaje.cargar(zona)["tipo"] == "region"   # what a point is: a route finished (region) or a place (camino)
+    puntos = None   # read once, only when something is locked
     falta = None
     bailes = []
     for n in (1, 2, 3):
         x = {"nivel": n, "nombre": _t(request, f"monito.baile.{zona}", n=n), "estado": "candado" if n not in nivel_ganado else "elegido" if n == baile else "libre"}
         if n not in nivel_ganado and falta is None:   # only the next one to win says how far it is
-            km = premios_web.km_por_zona(db, usuario.id).get(zona, 0.0)
-            falta = x["falta"] = _t(request, "monito.baile_falta", km=max(1, math.ceil(umbrales[f"baile{n}"] - km)), zona=nombre_zona)
+            puntos = premios_web.puntos_de(db, usuario.id, zona) if puntos is None else puntos
+            quedan = max(1, puntos_pide[f"baile{n}"] - puntos)
+            clave = ("monito.falta_ruta" if region else "monito.falta_lugar") + ("" if quedan == 1 else "s")
+            falta = x["falta"] = _t(request, clave, n=quedan, zona=nombre_zona)
         bailes.append(x)
     out = {"bailes": bailes, "baile": baile}
     if "mascota" in ganados:

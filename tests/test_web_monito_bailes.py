@@ -6,7 +6,8 @@ import sqlalchemy as sa
 from ayudas import listo
 from test_web_monito import api
 from test_web_viaje_hoy import token
-from web.modelos import PasoLugar, Premio, VestuarioPuesto
+from web import premios
+from web.modelos import PasoLugar, Premio, Sello, VestuarioPuesto
 
 
 def gana(ctx, uid, zona, *claves, eleccion=None):
@@ -30,7 +31,7 @@ def test_sin_premios_todo_candado_y_sin_baile_ni_mascota(web_ctx):
     d = api(cl, "yucatan").json()
     assert [b["estado"] for b in d["bailes"]] == ["candado"] * 3 and d["baile"] is None and "mascota" not in d
     assert [b["nombre"] for b in d["bailes"]] == ["Jarana 1", "Jarana 2", "Jarana 3"]
-    assert "falta" in d["bailes"][0] and d["bailes"][0]["falta"].startswith("Te faltan ") and d["bailes"][0]["falta"].endswith("km en Yucatán")
+    assert "falta" in d["bailes"][0] and d["bailes"][0]["falta"] == "Te falta 1 ruta en Yucatán"
     assert "falta" not in d["bailes"][1] and "falta" not in d["bailes"][2]   # solo el siguiente
 
 
@@ -96,3 +97,24 @@ def test_solo_la_propia_persona_y_cada_zona_la_suya(web_ctx):
     assert "mascota" not in api(cl, "yucatan").json() or api(cl, "yucatan").json()["mascota"]["elegida"] is None
     with web_ctx.sesiones() as db:   # the silent backfill of the person's first revision exists once the screen is opened
         assert db.scalar(sa.select(sa.func.count()).select_from(Premio).where(Premio.clave == "inicio", Premio.usuario_id == uid)) == 1
+
+
+def test_falta_dice_rutas_o_lugares_segun_la_zona_y_con_su_singular(web_ctx):
+    uid, cl = listo(web_ctx)
+    with web_ctx.sesiones() as db:   # Yucatán (region): 2 routes finished -> baile 3 needs 1 more; Camino: 1 place -> baile 2 needs 1 more
+        db.add_all([Sello(usuario_id=uid, pais="yucatan", ruta=r, clave="p", fecha=date(2026, 12, 1), idas=1) for r in ("progreso", "izamal")])
+        db.add(PasoLugar(usuario_id=uid, pais="camino_primitivo", ruta="santiago", clave="p", lugar="salas", fecha=date(2026, 12, 1)))
+        db.add(PasoLugar(usuario_id=uid, pais="yucatan", ruta="x", clave="p", lugar="hopelchen", fecha=date(2026, 12, 1)))   # a zone shows when it has things
+        db.flush()
+        premios.revisar(db, uid, date(2026, 12, 1))   # opening Mi monito does not recount: the prizes are the stored ones
+        db.commit()
+    d = api(cl, "yucatan").json()
+    assert [b["estado"] for b in d["bailes"]] == ["libre", "elegido", "candado"] and d["bailes"][2]["falta"] == "Te falta 1 ruta en Yucatán"
+    d = api(cl, "camino_primitivo").json()
+    assert [b["estado"] for b in d["bailes"]] == ["elegido", "candado", "candado"] and d["bailes"][1]["falta"].startswith("Te falta 1 lugar en ")
+
+
+def test_falta_en_plural_cuando_los_premios_ya_ganados_van_por_delante_de_los_puntos(web_ctx):
+    uid, cl = listo(web_ctx)
+    gana(web_ctx, uid, "yucatan", "baile1", "baile2")   # old-rule prizes with 0 points: the count to go is from the points
+    assert api(cl, "yucatan").json()["bailes"][2]["falta"] == "Te faltan 3 rutas en Yucatán"
