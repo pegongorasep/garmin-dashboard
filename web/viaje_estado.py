@@ -8,6 +8,7 @@ import sqlalchemy as sa
 from sqlalchemy.orm import Session
 
 import viaje as datos_viaje
+from dashboard import i18n
 from dashboard import vestuario as vestuario_motor
 from dashboard import viaje as v
 
@@ -318,7 +319,7 @@ def marcar_nuevos(db: Session, usuario_id: int, hoy: date, pendientes: list) -> 
 def vista_hoy(pais: dict, ruta: dict, sentido: str, zona: str, km: float | None, idioma: str = "es", pendientes: list | None = None) -> dict:
     """Lo común de las tarjetas de Hoy (personal y de grupo): la ruta vista en su sentido (en el regreso `ruta` es el lugar al que se regresa y
     `lugares` van del destino al inicio) y su avance. `km` None = llegada (km = total, sin pct, falta ni paso); con km, `camino_de` y el globito
-    `paso` si hay. -> {ruta_id, ruta, sentido, total, lugares, zona, km, [pct, falta, paso]}"""
+    `paso` si hay. -> {ruta_id, ruta, sentido, total, lugares, zona, km, [pct, falta, paso], [version: «<ruta> · versión caminata», solo en caminata]}"""
     salida, vista = pais["inicio"], ruta
     if sentido == "regreso":
         salida, vista = v.al_reves(salida, ruta)
@@ -328,8 +329,10 @@ def vista_hoy(pais: dict, ruta: dict, sentido: str, zona: str, km: float | None,
         avance["paso"] = paso
         if pendientes is not None:   # the caller marks `nuevo` later with one query for all cards
             pendientes.append((paso, zona, vestuario_motor.paso_id(zona, vista, km, sentido)))
+    # a walking route shows its own km (`total`, `km`) and, only then, the discreet line «<ruta> · versión caminata» (`version`)
+    version = {"version": i18n.t("viaje.version_caminata", idioma, ruta=vista["nombre"])} if ruta.get("caminata") else {}
     return {"ruta_id": ruta["id"], "ruta": vista["nombre"], "sentido": sentido, "total": ruta["km"],
-            "lugares": lugares_de(salida, vista, zona, avance["km"], idioma, sentido), "zona": zona, **avance}
+            "lugares": lugares_de(salida, vista, zona, avance["km"], idioma, sentido), "zona": zona, **avance, **version}
 
 
 def _tarjeta(db: Session, usuario: Usuario, pais: dict, ruta: dict, sentido: str, zona: str, km: float | None, idioma: str = "es", pendientes: list | None = None) -> dict:

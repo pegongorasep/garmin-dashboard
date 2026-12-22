@@ -18,21 +18,26 @@ const VIAJE_PASAPORTE = (() => {
   /** Una pastilla a un lado del sello (el «×N» a la derecha, el «⇄» del dorado a la izquierda): lo que va dentro no gira ni tapa el dibujo. */
   const pastilla = (clase, x, texto, tam) => `<g class="${clase}"><circle cx="${x}" cy="66" r="14" fill="var(--viaje-tierra)" stroke="currentColor" stroke-width="2"/>`
     + `<text x="${x}" y="66" dy=".35em" text-anchor="middle" font-size="${tam}" font-weight="700" fill="currentColor">${esc(texto)}</text></g>`;
+  /** The walking mark of a stamp earned walking (bottom left): two footprints; never moves or covers the drawing. */
+  const pie = `<g class="p-camina"><circle cx="20" cy="92" r="13" fill="var(--viaje-tierra)" stroke="currentColor" stroke-width="2"/>`
+    + `<ellipse cx="16.5" cy="94" rx="3" ry="5" fill="currentColor"/><ellipse cx="23.5" cy="89" rx="3" ry="5" fill="currentColor"/></g>`;
   /** El sello (o su hueco): redondo si es personal, de ocho lados si es de grupo. Pendiente = silueta punteada y tenue. Con `dorado`: oro,
    *  fondo, doble aro grueso y «⇄». Con `numero`: «×N». Lo decide Python; sin esas claves sale el sello normal. */
   function selloSVG(x, giro) {
     const on = x.hecho, oro = !!(on && x.dorado), f = FORMA[x.grupo ? "h" : "c"];
-    const tinta = !on ? "var(--muted)" : oro ? "var(--viaje-dorado)" : x.grupo ? "var(--morado)" : "var(--accent)";
+    const camina = !!(on && x.caminata);   // earned walking: its own color (the walking stamp) and mark
+    const tinta = !on ? "var(--muted)" : oro ? "var(--viaje-dorado)" : camina ? "var(--ok)" : x.grupo ? "var(--morado)" : "var(--accent)";
     const aros = oro ? `<g fill="var(--viaje-dorado-fondo)" stroke="currentColor" stroke-width="4">${f(54)}</g><g fill="none" stroke="currentColor" stroke-width="2.5">${f(47)}</g>`
       : `<g fill="none" stroke="currentColor" stroke-width="${on ? 3 : 1.8}"${on ? "" : ' stroke-dasharray="4 5"'}>${f(52)}</g>`
         + (on ? `<g fill="none" stroke="currentColor" stroke-width="1">${f(46)}</g>` : "");
-    const marcas = (oro ? pastilla("p-vaiven", 18, "⇄", 17) : "") + (on && x.numero ? pastilla("p-veces", 102, `×${x.numero}`, 12) : "");
+    const marcas = (oro ? pastilla("p-vaiven", 18, "⇄", 17) : "") + (on && x.numero ? pastilla("p-veces", 102, `×${x.numero}`, 12) : "")
+      + (camina ? pie : "");
     const ls = lineas(x.nombre), y0 = ls.length > 1 ? 27 : 32;
     const txt = ls.map((q, i) => `<text x="60" y="${y0 + i * 10}" text-anchor="middle" font-size="9" font-weight="700" letter-spacing=".3" fill="currentColor">${esc(q)}</text>`).join("");
     const fecha = on && x.fecha ? `<text x="60" y="${x.grupo ? 98 : 100}" text-anchor="middle" font-size="8.5" font-weight="600" fill="currentColor">${esc(x.fecha)}</text>` : "";
     const estrella = '<path d="M0-12L3.5-4L12-3L5.5 3L7.5 12L0 7.5L-7.5 12L-5.5 3L-12-3L-3.5-4Z" fill="currentColor" opacity=".85"/>';   // the gold zone stamp has no route drawing
     const arte = `<g transform="translate(60 ${ls.length > 2 ? 90 : 88}) scale(.7)" style="${MONO}" opacity="${on ? 1 : 0.5}">${x.zona_oro ? estrella : dib(x.dibujo)}</g>`;
-    return `<svg class="p-sello${on ? "" : " p-hueco"}${oro ? " p-dorado" : ""}" viewBox="0 0 120 120" focusable="false" aria-hidden="true" style="color:${tinta};transform:rotate(${on ? giro : 0}deg)">`
+    return `<svg class="p-sello${on ? "" : " p-hueco"}${oro ? " p-dorado" : ""}${camina ? " p-caminata" : ""}" viewBox="0 0 120 120" focusable="false" aria-hidden="true" style="color:${tinta};transform:rotate(${on ? giro : 0}deg)">`
       + `${aros}<g opacity="${on ? 1 : 0.7}">${txt}</g>${arte}${fecha}${marcas}</svg>`;
   }
   const GIROS = [-8, 5, -3, 7, -6, 4];
@@ -86,7 +91,8 @@ const VIAJE_PASAPORTE = (() => {
       const mono = q.monito ? monitoNodo(q.monito, !!(zona && zona.completo)) : null;
       const grande = zona ? h("a", { class: "p-grande", href: `#monito/${zona.pais}` }, T("sitio.monito.ver_en_grande")) : null;   // Mi monito, en la zona de esta hoja
       const det = h("p", { class: "p-det" });
-      det.replaceChildren(...[h("span", { class: "p-dice" }, q.detalle), q.cuentas ? h("span", { class: "p-cuentas" }, q.cuentas) : null].filter(Boolean));
+      det.replaceChildren(...[h("span", { class: "p-dice" }, q.detalle), q.cuentas ? h("span", { class: "p-cuentas" }, q.cuentas) : null,
+        q.version ? h("span", { class: "p-cuentas" }, q.version) : null].filter(Boolean));
       if (q.zona_oro) return [det, grande].filter(Boolean);   // the gold zone stamp: only what it says
       const hoja = credDe[q.id] || null;   // en el Camino, además, la credencial
       const reps = h("div", { class: "v-rep" }, ["ida", "regreso"].flatMap((s) => {   // las de ida y, si las hay, las del regreso
@@ -105,7 +111,7 @@ const VIAJE_PASAPORTE = (() => {
         q.grupo ? `${T(camino ? "sitio.viaje.pas_en_camino" : "sitio.viaje.pas_grupo")} · ${q.grupo_nombre}` : camino ? T("sitio.viaje.pas_en_camino") : "");
       if (q.estado === "candado") abajo.innerHTML = CANDADO;
       const b = h("button", { type: "button", class: "p-slot", "data-id": q.id, "aria-expanded": "false",
-        "aria-label": [q.detalle, q.cuentas, camino ? T("sitio.viaje.pas_en_camino") : ""].filter(Boolean).join(" ") }, h("span", { class: "p-arte" }), abajo);
+        "aria-label": [q.detalle, q.version, q.cuentas, camino ? T("sitio.viaje.pas_en_camino") : ""].filter(Boolean).join(" ") }, h("span", { class: "p-arte" }), abajo);
       b.firstChild.innerHTML = selloSVG(q, giroDe(q.id));
       b.addEventListener("click", () => alternar(b, panel, () => delSello(q)));
       return b;

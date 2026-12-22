@@ -245,10 +245,11 @@ import re
 
 from ayudas import listo
 
-CLAVES_API = {"pasaporte", "estado", "pais", "paises", "mapa", "ruta", "km", "pct", "faltan", "sobrante", "parada", "siguiente", "textos", "rutas", "recomendada", "previa", "foto", "reloj"}
-CLAVES_RUTA = {"id", "nombre", "km", "dato", "dibujo", "paradas"}
+CLAVES_API = {"pasaporte", "estado", "pais", "paises", "mapa", "ruta", "km", "pct", "faltan", "sobrante", "parada", "siguiente", "textos", "rutas", "recomendada", "previa", "foto", "reloj",
+              "version", "puede_version"}
+CLAVES_RUTA = {"id", "nombre", "km", "dato", "dibujo", "paradas", "base", "caminata"}
 CLAVES_FILA = CLAVES_RUTA | {"avance_km", "pct", "hecha", "recomendada", "en_curso", "detalle", "vista", "escenas", "escenas_regreso",
-                            "regreso_km", "regreso_pct", "sentido", "puede_regreso", "sentidos"}
+                            "regreso_km", "regreso_pct", "sentido", "puede_regreso", "sentidos", "version", "versiones"}
 CLAVES_VISTA = {"km", "pct", "resumen", "linea", "mini", "mapa_alt", "titulo", "pos", "mira", "nombres", "chicos", "sin_dibujo", "datos"}
 
 

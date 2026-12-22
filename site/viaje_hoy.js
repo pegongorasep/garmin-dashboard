@@ -36,11 +36,12 @@ const VIAJE_HOY = (() => {
   const llaveDe = (cuenta, v) => (cuenta === undefined || cuenta === null ? null
     : `viaje-hoy-${cuenta}-${v.grupo_id === undefined ? "" : `g${v.grupo_id}-`}${v.ruta_id}${v.sentido === "regreso" ? "-regreso" : ""}${llegadaDe(v) ? `-${llegadaDe(v)}` : ""}`);
   /** El título mientras se mueve (quieto manda el de la tarjeta). El de un grupo lleva su nombre. */
+  const nombreDe = (v) => v.version || v.ruta;   // walking: «<ruta> · versión caminata»
   const tituloDe = (v, llego) => {
     const regreso = v.sentido === "regreso";
-    if (v.corto) return T(llego ? "sitio.viaje.hoy_g_llegaron" : regreso ? "sitio.viaje.hoy_regreso_t" : "sitio.viaje.hoy_gc_t", { ruta: v.ruta });
-    if (typeof v.grupo !== "string") return T(llego ? "sitio.viaje.hoy_llego_t" : regreso ? "sitio.viaje.hoy_regreso_t" : "sitio.viaje.hoy_t", { ruta: v.ruta });
-    return T(llego ? "sitio.viaje.hoy_g_llego_t" : regreso ? "sitio.viaje.hoy_g_regreso_t" : "sitio.viaje.hoy_g_t", { grupo: v.grupo, ruta: v.ruta });
+    if (v.corto) return T(llego ? "sitio.viaje.hoy_g_llegaron" : regreso ? "sitio.viaje.hoy_regreso_t" : "sitio.viaje.hoy_gc_t", { ruta: nombreDe(v) });
+    if (typeof v.grupo !== "string") return T(llego ? "sitio.viaje.hoy_llego_t" : regreso ? "sitio.viaje.hoy_regreso_t" : "sitio.viaje.hoy_t", { ruta: nombreDe(v) });
+    return T(llego ? "sitio.viaje.hoy_g_llego_t" : regreso ? "sitio.viaje.hoy_g_regreso_t" : "sitio.viaje.hoy_g_t", { grupo: v.grupo, ruta: nombreDe(v) });
   };
   const leer = (llave) => {   // número | null (nada guardado o roto) | undefined (el teléfono no deja leer)
     let t;
@@ -341,7 +342,7 @@ const VIAJE_HOY = (() => {
           if (!guardado) { guardado = true; guardar(llave, v.km); }
           if (f < 40 && festejo.meta) dc.late();
           fiesta = { ...festejo, f };
-          letrero = festejo.meta ? T("sitio.viaje.hoy_g_llegaron", { ruta: v.ruta }) : T("sitio.viaje.hoy_g_avanzo", { n: num(v.km - desdeM) });
+          letrero = festejo.meta ? T("sitio.viaje.hoy_g_llegaron", { ruta: nombreDe(v) }) : T("sitio.viaje.hoy_g_avanzo", { n: num(v.km - desdeM) });
         }
         if (f >= festejo.dura) dc.pinta(v.km, 0, false, null, null);
         else dc.pinta(k, ms, m > 0 && u < 1, fiesta, letrero);
@@ -394,7 +395,7 @@ const VIAJE_HOY = (() => {
       if (f >= 0 && f < festejo.dura) {
         if (!festejando) { festejando = true; guardar(llave, v.km); if (festejo.meta) d.late(); }
         fiesta = { ...festejo, f };
-        letrero = festejo.meta ? T(deGrupo ? "sitio.viaje.hoy_g_llegaron" : "sitio.viaje.hoy_llegaste", { ruta: v.ruta })
+        letrero = festejo.meta ? T(deGrupo ? "sitio.viaje.hoy_g_llegaron" : "sitio.viaje.hoy_llegaste", { ruta: nombreDe(v) })
           : T(deGrupo ? "sitio.viaje.hoy_g_avanzo" : "sitio.viaje.hoy_avanzo", { n: num(v.km - desde) });
       }
       if (f >= festejo.dura) { d.pinta(v.km, 0, false, null, null); parar(); anunciar(repiteCosa); repiteCosa = false; return; }

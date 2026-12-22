@@ -534,11 +534,12 @@ function renglonPie() {
 
 function tarjetaCamino(v) {
   const grupo = typeof v.grupo === "string", llego = v.estado === "llego", regreso = v.sentido === "regreso", num = (n) => fmt(n, n % 1 ? 1 : 0);
+  const nombre = v.version || v.ruta;   // walking: «<ruta> · versión caminata»
   const titulo = v.corto
-    ? T(llego ? "sitio.viaje.hoy_g_llegaron" : regreso ? "sitio.viaje.hoy_regreso_t" : "sitio.viaje.hoy_gc_t", { ruta: v.ruta })
+    ? T(llego ? "sitio.viaje.hoy_g_llegaron" : regreso ? "sitio.viaje.hoy_regreso_t" : "sitio.viaje.hoy_gc_t", { ruta: nombre })
     : grupo
-    ? T(llego ? "sitio.viaje.hoy_g_llego_t" : regreso ? "sitio.viaje.hoy_g_regreso_t" : "sitio.viaje.hoy_g_t", { grupo: v.grupo, ruta: v.ruta })
-    : T(llego ? "sitio.viaje.hoy_llego_t" : regreso ? "sitio.viaje.hoy_regreso_t" : "sitio.viaje.hoy_t", { ruta: v.ruta });
+    ? T(llego ? "sitio.viaje.hoy_g_llego_t" : regreso ? "sitio.viaje.hoy_g_regreso_t" : "sitio.viaje.hoy_g_t", { grupo: v.grupo, ruta: nombre })
+    : T(llego ? "sitio.viaje.hoy_llego_t" : regreso ? "sitio.viaje.hoy_regreso_t" : "sitio.viaje.hoy_t", { ruta: nombre });
   const falta = llego ? T(grupo ? "sitio.viaje.hoy_g_sigue" : "sitio.viaje.hoy_sigue") : v.falta ? T("sitio.viaje.hoy_falta", { n: num(v.falta.km), lugar: v.falta.lugar }) : "";
   const km = typeof v.km === "number" ? T("sitio.viaje.hoy_km", { km: num(v.km), total: fmt(v.total, 0) }) : "";
   const abrir = grupo ? "sitio.viaje.g_abrir" : "sitio.viaje.hoy_abrir";

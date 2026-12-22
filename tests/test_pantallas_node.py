@@ -242,6 +242,33 @@ def caso_o(web_ctx):
     return m, cl, ["#viaje", "#viaje/mio/pasaporte"], {"#viaje": {"mapa": ".sn-viaje .vr-dib", "mono": ".sn-viaje .tv-mono"}}
 
 
+def caso_p(web_ctx):
+    """R5: the walking version: a personal walking trip and a group walking trip (their line «<ruta> · versión caminata»), the passport with
+    its walking stamp."""
+    m = Mundo(web_ctx)
+    uid, cl = m.persona("Camina", con_datos=True)
+    bid, _ = m.persona("Beto")
+    m.grupo(uid, bid)
+    m.personas = [bid]
+    m.viaje(cl, "progreso__caminata")
+    m.viaje_de_grupo(cl, "izamal__caminata")
+    m.corre(uid, 24, 2.0, "w1")
+    assert cl.get("/api/viaje").json()["ruta"]["caminata"] is True
+    g = m.gid
+    return m, cl, ["#viaje", "#viaje/mio", "#viaje/mio/pasaporte", f"#juntos/{g}/viaje"], {
+        "#viaje/mio": {"mapa": ".v-mapa", "linea_caminata": ".v-version"}, f"#juntos/{g}/viaje": {"mapa": ".v-mapa", "linea_caminata": ".v-version"}}
+
+
+def caso_q(web_ctx):
+    """R5: no trip yet: the route picker with the «Corriendo | Caminando» selector (personal and group)."""
+    m = Mundo(web_ctx)
+    uid, cl = m.persona("Elige", con_datos=True)
+    bid, _ = m.persona("Beto")
+    m.grupo(uid, bid)
+    m.personas = [bid]
+    return m, cl, ["#viaje/mio", f"#juntos/{m.gid}/viaje"], {"#viaje/mio": {"selector": "#v-version"}, f"#juntos/{m.gid}/viaje": {"selector": "#v-version"}}
+
+
 def caso_l(web_ctx):
     """El sitio del coach (/a/<id>): sin Viajes, sin pestañas; Entreno (Semana, Plan, Progreso, Cuerpo) con su segmento, y #viaje, #juntos o #monito caen en Hoy."""
     from web.modelos import Coach
@@ -291,7 +318,8 @@ def caso_n(web_ctx):
 
 CASOS = {"a_sin_nada": caso_a, "b_con_plan": caso_b, "c_viaje_personal": caso_c, "d_grupo_con_viaje": caso_d,
          "e_sencillo": caso_e, "f_carrera": caso_f, "g_plan_terminado": caso_g, "h_lunes_tu_semana": caso_h,
-         "i_barra_viajes": caso_i, "j_barra_sin_entreno": caso_j, "k_pastillas": caso_k, "l_coach": caso_l, "m_millas": caso_m, "n_invitacion": caso_n, "o_llegada": caso_o}
+         "i_barra_viajes": caso_i, "j_barra_sin_entreno": caso_j, "k_pastillas": caso_k, "l_coach": caso_l, "m_millas": caso_m, "n_invitacion": caso_n, "o_llegada": caso_o,
+         "p_caminata": caso_p, "q_selector_de_version": caso_q}
 
 
 @pytest.mark.parametrize("caso", CASOS)

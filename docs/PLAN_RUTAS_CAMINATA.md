@@ -146,7 +146,7 @@ Al terminar cada fase: actualizar `docs/DETALLE_MODULOS.md` y marcarla aquí com
 - Para el contador (R3): `<id>__caminata` cuenta como `<id>`.
 - Pruebas: derivadas de todas las zonas, redondeo, orden de paradas, regreso, sello de paso caminando, contador.
 
-**R5. Versión caminata en la web y el sitio.**
+**R5. Versión caminata en la web y el sitio. ✅ hecha (2026-12-21): `version=correr|caminar` en los dos «elegir», selector «Corriendo | Caminando», renglón «<ruta> · versión caminata», sello caminando en el pasaporte, muestra en `/diseno`.**
 - `POST /api/viaje/elegir` y `/api/grupos/<id>/viaje/elegir` aceptan `version=correr|caminar` (default correr); se elige al
   empezar y no se cambia en camino (400); para cambiar: abandonar (y empezar de cero en la otra versión).
 - Pantalla: selector «Corriendo | Caminando» junto a «Empezar» (altura fija), la ruta muestra sus km reales (nunca los de

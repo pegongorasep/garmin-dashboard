@@ -130,7 +130,9 @@ def test_personal_walking_trip_end_to_end(web_ctx):
     with web_ctx.sesiones() as db:
         ultimo = db.scalars(sa.select(ViajeTramo).order_by(ViajeTramo.id.desc())).first()
         assert (ultimo.ruta, ultimo.sentido) == ("progreso" + SUF, "regreso")
-    # walking and then running the same route: still one point
+    # walking and then running the same route: still one point (the version changes only after abandoning the walking trip)
+    assert cl.post("/api/viaje/elegir", data={"csrf": __import__("test_web_viaje").token(cl), "pais": "yucatan", "ruta": "progreso"}).status_code == 400
+    cl.post("/api/viaje/abandonar", data={"csrf": __import__("test_web_viaje").token(cl), "ruta": "progreso" + SUF})
     elegir(cl, "progreso")
     garmin(web_ctx, uid, "b", "2026-11-27", 36)
     cl.get("/api/viaje")

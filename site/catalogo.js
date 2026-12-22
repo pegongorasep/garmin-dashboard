@@ -226,6 +226,18 @@ def("Navegación", "Pasos", "DS.pasos()", "Avance del onboarding: hechos, actual
 def("Navegación", "Pestañas (segmento)", "DS.segmento()", "Pestañas secundarias dentro de una tarjeta, o un grupo de opciones.",
   DS.tarjeta({ titulo: "Tus corridas" }, DS.segmento({ etiqueta: "Vista", activo: "corridas", opciones: [{ id: "corridas", texto: "Corridas" }, { id: "km", texto: "Km" }, { id: "cuerpo", texto: "Cuerpo" }] })),
   DS.segmento({ etiqueta: "Periodo", modo: "grupo", activo: "8", opciones: [{ id: "4", texto: "4 sem" }, { id: "8", texto: "8 sem" }, { id: "12", texto: "12 sem" }] }));
+def("Navegación", "Selector de versión (viaje)", "DS.segmento() · Corriendo | Caminando",
+  "Junto a «Empezar» de Tu viaje (personal y de grupo): elige cómo se hace la ruta al empezar. "
+  + "Cambia los km y el renglón «ruta · versión caminata», "
+  + "nunca la altura; con el viaje en camino ya no se elige.",
+  DS.tarjeta({ titulo: "Camino de Santiago" },
+    DS.segmento({ etiqueta: "Cómo la haces", modo: "grupo", clase: "ancha", activo: "correr", id: "cat-version",
+      opciones: [{ id: "correr", texto: "Corriendo" }, { id: "caminar", texto: "Caminando" }],
+      onCambio: (id) => {
+        const t = document.getElementById("cat-version-km");
+        if (t) t.textContent = id === "caminar" ? "Salas · 120 km · versión caminata" : "Salas · 480 km";
+      } }),
+    h("p", { class: "mu", id: "cat-version-km" }, "Salas · 480 km")));
 def("Navegación", "Desplegable", "DS.desplegable()", "Abrir más detalle: fila con flecha, liga «Ver pasos» y encabezado de varias líneas (clase cab-d: raya entre encabezado y cuerpo).",
   DS.tarjeta({ titulo: "Semanas del plan" },
     DS.desplegable({ titulo: "Semana 7", sub: "24 nov – 30 nov", abierto: true }, h("p", { class: "mu" }, "Z2 #1 · 30 min · Z2 #2 · 30 min · Larga · 45 min")),

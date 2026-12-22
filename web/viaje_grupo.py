@@ -27,7 +27,7 @@ from . import grupos, hora, perfil, premios, tubo, vestuario, viaje_km, viaje_lu
 from .deps import actual, formulario, get_db
 from .moderation.hidden import hidden_for
 from .modelos import Ajustes, Grupo, MiembroGrupo, Sello, Viaje, ViajeTramo
-from .viaje import SEMANAS_META, _lado, _t, filas_viaje, pasaporte, respuesta_viaje, textos_viaje
+from .viaje import SEMANAS_META, _lado, _t, filas_viaje, id_de_version, pasaporte, respuesta_viaje, textos_viaje, version_de, version_pedida
 from .viaje_estado import marcar_nuevos, rutas_inscritas, sentido_de, vista_hoy
 from .viaje_estado import viaje_de as viaje_personal
 
@@ -56,10 +56,12 @@ def ruta_de(pais: str, ruta_id: str | None, idioma: str = "es") -> dict | None:
     return datos_viaje.ruta_de(pais, ruta_id, grupo=True, idioma=idioma) or datos_viaje.ruta_de(pais, ruta_id, idioma=idioma)
 
 
-def _rutas_del_pais(pais: str, idioma: str = "es") -> list[dict]:
+def _rutas_del_pais(pais: str, idioma: str = "es", caminata: bool = False) -> list[dict]:
+    """The routes the group can pick in a country, in one version (running or walking)."""
     p = datos_viaje.cargar(pais, idioma)
-    ids = {r["id"] for r in p["grupo"]}
-    return list(p["grupo"]) + [r for r in p["rutas"] if r["id"] not in ids]
+    sufijo = "_caminata" if caminata else ""
+    ids = {r["id"] for r in p["grupo" + sufijo]}
+    return list(p["grupo" + sufijo]) + [r for r in p["rutas" + sufijo] if r["id"] not in ids]
 
 
 class _Datos:
@@ -607,7 +609,8 @@ def armar(db: Session, request: Request, usuario, grupo: Grupo, admin: bool, pai
     pais_id = pedido if pedido and (viaje is None or suelto) \
         else viaje_real.pais if viaje_real is not None else datos_viaje.PAISES[0]
     pais = datos_viaje.cargar(pais_id, idioma)
-    rutas = _rutas_del_pais(pais_id, idioma)
+    version = version_de(viaje_real.ruta if mirando else (viaje.ruta or (d.tramos[-1].ruta if d.tramos else None)) if viaje is not None else None)
+    rutas = _rutas_del_pais(pais_id, idioma, version == "caminar")
     ritmo = sum(v.ritmo_semanal(d.acts.get(u.id, []), hoy) for m, u in d.miembros if not m.pausado)
     en_curso = viaje.ruta if viaje is not None else None
     avance, avance_r = ({r["id"]: sum(d.km_vivo(t) for t in _de_la_ruta(d.tramos, r["id"], s)) for r in rutas} for s in v.SENTIDOS)
@@ -652,7 +655,7 @@ def armar(db: Session, request: Request, usuario, grupo: Grupo, admin: bool, pai
                         abre_de=lambda r: puede_regreso(pais_id, r, idas_hechas), escenas_en=empezadas, de_regreso=de_regreso, g=True,
                         extra=personas_de)
     return {**respuesta_viaje(pais_id=pais_id, pais=pais, idioma=idioma, estado=estado, previa=previa, ruta=ruta, rv=rv, av=av, sentido=sentido,
-                              textos=textos, filas=filas),
+                              textos=textos, filas=filas, version=version),
             "puede_elegir": admin, "personas": personas, "otros": otros, "pasaporte": _pasaporte_de(db, request, usuario, hoy)}
 
 
@@ -684,10 +687,17 @@ def elegir_ruta(gid: int, request: Request, form=Depends(formulario), usuario=De
     if not grupos.admin_de(p[0], p[1]):
         return JSONResponse({"error": "Solo quien administra el grupo."}, status_code=403, headers=_SIN_CACHE)
     pais, ruta = str(form.get("pais") or ""), str(form.get("ruta") or "")
+    version = version_pedida(form, ruta)
+    if version is None:
+        return JSONResponse({"error": "version"}, status_code=400, headers=_SIN_CACHE)
+    ruta = id_de_version(ruta, version)
     if ruta_de(pais, ruta) is None:
         return JSONResponse({"error": "ruta"}, status_code=400, headers=_SIN_CACHE)
+    en_curso = viaje_de(db, gid)
+    if en_curso is not None and en_curso.ruta is not None and version_de(en_curso.ruta) != version:   # the version is chosen at the start
+        return JSONResponse({"error": "version"}, status_code=400, headers=_SIN_CACHE)
     sentido = str(form.get("sentido") or "ida")
-    if sentido not in v.SENTIDOS or (sentido == "regreso" and viaje_de(db, gid) is None):
+    if sentido not in v.SENTIDOS or (sentido == "regreso" and en_curso is None):
         return JSONResponse({"error": "sentido"}, status_code=400, headers=_SIN_CACHE)
     hoy = hoy_de(request, db, usuario)
     try:

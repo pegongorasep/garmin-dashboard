@@ -54,7 +54,40 @@ def _parada(p: dict) -> dict:
 
 def _ruta(r: dict) -> dict:
     return {"id": r["id"], "nombre": r["nombre"], "km": r["km"], "dato": r["dato"], "dibujo": r["paradas"][-1]["dibujo"],
-            "paradas": [_parada(p) for p in r["paradas"]]}
+            "paradas": [_parada(p) for p in r["paradas"]], "base": datos_viaje.ruta_base(r["id"]), "caminata": datos_viaje.es_caminata(r["id"])}
+
+
+def version_de(ruta_id: str | None) -> str:
+    """«caminar» para el id de una versión caminata, «correr» para cualquier otro."""
+    return "caminar" if datos_viaje.es_caminata(ruta_id) else "correr"
+
+
+def id_de_version(ruta_id: str, version: str) -> str:
+    """The route id in the asked version (`correr` | `caminar`), from the id of either version."""
+    base = datos_viaje.ruta_base(ruta_id)
+    return base + datos_viaje.SUFIJO_CAMINATA if version == "caminar" else base
+
+
+def version_pedida(form, ruta_id: str) -> str | None:
+    """The version a POST asks for: `version` (`correr` | `caminar`, `correr` if missing) or, if the id is a walking one and no `version` came,
+    `caminar`. None if the value is not valid."""
+    crudo = str(form.get("version") or "")
+    if not crudo:
+        return version_de(ruta_id)
+    return crudo if crudo in ("correr", "caminar") else None
+
+
+def etiqueta_version(request: Request, ruta: dict | None) -> str:
+    """The discreet line «<ruta> · versión caminata»; empty for the running version."""
+    return _t(request, "viaje.version_caminata", ruta=ruta["nombre"]) if ruta and ruta.get("caminata") else ""
+
+
+def gemelas(pais: dict) -> dict:
+    """Every route of a country by id, both versions (group routes win over personal ones with the same id)."""
+    todas = {}
+    for clave in ("rutas", "rutas_caminata", "grupo", "grupo_caminata"):
+        todas |= {r["id"]: r for r in pais.get(clave, [])}
+    return todas
 
 
 def _mapa(pais: dict) -> dict:
@@ -136,6 +169,7 @@ def _sello(request: Request, pais: dict, ruta: dict | None, ruta_id: str, fila: 
             "inicio": {k: pais["inicio"][k] for k in ("nombre", "dibujo")},   # a dónde se llega en el regreso (para sus escenas)
             "dibujo": ruta["paradas"][-1]["dibujo"] if ruta else "", "km": km, "hecho": hecho, "fecha": fecha,
             "grupo": bool(grupo and hecho), "grupo_nombre": grupo_nombre, "detalle": detalle, **veces,
+            **({"caminata": True, "version": _t(request, "viaje.sello_caminata")} if datos_viaje.es_caminata(ruta_id) else {}),
             "reciente": bool(hecho and (hoy - fila.fecha).days <= 1 and not fila.de_paso), "de_paso": bool(hecho and fila.de_paso),
             **({"monito": monito} if (monito := _monito(request, pais, ruta, (viste or {}).get(pais['pais'], []))) and (hecho or inscrita) else {})}
 
@@ -235,8 +269,13 @@ def pasaporte(db: Session, request: Request, usuario: Usuario, *, hoy: date, ins
             if f.pais == pid and f.clave != "p":
                 r = datos_viaje.ruta_de(pid, f.ruta, grupo=True, idioma=idioma) or datos_viaje.ruta_de(pid, f.ruta, idioma=idioma)
                 slots.append(_sello(request, pais, r, f.ruta, f, hoy, grupo=True, viste=viste))
+        # the walking version has its own stamps (earned) and its holes only while the person walks it; never a locked hole
+        for r in pais["rutas_caminata"]:
+            if r["id"] in propios or r["id"] in inscritas:
+                slots.append(_sello(request, pais, r, r["id"], propios.get(r["id"]), hoy, inscrita=r["id"] in inscritas,
+                                    con_regreso=r["id"] in de_regreso, viste=viste))
         # un sello personal de una ruta que ya no existe también se conserva
-        conocidas = {r["id"] for r in pais["rutas"]}
+        conocidas = {r["id"] for r in pais["rutas"] + pais["rutas_caminata"]}
         for f in filas:
             if f.pais == pid and f.clave == "p" and f.ruta not in conocidas:
                 slots.append(_sello(request, pais, None, f.ruta, f, hoy, viste=viste))
@@ -244,7 +283,9 @@ def pasaporte(db: Session, request: Request, usuario: Usuario, *, hoy: date, ins
         ganadas_grupo = {f.ruta for f in filas if f.pais == pid and f.clave != "p"}
         slots = [x for x in slots if not (x["estado"] == "candado" and not x.get("grupo") and x["ruta"] in ganadas_grupo)]
         # «X de Y» cuenta rutas, no sellos: una ruta ganada solo con grupo, solo en solitario o de las dos formas cuenta una vez
-        hechos, total = len({x["ruta"] for x in slots if x["hecho"]}), len({x["ruta"] for x in slots})
+        # (the walking version of a route is the same route: it counts once)
+        hechos = len({datos_viaje.ruta_base(x["ruta"]) for x in slots if x["hecho"]})
+        total = len({datos_viaje.ruta_base(x["ruta"]) for x in slots})
         # las rutas en las que va un grupo suyo: en camino, con el nombre del grupo (y sin repetir el candado de esa ruta)
         camino = []
         for gid, grupo_nombre, de_pais, rid in en_grupo:
@@ -328,10 +369,21 @@ def filas_viaje(request: Request, *, pais: dict, rutas: list, ruta: dict | None,
     propia)` (solo el grupo) devuelve lo que se agrega a cada vista: las personas de esa ruta y sentido."""
     c = "viaje.g_" if g else "viaje."
     filas = []
+    todas = gemelas(pais)
+
+    def linea_de(km: float) -> str:   # «320 km · unas 6 semanas»
+        dur = _duracion(request, km, ritmo)
+        return _t(request, c + "fila", km=_num(km), dur=dur) if dur else _t(request, "viaje.fila_sin_ritmo", km=_num(km))
+
     for r in rutas:
         gk, gr = guardado.get(r["id"], 0.0), guardado_r.get(r["id"], 0.0)
-        dur = _duracion(request, r["km"], ritmo)
-        detalle = _t(request, c + "fila", km=_num(r["km"]), dur=dur) if dur else _t(request, "viaje.fila_sin_ritmo", km=_num(r["km"]))
+        detalle = linea_de(r["km"])
+        otra = todas.get(id_de_version(r["id"], "correr" if r.get("caminata") else "caminar"))
+        # both versions of the route, so the screen shows the right km when the person picks one (the own one carries its saved progress)
+        versiones = {version_de(x["id"]): {"km": x["km"], "linea": linea_de(x["km"]), "etiqueta": etiqueta_version(request, x),
+                                           "resumen": _t(request, "viaje.resumen", km=_num(min(gk, x["km"]) if x is r else 0.0), total=_num(x["km"])),
+                                           "pct": round(min(100.0, gk / x["km"] * 100), 1) if x is r else 0.0}
+                     for x in (r, otra) if x is not None}
         abre = abre_de(r)
         es_la_ruta = ruta is not None and r["id"] == ruta["id"]
         regresado = r["id"] in regresadas
@@ -344,12 +396,14 @@ def filas_viaje(request: Request, *, pais: dict, rutas: list, ruta: dict | None,
                 pl, rl = _lado(pais, r, s)
                 lleva, hecha = (gr, regresado) if s == "regreso" else (gk, r["id"] in hechas)
                 base = vista_otra(request, pl, rl, lleva, hecha, detalle, estado, textos["ritmo"], c)
+            if r.get("caminata"):   # only the walking version has its line (the screen tolerates its absence)
+                base["version"] = etiqueta_version(request, r)
             if extra is not None:
                 base |= extra(r, s, base, propia)
             return _en_mapa(request, pais, r, base, s)
 
         suyo = sentido if es_la_ruta else "ida"
-        filas.append({**_ruta(r), "avance_km": round(min(gk, r["km"]), 1), "pct": round(min(100.0, gk / r["km"] * 100), 1),
+        filas.append({**_ruta(r), "version": version_de(r["id"]), "versiones": versiones, "avance_km": round(min(gk, r["km"]), 1), "pct": round(min(100.0, gk / r["km"] * 100), 1),
                       "regreso_km": round(min(gr, r["km"]), 1), "regreso_pct": round(min(100.0, gr / r["km"] * 100), 1),
                       "hecha": r["id"] in hechas, "recomendada": r["id"] == recomendada and r["id"] not in hechas,
                       "en_curso": r["id"] == en_curso, "detalle": detalle, "sentido": suyo, "puede_regreso": abre,
@@ -360,14 +414,16 @@ def filas_viaje(request: Request, *, pais: dict, rutas: list, ruta: dict | None,
 
 
 def respuesta_viaje(*, pais_id: str, pais: dict, idioma: str, estado: str, previa: bool, ruta: dict | None, rv: dict | None, av: dict | None,
-                    sentido: str, textos: dict, filas: list[dict]) -> dict:
-    """Lo que comparten `/api/viaje` y `/api/grupos/{gid}/viaje`; cada `armar` le agrega lo suyo."""
+                    sentido: str, textos: dict, filas: list[dict], version: str = "correr") -> dict:
+    """Lo que comparten `/api/viaje` y `/api/grupos/{gid}/viaje`; cada `armar` le agrega lo suyo. `version` (`correr` | `caminar`): la de la ruta
+    en curso o la última (la que traen las filas) y con qué se abre el selector; `puede_version`: se puede elegir al empezar (nunca en camino ni al mirar)."""
     fila = next((x for x in filas if ruta and x["id"] == ruta["id"]), None)
     en_ruta = {**_ruta(ruta), **{k: fila[k] for k in ("sentido", "puede_regreso", "escenas", "escenas_regreso")}} if fila else None
     paso = vestuario_motor.paso(pais_id, rv, av["km"], idioma, sentido) if estado == "en_camino" and av else None   # el globito de «cosa nueva»
     return {**({"paso": paso} if paso else {}), "estado": estado,
             "pais": {"id": pais_id, "nombre": pais["nombre"], "corto": pais["corto"], "variante": datos_viaje.variante_de(pais, idioma)},
             "paises": [{"id": p, "corto": datos_viaje.cargar(p, idioma)["corto"]} for p in datos_viaje.PAISES], "previa": previa,
+            "version": version, "puede_version": estado != "en_camino" and not textos.get("mirando"),
             "mapa": _mapa(pais), "ruta": en_ruta, "km": av["km"] if av else 0.0, "pct": av["pct"] if av else 0.0,
             "faltan": av["faltan"] if av else 0.0, "textos": textos, "rutas": filas}
 
@@ -388,7 +444,9 @@ def armar(db: Session, request: Request, usuario: Usuario, pais_id: str | None =
     viaje = None if previa or suelto else viaje_real
     pais_id = pedido if pedido and viaje is None else viaje_real.pais if viaje_real is not None else datos_viaje.PAISES[0]
     pais = datos_viaje.cargar(pais_id, idioma)
-    rutas = pais["rutas"]
+    ultima, sentido = viaje_estado.ultima_ruta(db, viaje) if viaje is not None else (None, "ida")
+    version = version_de(viaje_real.ruta if mirando else (viaje.ruta or ultima) if viaje is not None else None)   # the rows are the trip's version
+    rutas = pais["rutas_caminata" if version == "caminar" else "rutas"]
     ritmo = v.ritmo_semanal(viaje_km.de_persona(db, usuario.id, hoy - timedelta(days=27)), hoy)
     sellos = {f.ruta: f for f in db.scalars(select(Sello).where(Sello.usuario_id == usuario.id, Sello.pais == pais_id, Sello.clave == "p"))}
     hechas = set(sellos)
@@ -401,7 +459,6 @@ def armar(db: Session, request: Request, usuario: Usuario, pais_id: str | None =
     recomendada = v.recomendada(pendientes, ritmo, SEMANAS_META)
 
     en_curso = viaje.ruta if viaje is not None else None
-    ultima, sentido = viaje_estado.ultima_ruta(db, viaje) if viaje is not None else (None, "ida")
     estado = "sin_ruta" if suelto else "sin_empezar" if viaje is None else "en_camino" if en_curso else "llego"
     ruta = datos_viaje.ruta_de(pais_id, en_curso or ultima, idioma=idioma) if viaje is not None else None
     km = ((guardado_r if sentido == "regreso" else guardado).get(en_curso, 0.0) if en_curso else ruta["km"] if ruta else 0.0)
@@ -425,7 +482,7 @@ def armar(db: Session, request: Request, usuario: Usuario, pais_id: str | None =
                         escenas_en=inscritas, de_regreso=de_regreso, g=False)
     viste, completas = vestuario.de_zonas_completo(db, usuario.id, datos_viaje.PAISES)   # lo que lleva en cada zona: una sola consulta, también para el pasaporte
     respuesta = {**respuesta_viaje(pais_id=pais_id, pais=pais, idioma=idioma, estado=estado, previa=previa, ruta=ruta, rv=rv, av=av, sentido=sentido,
-                                   textos=textos, filas=filas),
+                                   textos=textos, filas=filas, version=version),
                  "sobrante": sobrante, "parada": parada, "siguiente": siguiente, "recomendada": recomendada,
                  "pasaporte": pasaporte(db, request, usuario, hoy=hoy, inscritas=inscritas, de_regreso=de_regreso, viste=viste, completas=completas), "foto": perfil.urls_foto(db, [usuario.id]).get(usuario.id),
                  "reloj": usuario.id in tubo.con_reloj(db, [usuario.id])}
@@ -443,14 +500,21 @@ def ver(request: Request, pais: str | None = None, usuario=Depends(actual), db=D
 
 @router.post("/api/viaje/elegir")
 def elegir(request: Request, form=Depends(formulario), usuario=Depends(actual), db=Depends(get_db)):
-    """Empieza el viaje o cambia (o elige la siguiente) ruta, en `sentido` «ida» (si no viene) o «regreso». Lo hecho en la ruta anterior se
-    guarda. 400 si el país, la ruta o el sentido no existen, o si el regreso aún no está abierto."""
+    """Empieza el viaje o cambia (o elige la siguiente) ruta, en `sentido` «ida» (si no viene) o «regreso» y en `version` «correr» (si no
+    viene) o «caminar» (la ruta `<id>__caminata`). Lo hecho en la ruta anterior se guarda. 400 si el país, la ruta, la versión o el sentido no
+    existen, si el regreso aún no está abierto o si se pide la otra versión con un viaje en camino (para cambiarla se abandona y se empieza)."""
     if usuario is None:
         return JSONResponse({"error": "Entra primero."}, status_code=401, headers=_SIN_CACHE)
     pais, ruta = str(form.get("pais") or ""), str(form.get("ruta") or "")
+    version = version_pedida(form, ruta)
+    if version is None:
+        return JSONResponse({"error": "version"}, status_code=400, headers=_SIN_CACHE)
+    ruta = id_de_version(ruta, version)
     viaje = viaje_estado.viaje_de(db, usuario)
     if pais not in datos_viaje.PAISES or datos_viaje.ruta_de(pais, ruta) is None:
         return JSONResponse({"error": "ruta"}, status_code=400, headers=_SIN_CACHE)
+    if viaje is not None and viaje.ruta is not None and version_de(viaje.ruta) != version:   # the version is chosen at the start
+        return JSONResponse({"error": "version"}, status_code=400, headers=_SIN_CACHE)
     sentido = str(form.get("sentido") or "ida")
     # antes de empezar o de cambiar de país, un regreso solo pasa si ya está abierto (así un pedido rechazado no mueve nada)
     if sentido not in v.SENTIDOS or (sentido == "regreso" and (viaje is None or (

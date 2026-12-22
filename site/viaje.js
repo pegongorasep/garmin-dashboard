@@ -86,6 +86,12 @@ const VIAJE = (() => {
   }
   /** El botón para una ruta con el viaje sin ruta (tras abandonar): dice si se sigue, se repite o se empieza. */
   const textoSinRuta = (x) => T(x.avance_km > 0 ? "sitio.viaje.seguir_esta" : x.hecha ? "sitio.viaje.otra_vez" : "sitio.viaje.empezar_esta");
+  /** Lo que se manda al elegir una ruta: su id base y, con selector a la vista, la versión elegida (Python arma el id). */
+  const camposElegir = (d, est, id, sentido) => {
+    const x = d.rutas.find((r) => r.id === id) || {};
+    const version = d.puede_version ? { version: est.version || d.version || "correr" } : {};
+    return { pais: d.pais.id, ruta: d.puede_version && x.base ? x.base : id, ...version, ...(sentido ? { sentido } : {}) };
+  };
   /** Tras elegir: el foco va al botón de esa ruta en la fila o, si ya solo se ve ella, a sus datos. */
   const enfocarElegida = (raiz, id) => { const e = raiz.querySelector("#v-fila-" + id) || raiz.querySelector("#v-datos"); if (e) e.focus({ preventScroll: true }); };
   /** La ruta que se ve al abrir: la del viaje (en curso o recién terminada) y, sin ella, la recomendada. */
@@ -124,13 +130,37 @@ const VIAJE = (() => {
     const elegida = () => d.rutas.find((x) => x.id === mira.id);
     const vistas = solo ? [elegida()] : d.rutas;   // las rutas que tiene la tarjeta
     const mapa = h("div", { class: "v-mapa" });
+    // the version the person looks at (running | walking): the km and the lines change, never any height; Python wrote both of each route
+    const ver = () => est.version || d.version || "correr";
+    const deVersion = (x) => (!solo && x.versiones && x.version !== ver() ? x.versiones[ver()] || null : null);
+    const kmDe = (x) => (deVersion(x) || x).km;
     const nombreDe = (x) => (x.sentido === "regreso" ? x.vista.titulo : x.nombre);   // en el regreso manda el texto de Python
-    const botones = solo ? [] : d.rutas.map((x) => h("button", { type: "button", class: "v-ruta", id: "v-fila-" + x.id, "aria-pressed": "false",
+    const chicos = solo ? [] : d.rutas.map((x) => h("small", {}, T("sitio.viaje.km_ruta", { km: kmDe(x) })));
+    const botones = solo ? [] : d.rutas.map((x, j) => h("button", { type: "button", class: "v-ruta", id: "v-fila-" + x.id, "aria-pressed": "false",
       onclick: () => { mira.id = x.id; o.aviso.textContent = ""; mostrar(); } },
-    svgDib(x.dibujo), h("span", { class: "v-rn" }, x.nombre), h("small", {}, T("sitio.viaje.km_ruta", { km: x.km })), h("span", { class: "v-slot" }, insignia(x))));
+    svgDib(x.dibujo), h("span", { class: "v-rn" }, x.nombre), chicos[j],
+    h("span", { class: "v-slot" }, insignia(x))));
     const fila = solo ? null : h("div", { class: "v-fila-rutas", role: "group", "aria-label": T("sitio.viaje.rutas_t") }, botones);
-    const paneles = vistas.map((x) => h("div", { class: "v-panel", "data-ruta": x.id }, h("div", { class: "v-num" }, x.vista.resumen), barraNodo(x.vista.pct, nombreDe(x)),
-      o.leyenda ? o.leyenda(x) : null, h("p", { class: "v-sec" }, x.vista.linea), h("p", { class: "v-mini" }, x.vista.mini)));
+    const refs = [];   // the lines the version selector swaps, per panel
+    const paneles = vistas.map((x) => {
+      const num = h("div", { class: "v-num" }, x.vista.resumen), barra = barraNodo(x.vista.pct, nombreDe(x));
+      const etq = h("p", { class: "v-version" }, x.vista.version || ""), sec = h("p", { class: "v-sec" }, x.vista.linea);
+      refs.push({ num, barra, etq, sec });
+      return h("div", { class: "v-panel", "data-ruta": x.id }, num, barra, o.leyenda ? o.leyenda(x) : null, etq, sec, h("p", { class: "v-mini" }, x.vista.mini));
+    });
+    function ponerVersion() {   // the selector swaps the km and the lines Python wrote for the other version
+      vistas.forEach((x, j) => {
+        const alt = deVersion(x), r = refs[j], vi = x.vista;
+        r.num.textContent = alt ? alt.resumen : vi.resumen;
+        r.barra.firstChild.style.width = (alt ? alt.pct : vi.pct) + "%";
+        r.etq.textContent = alt ? alt.etiqueta : vi.version || "";
+        r.sec.textContent = alt ? alt.linea : vi.linea;
+      });
+      chicos.forEach((c, j) => { c.textContent = T("sitio.viaje.km_ruta", { km: kmDe(d.rutas[j]) }); });
+    }
+    const selector = o.boton && !solo && d.puede_version ? DS.segmento({ id: "v-version", etiqueta: T("sitio.viaje.version_etq"),
+      activo: ver(), clase: "ancha", modo: "grupo", onCambio: (id) => { est.version = id; ponerVersion(); },
+      opciones: ["correr", "caminar"].map((id) => ({ id, texto: T("sitio.viaje.version_" + id) })) }) : null;
     const accion = o.boton && !solo ? DS.boton("", { id: "v-accion", onclick: () => o.boton(elegida()).alTocar(accion) }) : null;
     const dos = accion && d.rutas.some((x) => x.puede_regreso) ? ["ida", "regreso"].map((s) => {
       const b = DS.boton(T("sitio.viaje.hacer_" + s), { id: "v-hacer-" + s, onclick: () => o.boton(elegida(), s).alTocar(b) });
@@ -204,6 +234,7 @@ const VIAJE = (() => {
         accion.hidden = !!x.puede_regreso;
         dos.forEach((b) => { b.hidden = !x.puede_regreso; });
       }
+      ponerVersion();
       if (fila) aLaVista(fila, botones[i]);
     }
     function montar() {   // al ponerse en la página (y si la fila cambia de ancho): el desplazamiento de antes y la ruta mostrada a la vista
@@ -221,7 +252,8 @@ const VIAJE = (() => {
     const datos = h("div", { class: "v-paneles", id: solo ? "v-datos" : null, tabindex: solo ? "-1" : null, role: solo ? "group" : null,
       "aria-label": solo ? nombreDe(elegida()) : null }, paneles);
     const nodo = h("section", { class: "v-card" }, mapa, h("p", { class: "v-variante" }, h("span", {}, d.pais.variante || ""), monitoLiga(d)), fila, h("div", { class: "v-cuerpo" },
-      o.titulo && !solo ? h("h2", {}, o.titulo) : null, datos, accion ? h("div", { class: "v-acciones" }, accion, dos) : null, o.aviso,
+      o.titulo && !solo ? h("h2", {}, o.titulo) : null, datos,
+      accion ? h("div", { class: "v-acciones" }, selector, accion, dos) : null, o.aviso,
       solo ? null : h("p", { class: "v-mini" }, o.sub), solo && o.menu ? o.menu() : null));
     return { nodo, montar, cierraSola };
   }
@@ -289,7 +321,7 @@ const VIAJE = (() => {
         if (boton) boton.focus();
       }
     }
-    const enviar = (id, boton, sentido) => guardar(url, { pais: d.pais.id, ruta: id, ...(sentido ? { sentido } : {}) }, boton, () => enfocarElegida(raiz, id));
+    const enviar = (id, boton, sentido) => guardar(url, camposElegir(d, est, id, sentido), boton, () => enfocarElegida(raiz, id));
     const abandonar = (boton) => guardar(urlVer + "/abandonar", { ruta: ruta.id }, boton, (nuevo) => enfocarElegida(raiz, rutaInicial(nuevo)));
     const elige = vacio && !previa;   // `previa` (otro país tras llegar) se comporta como «llegó»
     function accion(x, sentido) {   // el botón aparte, para la ruta que se está viendo
@@ -372,7 +404,7 @@ const VIAJE = (() => {
         if (boton) boton.focus();
       }
     }
-    const enviar = (id, boton, sentido) => guardar(url, { pais: d.pais.id, ruta: id, ...(sentido ? { sentido } : {}) }, boton, () => enfocarElegida(raiz, id));
+    const enviar = (id, boton, sentido) => guardar(url, camposElegir(d, est, id, sentido), boton, () => enfocarElegida(raiz, id));
     const abandonar = (boton) => guardar(urlVer + "/abandonar", { ruta: d.ruta.id }, boton, (nuevo) => enfocarElegida(raiz, rutaInicial(nuevo)));
     const elige = vacio && !previa;   // `previa` (otro país tras llegar) se comporta como «llegaron»
     function accion(x, sentido) {

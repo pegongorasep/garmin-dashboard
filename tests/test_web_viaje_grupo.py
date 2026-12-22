@@ -13,7 +13,7 @@ from ayudas import csrf_de, liga, post_grupos
 
 D = date
 DIA = lambda n: datetime(2026, 11, n, 18, 0, tzinfo=timezone.utc)   # noqa: E731
-CLAVES = {"estado", "puede_elegir", "pais", "paises", "mapa", "ruta", "km", "pct", "faltan", "textos", "rutas", "personas", "otros", "previa", "pasaporte"}
+CLAVES = {"estado", "puede_elegir", "pais", "paises", "mapa", "ruta", "km", "pct", "faltan", "textos", "rutas", "personas", "otros", "previa", "pasaporte", "version", "puede_version"}
 CLAVES_PERSONA = {"nombre", "color", "km", "pct", "yo"}
 
 
@@ -126,8 +126,9 @@ def test_sin_empezar_lista_blanca_y_puede_elegir(m):
     ids = [r["id"] for r in a["rutas"]]
     assert ids[:3] == ["cancun", "bacalar", "vuelta"] and "progreso" in ids and len(ids) == len(set(ids))   # de grupo y personales, sin repetir
     assert a["textos"]["ritmo"] != b["textos"]["ritmo"]
-    assert set(a["rutas"][0]) == {"id", "nombre", "km", "dato", "dibujo", "paradas", "avance_km", "pct", "hecha", "recomendada", "en_curso", "detalle", "vista", "escenas",
-                                   "escenas_regreso", "regreso_km", "regreso_pct", "sentido", "puede_regreso", "sentidos"}
+    assert set(a["rutas"][0]) == {"id", "nombre", "km", "dato", "dibujo", "paradas", "base", "caminata", "avance_km", "pct", "hecha", "recomendada",
+                                   "en_curso", "detalle", "vista", "escenas", "escenas_regreso", "regreso_km", "regreso_pct", "sentido", "puede_regreso",
+                                   "sentidos", "version", "versiones"}
     assert set(a["rutas"][0]["vista"]) == {"km", "pct", "resumen", "linea", "mini", "mapa_alt", "personas", "otros", "peloton",
                                            "titulo", "pos", "mira", "nombres", "chicos", "sin_dibujo", "datos"}
     assert set(a["rutas"][0]["vista"]["peloton"]) == {"corredores", "mas_mapa", "mas"}

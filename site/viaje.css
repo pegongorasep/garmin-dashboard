@@ -72,6 +72,8 @@
 .v-barra { height: 10px; border-radius: var(--radius-pill); background: var(--grid); overflow: hidden; }
 .v-barra i { display: block; height: 100%; background: var(--accent); border-radius: var(--radius-pill); }
 .v-sec, .v-mini { margin: 0; }
+.v-version { margin: 0; color: var(--ink-2); font-size: 12.5px; min-height: 1.45em; }   /* «<ruta> · versión caminata»; always reserved, so picking a version never changes the height */
+.v-acciones > .segmento { grid-column: 1 / -1; }
 .v-sec { color: var(--ink-2); min-height: 2.9em; }
 .v-mini { color: var(--muted); font-size: 12.5px; min-height: 2.9em; }
 .v-aviso { margin: 0; min-height: 1.5em; color: var(--bad); font-size: 13px; }
@@ -103,8 +105,8 @@
 .v-menu button:hover { background: var(--ring); }
 .v-mas:focus-visible, .v-menu button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 /* Con una sola ruta (en curso) no hay nada que mirar aparte: sin renglones reservados, y el ⋯ comparte la última línea en vez de ocupar otra. */
-.v-cuerpo:has(> .v-paneles[role="group"]) :is(.v-sec, .v-mini) { min-height: 0; }
-.v-cuerpo:has(> .v-paneles[role="group"]) :is(.v-mini, .v-aviso):empty { display: none; }
+.v-cuerpo:has(> .v-paneles[role="group"]) :is(.v-sec, .v-mini, .v-version) { min-height: 0; }
+.v-cuerpo:has(> .v-paneles[role="group"]) :is(.v-mini, .v-aviso, .v-version):empty { display: none; }
 .v-cuerpo:has(> .v-pie):has(> .v-paneles[role="group"]) { position: relative; }
 .v-cuerpo:has(> .v-paneles[role="group"]) > .v-pie { position: absolute; right: var(--space-8); bottom: var(--space-6); margin: 0; }
 .v-cuerpo:has(> .v-pie):has(> .v-paneles[role="group"]) :is(.v-sec, .v-mini, .v-aviso) { padding-right: 44px; }

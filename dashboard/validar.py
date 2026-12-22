@@ -89,11 +89,16 @@ def _llegada_vale(x, estado: str) -> bool:
                     and isinstance(q["titulo"], str) and re.fullmatch(r"#monito/[a-z_]{3,20}", str(q["href"])) is not None for q in x["premios"]))
 
 
+def _version_vale(x: dict) -> bool:
+    """`version` of a Tu viaje card in Hoy: only a walking route has it («<ruta> · versión caminata», a short text)."""
+    return "version" not in x or (isinstance(x["version"], str) and 0 < len(x["version"]) <= 120 and str(x.get("ruta_id", "")).endswith("__caminata"))
+
+
 def _viaje_grupo_vale(x) -> bool:
     """Una tarjeta de `ui.viajes_grupo`: dos formas exactas, sin fechas."""
     tarjeta = {"estado", "grupo_id", "grupo", "ruta_id", "ruta", "sentido", "km", "total", "lugares", "corredores"}
     formas = {"en_camino": tarjeta | {"pct", "falta"}, "llego": tarjeta}
-    if not isinstance(x, dict) or set(x) - {"paso", "zona", "km_antes", "llegada"} != formas.get(str(x.get("estado")), None):
+    if not isinstance(x, dict) or set(x) - {"paso", "zona", "km_antes", "llegada", "version"} != formas.get(str(x.get("estado")), None):
         return False
     if "paso" in x and (x["estado"] != "en_camino" or not (_paso_vale(x["paso"]) or _premio_vale(x["paso"]))):
         return False
@@ -102,7 +107,7 @@ def _viaje_grupo_vale(x) -> bool:
     corredores = x["corredores"]
     if "km_antes" in x and (x["estado"] != "en_camino" or isinstance(x["km_antes"], bool) or not isinstance(x["km_antes"], (int, float)) or not 0 <= x["km_antes"] <= x["km"]):
         return False
-    return (type(x["grupo_id"]) is int and ("zona" not in x or _zona_vale(x["zona"])) and x["sentido"] in ("ida", "regreso") and _lugares_valen(x["lugares"])
+    return (type(x["grupo_id"]) is int and _version_vale(x) and ("zona" not in x or _zona_vale(x["zona"])) and x["sentido"] in ("ida", "regreso") and _lugares_valen(x["lugares"])
             and ("falta" not in x or (isinstance(x["falta"], dict) and set(x["falta"]) == {"lugar", "km"}))
             and isinstance(corredores, list) and len(corredores) <= 12
             and all(isinstance(c, dict) and set(c) - {"reloj", "viste", "mascota"} in ({"foto", "color"}, {"foto", "color", "turno"}) and type(c.get("reloj", False)) is bool and _foto_vale(c["foto"])
@@ -168,11 +173,11 @@ def problemas(datos: dict) -> list:
     if viaje is not None:
         tarjeta = {"estado", "ruta_id", "ruta", "sentido", "km", "total", "lugares", "foto"}
         formas = {"invitar": {"estado", "ocultar"}, "en_camino": tarjeta | {"pct", "falta"}, "llego": tarjeta}
-        if not isinstance(viaje, dict) or set(viaje) - {"reloj", "paso", "viste", "mascota", "zona", "km_antes", "llegada"} != formas.get(viaje.get("estado"), None):
+        if not isinstance(viaje, dict) or set(viaje) - {"reloj", "paso", "viste", "mascota", "zona", "km_antes", "llegada", "version"} != formas.get(viaje.get("estado"), None):
             out.append("ui.viaje no vale")
         elif "lugares" in viaje and not (
                 _lugares_valen(viaje["lugares"]) and _foto_vale(viaje["foto"])
-                and viaje["sentido"] in ("ida", "regreso")
+                and viaje["sentido"] in ("ida", "regreso") and _version_vale(viaje)
                 and ("falta" not in viaje or set(viaje["falta"]) == {"lugar", "km"})
                 and ("zona" not in viaje or _zona_vale(viaje["zona"])) and ("mascota" not in viaje or _mascota_vale(viaje["mascota"]))
                 and ("km_antes" not in viaje or (viaje["estado"] == "en_camino" and _km_antes_vale(viaje["km_antes"], viaje["km"])))

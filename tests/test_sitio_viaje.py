@@ -198,6 +198,42 @@ console.log(JSON.stringify([foto(), el("v-accion").textContent]));
 
 
 @con_node
+def test_el_selector_de_version_cambia_los_km_y_manda_la_ruta_base_con_su_version():
+    r = _pantalla("""
+d.rutas.forEach((x) => { x.base = x.id; x.version = "correr"; x.versiones = {
+  correr: { km: x.km, linea: "linea " + x.km, etiqueta: "", resumen: "0 de " + x.km + " km", pct: 0 },
+  caminar: { km: x.km / 4, linea: "linea " + x.km / 4, etiqueta: x.nombre + " · caminata", resumen: "0 de " + x.km / 4 + " km", pct: 0 } }; });
+d.puede_version = true; d.version = "correr";
+VIAJE.pintar(raiz, d, { csrf: "c" });
+const km = () => raiz.querySelectorAll(".v-num").map((n) => n.textContent);
+const etq = () => raiz.querySelectorAll(".v-version").map((n) => n.textContent);
+const antes = { km: km(), etq: etq(), fotos: foto() };
+const botones = raiz.querySelectorAll("button").filter((b) => b.dataset && ["correr", "caminar"].includes(b.dataset.id));
+botones.find((b) => b.dataset.id === "caminar").toca("click");
+const despues = { km: km(), etq: etq(), fotos: foto() };
+respuesta = d;
+el("v-accion").toca("click");
+espera().then(() => console.log(JSON.stringify({ antes, despues, posts })));
+""", estado="sin_empezar", ruta=None)
+    antes, despues, posts = r["antes"], r["despues"], r["posts"]
+    assert antes["fotos"] == despues["fotos"]   # picking a version never changes what is on the screen's structure
+    assert all(not e for e in antes["etq"]) and all("caminata" in e for e in despues["etq"])
+    assert despues["km"] != antes["km"] and len(despues["km"]) == len(antes["km"])
+    assert posts[0][1]["version"] == "caminar" and posts[0][1]["ruta"] == posts[0][1]["ruta"].replace("__caminata", "")
+
+
+@con_node
+def test_el_sello_de_caminata_tiene_su_color_y_su_marca_y_el_numero_sigue_igual():
+    r = _node("""
+const x = { hecho: true, nombre: "Progreso", dibujo: "", fecha: "1 dic 2026", numero: 2, estado: "hecho" };
+console.log(JSON.stringify([VIAJE.sello(x, 0), VIAJE.sello({ ...x, caminata: true }, 0)]));
+""")
+    corre, camina = r
+    assert "p-camina" not in corre and "var(--ok)" not in corre and "p-camina" in camina and "var(--ok)" in camina
+    assert "×2" in corre and "×2" in camina and "p-caminata" in camina
+
+
+@con_node
 def test_el_corredor_corre_solo_desde_atras_de_lo_ultimo_visto():
     r = _node("""
 console.log(JSON.stringify([[12, 100], [null, 100], [undefined, 100], [100, 100], [120, 5], [-3, 10], [99.99, 100], [0, 8]].map(([g, k]) => VIAJE.desdeDe(g, k))));
