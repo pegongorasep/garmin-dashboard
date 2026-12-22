@@ -151,7 +151,7 @@ SITE = Path(__file__).resolve().parent.parent / "site"
 
 
 def _tarjeta(plan, opciones="{}"):
-    fuente = "".join((SITE / f).read_text(encoding="utf-8") for f in ("base.js", "iconos.js", "componentes.js", "arte.js"))
+    fuente = "".join((SITE / f).read_text(encoding="utf-8") for f in ("base.js", "iconos.js", "componentes.js", "componentes_nav.js", "componentes_datos.js", "componentes_grupo.js", "componentes_chat.js", "arte.js"))
     extra = """
 Object.assign(TEXTOS, { "sitio.plan.aria": "S{n}{act}" });
 Nodo.prototype.querySelectorAll = () => [];

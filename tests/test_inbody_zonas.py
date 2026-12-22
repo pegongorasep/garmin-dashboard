@@ -65,7 +65,7 @@ def test_historial_de_inbody_en_un_renglon():
 
 
 def _node(js):
-    fuente = "".join((SITE / f).read_text(encoding="utf-8") for f in ("base.js", "iconos.js", "componentes.js"))
+    fuente = "".join((SITE / f).read_text(encoding="utf-8") for f in ("base.js", "iconos.js", "componentes.js", "componentes_nav.js", "componentes_datos.js", "componentes_grupo.js", "componentes_chat.js"))
     return fuente + js
 
 

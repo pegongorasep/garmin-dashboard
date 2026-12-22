@@ -31,7 +31,7 @@ const todos = (n) => [n, ...(n.hijos || []).flatMap(todos)];
 
 
 def _node(js):
-    fuente = "".join((SITE / f).read_text(encoding="utf-8") for f in ("base.js", "iconos.js", "componentes.js", "arte.js"))
+    fuente = "".join((SITE / f).read_text(encoding="utf-8") for f in ("base.js", "iconos.js", "componentes.js", "componentes_nav.js", "componentes_datos.js", "componentes_grupo.js", "componentes_chat.js", "arte.js"))
     return json.loads(subprocess.run(["node"], input=DOM + fuente + js, capture_output=True, text=True, check=True).stdout)
 
 

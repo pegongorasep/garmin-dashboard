@@ -30,7 +30,7 @@ const tarjetaDe = (tipo, extra = {}) => CELEBRA.tarjeta({ titulo: "T " + tipo, l
 
 
 def _node(js):
-    fuente = "".join((SITE / f).read_text(encoding="utf-8") for f in ("base.js", "iconos.js", "componentes.js", "celebraciones.js"))
+    fuente = "".join((SITE / f).read_text(encoding="utf-8") for f in ("base.js", "iconos.js", "componentes.js", "componentes_nav.js", "componentes_datos.js", "componentes_grupo.js", "componentes_chat.js", "celebraciones.js"))
     return json.loads(subprocess.run(["node"], input=DOM + fuente + RELOJ + js, capture_output=True, text=True, check=True).stdout)
 
 
@@ -199,7 +199,7 @@ console.log(JSON.stringify([lig(t), lig(sin)]));
 
 def _node_real(js):
     """Like `_node` but with the real vestuario.js + corredor.js loaded before the scenes (no stub monito)."""
-    fuente = "".join((SITE / f).read_text(encoding="utf-8") for f in ("base.js", "iconos.js", "componentes.js", "vestuario.js", "corredor.js", "celebraciones.js"))
+    fuente = "".join((SITE / f).read_text(encoding="utf-8") for f in ("base.js", "iconos.js", "componentes.js", "componentes_nav.js", "componentes_datos.js", "componentes_grupo.js", "componentes_chat.js", "vestuario.js", "corredor.js", "celebraciones.js"))
     pre = "Nodo.prototype.appendChild = function (x) { x.padre = this; this.hijos.push(x); return x; };\n"
     r = subprocess.run(["node"], input=DOM + pre + fuente + RELOJ + js, capture_output=True, text=True)
     assert r.returncode == 0, r.stderr[-1500:]

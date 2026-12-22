@@ -125,7 +125,7 @@ def test_el_nombre_es_texto_nunca_html_y_sin_la_clave_no_hay_nada():
     assert sucio in r["texto"]   # llega como nodo de texto, no se interpreta
     assert pintar(None) is None
     assert pintar({"fecha": "2027-01-10"}) is None   # datos a medias
-    src = (SITE / "app.js").read_text(encoding="utf-8") + (SITE / "componentes.js").read_text(encoding="utf-8")
+    src = (SITE / "app.js").read_text(encoding="utf-8") + "".join((SITE / f"componentes{part}.js").read_text(encoding="utf-8") for part in ("", "_nav", "_datos", "_grupo", "_chat"))
     assert "innerHTML" not in src[src.index("const cuentaRegresiva"):src.index("const cuentaRegresiva") + 900]
 
 

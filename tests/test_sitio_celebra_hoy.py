@@ -45,7 +45,7 @@ const paso = (cosa, extra = {}) => ({ cosa, nombre: "Hamaca " + cosa, dato: "Dat
 
 
 def _node(js):
-    fuente = "".join((SITE / f).read_text(encoding="utf-8") for f in ("base.js", "iconos.js", "componentes.js", "celebraciones.js", "celebra_hoy.js"))
+    fuente = "".join((SITE / f).read_text(encoding="utf-8") for f in ("base.js", "iconos.js", "componentes.js", "componentes_nav.js", "componentes_datos.js", "componentes_grupo.js", "componentes_chat.js", "celebraciones.js", "celebra_hoy.js"))
     r = subprocess.run(["node"], input=DOM + fuente + RELOJ + TELEFONO + js, capture_output=True, text=True)
     assert r.returncode == 0, r.stderr[-1500:]
     return json.loads(r.stdout)
@@ -297,7 +297,7 @@ def test_textos_nuevos_y_lo_anterior_ya_no_esta():
     for ruta in ("app.js", "componentes.js", "componentes.css", "catalogo.js"):
         texto = (SITE / ruta).read_text(encoding="utf-8")
         assert not re.search(r"sesionCumplida|semanaVista|semana-vista|animar\.logro|logro:|logro-onda|logro-marca|logroDemo", texto), ruta
-    assert "unaVez" in (SITE / "componentes.js").read_text(encoding="utf-8")
+    assert "unaVez" in "".join((SITE / f"componentes{part}.js").read_text(encoding="utf-8") for part in ("", "_nav", "_datos", "_grupo", "_chat"))
 
 
 # --- InBody en Cuerpo ---

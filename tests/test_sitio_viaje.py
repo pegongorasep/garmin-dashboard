@@ -25,7 +25,7 @@ const guardado = () => (localStorage.getItem("viaje-sellos-7") === null ? null :
 
 
 def _node(js):
-    fuente = "".join((SITE / f).read_text(encoding="utf-8") for f in ("base.js", "iconos.js", "componentes.js", "viaje_dibujos.js", "viaje_mapa.js", "viaje_pasaporte.js", "viaje.js"))
+    fuente = "".join((SITE / f).read_text(encoding="utf-8") for f in ("base.js", "iconos.js", "componentes.js", "componentes_nav.js", "componentes_datos.js", "componentes_grupo.js", "componentes_chat.js", "viaje_dibujos.js", "viaje_mapa.js", "viaje_pasaporte.js", "viaje.js"))
     # por la entrada estándar: como argumento, en Linux no cabe más de 128 KB
     r = subprocess.run(["node", "-"], input=DOM + fuente + TELEFONO + js, capture_output=True, text=True)
     assert r.returncode == 0, r.stderr[-1500:]
@@ -375,7 +375,7 @@ const titulo = () => dialogo().attrs["aria-label"].split(".").at(-1);
 
 
 def _reproductor(js):
-    fuente = "".join((SITE / f).read_text(encoding="utf-8") for f in ("base.js", "iconos.js", "componentes.js", "corredor.js", "escenas.js"))
+    fuente = "".join((SITE / f).read_text(encoding="utf-8") for f in ("base.js", "iconos.js", "componentes.js", "componentes_nav.js", "componentes_datos.js", "componentes_grupo.js", "componentes_chat.js", "corredor.js", "escenas.js"))
     r = subprocess.run(["node", "-"], input=DOM + fuente + TELEFONO.split("T = ")[0] + PANTALLA + REPRODUCTOR + js, capture_output=True, text=True)
     assert r.returncode == 0, r.stderr[-1500:]
     return json.loads(r.stdout)

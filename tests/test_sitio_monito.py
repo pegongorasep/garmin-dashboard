@@ -33,7 +33,7 @@ def test_las_tarjetas_chicas_de_hoy_no_traen_mi_monito():
 
 
 def test_elegir_con_el_dedo_no_regresa_el_foco_al_monito():
-    js = (SITE / "componentes.js").read_text(encoding="utf-8")
+    js = "".join((SITE / f"componentes{part}.js").read_text(encoding="utf-8") for part in ("", "_nav", "_datos", "_grupo", "_chat"))
     assert "cerrar(ev.detail === 0)" in js   # con teclado sí regresa; con el dedo salía un rectángulo alrededor del monito
     assert ".v-yo { cursor: pointer; outline: none; }" in (SITE / "viaje.css").read_text(encoding="utf-8")
 
@@ -87,7 +87,7 @@ def test_tu_monito_abre_un_menu_chico_en_el_mapa_y_la_liga_usa_el_acento():
 
 
 def test_menu_chico_es_un_componente_del_sistema_y_esta_en_diseno():
-    js = (SITE / "componentes.js").read_text(encoding="utf-8")
+    js = "".join((SITE / f"componentes{part}.js").read_text(encoding="utf-8") for part in ("", "_nav", "_datos", "_grupo", "_chat"))
     assert "const menuChico" in js and "menuChico," in js and 'role: "menu"' in js and '"Escape"' in js and '"scroll"' in js
     css = (SITE / "componentes.css").read_text(encoding="utf-8")
     regla = [r for r in css.splitlines() if r.startswith(".mchico {")][0]
