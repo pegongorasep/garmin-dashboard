@@ -59,7 +59,8 @@ def _ruta(r: dict) -> dict:
 
 def _mapa(pais: dict) -> dict:
     return {"inicio": {k: pais["inicio"][k] for k in ("nombre", "nombre_en", "lon", "lat", "dibujo")},   # sin el id del lugar
-            "costa": pais["costa"], "agua": pais["agua"], "isla": pais["isla"], "deco": pais["deco"], "mar": pais["mar"]}
+            "costa": pais["costa"], "agua": pais["agua"], "isla": pais["isla"], "deco": pais["deco"], "mar": pais["mar"],
+            "land_beyond": pais["land_beyond"]}
 
 
 def _fecha(request: Request, d: date) -> str:

@@ -284,7 +284,7 @@ def test_sin_empezar_lista_blanca_exacta_y_sin_datos_privados(web_ctx):
     assert {x["id"] for x in d["rutas"]} == {"progreso", "izamal", "chichen", "campeche", "cancun"}
     assert all(set(x) == CLAVES_FILA for x in d["rutas"])
     assert all(set(x) == {"nombre", "lon", "lat", "km", "dibujo"} for x in d["rutas"][0]["paradas"])
-    assert set(d["mapa"]) == {"inicio", "costa", "agua", "isla", "deco", "mar"} and d["recomendada"] in {x["id"] for x in d["rutas"]}
+    assert set(d["mapa"]) == {"inicio", "costa", "agua", "isla", "deco", "mar", "land_beyond"} and d["recomendada"] in {x["id"] for x in d["rutas"]}
     texto = r.text
     assert not re.search(r"\d{4}-\d{2}-\d{2}", texto) and "secreto" not in texto and "activityName" not in texto
     assert sum(x["recomendada"] for x in d["rutas"]) == 1

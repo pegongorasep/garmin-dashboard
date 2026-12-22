@@ -72,6 +72,8 @@ def validar(crudo: dict, pais: str) -> dict:
            "costa": [[float(x), float(y)] for x, y in crudo.get("costa") or []],
            "agua": [[float(x), float(y)] for x, y in crudo["agua"]] if crudo.get("agua") else None,
            "isla": list(crudo["isla"]) if crudo.get("isla") else None,
+           # land outside the photo's coast, so that the explorer does not show sea where the country goes on
+           "land_beyond": [[[float(x), float(y)] for x, y in polygon] for polygon in crudo.get("land_beyond") or []],
            "deco": list(crudo.get("deco") or []), "mar": list(crudo.get("mar") or [])}
     tipo = crudo.get("tipo", "region")
     if tipo not in TIPOS:

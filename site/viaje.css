@@ -33,7 +33,7 @@
 .v-lbl.v-tap.v-ver { display: inline; }
 .v-mapa.v-pan svg { cursor: grab; touch-action: none; user-select: none; }
 .v-mapa.v-pan-x svg { touch-action: pan-y; }   /* solo de lado: el scroll vertical de la página sigue */
-.v-mapa > .v-cerca { position: absolute; bottom: var(--space-8); right: var(--space-8); min-width: 7.5em; min-height: 44px; padding: 0 var(--space-12);
+.v-mapa > .v-cerca { position: absolute; bottom: var(--space-8); left: var(--space-8); min-width: 7.5em; min-height: 44px; padding: 0 var(--space-12);
   background: var(--surface); color: var(--ink); border: 0; border-radius: var(--radius-pill); box-shadow: var(--shadow-card); font: 600 12.5px/44px var(--font-sans); cursor: pointer; }
 .v-mapa > .v-cerca:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
@@ -250,3 +250,35 @@
 @keyframes v-yo-pulso { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.45); } }
 .v-yo { cursor: pointer; outline: none; }
 .v-yo:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+/* «Explore», always at the bottom right of the photo. */
+.v-mapa > .v-explorar { position: absolute; right: var(--space-8); bottom: var(--space-8); min-height: 44px; padding: 0 var(--space-12);
+  background: var(--surface); color: var(--ink); border: 0; border-radius: var(--radius-pill); box-shadow: var(--shadow-card);
+  font: 600 12.5px/44px var(--font-sans); cursor: pointer; }
+.v-mapa > .v-explorar:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.v-mapa:has(> .v-explorar) .v-paso { bottom: calc(44px + 2 * var(--space-8)); }
+
+/* The explorer: a full-screen dialog. `.mx-pin` groups keep their size on screen through --map-k; the camera only changes it. */
+html.mx-open { overflow: hidden; }
+.mx-dialog { position: fixed; inset: 0; width: 100%; height: 100%; height: 100dvh; max-width: none; max-height: none; margin: 0;
+  padding: 0; border: 0; overflow: hidden; background: var(--viaje-mar); color: var(--ink); touch-action: none; overscroll-behavior: contain; }
+.mx-map { width: 100%; height: 100%; }
+.mx-map > svg { display: block; width: 100%; height: 100%; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
+.mx-map { --map-k: 1; }
+.mx-pin { --map-x: 0px; --map-y: 0px; transform: translate(var(--map-x), var(--map-y)) scale(var(--map-k, 1)); }
+.mx-lines path { vector-effect: non-scaling-stroke; }
+.mx-lines circle { r: calc(4px * var(--map-k, 1)); }   /* the joints between the colors of a group */
+.mx-map svg[data-level="1"] .mx-l2, .mx-map svg[data-level="1"] .mx-l3, .mx-map svg[data-level="2"] .mx-l3 { display: none; }
+.mx-map [data-place] { cursor: pointer; outline: none; }
+.mx-map [data-place]:focus-visible .v-punto { stroke: var(--focus); stroke-width: 4px; }
+.mx-name.mx-off { display: none; }
+.mx-name.mx-off.mx-peek { display: inline; }
+.mx-btn { position: absolute; right: var(--space-12); display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0;
+  border-radius: var(--radius-pill); background: var(--surface); color: var(--ink); box-shadow: var(--shadow-card);
+  font: 600 22px/1 var(--font-sans); cursor: pointer; }
+.mx-btn svg { width: 22px; height: 22px; }
+.mx-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.mx-close { top: calc(var(--space-12) + env(safe-area-inset-top)); }
+.mx-me { bottom: calc(var(--space-16) + env(safe-area-inset-bottom)); }
+.mx-out { bottom: calc(var(--space-16) + 52px + env(safe-area-inset-bottom)); }
+.mx-in { bottom: calc(var(--space-16) + 104px + env(safe-area-inset-bottom)); }

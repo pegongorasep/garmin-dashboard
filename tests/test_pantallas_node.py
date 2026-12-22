@@ -96,9 +96,9 @@ class Mundo:
         return out
 
 
-def pintar(respuestas, rutas, espera=None, espera_no=None, cuenta=None):
+def pintar(respuestas, rutas, espera=None, espera_no=None, cuenta=None, tocar=None):
     """Corre el sitio en node con esas respuestas y recorre `rutas`; devuelve lo que vio (errores, pantallas, GET sin respuesta)."""
-    entrada = {"respuestas": respuestas, "rutas": rutas, "espera": espera or {}, "esperaNo": espera_no or {}, "cuenta": cuenta or {}, "idioma": "es-MX",
+    entrada = {"respuestas": respuestas, "rutas": rutas, "espera": espera or {}, "esperaNo": espera_no or {}, "cuenta": cuenta or {}, "tocar": tocar or {}, "idioma": "es-MX",
                "i18n": {i: json.loads((SITE / "i18n" / f"{i}.json").read_text(encoding="utf-8")) for i in ("es", "en")}}
     r = subprocess.run(["node", str(DOM)], input=json.dumps(entrada), capture_output=True, text=True, timeout=60, cwd=str(SITE.parent))
     assert r.returncode == 0, r.stderr[-2000:]
@@ -301,8 +301,16 @@ def test_cada_pantalla_se_pinta_con_datos_reales(web_ctx, caso):
     if caso == "d_grupo_con_viaje":   # V4: dentro del grupo ya no hay Grupo | Chat; el chat completo tampoco lo lleva
         no = {f"#juntos/{m.gid}/chat": {"segmento": ".segmento.dos"}}
     cuenta = {r: {"pastillas": ".selector-grupos .sg-tarjeta", "grupos": ".sn-viaje .chat-chico", "g2": f'.selector-grupos .sg-tarjeta[data-id="{m.g2}"][aria-selected="true"]', "g1": f'.selector-grupos .sg-tarjeta[data-id="{m.g1}"][aria-selected="true"]', "desp": ".sn-viaje .sn-panel", "abiertos": ".sn-viaje .sn-panel.sn-abierto", "ver_grupo": 'a[href^="#juntos/"]:not([href*="/chat"]):not([href*="/viaje"]):not([href*="/corridas"]):not([href*="persona"])', "miembros": ".sn-viaje .sn-panel .gm-uno", "ver": ".sn-viaje .chat-chico .chc-ver[aria-expanded=false]", "caras": ".sn-viaje .viaje-ruta .v-corredor"} for r in rutas} if caso == "k_pastillas" else None
-    res = pintar(m.capturar(cl), rutas, espera, no, cuenta)
+    tocar = None
+    if caso in ("c_viaje_personal", "d_grupo_con_viaje"):   # the explorer opens from the photo of the personal and the group map
+        ruta = "#progreso/viaje" if caso == "c_viaje_personal" else f"#juntos/{m.gid}/viaje"
+        tocar = {ruta: "#v-explorar"}
+        cuenta = {ruta: {"map": "dialog.mx-dialog .mx-map svg", "buttons": "dialog.mx-dialog .mx-btn"}}
+    res = pintar(m.capturar(cl), rutas, espera, no, cuenta, tocar)
     exigir(res, rutas)
+    if tocar:
+        opened = next(p["cuenta"] for p in res["pantallas"] if p["ruta"] in tocar)
+        assert opened == {"map": 1, "buttons": 4}, opened   # the harness does not parse innerHTML: the map itself is tested apart
     if caso == "d_grupo_con_viaje":
         assert not any(v for p in res["pantallas"] for v in p["hayNo"].values()), res["pantallas"]
     if caso == "i_barra_viajes":

@@ -282,7 +282,8 @@ const VIAJE_MAPA = (() => {
     const top = 60 * k;
     const corners = [["ai", margin, view.h - margin - height], ["ad", view.w - margin - width, view.h - margin - height],
       ["si", margin, top], ["sd", view.w - margin - width, top]];
-    const boxes = corners.filter(([id]) => id !== sin).map(([id, x0, y0]) => (
+    const taken = [].concat(sin || []);   // corners other buttons hold
+    const boxes = corners.filter(([id]) => !taken.includes(id)).map(([id, x0, y0]) => (
       { id, x0: view.x + x0, y0: view.y + y0, x1: view.x + x0 + width, y1: view.y + y0 + height }));
     const weight = (box) => {
       const onRunners = cuerpo && chocan(box, cuerpo) ? 1000 : 0;
@@ -291,6 +292,14 @@ const VIAJE_MAPA = (() => {
       return onRunners + 10 * places.length + line.length;
     };
     return boxes.reduce((best, box) => (weight(box) < weight(best) ? box : best));
+  }
+
+  /** What the «Explore» button takes at the bottom right; `k` = map units per screen px. */
+  function exploreArea(vb, k) {
+    const view = vb || { x: 0, y: 0, w: W, h: H };
+    const right = view.x + view.w;
+    const bottom = view.y + view.h;
+    return { x0: right - 112 * k, x1: right, y0: bottom - 56 * k, y1: bottom };
   }
 
   // ── the map in SVG ──
@@ -408,7 +417,7 @@ const VIAJE_MAPA = (() => {
 
   /** The places of the map: each one with its dot, its drawing and its name. The name looks for a spot that does not clash with another
    *  one. `add(...)` returns the SVG of a place; `blocks` collects what names and drawings take, so no decoration goes under them. */
-  function createPlaces({ todo, z, u, geo, names, freeTop, cuerpo, repeatBox, point }) {
+  function createPlaces({ todo, z, u, geo, names, freeTop, cuerpo, repeatBox, point, exploreBox }) {
     const boxes = [];   // what names and place dots take: [center x, y, width, weight]
     const blocks = [];
     const seen = new Set();
@@ -434,7 +443,7 @@ const VIAJE_MAPA = (() => {
 
     /** The first spot without clashes; if none, the one clear of the runners that overlaps least (covering another name weighs more). */
     function bestSpot(spots, width) {
-      const covered = [cuerpo, repeatBox, point];
+      const covered = [cuerpo, repeatBox, point, exploreBox];
       const free = ([m, o]) => {
         const box = { x0: m - width / 2, x1: m + width / 2, y0: o - units(10), y1: o + units(3) };
         return o > Math.max(10, freeTop + units(12)) && o < H - 6 && !covered.some((b) => b && chocan(b, box));
@@ -564,7 +573,9 @@ const VIAJE_MAPA = (() => {
     const head = `<svg viewBox="${viewBox}" role="img" aria-label="${esc(alt)}">` + landSVG(mp, pr, coast, water, u);
     let over = routesSVG({ d, rs, cams, todo, u });
     if (C) over += `<g class="v-hecho">${hechoSVG(C, km, tramos, u)}</g>`;
-    const places = createPlaces({ todo, z, u, geo, names, freeTop, cuerpo, repeatBox, point });
+    const exploreBox = geo.explore ? exploreArea(vb, geo.explore) : null;
+    geo.exploreBox = exploreBox;
+    const places = createPlaces({ todo, z, u, geo, names, freeTop, cuerpo, repeatBox, point, exploreBox });
     over += placesSVG({ places, ini, rs, cams, km, todo, reg });
 
     // decorations: only the ones that end up under nothing
@@ -706,6 +717,7 @@ const VIAJE_MAPA = (() => {
     // what the runners take from their feet, and the spot where they end up still (null = above, hiding what they cover)
     const size = { ...o.cuerpo, y0: o.cuerpo.y0 + raise, y1: o.cuerpo.y1 + raise };
     const obstacles = placeObstacles(places, u);
+    if (o.exploreBox) obstacles.push(o.exploreBox);
     if (o.vb && o.vb.bt) obstacles.push({ x0: o.vb.x, x1: o.vb.x + o.vb.w, y0: o.vb.y - 1000, y1: o.vb.y + o.vb.bt });   // below the chips
     const spot = lugarLibre(C.en(km).q, size, raise, obstacles, o.muestras || [], u, o.vb || null);
     if (spot && o.rep && o.cam && mapa.querySelectorAll) moveRepeatButtons(mapa, o.rep, o.cam, ocupa([spot.x, spot.y], size));
@@ -994,6 +1006,6 @@ const VIAJE_MAPA = (() => {
   });
 
   // used by viaje_pasaporte.js and viaje.js
-  return { W, arrastre, camino, cuerpoDe, deSentido, desdeDe, esc, leerKm, llaveKm, lugarLibre, mapaSVG, piesDe, ponerCorredor,
-    ponerVB, rutaAlReves, soltarCorredor, suave, toqueNombre, zoomDe };
+  return { W, arrastre, DECO, alReves, azar, camino, cat, cuerpoDe, dd, deSentido, dentro, desdeDe, esc, hechoSVG, leerKm, llaveKm,
+    lugarLibre, mapaSVG, piesDe, ponerCorredor, ponerVB, rutaAlReves, soltarCorredor, suave, toqueNombre, zoomDe };
 })();

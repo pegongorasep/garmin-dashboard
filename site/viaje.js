@@ -10,6 +10,21 @@ const VIAJE = (() => {
   const svgDib = (nombre) => { const e = h("span", { class: "v-dib", "aria-hidden": "true" }); e.innerHTML = `<svg viewBox="-30 -52 60 60" focusable="false">${dib(nombre)}</svg>`; return e; };
   const enlazar = (cb) => (ev) => { ev.preventDefault(); cb(); };
 
+  /** A tap on empty map opens the explorer: not a drag, nor a tap on a place or a runner, nor one that only closes a balloon or a menu. */
+  function tapOpens(svg, openExplorer) {
+    let pressed = null;
+    svg.addEventListener("pointerdown", (e) => {
+      const busy = !!document.querySelector(".mchico, .vr-globo-lugar:not(.vr-globo-fuera)");
+      pressed = busy ? null : { x: e.clientX, y: e.clientY };
+    });
+    svg.addEventListener("click", (e) => {
+      const from = pressed;
+      pressed = null;
+      if (!from || Math.hypot(e.clientX - from.x, e.clientY - from.y) > 6) return;
+      if (e.target && e.target.closest && !e.target.closest(".v-lugar, .v-yo")) openExplorer();
+    });
+  }
+
   /** Lo que comparten Tu viaje y el del grupo. */
   async function pedirViaje(url, csrf, campos) {   // POST de «elegir» o «abandonar»; devuelve la respuesta nueva o lanza Error("<estado>")
     const resp = await fetchRed(url, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" },
@@ -132,7 +147,9 @@ const VIAJE = (() => {
       // mapa grande con muchos pueblos: Python dice qué lugares llevan nombre y si abre acercado; aquí solo se acerca (viewBox) o se ve todo
       const cerca = v.cerca && !mira.todo ? v.cerca : null, zz = cerca ? zoomDe(d, x, cerca.ancho_km) : 1, acerca = !!cerca && zz > 1.2 && !mira.lejos, zk = acerca ? zz : 1;
       const geo = van && van.lista.length ? { cuerpo: cuerpoDe(van.lista.length, van.resto, van.k / zk) } : {};
-      Object.assign(geo, { z: zk, eje: cerca && cerca.eje, lejos: !!cerca && !acerca, nombres: !mira.todo && v.nombres ? v.nombres : null, sin: !!cerca && zz > 1.2 ? "ad" : null,
+      const explorable = !tapa && typeof MAPA_EXPLORAR !== "undefined";
+      if (explorable) geo.explore = W / (mapa.clientWidth || 288) / zk;   // map units per px: names keep clear of the button
+      Object.assign(geo, { z: zk, eje: cerca && cerca.eje, lejos: !!cerca && !acerca, nombres: !mira.todo && v.nombres ? v.nombres : null, sin: [...(explorable ? ["ad"] : []), ...(!!cerca && zz > 1.2 ? [explorable ? "ai" : "ad"] : [])],
         franja: acerca ? 58 / (mapa.clientWidth || 288) : 0 });   // 58 px: los chips (8 + 44) y un respiro
       const tramos = !mira.todo && o.tramos ? o.tramos(x) : null;
       const reps = o.repetir && !mira.todo ? botonesRepetir(lx, (t, b) => o.repetir(t, lx, b)) : [];
@@ -159,14 +176,24 @@ const VIAJE = (() => {
           T(acerca ? "sitio.viaje.cerca_todo" : "sitio.viaje.cerca_acercar")));
       }
       if (geo.esquina) mapa.append(h("div", { class: "v-rep en-" + geo.esquina }, reps));
+      if (explorable) {
+        mapa.append(h("button", { type: "button", id: "v-explorar", class: "v-explorar", onclick: explorar }, T("sitio.viaje.explorar")));
+        if (svg && svg.addEventListener) tapOpens(svg, explorar);
+      }
       if (tapa) mapa.append(o.llegada(reps));
       // solo corre (y recuerda) el mapa de la ruta en curso o recién terminada; mientras sale la escena de salida, espera quieto
       const recuerda = (corre || (solo && !(sola && sola.tipo === "salida"))) && d.ruta && x.id === d.ruta.id;
       const alMeta = corre ? () => sola.lanzar(cierraSola) : null;
       // en el regreso el camino y los lugares van al revés: el corredor sale del destino y mira hacia donde avanza sobre la curva
-      if (geo.cuerpo) ponerCorredor(mapa, { ...van, k: van.k / zk, u: 1 / zk, sigue: geo.sigue, vb: geo.vb, C: geo.C, muestras: geo.muestras, rep: geo.rep, cam: geo.cam, cuerpo: geo.cuerpo, mio: puedeMonito(d) ? d.pais.id : null, ruta: reg ? rutaAlReves(x, d.mapa.inicio) : x, km: v.km, tramos, paso: o.paso,
+      if (geo.cuerpo) ponerCorredor(mapa, { ...van, k: van.k / zk, u: 1 / zk, sigue: geo.sigue, vb: geo.vb, C: geo.C, muestras: geo.muestras, rep: geo.rep, cam: geo.cam, cuerpo: geo.cuerpo, exploreBox: geo.exploreBox, mio: puedeMonito(d) ? d.pais.id : null, ruta: reg ? rutaAlReves(x, d.mapa.inicio) : x, km: v.km, tramos, paso: o.paso,
         llave: recuerda ? llaveKm(o.quien, x.id, x.sentido) : null, alMeta });
       else if (corre) mapa.parar = cuandoSeVea(mapa, alMeta);
+    }
+    /** The full-screen map of the whole country, with the route looked at. */
+    function explorar() {
+      const x = elegida();
+      MAPA_EXPLORAR.open({ d, ruta: x, km: x.vista.km, corredores: o.corredores && typeof CORREDOR !== "undefined" ? o.corredores(x) : null,
+        tramos: o.tramos ? o.tramos(x) : null, opener: () => mapa.querySelector("#v-explorar") });
     }
     function cierraSola() {   // se repinta el mapa: queda la pantalla de «llegaste» o el corredor sale desde lo último visto
       if (mapa.isConnected === false) return;
