@@ -868,6 +868,8 @@ html:not(.js) dialog.dialogo-autorizar:not([open]) { display: none; }
 .cel-fila { display: flex; align-items: center; justify-content: center; gap: var(--space-8); text-align: left; }
 .cel-ico { flex: none; width: 1.6em; height: 1.6em; }
 .cel-ico svg { display: block; width: 100%; height: 100%; }
+.cel-ico.sello { width: 2.6em; height: 2.6em; }
+.cel-ver { flex: none; color: var(--accent); }   /* the «Ver» button of a row: always visible with its row */
 .cel-otra { color: var(--accent); }
 .cel-liga { color: var(--accent); }
 @media (prefers-reduced-motion: no-preference) {

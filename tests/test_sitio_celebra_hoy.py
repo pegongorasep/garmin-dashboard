@@ -403,7 +403,7 @@ console.log(JSON.stringify([solo_hoy, tarjetas().length, tarjetasC().length]));
 def test_viajes_el_contenido_una_o_varias_cosas_grupo_premio_y_lo_ya_visto():
     r = _node("""
 const it = (p, extra = {}) => ({ paso: p, zona: "yucatan", fuente: { viste: ["a"], foto: null, reloj: false }, ...extra });
-const c = (items, vistos) => { const r = CELEBRA_HOY.contenidoViajes(items, vistos); return r && { escena: r.escena, titulo: r.titulo, lineas: r.lineas, filas: r.filas, liga: r.liga, marcas: r.marcas, datos: r.datos }; };
+const c = (items, vistos, llegadas) => { const r = CELEBRA_HOY.contenidoViajes(items, vistos, llegadas); return r && { escena: r.escena, titulo: r.titulo, lineas: r.lineas, filas: r.filas, liga: r.liga, marcas: r.marcas, datos: r.datos }; };
 const premio = { cosa: "premio_yucatan_baile1", titulo: "Baile 1", dato: "Bailaste", zona: "holanda", nuevo: true };
 console.log(JSON.stringify([
   c([]), c([it(paso("a", { nuevo: undefined }))]),                                // nada / no `nuevo`
@@ -416,16 +416,16 @@ console.log(JSON.stringify([
 """)
     nada, no_nuevo, una, grupo, varias, filtrada, vista, premio = r
     assert nada is None and no_nuevo is None and vista is None
-    assert una == {"escena": "cosa", "titulo": 't_cosa{"nombre":"Hamaca a"}', "lineas": ["Dato a"], "filas": [{"id": "a", "texto": "Hamaca a · Valladolid"}],
-                   "liga": {"texto": "ver_monito", "href": "#monito/yucatan"}, "marcas": {"a": 1},
+    assert una == {"escena": "cosa", "titulo": 't_cosa{"nombre":"Hamaca a"}', "lineas": ["Dato a"], "filas": [{"id": "a", "texto": "Hamaca a · Valladolid", "href": "#monito/yucatan", "ver": "ver"}],
+                   "marcas": {"a": 1},
                    "datos": {"nuevas": ["a"], "nombres": ["Hamaca a"], "viste": ["a"], "foto": None, "reloj": False}}
-    assert grupo["filas"] == [{"id": "a", "texto": "Hamaca a · Valladolid · Los del domingo"}] and grupo["lineas"] == ["Dato a"]
+    assert [f["texto"] for f in grupo["filas"]] == ["Hamaca a · Valladolid · Los del domingo"] and grupo["lineas"] == ["Dato a"]
     assert varias["titulo"] == 't_cosas{"n":4}' and varias["marcas"] == {"a": 1, "b": 1, "c": 1, "d": 1} and varias["datos"]["nuevas"] == ["a", "b", "c", "d"]
     assert varias["lineas"] == []   # the dato only with one thing
     assert [f["texto"] for f in varias["filas"]] == ["Hamaca a · Valladolid", "Hamaca b · Valladolid · G", "Hamaca c · Tizimín", "Hamaca d · Valladolid"]   # one row per thing (a repeated one once)
     assert varias["datos"]["nombres"] == ["Hamaca a", "Hamaca b", "Hamaca c", "Hamaca d"]
     assert filtrada["titulo"] == 't_cosa{"nombre":"Hamaca b"}' and filtrada["marcas"] == {"b": 1}
-    assert premio["titulo"] == 't_cosa{"nombre":"Baile 1"}' and premio["lineas"] == ["Bailaste"] and premio["filas"] == [{"id": "premio_yucatan_baile1", "texto": "Baile 1"}] and premio["liga"]["href"] == "#monito/holanda"
+    assert premio["titulo"] == 't_cosa{"nombre":"Baile 1"}' and premio["lineas"] == ["Bailaste"] and premio["filas"] == [{"id": "premio_yucatan_baile1", "texto": "Baile 1", "href": "#monito/holanda", "ver": "ver"}]
 
 
 @con_node
@@ -570,3 +570,64 @@ llave = null; const sinLlave = CELEBRA_HOY.llegadaSinVer(ll("p-progreso-ida-3"))
 console.log(JSON.stringify({ antes, vista, repetida, sin, sinLeer, sinLlave }));
 """)
     assert r == {"antes": True, "vista": False, "repetida": True, "sin": False, "sinLeer": False, "sinLlave": False}
+
+
+LL = """
+const sello = (id) => ({ id, ruta: "progreso", nombre: "Progreso", hecho: true });
+const ll = (n, extra = {}) => ({ id: `p-progreso-ida-${n}`, ruta: "Progreso", ruta_id: "progreso", sentido: "ida", veces: n, sello: sello("yucatan/progreso/p"), href_pasaporte: "#viaje/mio/pasaporte", premios: [], ...extra });
+const el = (l, extra = {}) => ({ llegada: l, fuente: { viste: ["a"], foto: null, reloj: false }, ...extra });
+const it = (p) => ({ paso: p, zona: "yucatan", fuente: { viste: [], foto: null, reloj: false } });
+"""
+
+
+@con_node
+def test_viajes_la_llegada_titulo_sello_premios_botones_y_repetir():
+    r = _node(LL + """
+const c = (items, vistos, llegadas) => CELEBRA_HOY.contenidoViajes(items, vistos, llegadas);
+const premio = { clave: "baile1", titulo: "Baile 1", href: "#monito/yucatan" };
+const prim = c([], {}, [el(ll(1, { premios: [premio] }))]);
+const otra = c([], {}, [el(ll(3))]);
+const vista = c([], { "p-progreso-ida-1": 1 }, [el(ll(1))]), repetida = c([], { "p-progreso-ida-1": 1 }, [el(ll(2))]);
+// the same prize as a «new thing» row (premio_yucatan_baile1) shows once, with the arrival
+const igual = c([it({ cosa: "premio_yucatan_baile1", titulo: "Baile 1", dato: "x", zona: "yucatan", nuevo: true })], {}, [el(ll(1, { premios: [premio] }))]);
+const cosa = c([it({ cosa: "a", nombre: "Hamaca", dato: "d", lugar: "Valladolid", nuevo: true })], {}, [el(ll(1))]);
+const grupo = c([], {}, [el(ll(1), { grupo: "Los del domingo" })]);
+console.log(JSON.stringify({ prim, otra: otra.titulo, vista, repetida: repetida.titulo, igual: igual.filas.map((f) => f.id), igualMarcas: Object.keys(igual.marcas).sort(),
+  cosa: [cosa.titulo, cosa.filas.map((f) => [f.id, f.href]), cosa.lineas], grupo: grupo.filas[0].texto }));
+""")
+    p = r["prim"]
+    assert p["titulo"] == 't_llegaste{"ruta":"Progreso"}' and p["escena"] == "cosa" and p["lineas"] == []
+    assert [(f["id"], f["href"], f["ver"]) for f in p["filas"]] == [("sello:p-progreso-ida-1", "#viaje/mio/pasaporte", "ver_pasaporte"), ("premio_yucatan_baile1", "#monito/yucatan", "ver")]
+    assert p["filas"][0]["sello"]["id"] == "yucatan/progreso/p" and p["filas"][0]["texto"] == 'l_sello{"ruta":"Progreso"}'
+    assert sorted(p["marcas"]) == ["p-progreso-ida-1", "premio_yucatan_baile1"] and p["datos"]["nuevas"] == ["premio_yucatan_baile1"]
+    assert r["otra"] == 't_otra_vez{"ruta":"Progreso","n":3}' and r["vista"] is None and r["repetida"] == 't_otra_vez{"ruta":"Progreso","n":2}'   # a repeat is a new id: celebrates again
+    assert r["igual"] == ["sello:p-progreso-ida-1", "premio_yucatan_baile1"] and r["igualMarcas"] == ["p-progreso-ida-1", "premio_yucatan_baile1"]
+    assert r["cosa"] == ['t_llegaste{"ruta":"Progreso"}', [["sello:p-progreso-ida-1", "#viaje/mio/pasaporte"], ["a", "#monito/yucatan"]], []]   # one card: the arrival first
+    assert r["grupo"] == 'l_sello{"ruta":"Progreso"} · Los del domingo'
+
+
+@con_node
+def test_viajes_las_llegadas_de_tu_viaje_y_de_cada_grupo_con_el_monito_de_quien_mira():
+    r = _node(LL + """
+const u = { viaje: { viste: ["x"], foto: "f.png", reloj: true, llegada: ll(1) }, viajes_grupo: [{ grupo: "G1", llegada: ll(2), corredores: [{ viste: ["si"], foto: null }] }, { grupo: "G2" }] };
+console.log(JSON.stringify(CELEBRA_HOY.llegadasViajes(u).map((x) => [x.llegada.veces, x.grupo, x.fuente.viste])));
+""")
+    assert r == [[1, None, ["x"]], [2, "G1", ["si"]]]
+
+
+@con_node
+def test_viajes_la_tarjeta_de_llegada_sale_se_queda_hasta_la_x_y_repetir_la_vuelve_a_sacar():
+    r = _node(LL + """
+const res = [];
+uiViajes = { viaje: { zona: "yucatan", llegada: ll(1) } };
+repintarViajes(); avanza(1100); const t = tarjetasV()[0];
+res.push(tarjetasV().length, textos(t)[0]);
+avanza(9000); res.push(guardado() && guardado().viajes);                   // finishing marks nothing
+repintarViajes(); avanza(1100); res.push(tarjetasV().length);               // still there until the ✕
+boton(t, "boton-ico").on.click(); res.push(guardado().viajes);
+repintarViajes(); avanza(3000); res.push(tarjetasV().length);               // seen: gone
+uiViajes.viaje.llegada = ll(2); repintarViajes(); avanza(1100); res.push(tarjetasV().length, textos(tarjetasV()[0])[0]);   // repeating: again
+console.log(JSON.stringify(res));
+""")
+    assert r[0] == 1 and r[1] == 't_llegaste{"ruta":"Progreso"}' and not r[2] and r[3] == 1 and r[4] == {"p-progreso-ida-1": 1} and r[5] == 0
+    assert r[6] == 1 and r[7] == 't_otra_vez{"ruta":"Progreso","n":2}'

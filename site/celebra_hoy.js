@@ -71,9 +71,12 @@ const CELEBRA_HOY = (() => {
     return titulo ? { escena: c.tipo, titulo: T(titulo), lineas, marcas: { [c.id]: c.fecha } } : null;
   };
 
-  /** Lo que se ganó en Viajes: `items` = [{ paso, grupo?, zona, fuente: {viste, foto, reloj} }] (un paso por viaje; `paso.nuevo` = lo cruzaste esta semana).
-   *  Solo los `nuevo`, uno por `cosa` y sin los ya vistos en este teléfono (`vistos` = {cosa: 1}). -> { escena: "cosa", titulo, lineas (the dato, only with one thing), filas [{id, texto}], liga, marcas, datos } o null. */
-  const contenidoViajes = (items, vistos = {}) => {
+  /** Lo que se ganó en Viajes: `items` = [{ paso, grupo?, zona, fuente: {viste, foto, reloj} }] (un paso por viaje; `paso.nuevo` = lo cruzaste esta semana) y
+   *  `llegadas` = [{ llegada, grupo?, fuente }] (`ui.viaje.llegada` y la de cada `ui.viajes_grupo`, ya elegidas por Python). Solo los `nuevo`, uno por `cosa` y sin los ya
+   *  vistos en este teléfono (`vistos` = {cosa o id de llegada: 1}). Una sola tarjeta: la llegada primero («¡Llegaste a <ruta>!» o, si repites, «¡Ganaste otra vez el sello de <ruta>! ×N»),
+   *  y una fila por cosa ganada con su botón «Ver»: el sello (con su dibujo) → pasaporte, lo demás → Mi monito.
+   *  -> { escena: "cosa", titulo, lineas (the dato, only with one thing and no arrival), filas [{id, texto, href, ver, sello?}], marcas, datos } o null. */
+  const contenidoViajes = (items, vistos = {}, llegadas = []) => {
     const lista = [], hay = new Set();
     for (const x of items) {
       const p = x && x.paso;
@@ -81,19 +84,36 @@ const CELEBRA_HOY = (() => {
       hay.add(p.cosa);
       lista.push(x);
     }
-    if (!lista.length) return null;
+    const nuevas = (llegadas || []).filter((x) => x && x.llegada && x.llegada.id && !(x.llegada.id in vistos));
+    if (!lista.length && !nuevas.length) return null;
     const nombreDe = (x) => x.paso.titulo || x.paso.nombre || "";
+    const verMonito = (zona) => (zona ? `#monito/${zona}` : "#monito");
     // one row per thing: «{name} · {place} · {group}» (a personal thing has no group; a prize has its title and no place)
-    const filas = lista.map((x) => ({ id: x.paso.cosa, texto: [nombreDe(x), x.paso.titulo ? "" : x.paso.lugar, x.grupo].filter(Boolean).join(" · ") }));
-    const lineas = lista.length === 1 && lista[0].paso.dato ? [lista[0].paso.dato] : [];
-    const primera = lista[0], fuente = primera.fuente || {};
+    const filasLlegada = [], premiosLlegada = [];
+    for (const x of nuevas) {
+      const ll = x.llegada;
+      filasLlegada.push({ id: `sello:${ll.id}`, texto: [T("sitio.celebra.l_sello", { ruta: ll.ruta }), x.grupo].filter(Boolean).join(" · "), sello: ll.sello, href: ll.href_pasaporte, ver: T("sitio.celebra.ver_pasaporte") });
+      for (const q of ll.premios || []) {
+        const id = `premio_${String(q.href).replace("#monito/", "")}_${q.clave}`;
+        if (hay.has(id) || premiosLlegada.some((r) => r.id === id)) continue;   // the same prize as a «new thing» row: one row only
+        premiosLlegada.push({ id, texto: q.titulo, href: q.href, ver: T("sitio.celebra.ver") });
+      }
+    }
+    const filasCosas = lista.map((x) => ({ id: x.paso.cosa, texto: [nombreDe(x), x.paso.titulo ? "" : x.paso.lugar, x.grupo].filter(Boolean).join(" · "),
+      href: verMonito(x.paso.zona || x.zona), ver: T("sitio.celebra.ver") }));
+    const filas = [...filasLlegada, ...premiosLlegada, ...filasCosas];
+    const lineas = !nuevas.length && lista.length === 1 && lista[0].paso.dato ? [lista[0].paso.dato] : [];
+    const primera = lista[0] || nuevas[0], fuente = primera.fuente || {};
+    const cosas = [...premiosLlegada.map((r) => ({ id: r.id, nombre: r.texto })), ...lista.map((x) => ({ id: x.paso.cosa, nombre: nombreDe(x) }))];
+    let titulo;
+    if (nuevas.length) {
+      const ll = nuevas[0].llegada;
+      titulo = ll.veces >= 2 ? T("sitio.celebra.t_otra_vez", { ruta: ll.ruta, n: ll.veces }) : T("sitio.celebra.t_llegaste", { ruta: ll.ruta });
+    } else titulo = lista.length === 1 ? T("sitio.celebra.t_cosa", { nombre: nombreDe(primera) }) : T("sitio.celebra.t_cosas", { n: lista.length });
     return {
-      escena: "cosa",
-      titulo: lista.length === 1 ? T("sitio.celebra.t_cosa", { nombre: nombreDe(primera) }) : T("sitio.celebra.t_cosas", { n: lista.length }),
-      lineas, filas,
-      liga: { texto: T("sitio.celebra.ver_monito"), href: (primera.paso.zona || primera.zona) ? `#monito/${primera.paso.zona || primera.zona}` : "#monito" },
-      marcas: Object.fromEntries(lista.map((x) => [x.paso.cosa, 1])),
-      datos: { nuevas: lista.map((x) => x.paso.cosa), nombres: lista.map(nombreDe), viste: fuente.viste || [], foto: fuente.foto || null, reloj: !!fuente.reloj },
+      escena: "cosa", titulo, lineas, filas,
+      marcas: Object.fromEntries([...nuevas.map((x) => x.llegada.id), ...cosas.map((c) => c.id)].map((id) => [id, 1])),
+      datos: { nuevas: cosas.map((c) => c.id), nombres: cosas.map((c) => c.nombre), viste: fuente.viste || [], foto: fuente.foto || null, reloj: !!fuente.reloj },
     };
   };
 
@@ -109,6 +129,19 @@ const CELEBRA_HOY = (() => {
       items.push({ paso: g.paso, grupo: typeof g.grupo === "string" ? g.grupo : "", zona: g.paso.zona || g.zona, fuente: mira(yo) });
     }
     return items;
+  };
+
+  /** Las llegadas nuevas de Viajes en `u` (= `ui()`): la de tu viaje y la de cada viaje de grupo (cada quien ve la suya), con el monito de quien mira. */
+  const llegadasViajes = (u) => {
+    const salida = [], v = (u || {}).viaje;
+    const mira = (x) => ({ viste: x.viste, foto: x.foto, reloj: x.reloj });
+    if (v && v.llegada) salida.push({ llegada: v.llegada, fuente: mira(v) });
+    for (const g of (u || {}).viajes_grupo || []) {
+      if (!g || !g.llegada) continue;
+      const cs = g.corredores || [], yo = cs.find((c) => c.yo) || cs[0] || {};
+      salida.push({ llegada: g.llegada, grupo: typeof g.grupo === "string" ? g.grupo : "", fuente: mira(yo) });
+    }
+    return salida;
   };
 
   // ---------- memoria del teléfono ----------
@@ -252,14 +285,17 @@ const CELEBRA_HOY = (() => {
     const l = LUGARES.viajes, turno = ++turnoViajes;
     const llave = llaveDe(), reg = llave ? leer(llave) : undefined;
     if (reg === undefined) { l.pendiente = null; return; }
-    const c = contenidoViajes(pasosViajes(typeof ui === "function" ? ui() : {}), (reg || {}).viajes || {});
+    const u = typeof ui === "function" ? ui() : {}, llegadas = llegadasViajes(u);
+    const c = contenidoViajes(pasosViajes(u), (reg || {}).viajes || {}, llegadas);
     const listo = () => preparar(l, c, () => anotarViajes(llave, c.marcas), { soloCerrar: true, juega: () => juegaHoyViajes(llave) });
     if (!c || typeof CORREDOR !== "undefined" || typeof cargarViajeHoy !== "function") { listo(); return; }
     l.pendiente = null;
-    cargarViajeHoy().then(() => { if (turno === turnoViajes) listo(); }).catch(() => {});
+    // the stamp is drawn by viaje.js (VIAJE): with an arrival, wait for it too (if it does not load, the row simply has no drawing)
+    const sello = llegadas.length && typeof cargarViaje === "function" ? cargarViaje().catch(() => {}) : null;
+    Promise.all([cargarViajeHoy(), sello]).then(() => { if (turno === turnoViajes) listo(); }).catch(() => {});
   }
   /** Al salir de Viajes por otra pantalla que repinta #vista-viaje (el mapa de tu viaje): nada pendiente. */
   function quitarViajes() { turnoViajes++; LUGARES.viajes.pendiente = null; clearTimeout(LUGARES.viajes.espera); LUGARES.viajes.espera = 0; }
 
-  return { podar, marcas, nuevas, contenido, contenidoCuerpo, contenidoViajes, pasosViajes, llegadaSinVer, pintar, pintarCuerpo, pintarViajes, quitarViajes, revisar };
+  return { podar, marcas, nuevas, contenido, contenidoCuerpo, contenidoViajes, pasosViajes, llegadasViajes, llegadaSinVer, pintar, pintarCuerpo, pintarViajes, quitarViajes, revisar };
 })();

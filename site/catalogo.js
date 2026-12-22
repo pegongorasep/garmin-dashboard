@@ -559,6 +559,14 @@ for (const [tipo, nombre, datos, lineas, filas] of CELEBRACIONES) {
   def("Celebraciones", nombre, `CELEBRA.tarjeta() · ${tipo}`, "Se ve en su cuadro final; ↻ Repetir la anima. En la app se abre arriba de Hoy (o de Cuerpo), corre una vez y se recuerda en el teléfono. Con «reducir movimiento»: cuadro final y sin ↻.",
     CELEBRA.tarjeta({ titulo, lineas, filas, escena: CELEBRA.escena(tipo, datos) }).nodo);
 }
+for (const [nombre, otraVez] of [["Viajes: ¡Llegaste!", false], ["Viajes: ¡Ganaste otra vez el sello!", true]]) {   // the arrival card: the stamp, a prize and a «Ver» button per row
+  const sello = { id: "yucatan/progreso/p", nombre: "Progreso", dibujo: "faro", hecho: true, grupo: false, dorado: otraVez, numero: otraVez ? 2 : null };
+  def("Celebraciones", nombre, "CELEBRA.tarjeta() · llegada", "El sello y cada cosa ganada con su botón «Ver» (sello → pasaporte, lo demás → Mi monito). Repetir una ruta dice «otra vez» con su ×N.",
+    CELEBRA.tarjeta({ titulo: T(otraVez ? "sitio.celebra.t_otra_vez" : "sitio.celebra.t_llegaste", { ruta: "Progreso", n: 2 }), lineas: [],
+      filas: [{ id: "sello:p-progreso-ida-1", texto: T("sitio.celebra.l_sello", { ruta: "Progreso" }), sello, href: "#viaje/mio/pasaporte", ver: T("sitio.celebra.ver_pasaporte") },
+        { id: "premio_yucatan_baile1", texto: "Baile de Yucatán 1", href: "#monito/yucatan", ver: T("sitio.celebra.ver") }],
+      escena: CELEBRA.escena("cosa", { nuevas: ["premio_yucatan_baile1"], nombres: ["Baile de Yucatán 1"], viste: [] }) }).nodo);
+}
 
 const raiz = document.getElementById("catalogo");
 const nodos = Object.entries(GRUPOS).map(([nombre, bloques]) => [nombre, bloques, nodoGrupo(nombre, bloques)]);

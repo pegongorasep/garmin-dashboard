@@ -352,7 +352,7 @@ const CELEBRA = (() => {
    *  record ({ antes_s, ahora_s }: segundos) y cosa ({ nuevas, viste, foto, reloj }). Devuelve { svg, dura (ms), cruzo (ms en que se «llega»: sale el título), pinta(ms), grande }. */
   const escena = (tipo, datos = {}) => ESCENAS[tipo](datos);
 
-  /** Tarjeta que se abre arriba con la escena: { titulo, lineas: [texto], filas?: [{ id (cosa), texto }] (una fila con el dibujo suelto de la cosa), liga?: { texto, href }, escena, onCerrar, onFin } → { nodo, jugar(), abrir() }.
+  /** Tarjeta que se abre arriba con la escena: { titulo, lineas: [texto], filas?: [{ id (cosa), texto, sello?, href?, ver? }] (una fila con el dibujo suelto de la cosa o el sello, y su botón «Ver»), liga?: { texto, href }, escena, onCerrar, onFin } → { nodo, jugar(), abrir() }.
    *  Al crearse está abierta y en su cuadro final (así se repinta sin animar). `abrir()` la despliega (con entrada) y juega una vez, `abrir({ jugar: false })` solo entra; `jugar()` solo
    *  repite la animación. onFin: una vez, al acabar la primera animación. Con «reducir movimiento»: cuadro final, sin ↻, sin transición. */
   const tarjeta = ({ titulo, lineas = [], filas = [], liga, escena: e, onCerrar, onFin } = {}) => {
@@ -361,10 +361,11 @@ const CELEBRA = (() => {
     const anuncio = h("p", { class: "sr", role: "status" });
     const t = h("h2", { class: "cel-t" }, titulo);
     const reveladas = [];   // rows and lines that wait for their thing to appear (scenes with `sale`)
-    const fila = (x) => {
-      const ico = h("span", { class: "cel-ico", "aria-hidden": "true" });
-      if (typeof CORREDOR !== "undefined" && typeof CORREDOR.pieza === "function") ico.innerHTML = CORREDOR.pieza(x.id);
-      return h("div", { class: "cel-fila" }, ico, h("span", {}, x.texto));
+    const fila = (x) => {   // `x.sello`: the stamp of an arrival drawn as the passport does (VIAJE); `x.href`/`x.ver`: its «Ver» button
+      const ico = h("span", { class: x.sello ? "cel-ico sello" : "cel-ico", "aria-hidden": "true" });
+      if (x.sello) { if (typeof VIAJE !== "undefined" && VIAJE.sello) ico.innerHTML = VIAJE.sello(x.sello, VIAJE.giro(x.sello.id)); }
+      else if (typeof CORREDOR !== "undefined" && typeof CORREDOR.pieza === "function") ico.innerHTML = CORREDOR.pieza(x.id);
+      return h("div", { class: "cel-fila" }, ico, h("span", {}, x.texto), x.href ? h("a", { class: "boton texto chico cel-ver", href: x.href }, x.ver) : null);
     };
     const llegan = e.sale && e.sale.length ? e.sale : null;
     const nodosFilas = filas.map(fila), nodosLineas = lineas.map((l) => h("p", {}, l));

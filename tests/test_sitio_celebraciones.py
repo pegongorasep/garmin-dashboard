@@ -143,7 +143,7 @@ def test_catalogo_arma_cada_tarjeta_en_su_cuadro_final_y_los_textos_existen():
     bloque = cat[cat.index("const CELEBRACIONES"):cat.index("const raiz")]
     r = _node("const salida = []; const def = (g, nombre, fn, que, ...ej) => salida.push([g, fn, ej.map((n) => clase(n))]);\n" + bloque
               + "console.log(JSON.stringify(salida));")
-    assert [x[1] for x in r] == [f"CELEBRA.tarjeta() · {t}" for t in TIPOS] and {x[0] for x in r} == {"Celebraciones"}
+    assert [x[1] for x in r] == [f"CELEBRA.tarjeta() · {t}" for t in TIPOS] + ["CELEBRA.tarjeta() · llegada"] * 2 and {x[0] for x in r} == {"Celebraciones"}   # the two arrival samples (new and repeated)
     assert all(x[2] == [["cel-hueco"]] for x in r)   # abiertas, sin animar al cargar
     es, en = i18n.cargar("es"), i18n.cargar("en")
     usadas = set(re.findall(r"sitio\.celebra\.(\w+)", (SITE / "celebraciones.js").read_text(encoding="utf-8") + bloque))
@@ -399,3 +399,18 @@ boton(t.nodo, "boton-ico") ;
 console.log(JSON.stringify([entra, timers.length]));
 """)
     assert r == [False, 0]
+
+
+@con_node
+def test_cada_fila_con_href_trae_su_boton_ver_y_el_sello_se_dibuja_con_viaje():
+    r = _node(TARJETA_F7 + """
+globalThis.VIAJE = { sello: (q, giro) => `<svg data-sello="${q.id}:${giro}"></svg>`, giro: (id) => 3 };
+const e = hacer(["hamaca"], ["Hamaca"]);
+const t = CELEBRA.tarjeta({ titulo: "T", lineas: [], filas: [{ id: "sello:x", texto: "Sello", sello: { id: "y/a/p" }, href: "#viaje/mio/pasaporte", ver: "Ver pasaporte" },
+  { id: "hamaca", texto: "Hamaca", href: "#monito/yucatan", ver: "Ver" }, { id: "sin", texto: "Sin botón" }], escena: e });
+const filas = todos(t.nodo).filter((n) => clase(n).includes("cel-fila"));
+const ver = (f) => todos(f).filter((n) => clase(n).includes("cel-ver")).map((n) => [n.attrs.href, n.hijos[0].texto]);
+console.log(JSON.stringify({ botones: filas.map(ver), sello: todos(filas[0]).find((n) => clase(n).includes("cel-ico")).innerHTML, clase: clase(todos(filas[0]).find((n) => clase(n).includes("cel-ico"))) }));
+""")
+    assert r["botones"] == [[["#viaje/mio/pasaporte", "Ver pasaporte"]], [["#monito/yucatan", "Ver"]], []]
+    assert 'data-sello="y/a/p:3"' in (r["sello"] or "") and "sello" in r["clase"]

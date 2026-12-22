@@ -1,6 +1,6 @@
 # Plan: festejo de llegada (viaje personal y de grupo, igual en los dos)
 
-Estado: **acordado con Pedro (2026-12-21), sin construir.**
+Estado: **acordado con Pedro (2026-12-21); L1, L2 y L3 hechas (commits locales), falta L4 (revisión y deploy).**
 
 ## Qué ve la persona
 
@@ -31,18 +31,25 @@ Estado: **acordado con Pedro (2026-12-21), sin construir.**
 
 ## Fases (un commit por fase; Sonnet ejecuta, Opus revisa; prueba que falle primero; código en inglés)
 
-**L1. Python: llegadas nuevas.** En `ui.viaje` y en cada `ui.viajes_grupo[i]`: `llegada = {id, ruta, ruta_id, sentido,
+**L1. Python: llegadas nuevas.** ✅ En `ui.viaje` y en cada `ui.viajes_grupo[i]`: `llegada = {id, ruta, ruta_id, sentido,
 veces, fecha, sello: <lo mismo que pinta VIAJE.sello>, href_pasaporte, premios: [{clave, titulo, href}]}` o ausente.
 Premios = los `Premio` de esa zona con fecha = día de la llegada. Pruebas: primera llegada, repetida (veces 2, id distinto),
 de grupo con alguien que entró a medias, sin llegada en 7 días → ausente, privacidad (`dashboard/validar.py`).
 
-**L2. Minimapa con id por llegada.** `viaje_hoy.js`: la llave de lo visto incluye el id de la llegada cuando la hay, así
+**L2. Minimapa con id por llegada.** ✅ `viaje_hoy.js`: la llave de lo visto incluye el id de la llegada cuando la hay, así
 repetir anima de nuevo; en Viajes, tu viaje personal con `llegada` sin ver pone el minimapa arriba del monito. Pasaporte:
 `llegadaPendiente` usa el mismo id. Pruebas en `tests/test_pantallas_node.py`.
 
-**L3. Tarjeta «¡Llegaste!».** `celebra_hoy.contenidoViajes` recibe también las llegadas: título «¡Llegaste a <ruta>!» o
+**L3. Tarjeta «¡Llegaste!».** ✅ `celebra_hoy.contenidoViajes` recibe también las llegadas: título «¡Llegaste a <ruta>!» o
 «¡Ganaste otra vez el sello de <ruta>! ×N», el sello dibujado, filas de premios; cada fila con su botón «Ver» (sello →
 pasaporte, cosa/baile/mascota → Mi monito). Las filas de cosas que ya existen ganan también su botón. i18n es/en,
 `site/i18n` regenerado, `VERSION` de `site/sw.js`, muestra en `/diseno` (`site/catalogo.js`). Pruebas node.
 
 **L4. Revisión y deploy.** Suite completa con `set -o pipefail`, push, `web.yml`, y anotar en `docs/DETALLE_MODULOS.md`.
+
+## Cómo quedó (L1–L3)
+
+- La fecha de la llegada no estaba (`Sello.fecha` es la primera): migración 0073 con `sellos.ultima` y `sellos.ultimo_sentido` (nullable; filas viejas usan `fecha` e «ida»).
+- `llegada` no lleva `fecha` (el `data.json` no lleva fechas): Python ya decidió que es de los últimos 7 días.
+- Premios de la llegada: los del día de la llegada o el siguiente (la revisión puede correr al sincronizar).
+- Sin `liga` general en la tarjeta de Viajes: cada fila trae su botón «Ver».
