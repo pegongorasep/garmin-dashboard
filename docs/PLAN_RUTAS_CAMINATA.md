@@ -30,11 +30,13 @@ caducan ni avisos para «volver». Nada que dependa de configurar metas.
    Los premios (bailes, mascota, cosas) **no** dicen cómo se ganaron.
 6. **Los premios se guardan y nunca se quitan** (ya es así desde `PLAN_BAILES.md`: `web/premios.py`). La regla nueva
    solo decide los premios nuevos; lo ya ganado se respeta.
-7. **Premios siempre en orden**: baile 1 → baile 2 → baile 3 → mascota. El código da «el siguiente que te falta», nunca
-   «el premio de tal lugar» (red de seguridad contra saltos).
-8. **Aportaste tu parte**: una ruta de grupo cuenta para tus bailes y mascota solo si aportaste al menos **¼ de lo que te
-   tocaba** (largo de la ruta ÷ personas del grupo). Ej.: 300 km entre 6 → te tocan 50 → necesitas 12.5. Quien aporta
-   menos igual llega con el grupo y gana el sello y las cosas de cada lugar; solo no le cuenta para bailes y mascota.
+7. **Un contador, la misma regla en todas las zonas.** Cada zona tiene sus **puntos que cuentan** (Camino: sus lugares
+   importantes; región: cada ruta distinta terminada; secciones: sus puntos marcados). Cada punto **nuevo para ti** suma 1;
+   repetir no suma. El premio sale por el contador, siempre en orden: baile 1 → baile 2 → baile 3 → mascota. Nunca
+   «el premio de tal lugar».
+8. **Cuenta si saliste**: un punto alcanzado en un viaje de grupo te cuenta si aportaste **al menos 1 km** en ese viaje
+   desde que entraste (la misma regla que ya da el sello de grupo). Lo de antes de entrar no cuenta. Quien entra a medio
+   viaje lleva su contador más atrás y lo repone pasando por los puntos que le faltaron. El grupo decide a quién mete.
 9. **A su ritmo**: como máximo **un baile por semana**, y la mascota al menos **2 semanas** después del baile 3. Si
    terminas varias rutas juntas (personal y grupos en paralelo), los premios quedan ganados y te van llegando a ese ritmo.
    Lo más rápido posible: mascota a las ~4 semanas del primer baile.
@@ -47,19 +49,21 @@ caducan ni avisos para «volver». Nada que dependa de configurar metas.
 
 **1. Camino de Santiago (especial, se queda como hoy; no se planea otro así)**
 - Eliges destino, siempre empiezas desde el inicio, sellos de paso, credencial y Compostela como hoy.
-- Premios por **destinos alcanzados** (cualquier viaje: personal o de grupo, corriendo o caminando):
-  baile 1 en el primer destino (Salas), bailes 2 y 3 en los destinos más cerca de ⅓ y ⅔ del camino a Santiago
-  (≈ Pola de Allande y Lugo), **mascota solo en Santiago** y solo con los 3 bailes, sello dorado solo con todo (Fisterra).
+- Puntos que cuentan: **4 lugares** (cualquier viaje: personal o de grupo, corriendo o caminando): el primer destino
+  (Salas), los más cerca de ⅓ y ⅔ del camino a Santiago (≈ Pola de Allande y Lugo) y **Santiago**. La mascota = los 4,
+  en el orden que sea: quien hace el Camino de una vez la gana en Santiago. Sello dorado solo con todo (Fisterra).
+- Ejemplo: un amigo entra al grupo pasando Pola. Con el grupo: Lugo = su baile 1, Santiago = su baile 2 (y su
+  Compostela). En su siguiente viaje del Camino (todos empiezan desde el inicio) pasa por Salas = baile 3 y Pola = mascota.
 - Prueba: todas sus rutas empiezan en el mismo inicio y siguen el mismo camino.
 
 **2. Carretera por secciones (para zonas futuras; hoy no hay ninguna)**
 - Empiezas el viaje y lo recorres **por secciones en orden**; la siguiente empieza donde te quedaste. Nunca vuelves a cero.
 - Viaje personal y viaje de grupo son **avances distintos**.
-- Bailes por el camino en proporción, mascota al final.
+- Puntos que cuentan repartidos por el camino en proporción; el último es el final.
 
 **3. Región (Yucatán, Holanda)**
-- Rutas distintas, en el orden que quieras. Premios por **rutas distintas terminadas** (personales y de grupo;
-  repetir no cuenta; la misma ruta corriendo y caminando cuenta una vez).
+- Rutas distintas, en el orden que quieras. Cada **ruta distinta terminada** es un punto (personales y de grupo;
+  repetir no cuenta; la misma ruta corriendo y caminando cuenta una vez; quien entra a media ruta y aporta 1 km, la cuenta).
 - La primera ruta siempre da el baile 1. Mascota = **4 rutas, o todas menos 2 si la zona tiene más de 6**:
 
   | Rutas en la zona | Bailes en la ruta n.º | Mascota |
