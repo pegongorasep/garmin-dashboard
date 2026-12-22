@@ -2,7 +2,6 @@
   "actualizar.js": 6,
   "app.js": 92,
   "arte.js": 5,
-  "bailes.js": 60,
   "base.js": 14,
   "catalogo.js": 165,
   "celebra_hoy.js": 23,
@@ -23,11 +22,8 @@
   "vista_chat.js": 37,
   "vista_comun.js": 7,
   "vista_feed.js": 41,
-  "vista_grupo.js": 57,
   "vista_monito.js": 31,
   "vista_plan.js": 41,
-  "vista_progreso.js": 72,
   "vista_semanas.js": 47,
-  "vista_viajes.js": 55,
-  "vistas.js": 46
+  "vista_viajes.js": 55
 }

@@ -12,15 +12,30 @@ function tarjetaFcMax(d) {
     ? [h("p", { class: "nota" }, ui().textos.fcmax_vacia || T("sitio.fcm.vacia"))]
     : [h("div", { class: "kv" }, h("span", {}, T("sitio.fcm.clases")), h("span", {}, ses.length)),
       h("div", { class: "kv" }, h("span", {}, T("sitio.fcm.pico")), h("span", {}, `${fmt(f.pico, 0)} ${T("sitio.lpm")}`)),
-      h("div", { class: "kv" }, h("span", {}, T("sitio.fcm.est", { m: fmt(u.max_hr_floor, 0) })), h("span", {}, `${fmt(f.estimacion, 0)} ${T("sitio.lpm")}`)),
-      f.listo ? DS.estado("ok", "✓", T("sitio.fcm.lista"), T("sitio.fcm.lista_e")) : DS.estado("nd", "—", Tn("sitio.fcm.faltan", faltan), T("sitio.fcm.en_curso")),
-      f.revisar ? avisoCerrable("fcmax", { clase: "warn", simbolo: "!", texto: T("sitio.fcm.revisar", { v: fmt(u.max_hr_review_above, 0) }) }) : null];
+      h("div", { class: "kv" }, h("span", {}, T("sitio.fcm.est", { m: fmt(u.max_hr_floor, 0) })),
+        h("span", {}, `${fmt(f.estimacion, 0)} ${T("sitio.lpm")}`)),
+      f.listo ? DS.estado("ok", "✓", T("sitio.fcm.lista"), T("sitio.fcm.lista_e"))
+        : DS.estado("nd", "—", Tn("sitio.fcm.faltan", faltan), T("sitio.fcm.en_curso")),
+      f.revisar ? avisoCerrable("fcmax",
+        { clase: "warn", simbolo: "!", texto: T("sitio.fcm.revisar", { v: fmt(u.max_hr_review_above, 0) }) }) : null];
   const zonas = d.zonas || [];
   return DS.tarjeta({ titulo: T("sitio.fcz.titulo") }, ...cuerpo,
-    zonas.length ? h("div", { class: "zonas-fc" }, h("p", { class: "nota" }, T("sitio.fcz.uso", { v: fmt(f.config, 0), f: T(f.fuente === "reloj" ? "sitio.fcz.reloj" : "sitio.fcz.respaldo"), r: fmt(d.rhr_promedio_7d, 0) })),
-      h("p", { class: "nota" }, `${T(`sitio.zonas.origen_${ui().zonas_origen || "calculadas"}`)} `, ui().zonas_url ? h("a", { href: ui().zonas_url }, T("sitio.zonas.cambiar")) : null),
-      DS.tabla({ etiqueta: T("sitio.fcz.tabla"), columnas: [{ texto: T("sitio.fcz.zona") }, { texto: T("sitio.fcz.rango"), num: true }],
-        filas: zonas.map((z) => ({ celdas: [h("span", { class: "zchip" }, h("i", { style: `background:var(--${z.zona.toLowerCase()})`, "aria-hidden": "true" }), z.zona), `${z.piso}–${z.techo}`] })) }))
+    zonas.length ? h("div", { class: "zonas-fc" },
+      h("p", { class: "nota" }, T("sitio.fcz.uso", {
+        v: fmt(f.config, 0),
+        f: T(f.fuente === "reloj" ? "sitio.fcz.reloj" : "sitio.fcz.respaldo"),
+        r: fmt(d.rhr_promedio_7d, 0),
+      })),
+      h("p", { class: "nota" }, `${T(`sitio.zonas.origen_${ui().zonas_origen || "calculadas"}`)} `,
+        ui().zonas_url ? h("a", { href: ui().zonas_url }, T("sitio.zonas.cambiar")) : null),
+      DS.tabla({
+        etiqueta: T("sitio.fcz.tabla"),
+        columnas: [{ texto: T("sitio.fcz.zona") }, { texto: T("sitio.fcz.rango"), num: true }],
+        filas: zonas.map((z) => ({ celdas: [
+          h("span", { class: "zchip" }, h("i", { style: `background:var(--${z.zona.toLowerCase()})`, "aria-hidden": "true" }), z.zona),
+          `${z.piso}–${z.techo}`,
+        ] })),
+      }))
       : DS.estadoVacio({ icono: null, titulo: T("sitio.fcz.sin") }));
 }
 
@@ -30,10 +45,13 @@ let rutaPrevia = conViajes() ? "#viaje" : "#hoy";   // a dónde regresa «← Vo
 
 function renderAyuda(d) {
   const bloques = d.ayuda || [];
-  const volver = h("div", { class: "ancha" }, DS.boton(T("sitio.ay.volver"), { variante: "texto", onclick: () => { location.hash = rutaPrevia; } }));
+  const irAtras = () => { location.hash = rutaPrevia; };
+  const volver = h("div", { class: "ancha" }, DS.boton(T("sitio.ay.volver"), { variante: "texto", onclick: irAtras }));
   const tarjeta = (b) => DS.tarjeta({ titulo: b.titulo, clase: "ancha ayuda-bloque" },
     ...(b.parrafos || []).map((p) => h("p", {}, p)),
-    (b.lista || []).length ? h("ul", { class: "reglas" }, b.lista.map((i) => h("li", {}, i.t ? h("strong", {}, `${i.t}: `) : null, i.x))) : null);
+    (b.lista || []).length
+      ? h("ul", { class: "reglas" }, b.lista.map((i) => h("li", {}, i.t ? h("strong", {}, `${i.t}: `) : null, i.x)))
+      : null);
   $("vista-ayuda").replaceChildren(volver, h("h2", { class: "titular ancha" }, T("sitio.ay.titulo")),
     ...(bloques.length ? bloques.map(tarjeta) : [DS.estadoVacio({ icono: null, titulo: T("sitio.ay.sin") })]));
 }
@@ -42,7 +60,8 @@ function tarjetaCarga(det) {
   PINTAR.progreso.push(dibujarDetalles);
   const c = bloqueCarga(det);
   DET.carga = { sub: h("p", { class: "nota" }), chart: h("div", { class: "chart-wrap" }), extra: h("div", { class: "pie-graf" }) };
-  c.append(h("h3", { class: "titular" }, T("sitio.ult_n_sem", { n: (det.carga_semanas || []).length })), DET.carga.sub, DET.carga.chart, DET.carga.extra);
+  const titulo = h("h3", { class: "titular" }, T("sitio.ult_n_sem", { n: (det.carga_semanas || []).length }));
+  c.append(titulo, DET.carga.sub, DET.carga.chart, DET.carga.extra);
   c.classList.add("ancha");
   return c;
 }
@@ -53,17 +72,29 @@ function dibujarDetalles() {
   if (!ancho) return;
   const t = DET.carga;
   const semanas = ((datos.detalles || {}).carga_semanas || []);
-  const cats = ui().categorias, clases = [...cats.map((c) => c.clase), "s2"];
+  const cats = ui().categorias;
+  const clases = [...cats.map((c) => c.clase), "s2"];
   const nombres = [...cats.map((c) => c.nombre), T("sitio.carga.corrida")];
-  const barras = semanas.map((s) => ({ inicio: s.inicio, actual: s.actual, valores: [...cats.map((c) => (s.cargas || {})[c.id] || 0), s.carga_corrida || 0] }));
+  const barras = semanas.map((s) => ({
+    inicio: s.inicio,
+    actual: s.actual,
+    valores: [...cats.map((c) => (s.cargas || {})[c.id] || 0), s.carga_corrida || 0],
+  }));
   const suma = (s) => s.valores.reduce((a, v) => a + v, 0);
   t.sub.textContent = T("sitio.carga.nota");
   t.chart.replaceChildren(barChart({
     ancho, semanas: barras, etiqueta: T("sitio.carga.et"), clases,
-    texto: (s) => T("sitio.carga.txt", { f: fechaLarga(s.inicio), n: nombres.map((n, i) => `${n} ${fmt(s.valores[i], 0)}`).join(" · "), t: fmt(suma(s), 0) }),
+    texto: (s) => T("sitio.carga.txt", {
+      f: fechaLarga(s.inicio),
+      n: nombres.map((n, i) => `${n} ${fmt(s.valores[i], 0)}`).join(" · "),
+      t: fmt(suma(s), 0),
+    }),
   }));
   t.extra.replaceChildren(DS.leyenda(clases.map((c, i) => [COLOR_CLASE[c], nombres[i]])),
-    barras.length ? tablaDatos([T("sitio.vol.cols").split(",")[0], ...nombres], barras.slice().reverse().map((s) => [fechaLarga(s.inicio), ...s.valores.map((v) => fmt(v, 0))])) : "");
+    barras.length ? tablaDatos(
+      [T("sitio.vol.cols").split(",")[0], ...nombres],
+      barras.slice().reverse().map((s) => [fechaLarga(s.inicio), ...s.valores.map((v) => fmt(v, 0))]),
+    ) : "");
 }
 
 // --- tema ---
@@ -89,7 +120,11 @@ function cambiarTema(ev) {
 const REDIBUJAR = {
   hoy: () => PINTAR.hoy.forEach((f) => f()),
   plan: () => PINTAR.plan.forEach((f) => f()),
-  progreso: () => PINTAR[subProgreso === "cuerpo" ? "cuerpo" : subProgreso === "viaje" ? "viaje" : "progreso"].forEach((f) => { try { f(); } catch (e) { console.error("Progress chart:", e); } }),   // una gráfica que truena no frena las demás
+  progreso: () => {
+    const sub = subProgreso === "cuerpo" ? "cuerpo" : subProgreso === "viaje" ? "viaje" : "progreso";
+    // una gráfica que truena no frena las demás
+    PINTAR[sub].forEach((f) => { try { f(); } catch (e) { console.error("Progress chart:", e); } });
+  },
   ayuda: () => {},
   viaje: () => {},   // se pinta al entrar (renderSencillo / renderSencilloMio)
   grupo: () => {},   // se baja de la red al entrar (cargarGrupo), no al cambiar el tamaño
@@ -102,8 +137,13 @@ const ALIAS_RUTA = { cuerpo: "progreso/cuerpo", detalles: "plan" };
 
 // Cuántos grupos hay: con data.json, el suyo; antes, el que la web puso en <main data-grupos> (sin atributo: 0).
 const nGrupos = () => datos && ui().grupos != null ? ui().grupos : parseInt(($("app") && $("app").dataset.grupos) || "0", 10) || 0;
-/** La barra de pestañas Viajes | Entreno: sin Entreno no hay barra; sin Viajes (coach, build local) tampoco: Entreno lleva su propio segmento. */
-const pintarTabs = () => { $("tabs").replaceChildren(...(!conViajes() || !hayEntreno() ? [] : [DS.tabs({ items: tabsViajes(), actual: null })])); pintarFlotante(vistaActual); };
+/** La barra de pestañas Viajes | Entreno: sin Entreno no hay barra;
+ *  sin Viajes (coach, build local) tampoco: Entreno lleva su propio segmento. */
+const pintarTabs = () => {
+  const tabs = !conViajes() || !hayEntreno() ? [] : [DS.tabs({ items: tabsViajes(), actual: null })];
+  $("tabs").replaceChildren(...tabs);
+  pintarFlotante(vistaActual);
+};
 let ultimoEntreno = "#hoy";   // la pestaña Entreno abre el último segmento que viste
 const ENTRENO = ["hoy", "plan", "progreso"];
 const RUTA_ENTRENO = { hoy: "#hoy", plan: "#plan", progreso: "#progreso", cuerpo: "#progreso/cuerpo" };
@@ -114,15 +154,31 @@ const tabsViajes = () => [{ id: "viajes", texto: T("sitio.tab.viajes"), icono: "
   { id: "entreno", texto: T("sitio.tab.entreno"), icono: "hoy", href: ultimoEntreno }];
 /** Puntito en Viajes cuando estás en Entreno y algún grupo tiene mensajes sin leer (lo dice `sin_leer` de /api/grupos, ya en caché). */
 const puntoViajes = () => conViajes() && ENTRENO.includes(vistaActual) && (grupoCache.lista || []).some((x) => x.sin_leer > 0);
-const pintarPuntoViajes = () => { const a = document.querySelector('#tabs [data-tab="viajes"]'); if (a) a.dataset.nuevo = String(puntoViajes()); };
+const pintarPuntoViajes = () => {
+  const tab = document.querySelector('#tabs [data-tab="viajes"]');
+  if (tab) tab.dataset.nuevo = String(puntoViajes());
+};
 const selBotonMenu = () => `#encabezado [aria-label="${T("sitio.ds.menu")}"]`;
 
 /** Ícono de cada liga del menú ☰ (si ui.menu trae `icono`, gana el suyo). */
-const ICONO_MENU = { "/instalar?ver=1": "flecha-abajo", "/ajustes": "editar", "/aprende": "ayuda", "/salir": "flecha", "/admin": "personas", "/admin/uso": "progreso", "/diseno": "hoy", "/perfil": "personas", "/notificaciones": "rayo", "/#monito": "correr", "/plan/nuevo": "plan" };
+const ICONO_MENU = {
+  "/instalar?ver=1": "flecha-abajo",
+  "/ajustes": "editar",
+  "/aprende": "ayuda",
+  "/salir": "flecha",
+  "/admin": "personas",
+  "/admin/uso": "progreso",
+  "/diseno": "hoy",
+  "/perfil": "personas",
+  "/notificaciones": "rayo",
+  "/#monito": "correr",
+  "/plan/nuevo": "plan",
+};
 
 /** «Instalar app» solo tiene sentido en un teléfono o tableta donde la app no está instalada (eso solo lo sabe el navegador). */
 function puedeInstalar() {
-  const ua = navigator.userAgent || "", instalada = (window.matchMedia && matchMedia("(display-mode: standalone)").matches) || navigator.standalone;
+  const ua = navigator.userAgent || "";
+  const instalada = (window.matchMedia && matchMedia("(display-mode: standalone)").matches) || navigator.standalone;
   return !ui().app && !instalada && (/iPhone|iPad|iPod|Android/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1));
 }
 
@@ -130,25 +186,33 @@ function puedeInstalar() {
 function itemsMenu() {
   const liga = (i) => ({ texto: i.texto, href: i.url, icono: i.icono || ICONO_MENU[i.url.replace(/^\/a\/\d+/, "")] || "punto",
     onclick: i.url === "/salir" ? confirmarSalir : undefined });
-  const adm = ui().menu_admin, propias = (ui().menu || []).filter((i) => !i.url.startsWith("/instalar") || puedeInstalar());
-  // Inside the native apps (App Store 5.1.1(v)): an explicit entry to delete the account, right before «Salir» (the page asks to type the word).
+  const adm = ui().menu_admin;
+  const propias = (ui().menu || []).filter((i) => !i.url.startsWith("/instalar") || puedeInstalar());
+  // Inside the native apps (App Store 5.1.1(v)): an explicit entry to delete the account, right before «Salir»
+  // (the page asks to type the word).
   const borrar = { texto: T("sitio.menu.borrar_cuenta"), href: "/privacidad/mis-datos", icono: "punto" };
   const items = propias.map(liga);
-  if (ui().app) { const corte = propias.findIndex((i) => i.url === "/salir"); items.splice(corte < 0 ? items.length : corte, 0, borrar); }
+  if (ui().app) {
+    const corte = propias.findIndex((i) => i.url === "/salir");
+    items.splice(corte < 0 ? items.length : corte, 0, borrar);
+  }
   return [...items, ...(adm ? [{ separador: true }, { titulo: adm.titulo }, ...adm.items.map(liga)] : [])];
 }
 
-/** «Salir» del ☰: pide confirmar en un diálogo y manda el mismo POST /salir que la página (sin CSRF a mano, sin JS queda la página /salir). */
+/** «Salir» del ☰: pide confirmar en un diálogo y manda el mismo POST /salir que la página
+ *  (sin CSRF a mano, sin JS queda la página /salir). */
 function confirmarSalir(ev) {
   const csrf = $("app").dataset.csrf;
   if (!csrf) return;   // sin token no hay POST posible: la liga lleva a la página de siempre
   ev.preventDefault();
   if (menuAbierto) ponerMenu(false, false);
+  const salir = DS.boton(T("sitio.salir.si"), { onclick: async (e) => {
+    const res = await accion(e.currentTarget,
+      () => fetchRed("/salir", { method: "POST", credentials: "same-origin", body: new URLSearchParams({ csrf }) }));
+    if (res.ok) location.assign("/");   // sin sesión carga la entrada, que avisa a la app nativa (sesionCerrada)
+  } });
   const d = grupoDialogo(T("sitio.salir.titulo"), [h("p", {}, T("sitio.salir.texto")), h("div", { class: "botones" },
-    DS.boton(T("sitio.salir.si"), { onclick: async (e) => {
-      const res = await accion(e.currentTarget, () => fetchRed("/salir", { method: "POST", credentials: "same-origin", body: new URLSearchParams({ csrf }) }));
-      if (res.ok) location.assign("/");   // sin sesión carga la entrada, que avisa a la app nativa (sesionCerrada)
-    } }),
+    salir,
     DS.boton(T("sitio.ds.cancelar"), { variante: "sec", onclick: () => d.close() }))]);
 }
 
@@ -178,7 +242,10 @@ function conNegritas(texto) {
 function dialogoAutorizar(url) {
   const repo = (ui().sync || {}).repo;
   const dibujo = h("div", { class: "dl-dibujo", role: "img", "aria-label": T("sitio.auth.dibujo_aria") });
-  fetch("/dibujo-github.svg").then((r) => (r.ok ? r.text() : "")).then((svg) => { if (svg.startsWith("<svg")) dibujo.innerHTML = svg; }).catch(() => {});
+  fetch("/dibujo-github.svg")
+    .then((r) => (r.ok ? r.text() : ""))
+    .then((svg) => { if (svg.startsWith("<svg")) dibujo.innerHTML = svg; })
+    .catch(() => {});
   const d = DS.dialogo({ titulo: T("sitio.auth.titulo"), cerrar: T("sitio.auth.ahora_no"), cuerpo: [
     h("p", {}, T("sitio.auth.intro")),
     h("ol", { class: "auth-pasos" },
@@ -199,28 +266,44 @@ function dialogoAutorizar(url) {
   return d;
 }
 
-/** Ranura de sincronizar del encabezado. Con la GitHub App encendida (ui.sync trae `puede` o `url_autorizar`) siempre es el botón «Sincronizar»
+/** Ranura de sincronizar del encabezado. Con la GitHub App encendida (ui.sync trae `puede` o `url_autorizar`)
+ *  siempre es el botón «Sincronizar»
  *  (con `puede` sincroniza; sin él lleva a autorizar la app una vez); apagada, la liga «jalar datos» de siempre. */
 function accionSync(u) {
   const sy = u.sync || {};
   if (sy.puede || sy.url_autorizar) {
     const viva = !!(window.Franja && window.Franja.viva());
-    return h("button", { id: "sync-btn", class: "enlace-boton", type: "button", disabled: sy.puede && viva,
-      onclick: () => { if (sy.puede) { if (window.Franja) window.Franja.empezar("normal"); } else dialogoAutorizar(sy.url_autorizar); } },
+    const onclick = () => {
+      if (sy.puede) {
+        if (window.Franja) window.Franja.empezar("normal");
+      } else dialogoAutorizar(sy.url_autorizar);
+    };
+    return h("button", { id: "sync-btn", class: "enlace-boton", type: "button", disabled: sy.puede && viva, onclick },
       T(sy.puede ? "sitio.sync.boton" : "sitio.sync.autorizar"));
   }
-  return u.acciones_url ? h("a", { id: "acciones-link", href: u.acciones_url, target: "_blank", rel: "noopener", title: T("sitio.enc.acciones_tip") }, T("sitio.enc.jalar")) : null;
+  if (!u.acciones_url) return null;
+  return h("a", { id: "acciones-link", href: u.acciones_url, target: "_blank", rel: "noopener", title: T("sitio.enc.acciones_tip") },
+    T("sitio.enc.jalar"));
 }
 
 /** Encabezado del sistema: logo y título, «Actualizado hace…» (con la liga a Garmin si existe), ayuda, tema y, en la web, el ☰. */
 function pintarEncabezado() {
-  const u = ui(), items = u.menu || [];
+  const u = ui();
+  const items = u.menu || [];
   if (u.titulo) document.title = `Garmin · ${u.titulo}`;
   const act = h("span", { id: "actualizado", "aria-live": "polite" });
   const jalar = accionSync(u);
-  const enc = DS.encabezado({ nombre: u.titulo || T("sitio.titulo_defecto"), tema: temaActual() === "light" ? "claro" : "oscuro", conAyuda: !!(datos && (datos.ayuda || []).length),
-    conMenu: items.length > 0, menuAbierto, actualizado: [act, ...(jalar ? [" · ", jalar] : [])],
-    onAyuda: () => { location.hash = "#ayuda"; }, onTema: cambiarTema, onMenu: () => ponerMenu(!menuAbierto) });
+  const enc = DS.encabezado({
+    nombre: u.titulo || T("sitio.titulo_defecto"),
+    tema: temaActual() === "light" ? "claro" : "oscuro",
+    conAyuda: !!(datos && (datos.ayuda || []).length),
+    conMenu: items.length > 0,
+    menuAbierto,
+    actualizado: [act, ...(jalar ? [" · ", jalar] : [])],
+    onAyuda: () => { location.hash = "#ayuda"; },
+    onTema: cambiarTema,
+    onMenu: () => ponerMenu(!menuAbierto),
+  });
   $("encabezado").replaceChildren(enc);
   if (!items.length) ponerMenu(false, false);
   actualizarEncabezado();
@@ -230,22 +313,35 @@ function pintarEncabezado() {
   bc.hidden = !u.coach;
   bc.replaceChildren(...(u.coach ? [DS.avisoCoach(u.coach)] : []));
   // Aviso de repo atrasado (lo decide Python: ui.repo_estado = {texto, ligas}).
-  const re = $("repo-estado"), est = u.repo_estado;
+  const re = $("repo-estado");
+  const est = u.repo_estado;
   re.hidden = !est;
-  re.replaceChildren(...(est ? [DS.aviso({ clase: "warn", simbolo: "!", texto: [est.texto, " ", ...(est.ligas || []).map((l) => h("a", { href: l.url, target: "_blank", rel: "noopener" }, `${l.texto} `))] })] : []));
+  const avisoRepo = () => {
+    const ligas = (est.ligas || []).map((l) => h("a", { href: l.url, target: "_blank", rel: "noopener" }, `${l.texto} `));
+    return DS.aviso({ clase: "warn", simbolo: "!", texto: [est.texto, " ", ...ligas] });
+  };
+  re.replaceChildren(...(est ? [avisoRepo()] : []));
   // Avisos de cambios del coach o de tu IA (data.avisos, solo en la web): ver y deshacer en el historial.
-  const av = $("avisos-web"), lista = (datos && datos.avisos) || [];
+  const av = $("avisos-web");
+  const lista = (datos && datos.avisos) || [];
   av.hidden = !lista.length;
   const csrf = $("app").dataset.csrf;
   const cerrar = (a) => async (caja) => {   // ✕ «Entendido»: solo InBody (lo decide Python con `cerrable`)
-    const res = await accion(null, () => fetchRed(`/historial/${a.id}/visto`, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ csrf }) }), { clave: `visto-${a.id}` });
+    const enviar = () => fetchRed(`/historial/${a.id}/visto`,
+      { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ csrf }) });
+    const res = await accion(null, enviar, { clave: `visto-${a.id}` });
     if (!res.ok) return;
     caja.style.height = `${caja.offsetHeight}px`;   // colapsa suave: alto → 0, luego se quita
     caja.classList.add("cerrando");
     requestAnimationFrame(() => { caja.style.height = "0px"; });
     setTimeout(() => { caja.remove(); av.hidden = !av.children.length; }, 300);
   };
-  av.replaceChildren(...lista.map((a) => DS.bannerCambio({ texto: a.texto, verHref: a.url, verTexto: T("sitio.ds.ver"), onCerrar: a.cerrable && csrf && !u.coach ? cerrar(a) : undefined })));
+  av.replaceChildren(...lista.map((a) => DS.bannerCambio({
+    texto: a.texto,
+    verHref: a.url,
+    verTexto: T("sitio.ds.ver"),
+    onCerrar: a.cerrable && csrf && !u.coach ? cerrar(a) : undefined,
+  })));
 }
 
 function actualizarEncabezado() {
@@ -257,12 +353,17 @@ function actualizarEncabezado() {
 
 /** Segmento de Entreno «Semana | Plan | Progreso | Cuerpo» (Plan solo con plan). Cambia el hash; mostrarVista hace el resto. */
 function entrenoSegmento(activo) {
-  const opciones = [{ id: "hoy", texto: T("sitio.entreno.semana") }, ...(planEntreno() ? [{ id: "plan", texto: T("sitio.tab.plan") }] : []),
-    { id: "progreso", texto: T("sitio.tab.progreso") }, { id: "cuerpo", texto: T("sitio.prog.cuerpo") }];
+  const opciones = [
+    { id: "hoy", texto: T("sitio.entreno.semana") },
+    ...(planEntreno() ? [{ id: "plan", texto: T("sitio.tab.plan") }] : []),
+    { id: "progreso", texto: T("sitio.tab.progreso") },
+    { id: "cuerpo", texto: T("sitio.prog.cuerpo") },
+  ];
   return DS.segmento({ etiqueta: T("sitio.entreno.aria"), activo, opciones, onCambio: (id) => { location.hash = RUTA_ENTRENO[id]; } });
 }
 
-/** Muestra u oculta el segmento de Entreno arriba de Hoy, Plan y Progreso y marca la opción de la vista. Solo se reconstruye si cambian sus opciones. */
+/** Muestra u oculta el segmento de Entreno arriba de Hoy, Plan y Progreso y marca la opción de la vista.
+ *  Solo se reconstruye si cambian sus opciones. */
 function mostrarEntreno(v) {
   const caja = $("entreno-seg");
   if (!caja) return;
@@ -271,7 +372,10 @@ function mostrarEntreno(v) {
   if (!en) return;
   const activo = v === "progreso" && subProgreso === "cuerpo" ? "cuerpo" : v;
   const llave = String(planEntreno());
-  if (caja.dataset.plan !== llave || !caja.children.length) { caja.dataset.plan = llave; caja.replaceChildren(entrenoSegmento(activo)); }
+  if (caja.dataset.plan !== llave || !caja.children.length) {
+    caja.dataset.plan = llave;
+    caja.replaceChildren(entrenoSegmento(activo));
+  }
   caja.querySelectorAll("button").forEach((b) => {
     const on = b.dataset.id === activo;
     b.setAttribute("aria-selected", String(on));
@@ -279,7 +383,8 @@ function mostrarEntreno(v) {
   });
 }
 
-/** «Empezar» (salir a caminar o correr con GPS): solo dentro de la app nativa (`ui.app`), en todas las vistas. Con pestañas, círculo ▶ al centro de la barra; sin ellas, pastilla abajo a la derecha. Llama al puente `window.AhiApp`. */
+/** «Empezar» (salir a caminar o correr con GPS): solo dentro de la app nativa (`ui.app`), en todas las vistas.
+ *  Con pestañas, círculo ▶ al centro de la barra; sin ellas, pastilla abajo a la derecha. Llama al puente `window.AhiApp`. */
 function pintarFlotante(v) {
   const hay = !!(datos && ui().app && window.AhiApp && window.AhiApp.salir);
   let el = document.getElementById("flotante-app");
@@ -300,15 +405,26 @@ function mostrarVista() {
     const nueva = rutaViajes(ALIAS_RUTA[ruta] || ruta);
     if (nueva !== ruta) { history.replaceState(null, "", `#${nueva}`); ruta = nueva; }
   }
-  const [nombre0, sub, sub2] = (ALIAS_RUTA[ruta] || ruta.replace(/^grupo(?=\/|$)/, "juntos")).split("/");   // #grupo y #grupo/<id> (viejos) valen como #juntos
+  // #grupo y #grupo/<id> (viejos) valen como #juntos
+  const [nombre0, sub, sub2] = (ALIAS_RUTA[ruta] || ruta.replace(/^grupo(?=\/|$)/, "juntos")).split("/");
   const nombre = nombre0 === "juntos" ? "grupo" : nombre0;
   if (/^grupo(\/|$)/.test(ruta)) history.replaceState(null, "", `#${ruta.replace(/^grupo/, "juntos")}`);
   const inicio = conViaje ? "viaje" : "hoy";
-  const v = nombre === "grupo" && !(conViaje && nGrupos() > 0) ? inicio : nombre === "viaje" && !conViaje ? "hoy" : nombre === "monito" && !hayViaje() ? inicio : VISTAS.includes(nombre) ? nombre : inicio;   // Mi monito no existe en el sitio del coach
+  const v = nombre === "grupo" && !(conViaje && nGrupos() > 0) ? inicio
+    : nombre === "viaje" && !conViaje ? "hoy"
+      : nombre === "monito" && !hayViaje() ? inicio   // Mi monito no existe en el sitio del coach
+        : VISTAS.includes(nombre) ? nombre : inicio;
   subProgreso = v === "viaje" && sub === "mio" ? "viaje" : v === "progreso" && sub === "cuerpo" ? "cuerpo" : "corridas";
-  if (v === "grupo" && sub === "persona" && !/^#juntos\/persona\//.test(rutaPrevia)) personaVolver = /^#(juntos(\/\d+)?|viaje\/g\/\d+)$/.test(rutaPrevia) ? rutaPrevia : "#juntos";   // el «volver» del perfil; sin historial, a Juntos
-  if (v === "monito" && !/^#monito(\/|$)/.test(rutaPrevia)) monitoVolver = rutaPrevia;   // de donde vienes (cambiar de zona no cuenta)
-  if (v === "grupo" && sub2 === "chat" && !/^#juntos\/\d+\/chat$/.test(rutaPrevia)) chatVolver = rutaPrevia === `#juntos/${sub}` || rutaPrevia === `#viaje/g/${sub}` ? rutaPrevia : "#viaje";   // el «←» del chat completo
+  // el «volver» del perfil; sin historial, a Juntos
+  if (v === "grupo" && sub === "persona" && !/^#juntos\/persona\//.test(rutaPrevia)) {
+    personaVolver = /^#(juntos(\/\d+)?|viaje\/g\/\d+)$/.test(rutaPrevia) ? rutaPrevia : "#juntos";
+  }
+  // de donde vienes (cambiar de zona no cuenta)
+  if (v === "monito" && !/^#monito(\/|$)/.test(rutaPrevia)) monitoVolver = rutaPrevia;
+  // el «←» del chat completo
+  if (v === "grupo" && sub2 === "chat" && !/^#juntos\/\d+\/chat$/.test(rutaPrevia)) {
+    chatVolver = rutaPrevia === `#juntos/${sub}` || rutaPrevia === `#viaje/g/${sub}` ? rutaPrevia : "#viaje";
+  }
   if (v !== "ayuda") rutaPrevia = `#${ruta.replace(/^grupo(?=\/|$)/, "juntos") || inicio}`;
   vistaActual = v;
   for (const id of VISTAS) $(`vista-${id}`).hidden = id !== v;
@@ -326,18 +442,31 @@ function mostrarVista() {
   mostrarSubvista();
   mostrarEntreno(v);
   if (v !== "viaje") quitarSelector();
-  if (v === "viaje" && datos) { if (sub === "mio") renderSencilloMio(sub2 === "pasaporte"); else renderSencillo(); }
+  if (v === "viaje" && datos) {
+    if (sub === "mio") renderSencilloMio(sub2 === "pasaporte");
+    else renderSencillo();
+  }
   REDIBUJAR[v]();
   CELEBRA_HOY.revisar();
-  const mismoGrupo = v === "grupo" && /^\d+$/.test(sub || "") && grupoMontadoVivo(sub);   // la página de ese grupo ya está montada: solo cambia de panel
-  if (v === "monito") { if (datos) cargarMonito(/^[a-z_]{3,20}$/.test(sub || "") ? sub : null); }
-  if (v === "grupo") { if (nGrupos() > 0 && sub === "persona" && /^\d+$/.test(sub2 || "")) cargarPersona(sub2); else if (nGrupos() > 0 && /^\d+$/.test(sub || "") && sub2 === "viaje" && hayViaje()) cargarViajeGrupo(sub); else if (nGrupos() > 0 && /^\d+$/.test(sub || "") && sub2 === "corridas") cargarCorridasGrupo(sub); else if (nGrupos() > 0 && /^\d+$/.test(sub || "")) cargarGrupo(sub); }
+  // la página de ese grupo ya está montada: solo cambia de panel
+  const mismoGrupo = v === "grupo" && /^\d+$/.test(sub || "") && grupoMontadoVivo(sub);
+  if (v === "monito") {
+    if (datos) cargarMonito(/^[a-z_]{3,20}$/.test(sub || "") ? sub : null);
+  }
+  if (v === "grupo") {
+    if (nGrupos() > 0 && sub === "persona" && /^\d+$/.test(sub2 || "")) cargarPersona(sub2);
+    else if (nGrupos() > 0 && /^\d+$/.test(sub || "") && sub2 === "viaje" && hayViaje()) cargarViajeGrupo(sub);
+    else if (nGrupos() > 0 && /^\d+$/.test(sub || "") && sub2 === "corridas") cargarCorridasGrupo(sub);
+    else if (nGrupos() > 0 && /^\d+$/.test(sub || "")) cargarGrupo(sub);
+  }
   DS.animar.unaVez();
-  if (!(v === "grupo" && /^\d+$/.test(sub || "") && (!sub2 || sub2 === "chat") && mismoGrupo)) window.scrollTo(0, 0);   // cambiar de pestaña dentro del mismo grupo no sube la página
+  // cambiar de pestaña dentro del mismo grupo no sube la página
+  if (!(v === "grupo" && /^\d+$/.test(sub || "") && (!sub2 || sub2 === "chat") && mismoGrupo)) window.scrollTo(0, 0);
   if (datos && /[?&]abrir\b/.test(location.hash)) {   // para capturas: ?abrir despliega sesiones y "Ver todos los tipos"
     document.querySelectorAll(`#vista-${v} details.fila-ses, #vista-${v} details.todos-tipos`).forEach((x) => { x.open = true; });
   }
-  if (v === "progreso" && subProgreso === "cuerpo" && /[?&]hoja\b/.test(location.hash)) {   // para capturas: #cuerpo?hoja abre «Ver hoja completa»
+  // para capturas: #cuerpo?hoja abre «Ver hoja completa»
+  if (v === "progreso" && subProgreso === "cuerpo" && /[?&]hoja\b/.test(location.hash)) {
     const hoja = document.querySelector(".ib-hoja");
     if (hoja) hoja.open = true;
   }
@@ -365,7 +494,8 @@ async function iniciar() {
   window.PEDIDO_DATOS = null;
   pedido.catch(() => {});
   try {
-    // El último idioma visto o el del navegador; con data.json se corrige si hace falta. Sin ningún texto no se pinta la app (saldrían las claves).
+    // El último idioma visto o el del navegador; con data.json se corrige si hace falta.
+    // Sin ningún texto no se pinta la app (saldrían las claves).
     if (!(await cargarIdioma(idiomaInicial()))) {
       TEXTOS = TEXTOS_ERROR[idiomaInicial()];
       $("app").hidden = true;
@@ -379,11 +509,16 @@ async function iniciar() {
     pintarTabs();
     pintarEncabezado();
     document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && menuAbierto) ponerMenu(false); });
-    document.addEventListener("pointerdown", (ev) => { if (menuAbierto && !ev.target.closest(`#menu-pop, ${selBotonMenu()}`)) ponerMenu(false, false); });
+    document.addEventListener("pointerdown", (ev) => {
+      if (menuAbierto && !ev.target.closest(`#menu-pop, ${selBotonMenu()}`)) ponerMenu(false, false);
+    });
     leerSemanaInicial();
     window.addEventListener("hashchange", mostrarVista);
     let resizeT;
-    window.addEventListener("resize", () => { clearTimeout(resizeT); resizeT = setTimeout(() => { for (const f of Object.values(REDIBUJAR)) f(); }, 150); });
+    window.addEventListener("resize", () => {
+      clearTimeout(resizeT);
+      resizeT = setTimeout(() => { for (const f of Object.values(REDIBUJAR)) f(); }, 150);
+    });
     $("app").hidden = true;   // antes de pintar: nada cuenta como «a la vista» (ni gasta su animación) hasta que llegue data.json
     mostrarVista();
     try {
@@ -422,7 +557,8 @@ async function iniciar() {
 /** La zona sigue al teléfono: si la del dispositivo difiere de `ui.zona` (la decide Python), la web la cambia y avisa una sola vez.
  *  Solo la propia persona (con `ui.zona`, sin coach, con csrf); una vez por carga. */
 async function seguirZonaDelTelefono() {
-  const app = $("app"), u = ui();
+  const app = $("app");
+  const u = ui();
   let local = "";
   try { local = Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch (e) { return; }
   if (!local || !u.zona || u.coach || !app.dataset.csrf || local === u.zona) return;
@@ -446,9 +582,13 @@ async function recargarDatos(soloViaje = false) {
     if (!resp.ok) return;
     if (soloViaje === true) {
       const nuevo = await resp.json();
-      if (nuevo.ui && nuevo.ui.viaje) datos.ui.viaje = nuevo.ui.viaje; else delete datos.ui.viaje;
+      if (nuevo.ui && nuevo.ui.viaje) datos.ui.viaje = nuevo.ui.viaje;
+      else delete datos.ui.viaje;
       if (conViajes()) {   // Viajes: lo mismo, y si estás viendo Hoy también se repinta
-        for (const k of ["sencillo", "viajes_grupo"]) { if (nuevo.ui && nuevo.ui[k]) datos.ui[k] = nuevo.ui[k]; else delete datos.ui[k]; }
+        for (const k of ["sencillo", "viajes_grupo"]) {
+          if (nuevo.ui && nuevo.ui[k]) datos.ui[k] = nuevo.ui[k];
+          else delete datos.ui[k];
+        }
         if (vistaActual === "viaje" || !hayEntreno()) return;
         renderHoy(datos);
         return;
@@ -461,7 +601,8 @@ async function recargarDatos(soloViaje = false) {
     repintarVistas();
   } catch (e) { console.error("recargarDatos:", e); }
 }
-// Otras páginas de la web (p. ej. la vista previa de «Quiero un plan») cargan estos scripts solo para pintar piezas (tarjetaPlan): sin #app no arranca nada.
+// Otras páginas de la web (p. ej. la vista previa de «Quiero un plan») cargan estos scripts solo para pintar piezas (tarjetaPlan):
+// sin #app no arranca nada.
 const ES_SITIO = !!$("app");
 if (ES_SITIO) {
 window.addEventListener("viaje:cambio", () => recargarDatos(true));
@@ -473,15 +614,24 @@ window.addEventListener("franja:mes", () => {   // llegó otro mes del historial
   const barras = (((datos || {}).ui || {}).primer_inicio || {}).barras;
   if (barras && barras.vista === "historial") recargarDatos();
 });
-document.addEventListener("visibilitychange", () => { if (!document.hidden) DS.animar.unaVez(); CELEBRA_HOY.revisar(); });   // lo que esperaba a que se viera
-window.addEventListener("franja:sin_app", (ev) => { ev.preventDefault(); recargarDatos(); });   // desinstalaron la app: el encabezado vuelve a ofrecer autorizar
-window.addEventListener("franja:estado", (ev) => { const b = $("sync-btn"); if (b && b.tagName === "BUTTON") b.disabled = !!(ev.detail && ev.detail.viva); });
+// lo que esperaba a que se viera
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) DS.animar.unaVez();
+  CELEBRA_HOY.revisar();
+});
+// desinstalaron la app: el encabezado vuelve a ofrecer autorizar
+window.addEventListener("franja:sin_app", (ev) => { ev.preventDefault(); recargarDatos(); });
+window.addEventListener("franja:estado", (ev) => {
+  const b = $("sync-btn");
+  if (b && b.tagName === "BUTTON") b.disabled = !!(ev.detail && ev.detail.viva);
+});
 }
 
 /** Pinta todas las vistas con `datos` (al arrancar y cuando cambia algo local, como dar un aviso por «Entendido»). */
 function repintarVistas() {
   // sin Entreno no hay Hoy, Plan ni Progreso (y el mapa personal vive en #viaje/mio, sin su caja de Progreso)
-  const vistas = !hayEntreno() ? { ayuda: renderAyuda } : { hoy: renderHoy, plan: renderPlan, progreso: renderProgreso, ayuda: renderAyuda };
+  const vistas = !hayEntreno() ? { ayuda: renderAyuda }
+    : { hoy: renderHoy, plan: renderPlan, progreso: renderProgreso, ayuda: renderAyuda };
   const y = window.scrollY;
   for (const [id, fn] of Object.entries(vistas)) {
     try { fn(datos); } catch (e) { console.error(`Vista ${id}:`, e); aviso(id, T("sitio.err.vista")); }
