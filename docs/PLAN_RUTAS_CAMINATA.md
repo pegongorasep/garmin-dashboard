@@ -1,0 +1,90 @@
+# Plan: rutas de caminata, premios guardados y tres tipos de zona
+
+Estado: **diseño cerrado con Pedro (2026-12-21), sin construir.** Nada de esto depende de cobrar (eso es `PLAN_COBRO.md`).
+
+## Regla número uno (vale para todo)
+
+La app acompaña tu running; no compite por tu atención. Todo se gana **afuera, corriendo o caminando**; adentro solo miras
+cómo vas, eliges tu premio, cambias atuendo o baile y escoges ruta. Nada de rachas, cofres, misiones diarias, cosas que
+caducan ni avisos para «volver». Nada que dependa de configurar metas.
+
+## Por qué
+
+- Los premios de zona se ganan hoy por km personales (`dashboard/premios.py`): mascota a 400 km (Camino), 536 (Holanda),
+  785 (Yucatán). A 15 km/semana son 6 meses a un año; caminando, nunca.
+- Rutas de grupo enormes: Yucatán 1300 km, Holanda 825 km.
+- Quien camina (p. ej. gente mayor, ~2 salidas de 2 km por semana) no termina nada.
+
+## Decisiones
+
+### Generales (todas las zonas)
+
+1. **Versión caminata de toda ruta** (personal, de grupo y de regreso): **¼ del largo**, redondeado (a 5 km las cortas, a
+   10 km las largas; nunca «346»). Mismos lugares, puestos en proporción.
+2. La versión se **elige al empezar el viaje** (no al crear el grupo; el grupo es la gente, el viaje es lo que recorren).
+   No se cambia a medias: para la otra versión se abandona y se pierde lo que llevabas en ese viaje.
+3. **Todo cuenta para todo**: carreras y caminatas avanzan cualquier viaje, en cualquier versión.
+4. **En caminata se ven los km reales y la ruta en su tamaño**: el Camino caminando mide ~100 km y nunca se muestra «400».
+   Letrero discreto: «<ruta> · versión caminata».
+5. **El mérito vive en el pasaporte**: sello distinto corriendo / caminando. Repetir ya se ve con «×N».
+   Los premios (bailes, mascota, cosas) **no** dicen cómo se ganaron.
+6. **Los premios se guardan, no se calculan.** Cada premio queda guardado con su fecha al ganarse; la regla solo decide
+   los nuevos. Así la regla puede cambiar otra vez sin que nadie pierda nada. Lo ya ganado se respeta.
+7. **Premios siempre en orden**: baile 1 → baile 2 → baile 3 → mascota. El código da «el siguiente que te falta», nunca
+   «el premio de tal lugar» (red de seguridad contra saltos).
+8. **Grupos de máximo 6 personas** (hoy `web/grupos.MAX_MIEMBROS = 12`). Los grupos que hoy tengan más se quedan; solo no
+   entra nadie nuevo hasta bajar de 6.
+
+### Tres tipos de zona (cada zona lo declara en su `viaje/<zona>.yaml`)
+
+**1. Camino de Santiago (especial, se queda como hoy; no se planea otro así)**
+- Eliges destino, siempre empiezas desde el inicio, sellos de paso, credencial y Compostela como hoy.
+- Premios por **destinos alcanzados** (cualquier viaje: personal o de grupo, corriendo o caminando):
+  baile 1 en el primer destino (Salas), bailes 2 y 3 en los destinos más cerca de ⅓ y ⅔ del camino a Santiago
+  (≈ Pola de Allande y Lugo), **mascota solo en Santiago** y solo con los 3 bailes, sello dorado solo con todo (Fisterra).
+- Prueba: todas sus rutas empiezan en el mismo inicio y siguen el mismo camino.
+
+**2. Carretera por secciones (para zonas futuras; hoy no hay ninguna)**
+- Empiezas el viaje y lo recorres **por secciones en orden**; la siguiente empieza donde te quedaste. Nunca vuelves a cero.
+- Viaje personal y viaje de grupo son **avances distintos**.
+- Bailes por el camino en proporción, mascota al final.
+
+**3. Región (Yucatán, Holanda)**
+- Rutas distintas, en el orden que quieras. Premios por **rutas distintas terminadas** (personales y de grupo;
+  repetir no cuenta; la misma ruta corriendo y caminando cuenta una vez).
+- La primera ruta siempre da el baile 1. Mascota = **4 rutas, o todas menos 2 si la zona tiene más de 6**:
+
+  | Rutas en la zona | Bailes en la ruta n.º | Mascota |
+  |---|---|---|
+  | 4, 5 o 6 | 1, 2, 3 | 4.ª |
+  | 7 | 1, 2, 4 | 5.ª |
+  | 8 | 1, 2, 4 | 6.ª |
+
+- Todas las rutas = sello dorado de zona (como hoy, `premios.sello_oro`).
+
+### Pruebas automáticas de rutas (ninguna zona entra sin pasarlas; también las de hoy)
+
+- Ruta personal ≤ **400 km**; de grupo ≤ **600 km** (las largas son cosa de grupo).
+- Perfil de referencia: corre 15 km/semana; camina 4 km/semana.
+- Baile 1 en ≤ 3 semanas para quien corre solo.
+- Mascota en ~3–4 meses para un grupo de 3 que corre, y lo mismo para uno de 3 que camina (versión caminata).
+- Región: al menos 4 rutas. Camino: rutas que comparten inicio y camino. Secciones: seguidas y sin huecos.
+- Versiones caminata bien redondeadas y con los lugares en orden.
+
+Hoy **no pasan**: grupo de Yucatán (1300 km) y de Holanda (825 km). Antes de recortarlas, revisar si algún grupo va en
+ellas y respetarle el avance.
+
+## Fases (un commit por fase)
+
+- **A. Premios guardados.** Tabla de premios ganados (migración; revisar `web/cuenta.py`), llenada con lo que cada quien
+  ya tiene por la regla actual; desde ahí se leen. Nadie pierde nada.
+- **B. Pruebas de rutas y tope de grupo.** Simulador de tiempos y pruebas de arriba; recortar o partir las rutas que no
+  pasen; `MAX_MIEMBROS = 6`.
+- **C. Reglas nuevas de premios.** Tipo en el yaml; Camino por destinos, región por rutas terminadas; siempre en orden.
+- **D. Versión caminata.** Elegirla al empezar (personal, grupo, regreso), mapa y km en su tamaño, sello distinto.
+- **E. (futuro) Carretera por secciones**, cuando haya una zona de ese tipo.
+
+## Por revisar antes de construir
+
+- Cuántos grupos tienen hoy más de 6 personas y cuáles van en las rutas de 1300/825 km (Cloud Run Job, solo mirar).
+- Qué pasa con el «sello de paso» de Yucatán (Chichén vía Cancún) al contar rutas terminadas: cuenta como terminada.

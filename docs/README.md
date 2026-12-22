@@ -7,6 +7,8 @@ Vigentes:
 - `CONTRATO_APP.md`: la frontera completa entre las apps nativas y la web/servidor.
 
 - `PLAN_DEUDA_Y_SEMANA.md`: plan en curso (deuda técnica y semana).
+- `PLAN_RUTAS_CAMINATA.md`: diseño cerrado, sin construir (versión caminata, premios guardados, tres tipos de zona, pruebas de rutas, grupos de 6).
+- `PLAN_COBRO.md`: lluvia de ideas de gratis/premium, sin construir (padrino, línea dorada, 2 grupos gratis).
 - `PLAN_LIMPIEZA_2.md`: plan en curso (revisión técnica: hora por persona, utilerías, pasos con nombre).
 - `REQUISITOS_V5.md` y `PLAN_V5.md`: la web Ahí la Llevas (cuentas, repos-tubo, coach).
 - `DUDAS.md`: decisiones y hallazgos por versión.
