@@ -805,10 +805,11 @@ def test_tu_semana_domingo_lunes_y_otros_dias():
     dom, out = _tu_semana(8)    # domingo: la semana en curso (2 al 8), desde las 18:00
     assert dom["inicio"] == "2026-11-02" and dom["fin"] == "2026-11-08" and dom["desde"] == "2026-11-08T18:00"
     assert dom["sesiones_total"] == 3 and dom["sesiones_hechas"] == 1 and dom["minutos"] == 30 and dom["corridas"] == 1
-    assert dom["destacado"] is None
+    assert dom["destacado"] is None and dom["pasada"] is False
     revisar_privacidad(out)
     lun, out_lun = _tu_semana(9)      # lunes: la que acaba de terminar, desde las 00:00 (la misma que `semana_pasada`)
     assert lun["inicio"] == "2026-11-02" and lun["desde"] == "2026-11-09T00:00" and lun["inicio"] == out_lun["hoy"]["semana_pasada"]["inicio"]
+    assert lun["pasada"] is True   # on Monday it is last week: the card says so
     for dia in (10, 11, 12, 13, 14, 15):
         assert _tu_semana(dia)[0] is None
 

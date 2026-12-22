@@ -170,3 +170,6 @@ quedaste; personal y de grupo, avances distintos.
 2. (R1) Salas a 47 km está bien: 3 semanas corriendo solo es aceptable (la app es social). La prueba usa ≤ 3.5 semanas.
 3. (R3) **Se quita el mínimo de 1 km en todo**: contador de premios, cosas del vestuario (`PasoLugar`, `pasos_por_lugar`)
    y sello de grupo `g<id>`. Todo cuenta desde que entras al grupo.
+4. (R2) Yucatán: la mascota pide 5 rutas y las 5 más cortas suman 785 km (grupo de 3: ~17 semanas, sobre el tope de 16).
+   Pedro acepta **acortar un poco algunas rutas personales de Yucatán** (mismos lugares, paradas en proporción) hasta que
+   pase; entonces quitar los `xfail` de `test_mascota_grupo_de_3[yucatan-*]`.

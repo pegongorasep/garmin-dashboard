@@ -376,6 +376,9 @@ function tarjetaResultadoCarrera(d) {
 function tarjetaTuSemana(d) {
   const r = (d.hoy || {}).tu_semana;
   if (!r || new Date() < new Date(r.desde)) return null;
+  // The ✕ hides this week's card on this phone; next week's comes back once
+  const llave = `tu-semana-cerrada-${r.inicio}`;
+  try { if (localStorage.getItem(llave)) return null; } catch (e) { /* no storage: it stays */ }
   const idx = semanasHoy(d).findIndex((x) => x.inicio === r.inicio);
   const min = Math.round(r.minutos || 0);
   const tiempo = min >= 60 ? T("sitio.h_min", { h: Math.floor(min / 60), m: String(min % 60).padStart(2, "0") }) : T("sitio.min_n", { n: min });
@@ -388,12 +391,16 @@ function tarjetaTuSemana(d) {
     const x = $("hoy-semana");
     if (x && x.firstElementChild) x.firstElementChild.scrollIntoView({ behavior: "smooth", block: "start" });
   };
-  return DS.tarjeta({ titulo: T("sitio.ts.titulo"), clase: "tu-semana ancha" },
+  const cerrar = h("button", { class: "boton-ico card-x", type: "button", "aria-label": T("sitio.ts.cerrar"), title: T("sitio.ts.cerrar"),
+    onclick: () => { try { localStorage.setItem(llave, "1"); } catch (e) { /* no storage */ } el.remove(); } }, "✕");
+  const el = DS.tarjeta({ clase: "tu-semana ancha" },
+    h("div", { class: "card-cab" }, h("h3", { class: "card-t" }, T(r.pasada ? "sitio.ts.titulo_pasada" : "sitio.ts.titulo")), cerrar),
     h("p", { class: "big" }, r.sesiones_total != null ? T("sitio.ts.sesiones", { a: r.sesiones_hechas, b: r.sesiones_total }) : Tn("sitio.corrida", r.corridas)),
     h("p", {}, T("sitio.ts.cifras", { km: fmt(U.dist(r.km)), t: tiempo })),
     logro ? h("p", {}, logro) : null,
     v ? h("p", { class: "nota" }, T("sitio.ts.viaje", { km: fmt(v.km), lugar: v.lugar })) : null,
     idx >= 0 ? DS.boton(T("sitio.ts.ver"), { variante: "texto", chico: true, onclick: verSemana }) : null);
+  return el;
 }
 
 /** Sin plan: «tu semana». Python ya calculó todo (`semana_libre`); aquí solo se pinta. */

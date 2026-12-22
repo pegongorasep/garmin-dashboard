@@ -334,6 +334,7 @@ def tu_semana(hoy: date, data: dict, config: dict, plan: dict, semanas_hoy: list
     if not destacado and total and p["hechas"] >= total:
         destacado = {"tipo": "completa"}
     return {"inicio": ini.isoformat(), "fin": fin.isoformat(), "desde": desde.isoformat(timespec="minutes"),
+            "pasada": hoy.weekday() == 0,   # Monday: the week that just ended («Tu semana pasada»)
             "sesiones_hechas": p["hechas"] if total else None, "sesiones_total": total,
             "km": st["km"], "minutos": st["minutos"], "corridas": st["corridas"], "destacado": destacado}
 
