@@ -87,17 +87,86 @@ caducan ni avisos para «volver». Nada que dependa de configurar metas.
 Hoy **no pasan**: grupo de Yucatán (1300 km) y de Holanda (825 km). Antes de recortarlas, revisar si algún grupo va en
 ellas y respetarle el avance.
 
-## Fases (un commit por fase)
+## Cómo está hoy el código (leído el 2026-12-21)
 
-- **A. Premios guardados: ya existe** (`web/premios.py`). Solo falta que los premios pendientes por el ritmo (regla 9)
-  se guarden ya ganados con la fecha en que se entregan.
-- **B. Pruebas de rutas y tope de grupo.** Simulador de tiempos y pruebas de arriba; recortar o partir las rutas que no
-  pasen; `MAX_MIEMBROS = 6`.
-- **C. Reglas nuevas de premios.** Tipo en el yaml; Camino por destinos, región por rutas terminadas; siempre en orden.
-- **D. Versión caminata.** Elegirla al empezar (personal, grupo, regreso), mapa y km en su tamaño, sello distinto.
-- **E. (futuro) Carretera por secciones**, cuando haya una zona de ese tipo.
+- Premios **ya guardados**: tabla `Premio` (`usuario_id, zona, clave, fecha, avisado, eleccion`), nunca se borran.
+  `web/premios.revisar` decide los nuevos con `calificados` = `dashboard/premios.ganados(zona, km)` (km de la zona =
+  recibos `PremioKm`: personal + **todo** lo de cada grupo desde que entraste) y `sello_oro`. Se llama tras guardar una
+  actividad (`revisar_tras_actividad`, a ti y a todos los de tus grupos) y al abrir Mi monito. `avisar` manda el aviso al chat.
+- Mi monito (`web/monito._premios`) dice «te faltan N km» con `motor_premios.umbrales`.
+- Lugares cruzados: `PasoLugar` (`web/viaje_lugares._anotar` + `dashboard/viaje.pasos_por_lugar`): **hoy solo a quien
+  llevaba ≥ 1 km** a esa fecha. Sello de grupo `g<id>`: también ≥ 1 km. Sello de paso: `rutas_que_completa`.
+- Rutas: `viaje/<zona>.yaml` (`rutas` personales, `grupo`), lector `viaje/__init__.py` (`cargar`, `buscar_ruta`, `ruta_de`).
+  Distintas por zona: Camino 6 (la de grupo = la personal a Santiago), Yucatán 7, Holanda 7.
+  No pasan el tope: grupo `vuelta` (Yucatán, 1300 km) y `vuelta_holanda` (825 km).
+- Tope de grupo: `web/grupos.MAX_MIEMBROS = 12` (ya rechaza con «lleno» al llegar), `MAX_GRUPOS = 5`.
 
-## Por revisar antes de construir
+## Fases (un commit por fase; Sonnet ejecuta, Opus revisa; suite completa con `set -o pipefail` antes de cada push)
 
-- Cuántos grupos tienen hoy más de 6 personas y cuáles van en las rutas de 1300/825 km (Cloud Run Job, solo mirar).
-- Qué pasa con el «sello de paso» de Yucatán (Chichén vía Cancún) al contar rutas terminadas: cuenta como terminada.
+Antes de cada fase: leer esta sección y la de Decisiones. Bug encontrado = prueba que falle primero. Código en inglés.
+Al terminar cada fase: actualizar `docs/DETALLE_MODULOS.md` y marcarla aquí como hecha.
+
+**R1. Reglas de zona y pruebas de rutas (puro, sin cambiar nada visible).**
+- `viaje/<zona>.yaml`: clave nueva `tipo: camino | secciones | region` (Camino → `camino`; Yucatán y Holanda → `region`);
+  en el Camino, `puntos: [salas, pola_allande, lugo, santiago]` (ids de lugar). El lector valida `tipo` (por defecto `region`).
+- `dashboard/premios.py` (puro): `puntos_para(zona)` → cuántos puntos pide cada premio (región: tabla de la regla
+  «4 rutas, o todas menos 2 si hay más de 6»; bailes 1, 2, 3 con ≤ 6 rutas y 1, 2, 4 con 7–8; camino: 1, 2, 3, 4 con sus
+  `puntos`). `debidos(zona, n_puntos)` → claves que tocan, en orden. Pruebas de la tabla.
+- `tests/test_rutas_reglas.py`: para TODA zona del repo: personal ≤ 400 km, grupo ≤ 600 km, región ≥ 4 rutas distintas,
+  camino: todas las rutas empiezan en `inicio` y cada una es prefijo de la más larga, `puntos` existen y van en orden.
+  Simulador sencillo (perfiles: corre 15 km/sem, camina 4 km/sem; solo y grupo de 3; rutas más cortas primero):
+  baile 1 solo corriendo ≤ 3.5 semanas; mascota de grupo de 3 (corriendo, y caminando en versión caminata ¼) entre
+  6 y 16 semanas. Las dos rutas largas fallan: marcarlas `xfail` con el motivo hasta R2.
+- Nada de pantalla ni de base. Sin subir `VERSION`.
+
+**R2. Tope de grupo y recorte de rutas largas.** ⚠ Preguntar a Pedro antes (ver «Decisiones pendientes»).
+- `MAX_MIEMBROS = 6`; prueba: el 7.º no entra («lleno»), un grupo que ya tenía 8 sigue igual.
+- Mirar en producción (Cloud Run Job, solo lectura; agregar si hace falta un subcomando `grupos-reporte` en `web/cli.py`
+  que imprima solo conteos: grupos por tamaño y grupos con viaje en `vuelta`/`vuelta_holanda`, sin nombres).
+- Recortar o partir `vuelta` y `vuelta_holanda` según decida Pedro; quien ya va en ellas conserva su avance (ids de ruta
+  y de lugar nunca cambian: si se acorta, ruta nueva con id nuevo y la vieja oculta para elegir pero válida para quien va).
+- Quitar los `xfail` de R1.
+
+**R3. Premios por contador (reemplaza km por puntos) + ritmo.**
+- `web/premios.py`: `puntos_de(db, uid, zona)` = puntos nuevos para la persona desde que entró a cada grupo, sin mínimo de km:
+  - región: rutas distintas terminadas (sello personal con ida, incluso de paso; o la ruta terminada por un grupo en el
+    que estaba: tramo propio `terminado`/llegada del grupo después de `unido`). Caminata y carrera de la misma ruta = 1.
+  - camino: lugares de `puntos` alcanzados (`PasoLugar` propio, personal o de grupo).
+  - Ojo: hoy `PasoLugar` y el sello `g<id>` piden ≥ 1 km. Para el contador NO se pide; decidir con Pedro si las cosas
+    del vestuario y el sello de grupo también dejan de pedirlo (ver pendientes). Prueba: miembro con 0 km recibe su punto.
+- `calificados` usa `motor.debidos(zona, puntos)` en vez de km; `sello_oro` igual. Lo ya ganado se respeta (`revisar`
+  nunca borra; si alguien ya tiene premios de más por la regla vieja, simplemente no recibe nuevos hasta alcanzarlos).
+- Ritmo en `revisar`: por zona, a lo más un baile cada 7 días (por `Premio.fecha` del último) y la mascota ≥ 14 días
+  después del baile 3. Lo pendiente sale en la siguiente revisión (actividad propia o de alguien del grupo, o abrir
+  Mi monito). Pruebas con reloj fijo: 4 rutas el mismo día → baile 1 hoy, 2 a los 7 días, 3 a los 14, mascota a los 28.
+- Mi monito: «te faltan N km» → «Te faltan N rutas» / «Te faltan N lugares» (i18n es/en; `site/i18n` regenerado).
+- Dejar `PremioKm` y sus recibos sin usar (no borrar tablas); `premios-reporte` del CLI pasa a contar puntos.
+- Sube `VERSION` de `site/sw.js` si cambió algo del sitio.
+
+**R4. Versión caminata en el motor (sin pantalla).**
+- Diseño: la versión caminata es **otra ruta derivada**, generada por el lector a partir del yaml: id `<id>__caminata`,
+  mismos lugares e ids de lugar, km de cada parada × ¼, total redondeado (a 5 km si < 100, a 10 km si ≥ 100; las paradas
+  en proporción y nunca dos en el mismo km ni fuera de orden). Así tramos, sellos, `PasoLugar`, sellos de paso y regreso
+  funcionan sin cambiar su lógica: solo cambia el id de ruta.
+- `buscar_ruta`, `ruta_de`, `rutas_que_completa` reconocen las derivadas; sello de paso dentro de la misma versión.
+- Para el contador (R3): `<id>__caminata` cuenta como `<id>`.
+- Pruebas: derivadas de todas las zonas, redondeo, orden de paradas, regreso, sello de paso caminando, contador.
+
+**R5. Versión caminata en la web y el sitio.**
+- `POST /api/viaje/elegir` y `/api/grupos/<id>/viaje/elegir` aceptan `version=correr|caminar` (default correr); se elige al
+  empezar y no se cambia en camino (400); para cambiar: abandonar (y empezar de cero en la otra versión).
+- Pantalla: selector «Corriendo | Caminando» junto a «Empezar» (altura fija), la ruta muestra sus km reales (nunca los de
+  la versión corriendo) y un renglón «<ruta> · versión caminata». Pasaporte: sello caminando con su propio dibujo/color
+  (tokens), «×N» igual. `docs/CONTRATO_APP.md` si cambia algo que lean las apps. i18n, `VERSION`, `/diseno` con muestra.
+- Pruebas de rutas HTTP con `web_ctx` y `tests/test_pantallas_node.py`.
+
+**R6 (futuro). Tipo `secciones`**, cuando exista una zona así: viaje por secciones seguidas que empiezan donde te
+quedaste; personal y de grupo, avances distintos.
+
+## Decisiones pendientes (preguntar a Pedro en su fase)
+
+1. (R2) Cómo recortar `vuelta` de Yucatán (1300 km) y `vuelta_holanda` (825 km): partir en dos rutas ≤ 600 o acortar.
+2. (R1) Salas está a 47 km: solo corriendo 15 km/sem son 3.1 semanas para el baile 1. ¿Se acepta (prueba ≤ 3.5) o se
+   pone un punto más cerca?
+3. (R3) «Todo cuenta desde que entras, sin mínimo de km»: ¿también para las cosas del vestuario y el sello de grupo
+   (hoy piden ≥ 1 km), o solo para el contador de premios?
