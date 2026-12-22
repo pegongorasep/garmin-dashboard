@@ -258,7 +258,6 @@ const VIAJE = (() => {
       const geo = van && van.lista.length ? { cuerpo: cuerpoDe(van.lista.length, van.resto, van.k / zk) } : {};
       Object.assign(geo, {
         z: zk,
-        eje: view.near && view.near.eje,
         lejos: !!view.near && !view.active,
         nombres: !mira.todo && v.nombres ? v.nombres : null,
         sin: view.offered ? "ad" : null,
@@ -274,15 +273,14 @@ const VIAJE = (() => {
       const alt = mira.todo ? d.textos.mapa_alt : v.mapa_alt;
       mapa.innerHTML = mapaSVG({ d, rs, ruta: x, km: v.km, todo: mira.todo, alt, tramos, geo });
       const svg = mapa.querySelector ? mapa.querySelector("svg") : null;
-      const pan = geo.vb ? ` v-pan v-pan-${geo.eje === "x" ? "x" : "xy"}` : "";
-      if (mapa.setAttribute) mapa.setAttribute("class", "v-mapa" + pan);
+      if (mapa.setAttribute) mapa.setAttribute("class", "v-mapa" + (geo.vb ? " v-pan" : ""));
       if (svg && svg.addEventListener) {
         const vida = typeof MAPA_VIDA !== "undefined" && !mira.todo;
         toqueNombre(svg, mira.todo ? null : v.datos, mapa, vida ? { d, strip: tira } : null);
         if (vida) MAPA_VIDA.wire(mapa, svg, tira, d);
         if (geo.vb) {
           arrastre(svg, geo);
-          geo.sigue = (P) => { if (!geo.movido) ponerVB(svg, geo.vb, geo.lim, P[0], P[1], geo.eje); };
+          geo.sigue = (P) => { if (!geo.movido) ponerVB(svg, geo.vb, P[0], P[1]); };
         }
       }
       const zoomToggle = zoomButton(x);

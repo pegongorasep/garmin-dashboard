@@ -44,7 +44,7 @@ def test_nombres_de_ruta_corta_y_de_grupo():
 def test_cerca_solo_en_rutas_largas_y_amontonadas():
     for rid in ("lugo", "santiago", "fisterra"):
         c = v.abre_cerca(*(lambda p, r: (p["inicio"], r))(*_ruta("camino_primitivo", rid)))
-        assert c == {"ancho_km": 100, "eje": "x"}
+        assert c == {"ancho_km": 100}
     assert v.abre_cerca(*(lambda p, r: (p["inicio"], r))(*_ruta("camino_primitivo", "salas"))) is None
     for pais, rid in (("holanda", "keukenhof"), ("holanda", "amsterdam"), ("holanda", "giethoorn"), ("yucatan", "chichen"), ("yucatan", "vuelta")):
         p, r = _ruta(pais, rid)
@@ -55,6 +55,6 @@ def test_la_vista_trae_nombres_y_cerca():
     p, r = _ruta("camino_primitivo", "fisterra")
     req = SimpleNamespace(state=SimpleNamespace(idioma="es"))
     vista = web_viaje._en_mapa(req, p, r, {"km": 100.0}, "ida")
-    assert vista["nombres"] == [0, 4, 5, 16] and vista["cerca"]["eje"] == "x"
+    assert vista["nombres"] == [0, 4, 5, 16] and vista["cerca"] == {"ancho_km": 100}
     corta = web_viaje._en_mapa(req, *_ruta("holanda", "keukenhof"), {"km": 0.0}, "ida")
     assert corta["cerca"] is None and corta["nombres"] == [0, 2]

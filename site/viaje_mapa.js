@@ -101,40 +101,16 @@ const VIAJE_MAPA = (() => {
   // ── the window of the zoomed map ──
   const viewBoxText = (vb) => fixed([vb.x, vb.y, vb.w, vb.h]);
 
-  /** With the «x» axis, the vertical middle of what the window shows (route, and the runners if they fall in it), so that it sits in the
-   *  free area below the chips. null if there is nothing to see. */
-  function visibleMiddle(vb, lim) {
-    const left = vb.x;
-    const right = vb.x + vb.w;
-    const unit = vb.w / W;
-    const extra = lim.extra;
-    let top = Infinity;
-    let bottom = -Infinity;
-    lim.S.forEach(([x, y]) => {
-      if (x < left || x > right) return;
-      top = Math.min(top, y);
-      bottom = Math.max(bottom, y);
-    });
-    if (extra && extra.x1 > left && extra.x0 < right) {
-      top = Math.min(top, extra.y0);
-      bottom = Math.max(bottom, extra.y1);
-    }
-    return top <= bottom ? (top - 40 * unit + bottom + 20 * unit) / 2 : null;
-  }
-
-  /** Puts the window of the zoomed map ({x, y, w, h}) with its center as close to (cx, cy) as possible without leaving `lim` (the area
-   *  of the route). With the «x» axis it only moves sideways. `vb.bt` = the strip at the top that the chips cover: the route is centered
-   *  in what stays free below. */
-  function ponerVB(svg, vb, lim, cx, cy, eje) {
-    const covered = vb.bt || 0;
-    const box = { x: lim.x0, y: lim.y0, w: lim.x1 - lim.x0, h: lim.y1 - lim.y0 };
-    // world and screen share units here (zoom 1): the camera only keeps the window inside the box
-    const camera = MAPA_CAMARA.create({ width: vb.w, height: vb.h - covered, limits: { box, minZoom: 1, maxZoom: 1 } });
-    camera.centerOn({ x: cx, y: eje === "x" ? lim.cy : cy });
+  /** Puts the window of the zoomed map ({x, y, w, h}) with (cx, cy) as close as possible to the middle of what the chips leave free,
+   *  without ever leaving the map frame (what «Ver todo» shows). `vb.bt` = the strip at the top that the chips cover. */
+  function ponerVB(svg, vb, cx, cy) {
+    const frame = { x: 0, y: 0, w: W, h: H };
+    // world and screen share units here (zoom 1): the camera only keeps the window inside the frame
+    const camera = MAPA_CAMARA.create({ width: vb.w, height: vb.h, limits: { box: frame, minZoom: 1, maxZoom: 1 } });
+    camera.centerOn({ x: cx, y: cy - (vb.bt || 0) / 2 });
     const view = camera.viewBox();
     vb.x = view.x;
-    const middle = eje === "x" && lim.S ? visibleMiddle(vb, lim) : null;
-    vb.y = middle === null ? view.y - covered : middle - (vb.h - covered) / 2 - covered;
+    vb.y = view.y;
     svg.setAttribute("viewBox", viewBoxText(vb));
   }
 
@@ -379,36 +355,11 @@ const VIAJE_MAPA = (() => {
     }).join("");
   }
 
-  /** The area the zoomed window can move in: the route with a margin, and everything the runners can take next to their point. */
-  function windowLimits({ cam, q0, cuerpo, u }) {
-    const xs = cam.N.map((q) => q[0]);
-    const ys = cam.N.map((q) => q[1]);
-    const margin = 30;
-    const lim = {
-      x0: Math.max(0, Math.min(...xs) - margin), x1: Math.min(W, Math.max(...xs) + margin),
-      y0: Math.max(0, Math.min(...ys) - margin), y1: Math.min(H, Math.max(...ys) + margin),
-      cy: (Math.min(...ys) + Math.max(...ys)) / 2,
-    };
-    // the runners show whole on opening: the area includes all they can take next to the point (`lugarLibre`: up to 22 away)
-    if (cuerpo) {
-      const width = cuerpo.x1 - cuerpo.x0;
-      const extra = {
-        x0: q0[0] - 22 * u - width, x1: q0[0] + 22 * u + width,
-        y0: q0[1] + cuerpo.y0 - 22 * u, y1: q0[1] + 22 * u + (cuerpo.y1 - cuerpo.y0),
-      };
-      lim.x0 = Math.max(0, Math.min(lim.x0, extra.x0 - 8));
-      lim.x1 = Math.min(W, Math.max(lim.x1, extra.x1 + 8));
-      lim.y0 = Math.min(lim.y0, extra.y0 - 8);
-      lim.y1 = Math.max(lim.y1, extra.y1 + 8);
-      lim.extra = extra;
-    }
-    lim.S = cam.S;
-    return lim;
-  }
-
   /** The places of the map: each one with its dot, its drawing and its name. The name looks for a spot that does not clash with another
    *  one. `add(...)` returns the SVG of a place; `blocks` collects what names and drawings take, so no decoration goes under them. */
   function createPlaces({ todo, z, u, geo, names, freeTop, cuerpo, repeatBox, point, life }) {
+    // zoomed, the «Ver todo» button stays over this corner of the frame: nothing can be dragged out from under it
+    const closeCorner = z > 1 ? { x0: W - 110 * u, x1: W, y0: H - 45 * u, y1: H } : null;
     const boxes = [];   // what names and place dots take: [center x, y, width, weight]
     const blocks = [];
     const seen = new Set();
@@ -434,7 +385,7 @@ const VIAJE_MAPA = (() => {
 
     /** The first spot without clashes; if none, the one clear of the runners that overlaps least (covering another name weighs more). */
     function bestSpot(spots, width) {
-      const covered = [cuerpo, repeatBox, point, ...life];
+      const covered = [cuerpo, repeatBox, point, closeCorner, ...life];
       const free = ([m, o]) => {
         const box = { x0: m - width / 2, x1: m + width / 2, y0: o - units(10), y1: o + units(3) };
         return o > Math.max(10, freeTop + units(12)) && o < H - 6 && !covered.some((b) => b && chocan(b, box));
@@ -553,12 +504,11 @@ const VIAJE_MAPA = (() => {
     let viewBox = `0 0 ${W} ${H}`;
     if (vb && C) {   // the window opens centered on the runner
       const q0 = C.en(km).q;
-      const lim = windowLimits({ cam: cams[0], q0, cuerpo: geo.cuerpo, u });
-      ponerVB({ setAttribute() {} }, vb, lim, q0[0], q0[1], geo.eje);
-      Object.assign(geo, { vb, lim });
+      ponerVB({ setAttribute() {} }, vb, q0[0], q0[1]);
+      geo.vb = vb;
       viewBox = viewBoxText(vb);
     }
-    const freeTop = vb ? vb.y + vb.bt : 0;   // zoomed: no places nor names under the chips
+    const freeTop = vb ? vb.bt : 0;   // zoomed: no names in the strip that stays under the chips even dragged to the top
     if (geo.rep) {
       geo.rep.vb = vb;
       geo.rep.sin = geo.sin;
@@ -987,8 +937,8 @@ const VIAJE_MAPA = (() => {
     });
   }
 
-  /** Dragging the zoomed map with a finger (pointer events): free or only sideways (`g.eje`), without leaving `g.lim`. A short tap does
-   *  not move it. */
+  /** Dragging the zoomed map with a finger (pointer events): any direction, without leaving the map frame. A short tap does not move
+   *  it. */
   function arrastre(svg, g) {
     let start = null;
     svg.addEventListener("pointerdown", (e) => {
@@ -1009,7 +959,9 @@ const VIAJE_MAPA = (() => {
         }
       }
       const perPixel = g.vb.w / (svg.clientWidth || W);
-      ponerVB(svg, g.vb, g.lim, start.vx - dx * perPixel + g.vb.w / 2, start.vy - dy * perPixel + g.vb.h / 2, g.eje);
+      const cx = start.vx - dx * perPixel + g.vb.w / 2;
+      const cy = start.vy - dy * perPixel + (g.vb.h + (g.vb.bt || 0)) / 2;
+      ponerVB(svg, g.vb, cx, cy);
     });
     ["pointerup", "pointercancel"].forEach((type) => svg.addEventListener(type, () => { start = null; }));
   }

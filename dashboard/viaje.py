@@ -9,18 +9,17 @@ SENTIDOS = ("ida", "regreso")   # nulo en la base = ida. («vuelta» es otra cos
 CERCA_LUGARES = 9      # una ruta con tantos lugares (inicio incluido) o más y ...
 CERCA_EXTENSION_KM = 130   # ... tanta extensión (el lado mayor de su cuadro, en km) abre el mapa acercado
 CERCA_ANCHO_KM = 100   # lo ancho que se ve acercado
-CERCA_EJE_X = 2.5      # tan alargada como esto (ancho / alto): solo se arrastra de lado
 
 
 def abre_cerca(inicio: dict, ruta: dict) -> dict | None:
     """¿El mapa de esta ruta abre acercado al monito? Solo si se amontonaría: muchos lugares y mucha extensión (el Camino sí; las rutas
-    cortas o de pocas paradas, no). -> {ancho_km, eje} o None; `eje` = «x» (casi horizontal: solo se arrastra de lado) o «xy» (libre)."""
+    cortas o de pocas paradas, no). -> {ancho_km} o None. Acercado se arrastra hacia cualquier lado, dentro del cuadro del mapa."""
     pts = [(inicio["lon"], inicio["lat"])] + [(q["lon"], q["lat"]) for q in ruta["paradas"]]
     ancho = (max(a for a, _ in pts) - min(a for a, _ in pts)) * math.cos(math.radians(inicio["lat"])) * 111.32
     alto = (max(b for _, b in pts) - min(b for _, b in pts)) * 111.32
     if len(pts) < CERCA_LUGARES or max(ancho, alto) < CERCA_EXTENSION_KM:
         return None
-    return {"ancho_km": CERCA_ANCHO_KM, "eje": "x" if ancho >= CERCA_EJE_X * max(alto, 1.0) else "xy"}
+    return {"ancho_km": CERCA_ANCHO_KM}
 
 
 def nombres_visibles(ruta: dict, km: float, sentido: str = "ida") -> list:
@@ -402,26 +401,6 @@ def _fit(items: list, points: list, obstacles: list, line: list, area: tuple, u:
     return out
 
 
-def _close_area(points: list, z: float, axis: str) -> tuple:
-    """What can be reached by dragging the close view: the box of the route (+30) or, where the window is larger, the window."""
-    xs, ys = [p[0] for p in points], [p[1] for p in points]
-    w, h, top = MAP_W / z, MAP_H / z, CHIPS_H / z
-
-    def span(values: list, window: float, limit: float) -> tuple:
-        low, high = max(0.0, min(values) - 30), min(limit, max(values) + 30)
-        if high - low >= window:
-            return low, high
-        middle = (low + high) / 2
-        return middle - window / 2, middle + window / 2
-
-    x0, x1 = span(xs, w, MAP_W)
-    if axis == "x":   # only sideways: the window stays at the middle of the route
-        middle = (min(ys) + max(ys)) / 2
-        return x0, middle - (h - top) / 2, x1, middle + (h - top) / 2
-    y0, y1 = span(ys, h, MAP_H)
-    return x0, y0, x1, y1
-
-
 def life_on_map(start: dict, route: dict, items: list, direction: str = "ida") -> dict:
     """Which extras (`mapa.vida`, in priority order) the map of this route shows, as indices: `vida` in the whole-route view and, only for
     routes that open close up (`abre_cerca`), `vida_cerca` in the close view. The goal of the direction has the bigger drawing."""
@@ -440,5 +419,8 @@ def life_on_map(start: dict, route: dict, items: list, direction: str = "ida") -
     z = map_zoom(start, stops, near["ancho_km"]) if near else 1.0
     if z > 1.2:   # the site only offers the close view from here on
         u = 1 / z
-        out["vida_cerca"] = _fit(items, at, _place_boxes(names, points, big, 0.82, u), line, _close_area(points, z, near["eje"]), u)
+        # the window can be dragged anywhere in the frame; only the chips at the top and the button's corner stay over it
+        reachable = (2 * u, CHIPS_H * u, MAP_W - 2 * u, MAP_H - 2 * u)
+        button = (MAP_W - (MAP_W - CLOSE_BUTTON[0]) * u, MAP_H - (MAP_H - CLOSE_BUTTON[1]) * u, MAP_W, MAP_H)
+        out["vida_cerca"] = _fit(items, at, _place_boxes(names, points, big, 0.82, u) + [button], line, reachable, u)
     return out
