@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Muestra: el mapa vivo de Yucatán</title>
+<meta name="claude:search" content="Muestra interactiva de un mapa ilustrado de Yucatán. Se explora a pantalla completa arrastrando y acercando con dos dedos, y al tocar los animales y lugares sale un dato curioso. Mapa animado, dibujado a mano, en español.">
 <style>
 /* Values copied from site/tokens.css (dark by default, light with the phone's setting). */
 :root {
@@ -77,6 +78,21 @@ dialog > svg { display: block; width: 100%; height: 100%; touch-action: none; us
 .hit { fill: transparent; }
 dialog svg[data-level="1"] .level-2, dialog svg[data-level="1"] .level-3, dialog svg[data-level="2"] .level-3 { display: none; }
 .splash, .zzz { opacity: 0; }
+/* scenes get smaller when the whole peninsula is on screen; their tap circle stays over 44 px */
+dialog svg[data-level="1"] .fit { transform: scale(0.72); }
+dialog svg[data-level="2"] .fit { transform: scale(0.88); }
+.ghost { pointer-events: none; }
+.halo { fill: var(--viaje-i3); opacity: 0; }
+.serpent, .meteor, .dino, .dust { opacity: 0; }
+.revealed .dino { opacity: 1; }
+.react .serpent { opacity: 1; }
+.night-only { display: none; }
+.night .night-only { display: inline; }
+.night .win { fill: var(--viaje-i3); }
+.found { position: absolute; left: 12px; bottom: calc(20px + env(safe-area-inset-bottom)); min-height: 44px; margin: 0;
+  display: flex; align-items: center; padding: 6px 14px; border-radius: 999px; background: var(--surface); box-shadow: var(--shadow-card);
+  color: var(--ink); font-size: 12.5px; font-weight: 600; pointer-events: none; }
+.control-night { top: calc(64px + env(safe-area-inset-top)); right: 12px; }
 
 /* life: CSS only, transform and opacity */
 @media (prefers-reduced-motion: no-preference) {
@@ -103,8 +119,73 @@ dialog svg[data-level="1"] .level-2, dialog svg[data-level="1"] .level-3, dialog
   .diver { animation: dive 6s ease-in infinite; }
   .splash { animation: splash 6s ease-out infinite; }
   .me-bounce { animation: bob 0.8s ease-in-out infinite alternate; }
+
+  /* sea and sky */
+  .foam { animation: breathe 5s ease-in-out infinite alternate; }
+  .foam-late { animation-delay: -5s; }
+  .cloud { animation: cloud 70s ease-in-out infinite alternate; }
+  .cloud-late { animation-duration: 95s; animation-delay: -40s; }
+  .flock { animation: cross 34s linear infinite; }
+  .flock-late { animation-duration: 47s; animation-delay: -21s; }
+  .flap { animation: beat 0.7s ease-in-out infinite alternate; }
+  .sway { animation: sway 3.4s ease-in-out infinite alternate; }
+  .sway-late { animation: sway 4.3s ease-in-out -2s infinite alternate; }
+
+  /* scenes */
+  .dance { animation: dance 1.2s ease-in-out infinite alternate; }
+  .dance-late { animation: dance 1.2s ease-in-out -1.2s infinite alternate; }
+  .swing { animation: swing 2.8s ease-in-out infinite alternate; }
+  .pendulum { animation: swing 1.4s ease-in-out infinite alternate; }
+  .spin { animation: orbit 5s linear infinite; }
+  .rise { animation: rise 3.6s ease-in infinite; }
+  .rise-late { animation-delay: -1.8s; }
+  .roll { animation: roll 9s ease-in-out infinite alternate; }
+  .circle-slow { animation: orbit 22s linear infinite; }
+  .swim { animation: drift 5s ease-in-out infinite alternate; }
+  .buzz { animation: buzz 1.6s ease-in-out infinite alternate; }
+  .hang { animation: swing 2s ease-in-out infinite alternate; }
+  .firefly { animation: firefly 2.6s ease-in-out infinite; }
+  .firefly-late { animation-delay: -1.3s; }
+  .beam { animation: orbit 6s linear infinite; }
+  .flyby { animation: flyby 9s ease-in-out infinite; }
+  .walk { animation: drift 7s ease-in-out infinite alternate; }
+
+  /* reactions: the class `react` lasts a couple of seconds after a tap */
+  .react .act-jump { animation: hop 0.6s ease-out 2; }
+  .react .act-wiggle { animation: wiggle 0.3s ease-in-out 5 alternate; }
+  .react .act-fly { animation: fly-back 2.2s ease-in-out; }
+  .react .act-glow .halo { animation: glow 0.8s ease-in-out 3; }
+  .react .serpent { animation: slither 2.4s ease-in; }
+  .react .meteor { animation: meteor 0.9s ease-in; }
+  .react .dust { animation: dust 1.4s ease-out 0.85s; }
+  .react .dino { animation: appear 0.6s ease-out 1s backwards; }
+  .react .alux { animation: pop 2.4s ease-in-out; }
 }
 .paused * { animation-play-state: paused !important; }
+@keyframes breathe { from { opacity: 0.15; } to { opacity: 0.8; } }
+@keyframes cloud { from { transform: translateX(-70px); } to { transform: translateX(70px); } }
+@keyframes cross { 0% { transform: translate(-260px, 30px); opacity: 0; } 8% { opacity: 1; } 55% { opacity: 1; }
+  65%, 100% { transform: translate(260px, -40px); opacity: 0; } }
+@keyframes beat { from { transform: scaleY(1); } to { transform: scaleY(-0.4); } }
+@keyframes dance { from { transform: rotate(-9deg); } to { transform: rotate(9deg) translateY(-2px); } }
+@keyframes swing { from { transform: rotate(-14deg); } to { transform: rotate(14deg); } }
+@keyframes rise { 0% { transform: translateY(0); opacity: 0; } 20% { opacity: 0.9; } 100% { transform: translateY(-18px); opacity: 0; } }
+@keyframes roll { from { transform: translateX(-9px); } to { transform: translateX(9px); } }
+@keyframes buzz { from { transform: translate(-3px, 1px); } to { transform: translate(4px, -4px); } }
+@keyframes firefly { 0%, 100% { opacity: 0.1; transform: translate(0, 0); } 50% { opacity: 1; transform: translate(3px, -5px); } }
+@keyframes flyby { 0%, 60% { transform: translate(0, 0); } 75% { transform: translate(16px, -16px); } 88% { transform: translate(-10px, -9px); }
+  100% { transform: translate(0, 0); } }
+@keyframes hop { 40% { transform: translateY(-12px); } }
+@keyframes wiggle { from { transform: rotate(-7deg); } to { transform: rotate(7deg); } }
+@keyframes fly-back { 30% { transform: translate(26px, -52px); opacity: 1; } 48% { transform: translate(48px, -70px); opacity: 0; }
+  52% { transform: translate(-48px, -60px); opacity: 0; } 70% { transform: translate(-26px, -40px); opacity: 1; } }
+@keyframes glow { 50% { opacity: 0.65; } }
+@keyframes slither { 0% { transform: translateY(-30px); opacity: 0; } 15% { opacity: 1; } 75%, 90% { transform: translateY(0); opacity: 1; }
+  100% { opacity: 0; } }
+@keyframes meteor { 0% { transform: translate(34px, -60px); opacity: 1; } 100% { transform: translate(0, 0); opacity: 1; } }
+@keyframes dust { 0% { transform: scale(0.2); opacity: 0.9; } 100% { transform: scale(1.8); opacity: 0; } }
+@keyframes appear { from { transform: scale(0.3); opacity: 0; } }
+@keyframes pop { 20%, 75% { transform: translate(9px, -3px); } }
 @keyframes wave { to { transform: translateX(7px); } }
 @keyframes bob { to { transform: translateY(-3px); } }
 @keyframes ripple { from { transform: scale(0.5); opacity: 0.9; } to { transform: scale(1.35); opacity: 0; } }
@@ -150,6 +231,8 @@ dialog svg[data-level="1"] .level-2, dialog svg[data-level="1"] .level-3, dialog
 <dialog id="explorer" aria-label="Explorar el mapa de Yucatán">
   <p class="hint">Aléjate para ver todo Yucatán</p>
   <button type="button" class="control control-close" data-action="close" aria-label="Cerrar el mapa">✕</button>
+  <button type="button" class="control control-night" data-action="night" aria-pressed="false" aria-label="Cambiar entre día y noche">🌙</button>
+  <p class="found" role="status" aria-live="polite"></p>
   <button type="button" class="control control-in" data-action="in" aria-label="Acercar">+</button>
   <button type="button" class="control control-out" data-action="out" aria-label="Alejar">−</button>
   <button type="button" class="control control-center" data-action="center" aria-label="Centrar en mí">
@@ -286,20 +369,85 @@ const OTHER_STOPS = [stop("dzibilchaltun", "Dzibilchaltún", -89.6, 21.09, 17, "
   stop("tixkokob", "Tixkokob", -89.39, 21, 25, "pueblo"), stop("izamal", "Izamal", -89.02, 20.93, 70, "convento"),
   stop("hoctun", "Hoctún", -89.2, 20.86, 48, "pueblo")];
 const OTHER_ROUTES = [["dzibilchaltun", "progreso"], ["tixkokob", "izamal"]];
-const PLACE_LEVELS = { merida: 1, campeche: 1, cancun: 1, bacalar: 1, hoctun: 3, tixkokob: 3, dzibilchaltun: 3, hopelchen: 3 };
-// Same shape the plan gives `mapa.vida`.
+const PLACE_LEVELS = { chichen_itza: 1, uxmal: 1, tulum: 1, merida: 1, campeche: 1, cancun: 1, bacalar: 1, hoctun: 3, tixkokob: 3, dzibilchaltun: 3, hopelchen: 3 };
+// Same shape the plan gives `mapa.vida`, plus: `photo` (where it goes on the photo, if it does), `over` (stands on that place),
+// `react` (jump, wiggle, fly, glow) and `moving` (the train).
+const scene = (drawing, lon, lat, level, react, name, fact, extra = {}) =>
+  ({ drawing, lon, lat, level, react, name, fact, ...extra });
 const LIFE = [
-  { drawing: "flamingos", lon: -90.27, lat: 20.84, level: 1, name: "Flamencos de Celestún",
-    fact: "Son rosas por lo que comen: camarones y algas diminutas." },
-  { drawing: "boat", lon: -89.78, lat: 21.58, level: 1, name: "Lancha frente a Progreso",
-    fact: "Aquí se pesca el pulpo maya, que solo vive en estas aguas." },
-  { drawing: "jaguar", lon: -89.72, lat: 18.22, level: 1, name: "Jaguar de Calakmul",
-    fact: "Es el felino más grande de América, y le gusta nadar." },
-  { drawing: "turtle", lon: -86.98, lat: 20.12, level: 2, name: "Tortuga de Akumal",
-    fact: "Akumal significa «lugar de tortugas» en maya." },
-  { drawing: "cenote", lon: -88.22, lat: 20.43, level: 2, name: "Cenote de Valladolid",
-    fact: "En Yucatán casi no hay ríos a la vista: el agua corre bajo tierra." },
+  scene("flamingos", -90.33, 20.82, 1, "fly", "Flamencos de Celestún",
+    "Son rosas por lo que comen: camarones y algas diminutas.", { photo: [-90.27, 20.84] }),
+  scene("boat", -89.0, 21.82, 1, "jump", "Lancha pulpera",
+    "Aquí se pesca el pulpo maya, propio de las aguas de la península.", { photo: [-89.78, 21.58] }),
+  scene("jaguar", -89.0, 18.45, 1, "jump", "Jaguar de Calakmul",
+    "Es el felino más grande de América, y le gusta nadar.", { photo: [-89.72, 18.22] }),
+  scene("turtle", -86.98, 20.0, 2, "wiggle", "Tortuga de Akumal", "Akumal significa «lugar de tortugas» en maya."),
+  scene("cenote", -88.2, 20.35, 2, "jump", "Cenote de Valladolid",
+    "En Yucatán casi no hay ríos a la vista: el agua corre bajo tierra."),
+
+  scene("kukulkan", -88.57, 20.68, 1, "glow", "Pirámide de Kukulcán",
+    "En los equinoccios, la sombra dibuja una serpiente que parece bajar por la escalera.", { over: "chichen_itza" }),
+  scene("merida", -89.62, 20.97, 1, "jump", "Mérida",
+    "La jarana es el baile típico. Y en la noche caen bien unas marquesitas.", { over: "merida" }),
+  scene("pier", -90.15, 21.62, 1, "wiggle", "Muelle de Progreso",
+    "Se mete varios kilómetros al mar porque el agua es muy poco profunda."),
+  scene("train", -87.6, 20.9, 1, "jump", "El trencito", "El Tren Maya une Mérida, Valladolid y Cancún, entre otros lugares.",
+    { moving: true }),
+  scene("hacienda", -89.33, 20.55, 2, "wiggle", "Hacienda henequenera",
+    "Del henequén salían cuerdas y costales. Le llamaban «oro verde»."),
+  scene("uxmal", -89.77, 20.36, 1, "glow", "Pirámide del Adivino",
+    "Tiene esquinas redondeadas. La leyenda dice que un enano la levantó en una noche.", { over: "uxmal" }),
+  scene("calakmul", -89.82, 18.1, 1, "glow", "Calakmul",
+    "Fue una de las grandes ciudades mayas, rival de Tikal."),
+  scene("tulum", -87.46, 20.21, 1, "glow", "Tulum",
+    "Una ciudad maya amurallada, sobre un acantilado frente al Caribe.", { over: "tulum" }),
+  scene("bacalar", -88.39, 18.68, 1, "wiggle", "Laguna de Bacalar",
+    "Le dicen la laguna de los siete colores.", { over: "bacalar" }),
+  scene("whaleshark", -87.3, 21.93, 1, "wiggle", "Tiburón ballena de Holbox",
+    "Es el pez más grande del mundo y come sobre todo plancton."),
+  scene("campeche", -90.53, 19.85, 1, "jump", "Campeche amurallada",
+    "Sus murallas y baluartes la defendían de los piratas.", { over: "campeche" }),
+  scene("pirates", -91.25, 20.35, 1, "wiggle", "Barco pirata",
+    "Los piratas atacaron Campeche muchas veces en la época colonial."),
+  scene("cancun", -86.85, 21.16, 1, "jump", "Cancún",
+    "Se planeó desde cero como destino turístico, hacia 1970.", { over: "cancun" }),
+  scene("reef", -86.45, 20.45, 1, "wiggle", "Arrecife de Cozumel",
+    "Es parte del Arrecife Mesoamericano, una de las barreras de coral más grandes del mundo."),
+
+  scene("izamal", -89.02, 20.93, 2, "glow", "Izamal", "Le dicen la Ciudad Amarilla por el color de sus fachadas.",
+    { over: "izamal" }),
+  scene("coloradas", -87.95, 21.42, 2, "wiggle", "Las Coloradas y Río Lagartos",
+    "El agua se ve rosa por organismos diminutos que aguantan mucha sal. Y en la ría hay cocodrilos."),
+  scene("kite", -88.55, 21.62, 2, "fly", "Kitesurf", "En esta costa sopla buen viento para volar sobre el agua."),
+  scene("monkeys", -89.45, 19.0, 2, "jump", "Monos aulladores", "Su rugido se oye a kilómetros en la selva."),
+
+  scene("toucan", -88.95, 19.35, 3, "fly", "Tucán", "El tucán pico canoa vive en las selvas del sureste."),
+  scene("toh", -87.98, 20.7, 3, "fly", "Pájaro toh", "Mueve la cola como péndulo. Se ve mucho cerca de los cenotes."),
+  scene("hammock", -87.65, 20.45, 3, "wiggle", "Hamaca", "En Yucatán mucha gente duerme en hamaca: es muy fresca."),
+  scene("ceiba", -89.05, 20.4, 3, "wiggle", "Ceiba",
+    "Para los mayas, la ceiba unía el cielo, la tierra y el inframundo."),
+  scene("melipona", -88.4, 20.15, 3, "wiggle", "Abejas meliponas",
+    "No tienen aguijón para picar, y los mayas las crían desde hace siglos."),
+  scene("pib", -88.85, 20.5, 3, "jump", "Pib", "El pib o mucbipollo se cuece bajo tierra, sobre todo en Hanal Pixán."),
+  scene("taco", -89.36, 21.13, 3, "jump", "Cochinita pibil", "Lleva achiote y se cuece envuelta en hoja de plátano."),
+  scene("tricycle", -89.22, 20.72, 3, "jump", "Tricitaxi", "En muchos pueblos es la forma de moverse."),
+  scene("mayahouse", -88.0, 20.0, 3, "glow", "Casa maya",
+    "Esquinas redondas y techo de palma: fresca y firme contra el viento."),
+  scene("windpump", -89.9, 21.05, 3, "wiggle", "Veleta",
+    "Mérida estaba llena de veletas para sacar agua del subsuelo."),
+
+  // hidden surprises
+  scene("alux", -89.55, 20.22, 3, "jump", "¡Un alux!",
+    "Duendes mayas traviesos que, según se cuenta, cuidan las milpas.", { secret: "Algo se asoma" }),
+  scene("chicxulub", -89.38, 21.36, 2, "jump", "Cráter de Chicxulub",
+    "Aquí cayó, hace unos 66 millones de años, el asteroide ligado al fin de los dinosaurios.", { secret: "Una marca rara" }),
 ];
+// The little train goes Mérida – Izamal side – Chichén – Valladolid – Cancún and back.
+const TRAIN_LINE = [[-89.55, 20.9], [-88.9, 20.8], [-88.45, 20.6], [-88.2, 20.78], [-87.6, 20.9], [-86.98, 21.06]];
+const FIREFLIES = [[-89.9, 20.3], [-88.75, 20.75], [-88.3, 20.55], [-87.6, 20.3], [-89.6, 18.3], [-89.0, 18.8], [-88.6, 19.4],
+  [-89.4, 19.6], [-90.2, 19.2], [-89.4, 20.65], [-88.0, 21.1], [-89.9, 20.9]];
+const CLOUDS = [[-90.6, 21.5], [-88.3, 21.1], [-87.0, 19.5], [-89.8, 19.3], [-88.6, 17.9]];
+const FLOCKS = [[-89.2, 21.5], [-87.1, 19.9]];
 
 // ───────── drawings: flat style of viaje_mapa.js and viaje_dibujos.js, --viaje-* colors ─────────
 const color = (name) => `var(--viaje-${name})`;
@@ -320,7 +468,8 @@ const CITIES = {
   merida: rect(-16, -18, 32, 18, "i1") + rect(-16, -32, 9, 32, "i1") + rect(7, -32, 9, 32, "i1")
     + path("M-17 -32L-11.5 -39L-6 -32ZM6 -32L11.5 -39L17 -32Z", "i4") + door(0) + circle(0, -16, 3, "i2"),
   faro: path("M-8 0L-5 -34H5L8 0Z", "i6") + path("M-7.3 -8L-6.6 -16H6.6L7.3 -8ZM-5.9 -24L-5.2 -31H5.2L5.9 -24Z", "i4")
-    + rect(-5, -40, 10, 7, "i3") + path("M-7 -40L0 -47L7 -40Z", "i4"),
+    + rect(-5, -40, 10, 7, "i3") + path("M-7 -40L0 -47L7 -40Z", "i4")
+    + `<g class="night-only ghost" transform="translate(0 -36)"><g class="beam"><path d="M0 0L60 -13V13ZM0 0L-60 -13V13Z" fill="var(--viaje-i3)" opacity=".4"/></g></g>`,
   templo: rect(-18, -6, 36, 6, "i2") + rect(-14, -12, 28, 6, "i1") + rect(-9, -26, 18, 14, "i1") + rect(-3, -22, 6, 10, "i8")
     + rect(-11, -29, 22, 4, "i2") + circle(0, -36, 5, "i3"),
   convento: rect(-20, -16, 40, 16, "i3") + rect(-9, -28, 18, 28, "i3") + path("M-10 -28L0 -38L10 -28Z", "i6")
@@ -424,6 +573,198 @@ const ME = ellipse(0, 0, 11, 3.5, "mar2", ' opacity="0.45"')
   + group("me-bounce", line("M-2 -9L-5 -2M2 -9L5 -3", "mono-ropa", 3) + circle(-5.5, -2, 2, "mono-tenis") + circle(5.5, -3, 2, "mono-tenis")
     + line("M0 -18V-9", "i4", 6) + line("M-1 -16L-7 -12M1 -16L7 -19", "i1", 2.6) + circle(0, -25, 5.5, "i1")
     + path("M-5.5 -26Q0 -35 5.5 -26Q0 -29 -5.5 -26Z", "i8"));
+
+// ───────── scenes: origin on the ground, about 56 px wide ─────────
+const win = (x, y, width = 3, height = 4) => `<rect class="win" x="${x}" y="${y}" width="${width}" height="${height}" fill="${color("i8")}"/>`;
+const use = (id, x = 0, y = 0, scale = 1) => `<use href="#${id}" transform="translate(${x} ${y})${scale === 1 ? "" : ` scale(${scale})`}"/>`;
+const turn = (x, y, className, inner) => at(x, y, group(className, inner));
+const house = (x, fill, roof = "i2", height = 17) => rect(x, -height, 13, height, fill) + rect(x - 1, -height - 3, 15, 3, roof)
+  + win(x + 2, -height + 4) + win(x + 8, -height + 4) + path(`M${x + 4} 0V-6H${x + 9}V0Z`, "i8");
+const person = (skirt, shirt) => path("M-4.5 0L-2 -9H2L4.5 0Z", skirt) + line("M0 -9V-13", shirt, 4) + circle(0, -16.5, 2.8, "i1")
+  + line("M-2 -12L-6 -16M2 -12L6 -16", "i1", 1.3);
+const steps = (rows, rise, fill = ["i2", "i1"]) =>
+  rows.map((half, i) => rect(-half, -(i + 1) * rise, half * 2, rise, fill[i % 2])).join("");
+const fish = (x, y, fill) => at(x, y, ellipse(0, 0, 4, 2.4, fill) + path("M3 0L7 -3V3Z", fill));
+const ripples = (rx, ry) => group("ripple", `<ellipse rx="${rx}" ry="${ry}" fill="none" stroke="var(--viaje-i6)" stroke-width="1.2"/>`);
+
+const SCENES = {
+  kukulkan: steps([27, 23, 19, 15, 11], 6) + path("M-5 0L-3 -30H3L5 0Z", "i6")
+    + line("M-4 -5H4M-4 -10H4M-3.5 -15H3.5M-3.5 -20H3.5M-3 -25H3", "i2", 1) + rect(-8, -39, 16, 9, "i1") + rect(-9, -41, 18, 3, "i2")
+    + win(-2, -37, 4, 7)
+    + group("serpent", line("M-5 -30l4 5l-4 5l4 5l-4 5l3 6", "mata", 3.2) + circle(-6, -3, 3.4, "mata") + circle(-7, -4, 0.8, "i3")),
+
+  merida: house(-30, "i4") + house(-16, "i3", "i6", 22) + house(-2, "i5", "i6", 18)
+    + at(-20, 8, group("dance", person("i6", "g8"))) + at(-8, 8, group("dance-late", person("i6", "i6") + rect(-3, -21, 6, 3, "i1")))
+    + at(20, 6, group("walk", rect(-8, -12, 16, 8, "i4") + rect(-8, -23, 1.5, 11, "i8") + rect(6.5, -23, 1.5, 11, "i8")
+      + path("M-10 -22Q0 -31 10 -22Z", "i3") + path("M-3 -12L0 -19L3 -12Z", "i1") + circle(-4, -2, 3, "i8") + circle(5, -2, 3, "i8"))),
+
+  izamal: rect(-30, -15, 16, 15, "i3") + win(-26, -11) + win(-19, -11) + rect(-13, -20, 40, 20, "i3")
+    + [-10, -2, 6, 14].map((x) => path(`M${x} 0V-8A3.5 3.5 0 0 1 ${x + 7} -8V0Z`, "i2")).join("") + rect(-4, -32, 16, 12, "i3")
+    + path("M-5 -32L4 -40L13 -32Z", "i6") + line("M4 -40V-46M1.5 -43.5H6.5", "i6", 1.6) + win(2, -29, 4, 6) + rect(-13, -22, 40, 3, "i6")
+    + rect(28, -12, 6, 12, "i3") + win(29, -8),
+
+  uxmal: path("M-26 0Q-24 -30 -10 -34H10Q24 -30 26 0Z", "i2") + path("M-6 0L-3.5 -34H3.5L6 0Z", "i1")
+    + line("M-5 -7H5M-4.5 -14H4.5M-4 -21H4M-4 -28H4", "i2", 1) + rect(-9, -44, 18, 10, "i1") + rect(-10, -46, 20, 3, "i2") + win(-2.5, -41, 5, 7)
+    + at(19, 3, rect(-10, -2, 20, 4, "i2") + line("M-6 -4Q-12 -4 -14 0", "i7", 2)
+      + ellipse(0, -5, 8, 3.2, "i7") + circle(8, -7, 2.8, "i7") + circle(9, -8, 0.7, "i8") + line("M-3 -3L-5 0M4 -3L6 0", "i7", 1.6)
+      + line("M-4 -8L-3 -10L-1 -8L0 -10L2 -8", "mata2", 1.2)),
+
+  tulum: path("M-30 6L-24 -12H18L30 6Z", "orilla") + line("M-25 8q5 -3 10 0t10 0t10 0t10 0t10 0", "i6", 1.6)
+    + rect(-18, -18, 30, 6, "i2") + rect(-13, -30, 20, 12, "i1") + rect(-8, -39, 10, 9, "i1") + rect(-10, -41, 14, 3, "i2")
+    + win(-6, -26, 5, 8) + use("s-palm", 20, -10, 0.9) + use("s-palm", -23, -11, 0.7)
+    + ellipse(-8, -41.5, 3.5, 1.6, "i7") + circle(-4.5, -43, 1.5, "i7"),
+
+  bacalar: ellipse(0, -2, 34, 15, "i1") + ellipse(0, -2, 31, 13, "mar2") + ellipse(3, -1, 25, 10, "i5")
+    + `<ellipse cx="7" cy="1" rx="15" ry="6" fill="${color("mono-ropa")}" opacity=".75"/>`
+    + at(-4, 0, group("swim", path("M-10 -2H10L6 3H-6Z", "i6") + line("M0 -2V-24", "i8", 1.4) + path("M1 -23L12 -5H1Z", "i6")
+      + path("M-1 -19L-9 -5H-1Z", "i4"))) + use("s-palm", 30, -8, 0.8),
+
+  calakmul: [[-24, -5, 11], [24, -5, 11], [-13, -2, 9], [13, -2, 9]].map(([x, y, r]) => circle(x, y, r, "mata")).join("")
+    + at(0, -4, steps([18, 14, 10, 6], 8) + path("M-3 0L-2 -32H2L3 0Z", "i6") + rect(-5, -39, 10, 7, "i1") + win(-1.5, -37, 3, 5))
+    + [[-19, 1, 7], [-6, 3, 6], [8, 3, 7], [20, 1, 6]].map(([x, y, r]) => circle(x, y, r, "mata2")).join(""),
+
+  campeche: path("M-30 0L-27 -16H27L30 0Z", "i2") + [-27, -18, -9, 1, 10, 19].map((x) => rect(x, -21, 6, 6, "i2")).join("")
+    + rect(-27, -30, 9, 10, "i1") + path("M-28 -30L-22.5 -37L-17 -30Z", "i4") + win(-24, -27)
+    + house(-9, "i3", "i6", 27) + at(14, -28, rect(-1, -2, 9, 8, "i5") + win(1, 0))
+    + door(-18) + at(20, -6, circle(-3, 0, 3, "i8") + line("M-4 -3L9 -8", "mono-ropa", 5) + circle(3, 1, 2.2, "i8")),
+
+  pirates: group("boat-rock", path("M-22 -8H22L14 4H-15Z", "i8") + path("M22 -8L30 -13V-6Z", "i8") + rect(-18, -4, 33, 2, "i3")
+    + line("M-6 -8V-40M11 -8V-33", "i8", 2) + path("M-18 -35Q-4 -30 4 -35L2 -14Q-7 -19 -16 -14Z", "i6")
+    + path("M5 -29Q13 -25 20 -29L18 -13Q11 -17 6 -13Z", "i1") + path("M-6 -40L7 -37L-6 -33Z", "mono-ropa") + circle(-2, -36.5, 1.5, "i6")
+    + circle(-9, -3, 1.6, "i1") + circle(0, -3, 1.6, "i1") + circle(9, -3, 1.6, "i1"))
+    + line("M-26 7q5 -4 10 0t10 0t10 0t10 0t10 0", "i6", 1.3),
+
+  pier: line("M-22 14L14 -20", "i2", 6) + line("M-18 11V17M-9 3V10M0 -6V1M8 -14V-7", "i8", 1.6) + line("M-22 14L14 -20", "i6", 1)
+    + at(15, -22, group("boat-drift", path("M-13 -5H17L12 4H-10Z", "i6") + path("M-11 0H14L12 4H-10Z", "i4") + rect(-9, -10, 6, 5, "i3")
+      + rect(-3, -10, 6, 5, "i5") + rect(3, -10, 6, 5, "i7") + rect(9, -14, 5, 9, "i6") + win(10, -12, 2, 3) + rect(10, -18, 3, 4, "i4")))
+    + use("s-palm", -26, 14, 0.8)
+    + `<g class="night-only">${circle(-22, 8, 2.4, "i3")}${circle(-4, -9, 2.4, "i3")}</g>`,
+
+  kite: line("M-22 6q5 -4 10 0t10 0t10 0t10 0", "i6", 1.4)
+    + at(-4, 2, group("swim", line("M-7 2H7", "i8", 2.4) + line("M0 0L2 -9M2 -9L8 -13", "mono-ropa", 2.6) + circle(3, -13, 3, "i1")
+      + line("M8 -13L17 -34M8 -13L5 -35", "i6", 0.7) + path("M-4 -34Q10 -52 28 -33Q12 -42 -4 -34Z", "i4")
+      + path("M5 -40Q11 -45 18 -40Q11 -42 5 -40Z", "i3"))),
+
+  whaleshark: '<circle r="25" fill="none" stroke="var(--viaje-i6)" stroke-width="1.2" stroke-dasharray="3 9" opacity="0.6"/>'
+    + group("circle-slow", at(0, -18, path("M-20 0Q-12 -10 6 -9Q22 -8 22 0Q22 7 6 8Q-12 9 -20 0Z", "mono-ropa")
+      + path("M-18 0L-30 -10L-26 0L-30 8Z", "mono-ropa") + path("M2 7L-4 16L10 7Z", "mono-ropa") + path("M2 -8L-4 -16L10 -8Z", "mono-ropa")
+      + line("M6 6Q16 7 21 2", "i6", 2) + [[-10, -2], [-4, -5], [-2, 2], [5, -3], [8, 3], [12, -4]].map(([x, y]) => circle(x, y, 1.3, "i6")).join("")
+      + circle(17, -2, 1.4, "i6"))),
+
+  cancun: path("M-32 4Q0 -7 32 4Q0 10 -32 4Z", "i1") + [[-26, 26, "i6"], [-14, 36, "i1"], [-2, 22, "i6"], [10, 31, "i1"]]
+    .map(([x, h, fill]) => rect(x, -h, 10, h, fill) + rect(x, -h - 2, 10, 2, "i5")
+      + [5, 12, 19].map((dy) => win(x + 2, -h + dy - 2, 6, 3)).join("")).join("")
+    + use("s-palm", 26, 2, 0.9) + at(21, -30, group("swim", path("M-10 -12Q0 -28 12 -12Q1 -18 -10 -12Z", "i4")
+      + path("M-3 -20Q1 -23 6 -20L4 -15Q1 -17 -1 -15Z", "i3") + line("M-10 -12L0 2M12 -12L0 2", "i6", 0.7) + circle(0, 4, 2.4, "i8"))),
+
+  reef: ellipse(0, 3, 30, 11, "i5", ' opacity="0.65"') + line("M-22 9V-1M-22 4L-27 -2M-22 3L-17 -3", "i4", 3)
+    + line("M19 9V0M19 5L14 -1M19 3L25 -3", "g8", 3) + ellipse(2, 8, 10, 4, "i3") + group("swim", fish(-6, -1, "i3") + fish(11, 3, "i6"))
+    + at(-2, -16, group("walk", line("M-9 0H6", "mono-ropa", 5) + circle(10, -1, 3.6, "i1") + rect(9, -3, 5, 3, "i6")
+      + line("M-9 0L-15 -3M-9 1L-15 4", "i3", 2.4) + rect(-5, -6, 9, 4, "i3")))
+    + at(9, -20, group("rise", circle(0, 0, 1.8, "i6") + circle(3, -5, 1.2, "i6")))
+    + at(9, -20, group("rise rise-late", circle(1, 0, 1.4, "i6"))),
+
+  hacienda: [-30, -20, -10].map((x) => use("s-agave", x, -2)).join("") + [-25, -15, -5].map((x) => use("s-agave", x, 7)).join("")
+    + rect(12, -20, 18, 20, "i4") + path("M10 -20L21 -29L32 -20Z", "i8") + door(21) + win(14, -16) + win(25, -16)
+    + rect(5, -44, 6, 44, "i2") + rect(4, -46, 8, 3, "i8") + at(8, -48, group("rise", circle(0, 0, 3.4, "i6")))
+    + line("M-34 14H34M-30 12V16M-20 12V16M-10 12V16M0 12V16M10 12V16M20 12V16M30 12V16", "i8", 1)
+    + at(0, 13, group("roll", rect(-12, -8, 13, 5, "i3") + circle(-9, -2, 2.2, "i8") + circle(-2, -2, 2.2, "i8")
+      + line("M1 -5H8", "i8", 1) + ellipse(13, -7, 6, 3.6, "i2") + line("M9 -5V0M16 -5V0M17 -8L20 -12", "i2", 1.8)
+      + circle(20.5, -12.5, 2.4, "i2") + line("M20 -15L19 -18M22 -14L23 -17", "i2", 1.2))),
+
+  train: line("M-30 2H30", "i8", 1.4) + rect(-28, -13, 17, 11, "i7") + rect(-10, -13, 17, 11, "i7") + path("M8 -2V-14H20Q29 -10 30 -2Z", "i6")
+    + line("M-28 -5H27", "i3", 2) + [-25, -19, -7, -1, 11].map((x) => win(x, -11, 4, 4)).join("")
+    + [-24, -15, -6, 3, 13, 23].map((x) => circle(x, 0, 2.2, "mono-ropa")).join(""),
+
+  coloradas: ellipse(0, -2, 32, 14, "i6") + ellipse(0, -2, 28, 11, "rosa") + ellipse(-8, -4, 14, 5, "g8", ' opacity="0.7"')
+    + ellipse(24, -12, 7, 4, "i6") + at(2, 8, group("swim", path("M-26 0L-8 -5H10L22 -3L22 2H-6Z", "mata")
+      + line("M-8 -5l3 -3l3 3l3 -3l3 3l3 -3l3 3", "mata", 2) + circle(11, -6, 2.6, "mata") + circle(11.5, -6.5, 1, "i3")
+      + line("M14 0l2 -1.5l2 1.5l2 -1.5", "i6", 1) + line("M-4 1V5M9 1V5", "mata", 2.6)))
+    + use("s-flamingo", -18, -4, 0.6),
+
+  monkeys: line("M-30 -30Q0 -38 30 -30", "i8", 3) + circle(-27, -34, 8, "mata2") + circle(27, -34, 8, "mata2")
+    + at(-10, -34, group("hang", line("M0 0V10", "mono-ropa", 2) + ellipse(0, 16, 6, 7, "mono-ropa") + circle(0, 7, 5, "mono-ropa")
+      + ellipse(0, 8, 2.8, 2.4, "i2") + line("M-3 22L-6 27M3 22L6 27M5 16Q13 18 10 25", "mono-ropa", 2.2)))
+    + at(12, -33, group("swing", line("M0 0L2 9", "i8", 2) + circle(2, 13, 4.4, "i8") + ellipse(2, 14, 2.4, 2, "i1")
+      + ellipse(3, 21, 4, 5, "i8") + line("M6 22Q14 24 11 15M1 25L-2 30M5 25L8 30", "i8", 1.8))),
+
+  toucan: line("M-18 2Q0 -4 20 2", "i8", 3) + circle(-18, -2, 6, "mata2") + at(0, -2, ellipse(0, -9, 7, 10, "mono-ropa")
+    + ellipse(3, -13, 4.5, 5, "i3") + circle(1, -20, 5.5, "mono-ropa") + path("M4 -23Q19 -24 20 -15Q13 -18 5 -17Z", "i7")
+    + path("M13 -22Q19 -21 20 -15Q16 -18 12 -18Z", "i4") + circle(2.5, -21, 1.2, "i6") + line("M-3 0L-6 9", "mono-ropa", 4)),
+
+  toh: line("M-18 -18Q0 -14 18 -18", "i8", 2.6) + circle(-18, -20, 5, "mata2") + at(0, -16, ellipse(0, -8, 6, 8, "i7")
+    + circle(1, -17, 4.6, "i5") + line("M-3 -17H4", "mono-ropa", 2.2) + path("M5 -18L13 -16L5 -15Z", "mono-ropa")
+    + group("pendulum", line("M0 -2V15", "i5", 2) + ellipse(0, 18, 2.6, 4, "i5"))),
+
+  hammock: use("s-palm", -25, 0, 1.6) + use("s-palm", 25, 0, 1.6)
+    + at(0, -24, group("swing", line("M-23 0L-12 9M23 0L12 9", "i6", 1) + path("M-13 8Q0 18 13 8Q0 30 -13 8Z", "i4")
+      + line("M-10 15Q0 23 10 15", "i3", 2.2) + circle(-7, 11, 3.6, "i1"))),
+
+  ceiba: path("M-9 1Q-3 -6 -3 -16V-30H3V-16Q3 -6 9 1Z", "i2") + line("M0 -30L-16 -40M0 -30L16 -40M0 -30V-42", "i2", 2.6)
+    + group("sway", ellipse(-16, -43, 14, 8, "mata") + ellipse(16, -43, 14, 8, "mata") + ellipse(0, -48, 17, 10, "mata2")),
+
+  melipona: rect(-16, -20, 22, 13, "i8") + ellipse(6, -13.5, 3.5, 6.5, "i2") + circle(6, -13.5, 1.8, "i8") + line("M-13 -7V0M2 -7V0", "i8", 2)
+    + [[14, -22], [-4, -30], [20, -10]].map(([x, y], i) => at(x, y, group(i % 2 ? "buzz rise-late" : "buzz",
+      ellipse(0, 0, 3, 2.2, "i3") + ellipse(-1, -3, 2.2, 1.6, "i6") + line("M0 -2V2", "i8", 1)))).join(""),
+
+  pib: ellipse(0, -1, 22, 8, "i8") + ellipse(0, -2, 16, 5, "i2") + rect(-11, -9, 22, 7, "mata") + rect(-9, -12, 18, 4, "i3")
+    + line("M-11 -5H11M-4 -9V-2M5 -9V-2", "mata2", 1.4) + circle(-17, -3, 3, "i4") + circle(17, -2, 3, "i4")
+    + at(-4, -17, group("rise", circle(0, 0, 4, "i6"))) + at(6, -19, group("rise rise-late", circle(0, 0, 3, "i6"))),
+
+  taco: rect(-18, -14, 36, 14, "i6") + rect(-18, -9, 36, 3, "i4") + line("M-17 -14V-32M17 -14V-32", "i8", 2)
+    + path("M-21 -30L-15 -38H15L21 -30Z", "i4") + line("M-11 -37L-13 -31M0 -37V-31M11 -37L13 -31", "i6", 3)
+    + circle(0, -23, 3.6, "i1") + line("M0 -19V-15", "i5", 6) + ellipse(-10, -16, 5.5, 2.6, "i3") + ellipse(10, -16, 5.5, 2.6, "i3")
+    + line("M-13 -17q3 -3 6 0M7 -17q3 -3 6 0", "g8", 1.6),
+
+  tricycle: line("M-26 3H26", "orilla", 3) + group("roll", circle(-12, -5, 6, "mono-ropa") + circle(-12, -5, 2, "i6") + circle(13, -4, 5, "mono-ropa")
+    + rect(-22, -17, 18, 9, "i5") + line("M-22 -17V-29M-5 -17V-29", "i8", 1.4) + path("M-25 -28Q-13 -36 -2 -28Z", "i4")
+    + circle(-14, -22, 3, "i1") + line("M-5 -9L6 -12L13 -4M6 -12V-17", "i8", 2) + circle(5, -25, 3.4, "i1") + line("M5 -22L4 -14M5 -20L11 -16", "i6", 2.6)),
+
+  mayahouse: path("M-19 0V-14Q-19 -18 -13 -18H13Q19 -18 19 -14V0Z", "rosa") + path("M-25 -16Q-14 -38 0 -39Q14 -38 25 -16Z", "i2")
+    + line("M-14 -22L-6 -35M-3 -20L0 -36M8 -20L6 -35M17 -21L10 -34", "orilla", 1.4) + win(-13, -12, 5, 6) + win(8, -12, 5, 6)
+    + path("M-4 0V-13H4V0Z", "i8") + use("s-palm", 28, 0, 0.9),
+
+  windpump: line("M-10 0L-2 -34M10 0L2 -34M-7 -10L5 -22M7 -10L-5 -22", "i2", 2) + at(0, -36, group("spin",
+    [0, 45, 90, 135, 180, 225, 270, 315].map((a) => `<path d="M0 0L-3 -13H3Z" fill="${color(a % 90 ? "i2" : "i6")}" transform="rotate(${a})"/>`).join(""))
+    + circle(0, 0, 2.6, "i8")) + rect(9, -9, 12, 9, "i5") + path("M9 -9H21", "i8"),
+
+  // hidden: an alux behind a tree
+  alux: at(2, -4, group("alux", circle(0, -13, 5, "i2") + path("M-6 -16L0 -26L6 -16Z", "i4") + circle(-1.6, -13, 0.9, "i8")
+    + circle(2.2, -13, 0.9, "i8") + line("M-1.5 -10.5Q1 -9 3 -11", "i8", 0.9) + path("M-4 0L-2 -9H3L5 0Z", "i6")))
+    + line("M0 0V-18", "i8", 6) + circle(-3, -25, 10, "mata") + circle(5, -20, 7, "mata2"),
+
+  // hidden: meteor, dust and a skeleton
+  chicxulub: '<circle r="13" cy="-4" fill="none" stroke="var(--viaje-i8)" stroke-width="1.6" stroke-dasharray="3 4" opacity="0.6"/>'
+    + group("dino", at(0, -16, line("M-24 4Q-14 -4 -4 -2Q6 0 10 -8Q12 -15 17 -15", "i6", 2.8) + ellipse(19, -15, 6, 4, "i6")
+      + circle(20, -16, 1.3, "i8") + line("M-6 -2V5M-2 -1V6M2 -2V5M-5 -1L-9 12M3 -2L7 12M-9 12H-13M7 12H11", "i6", 1.6)))
+    + at(0, -4, group("dust", '<circle r="16" fill="var(--viaje-i3)"/>'))
+    + at(0, -6, group("meteor", line("M12 -20L2 -3", "i3", 4) + circle(0, 0, 5, "i4"))),
+};
+Object.assign(THINGS, SCENES);
+// The scene flamingos: more of them, two walking and one that flies by.
+THINGS.flamingos += at(-24, 6, group("walk", use("s-flamingo", 0, 0, 0.7))) + at(29, -4, group("walk", use("s-flamingo", 0, 0, 0.55)))
+  + at(-22, -30, group("flyby", line("M-7 0H8M8 0Q11 -2 13 0M-7 0L-13 2", "g8", 1.8) + group("flap", path("M-3 0L2 -9L5 0Z", "rosa"))));
+
+// ───────── repeated drawings: defined once, placed with <use> ─────────
+const symbol = (id, inner) => `<g id="${id}">${inner}</g>`;
+const pelican = (x, y) => at(x, y, ellipse(0, 1, 4, 2, "i6") + group("flap", line("M-9 -2Q-4 -5 0 0Q4 -5 9 -2", "i6", 1.8))
+  + line("M3 0L8 2", "i3", 1.4));
+const DEFS = "<defs>"
+  + symbol("s-palm", group("sway", palm(0, 0)))
+  + symbol("s-palm-late", group("sway-late", palm(0, 0)))
+  + symbol("s-jungle", [[-9, -5, 7], [7, -4, 8], [-1, -10, 8]].map(([x, y, r]) => circle(x, y, r, "mata")).join("")
+    + circle(-3, -12, 4.5, "mata2") + circle(8, -7, 3.5, "mata2"))
+  + symbol("s-ceiba", FILLER.ceiba())
+  + symbol("s-scrub", line("M-10 0l-3 -5M-10 0v-6M-10 0l3 -5M6 4l-3 -5M6 4v-6M6 4l3 -5", "mata2", 1.6) + ellipse(2, -6, 5, 3, "mata", ' opacity=".8"'))
+  + symbol("s-agave", line("M0 0L-7 -7M0 0L-3 -11M0 0L3 -11M0 0L7 -7", "mata2", 2.5))
+  + symbol("s-wave", FILLER.wave())
+  + symbol("s-gull", FILLER.gull())
+  + symbol("s-flamingo", flamingo("flamingo-sway", "flamingo-neck", false))
+  + symbol("s-pelicans", pelican(0, 0) + pelican(-18, 8) + pelican(-35, 15) + pelican(-15, -10))
+  + symbol("s-cloud", ellipse(14, 46, 30, 9, "mono-ropa", ' opacity=".13"')
+    + `<g opacity=".55">${ellipse(0, 0, 28, 10, "i6")}${circle(-9, -6, 10, "i6")}${circle(8, -8, 13, "i6")}</g>`)
+  + symbol("s-firefly", group("firefly", circle(0, 0, 4.5, "i3") + circle(12, 9, 2.6, "i3")) + group("firefly firefly-late", circle(-11, 8, 3, "i3")))
+  + "</defs>";
 
 // ───────── geometry ─────────
 const HOME_COS = Math.cos((HOME.lat * Math.PI) / 180);
@@ -542,19 +883,28 @@ function landSvg(project) {
     + `<path ${shape} stroke="${color("orilla")}" stroke-width="9" ${rim}/><path ${shape}/>`
     + `<ellipse cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" rx="${Math.abs(edgeX - x).toFixed(1)}" ry="${Math.abs(edgeY - y).toFixed(1)}"`
     + ` fill="${color("tierra")}" stroke="${color("orilla")}" stroke-width="4" vector-effect="non-scaling-stroke"/>`;
-  return { svg, coast };
+  // Two broken foam lines that fade in turns: the sea breathes.
+  const foam = (className, width, dash) => `<path class="${className}" d="${pathData(coast)}Z" fill="none" stroke="${color("i6")}"`
+    + ` stroke-width="${width}" stroke-dasharray="${dash}" stroke-linecap="round" opacity=".5" vector-effect="non-scaling-stroke"/>`;
+  return { svg: svg + foam("foam", 2.5, "14 11") + foam("foam foam-late", 1.5, "5 17"), coast };
 }
 
 function thingSvg(thing, index, project) {
-  const inner = `<circle class="hit" cy="-9" r="28"/>${THINGS[thing.drawing]}`;
-  const wrapped = `<g class="thing level-${thing.level}" data-thing="${index}" role="button" tabindex="0" aria-label="${thing.name}">`;
-  return wrapped + placed(project(thing.lon, thing.lat), inner) + "</g>";
+  const lift = thing.over ? at(0, -9, THINGS[thing.drawing]) : THINGS[thing.drawing];
+  const halo = thing.react === "glow" ? '<circle class="halo" cy="-22" r="30"/>' : "";
+  const cy = thing.over ? -30 : -14;
+  const inner = `<g class="fit"><circle class="hit" cy="${cy}" r="31"/><g class="act act-${thing.react}">${halo}${lift}</g></g>`;
+  const wrapped = `<g class="thing level-${thing.level}" data-thing="${index}" role="button" tabindex="0" aria-label="${thing.secret || thing.name}">`;
+  const [x, y] = project(thing.lon, thing.lat);
+  if (!thing.moving) return wrapped + placed([x, y], inner) + "</g>";
+  return `${wrapped}<g class="train-run" transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><g class="scaled">${inner}</g></g></g>`;
 }
 
-function placeSvg(place, project, { reached, level, size, labelY = 19 }) {
-  const inner = `<circle class="hit" cy="-10" r="22"/>`
+// `bare`: a scene already stands on the place, so only the dot and the name are drawn (tap circle under it).
+function placeSvg(place, project, { reached, level, size, labelY = 19, bare = false }) {
+  const inner = `<circle class="hit" cy="${bare ? 14 : -10}" r="22"/>`
     + `<circle r="5.5" fill="${reached ? "var(--accent)" : "var(--surface)"}" stroke="var(--surface)" stroke-width="2.5"/>`
-    + `<g transform="translate(0 -6) scale(${size})" opacity="${reached ? 1 : 0.85}">${CITIES[place.drawing]}</g>`
+    + (bare ? "" : `<g transform="translate(0 -6) scale(${size})" opacity="${reached ? 1 : 0.85}">${CITIES[place.drawing]}</g>`)
     + `<text class="label" y="${labelY}">${place.name}</text>`;
   return `<g class="city level-${level}" data-place="${place.id}" role="button" tabindex="0" aria-label="${place.name}">`
     + placed(project(place.lon, place.lat), inner) + "</g>";
@@ -605,9 +955,9 @@ function photoSvg(route) {
   const { svg: land, coast } = landSvg(project);
   const curve = routeCurve(route, project);
   const { here, done } = curve.splitAt(route.done);
-  const living = LIFE.filter((thing) => thing.level === 1);
+  const living = LIFE.filter((thing) => thing.photo);
   const places = [HOME, ...route.stops.filter((place) => place.id !== HOME.id)];
-  const clear = [...curve.curve, ...places.map((p) => project(p.lon, p.lat)), ...living.map((t) => project(t.lon, t.lat))];
+  const clear = [...curve.curve, ...places.map((p) => project(p.lon, p.lat)), ...living.map((t) => project(...t.photo))];
   const filler = fillerSvg({
     coast, project, clear, seed: 41, bounds: { x: 14, y: 40, w: 372, h: 340 },
     levels: [{ level: 1, count: 26, keepOut: 34 }],
@@ -617,7 +967,7 @@ function photoSvg(route) {
     + `<rect width="400" height="390" fill="${color("mar")}"/>${land}${filler}`
     + stroked(curve.curve, color("falta"), 5, ' stroke-dasharray="1 11"')
     + stroked(done, color("camino"), 11) + stroked(done, "var(--accent)", 6)
-    + living.map((thing) => thingSvg(thing, LIFE.indexOf(thing), project)).join("")
+    + living.map((thing) => thingSvg({ ...thing, lon: thing.photo[0], lat: thing.photo[1] }, LIFE.indexOf(thing), project)).join("")
     + places.map((place, i) => {
       const reached = place.id === HOME.id || route.done >= place.km;
       return placeSvg(place, project, { reached, level: 1, size: 0.72, labelY: offsets[i] });
@@ -649,24 +999,84 @@ function explorerSvg(route) {
     ...OTHER_ROUTES.map((ids) => ({ km: 1, stops: ids.map((id, i) => ({ ...OTHER_STOPS.find((s) => s.id === id), km: (i + 1) / 2 })) })),
   ].map((other) => routeCurve(other, project).curve);
   const clear = [...curve.curve, ...places.map((p) => project(p.lon, p.lat)), ...LIFE.map((t) => project(t.lon, t.lat))];
-  const km = UNITS_PER_KM;
-  const filler = fillerSvg({
-    coast, project, clear, seed: 7, bounds: boxOf(-92, 22.4, -86.2, 17),
-    levels: [{ level: 1, count: 45, keepOut: 36 * km }, { level: 2, count: 130, keepOut: 15 * km },
-      { level: 3, count: 440, keepOut: 6 * km }],
-  });
+  const over = new Set(LIFE.map((thing) => thing.over));
   const names = places.map((place) => {
     const reached = place.id === HOME.id || route.stops.some((s) => s.id === place.id && route.done >= s.km);
-    return placeSvg(place, project, { reached, level: PLACE_LEVELS[place.id] || 2, size: 0.8 });
+    return placeSvg(place, project, { reached, level: PLACE_LEVELS[place.id] || 2, size: 0.8, bare: over.has(place.id) });
   }).join("");
   const svg = `<svg data-level="3" role="group" aria-label="Mapa de Yucatán">`
     + `<rect x="${COUNTRY_BOX.x - 3000}" y="${COUNTRY_BOX.y - 3000}" width="9000" height="9000" fill="${color("mar")}"/>`
-    + land + filler
+    + land + plantsSvg(coast, project, clear)
     + otherCurves.map((points) => stroked(points, color("falta"), 4, ' stroke-dasharray="1 9"')).join("")
+    + railSvg(project)
     + stroked(curve.curve, color("camino"), 4, ' stroke-dasharray="1 10"')
     + stroked(done, color("camino"), 11) + stroked(done, "var(--accent)", 6)
-    + names + LIFE.map((thing, index) => thingSvg(thing, index, project)).join("") + meSvg(here) + "</svg>";
+    + `<rect class="night-only ghost" x="${COUNTRY_BOX.x - 3000}" y="${COUNTRY_BOX.y - 3000}" width="9000" height="9000" fill="#0a1033" opacity=".5"/>`
+    + LIFE.map((thing, index) => thingSvg(thing, index, project)).join("") + names + meSvg(here) + skySvg(project) + "</svg>";
   return { svg, me: { x: here[0], y: here[1] } };
+}
+
+// Palms on the coast, jungle in the south, low scrub in the north, waves and gulls on the sea.
+function plantsSvg(coast, project, clear) {
+  const random = seeded(7);
+  const bounds = boxOf(-92, 22.4, -86.2, 17);
+  const jungleFrom = project(-89, 19.6)[1];
+  // One element each: place and constant size go in the same CSS transform.
+  const item = (name, x, y) => `<use href="#s-${name}" style="transform: translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) scale(var(--map-k, 1))"/>`;
+  const free = (x, y, keepOut) => !clear.some(([cx, cy]) => Math.hypot(cx - x, cy - y) < keepOut);
+  return [{ level: 1, count: 34, palms: 0, keepOut: 26 }, { level: 2, count: 55, palms: 18, keepOut: 17 },
+    { level: 3, count: 110, palms: 24, keepOut: 8 }].map(({ level, count, palms, keepOut }) => {
+    let svg = "";
+    let placedCount = 0;
+    for (let attempt = 0; attempt < count * 14 && placedCount < count; attempt++) {
+      const x = bounds.x + random() * bounds.w;
+      const y = bounds.y + random() * bounds.h;
+      const pick = random();
+      if (!free(x, y, keepOut * UNITS_PER_KM)) continue;
+      const samples = [[0, 0], [7, 0], [-7, 0], [0, 7], [0, -7]];
+      const onLand = samples.filter(([dx, dy]) => insidePolygon(x + dx, y + dy, coast)).length;
+      if (onLand !== 0 && onLand !== samples.length) continue;
+      let name = pick < 0.88 ? "wave" : "gull";
+      if (onLand && y > jungleFrom) name = pick < 0.85 ? "jungle" : "ceiba";
+      else if (onLand) name = pick < 0.7 ? "scrub" : (pick < 0.85 ? "agave" : "ceiba");
+      svg += item(name, x, y);
+      placedCount++;
+    }
+    // Palms: points of the coast pushed a little inland.
+    let palmCount = 0;
+    for (let attempt = 0; attempt < palms * 8 && palmCount < palms; attempt++) {
+      const [cx, cy] = coast[Math.floor(random() * coast.length)];
+      const inland = [[0, 8], [-8, 0], [8, 0], [0, -8]].map(([dx, dy]) => [cx + dx, cy + dy])
+        .find(([x, y]) => insidePolygon(x, y, coast));
+      if (!inland || !free(...inland, keepOut * UNITS_PER_KM)) continue;
+      svg += item(random() < 0.5 ? "palm" : "palm-late", ...inland);
+      palmCount++;
+    }
+    return `<g class="ghost level-${level}">${svg}</g>`;
+  }).join("");
+}
+
+// The track, and the keyframes that carry the train along it (world units).
+function railSvg(project) {
+  const points = TRAIN_LINE.map(([lon, lat]) => project(lon, lat));
+  const lengths = points.slice(1).map((p, i) => Math.hypot(p[0] - points[i][0], p[1] - points[i][1]));
+  const total = lengths.reduce((sum, value) => sum + value, 0);
+  let travelled = 0;
+  const frames = points.map(([x, y], i) => {
+    if (i) travelled += lengths[i - 1];
+    return `${((travelled / total) * 100).toFixed(2)}% { transform: translate(${x.toFixed(1)}px, ${y.toFixed(1)}px); }`;
+  }).join(" ");
+  return `<style>@keyframes train { ${frames} }`
+    + "@media (prefers-reduced-motion: no-preference) { .train-run { animation: train 80s linear infinite alternate; } }</style>"
+    + stroked(points, color("i8"), 4, ' opacity=".55"') + stroked(points, color("i6"), 2, ' stroke-dasharray="2 6"');
+}
+
+// Clouds, bird flocks and night fireflies: never catch a tap.
+function skySvg(project) {
+  const put = (list, inner) => list.map(([lon, lat], i) => placed(project(lon, lat), inner(i))).join("");
+  return `<g class="ghost night-only">${put(FIREFLIES, () => '<use href="#s-firefly"/>')}</g>`
+    + `<g class="ghost">${put(FLOCKS, (i) => group(i ? "flock flock-late" : "flock", '<use href="#s-pelicans"/>'))}`
+    + `${put(CLOUDS, (i) => group(i % 2 ? "cloud cloud-late" : "cloud", '<use href="#s-cloud"/>'))}</g>`;
 }
 
 // ───────── gestures: pointers, pinch, double tap, wheel. They only talk to the camera. ─────────
@@ -763,13 +1173,24 @@ function closeBalloons() {
   document.querySelectorAll(".balloon").forEach((node) => node.remove());
 }
 
+// Restarts the reaction of a tapped thing; a skeleton or an alux stays found.
+function react(node) {
+  node.classList.remove("react");
+  node.getBoundingClientRect();
+  node.classList.add("react", "revealed");
+  clearTimeout(node.reactTimer);
+  node.reactTimer = setTimeout(() => node.classList.remove("react"), 2600);
+}
+
 // Opens the balloon of the thing or city under `target`; false when the tap was on empty map.
-function tapOn(host, target, route) {
+function tapOn(host, target, route, onFound) {
   const thingNode = target.closest ? target.closest("[data-thing]") : null;
   const placeNode = target.closest ? target.closest("[data-place]") : null;
   if (thingNode) {
     const thing = LIFE[Number(thingNode.getAttribute("data-thing"))];
     showBalloon(host, thingNode, thing.name, thing.fact);
+    react(thingNode);
+    if (onFound) onFound(thing);
     return true;
   }
   if (placeNode) {
@@ -794,6 +1215,13 @@ function startPage() {
   let camera = null;
   let svg = null;
   let me = null;
+  const found = new Set();
+  const counter = dialog.querySelector(".found");
+  const showCount = () => { counter.textContent = `Encontraste ${found.size} de ${LIFE.length}`; };
+  const onFound = (thing) => {
+    found.add(thing);
+    showCount();
+  };
 
   function paintPhoto() {
     closeBalloons();
@@ -837,8 +1265,13 @@ function startPage() {
     camera = MapCamera.create({ width: 1, height: 1 });
     measure();
     camera.centerOn(me, openingZoom());
+    showCount();
+    // Things already found stay revealed when the map opens again.
+    svg.querySelectorAll("[data-thing]").forEach((node) => {
+      if (found.has(LIFE[Number(node.getAttribute("data-thing"))])) node.classList.add("revealed");
+    });
     apply();
-    createGestures(svg, camera, { onChange: apply, onTap: (target) => tapOn(dialog, target, route) });
+    createGestures(svg, camera, { onChange: apply, onTap: (target) => tapOn(dialog, target, route, onFound) });
   }
 
   function step(factor) {
@@ -850,6 +1283,13 @@ function startPage() {
     close: () => dialog.close(),
     in: () => step(1.6),
     out: () => step(1 / 1.6),
+    night: () => {
+      const night = dialog.classList.toggle("night");
+      const button = dialog.querySelector('[data-action="night"]');
+      button.textContent = night ? "☀️" : "🌙";
+      button.setAttribute("aria-pressed", String(night));
+      closeBalloons();
+    },
     center: () => {
       camera.centerOn(me, openingZoom());
       apply();
@@ -877,7 +1317,7 @@ function startPage() {
 
   dialog.addEventListener("click", (event) => {
     const onButton = event.target.closest("[data-thing], [data-place]");
-    if (event.detail === 0 && onButton) tapOn(dialog, onButton, route);
+    if (event.detail === 0 && onButton) tapOn(dialog, onButton, route, onFound);
   });
 
   dialog.querySelectorAll("[data-action]").forEach((button) => button.addEventListener("click", () => actions[button.dataset.action]()));
@@ -895,7 +1335,7 @@ function startPage() {
     } else if (event.key === "0") {
       actions.center();
     } else if ((event.key === "Enter" || event.key === " ") && onButton) {
-      tapOn(dialog, onButton, route);
+      tapOn(dialog, onButton, route, onFound);
     } else {
       return;
     }
@@ -922,6 +1362,8 @@ function startPage() {
     apply();
   });
 
+  // One hidden copy of the repeated drawings serves the photo and the explorer.
+  document.body.insertAdjacentHTML("beforeend", `<svg width="0" height="0" style="position:absolute" aria-hidden="true">${DEFS}</svg>`);
   paintPhoto();
 }
 
