@@ -103,6 +103,8 @@ function cargarViaje() {
   const dibujos = document.getElementById("dif-viaje-dibujos-js");
   const camara = document.getElementById("dif-mapa-camara-js");
   const mapa = document.getElementById("dif-viaje-mapa-js");
+  const vida = document.getElementById("dif-mapa-vida-js");   // what reacts to a tap: an extra, the map opens without it
+  const vidaPaises = ["dif-mapa-vida-yucatan-js"].map((id) => document.getElementById(id));
   const pasaporte = document.getElementById("dif-viaje-pasaporte-js");
   // los fondos propios de cada país
   const fondos = ["dif-escenas-yucatan-js", "dif-escenas-holanda-js", "dif-escenas-camino-primitivo-js"];
@@ -131,6 +133,8 @@ function cargarViaje() {
     .then(() => (escenas && typeof ESCENAS === "undefined" ? guion(escenas) : null))
     .then(() => (typeof ESCENAS === "undefined" ? null : Promise.all(lugares.filter(Boolean).map(fondo))))
     .then(() => (camara && typeof MAPA_CAMARA === "undefined" ? guion(camara) : null))
+    .then(() => (vida && typeof MAPA_VIDA === "undefined" ? fondo(vida) : null))
+    .then(() => (typeof MAPA_VIDA === "undefined" ? null : Promise.all(vidaPaises.filter(Boolean).map(fondo))))
     .then(() => (mapa && typeof VIAJE_MAPA === "undefined" ? guion(mapa) : null))
     .then(() => (pasaporte && typeof VIAJE_PASAPORTE === "undefined" ? guion(pasaporte) : null))
     .then(() => guion(js));

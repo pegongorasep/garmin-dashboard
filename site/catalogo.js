@@ -420,6 +420,21 @@ def("Grupo", "Comentarios de una actividad", "DS.panelComentarios()", "Dentro de
   })(),
   h("div", { class: "reacciones" }, DS.botonReaccion({ onclick: () => {} }), DS.botonComentarios({ n: 2, etiqueta: "Comentarios (2)", onclick: () => {} })));
 
+// The things of the map that react to a tap (Yucatán): tap one to see its reaction.
+const VIDA_MUESTRA = [
+  ["flamingos", "fly"], ["jaguar", "jump"], ["hacienda", "walk"], ["train", "horn"], ["toh", "fly"], ["hammock", "hammock_swing"],
+  ["cochinita", "steam"], ["turtle", "swim"], ["whaleshark", "swim"], ["pirates", "cannon_smoke"], ["ceiba", "leaves_fall"],
+  ["melipona", "fly"], ["alux", "poof"], ["chicxulub", "fire"],
+];
+const botonVida = ([dibujo, reaccion]) => {
+  const arte = h("button", { type: "button", class: `cat-ciudad r-${reaccion}`, onclick: () => MAPA_VIDA.react(arte) });
+  arte.innerHTML = `<span class="v-dib" aria-hidden="true">${MAPA_VIDA.preview(dibujo)}</span><span>${dibujo}</span>`;
+  return arte;
+};
+const vidaAyuda = "Lo que está fuera de la ruta: quieto hasta que se toca (2 s). Toca uno para ver su reacción.";
+def("Tu viaje", "Cosas tocables del mapa", "MAPA_VIDA", vidaAyuda,
+  DS.tarjeta({}, h("div", { class: "cat-ciudades" }, VIDA_MUESTRA.map(botonVida))));
+
 // Escenas de Tu viaje: una lista de ciudades y, al tocar una, un panel para elegir qué escena ver. Datos inventados y sin guardar nada.
 // Las ciudades salen de los datos de las rutas (viaje.ciudades(); /diseno las pone en <main data-ciudades>).
 const CIUDADES = JSON.parse(document.getElementById("catalogo").dataset.ciudades || "[]");

@@ -5,7 +5,7 @@
 (async () => {
   const REDUCIDO = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
   const $ = (id) => document.getElementById(id);
-  const { mapaSVG, cuerpoDe, ponerCorredor } = VIAJE_MAPA;
+  const { mapaSVG, cuerpoDe, ponerCorredor, toqueNombre } = VIAJE_MAPA;
   const { selloSVG, giroDe } = VIAJE_PASAPORTE;
   const CICLO = 8200;   // ms between runs of the map animation (runs ~3.4 s, the rest it stays at the stop)
 
@@ -42,6 +42,12 @@
     mapa.innerHTML = mapaSVG({ d, rs: [x], ruta: x, km: v.km, todo: false, alt: v.mapa_alt, tramos: null, geo });
     ponerCorredor(mapa, { ...van, u: 1, sigue: geo.sigue, vb: geo.vb, C: geo.C, muestras: geo.muestras, rep: geo.rep, cam: geo.cam, cuerpo: geo.cuerpo, mio: null,
       ruta: x, km: v.km, tramos: null, paso: "sitio.viaje.paso", llave: null });
+    // the things that react to a tap, with their counter under the map
+    const strip = MAPA_VIDA.strip(d);
+    if (strip) mapa.parentNode.after(strip);
+    const svg = mapa.querySelector("svg");
+    toqueNombre(svg, v.datos, mapa, { d, strip });
+    MAPA_VIDA.wire(mapa, svg, strip, d);
   }
   /** Loops the run while the map is in view. `espera`: ms before the first run (so two maps never move in step). */
   function correrMientrasSeVe(mapa, espera = 0) {

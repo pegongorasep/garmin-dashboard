@@ -2,6 +2,7 @@
 // por la ruta, el monito propio, los nombres que se tocan y el arrastre del mapa acercado. Se pide con Tu viaje antes de
 // viaje_pasaporte.js y viaje.js.
 // Python decide qué se ve; aquí solo se dibuja. Sin librerías. Colores solo con variables de tokens.css.
+// The things that react to a tap are `MAPA_VIDA` (mapa_vida.js, optional: without it the map is as always).
 // The window of the zoomed map uses `MAPA_CAMARA` (mapa_camara.js, loaded before this file).
 const VIAJE_MAPA = (() => {
   const { col, r, p, c, linea, dib } = DIBUJOS;   // viaje_dibujos.js, loaded before this one
@@ -407,7 +408,7 @@ const VIAJE_MAPA = (() => {
 
   /** The places of the map: each one with its dot, its drawing and its name. The name looks for a spot that does not clash with another
    *  one. `add(...)` returns the SVG of a place; `blocks` collects what names and drawings take, so no decoration goes under them. */
-  function createPlaces({ todo, z, u, geo, names, freeTop, cuerpo, repeatBox, point }) {
+  function createPlaces({ todo, z, u, geo, names, freeTop, cuerpo, repeatBox, point, life }) {
     const boxes = [];   // what names and place dots take: [center x, y, width, weight]
     const blocks = [];
     const seen = new Set();
@@ -433,7 +434,7 @@ const VIAJE_MAPA = (() => {
 
     /** The first spot without clashes; if none, the one clear of the runners that overlaps least (covering another name weighs more). */
     function bestSpot(spots, width) {
-      const covered = [cuerpo, repeatBox, point];
+      const covered = [cuerpo, repeatBox, point, ...life];
       const free = ([m, o]) => {
         const box = { x0: m - width / 2, x1: m + width / 2, y0: o - units(10), y1: o + units(3) };
         return o > Math.max(10, freeTop + units(12)) && o < H - 6 && !covered.some((b) => b && chocan(b, box));
@@ -450,7 +451,7 @@ const VIAJE_MAPA = (() => {
     /** The size of the drawing of a place (a goal is drawn bigger). */
     const drawingScale = (big) => (todo ? 0.62 : big ? 1.15 : geo.lejos ? 0.55 : 0.82) * u;
 
-    function add(nombre, [x, y], dibujo, k, on, big, idx) {
+    function add(nombre, [x, y], dibujo, k, on, big, idx, reaccion) {
       if (seen.has(nombre)) return "";
       seen.add(nombre);
       const visible = !names || names.has(idx);   // no name in sight: dot and drawing; the name shows on tap (`v-tap`)
@@ -475,15 +476,20 @@ const VIAJE_MAPA = (() => {
       const button = tappable
         ? ` tabindex="0" role="button" aria-label="${esc(T("sitio.viaje.lugar_ver", { lugar: nombre }))}"`
         : "";
+      const reaction = tappable && typeof MAPA_VIDA !== "undefined"
+        ? MAPA_VIDA.placeReaction({ dibujo, reaccion, x, y, scale, u, drawingBox: [x0, y0, x1, y1], screenWidth: geo.ancho })
+        : null;
       const at = `cx="${x.toFixed(1)}" cy="${y.toFixed(1)}"`;
       const nameBox = visible ? ` data-caja="${fixed([lx - width / 2, ly - units(11), lx + width / 2, ly + units(4)])}"` : "";
-      return `<g class="v-lugar${tappable ? " vr-tocable" : ""}" data-km="${k}" data-nombre="${esc(nombre)}" data-i="${idx}"${button}>`
+      const classes = (tappable ? " vr-tocable" : "") + (reaction ? reaction.className : "");
+      return `<g class="v-lugar${classes}" data-km="${k}" data-nombre="${esc(nombre)}" data-i="${idx}"${button}>`
+        + (reaction ? reaction.under : "")
         + `<circle ${at} r="${units(14)}" fill="transparent"/>`
         + `<circle class="v-punto" ${at} r="${units(6)}" fill="${on ? "var(--accent)" : "var(--surface)"}"`
         + ` stroke="var(--surface)" stroke-width="${units(2.5)}"/>`
         + `<g class="v-dibujo" data-ocupa="${tapa}">`
         + `<g transform="translate(${x.toFixed(1)} ${(y - units(7)).toFixed(1)}) scale(${scale.toFixed(3)})">`
-        + `<g opacity="${on ? 1 : 0.82}">${dib(dibujo)}</g></g></g>`
+        + `<g opacity="${on ? 1 : 0.82}">${dib(dibujo)}${reaction ? reaction.over : ""}</g></g></g>`
         + `<text class="v-lbl${on ? "" : " v-no"}${visible ? "" : " v-tap"}" x="${lx.toFixed(1)}" y="${ly.toFixed(1)}"`
         + `${font}${nameBox}>${esc(text)}</text></g>`;
     }
@@ -497,13 +503,15 @@ const VIAJE_MAPA = (() => {
       if (!todo || !j || j === cams[i].N.length - 1) places.reserve(n);
     }));
     const startKm = reg ? rs[0].km : 0;
-    let svg = places.add(ini.nombre, cams[0].N[0], ini.dibujo, startKm, !reg || km >= rs[0].km, reg, 0);   // the goal is drawn bigger
+    const atStart = !reg || km >= rs[0].km;
+    // the goal is drawn bigger
+    let svg = places.add(ini.nombre, cams[0].N[0], ini.dibujo, startKm, atStart, reg, 0, ini.reaccion);
     rs.forEach((x, i) => x.paradas.forEach((q, j) => {
       const last = j === x.paradas.length - 1;
       const k = reg ? kmReves(x.km, q.km) : q.km;
       if (todo && !last) return;
       const on = todo ? !!x.hecha : km >= k;
-      svg += places.add(q.nombre, cams[i].N[j + 1], q.dibujo, k, on, last && !todo && !reg, j + 1);
+      svg += places.add(q.nombre, cams[i].N[j + 1], q.dibujo, k, on, last && !todo && !reg, j + 1, q.reaccion);
     }));
     return svg;
   }
@@ -529,7 +537,6 @@ const VIAJE_MAPA = (() => {
     const C = todo ? null : reg ? alReves(cams[0], rs[0].km) : cams[0];
     const names = !todo && geo.nombres ? new Set(geo.nombres) : null;   // the places with a name in sight (Python); null = all
     const isLand = (x, y) => dentro(x, y, coast) && !(water && dentro(x, y, water));
-    const scatter = scatterDecorations({ mp, ruta, todo, z, u, pr, busy: busyPoints(cams), isLand });
     geo.C = C;
     geo.muestras = cams.flatMap((q) => q.S);   // the line of every route drawn
     geo.cam = cams[0];
@@ -559,15 +566,26 @@ const VIAJE_MAPA = (() => {
     const repeatBox = C && geo.rep ? esquina(geo.rep, cuerpo, cams[0]) : null;
     if (repeatBox) geo.esquina = repeatBox.id;
 
+    // the things off the route: Python says which ones this view shows; none goes under a repeat button or the exact km
+    const view = todo ? null : rs[0].vista;
+    const life = view && typeof MAPA_VIDA !== "undefined"
+      ? MAPA_VIDA.things({ vida: mp.vida, shown: z > 1 ? view.vida_cerca : view.vida, pr, u, keepClear: [repeatBox, point],
+        screenWidth: geo.ancho })
+      : [];
+    const lifeBoxes = life.map(({ box: [x0, y0, x1, y1] }) => ({ x0, y0, x1, y1 }));
+    const around = lifeBoxes.flatMap(({ x0, y0, x1, y1 }) => [[x0, y0], [x1, y0], [x0, y1], [x1, y1], [(x0 + x1) / 2, (y0 + y1) / 2]]);
+    const scatter = scatterDecorations({ mp, ruta, todo, z, u, pr, busy: [...busyPoints(cams), ...around], isLand });
+
     // land, routes and places
     const head = `<svg viewBox="${viewBox}" role="img" aria-label="${esc(alt)}">` + landSVG(mp, pr, coast, water, u);
     let over = routesSVG({ d, rs, cams, todo, u });
     if (C) over += `<g class="v-hecho">${hechoSVG(C, km, tramos, u)}</g>`;
-    const places = createPlaces({ todo, z, u, geo, names, freeTop, cuerpo, repeatBox, point });
+    const places = createPlaces({ todo, z, u, geo, names, freeTop, cuerpo, repeatBox, point, life: lifeBoxes });
+    if (life.length) over += MAPA_VIDA.thingsSVG(life);
     over += placesSVG({ places, ini, rs, cams, km, todo, reg });
 
     // decorations: only the ones that end up under nothing
-    const taken = [...places.blocks, cuerpo, point, repeatBox];
+    const taken = [...places.blocks, ...lifeBoxes, cuerpo, point, repeatBox];
     const clear = (list) => list.filter((q) => !taken.some((b) => b && chocan(q.box, b))).map((q) => q.svg).join("");
     return head + clear(scatter.mares) + clear(scatter.decos) + over + "</svg>";
   }
@@ -646,6 +664,7 @@ const VIAJE_MAPA = (() => {
     const corner = esquina(rep, runners, cam);
     const button = [...mapa.querySelectorAll(".v-rep")].find((n) => /\ben-/.test(n.getAttribute("class") || ""));
     if (button) button.setAttribute("class", "v-rep en-" + corner.id);
+    return corner;
   }
 
   /** The tail that joins the runners with their km: a little beak below their feet or, standing aside, a stick. */
@@ -701,13 +720,17 @@ const VIAJE_MAPA = (() => {
     });
     const squad = CORREDOR.peloton(svg, o.lista, o.resto);
     const walked = svg.querySelector(".v-hecho");
-    const decorations = [...svg.querySelectorAll(".v-deco")].map((node) => [node, boxOf(numbersOf(node, "data-ocupa"))]);
+    const things = [...svg.querySelectorAll(".mv-thing")];   // they also hide while the runners are over them
+    const decorations = [...svg.querySelectorAll(".v-deco"), ...things].map((node) => [node, boxOf(numbersOf(node, "data-ocupa"))]);
     // what the runners take from their feet, and the spot where they end up still (null = above, hiding what they cover)
     const size = { ...o.cuerpo, y0: o.cuerpo.y0 + raise, y1: o.cuerpo.y1 + raise };
     const obstacles = placeObstacles(places, u);
     if (o.vb && o.vb.bt) obstacles.push({ x0: o.vb.x, x1: o.vb.x + o.vb.w, y0: o.vb.y - 1000, y1: o.vb.y + o.vb.bt });   // below the chips
     const spot = lugarLibre(C.en(km).q, size, raise, obstacles, o.muestras || [], u, o.vb || null);
-    if (spot && o.rep && o.cam && mapa.querySelectorAll) moveRepeatButtons(mapa, o.rep, o.cam, ocupa([spot.x, spot.y], size));
+    if (spot && o.rep && o.cam && mapa.querySelectorAll) {
+      const corner = moveRepeatButtons(mapa, o.rep, o.cam, ocupa([spot.x, spot.y], size));
+      things.filter((node) => chocan(corner, boxOf(numbersOf(node, "data-ocupa")))).forEach((node) => node.classList.add("v-fuera"));
+    }
 
     /** Paints the runners at km `k`; `ms` = time of the run, `running`, `slide` (0..1) = how far into the final spot. */
     function paint(k, ms, running, slide = 1) {
@@ -926,8 +949,8 @@ const VIAJE_MAPA = (() => {
   const closestPlace = (event) => (event.target && event.target.closest ? event.target.closest(".v-lugar") : null);
 
   /** Tapping a place shows its card or, for one without a name in sight, its name for a moment (nothing moves: it goes above its
-   *  drawing). */
-  function toqueNombre(svg, datos, host) {
+   *  drawing). `life` = {d, strip} (route map): the card goes outside what reacts and the things found are counted. */
+  function toqueNombre(svg, datos, host, life = null) {
     let timer = 0;
     let pressed = null;
     svg.addEventListener("pointerdown", (e) => { pressed = { x: e.clientX, y: e.clientY }; });
@@ -937,7 +960,11 @@ const VIAJE_MAPA = (() => {
       if (!info || !(info.dato || info.nota) || typeof DS === "undefined" || !DS.globoLugar) return false;
       if (event) event.stopPropagation();
       hideNames();
-      DS.globoLugar(host, g.querySelector(".v-punto") || g, { nombre: g.getAttribute("data-nombre"), dato: info.dato, nota: info.nota });
+      if (life && typeof MAPA_VIDA !== "undefined") {
+        MAPA_VIDA.showPlace(host, life.strip, g, info, life.d);
+      } else {
+        DS.globoLugar(host, g.querySelector(".v-punto") || g, { nombre: g.getAttribute("data-nombre"), dato: info.dato, nota: info.nota });
+      }
       return true;
     };
     svg.addEventListener("keydown", (e) => {

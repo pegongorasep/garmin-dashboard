@@ -164,6 +164,7 @@ const VIAJE = (() => {
     const elegida = () => d.rutas.find((x) => x.id === mira.id);
     const vistas = solo ? [elegida()] : d.rutas;   // las rutas que tiene la tarjeta
     const mapa = h("div", { class: "v-mapa" });
+    const tira = typeof MAPA_VIDA !== "undefined" ? MAPA_VIDA.strip(d) : null;   // the «found N of M» strip, fixed height
     // the version the person looks at (running | walking): the km and the lines change, never any height; Python wrote both of each route
     const ver = () => est.version || d.version || "correr";
     const deVersion = (x) => (!solo && x.versiones && x.version !== ver() ? x.versiones[ver()] || null : null);
@@ -247,6 +248,7 @@ const VIAJE = (() => {
       const corre = !!sola && !!sola.enMapa;
       const tapa = !!o.llegada && !!d.ruta && x.id === d.ruta.id && !mira.todo && !corre;
       if (mapa.parar) mapa.parar();
+      if (tira) MAPA_VIDA.close();
       mapa.parar = null;
       mapa.repetir = null;
       const van = !mira.todo && o.corredores && typeof CORREDOR !== "undefined" ? o.corredores(x) : null;
@@ -266,6 +268,7 @@ const VIAJE = (() => {
       const reps = o.repetir && !mira.todo ? botonesRepetir(side, (t, b) => o.repetir(t, side, b)) : [];
       if (reps.length && !tapa && !solo) geo.rep = { n: reps.length, k: W / (mapa.clientWidth || 288) / zk };
       geo.reg = reg;
+      geo.ancho = mapa.clientWidth || 360;
       geo.datos = !mira.todo && v.datos ? v.datos : null;
       const rs = mira.todo ? d.rutas : [x];
       const alt = mira.todo ? d.textos.mapa_alt : v.mapa_alt;
@@ -274,7 +277,9 @@ const VIAJE = (() => {
       const pan = geo.vb ? ` v-pan v-pan-${geo.eje === "x" ? "x" : "xy"}` : "";
       if (mapa.setAttribute) mapa.setAttribute("class", "v-mapa" + pan);
       if (svg && svg.addEventListener) {
-        toqueNombre(svg, mira.todo ? null : v.datos, mapa);
+        const vida = typeof MAPA_VIDA !== "undefined" && !mira.todo;
+        toqueNombre(svg, mira.todo ? null : v.datos, mapa, vida ? { d, strip: tira } : null);
+        if (vida) MAPA_VIDA.wire(mapa, svg, tira, d);
         if (geo.vb) {
           arrastre(svg, geo);
           geo.sigue = (P) => { if (!geo.movido) ponerVB(svg, geo.vb, geo.lim, P[0], P[1], geo.eje); };
@@ -356,7 +361,7 @@ const VIAJE = (() => {
       o.aviso,
       solo ? null : h("p", { class: "v-mini" }, o.sub),
       solo && o.menu ? o.menu() : null);
-    const nodo = h("section", { class: "v-card" }, mapa, variante, fila, cuerpo);
+    const nodo = h("section", { class: "v-card" }, mapa, tira, variante, fila, cuerpo);
     return { nodo, montar, cierraSola };
   }
   /** El país (Yucatán | Holanda): solo con el viaje sin ruta (sin empezar, abandonada o recién terminada) y si hay más de uno. Mide
