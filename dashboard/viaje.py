@@ -304,3 +304,141 @@ def rutas_que_completa(rutas: list, ruta: dict, lugar_id: str) -> list:
         return []
     return [r["id"] for r in rutas if r["id"] != ruta["id"] and bool(r.get("caminata")) == bool(ruta.get("caminata")) and r["paradas"] and r["paradas"][-1]["id"] == lugar_id
             and lugar.get("km_base", lugar["km"]) + 1e-6 >= r.get("km_base", r["km"])]   # walking routes compare their running km
+
+
+# ---- Map life layout (docs/PLAN_MAPA.md): which of the country's extras each route map shows. Mirrors the projection of site/viaje_mapa.js ----
+MAP_W, MAP_H = 400, 390   # the map frame (W and H of the site)
+MARGINS_ROUTE = (66, 84, 50)   # [mx, my, lower] of a single route (`proyDe`)
+CHIPS_H = 64   # the chips cover this much of the top of the frame
+CLOSE_BUTTON = (290, 345, 400, 390)   # bottom right corner of the long routes («Ver todo» / «Acercar»)
+# drawing id -> (width, height) in map units at scale 1 of the drawing together with its reaction «stage», anchored at its feet
+DRAWING_BOXES = {
+    "flamingos": (40, 30), "jaguar": (40, 30), "hacienda": (46, 36), "train": (48, 28), "toh": (26, 32), "hammock": (40, 28),
+    "cochinita": (34, 34), "turtle": (34, 30), "whaleshark": (46, 30), "pirates": (40, 40), "ceiba": (38, 46), "melipona": (28, 30),
+    "alux": (24, 34), "chicxulub": (36, 48),
+    "cow": (34, 28), "tulips": (40, 30), "bike": (32, 30), "houseboat": (38, 28), "cheese_market": (34, 32), "clogs": (30, 24),
+    "heron": (26, 36), "stroopwafel": (34, 34), "dike_sheep": (40, 28), "skutsje": (38, 40), "greenhouse": (40, 30), "barrier": (46, 30),
+    "dike_boy": (28, 34), "kabouter": (24, 32),
+    "horreo": (38, 34), "bell_cow": (34, 30), "arrow": (28, 32), "pilgrim": (30, 32), "chestnut": (38, 42), "queimada": (30, 34),
+    "cruceiro": (24, 40), "cider": (30, 40), "hospital": (42, 32), "asturcon": (42, 32), "wolf": (30, 30), "meiga": (34, 44),
+    "trasgu": (24, 32),
+}
+
+
+def map_projection(start: dict, stops: list):
+    """(lon, lat) -> map frame of a single route: the `proy` of site/viaje_mapa.js."""
+    squeeze = math.cos(math.radians(start["lat"]))
+    points = [start, *stops]
+    xs = [q["lon"] * squeeze for q in points]
+    ys = [-q["lat"] for q in points]
+    mx, my, lower = MARGINS_ROUTE
+    scale = min((MAP_W - 2 * mx) / max(max(xs) - min(xs), 0.05), (MAP_H - 2 * my) / max(max(ys) - min(ys), 0.05))
+    cx, cy = (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2
+    return lambda lon, lat: (MAP_W / 2 + (lon * squeeze - cx) * scale, MAP_H / 2 + lower + (-lat - cy) * scale)
+
+
+def map_zoom(start: dict, stops: list, width_km: float) -> float:
+    """How many times the close view zooms in (`zoomDe` of the site)."""
+    project = map_projection(start, stops)
+    degrees = width_km / (111.32 * math.cos(math.radians(start["lat"])))
+    units = degrees * (project(start["lon"] + 1, start["lat"])[0] - project(start["lon"], start["lat"])[0])
+    return max(1.0, MAP_W / units) if units > 0 else 1.0
+
+
+def route_curve(places: list, steps: int = 10) -> list:
+    """The curved line through `places` (map points), as `camino` of the site draws it (Catmull-Rom)."""
+    controls = [places[0]]
+    for i, (a, b) in enumerate(zip(places, places[1:])):
+        dx, dy = b[0] - a[0], b[1] - a[1]
+        for along, offset in ((0.3, 0.1), (0.68, -0.09)):
+            offset *= -1 if i % 2 else 1
+            controls.append((a[0] + dx * along - dy * offset, a[1] + dy * along + dx * offset))
+        controls.append(b)
+    at = lambda i: controls[max(0, min(len(controls) - 1, i))]
+    out = []
+    for i in range(len(controls) - 1):
+        p0, p1, p2, p3 = at(i - 1), at(i), at(i + 1), at(i + 2)
+        for k in range(steps):
+            t = k / steps
+            out.append(tuple(0.5 * (2 * p1[j] + (p2[j] - p0[j]) * t + (2 * p0[j] - 5 * p1[j] + 4 * p2[j] - p3[j]) * t * t
+                                    + (3 * p1[j] - p0[j] - 3 * p2[j] + p3[j]) * t * t * t) for j in (0, 1)))
+    out.append(controls[-1])
+    return out
+
+
+def _overlap(a: tuple, b: tuple) -> bool:
+    """Boxes (x0, y0, x1, y1)."""
+    return a[0] < b[2] and a[2] > b[0] and a[1] < b[3] and a[3] > b[1]
+
+
+def _place_boxes(names: list, points: list, big: int, small_scale: float, u: float) -> list:
+    """What each route place takes: its drawing (`drawingScale` of the site), its dot and the spot of its name under the dot."""
+    boxes = []
+    for i, (name, (x, y)) in enumerate(zip(names, points)):
+        s = (1.15 if i == big else small_scale) * u
+        boxes.append((x - 27 * s, y - 7 * u - 51 * s, x + 27 * s, y - 7 * u + 2 * s))
+        boxes.append((x - 8 * u, y - 8 * u, x + 8 * u, y + 8 * u))
+        width = (len(name) + 6) * 6.4 * u   # +6: « · 000»; fixed so the walking version (other km) gets the same map
+        cx = min(max(x, width / 2 + 5), MAP_W - width / 2 - 5)
+        boxes.append((cx - width / 2, y + 9 * u, cx + width / 2, y + 24 * u))
+    return boxes
+
+
+def _fit(items: list, points: list, obstacles: list, line: list, area: tuple, u: float) -> list:
+    """Indices of the items that fit, in priority (list) order: inside `area` and off the places, the line and the items already taken."""
+    taken, out = list(obstacles), []
+    margin = 4 * u
+    for i, (item, (x, y)) in enumerate(zip(items, points)):
+        width, height = DRAWING_BOXES[item["dibujo"]]
+        box = (x - width / 2 * u, y - height * u, x + width / 2 * u, y + 2 * u)
+        if box[0] < area[0] or box[1] < area[1] or box[2] > area[2] or box[3] > area[3]:
+            continue
+        if any(_overlap(box, other) for other in taken):
+            continue
+        if any(box[0] - margin < px < box[2] + margin and box[1] - margin < py < box[3] + margin for px, py in line):
+            continue
+        taken.append(box)
+        out.append(i)
+    return out
+
+
+def _close_area(points: list, z: float, axis: str) -> tuple:
+    """What can be reached by dragging the close view: the box of the route (+30) or, where the window is larger, the window."""
+    xs, ys = [p[0] for p in points], [p[1] for p in points]
+    w, h, top = MAP_W / z, MAP_H / z, CHIPS_H / z
+
+    def span(values: list, window: float, limit: float) -> tuple:
+        low, high = max(0.0, min(values) - 30), min(limit, max(values) + 30)
+        if high - low >= window:
+            return low, high
+        middle = (low + high) / 2
+        return middle - window / 2, middle + window / 2
+
+    x0, x1 = span(xs, w, MAP_W)
+    if axis == "x":   # only sideways: the window stays at the middle of the route
+        middle = (min(ys) + max(ys)) / 2
+        return x0, middle - (h - top) / 2, x1, middle + (h - top) / 2
+    y0, y1 = span(ys, h, MAP_H)
+    return x0, y0, x1, y1
+
+
+def life_on_map(start: dict, route: dict, items: list, direction: str = "ida") -> dict:
+    """Which extras (`mapa.vida`, in priority order) the map of this route shows, as indices: `vida` in the whole-route view and, only for
+    routes that open close up (`abre_cerca`), `vida_cerca` in the close view. The goal of the direction has the bigger drawing."""
+    stops = route["paradas"]
+    project = map_projection(start, stops)
+    points = [project(q["lon"], q["lat"]) for q in (start, *stops)]
+    names = [q["nombre"] for q in (start, *stops)]
+    line = route_curve(points)
+    at = [project(x["lon"], x["lat"]) for x in items]
+    big = 0 if direction == "regreso" else len(stops)
+    near = abre_cerca(start, route)
+    whole = (2.0, float(CHIPS_H), MAP_W - 2.0, MAP_H - 2.0)
+    corner = [CLOSE_BUTTON] if near else []
+    boxes = _place_boxes(names, points, big, 0.55 if near else 0.82, 1.0)
+    out = {"vida": _fit(items, at, boxes + corner, line, whole, 1.0)}
+    z = map_zoom(start, stops, near["ancho_km"]) if near else 1.0
+    if z > 1.2:   # the site only offers the close view from here on
+        u = 1 / z
+        out["vida_cerca"] = _fit(items, at, _place_boxes(names, points, big, 0.82, u), line, _close_area(points, z, near["eje"]), u)
+    return out

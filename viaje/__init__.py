@@ -1,11 +1,12 @@
 """Rutas de «Tu viaje» como datos: `viaje/<pais>.yaml`. Agregar una ruta = editar ese archivo (y su prueba de distancias).
 Cada lugar (paradas y ciudad de salida) lleva un `id` fijo: el mismo en todas las rutas; nunca se cambia (está en la base)."""
-import math
 import re
 from datetime import date
 from pathlib import Path
 
 import yaml
+
+from dashboard.viaje import DRAWING_BOXES
 
 CARPETA = Path(__file__).parent
 TIPOS = ("camino", "secciones", "region")   # zone kinds (docs/PLAN_RUTAS_CAMINATA.md); `region` when the yaml says nothing
@@ -95,18 +96,14 @@ def derivar_caminata(ruta: dict) -> dict:
             "paradas": [{**p, "km": float(k), "km_base": p["km"]} for p, k in zip(ruta["paradas"], kms)]}
 
 
-# ---- Map life (docs/PLAN_MAPA.md): `vida` in the country's yaml, hand-placed things with a curious fact ----
-LIFE_MIN_KM = {1: 40.0, 2: 25.0, 3: 12.0}   # by level: nothing else (another thing or a route place) may be closer than this
-LIFE_REACTIONS = ("jump", "wiggle", "fly", "glow")
-LIFE_SURPRISES = ("alux", "asteroide")
+# ---- Map life (docs/PLAN_MAPA.md): `reacciones` (route places that react to a tap) and `vida` (extras with a fact) in the country's yaml ----
+LIFE_REACTIONS = (
+    "bells", "bloom", "blades_spin", "bike_ride", "boat_pass", "bottle_pour", "botafumeiro", "bridge_lift", "bulb_light", "cannon_smoke",
+    "cheese_roll", "coins", "colors", "dance", "dive", "dolls_bob", "dust", "fire", "fly", "fog", "gallop", "glow", "hammock_swing", "horn",
+    "howl", "jump", "leaves_fall", "lighthouse_flash", "open_doors", "paint", "poof", "punt", "serpent", "skate", "splash", "steam",
+    "sunbeam", "swim", "walk", "wall_walk", "water_gush", "well_splash", "wiggle")
+LIFE_SURPRISES = ("alux", "asteroide", "dike_boy", "kabouter", "meiga", "trasgu")
 LIFE_HIDEOUTS = 3   # the alux moves between these, one per day
-KM_PER_DEGREE = 111.32
-
-
-def km_between(a: tuple, b: tuple) -> float:
-    """Flat-earth distance in km between two (lon, lat) points; good enough inside one country."""
-    squeeze = math.cos(math.radians((a[1] + b[1]) / 2))
-    return math.hypot((a[0] - b[0]) * squeeze, a[1] - b[1]) * KM_PER_DEGREE
 
 
 def _inside(point: tuple, polygon: list) -> bool:
@@ -135,66 +132,64 @@ def _point(x, donde: str) -> tuple:
     return float(x[0]), float(x[1])
 
 
-def _life_item(item, places: dict, donde: str) -> dict:
+def _life_item(item, donde: str) -> dict:
     if not isinstance(item, dict):
         raise ViajeError(f"{donde}: cada cosa de `vida` es un mapa")
     drawing = item.get("dibujo")
     donde = f"{donde}/{drawing}"
-    for key in ("dibujo", "nombre", "nombre_en", "dato", "dato_en"):
+    if drawing not in DRAWING_BOXES:
+        raise ViajeError(f"{donde}: dibujo desconocido (falta su tamaño en dashboard/viaje.py)")
+    for key in ("nombre", "nombre_en", "dato", "dato_en"):
         if not isinstance(item.get(key), str) or not item[key].strip():
             raise ViajeError(f"{donde}: falta «{key}»")
-    level = item.get("nivel")
-    if level not in LIFE_MIN_KM:
-        raise ViajeError(f"{donde}: nivel debe ser 1, 2 o 3")
-    if item.get("reaccion") not in (None, *LIFE_REACTIONS):
-        raise ViajeError(f"{donde}: reacción «{item['reaccion']}» desconocida")
+    if item.get("reaccion") not in LIFE_REACTIONS:
+        raise ViajeError(f"{donde}: reacción «{item.get('reaccion')}» desconocida")
     if item.get("sorpresa") not in (None, *LIFE_SURPRISES):
         raise ViajeError(f"{donde}: sorpresa «{item['sorpresa']}» desconocida")
-    out = {k: item[k] for k in ("dibujo", "nombre", "nombre_en", "dato", "dato_en", "nivel", "reaccion", "sorpresa") if item.get(k)}
-    if sum(k in item for k in ("lugar", "sobre", "escondites")) != 1:
-        raise ViajeError(f"{donde}: lleva una sola de `lugar`, `sobre` o `escondites`")
-    if "sobre" in item:   # it stands on a route place and takes the place of its drawing
-        if item["sobre"] not in places:
-            raise ViajeError(f"{donde}: el lugar «{item['sobre']}» no existe")
-        out["sobre"] = item["sobre"]
-        out["puntos"] = [places[item["sobre"]]]
-    elif "escondites" in item:
+    out = {k: item[k] for k in ("dibujo", "nombre", "nombre_en", "dato", "dato_en", "reaccion", "sorpresa") if item.get(k)}
+    if ("escondites" in item) == ("lon" in item):
+        raise ViajeError(f"{donde}: lleva `lon` y `lat`, o `escondites`")
+    if "escondites" in item:
         spots = item["escondites"]
         if not isinstance(spots, list) or len(spots) != LIFE_HIDEOUTS:
             raise ViajeError(f"{donde}: son {LIFE_HIDEOUTS} escondites")
         out["puntos"] = [_point(x, donde) for x in spots]
     else:
-        out["puntos"] = [_point(item["lugar"], donde)]
-    if "sobre" not in item:
-        if item.get("en") not in ("tierra", "mar"):
-            raise ViajeError(f"{donde}: `en` debe ser tierra o mar")
-        out["en"] = item["en"]
+        out["puntos"] = [_point([item["lon"], item.get("lat")], donde)]
+    if item.get("en") not in ("tierra", "mar"):
+        raise ViajeError(f"{donde}: `en` debe ser tierra o mar")
+    out["en"] = item["en"]
     return out
 
 
 def _life(crudo: list, pais: dict) -> list:
-    """The country's `vida`, validated: known places, on land or sea as declared, and far enough from each other and from route places."""
+    """The country's `vida`, validated, on land or sea as declared. Which ones each map shows is `dashboard.viaje.life_on_map`."""
     donde = f"{pais['pais']}.vida"
-    places: dict = {pais["inicio"]["id"]: (pais["inicio"]["lon"], pais["inicio"]["lat"])}
-    for route in pais["rutas"] + pais["grupo"]:
-        for stop in route["paradas"]:
-            places.setdefault(stop["id"], (stop["lon"], stop["lat"]))
-    items = [_life_item(x, places, donde) for x in crudo]
-    for i, item in enumerate(items):
-        name = f"{donde}/{item['dibujo']}"
+    items = [_life_item(x, donde) for x in crudo]
+    for item in items:
         for point in item["puntos"]:
-            if "en" in item and on_land(pais, *point) != (item["en"] == "tierra"):
-                raise ViajeError(f"{name}: {list(point)} no está en {item['en']}")
-            for place, at in places.items():
-                gap = km_between(point, at)
-                if "sobre" not in item and gap < LIFE_MIN_KM[item["nivel"]]:
-                    raise ViajeError(f"{name}: a {gap:.0f} km del lugar «{place}» (mínimo {LIFE_MIN_KM[item['nivel']]:.0f})")
-            for other in items[:i]:
-                needed = LIFE_MIN_KM[max(item["nivel"], other["nivel"])]   # both show from the deeper of the two levels
-                gap = min(km_between(point, x) for x in other["puntos"])
-                if gap < needed:
-                    raise ViajeError(f"{name}: a {gap:.0f} km de «{other['dibujo']}» (mínimo {needed:.0f})")
+            if on_land(pais, *point) != (item["en"] == "tierra"):
+                raise ViajeError(f"{donde}/{item['dibujo']}: {list(point)} no está en {item['en']}")
     return items
+
+
+def _reactions(crudo: dict, pais: dict) -> None:
+    """Marks each place named in `reacciones` (`{id: {reaccion, dato?, dato_en?}}`) with its reaction and, if it brings one, its own fact
+    (for places without a fact in the wardrobe, such as the start city)."""
+    places: dict = {}
+    for place in [pais["inicio"]] + [q for key in ("rutas", "grupo") for r in pais[key] for q in r["paradas"]]:
+        places.setdefault(place["id"], []).append(place)
+    for lid, x in crudo.items():
+        donde = f"{pais['pais']}.reacciones/{lid}"
+        if lid not in places:
+            raise ViajeError(f"{donde}: el lugar no existe")
+        if not isinstance(x, dict) or x.get("reaccion") not in LIFE_REACTIONS:
+            raise ViajeError(f"{donde}: lleva una `reaccion` conocida")
+        if ("dato" in x) != ("dato_en" in x):
+            raise ViajeError(f"{donde}: `dato` y `dato_en` van juntos")
+        for place in places[lid]:
+            place.update({k: x[k] for k in ("reaccion", "dato", "dato_en") if k in x})
+    pais["reacciones"] = sorted(crudo)
 
 
 def vida_del_dia(pais: dict, hoy: date) -> list:
@@ -202,10 +197,9 @@ def vida_del_dia(pais: dict, hoy: date) -> list:
     out = []
     for item in pais.get("vida") or []:
         lon, lat = item["puntos"][hoy.toordinal() % len(item["puntos"])]
-        thing = {"dibujo": item["dibujo"], "lon": lon, "lat": lat, "nivel": item["nivel"], "nombre": item["nombre"], "dato": item["dato"]}
-        thing |= {k: item[k] for k in ("reaccion", "sorpresa") if k in item}
-        if "sobre" in item:
-            thing["sobre"] = True
+        thing = {"dibujo": item["dibujo"], "lon": lon, "lat": lat, "nombre": item["nombre"], "dato": item["dato"], "reaccion": item["reaccion"]}
+        if "sorpresa" in item:
+            thing["sorpresa"] = item["sorpresa"]
         out.append(thing)
     return out
 
@@ -235,6 +229,8 @@ def validar(crudo: dict, pais: str) -> dict:
         out[clave] = [_ruta(r, ids, f"{pais}.{clave}") for r in crudo.get(clave) or []]
         if not out[clave]:
             raise ViajeError(f"{pais}: «{clave}» no tiene rutas")
+    _reactions(crudo.get("reacciones") or {}, out)   # before deriving: the walking places are copies
+    for clave in ("rutas", "grupo"):
         out[f"{clave}_caminata"] = [derivar_caminata(r) for r in out[clave]]   # separate lists: screens only list `rutas`/`grupo`
     puntos = crudo.get("puntos") or []
     if not isinstance(puntos, (list, tuple)):

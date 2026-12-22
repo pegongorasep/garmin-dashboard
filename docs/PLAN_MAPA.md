@@ -2,6 +2,11 @@
 
 **2026-12-22: explorer and zoom discarded by Pedro after trying them; the map stays as before, with tap reactions (phases P1–P4).**
 
+P2 (data, done): `viaje/<pais>.yaml` has `reacciones` (places that react; the balloon keeps the wardrobe fact, the start city brings its
+own) and `vida` (extras, priority order, no levels). `dashboard/viaje.py` `life_on_map` picks per route and direction what each map shows
+(`vista.vida`, and `vista.vida_cerca` zoomed) using `DRAWING_BOXES`; the drawing of each `dibujo` in P3 must fit its box.
+The sections about levels and zoom below are superseded.
+
 Pedido de Pedro: que el mapa de Tu viaje sea más grande, explorable y divertido, «que esté vivo»; que se pueda acercar y
 alejar; que haya cosas que se mueven (flamenco, lancha, jaguar) y que al tocarlas salga un dato curioso; algún easter
 egg; y arreglar de una vez que el zoom «a veces es de una manera y a veces de otra». Sin volverlo complicado.

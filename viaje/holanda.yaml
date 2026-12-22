@@ -100,3 +100,108 @@ grupo:
       - [la_haya, La Haya, 4.3, 52.07, 600, binnenhof, The Hague]
     dato: Cerca de una cuarta parte del país está bajo el nivel del mar.
     dato_en: About a quarter of the country lies below sea level.
+
+# Places that react to a tap (docs/PLAN_MAPA.md). The balloon shows the wardrobe fact of the place (viaje/vestuario/<zone>.yaml);
+# places without one (the start city) bring their own `dato` and `dato_en`.
+reacciones:
+  # https://en.wikipedia.org/wiki/Binnenhof https://en.wikivoyage.org/wiki/The_Hague
+  la_haya: {reaccion: bells, dato: "Aquí está el gobierno, aunque la capital del país es Ámsterdam.",
+    dato_en: "The government sits here, though the country's capital is Amsterdam."}
+  leiden: {reaccion: boat_pass}
+  keukenhof: {reaccion: bloom}
+  delft: {reaccion: paint}
+  rotterdam: {reaccion: bridge_lift}
+  kinderdijk: {reaccion: blades_spin}
+  haarlem: {reaccion: bells}
+  amsterdam: {reaccion: boat_pass}
+  utrecht: {reaccion: bells}
+  amersfoort: {reaccion: paint}
+  giethoorn: {reaccion: punt}
+  eindhoven: {reaccion: bulb_light}
+  maastricht: {reaccion: coins}
+  arnhem: {reaccion: blades_spin}
+  groninga: {reaccion: bike_ride}
+  leeuwarden: {reaccion: skate}
+  den_oever: {reaccion: splash}
+  alkmaar: {reaccion: cheese_roll}
+
+# Extras off the route places, in priority order (the first ones win the space). Each map shows those that fit
+# (dashboard/viaje.py `life_on_map`). Position: `lon`, `lat` (or `escondites`, 3 spots, one per day) and `en: tierra|mar`.
+# Over each item, the public source(s) its fact was checked against (2026-12).
+vida:
+  # https://www.flevolandsgeheugen.nl/page/13235/the-story-of-hans-brinker
+  # https://en.wikipedia.org/wiki/Hans_Brinker,_or_The_Silver_Skates
+  - {dibujo: dike_boy, lon: 4.69, lat: 52.26, en: tierra, reaccion: water_gush, sorpresa: dike_boy,
+     nombre: "El niño del dique", nombre_en: "The boy at the dike",
+     dato: "Es un cuento: tapó la fuga con el dedo. Lo hizo famoso una novela estadounidense de 1865.",
+     dato_en: "It is a tale: he plugged the leak with his finger. An American novel made it famous in 1865."}
+  # https://en.wikipedia.org/wiki/Gnomes_(book)
+  - {dibujo: kabouter, lon: 5.96, lat: 52.12, en: tierra, reaccion: poof, sorpresa: kabouter,
+     nombre: "¡Un kabouter!", nombre_en: "A kabouter!",
+     dato: "¡Encontraste un gnomo! Un libro holandés de 1976 contó cómo viven y dio la vuelta al mundo.",
+     dato_en: "You found a gnome! A 1976 Dutch book told how they live and went around the world."}
+  # https://resource.wur.nl/en/show/Meet-the-Dutch-heritage-cattle-breeds.htm
+  # https://en.wikipedia.org/wiki/Holstein_Friesian
+  - {dibujo: cow, lon: 4.81, lat: 52.45, en: tierra, reaccion: jump,
+     nombre: "Vaca frisona", nombre_en: "Friesian cow",
+     dato: "La vaca blanca y negra más famosa viene de Frisia y Holanda del Norte.",
+     dato_en: "The best known black and white cow comes from Friesland and North Holland."}
+  # https://www.universiteitleiden.nl/en/discoveries/carolus-clusius
+  # https://www.nature.com/articles/s41598-022-13378-9
+  - {dibujo: tulips, lon: 5.7, lat: 52.72, en: tierra, reaccion: bloom,
+     nombre: "Campo de tulipanes", nombre_en: "Tulip field",
+     dato: "Los tulipanes vinieron de Turquía; en 1594 florecieron en Leiden gracias a Clusius.",
+     dato_en: "Tulips came from Turkey; in 1594 they bloomed in Leiden thanks to Clusius."}
+  # https://government.nl/topics/bicycles
+  - {dibujo: bike, lon: 4.69, lat: 52.1, en: tierra, reaccion: bike_ride,
+     nombre: "Bicicleta", nombre_en: "Bicycle",
+     dato: "Hay más bicicletas que habitantes: unos 23 millones.",
+     dato_en: "There are more bikes than people: about 23 million."}
+  # https://grachten.museum/en/living-on-water/
+  # https://amsterdamian.com/see/photos/houseboats-of-amsterdam/
+  - {dibujo: houseboat, lon: 5.0, lat: 52.2, en: tierra, reaccion: boat_pass,
+     nombre: "Casa flotante", nombre_en: "Houseboat",
+     dato: "Ámsterdam tiene unas 2500 casas flotantes en sus canales.",
+     dato_en: "Amsterdam has about 2,500 houseboats on its canals."}
+  # https://en.wikipedia.org/wiki/Edam_cheese
+  - {dibujo: cheese_market, lon: 4.99, lat: 52.62, en: tierra, reaccion: cheese_roll,
+     nombre: "Queso Edam", nombre_en: "Edam cheese",
+     dato: "El queso Edam se llama así por este pueblo.",
+     dato_en: "Edam cheese is named after this town."}
+  # https://en.wikipedia.org/wiki/Klomp
+  - {dibujo: clogs, lon: 4.93, lat: 52.45, en: tierra, reaccion: dance,
+     nombre: "Zuecos", nombre_en: "Clogs",
+     dato: "Los zuecos holandeses suelen ser de madera de sauce o de álamo.",
+     dato_en: "Dutch clogs are usually made of willow or poplar wood."}
+  # https://www.discoverwildlife.com/animal-facts/birds/grey-heron-in-food-markets
+  - {dibujo: heron, lon: 4.87, lat: 52.27, en: tierra, reaccion: fly,
+     nombre: "Garza gris", nombre_en: "Grey heron",
+     dato: "En Ámsterdam rondan los mercados esperando las sobras.",
+     dato_en: "In Amsterdam they hang around the markets waiting for scraps."}
+  # https://en.wikipedia.org/wiki/Stroopwafel
+  - {dibujo: stroopwafel, lon: 4.56, lat: 52.05, en: tierra, reaccion: steam,
+     nombre: "Puesto de stroopwafel", nombre_en: "Stroopwafel stand",
+     dato: "Esta galleta rellena de caramelo nació en Gouda.",
+     dato_en: "This caramel syrup waffle cookie was born in Gouda."}
+  # https://repository.tudelft.nl/file/File_7b5e9ebf-6896-4dc2-92da-c66cda07f499
+  # https://ocw.tudelft.nl/wp-content/uploads/Grass_covers_on_dikes_and_slope_protections-1.pdf
+  - {dibujo: dike_sheep, lon: 5.6, lat: 53.23, en: tierra, reaccion: jump,
+     nombre: "Ovejas del dique", nombre_en: "Dike sheep",
+     dato: "Las ovejas pastan en los diques y los ayudan a tener un pasto firme.",
+     dato_en: "Sheep graze the dikes and help keep their grass sturdy."}
+  # https://en.wikipedia.org/wiki/Sk%C3%BBtsjesilen
+  - {dibujo: skutsje, lon: 5.3, lat: 52.75, en: mar, reaccion: swim,
+     nombre: "Velero skûtsje", nombre_en: "Skûtsje sailing barge",
+     dato: "Antes llevaban carga; hoy compiten cada verano en Frisia.",
+     dato_en: "They once carried cargo; today they race every summer in Friesland."}
+  # https://en.wikipedia.org/wiki/Westland_(region),_Netherlands
+  - {dibujo: greenhouse, lon: 4.24, lat: 51.93, en: tierra, reaccion: glow,
+     nombre: "Invernaderos de Westland", nombre_en: "Westland greenhouses",
+     dato: "A esta zona le dicen la «ciudad de cristal» por tantos invernaderos.",
+     dato_en: "This area is nicknamed the Glass City for all its greenhouses."}
+  # https://en.wikipedia.org/wiki/Maeslantkering
+  # https://watersnoodmuseum.nl/en/water-knowledge/learn-about-water-safety/articles/maeslant-barrier
+  - {dibujo: barrier, lon: 4.17, lat: 51.84, en: tierra, reaccion: splash,
+     nombre: "Barrera contra tormentas", nombre_en: "Storm surge barrier",
+     dato: "La Maeslantkering cierra dos brazos gigantes si el mar sube demasiado.",
+     dato_en: "The Maeslantkering shuts two giant arms if the sea rises too high."}

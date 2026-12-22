@@ -48,8 +48,13 @@ def _duracion(request: Request, km: float, ritmo: float) -> str:
     return _t(request, "viaje.dur_meses", n=max(2, round(s / 4.3)))
 
 
+def _reaction(place: dict) -> dict:
+    """What a place does when tapped, only if it does something."""
+    return {"reaccion": place["reaccion"]} if "reaccion" in place else {}
+
+
 def _parada(p: dict) -> dict:
-    return {"nombre": p["nombre"], "lon": p["lon"], "lat": p["lat"], "km": p["km"], "dibujo": p["dibujo"]}
+    return {"nombre": p["nombre"], "lon": p["lon"], "lat": p["lat"], "km": p["km"], "dibujo": p["dibujo"], **_reaction(p)}
 
 
 def _ruta(r: dict) -> dict:
@@ -91,14 +96,24 @@ def gemelas(pais: dict) -> dict:
 
 
 def _mapa(pais: dict) -> dict:
-    return {"inicio": {k: pais["inicio"][k] for k in ("nombre", "nombre_en", "lon", "lat", "dibujo")},   # sin el id del lugar
+    return {"inicio": {k: pais["inicio"][k] for k in ("nombre", "nombre_en", "lon", "lat", "dibujo")} | _reaction(pais["inicio"]),   # sin el id del lugar
             "costa": pais["costa"], "agua": pais["agua"], "isla": pais["isla"], "deco": pais["deco"], "mar": pais["mar"]}
 
 
 def _life(pais: dict, hoy: date) -> dict:
-    """`mapa.vida` of the person's day and how many there are; a country without `vida` sends neither key."""
+    """`mapa.vida` of the person's day and how many things there are to find (extras and reacting places); a country without `vida` sends
+    neither key."""
     life = datos_viaje.vida_del_dia(pais, hoy)
-    return {"vida": life, "vida_total": len(life)} if life else {}
+    return {"vida": life, "vida_total": len(life) + len(pais["reacciones"])} if life else {}
+
+
+def _add_life(pais: dict, rows: list, life: list) -> None:
+    """To every view of every route row, which of `mapa.vida` its map shows (`vida`, and `vida_cerca` zoomed in), by direction."""
+    for row in rows:
+        by_direction = {s: v.life_on_map(pais["inicio"], row, life, s) for s in (v.SENTIDOS if row.get("sentidos") else [row["sentido"]])}
+        row["vista"] |= by_direction[row["sentido"]]
+        for s, view in (row.get("sentidos") or {}).items():
+            view |= by_direction[s]
 
 
 def _fecha(request: Request, d: date) -> str:
@@ -124,8 +139,14 @@ def _datos_lugares(request: Request, pais: dict, ruta: dict, km: float, sentido:
     """El globito de cada lugar del mapa al tocarlo, con los índices del trazo de ida (0 = inicio, i = `paradas[i-1]`, aun en el regreso):
     {dato?, nota?} ya escritos en el idioma de la petición («Aquí ganaste: <cosa>» si ya pasó; «Llegas en N km» si falta). Sin consultas."""
     total = ruta["km"]
-    lugares = [(pais["inicio"]["id"], 0.0)] + [(p["id"], p["km"]) for p in ruta["paradas"]]
-    return [vestuario_motor.lugar_info(pais["pais"], lid, total - k if sentido == "regreso" else k, km, request.state.idioma, sentido) for lid, k in lugares]
+    lugares = [(pais["inicio"], 0.0)] + [(p, p["km"]) for p in ruta["paradas"]]
+    out = []
+    for lugar, k in lugares:
+        info = vestuario_motor.lugar_info(pais["pais"], lugar["id"], total - k if sentido == "regreso" else k, km, request.state.idioma, sentido)
+        if "dato" not in info and "dato" in lugar:   # a place without a wardrobe fact (the start city) brings its own
+            info["dato"] = lugar["dato"]
+        out.append(info)
+    return out
 
 
 def _en_mapa(request: Request, pais: dict, ruta: dict, vista: dict, sentido: str) -> dict:
@@ -424,11 +445,14 @@ def respuesta_viaje(*, pais_id: str, pais: dict, idioma: str, estado: str, previ
     fila = next((x for x in filas if ruta and x["id"] == ruta["id"]), None)
     en_ruta = {**_ruta(ruta), **{k: fila[k] for k in ("sentido", "puede_regreso", "escenas", "escenas_regreso")}} if fila else None
     paso = vestuario_motor.paso(pais_id, rv, av["km"], idioma, sentido) if estado == "en_camino" and av else None   # el globito de «cosa nueva»
+    mapa = _mapa(pais) | _life(pais, hoy)
+    if "vida" in mapa:
+        _add_life(pais, filas, mapa["vida"])
     return {**({"paso": paso} if paso else {}), "estado": estado,
             "pais": {"id": pais_id, "nombre": pais["nombre"], "corto": pais["corto"], "variante": datos_viaje.variante_de(pais, idioma)},
             "paises": [{"id": p, "corto": datos_viaje.cargar(p, idioma)["corto"]} for p in datos_viaje.PAISES], "previa": previa,
             "version": version, "puede_version": estado != "en_camino" and not textos.get("mirando"),
-            "mapa": _mapa(pais) | _life(pais, hoy), "ruta": en_ruta, "km": av["km"] if av else 0.0, "pct": av["pct"] if av else 0.0,
+            "mapa": mapa, "ruta": en_ruta, "km": av["km"] if av else 0.0, "pct": av["pct"] if av else 0.0,
             "faltan": av["faltan"] if av else 0.0, "textos": textos, "rutas": filas}
 
 

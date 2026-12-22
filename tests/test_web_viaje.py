@@ -250,7 +250,7 @@ CLAVES_API = {"pasaporte", "estado", "pais", "paises", "mapa", "ruta", "km", "pc
 CLAVES_RUTA = {"id", "nombre", "km", "dato", "dibujo", "paradas", "base", "caminata"}
 CLAVES_FILA = CLAVES_RUTA | {"avance_km", "pct", "hecha", "recomendada", "en_curso", "detalle", "vista", "escenas", "escenas_regreso",
                             "regreso_km", "regreso_pct", "sentido", "puede_regreso", "sentidos", "version", "versiones"}
-CLAVES_VISTA = {"km", "pct", "resumen", "linea", "mini", "mapa_alt", "titulo", "pos", "mira", "nombres", "cerca", "datos"}
+CLAVES_VISTA = {"km", "pct", "resumen", "linea", "mini", "mapa_alt", "titulo", "pos", "mira", "nombres", "cerca", "datos", "vida"}
 
 
 def token(cl):
@@ -284,9 +284,13 @@ def test_sin_empezar_lista_blanca_exacta_y_sin_datos_privados(web_ctx):
     assert set(d) == CLAVES_API and d["estado"] == "sin_empezar" and d["ruta"] is None and d["km"] == 0
     assert {x["id"] for x in d["rutas"]} == {"progreso", "izamal", "chichen", "campeche", "cancun"}
     assert all(set(x) == CLAVES_FILA for x in d["rutas"])
-    assert all(set(x) == {"nombre", "lon", "lat", "km", "dibujo"} for x in d["rutas"][0]["paradas"])
+    assert all({"nombre", "lon", "lat", "km", "dibujo"} <= set(x) <= {"nombre", "lon", "lat", "km", "dibujo", "reaccion"} for x in d["rutas"][0]["paradas"])
     assert set(d["mapa"]) == {"inicio", "costa", "agua", "isla", "deco", "mar", "vida", "vida_total"} and d["recomendada"] in {x["id"] for x in d["rutas"]}
-    assert d["mapa"]["vida_total"] == len(d["mapa"]["vida"]) and all("id" not in x and "escondites" not in x for x in d["mapa"]["vida"])
+    assert d["mapa"]["vida_total"] > len(d["mapa"]["vida"]) and d["mapa"]["inicio"]["reaccion"]
+    assert all("id" not in x and "escondites" not in x for x in d["mapa"]["vida"])
+    for row in d["rutas"]:
+        assert all(0 <= i < len(d["mapa"]["vida"]) for i in row["vista"]["vida"])
+        assert ("vida_cerca" in row["vista"]) == (row["vista"]["cerca"] is not None)
     texto = r.text
     assert not re.search(r"\d{4}-\d{2}-\d{2}", texto) and "secreto" not in texto and "activityName" not in texto
     assert sum(x["recomendada"] for x in d["rutas"]) == 1
@@ -465,7 +469,7 @@ def test_holanda_en_ingles_sale_con_nombres_en_ingles(web_ctx):
     cl.cookies.set("idioma", "en")
     h = cl.get("/api/viaje?pais=holanda").json()
     assert h["pais"]["nombre"] == "The Netherlands" and h["pais"]["corto"] == "Holland" and h["mapa"]["inicio"]["nombre"] == "The Hague"
-    assert "vida" not in h["mapa"] and "vida_total" not in h["mapa"]
+    assert h["mapa"]["inicio"]["reaccion"] and {x["nombre"] for x in h["mapa"]["vida"]} >= {"Grey heron", "Tulip field"}
     por = {r["id"]: r for r in h["rutas"]}
     assert por["amsterdam"]["nombre"] == "Amsterdam" and por["amsterdam"]["paradas"][-1]["nombre"] == "Amsterdam" and por["amsterdam"]["dato"] == "Its canals add up to about 100 km."
     assert por["kinderdijk"]["paradas"][1]["nombre"] == "Rotterdam"
@@ -520,7 +524,7 @@ def test_cada_ruta_trae_lo_que_se_ve_al_mirarla(web_ctx):
     uid, cl = listo(web_ctx)
     d = cl.get("/api/viaje").json()
     por = {x["id"]: x["vista"] for x in d["rutas"]}
-    assert all(set(x["vista"]) == CLAVES_VISTA for x in d["rutas"])
+    assert all(set(x["vista"]) - {"vida_cerca"} == CLAVES_VISTA for x in d["rutas"])
     assert por["izamal"]["resumen"] == "0 de 70 km" and "70 km" in por["izamal"]["linea"] and por["izamal"]["mini"] == d["textos"]["ritmo"]
     assert "Izamal" in por["izamal"]["mapa_alt"]
     elegir(cl, "chichen")
@@ -529,7 +533,7 @@ def test_cada_ruta_trae_lo_que_se_ve_al_mirarla(web_ctx):
     d = cl.get("/api/viaje").json()
     por = {x["id"]: x["vista"] for x in d["rutas"]}
     assert por["izamal"] == {"km": d["km"], "pct": d["pct"], "resumen": d["textos"]["resumen"], "linea": d["textos"]["siguiente"],
-                             "mini": d["textos"]["ritmo"], "mapa_alt": d["textos"]["mapa_alt"], "titulo": "Izamal", "pos": 0.0, "mira": "der", "nombres": [0, 2], "cerca": None, "datos": por["izamal"]["datos"]}
+                             "mini": d["textos"]["ritmo"], "mapa_alt": d["textos"]["mapa_alt"], "titulo": "Izamal", "pos": 0.0, "mira": "der", "nombres": [0, 2], "cerca": None, "datos": por["izamal"]["datos"], "vida": por["izamal"]["vida"]}
     assert por["chichen"]["km"] == 20 and por["chichen"]["mini"] == "Si la escoges, sigues desde el km 20."
     assert por["progreso"]["km"] == 0 and por["progreso"]["mini"] == "Si la escoges, la empiezas desde cero."
     elegir(cl, "progreso")
@@ -922,7 +926,7 @@ def test_api_del_regreso(web_ctx):
     assert r.status_code == 200
     d = r.json()
     p = next(x for x in d["rutas"] if x["id"] == "progreso")
-    assert set(d) == CLAVES_API | {"viste"} and set(p) == CLAVES_FILA and all(set(x) == CLAVES_VISTA for x in p["sentidos"].values())   # lleva lo ganado en la ida; el regreso no da nada
+    assert set(d) == CLAVES_API | {"viste"} and set(p) == CLAVES_FILA and all(set(x) - {"vida_cerca"} == CLAVES_VISTA for x in p["sentidos"].values())   # lleva lo ganado en la ida; el regreso no da nada
     assert (d["estado"], d["km"], d["ruta"]["sentido"], p["sentido"], d["parada"]) == ("en_camino", 0, "regreso", "regreso", None)
     assert d["ruta"]["paradas"][-1]["nombre"] == "Progreso"   # el trazo sigue siendo el de ida
     assert d["siguiente"] == {"nombre": "Dzibilchaltún", "km": 18.0, "faltan": 18.0}

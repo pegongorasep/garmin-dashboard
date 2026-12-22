@@ -121,3 +121,100 @@ grupo:
       - [santiago, Santiago de Compostela, -8.544, 42.878, 313, catedral]
     dato: Al llegar, el Camino Primitivo se junta con el Francés para entrar a la catedral.
     dato_en: At the end, the Primitive Way joins the French Way to enter the cathedral.
+
+# Places that react to a tap (docs/PLAN_MAPA.md). The balloon shows the wardrobe fact of the place (viaje/vestuario/<zone>.yaml);
+# places without one (the start city) bring their own `dato` and `dato_en`.
+reacciones:
+  # https://www.turismoasturias.es/es/-/blogs/donde-nacio-el-camino-de-santiago
+  oviedo: {reaccion: bottle_pour, dato: "De aquí salió el rey Alfonso II a Santiago en el siglo IX: el primer peregrino, dice la tradición.",
+    dato_en: "King Alfonso II left here for Santiago in the 9th century: the first pilgrim, tradition says."}
+  grado: {reaccion: open_doors}
+  salas: {reaccion: bells}
+  tineo: {reaccion: dance}
+  pola_allande: {reaccion: bells}
+  grandas: {reaccion: water_gush}
+  lugo: {reaccion: wall_walk}
+  san_romao: {reaccion: bells}
+  melide: {reaccion: steam}
+  arzua: {reaccion: cheese_roll}
+  santiago: {reaccion: botafumeiro}
+  olveiroa: {reaccion: open_doors}
+  cee: {reaccion: splash}
+  fisterra: {reaccion: lighthouse_flash}
+
+# Extras off the route places, in priority order (the first ones win the space). Each map shows those that fit
+# (dashboard/viaje.py `life_on_map`). Position: `lon`, `lat` (or `escondites`, 3 spots, one per day) and `en: tierra|mar`.
+# Over each item, the public source(s) its fact was checked against (2026-12).
+vida:
+  # https://spanish.kwiziq.com/blog/idiom-haberlas-haylas
+  # https://www.comunidad.madrid/portal-lector/quiero-saber/seres-magicos-extranos
+  - {dibujo: meiga, lon: -7.9, lat: 43.23, en: tierra, reaccion: fly, sorpresa: meiga,
+     nombre: "¡Una meiga!", nombre_en: "A meiga!",
+     dato: "Las meigas no existen… pero haberlas, haylas, dicen en Galicia.",
+     dato_en: "Witches don't exist… but they're out there, say the Galicians."}
+  # https://en.wikipedia.org/wiki/Trasgu
+  # https://blog.telecable.es/10-seres-mitologia-asturiana/
+  - {dibujo: trasgu, lon: -6.2, lat: 43.23, en: tierra, reaccion: poof, sorpresa: trasgu,
+     nombre: "¡Un trasgu!", nombre_en: "A trasgu!",
+     dato: "Duende asturiano travieso: tiene un agujero en la mano.",
+     dato_en: "A mischievous Asturian goblin with a hole in his hand."}
+  # https://dialnet.unirioja.es/descarga/articulo/3360039.pdf
+  # https://en.wikipedia.org/wiki/H%C3%B3rreo
+  - {dibujo: horreo, lon: -7.67, lat: 43.25, en: tierra, reaccion: open_doors,
+     nombre: "Hórreo", nombre_en: "Hórreo granary",
+     dato: "Se alza sobre pilares para cuidar el grano de la humedad y los ratones.",
+     dato_en: "It stands on pillars to keep the grain safe from damp and mice."}
+  # https://en.wikipedia.org/wiki/Rubia_Gallega
+  - {dibujo: bell_cow, lon: -7.43, lat: 43.31, en: tierra, reaccion: bells,
+     nombre: "Vaca rubia gallega", nombre_en: "Galician Blonde cow",
+     dato: "La rubia gallega, de pelo dorado, es la raza de la tierra; la mayoría está en Lugo.",
+     dato_en: "The golden Galician Blonde is the local breed; most of them live in Lugo."}
+  # https://www.gronze.com/articulos/gran-invento-flecha-amarilla-13362
+  # https://vivecamino.com/en/elias-valina-and-the-yellow-arrows-of-the-camino-de-santiago-no-190/
+  - {dibujo: arrow, lon: -6.56, lat: 43.42, en: tierra, reaccion: glow,
+     nombre: "Flecha amarilla", nombre_en: "Yellow arrow",
+     dato: "El párroco Elías Valiña empezó a pintarlas para que nadie se perdiera.",
+     dato_en: "Parish priest Elías Valiña began painting them so no one got lost."}
+  # https://oficinadelperegrino.com/en/?p=292
+  # https://vivecamino.com/en/the-pilgrimage/the-compostela/
+  - {dibujo: pilgrim, lon: -8.33, lat: 42.93, en: tierra, reaccion: walk,
+     nombre: "Peregrino descansando", nombre_en: "Resting pilgrim",
+     dato: "Para la Compostela hay que caminar al menos los últimos 100 km.",
+     dato_en: "To earn the Compostela you must walk at least the last 100 km."}
+  # https://vigoe.es/?p=179528
+  # https://css.ienva.org/data/castana-propiedades-saludables-para-el-corazon.pdf
+  - {dibujo: chestnut, lon: -7.15, lat: 43.31, en: tierra, reaccion: leaves_fall,
+     nombre: "Castaño", nombre_en: "Chestnut tree",
+     dato: "Antes de la papa, la castaña era comida de todos los días.",
+     dato_en: "Before the potato, chestnuts were everyday food."}
+  # https://wikipedia.com/wiki/Queimada_(drink)
+  # https://viajecaminodesantiago.com/curiosidades/queimada/
+  - {dibujo: queimada, lon: -8.6, lat: 43.0, en: tierra, reaccion: fire,
+     nombre: "Queimada", nombre_en: "Queimada",
+     dato: "Aguardiente con azúcar al que se le prende fuego mientras se dice un conjuro.",
+     dato_en: "Liquor and sugar set alight while someone recites a spell."}
+  # https://www.turismo.gal/que-visitar/destacados/horreos-pazos-e-cruceiros/cruceiros
+  - {dibujo: cruceiro, lon: -7.71, lat: 43.08, en: tierra, reaccion: glow,
+     nombre: "Cruceiro", nombre_en: "Cruceiro",
+     dato: "Cruz de piedra que se levanta en los cruces de caminos de Galicia.",
+     dato_en: "A stone cross that stands at Galician crossroads."}
+  # https://ich.unesco.org/es/RL/cultura-de-la-sidra-asturiana-01959
+  - {dibujo: cider, lon: -6.02, lat: 43.24, en: tierra, reaccion: bottle_pour,
+     nombre: "Sidra asturiana", nombre_en: "Asturian cider",
+     dato: "La cultura sidrera de Asturias es Patrimonio de la Humanidad desde 2024.",
+     dato_en: "Asturian cider culture has been UNESCO heritage since 2024."}
+  # https://www.gronze.com/articulos/una-etapa-mitica-ruta-hospitales-en-camino-primitivo-21022
+  - {dibujo: hospital, lon: -6.71, lat: 43.42, en: tierra, reaccion: fog,
+     nombre: "Puerto de los Hospitales", nombre_en: "Hospitales pass",
+     dato: "En lo alto quedan ruinas de hospitales que daban refugio a los peregrinos.",
+     dato_en: "Up high are the ruins of hospitals that once sheltered pilgrims."}
+  # https://en.wikipedia.org/wiki/Asturc%C3%B3n
+  - {dibujo: asturcon, lon: -6.88, lat: 43.4, en: tierra, reaccion: gallop,
+     nombre: "Caballos asturcones", nombre_en: "Asturcón ponies",
+     dato: "Ponis de Asturias que todavía viven casi en libertad en las sierras.",
+     dato_en: "Asturian ponies that still live almost free in the hills."}
+  # https://medioambiente.asturias.es/documents/646140/0/Situacion+Lobo+Asturias+2025.pdf
+  - {dibujo: wolf, lon: -6.45, lat: 43.05, en: tierra, reaccion: howl,
+     nombre: "Lobo ibérico", nombre_en: "Iberian wolf",
+     dato: "Todavía vive en Asturias y Galicia, sobre todo en las montañas.",
+     dato_en: "It still lives in Asturias and Galicia, mostly in the mountains."}
