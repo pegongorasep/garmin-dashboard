@@ -194,8 +194,8 @@ const VIAJE_PASAPORTE = (() => {
   };
   const guardarVistos = (llave, ids) => { try { localStorage.setItem(llave, JSON.stringify(ids)); } catch (e) { /* sin almacenamiento: no salen solas */ } };
   /** Una escena de una ruta y sentido en un viaje (`quien` = "p" el personal, "g<id>" el de un grupo), en este teléfono. */
-  const llaveEscena = (quien, ruta, tipo, sentido) =>
-    (llaveCuenta() === null ? null : `viaje-escena-${llaveCuenta()}-${quien}-${ruta}${deSentido(sentido)}-${tipo}`);
+  const llaveEscena = (quien, ruta, tipo, sentido, veces) =>
+    (llaveCuenta() === null ? null : `viaje-escena-${llaveCuenta()}-${quien}-${ruta}${deSentido(sentido)}-${tipo}${veces >= 2 ? `-${veces}` : ""}`);   // repeating a route (2nd time on) is a new arrival
   /** La ruta (o el hueco del pasaporte) `x` como se ve en ese sentido: en el regreso la meta es la ciudad de inicio (`ini`) y las escenas
    *  son las suyas; el sello que cae es el de la ruta (`sello`), que es uno solo. */
   function lado(x, sentido, ini) {
@@ -203,6 +203,8 @@ const VIAJE_PASAPORTE = (() => {
     return s === "ida" ? y : { ...y, nombre: ini.nombre, dibujo: ini.dibujo, sello: x.dibujo, escenas: x.escenas_regreso || {} };
   }
   const REGRESO = "#regreso";   // en lo visto del pasaporte, el regreso de un sello se anota aparte
+  /** The id of one arrival in what the phone has seen: the stamp (and way) for the first time, `#<n>` from the n-th time on (n = idas or regresos). */
+  const idVisto = (sid, sentido, veces) => sid + (sentido === "regreso" ? REGRESO : "") + (veces >= 2 ? `#${veces}` : "");
   /** ¿Puede salir sola? No se ha visto y el teléfono sí puede recordarlo (si no deja leer o escribir, nunca salen solas). */
   const sinVer = (llave) => {
     if (!llave) return false;
@@ -223,19 +225,22 @@ const VIAJE_PASAPORTE = (() => {
     const vistos = leerVistos(llave);
     if (vistos === undefined) return null;
     const slots = {};
-    pas.hojas.forEach((x) => x.sellos.forEach((q) => { if (q.hecho && !q.de_paso) slots[q.id] = { sello: q, sentido: "ida", escenas: q.escenas, reciente: q.reciente }; }));
-    const idas = pas.orden.filter((id) => slots[id]);
+    const porSello = {};   // sello id -> the id of its «ida» slot
+    pas.hojas.forEach((x) => x.sellos.forEach((q) => {
+      if (q.hecho && !q.de_paso) { porSello[q.id] = idVisto(q.id, "ida", q.idas); slots[porSello[q.id]] = { sello: q, sentido: "ida", veces: q.idas, escenas: q.escenas, reciente: q.reciente }; }
+    }));
+    const idas = pas.orden.filter((id) => porSello[id]).map((id) => porSello[id]);
     const regresos = idas.filter((id) => (slots[id].sello.escenas_regreso || {}).llegada).map((id) => {
-      const q = slots[id].sello;
-      slots[id + REGRESO] = { sello: q, sentido: "regreso", escenas: q.escenas_regreso, reciente: false };
-      return id + REGRESO;
+      const q = slots[id].sello, rid = idVisto(q.id, "regreso", q.regresos);
+      slots[rid] = { sello: q, sentido: "regreso", veces: q.regresos, escenas: q.escenas_regreso, reciente: false };
+      return rid;
     });
     const orden = [...idas, ...regresos];
-    const deSello = (id) => { const { sello, sentido } = slots[id]; return llaveEscena(sello.id.split("/")[2], sello.ruta, "llegada", sentido); };
+    const deSello = (id) => { const { sello, sentido, veces } = slots[id]; return llaveEscena(sello.id.split("/")[2], sello.ruta, "llegada", sentido, veces); };
     const faltan = nuevos(orden, slots, vistos).filter((id) => (slots[id].escenas || {}).llegada && sinVer(deSello(id)));
     if (!faltan.length) { if (vistos === null || orden.some((id) => !vistos.includes(id))) guardarVistos(llave, orden); return null; }
-    const { sello, sentido } = slots[faltan[faltan.length - 1]];
-    return { sello, sentido, anotar: () => { guardarVistos(llave, orden); faltan.forEach((id) => anotarEscena(deSello(id))); } };
+    const { sello, sentido, veces } = slots[faltan[faltan.length - 1]];
+    return { sello, sentido, veces, anotar: () => { guardarVistos(llave, orden); faltan.forEach((id) => anotarEscena(deSello(id))); } };
   }
 
   /** Abre el video de la ruta `x` ({id, nombre, km, dibujo, escenas, sentido}, ya vista en su sentido: `lado`) desde la parte `tipo`; al verla (terminar o cerrar) queda anotada.
@@ -248,7 +253,7 @@ const VIAJE_PASAPORTE = (() => {
     const falta = x.vista && typeof x.vista.km === "number" && x.km > 0 && x.vista.km < x.km ? Math.max(1, Math.ceil(x.km - x.vista.km)) : null;
     return typeof ESCENAS !== "undefined" && !!ESCENAS.abrir({ salida: datos("salida"), llegada: datos("llegada"), desde: tipo, hasta: o.hasta,
       destino: x.nombre, falta_km: falta, auto: !!o.auto,
-      volver: o.volver, onCerrar: o.alCerrar, onVisto: () => { anotarEscena(llaveEscena(o.quien, x.id, tipo, x.sentido)); if (o.alVer) o.alVer(); } });
+      volver: o.volver, onCerrar: o.alCerrar, onVisto: () => { anotarEscena(llaveEscena(o.quien, x.id, tipo, x.sentido, tipo === "llegada" ? o.veces : undefined)); if (o.alVer) o.alVer(); } });
   }
   /** La que sale sola en esta pintada (nunca más de una). `s`: { tipo, x (la ruta), quien, grupo, lista, resto, enMapa (antes corre en el
    *  mapa hasta la meta), alVer }. `listo`: ya se cerró (o no hizo falta) y el mapa queda como siempre. */
@@ -257,7 +262,7 @@ const VIAJE_PASAPORTE = (() => {
       if (s.lanzada) return;
       s.lanzada = true;
       const cerrar = () => { s.listo = true; if (alCerrar) alCerrar(); };
-      if (!sinVer(llaveEscena(s.quien, s.x.id, s.tipo, s.x.sentido)) || !verEscena(s.tipo, s.x, { ...s, auto: s.tipo === "salida", alCerrar: cerrar })) cerrar();
+      if (!sinVer(llaveEscena(s.quien, s.x.id, s.tipo, s.x.sentido, s.tipo === "llegada" ? s.veces : undefined)) || !verEscena(s.tipo, s.x, { ...s, auto: s.tipo === "salida", alCerrar: cerrar })) cerrar();
     } });
   const hayEscenas = () => typeof ESCENAS !== "undefined" && !ESCENAS.abierta();
   /** La salida de la ruta en curso, si este teléfono no la ha visto. */
@@ -273,21 +278,24 @@ const VIAJE_PASAPORTE = (() => {
     if (!p) return salidaSola(d, { quien: "p", grupo: false, quienes });
     const q = p.sello, aqui = d.estado === "llego" && !!d.ruta && q.id === `${d.pais.id}/${d.ruta.id}/p` && (d.ruta.sentido || "ida") === p.sentido;
     const x = aqui ? lado(d.rutas.find((r) => r.id === d.ruta.id), p.sentido, d.mapa.inicio) : lado({ ...q, id: q.ruta }, p.sentido, q.inicio);
-    return escenaSola({ tipo: "llegada", x, quien: q.id.split("/")[2], grupo: !!q.grupo, ...quienes(x), enMapa: aqui, alVer: p.anotar });
+    return escenaSola({ tipo: "llegada", x, quien: q.id.split("/")[2], grupo: !!q.grupo, veces: p.veces, ...quienes(x), enMapa: aqui, alVer: p.anotar });
   }
   /** El viaje del grupo: la llegada de la ruta recién terminada (o de una que este teléfono venía siguiendo y ya cambiaron); si no, la salida. */
   function solaGrupo(d, quien, quienes) {
     if (!hayEscenas()) return null;
     const vistos = (llaveSellos() && leerVistos(llaveSellos())) || [];   // un sello de grupo ya visto en el viaje personal no se repite
-    const nueva = (x) => !!(x.escenas || {}).llegada && !vistos.includes(`${d.pais.id}/${x.id}/${quien}${x.sentido === "regreso" ? REGRESO : ""}`)
-      && sinVer(llaveEscena(quien, x.id, "llegada", x.sentido));
+    const sellos = {};   // the passport stamps by id: how many times each way was done (a repeat is a new arrival)
+    ((d.pasaporte || {}).hojas || []).forEach((hoja) => (hoja.sellos || []).forEach((q) => { sellos[q.id] = q; }));
+    const vecesDe = (x) => { const q = sellos[`${d.pais.id}/${x.id}/${quien}`]; return q ? (x.sentido === "regreso" ? q.regresos : q.idas) : 1; };
+    const nueva = (x) => !!(x.escenas || {}).llegada && !vistos.includes(idVisto(`${d.pais.id}/${x.id}/${quien}`, x.sentido, vecesDe(x)))
+      && sinVer(llaveEscena(quien, x.id, "llegada", x.sentido, vecesDe(x)));
     const todas = d.rutas.flatMap((r) => ["ida", "regreso"].map((s) => lado(r, s, d.mapa.inicio)));
     const actual = (x) => !!d.ruta && x.id === d.ruta.id && x.sentido === (d.ruta.sentido || "ida");
     const aqui = d.estado === "llego" ? todas.find(actual) : null;
     const seguida = (x) => { const l = llaveKm(quien, x.id, x.sentido), km = l ? leerKm(l) : null; return typeof km === "number" && km < x.km; };
     const x = aqui && nueva(aqui) ? aqui : todas.find((r) => !actual(r) && seguida(r) && nueva(r));
     if (!x) return salidaSola(d, { quien, grupo: true, quienes });
-    return escenaSola({ tipo: "llegada", x, quien, grupo: true, ...quienes(x), enMapa: x === aqui });
+    return escenaSola({ tipo: "llegada", x, quien, grupo: true, veces: vecesDe(x), ...quienes(x), enMapa: x === aqui });
   }
   /** Llama `fn` una vez cuando `nodo` se ve (si ya te fuiste a otra pantalla, al regresar). Devuelve cómo cancelarlo. */
   function cuandoSeVea(nodo, fn) {

@@ -555,3 +555,18 @@ res.push(tarjetasV()[0] === t, clase(t).includes("entra"), clase(t).includes("ce
 console.log(JSON.stringify(res));
 """)
     assert r == [True, False, False, True, False, False]   # slid in once, not playing; the repaint kept it as is
+
+
+@con_node
+def test_llegada_sin_ver_es_por_llegada_y_no_por_ruta():
+    r = _node("""
+const ll = (id) => ({ id, ruta_id: "progreso" });
+const antes = CELEBRA_HOY.llegadaSinVer(ll("p-progreso-ida-1"));
+localStorage.setItem("celebrado-7", JSON.stringify({ viajes: { "p-progreso-ida-1": 1 } }));
+const vista = CELEBRA_HOY.llegadaSinVer(ll("p-progreso-ida-1")), repetida = CELEBRA_HOY.llegadaSinVer(ll("p-progreso-ida-2"));
+const sin = CELEBRA_HOY.llegadaSinVer(undefined);
+globalThis.falla.leer = true; const sinLeer = CELEBRA_HOY.llegadaSinVer(ll("p-progreso-ida-3")); globalThis.falla.leer = false;
+llave = null; const sinLlave = CELEBRA_HOY.llegadaSinVer(ll("p-progreso-ida-3"));
+console.log(JSON.stringify({ antes, vista, repetida, sin, sinLeer, sinLlave }));
+""")
+    assert r == {"antes": True, "vista": False, "repetida": True, "sin": False, "sinLeer": False, "sinLlave": False}

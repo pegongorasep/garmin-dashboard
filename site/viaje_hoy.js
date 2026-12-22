@@ -31,8 +31,10 @@ const VIAJE_HOY = (() => {
   // lo último visto es de esta tarjeta: el mapa lleva el suyo y no pierde su carrera
   // (el regreso agrega su sentido: no corre «hacia atrás» desde lo visto en la ida)
   // (cada grupo lleva la suya, aparte de la personal)
+  // (una llegada nueva — `v.llegada`, por llegada y no por ruta — lleva su id: repetir la ruta vuelve a correr hasta la meta)
+  const llegadaDe = (v) => (v.estado === "llego" && v.llegada && v.llegada.ruta_id === v.ruta_id && v.llegada.sentido === v.sentido ? String(v.llegada.id) : null);
   const llaveDe = (cuenta, v) => (cuenta === undefined || cuenta === null ? null
-    : `viaje-hoy-${cuenta}-${v.grupo_id === undefined ? "" : `g${v.grupo_id}-`}${v.ruta_id}${v.sentido === "regreso" ? "-regreso" : ""}`);
+    : `viaje-hoy-${cuenta}-${v.grupo_id === undefined ? "" : `g${v.grupo_id}-`}${v.ruta_id}${v.sentido === "regreso" ? "-regreso" : ""}${llegadaDe(v) ? `-${llegadaDe(v)}` : ""}`);
   /** El título mientras se mueve (quieto manda el de la tarjeta). El de un grupo lleva su nombre. */
   const tituloDe = (v, llego) => {
     const regreso = v.sentido === "regreso";
@@ -184,7 +186,8 @@ const VIAJE_HOY = (() => {
     if (!el.isConnected) return;   // Hoy se volvió a pintar mientras llegaba el código: esa tarjeta nueva se pinta aparte
     const d = dibujo(el, v), deGrupo = typeof v.grupo === "string", llave = llaveDe(cuenta, v), visto = llave ? leer(llave) : undefined;
     const miraPantalla = typeof IntersectionObserver !== "undefined";
-    let desde = visto === undefined || sinMovimiento() || !miraPantalla ? v.km : desdeDe(visto, v.km);
+    // an arrival this phone has not run yet (nothing saved under its own key) starts from the beginning of the route
+    let desde = visto === undefined || sinMovimiento() || !miraPantalla ? v.km : (visto === null && llegadaDe(v) ? 0 : desdeDe(visto, v.km));
     const anima = desde < v.km, festejo = v.km >= v.total ? LLEGADA : AVANCE;
     let repiteCosa = false, cuadro = 0, ojo = null, ms = 0, antes = null, paso = -LETRERO, lugar = "", festejando = false;
     let pasados = new Set(v.lugares.filter((s) => s.km <= desde).map((s) => s.km));
@@ -418,5 +421,5 @@ const VIAJE_HOY = (() => {
     ojo.observe(el);
   }
 
-  return { pintar, caben, elegir, aplicaCosa };
+  return { pintar, caben, elegir, aplicaCosa, llegadaDe };
 })();

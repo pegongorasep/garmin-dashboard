@@ -349,8 +349,11 @@ function renderSencillo() {
   const tuViaje = () => {
     // Tu viaje is always there: monito, the trip card (or «Start my trip» when none is in progress), the passport strip and, with no group, the join-or-create card
     const t = tarjetaViajeHoy();
-    return h("section", { class: "sn-viaje ancha" }, h("h2", { class: "sn-n" }, T("sitio.sencillo.mi_viaje")), ...tuMonitoNodo(ui().viaje || {}),
-      t || DS.boton(T("sitio.sencillo.empezar"), { href: "#viaje/mio", class: "boton grande ancha" }), tuPasaporteNodo(), ui().sin_grupo ? tarjetaSinGrupo() : null);
+    const mapa = t || DS.boton(T("sitio.sencillo.empezar"), { href: "#viaje/mio", class: "boton grande ancha" }), mono = tuMonitoNodo(ui().viaje || {});
+    // an arrival not celebrated yet on this phone: the minimap goes above the big monito, to watch it reach the finish without scrolling
+    const arriba = !!t && CELEBRA_HOY.llegadaSinVer((ui().viaje || {}).llegada);
+    return h("section", { class: "sn-viaje ancha" }, h("h2", { class: "sn-n" }, T("sitio.sencillo.mi_viaje")), ...(arriba ? [mapa, ...mono] : [...mono, mapa]),
+      tuPasaporteNodo(), ui().sin_grupo ? tarjetaSinGrupo() : null);
   };
   const tu = s.viajes.some((x) => x.tipo !== "grupo") ? tuViaje() : null;
   const elementos = s.viajes.filter((x) => x.tipo === "grupo" || tu).map((x) => ({ id: x.tipo === "grupo" ? String(x.grupo_id) : "tu", x }));

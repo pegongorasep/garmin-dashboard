@@ -153,6 +153,11 @@ const CELEBRA_HOY = (() => {
     actualizar(llave, () => ({ viajes_dia: dia }));
     return true;
   };
+  /** True if this phone has not celebrated `llegada` (`ui.viaje.llegada`, id per arrival) yet; false without a key or storage (nothing to remember with). */
+  const llegadaSinVer = (llegada) => {
+    const llave = llegada && llegada.id ? llaveDe() : null, reg = llave ? leer(llave) : undefined;
+    return reg !== undefined && !((reg || {}).viajes || {})[llegada.id];
+  };
   /** Fecha de la última medición InBody que trae el data.json ("" si no hay: cualquier medición futura será nueva). */
   const fechaCuerpo = (d) => ((d.celebraciones || {}).cuerpo || {}).fecha || "";
 
@@ -256,5 +261,5 @@ const CELEBRA_HOY = (() => {
   /** Al salir de Viajes por otra pantalla que repinta #vista-viaje (el mapa de tu viaje): nada pendiente. */
   function quitarViajes() { turnoViajes++; LUGARES.viajes.pendiente = null; clearTimeout(LUGARES.viajes.espera); LUGARES.viajes.espera = 0; }
 
-  return { podar, marcas, nuevas, contenido, contenidoCuerpo, contenidoViajes, pasosViajes, pintar, pintarCuerpo, pintarViajes, quitarViajes, revisar };
+  return { podar, marcas, nuevas, contenido, contenidoCuerpo, contenidoViajes, pasosViajes, llegadaSinVer, pintar, pintarCuerpo, pintarViajes, quitarViajes, revisar };
 })();

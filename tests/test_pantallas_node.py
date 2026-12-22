@@ -229,6 +229,19 @@ def caso_k(web_ctx):
     return m, cl, ["#viaje", f"#viaje/g/{m.g2}", f"#viaje/g/{m.g1}", "#viaje/g/99999", "#viaje/tu", "#viaje/mio", "#viaje/mio/pasaporte", f"#juntos/{m.g1}"], {}
 
 
+def caso_o(web_ctx):
+    """Llegada L2: tu viaje llegó con un premio ganado ese día: Viajes pone el minimapa arriba del monito grande y todo se pinta."""
+    m = Mundo(web_ctx)
+    uid, cl = m.persona("Llega", con_datos=True)
+    m.viaje(cl)
+    m.corre(uid, 25, 36.0, "v1")
+    with web_ctx.sesiones() as db:
+        db.add(Premio(usuario_id=uid, zona="yucatan", clave="baile1", fecha=HOY.date(), avisado=True))
+        db.commit()
+    assert cl.get("/data.json").json()["ui"]["viaje"]["llegada"]["premios"][0]["clave"] == "baile1"
+    return m, cl, ["#viaje", "#viaje/mio/pasaporte"], {"#viaje": {"mapa": ".sn-viaje .vr-dib", "mono": ".sn-viaje .tv-mono"}}
+
+
 def caso_l(web_ctx):
     """El sitio del coach (/a/<id>): sin Viajes, sin pestañas; Entreno (Semana, Plan, Progreso, Cuerpo) con su segmento, y #viaje, #juntos o #monito caen en Hoy."""
     from web.modelos import Coach
@@ -278,7 +291,7 @@ def caso_n(web_ctx):
 
 CASOS = {"a_sin_nada": caso_a, "b_con_plan": caso_b, "c_viaje_personal": caso_c, "d_grupo_con_viaje": caso_d,
          "e_sencillo": caso_e, "f_carrera": caso_f, "g_plan_terminado": caso_g, "h_lunes_tu_semana": caso_h,
-         "i_barra_viajes": caso_i, "j_barra_sin_entreno": caso_j, "k_pastillas": caso_k, "l_coach": caso_l, "m_millas": caso_m, "n_invitacion": caso_n}
+         "i_barra_viajes": caso_i, "j_barra_sin_entreno": caso_j, "k_pastillas": caso_k, "l_coach": caso_l, "m_millas": caso_m, "n_invitacion": caso_n, "o_llegada": caso_o}
 
 
 @pytest.mark.parametrize("caso", CASOS)

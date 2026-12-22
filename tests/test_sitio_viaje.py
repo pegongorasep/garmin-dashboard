@@ -1438,3 +1438,38 @@ console.log(JSON.stringify({ ganar, todos, resto, titulos: raiz.querySelectorAll
 """)
     assert r["ganar"] == ["yucatan/izamal/p"] and r["todos"] == 1 and r["resto"] == ["yucatan/campeche/p"]
     assert r["titulos"] == 1   # sin nada en camino no sale «por ganar»: solo «Mi pasaporte»
+
+
+@con_node
+def test_hoy_una_llegada_nueva_corre_hasta_la_meta_y_repetir_la_vuelve_a_correr():
+    r = _tarjeta_hoy("""
+guardado["viaje-hoy-7-progreso"] = "35";   // the old per-route key: seen on this phone before
+const llegada = (id) => ({ ...viaje(35), estado: "llego", sentido: "ida", llegada: { id, ruta_id: "progreso", sentido: "ida" } });
+const corre = (v) => { cuadros.length = 0; ojos.length = 0; const el = tarjeta(); VIAJE_HOY.pintar(el, v, 7); ve(1); return cuadros.length > 0; };
+const sinLlegada = corre({ ...viaje(35), estado: "llego", sentido: "ida" });   // no `llegada`: quiet, as before
+const primera = corre(llegada("p-progreso-ida-1"));   // not run under its own key: runs from the start
+avanza(20000);
+const guardadas = Object.keys(guardado).sort();
+const otraVez = corre(llegada("p-progreso-ida-1"));   // already run: quiet
+const repetida = corre(llegada("p-progreso-ida-2"));   // a repeat is a new arrival
+const otraRuta = VIAJE_HOY.llegadaDe({ ...llegada("p-izamal-ida-1"), llegada: { id: "p-izamal-ida-1", ruta_id: "izamal", sentido: "ida" } });
+console.log(JSON.stringify({ sinLlegada, primera, guardadas, otraVez, repetida, otraRuta }));
+""")
+    assert r["sinLlegada"] is False and r["primera"] is True and r["otraVez"] is False and r["repetida"] is True
+    assert r["guardadas"] == ["viaje-hoy-7-progreso", "viaje-hoy-7-progreso-p-progreso-ida-1"] and r["otraRuta"] is None   # an arrival of another route does not mark this card
+
+
+@con_node
+def test_llegada_pendiente_una_ruta_repetida_vuelve_a_salir_y_la_primera_vez_conserva_sus_ids():
+    r = _node("""
+const q = (id, extra = {}) => sello(id, "a", { ruta: "a", escenas: { llegada: "llegada-x" }, idas: 1, regresos: 0, ...extra });
+localStorage.setItem("viaje-sellos-7", JSON.stringify([]));
+const uno = VIAJE.llegadaPendiente(pas(q("y/a/p")));
+uno.anotar();
+const guardado1 = guardado(), quieta = VIAJE.llegadaPendiente(pas(q("y/a/p")));
+const otra = VIAJE.llegadaPendiente(pas(q("y/a/p", { idas: 2 })));   // the second time: a new arrival
+otra.anotar();
+console.log(JSON.stringify({ veces1: uno.veces, guardado1, quieta, veces2: otra.veces, guardado2: guardado(), llave: localStorage["viaje-escena-7-p-a-llegada-2"] }));
+""")
+    assert r["veces1"] == 1 and r["guardado1"] == ["y/a/p"] and r["quieta"] is None
+    assert r["veces2"] == 2 and r["guardado2"] == ["y/a/p#2"] and r["llave"] == "1"
