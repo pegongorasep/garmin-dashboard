@@ -228,6 +228,16 @@ def estrenar(db: Session, uids, hoy: date) -> None:
 GLOBITO_DIAS = 2   # a prize is «new» for the day it is won and the next
 
 
+def textos(zona: str, clave: str, elegida: bool, idioma: str) -> tuple[str, str]:
+    """(titulo, dato) of a prize in a zone, as the globito and the arrival card say it. `elegida`: the pet was already chosen."""
+    corto = datos_viaje.cargar(zona, idioma)["corto"]
+    if clave == "oro":
+        return i18n.t("viaje.premio_oro", idioma, zona=corto), i18n.t("viaje.premio_oro_x", idioma)
+    if clave == "mascota":
+        return i18n.t("viaje.premio_mascota", idioma, zona=corto), i18n.t("viaje.premio_mascota_hecha" if elegida else "viaje.premio_mascota_x", idioma)
+    return (i18n.t("viaje.premio_baile", idioma, baile=i18n.t(f"monito.baile.{zona}", idioma, n=clave[-1])), i18n.t("viaje.premio_baile_x", idioma))
+
+
 def globito(db: Session, uid: int, hoy: date, idioma: str) -> dict | None:
     """The own globito of a freshly won prize, in the shape of Hoy's `paso`: {cosa «premio_<zona>_<clave>» (the seen-key), titulo, dato, zona} or None.
     New = won in the last `GLOBITO_DIAS` days of the person's local date, never the silent backfill (rows born with the person's first revision,
@@ -240,16 +250,7 @@ def globito(db: Session, uid: int, hoy: date, idioma: str) -> dict | None:
     if not ganados:
         return None
     p = max(ganados, key=lambda q: (q.fecha, orden[q.clave]))
-    zona = datos_viaje.cargar(p.zona, idioma)["corto"]
-    if p.clave == "oro":
-        titulo, dato = i18n.t("viaje.premio_oro", idioma, zona=zona), i18n.t("viaje.premio_oro_x", idioma)
-    elif p.clave == "mascota":
-        elegida = p.eleccion is not None
-        titulo = i18n.t("viaje.premio_mascota", idioma, zona=zona)
-        dato = i18n.t("viaje.premio_mascota_hecha" if elegida else "viaje.premio_mascota_x", idioma)
-    else:
-        titulo = i18n.t("viaje.premio_baile", idioma, baile=i18n.t(f"monito.baile.{p.zona}", idioma, n=p.clave[-1]))
-        dato = i18n.t("viaje.premio_baile_x", idioma)
+    titulo, dato = textos(p.zona, p.clave, p.eleccion is not None, idioma)
     return {"cosa": f"premio_{p.zona}_{p.clave}", "titulo": titulo, "dato": dato, "zona": p.zona}
 
 

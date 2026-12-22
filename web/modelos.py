@@ -595,6 +595,8 @@ class Sello(Base):
     idas: Mapped[int] = mapped_column(default=1, server_default="1")
     regresos: Mapped[int] = mapped_column(default=0, server_default="0")
     de_paso: Mapped[bool | None] = mapped_column()   # True = se ganó al pasar por el destino de esta ruta, sin llegar a ella; la llegada real lo quita
+    ultima: Mapped[date | None] = mapped_column(sa.Date)   # the day of the latest real arrival (never «de paso»); null in old rows: `fecha` stands in
+    ultimo_sentido: Mapped[str | None] = mapped_column(sa.String(8))   # «ida» | «regreso» of that arrival; null: «ida»
 
 
 class VestuarioPuesto(Base):

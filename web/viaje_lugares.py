@@ -40,13 +40,15 @@ def sumar_sello(db: Session, usuario_id: int, pais: str, ruta: str, clave: str, 
     de paso la lleva. Si otro hilo lo crea a la vez, el IntegrityError se ignora."""
     regreso = sentido == "regreso"
     columna = Sello.regresos if regreso else Sello.idas
-    valores = {columna: columna + n, **({} if regreso or de_paso else {"de_paso": None})}
+    valores = {columna: columna + n, **({} if regreso or de_paso else {"de_paso": None}),
+               **({} if de_paso else {"ultima": fecha, "ultimo_sentido": sentido})}
     if db.execute(sa.update(Sello).where(Sello.usuario_id == usuario_id, Sello.ruta == ruta, Sello.clave == clave).values(valores)).rowcount:
         return
     try:
         with db.begin_nested():
             db.add(Sello(usuario_id=usuario_id, pais=pais, ruta=ruta, clave=clave, grupo_nombre=nombre, fecha=fecha,
-                         idas=0 if regreso else max(n, 1), regresos=max(n, 1) if regreso else 0, **({"de_paso": True} if de_paso else {})))
+                         idas=0 if regreso else max(n, 1), regresos=max(n, 1) if regreso else 0,
+                         **({"de_paso": True} if de_paso else {"ultima": fecha, "ultimo_sentido": sentido})))
     except IntegrityError:
         pass
 

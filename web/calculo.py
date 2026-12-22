@@ -18,7 +18,7 @@ from dashboard import validar
 from dashboard.ajustes import normalizar_config
 from dashboard.fechas import ZONA_DEFAULT
 
-from . import cambios, datos, hora, logros, manual, plan_vivo, primer_inicio, tubo, viaje_estado, viaje_grupo
+from . import cambios, datos, hora, logros, manual, plan_vivo, primer_inicio, tubo, viaje_estado, viaje_grupo, viaje_llegada
 from .modelos import ActividadManual, ActivityHeartRate, Ajustes, CacheData, DatoGarmin, InBody, MiembroGrupo, Plan, RestingHeartRate, Subida, Usuario, ahora
 
 log = logging.getLogger("web.calculo")
@@ -259,6 +259,16 @@ def _ui_recordatorio(cfg: dict, ahora_naive: datetime, pref: str) -> dict:
     return {"fecha": fecha, "url": f"{pref}/actividad/nueva?tipo=correr&fecha={fecha}"}
 
 
+def _con_llegada(db: Session, uid: int, clave: str, hoy: date, idioma: str, tarjeta: dict) -> None:
+    """Adds `llegada` (the new arrival of the person in `clave`, docs/PLAN_LLEGADA.md) to a Tu viaje card when there is one. Never breaks the data.json."""
+    try:
+        if (llegada := viaje_llegada.de(db, uid, clave, hoy, idioma)) is not None:
+            tarjeta["llegada"] = llegada
+    except Exception:   # noqa: BLE001 - the card works without it
+        log.exception("ui.viaje.llegada de usuario %s", uid)
+        db.rollback()
+
+
 def _ui_viaje(db: Session, usuario: Usuario, salida: dict, base: dict, cfg: dict, hechos, n_grupos: int, ahora_naive: datetime) -> None:
     """Tu viaje en Hoy (`ui.entreno`, `ui.viaje`, `ui.viajes_grupo`, `ui.sencillo`, `ui.hoy_linea`); solo la propia persona. Nunca tumba el data.json."""
     salida["ui"]["entreno"] = primer_inicio.entreno(db, usuario, hechos.plan)   # ¿hay Entreno (la otra pestaña)? solo la propia persona
@@ -268,11 +278,15 @@ def _ui_viaje(db: Session, usuario: Usuario, salida: dict, base: dict, cfg: dict
     pendientes: list = []   # the `paso`s of every card: `nuevo` is marked once, with one query (viaje_estado.marcar_nuevos)
     estado_viaje = viaje_estado.para_hoy(db, usuario, hoy_viaje, hechos.saltados, hechos.actividad, cfg["idioma"], pendientes)
     if estado_viaje is not None:
+        if estado_viaje.get("estado") != "invitar":
+            _con_llegada(db, usuario.id, "p", hoy_viaje, cfg["idioma"], estado_viaje)
         salida["ui"]["viaje"] = estado_viaje
         _viaje_en_tu_semana(db, usuario, salida, estado_viaje)
     if n_grupos:
         de_grupo = viaje_grupo.para_hoy(db, usuario, hoy_viaje, cfg["idioma"], pendientes)
         if de_grupo:
+            for tarjeta in de_grupo:
+                _con_llegada(db, usuario.id, f"g{tarjeta['grupo_id']}", hoy_viaje, cfg["idioma"], tarjeta)
             salida["ui"]["viajes_grupo"] = de_grupo
     try:
         viaje_estado.marcar_nuevos(db, usuario.id, hoy_viaje, pendientes)
