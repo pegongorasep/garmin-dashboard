@@ -25,7 +25,7 @@ const guardado = () => (localStorage.getItem("viaje-sellos-7") === null ? null :
 
 
 def _node(js):
-    fuente = "".join((SITE / f).read_text(encoding="utf-8") for f in ("base.js", "iconos.js", "componentes.js", "componentes_nav.js", "componentes_datos.js", "componentes_grupo.js", "componentes_chat.js", "viaje_dibujos.js", "viaje_mapa.js", "viaje_pasaporte.js", "viaje.js"))
+    fuente = "".join((SITE / f).read_text(encoding="utf-8") for f in ("base.js", "iconos.js", "componentes.js", "componentes_nav.js", "componentes_datos.js", "componentes_grupo.js", "componentes_chat.js", "viaje_dibujos.js", "mapa_camara.js", "viaje_mapa.js", "viaje_pasaporte.js", "viaje.js"))
     # por la entrada estándar: como argumento, en Linux no cabe más de 128 KB
     r = subprocess.run(["node", "-"], input=DOM + fuente + TELEFONO + js, capture_output=True, text=True)
     assert r.returncode == 0, r.stderr[-1500:]
@@ -222,7 +222,7 @@ def test_el_corredor_se_pide_solo_al_abrir_tu_viaje_y_sin_colores_sueltos():
     assert 'id="dif-vestuario-js" href="vestuario.js"' in indice and '<script src="vestuario.js"' not in indice
     assert 'id="dif-escenas-js" href="escenas.js"' in indice and '<script src="escenas.js"' not in indice
     assert "escenas.js" in ESTATICOS_SITE and indice.index("dif-vestuario-js") < indice.index("dif-corredor-js") < indice.index("dif-escenas-js") < indice.index("dif-viaje-js")
-    for nombre in ("vestuario.js", "corredor.js", "viaje_dibujos.js", "viaje_hoy.js", "escenas.js", "escenas_yucatan.js", "escenas_holanda.js", "escenas_camino_primitivo.js", "viaje_mapa.js", "viaje_pasaporte.js", "viaje.js"):
+    for nombre in ("vestuario.js", "corredor.js", "viaje_dibujos.js", "viaje_hoy.js", "escenas.js", "escenas_yucatan.js", "escenas_holanda.js", "escenas_camino_primitivo.js", "mapa_camara.js", "viaje_mapa.js", "viaje_pasaporte.js", "viaje.js"):
         assert not re.search(r"#[0-9a-fA-F]{6}\b|\brgba?\(", (SITE / nombre).read_text(encoding="utf-8")), nombre
 
 
@@ -829,7 +829,7 @@ def test_si_los_fondos_no_llegan_tu_viaje_abre_igual():
     carga = vista[vista.index("const diferidos = {};"):vista.index("/** Abre Tu viaje")]
     js = """
 let pedidos = [], falla = new Set();
-const nombres = { "dif-vestuario-js": "VESTUARIO", "dif-corredor-js": "CORREDOR", "dif-viaje-dibujos-js": "DIBUJOS", "dif-escenas-js": "ESCENAS", "dif-viaje-mapa-js": "VIAJE_MAPA", "dif-viaje-pasaporte-js": "VIAJE_PASAPORTE", "dif-viaje-js": "VIAJE" };
+const nombres = { "dif-vestuario-js": "VESTUARIO", "dif-corredor-js": "CORREDOR", "dif-viaje-dibujos-js": "DIBUJOS", "dif-escenas-js": "ESCENAS", "dif-mapa-camara-js": "MAPA_CAMARA", "dif-viaje-mapa-js": "VIAJE_MAPA", "dif-viaje-pasaporte-js": "VIAJE_PASAPORTE", "dif-viaje-js": "VIAJE" };
 const document = { getElementById: (id) => (id === "viaje-css" || id === "dif-viaje-css" ? null : { id, getAttribute: () => id }),
   head: { append: (sc) => { pedidos.push(sc.src); setTimeout(() => { if (falla.has(sc.src)) return sc.onerror(); if (nombres[sc.src]) globalThis[nombres[sc.src]] = {}; sc.onload(); }); } } };
 const h = (tag, at) => ({ ...at, remove() {} });
@@ -841,7 +841,7 @@ const una = async (...rotos) => { pedidos = []; falla = new Set(rotos); delete d
     r = subprocess.run(["node", "-"], input=js, capture_output=True, text=True)
     assert r.returncode == 0, r.stderr[-1500:]
     bien, sin_fondos, sin_reproductor = json.loads(r.stdout)
-    todos = ["dif-vestuario-js", "dif-corredor-js", "dif-viaje-dibujos-js", "dif-escenas-js", "dif-escenas-yucatan-js", "dif-escenas-holanda-js", "dif-escenas-camino-primitivo-js", "dif-viaje-mapa-js", "dif-viaje-pasaporte-js", "dif-viaje-js"]
+    todos = ["dif-vestuario-js", "dif-corredor-js", "dif-viaje-dibujos-js", "dif-escenas-js", "dif-escenas-yucatan-js", "dif-escenas-holanda-js", "dif-escenas-camino-primitivo-js", "dif-mapa-camara-js", "dif-viaje-mapa-js", "dif-viaje-pasaporte-js", "dif-viaje-js"]
     assert bien == [True, todos] and sin_fondos == [True, todos] and sin_reproductor == [False, todos[:4]]
     indice = (SITE / "index.html").read_text(encoding="utf-8")
     assert 'id="dif-escenas-yucatan-js" href="escenas_yucatan.js"' in indice and '<script src="escenas_yucatan.js"' not in indice

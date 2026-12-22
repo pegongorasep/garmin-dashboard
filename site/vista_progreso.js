@@ -101,6 +101,7 @@ function cargarViaje() {
   const vestuario = document.getElementById("dif-vestuario-js");
   const escenas = document.getElementById("dif-escenas-js");
   const dibujos = document.getElementById("dif-viaje-dibujos-js");
+  const camara = document.getElementById("dif-mapa-camara-js");
   const mapa = document.getElementById("dif-viaje-mapa-js");
   const pasaporte = document.getElementById("dif-viaje-pasaporte-js");
   // los fondos propios de cada país
@@ -129,6 +130,7 @@ function cargarViaje() {
     .then(() => (dibujos && typeof DIBUJOS === "undefined" ? guion(dibujos) : null))
     .then(() => (escenas && typeof ESCENAS === "undefined" ? guion(escenas) : null))
     .then(() => (typeof ESCENAS === "undefined" ? null : Promise.all(lugares.filter(Boolean).map(fondo))))
+    .then(() => (camara && typeof MAPA_CAMARA === "undefined" ? guion(camara) : null))
     .then(() => (mapa && typeof VIAJE_MAPA === "undefined" ? guion(mapa) : null))
     .then(() => (pasaporte && typeof VIAJE_PASAPORTE === "undefined" ? guion(pasaporte) : null))
     .then(() => guion(js));
