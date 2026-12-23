@@ -13,6 +13,8 @@ ANDROID = ROOT / "apps" / "android" / "app" / "src" / "test" / "java" / "com" / 
 IOS = ROOT / "apps" / "ios" / "AhiCore" / "Tests" / "AhiCoreTests"
 # Android tests that iOS does not mirror yet (none: the connect screen and the web view refresh landed in F6b).
 PENDING: set[str] = set()
+# Android only, for good: it reports which permissions were granted, which HealthKit never tells.
+ANDROID_ONLY = {"PermissionReportTest"}
 # Sleep and HRV (docs/PLAN_SUENO.md) were ported with each platform's own model, so a case can have another name on iOS
 # (value) or no twin at all (None): Health Connect says which permissions were granted and HealthKit never does.
 SLEEP_TWINS: dict[str, str | None] = {
@@ -45,7 +47,7 @@ def _cases(kotlin: str) -> list[str]:
 def test_every_android_sources_test_has_an_ios_twin():
     checked = 0
     for kt in sorted(ANDROID.glob("*Test.kt")):
-        if kt.stem in PENDING:
+        if kt.stem in PENDING or kt.stem in ANDROID_ONLY:
             continue
         twin = IOS / f"{kt.stem}s.swift"
         assert twin.exists(), f"{kt.name}: missing iOS twin {twin.name}"

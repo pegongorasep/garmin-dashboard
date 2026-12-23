@@ -45,6 +45,16 @@ def update_mode(options)
 end
 
 platform :ios do
+  desc "Read-only: print the review state of each App Store version"
+  lane :estado do
+    asc_key
+    require "spaceship"
+    app = Spaceship::ConnectAPI::App.find("com.ahilallevas.app")
+    app.get_app_store_versions.each do |v|
+      UI.success("App Store #{v.version_string}: #{v.app_store_state}")
+    end
+  end
+
   desc "Read-only: print the latest TestFlight build number (proves the API key works)"
   lane :check do
     key = asc_key
