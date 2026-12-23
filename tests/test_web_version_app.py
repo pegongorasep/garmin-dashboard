@@ -60,3 +60,11 @@ def test_script(tmp_path):
         version_app.actualizar("ios", 7, "mucho", f)
     with pytest.raises(ValueError):
         version_app.actualizar("web", 7, "nada", f)
+
+
+def test_store_links_only_what_is_public(tmp_path, monkeypatch):
+    archivo = tmp_path / "v.json"
+    monkeypatch.setattr(app_version, "ARCHIVO", archivo)
+    assert app_version.store_links() == []
+    archivo.write_text('{"tiendas": {"android": "https://play.google.com/x", "ios": ""}}', encoding="utf-8")
+    assert app_version.store_links() == [{"id": "android", "url": "https://play.google.com/x"}]

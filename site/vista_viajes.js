@@ -258,7 +258,8 @@ function cajaInvitaciones() {
 
 /** Lo de arriba de Viajes con la barra nueva, en este orden: saludo, el renglón de la línea de hoy con el «+», aviso de la key,
  *  invitaciones de arriba, Tu semana y el resultado de la carrera (docs/historial/PLAN_VIAJES.md V2). */
-const arribaViajes = (d, inv) => [saludoHoy(d, true), cajaInvitaciones(), filaMasViajes(), avisoKeyRechazada(), inv.arriba, tarjetaTuSemana(d), tarjetaResultadoCarrera(d)];
+const arribaViajes = (d, inv) => [saludoHoy(d, true), cajaInvitaciones(), filaMasViajes(), avisoKeyRechazada(), avisoReloj(), inv.arriba,
+  tarjetaTuSemana(d), tarjetaResultadoCarrera(d)];
 
 /** El selector de grupos de Viajes (barra nueva): una tarjetita por elemento de `ui.sencillo`, en el orden de Python. Id = el del grupo o «tu». */
 const SELECTOR_GUARDADO = "viajes.selector";

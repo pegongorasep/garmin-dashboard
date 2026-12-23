@@ -34,6 +34,15 @@ def cargar() -> dict:
     return salida
 
 
+def store_links() -> list[dict]:
+    """Public store pages to offer on the web: `tiendas` in versiones_app.json ({"ios": url, "android": url}), only what is live."""
+    try:
+        stores = json.loads(ARCHIVO.read_text(encoding="utf-8")).get("tiendas") or {}
+    except (OSError, ValueError, AttributeError):
+        return []
+    return [{"id": p, "url": stores[p]} for p in PLATAFORMAS if str(stores.get(p) or "").startswith("https://")]
+
+
 def url_de(plataforma: str, settings) -> str:
     if plataforma == "android":
         return URL_ANDROID

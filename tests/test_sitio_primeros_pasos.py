@@ -81,7 +81,8 @@ def test_reloj_dentro_de_la_app_abre_la_pantalla_nativa():
 
 def test_reloj_fuera_de_la_app_solo_dice_que_la_descargues():
     web = _reloj(False, False)
-    assert "sitio.pi.reloj_web" in web["texto"] and web["abierto"] == 0
+    assert "sitio.pi.reloj_web_t" in web["texto"] and "sitio.pi.reloj_web" in web["texto"] and web["abierto"] == 0
+    assert "sitio.pi.reloj_t " not in web["texto"] + " "   # nothing can be connected on the web: the title says to download the app
     assert [b[0] for b in web["botones"]][0] == "sitio.pi.reloj_no"
     vieja = _reloj(True, False)   # inside the app but without the bridge (older app, iOS for now)
     assert "sitio.pi.reloj_vieja" in vieja["texto"] and vieja["botones"][0][0] == "sitio.pi.reloj_no"
@@ -164,7 +165,7 @@ def test_hoy_sin_plan_esconde_las_tarjetas_vacias(sin_actividad, rec, esperado):
 const raiz = new Nodo("section"); raiz.replaceChildren = (...x) => { raiz.hijos = x; };
 let semIdx = null, semInicial = 0;
 const $ = () => raiz; const ui = () => ({ primer_inicio: { sin_actividad: %s } });
-const conViajes = () => false; const tarjetasViajeGrupo = () => []; const nada = () => null; const accionRegistrar = () => null; const tarjetaActividades = nada, tarjetaAnoche = nada, saludoHoy = nada, tarjetaViajeHoy = nada, recordatorioCorrida = nada, avisoKeyRechazada = nada, avisoCopiaGithub = nada, avisoSugerirFcMax = nada, cuentaRegresiva = nada, botonRegistrar = nada, calendarioTocable = () => [], invitaciones = () => ({ arriba: null, abajo: null }), zonaBar = nada;
+const conViajes = () => false; const tarjetasViajeGrupo = () => []; const nada = () => null; const accionRegistrar = () => null; const tarjetaActividades = nada, tarjetaAnoche = nada, saludoHoy = nada, tarjetaViajeHoy = nada, recordatorioCorrida = nada, avisoKeyRechazada = nada, avisoCopiaGithub = nada, avisoReloj = nada, avisoSugerirFcMax = nada, cuentaRegresiva = nada, botonRegistrar = nada, calendarioTocable = () => [], invitaciones = () => ({ arriba: null, abajo: null }), zonaBar = nada;
 DS.tarjeta = (o) => o.titulo + (o.accion ? "+" : ""); DS.tiles = nada; DS.estadoVacio = nada;
 %s
 renderHoySinPlan({ semana_libre: { actividades: 0, recuperacion: %s } });
@@ -253,7 +254,7 @@ def _hoy(js, *, tarjeta=None, estado="actual", sesiones=None, extras=()):
 const raiz = new Nodo("section"); raiz.replaceChildren = (...x) => { raiz.hijos = x; };
 const $ = () => raiz; const ui = () => ({}); const semanasHoy = (d) => d.semanas_hoy; const PINTAR = {}; let semIdx = null; const semInicial = 0;
 const pieza = (n) => () => n;
-const conViajes = () => false; const tarjetaActividades = pieza(null), tarjetaAnoche = pieza(null), saludoHoy = pieza("saludo"), avisoKeyRechazada = pieza("key"), avisoCopiaGithub = pieza(null), avisoSugerirFcMax = pieza(null), avisoRetomar = pieza("retomar"), botonRegistrar = pieza("registrar"), recordatorioCorrida = pieza(null), tarjetaViajeHoy = pieza(null), tarjetasViajeGrupo = () => [],
+const conViajes = () => false; const tarjetaActividades = pieza(null), tarjetaAnoche = pieza(null), saludoHoy = pieza("saludo"), avisoKeyRechazada = pieza("key"), avisoCopiaGithub = pieza(null), avisoReloj = pieza(null), avisoSugerirFcMax = pieza(null), avisoRetomar = pieza("retomar"), botonRegistrar = pieza("registrar"), recordatorioCorrida = pieza(null), tarjetaViajeHoy = pieza(null), tarjetasViajeGrupo = () => [],
   cuentaRegresiva = pieza("cuenta"), resumenSemanaPasada = pieza("pasada"), tarjetaTuSemana = pieza(null), tarjetaResultadoCarrera = pieza("carrera"), pintarSemana = pieza(null),
   invitaciones = () => ({ arriba: null, abajo: "invita" }), CELEBRA_HOY = { pintar: pieza(null) };
 const tarjetaPlanTerminado = (d) => (d.hoy.tarjeta.tipo === "plan_terminado" ? "terminado" : null);
@@ -318,3 +319,11 @@ def test_gancho_de_la_app_para_refrescar_datos():
     src = (SITE / "vistas.js").read_text(encoding="utf-8")
     assert "window.AhiDatos = { refrescar: () => recargarDatos() };" in src
     assert src.index("async function recargarDatos(") < src.index("window.AhiDatos")
+
+
+def test_on_the_web_the_watch_step_offers_the_public_stores():
+    b = barras("reloj", ["cuenta"], "reloj")
+    b["tiendas"] = [{"id": "ios", "url": "https://apps.apple.com/app/id1"}]
+    b["pasos"][1] = {"id": "reloj", "hecho": False, "url": None, "saltar": "paso_reloj"}
+    r = pintar(b)
+    assert ["sitio.pi.tienda_ios", "https://apps.apple.com/app/id1"] in r["botones"]

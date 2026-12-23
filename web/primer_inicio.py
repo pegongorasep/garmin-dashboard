@@ -6,6 +6,7 @@ from typing import NamedTuple
 from sqlalchemy import exists, or_, select
 from sqlalchemy.orm import Session
 
+from . import app_version
 from .modelos import ActividadManual, Ajustes, AvisoOculto, DatoGarmin, InBody, MiembroGrupo, SourceDiagnostic, Usuario, ahora
 
 AVISO_RELOJ = "paso_reloj"
@@ -129,7 +130,8 @@ def _barras(u: Usuario, hechos: Hechos) -> dict:
     from . import sincronizar   # aquí adentro: sincronizar -> tubo
     meses = sincronizar.meses(u, ahora().date()) if vista == "historial" else None
     return {"llave": u.id, "vista": vista, "hechos": hechos, "siguiente": siguiente, "lista": lista, "pasos": pasos,
-            "liga": None, "ocultar": "/avisos/ocultar", "meses": meses}
+            "liga": None, "ocultar": "/avisos/ocultar", "meses": meses,
+            "tiendas": app_version.store_links()}
 
 
 def de(db: Session, u: Usuario, pref: str = "", editable: bool = True, hechos: Hechos | None = None) -> dict:

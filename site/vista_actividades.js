@@ -22,6 +22,15 @@ function fechaActividad(iso, conMes = false) {
   return mayuscula(dia);
 }
 
+/** A phone workout that arrived without heart rate (`ui.avisos_reloj.sin_pulso`, Python decides); null on the web. */
+function lineaSinPulso(a) {
+  const falta = (ui().avisos_reloj || {}).sin_pulso, abrir = abrirReloj();
+  if (!abrir || !falta || !falta.ids.includes(a.id)) return null;
+  const texto = T(falta.permiso ? "sitio.reloj.dar_permiso" : "sitio.reloj.revisar");
+  const boton = DS.boton(texto, { variante: "texto", chico: true, onclick: abrir });
+  return h("div", { class: "kv" }, h("span", {}, T("sitio.reloj.sin_pulso")), boton);
+}
+
 /** What opening a row shows: the plan session, the usual activity detail and, for manual ones, «Editar». */
 function detallePropio(a) {
   const partes = [];
@@ -32,6 +41,8 @@ function detallePropio(a) {
       h("span", {}, `${a.sesion.nombre} · ${estado}`)));
   }
   if (a.detalle) partes.push(detalleActividad(a.detalle, a));
+  const sinPulso = lineaSinPulso(a);
+  if (sinPulso) partes.push(sinPulso);
   const ruta = a.manual ? (ui().editar_manual || {})[a.id] : null;
   if (ruta) partes.push(h("div", {}, DS.boton(T("sitio.dia.editar"), { variante: "sec", chico: true, ico: "editar", href: ruta })));
   return partes;

@@ -16,7 +16,7 @@ from dashboard import i18n
 from dashboard.ajustes import ConfigError
 from viaje import catalogo_vestuario, ciudades
 
-from . import ROOT, app_nativa, auth, calculo, oauth, onboarding, primer_inicio, push, sync_web, version
+from . import ROOT, app_nativa, auth, calculo, hora, oauth, onboarding, primer_inicio, push, sync_web, version, watch_warnings
 from .admin import es_admin, ve_diseno
 from .deps import actual, formulario, get_db, render
 from .modelos import AvisoOculto, Usuario
@@ -192,6 +192,9 @@ def data_de(request: Request, db, usuario, atleta_id: int, pref: str = "") -> Re
         propia = atleta.id == getattr(usuario, "id", None)
         if app_nativa.es_app(request):   # fuera de la caché (que es igual para app y navegador)
             salida = {**salida, "ui": {**salida["ui"], "app": True}}
+            if propia:   # quiet warnings about missing watch data: the native apps only, never a coach
+                today = hora.hoy_de(request.app.state.reloj, {"timezone": salida["ui"].get("zona")})
+                salida = watch_warnings.apply(db, atleta.id, salida, today)
         if propia:
             salida = {**salida, "ui": {**salida["ui"], **calculo.ui_modo(usuario, request.state.idioma, primer_inicio.tiene_plan(db, usuario))}}   # letra y ☰: fuera de la caché
         if es_admin(usuario, request.app.state.settings):

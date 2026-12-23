@@ -1,4 +1,4 @@
 {# Only inside the Android app (Python decides `fuentes_fila`); the script also hides it when the app is too old to have the bridge. #}
 {% from "componentes.html" import boton %}
-<p class="acciones pag-s" id="fuentes-fila" hidden>{{ t("aj.fuentes") }} {{ boton(t("aj.fuentes_boton"), "texto", chico=True, nombre="f-reloj") }}</p>
+<p class="acciones pag-s" id="fuentes-fila" hidden>{{ t("aj.fuentes") }}{% if fuentes_dot %} <span class="punto-falta" role="img" aria-label="{{ t('aj.fuentes_falta') }}"></span>{% endif %} {{ boton(t("aj.fuentes_boton"), "texto", chico=True, nombre="f-reloj") }}</p>
 <script src="{{ '/estaticos/fuentes_app.js'|est }}"></script>

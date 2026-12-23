@@ -15,7 +15,7 @@ from dashboard import i18n
 from dashboard.ajustes import SENSORES, ConfigError, normalizar_config
 from dashboard.fechas import ZONA_DEFAULT
 
-from . import app_nativa, cambios, grupos, hora, primer_inicio, tube_farewell, unidades_web, uso
+from . import app_nativa, cambios, grupos, hora, primer_inicio, tube_farewell, unidades_web, uso, watch_warnings
 from . import cuerpo_forma as cf
 from . import cuerpo_importar as ci
 from . import formatos
@@ -150,7 +150,9 @@ def garmin_extra(request, db, usuario, atleta) -> dict:
         return {}
     tubo = bool(atleta.repo_id or atleta.gh_instalacion)   # deprecated: only who is still connected sees it, to disconnect
     farewell = tube_farewell.state(db, atleta, request.app.state.reloj())
-    return {"tube_farewell": tube_farewell.GUIDE_URL if farewell else None, "fuentes_fila": app_nativa.es_app(request), "garmin": contexto_garmin(db, atleta, request.state.t, request.app.state.settings) if tubo else None,
+    in_app = app_nativa.es_app(request)
+    missing = in_app and watch_warnings.something_missing(db, atleta.id, hora.hoy_de(request.app.state.reloj, crudo_de(db, atleta)))
+    return {"tube_farewell": tube_farewell.GUIDE_URL if farewell else None, "fuentes_fila": in_app, "fuentes_dot": missing, "garmin": contexto_garmin(db, atleta, request.state.t, request.app.state.settings) if tubo else None,
             "garmin_aviso": request.query_params.get("garmin")}
 
 @router.get("/ajustes")

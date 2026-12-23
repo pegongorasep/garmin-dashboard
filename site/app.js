@@ -472,9 +472,12 @@ function tarjetaPasos(b) {
     // Python decides the step; inside the Android app (ui.app + the bridge) it opens the native screen, anywhere else it is only a line of text.
     const enApp = !!ui().app, puente = !!(window.AhiApp && window.AhiApp.conectarReloj);
     const abrir = () => { try { window.AhiApp.conectarReloj(); } catch (e) { /* sin puente: nada */ } };
-    Object.assign(props, { cuenta: T("sitio.pi.cuenta", { n }), titulo: T("sitio.pi.reloj_t"),
+    // on the web nothing can be connected: the step says to download the app, with the stores that are public
+    const tiendas = enApp ? [] : (b.tiendas || []).map((s) => DS.boton(T(`sitio.pi.tienda_${s.id}`), { href: s.url }));
+    Object.assign(props, { cuenta: T("sitio.pi.cuenta", { n }), titulo: T(enApp ? "sitio.pi.reloj_t" : "sitio.pi.reloj_web_t"),
       texto: T(enApp && puente ? "sitio.pi.reloj_x" : enApp ? "sitio.pi.reloj_vieja" : "sitio.pi.reloj_web"),
-      acciones: [enApp && puente ? DS.boton(T("sitio.pi.reloj_b"), { onclick: abrir }) : null, saltar(T("sitio.pi.reloj_no"))].filter(Boolean) });
+      acciones: [enApp && puente ? DS.boton(T("sitio.pi.reloj_b"), { onclick: abrir }) : null, ...tiendas,
+        saltar(T("sitio.pi.reloj_no"))].filter(Boolean) });
   } else if (vista === "historial") {
     const m = b.meses;   // historial por bloques de un mes: cuántos van (ausente en datos viejos)
     Object.assign(props, { titulo: T("sitio.pi.historial_t"), mientras: T("sitio.pi.mientras"),
@@ -668,17 +671,46 @@ function botonCorrida() {
   return r ? DS.boton(T("sitio.recordatorio_corrida"), { variante: "sec", href: r.url }) : null;
 }
 
+/** Opens the native «Conecta tu reloj» screen; null on the web or in an app too old to have it. */
+function abrirReloj() {
+  if (!(window.AhiApp && window.AhiApp.conectarReloj)) return null;
+  return () => { try { window.AhiApp.conectarReloj(); } catch (e) { /* no bridge: nothing */ } };
+}
+
+/** The one line of Hoy about the watch (`ui.avisos_reloj.hoy`, Python decides): a permission is missing or nothing arrives any more.
+ *  «Ahora no» hides that reason for good. Null on the web. */
+function avisoReloj() {
+  const aviso = (ui().avisos_reloj || {}).hoy, abrir = abrirReloj(), csrf = $("app").dataset.csrf;
+  if (!aviso || !abrir) return null;
+  const texto = aviso.motivo === "permiso" ? T(aviso.n === 1 ? "sitio.reloj.permiso_1" : "sitio.reloj.permiso_n", { n: aviso.n })
+    : T(aviso.todo ? "sitio.reloj.parado_todo" : "sitio.reloj.parado_act", { n: aviso.n });
+  const ahoraNo = async () => {
+    el.remove();   // gone at once; if it could not be saved it comes back on the next load
+    const res = await accion(null, () => fetchRed("/avisos/ocultar", { method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ csrf, id: aviso.id, huella: "0" }) }),
+    { clave: `avisos-ocultar-${aviso.id}` });
+    if (!res.ok) return;
+    ui().avisos_reloj.hoy = null;
+    repintarVistas();   // the other screen with the line drops it too
+  };
+  const el = DS.aviso({ clase: "warn", simbolo: "!", extra: "ancha reloj-aviso", texto,
+    accion: { texto: T("sitio.reloj.revisar"), onclick: abrir }, textoEntendido: T("sitio.reloj.ahora_no"), onEntendido: csrf ? ahoraNo : null });
+  return el;
+}
+
 /** «Last night» in Hoy (`anoche`, decided by Python): hours slept and HRV against the person's own range. Null = no card. */
 function tarjetaAnoche(d) {
   const night = d.anoche;
   if (!night) return null;
   const { sueno, hrv, falta } = night;
-  if (falta === "permiso") {
-    // Only the native app can ask for the permission; in a browser there is nothing to offer, so no card.
-    if (!(window.AhiApp && window.AhiApp.conectarReloj)) return null;
-    const abrir = () => { try { window.AhiApp.conectarReloj(); } catch (e) { /* no bridge: nothing */ } };
-    return DS.anoche({ titulo: T("sitio.anoche.t"),
-      falta: { texto: T("sitio.anoche.permiso"), boton: DS.boton(T("sitio.anoche.permiso_b"), { variante: "sec", onclick: abrir }) } });
+  if (falta) {
+    // Only the native app can open the permissions; in a browser there is nothing to offer, so no card.
+    const abrir = abrirReloj();
+    if (!abrir) return null;
+    const parado = falta === "parado";
+    return DS.anoche({ titulo: T("sitio.anoche.t"), falta: {
+      texto: parado ? T("sitio.anoche.parado", { n: night.noches }) : T("sitio.anoche.permiso"),
+      boton: DS.boton(T(parado ? "sitio.reloj.revisar" : "sitio.anoche.permiso_b"), { variante: "sec", onclick: abrir }) } });
   }
   const notaSueno = sueno && [sueno.promedio ? T("sitio.anoche.promedio", { h: sueno.promedio }) : T("sitio.anoche.dormido"),
     sueno.estado ? T(`sitio.anoche.sueno_${sueno.estado}`) : null].filter(Boolean).join(" · ");
@@ -713,6 +745,7 @@ function renderHoySinPlan(d) {
     saludoHoy(d),
     avisoKeyRechazada(),
     avisoCopiaGithub(),
+    avisoReloj(),
     invita.arriba,
     nada ? null : selector,
     nada ? null : DS.tarjeta({ titulo: T("sitio.sl.titulo"), clase: "ancha", accion },
@@ -751,6 +784,7 @@ function renderHoy(d) {
     saludoHoy(d),
     avisoKeyRechazada(),
     avisoCopiaGithub(),
+    avisoReloj(),
     d.hoy.semaforo.repetir_semana
       ? avisoCerrable("repetir", { clase: "bad", simbolo: "✕", extra: "ancha", texto: [h("strong", {}, T("sitio.rep.t")), T("sitio.rep.d")] })
       : null,
