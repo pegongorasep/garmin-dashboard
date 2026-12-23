@@ -20,7 +20,7 @@ from sqlalchemy.orm import Session
 
 from dashboard import paquete as paquete_mod
 
-from . import avisos, cambios, datos, importar, registro
+from . import avisos, cambios, datos, importar, registro, tube_farewell
 from .deps import cuerpo, get_db
 from .sources import dedupe
 from .sources.standard import SOURCES
@@ -79,6 +79,7 @@ def verificar_token(token: str, settings, jwks: dict) -> dict:
 def vincular(db: Session, u: Usuario, repo: str, repo_id: int, owner_id, descripcion: str) -> None:
     """Deja al usuario ligado a ese repo y registra el cambio de sistema. No hace commit."""
     u.repo, u.repo_id = repo, repo_id
+    tube_farewell.forget(db, u.id, repo_id)
     try:
         u.github_owner_id = int(owner_id)
     except (TypeError, ValueError):
@@ -139,7 +140,8 @@ def usage(db: Session, now: datetime) -> dict:
     phone |= set(db.scalars(select(ActividadManual.usuario_id).where(ActividadManual.origen.in_(SOURCES), ActividadManual.creada >= since)))
     opens = set(db.scalars(select(UsoDiario.usuario_id).where(UsoDiario.evento == "abrir", UsoDiario.dia >= since.date())))
     return {"days": USE_DAYS, "linked": len(linked), "using": len(using), "with_phone": len(using & phone),
-            "only_tube": len(using - phone), "only_tube_opens": len((using - phone) & opens)}
+            "only_tube": len(using - phone), "only_tube_opens": len((using - phone) & opens),
+            "still_running": tube_farewell.count_still_running(db, now)}
 
 
 def report(db: Session, now: datetime) -> str:
@@ -147,6 +149,7 @@ def report(db: Session, now: datetime) -> str:
     r = usage(db, now)
     return "\n".join([f"tubo conectado: {r['linked']}", f"subieron algo en {r['days']} días: {r['using']}", f"  ya tienen también el celular: {r['with_phone']}",
                       f"  dependen solo del tubo: {r['only_tube']} (abren la app: {r['only_tube_opens']})",
+                      f"desconectados cuya copia sigue corriendo: {r['still_running']}",
                       "se puede borrar: " + ("sí" if r["using"] == 0 else "no")])
 
 
@@ -281,7 +284,16 @@ def autenticar(request: Request, db: Session) -> Usuario:
         log.exception("no se pudo verificar el token")
         raise TuboError(503, "no se pudo verificar el token") from None
     request.state.claims = claims
-    u = usuario_del_token(db, claims)
+    try:
+        u = usuario_del_token(db, claims)
+    except TuboError as e:
+        if e.status == 403:   # a copy we already let go is still running: remember it, answer as always
+            try:
+                tube_farewell.stamp_attempt(db, int(claims["repository_id"]), request.app.state.reloj())
+            except Exception:   # noqa: BLE001
+                db.rollback()
+                log.warning("tubo: attempt not stamped", exc_info=True)
+        raise
     db.commit()   # suelta la conexión: lo que sigue es leer el cuerpo, que llega por la red
     return u
 

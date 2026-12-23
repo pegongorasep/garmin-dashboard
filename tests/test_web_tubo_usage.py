@@ -38,7 +38,7 @@ def test_counts(web_ctx):
     seed(web_ctx)
     with web_ctx.sesiones() as db:
         r = tubo.usage(db, HOY)
-    assert r == {"days": 14, "linked": 4, "using": 3, "with_phone": 2, "only_tube": 1, "only_tube_opens": 0}
+    assert r == {"days": 14, "linked": 4, "using": 3, "with_phone": 2, "only_tube": 1, "only_tube_opens": 0, "still_running": 0}
 
 
 def test_cli_prints_only_counts(web_ctx, capsys):

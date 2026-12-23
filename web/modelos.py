@@ -51,6 +51,12 @@ class Usuario(Base):
     buscable_por_nombre: Mapped[bool] = mapped_column(default=True, server_default=sa.true())   # people search: off = found only by their exact @username
     usuario: Mapped[str | None] = mapped_column(sa.String(20), unique=True, index=True)   # @handle (web/usuario_nombre.py): lowercase, unique; NULL only for deleted/merged accounts
     fusionada_en: Mapped[int | None] = mapped_column(sa.ForeignKey("usuarios.id"))   # merged: this account was absorbed by that one (web/fusion.py); it can no longer sign in and its rows stay intact
+    # A GitHub copy let go because the phone already delivers the data (web/tube_farewell.py); all NULL when there is nothing pending
+    former_repo: Mapped[str | None] = mapped_column(sa.String(200))
+    former_repo_id: Mapped[int | None] = mapped_column(sa.BigInteger, index=True)
+    tube_released_at: Mapped[datetime | None] = mapped_column()
+    tube_retry_at: Mapped[datetime | None] = mapped_column()   # last time that copy knocked after the release
+    tube_reminder_hidden_until: Mapped[datetime | None] = mapped_column()
 
 
 class FotoPerfil(Base):

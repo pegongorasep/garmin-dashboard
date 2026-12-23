@@ -18,7 +18,7 @@ from dashboard import validar
 from dashboard.ajustes import normalizar_config
 from dashboard.fechas import ZONA_DEFAULT
 
-from . import cambios, datos, hora, logros, manual, plan_vivo, primer_inicio, tubo, viaje_estado, viaje_grupo, viaje_llegada
+from . import cambios, datos, hora, logros, manual, plan_vivo, primer_inicio, tube_farewell, tubo, viaje_estado, viaje_grupo, viaje_llegada
 from .modelos import ActividadManual, ActivityHeartRate, Ajustes, CacheData, ConexionFuente, DatoGarmin, InBody, MiembroGrupo, Noche, Plan, RestingHeartRate, Subida, Usuario, ahora
 
 log = logging.getLogger("web.calculo")
@@ -386,6 +386,10 @@ def calcular(db: Session, usuario: Usuario, *, ahora_utc: datetime | None = None
     avisos = [] if pref else cambios.avisos_de(db, uid, base.get("idioma") or "es")
     if avisos:
         salida["avisos"] = avisos
+    if viaje and not pref:   # only the person's own data.json on the site
+        farewell = tube_farewell.reminder(db, usuario, ahora_naive, base.get("idioma") or "es")
+        if farewell:
+            salida["ui"]["tube_farewell"] = farewell
     if pref:
         salida["anoche"] = None   # sleep is the athlete's own card: a coach does not get it
     _validar(salida, uid)

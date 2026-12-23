@@ -15,7 +15,7 @@ from dashboard import i18n
 from dashboard.ajustes import SENSORES, ConfigError, normalizar_config
 from dashboard.fechas import ZONA_DEFAULT
 
-from . import app_nativa, cambios, grupos, hora, primer_inicio, unidades_web, uso
+from . import app_nativa, cambios, grupos, hora, primer_inicio, tube_farewell, unidades_web, uso
 from . import cuerpo_forma as cf
 from . import cuerpo_importar as ci
 from . import formatos
@@ -101,12 +101,12 @@ def hace_texto(t, desde) -> str:
     return t("sitio.hace_d", n=seg // 86400)
 
 
-def desconectar_garmin(db: Session, u: Usuario) -> None:
+def desconectar_garmin(db: Session, u: Usuario, descripcion: str = "Garmin desconectado") -> None:
     """Suelta la conexión con la copia de GitHub (repo, instalación, historial pendiente). Los datos se quedan. No hace commit."""
     antes = {"repo": u.repo, "repo_id": u.repo_id, "gh_instalacion": u.gh_instalacion}
     u.repo = u.repo_id = u.gh_instalacion = None
     u.historial_pendiente, u.historial_hasta = False, None
-    db.add(Cambio(atleta_id=u.id, autor_id=None, via="sistema", visto=True, descripcion="Garmin desconectado",
+    db.add(Cambio(atleta_id=u.id, autor_id=None, via="sistema", visto=True, descripcion=descripcion,
                   antes=antes, despues={"repo": None, "repo_id": None}))
 
 
@@ -149,7 +149,8 @@ def garmin_extra(request, db, usuario, atleta) -> dict:
     if atleta.id != usuario.id:   # un coach viendo a su atleta no ve ni toca su conexión
         return {}
     tubo = primer_inicio.tiene_tubo(db, atleta)   # the Garmin section is only for people who already have the tube
-    return {"fuentes_fila": app_nativa.es_app(request), "garmin": contexto_garmin(db, atleta, request.state.t, request.app.state.settings) if tubo else None,
+    farewell = tube_farewell.state(db, atleta, request.app.state.reloj())
+    return {"tube_farewell": tube_farewell.GUIDE_URL if farewell else None, "fuentes_fila": app_nativa.es_app(request), "garmin": contexto_garmin(db, atleta, request.state.t, request.app.state.settings) if tubo else None,
             "garmin_aviso": request.query_params.get("garmin")}
 
 @router.get("/ajustes")

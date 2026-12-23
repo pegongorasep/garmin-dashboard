@@ -52,14 +52,14 @@ class GitHubApp:
         return jwt.encode({"iat": ahora - 60, "exp": ahora + 540, "iss": str(self.s.github_app_id)},
                           self.s.github_app_private_key, algorithm="RS256")
 
-    def token_instalacion(self, instalacion_id) -> str:
+    def token_instalacion(self, instalacion_id, **kw) -> str:
         instalacion_id = int(instalacion_id)
         t = self._tokens.get(instalacion_id)
         if t and t[1] - 300 > time.time():
             return t[0]
         try:
             r = self._pedir("POST", f"/app/installations/{instalacion_id}/access_tokens",
-                            auth=f"Bearer {self.jwt_app()}", ok=(201,))
+                            auth=f"Bearer {self.jwt_app()}", ok=(201,), **kw)
         except GitHubError as e:
             if e.status == 404:
                 self._tokens.pop(instalacion_id, None)
@@ -113,6 +113,11 @@ class GitHubApp:
         r = self._inst(instalacion_id, "POST", f"/repos/{repo}/actions/workflows/{workflow}/dispatches",
                        ok=(204,), json={"ref": rama})
         return r.status_code == 204
+
+    def deshabilitar(self, instalacion_id, repo, workflow="deploy.yml", timeout=1.5) -> None:
+        """Turns the workflow of the person's copy off. Short timeout: it runs inside a phone upload."""
+        token = self.token_instalacion(instalacion_id, timeout=timeout)
+        self._pedir("PUT", f"/repos/{repo}/actions/workflows/{workflow}/disable", auth=f"token {token}", ok=(204,), timeout=timeout)
 
     def corridas(self, instalacion_id, repo, workflow="deploy.yml", desde=None) -> list[dict]:
         params = {"per_page": 20}

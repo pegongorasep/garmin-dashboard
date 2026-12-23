@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% from "componentes.html" import boton, tarjeta %}
+{% block titulo %}{{ t("copia.titulo") }}{% endblock %}
+{% block contenido %}
+<h1 class="pag-t">{{ t("copia.titulo") }}</h1>
+<p>{{ t("copia.intro") }}</p>
+{% call tarjeta() %}
+  <div class="texto">
+  <ol>
+    <li>{{ t("copia.paso1") }}
+      <a href="{{ 'https://github.com/' ~ repo ~ '/settings' if repo else 'https://github.com/settings/repositories' }}" target="_blank" rel="noopener">{{ repo or t("copia.tus_repos") }}</a>.
+      {{ t("copia.paso1_fin") }}</li>
+    <li>{{ t("copia.paso2") }}
+      <a href="https://github.com/settings/installations" target="_blank" rel="noopener">{{ t("copia.apps") }}</a>.</li>
+  </ol>
+  <p class="pag-s">{{ t("copia.correos") }}</p>
+  </div>
+{% endcall %}
+<div class="acciones">{{ boton(t("comun.volver"), "sec", href="/") }}</div>
+{% endblock %}
