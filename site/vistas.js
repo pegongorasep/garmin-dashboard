@@ -168,6 +168,7 @@ const ICONO_MENU = {
   "/aprende": "ayuda",
   "/salir": "flecha",
   "/admin": "personas",
+  "/admin/panel": "progreso",
   "/admin/uso": "progreso",
   "/diseno": "hoy",
   "/perfil": "personas",
