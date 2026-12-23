@@ -25,6 +25,13 @@ final class ConnectModelTests: XCTestCase {
         XCTAssertEqual(ConnectModel.step(availability: av, connected: false, lastError: "no_permission"), .intro)
     }
 
+    /// Twin of Android `connectsWithExerciseSleepOrHrv`: iOS never says what was granted, so it connects whenever the
+    /// request ran, whatever was chosen in the sheet (workouts, sleep or HRV sync each on their own).
+    func testConnectsWithExerciseSleepOrHrv() {
+        XCTAssertTrue(ConnectModel.shouldConnect(requested: true))
+        XCTAssertFalse(ConnectModel.shouldConnect(requested: false))
+    }
+
     func testConnectsOnlyWithTheExercisePermission() {
         XCTAssertTrue(ConnectModel.shouldConnect(requested: true))
         XCTAssertFalse(ConnectModel.shouldConnect(requested: false))

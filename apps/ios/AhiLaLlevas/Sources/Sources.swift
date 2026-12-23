@@ -38,12 +38,11 @@ enum Sources {
     static func requestSleepAccess() async {
         do { try await source.requestSleepAuthorization() } catch {
             log.error("sleep authorization failed: \(error.localizedDescription, privacy: .public)")
-            return
         }
         guard store.connected else { return }
         store.sleepSent = false
         startTriggers()   // the sleep observer fails until the system has asked
-        Task { await runOnce(reason: "sleep_permission") }
+        _ = await runOnce(reason: "sleep_permission")
     }
 
     static var isOffered: Bool { store.offered }
@@ -117,7 +116,17 @@ enum Sources {
     /// Every time the app comes to the foreground: run once now.
     static func onAppOpen() {
         guard store.connected else { return }
-        Task { await runOnce(reason: "open") }
+        Task {
+            // People who connected before sleep was read: the system asks them once, by itself, the first time they open
+            // the updated app. Later they decide from the connect screen.
+            if !store.sleepAutoAsked, await source.shouldAskSleep() {
+                store.sleepAutoAsked = true
+                try? await Task.sleep(nanoseconds: 1_500_000_000)   // let the first screen settle before the Health sheet
+                await requestSleepAccess()
+            } else {
+                await runOnce(reason: "open")
+            }
+        }
     }
 
     private static func startTriggers() {

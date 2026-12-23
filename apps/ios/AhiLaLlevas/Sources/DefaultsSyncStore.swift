@@ -30,6 +30,9 @@ final class DefaultsSyncStore: SyncStore {
 
     var sleepSent: Bool { get { d.bool(forKey: key("sleepSent")) } set { d.set(newValue, forKey: key("sleepSent")) } }
 
+    /// The Health sheet for sleep and HRV was shown by itself once after updating (never twice).
+    var sleepAutoAsked: Bool { get { d.bool(forKey: key("sleepAutoAsked")) } set { d.set(newValue, forKey: key("sleepAutoAsked")) } }
+
     /// True once `enableBackgroundDelivery` succeeded (diagnostic).
     var backgroundDelivery: Bool { get { d.bool(forKey: key("backgroundDelivery")) } set { d.set(newValue, forKey: key("backgroundDelivery")) } }
 }

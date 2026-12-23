@@ -13,6 +13,28 @@ ANDROID = ROOT / "apps" / "android" / "app" / "src" / "test" / "java" / "com" / 
 IOS = ROOT / "apps" / "ios" / "AhiCore" / "Tests" / "AhiCoreTests"
 # Android tests that iOS does not mirror yet (none: the connect screen and the web view refresh landed in F6b).
 PENDING: set[str] = set()
+# Sleep and HRV (docs/PLAN_SUENO.md) were ported with each platform's own model, so a case can have another name on iOS
+# (value) or no twin at all (None): Health Connect says which permissions were granted and HealthKit never does.
+SLEEP_TWINS: dict[str, str | None] = {
+    "eachGroupAsksOnlyForWhatItMisses": None,
+    "anUnchangedPermissionResultOpensHealthConnect": None,
+    "stagesMapToTheContractNames": "testHealthKitValuesMapToServerNames",
+    "aSessionWithoutStagesIsOneSleptInterval": None,   # HealthKit has no sessions, only stage samples
+    "windowIsThirtyDaysThenThree": "testThirtyDaysUntilOneUploadGotThroughThenThree",
+    "bodyFollowsTheContractAndIsNullWhenEmpty": "testBodyFollowsTheContract",
+    "overTheLimitTheWindowStartsAtTheFirstEntrySent": "testOverTheLimitKeepsTheNewestAndMovesTheWindow",
+    "sleepWorksWithoutTheExercisePermission": None,
+    "nothingUsefulGrantedIsNoPermission": None,
+    "workoutsWorkWithoutSleepAndSleepKindsStayOutOfTheToken": None,
+    "firstUploadReadsThirtyDaysThenThreeAndAnEqualOneIsNoChange": "testThirtyDaysUntilOneUploadGotThroughThenThree",
+    "aNewlyGrantedPermissionReadsThirtyDaysAgain": None,
+    "aFailedSleepUploadKeepsTheLongWindowAndDoesNotStopWorkouts": "testThirtyDaysUntilOneUploadGotThroughThenThree",
+    "aReadErrorIsRecordedAndNothingIsSent": "testATypeNeverAskedAboutIsEmptyButALockedPhoneSendsNothing",
+    "noDataMeansNoRequest": "testNothingToSendMakesNoRequest",
+    "theDiagnosticSaysWhatArrivedAndIsSentOnlyWhenItChanges": "testDiagnosticIsShortAndReadsHealthOnce",
+    "otherAccountOnTheSleepUploadDisconnects": "testAKeyOfAnotherAccountDisconnects",
+    "sleepGoesToItsOwnPathWithTheSameKey": "testUploadGoesToTheSleepEndpointWithTheKey",
+}
 OUTING = ANDROID.parent / "outing"
 
 
@@ -30,7 +52,12 @@ def test_every_android_sources_test_has_an_ios_twin():
         swift = twin.read_text(encoding="utf-8")
         cases = _cases(kt.read_text(encoding="utf-8"))
         assert cases, kt.name
+        sleep = (IOS / "SleepSyncTests.swift").read_text(encoding="utf-8")
         for name in cases:
+            if name in SLEEP_TWINS:
+                twin_name = SLEEP_TWINS[name]
+                assert twin_name is None or re.search(rf"func\s+{twin_name}\s*\(", sleep), f"SleepSyncTests.swift: missing `{twin_name}`"
+                continue
             fn = "test" + name[0].upper() + name[1:]
             assert re.search(rf"func\s+{fn}\s*\(", swift), f"{twin.name}: missing case `{fn}` (Android `{name}`)"
         checked += 1
@@ -45,7 +72,12 @@ def test_every_android_outing_engine_test_has_an_ios_twin():
         swift = twin.read_text(encoding="utf-8")
         cases = _cases(kt.read_text(encoding="utf-8"))
         assert cases, kt.name
+        sleep = (IOS / "SleepSyncTests.swift").read_text(encoding="utf-8")
         for name in cases:
+            if name in SLEEP_TWINS:
+                twin_name = SLEEP_TWINS[name]
+                assert twin_name is None or re.search(rf"func\s+{twin_name}\s*\(", sleep), f"SleepSyncTests.swift: missing `{twin_name}`"
+                continue
             fn = "test" + name[0].upper() + name[1:]
             assert re.search(rf"func\s+{fn}\s*\(", swift), f"{twin.name}: missing case `{fn}` (Android `{name}`)"
         checked += 1
