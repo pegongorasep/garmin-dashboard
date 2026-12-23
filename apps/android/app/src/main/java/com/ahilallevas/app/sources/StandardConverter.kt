@@ -23,6 +23,10 @@ data class StdActivity(
     val hrMax: Int?,
     /** (seconds since the start, bpm). */
     val hr: List<Pair<Long, Int>>,
+    /** Seconds paused, 0 = none known (the key is then left out). */
+    val pausedS: Long = 0,
+    val pauseSegments: Int = 0,
+    val segments: Int = 0,
 ) {
     fun json(): JSONObject = JSONObject().apply {
         put("id", id)
@@ -33,6 +37,7 @@ data class StdActivity(
         put("distancia_m", distanceM ?: JSONObject.NULL)
         put("duracion_s", durationS)
         put("app", app)
+        if (pausedS > 0) put("pausa_s", pausedS)
         put("fc_prom", hrAvg ?: JSONObject.NULL)
         put("fc_max", hrMax ?: JSONObject.NULL)
         if (hr.isNotEmpty()) put("fc", JSONArray().also { a -> hr.forEach { (t, b) -> a.put(JSONArray().put(t).put(b)) } })
@@ -75,7 +80,25 @@ object StandardConverter {
             hrAvg = if (bpm.isEmpty()) null else Math.round(bpm.average()).toInt(),
             hrMax = bpm.maxOrNull(),
             hr = points,
+            pausedS = s.pausedS.coerceIn(0, span),
+            pauseSegments = s.pauseSegments,
+            segments = s.segments,
         )
+    }
+
+    /** Seconds covered by [pauses] inside [start, end]: each clipped to the session, overlaps counted once. */
+    fun pausedSeconds(start: Instant, end: Instant, pauses: List<Pair<Instant, Instant>>): Long {
+        var total = 0L
+        var coveredUntil = start
+        for ((a, b) in pauses.sortedBy { it.first }) {
+            val from = maxOf(a, coveredUntil)
+            val to = minOf(b, end)
+            if (to.isAfter(from)) {
+                total += Duration.between(from, to).seconds
+                coveredUntil = to
+            }
+        }
+        return total
     }
 
     /** Samples inside the session, valid bpm only, sorted, one per second at most, thinned to the server limit. */

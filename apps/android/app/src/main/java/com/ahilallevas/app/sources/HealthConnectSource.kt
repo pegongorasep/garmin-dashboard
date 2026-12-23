@@ -5,6 +5,7 @@ import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.changes.DeletionChange
 import androidx.health.connect.client.changes.UpsertionChange
 import androidx.health.connect.client.records.DistanceRecord
+import androidx.health.connect.client.records.ExerciseSegment
 import androidx.health.connect.client.records.ExerciseSessionRecord
 import androidx.health.connect.client.records.HeartRateRecord
 import androidx.health.connect.client.records.HeartRateVariabilityRmssdRecord
@@ -90,9 +91,13 @@ class HealthConnectSource(private val context: Context) : HcGateway {
         return all
     }
 
-    private fun session(r: ExerciseSessionRecord) = HcSession(
-        r.metadata.id, r.startTime, r.endTime, r.startZoneOffset, r.endZoneOffset, r.exerciseType, r.metadata.dataOrigin.packageName,
-    )
+    private fun session(r: ExerciseSessionRecord): HcSession {
+        val pauses = r.segments.filter { it.segmentType == ExerciseSegment.EXERCISE_SEGMENT_TYPE_PAUSE }.map { it.startTime to it.endTime }
+        return HcSession(
+            r.metadata.id, r.startTime, r.endTime, r.startZoneOffset, r.endZoneOffset, r.exerciseType, r.metadata.dataOrigin.packageName,
+            pausedS = StandardConverter.pausedSeconds(r.startTime, r.endTime, pauses), pauseSegments = pauses.size, segments = r.segments.size,
+        )
+    }
 
     private fun recordClass(k: Kind): KClass<out Record> = when (k) {
         Kind.SESSION -> ExerciseSessionRecord::class

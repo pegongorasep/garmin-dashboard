@@ -23,6 +23,10 @@ object Diagnostics {
         activities.filter { it.hr.isNotEmpty() }.maxByOrNull { it.start }?.hrPerMinute()
             ?.let { put("fc_por_min", Math.round(it * 10) / 10.0) }
         put("actividades", activities.size)
+        if (activities.any { it.segments > 0 }) {
+            put("segmentos", activities.sumOf { it.segments })
+            put("segmentos_pausa", activities.sumOf { it.pauseSegments })
+        }
         if (sleep != null) {
             put("sueno_sesiones", sleep.sessions)
             put("sueno_tipos", sleep.types)

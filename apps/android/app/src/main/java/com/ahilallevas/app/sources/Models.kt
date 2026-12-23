@@ -34,6 +34,11 @@ data class HcSession(
     val endOffset: ZoneOffset?,
     val exerciseType: Int,
     val origin: String,
+    /** Seconds paused (pause segments clipped to the session, overlaps counted once); Health Connect cannot tell manual from automatic. */
+    val pausedS: Long = 0,
+    /** How many pause segments and how many segments of any type the record carried (diagnostic only). */
+    val pauseSegments: Int = 0,
+    val segments: Int = 0,
 )
 
 data class HrSample(val time: Instant, val bpm: Long)
