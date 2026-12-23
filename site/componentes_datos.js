@@ -369,8 +369,25 @@
     return h("div", { class: "ma" }, boton, caja);
   };
 
+  /** «Last night» card of Hoy. Receives { titulo, sueno: { valor, nota } | null, hrv: { nombre, valor, barra: { pos, estado, etiqueta }
+   *  | null, texto } | null, falta: { texto, boton } | null }. Nothing is selectable: its height only depends on what it is given. */
+  const anoche = ({ titulo, sueno, hrv, falta } = {}) => {
+    const barra = ({ pos, estado, etiqueta }) => h("div", { class: "an-barra", role: "img", "aria-label": etiqueta },
+      h("i", { class: "an-bajo" }),
+      h("i", { class: "an-normal" }),
+      h("i", { class: "an-alto" }),
+      h("b", { class: `an-punto ${estado}`, style: `left:${Math.round(pos * 100)}%` }));
+    return DS.tarjeta({ titulo, clase: "ancha an" },
+      sueno ? h("div", { class: "an-fila" }, h("span", { class: "big" }, sueno.valor), h("span", { class: "nota" }, sueno.nota)) : null,
+      hrv ? h("div", { class: "an-fila" }, h("span", { class: "an-nombre" }, hrv.nombre), h("span", { class: "big" }, hrv.valor)) : null,
+      hrv && hrv.barra ? barra(hrv.barra) : null,
+      hrv && hrv.texto ? h("p", { class: "nota" }, hrv.texto) : null,
+      falta ? h("p", { class: "nota" }, falta.texto) : null,
+      falta ? falta.boton : null);
+  };
+
   Object.assign(DS, {
-    filaActividadPropia, anilloPlan, diaCal, calendario, curvaFc, tile, tiles, barraZonas, senales, tabla, ranking, ibGrupo,
+    anoche, filaActividadPropia, anilloPlan, diaCal, calendario, curvaFc, tile, tiles, barraZonas, senales, tabla, ranking, ibGrupo,
     ibPuntuacion, hojaInBody,
     filaSesion, barraTroteCaminata, leyenda, graficaLinea, graficaBarras, silueta, animar,
   });

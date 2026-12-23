@@ -256,6 +256,9 @@ def("Datos", "Señales", "DS.senales()", "Las señales de recuperación con su e
     { clase: "warn", simbolo: "!", nombre: "FC en reposo", texto: "58 lpm, 4 arriba de tu promedio de 7 días." },
     { clase: "ok", simbolo: "✓", nombre: "Sueño", texto: "7 h 20 min, arriba de tu mínimo de 6 h 30." },
     { clase: "nd", simbolo: "—", nombre: "Body Battery", texto: "Sin dato de hoy." }], nota: "Ayer: CrossFit, esfuerzo 3.4" })));
+def("Datos", "Anoche", "DS.anoche()", "Horas dormidas y HRV de anoche, con tu propio rango.",
+  DS.anoche({ titulo: "Anoche", sueno: { valor: "7 h 20 min", nota: "Tu promedio 7 h 05 min · Normal" },
+    hrv: { nombre: "HRV", valor: "48 ms", texto: "Normal para ti", barra: { pos: 0.5, estado: "normal", etiqueta: "Normal para ti" } } }));
 def("Datos", "Tabla", "DS.tabla()", "Tabla con scroll lateral, números alineados y zona con ícono.",
   DS.tarjeta({ titulo: "Mediciones" }, DS.tabla({ etiqueta: "Mediciones InBody",
     columnas: [{ texto: "Fecha" }, { texto: "Peso", num: true }, { texto: "% grasa", num: true }, { texto: "MME", num: true }, { texto: "Punt.", num: true }, { texto: "Zona" }],

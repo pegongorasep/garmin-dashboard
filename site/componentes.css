@@ -1100,3 +1100,15 @@ body.con-selector { padding-bottom: calc(76px + 6rem + env(safe-area-inset-botto
 .ma-cab a { display: inline-flex; align-items: center; min-height: 44px; color: var(--accent); }
 .ma-cab h2 { margin: 0; font: 600 17px/22px var(--font-sans); }
 .ma-cuerpo, .ma-meses, .ma-mas { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-12); min-width: 0; }
+
+/* «Last night» card (DS.anoche): a thin bar with three equal zones (below, normal, above) and a dot for last night's HRV. */
+.an-fila { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-8); }
+.an-fila .nota, .an p.nota { margin: 0; }
+.an-nombre { font: 600 13px/18px var(--font-sans); color: var(--ink-2); }
+.an-barra { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; height: 6px; margin-block: var(--space-4); }
+.an-barra i { border-radius: var(--radius-pill); }
+.an-barra .an-bajo { background: var(--warn-bg); }
+.an-barra .an-normal { background: var(--ok-bg); }
+.an-barra .an-alto { background: var(--grid); }
+.an-punto { position: absolute; top: -3px; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; background: var(--ok); border: 2px solid var(--surface); box-sizing: border-box; }
+.an-punto.bajo { background: var(--warn); }

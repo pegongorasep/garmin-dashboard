@@ -13,7 +13,7 @@ ROOT = Path(__file__).parent.parent
 CLAVES = {"generado", "datos_al", "zonas", "rhr_promedio_7d", "aviso_zonas", "hoy", "ultima_corrida", "semana",
           "semanas_hoy", "semana_hoy_idx", "semana_libre", "semanas_libres", "racha", "plan", "progreso", "composicion", "detalles", "ui",
           "carreras", "mejores_marcas", "tipos", "ayuda", "idioma", "celebraciones", "cuenta_regresiva",
-          "actividades_recientes", "avisos"}   # avisos: solo la web, [{id, texto, fecha, url relativa}]
+          "actividades_recientes", "avisos", "anoche"}   # avisos: solo la web, [{id, texto, fecha, url relativa}]
 # Los de site/iconos.js: los del sistema de diseño (diseno/iconos) más los de siempre por si falta la carpeta.
 ICONOS = {"correr", "medalla", "mancuerna", "rayo", "bici", "nadar", "caminar", "yoga", "punto"} | {
     f.stem for f in (ROOT / "diseno" / "iconos").glob("*.svg")}

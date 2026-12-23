@@ -348,7 +348,7 @@ def test_sleep_reaches_the_engine_and_changes_the_fingerprint(web_ctx):
         assert after != before
         d = calculo.datos_de(db, u)
         assert d["sleep"] == [{"calendarDate": "2026-11-25", "sleepTimeSeconds": 7 * 3600}]
-        assert d["hrv"] == [{"calendarDate": "2026-11-25", "lastNightAvg": 48.2}]   # one night: no range yet
+        assert d["hrv"] == [{"calendarDate": "2026-11-25", "lastNightAvg": 48.2, "phone_kind": "sdnn"}]   # one night: no range yet
     longer = sleep_body()
     longer["sueno"][1][2] += 1800
     send_sleep(cl, longer)

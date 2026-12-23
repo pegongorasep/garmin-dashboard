@@ -651,6 +651,29 @@ function botonCorrida() {
   return r ? DS.boton(T("sitio.recordatorio_corrida"), { variante: "sec", href: r.url }) : null;
 }
 
+/** «Last night» in Hoy (`anoche`, decided by Python): hours slept and HRV against the person's own range. Null = no card. */
+function tarjetaAnoche(d) {
+  const night = d.anoche;
+  if (!night) return null;
+  const { sueno, hrv, falta } = night;
+  if (falta === "permiso") {
+    // Only the native app can ask for the permission; in a browser there is nothing to offer, so no card.
+    if (!(window.AhiApp && window.AhiApp.conectarReloj)) return null;
+    const abrir = () => { try { window.AhiApp.conectarReloj(); } catch (e) { /* no bridge: nothing */ } };
+    return DS.anoche({ titulo: T("sitio.anoche.t"),
+      falta: { texto: T("sitio.anoche.permiso"), boton: DS.boton(T("sitio.anoche.permiso_b"), { variante: "sec", onclick: abrir }) } });
+  }
+  const notaSueno = sueno && [sueno.promedio ? T("sitio.anoche.promedio", { h: sueno.promedio }) : T("sitio.anoche.dormido"),
+    sueno.estado ? T(`sitio.anoche.sueno_${sueno.estado}`) : null].filter(Boolean).join(" · ");
+  let textoHrv = null;
+  if (hrv && hrv.estado) textoHrv = T(`sitio.anoche.hrv_${hrv.estado}`);
+  else if (hrv && hrv.faltan) textoHrv = T(hrv.faltan === 1 ? "sitio.anoche.falta_1" : "sitio.anoche.faltan", { n: hrv.faltan });
+  return DS.anoche({ titulo: T("sitio.anoche.t"),
+    sueno: sueno ? { valor: sueno.texto, nota: notaSueno } : null,
+    hrv: hrv ? { nombre: T("sitio.anoche.hrv"), valor: `${fmt(hrv.valor, 0)} ms`, texto: textoHrv,
+      barra: hrv.pos == null ? null : { pos: hrv.pos, estado: hrv.estado, etiqueta: textoHrv } } : null });
+}
+
 function renderHoySinPlan(d) {
   // flechas entre semanas (`semanas_libres`, de la más vieja a esta; datos viejos: solo esta, sin flechas)
   const libres = d.semanas_libres && d.semanas_libres.length ? d.semanas_libres : [d.semana_libre || {}], ultima = libres.length - 1;
@@ -684,6 +707,7 @@ function renderHoySinPlan(d) {
     tarjetaActividades(d),
     botonRegistrar(enSemana || !!rec),
     recordatorioCorrida(),
+    tarjetaAnoche(d),
     sl.intensidad ? zonaBar(sl.intensidad) : null,
     rec ? DS.tarjeta({ titulo: T("sitio.sl.recup"), accion: enSemana ? null : accion },
       rec.hrv_7d != null ? h("div", { class: "kv" }, h("span", {}, T("sitio.sl.hrv")), h("span", {}, `${fmt(rec.hrv_7d, 0)} ms`)) : null,
@@ -716,6 +740,7 @@ function renderHoy(d) {
     tarjetaPlanTerminado(d) || tarjetaSigue(d),
     botonRegistrar(sems.length > 0),
     recordatorioCorrida(),
+    tarjetaAnoche(d),
     h("div", { id: "hoy-semana" }),
     tarjetaActividades(d),
     cuentaRegresiva(d),

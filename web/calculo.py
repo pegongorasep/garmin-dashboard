@@ -19,7 +19,7 @@ from dashboard.ajustes import normalizar_config
 from dashboard.fechas import ZONA_DEFAULT
 
 from . import cambios, datos, hora, logros, manual, plan_vivo, primer_inicio, tubo, viaje_estado, viaje_grupo, viaje_llegada
-from .modelos import ActividadManual, ActivityHeartRate, Ajustes, CacheData, DatoGarmin, InBody, MiembroGrupo, Noche, Plan, RestingHeartRate, Subida, Usuario, ahora
+from .modelos import ActividadManual, ActivityHeartRate, Ajustes, CacheData, ConexionFuente, DatoGarmin, InBody, MiembroGrupo, Noche, Plan, RestingHeartRate, Subida, Usuario, ahora
 
 log = logging.getLogger("web.calculo")
 MINUTOS_CACHE = 30
@@ -160,13 +160,16 @@ def _add_nights(db: Session, user_id: int, d: dict) -> None:
     rows = db.execute(select(Noche.fecha, Noche.dormido_s, Noche.vfc_ms, Noche.vfc_tipo).where(Noche.usuario_id == user_id)
                       .order_by(Noche.fecha.desc()).limit(150)).all()[::-1]
     sleep, hrv = [], []
+    if not rows and db.scalar(select(func.count(ConexionFuente.id))
+                              .where(ConexionFuente.usuario_id == user_id, ConexionFuente.revoked_at.is_(None))):
+        d["no_phone_nights"] = True   # the card asks for the sleep permission
     for i, (day, seconds, value, kind) in enumerate(rows):
         if seconds is not None:
             sleep.append({"calendarDate": day.isoformat(), "sleepTimeSeconds": seconds})
         if value is None:
             continue
         since = day - timedelta(days=RANGE_DAYS)
-        entry = {"calendarDate": day.isoformat(), "lastNightAvg": value}
+        entry = {"calendarDate": day.isoformat(), "lastNightAvg": value, "phone_kind": kind or "phone"}
         baseline = noches.hrv_range([v for f, _, v, k in rows[:i] if f >= since and k == kind])
         if baseline:
             entry["baseline"] = baseline
@@ -204,7 +207,7 @@ def huella(db: Session, usuario: Usuario, hoy_local: str, idioma: str = "es", aj
     ajustes con los que se va a calcular; así, si alguien los cambia justo ahora, lo calculado no queda guardado con la huella nueva."""
     if aj is _CARGAR:
         aj = db.get(Ajustes, usuario.id)
-    n, ultimo, man_n, man_ult, ib_n, ib_ult, pl_v, pl_act, subida, reposo_sig, night_n, night_last = db.execute(select(
+    n, ultimo, man_n, man_ult, ib_n, ib_ult, pl_v, pl_act, subida, reposo_sig, night_n, night_last, health_n = db.execute(select(
         select(func.count(DatoGarmin.id)).where(DatoGarmin.usuario_id == usuario.id).scalar_subquery(),
         select(func.max(DatoGarmin.actualizado)).where(DatoGarmin.usuario_id == usuario.id).scalar_subquery(),
         select(func.count(ActividadManual.id)).where(ActividadManual.usuario_id == usuario.id).scalar_subquery(),
@@ -217,11 +220,13 @@ def huella(db: Session, usuario: Usuario, hoy_local: str, idioma: str = "es", aj
         select(func.coalesce(func.sum(RestingHeartRate.bpm * 1000 + 1), 0)).where(RestingHeartRate.usuario_id == usuario.id)
         .scalar_subquery(),
         select(func.count(Noche.id)).where(Noche.usuario_id == usuario.id).scalar_subquery(),
-        select(func.max(Noche.actualizado)).where(Noche.usuario_id == usuario.id).scalar_subquery())).one()
+        select(func.max(Noche.actualizado)).where(Noche.usuario_id == usuario.id).scalar_subquery(),
+        select(func.count(ConexionFuente.id)).where(ConexionFuente.usuario_id == usuario.id, ConexionFuente.revoked_at.is_(None))
+        .scalar_subquery())).one()
     partes = [hoy_local, idioma, json.dumps([menu_de(idioma), plan_acciones(idioma), PLAN_URL]), n, str(ultimo), aj.version if aj else 0, str(aj.actualizado) if aj else "",
               pl_v or 0, str(pl_act) if pl_act else "", (str(ib_n), str(ib_ult)),
               usuario.repo, usuario.repo_id, usuario.historial_pendiente, str(subida), usuario.sensor, bool(usuario.sin_plan), unidades.normalize(usuario.unidades), CODIGO,
-              (str(man_n), str(man_ult)), str(reposo_sig), (str(night_n), str(night_last))]   # reposo_sig: changes with any resting-HR row (count and values)
+              (str(man_n), str(man_ult)), str(reposo_sig), (str(night_n), str(night_last)), health_n]   # reposo_sig: changes with any resting-HR row (count and values)
     return hashlib.sha256(json.dumps(partes, default=str).encode()).hexdigest()
 
 
@@ -381,6 +386,8 @@ def calcular(db: Session, usuario: Usuario, *, ahora_utc: datetime | None = None
     avisos = [] if pref else cambios.avisos_de(db, uid, base.get("idioma") or "es")
     if avisos:
         salida["avisos"] = avisos
+    if pref:
+        salida["anoche"] = None   # sleep is the athlete's own card: a coach does not get it
     _validar(salida, uid)
     return con_prefijo(salida, pref) if pref else salida
 
