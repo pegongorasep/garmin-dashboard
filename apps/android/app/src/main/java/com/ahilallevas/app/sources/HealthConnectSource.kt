@@ -98,7 +98,7 @@ class HealthConnectSource(private val context: Context) : HcGateway {
         val pauses = r.segments.filter { it.segmentType == ExerciseSegment.EXERCISE_SEGMENT_TYPE_PAUSE }.map { it.startTime to it.endTime }
         return HcSession(
             r.metadata.id, r.startTime, r.endTime, r.startZoneOffset, r.endZoneOffset, r.exerciseType, r.metadata.dataOrigin.packageName,
-            pausedS = StandardConverter.pausedSeconds(r.startTime, r.endTime, pauses), pauseSegments = pauses.size, segments = r.segments.size,
+            pausedS = StandardConverter.pausedSeconds(r.startTime, r.endTime, pauses), pauseSegments = pauses.size, segments = r.segments.size, pauses = pauses,
         )
     }
 

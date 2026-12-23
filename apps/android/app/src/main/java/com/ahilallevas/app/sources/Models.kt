@@ -39,6 +39,8 @@ data class HcSession(
     /** How many pause segments and how many segments of any type the record carried (diagnostic only). */
     val pauseSegments: Int = 0,
     val segments: Int = 0,
+    /** The pause segments as read (start, end); [StandardConverter.pauseList] clips and merges them for the upload. */
+    val pauses: List<Pair<Instant, Instant>> = emptyList(),
 )
 
 data class HrSample(val time: Instant, val bpm: Long)

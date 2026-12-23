@@ -27,6 +27,10 @@ data class StdActivity(
     val pausedS: Long = 0,
     val pauseSegments: Int = 0,
     val segments: Int = 0,
+    /** The platform's own exercise type code (Health Connect `exerciseType`); `type` is our reading of it. */
+    val rawType: Int = 0,
+    /** Pauses as (from_s, to_s) seconds from the start: clipped, merged, sorted, at most [StandardConverter.MAX_PAUSES]. */
+    val pauseList: List<Pair<Long, Long>> = emptyList(),
 ) {
     fun json(): JSONObject = JSONObject().apply {
         put("id", id)
@@ -37,6 +41,8 @@ data class StdActivity(
         put("distancia_m", distanceM ?: JSONObject.NULL)
         put("duracion_s", durationS)
         put("app", app)
+        put("tipo_origen", rawType)
+        if (pauseList.isNotEmpty()) put("pausas", JSONArray().also { a -> pauseList.forEach { (from, to) -> a.put(JSONArray().put("pausa").put(from).put(to)) } })
         if (pausedS > 0) put("pausa_s", pausedS)
         put("fc_prom", hrAvg ?: JSONObject.NULL)
         put("fc_max", hrMax ?: JSONObject.NULL)
@@ -85,7 +91,24 @@ object StandardConverter {
             pausedS = s.pausedS.coerceIn(0, span),
             pauseSegments = s.pauseSegments,
             segments = s.segments,
+            rawType = s.exerciseType,
+            pauseList = pauseList(s.start, s.end, s.pauses),
         )
+    }
+
+    const val MAX_PAUSES = 200
+
+    /** Pauses as whole seconds from the start: clipped to the session, overlapping or touching ones merged, sorted, from < to. */
+    fun pauseList(start: Instant, end: Instant, pauses: List<Pair<Instant, Instant>>): List<Pair<Long, Long>> {
+        val merged = mutableListOf<Pair<Instant, Instant>>()
+        for ((a, b) in pauses.map { maxOf(it.first, start) to minOf(it.second, end) }.filter { it.second.isAfter(it.first) }.sortedBy { it.first }) {
+            val last = merged.lastOrNull()
+            if (last != null && !a.isAfter(last.second)) merged[merged.size - 1] = last.first to maxOf(last.second, b) else merged += a to b
+        }
+        return merged
+            .map { Duration.between(start, it.first).seconds to Duration.between(start, it.second).seconds }
+            .filter { it.first < it.second }
+            .take(MAX_PAUSES)
     }
 
     /** Seconds covered by [pauses] inside [start, end]: each clipped to the session, overlaps counted once. */
