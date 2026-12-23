@@ -15,15 +15,13 @@ from .. import auth, avisos, tube_farewell
 from ..app_nativa import _dueno, _error, _permite, _sin_sesion
 from ..deps import cuerpo, get_db
 from ..modelos import ConexionFuente, ahora
-from . import dedupe, standard, store
+from . import config, dedupe, standard, store
 
 router = APIRouter()
 
 MAX_BYTES = 8 * 1024 * 1024
-# Every upload answer carries `releer`: an app that last obeyed an id lower than RESCAN_ID re-reads RESCAN_DAYS days once
-# (docs/PLAN_PAUSAS.md). Raise RESCAN_ID and deploy the web to make every installed app re-read again.
-RESCAN_ID = 1
-RESCAN_DAYS = 30
+# Every upload answer carries `fuentes` (web/sources/config.py) and, for old apps, its `releer` at the top level too.
+RESCAN_ID, RESCAN_DAYS = config.RESCAN_ID, config.RESCAN_DAYS
 
 
 log = logging.getLogger(__name__)
@@ -126,7 +124,12 @@ def upload(request: Request, db=Depends(get_db)):
     if request.headers.get(HEADER) and v["actividades"]:   # only once workouts really arrive from the phone: nobody is left without runs
         tube_farewell.release(request, db, u)
     return {**counts, "borradas": deleted, "reposo": len(v["reposo"]), "avisar": notice,
-            "releer": {"id": RESCAN_ID, "dias": RESCAN_DAYS}}
+            **_orders()}
+
+
+def _orders() -> dict:
+    fuentes = config.fuentes()
+    return {"releer": fuentes["releer"], "fuentes": fuentes}
 
 
 @router.post("/api/app/sueno")
