@@ -504,7 +504,8 @@ def test_inbody_opcional():
     assert con["composicion"] is not None
     sin = build.build({**fixture(), "inbody": None}, plan, CONFIG_FIXTURE, AHORA)
     apagado = build.build({**fixture(), "inbody": inbody}, plan, {**CONFIG_FIXTURE, "inbody": False}, AHORA)
-    assert sin["composicion"] is None and apagado["composicion"] is None
+    assert sin["composicion"] is None
+    assert apagado["composicion"] == con["composicion"]   # the old switch no longer hides saved measurements
 
 
 def _corridas_sin_caminatas(fechas, ritmos):

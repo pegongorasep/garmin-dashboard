@@ -63,7 +63,7 @@ def test_confirmar_un_solo_cambio_y_deshacer(web_ctx):
         db.commit()
     r = _subir(cl, TRES)
     c = _confirmar(cl, r)
-    assert c.status_code == 303 and c.headers["location"].endswith("/cuerpo?ok=importadas")
+    assert c.status_code == 303 and c.headers["location"].endswith("/cuerpo?ok=importadas&n=3")
     g = _guardadas(web_ctx, uid)
     assert set(g) == {"2026-11-01", "2026-11-08", "2026-11-15"} and g["2026-11-08"]["peso_kg"] == 79
     assert g["2026-11-08"]["nota"] == "x" and g["2026-11-01"]["origen"] == "csv"   # conserva lo que el CSV no trae

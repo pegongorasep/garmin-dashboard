@@ -8,6 +8,8 @@
 <h1 class="pag-t">{{ t("cimp.titulo") }}</h1>
 {% if error %}{% call aviso("bad", rol="alert") %}{{ error }}{% endcall %}{% endif %}
 {% call aviso("warn") %}{{ t("cimp.resumen", nuevas=plan.nuevas, reemplazan=plan.reemplazan|length) }}{% if plan.reemplazan %} ({{ plan.reemplazan|join(", ") }}){% endif %}{% endcall %}
+{% if plan.omitidas %}{% call aviso("warn") %}{{ t("cimp.omitidas", n=plan.omitidas) }}{% endcall %}{% endif %}
+{% if plan.sobran %}{% call aviso("bad", rol="alert") %}{{ t("cimp.sobran", n=plan.sobran, max=plan.filas|length) }}{% endcall %}{% endif %}
 {% if no_reconocida %}{% call aviso("warn") %}{{ t("cuerpo.subir_no_reconocida") }}{% endcall %}{% endif %}
 {% if plan.dias_repetidos %}<p class="pag-s">{{ t("cimp.mismo_dia") }}</p>{% endif %}
 {% call tarjeta() %}

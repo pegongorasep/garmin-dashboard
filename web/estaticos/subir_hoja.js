@@ -3,6 +3,7 @@
 // Sin JS queda el selector único de siempre (.subir-sin-js).
 (function () {
   "use strict";
+  var MAX_WAIT_MS = 90000;   // the server gives up on a reading after 45 s
   document.querySelectorAll("[data-subir-hoja]").forEach(function (caja) {
     var form = caja.closest("form");
     var estado = caja.querySelector(".subir-hoja-estado");
@@ -18,11 +19,22 @@
     campos.forEach(function (c) {
       c.addEventListener("change", function () {
         if (!c.files || !c.files.length) return;
+        if (navigator.onLine === false) {   // nothing would be sent: say so instead of waiting forever
+          c.value = "";
+          if (estado) estado.textContent = estado.dataset.sinRed;
+          return;
+        }
         campos.forEach(function (o) { if (o !== c) o.disabled = true; });   // viaja solo el elegido
         if (estado) estado.textContent = estado.dataset.leyendo;
         caja.querySelectorAll("button[data-abre]").forEach(function (b) { b.disabled = true; });
         if (espera) espera.hidden = false;
         setTimeout(function () { form.submit(); }, 50);   // un respiro para que el teléfono pinte la espera
+        setTimeout(function () {   // still here: the answer never came
+          if (espera) espera.hidden = true;
+          campos.forEach(function (o) { o.disabled = false; o.value = ""; });
+          caja.querySelectorAll("button[data-abre]").forEach(function (b) { b.disabled = false; });
+          if (estado) estado.textContent = estado.dataset.tardo;
+        }, MAX_WAIT_MS);
       });
     });
   });

@@ -53,7 +53,7 @@ def test_basura_y_vacio_y_grande(web_ctx):
 def test_excel_sin_nada_formulario_vacio(web_ctx):
     uid, cl = nuevo(web_ctx)
     r = _subir(cl, _xlsx([["nada", "util"]]))
-    assert r.status_code == 200 and "escríbela a mano" in r.text or "no está disponible" in r.text
+    assert r.status_code == 200 and "no tiene un formato que podamos leer y no se guardó nada" in r.text and 'role="alert"' in r.text
 
 
 def test_foto_con_haiku_falso_registra_lectura(web_ctx, monkeypatch):
@@ -76,7 +76,7 @@ def test_tope_alcanzado(web_ctx, monkeypatch):
             inbody_haiku.registrar_lectura(db, uid)
         db.commit()
     r = _subir(cl, PNG, "foto.png")
-    assert "lecturas con IA de este mes" in r.text and not llamadas
+    assert "lecturas de fotos de este mes" in r.text and not llamadas
 
 
 def test_sin_llave(web_ctx, monkeypatch):

@@ -80,11 +80,12 @@ def test_pdf_usa_bloque_document():
 def test_respuesta_rota_o_error_da_vacio():
     assert h.leer_imagen(_s(), b"x", "jpeg", _cliente("no es json")) == {}
     assert h.leer_imagen(_s(), b"x", "jpeg", _cliente("[1,2]")) == {}
-    assert h.leer_imagen(_s(), b"x", "jpeg", _cliente("{}", estado=500)) == {}
+    assert h.leer_imagen(_s(), b"x", "jpeg", _cliente("{}", estado=500)) == {"_fallo": True}
+    assert h.leer_imagen(_s(), b"x", "jpeg", _cliente("{}", estado=400)) == {}   # the file was refused
 
     def boom(req):
         raise httpx.ConnectError("x")
-    assert h.leer_imagen(_s(), b"x", "jpeg", httpx.Client(transport=httpx.MockTransport(boom))) == {}
+    assert h.leer_imagen(_s(), b"x", "jpeg", httpx.Client(transport=httpx.MockTransport(boom))) == {"_fallo": True}
 
 
 def test_sin_llave_no_llama():

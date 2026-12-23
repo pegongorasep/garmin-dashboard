@@ -164,7 +164,7 @@ def test_vista_previa_avisa_datos_nuevos(web_ctx):
     enc = "Date,Measurement device.,Weight(kg),Skeletal Muscle Mass(kg),Percent Body Fat(%)"
     csv = (enc + ",Metabolic Age\n20261101080000,Zzz 9,80,35,20,31\n20261108080000,Zzz 9,79,35.2,19.5,30\n").encode()
     r = cl.post("/cuerpo/subir", data={"csrf": csrf_de(cl.get("/cuerpo").text)}, files={"archivo": ("h.csv", csv)})
-    assert "2 nuevas" in r.text and "le avisamos al equipo de los datos nuevos" in r.text and "<td>Zzz 9</td>" in r.text
+    assert "2 nuevas" in r.text and "Ya le avisamos al equipo" in r.text and "<td>Zzz 9</td>" in r.text
     ok = cl.post("/cuerpo/subir", data={"csrf": csrf_de(cl.get("/cuerpo").text)},
                  files={"archivo": ("h.csv", (enc + "\n20261101080000,570,80,35,20\n20261108080000,570,79,35.2,19.5\n").encode())})
     assert "2 nuevas" in ok.text and "datos nuevos" not in ok.text and "<td>InBody 570</td>" in ok.text

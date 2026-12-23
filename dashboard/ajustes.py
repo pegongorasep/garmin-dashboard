@@ -315,21 +315,19 @@ def normalizar_config(crudo: dict) -> dict:
         "caminatas": caminatas, "variada": variada,
         "plan_semanas": int(corrida.get("semanas", 12)), "base_min": base, "pruebas": pruebas,
         "categorias": categorias, "dias_pierna": pierna,
-        "inbody": bool(cfg.get("inbody", True)),
         "tipos_con_detalle": umbrales["run_types"] + [t for c in categorias if c["id"] not in SIEMPRE for t in c["tipos"]],
     }
 
 
-def crudo_desde_respuestas(inicio: str, edad=None, fc_max=None, zona=ZONA_DEFAULT, pierna=(), titulo="Mi entreno", inbody=False) -> dict:
+def crudo_desde_respuestas(inicio: str, edad=None, fc_max=None, zona=ZONA_DEFAULT, pierna=(), titulo="Mi entreno") -> dict:
     """`config.yaml` crudo de una persona nueva (lo usa el asistente del plan, `web/plan_nuevo.py`): perfil, inicio, 12 semanas de
-    arranque (el plan v6 las reemplaza al guardar), días de pierna e InBody."""
+    arranque (el plan v6 las reemplaza al guardar) y días de pierna."""
     perfil = {"titulo": (str(titulo).strip() or "Mi entreno")[:60], "zona_horaria": zona}
     if edad:
         perfil["edad"] = edad
     if fc_max:
         perfil["fc_max"] = fc_max
-    return {"perfil": perfil, "corrida": {"inicio": str(inicio), "semanas": 12}, "actividades": {"dias_pierna": list(pierna)},
-            "inbody": bool(inbody)}
+    return {"perfil": perfil, "corrida": {"inicio": str(inicio), "semanas": 12}, "actividades": {"dias_pierna": list(pierna)}}
 
 
 def _idioma(v) -> str | None:

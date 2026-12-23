@@ -281,8 +281,6 @@ def test_ajustes_de_pedro_sin_tocar_no_cambian_nada(web_ctx):
         u = db.get(Usuario, uid)
         v = aw.valores_form(pedro, u)
     general = {"csrf": tok(cl), "titulo": v["titulo"], "zona": v["zona"], "sensor": v["sensor"]}
-    if v["inbody"]:
-        general["inbody"] = "on"
     r = cl.post("/ajustes", data=general)
     assert r.status_code == 303 and "ok=sin" in r.headers["location"], r.text[:500]
     assert crudo(web_ctx, uid) == pedro

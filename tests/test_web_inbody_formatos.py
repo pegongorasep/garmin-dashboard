@@ -27,7 +27,7 @@ def _admin_correos(ctx):
 def test_upsert_veces_aviso_y_sin_valores(web_ctx):
     uid, cl = nuevo(web_ctx)
     r = _subir(cl)
-    assert r.status_code == 200 and "Guardamos lo que reconocimos; le avisamos al equipo de los datos nuevos." in r.text
+    assert r.status_code == 200 and "Tu hoja trae datos que todavía no conocemos y esos no se guardan. Ya le avisamos al equipo." in r.text
     assert 'value="80.5"' in r.text   # lo que el catálogo entiende, precargado
     _subir(cl)
     with web_ctx.sesiones() as db:
@@ -86,7 +86,7 @@ def test_foto_con_datos_nuevos_anota_solo_nombres(web_ctx, monkeypatch):
     leido = h._validar({"modelo": "InBody770", "peso_kg": 80.5, "pgc": 20, "mme_kg": 35, "desconocidos": ["Edad metabólica: 33"]})
     monkeypatch.setattr(h, "leer_imagen", lambda s, d, t, cliente=None: dict(leido))
     r = _subir(cl, PNG, "f.png")
-    assert "datos nuevos" in r.text and len(_admin_correos(web_ctx)) == 1
+    assert "todavía no conocemos" in r.text and len(_admin_correos(web_ctx)) == 1
     with web_ctx.sesiones() as db:
         f = db.query(FormatoVisto).one()
         assert (f.tipo, f.modelo_leido, f.encabezados) == ("foto", "InBody 770", ["Edad metabólica"])

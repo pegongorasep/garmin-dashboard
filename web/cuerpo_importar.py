@@ -44,7 +44,9 @@ def preparar(filas, guardadas: list[dict], bascula_lote=None) -> dict:
     Filas sin peso, grasa y músculo, sin fecha válida o de una fecha guardada con mejor origen (csv > foto > manual), se omiten; dos del mismo día: queda la de hora más tardía."""
     previas = {m["fecha"]: m for m in guardadas}
     out, candidatas = [], {}
-    filas = (filas if isinstance(filas, list) else [])[:MAX_FILAS]
+    filas = filas if isinstance(filas, list) else []
+    extra_rows = max(0, len(filas) - MAX_FILAS)
+    filas = filas[:MAX_FILAS]
     del_archivo, del_lote = bascula_del_archivo(filas), basculas.etiqueta(bascula_lote)
     for i, fila in enumerate(filas):
         info = {"med": None, "fecha": str(fila.get("fecha", "")) if isinstance(fila, dict) else "", "hora": "", "estado": OMITE,
@@ -87,7 +89,7 @@ def preparar(filas, guardadas: list[dict], bascula_lote=None) -> dict:
         if info["estado"] == REEMPLAZA:
             reemplazan.append(info["fecha"])
     return {"filas": sorted(out, key=lambda x: (x["fecha"], x["hora"])), "lote": lote, "reemplazan": reemplazan,
-            "nuevas": len(lote) - len(reemplazan), "falta_bascula": any(not m.get("bascula") for m in lote),
+            "nuevas": len(lote) - len(reemplazan), "omitidas": len(out) - len(lote), "sobran": extra_rows, "falta_bascula": any(not m.get("bascula") for m in lote),
             "sugerencias": cf.sugerencias(guardadas), "dias_repetidos": any(x["motivo"] == "mismo_dia" for x in out)}
 
 

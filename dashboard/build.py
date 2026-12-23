@@ -237,7 +237,7 @@ def _build(data: dict, plan: dict, config: dict, ahora: datetime) -> dict:
         "semanas_hoy": semanas_hoy, "semana_hoy_idx": semana_hoy_idx,
         **({"semana_libre": libres[-1], "semanas_libres": libres} if libres else {}),
         "racha": racha_json,
-        "celebraciones": celebraciones(hoy, semanas_hoy, data.get("inbody") if config.get("inbody", True) else None,
+        "celebraciones": celebraciones(hoy, semanas_hoy, data.get("inbody"),
                                        corridas_l, carreras_json, plan["start"]),
         **({"cuenta_regresiva": cr} if (cr := cuenta_regresiva(hoy, config, carreras_json, semanas_hoy, semana_hoy_idx)) else {}),
         "plan": {"inicio": plan["start"], "semana_actual": n, "semanas_repetidas": repetidas,
@@ -262,7 +262,7 @@ def _build(data: dict, plan: dict, config: dict, ahora: datetime) -> dict:
                                             for i in semanal.serie_semanas(hoy, plan, config)],
                      "numeros": build_numeros(hoy, filas, mejora["modo"], claves_p),
                      "dias": build_days(hoy, data)},
-        "composicion": m_inbody.composicion(data.get("inbody") if config.get("inbody", True) else None),
+        "composicion": m_inbody.composicion(data.get("inbody")),
         "ui": {**build_ui(config, plan, categorias_presentes(config, data)), "zonas_origen": zonas_origen, "pedir_nacimiento": m_zonas.pedir_nacimiento(config, reloj, zonas_g, zonas_p),
                **({"sugerir_fc_max": {"valor": sug_fc_max}} if (sug_fc_max := m_zonas.sugerir_fc_max(config, data["activities"], data["details"], hoy, reloj, zonas_g)) else {}),
                "avisos": huellas_avisos(

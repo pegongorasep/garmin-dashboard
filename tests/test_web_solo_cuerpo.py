@@ -46,7 +46,7 @@ def test_sin_copia_ni_ajustes_tiene_config_de_fabrica_sin_plan(web_ctx):
     assert d["ui"]["sin_plan"] is True
 
 
-def test_cuerpo_nuevo_segun_inbody_activo(web_ctx):
+def test_cuerpo_nuevo_siempre(web_ctx):
     from web.calculo import config_de
     uid, cl = nuevo(web_ctx)
     with web_ctx.sesiones() as db:
@@ -54,7 +54,7 @@ def test_cuerpo_nuevo_segun_inbody_activo(web_ctx):
     assert cl.get("/data.json").json()["ui"]["cuerpo_nuevo"] == "/cuerpo/nuevo"
 
 
-def test_cuerpo_nuevo_sin_inbody_no_hay_boton(web_ctx):
+def test_cuerpo_nuevo_aunque_quede_el_interruptor_viejo_apagado(web_ctx):
     import copy
     from ayudas import CONFIG
     from web.calculo import config_de
@@ -63,7 +63,7 @@ def test_cuerpo_nuevo_sin_inbody_no_hay_boton(web_ctx):
     with web_ctx.sesiones() as db:
         db.add(Ajustes(usuario_id=uid, config={**copy.deepcopy(CONFIG), "inbody": False}))
         db.commit()
-        assert config_de(db, db.get(Usuario, uid)).get("cuerpo_nuevo") is None
+        assert config_de(db, db.get(Usuario, uid))["cuerpo_nuevo"] == "/cuerpo/nuevo"
 
 
 def test_migracion_0019_pasa_solo_cuerpo_a_sin_plan(tmp_path):

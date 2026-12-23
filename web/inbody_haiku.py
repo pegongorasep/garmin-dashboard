@@ -1,6 +1,6 @@
 """Lectura de la hoja de InBody (foto o PDF sin texto) con Claude Haiku, por HTTP con httpx (sin SDK).
 
-`leer_imagen` nunca lanza (devuelve {} si falla o no hay llave) y nunca registra el contenido ni lo leído.
+`leer_imagen` nunca lanza (devuelve {} si no pudo leer o no hay llave, {"_fallo": True} si el servicio no respondió) y nunca registra el contenido ni lo leído.
 Hace una sola llamada de red (hasta 45 s; cuenta como una lectura): quien la llame debe hacer `db.commit()` ANTES (suelta la conexión; regla de AGENTS.md)
 y después `registrar_lectura` + commit. El tope mensual (`LECTURAS_HAIKU_MES`) lo revisa quien llama con `lecturas_del_mes`.
 """
@@ -225,6 +225,13 @@ def _bloque(datos: bytes, tipo: str) -> dict:
                        "data": base64.b64encode(datos).decode()}}
 
 
+BAD_FILE_STATUS = (400, 413)   # the file itself was refused; any other error is the service, and trying again may work
+
+
+class ServiceDown(Exception):
+    """The reading service did not answer (already logged)."""
+
+
 def _preguntar(c, llave: str, bloque: dict) -> str | None:
     # Haiku 5.5 piensa por defecto y eso se come `max_tokens` (el JSON llegaba cortado): aquí solo se transcribe.
     cuerpo = {"model": MODELO, "max_tokens": MAX_TOKENS, "thinking": {"type": "disabled"},
@@ -233,7 +240,9 @@ def _preguntar(c, llave: str, bloque: dict) -> str | None:
     r = c.post(URL, json=cuerpo, headers=cabeceras, timeout=ESPERA_S)
     if r.status_code != 200:
         _anotar(status=r.status_code)
-        return None
+        if r.status_code in BAD_FILE_STATUS:
+            return None
+        raise ServiceDown()
     resp = r.json()
     texto = "".join(b.get("text", "") for b in resp.get("content", []) if b.get("type") == "text")
     uso = resp.get("usage") or {}
@@ -269,13 +278,18 @@ def leer_imagen(settings, datos: bytes, tipo: str, cliente=None) -> dict:
     """`tipo` = 'png' | 'jpeg' | 'webp' | 'pdf' (de `inbody_lectura.detectar_tipo`). Una sola pasada = una lectura. Devuelve
     claves del catálogo, `rangos`, `pct`, `estimados`, `escalas`, `historial`, `desconocidos` (nombres de datos que el catálogo
     no tiene), fecha, hora y `bascula` (etiqueta del modelo, solo si se ve). `cliente`: un `httpx.Client` (en pruebas, con
-    MockTransport). {} si no hay llave, el tipo no sirve o la llamada falla."""
+    MockTransport). {} si no hay llave, el tipo no sirve o no se pudo leer; {"_fallo": True} si el servicio no respondió."""
     llave = getattr(settings, "anthropic_api_key", "")
     if not llave or not datos or (tipo != "pdf" and tipo not in TIPOS):
         return {}
     c = cliente or httpx.Client()
     try:
         return _validar(_json_de(_preguntar(c, llave, _bloque(datos, tipo)) or ""))
+    except ServiceDown:
+        return {"_fallo": True}
+    except httpx.HTTPError as ex:
+        _anotar(error=type(ex).__name__)
+        return {"_fallo": True}
     except Exception as ex:
         _anotar(error=type(ex).__name__)
         return {}

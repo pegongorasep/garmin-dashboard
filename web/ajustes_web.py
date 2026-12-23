@@ -2,6 +2,7 @@
 Cada ruta existe para uno mismo (`/ajustes`) y para el atleta de un coach (`/a/<id>/ajustes`); `resolver` decide con
 `puede_editar` y responde 404 si no hay acceso (no confirma que exista)."""
 import copy
+from collections import Counter
 from datetime import date
 from zoneinfo import ZoneInfo
 
@@ -26,7 +27,7 @@ from .onboarding import ZONAS
 from .atleta import crudo_de, prefijo, resolver
 
 ETIQUETAS = {"titulo": "el título", "timezone": "la zona horaria", "edad": "la edad", "max_hr": "la FC máxima",
-             "sensor": "el sensor", "inbody": "InBody"}
+             "sensor": "el sensor"}
 # Dónde mostrar un error de `normalizar_config`: (fragmento del mensaje, campo del formulario)
 ERROR_CAMPO = [("zona", "zona"), ("fc_max", "fc_max"), ("edad", "edad"), ("sensor", "sensor")]
 
@@ -37,7 +38,7 @@ def valores_form(crudo: dict, atleta: Usuario) -> dict:
     perfil = crudo.get("perfil") or {}
     cfg = normalizar_config({**crudo, "perfil": {**perfil, "sensor": perfil.get("sensor") or atleta.sensor or "banda"}})
     return {"titulo": perfil.get("titulo", "Mi entreno"), "zona": perfil.get("zona_horaria", ZONA_DEFAULT),
-            "edad": perfil.get("edad") or "", "fc_max": perfil.get("fc_max") or "", "sensor": cfg["sensor"], "inbody": cfg["inbody"]}
+            "edad": perfil.get("edad") or "", "fc_max": perfil.get("fc_max") or "", "sensor": cfg["sensor"]}
 
 
 def _entero(f, campo: str, nombre: str, vacio_ok: bool = False):
@@ -70,7 +71,6 @@ def crudo_general(crudo: dict, f) -> dict:
         raise ErrorT("err.sensor", "sensor")
     perfil["sensor"] = sensor
     # las categorías de actividad ya no se eligen (se usan todas); las propias de configs viejas se conservan tal cual
-    nuevo["inbody"] = f.get("inbody") == "on"
     return nuevo
 
 
@@ -204,8 +204,6 @@ def guardar_ajustes(request: Request, form, usuario, db, atleta_id):
         return RedirectResponse("/bienvenida" if primer_inicio.tiene_tubo(db, atleta) else "/ajustes", 303)
     pref = prefijo(usuario, atleta)
     valores = {k: form.get(k, "") for k in form.keys()}
-    for k in ("inbody",):
-        valores[k] = form.get(k) == "on"
     try:
         nuevo = crudo_general(crudo, form)
         cambios_txt = diferencias(crudo, nuevo)
@@ -337,8 +335,7 @@ def _cargar(db, atleta):
 
 
 def ctx(db, usuario, atleta, **extra):
-    crudo = crudo_de(db, atleta) or {}
-    return {"atleta": atleta, "pref": prefijo(usuario, atleta), "inbody_activo": (crudo.get("inbody", True)), **extra}
+    return {"atleta": atleta, "pref": prefijo(usuario, atleta), **extra}
 
 
 def ctx_form(db, usuario, atleta, med, origen, orig=None, **extra):
@@ -348,6 +345,11 @@ def ctx_form(db, usuario, atleta, med, origen, orig=None, **extra):
                mas_abierto=cf.hay_mas(med), basculas=cf.sugerencias(_cargar(db, atleta)), **extra)
 
 
+def _count_param(request, name: str) -> int | None:
+    value = request.query_params.get(name) or ""
+    return int(value) if value.isascii() and value.isdigit() and len(value) <= 4 else None
+
+
 def lista(request, usuario, db, atleta_id):
     atleta, redir = resolver(db, usuario, atleta_id)
     if redir:
@@ -355,7 +357,7 @@ def lista(request, usuario, db, atleta_id):
     meds = sorted(_cargar(db, atleta), key=lambda x: x["fecha"], reverse=True)
     completas = lambda x: all(x.get(k) is not None for k in ("peso_kg", "mme_kg", "pgc"))  # noqa: E731
     return render(request, "cuerpo.html", meds=meds, completas=completas, ok=request.query_params.get("ok"),
-                  **ctx(db, usuario, atleta))
+                  importadas=_count_param(request, "n"), **ctx(db, usuario, atleta))
 
 
 def formulario_get(request, usuario, db, atleta_id, fecha=None):
@@ -427,6 +429,18 @@ def _con_formato(campos: dict, tipo: str, desconocidos) -> dict:
     return {**campos, "_formato": {"tipo": tipo, "modelo": campos.get("bascula"), "desconocidos": desconocidos}}
 
 
+def _has_values(fields: dict) -> bool:
+    """True if a reading brings at least one measured value (a date, an hour or the scale alone do not count)."""
+    return any(k not in cf.META and not k.startswith("_") and k != "historial" for k in fields)
+
+
+def _skipped_text(t, plan: dict) -> str:
+    """«N de M mediciones no se pueden usar (why: how many…)» for a file whose rows do not reach the preview."""
+    reasons = Counter(row["motivo"] for row in plan["filas"] if row["motivo"])
+    detail = "; ".join(f"{t('cimp.m_' + reason)}: {n}" for reason, n in reasons.items())
+    return t("cuerpo.subir_omitidas", n=plan["omitidas"], total=len(plan["filas"]), detalle=detail)
+
+
 def _leer_hoja(request, db, atleta, archivo) -> tuple[dict, str | None, list]:
     """Lee la hoja subida (nunca se guarda). Devuelve (campos, clave i18n del aviso o None). Sin Haiku si hay peso de Excel/PDF.
     Los campos traen `origen`: csv (CSV/Excel) o foto (PDF/imagen). La lectura puede traer `bascula` (etiqueta) y, si hay datos
@@ -457,15 +471,18 @@ def _leer_hoja(request, db, atleta, archivo) -> tuple[dict, str | None, list]:
                               il.desconocidos_excel(datos) if tipo == "xlsx" else il.desconocidos_csv(datos))
     if campos.get("peso_kg") is not None:
         return {**campos, "origen": origen}, None, filas
+    if tipo in ("xlsx", "csv"):   # Haiku solo lee fotos y PDF: no gasta una lectura del tope
+        # sin peso en la más nueva: las demás filas pueden servir, así que viajan igual
+        return ({**campos, "origen": origen}, None, filas) if _has_values(campos) or filas else (campos, "cuerpo.subir_tabla", [])
     s = request.app.state.settings
     if not s.anthropic_api_key:
         return campos, "cuerpo.subir_sin_ia", []
     if inbody_haiku.lecturas_del_mes(db, atleta.id) >= inbody_haiku.LECTURAS_HAIKU_MES:
         return campos, "cuerpo.subir_tope", []
-    if tipo in ("xlsx", "csv"):   # Haiku solo lee fotos y PDF: no gasta una lectura del tope
-        return campos, None, []
     db.commit()   # suelta la conexión antes de la llamada de red
     leido = inbody_haiku.leer_imagen(s, datos, tipo)
+    if leido.pop("_fallo", False):   # no gasta una lectura del tope: la persona va a volver a intentar
+        return campos, "cuerpo.subir_fallo", []
     inbody_haiku.registrar_lectura(db, atleta.id)
     db.commit()
     leido = _con_formato(leido, "foto", leido.pop("desconocidos", None))
@@ -512,7 +529,7 @@ def subir(request, form, usuario, db, atleta_id):
         return render(request, "cuerpo.html", status=400, error=t(clave), ok=None,
                       meds=sorted(meds, key=lambda x: x["fecha"], reverse=True),
                       completas=lambda x: all(x.get(k) is not None for k in ("peso_kg", "mme_kg", "pgc")), **ctx(db, usuario, atleta))
-    pendiente, formato = None, campos.get("_formato")
+    pendiente, formato, skipped = None, campos.get("_formato"), ""
     if formato:   # datos que el catálogo no conoce: se anotan sus nombres (nunca valores) y se avisa al equipo, sin bloquear
         pendiente = formatos.registrar(db, atleta, formato["tipo"], formato["modelo"], formato["desconocidos"])
     if not orig and not filas and campos.get("historial"):   # hoja con historial (570): la principal + las de la tabla
@@ -525,6 +542,7 @@ def subir(request, form, usuario, db, atleta_id):
                           no_reconocida=bool(formato), **ctx(db, usuario, atleta))
             formatos.avisar(request.app, db, pendiente)
             return resp
+        skipped = _skipped_text(t, plan) if plan["omitidas"] else ""
         validas = [f for f in filas if ci.fila_valida(f)]
         if len(plan["lote"]) == 1 and validas and not campos.get("historial"):   # una sola sirve: flujo de siempre con esa (no la más nueva a secas)
             from . import inbody_lectura as il
@@ -537,19 +555,26 @@ def subir(request, form, usuario, db, atleta_id):
     else:
         med["fecha"] = fecha_leida or date.today().isoformat()
     origen = cf.origen_de(campos.get("origen"))
-    if leido.get("peso_kg") is not None:
+    failed = not _has_values(leido)
+    if leido.get("peso_kg") is not None or (not failed and clave is None):
         guardada = previa or _por_fecha(meds, med["fecha"])   # editando se completa; como nueva con fecha repetida, se reemplaza
         aviso = _contado(t, cf.resumen_lectura(leido, cf.valores_form(guardada) if guardada else None, med))
+        missing = [t(f"ib.c.{k}") for k in cf.OBLIGATORIOS if med.get(k) in (None, "")]
+        if missing:
+            aviso += " " + t("cuerpo.subir_faltan", lista=", ".join(missing))
         aviso += " " + t("cuerpo.subir_revisa")
         if previa and fecha_leida and fecha_leida != orig:
             aviso += " " + t("cuerpo.subir_otra_fecha", leida=fecha_leida, editada=orig)
         elif not previa and any(x["fecha"] == med["fecha"] for x in meds):
             aviso += " " + t("cuerpo.subir_reemplaza", fecha=fecha_legible(request, med["fecha"]))
     else:
+        failed = True
         aviso = t(clave) if clave else t("cuerpo.subir_nada")
+    if skipped:
+        aviso += " " + skipped
     if formato:
         aviso += " " + t("cuerpo.subir_no_reconocida")
-    resp = render(request, "cuerpo_form.html", error=None, aviso_hoja=aviso,
+    resp = render(request, "cuerpo_form.html", error=None, aviso_hoja=aviso, hoja_fallo=failed,
                   **ctx_form(db, usuario, atleta, med, origen, orig))
     formatos.avisar(request.app, db, pendiente)
     return resp
@@ -574,7 +599,7 @@ def importar(request, form, usuario, db, atleta_id):
     n, m = len(plan["lote"]), len(plan["reemplazan"])
     desc = f"Importó {n} mediciones InBody" + (f" ({m} reemplazadas)" if m else "")
     cambios.aplicar_cambio(db, atleta, usuario, cambios.via_de(usuario, atleta), desc, {"inbody": ci.fusionar(meds, plan["lote"])})
-    return RedirectResponse(f"{prefijo(usuario, atleta)}/cuerpo?ok=importadas", 303)
+    return RedirectResponse(f"{prefijo(usuario, atleta)}/cuerpo?ok=importadas&n={n}", 303)
 
 
 def borrar(request, form, usuario, db, atleta_id, fecha):
