@@ -33,6 +33,7 @@ class FakeStore : SyncStore {
     override var rescanAll: Boolean = false
     override var rescanId: Int? = null
     override var syncConfig: SyncConfig = SyncConfig()
+    override var diagnosticId: Int? = null
     override var lastSuccess: Instant? = null
     override var lastError: String? = null
     override var lastReportedError: String? = null

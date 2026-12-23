@@ -48,6 +48,8 @@ interface SyncStore {
     var rescanId: Int?
     /** The last sync config the server sent (the compiled defaults until it does). */
     var syncConfig: SyncConfig
+    /** The last server diagnostic id obeyed (or seen on the first connection); null = none yet. */
+    var diagnosticId: Int?
     var lastSuccess: Instant?
     var lastError: String?
     var lastReportedError: String?
@@ -76,7 +78,7 @@ interface SyncStore {
         reportedPermissions = null
         sleepSent = false; sleepKinds = null; sleepSignature = null; sleepDiagnostic = null; sleepLastSuccess = null; sleepError = null
         connectionKey = null
-        token = null; tokenKinds = null; sentIds = emptyList(); rescanSince = null; rescanAll = false; rescanId = null; lastSuccess = null; lastError = null; lastReportedError = null
+        token = null; tokenKinds = null; sentIds = emptyList(); rescanSince = null; rescanAll = false; rescanId = null; diagnosticId = null; lastSuccess = null; lastError = null; lastReportedError = null
         connectedAt = null; origins = emptyList()
     }
 }
@@ -122,6 +124,9 @@ class SourceSync(
     private var rescanRequested = false
     /** [SyncStore.rescanAll] as this run found it: one that turns on meanwhile came from the version check and is still to be done. */
     private var fullRescanAtStart = false
+    /** The diagnostic id the server asked for during this run (or before it, learned by the version check); sent once the run is over. */
+    private var diagnosticWanted: Int? = null
+    private var sendingDiagnostic = false
 
     suspend fun run(): RunResult = lock.withLock { runLocked() }
 
@@ -155,6 +160,7 @@ class SourceSync(
         if (!store.connected) return RunResult.NotConnected
         if (!store.syncConfig.activa) return RunResult.Paused
         val previousError = store.lastError
+        store.syncConfig.diagnosticId?.let { observeDiagnostic(it, connecting = store.token == null) }
         var result = try {
             attempt(previousError)
         } catch (e: OtherAccountException) {
@@ -176,6 +182,7 @@ class SourceSync(
         if (outcome is RunResult.Failed) store.lastError = outcome.code
         if (outcome !is RunResult.OtherAccount) {
             try {
+                sendWantedDiagnostic()
                 sendPermissionsIfChanged()
             } catch (e: CancellationException) {
                 throw e
@@ -358,13 +365,35 @@ class SourceSync(
     private suspend fun send(body: JSONObject, connecting: Boolean = false): UploadResult {
         val r = uploader.upload(body)
         if (r is UploadResult.OtherAccount) throw OtherAccountException()
-        if (r is UploadResult.Ok) r.config?.takeIf { it.fromServer }?.let { store.syncConfig = it }
+        if (r is UploadResult.Ok) r.config?.takeIf { it.fromServer }?.let {
+            store.syncConfig = it
+            it.diagnosticId?.let { id -> observeDiagnostic(id, connecting) }
+        }
         if (r is UploadResult.Ok) r.rescan?.let { obey(it, connecting) }
         if (r is UploadResult.Ok) body.optJSONObject("diagnostico")?.getJSONArray("permisos")?.let { sent ->
             store.reportedPermissions = List(sent.length()) { sent.getString(it) }.joinToString(",")
         }
         if (r is UploadResult.Ok && r.notices.isNotEmpty()) notifier.show(r.notices)   // right away: a retry will not report them again
         return r
+    }
+
+    private fun observeDiagnostic(id: Int, connecting: Boolean) {
+        if (!sendingDiagnostic && DiagnosticRule.observe(store, id, connecting)) diagnosticWanted = id
+    }
+
+    /** The server asked for a diagnostic: one upload with no activities, reusing the usual builder. The id is kept only if it got through. */
+    private suspend fun sendWantedDiagnostic() {
+        val id = diagnosticWanted ?: return
+        diagnosticWanted = null
+        if (!hc.available()) return
+        val diag = diagnostic(hc.granted(), emptyList(), store.lastError, null)
+        sendingDiagnostic = true
+        try {
+            val sent = send(JSONObject().put("fuente", "hc").put("actividades", JSONArray()).put("diagnostico", JSONObject(diag)))
+            if (sent is UploadResult.Ok) store.diagnosticId = maxOf(store.diagnosticId ?: id, id)
+        } finally {
+            sendingDiagnostic = false
+        }
     }
 
     private fun obey(request: RescanRequest, connecting: Boolean) {

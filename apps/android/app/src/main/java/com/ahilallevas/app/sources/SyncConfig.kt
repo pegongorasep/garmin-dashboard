@@ -26,7 +26,7 @@ data class SyncConfig(
     /** The answer carried a `fuentes` object (false = old server or an answer without it: keep what was stored). */
     val fromServer: Boolean = false,
 ) {
-    /** The part that is kept between runs, in the same shape the server sends it. */
+    /** The part that is kept between runs, in the same shape the server sends it (the diagnostic id too: a version check may learn it, a run obeys it). */
     fun toJson(): JSONObject = JSONObject()
         .put("activa", activa)
         .put("max_dias_releer", maxRescanDays)
@@ -35,6 +35,7 @@ data class SyncConfig(
         .put("fc_min", minBpm)
         .put("fc_max", maxBpm)
         .put("extras", JSONArray(extras))
+        .apply { diagnosticId?.let { put("diagnostico", JSONObject().put("id", it)) } }
 
     companion object {
         const val DEFAULT_RESCAN_DAYS = 30
@@ -92,7 +93,25 @@ object VersionOrders {
         }
         if (config.fromServer) store.syncConfig = config
         if (!store.connected || store.token == null) return false
-        val start = config.rescan?.let { RescanRule.apply(store, it, now) } ?: false
+        var start = config.rescan?.let { RescanRule.apply(store, it, now) } ?: false
+        if (config.diagnosticId?.let { DiagnosticRule.observe(store, it, connecting = false) } == true) start = true
         return start && store.syncConfig.activa
+    }
+}
+
+/** The one rule for a server «send a diagnostic now» order: same shape as [RescanRule], shared by the upload answer and the version check. */
+object DiagnosticRule {
+    /**
+     * True = this id is higher than the one obeyed, the phone is connected and a diagnostic is due. The id is only stored by the sync, once
+     * the diagnostic went out. A first connection ([connecting] or no token yet) only remembers the id: there is nothing to report on.
+     */
+    fun observe(store: SyncStore, id: Int, connecting: Boolean): Boolean {
+        if (connecting || store.token == null) {
+            val seen = store.diagnosticId
+            if (seen == null || id > seen) store.diagnosticId = id
+            return false
+        }
+        val seen = store.diagnosticId
+        return seen == null || id > seen
     }
 }

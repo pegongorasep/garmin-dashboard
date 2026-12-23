@@ -114,8 +114,8 @@ class SyncConfigTest {
     }
 
     @Test fun theStoredFormReadsBackTheSameNumbers() {
-        val c = parse("""{"activa": false, "max_dias_releer": 45, "lote": 10, "cada_min": 360, "fc_min": 30, "fc_max": 220, "extras": ["a"]}""")
-        assertEquals(c.copy(rescan = null, diagnosticId = null), SyncConfig.parse(JSONObject().put("fuentes", c.toJson())))
+        val c = parse("""{"activa": false, "max_dias_releer": 45, "lote": 10, "cada_min": 360, "fc_min": 30, "fc_max": 220, "extras": ["a"], "diagnostico": {"id": 3}}""")
+        assertEquals(c.copy(rescan = null), SyncConfig.parse(JSONObject().put("fuentes", c.toJson())))
     }
 
     @Test fun theStoreAnswersCompiledDefaultsUntilTheServerSpeaks() {

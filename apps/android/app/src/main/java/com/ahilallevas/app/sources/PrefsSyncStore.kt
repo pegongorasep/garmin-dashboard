@@ -39,6 +39,9 @@ class PrefsSyncStore(context: Context) : SyncStore {
             SyncConfig()
         }
         set(v) = prefs.edit().putString("sync_config", v.toJson().toString()).apply()
+    override var diagnosticId: Int?
+        get() = if (prefs.contains("diagnostic_id")) prefs.getInt("diagnostic_id", 0) else null
+        set(v) = prefs.edit().apply { if (v == null) remove("diagnostic_id") else putInt("diagnostic_id", v) }.apply()
     override var lastSuccess: Instant?
         get() = instant("last_success")
         set(v) = putInstant("last_success", v)
