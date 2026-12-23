@@ -28,7 +28,7 @@ enum class ConnectStep {
     UNSUPPORTED,
     /** Health Connect is missing or old: a button to the Play Store. */
     INSTALL,
-    /** Explanation and the «Connect» button (also when the required permission was taken away). */
+    /** Explanation and the «Connect» button (also when every useful permission was taken away). */
     INTRO,
     /** Connected, but «read data in the background» is off: the phone would only sync with the app open. */
     NEEDS_BACKGROUND,
@@ -43,6 +43,17 @@ enum class OfferScreen {
     STEPS,
     /** Connected: «¡Listo!» + «Seguir». */
     DONE,
+}
+
+/** A row of the permissions list on the connected screen. */
+enum class PermissionGroup(val kinds: List<Kind>) {
+    WORKOUTS(listOf(Kind.SESSION, Kind.DISTANCE)),
+    HEART_RATE(listOf(Kind.HEART_RATE, Kind.RESTING)),
+    SLEEP(listOf(Kind.SLEEP)),
+    HRV(listOf(Kind.HRV)),
+    ;
+
+    fun missing(granted: Set<String>): Set<String> = kinds.map { it.permission }.filter { it !in granted }.toSet()
 }
 
 /** Which error to show in plain words (the text lives in the string resources). */
@@ -66,14 +77,20 @@ object ConnectModel {
         HcAvailability.UNAVAILABLE -> ConnectStep.UNSUPPORTED
         HcAvailability.UPDATE_REQUIRED -> ConnectStep.INSTALL
         HcAvailability.AVAILABLE -> when {
-            !connected || Kind.SESSION.permission !in granted -> ConnectStep.INTRO
+            !connected || !shouldConnect(granted) -> ConnectStep.INTRO
             Permissions.BACKGROUND !in granted -> ConnectStep.NEEDS_BACKGROUND
             else -> ConnectStep.CONNECTED
         }
     }
 
-    /** After the permission dialog: connect only when the one mandatory permission (exercise) was given. */
-    fun shouldConnect(granted: Set<String>): Boolean = Kind.SESSION.permission in granted
+    /** After the permission dialog: connect when there is something to sync (exercise, sleep or HRV). */
+    fun shouldConnect(granted: Set<String>): Boolean = granted.any { it in Permissions.USEFUL }
+
+    /**
+     * Health Connect stops showing its dialog after two denials and just returns: nothing of what was asked was
+     * given, so the app's page in Health Connect is the way.
+     */
+    fun shouldOpenSettings(asked: Set<String>, result: Set<String>): Boolean = asked.none { it in result }
 
     /** The first-start offer: once ever, only when there is something to connect and the person has not already. */
     fun shouldOffer(offered: Boolean, connected: Boolean, availability: HcAvailability): Boolean =
@@ -90,7 +107,7 @@ object ConnectModel {
         else -> OfferScreen.STEPS
     }
 
-    /** After the permission dialog: a denied mandatory permission goes back to the question. */
+    /** After the permission dialog: nothing useful granted goes back to the question. */
     fun wantsConnectAfter(granted: Set<String>, before: Boolean): Boolean = if (shouldConnect(granted)) before else false
 
     /** «No tengo»: the offer stays marked as shown and the screen closes (returns true = finish). */

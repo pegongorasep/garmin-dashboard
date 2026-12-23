@@ -7,8 +7,10 @@ import androidx.health.connect.client.changes.UpsertionChange
 import androidx.health.connect.client.records.DistanceRecord
 import androidx.health.connect.client.records.ExerciseSessionRecord
 import androidx.health.connect.client.records.HeartRateRecord
+import androidx.health.connect.client.records.HeartRateVariabilityRmssdRecord
 import androidx.health.connect.client.records.Record
 import androidx.health.connect.client.records.RestingHeartRateRecord
+import androidx.health.connect.client.records.SleepSessionRecord
 import androidx.health.connect.client.records.metadata.DataOrigin
 import androidx.health.connect.client.request.AggregateRequest
 import androidx.health.connect.client.request.ChangesTokenRequest
@@ -68,6 +70,15 @@ class HealthConnectSource(private val context: Context) : HcGateway {
         readAll(RestingHeartRateRecord::class, TimeRangeFilter.between(since, now), emptySet())
             .map { HcResting(it.time, it.zoneOffset, it.beatsPerMinute) }
 
+    override suspend fun sleepSessions(from: Instant, to: Instant): List<HcSleep> =
+        readAll(SleepSessionRecord::class, TimeRangeFilter.between(from, to), emptySet()).map { r ->
+            HcSleep(r.startTime, r.endTime, r.metadata.dataOrigin.packageName, r.stages.map { HcStage(it.stage, it.startTime, it.endTime) })
+        }
+
+    override suspend fun hrvSamples(from: Instant, to: Instant): List<HcHrv> =
+        readAll(HeartRateVariabilityRmssdRecord::class, TimeRangeFilter.between(from, to), emptySet())
+            .map { HcHrv(it.time, it.heartRateVariabilityMillis) }
+
     private suspend fun <T : Record> readAll(type: KClass<T>, range: TimeRangeFilter, origins: Set<DataOrigin>): List<T> {
         val all = mutableListOf<T>()
         var page: String? = null
@@ -88,6 +99,8 @@ class HealthConnectSource(private val context: Context) : HcGateway {
         Kind.DISTANCE -> DistanceRecord::class
         Kind.HEART_RATE -> HeartRateRecord::class
         Kind.RESTING -> RestingHeartRateRecord::class
+        Kind.SLEEP -> SleepSessionRecord::class
+        Kind.HRV -> HeartRateVariabilityRmssdRecord::class
     }
 
     companion object {

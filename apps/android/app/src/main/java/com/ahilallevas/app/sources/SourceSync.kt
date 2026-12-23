@@ -50,7 +50,18 @@ interface SyncStore {
     /** The first-start watch offer was shown for this account. Survives a plain disconnect; cleared on logout / other account. */
     var offered: Boolean
 
+    /** A sleep upload got a 2xx since the sleep or HRV permission was (re)granted: from then on the window is short. */
+    var sleepSent: Boolean
+    /** The sleep/HRV permissions seen on the last run. */
+    var sleepKinds: String?
+    var sleepSignature: String?
+    /** What the last delivered diagnostic said about sleep. */
+    var sleepDiagnostic: String?
+    var sleepLastSuccess: Instant?
+    var sleepError: String?
+
     fun reset() {
+        sleepSent = false; sleepKinds = null; sleepSignature = null; sleepDiagnostic = null; sleepLastSuccess = null; sleepError = null
         connectionKey = null
         token = null; tokenKinds = null; sentIds = emptyList(); rescanSince = null; lastSuccess = null; lastError = null; lastReportedError = null
         connectedAt = null; origins = emptyList()
@@ -64,12 +75,13 @@ sealed class RunResult {
     data class Failed(val code: String) : RunResult()
     /** The server said the key is of another account: the connection was dropped. */
     object OtherAccount : RunResult()
-    data class Done(val sent: Int, val deleted: Int, val resting: Int) : RunResult()
+    data class Done(val sent: Int, val deleted: Int, val resting: Int, val sleep: Boolean = false) : RunResult()
 }
 
 /**
  * One sync run (docs/PLAN_FUENTES.md, F4): read what changed in Health Connect since the stored token, convert it and upload.
  * The token only moves forward after every batch got a 2xx, so a failed run reads the same changes again (the server is idempotent).
+ * Workouts and sleep/HRV ([SleepSync]) each run when their own permission is there.
  */
 class SourceSync(
     private val hc: HcGateway,
@@ -79,7 +91,11 @@ class SourceSync(
     private val device: DeviceInfo,
     private val zone: () -> ZoneId = { ZoneId.systemDefault() },
     private val now: () -> Instant = { Instant.now() },
+    private val sleepUploader: Uploader? = null,
 ) {
+    /** The sleep part of this run, for the diagnostic. */
+    private class SleepRun(val stats: SleepStats, val signature: String, val error: String?, val changed: Boolean)
+
     private class Pending(
         val sessions: LinkedHashMap<String, HcSession> = LinkedHashMap(),
         val series: MutableList<HcChange.SeriesUpsert> = mutableListOf(),
@@ -107,9 +123,53 @@ class SourceSync(
     private suspend fun attempt(previousError: String?): RunResult {
         if (!hc.available()) return RunResult.Failed("hc_unavailable")
         val granted = hc.granted()
-        val kinds = Permissions.kindsOf(granted)
-        if (Kind.SESSION !in kinds) return RunResult.Failed("no_permission")
-        val background = Permissions.BACKGROUND in granted
+        if (granted.none { it in Permissions.USEFUL }) return RunResult.Failed("no_permission")
+        val sleep = syncSleep(granted)
+        var result: RunResult = if (Kind.SESSION.permission in granted) {
+            syncWorkouts(previousError, granted, sleep)
+        } else {
+            RunResult.Done(0, 0, 0)
+        }
+        if (result !is RunResult.Done) return result
+        if (sleep != null) {
+            reportSleep(granted, sleep)
+            result = result.copy(sleep = sleep.changed)
+        }
+        return result
+    }
+
+    private suspend fun syncSleep(granted: Set<String>): SleepRun? {
+        val kinds = Permissions.kindsOf(granted).filter { !it.inToken }.map { it.name }.sorted()
+        val before = store.sleepKinds?.split(",").orEmpty()
+        if (kinds.any { it !in before }) store.sleepSent = false   // newly granted: read the whole history again
+        store.sleepKinds = kinds.joinToString(",")
+        val uploader = sleepUploader
+        if (kinds.isEmpty() || uploader == null) {
+            store.sleepError = null
+            return null
+        }
+        val out = SleepSync(hc, store, uploader, zone, now).run(granted)
+        if (out.otherAccount) throw OtherAccountException()
+        val stats = out.stats ?: SleepStats(0, emptyList(), emptyList(), 0)
+        val apps = stats.origins.map { it.substringBeforeLast(':') }.sorted()
+        val signature = listOf(granted.sorted(), stats.types, apps, store.sleepError).joinToString("|")
+        return SleepRun(stats, signature, store.sleepError, out.changed)
+    }
+
+    /** A diagnostic on its own when what it says about sleep changed and no workout upload carried it. */
+    private suspend fun reportSleep(granted: Set<String>, sleep: SleepRun) {
+        if (store.sleepDiagnostic == sleep.signature) return
+        val diag = diagnostic(granted, emptyList(), store.lastError, sleep)
+        if (send(JSONObject().put("fuente", "hc").put("diagnostico", JSONObject(diag))) is UploadResult.Ok) {
+            store.sleepDiagnostic = sleep.signature
+        }
+    }
+
+    private fun diagnostic(granted: Set<String>, activities: List<StdActivity>, error: String?, sleep: SleepRun?) =
+        Diagnostics.build(device, granted, Permissions.BACKGROUND in granted, activities, error ?: sleep?.error, sleep?.stats)
+
+    private suspend fun syncWorkouts(previousError: String?, granted: Set<String>, sleep: SleepRun?): RunResult {
+        val kinds = Permissions.kindsOf(granted).filter { it.inToken }.toSet()
         val t = now()
         val kindsKey = kinds.map { it.name }.sorted().joinToString(",")
         val stored = store.token
@@ -118,8 +178,9 @@ class SourceSync(
             store.tokenKinds = kindsKey
             store.lastSuccess = t
             store.rescanSince = null
-            val diag = Diagnostics.build(device, granted, background, emptyList(), previousError)
-            send(JSONObject().put("fuente", "hc").put("diagnostico", JSONObject(diag)))
+            val diag = diagnostic(granted, emptyList(), previousError, sleep)
+            val r = send(JSONObject().put("fuente", "hc").put("diagnostico", JSONObject(diag)))
+            if (r is UploadResult.Ok) store.sleepDiagnostic = sleep?.signature
             return RunResult.Done(0, 0, 0)
         }
         var token: String = stored
@@ -167,7 +228,7 @@ class SourceSync(
             finish(token, emptyList(), emptyList())
             return RunResult.Done(0, 0, 0)
         }
-        val diag = Diagnostics.build(device, granted, background, activities, previousError)
+        val diag = diagnostic(granted, activities, previousError, sleep)
         var uploaded = emptyList<StdActivity>()
         var first = true
         val chunks = activities.chunked(BATCH).ifEmpty { listOf(emptyList()) }
@@ -198,6 +259,7 @@ class SourceSync(
             }
         }
         store.lastReportedError = store.lastError ?: previousError
+        store.sleepDiagnostic = sleep?.signature
         finish(token, uploaded, deleted)
         return RunResult.Done(uploaded.size, deleted.size, resting.size)
     }
@@ -230,13 +292,13 @@ class SourceSync(
         if (store.lastError != null && store.lastError == store.lastReportedError) store.lastError = null
     }
 
-    private fun errorCode(e: Exception): String = when (e) {
-        is SecurityException -> "security"
-        is java.io.IOException -> "io"
-        else -> e.javaClass.simpleName.take(40).ifEmpty { "error" }
-    }
-
     companion object {
+        fun errorCode(e: Exception): String = when (e) {
+            is SecurityException -> "security"
+            is java.io.IOException -> "io"
+            else -> e.javaClass.simpleName.take(40).ifEmpty { "error" }
+        }
+
         const val BATCH = 20
         const val MAX_PAGES = 50
         const val MAX_RESCAN_DAYS = 30L

@@ -152,10 +152,17 @@ class ApiApp(private val base: String, private val transporte: Transporte) {
      * Standard activity batch (`POST /api/app/actividades`, web/sources/standard.py); cookie `sesion` in the transport.
      * Tells apart what a retry can fix (network, 429, 5xx, expired session) from a refused body (422, 413...).
      */
-    fun subirActividades(cuerpo: JSONObject, conexion: String? = null): SubidaActividades {
+    fun subirActividades(cuerpo: JSONObject, conexion: String? = null): SubidaActividades =
+        subirDeFuente("/api/app/actividades", cuerpo, conexion)
+
+    /** Sleep intervals and HRV samples of a window (`POST /api/app/sueno`): same session, key and errors as the activities. */
+    fun subirSueno(cuerpo: JSONObject, conexion: String? = null): SubidaActividades =
+        subirDeFuente("/api/app/sueno", cuerpo, conexion)
+
+    private fun subirDeFuente(ruta: String, cuerpo: JSONObject, conexion: String?): SubidaActividades {
         val r = try {
             transporte.enviar(
-                "POST", base.trimEnd('/') + "/api/app/actividades", cuerpo.toString(),
+                "POST", base.trimEnd('/') + ruta, cuerpo.toString(),
                 if (conexion == null) emptyMap() else mapOf(HEADER_CONEXION to conexion),
             )
         } catch (e: java.io.IOException) {

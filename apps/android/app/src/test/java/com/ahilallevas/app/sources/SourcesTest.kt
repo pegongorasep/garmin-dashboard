@@ -37,6 +37,12 @@ class FakeStore : SyncStore {
     override var origins: List<String> = emptyList()
     override var connectionKey: String? = null
     override var offered: Boolean = false
+    override var sleepSent: Boolean = false
+    override var sleepKinds: String? = null
+    override var sleepSignature: String? = null
+    override var sleepDiagnostic: String? = null
+    override var sleepLastSuccess: Instant? = null
+    override var sleepError: String? = null
 }
 
 class FakeHc : HcGateway {
@@ -59,6 +65,16 @@ class FakeHc : HcGateway {
     override suspend fun sessionsOverlapping(origin: String, from: Instant, to: Instant) = overlapping
     override suspend fun sessionsModifiedSince(since: Instant, now: Instant): List<HcSession> { modifiedAsked = since; return modified }
     override suspend fun restingSince(since: Instant, now: Instant) = resting
+    var sleep: List<HcSleep> = emptyList()
+    var hrv: List<HcHrv> = emptyList()
+    var sleepError: Exception? = null
+    var sleepAsked: Instant? = null
+    override suspend fun sleepSessions(from: Instant, to: Instant): List<HcSleep> {
+        sleepError?.let { throw it }
+        sleepAsked = from
+        return sleep
+    }
+    override suspend fun hrvSamples(from: Instant, to: Instant): List<HcHrv> { sleepAsked = from; return hrv }
 }
 
 class ConverterTest {

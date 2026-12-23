@@ -96,12 +96,20 @@
 
     <!-- Connect your watch (F4b) -->
     <string name="fuentes_titulo">Conecta tu reloj</string>
-    <string name="fuentes_intro">Ahí la Llevas puede traer tus entrenos del reloj sin que hagas nada. Los lee de Health Connect, donde tu reloj (Garmin, Samsung, Pixel Watch…) los deja.</string>
+    <string name="fuentes_intro">Ahí la Llevas puede traer tus entrenos y tu sueño del reloj sin que hagas nada. Los lee de Health Connect, donde tu reloj (Garmin, Samsung, Pixel Watch…) los deja.</string>
     <string name="fuentes_leemos_t">Qué leemos</string>
     <string name="fuentes_leemos_1">Tus entrenos: correr, caminar y otros</string>
     <string name="fuentes_leemos_2">La distancia de cada entreno</string>
     <string name="fuentes_leemos_3">Tu frecuencia cardiaca, también en reposo</string>
-    <string name="fuentes_leemos_solo">Solo desde que conectas: no leemos tu historial. Nada más: ni pasos, ni sueño, ni ubicación.</string>
+    <string name="fuentes_leemos_4">Tus horas y etapas de sueño, y tu HRV</string>
+    <string name="fuentes_permisos_t">Permisos</string>
+    <string name="fuentes_permisos_texto">Lo mejor es dar todos. Con los que des, con esos trabajamos.</string>
+    <string name="fuentes_dar_permiso">Dar permiso</string>
+    <string name="fuentes_grupo_entrenos">Entrenos</string>
+    <string name="fuentes_grupo_pulso">Frecuencia cardiaca</string>
+    <string name="fuentes_grupo_sueno">Sueño</string>
+    <string name="fuentes_grupo_hrv">HRV</string>
+    <string name="fuentes_leemos_solo">Los entrenos, solo desde que conectas; el sueño y el HRV, también los últimos 30 días. Nada más: ni pasos, ni ubicación. Lo mejor es dar todos los permisos.</string>
     <string name="fuentes_conectar">Conectar</string>
     <string name="fuentes_pregunta_t">¿Tienes un reloj inteligente?</string>
     <string name="fuentes_pregunta_texto">Si usas uno (Garmin, Samsung, Pixel Watch...), puedes traer tus entrenos a la app. Si no, entras directo.</string>
@@ -113,7 +121,7 @@
     <string name="fuentes_conectando">Conectando…</string>
     <string name="fuentes_err_conectar">No pudimos conectar ahora. Revisa tu internet e inténtalo de nuevo.</string>
     <string name="fuentes_ahora_no">Ahora no</string>
-    <string name="fuentes_permiso_falta">Hace falta el permiso de entrenos para traerlos. Puedes intentarlo de nuevo.</string>
+    <string name="fuentes_permiso_falta">Hace falta al menos el permiso de entrenos, sueño o HRV. Lo mejor es dar todos. Puedes intentarlo de nuevo.</string>
     <string name="fuentes_sin_soporte">Este teléfono no tiene Health Connect, así que aquí no se puede conectar un reloj.</string>
     <string name="fuentes_instalar_texto">Para conectar tu reloj necesitas Health Connect, de Google. Instálalo o actualízalo desde Google Play.</string>
     <string name="fuentes_instalar">Abrir Google Play</string>
@@ -135,7 +143,7 @@
     <string name="fuentes_err_sesion">tu sesión venció; abre la app de nuevo</string>
     <string name="fuentes_err_limite">demasiados envíos seguidos; se reintenta solo</string>
     <string name="fuentes_err_servidor">el servidor tuvo un problema; se reintenta solo</string>
-    <string name="fuentes_err_rechazado">el servidor no aceptó un entreno</string>
+    <string name="fuentes_err_rechazado">el servidor no aceptó un envío</string>
     <string name="fuentes_err_otro">algo salió mal; se reintenta solo</string>
     <string name="fuentes_apps">Apps que ya mandaron entrenos: %1$s</string>
     <string name="fuentes_apps_ninguna">Todavía no llega ningún entreno.</string>
@@ -151,8 +159,8 @@
     <string name="fuentes_ayuda_garmin_boton">Abrir Garmin Connect</string>
     <string name="fuentes_ayuda_hc_boton">Abrir Health Connect</string>
     <string name="fuentes_priv_titulo">Cómo usamos tus datos de Health Connect</string>
-    <string name="fuentes_priv_leemos">Qué leemos: tus entrenos (tipo, hora, duración y distancia), tu frecuencia cardiaca durante ellos y tu frecuencia cardiaca en reposo. Solo desde que conectas.</string>
-    <string name="fuentes_priv_para">Para qué: mostrar tus entrenos en tu cuenta, calcular tus zonas y tu carga, y avisarte cuando llega uno. No los vendemos ni los usamos para publicidad. Tú decides si tus actividades se comparten con tus grupos.</string>
+    <string name="fuentes_priv_leemos">Qué leemos: tus entrenos (tipo, hora, duración y distancia), tu frecuencia cardiaca durante ellos, tu frecuencia cardiaca en reposo, tus horas y etapas de sueño y tu HRV. Los entrenos, solo desde que conectas; el sueño y el HRV, también los últimos 30 días.</string>
+    <string name="fuentes_priv_para">Para qué: mostrar tus entrenos y cómo dormiste en tu cuenta, calcular tus zonas y tu carga, y avisarte cuando llega un entreno. No los vendemos ni los usamos para publicidad. Tú decides si tus actividades se comparten con tus grupos; el sueño y el HRV nunca se comparten.</string>
     <string name="fuentes_priv_control">Tú mandas: puedes desconectar cuando quieras en «Conecta tu reloj», o quitar los permisos en Health Connect.</string>
     <string name="fuentes_priv_liga">Leer el aviso de privacidad</string>
     <string name="fuentes_priv_cerrar">Cerrar</string>

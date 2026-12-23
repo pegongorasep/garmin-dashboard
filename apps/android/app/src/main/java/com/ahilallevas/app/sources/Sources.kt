@@ -21,6 +21,7 @@ import com.ahilallevas.app.TransporteHttp
 import com.ahilallevas.app.Urls
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.json.JSONObject
 import java.time.Instant
 import java.util.concurrent.TimeUnit
 
@@ -127,8 +128,8 @@ class SourcesWorker(context: Context, params: WorkerParameters) : CoroutineWorke
         // Connected with an older version (no key yet): get one first; offline = try again next tick, upload nothing.
         val key = ConnectionLifecycle.ensureKey(store) { (api.crearConexion() as? Resultado.Ok)?.valor }
             ?: return@withContext Result.success()
-        val uploader = Uploader { body ->
-            when (val r = withContext(Dispatchers.IO) { api.subirActividades(body, key) }) {
+        fun uploaderOf(post: (JSONObject) -> SubidaActividades) = Uploader { body ->
+            when (val r = withContext(Dispatchers.IO) { post(body) }) {
                 is SubidaActividades.Ok -> UploadResult.Ok(r.avisos.map { NewActivity(it.first, it.second) })
                 is SubidaActividades.Reintentar -> UploadResult.Retry(r.codigo)
                 is SubidaActividades.Rechazada -> UploadResult.Rejected(r.codigo)
@@ -136,8 +137,9 @@ class SourcesWorker(context: Context, params: WorkerParameters) : CoroutineWorke
             }
         }
         val sync = SourceSync(
-            HealthConnectSource(c), store, uploader, ActivityNotifier(c),
+            HealthConnectSource(c), store, uploaderOf { api.subirActividades(it, key) }, ActivityNotifier(c),
             DeviceInfo(BuildConfig.VERSION_NAME, Build.VERSION.SDK_INT, Build.MODEL ?: ""),
+            sleepUploader = uploaderOf { api.subirSueno(it, key) },
         )
         // A failed run is retried by the next periodic tick (15 min); no extra backoff needed.
         val result = sync.run()

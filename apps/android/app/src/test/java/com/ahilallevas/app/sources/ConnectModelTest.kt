@@ -31,8 +31,11 @@ class ConnectModelTest {
         assertEquals(ConnectStep.INTRO, ConnectModel.step(av, true, setOf(Permissions.BACKGROUND)))
     }
 
-    @Test fun connectsOnlyWithTheExercisePermission() {
+    @Test fun connectsWithExerciseSleepOrHrv() {
         assertTrue(ConnectModel.shouldConnect(noBackground))
+        assertTrue(ConnectModel.shouldConnect(setOf(Kind.SLEEP.permission)))
+        assertTrue(ConnectModel.shouldConnect(setOf(Kind.HRV.permission)))
+        assertEquals(ConnectStep.CONNECTED, ConnectModel.step(av, true, setOf(Kind.SLEEP.permission, Permissions.BACKGROUND)))
         assertFalse(ConnectModel.shouldConnect(setOf(Kind.HEART_RATE.permission, Permissions.BACKGROUND)))
         assertFalse(ConnectModel.shouldConnect(emptySet()))
     }
@@ -43,6 +46,21 @@ class ConnectModelTest {
         assertFalse(ConnectModel.shouldOffer(true, false, HcAvailability.AVAILABLE))
         assertFalse(ConnectModel.shouldOffer(false, true, HcAvailability.AVAILABLE))
         assertFalse(ConnectModel.shouldOffer(false, false, HcAvailability.UNAVAILABLE))
+    }
+
+    @Test fun eachGroupAsksOnlyForWhatItMisses() {
+        val granted = setOf(Kind.SESSION.permission, Kind.SLEEP.permission)
+        assertEquals(setOf(Kind.DISTANCE.permission), PermissionGroup.WORKOUTS.missing(granted))
+        assertEquals(setOf(Kind.HEART_RATE.permission, Kind.RESTING.permission), PermissionGroup.HEART_RATE.missing(granted))
+        assertTrue(PermissionGroup.SLEEP.missing(granted).isEmpty())
+        assertEquals(setOf(Kind.HRV.permission), PermissionGroup.HRV.missing(granted))
+    }
+
+    @Test fun anUnchangedPermissionResultOpensHealthConnect() {
+        val asked = setOf(Kind.HRV.permission)
+        assertTrue(ConnectModel.shouldOpenSettings(asked, emptySet()))
+        assertTrue(ConnectModel.shouldOpenSettings(asked, setOf(Kind.SESSION.permission)))
+        assertFalse(ConnectModel.shouldOpenSettings(asked, asked))
     }
 
     @Test fun agoUsesTheRightUnit() {

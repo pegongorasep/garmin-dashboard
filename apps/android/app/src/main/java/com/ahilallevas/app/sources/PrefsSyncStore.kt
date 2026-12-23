@@ -51,6 +51,25 @@ class PrefsSyncStore(context: Context) : SyncStore {
         get() = prefs.getBoolean("offered", false)
         set(v) = prefs.edit().putBoolean("offered", v).apply()
 
+    override var sleepSent: Boolean
+        get() = prefs.getBoolean("sleep_sent", false)
+        set(v) = prefs.edit().putBoolean("sleep_sent", v).apply()
+    override var sleepKinds: String?
+        get() = prefs.getString("sleep_kinds", null)
+        set(v) = prefs.edit().putString("sleep_kinds", v).apply()
+    override var sleepSignature: String?
+        get() = prefs.getString("sleep_signature", null)
+        set(v) = prefs.edit().putString("sleep_signature", v).apply()
+    override var sleepDiagnostic: String?
+        get() = prefs.getString("sleep_diagnostic", null)
+        set(v) = prefs.edit().putString("sleep_diagnostic", v).apply()
+    override var sleepLastSuccess: Instant?
+        get() = instant("sleep_last_success")
+        set(v) = putInstant("sleep_last_success", v)
+    override var sleepError: String?
+        get() = prefs.getString("sleep_error", null)
+        set(v) = prefs.edit().putString("sleep_error", v).apply()
+
     private fun instant(key: String): Instant? = if (prefs.contains(key)) Instant.ofEpochMilli(prefs.getLong(key, 0)) else null
     private fun putInstant(key: String, v: Instant?) =
         prefs.edit().apply { if (v == null) remove(key) else putLong(key, v.toEpochMilli()) }.apply()

@@ -7,8 +7,8 @@ package com.ahilallevas.app.sources
 object DataRefresh {
     @Volatile var listener: (() -> Unit)? = null
 
-    /** Only a run that uploaded or deleted something (or new resting heart rate) changes what the page shows. */
-    fun changedData(result: RunResult): Boolean = result is RunResult.Done && (result.sent > 0 || result.deleted > 0 || result.resting > 0)
+    /** Only a run that uploaded or deleted something (or new resting heart rate, sleep or HRV) changes what the page shows. */
+    fun changedData(result: RunResult): Boolean = result is RunResult.Done && (result.sent > 0 || result.deleted > 0 || result.resting > 0 || result.sleep)
 
     fun afterRun(result: RunResult) {
         if (changedData(result)) listener?.invoke()

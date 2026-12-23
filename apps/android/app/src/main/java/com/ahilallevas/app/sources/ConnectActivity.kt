@@ -33,6 +33,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
@@ -64,7 +65,12 @@ data class ConnectSnapshot(
     val origins: List<String>,
 ) {
     companion object {
-        fun of(store: SyncStore) = ConnectSnapshot(store.connectedAt, store.lastSuccess, store.lastError, store.origins)
+        fun of(store: SyncStore) = ConnectSnapshot(
+            store.connectedAt,
+            listOfNotNull(store.lastSuccess, store.sleepLastSuccess).maxOrNull(),
+            store.lastError ?: store.sleepError,
+            store.origins,
+        )
     }
 }
 
@@ -86,6 +92,8 @@ class ConnectActivity : ComponentActivity() {
     private var connecting by mutableStateOf(false)
     private var connectFailed by mutableStateOf(false)
     private var offer = false
+    /** The permissions a «Give permission» button is asking for (null = the «Connect» request). */
+    private var askedGroup: Set<String>? = null
 
     private val requestPermissions =
         registerForActivityResult(PermissionController.createRequestPermissionResultContract()) { result -> onPermissions(result) }
@@ -115,7 +123,19 @@ class ConnectActivity : ComponentActivity() {
         }
     }
 
+    private fun askFor(missing: Set<String>) {
+        askedGroup = missing
+        requestPermissions.launch(missing)
+    }
+
     private fun onPermissions(result: Set<String>) {
+        val asked = askedGroup
+        if (asked != null) {   // the result only covers what was asked: read the real set again
+            askedGroup = null
+            if (ConnectModel.shouldOpenSettings(asked, result)) openHealthConnectSettings() else Sources.onAppOpen(this)
+            refresh()
+            return
+        }
         granted = result
         if (ConnectModel.shouldConnect(result)) {
             permissionMissing = false
@@ -206,8 +226,12 @@ class ConnectActivity : ComponentActivity() {
                         Primary(stringResource(R.string.fuentes_bg_boton)) { openHealthConnectSettings() }
                     }
                     Status()
+                    PermissionList()
                 }
-                ConnectStep.CONNECTED -> Status()
+                ConnectStep.CONNECTED -> {
+                    Status()
+                    PermissionList()
+                }
             }
             if (step == ConnectStep.INTRO || step == ConnectStep.NEEDS_BACKGROUND || step == ConnectStep.CONNECTED) Help()
             if (offer && step == ConnectStep.INTRO) {
@@ -247,6 +271,7 @@ class ConnectActivity : ComponentActivity() {
             Body("•  " + stringResource(R.string.fuentes_leemos_1))
             Body("•  " + stringResource(R.string.fuentes_leemos_2))
             Body("•  " + stringResource(R.string.fuentes_leemos_3))
+            Body("•  " + stringResource(R.string.fuentes_leemos_4))
             Body(stringResource(R.string.fuentes_leemos_solo))
         }
         if (permissionMissing) Text(stringResource(R.string.fuentes_permiso_falta), color = Paleta.error, fontSize = 15.sp)
@@ -271,6 +296,28 @@ class ConnectActivity : ComponentActivity() {
             OutlinedButton(onClick = { disconnect() }, Modifier.fillMaxWidth().height(48.dp)) { Text(stringResource(R.string.fuentes_desconectar), color = Paleta.tinta) }
             Text(stringResource(R.string.fuentes_desconectar_nota), color = Paleta.tinta2, fontSize = 13.sp)
         }
+    }
+
+    /** Each group with a check or its own «Give permission» button; all are recommended, none blocks. */
+    @Composable
+    private fun PermissionList() = Card {
+        Text(stringResource(R.string.fuentes_permisos_t), color = Paleta.tinta, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+        Body(stringResource(R.string.fuentes_permisos_texto))
+        for (group in PermissionGroup.entries) {
+            val missing = group.missing(granted)
+            Row(Modifier.fillMaxWidth().height(48.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(groupName(group)), color = Paleta.tinta, fontSize = 15.sp)
+                if (missing.isEmpty()) Text("✓", color = Paleta.acento, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                else TextButton(onClick = { askFor(missing) }) { Text(stringResource(R.string.fuentes_dar_permiso), color = Paleta.acento) }
+            }
+        }
+    }
+
+    private fun groupName(group: PermissionGroup): Int = when (group) {
+        PermissionGroup.WORKOUTS -> R.string.fuentes_grupo_entrenos
+        PermissionGroup.HEART_RATE -> R.string.fuentes_grupo_pulso
+        PermissionGroup.SLEEP -> R.string.fuentes_grupo_sueno
+        PermissionGroup.HRV -> R.string.fuentes_grupo_hrv
     }
 
     /** «Your workouts do not show up?»: closed by default. */

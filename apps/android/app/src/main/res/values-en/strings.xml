@@ -95,12 +95,20 @@
 
     <!-- Connect your watch (F4b) -->
     <string name="fuentes_titulo">Connect your watch</string>
-    <string name="fuentes_intro">Ahí la Llevas can bring in your workouts from your watch without you doing anything. It reads them from Health Connect, where your watch (Garmin, Samsung, Pixel Watch…) leaves them.</string>
+    <string name="fuentes_intro">Ahí la Llevas can bring in your workouts and your sleep from your watch without you doing anything. It reads them from Health Connect, where your watch (Garmin, Samsung, Pixel Watch…) leaves them.</string>
     <string name="fuentes_leemos_t">What we read</string>
     <string name="fuentes_leemos_1">Your workouts: runs, walks and others</string>
     <string name="fuentes_leemos_2">The distance of each workout</string>
     <string name="fuentes_leemos_3">Your heart rate, also at rest</string>
-    <string name="fuentes_leemos_solo">Only from the moment you connect: we do not read your history. Nothing else: no steps, no sleep, no location.</string>
+    <string name="fuentes_leemos_4">Your sleep hours and stages, and your HRV</string>
+    <string name="fuentes_permisos_t">Permissions</string>
+    <string name="fuentes_permisos_texto">It is best to give them all. We work with whatever you give.</string>
+    <string name="fuentes_dar_permiso">Give permission</string>
+    <string name="fuentes_grupo_entrenos">Workouts</string>
+    <string name="fuentes_grupo_pulso">Heart rate</string>
+    <string name="fuentes_grupo_sueno">Sleep</string>
+    <string name="fuentes_grupo_hrv">HRV</string>
+    <string name="fuentes_leemos_solo">Workouts only from the moment you connect; sleep and HRV also from the last 30 days. Nothing else: no steps, no location. It is best to give every permission.</string>
     <string name="fuentes_conectar">Connect</string>
     <string name="fuentes_pregunta_t">Do you have a smartwatch?</string>
     <string name="fuentes_pregunta_texto">If you use one (Garmin, Samsung, Pixel Watch...), you can bring your workouts into the app. If not, you go straight in.</string>
@@ -112,7 +120,7 @@
     <string name="fuentes_conectando">Connecting…</string>
     <string name="fuentes_err_conectar">We couldn\'t connect right now. Check your internet and try again.</string>
     <string name="fuentes_ahora_no">Not now</string>
-    <string name="fuentes_permiso_falta">We need the workouts permission to bring them in. You can try again.</string>
+    <string name="fuentes_permiso_falta">We need at least the workouts, sleep or HRV permission. It is best to give them all. You can try again.</string>
     <string name="fuentes_sin_soporte">This phone does not have Health Connect, so a watch cannot be connected here.</string>
     <string name="fuentes_instalar_texto">To connect your watch you need Health Connect, from Google. Install or update it from Google Play.</string>
     <string name="fuentes_instalar">Open Google Play</string>
@@ -134,7 +142,7 @@
     <string name="fuentes_err_sesion">your session expired; open the app again</string>
     <string name="fuentes_err_limite">too many uploads in a row; it retries by itself</string>
     <string name="fuentes_err_servidor">the server had a problem; it retries by itself</string>
-    <string name="fuentes_err_rechazado">the server did not accept a workout</string>
+    <string name="fuentes_err_rechazado">the server did not accept an upload</string>
     <string name="fuentes_err_otro">something went wrong; it retries by itself</string>
     <string name="fuentes_apps">Apps that already sent workouts: %1$s</string>
     <string name="fuentes_apps_ninguna">No workout has arrived yet.</string>
@@ -150,8 +158,8 @@
     <string name="fuentes_ayuda_garmin_boton">Open Garmin Connect</string>
     <string name="fuentes_ayuda_hc_boton">Open Health Connect</string>
     <string name="fuentes_priv_titulo">How we use your Health Connect data</string>
-    <string name="fuentes_priv_leemos">What we read: your workouts (type, time, duration and distance), your heart rate during them and your resting heart rate. Only from the moment you connect.</string>
-    <string name="fuentes_priv_para">What for: showing your workouts in your account, working out your zones and load, and telling you when one arrives. We do not sell them or use them for advertising. You decide whether your activities are shared with your groups.</string>
+    <string name="fuentes_priv_leemos">What we read: your workouts (type, time, duration and distance), your heart rate during them, your resting heart rate, your sleep hours and stages, and your HRV. Workouts only from the moment you connect; sleep and HRV also from the last 30 days.</string>
+    <string name="fuentes_priv_para">What for: showing your workouts and how you slept in your account, working out your zones and load, and telling you when a workout arrives. We do not sell them or use them for advertising. You decide whether your activities are shared with your groups; sleep and HRV are never shared.</string>
     <string name="fuentes_priv_control">You are in control: you can disconnect any time in “Connect your watch”, or remove the permissions in Health Connect.</string>
     <string name="fuentes_priv_liga">Read the privacy notice</string>
     <string name="fuentes_priv_cerrar">Close</string>

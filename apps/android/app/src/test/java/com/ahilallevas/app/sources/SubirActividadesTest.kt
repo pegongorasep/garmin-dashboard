@@ -30,6 +30,13 @@ class SubirActividadesTest {
         assertEquals(SubidaActividades.Rechazada("http_422_tipo"), api(RespuestaHttp(422, """{"error":"tipo"}""")).subirActividades(body))
     }
 
+    @Test fun sleepGoesToItsOwnPathWithTheSameKey() {
+        val spy = Spy(RespuestaHttp(200, """{"noches":3}"""))
+        assertEquals(SubidaActividades.Ok(emptyList()), ApiApp("https://x.test/", spy).subirSueno(body, "k"))
+        assertEquals("https://x.test/api/app/sueno", spy.url)
+        assertEquals(mapOf(ApiApp.HEADER_CONEXION to "k"), spy.headers)
+    }
+
     @Test fun otherAccountIsTold() {
         assertEquals(SubidaActividades.OtraCuenta, api(RespuestaHttp(409, """{"error":"otra_cuenta"}""")).subirActividades(body, "k"))
         assertEquals(SubidaActividades.Rechazada("http_409_otro"), api(RespuestaHttp(409, """{"error":"otro"}""")).subirActividades(body, "k"))
