@@ -12,7 +12,7 @@ public enum ExtraValue: Equatable {
 
     /// Units tried in order for a quantity; the first one the quantity can be read in wins.
     static let units: [HKUnit] = [
-        .meter(), .kilocalorie(), .degreeCelsius(), .percent(), .count(), .meter().unitDivided(by: .second()), .second(),
+        .meter(), .kilocalorie(), .degreeCelsius(), .count(), .percent(), .meter().unitDivided(by: .second()), .second(),
         .kilocalorie().unitDivided(by: HKUnit.gramUnit(with: .kilo).unitMultiplied(by: .hour())),
     ]
 

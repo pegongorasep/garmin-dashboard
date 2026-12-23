@@ -175,8 +175,9 @@ final class RawFactsTests: XCTestCase {
         assertQuantity(HKQuantity(unit: .meterUnit(with: .centi), doubleValue: 1500), 15, "m")
         assertQuantity(HKQuantity(unit: .kilocalorie(), doubleValue: 300), 300, "kcal")
         assertQuantity(HKQuantity(unit: .degreeFahrenheit(), doubleValue: 212), 100, "degC")
-        assertQuantity(HKQuantity(unit: .percent(), doubleValue: 0.5), 0.5, "%")
-        assertQuantity(HKQuantity(unit: .count(), doubleValue: 7), 7, "%")   // HealthKit reads a count in percent too: the listed order wins
+        assertQuantity(HKQuantity(unit: .count(), doubleValue: 7), 7, "count")
+        // HealthKit treats a percent as a count too (a fraction: 0.5 = 50 %), so it also comes out as count with the same number.
+        assertQuantity(HKQuantity(unit: .percent(), doubleValue: 0.5), 0.5, "count")
         assertQuantity(HKQuantity(unit: .meter().unitDivided(by: .second()), doubleValue: 3), 3, "m/s")
         assertQuantity(HKQuantity(unit: .minute(), doubleValue: 2), 120, "s")
         let mets = HKUnit.kilocalorie().unitDivided(by: HKUnit.gramUnit(with: .kilo).unitMultiplied(by: .hour()))
