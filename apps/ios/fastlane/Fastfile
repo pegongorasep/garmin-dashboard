@@ -90,6 +90,21 @@ platform :ios do
     UI.success("Uploaded build #{n} to TestFlight")
   end
 
+  desc "Send a build already on TestFlight to the external group «Amigos» (public link). Options: build:11 notas:\"what changed\""
+  lane :amigos do |options|
+    upload_to_testflight(
+      api_key: asc_key,
+      distribute_only: true,
+      app_platform: "ios",
+      app_version: "1.0",
+      build_number: options[:build].to_s,
+      distribute_external: true,
+      groups: ["Amigos"],
+      notify_external_testers: true,
+      changelog: options[:notas]
+    )
+  end
+
   desc "App Store screenshots with snapshot (Debug build, LOCAL server with fake data, never production). See docs/PUBLICAR_APPS.md"
   lane :capturas do
     # snapshot truncates the runtime to major.minor (asks for 26.3, the simulator is 26.3.1): target the newest
