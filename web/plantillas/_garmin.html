@@ -21,6 +21,7 @@
       <div class="acciones"><a class="boton" href="/conectar/github?para=ajustes" data-abre="dlg-autorizar">{{ t("aj.g_autorizar") }}</a></div>
       {% with url="/conectar/github?para=ajustes", repo=garmin.repo %}{% include "_dialogo_autorizar.html" %}{% endwith %}
     {% endif %}
+  {% endif %}
       <div class="acciones">{{ boton(t("aj.g_desconectar"), "texto", chico=True, nombre="g-desc") }}</div>
       <form class="garmin-conf" method="post" action="/ajustes/garmin/desconectar" id="g-conf">
         <input type="hidden" name="csrf" value="{{ csrf }}">
@@ -29,7 +30,6 @@
         {{ boton(t("aj.g_no"), "texto", chico=True, nombre="g-no") }}
       </form>
       <script src="{{ '/estaticos/garmin_botones.js'|est }}"></script>
-  {% endif %}
   </div>
 {% endcall %}
 {% endif %}
