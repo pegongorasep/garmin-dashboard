@@ -9,7 +9,7 @@ import sqlalchemy as sa
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 
-from . import auth, hora
+from . import admin_panel_health, auth, hora
 from .admin import admin_de
 from .atleta import crudo_de
 from .deps import actual, get_db, render, settings as get_settings
@@ -104,7 +104,7 @@ def people(db: Session, now: datetime, only: int | None = None) -> list[dict]:
             "stopped": bool(sources and phone_last and phone_last < now - timedelta(days=STOPPED_DAYS)),
             "last_workout": max((d for d in days if d), default=None), "last_night": max((d for d in sleep_days if d), default=None),
             "nights": sum(n for _, _, _, n in slept), "platform": platform, "device": devices.get(uid), "version": version,
-            "plan": uid in with_plan})
+            "plan": uid in with_plan, "error": str(diagnostic.datos.get("error") or "") if diagnostic else ""})
     rows.sort(key=lambda r: (r["seen"] or "", r["signup"], r["id"]), reverse=True)
     return rows
 
@@ -131,7 +131,11 @@ def overview(db: Session, today: date, now: datetime) -> dict:
     top = max(counts, default=0)
     bars = [{"day": (today - timedelta(days=CHART_DAYS - 1 - i)).isoformat(), "n": n,
              "height": round(CHART_HEIGHT * n / top, 1) if top else 0} for i, n in enumerate(counts)]
+    ids = {r["id"] for r in rows}
     return {
+        "retention": admin_panel_health.retention(rows, actives, today),
+        "features": admin_panel_health.feature_use(db, today, ids),
+        "health": admin_panel_health.health(db, rows, today, now),
         "figures": {"accounts": len(rows), "today": active(1), "d7": active(7), "d30": active(30),
                     "new_week": sum(r["signup"] >= monday for r in rows)},
         "bars": bars, "top": top,

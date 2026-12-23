@@ -53,4 +53,41 @@
   </tbody>
 </table></div>
 {% endcall %}
+
+{% call tarjeta(t("adm.panel.ret_t")) %}
+<p class="pag-s">{{ t("adm.panel.ret_nota") }}</p>
+<div class="sim-scroll"><table class="sim-matriz">
+  <thead><tr><th>{{ t("adm.uso.ret_semana") }}</th><th>{{ t("adm.uso.ret_creadas") }}</th>{% for n in range(9) %}<th>{{ t("adm.panel.ret_n", n=n) }}</th>{% endfor %}</tr></thead>
+  <tbody>{% for c in r.retention %}<tr><th scope="row">{{ c.week }}</th><td>{{ c.created }}</td>
+    {% for cell in c.cells %}<td>{% if cell %}{{ cell.came }} / {{ cell.of }}{% else %}—{% endif %}</td>{% endfor %}</tr>{% endfor %}</tbody>
+</table></div>
+{% endcall %}
+
+<div class="panel-grid">
+{% call tarjeta(t("adm.panel.use_t")) %}
+<div class="sim-scroll"><table class="sim-matriz panel-table">
+  <thead><tr><th>{{ t("adm.panel.use.feature") }}</th><th>{{ t("adm.panel.use.entries") }}</th><th>{{ t("adm.panel.use.people") }}</th></tr></thead>
+  <tbody>{% for f in r.features %}<tr data-feature="{{ f.key }}"><th scope="row">{{ t("adm.panel.use." ~ f.key) }}</th><td>{{ f.entries }}</td><td>{{ f.people }}</td></tr>{% endfor %}</tbody>
+</table></div>
+{% endcall %}
+
+{% call tarjeta(t("adm.panel.health_t")) %}
+{% set h = r.health %}
+<dl class="panel-pairs">
+  <dt>{{ t("adm.panel.h.tube_using", d=h.tube.days) }}</dt><dd>{{ h.tube.using }}</dd>
+  <dt>{{ t("adm.panel.h.still_running") }}</dt><dd data-health="still_running">{{ h.tube.still_running }}</dd>
+  <dt>{{ t("adm.panel.h.uploads", p=h.failed_upload_people) }}</dt><dd data-health="failed_uploads">{{ h.failed_uploads }}</dd>
+  {% for code, n in h.failed_syncs %}<dt>{{ t("adm.panel.h.sync", code=code) }}</dt><dd>{{ n }}</dd>{% endfor %}
+</dl>
+<h3>{{ t("adm.panel.h.phone_t", n=h.phone_errors|length) }}</h3>
+<ul class="panel-stopped">
+{% for p in h.phone_errors %}<li><a href="/admin/panel/{{ p.id }}">{{ p.name or p.email }}</a>: {{ p.error }}</li>{% else %}<li>{{ t("adm.panel.none") }}</li>{% endfor %}
+</ul>
+<h3>{{ t("adm.panel.h.versions_t") }}</h3>
+<dl class="panel-pairs">
+{% for v in h.versions %}<dt>{{ t("adm.panel.plat." ~ v.platform) }} {{ v.version }}</dt><dd>{{ v.people }}</dd>{% else %}<dt>{{ t("adm.panel.none") }}</dt><dd></dd>{% endfor %}
+</dl>
+<p class="pag-s">{{ t("adm.panel.h.nota") }}</p>
+{% endcall %}
+</div>
 {% endblock %}
