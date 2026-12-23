@@ -7,38 +7,6 @@
     "Ahí la Llevas" : {
 
     },
-    "connect.reads.4" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your sleep and HRV"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tu sueño y tu HRV"
-          }
-        }
-      }
-    },
-    "connect.perms.title" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Permissions"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Permisos"
-          }
-        }
-      }
-    },
     "connect.perms.workouts" : {
       "localizations" : {
         "en" : {
@@ -50,7 +18,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Entrenos"
+            "value" : "Entrenamientos"
           }
         }
       }
@@ -66,7 +34,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Frecuencia cardiaca"
+            "value" : "Pulso"
           }
         }
       }
@@ -99,70 +67,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "HRV"
-          }
-        }
-      }
-    },
-    "connect.perms.all" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "We recommend allowing everything. If something is missing, we use the rest."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Te recomendamos dar permiso a todo. Si falta alguno, usamos lo demás."
-          }
-        }
-      }
-    },
-    "connect.perms.ask" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Allow sleep and HRV"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dar permiso de sueño y HRV"
-          }
-        }
-      }
-    },
-    "connect.perms.where" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "To change a permission: Health › your picture › Apps › Ahí la Llevas."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Para cambiar un permiso: Salud › tu foto › Apps › Ahí la Llevas."
-          }
-        }
-      }
-    },
-    "connect.perms.open" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Open Health"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abrir Salud"
           }
         }
       }
@@ -447,57 +351,6 @@
         }
       }
     },
-    "connect.denied.button" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Open Apple Health"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abrir Apple Salud"
-          }
-        }
-      }
-    },
-    "connect.denied.text" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "To bring in your workouts we need the workouts permission. Turn it on in Health > Sharing > Apps > Ahí la Llevas."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Para traer tus entrenos hace falta el permiso de entrenos. Actívalo en Salud > Compartir > Apps > Ahí la Llevas."
-          }
-        }
-      }
-    },
-    "connect.denied.title" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A permission is missing"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Falta un permiso"
-          }
-        }
-      }
-    },
     "connect.disconnect" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -736,23 +589,6 @@
         }
       }
     },
-    "connect.intro" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ahí la Llevas can bring in your workouts from your watch without you doing anything. It reads them from Apple Health, where your Apple Watch, Garmin and other watches leave them."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ahí la Llevas puede traer tus entrenos del reloj sin que hagas nada. Los lee de Apple Salud, donde tu Apple Watch, Garmin y otros relojes los dejan."
-          }
-        }
-      }
-    },
     "connect.last" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -787,57 +623,6 @@
         }
       }
     },
-    "connect.reads.1" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your workouts: runs, walks and others"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tus entrenos: correr, caminar y otros"
-          }
-        }
-      }
-    },
-    "connect.reads.2" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The distance of each workout"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La distancia de cada entreno"
-          }
-        }
-      }
-    },
-    "connect.reads.3" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your heart rate, also at rest"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tu frecuencia cardiaca, también en reposo"
-          }
-        }
-      }
-    },
     "connect.reads.only" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -851,23 +636,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Entrenos: solo desde que conectas. Sueño y HRV: también los últimos 30 días, para compararte contigo. Nada más: ni pasos ni ubicación."
-          }
-        }
-      }
-    },
-    "connect.reads.title" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "What we read"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Qué leemos"
           }
         }
       }
@@ -2126,6 +1894,406 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Hay una versión nueva"
+          }
+        }
+      }
+    },
+    "connect.lead" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose what the app can read. The more you give it, the more it can tell you."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige qué puede leer la app. Entre más le des, más te puede decir."
+          }
+        }
+      }
+    },
+    "connect.all" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Give all permissions"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dar todos los permisos"
+          }
+        }
+      }
+    },
+    "connect.all.done" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You gave all permissions"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ya diste todos los permisos"
+          }
+        }
+      }
+    },
+    "connect.all.hint" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recommended. You can also go one by one."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recomendado. También puedes ir uno por uno."
+          }
+        }
+      }
+    },
+    "connect.finish" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Done"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Listo"
+          }
+        }
+      }
+    },
+    "connect.foot" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You can change it any time in Settings › Connect your watch."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lo puedes cambiar cuando quieras en Ajustes › Conecta tu reloj."
+          }
+        }
+      }
+    },
+    "connect.row.give" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Give permission"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dar permiso"
+          }
+        }
+      }
+    },
+    "connect.row.review" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check in Health"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revisar en Salud"
+          }
+        }
+      }
+    },
+    "connect.why.workouts" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your runs, walks and gym sessions arrive on their own."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tus corridas, caminatas y gimnasio llegan solas."
+          }
+        }
+      }
+    },
+    "connect.why.heart" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "For your zones and how hard you trained."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para tus zonas y qué tan fuerte entrenaste."
+          }
+        }
+      }
+    },
+    "connect.why.sleep" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How many hours you slept."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuántas horas dormiste."
+          }
+        }
+      }
+    },
+    "connect.why.hrv" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Whether you rested well, against your normal."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si descansaste bien, contra tu normal."
+          }
+        }
+      }
+    },
+    "connect.result.reading" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Checking…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revisando…"
+          }
+        }
+      }
+    },
+    "connect.result.none" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No data yet"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aún no llegan datos"
+          }
+        }
+      }
+    },
+    "connect.result.notshared" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your watch does not share this"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu reloj no comparte este dato"
+          }
+        }
+      }
+    },
+    "connect.result.workouts" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "We found %d workouts from the last 30 days"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Encontramos %d entrenos de los últimos 30 días"
+          }
+        }
+      }
+    },
+    "connect.result.workouts.one" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "We found 1 workout from the last 30 days"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Encontramos 1 entreno de los últimos 30 días"
+          }
+        }
+      }
+    },
+    "connect.result.heart" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Heart rate in %1$d of %2$d workouts"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pulso en %1$d de %2$d entrenos"
+          }
+        }
+      }
+    },
+    "connect.result.heart.one" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Heart rate in %1$d of %2$d workout"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pulso en %1$d de %2$d entreno"
+          }
+        }
+      }
+    },
+    "connect.result.sleep" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d nights arrived"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Llegaron %d noches"
+          }
+        }
+      }
+    },
+    "connect.result.sleep.one" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 night arrived"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Llegó 1 noche"
+          }
+        }
+      }
+    },
+    "connect.result.hrv" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Readings from %d nights arrived"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Llegaron mediciones de %d noches"
+          }
+        }
+      }
+    },
+    "connect.result.hrv.one" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Readings from 1 night arrived"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Llegaron mediciones de 1 noche"
+          }
+        }
+      }
+    },
+    "connect.result.resting" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Resting heart rate from %d days"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pulso en reposo de %d días"
+          }
+        }
+      }
+    },
+    "connect.result.resting.one" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Resting heart rate from 1 day"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pulso en reposo de 1 día"
           }
         }
       }

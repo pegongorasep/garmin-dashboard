@@ -11,7 +11,7 @@ enum SourcesStatus { case available, unavailable }
 
 /// The small API of the Apple Health sync (docs/PLAN_FUENTES.md, F6a; port of Android `Sources`). The connect screen (F6b) uses:
 /// - `status()`: is Health there (iPads without it, restricted devices)
-/// - `requestAccess()`: the system's Health sheet; then `connect()` (starts from now, no history), `disconnect()`, `isConnected`
+/// - `grant(rows)`: the system's Health sheet for those rows, then connects (starts from now, no history); `disconnect()`, `isConnected`
 /// Triggers of a run: HealthKit background delivery (workouts, immediately), a BGAppRefreshTask fallback, and every app open.
 enum Sources {
     static let refreshTask = "com.ahilallevas.app.sources.refresh"
@@ -27,12 +27,27 @@ enum Sources {
 
     static func status() -> SourcesStatus { source.available() ? .available : .unavailable }
 
-    /// Shows the Health permission sheet (a no-op after the first time: iOS asks once). Never says what was denied.
-    static func requestAccess() async -> Bool {
-        do { try await source.requestAuthorization(); return true } catch { log.error("authorization failed: \(error.localizedDescription, privacy: .public)"); return false }
-    }
+    static func askedRows() async -> Set<PermissionRow> { await source.askedRows() }
 
-    static func shouldAskSleep() async -> Bool { await source.shouldAskSleep() }
+    /// The local test read of the checklist (nothing is uploaded).
+    static func testRead(_ rows: Set<PermissionRow>) async -> TestRead { await TestRead.run(rows: rows, hk: source, sleep: source) }
+
+    /// Shows the Health sheet for these rows (nothing shows for those already asked; it never says what was denied), then
+    /// connects, or syncs again if already connected. False when the sheet or the connection did not go through.
+    static func grant(_ rows: Set<PermissionRow>) async -> Bool {
+        if !rows.isEmpty {
+            do { try await source.requestAuthorization(rows) } catch {
+                log.error("authorization failed: \(error.localizedDescription, privacy: .public)")
+                return false
+            }
+        }
+        store.sleepAutoAsked = true   // the person decides on the checklist: no sheet on its own later
+        guard store.connected else { return await connectWithKey() }
+        if rows.contains(.sleep) || rows.contains(.hrv) { store.sleepSent = false }
+        startTriggers()   // observers of a type fail until the system has asked
+        Task { await runOnce(reason: "permission") }
+        return true
+    }
 
     /// Asks for sleep and HRV only, then reads the whole first window again.
     static func requestSleepAccess() async {

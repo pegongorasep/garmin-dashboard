@@ -69,7 +69,7 @@ public enum ConnectModel {
         web && !alertsScreen && !alertsDialogOpen
     }
 
-    /// First-start offer: the question first; «yes» shows the connect steps; once connected, the done screen.
+    /// First-start offer: the question first; «yes» shows the checklist; once connected, the done screen.
     public static func offerScreen(step: ConnectStep, wantsConnect: Bool) -> OfferScreen {
         if step == .connected { return .done }
         return wantsConnect ? .steps : .question

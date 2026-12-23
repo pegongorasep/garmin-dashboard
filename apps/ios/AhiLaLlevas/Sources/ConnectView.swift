@@ -11,8 +11,12 @@ final class ConnectViewModel: ObservableObject {
     @Published var lastError: String?
     @Published var origins: [String] = []
     @Published var busy = false
-    /// The system has not asked about sleep and HRV yet (people who connected with an older version).
-    @Published var askSleep = false
+    /// The checklist rows the system already asked about, and what the test read found (nil = still reading).
+    @Published var asked: Set<PermissionRow> = []
+    @Published var read: TestRead?
+    /// First-start offer: the checklist stays on screen until «Done».
+    @Published var reviewing = false
+    private var readNumber = 0
     /// First-start offer: the person said «yes, connect it» (false = the question is showing).
     @Published var wantsConnect = false
     /// The last connect attempt did not go through (denied, offline or signed out).
@@ -27,34 +31,33 @@ final class ConnectViewModel: ObservableObject {
         lastSuccess = Sources.lastSuccess
         lastError = Sources.lastError
         origins = Sources.origins
-        Task { askSleep = await Sources.shouldAskSleep() }
     }
 
-    func allowSleep() {
-        guard !busy else { return }
-        busy = true
+    /// Which rows were asked and what arrives for them. Runs on open, on return to the app and after a grant.
+    func testRead() {
+        readNumber += 1
+        let number = readNumber
         Task {
-            await Sources.requestSleepAccess()
-            busy = false
-            refresh()
+            let rows = await Sources.askedRows()
+            guard number == readNumber else { return }   // a newer read is on the way
+            asked = rows
+            let found = await Sources.testRead(rows)
+            if number == readNumber { read = found }
         }
     }
 
-    func connect(offer: Bool = false) {
+    /// Asks for these rows (none = only connect); whatever was granted works.
+    func grant(_ rows: Set<PermissionRow>, offer: Bool) {
         guard !busy else { return }
+        if offer { reviewing = true }
         busy = true
         connectFailed = false
-        if offer { wantsConnect = true }
         Task {
-            let requested = await Sources.requestAccess()
-            var ok = false
-            if ConnectModel.shouldConnect(requested: requested) { ok = Sources.isConnected ? true : await Sources.connectWithKey() }
-            if !ok {   // denied, offline or signed out: back to the question
-                connectFailed = true
-                wantsConnect = ConnectModel.wantsConnectAfter(requested: false, before: wantsConnect)
-            }
+            if !rows.subtracting(asked).isEmpty { read = nil }
+            if !(await Sources.grant(rows)) { connectFailed = true }   // offline or signed out
             busy = false
             refresh()
+            testRead()
         }
     }
 
@@ -77,7 +80,10 @@ struct ConnectView: View {
     private var p: UIPalette { UIPalette(settings.palette) }
     private func tr(_ key: String) -> String { settings.tr(key) }
 
-    private var offerScreen: OfferScreen { offer ? ConnectModel.offerScreen(step: model.step, wantsConnect: model.wantsConnect) : .steps }
+    private var offerScreen: OfferScreen {
+        offer ? ConnectModel.offerScreen(step: model.reviewing ? .intro : model.step, wantsConnect: model.wantsConnect || model.reviewing)
+            : .steps
+    }
 
     var body: some View {
         ZStack {
@@ -91,21 +97,13 @@ struct ConnectView: View {
                         Spacer()
                         Button(tr("connect.close"), action: close).foregroundStyle(p.accent).accessibilityIdentifier("connect.close")
                     }
-                    switch model.step {
-                    case .unsupported: body2(tr("connect.unsupported"))
-                    case .intro: intro
-                    case .permissionDenied:
-                        card {
-                            Text(tr("connect.denied.title")).font(.system(size: 18, weight: .semibold)).foregroundStyle(p.ink)
-                            body2(tr("connect.denied.text"))
-                            primary(tr("connect.denied.button")) { openHealth() }
-                        }
-                        status
-                    case .connected:
-                        status
-                        permissions
+                    if model.step == .unsupported {
+                        body2(tr("connect.unsupported"))
+                    } else {
+                        checklist
+                        if model.step != .intro { status }
+                        help
                     }
-                    if model.step != .unsupported { help }
                 }
                 .padding(.horizontal, 24).padding(.vertical, 16)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -113,9 +111,9 @@ struct ConnectView: View {
             }
         }
         .preferredColorScheme(settings.colorScheme)
-        .onAppear { model.refresh() }
+        .onAppear { model.refresh(); model.testRead() }
         .onReceive(ticker) { _ in model.refresh() }
-        .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in model.refresh() }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in model.refresh(); model.testRead() }
     }
 
     /// The first-start offer: the question, or «¡Listo!» once connected.
@@ -129,33 +127,116 @@ struct ConnectView: View {
             } else {
                 Text(tr("connect.question.title")).font(.system(size: 28, weight: .bold)).foregroundStyle(p.ink)
                 body2(tr("connect.question.text"))
-                if model.connectFailed { Text(tr("connect.fail")).font(.system(size: 15)).foregroundStyle(p.error) }
-                if model.busy { body2(tr("connect.connecting")) }
-                primary(tr("connect.yes")) { model.connect(offer: true) }.disabled(model.busy).accessibilityIdentifier("connect.yes")
+                primary(tr("connect.yes")) { model.wantsConnect = true }.accessibilityIdentifier("connect.yes")
                 Button { if Sources.noWatch() { close() } } label: {
                     Text(tr("connect.no")).font(.system(size: 16)).foregroundStyle(p.ink)
                         .frame(maxWidth: .infinity, minHeight: 52)
                         .overlay(RoundedRectangle(cornerRadius: 12).stroke(p.ink2, lineWidth: 1))
-                }.disabled(model.busy).accessibilityIdentifier("connect.no")
+                }.accessibilityIdentifier("connect.no")
             }
         }
         .padding(.horizontal, 24).padding(.vertical, 16)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    @ViewBuilder private var intro: some View {
-        body2(tr("connect.intro"))
-        card {
-            Text(tr("connect.reads.title")).font(.system(size: 18, weight: .semibold)).foregroundStyle(p.ink)
-            body2("•  " + tr("connect.reads.1"))
-            body2("•  " + tr("connect.reads.2"))
-            body2("•  " + tr("connect.reads.3"))
-            body2("•  " + tr("connect.reads.4"))
-            body2(tr("connect.reads.only"))
+    /// The permission checklist: the same before and after connecting.
+    @ViewBuilder private var checklist: some View {
+        body2(tr("connect.lead"))
+        VStack(spacing: 8) {
+            allButton
+            note(tr("connect.all.hint")).frame(maxWidth: .infinity)
         }
         if model.connectFailed { Text(tr("connect.fail")).font(.system(size: 15)).foregroundStyle(p.error) }
-        primary(tr("connect.connect")) { model.connect() }.disabled(model.busy).accessibilityIdentifier("connect.connect")
+        VStack(spacing: 0) {
+            ForEach(PermissionRow.allCases, id: \.self) { row in
+                Rectangle().fill(p.ink2.opacity(0.2)).frame(height: 1)
+                permissionRow(row)
+            }
+        }
+        note(tr("connect.reads.only"))
+        Button {
+            if offer && model.step == .connected { model.reviewing = false } else { close() }
+        } label: {
+            Text(tr("connect.finish")).font(.system(size: 16)).foregroundStyle(p.ink)
+                .frame(maxWidth: .infinity, minHeight: 48)
+                .overlay(RoundedRectangle(cornerRadius: 12).stroke(p.ink2, lineWidth: 1))
+        }.accessibilityIdentifier("connect.finish")
+        note(tr("connect.foot")).frame(maxWidth: .infinity)
     }
+
+    private var allButton: some View {
+        let action = PermissionChecklist.primaryAction(asked: model.asked, connected: model.connected)
+        let title = model.busy ? tr("connect.connecting")
+            : tr(action == .grantAll ? "connect.all" : action == .connect ? "connect.connect" : "connect.all.done")
+        let off = model.busy || action == .allGiven
+        return Button { model.grant(PermissionChecklist.missing(asked: model.asked), offer: offer) } label: {
+            Text(title).font(.system(size: 16, weight: .semibold)).foregroundStyle(off ? p.ink2 : p.onAccent)
+                .lineLimit(1).minimumScaleFactor(0.8)
+                .frame(maxWidth: .infinity, minHeight: 52).background(off ? p.surface : p.accent, in: RoundedRectangle(cornerRadius: 12))
+        }.disabled(off).accessibilityIdentifier("connect.all")
+    }
+
+    /// Fixed height in every state: two lines are reserved for the explanation or the result, and the button keeps its place.
+    private func permissionRow(_ row: PermissionRow) -> some View {
+        let state = PermissionChecklist.rowState(row, asked: model.asked.contains(row), read: model.read)
+        return HStack(spacing: 10) {
+            mark(state)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(tr("connect.perms.\(row.rawValue)")).font(.system(size: 16, weight: .semibold)).foregroundStyle(p.ink).lineLimit(1)
+                Text(detail(row, state)).font(.system(size: 13)).foregroundStyle(state.isFound ? p.accent : p.ink2)
+                    .lineLimit(2, reservesSpace: true).minimumScaleFactor(0.85)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            rowButton(row, state)
+        }
+        .padding(.vertical, 12)
+        .accessibilityIdentifier("connect.row.\(row.rawValue)")
+    }
+
+    private func mark(_ state: RowState) -> some View {
+        ZStack {
+            if state.isFound {
+                Circle().fill(p.accent)
+                Image(systemName: "checkmark").font(.system(size: 14, weight: .bold)).foregroundStyle(p.onAccent)
+            } else {
+                Circle().stroke(p.ink2, lineWidth: 2)
+                if state == .noData || state == .notShared { Rectangle().fill(p.ink2).frame(width: 12, height: 2) }
+            }
+        }
+        .frame(width: 28, height: 28)
+    }
+
+    /// «Give permission» while not asked, «Check in Health» when asked and nothing arrived; otherwise an empty slot.
+    private func rowButton(_ row: PermissionRow, _ state: RowState) -> some View {
+        let review = state == .noData || state == .notShared
+        return Button {
+            if review { openHealth() } else { model.grant([row], offer: offer) }
+        } label: {
+            Text(tr(review ? "connect.row.review" : "connect.row.give")).font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(p.accent).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.85)
+                .padding(.horizontal, 6).frame(width: 100, height: 44)
+                .overlay(RoundedRectangle(cornerRadius: 10).stroke(p.accent, lineWidth: 1))
+        }
+        .opacity(review || state == .notAsked ? 1 : 0)
+        .disabled(model.busy || !(review || state == .notAsked))
+        .accessibilityHidden(!(review || state == .notAsked))
+        .accessibilityIdentifier("connect.row.\(row.rawValue).button")
+    }
+
+    private func detail(_ row: PermissionRow, _ state: RowState) -> String {
+        switch state {
+        case .notAsked: return tr("connect.why.\(row.rawValue)")
+        case .reading: return tr("connect.result.reading")
+        case .noData: return tr("connect.result.none")
+        case .notShared: return tr("connect.result.notshared")
+        case .foundResting(let days): return counted("connect.result.resting", days)
+        case .found(let n, let total):
+            if let total { return String(format: tr(total == 1 ? "connect.result.heart.one" : "connect.result.heart"), n, total) }
+            return counted("connect.result.\(row.rawValue)", n)
+        }
+    }
+
+    private func counted(_ key: String, _ n: Int) -> String { n == 1 ? tr(key + ".one") : String(format: tr(key), n) }
 
     @ViewBuilder private var status: some View {
         card {
@@ -174,29 +255,6 @@ struct ConnectView: View {
                     .overlay(RoundedRectangle(cornerRadius: 10).stroke(p.ink2, lineWidth: 1))
             }.accessibilityIdentifier("connect.disconnect")
             Text(tr("connect.disconnect.note")).font(.system(size: 13)).foregroundStyle(p.ink2)
-        }
-    }
-
-    /// What can be shared, group by group. iOS never says what was granted, so there are no checkmarks.
-    @ViewBuilder private var permissions: some View {
-        card {
-            Text(tr("connect.perms.title")).font(.system(size: 18, weight: .semibold)).foregroundStyle(p.ink)
-            body2("•  " + tr("connect.perms.workouts"))
-            body2("•  " + tr("connect.perms.heart"))
-            body2("•  " + tr("connect.perms.sleep"))
-            body2("•  " + tr("connect.perms.hrv"))
-            body2(tr("connect.perms.all"))
-            if model.askSleep {
-                primary(tr("connect.perms.ask")) { model.allowSleep() }.disabled(model.busy).accessibilityIdentifier("connect.perms.ask")
-            } else {
-                body2(tr("connect.perms.where"))
-                Button {
-                    if let url = URL(string: "x-apple-health://") { UIApplication.shared.open(url) }
-                } label: {
-                    Text(tr("connect.perms.open")).foregroundStyle(p.ink).frame(maxWidth: .infinity, minHeight: 48)
-                        .overlay(RoundedRectangle(cornerRadius: 10).stroke(p.ink2, lineWidth: 1))
-                }.accessibilityIdentifier("connect.perms.open")
-            }
         }
     }
 
@@ -254,6 +312,11 @@ struct ConnectView: View {
             Text(text).font(.system(size: 16, weight: .semibold)).foregroundStyle(p.onAccent)
                 .frame(maxWidth: .infinity, minHeight: 52).background(p.accent, in: RoundedRectangle(cornerRadius: 12))
         }
+    }
+
+    private func note(_ text: String) -> some View {
+        Text(text).font(.system(size: 13)).foregroundStyle(p.ink2).multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     private func card<C: View>(@ViewBuilder _ content: () -> C) -> some View {

@@ -30,16 +30,35 @@ final class HealthKitSource: HkGateway, SleepGateway, @unchecked Sendable {
         return out
     }
 
-    /// What the connect screen asks the system for (read only).
-    static var readTypes: Set<HKObjectType> { Set(sampleTypes(for: Set(HkKind.allCases))).union(sleepTypes) }
+    /// What one checklist row asks the system for (read only).
+    static func readTypes(for row: PermissionRow) -> Set<HKObjectType> {
+        switch row {
+        case .workouts, .heart: return Set(sampleTypes(for: row.kinds))
+        case .sleep: return [sleep]
+        case .hrv: return [hrv]
+        }
+    }
 
     // Sleep and HRV stay out of `HkKind`: they have no anchors and sync apart from the workouts.
     private static let sleep = HKCategoryType(.sleepAnalysis)
     private static let hrv = HKQuantityType(.heartRateVariabilitySDNN)
     static var sleepTypes: Set<HKObjectType> { [sleep, hrv] }
 
-    func requestAuthorization() async throws {
-        try await store.requestAuthorization(toShare: [], read: Self.readTypes)
+    /// One system sheet for all the rows given.
+    func requestAuthorization(_ rows: Set<PermissionRow>) async throws {
+        try await store.requestAuthorization(toShare: [], read: rows.reduce(into: []) { $0.formUnion(Self.readTypes(for: $1)) })
+    }
+
+    /// The rows the system already asked about (it never says what was answered). A status that cannot be read counts as
+    /// asked, so a passing error never drops a kind from the sync.
+    func askedRows() async -> Set<PermissionRow> {
+        guard available() else { return [] }
+        var asked: Set<PermissionRow> = []
+        for row in PermissionRow.allCases {
+            let status = try? await store.statusForAuthorizationRequest(toShare: [], read: Self.readTypes(for: row))
+            if status != .shouldRequest { asked.insert(row) }
+        }
+        return asked
     }
 
     /// For people who connected before sleep was read, or who want to decide on it later.
@@ -68,7 +87,7 @@ final class HealthKitSource: HkGateway, SleepGateway, @unchecked Sendable {
 
     func available() -> Bool { HKHealthStore.isHealthDataAvailable() }
 
-    func kinds() async -> Set<HkKind> { available() ? Set(HkKind.allCases) : [] }
+    func kinds() async -> Set<HkKind> { PermissionChecklist.kinds(asked: await askedRows()) }
 
     func backgroundDelivery() async -> Bool { defaults.backgroundDelivery }
 
