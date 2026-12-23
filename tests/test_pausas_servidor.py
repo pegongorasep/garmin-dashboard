@@ -62,3 +62,13 @@ def test_recent_activities_shows_pauses(web_ctx):
     with web_ctx.sesiones() as db:
         line = json.loads(next(l for l in cli._recent_activities(db, uid, 3650) if '"hc"' in l))
     assert (line["pausa_manual_s"], line["pausa_auto_s"], line["pausa_s"]) == (300, 5, None)
+
+
+def test_answer_asks_apps_to_reread(web_ctx):
+    from web.sources import routes
+    uid, cl = listo(web_ctx)
+    expected = {"id": routes.RESCAN_ID, "dias": routes.RESCAN_DAYS}
+    assert (routes.RESCAN_ID, routes.RESCAN_DAYS) == (1, 30)
+    assert send(cl, body(act())).json()["releer"] == expected
+    assert send(cl, {"fuente": "hc", "diagnostico": {"android": 34}}).json()["releer"] == expected
+    assert send(cl, {"fuente": "hc"}).json()["releer"] == expected

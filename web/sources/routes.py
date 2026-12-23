@@ -20,6 +20,10 @@ from . import dedupe, standard, store
 router = APIRouter()
 
 MAX_BYTES = 8 * 1024 * 1024
+# Every upload answer carries `releer`: an app that last obeyed an id lower than RESCAN_ID re-reads RESCAN_DAYS days once
+# (docs/PLAN_PAUSAS.md). Raise RESCAN_ID and deploy the web to make every installed app re-read again.
+RESCAN_ID = 1
+RESCAN_DAYS = 30
 
 
 log = logging.getLogger(__name__)
@@ -121,7 +125,8 @@ def upload(request: Request, db=Depends(get_db)):
     notice = [{"tipo": n["clase"], "km": round(n["km"], 1)} for n in news]
     if request.headers.get(HEADER) and v["actividades"]:   # only once workouts really arrive from the phone: nobody is left without runs
         tube_farewell.release(request, db, u)
-    return {**counts, "borradas": deleted, "reposo": len(v["reposo"]), "avisar": notice}
+    return {**counts, "borradas": deleted, "reposo": len(v["reposo"]), "avisar": notice,
+            "releer": {"id": RESCAN_ID, "dias": RESCAN_DAYS}}
 
 
 @router.post("/api/app/sueno")
