@@ -217,6 +217,7 @@ def _recent_activities(db, user_id: int, days: int) -> list[str]:
             "id": r.id, "origen": r.origen, "fecha": r.fecha.isoformat(), "tipo": r.tipo, "km": round((r.distancia_m or 0) / 1000, 2),
             "min": round(r.duracion_s / 60, 1), "inicio": r.inicio and r.inicio.isoformat(timespec="seconds"),
             "fin": r.fin and r.fin.isoformat(timespec="seconds"), "zona": r.zona, "fc": r.fc_prom, "oculta": r.oculta,
+            "pausa_manual_s": r.pausa_manual_s, "pausa_auto_s": r.pausa_auto_s, "pausa_s": r.pausa_s,
             "source_id": (r.source_id or "")[:12] or None, "salida": bool(r.salida_id),
             "creada": r.creada.isoformat(timespec="seconds")}, ensure_ascii=False))
     for (c,) in db.execute(select(DatoGarmin.contenido).where(DatoGarmin.usuario_id == user_id, DatoGarmin.tipo == "actividad")):

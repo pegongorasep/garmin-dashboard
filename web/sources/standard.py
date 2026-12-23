@@ -3,6 +3,7 @@ from datetime import date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 from .. import manual
+from . import pauses
 
 SOURCES = ("hc", "apple")
 MAX_ACTIVITIES = 200
@@ -25,6 +26,7 @@ MAX_HRV_SAMPLES = 6000
 MAX_SLEEP_APP = 80
 MAX_HRV_MS = 1000
 MIN_EPOCH = 946_684_800   # 2000-01-01
+PAUSE_FIELDS = ("pausa_manual_s", "pausa_auto_s", "pausa_s")
 
 
 class SourceError(ValueError):
@@ -61,6 +63,19 @@ def _bpm(value, code: str) -> int | None:
     return round(n)
 
 
+def _pauses(d, span: float) -> dict:
+    """The optional pause fields (seconds >= 0, null or absent = unknown); together they cannot exceed the total."""
+    out = {}
+    for k in PAUSE_FIELDS:
+        n = _number(d.get(k), "pausa")
+        if n is not None and n < 0:
+            raise SourceError("pausa")
+        out[k] = None if n is None else round(n)
+    if sum(v or 0 for v in out.values()) > span + pauses.TOLERANCE_S:
+        raise SourceError("pausa")
+    return out
+
+
 def _samples(raw, duration_s: float) -> list | None:
     if raw is None:
         return None
@@ -87,7 +102,7 @@ def _offset_zone(start: datetime) -> str | None:
 
 
 def activity(d, now_utc: datetime) -> dict:
-    """One activity, validated: id, inicio/fin (UTC naive), fecha (local), tipo, distancia_m, duracion_s, app, fc_prom, fc_max, fc."""
+    """One activity, validated: id, inicio/fin (UTC naive), fecha (local), tipo, distancia_m, duracion_s (the counted time), pausa_manual_s, pausa_auto_s, pausa_s, app, fc_prom, fc_max, fc."""
     if not isinstance(d, dict):
         raise SourceError("actividad")
     sid = d.get("id")
@@ -124,9 +139,11 @@ def activity(d, now_utc: datetime) -> dict:
     if app is not None and (not isinstance(app, str) or len(app) > MAX_APP):
         raise SourceError("app")
     samples = _samples(d.get("fc"), span)
+    paused = _pauses(d, span)
+    counted = pauses.counted_seconds(span, duration, paused["pausa_manual_s"], paused["pausa_auto_s"], paused["pausa_s"])
     return {"id": sid.strip(), "inicio": start_utc, "fin": end.astimezone(timezone.utc).replace(tzinfo=None), "fecha": local_date,
-            "tipo": kind, "distancia_m": None if distance is None else round(distance), "duracion_s": round(duration), "app": app,
-            "fc_prom": _bpm(d.get("fc_prom"), "fc"), "fc_max": _bpm(d.get("fc_max"), "fc"), "fc": samples, "zona": zone_name}
+            "tipo": kind, "distancia_m": None if distance is None else round(distance), "duracion_s": counted, "app": app,
+            "fc_prom": _bpm(d.get("fc_prom"), "fc"), "fc_max": _bpm(d.get("fc_max"), "fc"), "fc": samples, "zona": zone_name, **paused}
 
 
 def resting(raw) -> list[dict]:

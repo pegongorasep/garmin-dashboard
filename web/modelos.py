@@ -365,6 +365,9 @@ class ActividadManual(Base):
     inicio: Mapped[datetime | None] = mapped_column()   # UTC naive; solo salidas de la app
     fin: Mapped[datetime | None] = mapped_column()
     zona: Mapped[str | None] = mapped_column(sa.String(64))   # IANA zone of the activity (phone sources and outings); None = unknown
+    pausa_manual_s: Mapped[int | None] = mapped_column()   # phone sources: seconds paused by the person (duracion_s already excludes them)
+    pausa_auto_s: Mapped[int | None] = mapped_column()   # seconds paused by the watch on its own (they count as time)
+    pausa_s: Mapped[int | None] = mapped_column()   # seconds paused when the source cannot tell the kind (excluded from duracion_s)
     oculta: Mapped[bool] = mapped_column(default=False, server_default=sa.false())   # duplicada con Garmin: no cuenta ni se muestra
     creada: Mapped[datetime] = mapped_column(default=ahora)
     actualizada: Mapped[datetime] = mapped_column(default=ahora)

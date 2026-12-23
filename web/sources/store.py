@@ -8,7 +8,8 @@ from sqlalchemy.orm import Session
 from ..modelos import ActividadManual, ActivityHeartRate, Noche, RestingHeartRate, SourceDiagnostic, ahora
 
 KEEP_DIAGNOSTICS = 20
-FIELDS = ("fecha", "tipo", "distancia_m", "duracion_s", "fc_prom", "fc_max", "inicio", "fin", "zona")
+PAUSE_FIELDS = ("pausa_manual_s", "pausa_auto_s", "pausa_s")
+FIELDS = ("fecha", "tipo", "distancia_m", "duracion_s", "fc_prom", "fc_max", "inicio", "fin", "zona", *PAUSE_FIELDS)
 
 
 def find(db: Session, user_id: int, source: str, source_id: str) -> ActividadManual | None:
@@ -27,6 +28,10 @@ def upsert_activity(db: Session, user_id: int, source: str, a: dict) -> str:
     if values["fc_prom"] is None and a["fc"]:
         values["fc_prom"] = _mean(a["fc"])
     row = find(db, user_id, source, a["id"])
+    if row is not None and all(a[k] is None for k in PAUSE_FIELDS) and any(getattr(row, k) is not None for k in PAUSE_FIELDS):
+        # An old app version re-sends the activity without pauses: keep the stored pauses and the corrected duration.
+        for k in (*PAUSE_FIELDS, "duracion_s"):
+            values.pop(k)
     if row is None:
         row = ActividadManual(usuario_id=user_id, origen=source, source_id=a["id"], **values)
         db.add(row)
