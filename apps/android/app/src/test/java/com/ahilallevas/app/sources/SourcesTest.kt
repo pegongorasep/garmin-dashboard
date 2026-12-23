@@ -30,6 +30,8 @@ class FakeStore : SyncStore {
     override var tokenKinds: String? = null
     override var sentIds: List<String> = emptyList()
     override var rescanSince: Instant? = null
+    override var rescanAll: Boolean = false
+    override var rescanId: Int? = null
     override var lastSuccess: Instant? = null
     override var lastError: String? = null
     override var lastReportedError: String? = null
@@ -57,6 +59,9 @@ class FakeHc : HcGateway {
     var modified: List<HcSession> = emptyList()
     var resting: List<HcResting> = emptyList()
     var modifiedAsked: Instant? = null
+    var all: List<HcSession> = emptyList()
+    var betweenAsked: Instant? = null
+    override suspend fun sessionsBetween(from: Instant, to: Instant): List<HcSession> { betweenAsked = from; return all }
     override fun available() = available
     override suspend fun granted() = granted
     override suspend fun newToken(kinds: Set<Kind>) = "t${++tokens}"

@@ -12,8 +12,11 @@ import java.time.ZoneId
 /** A new visible run or walk the server reported in the upload response (`avisar`). */
 data class NewActivity(val type: String, val km: Double)
 
+/** The server asked to read the last [days] days again; [id] only grows, each app obeys every id once. */
+data class RescanRequest(val id: Int, val days: Int)
+
 sealed class UploadResult {
-    data class Ok(val notices: List<NewActivity>) : UploadResult()
+    data class Ok(val notices: List<NewActivity>, val rescan: RescanRequest? = null) : UploadResult()
     /** Network, server, rate limit or expired session: try again later, keep everything. */
     data class Retry(val code: String) : UploadResult()
     /** The server refused this body (4xx other than 401/429). */
@@ -39,6 +42,10 @@ interface SyncStore {
     var sentIds: List<String>
     /** Re-read sessions modified since this instant (set after an expired token or a permission change). */
     var rescanSince: Instant?
+    /** The pending [rescanSince] must re-read every session of the window, not only the ones modified since (a server request). */
+    var rescanAll: Boolean
+    /** The last server rescan id obeyed (or seen on the first connection); null = none yet. */
+    var rescanId: Int?
     var lastSuccess: Instant?
     var lastError: String?
     var lastReportedError: String?
@@ -67,7 +74,7 @@ interface SyncStore {
         reportedPermissions = null
         sleepSent = false; sleepKinds = null; sleepSignature = null; sleepDiagnostic = null; sleepLastSuccess = null; sleepError = null
         connectionKey = null
-        token = null; tokenKinds = null; sentIds = emptyList(); rescanSince = null; lastSuccess = null; lastError = null; lastReportedError = null
+        token = null; tokenKinds = null; sentIds = emptyList(); rescanSince = null; rescanAll = false; rescanId = null; lastSuccess = null; lastError = null; lastReportedError = null
         connectedAt = null; origins = emptyList()
     }
 }
@@ -107,6 +114,9 @@ class SourceSync(
         val deleted: LinkedHashSet<String> = LinkedHashSet(),
     )
 
+    /** Set when an answer carried a higher rescan id than the one obeyed: the run repeats once to re-read right away. */
+    private var rescanRequested = false
+
     suspend fun run(): RunResult = lock.withLock { runLocked() }
 
     /** Only the diagnostic, and only when the granted permissions differ from what the web has; reads no health data. */
@@ -143,6 +153,16 @@ class SourceSync(
             RunResult.OtherAccount
         } catch (e: Exception) {
             RunResult.Failed(errorCode(e))
+        }
+        if (result is RunResult.Done && rescanRequested) {   // the server asked for a re-read during this run: do it now, once
+            rescanRequested = false
+            result = try {
+                attempt(store.lastError)
+            } catch (e: OtherAccountException) {
+                RunResult.OtherAccount
+            } catch (e: Exception) {
+                RunResult.Failed(errorCode(e))
+            }
         }
         val outcome = result
         if (outcome is RunResult.Failed) store.lastError = outcome.code
@@ -219,13 +239,15 @@ class SourceSync(
             store.tokenKinds = kindsKey
             store.lastSuccess = t
             store.rescanSince = null
+            store.rescanAll = false
             val diag = diagnostic(granted, emptyList(), previousError, sleep)
-            val r = send(JSONObject().put("fuente", "hc").put("diagnostico", JSONObject(diag)))
+            val r = send(JSONObject().put("fuente", "hc").put("diagnostico", JSONObject(diag)), connecting = true)
             if (r is UploadResult.Ok) store.sleepDiagnostic = sleep?.signature
             return RunResult.Done(0, 0, 0)
         }
         var token: String = stored
         var rescan = store.rescanSince
+        val rescanAll = store.rescanAll
         val since = store.lastSuccess ?: t
         if (store.tokenKinds != kindsKey) {   // permissions changed: the old token does not cover the new kinds
             rescan = rescan ?: since
@@ -247,8 +269,13 @@ class SourceSync(
             if (!page.hasMore) break
         }
         if (rescan != null) {
-            val from = maxOf(rescan, t.minus(Duration.ofDays(MAX_RESCAN_DAYS)))
-            hc.sessionsModifiedSince(from, t).forEach { pending.sessions[it.id] = it }
+            var from = maxOf(rescan, t.minus(Duration.ofDays(MAX_RESCAN_DAYS)))
+            if (rescanAll) {   // asked by the server: the sessions were not modified, so read them all, but never from before connecting
+                store.connectedAt?.let { from = maxOf(from, it) }
+                hc.sessionsBetween(from, t).forEach { pending.sessions[it.id] = it }
+            } else {
+                hc.sessionsModifiedSince(from, t).forEach { pending.sessions[it.id] = it }
+            }
             if (Kind.RESTING in kinds) pending.resting += hc.restingSince(from, t)
         }
         for (s in pending.series.flatMap { hc.sessionsOverlapping(it.origin, it.from, it.to) }) pending.sessions[s.id] = s
@@ -316,9 +343,11 @@ class SourceSync(
 
     private class OtherAccountException : Exception()
 
-    private suspend fun send(body: JSONObject): UploadResult {
+    /** [connecting]: the first run after connecting, which only remembers the server's rescan id (there is no history to re-read). */
+    private suspend fun send(body: JSONObject, connecting: Boolean = false): UploadResult {
         val r = uploader.upload(body)
         if (r is UploadResult.OtherAccount) throw OtherAccountException()
+        if (r is UploadResult.Ok) r.rescan?.let { obey(it, connecting) }
         if (r is UploadResult.Ok) body.optJSONObject("diagnostico")?.getJSONArray("permisos")?.let { sent ->
             store.reportedPermissions = List(sent.length()) { sent.getString(it) }.joinToString(",")
         }
@@ -326,11 +355,28 @@ class SourceSync(
         return r
     }
 
+    private fun obey(request: RescanRequest, connecting: Boolean) {
+        val seen = store.rescanId
+        if (connecting || store.token == null) {
+            if (seen == null || request.id > seen) store.rescanId = request.id
+            return
+        }
+        if (seen != null && request.id <= seen) return
+        val start = now().minus(Duration.ofDays(request.days.toLong()))
+        store.rescanSince = store.rescanSince?.let { minOf(it, start) } ?: start
+        store.rescanAll = true
+        store.rescanId = request.id
+        rescanRequested = true
+    }
+
     /** Everything went through: move the token forward (it is already in `store` when it was just taken). */
     private fun finish(token: String, uploaded: List<StdActivity>, deleted: List<String>) {
         store.token = token
         store.sentIds = (store.sentIds.filter { it !in deleted } + uploaded.map { it.id }).distinct().takeLast(MAX_SENT)
-        store.rescanSince = null
+        if (!rescanRequested) {   // a rescan the server just asked for during this run is still to be done
+            store.rescanSince = null
+            store.rescanAll = false
+        }
         store.lastSuccess = now()
         store.origins = (store.origins + uploaded.map { it.app }).distinct().takeLast(MAX_ORIGINS)
         if (store.lastError != null && store.lastError == store.lastReportedError) store.lastError = null

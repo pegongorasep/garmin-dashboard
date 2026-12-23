@@ -145,7 +145,7 @@ class SourcesWorker(context: Context, params: WorkerParameters) : CoroutineWorke
             ?: return@withContext Result.success()
         fun uploaderOf(post: (JSONObject) -> SubidaActividades) = Uploader { body ->
             when (val r = withContext(Dispatchers.IO) { post(body) }) {
-                is SubidaActividades.Ok -> UploadResult.Ok(r.avisos.map { NewActivity(it.first, it.second) })
+                is SubidaActividades.Ok -> UploadResult.Ok(r.avisos.map { NewActivity(it.first, it.second) }, r.releer?.let { RescanRequest(it.first, it.second) })
                 is SubidaActividades.Reintentar -> UploadResult.Retry(r.codigo)
                 is SubidaActividades.Rechazada -> UploadResult.Rejected(r.codigo)
                 SubidaActividades.OtraCuenta -> UploadResult.OtherAccount

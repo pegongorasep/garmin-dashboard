@@ -46,7 +46,8 @@ data class SalidaServidor(
 
 /** Result of an activity batch upload. */
 sealed class SubidaActividades {
-    data class Ok(val avisos: List<Pair<String, Double>>) : SubidaActividades()
+    /** [releer] = (id, days) of the server's «read the last days again» request; null when the server did not send one. */
+    data class Ok(val avisos: List<Pair<String, Double>>, val releer: Pair<Int, Int>? = null) : SubidaActividades()
     data class Reintentar(val codigo: String) : SubidaActividades()
     data class Rechazada(val codigo: String) : SubidaActividades()
     /** 409 `otra_cuenta`: the connection key is of another account or revoked. */
@@ -170,7 +171,8 @@ class ApiApp(private val base: String, private val transporte: Transporte) {
         }
         return when {
             r.codigo in 200..299 -> try {
-                SubidaActividades.Ok(avisosDe(if (r.cuerpo.isBlank()) JSONObject() else JSONObject(r.cuerpo)))
+                val j = if (r.cuerpo.isBlank()) JSONObject() else JSONObject(r.cuerpo)
+                SubidaActividades.Ok(avisosDe(j), releerDe(j))
             } catch (e: org.json.JSONException) {
                 SubidaActividades.Reintentar("respuesta")
             }
@@ -243,6 +245,15 @@ class ApiApp(private val base: String, private val transporte: Transporte) {
                 tipo = tipo,
                 actividadId = j.optLong("actividad_id", 0),
             )
+        }
+
+        /** `releer` of the upload response: `{id, dias}`; null when absent or malformed (old servers). */
+        fun releerDe(j: JSONObject): Pair<Int, Int>? {
+            val o = j.optJSONObject("releer") ?: return null
+            if (!o.has("id") || !o.has("dias")) return null
+            val id = o.optInt("id", -1)
+            val days = o.optInt("dias", -1)
+            return if (id < 0 || days <= 0) null else id to days
         }
 
         /** `avisar` of the upload response: [{tipo, km}] of the new visible runs and walks. */

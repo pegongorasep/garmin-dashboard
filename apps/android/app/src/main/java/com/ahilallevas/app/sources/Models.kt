@@ -67,6 +67,8 @@ interface HcGateway {
     /** Heart rate samples inside the session from its own data origin only, any order. */
     suspend fun heartSamples(s: HcSession): List<HrSample>
     suspend fun sessionsOverlapping(origin: String, from: Instant, to: Instant): List<HcSession>
+    /** Every session that overlaps the window, modified or not (the server-requested re-read). */
+    suspend fun sessionsBetween(from: Instant, to: Instant): List<HcSession>
     suspend fun sessionsModifiedSince(since: Instant, now: Instant): List<HcSession>
     suspend fun restingSince(since: Instant, now: Instant): List<HcResting>
     suspend fun sleepSessions(from: Instant, to: Instant): List<HcSleep>

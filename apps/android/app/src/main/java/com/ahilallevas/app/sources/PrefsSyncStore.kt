@@ -24,6 +24,12 @@ class PrefsSyncStore(context: Context) : SyncStore {
     override var rescanSince: Instant?
         get() = instant("rescan_since")
         set(v) = putInstant("rescan_since", v)
+    override var rescanAll: Boolean
+        get() = prefs.getBoolean("rescan_all", false)
+        set(v) = prefs.edit().putBoolean("rescan_all", v).apply()
+    override var rescanId: Int?
+        get() = if (prefs.contains("rescan_id")) prefs.getInt("rescan_id", 0) else null
+        set(v) = prefs.edit().apply { if (v == null) remove("rescan_id") else putInt("rescan_id", v) }.apply()
     override var lastSuccess: Instant?
         get() = instant("last_success")
         set(v) = putInstant("last_success", v)

@@ -69,3 +69,15 @@ class SubirActividadesTest {
         assertEquals(mapOf("X-Ahi-Conexion" to "abc"), t.headers)
     }
 }
+
+class ReleerRespuestaTest {
+    @Test fun readsTheRescanRequest() {
+        assertEquals(3 to 30, ApiApp.releerDe(org.json.JSONObject("""{"releer":{"id":3,"dias":30}}""")))
+    }
+
+    @Test fun missingOrMalformedIsNull() {
+        assertEquals(null, ApiApp.releerDe(org.json.JSONObject("{}")))
+        assertEquals(null, ApiApp.releerDe(org.json.JSONObject("""{"releer":{"id":3}}""")))
+        assertEquals(null, ApiApp.releerDe(org.json.JSONObject("""{"releer":"x"}""")))
+    }
+}

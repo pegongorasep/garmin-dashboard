@@ -63,6 +63,9 @@ class HealthConnectSource(private val context: Context) : HcGateway {
     override suspend fun sessionsOverlapping(origin: String, from: Instant, to: Instant): List<HcSession> =
         readAll(ExerciseSessionRecord::class, TimeRangeFilter.between(from, to), setOf(DataOrigin(origin))).map(::session)
 
+    override suspend fun sessionsBetween(from: Instant, to: Instant): List<HcSession> =
+        readAll(ExerciseSessionRecord::class, TimeRangeFilter.between(from, to), emptySet()).map(::session)
+
     override suspend fun sessionsModifiedSince(since: Instant, now: Instant): List<HcSession> =
         readAll(ExerciseSessionRecord::class, TimeRangeFilter.between(now.minus(Duration.ofDays(RESCAN_DAYS)), now), emptySet())
             .filter { !it.metadata.lastModifiedTime.isBefore(since) }.map(::session)
