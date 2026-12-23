@@ -9,12 +9,13 @@ import re
 import shutil
 import subprocess
 import sys
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
 
 from ayudas import csrf_de, post_grupos
+from dashboard.construir.sleep_card import sleep_card
 from web import auth, datos_prueba
 from web.modelos import Consentimiento, DatoGarmin, Grupo, MiembroGrupo, Premio, Usuario
 from web.privacidad import VERSION_AVISO
@@ -370,6 +371,99 @@ def test_cada_pantalla_se_pinta_con_datos_reales(web_ctx, caso):
         assert v["#viaje"]["muestra"] == v["#viaje/g/99999"]["muestra"]
     if caso == "j_barra_sin_entreno":
         assert all(p["barra"] == [] and p["segmento"] == [] and p["hash"] == "#viaje" for p in res["pantallas"])
+
+
+def noche(dia, con_etapas=True):
+    """One night in the engine's raw shape (phone night, so it carries stages)."""
+    fila = {"calendarDate": dia, "sleepTimeSeconds": 7 * 3600 + 58 * 60}
+    if con_etapas:
+        fila.update(phone_stages=True, deepSleepSeconds=6120, lightSleepSeconds=14940, remSleepSeconds=7620, awakeSleepSeconds=660)
+    return fila
+
+
+def tarjeta_sueno(noches, con_hrv):
+    """`sleep_card` exactly as the engine builds it, from invented nights that end today (some days have none)."""
+    dias = [(HOY.date() - timedelta(days=i)).isoformat() for i in range(noches)]
+    datos = {"sleep": [noche(d) for i, d in enumerate(dias) if i % 9 != 4],
+             "daily_summaries": [{"calendarDate": d, "heartRate": {"restingValue": 60 + i % 5}} for i, d in enumerate(dias)]}
+    if con_hrv:
+        datos["hrv"] = [{"calendarDate": d, "lastNightAvg": 46 + i % 7, "baseline": {"balancedLow": 44, "balancedUpper": 55}}
+                        for i, d in enumerate(dias)]
+    return sleep_card(datos, HOY.date())
+
+
+# Taps around the sleep card: the charts draw at once (the DOM shim never calls its ResizeObserver), every pill and both buttons.
+TOCAR_SUENO = """
+window.ResizeObserver = class { constructor(f) { this.f = f; } observe() { this.f(); } disconnect() {} };
+window.AhiApp = { conectarReloj() {} };
+repintarVistas();
+await asentar(10);
+const vista = document.getElementById("vista-hoy");
+const tarjetas = () => vista.querySelectorAll(".card");
+const sl = () => vista.querySelector(".card.sl");
+const cuerpos = () => sl().querySelectorAll(".sl-body").map((x) => x.hidden);
+const out = { primera: !!tarjetas().find((x) => x.classList.contains("sl")), cuantas: vista.querySelectorAll(".card.sl").length,
+  orden: tarjetas().indexOf(sl()) };
+if (!sl()) return out;
+const boton = sl().querySelector(".sl-head");
+if (!boton) return { ...out, texto: sl().textContent };
+out.cerrada = cuerpos();
+out.cerrados = sl().querySelector(".sl-body").querySelectorAll(".sl-metric").map((x) => x.textContent);
+boton.click();
+out.abierta = cuerpos();
+const graficas = [];
+const grupos = sl().querySelectorAll(".sl-pills");
+for (const metrica of grupos[0].querySelectorAll("button")) {
+  metrica.click();
+  for (const periodo of grupos[1].querySelectorAll("button")) {
+    periodo.click();
+    graficas.push(sl().querySelector(".sl-chart").innerHTML + sl().querySelector(".sl-note").textContent);
+  }
+}
+out.metricas = grupos[0].querySelectorAll("button").map((x) => x.textContent);
+out.dibujadas = graficas.filter((x) => x.includes("<svg")).length;
+out.filas = sl().querySelector(".sl-list").children.length;
+sl().querySelector(".sl-more").click();
+out.filasTodas = sl().querySelector(".sl-list").children.length;
+// checked here: the whole markup is too long to hand back through the pipe
+out.basura = (sl().innerHTML + graficas.join("")).match(/undefined|NaN|sitio\\.\\w+/g);
+repintarVistas();
+out.sigueAbierta = cuerpos();
+out.texto = sl().textContent;
+return out;
+"""
+
+
+@pytest.mark.parametrize("cuenta", ["con_plan", "sin_plan"])
+@pytest.mark.parametrize("variante", ["con_hrv", "sin_hrv", "faltan_noches", "permiso"])
+def test_sleep_card_is_first_in_semana(web_ctx, cuenta, variante):
+    m = Mundo(web_ctx)
+    uid, cl = m.persona("Duerme", con_datos=cuenta == "con_plan")
+    if cuenta == "sin_plan":   # runs, no plan: the other renderer of Semana
+        with web_ctx.sesiones() as db:
+            datos_prueba.llenar(db, db.get(Usuario, uid), "constante", set(datos_prueba.PARTES) - {"plan"}, HOY.date(), "Prueba")
+    capturado = m.capturar(cl)
+    if variante == "permiso":
+        card = {"missing": "permiso", "date": None, "back": None, "stages": None, "rows": [], "history": None}
+    else:
+        card = tarjeta_sueno(4 if variante == "faltan_noches" else 200, con_hrv=variante == "con_hrv")
+    capturado["/data.json"] = {**capturado["/data.json"], "sleep_card": card}
+    assert bool(capturado["/data.json"]["ui"].get("sin_plan")) == (cuenta == "sin_plan")
+    res = pintar(capturado, ["#hoy"], guion=TOCAR_SUENO)
+    assert res["errores"] == [], "\n".join(res["errores"])[:3000]
+    out = res["guion"]
+    assert out["cuantas"] == 1 and out["orden"] == 0, out
+    if variante == "permiso":
+        assert "Activa el permiso de sueño" in out["texto"] and "Activar permiso de sueño" in out["texto"]
+        return
+    hrv = ["HRV"] if variante == "con_hrv" else []
+    assert out["cerrada"] == [False, True] and out["abierta"] == [True, False] and out["sigueAbierta"] == [True, False]
+    assert out["cerrados"] == ["Sueño", *hrv, "FC en reposo"]
+    assert out["metricas"] == ["Sueño", "Profundo", "REM", "Despierto", "FC en reposo", *hrv]
+    assert out["dibujadas"] == 3 * len(out["metricas"])
+    assert (out["filas"], out["filasTodas"]) == (7, 28)
+    assert out["basura"] is None, out["basura"]
+    assert ("Faltan 4 noches" in out["texto"]) == (variante == "faltan_noches")
 
 
 if __name__ == "__main__":   # depurar un caso a mano: python tests/test_pantallas_node.py b_con_plan

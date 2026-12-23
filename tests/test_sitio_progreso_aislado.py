@@ -36,7 +36,7 @@ def test_cuerpo_pinta_sin_rango_normal_de_pgc():
     pgc = next(f for f in c["hoja"]["obesidad"] if f["id"] == "pgc")
     assert "normal" not in pgc and "zona" not in pgc   # lo que manda Python sin el rango
     src = (SITE / "vista_progreso.js").read_text(encoding="utf-8")
-    trozo = src[src.index("// --- Composición corporal"):src.index("// --- Cuerpo: recuperación")]
+    trozo = src[src.index("// --- Composición corporal"):]
     base = "".join((SITE / f).read_text(encoding="utf-8") for f in ("base.js", "iconos.js", "componentes.js", "componentes_nav.js", "componentes_datos.js", "componentes_grupo.js", "componentes_chat.js"))
     js = DOM + base + """
 const PINTAR = { cuerpo: [] }; const miniLinea = () => ({});

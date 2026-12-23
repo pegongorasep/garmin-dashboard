@@ -108,7 +108,7 @@ def test_las_filas_sin_bascula_usan_la_del_archivo(web_ctx):
 
 def _pinta(comp):
     src = (SITE / "vista_progreso.js").read_text(encoding="utf-8")
-    trozo = src[src.index("// --- Composición corporal"):src.index("// --- Cuerpo: recuperación")]
+    trozo = src[src.index("// --- Composición corporal"):]
     base = "".join((SITE / f).read_text(encoding="utf-8") for f in ("base.js", "iconos.js", "componentes.js", "componentes_nav.js", "componentes_datos.js", "componentes_grupo.js", "componentes_chat.js"))
     return _node(DOM + base + """
 const PINTAR = { cuerpo: [] }; const miniLinea = () => ({});

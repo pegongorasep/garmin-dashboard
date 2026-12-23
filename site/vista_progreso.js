@@ -250,7 +250,6 @@ function renderProgreso(d) {
   const cuerpo = () => h("div", { class: "sub", id: "prog-cuerpo", hidden: subProgreso !== "cuerpo" }, ...[
     tarjetaSegura(cabCuerpo),
     tarjetaSegura(() => tarjetaComposicion(d.composicion)),
-    tarjetaSegura(() => tarjetaRecuperacion(d)),
   ].filter(Boolean));
   raiz.replaceChildren(...[corridas(), cuerpo()].filter(Boolean));
 }
@@ -757,49 +756,3 @@ function tarjetaComposicion(c) {
     grupoInbody(T("sitio.ib.agua"), hoja.agua),
     historialInbody(c), puntuacionInbody(c), hojaCompleta(c));
 }
-
-// --- Cuerpo: recuperación ---
-
-/** Una serie de recuperación (HRV, FC en reposo o sueño): promedio de 7 días, gráfica y tabla; 12 semanas fijas. */
-function graficaRecuperacion(d, ancho, id) {
-  const prog = d.progreso || {};
-  const dias = (prog.dias || []).slice(-84);
-  const umbral = ((d.detalles || {}).umbrales || {}).sleep_min_hours;
-  const def = {
-    hrv: { campo: "hrv", prom: "hrv_7d", unidad: "ms", fmtV: (v) => fmt(v, 0), nombre: T("sitio.rec.hrv"),
-      extra: { banda: dias.map((x) => ({ lo: x.hrv_base_baja, hi: x.hrv_base_alta })), fmtY: (v) => fmt(v, 0) } },
-    rhr: { campo: "rhr", prom: "rhr_7d", unidad: T("sitio.lpm"), fmtV: (v) => fmt(v, 0), nombre: T("sitio.rec.rhr"),
-      extra: { fmtY: (v) => fmt(v, 0) } },
-    sueno: { campo: "sueño_h", prom: "sueño_7d", unidad: "", fmtV: horasMin, nombre: T("sitio.rec.sueno"),
-      extra: { ref: umbral != null ? { y: umbral, etiqueta: null } : null, fmtY: (v) => fmt(v, 1) } },
-  }[id];
-  const dom = dias.length ? [parseFecha(dias[0].fecha).getTime(), parseFecha(dias[dias.length - 1].fecha).getTime()] : [0, 1];
-  const s = dias.map((x) => ({ fecha: x.fecha, y: x[def.campo], p: x[def.prom], lo: x.hrv_base_baja, hi: x.hrv_base_alta }));
-  const ult = s.slice().reverse().find((p) => p.p != null);
-  const u = def.unidad ? " " + def.unidad : "";
-  let sub = ult ? T("sitio.rec.prom", { v: def.fmtV(ult.p), u, f: fechaLarga(ult.fecha) }) : T("sitio.rec.sin_prom");
-  if (id === "sueno" && umbral != null) sub += T("sitio.rec.raya", { h: horasMin(umbral) });
-  const filas = s.filter((p) => p.y != null).reverse()
-    .map((p) => [fechaLarga(p.fecha), def.fmtV(p.y), p.p == null ? "—" : def.fmtV(p.p)]);
-  const texto = (p, prom) => T("sitio.rec.txt", {
-    f: fechaLarga(p.fecha),
-    v: def.fmtV(p.y),
-    u,
-    prom: prom != null ? T("sitio.rec.txt_prom", { v: def.fmtV(prom) }) : "",
-    base: def.extra.banda && p.lo != null ? T("sitio.rec.txt_base", { a: p.lo, b: p.hi }) : "",
-  });
-  const hayBanda = () => id === "hrv" && dias.some((x) => x.hrv_base_alta != null);
-  return h("div", {}, h("p", { class: "nota" }, sub),
-    lineChart({ ancho, serie: s, dominio: dom, puntos: true, promedio: s.map((p) => p.p), etiqueta: def.nombre, ...def.extra, texto }),
-    DS.leyenda([["pto", T("sitio.rec.diario")], ["rayaln", T("sitio.rec.prom_l")],
-      ...(hayBanda() ? [["banda-sw", T("sitio.rec.rango")]] : [])]),
-    filas.length ? tablaDatos(T("sitio.rec.cols", { u: def.unidad || T("sitio.rec.sueno_col") }).split(","), filas) : "");
-}
-
-function tarjetaRecuperacion(d) {
-  return tarjetaConVistas("cuerpo", T("sitio.rec.titulo"), T("sitio.rec.12"), [
-    { etiqueta: T("sitio.rec.t_hrv"), pintar: (a) => graficaRecuperacion(d, a, "hrv") },
-    { etiqueta: T("sitio.rec.t_rhr"), pintar: (a) => graficaRecuperacion(d, a, "rhr") },
-    { etiqueta: T("sitio.rec.t_sueno"), pintar: (a) => graficaRecuperacion(d, a, "sueno") }], { clase: "ancha" });
-}
-

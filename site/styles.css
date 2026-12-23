@@ -139,8 +139,6 @@ a.hoy-linea { color: var(--accent); }
 .leyenda .ico { width: 14px; height: 14px; margin-left: -2px; vertical-align: -2px; }
 .leyenda i.raya { width: 14px; height: 0; border-radius: 0; border-top: 2px solid var(--ink-2); vertical-align: 3px; }
 .leyenda i.pto { width: 8px; height: 8px; border-radius: 50%; background: var(--serie-1); opacity: .55; vertical-align: 1px; }
-.leyenda i.rayaln { width: 14px; height: 0; border-radius: 0; border-top: 2px solid var(--serie-1); vertical-align: 3px; }
-.leyenda i.banda-sw { background: var(--serie-1); opacity: .28; }
 .leyenda i.raya-disc { width: 16px; height: 0; border-radius: 0; border-top: 2px dashed var(--ink); vertical-align: 3px; }
 .chart-wrap { width: 100%; min-height: 40px; }
 .reglas { margin: 0; padding-left: 18px; }

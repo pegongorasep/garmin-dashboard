@@ -156,21 +156,20 @@ console.log(JSON.stringify(pasos));
     assert r == [0, 1, 1]
 
 
-@pytest.mark.parametrize("sin_actividad,rec,esperado", [(True, None, []), (True, {"rhr_7d": 55}, ["sitio.sl.recup"]),
-                                                        (False, None, ["sitio.sl.titulo", "sitio.sl.recup"])])
-def test_hoy_sin_plan_esconde_las_tarjetas_vacias(sin_actividad, rec, esperado):
+@pytest.mark.parametrize("sin_actividad,esperado", [(True, []), (False, ["sitio.sl.titulo"])])
+def test_hoy_sin_plan_esconde_las_tarjetas_vacias(sin_actividad, esperado):
     src = (SITE / "app.js").read_text(encoding="utf-8")
     fuente = src[src.index("function renderHoySinPlan("):src.index("function renderHoy(d)")]
     r = _node("""
 const raiz = new Nodo("section"); raiz.replaceChildren = (...x) => { raiz.hijos = x; };
 let semIdx = null, semInicial = 0;
 const $ = () => raiz; const ui = () => ({ primer_inicio: { sin_actividad: %s } });
-const conViajes = () => false; const tarjetasViajeGrupo = () => []; const nada = () => null; const accionRegistrar = () => null; const tarjetaActividades = nada, tarjetaAnoche = nada, saludoHoy = nada, tarjetaViajeHoy = nada, recordatorioCorrida = nada, avisoKeyRechazada = nada, avisoCopiaGithub = nada, avisoReloj = nada, avisoSugerirFcMax = nada, cuentaRegresiva = nada, botonRegistrar = nada, calendarioTocable = () => [], invitaciones = () => ({ arriba: null, abajo: null }), zonaBar = nada;
+const conViajes = () => false; const tarjetasViajeGrupo = () => []; const nada = () => null; const accionRegistrar = () => null; const tarjetaActividades = nada, buildSleepCard = nada, saludoHoy = nada, tarjetaViajeHoy = nada, recordatorioCorrida = nada, avisoKeyRechazada = nada, avisoCopiaGithub = nada, avisoReloj = nada, avisoSugerirFcMax = nada, cuentaRegresiva = nada, botonRegistrar = nada, calendarioTocable = () => [], invitaciones = () => ({ arriba: null, abajo: null }), zonaBar = nada;
 DS.tarjeta = (o) => o.titulo + (o.accion ? "+" : ""); DS.tiles = nada; DS.estadoVacio = nada;
 %s
-renderHoySinPlan({ semana_libre: { actividades: 0, recuperacion: %s } });
+renderHoySinPlan({ semana_libre: { actividades: 0, } });
 console.log(JSON.stringify(raiz.hijos));
-""" % (json.dumps(sin_actividad), fuente, json.dumps(rec)))
+""" % (json.dumps(sin_actividad), fuente))
     assert r == esperado
 
 
@@ -254,7 +253,7 @@ def _hoy(js, *, tarjeta=None, estado="actual", sesiones=None, extras=()):
 const raiz = new Nodo("section"); raiz.replaceChildren = (...x) => { raiz.hijos = x; };
 const $ = () => raiz; const ui = () => ({}); const semanasHoy = (d) => d.semanas_hoy; const PINTAR = {}; let semIdx = null; const semInicial = 0;
 const pieza = (n) => () => n;
-const conViajes = () => false; const tarjetaActividades = pieza(null), tarjetaAnoche = pieza(null), saludoHoy = pieza("saludo"), avisoKeyRechazada = pieza("key"), avisoCopiaGithub = pieza(null), avisoReloj = pieza(null), avisoSugerirFcMax = pieza(null), avisoRetomar = pieza("retomar"), botonRegistrar = pieza("registrar"), recordatorioCorrida = pieza(null), tarjetaViajeHoy = pieza(null), tarjetasViajeGrupo = () => [],
+const conViajes = () => false; const tarjetaActividades = pieza(null), buildSleepCard = pieza(null), saludoHoy = pieza("saludo"), avisoKeyRechazada = pieza("key"), avisoCopiaGithub = pieza(null), avisoReloj = pieza(null), avisoSugerirFcMax = pieza(null), avisoRetomar = pieza("retomar"), botonRegistrar = pieza("registrar"), recordatorioCorrida = pieza(null), tarjetaViajeHoy = pieza(null), tarjetasViajeGrupo = () => [],
   cuentaRegresiva = pieza("cuenta"), resumenSemanaPasada = pieza("pasada"), tarjetaTuSemana = pieza(null), tarjetaResultadoCarrera = pieza("carrera"), pintarSemana = pieza(null),
   invitaciones = () => ({ arriba: null, abajo: "invita" }), CELEBRA_HOY = { pintar: pieza(null) };
 const tarjetaPlanTerminado = (d) => (d.hoy.tarjeta.tipo === "plan_terminado" ? "terminado" : null);

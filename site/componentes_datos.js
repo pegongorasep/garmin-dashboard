@@ -369,25 +369,130 @@
     return h("div", { class: "ma" }, boton, caja);
   };
 
-  /** «Last night» card of Hoy. Receives { titulo, sueno: { valor, nota } | null, hrv: { nombre, valor, barra: { pos, estado, etiqueta }
-   *  | null, texto } | null, falta: { texto, boton } | null }. Nothing is selectable: its height only depends on what it is given. */
-  const anoche = ({ titulo, sueno, hrv, falta } = {}) => {
-    const barra = ({ pos, estado, etiqueta }) => h("div", { class: "an-barra", role: "img", "aria-label": etiqueta },
-      h("i", { class: "an-bajo" }),
-      h("i", { class: "an-normal" }),
-      h("i", { class: "an-alto" }),
-      h("b", { class: `an-punto ${estado}`, style: `left:${Math.round(pos * 100)}%` }));
-    return DS.tarjeta({ titulo, clase: "ancha an" },
-      sueno ? h("div", { class: "an-fila" }, h("span", { class: "big" }, sueno.valor), h("span", { class: "nota" }, sueno.nota)) : null,
-      hrv ? h("div", { class: "an-fila" }, h("span", { class: "an-nombre" }, hrv.nombre), h("span", { class: "big" }, hrv.valor)) : null,
-      hrv && hrv.barra ? barra(hrv.barra) : null,
-      hrv && hrv.texto ? h("p", { class: "nota" }, hrv.texto) : null,
-      falta ? h("p", { class: "nota" }, falta.texto) : null,
-      falta ? falta.boton : null);
+  /** Which side of the normal range is the worrying one, to tint the zones (presentation only: Python decides `state`, `warn`, `good`). */
+  const SLEEP_WARN_SIDE = { awake: "high", resting_hr: "high" };
+
+  /** Three equal zones (low, normal, high) with a vertical marker; `scale` adds the zone words and the two numbers of the range. */
+  const sleepZoneBar = (id, { pos, tone, label, scale }) => {
+    const warnSide = SLEEP_WARN_SIDE[id] || "low";
+    const zone = (side) => h("i", { class: side === warnSide ? "sl-warn" : "sl-good" });
+    const left = Math.min(Math.max(pos, 0.03), 0.97) * 100;
+    const bar = h("div", { class: "sl-bar", role: "img", "aria-label": label },
+      zone("low"),
+      h("i", { class: "sl-normal" }),
+      zone("high"),
+      h("em", { class: tone, style: `left:${left}%` }));
+    if (!scale) return [bar];
+    const words = ["low", "normal", "high"].map((word) => h("span", {}, T(`sitio.sueno.estado_${word}`)));
+    return [bar, h("div", { class: "sl-scale", "aria-hidden": "true" },
+      ...words,
+      h("b", { style: "left:33.33%" }, scale.low),
+      h("b", { style: "left:66.67%" }, scale.high))];
+  };
+
+  /** One metric: name, value, state chip, its bar (when there is a range) and the «nights missing» line. */
+  const sleepRow = ({ id, name, value, state, bar, note }) => h("div", { class: "sl-item" },
+    h("div", { class: "sl-row" },
+      h("span", { class: "sl-metric" }, name),
+      h("span", { class: "sl-value" }, value),
+      h("span", { class: `sl-chip ${state ? state.tone : ""}` }, state ? state.text : "—")),
+    ...(bar ? sleepZoneBar(id, bar) : []),
+    note ? h("p", { class: "nota" }, note) : null);
+
+  const sleepStages = (stages) => h("div", { class: "sl-stages", "aria-hidden": "true" },
+    stages.map((stage) => h("i", { class: stage.id, style: `flex:${stage.minutes}` })));
+
+  /** History: metric pills, a fixed-height chart and its note, period pills. Choosing repaints only the chart and the note. */
+  const sleepHistory = ({ metrics, periods, chart }, view) => {
+    if (!metrics.some((metric) => metric.id === view.metric)) view.metric = metrics[0].id;
+    const box = h("div", { class: "sl-chart" });
+    const note = h("p", { class: "nota sl-note" });
+    const paint = () => {
+      const data = chart(view.metric, view.days);
+      box.replaceChildren(DS.graficaLinea(data.cfg));
+      note.textContent = data.note;
+    };
+    const pills = (label, options, active, choose) => DS.segmento({ etiqueta: label, modo: "grupo", clase: "sl-pills", activo: active,
+      opciones: options.map((option) => ({ id: option.id, texto: option.name })),
+      onCambio: (id) => {
+        choose(id);
+        paint();
+      } });
+    paint();
+    return [
+      pills(T("sitio.sueno.historial"), metrics, view.metric, (id) => { view.metric = id; }),
+      box,
+      note,
+      pills(T("sitio.sueno.periodo"), periods, view.days, (id) => { view.days = Number(id); }),
+    ];
+  };
+
+  /** Night by night: the last 7 nights; the button expands to all of them (28). */
+  const sleepNights = ({ rows, withHrv }, view) => {
+    const line = (night) => h("div", { class: night.empty ? "sl-night sl-empty" : "sl-night" },
+      h("span", { class: "sl-date" }, night.date),
+      h("span", { class: "sl-hours" }, night.sleep),
+      night.stages ? sleepStages(night.stages) : h("span", {}),
+      h("span", { class: "sl-num" }, night.resting),
+      h("span", { class: "sl-num" }, night.hrv));
+    const list = h("div", { class: "sl-list" });
+    const button = h("button", { type: "button", class: "sl-more" });
+    const paint = () => {
+      list.replaceChildren(...rows.slice(0, view.all ? rows.length : 7).map(line));
+      button.textContent = T(view.all ? "sitio.sueno.ver_menos" : "sitio.sueno.ver_mas");
+    };
+    button.addEventListener("click", () => {
+      view.all = !view.all;
+      paint();
+    });
+    paint();
+    const head = h("div", { class: "sl-night sl-empty" },
+      h("span", {}, T("sitio.sueno.col_dia")),
+      h("span", {}, T("sitio.sueno.m.sleep")),
+      h("span", {}, T("sitio.sueno.col_etapas")),
+      h("span", { class: "sl-num" }, T("sitio.sueno.col_fc")),
+      h("span", { class: "sl-num" }, withHrv ? T("sitio.sueno.m.hrv") : ""));
+    return [head, list, button];
+  };
+
+  /**
+   * «Sleep and recovery» card, closed by default. Receives ready texts: { title, subtitle, missing: { text, button } | null,
+   * view: { open, metric, days, all } (kept by the caller and changed here, so a repaint keeps it), summary: [row], hours,
+   * stages: [{ id, minutes, name, value }] | null, rows: [row], history: { metrics, periods, chart(metric, days) → { cfg, note } },
+   * nights: { rows, withHrv } }, with row = { id, name, value, state: { tone, text } | null, bar: { pos, tone, label, scale } | null,
+   * note }.
+   */
+  const sleepCard = ({ title, subtitle, missing, view, summary, hours, stages, rows, history, nights } = {}) => {
+    if (missing) return DS.tarjeta({ titulo: title, clase: "ancha sl" }, h("p", { class: "nota" }, missing.text), missing.button);
+    const closedBody = h("div", { class: "sl-body", hidden: view.open }, summary.map(sleepRow));
+    const section = (key) => [h("div", { class: "sl-sep" }), h("h4", { class: "sl-label" }, T(key))];
+    const openBody = h("div", { class: "sl-body", hidden: !view.open },
+      hours ? h("p", { class: "sl-big" }, hours) : null,
+      stages ? sleepStages(stages) : null,
+      stages ? h("div", { class: "sl-legend" }, stages.map((stage) => h("span", {},
+        h("i", { class: stage.id, "aria-hidden": "true" }),
+        stage.name,
+        h("b", {}, stage.value)))) : null,
+      ...section("sitio.sueno.contra"),
+      h("div", { class: "sl-detail" }, rows.map(sleepRow)),
+      ...section("sitio.sueno.historial"),
+      ...sleepHistory(history, view),
+      ...section("sitio.sueno.noches"),
+      ...sleepNights(nights, view));
+    const header = h("button", { type: "button", class: "sl-head", "aria-expanded": String(view.open) },
+      h("span", {}, h("span", { class: "sl-title" }, title), h("span", { class: "nota" }, subtitle)),
+      ico("flecha-abajo"));
+    header.addEventListener("click", () => {
+      view.open = !view.open;
+      header.setAttribute("aria-expanded", String(view.open));
+      closedBody.hidden = view.open;
+      openBody.hidden = !view.open;
+    });
+    return DS.tarjeta({ clase: "ancha sl" }, h("h3", { class: "sl-h" }, header), closedBody, openBody);
   };
 
   Object.assign(DS, {
-    anoche, filaActividadPropia, anilloPlan, diaCal, calendario, curvaFc, tile, tiles, barraZonas, senales, tabla, ranking, ibGrupo,
+    sleepCard, filaActividadPropia, anilloPlan, diaCal, calendario, curvaFc, tile, tiles, barraZonas, senales, tabla, ranking, ibGrupo,
     ibPuntuacion, hojaInBody,
     filaSesion, barraTroteCaminata, leyenda, graficaLinea, graficaBarras, silueta, animar,
   });

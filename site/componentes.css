@@ -1101,14 +1101,69 @@ body.con-selector { padding-bottom: calc(76px + 6rem + env(safe-area-inset-botto
 .ma-cab h2 { margin: 0; font: 600 17px/22px var(--font-sans); }
 .ma-cuerpo, .ma-meses, .ma-mas { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-12); min-width: 0; }
 
-/* «Last night» card (DS.anoche): a thin bar with three equal zones (below, normal, above) and a dot for last night's HRV. */
-.an-fila { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-8); }
-.an-fila .nota, .an p.nota { margin: 0; }
-.an-nombre { font: 600 13px/18px var(--font-sans); color: var(--ink-2); }
-.an-barra { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; height: 6px; margin-block: var(--space-4); }
-.an-barra i { border-radius: var(--radius-pill); }
-.an-barra .an-bajo { background: var(--warn-bg); }
-.an-barra .an-normal { background: var(--ok-bg); }
-.an-barra .an-alto { background: var(--grid); }
-.an-punto { position: absolute; top: -3px; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; background: var(--ok); border: 2px solid var(--surface); box-sizing: border-box; }
-.an-punto.bajo { background: var(--warn); }
+/* «Sleep and recovery» card (DS.sleepCard): closed it shows three rows; open, stages, ranges, history and night by night. */
+.sl-h { margin: 0; }
+.sl-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-8); width: 100%; min-height: 44px;
+  padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.sl-head .nota { display: block; margin: 0; }
+.sl-title { display: block; font: 600 14px/18px var(--font-sans); }
+.sl-head > svg { flex: none; width: 20px; height: 20px; color: var(--accent); }
+.sl-head[aria-expanded="true"] > svg { transform: rotate(180deg); }
+.sl-head:focus-visible, .sl-more:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.sl p { margin: 0; }
+.sl-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-12); min-width: 0; }
+.sl-body[hidden] { display: none; }
+.sl-big { font: 700 26px/30px var(--font-sans); }
+.sl-sep { height: 1px; background: var(--grid); }
+.sl-label { margin: 0; font: 600 11px/16px var(--font-sans); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.sl-detail { display: grid; gap: var(--space-16); }
+.sl-item { display: grid; gap: var(--space-2); }
+.sl-row { display: grid; grid-template-columns: 1fr auto auto; align-items: baseline; gap: var(--space-8); }
+.sl-metric { font: 600 13px/18px var(--font-sans); color: var(--ink-2); }
+.sl-value { font: 600 14px/18px var(--font-sans); font-variant-numeric: tabular-nums; }
+.sl-chip { min-width: 58px; padding: 2px 8px; border-radius: var(--radius-pill); background: var(--grid); color: var(--ink-2);
+  font: 600 12px/16px var(--font-sans); text-align: center; }
+.sl-chip.ok { background: var(--ok-bg); color: var(--bien); }
+.sl-chip.warn { background: var(--warn-bg); color: var(--mal); }
+.sl-chip.good { background: var(--good-bg); color: var(--good); }
+.sl-bar { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; height: 10px; margin: var(--space-8) 0 var(--space-2); }
+.sl-bar i { border-radius: var(--radius-pill); }
+.sl-bar .sl-normal { background: var(--bien); background: color-mix(in srgb, var(--bien) 45%, var(--surface)); }
+.sl-bar .sl-warn { background: var(--warn-bg); outline: 1px solid var(--mal); outline-offset: -1px; }
+.sl-bar .sl-good { background: var(--good-bg); outline: 1px solid var(--good); outline-offset: -1px; }
+.sl-bar em { position: absolute; top: -6px; width: 10px; height: 22px; margin-left: -5px; border: 2px solid var(--surface); border-radius: var(--radius-pill);
+  box-sizing: border-box; background: var(--ink); }
+.sl-bar em.warn { background: var(--mal); }
+.sl-bar em.good { background: var(--good); }
+.sl-scale { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); color: var(--muted); font: 400 11px/16px var(--font-sans);
+  text-align: center; }
+.sl-scale b { position: absolute; top: 0; transform: translateX(-50%); color: var(--ink-2); font-weight: 600; white-space: nowrap;
+  font-variant-numeric: tabular-nums; }
+.sl-stages { display: flex; gap: 2px; height: 14px; border-radius: var(--radius-pill); overflow: hidden; }
+.sl-stages i { display: block; min-width: 3px; }
+.sl .deep { background: var(--sleep-deep); }
+.sl .light { background: var(--sleep-light); }
+.sl .rem { background: var(--sleep-rem); }
+.sl .awake { background: var(--sleep-awake); }
+.sl-legend { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4) var(--space-12); font: 400 13px/18px var(--font-sans); }
+.sl-legend span { display: flex; align-items: center; gap: var(--space-6); color: var(--ink-2); }
+.sl-legend i { flex: none; width: 9px; height: 9px; border-radius: 50%; }
+.sl-legend b { margin-left: auto; color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+.card .segmento.sl-pills { gap: var(--space-6); padding: var(--space-2); border-radius: 0; background: none; }
+.card .segmento.sl-pills button { flex: none; min-height: 32px; padding: 0 var(--space-12); border: 1px solid var(--grid); box-shadow: none;
+  background: transparent; color: var(--ink-2); }
+.card .segmento.sl-pills button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+.sl-chart { height: 170px; }
+.sl-chart .graf .banda { fill: var(--ok-bg); fill-opacity: 1; }
+.sl-chart .graf .ln { stroke: var(--accent); stroke-width: 1.5; }
+.sl-chart .graf .pt { fill: var(--accent); }
+.sl .sl-note { min-height: 36px; }
+.sl-list { display: grid; }
+.sl-night { display: grid; grid-template-columns: 78px 62px 1fr 30px 30px; align-items: center; gap: var(--space-8); min-height: 30px;
+  font: 400 13px/18px var(--font-sans); font-variant-numeric: tabular-nums; }
+.sl-date { color: var(--ink-2); }
+.sl-hours { font-weight: 600; }
+.sl-num { text-align: right; color: var(--ink-2); }
+.sl-empty, .sl-empty .sl-date, .sl-empty .sl-hours, .sl-empty .sl-num { color: var(--muted); font-weight: 400; }
+.sl-night .sl-stages { height: 8px; }
+.sl-more { justify-self: start; padding: var(--space-8) 0; border: 0; background: none; color: var(--accent); font: 600 13px/18px var(--font-sans); cursor: pointer; }

@@ -698,29 +698,126 @@ function avisoReloj() {
   return el;
 }
 
-/** «Last night» in Hoy (`anoche`, decided by Python): hours slept and HRV against the person's own range. Null = no card. */
-function tarjetaAnoche(d) {
-  const night = d.anoche;
-  if (!night) return null;
-  const { sueno, hrv, falta } = night;
-  if (falta) {
-    // Only the native app can open the permissions; in a browser there is nothing to offer, so no card.
-    const abrir = abrirReloj();
-    if (!abrir) return null;
-    const parado = falta === "parado";
-    return DS.anoche({ titulo: T("sitio.anoche.t"), falta: {
-      texto: parado ? T("sitio.anoche.parado", { n: night.noches }) : T("sitio.anoche.permiso"),
-      boton: DS.boton(T(parado ? "sitio.reloj.revisar" : "sitio.anoche.permiso_b"), { variante: "sec", onclick: abrir }) } });
+/** What the sleep card keeps across repaints: open or closed, the chart's metric and period, and the long list of nights. */
+const SLEEP_VIEW = { open: false, metric: "sleep", days: 28, all: false };
+const SLEEP_SUMMARY = ["sleep", "hrv", "resting_hr"];   // the rows of the closed card, in this order
+const SLEEP_STAGES = ["deep", "light", "rem", "awake"];
+const SLEEP_METRICS = ["sleep", "deep", "rem", "awake", "resting_hr", "hrv"];   // the history pills, in this order
+const SLEEP_IN_HOURS = ["sleep", "deep", "rem"];        // the chart draws these in hours, so its axis has round numbers
+
+const sleepDuration = (minutes) => (minutes < 60 ? T("sitio.min_n", { n: minutes }) : horasMin(minutes / 60));
+
+/** Hours and minutes without the last «min», for the narrow places (the range numbers and the list of nights). */
+const sleepShort = (minutes) => (minutes < 60 ? String(minutes)
+  : T("sitio.sueno.hm_corto", { h: Math.floor(minutes / 60), m: String(minutes % 60).padStart(2, "0") }));
+
+function sleepValue(id, value) {
+  if (id === "resting_hr") return `${value} ${T("sitio.lpm")}`;
+  if (id === "hrv") return `${value} ms`;
+  return sleepDuration(value);
+}
+
+const sleepNumber = (id, value) => (id === "resting_hr" || id === "hrv" ? String(value) : sleepShort(value));
+
+/** ISO date `days` before `iso`. */
+function sleepDaysBefore(iso, days) {
+  const date = parseFecha(iso);
+  date.setDate(date.getDate() - days);
+  const two = (n) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}`;
+}
+
+/** A row of the card from a row of `sleep_card` (Python decides state, warn, good and position). */
+function sleepRowProps(row, withScale) {
+  const name = T(`sitio.sueno.m.${row.id}`), value = sleepValue(row.id, row.value);
+  let state = null;
+  if (row.state) {
+    const tone = row.warn ? "warn" : row.good ? "good" : "ok";
+    state = { tone, text: T(`sitio.sueno.estado_${row.state}`) };
   }
-  const notaSueno = sueno && [sueno.promedio ? T("sitio.anoche.promedio", { h: sueno.promedio }) : T("sitio.anoche.dormido"),
-    sueno.estado ? T(`sitio.anoche.sueno_${sueno.estado}`) : null].filter(Boolean).join(" · ");
-  let textoHrv = null;
-  if (hrv && hrv.estado) textoHrv = T(`sitio.anoche.hrv_${hrv.estado}`);
-  else if (hrv && hrv.faltan) textoHrv = T(hrv.faltan === 1 ? "sitio.anoche.falta_1" : "sitio.anoche.faltan", { n: hrv.faltan });
-  return DS.anoche({ titulo: T("sitio.anoche.t"),
-    sueno: sueno ? { valor: sueno.texto, nota: notaSueno } : null,
-    hrv: hrv ? { nombre: T("sitio.anoche.hrv"), valor: `${fmt(hrv.valor, 0)} ms`, texto: textoHrv,
-      barra: hrv.pos == null ? null : { pos: hrv.pos, estado: hrv.estado, etiqueta: textoHrv } } : null });
+  let bar = null;
+  if (state && row.pos != null) {
+    const scale = withScale ? { low: sleepNumber(row.id, row.low), high: sleepNumber(row.id, row.high) } : null;
+    bar = { pos: row.pos, tone: state.tone, label: `${name}: ${value}, ${state.text}`, scale };
+  }
+  const missing = row.missing_nights;
+  const note = withScale && missing ? T(missing === 1 ? "sitio.sueno.falta_1" : "sitio.sueno.faltan", { n: missing }) : null;
+  return { id: row.id, name, value, state, bar, note };
+}
+
+/** The chart of one metric and period: the person's normal range of that metric behind, and gaps where there is no data. */
+function sleepChart(card, metric, days) {
+  const { end } = card.history;
+  const weekly = days > 84;
+  const all = (weekly ? card.history.weeks[metric] : card.history.days[metric]) || [];
+  const points = weekly ? all : all.slice(-days);
+  const step = weekly ? 7 : 1;
+  const inHours = SLEEP_IN_HOURS.includes(metric);
+  const scaled = (value) => (value == null || !inHours ? value : value / 60);
+  const serie = points.map((value, i) => ({ fecha: sleepDaysBefore(end, step * (points.length - 1 - i)), y: scaled(value), raw: value }));
+  const row = card.rows.find((r) => r.id === metric);
+  const ranged = !!row && row.low != null && row.high != null;
+  const notes = [];
+  if (ranged) notes.push(T("sitio.sueno.franja", { a: sleepValue(metric, row.low), b: sleepValue(metric, row.high) }));
+  else if (row && row.missing_nights) notes.push(T("sitio.sueno.franja_falta"));
+  if (weekly) notes.push(T("sitio.sueno.semanal"));
+  const cfg = {
+    serie,
+    banda: ranged ? serie.map(() => ({ lo: scaled(row.low), hi: scaled(row.high) })) : null,
+    marcadores: days <= 28,
+    etiqueta: T(`sitio.sueno.m.${metric}`),
+    fmtY: (v) => (inHours ? T("sitio.sueno.eje_h", { n: fmt(v, 1) }) : fmt(v, 0)),
+    texto: (p) => `${fechaLarga(p.fecha)} · ${sleepValue(metric, p.raw)}`,
+  };
+  return { cfg, note: notes.join(" ") };
+}
+
+/** The last 28 nights, newest first; a day without sleep says so. */
+function sleepNightRows(history) {
+  const days = history.days;
+  const at = (metric, i) => (days[metric] ? days[metric][days[metric].length - 1 - i] : null);
+  return Array.from({ length: 28 }, (_, i) => {
+    const sleep = at("sleep", i), resting = at("resting_hr", i), hrv = at("hrv", i);
+    const stages = at("deep", i) == null ? null : SLEEP_STAGES.map((id) => ({ id, minutes: at(id, i) || 0 }));
+    return { date: fechaLarga(sleepDaysBefore(history.end, i)), empty: sleep == null && resting == null && hrv == null,
+      sleep: sleep == null ? T("sitio.sueno.sin_dato") : sleepShort(sleep), stages,
+      resting: resting == null ? "" : String(resting), hrv: hrv == null ? "" : String(hrv) };
+  });
+}
+
+/** «Sleep and recovery», the first card of Entreno › Semana (`sleep_card`, decided by Python). Null = no card. */
+function buildSleepCard(d) {
+  const card = d.sleep_card;
+  if (!card) return null;
+  const title = T("sitio.sueno.t");
+  if (card.missing) {
+    // Only the native app can open the permissions; in a browser there is nothing to offer, so no card.
+    const open = abrirReloj();
+    if (!open) return null;
+    const stopped = card.missing === "parado";
+    return DS.sleepCard({ title, missing: {
+      text: stopped ? T("sitio.sueno.parado", { n: card.nights }) : T("sitio.sueno.permiso"),
+      button: DS.boton(T(stopped ? "sitio.reloj.revisar" : "sitio.sueno.permiso_b"), { variante: "sec", onclick: open }) } });
+  }
+  const byId = Object.fromEntries(card.rows.map((row) => [row.id, row]));
+  const metrics = SLEEP_METRICS.filter((id) => card.history.days[id]);
+  const stages = card.stages ? SLEEP_STAGES.map((id) => ({ id, minutes: card.stages[id], name: T(`sitio.sueno.m.${id}`),
+    value: sleepDuration(card.stages[id]) })) : null;
+  return DS.sleepCard({
+    title,
+    subtitle: card.back ? T("sitio.sueno.ultima", { f: fechaLarga(card.date) }) : T("sitio.sueno.anoche"),
+    view: SLEEP_VIEW,
+    summary: SLEEP_SUMMARY.filter((id) => byId[id]).map((id) => sleepRowProps(byId[id], false)),
+    hours: byId.sleep ? sleepValue("sleep", byId.sleep.value) : null,
+    stages,
+    rows: card.rows.map((row) => sleepRowProps(row, true)),
+    history: {
+      metrics: metrics.map((id) => ({ id, name: T(`sitio.sueno.m.${id}`) })),
+      periods: [{ id: 28, name: T("sitio.sueno.p4") }, { id: 84, name: T("sitio.sueno.p12") }, { id: 365, name: T("sitio.sueno.p52") }],
+      chart: (metric, days) => sleepChart(card, metric, days),
+    },
+    nights: { rows: sleepNightRows(card.history), withHrv: !!card.history.days.hrv },
+  });
 }
 
 function renderHoySinPlan(d) {
@@ -738,14 +835,15 @@ function renderHoySinPlan(d) {
     titulo: `${fechaCorta(x.fecha)}: ${x.actividades.length ? x.actividades.map((a) => `${a.nombre} ${T("sitio.min_n", { n: fmt(a.minutos, 0) })}`).join("; ") : T("sitio.dia.sin")}`,
     hijos: x.actividades.length === 1 ? [h("span", { class: "cf" }, DS.ico(x.actividades[0].icono || "punto"), h("span", {}, fmt(x.actividades[0].minutos, 0)))]
       : marcasVarias(x.actividades.map((a) => h("span", { class: "cf" }, DS.ico(a.icono || "punto")))), seleccionado: sel, alTocar: tocar }));
-  const rec = sl.recuperacion, nada = !!(ui().primer_inicio || {}).sin_actividad;   // sin ni una actividad: fuera las tarjetas vacías
-  const accion = accionRegistrar(), enSemana = !nada;   // el «+» va en la tarjeta de la semana; si no sale, en Recuperación; si tampoco, botón grande
+  const nada = !!(ui().primer_inicio || {}).sin_actividad;   // sin ni una actividad: fuera las tarjetas vacías
+  const accion = accionRegistrar(), enSemana = !nada;   // el «+» va en la tarjeta de la semana; si no sale, botón grande
   const racha = sl.racha_semanas || 0, invita = conViajes() ? {} : invitaciones();   // con Viajes las invitaciones viven allá; el coach y el build local las ven en Hoy
   $("vista-hoy").replaceChildren(...[
     saludoHoy(d),
     avisoKeyRechazada(),
     avisoCopiaGithub(),
     avisoReloj(),
+    buildSleepCard(d),
     invita.arriba,
     nada ? null : selector,
     nada ? null : DS.tarjeta({ titulo: T("sitio.sl.titulo"), clase: "ancha", accion },
@@ -756,15 +854,9 @@ function renderHoySinPlan(d) {
         : DS.estadoVacio({ icono: null, titulo: T("sitio.sl.vacia"), texto: T("sitio.sl.vacia_x") }),
       h("div", { class: "cal-caja" }, ...dias)),
     tarjetaActividades(d),
-    botonRegistrar(enSemana || !!rec),
+    botonRegistrar(enSemana),
     recordatorioCorrida(),
-    tarjetaAnoche(d),
     sl.intensidad ? zonaBar(sl.intensidad) : null,
-    rec ? DS.tarjeta({ titulo: T("sitio.sl.recup"), accion: enSemana ? null : accion },
-      rec.hrv_7d != null ? h("div", { class: "kv" }, h("span", {}, T("sitio.sl.hrv")), h("span", {}, `${fmt(rec.hrv_7d, 0)} ms`)) : null,
-      rec.rhr_7d != null ? h("div", { class: "kv" }, h("span", {}, T("sitio.sl.rhr")), h("span", {}, `${fmt(rec.rhr_7d, 0)} ${T("sitio.lpm")}`)) : null,
-      rec["sueño_7d"] != null ? h("div", { class: "kv" }, h("span", {}, T("sitio.sl.sueno")), h("span", {}, T("sitio.sl.horas", { n: fmt(rec["sueño_7d"], 1) }))) : null)
-      : nada || !esta ? null : DS.tarjeta({ titulo: T("sitio.sl.recup") }, DS.estadoVacio({ icono: null, titulo: T("sitio.sl.recup_vacia"), texto: T("sitio.sl.recup_vacia_x") })),
     cuentaRegresiva(d),
     
     d.aviso_zonas ? avisoCerrable("zonas", { clase: "warn", simbolo: "!", extra: "ancha", texto: d.aviso_zonas }) : null,
@@ -789,11 +881,11 @@ function renderHoy(d) {
       ? avisoCerrable("repetir", { clase: "bad", simbolo: "✕", extra: "ancha", texto: [h("strong", {}, T("sitio.rep.t")), T("sitio.rep.d")] })
       : null,
     avisoRetomar(d),
+    buildSleepCard(d),
     invita.arriba,
     tarjetaPlanTerminado(d) || tarjetaSigue(d),
     botonRegistrar(sems.length > 0),
     recordatorioCorrida(),
-    tarjetaAnoche(d),
     h("div", { id: "hoy-semana" }),
     tarjetaActividades(d),
     cuentaRegresiva(d),
