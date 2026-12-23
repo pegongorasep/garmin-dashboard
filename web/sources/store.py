@@ -9,7 +9,8 @@ from ..modelos import ActividadManual, ActivityHeartRate, Noche, RestingHeartRat
 
 KEEP_DIAGNOSTICS = 20
 PAUSE_FIELDS = ("pausa_manual_s", "pausa_auto_s", "pausa_s")
-FIELDS = ("fecha", "tipo", "distancia_m", "duracion_s", "fc_prom", "fc_max", "inicio", "fin", "zona", *PAUSE_FIELDS)
+RAW_FIELDS = ("tipo_origen", "pausas", "extras")
+FIELDS = ("fecha", "tipo", "distancia_m", "duracion_s", "fc_prom", "fc_max", "inicio", "fin", "zona", *PAUSE_FIELDS, *RAW_FIELDS)
 
 
 def find(db: Session, user_id: int, source: str, source_id: str) -> ActividadManual | None:
@@ -32,6 +33,10 @@ def upsert_activity(db: Session, user_id: int, source: str, a: dict) -> str:
         # An old app version re-sends the activity without pauses: keep the stored pauses and the corrected duration.
         for k in (*PAUSE_FIELDS, "duracion_s"):
             values.pop(k)
+    if row is not None:
+        for k in RAW_FIELDS:   # a re-upload that does not carry a field keeps the stored value
+            if a[k] is None:
+                values.pop(k)
     if row is None:
         row = ActividadManual(usuario_id=user_id, origen=source, source_id=a["id"], **values)
         db.add(row)

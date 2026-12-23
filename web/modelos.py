@@ -368,6 +368,9 @@ class ActividadManual(Base):
     pausa_manual_s: Mapped[int | None] = mapped_column()   # phone sources: seconds paused by the person (duracion_s already excludes them)
     pausa_auto_s: Mapped[int | None] = mapped_column()   # seconds paused by the watch on its own (they count as time)
     pausa_s: Mapped[int | None] = mapped_column()   # seconds paused when the source cannot tell the kind (excluded from duracion_s)
+    tipo_origen: Mapped[int | None] = mapped_column()   # phone sources: raw exercise type code of the platform (not used yet)
+    pausas: Mapped[list | None] = mapped_column(sa.JSON)   # phone sources: [[kind, from_s, to_s]] (not used yet)
+    extras: Mapped[dict | None] = mapped_column(sa.JSON)   # phone sources: workout metadata the server asked for (not used yet)
     oculta: Mapped[bool] = mapped_column(default=False, server_default=sa.false())   # duplicada con Garmin: no cuenta ni se muestra
     creada: Mapped[datetime] = mapped_column(default=ahora)
     actualizada: Mapped[datetime] = mapped_column(default=ahora)

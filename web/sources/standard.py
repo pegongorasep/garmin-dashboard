@@ -27,6 +27,13 @@ MAX_SLEEP_APP = 80
 MAX_HRV_MS = 1000
 MIN_EPOCH = 946_684_800   # 2000-01-01
 PAUSE_FIELDS = ("pausa_manual_s", "pausa_auto_s", "pausa_s")
+MAX_RAW_TYPE = 100_000
+PAUSE_KINDS = ("manual", "auto", "pausa")
+MAX_PAUSE_LIST = 200
+MAX_EXTRAS = 20
+MAX_EXTRA_KEY = 60
+MAX_EXTRA_TEXT = 40
+MAX_EXTRA_UNIT = 12
 
 
 class SourceError(ValueError):
@@ -76,6 +83,56 @@ def _pauses(d, span: float) -> dict:
     return out
 
 
+def _raw_type(value) -> int | None:
+    if value is None:
+        return None
+    if isinstance(value, bool) or not isinstance(value, int) or not -1 <= value <= MAX_RAW_TYPE:
+        raise SourceError("tipo_origen")
+    return value
+
+
+def _pause_list(raw, span: float) -> list | None:
+    """`[[kind, from_s, to_s]]`, at most 200, inside the workout (+2 s); rounded to whole seconds."""
+    if raw is None:
+        return None
+    if not isinstance(raw, list) or len(raw) > MAX_PAUSE_LIST:
+        raise SourceError("pausas")
+    out = []
+    for p in raw:
+        if not isinstance(p, (list, tuple)) or len(p) != 3 or p[0] not in PAUSE_KINDS:
+            raise SourceError("pausas")
+        start, end = _number(p[1], "pausas", nullable=False), _number(p[2], "pausas", nullable=False)
+        if not 0 <= start < end <= span + pauses.TOLERANCE_S:
+            raise SourceError("pausas")
+        out.append([p[0], round(start), round(end)])
+    return out
+
+
+def _extra_value(v) -> bool:
+    if isinstance(v, bool):
+        return True
+    if isinstance(v, (int, float)):
+        return v == v and abs(v) != float("inf")
+    if isinstance(v, str):
+        return len(v) <= MAX_EXTRA_TEXT
+    if isinstance(v, list):
+        return (len(v) == 2 and not isinstance(v[0], bool) and isinstance(v[0], (int, float)) and v[0] == v[0]
+                and abs(v[0]) != float("inf") and isinstance(v[1], str) and len(v[1]) <= MAX_EXTRA_UNIT)
+    return False
+
+
+def _extras(raw) -> dict | None:
+    """Workout metadata the server asked for: at most 20 keys, value = number | bool | short text | [number, unit]."""
+    if raw is None:
+        return None
+    if not isinstance(raw, dict) or len(raw) > MAX_EXTRAS:
+        raise SourceError("extras")
+    for k, v in raw.items():
+        if not isinstance(k, str) or not 0 < len(k) <= MAX_EXTRA_KEY or not _extra_value(v):
+            raise SourceError("extras")
+    return dict(raw)
+
+
 def _samples(raw, duration_s: float) -> list | None:
     if raw is None:
         return None
@@ -102,7 +159,7 @@ def _offset_zone(start: datetime) -> str | None:
 
 
 def activity(d, now_utc: datetime) -> dict:
-    """One activity, validated: id, inicio/fin (UTC naive), fecha (local), tipo, distancia_m, duracion_s (the counted time), pausa_manual_s, pausa_auto_s, pausa_s, app, fc_prom, fc_max, fc."""
+    """One activity, validated: id, inicio/fin (UTC naive), fecha (local), tipo, distancia_m, duracion_s (the counted time), pausa_manual_s, pausa_auto_s, pausa_s, tipo_origen, pausas, extras, app, fc_prom, fc_max, fc."""
     if not isinstance(d, dict):
         raise SourceError("actividad")
     sid = d.get("id")
@@ -140,10 +197,12 @@ def activity(d, now_utc: datetime) -> dict:
         raise SourceError("app")
     samples = _samples(d.get("fc"), span)
     paused = _pauses(d, span)
+    raw_type, pause_list, extras = _raw_type(d.get("tipo_origen")), _pause_list(d.get("pausas"), span), _extras(d.get("extras"))
     counted = pauses.counted_seconds(span, duration, paused["pausa_manual_s"], paused["pausa_auto_s"], paused["pausa_s"])
     return {"id": sid.strip(), "inicio": start_utc, "fin": end.astimezone(timezone.utc).replace(tzinfo=None), "fecha": local_date,
             "tipo": kind, "distancia_m": None if distance is None else round(distance), "duracion_s": counted, "app": app,
-            "fc_prom": _bpm(d.get("fc_prom"), "fc"), "fc_max": _bpm(d.get("fc_max"), "fc"), "fc": samples, "zona": zone_name, **paused}
+            "fc_prom": _bpm(d.get("fc_prom"), "fc"), "fc_max": _bpm(d.get("fc_max"), "fc"), "fc": samples, "zona": zone_name, **paused,
+            "tipo_origen": raw_type, "pausas": pause_list, "extras": extras}
 
 
 def resting(raw) -> list[dict]:
