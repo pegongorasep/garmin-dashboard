@@ -353,8 +353,25 @@
     };
   })();
 
+  /** One of the person's own activities, closed by default. Receives { icono, nombre, fecha, valor, sub, detalle() → nodes }.
+   *  The whole row is the button; the detail is built the first time it opens. */
+  const filaActividadPropia = ({ icono, nombre, fecha, valor, sub, detalle } = {}) => {
+    const caja = h("div", { class: "ma-d", hidden: true });
+    const boton = h("button", { type: "button", class: "ma-b", "aria-expanded": "false", onclick: () => {
+      if (!caja.firstChild && detalle) caja.append(...detalle());
+      caja.hidden = !caja.hidden;
+      boton.setAttribute("aria-expanded", String(!caja.hidden));
+    } },
+      h("span", { class: "ma-i" }, ico(icono)),
+      h("span", { class: "ma-t" }, h("span", { class: "ma-n" }, nombre), h("span", { class: "ma-f" }, fecha)),
+      h("span", { class: "ma-v" }, valor, h("small", {}, sub || "\u00a0")),
+      ico("flecha-abajo"));
+    return h("div", { class: "ma" }, boton, caja);
+  };
+
   Object.assign(DS, {
-    anilloPlan, diaCal, calendario, curvaFc, tile, tiles, barraZonas, senales, tabla, ranking, ibGrupo, ibPuntuacion, hojaInBody,
+    filaActividadPropia, anilloPlan, diaCal, calendario, curvaFc, tile, tiles, barraZonas, senales, tabla, ranking, ibGrupo,
+    ibPuntuacion, hojaInBody,
     filaSesion, barraTroteCaminata, leyenda, graficaLinea, graficaBarras, silueta, animar,
   });
 })();

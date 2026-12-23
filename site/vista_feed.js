@@ -135,11 +135,16 @@ function pintarPersona(p) {
   const enComun = p.grupos.map((g) => g.nombre).join(", ");
   const partes = [
     h("div", { class: "grupo-cab ancha" }, h("a", { href: personaVolver }, `← ${T("sitio.tab.grupo")}`)),
-    p.mia ? DS.aviso({ clase: "ok", simbolo: "i", titulo: T("sitio.gr.p.asi_t"),
-      texto: [T("sitio.gr.p.asi_a"), " ", h("a", { href: "/ajustes#compartir" }, T("sitio.gr.p.asi_ajustes"))], extra: "ancha" }) : null,
     DS.tarjeta({ clase: "ancha" }, DS.cabeceraPersona({ nombre: p.nombre, usuario: p.usuario, foto: p.foto, iniciales: personaIniciales(p.nombre), color: p.usuario_id,
       nivel: p.nivel ? T(`sitio.gr.p.nivel.${p.nivel}`) : null, grupos: p.mia ? T("sitio.gr.p.tus_grupos", { grupos: enComun }) : T("sitio.gr.p.en_comun", { grupos: enComun }) })),
   ];
+  if (p.mia) {   // one's own profile: the way to the full list, then the notice of how others see it
+    const verMias = DS.boton(T("sitio.ma.ver_mias"), { href: "#actividades" });
+    if (ui().actividades_url) partes.push(h("div", { class: "acciones ancha" }, verMias));
+    const ajustes = h("a", { href: "/ajustes#compartir" }, T("sitio.gr.p.asi_ajustes"));
+    const texto = [T("sitio.gr.p.asi_a"), " ", ajustes];
+    partes.push(DS.aviso({ clase: "ok", simbolo: "i", titulo: T("sitio.gr.p.asi_t"), texto, extra: "ancha" }));
+  }
   if (!p.mia) partes.push(h("div", { class: "acciones ancha" }, DS.boton(T("sitio.mod.reportar_persona"), { variante: "texto", chico: true,
     onclick: () => modReportar("persona", p.usuario_id, () => { location.hash = personaVolver; }) }),
   DS.boton(T("sitio.mod.bloquear_persona"), { variante: "texto", chico: true, onclick: () => modBloquear(p.usuario_id, p.nombre, () => { location.hash = personaVolver; }) })));

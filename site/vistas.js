@@ -128,6 +128,7 @@ const REDIBUJAR = {
   ayuda: () => {},
   viaje: () => {},   // se pinta al entrar (renderSencillo / renderSencilloMio)
   grupo: () => {},   // se baja de la red al entrar (cargarGrupo), no al cambiar el tamaño
+  actividades: () => {},   // asked for on entering (abrirActividades), not on resize
   monito: () => {},   // se pide al entrar (cargarMonito)
 };
 let vistaActual = null;
@@ -148,7 +149,7 @@ let ultimoEntreno = "#hoy";   // la pestaña Entreno abre el último segmento qu
 const ENTRENO = ["hoy", "plan", "progreso"];
 const RUTA_ENTRENO = { hoy: "#hoy", plan: "#plan", progreso: "#progreso", cuerpo: "#progreso/cuerpo" };
 /** Qué pestaña se enciende con cada vista: Hoy/Plan/Progreso son Entreno y el resto es Viajes. */
-const tabDe = (v) => (ENTRENO.includes(v) ? "entreno" : v === "ayuda" ? null : "viajes");
+const tabDe = (v) => (ENTRENO.includes(v) || v === "actividades" ? "entreno" : v === "ayuda" ? null : "viajes");
 /** Las pestañas de la barra nueva: Viajes y Entreno (Entreno abre el último segmento visto). */
 const tabsViajes = () => [{ id: "viajes", texto: T("sitio.tab.viajes"), icono: "globo", href: "#viaje", punto: true, nuevo: puntoViajes() },
   { id: "entreno", texto: T("sitio.tab.entreno"), icono: "hoy", href: ultimoEntreno }];
@@ -416,8 +417,12 @@ function mostrarVista() {
         : VISTAS.includes(nombre) ? nombre : inicio;
   subProgreso = v === "viaje" && sub === "mio" ? "viaje" : v === "progreso" && sub === "cuerpo" ? "cuerpo" : "corridas";
   // el «volver» del perfil; sin historial, a Juntos
-  if (v === "grupo" && sub === "persona" && !/^#juntos\/persona\//.test(rutaPrevia)) {
+  if (v === "grupo" && sub === "persona" && !/^#(juntos\/persona\/|actividades)/.test(rutaPrevia)) {
     personaVolver = /^#(juntos(\/\d+)?|viaje\/g\/\d+)$/.test(rutaPrevia) ? rutaPrevia : "#juntos";
+  }
+  // the «← Volver» of my activities
+  if (v === "actividades" && !/^#actividades(\/|$)/.test(rutaPrevia)) {
+    actividadesVolver = vistaActual ? rutaPrevia : "#hoy";   // opened directly: back goes to the week
   }
   // de donde vienes (cambiar de zona no cuenta)
   if (v === "monito" && !/^#monito(\/|$)/.test(rutaPrevia)) monitoVolver = rutaPrevia;
@@ -426,6 +431,7 @@ function mostrarVista() {
     chatVolver = rutaPrevia === `#juntos/${sub}` || rutaPrevia === `#viaje/g/${sub}` ? rutaPrevia : "#viaje";
   }
   if (v !== "ayuda") rutaPrevia = `#${ruta.replace(/^grupo(?=\/|$)/, "juntos") || inicio}`;
+  const vistaAntes = vistaActual;
   vistaActual = v;
   for (const id of VISTAS) $(`vista-${id}`).hidden = id !== v;
   for (const a of document.querySelectorAll(".tabs a")) {
@@ -450,6 +456,7 @@ function mostrarVista() {
   CELEBRA_HOY.revisar();
   // la página de ese grupo ya está montada: solo cambia de panel
   const mismoGrupo = v === "grupo" && /^\d+$/.test(sub || "") && grupoMontadoVivo(sub);
+  if (v === "actividades" && datos && (vistaAntes !== v || misAct.datos !== datos)) abrirActividades();
   if (v === "monito") {
     if (datos) cargarMonito(/^[a-z_]{3,20}$/.test(sub || "") ? sub : null);
   }

@@ -82,7 +82,7 @@ class Mundo:
 
     def capturar(self, cl):
         """Las respuestas reales (GET) que el sitio pide: se sirven tal cual al `fetch` de node."""
-        urls = ["/data.json", "/api/viaje", "/api/monito", "/api/sync", "/api/grupos", "/api/invitaciones"]
+        urls = ["/data.json", "/api/viaje", "/api/monito", "/api/sync", "/api/grupos", "/api/invitaciones", "/api/actividades?tipo=todas"]
         for g in ([self.gid] + getattr(self, "otros", []) if self.gid else []):
             urls += [f"/api/grupos/{g}", f"/api/grupos/{g}/viaje", f"/api/grupos/{g}/chat?previa=1", f"/api/grupos/{g}/chat",
                      f"/api/juntos/feed?grupo={g}&solo=run_walk", f"/api/juntos/feed?grupo={g}&solo=run"]
@@ -96,9 +96,9 @@ class Mundo:
         return out
 
 
-def pintar(respuestas, rutas, espera=None, espera_no=None, cuenta=None):
+def pintar(respuestas, rutas, espera=None, espera_no=None, cuenta=None, guion=None):
     """Corre el sitio en node con esas respuestas y recorre `rutas`; devuelve lo que vio (errores, pantallas, GET sin respuesta)."""
-    entrada = {"respuestas": respuestas, "rutas": rutas, "espera": espera or {}, "esperaNo": espera_no or {}, "cuenta": cuenta or {}, "idioma": "es-MX",
+    entrada = {"respuestas": respuestas, "rutas": rutas, "espera": espera or {}, "esperaNo": espera_no or {}, "cuenta": cuenta or {}, "idioma": "es-MX", "guion": guion,
                "i18n": {i: json.loads((SITE / "i18n" / f"{i}.json").read_text(encoding="utf-8")) for i in ("es", "en")}}
     r = subprocess.run(["node", str(DOM)], input=json.dumps(entrada), capture_output=True, text=True, timeout=60, cwd=str(SITE.parent))
     assert r.returncode == 0, r.stderr[-2000:]
@@ -129,7 +129,7 @@ def caso_a(web_ctx):
 def caso_b(web_ctx):
     m = Mundo(web_ctx)
     _, cl = m.persona("Datos", con_datos=True)
-    return m, cl, FUERA + ["#progreso/viaje"], {}
+    return m, cl, FUERA + ["#progreso/viaje", "#actividades"], {"#hoy": {"my_activities": ".ma-card .ma-b"}, "#actividades": {"rows": ".ma-meses .ma-b"}}
 
 
 def caso_c(web_ctx):

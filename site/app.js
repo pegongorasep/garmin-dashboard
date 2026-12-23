@@ -1,5 +1,5 @@
 // Dashboard: solo pinta lo que recibe de data.json (la lógica vive en dashboard/build.py).
-const VISTAS = ["hoy", "plan", "progreso", "ayuda", "grupo", "viaje", "monito"];   // Progreso tiene dos subvistas: Corridas (#progreso) y Cuerpo (#progreso/cuerpo)
+const VISTAS = ["hoy", "plan", "progreso", "ayuda", "grupo", "viaje", "monito", "actividades"];   // Progreso: #progreso y #progreso/cuerpo
 let datos = null;
 // Lo que cada vista vuelve a dibujar cuando ya tiene ancho (gráficas) o cambia el tamaño; lo llena su render.
 const PINTAR = { hoy: [], plan: [], progreso: [], cuerpo: [], viaje: [] };   // `cuerpo` = subvista Cuerpo de Progreso
@@ -681,6 +681,7 @@ function renderHoySinPlan(d) {
         DS.tile({ k: T("sitio.sl.racha"), valor: String(racha), unidad: T(racha === 1 ? "sitio.sl.semana_1" : "sitio.sl.semana_n") }))
         : DS.estadoVacio({ icono: null, titulo: T("sitio.sl.vacia"), texto: T("sitio.sl.vacia_x") }),
       h("div", { class: "cal-caja" }, ...dias)),
+    tarjetaActividades(d),
     botonRegistrar(enSemana || !!rec),
     recordatorioCorrida(),
     sl.intensidad ? zonaBar(sl.intensidad) : null,
@@ -716,6 +717,7 @@ function renderHoy(d) {
     botonRegistrar(sems.length > 0),
     recordatorioCorrida(),
     h("div", { id: "hoy-semana" }),
+    tarjetaActividades(d),
     cuentaRegresiva(d),
     ...(conViajes() ? [] : [tarjetaResultadoCarrera(d)]),   // con Viajes el resultado va arriba de Viajes
     ...slotSemanaPasada(d),

@@ -390,8 +390,14 @@ async function main() {
       hash: locacion.hash, barra: documento.querySelectorAll("#tabs [data-tab]").map((a) => a.dataset.tab),
       segmento: (() => { const c = documento.getElementById("entreno-seg"); return !c || c.hidden ? [] : c.querySelectorAll("button").map((b) => `${b.dataset.id}${b.getAttribute("aria-selected") === "true" ? "*" : ""}`); })() });
   }
+  // `guion`: the body of an async function that taps around the painted site; what it returns comes back as `guion`
+  let guion = null;
+  if (entrada.guion) {
+    globalThis.asentar = asentar;
+    try { guion = await vm.runInThisContext(`(async () => {${entrada.guion}})()`); } catch (e) { errores.push(`guion: ${e && e.stack || e}`); }
+  }
   const app = documento.getElementById("app");
-  console.log(JSON.stringify({ errores, faltan: [...new Set(faltan)], posts: [...posts], pantallas, appOculta: !!(app && app.hidden), irA: locacion.irA || null }));
+  console.log(JSON.stringify({ guion, errores, faltan: [...new Set(faltan)], posts: [...posts], pantallas, appOculta: !!(app && app.hidden), irA: locacion.irA || null }));
   process.exit(0);
 }
 main().catch((e) => { console.log(JSON.stringify({ errores: [`main: ${e && e.stack || e}`], faltan: [], pantallas: [] })); process.exit(0); });

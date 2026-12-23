@@ -290,6 +290,13 @@ def("Datos", "Fila de sesión", "DS.filaSesion()", "Sesión del plan: cerrada, d
         DS.desplegable({ titulo: "Versión suave (20 min)", liga: true }, h("p", { class: "nota" }, "Lo mismo, 5 minutos menos de Z2.")),
         h("div", { class: "fs-acc" }, DS.boton("Editar", { variante: "sec", chico: true, ico: "editar" }))] }),
     DS.filaSesion({ nombre: "Intervalos", minutos: 40, estado: { clase: "warn", simbolo: "!", texto: "Incompleta" }, silueta: DS.silueta(silInt, { alto: 30, conTip: false, rachas: rachasDe(silInt) }) })));
+def("Datos", "Fila de actividad propia", "DS.filaActividadPropia()",
+  "Una actividad de «Mis actividades», cerrada por defecto y de alto fijo: ícono, nombre, fecha y distancia sobre minutos.",
+  DS.tarjeta({ titulo: "Mis actividades" }, h("div", { class: "ma-l" },
+    DS.filaActividadPropia({ icono: "correr", nombre: "Correr", fecha: "Hoy, mar 22", valor: "5 km", sub: "35 min",
+      detalle: () => [h("div", { class: "kv" }, h("span", {}, "De tu plan"), h("span", {}, "Rodaje suave · hecha"))] }),
+    DS.filaActividadPropia({ icono: "mancuerna", nombre: "Fuerza", fecha: "Sáb 19 · a mano", valor: "50 min" }))));
+
 def("Datos", "Barra trote y caminata", "DS.barraTroteCaminata()", "Minutos trotando contra caminando en una corrida.",
   DS.tarjeta({ titulo: "Trote y caminata" }, DS.barraTroteCaminata({ trote: 22, caminata: 8, nota: "6 caminatas · patrón ≈ 3:40 / 1:20 · ritmo trotando 7:42 /km a 146 lpm" })));
 
