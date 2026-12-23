@@ -149,7 +149,7 @@
 
 {% call tarjeta(t("adm.uso.abrir")) %}
 <p>{{ t("adm.uso.abrir_nota") }}</p>
-<div class="acciones">{{ boton(t("adm.uso.abrir"), "texto", chico=True, href="/admin/uso") }}</div>
+<div class="acciones">{{ boton(t("adm.panel.abrir"), "texto", chico=True, href="/admin/panel") }}{{ boton(t("adm.uso.abrir"), "texto", chico=True, href="/admin/uso") }}</div>
 {% endcall %}
 
 {% call tarjeta(t("mod.adm.titulo")) %}

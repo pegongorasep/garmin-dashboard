@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% from "componentes.html" import boton, tarjeta %}
+{% from "_admin_panel.html" import flags, or_dash %}
+{% block titulo %}{{ t("adm.panel.titulo_pagina") }}{% endblock %}
+{% block clase %}ancha panel{% endblock %}
+{% block estilos %}<link rel="stylesheet" href="{{ '/estaticos/admin_panel.css'|est }}">{% endblock %}
+{% block contenido %}
+{% include "_nav.html" %}
+<h1 class="pag-t">{{ p.name or p.email }}</h1>
+<p class="pag-s">{{ p.email }}{% if p.handle %} · @{{ p.handle }}{% endif %}</p>
+<div class="acciones">{{ boton(t("adm.panel.back"), "texto", chico=True, href="/admin/panel") }}</div>
+
+<div class="panel-grid">
+{% call tarjeta(t("adm.panel.summary_t")) %}
+<dl class="panel-pairs">
+  <dt>{{ t("adm.panel.col.signup") }}</dt><dd>{{ p.signup }}</dd>
+  <dt>{{ t("adm.panel.col.seen") }}</dt><dd>{{ or_dash(p.seen) }}</dd>
+  <dt>{{ t("adm.panel.col.source") }}</dt><dd>{{ flags(p, t) }}</dd>
+  <dt>{{ t("adm.panel.col.workout") }}</dt><dd>{{ or_dash(p.last_workout) }}</dd>
+  <dt>{{ t("adm.panel.col.night") }}</dt><dd>{{ or_dash(p.last_night) }}</dd>
+  <dt>{{ t("adm.panel.nights") }}</dt><dd data-nights>{{ p.nights }}</dd>
+  <dt>{{ t("adm.panel.col.app") }}</dt><dd>{{ or_dash(p.version) }}</dd>
+  <dt>{{ t("adm.panel.col.plan") }}</dt><dd>{{ t("adm.panel.yes" if p.plan else "adm.panel.no") }}</dd>
+</dl>
+{% endcall %}
+
+{% call tarjeta(t("adm.panel.acts_t")) %}
+{% if activities %}<div class="sim-scroll"><table class="sim-matriz">
+  <thead><tr><th>{{ t("adm.panel.col.origin") }}</th><th>{{ t("adm.panel.col.date") }}</th><th>{{ t("adm.panel.col.kind") }}</th></tr></thead>
+  <tbody>{% for a in activities %}<tr><th scope="row">{{ a.origin }}</th><td>{{ a.day }}</td><td>{{ a.kind }}</td></tr>{% endfor %}</tbody>
+</table></div>{% else %}<p>{{ t("adm.panel.none") }}</p>{% endif %}
+{% endcall %}
+</div>
+
+{% call tarjeta(t("adm.panel.diag_t")) %}
+{% for line in diagnostics %}<pre class="panel-diag">{{ line }}</pre>{% else %}<p>{{ t("adm.panel.none") }}</p>{% endfor %}
+{% endcall %}
+{% endblock %}

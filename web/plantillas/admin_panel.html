@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% from "componentes.html" import boton, tarjeta %}
+{% from "_admin_panel.html" import flags, or_dash %}
+{% block titulo %}{{ t("adm.panel.titulo_pagina") }}{% endblock %}
+{% block clase %}ancha panel{% endblock %}
+{% block estilos %}<link rel="stylesheet" href="{{ '/estaticos/admin_panel.css'|est }}">{% endblock %}
+{% block scripts %}<script src="{{ '/estaticos/admin_panel.js'|est }}"></script>{% endblock %}
+{% block contenido %}
+{% include "_nav.html" %}
+<h1 class="pag-t">{{ t("adm.panel.titulo") }}</h1>
+<div class="acciones">{{ boton(t("adm.uso.volver"), "texto", chico=True, href="/admin") }}{{ boton(t("adm.uso.abrir"), "texto", chico=True, href="/admin/uso") }}</div>
+
+<div class="panel-figures">
+{% for key in ("accounts", "today", "d7", "d30", "new_week") %}<div class="panel-figure"><b data-figure="{{ key }}">{{ r.figures[key] }}</b><span>{{ t("adm.panel.f." ~ key) }}</span></div>{% endfor %}
+</div>
+
+<div class="panel-grid">
+{% call tarjeta(t("adm.panel.chart_t")) %}
+<svg class="panel-chart" viewBox="0 0 {{ r.bars|length * 10 }} {{ chart_height }}" preserveAspectRatio="none" role="img" aria-label="{{ t('adm.panel.chart_t') }}">
+{% for b in r.bars %}<rect x="{{ loop.index0 * 10 + 1 }}" y="{{ chart_height - b.height }}" width="8" height="{{ b.height }}"><title>{{ b.day }}: {{ b.n }}</title></rect>{% endfor %}
+</svg>
+<p class="panel-axis"><span>{{ r.bars[0].day }}</span><span>{{ t("adm.panel.chart_max", n=r.top) }}</span><span>{{ r.bars[-1].day }}</span></p>
+{% endcall %}
+
+{% call tarjeta(t("adm.panel.src_t")) %}
+<dl class="panel-pairs">
+{% for key in ("apple", "hc", "tube", "manual_only") %}<dt>{{ t("adm.panel.src." ~ key) }}</dt><dd data-source="{{ key }}">{{ r.sources[key] }}</dd>{% endfor %}
+</dl>
+<p class="pag-s">{{ t("adm.panel.src_nota") }}</p>
+<h3>{{ t("adm.panel.stopped_t", n=r.stopped|length) }}</h3>
+<ul class="panel-stopped">
+{% for p in r.stopped %}<li><a href="/admin/panel/{{ p.id }}">{{ p.name or p.email }}</a></li>{% else %}<li>{{ t("adm.uso.nadie") }}</li>{% endfor %}
+</ul>
+{% endcall %}
+</div>
+
+{% call tarjeta(t("adm.panel.people_t")) %}
+<input type="search" class="panel-search" data-search placeholder="{{ t('adm.panel.search') }}" aria-label="{{ t('adm.panel.search') }}" autocomplete="off">
+<div class="sim-scroll"><table class="sim-matriz panel-table">
+  <thead><tr>
+    <th>{{ t("adm.panel.col.person") }}</th><th>{{ t("adm.panel.col.signup") }}</th>
+    <th aria-sort="descending"><button type="button" class="panel-sort" data-sort>{{ t("adm.panel.col.seen") }}</button></th>
+    <th>{{ t("adm.panel.col.source") }}</th><th>{{ t("adm.panel.col.workout") }}</th><th>{{ t("adm.panel.col.night") }}</th>
+    <th>{{ t("adm.panel.col.app") }}</th><th>{{ t("adm.panel.col.plan") }}</th>
+  </tr></thead>
+  <tbody data-rows>
+  {% for p in r.people %}<tr data-text="{{ (p.name ~ ' ' ~ p.email ~ ' @' ~ p.handle)|lower }}" data-seen="{{ p.seen or '' }}">
+    <th scope="row"><a href="/admin/panel/{{ p.id }}">{{ p.name or p.email }}</a><small>{{ p.email }}{% if p.handle %} · @{{ p.handle }}{% endif %}</small></th>
+    <td>{{ p.signup }}</td><td>{{ or_dash(p.seen) }}</td><td>{{ flags(p, t) }}</td><td>{{ or_dash(p.last_workout) }}</td><td>{{ or_dash(p.last_night) }}</td>
+    <td>{% if p.platform or p.device %}{{ t("adm.panel.plat." ~ (p.platform or ("apple" if p.device.startswith("ios") else "hc"))) }} {{ p.version }}{% else %}—{% endif %}</td>
+    <td>{{ t("adm.panel.yes" if p.plan else "adm.panel.no") }}</td>
+  </tr>{% endfor %}
+  </tbody>
+</table></div>
+{% endcall %}
+{% endblock %}

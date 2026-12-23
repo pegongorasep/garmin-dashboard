@@ -1,0 +1,6 @@
+{% macro flags(p, t) -%}
+{%- set names = [] -%}
+{%- for key in ("apple", "hc", "tube", "manual_only") if p[key] -%}{%- set _ = names.append(t("adm.panel.src." ~ key)) -%}{%- endfor -%}
+{{ names|join(", ") or "—" }}
+{%- endmacro %}
+{% macro or_dash(value) %}{{ value or "—" }}{% endmacro %}

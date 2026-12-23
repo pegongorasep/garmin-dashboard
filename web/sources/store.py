@@ -1,4 +1,6 @@
 """Idempotent storage of phone-source uploads. Heart-rate samples live apart (`activity_heart_rate`), like `RutaSalida`."""
+import json
+
 import sqlalchemy as sa
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -115,3 +117,9 @@ def add_diagnostic(db: Session, user_id: int, source: str, data: dict) -> None:
 
 def diagnostics_of(db: Session, user_id: int) -> list[SourceDiagnostic]:
     return list(db.scalars(select(SourceDiagnostic).where(SourceDiagnostic.usuario_id == user_id).order_by(SourceDiagnostic.id.desc())))
+
+
+def diagnostic_lines(db: Session, user_id: int) -> list[str]:
+    """One JSON line per stored diagnostic, newest first (`web.cli diagnostico-fuentes` and the admin panel)."""
+    return [json.dumps({"fuente": d.fuente, "fecha": d.creado.isoformat(timespec="seconds"), **d.datos}, ensure_ascii=False)
+            for d in diagnostics_of(db, user_id)]

@@ -87,8 +87,8 @@ def main(argv=None, settings=None, motor=None) -> int:
             if u is None:
                 print(f"No hay cuenta con {args.correo}", file=sys.stderr)
                 return 1
-            for d in sources_store.diagnostics_of(db, u.id):
-                print(json.dumps({"fuente": d.fuente, "fecha": d.creado.isoformat(timespec="seconds"), **d.datos}, ensure_ascii=False))
+            for line in sources_store.diagnostic_lines(db, u.id):
+                print(line)
         elif args.cmd == "actividades-recientes":
             u = _find_account(db, args.correo)
             if u is None:
