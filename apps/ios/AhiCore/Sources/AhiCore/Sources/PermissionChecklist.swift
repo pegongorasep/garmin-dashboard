@@ -35,7 +35,7 @@ public struct TestRead: Equatable {
                            zone: TimeZone = .current) async -> TestRead {
         let from = now.addingTimeInterval(-Double(days) * 86400)
         var read = TestRead()
-        let sessions = rows.contains(.workouts) ? (try? await hk.sessionsModifiedSince(from, now: now)) ?? [] : []
+        let sessions = rows.contains(.workouts) ? (try? await hk.sessionsModifiedSince(from, now: now, extras: [])) ?? [] : []
         read.workouts = sessions.count
         if rows.contains(.heart) {
             for s in sessions where !((try? await hk.heartSamples(s)) ?? []).isEmpty { read.workoutsWithHeart += 1 }

@@ -102,7 +102,7 @@ final class HealthKitSource: HkGateway, SleepGateway, @unchecked Sendable {
         return Self.encode(anchors)
     }
 
-    func changes(token: String) async throws -> ChangesPage {
+    func changes(token: String, extras: [String]) async throws -> ChangesPage {
         guard var anchors = Self.decodeToken(token) else { return ChangesPage(changes: [], next: token, hasMore: false) }
         var changes: [HkChange] = []
         var windows: [String: (from: Date, to: Date)] = [:]
@@ -112,16 +112,16 @@ final class HealthKitSource: HkGateway, SleepGateway, @unchecked Sendable {
             let r = try await anchored(type, anchor: anchor, predicate: nil, limit: Self.pageLimit)
             if let a = r.anchor { anchors[type.identifier] = Self.encode(a) }
             if r.added.count + r.deleted.count >= Self.pageLimit { more = true }
-            for s in r.added { collect(s, type: type, into: &changes, windows: &windows) }
+            for s in r.added { collect(s, type: type, extras: extras, into: &changes, windows: &windows) }
             if type == Self.workout { changes += r.deleted.map { .deleted($0.uuid.uuidString) } }
         }
         for (origin, w) in windows { changes.append(.seriesUpsert(origin: origin, from: w.from, to: w.to)) }
         return ChangesPage(changes: changes, next: Self.encode(anchors), hasMore: more)
     }
 
-    private func collect(_ s: HKSample, type: HKSampleType, into changes: inout [HkChange], windows: inout [String: (from: Date, to: Date)]) {
+    private func collect(_ s: HKSample, type: HKSampleType, extras: [String], into changes: inout [HkChange], windows: inout [String: (from: Date, to: Date)]) {
         if let w = s as? HKWorkout {
-            changes.append(.sessionUpsert(Self.session(w)))
+            changes.append(.sessionUpsert(Self.session(w, extras: extras)))
         } else if type == Self.restingHeartRate, let q = s as? HKQuantitySample {
             changes.append(.restingUpsert(HkResting(time: q.endDate, offset: Self.offset(q), bpm: Int64(Self.bpm(q).rounded()))))
         } else {
@@ -149,14 +149,14 @@ final class HealthKitSource: HkGateway, SleepGateway, @unchecked Sendable {
             .map { HrSample(time: $0.startDate, bpm: Int64(Self.bpm($0).rounded())) }
     }
 
-    func sessionsOverlapping(origin: String, from: Date, to: Date) async throws -> [HkSession] {
+    func sessionsOverlapping(origin: String, from: Date, to: Date, extras: [String]) async throws -> [HkSession] {
         try await query(Self.workout, window: (from, to), strict: false).compactMap { $0 as? HKWorkout }
-            .filter { $0.sourceRevision.source.bundleIdentifier == origin }.map(Self.session)
+            .filter { $0.sourceRevision.source.bundleIdentifier == origin }.map { Self.session($0, extras: extras) }
     }
 
-    func sessionsModifiedSince(_ since: Date, now: Date) async throws -> [HkSession] {
+    func sessionsModifiedSince(_ since: Date, now: Date, extras: [String]) async throws -> [HkSession] {
         // HealthKit has no modification date: workouts that ended since then.
-        try await query(Self.workout, window: (since, now), strict: false).compactMap { $0 as? HKWorkout }.map(Self.session)
+        try await query(Self.workout, window: (since, now), strict: false).compactMap { $0 as? HKWorkout }.map { Self.session($0, extras: extras) }
     }
 
     func restingSince(_ since: Date, now: Date) async throws -> [HkResting] {
@@ -166,14 +166,24 @@ final class HealthKitSource: HkGateway, SleepGateway, @unchecked Sendable {
 
     // MARK: HealthKit objects to plain values
 
-    private static func session(_ w: HKWorkout) -> HkSession {
+    private static func session(_ w: HKWorkout, extras: [String]) -> HkSession {
         let tz = (w.metadata?[HKMetadataKeyTimeZone] as? String).flatMap { TimeZone(identifier: $0) }
         let type = distanceType(for: w.workoutActivityType)
         let meters = w.statistics(for: type)?.sumQuantity()?.doubleValue(for: .meter())
         return HkSession(id: w.uuid.uuidString, start: w.startDate, end: w.endDate,
                          startOffset: tz?.secondsFromGMT(for: w.startDate), endOffset: tz?.secondsFromGMT(for: w.endDate),
                          activityType: w.workoutActivityType, origin: w.sourceRevision.source.bundleIdentifier, reportedDistanceM: meters,
-                         pauseEvents: pauseEvents(w), activeDurationS: w.duration)
+                         pauseEvents: pauseEvents(w), activeDurationS: w.duration, extras: extraValues(w, names: extras))
+    }
+
+    /// The workout metadata the server asked for, by name, as plain values; a name the workout does not have is left out
+    /// (`ExtraValue.make` decides what can be sent: bool, number, short text or a quantity in a known unit).
+    private static func extraValues(_ w: HKWorkout, names: [String]) -> [String: ExtraValue] {
+        var out: [String: ExtraValue] = [:]
+        for name in names {
+            if let raw = w.metadata?[name], let value = ExtraValue.make(raw) { out[name] = value }
+        }
+        return out
     }
 
     /// Only the pause kinds as plain values; `.pause/.resume` are the person's, `.motionPaused/.motionResumed` the watch's own.

@@ -34,18 +34,26 @@ public struct StdActivity: Equatable {
     /// Diagnostic only, never uploaded per activity: pause events seen by kind.
     public var manualPauseEvents = 0
     public var autoPauseEvents = 0
+    /// The platform's own workout type (`HKWorkoutActivityType` raw value); `type` is our reading of it.
+    public var rawType = 0
+    /// Pauses one by one (manual / auto), sorted, from the workout start; empty = no list is sent.
+    public var pauses: [PauseListEntry] = []
+    /// Metadata the server asked for; empty = no `extras` key.
+    public var extras: [String: ExtraValue] = [:]
 
     public func json() -> [String: Any] {
         var j: [String: Any] = [
             "id": id, "inicio": start, "fin": end, "zona": zone, "tipo": type,
             "distancia_m": distanceM.map { $0 as Any } ?? NSNull(),
-            "duracion_s": durationS, "app": app,
+            "duracion_s": durationS, "app": app, "tipo_origen": rawType,
             "fc_prom": hrAvg.map { $0 as Any } ?? NSNull(),
             "fc_max": hrMax.map { $0 as Any } ?? NSNull(),
         ]
         if let manualPauseS { j["pausa_manual_s"] = manualPauseS }
         if let autoPauseS { j["pausa_auto_s"] = autoPauseS }
         if let unknownPauseS { j["pausa_s"] = unknownPauseS }
+        if !pauses.isEmpty { j["pausas"] = pauses.map { [$0.kind, $0.from, $0.to] as [Any] } }
+        if let extras = Extras.json(extras) { j["extras"] = extras }
         if !hr.isEmpty { j["fc"] = hr.map { [$0.seconds, $0.bpm] } }
         return j
     }
@@ -100,7 +108,10 @@ public enum StandardConverter {
             autoPauseS: pauses.hasEvents ? pauses.autoS : nil,
             unknownPauseS: unknown,
             manualPauseEvents: pauses.manualEvents,
-            autoPauseEvents: pauses.autoEvents)
+            autoPauseEvents: pauses.autoEvents,
+            rawType: Int(s.activityType.rawValue),
+            pauses: Pauses.list(s.pauseEvents, start: s.start, end: s.end),
+            extras: s.extras)
     }
 
     static func wholeSeconds(from a: Date, to b: Date) -> Int { Int(b.timeIntervalSince(a).rounded(.down)) }

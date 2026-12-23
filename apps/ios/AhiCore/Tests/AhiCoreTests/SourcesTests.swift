@@ -51,18 +51,24 @@ final class FakeHk: HkGateway {
     var resting: [HkResting] = []
     var modifiedAsked: Date?
     var changesAsked = 0
+    /// The extras names each read was given (one entry per read).
+    var extrasAsked: [[String]] = []
     func available() -> Bool { isAvailable }
     func kinds() async -> Set<HkKind> { granted }
     func backgroundDelivery() async -> Bool { true }
     func newToken(kinds: Set<HkKind>) async throws -> String { tokens += 1; return "t\(tokens)" }
-    func changes(token: String) async throws -> ChangesPage {
-        changesAsked += 1
+    func changes(token: String, extras: [String]) async throws -> ChangesPage {
+        changesAsked += 1; extrasAsked.append(extras)
         return pages[token] ?? ChangesPage(changes: [], next: token, hasMore: false)
     }
     func distanceM(_ s: HkSession) async throws -> Double? { distance }
     func heartSamples(_ s: HkSession) async throws -> [HrSample] { samples }
-    func sessionsOverlapping(origin: String, from: Date, to: Date) async throws -> [HkSession] { overlapping }
-    func sessionsModifiedSince(_ since: Date, now: Date) async throws -> [HkSession] { modifiedAsked = since; return modified }
+    func sessionsOverlapping(origin: String, from: Date, to: Date, extras: [String]) async throws -> [HkSession] {
+        extrasAsked.append(extras); return overlapping
+    }
+    func sessionsModifiedSince(_ since: Date, now: Date, extras: [String]) async throws -> [HkSession] {
+        modifiedAsked = since; extrasAsked.append(extras); return modified
+    }
     func restingSince(_ since: Date, now: Date) async throws -> [HkResting] { resting }
 }
 

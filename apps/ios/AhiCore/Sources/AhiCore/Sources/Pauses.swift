@@ -24,6 +24,14 @@ public struct PauseFacts: Equatable {
     public var hasEvents: Bool { manualEvents + autoEvents > 0 }
 }
 
+/// One entry of the pause list the server stores: `kind` is "manual" or "auto", seconds counted from the workout start.
+public struct PauseListEntry: Equatable {
+    public var kind: String
+    public var from: Int
+    public var to: Int
+    public init(_ kind: String, _ from: Int, _ to: Int) { self.kind = kind; self.from = from; self.to = to }
+}
+
 /// Pure interval arithmetic over the pause events of a workout. Facts only: the server decides what counts.
 public enum Pauses {
     public static func facts(_ events: [PauseEvent], start: Date, end: Date) -> PauseFacts {
@@ -38,6 +46,47 @@ public enum Pauses {
         return PauseFacts(manualS: manualWhole, autoS: max(0, autoWhole),
                           manualEvents: events.filter { $0.kind == .manualPause }.count,
                           autoEvents: events.filter { $0.kind == .autoPause }.count)
+    }
+
+    public static let maxList = 200
+
+    /// The pauses one by one for the server's list: per kind clipped to the workout and merged, time inside a manual pause not
+    /// listed again as auto, sorted by start, whole seconds from the start, at most `maxList`. Same intervals as `facts`.
+    public static func list(_ events: [PauseEvent], start: Date, end: Date) -> [PauseListEntry] {
+        let manual = merged(intervals(events, open: .manualPause, close: .manualResume, start: start, end: end))
+        let auto = merged(intervals(events, open: .autoPause, close: .autoResume, start: start, end: end))
+        let all = wholeSecondSpans(manual, start: start, end: end).map { PauseListEntry("manual", $0.0, $0.1) }
+            + wholeSecondSpans(subtracting(auto, manual), start: start, end: end).map { PauseListEntry("auto", $0.0, $0.1) }
+        return Array(all.sorted { ($0.from, $0.to) < ($1.from, $1.to) }.prefix(maxList))
+    }
+
+    /// Intervals clipped to the workout, overlapping or touching ones merged, as whole seconds from the start with from < to.
+    static func wholeSecondSpans(_ list: [(Date, Date)], start: Date, end: Date) -> [(Int, Int)] {
+        let clipped = list.compactMap { a, b -> (Date, Date)? in
+            let lo = max(a, start), hi = min(b, end)
+            return hi > lo ? (lo, hi) : nil
+        }
+        var out: [(Int, Int)] = []
+        for (a, b) in merged(clipped) {
+            let from = Int(a.timeIntervalSince(start).rounded(.down)), to = Int(b.timeIntervalSince(start).rounded(.down))
+            if from >= to { continue }
+            if let last = out.last, from <= last.1 { out[out.count - 1].1 = max(last.1, to) } else { out.append((from, to)) }
+        }
+        return out
+    }
+
+    /// `list` without the parts covered by `cut` (both already merged and sorted).
+    private static func subtracting(_ list: [(Date, Date)], _ cut: [(Date, Date)]) -> [(Date, Date)] {
+        var out: [(Date, Date)] = []
+        for (a, b) in list {
+            var cursor = a
+            for c in cut where c.1 > cursor && c.0 < b {
+                if c.0 > cursor { out.append((cursor, c.0)) }
+                cursor = max(cursor, c.1)
+            }
+            if cursor < b { out.append((cursor, b)) }
+        }
+        return out
     }
 
     /// Intervals from each `open` event to the next `close` event, clipped to the workout; an unclosed one runs to its end.

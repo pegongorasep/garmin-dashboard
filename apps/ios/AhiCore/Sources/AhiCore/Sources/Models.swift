@@ -27,12 +27,14 @@ public struct HkSession: Equatable {
     public var pauseEvents: [PauseEvent]
     /// `HKWorkout.duration` in seconds (the time the watch itself counts); nil when unknown.
     public var activeDurationS: Double?
+    /// The metadata values the server asked for (`fuentes.extras`), only the names it asked for and the workout has.
+    public var extras: [String: ExtraValue]
 
     public init(id: String, start: Date, end: Date, startOffset: Int?, endOffset: Int?, activityType: HKWorkoutActivityType,
-                origin: String, reportedDistanceM: Double? = nil, pauseEvents: [PauseEvent] = [], activeDurationS: Double? = nil) {
+                origin: String, reportedDistanceM: Double? = nil, pauseEvents: [PauseEvent] = [], activeDurationS: Double? = nil, extras: [String: ExtraValue] = [:]) {
         self.id = id; self.start = start; self.end = end; self.startOffset = startOffset; self.endOffset = endOffset
         self.activityType = activityType; self.origin = origin; self.reportedDistanceM = reportedDistanceM
-        self.pauseEvents = pauseEvents; self.activeDurationS = activeDurationS
+        self.pauseEvents = pauseEvents; self.activeDurationS = activeDurationS; self.extras = extras
     }
 }
 
@@ -78,12 +80,13 @@ public protocol HkGateway: AnyObject {
     func backgroundDelivery() async -> Bool
     /// A token meaning «now»: the anchors of every kind as they are at this moment.
     func newToken(kinds: Set<HkKind>) async throws -> String
-    func changes(token: String) async throws -> ChangesPage
+    /// `extras`: names of workout metadata to carry in each session (`fuentes.extras`); empty by default.
+    func changes(token: String, extras: [String]) async throws -> ChangesPage
     /// Distance of the workout from its own source only; nil if there is none.
     func distanceM(_ s: HkSession) async throws -> Double?
     /// Heart rate samples inside the workout from its own source only, any order.
     func heartSamples(_ s: HkSession) async throws -> [HrSample]
-    func sessionsOverlapping(origin: String, from: Date, to: Date) async throws -> [HkSession]
-    func sessionsModifiedSince(_ since: Date, now: Date) async throws -> [HkSession]
+    func sessionsOverlapping(origin: String, from: Date, to: Date, extras: [String]) async throws -> [HkSession]
+    func sessionsModifiedSince(_ since: Date, now: Date, extras: [String]) async throws -> [HkSession]
     func restingSince(_ since: Date, now: Date) async throws -> [HkResting]
 }

@@ -235,7 +235,7 @@ public final class SourceSync {
         var pages = 0
         while pages < Self.maxPages {
             pages += 1
-            let page = try await hk.changes(token: token)
+            let page = try await hk.changes(token: token, extras: config.extras)
             if page.expired {   // the gap is lost: new token now, and workouts modified since the last good run are re-read
                 rescan = rescan ?? since
                 token = try await hk.newToken(kinds: kinds)
@@ -248,16 +248,17 @@ public final class SourceSync {
         }
         if let rescan {
             let from = max(rescan, t.addingTimeInterval(-Double(config.maxRescanDays) * 86400))
-            for s in try await hk.sessionsModifiedSince(from, now: t) { pending.put(s) }
+            for s in try await hk.sessionsModifiedSince(from, now: t, extras: config.extras) { pending.put(s) }
             if kinds.contains(.resting) { pending.resting += try await hk.restingSince(from, now: t) }
         }
-        for w in pending.series { for s in try await hk.sessionsOverlapping(origin: w.origin, from: w.from, to: w.to) { pending.put(s) } }
+        for w in pending.series { for s in try await hk.sessionsOverlapping(origin: w.origin, from: w.from, to: w.to, extras: config.extras) { pending.put(s) } }
         pending.deleted.removeAll { pending.sessions[$0] != nil }
 
         let z = zone()
         let cutoff = store.connectedAt.map { $0.addingTimeInterval(-Double(Self.historyGraceDays) * 86400) }
         var activities: [StdActivity] = []
-        for s in pending.order.compactMap({ pending.sessions[$0] }).sorted(by: { $0.start < $1.start }) {
+        for var s in pending.order.compactMap({ pending.sessions[$0] }).sorted(by: { $0.start < $1.start }) {
+            s.extras = s.extras.filter { config.extras.contains($0.key) }   // only what the server asked for, whatever the gateway gave
             if let cutoff, s.end < cutoff { continue }
             let distance = kinds.contains(.distance) ? try await hk.distanceM(s) : nil
             let samples = kinds.contains(.heartRate) ? try await hk.heartSamples(s) : []
