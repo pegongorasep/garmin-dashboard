@@ -64,6 +64,18 @@ class ServerRescanTest {
         assertFalse(store.rescanAll)
     }
 
+    @Test fun anOrderThatArrivesFromTheVersionCheckDuringARunIsNotLost() {
+        rescan = RescanRequest(1, 30)
+        run()
+        bodies.clear()
+        // The version check obeys a new order while this run is uploading: the run must not clear it when it finishes.
+        val racing = Uploader { b -> bodies += JSONObject(b.toString()); RescanRule.apply(store, RescanRequest(2, 30), now); UploadResult.Ok(emptyList(), null) }
+        hc.pages[store.token!!] = ChangesPage(listOf(HcChange.SessionUpsert(old("new", 0))), "next", false)
+        runBlocking { SourceSync(hc, store, racing, {}, DeviceInfo("0.1.0", 35, "Pixel"), { zone }, { now }).run() }
+        assertEquals(now.minusSeconds(30 * 86400), store.rescanSince)
+        assertTrue(store.rescanAll)
+    }
+
     @Test fun sameIdDoesNothing() {
         rescan = RescanRequest(3, 30)
         run()

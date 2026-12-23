@@ -116,6 +116,8 @@ class SourceSync(
 
     /** Set when an answer carried a higher rescan id than the one obeyed: the run repeats once to re-read right away. */
     private var rescanRequested = false
+    /** [SyncStore.rescanAll] as this run found it: one that turns on meanwhile came from the version check and is still to be done. */
+    private var fullRescanAtStart = false
 
     suspend fun run(): RunResult = lock.withLock { runLocked() }
 
@@ -248,6 +250,7 @@ class SourceSync(
         var token: String = stored
         var rescan = store.rescanSince
         val rescanAll = store.rescanAll
+        fullRescanAtStart = rescanAll
         val since = store.lastSuccess ?: t
         if (store.tokenKinds != kindsKey) {   // permissions changed: the old token does not cover the new kinds
             rescan = rescan ?: since
@@ -367,7 +370,8 @@ class SourceSync(
     private fun finish(token: String, uploaded: List<StdActivity>, deleted: List<String>) {
         store.token = token
         store.sentIds = (store.sentIds.filter { it !in deleted } + uploaded.map { it.id }).distinct().takeLast(MAX_SENT)
-        if (!rescanRequested) {   // a rescan the server just asked for during this run is still to be done
+        val arrivedMeanwhile = store.rescanAll && !fullRescanAtStart   // obeyed by the version check while this run was working
+        if (!rescanRequested && !arrivedMeanwhile) {   // a rescan the server just asked for during this run is still to be done
             store.rescanSince = null
             store.rescanAll = false
         }
