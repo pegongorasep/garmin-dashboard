@@ -36,6 +36,7 @@ git tag -f stable <sha> && git push -f origin stable
   Única excepción (decidida el 2026-11-27, mientras solo exista producción): `./run_web.sh`, que la tiene solo en memoria y
   nunca la imprime ni la guarda. Claude, al probar ahí, solo mira; para guardar algo usa únicamente la cuenta de Pedro y
   pregunta antes.
+- Imágenes en Artifact Registry: solo se guardan dos, la actual y la anterior (regla de limpieza del repo `web`, copia en `infra/registry_cleanup_policy.json`; se aplica con `gcloud artifacts repositories set-cleanup-policies`). No agregues etiquetas ni repos que escapen de esa regla.
 - Respaldo diario (`respaldo.yml`); cómo restaurar: `docs/RECETAS.md` § Restaurar un respaldo.
 - Rutas especiales de la web: `/admin` (invitaciones), `/mcp` (conector del coach para Claude), `/diseno` (catálogo; el admin da permiso de verlo desde `/admin`).
 
