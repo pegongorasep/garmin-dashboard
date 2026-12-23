@@ -247,9 +247,9 @@ def llenar(db: Session, u: Usuario, historial: str, partes: set, hoy: date, apel
     if "salud" in partes:
         db.execute(sa.delete(DatoGarmin).where(DatoGarmin.usuario_id == u.id, DatoGarmin.tipo.in_(("dia", "sueno", "hrv"))))
         archivos["daily"] = salud(hoy, u.correo)
-    # con datos «de Garmin», Hoy ya no pide conectarlo (como «No tengo Garmin»): así la semana queda a la vista
-    if partes & {"corridas", "salud"} and db.get(AvisoOculto, (u.id, primer_inicio.AVISO_GARMIN)) is None:
-        db.add(AvisoOculto(usuario_id=u.id, aviso_id=primer_inicio.AVISO_GARMIN, huella="0"))
+    # with data from a watch, Hoy stops asking to connect it (as if skipped), so the week stays visible
+    if partes & {"corridas", "salud"} and db.get(AvisoOculto, (u.id, primer_inicio.AVISO_RELOJ)) is None:
+        db.add(AvisoOculto(usuario_id=u.id, aviso_id=primer_inicio.AVISO_RELOJ, huella="0"))
     db.flush()
     datos.guardar_paquete(db, u.id, {"archivos": archivos})
     if "inbody" in partes:

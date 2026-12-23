@@ -9,7 +9,7 @@ def desconectar(cl, **extra):
     return cl.post("/ajustes/garmin/desconectar", data={"csrf": t, **extra})
 
 
-def test_estado_sin_conectar(ctx, gh):
+def test_sin_conexion_no_hay_seccion_garmin(ctx, gh):
     cl, uid = sesion(ctx)
     con_ajustes(ctx, uid)
     with ctx.sesiones() as db:
@@ -17,7 +17,7 @@ def test_estado_sin_conectar(ctx, gh):
         u.repo = u.repo_id = None
         db.commit()
     h = cl.get("/ajustes").text
-    assert "Conectar Garmin" in h and 'href="/bienvenida"' in h and "Desconectar Garmin" not in h
+    assert "garmin-caja" not in h and "Conectar Garmin" not in h and 'href="/bienvenida"' not in h and "Desconectar Garmin" not in h
 
 
 def test_estado_con_app_y_sin_app(ctx, gh):
@@ -27,6 +27,7 @@ def test_estado_con_app_y_sin_app(ctx, gh):
         db.add(Subida(usuario_id=uid, ok=True))
         db.commit()
     h = cl.get("/ajustes").text          # conectado con el código viejo: sin instalación
+    assert "ya no se usa" in h and "garmin-viejo" in h
     assert "Autoriza una vez" in h and "/conectar/github?para=ajustes" in h and "Desconectar Garmin" in h   # anyone connected can leave the tube
     assert "última descarga hace un momento" in h
     with ctx.sesiones() as db:
@@ -63,7 +64,8 @@ def test_desconectar_deja_datos_y_registro(ctx, gh):
         c = db.query(Cambio).filter_by(atleta_id=uid, descripcion="Garmin desconectado").one()
         assert c.via == "sistema" and c.antes["repo_id"] is not None
     h = cl.get("/ajustes?garmin=desconectado").text
-    assert "github.com/settings/installations" in h and "Conectar Garmin" in h
+    assert "github.com/settings/installations" in h   # the notice outlives the section
+    assert "garmin-caja" not in h and "Conectar Garmin" not in h
 
 
 def test_reconectar_con_otra_copia(ctx, gh):

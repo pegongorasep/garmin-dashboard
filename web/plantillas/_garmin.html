@@ -1,16 +1,15 @@
 {% if tube_farewell %}
 <p class="pag-s">{{ t("copia.ajustes") }} <a href="{{ tube_farewell }}">{{ t("copia.como") }}</a></p>
 {% endif %}
-{% if garmin %}
-{% from "componentes.html" import boton, tarjeta, aviso %}
-<h2 class="pag-h">{{ t("aj.g_t") }}</h2>
+{% from "componentes.html" import aviso %}
 {% if garmin_aviso == "desconectado" %}{% call aviso("ok") %}{{ t("aj.g_fuera_a") }} <a href="https://github.com/settings/installations" target="_blank" rel="noopener">{{ t("aj.g_fuera_liga") }}</a>. {{ t("aj.g_fuera_b") }}{% endcall %}{% endif %}
+{% if garmin %}
+{% from "componentes.html" import boton, tarjeta %}
+<h2 class="pag-h garmin-viejo-t">{{ t("aj.g_t") }} <span class="garmin-viejo-e">{{ t("aj.g_viejo") }}</span></h2>
 {% call tarjeta() %}
-  <div class="texto garmin-caja">
-  {% if garmin.estado == "sin_conectar" %}
-    <p>{{ t("aj.g_sin") }}</p>
-    <div class="acciones">{{ boton(t("aj.g_conectar"), href="/bienvenida") }}</div>
-  {% else %}
+  <div class="texto garmin-caja garmin-viejo">
+  <p>{{ t("aj.g_viejo_x") }}</p>
+  {% if garmin.estado != "sin_conectar" %}
     <p class="garmin-estado"><strong>{{ t("aj.g_conectado") }}</strong> · {{ garmin.repo }} · {% if garmin.ultima %}{{ t("aj.g_ultima", cuando=garmin.ultima) }}{% else %}{{ t("aj.g_nunca") }}{% endif %}</p>
     {% if garmin.estado == "con_app" %}
       <div class="acciones">

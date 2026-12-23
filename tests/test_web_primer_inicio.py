@@ -43,7 +43,7 @@ def test_cuenta_nueva_registra_primera_corrida_desde_hoy(web_ctx):
 
 
 def con_tubo(ctx, uid):
-    """An account in the old tube flow (GitHub App installed, no repo yet): the «garmin» step still applies to them."""
+    """An account in the old tube flow (GitHub App installed, no repo yet). The tube is deprecated: same steps as everybody."""
     cambiar(ctx, uid, gh_instalacion=7)
 
 
@@ -89,28 +89,29 @@ def resumen(b):
     return b["vista"], b["hechos"], b["siguiente"], b["lista"]
 
 
-def test_cuenta_nueva_cinco_pasos_y_garmin_primero(web_ctx):
+def test_con_tubo_cinco_pasos_y_el_reloj_primero_nunca_garmin(web_ctx):
     uid, cl = nuevo(web_ctx)
     con_tubo(web_ctx, uid)
     b = barras(cl)
-    assert resumen(b) == ("garmin", 1, "garmin", ["plan", "grupo", "inbody"])
-    assert b["llave"] == uid and b["liga"] == "/bienvenida/liga" and b["ocultar"] == "/avisos/ocultar"
+    assert resumen(b) == ("reloj", 1, "reloj", ["plan", "grupo", "inbody"])
+    assert b["llave"] == uid and b["liga"] is None and b["ocultar"] == "/avisos/ocultar"
     assert b["pasos"] == [{"id": "cuenta", "hecho": True, "url": None, "saltar": None},
-                          {"id": "garmin", "hecho": False, "url": "/bienvenida", "saltar": "garmin"},
+                          {"id": "reloj", "hecho": False, "url": None, "saltar": "paso_reloj"},
                           {"id": "plan", "hecho": False, "url": "/plan/nuevo", "saltar": "paso_plan"},
                           {"id": "grupo", "hecho": False, "url": "/grupos", "saltar": "paso_grupo"},
                           {"id": "inbody", "hecho": False, "url": "/cuerpo", "saltar": "paso_inbody"}]
     assert "pasos" not in pi(cl) and "garmin" not in pi(cl)
+    assert "/bienvenida" not in json.dumps(cl.get("/data.json").json()["ui"])
 
 
 def test_saltar_cada_uno_en_orden_hasta_cinco(web_ctx):
     uid, cl = nuevo(web_ctx)
     con_tubo(web_ctx, uid)
     token = cl.get("/").text.split('data-csrf="')[1].split('"')[0]
-    assert cl.post("/avisos/ocultar", data={"id": "garmin", "huella": "0"}).status_code == 403   # sin CSRF
+    assert cl.post("/avisos/ocultar", data={"id": "paso_reloj", "huella": "0"}).status_code == 403   # sin CSRF
     assert barras(cl)["hechos"] == 1 and token
     vistos = []
-    for aviso in ("garmin", "paso_plan", "paso_grupo", "paso_inbody"):
+    for aviso in ("paso_reloj", "paso_plan", "paso_grupo", "paso_inbody"):
         saltar(cl, aviso)
         vistos.append(resumen(barras(cl)))
     assert vistos == [("compacta", 2, "plan", []), ("compacta", 3, "grupo", []), ("compacta", 4, "inbody", []), ("completa", 5, None, [])]
@@ -121,8 +122,12 @@ def test_el_siguiente_es_el_primero_pendiente_y_cada_paso_se_cumple(web_ctx):
     uid, cl = nuevo(web_ctx)
     con_tubo(web_ctx, uid)
     poner_inbody(web_ctx, uid)
-    assert resumen(barras(cl)) == ("garmin", 2, "garmin", ["plan", "grupo"])
-    cambiar(web_ctx, uid, repo_id=5)
+    assert resumen(barras(cl)) == ("reloj", 2, "reloj", ["plan", "grupo"])
+    cambiar(web_ctx, uid, repo_id=5)   # the copy connected does not fulfil the phone step
+    assert resumen(barras(cl)) == ("reloj", 2, "reloj", ["plan", "grupo"])
+    with web_ctx.sesiones() as db:   # data from the phone does, tube or not
+        db.add(SourceDiagnostic(usuario_id=uid, fuente="hc", datos={"permisos": 3}))
+        db.commit()
     assert resumen(barras(cl)) == ("compacta", 3, "plan", [])
     poner_plan(web_ctx, uid)
     assert resumen(barras(cl)) == ("compacta", 4, "grupo", [])
@@ -134,25 +139,27 @@ def test_el_siguiente_es_el_primero_pendiente_y_cada_paso_se_cumple(web_ctx):
 def test_mientras_llega_el_historial_el_plan_espera(web_ctx):
     uid, cl = nuevo(web_ctx)
     cambiar(web_ctx, uid, repo_id=5, historial_pendiente=True)
-    assert resumen(barras(cl)) == ("historial", 2, None, ["grupo", "inbody"])
+    assert resumen(barras(cl)) == ("historial", 1, None, ["reloj", "grupo", "inbody"])
     cambiar(web_ctx, uid, historial_pendiente=False)   # fuera de la caché: se ve al momento
-    assert resumen(barras(cl)) == ("compacta", 2, "plan", [])
+    assert resumen(barras(cl)) == ("reloj", 1, "reloj", ["plan", "grupo", "inbody"])
 
 
 def test_cuenta_que_ya_existia_con_pendientes_ve_la_compacta(web_ctx):
     uid, cl = listo(web_ctx, "vieja@x.com")
     cambiar(web_ctx, uid, repo_id=9)
-    assert resumen(barras(cl)) == ("compacta", 3, "grupo", [])   # ya tenía Garmin y plan
+    assert resumen(barras(cl)) == ("reloj", 2, "reloj", ["grupo", "inbody"])   # had the tube and a plan: now the phone step
+    saltar(cl, "paso_reloj")
+    assert resumen(barras(cl)) == ("compacta", 3, "grupo", [])
     assert pi(cl)["sin_actividad"] is True
     poner_grupo(web_ctx, uid)
     poner_inbody(web_ctx, uid)
     assert barras(cl)["vista"] == "completa"
 
 
-def test_garmin_saltado_y_luego_conectado_vuelve_a_esperar_si_faltan_pasos(web_ctx):
+def test_reloj_saltado_y_luego_conectado_vuelve_a_esperar_si_faltan_pasos(web_ctx):
     uid, cl = nuevo(web_ctx)
     con_tubo(web_ctx, uid)
-    saltar(cl, "garmin")
+    saltar(cl, "paso_reloj")
     assert barras(cl)["vista"] == "compacta"
     cambiar(web_ctx, uid, repo_id=5, historial_pendiente=True)
     assert resumen(barras(cl))[:2] == ("historial", 2)
@@ -169,12 +176,12 @@ def test_coach_ve_la_lista_sin_barras(web_ctx):
         assert primer_inicio.de(db, db.get(Usuario, uid_a), f"/a/{uid_a}", editable=False) == {"registrar": None, "discreto": False, "pasos": []}
 
 
-def test_conexiones_de_ajustes_muestra_conectar_sin_copia(web_ctx):
+def test_ajustes_con_app_instalada_sin_copia_muestra_la_seccion_retirada(web_ctx):
     uid, cl = nuevo(web_ctx)
     con_tubo(web_ctx, uid)
-    cl.post("/avisos/ocultar", data={"id": "garmin", "huella": "0", "csrf": cl.get("/").text.split('data-csrf="')[1].split('"')[0]})
+    saltar(cl, "paso_reloj")
     html = cl.get("/ajustes").text
-    assert 'href="/bienvenida"' in html and "Conectar Garmin" in html   # también si quitó la tarjeta
+    assert "ya no se usa" in html and 'href="/bienvenida"' not in html and "Conectar Garmin" not in html
 
 
 def test_guia_activa_ya_no_exige_sin_ajustes():
@@ -224,24 +231,36 @@ def test_sin_tubo_se_cumple_con_datos_del_telefono_o_se_salta(web_ctx):
     assert resumen(barras(cl2)) == ("compacta", 2, "plan", [])
 
 
-def test_con_tubo_el_flujo_de_siempre_sigue_igual(web_ctx):
+def test_quien_tiene_o_tuvo_el_tubo_recibe_el_paso_del_reloj(web_ctx):
     uid, cl = nuevo(web_ctx)
     cambiar(web_ctx, uid, repo_id=5)
-    assert resumen(barras(cl))[:3] == ("compacta", 2, "plan")
-    assert all(p["id"] != "reloj" for p in barras(cl)["pasos"])
+    assert resumen(barras(cl))[:3] == ("reloj", 1, "reloj")
+    assert all(p["id"] != "garmin" for p in barras(cl)["pasos"])
     uid2, cl2 = nuevo(web_ctx, "viejo@x.com")
     with web_ctx.sesiones() as db:   # connected Garmin before (data in the base), tube since dropped
         db.add(DatoGarmin(usuario_id=uid2, tipo="dia", clave="2026-11-24", contenido={"calendarDate": "2026-11-24"}))
         db.commit()
-    assert resumen(barras(cl2))[:3] == ("garmin", 1, "garmin")
+    assert resumen(barras(cl2))[:3] == ("reloj", 1, "reloj")
 
 
-def test_ajustes_sin_tubo_no_muestra_garmin_pero_con_tubo_si(web_ctx):
+def test_ajustes_solo_muestra_garmin_a_quien_sigue_conectado(web_ctx):
     uid, cl = nuevo(web_ctx)
     poner_plan(web_ctx, uid)
-    assert "/bienvenida" not in cl.get("/ajustes").text and "Conectar Garmin" not in cl.get("/ajustes").text
+
+    def seccion():
+        html = cl.get("/ajustes").text
+        assert 'href="/bienvenida"' not in html and "Conectar Garmin" not in html
+        return "garmin-caja" in html
+
+    assert not seccion()
+    with web_ctx.sesiones() as db:   # only old data left, no connection
+        db.add(DatoGarmin(usuario_id=uid, tipo="dia", clave="2026-11-24", contenido={"calendarDate": "2026-11-24"}))
+        db.commit()
+    assert not seccion()
     con_tubo(web_ctx, uid)
-    assert "/bienvenida" in cl.get("/ajustes").text
+    assert seccion()
+    cambiar(web_ctx, uid, gh_instalacion=None, repo_id=5)
+    assert seccion() and "Desconectar Garmin" in cl.get("/ajustes").text
 
 
 def test_sin_tubo_no_hay_barra_de_sincronizacion(web_ctx):

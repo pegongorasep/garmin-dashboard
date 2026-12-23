@@ -126,6 +126,10 @@ form:has(input[name="objetivo"][value="carrera"]:checked) .pn-carrera { display:
 /* Garmin en Ajustes: la confirmación de desconectar vive en una ranura de altura reservada */
 .garmin-conf { min-height: 2.6em; display: flex; flex-wrap: wrap; gap: var(--space-8); align-items: center; margin-top: var(--space-8); visibility: hidden; }
 .garmin-conf.abierta { visibility: visible; }
+.garmin-viejo { color: var(--muted); }
+.garmin-viejo .garmin-estado, .garmin-viejo strong { color: var(--muted); }
+.garmin-viejo-t { color: var(--muted); }
+.garmin-viejo-e { font-size: 0.7em; font-weight: 400; border: 1px solid var(--muted); border-radius: 999px; padding: 0 var(--space-8); margin-left: var(--space-8); vertical-align: middle; }
 
 /* Historial: nota de la IA y detalle colapsables (solo cambia el alto de su tarjeta) */
 .hist-nota { display: grid; gap: var(--space-4); }

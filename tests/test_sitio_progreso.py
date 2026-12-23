@@ -23,7 +23,7 @@ def progreso(cl, url="/data.json"):
 
 
 def con_tubo(ctx, uid):
-    """The old tube flow (an installed GitHub App, no repo yet): only these accounts are offered Garmin."""
+    """The old tube flow (an installed GitHub App, no repo yet): deprecated, nobody is offered to connect it."""
     with ctx.sesiones() as db:
         db.get(Usuario, uid).gh_instalacion = 77
         db.commit()
@@ -50,13 +50,13 @@ def historial(ctx, uid, pendiente):
 
 def saltar(ctx, uid):
     with ctx.sesiones() as db:
-        db.add(AvisoOculto(usuario_id=uid, aviso_id=primer_inicio.AVISO_GARMIN, huella="0"))
+        db.add(AvisoOculto(usuario_id=uid, aviso_id="garmin", huella="0"))   # «No tengo Garmin», from before the deprecation
         db.commit()
 
 
 def test_los_tres_estados(web_ctx):
     uid, cl = cuenta(web_ctx)
-    assert progreso(cl) == {"estado": "sin_garmin", "conectar": "/bienvenida", "registrar": "/actividad/nueva"}
+    assert progreso(cl) == {"estado": "sin_garmin", "conectar": None, "registrar": "/actividad/nueva"}
     vincular(web_ctx, uid)
     historial(web_ctx, uid, True)
     assert progreso(cl) == {"estado": "esperando", "conectar": None, "registrar": None}
@@ -69,7 +69,7 @@ def test_sin_tubo_nunca_se_ofrece_conectar_garmin(web_ctx):
     assert progreso(cl) == {"estado": "sin_corridas", "conectar": None, "registrar": "/actividad/nueva"}
 
 
-def test_garmin_saltado_solo_ofrece_registrar(web_ctx):
+def test_garmin_saltado_antes_no_cambia_nada(web_ctx):
     uid, cl = cuenta(web_ctx)
     saltar(web_ctx, uid)
     assert progreso(cl) == {"estado": "sin_garmin", "conectar": None, "registrar": "/actividad/nueva"}
@@ -85,7 +85,7 @@ def test_coach_con_y_sin_permiso(web_ctx):
     dar(atl, "coach@x.com")
     url = f"/a/{uid}/data.json"
     registrar = f"/a/{uid}/actividad/nueva"
-    assert progreso(coach, url) == {"estado": "sin_garmin", "conectar": None, "registrar": registrar}   # conectar es solo del atleta
+    assert progreso(coach, url) == {"estado": "sin_garmin", "conectar": None, "registrar": registrar}   # nobody is offered to connect
     vincular(web_ctx, uid)
     assert progreso(coach, url) == {"estado": "sin_corridas", "conectar": None, "registrar": registrar}
     with web_ctx.sesiones() as db:
