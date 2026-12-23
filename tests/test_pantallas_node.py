@@ -429,8 +429,8 @@ await asentar(10);
 const detalle = document.getElementById("vista-sueno");
 const leer = () => ({ graficas: detalle.querySelectorAll(".sl-chart").map((x) => x.innerHTML.includes("<svg")),
   datos: detalle.querySelectorAll(".sl-metric").map((x) => x.textContent),
-  noches: detalle.querySelectorAll(".sl-list .sl-night").length - 1,
-  columnas: detalle.querySelectorAll(".sl-list .sl-night")[0].children.length,
+  lista: detalle.querySelectorAll(".sl-list").length,
+  periodo: detalle.querySelector('.sl-pills button[aria-pressed="true"]').textContent,
   puntos: detalle.querySelector(".sl-chart").querySelectorAll("circle").length });
 out.visible = !detalle.hidden && vista.hidden;
 out.regreso = detalle.querySelector(".ma-cab a").getAttribute("href");
@@ -440,7 +440,7 @@ detalle.querySelectorAll(".sl-pills button")[1].click();
 out.cientoveinte = leer();
 basura.push(detalle.innerHTML);
 repintarVistas();
-out.recordado = leer().noches;
+out.recordado = leer().periodo;
 // checked here: the whole markup is too long to hand back through the pipe
 out.basura = basura.join("").match(/undefined|NaN|sitio\\.\\w+/g);
 return out;
@@ -485,13 +485,13 @@ def test_sleep_card_is_first_in_semana(web_ctx, cuenta, variante):
     assert out["liga"] == "#sueno" and "Ver detalle e historial" in out["textoLiga"]
     metricas = ["Sueño", "Profundo", "REM", "Despierto", "FC en reposo", *(["HRV"] if hrv else [])]
     assert out["visible"] and out["regreso"] == "#hoy"
-    for periodo, noches in (("treinta", 30), ("cientoveinte", 120)):
+    for periodo, dias in (("treinta", 30), ("cientoveinte", 120)):
         visto = out[periodo]
         assert visto["datos"] == metricas and visto["graficas"] == [True] * len(metricas), visto
-        assert visto["noches"] == noches and visto["columnas"] == (5 if hrv else 4)
+        assert visto["periodo"] == f"{dias} días" and visto["lista"] == 0   # no night-by-night list: nobody reads it
     if variante != "faltan_noches":
         assert out["treinta"]["puntos"] > 20 > out["cientoveinte"]["puntos"]   # dots only on the short period
-    assert out["recordado"] == 120
+    assert out["recordado"] == "120 días"
     assert out["basura"] is None, out["basura"]
 
 

@@ -113,30 +113,7 @@ function sleepChart(card, metric, days) {
   };
 }
 
-/** The nights of the period, newest first; a day without sleep says so. */
-function sleepNightRows(history, count) {
-  const days = history.days;
-  const at = (metric, i) => {
-    const series = days[metric];
-    return series ? series[series.length - 1 - i] : null;
-  };
-  return Array.from({ length: count }, (_, i) => {
-    const sleep = at("sleep", i);
-    const resting = at("resting_hr", i);
-    const hrv = at("hrv", i);
-    const stages = at("deep", i) == null ? null : SLEEP_STAGES.map((id) => ({ id, minutes: at(id, i) || 0 }));
-    return {
-      date: fechaLarga(sleepDaysBefore(history.end, i)),
-      empty: sleep == null && resting == null && hrv == null,
-      sleep: sleep == null ? T("sitio.sueno.sin_dato") : sleepShort(sleep),
-      stages,
-      resting: resting == null ? "" : String(resting),
-      hrv: hrv == null ? "" : String(hrv),
-    };
-  });
-}
-
-/** The chart cards and the list of nights of the chosen period. */
+/** The chart cards of the chosen period. */
 function sleepPeriodCards(card, days) {
   const byId = Object.fromEntries(card.rows.map((row) => [row.id, row]));
   const metrics = SLEEP_METRICS.filter((id) => card.history.days[id]);
@@ -146,8 +123,7 @@ function sleepPeriodCards(card, days) {
       state: sleepState(row), normal: sleepNormal(row) });
     return DS.tarjeta({ clase: "ancha sl" }, head, h("div", { class: "sl-chart" }, DS.graficaLinea(sleepChart(card, id, days))));
   });
-  const nights = DS.sleepNights({ rows: sleepNightRows(card.history, days), withHrv: !!card.history.days.hrv });
-  return [...charts, DS.tarjeta({ clase: "ancha sl" }, h("h3", { class: "sl-label" }, T("sitio.sueno.noches")), nights)];
+  return charts;
 }
 
 /** Builds #sueno. */

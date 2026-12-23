@@ -397,24 +397,6 @@
     stages.map((stage) => h("i", { class: stage.id, style: `flex:${stage.minutes}` })));
 
   /** Night by night: a header and one line per day; the HRV column only for who has HRV. */
-  const sleepNights = ({ rows, withHrv }) => {
-    const cells = (night) => [
-      h("span", { class: "sl-date" }, night.date),
-      h("span", { class: "sl-hours" }, night.sleep),
-      night.stages ? sleepStages(night.stages) : h("span", {}),
-      h("span", { class: "sl-num" }, night.resting),
-      withHrv ? h("span", { class: "sl-num" }, night.hrv) : null,
-    ];
-    const head = h("div", { class: "sl-night sl-empty" },
-      h("span", {}, T("sitio.sueno.col_dia")),
-      h("span", {}, T("sitio.sueno.m.sleep")),
-      h("span", {}, T("sitio.sueno.col_etapas")),
-      h("span", { class: "sl-num" }, T("sitio.sueno.col_fc")),
-      withHrv ? h("span", { class: "sl-num" }, T("sitio.sueno.m.hrv")) : null);
-    const lines = rows.map((night) => h("div", { class: night.empty ? "sl-night sl-empty" : "sl-night" }, cells(night)));
-    return h("div", { class: withHrv ? "sl-list" : "sl-list sl-no-hrv" }, head, lines);
-  };
-
   /**
    * «Sleep and recovery» card: closed it is one line. Receives ready texts: { title, missing: { text, button } | null,
    * view: { open } (kept by the caller and changed here, so a repaint keeps it), when,
@@ -449,7 +431,7 @@
   };
 
   Object.assign(DS, {
-    sleepCard, sleepRow, sleepNights,
+    sleepCard, sleepRow,
     filaActividadPropia, anilloPlan, diaCal, calendario, curvaFc, tile, tiles, barraZonas, senales, tabla, ranking, ibGrupo,
     ibPuntuacion, hojaInBody,
     filaSesion, barraTroteCaminata, leyenda, graficaLinea, graficaBarras, silueta, animar,

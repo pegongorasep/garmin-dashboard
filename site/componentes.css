@@ -166,6 +166,7 @@ body.cargando-app > :not(#carga):not(dialog) * { visibility: hidden !important; 
 
 /* Gráficas: rejilla en grid, ejes en axis, textos en muted/ink-2, marcas finas (líneas 2 px, puntas de 4 px, 2 px entre segmentos) */
 .graf, .slt { position: relative; width: 100%; }
+.graf { touch-action: pan-y; }   /* on the HTML box too: WebKit does not honour it on an <svg> */
 .graf svg, .slt svg { display: block; overflow: visible; touch-action: pan-y; }
 .graf text { font: 400 11px/1 var(--font-sans); fill: var(--muted); font-variant-numeric: tabular-nums; }
 .graf text.dato { font-weight: 600; fill: var(--ink-2); }
@@ -1162,18 +1163,9 @@ body.con-selector { padding-bottom: calc(76px + 6rem + env(safe-area-inset-botto
   background: transparent; color: var(--ink-2); }
 .segmento.sl-pills button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
 .sl-detail-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-12); min-width: 0; }
-.sl-chart { height: 130px; overflow: hidden; }
-.sl-chart .graf .banda { fill: var(--ok-bg); fill-opacity: 1; }
+.sl-chart { height: 130px; }   /* the tooltip of the pointer may stick out */
+.sl-chart .graf .banda { fill: var(--ok); fill-opacity: .26; }
 .sl-chart .graf .ln { stroke: var(--accent); stroke-width: 1.5; }
 .sl-chart .graf .pt { fill: var(--accent); }
-.sl-note { min-height: 36px; margin: 0; }
-.sl-list { display: grid; }
-.sl-night { display: grid; grid-template-columns: 78px 62px 1fr 30px 30px; align-items: center; gap: var(--space-8); min-height: 30px;
-  font: 400 13px/18px var(--font-sans); font-variant-numeric: tabular-nums; }
-.sl-date { color: var(--ink-2); }
-.sl-hours { font-weight: 600; }
-.sl-no-hrv .sl-night { grid-template-columns: 78px 62px 1fr 30px; }
-.sl-num { text-align: right; color: var(--ink-2); }
-.sl-empty, .sl-empty .sl-date, .sl-empty .sl-hours, .sl-empty .sl-num { color: var(--muted); font-weight: 400; }
-.sl-night .sl-stages { height: 8px; }
+.sl-note { min-height: 54px; margin: 0; }
 

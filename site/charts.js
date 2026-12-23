@@ -161,7 +161,10 @@ function lineChart(cfg) {
   let actual = idxs[idxs.length - 1];
   capa.addEventListener("pointermove", (ev) => { actual = cercano(ev); ir(actual); });
   capa.addEventListener("pointerdown", (ev) => { actual = cercano(ev); ir(actual); });
-  capa.addEventListener("pointerleave", fuera);
+  // a finger leaves when it lifts: the reading stays until the person taps elsewhere
+  capa.addEventListener("pointerleave", (ev) => {
+    if (ev.pointerType !== "touch") fuera();
+  });
   capa.addEventListener("blur", fuera);
   capa.addEventListener("focus", () => ir(actual));
   capa.addEventListener("keydown", (ev) => {
