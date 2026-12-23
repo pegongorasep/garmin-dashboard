@@ -32,7 +32,7 @@ from dashboard.ayuda import armar_ayuda
 
 ROOT = Path(__file__).parent.parent  # el motor (aquí vive site/)
 DIAS = ["lun", "mar", "mié", "jue", "vie", "sáb", "dom"]   # español (referencia); lo que sale usa i18n.csv("motor.dias_cortos")
-from dashboard.construir.anoche import last_night
+from dashboard.construir.sleep_card import sleep_card
 from dashboard.construir.cargar import (  # noqa: F401
     load,
     load_data,
@@ -259,7 +259,7 @@ def _build(data: dict, plan: dict, config: dict, ahora: datetime) -> dict:
         "zonas": [{"zona": z, "piso": lo, "techo": hi} for z, lo, hi in zonas],
         "rhr_promedio_7d": r1(rhr),
         "aviso_zonas": aviso_fc,
-        "anoche": last_night(data, hoy),
+        "sleep_card": sleep_card(data, hoy),
         "hoy": {"semaforo": luz, "señales": signals_list(sigs), "ayer": ayer_dato, "tarjeta": tarjeta,
                 "titular": titular_hoy(tarjeta, (semana_plan or {}).get("sessions"), manana_id),
                 "semana_pasada": sem_pasada, "retomar": retomar,

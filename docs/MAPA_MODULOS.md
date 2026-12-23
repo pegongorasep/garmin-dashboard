@@ -14,7 +14,7 @@ Imports: siempre de paquete (`from dashboard.metricas import semana`, `from plan
 - `config.yaml`, `plan/plan.json`, `data/`: archivos personales de Pedro. El InBody no vive en el repo: la base de la web es su única fuente.
 
 ### `dashboard/` (motor; funciones puras salvo donde se indica)
-- `build.py`: `build`/`main`: data/ + plan + config -> `data.json` (lista blanca) y `site/i18n/*.json`; el código vive en `construir/` (`cargar`, `comun`, `sesiones`, `semanas`, `actividades`, `progreso`, `ui`, `anoche` = tarjeta «Anoche» de Hoy).
+- `build.py`: `build`/`main`: data/ + plan + config -> `data.json` (lista blanca) y `site/i18n/*.json`; el código vive en `construir/` (`cargar`, `comun`, `sesiones`, `semanas`, `actividades`, `sleep_card`, `progreso`, `ui`; `sleep_card` = tarjeta «Sueño y recuperación»).
 - `metricas/`: cálculos puros sin I/O, un módulo por tema (`comun`, `zonas`, `carga`, `recuperacion`, `semana`, `corridas`, `carreras`, `inbody`); se importa de `dashboard.metricas.<tema>`.
 - `basculas/`: una sola InBody: `catalogo.yaml` (claves, nunca se renombran), `inbody.yaml` (acomodo único), `forma.py`, `__init__.py` (etiqueta `bascula`). Puro.
 - `semanal.py`: cifras de la semana y del plan. `fechas.py`: `lunes(d)`. `ajustes.py`: `cargar_config`/`normalizar_config` + `defaults.yaml` (defaults del motor).

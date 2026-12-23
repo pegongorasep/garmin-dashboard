@@ -49,14 +49,14 @@ def state(db: Session, user_id: int, today: date) -> dict | None:
 
 
 def _night_card(card: dict | None, found: dict) -> dict | None:
-    """The «Anoche» card with its permission or stopped line; a card with data stays as it is."""
-    if card and (card.get("sueno") or card.get("hrv")):
+    """The sleep card with its permission or stopped line; a card with data stays as it is."""
+    if card and card.get("rows"):
         return card
-    empty = {"sueno": None, "hrv": None}
+    empty = {"date": None, "back": None, "stages": None, "rows": [], "history": None}
     if "sleep" in found["missing"]:
-        return {**empty, "falta": "permiso"}
+        return {**empty, "missing": "permiso"}
     if found["sleep_nights"] is not None:
-        return {**empty, "falta": "parado", "noches": found["sleep_nights"]}
+        return {**empty, "missing": "parado", "nights": found["sleep_nights"]}
     if card is None or found["permissions"] is not None:   # granted and nothing yet: the watch's business
         return None
     # iOS does not say what was granted: keep asking only while it was never asked or nothing arrives at all
@@ -64,7 +64,7 @@ def _night_card(card: dict | None, found: dict) -> dict | None:
 
 
 def apply(db: Session, user_id: int, data: dict, today: date) -> dict:
-    """data.json with `ui.avisos_reloj` {hoy, sin_pulso} and the «Anoche» line. Never breaks the data.json."""
+    """data.json with `ui.avisos_reloj` {hoy, sin_pulso} and the sleep card line. Never breaks the data.json."""
     try:
         found = state(db, user_id, today)
     except Exception:   # noqa: BLE001 - the page works without warnings
@@ -73,7 +73,7 @@ def apply(db: Session, user_id: int, data: dict, today: date) -> dict:
         return data
     if found is None:
         return data
-    return {**data, "anoche": _night_card(data.get("anoche"), found),
+    return {**data, "sleep_card": _night_card(data.get("sleep_card"), found),
             "ui": {**data["ui"], "avisos_reloj": {"hoy": found["summary"], "sin_pulso": found["heart"]}}}
 
 

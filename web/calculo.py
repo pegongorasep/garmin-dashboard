@@ -145,32 +145,36 @@ def datos_de(db: Session, usuario: Usuario, crudo: dict | None = None) -> dict:
                 d["details"][f"m{f.id}"] = {**d["details"].get(f"m{f.id}", {}), "fc_muestras": muestras[f.id]}
     # resting heart rate from a phone source, in the shape of Garmin's daily summaries (the motor averages the last 7 days)
     reposo = db.execute(select(RestingHeartRate.fecha, RestingHeartRate.bpm).where(RestingHeartRate.usuario_id == usuario.id)
-                        .order_by(RestingHeartRate.fecha.desc()).limit(30)).all()
+                        .order_by(RestingHeartRate.fecha.desc()).limit(NIGHTS_KEPT)).all()
     d["resting_phone"] = [{"calendarDate": f.isoformat(), "heartRate": {"restingValue": b}} for f, b in reposo]
     _add_nights(db, usuario.id, d)
     d["inbody"] = inbody_de(db, usuario.id, crudo if crudo is not None else (db.get(Ajustes, usuario.id).config))
     return d
 
 
+NIGHTS_KEPT = 400   # a year of history for the sleep card, plus the nights its oldest range needs
 RANGE_DAYS = 28   # the HRV range compares a night with the nights of the 28 days before it
 
 
 def _add_nights(db: Session, user_id: int, d: dict) -> None:
     """Sleep and HRV from the phone, in the shape of Garmin's; a date that already has Garmin data keeps Garmin's."""
-    rows = db.execute(select(Noche.fecha, Noche.dormido_s, Noche.vfc_ms, Noche.vfc_tipo).where(Noche.usuario_id == user_id)
-                      .order_by(Noche.fecha.desc()).limit(150)).all()[::-1]
+    rows = db.execute(select(Noche.fecha, Noche.dormido_s, Noche.vfc_ms, Noche.vfc_tipo, Noche.profundo_s, Noche.ligero_s,
+                             Noche.rem_s, Noche.despierto_s).where(Noche.usuario_id == user_id)
+                      .order_by(Noche.fecha.desc()).limit(NIGHTS_KEPT)).all()[::-1]
     sleep, hrv = [], []
     if not rows and db.scalar(select(func.count(ConexionFuente.id))
                               .where(ConexionFuente.usuario_id == user_id, ConexionFuente.revoked_at.is_(None))):
         d["no_phone_nights"] = True   # the card asks for the sleep permission
-    for i, (day, seconds, value, kind) in enumerate(rows):
+    for i, (day, seconds, value, kind, deep, light, rem, awake) in enumerate(rows):
         if seconds is not None:
-            sleep.append({"calendarDate": day.isoformat(), "sleepTimeSeconds": seconds})
+            sleep.append({"calendarDate": day.isoformat(), "sleepTimeSeconds": seconds, "deepSleepSeconds": deep,
+                          "lightSleepSeconds": light, "remSleepSeconds": rem, "awakeSleepSeconds": awake,
+                          "phone_stages": True})
         if value is None:
             continue
         since = day - timedelta(days=RANGE_DAYS)
         entry = {"calendarDate": day.isoformat(), "lastNightAvg": value, "phone_kind": kind or "phone"}
-        baseline = noches.hrv_range([v for f, _, v, k in rows[:i] if f >= since and k == kind])
+        baseline = noches.hrv_range([v for f, _, v, k, *_ in rows[:i] if f >= since and k == kind])
         if baseline:
             entry["baseline"] = baseline
         hrv.append(entry)
@@ -391,7 +395,7 @@ def calcular(db: Session, usuario: Usuario, *, ahora_utc: datetime | None = None
         if farewell:
             salida["ui"]["tube_farewell"] = farewell
     if pref:
-        salida["anoche"] = None   # sleep is the athlete's own card: a coach does not get it
+        salida["sleep_card"] = None   # sleep is the athlete's own card: a coach does not get it
     _validar(salida, uid)
     return con_prefijo(salida, pref) if pref else salida
 

@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Muestra: tarjeta de sueño y recuperación</title>
+<meta name="claude:search" content="Muestra de diseño de una tarjeta de sueño y recuperación para una app de entrenamiento. Se abre para ver las etapas de la noche, el rango normal de cada dato y el historial en gráfica y lista. Tiene tres casos de ejemplo con datos inventados. Sleep card mockup.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;600;700&display=swap">
+<style>
+/* Sample only: colours copied from site/tokens.css; the real card will use the tokens themselves. */
+:root {
+  --bg: #0f1822; --surface: #1a2532; --ink: #e9eef4; --ink-2: #c0cbd8; --muted: #95a4b5; --grid: #2a3746; --accent: #52cfc2;
+  --ok-bg: #12301a; --ok-ink: #6fd96f; --warn-bg: #33290c; --warn-ink: #fab219; --good-bg: #13283f; --good-ink: #6fb0f5;
+  --deep: #9085e9; --light: #3987e5; --rem: #199e70; --awake: #5b6b7d;
+  --font-sans: Lexend, system-ui, -apple-system, "Segoe UI", sans-serif;
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    --bg: #eef2f6; --surface: #ffffff; --ink: #1d2a3a; --ink-2: #44546a; --muted: #5e6e80; --grid: #d8e1ea; --accent: #177e75;
+    --ok-bg: #e6f5e6; --ok-ink: #0b6b0b; --warn-bg: #fdf3d9; --warn-ink: #8a5a00; --good-bg: #e3effc; --good-ink: #1c5fb0;
+    --deep: #6250d6; --light: #2a78d6; --rem: #1baf7a; --awake: #a9b6c4;
+    color-scheme: light;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 14px/20px var(--font-sans); padding: 20px 14px 56px; }
+main { max-width: 430px; margin: 0 auto; display: grid; gap: 14px; }
+h1 { font: 700 20px/26px var(--font-sans); margin: 0; }
+p { margin: 0; }
+.nota { color: var(--muted); font-size: 13px; line-height: 18px; }
+.etq { font: 600 11px/16px var(--font-sans); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.seg { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; }
+.seg button { flex: none; font: 600 13px/18px var(--font-sans); color: var(--ink-2); background: transparent; border: 1px solid var(--grid);
+  border-radius: 999px; padding: 6px 12px; min-height: 32px; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--bg); }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.card { background: var(--surface); border-radius: 20px; padding: 13px 14px; display: grid; gap: 10px; min-width: 0; }
+.fantasma { opacity: 0.45; }
+.cab { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; background: none; border: 0; padding: 0;
+  color: inherit; font: inherit; text-align: left; cursor: pointer; min-height: 44px; }
+.cab h2 { margin: 0; font: 600 14px/18px var(--font-sans); }
+.flecha { flex: none; width: 28px; height: 28px; display: grid; place-items: center; color: var(--accent); transition: transform 0.15s; }
+.cab[aria-expanded="true"] .flecha { transform: rotate(180deg); }
+.grande { font: 700 26px/30px var(--font-sans); }
+.fila { display: grid; grid-template-columns: 1fr auto auto; align-items: baseline; gap: 8px; }
+.fila .nombre { color: var(--ink-2); font: 600 13px/18px var(--font-sans); }
+.fila .valor { font: 600 14px/18px var(--font-sans); font-variant-numeric: tabular-nums; }
+.chip { font: 600 12px/16px var(--font-sans); padding: 2px 8px; border-radius: 999px; background: var(--grid); color: var(--ink-2); min-width: 58px; text-align: center; }
+.chip.ok { background: var(--ok-bg); color: var(--ok-ink); }
+.chip.warn { background: var(--warn-bg); color: var(--warn-ink); }
+.chip.good { background: var(--good-bg); color: var(--good-ink); }
+.sep { height: 1px; background: var(--grid); margin: 2px 0; }
+.etapas { display: flex; height: 14px; border-radius: 999px; overflow: hidden; gap: 2px; }
+.etapas i { display: block; min-width: 3px; }
+.leyenda { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; font-size: 13px; line-height: 18px; }
+.leyenda span { display: flex; align-items: center; gap: 6px; color: var(--ink-2); }
+.leyenda b { font-weight: 600; color: var(--ink); margin-left: auto; font-variant-numeric: tabular-nums; }
+.punto { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+.dato { display: grid; gap: 2px; }
+.barra { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; height: 10px; margin: 8px 0 2px; }
+.barra i { border-radius: 999px; background: var(--grid); }
+.barra i.aviso { background: var(--warn-bg); outline: 1px solid var(--warn-ink); outline-offset: -1px; }
+.barra i.bueno { background: var(--good-bg); outline: 1px solid var(--good-ink); outline-offset: -1px; }
+.barra i.medio { background: color-mix(in srgb, var(--ok-ink) 45%, var(--surface)); }
+.barra em { position: absolute; top: -6px; width: 10px; height: 22px; margin-left: -5px; border-radius: 5px; background: var(--ink);
+  border: 2px solid var(--surface); }
+.barra em.warn { background: var(--warn-ink); }
+.barra em.good { background: var(--good-ink); }
+.escala { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); font-size: 11px; line-height: 16px; color: var(--muted); text-align: center; }
+.escala b { position: absolute; top: 0; transform: translateX(-50%); font-weight: 600; color: var(--ink-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.grafica { height: 170px; }
+.grafica svg { display: block; width: 100%; height: 100%; }
+.pie { min-height: 36px; }
+.noche { display: grid; grid-template-columns: 78px 62px 1fr 38px 38px; align-items: center; gap: 8px; font-size: 13px; line-height: 18px;
+  min-height: 30px; font-variant-numeric: tabular-nums; }
+.noche .f { color: var(--ink-2); }
+.noche .h { font-weight: 600; }
+.noche .n { text-align: right; color: var(--ink-2); }
+.noche.vacia { color: var(--muted); }
+.noche .etapas { height: 8px; }
+.mas { justify-self: start; font: 600 13px/18px var(--font-sans); color: var(--accent); background: none; border: 0; padding: 8px 0; cursor: pointer; }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Sueño y recuperación</h1>
+  <p class="nota">Muestra con datos inventados. Toca la tarjeta para abrirla. Los tres casos cambian qué datos hay, no el diseño.</p>
+  <div class="seg" id="casos" role="group" aria-label="Caso de ejemplo">
+    <button type="button" data-caso="garmin">Garmin en Android, un día sin reloj</button>
+    <button type="button" data-caso="apple">Apple Watch, todo</button>
+    <button type="button" data-caso="nuevo">Apenas 4 noches</button>
+  </div>
+
+  <p class="etq">Entreno › Semana</p>
+  <section class="card" id="tarjeta"></section>
+  <section class="card fantasma" aria-hidden="true">
+    <h2 style="margin:0;font:600 14px/18px var(--font-sans)">Tu semana</h2>
+    <p class="nota">Aquí sigue lo que ya está hoy en Semana.</p>
+  </section>
+</main>
+
+<script>
+// ---------- sample data (invented, deterministic) ----------
+const TODAY = new Date(2026, 11, 23);
+const DAYS = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"];
+const MONTHS = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+const MIN_NIGHTS = 7;
+const WINDOW = 28;
+const MAX_BACK = 3;
+
+function makeRandom(seed) {
+  let state = seed;
+  return () => {
+    state = (state * 1664525 + 1013904223) >>> 0;
+    return state / 4294967296;
+  };
+}
+
+function makeNights(kind) {
+  const random = makeRandom(kind === "apple" ? 7 : 42);
+  const bell = () => (random() + random() + random() + random() - 2) * 1.73;
+  const total = kind === "apple" ? 120 : 365;
+  const nights = [];
+  for (let i = 0; i < 365; i++) {
+    const wave = Math.sin(i / 23);
+    const sleep = Math.round(432 + wave * 14 + bell() * 42);
+    const deep = Math.round(86 + bell() * 17);
+    const rem = Math.round(74 + bell() * 20);
+    const awake = Math.max(0, Math.round(11 + bell() * 6));
+    const night = { sleep, deep, rem, awake, light: Math.max(sleep - deep - rem, 60),
+      rhr: Math.round(62 + wave * 1.5 + bell() * 2.2), hrv: kind === "garmin" ? null : Math.round(48 - wave * 3 + bell() * 6) };
+    const skipped = random() < 0.08 || i >= total;
+    nights.push(skipped ? null : night);
+  }
+  if (kind === "garmin") {
+    nights[0] = null;
+    nights[1] = null;
+    nights[2] = { sleep: 478, deep: 102, rem: 127, awake: 11, light: 249, rhr: 61, hrv: null };
+  }
+  if (kind === "apple") nights[0] = { sleep: 371, deep: 58, rem: 49, awake: 24, light: 264, rhr: 66, hrv: 39 };
+  if (kind === "nuevo") {
+    for (let i = 4; i < 365; i++) nights[i] = null;
+    nights[0] = nights[0] || { sleep: 440, deep: 80, rem: 70, awake: 9, light: 290, rhr: 60, hrv: 51 };
+  }
+  return nights;
+}
+
+// ---------- what Python will decide (here in JS only for the sample) ----------
+function hm(minutes) {
+  const whole = Math.round(minutes);
+  if (whole < 60) return `${whole} min`;
+  return `${Math.floor(whole / 60)} h ${String(whole % 60).padStart(2, "0")} min`;
+}
+const METRICS = [
+  { id: "sleep", name: "Sueño", fmt: hm, warn: "bajo", margin: 45 },
+  { id: "deep", name: "Profundo", fmt: hm, warn: "bajo", floor: 10 },
+  { id: "rem", name: "REM", fmt: hm, warn: "bajo", floor: 10 },
+  { id: "awake", name: "Despierto", fmt: hm, warn: "alto", floor: 5 },
+  { id: "rhr", name: "FC en reposo", fmt: (v) => `${Math.round(v)} lpm`, warn: "alto", floor: 2 },
+  { id: "hrv", name: "HRV", fmt: (v) => `${Math.round(v)} ms`, warn: "bajo", floor: 3 },
+];
+const metricOf = (id) => METRICS.find((m) => m.id === id);
+
+function rangeOf(nights, index, metric) {
+  const previous = nights.slice(index + 1, index + 1 + WINDOW).filter((n) => n && n[metric.id] != null).map((n) => n[metric.id]);
+  if (previous.length < MIN_NIGHTS) return { missing: MIN_NIGHTS - previous.length };
+  const mean = previous.reduce((a, b) => a + b, 0) / previous.length;
+  const spread = Math.sqrt(previous.reduce((a, b) => a + (b - mean) ** 2, 0) / previous.length);
+  const half = metric.margin || Math.max(spread, metric.floor);
+  return { low: mean - half, high: mean + half };
+}
+
+function stateOf(value, range, metric) {
+  if (range.missing) return null;
+  const word = value < range.low ? "bajo" : value > range.high ? "alto" : "normal";
+  const tone = word === "normal" ? "ok" : word === metric.warn ? "warn" : "good";
+  const width = range.high - range.low;
+  const pos = Math.min(Math.max((value - (range.low - width)) / (3 * width), 0.03), 0.97);
+  return { word, tone, pos };
+}
+
+function dateOf(index) {
+  const day = new Date(TODAY);
+  day.setDate(day.getDate() - index);
+  return day;
+}
+const shortDate = (index) => `${DAYS[dateOf(index).getDay()]} ${dateOf(index).getDate()} ${MONTHS[dateOf(index).getMonth()]}`;
+
+// ---------- painting ----------
+let nights = [];
+let open = false;
+let chartMetric = "sleep";
+let chartDays = 28;
+let listAll = false;
+
+function chip(state) {
+  return state ? `<span class="chip ${state.tone}">${state.word}</span>` : `<span class="chip">—</span>`;
+}
+
+function zoneBar(state, range, metric, withScale) {
+  const side = (word) => (word === metric.warn ? "aviso" : "bueno");
+  const short = (v) => metric.fmt(v).replace(" min", "").replace(" lpm", "").replace(" ms", "");
+  const scale = `<div class="escala" aria-hidden="true"><span>bajo</span><span>normal</span><span>alto</span>
+    <b style="left:33.33%">${short(range.low)}</b><b style="left:66.67%">${short(range.high)}</b></div>`;
+  return `<div class="barra"><i class="${side("bajo")}"></i><i class="medio"></i><i class="${side("alto")}"></i>
+    <em class="${state.tone === "ok" ? "" : state.tone}" style="left:${state.pos * 100}%"></em></div>${withScale ? scale : ""}`;
+}
+
+function shortRow(index, id) {
+  const metric = metricOf(id);
+  const value = nights[index][id];
+  if (value == null) return "";
+  const range = rangeOf(nights, index, metric);
+  const state = stateOf(value, range, metric);
+  return `<div class="dato"><div class="fila"><span class="nombre">${metric.name}</span><span class="valor">${metric.fmt(value)}</span>${chip(state)}</div>
+    ${state ? zoneBar(state, range, metric, false) : ""}</div>`;
+}
+
+function stagesBar(night) {
+  const parts = [["deep", "var(--deep)"], ["light", "var(--light)"], ["rem", "var(--rem)"], ["awake", "var(--awake)"]];
+  return `<div class="etapas">${parts.map(([id, color]) => `<i style="flex:${night[id]};background:${color}"></i>`).join("")}</div>`;
+}
+
+function detailRow(index, metric) {
+  const value = nights[index][metric.id];
+  if (value == null) return "";
+  const range = rangeOf(nights, index, metric);
+  const state = stateOf(value, range, metric);
+  const note = range.missing ? `<p class="nota">Faltan ${range.missing} ${range.missing === 1 ? "noche" : "noches"} para conocer tu rango normal.</p>` : "";
+  return `<div class="dato">
+    <div class="fila"><span class="nombre">${metric.name}</span><span class="valor">${metric.fmt(value)}</span>${chip(state)}</div>
+    ${state ? zoneBar(state, range, metric, true) : ""}${note}</div>`;
+}
+
+function chartPoints() {
+  const metric = metricOf(chartMetric);
+  const raw = nights.slice(0, chartDays).map((n) => (n && n[metric.id] != null ? n[metric.id] : null)).reverse();
+  if (chartDays < 365) return raw;
+  const weeks = [];
+  for (let start = 0; start < raw.length; start += 7) {
+    const week = raw.slice(start, start + 7).filter((v) => v != null);
+    weeks.push(week.length ? week.reduce((a, b) => a + b, 0) / week.length : null);
+  }
+  return weeks;
+}
+
+function chart(latest) {
+  const metric = metricOf(chartMetric);
+  const points = chartPoints();
+  const values = points.filter((v) => v != null);
+  if (!values.length) {
+    return `<svg viewBox="0 0 340 170"><text x="170" y="88" text-anchor="middle" fill="var(--muted)" font-size="12">Sin datos de ${metric.name}</text></svg>`;
+  }
+  const range = rangeOf(nights, latest, metric);
+  const all = range.missing ? values : values.concat([range.low, range.high]);
+  const pad = (Math.max(...all) - Math.min(...all)) * 0.12 || 1;
+  const min = Math.min(...all) - pad;
+  const max = Math.max(...all) + pad;
+  const left = 46;
+  const right = 334;
+  const top = 8;
+  const bottom = 146;
+  const x = (i) => left + (points.length === 1 ? 0.5 : i / (points.length - 1)) * (right - left);
+  const y = (v) => bottom - ((v - min) / (max - min)) * (bottom - top);
+  const band = range.missing ? "" : `<rect x="${left}" y="${y(range.high)}" width="${right - left}" height="${y(range.low) - y(range.high)}" fill="var(--ok-bg)"/>`;
+  const ticks = [min + pad, (min + max) / 2, max - pad].map((v) => `<line x1="${left}" x2="${right}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)" stroke-width="1"/>
+    <text x="${left - 6}" y="${y(v) + 4}" text-anchor="end" fill="var(--muted)" font-size="10">${metric.fmt(v).replace(" min", "")}</text>`).join("");
+  let path = "";
+  let pen = false;
+  points.forEach((v, i) => {
+    if (v == null) { pen = false; return; }
+    path += `${pen ? "L" : "M"}${x(i).toFixed(1)} ${y(v).toFixed(1)}`;
+    pen = true;
+  });
+  const dots = points.map((v, i) => (v == null ? "" : `<circle cx="${x(i).toFixed(1)}" cy="${y(v).toFixed(1)}" r="${chartDays === 28 ? 3 : 2}" fill="var(--accent)"/>`)).join("");
+  const first = shortDate(chartDays - 1).slice(4);
+  return `<svg viewBox="0 0 340 170" role="img" aria-label="${metric.name}, últimas noches">${band}${ticks}
+    <path d="${path}" fill="none" stroke="var(--accent)" stroke-width="1.5" stroke-linejoin="round"/>${dots}
+    <text x="${left}" y="164" fill="var(--muted)" font-size="10">${first}</text>
+    <text x="${right}" y="164" text-anchor="end" fill="var(--muted)" font-size="10">hoy</text></svg>`;
+}
+
+function nightRow(index, withHrv) {
+  const night = nights[index];
+  if (!night) return `<div class="noche vacia"><span class="f">${shortDate(index)}</span><span>sin dato</span><span></span><span></span><span></span></div>`;
+  return `<div class="noche"><span class="f">${shortDate(index)}</span><span class="h">${hm(night.sleep).replace(" min", "")}</span>
+    ${stagesBar(night)}<span class="n">${night.rhr}</span><span class="n">${withHrv && night.hrv != null ? night.hrv : ""}</span></div>`;
+}
+
+function pills(group, options, current) {
+  return `<div class="seg" data-group="${group}">${options.map(([value, label]) =>
+    `<button type="button" data-value="${value}" aria-pressed="${String(value) === String(current)}">${label}</button>`).join("")}</div>`;
+}
+
+function render() {
+  const card = document.getElementById("tarjeta");
+  const latest = nights.findIndex((n, i) => n && i <= MAX_BACK);
+  if (latest < 0) {
+    card.innerHTML = `<h2 style="margin:0;font:600 14px/18px var(--font-sans)">Sueño y recuperación</h2><p class="nota">Hace varias noches que no llega tu sueño.</p>`;
+    return;
+  }
+  const night = nights[latest];
+  const withHrv = nights.some((n) => n && n.hrv != null);
+  const when = latest === 0 ? "Anoche" : `Tu última noche con dato: ${shortDate(latest)}`;
+  const available = METRICS.filter((m) => nights.some((n) => n && n[m.id] != null));
+  if (!available.some((m) => m.id === chartMetric)) chartMetric = "sleep";
+  const shown = listAll ? 28 : 7;
+  const rows = [];
+  for (let i = 0; i < shown; i++) rows.push(nightRow(i, withHrv));
+  const metric = metricOf(chartMetric);
+  const chartRange = rangeOf(nights, latest, metric);
+  const foot = chartRange.missing ? "La franja de tu rango normal aparece con 7 noches."
+    : `La franja es tu rango normal de hoy (${metric.fmt(chartRange.low)} a ${metric.fmt(chartRange.high)}).${chartDays === 365 ? " Cada punto es el promedio de una semana." : ""}`;
+
+  card.innerHTML = `
+    <button type="button" class="cab" id="abrir" aria-expanded="${open}">
+      <span><h2>Sueño y recuperación</h2><span class="nota">${when}</span></span>
+      <span class="flecha" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16"><path d="M3 6l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+    </button>
+    <div ${open ? "hidden" : ""} style="display:grid;gap:12px">
+      ${shortRow(latest, "sleep")}${shortRow(latest, "hrv")}${shortRow(latest, "rhr")}
+    </div>
+    <div ${open ? "" : "hidden"} style="display:grid;gap:12px">
+      <p class="grande">${hm(night.sleep)}</p>
+      ${stagesBar(night)}
+      <div class="leyenda">
+        <span><i class="punto" style="background:var(--deep)"></i>Profundo<b>${hm(night.deep)}</b></span>
+        <span><i class="punto" style="background:var(--light)"></i>Ligero<b>${hm(night.light)}</b></span>
+        <span><i class="punto" style="background:var(--rem)"></i>REM<b>${hm(night.rem)}</b></span>
+        <span><i class="punto" style="background:var(--awake)"></i>Despierto<b>${hm(night.awake)}</b></span>
+      </div>
+      <div class="sep"></div>
+      <p class="etq">Contra tu rango normal</p>
+      <div style="display:grid;gap:16px">${METRICS.map((m) => detailRow(latest, m)).join("")}</div>
+      <div class="sep"></div>
+      <p class="etq">Historial</p>
+      ${pills("metric", available.map((m) => [m.id, m.name]), chartMetric)}
+      <div class="grafica">${chart(latest)}</div>
+      <p class="nota pie">${foot}</p>
+      ${pills("days", [[28, "4 semanas"], [84, "12 semanas"], [365, "1 año"]], chartDays)}
+      <div class="sep"></div>
+      <p class="etq">Noche por noche</p>
+      <div class="noche vacia"><span>Día</span><span>Sueño</span><span>Etapas</span><span class="n">FC</span><span class="n">${withHrv ? "HRV" : ""}</span></div>
+      ${rows.join("")}
+      <button type="button" class="mas" id="mas">${listAll ? "Ver menos" : "Ver 4 semanas"}</button>
+    </div>`;
+}
+
+function chooseCase(kind) {
+  nights = makeNights(kind);
+  document.querySelectorAll("#casos button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.caso === kind)));
+  render();
+}
+
+document.getElementById("casos").addEventListener("click", (event) => {
+  const button = event.target.closest("button");
+  if (button) chooseCase(button.dataset.caso);
+});
+document.getElementById("tarjeta").addEventListener("click", (event) => {
+  const pill = event.target.closest(".seg button");
+  if (event.target.closest("#abrir")) open = !open;
+  else if (event.target.closest("#mas")) listAll = !listAll;
+  else if (pill && pill.parentElement.dataset.group === "metric") chartMetric = pill.dataset.value;
+  else if (pill && pill.parentElement.dataset.group === "days") chartDays = Number(pill.dataset.value);
+  else return;
+  render();
+});
+chooseCase("garmin");
+</script>
+</body>
+</html>

@@ -95,32 +95,32 @@ def test_data_json_warns_only_inside_the_app(web_ctx):
     _, uid, client = person(web_ctx, [p for p in ALL if p != "READ_SLEEP"])
     assert "avisos_reloj" not in data_of(client, app=False)["ui"]
     inside = data_of(client)
-    assert inside["ui"]["avisos_reloj"]["hoy"]["motivo"] == "permiso" and inside["anoche"]["falta"] == "permiso"
+    assert inside["ui"]["avisos_reloj"]["hoy"]["motivo"] == "permiso" and inside["sleep_card"]["missing"] == "permiso"
     with web_ctx.sesiones() as db:
         db.add(AvisoOculto(usuario_id=uid, aviso_id="reloj_permiso", huella="0"))
         db.commit()
     after = data_of(client)
-    assert after["ui"]["avisos_reloj"]["hoy"]["motivo"] == "parado" and after["anoche"]["falta"] == "permiso"
+    assert after["ui"]["avisos_reloj"]["hoy"]["motivo"] == "parado" and after["sleep_card"]["missing"] == "permiso"
     assert 'class="punto-falta"' in client.get("/ajustes", headers=APP).text
 
 
 def test_no_sleep_card_when_the_permission_is_given_and_the_watch_sends_nothing(web_ctx):
     _, uid, client = person(web_ctx, ALL)
-    assert data_of(client)["anoche"] is None
+    assert data_of(client)["sleep_card"] is None
     with web_ctx.sesiones() as db:
         db.add(Noche(usuario_id=uid, fecha=today_of_the_app() - timedelta(days=10), fuente="hc", dormido_s=25000))
         db.commit()
-    card = data_of(client)["anoche"]
-    assert card["falta"] == "parado" and card["noches"] >= 9
+    card = data_of(client)["sleep_card"]
+    assert card["missing"] == "parado" and card["nights"] >= 9 and card["rows"] == []
 
 
 def test_iphone_keeps_the_sleep_card_only_while_never_asked(web_ctx):
     _, uid, client = person(web_ctx, None, {"sueno_intervalos": 0, "sueno_pedir": "si"})
-    assert data_of(client)["anoche"]["falta"] == "permiso"
+    assert data_of(client)["sleep_card"]["missing"] == "permiso"
     with web_ctx.sesiones() as db:
         db.add(SourceDiagnostic(usuario_id=uid, fuente="apple", datos={"permisos": ["workout"], "ios": "19", "sueno_intervalos": 0}))
         db.commit()
-    assert data_of(client)["anoche"] is None
+    assert data_of(client)["sleep_card"] is None
 
 
 @pytest.mark.skipif(not shutil.which("node"), reason="sin node")
