@@ -8,8 +8,16 @@ public struct NewActivity: Equatable {
     public init(_ type: String, _ km: Double) { self.type = type; self.km = km }
 }
 
+/// The server asking every app to read the last `days` days again (`releer` in the upload answer; docs/PLAN_PAUSAS.md).
+public struct RescanRequest: Equatable {
+    public var id: Int
+    public var days: Int
+    public init(id: Int, days: Int) { self.id = id; self.days = days }
+}
+
 public enum UploadResult: Equatable {
-    case ok([NewActivity])
+    /// `rescan` is nil on old servers that do not send `releer`.
+    case ok([NewActivity], rescan: RescanRequest? = nil)
     /// Network, server, rate limit or expired session: try again later, keep everything.
     case retry(String)
     /// The server refused this body (4xx other than 401/429).
@@ -36,6 +44,8 @@ public protocol SyncStore: AnyObject {
     var sentIds: [String] { get set }
     /// Re-read workouts modified since this instant (set after a permission change).
     var rescanSince: Date? { get set }
+    /// The last server rescan id (`releer.id`) this phone obeyed or saw on its first connection; nil = none yet.
+    var rescanId: Int? { get set }
     var lastSuccess: Date? { get set }
     var lastError: String? { get set }
     var lastReportedError: String? { get set }
@@ -54,7 +64,7 @@ public protocol SyncStore: AnyObject {
 public extension SyncStore {
     func reset() {
         connectionKey = nil
-        token = nil; tokenKinds = nil; sentIds = []; rescanSince = nil; lastSuccess = nil; lastError = nil; lastReportedError = nil
+        token = nil; tokenKinds = nil; sentIds = []; rescanSince = nil; rescanId = nil; lastSuccess = nil; lastError = nil; lastReportedError = nil
         connectedAt = nil; origins = []; sleepSent = false
     }
 }
@@ -130,12 +140,37 @@ public final class SourceSync {
 
     private func runLocked() async -> RunResult {
         if !store.connected { return .notConnected }
-        let previousError = store.lastError
+        var result = await attemptOnce(store.lastError)
+        // The server asked for a re-read: do it right away, once (the obeyed id is stored, so it cannot loop).
+        if case .done(let sent, let deleted, let resting) = result, let request = serverRescan, obey(request) {
+            let again = await attemptOnce(store.lastError)
+            if case .done(let s2, let d2, let r2) = again { result = .done(sent: sent + s2, deleted: deleted + d2, resting: resting + r2) }
+            else { result = again }
+        }
+        serverRescan = nil
+        return result
+    }
+
+    /// The newest `releer` seen in this run's answers; it is obeyed only after the run succeeded.
+    private var serverRescan: RescanRequest?
+
+    private func attemptOnce(_ previousError: String?) async -> RunResult {
+        serverRescan = nil
         let result: RunResult
         do { result = try await attempt(previousError) } catch is OtherAccountError { result = .otherAccount } catch { result = .failed(Self.errorCode(error)) }
         if case .failed(let code) = result { store.lastError = code }
         if case .otherAccount = result { ConnectionLifecycle.signOut(store) }   // after this, no run uploads anything
         return result
+    }
+
+    /// True when the request is new: the next read goes back `days` days (never later than a rescan already pending).
+    private func obey(_ request: RescanRequest) -> Bool {
+        if let seen = store.rescanId, request.id <= seen { return false }
+        store.rescanId = request.id
+        guard request.days > 0 else { return false }
+        let from = now().addingTimeInterval(-Double(request.days) * 86400)
+        store.rescanSince = min(store.rescanSince ?? from, from)
+        return true
     }
 
     private func attempt(_ previousError: String?) async throws -> RunResult {
@@ -153,6 +188,8 @@ public final class SourceSync {
             let diag = Diagnostics.build(device: device, kinds: kinds, background: background, activities: [], lastError: previousError,
                                          extra: await extraDiagnostics())
             _ = try await send(["fuente": "apple", "diagnostico": diag])
+            if let first = serverRescan { store.rescanId = first.id }   // a fresh connection has nothing to re-read: just remember
+            serverRescan = nil
             return .done(sent: 0, deleted: 0, resting: 0)
         }
         var token = stored
@@ -260,7 +297,10 @@ public final class SourceSync {
     private func send(_ body: [String: Any]) async throws -> UploadResult {
         let r = await uploader.upload(body)
         if case .otherAccount = r { throw OtherAccountError() }
-        if case .ok(let notices) = r, !notices.isEmpty { notifier.show(notices) }   // right away: a retry will not report them again
+        if case .ok(let notices, let rescan) = r {
+            if let rescan, rescan.id > (serverRescan?.id ?? Int.min) { serverRescan = rescan }
+            if !notices.isEmpty { notifier.show(notices) }
+        }   // right away: a retry will not report them again
         return r
     }
 

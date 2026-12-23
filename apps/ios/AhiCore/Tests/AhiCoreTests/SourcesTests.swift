@@ -26,6 +26,7 @@ final class FakeStore: SyncStore {
     var tokenKinds: String?
     var sentIds: [String] = []
     var rescanSince: Date?
+    var rescanId: Int?
     var lastSuccess: Date?
     var lastError: String?
     var lastReportedError: String?
@@ -231,7 +232,7 @@ final class ConverterTests: XCTestCase {
     }
 }
 
-private final class Net: Uploader {
+final class Net: Uploader {
     var results: [UploadResult] = []
     var bodies: [[String: Any]] = []
     func upload(_ body: [String: Any]) async -> UploadResult {
@@ -240,7 +241,7 @@ private final class Net: Uploader {
     }
 }
 
-private final class Shown: Notifier {
+final class Shown: Notifier {
     var items: [NewActivity] = []
     func show(_ items: [NewActivity]) { self.items += items }
 }

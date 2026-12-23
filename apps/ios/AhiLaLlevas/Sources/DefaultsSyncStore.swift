@@ -17,6 +17,7 @@ final class DefaultsSyncStore: SyncStore {
     var tokenKinds: String? { get { d.string(forKey: key("tokenKinds")) } set { set("tokenKinds", newValue) } }
     var sentIds: [String] { get { d.stringArray(forKey: key("sentIds")) ?? [] } set { d.set(newValue, forKey: key("sentIds")) } }
     var rescanSince: Date? { get { date("rescanSince") } set { set("rescanSince", newValue) } }
+    var rescanId: Int? { get { d.object(forKey: key("rescanId")) as? Int } set { if let newValue { d.set(newValue, forKey: key("rescanId")) } else { d.removeObject(forKey: key("rescanId")) } } }
     var lastSuccess: Date? { get { date("lastSuccess") } set { set("lastSuccess", newValue) } }
     var lastError: String? { get { d.string(forKey: key("lastError")) } set { set("lastError", newValue) } }
     var lastReportedError: String? { get { d.string(forKey: key("lastReportedError")) } set { set("lastReportedError", newValue) } }

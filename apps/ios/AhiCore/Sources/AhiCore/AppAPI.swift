@@ -205,7 +205,11 @@ public struct AppAPI {
                 guard let t = i["tipo"] as? String, t == "correr" || t == "caminar", let km = (i["km"] as? NSNumber)?.doubleValue else { return nil }
                 return NewActivity(t, km)
             }
-            return .ok(items)
+            var rescan: RescanRequest?
+            if let r = json["releer"] as? [String: Any], let id = (r["id"] as? NSNumber)?.intValue, let days = (r["dias"] as? NSNumber)?.intValue {
+                rescan = RescanRequest(id: id, days: days)
+            }
+            return .ok(items, rescan: rescan)
         case 401, 403: return .retry("sesion")
         case 409 where uploadError(r) == "otra_cuenta": return .otherAccount
         case 429: return .retry("limite")
