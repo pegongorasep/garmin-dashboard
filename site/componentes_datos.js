@@ -372,127 +372,85 @@
   /** Which side of the normal range is the worrying one, to tint the zones (presentation only: Python decides `state`, `warn`, `good`). */
   const SLEEP_WARN_SIDE = { awake: "high", resting_hr: "high" };
 
-  /** Three equal zones (low, normal, high) with a vertical marker; `scale` adds the zone words and the two numbers of the range. */
-  const sleepZoneBar = (id, { pos, tone, label, scale }) => {
+  /** Three equal zones (low, normal, high) with a vertical marker. */
+  const sleepZoneBar = (id, { pos, tone, label }) => {
     const warnSide = SLEEP_WARN_SIDE[id] || "low";
     const zone = (side) => h("i", { class: side === warnSide ? "sl-warn" : "sl-good" });
     const left = Math.min(Math.max(pos, 0.03), 0.97) * 100;
-    const bar = h("div", { class: "sl-bar", role: "img", "aria-label": label },
+    return h("div", { class: "sl-bar", role: "img", "aria-label": label },
       zone("low"),
       h("i", { class: "sl-normal" }),
       zone("high"),
       h("em", { class: tone, style: `left:${left}%` }));
-    if (!scale) return [bar];
-    const words = ["low", "normal", "high"].map((word) => h("span", {}, T(`sitio.sueno.estado_${word}`)));
-    return [bar, h("div", { class: "sl-scale", "aria-hidden": "true" },
-      ...words,
-      h("b", { style: "left:33.33%" }, scale.low),
-      h("b", { style: "left:66.67%" }, scale.high))];
   };
 
-  /** One metric: name, value, state chip, its bar (when there is a range) and the «nights missing» line. */
-  const sleepRow = ({ id, name, value, state, bar, note }) => h("div", { class: "sl-item" },
+  /** One metric: name, value, state chip, its bar (when there is a range) and the «your normal» line. */
+  const sleepRow = ({ id, name, value, state, bar, normal }) => h("div", { class: "sl-item" },
     h("div", { class: "sl-row" },
       h("span", { class: "sl-metric" }, name),
       h("span", { class: "sl-value" }, value),
       h("span", { class: `sl-chip ${state ? state.tone : ""}` }, state ? state.text : "—")),
-    ...(bar ? sleepZoneBar(id, bar) : []),
-    note ? h("p", { class: "nota" }, note) : null);
+    bar ? sleepZoneBar(id, bar) : null,
+    normal ? h("p", { class: "sl-normal-text" }, normal) : null);
 
   const sleepStages = (stages) => h("div", { class: "sl-stages", "aria-hidden": "true" },
     stages.map((stage) => h("i", { class: stage.id, style: `flex:${stage.minutes}` })));
 
-  /** History: metric pills, a fixed-height chart and its note, period pills. Choosing repaints only the chart and the note. */
-  const sleepHistory = ({ metrics, periods, chart }, view) => {
-    if (!metrics.some((metric) => metric.id === view.metric)) view.metric = metrics[0].id;
-    const box = h("div", { class: "sl-chart" });
-    const note = h("p", { class: "nota sl-note" });
-    const paint = () => {
-      const data = chart(view.metric, view.days);
-      box.replaceChildren(DS.graficaLinea(data.cfg));
-      note.textContent = data.note;
-    };
-    const pills = (label, options, active, choose) => DS.segmento({ etiqueta: label, modo: "grupo", clase: "sl-pills", activo: active,
-      opciones: options.map((option) => ({ id: option.id, texto: option.name })),
-      onCambio: (id) => {
-        choose(id);
-        paint();
-      } });
-    paint();
-    return [
-      pills(T("sitio.sueno.historial"), metrics, view.metric, (id) => { view.metric = id; }),
-      box,
-      note,
-      pills(T("sitio.sueno.periodo"), periods, view.days, (id) => { view.days = Number(id); }),
-    ];
-  };
-
-  /** Night by night: the last 7 nights; the button expands to all of them (28). */
-  const sleepNights = ({ rows, withHrv }, view) => {
-    const line = (night) => h("div", { class: night.empty ? "sl-night sl-empty" : "sl-night" },
+  /** Night by night: a header and one line per day; the HRV column only for who has HRV. */
+  const sleepNights = ({ rows, withHrv }) => {
+    const cells = (night) => [
       h("span", { class: "sl-date" }, night.date),
       h("span", { class: "sl-hours" }, night.sleep),
       night.stages ? sleepStages(night.stages) : h("span", {}),
       h("span", { class: "sl-num" }, night.resting),
-      h("span", { class: "sl-num" }, night.hrv));
-    const list = h("div", { class: "sl-list" });
-    const button = h("button", { type: "button", class: "sl-more" });
-    const paint = () => {
-      list.replaceChildren(...rows.slice(0, view.all ? rows.length : 7).map(line));
-      button.textContent = T(view.all ? "sitio.sueno.ver_menos" : "sitio.sueno.ver_mas");
-    };
-    button.addEventListener("click", () => {
-      view.all = !view.all;
-      paint();
-    });
-    paint();
+      withHrv ? h("span", { class: "sl-num" }, night.hrv) : null,
+    ];
     const head = h("div", { class: "sl-night sl-empty" },
       h("span", {}, T("sitio.sueno.col_dia")),
       h("span", {}, T("sitio.sueno.m.sleep")),
       h("span", {}, T("sitio.sueno.col_etapas")),
       h("span", { class: "sl-num" }, T("sitio.sueno.col_fc")),
-      h("span", { class: "sl-num" }, withHrv ? T("sitio.sueno.m.hrv") : ""));
-    return [head, list, button];
+      withHrv ? h("span", { class: "sl-num" }, T("sitio.sueno.m.hrv")) : null);
+    const lines = rows.map((night) => h("div", { class: night.empty ? "sl-night sl-empty" : "sl-night" }, cells(night)));
+    return h("div", { class: withHrv ? "sl-list" : "sl-list sl-no-hrv" }, head, lines);
   };
 
   /**
-   * «Sleep and recovery» card, closed by default. Receives ready texts: { title, subtitle, missing: { text, button } | null,
-   * view: { open, metric, days, all } (kept by the caller and changed here, so a repaint keeps it), summary: [row], hours,
-   * stages: [{ id, minutes, name, value }] | null, rows: [row], history: { metrics, periods, chart(metric, days) → { cfg, note } },
-   * nights: { rows, withHrv } }, with row = { id, name, value, state: { tone, text } | null, bar: { pos, tone, label, scale } | null,
-   * note }.
+   * «Sleep and recovery» card: closed it is one line. Receives ready texts: { title, missing: { text, button } | null,
+   * view: { open } (kept by the caller and changed here, so a repaint keeps it), when,
+   * values: [{ id, label, value, tone, state }], stages: [{ id, minutes, name, value }] | null, rows: [row],
+   * detail: { text, href } }, with row = { id, name, value, state: { tone, text } | null, bar: { pos, tone, label } | null, normal }.
    */
-  const sleepCard = ({ title, subtitle, missing, view, summary, hours, stages, rows, history, nights } = {}) => {
+  const sleepCard = ({ title, missing, view, when, values, stages, rows, detail } = {}) => {
     if (missing) return DS.tarjeta({ titulo: title, clase: "ancha sl" }, h("p", { class: "nota" }, missing.text), missing.button);
-    const closedBody = h("div", { class: "sl-body", hidden: view.open }, summary.map(sleepRow));
-    const section = (key) => [h("div", { class: "sl-sep" }), h("h4", { class: "sl-label" }, T(key))];
-    const openBody = h("div", { class: "sl-body", hidden: !view.open },
-      hours ? h("p", { class: "sl-big" }, hours) : null,
+    const body = h("div", { class: "sl-body", hidden: !view.open },
       stages ? sleepStages(stages) : null,
       stages ? h("div", { class: "sl-legend" }, stages.map((stage) => h("span", {},
         h("i", { class: stage.id, "aria-hidden": "true" }),
         stage.name,
         h("b", {}, stage.value)))) : null,
-      ...section("sitio.sueno.contra"),
-      h("div", { class: "sl-detail" }, rows.map(sleepRow)),
-      ...section("sitio.sueno.historial"),
-      ...sleepHistory(history, view),
-      ...section("sitio.sueno.noches"),
-      ...sleepNights(nights, view));
-    const header = h("button", { type: "button", class: "sl-head", "aria-expanded": String(view.open) },
-      h("span", {}, h("span", { class: "sl-title" }, title), h("span", { class: "nota" }, subtitle)),
+      stages ? h("div", { class: "sl-sep" }) : null,
+      rows.map(sleepRow),
+      h("a", { class: "sl-go", href: detail.href }, detail.text, h("span", { "aria-hidden": "true" }, "\u203a")));
+    const line = h("button", { type: "button", class: "sl-line", "aria-expanded": String(view.open), "aria-label": title,
+      "aria-describedby": "sl-line-text" },
+      h("span", { class: "sl-when" }, when),
+      h("span", { class: "sl-vals", id: "sl-line-text" }, values.map((item) => h("span", { class: "sl-v" },
+        item.label ? h("small", {}, item.label) : null,
+        item.value,
+        h("i", { class: `sl-dot ${item.tone}`, role: item.state ? "img" : null, "aria-label": item.state })))),
       ico("flecha-abajo"));
-    header.addEventListener("click", () => {
+    line.addEventListener("click", () => {
       view.open = !view.open;
-      header.setAttribute("aria-expanded", String(view.open));
-      closedBody.hidden = view.open;
-      openBody.hidden = !view.open;
+      line.setAttribute("aria-expanded", String(view.open));
+      body.hidden = !view.open;
     });
-    return DS.tarjeta({ clase: "ancha sl" }, h("h3", { class: "sl-h" }, header), closedBody, openBody);
+    return DS.tarjeta({ clase: "ancha sl sl-main" }, line, body);
   };
 
   Object.assign(DS, {
-    sleepCard, filaActividadPropia, anilloPlan, diaCal, calendario, curvaFc, tile, tiles, barraZonas, senales, tabla, ranking, ibGrupo,
+    sleepCard, sleepRow, sleepNights,
+    filaActividadPropia, anilloPlan, diaCal, calendario, curvaFc, tile, tiles, barraZonas, senales, tabla, ranking, ibGrupo,
     ibPuntuacion, hojaInBody,
     filaSesion, barraTroteCaminata, leyenda, graficaLinea, graficaBarras, silueta, animar,
   });

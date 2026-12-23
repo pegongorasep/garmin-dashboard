@@ -125,7 +125,7 @@ def test_phone_hrv_without_range_counts_only_its_own_kind():
 def test_without_hrv_or_stages_those_rows_are_absent():
     card = sleep_card({"sleep": nights(8) + [sleep_row(0, 7 * 3600)]}, TODAY)
     assert card["stages"] is None and [r["id"] for r in card["rows"]] == ["sleep"]
-    assert set(card["history"]["days"]) == set(card["history"]["weeks"]) == {"sleep"}
+    assert set(card["history"]["days"]) == {"sleep"}
 
 
 def test_stages_of_a_watch_night_are_ignored():
@@ -142,16 +142,13 @@ def test_garmin_resting_value_wins_over_the_phone():
     assert card["history"]["days"]["resting_hr"][-2:] == [64, 55]
 
 
-def test_history_keeps_gaps_and_weekly_means():
-    data = {"sleep": [sleep_row(0, 8 * 3600, STAGES), sleep_row(2, 6 * 3600), sleep_row(8, 5 * 3600), sleep_row(100, 4 * 3600)]}
+def test_history_keeps_gaps_for_120_days():
+    data = {"sleep": [sleep_row(0, 8 * 3600, STAGES), sleep_row(2, 6 * 3600), sleep_row(119, 4 * 3600), sleep_row(120, 3600)]}
     history = sleep_card(data, TODAY)["history"]
-    assert history["end"] == day(0)
+    assert set(history) == {"end", "days"} and history["end"] == day(0)
     days = history["days"]
-    assert len(days["sleep"]) == 84 and days["sleep"][-3:] == [360, None, 480] and days["sleep"][0] is None
+    assert len(days["sleep"]) == 120 and days["sleep"][-3:] == [360, None, 480] and days["sleep"][0] == 240
     assert days["light"][-1] == 240 and days["deep"][-3] is None and "hrv" not in days and "resting_hr" not in days
-    weeks = history["weeks"]
-    assert "light" not in weeks and "hrv" not in weeks
-    assert len(weeks["sleep"]) == 52 and weeks["sleep"][-2:] == [300, 420] and weeks["sleep"][-15] == 240
 
 
 def test_data_json_follows_the_phone_nights_and_hides_them_from_a_coach(web_ctx):
@@ -171,12 +168,12 @@ def test_data_json_follows_the_phone_nights_and_hides_them_from_a_coach(web_ctx)
     today = date.fromisoformat(client.get("/data.json").json()["generado"][:10])
     add(Noche(usuario_id=uid, fecha=today, fuente="apple", dormido_s=26400, profundo_s=3600, ligero_s=16800, rem_s=6000,
               despierto_s=900, vfc_ms=48.0, vfc_tipo="sdnn"),
-        Noche(usuario_id=uid, fecha=today - timedelta(days=300), fuente="apple", dormido_s=25200),
+        Noche(usuario_id=uid, fecha=today - timedelta(days=100), fuente="apple", dormido_s=25200),
         RestingHeartRate(usuario_id=uid, fecha=today, bpm=57, fuente="apple"))
     card = client.get("/data.json").json()["sleep_card"]
     rows = rows_of(card)
     assert rows["sleep"]["value"] == 440 and rows["resting_hr"]["value"] == 57 and rows["hrv"]["missing_nights"] == 7
     assert card["stages"] == {"deep": 60, "light": 280, "rem": 100, "awake": 15}
-    assert [w for w in card["history"]["weeks"]["sleep"] if w is not None] == [420, 440]
+    assert [n for n in card["history"]["days"]["sleep"] if n is not None] == [420, 440]
     with web_ctx.sesiones() as db:
         assert calculo.calcular(db, db.get(Usuario, uid), pref=f"/a/{uid}", editable=False)["sleep_card"] is None

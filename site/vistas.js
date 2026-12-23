@@ -130,6 +130,7 @@ const REDIBUJAR = {
   grupo: () => {},   // se baja de la red al entrar (cargarGrupo), no al cambiar el tamaño
   actividades: () => {},   // asked for on entering (abrirActividades), not on resize
   monito: () => {},   // se pide al entrar (cargarMonito)
+  sueno: () => {},   // painted on entering (renderSleepDetail); its charts follow the width by themselves
 };
 let vistaActual = null;
 
@@ -149,7 +150,7 @@ let ultimoEntreno = "#hoy";   // la pestaña Entreno abre el último segmento qu
 const ENTRENO = ["hoy", "plan", "progreso"];
 const RUTA_ENTRENO = { hoy: "#hoy", plan: "#plan", progreso: "#progreso", cuerpo: "#progreso/cuerpo" };
 /** Qué pestaña se enciende con cada vista: Hoy/Plan/Progreso son Entreno y el resto es Viajes. */
-const tabDe = (v) => (ENTRENO.includes(v) || v === "actividades" ? "entreno" : v === "ayuda" ? null : "viajes");
+const tabDe = (v) => (ENTRENO.includes(v) || v === "actividades" || v === "sueno" ? "entreno" : v === "ayuda" ? null : "viajes");
 /** Las pestañas de la barra nueva: Viajes y Entreno (Entreno abre el último segmento visto). */
 const tabsViajes = () => [{ id: "viajes", texto: T("sitio.tab.viajes"), icono: "globo", href: "#viaje", punto: true, nuevo: puntoViajes() },
   { id: "entreno", texto: T("sitio.tab.entreno"), icono: "hoy", href: ultimoEntreno }];
@@ -458,6 +459,7 @@ function mostrarVista() {
   // la página de ese grupo ya está montada: solo cambia de panel
   const mismoGrupo = v === "grupo" && /^\d+$/.test(sub || "") && grupoMontadoVivo(sub);
   if (v === "actividades" && datos && (vistaAntes !== v || misAct.datos !== datos)) abrirActividades();
+  if (v === "sueno" && datos) renderSleepDetail(datos);
   if (v === "monito") {
     if (datos) cargarMonito(/^[a-z_]{3,20}$/.test(sub || "") ? sub : null);
   }

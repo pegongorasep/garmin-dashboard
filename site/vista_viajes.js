@@ -15,7 +15,7 @@ function rutaViajes(ruta) {
   if (a === "juntos" && !b) return "viaje";
   if (a === "juntos" && /^\d+$/.test(b) && !c) return `viaje/g/${b}`;   // la página del grupo ya no existe: todo está en su tarjeta (ligas viejas y avisos caen ahí)
   if (a === "progreso" && b === "viaje") return "viaje/mio";
-  if ((a === "hoy" || a === "plan" || a === "progreso") && !hayEntreno()) return "viaje";
+  if ((a === "hoy" || a === "plan" || a === "progreso" || a === "sueno") && !hayEntreno()) return "viaje";
   if (a === "plan" && !planEntreno()) return "hoy";
   return ruta;
 }

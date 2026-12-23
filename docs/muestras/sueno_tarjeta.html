@@ -35,7 +35,7 @@ p { margin: 0; }
   border-radius: 999px; padding: 6px 12px; min-height: 32px; cursor: pointer; }
 .seg button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--bg); }
 button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.card { background: var(--surface); border-radius: 20px; padding: 13px 14px; display: grid; gap: 10px; min-width: 0; }
+.card { background: var(--surface); border-radius: 20px; padding: 10px 14px; display: grid; gap: 10px; min-width: 0; }
 .fantasma { opacity: 0.45; }
 .cab { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; background: none; border: 0; padding: 0;
   color: inherit; font: inherit; text-align: left; cursor: pointer; min-height: 44px; }
@@ -80,22 +80,41 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .noche.vacia { color: var(--muted); }
 .noche .etapas { height: 8px; }
 .mas { justify-self: start; font: 600 13px/18px var(--font-sans); color: var(--accent); background: none; border: 0; padding: 8px 0; cursor: pointer; }
+
+.linea { display: flex; align-items: center; gap: 10px; width: 100%; background: none; border: 0; padding: 0; color: inherit; font: inherit;
+  text-align: left; cursor: pointer; min-height: 32px; }
+.linea .cuando { color: var(--muted); font: 600 12px/16px var(--font-sans); flex: none; }
+.linea .vals { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; }
+.linea .v { display: inline-flex; align-items: center; gap: 5px; font: 600 14px/18px var(--font-sans); font-variant-numeric: tabular-nums; }
+.linea .v small { font: 600 11px/16px var(--font-sans); color: var(--muted); }
+.luz { width: 8px; height: 8px; border-radius: 50%; background: var(--grid); flex: none; }
+.luz.ok { background: var(--ok-ink); }
+.luz.warn { background: var(--warn-ink); }
+.luz.good { background: var(--good-ink); }
+.linea[aria-expanded="true"] .flecha { transform: rotate(180deg); }
+.normal { font-size: 12px; line-height: 16px; color: var(--muted); }
+.normal b { color: var(--ink-2); font-weight: 600; }
+.ir { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 44px; padding: 0 12px; border-radius: 12px;
+  border: 1px solid var(--grid); background: none; color: var(--accent); font: 600 14px/18px var(--font-sans); cursor: pointer; }
+.volver { justify-self: start; background: none; border: 0; padding: 8px 0; color: var(--accent); font: 600 14px/18px var(--font-sans); cursor: pointer; }
+.grafica.chica { height: 130px; }
+.bloque { display: grid; gap: 4px; }
 [hidden] { display: none !important; }
 </style>
 </head>
 <body>
 <main>
   <h1>Sueño y recuperación</h1>
-  <p class="nota">Muestra con datos inventados. Toca la tarjeta para abrirla. Los tres casos cambian qué datos hay, no el diseño.</p>
+  <p class="nota">Muestra con datos inventados. Cerrada es un renglón; al tocarla se abre; «Ver detalle» lleva a la pantalla completa.</p>
   <div class="seg" id="casos" role="group" aria-label="Caso de ejemplo">
     <button type="button" data-caso="garmin">Garmin en Android, un día sin reloj</button>
     <button type="button" data-caso="apple">Apple Watch, todo</button>
     <button type="button" data-caso="nuevo">Apenas 4 noches</button>
   </div>
 
-  <p class="etq">Entreno › Semana</p>
+  <p class="etq" id="donde">Entreno › Semana</p>
   <section class="card" id="tarjeta"></section>
-  <section class="card fantasma" aria-hidden="true">
+  <section class="card fantasma" id="fantasma" aria-hidden="true">
     <h2 style="margin:0;font:600 14px/18px var(--font-sans)">Tu semana</h2>
     <p class="nota">Aquí sigue lo que ya está hoy en Semana.</p>
   </section>
@@ -190,32 +209,32 @@ const shortDate = (index) => `${DAYS[dateOf(index).getDay()]} ${dateOf(index).ge
 
 // ---------- painting ----------
 let nights = [];
-let open = false;
-let chartMetric = "sleep";
-let chartDays = 28;
-let listAll = false;
+let view = "line";      // line | open | detail
+let detailDays = 30;
 
 function chip(state) {
   return state ? `<span class="chip ${state.tone}">${state.word}</span>` : `<span class="chip">—</span>`;
 }
 
-function zoneBar(state, range, metric, withScale) {
+const short = (metric, v) => metric.fmt(v).replace(" min", "").replace(" lpm", "").replace(" ms", "");
+
+function zoneBar(state, metric) {
   const side = (word) => (word === metric.warn ? "aviso" : "bueno");
-  const short = (v) => metric.fmt(v).replace(" min", "").replace(" lpm", "").replace(" ms", "");
-  const scale = `<div class="escala" aria-hidden="true"><span>bajo</span><span>normal</span><span>alto</span>
-    <b style="left:33.33%">${short(range.low)}</b><b style="left:66.67%">${short(range.high)}</b></div>`;
   return `<div class="barra"><i class="${side("bajo")}"></i><i class="medio"></i><i class="${side("alto")}"></i>
-    <em class="${state.tone === "ok" ? "" : state.tone}" style="left:${state.pos * 100}%"></em></div>${withScale ? scale : ""}`;
+    <em class="${state.tone === "ok" ? "" : state.tone}" style="left:${state.pos * 100}%"></em></div>`;
 }
 
-function shortRow(index, id) {
+function normalText(range, metric) {
+  if (range.missing) return `<p class="normal">Faltan ${range.missing} ${range.missing === 1 ? "noche" : "noches"} para conocer tu rango normal.</p>`;
+  return `<p class="normal">Tu normal: <b>${metric.fmt(range.low)}</b> a <b>${metric.fmt(range.high)}</b></p>`;
+}
+
+function lineValue(index, id, label) {
   const metric = metricOf(id);
   const value = nights[index][id];
   if (value == null) return "";
-  const range = rangeOf(nights, index, metric);
-  const state = stateOf(value, range, metric);
-  return `<div class="dato"><div class="fila"><span class="nombre">${metric.name}</span><span class="valor">${metric.fmt(value)}</span>${chip(state)}</div>
-    ${state ? zoneBar(state, range, metric, false) : ""}</div>`;
+  const state = stateOf(value, rangeOf(nights, index, metric), metric);
+  return `<span class="v">${label ? `<small>${label}</small>` : ""}${short(metric, value)}<i class="luz ${state ? state.tone : ""}"></i></span>`;
 }
 
 function stagesBar(night) {
@@ -228,31 +247,15 @@ function detailRow(index, metric) {
   if (value == null) return "";
   const range = rangeOf(nights, index, metric);
   const state = stateOf(value, range, metric);
-  const note = range.missing ? `<p class="nota">Faltan ${range.missing} ${range.missing === 1 ? "noche" : "noches"} para conocer tu rango normal.</p>` : "";
   return `<div class="dato">
     <div class="fila"><span class="nombre">${metric.name}</span><span class="valor">${metric.fmt(value)}</span>${chip(state)}</div>
-    ${state ? zoneBar(state, range, metric, true) : ""}${note}</div>`;
+    ${state ? zoneBar(state, metric) : ""}${normalText(range, metric)}</div>`;
 }
 
-function chartPoints() {
-  const metric = metricOf(chartMetric);
-  const raw = nights.slice(0, chartDays).map((n) => (n && n[metric.id] != null ? n[metric.id] : null)).reverse();
-  if (chartDays < 365) return raw;
-  const weeks = [];
-  for (let start = 0; start < raw.length; start += 7) {
-    const week = raw.slice(start, start + 7).filter((v) => v != null);
-    weeks.push(week.length ? week.reduce((a, b) => a + b, 0) / week.length : null);
-  }
-  return weeks;
-}
-
-function chart(latest) {
-  const metric = metricOf(chartMetric);
-  const points = chartPoints();
+function chart(latest, metric, days) {
+  const points = nights.slice(0, days).map((n) => (n && n[metric.id] != null ? n[metric.id] : null)).reverse();
   const values = points.filter((v) => v != null);
-  if (!values.length) {
-    return `<svg viewBox="0 0 340 170"><text x="170" y="88" text-anchor="middle" fill="var(--muted)" font-size="12">Sin datos de ${metric.name}</text></svg>`;
-  }
+  if (!values.length) return "";
   const range = rangeOf(nights, latest, metric);
   const all = range.missing ? values : values.concat([range.low, range.high]);
   const pad = (Math.max(...all) - Math.min(...all)) * 0.12 || 1;
@@ -261,12 +264,12 @@ function chart(latest) {
   const left = 46;
   const right = 334;
   const top = 8;
-  const bottom = 146;
-  const x = (i) => left + (points.length === 1 ? 0.5 : i / (points.length - 1)) * (right - left);
+  const bottom = 108;
+  const x = (i) => left + (i / (points.length - 1)) * (right - left);
   const y = (v) => bottom - ((v - min) / (max - min)) * (bottom - top);
   const band = range.missing ? "" : `<rect x="${left}" y="${y(range.high)}" width="${right - left}" height="${y(range.low) - y(range.high)}" fill="var(--ok-bg)"/>`;
-  const ticks = [min + pad, (min + max) / 2, max - pad].map((v) => `<line x1="${left}" x2="${right}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)" stroke-width="1"/>
-    <text x="${left - 6}" y="${y(v) + 4}" text-anchor="end" fill="var(--muted)" font-size="10">${metric.fmt(v).replace(" min", "")}</text>`).join("");
+  const ticks = [min + pad, max - pad].map((v) => `<line x1="${left}" x2="${right}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)" stroke-width="1"/>
+    <text x="${left - 6}" y="${y(v) + 4}" text-anchor="end" fill="var(--muted)" font-size="10">${short(metric, v)}</text>`).join("");
   let path = "";
   let pen = false;
   points.forEach((v, i) => {
@@ -274,12 +277,11 @@ function chart(latest) {
     path += `${pen ? "L" : "M"}${x(i).toFixed(1)} ${y(v).toFixed(1)}`;
     pen = true;
   });
-  const dots = points.map((v, i) => (v == null ? "" : `<circle cx="${x(i).toFixed(1)}" cy="${y(v).toFixed(1)}" r="${chartDays === 28 ? 3 : 2}" fill="var(--accent)"/>`)).join("");
-  const first = shortDate(chartDays - 1).slice(4);
-  return `<svg viewBox="0 0 340 170" role="img" aria-label="${metric.name}, últimas noches">${band}${ticks}
+  const dots = days > 30 ? "" : points.map((v, i) => (v == null ? "" : `<circle cx="${x(i).toFixed(1)}" cy="${y(v).toFixed(1)}" r="2.5" fill="var(--accent)"/>`)).join("");
+  return `<div class="grafica chica"><svg viewBox="0 0 340 130" role="img" aria-label="${metric.name}, últimos ${days} días">${band}${ticks}
     <path d="${path}" fill="none" stroke="var(--accent)" stroke-width="1.5" stroke-linejoin="round"/>${dots}
-    <text x="${left}" y="164" fill="var(--muted)" font-size="10">${first}</text>
-    <text x="${right}" y="164" text-anchor="end" fill="var(--muted)" font-size="10">hoy</text></svg>`;
+    <text x="${left}" y="124" fill="var(--muted)" font-size="10">${shortDate(days - 1).slice(4)}</text>
+    <text x="${right}" y="124" text-anchor="end" fill="var(--muted)" font-size="10">hoy</text></svg></div>`;
 }
 
 function nightRow(index, withHrv) {
@@ -294,36 +296,57 @@ function pills(group, options, current) {
     `<button type="button" data-value="${value}" aria-pressed="${String(value) === String(current)}">${label}</button>`).join("")}</div>`;
 }
 
+function renderDetail(card, latest, withHrv) {
+  const blocks = METRICS.filter((m) => nights.some((n) => n && n[m.id] != null)).map((metric) => {
+    const value = nights[latest][metric.id];
+    const range = rangeOf(nights, latest, metric);
+    const state = value == null ? null : stateOf(value, range, metric);
+    return `<section class="card"><div class="bloque">
+      <div class="fila"><span class="nombre">${metric.name}</span><span class="valor">${value == null ? "" : metric.fmt(value)}</span>${chip(state)}</div>
+      ${normalText(range, metric)}${chart(latest, metric, detailDays)}</div></section>`;
+  });
+  const rows = [];
+  for (let i = 0; i < detailDays; i++) rows.push(nightRow(i, withHrv));
+  card.outerHTML = `<div id="tarjeta" style="display:grid;gap:14px">
+    <button type="button" class="volver" id="volver">‹ Entreno</button>
+    <h1 style="font-size:18px;line-height:24px">Sueño y recuperación</h1>
+    ${pills("days", [[30, "30 días"], [120, "120 días"]], detailDays)}
+    <p class="nota">La franja verde de cada gráfica es tu rango normal. Los días sin reloj quedan como hueco.</p>
+    ${blocks.join("")}
+    <section class="card"><p class="etq">Noche por noche</p>
+      <div class="noche vacia"><span>Día</span><span>Sueño</span><span>Etapas</span><span class="n">FC</span><span class="n">${withHrv ? "HRV" : ""}</span></div>
+      ${rows.join("")}</section></div>`;
+}
+
 function render() {
-  const card = document.getElementById("tarjeta");
+  let card = document.getElementById("tarjeta");
+  if (card.tagName !== "SECTION") {
+    card.outerHTML = `<section class="card" id="tarjeta"></section>`;
+    card = document.getElementById("tarjeta");
+  }
+  const detail = view === "detail";
+  document.getElementById("fantasma").hidden = detail;
+  document.getElementById("donde").textContent = detail ? "Pantalla de detalle" : "Entreno › Semana";
   const latest = nights.findIndex((n, i) => n && i <= MAX_BACK);
   if (latest < 0) {
-    card.innerHTML = `<h2 style="margin:0;font:600 14px/18px var(--font-sans)">Sueño y recuperación</h2><p class="nota">Hace varias noches que no llega tu sueño.</p>`;
+    card.innerHTML = `<p class="nota">Hace varias noches que no llega tu sueño.</p>`;
     return;
   }
   const night = nights[latest];
   const withHrv = nights.some((n) => n && n.hrv != null);
-  const when = latest === 0 ? "Anoche" : `Tu última noche con dato: ${shortDate(latest)}`;
-  const available = METRICS.filter((m) => nights.some((n) => n && n[m.id] != null));
-  if (!available.some((m) => m.id === chartMetric)) chartMetric = "sleep";
-  const shown = listAll ? 28 : 7;
-  const rows = [];
-  for (let i = 0; i < shown; i++) rows.push(nightRow(i, withHrv));
-  const metric = metricOf(chartMetric);
-  const chartRange = rangeOf(nights, latest, metric);
-  const foot = chartRange.missing ? "La franja de tu rango normal aparece con 7 noches."
-    : `La franja es tu rango normal de hoy (${metric.fmt(chartRange.low)} a ${metric.fmt(chartRange.high)}).${chartDays === 365 ? " Cada punto es el promedio de una semana." : ""}`;
-
+  if (detail) {
+    renderDetail(card, latest, withHrv);
+    return;
+  }
+  const open = view === "open";
+  const when = latest === 0 ? "Anoche" : shortDate(latest);
   card.innerHTML = `
-    <button type="button" class="cab" id="abrir" aria-expanded="${open}">
-      <span><h2>Sueño y recuperación</h2><span class="nota">${when}</span></span>
+    <button type="button" class="linea" id="abrir" aria-expanded="${open}" aria-label="Sueño y recuperación">
+      <span class="cuando">${when}</span>
+      <span class="vals">${lineValue(latest, "sleep", "")}${lineValue(latest, "hrv", "HRV")}${lineValue(latest, "rhr", "FC")}</span>
       <span class="flecha" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16"><path d="M3 6l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
     </button>
-    <div ${open ? "hidden" : ""} style="display:grid;gap:12px">
-      ${shortRow(latest, "sleep")}${shortRow(latest, "hrv")}${shortRow(latest, "rhr")}
-    </div>
-    <div ${open ? "" : "hidden"} style="display:grid;gap:12px">
-      <p class="grande">${hm(night.sleep)}</p>
+    <div ${open ? "" : "hidden"} style="display:grid;gap:12px;padding-bottom:4px">
       ${stagesBar(night)}
       <div class="leyenda">
         <span><i class="punto" style="background:var(--deep)"></i>Profundo<b>${hm(night.deep)}</b></span>
@@ -332,19 +355,8 @@ function render() {
         <span><i class="punto" style="background:var(--awake)"></i>Despierto<b>${hm(night.awake)}</b></span>
       </div>
       <div class="sep"></div>
-      <p class="etq">Contra tu rango normal</p>
-      <div style="display:grid;gap:16px">${METRICS.map((m) => detailRow(latest, m)).join("")}</div>
-      <div class="sep"></div>
-      <p class="etq">Historial</p>
-      ${pills("metric", available.map((m) => [m.id, m.name]), chartMetric)}
-      <div class="grafica">${chart(latest)}</div>
-      <p class="nota pie">${foot}</p>
-      ${pills("days", [[28, "4 semanas"], [84, "12 semanas"], [365, "1 año"]], chartDays)}
-      <div class="sep"></div>
-      <p class="etq">Noche por noche</p>
-      <div class="noche vacia"><span>Día</span><span>Sueño</span><span>Etapas</span><span class="n">FC</span><span class="n">${withHrv ? "HRV" : ""}</span></div>
-      ${rows.join("")}
-      <button type="button" class="mas" id="mas">${listAll ? "Ver menos" : "Ver 4 semanas"}</button>
+      ${["sleep", "hrv", "rhr"].map((id) => detailRow(latest, metricOf(id))).join("")}
+      <button type="button" class="ir" id="detalle"><span>Ver detalle e historial</span><span aria-hidden="true">›</span></button>
     </div>`;
 }
 
@@ -358,14 +370,15 @@ document.getElementById("casos").addEventListener("click", (event) => {
   const button = event.target.closest("button");
   if (button) chooseCase(button.dataset.caso);
 });
-document.getElementById("tarjeta").addEventListener("click", (event) => {
-  const pill = event.target.closest(".seg button");
-  if (event.target.closest("#abrir")) open = !open;
-  else if (event.target.closest("#mas")) listAll = !listAll;
-  else if (pill && pill.parentElement.dataset.group === "metric") chartMetric = pill.dataset.value;
-  else if (pill && pill.parentElement.dataset.group === "days") chartDays = Number(pill.dataset.value);
+document.querySelector("main").addEventListener("click", (event) => {
+  const pill = event.target.closest('.seg[data-group="days"] button');
+  if (event.target.closest("#abrir")) view = view === "open" ? "line" : "open";
+  else if (event.target.closest("#detalle")) view = "detail";
+  else if (event.target.closest("#volver")) view = "open";
+  else if (pill) detailDays = Number(pill.dataset.value);
   else return;
   render();
+  if (event.target.closest("#detalle")) window.scrollTo(0, 0);
 });
 chooseCase("garmin");
 </script>

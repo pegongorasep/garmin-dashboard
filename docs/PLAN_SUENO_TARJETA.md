@@ -59,3 +59,17 @@ que nadie encuentra. Muestra para aprobar antes de construir: `docs/muestras/sue
 3. **Revisión y despliegue**: suite completa, `web.yml`, revisar en producción con la cuenta de Pedro (solo mirar).
 
 Pedro aprobó la muestra el 2026-12-23 (cerrada con tres renglones).
+
+## Segunda vuelta (2026-12-23, tras verla Pedro en producción)
+
+La primera versión le quedó muy grande y sin los números del rango a la vista. Muestra nueva aprobada (mismo archivo). Cambia así:
+
+1. **Cerrada: un solo renglón**, sin título: cuándo («Anoche» o «lun 21 dic»), y sueño, HRV y FC en reposo, cada uno con
+   su valor corto y un puntito de estado (verde normal, ámbar avisa, azul bueno, gris sin rango). Flecha para expandir.
+2. **Expandida** (ahí mismo): barra de etapas con su leyenda; sueño, HRV y FC en reposo con su raya y debajo el texto
+   «Tu normal: X a Y» (o cuántas noches faltan); botón «Ver detalle e historial». Profundo, REM y despierto ya no salen aquí.
+3. **Pantalla de detalle** (nueva, se entra por el botón; con regreso a Entreno): selector 30 días / 120 días; una tarjeta
+   por dato (sueño, profundo, REM, despierto, FC en reposo, HRV) con valor, estado, «Tu normal: X a Y» y su gráfica de
+   altura fija con la franja del rango y huecos; al final la lista noche por noche del periodo elegido.
+4. **Motor**: `history.days` pasa de 84 a 120 días y se quita `history.weeks` (ya no hay periodo de 1 año). Lo demás del
+   contrato no cambia.

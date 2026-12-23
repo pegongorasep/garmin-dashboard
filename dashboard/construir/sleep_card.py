@@ -12,9 +12,7 @@ SPREAD_FLOORS = {"deep": 10, "rem": 10, "awake": 5, "resting_hr": 2}   # smalles
 ROW_IDS = ("sleep", "deep", "rem", "awake", "resting_hr", "hrv")
 HIGH_IS_WORSE = ("awake", "resting_hr")                                # for the rest, low is the worrying side
 STAGE_FIELDS = {"deep": "deepSleepSeconds", "light": "lightSleepSeconds", "rem": "remSleepSeconds", "awake": "awakeSleepSeconds"}
-HISTORY_DAYS = 84
-HISTORY_WEEKS = 52
-WEEKLY_IDS = ("sleep", "deep", "rem", "awake", "resting_hr", "hrv")
+HISTORY_DAYS = 120
 
 
 def _by_day(rows: list, value_of) -> dict:
@@ -94,17 +92,6 @@ def _days(series: dict, today: date) -> dict:
     return {metric: points for metric, points in out.items() if any(p is not None for p in points)}
 
 
-def _weeks(series: dict, today: date) -> dict:
-    """The mean of each 7-day block; the last block ends today."""
-    blocks = [[(today - timedelta(days=7 * week + i)).isoformat() for i in range(7)] for week in range(HISTORY_WEEKS - 1, -1, -1)]
-    out = {}
-    for metric in WEEKLY_IDS:
-        found = [[series[metric][d] for d in block if d in series[metric]] for block in blocks]
-        if any(found):
-            out[metric] = [round(mean(values)) if values else None for values in found]
-    return out
-
-
 def sleep_card(data: dict, today: date) -> dict | None:
     """The card, or None when there is nothing to show. `data["no_phone_nights"]`: a Health connection with no night yet."""
     series = _series(data)
@@ -122,4 +109,4 @@ def sleep_card(data: dict, today: date) -> dict | None:
             rows.append(_row(metric, series[metric][key], *found))
     stages = {k: round(series[k][key]) for k in STAGE_FIELDS} if key in series["deep"] else None
     return {"missing": None, "date": key, "back": (today - day).days, "stages": stages, "rows": rows,
-            "history": {"end": today.isoformat(), "days": _days(series, today), "weeks": _weeks(series, today)}}
+            "history": {"end": today.isoformat(), "days": _days(series, today)}}

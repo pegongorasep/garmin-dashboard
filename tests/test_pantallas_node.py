@@ -392,7 +392,7 @@ def tarjeta_sueno(noches, con_hrv):
     return sleep_card(datos, HOY.date())
 
 
-# Taps around the sleep card: the charts draw at once (the DOM shim never calls its ResizeObserver), every pill and both buttons.
+# Taps around the sleep card and its detail screen: the charts draw at once (the DOM shim never calls its ResizeObserver).
 TOCAR_SUENO = """
 window.ResizeObserver = class { constructor(f) { this.f = f; } observe() { this.f(); } disconnect() {} };
 window.AhiApp = { conectarReloj() {} };
@@ -401,35 +401,48 @@ await asentar(10);
 const vista = document.getElementById("vista-hoy");
 const tarjetas = () => vista.querySelectorAll(".card");
 const sl = () => vista.querySelector(".card.sl");
-const cuerpos = () => sl().querySelectorAll(".sl-body").map((x) => x.hidden);
-const out = { primera: !!tarjetas().find((x) => x.classList.contains("sl")), cuantas: vista.querySelectorAll(".card.sl").length,
-  orden: tarjetas().indexOf(sl()) };
+const out = { cuantas: vista.querySelectorAll(".card.sl").length, orden: tarjetas().indexOf(sl()) };
 if (!sl()) return out;
-const boton = sl().querySelector(".sl-head");
-if (!boton) return { ...out, texto: sl().textContent };
-out.cerrada = cuerpos();
-out.cerrados = sl().querySelector(".sl-body").querySelectorAll(".sl-metric").map((x) => x.textContent);
-boton.click();
-out.abierta = cuerpos();
-const graficas = [];
-const grupos = sl().querySelectorAll(".sl-pills");
-for (const metrica of grupos[0].querySelectorAll("button")) {
-  metrica.click();
-  for (const periodo of grupos[1].querySelectorAll("button")) {
-    periodo.click();
-    graficas.push(sl().querySelector(".sl-chart").innerHTML + sl().querySelector(".sl-note").textContent);
-  }
-}
-out.metricas = grupos[0].querySelectorAll("button").map((x) => x.textContent);
-out.dibujadas = graficas.filter((x) => x.includes("<svg")).length;
-out.filas = sl().querySelector(".sl-list").children.length;
-sl().querySelector(".sl-more").click();
-out.filasTodas = sl().querySelector(".sl-list").children.length;
-// checked here: the whole markup is too long to hand back through the pipe
-out.basura = (sl().innerHTML + graficas.join("")).match(/undefined|NaN|sitio\\.\\w+/g);
+const linea = sl().querySelector(".sl-line");
+if (!linea) return { ...out, texto: sl().textContent };
+const cuerpo = () => sl().querySelector(".sl-body").hidden;
+out.renglones = sl().querySelectorAll(".sl-line").length;
+out.titulo = linea.textContent.includes("Sueño y recuperación");
+out.nombre = linea.getAttribute("aria-label");
+out.cuando = linea.querySelector(".sl-when").textContent;
+out.valores = linea.querySelectorAll(".sl-v").map((x) => x.textContent);
+out.puntos = linea.querySelectorAll(".sl-dot").map((x) => x.className.replace("sl-dot", "").trim());
+out.cerrada = cuerpo();
+linea.click();
+out.abierta = cuerpo();
+out.filas = sl().querySelector(".sl-body").querySelectorAll(".sl-metric").map((x) => x.textContent);
+out.normales = sl().querySelectorAll(".sl-normal-text").map((x) => x.textContent);
+out.barras = sl().querySelectorAll(".sl-bar").length;
+out.liga = sl().querySelector(".sl-go").getAttribute("href");
+out.textoLiga = sl().querySelector(".sl-go").textContent;
 repintarVistas();
-out.sigueAbierta = cuerpos();
-out.texto = sl().textContent;
+out.sigueAbierta = cuerpo();
+const basura = [sl().innerHTML];
+location.hash = "#sueno";
+window.dispatchEvent(new Event("hashchange"));
+await asentar(10);
+const detalle = document.getElementById("vista-sueno");
+const leer = () => ({ graficas: detalle.querySelectorAll(".sl-chart").map((x) => x.innerHTML.includes("<svg")),
+  datos: detalle.querySelectorAll(".sl-metric").map((x) => x.textContent),
+  noches: detalle.querySelectorAll(".sl-list .sl-night").length - 1,
+  columnas: detalle.querySelectorAll(".sl-list .sl-night")[0].children.length,
+  puntos: detalle.querySelector(".sl-chart").querySelectorAll("circle").length });
+out.visible = !detalle.hidden && vista.hidden;
+out.regreso = detalle.querySelector(".ma-cab a").getAttribute("href");
+out.treinta = leer();
+basura.push(detalle.innerHTML);
+detalle.querySelectorAll(".sl-pills button")[1].click();
+out.cientoveinte = leer();
+basura.push(detalle.innerHTML);
+repintarVistas();
+out.recordado = leer().noches;
+// checked here: the whole markup is too long to hand back through the pipe
+out.basura = basura.join("").match(/undefined|NaN|sitio\\.\\w+/g);
 return out;
 """
 
@@ -456,14 +469,49 @@ def test_sleep_card_is_first_in_semana(web_ctx, cuenta, variante):
     if variante == "permiso":
         assert "Activa el permiso de sueño" in out["texto"] and "Activar permiso de sueño" in out["texto"]
         return
-    hrv = ["HRV"] if variante == "con_hrv" else []
-    assert out["cerrada"] == [False, True] and out["abierta"] == [True, False] and out["sigueAbierta"] == [True, False]
-    assert out["cerrados"] == ["Sueño", *hrv, "FC en reposo"]
-    assert out["metricas"] == ["Sueño", "Profundo", "REM", "Despierto", "FC en reposo", *hrv]
-    assert out["dibujadas"] == 3 * len(out["metricas"])
-    assert (out["filas"], out["filasTodas"]) == (7, 28)
+    hrv = variante == "con_hrv"
+    nombres = ["Sueño", *(["HRV"] if hrv else []), "FC en reposo"]
+    assert out["renglones"] == 1 and not out["titulo"] and out["nombre"] == "Sueño y recuperación" and out["cuando"] == "Anoche"
+    assert out["valores"][0] == "7 h 58" and out["valores"][-1].startswith("FC") and len(out["valores"]) == len(nombres)
+    assert any(v.startswith("HRV") for v in out["valores"]) == hrv
+    if variante == "faltan_noches":
+        assert out["puntos"] == [""] * len(nombres) and out["barras"] == 0
+        assert all("Faltan 4 noches" in t for t in out["normales"])
+    else:
+        assert all(p in ("ok", "warn", "good") for p in out["puntos"]) and out["barras"] == len(nombres)
+        assert all(t.startswith("Tu normal: ") and " a " in t for t in out["normales"])
+    assert (out["cerrada"], out["abierta"], out["sigueAbierta"]) == (True, False, False)
+    assert out["filas"] == nombres and len(out["normales"]) == len(nombres)
+    assert out["liga"] == "#sueno" and "Ver detalle e historial" in out["textoLiga"]
+    metricas = ["Sueño", "Profundo", "REM", "Despierto", "FC en reposo", *(["HRV"] if hrv else [])]
+    assert out["visible"] and out["regreso"] == "#hoy"
+    for periodo, noches in (("treinta", 30), ("cientoveinte", 120)):
+        visto = out[periodo]
+        assert visto["datos"] == metricas and visto["graficas"] == [True] * len(metricas), visto
+        assert visto["noches"] == noches and visto["columnas"] == (5 if hrv else 4)
+    if variante != "faltan_noches":
+        assert out["treinta"]["puntos"] > 20 > out["cientoveinte"]["puntos"]   # dots only on the short period
+    assert out["recordado"] == 120
     assert out["basura"] is None, out["basura"]
-    assert ("Faltan 4 noches" in out["texto"]) == (variante == "faltan_noches")
+
+
+@pytest.mark.parametrize("card", [None, {"missing": "permiso", "date": None, "back": None, "stages": None, "rows": [], "history": None}])
+def test_sleep_detail_without_nights_shows_the_empty_state(web_ctx, card):
+    m = Mundo(web_ctx)
+    _, cl = m.persona("Desvela", con_datos=True)
+    capturado = m.capturar(cl)
+    capturado["/data.json"] = {**capturado["/data.json"], "sleep_card": card}
+    guion = """
+location.hash = "#sueno";
+window.dispatchEvent(new Event("hashchange"));
+await asentar(10);
+const detalle = document.getElementById("vista-sueno");
+return { texto: detalle.textContent, regreso: detalle.querySelector(".ma-cab a").getAttribute("href"), graficas: detalle.querySelectorAll(".sl-chart").length };
+"""
+    res = pintar(capturado, ["#hoy"], guion=guion)
+    assert res["errores"] == [], "\n".join(res["errores"])[:3000]
+    out = res["guion"]
+    assert "Todavía no hay noches que mostrar" in out["texto"] and out["regreso"] == "#hoy" and out["graficas"] == 0
 
 
 if __name__ == "__main__":   # depurar un caso a mano: python tests/test_pantallas_node.py b_con_plan
