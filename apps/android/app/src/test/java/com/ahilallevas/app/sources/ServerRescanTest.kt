@@ -119,3 +119,52 @@ class ServerRescanTest {
         assertFalse(store.rescanAll)
     }
 }
+
+class VersionRescanTest {
+    private val now = Instant.parse("2026-11-25T15:00:00Z")
+    private val store = FakeStore().also { it.token = "t1"; it.connected = true }
+    private fun body(id: Int) = """{"accion":"nada","build":9,"releer":{"id":$id,"dias":14}}"""
+
+    @Test fun higherIdSetsTheRescanAndAsksForARun() {
+        store.rescanId = 1
+        assertTrue(RescanRule.fromVersionBody(store, body(2), now))
+        assertEquals(2, store.rescanId)
+        assertEquals(now.minusSeconds(14 * 86400), store.rescanSince)
+        assertTrue(store.rescanAll)
+    }
+
+    @Test fun noStoredIdCountsAsHigher() {
+        assertTrue(RescanRule.fromVersionBody(store, body(1), now))
+        assertEquals(1, store.rescanId)
+    }
+
+    @Test fun sameIdDoesNothing() {
+        store.rescanId = 2
+        assertFalse(RescanRule.fromVersionBody(store, body(2), now))
+        assertNull(store.rescanSince)
+        assertFalse(store.rescanAll)
+    }
+
+    @Test fun notConnectedDoesNothingAndDoesNotStoreTheId() {
+        store.token = null
+        assertFalse(RescanRule.fromVersionBody(store, body(5), now))
+        assertNull(store.rescanId)
+        store.token = "t1"
+        store.connected = false
+        assertFalse(RescanRule.fromVersionBody(store, body(5), now))
+        assertNull(store.rescanId)
+    }
+
+    @Test fun missingOrBrokenAnswerDoesNothing() {
+        assertFalse(RescanRule.fromVersionBody(store, """{"accion":"nada"}""", now))
+        assertFalse(RescanRule.fromVersionBody(store, "nope", now))
+        assertNull(store.rescanId)
+    }
+
+    @Test fun keepsAnEarlierPendingRescan() {
+        val earlier = now.minusSeconds(20 * 86400)
+        store.rescanSince = earlier
+        assertTrue(RescanRule.fromVersionBody(store, body(1), now))
+        assertEquals(earlier, store.rescanSince)
+    }
+}

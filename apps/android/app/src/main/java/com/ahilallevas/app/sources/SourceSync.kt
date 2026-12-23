@@ -356,17 +356,11 @@ class SourceSync(
     }
 
     private fun obey(request: RescanRequest, connecting: Boolean) {
-        val seen = store.rescanId
         if (connecting || store.token == null) {
-            if (seen == null || request.id > seen) store.rescanId = request.id
+            RescanRule.remember(store, request)
             return
         }
-        if (seen != null && request.id <= seen) return
-        val start = now().minus(Duration.ofDays(request.days.toLong()))
-        store.rescanSince = store.rescanSince?.let { minOf(it, start) } ?: start
-        store.rescanAll = true
-        store.rescanId = request.id
-        rescanRequested = true
+        if (RescanRule.apply(store, request, now())) rescanRequested = true
     }
 
     /** Everything went through: move the token forward (it is already in `store` when it was just taken). */
@@ -396,5 +390,36 @@ class SourceSync(
         const val MAX_SENT = 1000
         const val MAX_ORIGINS = 10
         private val lock = Mutex()   // the periodic worker and the «app opened» run never overlap
+    }
+}
+
+/** The one rule for a server «read the last days again» order, shared by the upload answer and the version check. */
+object RescanRule {
+    /** Only remember the id (first connection: there is no history to re-read). */
+    fun remember(store: SyncStore, request: RescanRequest) {
+        val seen = store.rescanId
+        if (seen == null || request.id > seen) store.rescanId = request.id
+    }
+
+    /** Connected and the id is higher than the one obeyed: schedule the full-window re-read and store the id. True = obeyed. */
+    fun apply(store: SyncStore, request: RescanRequest, now: Instant): Boolean {
+        val seen = store.rescanId
+        if (seen != null && request.id <= seen) return false
+        val start = now.minus(Duration.ofDays(request.days.toLong()))
+        store.rescanSince = store.rescanSince?.let { minOf(it, start) } ?: start
+        store.rescanAll = true
+        store.rescanId = request.id
+        return true
+    }
+
+    /** The `releer` of a `GET /api/app/version` body. True = a re-read is now pending and a sync should start. Not connected = nothing. */
+    fun fromVersionBody(store: SyncStore, body: String, now: Instant): Boolean {
+        if (!store.connected || store.token == null) return false
+        val parsed = try {
+            com.ahilallevas.app.ApiApp.releerDe(JSONObject(body))
+        } catch (e: org.json.JSONException) {
+            null
+        } ?: return false
+        return apply(store, RescanRequest(parsed.first, parsed.second), now)
     }
 }

@@ -106,6 +106,17 @@ object Sources {
         if (PrefsSyncStore(c).connected) schedule(c)
     }
 
+    /** The version check answered a re-read order: when it applies to this phone, sync right away. */
+    fun rescanFromVersion(context: Context, body: String) {
+        val c = context.applicationContext
+        if (!RescanRule.fromVersionBody(PrefsSyncStore(c), body, Instant.now())) return
+        WorkManager.getInstance(c).enqueueUniqueWork(
+            ONCE, ExistingWorkPolicy.APPEND_OR_REPLACE,
+            OneTimeWorkRequestBuilder<SourcesWorker>()
+                .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()).build(),
+        )
+    }
+
     /** On resume and after a permission request: tells the web if the granted permissions changed (no health data is read). */
     fun reportPermissions(context: Context) {
         val c = context.applicationContext

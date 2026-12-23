@@ -42,6 +42,7 @@ class UpdatePromptUi(private val activity: ComponentActivity) : DefaultLifecycle
                 }
             } ?: return@launch
             info = UpdatePrompt.parse(response)
+            if (response.codigo == 200) com.ahilallevas.app.sources.Sources.rescanFromVersion(activity, response.cuerpo)
             show()
         }
     }
