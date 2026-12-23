@@ -45,15 +45,24 @@ enum class OfferScreen {
     DONE,
 }
 
-/** A row of the permissions list on the connected screen. */
-enum class PermissionGroup(val kinds: List<Kind>) {
-    WORKOUTS(listOf(Kind.SESSION, Kind.DISTANCE)),
-    HEART_RATE(listOf(Kind.HEART_RATE, Kind.RESTING)),
-    SLEEP(listOf(Kind.SLEEP)),
-    HRV(listOf(Kind.HRV)),
+/** A row of the permission checklist on the connect screen. */
+enum class PermissionGroup(val permissions: List<String>) {
+    WORKOUTS(listOf(Kind.SESSION.permission, Kind.DISTANCE.permission)),
+    HEART_RATE(listOf(Kind.HEART_RATE.permission, Kind.RESTING.permission)),
+    SLEEP(listOf(Kind.SLEEP.permission)),
+    HRV(listOf(Kind.HRV.permission)),
+    BACKGROUND(listOf(Permissions.BACKGROUND)),
     ;
 
-    fun missing(granted: Set<String>): Set<String> = kinds.map { it.permission }.filter { it !in granted }.toSet()
+    fun missing(granted: Set<String>): Set<String> = permissions.filter { it !in granted }.toSet()
+}
+
+/** The big button above the checklist. */
+enum class TopButton {
+    GIVE_ALL,
+    /** Everything is granted but the phone is not connected (after «Disconnect»). */
+    CONNECT,
+    ALL_GIVEN,
 }
 
 /** Which error to show in plain words (the text lives in the string resources). */
@@ -81,6 +90,12 @@ object ConnectModel {
             Permissions.BACKGROUND !in granted -> ConnectStep.NEEDS_BACKGROUND
             else -> ConnectStep.CONNECTED
         }
+    }
+
+    fun topButton(connected: Boolean, granted: Set<String>): TopButton = when {
+        (Permissions.ALL - granted).isNotEmpty() -> TopButton.GIVE_ALL
+        !connected -> TopButton.CONNECT
+        else -> TopButton.ALL_GIVEN
     }
 
     /** After the permission dialog: connect when there is something to sync (exercise, sleep or HRV). */

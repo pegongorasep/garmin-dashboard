@@ -95,19 +95,47 @@
 
     <!-- Connect your watch (F4b) -->
     <string name="fuentes_titulo">Connect your watch</string>
-    <string name="fuentes_intro">Ahí la Llevas can bring in your workouts and your sleep from your watch without you doing anything. It reads them from Health Connect, where your watch (Garmin, Samsung, Pixel Watch…) leaves them.</string>
-    <string name="fuentes_leemos_t">What we read</string>
-    <string name="fuentes_leemos_1">Your workouts: runs, walks and others</string>
-    <string name="fuentes_leemos_2">The distance of each workout</string>
-    <string name="fuentes_leemos_3">Your heart rate, also at rest</string>
-    <string name="fuentes_leemos_4">Your sleep hours and stages, and your HRV</string>
-    <string name="fuentes_permisos_t">Permissions</string>
-    <string name="fuentes_permisos_texto">It is best to give them all. We work with whatever you give.</string>
     <string name="fuentes_dar_permiso">Give permission</string>
+    <string name="fuentes_elige">Choose what the app can read. The more you give it, the more it can tell you.</string>
+    <string name="fuentes_dar_todos">Give all permissions</string>
+    <string name="fuentes_ya_todos">You gave all permissions</string>
+    <string name="fuentes_recomendado">Recommended. You can also go one by one.</string>
     <string name="fuentes_grupo_entrenos">Workouts</string>
     <string name="fuentes_grupo_pulso">Heart rate</string>
     <string name="fuentes_grupo_sueno">Sleep</string>
     <string name="fuentes_grupo_hrv">HRV</string>
+    <string name="fuentes_grupo_fondo">With the app closed</string>
+    <string name="fuentes_porque_entrenos">Your runs, walks and gym sessions arrive on their own.</string>
+    <string name="fuentes_porque_pulso">For your zones and how hard you trained.</string>
+    <string name="fuentes_porque_sueno">How many hours you slept.</string>
+    <string name="fuentes_porque_hrv">Whether you rested well, against your normal.</string>
+    <string name="fuentes_porque_fondo">So everything arrives without opening the app.</string>
+    <string name="fuentes_activado">On</string>
+    <string name="fuentes_revisando">Checking…</string>
+    <string name="fuentes_sin_datos">No data yet</string>
+    <string name="fuentes_no_comparte">Your watch does not share this</string>
+    <string name="fuentes_hecho">Done</string>
+    <string name="fuentes_cambiar">You can change it any time in Settings › Connect your watch.</string>
+    <plurals name="fuentes_hay_entrenos">
+        <item quantity="one">We found %1$d workout from the last 30 days</item>
+        <item quantity="other">We found %1$d workouts from the last 30 days</item>
+    </plurals>
+    <plurals name="fuentes_hay_pulso">
+        <item quantity="one">Heart rate in %1$d of %2$d workout</item>
+        <item quantity="other">Heart rate in %1$d of %2$d workouts</item>
+    </plurals>
+    <plurals name="fuentes_hay_reposo">
+        <item quantity="one">Resting heart rate from %1$d day</item>
+        <item quantity="other">Resting heart rate from %1$d days</item>
+    </plurals>
+    <plurals name="fuentes_hay_noches">
+        <item quantity="one">%1$d night arrived</item>
+        <item quantity="other">%1$d nights arrived</item>
+    </plurals>
+    <plurals name="fuentes_hay_hrv">
+        <item quantity="one">Readings from %1$d night arrived</item>
+        <item quantity="other">Readings from %1$d nights arrived</item>
+    </plurals>
     <string name="fuentes_leemos_solo">Workouts only from the moment you connect; sleep and HRV also from the last 30 days. Nothing else: no steps, no location. It is best to give every permission.</string>
     <string name="fuentes_conectar">Connect</string>
     <string name="fuentes_pregunta_t">Do you have a smartwatch?</string>
@@ -124,9 +152,6 @@
     <string name="fuentes_sin_soporte">This phone does not have Health Connect, so a watch cannot be connected here.</string>
     <string name="fuentes_instalar_texto">To connect your watch you need Health Connect, from Google. Install or update it from Google Play.</string>
     <string name="fuentes_instalar">Open Google Play</string>
-    <string name="fuentes_bg_titulo">One step left</string>
-    <string name="fuentes_bg_texto">Turn on “Read data in the background” so your workouts arrive on their own, even when the app is closed. In Health Connect, open Ahí la Llevas and switch that option on.</string>
-    <string name="fuentes_bg_boton">Open Health Connect settings</string>
     <string name="fuentes_estado_t">Connected</string>
     <string name="fuentes_desde">Connected since %1$s</string>
     <string name="fuentes_ultima">Last check: %1$s</string>

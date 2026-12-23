@@ -9,6 +9,18 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -48,7 +60,9 @@ import com.ahilallevas.app.IdiomaApp
 import com.ahilallevas.app.Paleta
 import com.ahilallevas.app.R
 import com.ahilallevas.app.TemaApp
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -75,8 +89,8 @@ data class ConnectSnapshot(
 }
 
 /**
- * «Connect your watch» (docs/PLAN_FUENTES.md, F4b): explains what is read, asks the Health Connect permissions,
- * guides the «read in the background» step, and shows the sync status. Opened by `AhiApp.conectarReloj()` and by the
+ * «Connect your watch» (docs/PLAN_FUENTES.md, F4b): the permission checklist (one button for all, or one by one; a
+ * local test read shows what arrives), and the sync status. Opened by `AhiApp.conectarReloj()` and by the
  * first-start offer ([EXTRA_OFFER]).
  */
 class ConnectActivity : ComponentActivity() {
@@ -92,8 +106,13 @@ class ConnectActivity : ComponentActivity() {
     private var connecting by mutableStateOf(false)
     private var connectFailed by mutableStateOf(false)
     private var offer = false
-    /** The permissions a «Give permission» button is asking for (null = the «Connect» request). */
-    private var askedGroup: Set<String>? = null
+    /** What the pending request asked for, and whether it was the «Give all» button. */
+    private var asked: Set<String> = emptySet()
+    private var askedAll = false
+    /** First start: the checklist stays on screen until «Done». */
+    private var reviewing by mutableStateOf(false)
+    private var testRead by mutableStateOf<TestRead?>(null)
+    private var readJob: Job? = null
 
     private val requestPermissions =
         registerForActivityResult(PermissionController.createRequestPermissionResultContract()) { result -> onPermissions(result) }
@@ -116,44 +135,69 @@ class ConnectActivity : ComponentActivity() {
         availability = HcAvailability.of(Sources.status(this))
         connected = Sources.isConnected(this)
         snapshot = ConnectSnapshot.of(PrefsSyncStore(applicationContext))
-        if (availability == HcAvailability.AVAILABLE) {
-            lifecycleScope.launch { granted = try { HealthConnectSource(applicationContext).granted() } catch (e: Exception) { emptySet() } }
-        } else {
+        readJob?.cancel()
+        if (availability != HcAvailability.AVAILABLE) {
             granted = emptySet()
+            testRead = null
+            return
+        }
+        readJob = lifecycleScope.launch {
+            granted = readGranted()
+            testRead = withContext(Dispatchers.IO) {
+                TestRead.run(HealthConnectSource(applicationContext), granted, Instant.now(), ZoneId.systemDefault())
+            }
         }
     }
 
-    private fun askFor(missing: Set<String>) {
-        askedGroup = missing
+    private suspend fun readGranted(): Set<String> = try {
+        HealthConnectSource(applicationContext).granted()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        emptySet()
+    }
+
+    private fun ask(missing: Set<String>, all: Boolean = false) {
+        testRead = null   // what is about to be granted has not been read yet
+        asked = missing
+        askedAll = all
+        connectFailed = false
+        if (offer) reviewing = true
         requestPermissions.launch(missing)
     }
 
+    /** The result only covers what was asked: read the real set again, then connect or sync with whatever is there. */
     private fun onPermissions(result: Set<String>) {
-        val asked = askedGroup
-        if (asked != null) {   // the result only covers what was asked: read the real set again
-            askedGroup = null
-            if (ConnectModel.shouldOpenSettings(asked, result)) openHealthConnectSettings() else Sources.onAppOpen(this)
-            refresh()
-            return
-        }
-        granted = result
-        if (ConnectModel.shouldConnect(result)) {
-            permissionMissing = false
-            if (!Sources.isConnected(this)) {
-                connecting = true
-                connectFailed = false
-                lifecycleScope.launch {
-                    val ok = withContext(Dispatchers.IO) { Sources.connectWithKey(applicationContext) }
-                    connecting = false
-                    if (!ok) { connectFailed = true; wantsConnect = false }   // offline or signed out: back to the question
-                    refresh()
-                }
+        lifecycleScope.launch {
+            val now = readGranted() + result
+            granted = now
+            val nothingGiven = ConnectModel.shouldOpenSettings(asked, result)
+            if (Sources.isConnected(this@ConnectActivity)) {
+                permissionMissing = false
+                if (nothingGiven) openHealthConnectSettings() else Sources.onAppOpen(this@ConnectActivity)
+            } else if (ConnectModel.shouldConnect(now)) {
+                permissionMissing = false
+                connect()
+            } else if (askedAll) {
+                permissionMissing = true
+                if (offer) wantsConnect = ConnectModel.wantsConnectAfter(now, wantsConnect)   // denied: back to the question
+            } else if (nothingGiven) {
+                openHealthConnectSettings()
             }
-        } else {
-            permissionMissing = true
-            wantsConnect = ConnectModel.wantsConnectAfter(result, wantsConnect)   // denied: back to the question
+            refresh()
         }
-        refresh()
+    }
+
+    private fun connect() {
+        connecting = true
+        connectFailed = false
+        if (offer) reviewing = true
+        lifecycleScope.launch {
+            val ok = withContext(Dispatchers.IO) { Sources.connectWithKey(applicationContext) }
+            connecting = false
+            if (!ok) { connectFailed = true; wantsConnect = false }   // offline or signed out: back to the question
+            refresh()
+        }
     }
 
     private fun openPlayStore() {
@@ -197,7 +241,7 @@ class ConnectActivity : ComponentActivity() {
             }
         }
         val step = ConnectModel.step(availability, connected, granted)
-        val offerScreen = if (offer) ConnectModel.offerScreen(step, wantsConnect) else OfferScreen.STEPS
+        val offerScreen = if (offer) ConnectModel.offerScreen(if (reviewing) ConnectStep.INTRO else step, wantsConnect) else OfferScreen.STEPS
         if (offerScreen != OfferScreen.STEPS) {
             Column(
                 Modifier.fillMaxSize().background(Paleta.fondo).systemBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 16.dp),
@@ -218,22 +262,12 @@ class ConnectActivity : ComponentActivity() {
                     Body(stringResource(R.string.fuentes_instalar_texto))
                     Primary(stringResource(R.string.fuentes_instalar)) { openPlayStore() }
                 }
-                ConnectStep.INTRO -> Intro()
-                ConnectStep.NEEDS_BACKGROUND -> {
-                    Card {
-                        Text(stringResource(R.string.fuentes_bg_titulo), color = Paleta.tinta, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-                        Body(stringResource(R.string.fuentes_bg_texto))
-                        Primary(stringResource(R.string.fuentes_bg_boton)) { openHealthConnectSettings() }
-                    }
-                    Status()
-                    PermissionList()
-                }
-                ConnectStep.CONNECTED -> {
-                    Status()
-                    PermissionList()
+                ConnectStep.INTRO, ConnectStep.NEEDS_BACKGROUND, ConnectStep.CONNECTED -> {
+                    Checklist(step)
+                    if (step != ConnectStep.INTRO) Status()
+                    Help()
                 }
             }
-            if (step == ConnectStep.INTRO || step == ConnectStep.NEEDS_BACKGROUND || step == ConnectStep.CONNECTED) Help()
             if (offer && step == ConnectStep.INTRO) {
                 TextButton(onClick = { wantsConnect = false }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.fuentes_ahora_no), color = Paleta.tinta2) }
             }
@@ -264,23 +298,6 @@ class ConnectActivity : ComponentActivity() {
     }
 
     @Composable
-    private fun Intro() {
-        Body(stringResource(R.string.fuentes_intro))
-        Card {
-            Text(stringResource(R.string.fuentes_leemos_t), color = Paleta.tinta, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-            Body("•  " + stringResource(R.string.fuentes_leemos_1))
-            Body("•  " + stringResource(R.string.fuentes_leemos_2))
-            Body("•  " + stringResource(R.string.fuentes_leemos_3))
-            Body("•  " + stringResource(R.string.fuentes_leemos_4))
-            Body(stringResource(R.string.fuentes_leemos_solo))
-        }
-        if (permissionMissing) Text(stringResource(R.string.fuentes_permiso_falta), color = Paleta.error, fontSize = 15.sp)
-        if (connectFailed) Text(stringResource(R.string.fuentes_err_conectar), color = Paleta.error, fontSize = 15.sp)
-        if (connecting) Body(stringResource(R.string.fuentes_conectando))
-        else Primary(stringResource(R.string.fuentes_conectar)) { requestPermissions.launch(Permissions.ALL) }
-    }
-
-    @Composable
     private fun Status() {
         val now = Instant.now()
         val s = snapshot
@@ -298,18 +315,90 @@ class ConnectActivity : ComponentActivity() {
         }
     }
 
-    /** Each group with a check or its own «Give permission» button; all are recommended, none blocks. */
+    /** «Give all», one row per permission group, and «Done». Nothing is all or nothing: what was given works. */
     @Composable
-    private fun PermissionList() = Card {
-        Text(stringResource(R.string.fuentes_permisos_t), color = Paleta.tinta, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-        Body(stringResource(R.string.fuentes_permisos_texto))
-        for (group in PermissionGroup.entries) {
-            val missing = group.missing(granted)
-            Row(Modifier.fillMaxWidth().height(48.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(groupName(group)), color = Paleta.tinta, fontSize = 15.sp)
-                if (missing.isEmpty()) Text("✓", color = Paleta.acento, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                else TextButton(onClick = { askFor(missing) }) { Text(stringResource(R.string.fuentes_dar_permiso), color = Paleta.acento) }
+    private fun Checklist(step: ConnectStep) {
+        Body(stringResource(R.string.fuentes_elige))
+        if (permissionMissing) Text(stringResource(R.string.fuentes_permiso_falta), color = Paleta.error, fontSize = 15.sp)
+        if (connectFailed) Text(stringResource(R.string.fuentes_err_conectar), color = Paleta.error, fontSize = 15.sp)
+        val top = ConnectModel.topButton(connected, granted)
+        val label = when {
+            connecting -> R.string.fuentes_conectando
+            top == TopButton.GIVE_ALL -> R.string.fuentes_dar_todos
+            top == TopButton.CONNECT -> R.string.fuentes_conectar
+            else -> R.string.fuentes_ya_todos
+        }
+        Primary(stringResource(label), enabled = !connecting && top != TopButton.ALL_GIVEN) {
+            if (top == TopButton.CONNECT) connect() else ask(Permissions.ALL - granted, all = true)
+        }
+        Text(stringResource(R.string.fuentes_recomendado), Modifier.fillMaxWidth(), color = Paleta.tinta2, fontSize = 13.sp, textAlign = TextAlign.Center)
+        Column(Modifier.fillMaxWidth()) {
+            for (group in PermissionGroup.entries) {
+                HorizontalDivider(color = Paleta.tinta2.copy(alpha = 0.2f))
+                ChecklistRow(group)
             }
+        }
+        if (step == ConnectStep.INTRO) Text(stringResource(R.string.fuentes_leemos_solo), color = Paleta.tinta2, fontSize = 13.sp)
+        else {
+            OutlinedButton(onClick = { if (offer && step == ConnectStep.CONNECTED) reviewing = false else finish() }, Modifier.fillMaxWidth().height(48.dp)) {
+                Text(stringResource(R.string.fuentes_hecho), color = Paleta.tinta, fontSize = 15.sp)
+            }
+            Text(stringResource(R.string.fuentes_cambiar), Modifier.fillMaxWidth(), color = Paleta.tinta2, fontSize = 13.sp, textAlign = TextAlign.Center)
+        }
+    }
+
+    /** Same height in every state: the second line always takes two lines and the button keeps its place when hidden. */
+    @Composable
+    private fun ChecklistRow(group: PermissionGroup) {
+        val state = PermissionChecklist.rowState(group, granted, testRead)
+        val given = state.mark != RowMark.NOT_GIVEN
+        Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Mark(state.mark)
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(groupName(group)), color = Paleta.tinta, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                Text(
+                    if (given) resultText(group, state) else stringResource(groupWhy(group)),
+                    color = if (state.mark.isFound) Paleta.acento else Paleta.tinta2,
+                    fontSize = 13.sp, lineHeight = 17.sp, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                )
+            }
+            OutlinedButton(
+                onClick = { ask(group.missing(granted)) },
+                enabled = !given,
+                border = BorderStroke(1.dp, Paleta.acento),
+                contentPadding = PaddingValues(horizontal = 12.dp),
+                modifier = if (given) Modifier.alpha(0f).clearAndSetSemantics {} else Modifier,
+            ) { Text(stringResource(R.string.fuentes_dar_permiso), color = Paleta.acento, fontSize = 13.sp) }
+        }
+    }
+
+    @Composable
+    private fun Mark(mark: RowMark) {
+        val done = mark.isFound
+        val shape = if (done) Modifier.background(Paleta.acento, CircleShape) else Modifier.border(2.dp, Paleta.tinta2, CircleShape)
+        Box(Modifier.size(30.dp).then(shape), contentAlignment = Alignment.Center) {
+            val sign = when (mark) {
+                RowMark.FOUND, RowMark.FOUND_RESTING -> "✓"
+                RowMark.NO_DATA, RowMark.NOT_SHARED -> "–"
+                RowMark.NOT_GIVEN, RowMark.READING -> ""
+            }
+            Text(sign, color = if (done) Paleta.sobreAcento else Paleta.tinta2, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        }
+    }
+
+    @Composable
+    private fun resultText(group: PermissionGroup, state: RowState): String = when (state.mark) {
+        RowMark.NOT_GIVEN -> ""
+        RowMark.READING -> stringResource(R.string.fuentes_revisando)
+        RowMark.NO_DATA -> stringResource(R.string.fuentes_sin_datos)
+        RowMark.NOT_SHARED -> stringResource(R.string.fuentes_no_comparte)
+        RowMark.FOUND_RESTING -> pluralStringResource(R.plurals.fuentes_hay_reposo, state.count, state.count)
+        RowMark.FOUND -> when (group) {
+            PermissionGroup.WORKOUTS -> pluralStringResource(R.plurals.fuentes_hay_entrenos, state.count, state.count)
+            PermissionGroup.HEART_RATE -> pluralStringResource(R.plurals.fuentes_hay_pulso, state.total, state.count, state.total)
+            PermissionGroup.SLEEP -> pluralStringResource(R.plurals.fuentes_hay_noches, state.count, state.count)
+            PermissionGroup.HRV -> pluralStringResource(R.plurals.fuentes_hay_hrv, state.count, state.count)
+            PermissionGroup.BACKGROUND -> stringResource(R.string.fuentes_activado)
         }
     }
 
@@ -318,6 +407,15 @@ class ConnectActivity : ComponentActivity() {
         PermissionGroup.HEART_RATE -> R.string.fuentes_grupo_pulso
         PermissionGroup.SLEEP -> R.string.fuentes_grupo_sueno
         PermissionGroup.HRV -> R.string.fuentes_grupo_hrv
+        PermissionGroup.BACKGROUND -> R.string.fuentes_grupo_fondo
+    }
+
+    private fun groupWhy(group: PermissionGroup): Int = when (group) {
+        PermissionGroup.WORKOUTS -> R.string.fuentes_porque_entrenos
+        PermissionGroup.HEART_RATE -> R.string.fuentes_porque_pulso
+        PermissionGroup.SLEEP -> R.string.fuentes_porque_sueno
+        PermissionGroup.HRV -> R.string.fuentes_porque_hrv
+        PermissionGroup.BACKGROUND -> R.string.fuentes_porque_fondo
     }
 
     /** «Your workouts do not show up?»: closed by default. */
@@ -377,8 +475,9 @@ class ConnectActivity : ComponentActivity() {
     private fun Body(text: String) = Text(text, color = Paleta.tinta2, fontSize = 15.sp)
 
     @Composable
-    private fun Primary(text: String, onClick: () -> Unit) = Button(
+    private fun Primary(text: String, enabled: Boolean = true, onClick: () -> Unit) = Button(
         onClick = onClick,
+        enabled = enabled,
         modifier = Modifier.fillMaxWidth().height(52.dp),
         colors = ButtonDefaults.buttonColors(containerColor = Paleta.acento, contentColor = Paleta.sobreAcento),
     ) { Text(text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold) }

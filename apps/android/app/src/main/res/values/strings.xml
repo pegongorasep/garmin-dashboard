@@ -96,19 +96,47 @@
 
     <!-- Connect your watch (F4b) -->
     <string name="fuentes_titulo">Conecta tu reloj</string>
-    <string name="fuentes_intro">Ahí la Llevas puede traer tus entrenos y tu sueño del reloj sin que hagas nada. Los lee de Health Connect, donde tu reloj (Garmin, Samsung, Pixel Watch…) los deja.</string>
-    <string name="fuentes_leemos_t">Qué leemos</string>
-    <string name="fuentes_leemos_1">Tus entrenos: correr, caminar y otros</string>
-    <string name="fuentes_leemos_2">La distancia de cada entreno</string>
-    <string name="fuentes_leemos_3">Tu frecuencia cardiaca, también en reposo</string>
-    <string name="fuentes_leemos_4">Tus horas y etapas de sueño, y tu HRV</string>
-    <string name="fuentes_permisos_t">Permisos</string>
-    <string name="fuentes_permisos_texto">Lo mejor es dar todos. Con los que des, con esos trabajamos.</string>
     <string name="fuentes_dar_permiso">Dar permiso</string>
-    <string name="fuentes_grupo_entrenos">Entrenos</string>
-    <string name="fuentes_grupo_pulso">Frecuencia cardiaca</string>
+    <string name="fuentes_elige">Elige qué puede leer la app. Entre más le des, más te puede decir.</string>
+    <string name="fuentes_dar_todos">Dar todos los permisos</string>
+    <string name="fuentes_ya_todos">Ya diste todos los permisos</string>
+    <string name="fuentes_recomendado">Recomendado. También puedes ir uno por uno.</string>
+    <string name="fuentes_grupo_entrenos">Entrenamientos</string>
+    <string name="fuentes_grupo_pulso">Pulso</string>
     <string name="fuentes_grupo_sueno">Sueño</string>
     <string name="fuentes_grupo_hrv">HRV</string>
+    <string name="fuentes_grupo_fondo">Con la app cerrada</string>
+    <string name="fuentes_porque_entrenos">Tus corridas, caminatas y gimnasio llegan solas.</string>
+    <string name="fuentes_porque_pulso">Para tus zonas y qué tan fuerte entrenaste.</string>
+    <string name="fuentes_porque_sueno">Cuántas horas dormiste.</string>
+    <string name="fuentes_porque_hrv">Si descansaste bien, contra tu normal.</string>
+    <string name="fuentes_porque_fondo">Para que llegue todo sin abrir la app.</string>
+    <string name="fuentes_activado">Activado</string>
+    <string name="fuentes_revisando">Revisando…</string>
+    <string name="fuentes_sin_datos">Aún no llegan datos</string>
+    <string name="fuentes_no_comparte">Tu reloj no comparte este dato</string>
+    <string name="fuentes_hecho">Listo</string>
+    <string name="fuentes_cambiar">Lo puedes cambiar cuando quieras en Ajustes › Conecta tu reloj.</string>
+    <plurals name="fuentes_hay_entrenos">
+        <item quantity="one">Encontramos %1$d entreno de los últimos 30 días</item>
+        <item quantity="other">Encontramos %1$d entrenos de los últimos 30 días</item>
+    </plurals>
+    <plurals name="fuentes_hay_pulso">
+        <item quantity="one">Pulso en %1$d de %2$d entreno</item>
+        <item quantity="other">Pulso en %1$d de %2$d entrenos</item>
+    </plurals>
+    <plurals name="fuentes_hay_reposo">
+        <item quantity="one">Pulso en reposo de %1$d día</item>
+        <item quantity="other">Pulso en reposo de %1$d días</item>
+    </plurals>
+    <plurals name="fuentes_hay_noches">
+        <item quantity="one">Llegó %1$d noche</item>
+        <item quantity="other">Llegaron %1$d noches</item>
+    </plurals>
+    <plurals name="fuentes_hay_hrv">
+        <item quantity="one">Llegaron mediciones de %1$d noche</item>
+        <item quantity="other">Llegaron mediciones de %1$d noches</item>
+    </plurals>
     <string name="fuentes_leemos_solo">Los entrenos, solo desde que conectas; el sueño y el HRV, también los últimos 30 días. Nada más: ni pasos, ni ubicación. Lo mejor es dar todos los permisos.</string>
     <string name="fuentes_conectar">Conectar</string>
     <string name="fuentes_pregunta_t">¿Tienes un reloj inteligente?</string>
@@ -125,9 +153,6 @@
     <string name="fuentes_sin_soporte">Este teléfono no tiene Health Connect, así que aquí no se puede conectar un reloj.</string>
     <string name="fuentes_instalar_texto">Para conectar tu reloj necesitas Health Connect, de Google. Instálalo o actualízalo desde Google Play.</string>
     <string name="fuentes_instalar">Abrir Google Play</string>
-    <string name="fuentes_bg_titulo">Falta un paso</string>
-    <string name="fuentes_bg_texto">Activa “Leer datos en segundo plano” para que tus entrenos lleguen solos, aunque no abras la app. En Health Connect, entra a Ahí la Llevas y enciende esa opción.</string>
-    <string name="fuentes_bg_boton">Abrir los ajustes de Health Connect</string>
     <string name="fuentes_estado_t">Conectado</string>
     <string name="fuentes_desde">Conectado desde %1$s</string>
     <string name="fuentes_ultima">Última revisión: %1$s</string>
