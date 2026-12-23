@@ -208,3 +208,23 @@ def test_disable_calls_github(ctx):
     app.jwt_app = lambda: "jwt"
     app.deshabilitar(55, "amigo/garmin-prueba")
     assert seen[-1] == ("PUT", "/repos/amigo/garmin-prueba/actions/workflows/deploy.yml/disable")
+
+
+def test_the_engine_repo_is_never_a_copy_to_delete(ctx):
+    """The owner's tube lived in the repo that holds all the code: no reminder and no guide may point at it."""
+    uid, cl, key = connected(ctx)
+    with ctx.sesiones() as db:
+        u = db.get(Usuario, uid)
+        u.repo = "PeGongoraSep/garmin-dashboard"
+        db.commit()
+    phone(cl, key)
+    assert row(ctx, uid) is None
+    assert reminder(cl) is None
+    assert "garmin-dashboard" not in cl.get("/copia-github").text
+    with ctx.sesiones() as db:   # a release stored before this rule existed
+        u = db.get(Usuario, uid)
+        u.former_repo, u.former_repo_id, u.tube_released_at = "pegongorasep/garmin-dashboard", 777, NOW
+        db.commit()
+    assert reminder(cl) is None
+    assert "garmin-dashboard" not in cl.get("/copia-github").text
+    assert row(ctx, uid) is None

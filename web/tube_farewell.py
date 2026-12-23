@@ -46,6 +46,12 @@ def _disable_workflow(app, installation_id: int | None, repo: str | None) -> Non
         log.warning("could not disable the workflow: %s", getattr(error, "status", type(error).__name__))
 
 
+def _is_engine(repo: str | None) -> bool:
+    """The repo that holds all the code (the owner's tube lived there): it must never be offered as a copy to delete."""
+    from . import tubo
+    return bool(repo) and repo.lower() == tubo.WORKFLOW.split("/.github/")[0].lower()
+
+
 def release(request: Request, db: Session, user: Usuario) -> None:
     """A good upload from the phone arrived: drop the tube connection (stored data stays). Idempotent; never raises."""
     from . import ajustes_web
@@ -57,7 +63,7 @@ def release(request: Request, db: Session, user: Usuario) -> None:
         _disable_workflow(request.app, installation_id, repo)
         user = db.get(Usuario, user_id)
         ajustes_web.desconectar_garmin(db, user, DESCRIPTION)
-        if repo_id:
+        if repo_id and not _is_engine(repo):
             user.former_repo, user.former_repo_id, user.tube_released_at = repo, repo_id, _now(request)
             user.tube_retry_at = user.tube_reminder_hidden_until = None
         db.commit()
@@ -92,7 +98,7 @@ def state(db: Session, user: Usuario, now: datetime) -> Usuario | None:
     if user.tube_released_at is None:
         return None
     last_sign = max(user.tube_released_at, user.tube_retry_at or user.tube_released_at)
-    if _naive(now) - last_sign >= ALIVE_WINDOW:
+    if _naive(now) - last_sign >= ALIVE_WINDOW or _is_engine(user.former_repo):
         forget(db, user.id)
         db.commit()
         return None
