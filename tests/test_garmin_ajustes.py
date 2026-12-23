@@ -27,7 +27,7 @@ def test_estado_con_app_y_sin_app(ctx, gh):
         db.add(Subida(usuario_id=uid, ok=True))
         db.commit()
     h = cl.get("/ajustes").text          # conectado con el código viejo: sin instalación
-    assert "Autoriza una vez" in h and "/conectar/github?para=ajustes" in h and "Desconectar Garmin" not in h
+    assert "Autoriza una vez" in h and "/conectar/github?para=ajustes" in h and "Desconectar Garmin" in h   # anyone connected can leave the tube
     assert "última descarga hace un momento" in h
     with ctx.sesiones() as db:
         db.get(Usuario, uid).gh_instalacion = 55
@@ -37,11 +37,11 @@ def test_estado_con_app_y_sin_app(ctx, gh):
     assert "Autoriza una vez" not in h
 
 
-def test_sin_variables_de_la_app_no_hay_botones(ctx):
+def test_sin_variables_de_la_app_solo_se_puede_desconectar(ctx):
     cl, uid = sesion(ctx)
     con_ajustes(ctx, uid)
     h = cl.get("/ajustes").text
-    assert "Autoriza una vez" not in h and "Desconectar Garmin" not in h and "Conectado" in h
+    assert "Autoriza una vez" not in h and "Desconectar Garmin" in h and "Conectado" in h
 
 
 def test_desconectar_deja_datos_y_registro(ctx, gh):

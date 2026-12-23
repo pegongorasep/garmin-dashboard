@@ -44,6 +44,7 @@ def main(argv=None, settings=None, motor=None) -> int:
     p = sub.add_parser("diagnostico-fuentes", help="imprime los últimos diagnósticos que subió la app de una cuenta (Health Connect / Apple Salud)")
     p.add_argument("correo")
     sub.add_parser("premios-reporte", help="cuántas personas alcanzarían cada premio de baile por zona con sus km de hoy (anónimo; no escribe nada)")
+    sub.add_parser("tubo-reporte", help="how many people still use the Garmin tube (counts only; writes nothing)")
     sub.add_parser("grupos-reporte", help="groups by member count and groups with a trip on the long routes (vuelta, vuelta_holanda) with their km; counts only, no names or ids (read-only)")
     sub.add_parser("demo-reiniciar", help="rebuilds the store reviewers' demo world relative to today (REVISOR_CORREO must be set); prints only counts")
     sub.add_parser("limpiar-cuentas", help="borra las cuentas que nunca entraron (sin verificar, de más de 24 h); imprime cuántas")
@@ -107,6 +108,9 @@ def main(argv=None, settings=None, motor=None) -> int:
         elif args.cmd == "premios-reporte":
             from . import premios
             print(premios.reporte(db))
+        elif args.cmd == "tubo-reporte":
+            from .modelos import ahora
+            print(tubo.report(db, ahora()))
         elif args.cmd == "grupos-reporte":
             from . import viaje_grupo
             print(viaje_grupo.reporte(db))

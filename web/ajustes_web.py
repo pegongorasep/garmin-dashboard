@@ -83,7 +83,7 @@ def contexto_ajustes(db, atleta: Usuario, usuario: Usuario, crudo: dict, valores
     return {"atleta": atleta, "pref": prefijo(usuario, atleta), "v": valores or valores_form(crudo, atleta), "zonas":
             sorted(set(ZONAS) | {(crudo.get("perfil") or {}).get("zona_horaria", ZONA_DEFAULT)}),
             "sensores": SENSORES, "errores": {}, "error": None,
-            "letra_fila": atleta.id == usuario.id, "unidad_fila": atleta.id == usuario.id and unidades_web.UNITS_SETTING_VISIBLE, "unidad_cuenta": unidades_web.de_cuenta(atleta), **extra}
+            "letra_fila": atleta.id == usuario.id, "unidad_fila": atleta.id == usuario.id, "unidad_cuenta": unidades_web.de_cuenta(atleta), **extra}
 
 
 def campo_del_error(mensaje: str):
@@ -132,7 +132,8 @@ def pantalla_ajustes(request, usuario, db, atleta_id, **extra):
     crudo = crudo_de(db, atleta)
     if crudo is None:
         return render(request, "ajustes_sin_plan.html", atleta=atleta, pref=prefijo(usuario, atleta),
-                      letra_fila=atleta.id == usuario.id, unidad_fila=atleta.id == usuario.id and unidades_web.UNITS_SETTING_VISIBLE, unidad_cuenta=unidades_web.de_cuenta(atleta),
+                      letra_fila=atleta.id == usuario.id, unidad_fila=atleta.id == usuario.id, unidad_cuenta=unidades_web.de_cuenta(atleta),
+                      ok=request.query_params.get("ok"),
                       **garmin_extra(request, db, usuario, atleta), **bloqueos_extra(db, usuario, atleta, request))
     return render(request, "ajustes.html", **contexto_ajustes(db, atleta, usuario, crudo, ok=request.query_params.get("ok"),
                   **garmin_extra(request, db, usuario, atleta), **bloqueos_extra(db, usuario, atleta, request), **extra))

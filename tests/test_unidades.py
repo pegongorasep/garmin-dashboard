@@ -25,14 +25,6 @@ def test_label_and_normalize():
     assert u.label("mi") == "mi" and u.label(None) == "km" and u.normalize("MI ") == "mi"
 
 
-@pytest.mark.parametrize("header,expected", [
-    ("en-US,en;q=0.9", "mi"), ("es-MX,es;q=0.9", "km"), ("en", "km"), ("en-GB", "km"),
-    ("en_US", "mi"), ("en-LR", "mi"), ("my-MM", "mi"), ("", "km"), (None, "km"), ("zh-Hans-US", "mi"),
-])
-def test_unit_from_locale(header, expected):
-    assert u.unit_from_locale(header) == expected
-
-
 def test_ui_distancia_in_data_json():
     from dashboard import ajustes
     from dashboard.construir import ui

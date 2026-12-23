@@ -6,7 +6,6 @@ MI_M = 1609.344
 KM_PER_MI = MI_M / 1000
 UNITS = ("km", "mi")
 DEFAULT = "km"
-MILE_REGIONS = ("US", "LR", "MM")
 
 
 def normalize(u) -> str:
@@ -36,11 +35,3 @@ def pace(s_per_km: float, u) -> float:
 def to_meters(value: float, u) -> float:
     """A distance typed in the person's unit -> meters."""
     return value * _factor(u) * 1000
-
-
-def unit_from_locale(accept_language) -> str:
-    """First language tag of an Accept-Language header: miles only for US, LR, MM regions; no region = km."""
-    first = str(accept_language or "").split(",")[0].split(";")[0].strip().replace("_", "-")
-    parts = first.split("-")
-    region = next((p.upper() for p in parts[1:] if len(p) == 2 and p.isalpha()), "")
-    return "mi" if region in MILE_REGIONS else DEFAULT

@@ -85,6 +85,13 @@
 <p>{{ t("adm.uso.sirve.viaje_grupo", n=r.sirve.viaje_grupo, c=r.sirve.cuentas) }}</p>
 {% endcall %}
 
+{% call tarjeta(t("adm.uso.tubo_t")) %}
+<p><strong>{{ t("adm.uso.tubo.usan", n=tube.using, d=tube.days, c=tube.linked) }}</strong></p>
+<p>{{ t("adm.uso.tubo.celular", n=tube.with_phone) }}</p>
+<p>{{ t("adm.uso.tubo.solo", n=tube.only_tube, a=tube.only_tube_opens) }}</p>
+<p class="pag-s">{{ t("adm.uso.tubo.listo" if tube.using == 0 else "adm.uso.tubo.falta") }}</p>
+{% endcall %}
+
 {% call tarjeta(t("adm.uso.salud_t")) %}
 <p>{{ t("adm.uso.salud.atrasadas", d=3, n=r.salud.atrasadas, c=r.salud.conectados) }}</p>
 <p>{{ t("adm.uso.salud.suscritas", n=r.salud.suscritas) }}</p>

@@ -12,7 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from . import auth, onboarding, permisos, unidades_web, usuario_nombre, usuario_web
+from . import auth, onboarding, permisos, usuario_nombre, usuario_web
 from .deps import actual, formulario, get_db, render
 from .modelos import Ajustes, Consentimiento, FotoPerfil, ahora
 from .privacidad import VERSION_AVISO
@@ -152,8 +152,6 @@ def perfil_post(request: Request, form=Depends(formulario), usuario=Depends(actu
             return pantalla(request, usuario, db, 400, t("perfil.err_usuario_tomado"), valores)
     elif sin_nombre and usuario_nombre.es_de_correo(usuario.usuario, usuario.correo):
         usuario_nombre.asignar(db, usuario, nombre, apellido)   # first time with a name: the email-based handle becomes pedro.gongora
-    if era_primera:
-        unidades_web.fijar_si_falta(usuario, request.headers.get("accept-language"))
     if falta_aviso:
         db.add(Consentimiento(usuario_id=usuario.id, version_aviso=VERSION_AVISO))
         if db.get(Ajustes, usuario.id) is None:

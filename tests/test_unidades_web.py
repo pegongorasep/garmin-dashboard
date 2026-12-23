@@ -1,11 +1,11 @@
-"""Distance unit of the account: set from the region, changed in Settings, part of the cache key and the download."""
+"""Distance unit of the account: km by default, changed in Settings, part of the cache key and the download."""
 import io
 import json
 import zipfile
 
 from ayudas import csrf_de, listo
 from test_web_perfil import enviar, usuario_sin_nombre
-from web import calculo, unidades_web
+from web import calculo
 from web.modelos import Usuario
 
 
@@ -25,32 +25,26 @@ def primera_vez(ctx, idioma):
     return uid, cl
 
 
-def test_region_decide_al_crear_la_cuenta(web_ctx):
-    assert unidad(web_ctx, primera_vez(web_ctx, "en-US,en;q=0.9")[0]) == "mi"
-
-
-def test_es_mx_es_km(web_ctx):
-    assert unidad(web_ctx, primera_vez(web_ctx, "es-MX,es;q=0.9")[0]) == "km"
-
-
-def test_en_a_secas_es_km(web_ctx):
-    assert unidad(web_ctx, primera_vez(web_ctx, "en")[0]) == "km"
+def test_a_new_account_is_in_km_even_on_a_us_english_phone(web_ctx):
+    assert unidad(web_ctx, primera_vez(web_ctx, "en-US,en;q=0.9")[0]) != "mi"
 
 
 def test_cambiar_en_ajustes_y_data_json(web_ctx):
     uid, cl = listo(web_ctx)
     assert cl.get("/data.json").json()["ui"]["distancia"] == "km"
     r = post(cl, "/unidades", unidades="mi")
-    assert r.headers["location"] == "/ajustes" and unidad(web_ctx, uid) == "mi"
+    assert r.headers["location"] == "/ajustes?ok=unidades" and unidad(web_ctx, uid) == "mi"
     assert cl.get("/data.json").json()["ui"]["distancia"] == "mi"   # la caché no sirve la unidad vieja
     post(cl, "/unidades", unidades="furlongs")
     assert unidad(web_ctx, uid) == "mi"
-    assert 'name="unidades"' not in cl.get("/ajustes").text   # row hidden until the site paints miles
+    page = cl.get("/ajustes?ok=unidades").text
+    assert '<option value="mi" selected>' in page and "unidades cambiadas" in page
 
 
-def test_la_fila_aparece_si_se_enciende(web_ctx, monkeypatch):
-    monkeypatch.setattr(unidades_web, "UNITS_SETTING_VISIBLE", True)
+def test_the_selector_shows_with_and_without_a_plan(web_ctx):
     uid, cl = listo(web_ctx)
+    assert 'name="unidades"' in cl.get("/ajustes").text
+    uid, cl = primera_vez(web_ctx, "es-MX")
     assert 'name="unidades"' in cl.get("/ajustes").text
 
 

@@ -9,13 +9,13 @@ import logging
 import re
 import time
 import zlib
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 
 import httpx
 import jwt
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from dashboard import paquete as paquete_mod
@@ -23,7 +23,8 @@ from dashboard import paquete as paquete_mod
 from . import avisos, cambios, datos, importar, registro
 from .deps import cuerpo, get_db
 from .sources import dedupe
-from .modelos import Ajustes, Cambio, DatoGarmin, Sincronizacion, Subida, Usuario, ahora
+from .sources.standard import SOURCES
+from .modelos import ActividadManual, Ajustes, Cambio, ConexionFuente, DatoGarmin, Sincronizacion, Subida, UsoDiario, Usuario, ahora
 
 log = logging.getLogger("web.tubo")
 ISSUER = "https://token.actions.githubusercontent.com"
@@ -120,6 +121,33 @@ def con_reloj(db: Session, ids) -> set[int]:
 def ultima_subida(db: Session, usuario_id: int):
     return db.scalar(select(Subida.fecha).where(Subida.usuario_id == usuario_id, Subida.ok.is_(True))
                      .order_by(Subida.fecha.desc()).limit(1))
+
+
+USE_DAYS = 14   # a tube counts as «in use» when it uploaded in this window
+
+
+def usage(db: Session, now: datetime) -> dict:
+    """How many people still depend on the tube (counts only): the signal to delete it is `using` == 0. Test, deleted and merged accounts do not count."""
+    if now.tzinfo is not None:
+        now = now.astimezone(timezone.utc).replace(tzinfo=None)   # the tables keep naive UTC
+    since = now - timedelta(days=USE_DAYS)
+    linked = {u.id for u in db.scalars(select(Usuario).where(Usuario.borrado.is_(None), Usuario.fusionada_en.is_(None), Usuario.repo_id.is_not(None)))
+              if not u.correo.lower().partition("@")[2].endswith(".test")}
+    last = {u: f for u, f in db.execute(select(Subida.usuario_id, func.max(Subida.fecha)).where(Subida.ok.is_(True)).group_by(Subida.usuario_id)) if u in linked}
+    using = {u for u, f in last.items() if f >= since}
+    phone = set(db.scalars(select(ConexionFuente.usuario_id).where(ConexionFuente.revoked_at.is_(None), ConexionFuente.last_used_at >= since)))
+    phone |= set(db.scalars(select(ActividadManual.usuario_id).where(ActividadManual.origen.in_(SOURCES), ActividadManual.creada >= since)))
+    opens = set(db.scalars(select(UsoDiario.usuario_id).where(UsoDiario.evento == "abrir", UsoDiario.dia >= since.date())))
+    return {"days": USE_DAYS, "linked": len(linked), "using": len(using), "with_phone": len(using & phone),
+            "only_tube": len(using - phone), "only_tube_opens": len((using - phone) & opens)}
+
+
+def report(db: Session, now: datetime) -> str:
+    """The same counts as text, for `web.cli tubo-reporte`."""
+    r = usage(db, now)
+    return "\n".join([f"tubo conectado: {r['linked']}", f"subieron algo en {r['days']} días: {r['using']}", f"  ya tienen también el celular: {r['with_phone']}",
+                      f"  dependen solo del tubo: {r['only_tube']} (abren la app: {r['only_tube_opens']})",
+                      "se puede borrar: " + ("sí" if r["using"] == 0 else "no")])
 
 
 def instrucciones_de(db: Session, u: Usuario) -> dict:
