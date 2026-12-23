@@ -7,7 +7,7 @@ enum HealthKitSourceError: Error { case noAnchor }
 /// HealthKit as an `HkGateway` (port of Android `HealthConnectSource`). Anchored queries are the changes token: they only return
 /// what was added or deleted after the anchors, so the first token («now») means no history. Reads never leave the phone except
 /// through `SourceSync` (the standard upload).
-final class HealthKitSource: HkGateway, @unchecked Sendable {
+final class HealthKitSource: HkGateway, SleepGateway, @unchecked Sendable {
     static let pageLimit = 500
     private let store = HKHealthStore()
     private let defaults: DefaultsSyncStore
@@ -31,10 +31,37 @@ final class HealthKitSource: HkGateway, @unchecked Sendable {
     }
 
     /// What the connect screen asks the system for (read only).
-    static var readTypes: Set<HKObjectType> { Set(sampleTypes(for: Set(HkKind.allCases))) }
+    static var readTypes: Set<HKObjectType> { Set(sampleTypes(for: Set(HkKind.allCases))).union(sleepTypes) }
+
+    // Sleep and HRV stay out of `HkKind`: they have no anchors and sync apart from the workouts.
+    private static let sleep = HKCategoryType(.sleepAnalysis)
+    private static let hrv = HKQuantityType(.heartRateVariabilitySDNN)
+    static var sleepTypes: Set<HKObjectType> { [sleep, hrv] }
 
     func requestAuthorization() async throws {
         try await store.requestAuthorization(toShare: [], read: Self.readTypes)
+    }
+
+    /// For people who connected before sleep was read, or who want to decide on it later.
+    func requestSleepAuthorization() async throws {
+        try await store.requestAuthorization(toShare: [], read: Self.sleepTypes)
+    }
+
+    // MARK: SleepGateway
+
+    func sleepSamples(from: Date, to: Date) async throws -> [RawSleep] {
+        try await query(Self.sleep, window: (from, to), strict: false).compactMap { $0 as? HKCategorySample }
+            .map { RawSleep(value: $0.value, start: $0.startDate, end: $0.endDate, app: $0.sourceRevision.source.bundleIdentifier) }
+    }
+
+    func hrvSamples(from: Date, to: Date) async throws -> [HrvSample] {
+        try await query(Self.hrv, window: (from, to), strict: false).compactMap { $0 as? HKQuantitySample }
+            .map { HrvSample(time: $0.startDate, ms: $0.quantity.doubleValue(for: .secondUnit(with: .milli))) }
+    }
+
+    func shouldAskSleep() async -> Bool {
+        guard available() else { return false }
+        return (try? await store.statusForAuthorizationRequest(toShare: [], read: Self.sleepTypes)) == .shouldRequest
     }
 
     // MARK: HkGateway
@@ -190,11 +217,11 @@ final class HealthKitSource: HkGateway, @unchecked Sendable {
 
     private var observers: [HKObserverQuery] = []
 
-    /// Wakes the app when a workout or a resting heart rate arrives (call at every launch while connected).
+    /// Wakes the app when a workout, a resting heart rate or a night of sleep arrives (call at every launch while connected).
     /// `onChange` must call the completion handler when its run ends.
     func startObserving(onChange: @escaping (@escaping () -> Void) -> Void) {
         stopObserving()
-        let watched: [(HKSampleType, HKUpdateFrequency)] = [(Self.workout, .immediate), (Self.restingHeartRate, .hourly)]
+        let watched: [(HKSampleType, HKUpdateFrequency)] = [(Self.workout, .immediate), (Self.restingHeartRate, .hourly), (Self.sleep, .hourly)]
         for (type, frequency) in watched {
             let q = HKObserverQuery(sampleType: type, predicate: nil) { _, completion, error in
                 if error != nil { completion(); return }
@@ -211,7 +238,7 @@ final class HealthKitSource: HkGateway, @unchecked Sendable {
     func stopObserving() {
         observers.forEach { store.stop($0) }
         observers = []
-        for type in [Self.workout as HKSampleType, Self.restingHeartRate] { store.disableBackgroundDelivery(for: type) { _, _ in } }
+        for type in [Self.workout as HKSampleType, Self.restingHeartRate, Self.sleep] { store.disableBackgroundDelivery(for: type) { _, _ in } }
         defaults.backgroundDelivery = false
     }
 }

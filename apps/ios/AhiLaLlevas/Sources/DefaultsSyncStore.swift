@@ -28,6 +28,8 @@ final class DefaultsSyncStore: SyncStore {
     /// The first-start watch offer was shown for this account. Not part of the sync state: survives a plain disconnect.
     var offered: Bool { get { d.bool(forKey: key("offered")) } set { d.set(newValue, forKey: key("offered")) } }
 
+    var sleepSent: Bool { get { d.bool(forKey: key("sleepSent")) } set { d.set(newValue, forKey: key("sleepSent")) } }
+
     /// True once `enableBackgroundDelivery` succeeded (diagnostic).
     var backgroundDelivery: Bool { get { d.bool(forKey: key("backgroundDelivery")) } set { d.set(newValue, forKey: key("backgroundDelivery")) } }
 }

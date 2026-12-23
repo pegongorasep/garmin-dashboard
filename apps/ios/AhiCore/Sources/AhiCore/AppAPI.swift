@@ -108,6 +108,12 @@ public struct AppAPI {
                     headers: connection.map { [Self.connectionHeader: $0] } ?? [:])
     }
 
+    /// Sleep intervals and HRV samples (`POST /api/app/sueno`, docs/PLAN_SUENO.md); same session and connection key.
+    public func sleepRequest(body: Data, connection: String? = nil) -> HttpRequest {
+        HttpRequest(method: "POST", url: base + "/api/app/sueno", body: body,
+                    headers: connection.map { [Self.connectionHeader: $0] } ?? [:])
+    }
+
     public static let connectionHeader = "X-Ahi-Conexion"
 
     /// Creates the key of this account's Health connection (`POST /api/app/conexion`; returned once, the server keeps its hash).
@@ -220,6 +226,12 @@ public struct AppAPI {
     public func uploadActivities(_ body: [String: Any], connection: String? = nil) async -> UploadResult {
         guard let data = try? JSONSerialization.data(withJSONObject: body) else { return .rejected("cuerpo") }
         do { return Self.interpretUpload(try await transport.send(activitiesRequest(body: data, connection: connection))) } catch { return .retry("red") }
+    }
+
+    /// Uploads sleep and HRV; answered and classified like an activity batch.
+    public func uploadSleep(_ body: [String: Any], connection: String? = nil) async -> UploadResult {
+        guard let data = try? JSONSerialization.data(withJSONObject: body) else { return .rejected("cuerpo") }
+        do { return Self.interpretUpload(try await transport.send(sleepRequest(body: data, connection: connection))) } catch { return .retry("red") }
     }
 
     /// The new connection key; anything but a 2xx with a key is not a connection (offline, signed out...).

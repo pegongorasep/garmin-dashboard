@@ -1,5 +1,5 @@
 "NSCameraUsageDescription" = "To take a photo for your profile or your group chat.";
-"NSHealthShareUsageDescription" = "Ahí la Llevas reads your workouts (runs, walks and more), their distance and heart rate, and your resting heart rate from Apple Health, only from the moment you connect, to show them in your training.";
-"NSHealthUpdateUsageDescription" = "Ahí la Llevas does not save anything to Apple Health; it only reads your workouts.";
+"NSHealthShareUsageDescription" = "Ahí la Llevas reads your workouts (runs, walks and more), their distance and heart rate, your resting heart rate, sleep and heart rate variability (HRV) from Apple Health, to show them in your training. Workouts only from the moment you connect; sleep and HRV also from the last 30 days.";
+"NSHealthUpdateUsageDescription" = "Ahí la Llevas does not save anything to Apple Health; it only reads your workouts, sleep and heart rate data.";
 "NSLocationWhenInUseUsageDescription" = "Ahí la Llevas uses your precise location while you are out, to measure distance and draw your path on the map.";
 "NSLocationAlwaysAndWhenInUseUsageDescription" = "Ahí la Llevas uses your precise location while you are out, even with the screen off, to measure distance and draw your path. It does not use it when no outing is in progress.";

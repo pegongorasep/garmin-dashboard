@@ -33,6 +33,7 @@ final class FakeStore: SyncStore {
     var origins: [String] = []
     var connectionKey: String?
     var offered = false
+    var sleepSent = false
 }
 
 final class FakeHk: HkGateway {

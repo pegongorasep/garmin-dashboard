@@ -10,7 +10,8 @@ public struct DeviceInfo: Equatable {
 /// The diagnostic that goes with each batch: scalars and short lists of text only, nothing personal
 /// (web/sources/standard.py `diagnostic`).
 public enum Diagnostics {
-    public static func build(device: DeviceInfo, kinds: Set<HkKind>, background: Bool, activities: [StdActivity], lastError: String?) -> [String: Any] {
+    public static func build(device: DeviceInfo, kinds: Set<HkKind>, background: Bool, activities: [StdActivity], lastError: String?,
+                             extra: [String: Any] = [:]) -> [String: Any] {
         var d: [String: Any] = [:]
         d["app"] = device.appVersion
         d["ios"] = device.os
@@ -30,6 +31,7 @@ public enum Diagnostics {
         }
         d["actividades"] = activities.count
         if let e = lastError { d["error"] = String(e.prefix(80)) }
+        d.merge(extra) { current, _ in current }
         return d
     }
 }

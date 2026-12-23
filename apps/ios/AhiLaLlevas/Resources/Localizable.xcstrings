@@ -7,6 +7,166 @@
     "Ahí la Llevas" : {
 
     },
+    "connect.reads.4" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your sleep and HRV"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu sueño y tu HRV"
+          }
+        }
+      }
+    },
+    "connect.perms.title" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Permissions"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Permisos"
+          }
+        }
+      }
+    },
+    "connect.perms.workouts" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Workouts"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entrenos"
+          }
+        }
+      }
+    },
+    "connect.perms.heart" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Heart rate"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Frecuencia cardiaca"
+          }
+        }
+      }
+    },
+    "connect.perms.sleep" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sleep"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sueño"
+          }
+        }
+      }
+    },
+    "connect.perms.hrv" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "HRV"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "HRV"
+          }
+        }
+      }
+    },
+    "connect.perms.all" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "We recommend allowing everything. If something is missing, we use the rest."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Te recomendamos dar permiso a todo. Si falta alguno, usamos lo demás."
+          }
+        }
+      }
+    },
+    "connect.perms.ask" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Allow sleep and HRV"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dar permiso de sueño y HRV"
+          }
+        }
+      }
+    },
+    "connect.perms.where" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "To change a permission: Health › your picture › Apps › Ahí la Llevas."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para cambiar un permiso: Salud › tu foto › Apps › Ahí la Llevas."
+          }
+        }
+      }
+    },
+    "connect.perms.open" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Health"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir Salud"
+          }
+        }
+      }
+    },
     "connect.question.title" : {
       "localizations" : {
         "en" : {
@@ -684,13 +844,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Only from the moment you connect: we do not read your history. Nothing else: no steps, no sleep, no location."
+            "value" : "Workouts: only from the moment you connect. Sleep and HRV: also the last 30 days, to compare you with yourself. Nothing else: no steps, no location."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Solo desde que conectas: no leemos tu historial. Nada más: ni pasos, ni sueño, ni ubicación."
+            "value" : "Entrenos: solo desde que conectas. Sueño y HRV: también los últimos 30 días, para compararte contigo. Nada más: ni pasos ni ubicación."
           }
         }
       }

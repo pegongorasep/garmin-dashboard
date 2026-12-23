@@ -11,6 +11,8 @@ final class ConnectViewModel: ObservableObject {
     @Published var lastError: String?
     @Published var origins: [String] = []
     @Published var busy = false
+    /// The system has not asked about sleep and HRV yet (people who connected with an older version).
+    @Published var askSleep = false
     /// First-start offer: the person said «yes, connect it» (false = the question is showing).
     @Published var wantsConnect = false
     /// The last connect attempt did not go through (denied, offline or signed out).
@@ -25,6 +27,17 @@ final class ConnectViewModel: ObservableObject {
         lastSuccess = Sources.lastSuccess
         lastError = Sources.lastError
         origins = Sources.origins
+        Task { askSleep = await Sources.shouldAskSleep() }
+    }
+
+    func allowSleep() {
+        guard !busy else { return }
+        busy = true
+        Task {
+            await Sources.requestSleepAccess()
+            busy = false
+            refresh()
+        }
     }
 
     func connect(offer: Bool = false) {
@@ -88,7 +101,9 @@ struct ConnectView: View {
                             primary(tr("connect.denied.button")) { openHealth() }
                         }
                         status
-                    case .connected: status
+                    case .connected:
+                        status
+                        permissions
                     }
                     if model.step != .unsupported { help }
                 }
@@ -135,6 +150,7 @@ struct ConnectView: View {
             body2("•  " + tr("connect.reads.1"))
             body2("•  " + tr("connect.reads.2"))
             body2("•  " + tr("connect.reads.3"))
+            body2("•  " + tr("connect.reads.4"))
             body2(tr("connect.reads.only"))
         }
         if model.connectFailed { Text(tr("connect.fail")).font(.system(size: 15)).foregroundStyle(p.error) }
@@ -158,6 +174,29 @@ struct ConnectView: View {
                     .overlay(RoundedRectangle(cornerRadius: 10).stroke(p.ink2, lineWidth: 1))
             }.accessibilityIdentifier("connect.disconnect")
             Text(tr("connect.disconnect.note")).font(.system(size: 13)).foregroundStyle(p.ink2)
+        }
+    }
+
+    /// What can be shared, group by group. iOS never says what was granted, so there are no checkmarks.
+    @ViewBuilder private var permissions: some View {
+        card {
+            Text(tr("connect.perms.title")).font(.system(size: 18, weight: .semibold)).foregroundStyle(p.ink)
+            body2("•  " + tr("connect.perms.workouts"))
+            body2("•  " + tr("connect.perms.heart"))
+            body2("•  " + tr("connect.perms.sleep"))
+            body2("•  " + tr("connect.perms.hrv"))
+            body2(tr("connect.perms.all"))
+            if model.askSleep {
+                primary(tr("connect.perms.ask")) { model.allowSleep() }.disabled(model.busy).accessibilityIdentifier("connect.perms.ask")
+            } else {
+                body2(tr("connect.perms.where"))
+                Button {
+                    if let url = URL(string: "x-apple-health://") { UIApplication.shared.open(url) }
+                } label: {
+                    Text(tr("connect.perms.open")).foregroundStyle(p.ink).frame(maxWidth: .infinity, minHeight: 48)
+                        .overlay(RoundedRectangle(cornerRadius: 10).stroke(p.ink2, lineWidth: 1))
+                }.accessibilityIdentifier("connect.perms.open")
+            }
         }
     }
 

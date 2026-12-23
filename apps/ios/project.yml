@@ -15,7 +15,7 @@ settings:
   base:
     SWIFT_VERSION: "5.9"
     MARKETING_VERSION: "1.0"
-    CURRENT_PROJECT_VERSION: "10"
+    CURRENT_PROJECT_VERSION: "11"
     DEVELOPMENT_TEAM: 8S9257SG3Q
     CODE_SIGN_STYLE: Automatic
 targets:
@@ -31,8 +31,8 @@ targets:
         ITSAppUsesNonExemptEncryption: false
         NSCameraUsageDescription: "To take a photo for your profile or your group chat."
         # Apple Health (docs/PLAN_FUENTES.md F6a). The es/en texts live in Resources/*.lproj/InfoPlist.strings.
-        NSHealthShareUsageDescription: "Ahi la Llevas reads your workouts, their distance and heart rate, and your resting heart rate from Apple Health, only from the moment you connect."
-        NSHealthUpdateUsageDescription: "Ahi la Llevas does not write to Apple Health; it only reads your workouts."
+        NSHealthShareUsageDescription: "Ahi la Llevas reads your workouts, their distance and heart rate, your resting heart rate, sleep and heart rate variability from Apple Health. Workouts only from the moment you connect; sleep and heart rate variability also from the last 30 days."
+        NSHealthUpdateUsageDescription: "Ahi la Llevas does not write to Apple Health; it only reads your workouts, sleep and heart rate data."
         BGTaskSchedulerPermittedIdentifiers: [com.ahilallevas.app.sources.refresh]
         # `location`: the native outing keeps measuring with the screen off (docs/PLAN_IOS.md, phase iOS-3).
         UIBackgroundModes: [fetch, location]

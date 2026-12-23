@@ -32,6 +32,20 @@ enum Sources {
         do { try await source.requestAuthorization(); return true } catch { log.error("authorization failed: \(error.localizedDescription, privacy: .public)"); return false }
     }
 
+    static func shouldAskSleep() async -> Bool { await source.shouldAskSleep() }
+
+    /// Asks for sleep and HRV only, then reads the whole first window again.
+    static func requestSleepAccess() async {
+        do { try await source.requestSleepAuthorization() } catch {
+            log.error("sleep authorization failed: \(error.localizedDescription, privacy: .public)")
+            return
+        }
+        guard store.connected else { return }
+        store.sleepSent = false
+        startTriggers()   // the sleep observer fails until the system has asked
+        Task { await runOnce(reason: "sleep_permission") }
+    }
+
     static var isOffered: Bool { store.offered }
     /// Marks the first-start offer as shown: it is never shown twice for an account, whatever the person does.
     static func markOffered() { store.offered = true }
@@ -130,13 +144,26 @@ enum Sources {
             if case .ok(let k) = await api.createConnection() { return k } else { return nil }
         }) else { return nil }
         let device = await MainActor.run { DeviceInfo(appVersion: AppConfig.version, os: UIDevice.current.systemVersion, model: UIDevice.current.model) }
-        let sync = SourceSync(hk: source, store: store, uploader: AppUploader(api: api, key: key), notifier: ActivityNotifier(), device: device)
+        let sleep = SleepSync(hk: source, store: store, uploader: SleepUploader(api: api, key: key))
+        let sync = SourceSync(hk: source, store: store, uploader: AppUploader(api: api, key: key), notifier: ActivityNotifier(), device: device,
+                              extraDiagnostics: { await sleep.diagnostics() })
         let r = await sync.run()
         log.notice("sync reason=\(reason, privacy: .public) result=\(String(describing: r), privacy: .public)")
         if r == .otherAccount { stopTriggers() }   // the store is already cleared; stop observing
         DataRefresh.shared.afterRun(r)   // the open page re-fetches its data when this run changed something
+        // Sleep goes after and apart: whatever the workouts did, and without changing their result.
+        let slept = await sleep.run()
+        log.notice("sleep reason=\(reason, privacy: .public) result=\(String(describing: slept), privacy: .public)")
+        if slept == .otherAccount { stopTriggers() }
+        if slept == .sent { DataRefresh.shared.listener?() }
         return r
     }
+}
+
+private struct SleepUploader: Uploader {
+    let api: AppAPI
+    let key: String
+    func upload(_ body: [String: Any]) async -> UploadResult { await api.uploadSleep(body, connection: key) }
 }
 
 private struct AppUploader: Uploader {

@@ -1,5 +1,5 @@
 "NSCameraUsageDescription" = "Para tomar una foto para tu perfil o para el chat de tu grupo.";
-"NSHealthShareUsageDescription" = "Ahí la Llevas lee de Salud tus entrenamientos (corridas, caminatas y más), su distancia y frecuencia cardiaca, y tu frecuencia cardiaca en reposo, solo desde que te conectas, para mostrarlos en tu entrenamiento.";
-"NSHealthUpdateUsageDescription" = "Ahí la Llevas no guarda nada en Salud; solo lee tus entrenamientos.";
+"NSHealthShareUsageDescription" = "Ahí la Llevas lee de Salud tus entrenamientos (corridas, caminatas y más), su distancia y frecuencia cardiaca, tu frecuencia cardiaca en reposo, tu sueño y tu HRV (variabilidad de la frecuencia cardiaca), para mostrarlos en tu entrenamiento. Entrenamientos solo desde que te conectas; sueño y HRV también de los últimos 30 días.";
+"NSHealthUpdateUsageDescription" = "Ahí la Llevas no guarda nada en Salud; solo lee tus entrenamientos, sueño y frecuencia cardiaca.";
 "NSLocationWhenInUseUsageDescription" = "Ahí la Llevas usa tu ubicación precisa mientras sales, para medir la distancia y dibujar tu caminito en el mapa.";
 "NSLocationAlwaysAndWhenInUseUsageDescription" = "Ahí la Llevas usa tu ubicación precisa mientras sales, incluso con la pantalla apagada, para medir la distancia y dibujar tu caminito. No la usa cuando no hay una salida en curso.";

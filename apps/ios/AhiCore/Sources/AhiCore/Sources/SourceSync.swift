@@ -47,13 +47,15 @@ public protocol SyncStore: AnyObject {
     var connectionKey: String? { get set }
     /// The first-start watch offer was shown for this account. Survives a plain disconnect; cleared on logout / other account.
     var offered: Bool { get set }
+    /// One sleep upload got through: from then on only the last days are sent.
+    var sleepSent: Bool { get set }
 }
 
 public extension SyncStore {
     func reset() {
         connectionKey = nil
         token = nil; tokenKinds = nil; sentIds = []; rescanSince = nil; lastSuccess = nil; lastError = nil; lastReportedError = nil
-        connectedAt = nil; origins = []
+        connectedAt = nil; origins = []; sleepSent = false
     }
 }
 
@@ -66,7 +68,7 @@ public enum RunResult: Equatable {
 }
 
 /// One run at a time, however many triggers fire (observer, app open, background refresh).
-private actor RunLock {
+actor RunLock {
     private var busy = false
     private var waiters: [CheckedContinuation<Void, Never>] = []
 
@@ -100,6 +102,7 @@ public final class SourceSync {
     private let device: DeviceInfo
     private let zone: () -> TimeZone
     private let now: () -> Date
+    private let extraDiagnostics: () async -> [String: Any]
 
     private struct Pending {
         var sessions: [String: HkSession] = [:]
@@ -112,9 +115,10 @@ public final class SourceSync {
     }
 
     public init(hk: HkGateway, store: SyncStore, uploader: Uploader, notifier: Notifier, device: DeviceInfo,
-                zone: @escaping () -> TimeZone = { TimeZone.current }, now: @escaping () -> Date = { Date() }) {
+                zone: @escaping () -> TimeZone = { TimeZone.current }, now: @escaping () -> Date = { Date() },
+                extraDiagnostics: @escaping () async -> [String: Any] = { [:] }) {
         self.hk = hk; self.store = store; self.uploader = uploader; self.notifier = notifier; self.device = device
-        self.zone = zone; self.now = now
+        self.zone = zone; self.now = now; self.extraDiagnostics = extraDiagnostics
     }
 
     public func run() async -> RunResult {
@@ -146,7 +150,8 @@ public final class SourceSync {
             store.tokenKinds = kindsKey
             store.lastSuccess = t
             store.rescanSince = nil
-            let diag = Diagnostics.build(device: device, kinds: kinds, background: background, activities: [], lastError: previousError)
+            let diag = Diagnostics.build(device: device, kinds: kinds, background: background, activities: [], lastError: previousError,
+                                         extra: await extraDiagnostics())
             _ = try await send(["fuente": "apple", "diagnostico": diag])
             return .done(sent: 0, deleted: 0, resting: 0)
         }
@@ -200,7 +205,8 @@ public final class SourceSync {
             finish(token, uploaded: [], deleted: [])
             return .done(sent: 0, deleted: 0, resting: 0)
         }
-        let diag = Diagnostics.build(device: device, kinds: kinds, background: background, activities: activities, lastError: previousError)
+        let diag = Diagnostics.build(device: device, kinds: kinds, background: background, activities: activities, lastError: previousError,
+                                     extra: await extraDiagnostics())
         var uploaded: [StdActivity] = []
         var first = true
         let chunks: [[StdActivity]] = activities.isEmpty ? [[]] : stride(from: 0, to: activities.count, by: Self.batch).map {
