@@ -120,9 +120,82 @@ final class ServerRescanTests: XCTestCase {
         XCTAssertEqual(net.bodies.count, 1)   // the re-read finds only workouts from before connecting: nothing to send
     }
 
+    /// The version check obeys a new order while this run is uploading: the run must not clear it when it finishes.
+    func testAnOrderThatArrivesFromTheVersionCheckDuringARunIsNotLost() async {
+        await connected()
+        final class Racing: Uploader {
+            let store: SyncStore
+            init(_ store: SyncStore) { self.store = store }
+            func upload(_ body: [String: Any]) async -> UploadResult {
+                RescanRule.apply(store, RescanRequest(id: 2, days: 30), now: NOW)
+                return .ok([])
+            }
+        }
+        feed([.sessionUpsert(session("new"))])
+        _ = await SourceSync(hk: hk, store: store, uploader: Racing(store), notifier: shown,
+                             device: DeviceInfo(appVersion: "0.1.0", os: "17.4", model: "iPhone"), zone: { ZONE }, now: { NOW }).run()
+        XCTAssertEqual(store.rescanSince, NOW.addingTimeInterval(-30 * 86400))
+        XCTAssertEqual(store.rescanId, 2)
+    }
+
     func testDisconnectForgetsTheId() {
         store.rescanId = 4
         ConnectionLifecycle.disconnect(store)
         XCTAssertNil(store.rescanId)
+    }
+}
+
+// Twins of Android `VersionRescanTest`: the same order arrives in `GET /api/app/version`, so a phone with nothing to upload
+// re-reads on launch too.
+final class VersionRescanTests: XCTestCase {
+    private let store: FakeStore = { let s = FakeStore(); s.token = "t1"; s.connected = true; return s }()
+    private func body(_ id: Int) -> Data { Data(#"{"accion":"nada","build":9,"releer":{"id":\#(id),"dias":14}}"#.utf8) }
+
+    func testHigherIdSetsTheRescanAndAsksForARun() {
+        store.rescanId = 1
+        XCTAssertTrue(RescanRule.fromVersionBody(store, body(2), now: NOW))
+        XCTAssertEqual(store.rescanId, 2)
+        XCTAssertEqual(store.rescanSince, NOW.addingTimeInterval(-14 * 86400))
+    }
+
+    func testNoStoredIdCountsAsHigher() {
+        XCTAssertTrue(RescanRule.fromVersionBody(store, body(1), now: NOW))
+        XCTAssertEqual(store.rescanId, 1)
+    }
+
+    func testSameIdDoesNothing() {
+        store.rescanId = 2
+        XCTAssertFalse(RescanRule.fromVersionBody(store, body(2), now: NOW))
+        XCTAssertNil(store.rescanSince)
+    }
+
+    func testNotConnectedDoesNothingAndDoesNotStoreTheId() {
+        store.token = nil
+        XCTAssertFalse(RescanRule.fromVersionBody(store, body(5), now: NOW))
+        XCTAssertNil(store.rescanId)
+        store.token = "t1"
+        store.connected = false
+        XCTAssertFalse(RescanRule.fromVersionBody(store, body(5), now: NOW))
+        XCTAssertNil(store.rescanId)
+    }
+
+    func testMissingOrBrokenAnswerDoesNothing() {
+        XCTAssertFalse(RescanRule.fromVersionBody(store, Data(#"{"accion":"nada"}"#.utf8), now: NOW))
+        XCTAssertFalse(RescanRule.fromVersionBody(store, Data("nope".utf8), now: NOW))
+        XCTAssertNil(store.rescanId)
+    }
+
+    func testKeepsAnEarlierPendingRescan() {
+        let earlier = NOW.addingTimeInterval(-20 * 86400)
+        store.rescanSince = earlier
+        XCTAssertTrue(RescanRule.fromVersionBody(store, body(1), now: NOW))
+        XCTAssertEqual(store.rescanSince, earlier)
+    }
+
+    /// Nothing was modified in HealthKit, so the re-read must ask by the workouts' own dates (the gateway query does).
+    func testTheUploadPathUsesTheSameRule() {
+        XCTAssertTrue(RescanRule.apply(store, RescanRequest(id: 3, days: 7), now: NOW))
+        XCTAssertFalse(RescanRule.apply(store, RescanRequest(id: 3, days: 7), now: NOW))
+        XCTAssertEqual(store.rescanSince, NOW.addingTimeInterval(-7 * 86400))
     }
 }

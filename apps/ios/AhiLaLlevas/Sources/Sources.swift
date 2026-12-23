@@ -157,6 +157,12 @@ enum Sources {
         do { try BGTaskScheduler.shared.submit(r) } catch { log.notice("refresh not scheduled: \(error.localizedDescription, privacy: .public)") }
     }
 
+    /// The version check answered: when it carries a new `releer` order and the phone is connected, re-read on this launch
+    /// (a run with nothing to upload never contacts the server, so the upload answer alone would not reach an idle phone).
+    static func obeyVersionRescan(_ body: Data) async {
+        if RescanRule.fromVersionBody(store, body, now: Date()) { await runOnce(reason: "releer") }
+    }
+
     /// One sync with the real pieces. Nil = nothing to do (not connected or signed out).
     @discardableResult
     static func runOnce(reason: String) async -> RunResult? {

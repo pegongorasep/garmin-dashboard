@@ -34,6 +34,16 @@ final class SubirActividadesTests: XCTestCase {
         XCTAssertEqual(r, .ok([]))
     }
 
+    func testReadsTheRescanRequest() {
+        XCTAssertEqual(AppAPI.rescanRequest(["releer": ["id": 3, "dias": 30]]), RescanRequest(id: 3, days: 30))
+    }
+
+    func testMissingOrMalformedIsNull() {
+        XCTAssertNil(AppAPI.rescanRequest([:]))
+        XCTAssertNil(AppAPI.rescanRequest(["releer": ["id": 3]]))
+        XCTAssertNil(AppAPI.rescanRequest(["releer": "x"]))
+    }
+
     func testReleerIsReadFromTheAnswer() async {
         let r = await api(200, #"{"nuevas":0,"releer":{"id":3,"dias":30}}"#).uploadActivities(body)
         XCTAssertEqual(r, .ok([], rescan: RescanRequest(id: 3, days: 30)))

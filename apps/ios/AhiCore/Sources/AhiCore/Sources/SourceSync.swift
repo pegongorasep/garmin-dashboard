@@ -163,15 +163,7 @@ public final class SourceSync {
         return result
     }
 
-    /// True when the request is new: the next read goes back `days` days (never later than a rescan already pending).
-    private func obey(_ request: RescanRequest) -> Bool {
-        if let seen = store.rescanId, request.id <= seen { return false }
-        store.rescanId = request.id
-        guard request.days > 0 else { return false }
-        let from = now().addingTimeInterval(-Double(request.days) * 86400)
-        store.rescanSince = min(store.rescanSince ?? from, from)
-        return true
-    }
+    private func obey(_ request: RescanRequest) -> Bool { RescanRule.apply(store, request, now: now()) }
 
     private func attempt(_ previousError: String?) async throws -> RunResult {
         if !hk.available() { return .failed("hk_unavailable") }
@@ -239,7 +231,7 @@ public final class SourceSync {
 
         let errorChanged = previousError != nil && previousError != store.lastReportedError
         if activities.isEmpty && deleted.isEmpty && resting.isEmpty && !errorChanged {
-            finish(token, uploaded: [], deleted: [])
+            finish(token, uploaded: [], deleted: [], consumed: rescan)   // an order that lands during the run (version check) must survive its end
             return .done(sent: 0, deleted: 0, resting: 0)
         }
         let diag = Diagnostics.build(device: device, kinds: kinds, background: background, activities: activities, lastError: previousError,
@@ -277,7 +269,7 @@ public final class SourceSync {
             }
         }
         store.lastReportedError = store.lastError ?? previousError
-        finish(token, uploaded: uploaded, deleted: deleted)
+        finish(token, uploaded: uploaded, deleted: deleted, consumed: rescan)   // an order that lands during the run (version check) must survive its end
         return .done(sent: uploaded.count, deleted: deleted.count, resting: resting.count)
     }
 
@@ -305,13 +297,13 @@ public final class SourceSync {
     }
 
     /// Everything went through: move the token forward (it is already in `store` when it was just taken).
-    private func finish(_ token: String, uploaded: [StdActivity], deleted: [String]) {
+    private func finish(_ token: String, uploaded: [StdActivity], deleted: [String], consumed: Date?) {
         store.token = token
         var ids = store.sentIds.filter { !deleted.contains($0) } + uploaded.map(\.id)
         var seen = Set<String>()
         ids = ids.filter { seen.insert($0).inserted }
         store.sentIds = Array(ids.suffix(Self.maxSent))
-        store.rescanSince = nil
+        if store.rescanSince == consumed { store.rescanSince = nil }
         store.lastSuccess = now()
         var origins = store.origins + uploaded.map(\.app)
         var seenO = Set<String>()
