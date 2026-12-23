@@ -81,9 +81,11 @@ def test_phone_upload_releases_the_tube_and_keeps_the_data(ctx):
     assert notice["texto"].startswith("Tus datos ya llegan") and notice["guia"]["url"] == "/copia-github"
 
 
-def test_sleep_upload_releases_the_tube(ctx):
+def test_sleep_alone_keeps_the_tube_until_workouts_arrive_from_the_phone(ctx):
     uid, cl, key = connected(ctx)
     assert cl.post("/api/app/sueno", content=json.dumps(sleep_body()), headers=key).status_code == 200
+    assert row(ctx, uid) is None   # their runs may still come only through the tube
+    assert phone(cl, key).status_code == 200
     assert row(ctx, uid).former_repo_id == 777
 
 

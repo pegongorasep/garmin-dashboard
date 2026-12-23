@@ -119,7 +119,7 @@ def upload(request: Request, db=Depends(get_db)):
         avisos.avisar_actividad(db, request, u, news)
     # Visible new runs/walks of this batch: the app shows its own «your run arrived» notice for each.
     notice = [{"tipo": n["clase"], "km": round(n["km"], 1)} for n in news]
-    if request.headers.get(HEADER) and (v["actividades"] or v["reposo"]):
+    if request.headers.get(HEADER) and v["actividades"]:   # only once workouts really arrive from the phone: nobody is left without runs
         tube_farewell.release(request, db, u)
     return {**counts, "borradas": deleted, "reposo": len(v["reposo"]), "avisar": notice}
 
@@ -137,6 +137,4 @@ def upload_sleep(request: Request, db=Depends(get_db)):
     rows = noches.nights(v["sueno"], v["vfc"], v["zona"], v["desde"])
     saved = store.upsert_nights(db, u.id, v["fuente"], rows, v["vfc_tipo"], bool(v["sueno"]), bool(v["vfc"]))
     db.commit()
-    if request.headers.get(HEADER) and (v["sueno"] or v["vfc"]):
-        tube_farewell.release(request, db, u)
     return {"noches": saved}
