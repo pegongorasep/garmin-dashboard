@@ -2,12 +2,14 @@
 import io
 import json
 import zipfile
+from datetime import date, datetime, timedelta
 
 from sqlalchemy import select
 
 from ayudas import listo
-from web import cli, cuenta
-from web.modelos import ActividadManual, ActivityHeartRate, RestingHeartRate, SourceDiagnostic, Usuario
+from dashboard.metricas import noches
+from web import calculo, cli, cuenta
+from web.modelos import ActividadManual, ActivityHeartRate, DatoGarmin, Noche, RestingHeartRate, SourceDiagnostic, Usuario
 from web.sources import standard
 
 
@@ -241,3 +243,160 @@ def test_connection_keys_in_export_and_delete(web_ctx):
         assert key not in data and "key_hash" not in data and json.loads(data)[0]["creada"]
         cuenta.borrar_cuenta(db, u)
         assert db.scalar(select(ConexionFuente)) is None
+
+
+def _epoch(text):
+    return int(datetime.fromisoformat(text).timestamp())
+
+
+def sleep_body(**kw):
+    night = [["ligero", _epoch("2026-11-24T23:00:00-06:00"), _epoch("2026-11-25T03:00:00-06:00"), "com.apple.health.X"],
+             ["profundo", _epoch("2026-11-25T03:00:00-06:00"), _epoch("2026-11-25T06:00:00-06:00"), "com.apple.health.X"]]
+    return {"fuente": "apple", "zona": "America/Mexico_City", "desde": "2026-11-22T18:00:00-06:00", "sueno": night,
+            "vfc": [[_epoch("2026-11-25T02:00:00-06:00"), 48.2]], "vfc_tipo": "sdnn", **kw}
+
+
+def send_sleep(cl, d, **kw):
+    return cl.post("/api/app/sueno", content=d if isinstance(d, str) else json.dumps(d), **kw)
+
+
+def stored_nights(ctx):
+    with ctx.sesiones() as db:
+        return list(db.scalars(select(Noche).order_by(Noche.fecha)))
+
+
+def test_sleep_requires_session_and_own_key(web_ctx):
+    assert send_sleep(web_ctx.cliente(), sleep_body()).status_code == 401
+    uid, cl = listo(web_ctx)
+    r = send_sleep(cl, sleep_body(), headers={"X-Ahi-Conexion": "nope"})
+    assert r.status_code == 409 and r.json() == {"error": "otra_cuenta"} and stored_nights(web_ctx) == []
+    assert send_sleep(cl, sleep_body(), headers={"X-Ahi-Conexion": _key(cl)}).json() == {"noches": 1}
+
+
+def test_sleep_stores_and_resending_changes_nothing(web_ctx):
+    uid, cl = listo(web_ctx)
+    assert send_sleep(cl, sleep_body()).json() == {"noches": 1}
+    n = stored_nights(web_ctx)[0]
+    assert (n.fecha.isoformat(), n.dormido_s, n.ligero_s, n.profundo_s, n.rem_s, n.vfc_ms, n.vfc_tipo, n.fuente, n.app) == (
+        "2026-11-25", 7 * 3600, 4 * 3600, 3 * 3600, 0, 48.2, "sdnn", "apple", "com.apple.health.X")
+    assert send_sleep(cl, sleep_body()).json() == {"noches": 0}
+    assert stored_nights(web_ctx)[0].actualizado == n.actualizado
+    longer = sleep_body()
+    longer["sueno"][1][2] += 1800
+    assert send_sleep(cl, longer).json() == {"noches": 1}
+    assert stored_nights(web_ctx)[0].dormido_s == 7 * 3600 + 1800
+
+
+def test_sleep_only_one_permission_does_not_erase_the_other(web_ctx):
+    uid, cl = listo(web_ctx)
+    assert send_sleep(cl, sleep_body(vfc=[], vfc_tipo=None)).json() == {"noches": 1}
+    n = stored_nights(web_ctx)[0]
+    assert n.dormido_s == 7 * 3600 and n.vfc_ms is None and n.vfc_tipo is None
+    send_sleep(cl, sleep_body(sueno=[]))
+    n = stored_nights(web_ctx)[0]
+    assert n.dormido_s == 7 * 3600 and n.vfc_ms == 48.2
+    send_sleep(cl, sleep_body(vfc=[]))
+    assert stored_nights(web_ctx)[0].vfc_ms == 48.2
+
+
+def test_sleep_hrv_without_any_sleep_is_valid(web_ctx):
+    uid, cl = listo(web_ctx)
+    assert send_sleep(cl, sleep_body(sueno=[])).json() == {"noches": 1}
+    n = stored_nights(web_ctx)[0]
+    assert n.dormido_s is None and n.app is None and n.vfc_ms == 48.2
+    assert send_sleep(cl, {"fuente": "hc", "zona": "UTC", "desde": "2026-11-22T00:00:00Z"}).json() == {"noches": 0}
+
+
+def test_sleep_rejections(web_ctx):
+    uid, cl = listo(web_ctx)
+    t = _epoch("2026-11-25T01:00:00-06:00")
+    cases = [
+        ([], "cuerpo"), (sleep_body(fuente="x"), "fuente"), (sleep_body(zona="Mars/Base"), "zona"), (sleep_body(zona=None), "zona"),
+        (sleep_body(zona=5), "zona"), (sleep_body(zona="America"), "zona"), (sleep_body(desde="ayer"), "fecha"),
+        (sleep_body(desde="2026-11-22T18:00:00"), "fecha"), (sleep_body(desde="1990-01-01T00:00:00Z"), "fecha"),
+        (sleep_body(desde="2030-01-01T00:00:00Z"), "fecha"), (sleep_body(sueno={"a": 1}), "sueno"),
+        (sleep_body(sueno=[["ligero", t, t + 60]]), "sueno"), (sleep_body(sueno=[["siesta", t, t + 60, "a"]]), "sueno"),
+        (sleep_body(sueno=[[["x"], t, t + 60, "a"]]), "sueno"), (sleep_body(sueno=[["ligero", "a", t, "a"]]), "sueno"),
+        (sleep_body(sueno=[["ligero", t, t - 1, "a"]]), "sueno"), (sleep_body(sueno=[["ligero", t, t + 90_000, "a"]]), "sueno"),
+        (sleep_body(sueno=[["ligero", 10**400, t, "a"]]), "sueno"), (sleep_body(sueno=[["ligero", 5, 10, "a"]]), "sueno"),
+        (sleep_body(sueno=[["ligero", t, t + 60, "a" * 81]]), "sueno"), (sleep_body(sueno=[["ligero", t, t + 60, 3]]), "sueno"),
+        (sleep_body(sueno=[["ligero", t, t + 60, "a"]] * 6001), "sueno"), (sleep_body(vfc=5), "vfc"), (sleep_body(vfc=[[t]]), "vfc"),
+        (sleep_body(vfc=[[t, None]]), "vfc"), (sleep_body(vfc=[[t, 0]]), "vfc"), (sleep_body(vfc=[[t, 5000]]), "vfc"),
+        (sleep_body(vfc=[[True, 40]]), "vfc"), (sleep_body(vfc=[[t, 40]] * 6001), "vfc"), (sleep_body(vfc_tipo="x"), "vfc_tipo"),
+        (sleep_body(vfc_tipo=None), "vfc_tipo"),
+    ]
+    for body_, code in cases:
+        web_ctx.app.state.__dict__.pop("limite_app_ip", None)
+        r = send_sleep(cl, body_)
+        assert (r.status_code, r.json()) == (422, {"error": code}), (code, str(body_)[:200])
+    web_ctx.app.state.__dict__.pop("limite_app_ip", None)
+    assert send_sleep(cl, "{nope").status_code == 400
+    assert send_sleep(cl, "[" * 100_000 + "]" * 100_000).status_code in (400, 422)
+    assert send_sleep(cl, sleep_body(sueno=[["ligero", t, t, "a"]], vfc=[])).json() == {"noches": 0}   # empty samples are skipped
+    assert stored_nights(web_ctx) == []
+
+
+def test_sleep_reaches_the_engine_and_changes_the_fingerprint(web_ctx):
+    uid, cl = listo(web_ctx)
+    with web_ctx.sesiones() as db:
+        u = db.get(Usuario, uid)
+        before = calculo.huella(db, u, "2026-11-25")
+    send_sleep(cl, sleep_body())
+    with web_ctx.sesiones() as db:
+        u = db.get(Usuario, uid)
+        after = calculo.huella(db, u, "2026-11-25")
+        assert after != before
+        d = calculo.datos_de(db, u)
+        assert d["sleep"] == [{"calendarDate": "2026-11-25", "sleepTimeSeconds": 7 * 3600}]
+        assert d["hrv"] == [{"calendarDate": "2026-11-25", "lastNightAvg": 48.2}]   # one night: no range yet
+    longer = sleep_body()
+    longer["sueno"][1][2] += 1800
+    send_sleep(cl, longer)
+    with web_ctx.sesiones() as db:
+        assert calculo.huella(db, db.get(Usuario, uid), "2026-11-25") != after
+    r = cl.get("/data.json")
+    assert r.status_code == 200 and "None–None" not in r.text and "com.apple.health" not in r.text
+
+
+def test_engine_range_uses_same_kind_and_garmin_wins(web_ctx):
+    uid, cl = listo(web_ctx)
+    today = date(2026, 11, 25)
+    with web_ctx.sesiones() as db:
+        for i in range(1, 9):
+            db.add(Noche(usuario_id=uid, fecha=today - timedelta(days=i), vfc_ms=40 + i, vfc_tipo="sdnn", fuente="apple", dormido_s=100))
+            db.add(Noche(usuario_id=uid, fecha=today - timedelta(days=40 + i), vfc_ms=200, vfc_tipo="sdnn", fuente="apple"))
+        db.add(Noche(usuario_id=uid, fecha=today, vfc_ms=44, vfc_tipo="sdnn", fuente="apple", dormido_s=25000))
+        db.add(Noche(usuario_id=uid, fecha=today + timedelta(days=1), vfc_ms=44, vfc_tipo="rmssd", fuente="hc"))
+        db.add(DatoGarmin(usuario_id=uid, tipo="sueno", clave="2026-11-24", contenido={"calendarDate": "2026-11-24", "sleepTimeSeconds": 9}))
+        db.add(DatoGarmin(usuario_id=uid, tipo="hrv", clave="2026-11-24", contenido={"calendarDate": "2026-11-24", "lastNightAvg": None}))
+        db.commit()
+        d = calculo.datos_de(db, db.get(Usuario, uid))
+    hrv = {x["calendarDate"]: x for x in d["hrv"]}
+    sleep = {x["calendarDate"]: x for x in d["sleep"]}
+    assert hrv["2026-11-25"]["baseline"] == noches.hrv_range([48, 47, 46, 45, 44, 43, 42, 41])
+    assert "baseline" not in hrv["2026-11-26"]   # rmssd has no earlier nights of its kind
+    assert sleep["2026-11-24"]["sleepTimeSeconds"] == 9 and len([x for x in d["sleep"] if x["calendarDate"] == "2026-11-24"]) == 1
+    assert hrv["2026-11-24"]["lastNightAvg"] == 41 and len([x for x in d["hrv"] if x["calendarDate"] == "2026-11-24"]) == 1
+
+
+def test_recent_sleep_cli(web_ctx, capsys):
+    uid, cl = listo(web_ctx)
+    send_sleep(cl, sleep_body())
+    assert cli.main(["sueno-reciente", "a@x.com", "--dias", "100000"], settings=web_ctx.settings, motor=web_ctx.motor) == 0
+    lines = capsys.readouterr().out.strip().splitlines()
+    assert json.loads(lines[1]) == {"fecha": "2026-11-25", "horas": 7.0, "min_profundo": 180, "min_ligero": 240, "min_rem": 0,
+                                    "min_despierto": 0, "vfc_ms": 48.2, "vfc_tipo": "sdnn", "fuente": "apple",
+                                    "app": "com.apple.health.X"}
+    assert cli.main(["sueno-reciente", "nadie@x.com"], settings=web_ctx.settings, motor=web_ctx.motor) == 1
+    assert len(stored_nights(web_ctx)) == 1
+
+
+def test_sleep_export_and_account_delete(web_ctx):
+    uid, cl = listo(web_ctx)
+    send_sleep(cl, sleep_body())
+    with web_ctx.sesiones() as db:
+        u = db.get(Usuario, uid)
+        z = zipfile.ZipFile(io.BytesIO(cuenta.zip_de(db, u)))
+        assert json.loads(z.read("sueno_y_hrv.json"))[0]["dormido_s"] == 7 * 3600
+        cuenta.borrar_cuenta(db, u)
+        assert db.scalar(select(Noche)) is None

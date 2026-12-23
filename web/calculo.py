@@ -12,14 +12,14 @@ from sqlalchemy.orm.exc import StaleDataError
 
 from dashboard import build, unidades
 from dashboard.construir import cargar
-from dashboard.metricas import semana as mt_semana
+from dashboard.metricas import noches, semana as mt_semana
 from dashboard import i18n
 from dashboard import validar
 from dashboard.ajustes import normalizar_config
 from dashboard.fechas import ZONA_DEFAULT
 
 from . import cambios, datos, hora, logros, manual, plan_vivo, primer_inicio, tubo, viaje_estado, viaje_grupo, viaje_llegada
-from .modelos import ActividadManual, ActivityHeartRate, Ajustes, CacheData, DatoGarmin, InBody, MiembroGrupo, Plan, RestingHeartRate, Subida, Usuario, ahora
+from .modelos import ActividadManual, ActivityHeartRate, Ajustes, CacheData, DatoGarmin, InBody, MiembroGrupo, Noche, Plan, RestingHeartRate, Subida, Usuario, ahora
 
 log = logging.getLogger("web.calculo")
 MINUTOS_CACHE = 30
@@ -147,8 +147,36 @@ def datos_de(db: Session, usuario: Usuario, crudo: dict | None = None) -> dict:
     reposo = db.execute(select(RestingHeartRate.fecha, RestingHeartRate.bpm).where(RestingHeartRate.usuario_id == usuario.id)
                         .order_by(RestingHeartRate.fecha.desc()).limit(30)).all()
     d["resting_phone"] = [{"calendarDate": f.isoformat(), "heartRate": {"restingValue": b}} for f, b in reposo]
+    _add_nights(db, usuario.id, d)
     d["inbody"] = inbody_de(db, usuario.id, crudo if crudo is not None else (db.get(Ajustes, usuario.id).config))
     return d
+
+
+RANGE_DAYS = 28   # the HRV range compares a night with the nights of the 28 days before it
+
+
+def _add_nights(db: Session, user_id: int, d: dict) -> None:
+    """Sleep and HRV from the phone, in the shape of Garmin's; a date that already has Garmin data keeps Garmin's."""
+    rows = db.execute(select(Noche.fecha, Noche.dormido_s, Noche.vfc_ms, Noche.vfc_tipo).where(Noche.usuario_id == user_id)
+                      .order_by(Noche.fecha.desc()).limit(150)).all()[::-1]
+    sleep, hrv = [], []
+    for i, (day, seconds, value, kind) in enumerate(rows):
+        if seconds is not None:
+            sleep.append({"calendarDate": day.isoformat(), "sleepTimeSeconds": seconds})
+        if value is None:
+            continue
+        since = day - timedelta(days=RANGE_DAYS)
+        entry = {"calendarDate": day.isoformat(), "lastNightAvg": value}
+        baseline = noches.hrv_range([v for f, _, v, k in rows[:i] if f >= since and k == kind])
+        if baseline:
+            entry["baseline"] = baseline
+        hrv.append(entry)
+    for key, field, extra in (("sleep", "sleepTimeSeconds", sleep), ("hrv", "lastNightAvg", hrv)):
+        if extra:
+            taken = {x.get("calendarDate") for x in d[key] if x.get(field) is not None}
+            added = [x for x in extra if x["calendarDate"] not in taken]
+            replaced = {x["calendarDate"] for x in added}
+            d[key] = [x for x in d[key] if x.get("calendarDate") not in replaced] + added
 
 
 def plan_de(db: Session, usuario: Usuario) -> dict:
@@ -176,7 +204,7 @@ def huella(db: Session, usuario: Usuario, hoy_local: str, idioma: str = "es", aj
     ajustes con los que se va a calcular; así, si alguien los cambia justo ahora, lo calculado no queda guardado con la huella nueva."""
     if aj is _CARGAR:
         aj = db.get(Ajustes, usuario.id)
-    n, ultimo, man_n, man_ult, ib_n, ib_ult, pl_v, pl_act, subida, reposo_sig = db.execute(select(
+    n, ultimo, man_n, man_ult, ib_n, ib_ult, pl_v, pl_act, subida, reposo_sig, night_n, night_last = db.execute(select(
         select(func.count(DatoGarmin.id)).where(DatoGarmin.usuario_id == usuario.id).scalar_subquery(),
         select(func.max(DatoGarmin.actualizado)).where(DatoGarmin.usuario_id == usuario.id).scalar_subquery(),
         select(func.count(ActividadManual.id)).where(ActividadManual.usuario_id == usuario.id).scalar_subquery(),
@@ -187,11 +215,13 @@ def huella(db: Session, usuario: Usuario, hoy_local: str, idioma: str = "es", aj
         select(Plan.actualizado).where(Plan.usuario_id == usuario.id).scalar_subquery(),
         select(func.max(Subida.fecha)).where(Subida.usuario_id == usuario.id, Subida.ok.is_(True)).scalar_subquery(),
         select(func.coalesce(func.sum(RestingHeartRate.bpm * 1000 + 1), 0)).where(RestingHeartRate.usuario_id == usuario.id)
-        .scalar_subquery())).one()
+        .scalar_subquery(),
+        select(func.count(Noche.id)).where(Noche.usuario_id == usuario.id).scalar_subquery(),
+        select(func.max(Noche.actualizado)).where(Noche.usuario_id == usuario.id).scalar_subquery())).one()
     partes = [hoy_local, idioma, json.dumps([menu_de(idioma), plan_acciones(idioma), PLAN_URL]), n, str(ultimo), aj.version if aj else 0, str(aj.actualizado) if aj else "",
               pl_v or 0, str(pl_act) if pl_act else "", (str(ib_n), str(ib_ult)),
               usuario.repo, usuario.repo_id, usuario.historial_pendiente, str(subida), usuario.sensor, bool(usuario.sin_plan), unidades.normalize(usuario.unidades), CODIGO,
-              (str(man_n), str(man_ult)), str(reposo_sig)]   # reposo_sig: changes with any resting-HR row (count and values)
+              (str(man_n), str(man_ult)), str(reposo_sig), (str(night_n), str(night_last))]   # reposo_sig: changes with any resting-HR row (count and values)
     return hashlib.sha256(json.dumps(partes, default=str).encode()).hexdigest()
 
 

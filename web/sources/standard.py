@@ -18,6 +18,13 @@ MAX_DIAG_KEYS = 30
 MAX_DIAG_TEXT = 100
 MAX_DIAG_LIST = 20
 MAX_DIAG_BYTES = 4096
+SLEEP_KINDS = ("cama", "despierto", "ligero", "profundo", "rem", "dormido")
+HRV_KINDS = ("sdnn", "rmssd")
+MAX_SLEEP_INTERVALS = 6000
+MAX_HRV_SAMPLES = 6000
+MAX_SLEEP_APP = 80
+MAX_HRV_MS = 1000
+MIN_EPOCH = 946_684_800   # 2000-01-01
 
 
 class SourceError(ValueError):
@@ -188,3 +195,68 @@ def upload(body, now_utc: datetime) -> dict:
         raise SourceError("borradas")
     return {"fuente": source, "actividades": [activity(a, now_utc) for a in acts], "borradas": deleted,
             "reposo": resting(body.get("reposo")), "diagnostico": diagnostic(body.get("diagnostico"))}
+
+
+def _epoch(value, code: str, latest: float) -> float:
+    n = _number(value, code, nullable=False)
+    if not MIN_EPOCH <= n <= latest:
+        raise SourceError(code)
+    return n
+
+
+def _sleep_intervals(raw, latest: float) -> list:
+    if raw is None:
+        return []
+    if not isinstance(raw, list) or len(raw) > MAX_SLEEP_INTERVALS:
+        raise SourceError("sueno")
+    out = []
+    for r in raw:
+        if not isinstance(r, list) or len(r) != 4 or r[0] not in SLEEP_KINDS:
+            raise SourceError("sueno")
+        kind, app = r[0], r[3]
+        start, end = _epoch(r[1], "sueno", latest), _epoch(r[2], "sueno", latest)
+        if not 0 <= end - start <= MAX_DURATION_S or (app is not None and (not isinstance(app, str) or len(app) > MAX_SLEEP_APP)):
+            raise SourceError("sueno")
+        if end > start:   # phones do write empty samples: skip them instead of rejecting the whole batch
+            out.append((kind, start, end, app))
+    return out
+
+
+def _hrv_samples(raw, latest: float) -> list:
+    if raw is None:
+        return []
+    if not isinstance(raw, list) or len(raw) > MAX_HRV_SAMPLES:
+        raise SourceError("vfc")
+    out = []
+    for r in raw:
+        if not isinstance(r, list) or len(r) != 2:
+            raise SourceError("vfc")
+        instant, ms = _epoch(r[0], "vfc", latest), _number(r[1], "vfc", nullable=False)
+        if not 0 < ms <= MAX_HRV_MS:
+            raise SourceError("vfc")
+        out.append((instant, ms))
+    return out
+
+
+def sleep_upload(body, now_utc: datetime) -> dict:
+    """The body of a sleep upload: {fuente, zona, desde (aware), sueno, vfc, vfc_tipo}, validated."""
+    if not isinstance(body, dict):
+        raise SourceError("cuerpo")
+    source = body.get("fuente")
+    if source not in SOURCES:
+        raise SourceError("fuente")
+    zone = body.get("zona")
+    try:
+        ZoneInfo(zone)
+    except Exception:   # noqa: BLE001 - unknown, empty or non-string zone
+        raise SourceError("zona") from None
+    since = _instant(body.get("desde"))
+    latest = now_utc.replace(tzinfo=timezone.utc) + timedelta(days=1)
+    if since.year < 2000 or since > latest:
+        raise SourceError("fecha")
+    intervals = _sleep_intervals(body.get("sueno"), latest.timestamp())
+    samples = _hrv_samples(body.get("vfc"), latest.timestamp())
+    kind = body.get("vfc_tipo")
+    if samples and kind not in HRV_KINDS:
+        raise SourceError("vfc_tipo")
+    return {"fuente": source, "zona": zone, "desde": since, "sueno": intervals, "vfc": samples, "vfc_tipo": kind if samples else None}

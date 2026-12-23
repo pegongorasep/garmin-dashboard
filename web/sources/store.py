@@ -3,7 +3,7 @@ import sqlalchemy as sa
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from ..modelos import ActividadManual, ActivityHeartRate, RestingHeartRate, SourceDiagnostic, ahora
+from ..modelos import ActividadManual, ActivityHeartRate, Noche, RestingHeartRate, SourceDiagnostic, ahora
 
 KEEP_DIAGNOSTICS = 20
 FIELDS = ("fecha", "tipo", "distancia_m", "duracion_s", "fc_prom", "fc_max", "inicio", "fin", "zona")
@@ -71,6 +71,37 @@ def upsert_resting(db: Session, user_id: int, source: str, rows: list[dict]) -> 
         else:
             cur.bpm, cur.fuente = r["bpm"], source
     db.flush()
+
+
+SLEEP_FIELDS = ("dormido_s", "profundo_s", "ligero_s", "rem_s", "despierto_s", "app")
+
+
+def upsert_nights(db: Session, user_id: int, source: str, rows: list[dict], hrv_kind: str | None,
+                  read_sleep: bool, read_hrv: bool) -> int:
+    """A recomputed night replaces the stored one; returns how many were added or changed. An upload with no sleep (or no HRV)
+    at all means that permission is missing, so it never erases what was stored for it. Does not commit."""
+    stored = {n.fecha: n for n in db.scalars(select(Noche).where(Noche.usuario_id == user_id,
+                                                                 Noche.fecha.in_([r["fecha"] for r in rows])))}
+    changed_count = 0
+    for r in rows:
+        values = {"fuente": source}
+        if read_sleep:
+            values |= {k: r[k] for k in SLEEP_FIELDS}
+        if read_hrv:
+            values |= {"vfc_ms": r["vfc_ms"], "vfc_tipo": hrv_kind if r["vfc_ms"] is not None else None}
+        row = stored.get(r["fecha"])
+        if row is None:
+            db.add(Noche(usuario_id=user_id, fecha=r["fecha"], **values))
+            changed_count += 1
+            continue
+        changed = {k: v for k, v in values.items() if getattr(row, k) != v}
+        if changed:
+            for k, v in changed.items():
+                setattr(row, k, v)
+            row.actualizado = ahora()
+            changed_count += 1
+    db.flush()
+    return changed_count
 
 
 def add_diagnostic(db: Session, user_id: int, source: str, data: dict) -> None:

@@ -392,6 +392,25 @@ class RestingHeartRate(Base):
     fuente: Mapped[str] = mapped_column(sa.String(10))
 
 
+class Noche(Base):
+    """One night of sleep and HRV per person, built from a phone source (`dashboard/metricas/noches.py`). Private."""
+    __tablename__ = "noches"
+    __table_args__ = (sa.UniqueConstraint("usuario_id", "fecha"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    usuario_id: Mapped[int] = mapped_column(sa.ForeignKey("usuarios.id", ondelete="CASCADE"), index=True)
+    fecha: Mapped[date] = mapped_column(sa.Date)   # the morning the night ends
+    dormido_s: Mapped[int | None] = mapped_column()
+    profundo_s: Mapped[int | None] = mapped_column()
+    ligero_s: Mapped[int | None] = mapped_column()
+    rem_s: Mapped[int | None] = mapped_column()
+    despierto_s: Mapped[int | None] = mapped_column()
+    vfc_ms: Mapped[float | None] = mapped_column(sa.Float)
+    vfc_tipo: Mapped[str | None] = mapped_column(sa.String(5))   # sdnn (Apple) | rmssd (Health Connect): never mixed
+    fuente: Mapped[str] = mapped_column(sa.String(10))
+    app: Mapped[str | None] = mapped_column(sa.String(80))
+    actualizado: Mapped[datetime] = mapped_column(default=ahora)
+
+
 class SourceDiagnostic(Base):
     """Small whitelisted diagnostic dict sent with each upload; only the last few per person are kept (`web.cli diagnostico-fuentes`)."""
     __tablename__ = "source_diagnostics"

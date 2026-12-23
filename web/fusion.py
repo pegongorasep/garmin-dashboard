@@ -51,7 +51,7 @@ CLASIFICACION: dict[str, str] = {
     # by content
     "planes": CONTENIDO, "viaje_tramos": CONTENIDO, "premios": CONTENIDO, "premios_km": CONTENIDO, "chat_mensajes": CONTENIDO,
     # real data
-    "actividades_manuales": DATOS, "datos_garmin": DATOS, "inbody": DATOS, "resting_heart_rate": DATOS, "sincronizaciones": DATOS,
+    "actividades_manuales": DATOS, "datos_garmin": DATOS, "inbody": DATOS, "resting_heart_rate": DATOS, "noches": DATOS, "sincronizaciones": DATOS,
     "subidas": DATOS, "logros": DATOS, "sellos": DATOS, "pasos_lugar": DATOS, "vestuario_puesto": DATOS, "coaches": DATOS,
     "comentarios_actividad": DATOS,
 }

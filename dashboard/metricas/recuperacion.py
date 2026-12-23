@@ -44,10 +44,10 @@ def signal_hrv(day: date, hrv: list) -> dict:
         return _senal("sin_dato", None, None, tt("motor.senal.hrv_sin"), hrv_baja=False)
     v, base = r["lastNightAvg"], r.get("baseline") or {}
     bajo, alto, low_upper = base.get("balancedLow"), base.get("balancedUpper"), base.get("lowUpper")
-    ref = f"{bajo}–{alto}"
+    ref = None if bajo is None or alto is None else f"{bajo}–{alto}"   # phone nights have no range for the first week
     baja = r.get("status") == "LOW" or (low_upper is not None and v < low_upper)
     fuera = bajo is not None and v < bajo
-    texto = tt("motor.senal.hrv", v=v, ref=ref)
+    texto = tt("motor.senal.hrv_solo", v=v) if ref is None else tt("motor.senal.hrv", v=v, ref=ref)
     return _senal("fuera" if fuera else "ok", v, ref, texto, hrv_baja=baja)
 
 

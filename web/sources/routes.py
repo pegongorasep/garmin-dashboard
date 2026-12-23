@@ -1,4 +1,4 @@
-"""POST /api/app/actividades: the phone apps upload activities in the standard format (web/sources/standard.py).
+"""POST /api/app/actividades and /api/app/sueno: the phone apps upload activities, sleep and HRV (web/sources/standard.py).
 Same auth, size limit and rate limit as the GPS outing upload; writes of one sender already go one at a time (`_UnoALaVez`)."""
 import json
 import logging
@@ -8,6 +8,8 @@ from datetime import timezone
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
 from sqlalchemy import select
+
+from dashboard.metricas import noches
 
 from .. import auth, avisos
 from ..app_nativa import _dueno, _error, _permite, _sin_sesion
@@ -60,31 +62,39 @@ def revocar_conexion(request: Request, db=Depends(get_db)):
     return {"ok": True}
 
 
-@router.post("/api/app/actividades")
-def upload(request: Request, db=Depends(get_db)):
+def _receive(request: Request, db):
+    """Session, connection key, rate and size limits and JSON of an upload: (user, body, None) or (None, None, error)."""
     u = _dueno(request, db)
     if u is None:
-        return _sin_sesion()
+        return None, None, _sin_sesion()
     key = request.headers.get(HEADER)
     if key is None:
         log.warning("upload without %s (old app version)", HEADER)
     else:
         c = _conexion(db, key)
         if c is None or c.usuario_id != u.id:
-            return JSONResponse({"error": "otra_cuenta"}, status_code=409)
+            return None, None, JSONResponse({"error": "otra_cuenta"}, status_code=409)
         c.last_used_at = ahora()
         db.commit()
     if not _permite(request):
-        return _error(429)
+        return None, None, _error(429)
     if int(request.headers.get("content-length") or 0) > MAX_BYTES:
-        return _error(413)
+        return None, None, _error(413)
     raw = cuerpo(request)
     if len(raw) > MAX_BYTES:
-        return _error(413)
+        return None, None, _error(413)
     try:
         body = json.loads(raw or b"{}")
-    except ValueError:
-        return _error()
+    except (ValueError, RecursionError):   # RecursionError: absurdly nested JSON
+        return None, None, _error()
+    return u, body, None
+
+
+@router.post("/api/app/actividades")
+def upload(request: Request, db=Depends(get_db)):
+    u, body, failed = _receive(request, db)
+    if failed is not None:
+        return failed
     try:
         v = standard.upload(body, request.app.state.reloj().astimezone(timezone.utc).replace(tzinfo=None))
     except standard.SourceError as e:
@@ -110,3 +120,19 @@ def upload(request: Request, db=Depends(get_db)):
     # Visible new runs/walks of this batch: the app shows its own «your run arrived» notice for each.
     notice = [{"tipo": n["clase"], "km": round(n["km"], 1)} for n in news]
     return {**counts, "borradas": deleted, "reposo": len(v["reposo"]), "avisar": notice}
+
+
+@router.post("/api/app/sueno")
+def upload_sleep(request: Request, db=Depends(get_db)):
+    """Sleep intervals and HRV samples of a whole window; Python builds the nights (docs/PLAN_SUENO.md)."""
+    u, body, failed = _receive(request, db)
+    if failed is not None:
+        return failed
+    try:
+        v = standard.sleep_upload(body, request.app.state.reloj().astimezone(timezone.utc).replace(tzinfo=None))
+    except standard.SourceError as e:
+        return JSONResponse({"error": str(e)}, status_code=422)
+    rows = noches.nights(v["sueno"], v["vfc"], v["zona"], v["desde"])
+    saved = store.upsert_nights(db, u.id, v["fuente"], rows, v["vfc_tipo"], bool(v["sueno"]), bool(v["vfc"]))
+    db.commit()
+    return {"noches": saved}

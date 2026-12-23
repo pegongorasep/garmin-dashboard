@@ -53,6 +53,9 @@ def main(argv=None, settings=None, motor=None) -> int:
     p = sub.add_parser("actividades-recientes", help="prints one account's recent activity rows (source, times, distance, hidden); changes nothing")
     p.add_argument("correo")
     p.add_argument("--dias", type=int, default=7)
+    p = sub.add_parser("sueno-reciente", help="prints one account's recent nights (hours, stages, HRV, source); changes nothing")
+    p.add_argument("correo")
+    p.add_argument("--dias", type=int, default=7)
     p = sub.add_parser("revisar-cuentas", help="prints both accounts' summary and what a merge would do; changes nothing")
     p.add_argument("correo1")
     p.add_argument("correo2")
@@ -87,22 +90,19 @@ def main(argv=None, settings=None, motor=None) -> int:
             for d in sources_store.diagnostics_of(db, u.id):
                 print(json.dumps({"fuente": d.fuente, "fecha": d.creado.isoformat(timespec="seconds"), **d.datos}, ensure_ascii=False))
         elif args.cmd == "actividades-recientes":
-            u = auth.buscar_por_correo(db, args.correo) if "@" in args.correo else None
-            if u is None and "@" not in args.correo:   # a name: use it only when exactly one account matches
-                like = f"%{args.correo.lower()}%"
-                found = list(db.scalars(select(Usuario).where(
-                    (Usuario.nombre.ilike(like)) | (Usuario.apodo.ilike(like)) | (Usuario.usuario.ilike(like)))))
-                exact = [f for f in found if (f.usuario or "") == args.correo.lower().lstrip("@")]
-                found = exact or found
-                if len(found) > 1:
-                    print(f"{len(found)} cuentas coinciden; usa el correo: " + ", ".join(f"#{f.id} @{f.usuario}" for f in found), file=sys.stderr)
-                    return 1
-                u = found[0] if found else None
+            u = _find_account(db, args.correo)
             if u is None:
-                print(f"No hay cuenta con {args.correo}", file=sys.stderr)
                 return 1
             lines = _recent_activities(db, u.id, args.dias)
             print(f"Cuenta #{u.id} @{u.usuario}: {len(lines)} actividades en {args.dias} días", flush=True)
+            for line in lines:
+                print(line, flush=True)
+        elif args.cmd == "sueno-reciente":
+            u = _find_account(db, args.correo)
+            if u is None:
+                return 1
+            lines = _recent_nights(db, u.id, args.dias)
+            print(f"Cuenta #{u.id} @{u.usuario}: {len(lines)} noches en {args.dias} días", flush=True)
             for line in lines:
                 print(line, flush=True)
         elif args.cmd == "premios-reporte":
@@ -172,6 +172,37 @@ def main(argv=None, settings=None, motor=None) -> int:
         return 0
     finally:
         db.close()
+
+
+def _find_account(db, query: str):
+    """The account of an e-mail, or of a name or username only when exactly one matches; prints why when there is none."""
+    u = auth.buscar_por_correo(db, query) if "@" in query else None
+    if u is None and "@" not in query:
+        like = f"%{query.lower()}%"
+        found = list(db.scalars(select(Usuario).where(
+            (Usuario.nombre.ilike(like)) | (Usuario.apodo.ilike(like)) | (Usuario.usuario.ilike(like)))))
+        exact = [f for f in found if (f.usuario or "") == query.lower().lstrip("@")]
+        found = exact or found
+        if len(found) > 1:
+            print(f"{len(found)} cuentas coinciden; usa el correo: " + ", ".join(f"#{f.id} @{f.usuario}" for f in found), file=sys.stderr)
+            return None
+        u = found[0] if found else None
+    if u is None:
+        print(f"No hay cuenta con {query}", file=sys.stderr)
+    return u
+
+
+def _recent_nights(db, user_id: int, days: int) -> list[str]:
+    """One JSON line per stored night of the last `days` days."""
+    from datetime import date, timedelta
+    from .modelos import Noche
+    since = date.today() - timedelta(days=days)
+    minutes = lambda s: None if s is None else round(s / 60)   # noqa: E731
+    return [json.dumps({
+        "fecha": n.fecha.isoformat(), "horas": None if n.dormido_s is None else round(n.dormido_s / 3600, 2),
+        "min_profundo": minutes(n.profundo_s), "min_ligero": minutes(n.ligero_s), "min_rem": minutes(n.rem_s),
+        "min_despierto": minutes(n.despierto_s), "vfc_ms": n.vfc_ms, "vfc_tipo": n.vfc_tipo, "fuente": n.fuente, "app": n.app},
+        ensure_ascii=False) for n in db.scalars(select(Noche).where(Noche.usuario_id == user_id, Noche.fecha >= since).order_by(Noche.fecha))]
 
 
 def _recent_activities(db, user_id: int, days: int) -> list[str]:

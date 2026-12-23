@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from . import auth, grupos, menciones, push, salidas, viaje_estado
 from .deps import actual, formulario, get_db, render
 from .sources import store as sources_store
-from .modelos import (InvitacionPersona, Grupo, ActivityHeartRate, Bloqueo, RestingHeartRate, SourceDiagnostic, RutaSalida, ChatMensaje, ChatReaccion, ActividadManual, FotoPerfil, Logro, Ajustes, CacheData, Cambio, ClienteOAuth, CodigoOAuth, Coach, Consentimiento, DatoGarmin, InBody,
+from .modelos import (InvitacionPersona, Grupo, ActivityHeartRate, Bloqueo, RestingHeartRate, Noche, SourceDiagnostic, RutaSalida, ChatMensaje, ChatReaccion, ActividadManual, FotoPerfil, Logro, Ajustes, CacheData, Cambio, ClienteOAuth, CodigoOAuth, Coach, Consentimiento, DatoGarmin, InBody,
                       CodigoLogin, CorreoCuenta, PruebaCorreo, Invitacion, LigaLogin, Plan, Sesion, CuentaBorrada, Subida, TokenOAuth, Usuario, Fusion, AvisoOculto, Sincronizacion,
                       NotificacionApagada, NotificacionEnviada, SuscripcionPush, Dispositivo, ConexionFuente, Lectura, LecturaInbody, FormatoVisto, PasoLugar, Premio, PremioKm, Reporte, Sello, UsoDiario, VestuarioPuesto, Viaje, ViajeTramo)
 
@@ -59,6 +59,10 @@ def datos_de(db: Session, u: Usuario) -> dict[str, object]:
                                                                         .where(ActividadManual.usuario_id == u.id).order_by(ActividadManual.id))],
         "frecuencia_cardiaca_reposo.json": [{"fecha": r.fecha.isoformat(), "bpm": r.bpm, "fuente": r.fuente} for r in
                                             db.scalars(select(RestingHeartRate).where(RestingHeartRate.usuario_id == u.id).order_by(RestingHeartRate.fecha))],
+        "sueno_y_hrv.json": [{"fecha": n.fecha.isoformat(), "dormido_s": n.dormido_s, "profundo_s": n.profundo_s, "ligero_s": n.ligero_s,
+                              "rem_s": n.rem_s, "despierto_s": n.despierto_s, "vfc_ms": n.vfc_ms, "vfc_tipo": n.vfc_tipo,
+                              "fuente": n.fuente, "app": n.app}
+                             for n in db.scalars(select(Noche).where(Noche.usuario_id == u.id).order_by(Noche.fecha))],
         "diagnosticos_fuentes.json": [{"fuente": d.fuente, "datos": d.datos, "fecha": _fecha(d.creado)} for d in sources_store.diagnostics_of(db, u.id)],
         "historial_cambios.json": [{"fecha": _fecha(c.fecha), "via": c.via, "hecho_por_ti": c.autor_id == u.id,
                                     "descripcion": c.descripcion, "antes": c.antes, "despues": c.despues}
@@ -172,7 +176,7 @@ def borrar_cuenta(db: Session, u: Usuario, registrar: bool = True) -> None:
     db.execute(sa.delete(Reporte).where(sa.or_(Reporte.reportante_id == uid, Reporte.reportado_id == uid)))   # made by the person, or about them
     salidas.borrar_rutas_de(db, uid)
     for modelo in (CorreoCuenta, PruebaCorreo, CacheData, LigaLogin, CodigoLogin, Sesion, Consentimiento, DatoGarmin, FotoPerfil, Subida, Ajustes, Plan, InBody, ActividadManual,
-                   AvisoOculto, Sincronizacion, Logro, SuscripcionPush, Dispositivo, ConexionFuente, NotificacionApagada, NotificacionEnviada, Lectura, LecturaInbody, FormatoVisto, VestuarioPuesto, Premio, PremioKm, UsoDiario, RestingHeartRate, SourceDiagnostic):
+                   AvisoOculto, Sincronizacion, Logro, SuscripcionPush, Dispositivo, ConexionFuente, NotificacionApagada, NotificacionEnviada, Lectura, LecturaInbody, FormatoVisto, VestuarioPuesto, Premio, PremioKm, UsoDiario, RestingHeartRate, Noche, SourceDiagnostic):
         db.execute(sa.delete(modelo).where(modelo.usuario_id == uid))
     db.delete(u)
     if registrar:   # `cuentas_borradas` cuenta personas que se fueron; las que nunca entraron (limpieza) no cuentan
