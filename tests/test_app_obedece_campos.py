@@ -19,7 +19,8 @@ def test_valid_values_are_stored(web_ctx):
     assert a.extras == GOOD["extras"]
 
 
-def test_invalid_shapes_are_rejected(web_ctx):
+def test_an_invalid_raw_field_is_dropped_and_the_activity_still_arrives(web_ctx):
+    """These fields are extra facts: a bug in how an app fills one must never block that person's uploads."""
     uid, cl = listo(web_ctx)
     bad = {
         "tipo_origen": [{"tipo_origen": "x"}, {"tipo_origen": True}, {"tipo_origen": 1.5}, {"tipo_origen": -2},
@@ -31,10 +32,15 @@ def test_invalid_shapes_are_rejected(web_ctx):
                    {"extras": {"a": "x" * 41}}, {"extras": {"a": [1]}}, {"extras": {"a": [1, "x" * 13]}},
                    {"extras": {"a": [1, 2]}}, {"extras": {"a": {"b": 1}}}, {"extras": {"a": None}}, {"extras": {"a": [True, "m"]}}],
     }
-    for code, cases in bad.items():
+    n = 0
+    for field, cases in bad.items():
         for kw in cases:
-            r = send(cl, body(act(**kw)))
-            assert (r.status_code, r.json()["error"]) == (422, code), kw
+            n += 1
+            r = send(cl, body(act(f"bad{n}", **kw)))
+            assert r.status_code == 200, kw
+    stored = rows(web_ctx)
+    assert len(stored) == n
+    assert all(a.tipo_origen is None and a.pausas is None and a.extras is None for a in stored)
     assert send(cl, body(act(pausas=[["pausa", 0, 1802]], extras={f"k{i}": 1 for i in range(20)}, tipo_origen=-1))).status_code == 200
     assert send(cl, body(act("e", pausas=[], extras={}))).status_code == 200
 

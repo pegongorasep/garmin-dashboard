@@ -83,6 +83,13 @@ def _pauses(d, span: float) -> dict:
     return out
 
 
+def _or_none(check, *args):
+    try:
+        return check(*args)
+    except SourceError:
+        return None
+
+
 def _raw_type(value) -> int | None:
     if value is None:
         return None
@@ -197,7 +204,10 @@ def activity(d, now_utc: datetime) -> dict:
         raise SourceError("app")
     samples = _samples(d.get("fc"), span)
     paused = _pauses(d, span)
-    raw_type, pause_list, extras = _raw_type(d.get("tipo_origen")), _pause_list(d.get("pausas"), span), _extras(d.get("extras"))
+    # Extra facts: a malformed one is dropped, never a reason to reject the upload (a bug in an app would block that person).
+    raw_type = _or_none(_raw_type, d.get("tipo_origen"))
+    pause_list = _or_none(_pause_list, d.get("pausas"), span)
+    extras = _or_none(_extras, d.get("extras"))
     counted = pauses.counted_seconds(span, duration, paused["pausa_manual_s"], paused["pausa_auto_s"], paused["pausa_s"])
     return {"id": sid.strip(), "inicio": start_utc, "fin": end.astimezone(timezone.utc).replace(tzinfo=None), "fecha": local_date,
             "tipo": kind, "distancia_m": None if distance is None else round(distance), "duracion_s": counted, "app": app,
