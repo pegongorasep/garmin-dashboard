@@ -30,6 +30,10 @@ public enum Diagnostics {
             d["fc_por_min"] = (perMin * 10).rounded() / 10
         }
         d["actividades"] = activities.count
+        // What real watches write about pauses (counts only): events by kind and workouts that only had the duration gap.
+        d["pausas_manual_eventos"] = activities.reduce(0) { $0 + $1.manualPauseEvents }
+        d["pausas_auto_eventos"] = activities.reduce(0) { $0 + $1.autoPauseEvents }
+        d["pausas_sin_tipo"] = activities.filter { $0.unknownPauseS != nil }.count
         if let e = lastError { d["error"] = String(e.prefix(80)) }
         d.merge(extra) { current, _ in current }
         return d

@@ -23,11 +23,16 @@ public struct HkSession: Equatable {
     public var origin: String
     /// Distance in meters when HealthKit already summed it for the workout (nil = read the distance samples).
     public var reportedDistanceM: Double?
+    /// Pause and auto-pause events of the workout (plain values; empty when the source writes none).
+    public var pauseEvents: [PauseEvent]
+    /// `HKWorkout.duration` in seconds (the time the watch itself counts); nil when unknown.
+    public var activeDurationS: Double?
 
     public init(id: String, start: Date, end: Date, startOffset: Int?, endOffset: Int?, activityType: HKWorkoutActivityType,
-                origin: String, reportedDistanceM: Double? = nil) {
+                origin: String, reportedDistanceM: Double? = nil, pauseEvents: [PauseEvent] = [], activeDurationS: Double? = nil) {
         self.id = id; self.start = start; self.end = end; self.startOffset = startOffset; self.endOffset = endOffset
         self.activityType = activityType; self.origin = origin; self.reportedDistanceM = reportedDistanceM
+        self.pauseEvents = pauseEvents; self.activeDurationS = activeDurationS
     }
 }
 

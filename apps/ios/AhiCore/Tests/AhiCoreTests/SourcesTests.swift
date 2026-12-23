@@ -146,6 +146,78 @@ final class ConverterTests: XCTestCase {
         XCTAssertEqual(r, ["2026-11-24:55", "2026-11-25:54"])
     }
 
+    // MARK: pauses (docs/PLAN_PAUSAS.md phase 2)
+
+    private func paused(_ events: [PauseEvent], active: Double? = nil, minutes: Int = 30) -> [String: Any] {
+        var s = session(minutes: minutes)
+        s.pauseEvents = events
+        s.activeDurationS = active
+        return StandardConverter.activity(s, distanceM: 5000, samples: [], zone: ZONE, now: NOW)!.json()
+    }
+    private func at(_ sec: Double) -> Date { T0.addingTimeInterval(sec) }
+
+    func testManualPauseOnlyIsSentAsManual() {
+        let j = paused([PauseEvent(.manualPause, at(600)), PauseEvent(.manualResume, at(780))], active: 1620)
+        XCTAssertEqual(j["duracion_s"] as? Int, 1800)
+        XCTAssertEqual(j["pausa_manual_s"] as? Int, 180)
+        XCTAssertEqual(j["pausa_auto_s"] as? Int, 0)
+        XCTAssertNil(j["pausa_s"])
+    }
+
+    func testAutoPauseOnlyIsSentAsAuto() {
+        let j = paused([PauseEvent(.autoPause, at(100)), PauseEvent(.autoResume, at(130)),
+                        PauseEvent(.autoPause, at(400)), PauseEvent(.autoResume, at(460))])
+        XCTAssertEqual(j["pausa_manual_s"] as? Int, 0)
+        XCTAssertEqual(j["pausa_auto_s"] as? Int, 90)
+    }
+
+    func testOverlappingAutoInsideManualCountsAsManual() {
+        let j = paused([PauseEvent(.manualPause, at(100)), PauseEvent(.autoPause, at(150)), PauseEvent(.autoResume, at(250)),
+                        PauseEvent(.manualResume, at(300)), PauseEvent(.autoPause, at(500)), PauseEvent(.autoResume, at(560))])
+        XCTAssertEqual(j["pausa_manual_s"] as? Int, 200)
+        XCTAssertEqual(j["pausa_auto_s"] as? Int, 60)
+    }
+
+    func testUnclosedPauseRunsToTheEndAndIsClipped() {
+        let j = paused([PauseEvent(.manualPause, at(1500))])
+        XCTAssertEqual(j["pausa_manual_s"] as? Int, 300)
+        let k = paused([PauseEvent(.manualPause, at(-50)), PauseEvent(.manualResume, at(40)), PauseEvent(.autoPause, at(1790)),
+                        PauseEvent(.autoResume, at(1900))])
+        XCTAssertEqual(k["pausa_manual_s"] as? Int, 40)
+        XCTAssertEqual(k["pausa_auto_s"] as? Int, 10)
+    }
+
+    func testNoEventsButShorterActiveDurationSendsUnknownKindGap() {
+        let j = paused([], active: 1500)
+        XCTAssertEqual(j["pausa_s"] as? Int, 300)
+        XCTAssertNil(j["pausa_manual_s"])
+        XCTAssertNil(j["pausa_auto_s"])
+        XCTAssertEqual(j["duracion_s"] as? Int, 1800)
+    }
+
+    func testNothingKnownSendsNoPauseKeys() {
+        for j in [paused([]), paused([], active: 1800), paused([], active: 1799.5)] {
+            XCTAssertNil(j["pausa_s"]); XCTAssertNil(j["pausa_manual_s"]); XCTAssertNil(j["pausa_auto_s"])
+        }
+    }
+
+    func testPauseFactsNeverExceedTheTotal() {
+        let j = paused([PauseEvent(.manualPause, at(0)), PauseEvent(.autoPause, at(0))])
+        XCTAssertEqual(j["pausa_manual_s"] as? Int, 1800)
+        XCTAssertEqual(j["pausa_auto_s"] as? Int, 0)
+    }
+
+    func testDiagnosticCountsPauseEventsAndTheGapPath() {
+        var a = session("a"); a.pauseEvents = [PauseEvent(.manualPause, at(10)), PauseEvent(.manualResume, at(20)), PauseEvent(.autoPause, at(30))]
+        var b = session("b"); b.activeDurationS = 1500
+        let acts = [a, b].map { StandardConverter.activity($0, distanceM: 5000, samples: [], zone: ZONE, now: NOW)! }
+        let d = Diagnostics.build(device: DeviceInfo(appVersion: "1", os: "17", model: "iPhone"), kinds: [.workout], background: true,
+                                  activities: acts, lastError: nil)
+        XCTAssertEqual(d["pausas_manual_eventos"] as? Int, 1)
+        XCTAssertEqual(d["pausas_auto_eventos"] as? Int, 1)
+        XCTAssertEqual(d["pausas_sin_tipo"] as? Int, 1)
+    }
+
     func testDiagnosticHasOnlyScalarsAndShortLists() {
         let a = StandardConverter.activity(session(), distanceM: 5000, samples: hr(stride(from: 0, through: 1800, by: 30).map { ($0, 120) }), zone: ZONE, now: NOW)!
         let d = Diagnostics.build(device: DeviceInfo(appVersion: "0.1.0", os: "17.4", model: "iPhone15,2"), kinds: Set(HkKind.allCases), background: true, activities: [a], lastError: "io")

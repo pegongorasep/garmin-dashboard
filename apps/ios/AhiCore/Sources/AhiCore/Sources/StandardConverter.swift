@@ -26,6 +26,14 @@ public struct StdActivity: Equatable {
     public var hrMax: Int?
     /// (seconds since the start, bpm).
     public var hr: [HrPoint]
+    /// Pause facts (docs/PLAN_PAUSAS.md): the server applies the rule. Nil = not known.
+    public var manualPauseS: Int? = nil
+    public var autoPauseS: Int? = nil
+    /// Paused seconds when the kind is unknown (no pause events, but the watch counted less time).
+    public var unknownPauseS: Int? = nil
+    /// Diagnostic only, never uploaded per activity: pause events seen by kind.
+    public var manualPauseEvents = 0
+    public var autoPauseEvents = 0
 
     public func json() -> [String: Any] {
         var j: [String: Any] = [
@@ -35,6 +43,9 @@ public struct StdActivity: Equatable {
             "fc_prom": hrAvg.map { $0 as Any } ?? NSNull(),
             "fc_max": hrMax.map { $0 as Any } ?? NSNull(),
         ]
+        if let manualPauseS { j["pausa_manual_s"] = manualPauseS }
+        if let autoPauseS { j["pausa_auto_s"] = autoPauseS }
+        if let unknownPauseS { j["pausa_s"] = unknownPauseS }
         if !hr.isEmpty { j["fc"] = hr.map { [$0.seconds, $0.bpm] } }
         return j
     }
@@ -67,6 +78,11 @@ public enum StandardConverter {
         if needsDistance.contains(type) && (distance ?? 0) <= 0 { return nil }
         let points = heartPoints(samples, start: s.start, end: s.end)
         let bpm = points.map(\.bpm)
+        let pauses = Pauses.facts(s.pauseEvents, start: s.start, end: s.end)
+        var unknown: Int?
+        if !pauses.hasEvents, let active = s.activeDurationS, Double(span) - active > 1 {
+            unknown = min(span, Int((Double(span) - active).rounded()))
+        }
         return StdActivity(
             id: s.id,
             start: iso(s.start, offset: s.startOffset, zone: zone),
@@ -78,7 +94,12 @@ public enum StandardConverter {
             app: String(s.origin.prefix(maxApp)),
             hrAvg: bpm.isEmpty ? nil : Int((Double(bpm.reduce(0, +)) / Double(bpm.count)).rounded()),
             hrMax: bpm.max(),
-            hr: points)
+            hr: points,
+            manualPauseS: pauses.hasEvents ? pauses.manualS : nil,
+            autoPauseS: pauses.hasEvents ? pauses.autoS : nil,
+            unknownPauseS: unknown,
+            manualPauseEvents: pauses.manualEvents,
+            autoPauseEvents: pauses.autoEvents)
     }
 
     static func wholeSeconds(from a: Date, to b: Date) -> Int { Int(b.timeIntervalSince(a).rounded(.down)) }

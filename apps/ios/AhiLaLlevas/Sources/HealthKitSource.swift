@@ -172,7 +172,21 @@ final class HealthKitSource: HkGateway, SleepGateway, @unchecked Sendable {
         let meters = w.statistics(for: type)?.sumQuantity()?.doubleValue(for: .meter())
         return HkSession(id: w.uuid.uuidString, start: w.startDate, end: w.endDate,
                          startOffset: tz?.secondsFromGMT(for: w.startDate), endOffset: tz?.secondsFromGMT(for: w.endDate),
-                         activityType: w.workoutActivityType, origin: w.sourceRevision.source.bundleIdentifier, reportedDistanceM: meters)
+                         activityType: w.workoutActivityType, origin: w.sourceRevision.source.bundleIdentifier, reportedDistanceM: meters,
+                         pauseEvents: pauseEvents(w), activeDurationS: w.duration)
+    }
+
+    /// Only the pause kinds as plain values; `.pause/.resume` are the person's, `.motionPaused/.motionResumed` the watch's own.
+    private static func pauseEvents(_ w: HKWorkout) -> [PauseEvent] {
+        (w.workoutEvents ?? []).compactMap { e in
+            switch e.type {
+            case .pause: return PauseEvent(.manualPause, e.dateInterval.start)
+            case .resume: return PauseEvent(.manualResume, e.dateInterval.start)
+            case .motionPaused: return PauseEvent(.autoPause, e.dateInterval.start)
+            case .motionResumed: return PauseEvent(.autoResume, e.dateInterval.start)
+            default: return nil
+            }
+        }
     }
 
     private static func distanceType(for t: HKWorkoutActivityType) -> HKQuantityType {
