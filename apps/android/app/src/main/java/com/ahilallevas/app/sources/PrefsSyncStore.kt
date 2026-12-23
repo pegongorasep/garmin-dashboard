@@ -3,6 +3,7 @@ package com.ahilallevas.app.sources
 import android.content.Context
 import com.ahilallevas.app.AlmacenSesion
 import org.json.JSONArray
+import org.json.JSONObject
 import java.time.Instant
 
 /** [SyncStore] in app-private SharedPreferences. The Health Connect token is not a secret; the data it points to never leaves Health Connect. */
@@ -30,6 +31,14 @@ class PrefsSyncStore(context: Context) : SyncStore {
     override var rescanId: Int?
         get() = if (prefs.contains("rescan_id")) prefs.getInt("rescan_id", 0) else null
         set(v) = prefs.edit().apply { if (v == null) remove("rescan_id") else putInt("rescan_id", v) }.apply()
+    /** The numbers survive a disconnect and an account change: they are the server's, not the person's. */
+    override var syncConfig: SyncConfig
+        get() = try {
+            prefs.getString("sync_config", null)?.let { SyncConfig.parse(JSONObject().put("fuentes", JSONObject(it))) } ?: SyncConfig()
+        } catch (e: org.json.JSONException) {
+            SyncConfig()
+        }
+        set(v) = prefs.edit().putString("sync_config", v.toJson().toString()).apply()
     override var lastSuccess: Instant?
         get() = instant("last_success")
         set(v) = putInstant("last_success", v)

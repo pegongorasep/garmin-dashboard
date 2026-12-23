@@ -106,10 +106,14 @@ object Sources {
         if (PrefsSyncStore(c).connected) schedule(c)
     }
 
-    /** The version check answered a re-read order: when it applies to this phone, sync right away. */
+    /** The version check answered: keep the server's sync config and, when an order applies to this phone, sync right away. */
     fun rescanFromVersion(context: Context, body: String) {
         val c = context.applicationContext
-        if (!RescanRule.fromVersionBody(PrefsSyncStore(c), body, Instant.now())) return
+        val store = PrefsSyncStore(c)
+        val before = store.syncConfig.periodicMinutes
+        val start = VersionOrders.fromVersionBody(store, body, Instant.now())
+        followInterval(c, store, before)
+        if (!start) return
         WorkManager.getInstance(c).enqueueUniqueWork(
             ONCE, ExistingWorkPolicy.APPEND_OR_REPLACE,
             OneTimeWorkRequestBuilder<SourcesWorker>()
@@ -128,12 +132,18 @@ object Sources {
         )
     }
 
-    private fun schedule(c: Context) {
+    /** The periodic work follows `cada_min`: re-enqueued (UPDATE) only when the stored value changed since [before]. */
+    internal fun followInterval(c: Context, store: SyncStore, before: Int) {
+        if (!store.connected || store.syncConfig.periodicMinutes == before) return
+        schedule(c, ExistingPeriodicWorkPolicy.UPDATE)
+    }
+
+    private fun schedule(c: Context, policy: ExistingPeriodicWorkPolicy = ExistingPeriodicWorkPolicy.KEEP) {
         val network = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
         val wm = WorkManager.getInstance(c)
         wm.enqueueUniquePeriodicWork(
-            PERIODIC, ExistingPeriodicWorkPolicy.KEEP,
-            PeriodicWorkRequestBuilder<SourcesWorker>(15, TimeUnit.MINUTES).setConstraints(network).build(),
+            PERIODIC, policy,
+            PeriodicWorkRequestBuilder<SourcesWorker>(c.let { PrefsSyncStore(it).syncConfig.periodicMinutes.toLong() }, TimeUnit.MINUTES).setConstraints(network).build(),
         )
         wm.enqueueUniqueWork(
             ONCE, ExistingWorkPolicy.KEEP,
@@ -156,7 +166,7 @@ class SourcesWorker(context: Context, params: WorkerParameters) : CoroutineWorke
             ?: return@withContext Result.success()
         fun uploaderOf(post: (JSONObject) -> SubidaActividades) = Uploader { body ->
             when (val r = withContext(Dispatchers.IO) { post(body) }) {
-                is SubidaActividades.Ok -> UploadResult.Ok(r.avisos.map { NewActivity(it.first, it.second) }, r.releer?.let { RescanRequest(it.first, it.second) })
+                is SubidaActividades.Ok -> UploadResult.Ok(r.avisos.map { NewActivity(it.first, it.second) }, r.releer?.let { RescanRequest(it.first, it.second) }, r.config)
                 is SubidaActividades.Reintentar -> UploadResult.Retry(r.codigo)
                 is SubidaActividades.Rechazada -> UploadResult.Rejected(r.codigo)
                 SubidaActividades.OtraCuenta -> UploadResult.OtherAccount
@@ -169,7 +179,9 @@ class SourcesWorker(context: Context, params: WorkerParameters) : CoroutineWorke
         )
         // A failed run is retried by the next periodic tick (15 min); no extra backoff needed.
         val reported = store.reportedPermissions
+        val minutes = store.syncConfig.periodicMinutes
         val result = if (inputData.getBoolean(Sources.REPORT_ONLY, false)) sync.reportPermissions() else sync.run()
+        Sources.followInterval(c, store, minutes)
         if (result is RunResult.OtherAccount) Sources.disconnect(c)   // the store is already cleared; stop the periodic work
         // New permissions change the page's warnings even when no data moved.
         if (store.reportedPermissions != reported) DataRefresh.listener?.invoke() else DataRefresh.afterRun(result)

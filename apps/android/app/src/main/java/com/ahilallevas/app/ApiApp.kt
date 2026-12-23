@@ -47,7 +47,11 @@ data class SalidaServidor(
 /** Result of an activity batch upload. */
 sealed class SubidaActividades {
     /** [releer] = (id, days) of the server's «read the last days again» request; null when the server did not send one. */
-    data class Ok(val avisos: List<Pair<String, Double>>, val releer: Pair<Int, Int>? = null) : SubidaActividades()
+    data class Ok(
+        val avisos: List<Pair<String, Double>>,
+        val releer: Pair<Int, Int>? = null,
+        val config: com.ahilallevas.app.sources.SyncConfig? = null,
+    ) : SubidaActividades()
     data class Reintentar(val codigo: String) : SubidaActividades()
     data class Rechazada(val codigo: String) : SubidaActividades()
     /** 409 `otra_cuenta`: the connection key is of another account or revoked. */
@@ -172,7 +176,8 @@ class ApiApp(private val base: String, private val transporte: Transporte) {
         return when {
             r.codigo in 200..299 -> try {
                 val j = if (r.cuerpo.isBlank()) JSONObject() else JSONObject(r.cuerpo)
-                SubidaActividades.Ok(avisosDe(j), releerDe(j))
+                val config = com.ahilallevas.app.sources.SyncConfig.parse(j)   // `fuentes.releer` wins over the top-level `releer`
+                SubidaActividades.Ok(avisosDe(j), config.rescan?.let { it.id to it.days }, config.takeIf { it.fromServer })
             } catch (e: org.json.JSONException) {
                 SubidaActividades.Reintentar("respuesta")
             }

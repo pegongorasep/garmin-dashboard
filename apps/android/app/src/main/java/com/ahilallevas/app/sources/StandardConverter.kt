@@ -60,13 +60,15 @@ object StandardConverter {
     private val NEEDS_DISTANCE = setOf("correr", "caminar")
 
     /** Null = the session cannot be sent (no distance for a run/walk, absurd length, future...). */
-    fun activity(s: HcSession, distanceM: Double?, samples: List<HrSample>, zone: ZoneId, now: Instant): StdActivity? {
+    fun activity(
+        s: HcSession, distanceM: Double?, samples: List<HrSample>, zone: ZoneId, now: Instant, minBpm: Long = MIN_BPM, maxBpm: Long = MAX_BPM,
+    ): StdActivity? {
         val span = Duration.between(s.start, s.end).seconds
         if (span <= 0 || span > MAX_DURATION_S || s.start.isAfter(now.plus(Duration.ofHours(23))) || s.id.isBlank() || s.id.length > MAX_ID) return null
         val type = ExerciseTypes.typeKey(s.exerciseType)
         val distance = distanceM?.takeIf { it > 0 && it <= MAX_DISTANCE_M }?.let { Math.round(it) }
         if (type in NEEDS_DISTANCE && (distance == null || distance <= 0)) return null
-        val points = heartPoints(samples, s.start, s.end)
+        val points = heartPoints(samples, s.start, s.end, minBpm, maxBpm)
         val bpm = points.map { it.second }
         return StdActivity(
             id = s.id,
@@ -102,9 +104,11 @@ object StandardConverter {
     }
 
     /** Samples inside the session, valid bpm only, sorted, one per second at most, thinned to the server limit. */
-    fun heartPoints(samples: List<HrSample>, start: Instant, end: Instant): List<Pair<Long, Int>> {
+    fun heartPoints(
+        samples: List<HrSample>, start: Instant, end: Instant, minBpm: Long = MIN_BPM, maxBpm: Long = MAX_BPM,
+    ): List<Pair<Long, Int>> {
         val inside = samples.asSequence()
-            .filter { it.bpm in MIN_BPM..MAX_BPM && !it.time.isBefore(start) && !it.time.isAfter(end) }
+            .filter { it.bpm in minBpm..maxBpm && !it.time.isBefore(start) && !it.time.isAfter(end) }
             .map { Duration.between(start, it.time).seconds to it.bpm.toInt() }
             .sortedBy { it.first }
             .distinctBy { it.first }
@@ -115,8 +119,8 @@ object StandardConverter {
     }
 
     /** Daily resting heart rate: the last valid reading of each local day. */
-    fun resting(records: List<HcResting>, zone: ZoneId): List<JSONObject> =
-        records.filter { it.bpm in MIN_BPM..MAX_BPM }
+    fun resting(records: List<HcResting>, zone: ZoneId, minBpm: Long = MIN_BPM, maxBpm: Long = MAX_BPM): List<JSONObject> =
+        records.filter { it.bpm in minBpm..maxBpm }
             .groupBy { it.time.atZone(it.offset ?: zone.rules.getOffset(it.time)).toLocalDate() }
             .map { (day, list) -> JSONObject().put("fecha", day.toString()).put("bpm", list.maxByOrNull { it.time }!!.bpm) }
             .sortedBy { it.getString("fecha") }

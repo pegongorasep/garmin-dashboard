@@ -16,7 +16,7 @@ data class NewActivity(val type: String, val km: Double)
 data class RescanRequest(val id: Int, val days: Int)
 
 sealed class UploadResult {
-    data class Ok(val notices: List<NewActivity>, val rescan: RescanRequest? = null) : UploadResult()
+    data class Ok(val notices: List<NewActivity>, val rescan: RescanRequest? = null, val config: SyncConfig? = null) : UploadResult()
     /** Network, server, rate limit or expired session: try again later, keep everything. */
     data class Retry(val code: String) : UploadResult()
     /** The server refused this body (4xx other than 401/429). */
@@ -46,6 +46,8 @@ interface SyncStore {
     var rescanAll: Boolean
     /** The last server rescan id obeyed (or seen on the first connection); null = none yet. */
     var rescanId: Int?
+    /** The last sync config the server sent (the compiled defaults until it does). */
+    var syncConfig: SyncConfig
     var lastSuccess: Instant?
     var lastError: String?
     var lastReportedError: String?
@@ -86,6 +88,8 @@ sealed class RunResult {
     data class Failed(val code: String) : RunResult()
     /** The server said the key is of another account: the connection was dropped. */
     object OtherAccount : RunResult()
+    /** The server's kill switch is on: nothing was read and nothing was uploaded. */
+    object Paused : RunResult()
     data class Done(val sent: Int, val deleted: Int, val resting: Int, val sleep: Boolean = false) : RunResult()
 }
 
@@ -124,6 +128,7 @@ class SourceSync(
     /** Only the diagnostic, and only when the granted permissions differ from what the web has; reads no health data. */
     suspend fun reportPermissions(): RunResult = lock.withLock {
         if (!store.connected) return@withLock RunResult.NotConnected
+        if (!store.syncConfig.activa) return@withLock RunResult.Paused
         try {
             sendPermissionsIfChanged()
             RunResult.Done(0, 0, 0)
@@ -148,6 +153,7 @@ class SourceSync(
 
     private suspend fun runLocked(): RunResult {
         if (!store.connected) return RunResult.NotConnected
+        if (!store.syncConfig.activa) return RunResult.Paused
         val previousError = store.lastError
         var result = try {
             attempt(previousError)
@@ -184,6 +190,7 @@ class SourceSync(
     }
 
     private suspend fun attempt(previousError: String?): RunResult {
+        if (!store.syncConfig.activa) return RunResult.Paused   // the server turned it off during this run
         if (!hc.available()) return RunResult.Failed("hc_unavailable")
         val granted = hc.granted()
         if (granted.none { it in Permissions.USEFUL }) return RunResult.Failed("no_permission")
@@ -232,6 +239,7 @@ class SourceSync(
         Diagnostics.build(device, granted, Permissions.BACKGROUND in granted, activities, error ?: sleep?.error, sleep?.stats)
 
     private suspend fun syncWorkouts(previousError: String?, granted: Set<String>, sleep: SleepRun?): RunResult {
+        val config = store.syncConfig   // frozen for this run
         val kinds = Permissions.kindsOf(granted).filter { it.inToken }.toSet()
         val t = now()
         val kindsKey = kinds.map { it.name }.sorted().joinToString(",")
@@ -272,7 +280,7 @@ class SourceSync(
             if (!page.hasMore) break
         }
         if (rescan != null) {
-            var from = maxOf(rescan, t.minus(Duration.ofDays(MAX_RESCAN_DAYS)))
+            var from = maxOf(rescan, t.minus(Duration.ofDays(config.maxRescanDays.toLong())))
             if (rescanAll) {   // asked by the server: the sessions were not modified, so read them all, but never from before connecting
                 store.connectedAt?.let { from = maxOf(from, it) }
                 hc.sessionsBetween(from, t).forEach { pending.sessions[it.id] = it }
@@ -288,11 +296,11 @@ class SourceSync(
         val activities = pending.sessions.values.sortedBy { it.start }.mapNotNull { s ->
             val distance = if (Kind.DISTANCE in kinds) hc.distanceM(s) else null
             val samples = if (Kind.HEART_RATE in kinds) hc.heartSamples(s) else emptyList()
-            StandardConverter.activity(s, distance, samples, z, t)
+            StandardConverter.activity(s, distance, samples, z, t, config.minBpm.toLong(), config.maxBpm.toLong())
         }
         val sent = store.sentIds.toSet()
         val deleted = pending.deleted.filter { it in sent }
-        val resting = StandardConverter.resting(pending.resting, z).takeLast(MAX_RESTING)
+        val resting = StandardConverter.resting(pending.resting, z, config.minBpm.toLong(), config.maxBpm.toLong()).takeLast(MAX_RESTING)
 
         val errorChanged = previousError != null && previousError != store.lastReportedError
         if (activities.isEmpty() && deleted.isEmpty() && resting.isEmpty() && !errorChanged) {
@@ -302,7 +310,7 @@ class SourceSync(
         val diag = diagnostic(granted, activities, previousError, sleep)
         var uploaded = emptyList<StdActivity>()
         var first = true
-        val chunks = activities.chunked(BATCH).ifEmpty { listOf(emptyList()) }
+        val chunks = activities.chunked(config.batch).ifEmpty { listOf(emptyList()) }
         for (chunk in chunks) {
             val body = JSONObject().put("fuente", "hc").put("actividades", JSONArray(chunk.map { it.json() }))
             if (first) {
@@ -350,6 +358,7 @@ class SourceSync(
     private suspend fun send(body: JSONObject, connecting: Boolean = false): UploadResult {
         val r = uploader.upload(body)
         if (r is UploadResult.OtherAccount) throw OtherAccountException()
+        if (r is UploadResult.Ok) r.config?.takeIf { it.fromServer }?.let { store.syncConfig = it }
         if (r is UploadResult.Ok) r.rescan?.let { obey(it, connecting) }
         if (r is UploadResult.Ok) body.optJSONObject("diagnostico")?.getJSONArray("permisos")?.let { sent ->
             store.reportedPermissions = List(sent.length()) { sent.getString(it) }.joinToString(",")
@@ -387,9 +396,7 @@ class SourceSync(
             else -> e.javaClass.simpleName.take(40).ifEmpty { "error" }
         }
 
-        const val BATCH = 20
         const val MAX_PAGES = 50
-        const val MAX_RESCAN_DAYS = 30L
         const val MAX_RESTING = 400
         const val MAX_SENT = 1000
         const val MAX_ORIGINS = 10
