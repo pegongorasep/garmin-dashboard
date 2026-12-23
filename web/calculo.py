@@ -336,6 +336,7 @@ def calcular(db: Session, usuario: Usuario, *, ahora_utc: datetime | None = None
     coach = {"nombre": usuario.apodo or usuario.correo, "volver": "/coach"} if pref else None
     salida = {**base, "ui": {**base["ui"], "repo_estado": estado_repo(db, usuario, ahora_naive, base.get("idioma") or "es"),
                              "grupos": n_grupos, "coach": coach, "editar_manual": editar_manual(db, usuario, pref, editable, a_mano),
+                             "actividades_url": f"{pref}/api/actividades",
                              "carrera_url": f"{pref}/actividad/carrera" if editable else None, "primer_inicio": primer_inicio.de(db, usuario, pref, editable, hechos),
                              "vacios": primer_inicio.vacios(db, usuario, base["ui"]["sin_plan"], pref, editable, hechos),
                              **({"sync": sync} if sync is not None and not pref else {})}}
@@ -469,18 +470,39 @@ def calcular_propuesta(db: Session, usuario: Usuario, crudo_nuevo: dict, ahora_u
     return _armar(db, usuario, crudo_nuevo, cfg, local, editable, plan)
 
 
-def _armar(db: Session, usuario: Usuario, crudo: dict, cfg: dict, local: datetime, con_ajustes: bool, plan_propuesto: dict | None = None) -> dict:
-    """El motor con la config y el plan (más los datos) de la persona; pasa por la lista blanca. Compartido por la caché y la propuesta."""
+def engine_inputs(db: Session, usuario: Usuario, crudo: dict, cfg: dict, local: datetime, plan_propuesto: dict | None = None):
+    """(data, plan, config) exactly as the engine reads them for this person on `local`."""
     cfg = plan_vivo.con_pausas(cfg, local.date())
     if cfg["sin_plan"]:   # sin plan: el motor corre con un plan vacío (nadie edita sesiones que no hay)
         plan = {"start": cfg["plan_start"], "weeks": []}
     else:
         plan = plan_vivo.plan_efectivo(plan_propuesto if plan_propuesto is not None else plan_de(db, usuario), cfg, local.date())
     ultima = tubo.ultima_subida(db, usuario.id)
-    cfg = {**cfg, "editar_urls": editar_urls(plan) if con_ajustes else {},
-           "garmin_conectado": bool(usuario.repo_id), "garmin_ultima_subida": ultima if usuario.repo_id else None,
+    cfg = {**cfg, "garmin_conectado": bool(usuario.repo_id), "garmin_ultima_subida": ultima if usuario.repo_id else None,
            "garmin_historial_pendiente": bool(usuario.historial_pendiente)}
-    salida = build.build(datos_de(db, usuario, crudo), plan, cfg, local)
+    return datos_de(db, usuario, crudo), plan, cfg
+
+
+def pagina_de_actividades(db: Session, usuario: Usuario, tipo: str, antes: str | None, *, ahora_utc: datetime | None = None,
+                          idioma: str | None = None) -> dict:
+    """A page of the person's full activity list (`build.activity_page`), with the same privacy check as the data.json."""
+    aj = db.get(Ajustes, usuario.id)
+    cfg = config_de(db, usuario, idioma=idioma, aj=aj)
+    local = hora.local(ahora_utc or datetime.now(timezone.utc), cfg["timezone"])
+    data, plan, cfg = engine_inputs(db, usuario, aj.config if aj else {}, cfg, local)
+    page = build.activity_page(data, plan, cfg, local, tipo, antes)
+    problemas = validar.problemas_de_filas(page)
+    if problemas:
+        log.error("actividades de usuario %s no cumplen la lista blanca: %s", usuario.id, problemas)
+        raise DataInvalido(problemas)
+    return page
+
+
+def _armar(db: Session, usuario: Usuario, crudo: dict, cfg: dict, local: datetime, con_ajustes: bool, plan_propuesto: dict | None = None) -> dict:
+    """El motor con la config y el plan (más los datos) de la persona; pasa por la lista blanca. Compartido por la caché y la propuesta."""
+    data, plan, cfg = engine_inputs(db, usuario, crudo, cfg, local, plan_propuesto)
+    cfg = {**cfg, "editar_urls": editar_urls(plan) if con_ajustes else {}}
+    salida = build.build(data, plan, cfg, local)
     problemas = validar.problemas(salida)
     if problemas:
         log.error("data.json de usuario %s no cumple la lista blanca: %s", usuario.id, problemas)

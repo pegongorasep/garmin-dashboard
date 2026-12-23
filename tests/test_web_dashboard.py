@@ -54,6 +54,7 @@ def test_dashboard_de_pedro_importado_igual_al_de_build(web_ctx, carpeta):
     web["ui"].pop("primer_inicio")   # solo la web (E3); se prueba en test_web_primer_inicio
     web["ui"].pop("vacios", None)   # solo la web (Animaciones A1)
     web["ui"].pop("recordatorio_corrida")
+    assert web["ui"].pop("actividades_url") == "/api/actividades"   # web only (my activities)
     web["ui"].pop("logros")   # solo la web, fuera de la caché (Celebraciones C4)
     web["ui"].pop("zona")   # solo la web: el JS la compara con la del teléfono (`POST /api/zona`)
     web["ui"].update(propuesta_url=None, plan_nuevo_url=None, retomar_url=None, retomar_opciones=[], repetir_esta=None, repetir_pasada=None, carrera_url=None)   # solo la web, fuera de la caché (P3)

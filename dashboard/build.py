@@ -9,6 +9,7 @@ import json
 import sys
 from datetime import date, datetime, timedelta
 from pathlib import Path
+from typing import NamedTuple
 from zoneinfo import ZoneInfo
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))   # se corre como archivo: la raíz del repo al path
@@ -102,6 +103,9 @@ from dashboard.construir.actividades import (  # noqa: F401
     corridas_todas,
     build_carreras,
     resultado_carrera,
+    ACTIVITY_FILTERS,
+    actividades_recientes,
+    pagina_actividades,
 )
 from dashboard.construir.progreso import (  # noqa: F401
     base_prueba,
@@ -125,13 +129,22 @@ from dashboard.construir.ui import (  # noqa: F401
 )
 
 
-def build(data: dict, plan: dict, config: dict, ahora: datetime) -> dict:
-    """data.json de una persona. Los textos que arma el motor salen en `config["idioma"]` (es si no lo trae)."""
-    with i18n.usar(config.get("idioma")):
-        return _build(data, plan, config, ahora)
+class Prepared(NamedTuple):
+    """What every row and number of the day is computed from: see `prepare`."""
+    data: dict
+    config: dict
+    watch_max: object
+    fc_max: dict
+    rhr: float
+    zonas_g: list
+    zonas_p: list
+    zonas_perfil: dict
+    zonas: list
+    zonas_origen: str
 
 
-def _build(data: dict, plan: dict, config: dict, ahora: datetime) -> dict:
+def prepare(data: dict, config: dict, hoy: date) -> Prepared:
+    """The data and config of the engine once cleaned: max HR, resting HR, races marked, chains joined and the zones of `hoy`."""
     # La FC máx viene del reloj; config["max_hr"] es solo respaldo si Garmin no la da.
     reloj = m_zonas.watch_max_hr(data["hr_zones"])
     config = {**config, "max_hr": reloj or config["max_hr"]}
@@ -143,8 +156,6 @@ def _build(data: dict, plan: dict, config: dict, ahora: datetime) -> dict:
     fc_max = m_zonas.max_hr_progress(data["activities"], config, data["details"])
     # Una sesión grabada en varias partes seguidas (fuerza + hiit) es UNA para todo lo que cuenta sesiones.
     data = {**data, "activities": m_corridas.unir_encadenadas(data["activities"], config)}
-    hoy = ahora.date()
-    ayer = hoy - timedelta(days=1)
     rhr = m_recuperacion.rhr_7d(data["daily_summaries"], hoy) or 60
     # Las zonas son las que Garmin dice (running, o DEFAULT); sin ellas, las calculadas con Karvonen como siempre.
     zonas_g = m_zonas.zonas_garmin(data["hr_zones"])
@@ -156,10 +167,30 @@ def _build(data: dict, plan: dict, config: dict, ahora: datetime) -> dict:
         zonas_n = m_zonas.zonas_sin_garmin(config, m_recuperacion.rhr_7d(data.get("resting_phone") or [], hoy), reloj, config["zone_pcts"])
     zonas = zonas_g or zonas_p or (zonas_n[0] if zonas_n else None) or m_zonas.zones(config["max_hr"], rhr, config["zone_pcts"])
     zonas_origen = "garmin" if zonas_g else zp["metodo"] if zonas_p else zonas_n[1] if zonas_n else "calculadas"
+    config = {**config, "zonas": zonas}   # derivadas de este día: esfuerzo, ritmo a FC ref y plan vs real las leen de aquí
+    return Prepared(data, config, reloj, fc_max, rhr, zonas_g, zonas_p, zp, zonas, zonas_origen)
+
+
+def build(data: dict, plan: dict, config: dict, ahora: datetime) -> dict:
+    """data.json de una persona. Los textos que arma el motor salen en `config["idioma"]` (es si no lo trae)."""
+    with i18n.usar(config.get("idioma")):
+        return _build(data, plan, config, ahora)
+
+
+def activity_page(data: dict, plan: dict, config: dict, ahora: datetime, tipo: str, antes) -> dict:
+    """A page of «my activities» (`pagina_actividades`) from the same data, plan and config as `build`."""
+    with i18n.usar(config.get("idioma")):
+        ready = prepare(data, config, ahora.date())
+        return pagina_actividades(ready.data, ready.config, plan, tipo, antes)
+
+
+def _build(data: dict, plan: dict, config: dict, ahora: datetime) -> dict:
+    hoy = ahora.date()
+    ayer = hoy - timedelta(days=1)
+    data, config, reloj, fc_max, rhr, zonas_g, zonas_p, zp, zonas, zonas_origen = prepare(data, config, hoy)
     zonas_plan = zonas_g or (zonas_p if zonas_origen in ("reserva", "manual") else [])
     # El aviso «configura tus zonas en Garmin» sale con zonas calculadas o con las de fábrica de Garmin.
     sugerir_zonas = (zonas_origen == "calculadas" or m_zonas.zonas_de_fabrica(data["hr_zones"])) and config.get("garmin_conectado", True)
-    config = {**config, "zonas": zonas}   # derivadas de este día: esfuerzo, ritmo a FC ref y plan vs real las leen de aquí
 
     sigs = m_recuperacion.signals(hoy, data, config)
     prev = light_on(ayer, data, config)["color"]
@@ -233,6 +264,7 @@ def _build(data: dict, plan: dict, config: dict, ahora: datetime) -> dict:
                 **({"tu_semana": tu_sem} if tu_sem else {}),
                 **({"resultado_carrera": rc} if (rc := resultado_carrera(carreras_json)) else {})},
         "ultima_corrida": last_run(data, config, plan),
+        "actividades_recientes": actividades_recientes(data, config, plan),
         "semana": build_week(hoy, data, config, estado, plan),
         "semanas_hoy": semanas_hoy, "semana_hoy_idx": semana_hoy_idx,
         **({"semana_libre": libres[-1], "semanas_libres": libres} if libres else {}),

@@ -13,7 +13,7 @@ ROOT = Path(__file__).parent.parent
 CLAVES = {"generado", "datos_al", "zonas", "rhr_promedio_7d", "aviso_zonas", "hoy", "ultima_corrida", "semana",
           "semanas_hoy", "semana_hoy_idx", "semana_libre", "semanas_libres", "racha", "plan", "progreso", "composicion", "detalles", "ui",
           "carreras", "mejores_marcas", "tipos", "ayuda", "idioma", "celebraciones", "cuenta_regresiva",
-          "avisos"}   # avisos: solo la web, [{id, texto, fecha, url relativa}]
+          "actividades_recientes", "avisos"}   # avisos: solo la web, [{id, texto, fecha, url relativa}]
 # Los de site/iconos.js: los del sistema de diseño (diseno/iconos) más los de siempre por si falta la carpeta.
 ICONOS = {"correr", "medalla", "mancuerna", "rayo", "bici", "nadar", "caminar", "yoga", "punto"} | {
     f.stem for f in (ROOT / "diseno" / "iconos").glob("*.svg")}
@@ -131,17 +131,9 @@ def _sencillo_vale(x) -> bool:
     return len(x["viajes"]) <= 200 and all(vale(v) for v in x["viajes"])
 
 
-def problemas(datos: dict) -> list:
+def problemas_de_filas(datos, permitida: str | None = None) -> list:
+    """Forbidden keys, unknown icons and URLs at any depth; `permitida` is the only URL accepted."""
     out = []
-    if not isinstance(datos, dict):
-        return ["data.json no es un objeto"]
-    faltan = OBLIGATORIAS - set(datos)
-    sobran = set(datos) - CLAVES
-    if faltan:
-        out.append(f"faltan claves: {', '.join(sorted(faltan))}")
-    if sobran:
-        out.append(f"claves fuera de la lista blanca: {', '.join(sorted(sobran))}")
-    permitida = (datos.get("ui") or {}).get("acciones_url")
 
     def recorrer(o, ruta):
         if isinstance(o, dict):
@@ -159,6 +151,22 @@ def problemas(datos: dict) -> list:
                 r"/ui/viajes_grupo\[\d+\]/grupo", ruta):   # el nombre del grupo es texto libre: no puede tumbar Hoy
             out.append(f"URL en el JSON: {ruta}")
     recorrer(datos, "")
+    return out
+
+
+def problemas(datos: dict) -> list:
+    out = []
+    if not isinstance(datos, dict):
+        return ["data.json no es un objeto"]
+    faltan = OBLIGATORIAS - set(datos)
+    sobran = set(datos) - CLAVES
+    if faltan:
+        out.append(f"faltan claves: {', '.join(sorted(faltan))}")
+    if sobran:
+        out.append(f"claves fuera de la lista blanca: {', '.join(sorted(sobran))}")
+    permitida = (datos.get("ui") or {}).get("acciones_url")
+
+    out.extend(problemas_de_filas(datos, permitida))
     for k, v in ((datos.get("ui") or {}).get("editar_manual") or {}).items():   # liga de editar lo registrado a mano: solo rutas propias
         if not re.fullmatch(r"m\d+", str(k)) or not re.fullmatch(r"(/a/\d+)?/actividad/\d+", str(v)):
             out.append(f"editar_manual no vale: {k}")
@@ -198,6 +206,10 @@ def problemas(datos: dict) -> list:
                 or not all(lectura(porques[k]) for k in ("semaforo", "zonas", "descarga"))
                 or not all(re.fullmatch(r"\d+/[\w-]+", str(k)) and lectura(v) for k, v in sesiones.items())):
             out.append("ui.porques no vale")
+    recent = datos.get("actividades_recientes")   # the latest activity rows (the walk above already covers their keys)
+    if recent is not None and not (isinstance(recent, list) and len(recent) <= 3 and all(
+            isinstance(row, dict) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(row.get("fecha"))) for row in recent)):
+        out.append("actividades_recientes no vale")
     ui_ = datos.get("ui") or {}   # letra (solo la propia persona): textos fijos, nunca libres
     if "letra" in ui_ and ui_["letra"] not in ("normal", "grande", "muy_grande"):
         out.append("ui.letra no vale")

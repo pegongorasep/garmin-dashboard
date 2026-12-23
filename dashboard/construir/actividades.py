@@ -172,6 +172,69 @@ def actividades_del_dia(d: date, acts: list, config: dict, sesiones=None, detail
     return out
 
 
+RECENT_ACTIVITIES = 3
+ACTIVITY_FILTERS = ("todas", "correr", "caminar", "otras")
+
+
+def _filter_of(category: str) -> str:
+    return {"run": "correr", "caminar": "caminar"}.get(category, "otras")
+
+
+def _shown_activities(data: dict, config: dict, tipo: str = "todas") -> list:
+    """Every stored activity that the site shows: `data["activities"]` (chains already joined) plus the older runs that
+    only exist in the full run history. `tipo` is one of ACTIVITY_FILTERS."""
+    starts = {a["startTimeLocal"] for a in data["activities"]}
+    older_runs = [h for h in data.get("historial") or []
+                  if h["startTimeLocal"] not in starts and mt_comun.classify(h, config) == "run"]
+    return [a for a in [*data["activities"], *older_runs]
+            if (category := mt_comun.classify(a, config)) and tipo in ("todas", _filter_of(category))]
+
+
+def filas_por_dia(dias: list, data: dict, config: dict, plan: dict) -> list:
+    """The rows of `actividades_del_dia` for those dates, newest day and newest activity first, each with `fecha`.
+    `data` and `config` come prepared as in `build` (chains joined, races marked, zones set)."""
+    by_day = {}
+    for a in _shown_activities(data, config):
+        by_day.setdefault(mt_comun.day_of(a), []).append(a)
+    sessions_by_week = {}
+    out = []
+    for day in sorted(set(dias), reverse=True):
+        week_start = monday(day)
+        if week_start not in sessions_by_week:
+            _, sessions_by_week[week_start] = week_assignment(week_start, data, config, plan, hasta=week_start + timedelta(days=6))
+        rows = actividades_del_dia(day, by_day.get(day, []), config, sessions_by_week[week_start], data["details"])
+        out.extend({"fecha": day.isoformat(), **row} for row in reversed(rows))
+    return out
+
+
+def actividades_recientes(data: dict, config: dict, plan: dict, limit: int = RECENT_ACTIVITIES) -> list:
+    days = sorted((mt_comun.day_of(a) for a in _shown_activities(data, config)), reverse=True)[:limit]
+    return filas_por_dia(days, data, config, plan)[:limit]
+
+
+def pagina_actividades(data: dict, config: dict, plan: dict, tipo: str, antes, minimo: int = 30) -> dict:
+    """A page of WHOLE days strictly older than `antes` (ISO date or None) with at least `minimo` rows of `tipo`.
+    `siguiente` is the `antes` of the next page (None on the last one); `meses` counts all the history of that `tipo`."""
+    per_day, per_month = {}, {}
+    for a in _shown_activities(data, config, tipo):
+        day = mt_comun.day_of(a)
+        per_day[day] = per_day.get(day, 0) + 1
+        month = day.isoformat()[:7]
+        per_month[month] = per_month.get(month, 0) + 1
+    limit = date.fromisoformat(antes) if antes else None
+    pending = [d for d in sorted(per_day, reverse=True) if limit is None or d < limit]
+    days, count = [], 0
+    for day in pending:
+        if count >= minimo:
+            break
+        days.append(day)
+        count += per_day[day]
+    rows = [row for row in filas_por_dia(days, data, config, plan) if tipo in ("todas", _filter_of(row["cat"]))]
+    return {"items": rows,
+            "siguiente": days[-1].isoformat() if len(days) < len(pending) else None,
+            "meses": [{"mes": month, "n": per_month[month]} for month in sorted(per_month, reverse=True)]}
+
+
 def session_names(rows_acts: list, data: dict, config: dict, plan: dict) -> dict:
     """{(fecha, minutos): nombre de la sesión} de todas las corridas que caen en una semana del plan."""
     out, vistas = {}, set()
