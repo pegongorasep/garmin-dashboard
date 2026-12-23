@@ -1,5 +1,6 @@
 package com.ahilallevas.app.sources
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.json.JSONArray
@@ -59,8 +60,11 @@ interface SyncStore {
     var sleepDiagnostic: String?
     var sleepLastSuccess: Instant?
     var sleepError: String?
+    /** The granted permissions of the last diagnostic the server accepted (null = none yet). */
+    var reportedPermissions: String?
 
     fun reset() {
+        reportedPermissions = null
         sleepSent = false; sleepKinds = null; sleepSignature = null; sleepDiagnostic = null; sleepLastSuccess = null; sleepError = null
         connectionKey = null
         token = null; tokenKinds = null; sentIds = emptyList(); rescanSince = null; lastSuccess = null; lastError = null; lastReportedError = null
@@ -105,17 +109,54 @@ class SourceSync(
 
     suspend fun run(): RunResult = lock.withLock { runLocked() }
 
+    /** Only the diagnostic, and only when the granted permissions differ from what the web has; reads no health data. */
+    suspend fun reportPermissions(): RunResult = lock.withLock {
+        if (!store.connected) return@withLock RunResult.NotConnected
+        try {
+            sendPermissionsIfChanged()
+            RunResult.Done(0, 0, 0)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: OtherAccountException) {
+            ConnectionLifecycle.signOut(store)
+            RunResult.OtherAccount
+        } catch (e: Exception) {
+            RunResult.Failed(errorCode(e))
+        }
+    }
+
+    /** The web decides its «missing permission» warnings from the last list it got, also when there is nothing to upload. */
+    private suspend fun sendPermissionsIfChanged() {
+        if (!hc.available()) return
+        val granted = hc.granted()
+        if (Diagnostics.permissions(granted).joinToString(",") == store.reportedPermissions) return
+        val diag = diagnostic(granted, emptyList(), store.lastError, null)
+        send(JSONObject().put("fuente", "hc").put("diagnostico", JSONObject(diag)))
+    }
+
     private suspend fun runLocked(): RunResult {
         if (!store.connected) return RunResult.NotConnected
         val previousError = store.lastError
-        val result = try {
+        var result = try {
             attempt(previousError)
         } catch (e: OtherAccountException) {
             RunResult.OtherAccount
         } catch (e: Exception) {
             RunResult.Failed(errorCode(e))
         }
-        if (result is RunResult.Failed) store.lastError = result.code
+        val outcome = result
+        if (outcome is RunResult.Failed) store.lastError = outcome.code
+        if (outcome !is RunResult.OtherAccount) {
+            try {
+                sendPermissionsIfChanged()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: OtherAccountException) {
+                result = RunResult.OtherAccount
+            } catch (e: Exception) {
+                // not stored as reported: the next run tries again; the run's own result stands
+            }
+        }
         if (result is RunResult.OtherAccount) ConnectionLifecycle.signOut(store)   // after this, no run uploads anything
         return result
     }
@@ -278,6 +319,9 @@ class SourceSync(
     private suspend fun send(body: JSONObject): UploadResult {
         val r = uploader.upload(body)
         if (r is UploadResult.OtherAccount) throw OtherAccountException()
+        if (r is UploadResult.Ok) body.optJSONObject("diagnostico")?.getJSONArray("permisos")?.let { sent ->
+            store.reportedPermissions = List(sent.length()) { sent.getString(it) }.joinToString(",")
+        }
         if (r is UploadResult.Ok && r.notices.isNotEmpty()) notifier.show(r.notices)   // right away: a retry will not report them again
         return r
     }

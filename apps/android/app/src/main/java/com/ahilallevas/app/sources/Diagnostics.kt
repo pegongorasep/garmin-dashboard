@@ -2,6 +2,9 @@ package com.ahilallevas.app.sources
 
 /** The diagnostic that goes with each batch: scalars and short lists of text only, nothing personal (web/sources/standard.py `diagnostic`). */
 object Diagnostics {
+    /** The `permisos` list: short names, sorted. */
+    fun permissions(granted: Set<String>): List<String> = granted.map { it.substringAfterLast('.') }.sorted().take(20)
+
     fun build(
         device: DeviceInfo,
         granted: Set<String>,
@@ -13,7 +16,7 @@ object Diagnostics {
         put("app", device.appVersion)
         put("android", device.android)
         put("modelo", device.model.take(60))
-        put("permisos", granted.map { it.substringAfterLast('.') }.sorted().take(20))
+        put("permisos", permissions(granted))
         put("segundo_plano", if (background) "si" else "no")
         put("origenes", activities.groupingBy { it.app }.eachCount().entries.sortedByDescending { it.value }.take(10)
             .map { "${it.key.takeLast(70)}:${it.value}" })

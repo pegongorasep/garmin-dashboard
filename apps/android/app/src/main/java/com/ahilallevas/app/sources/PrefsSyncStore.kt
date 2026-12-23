@@ -70,6 +70,10 @@ class PrefsSyncStore(context: Context) : SyncStore {
         get() = prefs.getString("sleep_error", null)
         set(v) = prefs.edit().putString("sleep_error", v).apply()
 
+    override var reportedPermissions: String?
+        get() = prefs.getString("reported_permissions", null)
+        set(v) = prefs.edit().putString("reported_permissions", v).apply()
+
     private fun instant(key: String): Instant? = if (prefs.contains(key)) Instant.ofEpochMilli(prefs.getLong(key, 0)) else null
     private fun putInstant(key: String, v: Instant?) =
         prefs.edit().apply { if (v == null) remove(key) else putLong(key, v.toEpochMilli()) }.apply()

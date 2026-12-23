@@ -43,6 +43,7 @@ class FakeStore : SyncStore {
     override var sleepDiagnostic: String? = null
     override var sleepLastSuccess: Instant? = null
     override var sleepError: String? = null
+    override var reportedPermissions: String? = null
 }
 
 class FakeHc : HcGateway {

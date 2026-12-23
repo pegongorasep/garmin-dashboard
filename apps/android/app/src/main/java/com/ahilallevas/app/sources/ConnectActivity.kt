@@ -134,6 +134,7 @@ class ConnectActivity : ComponentActivity() {
     private fun refresh() {
         availability = HcAvailability.of(Sources.status(this))
         connected = Sources.isConnected(this)
+        Sources.reportPermissions(this)   // also after every permission request and on return from Health Connect
         snapshot = ConnectSnapshot.of(PrefsSyncStore(applicationContext))
         readJob?.cancel()
         if (availability != HcAvailability.AVAILABLE) {

@@ -12,6 +12,7 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import androidx.work.workDataOf
 import com.ahilallevas.app.AlmacenSesion
 import com.ahilallevas.app.ApiApp
 import com.ahilallevas.app.BuildConfig
@@ -34,6 +35,8 @@ import java.util.concurrent.TimeUnit
 object Sources {
     private const val PERIODIC = "sources_hc_periodic"
     private const val ONCE = "sources_hc_once"
+    private const val PERMISSIONS = "sources_hc_permissions"
+    internal const val REPORT_ONLY = "report_only"
 
     fun isConnected(context: Context): Boolean = PrefsSyncStore(context.applicationContext).connected
 
@@ -94,12 +97,24 @@ object Sources {
     private fun cancelWork(c: Context) {
         WorkManager.getInstance(c).cancelUniqueWork(PERIODIC)
         WorkManager.getInstance(c).cancelUniqueWork(ONCE)
+        WorkManager.getInstance(c).cancelUniqueWork(PERMISSIONS)
     }
 
     /** Every time the app opens: when connected, make sure the periodic work exists and run once now. */
     fun onAppOpen(context: Context) {
         val c = context.applicationContext
         if (PrefsSyncStore(c).connected) schedule(c)
+    }
+
+    /** On resume and after a permission request: tells the web if the granted permissions changed (no health data is read). */
+    fun reportPermissions(context: Context) {
+        val c = context.applicationContext
+        if (!PrefsSyncStore(c).connected) return
+        WorkManager.getInstance(c).enqueueUniqueWork(
+            PERMISSIONS, ExistingWorkPolicy.APPEND_OR_REPLACE,
+            OneTimeWorkRequestBuilder<SourcesWorker>().setInputData(workDataOf(REPORT_ONLY to true))
+                .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()).build(),
+        )
     }
 
     private fun schedule(c: Context) {
@@ -142,9 +157,11 @@ class SourcesWorker(context: Context, params: WorkerParameters) : CoroutineWorke
             sleepUploader = uploaderOf { api.subirSueno(it, key) },
         )
         // A failed run is retried by the next periodic tick (15 min); no extra backoff needed.
-        val result = sync.run()
+        val reported = store.reportedPermissions
+        val result = if (inputData.getBoolean(Sources.REPORT_ONLY, false)) sync.reportPermissions() else sync.run()
         if (result is RunResult.OtherAccount) Sources.disconnect(c)   // the store is already cleared; stop the periodic work
-        DataRefresh.afterRun(result)
+        // New permissions change the page's warnings even when no data moved.
+        if (store.reportedPermissions != reported) DataRefresh.listener?.invoke() else DataRefresh.afterRun(result)
         Result.success()
     }
 }
