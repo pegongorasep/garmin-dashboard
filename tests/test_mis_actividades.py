@@ -141,3 +141,12 @@ def test_web_owner_sees_everything_even_old_and_not_shared(web_ctx):
     data = cl.get("/data.json").json()
     assert data["ui"]["actividades_url"] == "/api/actividades"
     assert data["actividades_recientes"] == page["items"]
+
+
+def test_an_old_run_also_noted_by_hand_shows_once():
+    noted = {**act("m1", "2026-03-01", hour=12, minutes=31), "id": "m1", "manual": True}
+    same_run = act("h1", "2026-03-01", hour=7, minutes=30)
+    another_run = act("h2", "2026-03-01", hour=19, minutes=60)
+    data, config = prepared([noted], [same_run, another_run])
+    rows = pagina_actividades(data, config, PLAN, "todas", None)["items"]
+    assert sorted(r["minutos"] for r in rows) == [31, 60]

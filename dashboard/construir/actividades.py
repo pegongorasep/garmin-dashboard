@@ -173,6 +173,7 @@ def actividades_del_dia(d: date, acts: list, config: dict, sesiones=None, detail
 
 
 RECENT_ACTIVITIES = 3
+SAME_RUN_MARGIN = 0.15
 ACTIVITY_FILTERS = ("todas", "correr", "caminar", "otras")
 
 
@@ -180,12 +181,22 @@ def _filter_of(category: str) -> str:
     return {"run": "correr", "caminar": "caminar"}.get(category, "otras")
 
 
+def _same_length(one: float, other: float) -> bool:
+    """Two runs of one day that last about the same are the same run, noted by hand or sent by the phone and also in Garmin."""
+    return abs(one - other) <= SAME_RUN_MARGIN * max(one, other)
+
+
 def _shown_activities(data: dict, config: dict, tipo: str = "todas") -> list:
     """Every stored activity that the site shows: `data["activities"]` (chains already joined) plus the older runs that
     only exist in the full run history. `tipo` is one of ACTIVITY_FILTERS."""
     starts = {a["startTimeLocal"] for a in data["activities"]}
+    seconds_by_day = {}
+    for a in data["activities"]:
+        if mt_comun.classify(a, config) == "run":
+            seconds_by_day.setdefault(mt_comun.day_of(a), []).append(a["duration"])
     older_runs = [h for h in data.get("historial") or []
-                  if h["startTimeLocal"] not in starts and mt_comun.classify(h, config) == "run"]
+                  if h["startTimeLocal"] not in starts and mt_comun.classify(h, config) == "run"
+                  and not any(_same_length(h["duration"], seconds) for seconds in seconds_by_day.get(mt_comun.day_of(h), []))]
     return [a for a in [*data["activities"], *older_runs]
             if (category := mt_comun.classify(a, config)) and tipo in ("todas", _filter_of(category))]
 
