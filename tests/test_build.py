@@ -964,7 +964,9 @@ def test_detalle_de_actividad_campos_zonas_curva_y_sin_claves_prohibidas():
     dias = {d["fecha"]: d for s in out["semanas_hoy"] for d in s["dias"]}
     run = next(a for a in dias["2026-11-03"]["actividades"] if a["cat"] == "run")
     dt = run["detalle"]
-    assert dt["km"] == 4.5 and dt["ritmo_s"] == round(1700 / 4.5) and dt["fc_prom"] == 140 and dt["fc_max"] == 180
+    timer = fx["activities"][1]["duration"]
+    assert timer != 1700   # moving time differs from the timer: the pace uses the timer
+    assert dt["km"] == 4.5 and dt["ritmo_s"] == round(timer / 4.5) and dt["fc_prom"] == 140 and dt["fc_max"] == 180
     assert dt["kcal"] == 250 and dt["desnivel_m"] == 12 and dt["cadencia"] == 158 and dt["te_aerobico"] == 2.6
     assert dt["te_anaerobico"] is None and dt["te_etiqueta"] == "Base aeróbica" and dt["vel_kmh"] is None
     assert dt["zonas"]["minutos"]["Z2"] == 15.0 and dt["zonas"]["bajo"] > 60

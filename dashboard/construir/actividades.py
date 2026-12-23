@@ -114,7 +114,7 @@ def detalle_actividad(a: dict, details: dict, config: dict) -> dict:
     det = details.get(str(mt_comun.id_de(a))) or {}
     corrida = mt_comun.classify(a, config) == "run"
     km = (a.get("distance") or 0) / 1000
-    seg = a.get("movingDuration") or a["duration"]
+    seg = a["duration"]   # the timer, not moving time: standing still without pausing counts (docs/PLAN_PAUSAS.md)
     zm = mt_zonas.zone_minutes(a)
     total = sum(zm.values())
     bajo, limbo, alto = (sum(zm[z] for z in zs) for zs in (("Z1", "Z2"), ("Z3",), ("Z4", "Z5")))
