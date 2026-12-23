@@ -195,7 +195,7 @@ def _shown_activities(data: dict, config: dict, tipo: str = "todas") -> list:
         if mt_comun.classify(a, config) == "run":
             seconds_by_day.setdefault(mt_comun.day_of(a), []).append(a["duration"])
     older_runs = [h for h in data.get("historial") or []
-                  if h["startTimeLocal"] not in starts and mt_comun.classify(h, config) == "run"
+                  if h.get("duration") and h["startTimeLocal"] not in starts and mt_comun.classify(h, config) == "run"
                   and not any(_same_length(h["duration"], seconds) for seconds in seconds_by_day.get(mt_comun.day_of(h), []))]
     return [a for a in [*data["activities"], *older_runs]
             if (category := mt_comun.classify(a, config)) and tipo in ("todas", _filter_of(category))]

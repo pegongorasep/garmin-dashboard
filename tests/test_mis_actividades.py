@@ -150,3 +150,11 @@ def test_an_old_run_also_noted_by_hand_shows_once():
     data, config = prepared([noted], [same_run, another_run])
     rows = pagina_actividades(data, config, PLAN, "todas", None)["items"]
     assert sorted(r["minutos"] for r in rows) == [31, 60]
+
+
+def test_an_old_run_without_duration_does_not_break_the_list():
+    broken = {**act("h1", "2026-03-01"), "duration": None}
+    no_distance = {**act("h2", "2026-02-01"), "distance": None}
+    data, config = prepared([], [broken, no_distance])
+    rows = pagina_actividades(data, config, PLAN, "todas", None)["items"]
+    assert [(r["fecha"], r["km"]) for r in rows] == [("2026-02-01", None)]
