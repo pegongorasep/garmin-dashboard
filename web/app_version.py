@@ -62,5 +62,7 @@ def version(plataforma: str = "", build: str = "", settings=Depends(get_settings
     if plataforma not in PLATAFORMAS or not build.isdigit() or len(build) > 9:
         raise HTTPException(400, "plataforma o build inválidos")
     v = cargar()[plataforma]
-    return JSONResponse({"accion": accion_de(v["modo"], v["build"], int(build)), "build": v["build"], "url": url_de(plataforma, settings)},
+    from .sources import routes as sources   # here: the apps learn of a re-read on launch, with nothing to upload (docs/PLAN_PAUSAS.md)
+    return JSONResponse({"accion": accion_de(v["modo"], v["build"], int(build)), "build": v["build"], "url": url_de(plataforma, settings),
+                         "releer": {"id": sources.RESCAN_ID, "dias": sources.RESCAN_DAYS}},
                         headers={"Cache-Control": "public, max-age=60"})

@@ -68,3 +68,10 @@ def test_store_links_only_what_is_public(tmp_path, monkeypatch):
     assert app_version.store_links() == []
     archivo.write_text('{"tiendas": {"android": "https://play.google.com/x", "ios": ""}}', encoding="utf-8")
     assert app_version.store_links() == [{"id": "android", "url": "https://play.google.com/x"}]
+
+
+def test_version_answer_carries_the_rescan_order(web_ctx):
+    """The apps ask this on every launch, so they learn about a re-read without having anything to upload."""
+    from web.sources import routes
+    r = web_ctx.cliente().get("/api/app/version?plataforma=ios&build=1").json()
+    assert r["releer"] == {"id": routes.RESCAN_ID, "dias": routes.RESCAN_DAYS}
