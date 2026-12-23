@@ -69,14 +69,15 @@ public enum StandardConverter {
     private static let needsDistance: Set<String> = ["correr", "caminar"]
 
     /// Nil = the workout cannot be sent (no distance for a run/walk, absurd length, future...).
-    public static func activity(_ s: HkSession, distanceM: Double?, samples: [HrSample], zone: TimeZone, now: Date) -> StdActivity? {
+    public static func activity(_ s: HkSession, distanceM: Double?, samples: [HrSample], zone: TimeZone, now: Date,
+                                minBpm: Int64 = StandardConverter.minBpm, maxBpm: Int64 = StandardConverter.maxBpm) -> StdActivity? {
         let span = wholeSeconds(from: s.start, to: s.end)
         if span <= 0 || span > maxDurationS || s.start > now.addingTimeInterval(23 * 3600)
             || s.id.trimmingCharacters(in: .whitespaces).isEmpty || s.id.count > maxId { return nil }
         let type = ExerciseTypes.typeKey(s.activityType)
         let distance = distanceM.flatMap { $0 > 0 && $0 <= maxDistanceM ? Int($0.rounded()) : nil }
         if needsDistance.contains(type) && (distance ?? 0) <= 0 { return nil }
-        let points = heartPoints(samples, start: s.start, end: s.end)
+        let points = heartPoints(samples, start: s.start, end: s.end, minBpm: minBpm, maxBpm: maxBpm)
         let bpm = points.map(\.bpm)
         let pauses = Pauses.facts(s.pauseEvents, start: s.start, end: s.end)
         var unknown: Int?
@@ -105,7 +106,8 @@ public enum StandardConverter {
     static func wholeSeconds(from a: Date, to b: Date) -> Int { Int(b.timeIntervalSince(a).rounded(.down)) }
 
     /// Samples inside the workout, valid bpm only, sorted, one per second at most, thinned to the server limit.
-    public static func heartPoints(_ samples: [HrSample], start: Date, end: Date) -> [HrPoint] {
+    public static func heartPoints(_ samples: [HrSample], start: Date, end: Date,
+                                   minBpm: Int64 = StandardConverter.minBpm, maxBpm: Int64 = StandardConverter.maxBpm) -> [HrPoint] {
         let indexed = samples.enumerated()
             .filter { $0.element.bpm >= minBpm && $0.element.bpm <= maxBpm && $0.element.time >= start && $0.element.time <= end }
             .map { (sec: wholeSeconds(from: start, to: $0.element.time), bpm: Int($0.element.bpm), index: $0.offset) }
@@ -119,7 +121,8 @@ public enum StandardConverter {
     }
 
     /// Daily resting heart rate: the last valid reading of each local day.
-    public static func resting(_ records: [HkResting], zone: TimeZone) -> [RestingDay] {
+    public static func resting(_ records: [HkResting], zone: TimeZone,
+                               minBpm: Int64 = StandardConverter.minBpm, maxBpm: Int64 = StandardConverter.maxBpm) -> [RestingDay] {
         var last: [String: HkResting] = [:]
         for r in records where r.bpm >= minBpm && r.bpm <= maxBpm {
             let day = localDate(r.time, offset: r.offset ?? zone.secondsFromGMT(for: r.time))

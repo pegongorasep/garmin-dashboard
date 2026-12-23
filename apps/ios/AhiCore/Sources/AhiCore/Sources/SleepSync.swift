@@ -97,6 +97,8 @@ public enum SleepResult: Equatable {
     case sent
     case failed(String)
     case otherAccount
+    /// The server's kill switch is on: nothing was read and nothing was uploaded.
+    case paused
 }
 
 /// The sleep and HRV sync, apart from the workouts one: whatever happens here never touches the workout token or errors.
@@ -131,6 +133,7 @@ public final class SleepSync {
 
     private func runLocked() async -> SleepResult {
         if !store.connected { return .notConnected }
+        if !store.syncConfig.activa { return .paused }
         let snapshot: SleepSnapshot
         do { snapshot = try await self.snapshot() } catch { return .failed(SourceSync.errorCode(error)) }
         guard let body = SleepUpload.body(snapshot, zone: zone().identifier) else { return .nothing }

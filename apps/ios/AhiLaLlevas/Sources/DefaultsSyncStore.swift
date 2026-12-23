@@ -18,6 +18,18 @@ final class DefaultsSyncStore: SyncStore {
     var sentIds: [String] { get { d.stringArray(forKey: key("sentIds")) ?? [] } set { d.set(newValue, forKey: key("sentIds")) } }
     var rescanSince: Date? { get { date("rescanSince") } set { set("rescanSince", newValue) } }
     var rescanId: Int? { get { d.object(forKey: key("rescanId")) as? Int } set { if let newValue { d.set(newValue, forKey: key("rescanId")) } else { d.removeObject(forKey: key("rescanId")) } } }
+    /// The numbers and switches the server sent. Kept in the server's own shape, as text; survives a disconnect and an account change.
+    var syncConfig: SyncConfig {
+        get {
+            guard let text = d.string(forKey: key("syncConfig")),
+                  let stored = (try? JSONSerialization.jsonObject(with: Data(text.utf8))) as? [String: Any] else { return SyncConfig() }
+            return SyncConfig.parse(["fuentes": stored])
+        }
+        set {
+            let data = try? JSONSerialization.data(withJSONObject: newValue.stored(), options: [.sortedKeys])
+            d.set(data.flatMap { String(data: $0, encoding: .utf8) }, forKey: key("syncConfig"))
+        }
+    }
     var lastSuccess: Date? { get { date("lastSuccess") } set { set("lastSuccess", newValue) } }
     var lastError: String? { get { d.string(forKey: key("lastError")) } set { set("lastError", newValue) } }
     var lastReportedError: String? { get { d.string(forKey: key("lastReportedError")) } set { set("lastReportedError", newValue) } }

@@ -205,7 +205,8 @@ public struct AppAPI {
                 guard let t = i["tipo"] as? String, t == "correr" || t == "caminar", let km = (i["km"] as? NSNumber)?.doubleValue else { return nil }
                 return NewActivity(t, km)
             }
-            return .ok(items, rescan: rescanRequest(json))
+            let config = SyncConfig.parse(json)   // `fuentes.releer` wins over the top-level `releer`
+            return .ok(items, rescan: config.rescan, config: config.fromServer ? config : nil)
         case 401, 403: return .retry("sesion")
         case 409 where uploadError(r) == "otra_cuenta": return .otherAccount
         case 429: return .retry("limite")

@@ -17,7 +17,8 @@ public struct RescanRequest: Equatable {
 
 public enum UploadResult: Equatable {
     /// `rescan` is nil on old servers that do not send `releer`.
-    case ok([NewActivity], rescan: RescanRequest? = nil)
+    /// `config` is nil when the answer has no `fuentes` (old servers): the stored one stays.
+    case ok([NewActivity], rescan: RescanRequest? = nil, config: SyncConfig? = nil)
     /// Network, server, rate limit or expired session: try again later, keep everything.
     case retry(String)
     /// The server refused this body (4xx other than 401/429).
@@ -46,6 +47,8 @@ public protocol SyncStore: AnyObject {
     var rescanSince: Date? { get set }
     /// The last server rescan id (`releer.id`) this phone obeyed or saw on its first connection; nil = none yet.
     var rescanId: Int? { get set }
+    /// The last sync config the server sent (the compiled defaults until it does). Survives a disconnect: it is the server's.
+    var syncConfig: SyncConfig { get set }
     var lastSuccess: Date? { get set }
     var lastError: String? { get set }
     var lastReportedError: String? { get set }
@@ -74,6 +77,8 @@ public enum RunResult: Equatable {
     case failed(String)
     /// The server said the key is of another account: the connection was dropped.
     case otherAccount
+    /// The server's kill switch is on: nothing was read and nothing was uploaded.
+    case paused
     case done(sent: Int, deleted: Int, resting: Int)
 }
 
@@ -95,9 +100,7 @@ actor RunLock {
 /// anchors, convert it and upload. The token only moves forward after every batch got a 2xx, so a failed run reads the same
 /// changes again (the server is idempotent).
 public final class SourceSync {
-    public static let batch = 20
     public static let maxPages = 50
-    public static let maxRescanDays = 30
     public static let maxResting = 400
     public static let maxSent = 1000
     public static let maxOrigins = 10
@@ -140,6 +143,7 @@ public final class SourceSync {
 
     private func runLocked() async -> RunResult {
         if !store.connected { return .notConnected }
+        if !store.syncConfig.activa { return .paused }
         var result = await attemptOnce(store.lastError)
         // The server asked for a re-read: do it right away, once (the obeyed id is stored, so it cannot loop).
         if case .done(let sent, let deleted, let resting) = result, let request = serverRescan, obey(request) {
@@ -166,6 +170,8 @@ public final class SourceSync {
     private func obey(_ request: RescanRequest) -> Bool { RescanRule.apply(store, request, now: now()) }
 
     private func attempt(_ previousError: String?) async throws -> RunResult {
+        if !store.syncConfig.activa { return .paused }   // the server turned it off during this run
+        let config = store.syncConfig   // frozen for this run
         if !hk.available() { return .failed("hk_unavailable") }
         let kinds = await hk.kinds()
         if !kinds.contains(.workout) { return .failed("no_permission") }
@@ -208,7 +214,7 @@ public final class SourceSync {
             if !page.hasMore { break }
         }
         if let rescan {
-            let from = max(rescan, t.addingTimeInterval(-Double(Self.maxRescanDays) * 86400))
+            let from = max(rescan, t.addingTimeInterval(-Double(config.maxRescanDays) * 86400))
             for s in try await hk.sessionsModifiedSince(from, now: t) { pending.put(s) }
             if kinds.contains(.resting) { pending.resting += try await hk.restingSince(from, now: t) }
         }
@@ -222,12 +228,13 @@ public final class SourceSync {
             if let cutoff, s.end < cutoff { continue }
             let distance = kinds.contains(.distance) ? try await hk.distanceM(s) : nil
             let samples = kinds.contains(.heartRate) ? try await hk.heartSamples(s) : []
-            if let a = StandardConverter.activity(s, distanceM: distance, samples: samples, zone: z, now: t) { activities.append(a) }
+            if let a = StandardConverter.activity(s, distanceM: distance, samples: samples, zone: z, now: t,
+                                                    minBpm: Int64(config.minBpm), maxBpm: Int64(config.maxBpm)) { activities.append(a) }
         }
         let sent = Set(store.sentIds)
         var seenDeleted = Set<String>()
         let deleted = pending.deleted.filter { sent.contains($0) && seenDeleted.insert($0).inserted }
-        let resting = Array(StandardConverter.resting(pending.resting, zone: z).suffix(Self.maxResting))
+        let resting = Array(StandardConverter.resting(pending.resting, zone: z, minBpm: Int64(config.minBpm), maxBpm: Int64(config.maxBpm)).suffix(Self.maxResting))
 
         let errorChanged = previousError != nil && previousError != store.lastReportedError
         if activities.isEmpty && deleted.isEmpty && resting.isEmpty && !errorChanged {
@@ -238,8 +245,8 @@ public final class SourceSync {
                                      extra: await extraDiagnostics())
         var uploaded: [StdActivity] = []
         var first = true
-        let chunks: [[StdActivity]] = activities.isEmpty ? [[]] : stride(from: 0, to: activities.count, by: Self.batch).map {
-            Array(activities[$0..<min($0 + Self.batch, activities.count)])
+        let chunks: [[StdActivity]] = activities.isEmpty ? [[]] : stride(from: 0, to: activities.count, by: config.batch).map {
+            Array(activities[$0..<min($0 + config.batch, activities.count)])
         }
         for chunk in chunks {
             var body: [String: Any] = ["fuente": "apple", "actividades": chunk.map { $0.json() }]
@@ -289,7 +296,8 @@ public final class SourceSync {
     private func send(_ body: [String: Any]) async throws -> UploadResult {
         let r = await uploader.upload(body)
         if case .otherAccount = r { throw OtherAccountError() }
-        if case .ok(let notices, let rescan) = r {
+        if case .ok(let notices, let rescan, let config) = r {
+            if let config, config.fromServer { store.syncConfig = config }
             if let rescan, rescan.id > (serverRescan?.id ?? Int.min) { serverRescan = rescan }
             if !notices.isEmpty { notifier.show(notices) }
         }   // right away: a retry will not report them again

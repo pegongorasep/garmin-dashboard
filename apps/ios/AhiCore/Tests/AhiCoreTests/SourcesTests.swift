@@ -27,6 +27,7 @@ final class FakeStore: SyncStore {
     var sentIds: [String] = []
     var rescanSince: Date?
     var rescanId: Int?
+    var syncConfig = SyncConfig()
     var lastSuccess: Date?
     var lastError: String?
     var lastReportedError: String?
@@ -48,11 +49,15 @@ final class FakeHk: HkGateway {
     var modified: [HkSession] = []
     var resting: [HkResting] = []
     var modifiedAsked: Date?
+    var changesAsked = 0
     func available() -> Bool { isAvailable }
     func kinds() async -> Set<HkKind> { granted }
     func backgroundDelivery() async -> Bool { true }
     func newToken(kinds: Set<HkKind>) async throws -> String { tokens += 1; return "t\(tokens)" }
-    func changes(token: String) async throws -> ChangesPage { pages[token] ?? ChangesPage(changes: [], next: token, hasMore: false) }
+    func changes(token: String) async throws -> ChangesPage {
+        changesAsked += 1
+        return pages[token] ?? ChangesPage(changes: [], next: token, hasMore: false)
+    }
     func distanceM(_ s: HkSession) async throws -> Double? { distance }
     func heartSamples(_ s: HkSession) async throws -> [HrSample] { samples }
     func sessionsOverlapping(origin: String, from: Date, to: Date) async throws -> [HkSession] { overlapping }

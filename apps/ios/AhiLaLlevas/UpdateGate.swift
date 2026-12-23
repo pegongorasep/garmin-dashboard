@@ -21,7 +21,7 @@ final class UpdateChecker: ObservableObject {
         guard let response = try? await transport.send(api) else { return }
         info = UpdatePrompt.parse(response)
         refresh()
-        await Sources.obeyVersionRescan(response.body)
+        await Sources.obeyVersionOrders(response.body)
     }
 
     private func refresh() {

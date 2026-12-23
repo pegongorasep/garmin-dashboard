@@ -153,14 +153,23 @@ enum Sources {
 
     private static func scheduleRefresh() {
         let r = BGAppRefreshTaskRequest(identifier: refreshTask)
-        r.earliestBeginDate = Date(timeIntervalSinceNow: 15 * 60)
+        r.earliestBeginDate = Date(timeIntervalSinceNow: Double(store.syncConfig.periodicMinutes) * 60)
         do { try BGTaskScheduler.shared.submit(r) } catch { log.notice("refresh not scheduled: \(error.localizedDescription, privacy: .public)") }
     }
 
-    /// The version check answered: when it carries a new `releer` order and the phone is connected, re-read on this launch
-    /// (a run with nothing to upload never contacts the server, so the upload answer alone would not reach an idle phone).
-    static func obeyVersionRescan(_ body: Data) async {
-        if RescanRule.fromVersionBody(store, body, now: Date()) { await runOnce(reason: "releer") }
+    /// The version check answered: keep the server's sync config and, when it carries a new `releer` order and the phone is
+    /// connected, re-read on this launch (a run with nothing to upload never contacts the server, so the upload answer alone
+    /// would not reach an idle phone).
+    static func obeyVersionOrders(_ body: Data) async {
+        let minutes = store.syncConfig.periodicMinutes
+        let start = VersionOrders.fromVersionBody(store, body, now: Date())
+        followInterval(since: minutes)
+        if start { await runOnce(reason: "releer") }
+    }
+
+    /// The background refresh follows `cada_min`: asked again only when the stored value changed since `minutes`.
+    private static func followInterval(since minutes: Int) {
+        if store.connected && store.syncConfig.periodicMinutes != minutes { scheduleRefresh() }
     }
 
     /// One sync with the real pieces. Nil = nothing to do (not connected or signed out).
@@ -177,7 +186,9 @@ enum Sources {
         let sleep = SleepSync(hk: source, store: store, uploader: SleepUploader(api: api, key: key))
         let sync = SourceSync(hk: source, store: store, uploader: AppUploader(api: api, key: key), notifier: ActivityNotifier(), device: device,
                               extraDiagnostics: { await sleep.diagnostics() })
+        let minutes = store.syncConfig.periodicMinutes
         let r = await sync.run()
+        followInterval(since: minutes)
         log.notice("sync reason=\(reason, privacy: .public) result=\(String(describing: r), privacy: .public)")
         if r == .otherAccount { stopTriggers() }   // the store is already cleared; stop observing
         DataRefresh.shared.afterRun(r)   // the open page re-fetches its data when this run changed something
