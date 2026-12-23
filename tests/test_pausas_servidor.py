@@ -1,11 +1,9 @@
 """Pauses phase 1: the server counts workout time without manual pauses (docs/PLAN_PAUSAS.md)."""
 import json
 
-from sqlalchemy import select
 
 from ayudas import listo
 from web import cli
-from web.modelos import ActividadManual
 from web.sources import pauses
 
 from test_web_sources import act, body, rows, send   # noqa: F401
