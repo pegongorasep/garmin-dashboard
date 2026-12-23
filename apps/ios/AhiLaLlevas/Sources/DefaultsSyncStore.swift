@@ -30,6 +30,10 @@ final class DefaultsSyncStore: SyncStore {
             d.set(data.flatMap { String(data: $0, encoding: .utf8) }, forKey: key("syncConfig"))
         }
     }
+    var diagnosticId: Int? {
+        get { d.object(forKey: key("diagnosticId")) as? Int }
+        set { if let newValue { d.set(newValue, forKey: key("diagnosticId")) } else { d.removeObject(forKey: key("diagnosticId")) } }
+    }
     var lastSuccess: Date? { get { date("lastSuccess") } set { set("lastSuccess", newValue) } }
     var lastError: String? { get { d.string(forKey: key("lastError")) } set { set("lastError", newValue) } }
     var lastReportedError: String? { get { d.string(forKey: key("lastReportedError")) } set { set("lastReportedError", newValue) } }

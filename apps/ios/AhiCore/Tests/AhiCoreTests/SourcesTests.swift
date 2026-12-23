@@ -28,6 +28,7 @@ final class FakeStore: SyncStore {
     var rescanSince: Date?
     var rescanId: Int?
     var syncConfig = SyncConfig()
+    var diagnosticId: Int?
     var lastSuccess: Date?
     var lastError: String?
     var lastReportedError: String?

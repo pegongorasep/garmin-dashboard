@@ -49,6 +49,8 @@ public protocol SyncStore: AnyObject {
     var rescanId: Int? { get set }
     /// The last sync config the server sent (the compiled defaults until it does). Survives a disconnect: it is the server's.
     var syncConfig: SyncConfig { get set }
+    /// The last server diagnostic id obeyed (`fuentes.diagnostico.id`) or seen on the first connection; nil = none yet.
+    var diagnosticId: Int? { get set }
     var lastSuccess: Date? { get set }
     var lastError: String? { get set }
     var lastReportedError: String? { get set }
@@ -67,7 +69,7 @@ public protocol SyncStore: AnyObject {
 public extension SyncStore {
     func reset() {
         connectionKey = nil
-        token = nil; tokenKinds = nil; sentIds = []; rescanSince = nil; rescanId = nil; lastSuccess = nil; lastError = nil; lastReportedError = nil
+        token = nil; tokenKinds = nil; sentIds = []; rescanSince = nil; rescanId = nil; diagnosticId = nil; lastSuccess = nil; lastError = nil; lastReportedError = nil
         connectedAt = nil; origins = []; sleepSent = false
     }
 }
@@ -144,6 +146,8 @@ public final class SourceSync {
     private func runLocked() async -> RunResult {
         if !store.connected { return .notConnected }
         if !store.syncConfig.activa { return .paused }
+        diagnosticWanted = nil
+        if let id = store.syncConfig.diagnosticId { observeDiagnostic(id, connecting: store.token == nil) }
         var result = await attemptOnce(store.lastError)
         // The server asked for a re-read: do it right away, once (the obeyed id is stored, so it cannot loop).
         if case .done(let sent, let deleted, let resting) = result, let request = serverRescan, obey(request) {
@@ -152,7 +156,36 @@ public final class SourceSync {
             else { result = again }
         }
         serverRescan = nil
+        if result != .otherAccount {
+            do { try await sendWantedDiagnostic() } catch {   // only a key of another account throws
+                ConnectionLifecycle.signOut(store)
+                result = .otherAccount
+            }
+        }
         return result
+    }
+
+    /// The diagnostic id the server asked for during this run (or before it, learned by the version check); sent once the run is over.
+    private var diagnosticWanted: Int?
+    private var sendingDiagnostic = false
+
+    private func observeDiagnostic(_ id: Int, connecting: Bool) {
+        if !sendingDiagnostic && DiagnosticRule.observe(store, id, connecting: connecting) { diagnosticWanted = id }
+    }
+
+    /// The server asked for a diagnostic: one upload with no activities, reusing the usual builder. The id is kept only if it got
+    /// through. Held back while the kill switch is on.
+    private func sendWantedDiagnostic() async throws {
+        guard let id = diagnosticWanted else { return }
+        diagnosticWanted = nil
+        guard store.syncConfig.activa, hk.available() else { return }
+        let diag = Diagnostics.build(device: device, kinds: await hk.kinds(), background: await hk.backgroundDelivery(), activities: [],
+                                     lastError: store.lastError, extra: await extraDiagnostics())
+        sendingDiagnostic = true
+        defer { sendingDiagnostic = false }
+        if case .ok = try await send(["fuente": "apple", "actividades": [], "diagnostico": diag]) {
+            store.diagnosticId = max(store.diagnosticId ?? id, id)
+        }
     }
 
     /// The newest `releer` seen in this run's answers; it is obeyed only after the run succeeded.
@@ -185,7 +218,7 @@ public final class SourceSync {
             store.rescanSince = nil
             let diag = Diagnostics.build(device: device, kinds: kinds, background: background, activities: [], lastError: previousError,
                                          extra: await extraDiagnostics())
-            _ = try await send(["fuente": "apple", "diagnostico": diag])
+            _ = try await send(["fuente": "apple", "diagnostico": diag], connecting: true)
             if let first = serverRescan { store.rescanId = first.id }   // a fresh connection has nothing to re-read: just remember
             serverRescan = nil
             return .done(sent: 0, deleted: 0, resting: 0)
@@ -293,11 +326,15 @@ public final class SourceSync {
 
     private struct OtherAccountError: Error {}
 
-    private func send(_ body: [String: Any]) async throws -> UploadResult {
+    /// `connecting`: the first run after connecting, which only remembers the server's diagnostic id (nothing to report on yet).
+    private func send(_ body: [String: Any], connecting: Bool = false) async throws -> UploadResult {
         let r = await uploader.upload(body)
         if case .otherAccount = r { throw OtherAccountError() }
         if case .ok(let notices, let rescan, let config) = r {
-            if let config, config.fromServer { store.syncConfig = config }
+            if let config, config.fromServer {
+                store.syncConfig = config
+                if let id = config.diagnosticId { observeDiagnostic(id, connecting: connecting) }
+            }
             if let rescan, rescan.id > (serverRescan?.id ?? Int.min) { serverRescan = rescan }
             if !notices.isEmpty { notifier.show(notices) }
         }   // right away: a retry will not report them again

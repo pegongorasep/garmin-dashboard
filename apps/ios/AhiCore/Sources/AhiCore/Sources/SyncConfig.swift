@@ -85,7 +85,7 @@ public struct SyncConfig: Equatable {
 /// What the version check does with the `fuentes` of its answer: keep the numbers, remember or obey the orders (port of Android
 /// `VersionOrders`).
 public enum VersionOrders {
-    /// True = a sync should start now (a re-read is pending and the kill switch is off). Not connected = only the numbers are kept.
+    /// True = a sync should start now (a re-read or a diagnostic is pending and the kill switch is off). Not connected = only the numbers are kept.
     public static func fromVersionBody(_ store: SyncStore, _ body: Data, now: Date) -> Bool {
         guard let json = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any] else { return false }
         let config = SyncConfig.parse(json)
@@ -93,6 +93,7 @@ public enum VersionOrders {
         guard store.connected, store.token != nil else { return false }
         var start = false
         if let request = config.rescan, RescanRule.apply(store, request, now: now) { start = true }
+        if let id = config.diagnosticId, DiagnosticRule.observe(store, id, connecting: false) { start = true }
         return start && store.syncConfig.activa
     }
 }
