@@ -14,7 +14,7 @@ remote texts for native screens, moving native screens to the web.
   "diagnostico": {"id": 0},
   "max_dias_releer": 30,
   "lote": 20,
-  "cada_min": 360,
+  "cada_min": 15,
   "fc_min": 25, "fc_max": 250,
   "extras": []
 }

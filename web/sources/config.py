@@ -13,7 +13,7 @@ _CONFIG = {
     "activa": True,   # kill switch: false = the apps read and upload nothing
     "max_dias_releer": 30,   # ceiling of any re-read, days (app clamp 1..90)
     "lote": 20,   # activities per upload (1..50)
-    "cada_min": 360,   # minutes between background syncs (15..1440)
+    "cada_min": 15,   # minutes between background syncs (15..1440); 15 = what the apps did before this config existed
     "fc_min": 25,   # heart-rate sample bounds, bpm (20..260, fc_min < fc_max)
     "fc_max": 250,
     "extras": [],   # workout metadata names to send (iOS HKWorkout.metadata keys); at most 20
