@@ -207,24 +207,28 @@ def _lista_nombres(nombres: list[str], idioma: str) -> str:
 
 
 def juntar_actividades(items: list[dict], idioma: str, hoy) -> dict:
-    """Automatic walk/run lines of the SAME day and kind become ONE («Hoy caminaron Maru, Gaby y Toño · 9.8 km»; tap to see each one).
-    `items` (oldest first): [{id, tipo «corrida»|«caminata», nombre, km, dia (date), texto}]. -> {message id: None (hidden) | {texto, detalle: [each
-    line]}} on the LAST line of each set of two or more. Pure; arrivals, entries and prizes never come here."""
-    por_grupo: dict[tuple, list[dict]] = {}
+    """The automatic walk/run lines of ONE day become ONE digest that leads with the newest news and sits where the newest line is (so each new
+    activity rewrites it and moves it to the end of the chat): «Chuy caminó 2.2 km · hoy también Paty y Sofi · 13.4 km en total»; tap to see each one.
+    `items` (oldest first): [{id, nombre, km, dia (date), texto}]. -> {message id: None (hidden) | {texto, detalle: [each line]}}, the digest on the
+    LAST line of each day with two or more. Pure; arrivals, entries and prizes never come here."""
+    por_dia: dict = {}
     for it in items:
-        por_grupo.setdefault((it["dia"], it["tipo"]), []).append(it)
+        por_dia.setdefault(it["dia"], []).append(it)
     salida: dict = {}
-    for (dia, tipo), lista in por_grupo.items():
+    for dia, lista in por_dia.items():
         if len(lista) < 2:
             continue
-        nombres = list(dict.fromkeys(i["nombre"] for i in lista))
-        cuando = premios.cuando_de(dia, hoy, idioma)
-        inicio = i18n.t("chat.auto.juntos_hoy", idioma) if cuando is None else cuando[:1].upper() + cuando[1:]
-        texto = i18n.t(f"chat.auto.juntos_{tipo}", idioma, cuando=inicio, nombres=_lista_nombres(nombres, idioma),
-                       km=f"{sum(i['km'] for i in lista):.1f}")
+        ultimo = lista[-1]
+        otros = list(dict.fromkeys(i["nombre"] for i in reversed(lista[:-1]) if i["nombre"] != ultimo["nombre"]))   # newest first
+        total = f"{sum(i['km'] for i in lista):.1f}"
+        if otros:
+            cuando = premios.cuando_de(dia, hoy, idioma) or i18n.t("chat.auto.juntos_hoy", idioma)
+            texto = i18n.t("chat.auto.juntos_tambien", idioma, ultimo=ultimo["texto"], cuando=cuando, nombres=_lista_nombres(otros, idioma), km=total)
+        else:
+            texto = i18n.t("chat.auto.juntos_solo", idioma, ultimo=ultimo["texto"], km=total)
         for i in lista[:-1]:
             salida[i["id"]] = None
-        salida[lista[-1]["id"]] = {"texto": texto, "detalle": [i["texto"] for i in lista]}
+        salida[ultimo["id"]] = {"texto": texto, "detalle": [i["texto"] for i in lista]}
     return salida
 
 
@@ -257,7 +261,7 @@ def _armar(db: Session, request: Request, usuario: Usuario, gid: int, admin: boo
         if j is not None:
             visibles.append((m, {**j, "texto": juntos[m.id]} if juntos.get(m.id) else j))
     # the walks and runs of the same day join in one line (arrivals, entries and prizes stay apart)
-    candidatos = [{"id": m.id, "tipo": m.dato["tipo"], "nombre": _pila(autores[m.autor_id]), "km": float(m.dato["km"]),
+    candidatos = [{"id": m.id, "nombre": _pila(autores[m.autor_id]), "km": float(m.dato["km"]),
                    "dia": m.creado.date() - timedelta(days=1 if m.dato.get("ayer") else 0), "texto": j["texto"]}
                   for m, j in visibles if m.tipo == "auto" and isinstance(m.dato, dict) and m.dato.get("tipo") in ("corrida", "caminata")
                   and m.autor_id in autores and isinstance(m.dato.get("km"), (int, float))]

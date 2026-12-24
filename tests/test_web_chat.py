@@ -45,7 +45,7 @@ def test_pausa_escribe_y_automatico_se_omite(web_ctx):
         db.add(ChatMensaje(grupo_id=gid, autor_id=ub, tipo="auto", dato={"tipo": "raro"}, clave="k4"))
         db.commit()
     textos = lambda cl: [m["texto"] for m in leer(cl, gid)["mensajes"]]   # noqa: E731
-    assert len(textos(a)) == 3
+    assert len(textos(a)) == 2   # the two activities of the day are ONE digest, plus the city line
     post(b, f"/grupos/{gid}/pausar", pausado="1")
     assert enviar(b, gid, "sigo aquí").status_code == 200   # en pausa sí escribe
     assert len(leer(b, gid)["mensajes"]) == 3               # sin el aviso de b, con su mensaje
@@ -207,19 +207,23 @@ def test_messages_come_ordered_by_time_even_when_a_line_was_written_later(web_ct
                            creado=base - timedelta(hours=2)))
         db.commit()
     textos = [m["texto"] for m in leer(a, gid)["mensajes"]]
-    assert "Mérida" in textos[0] and "5.0" in textos[1] and "3.0" in textos[2]
+    assert "Mérida" in textos[0] and len(textos) == 2 and "3.0" in textos[1] and "8.0 km en total" in textos[1]
 
 
-def test_juntar_actividades_one_line_per_day_and_kind():
+def test_juntar_actividades_one_digest_per_day_newest_first_and_last_in_order():
     from datetime import date
     from web import chat
     hoy = date(2026, 12, 24)
-    it = lambda i, t, n, km, d: {"id": i, "tipo": t, "nombre": n, "km": km, "dia": d, "texto": f"{n} {t} {km}"}   # noqa: E731
-    items = [it(1, "caminata", "Maru", 3.8, hoy), it(2, "caminata", "Gaby", 4.0, hoy), it(3, "caminata", "Toño", 2.0, hoy),
-             it(4, "corrida", "Ivan", 5.0, hoy), it(5, "caminata", "Maru", 1.0, date(2026, 12, 23))]
+    it = lambda i, n, km, d, v="caminó": {"id": i, "nombre": n, "km": km, "dia": d, "texto": f"{n} {v} {km}"}   # noqa: E731
+    items = [it(1, "Paty", 4.0, hoy), it(2, "Sofi", 7.2, hoy, "corrió"), it(3, "Chuy", 2.2, hoy), it(4, "Maru", 1.0, date(2026, 12, 23))]
     r = chat.juntar_actividades(items, "es", hoy)
-    assert r[1] is None and r[2] is None and set(r) == {1, 2, 3}   # a lone run and a lone walk of another day stay as they are
-    assert r[3]["texto"] == "Hoy caminaron Maru, Gaby y Toño · 9.8 km" and len(r[3]["detalle"]) == 3
-    antes = chat.juntar_actividades([it(1, "corrida", "A", 1.0, date(2026, 12, 20)), it(2, "corrida", "A", 2.0, date(2026, 12, 20))], "es", hoy)
-    assert antes[2]["texto"] == "El 20 de diciembre corrieron A · 3.0 km"
+    assert set(r) == {1, 2, 3}   # the lone line of another day stays as it is; the digest takes the place of the LAST line of today
+    assert r[1] is None and r[2] is None
+    assert r[3]["texto"] == "Chuy caminó 2.2 · hoy también Sofi y Paty · 13.4 km en total" and len(r[3]["detalle"]) == 3
+    # a new activity rewrites it and the newest leads
+    r2 = chat.juntar_actividades([*items, it(5, "Toño", 1.0, hoy)], "es", hoy)
+    assert r2[3] is None and r2[5]["texto"].startswith("Toño caminó 1.0 · hoy también Chuy, Sofi y Paty") and "14.4 km en total" in r2[5]["texto"]
+    antes = chat.juntar_actividades([it(1, "A", 1.0, date(2026, 12, 20)), it(2, "B", 2.0, date(2026, 12, 20))], "es", hoy)
+    assert antes[2]["texto"] == "B caminó 2.0 · el 20 de diciembre también A · 3.0 km en total"
+    assert chat.juntar_actividades([it(1, "A", 1.0, hoy), it(2, "A", 2.0, hoy)], "es", hoy)[2]["texto"] == "A caminó 2.0 · 3.0 km en total"
     assert chat.juntar_actividades([], "es", hoy) == {}
