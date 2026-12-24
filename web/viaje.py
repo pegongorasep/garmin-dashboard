@@ -474,7 +474,8 @@ def armar(db: Session, request: Request, usuario: Usuario, pais_id: str | None =
     ultima, sentido = viaje_estado.ultima_ruta(db, viaje) if viaje is not None else (None, "ida")
     version = version_de(viaje_real.ruta if mirando else (viaje.ruta or ultima) if viaje is not None else None)   # the rows are the trip's version
     rutas = pais["rutas_caminata" if version == "caminar" else "rutas"]
-    ritmo = v.ritmo_semanal(viaje_km.de_persona(db, usuario.id, hoy - timedelta(days=27)), hoy)
+    actividades = viaje_km.de_persona(db, usuario.id, hoy - timedelta(days=27))
+    ritmo, ritmo_texto = v.ritmo_semanal(actividades, hoy), v.ritmo_para_texto([actividades], hoy)
     sellos = {f.ruta: f for f in db.scalars(select(Sello).where(Sello.usuario_id == usuario.id, Sello.pais == pais_id, Sello.clave == "p"))}
     hechas = set(sellos)
     guardado = viaje_estado.km_por_ruta(db, usuario, viaje_real, rutas) if viaje_real is not None else {}   # también al mirar otro país
@@ -499,11 +500,11 @@ def armar(db: Session, request: Request, usuario: Usuario, pais_id: str | None =
         if av["siguiente"]:
             siguiente = {"nombre": av["siguiente"]["nombre"], "km": av["siguiente"]["km"], "faltan": round(av["siguiente"]["km"] - km, 1)}
     con_sobrante = _t(request, "viaje.sobrante", km=_num(sobrante)) if sobrante >= 0.1 else _t(request, "viaje.sin_sobrante")
-    textos = textos_viaje(request, pais=pais, ruta=ruta, pv=pv, rv=rv, av=av, estado=estado, sentido=sentido, ritmo=ritmo, siguiente=siguiente,
+    textos = textos_viaje(request, pais=pais, ruta=ruta, pv=pv, rv=rv, av=av, estado=estado, sentido=sentido, ritmo=ritmo_texto, siguiente=siguiente,
                           previa=previa, mirando=mirando, g=False, ritmo_llego=con_sobrante, ritmo_previa=con_sobrante,
                           ritmo_empezar=_t(request, "viaje.empezar_x"))
     regresadas = {r for r, f in sellos.items() if f.regresos >= 1}
-    filas = filas_viaje(request, pais=pais, rutas=rutas, ruta=ruta, av=av, sentido=sentido, textos=textos, estado=estado, ritmo=ritmo,
+    filas = filas_viaje(request, pais=pais, rutas=rutas, ruta=ruta, av=av, sentido=sentido, textos=textos, estado=estado, ritmo=ritmo_texto,
                         guardado=guardado, guardado_r=guardado_r, hechas=hechas, regresadas=regresadas, recomendada=recomendada, en_curso=en_curso,
                         abre_de=lambda r: r["id"] in sellos and sellos[r["id"]].idas >= 1 and v.tiene_regreso(pais["inicio"]["id"], r),
                         escenas_en=inscritas, de_regreso=de_regreso, g=False)

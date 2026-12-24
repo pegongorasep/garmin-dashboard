@@ -133,6 +133,17 @@ def ritmo_semanal(actividades: list, hoy: date, dias: int = 28) -> float:
     return sum(km for f, km in actividades if ini <= f <= hoy) / (dias / 7)
 
 
+MIN_DIAS_RITMO = 3   # active days a pace needs before it is quoted as «unos 10 meses»
+
+
+def ritmo_para_texto(listas: list, hoy: date, dias: int = 28) -> float:
+    """The weekly pace to quote as a duration: `ritmo_semanal` summed over the people's activity lists, or 0 (say nothing) while the window
+    holds fewer than MIN_DIAS_RITMO distinct active days: one walk spread over four weeks would claim «unos 10 meses» for a brand-new group."""
+    ini = hoy - timedelta(days=dias - 1)
+    activos = {f for acts in listas for f, km in acts if ini <= f <= hoy and km > 0}
+    return sum(ritmo_semanal(acts, hoy, dias) for acts in listas) if len(activos) >= MIN_DIAS_RITMO else 0.0
+
+
 def recomendada(rutas: list, km_semana: float, semanas: int = 6) -> str:
     """Id de la ruta que tomaría cerca de `semanas` semanas al ritmo dado. Sin ritmo (0), la más corta."""
     if not rutas:

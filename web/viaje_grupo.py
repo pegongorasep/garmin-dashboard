@@ -611,7 +611,9 @@ def armar(db: Session, request: Request, usuario, grupo: Grupo, admin: bool, pai
     pais = datos_viaje.cargar(pais_id, idioma)
     version = version_de(viaje_real.ruta if mirando else (viaje.ruta or (d.tramos[-1].ruta if d.tramos else None)) if viaje is not None else None)
     rutas = _rutas_del_pais(pais_id, idioma, version == "caminar")
-    ritmo = sum(v.ritmo_semanal(d.acts.get(u.id, []), hoy) for m, u in d.miembros if not m.pausado)
+    activas = [d.acts.get(u.id, []) for m, u in d.miembros if not m.pausado]
+    ritmo = sum(v.ritmo_semanal(acts, hoy) for acts in activas)
+    ritmo_texto = v.ritmo_para_texto(activas, hoy)   # the duration texts need a few active days behind them
     en_curso = viaje.ruta if viaje is not None else None
     avance, avance_r = ({r["id"]: sum(d.km_vivo(t) for t in _de_la_ruta(d.tramos, r["id"], s)) for r in rutas} for s in v.SENTIDOS)
     regresadas = _terminadas(d.tramos, "regreso")
@@ -637,7 +639,7 @@ def armar(db: Session, request: Request, usuario, grupo: Grupo, admin: bool, pai
         tramos = _de_la_ruta(d.tramos, ruta["id"], sentido) if estado == "en_camino" else _vuelta_terminada(d.tramos, ruta, sentido)
         personas, otros, peloton = _personas(d, tramos, ruta["km"], usuario.id, av["km"], av["pct"])
     llego = _t(request, "viaje.g_llego_admin" if admin else "viaje.g_llego_miembro")
-    textos = textos_viaje(request, pais=pais, ruta=ruta, pv=pv, rv=rv, av=av, estado=estado, sentido=sentido, ritmo=ritmo, siguiente=siguiente,
+    textos = textos_viaje(request, pais=pais, ruta=ruta, pv=pv, rv=rv, av=av, estado=estado, sentido=sentido, ritmo=ritmo_texto, siguiente=siguiente,
                           previa=previa, mirando=mirando, g=True, ritmo_llego=llego, ritmo_previa=llego,
                           ritmo_empezar=_t(request, "viaje.g_empezar_admin" if admin else "viaje.g_empezar_miembro"))
 
@@ -650,7 +652,7 @@ def armar(db: Session, request: Request, usuario, grupo: Grupo, admin: bool, pai
             quienes, resto = [], {"km": 0.0, "pct": 0.0}
         return {"personas": quienes, "otros": resto, "peloton": corren}
 
-    filas = filas_viaje(request, pais=pais, rutas=rutas, ruta=ruta, av=av, sentido=sentido, textos=textos, estado=estado, ritmo=ritmo,
+    filas = filas_viaje(request, pais=pais, rutas=rutas, ruta=ruta, av=av, sentido=sentido, textos=textos, estado=estado, ritmo=ritmo_texto,
                         guardado=avance, guardado_r=avance_r, hechas=hechas, regresadas=regresadas, recomendada=recomendada, en_curso=en_curso,
                         abre_de=lambda r: puede_regreso(pais_id, r, idas_hechas), escenas_en=empezadas, de_regreso=de_regreso, g=True,
                         extra=personas_de)

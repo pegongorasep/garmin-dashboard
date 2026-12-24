@@ -203,3 +203,15 @@ def test_tipo_y_puntos_del_lector():
         viaje.validar({**base, "tipo": "otro", "rutas": [r], "grupo": [r]}, "x")
     with pytest.raises(viaje.ViajeError, match="no existe"):
         viaje.validar({**base, "puntos": ["zzz"], "rutas": [r], "grupo": [r]}, "x")
+
+
+def test_duration_pace_needs_a_few_active_days():
+    from datetime import date
+    hoy = date(2026, 12, 10)
+    one_walk = [(date(2026, 12, 9), 3.4)]
+    assert v.ritmo_semanal(one_walk, hoy) > 0 and v.ritmo_para_texto([one_walk], hoy) == 0.0   # one walk: say nothing, not «unos 10 meses»
+    two_people_same_day = [[(date(2026, 12, 9), 3.4)], [(date(2026, 12, 9), 2.0)]]
+    assert v.ritmo_para_texto(two_people_same_day, hoy) == 0.0
+    three_days = [(date(2026, 12, d), 3.0) for d in (3, 6, 9)]
+    assert v.ritmo_para_texto([three_days], hoy) == v.ritmo_semanal(three_days, hoy) == 9.0 / 4
+    assert v.ritmo_para_texto([[(date(2026, 12, 3), 3.0)], [(date(2026, 12, 6), 3.0), (date(2026, 12, 9), 3.0)]], hoy) == 9.0 / 4
