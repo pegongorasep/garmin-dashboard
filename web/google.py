@@ -13,7 +13,7 @@ from fastapi.responses import RedirectResponse
 from sqlalchemy import select
 
 from . import auth, oauth, onboarding
-from .deps import actual, get_db, pagina_suspendida, poner_sesion, render, settings as get_settings
+from .deps import actual, get_db, idioma_de_pagina, pagina_suspendida, poner_sesion, render, settings as get_settings
 from .modelos import Usuario
 
 AUTORIZAR = "https://accounts.google.com/o/oauth2/v2/auth"
@@ -179,7 +179,7 @@ def vuelta(request: Request, state: str = "", code: str = "", error: str = "",
 
     normal = oauth.destino_login(request.cookies.get(oauth.COOKIE_VOLVER, ""), onboarding.completo(db, u))
     resp = registro_nuevo.vincular(db, request, u, normal) or RedirectResponse(normal, 303)
-    poner_sesion(resp, auth.crear_sesion(db, u, request.state.idioma), settings)
+    poner_sesion(resp, auth.crear_sesion(db, u, idioma_de_pagina(request)), settings)
     resp.delete_cookie(oauth.COOKIE_VOLVER, path="/")
     resp.delete_cookie(COOKIE, path="/entrar/google")
     return resp

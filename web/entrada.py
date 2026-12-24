@@ -5,7 +5,7 @@ from fastapi.responses import RedirectResponse
 from dashboard import i18n
 
 from . import auth, demo_mundo, oauth, onboarding, registro_nuevo, reglas_uso
-from .deps import actual, formulario, get_db, pagina_suspendida, poner_sesion, render
+from .deps import actual, formulario, get_db, idioma_de_pagina, pagina_suspendida, poner_sesion, render
 from .modelos import Invitacion, Usuario
 from .privacidad import VERSION_AVISO
 
@@ -84,7 +84,7 @@ def entrar_codigo(request: Request, form=Depends(formulario), usuario=Depends(ac
         return pagina_suspendida(request)
     normal = oauth.destino_login(request.cookies.get(oauth.COOKIE_VOLVER, ""), onboarding.completo(db, u))
     resp = registro_nuevo.vincular(db, request, u, normal) or RedirectResponse(normal, 303)   # «Ya tengo cuenta»: attach the parked identity
-    poner_sesion(resp, auth.crear_sesion(db, u, request.state.idioma), request.app.state.settings)
+    poner_sesion(resp, auth.crear_sesion(db, u, idioma_de_pagina(request)), request.app.state.settings)
     resp.delete_cookie(oauth.COOKIE_VOLVER, path="/")
     return resp
 
@@ -106,7 +106,7 @@ def liga(request: Request, token: str, form=Depends(formulario), db=Depends(get_
         return pagina_suspendida(request)
     volver = request.cookies.get(oauth.COOKIE_VOLVER, "")
     resp = RedirectResponse(oauth.volver_seguro(volver), 303)   # conexión de una IA a medias
-    poner_sesion(resp, auth.crear_sesion(db, u, request.state.idioma), request.app.state.settings)
+    poner_sesion(resp, auth.crear_sesion(db, u, idioma_de_pagina(request)), request.app.state.settings)
     resp.delete_cookie(oauth.COOKIE_VOLVER, path="/")
     return resp
 

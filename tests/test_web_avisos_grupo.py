@@ -1,4 +1,5 @@
 """S4: avisos push al grupo (actividad del día y ciudades del viaje). Sin red: `ctx.push_enviados`."""
+import re
 import os
 from datetime import timedelta
 
@@ -36,7 +37,10 @@ def suscribir(ctx, uid, sid):
 def camina(m, quien, km, dia="hoy"):
     cl = m.cl[quien]
     r = cl.get("/caminata/nueva")
-    r = cl.post("/caminata/nueva", data={"csrf": csrf_de(r.text), "dia": dia, "km": str(km), "h": str(int(km * 12) // 60), "min": str(int(km * 12) % 60 or 40)})   # a believable pace: no «¿Seguro?»
+    datos = {"csrf": csrf_de(r.text), "dia": dia, "km": str(km), "h": str(int(km * 12) // 60), "min": str(int(km * 12) % 60 or 40)}   # a believable pace: no «¿Seguro?»
+    r = cl.post("/caminata/nueva", data=datos)
+    if r.status_code == 200 and 'name="confirmar_igual"' in r.text:   # the same walk again: «¿Guardar otra?», confirmed
+        r = cl.post("/caminata/nueva", data={**datos, "confirmar_igual": re.search(r'name="confirmar_igual" value="([^"]+)"', r.text).group(1)})
     assert r.status_code == 303
 
 

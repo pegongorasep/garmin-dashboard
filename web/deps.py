@@ -93,6 +93,12 @@ async def formulario(request: Request):
     return form
 
 
+def idioma_de_pagina(request: Request) -> str | None:
+    """The language the person chose or the browser asked for (cookie, Accept-Language); None when nothing said so (the Spanish default
+    is not a choice). Sign-in saves it on an account that has none."""
+    return getattr(request.state, "idioma_elegido", None)
+
+
 def poner_sesion(resp: Response, valor: str, cfg) -> None:
     """Cookie de sesión (misma que `crear_app` pone al entrar por correo)."""
     resp.set_cookie(auth.COOKIE_SESION, valor, max_age=auth.DIAS_SESION * 86400, httponly=True,

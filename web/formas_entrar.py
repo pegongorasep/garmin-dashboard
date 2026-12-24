@@ -13,7 +13,7 @@ from sqlalchemy import func, select
 from dashboard import i18n
 
 from . import auth, fusion, viaje_grupo
-from .deps import actual, formulario, get_db, poner_sesion, render
+from .deps import actual, formulario, get_db, idioma_de_pagina, poner_sesion, render
 from .modelos import CorreoCuenta, PruebaCorreo, Usuario, ahora
 
 router = APIRouter()
@@ -223,7 +223,7 @@ def unir_confirmar(request: Request, prueba_id: int, form=Depends(formulario), u
     fusion.avisar(cfg, request.app.state.enviar, f, db.get(Usuario, queda.id))
     resp = RedirectResponse("/cuenta/formas?m=unidas", 303)
     if quien == yo:   # they were signed in to the absorbed account: new session for the one that stays
-        poner_sesion(resp, auth.crear_sesion(db, db.get(Usuario, queda.id), request.state.idioma), cfg)
+        poner_sesion(resp, auth.crear_sesion(db, db.get(Usuario, queda.id), idioma_de_pagina(request)), cfg)
     return resp
 
 

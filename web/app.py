@@ -57,8 +57,10 @@ async def _idioma_de_la_peticion(request: Request, call_next):
         elegido = await run_in_threadpool(_idioma_de_cuenta, request.app, cookie)
     if elegido is None and request.cookies.get("idioma") in disp:
         elegido = request.cookies["idioma"]
-    elegido = elegido or i18n.elegir(request.headers.get("accept-language")) or i18n.DEFECTO
+    senal = elegido or i18n.elegir(request.headers.get("accept-language"))   # a real choice: the account, the cookie or the browser's language
+    elegido = senal or i18n.DEFECTO
     request.state.idioma = elegido
+    request.state.idioma_elegido = senal
     request.state.t = lambda clave, **vars: i18n.t(clave, elegido, **vars)
     request.state.tn = lambda base, n, **vars: i18n.t(f"{base}_{'1' if n == 1 else 'n'}", elegido, n=n, **vars)   # plural: base_1 / base_n
     return await call_next(request)

@@ -22,7 +22,7 @@ from sqlalchemy import func, select
 from dashboard import i18n
 
 from . import auth, google, oauth, onboarding, reglas_uso
-from .deps import actual, formulario, get_db, pagina_suspendida, poner_sesion, render
+from .deps import actual, formulario, get_db, idioma_de_pagina, pagina_suspendida, poner_sesion, render
 from .formas_entrar import es_relay
 from .modelos import RegistroPendiente, Usuario, ahora
 
@@ -269,7 +269,7 @@ def crear(request: Request, token: str, form=Depends(formulario), usuario=Depend
     if u.suspendido is not None:
         return pagina_suspendida(request)
     cfg = request.app.state.settings
-    valor = auth.crear_sesion(db, u, request.state.idioma)
+    valor = auth.crear_sesion(db, u, idioma_de_pagina(request))
     if p.metodo == "apple" and es_relay(p.correo):   # optional step: a real email to sign in from the web or Android too
         resp = render(request, "cuenta_nueva_correo.html", token=token)
         poner_sesion(resp, valor, cfg)
