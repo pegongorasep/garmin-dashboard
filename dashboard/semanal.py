@@ -3,6 +3,7 @@ from datetime import date, timedelta
 
 from dashboard.metricas import comun, corridas as mt_corridas
 from dashboard.fechas import lunes as _lunes
+from dashboard.i18n import tt
 
 
 
@@ -28,7 +29,22 @@ def resumen_semana(ini: date, hasta: date, data: dict, config: dict, todas: bool
         return {"actividades": len(lista), "minutos": round(sum(x["duration"] for x in lista) / 60, 1),
                 "km": round(sum((x.get("distance") or 0) for x in lista if comun.classify(x, config) == "run") / 1000, 1)}
     acts = [a for a in data["activities"] if ini <= comun.day_of(a) <= hasta]
-    return resumen_corridas(mt_corridas.run_rows(acts, data["details"], config))
+    out = resumen_corridas(mt_corridas.run_rows(acts, data["details"], config))
+    walks = [a for a in acts if a["activityType"]["typeKey"] in WALK_TYPES]
+    out["caminatas"] = len(walks)
+    out["km_caminatas"] = round(sum((a.get("distance") or 0) for a in walks) / 1000, 1)
+    out["km_todo"] = round(out["km"] + out["km_caminatas"], 1)
+    out["cuenta"] = cuenta_semana(out["corridas"], out["caminatas"])
+    return out
+
+
+WALK_TYPES = ("walking", "casual_walking", "speed_walking", "indoor_walking", "hiking")   # same set the trip km counts
+
+
+def cuenta_semana(corridas: int, caminatas: int):
+    """What the week line says it counted: «2 caminatas», «1 corrida y 2 caminatas»; None when there is nothing."""
+    partes = [tt(f"motor.semana.{nombre}_{'1' if n == 1 else 'n'}", n=n) for nombre, n in (("corrida", corridas), ("caminata", caminatas)) if n]
+    return tt("motor.semana.y", a=partes[0], b=partes[1]) if len(partes) == 2 else partes[0] if partes else None
 
 
 def volumen(resumen: dict, unidad: str = "min"):

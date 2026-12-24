@@ -1269,3 +1269,24 @@ def test_deriva_de_mejora_semanas_y_por_que():
     assert _deriva_de_mejora(date(2026, 11, 28), filas[:1])["cuando"] == "hace 1 semana"
     sin = _deriva_de_mejora(hoy, filas[1:])
     assert sin["valor"] is None and sin["cuando"] is None and len(sin["por_que"]) == 3
+
+
+def _week_summary(tipos, idioma="es"):
+    from dashboard import i18n
+    data = fixture()
+    data["activities"] = [_act(900 + i, f"2026-11-0{3 + i}", t, manual=True, id=str(900 + i)) for i, t in enumerate(tipos)]
+    with i18n.usar(idioma):
+        return _semana(data, date(2026, 11, 8), date(2026, 11, 2))["stats"]
+
+
+def test_week_summary_counts_walks_and_runs():
+    # only walks: the week line must not say «no runs»
+    st = _week_summary(["walking"])
+    assert st["caminatas"] == 1 and st["corridas"] == 0 and st["cuenta"] == "1 caminata" and st["km_todo"] == 3.0
+    assert _week_summary(["walking", "walking"])["cuenta"] == "2 caminatas"
+    assert _week_summary(["running", "walking", "walking"])["cuenta"] == "1 corrida y 2 caminatas"
+    assert _week_summary(["running", "running", "walking"])["cuenta"] == "2 corridas y 1 caminata"
+    assert _week_summary(["running"])["cuenta"] == "1 corrida"
+    assert _week_summary(["walking", "walking"], "en")["cuenta"] == "2 walks"
+    assert _week_summary(["running", "walking"], "en")["cuenta"] == "1 run and 1 walk"
+    assert _week_summary([])["cuenta"] is None

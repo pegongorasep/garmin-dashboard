@@ -412,7 +412,10 @@ function tuMonitoNodo(v) {
     }
   }).catch(() => {});
   const s = ((datos && datos.semanas_hoy) || []).find((x) => x.estado === "actual"), st = (s && s.stats) || {};
-  const cifras = st.corridas ? [Tn("sitio.corrida", st.corridas), st.km != null ? T("sitio.km_n", { n: fmt(U.dist(st.km)) }) : null].filter(Boolean).join(" · ") : T("sitio.sin_corridas");
+  const km = st.km_todo != null ? st.km_todo : st.km;
+  const cifras = st.cuenta || st.corridas
+    ? [st.cuenta || Tn("sitio.corrida", st.corridas), km != null ? T("sitio.km_n", { n: fmt(U.dist(km)) }) : null].filter(Boolean).join(" · ")
+    : T("sitio.sin_corridas");
   // the week, the stamps and «Ver pasaporte ›» are one block with one spacing
   const semana = h("p", { class: "tv-semana" }, h("b", {}, T("sitio.tuviaje.semana")), " · ", cifras);
   return [ranura, h("div", { class: "tv-bloque" }, semana, tuPasaporteNodo())];

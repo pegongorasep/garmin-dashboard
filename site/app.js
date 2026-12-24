@@ -222,9 +222,13 @@ function tarjetaPlanTerminado(d) {
 /** La línea de resumen de una semana («1 corrida · 24 min · 3.1 km · 94 % trote»): la usan Esta semana y Semana pasada. `extra` = items al final. */
 function lineaSemana(st, vacio, extra = [], clase = "titular") {
   st = st || {};
-  const partes = st.corridas
-    ? [Tn("sitio.corrida", st.corridas), st.minutos != null ? T("sitio.min_n", { n: fmt(st.minutos, 0) }) : null,
-      st.km != null ? T("sitio.km_n", { n: fmt(U.dist(st.km)) }) : null, st.pct_trote != null ? T("sitio.trote_pct", { v: fmt(st.pct_trote, 0) }) : null, ...extra].filter(Boolean)
+  const km = st.km_todo != null ? st.km_todo : st.km;   // runs and walks together (Python decides the count text in `cuenta`)
+  const hayActividad = st.cuenta || st.corridas;
+  const partes = hayActividad
+    ? [st.cuenta || Tn("sitio.corrida", st.corridas),
+      st.corridas && st.minutos != null ? T("sitio.min_n", { n: fmt(st.minutos, 0) }) : null,
+      km != null ? T("sitio.km_n", { n: fmt(U.dist(km)) }) : null,
+      st.pct_trote != null ? T("sitio.trote_pct", { v: fmt(st.pct_trote, 0) }) : null, ...extra].filter(Boolean)
     : [vacio];
   return h("p", { class: clase }, partes.join(" · "));
 }
