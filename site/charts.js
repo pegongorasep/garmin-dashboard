@@ -200,11 +200,12 @@ function lineChart(cfg) {
   const idxs = validos.flat();
   let actual = idxs[idxs.length - 1];
   let shown = false;
-  /** The tooltip lives outside the scrolling box (which would clip it), so it is placed by where the point is seen. */
+  /** The tooltip lives outside the scrolling box (which would clip it), so it is placed by where the point is seen.
+   *  In a scrolling chart it sits above the plot, in the room its card leaves for it, and never covers the line. */
   const placeTip = () => {
     const seen = x(t[actual]) - (box ? box.scrollLeft : 0);
     if (box && (seen < 0 || seen > viewW)) tip.ocultar();
-    else tip.mostrar(cfg.texto(serie[actual], prom[actual]), (box ? axisW : 0) + seen, y(serie[actual].y));
+    else tip.mostrar(cfg.texto(serie[actual], prom[actual]), (box ? axisW : 0) + seen, box ? 0 : y(serie[actual].y));
   };
   const ir = (i) => {
     actual = i;

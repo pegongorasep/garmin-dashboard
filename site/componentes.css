@@ -1151,7 +1151,7 @@ body.con-selector { padding-bottom: calc(76px + 6rem + env(safe-area-inset-botto
   background: transparent; color: var(--ink-2); }
 .segmento.sl-pills button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
 .sl-detail-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-12); min-width: 0; }
-.sl-chart { height: 130px; }   /* the tooltip of the pointer may stick out */
+.sl-chart { height: 130px; margin-top: 26px; }   /* room above the plot for the reading of the tapped day */
 /* a scrolling chart (charts.js, `scroll`): the y labels stay, the plot moves; a finger scrolls sideways and the page both ways */
 .graf.scrolls { display: flex; }
 .graf.scrolls, .graf.scrolls svg, .graf-scroll { touch-action: pan-x pan-y; }
