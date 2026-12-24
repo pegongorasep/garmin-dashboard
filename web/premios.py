@@ -298,6 +298,25 @@ def textos(zona: str, clave: str, elegida: bool, idioma: str) -> tuple[str, str]
     return (i18n.t("viaje.premio_baile", idioma, baile=i18n.t(f"monito.baile.{zona}", idioma, n=clave[-1])), i18n.t("viaje.premio_baile_x", idioma))
 
 
+DIAS_AUSENTE = 28   # `recientes`: how far back «while you were away» looks (the phone remembers what it already celebrated)
+
+
+def recientes(db: Session, uid: int, hoy: date, idioma: str, dias: int = DIAS_AUSENTE) -> list[dict]:
+    """Every prize won in the last `dias` days (never the silent backfill), most important first (gold, pet, dances high to low), each in the shape
+    of `globito`: [{cosa «premio_<zona>_<clave>», titulo, dato, zona}]. «While you were away»: the phone celebrates the ones it has not seen."""
+    from datetime import timedelta
+    filas = db.scalars(sa.select(Premio).where(Premio.usuario_id == uid, Premio.fecha >= hoy - timedelta(days=dias))).all()
+    marca = next((p.fecha for p in filas if (p.zona, p.clave) == (MARCA_ZONA, MARCA_CLAVE)), None)
+    orden = {c: i for i, c in enumerate(CLAVES_TODAS)}
+    ganados = [p for p in filas if p.zona in datos_viaje.PAISES and p.clave in orden and p.fecha != marca]
+    ganados.sort(key=lambda q: (q.fecha, orden[q.clave]), reverse=True)
+    salida = []
+    for p in ganados:
+        titulo, dato = textos(p.zona, p.clave, p.eleccion is not None, idioma)
+        salida.append({"cosa": f"premio_{p.zona}_{p.clave}", "titulo": titulo, "dato": dato, "zona": p.zona})
+    return salida
+
+
 def globito(db: Session, uid: int, hoy: date, idioma: str) -> dict | None:
     """The own globito of a freshly won prize, in the shape of Hoy's `paso`: {cosa «premio_<zona>_<clave>» (the seen-key), titulo, dato, zona} or None.
     New = won in the last `GLOBITO_DIAS` days of the person's local date, never the silent backfill (rows born with the person's first revision,

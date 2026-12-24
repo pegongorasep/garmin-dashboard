@@ -134,3 +134,33 @@ def test_passport_has_a_gold_zone_stamp_pending_then_gold(web_ctx):
     oro = p["hojas"][0]["oro"]
     assert oro["hecho"] and oro["dorado"] and oro["zona_oro"] and oro["id"] == "yucatan/oro/z" and not p["hojas"][1]["oro"]["hecho"]
     assert p["total"] == 0 and oro["id"] not in p["orden"]   # it is not a route stamp
+
+
+def test_recientes_lists_every_prize_of_the_last_weeks_in_priority_order(web_ctx):
+    """A person away for weeks must get every prize announced, not only the latest of the last two days."""
+    with web_ctx.sesiones() as db:
+        ana = usuario(db)
+        premios.revisar(db, ana, HOY)   # silent backfill
+        assert premios.recientes(db, ana, HOY, "es") == []
+        day = date(2026, 12, 3)
+        for clave in ("baile2", "mascota", "oro"):
+            db.add(Premio(usuario_id=ana, zona="yucatan", clave=clave, fecha=day, avisado=True))
+        db.commit()
+        later = day + timedelta(days=20)   # three weeks away
+        assert premios.globito(db, ana, later, "es") is None   # the old single globito has forgotten them
+        lista = premios.recientes(db, ana, later, "es")
+        assert [p["cosa"] for p in lista] == ["premio_yucatan_oro", "premio_yucatan_mascota", "premio_yucatan_baile2"]
+        assert all(p["titulo"] and p["zona"] == "yucatan" for p in lista)
+        assert premios.recientes(db, ana, day + timedelta(days=60), "es") == []
+
+
+def test_novedades_cosas_lists_garments_crossed_while_away(web_ctx):
+    from web import viaje_estado
+    with web_ctx.sesiones() as db:
+        ana = usuario(db)
+        from web.modelos import PasoLugar
+        db.add(PasoLugar(usuario_id=ana, pais="yucatan", ruta="cancun", clave="p", lugar="izamal", fecha=date(2026, 12, 10)))
+        db.commit()
+        cosas = viaje_estado.cosas_nuevas(db, ana, date(2026, 12, 30), "es")
+        assert [c["zona"] for c in cosas] == ["yucatan"] and cosas[0]["cosa"] and cosas[0]["nombre"]
+        assert viaje_estado.cosas_nuevas(db, ana, date(2027, 3, 1), "es") == []

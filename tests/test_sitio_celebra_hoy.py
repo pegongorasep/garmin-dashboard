@@ -700,3 +700,17 @@ def test_viajes_a_card_nobody_closed_is_dropped_the_next_local_day():
     sin_otra = _node(FALSE_DATE % "2026-12-30T08:00:00" + f"localStorage.setItem('celebrado-7', {json.dumps(dia1[1])});" + corre
                      + "console.log(JSON.stringify([tarjetasV().length]));")
     assert sin_otra == [0]
+
+
+@con_node
+def test_viajes_novedades_de_las_semanas_fuera_salen_todas_y_el_titulo_cuenta_las_filas():
+    r = _node("""
+const premio = { cosa: "premio_yucatan_oro", titulo: "¡Sello de oro de Yucatán!", dato: "x", zona: "yucatan" };
+const u = { viaje: { zona: "yucatan", viste: ["x"], paso: paso("a") },
+  novedades: [premio, { cosa: "premio_yucatan_mascota", titulo: "¡Ganaste tu mascota!", dato: "y", zona: "yucatan" },
+    { cosa: "a", nombre: "Hamaca a", dato: "d", zona: "yucatan" }, { cosa: "b", nombre: "Sombrero", dato: "d", zona: "yucatan" }] };
+const c = CELEBRA_HOY.contenidoViajes(CELEBRA_HOY.pasosViajes(u), {}, []);
+console.log(JSON.stringify({ titulo: c.titulo, filas: c.filas.map((f) => f.id) }));
+""")
+    assert r["titulo"].startswith("t_cosas") and '"n":4' in r["titulo"]
+    assert r["filas"] == ["a", "premio_yucatan_oro", "premio_yucatan_mascota", "b"]

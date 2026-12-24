@@ -39,13 +39,13 @@ def test_repetir_da_otro_id_con_veces_2(web_ctx):
     assert segunda["sello"]["idas"] == 2
 
 
-def test_sin_llegada_en_siete_dias_no_sale_y_la_sigue_la_nueva_ruta(web_ctx):
+def test_sin_llegada_en_28_dias_no_sale_y_la_sigue_la_nueva_ruta(web_ctx):
     uid, cl = listo(web_ctx)
     empezar(cl)
     llegar(web_ctx, uid, cl)
-    web_ctx.app.state.reloj = lambda: datetime(2026, 12, 5, 18, 0, tzinfo=timezone.utc)   # 8 days after the 27th
+    web_ctx.app.state.reloj = lambda: datetime(2026, 12, 26, 18, 0, tzinfo=timezone.utc)   # 29 days after the 27th
     assert "llegada" not in viaje(cl)
-    web_ctx.app.state.reloj = lambda: datetime(2026, 12, 3, 18, 0, tzinfo=timezone.utc)   # 6 days after
+    web_ctx.app.state.reloj = lambda: datetime(2026, 12, 20, 18, 0, tzinfo=timezone.utc)   # 23 days after: weeks away still hear about it
     assert viaje(cl)["llegada"]["id"] == "p-progreso-ida-1"
     empezar(cl, "izamal")   # already on another route: the arrival is still there
     v = viaje(cl)

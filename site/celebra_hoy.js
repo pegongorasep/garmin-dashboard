@@ -130,6 +130,11 @@ const CELEBRA_HOY = (() => {
       const cs = g.corredores || [], yo = cs.find((c) => c.yo) || cs[0] || {};
       items.push({ paso: g.paso, grupo: typeof g.grupo === "string" ? g.grupo : "", zona: g.paso.zona || g.zona, fuente: mira(yo) });
     }
+    // everything won while away (Python: `ui.novedades`, prizes then garments): one item each, the viewer's own monito
+    const yo = v || {};
+    for (const n of (u || {}).novedades || []) {
+      if (n && n.cosa) items.push({ paso: { ...n, nuevo: true }, zona: n.zona, fuente: mira(yo) });
+    }
     return items;
   };
 

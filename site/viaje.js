@@ -460,7 +460,8 @@ const VIAJE = (() => {
       try {
         const nuevo = await pedirViaje(destino, ops.csrf, campos);
         // Hoy se pone al día (línea de Tu viaje)
-        window.dispatchEvent(new Event("viaje:cambio"));
+        // leftover km may have finished the route on the spot: Hoy celebrates that arrival
+        window.dispatchEvent(new CustomEvent("viaje:cambio", { detail: { llegada: !!nuevo.llegada_ahora } }));
         enviando = false;
         raiz.classList.remove("ocupado");
         pintar(raiz, nuevo, { ...ops, estado: est });

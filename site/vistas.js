@@ -636,6 +636,7 @@ async function recargarDatos(soloViaje = false) {
       const nuevo = await resp.json();
       if (nuevo.ui && nuevo.ui.viaje) datos.ui.viaje = nuevo.ui.viaje;
       else delete datos.ui.viaje;
+      datos.ui.novedades = (nuevo.ui && nuevo.ui.novedades) || [];
       if (conViajes()) {   // Viajes: lo mismo, y si estás viendo Hoy también se repinta
         for (const k of ["sencillo", "viajes_grupo"]) {
           if (nuevo.ui && nuevo.ui[k]) datos.ui[k] = nuevo.ui[k];
@@ -707,7 +708,10 @@ function refrescarGruposAtras() {
 // sin #app no arranca nada.
 const ES_SITIO = !!$("app");
 if (ES_SITIO) {
-window.addEventListener("viaje:cambio", () => recargarDatos(true));
+window.addEventListener("viaje:cambio", (e) => {
+  const recarga = recargarDatos(true);
+  if (e.detail && e.detail.llegada) recarga.then(() => CELEBRA_HOY.pintarViajes());   // the chosen route was finished on the spot
+});
 window.addEventListener("franja:lista", () => recargarDatos());
 /** Hook for the Android app (`evaluateJavascript`): a native sync (Health Connect) changed data on the server while this page is open;
  *  re-fetch data.json quietly, like after `franja:lista` (no bar, no reload). Plain Chrome never calls it. */

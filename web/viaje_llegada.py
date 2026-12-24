@@ -12,7 +12,7 @@ import viaje as datos_viaje
 from . import premios
 from .modelos import Premio, Sello
 
-DIAS_NUEVA = 7   # same window as `paso.nuevo`
+DIAS_NUEVA = 28   # «while you were away»: the phone remembers which arrivals it already celebrated
 HREF_PASAPORTE = "#viaje/mio/pasaporte"   # the group stamps live in the same passport
 
 

@@ -368,7 +368,13 @@ const CELEBRA = (() => {
     };
     const llegan = e.sale && e.sale.length ? e.sale : null;
     const nodosFilas = filas.map(fila), nodosLineas = lineas.map((l) => h("p", {}, l));
-    nodosFilas.forEach((n, i) => reveladas.push([n, llegan ? llegan[Math.min(i, llegan.length - 1)] : 0]));
+    // an arrival's stamp shows at once (it is not a flying thing); each thing's row shows when that thing appears
+    let cosaN = 0;
+    filas.forEach((x, i) => {
+      const cuando = !llegan || x.sello ? 0 : llegan[Math.min(cosaN, llegan.length - 1)];
+      if (!x.sello) cosaN += 1;
+      reveladas.push([nodosFilas[i], cuando]);
+    });
     nodosLineas.forEach((n) => reveladas.push([n, llegan ? llegan[llegan.length - 1] : 0]));
     // several things won at once: one row at a time with «1 de 3» and «Siguiente ›» (the card never grows to hold them all)
     const pagina = h("div", { class: "cel-pagina" });

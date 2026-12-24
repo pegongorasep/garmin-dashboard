@@ -366,6 +366,28 @@ def marcar_nuevos(db: Session, usuario_id: int, hoy: date, pendientes: list) -> 
             paso["nuevo"] = True
 
 
+def cosas_nuevas(db: Session, usuario_id: int, hoy: date, idioma: str, dias: int = 28) -> list[dict]:
+    """Every garment the person won by crossing a place for the FIRST time in the last `dias` days, newest first, for the «while you were away»
+    celebration: [{cosa, nombre, dato, zona}]. One query; place ids and dates never reach the output."""
+    desde = hoy - timedelta(days=dias)
+    antes = sa.orm.aliased(PasoLugar)
+    filas = db.execute(sa.select(PasoLugar.pais, PasoLugar.lugar, sa.func.min(PasoLugar.fecha)).where(
+        PasoLugar.usuario_id == usuario_id, PasoLugar.fecha >= desde,
+        ~sa.exists().where(antes.usuario_id == PasoLugar.usuario_id, antes.pais == PasoLugar.pais, antes.lugar == PasoLugar.lugar,
+                           antes.fecha < desde)).group_by(PasoLugar.pais, PasoLugar.lugar).order_by(sa.func.min(PasoLugar.fecha).desc())).all()
+    salida, vistas = [], set()
+    for pais, lugar, _fecha in filas:
+        try:
+            x = vestuario_motor.vestuario(pais)["lugares"].get(lugar)
+        except Exception:   # noqa: BLE001 - an unknown zone just has no garment
+            x = None
+        if not x or x["cosa"] in vistas:
+            continue
+        vistas.add(x["cosa"])
+        salida.append({"cosa": x["cosa"], "nombre": i18n.t(f"viaje.cosa.{x['cosa']}", idioma), "dato": x["dato_en"] if idioma == "en" else x["dato"], "zona": pais})
+    return salida
+
+
 def vista_hoy(pais: dict, ruta: dict, sentido: str, zona: str, km: float | None, idioma: str = "es", pendientes: list | None = None) -> dict:
     """Lo común de las tarjetas de Hoy (personal y de grupo): la ruta vista en su sentido (en el regreso `ruta` es el lugar al que se regresa y
     `lugares` van del destino al inicio) y su avance. `km` None = llegada (km = total, sin pct, falta ni paso); con km, `camino_de` y el globito
