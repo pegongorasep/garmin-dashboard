@@ -65,7 +65,7 @@ function anilloSemanaPlan(s) {
 
 function tarjetaEstaSemana(d, s, accion) {
   const st = s.stats || {};
-  const c = DS.tarjeta({ titulo: tituloSemana(d, s), clase: "ancha", accion }, lineaSemana(st, T(s.estado === "futura" ? "sitio.aun_no" : "sitio.sin_corridas")), intensidadCompacta(s));
+  const c = DS.tarjeta({ titulo: tituloSemana(d, s), clase: "ancha", accion }, lineaSemana(st, s.estado === "futura" ? T("sitio.aun_no") : textoSinActividad()), intensidadCompacta(s));
   if (s.plan_empieza) {   // antes del plan: la semana de hoy liga a la semana 1
     const e = s.plan_empieza;
     c.append(h("p", { class: "nota" }, `${e.texto} · `, DS.boton(T("sitio.sel.ver_s1"), { variante: "texto", chico: true, onclick: () => { semIdx = e.idx; pintarSemana(d); } })));

@@ -110,23 +110,40 @@ def _cumplidos(hechos: Hechos) -> dict:
     return {"reloj": hechos.reloj, "plan": hechos.plan, "grupo": bool(hechos.grupos), "inbody": hechos.inbody}
 
 
-def _barras(u: Usuario, hechos: Hechos) -> dict:
+def saltados_ids(saltados: set) -> set:
+    """The steps (ids) the person skipped, from their hidden notices."""
+    return {paso for paso, aviso in SALTOS.items() if aviso in saltados}
+
+
+def _barras(db: Session, u: Usuario, hechos: Hechos) -> dict:
     """Los 5 primeros pasos (los 5 sellos del pasaporte; la clave del dato se sigue llamando `barras`). Hecho = cumplido o saltado; la cuenta siempre lo está.
     vista: "reloj" (grande: falta conectar el reloj desde el teléfono; sin url: el sitio abre la app o dice que la descargue)
     | "historial" (grande: llega el historial) | "compacta" | "completa" (5 de 5: el sitio solo se despide si ese teléfono la vio
     incompleta). `siguiente`: el paso del botón, en el orden de SALTOS.
     `lista`: los demás pendientes que enlistan las vistas grandes. El plan espera mientras falte el historial.
-    `llave`: con qué recuerda el teléfono cuántos sellos vio de esta cuenta."""
+    `llave`: con qué recuerda el teléfono cuántos sellos vio de esta cuenta.
+    The plan step is optional (`opcional`) for someone without a plan who answered «No tengo reloj» or only walks: it goes last in the list, is
+    never «the next step» and the checklist completes without it."""
     saltados = hechos.saltados
     cumplidos, espera = _cumplidos(hechos), esperando_historial(u)
     urls = {"reloj": None, "plan": "/plan/nuevo", "grupo": "/grupos", "inbody": "/cuerpo"}
     pasos = [{"id": "cuenta", "hecho": True, "url": None, "saltar": None},
              *({"id": p, "hecho": cumplidos[p] or aviso in saltados, "url": urls[p], "saltar": aviso} for p, aviso in SALTOS.items())]
+    opcional = not cumplidos["plan"] and "plan" not in saltados_ids(saltados) and (AVISO_RELOJ in saltados or (hechos.actividad and not entreno(db, u, False)))
+    if opcional:
+        for p in pasos:
+            if p["id"] == "plan":
+                p["opcional"] = True
+        pasos.append(pasos.pop(next(i for i, p in enumerate(pasos) if p["id"] == "plan")))   # the optional plan goes last
     hechos = sum(p["hecho"] for p in pasos)
-    pendientes = [p["id"] for p in pasos if not p["hecho"] and not (espera and p["id"] == "plan")]
+    pendientes = [p["id"] for p in pasos if not p["hecho"] and not (espera and p["id"] == "plan") and not p.get("opcional")]
+    if opcional and not pendientes and not espera:
+        hechos = len(pasos)   # everything else is done: the optional plan does not hold the checklist back
     vista = "completa" if hechos == len(pasos) else "historial" if espera else "reloj" if "reloj" in pendientes else "compacta"
     siguiente = pendientes[0] if vista in ("reloj", "compacta") else None
     lista = [p for p in pendientes if p != siguiente] if vista in ("reloj", "historial") else []
+    if opcional and vista in ("reloj", "historial"):
+        lista.append("plan")   # still offered, worded as optional by the site
     from . import sincronizar   # aquí adentro: sincronizar -> tubo
     meses = sincronizar.meses(u, ahora().date()) if vista == "historial" else None
     return {"llave": u.id, "vista": vista, "hechos": hechos, "siguiente": siguiente, "lista": lista, "pasos": pasos,
@@ -141,7 +158,7 @@ def de(db: Session, u: Usuario, pref: str = "", editable: bool = True, hechos: H
     chico en una tarjeta en vez del botón grande. `hechos`: lo ya leído de la persona (`hechos_de`); sin él se lee aquí."""
     if not pref:
         hechos = hechos or hechos_de(db, u, manuales(db, u), tiene_plan(db, u))
-        return {"registrar": "/actividad/nueva", "discreto": bool(u.repo_id), "sin_actividad": not hechos.actividad, "barras": _barras(u, hechos)}
+        return {"registrar": "/actividad/nueva", "discreto": bool(u.repo_id), "sin_actividad": not hechos.actividad, "barras": _barras(db, u, hechos)}
     if not editable:
         return {"registrar": None, "discreto": bool(u.repo_id), "pasos": []}
     cumplidos = _cumplidos(hechos or hechos_de(db, u, [], tiene_plan(db, u)))

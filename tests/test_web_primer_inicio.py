@@ -114,7 +114,7 @@ def test_saltar_cada_uno_en_orden_hasta_cinco(web_ctx):
     for aviso in ("paso_reloj", "paso_plan", "paso_grupo", "paso_inbody"):
         saltar(cl, aviso)
         vistos.append(resumen(barras(cl)))
-    assert vistos == [("compacta", 2, "plan", []), ("compacta", 3, "grupo", []), ("compacta", 4, "inbody", []), ("completa", 5, None, [])]
+    assert vistos == [("compacta", 2, "grupo", []), ("compacta", 3, "grupo", []), ("compacta", 4, "inbody", []), ("completa", 5, None, [])]
     assert all(p["hecho"] for p in barras(cl)["pasos"])
 
 
@@ -228,7 +228,7 @@ def test_sin_tubo_se_cumple_con_datos_del_telefono_o_se_salta(web_ctx):
     assert resumen(barras(cl))[:2] == ("compacta", 2)
     uid2, cl2 = nuevo(web_ctx, "otro@x.com")
     saltar(cl2, "paso_reloj")
-    assert resumen(barras(cl2)) == ("compacta", 2, "plan", [])
+    assert resumen(barras(cl2)) == ("compacta", 2, "grupo", [])   # «No tengo reloj»: the plan turns optional
 
 
 def test_quien_tiene_o_tuvo_el_tubo_recibe_el_paso_del_reloj(web_ctx):
@@ -268,3 +268,15 @@ def test_sin_tubo_no_hay_barra_de_sincronizacion(web_ctx):
     assert cl.get("/api/sync").json() == {"sinc": None}
     sy = cl.get("/data.json").json()["ui"]["sync"]
     assert not sy["puede"] and sy["url_autorizar"] is None   # the inert default: no sync button, no authorize prompt
+
+
+def test_the_plan_is_optional_for_who_has_no_watch_and_the_checklist_completes_without_it(web_ctx):
+    uid, cl = nuevo(web_ctx)
+    saltar(cl, "paso_reloj")   # «No tengo reloj»
+    b = barras(cl)
+    plan = next(p for p in b["pasos"] if p["id"] == "plan")
+    assert plan["opcional"] and b["pasos"][-1]["id"] == "plan" and b["siguiente"] == "grupo" and "plan" not in [b["siguiente"], *b["lista"]]
+    saltar(cl, "paso_grupo")
+    saltar(cl, "paso_inbody")
+    assert resumen(barras(cl)) == ("completa", 5, None, [])   # the optional plan never held it back
+    assert not next(p for p in barras(cl)["pasos"] if p["id"] == "plan")["hecho"]

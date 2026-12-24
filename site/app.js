@@ -230,6 +230,12 @@ function tarjetaPlanTerminado(d) {
 }
 
 /** La línea de resumen de una semana («1 corrida · 24 min · 3.1 km · 94 % trote»): la usan Esta semana y Semana pasada. `extra` = items al final. */
+/** «Sin corridas» only for someone who runs; a walker (no plan, or no training tab) gets «Sin actividad». */
+function textoSinActividad() {
+  const camina = ui().sin_plan || (typeof hayEntreno === "function" && !hayEntreno());
+  return T(camina ? "sitio.dia.sin_act" : "sitio.sin_corridas");
+}
+
 function lineaSemana(st, vacio, extra = [], clase = "titular") {
   st = st || {};
   const km = st.km_todo != null ? st.km_todo : st.km;   // runs and walks together (Python decides the count text in `cuenta`)
@@ -252,7 +258,7 @@ function resumenSemanaPasada(d) {
   const pct = tiene && r.pct != null ? r.pct : 0;
   const minutos = (r.stats || {}).minutos || 0;
   const bajo = (r.intensidad || {}).bajo;
-  const resumen = lineaSemana(r.stats, T("sitio.sin_corridas"), bajo != null ? [T("sitio.sp.bajas", { v: fmt(bajo, 0) })] : [], "sp-resumen");
+  const resumen = lineaSemana(r.stats, textoSinActividad(), bajo != null ? [T("sitio.sp.bajas", { v: fmt(bajo, 0) })] : [], "sp-resumen");
   const verSemana = () => { semIdx = idxPasada; pintarSemana(d); const x = $("hoy-semana"); if (x && x.firstElementChild) x.firstElementChild.scrollIntoView({ behavior: "smooth", block: "start" }); };
   // La línea 2 vive en el summary: tocar «Entendido» no debe abrir ni cerrar el detalle.
   const linea2 = !sug ? null : sug.tipo === "sigue" ? h("p", { class: "sp-sigue" }, sug.texto)
@@ -455,7 +461,10 @@ function tarjetaPasos(b) {
     return boton;
   };
   const props = { vista, barras: { hechos: n, desde: antes ?? 0, sigue: vista !== "historial", etiqueta: T(vista === "historial" ? "sitio.pi.sellos_espera" : "sitio.pi.sellos", { n }) },
-    lista: b.lista.map((id) => ({ texto: T(`sitio.pi.paso_${id}`), href: b.pasos.find((p) => p.id === id).url })) };
+    lista: b.lista.map((id) => {
+      const entrada = b.pasos.find((p) => p.id === id);
+      return { texto: T(entrada.opcional ? `sitio.pi.paso_${id}_opcional` : `sitio.pi.paso_${id}`), href: entrada.url };
+    }) };
   if (vista === "garmin") {
     const msg = h("p", { class: "pi-msg", role: "status" }, "\u00a0");   // ranura reservada: el resultado de «Enviarme la guía» no empuja nada
     const mandar = async () => {

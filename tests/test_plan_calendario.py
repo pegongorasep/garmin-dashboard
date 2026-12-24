@@ -195,6 +195,14 @@ def test_dibujo_con_calendario_y_sin_el():
 
 
 @con_node
+def test_a_week_spent_by_a_pause_says_so_in_the_plan_list():
+    semanas = [_w(1, 1), _w(2, 1, pausada=True), _w(3, 1)]
+    r = _tarjeta({"semanas": semanas, "largo": 3, "semana_actual": 1, "bloques": [1]})
+    assert "sitio.plan.pausada" in r["botones"][1]["label"] and "sitio.plan.pausada" not in r["botones"][0]["label"]
+    assert r["textos"].count("sitio.plan.pausada") == 1   # the tag takes the place of the kind label of that week only
+
+
+@con_node
 def test_dibujo_elige_por_inicio_y_el_bloque_se_corta():
     cal = [_w(1, 1, inicio="a"), _w(2, 1, inicio="b"), _w(3, 2, inicio="c"), _w(2, 1, inicio="d", repetida=True), _w(3, 2, inicio="e", repetida=True)]
     r = _tarjeta({"semanas": [_w(1, 1), _w(2, 1), _w(3, 2)], "largo": 3, "calendario": cal}, '{ sel: "d" }')

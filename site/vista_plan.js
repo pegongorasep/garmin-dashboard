@@ -155,7 +155,7 @@ function tarjetaPlan(plan, { editarUrls = {}, textoDescarga = "", sel = null, al
         const vol = h("span", { class: "sem-vol", "aria-hidden": "true" }, textoVolumen(x) || " ");
         vols.push([vol, x]);
         const esta = cal ? !!x.actual : x.n === actual;
-        const extra = (x.repetida ? T("sitio.plan.rep_aria") : "") + (x.pasada ? T("sitio.plan.pas_aria") : "") + (x.quitada ? T("sitio.plan.quitada_aria") : "");
+        const extra = (x.repetida ? T("sitio.plan.rep_aria") : "") + (x.pasada ? T("sitio.plan.pas_aria") : "") + (x.quitada ? T("sitio.plan.quitada_aria") : "") + (x.pausada ? `, ${T("sitio.plan.pausada")}` : "");
         return h("button", { type: "button", class: `sem ${x.kind === "descarga" ? "desc" : ""} ${esta ? "actual" : ""} ${x.quitada ? "quitada" : ""} ${anilloSemana(x, esta ? x.n : null)}`,
           "aria-pressed": clave(x, i) === sel ? "true" : "false",
           "aria-label": T("sitio.plan.aria", { n: x.n, e: etiquetaSemana(x), act: (esta ? T("sitio.plan.act_aria") : "") + extra + textoMarca(x) }),
@@ -164,7 +164,7 @@ function tarjetaPlan(plan, { editarUrls = {}, textoDescarga = "", sel = null, al
           h("span", { class: "sem-cab" }, h("strong", {}, x.n),
             cal ? h("span", { class: "sem-rep", "aria-hidden": "true" }, x.repetida ? "↻" : " ") : null,
             iconosSemana(x).map((k) => DS.burbuja(h("span", { class: "sem-ev", "data-ev": k }, DS.ico(ICONO_MARCA[k])), textoBurbuja(x, k)))),
-          h("span", {}, tipoSemana(x.etiqueta || x.kind)),
+          h("span", {}, x.pausada ? T("sitio.plan.pausada") : tipoSemana(x.etiqueta || x.kind)),   // a paused week says so, same slot
           marcaProgreso(x, esta ? x.n : null), vol);
       });
     linea.append(h("div", { class: "bloque", "data-cols": nSem >= 5 ? "5" : "4", "data-largo": nSem > 5 ? "si" : "no" },
@@ -185,6 +185,7 @@ function tarjetaPlan(plan, { editarUrls = {}, textoDescarga = "", sel = null, al
     h("p", { class: "nota" }, T("sitio.plan.nota", { d: textoDescarga || T("sitio.plan.descarga_nota") })),
     h("h3", { class: "titular" }, T("sitio.plan.titulo_sem", { n: w.n, b: w.block, k: tipoSemana(w.kind) })),
     ...(w.quitada ? [h("p", { class: "nota" }, T("sitio.plan.quitada"))] : [h("p", { class: "nota" }, w.focus || "")]),
+    ...(w.pausada ? [h("p", { class: "nota" }, T("sitio.plan.pausada_x"))] : []),
     ...(esActual && plan.faltan ? [h("p", { class: "nota" }, plan.faltan)] : []),
     filas,
     ...(!cal && (plan.semanas_repetidas || []).length ? [h("p", { class: "nota" }, T("sitio.plan.repetidas", { l: plan.semanas_repetidas.join(", ") }))] : []),
