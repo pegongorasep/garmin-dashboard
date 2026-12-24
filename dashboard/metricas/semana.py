@@ -9,12 +9,13 @@ from dashboard.metricas.comun import ZONAS, classify, day_of
 from dashboard.metricas.zonas import zone_minutes
 
 
-def secuencia_semanas(plan_start: date, repetidas=(), total: int = 12, pausas=(), saltos=()) -> list:
+def secuencia_semanas(plan_start: date, repetidas=(), total: int = 12, pausas=(), saltos=(), ancladas: bool = False) -> list:
     """Semanas del calendario desde `plan_start`: el número de semana del plan que toca en cada una (o None si esa
     semana está en pausa). `repetidas` repite semanas del plan (formato viejo); `pausas` son lunes (AAAA-MM-DD) que no
     gastan semana del plan (viaje sin correr, enfermedad): el plan se reanuda donde iba. `saltos` [{lunes, semana, quita}]:
     desde su lunes toca la semana `semana`, luego la siguiente… hasta `total`, sin las de `quita` (las de saltos anteriores
-    tampoco). Se aplican en orden de fecha; los mal formados se ignoran."""
+    tampoco). Se aplican en orden de fecha; los mal formados se ignoran. Con `ancladas` (plan hacia una carrera con fecha) la pausa SÍ
+    gasta su semana del plan: la semana del calendario queda en None y el resto no se recorre (la carrera sigue en su fecha)."""
     secuencia = []
     for n in range(1, total + 1):
         secuencia += [n] * (1 + list(repetidas).count(n))
@@ -29,11 +30,14 @@ def secuencia_semanas(plan_start: date, repetidas=(), total: int = 12, pausas=()
     for lunes, semana, quita in sorted(validos, key=lambda v: v[0]):
         quitadas |= quita
         j = (lunes - plan_start).days // 7                      # semana del calendario del salto
-        p = j - sum(1 for i in pausas_i if i < j)               # lugar en la secuencia sin pausas
+        p = j - (0 if ancladas else sum(1 for i in pausas_i if i < j))   # lugar en la secuencia sin pausas
         if 0 <= p <= len(secuencia) and 1 <= semana <= total:
             secuencia = secuencia[:p] + [n for n in range(semana, total + 1) if n not in quitadas]
     for i in pausas_i:
-        if 0 <= i <= len(secuencia):
+        if ancladas:
+            if 0 <= i < len(secuencia):
+                secuencia[i] = None
+        elif 0 <= i <= len(secuencia):
             secuencia.insert(i, None)
     return secuencia
 
@@ -41,16 +45,17 @@ def secuencia_semanas(plan_start: date, repetidas=(), total: int = 12, pausas=()
 def secuencia_de(config: dict) -> list:
     """`secuencia_semanas` con lo que dice la config (inicio, repetidas, total, pausas y saltos)."""
     return secuencia_semanas(date.fromisoformat(config["plan_start"]), config.get("semanas_repetidas", []),
-                             config.get("plan_semanas", 12), config.get("pausas", []), config.get("saltos", []))
+                             config.get("plan_semanas", 12), config.get("pausas", []), config.get("saltos", []),
+                             bool(config.get("pausas_ancladas")))
 
 
-def week_index(day: date, plan_start: date, repetidas=(), total: int = 12, pausas=(), saltos=()):
+def week_index(day: date, plan_start: date, repetidas=(), total: int = 12, pausas=(), saltos=(), ancladas: bool = False):
     """Semana del plan (1–`total`) que toca en `day`, o None si está fuera (o en pausa).
 
     `repetidas`: números de semana del plan que se repitieron (una semana puede
     aparecer más de una vez). Cada repetición empuja el resto una semana. `pausas` y `saltos`: ver `secuencia_semanas`.
     """
-    secuencia = secuencia_semanas(plan_start, repetidas, total, pausas, saltos)
+    secuencia = secuencia_semanas(plan_start, repetidas, total, pausas, saltos, ancladas)
     i = (day - plan_start).days // 7
     return secuencia[i] if 0 <= i < len(secuencia) else None
 
@@ -67,6 +72,19 @@ def en_pausa(day: date, config: dict) -> bool:
     i = (day - date.fromisoformat(config["plan_start"])).days // 7
     sec = secuencia_de(config)
     return 0 <= i < len(sec) and sec[i] is None
+
+
+def pausa_info(day: date, config: dict) -> dict:
+    """Cómo está la pausa de `day`: `estado` = «abierta» (lesión/enfermedad sin cerrar: falta «Ya estoy bien»), «cerrada» (ya dijo que está
+    bien pero la semana sigue en pausa: el plan vuelve el lunes) o «viaje»; `vuelve` = lunes en que sigue el plan (ISO) y `carrera` =
+    fecha de la carrera objetivo si las pausas gastan semanas del plan."""
+    hoy_lunes = day - timedelta(days=day.weekday())
+    eventos = [e for e in config.get("eventos", []) if e["tipo"] in ("enfermedad", "lesion") or (e["tipo"] == "viaje" and e["modo"] == "pausa")]
+    abierto = any(e["tipo"] != "viaje" and not e["hasta"] for e in eventos)
+    estado = "abierta" if abierto else ("cerrada" if any(e["tipo"] != "viaje" for e in eventos) else "viaje")
+    carrera = next((m["fecha"] for m in config.get("metas", []) if m.get("en_plan") and m.get("fecha")), None)
+    return {"estado": estado, "vuelve": (hoy_lunes + timedelta(weeks=1)).isoformat(),
+            "carrera": carrera if config.get("pausas_ancladas") else None}
 
 
 def _ref_minutos(sesion: dict, luz) -> int:

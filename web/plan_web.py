@@ -49,7 +49,8 @@ def contexto(db, atleta, crudo, hoy, idioma=None):
     efectivo = plan_vivo.plan_efectivo(plan, cfg, hoy)
     n = mt_semana.semana_del_plan(hoy, cfg)
     terminado = bool(plan["weeks"]) and c_comun.plan_terminado(hoy, cfg, efectivo)
-    return {"cfg": cfg, "plan": plan, "n": n, "terminado": terminado, "hoy": hoy.isoformat(),
+    carrera_fecha = next((m["fecha"] for m in cfg["metas"] if m.get("en_plan") and m.get("fecha")), None) if cfg["pausas_ancladas"] else None
+    return {"cfg": cfg, "plan": plan, "n": n, "carrera_fecha": carrera_fecha, "terminado": terminado, "hoy": hoy.isoformat(),
             "editables": plan_vivo.TIPOS_EDITABLES, "tipos_evento": TIPOS_EVENTO,
             "porque_dolor": f"{calculo.APRENDE_URL}/{porques.DOLOR}"}   # «¿Por qué?» de «Estoy enfermo o lastimado»
 

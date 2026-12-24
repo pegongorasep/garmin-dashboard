@@ -446,3 +446,42 @@ def test_solo_el_modo_menos_vuelve_descarga_la_semana_5_pegada_a_la_4():
         assert tipos_["menos"] == ("descarga", "descarga")
 
 
+
+
+# --- pausa con carrera objetivo: la pausa gasta semanas (la carrera sigue en su fecha) ---
+
+def _con_carrera(fecha):
+    return con({"metas": [{"id": "r1", "tipo": "carrera", "fecha": fecha, "distancia_km": 10, "nombre": "10K", "en_plan": True}]})
+
+
+def test_pausa_con_carrera_gasta_semanas_y_no_mueve_la_carrera():
+    c = plan_vivo.agregar_evento(_con_carrera(LUNES(8).isoformat()), "lesion", fecha_semana(2, 0), fecha_semana(3, 6))
+    cfg = cfg_de(c)
+    assert cfg["pausas_ancladas"] is True
+    assert [m_semana.semana_del_plan(LUNES(n), cfg) for n in range(1, 9)] == [1, None, None, 4, 5, 6, 7, 8]
+
+
+def test_pausa_sin_carrera_sigue_empujando_el_plan():
+    c = plan_vivo.agregar_evento(CONFIG, "lesion", fecha_semana(2, 0), fecha_semana(3, 6))
+    cfg = cfg_de(c)
+    assert cfg["pausas_ancladas"] is False
+    assert [m_semana.semana_del_plan(LUNES(n), cfg) for n in range(1, 7)] == [1, None, None, 2, 3, 4]
+
+
+def test_tarjeta_pausa_dice_como_seguir_y_que_pasa_con_la_carrera():
+    from dashboard.build import texto_pausa
+    c = _con_carrera(LUNES(8).isoformat())
+    abierta = plan_vivo.agregar_evento(c, "lesion", fecha_semana(3, 0), None)
+    t = texto_pausa(HOY_D, cfg_de(abierta))
+    assert "Ya estoy bien" in t and LUNES(8).isoformat() in t
+    (e,) = normalizar_config(abierta)["eventos"]
+    cerrada = plan_vivo.cerrar_evento(abierta, e["id"], HOY_D.isoformat())
+    t2 = texto_pausa(HOY_D, cfg_de(cerrada))
+    assert "vuelve el lunes 30 de" in t2 and "Ya estoy bien" not in t2
+
+
+def test_lista_de_semanas_marca_la_pausada_con_carrera():
+    from dashboard.construir.semanas import _semanas_gastadas_por_pausa
+    c = plan_vivo.agregar_evento(_con_carrera(LUNES(8).isoformat()), "lesion", fecha_semana(2, 0), fecha_semana(3, 6))
+    assert _semanas_gastadas_por_pausa(cfg_de(c)) == {2, 3}
+    assert _semanas_gastadas_por_pausa(cfg_de(plan_vivo.agregar_evento(CONFIG, "lesion", fecha_semana(2, 0), fecha_semana(3, 6)))) == set()

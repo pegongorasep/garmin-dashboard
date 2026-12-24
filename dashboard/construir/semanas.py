@@ -98,7 +98,19 @@ def semanas_plan(plan: dict, zonas: list, hoy: date, semanas_hoy: list, config: 
     for i, n in enumerate(sec):
         if n is not None and (n not in lunes or monday(inicio) + timedelta(weeks=i) <= monday(hoy)):
             lunes[n] = monday(inicio) + timedelta(weeks=i)   # una semana repetida: la última que ya empezó
-    return [_cuadro(w, lunes.get(w["n"]), zonas, hoy, por_inicio=por_inicio, config=config, ritmo=ritmo) for w in plan["weeks"]]
+    gastadas = _semanas_gastadas_por_pausa(config)
+    return [{**_cuadro(w, lunes.get(w["n"]), zonas, hoy, por_inicio=por_inicio, config=config, ritmo=ritmo),
+             **({"pausada": True} if w["n"] in gastadas and w["n"] not in lunes else {})} for w in plan["weeks"]]
+
+
+def _semanas_gastadas_por_pausa(config: dict) -> set:
+    """Con carrera con fecha (`pausas_ancladas`) una pausa gasta la semana del plan que tocaba: sus números (el sitio las marca «pausada»)."""
+    if not config.get("pausas_ancladas"):
+        return set()
+    sin_pausas = mt_semana.secuencia_de({**config, "pausas": []})
+    inicio = date.fromisoformat(config["plan_start"])
+    idx = {(date.fromisoformat(str(p)) - inicio).days // 7 for p in config.get("pausas", [])}
+    return {sin_pausas[i] for i in idx if 0 <= i < len(sin_pausas) and sin_pausas[i] is not None}
 
 
 def calendario_plan(plan: dict, zonas: list, hoy: date, semanas_hoy: list, config: dict, ritmo=None):

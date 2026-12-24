@@ -6,7 +6,8 @@ Dónde vive cada cosa:
 - `planes.plan` es el plan que sale de `motor_v6` (más lo que la persona edite a mano). NO lleva los eventos:
   `plan_efectivo` los aplica al calcular (así quitar un evento o deshacerlo no deja restos en el plan).
 - Una semana de **pausa** (viaje sin correr, enfermedad o lesión) no gasta semana del plan: el plan se reanuda donde iba
-  (equivale a repetir la semana). Una semana **ligera** (viaje con correr) o de **carrera** sustituye a la semana n.
+  (equivale a repetir la semana). Excepción: con una carrera con fecha (`pausas_ancladas`) la pausa SÍ gasta sus semanas,
+  para que el taper y la carrera sigan en su fecha. Una semana **ligera** (viaje con correr) o de **carrera** sustituye a la semana n.
 """
 import copy
 import secrets
@@ -66,8 +67,10 @@ def pausas_de(cfg: dict, hoy: date) -> list[str]:
 
 
 def con_pausas(cfg: dict, hoy: date) -> dict:
-    """La config con `pausas` (lunes sin semana del plan) calculadas de los eventos y de hoy."""
-    return {**cfg, "pausas": pausas_de(cfg, hoy)}
+    """La config con `pausas` (lunes sin semana del plan) calculadas de los eventos y de hoy. `pausas_ancladas`: el plan se armó hacia
+    una carrera con fecha (meta `en_plan`); entonces las pausas gastan semanas del plan y la carrera no se corre de su fecha."""
+    ancladas = any(m.get("en_plan") and m.get("fecha") for m in cfg.get("metas") or [])
+    return {**cfg, "pausas": pausas_de(cfg, hoy), "pausas_ancladas": ancladas}
 
 
 LETRAS_Z2 = "abcdefgh"

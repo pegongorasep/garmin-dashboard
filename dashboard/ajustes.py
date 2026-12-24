@@ -310,6 +310,7 @@ def normalizar_config(crudo: dict) -> dict:
         "carreras_def": carreras, "marcas_carrera": _marcas_carrera(corrida.get("marcas_carrera")),
         "sensor": sensor, "escalon": escalon, "escalera": list(ESCALERA), "metas": metas, "eventos": eventos,
         "pausas": sorted({_fecha(p, "pausas") for p in cfg.get("pausas") or []}),   # solo la web (salen de `eventos` y de hoy)
+        "pausas_ancladas": bool(cfg.get("pausas_ancladas")),   # solo la web: plan hacia una carrera con fecha (ver `con_pausas`)
         "plan_start": inicio, "semanas_repetidas": list(corrida.get("semanas_repetidas") or []),
         "saltos": _saltos(corrida.get("saltos")),
         "nivel": nivel, "intensidad": intensidad, "calidad_tipos": tipos_cal,

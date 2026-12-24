@@ -144,6 +144,20 @@ class Prepared(NamedTuple):
     zonas_origen: str
 
 
+def texto_pausa(hoy: date, config: dict) -> str:
+    """El texto de la tarjeta en pausa: qué pasa, cómo se sigue (o cuándo vuelve solo) y qué pasa con la carrera."""
+    info = m_semana.pausa_info(hoy, config)
+    partes = [tt("motor.build.pausa")]
+    if info["estado"] == "abierta":
+        partes.append(tt("motor.build.pausa_abierta"))
+    elif info["estado"] == "cerrada":
+        vuelve = date.fromisoformat(info["vuelve"])
+        partes.append(tt("motor.build.pausa_cerrada", dia=vuelve.day, mes=i18n.csv("motor.meses_cortos")[vuelve.month - 1]))
+    if info["carrera"]:
+        partes.append(tt("motor.build.pausa_carrera", fecha=info["carrera"]))
+    return ". ".join(p.rstrip(".") for p in partes) + "."
+
+
 def prepare(data: dict, config: dict, hoy: date) -> Prepared:
     """The data and config of the engine once cleaned: max HR, resting HR, races marked, chains joined and the zones of `hoy`."""
     # La FC máx viene del reloj; config["max_hr"] es solo respaldo si Garmin no la da.
@@ -219,8 +233,7 @@ def _build(data: dict, plan: dict, config: dict, ahora: datetime) -> dict:
                    "prueba": prueba_resultado(data, config, plan),
                    "siguiente": tt("motor.build.siguiente_bloque"), "siguiente_url": "/plan/acciones#siguiente"}
     elif m_semana.en_pausa(hoy, config):   # semana de viaje sin correr o de enfermedad: el plan espera
-        tarjeta = {**tarjeta, "tipo": "pausa", "texto": tt("motor.build.pausa"),
-                   "version": None, "sesion_id": None}
+        tarjeta = {**tarjeta, "tipo": "pausa", "texto": texto_pausa(hoy, config), "version": None, "sesion_id": None}
     ayer_dato = m_recuperacion.ayer_duro(hoy, data["activities"], data["details"], config)
     tarjeta["repetir"] = bool(luz.get("repetir_semana"))
     tarjeta["motivo"] = m_recuperacion.motivo(sigs, config, ayer_dato) if tarjeta["version"] in ("suave", "descanso") else None
