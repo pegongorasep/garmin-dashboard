@@ -48,6 +48,15 @@ final class AppLanguageThemeTests: XCTestCase {
         XCTAssertTrue(AppTheme.loadIsLight(d))
         XCTAssertNil(AppTheme.apply("light", currentIsLight: true, d))
     }
+    func testNothingSavedFollowsSystemAndSavedWins() {
+        let d = defaults()
+        XCTAssertTrue(AppTheme.loadIsLight(d, systemIsLight: true))
+        XCTAssertFalse(AppTheme.loadIsLight(d, systemIsLight: false))
+        _ = AppTheme.apply("dark", currentIsLight: true, d)
+        XCTAssertFalse(AppTheme.loadIsLight(d, systemIsLight: true))
+        _ = AppTheme.apply("light", currentIsLight: false, d)
+        XCTAssertTrue(AppTheme.loadIsLight(d, systemIsLight: false))
+    }
     func testPaletteMatchesTokens() {
         XCTAssertEqual(Palette.of(isLight: false).background.hex, 0x111A24)
         XCTAssertEqual(Palette.of(isLight: true).accent.hex, 0x177E75)

@@ -11,7 +11,7 @@ final class AppSettings: ObservableObject {
 
     private init() {
         language = AppLanguage.load()
-        isLight = AppTheme.loadIsLight()
+        isLight = AppTheme.currentIsLight()
     }
 
     var palette: Palette { Palette.of(isLight: isLight) }
@@ -51,5 +51,12 @@ struct UIPalette {
     init(_ p: Palette) {
         background = Color(p.background); surface = Color(p.surface); ink = Color(p.ink); ink2 = Color(p.ink2)
         accent = Color(p.accent); onAccent = Color(p.onAccent); error = Color(p.error)
+    }
+}
+
+extension AppTheme {
+    /// Saved theme, or the phone's current light/dark style when none was saved yet.
+    static func currentIsLight() -> Bool {
+        loadIsLight(systemIsLight: UIScreen.main.traitCollection.userInterfaceStyle != .dark)
     }
 }

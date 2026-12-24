@@ -5,7 +5,8 @@
         <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash</item>
         <item name="postSplashScreenTheme">@style/Theme.AhiLaLlevas.App</item>
     </style>
-    <style name="Theme.AhiLaLlevas.App" parent="android:Theme.Material.NoActionBar">
+    <!-- Light base here, dark base in values-night: the WebView derives prefers-color-scheme from the theme's isLightTheme. -->
+    <style name="Theme.AhiLaLlevas.App" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/marca_fondo</item>
         <item name="android:statusBarColor">@color/marca_fondo</item>
         <item name="android:navigationBarColor">@color/marca_fondo</item>

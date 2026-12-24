@@ -1,6 +1,7 @@
 package com.ahilallevas.app
 
 import android.content.Context
+import android.content.res.Configuration
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
@@ -13,7 +14,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 
 /**
- * The app theme follows the web's ("light" | "dark", `AhiApp.tema`, docs/CONTRATO_APP.md §2). Default dark.
+ * The app theme follows the web's ("light" | "dark", `AhiApp.tema`, docs/CONTRATO_APP.md §2). With nothing saved it follows the system day/night mode.
  * Stored in preferences; [claro] is Compose state, so every native screen recomposes when the web changes theme.
  */
 object TemaApp {
@@ -27,12 +28,21 @@ object TemaApp {
         return if ((t == "light") == actualClaro) null else t
     }
 
+    /** Pure: the saved value wins; with nothing saved (or garbage) the system night mode decides. */
+    fun inicialClaro(guardado: String?, sistemaClaro: Boolean): Boolean = when (guardado) {
+        "light" -> true
+        "dark" -> false
+        else -> sistemaClaro
+    }
+
     var claro by mutableStateOf(false)
         private set
 
-    /** Loads the saved theme (default dark). Call on the main thread before `setContent`. */
+    /** Loads the saved theme (none saved: the system mode). Call on the main thread before `setContent`. */
     fun cargar(c: Context) {
-        claro = c.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(LLAVE, "dark") == "light"
+        val guardado = c.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(LLAVE, null)
+        val noche = c.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+        claro = inicialClaro(guardado, !noche)
     }
 
     /** Applies and saves [tema] if it differs from the current one. Call on the main thread. */

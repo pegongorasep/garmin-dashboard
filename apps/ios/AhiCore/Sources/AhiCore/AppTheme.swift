@@ -11,8 +11,13 @@ public enum AppTheme {
         return (t == "light") == currentIsLight ? nil : t
     }
 
-    public static func loadIsLight(_ defaults: UserDefaults = .standard) -> Bool {
-        defaults.string(forKey: key) == "light"
+    /// The saved theme wins; with nothing saved (or garbage) the phone's current style decides.
+    public static func loadIsLight(_ defaults: UserDefaults = .standard, systemIsLight: Bool = false) -> Bool {
+        switch defaults.string(forKey: key) {
+        case "light": return true
+        case "dark": return false
+        default: return systemIsLight
+        }
     }
 
     /// Saves the theme if it differs from the current one; returns the new `isLight` or nil when nothing changed.

@@ -21,4 +21,11 @@ class TemaAppTest {
         assertNull(TemaApp.decidir("claro", false))
         assertNull(TemaApp.decidir("auto", true))
     }
+
+    @Test fun nothingSavedFollowsSystemAndSavedWins() {
+        assertEquals(true, TemaApp.inicialClaro(null, true))
+        assertEquals(false, TemaApp.inicialClaro(null, false))
+        assertEquals(false, TemaApp.inicialClaro("dark", true))
+        assertEquals(true, TemaApp.inicialClaro("light", false))
+    }
 }

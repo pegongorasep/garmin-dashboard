@@ -46,7 +46,7 @@ final class WebViewController: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = UIColor(Palette.of(isLight: AppTheme.loadIsLight()).background)
+        view.backgroundColor = UIColor(Palette.of(isLight: AppTheme.currentIsLight()).background)
 
         let config = WKWebViewConfiguration()
         config.applicationNameForUserAgent = AppURLs.applicationName(version: AppConfig.version)
@@ -100,7 +100,7 @@ final class WebViewController: UIViewController {
 
         // Pull-to-refresh: UIRefreshControl only fires with the page scrolled to the very top; release reloads like a browser.
         let refresh = UIRefreshControl()
-        refresh.tintColor = UIColor(Palette.of(isLight: AppTheme.loadIsLight()).accent)
+        refresh.tintColor = UIColor(Palette.of(isLight: AppTheme.currentIsLight()).accent)
         refresh.addTarget(self, action: #selector(reloadPage), for: .valueChanged)
         w.scrollView.refreshControl = refresh
         w.scrollView.bounces = true
@@ -172,7 +172,7 @@ final class WebViewController: UIViewController {
         guard presentedViewController == nil else { return }
         let host = UIHostingController(rootView: OutingView(close: { [weak self] in self?.dismiss(animated: true) }))
         host.modalPresentationStyle = .fullScreen
-        host.view.backgroundColor = UIColor(Palette.of(isLight: AppTheme.loadIsLight()).background)
+        host.view.backgroundColor = UIColor(Palette.of(isLight: AppTheme.currentIsLight()).background)
         present(host, animated: true)
     }
 
