@@ -6,6 +6,26 @@ function fechaLarga(iso) {
   return `${DIAS_LARGO[f.getDay()].slice(0, 3)} ${f.getDate()} ${MESES[f.getMonth()]}`;
 }
 
+/** «Plan en pausa desde el lunes 4 · Ya estoy bien» at the top of Plan and Hoy while an injury or illness is open. Python writes the
+ *  texts (`ui.pausa`); the button asks first (what happens, and that the race does not move) and then posts the close. */
+function bannerPausa() {
+  const pausa = ui().pausa, csrf = $("app").dataset.csrf;
+  if (!pausa) return null;
+  const cerrar = async (dialogo) => {
+    const cabeceras = { "Content-Type": "application/x-www-form-urlencoded" };
+    const res = await accion(null, () => fetchRed(pausa.url, { method: "POST", headers: cabeceras, body: new URLSearchParams({ csrf }) }));
+    if (res.ok) location.reload();
+    else dialogo.close();
+  };
+  const preguntar = () => {
+    const si = DS.boton(pausa.boton, { onclick: () => cerrar(dialogo) });
+    const no = DS.boton(T("sitio.ds.cancelar"), { variante: "sec", onclick: () => dialogo.close() });
+    const dialogo = grupoDialogo(pausa.titulo, [h("p", {}, pausa.confirma), h("div", { class: "botones" }, si, no)]);
+  };
+  const botonPausa = pausa.url && csrf ? { texto: pausa.boton, onclick: preguntar } : undefined;
+  return DS.aviso({ clase: "warn", simbolo: "!", extra: "ancha", texto: pausa.titulo, accion: botonPausa });
+}
+
 /** "coach_" cuando un coach ve a su atleta: los estados vacíos hablan del atleta, no de «tú». */
 const deCoach = () => (ui().coach ? "coach_" : "");
 

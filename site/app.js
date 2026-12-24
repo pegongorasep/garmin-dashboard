@@ -819,6 +819,7 @@ function renderHoy(d) {
   if (semIdx === null) semIdx = Math.min(Math.max((d.semana_hoy_idx ?? 0) + semInicial, 0), Math.max(sems.length - 1, 0));
   const invita = conViajes() ? {} : invitaciones();   // con Viajes las invitaciones viven allá; el coach y el build local las ven en Hoy
   $("vista-hoy").replaceChildren(...[
+    bannerPausa(),
     saludoHoy(d),
     lineaPendiente(),
     avisoKeyRechazada(),

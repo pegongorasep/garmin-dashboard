@@ -412,6 +412,8 @@ def calcular(db: Session, usuario: Usuario, *, ahora_utc: datetime | None = None
         _ui_viaje(db, usuario, salida, base, cfg, hechos, n_grupos, ahora_naive)
     salida["ui"]["logros"] = logros.resumen(db, uid, base, conteo=conteo)   # fuera de la caché: los contadores no quedan viejos
     salida["ui"].update(_ui_saltos(cfg, salida["ui"], ahora_naive, editable))
+    hoy_local = hora.hoy_de(ahora_naive, cfg)
+    salida["ui"]["pausa"] = _ui_pausa(plan_vivo.con_pausas(cfg, hoy_local), hoy_local, pref, editable, cfg["idioma"])
     # También fuera de la caché: se van al marcarlos vistos. El coach no los ve: son del atleta y siguen pendientes.
     avisos = [] if pref else cambios.avisos_de(db, uid, base.get("idioma") or "es")
     if avisos:
@@ -514,6 +516,24 @@ def _ui_saltos(cfg: dict, ui: dict, ahora_naive: datetime, editable: bool) -> di
     despues = [x for x in sec if x is not None and x > n]
     return {**ligas, "retomar_opciones": opciones, "repetir_pasada": pasada,
             "repetir_esta": {"semana": n, "sigue": min(despues) if despues else None}}
+
+
+def _ui_pausa(cfg: dict, hoy: date, pref: str, editable: bool, idioma: str) -> dict | None:
+    """Banner «Plan en pausa desde el lunes 4 · Ya estoy bien» for an open injury or illness (Plan and Hoy paint it; Python writes every
+    text). `url` closes the pause (None for whoever cannot edit: the banner still says it). Outside the cache: it depends on who looks."""
+    ev = next((e for e in cfg["eventos"] if e["tipo"] in ("enfermedad", "lesion") and not e["hasta"]), None)
+    if ev is None:
+        return None
+    t = lambda k, **v: i18n.t(f"motor.pausa_banner.{k}", idioma, **v)   # noqa: E731
+    dias, meses = (i18n.t(f"motor.{k}", idioma).split(",") for k in ("dias_largos", "meses_largos"))
+    desde = date.fromisoformat(ev["desde"])
+    partes = [t("confirma")]
+    carrera = next((m["fecha"] for m in cfg.get("metas") or [] if m.get("en_plan") and m.get("fecha")), None) if cfg.get("pausas_ancladas") else None
+    if carrera:
+        f = date.fromisoformat(carrera)
+        partes.append(t("carrera", fecha=t("fecha_es", dia=f.day, mes=meses[f.month - 1])))
+    return {"titulo": t("titulo", dia=f"{dias[desde.weekday()]} {desde.day}"), "boton": t("boton"), "confirma": " ".join(partes),
+            "url": f"{pref}/plan/evento/{ev['id']}/cerrar" if editable else None}
 
 
 def _calcular_cacheado(db: Session, usuario: Usuario, ahora_utc: datetime | None = None, idioma: str | None = None,

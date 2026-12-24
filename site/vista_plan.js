@@ -84,6 +84,7 @@ function renderPlan(d) {
     return;
   }
   $("vista-plan").replaceChildren(...[
+    bannerPausa(),
     guardado || planRecien ? DS.aviso({ clase: "ok", simbolo: "✔", titulo: T("sitio.plan.listo"), texto: T("sitio.plan.guardado") }) : null,
     cambiarAlgo(),
     planRecien ? entraUnaVez(anilloRecien(d), "plan-anillo") : null,
