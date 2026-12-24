@@ -474,7 +474,7 @@ def test_holanda_en_ingles_sale_con_nombres_en_ingles(web_ctx):
     assert por["amsterdam"]["nombre"] == "Amsterdam" and por["amsterdam"]["paradas"][-1]["nombre"] == "Amsterdam" and por["amsterdam"]["dato"] == "Its canals add up to about 100 km."
     assert por["kinderdijk"]["paradas"][1]["nombre"] == "Rotterdam"
     y = cl.get("/api/viaje").json()
-    assert y["pais"]["nombre"] == "Yucatán Peninsula" and y["rutas"][2]["nombre"] == "Chichen Itza"
+    assert y["pais"]["nombre"] == "Yucatán Peninsula" and y["rutas"][2]["nombre"] == "Chichén Itzá"
     cl.cookies.set("idioma", "es")
     assert cl.get("/api/viaje?pais=holanda").json()["rutas"][2]["nombre"] == "Ámsterdam"
 

@@ -427,3 +427,13 @@ def test_quitar_el_plan_antes_de_que_empiece_no_rompe_el_inicio(web_ctx):
     assert cl.post("/ajustes/plan", data={"csrf": tok(cl), "accion": "quitar"}).status_code == 303
     r = cl.get("/data.json")
     assert r.status_code == 200 and r.json()["ui"]["sin_plan"]
+
+
+def test_titulo_de_fabrica_se_ve_traducido_y_se_guarda_como_de_fabrica(web_ctx):
+    uid, cl = listo(web_ctx)
+    cfg = copy.deepcopy(crudo(web_ctx, uid))
+    assert cfg["perfil"].get("titulo", "Mi entreno") == "Mi entreno"
+    html = cl.get("/ajustes").text
+    assert 'value="Mi entreno"' not in html and 'value="ahí la llevas"' in html   # the same title the page shows, in either language
+    r = guardar(cl, titulo="ahí la llevas")   # saving the shown default keeps the factory title (no change, nothing stored)
+    assert crudo(web_ctx, uid)["perfil"].get("titulo", "Mi entreno") == "Mi entreno"

@@ -207,3 +207,12 @@ def test_idiomas_en_memoria_nadie_puede_cambiarlos():
     primera = i18n.idiomas()
     primera.append("xx")
     assert i18n.idiomas() == ["en", "es"]
+
+
+def test_english_leftovers_are_gone():
+    """Simulation: «See You's profile», a Garmin-only line shown to everyone, and Chichén Itzá without its accents in English."""
+    from dashboard import i18n
+    en, es = i18n.cargar("en"), i18n.cargar("es")
+    assert en["sitio.gr.p.ver_mia"] == "See your profile" and en["sitio.gr.corr_ver_mia"] == "See your profile"
+    assert "Garmin" not in es["sitio.sin_tramos"] and "Garmin" not in en["sitio.sin_tramos"]
+    assert not any("Chichen Itza" in v for v in en.values())

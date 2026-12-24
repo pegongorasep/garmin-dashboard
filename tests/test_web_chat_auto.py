@@ -99,7 +99,7 @@ def test_ciudad_y_llegada_solo_en_su_grupo(m):
     assert not [x for x in textos(m) if "Pasaron" in x]
     camina(m, "Beto", 25)
     assert [x for x in textos(m) if "Pasaron" in x] == ["¡Pasaron por Chichén Itzá!"]
-    assert [x for x in textos(m, idioma="en") if "passed" in x] == ["They passed through Chichen Itza!"]
+    assert [x for x in textos(m, idioma="en") if "passed" in x] == ["They passed through Chichén Itzá!"]
     f = filas(m)
     ciudad = [x for x in f if x.dato["tipo"] == "ciudad"][0]
     assert ciudad.autor_id is None and ciudad.dato["url"] == f"/#juntos/{m.gid}/viaje" and ciudad.dato["lugar"] == "Chichén Itzá"

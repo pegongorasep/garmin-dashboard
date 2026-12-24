@@ -63,7 +63,10 @@ def crudo_general(crudo: dict, f) -> dict:
         ZoneInfo(zona)
     except Exception:
         raise ErrorT("err.zona", "zona", zona=zona) from None
-    perfil["titulo"] = (str(f.get("titulo", "")).strip() or "Mi entreno")[:60]
+    titulo = str(f.get("titulo", "")).strip()
+    if titulo.casefold() in {i18n.t("sitio.titulo_defecto", i).casefold() for i in ("es", "en")}:   # the factory title, shown translated
+        titulo = ""
+    perfil["titulo"] = (titulo or "Mi entreno")[:60]
     perfil["zona_horaria"] = zona
     # el sensor ya no se pide: se detecta por actividad (banda o muñeca); el valor guardado queda de respaldo
     sensor = f.get("sensor") or perfil.get("sensor") or "banda"
