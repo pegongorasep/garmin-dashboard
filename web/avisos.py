@@ -538,6 +538,39 @@ def aviso_semana(u: Usuario, lunes: str, n: int) -> push.Aviso:
     return push.Aviso(u, "semana", texto, URL_HOY, "semana", clave=f"semana:{lunes}")
 
 
+ALCANCE_MIN_KM = 5.0     # a next stop at most this far counts as «within reach» for people without a plan
+DIAS_PROMEDIO = 28       # window for the average distance of an active day
+
+
+def sin_plan(data: dict) -> bool:
+    return bool((data.get("ui") or {}).get("sin_plan")) or ((data.get("hoy") or {}).get("tarjeta") or {}).get("tipo") in ("sin_plan", "plan_terminado")
+
+
+def alcance_km(actividades: list) -> float:
+    """How far a next stop may be to deserve a nudge: twice the average distance of an active day (`actividades` = [(fecha, km)]), at least 5 km."""
+    por_dia: dict = {}
+    for f, km in actividades:
+        por_dia[f] = por_dia.get(f, 0.0) + km
+    return max(ALCANCE_MIN_KM, 2 * sum(por_dia.values()) / len(por_dia)) if por_dia else ALCANCE_MIN_KM
+
+
+def parada_cercana(data: dict, actividades: list):
+    """(lunes ISO, km, lugar) de la siguiente parada del viaje personal si está a su alcance; None si no hay viaje en camino o está lejos.
+    Solo para quien no tiene plan: una sola invitación amable, nunca un reproche por no haber salido."""
+    viaje = (data.get("ui") or {}).get("viaje") or {}
+    falta = viaje.get("falta")
+    semanas, idx = data.get("semanas_hoy") or [], data.get("semana_hoy_idx") or 0
+    if viaje.get("estado") != "en_camino" or not falta or not 0 <= idx < len(semanas) or falta["km"] > alcance_km(actividades):
+        return None
+    return semanas[idx]["inicio"], falta["km"], falta["lugar"]
+
+
+def aviso_cerca(u: Usuario, lunes: str, km: float, lugar: str) -> push.Aviso:
+    def texto(idioma):
+        return i18n.t("notif.prueba_t", idioma), i18n.t("notif.semana_cerca_x", idioma, km=round(km, 1), lugar=lugar)
+    return push.Aviso(u, "semana", texto, URL_HOY, "semana", clave=f"semana:{lunes}")
+
+
 def _con_push(db, tipo: str) -> list:
     """Ids de quienes pueden recibir ese tipo: notificaciones encendidas, algún canal vigente (navegador o token de la app nativa,
     ligados a una sesión viva) y el tipo sin apagar (consulta barata)."""
@@ -556,7 +589,7 @@ def semana(db, settings, ahora_utc=None, ensayo: bool = False, mandar=None) -> d
     """Aviso semanal «Te faltan N sesiones». Devuelve SOLO cuentas: revisadas, con_pendientes, avisadas, errores.
     Primero filtra por notificaciones encendidas y suscripción vigente (consulta barata) y solo calcula a esas personas. Con `ensayo` no manda ni guarda nada.
     Idempotente: la clave `semana:<lunes>` impide repetir. Una persona que falla (log solo con el tipo de error) no detiene a las demás."""
-    from . import calculo
+    from . import calculo, viaje_km
     cuentas = {"revisadas": 0, "con_pendientes": 0, "avisadas": 0, "errores": 0}
     ahora_utc = ahora_utc or ahora()
     ids = _con_push(db, "semana")
@@ -564,11 +597,18 @@ def semana(db, settings, ahora_utc=None, ensayo: bool = False, mandar=None) -> d
         cuentas["revisadas"] += 1
         try:
             u = db.get(Usuario, uid)
-            p = pendientes_semana(calculo.calcular(db, u, ahora_utc=ahora_utc))
-            if p is None:
+            data = calculo.calcular(db, u, ahora_utc=ahora_utc)
+            p = pendientes_semana(data)
+            aviso = aviso_semana(u, *p) if p is not None else None
+            if aviso is None and sin_plan(data):   # no plan: at most one nudge, and only when the next stop is within reach
+                data = calculo.calcular(db, u, ahora_utc=ahora_utc, viaje=True)
+                hoy = hora_local(db, uid, ahora_utc).date()
+                cerca = parada_cercana(data, viaje_km.de_persona(db, uid, hoy - timedelta(days=DIAS_PROMEDIO)))
+                aviso = aviso_cerca(u, *cerca) if cerca else None
+            if aviso is None:
                 continue
             cuentas["con_pendientes"] += 1
-            if not ensayo and push.notificar_varios(db, settings, [aviso_semana(u, *p)], mandar):
+            if not ensayo and push.notificar_varios(db, settings, [aviso], mandar):
                 cuentas["avisadas"] += 1
         except Exception as e:   # noqa: BLE001
             cuentas["errores"] += 1
