@@ -173,12 +173,15 @@ def test_pct_suman_el_total_con_redondeos_feos(web_ctx):
 
 # --- llegada y sellos -----------------------------------------------------------------------------------------------------------
 
-def llegar(m):
+def llegar(m, exacto=False):
+    """The group walks Progreso. By default it leaves leftovers for the next route (3 km of Carla's crossing run and Ana's 10 km after the
+    finish); `exacto` arrives with nothing left over."""
     m.elegir("progreso")   # 35 km desde el 20
     m.corre("Ana", 21, 10.0)
     m.corre("Beto", 22, 20.0)
-    m.corre("Carla", 23, 8.0)   # cruza: solo 5 cuentan
-    m.corre("Ana", 24, 10.0)    # después de la meta: no cuenta
+    m.corre("Carla", 23, 5.0 if exacto else 8.0)   # cruza: solo 5 cuentan
+    if not exacto:
+        m.corre("Ana", 24, 10.0)    # después de la meta: pasa a la siguiente ruta
 
 
 def test_llegada_con_tres_recorta_la_que_cruza_y_da_sellos(m):
@@ -226,7 +229,7 @@ def test_dos_aperturas_a_la_vez_dan_un_solo_sello(m):
 
 
 def test_vuelta_repetida_empieza_de_cero_y_no_duplica_el_sello(m):
-    llegar(m)
+    llegar(m, exacto=True)
     m.ver()
     antes = m.sellos()
     m.dia(25)
@@ -244,17 +247,43 @@ def test_vuelta_repetida_empieza_de_cero_y_no_duplica_el_sello(m):
 
 
 def test_tras_llegar_no_suma_hasta_que_el_admin_elija(m):
-    llegar(m)
+    llegar(m, exacto=True)
     assert m.ver().json()["estado"] == "llego"
     m.corre("Ana", 25, 7.0)
     m.dia(25)
     assert m.elegir("progreso", "Beto").status_code == 403
     r = m.ver().json()
     assert r["estado"] == "llego" and r["km"] == 35
-    r = m.elegir("izamal").json()   # empieza la siguiente: lo ya hecho hoy (el 25) no cuenta
-    assert r["estado"] == "en_camino" and r["km"] == 0
+    r = m.elegir("izamal").json()   # empieza la siguiente: lo hecho tras la llegada (el 25) pasa a ella
+    assert r["estado"] == "en_camino" and r["km"] == 7.0
     m.corre("Ana", 26, 2.0)
-    assert m.ver().json()["km"] == 2.0
+    assert m.ver().json()["km"] == 9.0
+
+
+def test_tras_llegar_los_km_sin_ruta_pasan_a_la_siguiente_como_en_el_viaje_personal(m):
+    """The admin opens the app two weeks after the arrival: everything walked since (and the part of the crossing activity beyond
+    the finish) goes to the next route, per person, exactly like a personal trip's leftovers."""
+    llegar(m)                    # Ana 10 + Beto 20 + Carla 5 of 8 cross at Progreso; Ana's 10 on the 24th come after
+    assert m.ver().json()["estado"] == "llego"
+    m.corre("Ana", 25, 7.0)
+    m.corre("Beto", 28, 4.0)
+    m.dia(29)
+    r = m.elegir("izamal").json()
+    por = {p["nombre"]: p["km"] for p in r["personas"]}
+    assert r["estado"] == "en_camino" and por == {"Ana P": 17.0, "Beto P": 4.0, "Carla P": 3.0} and r["km"] == 24.0
+    m.corre("Carla", 30, 1.0)
+    assert m.ver().json()["km"] == 25.0   # new km keep adding on top
+
+
+def test_tras_abandonar_los_km_sin_ruta_siguen_sin_contar(m):
+    m.elegir("progreso")
+    m.corre("Ana", 21, 10.0)
+    m.dia(21)
+    abandonar(m, "progreso")
+    m.corre("Ana", 22, 12.0)
+    m.dia(23)
+    r = m.elegir("izamal").json()
+    assert r["km"] == 0
 
 
 def test_cambiar_y_volver_conserva_el_avance(m):
@@ -722,7 +751,7 @@ def test_grupo_regreso_solo_con_la_ida_del_grupo_y_nunca_en_vuelta_completa(m):
 
 
 def test_grupo_regreso_km_aparte_llegada_sellos_y_textos(m):
-    llegar(m)
+    llegar(m, exacto=True)
     m.dia(25)
     lugares = lambda db: db.scalar(sa.select(sa.func.count()).select_from(PasoLugar))   # noqa: E731
     r = m.elegir("progreso", sentido="regreso")   # la llegada de la ida (sin abrir antes) ya abre el regreso
@@ -779,7 +808,7 @@ def test_grupo_regreso_km_aparte_llegada_sellos_y_textos(m):
         hueco = next(x for h in m.cl[quien].get("/api/viaje").json()["pasaporte"]["hojas"] for x in h["sellos"] if x["grupo"])
         assert hueco["dorado"] is dorado and hueco["escenas_regreso"] == p["escenas_regreso"]
     m.dia(28)
-    assert m.elegir("progreso", sentido="regreso").json()["km"] == 0   # otro regreso, desde cero
+    assert m.elegir("progreso", sentido="regreso").json()["km"] == 1.0   # another return: only Dora's 1 km beyond the finish carries over
     assert m.cl["Ana"].get(f"/api/grupos/{m.gid}").json()["viaje"] == {"estado": "en_camino", "ruta": "Mérida", "sentido": "regreso"}
 
 

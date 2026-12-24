@@ -322,6 +322,8 @@ def elegir(db: Session, grupo_id: int, pais: str, ruta_id: str, hoy: date, senti
             t.km_fijo = round(d.km_vivo(t), 3)
             t.cerrado = True
             seguir[t.usuario_id] = t
+    if not seguir and viaje.ruta is None and not viaje.abandonado:
+        seguir = _tras_llegar(db, d, activos)
     suyos = _hoys(db, activos, hoy, ahora)
     hechos = _km_de_hoy(db, {u: suyos[u] for u in activos if u not in seguir})
     for u in activos:
@@ -336,6 +338,19 @@ def elegir(db: Session, grupo_id: int, pais: str, ruta_id: str, hoy: date, senti
     viaje.abandonado = False
     db.flush()
     revisar(db, grupo_id, hoy, commit=False)
+
+
+def _tras_llegar(db: Session, d: "_Datos", activos: list[int]) -> dict[int, ViajeTramo]:
+    """After an arrival (not after abandoning) each active member's last tramo, so the next route inherits what they walked since, like the
+    leftovers of a personal trip (`viaje_estado._abrir`). Loads their activities, which `_Datos` skips while no tramo is open. Only tramos
+    the arrival closed (`terminado`) carry over."""
+    ultimos: dict[int, ViajeTramo] = {}
+    for t in d.tramos:   # in id order: the last one of each person wins
+        if t.usuario_id in activos and t.terminado:
+            ultimos[t.usuario_id] = t
+    if ultimos:
+        d.acts.update(viaje_km.de_personas(db, list(ultimos), min(t.desde for t in ultimos.values())))
+    return ultimos
 
 
 def abandonar(db: Session, grupo_id: int, ruta_id: str, hoy: date) -> None:
