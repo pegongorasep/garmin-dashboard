@@ -455,3 +455,11 @@ def test_tanda2_layout_rules_long_route_strip_bottom_bars_and_faces():
     assert '--barra-inferior' in viajes and "medirBarraInferior();" in viajes
     nav = (ROOT / "site" / "componentes_nav.js").read_text()
     assert "quienes.slice(0, 2)" in nav
+
+
+def test_route_picker_is_a_wrapping_grid_not_a_sideways_strip():
+    """R: every route is in view at once (two columns), nothing scrolls sideways, so a tap on a route always selects it."""
+    viaje = (ROOT / "site" / "viaje.css").read_text()
+    row = re.search(r"\.v-fila-rutas\s*\{([^}]*)\}", viaje).group(1)
+    assert "display: grid" in row and "repeat(2, minmax(0, 1fr))" in row and "overflow-x" not in row
+    assert "flex: 0 0 8.75rem" not in viaje
