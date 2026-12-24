@@ -59,6 +59,28 @@ def _tiempo(texto) -> int | None:
     return s
 
 
+# Plausibility (decided in Python, one place): faster than these paces (s/km), or longer than MAX_KM_SOSPECHOSO, asks «¿Seguro?» once.
+RITMO_MIN_S_KM = {"caminar": 240, "senderismo": 240, "correr": 150}   # walking faster than 4:00/km, running faster than 2:30/km
+MAX_KM_SOSPECHOSO = 100
+
+
+def sospechosa(datos: dict) -> dict | None:
+    """{km, min} if the saved-to-be activity looks like a typo (too fast for walking or running, or over 100 km); None if it looks fine."""
+    metros, segundos = datos.get("distancia_m"), datos.get("duracion_s")
+    if datos.get("tipo") not in ("correr", "caminar", "senderismo", "bicicleta", "otra") or not metros or not segundos:
+        return None
+    km = metros / 1000
+    limite = RITMO_MIN_S_KM.get(datos["tipo"])
+    if km > MAX_KM_SOSPECHOSO or (limite and segundos / km < limite):
+        return {"km": f"{km:.1f}".rstrip("0").rstrip("."), "min": round(segundos / 60)}
+    return None
+
+
+def firma_confirmacion(datos: dict) -> str:
+    """What the «¿Seguro?» confirmation is tied to: the values it asked about. Changing either one asks again."""
+    return f"{datos['tipo']}|{datos['distancia_m']}|{datos['duracion_s']}"
+
+
 def opciones_sesion(plan: dict, cfg: dict, fecha: date, minutos: float | None) -> list:
     """[(id, nombre, minutos)] de las sesiones de la semana del plan de `fecha` que una corrida de `minutos` alcanzó
     (minutos + `tolerancia_facil_min` ≥ los de la sesión; todas: fáciles, calidad, larga y prueba). Sin plan, en pausa o fuera de él: [].

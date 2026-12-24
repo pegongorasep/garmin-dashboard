@@ -1,12 +1,29 @@
-// Anotar caminata: la fecha de «Otro día» solo se ve con ese botón; su lugar se queda reservado (no mueve nada).
+// Anotar caminata: la fecha de «Otro día» se ve siempre (atenuada si no está elegido) y tocarla elige «Otro día»; así no queda un hueco en blanco
+// y la altura no cambia. El ejemplo «Tú caminaste 3.2 km» sigue lo que se escribe en los kilómetros.
 (function () {
   "use strict";
   var f = document.getElementById("cam-fecha");
-  if (!f) { return; }
+  var km = document.querySelector('input[name="km"]');
+  var aviso = document.getElementById("cam-aviso");
   function poner() {
     var r = document.querySelector('input[name="dia"]:checked');
-    f.classList.toggle("oculta", !r || r.value !== "otro");
+    if (f) { f.classList.toggle("oculta", !r || r.value !== "otro"); }
+  }
+  function ejemplo() {
+    if (!aviso || !km) { return; }
+    var escrito = km.value.trim().replace(",", ".");
+    var valido = /^\d+(\.\d+)?$/.test(escrito) && Number(escrito) > 0;
+    aviso.textContent = aviso.dataset.plantilla.replace("{km}", valido ? escrito : aviso.dataset.ejemplo);
   }
   document.querySelectorAll('input[name="dia"]').forEach(function (r) { r.addEventListener("change", poner); });
+  var fecha = f && f.querySelector("input");
+  if (fecha) {
+    fecha.addEventListener("change", function () {
+      var otro = document.querySelector('input[name="dia"][value="otro"]');
+      if (otro) { otro.checked = true; poner(); }
+    });
+  }
+  if (km) { km.addEventListener("input", ejemplo); }
   poner();
+  ejemplo();
 })();

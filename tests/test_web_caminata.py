@@ -1,12 +1,17 @@
 """S3: anotar caminata (`/caminata/nueva`)."""
+import json
+import re
 from datetime import date, timedelta
+from pathlib import Path
 
 import pytest
 
 from ayudas import csrf_de, listo
+from test_sitio_arte import con_node
 from web import manual, viaje_km
 from web.modelos import Grupo, MiembroGrupo
 
+ROOT = Path(__file__).resolve().parent.parent
 HOY = date(2026, 11, 25)   # el reloj de `listo`
 
 
@@ -75,3 +80,72 @@ def test_csrf_falla(web_ctx):
     cl.get("/caminata/nueva")
     r = cl.post("/caminata/nueva", data={"csrf": "mal", "dia": "hoy", "km": "3", "min": "30"}, follow_redirects=False)
     assert r.status_code == 403 and filas(web_ctx, uid) == []
+
+
+def test_implausible_walk_asks_once_and_saves_only_on_confirmation(web_ctx):
+    """J: 52 km in 62 min (1:12 per km) is not saved silently: «¿Seguro? Son 52 km en 62 min», then saves with the confirmation."""
+    uid, cl = listo(web_ctx)
+    r = enviar(cl, dia="hoy", km="52", h="1", min="2")
+    assert r.status_code == 200 and "¿Seguro? Son 52 km en 62 min." in r.text and "Sí, guardar así" in r.text
+    assert filas(web_ctx, uid) == []
+    firma = re.search(r'name="confirmar" value="([^"]+)"', r.text).group(1)
+    r = enviar(cl, dia="hoy", km="52", h="1", min="2", confirmar=firma)
+    assert r.status_code == 303 and len(filas(web_ctx, uid)) == 1
+    # the confirmation is tied to the values: changing them asks again
+    r = enviar(cl, dia="hoy", km="53", h="1", min="2", confirmar=firma)
+    assert r.status_code == 200 and "¿Seguro? Son 53 km" in r.text
+    # a normal walk is not asked
+    assert enviar(cl, dia="hoy", km="3.2", h="0", min="40").status_code == 303
+
+
+def test_editing_a_walk_corrects_it_in_place_without_a_duplicate(web_ctx):
+    """J: after correcting 52 → 5.2 there is exactly one walk (the edit updates the row; it does not add one)."""
+    uid, cl = listo(web_ctx)
+    r = enviar(cl, dia="hoy", km="52", h="1", min="2")
+    firma = re.search(r'name="confirmar" value="([^"]+)"', r.text).group(1)
+    enviar(cl, dia="hoy", km="52", h="1", min="2", confirmar=firma)
+    with web_ctx.sesiones() as db:
+        fila_id = manual.de_persona(db, uid)[0].id
+    r = cl.get(f"/actividad/{fila_id}")
+    assert r.status_code == 200
+    r = cl.post(f"/actividad/{fila_id}", data={"csrf": csrf_de(r.text), "tipo": "caminar", "fecha": "2026-11-25", "distancia": "5.2", "tiempo": "1:02:00"})
+    assert r.status_code == 303
+    assert filas(web_ctx, uid) == [("caminar", HOY, 5200, 3720)]
+
+
+def test_group_sample_text_follows_the_typed_km(web_ctx):
+    """J: «Tú caminaste 3.2 km» is a sample: it shows the typed km (server side on a re-render, caminata.js while typing)."""
+    uid, cl = listo(web_ctx)
+    with web_ctx.sesiones() as db:
+        g = Grupo(nombre="G", creado_por=uid)
+        db.add(g)
+        db.commit()
+        db.add(MiembroGrupo(grupo_id=g.id, usuario_id=uid))
+        db.commit()
+    r = cl.get("/caminata/nueva")
+    assert "Tú caminaste 3.2 km" in r.text and 'data-plantilla="Tu grupo verá: “Tú caminaste {km} km”' in r.text
+    r = enviar(cl, dia="hoy", km="4,5", h="", min="0")   # a wrong time: the page comes back with what was typed
+    assert "Tú caminaste 4.5 km" in r.text
+
+
+@con_node
+def test_caminata_js_sample_follows_typing_and_the_date_picks_otro():
+    import subprocess
+    js = (ROOT / "web" / "estaticos" / "caminata.js").read_text(encoding="utf-8")
+    prueba = """
+const mk = () => { const l = {}; return { dataset: {}, classList: { toggle() {} }, addEventListener(e, f) { l[e] = f; }, l }; };
+const km = Object.assign(mk(), { value: "" }), aviso = Object.assign(mk(), { textContent: "" });
+aviso.dataset = { plantilla: "Tú caminaste {km} km", ejemplo: "3.2" };
+const otro = { checked: false }, fecha = mk(), cam = { classList: { toggle() {} }, querySelector: () => fecha };
+globalThis.document = { getElementById: (id) => ({ "cam-fecha": cam, "cam-aviso": aviso })[id], querySelector: (q) => (q.startsWith('input[name="km"]') ? km : q.includes('[value="otro"]') ? otro : null),
+  querySelectorAll: () => [] };
+""" + js + """
+const res = [aviso.textContent];
+km.value = "5,2"; km.l.input(); res.push(aviso.textContent);
+km.value = "abc"; km.l.input(); res.push(aviso.textContent);
+fecha.l.change(); res.push(otro.checked);
+console.log(JSON.stringify(res));
+"""
+    r = subprocess.run(["node"], input=prueba, capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr[-800:]
+    assert json.loads(r.stdout) == ["Tú caminaste 3.2 km", "Tú caminaste 5.2 km", "Tú caminaste 3.2 km", True]

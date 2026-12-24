@@ -2,11 +2,15 @@
   var f = document.getElementById("act-form"), sel = f.elements.otro;
   function ver() {
     var r = f.querySelector('input[name="tipo"]:checked'), u = r ? r.dataset.unidad : "km";
-    document.getElementById("act-otro").classList.toggle("oculta", u !== "lista");
+    document.getElementById("act-otro").classList.toggle("atenuada", u !== "lista");   // always in view (no blank gap), dimmed when not chosen
     if (u === "lista") u = sel.selectedOptions[0].dataset.unidad;
     document.getElementById("act-dist").classList.toggle("oculta", u === "oculta");
     if (u !== "oculta") document.getElementById("act-unidad").textContent = u === "m" ? f.dataset.m : f.dataset.km;
   }
+  sel.addEventListener("change", function () {   // picking from the «Otra» list picks «Otra…»
+    var otra = f.querySelector('input[name="tipo"][value="otra"]');
+    if (otra && !otra.checked) { otra.checked = true; otra.dispatchEvent(new Event("change", { bubbles: true })); }
+  });
   // «¿Qué sesión fue?»: solo corridas; las opciones las calcula el servidor para esa fecha y esos minutos
   var ses = document.getElementById("act-sesion"), pedido = 0;
   function minutos() {

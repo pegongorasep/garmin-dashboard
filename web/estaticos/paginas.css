@@ -359,8 +359,7 @@ form:has(input[name="objetivo"][value="carrera"]:checked) .pn-carrera { display:
 .cam-dias span { display: flex; align-items: center; justify-content: center; min-height: 64px; box-sizing: border-box; border: 1px solid var(--axis); border-radius: var(--radius-control); font: 400 18px/24px var(--font-sans); color: var(--ink); background: var(--page); text-align: center; }
 .cam-dias input:checked + span { border-color: var(--ink); box-shadow: 0 0 0 2px var(--ink); }   /* sin negritas: elegir no cambia el ancho */
 .cam-dias input:focus-visible + span { outline: 2px solid var(--ink); outline-offset: 2px; }
-.cam-fecha { min-height: 6em; }   /* el lugar de la fecha se queda aunque se oculte */
-.cam-fecha.oculta { visibility: hidden; }
+.cam-fecha.oculta { opacity: .5; }   /* the date is always there (no blank gap); tapping it picks «Otro día» */
 .cam-grande { font-size: 24px; line-height: 32px; min-height: 56px; }
 .cam-tiempo { border: 0; padding: 0; margin: 0; }
 .cam-hm { display: flex; gap: var(--space-12); }
