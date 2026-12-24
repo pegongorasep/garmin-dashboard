@@ -22,3 +22,20 @@ El emulador Android puede reutilizar los datos con `.venv/bin/python -m apps.scr
 ## Tema y orden
 
 Las capturas salen en el tema claro «Arena»: los carriles fuerzan el modo claro del simulador / emulador y lo restauran al terminar (`AHI_APPEARANCE=dark` en el carril de iOS saca la serie oscura). El orden va de viajes a entreno: Tu viaje (mapa), Viajes (`#viaje/tu`), grupo, Hoy y Plan. En el primer inicio de sesión las pruebas contestan «No tengo» a «¿Tienes un reloj inteligente?».
+
+## Revisiones de pulido (iOS)
+
+`ios/PolishChecks.swift` no es parte de las capturas: comprueba en el simulador lo que solo se ve en la app real (arranque sin destello,
+jalar para actualizar sin recargar, desplegables, tema elegido a mano tras relanzar, puente háptico). Se corre con el servidor
+desechable en el puerto 8001 y su registro en `AHI_LOG`:
+
+```sh
+cd apps/ios && xcodegen generate
+TEST_RUNNER_AHI_LOG=/ruta/server.log xcodebuild test -project AhiLaLlevas.xcodeproj -scheme AhiLaLlevas \
+  -destination 'id=<UDID del iPhone 17 Pro Max>' -parallel-testing-enabled NO -test-timeouts-enabled YES \
+  -default-test-execution-time-allowance 150 -maximum-test-execution-time-allowance 200 \
+  -only-testing:AhiLaLlevasUITests/PolishChecks
+```
+
+La página se lee con la sonda de Debug `-AHI_PROBE_JS` (`AppConfig.probeScript`): un elemento accesible `probe:<resultado>` dentro de la
+página; una recarga lo borra y un refresco en sitio lo conserva. Con `TEST_RUNNER_AHI_SHOTS=<carpeta>` guarda cada captura.

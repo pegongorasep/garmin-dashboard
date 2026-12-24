@@ -256,29 +256,37 @@ async function sencilloLlenar(ranuras, turno) {
     const pintar = () => {   // del detalle del grupo (caché o recién bajado): monitos, y con la barra nueva «Cómo va cada quien», corridas y ajustes
       const g = grupoCache.grupos[r.id];
       if (!g || turno !== sencilloTurno) return;
-      const nueva = JSON.stringify(g);
-      if (nueva === r.huellaGrupo) return;   // kept on the slot: a silent refresh leaves the monitos alone if the group did not change
-      r.huellaGrupo = nueva;
-      const t = tarjetaMonitosGrupo(g, { todos: true });   // todos, con sus líneas, y cargan al abrir el panel
-      if (t) { DS.sustituye(r.monitos, t); if (r.abierto()) t.abrir(); } else r.monitos.remove();
-      if (!r.nombre.textContent) r.nombre.textContent = g.grupo.nombre;
-      sencilloLlenarGrupo(r, g);
+      sencilloPintarGrupo(r, g);
     };
     try {
       if (grupoCache.grupos[r.id]) pintar();
       await grupoBajar(r.id);
       pintar();
-    } catch (e) { if (!grupoCache.grupos[r.id]) { r.monitos.remove(); r.nav.dCorr.remove(); } }
+    } catch (e) { if (!grupoCache.grupos[r.id]) { r.monitos.hidden = true; r.nav.dCorr.hidden = true; } }
   }));
+}
+
+/** Paints the group detail into the slots of its card. The slots are hidden when there is nothing for them, never removed: a later fill
+ *  (the card is kept when the screen is painted again) can show them. */
+function sencilloPintarGrupo(r, g) {
+  const nueva = JSON.stringify(g);
+  if (nueva === r.huellaGrupo) return;   // kept on the slot: a silent refresh leaves the monitos alone if the group did not change
+  r.huellaGrupo = nueva;
+  const t = tarjetaMonitosGrupo(g, { todos: true });   // todos, con sus líneas, y cargan al abrir el panel
+  r.monitos.hidden = !t;
+  if (t) { DS.sustituye(r.monitos, t); if (r.abierto()) t.abrir(); }
+  if (!r.nombre.textContent) r.nombre.textContent = g.grupo.nombre;
+  sencilloLlenarGrupo(r, g);
 }
 
 /** Llena corridas y ajustes de la tarjeta de un grupo (docs/historial/PLAN_VIAJES.md «Todo el grupo en su tarjeta»). */
 function sencilloLlenarGrupo(r, g) {
   const n = r.nav;
   const l = listaCorridasGrupo(g);
-  if (l) n.corr.replaceChildren(...l); else n.dCorr.remove();
+  n.dCorr.hidden = !l;
+  if (l) n.corr.replaceChildren(...l);
+  if (n.pie) n.pie.hidden = !g.admin_url;
   if (n.pie && g.admin_url) n.pie.replaceChildren(DS.boton(T("sitio.gr.ajustes_invitar"), { variante: "sec", href: g.admin_url }));
-  else if (n.pie) n.pie.remove();
 }
 
 /** La línea de hoy de Viajes (`ui.hoy_linea`, la arma Python): «toca» lleva a Entreno › Semana. Una sola línea con «…», altura fija. */

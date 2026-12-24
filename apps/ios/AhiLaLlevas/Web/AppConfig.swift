@@ -25,6 +25,19 @@ enum AppConfig {
         return nil
     }
 
+    /// Debug-only, for the polish checks (`apps/screenshots/ios/PolishChecks.swift`): `-AHI_PROBE_JS <base64 of a function body>` (base64
+    /// because XCUITest launch arguments lose quotes and spaces) is evaluated in the
+    /// page every 250 ms once it has painted and its result is shown as an accessibility element `probe:<result>`, so UI tests can read the
+    /// page and prove it was not reloaded (the element survives a refresh in place and disappears with a reload). Release ignores it.
+    static var probeScript: String? {
+        #if DEBUG
+        if let i = CommandLine.arguments.firstIndex(of: "-AHI_PROBE_JS"), i + 1 < CommandLine.arguments.count {
+            return Data(base64Encoded: CommandLine.arguments[i + 1]).flatMap { String(data: $0, encoding: .utf8) }
+        }
+        #endif
+        return nil
+    }
+
     static var version: String {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
     }

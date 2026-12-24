@@ -648,15 +648,20 @@ async function recargarDatos(soloViaje = false) {
  *  `repintarVistas` (scroll and open/closed state stay as that path keeps them). Resolves true as soon as they are painted; the cached
  *  groups are re-fetched afterwards in the background. Resolves false when data.json did not arrive; never throws. Calls made
  *  while one is running share it (one set of requests). `{ aviso: true }` (the apps' pull to refresh) also shows «Actualizado» /
- *  «No se pudo actualizar» through `avisarAccion`; the first call's option wins. Used by the apps (docs/CONTRATO_APP.md). */
+ *  «Ya estás al día» (nothing changed: same data without `generado`) / «No se pudo actualizar» through `avisarAccion`;
+ *  the first call's option wins. Used by the apps (docs/CONTRATO_APP.md). */
 let refrescoEnCurso = null;
+let refrescoCambio = false;
+/** data.json as text without `generado` (the minute it was built, which changes on every request):
+ *  equal text = nothing changed. */
+const huellaDatos = (d) => JSON.stringify({ ...(d || {}), generado: null });
 function actualizarPagina(opciones) {
   if (refrescoEnCurso) return refrescoEnCurso;
   const conAviso = !!(opciones && opciones.aviso === true);
   refrescoEnCurso = refrescarTodo()
     .catch((e) => { console.warn("actualizarPagina:", e); return false; })
     .then((ok) => {
-      if (conAviso) avisarAccion(T(ok ? "sitio.refresco_ok" : "sitio.refresco_mal"), !ok);
+      if (conAviso) avisarAccion(T(!ok ? "sitio.refresco_mal" : refrescoCambio ? "sitio.refresco_ok" : "sitio.refresco_igual"), !ok);
       return ok;
     })
     .finally(() => { refrescoEnCurso = null; });
@@ -669,7 +674,9 @@ async function refrescarTodo() {
   const nuevos = await resp.json();
   const hayGrupos = Number((nuevos.ui || {}).grupos || 0) > 0 || nGrupos() > 0;
   const lista = hayGrupos ? await (pedidoLista || grupoGet("/api/grupos").catch(() => null)) : null;
+  const listaAntes = JSON.stringify(grupoCache.lista);
   if (lista) grupoCache.lista = lista;
+  refrescoCambio = huellaDatos(datos) !== huellaDatos(nuevos) || (!!lista && JSON.stringify(lista) !== listaAntes);
   datos = nuevos;
   pintarEncabezado();
   repintarVistas();

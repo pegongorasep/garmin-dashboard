@@ -1115,6 +1115,7 @@ sitio.sin_tramos: "Garmin no detectó tramos de trote y caminata en esta corrida
 sitio.version_nueva: "Hay una versión nueva"
 sitio.version_actualizando: "Actualizando…"
 sitio.refresco_ok: "Actualizado"
+sitio.refresco_igual: "Ya estás al día"
 sitio.refresco_mal: "No se pudo actualizar"
 sitio.version_actualizar: "Actualizar"
 sitio.version_cuerpo: "Actualiza para ver los cambios."

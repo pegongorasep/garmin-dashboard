@@ -905,6 +905,7 @@
 "sitio.red.red": "No pudimos comunicarnos con el servidor. Inténtalo de nuevo.",
 "sitio.red.servidor": "El servidor tuvo un problema ({codigo}). Inténtalo en un momento.",
 "sitio.red.timeout": "Tardó demasiado en responder. Inténtalo de nuevo.",
+"sitio.refresco_igual": "Ya estás al día",
 "sitio.refresco_mal": "No se pudo actualizar",
 "sitio.refresco_ok": "Actualizado",
 "sitio.reloj.ahora_no": "Ahora no",

@@ -219,6 +219,31 @@ final class WebViewController: UIViewController {
         group.notify(queue: .main, execute: done)
     }
 
+    private var probeStarted = false
+
+    /// DEBUG only (`-AHI_PROBE_JS`): waits for the first paint, then re-evaluates the script every 250 ms into `#ahi-probe`
+    /// (`role=img`, `aria-label="probe:<result>"`). The element lives in the page: a reload removes it, a refresh in place keeps it.
+    private func runProbe() {
+        guard let script = AppConfig.probeScript, !probeStarted else { return }
+        probeStarted = true
+        let body = """
+        for (let i = 0; i < 200 && (!document.body || document.body.classList.contains('cargando-app')); i++) {
+          await new Promise((r) => setTimeout(r, 100));
+        }
+        const read = async () => { try { return String(await (async () => { \(script) })()); } catch (e) { return 'error:' + e.message; } };
+        const mark = document.createElement('div');
+        mark.id = 'ahi-probe';
+        mark.setAttribute('role', 'img');
+        mark.style.cssText = 'position:fixed;right:2px;top:120px;width:12px;height:12px;z-index:2147483647;background:#f0f';
+        document.body.append(mark);
+        const tick = async () => { mark.setAttribute('aria-label', 'probe:' + await read()); };
+        await tick();
+        setInterval(tick, 250);
+        return 'started';
+        """
+        webView.callAsyncJavaScript(body, arguments: [:], in: nil, in: .page) { _ in }
+    }
+
     /// DEBUG self-check: written to the unified log (category `check`), read with `simctl spawn booted log show`.
     private func runSelfCheck(after url: URL?) {
         guard AppConfig.selfCheck else { return }
@@ -275,6 +300,7 @@ extension WebViewController: WKNavigationDelegate, WKDownloadDelegate {
         lastURL = webView.url
         endRefreshing()
         runSelfCheck(after: webView.url)
+        runProbe()
     }
 
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {

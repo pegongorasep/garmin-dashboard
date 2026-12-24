@@ -267,6 +267,7 @@ globalThis.fetch = (url, opciones = {}) => {
   if (u.startsWith("data.json")) {
     if (modo === "500") return Promise.resolve({ ok: false, status: 500, json: async () => ({}) });
     const copia = JSON.parse(JSON.stringify(datos));
+    if (modo === "cambia") copia.ui.huella_prueba = "otra";
     return Promise.resolve({ ok: true, status: 200, json: async () => copia });
   }
   if (/^\\/api\\/grupos\\/\\d+$/.test(u)) return new Promise((res) => { soltarGrupo = () => res({ ok: true, status: 200, json: async () => ({}) }); });
@@ -277,6 +278,14 @@ window.AhiApp = { vibra: (k) => pulsos.push(k) };
 grupoCache.grupos["7"] = { id: 7 };
 out.sinOpcion = await AhiDatos.actualizar();
 out.avisoSinOpcion = !!document.getElementById("toast-accion");
+out.alDia = (await AhiDatos.actualizar({ aviso: true }), (document.getElementById("toast-accion") || {}).textContent);
+pulsos.length = 0;
+modo = "cambia";
+await AhiDatos.actualizar({ aviso: true });
+out.conCambio = (document.getElementById("toast-accion") || {}).textContent;
+modo = "bien";
+await AhiDatos.actualizar();
+pulsos.length = 0;
 out.resuelveConGrupoColgado = await Promise.race([AhiDatos.actualizar({ aviso: true }), new Promise((r) => setTimeout(() => r("colgado"), 2000))]);
 out.avisoOk = (document.getElementById("toast-accion") || {}).textContent;
 out.pulsosOk = pulsos.slice();
@@ -296,7 +305,8 @@ out.sinPuente = true;
 return out;
 """)
     assert out["sinOpcion"] is True and out["avisoSinOpcion"] is False
-    assert out["resuelveConGrupoColgado"] is True and out["avisoOk"] == "Actualizado" and out["pulsosOk"] == ["listo"]
+    assert out["alDia"] == "Ya estás al día" and out["conCambio"] == "Actualizado"
+    assert out["resuelveConGrupoColgado"] is True and out["avisoOk"] == "Ya estás al día" and out["pulsosOk"] == ["listo"]
     assert out["falla"] is False and out["avisoMal"] == "No se pudo actualizar" and "malo" in out["avisoMalClase"] and out["pulsosMal"] == []
     assert out["sinPuente"]
 
