@@ -326,11 +326,15 @@ body.cargando-app > :not(#carga):not(dialog) * { visibility: hidden !important; 
 @media (prefers-reduced-motion: reduce) { .desplegable summary .ico { transition: none; } }
 
 /* Un botón que despliega acciones (DS.botonDespliega) */
-.despliega { display: grid; gap: var(--space-8); width: 100%; max-width: 420px; }
+.despliega { display: grid; gap: 0; width: 100%; max-width: 420px; }
 .despliega > .boton > .ico { transition: transform var(--dur-normal) var(--ease-suave); }
 .despliega > .boton[aria-expanded="true"] > .ico { transform: rotate(180deg); }
-.bd-panel { display: grid; gap: var(--space-8); }
-@media (prefers-reduced-motion: reduce) { .despliega > .boton > .ico { transition: none; } }
+.bd-panel { display: grid; grid-template-rows: 0fr; transition: grid-template-rows var(--dur-normal) var(--ease-suave); }
+.bd-panel.bd-abierto { grid-template-rows: 1fr; }
+.bd-panel-i { display: grid; gap: var(--space-8); min-height: 0; overflow: hidden; visibility: hidden; transition: visibility 0s var(--dur-normal); }
+.bd-panel.bd-abierto .bd-panel-i { visibility: visible; transition: visibility 0s; }
+.bd-panel-i > :first-child { margin-top: var(--space-8); }
+@media (prefers-reduced-motion: reduce) { .despliega > .boton > .ico, .bd-panel, .bd-panel-i { transition: none; } }
 
 /* Pasos del onboarding */
 .pasos { display: flex; gap: var(--space-4); list-style: none; padding: 0; margin: 0; counter-reset: paso; }
@@ -1165,3 +1169,38 @@ body.con-selector { padding-bottom: calc(76px + 6rem + env(safe-area-inset-botto
 .sl-chart .graf .pt { fill: var(--accent); }
 .sl-note { min-height: 54px; margin: 0; }
 
+
+/* Motion (P2): native details open/close with a height animation where the browser can (::details-content + interpolate-size:
+   Chrome/Android WebView 131+, Safari/WKWebView 18.4+ for ::details-content; interpolate-size needs Chrome 129+ and is the gate here).
+   Browsers without it keep the instant native toggle. The act-mas menu floats outside its box, so it stays instant. */
+@supports (interpolate-size: allow-keywords) and selector(::details-content) {
+  @media (prefers-reduced-motion: no-preference) {
+    details:not(.act-mas) { interpolate-size: allow-keywords; }
+    details:not(.act-mas)::details-content { block-size: 0; overflow: clip; overflow-clip-margin: 4px; transition: block-size var(--dur-normal) var(--ease-suave), content-visibility var(--dur-normal) allow-discrete; }
+    details[open]:not(.act-mas)::details-content { block-size: auto; }
+  }
+}
+
+/* Motion (P2): dialogs rise from below with the backdrop fading, and leave the same way (discrete display/overlay transitions keep the
+   dialog on screen while it leaves). Without support the dialog opens and closes instantly. Reduced motion: instant. */
+@media (prefers-reduced-motion: no-preference) {
+  .dialogo, .v-esc { opacity: 0; transform: translateY(var(--space-24)); transition: opacity var(--dur-normal) var(--ease-suave), transform var(--dur-normal) var(--ease-suave), overlay var(--dur-normal) allow-discrete, display var(--dur-normal) allow-discrete; }
+  .dialogo[open], .v-esc[open] { opacity: 1; transform: none; }
+  .dialogo::backdrop { opacity: 0; transition: opacity var(--dur-normal) var(--ease-suave), overlay var(--dur-normal) allow-discrete, display var(--dur-normal) allow-discrete; }
+  .dialogo[open]::backdrop { opacity: 1; }
+  @starting-style {
+    .dialogo[open], .v-esc[open] { opacity: 0; transform: translateY(var(--space-24)); }
+    .dialogo[open]::backdrop { opacity: 0; }
+  }
+  html:not(.js) dialog.dialogo-pagina:not([open]) { opacity: 1; transform: none; }
+}
+
+/* Motion (P2): passing notices slide up and fade in, and slide down and fade out (never removed abruptly; see retirarSuave in base.js). */
+@keyframes aviso-entra { from { opacity: 0; transform: translateY(var(--space-16)); } }
+@keyframes aviso-sale { to { opacity: 0; transform: translateY(var(--space-16)); } }
+@keyframes banner-entra { from { opacity: 0; transform: translateY(calc(-1 * var(--space-8))); } }
+@media (prefers-reduced-motion: no-preference) {
+  .toast, .aviso-pasajero { animation: aviso-entra var(--dur-normal) var(--ease-suave); }
+  .toast.saliendo, .aviso-pasajero.saliendo { animation: aviso-sale var(--dur-normal) var(--ease-suave) forwards; }
+  .banner-cambio { animation: banner-entra var(--dur-normal) var(--ease-suave); }
+}

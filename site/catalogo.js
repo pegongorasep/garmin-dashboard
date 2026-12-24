@@ -159,7 +159,7 @@ def("Contenedores", "Íconos de evento del Plan", "DS.ico()", "Esquina de cada c
   DS.tarjeta({}, h("div", { class: "leyenda" }, ["medalla", "avion", "termometro", "cronometro"].map((n) => h("span", {}, DS.ico(n), n)))));
 def("Contenedores", "Fila de ayuda con muestra", "DS.filaMuestra()", "Muestra visual a la izquierda y texto a la derecha; se usa en el «?» de las 12 semanas.",
   DS.tarjeta({}, DS.filaMuestra([h("span", { class: "mini-sem" })], "Relleno sólido: semana de carga."), DS.filaMuestra([h("span", { class: "mini-sem desc" })], "Borde punteado: semana de descarga.")));
-def("Contenedores", "Diálogo", "DS.dialogo()", "Ventana nativa con título y botón de cerrar; también cierra con Esc o tocando afuera. Se abre con .showModal().",
+def("Contenedores", "Diálogo", "DS.dialogo()", "Ventana nativa con título y botón de cerrar; también cierra con Esc o tocando afuera. Se abre con .showModal(). Entra subiendo desde abajo con el fondo fundiéndose y sale igual (donde el navegador lo permite; si no, al instante; con «reducir movimiento», siempre al instante).",
   (() => { const d = DS.dialogo({ titulo: "Cómo leer las semanas", cuerpo: [h("p", {}, "Relleno sólido: carga. Borde punteado: descarga.")] });
     return h("div", {}, DS.boton("Abrir diálogo", { variante: "sec", onclick: () => d.showModal() }), d); })());
 def("Contenedores", "Marcas de semana del Plan", "DS.ico() · anillos", "Anillo exterior (azul actual, rojo carrera, morado prueba), íconos junto al número y marcas ✓✓ / ✓ / –.",
@@ -238,7 +238,7 @@ def("Navegación", "Selector de versión (viaje)", "DS.segmento() · Corriendo |
         if (t) t.textContent = id === "caminar" ? "Salas · 120 km · versión caminata" : "Salas · 480 km";
       } }),
     h("p", { class: "mu", id: "cat-version-km" }, "Salas · 480 km")));
-def("Navegación", "Desplegable", "DS.desplegable()", "Abrir más detalle: fila con flecha, liga «Ver pasos» y encabezado de varias líneas (clase cab-d: raya entre encabezado y cuerpo).",
+def("Navegación", "Desplegable", "DS.desplegable()", "Abrir más detalle: fila con flecha, liga «Ver pasos» y encabezado de varias líneas (clase cab-d: raya entre encabezado y cuerpo). Abre y cierra con animación de altura donde el navegador lo permite; si no, al instante.",
   DS.tarjeta({ titulo: "Semanas del plan" },
     DS.desplegable({ titulo: "Semana 7", sub: "24 nov – 30 nov", abierto: true }, h("p", { class: "mu" }, "Z2 #1 · 30 min · Z2 #2 · 30 min · Larga · 45 min")),
     DS.desplegable({ titulo: "Semana 8", sub: "1 dic – 7 dic" }, h("p", { class: "mu" }, "…"))),
@@ -254,7 +254,7 @@ def("Controles", "Tiempos y presionado", "--dur-rapido / --dur-normal / --dur-fe
     DS.boton("Mantén presionado"),
     DS.boton("Y este", { variante: "sec" }),
     DS.botonIco("ayuda", "Ayuda")));
-def("Controles", "Botón que despliega acciones", "DS.botonDespliega()", "Un solo botón con varias acciones debajo (Plan: «Cambiar algo»). Lleva aria-expanded; Esc cierra y regresa al botón. Desplegar sí cambia la altura.",
+def("Controles", "Botón que despliega acciones", "DS.botonDespliega()", "Un solo botón con varias acciones debajo (Plan: «Cambiar algo»). Lleva aria-expanded; Esc cierra y regresa al botón. Desplegar sí cambia la altura, con animación (al instante con «reducir movimiento»).",
   ...[false, true].map((abierto) => DS.botonDespliega({ texto: "Cambiar algo", abierto },
     DS.boton("Voy de viaje", { variante: "sec", href: "#" }), DS.boton("Agregar carrera", { variante: "sec", href: "#" }), DS.boton("Repetir semanas", { variante: "sec" }))));
 

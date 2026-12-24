@@ -155,18 +155,19 @@ async function cargarActividades(cuerpo) {
     return;
   }
   cuerpo.replaceChildren(DS.cargando(T("sitio.ma.cargando")));
+  const pinta = (...nodos) => DS.conFundido(cuerpo, () => cuerpo.replaceChildren(...nodos));
   try {
     const pagina = await pedirActividades(filtro, null);
     if (turno !== misAct.turno) return;
     if (!pagina.items.length) {
-      cuerpo.replaceChildren(actividadesVacias(filtro));
+      pinta(actividadesVacias(filtro));
       return;
     }
     const caja = h("div", { class: "ma-meses ancha" });
     const tarjetas = new Map();
     agregarFilas(pagina, caja, tarjetas);
     const mas = pagina.siguiente ? botonMasActividades(pagina.siguiente, filtro, turno, caja, tarjetas) : null;
-    cuerpo.replaceChildren(...[caja, mas].filter(Boolean));
+    pinta(...[caja, mas].filter(Boolean));
   } catch (e) {
     if (turno !== misAct.turno) return;
     cuerpo.replaceChildren(DS.errorCarga({ titulo: T("sitio.ma.err_t"), texto: textoError(e, "sitio.ma.err"),

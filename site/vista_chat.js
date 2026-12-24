@@ -262,7 +262,7 @@ async function chatPrevia(S) {
   try {
     const r = await grupoGet(`/api/grupos/${encodeURIComponent(S.id)}/chat?previa=1`);
     if (!chatVivo(S)) return;
-    chatLleno(S, r);
+    DS.conFundido(S.panel, () => chatLleno(S, r));
   } catch (e) {
     if (!chatVivo(S)) return;
     const fuera = e && /: 404$/.test(e.message || "");

@@ -87,10 +87,13 @@
    *  { texto, abierto, clase, onAlternar(abierto) } y las acciones (botones o ligas). */
   const botonDespliega = ({ texto, abierto = false, clase, onAlternar } = {}, ...acciones) => {
     const id = uid("bd");
-    const panel = h("div", { class: "bd-panel", id, hidden: !abierto }, ...acciones);
+    const interior = h("div", { class: "bd-panel-i" }, ...acciones);
+    const panel = h("div", { class: `bd-panel${abierto ? " bd-abierto" : ""}`, id, inert: !abierto }, interior);
     const poner = (on) => {
       cab.setAttribute("aria-expanded", String(on));
-      panel.hidden = !on;
+      if (on) panel.classList.add("bd-abierto");
+      else panel.classList.remove("bd-abierto");
+      panel.inert = !on;
       if (onAlternar) onAlternar(on);
     };
     const cab = boton(texto, {
@@ -99,7 +102,7 @@
     });
     cab.append(ico("flecha-abajo"));
     const onKeydown = (e) => {
-      if (e.key === "Escape" && !panel.hidden) {
+      if (e.key === "Escape" && panel.classList.contains("bd-abierto")) {
         poner(false);
         cab.focus();
       }
@@ -132,6 +135,18 @@
     const eraEsq = !!caja.querySelector(".esq");
     caja.replaceChildren(...nodos);
     if (eraEsq) nodos.forEach((n) => { if (n && n.classList) n.classList.add("esq-entra"); });
+  };
+  /** Runs `pinta()` (sync or a promise) that paints into `caja`; when `caja` held a loader (`.cargando`) or skeletons, the new
+   *  content fades in (the same short fade as `sustituye`) instead of popping. Returns what `pinta` returns. */
+  const conFundido = (caja, pinta) => {
+    const eraCarga = !!caja.querySelector(".cargando, .esq");
+    const fundir = () => { if (eraCarga) [...caja.children].forEach((n) => n.classList.add("esq-entra")); };
+    const resultado = pinta();
+    if (!(resultado && typeof resultado.then === "function")) {
+      fundir();
+      return resultado;
+    }
+    return resultado.then((valor) => { fundir(); return valor; });
   };
 
   /** Las caritas chicas apiladas de un grupo (hasta 3) y «+N»: `{caras:[{foto, color, iniciales}], mas, textoMas(n)}` -> arreglo de
@@ -410,7 +425,7 @@
   };
 
   Object.assign(DS, {
-    encabezado, menu, pasos, segmento, selectorUnidad, desplegable, botonDespliega, tabs, esqueleto, sustituye, carasGrupo,
+    encabezado, menu, pasos, segmento, selectorUnidad, desplegable, botonDespliega, tabs, esqueleto, sustituye, conFundido, carasGrupo,
     selectorGrupos, selectorSemana, menuChico, globoUno, globoLugar, repetirViaje,
   });
 })();

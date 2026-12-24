@@ -46,6 +46,12 @@
     preguntando = true;
     versionDe(worker).then((nueva) => { preguntando = false; mostrar(worker, nueva); });
   }
+  /** Removes the closed dialog once its leave transition ends (instant when nothing is running). */
+  function retirar(d) {
+    const corriendo = typeof d.getAnimations === "function" ? d.getAnimations() : [];
+    if (!corriendo.length) { d.remove(); return; }
+    Promise.allSettled(corriendo.map((a) => a.finished)).then(() => d.remove());
+  }
   function mostrar(worker, nueva) {
     if (linea || descartados.has(worker)) return;
     const a = actual(), con = !!(a && nueva && a !== nueva && cuerpoV && accionV);
@@ -68,7 +74,7 @@
       setTimeout(recargar, 3000);
     });
     // «Ahora no», Esc (evento close) o tocar afuera: cierra y no vuelve a salir para este worker en esta página.
-    const soltar = () => { if (!pidio) descartados.add(worker); if (linea === d) linea = null; d.remove(); };   // idempotente
+    const soltar = () => { if (!pidio) descartados.add(worker); if (linea === d) linea = null; retirar(d); };   // idempotente
     no.addEventListener("click", () => { d.close(); soltar(); });
     d.addEventListener("click", (e) => { if (e.target === d) { d.close(); soltar(); } });
     d.addEventListener("close", soltar);

@@ -444,11 +444,11 @@ async function cargarViajeGrupo(id) {
       if (turno !== grupoTurno) return;
       const nombre = nombreConocido() || T("sitio.tab.grupo");
       const caja = h("div", { class: "ancha", id: "grupo-viaje" });
-      raiz.replaceChildren(
+      DS.conFundido(raiz, () => raiz.replaceChildren(
         h("div", { class: "grupo-cab ancha" }, h("h2", {}, T("sitio.viaje.g_titulo", { grupo: nombre }))),
         h("div", { class: "ancha" },
           DS.boton(`← ${nombre}`, { variante: "texto", chico: true, onclick: () => { location.hash = grupoRuta(id); } })),
-        caja);
+        caja));
       VIAJE.pintarGrupo(caja, d, { csrf, url: `/api/grupos/${encodeURIComponent(id)}/viaje/elegir`, mensaje,
         alElegir: () => { delete grupoCache.grupos[id]; },   // la tarjeta de la página del grupo se vuelve a pedir
         recargar: (m) => { setTimeout(() => { if (turno === grupoTurno) pintar(m); }, 1200); } });
@@ -646,12 +646,12 @@ async function cargarGrupoUno(id, turno) {
       if (grupoCache.vuelo) {
         await grupoCache.vuelo;
         if (turno !== grupoTurno) return;
-        if (grupoCache.grupos[id]) pintarGrupo(grupoCache.grupos[id]);
+        if (grupoCache.grupos[id]) DS.conFundido(M.panelGrupo, () => pintarGrupo(grupoCache.grupos[id]));
       }
     }
     const r = await grupoBajar(id);
     if (turno !== grupoTurno) return;
-    if (r.g) pintarGrupo(r.g);
+    if (r.g) DS.conFundido(M.panelGrupo, () => pintarGrupo(r.g));
   } catch (e) {
     if (turno !== grupoTurno || M.huella) return;   // con algo ya pintado, un fallo del refresco no tumba la vista
     const fuera = e && /: 404$/.test(e.message || "");

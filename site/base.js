@@ -63,18 +63,31 @@ async function falloHttp(resp) {
 }
 /** The text to show for a caught error: its own (offline, timeout, server) when it has a `tipo`, else the screen's generic text `clave`. */
 const textoError = (e, clave) => (e && e.tipo && e.message ? e.message : T(clave));
+/** Removes `el` after its leave animation (class `saliendo`); with no animation running (reduced motion, no CSS) it goes at once. */
+function retirarSuave(el) {
+  if (el.classList) el.classList.add("saliendo");
+  const animaciones = typeof el.getAnimations === "function" ? el.getAnimations() : [];
+  if (!animaciones.length) {
+    el.remove();
+    return;
+  }
+  Promise.allSettled(animaciones.map((a) => a.finished)).then(() => el.remove());
+}
 /** Short message at the bottom of the screen (role=alert for failures). Replaces the previous one. */
 function avisarAccion(texto, malo) {
   if (typeof document === "undefined" || !document.body) return;
   const viejo = document.getElementById("toast-accion");
-  if (viejo) viejo.remove();
+  if (viejo) {
+    viejo.removeAttribute("id");
+    retirarSuave(viejo);
+  }
   const el = document.createElement("div");
   el.id = "toast-accion";
   el.className = `toast ${malo ? "malo" : "bien"}`;
   el.setAttribute("role", malo ? "alert" : "status");
   el.textContent = texto;
   document.body.append(el);
-  setTimeout(() => el.remove(), malo ? 6000 : 2500);
+  setTimeout(() => retirarSuave(el), malo ? 6000 : 2500);
 }
 const ACCIONES_EN_VUELO = new Set();
 /** Runs `hacer()` (returns a Response, or anything else = success) with the button busy and repeat taps ignored.

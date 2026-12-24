@@ -580,7 +580,7 @@ async function seguirZonaDelTelefono() {
     const { texto } = await r.json();
     const caja = h("div", { class: "aviso-pasajero" }, DS.aviso({ clase: "ok", simbolo: "✓", texto }));
     document.body.append(caja);
-    setTimeout(() => caja.remove(), 5000);
+    setTimeout(() => retirarSuave(caja), 5000);
     recargarDatos();   // el «hoy» pudo cambiar
   } catch (e) { /* sin red: se intenta en la próxima carga */ }
 }

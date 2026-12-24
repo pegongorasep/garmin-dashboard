@@ -214,7 +214,7 @@ async function cargarPersona(id) {
   raiz.replaceChildren(DS.cargando(T("sitio.gr.p.cargando"), { pagina: true }));
   try {
     const p = await grupoGet(`/api/juntos/persona/${id}`);
-    if (turno === personaTurno) pintarPersona(p);
+    if (turno === personaTurno) DS.conFundido(raiz, () => pintarPersona(p));
   } catch (e) {
     if (turno !== personaTurno) return;
     const noEsta = e && /: 404$/.test(e.message || "");

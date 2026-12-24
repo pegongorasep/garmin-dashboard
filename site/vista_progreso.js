@@ -85,7 +85,7 @@ async function cargarMonito(zona) {
     await Promise.all(premios.map((p) => Promise.resolve(p).catch(() => null)));
     await pide("dif-vista-monito-js", () => typeof MONITO === "undefined");
     if (turno !== monitoTurno) return;
-    await MONITO.abrir(raiz, zona, { volver: monitoVolver, vigente: () => turno === monitoTurno });
+    await DS.conFundido(raiz, () => MONITO.abrir(raiz, zona, { volver: monitoVolver, vigente: () => turno === monitoTurno }));
   } catch (e) {
     if (turno !== monitoTurno) return;
     raiz.replaceChildren(DS.errorCarga({ titulo: T("sitio.monito.error"), texto: "", onReintentar: () => cargarMonito(zona) }));
@@ -156,7 +156,7 @@ async function abrirViaje() {
     await cargarMascotas(hayMascota(json));
     const csrf = ($("app") && $("app").dataset.csrf) || "";
     const enPasaporte = mioNivel === "pasaporte" && location.hash.includes("/pasaporte");
-    VIAJE.pintar(caja, json, { csrf, ...(enPasaporte ? { estado: { nivel: "pasaporte" } } : {}) });
+    DS.conFundido(caja, () => VIAJE.pintar(caja, json, { csrf, ...(enPasaporte ? { estado: { nivel: "pasaporte" } } : {}) }));
     caja.dataset.listo = "1";
   } catch (e) {
     const reintentar = () => { abrirViaje(); };
