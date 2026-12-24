@@ -136,7 +136,7 @@ def test_arrived_card_offers_choose_next_trip_as_the_main_action_and_the_no_rout
     assert 'const llegado = (ui().viaje || {}).estado === "llego"' in js and "t && llegado" in js
     es = (SITE.parent / "i18n" / "es.yaml").read_text()
     assert 'sitio.viaje.elegir_siguiente: "Elegir siguiente viaje"' in es
-    assert "Los km nuevos cuentan desde que eliges una" in es
+    assert "Los km cuentan desde el día en que eliges una; lo de días anteriores no" in es
 
 
 def test_passport_and_map_counters_say_what_they_count():

@@ -14,7 +14,8 @@
 {% else %}
 <p>{% if quien %}{{ t("grupos.unirse_texto_de", quien=quien, nombre=grupo.nombre) }}{% else %}{{ t("grupos.unirse_texto", nombre=grupo.nombre) }}{% endif %}</p>
 <p class="pag-s">{{ t("grupos.unirse_priv") }} <a href="/ajustes">{{ t("grupos.unirse_priv_liga") }}</a>.</p>
-{% if estado == "lleno" %}{% call aviso("bad", rol="alert") %}{{ t("grupos.err_lleno") }}{% endcall %}
+{% if estado == "lleno" %}{% call aviso("bad", rol="alert") %}{{ t("grupos.err_lleno", n=max_miembros) }}{% endcall %}
+<div class="acciones">{{ boton(t("grupos.crear"), href="/grupos/nuevo") }}</div>
 {% elif estado == "muchos" %}{% call aviso("bad", rol="alert") %}{{ t("grupos.err_muchos", n=5) }}{% endcall %}{% endif %}
 {% if estado == "ok" %}
 <form class="acciones" method="post" action="/grupos/unirse/{{ token }}">

@@ -474,6 +474,8 @@ def test_el_septimo_no_entra_y_el_sexto_si(web_ctx):
     assert post(b, f"/grupos/unirse/{tk}").headers["location"] == f"/grupos/{gid}"   # the 6th
     r = post(c, f"/grupos/unirse/{tk}")                                            # the 7th
     assert r.status_code == 403 and "lleno" in r.text.lower()
+    assert "6 personas" in r.text and "/grupos/nuevo" in r.text   # says how many fit and offers to make your own
+    assert "6 de 6" in a.get(f"/grupos/{gid}").text   # the members are told before sharing the link
     with web_ctx.sesiones() as db:
         assert db.query(MiembroGrupo).filter_by(grupo_id=gid).count() == 6
 

@@ -438,6 +438,7 @@ def build_weeks(hoy: date, data: dict, config: dict, plan: dict) -> list:
         semana = semana_en(plan, n, ini)
         out.append({"inicio": ini.isoformat(), "actual": ini == monday(hoy), "minutos": r["minutos"], "km": r["km"],
                     "min_trote": r["min_trote"], "min_camina": r["min_camina"], "min_sin_desglose": r["min_sin_desglose"],
+                    "min_todo": r["minutos_todo"], "km_todo": r["km_todo"],   # runs + walks: a profile of someone who only walks
                     "plan_min": semanal.minutos_plan(semana),
                     "entrenos": entrenos_semana(ini, data, config)})
     return out

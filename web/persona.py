@@ -37,9 +37,8 @@ def _en_comun(db: Session, viewer: Usuario, dueno: Usuario) -> list[dict]:
 
 
 def _en_pausa(db: Session, viewer: Usuario, dueno: Usuario) -> bool:
-    """En pausa en todos los grupos que comparten con quien mira (igual que el feed): sus datos no salen."""
-    if viewer.id == dueno.id:
-        return False
+    """En pausa en todos los grupos que comparten con quien mira (igual que el feed): sus datos no salen. Para uno mismo, en todos sus grupos
+    (así la vista previa «Así te ven» enseña lo mismo que ve el grupo)."""
     mios = select(MiembroGrupo.grupo_id).where(MiembroGrupo.usuario_id == viewer.id)
     pausas = db.scalars(select(MiembroGrupo.pausado).where(MiembroGrupo.usuario_id == dueno.id, MiembroGrupo.grupo_id.in_(mios))).all()
     return bool(pausas) and all(pausas)
@@ -57,6 +56,14 @@ def _datos(db: Session, dueno: Usuario) -> dict | None:
     except Exception:   # sin ajustes, sin datos o data.json inválido: el perfil sale sin esas secciones
         log.info("persona: usuario %s sin data.json", dueno.id, exc_info=True)
         return None
+
+
+def _semana_progreso(s: dict) -> dict:
+    """One bar of the profile chart: run minutes and km; a week with walks and no runs counts the walks (same rule as «Esta semana»)."""
+    minutos, km = s.get("minutos") or 0, s.get("km") or 0
+    if not minutos and not km:
+        minutos, km = s.get("min_todo") or 0, s.get("km_todo") or 0
+    return {"inicio": s["inicio"], "actual": bool(s.get("actual")), "minutos": round(minutos), "km": round(km, 1)}
 
 
 def perfil(db: Session, viewer: Usuario, dueno_id: int, secret: str) -> dict | None:
@@ -90,8 +97,9 @@ def perfil(db: Session, viewer: Usuario, dueno_id: int, secret: str) -> dict | N
                 out["plan"] = semanal.plan_visible(data.get("plan"), ver_act)   # el mismo plan de la pestaña Plan, sin lo privado
         elif libre:
             out["semana"] = {"minutos": round(libre.get("minutos") or 0), "objetivo": None, "faltan": []}
-        prog = {"semanas": [{"inicio": s["inicio"], "actual": bool(s.get("actual")), "minutos": round(s.get("minutos") or 0), "km": round(s.get("km") or 0, 1)}
-                            for s in (data.get("progreso") or {}).get("semanas") or []],   # el largo lo decide semanal.serie_semanas
+        elif actual and semana_plan.semana_vs_plan(actual, False)["minutos"]:   # «before the plan» (or no plan) but already moving this week
+            out["semana"] = semana_plan.semana_vs_plan(actual, False)
+        prog = {"semanas": [_semana_progreso(s) for s in (data.get("progreso") or {}).get("semanas") or []],   # el largo lo decide semanal.serie_semanas
                 "periodos": [{k: v for k, v in o.items() if k in ("n", "todo", "desde", "hasta")}
                              for o in (data.get("progreso") or {}).get("periodos") or [] if ver_plan or not o.get("todo")],   # 4/8/12 y (si comparte el plan) todo el plan
                 "racha": None, "carreras": None}
@@ -105,7 +113,11 @@ def perfil(db: Session, viewer: Usuario, dueno_id: int, secret: str) -> dict | N
     if ver_act:
         f = feed.feed(db, viewer, secret, persona=dueno.id, por_pagina=ACTIVIDADES_PERFIL, datos=data, solo="run")
         otras = any(x["cat"] != "run" for x in feed.actividades_de(db, dueno, secret, False, data))   # para el selector Corridas | Todas
-        out["actividades"] = {"items": f["items"], "siguiente": f["siguiente"], "hay_otras": otras}
+        solo = "run"
+        if otras and not f["items"]:   # nothing to show under «Corridas»: open on «Todas» instead of an empty list
+            solo = "todas"
+            f = feed.feed(db, viewer, secret, persona=dueno.id, por_pagina=ACTIVIDADES_PERFIL, datos=data, solo=None)
+        out["actividades"] = {"items": f["items"], "siguiente": f["siguiente"], "hay_otras": otras, "solo": solo}
         out["emojis"] = f["emojis"]
     return out
 

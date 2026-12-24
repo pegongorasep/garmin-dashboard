@@ -679,6 +679,7 @@ def _tarjeta_hoy(db: Session, grupo_id: int, yo: int, hoy: date, idioma: str, pe
     km = None if llego else sum(d.km_vivo(t) for t in tramos)
     antes = None if km is None else _km_antes(d, tramos, km)
     mi_km = round(sum(d.km_vivo(t) for t in tramos if t.usuario_id == yo), 1)   # «Tu parte»: what the viewer put into this route
+    mi_tope = llego and mi_km > 0 and _recortado(db, yo, tramos, fecha) - mi_km > 0.05   # arrival card: was the activity that crossed the line trimmed?
     auto = not llego and any(t.auto_inicio and t.abierto is not None and (hoy - t.abierto).days <= AUTO_AVISO_DIAS for t in tramos)
     # «Tu parte» includes km done while the group had no route: said only during the first days of the route (after that it is just part of the km)
     incluye = round(sum(t.traido_km or 0.0 for t in tramos if t.usuario_id == yo and t.abierto is not None
@@ -692,9 +693,22 @@ def _tarjeta_hoy(db: Session, grupo_id: int, yo: int, hoy: date, idioma: str, pe
         if previa is not None and previa["nombre"] == tarjeta["falta"]["lugar"] and hechos >= previa["km"] - 0.05:
             tarjeta["falta"]["repite"] = True
     return {"estado": "llego" if llego else "en_camino", **tarjeta, "corredores": _corredores_hoy(d, tramos, yo),
-            **({} if antes is None else {"km_antes": antes}), **({"mi_km": mi_km} if mi_km > 0 else {}), **({"mi_incluye": incluye} if mi_km > 0 and incluye > 0 else {}),
+            **({} if antes is None else {"km_antes": antes}), **({"mi_km": mi_km} if mi_km > 0 else {}), **({"mi_incluye": incluye} if mi_km > 0 and incluye > 0 else {}), **({"mi_tope": True} if mi_tope else {}),
             **({"trae": trae} if trae else {}), **({"auto": True} if auto else {}),
             **({"cambio": True} if any(auto_cambiable(t, hoy) for t in tramos) else {})}
+
+
+def _recortado(db: Session, uid: int, tramos: list[ViajeTramo], llegada: date) -> float:
+    """What `uid` did on this route up to the arrival day, before the activity that crossed the finish line was trimmed (`_revisar`)."""
+    suyos = [t for t in tramos if t.usuario_id == uid]
+    if not suyos:
+        return 0.0
+    acts = viaje_km.de_personas(db, [uid], min(t.desde for t in suyos)).get(uid, [])
+    total = 0.0
+    for t in suyos:
+        hechas = v.sin_previo(acts, t.desde, t.previo_km)
+        total += v.km_tramo([a for a in hechas if a[0] <= llegada], t.desde, viaje_km.descuento_de(t, hechas))
+    return total
 
 
 def para_hoy(db: Session, usuario, hoy: date, idioma: str = "es", pendientes: list | None = None) -> list[dict]:

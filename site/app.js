@@ -620,7 +620,7 @@ function tarjetaCamino(v) {
   const cuentaHoy = v.desde_hoy && !llego ? T("sitio.viaje.cuenta_hoy") : "";   // first card of a new trip
   const traeCard = v.trae ? traeTexto(v.trae, grupo) : "";
   const hayParte = grupo && typeof v.mi_km === "number";   // the viewer's share of the group's km
-  const tuParte = hayParte ? T("sitio.viaje.hoy_tu_parte", { km: num(v.mi_km) }) : "";
+  const tuParte = hayParte ? T(v.mi_tope ? "sitio.viaje.hoy_tu_parte_tope" : "sitio.viaje.hoy_tu_parte", { km: num(v.mi_km) }) : "";
   const autoTxt = v.auto && !llego ? T(grupo ? "sitio.viaje.auto_g" : "sitio.viaje.auto", { ruta: nombre }) : "";   // started by the system
   const falta = [faltaBase, traeCard ? "" : cuentaHoy, tuParte].filter(Boolean).join(" · ");
   const incluye = v.mi_incluye ? T("sitio.viaje.parte_incluye", { km: fmt(v.mi_incluye, 1) }) : T("sitio.viaje.parte_desde_entrada");

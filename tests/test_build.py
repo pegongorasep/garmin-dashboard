@@ -1433,3 +1433,12 @@ def test_corrida_en_pausa_no_es_extra_y_el_dia_lo_explica(monkeypatch):
     assert x["corrida"]["estado"] == "pausa"
     texto = (Path(__file__).resolve().parent.parent / "i18n" / "es.yaml").read_text()
     assert "sitio.dia.de_pausa: \"{k} de {m} min · Corriste en pausa: no cuenta para el plan, sí para tu viaje\"" in texto
+
+
+def test_progreso_semanas_trae_minutos_y_km_con_caminatas():
+    """A walker (no runs): the run pair stays 0 and the «todo» pair carries the walks, for the profile chart."""
+    data = {**fixture(), "activities": [_act(990, "2026-11-03", "walking", minutos=47, distance=3100)]}
+    cfg = {**CONFIG_FIXTURE, "sin_plan": True}
+    out = build.build(data, build.load(ROOT / "plan" / "plan.example.json"), cfg, datetime(2026, 11, 4, 12, 0, tzinfo=ZoneInfo("America/Merida")))
+    s = next(x for x in out["progreso"]["semanas"] if x["actual"])
+    assert s["minutos"] == 0 and s["km"] == 0 and s["min_todo"] == 47 and s["km_todo"] == 3.1

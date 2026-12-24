@@ -190,3 +190,13 @@ def test_el_detalle_de_privacidad_empieza_diciendo_que_sin_reloj_no_se_guarda_es
     frase = "no guardamos HRV, sueño ni composición corporal medidos por ellos"
     assert frase in html
     assert html.index(frase) < html.index("Guardamos tus actividades y lo que anotes")
+
+
+def test_formularios_con_mensajes_de_validacion_en_el_idioma_de_la_pagina(web_ctx):
+    """The browser's own bubbles follow the browser language: a script gives the required fields messages in the page language."""
+    uid, cl = usuario_sin_nombre(web_ctx)
+    t = cl.get("/perfil").text
+    assert "/estaticos/validacion.js" in t and 'data-vacio="Llena este campo."' in t and 'data-casilla="Marca esta casilla' in t
+    assert cl.get("/estaticos/validacion.js").status_code == 200
+    assert "Obligatorio" in t.split('name="apellido"')[1].split("</label>")[0]   # the surname says it is required
+    assert "/estaticos/validacion.js" in web_ctx.cliente().get("/entrar").text

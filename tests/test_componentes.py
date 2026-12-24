@@ -354,6 +354,8 @@ def test_pastilla_de_caras_y_caja_de_monitos():
     js = (ROOT / "site" / "vista_viajes.js").read_text()
     assert re.search(r"\.sn-pastilla\s*\{[^}]*min-height:\s*44px[^}]*border-radius:\s*var\(--radius-pill\)", css)
     assert re.search(r"\.sn-caras \.sg-cara\s*\{\s*width:\s*32px;\s*height:\s*32px", css)
+    assert re.search(r"\.sn-caras \.sg-cara \+ \.sg-cara\s*\{\s*margin-left:\s*calc\(-1 \* var\(--space-2\)\)", css)   # initials stay readable
+    assert re.search(r"\.sn-caras \.sg-mas\s*\{[^}]*white-space:\s*nowrap", css)   # «y N más» on one line
     assert re.search(r"\.sn-caja\s*\{[^}]*border-radius:\s*var\(--radius-card\)", css)
     assert re.search(r"\.gm-todos\s*\{\s*display:\s*flex;\s*flex-wrap:\s*wrap;\s*justify-content:\s*center", css)
     assert 'class: "sn-pastilla sn-ver"' in js and 'class: "sn-caja"' in js

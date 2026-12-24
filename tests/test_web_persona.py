@@ -3,7 +3,7 @@ import json
 from datetime import date, timedelta
 
 from web import feed
-from web.modelos import Plan, Usuario
+from web.modelos import MiembroGrupo, Plan, Usuario
 from ayudas import act, dia, tres, uid_de
 
 HOY = date.today()
@@ -78,13 +78,16 @@ def test_perfil_completo_de_un_miembro(web_ctx, monkeypatch):
     assert len(p["actividades"]["items"]) == 1 and all(x["usuario_id"] == ua and x["cat"] == "run" for x in p["actividades"]["items"])   # corridas de entrada
     assert p["actividades"]["hay_otras"] is True                                          # a tiene una de fuerza: el sitio muestra el selector
     assert get(b, ub).json()["actividades"]["hay_otras"] is False
+    assert p["actividades"]["solo"] == "run"   # has runs: opens on «Corridas»
 
 
 def test_perfil_solo_otras_actividades_manda_lista_vacia_de_corridas(web_ctx, monkeypatch):
     a, b, c, ua, ub, uc = escenario(web_ctx, monkeypatch)
     falso(monkeypatch, {ua: [(1, act("fuerza", 45, None))], ub: []})
     act_ = get(b, ua).json()["actividades"]
-    assert act_["items"] == [] and act_["hay_otras"] is True
+    assert act_["hay_otras"] is True and act_["solo"] == "todas"   # no runs: opens on «Todas», with the walk/strength items
+    assert [x["cat"] for x in act_["items"]] == ["fuerza"]
+    assert get(b, ua).json()["actividades"]["solo"] == "todas"
     todas = b.get("/api/juntos/feed", params={"persona": ua}).json()["items"]
     assert [x["cat"] for x in todas] == ["fuerza"]
 
@@ -227,3 +230,48 @@ def test_plan_visible_matriz():
     assert not ({"estado_sesiones", "faltan"} & set(sin))
     assert not any({"progreso", "cumplimiento", "estados", "minutos", "km"} & set(w) for w in sin["semanas"])
     assert sin["semanas"][0]["plan_min"] == 20
+
+
+def _con_datos(monkeypatch, cambio):
+    """Every person gets `datos_falsos` after `cambio(data)` tweaked it."""
+    def f(db, u, *a, **k):
+        d = datos_falsos(u.id, [])
+        cambio(d)
+        return d
+    monkeypatch.setattr(feed.calculo, "calcular_base", f)
+
+
+def test_perfil_semana_actual_sin_plan_muestra_los_minutos_reales(web_ctx, monkeypatch):
+    a, b, c, ua, ub, uc = escenario(web_ctx, monkeypatch)
+
+    def antes_del_plan(d):
+        actual = d["semanas_hoy"][1]
+        actual.pop("plan")
+        actual["stats"] = {"minutos": 35.0, "corridas": 1}
+    _con_datos(monkeypatch, antes_del_plan)
+    assert get(b, ua).json()["semana"] == {"minutos": 35, "objetivo": None, "faltan": []}   # not None («Aún no hay datos»)
+
+
+def test_perfil_progreso_cuenta_las_caminatas_de_quien_no_corre(web_ctx, monkeypatch):
+    a, b, c, ua, ub, uc = escenario(web_ctx, monkeypatch)
+
+    def caminante(d):
+        d["progreso"]["semanas"] = [{"inicio": (LUN - timedelta(weeks=k)).isoformat(), "minutos": 0, "km": 0, "plan_min": 0, "actual": k == 0,
+                                     "min_todo": 47 if k == 0 else 0, "km_todo": 3.1 if k == 0 else 0} for k in range(11, -1, -1)]
+    _con_datos(monkeypatch, caminante)
+    semanas = get(b, ua).json()["progreso"]["semanas"]
+    assert semanas[-1]["actual"] and semanas[-1]["minutos"] == 47 and semanas[-1]["km"] == 3.1
+    assert sum(s["minutos"] for s in semanas[:-1]) == 0
+
+
+def test_perfil_propio_en_pausa_en_todos_mis_grupos_muestra_lo_que_ven_ellos(web_ctx, monkeypatch):
+    """«Así te ven en tus grupos» must not show minutes while every shared group is paused (that is what the group sees: nothing)."""
+    a, b, c, ua, ub, uc = escenario(web_ctx, monkeypatch)
+    assert get(a, ua).json()["pausa"] is False
+    with web_ctx.sesiones() as db:
+        for m in db.query(MiembroGrupo).filter_by(usuario_id=ua):
+            m.pausado = True
+        db.commit()
+    yo, ellos = get(a, ua).json(), get(b, ua).json()
+    assert yo["pausa"] is True and ellos["pausa"] is True
+    assert yo["semana"] is None and yo["progreso"] is None and yo["actividades"] is None

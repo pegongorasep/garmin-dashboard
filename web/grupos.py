@@ -226,7 +226,7 @@ def pagina(request, usuario, db, grupo, settings, status=200, liga=None, error=N
     fotos = con_foto(db, [u.id for _, u in miembros])
     return render(request, "grupo.html", status=status, atleta=usuario, pref="", grupo=grupo, miembros=miembros, rumbo=_rumbo(request, usuario, db, grupo),
                   yo=yo, fotos=fotos, por_id={u.id: u for _, u in miembros}, tarjetas=res["tarjetas"], total=res["total"], insignias=res["insignias"], novedades=res["novedades"], liga=(f"{settings.base_url.rstrip('/')}/grupos/unirse/{liga}" if liga else None),
-                  error=error, lleno=len(miembros) >= MAX_MIEMBROS, entro=request.query_params.get("entro") == "1",
+                  error=error, lleno=len(miembros) >= MAX_MIEMBROS, max_miembros=MAX_MIEMBROS, entro=request.query_params.get("entro") == "1",
                   soy_admin=admin_de(grupo, yo), acciones=acciones_de(grupo, yo, miembros))
 
 def propio(request, usuario, db, gid):
@@ -458,7 +458,8 @@ def unirse_post(token: str, request: Request, form=Depends(formulario), usuario=
         return render(request, "grupo_unirse.html", status=404, atleta=usuario, pref="", estado="invalida", grupo=None, token=token)
 
     def rechazo(estado):
-        return render(request, "grupo_unirse.html", status=403, atleta=usuario, pref="", estado=estado, grupo=grupo, token=token)
+        return render(request, "grupo_unirse.html", status=403, atleta=usuario, pref="", estado=estado, grupo=grupo, token=token,
+                      max_miembros=MAX_MIEMBROS)
     problema = unir(request, db, usuario, grupo)
     if problema == "nombre":
         return RedirectResponse("/perfil", 303)

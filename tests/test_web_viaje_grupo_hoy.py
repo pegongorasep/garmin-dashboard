@@ -144,6 +144,14 @@ def test_la_llegada_se_detecta_desde_hoy_y_dura_tres_dias(m):
     assert len(m.sellos()) == 3
 
 
+def test_tu_parte_dice_cuando_la_actividad_que_cruza_la_meta_se_recorto(m):
+    llegar(m)   # Ana 10 + Beto 20 + Carla 8 on a 35 km route: Carla's run is trimmed to 5 km
+    [carla] = hoy(m, "Carla", dia=23)
+    assert carla["mi_km"] == 5.0 and carla["mi_tope"] is True
+    [beto] = hoy(m, "Beto", dia=23)
+    assert beto["mi_km"] == 20.0 and "mi_tope" not in beto   # nothing of his was cut
+
+
 def test_llegada_vieja_se_sella_pero_no_se_muestra(m):
     llegar(m)
     assert hoy(m, dia=28) == [] and len(m.sellos()) == 3

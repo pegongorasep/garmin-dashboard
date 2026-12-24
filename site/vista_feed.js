@@ -150,7 +150,7 @@ function pintarPersona(p) {
     onclick: () => modReportar("persona", p.usuario_id, () => { location.hash = personaVolver; }) }),
   DS.boton(T("sitio.mod.bloquear_persona"), { variante: "texto", chico: true, onclick: () => modBloquear(p.usuario_id, p.nombre, () => { location.hash = personaVolver; }) })));
   let semanaPos = partes.length + 1;   // las actividades van justo después de la semana
-  if (p.pausa) partes.push(sec(T("sitio.gr.p.semana_t"), oculto("sitio.gr.p.pausa")));
+  if (p.pausa) partes.push(sec(T("sitio.gr.p.semana_t"), oculto(p.mia ? "sitio.gr.p.pausa_mia" : "sitio.gr.p.pausa")));
   else {
     // Esta semana contra el plan
     const s = p.semana;
@@ -174,7 +174,7 @@ function pintarPersona(p) {
     let acts;
     if (p.actividades) {
       const lista = h("div", { class: "pers-acts" }), aviso = h("div", { "aria-live": "polite" });
-      let siguiente = p.actividades.siguiente, solo = "run";
+      let siguiente = p.actividades.siguiente, solo = p.actividades.solo === "todas" ? "" : "run";
       if (!feedCache.emojis.length) feedCache.emojis = p.emojis || [];
       const mas = h("div", { class: "feed-mas" });
       const url = (antes) => `/api/juntos/feed?persona=${p.usuario_id}${solo ? `&solo=${solo}` : ""}${antes ? `&antes=${encodeURIComponent(antes)}` : ""}`;
@@ -191,7 +191,7 @@ function pintarPersona(p) {
       } })] : []));
       pintarLista(p.actividades.items);
       pintarMas();
-      const selector = p.actividades.hay_otras ? DS.segmento({ etiqueta: T("sitio.gr.p.act_t"), modo: "grupo", clase: "pers-selector", activo: "run",
+      const selector = p.actividades.hay_otras ? DS.segmento({ etiqueta: T("sitio.gr.p.act_t"), modo: "grupo", clase: "pers-selector", activo: solo ? "run" : "todas",
         opciones: [{ id: "run", texto: T("sitio.gr.p.solo_corr") }, { id: "todas", texto: T("sitio.gr.p.todas") }],
         onCambio: async (id) => {
           solo = id === "run" ? "run" : "";

@@ -29,6 +29,7 @@
     nombre.addEventListener("change", sugerir);
     apellido.addEventListener("change", sugerir);
     campo.addEventListener("keydown", () => { tocado = true; });
+    campo.addEventListener("input", (e) => { if (e.isTrusted) tocado = true; });   // paste, dictation or autofill fire no keydown; our own event is not trusted
   }
   campo.addEventListener("input", () => {
     clearTimeout(espera);
