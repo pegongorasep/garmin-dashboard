@@ -531,7 +531,8 @@ def("Tu viaje", "Escenas de Tu viaje", "ESCENAS.abrir()", "Toca una ciudad: su v
 // Sellos del pasaporte: los cuatro que puede haber, con datos inventados.
 const selloMuestra = (texto, extra) => {
   const arte = h("span", { class: "p-arte", role: "img", "aria-label": texto });
-  const base = { nombre: "Izamal", dibujo: "faro", hecho: true, fecha: "25 nov 2026", grupo: false, tinta: "jade", nivel: 1, modo: "correr" };
+  const base = { nombre: "Izamal", dibujo: "faro", hecho: true, fecha: "25 nov 2026", grupo: false };
+  Object.assign(base, { tinta: "jade", nivel: 1, modo: "correr" });
   arte.innerHTML = VIAJE.sello({ ...base, ...extra }, 0);
   return h("figure", {}, arte, h("figcaption", {}, texto));
 };
