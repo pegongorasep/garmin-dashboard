@@ -414,6 +414,16 @@ def buscar_ruta(ruta_id: str, grupo: bool = False) -> tuple[str, dict] | tuple[N
     return None, None
 
 
+def nivel_de(ruta_id: str) -> int | None:
+    """The level of a route id (either version, any zone with a ladder); None for routes outside the ladder (the Camino's) and unknown ones."""
+    base = ruta_base(ruta_id)
+    for pais in PAISES:
+        for r in cargar(pais)["rutas"]:
+            if r["id"] == base:
+                return r["nivel"]
+    return None
+
+
 def ciudades(idioma: str = IDIOMA_BASE) -> list:
     """Las ciudades con escenas: por país, la de inicio y los destinos de sus rutas (los lugares de paso no llevan escena; una vuelta
     completa termina donde empieza). Cada una: {id, nombre, dibujo, salida, llegada}, y cada escena con los datos que mostraría

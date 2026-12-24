@@ -23,7 +23,7 @@ from dashboard import viaje as v
 from dashboard.fechas import lunes
 
 from .atleta import crudo_de
-from . import grupos, hora, perfil, premios, tubo, vestuario, viaje_km, viaje_largo, viaje_lugares
+from . import grupos, hora, perfil, premios, tubo, vestuario, viaje_km, viaje_largo, viaje_lugares, viaje_niveles
 from .deps import actual, formulario, get_db
 from .moderation.hidden import hidden_for
 from .modelos import Ajustes, Grupo, MiembroGrupo, Sello, Viaje, ViajeTramo
@@ -453,7 +453,9 @@ def auto_iniciar(db: Session, grupo_id: int, hoy: date) -> bool:
     ritmo = v.ritmo_de_grupo([v.ritmo_semanal(d.acts.get(u.id, []), hoy) for m, u in d.miembros if not m.pausado])   # same scale as the recommendation
     ultimos = {t.usuario_id: t for t in d.tramos if t.usuario_id is not None}   # each member's last tramo: what they walked since is carried in
     traido = sum(v.km_tramo(v.sin_previo(d.acts.get(u, []), t.desde, t.previo_km), t.desde, d.gastado(t)) for u, t in ultimos.items())
-    pais, ruta = proxima_ruta(viaje.pais, lambda p: _rutas_del_pais(p, "es", caminar, max(1, len(d.miembros))), hechas, ritmo, traido)
+    abiertos = viaje_niveles.abiertos(db, grupo_id=grupo_id)   # only a level the group has open can start by itself
+    pais, ruta = proxima_ruta(viaje.pais, lambda p: viaje_niveles.solo_abiertas(_rutas_del_pais(p, "es", caminar, max(1, len(d.miembros))), abiertos),
+                              hechas, ritmo, traido)
     try:
         elegir(db, grupo_id, pais, ruta, hoy)
     except ValueError:
@@ -838,7 +840,10 @@ def armar(db: Session, request: Request, usuario, grupo: Grupo, admin: bool, pai
     idas_hechas = _terminadas(d.tramos, "ida") | _idas_selladas(db, grupo.id) if viaje_real is not None else set()
     de_regreso = {t.ruta for t in d.tramos if sentido_de(t) == "regreso"}
     empezadas = {t.ruta for t in d.tramos} | ({viaje_real.ruta} if viaje_real is not None and viaje_real.ruta else set())
-    pendientes = [r for r in rutas if r["id"] not in hechas] or rutas
+    abiertos = viaje_niveles.abiertos(db, grupo_id=grupo.id)
+    cerradas = viaje_niveles.motivos(lambda clave, **vars: _t(request, clave, **vars), rutas, abiertos, True)
+    para_empezar = viaje_niveles.solo_abiertas(rutas, abiertos)   # the recommendation is always a route that can be started
+    pendientes = [r for r in para_empezar if r["id"] not in hechas] or para_empezar
     recomendada = v.recomendada(pendientes, v.ritmo_de_grupo([v.ritmo_semanal(acts, hoy) for acts in activas]), SEMANAS_META)
     terminada = d.tramos[-1].ruta if viaje is not None and en_curso is None and not suelto and d.tramos else None
     estado = "sin_empezar" if viaje is None else "en_camino" if en_curso else "sin_ruta" if suelto else "llego"
@@ -879,7 +884,7 @@ def armar(db: Session, request: Request, usuario, grupo: Grupo, admin: bool, pai
     filas = filas_viaje(request, pais=pais, rutas=rutas, ruta=ruta, av=av, sentido=sentido, textos=textos, estado=estado, ritmo=ritmo_texto,
                         guardado=avance, guardado_r=avance_r, previa_cambio=previa_rutas, hechas=hechas, regresadas=regresadas, recomendada=recomendada, en_curso=en_curso,
                         abre_de=lambda r: puede_regreso(pais_id, r, idas_hechas), escenas_en=empezadas, de_regreso=de_regreso, g=True,
-                        extra=personas_de, otras={r["id"]: r for r in gemelas_})
+                        extra=personas_de, otras={r["id"]: r for r in gemelas_}, cerradas=cerradas)
     return {**respuesta_viaje(pais_id=pais_id, pais=pais, idioma=idioma, estado=estado, previa=previa, ruta=ruta, rv=rv, av=av, sentido=sentido,
                               textos=textos, filas=filas, hoy=hoy, version=version,
                               ya_llego=db.scalar(select(Sello.id).where(Sello.usuario_id == usuario.id).limit(1)) is not None
@@ -929,6 +934,8 @@ def elegir_ruta(gid: int, request: Request, form=Depends(formulario), usuario=De
     if en_curso is not None and en_curso.ruta is not None and version_de(en_curso.ruta) != version:   # the version is chosen at the start
         return JSONResponse({"error": "version"}, status_code=400, headers=_SIN_CACHE)
     sentido = str(form.get("sentido") or "ida")
+    if sentido != "regreso" and not viaje_niveles.puede_elegir(db, pais, ruta, _Datos.leer_tramos(db, en_curso), grupo_id=gid):
+        return JSONResponse({"error": "nivel"}, status_code=400, headers=_SIN_CACHE)
     if sentido not in v.SENTIDOS or (sentido == "regreso" and en_curso is None):
         return JSONResponse({"error": "sentido"}, status_code=400, headers=_SIN_CACHE)
     hoy = hoy_de(request, db, usuario)

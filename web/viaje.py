@@ -17,7 +17,7 @@ from dashboard import viaje as v
 from .atleta import crudo_de
 from . import hora
 from dashboard import premios as motor_premios
-from . import perfil, premios, tubo, vestuario, viaje_estado, viaje_km, viaje_largo
+from . import perfil, premios, tubo, vestuario, viaje_estado, viaje_km, viaje_largo, viaje_niveles
 from .deps import actual, formulario, get_db
 from .modelos import AvisoOculto, Grupo, MiembroGrupo, PasoLugar, Premio, Sello, Usuario, Viaje, ViajeTramo
 
@@ -538,7 +538,10 @@ def armar(db: Session, request: Request, usuario: Usuario, pais_id: str | None =
     guardado_r = viaje_estado.km_por_ruta(db, usuario, viaje_real, empezadas, "regreso") if empezadas else {}
     gemelas_ = pais["rutas"] if version == "caminar" else pais["rutas_caminata"]   # the other version of each route keeps its own saved km
     guardado_otra = viaje_estado.km_por_ruta(db, usuario, viaje_real, gemelas_) if viaje_real is not None else {}
-    pendientes = [r for r in rutas if r["id"] not in hechas] or rutas
+    abiertos = viaje_niveles.abiertos(db, uid=usuario.id)
+    cerradas = viaje_niveles.motivos(lambda clave, **vars: _t(request, clave, **vars), rutas, abiertos, False)
+    para_empezar = viaje_niveles.solo_abiertas(rutas, abiertos)   # the recommendation is always a route that can be started
+    pendientes = [r for r in para_empezar if r["id"] not in hechas] or para_empezar
     recomendada = v.recomendada(pendientes, ritmo, SEMANAS_META)
 
     en_curso = viaje.ruta if viaje is not None else None
@@ -569,7 +572,7 @@ def armar(db: Session, request: Request, usuario: Usuario, pais_id: str | None =
                         guardado=guardado, guardado_r=guardado_r, guardado_otra=guardado_otra, previa_cambio=previa_rutas, hechas=hechas, regresadas=regresadas,
                         recomendada=recomendada, en_curso=en_curso,
                         abre_de=lambda r: r["id"] in sellos and sellos[r["id"]].idas >= 1 and v.tiene_regreso(pais["inicio"]["id"], r),
-                        escenas_en=inscritas, de_regreso=de_regreso, g=False)
+                        escenas_en=inscritas, de_regreso=de_regreso, g=False, cerradas=cerradas)
     viste, completas = vestuario.de_zonas_completo(db, usuario.id, datos_viaje.PAISES)   # lo que lleva en cada zona: una sola consulta, también para el pasaporte
     respuesta = {**respuesta_viaje(pais_id=pais_id, pais=pais, idioma=idioma, estado=estado, previa=previa, ruta=ruta, rv=rv, av=av, sentido=sentido,
                                    textos=textos, filas=filas, hoy=hoy, version=version,
@@ -607,6 +610,9 @@ def elegir(request: Request, form=Depends(formulario), usuario=Depends(actual), 
     if viaje is not None and viaje.ruta is not None and version_de(viaje.ruta) != version:   # the version is chosen at the start
         return JSONResponse({"error": "version"}, status_code=400, headers=_SIN_CACHE)
     sentido = str(form.get("sentido") or "ida")
+    tramos = viaje_estado._tramos(db, viaje) if viaje is not None else []
+    if sentido != "regreso" and not viaje_niveles.puede_elegir(db, pais, ruta, tramos, uid=usuario.id):   # a return is the second half of a route already earned
+        return JSONResponse({"error": "nivel"}, status_code=400, headers=_SIN_CACHE)
     # antes de empezar o de cambiar de país, un regreso solo pasa si ya está abierto (así un pedido rechazado no mueve nada)
     if sentido not in v.SENTIDOS or (sentido == "regreso" and (viaje is None or (
             viaje.pais != pais and not viaje_estado.puede_regreso(db, usuario.id, pais, datos_viaje.ruta_de(pais, ruta))))):

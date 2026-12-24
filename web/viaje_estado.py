@@ -12,7 +12,7 @@ from dashboard import i18n
 from dashboard import vestuario as vestuario_motor
 from dashboard import viaje as v
 
-from . import perfil, premios, tubo, vestuario, viaje_km, viaje_largo, viaje_lugares
+from . import perfil, premios, tubo, vestuario, viaje_km, viaje_largo, viaje_lugares, viaje_niveles
 from .modelos import PasoLugar, Sello, Viaje, ViajeTramo, Usuario
 
 log = logging.getLogger(__name__)
@@ -338,8 +338,9 @@ def auto_iniciar(db: Session, usuario: Usuario, hoy: date, viaje: Viaje | None =
     caminar = ult.ruta.endswith(datos_viaje.SUFIJO_CAMINATA)
     hechas = set(db.scalars(sa.select(Sello.ruta).where(Sello.usuario_id == usuario.id, Sello.pais == viaje.pais, Sello.clave == "p")))
     ritmo = v.ritmo_semanal(viaje_km.de_persona(db, usuario.id, hoy - timedelta(days=27)), hoy)
-    pais, ruta = proxima_ruta(viaje.pais, lambda p: datos_viaje.cargar(p)["rutas_caminata" if caminar else "rutas"], hechas, ritmo,
-                              sobrante(db, usuario))
+    abiertos = viaje_niveles.abiertos(db, uid=usuario.id)   # only a level the person has open can start by itself
+    pais, ruta = proxima_ruta(viaje.pais, lambda p: viaje_niveles.solo_abiertas(datos_viaje.cargar(p)["rutas_caminata" if caminar else "rutas"], abiertos),
+                              hechas, ritmo, sobrante(db, usuario))
     try:
         if pais != viaje.pais:
             cambiar_pais(db, usuario, pais, hoy)

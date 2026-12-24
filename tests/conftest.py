@@ -116,3 +116,15 @@ def _no_join_notice_unless_asked(request, monkeypatch):
         return
     from web import grupos
     monkeypatch.setattr(grupos, "_avisar_entrada", lambda *a, **k: None)
+
+
+@pytest.fixture(autouse=True)
+def _every_level_open_unless_testing_levels(request, monkeypatch):
+    """Most tests pick routes of any level to set a scene up (a 310 km trip, a long group route). They run with every level open; only
+    tests/test_viaje_niveles.py (the unlocking rule itself) sees the real history."""
+    if request.module.__name__ == "test_viaje_niveles":
+        return
+    from web import viaje_niveles
+    todos = set(range(1, 8))
+    monkeypatch.setattr(viaje_niveles, "terminados_personal", lambda db, uid: todos)
+    monkeypatch.setattr(viaje_niveles, "terminados_grupo", lambda db, grupo_id: todos)
