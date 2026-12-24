@@ -84,11 +84,22 @@ def cerrar_dia(carpeta: Path) -> list[str]:
 
 # ── e-mail and fake phones ──
 
+def _fake_p256dh() -> str:
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric import ec
+
+    from web import push
+
+    point = ec.generate_private_key(ec.SECP256R1()).public_key().public_bytes(
+        serialization.Encoding.X962, serialization.PublicFormat.UncompressedPoint)
+    return push.b64(point)
+
+
 def subscribe(carpeta: Path, email: str) -> str:
     """Registers a fake FCM device on the account's newest session so the push notices are built and recorded in push.log."""
     from sqlalchemy import select
 
-    from web import auth
+    from web import auth, push
     from web.modelos import Dispositivo, Sesion, SuscripcionPush
 
     _, sesiones, _ = comun.abrir_db(carpeta)
@@ -102,10 +113,15 @@ def subscribe(carpeta: Path, email: str) -> str:
         token = f"sim-token-{u.id}"
         if db.scalar(select(Dispositivo).where(Dispositivo.token == token)) is None:
             db.add(Dispositivo(usuario_id=u.id, sesion_id=sesion.id, token=token, plataforma="android"))
-        # The weekly jobs only look at people who turned notifications on and have a Web Push subscription.
-        endpoint = f"https://sim.example/push/{u.id}"
-        if db.scalar(select(SuscripcionPush).where(SuscripcionPush.endpoint == endpoint)) is None:
-            db.add(SuscripcionPush(usuario_id=u.id, sesion_id=sesion.id, endpoint=endpoint, p256dh="x", auth="y"))
+        # The weekly jobs only look at people who turned notifications on and have a Web Push subscription. The app deletes any
+        # subscription whose host is not a known push service (web/push.py host_permitido) and skips ones with invalid keys, so
+        # the fake one uses an allowed host and a real P-256 key; nothing is ever sent there (the recorder intercepts delivery).
+        endpoint = f"https://updates.push.services.mozilla.com/sim/{u.id}"
+        fila = db.scalar(select(SuscripcionPush).where(SuscripcionPush.endpoint == endpoint))
+        if fila is None:
+            db.add(SuscripcionPush(usuario_id=u.id, sesion_id=sesion.id, endpoint=endpoint, p256dh=_fake_p256dh(), auth=push.b64(bytes(16))))
+        else:
+            fila.sesion_id = sesion.id
         u.notificaciones = True
         db.commit()
         return token
