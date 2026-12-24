@@ -128,7 +128,7 @@ def finish(request: Request, t: str = "", usuario=Depends(actual), db=Depends(ge
         return pagina_suspendida(request)
     normal = oauth.destino_login(request.cookies.get(oauth.COOKIE_VOLVER, ""), onboarding.completo(db, u))
     resp = registro_nuevo.vincular(db, request, u, normal) or RedirectResponse(normal, 303)
-    poner_sesion(resp, auth.crear_sesion(db, u), settings)
+    poner_sesion(resp, auth.crear_sesion(db, u, request.state.idioma), settings)
     resp.delete_cookie(oauth.COOKIE_VOLVER, path="/")
     resp.delete_cookie(COOKIE, path=PATH)
     return resp

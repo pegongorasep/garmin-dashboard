@@ -427,3 +427,31 @@ def test_auto_join_only_for_the_cookie_of_that_invitation(web_ctx):
     b = sesion_grupos(web_ctx, "otra@x.com")
     r = b.get(f"/grupos/unirse/{token}?auto=1")
     assert r.status_code == 200 and "Los Fieras" in r.text
+
+
+# --- the page language chosen before the account exists is saved on the account ---
+
+def test_cuenta_nueva_guarda_el_idioma_de_la_pagina(web_ctx):
+    cl = web_ctx.cliente()
+    cl.cookies.set("idioma", "en")
+    post(cl, "/entrar", correo="kevin@x.com")
+    url = codigo_a(web_ctx, cl, "kevin@x.com", _codigo_en(web_ctx)).headers["location"]
+    r = responder(cl, url, "crear")
+    assert r.status_code == 303
+    with web_ctx.sesiones() as db:
+        assert db.query(Usuario).filter_by(correo="kevin@x.com").one().idioma == "en"
+
+
+def test_entrar_sin_idioma_guardado_lo_toma_de_la_pagina(web_ctx):
+    crear_usuario(web_ctx, "vieja@x.com")
+    cl = web_ctx.cliente()
+    cl.headers["accept-language"] = "en-US,en;q=0.9"
+    post(cl, "/entrar", correo="vieja@x.com")
+    assert codigo_a(web_ctx, cl, "vieja@x.com", _codigo_en(web_ctx)).status_code == 303
+    with web_ctx.sesiones() as db:
+        assert db.query(Usuario).filter_by(correo="vieja@x.com").one().idioma == "en"
+
+
+def _codigo_en(ctx) -> str:   # the code e-mail is in the page language: take the six digits whatever the words
+    import re
+    return re.search(r"\b(\d{6})\b", ctx.enviados[-1][2]).group(1)

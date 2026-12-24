@@ -269,7 +269,7 @@ def crear(request: Request, token: str, form=Depends(formulario), usuario=Depend
     if u.suspendido is not None:
         return pagina_suspendida(request)
     cfg = request.app.state.settings
-    valor = auth.crear_sesion(db, u)
+    valor = auth.crear_sesion(db, u, request.state.idioma)
     if p.metodo == "apple" and es_relay(p.correo):   # optional step: a real email to sign in from the web or Android too
         resp = render(request, "cuenta_nueva_correo.html", token=token)
         poner_sesion(resp, valor, cfg)

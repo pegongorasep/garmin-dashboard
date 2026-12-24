@@ -290,9 +290,12 @@ def gastar_codigo(db: Session, secret_key: str, correo: str, codigo: str) -> Usu
 
 # --- sesiones ---
 
-def crear_sesion(db: Session, usuario: Usuario) -> str:
-    """Valor para la cookie (en claro); en la base solo su hash."""
+def crear_sesion(db: Session, usuario: Usuario, idioma: str | None = None) -> str:
+    """Valor para la cookie (en claro); en la base solo su hash. `idioma`: el de la página al entrar; se guarda en la cuenta si
+    todavía no tiene uno (avisos y correos le llegan en el idioma que ya usa)."""
     valor = nuevo_token()
+    if usuario.idioma not in i18n.idiomas() and idioma in i18n.idiomas():
+        usuario.idioma = idioma
     if usuario.verificado is None:   # primera vez que entra de verdad: ya no es una cuenta sin verificar
         usuario.verificado = ahora()
     db.add(Sesion(id=hash_token(valor), usuario_id=usuario.id, expira=ahora() + timedelta(days=DIAS_SESION)))

@@ -223,7 +223,7 @@ def unir_confirmar(request: Request, prueba_id: int, form=Depends(formulario), u
     fusion.avisar(cfg, request.app.state.enviar, f, db.get(Usuario, queda.id))
     resp = RedirectResponse("/cuenta/formas?m=unidas", 303)
     if quien == yo:   # they were signed in to the absorbed account: new session for the one that stays
-        poner_sesion(resp, auth.crear_sesion(db, db.get(Usuario, queda.id)), cfg)
+        poner_sesion(resp, auth.crear_sesion(db, db.get(Usuario, queda.id), request.state.idioma), cfg)
     return resp
 
 
