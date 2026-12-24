@@ -47,7 +47,9 @@ function sencilloUnirme() {
 /** No group yet (`ui.sin_grupo`, decided by Python): one compact card with the two ways in. Same content every time, so the height never changes. */
 function tarjetaSinGrupo() {
   const crear = ((ui().vacios || {}).grupos || {}).crear || "/grupos/nuevo";
-  return DS.tarjeta({ clase: "ancha sn-sin-grupo" }, h("h3", {}, T("sitio.sencillo.sg_t")), h("p", {}, T("sitio.sencillo.sg_x")),
+  const salida = (ui().salida_grupo || {}).texto;   // «Saliste de Familia» / «Ya no estás en Familia» (Python wrote it)
+  return DS.tarjeta({ clase: "ancha sn-sin-grupo" }, salida ? h("p", { class: "nota" }, salida) : null,
+    h("h3", {}, T("sitio.sencillo.sg_t")), h("p", {}, T("sitio.sencillo.sg_x")),
     h("div", { class: "botones" }, DS.boton(T("sitio.sencillo.sg_crear"), { variante: "sec", href: crear }),
       DS.boton(T("sitio.sencillo.sg_unirme"), { variante: "sec", onclick: sencilloUnirme })));
 }

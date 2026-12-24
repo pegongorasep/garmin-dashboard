@@ -707,15 +707,15 @@ def test_grupo_sin_ruta_nada_suma_aunque_entren_salgan_o_pausen(m):
     m.post("Ana", f"/grupos/{m.gid}/quitar/{m.ids['Carla']}")
     m.dia(23)
     m.corre("Beto", 23, 9.0)                       # el día en que escogen, antes de escoger
-    m.corre("Eli", 23, 5.0)
+    m.corre("Eli", 23, 5.0)                        # she joined while there was no route and has no tramo yet: today counts for her (T1)
     r = m.elegir("izamal").json()
-    assert r["estado"] == "en_camino" and r["km"] == 0 and {p["nombre"] for p in r["personas"]} == {"Ana P", "Beto P", "Eli P"}
+    assert r["estado"] == "en_camino" and r["km"] == 5.0 and {p["nombre"] for p in r["personas"]} == {"Ana P", "Beto P", "Eli P"}
     m.corre("Beto", 23, 2.0)                       # el mismo día, ya con ruta
-    assert m.ver().json()["km"] == 2.0
+    assert m.ver().json()["km"] == 7.0
     abandonar(m, "izamal")
     r = m.elegir("progreso").json()                # el mismo día: nada doble y sigue donde iba
     assert r["km"] == 10.0
-    assert {x["id"]: x for x in r["rutas"]}["izamal"]["avance_km"] == 2.0
+    assert {x["id"]: x for x in r["rutas"]}["izamal"]["avance_km"] == 7.0
     m.corre("Eli", 24, 4.0)
     assert m.ver().json()["km"] == 14.0
     with m.ctx.sesiones() as db:
@@ -1020,8 +1020,9 @@ def _auto_con_sobrantes(m):
 def test_change_mode_rows_say_what_each_route_would_start_with_and_that_is_what_it_does(m):
     r = _auto_con_sobrantes(m)
     auto = r["ruta"]["id"]
-    otras = [x for x in r["rutas"] if x["id"] != auto]
+    otras = [x for x in r["rutas"] if x["id"] != auto and not x["hecha"]]   # a finished route says so instead of promising km
     assert otras and all("llevaria" in x for x in otras)
+    assert all("llevaria" not in x for x in r["rutas"] if x["hecha"])
     for x in otras:   # what the row promises is what choosing it gives: the km, the part kept saved and the km of the preview itself
         assert x["avance_km"] == x["llevaria"]["km"] and x["vista"]["km"] == x["llevaria"]["km"]
         assert x["llevaria"]["total"] == x["km"] and x["llevaria"]["casi"] == (x["llevaria"]["km"] > x["km"] / 2)
@@ -1049,7 +1050,7 @@ def test_the_preview_changes_nothing(m):
 def test_change_mode_rows_also_come_when_the_picker_is_opened_with_the_country(m):
     auto = _auto_con_sobrantes(m)["ruta"]["id"]
     r = m.cl["Ana"].get(f"/api/grupos/{m.gid}/viaje?pais=yucatan").json()
-    assert r["textos"]["mirando"] and all("llevaria" in x for x in r["rutas"] if x["id"] != auto)
+    assert r["textos"]["mirando"] and all("llevaria" in x for x in r["rutas"] if x["id"] != auto and not x["hecha"])
 
 
 def test_change_mode_texts_say_the_start_the_saved_remainder_and_almost_finished(m):
@@ -1057,8 +1058,8 @@ def test_change_mode_texts_say_the_start_the_saved_remainder_and_almost_finished
     por = {x["id"]: x["llevaria"] for x in r["rutas"] if "llevaria" in x}
     chica = min((x for x in r["rutas"] if "llevaria" in x), key=lambda x: x["km"])
     ll = por[chica["id"]]
-    assert ll["casi"] is True and ll["texto"] == "Casi terminada con lo que trae el grupo."
+    assert ll["casi"] is True and ll["texto"] == "Casi terminada"
     assert ll["detalle"].startswith("Empezarían con ") and "km quedan guardados para el siguiente." in ll["detalle"]
     assert ll["detalle"].endswith("Casi terminada con lo que trae el grupo.") and chica["vista"]["mini"] == ll["detalle"]
     grande = max((x for x in r["rutas"] if "llevaria" in x), key=lambda x: x["km"])["llevaria"]
-    assert grande["casi"] is False and grande["texto"].startswith("Empezarían con ") and "Casi" not in grande["detalle"]
+    assert grande["casi"] is False and grande["texto"].startswith("Empiezan con ") and len(grande["texto"]) < 24 and "Casi" not in grande["detalle"]

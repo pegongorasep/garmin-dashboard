@@ -403,7 +403,7 @@ def test_personal_change_mode_rows_say_what_each_route_would_start_with(web_ctx)
     d = cl.get("/api/viaje").json()
     auto = d["ruta"]["id"]
     assert d["cambio"] is True
-    otras = [r for r in d["rutas"] if r["id"] != auto]
+    otras = [r for r in d["rutas"] if r["id"] != auto and not r["hecha"]]   # a finished route says so instead of promising km
     assert otras and all("llevaria" in r for r in otras)
     for r in otras:
         assert r["avance_km"] == r["llevaria"]["km"] and r["llevaria"]["total"] == r["km"]

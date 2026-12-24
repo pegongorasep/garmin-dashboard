@@ -95,7 +95,16 @@ const VIAJE = (() => {
         () => { if (!confirmed) button.focus(); });
     });
   }
+  const LOCK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" focusable="false">'
+    + '<rect x="5" y="11" width="14" height="9" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
+  /** A route whose level is not open: the lock and why (short text from Python), inside the card itself. */
+  function insigniaCerrada(motivo) {
+    const candado = h("span", { class: "v-cand", "aria-hidden": "true" });
+    candado.innerHTML = LOCK_SVG;
+    return h("em", { class: "v-ins cerrada" }, candado, motivo);
+  }
   function insignia(x) {
+    if (x.locked) return insigniaCerrada(x.motivo || "");
     // un regreso a medias (abandonado): sus km siguen guardados
     if (x.puede_regreso && x.regreso_km >= 1 && x.regreso_km < x.km)
       return h("em", { class: "v-ins suave" }, T("sitio.viaje.guardado_regreso", { km: Math.floor(x.regreso_km) }));
@@ -614,7 +623,9 @@ const VIAJE = (() => {
     const est = ops.estado || (ops.estado = {});
     if (!est.nivel) est.nivel = "mapa";
     let enviando = false;
-    const aviso = h("p", { class: ops.mensaje ? "v-aviso v-ok" : "v-aviso", role: "alert" }, ops.mensaje || "");
+    const arranca = (d.textos && d.textos.arranca) || "";   // «The trip starts with 6.2 km»: decided in Python
+    const avisoTexto = ops.mensaje || arranca;
+    const aviso = h("p", { class: avisoTexto ? "v-aviso v-ok" : "v-aviso", role: "alert" }, avisoTexto);
 
     async function guardar(destino, campos, boton, enfocar) {
       if (enviando) return;
@@ -693,7 +704,7 @@ const VIAJE = (() => {
       };
       return h("div", { class: "v-leyenda-caja" },
         h("ul", { class: "v-leyenda", "aria-label": T("sitio.viaje.g_leyenda") }, filas.map(item)),
-        h("p", { class: "v-nota-parte" }, T("sitio.viaje.parte_desde_entrada")));
+        d.mi_tarde ? h("p", { class: "v-nota-parte" }, T("sitio.viaje.parte_desde_entrada")) : null);
     }
 
     // las escenas del pasaporte son de quien mira: sale solo él (su foto y su reloj, si salen en el pelotón)

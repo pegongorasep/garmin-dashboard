@@ -134,3 +134,48 @@ def test_la_ruta_de_grupo_del_camino_siempre_esta_abierta(web_ctx):
     filas = m.cl["Ana"].get(f"/api/grupos/{m.gid}/viaje?pais=camino_primitivo").json()["rutas"]
     assert all(not r["locked"] for r in filas) and [r["nivel"] for r in filas if r["id"] == "santiago"] == [None]
     assert m.elegir("santiago", pais="camino_primitivo").status_code == 200
+
+
+# --- T3: the lock and its reason live in the card; an arrival that opens levels says so (docs/PLAN_NIVELES_RUTAS.md) ---------------------
+
+def test_cada_cerrada_trae_candado_con_motivo_corto_y_sin_promesa_de_km(web_ctx):
+    uid, cl = listo(web_ctx)
+    filas = {r["id"]: r for r in cl.get("/api/viaje").json()["rutas"]}
+    assert filas["chichen"]["motivo"] == "Termina una ruta de nivel 1" and filas["campeche"]["motivo"] == "Termina una ruta de nivel 2"
+    assert filas["bacalar"]["motivo"].endswith("o hazla en grupo") and len(filas["bacalar"]["motivo"]) < 42   # short: it fits the card
+    assert all("motivo" not in filas[i] and "llevaria" not in filas[i] for i in YUCATAN[:2])
+
+
+def test_las_cerradas_de_grupo_dicen_un_viaje_de_nivel(web_ctx):
+    m = Mundo(web_ctx, nombres=("Ana",))
+    filas = {r["id"]: r for r in m.ver().json()["rutas"]}
+    assert filas["campeche"]["locked"] and filas["campeche"]["motivo"] == "Termina un viaje de nivel 2"
+    assert not filas["chichen"]["locked"] and "motivo" not in filas["chichen"]
+
+
+def test_llegar_que_abre_niveles_dice_cuales_una_vez_y_repetir_no_dice_nada(web_ctx):
+    from web import viaje_llegada
+    uid, cl = listo(web_ctx)
+
+    def festejo(ruta, dia, **k):
+        with web_ctx.sesiones() as db:
+            db.add(Sello(usuario_id=uid, pais="yucatan", ruta=ruta, clave="p", fecha=D(2026, 11, dia), idas=1))
+            db.commit()
+            return [q for q in viaje_llegada.de(db, uid, "p", D(2026, 11, 20))["premios"] if q["clave"].startswith("abre_")]
+
+    uno = festejo("progreso", 1)   # level 1 opens 2 and 3; 2 was open: only Chichén Itzá is new
+    assert [q["titulo"] for q in uno] == ["Desbloqueaste: Chichén Itzá"] and uno[0]["href"] == "#viaje/mio"
+    assert [q["titulo"] for q in festejo("izamal", 3)] == ["Desbloqueaste: Campeche"]
+    assert [q["titulo"] for q in festejo("chichen", 5)] == ["Desbloqueaste: Cancún"]   # 4 was opened by Izamal
+    assert festejo("progreso__caminata", 6) == []   # the same level in the other version: nothing new
+    assert festejo("campeche", 7)[0]["titulo"] == "Desbloqueaste: Bacalar"
+
+
+def test_el_festejo_de_un_viaje_de_grupo_nombra_al_grupo_y_su_escalera(web_ctx):
+    from web import viaje_llegada
+    m = Mundo(web_ctx, nombres=("Ana",))
+    with m.ctx.sesiones() as db:
+        db.add(Sello(usuario_id=m.ids["Ana"], pais="yucatan", ruta="chichen", clave=f"g{m.gid}", fecha=D(2026, 11, 18), idas=1))
+        db.commit()
+        premios = viaje_llegada.de(db, m.ids["Ana"], f"g{m.gid}", D(2026, 11, 20))["premios"]
+    assert [q["titulo"] for q in premios] == ["Desbloquearon: Campeche y Cancún"] and premios[0]["href"] == f"#juntos/{m.gid}/viaje"

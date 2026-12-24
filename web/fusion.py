@@ -38,7 +38,7 @@ CLASIFICACION: dict[str, str] = {
     "dispositivos": VACIA, "conexiones_fuente": VACIA, "suscripciones_push": VACIA, "oauth_codigos": VACIA, "oauth_tokens": VACIA, "invitaciones": VACIA,
     "fusiones": VACIA,
     # usage, consents, preferences, read markers, derived caches, logs of changes
-    "uso_diario": VACIA, "consentimientos": VACIA, "avisos_ocultos": VACIA, "notificaciones_apagadas": VACIA,
+    "uso_diario": VACIA, "consentimientos": VACIA, "avisos_ocultos": VACIA, "salidas_grupo": VACIA, "notificaciones_apagadas": VACIA,
     "notificaciones_enviadas": VACIA, "lecturas": VACIA, "lecturas_inbody": VACIA, "formatos_vistos": VACIA, "cache_data": VACIA,
     "cambios": VACIA, "source_diagnostics": VACIA, "bloqueos": VACIA, "reportes": VACIA, "fotos_perfil": VACIA,
     # settings alone never count (sign-up writes the time zone and the FC profile); what matters is the plan and the activity
