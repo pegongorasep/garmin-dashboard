@@ -1904,6 +1904,7 @@ grupos.liga_lista: "Invitación lista: vale {dias} días y quien la tenga puede 
 grupos.salir: "Salir del grupo"
 grupos.salir_conf: "¿Salir de «{nombre}»? Conservas tus sellos y tus prendas, y tus km se quedan en el viaje del grupo (sin tu nombre). Para volver necesitas una invitación nueva de alguien del grupo. Si administras, el cargo pasa a la persona más antigua. Si eres la única persona, el grupo se borra."
 grupos.salir_seguro: "¿Salir de «{nombre}»? Para volver necesitarás una invitación nueva."
+grupos.rumbo: "Van rumbo a {ruta}: faltan {cifra} {unidad} {post}"
 grupos.unirse_titulo: "Unirte a un grupo"
 grupos.unirse_priv: "Al unirte, el grupo verá tu nombre, tu foto, tus caminatas y corridas y tu plan, si tienes uno. Puedes pausar lo que compartes o salir cuando quieras; lo cambias en"
 grupos.unirse_priv_liga: "Ajustes"

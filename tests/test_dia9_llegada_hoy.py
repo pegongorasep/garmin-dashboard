@@ -79,3 +79,11 @@ def test_tarjeta_del_grupo_dice_volver_a_pasar_si_la_siguiente_parada_es_donde_a
     assert tarjeta["falta"].get("repite") is True
     titular = viajes_orden.titular("en_camino", tarjeta, "es", "km", False)
     assert titular["post"] == "para volver a pasar por Campeche"
+
+
+def test_la_pagina_del_grupo_dice_a_donde_van_y_enlaza_al_viaje(m):  # noqa: F811
+    assert m.elegir("progreso").status_code in (200, 303)   # 35 km
+    camina(m, "Ana", 20)
+    html = m.cl["Ana"].get(f"/grupos/{m.gid}").text
+    assert "Van rumbo a Progreso: faltan 15" in html and "para Progreso" in html
+    assert f'href="/#viaje/g/{m.gid}"' in html

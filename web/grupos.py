@@ -204,12 +204,27 @@ def _ahora_utc(request) -> datetime:
     return request.app.state.reloj().astimezone(timezone.utc).replace(tzinfo=None)
 
 
+def _rumbo(request, usuario, db, grupo) -> str | None:
+    """«Van rumbo a Bacalar: faltan 12.4 km para X»: the same numbers as the group card on Hoy (None without a trip on the way)."""
+    from . import viaje_grupo, viajes_orden   # inside: viaje_grupo imports this module
+    try:
+        tarjeta = viaje_grupo._tarjeta_hoy(db, grupo.id, usuario.id, viaje_grupo.hoy_de(request, db, usuario), request.state.idioma)
+    except Exception:   # noqa: BLE001 - the group page never depends on the trip
+        log.exception("rumbo del grupo %s", grupo.id)
+        db.rollback()
+        return None
+    if tarjeta is None or tarjeta.get("estado") != "en_camino" or not tarjeta.get("falta"):
+        return None
+    cifra = viajes_orden.titular("en_camino", tarjeta, request.state.idioma, "km", False)
+    return request.state.t("grupos.rumbo", ruta=tarjeta.get("version") or tarjeta["ruta"], cifra=cifra["cifra"], unidad=cifra["unidad"], post=cifra["post"])
+
+
 def pagina(request, usuario, db, grupo, settings, status=200, liga=None, error=None):
     miembros = miembros_de(db, grupo.id)
     yo = next((m for m, u in miembros if u.id == usuario.id), None)
     res = grupos_resumen.resumen(db, miembros, _ahora_utc(request))
     fotos = con_foto(db, [u.id for _, u in miembros])
-    return render(request, "grupo.html", status=status, atleta=usuario, pref="", grupo=grupo, miembros=miembros,
+    return render(request, "grupo.html", status=status, atleta=usuario, pref="", grupo=grupo, miembros=miembros, rumbo=_rumbo(request, usuario, db, grupo),
                   yo=yo, fotos=fotos, por_id={u.id: u for _, u in miembros}, tarjetas=res["tarjetas"], total=res["total"], insignias=res["insignias"], novedades=res["novedades"], liga=(f"{settings.base_url.rstrip('/')}/grupos/unirse/{liga}" if liga else None),
                   error=error, lleno=len(miembros) >= MAX_MIEMBROS, entro=request.query_params.get("entro") == "1",
                   soy_admin=admin_de(grupo, yo), acciones=acciones_de(grupo, yo, miembros))

@@ -4,6 +4,7 @@
 {% block contenido %}
 {% include "_nav.html" %}
 <h1 class="pag-t">{{ grupo.nombre }}</h1>
+{% if rumbo %}<p class="pag-s"><a href="/#viaje/g/{{ grupo.id }}">{{ rumbo }}</a></p>{% endif %}
 {% if entro %}<p class="pag-s" role="status">{{ t("grupos.entraste_aviso") }} <a href="/ajustes">{{ t("grupos.unirse_priv_liga") }}</a></p>{% endif %}
 <p class="pag-s">{{ tn("grupos.personas", miembros|length) }}</p>
 <ul class="pila" aria-label="{{ t('grupos.miembros') }}">

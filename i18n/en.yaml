@@ -1904,6 +1904,7 @@ grupos.liga_lista: "Invitation ready: valid {dias} days and anyone who has it ca
 grupos.salir: "Leave group"
 grupos.salir_conf: "Leave “{nombre}”? You keep your stamps and garments, and your km stay in the group's trip (without your name). To come back you need a new invitation from someone in the group. If you are the admin, the role passes to the oldest member. If you are the only person, the group is deleted."
 grupos.salir_seguro: "Leave “{nombre}”? To come back you will need a new invitation."
+grupos.rumbo: "Heading to {ruta}: {cifra} {unidad} {post}"
 grupos.unirse_titulo: "Join a group"
 grupos.unirse_priv: "When you join, the group sees your name, your photo, your walks and runs and your plan, if you have one. You can pause what you share or leave any time; you change it in"
 grupos.unirse_priv_liga: "Settings"
