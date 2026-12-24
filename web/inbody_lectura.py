@@ -12,6 +12,7 @@ import zipfile
 from datetime import date, datetime
 
 from dashboard import basculas
+from web import inbody_fecha
 from web.ajustes_web import ENTEROS, TODOS_CAMPOS
 
 # Etiqueta normalizada (sin acentos, minúsculas) -> clave. Las más largas se prueban primero.
@@ -142,16 +143,16 @@ def _valor_de_celda(c, unidad_celda: str, clave: str) -> float | int | None:
 
 def _fecha_de_celda(c) -> tuple[str | None, str | None]:
     if isinstance(c, datetime):
-        return c.date().isoformat(), (f"{c.hour:02d}:{c.minute:02d}" if c.hour or c.minute else None)
+        return inbody_fecha.iso_valida(c.date().isoformat()), (f"{c.hour:02d}:{c.minute:02d}" if c.hour or c.minute else None)
     if isinstance(c, date):
-        return c.isoformat(), None
+        return inbody_fecha.iso_valida(c.isoformat()), None
     t = str(c if c is not None else "").strip()
     if t.endswith(".0"):
         t = t[:-2]   # Excel guarda AAAAMMDDhhmmss como número
     m = _FECHA_COMPACTA.fullmatch(t)
     if m:
         try:
-            return date(int(m[1]), int(m[2]), int(m[3])).isoformat(), (f"{m[4]}:{m[5]}" if m[4] else None)
+            return inbody_fecha.iso_valida(date(int(m[1]), int(m[2]), int(m[3])).isoformat()), (f"{m[4]}:{m[5]}" if m[4] else None)
         except ValueError:
             return None, None
     return _fecha_hora([[t]]) if t else (None, None)
@@ -299,24 +300,12 @@ def _fecha_hora(lineas):
     for celdas in lineas:
         for c in celdas:
             if isinstance(c, date) and not isinstance(c, str):
-                fecha = fecha or (c.date() if hasattr(c, "date") else c).isoformat()
+                fecha = fecha or inbody_fecha.iso_valida((c.date() if hasattr(c, "date") else c).isoformat())
                 if hasattr(c, "hour") and (c.hour or c.minute):
                     hora = hora or f"{c.hour:02d}:{c.minute:02d}"
                 continue
             t = str(c)
-            m = re.search(r"(\d{4})[-./](\d{1,2})[-./](\d{1,2})", t)
-            if m:
-                try:
-                    fecha = fecha or date(int(m[1]), int(m[2]), int(m[3])).isoformat()
-                except ValueError:
-                    pass
-            else:
-                m = re.search(r"(\d{1,2})[-./](\d{1,2})[-./](\d{4})", t)
-                if m:
-                    try:  # día/mes/año (InBody en español)
-                        fecha = fecha or date(int(m[3]), int(m[2]), int(m[1])).isoformat()
-                    except ValueError:
-                        pass
+            fecha = fecha or inbody_fecha.fecha_en_texto(t)
             h = re.search(r"\b([01]?\d|2[0-3]):([0-5]\d)\b", t)
             if h and fecha:
                 hora = hora or f"{int(h[1]):02d}:{h[2]}"

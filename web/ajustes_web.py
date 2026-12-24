@@ -416,8 +416,7 @@ def guardar(request, form, usuario, db, atleta_id, fecha=None):
         if form.get("sobrescribir") != "si":
             return _form_de_error(request, form, db, usuario, atleta, orig)
         fecha = existente["fecha"]
-    nuevas = [x for x in meds if x["fecha"] != fecha] + [med]
-    nuevas.sort(key=lambda x: x["fecha"])
+    nuevas = cf.agregar([x for x in meds if x["fecha"] != fecha], med)   # una gemela (día y año cruzados) no queda aparte
     verbo = "Editó" if fecha else "Agregó"
     cambios.aplicar_cambio(db, atleta, usuario, cambios.via_de(usuario, atleta),
                            f"{verbo} la medición InBody del {med['fecha']} (peso {med['peso_kg']} kg)", {"inbody": nuevas})

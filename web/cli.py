@@ -56,6 +56,13 @@ def main(argv=None, settings=None, motor=None) -> int:
     p = sub.add_parser("sueno-reciente", help="prints one account's recent nights (hours, stages, HRV, source); changes nothing")
     p.add_argument("correo")
     p.add_argument("--dias", type=int, default=7)
+    p = sub.add_parser("inbody-reciente", help="prints one account's stored InBody measurements (marks day/year swapped twins); changes nothing")
+    p.add_argument("--correo", required=True)
+    p.add_argument("--n", type=int, default=30)
+    p = sub.add_parser("inbody-quitar", help="removes ONE InBody measurement by date (through the change history, undoable); without --si only shows it")
+    p.add_argument("--correo", required=True)
+    p.add_argument("--fecha", required=True, help="AAAA-MM-DD")
+    p.add_argument("--si", action="store_true", help="without this it only prints what it would remove")
     p = sub.add_parser("revisar-cuentas", help="prints both accounts' summary and what a merge would do; changes nothing")
     p.add_argument("correo1")
     p.add_argument("correo2")
@@ -105,6 +112,16 @@ def main(argv=None, settings=None, motor=None) -> int:
             print(f"Cuenta #{u.id} @{u.usuario}: {len(lines)} noches en {args.dias} días", flush=True)
             for line in lines:
                 print(line, flush=True)
+        elif args.cmd == "inbody-reciente":
+            u = _find_account(db, args.correo)
+            if u is None:
+                return 1
+            lines = _recent_inbody(db, u.id, args.n)
+            print(f"Cuenta #{u.id} @{u.usuario}: {len(lines)} mediciones InBody", flush=True)
+            for line in lines:
+                print(line, flush=True)
+        elif args.cmd == "inbody-quitar":
+            return _remove_inbody(db, args)
         elif args.cmd == "premios-reporte":
             from . import premios
             print(premios.reporte(db))
@@ -203,6 +220,51 @@ def _recent_nights(db, user_id: int, days: int) -> list[str]:
         "min_profundo": minutes(n.profundo_s), "min_ligero": minutes(n.ligero_s), "min_rem": minutes(n.rem_s),
         "min_despierto": minutes(n.despierto_s), "vfc_ms": n.vfc_ms, "vfc_tipo": n.vfc_tipo, "fuente": n.fuente, "app": n.app},
         ensure_ascii=False) for n in db.scalars(select(Noche).where(Noche.usuario_id == user_id, Noche.fecha >= since).order_by(Noche.fecha))]
+
+
+def _recent_inbody(db, user_id: int, n: int) -> list[str]:
+    """One JSON line per stored measurement (newest first, at most `n`); `gemela` names the date of the day/year swapped twin."""
+    from . import inbody_fecha
+    from .modelos import InBody
+    rows = list(db.scalars(select(InBody).where(InBody.usuario_id == user_id).order_by(InBody.fecha.desc(), InBody.id.desc())))
+    out = []
+    for r in rows[:max(n, 0)]:
+        v = r.valores or {}
+        twins = [o.fecha for o in rows if o is not r and inbody_fecha.es_gemela({**(o.valores or {}), "fecha": o.fecha}, {**v, "fecha": r.fecha})]
+        line = {"fecha": r.fecha, "origen": v.get("origen"), "peso_kg": v.get("peso_kg"), "pgc": v.get("pgc"), "mme_kg": v.get("mme_kg"),
+                "actualizado": r.actualizado.isoformat() if r.actualizado else None}
+        if twins:
+            line["gemela"] = twins
+        out.append(json.dumps(line, ensure_ascii=False))
+    return out
+
+
+def _remove_inbody(db, args) -> int:
+    """Removes one measurement by date through `cambios.aplicar_cambio` (history, undoable); dry run without --si."""
+    from datetime import date
+    u = _find_account(db, args.correo)
+    if u is None:
+        return 1
+    try:
+        date.fromisoformat(args.fecha)
+    except ValueError:
+        print(f"Fecha no válida: {args.fecha} (usa AAAA-MM-DD)", file=sys.stderr)
+        return 1
+    meds = cambios.instantanea(db, u.id, ("inbody",))["inbody"]
+    med = next((m for m in meds if m.get("fecha") == args.fecha), None)
+    if med is None:
+        print(f"No hay medición InBody del {args.fecha} en #{u.id}", file=sys.stderr)
+        return 1
+    resumen = f"{med['fecha']} origen={med.get('origen')} peso_kg={med.get('peso_kg')} pgc={med.get('pgc')} mme_kg={med.get('mme_kg')}"
+    if not args.si:
+        print(f"Quitaría de #{u.id}: {resumen} (agrega --si para quitarla)")
+        return 0
+    c = cambios.aplicar_cambio(db, u, None, "sistema", f"Quitó la medición InBody del {args.fecha} (admin)",
+                               {"inbody": [m for m in meds if m.get("fecha") != args.fecha]})
+    db.query(CacheData).filter(CacheData.usuario_id == u.id).delete()
+    db.commit()
+    print(f"Quitada de #{u.id}: {resumen}; cambio #{c.id} (se deshace con deshacer-cambio {c.id})")
+    return 0
 
 
 def _recent_activities(db, user_id: int, days: int) -> list[str]:

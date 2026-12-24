@@ -116,4 +116,7 @@ def verificar(secret: str, atleta_id: int, payload, firma) -> list | None:
 
 def fusionar(guardadas: list[dict], lote: list[dict]) -> list[dict]:
     fechas = {m["fecha"] for m in lote}
-    return sorted([m for m in guardadas if m["fecha"] not in fechas] + lote, key=lambda m: m["fecha"])
+    todas = [m for m in guardadas if m["fecha"] not in fechas]
+    for med in sorted(lote, key=lambda m: m["fecha"]):
+        todas = cf.agregar(todas, med)   # una gemela guardada (día y año cruzados) se junta con la nueva
+    return todas

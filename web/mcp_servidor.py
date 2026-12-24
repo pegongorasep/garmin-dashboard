@@ -270,7 +270,7 @@ def registrar_inbody(db, actor, ahora, atleta, *, fecha: str, peso_kg: float, mm
         med = cuerpo_forma.medicion_desde_form(form, previa, exige_bascula=True)
     except (ConfigError, ValueError) as ex:
         raise Rechazo(str(ex)) from None
-    nuevas = sorted([x for x in meds if x["fecha"] != med["fecha"]] + [med], key=lambda x: x["fecha"])
+    nuevas = cuerpo_forma.agregar(meds, med)
     return _guardar(db, actor, a, f"{'Editó' if previa else 'Agregó'} la medición InBody del {med['fecha']} (IA)", {"inbody": nuevas}, resumen)
 
 

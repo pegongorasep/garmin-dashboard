@@ -1,10 +1,11 @@
 """Medición InBody (lógica pura, sin I/O): los campos del formulario, la medición en forma única a partir de lo escrito, la
 regla de origen y la tabla de «Datos guardados». El catálogo y el acomodo único están en `dashboard/basculas/`."""
-from datetime import date, timedelta
+from datetime import date
 
 from dashboard import basculas
 from dashboard.basculas.forma import con_pct_de_barras
 
+from . import inbody_fecha
 from .errores import ErrorT
 
 OBLIGATORIOS = ("peso_kg", "pgc", "mme_kg")
@@ -140,7 +141,7 @@ def medicion_desde_form(f, previa: dict | None = None, exige_bascula: bool = Fal
         d = date.fromisoformat(fecha)
     except ValueError:
         raise ErrorT("err.fecha") from None
-    if d > date.today() + timedelta(days=366):
+    if inbody_fecha.es_futura(d):
         raise ErrorT("err.fecha_futuro")
     cat = basculas.catalogo()["claves"]
     med = dict(previa or {})
@@ -261,3 +262,12 @@ def datos_guardados(med: dict) -> dict:
              if k not in META and k not in conocidas and isinstance(v, (int, float)) and not isinstance(v, bool)]
     return {"bascula": med.get("bascula") or "", "n": len(filas), "m": len(filas) + len(faltan), "filas": filas, "faltan": faltan,
             "fuera": fuera, "origen": origen_de(med.get("origen"))}
+
+
+def agregar(guardadas: list[dict], med: dict) -> list[dict]:
+    """`guardadas` con `med` puesta, por fecha: reemplaza la de su misma fecha y la «gemela» (mismos valores, día y año
+    cruzados: la misma medición guardada dos veces); queda con la fecha de `med` y el mejor origen de las que se juntan."""
+    gemelas = [m for m in guardadas if m["fecha"] == med["fecha"] or inbody_fecha.es_gemela(m, med)]
+    mejor = max([med.get("origen"), *(m.get("origen") for m in gemelas)], key=lambda o: rango_origen(origen_de(o)))
+    nueva = {**med, "origen": origen_de(mejor)}
+    return sorted([m for m in guardadas if m not in gemelas] + [nueva], key=lambda m: m["fecha"])

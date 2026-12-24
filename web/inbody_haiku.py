@@ -7,7 +7,7 @@ y después `registrar_lectura` + commit. El tope mensual (`LECTURAS_HAIKU_MES`) 
 import base64
 import json
 import re
-from datetime import date, datetime
+from datetime import datetime
 
 import httpx
 import sqlalchemy as sa
@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 
 from dashboard import basculas
 from dashboard.basculas.forma import BARRAS_KG, con_pct_de_barras
+from web import inbody_fecha
 from web.modelos import LecturaInbody, ahora
 
 LECTURAS_HAIKU_MES = 10
@@ -62,7 +63,8 @@ def _prompt() -> str:
             "impresos, `pct` {clave: número} con los porcentajes, `estimados` [claves de `pct` que estimaste y no estaban "
             "impresos], `escalas` {\"pgc\": [los 11 números de la regla impresa]}, "
             f"`historial` (hasta {MAX_HISTORIAL} filas), `desconocidos` (hasta {MAX_DESCONOCIDOS} nombres), `fecha` (AAAA-MM-DD) "
-            "y `hora` (HH:MM). "
+            "y `hora` (HH:MM). Las fechas de InBody se imprimen con el AÑO PRIMERO (aa.mm.dd o aaaa.mm.dd): «24.05.25» es el 25 de mayo de 2024, "
+            "nunca el 24 de mayo de 2025; nunca pongas una fecha futura. "
             "Barras de peso_kg, mme_kg y masa_grasa_kg: si la hoja imprime el rango (mín–máx) junto al valor, léelo en `rangos` y NO "
             "pongas su `pct`; si no, SIEMPRE estima el % de la barra y ponlo en `pct`, con la clave en `estimados`. Estimar esas "
             "barras sí se pide y no cuenta como inventar. Cómo: mira dónde termina la barra, ubica ese punto entre los dos números "
@@ -195,10 +197,9 @@ def _validar(crudo, fila: bool = False) -> dict:
             out["bascula"] = bascula
     f = crudo.get("fecha")
     if isinstance(f, str):
-        try:
-            out["fecha"] = date.fromisoformat(f.strip()).isoformat()
-        except ValueError:
-            pass
+        fecha = inbody_fecha.iso_valida(f) or inbody_fecha.fecha_en_texto(f)   # AAAA-MM-DD; if the model copied «24.05.25», year first
+        if fecha:
+            out["fecha"] = fecha
     h = crudo.get("hora")
     if isinstance(h, str) and (m := re.fullmatch(r"([01]?\d|2[0-3]):([0-5]\d)", h.strip())):
         out["hora"] = f"{int(m[1]):02d}:{m[2]}"
