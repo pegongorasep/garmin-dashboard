@@ -153,9 +153,9 @@ const CORREDOR = (() => {
     const delante = lado(true);
     capas.frente = el("g", {}, g);
     const ponReloj = quien.reloj && !mini ? reloj(delante.c, d.k.reloj, capaHalo, E) : null;   // con reloj Garmin: se ve en su muñeca y, quieta, lo mira
-    // screen px of one drawing unit: known only with `quien.alto`; a forced mini without it cannot be checked, so it gets no face
-    const pxUnidad = quien.alto > 0 ? quien.alto / ALTO : quien.nivel === "mini" ? 0 : 1;
-    const conCara = d.M.r * d.k.cabeza * OJO_K * pxUnidad >= OJO_MIN_PX;
+    // With `quien.alto` the screen size is known, so the face needs an eye of at least `OJO_MIN_PX` px. Without it the figure is drawn big
+    // through the SVG viewBox (px per drawing unit unknown, always well above 1), so it has a face unless the level is forced to mini.
+    const conCara = quien.alto > 0 ? d.M.r * d.k.cabeza * OJO_K * (quien.alto / ALTO) >= OJO_MIN_PX : quien.nivel !== "mini";
     const cara = cabeza(g, d.M.r, quien.foto, quien.color, E, conCara);   // el aro de color y la foto nunca se tapan: lo de la cabeza va encima del aro (y <= -13.4), no sobre la cara
     capas.arriba = el("g", {}, g);
     capas.regiones = el("g", { class: "v-regiones" }, g);

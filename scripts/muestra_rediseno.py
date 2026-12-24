@@ -337,41 +337,40 @@ MOUNT = r"""
 
   // ── 3. monitos with a face ──
   section("demo-monitos", (host) => {
-    const SEPARATION = { 3: 33, 5: 22 };
-    const draw = (kind, count, px, who) => {
+    // Each figure is drawn the way its real caller does: «Mi monito» as `tuMonitoNodo` (vista_viajes.js: viewBox -50 -90 100 96 filling the
+    // `.tv-mono` box, no `alto`); the rest as the Hoy card (viaje_hoy.js: 1 px per unit, scale K = 0.62, SEP 27 / 21, no `alto`).
+    const HOY_K = 0.62;
+    const HOY_SEP = { 1: 0, 3: 27, 5: 21 };
+    const draw = (kind, count, who) => {
       const svg = sv("svg", { "aria-hidden": "true", class: "demo-monito" });
       const crowd = Array.from({ length: count }, (_, i) => ({ ...who, color: `var(--viaje-g${(i % 12) + 1})` }));
-      let figure;
       if (kind === "figura") {
         svg.setAttribute("viewBox", "-50 -90 100 96");
-        svg.style.height = `${px}px`;
-        svg.style.width = `${px * 100 / 96}px`;
-        figure = CORREDOR.figura(svg, { ...who });
+        const figure = CORREDOR.figura(svg, { ...who });
         figure.coloca(0, 0, 1, 1);
-      } else {
-        const sep = count === 1 ? 0 : SEPARATION[count] || 33;
-        const area = CORREDOR.caja(count, 0, 1, sep || null);
-        const width = area.x1 - area.x0 + 8;
-        const height = area.y1 - area.y0 + 8;
-        svg.setAttribute("viewBox", `${area.x0 - 4} ${area.y0 - 4} ${width} ${height}`);
-        svg.style.height = `${px * height / 75}px`;
-        svg.style.width = `${px * width / 75}px`;
-        figure = count === 1 ? CORREDOR.monito(svg, { ...who, alto: px }) : CORREDOR.peloton(svg, crowd, 0, sep, px);
-        figure.coloca(0, 0, 1, 1);
+        figure.pose("quieto");
+        return h("div", { class: "tv-mono demo-tv-mono" }, svg);
       }
+      const sep = HOY_SEP[count];
+      const area = CORREDOR.caja(count, 0, HOY_K, sep || null);
+      const pad = 4;
+      svg.setAttribute("viewBox", `${area.x0 - pad} ${area.y0 - pad} ${area.x1 - area.x0 + 2 * pad} ${area.y1 - area.y0 + 2 * pad}`);
+      svg.style.width = `${area.x1 - area.x0 + 2 * pad}px`;
+      svg.style.height = `${area.y1 - area.y0 + 2 * pad}px`;
+      const figure = count === 1 ? CORREDOR.monito(svg, { ...who }) : CORREDOR.peloton(svg, crowd, 0, sep);
+      figure.coloca(0, 0, HOY_K, 1);
       figure.pose("quieto");
       return svg;
     };
     const plain = { reloj: false, viste: [] };
     const withPhoto = { ...plain, foto: data.assets.photo };
     host.append(
-      labelled("«Mi monito», grande", draw("figura", 1, 190, plain)),
+      labelled("«Mi monito», grande", draw("figura", 1, plain)),
       h("div", { class: "demo-fila" },
-        labelled("En la tarjeta de Hoy", draw("monito", 1, 50, plain)),
-        labelled("En el mapa", draw("monito", 1, 40, plain)),
-        labelled("Con foto", draw("monito", 1, 50, withPhoto))),
-      labelled("Grupo de 3", draw("peloton", 3, 50, plain)),
-      labelled("Grupo de 5", draw("peloton", 5, 50, plain)));
+        labelled("En la tarjeta de Hoy", draw("monito", 1, plain)),
+        labelled("Con foto", draw("monito", 1, withPhoto))),
+      labelled("Grupo de 3 (Hoy)", draw("peloton", 3, plain)),
+      labelled("Grupo de 5 (Hoy, sin cara)", draw("peloton", 5, plain)));
   });
 
   // ── 4. Viajes: the screen as it paints, one invented person per state ──
@@ -525,6 +524,7 @@ body.con-selector { padding-bottom: 48px; }
 .demo-mascara img { display: block; width: 100%; height: 100%; }
 .demo-carga { display: block; }
 .demo-monito { display: block; overflow: visible; }
+.demo-tv-mono { width: min(100%, 320px); }
 .demo-stage { margin-top: 0; }
 #app.demo #selector-grupos, #app.demo .demo-item > div:not(.vista):not([class]) { position: static; inset: auto; }
 .demo-color { display: grid; grid-template-columns: 44px 1fr auto; gap: var(--space-12); align-items: center; padding: var(--space-4) 0; }

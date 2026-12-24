@@ -96,3 +96,26 @@ console.log(JSON.stringify({
     assert r["limite"] == {"ojos": 2, "bocas": 1}   # eye radius 0.105 * 15 * 29 / 75 = 0.61 px
     assert r["chico"] == {"ojos": 0, "bocas": 0}    # 0.59 px: below the threshold
     assert r["mini"] == {"ojos": 0, "bocas": 0}     # forced mini without a known height cannot be checked
+
+
+@con_node
+def test_figura_grande_sin_alto_lleva_carita():
+    """The big «Mi monito» is drawn through the viewBox with no `alto`: it has a face; forced mini and a photo do not."""
+    r = _node("""
+const cuenta = (hace, quien) => {
+  const svg = new Nodo("svg");
+  const m = hace(svg, quien);
+  const todos = [];
+  const baja = (n) => { todos.push(n); (n.hijos || []).forEach(baja); };
+  baja(m.g);
+  return { ojos: todos.filter((n) => n.attrs.class === "v-ojo").length, bocas: todos.filter((n) => n.attrs.class === "v-sonrisa").length };
+};
+console.log(JSON.stringify({
+  sin: cuenta(CORREDOR.figura, {}), mini: cuenta(CORREDOR.figura, { nivel: "mini" }), foto: cuenta(CORREDOR.figura, { foto: "x.jpg" }),
+  chica: cuenta(CORREDOR.figura, { alto: 20 }),
+}));
+""", "corredor.js")
+    assert r["sin"] == {"ojos": 2, "bocas": 1}
+    assert r["mini"] == {"ojos": 0, "bocas": 0}
+    assert r["foto"] == {"ojos": 0, "bocas": 0}
+    assert r["chica"] == {"ojos": 0, "bocas": 0}   # with a known height the pixel threshold still applies
