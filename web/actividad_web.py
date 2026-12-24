@@ -7,6 +7,8 @@ from fastapi.responses import JSONResponse, RedirectResponse, Response
 from dashboard.metricas import carreras as mt_carreras
 from datetime import date
 
+from dashboard import unidades as unidades_mod
+
 from .atleta import crudo_de, resolver, prefijo
 from . import avisos, calculo, cambios, hora, manual, plan_vivo, salidas
 from .deps import actual, doble, formulario, get_db, render
@@ -40,13 +42,13 @@ def _fecha_minutos(valores):
     return fecha, (s / 60 if s else None)
 
 
-def pantalla(request, db, usuario, atleta, valores, errores=None, fila=None, status=200, pregunta=None, firma=""):
+def pantalla(request, db, usuario, atleta, valores, errores=None, fila=None, status=200, pregunta=None, firma="", imposible=None):
     fecha, minutos = _fecha_minutos(valores)
     opciones = opciones_de(db, atleta, hora.hoy_de(request.app.state.reloj, crudo_de(db, atleta)))(fecha, minutos) if fecha and minutos else []
     tipo = valores.get("tipo") or "correr"
     grupo = tipo if tipo in PRINCIPALES else "otra"
     return render(request, "actividad_form.html", status=status, atleta=atleta, pref=prefijo(usuario, atleta),
-                  v=valores, errores=errores or {}, fila=fila, pregunta=pregunta, firma=firma, grupo=grupo, otro=tipo if tipo in OTROS else "otra",
+                  v=valores, errores=errores or {}, fila=fila, pregunta=pregunta, firma=firma, imposible=imposible, grupo=grupo, otro=tipo if tipo in OTROS else "otra",
                   principales=PRINCIPALES, otros=OTROS, unidades=_tipos(), opciones=opciones,
                   ritmo=manual.ritmo(fila) if fila else None,
                   unidad_ritmo=manual.unidad_ritmo(fila.tipo) if fila else "km")
@@ -82,7 +84,11 @@ def guardar(request, form, usuario, db, atleta_id, actividad_id=None):
     datos, errores = manual.validar(campos, hoy, opciones_de(db, atleta, hoy))
     if errores:
         return pantalla(request, db, usuario, atleta, campos, errores, fila, status=400)
-    pregunta = manual.sospechosa(datos)
+    unidades = unidades_mod.normalize(atleta.unidades)
+    alto = manual.imposible(datos, unidades)   # hard stop: cannot be confirmed
+    if alto:
+        return pantalla(request, db, usuario, atleta, campos, fila=fila, status=400, imposible=alto)
+    pregunta = manual.sospechosa(datos, unidades)
     if pregunta and campos.get("confirmar") != manual.firma_confirmacion(datos):   # «¿Seguro?»: once, tied to these exact values
         return pantalla(request, db, usuario, atleta, campos, fila=fila, pregunta=pregunta, firma=manual.firma_confirmacion(datos))
     nueva = fila is None

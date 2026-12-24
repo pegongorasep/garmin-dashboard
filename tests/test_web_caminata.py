@@ -82,32 +82,32 @@ def test_csrf_falla(web_ctx):
     assert r.status_code == 403 and filas(web_ctx, uid) == []
 
 
-def test_implausible_walk_asks_once_and_saves_only_on_confirmation(web_ctx):
-    """J: 52 km in 62 min (1:12 per km) is not saved silently: «¿Seguro? Son 52 km en 62 min», then saves with the confirmation."""
+def test_impossible_walk_is_refused_naming_the_pace_and_unusual_asks_once(web_ctx):
+    """J: 52 km in 62 min (1:12 per km) is a hard stop with the pace named, values kept, no confirm; 10 km in 37:30 (3:45/km) asks once."""
     uid, cl = listo(web_ctx)
     r = enviar(cl, dia="hoy", km="52", h="1", min="2")
-    assert r.status_code == 200 and "¿Seguro? Son 52 km en 62 min." in r.text and "Sí, guardar así" in r.text
+    assert r.status_code == 400 and "52 km en 1 h 02 min serían 1:12 por km. Revisa los kilómetros o el tiempo." in r.text
+    assert 'name="confirmar"' not in r.text and 'value="52"' in r.text and filas(web_ctx, uid) == []
+    r = enviar(cl, dia="hoy", km="10", h="0", min="38")   # 3:48/km: unusual
+    assert r.status_code == 200 and "Eso sería 3:48 por km caminando. ¿Seguro?" in r.text and "Sí, guardar así" in r.text
     assert filas(web_ctx, uid) == []
     firma = re.search(r'name="confirmar" value="([^"]+)"', r.text).group(1)
-    r = enviar(cl, dia="hoy", km="52", h="1", min="2", confirmar=firma)
-    assert r.status_code == 303 and len(filas(web_ctx, uid)) == 1
-    # the confirmation is tied to the values: changing them asks again
-    r = enviar(cl, dia="hoy", km="53", h="1", min="2", confirmar=firma)
-    assert r.status_code == 200 and "¿Seguro? Son 53 km" in r.text
-    # a normal walk is not asked
-    assert enviar(cl, dia="hoy", km="3.2", h="0", min="40").status_code == 303
+    assert enviar(cl, dia="hoy", km="10", h="0", min="38", confirmar=firma).status_code == 303 and len(filas(web_ctx, uid)) == 1
+    r = enviar(cl, dia="hoy", km="11", h="0", min="42", confirmar=firma)   # the confirmation is tied to the values
+    assert r.status_code == 200 and "¿Seguro?" in r.text
+    assert enviar(cl, dia="hoy", km="3.2", h="0", min="40").status_code == 303   # a normal walk is not asked
 
 
 def test_editing_a_walk_corrects_it_in_place_without_a_duplicate(web_ctx):
-    """J: after correcting 52 → 5.2 there is exactly one walk (the edit updates the row; it does not add one)."""
+    """J: a walk is edited in place (same row, no duplicate) and the edit refuses an impossible pace."""
     uid, cl = listo(web_ctx)
-    r = enviar(cl, dia="hoy", km="52", h="1", min="2")
-    firma = re.search(r'name="confirmar" value="([^"]+)"', r.text).group(1)
-    enviar(cl, dia="hoy", km="52", h="1", min="2", confirmar=firma)
+    enviar(cl, dia="hoy", km="5", h="1", min="2")
     with web_ctx.sesiones() as db:
         fila_id = manual.de_persona(db, uid)[0].id
     r = cl.get(f"/actividad/{fila_id}")
     assert r.status_code == 200
+    r = cl.post(f"/actividad/{fila_id}", data={"csrf": csrf_de(r.text), "tipo": "caminar", "fecha": "2026-11-25", "distancia": "52", "tiempo": "1:02:00"})
+    assert r.status_code == 400 and "serían 1:12 por km" in r.text
     r = cl.post(f"/actividad/{fila_id}", data={"csrf": csrf_de(r.text), "tipo": "caminar", "fecha": "2026-11-25", "distancia": "5.2", "tiempo": "1:02:00"})
     assert r.status_code == 303
     assert filas(web_ctx, uid) == [("caminar", HOY, 5200, 3720)]

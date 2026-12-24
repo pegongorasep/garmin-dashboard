@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from dashboard.construir import comun
 from dashboard.metricas import semana as mt_semana
 from dashboard import plan_i18n
+from dashboard import unidades as unidades_mod
 
 from .modelos import ActividadManual
 
@@ -59,20 +60,52 @@ def _tiempo(texto) -> int | None:
     return s
 
 
-# Plausibility (decided in Python, one place): faster than these paces (s/km), or longer than MAX_KM_SOSPECHOSO, asks «¿Seguro?» once.
+# Plausibility (decided in Python, one place). Two levels, both only for activities typed by a person (never the apps/watch):
+#  - IMPOSSIBLE (hard stop, cannot be confirmed): faster than RITMO_IMPOSIBLE_S_KM, or longer than MAX_KM_IMPOSIBLE
+#    (a duration over 24 h is already rejected by MAX_DURACION_S in `validar`).
+#  - UNUSUAL (asks «¿Seguro?» once): faster than RITMO_MIN_S_KM, or longer than MAX_KM_SOSPECHOSO.
+# Paces are in seconds per km. Slow paces are never blocked.
+RITMO_IMPOSIBLE_S_KM = {"caminar": 210, "senderismo": 210, "correr": 150}   # walking/hiking faster than 3:30/km, running faster than 2:30/km
 RITMO_MIN_S_KM = {"caminar": 240, "senderismo": 240, "correr": 150}   # walking faster than 4:00/km, running faster than 2:30/km
+MAX_KM_IMPOSIBLE = 300
 MAX_KM_SOSPECHOSO = 100
+_CON_RITMO = ("correr", "caminar", "senderismo", "bicicleta", "otra")
 
 
-def sospechosa(datos: dict) -> dict | None:
-    """{km, min} if the saved-to-be activity looks like a typo (too fast for walking or running, or over 100 km); None if it looks fine."""
-    metros, segundos = datos.get("distancia_m"), datos.get("duracion_s")
-    if datos.get("tipo") not in ("correr", "caminar", "senderismo", "bicicleta", "otra") or not metros or not segundos:
+def _resumen(datos: dict, unidades) -> dict:
+    """What the plausibility messages say: distance in the person's unit, time as «1 h 02 min», and the pace per km or per mile."""
+    km = datos["distancia_m"] / 1000
+    s = datos["duracion_s"]
+    mins = round(s / 60)
+    tiempo = f"{mins // 60} h {mins % 60:02d} min" if mins >= 60 else f"{mins} min"
+    ritmo_s = round(unidades_mod.pace(s / km, unidades))
+    return {"km": f"{unidades_mod.distance(km, unidades, 1):.1f}".rstrip("0").rstrip("."), "min": mins, "tiempo": tiempo,
+            "ritmo": f"{ritmo_s // 60}:{ritmo_s % 60:02d}", "unidad": unidades_mod.label(unidades), "tipo": datos["tipo"]}
+
+
+def _revisable(datos: dict) -> bool:
+    return datos.get("tipo") in _CON_RITMO and bool(datos.get("distancia_m")) and bool(datos.get("duracion_s"))
+
+
+def imposible(datos: dict, unidades="km") -> dict | None:
+    """Summary dict if the values cannot be real (hard stop; the form comes back with the pace named); None otherwise."""
+    if not _revisable(datos):
         return None
-    km = metros / 1000
+    km = datos["distancia_m"] / 1000
+    limite = RITMO_IMPOSIBLE_S_KM.get(datos["tipo"])
+    if km > MAX_KM_IMPOSIBLE or (limite and datos["duracion_s"] / km < limite):
+        return _resumen(datos, unidades)
+    return None
+
+
+def sospechosa(datos: dict, unidades="km") -> dict | None:
+    """Summary dict if the values look like a typo (too fast for walking or running, or over 100 km); None if they look fine."""
+    if not _revisable(datos):
+        return None
+    km = datos["distancia_m"] / 1000
     limite = RITMO_MIN_S_KM.get(datos["tipo"])
-    if km > MAX_KM_SOSPECHOSO or (limite and segundos / km < limite):
-        return {"km": f"{km:.1f}".rstrip("0").rstrip("."), "min": round(segundos / 60)}
+    if km > MAX_KM_SOSPECHOSO or (limite and datos["duracion_s"] / km < limite):
+        return _resumen(datos, unidades)
     return None
 
 

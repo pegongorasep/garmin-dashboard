@@ -6,7 +6,8 @@
 {% set dia = v.get('dia') if v.get('dia') in ['hoy', 'ayer', 'otro'] else 'hoy' %}
 <h1 class="pag-t">{{ t("web.caminata.titulo") }}</h1>
 {% if errores %}{% call aviso("bad", rol="alert") %}{{ t("web.manual.revisa") }}{% endcall %}{% endif %}
-{% if pregunta %}{% call aviso("warn", rol="alert") %}{{ t("web.manual.seguro", km=pregunta.km, min=pregunta.min) }}{% endcall %}{% endif %}
+{% if imposible %}{% call aviso("bad", rol="alert") %}{{ t("web.manual.imposible", km=imposible.km, dist=imposible.unidad, tiempo=imposible.tiempo, ritmo=imposible.ritmo, unidad=imposible.unidad) }}{% endcall %}{% endif %}
+{% if pregunta %}{% call aviso("warn", rol="alert") %}{{ t("web.manual.seguro", km=pregunta.km, dist=pregunta.unidad, min=pregunta.min, ritmo=pregunta.ritmo, unidad=pregunta.unidad, como=t("web.manual.como." ~ pregunta.tipo)) }}{% endcall %}{% endif %}
 <form class="pila cam-form" method="post" action="/caminata/nueva" data-un-envio>
   <input type="hidden" name="csrf" value="{{ csrf }}">
   {% if pregunta %}<input type="hidden" name="confirmar" value="{{ firma }}">{% endif %}
