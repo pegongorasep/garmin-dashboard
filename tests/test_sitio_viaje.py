@@ -1140,6 +1140,19 @@ console.log(JSON.stringify({ antes, a_medias, pausa, vistos: [...vistos], fin: [
     assert {"corre", "gana", "quieto"} <= set(r["posturas"]) and r["queda"] == [0, False]
 
 
+@con_node
+def test_hoy_with_headline_the_figures_stay_static_while_the_monito_runs():
+    # the headline («te faltan 2.5 km») is static text: the footer must never count up a second, different «faltan» or «x de y km»
+    r = _tarjeta_hoy("""
+guardado["viaje-hoy-7-progreso"] = "12";
+const el = tarjeta(), seen = new Set(), todo = () => [".vr-t", ".vr-falta", ".vr-km"].map((q) => el.partes[q].textContent).join("|");
+VIAJE_HOY.pintar(el, { ...viaje(23), titular: { etiqueta: "x" } }, 7);
+ve(1); avanza(10000, () => { seen.add(todo()); return null; });
+console.log(JSON.stringify({ seen: [...seen], fin: todo() }));
+""")
+    assert r["seen"] == ["titulo|falta|km"] and r["fin"] == "titulo|falta|km"
+
+
 # Tarjeta de grupo SIN monitos (Viajes): el mapa chico crece, los monitos corren y cae la cosa nueva. Se amplía el DOM mínimo con lo que eso toca.
 SIN_MONITOS = """
 const _clases = () => { const c = clases(); c.contains = (x) => c.s.has(x); return c; };

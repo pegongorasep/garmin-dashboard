@@ -130,10 +130,14 @@ const VIAJE_HOY = (() => {
     function pinta(k, ms, corre, fiesta, letrero) {
       ultimo = [k, ms, corre, fiesta, letrero];
       const llego = k >= v.total, quieto = !corre && !fiesta && k === v.km;
-      titulo.textContent = quieto ? finales[0] : tituloDe(v, llego);
+      // with Python's headline («te faltan 2.5 km») on the card the texts stay as Python wrote them: the motion lives in the monito and the line,
+      // never in a counting «faltan» or «x de y km» that would contradict the headline
+      const estatico = !!v.titular;
+      titulo.textContent = quieto || estatico ? finales[0] : tituloDe(v, llego);
       const sigue = v.lugares.find((s) => s.km > k);
-      falta.textContent = letrero || (quieto ? finales[1] : sigue ? T("sitio.viaje.hoy_falta", { n: num(sigue.km - k), lugar: sigue.nombre }) : "");
-      kms.textContent = quieto ? finales[2] : T("sitio.viaje.hoy_km", { km: num(k), total: fmt(v.total, 0) });
+      falta.textContent = estatico ? finales[1]
+        : letrero || (quieto ? finales[1] : sigue ? T("sitio.viaje.hoy_falta", { n: num(sigue.km - k), lugar: sigue.nombre }) : "");
+      kms.textContent = quieto || estatico ? finales[2] : T("sitio.viaje.hoy_km", { km: num(k), total: fmt(v.total, 0) });
       if (!corredor) return;
       const xk = corredor.x(k);
       hecho.setAttribute("x2", xk);

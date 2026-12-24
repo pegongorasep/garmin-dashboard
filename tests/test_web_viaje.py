@@ -1056,3 +1056,19 @@ def test_pasaporte_por_ganar_marca_lo_que_va_en_camino(web_ctx):
     elegir(cl, "izamal")
     sellos = {x["ruta"]: x for x in cl.get("/api/viaje").json()["pasaporte"]["hojas"][0]["sellos"]}
     assert sellos["izamal"]["por_ganar"] is True and sellos["chichen"]["por_ganar"] is False
+
+
+def test_next_place_distance_uses_the_same_rounding_as_the_headline_for_trip_and_group():
+    """«Faltan 1.6 km» on the trip page and the group page must match the headline (one decimal, no ceil to 2)."""
+    from types import SimpleNamespace
+
+    from web import viaje as web_viaje
+
+    request = SimpleNamespace(state=SimpleNamespace(idioma="es"))
+    pais = {"nombre": "México", "inicio": {"nombre": "Mérida"}}
+    ruta = {"km": 10, "nombre": "Ruta"}
+    for g, texto in ((False, "Te faltan 1.6 km para Izamal."), (True, "Les faltan 1.6 km para Izamal.")):
+        out = web_viaje.textos_viaje(request, pais=pais, ruta=ruta, pv=pais, rv=ruta, av={"km": 3.4, "faltan": 6.6}, estado="en_camino",
+                                     sentido="ida", ritmo=0, siguiente={"nombre": "Izamal", "faltan": 1.6}, previa=False, mirando=False, g=g,
+                                     ritmo_llego="", ritmo_previa="", ritmo_empezar="")
+        assert out["siguiente"] == texto

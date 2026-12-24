@@ -1,7 +1,6 @@
 """Tu viaje (V2): `GET /api/viaje`, `POST /api/viaje/elegir` y `POST /api/viaje/abandonar`. Solo la propia persona: no hay ruta `/a/<id>/...` (ni el coach ni el grupo
 lo ven). La respuesta sale de una lista blanca de claves y nunca trae actividades, fechas de corridas ni ids (el único es el de la
 dirección de tu propia foto, `foto`, la cara del corredor); Python decide estado y textos."""
-import math
 from datetime import date, timedelta
 
 from fastapi import APIRouter, Depends, Request
@@ -366,7 +365,7 @@ def textos_viaje(request: Request, *, pais: dict, ruta: dict | None, pv: dict, r
         textos["resumen"] = _t(request, "viaje.resumen", km=_num(av["km"]), total=_num(rv["km"]))
         if estado == "en_camino":
             if siguiente:
-                textos["siguiente"] = _t(request, c + "faltan_para", km=_num(max(1, math.ceil(siguiente["faltan"]))), lugar=siguiente["nombre"])
+                textos["siguiente"] = _t(request, c + "faltan_para", km=_num(max(0.1, round(siguiente["faltan"], 1))), lugar=siguiente["nombre"])
             dur = _duracion(request, av["faltan"], ritmo)
             textos["ritmo"] = _t(request, c + "ritmo", dur=dur) if dur else ""
             textos["mapa_alt"] = _t(request, c + "mapa_alt_camino", pais=pais["nombre"], inicio=pv["inicio"]["nombre"], ruta=rv["nombre"],
