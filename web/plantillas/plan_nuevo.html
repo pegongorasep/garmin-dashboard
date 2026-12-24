@@ -110,5 +110,5 @@
 <script type="application/json" id="pn-datos">{{ prev|tojson }}</script>
 {% endif %}
 {% endblock %}
-{% block scripts %}{% if paso == 3 %}{% for f in ("base", "iconos", "charts", "componentes", "componentes_nav", "componentes_datos", "componentes_grupo", "componentes_chat", "app", "vista_semanas", "vista_comun", "vista_plan", "vista_progreso", "vista_grupo", "vista_chat", "vista_feed", "vistas") %}<script src="{{ ('/' ~ f ~ '.js')|est }}"></script>
+{% block scripts %}{% if paso == 3 %}{% for f in ("base", "iconos", "charts", "componentes", "componentes_nav", "componentes_datos", "componentes_grupo", "componentes_chat", "app", "vista_semanas", "vista_comun", "vista_plan", "vista_progreso", "vista_grupo", "vista_chat", "vista_feed", "vista_viajes", "vistas") %}<script src="{{ ('/' ~ f ~ '.js')|est }}"></script>
 {% endfor %}<script src="{{ '/estaticos/plan_nuevo.js'|est }}"></script>{% endif %}{% endblock %}

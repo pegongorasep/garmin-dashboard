@@ -504,6 +504,14 @@ def test_recomendacion_siempre_visible_y_aviso_desde_15(web_ctx):
     assert d25["clase"] == "warn" and "no pasar de +20 %" in d25["texto"]
 
 
+def test_preview_page_loads_vista_viajes_before_vistas(web_ctx):
+    """vistas.js calls conViajes() at load time: the preview page must load vista_viajes.js (which defines it) first."""
+    uid, cl = nueva(web_ctx)
+    t = vista(cl, "base", frecuencia_actual="3", corrida_larga="40").text
+    scripts = re.findall(r'<script src="/([\w]+)\.js', t)
+    assert "vista_viajes" in scripts and scripts.index("vista_viajes") < scripts.index("vistas")
+
+
 def test_vista_previa_orden_y_plan_completo(web_ctx):
     uid, cl = nueva(web_ctx)
     r = vista(cl, "base", frecuencia_actual="3", corrida_larga="40")
