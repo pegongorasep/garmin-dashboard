@@ -125,7 +125,11 @@ def assign_sessions(week: dict, runs: list, config: dict) -> list:
     calidad = next((s for s in sesiones_libres if s.get("tipo") == "calidad"), None)
     elegida = None
     if larga:
-        candidatas = [r for r in runs if r["minutos"] + 0.5 >= config["done_ratio"] * larga["minutes"]]
+        # Una corrida del tamaño de una fácil no es la Larga mientras quede una fácil por llenar: la primera corrida suave de la semana
+        # (aún sin cerrar) toma su fácil. Es Larga si alcanza el umbral Y pasa por `larga_sobre_facil` (1.2) × la fácil más larga.
+        faciles_min = [s["minutes"] for s in sesiones_libres if s is not larga and s.get("tipo") not in ("calidad", "prueba")]
+        piso = max(faciles_min) * config.get("larga_sobre_facil", 1.2) if faciles_min else 0
+        candidatas = [r for r in runs if r["minutos"] + 0.5 >= config["done_ratio"] * larga["minutes"] and r["minutos"] >= piso]
         elegida = max(candidatas, key=lambda r: r["minutos"], default=None)
     resto = [r for r in runs if r is not elegida]
     # La calidad es la primera corrida (no Larga) con >= 50 % de los minutos objetivo en Z3 o más.

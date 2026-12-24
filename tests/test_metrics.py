@@ -1167,3 +1167,28 @@ def test_pedir_nacimiento_only_without_any_max():
     assert m_zonas.pedir_nacimiento({"edad": 30}, None, None, None) is False
     assert m_zonas.pedir_nacimiento({"fc_max_escrita": 180}, None, None, None) is False
     assert m_zonas.pedir_nacimiento({}, 185, None, None) is False
+
+
+# Simulation (Dani): a plan of Z2 #1, quality and Larga; an easy run on the day of Z2 #1 must not show up as «Larga»
+WEEK_ZQL = {"sessions": [sesion("z2a", "z2", "Z2 #1", 40, 30),
+                         {**sesion("cal", "calidad", "Fartlek", 35, 25), "objetivo": {"minutos": 10}},
+                         sesion("larga", "larga", "Larga", 60, 45)]}
+
+
+def estados_zql(runs):
+    return [(s["id"], s["estado"], s["fecha"]) for s in m_semana.assign_sessions(WEEK_ZQL, runs, CFG)]
+
+
+def test_assign_primera_corrida_suave_toma_la_facil_no_la_larga():
+    lun = "2026-11-16"
+    assert estados_zql([corr(lun, 43)]) == [("z2a", "hecha", lun), ("cal", "pendiente", None), ("larga", "pendiente", None)]
+
+
+def test_assign_semana_de_dani_al_cierre():
+    lun, mie, jue = "2026-11-16", "2026-11-18", "2026-11-19"
+    r = estados_zql([corr(lun, 43), corr(mie, 43), corr(jue, 38), corr(SAB, 75)])
+    assert r == [("z2a", "hecha", lun), ("cal", "pendiente", None), ("larga", "hecha", SAB)]
+
+
+def test_assign_larga_clara_primero_sigue_siendo_larga():
+    assert estados_zql([corr(SAB, 62)])[2][1] == "hecha" and estados_zql([corr(SAB, 62)])[0][1] == "pendiente"

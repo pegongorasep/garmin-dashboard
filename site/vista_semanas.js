@@ -269,11 +269,12 @@ function filaCorrida(estado, titulo, c, extra = {}) {
 const filaHecha = (e) => filaCorrida(estadoSesion(e), `${e.name} · ${e.fecha ? fechaCorta(e.fecha) : ""}`, e.corrida);
 
 function filaExtra(x) {
-  return filaCorrida({ clase: "nd", simbolo: "+", texto: T("sitio.extra"), etiqueta: T("sitio.extra_e") }, T("sitio.extra_f", { f: fechaCorta(x.fecha) }), x);
+  const texto = T(x.carrera ? "sitio.dia.carrera" : "sitio.extra");
+  return filaCorrida({ clase: "nd", simbolo: "+", texto, etiqueta: T("sitio.extra_e") }, T("sitio.extra_f", { f: fechaCorta(x.fecha) }), x);
 }
 
 function filaNoHecha(e, s) {
-  return DS.filaSesion({ nombre: e.name, sub: s ? T("sitio.min_n", { n: s.minutes }) : null, estado: { clase: "nd", simbolo: "✗", texto: T("sitio.nohecha"), etiqueta: T("sitio.nohecha_e") } });
+  return DS.filaSesion({ nombre: e.name, sub: e.nota || (s ? T("sitio.min_n", { n: s.minutes }) : null), estado: { clase: "nd", simbolo: "✗", texto: T("sitio.nohecha"), etiqueta: T("sitio.nohecha_e") } });
 }
 
 /** Hoy con selector de versión (normal / suave / descanso). Solo pinta: Python manda `opciones` y `recomendada`.

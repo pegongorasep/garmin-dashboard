@@ -285,6 +285,10 @@ def normalizar_config(crudo: dict) -> dict:
     tol = umbrales.get("tolerancia_facil_min")
     if isinstance(tol, bool) or not isinstance(tol, (int, float)) or tol < 0:   # valor raro -> el default
         umbrales["tolerancia_facil_min"] = defaults["umbrales"]["tolerancia_facil_min"]
+    for clave in ("larga_sobre_facil",):   # multiplicadores nuevos: un valor raro cae al default
+        v = umbrales.get(clave)
+        if isinstance(v, bool) or not isinstance(v, (int, float)) or v < 1:
+            umbrales[clave] = defaults["umbrales"][clave]
     desde = perfil.get("fc_max_correa_desde")
     return {
         "sin_plan": bool(cfg.get("sin_plan", defaults.get("sin_plan", False))),   # sin plan: el sitio muestra «tu semana»

@@ -196,8 +196,10 @@ def dia_de_semana(d: date, hoy: date, runs: list, sesiones: list, data: dict, co
     if del_dia:
         a = max(del_dia, key=lambda a: a["duration"])
         e = next((e for e in sesiones if e["fecha"] == d.isoformat() and e["minutos"] == a["duration"] / 60), None)
-        corrida = {"minutos": r1(a["duration"] / 60), "sesion_nombre": e["name"] if e else tt("motor.extra"),
-                   "estado": e["estado"] if e else "extra", "carrera": mt_comun.carrera_de(a)}
+        carrera = mt_comun.carrera_de(a)
+        nombre = e["name"] if e else tt("motor.carrera") if carrera else tt("motor.extra")   # la carrera objetivo nunca es «Extra»
+        corrida = {"minutos": r1(a["duration"] / 60), "sesion_nombre": nombre,
+                   "estado": e["estado"] if e else ("hecha" if carrera else "extra"), "carrera": carrera}
         corrida["icono"] = "medalla" if corrida["carrera"] else "correr"
     otras = otras_del_dia(d, data, config)
     return {"fecha": d.isoformat(), "dia_semana": i18n.csv("motor.dias_cortos")[d.weekday()],
@@ -273,6 +275,9 @@ def build_semana(ini: date, hoy: date, data: dict, config: dict, plan: dict) -> 
                  "minutos": e["minutos"], "corrida": corrida_de_sesion(e, semana, data, config)} for e in estado]
     runs = sorted((a for a in data["activities"] if mt_comun.classify(a, config) == "run" and ini <= mt_comun.day_of(a) <= hasta),
                   key=lambda a: a["startTimeLocal"])
+    for s in sesiones:   # una calidad que no se hizo con corridas en la semana: por qué (texto decidido aquí, el sitio solo lo pinta)
+        if s["estado"] == "no_hecha" and s.get("tipo") == "calidad" and runs:
+            s["nota"] = tt("motor.nota.calidad_suaves")
     sin_asignar = [(e["fecha"], e["minutos"]) for e in estado if e["fecha"]]
     extras = []
     for a in runs:

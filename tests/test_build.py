@@ -1290,3 +1290,18 @@ def test_week_summary_counts_walks_and_runs():
     assert _week_summary(["walking", "walking"], "en")["cuenta"] == "2 walks"
     assert _week_summary(["running", "walking"], "en")["cuenta"] == "1 run and 1 walk"
     assert _week_summary([])["cuenta"] is None
+
+
+def test_calidad_no_hecha_explica_por_que_y_la_carrera_no_es_extra():
+    import copy
+    plan = copy.deepcopy(build.load(ROOT / "plan" / "plan.example.json"))
+    plan["weeks"][0]["sessions"][1] = {**plan["weeks"][0]["sessions"][1], "tipo": "calidad", "objetivo": {"minutos": 10}}
+    ini = date(2026, 10, 26)
+    data = fixture()
+    data["activities"] = [_act(901, "2026-10-26", "running", 22), _act(902, "2026-10-28", "running", 22),
+                          {**_act(903, "2026-11-01", "running", 42), "carrera": True}]
+    s = build.build_semana(ini, date(2026, 11, 3), data, CONFIG_FIXTURE, plan)
+    cal = next(e for e in s["sesiones"] if e["tipo"] == "calidad")
+    assert cal["estado"] == "no_hecha" and cal["nota"] == "Tus corridas fueron suaves; la de calidad pide tramos rápidos"
+    dia = next(d for d in s["dias"] if d["fecha"] == "2026-11-01")
+    assert dia["corrida"]["sesion_nombre"] != "Extra" and dia["corrida"]["carrera"] is True
