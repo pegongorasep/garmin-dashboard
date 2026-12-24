@@ -159,7 +159,8 @@ function lineaPendiente() {
   const p = ui().pendiente;
   if (!p || !p.texto || !p.href) return null;
   const texto = h("span", { class: "pendiente-t" }, p.texto);
-  return h("a", { class: "pendiente ancha", href: p.href }, texto, h("span", { "aria-hidden": "true" }, "›"));
+  const clase = p.tipo === "mascota" ? "pendiente ancha premio" : "pendiente ancha";
+  return h("a", { class: clase, href: p.href }, texto, h("span", { "aria-hidden": "true" }, "›"));
 }
 
 /** Aviso que se puede dar por «Entendido» (solo en tu propia cuenta de la web). Python da `ui.avisos[id]` = huella de lo que dice;
