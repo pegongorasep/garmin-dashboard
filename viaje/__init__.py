@@ -282,6 +282,7 @@ def validar(crudo: dict, pais: str) -> dict:
     out = {"pais": pais, "nombre": str(crudo.get("nombre") or pais), "corto": str(crudo.get("corto") or crudo.get("nombre") or pais),
            "nombre_en": str(crudo.get("nombre_en") or ""), "corto_en": str(crudo.get("corto_en") or ""),
            "variante": str(crudo.get("variante") or ""), "variante_en": str(crudo.get("variante_en") or ""),
+           "emblema": str(crudo.get("emblema") or ""),   # what the gold stamp of the zone draws next to the trophy (`site/viaje_sellos.js`)
            "inicio": {"id": _id_lugar(ini[0], f"{pais}.inicio"), "nombre": str(ini[1]), "nombre_en": str(ini[5]) if len(ini) == 6 and ini[5] else "",
                       "lon": float(ini[2]), "lat": float(ini[3]), "dibujo": str(ini[4])},
            "costa": [[float(x), float(y)] for x, y in crudo.get("costa") or []],

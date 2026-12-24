@@ -8,73 +8,300 @@ const VIAJE_PASAPORTE = (() => {
   const MONO = [28, 55, 42, 75, 62, 14, 50, 88]
     .map((q, i) => `--viaje-i${i + 1}:color-mix(in srgb,currentColor ${q}%,transparent)`).join(";");
   let sid = 0;
-  // el nombre en renglones de 13 letras como máximo
-  const lineas = (t) => {
-    const lines = [""];
-    t.toUpperCase().split(" ").forEach((word) => {
-      const last = lines[lines.length - 1];
-      if ((last + " " + word).length > 13 && last) lines.push(word);
-      else lines[lines.length - 1] = (last + " " + word).trim();
+  // ── the stamps (docs/PLAN_PULIDO_UX.md F5): a paper disc, its ink by level (Python: `tinta`), the place as a small coloured scene,
+  //    an ornament that grows with the level, the name on an arc, the date, running/walking and level badges, and the group's faces ──
+  const LAGUNA = ["{laguna-1}", "{laguna-2}", "{ola-4}", "{laguna-4}", "{laguna-5}", "{laguna-6}", "{laguna-7}"];
+  const TULIPAN = ["{rojo}", "{sol}", "{rosa}"];
+  const RAYOS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) =>
+    `<path d="M0-31V-25" stroke="{sol}" stroke-width="2" stroke-linecap="round" transform="rotate(${-81 + i * 18})"/>`).join("");
+const SOL = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}" fill="{sol}"/>`;
+const OLAS = (y, c) => `<path d="M-30 ${y}q5-4 10 0t10 0t10 0t10 0t10 0t10 0V${y + 14}H-30Z" fill="${c}"/>`;
+const D = {
+  faro: () => `${SOL(18,-16,6)}<path d="M2-14L26-22V-8Z" fill="{luz}" opacity=".8"/>${OLAS(14,"{ola-1}")}${OLAS(19,"{ola-2}")}
+    <path d="M-10 16L-7-14H3L6 16Z" fill="{blanco}" stroke="{gris}" stroke-width="1"/>
+    <path d="M-8-6H4L4.8 1H-8.8Z" fill="{rojo}"/><path d="M-9.4 8H5.4L6 14H-10Z" fill="{rojo}"/>
+    <rect x="-8" y="-20" width="12" height="6" fill="{amarillo}" stroke="{gris}" stroke-width="1"/>
+    <path d="M-10-20L-2-27L6-20Z" fill="{rojo}"/>
+    <path d="M-24-10q3-3 6 0M-18-16q3-3 6 0" fill="none" stroke="{gris-2}" stroke-width="1.2" stroke-linecap="round"/>`,
+  convento: () => `${SOL(-20,-18,5)}<rect x="-28" y="6" width="56" height="12" fill="{arena}"/>
+    <rect x="-24" y="-4" width="48" height="12" fill="{amarillo}"/>
+    ${[-20,-10,0,10].map((x)=>`<path d="M${x} 8V1a4 4 0 0 1 8 0V8Z" fill="{crema}"/>`).join("")}
+    <rect x="-7" y="-18" width="14" height="14" fill="{amarillo}"/><path d="M-9-18L0-27L9-18Z" fill="{amarillo-os}"/>
+    <path d="M0-27V-32M-2.5-30H2.5" stroke="{cafe}" stroke-width="1.4"/>
+    <circle cx="0" cy="-11" r="3" fill="{crema}"/><path d="M-28 18H28" stroke="{oro-2}" stroke-width="1.5"/>
+    <path d="M-3 18V11a3 3 0 0 1 6 0V18Z" fill="{cafe}"/>`,
+  piramide: () => `${SOL(19,-18,6)}<path d="M-30 18H30" stroke="{pasto}" stroke-width="5"/>
+    ${[0,1,2,3,4,5].map((i)=>`<rect x="${-25+i*4}" y="${11-i*5}" width="${50-i*8}" height="5"
+    fill="${i%2?"{piedra-claro}":"{piedra}"}"/>`).join("")}
+    <rect x="-6" y="-21" width="12" height="7" fill="{piedra-3}"/><rect x="-2" y="-19" width="4" height="5" fill="{cafe-os2}"/>
+    <path d="M-4 16L-2-14H2L4 16Z" fill="{piedra-2}"/>${[-10,-5,0,5,10].map((y)=>`<path d="M${-3.6 + y*0.03} ${y}H${3.6 -
+    y*0.03}" stroke="{piedra-os}" stroke-width=".8"/>`).join("")}
+    <path d="M-27-14q4-4 8 0q4-3 6 1H-27Z" fill="{blanco}" opacity=".9"/>`,
+  muralla: () => `${OLAS(12,"{ola-1}")}${OLAS(17,"{ola-2}")}${SOL(-20,-18,5)}
+    <path d="M-26 12V-4h5v4h5v-4h5v4h5v-4h5v4h5v-4h5v4h5v-4h5v4h5v12Z" fill="{muralla}" stroke="{cafe}" stroke-width="1"/>
+    <path d="M10 12V-14h4v3h4v-3h4v26Z" fill="{muralla-2}" stroke="{cafe}" stroke-width="1"/>
+    <path d="M16-14V-26L25-22L16-19" fill="{rojo}" stroke="{rojo-os}" stroke-width=".6"/>
+    <path d="M-5 12V4a4 4 0 0 1 8 0v8Z" fill="{cafe-os}"/><rect x="-20" y="2" width="9" height="3" rx="1.5" fill="{gris}"/>
+    <circle cx="-18" cy="7" r="2.6" fill="{cafe-os}"/>`,
+  palmera: () => `${SOL(-16,-14,8)}${OLAS(8,"{ola-3}")}${OLAS(13,"{ola-4}")}<path d="M-30 18Q-6 8 30 18Z" fill="{playa}"/>
+    <path d="M8 16Q5 0 11-12" fill="none" stroke="{cafe}" stroke-width="3.4" stroke-linecap="round"/>
+    <path d="M11-12Q0-22-9-13M11-12Q3-26 9-28M11-12Q22-26 28-16M11-12Q24-12 26-3M11-12Q2-10-2-2" fill="none" stroke="{hoja}"
+    stroke-width="3.4" stroke-linecap="round"/>
+    <circle cx="10" cy="-10" r="2" fill="{cafe-os}"/><circle cx="13" cy="-9" r="2" fill="{cafe-os}"/>
+    <path d="M-20 14L-12 2" stroke="{cafe-os}" stroke-width="1.2"/><path d="M-22 4Q-12-6-2 4Z" fill="{rojo}"/>
+    <path d="M-17 4Q-12-4-7 4" fill="{blanco}"/>`,
+  laguna: () => `<path d="M-30-10Q-10-22 30-12V-2H-30Z" fill="{pasto-claro}"/>${LAGUNA.map((c, i) =>
+    `<path d="M-30 ${-4 + i * 3.2}q10-3 20 0t20 0t20 0V${-0.8 + i * 3.2}H-30Z" fill="${c}"/>`
+    + `<rect x="-30" y="${-2.4 + i * 3.2}" width="60" height="3.4" fill="${c}"/>`).join("")}
+    <path d="M-30 18Q0 12 30 18Z" fill="{playa}"/>
+    <path d="M-4 16V4H14V16M-4 8H14" fill="none" stroke="{cafe-os}" stroke-width="2"/>
+    <path d="M-22 14Q-24-4-19-14" fill="none" stroke="{cafe}" stroke-width="2.6" stroke-linecap="round"/>
+    <path d="M-19-14Q-28-18-32-10M-19-14Q-22-24-15-25M-19-14Q-10-20-6-12" fill="none" stroke="{hoja}" stroke-width="2.8"
+    stroke-linecap="round"/>${SOL(20,-18,5)}`,
+  peninsula: () => `<rect x="-30" y="-26" width="60" height="50" rx="6" fill="{mapa-mar}"/>
+    <path d="M-22 18L-20-2Q-18-16-2-20Q16-22 22-10Q25 0 20 16Q8 10-4 18Q-14 22-22 18Z" fill="{mapa-tierra}" stroke="{pasto}"
+    stroke-width="1.2"/>
+    <path d="M-8-14Q6-18 16-8Q20 2 14 10Q2 8-6 12Q-16 12-15 0Q-14-10-8-14Z" fill="none" stroke="{rojo}" stroke-width="2"
+    stroke-dasharray="3 2.4" stroke-linecap="round"/>
+    ${[[-8,-14],[16,-8],[14,10],[-6,12],[-15,0]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="2.2" fill="{blanco}"
+    stroke="{rojo}" stroke-width="1.2"/>`).join("")}
+    <path d="M0-9L2.6-2.6L9-2L4 2.2L5.6 9L0 5.4L-5.6 9L-4 2.2L-9-2L-2.6-2.6Z" fill="{sol}" stroke="{oro-sombra}"
+    stroke-width=".8"/>
+    <g transform="translate(22 -19)"><circle r="5" fill="{blanco}" stroke="{gris-2}" stroke-width=".8"/>
+    <path d="M0-4L1.4 0L0 4L-1.4 0Z" fill="{rojo}"/></g>`,
+  molino: () => `${SOL(-20,-18,5)}<path d="M-30 18H30V10Q0 4-30 10Z"
+    fill="{pasto-claro}"/>${[-24,-17,-10,14,21].map((x,i)=>`<path d="M${x} 14V9" stroke="{hoja}" stroke-width="1.2"/>
+    <path d="M${x-2.4} 6q2.4 5 4.8 0l-1.6 1.6l-.8-2.4l-.8 2.4Z"
+    fill="${["{rojo}","{sol}","{rosa}","{sol}","{rojo}"][i]}"/>`).join("")}
+    <path d="M-5 14L-2-6H6L9 14Z" fill="{cafe}"/><rect x="0" y="6" width="4" height="8" fill="{cafe-os2}"/>
+    <path d="M-3-6L2-12L7-6Z" fill="{cafe-os}"/>
+    <g transform="translate(2 -8)">
+    <path d="M0 0L-16-12M0 0L16-12M0 0L-14 12M0 0L14 12" stroke="{blanco}" stroke-width="4.2" stroke-linecap="round"/>
+    <path d="M0 0L-16-12M0 0L16-12M0 0L-14 12M0 0L14 12" stroke="{rojo}" stroke-width="2.2" stroke-linecap="round"/>
+    <circle r="2.4" fill="{gris}"/></g>`,
+  tulipanes: () => `${SOL(20,-18,6)}<path d="M-30 18H30V-4Q0-10-30-4Z" fill="{pasto-claro}"/>`
+    + [-4, 4, 12].map((y, row) => [-24, -12, 0, 12, 24].map((x, i) =>
+      `<path d="M${x + row * 3} ${y + 4}V${y + 11}" stroke="{hoja}" stroke-width="1.4"/>`
+      + `<path d="M${x + row * 3 - 3.4} ${y}q3.4 9 6.8 0l-1.8-3l-1.6 2l-1.6-2l-1.6 2Z" `
+        + `fill="${TULIPAN[(i + row) % 3]}"/>`).join("")).join(""),
+  canal: () => `<rect x="-30" y="-26" width="60" height="26" fill="{cielo}"/>`
+    + [[-26, 12, "{ladrillo}"], [-14, 16, "{tulipan-2}"], [-2, 12, "{azul-delft}"], [10, 18, "{ladrillo}"],
+      [22, 12, "{pizarra}"]].map(([x, h, c]) =>
+      `<path d="M${x} 6V${6 - h}L${x + 5.5} ${-h - 1}L${x + 11} ${6 - h}V6Z" fill="${c}"/>`
+      + `<rect x="${x + 3.2}" y="${6 - h + 5}" width="4.6" height="4" fill="{crema}"/>`).join("")
+    + `<rect x="-30" y="6" width="60" height="14" fill="{agua}"/><path d="M-30 12q5-3 10 0t10 0t10 0t10 0t10 0t10 0" fill="none" `
+    + `stroke="{blanco}" stroke-width="1" opacity=".7"/><path d="M-6 17L6 12L10 14L0 19Z" fill="{madera}"/>`,
+  barca: () => `${SOL(-20,-16,5)}<rect x="-30" y="4" width="60" height="16" fill="{agua}"/>`
+    + `<path d="M-28 6q4-3 8 0t8 0t8 0t8 0t8 0t8 0" fill="none" stroke="{blanco}" stroke-width="1" opacity=".7"/>`
+    + `<path d="M-14 10H14L9 17H-9Z" fill="{madera}" stroke="{cafe-os}" stroke-width="1"/><path d="M0 10V-12L10 8Z" fill="{crema}"/>`
+    + `<path d="M0 10V-14" stroke="{cafe-os}" stroke-width="1.4"/>`
+    + [-26, -22, 22, 26].map((x) => `<path d="M${x} 6V-8" stroke="{musgo}" stroke-width="1.6"/>`).join(""),
+  puente: () => `<rect x="-30" y="-26" width="60" height="30" fill="{cielo}"/>${SOL(20,-18,5)}<rect x="-30" y="12" width="60" `
+    + `height="8" fill="{agua}"/>`
+    + `<path d="M-30 0H30V12H-30Z" fill="{piedra-claro}" stroke="{piedra-os}" stroke-width="1"/>`
+    + `<path d="M-20 12a8 8 0 0 1 16 0M4 12a8 8 0 0 1 16 0" fill="{agua}" stroke="{piedra-os}" stroke-width="1.2"/>`
+    + `<path d="M-30 0V-6H30V0" fill="none" stroke="{piedra-os}" stroke-width="1.6"/>`,
+  torre: () => `<rect x="-30" y="-26" width="60" height="44" fill="{cielo}"/>${SOL(-20,-18,5)}<path d="M-30 18H30" `
+    + `stroke="{pasto}" stroke-width="5"/>`
+    + `<rect x="-7" y="-6" width="14" height="24" fill="{piedra}" stroke="{piedra-os}" stroke-width="1"/>`
+    + `<rect x="-9" y="-9" width="18" height="4" fill="{piedra-claro}"/><path d="M-6-9L0-27L6-9Z" fill="{rojo}"/>`
+    + `<path d="M-2 18V10a2 2 0 0 1 4 0V18Z" fill="{cafe-os2}"/><rect x="-2" y="-2" width="4" height="5" fill="{cafe-os2}"/>`,
+  binnenhof: () => `<rect x="-30" y="-26" width="60" height="44" fill="{cielo}"/><path d="M-30 18H30" stroke="{pasto}" stroke-width="5"/>`
+    + `<rect x="-24" y="-2" width="48" height="20" fill="{ladrillo}"/><path d="M-26-2L0-16L26-2Z" fill="{pizarra}"/>`
+    + `<rect x="-24" y="-24" width="9" height="22" fill="{ladrillo}"/><path d="M-26-24L-19.5-34L-13-24Z" fill="{pizarra}"/>`
+    + `<rect x="15" y="-24" width="9" height="22" fill="{ladrillo}"/><path d="M13-24L19.5-34L26-24Z" fill="{pizarra}"/>`
+    + [-14, -6, 2, 10].map((x) => `<path d="M${x} 18V8a3 3 0 0 1 6 0V18Z" fill="{crema}"/>`).join(""),
+  iglesia: () => `<rect x="-30" y="-26" width="60" height="44" fill="{cielo}"/>${SOL(20,-18,5)}<path d="M-30 18H30" `
+    + `stroke="{pasto}" stroke-width="5"/>`
+    + `<rect x="-18" y="-2" width="36" height="20" fill="{piedra}" stroke="{piedra-os}" stroke-width="1"/>`
+    + `<path d="M-20-2L0-14L20-2Z" fill="{ladrillo}"/>
+    <rect x="-5" y="-22" width="10" height="12" fill="{piedra-claro}" stroke="{piedra-os}" stroke-width="1"/>`
+    + `<path d="M-3-22a3 3 0 0 1 6 0Z" fill="{cafe-os2}"/><path d="M-4 18V8a4 4 0 0 1 8 0V18Z" fill="{cafe-os}"/>`,
+  presa: () => `<rect x="-30" y="-26" width="60" height="44" fill="{cielo}"/><path d="M-30-8Q0-14 30-8V-2H-30Z" fill="{agua}"/>`
+    + `<path d="M-30 -2H30L24 18H-24Z" fill="{piedra}" stroke="{piedra-os}" stroke-width="1"/>`
+    + `<path d="M-14 -2L-17 18M-4 -2V18M6 -2L8 18M16 -2L19 18" stroke="{ola-1}" stroke-width="2.4" opacity=".9"/>`
+    + `<path d="M-30 -8V-14L-22-10M30-8V-14L22-10" fill="none" stroke="{pasto}" stroke-width="3"/>`,
+  catedral: () => `<rect x="-30" y="-26" width="60" height="44" fill="{cielo}"/><path d="M-30 18H30" stroke="{pasto}" stroke-width="5"/>`
+    + `<rect x="-20" y="-6" width="40" height="24" fill="{piedra-claro}" stroke="{piedra-os}" stroke-width="1"/>`
+    + `<rect x="-20" y="-22" width="11" height="16" fill="{piedra-claro}" stroke="{piedra-os}" stroke-width="1"/>`
+    + `<rect x="9" y="-22" width="11" height="16" fill="{piedra-claro}" stroke="{piedra-os}" stroke-width="1"/>`
+    + `<path d="M-21-22L-14.5-32L-8-22ZM8-22L14.5-32L21-22Z" fill="{piedra}"/><path d="M-6-6a6 6 0 0 1 12 0Z" fill="{piedra}"/>`
+    + `<path d="M-4 18V6a4 4 0 0 1 8 0V18Z" fill="{cafe-os2}"/><path d="M0-14V-18M-2-16H2" stroke="{oro-hoja}" stroke-width="1.2"/>`,
+  // emblems of the gold stamp: a trophy, and on its chest something of the zone (the key comes from the zone's data: `emblema`)
+  copa: (emblema) => `${RAYOS}<path d="M-13-18H13V-6Q13 6 0 8Q-13 6-13-6Z" fill="{sol}" stroke="{oro-borde}" stroke-width="1.2"/>`
+    + `<path d="M-13-14H-20Q-20-2-11-1M13-14H20Q20-2 11-1" fill="none" stroke="{oro-borde}" stroke-width="2.2" stroke-linecap="round"/>`
+    + `<g transform="translate(0 -6)">${(EMBLEMAS[emblema] || EMBLEMAS.estrella)()}</g>`
+    + `<rect x="-3" y="8" width="6" height="6" fill="{oro-hoja}" stroke="{oro-borde}" stroke-width="1"/>`
+    + `<rect x="-11" y="14" width="22" height="6" rx="2" fill="{oro-borde}"/>`,
+};
+const EMBLEMAS = {
+  peninsula: () => `<path d="M-7-6L-6 0Q-5-7 0-8Q6-8 7-3Q8 1 6 5Q2 3-2 6Q-5 7-7 5Z" fill="{mapa-tierra}" stroke="{pasto}" `
+    + `stroke-width=".8"/>`
+    + `<circle cx="2" cy="-1" r="1.6" fill="{rojo}"/>`,
+  molino: () => `<path d="M-2.4 7L-1.2-2H1.2L2.4 7Z" fill="{cafe}"/><path d="M0-2L-8-8M0-2L8-8M0-2L-7 4M0-2L7 4" stroke="{blanco}" `
+    + `stroke-width="2.4" stroke-linecap="round"/>
+    <path d="M0-2L-8-8M0-2L8-8M0-2L-7 4M0-2L7 4" stroke="{rojo}" stroke-width="1.2" stroke-linecap="round"/>`,
+  concha: () => `<path d="M0 7L-8 0Q-8.6-8 0-8.4Q8.6-8 8 0Z" fill="{crema}" stroke="{oro-borde}" stroke-width="1"/>`
+    + `<path d="M0 7L-5-6M0 7L-1.8-8M0 7L1.8-8M0 7L5-6" stroke="{oro-borde}" stroke-width=".8" fill="none"/>`,
+  estrella: () => `<path d="M0-8L2.4-2.6L8-2L3.6 1.8L5 7.6L0 4.6L-5 7.6L-3.6 1.8L-8-2L-2.4-2.6Z" fill="{crema}" `
+    + `stroke="{oro-borde}" stroke-width=".8"/>`,
+};  // the drawing key of a place -> its scene (keys without a scene fall back to the one-ink drawing)
+  const ESCENA = { baluarte: "muralla", playa: "palmera", merida: "peninsula" };
+  const pint = (svg) => svg.replace(/\{([a-z0-9-]+)\}/g, (_, nombre) => `var(--sello-${nombre})`);
+  // ink per tier: [ink, leaves, thin edge]
+  const TINTAS_SELLO = {
+    jade: ["{jade}", "{jade}", "{jade}"], maya: ["{maya}", "{maya}", "{maya}"], rosa: ["{rosa}", "{rosa}", "{rosa}"],
+    plata: ["{plata}", "{plata-hoja}", "{plata-borde}"], oro: ["{oro}", "{oro-hoja}", "{oro-borde}"],
+    camino: ["{camino-azul}", "{camino-amarillo}", "{camino-azul}"],
+  };
+  const OCTAGONO = (r) => {
+    const puntos = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => {
+      const angulo = Math.PI / 8 + (i * Math.PI) / 4;
+      return `${(80 + r * Math.cos(angulo)).toFixed(1)},${(80 + r * Math.sin(angulo)).toFixed(1)}`;
     });
-    return lines.slice(0, 3);
+    return `<polygon points="${puntos.join(" ")}"`;
   };
-  const FORMA = {
-    c: (q) => `<circle cx="60" cy="60" r="${q}"/>`,
-    h: (q) => {
-      const corners = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => {
-        const angle = ((i + 0.5) * Math.PI) / 4;
-        return (60 + (q + 3) * Math.cos(angle)).toFixed(1) + " " + (60 + (q + 3) * Math.sin(angle)).toFixed(1);
-      });
-      return `<path d="M${corners.join("L")}Z"/>`;
-    },
+  const forma = (grupo, r, extra) => (grupo ? `${OCTAGONO(r)} ${extra}/>` : `<circle cx="80" cy="80" r="${r}" ${extra}/>`);
+  /** The little bites of the postage-stamp edge, around the outline. */
+  const dientes = (r, grupo) => {
+    const n = grupo ? 40 : 36;
+    return Array.from({ length: n }, (_, i) => {
+      const a = (i * 2 * Math.PI) / n;
+      const lado = ((((a - Math.PI / 8) % (Math.PI / 4)) + Math.PI / 4) % (Math.PI / 4)) - Math.PI / 8;
+      const rr = grupo ? r / Math.cos(lado) : r;
+      return `<circle cx="${(80 + rr * Math.cos(a)).toFixed(1)}" cy="${(80 + rr * Math.sin(a)).toFixed(1)}" r="3" `
+        + `fill="var(--surface)"/>`;
+    }).join("");
   };
-  /** Una pastilla a un lado del sello (el «×N» a la derecha, el «⇄» del dorado a la izquierda): lo que va dentro no gira ni tapa el
-   *  dibujo. */
-  const pastilla = (clase, x, texto, tam) =>
-    `<g class="${clase}"><circle cx="${x}" cy="66" r="14" fill="var(--viaje-tierra)" stroke="currentColor" stroke-width="2"/>`
-    + `<text x="${x}" y="66" dy=".35em" text-anchor="middle" font-size="${tam}" font-weight="700" `
-    + `fill="currentColor">${esc(texto)}</text></g>`;
-  /** The walking mark of a stamp earned walking (bottom left): two footprints; never moves or covers the drawing. */
-  const pie = `<g class="p-camina"><circle cx="20" cy="92" r="13" fill="var(--viaje-tierra)" stroke="currentColor" stroke-width="2"/>`
-    + `<ellipse cx="16.5" cy="94" rx="3" ry="5" fill="currentColor"/><ellipse cx="23.5" cy="89" rx="3" ry="5" fill="currentColor"/></g>`;
-  /** The group mark of a group stamp (top right): two heads and shoulders, so it never reads as a duplicate of the personal one. */
-  const gente = `<g class="p-grupo"><circle cx="100" cy="20" r="13" fill="var(--viaje-tierra)" stroke="currentColor" stroke-width="2"/>`
-    + `<circle cx="96" cy="16" r="3" fill="currentColor"/><circle cx="104" cy="16" r="3" fill="currentColor"/>`
-    + `<path d="M90 28Q96 20 100 26M100 26Q104 20 110 28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></g>`;
-  /** El sello (o su hueco): redondo si es personal, de ocho lados si es de grupo. Pendiente = silueta punteada y tenue. Con `dorado`: oro,
-   *  fondo, doble aro grueso y «⇄». Con `numero`: «×N». Lo decide Python; sin esas claves sale el sello normal. */
+  const estrellita = (cx, cy, s, color) =>
+    `<path transform="translate(${cx} ${cy}) scale(${s})" d="M0-5L1.5-1.5L5-1.2L2.3 1.2L3.1 5L0 3L-3.1 5L-2.3 `
+      + `1.2L-5-1.2L-1.5-1.5Z" fill="${color}"/>`;
+  const hojaLaurel = (angulo, lado, hoja, borde) => {
+    const x0 = 80 + 74 * Math.cos(angulo);
+    const y0 = 80 + 74 * Math.sin(angulo);
+    const giro = ((angulo * 180) / Math.PI + 90 + lado * 38).toFixed(0);
+    return `<ellipse cx="${x0.toFixed(1)}" cy="${y0.toFixed(1)}" rx="6.4" ry="2.7" fill="${hoja}" stroke="${borde}" stroke-width=".6" `
+      + `transform="rotate(${giro} ${x0.toFixed(1)} ${y0.toFixed(1)})"/>`;
+  };
+  /** The laurel: arching over the top half; with `entera`, all around. */
+  const laurel = (entera, hoja, borde) => {
+    let hojas = "";
+    const abre = (a, lado) => hojaLaurel(a, lado, hoja, borde);
+    for (let k = 0; k < 9; k++) hojas += abre(Math.PI * 1.03 + k * 0.135, 1) + abre(Math.PI * 1.97 - k * 0.135, -1);
+    if (entera) {
+      for (let k = 0; k < 6; k++) hojas += abre(Math.PI * 0.9 - k * 0.135, 1) + abre(Math.PI * 0.1 + k * 0.135, -1);
+    }
+    return hojas;
+  };
+  const CORONITA = '<path transform="translate(80 3)" d="M-11 5L-13-6L-6 0L0-9L6 0L13-6L11 5Z" fill="{oro-hoja}" stroke="{oro-borde}" '
+    + 'stroke-width="1" stroke-linejoin="round"/><circle cx="80" cy="-6" r="1.8" fill="{rosa}"/>'
+    + '<circle cx="67" cy="-3" r="1.5" fill="{maya}"/><circle cx="93" cy="-3" r="1.5" fill="{jade}"/>';
+  /** The ornament that grows with the difficulty: 1–2 plain, 3–4 dotted inner ring, 5–6 postage edge and two stars, 7 silver laurel on
+   *  top with a star, zone complete: gold laurel all around and a little crown. */
+  function aroSello(x, tinta) {
+    const [color, hoja, borde] = TINTAS_SELLO[tinta];
+    const g = !!x.grupo;
+    const base = `${forma(g, 70, 'fill="var(--sello-papel)"')}${forma(g, 70, `fill="${color}" opacity=".10"`)}`;
+    const aro = (r, ancho, extra = "") => forma(g, r, `fill="none" stroke="${color}" stroke-width="${ancho}" ${extra}`);
+    if (tinta === "jade") return base + aro(68, 3.2) + aro(62, 1);
+    if (tinta === "maya") return base + aro(68, 3.2) + aro(62, 2, 'stroke-dasharray="0.1 6" stroke-linecap="round"');
+    if (tinta === "rosa") {
+      return forma(g, 71, `fill="${color}"`) + dientes(71, g) + forma(g, 64, 'fill="var(--sello-papel)"')
+        + forma(g, 64, `fill="${color}" `
+          + `opacity=".10"`) + aro(60, 1.2) + estrellita(36, 104, 1.1, color) + estrellita(124, 104, 1.1, color);
+    }
+    if (tinta === "plata") {
+      return base + aro(68, 4.5) + forma(g, 63, 'fill="none" stroke="{plata-aro}" stroke-width="1.8"') + laurel(false, hoja, color)
+        + (g ? "" : estrellita(80, 6, 1.7, borde));
+    }
+    if (tinta === "oro") return base + aro(68, 5) + aro(61, 1.4) + laurel(true, hoja, borde) + CORONITA;
+    return base + aro(68, 3.2) + forma(g, 62, `fill="none" stroke="${hoja}" stroke-width="1.6"`);   // camino: blue ring, yellow thin ring
+  }
+  const MODO_CAMINA = '<ellipse cx="-3.4" cy="1.4" rx="2.8" ry="5" fill="{blanco}"/>'
+    + '<ellipse cx="3.4" cy="-1.4" rx="2.8" ry="5" fill="{blanco}"/>';
+  const MODO_CORRE = '<path d="M-6-4.6L-.6 0L-6 4.6M.4-4.6L5.8 0L.4 4.6" fill="none" stroke="{blanco}" stroke-width="2.6" '
+    + 'stroke-linecap="round" stroke-linejoin="round"/>';
+  /** One face on top of a group stamp: the photo if there is one, the initials otherwise. */
+  function caraSello(cara, cx, id) {
+    const circulo = `<circle r="10.5" fill="color-mix(in srgb, var(--z${1 + (Number(cara.color) || 0) % 6}) 35%, var(--sello-papel))" `
+      + 'stroke="var(--sello-papel)" stroke-width="2.2"/>';
+    const contenido = cara.foto
+      ? `<clipPath id="${id}"><circle r="10.5"/></clipPath><image href="${esc(cara.foto)}" x="-10.5" y="-10.5" width="21" height="21" `
+        + `preserveAspectRatio="xMidYMid slice" clip-path="url(#${id})"/>`
+      : `<text y="3.6" text-anchor="middle" font-size="8.6" font-weight="600" fill="{tinta-cara}">${esc(cara.iniciales || "?")}</text>`;
+    return `<g transform="translate(${cx} 0)">${circulo}${contenido}</g>`;
+  }
+  const nombreCorto = (texto) => {
+    const nombre = String(texto || "").toUpperCase();
+    return nombre.length > 24 ? `${nombre.slice(0, 23)}…` : nombre;
+  };
+  /** The stamp (or its hole): round if personal, eight-sided if group; the unearned one is a dashed, pale outline. Python decides the ink
+   *  (`tinta`), mode (`modo`), level (`nivel`), the gold emblem, the group's faces (`caras`, `mas`),
+   *  «×N» (`numero`) and «⇄» (`dorado`). */
   function selloSVG(x, giro) {
-    const on = x.hecho;
-    const oro = !!(on && x.dorado);
-    const forma = FORMA[x.grupo ? "h" : "c"];
-    // earned walking: its own color (the walking stamp) and mark
-    const camina = !!(on && x.caminata);
-    const tinta = !on ? "var(--muted)"
-      : oro ? "var(--viaje-dorado)" : camina ? "var(--ok)" : x.grupo ? "var(--morado)" : "var(--accent)";
-    const aros = oro
-      ? `<g fill="var(--viaje-dorado-fondo)" stroke="currentColor" stroke-width="4">${forma(54)}</g>`
-        + `<g fill="none" stroke="currentColor" stroke-width="2.5">${forma(47)}</g>`
-      : `<g fill="none" stroke="currentColor" stroke-width="${on ? 3 : 1.8}"${on ? "" : ' stroke-dasharray="4 5"'}>${forma(52)}</g>`
-        + (on ? `<g fill="none" stroke="currentColor" stroke-width="1">${forma(46)}</g>` : "");
-    const marcas = (oro ? pastilla("p-vaiven", 18, "⇄", 17) : "") + (on && x.numero ? pastilla("p-veces", 102, `×${x.numero}`, 12) : "")
-      + (camina ? pie : "") + (on && x.grupo ? gente : "");
-    const rows = lineas(x.nombre);
-    const firstY = rows.length > 1 ? 27 : 32;
-    const txt = rows.map((q, i) =>
-      `<text x="60" y="${firstY + i * 10}" text-anchor="middle" font-size="9" font-weight="700" letter-spacing=".3" `
-      + `fill="currentColor">${esc(q)}</text>`).join("");
-    const fecha = on && x.fecha
-      ? `<text x="60" y="${x.grupo ? 98 : 100}" text-anchor="middle" font-size="8.5" font-weight="600" `
-        + `fill="currentColor">${esc(x.fecha)}</text>`
+    const on = !!x.hecho;
+    const uid = `sl${sid++}`;
+    if (!on) return selloHueco(x, uid);
+    const oro = !!x.zona_oro;
+    const tinta = oro ? "oro" : (TINTAS_SELLO[x.tinta] ? x.tinta : "camino");
+    const color = TINTAS_SELLO[tinta][0];
+    const g = !!x.grupo;
+    const nombre = nombreCorto(x.nombre);
+    const tam = (nombre.length > 18 ? 9.2 : nombre.length > 11 ? 10.5 : 12) * (g ? 0.9 : 1);
+    const arco = g ? "M35 80A45 45 0 0 1 125 80" : "M28 80A52 52 0 0 1 132 80";
+    const rotulo = `<path id="${uid}a" d="${arco}" fill="none"/>
+    <text font-size="${tam}" font-weight="700" letter-spacing=".8" fill="${color}">`
+      + `<textPath href="#${uid}a" startOffset="50%" text-anchor="middle">${esc(nombre)}</textPath></text>`;
+    const dibujo = oro ? D.copa(x.emblema) : (D[ESCENA[x.dibujo] || x.dibujo] || (() => ""))();
+    const mono = `<g transform="scale(.8)" style="color:${color};${MONO}">${dib(x.dibujo)}</g>`;
+    const sinEscena = !oro && !D[ESCENA[x.dibujo] || x.dibujo];
+    const escena = `<g transform="translate(80 ${oro ? 84 : 86})"><clipPath id="${uid}c">
+    <rect x="-30" y="-34" width="60" height="58" rx="8"/></clipPath>`
+      + `<g clip-path="url(#${uid}c)">${sinEscena ? mono : dibujo}</g></g>`;
+    const fecha = x.fecha ? `<text x="80" y="126" text-anchor="middle" font-size="9.5" font-weight="600" `
+      + `fill="${color}">${esc(x.fecha)}</text>` : "";
+    const modo = `<g class="p-modo" transform="translate(30 128)">
+    <circle r="13" fill="${color}" stroke="var(--sello-papel)" stroke-width="2.5"/>`
+      + `${x.modo === "caminar" ? MODO_CAMINA : MODO_CORRE}</g>`;
+    const nivel = x.nivel ? `<g class="p-nivel" transform="translate(130 128)">
+    <circle r="13" fill="var(--sello-papel)" stroke="${color}" `
+      + `stroke-width="2.5"/>
+    <text y="4.6" text-anchor="middle" font-size="13" font-weight="700" fill="${color}">${x.nivel}</text></g>` : "";
+    const caras = (x.caras || []).slice(0, 3);
+    const posiciones = caras.length === 1 ? [0] : caras.length === 2 ? [-10, 10] : [-17, 0, 17];
+    const mas = x.mas > 0
+      ? `<g transform="translate(${posiciones[posiciones.length - 1] + 14} 0)">
+    <rect x="-10" y="-8" width="22" height="16" rx="8" fill="${color}" `
+        + `stroke="var(--sello-papel)" stroke-width="2"/><text x="1" y="3.6" text-anchor="middle" font-size="8.6" font-weight="700" `
+        + `fill="{blanco}">+${x.mas}</text></g>` : "";
+    const rostros = g && caras.length
+      ? `<g class="p-caras" transform="translate(${x.mas > 0 ? 74 : 80} `
+        + `13)">${caras.map((c, i) => caraSello(c, posiciones[i], `${uid}f${i}`)).join("")}${mas}</g>`
       : "";
-    // the gold zone stamp has no route drawing
-    const estrella = '<path d="M0-12L3.5-4L12-3L5.5 3L7.5 12L0 7.5L-7.5 12L-5.5 3L-12-3L-3.5-4Z" fill="currentColor" opacity=".85"/>';
-    const arte = `<g transform="translate(60 ${rows.length > 2 ? 90 : 88}) scale(.7)" style="${MONO}" opacity="${on ? 1 : 0.5}">`
-      + `${x.zona_oro ? estrella : dib(x.dibujo)}</g>`;
-    const clases = `p-sello${on ? "" : " p-hueco"}${oro ? " p-dorado" : ""}${camina ? " p-caminata" : ""}`;
-    return `<svg class="${clases}" viewBox="0 0 120 120" focusable="false" aria-hidden="true" `
-      + `style="color:${tinta};transform:rotate(${on ? giro : 0}deg)">`
-      + `${aros}<g opacity="${on ? 1 : 0.7}">${txt}</g>${arte}${fecha}${marcas}</svg>`;
+    const pastilla = (clase, cx, texto, tamano) => `<g class="${clase}" transform="translate(${cx} 40)">
+    <rect x="-15" y="-10" width="30" height="20" rx="10" `
+      + `fill="var(--sello-papel)" stroke="${color}" stroke-width="2.2"/>
+    <text y="4.4" text-anchor="middle" font-size="${tamano}" font-weight="700" `
+      + `fill="${color}">${esc(texto)}</text></g>`;
+    const marcas = (x.dorado ? pastilla("p-vaiven", 24, "⇄", 14) : "") + (x.numero ? pastilla("p-veces", 136, `×${x.numero}`, 11.5) : "");
+    const clases = `p-sello p-t-${tinta}${g ? " p-es-grupo" : ""}${x.modo === "caminar" ? " p-caminata" : ""}${oro ? " p-dorado" : ""}`;
+    return pint(`<svg class="${clases}" viewBox="-6 -8 172 174" focusable="false" aria-hidden="true" `
+      + `style="transform:rotate(${giro}deg)">`
+      + `${aroSello(x, tinta)}${escena}${rotulo}${fecha}${modo}${nivel}${rostros}${marcas}</svg>`);
+  }
+  /** A stamp not earned yet: a dashed, pale outline of the same shape with its name and a faint drawing. */
+  function selloHueco(x, uid) {
+    const g = !!x.grupo;
+    const nombre = nombreCorto(x.nombre);
+    const arco = g ? "M35 80A45 45 0 0 1 125 80" : "M28 80A52 52 0 0 1 132 80";
+    const dibujo = x.zona_oro ? "" : `<g transform="translate(80 86) scale(.8)" style="color:var(--muted);${MONO}" `
+      + `opacity=".5">${dib(x.dibujo)}</g>`;
+    return `<svg class="p-sello p-hueco" viewBox="-6 -8 172 174" focusable="false" aria-hidden="true">`
+      + forma(g, 68, 'fill="none" stroke="var(--muted)" stroke-width="2.4" stroke-dasharray="5 6" opacity=".7"')
+      + `<path id="${uid}a" d="${arco}" fill="none"/>
+    <text font-size="${nombre.length > 18 ? 9.2 : 11}" font-weight="700" letter-spacing=".8" `
+      + `fill="var(--muted)" opacity=".8">
+    <textPath href="#${uid}a" startOffset="50%" text-anchor="middle">${esc(nombre)}</textPath></text>${dibujo}</svg>`;
   }
   const GIROS = [-8, 5, -3, 7, -6, 4];
   const giroDe = (id) => GIROS[[...id].reduce((a, ch) => a + ch.charCodeAt(0), 0) % GIROS.length];
@@ -212,7 +439,14 @@ const VIAJE_PASAPORTE = (() => {
       ? [cab(T("sitio.viaje.pas_por_ganar"), "", "p-t-falta"), parte("p-t-falta", lista(enCamino))] : [];
     const todos = nResto ? [DS.desplegable(
       { titulo: T("sitio.viaje.pas_ver_todos", { n: nResto }), liga: true, clase: "p-todos" }, parte("p-t-todos", lista(resto)))] : [];
-    const hoja = h("div", { class: "p-hoja" }, cab(T("sitio.viaje.pas_mio"), pas.texto_total, "p-t-mio"), mias, ...porGanar, ...todos);
+    // the legend: what each ink and shape means (a short paragraph that wraps; it never changes with what is chosen)
+    const puntoLey = (tinta, clave) => h("span", { class: "p-ley-item" },
+      h("i", { class: "p-ley-punto", style: `background:var(--sello-${tinta})` }), T(`sitio.viaje.pas_ley_${clave}`));
+    const ley = h("div", { class: "p-ley", role: "note", "aria-label": T("sitio.viaje.pas_ley_titulo") },
+      h("div", { class: "p-ley-tintas" }, puntoLey("jade", "jade"), puntoLey("maya", "maya"), puntoLey("rosa", "rosa"),
+        puntoLey("plata", "plata"), puntoLey("oro", "oro")),
+      h("p", {}, T("sitio.viaje.pas_ley_forma")));
+    const hoja = h("div", { class: "p-hoja" }, cab(T("sitio.viaje.pas_mio"), pas.texto_total, "p-t-mio"), mias, ...porGanar, ...todos, ley);
     return h("section", { class: "v-card p-card" }, hoja);
   }
 

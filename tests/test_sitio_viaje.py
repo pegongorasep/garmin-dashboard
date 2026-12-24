@@ -238,12 +238,13 @@ espera().then(() => console.log(JSON.stringify({ antes, despues, posts })));
 @con_node
 def test_el_sello_de_caminata_tiene_su_color_y_su_marca_y_el_numero_sigue_igual():
     r = _node("""
-const x = { hecho: true, nombre: "Progreso", dibujo: "", fecha: "1 dic 2026", numero: 2, estado: "hecho" };
-console.log(JSON.stringify([VIAJE.sello(x, 0), VIAJE.sello({ ...x, caminata: true }, 0)]));
+const x = { hecho: true, nombre: "Progreso", dibujo: "faro", fecha: "1 dic 2026", numero: 2, estado: "hecho", tinta: "jade", nivel: 1 };
+console.log(JSON.stringify([VIAJE.sello(x, 0), VIAJE.sello({ ...x, modo: "caminar" }, 0)]));
 """)
     corre, camina = r
-    assert "p-camina" not in corre and "var(--ok)" not in corre and "p-camina" in camina and "var(--ok)" in camina
-    assert "×2" in corre and "×2" in camina and "p-caminata" in camina
+    assert "p-caminata" not in corre and "p-caminata" in camina and "var(--sello-jade)" in corre   # the ink is the level's, not the mode's
+    assert "<ellipse" in camina and "M-6-4.6" in corre and "M-6-4.6" not in camina   # footprints walking, double chevron running
+    assert "×2" in corre and "×2" in camina
 
 
 @con_node
@@ -658,9 +659,9 @@ const s = (extra) => VIAJE.sello(sello("y/a/p", "A", extra), 0);
 console.log(JSON.stringify([s({}), s({ numero: null, dorado: false }), s({ numero: 5 }), s({ dorado: true, numero: null }),
   s({ dorado: true, numero: 3, grupo: true }), s({ hecho: false, dorado: true, numero: 3 })]));
 """)
-    ve = [("p-dorado" in x, "⇄" in x, re.findall(r"×\d+", x), "var(--viaje-dorado-fondo)" in x) for x in r]
-    normal, oro = (False, False, [], False), (True, True, [], True)
-    assert ve == [normal, normal, (False, False, ["×5"], False), oro, (True, True, ["×3"], True), normal]
+    ve = [("p-dorado" in x, "⇄" in x, re.findall(r"×\d+", x)) for x in r]
+    normal, vaiven = (False, False, []), (False, True, [])   # gold is only for a complete zone: a round trip adds the «⇄» pill
+    assert ve == [normal, normal, (False, False, ["×5"]), vaiven, (False, True, ["×3"]), normal]
 
 
 @con_node
