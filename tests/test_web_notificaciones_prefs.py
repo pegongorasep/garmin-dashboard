@@ -102,6 +102,18 @@ def test_pausar_siete_dias_y_reanudar(web_ctx):
     assert "En pausa hasta" not in cl.get("/notificaciones").text
 
 
+def test_estado_de_pausa_sigue_el_idioma_de_la_pagina(web_ctx):
+    cl = sesion_grupos(web_ctx, "a@x.com")
+    cl.post("/notificaciones/pausa", data={"csrf": csrf(cl), "accion": "pausar"})
+    with web_ctx.sesiones() as db:   # an account with no saved language (an old one): the page language (cookie) decides
+        db.get(Usuario, uid(web_ctx)).idioma = None
+        db.commit()
+    web_ctx.app.state.memoria_idioma.olvidar_persona(uid(web_ctx))
+    cl.cookies.set("idioma", "en")
+    html = cl.get("/notificaciones").text
+    assert "Paused until " in html and "En pausa hasta" not in html
+
+
 def test_en_pausa_no_sale_ningun_push_ni_se_revisa(web_ctx):
     sesion_grupos(web_ctx, "a@x.com")
     u = uid(web_ctx)

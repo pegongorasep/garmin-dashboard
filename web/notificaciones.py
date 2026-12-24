@@ -53,7 +53,7 @@ def ver(request: Request, usuario=Depends(actual), db: Session = Depends(get_db)
     apagados = _apagados(db, usuario.id)
     return render(request, "notificaciones.html", atleta=usuario, pref="", clave_publica=push.clave_publica(cfg), tipos=visibles(db, usuario),
                   prendidos={t: t not in apagados for t in push.TIPOS}, estado=push.estado(usuario),
-                  pausa=texto_pausa(db, usuario, push.idioma_de(usuario)),
+                  pausa=texto_pausa(db, usuario, request.state.idioma),
                   ok=request.query_params.get("ok"), error=request.query_params.get("error"))
 
 

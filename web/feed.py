@@ -16,7 +16,9 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import avisos, calculo, grupos, grupos_resumen, permisos
+from dashboard import i18n
+
+from . import avisos, calculo, grupos, grupos_resumen, permisos, push
 from .moderation.hidden import hidden_for
 from .deps import actual, formulario, get_db, settings as get_settings
 from .modelos import Comentario, MiembroGrupo, ReaccionActividad, Usuario, ahora
@@ -228,8 +230,11 @@ def feed(db: Session, viewer: Usuario, secret: str, *, antes: str | None = None,
     reac = reacciones_de(db, viewer, [x["clave"] for x in pagina])
     ncom = conteo_comentarios(db, [x["clave"] for x in pagina], viewer.id)
     salida = []
+    idioma = push.idioma_de(viewer)
     for x in pagina:
         u = por_id[x["usuario_id"]]
+        if x["cat"] == "run":   # the owner's data.json carries the type word in the owner's language: say it in the viewer's
+            x = {**x, "tipo": i18n.t("motor.entreno.carrera" if x["carrera"] else "motor.entreno.run", idioma)}
         salida.append({**{k: v for k, v in x.items() if k != "orden"}, "nombre": grupos.nombre_de(u),
                        "foto": f"/perfil/foto/{u.id}" if u.id in con_foto else None,
                        "mia": u.id == viewer.id, "reacciones": reac.get(x["clave"], {}),

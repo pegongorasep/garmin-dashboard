@@ -260,3 +260,16 @@ def test_perfil_de_otra_persona_no_pinta_null():
     """replaceChildren(null) writes the text «null»: the profile's optional blocks (the «así te ven» notice only on one's own) must be filtered."""
     js = (ROOT / "site" / "vista_feed.js").read_text(encoding="utf-8")
     assert '$("vista-grupo").replaceChildren(...partes.filter(Boolean));' in js
+
+
+def test_feed_nombra_corrida_en_el_idioma_de_quien_mira(web_ctx, monkeypatch):
+    a, b, c, gid = tres(web_ctx)
+    ua, ub = uid_de(web_ctx, "a@x.com"), uid_de(web_ctx, "b@x.com")
+    with web_ctx.sesiones() as db:
+        db.get(Usuario, ub).idioma = "en"   # b reads in English; a's data.json was built in Spanish («Corrida»)
+        db.commit()
+    web_ctx.app.state.memoria_idioma.olvidar_persona(ub)
+    monkeypatch.setattr(feed.calculo, "calcular_base", falso_calcular({ua: [(1, act())]}))
+    nombres = {x["usuario_id"]: x["tipo"] for x in ids_feed(b)["items"]}
+    assert nombres[ua] == "Run"
+    assert {x["tipo"] for x in ids_feed(a)["items"]} == {"Corrida"}
