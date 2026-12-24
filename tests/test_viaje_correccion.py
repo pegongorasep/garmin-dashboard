@@ -95,8 +95,8 @@ def test_abandoned_walking_trip_lists_walking_routes_with_their_saved_km(web_ctx
     assert d["estado"] == "sin_ruta"
     fila = next(r for r in d["rutas"] if r["id"].startswith("progreso"))
     assert fila["id"] == "progreso__caminata" and fila["avance_km"] == 6.0
-    assert fila["versiones"]["caminar"]["resumen"] == "6 de 10 km"
-    assert fila["versiones"]["correr"]["resumen"] == "0 de 35 km"
+    assert fila["versiones"]["caminar"]["resumen"] == "6 de 8 km"
+    assert fila["versiones"]["correr"]["resumen"] == "0 de 30 km"
 
 
 def test_a_place_crossed_before_is_never_new_again_on_another_route(web_ctx):

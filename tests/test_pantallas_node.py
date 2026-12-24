@@ -601,8 +601,8 @@ NUEVO = ["Elegir mi viaje", "Crear un grupo", "Unirme con una invitación"]
 
 @pytest.mark.parametrize("caso, titular, empieza, primarios, opciones, hay, no_hay", [
     # with route: the headline (the distance left, big) first; the progress card is the screen's action (the only filled button is the next first step)
-    ("c_viaje_personal", "Ana, te faltan 17 km para Dzibilchaltún", "Tu viaje a Progreso", ["Unirme a un grupo"], NUEVO[1:], {"card": ".sn-viaje .viaje-ruta"}, {"boton": ".sn-viaje .boton.grande"}),
-    ("d_grupo_con_viaje", "Ana, al grupo le faltan 17 km para Dzibilchaltún", "Viaje a Progreso", [], NUEVO,
+    ("c_viaje_personal", "Ana, te faltan 15 km para Dzibilchaltún", "Tu viaje a Progreso", ["Unirme a un grupo"], NUEVO[1:], {"card": ".sn-viaje .viaje-ruta"}, {"boton": ".sn-viaje .boton.grande"}),
+    ("d_grupo_con_viaje", "Ana, al grupo le faltan 30 km para Dzibilchaltún", "Viaje a Progreso", [], NUEVO,
      {"card": ".sn-viaje .viaje-ruta", "resumen": ".chc-resumen"}, {}),
     # without route and without group: «¿A dónde vamos?» and the one primary «Elegir mi viaje»; the join-or-create card has none
     ("a_sin_nada", "Ana, ¿a dónde vamos?", "Tu viaje", ["Elegir mi viaje"], NUEVO, {"boton": ".sn-viaje .boton.grande", "crear": ".sn-sin-grupo .boton"},
@@ -610,7 +610,7 @@ NUEVO = ["Elegir mi viaje", "Crear un grupo", "Unirme con una invitación"]
     # a group with no route first: its «Elegir ruta» is the only primary
     ("k_pastillas", "Ana, ¿a dónde va el grupo?", "Viaje del grupo", ["Elegir ruta"], NUEVO[1:], {"boton": ".sn-viaje .boton.grande", "resumen": ".chc-resumen"}, {}),
     # a group with a route and no personal trip: «Elegir mi viaje» is in the dialog, not at the bottom; «Registrar caminata» (no Entreno) is the only filled button
-    ("e_sencillo", "Ana, al grupo le faltan 17 km para Dzibilchaltún", "Viaje a Progreso", ["Registrar caminata"], NUEVO, {"card": ".sn-viaje .viaje-ruta"}, {}),
+    ("e_sencillo", "Ana, al grupo le faltan 30 km para Dzibilchaltún", "Viaje a Progreso", ["Registrar caminata"], NUEVO, {"card": ".sn-viaje .viaje-ruta"}, {}),
 ])
 def test_viajes_arranca_por_el_titular(web_ctx, caso, titular, empieza, primarios, opciones, hay, no_hay):
     """P5: every state of Viajes starts with its headline (the distance left, the invitation to start...), never with a greeting; there is
@@ -638,14 +638,14 @@ def test_the_big_number_is_the_distance_left_and_a_card_from_old_data_keeps_toda
     m, cl, _, _ = caso_c(web_ctx)
     captured = m.capturar(cl)
     res = pintar(captured, ["#viaje"], guion=VIAJES_GUION)
-    assert res["errores"] == [] and res["guion"]["cifra"] == "17 km", res["guion"]
+    assert res["errores"] == [] and res["guion"]["cifra"] == "15 km", res["guion"]
     for item in captured["/data.json"]["ui"]["sencillo"]["viajes"]:
         item.pop("titular", None)
     captured["/data.json"]["ui"]["sencillo"].pop("nuevo", None)
     res = pintar(captured, ["#viaje"], guion=VIAJES_GUION)
     assert res["errores"] == [], res["errores"]
     out = res["guion"]
-    assert "Tu viaje a Progreso" in out["texto"] and "Faltan 17 km para Dzibilchaltún" in out["texto"] and out["cifra"] == ""
+    assert "Tu viaje a Progreso" in out["texto"] and "Faltan 15 km para Dzibilchaltún" in out["texto"] and out["cifra"] == ""
     assert out["opciones"] == NUEVO[1:]   # the same rule as Python's, computed from `puede_empezar`
 
 

@@ -424,12 +424,13 @@ def entrada_grupo(db, settings, nuevo: Usuario, grupo: Grupo, mandar=None) -> in
         return 0
 
 
-def _paradas_de(pais: str, ruta_id: str, sentido: str, idioma: str) -> dict | None:
-    """La ruta del viaje de grupo vista en su sentido (en el regreso, al revés), con los nombres en `idioma`."""
+def _paradas_de(pais: str, ruta_id: str, sentido: str, idioma: str, km_ruta: float | None) -> dict | None:
+    """La ruta del viaje de grupo vista en su sentido (en el regreso, al revés), con los nombres en `idioma` y el largo con el que empezó
+    el viaje (`km_ruta`, el de sus tramos; nulo = de antes de los niveles)."""
     from dashboard import viaje as v
-    from . import viaje_grupo
+    from . import viaje_largo
     import viaje as datos_viaje
-    ruta = viaje_grupo.ruta_de(pais, ruta_id, idioma)
+    ruta = viaje_largo.ruta_en(pais, ruta_id, km_ruta, True, idioma)
     if ruta is not None and sentido == "regreso":
         ruta = v.al_reves(datos_viaje.cargar(pais, idioma)["inicio"], ruta)[1]
     return ruta
@@ -470,7 +471,8 @@ def ciudades(db, settings, usuario: Usuario, acts: list, hoy: date, mandar=None)
             despues = sum(d.km_vivo(t) for t in tramos)
             antes = _km_antes(d, usuario.id, tramos, acts)
             pais = viaje.pais
-            base = _paradas_de(pais, ruta_id, sentido, "es")
+            km_ruta = tramos[-1].km_ruta
+            base = _paradas_de(pais, ruta_id, sentido, "es", km_ruta)
             if base is None:
                 continue
             cruzadas = [p for p in base["paradas"] if antes + 1e-6 < p["km"] <= despues + 1e-6]
@@ -484,14 +486,14 @@ def ciudades(db, settings, usuario: Usuario, acts: list, hoy: date, mandar=None)
                 vg.revisar(db, g.id, hoy)
             clave = f"grupo:{g.id}:{ruta_id}:{sentido}:{ultima['id']}"
             en_chat.append((g.id, {"tipo": "llegada" if llego else "ciudad", "url": f"/#juntos/{g.id}/viaje",
-                                   **{k: next(p["nombre"] for p in _paradas_de(pais, ruta_id, sentido, i)["paradas"] if p["id"] == ultima["id"])
+                                   **{k: next(p["nombre"] for p in _paradas_de(pais, ruta_id, sentido, i, km_ruta)["paradas"] if p["id"] == ultima["id"])
                                       for k, i in (("lugar", "es"), ("lugar_en", "en"))}}, clave))
             for m, u in miembros:
                 if m.pausado:
                     continue
 
-                def texto(idioma, pais=pais, ruta_id=ruta_id, sentido=sentido, uid=ultima["id"], llego=llego, sid=siguiente["id"] if siguiente else None, falta=falta, gn=g.nombre):
-                    nombres = {p["id"]: p["nombre"] for p in _paradas_de(pais, ruta_id, sentido, idioma)["paradas"]}
+                def texto(idioma, pais=pais, ruta_id=ruta_id, sentido=sentido, km_ruta=km_ruta, uid=ultima["id"], llego=llego, sid=siguiente["id"] if siguiente else None, falta=falta, gn=g.nombre):
+                    nombres = {p["id"]: p["nombre"] for p in _paradas_de(pais, ruta_id, sentido, idioma, km_ruta)["paradas"]}
                     if llego:
                         return gn, i18n.t("notif.grupo_llegaron_x", idioma, lugar=nombres[uid])
                     return gn, i18n.t("notif.grupo_pasaron_x", idioma, lugar=nombres[uid], km=f"{falta:g}", siguiente=nombres[sid])
@@ -556,9 +558,9 @@ def _ciudades_al_corregir(db, usuario: Usuario) -> None:
         if viaje is None or viaje.ruta is None:
             continue
         sentido = viaje.sentido or "ida"
-        base = _paradas_de(viaje.pais, viaje.ruta, sentido, "es")
         d = vg._Datos(db, viaje, g.id)
         tramos = vg._de_la_ruta(d.tramos, viaje.ruta, sentido)
+        base = _paradas_de(viaje.pais, viaje.ruta, sentido, "es", tramos[-1].km_ruta) if tramos else None
         if base is None or not tramos:
             continue
         km = sum(d.km_vivo(t) for t in tramos)

@@ -7,6 +7,7 @@ import sqlalchemy as sa
 from alembic import command
 from alembic.config import Config
 
+import viaje as datos_viaje
 from web import auth, cuenta, viaje_grupo
 from web.modelos import Ajustes, DatoGarmin, FotoPerfil, Grupo, MiembroGrupo, PasoLugar, Sello, Usuario, Viaje, ViajeTramo
 from ayudas import csrf_de, liga, post_grupos
@@ -15,6 +16,23 @@ D = date
 DIA = lambda n: datetime(2026, 11, n, 18, 0, tzinfo=timezone.utc)   # noqa: E731
 CLAVES = {"estado", "puede_elegir", "es_admin", "pais", "paises", "mapa", "ruta", "km", "pct", "faltan", "textos", "rutas", "personas", "otros", "previa", "pasaporte", "version", "puede_version"}
 CLAVES_PERSONA = {"nombre", "color", "km", "pct", "yo", "foto"}
+
+
+KM_REDONDOS = {"progreso": 35, "izamal": 70}   # the trips of this file on these routes measure this much (round numbers), whatever the group size
+
+
+@pytest.fixture(autouse=True)
+def viajes_redondos(monkeypatch):
+    """The arithmetic of these tests uses round trips (Progreso 35 km, Izamal 70): the length a group trip starts with (km per person x members)
+    is replaced for those two routes; the rule itself is tested in test_viaje_largo.py."""
+    real = viaje_grupo.km_del_viaje
+    monkeypatch.setattr(viaje_grupo, "km_del_viaje", lambda pais, ruta, personas: KM_REDONDOS.get(ruta) or real(pais, ruta, personas))
+    reales = viaje_grupo._rutas_del_pais
+
+    def rutas(pais, idioma="es", caminata=False, personas=None):   # the picker rows promise what the trip will measure
+        return [datos_viaje.escalar_ruta(r, KM_REDONDOS[r["id"]]) if r["id"] in KM_REDONDOS and personas else r
+                for r in reales(pais, idioma, caminata, personas)]
+    monkeypatch.setattr(viaje_grupo, "_rutas_del_pais", rutas)
 
 
 class Mundo:
@@ -124,7 +142,8 @@ def test_sin_empezar_lista_blanca_y_puede_elegir(m):
     assert set(a) == CLAVES and a["estado"] == "sin_empezar" and a["puede_elegir"] is True and b["puede_elegir"] is True   # no route yet: any member may start it
     assert a["personas"] == [] and a["otros"] == {"km": 0.0, "pct": 0.0} and a["ruta"] is None
     ids = [r["id"] for r in a["rutas"]]
-    assert ids[:3] == ["cancun", "bacalar", "vuelta"] and "progreso" in ids and len(ids) == len(set(ids))   # de grupo y personales, sin repetir
+    assert ids == ["progreso", "izamal", "chichen", "campeche", "cancun", "bacalar", "vuelta"]   # the ladder, in level order, none repeated
+    assert [r["km"] for r in a["rutas"]] == [35, 70] + [3 * k for k in (50, 60, 80, 100, 120)]   # km per person x the 3 members (the first two: round test trips)
     assert a["textos"]["ritmo"] == b["textos"]["ritmo"]
     assert a["mapa"]["vida_total"] > len(a["mapa"]["vida"]) > 0
     assert set(a["rutas"][0]) == {"id", "nombre", "km", "dato", "dibujo", "paradas", "base", "caminata", "avance_km", "pct", "hecha", "recomendada",
@@ -139,20 +158,20 @@ def test_iniciar_reparto_alfabetico_sin_ranking_y_privacidad(m):
     r = m.elegir("progreso").json()   # 35 km, desde el 20
     assert r["estado"] == "en_camino" and r["ruta"]["id"] == "progreso" and [p["nombre"] for p in r["personas"]] == ["Ana P", "Beto P", "Carla P"]
     m.corre("Carla", 21, 3.0)
-    m.corre("Ana", 21, 10.0)
+    m.corre("Ana", 21, 10.5)
     m.corre("Beto", 22, 4.5)
     m.corre("Ana", 19, 99.0)   # antes de empezar: no cuenta
     r = m.ver("Beto").json()
-    assert set(r) == CLAVES | {"paso"}   # 17.5 km: ya cruzaron Dzibilchaltún
-    assert [(p["nombre"], p["km"], p["yo"]) for p in r["personas"]] == [("Ana P", 10.0, False), ("Beto P", 4.5, True), ("Carla P", 3.0, False)]
+    assert set(r) == CLAVES | {"paso"}   # 18 km: ya cruzaron Dzibilchaltún (a 18 km en una ruta de 35)
+    assert [(p["nombre"], p["km"], p["yo"]) for p in r["personas"]] == [("Ana P", 10.5, False), ("Beto P", 4.5, True), ("Carla P", 3.0, False)]
     assert all(set(p) == CLAVES_PERSONA for p in r["personas"]) and sorted(p["color"] for p in r["personas"]) == [1, 2, 3]
-    assert r["km"] == 17.5 and r["otros"] == {"km": 0.0, "pct": 0.0}
+    assert r["km"] == 18.0 and r["otros"] == {"km": 0.0, "pct": 0.0}
     assert sum(p["pct"] for p in r["personas"]) + r["otros"]["pct"] == pytest.approx(r["pct"])
     assert sum(p["km"] for p in r["personas"]) == pytest.approx(r["km"])
     texto = json.dumps(r)
     assert "2026-" not in texto and "@" not in texto   # nunca fechas, correos ni ids
     en_curso = [x for x in r["rutas"] if x["en_curso"]]
-    assert [x["id"] for x in en_curso] == ["progreso"] and en_curso[0]["avance_km"] == 17.5
+    assert [x["id"] for x in en_curso] == ["progreso"] and en_curso[0]["avance_km"] == 18.0
 
 
 def test_nombres_repetidos_y_mismo_nombre_en_tarjetas(web_ctx):
@@ -580,7 +599,7 @@ def test_grupo_en_holanda_ver_pais_y_cambiar_al_llegar(m):
     assert a["pais"]["id"] == "yucatan" and [p["id"] for p in a["paises"]] == ["yucatan"] and a["previa"] is False
     h = m.cl["Beto"].get(f"/api/grupos/{m.gid}/viaje?pais=holanda").json()   # un miembro también puede mirar
     ids = [r["id"] for r in h["rutas"]]
-    assert h["pais"]["id"] == "holanda" and ids[:3] == ["maastricht", "groninga", "vuelta_holanda"] and len(ids) == len(set(ids)) == 7
+    assert h["pais"]["id"] == "holanda" and ids == ["keukenhof", "kinderdijk", "amsterdam", "giethoorn", "maastricht", "groninga", "vuelta_holanda"]
     assert m.ver("Ana").json()["pais"]["id"] == "yucatan"   # solo mirar
     for raro in ("atlantida", "", "x" * 400):
         r = m.cl["Ana"].get(f"/api/grupos/{m.gid}/viaje", params={"pais": raro})
@@ -599,7 +618,7 @@ def test_grupo_en_holanda_ver_pais_y_cambiar_al_llegar(m):
     assert p["previa"] is True and p["estado"] == "sin_empezar" and p["pais"]["id"] == "holanda" and p["personas"] == [] and "Escoge" in p["textos"]["ritmo"]
     r = m.elegir("maastricht", pais="holanda")
     d = r.json()
-    assert r.status_code == 200 and d["estado"] == "en_camino" and d["pais"]["id"] == "holanda" and d["ruta"]["km"] == 225
+    assert r.status_code == 200 and d["estado"] == "en_camino" and d["pais"]["id"] == "holanda" and d["ruta"]["km"] == 3 * 80   # km per person x the 3 members
     assert d["ruta"]["paradas"][1]["nombre"] == "Eindhoven"
     assert ("progreso" in [s[1] for s in m.sellos()]) and all(s[1] == "progreso" for s in m.sellos())   # sello de Yucatán intacto
 
@@ -761,7 +780,7 @@ def test_grupo_regreso_km_aparte_llegada_sellos_y_textos(m):
     assert (p["vista"]["titulo"], p["vista"]["pos"]) == ("Regreso a Mérida", 1.0) and p["vista"] == p["sentidos"]["regreso"]
     assert p["escenas"] == {"salida": "salida-merida", "llegada": "llegada-progreso"}
     assert p["escenas_regreso"] == {"salida": "salida-progreso"} == d["ruta"]["escenas_regreso"]
-    assert d["textos"]["siguiente"] == "Les faltan 18 km para Dzibilchaltún." and "de Progreso a Mérida" in d["textos"]["mapa_alt"]
+    assert d["textos"]["siguiente"] == "Les faltan 17 km para Dzibilchaltún." and "de Progreso a Mérida" in d["textos"]["mapa_alt"]
     with m.ctx.sesiones() as db:
         antes = lugares(db)
     m.corre("Beto", 26, 12.0)

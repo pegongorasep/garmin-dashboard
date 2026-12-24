@@ -10,7 +10,7 @@ from dashboard import validar
 from web import calculo, viaje_grupo, viaje_km
 from web.modelos import FotoPerfil, Grupo, MiembroGrupo, Usuario, Viaje, ViajeTramo
 from ayudas import dar, listo
-from test_web_viaje_grupo import Mundo
+from test_web_viaje_grupo import Mundo, viajes_redondos  # noqa: F401 - autouse fixture: round trips
 
 BASE = {"estado", "grupo_id", "grupo", "ruta_id", "ruta", "sentido", "km", "total", "lugares", "corredores", "zona"}
 
@@ -59,13 +59,13 @@ def test_en_camino_forma_exacta_y_sin_fechas(m):
     assert set(t) == BASE | {"pct", "falta", "km_antes"}
     c = colores(m)
     assert t == {"estado": "en_camino", "grupo_id": m.gid, "grupo": "Los Fieras", "ruta_id": "progreso", "ruta": "Progreso",
-                 "sentido": "ida", "zona": "yucatan", "km": 10.0, "km_antes": 6.0, "total": 35, "pct": 28.6, "falta": {"lugar": "Dzibilchaltún", "km": 7.0, "dibujo": "templo"},
+                 "sentido": "ida", "zona": "yucatan", "km": 10.0, "km_antes": 6.0, "total": 35, "pct": 28.6, "falta": {"lugar": "Dzibilchaltún", "km": 8.0, "dibujo": "templo"},
                  "lugares": t["lugares"],
                  "corredores": [{"foto": None, "reloj": False, "color": c[n], "turno": k} for n, k in (("Carla", 0), ("Ana", 1), ("Beto", 2))]}
-    assert [(x["nombre"], x["km"], x["dibujo"]) for x in t["lugares"]] == [("Mérida", 0, "merida"), ("Dzibilchaltún", 17, "templo"), ("Progreso", 35, "faro")]
+    assert [(x["nombre"], x["km"], x["dibujo"]) for x in t["lugares"]] == [("Mérida", 0, "merida"), ("Dzibilchaltún", 18, "templo"), ("Progreso", 35, "faro")]
     salida, dzi, pro = t["lugares"]
     assert set(salida) == {"nombre", "km", "dibujo"}   # la salida no da cosa ni dato
-    assert dzi["nota"] == "Llegas en 7 km" and pro["nota"] == "Llegas en 25 km" and "Dzibilchaltún" in dzi["dato"] and "ganaste" not in json.dumps(t)
+    assert dzi["nota"] == "Llegas en 8 km" and pro["nota"] == "Llegas en 25 km" and "Dzibilchaltún" in dzi["dato"] and "ganaste" not in json.dumps(t)
     assert not any("viajes_grupo" in x for x in validar.problemas({"ui": {"viajes_grupo": [t]}}))
     texto = json.dumps(t)
     assert not re.search(r"\d{4}-\d{2}", texto) and "@" not in texto
@@ -165,8 +165,8 @@ def test_regreso_a_donde_se_regresa_y_lugares_al_reves(m):
     m.corre("Ana", 25, 5.0)
     [t] = hoy(m)
     assert (t["estado"], t["sentido"], t["ruta_id"], t["ruta"], t["km"]) == ("en_camino", "regreso", "progreso", "Mérida", 8.0)   # 5 + Carla's 3 km beyond the finish
-    assert [(x["nombre"], x["km"]) for x in t["lugares"]] == [("Progreso", 0), ("Dzibilchaltún", 18), ("Mérida", 35)]
-    assert t["falta"] == {"lugar": "Dzibilchaltún", "km": 10.0, "dibujo": "templo"}
+    assert [(x["nombre"], x["km"]) for x in t["lugares"]] == [("Progreso", 0), ("Dzibilchaltún", 17), ("Mérida", 35)]
+    assert t["falta"] == {"lugar": "Dzibilchaltún", "km": 9.0, "dibujo": "templo"}
 
 
 def test_la_segunda_llegada_tambien_sale_aunque_el_sello_sea_viejo(m):

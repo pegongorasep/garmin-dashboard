@@ -138,7 +138,7 @@ def test_escenas_y_huecos_del_pasaporte(web_ctx):
     uid, cl = listo(web_ctx)
     r = cl.get("/api/viaje")
     assert escenas(r.json()) == {} and all(x["escenas"] == {} for x in r.json()["rutas"]) and "llegada-" not in r.text and "salida-" not in r.text
-    assert list(huecos(r.json()).values()) == [("candado", {})] * 5
+    assert list(huecos(r.json()).values()) == [("candado", {})] * 7
 
     d = elegir(cl, "progreso").json()
     salida = {"salida": "salida-merida"}
@@ -185,12 +185,12 @@ def test_escenas_al_mirar_otro_pais_y_sellos_de_grupo_y_ruta_perdida(web_ctx):
 
 def test_cada_lugar_con_la_fecha_de_la_actividad_que_lo_cruzo(web_ctx):
     uid, cl = listo(web_ctx)
-    elegir(cl, "campeche")   # Uxmal 80, Hopelchén 165, Campeche 250
-    corrida(web_ctx, uid, "a", "2026-11-25", 50)
+    elegir(cl, "campeche")   # Uxmal 19, Hopelchén 40, Campeche 60
+    corrida(web_ctx, uid, "a", "2026-11-25", 15)
     cl.get("/api/viaje")
     assert pasos(web_ctx) == []
-    corrida(web_ctx, uid, "b", "2026-11-26", 40)
-    corrida(web_ctx, uid, "c", "2026-11-27", 10)
+    corrida(web_ctx, uid, "b", "2026-11-26", 10)
+    corrida(web_ctx, uid, "c", "2026-11-27", 5)
     r = cl.get("/api/viaje")
     assert pasos(web_ctx) == [(uid, "campeche", "p", "uxmal", N(26))]
     assert "2026-11-26" not in r.text and "uxmal\":" not in r.text and "lugares" not in r.text   # ni fechas ni la tabla por la API
@@ -210,19 +210,19 @@ def test_cada_lugar_con_la_fecha_de_la_actividad_que_lo_cruzo(web_ctx):
 
 def test_cambiar_de_ruta_repetir_y_lo_que_sobra(web_ctx):
     uid, cl = listo(web_ctx)
-    elegir(cl, "chichen")   # Hoctún 48
-    corrida(web_ctx, uid, "a", "2026-11-25", 30)
-    elegir(cl, "izamal")    # Tixkokob 25
-    corrida(web_ctx, uid, "b", "2026-11-26", 26)
+    elegir(cl, "chichen")   # Hoctún 20, Chichén 50
+    corrida(web_ctx, uid, "a", "2026-11-25", 12)
+    elegir(cl, "izamal")    # Tixkokob 14
+    corrida(web_ctx, uid, "b", "2026-11-26", 15)
     elegir(cl, "chichen")   # nadie abrió entre medio: al cambiar se anota
     assert mios(web_ctx, uid) == {"tixkokob": N(26)}
-    corrida(web_ctx, uid, "c", "2026-11-27", 20)   # 30 + 20 = 50: pasa Hoctún
+    corrida(web_ctx, uid, "c", "2026-11-27", 8)   # 12 + 8 = 20: pasa Hoctún
     cl.get("/data.json")
     assert mios(web_ctx, uid) == {"tixkokob": N(26), "hoctun": N(27)}
-    corrida(web_ctx, uid, "d", "2026-11-28", 100)  # llega a Chichén (120) y sobran 30
+    corrida(web_ctx, uid, "d", "2026-11-28", 100)  # llega a Chichén (50) y sobran 70
     cl.get("/api/viaje")
     assert mios(web_ctx, uid, "chichen") == {"hoctun": N(27), "chichen_itza": N(28)}
-    elegir(cl, "progreso")   # lo que sobró (30) cruza Dzibilchaltún con la fecha de esa corrida
+    elegir(cl, "progreso")   # lo que sobró (hasta 27 de los 70) cruza Dzibilchaltún con la fecha de esa corrida
     assert mios(web_ctx, uid, "progreso") == {"dzibilchaltun": N(28)}
     corrida(web_ctx, uid, "e", "2026-11-29", 5)
     elegir(cl, "progreso")
@@ -237,7 +237,7 @@ def test_cambiar_de_ruta_repetir_y_lo_que_sobra(web_ctx):
 def test_lo_anterior_a_esta_version_se_calcula_una_vez_tambien_si_ya_termino(web_ctx):
     uid, cl = listo(web_ctx)
     elegir(cl, "chichen")
-    corrida(web_ctx, uid, "a", "2026-11-25", 50)
+    corrida(web_ctx, uid, "a", "2026-11-25", 25)   # pasa Hoctún (20), sin llegar a Chichén (50)
     elegir(cl, "progreso")
     corrida(web_ctx, uid, "b", "2026-11-26", 40)
     cl.get("/api/viaje")   # llega a Progreso: el viaje queda sin ruta
@@ -350,7 +350,7 @@ def test_escenas_del_grupo_para_cada_miembro(m):
         m.nuevo(db, "Nico")   # llega después: ve las de las rutas que el grupo ha empezado
         db.commit()
     assert escenas(m.ver("Nico").json()) == {"progreso": salida, "izamal": salida}
-    m.corre("Ana", 21, 80.0)
+    m.corre("Ana", 21, 125.0)   # izamal: 40 km por cada una de las 3 personas = 120
     d = m.ver("Nico").json()
     ambas = {"salida": "salida-merida", "llegada": "llegada-izamal"}
     assert d["estado"] == "llego" and escenas(d) == {"progreso": salida, "izamal": ambas}
@@ -360,7 +360,7 @@ def test_escenas_del_grupo_para_cada_miembro(m):
     m.dia(25)
     m.elegir("izamal")   # otra vuelta
     assert escenas(m.ver().json())["izamal"] == ambas
-    m.corre("Beto", 26, 80.0)
+    m.corre("Beto", 26, 170.0)   # now 4 people (Nico joined): 160 km
     assert m.ver().json()["estado"] == "llego"
     h = m.cl["Ana"].get(f"/api/grupos/{m.gid}/viaje?pais=holanda").json()   # previa de otro país: nada empezado allá
     assert h["previa"] and escenas(h) == {}
@@ -377,7 +377,7 @@ def test_la_salida_se_queda_aunque_nadie_compartiera_al_elegirla(m):
     d = m.ver().json()
     assert d["km"] == 0 and d["otros"] == {"km": 0.0, "pct": 0.0} and pasos(m.ctx) == []
     m.post("Ana", f"/grupos/{m.gid}/pausar", pausado="0")
-    m.corre("Ana", 21, 50.0)
+    m.corre("Ana", 21, 65.0)   # chichen for 3 people: Hoctún at 60
     m.ver()
     assert mios(m.ctx, m.ids["Ana"]) == {"hoctun": N(21)}
 
@@ -418,9 +418,9 @@ def test_lugares_del_grupo_a_quien_aporto_un_km_tambien_a_quien_salio(m):
 
 
 def test_grupo_anterior_a_esta_version_y_borrar_grupo_o_cuenta(m):
-    m.elegir("izamal")   # Tixkokob 25, Izamal 70
-    m.corre("Ana", 21, 30.0)
-    m.corre("Beto", 22, 45.0)
+    m.elegir("izamal")   # 3 people: Tixkokob 42, Izamal 120
+    m.corre("Ana", 21, 45.0)
+    m.corre("Beto", 22, 80.0)
     m.ver()
     antes = pasos(m.ctx)
     a, b = m.ids["Ana"], m.ids["Beto"]

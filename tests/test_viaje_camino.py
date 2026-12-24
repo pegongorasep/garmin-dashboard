@@ -15,7 +15,7 @@ def test_carga_rutas_y_ids_de_lugar_del_plan():
     p = viaje.cargar("camino_primitivo")
     assert p["inicio"]["id"] == "oviedo" and p["corto"] == "Camino de Santiago" and p["variante"] == "Camino Primitivo" and p["isla"] and p["agua"] is None
     assert {r["id"]: r["km"] for r in p["rutas"]} == PLAN
-    assert [(r["id"], r["km"]) for r in p["grupo"]] == [("santiago", 313)]
+    assert [(r["id"], r["km"]) for r in p["grupo"]] == [("santiago", 100)]   # per person: 100 km (25 walking), stops in proportion to the personal route
     ids = {p["inicio"]["id"]} | {q["id"] for r in p["rutas"] + p["grupo"] for q in r["paradas"]}
     assert ids == LUGARES
     en = viaje.cargar("camino_primitivo", "en")
@@ -43,6 +43,8 @@ def test_km_crecientes_y_misma_parada_con_mismo_km_en_todas_las_rutas():
     for r in p["rutas"] + p["grupo"]:
         kms = [q["km"] for q in r["paradas"]]
         assert kms == sorted(set(kms)) and kms[-1] == r["km"], r["id"]
+        if r["km"] == 100:   # the group route: its stops are the personal ones scaled to 100 km (checked in test_rutas_reglas)
+            continue
         for q in r["paradas"]:
             assert km.setdefault(q["id"], q["km"]) == q["km"], q["id"]   # un lugar está siempre al mismo km desde Oviedo
     assert km["grado"] == 25 and km["tineo"] == 66 and km["fonsagrada"] == 157 and km["melide"] == 260 and km["cee"] == 386
@@ -51,7 +53,7 @@ def test_km_crecientes_y_misma_parada_con_mismo_km_en_todas_las_rutas():
 def test_buscar_ruta_encuentra_el_camino():
     assert viaje.buscar_ruta("fisterra")[0] == "camino_primitivo"
     pais, r = viaje.buscar_ruta("santiago", grupo=True)
-    assert pais == "camino_primitivo" and r["km"] == 313
+    assert pais == "camino_primitivo" and r["km"] == 100
     assert viaje.ruta_de("camino_primitivo", "lugo", idioma="en")["dato_en"]
 
 

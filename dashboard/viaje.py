@@ -85,12 +85,13 @@ def tope_sobrante(sobrante: float, ruta_km: float, previos: float = 0.0) -> tupl
     return round(usado, 3), round(sobrante - usado, 3)
 
 
-def previos(km_fijos: list, ruta_km: float) -> float:
-    """Km ya hechos en una ruta por tramos cerrados (en orden): al llegar a `ruta_km` (±0.01) la ruta se completó y se vuelve a 0."""
+def previos(km_fijos: list, ruta_km: float, largos: list | None = None) -> float:
+    """Km ya hechos en una ruta por tramos cerrados (en orden): al llegar a `ruta_km` (±0.01) la ruta se completó y se vuelve a 0.
+    `largos` (uno por tramo, mismo orden): el largo que tenía el viaje de cada tramo; sin él, `ruta_km` para todos."""
     acumulado = 0.0
-    for km in km_fijos:
+    for i, km in enumerate(km_fijos):
         acumulado += max(0.0, km or 0.0)
-        if acumulado >= ruta_km - 0.01:
+        if acumulado >= (ruta_km if largos is None else largos[i]) - 0.01:
             acumulado = 0.0
     return round(acumulado, 3)
 
@@ -308,15 +309,15 @@ def eventos_de_tramo(actividades: list, desde: date, descuento_km: float = 0.0, 
     return salida
 
 
-def vueltas(tramos: list, ruta_km: float) -> list:
+def vueltas(tramos: list, ruta_km: float, largo=None) -> list:
     """Los tramos de una misma ruta (en orden, con `cerrado` y `km_fijo`) separados por vuelta: al completar la ruta con lo fijo
-    (la misma tolerancia de `previos`) empieza otra."""
+    (la misma tolerancia de `previos`) empieza otra. `largo(tramo)`: lo que mide el viaje de ese tramo; sin él, `ruta_km`."""
     salida, vuelta, acumulado = [], [], 0.0
     for t in tramos:
         vuelta.append(t)
         if t.cerrado:
             acumulado += max(0.0, t.km_fijo or 0.0)
-        if acumulado >= ruta_km - 0.01:
+        if acumulado >= (ruta_km if largo is None else largo(t)) - 0.01:
             salida.append(vuelta)
             vuelta, acumulado = [], 0.0
     return salida + [vuelta] if vuelta else salida

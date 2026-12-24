@@ -32,7 +32,7 @@ def test_el_mapa_trae_datos_por_lugar_sin_ids(web_ctx):
     datos = x["vista"]["datos"]
     assert len(datos) == len(x["paradas"]) + 1
     assert "nota" not in datos[0] and datos[1]["nota"].startswith("Aquí ganaste: ")
-    assert datos[2]["nota"] == "Llegas en 15 km"
+    assert datos[2]["nota"] == "Llegas en 10 km"
     assert "dzibilchaltun" not in str(datos)
 
 

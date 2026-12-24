@@ -150,7 +150,7 @@ def test_other_version_line_says_what_is_true_after_abandoning(web_ctx):
 
 
 def _con_sobrante(web_ctx):
-    """Progreso (35 km) done with 80 km run on 2026-11-26: 45 km are left over. Returns (uid, client)."""
+    """Progreso (30 km) done with 80 km run on 2026-11-26: 50 km are left over. Returns (uid, client)."""
     uid, cl = listo(web_ctx)
     empezar(cl, "progreso")
     garmin(web_ctx, uid, "a", "2026-11-26", 80)
@@ -171,14 +171,14 @@ def _km_en_ruta(web_ctx, uid):
 
 def test_leftovers_larger_than_the_route_never_complete_it_and_the_rest_stays_saved(web_ctx):
     """Simulation 2: a route chosen with saved km read «Hecha» 20/20 at once. At least max(1 km, 10 %) must still be done."""
-    uid, cl = _con_sobrante(web_ctx)   # 45 km left over
+    uid, cl = _con_sobrante(web_ctx)   # 50 km left over
     ruta = datos_viaje.ruta_de("yucatan", "izamal" + SUF)
     r = post(cl, "izamal" + SUF)
     assert r.status_code == 200 and r.json()["estado"] == "en_camino" and "llegada_ahora" not in r.json()
     km, guardados, traido = _km_en_ruta(web_ctx, uid)
     falta = max(1.0, 0.1 * ruta["km"])
     assert abs(km - (ruta["km"] - falta)) < 0.01 and abs(traido - km) < 0.01
-    assert abs(guardados - (45 - km)) < 0.01   # what did not fit is kept, not lost
+    assert abs(guardados - (50 - km)) < 0.01   # what did not fit is kept, not lost
 
 
 def test_leftovers_smaller_than_the_route_are_all_used(web_ctx):
@@ -304,7 +304,7 @@ def test_places_crossed_with_carried_km_are_dated_the_day_the_route_was_chosen(w
     """Simulation 2: garments earned through carried km showed dates earlier than the day the route was chosen."""
     from sqlalchemy import select
     from web.modelos import PasoLugar
-    uid, cl = _con_sobrante(web_ctx)   # 45 km walked on 2026-11-26
+    uid, cl = _con_sobrante(web_ctx)   # 50 km walked on 2026-11-26
     _dia(web_ctx, "2026-12-03")
     post(cl, "izamal" + SUF)
     cl.get("/api/viaje")

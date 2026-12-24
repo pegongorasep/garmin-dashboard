@@ -2,7 +2,7 @@
 an active route. Chat lines for joining, leaving and the admin role passing."""
 import pytest
 
-from test_web_viaje_grupo import Mundo, llegar, abandonar
+from test_web_viaje_grupo import Mundo, llegar, abandonar, viajes_redondos  # noqa: F401 - autouse fixture: round trips
 from ayudas import liga, post_grupos as post, tres, uid_de
 from web.modelos import Usuario
 

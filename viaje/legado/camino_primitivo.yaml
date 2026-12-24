@@ -1,0 +1,20 @@
+# FROZEN: the group route as it was before the levels (docs/PLAN_NIVELES_RUTAS.md). Personal routes did not change.
+grupo:
+  - id: santiago
+    nombre: Santiago de Compostela
+    km: 313
+    paradas:
+      - [grado, Grado, -6.073, 43.386, 25, horreo]
+      - [salas, Salas, -6.264, 43.413, 47, torre]
+      - [tineo, Tineo, -6.416, 43.337, 66, pueblo]
+      - [pola_allande, Pola de Allande, -6.614, 43.267, 94, iglesia]
+      - [grandas, Grandas de Salime, -6.868, 43.215, 131, presa]
+      - [fonsagrada, A Fonsagrada, -7.059, 43.127, 157, pueblo]
+      - [cadavo, O Cádavo, -7.31, 43.03, 182, pueblo]
+      - [lugo, Lugo, -7.556, 43.012, 212, muralla]
+      - [san_romao, San Romao da Retorta, -7.72, 42.95, 232, iglesia]
+      - [melide, Melide, -8.0, 42.915, 260, pueblo]
+      - [arzua, Arzúa, -8.16, 42.93, 274, horreo]
+      - [santiago, Santiago de Compostela, -8.544, 42.878, 313, catedral]
+    dato: Al llegar, el Camino Primitivo se junta con el Francés para entrar a la catedral.
+    dato_en: At the end, the Primitive Way joins the French Way to enter the cathedral.

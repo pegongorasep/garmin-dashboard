@@ -7,7 +7,7 @@ from dashboard import validar
 from web import viaje_grupo, viajes_orden
 from web.modelos import Coach, Grupo, MiembroGrupo, Usuario
 from ayudas import csrf_de, listo, post
-from test_web_viaje_grupo import Mundo
+from test_web_viaje_grupo import Mundo, viajes_redondos  # noqa: F401 - autouse fixture: round trips
 
 
 def grupo(m, nombre, *quienes, admin=None):

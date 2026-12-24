@@ -12,7 +12,7 @@ from dashboard import i18n
 from dashboard import vestuario as vestuario_motor
 from dashboard import viaje as v
 
-from . import perfil, premios, tubo, vestuario, viaje_km, viaje_lugares
+from . import perfil, premios, tubo, vestuario, viaje_km, viaje_largo, viaje_lugares
 from .modelos import PasoLugar, Sello, Viaje, ViajeTramo, Usuario
 
 log = logging.getLogger(__name__)
@@ -103,15 +103,26 @@ def _tramo_nuevo(db: Session, viaje: Viaje, usuario_id: int, ruta: str, hoy: dat
         ant = None
         previo_hoy = sum(km for f, km in viaje_km.de_persona(db, usuario_id, hoy) if f == hoy)
     desde, descuento, previo = v.siguiente_tramo(ant, hoy, previo_hoy, _descuento(db, usuario_id, ant) if ant is not None else None)
+    km_ruta = _km_ruta_nuevo(db, viaje, ruta, sentido)
     t = ViajeTramo(viaje_id=viaje.id, ruta=ruta, usuario_id=viaje.usuario_id or usuario_id, desde=desde, descuento_km=descuento,
-                   previo_km=previo, sentido=sentido, abierto=hoy)
+                   previo_km=previo, sentido=sentido, abierto=hoy, km_ruta=km_ruta)
     if ant is not None:
         # leftovers never complete the route they are applied to: the part that does not fit stays saved for the next one
-        ruta_datos = datos_viaje.ruta_de(viaje.pais, ruta)
+        ruta_datos = viaje_largo.de_tramo(viaje.pais, t, False)
         sobra = v.km_tramo(_acts(db, usuario_id, t), t.desde, t.descuento_km)
         if ruta_datos is not None and sobra > 0:
             t.traido_km, t.retenido_km = v.tope_sobrante(sobra, ruta_datos["km"], _previos(db, viaje, ruta_datos, sentido))
     return t
+
+
+def _km_ruta_nuevo(db: Session, viaje: Viaje, ruta: str, sentido: str) -> float | None:
+    """The length a tramo opened on `ruta` gets: the one of the lap already in progress there (what was walked belongs to that trip; null = a
+    trip from before the levels) or, with no lap in progress, what the catalog says today."""
+    _, en_curso, km_ruta = viaje_largo.vuelta_abierta(viaje.pais, _cerrados(db, viaje, ruta, sentido), False)
+    if en_curso:
+        return km_ruta
+    datos = datos_viaje.ruta_de(viaje.pais, ruta)
+    return None if datos is None else datos["km"]
 
 
 def _abrir(db: Session, viaje: Viaje, usuario_id: int, ruta: str, hoy: date, sentido: str = "ida") -> ViajeTramo:
@@ -144,13 +155,15 @@ def previa_cambio(db: Session, usuario: Usuario, ruta_id: str, hoy: date, sentid
         if ult is not None and ult.ruta == ruta_id and sentido_de(ult) == sentido and sobrante(db, usuario) >= datos["km"]:
             return None   # `elegir` does not repeat the route just finished with that much left over: nothing is promised for it
         t = _tramo_nuevo(db, viaje, usuario.id, ruta_id, hoy, sentido)
-        usado = round(_previos(db, viaje, datos, sentido) + (t.traido_km or 0.0), 1)
+        usado = round(_previos(db, viaje, viaje_largo.de_tramo(viaje.pais, t, False), sentido) + (t.traido_km or 0.0), 1)
         return {"km": usado, "guardados": round(t.retenido_km or 0.0, 1)} if usado > 0 else None
     if abierto is None or datos is None or not auto_cambiable(abierto, hoy) or (abierto.ruta == ruta_id and sentido_de(abierto) == sentido):
         return None
     nuevo = ViajeTramo(viaje_id=viaje.id, ruta=ruta_id, usuario_id=viaje.usuario_id or usuario.id, desde=abierto.desde, previo_km=abierto.previo_km,
-                       descuento_km=_descuento(db, usuario.id, abierto), sentido=sentido, abierto=hoy)   # never added to the session
+                       descuento_km=_descuento(db, usuario.id, abierto), sentido=sentido, abierto=hoy,
+                       km_ruta=_km_ruta_nuevo(db, viaje, ruta_id, sentido))   # never added to the session
     sobra = v.km_tramo(_acts(db, usuario.id, nuevo), nuevo.desde, nuevo.descuento_km)
+    datos = viaje_largo.de_tramo(viaje.pais, nuevo, False)
     previos = _previos(db, viaje, datos, sentido)
     usado, guardados = v.tope_sobrante(sobra, datos["km"], previos)
     return {"km": round(previos + usado, 1), "guardados": round(guardados, 1)}
@@ -172,10 +185,13 @@ def empezar(db: Session, usuario: Usuario, pais: str, ruta: str, hoy: date) -> V
 
 def _previos(db: Session, viaje: Viaje, ruta: dict, sentido: str) -> float:
     """Km que esta persona ya llevaba en esta ruta y sentido en tramos cerrados (al cambiar de ruta y volver, continúa ahí)."""
-    fijos = db.scalars(sa.select(ViajeTramo.km_fijo).where(
-        ViajeTramo.viaje_id == viaje.id, ViajeTramo.ruta == ruta["id"], _en_sentido(sentido),
-        ViajeTramo.cerrado.is_(True)).order_by(ViajeTramo.id)).all()
-    return v.previos(list(fijos), ruta["km"])
+    return viaje_largo.previos(viaje.pais, _cerrados(db, viaje, ruta["id"], sentido), False)
+
+
+def _cerrados(db: Session, viaje: Viaje, ruta: str, sentido: str) -> list[ViajeTramo]:
+    """The closed tramos of a route and direction, in order."""
+    return list(db.scalars(sa.select(ViajeTramo).where(ViajeTramo.viaje_id == viaje.id, ViajeTramo.ruta == ruta, _en_sentido(sentido),
+                                                       ViajeTramo.cerrado.is_(True)).order_by(ViajeTramo.id)))
 
 
 def _km_del_tramo(db: Session, usuario: Usuario, t: ViajeTramo) -> float:
@@ -188,7 +204,7 @@ def _cerrar(db: Session, usuario: Usuario, viaje: Viaje, t: ViajeTramo) -> None:
     """Deja una ruta sin terminarla: guarda sus km, siempre antes de la meta (a 10 m o menos `previos` la daría por hecha y al volver se
     empezaría de cero)."""
     km = _km_del_tramo(db, usuario, t)
-    ruta = datos_viaje.ruta_de(viaje.pais, t.ruta)
+    ruta = viaje_largo.de_tramo(viaje.pais, t, False)
     if ruta is not None:
         km = min(km, max(0.0, ruta["km"] - _previos(db, viaje, ruta, sentido_de(t)) - 0.011))
     t.km_fijo = round(km, 3)
@@ -200,7 +216,7 @@ def km_actual(db: Session, usuario: Usuario, viaje: Viaje) -> float:
     t = tramo_abierto(db, viaje)
     if t is None:
         return 0.0
-    ruta = datos_viaje.ruta_de(viaje.pais, t.ruta)
+    ruta = viaje_largo.de_tramo(viaje.pais, t, False)
     previos = _previos(db, viaje, ruta, sentido_de(t)) if ruta else 0.0
     return previos + _km_del_tramo(db, usuario, t)
 
@@ -215,6 +231,25 @@ def km_por_ruta(db: Session, usuario: Usuario, viaje: Viaje, rutas: list, sentid
         out[r["id"]] = _previos(db, viaje, r, sentido) + (
             _km_del_tramo(db, usuario, abierto) if abierto is not None and abierto.ruta == r["id"] else 0.0)
     return out
+
+
+def rutas_vigentes(db: Session, viaje: Viaje | None, pais: str, rutas: list, idioma: str = "es") -> list:
+    """The routes of the picker as this person's trips measure them: a route with a lap in progress here (saved km or open) keeps the length that
+    lap started with (it may not be the catalog's), with the same `nivel`. The rest are the catalog ones. Walking and running versions alike."""
+    if viaje is None:
+        return rutas
+    tramos = _tramos(db, viaje)
+    salida = []
+    for r in rutas:
+        propios = [t for t in tramos if t.ruta == r["id"] and sentido_de(t) == "ida"]
+        abierto = next((t for t in propios if not t.cerrado), None)
+        if abierto is not None:
+            km_ruta, en_curso = abierto.km_ruta, True
+        else:
+            _, en_curso, km_ruta = viaje_largo.vuelta_abierta(pais, [t for t in propios if t.cerrado], False)
+        vigente = viaje_largo.ruta_en(pais, r["id"], km_ruta, False, idioma) if en_curso else None
+        salida.append({**vigente, "nivel": r.get("nivel")} if vigente is not None else r)
+    return salida
 
 
 def ultima_ruta(db: Session, viaje: Viaje) -> tuple[str | None, str]:
@@ -369,14 +404,14 @@ def _reparar_cerrados(db: Session, usuario_id: int, viaje: Viaje, tramos: list[V
         t = tramos[i]
         propias = v.sin_previo(acts, t.desde, t.previo_km)
         vigente = viaje_km.gastado_de(t, propias)
-        ruta = datos_viaje.ruta_de(viaje.pais, t.ruta)
+        ruta = viaje_largo.de_tramo(viaje.pais, t, False)
         if vigente >= t.descuento_km - 1e-9 or ruta is None:
             continue
         siguiente = tramos[i + 1]
         corte = siguiente.abierto or siguiente.creado.date()
         km = v.km_tramo([a for a in propias if a[0] <= corte], t.desde, vigente)
-        antes = [x.km_fijo for x in tramos[:i] if x.cerrado and x.ruta == t.ruta and sentido_de(x) == sentido_de(t)]
-        km = min(km, max(0.0, ruta["km"] - v.previos(antes, ruta["km"]) - 0.011))
+        antes = [x for x in tramos[:i] if x.cerrado and x.ruta == t.ruta and sentido_de(x) == sentido_de(t)]
+        km = min(km, max(0.0, ruta["km"] - viaje_largo.previos(viaje.pais, antes, False) - 0.011))
         if km > t.km_fijo + 0.001:
             t.km_fijo = round(km, 3)
 
@@ -393,10 +428,10 @@ def revisar(db: Session, usuario: Usuario, hoy: date, fecha_minima: date | None 
     tramos = _tramos(db, viaje)
     _reparar_cerrados(db, usuario.id, viaje, tramos)
     t = tramos[-1] if tramos and not tramos[-1].cerrado else None
-    ruta = datos_viaje.ruta_de(viaje.pais, t.ruta) if t is not None else None
+    ruta = viaje_largo.de_tramo(viaje.pais, t, False) if t is not None else None
     llegada, km = None, 0.0
     if ruta is not None:
-        previos = v.previos([x.km_fijo for x in tramos if x.cerrado and x.ruta == ruta["id"] and sentido_de(x) == sentido_de(t)], ruta["km"])
+        previos = viaje_largo.previos(viaje.pais, [x for x in tramos if x.cerrado and x.ruta == ruta["id"] and sentido_de(x) == sentido_de(t)], False)
         acts = _acts(db, usuario.id, t)
         descuento = viaje_km.descuento_de(t, acts)
         ll = v.llegada(acts, ruta["km"] - previos, t.desde, descuento)
@@ -597,7 +632,7 @@ def para_hoy(db: Session, usuario: Usuario, hoy: date, saltados: set, con_activi
         if viaje.ruta is None and viaje.abandonado:
             viaje_lugares.revisar(db, tramos, "p", None, 0.0, commit=True)
             return None
-        ruta = datos_viaje.ruta_de(viaje.pais, ult.ruta, idioma=idioma)
+        ruta = viaje_largo.de_tramo(viaje.pais, ult, False, idioma)
         if ruta is None:
             return None
         sentido = sentido_de(ult)
@@ -605,7 +640,7 @@ def para_hoy(db: Session, usuario: Usuario, hoy: date, saltados: set, con_activi
         if ult.cerrado:
             viaje_lugares.revisar(db, tramos, "p", None, 0.0, commit=True)   # un viaje ya terminado: se anota una vez
             return {"estado": "llego", **_tarjeta(db, usuario, pais, ruta, sentido, viaje.pais, None, idioma)}
-        previos = v.previos([t.km_fijo for t in tramos if t.cerrado and t.ruta == ruta["id"] and sentido_de(t) == sentido], ruta["km"])
+        previos = viaje_largo.previos(viaje.pais, [t for t in tramos if t.cerrado and t.ruta == ruta["id"] and sentido_de(t) == sentido], False)
         actividades = _acts(db, usuario.id, ult)
         descuento = viaje_km.descuento_de(ult, actividades)
         km_tramo = v.km_tramo(actividades, ult.desde, descuento, ult.km_fijo)
@@ -616,7 +651,7 @@ def para_hoy(db: Session, usuario: Usuario, hoy: date, saltados: set, con_activi
         antes = _km_antes(actividades, ult, km, descuento)
         tarjeta = _tarjeta(db, usuario, pais, ruta, sentido, viaje.pais, km, idioma, pendientes)
         if len(tramos) > 1 and tarjeta.get("falta"):   # the next stop is the place the person just reached: say «pass again», not «you need 15 km for it»
-            previa = datos_viaje.ruta_de(viaje.pais, tramos[-2].ruta, idioma=idioma)
+            previa = viaje_largo.de_tramo(viaje.pais, tramos[-2], False, idioma)
             if previa is not None and previa["nombre"] == tarjeta["falta"]["lugar"] and tramos[-2].cerrado and (tramos[-2].km_fijo or 0.0) >= previa["km"] - 0.05:
                 tarjeta["falta"]["repite"] = True
         if propios:

@@ -112,7 +112,7 @@ def _viaje_json(db: Session, u: Usuario) -> dict:
     return {"viaje": None if viaje is None else {"pais": viaje.pais, "ruta": viaje.ruta, "desde": viaje.desde.isoformat(),
                                                "ruta_abandonada": bool(viaje.abandonado), "sentido": viaje_estado.sentido_de(viaje)},
             "tramos": [{"ruta": t.ruta, "desde": t.desde.isoformat(), "descuento_km": t.descuento_km, "previo_km": t.previo_km,
-                        "km_fijo": t.km_fijo,
+                        "km_fijo": t.km_fijo, "km_ruta": t.km_ruta,
                         "cerrado": t.cerrado, "sentido": viaje_estado.sentido_de(t)} for t in tramos],
             "sellos": [{"pais": x.pais, "ruta": x.ruta, "origen": x.clave, "grupo": x.grupo_nombre, "fecha": x.fecha.isoformat(),
                         "idas": x.idas, "regresos": x.regresos, "de_paso": bool(x.de_paso)}

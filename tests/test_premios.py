@@ -4,8 +4,8 @@ from dashboard import premios
 from viaje import PAISES, cargar
 
 TABLA = {
-    "yucatan": (35, 262, 523, 785),
-    "holanda": (32, 179, 357, 536),
+    "yucatan": (30, 187, 373, 560),
+    "holanda": (30, 187, 373, 560),
     "camino_primitivo": (47, 133, 267, 400),   # nested routes: the road is the 400 km to Fisterra, once
 }
 
@@ -33,10 +33,10 @@ def test_ganados_en_los_bordes(zona):
 
 
 def test_siguiente():
-    assert premios.siguiente("yucatan", 0) == {"clave": "baile1", "falta_km": 35}
-    assert premios.siguiente("yucatan", 35) == {"clave": "baile2", "falta_km": 227}
-    assert premios.siguiente("yucatan", 784.5) == {"clave": "mascota", "falta_km": 0.5}
-    assert premios.siguiente("yucatan", 785) is None
+    assert premios.siguiente("yucatan", 0) == {"clave": "baile1", "falta_km": 30}
+    assert premios.siguiente("yucatan", 30) == {"clave": "baile2", "falta_km": 157}
+    assert premios.siguiente("yucatan", 559.5) == {"clave": "mascota", "falta_km": 0.5}
+    assert premios.siguiente("yucatan", 560) is None
     assert premios.siguiente("holanda", 9999) is None
 
 

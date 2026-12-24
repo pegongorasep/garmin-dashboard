@@ -17,7 +17,7 @@ from dashboard import viaje as v
 from .atleta import crudo_de
 from . import hora
 from dashboard import premios as motor_premios
-from . import perfil, premios, tubo, vestuario, viaje_estado, viaje_km
+from . import perfil, premios, tubo, vestuario, viaje_estado, viaje_km, viaje_largo
 from .deps import actual, formulario, get_db
 from .modelos import AvisoOculto, Grupo, MiembroGrupo, PasoLugar, Premio, Sello, Usuario, Viaje, ViajeTramo
 
@@ -535,7 +535,9 @@ def armar(db: Session, request: Request, usuario: Usuario, pais_id: str | None =
     abierto = viaje_estado.tramo_abierto(db, viaje_real) if viaje_real is not None and viaje_real.ruta is not None else None
     cambio = viaje_estado.auto_cambiable(abierto, hoy)   # the route was started by the system and may still be swapped without losing km
     estado = "sin_ruta" if suelto else "sin_empezar" if viaje is None else "en_camino" if en_curso else "llego"
-    ruta = datos_viaje.ruta_de(pais_id, en_curso or ultima, idioma=idioma) if viaje is not None else None
+    ult = viaje_estado._ultimo(db, viaje) if viaje is not None else None
+    ruta = viaje_largo.de_tramo(pais_id, ult, False, idioma) if ult is not None else None
+    rutas = viaje_estado.rutas_vigentes(db, viaje_real, pais_id, rutas, idioma)   # a route with a lap in progress keeps the length it started with
     km = ((guardado_r if sentido == "regreso" else guardado).get(en_curso, 0.0) if en_curso else ruta["km"] if ruta else 0.0)
     sobrante = viaje_estado.sobrante(db, usuario) if estado == "llego" or (previa and not mirando) else 0.0
     pv, rv = _lado(pais, ruta, sentido) if ruta else (pais, None)   # como se lee en el sentido en que va

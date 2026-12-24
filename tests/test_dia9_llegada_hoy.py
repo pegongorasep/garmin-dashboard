@@ -1,5 +1,6 @@
 """Day 9: right after the walk that makes the group arrive, Hoy (data.json) already says so (no need to open the map first)."""
 from test_web_avisos_grupo import camina, m  # noqa: F401 - the fixture
+from test_web_viaje_grupo import viajes_redondos  # noqa: F401 - autouse fixture: round trips
 
 
 def test_hoy_muestra_la_llegada_del_grupo_al_guardar(m):  # noqa: F811
@@ -25,11 +26,11 @@ def test_selector_tras_llegar_promete_lo_que_empieza_personal(web_ctx):
     hoy = date(2026, 12, 1)
     with web_ctx.sesiones() as db:
         u = db.get(Usuario, uid)
-        viaje_estado.empezar(db, u, "yucatan", "progreso", hoy)   # 35 km
+        viaje_estado.empezar(db, u, "yucatan", "progreso", hoy)   # 30 km
         garmin(db, uid, "a", "2026-12-02", 40)
-        assert viaje_estado.revisar(db, u, date(2026, 12, 3))["sobrante"] == 5.0
+        assert viaje_estado.revisar(db, u, date(2026, 12, 3))["sobrante"] == 10.0
         promesa = viaje_estado.previa_cambio(db, u, "izamal", date(2026, 12, 3))
-        assert promesa == {"km": 5.0, "guardados": 0.0}
+        assert promesa == {"km": 10.0, "guardados": 0.0}
         viaje_estado.elegir(db, u, "izamal", date(2026, 12, 3))
         assert viaje_estado.km_actual(db, u, viaje_estado.viaje_de(db, u)) == promesa["km"]
 
@@ -70,10 +71,10 @@ def test_incluye_lo_de_antes_solo_los_primeros_3_dias_de_la_ruta(m):  # noqa: F8
 
 def test_tarjeta_del_grupo_dice_volver_a_pasar_si_la_siguiente_parada_es_donde_acaban_de_llegar(m):  # noqa: F811
     from web import viajes_orden
-    assert m.elegir("campeche").status_code in (200, 303)   # 250 km, ends in Campeche
+    assert m.elegir("campeche").status_code in (200, 303)   # 3 x 60 = 180 km, ends in Campeche
     for quien in ("Ana", "Beto", "Carla"):
-        camina(m, quien, 90)   # 270: arrives, 20 km left over
-    assert m.elegir("vuelta").status_code in (200, 303)   # its first stop is Campeche again
+        camina(m, quien, 62)   # 186: arrives, 6 km left over
+    assert m.elegir("vuelta").status_code in (200, 303)   # its first stop is Campeche again (3 x 120 km: Campeche at 48)
     tarjeta = m.cl["Ana"].get("/data.json").json()["ui"]["viajes_grupo"][0]
     assert tarjeta["estado"] == "en_camino" and tarjeta["falta"]["lugar"] == "Campeche"
     assert tarjeta["falta"].get("repite") is True

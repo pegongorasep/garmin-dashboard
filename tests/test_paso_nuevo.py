@@ -7,7 +7,7 @@ from dashboard import validar
 from web import viaje_estado, viaje_grupo
 from web.modelos import PasoLugar, Usuario
 from ayudas import listo
-from test_web_viaje_grupo import Mundo
+from test_web_viaje_grupo import Mundo, viajes_redondos  # noqa: F401 - autouse fixture: round trips
 from test_web_viaje_hoy import garmin, token
 from test_vestuario_web import sentencias
 
@@ -49,7 +49,7 @@ def test_grupo_nuevo_y_una_sola_consulta_de_pasos(web_ctx):
     m = Mundo(web_ctx)
     m.elegir("kinderdijk", pais="holanda")
     m.corre("Ana", 21, 5.0)
-    m.corre("Ana", 22, 7.0)   # 12 km: Delft
+    m.corre("Ana", 22, 25.0)   # 30 km: Delft (28 km of the 3 x 40 = 120)
     def hoy(quien, dia):
         with web_ctx.sesiones() as db:
             return viaje_grupo.para_hoy(db, db.get(Usuario, m.ids[quien]), date(2026, 11, dia))

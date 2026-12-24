@@ -39,13 +39,13 @@ def sentencias(ctx, f):
 
 # --- paso (el globito) -------------------------------------------------------------------------------------------------------
 def test_paso_es_la_cosa_del_ultimo_lugar_cruzado_y_el_destino_tambien_cuenta():
-    ruta = datos_viaje.ruta_de("holanda", "kinderdijk")   # Delft 11, Róterdam 25, Kinderdijk 47
-    assert motor.paso("holanda", ruta, 0) is None and motor.paso("holanda", ruta, 10.9) is None
-    p = motor.paso("holanda", ruta, 11)
+    ruta = datos_viaje.ruta_de("holanda", "kinderdijk")   # Delft 9, Róterdam 21, Kinderdijk 40
+    assert motor.paso("holanda", ruta, 0) is None and motor.paso("holanda", ruta, 8.9) is None
+    p = motor.paso("holanda", ruta, 9)
     assert p == {"cosa": "bufanda_delft", "nombre": "Bufanda azul de Delft", "dato": datos_viaje.vestuario("holanda")["lugares"]["delft"]["dato"],
                  "lugar": "Delft"}
     assert motor.paso("holanda", ruta, 30)["cosa"] == "mochila_cubo"
-    assert motor.paso("holanda", ruta, 47)["cosa"] == "zuecos"   # el destino da cosa (y hay sello y escena)
+    assert motor.paso("holanda", ruta, 40)["cosa"] == "zuecos"   # el destino da cosa (y hay sello y escena)
     en = motor.paso("holanda", ruta, 30, "en")
     assert en["dato"] == datos_viaje.vestuario("holanda")["lugares"]["rotterdam"]["dato_en"] and en["nombre"] == "Cube backpack"
 
@@ -109,10 +109,10 @@ def test_ui_viaje_y_api_traen_viste_y_paso_solo_con_algo_ganado(web_ctx):
     assert cl.post("/api/viaje/elegir", data={"csrf": token(cl), "pais": "holanda", "ruta": "kinderdijk"}).status_code == 200
     for x in (viaje(cl), cl.get("/api/viaje").json()):
         assert "viste" not in x and "paso" not in x and "piezas" not in x
-    garmin(web_ctx, uid, "b", "2026-11-26", 12)   # pasa Delft (km 11)
+    garmin(web_ctx, uid, "b", "2026-11-26", 12)   # pasa Delft (km 9)
     for x in (viaje(cl), cl.get("/api/viaje").json()):
         assert x["viste"] == ["bufanda_delft"] and x["paso"]["cosa"] == "bufanda_delft" and set(x["paso"]) - {"nuevo"} == {"cosa", "nombre", "dato", "lugar"}
-    garmin(web_ctx, uid, "c", "2026-11-27", 15)   # 27 km: pasa Róterdam (km 25)
+    garmin(web_ctx, uid, "c", "2026-11-27", 15)   # 27 km: pasa Róterdam (km 21)
     u = viaje(cl)
     assert u["viste"] == ["bufanda_delft", "mochila_cubo"] and u["paso"]["cosa"] == "mochila_cubo" and u["paso"]["nombre"] == "Mochila cubo"
     assert "rotterdam" not in json.dumps(u).lower().replace("róterdam", "") and not re.search(r"\d{4}-\d{2}", json.dumps(u))
@@ -147,10 +147,10 @@ def m(web_ctx):
 
 
 def test_cada_quien_lleva_lo_suyo_en_la_tarjeta_del_grupo_en_el_mapa_y_en_los_monitos(m):
-    assert m.elegir("kinderdijk", pais="holanda").status_code == 200   # Delft km 11, Róterdam km 25
+    assert m.elegir("kinderdijk", pais="holanda").status_code == 200   # 3 people: Delft km 27, Róterdam km 63
     pasos(m.ctx, m.ids["Carla"], "holanda", ["leiden"], clave="p")   # algo suyo, de un viaje personal
-    m.corre("Ana", 21, 20.0)   # sola cruza Delft
-    m.corre("Beto", 22, 8.0)   # juntos 28 km: cruzan Róterdam (Beto and Carla ran nothing: no minimum km, the places are theirs too)
+    m.corre("Ana", 21, 30.0)   # sola cruza Delft
+    m.corre("Beto", 22, 36.0)   # juntos 66 km: cruzan Róterdam (Beto and Carla ran nothing: no minimum km, the places are theirs too)
     [t] = hoy(m, "Carla")
     assert t["paso"]["cosa"] == "mochila_cubo" and set(t["paso"]) == {"cosa", "nombre", "dato", "lugar", "nuevo"}   # el de quien mira
     assert sorted(map(tuple, (c.get("viste", []) for c in t["corredores"]))) == [("bufanda_delft", "lentes_redondos", "mochila_cubo"), ("bufanda_delft", "mochila_cubo"), ("bufanda_delft", "mochila_cubo")]
@@ -172,7 +172,7 @@ def test_el_paso_de_grupo_es_solo_de_quien_mira_y_antes_de_cruzar_no_hay(m):
     m.elegir("kinderdijk", pais="holanda")
     m.corre("Ana", 21, 5.0)
     assert "paso" not in hoy(m)[0] and "paso" not in m.ver().json() and all("viste" not in c for c in hoy(m)[0]["corredores"])
-    m.corre("Ana", 22, 7.0)   # 12 km: Delft
+    m.corre("Ana", 22, 25.0)   # 30 km: Delft (27)
     assert hoy(m, "Beto")[0]["paso"]["cosa"] == "bufanda_delft"
 
 

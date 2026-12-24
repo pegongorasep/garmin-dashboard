@@ -9,6 +9,7 @@ from web import grupos
 from web.modelos import DatoGarmin, Grupo, MiembroGrupo, PasoLugar, Premio, PremioKm, Sello, Usuario, Viaje, ViajeTramo
 
 HOY = date(2026, 12, 1)
+from test_web_viaje_grupo import viajes_redondos  # noqa: E402,F401 - autouse fixture: round trips
 
 
 def usuario(db, nombre="Ana"):

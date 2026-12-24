@@ -103,24 +103,11 @@ rutas:
     dato: En Fisterra los romanos creyeron ver el final de la tierra, donde el sol se hunde en el mar.
     dato_en: In Fisterra the Romans believed they saw the end of the land, where the sun sinks into the sea.
 grupo:
+  # Group trip = `km` per person x members (docs/PLAN_NIVELES_RUTAS.md): 100 km per person, 25 walking. No `paradas`: the personal route of
+  # the same id gives them, in proportion. Outside the ladder (no `nivel`): always open.
   - id: santiago
-    nombre: Santiago de Compostela
-    km: 313
-    paradas:
-      - [grado, Grado, -6.073, 43.386, 25, horreo]
-      - [salas, Salas, -6.264, 43.413, 47, torre]
-      - [tineo, Tineo, -6.416, 43.337, 66, pueblo]
-      - [pola_allande, Pola de Allande, -6.614, 43.267, 94, iglesia]
-      - [grandas, Grandas de Salime, -6.868, 43.215, 131, presa]
-      - [fonsagrada, A Fonsagrada, -7.059, 43.127, 157, pueblo]
-      - [cadavo, O Cádavo, -7.31, 43.03, 182, pueblo]
-      - [lugo, Lugo, -7.556, 43.012, 212, muralla]
-      - [san_romao, San Romao da Retorta, -7.72, 42.95, 232, iglesia]
-      - [melide, Melide, -8.0, 42.915, 260, pueblo]
-      - [arzua, Arzúa, -8.16, 42.93, 274, horreo]
-      - [santiago, Santiago de Compostela, -8.544, 42.878, 313, catedral]
-    dato: Al llegar, el Camino Primitivo se junta con el Francés para entrar a la catedral.
-    dato_en: At the end, the Primitive Way joins the French Way to enter the cathedral.
+    km: 100
+    caminata: 25
 
 # Places that react to a tap (docs/PLAN_MAPA.md). The balloon shows the wardrobe fact of the place (viaje/vestuario/<zone>.yaml);
 # places without one (the start city) bring their own `dato` and `dato_en`.

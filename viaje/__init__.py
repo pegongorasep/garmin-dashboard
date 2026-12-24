@@ -44,13 +44,34 @@ def _parada(p, donde: str) -> dict:
             "km": float(km), "dibujo": str(dibujo)}
 
 
-def _ruta(r: dict, ids: set, donde: str) -> dict:
+NIVELES = 7   # the ladder: levels 1..NIVELES in every region zone (docs/PLAN_NIVELES_RUTAS.md); routes outside it carry no `nivel`
+
+
+def _entero(r: dict, clave: str, donde: str, minimo: int, maximo: int | None = None) -> int | None:
+    x = r.get(clave)
+    if x is None:
+        return None
+    if not isinstance(x, int) or isinstance(x, bool) or x < minimo or (maximo is not None and x > maximo):
+        raise ViajeError(f"{donde}: «{clave}» debe ser un número entero ({minimo} o más)")
+    return x
+
+
+def _ruta(r: dict, ids: set, donde: str, personales: dict | None = None) -> dict:
+    """A route as the yaml says it. A group route (`personales` = the personal routes by id) may leave out `paradas`, `nombre` and `dato`:
+    it takes them from the personal route with the same id, its stops in proportion to its own `km` (which is per person)."""
     rid = str(r.get("id") or "")
     if not rid:
         raise ViajeError(f"{donde}: una ruta no tiene id")
     if rid in ids:
         raise ViajeError(f"{donde}: id repetido «{rid}»")
     ids.add(rid)
+    base = (personales or {}).get(rid)
+    if not r.get("paradas") and base is not None:
+        km = r.get("km")
+        if not isinstance(km, (int, float)) or isinstance(km, bool) or km <= 0:
+            raise ViajeError(f"{donde}/{rid}: falta el km de la ruta")
+        r = {**{k: base[k] for k in ("nombre", "nombre_en", "dato", "dato_en")}, **r, "paradas": [
+            [p["id"], p["nombre"], p["lon"], p["lat"], k, p["dibujo"], p["nombre_en"]] for p, k in zip(base["paradas"], _kms_en_proporcion(base, int(km)))]}
     paradas = [_parada(p, f"{donde}/{rid}") for p in r.get("paradas") or []]
     if not paradas:
         raise ViajeError(f"{donde}/{rid}: sin paradas")
@@ -60,8 +81,12 @@ def _ruta(r: dict, ids: set, donde: str) -> dict:
     km = r.get("km")
     if not isinstance(km, (int, float)) or isinstance(km, bool) or float(km) != kms[-1]:
         raise ViajeError(f"{donde}/{rid}: la última parada debe estar en el km de la ruta ({km})")
+    nivel = _entero(r, "nivel", f"{donde}/{rid}", 1, NIVELES)
+    caminata = _entero(r, "caminata", f"{donde}/{rid}", 1)
+    if nivel is not None and caminata is None:
+        raise ViajeError(f"{donde}/{rid}: una ruta con nivel dice cuántos km mide caminando (`caminata`)")
     return {"id": rid, "nombre": str(r.get("nombre") or rid), "nombre_en": str(r.get("nombre_en") or ""), "km": float(km), "paradas": paradas,
-            "dato": str(r.get("dato") or ""), "dato_en": str(r.get("dato_en") or "")}
+            "dato": str(r.get("dato") or ""), "dato_en": str(r.get("dato_en") or ""), "nivel": nivel, "km_tabla": caminata}
 
 
 def es_caminata(ruta_id: str | None) -> bool:
@@ -81,18 +106,36 @@ def km_caminata(km: float) -> int:
     return max(paso, int(cuarto / paso + 0.5) * paso)
 
 
-def derivar_caminata(ruta: dict) -> dict:
-    """La versión caminata de una ruta: mismos lugares, km enteros en proporción al total redondeado, estrictamente crecientes y la
-    última parada en el total. Con más paradas que km, las paradas ganan (el total sube lo justo)."""
-    total = max(km_caminata(ruta["km"]), len(ruta["paradas"]))
+def _kms_en_proporcion(ruta: dict, total: int) -> list:
+    """The stops' km of `ruta` stretched (or shrunk) to a route of `total` km: whole km, strictly increasing, the last one at `total`.
+    With more stops than km the stops win (the total grows just enough)."""
     n = len(ruta["paradas"])
+    total = max(int(total), n)
     kms = [max(1, int(p["km"] / ruta["km"] * total + 0.5)) for p in ruta["paradas"]]
     kms[-1] = total
     for i in range(1, n):   # forward: strictly increasing
         kms[i] = max(kms[i], kms[i - 1] + 1)
     for i in range(n - 2, -1, -1):   # backward: leave room for the last stop (= total)
         kms[i] = min(kms[i], kms[i + 1] - 1)
-    return {**ruta, "id": ruta["id"] + SUFIJO_CAMINATA, "km": float(total), "caminata": True, "km_base": ruta["km"],   # km_base: the running km, to compare «de paso» arrivals exactly
+    return kms
+
+
+def escalar_ruta(ruta: dict, total: float) -> dict:
+    """The same route measuring `total` km (a group trip is the per-person km times the people): same places, stops in proportion.
+    `km_base` (route and stops) = the km of the route as the catalog says it, so comparisons between routes stay per person."""
+    if abs(total - ruta["km"]) < 1e-9:
+        return ruta
+    kms = _kms_en_proporcion(ruta, round(total))
+    return {**ruta, "km": float(kms[-1]), "km_base": ruta.get("km_base", ruta["km"]), "km_pp": ruta["km"],   # km_pp: what the route measures per person
+            "paradas": [{**p, "km": float(k), "km_base": p.get("km_base", p["km"])} for p, k in zip(ruta["paradas"], kms)]}
+
+
+def derivar_caminata(ruta: dict) -> dict:
+    """The walking version of a route: same places, whole km in proportion, the total from the route's table (`caminata` in the yaml) or,
+    without one, a quarter of the length rounded (`km_caminata`)."""
+    total = ruta.get("km_tabla") or km_caminata(ruta["km"])
+    kms = _kms_en_proporcion(ruta, total)
+    return {**ruta, "id": ruta["id"] + SUFIJO_CAMINATA, "km": float(kms[-1]), "caminata": True, "km_base": ruta["km"],   # km_base: the running km, to compare «de paso» arrivals exactly
             "paradas": [{**p, "km": float(k), "km_base": p["km"]} for p, k in zip(ruta["paradas"], kms)]}
 
 
@@ -173,11 +216,36 @@ def _life(crudo: list, pais: dict) -> list:
     return items
 
 
+def _legado(pais: str) -> dict:
+    """The routes as they were before the levels (`viaje/legado/<pais>.yaml`, frozen): what a trip that started then still measures.
+    Empty lists when the country had nothing to freeze."""
+    archivo = CARPETA / "legado" / f"{pais}.yaml"
+    crudo = yaml.safe_load(archivo.read_text(encoding="utf-8")) if archivo.exists() else {}
+    out: dict = {}
+    for clave in ("rutas", "grupo"):
+        ids: set = set()
+        out[clave] = [_ruta(r, ids, f"{pais}.legado.{clave}") for r in crudo.get(clave) or []]
+    return out
+
+
+def _escalera(pais: dict) -> None:
+    """Checks the ladder of a zone: when any route has a `nivel`, levels 1..NIVELES exist once in the personal routes and once in the group
+    ones, with the same route ids in both."""
+    for clave in ("rutas", "grupo"):
+        niveles = [r["nivel"] for r in pais[clave] if r["nivel"] is not None]
+        if niveles and sorted(niveles) != list(range(1, NIVELES + 1)):
+            raise ViajeError(f"{pais['pais']}.{clave}: los niveles deben ser del 1 al {NIVELES}, una ruta por nivel")
+    por = {c: {r["id"]: r["nivel"] for r in pais[c] if r["nivel"] is not None} for c in ("rutas", "grupo")}
+    if por["rutas"] != por["grupo"]:
+        raise ViajeError(f"{pais['pais']}: las rutas con nivel son las mismas (id y nivel) en personal y en grupo")
+
+
 def _reactions(crudo: dict, pais: dict) -> None:
     """Marks each place named in `reacciones` (`{id: {reaccion, dato?, dato_en?}}`) with its reaction and, if it brings one, its own fact
     (for places without a fact in the wardrobe, such as the start city)."""
     places: dict = {}
-    for place in [pais["inicio"]] + [q for key in ("rutas", "grupo") for r in pais[key] for q in r["paradas"]]:
+    legado = pais.get("legado", {})
+    for place in [pais["inicio"]] + [q for fuente in (pais, legado) for key in ("rutas", "grupo") for r in fuente.get(key, []) for q in r["paradas"]]:
         places.setdefault(place["id"], []).append(place)
     for lid, x in crudo.items():
         donde = f"{pais['pais']}.reacciones/{lid}"
@@ -226,12 +294,16 @@ def validar(crudo: dict, pais: str) -> dict:
     out["tipo"] = tipo
     for clave in ("rutas", "grupo"):
         ids: set = set()
-        out[clave] = [_ruta(r, ids, f"{pais}.{clave}") for r in crudo.get(clave) or []]
+        personales = {r["id"]: r for r in out.get("rutas", [])} if clave == "grupo" else None
+        out[clave] = [_ruta(r, ids, f"{pais}.{clave}", personales) for r in crudo.get(clave) or []]
         if not out[clave]:
             raise ViajeError(f"{pais}: «{clave}» no tiene rutas")
+    out["legado"] = _legado(pais)
     _reactions(crudo.get("reacciones") or {}, out)   # before deriving: the walking places are copies
-    for clave in ("rutas", "grupo"):
-        out[f"{clave}_caminata"] = [derivar_caminata(r) for r in out[clave]]   # separate lists: screens only list `rutas`/`grupo`
+    for lugar in (out, out["legado"]):
+        for clave in ("rutas", "grupo"):
+            lugar[f"{clave}_caminata"] = [derivar_caminata(r) for r in lugar[clave]]   # separate lists: screens only list `rutas`/`grupo`
+    _escalera(out)
     puntos = crudo.get("puntos") or []
     if not isinstance(puntos, (list, tuple)):
         raise ViajeError(f"{pais}: puntos debe ser una lista de ids de lugar")
@@ -258,7 +330,7 @@ def _en_idioma(x, idioma: str):
         for k in ("nombre", "dato", "corto", "variante"):
             if o.get(f"{k}_en"):
                 o[k] = o[f"{k}_en"]
-    for k in ("inicio", "paradas", "rutas", "grupo", "rutas_caminata", "grupo_caminata", "vida"):
+    for k in ("inicio", "paradas", "rutas", "grupo", "rutas_caminata", "grupo_caminata", "legado", "vida"):
         if k in o:
             o[k] = _en_idioma(o[k], idioma)
     return o
@@ -294,6 +366,9 @@ def _marcar_regreso(datos: dict, idioma: str) -> dict:
     with the same name. Copies only what it changes; the stop id and everything else stay."""
     sufijo = "regreso" if idioma == IDIOMA_BASE else "back"
     out = dict(datos)
+    if "legado" in datos:
+        out["legado"] = _marcar_regreso({**datos["legado"], "inicio": datos["inicio"]}, idioma)
+        out["legado"].pop("inicio")
     for clave in ("rutas", "grupo", "rutas_caminata", "grupo_caminata"):
         rutas = []
         for r in datos.get(clave, []):
@@ -306,10 +381,18 @@ def _marcar_regreso(datos: dict, idioma: str) -> dict:
     return out
 
 
-def ruta_de(pais: str, ruta_id: str, grupo: bool = False, idioma: str = IDIOMA_BASE) -> dict | None:
-    """La ruta con ese id (personal, o de grupo si `grupo`); None si no existe."""
-    clave = ("grupo" if grupo else "rutas") + ("_caminata" if es_caminata(ruta_id) else "")
-    return next((r for r in cargar(pais, idioma)[clave] if r["id"] == ruta_id), None)
+def ruta_de(pais: str, ruta_id: str, grupo: bool = False, idioma: str = IDIOMA_BASE, km: float | None = None, legado: bool = False) -> dict | None:
+    """La ruta con ese id (personal, o de grupo si `grupo`); None si no existe. `km`: el largo de un viaje ya empezado (la ruta de grupo se
+    mide por las personas del grupo): las mismas paradas, en proporción. `legado`: la ruta como era antes de los niveles, para los viajes que
+    ya iban en camino (sin versión vieja, la actual: no cambió)."""
+    sufijo = "_caminata" if es_caminata(ruta_id) else ""
+    datos = cargar(pais, idioma)
+    ruta = None
+    if legado:
+        ruta = next((r for r in datos["legado"].get(("grupo" if grupo else "rutas") + sufijo, []) if r["id"] == ruta_id), None)
+    if ruta is None:
+        ruta = next((r for r in datos[("grupo" if grupo else "rutas") + sufijo] if r["id"] == ruta_id), None)
+    return escalar_ruta(ruta, km) if ruta is not None and km is not None else ruta
 
 
 def rutas_de_version(datos: dict, caminata: bool, grupo: bool = False) -> list:

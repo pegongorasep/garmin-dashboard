@@ -617,6 +617,7 @@ class ViajeTramo(Base):
     auto_inicio: Mapped[bool | None] = mapped_column()   # started by the system because nobody chose after an arrival (see `viaje_estado.auto_iniciar`)
     traido_km: Mapped[float | None] = mapped_column()   # leftover km applied to this tramo when it was opened (what the card says it started with)
     retenido_km: Mapped[float | None] = mapped_column()   # leftover km that did not fit: kept saved (not counted here) for the next route
+    km_ruta: Mapped[float | None] = mapped_column()   # length of the trip this tramo belongs to, fixed when it started (group: km per person x members); null = before the levels: the old route (`web/viaje_largo.py`)
 
 
 class Sello(Base):

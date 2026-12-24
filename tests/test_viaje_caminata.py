@@ -30,13 +30,13 @@ def test_derived_routes_of_every_zone(zona):
     for base, c in pares:
         assert c["id"] == base["id"] + SUF and c["nombre"] == base["nombre"] and c["caminata"] is True and "caminata" not in base
         assert [p["id"] for p in c["paradas"]] == [p["id"] for p in base["paradas"]]   # same places
-        cuarto = base["km"] / 4
-        assert c["km"] == max(5, round(cuarto / (5 if cuarto < 100 else 10)) * (5 if cuarto < 100 else 10)) or c["km"] >= len(c["paradas"])
-        assert c["km"] % 5 == 0 and (c["km"] % 10 == 0 or c["km"] < 100)
+        if base["nivel"] is not None:   # the ladder: the walking km come from the table in the yaml, not from a calculation
+            assert c["km"] == base["km_tabla"] >= len(c["paradas"])
+        else:   # no table: a quarter, rounded
+            assert c["km"] == datos_viaje.km_caminata(base["km"]) and c["km"] % 5 == 0 and (c["km"] % 10 == 0 or c["km"] < 100)
         kms = [p["km"] for p in c["paradas"]]
         assert kms[-1] == c["km"] and all(k == int(k) and k >= 1 for k in kms)
         assert all(b > a for a, b in zip(kms, kms[1:])), c["id"]   # strictly increasing: never two stops on the same km
-        assert abs(kms[-1] - base["km"] / 4) <= 5 * (1 if cuarto < 100 else 2)
 
 
 def test_examples_and_rounding_rules():
@@ -44,7 +44,7 @@ def test_examples_and_rounding_rules():
     santiago = datos_viaje.ruta_de(CAMINO, "santiago" + SUF)
     assert santiago["km"] == 80 and [p["km"] for p in santiago["paradas"]][:3] == [6, 12, 17] and santiago["paradas"][-1]["id"] == "santiago"
     progreso = datos_viaje.ruta_de("yucatan", "progreso" + SUF)
-    assert progreso["km"] == 10 and [p["km"] for p in progreso["paradas"]] == [5, 10]
+    assert progreso["km"] == 8 and [p["km"] for p in progreso["paradas"]] == [4, 8]   # from the table
     # a crowded route is nudged minimally and keeps its last stop at the total
     crowded = datos_viaje.derivar_caminata({"id": "x", "km": 40, "paradas": [{"id": f"p{i}", "km": k} for i, k in enumerate((1, 2, 3, 4, 40))]})
     assert [p["km"] for p in crowded["paradas"]] == [1, 2, 3, 4, 10]
@@ -54,7 +54,7 @@ def test_helpers_and_lookups():
     assert datos_viaje.es_caminata("progreso" + SUF) and not datos_viaje.es_caminata("progreso") and not datos_viaje.es_caminata(None)
     assert datos_viaje.ruta_base("progreso" + SUF) == "progreso" == datos_viaje.ruta_base("progreso")
     assert datos_viaje.buscar_ruta("vuelta" + SUF, grupo=True)[0] == "yucatan"
-    assert datos_viaje.buscar_ruta("vuelta" + SUF)[1] is None   # `vuelta` is group-only
+    assert datos_viaje.buscar_ruta("nada" + SUF)[1] is None
     assert datos_viaje.ruta_de("yucatan", "nada" + SUF) is None
     # the screens' lists are not polluted
     for z in datos_viaje.PAISES:

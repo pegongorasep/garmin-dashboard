@@ -1,5 +1,7 @@
 # Plan: rutas de caminata, premios guardados y tres tipos de zona
 
+Nota 2026-12-24: la regla «¼ redondeado» y los topes de km de grupo ya no valen para Yucatán y Holanda: los reemplaza `PLAN_NIVELES_RUTAS.md` (siete niveles, caminata por tabla, viaje de grupo = km por persona × integrantes). El Camino sigue con ¼ en personal.
+
 Estado: **diseño cerrado con Pedro (2026-12-21) y simplificado el mismo día (ver «Simplificación»); R1 hecha.** Nada de esto depende de cobrar (eso es `PLAN_COBRO.md`).
 
 ## Regla número uno (vale para todo)

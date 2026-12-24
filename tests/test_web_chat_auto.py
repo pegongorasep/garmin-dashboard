@@ -5,7 +5,7 @@ import pytest
 import sqlalchemy as sa
 
 from test_web_avisos_grupo import camina
-from test_web_viaje_grupo import Mundo
+from test_web_viaje_grupo import Mundo, viajes_redondos  # noqa: F401 - autouse fixture: round trips
 from web import avisos, calculo, chat
 from web.modelos import ChatMensaje, MiembroGrupo, Usuario
 
@@ -95,9 +95,9 @@ def test_corrida_de_garmin_y_su_importacion(m):
 
 def test_ciudad_y_llegada_solo_en_su_grupo(m):
     assert m.elegir("cancun").status_code in (200, 303)
-    camina(m, "Ana", 100)
+    camina(m, "Ana", 90)   # Chichén is at 93 of 240
     assert not [x for x in textos(m) if "Pasaron" in x]
-    camina(m, "Beto", 25)
+    camina(m, "Beto", 5)
     assert [x for x in textos(m) if "Pasaron" in x] == ["¡Pasaron por Chichén Itzá!"]
     assert [x for x in textos(m, idioma="en") if "passed" in x] == ["They passed through Chichén Itzá!"]
     f = filas(m)

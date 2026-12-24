@@ -64,11 +64,11 @@ def test_llegada_idempotente_sello_y_sobrante(web_ctx):
     uid = con_usuario(web_ctx)
     with web_ctx.sesiones() as db:
         u = db.get(Usuario, uid)
-        viaje_estado.empezar(db, u, "yucatan", "progreso", HOY)   # 35 km
-        garmin(db, uid, "a", "2026-12-02", 30)
+        viaje_estado.empezar(db, u, "yucatan", "progreso", HOY)   # 30 km
+        garmin(db, uid, "a", "2026-12-02", 25)
         assert viaje_estado.revisar(db, u, D(2026, 12, 3)) is None
-        assert viaje_estado.km_actual(db, u, viaje_estado.viaje_de(db, u)) == 30
-        garmin(db, uid, "b", "2026-12-04", 20)   # 50 en total
+        assert viaje_estado.km_actual(db, u, viaje_estado.viaje_de(db, u)) == 25
+        garmin(db, uid, "b", "2026-12-04", 20)   # 45 en total
         ll = viaje_estado.revisar(db, u, D(2026, 12, 5))
         assert ll == {"ruta": "progreso", "fecha": D(2026, 12, 4), "sobrante": 15.0}
         assert viaje_estado.revisar(db, u, D(2026, 12, 6)) is None   # ya no hay nada que detectar
@@ -92,7 +92,7 @@ def test_corrida_que_llega_tarde_cuenta_con_su_fecha(web_ctx):
     with web_ctx.sesiones() as db:
         u = db.get(Usuario, uid)
         viaje_estado.empezar(db, u, "yucatan", "progreso", HOY)
-        garmin(db, uid, "a", "2026-12-05", 25)
+        garmin(db, uid, "a", "2026-12-05", 20)
         garmin(db, uid, "b", "2026-12-06", 10)
         assert viaje_estado.revisar(db, u, D(2026, 12, 6))["fecha"] == D(2026, 12, 6)
         garmin(db, uid, "tarde", "2026-12-03", 10)   # Garmin la manda después, pero es de antes
@@ -114,7 +114,7 @@ def test_borrar_una_corrida_baja_los_km_pero_no_quita_el_sello(web_ctx):
         db.execute(sa.delete(DatoGarmin).where(DatoGarmin.clave == "b"))
         db.commit()
         assert db.scalar(sa.select(sa.func.count()).select_from(Sello)) == 1
-        assert db.scalar(sa.select(ViajeTramo.km_fijo)) == 35   # el tramo cerrado no cambia
+        assert db.scalar(sa.select(ViajeTramo.km_fijo)) == 30   # el tramo cerrado no cambia
     with web_ctx.sesiones() as db:
         u = db.get(Usuario, uid)
         viaje_estado.elegir(db, u, "izamal", D(2026, 12, 5))
@@ -150,7 +150,7 @@ def test_descarga_y_borrado_de_cuenta(web_ctx):
         garmin(db, uid, "a", "2026-12-02", 50)
         viaje_estado.revisar(db, u, D(2026, 12, 3))
         j = cuenta.datos_de(db, u)["viaje.json"]
-        assert j["sellos"][0]["ruta"] == "progreso" and j["tramos"][0]["km_fijo"] == 35 and "secreto" not in str(j)
+        assert j["sellos"][0]["ruta"] == "progreso" and j["tramos"][0]["km_fijo"] == 30 and "secreto" not in str(j)
         # un tramo suyo en un viaje de grupo se queda, sin su nombre
         g = Viaje(grupo_id=None, usuario_id=otro, pais="yucatan", ruta="cancun", desde=HOY)
         db.add(g)
@@ -193,7 +193,7 @@ def test_ida_y_vuelta_de_ruta_conserva_el_avance_y_llega(web_ctx):
     uid = con_usuario(web_ctx)
     with web_ctx.sesiones() as db:
         u = db.get(Usuario, uid)
-        viaje_estado.empezar(db, u, "yucatan", "izamal", HOY)   # 70 km
+        viaje_estado.empezar(db, u, "yucatan", "izamal", HOY)   # 40 km
         garmin(db, uid, "a", "2026-12-02", 30)
         viaje_estado.elegir(db, u, "progreso", D(2026, 12, 3))
         assert viaje_estado.km_actual(db, u, viaje_estado.viaje_de(db, u)) == 0.0
@@ -202,12 +202,12 @@ def test_ida_y_vuelta_de_ruta_conserva_el_avance_y_llega(web_ctx):
         viaje = viaje_estado.viaje_de(db, u)
         assert viaje_estado.km_actual(db, u, viaje) == 30.0   # continúa donde iba
         assert _total(db, uid, viaje) == 35.0
-        garmin(db, uid, "c", "2026-12-06", 50)   # 30 + 50 = 80: llega con 10 de sobra
+        garmin(db, uid, "c", "2026-12-06", 20)   # 30 + 20 = 50: llega con 10 de sobra
         ll = viaje_estado.revisar(db, u, D(2026, 12, 7))
         assert ll == {"ruta": "izamal", "fecha": D(2026, 12, 6), "sobrante": 10.0}
         assert db.scalar(sa.select(Sello.ruta)) == "izamal"
         assert viaje_estado.sobrante(db, u) == 10.0
-        assert _total(db, uid, viaje) + viaje_estado.sobrante(db, u) == 85.0   # 30 + 5 + 40 cerrados + 10 de sobrante
+        assert _total(db, uid, viaje) + viaje_estado.sobrante(db, u) == 55.0   # 30 + 5 + 10 cerrados (la ruta de 40) + 10 de sobrante
         viaje_estado.elegir(db, u, "progreso", D(2026, 12, 8))   # el sobrante pasa a la siguiente
         assert viaje_estado.km_actual(db, u, viaje_estado.viaje_de(db, u)) == 15.0   # 5 que ya llevaba en Progreso + 10 de sobrante
 
@@ -216,14 +216,14 @@ def test_repetir_una_ruta_llegada_empieza_de_cero_mas_el_sobrante(web_ctx):
     uid = con_usuario(web_ctx)
     with web_ctx.sesiones() as db:
         u = db.get(Usuario, uid)
-        viaje_estado.empezar(db, u, "yucatan", "progreso", HOY)   # 35
+        viaje_estado.empezar(db, u, "yucatan", "progreso", HOY)   # 30
         garmin(db, uid, "a", "2026-12-02", 40)
-        assert viaje_estado.revisar(db, u, D(2026, 12, 3))["sobrante"] == 5.0
+        assert viaje_estado.revisar(db, u, D(2026, 12, 3))["sobrante"] == 10.0
         viaje_estado.elegir(db, u, "progreso", D(2026, 12, 4))
         viaje = viaje_estado.viaje_de(db, u)
-        assert viaje_estado.km_actual(db, u, viaje) == 5.0   # de cero, más el sobrante
+        assert viaje_estado.km_actual(db, u, viaje) == 10.0   # de cero, más el sobrante
         assert _total(db, uid, viaje) == 40.0
-        garmin(db, uid, "b", "2026-12-05", 30)
+        garmin(db, uid, "b", "2026-12-05", 20)
         assert viaje_estado.revisar(db, u, D(2026, 12, 6))["sobrante"] == 0.0
         assert db.scalar(sa.select(sa.func.count()).select_from(Sello)) == 1
 
@@ -282,7 +282,7 @@ def test_sin_empezar_lista_blanca_exacta_y_sin_datos_privados(web_ctx):
     assert r.status_code == 200 and r.headers["cache-control"] == "no-store"
     d = r.json()
     assert set(d) == CLAVES_API and d["estado"] == "sin_empezar" and d["ruta"] is None and d["km"] == 0
-    assert {x["id"] for x in d["rutas"]} == {"progreso", "izamal", "chichen", "campeche", "cancun"}
+    assert {x["id"] for x in d["rutas"]} == {"progreso", "izamal", "chichen", "campeche", "cancun", "bacalar", "vuelta"}
     assert all(set(x) == CLAVES_FILA for x in d["rutas"])
     assert all({"nombre", "lon", "lat", "km", "dibujo"} <= set(x) <= {"nombre", "lon", "lat", "km", "dibujo", "reaccion"} for x in d["rutas"][0]["paradas"])
     assert set(d["mapa"]) == {"inicio", "costa", "agua", "isla", "deco", "mar", "vida", "vida_total"} and d["recomendada"] in {x["id"] for x in d["rutas"]}
@@ -315,18 +315,18 @@ def test_empezar_cambiar_de_ruta_guarda_el_avance(web_ctx):
     r = elegir(cl, "chichen")
     d = r.json()
     assert r.status_code == 200 and set(d) == CLAVES_API and d["estado"] == "en_camino" and d["ruta"]["id"] == "chichen"
-    assert d["km"] == 0 and d["siguiente"]["nombre"] == "Hoctún" and d["siguiente"]["faltan"] == 48
-    corrida(web_ctx, uid, "a", "2026-11-25", 20)
+    assert d["km"] == 0 and d["siguiente"]["nombre"] == "Hoctún" and d["siguiente"]["faltan"] == 20
+    corrida(web_ctx, uid, "a", "2026-11-25", 15)
     d = cl.get("/api/viaje").json()
-    assert d["km"] == 20 and d["faltan"] == 100 and d["parada"] is None and d["siguiente"]["faltan"] == 28
-    assert "Te faltan 28 km para Hoctún" in d["textos"]["siguiente"]
+    assert d["km"] == 15 and d["faltan"] == 35 and d["parada"] is None and d["siguiente"]["faltan"] == 5
+    assert "Te faltan 5 km para Hoctún" in d["textos"]["siguiente"]
     d = elegir(cl, "izamal").json()   # cambiar: lo hecho se guarda en la ruta anterior y la nueva sigue desde cero
     assert d["ruta"]["id"] == "izamal" and d["km"] == 0
     por = {x["id"]: x for x in d["rutas"]}
-    assert por["chichen"]["avance_km"] == 20 and por["izamal"]["en_curso"] and not por["chichen"]["en_curso"]
+    assert por["chichen"]["avance_km"] == 15 and por["izamal"]["en_curso"] and not por["chichen"]["en_curso"]
     d = elegir(cl, "chichen").json()   # volver: sigue donde iba
-    assert d["km"] == 20 and d["estado"] == "en_camino"
-    assert elegir(cl, "chichen").json()["km"] == 20   # elegir la misma no cambia nada
+    assert d["km"] == 15 and d["estado"] == "en_camino"
+    assert elegir(cl, "chichen").json()["km"] == 15   # elegir la misma no cambia nada
 
 
 def test_ruta_o_pais_invalidos_son_400(web_ctx):
@@ -344,7 +344,7 @@ def test_ruta_o_pais_invalidos_son_400(web_ctx):
 def test_sin_actividad_no_hay_ritmo_ni_error(web_ctx):
     uid, cl = listo(web_ctx)
     d = elegir(cl, "progreso").json()
-    assert d["km"] == 0 and d["pct"] == 0 and d["textos"]["ritmo"] == "" and "35" in d["rutas"][0]["detalle"]
+    assert d["km"] == 0 and d["pct"] == 0 and d["textos"]["ritmo"] == "" and "30" in d["rutas"][0]["detalle"]
     assert "a tu ritmo" not in d["rutas"][0]["detalle"]
 
 
@@ -355,14 +355,14 @@ def test_la_llegada_se_detecta_al_abrir_y_dos_get_son_iguales(web_ctx):
     a = cl.get("/api/viaje").json()
     b = cl.get("/api/viaje").json()
     assert a == b
-    assert a["estado"] == "llego" and a["ruta"]["id"] == "progreso" and a["km"] == 35 and a["sobrante"] == 5
+    assert a["estado"] == "llego" and a["ruta"]["id"] == "progreso" and a["km"] == 30 and a["sobrante"] == 10
     assert a["textos"]["llego_t"] == "¡Llegaste a Progreso!" and a["textos"]["llego_x"] and a["siguiente"] is None
     por = {x["id"]: x for x in a["rutas"]}
     assert por["progreso"]["hecha"] and not por["progreso"]["recomendada"] and a["recomendada"] != "progreso"
     with web_ctx.sesiones() as db:
         assert db.scalar(sa.select(sa.func.count()).select_from(Sello)) == 1
     d = elegir(cl, "izamal").json()   # lo que sobró pasa a la siguiente
-    assert d["estado"] == "en_camino" and d["km"] == 5
+    assert d["estado"] == "en_camino" and d["km"] == 10
     assert {x["id"]: x["vista"]["mini"] for x in d["rutas"]}["progreso"] == "Ya la hiciste. Si la repites, empiezas desde cero."
     with web_ctx.sesiones() as db:
         assert db.scalar(sa.select(sa.func.count()).select_from(Sello)) == 1
@@ -384,7 +384,7 @@ def test_recomendada_sigue_el_ritmo(web_ctx):
     uid, cl = listo(web_ctx)
     for i, dia in enumerate(("2026-11-10", "2026-11-14", "2026-11-18", "2026-11-22")):   # 4 semanas: 25 km por semana
         corrida(web_ctx, uid, f"r{i}", dia, 25)
-    assert cl.get("/api/viaje").json()["recomendada"] == "chichen"   # 100 km en 4 semanas = 25 por semana; 6 semanas serían 150: Chichén (120) es la más cercana
+    assert cl.get("/api/viaje").json()["recomendada"] == "bacalar"   # 100 km en 4 semanas = 25 por semana; 6 semanas serían 150: Bacalar (100) y la vuelta (200) distan igual y gana la corta
 
 
 # --- V3: pasaporte ------------------------------------------------------------------------------------------------------------
@@ -401,7 +401,7 @@ def test_pasaporte_vacio_trae_un_hueco_por_ruta_personal_y_lista_blanca(web_ctx)
     hoja = p["hojas"][0]
     assert [h["pais"] for h in p["hojas"]] == ["yucatan", "holanda", "camino_primitivo"]
     assert set(hoja) == CLAVES_HOJA and hoja["pais"] == "yucatan" and hoja["cuenta"] == "0 de 7 destinos"
-    assert [x["ruta"] for x in hoja["sellos"]] == ["progreso", "izamal", "chichen", "campeche", "cancun"]
+    assert [x["ruta"] for x in hoja["sellos"]] == ["progreso", "izamal", "chichen", "campeche", "cancun", "bacalar", "vuelta"]
     assert all(set(x) == CLAVES_SELLO | {"por_ganar"} and not x["hecho"] and x["fecha"] == "" and "termina la ruta" in x["detalle"] for x in hoja["sellos"])
 
 
@@ -419,10 +419,10 @@ def test_pasaporte_sello_hecho_con_fecha_y_sello_de_grupo_y_ruta_perdida(web_ctx
     assert [h["pais"] for h in p["hojas"]] == ["yucatan", "holanda", "camino_primitivo"]
     por = {(x["ruta"], x["grupo"]): x for x in hoja["sellos"]}
     prog = por[("progreso", False)]
-    assert prog["hecho"] and prog["fecha"] == "25 nov 2026" and prog["detalle"] == "Progreso: 35 km. Lo ganaste el 25 nov 2026." and prog["dibujo"]
+    assert prog["hecho"] and prog["fecha"] == "25 nov 2026" and prog["detalle"] == "Progreso: 30 km. Lo ganaste el 25 nov 2026." and prog["dibujo"]
     assert prog["cuentas"] == "1 ida · 0 vueltas"
     bac = por[("bacalar", True)]
-    assert bac["grupo_nombre"] == "Los del domingo" and bac["km"] == 390 and "con Los del domingo" in bac["detalle"] and bac["dibujo"]
+    assert bac["grupo_nombre"] == "Los del domingo" and bac["km"] == 100 and "con Los del domingo" in bac["detalle"] and bac["dibujo"]
     assert bac["cuentas"] == "1 ida · 0 vueltas"
     viejo = por[("ruta_vieja", True)]
     assert viejo["hecho"] and viejo["dibujo"] == "" and viejo["nombre"] == "ruta_vieja" and viejo["km"] == 0
@@ -439,7 +439,7 @@ def test_pasaporte_en_ingles_y_otra_persona_no_ve_mis_sellos(web_ctx):
     cl.cookies.set("idioma", "en")
     x = cl.get("/api/viaje").json()["pasaporte"]
     assert x["texto_total"] == "1 stamp" and x["hojas"][0]["sellos"][0]["fecha"] == "Nov 25, 2026"
-    assert x["hojas"][0]["sellos"][0]["detalle"] == "Progreso: 35 km. You earned it on Nov 25, 2026."
+    assert x["hojas"][0]["sellos"][0]["detalle"] == "Progreso: 30 km. You earned it on Nov 25, 2026."
     assert x["hojas"][0]["sellos"][0]["cuentas"] == "1 trip there · 0 trips back"
     _, otro = listo(web_ctx, "b@x.com")
     assert otro.get("/api/viaje").json()["pasaporte"]["total"] == 0
@@ -453,14 +453,14 @@ def test_empezar_en_holanda_y_ver_rutas_con_pais_en_la_lista_blanca(web_ctx):
     assert d["pais"]["id"] == "yucatan" and [p["id"] for p in d["paises"]] == ["yucatan"] and d["previa"] is False   # until the first arrival
     h = cl.get("/api/viaje?pais=holanda").json()   # solo para mirar: no empieza nada
     assert h["pais"] == {"id": "holanda", "nombre": "Países Bajos", "corto": "Holanda", "variante": ""} and h["estado"] == "sin_empezar" and h["previa"] is False
-    assert [r["id"] for r in h["rutas"]] == ["keukenhof", "kinderdijk", "amsterdam", "giethoorn", "maastricht"] and h["mapa"]["inicio"]["nombre"] == "La Haya"
+    assert [r["id"] for r in h["rutas"]] == ["keukenhof", "kinderdijk", "amsterdam", "giethoorn", "maastricht", "groninga", "vuelta_holanda"] and h["mapa"]["inicio"]["nombre"] == "La Haya"
     for raro in ("atlantida", "", "../etc", "HOLANDA", "x" * 500):
         r = cl.get("/api/viaje", params={"pais": raro})
         assert r.status_code == 200 and r.json()["pais"]["id"] == "yucatan"   # nunca 500: el primer país
     with web_ctx.sesiones() as db:
         assert db.scalar(sa.select(sa.func.count()).select_from(Viaje)) == 0
     r = elegir(cl, "kinderdijk", pais="holanda")
-    assert r.status_code == 200 and r.json()["estado"] == "en_camino" and r.json()["pais"]["id"] == "holanda" and r.json()["ruta"]["km"] == 47
+    assert r.status_code == 200 and r.json()["estado"] == "en_camino" and r.json()["pais"]["id"] == "holanda" and r.json()["ruta"]["km"] == 40
     assert cl.get("/api/viaje").json()["pais"]["id"] == "holanda"   # en camino manda el país del viaje (`?pais=` solo deja mirar)
 
 
@@ -498,22 +498,22 @@ def test_cambiar_de_pais_solo_al_llegar_y_lo_que_sobra_pasa(web_ctx):
     uid, cl = listo(web_ctx)
     elegir(cl, "progreso")
     assert elegir(cl, "keukenhof", pais="holanda").status_code == 400   # va en camino: un viaje empezado es de un país
-    corrida(web_ctx, uid, "a", "2026-11-25", 40)   # llega a Progreso (35) y sobran 5
+    corrida(web_ctx, uid, "a", "2026-11-25", 40)   # llega a Progreso (30) y sobran 10
     d = cl.get("/api/viaje").json()
-    assert d["estado"] == "llego" and d["previa"] is False and d["pais"]["id"] == "yucatan" and d["sobrante"] == 5
+    assert d["estado"] == "llego" and d["previa"] is False and d["pais"]["id"] == "yucatan" and d["sobrante"] == 10
     p = cl.get("/api/viaje?pais=holanda").json()   # ver Holanda antes de elegir: no cambia nada
-    assert p["previa"] is True and p["estado"] == "sin_empezar" and p["pais"]["id"] == "holanda" and "5" in p["textos"]["ritmo"] and p["ruta"] is None
+    assert p["previa"] is True and p["estado"] == "sin_empezar" and p["pais"]["id"] == "holanda" and "10" in p["textos"]["ritmo"] and p["ruta"] is None
     assert cl.get("/api/viaje").json()["pais"]["id"] == "yucatan"
     assert elegir(cl, "nada", pais="holanda").status_code == 400 and elegir(cl, "keukenhof", pais="atlantida").status_code == 400
     r = elegir(cl, "keukenhof", pais="holanda")
     d = r.json()
-    assert r.status_code == 200 and d["estado"] == "en_camino" and d["pais"]["id"] == "holanda" and d["km"] == 5 and d["previa"] is False
+    assert r.status_code == 200 and d["estado"] == "en_camino" and d["pais"]["id"] == "holanda" and d["km"] == 10 and d["previa"] is False
     with web_ctx.sesiones() as db:
         assert [(s.pais, s.ruta) for s in db.scalars(sa.select(Sello))] == [("yucatan", "progreso")]   # el sello de antes se queda
     pas = d["pasaporte"]
     assert [h["pais"] for h in pas["hojas"]] == ["yucatan", "holanda", "camino_primitivo"] and pas["hojas"][0]["cuenta"] == "1 de 7 destinos" and pas["hojas"][1]["cuenta"] == "0 de 7 destinos"
     assert elegir(cl, "progreso", pais="yucatan").status_code == 400   # y otra vez en camino: no vuelve a cambiar
-    corrida(web_ctx, uid, "b", "2026-11-26", 30)   # 5 + 30 = 35 >= 32: llega a Keukenhof con sello de Holanda
+    corrida(web_ctx, uid, "b", "2026-11-26", 30)   # 10 + 30 = 40 >= 30: llega a Keukenhof con sello de Holanda
     d = cl.get("/api/viaje").json()
     assert d["estado"] == "llego" and d["pais"]["id"] == "holanda"
     hoja = d["pasaporte"]["hojas"][1]
@@ -525,7 +525,7 @@ def test_cada_ruta_trae_lo_que_se_ve_al_mirarla(web_ctx):
     d = cl.get("/api/viaje").json()
     por = {x["id"]: x["vista"] for x in d["rutas"]}
     assert all(set(x["vista"]) - {"vida_cerca"} == CLAVES_VISTA for x in d["rutas"])
-    assert por["izamal"]["resumen"] == "0 de 70 km" and "70 km" in por["izamal"]["linea"] and por["izamal"]["mini"] == d["textos"]["ritmo"]
+    assert por["izamal"]["resumen"] == "0 de 40 km" and "40 km" in por["izamal"]["linea"] and por["izamal"]["mini"] == d["textos"]["ritmo"]
     assert "Izamal" in por["izamal"]["mapa_alt"]
     elegir(cl, "chichen")
     corrida(web_ctx, uid, "a", "2026-11-25", 20)
@@ -540,9 +540,9 @@ def test_cada_ruta_trae_lo_que_se_ve_al_mirarla(web_ctx):
     corrida(web_ctx, uid, "b", "2026-11-26", 40)   # llega a Progreso
     d = cl.get("/api/viaje").json()
     por = {x["id"]: x["vista"] for x in d["rutas"]}
-    assert d["estado"] == "llego" and por["progreso"]["km"] == 35 and por["progreso"]["linea"] == d["textos"]["ritmo"]
-    # after the arrival the picker promises what choosing starts with: the 20 km saved there plus the 5 that were left over
-    assert por["chichen"]["km"] == 25 and por["chichen"]["mini"] == "Empezarías con 25 de 120 km."
+    assert d["estado"] == "llego" and por["progreso"]["km"] == 30 and por["progreso"]["linea"] == d["textos"]["ritmo"]
+    # after the arrival the picker promises what choosing starts with: the 20 km saved there plus the 10 that were left over
+    assert por["chichen"]["km"] == 30 and por["chichen"]["mini"] == "Empezarías con 30 de 50 km. Casi terminada con lo que traes."
     p = cl.get("/api/viaje?pais=holanda").json()
     assert p["previa"] and all(x["vista"]["km"] == 0 for x in p["rutas"])
     d = elegir(cl, "keukenhof", pais="holanda").json()
@@ -580,15 +580,15 @@ def test_abandonar_exige_sesion_csrf_y_ruta_y_solo_toca_lo_propio(web_ctx):
 def test_abandonar_deja_el_viaje_sin_ruta_sin_sello_y_guarda_el_avance(web_ctx):
     uid, cl = listo(web_ctx)
     elegir(cl, "chichen")
-    corrida(web_ctx, uid, "a", "2026-11-25", 50)
+    corrida(web_ctx, uid, "a", "2026-11-25", 45)
     assert abandonar(cl, "izamal").json()["estado"] == "en_camino"   # una ruta que no es la actual: nada
     r = abandonar(cl, "chichen")
     d = r.json()
     assert r.status_code == 200 and set(d) == CLAVES_API and d["estado"] == "sin_ruta" and d["ruta"] is None and d["previa"] is False
     assert d["km"] == 0 and d["sobrante"] == 0 and d["textos"]["llego_t"] == "" and d["textos"]["ritmo"] == ""
     por = {x["id"]: x for x in d["rutas"]}
-    assert por["chichen"]["avance_km"] == 50 and por["chichen"]["vista"]["km"] == 50 and not any(x["en_curso"] or x["hecha"] for x in d["rutas"])
-    assert por["chichen"]["vista"]["mini"] == "Si la escoges, sigues desde el km 50."
+    assert por["chichen"]["avance_km"] == 45 and por["chichen"]["vista"]["km"] == 45 and not any(x["en_curso"] or x["hecha"] for x in d["rutas"])
+    assert por["chichen"]["vista"]["mini"] == "Si la escoges, sigues desde el km 45."
     assert por["progreso"]["vista"]["mini"] == "Si la escoges, la empiezas desde cero."
     assert por["chichen"]["escenas"].keys() == {"salida"} and d["pasaporte"]["total"] == 0
     assert _viaje(web_ctx) == (None, True)
@@ -596,7 +596,7 @@ def test_abandonar_deja_el_viaje_sin_ruta_sin_sello_y_guarda_el_avance(web_ctx):
     with web_ctx.sesiones() as db:
         assert db.scalar(sa.select(sa.func.count()).select_from(Sello)) == 0
         assert db.scalar(sa.select(sa.func.count()).select_from(ViajeTramo)) == 1
-        assert db.scalar(sa.select(sa.func.count()).select_from(PasoLugar)) > 0   # pasó por Hoctún (km 48)
+        assert db.scalar(sa.select(sa.func.count()).select_from(PasoLugar)) > 0   # pasó por Hoctún (km 20)
         u = db.get(Usuario, uid)
         assert viaje_estado.para_hoy(db, u, D(2026, 11, 26), set(), True) is None and viaje_estado.sobrante(db, u) == 0
     p = cl.get("/api/viaje?pais=holanda").json()
@@ -608,7 +608,7 @@ def test_abandonar_cuando_ya_habia_llegado_cuenta_como_llegada(web_ctx):
     elegir(cl, "progreso")
     corrida(web_ctx, uid, "a", "2026-11-25", 40)   # llegó, pero nadie ha abierto
     d = abandonar(cl, "progreso").json()
-    assert d["estado"] == "llego" and d["sobrante"] == 5 and d["pasaporte"]["total"] == 1
+    assert d["estado"] == "llego" and d["sobrante"] == 10 and d["pasaporte"]["total"] == 1
     assert _viaje(web_ctx) == (None, False)
 
 
@@ -647,7 +647,7 @@ def test_borrar_una_corrida_de_antes_de_escoger_no_se_come_lo_nuevo(web_ctx):
         db.commit()
         mano(db, uid, D(2026, 12, 5), 5)
         assert viaje_estado.km_actual(db, u, viaje_estado.viaje_de(db, u)) == 5
-        garmin(db, uid, "x", "2026-12-06", 32)                   # 37 en total: llega y sobran 2, que pasan a la siguiente
+        garmin(db, uid, "x", "2026-12-06", 27)                   # 32 en total: llega y sobran 2, que pasan a la siguiente
         assert viaje_estado.revisar(db, u, D(2026, 12, 6))["sobrante"] == 2
         viaje_estado.elegir(db, u, "izamal", D(2026, 12, 7))
         assert viaje_estado.km_actual(db, u, viaje_estado.viaje_de(db, u)) == 2
@@ -660,8 +660,8 @@ def test_lo_que_sobra_tras_llegar_no_revive_lo_de_antes_de_escoger(web_ctx):
         viaje_estado.empezar(db, u, "yucatan", "chichen", HOY)
         viaje_estado.abandonar(db, u, "chichen", HOY)
         garmin(db, uid, "antes", "2026-12-04", 9)
-        viaje_estado.elegir(db, u, "progreso", D(2026, 12, 4))   # 35 km, sin contar esos 9
-        garmin(db, uid, "x", "2026-12-04", 41)
+        viaje_estado.elegir(db, u, "progreso", D(2026, 12, 4))   # 30 km, sin contar esos 9
+        garmin(db, uid, "x", "2026-12-04", 36)
         assert viaje_estado.revisar(db, u, D(2026, 12, 4))["sobrante"] == 6
         viaje_estado.elegir(db, u, "izamal", D(2026, 12, 5))
         assert viaje_estado.km_actual(db, u, viaje_estado.viaje_de(db, u)) == 6
@@ -672,10 +672,10 @@ def test_dejar_la_ruta_a_metros_de_la_meta_no_pierde_el_avance(web_ctx):
     with web_ctx.sesiones() as db:
         u = db.get(Usuario, uid)
         viaje_estado.empezar(db, u, "yucatan", "progreso", HOY)
-        garmin(db, uid, "a", "2026-12-02", 34.995)
+        garmin(db, uid, "a", "2026-12-02", 29.995)
         viaje_estado.abandonar(db, u, "progreso", D(2026, 12, 2))
         viaje_estado.elegir(db, u, "progreso", D(2026, 12, 3))
-        assert 34.9 < viaje_estado.km_actual(db, u, viaje_estado.viaje_de(db, u)) < 35
+        assert 29.9 < viaje_estado.km_actual(db, u, viaje_estado.viaje_de(db, u)) < 30
 
 
 def test_migracion_0031_sube_y_baja(tmp_path):
@@ -774,7 +774,7 @@ def test_migracion_0032_cuenta_las_idas_y_baja(tmp_path):
             meter("viaje_tramos", viaje_id=viaje, ruta=ruta, usuario_id=uid, desde="2026-11-01", descuento_km=0, km_fijo=km,
                   cerrado=True, terminado=terminado, creado="2026-11-01")
 
-        for km in (35, 20, 15, 10):   # personal, Progreso (35): dos vueltas completas (una en dos tramos) y una a medias
+        for km in (30, 20, 15, 10):   # personal, Progreso (30): dos vueltas completas (una en dos tramos) y una a medias
             tramo(1, "progreso", 1, km)
         for uno, dos in ((20, 15), (34.5, 0.5)):   # grupo: dos vueltas; en la segunda la persona 2 aportó menos de 1 km
             tramo(2, "progreso", 1, uno, True)
@@ -795,7 +795,7 @@ def test_migracion_0032_cuenta_las_idas_y_baja(tmp_path):
 
 def _ida_hecha(db, uid, u, ruta="progreso"):
     viaje_estado.empezar(db, u, "yucatan", ruta, HOY)
-    garmin(db, uid, "ida", "2026-12-02", 35)
+    garmin(db, uid, "ida", "2026-12-02", 30)
     assert viaje_estado.revisar(db, u, D(2026, 12, 2))["ruta"] == "progreso"
 
 
@@ -803,8 +803,8 @@ def test_regreso_piezas_puras():
     pais = datos_viaje.cargar("yucatan")
     ini, r = pais["inicio"], datos_viaje.ruta_de("yucatan", "progreso")
     salida, vuelve = v.al_reves(ini, r)
-    assert (salida["nombre"], salida["km"], vuelve["nombre"], vuelve["km"]) == ("Progreso", 0, "Mérida", 35)
-    assert [(p["nombre"], p["km"]) for p in vuelve["paradas"]] == [("Dzibilchaltún", 18), ("Mérida", 35)]
+    assert (salida["nombre"], salida["km"], vuelve["nombre"], vuelve["km"]) == ("Progreso", 0, "Mérida", 30)
+    assert [(p["nombre"], p["km"]) for p in vuelve["paradas"]] == [("Dzibilchaltún", 15), ("Mérida", 30)]
     assert r["paradas"][-1]["nombre"] == "Progreso"   # la original no cambia
     assert not v.tiene_regreso(ini["id"], datos_viaje.ruta_de("yucatan", "vuelta", grupo=True))
     assert v.escenas("merida", "progreso", True, False, "regreso") == {"salida": "salida-progreso"}
@@ -864,7 +864,7 @@ def test_regreso_guarda_sus_km_aparte_y_suma_regresos(web_ctx):
         n = db.scalar(sa.select(sa.func.count()).select_from(ViajeTramo))
         viaje_estado.elegir(db, u, "progreso", D(2026, 12, 6), "regreso")   # igual: nada
         assert db.scalar(sa.select(sa.func.count()).select_from(ViajeTramo)) == n
-        garmin(db, uid, "d", "2026-12-07", 16)
+        garmin(db, uid, "d", "2026-12-07", 11)
         assert viaje_estado.revisar(db, u, D(2026, 12, 7))["sobrante"] == 1
         assert viaje_estado.revisar(db, u, D(2026, 12, 7)) is None
         assert db.execute(sa.select(Sello.idas, Sello.regresos)).all() == [(1, 1)]
@@ -911,7 +911,7 @@ def test_api_del_regreso(web_ctx):
     assert cl.get("/api/viaje").json()["estado"] == "sin_empezar"
     assert elegir("progreso").status_code == 200
     assert elegir("progreso", "regreso").status_code == 400
-    corre("a", "2026-11-26", 35)
+    corre("a", "2026-11-26", 30)
     d = cl.get("/api/viaje").json()
     assert d["estado"] == "llego" and d["ruta"]["sentido"] == "ida" and d["ruta"]["puede_regreso"] and d["ruta"]["escenas_regreso"] == {}
     filas = {x["id"]: x for x in d["rutas"]}
@@ -930,7 +930,7 @@ def test_api_del_regreso(web_ctx):
     assert set(d) == CLAVES_API | {"viste"} and set(p) == CLAVES_FILA and all(set(x) - {"vida_cerca"} == CLAVES_VISTA for x in p["sentidos"].values())   # lleva lo ganado en la ida; el regreso no da nada
     assert (d["estado"], d["km"], d["ruta"]["sentido"], p["sentido"], d["parada"]) == ("en_camino", 0, "regreso", "regreso", None)
     assert d["ruta"]["paradas"][-1]["nombre"] == "Progreso"   # el trazo sigue siendo el de ida
-    assert d["siguiente"] == {"nombre": "Dzibilchaltún", "km": 18.0, "faltan": 18.0}
+    assert d["siguiente"] == {"nombre": "Dzibilchaltún", "km": 15.0, "faltan": 15.0}
     assert p["vista"]["titulo"] == "Regreso a Mérida" and p["vista"]["pos"] == 1.0
     assert p["escenas"] == {"salida": "salida-merida", "llegada": "llegada-progreso"}
     assert p["escenas_regreso"] == {"salida": "salida-progreso"} == d["ruta"]["escenas_regreso"] and "llegada-merida" not in r.text
@@ -939,16 +939,16 @@ def test_api_del_regreso(web_ctx):
     corre("b", "2026-11-27", 21)
     d = cl.get("/api/viaje").json()
     p = next(x for x in d["rutas"] if x["id"] == "progreso")
-    assert (p["regreso_km"], p["regreso_pct"], p["avance_km"], p["vista"]["km"], p["vista"]["pos"]) == (21, 60.0, 0, 21, 0.4)
+    assert (p["regreso_km"], p["regreso_pct"], p["avance_km"], p["vista"]["km"], p["vista"]["pos"]) == (21, 70.0, 0, 21, 0.3)
     assert p["sentidos"]["ida"]["km"] == 0 and p["sentidos"]["ida"]["titulo"] == "Progreso"
     hoy = cl.get("/data.json").json()
     assert validar.problemas(hoy) == []
     t = hoy["ui"]["viaje"]
     assert (t["sentido"], t["ruta"], t["ruta_id"], t["km"], t["falta"]) == (
-        "regreso", "Mérida", "progreso", 21.0, {"lugar": "Mérida", "km": 14.0, "dibujo": "merida"})
-    assert [(x["nombre"], x["km"]) for x in t["lugares"]] == [("Progreso", 0), ("Dzibilchaltún", 18), ("Mérida", 35)]
+        "regreso", "Mérida", "progreso", 21.0, {"lugar": "Mérida", "km": 9.0, "dibujo": "merida"})
+    assert [(x["nombre"], x["km"]) for x in t["lugares"]] == [("Progreso", 0), ("Dzibilchaltún", 15), ("Mérida", 30)]
 
-    corre("c", "2026-11-28", 14)
+    corre("c", "2026-11-28", 9)
     d = cl.get("/api/viaje").json()
     p = next(x for x in d["rutas"] if x["id"] == "progreso")
     assert d["estado"] == "llego" and d["textos"]["llego_t"] == "¡Llegaste a Mérida!" and "desde Progreso" in d["textos"]["llego_x"]
@@ -956,7 +956,7 @@ def test_api_del_regreso(web_ctx):
     hueco = next(x for x in d["pasaporte"]["hojas"][0]["sellos"] if x["ruta"] == "progreso")
     assert (hueco["idas"], hueco["regresos"], hueco["dorado"], hueco["escenas_regreso"]) == (1, 1, True, p["escenas_regreso"])
     t = cl.get("/data.json").json()["ui"]["viaje"]
-    assert (t["estado"], t["sentido"], t["ruta"], t["km"]) == ("llego", "regreso", "Mérida", 35)
+    assert (t["estado"], t["sentido"], t["ruta"], t["km"]) == ("llego", "regreso", "Mérida", 30)
     assert elegir("progreso").json()["ruta"]["sentido"] == "ida"   # tras llegar se puede escoger otra vez la ida
 
 

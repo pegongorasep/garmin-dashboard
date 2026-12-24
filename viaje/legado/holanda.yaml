@@ -1,0 +1,87 @@
+# FROZEN: the routes as they were before the levels (docs/PLAN_NIVELES_RUTAS.md). Trips that started then keep these lengths until they arrive. Never edit.
+rutas:
+  - id: keukenhof
+    nombre: Keukenhof
+    km: 32
+    paradas:
+      - [leiden, Leiden, 4.48, 52.16, 20, pueblo]
+      - [keukenhof, Keukenhof, 4.55, 52.27, 32, tulipanes]
+    dato: Cada año se plantan unos 7 millones de bulbos.
+    dato_en: About 7 million bulbs are planted here every year.
+  - id: kinderdijk
+    nombre: Kinderdijk
+    km: 47
+    paradas:
+      - [delft, Delft, 4.36, 52.01, 11, torre]
+      - [rotterdam, Róterdam, 4.48, 51.92, 25, puente, Rotterdam]
+      - [kinderdijk, Kinderdijk, 4.64, 51.88, 47, molino]
+    dato: Sus 19 molinos son Patrimonio de la Humanidad desde 1997.
+    dato_en: Its 19 windmills have been a World Heritage Site since 1997.
+  - id: amsterdam
+    nombre: Ámsterdam
+    nombre_en: Amsterdam
+    km: 67
+    paradas:
+      - [leiden, Leiden, 4.48, 52.16, 20, pueblo]
+      - [haarlem, Haarlem, 4.65, 52.39, 48, torre]
+      - [amsterdam, Ámsterdam, 4.9, 52.37, 67, canal, Amsterdam]
+    dato: Sus canales suman unos 100 km.
+    dato_en: Its canals add up to about 100 km.
+  - id: giethoorn
+    nombre: Giethoorn
+    km: 165
+    paradas:
+      - [utrecht, Utrecht, 5.12, 52.09, 62, torre]
+      - [amersfoort, Amersfoort, 5.39, 52.16, 85, pueblo]
+      - [zwolle, Zwolle, 6.08, 52.52, 138, pueblo]
+      - [giethoorn, Giethoorn, 6.08, 52.74, 165, barca]
+    dato: "En el centro del pueblo casi no hay calles: se recorre en barca."
+    dato_en: "The village center has almost no streets: you get around by boat."
+  - id: maastricht
+    nombre: Maastricht
+    km: 225
+    paradas:
+      - [rotterdam, Róterdam, 4.48, 51.92, 25, puente, Rotterdam]
+      - [eindhoven, Eindhoven, 5.47, 51.44, 135, pueblo]
+      - [maastricht, Maastricht, 5.69, 50.85, 225, puente]
+    dato: Hace unos 2000 años los romanos ya cruzaban aquí el río Mosa.
+    dato_en: About 2,000 years ago the Romans were already crossing the Meuse here.
+grupo:
+  - id: maastricht
+    nombre: Maastricht
+    km: 225
+    paradas:
+      - [rotterdam, Róterdam, 4.48, 51.92, 25, puente, Rotterdam]
+      - [eindhoven, Eindhoven, 5.47, 51.44, 135, pueblo]
+      - [maastricht, Maastricht, 5.69, 50.85, 225, puente]
+    dato: Hace unos 2000 años los romanos ya cruzaban aquí el río Mosa.
+    dato_en: About 2,000 years ago the Romans were already crossing the Meuse here.
+  - id: groninga
+    nombre: Groninga
+    nombre_en: Groningen
+    km: 240
+    paradas:
+      - [utrecht, Utrecht, 5.12, 52.09, 62, torre]
+      - [amersfoort, Amersfoort, 5.39, 52.16, 85, pueblo]
+      - [zwolle, Zwolle, 6.08, 52.52, 138, pueblo]
+      - [groninga, Groninga, 6.57, 53.22, 240, torre, Groningen]
+    dato: La torre Martini mide unos 97 metros.
+    dato_en: The Martini tower is about 97 meters tall.
+  - id: vuelta_holanda
+    nombre: Vuelta a Holanda
+    nombre_en: Around Holland
+    km: 600
+    paradas:
+      - [eindhoven, Eindhoven, 5.47, 51.44, 98, pueblo]
+      - [maastricht, Maastricht, 5.69, 50.85, 164, puente]
+      - [arnhem, Arnhem, 5.9, 51.99, 280, puente]
+      - [zwolle, Zwolle, 6.08, 52.52, 331, pueblo]
+      - [groninga, Groninga, 6.57, 53.22, 407, torre, Groningen]
+      - [leeuwarden, Leeuwarden, 5.8, 53.2, 453, torre]
+      - [den_oever, Den Oever, 5.04, 52.93, 505, dique]
+      - [alkmaar, Alkmaar, 4.75, 52.63, 538, pueblo]
+      - [haarlem, Haarlem, 4.65, 52.39, 567, torre]
+      - [la_haya, La Haya, 4.3, 52.07, 600, binnenhof, The Hague]
+    dato: Cerca de una cuarta parte del país está bajo el nivel del mar.
+    dato_en: About a quarter of the country lies below sea level.
+

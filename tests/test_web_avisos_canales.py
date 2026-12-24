@@ -58,9 +58,9 @@ def test_sin_plan_con_parada_cercana_recibe_un_aviso_amable(ctx, monkeypatch):
     from web import push
     real = push.armar_payload
     monkeypatch.setattr(push, "armar_payload", lambda t, c, u, g: (vistos.append((t, c, u, g)), real(t, c, u, g))[1])
-    _caminante(ctx, 12.0)   # next stop (Dzibilchaltún, km 17) is 5.0 km away
+    _caminante(ctx, 12.0)   # next stop (Dzibilchaltún, km 15 of 30) is 3.0 km away
     assert _jueves(ctx)["avisadas"] == 1
-    assert vistos[-1][1] == "Te faltan 5.0 km para Dzibilchaltún." and vistos[-1][3] == "semana"
+    assert vistos[-1][1] == "Te faltan 3.0 km para Dzibilchaltún." and vistos[-1][3] == "semana"
     assert _jueves(ctx)["avisadas"] == 0   # once per week
 
 

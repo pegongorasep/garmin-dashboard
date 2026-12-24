@@ -18,81 +18,114 @@ tipo: region
 rutas:
   - id: progreso
     nombre: Progreso
-    km: 35
+    km: 30
+    nivel: 1
+    caminata: 8
     paradas:
-      - [dzibilchaltun, Dzibilchaltún, -89.6, 21.09, 17, templo]
-      - [progreso, Progreso, -89.66, 21.28, 35, faro]
+      - [dzibilchaltun, Dzibilchaltún, -89.6, 21.09, 15, templo]
+      - [progreso, Progreso, -89.66, 21.28, 30, faro]
     dato: Su muelle es de los más largos del mundo.
     dato_en: Its pier is one of the longest in the world.
   - id: izamal
     nombre: Izamal
-    km: 70
+    km: 40
+    nivel: 2
+    caminata: 10
     paradas:
-      - [tixkokob, Tixkokob, -89.39, 21, 25, pueblo]
-      - [izamal, Izamal, -89.02, 20.93, 70, convento]
+      - [tixkokob, Tixkokob, -89.39, 21, 14, pueblo]
+      - [izamal, Izamal, -89.02, 20.93, 40, convento]
     dato: La ciudad amarilla.
     dato_en: The yellow city.
   - id: chichen
     nombre: Chichén Itzá
     nombre_en: Chichén Itzá
-    km: 120
+    km: 50
+    nivel: 3
+    caminata: 12
     paradas:
-      - [hoctun, Hoctún, -89.2, 20.86, 48, pueblo]
-      - [chichen_itza, Chichén Itzá, -88.57, 20.68, 120, piramide, Chichén Itzá]
+      - [hoctun, Hoctún, -89.2, 20.86, 20, pueblo]
+      - [chichen_itza, Chichén Itzá, -88.57, 20.68, 50, piramide, Chichén Itzá]
     dato: Su pirámide es un calendario de piedra.
     dato_en: Its pyramid is a calendar made of stone.
   - id: campeche
     nombre: Campeche
-    km: 250
+    km: 60
+    nivel: 4
+    caminata: 15
     paradas:
-      - [uxmal, Uxmal, -89.77, 20.36, 80, uxmal]
-      - [hopelchen, Hopelchén, -89.84, 19.75, 165, pueblo]
-      - [campeche, Campeche, -90.53, 19.85, 250, baluarte]
+      - [uxmal, Uxmal, -89.77, 20.36, 19, uxmal]
+      - [hopelchen, Hopelchén, -89.84, 19.75, 40, pueblo]
+      - [campeche, Campeche, -90.53, 19.85, 60, baluarte]
     dato: Amurallada para defenderse de los piratas.
     dato_en: Walled to defend itself from pirates.
   - id: cancun
     nombre: Cancún
     nombre_en: Cancun
-    km: 310
+    km: 80
+    nivel: 5
+    caminata: 20
     paradas:
-      - [chichen_itza, Chichén Itzá, -88.57, 20.68, 120, piramide, Chichén Itzá]
-      - [valladolid, Valladolid, -88.2, 20.69, 160, cenote]
-      - [cancun, Cancún, -86.85, 21.16, 310, playa, Cancun]
+      - [chichen_itza, Chichén Itzá, -88.57, 20.68, 31, piramide, Chichén Itzá]
+      - [valladolid, Valladolid, -88.2, 20.69, 41, cenote]
+      - [cancun, Cancún, -86.85, 21.16, 80, playa, Cancun]
     dato: De lado a lado de la península, con tus piernas.
     dato_en: Across the peninsula, on your own two legs.
-grupo:
-  - id: cancun
-    nombre: Cancún
-    nombre_en: Cancun
-    km: 310
-    paradas:
-      - [chichen_itza, Chichén Itzá, -88.57, 20.68, 120, piramide, Chichén Itzá]
-      - [valladolid, Valladolid, -88.2, 20.69, 160, cenote]
-      - [cancun, Cancún, -86.85, 21.16, 310, playa, Cancun]
-    dato: De lado a lado, entre todos.
-    dato_en: Across the peninsula, all together.
   - id: bacalar
     nombre: Bacalar
-    km: 390
+    km: 100
+    nivel: 6
+    caminata: 25
     paradas:
-      - [izamal, Izamal, -89.02, 20.93, 70, convento]
-      - [valladolid, Valladolid, -88.2, 20.69, 160, cenote]
-      - [bacalar, Bacalar, -88.39, 18.68, 390, laguna]
+      - [izamal, Izamal, -89.02, 20.93, 18, convento]
+      - [valladolid, Valladolid, -88.2, 20.69, 41, cenote]
+      - [bacalar, Bacalar, -88.39, 18.68, 100, laguna]
     dato: La laguna de los siete colores.
     dato_en: The lagoon of seven colors.
   - id: vuelta
     nombre: Vuelta a la península
     nombre_en: Around the peninsula
-    km: 600
+    km: 200
+    nivel: 7
+    caminata: 50
     paradas:
-      - [campeche, Campeche, -90.53, 19.85, 78, baluarte]
-      - [bacalar, Bacalar, -88.39, 18.68, 263, laguna]
-      - [tulum, Tulum, -87.46, 20.21, 369, templo]
-      - [cancun, Cancún, -86.85, 21.16, 429, playa, Cancun]
-      - [chichen_itza, Chichén Itzá, -88.57, 20.68, 522, piramide, Chichén Itzá]
-      - [merida, Mérida, -89.61, 20.96, 600, merida]
+      - [campeche, Campeche, -90.53, 19.85, 26, baluarte]
+      - [bacalar, Bacalar, -88.39, 18.68, 88, laguna]
+      - [tulum, Tulum, -87.46, 20.21, 123, templo]
+      - [cancun, Cancún, -86.85, 21.16, 143, playa, Cancun]
+      - [chichen_itza, Chichén Itzá, -88.57, 20.68, 174, piramide, Chichén Itzá]
+      - [merida, Mérida, -89.61, 20.96, 200, merida]
     dato: Le dieron la vuelta completa.
     dato_en: You went all the way around.
+
+grupo:
+  - id: progreso
+    km: 30
+    nivel: 1
+    caminata: 8
+  - id: izamal
+    km: 40
+    nivel: 2
+    caminata: 10
+  - id: chichen
+    km: 50
+    nivel: 3
+    caminata: 12
+  - id: campeche
+    km: 60
+    nivel: 4
+    caminata: 15
+  - id: cancun
+    km: 80
+    nivel: 5
+    caminata: 20
+  - id: bacalar
+    km: 100
+    nivel: 6
+    caminata: 25
+  - id: vuelta
+    km: 120
+    nivel: 7
+    caminata: 30
 
 # Places that react to a tap (docs/PLAN_MAPA.md). The balloon shows the wardrobe fact of the place (viaje/vestuario/<zone>.yaml);
 # places without one (the start city) bring their own `dato` and `dato_en`.

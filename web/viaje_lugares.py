@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 import viaje as datos_viaje
 from dashboard import viaje as v
 
-from . import viaje_km
+from . import viaje_km, viaje_largo
 from .modelos import Grupo, PasoLugar, Sello, ViajeTramo
 
 log = logging.getLogger(__name__)
@@ -79,7 +79,9 @@ def _anotar(db: Session, tramos: list[ViajeTramo], clave: str, km: float) -> Non
         pais, ruta = datos_viaje.buscar_ruta(ruta_id, grupo=clave != "p")
         if ruta is None:
             continue
-        for vuelta in v.vueltas([t for t in tramos if t.ruta == ruta_id], ruta["km"]):
+        grupo = clave != "p"
+        for vuelta in v.vueltas([t for t in tramos if t.ruta == ruta_id], ruta["km"], lambda t: viaje_largo.largo_de(pais, t, grupo)):
+            ruta = viaje_largo.de_tramo(pais, vuelta[0], grupo) or ruta   # the stops of this lap: with the length its trip had
             aportes = []
             for t in vuelta:
                 mias = v.sin_previo(acts.get(t.usuario_id, []), t.desde, t.previo_km)

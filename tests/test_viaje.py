@@ -11,9 +11,11 @@ D = date
 
 def test_el_yaml_de_yucatan_vale():
     y = viaje.cargar("yucatan")
-    assert [r["id"] for r in y["rutas"]] == ["progreso", "izamal", "chichen", "campeche", "cancun"]
-    assert [r["id"] for r in y["grupo"]] == ["cancun", "bacalar", "vuelta"]
-    assert viaje.ruta_de("yucatan", "cancun", grupo=True)["km"] == 310
+    assert [r["id"] for r in y["rutas"]] == ["progreso", "izamal", "chichen", "campeche", "cancun", "bacalar", "vuelta"]
+    assert [r["id"] for r in y["grupo"]] == [r["id"] for r in y["rutas"]]   # the ladder exists in personal and in group
+    assert [r["km"] for r in y["rutas"]] == [30, 40, 50, 60, 80, 100, 200]
+    assert [r["km"] for r in y["grupo"]] == [30, 40, 50, 60, 80, 100, 120]   # per person
+    assert viaje.ruta_de("yucatan", "cancun", grupo=True)["km"] == 80
     assert viaje.ruta_de("yucatan", "nada") is None
 
 
@@ -24,10 +26,10 @@ def test_las_ciudades_con_escenas_son_el_inicio_y_los_destinos():
                                         "oviedo", "salas", "pola_allande", "grandas", "lugo", "santiago", "fisterra"]
     por = {c["id"]: c for c in lista}
     # ida: sale de Mérida y llega al destino; regreso: sale del destino hacia Mérida
-    assert por["merida"]["salida"] == {"nombre": "Progreso", "km": 35, "dibujo": "faro"}
-    assert por["merida"]["llegada"] == {"nombre": "Mérida", "km": 35, "dibujo": "merida"}
-    assert por["izamal"]["salida"] == {"nombre": "Mérida", "km": 70, "dibujo": "merida"}
-    assert por["izamal"]["llegada"] == {"nombre": "Izamal", "km": 70, "dibujo": "convento"}
+    assert por["merida"]["salida"] == {"nombre": "Progreso", "km": 30, "dibujo": "faro"}
+    assert por["merida"]["llegada"] == {"nombre": "Mérida", "km": 30, "dibujo": "merida"}
+    assert por["izamal"]["salida"] == {"nombre": "Mérida", "km": 40, "dibujo": "merida"}
+    assert por["izamal"]["llegada"] == {"nombre": "Izamal", "km": 40, "dibujo": "convento"}
 
 
 def test_el_lector_rechaza_rutas_mal_armadas():
@@ -43,12 +45,12 @@ def test_el_lector_rechaza_rutas_mal_armadas():
 
 
 def test_avance_y_sobrante():
-    r = viaje.ruta_de("yucatan", "izamal")
-    a = v.avance(r, 30)
-    assert a["actual"]["nombre"] == "Tixkokob" and a["siguiente"]["nombre"] == "Izamal" and a["pct"] == 42.9 and not a["llego"]
+    r = viaje.ruta_de("yucatan", "izamal")   # 40 km, Tixkokob at 14
+    a = v.avance(r, 20)
+    assert a["actual"]["nombre"] == "Tixkokob" and a["siguiente"]["nombre"] == "Izamal" and a["pct"] == 50 and not a["llego"]
     assert v.avance(r, 5)["actual"] is None
-    z = v.avance(r, 75)
-    assert z["llego"] and z["pct"] == 100 and z["sobrante"] == 5 and z["km"] == 70 and z["siguiente"] is None
+    z = v.avance(r, 45)
+    assert z["llego"] and z["pct"] == 100 and z["sobrante"] == 5 and z["km"] == 40 and z["siguiente"] is None
 
 
 def test_llegada_encuentra_la_actividad_que_cruza():
@@ -80,8 +82,8 @@ def test_reparto_alfabetico_grises_sin_nombre():
 
 def test_ruta_recomendada_cerca_de_seis_semanas():
     rutas = viaje.cargar("yucatan")["rutas"]
-    assert v.recomendada(rutas, 20) == "chichen"    # 120/20 = 6
-    assert v.recomendada(rutas, 40) == "campeche"   # 170/40 = 4.25 y 310/40 = 7.75 distan 1.75 de 6: gana la más corta
+    assert v.recomendada(rutas, 20) == "bacalar"    # 100/20 = 5 (la de 200 km: 10)
+    assert v.recomendada(rutas, 40) == "vuelta"   # 200/40 = 5; bacalar 2.5 y campeche 1.5 están más lejos de 6
     assert v.recomendada(rutas, 0) == "progreso"
     assert v.ritmo_semanal([(D(2026, 12, 1), 28.0), (D(2026, 10, 1), 99.0)], D(2026, 12, 10)) == 7.0
 

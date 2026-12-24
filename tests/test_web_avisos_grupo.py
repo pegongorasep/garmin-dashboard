@@ -8,7 +8,7 @@ import sqlalchemy as sa
 from cryptography.hazmat.primitives.asymmetric import ec
 
 from ayudas import csrf_de
-from test_web_viaje_grupo import Mundo
+from test_web_viaje_grupo import Mundo, viajes_redondos  # noqa: F401 - autouse fixture: round trips
 from web import avisos, push
 from web.modelos import MiembroGrupo, NotificacionApagada, NotificacionEnviada, Sesion, SuscripcionPush, Usuario, ahora
 
@@ -121,13 +121,13 @@ def test_no_avisa_de_un_dia_anterior(m):
 
 def test_ciudad_una_sola_vez_y_llegada(m):
     assert m.elegir("cancun").status_code in (200, 303)
-    camina(m, "Ana", 100)   # aún no llega a Chichén (120)
+    camina(m, "Ana", 90)   # aún no llega a Chichén (3 x 31 = 93)
     assert not any("Pasaron" in c for _, c, _, _ in m.textos)
     m.textos.clear()
     m.ctx.push_enviados.clear()
-    camina(m, "Beto", 25)   # 125 km: cruza Chichén Itzá
+    camina(m, "Beto", 5)   # 95 km: cruza Chichén Itzá
     ciudad = [(t, c, u, g) for t, c, u, g in m.textos if "Pasaron" in c]
-    assert [c for _, c, _, _ in ciudad] == ["¡Pasaron por Chichén Itzá! Les faltan 35 km para Valladolid."] * 3
+    assert [c for _, c, _, _ in ciudad] == ["¡Pasaron por Chichén Itzá! Les faltan 28 km para Valladolid."] * 3
     assert {g for _, _, _, g in ciudad} == {f"grupo-{m.gid}-lugar"}
     assert sum(1 for e in m.ctx.push_enviados) >= 3   # también al autor
     m.textos.clear()
@@ -137,10 +137,10 @@ def test_ciudad_una_sola_vez_y_llegada(m):
         claves = [c for c in db.scalars(sa.select(NotificacionEnviada.clave)) if c.startswith("grupo:")]
     assert claves and all(c.count(":") == 4 for c in claves)
     m.textos.clear()
-    camina(m, "Carla", 99)   # 225 -> cruza Valladolid
+    camina(m, "Carla", 99)   # 194 -> cruza Valladolid (123)
     assert any("¡Pasaron por Valladolid!" in c for _, c, _, _ in m.textos)
     m.textos.clear()
-    camina(m, "Carla", 99)   # 324: llegan a Cancún
+    camina(m, "Carla", 99)   # 293: llegan a Cancún (3 x 80 = 240)
     llegada = [c for _, c, _, _ in m.textos if "Llegaron" in c]
     assert llegada == ["¡Llegaron a Cancún! Ya tienen su sello."] * 3
     assert len([s for s in m.sellos() if s[1] == "cancun"]) == 3   # y el de Chichén, de paso (no es de esta llegada)

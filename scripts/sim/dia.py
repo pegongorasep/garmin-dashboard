@@ -130,15 +130,15 @@ def subscribe(carpeta: Path, email: str) -> str:
 # ── state ──
 
 def _viaje_personal(db, u) -> dict | None:
-    import viaje as datos_viaje
-    from web import viaje_estado
+    from web import viaje_estado, viaje_largo
 
     viaje = viaje_estado.viaje_de(db, u)
     if viaje is None:
         return None
     if not viaje.ruta:
         return {"pais": viaje.pais, "ruta": None, "estado": "abandonado" if viaje.abandonado else "sin ruta"}
-    _, ruta = datos_viaje.buscar_ruta(viaje.ruta)
+    abierto = viaje_estado.tramo_abierto(db, viaje)
+    ruta = viaje_largo.de_tramo(viaje.pais, abierto, False) if abierto is not None else None   # with the length the trip started with
     total = ruta["km"] if ruta else None
     km = round(viaje_estado.km_actual(db, u, viaje), 2)
     return {"pais": viaje.pais, "ruta": viaje.ruta, "sentido": viaje_estado.sentido_de(viaje), "km": km, "de": total,
@@ -146,7 +146,6 @@ def _viaje_personal(db, u) -> dict | None:
 
 
 def _viaje_grupo(db, grupo_id: int) -> dict | None:
-    import viaje as datos_viaje
     from web import viaje_grupo as vg
 
     viaje = vg.viaje_de(db, grupo_id)
@@ -157,7 +156,8 @@ def _viaje_grupo(db, grupo_id: int) -> dict | None:
     sentido = viaje.sentido or "ida"
     datos = vg._Datos(db, viaje, grupo_id)
     km = round(sum(datos.km_vivo(t) for t in vg._de_la_ruta(datos.tramos, viaje.ruta, sentido)), 2)
-    _, ruta = datos_viaje.buscar_ruta(viaje.ruta, grupo=True)
+    propios = vg._de_la_ruta(datos.tramos, viaje.ruta, sentido)
+    ruta = vg._ruta_actual(viaje, datos.tramos) if propios else None   # with the length the trip started with
     total = ruta["km"] if ruta else None
     return {"pais": viaje.pais, "ruta": viaje.ruta, "sentido": sentido, "km": km, "de": total,
             "pct": round(100 * km / total) if total else None}

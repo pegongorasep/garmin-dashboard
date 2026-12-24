@@ -35,10 +35,14 @@ def test_rutas_que_completa_los_casos_reales_y_ninguno_en_holanda():
     assert todas(fis, "grado") == [] and todas(fis, "fisterra") == []   # un lugar de paso no es meta; la propia ruta es su llegada
     assert todas(datos_viaje.ruta_de(CAMINO, "salas"), "salas") == [] and todas(fis, "no_existe") == []
     y = datos_viaje.cargar("yucatan")
-    assert v.rutas_que_completa(y["rutas"], datos_viaje.ruta_de("yucatan", "cancun"), "chichen_itza") == ["chichen"]
-    assert v.rutas_que_completa(y["rutas"], datos_viaje.ruta_de("yucatan", "campeche"), "uxmal") == []
+    vuelta = datos_viaje.ruta_de("yucatan", "vuelta")   # 200 km: Chichén Itzá at 174 and Cancún at 143 are far enough for their routes
+    assert v.rutas_que_completa(y["rutas"], vuelta, "chichen_itza") == ["chichen"]
+    assert v.rutas_que_completa(y["rutas"], vuelta, "cancun") == ["cancun"]
+    assert v.rutas_que_completa(y["rutas"], vuelta, "campeche") == []   # at 26 km: the 60 km route to Campeche is not covered yet
+    assert v.rutas_que_completa(y["rutas"], datos_viaje.ruta_de("yucatan", "cancun"), "chichen_itza") == []   # at 31 km of 80: shorter than its 50
     h = datos_viaje.cargar("holanda")
-    for r in h["rutas"]:
+    assert v.rutas_que_completa(h["rutas"], datos_viaje.ruta_de("holanda", "vuelta_holanda"), "groninga") == ["groninga"]   # the long loop passes it far enough
+    for r in h["rutas"][:-1]:   # the others are not nested: nothing completes by passing
         assert all(v.rutas_que_completa(h["rutas"], r, p["id"]) == [] for p in r["paradas"]), r["id"]
     # solo si lo recorrido llega al largo de la otra ruta
     corta = {"id": "x", "km": 100, "paradas": [{"id": "salas", "km": 40}]}
@@ -65,12 +69,12 @@ def test_personal_camino_pasar_salas_y_pola_da_sus_sellos_una_sola_vez(web_ctx):
 
 def test_personal_yucatan_chichen_via_cancun_y_la_llegada_real_quita_de_paso(web_ctx):
     uid, cl = listo(web_ctx)
-    elegir(cl, "cancun")
-    corrida(web_ctx, uid, "a", "2026-11-25", 130)
+    elegir(cl, "vuelta")
+    corrida(web_ctx, uid, "a", "2026-11-25", 180)   # pasa Cancún (143) y Chichén Itzá (174)
     cl.get("/api/viaje")
-    assert sellos(web_ctx) == {("chichen", "p"): (1, 0, N(25), True)}
+    assert sellos(web_ctx) == {("chichen", "p"): (1, 0, N(25), True), ("cancun", "p"): (1, 0, N(25), True)}
     elegir(cl, "chichen")   # la ruta propia, desde cero (lo ya corrido se descuenta)
-    corrida(web_ctx, uid, "b", "2026-11-26", 125)
+    corrida(web_ctx, uid, "b", "2026-11-26", 50)
     cl.get("/api/viaje")
     s = sellos(web_ctx)[("chichen", "p")]
     assert s[0] == 2 and s[3] is False   # pasó y llegó: dos veces
@@ -79,11 +83,11 @@ def test_personal_yucatan_chichen_via_cancun_y_la_llegada_real_quita_de_paso(web
 def test_personal_con_sello_previo_el_paso_nuevo_suma_una_ida_y_el_regreso_no_da(web_ctx):
     uid, cl = listo(web_ctx)
     elegir(cl, "chichen")
-    corrida(web_ctx, uid, "a", "2026-11-25", 125)
+    corrida(web_ctx, uid, "a", "2026-11-25", 55)
     cl.get("/api/viaje")
     assert sellos(web_ctx)[("chichen", "p")] == (1, 0, N(25), False)
-    elegir(cl, "cancun")
-    corrida(web_ctx, uid, "b", "2026-11-26", 130)   # 5 + 130: pasa Chichén por la ruta cancun
+    elegir(cl, "vuelta")
+    corrida(web_ctx, uid, "b", "2026-11-26", 180)   # 5 + 180: pasa Chichén (174) por la ruta vuelta
     cl.get("/api/viaje")
     assert sellos(web_ctx)[("chichen", "p")] == (2, 0, N(25), False)
     cl.get("/api/viaje")
@@ -91,7 +95,7 @@ def test_personal_con_sello_previo_el_paso_nuevo_suma_una_ida_y_el_regreso_no_da
     # el regreso no da sellos de paso
     elegir(cl, "chichen", pais="yucatan")
     with web_ctx.sesiones() as db:
-        assert db.scalar(sa.select(sa.func.count(Sello.id))) == 1
+        assert db.scalar(sa.select(sa.func.count(Sello.id))) == 2   # chichen y cancun (de paso): el regreso no suma ninguno
 
 
 def test_el_regreso_no_da_sello_de_paso(web_ctx):

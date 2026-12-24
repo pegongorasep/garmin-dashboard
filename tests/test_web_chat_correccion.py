@@ -5,7 +5,7 @@ import sqlalchemy as sa
 from ayudas import datos, enviar
 from test_web_avisos_grupo import camina
 from test_web_chat_auto import filas, textos
-from test_web_viaje_grupo import Mundo
+from test_web_viaje_grupo import Mundo, viajes_redondos  # noqa: F401 - autouse fixture: round trips
 from web.modelos import ActividadManual
 
 
@@ -43,8 +43,8 @@ def test_deleting_the_activity_removes_its_chat_line(m):
 
 def test_a_stop_line_goes_when_the_correction_leaves_the_group_before_it(m):
     assert m.elegir("cancun").status_code in (200, 303)
-    camina(m, "Ana", 100)
-    camina(m, "Beto", 25)
+    camina(m, "Ana", 90)   # Chichén is at 93 of 240
+    camina(m, "Beto", 5)
     assert [x for x in textos(m) if "Pasaron" in x]
     corregir(m, "Beto", actividad_de(m, "Beto"), 2.5)
     assert [x for x in textos(m) if "Pasaron" in x] == []
