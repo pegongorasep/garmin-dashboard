@@ -277,9 +277,37 @@ def _km_de_hoy(db: Session, hoys: dict[int, date]) -> dict[int, float]:
     return {u: sum(km for f, km in acts if f == hoys[u]) for u, acts in viaje_km.de_personas(db, hoys, min(hoys.values())).items()}
 
 
-def entra(db: Session, grupo_id: int, usuario_id: int, hoy: date, ahora: datetime | Callable | None = None) -> None:
+def primera_parada_km(pais: str, ruta: dict, sentido: str) -> float | None:
+    """Where the first place of a route after the start is, measured with the route as the trip stores it (in its direction). None without stops."""
+    if sentido == "regreso":
+        _, ruta = v.al_reves(datos_viaje.cargar(pais)["inicio"], ruta)
+    return ruta["paradas"][0]["km"] if ruta["paradas"] else None
+
+
+def _crecer(db: Session, viaje: Viaje, propios: list[ViajeTramo], miembros: int) -> tuple[float | None, dict | None]:
+    """A new member joins a trip on its way: (length the new tramo gets, chat line or None). Until the group reaches the first stop the trip grows
+    to km per person x members, never shrinks, and the new length is written on the tramos of the lap (line «crece»); after it the trip is
+    fixed (line «fijo»). A trip from before the levels (`km_ruta` null) or on a route only the personal list has never changes."""
+    km_ruta = propios[-1].km_ruta if propios else None
+    de_grupo = datos_viaje.ruta_de(viaje.pais, viaje.ruta, grupo=True)
+    if km_ruta is None or de_grupo is None:
+        return km_ruta, None
+    primera = primera_parada_km(viaje.pais, viaje_largo.ruta_en(viaje.pais, viaje.ruta, km_ruta, True), sentido_de(viaje))
+    hecho = sum(_Datos(db, viaje, viaje.grupo_id).km_vivo(t) for t in propios)
+    if primera is None or hecho >= primera - 1e-9:
+        return km_ruta, {"tipo": "fijo"}
+    nuevo = max(km_ruta, round(de_grupo["km"] * miembros, 3))
+    if nuevo <= km_ruta + 1e-9:
+        return km_ruta, None
+    for t in propios:
+        t.km_ruta = nuevo
+    return nuevo, {"tipo": "crece", "km": nuevo, "pp": de_grupo["km"]}
+
+
+def entra(db: Session, grupo_id: int, usuario_id: int, hoy: date, ahora: datetime | Callable | None = None, nuevo: bool = False) -> None:
     """Entró al grupo o volvió de una pausa: si el viaje está en camino y no tiene tramo abierto, abre uno desde su hoy con lo ya hecho hoy.
-    Con `ahora` (el reloj de la app) el hoy es el de `usuario_id`; sin él, el `hoy` dado."""
+    Con `ahora` (el reloj de la app) el hoy es el de `usuario_id`; sin él, el `hoy` dado. `nuevo` (joined the group, not back from a pause): the
+    trip grows with them until the group reaches its first stop, and the chat says so either way (`_crecer`)."""
     viaje = viaje_de(db, grupo_id, bloquear=True)
     if viaje is None or viaje.ruta is None:
         return
@@ -287,10 +315,18 @@ def entra(db: Session, grupo_id: int, usuario_id: int, hoy: date, ahora: datetim
                                              ViajeTramo.cerrado.is_(False))) is not None:
         return
     suyo = _hoys(db, [usuario_id], hoy, ahora)
-    propios = _de_la_ruta(_Datos.leer_tramos(db, viaje), viaje.ruta, sentido_de(viaje))   # the trip keeps its length: nobody changes it by joining
-    db.add(ViajeTramo(viaje_id=viaje.id, ruta=viaje.ruta, usuario_id=usuario_id, desde=suyo[usuario_id], descuento_km=0.0,
-                      previo_km=_km_de_hoy(db, suyo)[usuario_id], sentido=viaje.sentido, km_ruta=propios[-1].km_ruta if propios else None))
+    propios = _de_la_ruta(_Datos.leer_tramos(db, viaje), viaje.ruta, sentido_de(viaje))
+    km_ruta = propios[-1].km_ruta if propios else None
+    aviso = None
+    if nuevo:
+        km_ruta, aviso = _crecer(db, viaje, propios, len(grupos.miembros_de(db, grupo_id)))
+    tramo = ViajeTramo(viaje_id=viaje.id, ruta=viaje.ruta, usuario_id=usuario_id, desde=suyo[usuario_id], descuento_km=0.0,
+                       previo_km=_km_de_hoy(db, suyo)[usuario_id], sentido=viaje.sentido, km_ruta=km_ruta)
+    db.add(tramo)
     db.flush()
+    if aviso is not None:
+        from . import chat   # here: `chat` imports `avisos`, which imports this module
+        chat.linea_de_viaje(db, grupo_id, usuario_id, aviso, f"entra:{grupo_id}:{usuario_id}:{tramo.id}")
 
 
 def cierra(db: Session, grupo_id: int, usuario_id: int) -> None:
@@ -899,10 +935,18 @@ def armar(db: Session, request: Request, usuario, grupo: Grupo, admin: bool, pai
     textos = textos_viaje(request, pais=pais, ruta=ruta, pv=pv, rv=rv, av=av, estado=estado, sentido=sentido, ritmo=ritmo_texto, siguiente=siguiente,
                           previa=previa, mirando=mirando, g=True, ritmo_llego=llego, ritmo_previa=llego,
                           ritmo_empezar=_t(request, "viaje.g_empezar_admin" if admin else "viaje.g_empezar_miembro"), cambio=cambio)
-    if estado == "en_camino":   # «The trip starts with 6.2 km»: only what came in when the lap began, and only its first days
+    avisos = []
+    if estado == "en_camino":   # «The trip starts with 6.2 km» (only what came in when the lap began, only its first days) and, before the first stop, that it can grow
         trae_semana = sum(t.traido_km or 0.0 for t in tramos_ruta if t.abierto is not None and (hoy - t.abierto).days <= DIAS_INCLUYE)
         if trae_semana >= 0.05:
-            textos["arranca"] = _t(request, "viaje.g_arranca", km=_num(round(trae_semana, 1)))
+            avisos.append(_t(request, "viaje.g_arranca", km=_num(round(trae_semana, 1))))
+        primera = rv["paradas"][0] if rv and rv["paradas"] else None
+        crece = (tramos_ruta and tramos_ruta[-1].km_ruta is not None and primera is not None and km < primera["km"] - 1e-9
+                 and datos_viaje.ruta_de(pais_id, en_curso, grupo=True) is not None)
+        if crece:
+            avisos.append(_t(request, "viaje.g_crece", km=_num(rv["km"]), lugar=primera["nombre"]))
+    if avisos:
+        textos["arranca"] = " ".join(avisos)
 
     def personas_de(r: dict, s: str, base: dict, propia: bool) -> dict:
         if propia:

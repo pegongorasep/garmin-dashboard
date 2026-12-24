@@ -386,7 +386,7 @@ def unir(request: Request, db: Session, usuario: Usuario, grupo: Grupo) -> str |
         db.flush()
         from . import chat   # aquí adentro: chat -> grupos
         chat.linea_de_membresia(db, grupo.id, usuario.id, "entro")
-        _viaje().entra(db, grupo.id, usuario.id, _viaje().hoy_de(request, db, usuario), request.app.state.reloj)
+        _viaje().entra(db, grupo.id, usuario.id, _viaje().hoy_de(request, db, usuario), request.app.state.reloj, nuevo=True)
         db.commit()
     _avisar_entrada(request, db, usuario, grupo)
     return None

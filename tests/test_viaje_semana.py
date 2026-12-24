@@ -32,7 +32,7 @@ def test_sin_nada_esta_semana_no_sale_el_renglon(web_ctx):
     unidos(m, datetime(2026, 11, 2, 12))
     m.corre("Ana", 13, 9.0)
     d = m.elegir("progreso").json()
-    assert d["km"] == 0 and "arranca" not in d["textos"]
+    assert d["km"] == 0 and "esta semana" not in d["textos"].get("arranca", "")
 
 
 def test_solo_cuenta_desde_que_entro_al_grupo(web_ctx):
@@ -63,7 +63,7 @@ def test_si_cerraron_un_viaje_el_lunes_el_miercoles_no_arrastra_nada(web_ctx):
     assert m.ver().json()["estado"] == "llego"
     m.dia(18)
     d = m.elegir("izamal").json()
-    assert d["estado"] == "en_camino" and d["km"] == 0 and "arranca" not in d["textos"]
+    assert d["estado"] == "en_camino" and d["km"] == 0 and "esta semana" not in d["textos"].get("arranca", "")
 
 
 def test_lo_que_sobro_de_hace_semanas_no_entra_solo_lo_de_esta_semana(web_ctx):
