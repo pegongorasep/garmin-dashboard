@@ -165,6 +165,17 @@ def ritmo_para_texto(listas: list, hoy: date, dias: int = 28) -> float:
     return sum(ritmo_semanal(acts, hoy, dias) for acts in listas) if len(activos) >= MIN_DIAS_RITMO else 0.0
 
 
+RITMO_DEFECTO_PERSONA = 5.0   # km per week assumed for a member with no recent activity (a gentle walker)
+
+
+def ritmo_de_grupo(ritmos: list) -> float:
+    """Weekly km of a group, for the recommended route only: the sum of the members' recent weekly km, and a member with none counts
+    `RITMO_DEFECTO_PERSONA`, so a group of three never gets the shortest route a lone beginner would. No members counts as one."""
+    if not ritmos:
+        return RITMO_DEFECTO_PERSONA
+    return sum(r if r > 0 else RITMO_DEFECTO_PERSONA for r in ritmos)
+
+
 def recomendada(rutas: list, km_semana: float, semanas: int = 6) -> str:
     """Id de la ruta que tomaría cerca de `semanas` semanas al ritmo dado. Sin ritmo (0), la más corta."""
     if not rutas:

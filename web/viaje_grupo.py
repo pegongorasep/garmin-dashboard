@@ -746,7 +746,7 @@ def armar(db: Session, request: Request, usuario, grupo: Grupo, admin: bool, pai
     de_regreso = {t.ruta for t in d.tramos if sentido_de(t) == "regreso"}
     empezadas = {t.ruta for t in d.tramos} | ({viaje_real.ruta} if viaje_real is not None and viaje_real.ruta else set())
     pendientes = [r for r in rutas if r["id"] not in hechas] or rutas
-    recomendada = v.recomendada(pendientes, ritmo, SEMANAS_META)
+    recomendada = v.recomendada(pendientes, v.ritmo_de_grupo([v.ritmo_semanal(acts, hoy) for acts in activas]), SEMANAS_META)
     terminada = d.tramos[-1].ruta if viaje is not None and en_curso is None and not suelto and d.tramos else None
     estado = "sin_empezar" if viaje is None else "en_camino" if en_curso else "sin_ruta" if suelto else "llego"
     sentido = sentido_de(viaje) if en_curso else sentido_de(d.tramos[-1]) if terminada else "ida"

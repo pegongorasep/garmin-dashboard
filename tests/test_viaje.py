@@ -215,3 +215,15 @@ def test_duration_pace_needs_a_few_active_days():
     three_days = [(date(2026, 12, d), 3.0) for d in (3, 6, 9)]
     assert v.ritmo_para_texto([three_days], hoy) == v.ritmo_semanal(three_days, hoy) == 9.0 / 4
     assert v.ritmo_para_texto([[(date(2026, 12, 3), 3.0)], [(date(2026, 12, 6), 3.0), (date(2026, 12, 9), 3.0)]], hoy) == 9.0 / 4
+
+
+def test_group_recommendation_scales_with_members():
+    rutas = [{"id": "c", "km": 10.0}, {"id": "m", "km": 60.0}, {"id": "l", "km": 120.0}, {"id": "xl", "km": 300.0}]
+    # nobody has history: members × the default weekly km, never «the shortest» for a group of three
+    assert v.ritmo_de_grupo([0.0, 0.0, 0.0]) == 3 * v.RITMO_DEFECTO_PERSONA
+    assert v.recomendada(rutas, v.ritmo_de_grupo([0.0, 0.0, 0.0]), 6) != "c"
+    # a member with history counts what they really walk; one without counts the default
+    assert v.ritmo_de_grupo([20.0, 0.0]) == 20.0 + v.RITMO_DEFECTO_PERSONA
+    assert v.ritmo_de_grupo([10.0, 12.0]) == 22.0
+    assert v.ritmo_de_grupo([]) == v.RITMO_DEFECTO_PERSONA
+    assert v.recomendada(rutas, v.ritmo_de_grupo([10.0, 10.0, 10.0]), 6) == "l"
