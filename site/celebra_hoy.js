@@ -160,7 +160,8 @@ const CELEBRA_HOY = (() => {
     try {
       const v = JSON.parse(texto);
       const objeto = (x) => !!x && typeof x === "object" && !Array.isArray(x);
-      return objeto(v) && (objeto(v.hoy) || typeof v.cuerpo === "string" || objeto(v.viajes) || typeof v.viajes_dia === "string") ? v : null;
+      const conocido = objeto(v) && (objeto(v.hoy) || typeof v.cuerpo === "string" || objeto(v.viajes) || typeof v.viajes_dia === "string");
+      return conocido || (objeto(v) && objeto(v.viajes_primera)) ? v : null;
     } catch (e) { return null; }
   };
   const guardar = (llave, v) => { try { localStorage.setItem(llave, JSON.stringify(v)); return true; } catch (e) { return false; } };
@@ -179,6 +180,12 @@ const CELEBRA_HOY = (() => {
   const anotar = (llave, nuevasMarcas, hoy) => actualizar(llave, (r) => ({ hoy: podar({ ...(r.hoy || {}), ...nuevasMarcas }, hoy) }));
   const anotarCuerpo = (llave, fecha) => actualizar(llave, () => ({ cuerpo: fecha }));
   const anotarViajes = (llave, nuevasMarcas) => actualizar(llave, (r) => ({ viajes: { ...(r.viajes || {}), ...nuevasMarcas } }));
+  /** The local day each thing first showed in Viajes: a card nobody closed is dropped on a later day (it was seen; ✕ is not required). */
+  const anotarPrimera = (llave, marcasNuevas, dia) => actualizar(llave, (r) => {
+    const primera = { ...(r.viajes_primera || {}) };
+    for (const id of Object.keys(marcasNuevas)) if (!(id in primera)) primera[id] = dia;
+    return { viajes_primera: primera };
+  });
   /** The phone's local date (YYYY-MM-DD): the Viajes card plays its animation the first time each local day. */
   const diaLocal = () => { const d = new Date(), p = (n) => String(n).padStart(2, "0"); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; };
   /** True (and remembers it) the first time today that the Viajes card is about to play; false if it already played today. */
@@ -294,8 +301,11 @@ const CELEBRA_HOY = (() => {
     const l = LUGARES.viajes, turno = ++turnoViajes;
     const llave = llaveDe(), reg = llave ? leer(llave) : undefined;
     if (reg === undefined) { l.pendiente = null; return; }
-    const u = typeof ui === "function" ? ui() : {}, llegadas = llegadasViajes(u);
-    const c = contenidoViajes(pasosViajes(u), (reg || {}).viajes || {}, llegadas);
+    const u = typeof ui === "function" ? ui() : {}, llegadas = llegadasViajes(u), dia = diaLocal();
+    const primeras = Object.entries((reg || {}).viajes_primera || {});
+    const caducadas = Object.fromEntries(primeras.filter(([, primera]) => primera < dia).map(([id]) => [id, 1]));
+    const c = contenidoViajes(pasosViajes(u), { ...((reg || {}).viajes || {}), ...caducadas }, llegadas);
+    if (c && reg !== undefined) anotarPrimera(llave, c.marcas, dia);
     const listo = () => preparar(l, c, () => anotarViajes(llave, c.marcas), { soloCerrar: true, juega: () => juegaHoyViajes(llave) });
     if (!c || typeof CORREDOR !== "undefined" || typeof cargarViajeHoy !== "function") { listo(); return; }
     l.pendiente = null;

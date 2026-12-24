@@ -494,6 +494,7 @@ console.log(JSON.stringify(res));
 """.replace("const res = [];", "const res = []; (async () => {", 1) + "})();")
     assert r[:2] == [0, 1]
     r[2].pop("viajes_dia")   # the day it played (today's date)
+    r[2].pop("viajes_primera")   # the day it first showed (today's date)
     assert r[2] == {"hoy": {"x": "2026-11-20"}, "cuerpo": "2026-11-01", "viajes": {"a": 1}}
     assert r[3:] == [0, 0, 1]
 
@@ -676,3 +677,26 @@ boton(tarjetasV()[0], "boton-ico").on.click(); avanza(3000); res.push(CELEBRA_HO
 console.log(JSON.stringify(res));
 """)
     assert r == [False, True, True, False]
+
+
+FALSE_DATE = """
+const RealDate = Date; let fechaFalsa = "%s";
+globalThis.Date = class extends RealDate { constructor(...a) { super(...(a.length ? a : [fechaFalsa])); } static now() { return new RealDate(fechaFalsa).getTime(); } };
+"""
+
+
+@con_node
+def test_viajes_a_card_nobody_closed_is_dropped_the_next_local_day():
+    """G: «Collar de jade» came back every day until the ✕ was tapped; now it shows the first day and is gone the next (a new page load)."""
+    corre = "uiViajes = { viaje: { zona: 'yucatan', paso: paso('collar') } }; repintarViajes(); avanza(1100);"
+    dia1 = _node(FALSE_DATE % "2026-12-29T10:00:00" + corre + "console.log(JSON.stringify([tarjetasV().length, localStorage.getItem('celebrado-7')]));")
+    dia2 = _node(FALSE_DATE % "2026-12-30T08:00:00" + f"localStorage.setItem('celebrado-7', {json.dumps(dia1[1])});" + corre
+                 + "uiViajes.viaje.paso = paso('jade'); viajeNodo.hijos = []; repintarViajes(); avanza(1100);"
+                 + "console.log(JSON.stringify([tarjetasV().length]));")
+    mismo_dia = _node(FALSE_DATE % "2026-12-29T20:00:00" + f"localStorage.setItem('celebrado-7', {json.dumps(dia1[1])});" + corre
+                      + "console.log(JSON.stringify([tarjetasV().length]));")
+    assert dia1[0] == 1 and mismo_dia == [1]
+    assert dia2 == [1]   # next day: «collar» is gone but a different new thing («jade») still shows
+    sin_otra = _node(FALSE_DATE % "2026-12-30T08:00:00" + f"localStorage.setItem('celebrado-7', {json.dumps(dia1[1])});" + corre
+                     + "console.log(JSON.stringify([tarjetasV().length]));")
+    assert sin_otra == [0]
