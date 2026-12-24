@@ -22,6 +22,7 @@ AUTO_DIAS_PERSONAL = 2
 AUTO_DIAS_GRUPO = 3
 AUTO_CAMBIO_DIAS = 7   # changing an auto-started route within this many days of its start moves ALL its km to the newly chosen route
 AUTO_AVISO_DIAS = 3    # how long Hoy keeps saying «we started the trip for you»
+LISTA_RESUMEN = 6      # lines the «you won N things while away» card lists before «and N more»
 AVISO_HOY = "viaje_hoy"   # `avisos_ocultos`: dijo «Ahora no» a la invitación de Hoy
 
 
@@ -457,6 +458,9 @@ def resumir_novedades(items: list[dict], idioma: str, maximo: int = 5) -> list[d
     if len(items) <= maximo:
         return items
     lista = [" · ".join(x for x in (str(i.get("titulo") or i.get("nombre") or ""), i.get("cuando")) if x) for i in items]
+    if len(lista) > LISTA_RESUMEN + 1:
+        # A fixed-size card: the first lines and how many more (everything stays in Mi monito).
+        lista = lista[:LISTA_RESUMEN] + [i18n.t("viaje.novedades_mas", idioma, n=len(items) - LISTA_RESUMEN)]
     return [{"cosa": "resumen_nuevas", "nombre": i18n.t("viaje.novedades_resumen", idioma, n=len(items)), "dato": "", "zona": items[0].get("zona", ""),
              "lista": lista, "cosas": [i["cosa"] for i in items]}]
 

@@ -198,3 +198,14 @@ def test_novedades_say_the_day_they_were_earned_and_more_than_five_become_one_su
     assert len(uno) == 1 and uno[0]["nombre"] == "Ganaste 7 cosas mientras no estabas" and len(uno[0]["lista"]) == 7
     assert uno[0]["lista"][0] == "N0 · el 3 de enero" and uno[0]["cosas"][0] == "cosa_a"
     assert validar._novedad_vale(uno[0]) and validar._novedad_vale(siete[0])
+
+
+def test_away_summary_lists_at_most_six_lines_and_says_how_many_more():
+    from web import viaje_estado
+    doce = [{"cosa": f"c{i}", "nombre": f"Thing {i}", "cuando": "el 1 de marzo", "zona": "yucatan"} for i in range(12)]
+    uno = viaje_estado.resumir_novedades(doce, "es")[0]
+    assert len(uno["lista"]) == 7
+    assert uno["lista"][-1] == "y 6 más"
+    assert len(uno["cosas"]) == 12
+    siete = viaje_estado.resumir_novedades(doce[:7], "es")[0]
+    assert len(siete["lista"]) == 7 and siete["lista"][-1].startswith("Thing 6")
