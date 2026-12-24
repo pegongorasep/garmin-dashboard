@@ -26,6 +26,7 @@ def test_terminar_el_nivel_n_abre_n_mas_1_y_n_mas_2(terminados, personal, grupo)
 def test_el_nivel_que_hay_que_terminar_para_abrir_otro():
     assert niveles.para_abrir(3, {1, 2}) == 1
     assert niveles.para_abrir(4, {1, 2}) == 2
-    assert niveles.para_abrir(5, {1, 2}) == 2   # none of 3 and 4 is open: the next step is the highest open one
+    assert niveles.para_abrir(5, {1, 2}) == 3   # none of 3 and 4 is open: still the true one, two levels below
     assert niveles.para_abrir(5, {1, 2, 3}) == 3
-    assert niveles.para_abrir(7, {1, 2, 3, 4}) == 4
+    assert niveles.para_abrir(7, {1, 2, 3, 4}) == 5
+    assert niveles.para_abrir(6, {1, 2}) == 4

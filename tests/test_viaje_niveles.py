@@ -33,7 +33,7 @@ def test_al_empezar_solo_los_dos_primeros_y_cada_cerrada_dice_que_hacer(web_ctx)
     assert abiertas(cl) == YUCATAN[:2]
     mini = {r["id"]: r["vista"]["mini"] for r in d["rutas"]}
     assert mini["chichen"] == "Termina una ruta de nivel 1 para abrirla" and mini["campeche"] == "Termina una ruta de nivel 2 para abrirla"
-    assert mini["cancun"] == "Termina una ruta de nivel 2 para abrirla"   # neither level 3 nor 4 is open: the next step is the highest open one
+    assert mini["cancun"] == "Termina una ruta de nivel 3 para abrirla"   # neither level 3 nor 4 is open: still the true one
     assert mini["bacalar"].endswith("para abrirla, o hazla en grupo") and mini["vuelta"].endswith("o hazla en grupo")
     assert all(r["versiones"]["caminar"]["mini"] == mini[r["id"]] for r in d["rutas"] if r["locked"])   # the walking version is the same level
 
@@ -107,7 +107,7 @@ def test_el_grupo_empieza_con_tres_abiertos_y_dice_viaje(web_ctx):
     d = m.ver().json()
     assert abiertas(m.cl["Ana"], f"/api/grupos/{m.gid}/viaje") == YUCATAN[:3]
     mini = {r["id"]: r["vista"]["mini"] for r in d["rutas"]}
-    assert mini["campeche"] == "Termina un viaje de nivel 2 para abrirlo" and mini["bacalar"] == "Termina un viaje de nivel 3 para abrirlo"
+    assert mini["campeche"] == "Termina un viaje de nivel 2 para abrirlo" and mini["bacalar"] == "Termina un viaje de nivel 4 para abrirlo"
     assert "hazla en grupo" not in mini["vuelta"]
     assert m.elegir("campeche").status_code == 400 and m.elegir("campeche").json() == {"error": "nivel"}
     assert m.elegir("chichen").status_code == 200

@@ -19,7 +19,7 @@ def abiertos(terminados: Iterable[int], grupo: bool = False) -> set[int]:
 
 
 def para_abrir(nivel: int, abiertos_: set[int]) -> int:
-    """The level to finish to open `nivel`: the lowest open one among the two below it; if none of them is open, the highest open level
-    (finishing it is the next step of the way)."""
+    """The level to finish to open `nivel`: the lowest open one among the two below it. If neither is open yet, the one two below: the text
+    must stay true (finishing a lower level would not open this route), and that row says in turn what opens it."""
     directos = sorted(n for n in (nivel - 2, nivel - 1) if n in abiertos_)
-    return directos[0] if directos else max(abiertos_)
+    return directos[0] if directos else max(1, nivel - 2)
