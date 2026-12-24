@@ -387,9 +387,19 @@ def _avisar_entrada(request: Request, db: Session, usuario: Usuario, grupo: Grup
         log.warning("grupos: aviso de entrada (%s)", type(e).__name__)
 
 
+def _liga_muerta(request: Request, usuario, token: str):
+    """The «no existe o ya venció» page for someone signed in. It forgets the remembered link: otherwise Inicio keeps sending the person back
+    to this dead page (a link that expired while they were signing up)."""
+    resp = render(request, "grupo_unirse.html", status=404, atleta=usuario, pref="", estado="invalida", grupo=None, token=token)
+    resp.delete_cookie(oauth.COOKIE_VOLVER, path="/")
+    return resp
+
+
 @router.get("/grupos/unirse/{token}")
 def unirse_get(token: str, request: Request, usuario=Depends(actual), db: Session = Depends(get_db)):
     if usuario is None:   # remember the link: it survives sign-up and the first-start steps (web/oauth.py `LIGA_GRUPO`)
+        if liga_vigente(db, token) is None:   # a dead link says so BEFORE the person signs up, and is not remembered
+            return render(request, "grupo_unirse.html", status=404, atleta=None, pref="", estado="invalida", grupo=None, token=token)
         resp = RedirectResponse("/entrar", 303)
         ruta = f"/grupos/unirse/{token}"
         if oauth.LIGA_GRUPO.fullmatch(ruta):
@@ -398,14 +408,14 @@ def unirse_get(token: str, request: Request, usuario=Depends(actual), db: Sessio
         return resp
     inv = liga_vigente(db, token)
     if inv is None:
-        return render(request, "grupo_unirse.html", status=404, atleta=usuario, pref="", estado="invalida", grupo=None, token=token)
+        return _liga_muerta(request, usuario, token)
     grupo = db.get(Grupo, inv.grupo_id)
     if permisos.es_miembro(db, usuario, grupo.id):
         resp = RedirectResponse(f"/grupos/{grupo.id}", 303)
         resp.delete_cookie(oauth.COOKIE_VOLVER, path="/")
         return resp
     if _cerrado_a(db, usuario, grupo):
-        return render(request, "grupo_unirse.html", status=404, atleta=usuario, pref="", estado="invalida", grupo=None, token=token)
+        return _liga_muerta(request, usuario, token)
     # a person who just signed up through THIS invitation (the cookie of the link, handed back by Inicio with `auto=1`) joins without a second
     # tap; people already signed in keep the «Unirme» page. The page of the group then says what is shared and how to stop it.
     if request.query_params.get("auto") == "1" and request.cookies.get(oauth.COOKIE_VOLVER) == f"/grupos/unirse/{token}":

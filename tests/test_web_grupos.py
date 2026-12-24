@@ -574,3 +574,24 @@ def test_member_with_a_paused_plan_reads_plan_en_pausa_not_sin_plan(web_ctx):
         m = MiembroGrupo(grupo_id=0, usuario_id=uid, rol="miembro", pausado=False)
         c = grupos_resumen.tarjetas(db, [(m, u)])[uid]
     assert c["estado"] == "plan_pausa"
+
+
+def test_expired_invitation_says_so_before_signing_up_and_never_traps_the_person(web_ctx):
+    """Simulation 3: a 68-year-old opened an 8-day-old link, signed up through four screens and only then read «ya venció»; the remembered
+    link then sent every visit to Inicio back to that dead page."""
+    from datetime import timedelta
+    a = sesion(web_ctx, "a@x.com")
+    tk = liga(a, crear(a))
+    with web_ctx.sesiones() as db:
+        for inv in db.query(InvitacionGrupo).all():
+            inv.expira = inv.expira - timedelta(days=30)
+        db.commit()
+    anon = web_ctx.cliente()
+    r = anon.get(f"/grupos/unirse/{tk}")
+    assert r.status_code == 404 and "oauth_volver" not in r.headers.get("set-cookie", "")   # told at once, nothing remembered
+    assert "ya venció" in r.text and 'href="/entrar"' in r.text
+    b = sesion(web_ctx, "b@x.com")
+    b.cookies.set("oauth_volver", f"/grupos/unirse/{tk}")   # someone who started signing up while the link was alive
+    r = b.get(f"/grupos/unirse/{tk}")
+    assert r.status_code == 404 and "oauth_volver=" in r.headers.get("set-cookie", "")       # the dead link is forgotten
+    assert 'href="/"' in r.text

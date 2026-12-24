@@ -8,7 +8,9 @@
 <div class="acciones">{{ boton(t("grupos.entrar"), href="/entrar") }}</div>
 {% elif estado == "invalida" %}
 {% call aviso("bad", rol="alert") %}{{ t("grupos.liga_invalida") }}{% endcall %}
-<div class="acciones">{{ boton(t("comun.volver"), "sec", href="/grupos") }}</div>
+<p>{{ t("grupos.liga_invalida_sigue") }}</p>
+{% if atleta %}<div class="acciones">{{ boton(t("grupos.liga_invalida_inicio"), href="/") }}</div>
+{% else %}<div class="acciones">{{ boton(t("grupos.entrar"), href="/entrar") }}</div>{% endif %}
 {% else %}
 <p>{{ t("grupos.unirse_texto", nombre=grupo.nombre) }}</p>
 <p class="pag-s">{{ t("grupos.unirse_priv") }} <a href="/ajustes">{{ t("grupos.unirse_priv_liga") }}</a></p>
