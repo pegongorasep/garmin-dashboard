@@ -44,3 +44,16 @@ def disponible(request: Request, u: str = "", usuario=Depends(actual), db: Sessi
     if not limite.permite(f"u{usuario.id}"):
         return JSONResponse({"error": "Demasiadas consultas."}, status_code=429)
     return {"estado": estado(db, usuario, u[:60])}
+
+
+@router.get("/api/usuario/sugerir")
+def sugerir(request: Request, n: str = "", a: str = "", usuario=Depends(actual), db: Session = Depends(get_db)):
+    """A free handle derived from the name typed so far («ramon.ancona», «ramon.ancona2»…); empty until there is a name."""
+    if usuario is None:
+        return JSONResponse({"error": "Entra primero."}, status_code=401)
+    limite = request.app.state.__dict__.setdefault("limite_usuario_disponible", auth.LimitePorIp(tope=CHEQUEOS_POR_MINUTO, ventana=60))
+    if not limite.permite(f"u{usuario.id}"):
+        return JSONResponse({"error": "Demasiadas consultas."}, status_code=429)
+    if not usuario_nombre.base_de_nombre(n[:60], a[:60]):
+        return {"usuario": ""}
+    return {"usuario": usuario_nombre.generar(n[:60], a[:60], None, lambda c: not usuario_nombre.libre(db, c, usuario.id))}

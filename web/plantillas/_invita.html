@@ -1,0 +1,1 @@
+{% if invita %}<p class="pag-s invita-linea">{% if invita.quien %}{{ t("invita.grupo", quien=invita.quien, grupo=invita.grupo) }}{% else %}{{ t("invita.grupo_sin_quien", grupo=invita.grupo) }}{% endif %}</p>{% endif %}

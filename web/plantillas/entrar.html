@@ -3,6 +3,7 @@
 {% block titulo %}{{ t("entrar.titulo_pagina") }}{% endblock %}
 {% block contenido %}
 <h1 class="pag-t">{{ t("entrar.titulo") }}</h1>
+{% include "_invita.html" %}
 {% if error %}{% call aviso("bad", rol="alert") %}{{ error }}{% endcall %}{% endif %}
 {% if mensaje %}
 {% include "_codigo.html" %}

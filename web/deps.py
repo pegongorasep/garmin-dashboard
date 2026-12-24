@@ -55,8 +55,13 @@ def render(request: Request, nombre: str, status: int = 200, **ctx) -> Response:
     cookie = cookie or secrets.token_urlsafe(24)
     # sin cookie de sesión, o con una que `actual` ya vio que no vale
     sin_sesion = not request.cookies.get(auth.COOKIE_SESION) or getattr(request.state, "sin_sesion", False)
+    invita = None
+    if "invita" not in ctx and request.cookies.get("oauth_volver", "").startswith("/grupos/unirse/"):
+        from . import invita_contexto   # inside: only the sign-up pages of an invitation ever need it
+        with request.app.state.sesiones() as db:
+            invita = invita_contexto.de_cookie(db, request.cookies.get("oauth_volver", ""))
     resp = request.app.state.plantillas.TemplateResponse(
-        request, nombre, {"csrf": auth.campo_csrf(cfg.secret_key, cookie), "t": request.state.t, "tn": request.state.tn,
+        request, nombre, {"invita": invita, "csrf": auth.campo_csrf(cfg.secret_key, cookie), "t": request.state.t, "tn": request.state.tn,
                           "idioma": request.state.idioma, "settings": cfg,
                           "cuenta_prueba": getattr(request.state, "cuenta_prueba", None),
                           "letra": getattr(request.state, "letra", None),
