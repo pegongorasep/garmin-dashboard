@@ -152,7 +152,7 @@ def test_cada_quien_lleva_lo_suyo_en_la_tarjeta_del_grupo_en_el_mapa_y_en_los_mo
     m.corre("Ana", 21, 30.0)   # sola cruza Delft
     m.corre("Beto", 22, 36.0)   # juntos 66 km: cruzan Róterdam (Beto and Carla ran nothing: no minimum km, the places are theirs too)
     [t] = hoy(m, "Carla")
-    assert t["paso"]["cosa"] == "mochila_cubo" and set(t["paso"]) == {"cosa", "nombre", "dato", "lugar", "nuevo"}   # el de quien mira
+    assert t["paso"]["cosa"] == "mochila_cubo" and set(t["paso"]) - {"nuevo"} == {"cosa", "nombre", "dato", "lugar"}   # el de quien mira
     assert sorted(map(tuple, (c.get("viste", []) for c in t["corredores"]))) == [("bufanda_delft", "lentes_redondos", "mochila_cubo"), ("bufanda_delft", "mochila_cubo"), ("bufanda_delft", "mochila_cubo")]
     assert not any("viajes_grupo" in x for x in validar.problemas({"ui": {"viajes_grupo": [t]}}))
     assert "piezas" not in t and "viste" not in t   # lo de cada quien va en su cabecita, no arriba

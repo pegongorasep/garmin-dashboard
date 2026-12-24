@@ -317,8 +317,10 @@ const VIAJE = (() => {
       const runAgain = (k) => { if (mapa.repetir) mapa.repetir(k); };
       const withRepeat = solo && !mira.todo && !tapa && geo.cuerpo && o.kmAntes;
       const repetir = withRepeat ? DS.repetirViaje(o.kmAntes(x), v.km, runAgain) : null;
-      const route = T("sitio.viaje.de_a", { inicio: d.mapa.inicio.nombre, ruta: x.nombre });
-      const etq = h("span", { class: "v-etq" }, mira.todo ? d.pais.nombre : reg ? v.titulo : route);
+      // the chip says only the destination («Campeche»): «Mérida → Campeche» got cut next to the other chips; the full route is the tooltip
+      const route = x.nombre;
+      const etq = h("span", { class: "v-etq", title: T("sitio.viaje.de_a", { inicio: d.mapa.inicio.nombre, ruta: x.nombre }) },
+        mira.todo ? d.pais.nombre : reg ? v.titulo : route);
       // con una ruta en curso los botones de repetir ocupan la izquierda: «Ver zona» va a la derecha (al ver la zona ya no hay de
       // esos botones)
       let chips;
@@ -689,7 +691,9 @@ const VIAJE = (() => {
         return h("li", {}, h("span", { class: "v-muestra " + f.clase, "aria-hidden": "true" }), cara(f),
           h("span", { class: "v-ln" }, f.nombre), h("span", { class: "v-lk" }, cifras));
       };
-      return h("ul", { class: "v-leyenda", "aria-label": T("sitio.viaje.g_leyenda") }, filas.map(item));
+      return h("div", { class: "v-leyenda-caja" },
+        h("ul", { class: "v-leyenda", "aria-label": T("sitio.viaje.g_leyenda") }, filas.map(item)),
+        h("p", { class: "v-nota-parte" }, T("sitio.viaje.parte_desde_entrada")));
     }
 
     // las escenas del pasaporte son de quien mira: sale solo él (su foto y su reloj, si salen en el pelotón)

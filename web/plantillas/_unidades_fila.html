@@ -1,12 +1,12 @@
-{% from "componentes.html" import boton, aviso %}
+{% from "componentes.html" import aviso %}
+{# One tap changes the unit: a segment control whose two buttons send the form (no select + «Cambiar» link). #}
 <form class="acciones pag-s" method="post" action="/unidades">
   <input type="hidden" name="csrf" value="{{ csrf }}">
-  <label for="unidades-sel">{{ t("unidades.titulo") }}</label>
-  <select id="unidades-sel" name="unidades">
-    <option value="km"{% if unidad_cuenta == "km" %} selected{% endif %}>{{ t("unidades.km") }}</option>
-    <option value="mi"{% if unidad_cuenta == "mi" %} selected{% endif %}>{{ t("unidades.mi") }}</option>
-  </select>
-  {{ boton(t("unidades.guardar"), "texto", chico=True, tipo="submit") }}
+  <span id="unidades-t">{{ t("unidades.titulo") }}</span>
+  <div class="segmento unidad" role="group" aria-labelledby="unidades-t">
+    <button type="submit" name="unidades" value="km" aria-pressed="{{ 'true' if unidad_cuenta == 'km' else 'false' }}">{{ t("unidades.km") }}</button>
+    <button type="submit" name="unidades" value="mi" aria-pressed="{{ 'true' if unidad_cuenta == 'mi' else 'false' }}">{{ t("unidades.mi") }}</button>
+  </div>
 </form>
 <p class="pag-s">{{ t("unidades.nota") }}</p>
 {% if ok == "unidades" %}{% call aviso("ok") %}{{ t("unidades.guardado") }}{% endcall %}{% endif %}

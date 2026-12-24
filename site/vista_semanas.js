@@ -64,9 +64,9 @@ function anilloSemanaPlan(s) {
     etiqueta: T("sitio.plan.min_de", { a: fmt(min, 0), b: fmt(p.plan_min, 0) }) });
 }
 
-function tarjetaEstaSemana(d, s, accion) {
+function tarjetaEstaSemana(d, s) {
   const st = s.stats || {};
-  const c = DS.tarjeta({ titulo: tituloSemana(d, s), clase: "ancha", accion }, lineaSemana(st, s.estado === "futura" ? T("sitio.aun_no") : textoSinActividad()), intensidadCompacta(s));
+  const c = DS.tarjeta({ titulo: tituloSemana(d, s), clase: "ancha" }, lineaSemana(st, s.estado === "futura" ? T("sitio.aun_no") : textoSinActividad()), intensidadCompacta(s));
   if (s.plan_empieza) {   // antes del plan: la semana de hoy liga a la semana 1
     const e = s.plan_empieza;
     c.append(h("p", { class: "nota" }, `${e.texto} · `, DS.boton(T("sitio.sel.ver_s1"), { variante: "texto", chico: true, onclick: () => { semIdx = e.idx; pintarSemana(d); } })));
@@ -374,8 +374,8 @@ function tarjetaSigue(d) {
 }
 
 /** Las corridas de la semana elegida, todas cerradas. En la semana en curso, sin la que ya va arriba («Otras corridas»; null si no
- *  queda ninguna); sin tarjeta arriba o en otra semana, todas. `accion`: el «+» de registrar. */
-function tarjetaTusCorridas(d, s, accion) {
+ *  queda ninguna); sin tarjeta arriba o en otra semana, todas. */
+function tarjetaTusCorridas(d, s) {
   const a = sesionArriba(d), arriba = a && a.s === s ? a.e.id : null;
   const filas = (s.sesiones || []).filter((e) => e.id !== arriba).map((e) => {
     const ses = sesionDelPlan(d, s, e.id);
@@ -385,7 +385,7 @@ function tarjetaTusCorridas(d, s, accion) {
   });
   filas.push(...(s.extras || []).map(filaExtra));
   if (arriba && !filas.length) return null;
-  return DS.tarjeta({ titulo: T(arriba ? "sitio.otras_corridas" : "sitio.tus_corridas"), clase: "filas ancha", accion },
+  return DS.tarjeta({ titulo: T(arriba ? "sitio.otras_corridas" : "sitio.tus_corridas"), clase: "filas ancha" },
     ...(filas.length ? filas : [DS.estadoVacio({ icono: null, titulo: T("sitio.sin_corridas_sem") })]));
 }
 

@@ -30,7 +30,7 @@ def test_toda_variable_usada_existe():
         texto = f.read_text()
         locales = set(re.findall(r"--([\w-]+)\s*:", texto)) | set(re.findall(r'setProperty\("--([\w-]+)"', texto))
         for v in re.findall(r"var\(--([\w-]+)", texto):
-            if v not in definidas and v not in locales and not re.fullmatch(r"g", v):   # var(--g${n}) en app.js
+            if v not in definidas and v not in locales and not re.fullmatch(r"g|z|sello-", v):   # var(--g${n}) en app.js; var(--z${n}), var(--sello-${name}) in viaje_pasaporte.js
                 faltan.setdefault(f.name, set()).add(v)
     assert not faltan, faltan
 

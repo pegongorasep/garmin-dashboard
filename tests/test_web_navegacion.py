@@ -23,7 +23,8 @@ def test_cada_seccion_se_resalta(web_ctx, pagina, actual):
     r = cl.get(pagina)
     assert r.status_code == 200
     ligas, activa, nav = barra(r.text)
-    assert ligas == SECCIONES and activa == [actual] and 'href="/">← Inicio' in nav
+    # one list in «Ajustes» (hub), not ten pills above every page: each section only has the way back
+    assert ligas == [] and 'href="/ajustes/inicio">← Ajustes' in nav
 
 
 @pytest.mark.parametrize("pagina", ["/aprende", "/grupos", "/actividad/nueva"])
@@ -60,3 +61,19 @@ def test_paginas_sin_sesion_tienen_el_cambio_de_idioma_arriba(web_ctx):
     cl.headers["accept-language"] = "en-GB,en;q=0.8"
     html = cl.get("/entrar").text   # no cookie: the browser's language decides, and the button offers the other one
     assert '<html lang="en"' in html and 'name="idioma" value="es"' in html.split("<main")[0]
+
+
+def test_el_hub_de_ajustes_agrupa_y_a_quien_solo_camina_le_esconde_lo_de_entrenar(web_ctx):
+    from web import ajustes_hub
+    _, cl = listo(web_ctx)
+    html = cl.get("/ajustes/inicio").text
+    assert [t for t in ("Tú", "Avisos", "Entrenamiento", "Avanzado") if f">{t}</h2>" in html]
+    assert 'href="/ajustes/zonas"' in html and 'href="/perfil"' in html
+    camina = ajustes_hub.grupos_de(entreno=False, con_plan=False)
+    urls = [f["url"] for g in camina for f in g["filas"]]
+    assert [g["id"] for g in camina] == ["tu", "avisos", "avanzado"]
+    assert not {"/ajustes/zonas", "/plan/nuevo", "/plan/acciones", "/coach", "/cuerpo", "/conexiones"} & set(urls)
+    corre = {f["id"]: f["url"] for g in ajustes_hub.grupos_de(entreno=True, con_plan=False) for f in g["filas"]}
+    assert corre["plan"] == "/plan/nuevo" and corre["zonas"] == "/ajustes/zonas" and corre["ia"] == "/conexiones"
+    assert {f["id"]: f["url"] for g in ajustes_hub.grupos_de(entreno=True, con_plan=True) for f in g["filas"]}["plan"] == "/plan/acciones"
+    assert web_ctx.cliente().get("/ajustes/inicio").status_code == 303

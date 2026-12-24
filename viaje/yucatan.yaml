@@ -4,6 +4,7 @@
 # Opcionales en inglés: `nombre_en` y `corto_en` del país, `nombre_en` y `dato_en` de cada ruta, 6.º elemento de `inicio` ([id, nombre, longitud, latitud, dibujo, nombre en inglés]). Sin ellos sale el español.
 # Distancias por carretera verificadas (aprox.) en fuentes públicas; ver docs/historial/PLAN_VIAJE.md.
 pais: yucatan
+emblema: peninsula   # what the gold stamp of the zone draws next to the trophy (a drawing key of `site/viaje_sellos.js`)
 nombre: Península de Yucatán
 nombre_en: Yucatán Peninsula
 corto: Yucatán

@@ -3,12 +3,12 @@
 .panel-figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(10em, 1fr)); gap: var(--space-12); margin: var(--space-12) 0; }
 .panel-figure { padding: var(--space-12); background: var(--surface); border-radius: var(--radius-control); }
 .panel-figure b { display: block; font: 600 28px/32px var(--font-sans); }
-.panel-figure span { color: var(--muted); font-size: 13px; }
+.panel-figure span { color: var(--muted); font-size: var(--text-s); }
 .panel-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 26em), 1fr)); gap: var(--space-12); align-items: start; }
 .panel-grid > * { min-width: 0; }
 .panel-chart { display: block; width: 100%; height: 180px; border-bottom: 1px solid var(--grid); }
 .panel-chart rect { fill: var(--accent); }
-.panel-axis { display: flex; justify-content: space-between; margin: var(--space-4) 0 0; color: var(--muted); font-size: 12px; }
+.panel-axis { display: flex; justify-content: space-between; margin: var(--space-4) 0 0; color: var(--muted); font-size: var(--text-xs); }
 .panel-pairs { display: grid; grid-template-columns: 1fr auto; gap: var(--space-4) var(--space-12); margin: 0; }
 .panel-pairs dt { color: var(--muted); }
 .panel-pairs dd { margin: 0; text-align: right; }
@@ -18,4 +18,4 @@
 .panel-table th[scope="row"] small { display: block; color: var(--muted); font-weight: 400; }
 .panel-sort { border: 0; padding: 0; background: none; color: inherit; font: inherit; cursor: pointer; text-decoration: underline; }
 .panel-diag { margin: 0 0 var(--space-8); padding: var(--space-8); background: var(--grid); border-radius: var(--radius-control);
-  font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  font-size: var(--text-xs); white-space: pre-wrap; overflow-wrap: anywhere; }

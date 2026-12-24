@@ -39,17 +39,24 @@ def test_repetir_da_otro_id_con_veces_2(web_ctx):
     assert segunda["sello"]["idas"] == 2
 
 
-def test_sin_llegada_en_28_dias_no_sale_y_la_sigue_la_nueva_ruta(web_ctx):
+def test_llegada_solo_hoy_o_ayer_y_nunca_la_vieja(web_ctx):
     uid, cl = listo(web_ctx)
     empezar(cl)
-    llegar(web_ctx, uid, cl)
-    web_ctx.app.state.reloj = lambda: datetime(2026, 12, 26, 18, 0, tzinfo=timezone.utc)   # 29 days after the 27th
-    assert "llegada" not in viaje(cl)
-    web_ctx.app.state.reloj = lambda: datetime(2026, 12, 20, 18, 0, tzinfo=timezone.utc)   # 23 days after: weeks away still hear about it
+    llegar(web_ctx, uid, cl)   # arrives on 2026-11-27
+    web_ctx.app.state.reloj = lambda: datetime(2026, 11, 28, 18, 0, tzinfo=timezone.utc)   # the next day: still celebrated
     assert viaje(cl)["llegada"]["id"] == "p-progreso-ida-1"
-    empezar(cl, "izamal")   # already on another route: the arrival is still there
-    v = viaje(cl)
-    assert v["estado"] == "en_camino" and v["llegada"]["ruta_id"] == "progreso"
+    web_ctx.app.state.reloj = lambda: datetime(2026, 11, 29, 18, 0, tzinfo=timezone.utc)   # two days after: silent (a new phone shows nothing)
+    assert "llegada" not in viaje(cl)
+    web_ctx.app.state.reloj = lambda: datetime(2026, 12, 20, 18, 0, tzinfo=timezone.utc)
+    assert "llegada" not in viaje(cl)
+
+
+def test_es_reciente_es_hoy_o_ayer():
+    from datetime import date
+    from web import viaje_llegada
+    hoy = date(2026, 12, 24)
+    assert viaje_llegada.es_reciente(hoy, hoy) and viaje_llegada.es_reciente(date(2026, 12, 23), hoy)
+    assert not viaje_llegada.es_reciente(date(2026, 12, 22), hoy) and not viaje_llegada.es_reciente(date(2026, 12, 25), hoy)
 
 
 def test_premios_del_dia_de_la_llegada(web_ctx):

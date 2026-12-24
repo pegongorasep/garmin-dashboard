@@ -334,7 +334,7 @@ def api_grupo(gid: int, request: Request, usuario=Depends(actual), db: Session =
             "emoji_cat": grupos_resumen.EMOJI_CATEGORIA, "admin_url": f"/grupos/{gid}", "admin": admin_de(p[0], p[1]),
             "viaje": _viaje().resumen(db, gid, admin_de(p[0], p[1]), request.state.idioma),
             "monitos": _viaje().monitos(db, gid, usuario.id, _viaje().hoy_de(request, db, usuario), semana),
-            "corridas": {"items": f["items"], "siguiente": f["siguiente"]}}
+            "corridas": {"items": f["items"], "siguiente": f["siguiente"], "emojis": f["emojis"]}}
     return salida
 
 

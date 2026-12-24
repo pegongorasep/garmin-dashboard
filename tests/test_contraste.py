@@ -38,8 +38,8 @@ def test_errors_use_the_text_red_and_small_controls_grow_their_touch_area():
     css = (RAIZ / "site" / "componentes.css").read_text(encoding="utf-8")
     assert "color: var(--bad-texto)" in re.search(r"\.coments-error \{[^}]*\}", css).group(0)
     assert "color: var(--bad-texto)" in re.search(r"\.cc-error \{[^}]*\}", css).group(0)
-    assert "font: 400 16px" in re.search(r"\.campo input, [^{]*\{[^}]*\}", css).group(0)   # iOS zooms into smaller fields
-    assert "font: 400 16px" in re.search(r"\.cc-campo \{[^}]*\}", css).group(0)
+    assert "font: 400 var(--text-l)" in re.search(r"\.campo input, [^{]*\{[^}]*\}", css).group(0)   # iOS zooms into smaller fields
+    assert "font: 400 var(--text-l)" in re.search(r"\.cc-campo \{[^}]*\}", css).group(0)
     assert "::after" in css and "Hit areas" in css
 
 

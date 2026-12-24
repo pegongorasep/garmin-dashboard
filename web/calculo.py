@@ -26,16 +26,18 @@ log = logging.getLogger("web.calculo")
 MINUTOS_CACHE = 30
 
 
+AJUSTES_URL = "/ajustes/inicio"   # the single Ajustes screen (profile, notifications, training, advanced)
+ANOTAR_URL = "/actividad/nueva"   # «Anotar a mano»: the only always-there way in; the big buttons are gone (the right way is a watch or the phone)
 INSTALAR_URL = "/instalar?ver=1"   # desde el ☰: la página sale aunque haya dicho «Ahora no»; el JS esconde la liga si ya está instalada o en compu
 
 
 def menu_de(idioma: str = "es", modo: str = "completo") -> list[dict]:
     """Lo que pinta el JS junto al ?; el plan vive en la pestaña Plan."""
     if modo in ("viajes", "viajes_plan"):   # V6 de docs/historial/PLAN_VIAJES.md: «viajes_plan» = el mismo menú más «Hacer un plan para correr» (sin plan)
-        claves = [("perfil", "/perfil"), ("ajustes", "/ajustes"), ("notificaciones", "/notificaciones"), ("monito", "/#monito")]
+        claves = [("ajustes", AJUSTES_URL), ("notificaciones", "/notificaciones"), ("monito", "/#monito")]
         if modo == "viajes_plan":
             claves.append(("plan_nuevo", "/plan/nuevo"))
-        claves += [("aprende", "/aprende"), ("instalar", INSTALAR_URL), ("salir", "/salir")]
+        claves += [("anotar", ANOTAR_URL), ("aprende", "/aprende"), ("instalar", INSTALAR_URL), ("salir", "/salir")]
     else:
         claves = (("ajustes", "/ajustes"), ("aprende", "/aprende"), ("instalar", INSTALAR_URL), ("salir", "/salir"))
     return [{"texto": i18n.t(f"web.menu.{k}", idioma), "url": u} for k, u in claves]
@@ -314,10 +316,10 @@ def _con_llegada(db: Session, uid: int, clave: str, hoy: date, idioma: str, tarj
 
 
 def _novedades(db: Session, uid: int, hoy: date, idioma: str, filas_premios: list) -> list[dict]:
-    """`ui.novedades`: everything won in the last weeks (prizes first, then garments) as `paso`-like items {cosa, titulo|nombre, dato, zona}: the phone
-    celebrates the ones it has not seen yet, so a person away for weeks hears about all of it. Never breaks the data.json."""
+    """`ui.novedades`: what was won today or yesterday (prizes first, then garments) as `paso`-like items {cosa, titulo|nombre, dato, zona}, at most
+    ONE (the most important): the phone celebrates it if it has not seen it; nothing older is ever replayed, not even on a new phone. Never breaks the data.json."""
     try:
-        return viaje_estado.resumir_novedades([*premios.recientes(db, uid, hoy, idioma, filas=filas_premios), *viaje_estado.cosas_nuevas(db, uid, hoy, idioma)], idioma)
+        return viaje_estado.la_mas_nueva([*premios.recientes(db, uid, hoy, idioma, filas=filas_premios), *viaje_estado.cosas_nuevas(db, uid, hoy, idioma)])
     except Exception:   # noqa: BLE001 - the card works without it
         log.exception("ui.novedades de usuario %s", uid)
         db.rollback()

@@ -151,6 +151,12 @@ def _barras(db: Session, u: Usuario, hechos: Hechos) -> dict:
             "tiendas": app_version.store_links()}
 
 
+def con_fuente(hechos: Hechos) -> bool:
+    """¿Tiene alguna fuente de datos conectada (reloj Garmin por el tubo, o el teléfono con Apple Salud / Health Connect)? Sin ninguna, el sitio ofrece
+    conectar una y deja una liga chica para anotar a mano; con alguna, anotar a mano solo vive en el menú. Pura."""
+    return bool(hechos.tubo or hechos.reloj)
+
+
 def de(db: Session, u: Usuario, pref: str = "", editable: bool = True, hechos: Hechos | None = None) -> dict:
     """En la cuenta propia: {registrar, sin_actividad, barras} (ver `_barras`); `sin_actividad` = ni una actividad todavía
     (Hoy sin plan esconde sus tarjetas vacías). Con `pref` = "/a/<id>" (un coach ve a su atleta): {registrar, pasos: [{id, url}]},
@@ -158,9 +164,10 @@ def de(db: Session, u: Usuario, pref: str = "", editable: bool = True, hechos: H
     chico en una tarjeta en vez del botón grande. `hechos`: lo ya leído de la persona (`hechos_de`); sin él se lee aquí."""
     if not pref:
         hechos = hechos or hechos_de(db, u, manuales(db, u), tiene_plan(db, u))
-        return {"registrar": "/actividad/nueva", "discreto": bool(u.repo_id), "sin_actividad": not hechos.actividad, "barras": _barras(db, u, hechos)}
+        return {"registrar": "/actividad/nueva", "discreto": bool(u.repo_id), "con_fuente": con_fuente(hechos),
+                "sin_actividad": not hechos.actividad, "barras": _barras(db, u, hechos)}
     if not editable:
-        return {"registrar": None, "discreto": bool(u.repo_id), "pasos": []}
+        return {"registrar": None, "discreto": bool(u.repo_id), "con_fuente": True, "pasos": []}
     cumplidos = _cumplidos(hechos or hechos_de(db, u, [], tiene_plan(db, u)))
     pasos = [{"id": p, "url": f"{pref}{ruta}"} for p, ruta in (("plan", "/plan/nuevo"), ("inbody", "/cuerpo")) if not cumplidos[p]]
-    return {"registrar": f"{pref}/actividad/nueva", "discreto": bool(u.repo_id), "pasos": pasos}
+    return {"registrar": f"{pref}/actividad/nueva", "discreto": bool(u.repo_id), "con_fuente": True, "pasos": pasos}

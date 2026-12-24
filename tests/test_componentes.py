@@ -448,13 +448,13 @@ console.log(JSON.stringify({ sobre_globito, su_liga, mismo_dibujo, afuera }));
 
 def test_tanda2_layout_rules_long_route_strip_bottom_bars_and_faces():
     """L: the trip card's column never grows past the card; O: the page's bottom padding is the measured height of the fixed bars;
-    Q: the tile's faces sit side by side (initials stay readable); N: the «+ Registrar» pill is only drawn with training (one primary action)."""
+    Q: the tile's faces sit side by side (initials stay readable); N: no «+ Registrar» pill any more."""
     assert re.search(r"\.viaje-ruta\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)", CSS)
     assert re.search(r"body:has\(#barras-fijas\)\s*\{[^}]*padding-bottom:\s*calc\(var\(--barra-inferior\)", CSS)
     assert re.search(r"#barras-fijas\s*\{[^}]*position:\s*fixed", CSS)
     assert re.search(r"\.sg-cara \+ \.sg-cara\s*\{\s*margin-left:\s*var\(--space-4\)", CSS)
     viajes = (ROOT / "site" / "vista_viajes.js").read_text()
-    assert 'const reg = hayEntreno() ? (ui().primer_inicio || {}).registrar : null' in viajes
+    assert "hoy-registrar" not in viajes   # the «+ Registrar» pill is gone: «Anotar a mano» lives in the menu
     assert '--barra-inferior' in viajes and "medirBarraInferior();" in viajes
     assert 'new ResizeObserver(medirBarraInferior).observe($("barras-fijas"))' in viajes
     nav = (ROOT / "site" / "componentes_nav.js").read_text()

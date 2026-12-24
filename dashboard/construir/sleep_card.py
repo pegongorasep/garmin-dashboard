@@ -86,6 +86,24 @@ def _row(metric: str, value: float, low: float | None, high: float | None, missi
             "missing_nights": missing}
 
 
+VERDICT_ROWS = ("sleep", "resting_hr", "hrv")   # the three measures the one-sentence verdict reads
+
+
+def verdict(rows: list) -> str | None:
+    """The one-sentence reading of the night, from the three measures against the person's own ranges: «good» (nothing worrying),
+    «short» (only the sleep is low), «tired» (the body did not recover: HRV low or resting heart rate high, sleep fine),
+    «strained» (two or more worrying). None while no measure has its range yet. The words live in the catalogue (`sitio.sueno.v.*`)."""
+    seen = [r for r in rows if r["id"] in VERDICT_ROWS and r["state"] is not None]
+    if not seen:
+        return None
+    worrying = [r["id"] for r in seen if r["warn"]]
+    if len(worrying) >= 2:
+        return "strained"
+    if worrying:
+        return "short" if worrying[0] == "sleep" else "tired"
+    return "good"
+
+
 def _days(series: dict, today: date) -> dict:
     dates = [(today - timedelta(days=i)).isoformat() for i in range(HISTORY_DAYS - 1, -1, -1)]
     out = {metric: [round(values[d]) if d in values else None for d in dates] for metric, values in series.items()}
@@ -108,5 +126,5 @@ def sleep_card(data: dict, today: date) -> dict | None:
             found = _hrv_range(data.get("hrv") or [], day) if metric == "hrv" else _own_range(metric, series[metric], day)
             rows.append(_row(metric, series[metric][key], *found))
     stages = {k: round(series[k][key]) for k in STAGE_FIELDS} if key in series["deep"] else None
-    return {"missing": None, "date": key, "back": (today - day).days, "stages": stages, "rows": rows,
+    return {"missing": None, "date": key, "back": (today - day).days, "verdict": verdict(rows), "stages": stages, "rows": rows,
             "history": {"end": today.isoformat(), "days": _days(series, today)}}

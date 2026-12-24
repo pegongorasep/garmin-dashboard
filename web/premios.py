@@ -298,7 +298,7 @@ def textos(zona: str, clave: str, elegida: bool, idioma: str) -> tuple[str, str]
     return (i18n.t("viaje.premio_baile", idioma, baile=i18n.t(f"monito.baile.{zona}", idioma, n=clave[-1])), i18n.t("viaje.premio_baile_x", idioma))
 
 
-DIAS_AUSENTE = 28   # `recientes`: how far back «while you were away» looks (the phone remembers what it already celebrated)
+DIAS_AUSENTE = 1   # `recientes`: a prize is celebrated by itself only if won today or yesterday; older ones are never replayed (not even on a new phone)
 
 
 def cuando_de(fecha: date, hoy: date, idioma: str) -> str | None:

@@ -206,7 +206,7 @@ def caso_i(web_ctx):
     m = Mundo(web_ctx)
     _, cl = m.persona("Entrena", con_datos=True)
     m.viaje(cl)
-    return m, cl, ["#viaje", "#hoy", "#plan", "#progreso", "#progreso/cuerpo", "#juntos", "#progreso/viaje", "#viaje/mio", "#viaje/mio/pasaporte"], {"#viaje": {"saludo": ".hoy-fila-mas .hoy-registrar", "linea": ".hoy-linea"}, "#viaje/mio": {"mapa": ".v-mapa", "nivel": "#v-nivel-pas"}}
+    return m, cl, ["#viaje", "#hoy", "#plan", "#progreso", "#progreso/cuerpo", "#juntos", "#progreso/viaje", "#viaje/mio", "#viaje/mio/pasaporte"], {"#viaje": {"saludo": ".hoy-fila-mas .hoy-linea", "linea": ".hoy-linea"}, "#viaje/mio": {"mapa": ".v-mapa", "nivel": "#v-nivel-pas"}}
 
 
 def caso_j(web_ctx):
@@ -410,6 +410,9 @@ out.renglones = sl().querySelectorAll(".sl-line").length;
 out.titulo = linea.textContent.includes("Sueño y recuperación");
 out.nombre = linea.getAttribute("aria-label");
 out.cuando = linea.querySelector(".sl-when").textContent;
+const veredicto = document.querySelector(".sl-verdict");
+out.veredicto = veredicto ? veredicto.textContent : null;
+out.ultima = document.querySelector(".sl-ultima") ? document.querySelector(".sl-ultima").textContent : null;
 out.valores = linea.querySelectorAll(".sl-v").map((x) => x.textContent);
 out.puntos = linea.querySelectorAll(".sl-dot").map((x) => x.className.replace("sl-dot", "").trim());
 out.cerrada = cuerpo();
@@ -496,9 +499,10 @@ def test_sleep_card_is_first_in_semana(web_ctx, cuenta, variante):
         assert "Activa el permiso de sueño" in out["texto"] and "Activar permiso de sueño" in out["texto"]
         return
     hrv = variante == "con_hrv"
-    nombres = ["Sueño", *(["HRV"] if hrv else []), "FC en reposo"]
+    nombres = ["Sueño", "FC en reposo", *(["HRV"] if hrv else [])]   # the same order as the detail screen
     assert out["renglones"] == 1 and not out["titulo"] and out["nombre"] == "Sueño y recuperación" and out["cuando"] == "Anoche"
-    assert out["valores"][0] == "7 h 58" and out["valores"][-1].startswith("FC") and len(out["valores"]) == len(nombres)
+    assert out["ultima"] is None and (out["veredicto"] in (None, "Dormiste bien y tu cuerpo está descansado", "Noche corta: hoy tómalo suave")), out["veredicto"]
+    assert out["valores"][0] == "7 h 58" and out["valores"][-1].startswith("HRV" if hrv else "FC") and len(out["valores"]) == len(nombres)
     assert any(v.startswith("HRV") for v in out["valores"]) == hrv
     if variante == "faltan_noches":
         assert out["puntos"] == [""] * len(nombres) and out["barras"] == 0
@@ -507,7 +511,9 @@ def test_sleep_card_is_first_in_semana(web_ctx, cuenta, variante):
         assert all(p in ("ok", "warn", "good") for p in out["puntos"]) and out["barras"] == len(nombres)
         assert all(t.startswith("Tu normal: ") and " a " in t for t in out["normales"])
     assert (out["cerrada"], out["abierta"], out["sigueAbierta"]) == (True, False, False)
-    assert out["filas"] == nombres and len(out["normales"]) == len(nombres)
+    # the short names keep a «?» whose bubble says what they are; the other rows have none
+    assert [f.split("?")[0] for f in out["filas"]] == nombres and len(out["normales"]) == len(nombres)
+    assert [("?" in f) for f in out["filas"]] == [n in ("HRV", "FC en reposo") for n in nombres]
     assert out["liga"] == "#sueno" and "Ver detalle e historial" in out["textoLiga"]
     metricas = ["Sueño", "Profundo", "REM", "Despierto", "FC en reposo", *(["HRV"] if hrv else [])]
     assert out["visible"] and out["regreso"] == "#hoy"
@@ -517,7 +523,7 @@ def test_sleep_card_is_first_in_semana(web_ctx, cuenta, variante):
         assert visto["pildoras"] == ["7 días", "30 días", "120 días"]
         assert visto["anchos"] == [ancho] * len(metricas) and visto["ejes"] == [True] * len(metricas), visto
         assert visto["izquierdas"] == [ancho - 322] * len(metricas), visto
-        assert visto["datos"] == metricas and visto["graficas"] == [True] * len(metricas), visto
+        assert [d.split("?")[0] for d in visto["datos"]] == metricas and visto["graficas"] == [True] * len(metricas), visto
         assert visto["periodo"] == f"{dias} días" and visto["lista"] == 0   # no night-by-night list: nobody reads it
     assert out["juntas"] == out["trasRepintar"] == [100] * len(metricas)
     assert out["arrastre"] is True and " · " in out["toque"]
@@ -609,8 +615,8 @@ NUEVO = ["Elegir mi viaje", "Crear un grupo", "Unirme con una invitación"]
      {"card": ".sn-viaje .viaje-ruta"}),
     # a group with no route first: its «Elegir ruta» is the only primary
     ("k_pastillas", "Ana, ¿a dónde va el grupo?", "Viaje del grupo", ["Elegir ruta"], NUEVO[1:], {"boton": ".sn-viaje .boton.grande", "resumen": ".chc-resumen"}, {}),
-    # a group with a route and no personal trip: «Elegir mi viaje» is in the dialog, not at the bottom; «Registrar caminata» (no Entreno) is the only filled button
-    ("e_sencillo", "Ana, al grupo le faltan 30 km para Dzibilchaltún", "Viaje a Progreso", ["Registrar caminata"], NUEVO, {"card": ".sn-viaje .viaje-ruta"}, {}),
+    # a group with a route and no personal trip: «Elegir mi viaje» is in the dialog, not at the bottom; no «Registrar caminata» button any more (logging by hand lives in the menu)
+    ("e_sencillo", "Ana, al grupo le faltan 30 km para Dzibilchaltún", "Viaje a Progreso", [], NUEVO, {"card": ".sn-viaje .viaje-ruta"}, {}),
 ])
 def test_viajes_arranca_por_el_titular(web_ctx, caso, titular, empieza, primarios, opciones, hay, no_hay):
     """P5: every state of Viajes starts with its headline (the distance left, the invitation to start...), never with a greeting; there is
@@ -649,18 +655,18 @@ def test_the_big_number_is_the_distance_left_and_a_card_from_old_data_keeps_toda
     assert out["opciones"] == NUEVO[1:]   # the same rule as Python's, computed from `puede_empezar`
 
 
-def test_walkers_without_entreno_get_one_primary_anotar_only_when_nothing_else_is(web_ctx):
-    """P5: «Registrar caminata» is primary only when it is the screen's only action; with «Elegir mi viaje» above it turns secondary."""
+def test_walkers_without_entreno_have_no_registrar_button(web_ctx):
+    """The big «Registrar caminata» button is gone (menu entry «Anotar a mano»; a small link only with no connected source)."""
     m, cl, _, _ = caso_c(web_ctx)
     captured = m.capturar(cl)
     sin_entreno = {**captured, "/data.json": {**captured["/data.json"], "ui": {**captured["/data.json"]["ui"], "entreno": False}}}
     out = pintar(sin_entreno, ["#viaje"], guion=VIAJES_GUION)["guion"]
-    assert out["primarios"] == ["Registrar caminata"], out["primarios"]
+    assert "Registrar caminata" not in out["primarios"] and "Registrar caminata" not in out["texto"], out["primarios"]
     m, cl, _, _ = caso_a(web_ctx)
     captured = m.capturar(cl)
     sin_entreno = {**captured, "/data.json": {**captured["/data.json"], "ui": {**captured["/data.json"]["ui"], "entreno": False}}}
     out = pintar(sin_entreno, ["#viaje"], guion=VIAJES_GUION)["guion"]
-    assert out["primarios"] == ["Elegir mi viaje"] and "Registrar caminata" in out["texto"], out["primarios"]
+    assert out["primarios"] == ["Elegir mi viaje"] and "Registrar caminata" not in out["texto"], out["primarios"]
 
 
 def test_the_headline_is_in_miles_for_an_account_in_miles(web_ctx):

@@ -174,17 +174,19 @@ const selBotonMenu = () => `#encabezado [aria-label="${T("sitio.ds.menu")}"]`;
 
 /** Ícono de cada liga del menú ☰ (si ui.menu trae `icono`, gana el suyo). */
 const ICONO_MENU = {
-  "/instalar?ver=1": "flecha-abajo",
+  "/instalar?ver=1": "descarga",
   "/ajustes": "editar",
+  "/ajustes/inicio": "editar",
   "/aprende": "ayuda",
-  "/salir": "flecha",
+  "/salir": "salida",
   "/admin": "personas",
   "/admin/panel": "progreso",
   "/admin/uso": "progreso",
   "/diseno": "hoy",
-  "/perfil": "personas",
-  "/notificaciones": "rayo",
-  "/#monito": "correr",
+  "/perfil": "persona",
+  "/notificaciones": "campana",
+  "/#monito": "monito",
+  "/actividad/nueva": "editar",
   "/plan/nuevo": "plan",
 };
 
@@ -209,7 +211,10 @@ function itemsMenu() {
     const corte = propias.findIndex((i) => i.url === "/salir");
     items.splice(corte < 0 ? items.length : corte, 0, borrar);
   }
-  return [...items, ...(adm ? [{ separador: true }, { titulo: adm.titulo }, ...adm.items.map(liga)] : [])];
+  const tema = temaActual() === "light" ? "dark" : "light";
+  const filaTema = { texto: T(tema === "light" ? "sitio.ds.tema_claro" : "sitio.ds.tema_oscuro"), icono: tema === "light" ? "sol" : "luna",
+    onclick: (ev) => { cambiarTema(ev); ponerMenu(false, false); } };
+  return [filaTema, ...items, ...(adm ? [{ separador: true }, { titulo: adm.titulo }, ...adm.items.map(liga)] : [])];
 }
 
 /** «Salir» del ☰: pide confirmar en un diálogo y manda el mismo POST /salir que la página
@@ -314,7 +319,7 @@ function pintarEncabezado() {
     menuAbierto,
     actualizado: [act, ...(jalar ? [" · ", jalar] : [])],
     onAyuda: () => { location.hash = "#ayuda"; },
-    onTema: cambiarTema,
+    onTema: items.length ? undefined : cambiarTema,   // the theme row is the first line of the menu; without a menu, the old button
     onMenu: () => ponerMenu(!menuAbierto),
   });
   $("encabezado").replaceChildren(enc);

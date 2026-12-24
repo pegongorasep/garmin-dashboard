@@ -64,7 +64,7 @@
 
 {# Aviso con fondo. clase: "warn", "ok" o "bad". El cuerpo va en el bloque {% call aviso("warn", "Título") %}…{% endcall %}. #}
 {% macro aviso(clase="warn", titulo=None, rol="status") -%}
-<div class="aviso-fondo {{ clase }}" role="{{ rol }}">
+<div class="aviso-fondo {{ clase }}" role="{{ rol }}"{% if clase == "ok" %} data-toast{% endif %}>
   {%- if titulo %}<div class="b-t">{{ titulo }}</div>{% endif %}
   {{ caller() if caller else "" }}
 </div>

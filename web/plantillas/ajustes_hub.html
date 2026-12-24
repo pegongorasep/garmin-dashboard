@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% from "componentes.html" import boton, tarjeta %}
+{% block titulo %}{{ t("nav.ajustes") }}{% endblock %}
+{% block contenido %}
+{% include "_nav.html" %}
+<h1 class="pag-t">{{ t("nav.ajustes") }}</h1>
+{% for g in grupos %}
+<h2 class="aj-grupo">{{ t("ajustes.grupo." ~ g.id) }}</h2>
+<ul class="aj-filas card">
+  {% for f in g.filas %}
+  <li><a class="aj-fila" href="{{ f.url }}"><span>{{ t("ajustes.fila." ~ f.id) }}</span><span class="aj-ir" aria-hidden="true">›</span></a></li>
+  {% endfor %}
+</ul>
+{% endfor %}
+{% endblock %}

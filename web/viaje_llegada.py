@@ -12,8 +12,13 @@ import viaje as datos_viaje
 from . import premios
 from .modelos import Premio, Sello
 
-DIAS_NUEVA = 28   # «while you were away»: the phone remembers which arrivals it already celebrated
+DIAS_NUEVA = 1   # an arrival is celebrated by itself only on the day it happens or the next (local dates); older ones stay in the passport
 HREF_PASAPORTE = "#viaje/mio/pasaporte"   # the group stamps live in the same passport
+
+
+def es_reciente(dia: date, hoy: date) -> bool:
+    """True when something earned on `dia` may still be celebrated by itself (today or yesterday, local dates; never a future day)."""
+    return 0 <= (hoy - dia).days <= DIAS_NUEVA
 
 
 def id_de(clave: str, ruta: str, sentido: str, veces: int) -> str:
