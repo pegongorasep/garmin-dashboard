@@ -311,3 +311,48 @@ def test_places_crossed_with_carried_km_are_dated_the_day_the_route_was_chosen(w
     with web_ctx.sesiones() as db:
         fechas = [f for (f,) in db.execute(select(PasoLugar.fecha).where(PasoLugar.usuario_id == uid, PasoLugar.ruta == "izamal" + SUF))]
     assert fechas and all(str(f) >= "2026-12-03" for f in fechas)
+
+
+# --- changing an auto-started trip is a real action, not «abandon first» (simulation 2, last batch) -------------------------------------
+
+def test_auto_started_trip_offers_a_direct_change_and_carries_the_km(web_ctx):
+    uid, cl = _arribo_caminando(web_ctx)
+    _dia(web_ctx, "2026-11-29")
+    d = cl.get("/api/viaje").json()
+    auto = d["ruta"]["id"]
+    assert d["cambio"] is True and hoy_viaje(cl)["cambio"] is True
+    mirando = cl.get("/api/viaje?pais=yucatan").json()
+    assert mirando["cambio"] is True and "abandona" not in mirando["textos"]["mirando"]   # the picker is a change, not «finish or abandon»
+    otra = next(r["id"] for r in d["rutas"] if r["id"] not in (auto, "progreso" + SUF))
+    r = post(cl, otra).json()   # direct choice: no abandon step in between
+    assert r["estado"] == "en_camino" and r["ruta"]["id"] == otra and "cambio" not in r
+    hoy = hoy_viaje(cl)
+    assert hoy["trae"]["km"] > 0 and "cambio" not in hoy
+
+
+def test_the_change_offer_ends_after_a_week(web_ctx):
+    uid, cl = _arribo_caminando(web_ctx)
+    _dia(web_ctx, "2026-11-29")
+    assert cl.get("/api/viaje").json()["cambio"] is True
+    _dia(web_ctx, "2026-12-07")   # 8 days after the auto start
+    d = cl.get("/api/viaje").json()
+    assert "cambio" not in d and "cambio" not in hoy_viaje(cl)
+    assert "abandona" in cl.get("/api/viaje?pais=yucatan").json()["textos"]["mirando"]
+
+
+def test_proxima_ruta_never_starts_a_route_the_carried_km_almost_finish():
+    """Simulation 2: auto-start picked 10 km routes with 9 km carried, so people arrived again right away."""
+    from web.viaje_estado import proxima_ruta
+    rutas = {"yucatan": [{"id": "a", "km": 10}, {"id": "b", "km": 100}, {"id": "c", "km": 150}], "otro": [{"id": "d", "km": 20}, {"id": "e", "km": 300}]}
+    en = lambda p: rutas.get(p, [])   # noqa: E731
+    assert proxima_ruta("yucatan", en, set(), 4.0, traido=9.0)[1] in ("b", "c")   # 10 km is under 2x the 9 km carried
+    assert proxima_ruta("yucatan", en, set(), 4.0, traido=60.0) == ("yucatan", "c")   # only 150 km is at least twice 60
+    assert proxima_ruta("yucatan", en, set(), 4.0, traido=90.0) == ("yucatan", "c")   # none qualifies: the longest pending one
+    from web import viaje_estado
+    viaje_estado.datos_viaje.PAISES, viejos = ["yucatan", "otro"], viaje_estado.datos_viaje.PAISES
+    try:   # nothing pending in the country: next country, with the same 2x rule instead of its first route
+        assert proxima_ruta("yucatan", en, {"a", "b", "c"}, 4.0, traido=15.0) == ("otro", "e")
+        assert proxima_ruta("yucatan", en, {"a", "b", "c"}, 4.0, traido=5.0)[0] == "otro"
+    finally:
+        viaje_estado.datos_viaje.PAISES = viejos
+

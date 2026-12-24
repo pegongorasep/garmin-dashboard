@@ -137,7 +137,7 @@ def titular(estado: str, tarjeta: dict | None, idioma: str = "es", unidad: str =
             cifra, valor = _numero(falta["km"], unidad)
             pre = i18n.t(f"viaje.titular.{g}falta_{'1' if valor == 1 else 'n'}", idioma)
             return {"etiqueta": et, "pre": pre, "pre_n": _minuscula(pre), "cifra": cifra, "unidad": unidades_mod.label(unidad),
-                    "post": i18n.t("viaje.titular.post", idioma, lugar=falta["lugar"])}
+                    "post": i18n.t("viaje.titular.post_otra_vez" if falta.get("repite") else "viaje.titular.post", idioma, lugar=falta["lugar"])}
         return {"etiqueta": et, "pre": et, "pre_n": _minuscula(et)}
     if estado == "llego" and ruta:
         pre = i18n.t(f"viaje.titular.{g}llego", idioma, ruta=ruta)

@@ -42,13 +42,16 @@ def linea_de_membresia(db: Session, grupo_id: int, usuario_id: int, tipo: str) -
     db.add(ChatMensaje(grupo_id=grupo_id, autor_id=usuario_id, tipo="auto", dato={"tipo": tipo}))
 
 
-def linea_de_ruta(db: Session, grupo_id: int, usuario_id: int | None, ruta: dict, rutas_en: dict | None, clave: str) -> None:
+def linea_de_ruta(db: Session, grupo_id: int, usuario_id: int | None, ruta: dict, rutas_en: dict | None, clave: str,
+                  desde: dict | None = None) -> None:
     """Adds ONE system line when the group gets a route: «<name> chose the route: X» (`usuario_id`) or, when nobody chose, «The trip to X
     started (nobody had chosen)» (`usuario_id` None). `ruta`: {nombre} in Spanish; `rutas_en`: {nombre} in English (or None). Idempotent by `clave`;
-    the caller commits."""
+    the caller commits. `desde` ({nombre, nombre_en}): the route the group had just finished, so the auto-start line says where they arrived."""
     if db.scalar(select(ChatMensaje.id).where(ChatMensaje.grupo_id == grupo_id, ChatMensaje.clave == clave)) is not None:
         return
     dato = {"tipo": "ruta" if usuario_id is not None else "ruta_auto", "lugar": ruta["nombre"], "lugar_en": (rutas_en or ruta)["nombre"]}
+    if desde and usuario_id is None:
+        dato |= {"desde": desde["nombre"], "desde_en": desde["nombre_en"]}
     db.add(ChatMensaje(grupo_id=grupo_id, autor_id=usuario_id, tipo="auto", dato=dato, clave=clave[:120]))
 
 
@@ -74,6 +77,9 @@ def texto_auto(dato, idioma: str, nombre: str | None = None) -> str | None:
         if not lugar:
             return None
         vars["lugar"] = lugar
+    if tipo == "ruta_auto" and dato.get("desde"):
+        vars["desde"] = str((dato.get("desde_en") if idioma == "en" else None) or dato["desde"])[:80]
+        return i18n.t("chat.auto.ruta_auto_desde", idioma, **vars)
     if tipo == "premio":   # dances B7: {zona, clave}; the text names the dance, the pet or the gold stamp of the zone
         zona, clave = dato.get("zona"), dato.get("clave")
         if zona not in datos_viaje.PAISES or clave not in ("baile1", "baile2", "baile3", "mascota", "oro"):

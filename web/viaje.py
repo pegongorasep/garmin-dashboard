@@ -363,7 +363,7 @@ def vista_otra(request: Request, pais: dict, ruta: dict, km: float, hecha: bool,
 
 def textos_viaje(request: Request, *, pais: dict, ruta: dict | None, pv: dict, rv: dict | None, av: dict | None, estado: str,
                  sentido: str, ritmo: float, siguiente: dict | None, previa: bool, mirando: bool, g: bool,
-                 ritmo_llego: str, ritmo_previa: str, ritmo_empezar: str) -> dict:
+                 ritmo_llego: str, ritmo_previa: str, ritmo_empezar: str, cambio: bool = False) -> dict:
     """Los textos de la pantalla de viaje, iguales en el personal y en el de grupo (`g`: claves `viaje.g_*` donde cambian). Lo que difiere
     entra ya armado: `siguiente` ({nombre, faltan} del próximo lugar o None) y el aviso de abajo en «llegó» (`ritmo_llego`), en la salida de
     otro país tras llegar (`ritmo_previa`) y antes de empezar (`ritmo_empezar`)."""
@@ -389,7 +389,7 @@ def textos_viaje(request: Request, *, pais: dict, ruta: dict | None, pv: dict, r
     if estado == "sin_empezar":
         textos["ritmo"] = "" if mirando else ritmo_previa if previa else ritmo_empezar
     if mirando:
-        textos["mirando"] = _t(request, c + "mirando")
+        textos["mirando"] = _t(request, c + ("mirando_cambio" if cambio else "mirando"))   # auto-started route: looking is a real change
     return textos
 
 
@@ -518,6 +518,8 @@ def armar(db: Session, request: Request, usuario: Usuario, pais_id: str | None =
     recomendada = v.recomendada(pendientes, ritmo, SEMANAS_META)
 
     en_curso = viaje.ruta if viaje is not None else None
+    abierto = viaje_estado.tramo_abierto(db, viaje_real) if viaje_real is not None and viaje_real.ruta is not None else None
+    cambio = viaje_estado.auto_cambiable(abierto, hoy)   # the route was started by the system and may still be swapped without losing km
     estado = "sin_ruta" if suelto else "sin_empezar" if viaje is None else "en_camino" if en_curso else "llego"
     ruta = datos_viaje.ruta_de(pais_id, en_curso or ultima, idioma=idioma) if viaje is not None else None
     km = ((guardado_r if sentido == "regreso" else guardado).get(en_curso, 0.0) if en_curso else ruta["km"] if ruta else 0.0)
@@ -533,7 +535,7 @@ def armar(db: Session, request: Request, usuario: Usuario, pais_id: str | None =
     con_sobrante = _t(request, "viaje.sobrante", km=_num(sobrante)) if sobrante >= 0.1 else _t(request, "viaje.sin_sobrante")
     textos = textos_viaje(request, pais=pais, ruta=ruta, pv=pv, rv=rv, av=av, estado=estado, sentido=sentido, ritmo=ritmo_texto, siguiente=siguiente,
                           previa=previa, mirando=mirando, g=False, ritmo_llego=con_sobrante, ritmo_previa=con_sobrante,
-                          ritmo_empezar=_t(request, "viaje.empezar_x"))
+                          ritmo_empezar=_t(request, "viaje.empezar_x"), cambio=cambio)
     regresadas = {r for r, f in sellos.items() if f.regresos >= 1}
     filas = filas_viaje(request, pais=pais, rutas=rutas, ruta=ruta, av=av, sentido=sentido, textos=textos, estado=estado, ritmo=ritmo_texto,
                         guardado=guardado, guardado_r=guardado_r, guardado_otra=guardado_otra, hechas=hechas, regresadas=regresadas,
@@ -548,7 +550,7 @@ def armar(db: Session, request: Request, usuario: Usuario, pais_id: str | None =
                  "reloj": usuario.id in tubo.con_reloj(db, [usuario.id])}
     puesto = viste.get(pais_id, []) if estado in ("en_camino", "llego") else []   # la zona del viaje (sin viaje, sin nada)
     pet = premios.mascotas_de(db, [usuario.id], pais_id).get(usuario.id) if estado in ("en_camino", "llego") else None
-    return {**respuesta, **({"viste": puesto} if puesto else {}), **({"mascota": pet} if pet else {})}   # sin nada, las claves no salen
+    return {**respuesta, **({"cambio": True} if cambio else {}), **({"viste": puesto} if puesto else {}), **({"mascota": pet} if pet else {})}   # sin nada, las claves no salen
 
 
 @router.get("/api/viaje")

@@ -28,7 +28,7 @@ from .deps import actual, formulario, get_db
 from .moderation.hidden import hidden_for
 from .modelos import Ajustes, Grupo, MiembroGrupo, Sello, Viaje, ViajeTramo
 from .viaje import SEMANAS_META, _lado, _t, filas_viaje, id_de_version, pasaporte, respuesta_viaje, textos_viaje, version_de, version_pedida
-from .viaje_estado import (AUTO_AVISO_DIAS, AUTO_CAMBIO_DIAS, AUTO_DIAS_GRUPO, marcar_nuevos, proxima_ruta, rutas_inscritas, sentido_de,
+from .viaje_estado import (AUTO_AVISO_DIAS, AUTO_DIAS_GRUPO, auto_cambiable, marcar_nuevos, proxima_ruta, rutas_inscritas, sentido_de,
                            trae_de, vista_hoy)
 from .viaje_estado import viaje_de as viaje_personal
 
@@ -324,7 +324,7 @@ def elegir(db: Session, grupo_id: int, pais: str, ruta_id: str, hoy: date, senti
     seguir: dict[int, ViajeTramo] = {}
     for t in d.tramos:
         if not t.cerrado:
-            auto = t.auto_inicio and t.abierto is not None and (hoy - t.abierto).days <= AUTO_CAMBIO_DIAS
+            auto = auto_cambiable(t, hoy)
             t.km_fijo = 0.0 if auto else round(d.km_vivo(t), 3)   # started by the system: its km all move to the route now chosen
             t.cerrado = True
             seguir[t.usuario_id] = t
@@ -382,9 +382,12 @@ def auto_iniciar(db: Session, grupo_id: int, hoy: date) -> bool:
     if not d.tramos or not d.tramos[-1].terminado:
         return False
     caminar = version_de(d.tramos[-1].ruta) == "caminar"
+    anterior = (ruta_de(viaje.pais, d.tramos[-1].ruta), ruta_de(viaje.pais, d.tramos[-1].ruta, "en"))
     hechas = _terminadas(d.tramos, "ida") | _terminadas(d.tramos, "regreso")
     ritmo = sum(v.ritmo_semanal(d.acts.get(u.id, []), hoy) for m, u in d.miembros if not m.pausado)
-    pais, ruta = proxima_ruta(viaje.pais, lambda p: _rutas_del_pais(p, "es", caminar), hechas, ritmo)
+    ultimos = {t.usuario_id: t for t in d.tramos if t.usuario_id is not None}   # each member's last tramo: what they walked since is carried in
+    traido = sum(v.km_tramo(v.sin_previo(d.acts.get(u, []), t.desde, t.previo_km), t.desde, d.gastado(t)) for u, t in ultimos.items())
+    pais, ruta = proxima_ruta(viaje.pais, lambda p: _rutas_del_pais(p, "es", caminar), hechas, ritmo, traido)
     try:
         elegir(db, grupo_id, pais, ruta, hoy)
     except ValueError:
@@ -393,12 +396,13 @@ def auto_iniciar(db: Session, grupo_id: int, hoy: date) -> bool:
     viaje = viaje_de(db, grupo_id)
     for t in db.scalars(select(ViajeTramo).where(ViajeTramo.viaje_id == viaje.id, ViajeTramo.cerrado.is_(False))):
         t.auto_inicio = True
-    _linea_ruta(db, grupo_id, None, pais, ruta, "ida")
+    desde = {"nombre": anterior[0]["nombre"], "nombre_en": (anterior[1] or anterior[0])["nombre"]} if anterior[0] is not None else None
+    _linea_ruta(db, grupo_id, None, pais, ruta, "ida", desde)
     db.commit()
     return True
 
 
-def _linea_ruta(db: Session, gid: int, usuario_id: int | None, pais: str, ruta_id: str, sentido: str) -> None:
+def _linea_ruta(db: Session, gid: int, usuario_id: int | None, pais: str, ruta_id: str, sentido: str, desde: dict | None = None) -> None:
     """The ONE chat line when the group gets a route (`usuario_id` None = nobody chose: auto-started). The key carries the id of the last tramo,
     so choosing the same route again (nothing changed) writes nothing, and a later change to another route writes its own line."""
     from . import chat   # here: `chat` imports `avisos`, which imports this module
@@ -408,7 +412,7 @@ def _linea_ruta(db: Session, gid: int, usuario_id: int | None, pais: str, ruta_i
     ultimo = db.scalar(select(func.max(ViajeTramo.id)).where(ViajeTramo.viaje_id == viaje.id))
     es, en = ruta_de(pais, ruta_id), ruta_de(pais, ruta_id, "en")
     if es is not None:
-        chat.linea_de_ruta(db, gid, usuario_id, es, {"nombre": (en or es)["nombre_en"] or (en or es)["nombre"]}, f"ruta:{gid}:{viaje.id}:{ultimo}")
+        chat.linea_de_ruta(db, gid, usuario_id, es, {"nombre": (en or es)["nombre_en"] or (en or es)["nombre"]}, f"ruta:{gid}:{viaje.id}:{ultimo}", desde)
 
 
 def _tras_llegar(db: Session, d: "_Datos", activos: list[int]) -> dict[int, ViajeTramo]:
@@ -513,10 +517,19 @@ def _personas(d: _Datos, tramos: list[ViajeTramo], ruta_km: float, yo: int, tota
     return personas, {"km": kms[-1], "pct": pcts[-1]}, peloton
 
 
-def puede_elegir(admin: bool, viaje: Viaje | None) -> bool:
+def puede_elegir(admin: bool, viaje: Viaje | None, auto: bool = False) -> bool:
     """Who picks the route: the admin always (start, change, abandon); any member while the group has no active route (never chosen,
-    arrived or abandoned), so the group is not stuck waiting for the admin."""
-    return admin or viaje is None or viaje.ruta is None
+    arrived or abandoned), so the group is not stuck waiting for the admin; and any member while the route was started by the system
+    (`auto`: within `AUTO_CAMBIO_DIAS`), because nobody chose it."""
+    return admin or auto or viaje is None or viaje.ruta is None
+
+
+def cambio_auto(db: Session, viaje: Viaje | None, hoy: date) -> bool:
+    """True while the group's route in progress was started by the system and may still be changed by anyone without losing km."""
+    if viaje is None or viaje.ruta is None:
+        return False
+    abiertos = db.scalars(select(ViajeTramo).where(ViajeTramo.viaje_id == viaje.id, ViajeTramo.cerrado.is_(False)))
+    return any(auto_cambiable(t, hoy) for t in abiertos)
 
 
 def resumen(db: Session, grupo_id: int, admin: bool, idioma: str = "es") -> dict | None:
@@ -653,7 +666,8 @@ def _tarjeta_hoy(db: Session, grupo_id: int, yo: int, hoy: date, idioma: str, pe
     trae = None if llego else trae_de(tramos, hoy, dias=1)   # members live in different time zones: a day of margin
     return {"estado": "llego" if llego else "en_camino", **vista_hoy(pais, ruta, sentido, viaje.pais, km, idioma, pendientes), "corredores": _corredores_hoy(d, tramos, yo),
             **({} if antes is None else {"km_antes": antes}), **({"mi_km": mi_km} if mi_km > 0 else {}), **({"mi_incluye": incluye} if mi_km > 0 and incluye > 0 else {}),
-            **({"trae": trae} if trae else {}), **({"auto": True} if auto else {})}
+            **({"trae": trae} if trae else {}), **({"auto": True} if auto else {}),
+            **({"cambio": True} if any(auto_cambiable(t, hoy) for t in tramos) else {})}
 
 
 def para_hoy(db: Session, usuario, hoy: date, idioma: str = "es", pendientes: list | None = None) -> list[dict]:
@@ -705,7 +719,9 @@ def armar(db: Session, request: Request, usuario, grupo: Grupo, admin: bool, pai
             d = _Datos(db, viaje, grupo.id, hoy, miembros=True, viewer=usuario.id)
         _lugares(db, viaje, d)
         db.commit()
-    admin = puede_elegir(admin, viaje)   # from here on «admin» means «may choose the route»: texts and `puede_elegir` follow it
+    cambio = cambio_auto(db, viaje, hoy)
+    es_admin = admin
+    admin = puede_elegir(admin, viaje, cambio)   # from here on «admin» means «may choose the route»: texts and `puede_elegir` follow it
     d.fotos = perfil.urls_foto(db, [u.id for m, u in d.miembros if not m.pausado])
     d.relojes = tubo.con_reloj(db, [u.id for m, u in d.miembros if not m.pausado])
     viaje_real = viaje
@@ -749,7 +765,7 @@ def armar(db: Session, request: Request, usuario, grupo: Grupo, admin: bool, pai
     llego = _t(request, "viaje.g_llego_admin" if admin else "viaje.g_llego_miembro")
     textos = textos_viaje(request, pais=pais, ruta=ruta, pv=pv, rv=rv, av=av, estado=estado, sentido=sentido, ritmo=ritmo_texto, siguiente=siguiente,
                           previa=previa, mirando=mirando, g=True, ritmo_llego=llego, ritmo_previa=llego,
-                          ritmo_empezar=_t(request, "viaje.g_empezar_admin" if admin else "viaje.g_empezar_miembro"))
+                          ritmo_empezar=_t(request, "viaje.g_empezar_admin" if admin else "viaje.g_empezar_miembro"), cambio=cambio)
 
     def personas_de(r: dict, s: str, base: dict, propia: bool) -> dict:
         if propia:
@@ -766,7 +782,7 @@ def armar(db: Session, request: Request, usuario, grupo: Grupo, admin: bool, pai
                         extra=personas_de)
     return {**respuesta_viaje(pais_id=pais_id, pais=pais, idioma=idioma, estado=estado, previa=previa, ruta=ruta, rv=rv, av=av, sentido=sentido,
                               textos=textos, filas=filas, hoy=hoy, version=version),
-            "puede_elegir": admin, "personas": personas, "otros": otros, "pasaporte": _pasaporte_de(db, request, usuario, hoy)}
+            **({"cambio": True} if cambio else {}), "es_admin": es_admin, "puede_elegir": admin, "personas": personas, "otros": otros, "pasaporte": _pasaporte_de(db, request, usuario, hoy)}
 
 
 def _pasaporte_de(db: Session, request: Request, usuario, hoy: date) -> dict:
@@ -797,7 +813,8 @@ def elegir_ruta(gid: int, request: Request, form=Depends(formulario), usuario=De
     es_admin = grupos.admin_de(p[0], p[1])
     if not es_admin:
         revisar(db, gid, hoy_de(request, db, usuario))   # an arrival nobody has opened yet counts: the member may then pick the next route
-    if not puede_elegir(es_admin, viaje_de(db, gid, bloquear=True)):   # locked: a member cannot slip in while the admin starts a route
+    viaje_ahora = viaje_de(db, gid, bloquear=True)   # locked: a member cannot slip in while the admin starts a route
+    if not puede_elegir(es_admin, viaje_ahora, cambio_auto(db, viaje_ahora, hoy_de(request, db, usuario))):
         return JSONResponse({"error": "Solo quien administra el grupo."}, status_code=403, headers=_SIN_CACHE)
     pais, ruta = str(form.get("pais") or ""), str(form.get("ruta") or "")
     version = version_pedida(form, ruta)
@@ -820,7 +837,7 @@ def elegir_ruta(gid: int, request: Request, form=Depends(formulario), usuario=De
             db.commit()
         except IntegrityError:   # otra pestaña lo inició al mismo tiempo: se trata como un cambio de ruta
             db.rollback()
-            if not puede_elegir(es_admin, viaje_de(db, gid, bloquear=True)):
+            if not puede_elegir(es_admin, viaje_de(db, gid, bloquear=True), cambio_auto(db, viaje_de(db, gid), hoy)):
                 return JSONResponse({"error": "Solo quien administra el grupo."}, status_code=403, headers=_SIN_CACHE)
             elegir(db, gid, pais, ruta, hoy, sentido, request.app.state.reloj)
             _linea_ruta(db, gid, usuario.id, pais, ruta, sentido)

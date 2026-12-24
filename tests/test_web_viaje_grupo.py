@@ -13,7 +13,7 @@ from ayudas import csrf_de, liga, post_grupos
 
 D = date
 DIA = lambda n: datetime(2026, 11, n, 18, 0, tzinfo=timezone.utc)   # noqa: E731
-CLAVES = {"estado", "puede_elegir", "pais", "paises", "mapa", "ruta", "km", "pct", "faltan", "textos", "rutas", "personas", "otros", "previa", "pasaporte", "version", "puede_version"}
+CLAVES = {"estado", "puede_elegir", "es_admin", "pais", "paises", "mapa", "ruta", "km", "pct", "faltan", "textos", "rutas", "personas", "otros", "previa", "pasaporte", "version", "puede_version"}
 CLAVES_PERSONA = {"nombre", "color", "km", "pct", "yo", "foto"}
 
 
@@ -936,7 +936,7 @@ def test_group_auto_start_after_three_full_days_once_with_one_chat_line(m):
         assert len(lineas) == 1 and lineas[0].autor_id is None
         assert all(t.auto_inicio for t in db.scalars(sa.select(ViajeTramo).where(ViajeTramo.ruta == ruta)))
     texto = json.dumps(m.cl["Ana"].get(f"/api/grupos/{m.gid}/chat").json(), ensure_ascii=False)
-    assert "nadie había elegido" in texto
+    assert "El grupo llegó a Progreso y ya va rumbo a" in texto and "Cualquiera puede cambiar la ruta estos días" in texto
 
 
 def test_group_never_chosen_or_abandoned_never_auto_starts(m):
@@ -959,3 +959,28 @@ def test_group_change_of_an_auto_started_route_moves_all_its_km(m):
     assert r["estado"] == "en_camino" and abs(r["km"] - 6.0) < 0.1
     por = {x["id"]: x for x in r["rutas"]}
     assert not por[auto].get("avance_km")
+
+
+def test_group_auto_started_route_can_be_changed_by_any_member_directly(m):
+    llegar(m, exacto=True)
+    m.dia(27)
+    r = m.ver("Beto").json()
+    auto = r["ruta"]["id"]
+    assert r["cambio"] is True and r["puede_elegir"] is True   # a plain member may change it during the window
+    assert "abandon" not in m.cl["Beto"].get(f"/api/grupos/{m.gid}/viaje?pais=yucatan").json()["textos"]["mirando"]
+    m.corre("Ana", 28, 6.0)
+    m.dia(28)
+    otra = "progreso" if auto != "progreso" else "izamal"
+    assert m.elegir(otra, "Beto").status_code == 200
+    n = m.ver("Beto").json()
+    assert n["ruta"]["id"] == otra and "cambio" not in n and n["puede_elegir"] is False
+    assert m.elegir(auto, "Carla").status_code == 403   # no longer auto-started: only the admin
+
+
+def test_group_change_window_closes_after_a_week(m):
+    llegar(m, exacto=True)
+    m.dia(27)
+    assert m.ver("Beto").json()["cambio"] is True
+    m.ctx.app.state.reloj = lambda: datetime(2026, 12, 6, 18, 0, tzinfo=timezone.utc)   # 9 days after the auto start
+    r = m.ver("Beto").json()
+    assert "cambio" not in r and r["puede_elegir"] is False

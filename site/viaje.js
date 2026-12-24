@@ -414,6 +414,15 @@ const VIAJE = (() => {
     caja.querySelectorAll("button").forEach((b) => { b.id = "v-pais-" + b.dataset.id; });
     return caja;
   }
+  /** From the Hoy notice's «Cambiar de viaje» (`window.VIAJE_CAMBIAR` = tap time, valid 15 s): opens the picker at once. */
+  function abrirCambioPedido(raiz, d) {
+    const pedido = window.VIAJE_CAMBIAR;
+    window.VIAJE_CAMBIAR = 0;
+    const reciente = pedido && Date.now() - pedido < 15000;
+    const mirando = !!(d.textos && d.textos.mirando);
+    const boton = reciente && d.cambio && !mirando ? raiz.querySelector("#v-mirar") : null;
+    if (boton) boton.click();
+  }
   /** «Ver otras rutas» (viaje en camino) y «Volver a mi ruta» (ya mirando): un solo renglón de botón en el mismo lugar, así abrir y
    *  cerrar no cambian la altura. Pide `GET <urlVer>[?pais=<id>]`; Python manda `textos.mirando` solo al mirar. Nada se guarda. */
   function mirarNodo(d, urlVer, repintar, falla) {
@@ -427,7 +436,8 @@ const VIAJE = (() => {
         repintar(await resp.json(), "v-mirar");
       } catch (e) { falla(); }
     };
-    const label = T(mirando ? "sitio.viaje.volver_ruta" : "sitio.viaje.ver_otras");
+    const verOtras = d.cambio ? "sitio.viaje.cambiar_viaje" : "sitio.viaje.ver_otras";   // auto-started route: looking IS the change
+    const label = T(mirando ? "sitio.viaje.volver_ruta" : verOtras);
     const b = DS.boton(label, { id: "v-mirar", variante: "sec", onclick: onTap });
     return h("div", { class: "v-mirar" }, b);
   }
@@ -452,7 +462,7 @@ const VIAJE = (() => {
     const suelto = d.estado === "sin_ruta";
     const previa = !!d.previa;
     const urlVer = url.replace(/\/elegir$/, "");
-    const aviso = h("p", { class: "v-aviso", role: "alert" });
+    const aviso = h("p", { class: ops.mensaje ? "v-aviso v-ok" : "v-aviso", role: "alert" }, ops.mensaje || "");
     const quienes = () => ({ lista: [{ foto: d.foto, reloj: d.reloj, viste: d.viste, mascota: d.mascota }], resto: 0 });
     const sola = solaPersonal(d, quienes);
 
@@ -460,6 +470,7 @@ const VIAJE = (() => {
       if (enviando) return;
       enviando = true;
       aviso.textContent = "";
+      aviso.classList.remove("v-ok");
       raiz.classList.add("ocupado");
       try {
         const nuevo = await pedirViaje(destino, ops.csrf, campos);
@@ -468,7 +479,10 @@ const VIAJE = (() => {
         window.dispatchEvent(new CustomEvent("viaje:cambio", { detail: { llegada: !!nuevo.llegada_ahora } }));
         enviando = false;
         raiz.classList.remove("ocupado");
-        pintar(raiz, nuevo, { ...ops, estado: est });
+        const empezo = vacio && !previa && nuevo.estado === "en_camino" && nuevo.ruta;
+        const datosEmpezo = empezo ? { ruta: nuevo.ruta.nombre, total: fmt(nuevo.ruta.km, 0) } : null;   // confirms the start
+        const mensaje = empezo ? T("sitio.viaje.empezo", datosEmpezo) : "";
+        pintar(raiz, nuevo, { ...ops, estado: est, mensaje });
         enfocar(nuevo);
       } catch (e) {
         enviando = false;
@@ -484,7 +498,7 @@ const VIAJE = (() => {
     const elige = vacio && !previa;
     // el botón aparte, para la ruta que se está viendo
     function accion(x, sentido) {
-      const texto = elige ? T("sitio.viaje.empezar")
+      const texto = d.cambio ? T("sitio.viaje.cambiar_a_esta") : elige ? T("sitio.viaje.empezar_este")
         : suelto ? textoSinRuta(x) : T(x.hecha ? "sitio.viaje.otra_vez" : "sitio.viaje.elegir_esta");
       return { texto, alTocar: (b) => enviar(x.id, b, sentido) };
     }
@@ -529,13 +543,13 @@ const VIAJE = (() => {
         : suelto ? "sitio.viaje.sin_ruta_t" : "sitio.viaje.empezar_t";
       const subKey = llego || previa ? "sitio.viaje.siguiente_x" : suelto ? "sitio.viaje.sin_ruta_x" : "sitio.viaje.rutas_x";
       const tarjeta = pasaporte ? null : tarjetaViaje(d, mira, est, {
-        llegada: llego ? llegada : null, boton: mirando ? null : accion, aviso, menu: () => menuAbandonar(false, abandonar),
+        llegada: llego ? llegada : null, boton: mirando && !d.cambio ? null : accion, aviso, menu: () => menuAbandonar(false, abandonar),
         corredores, quien: "p", kmAntes: kmAntesPersonal, paso: "sitio.viaje.paso", sola,
         repetir: (t, x, volver) => verEscena(t, x, { quien: "p", ...quienes(), volver }),
         titulo: T(tituloKey),
         sub: mirando ? d.textos.mirando : T(subKey),
       });
-      const repintar = (nuevo, foco) => pintar(raiz, nuevo, { ...ops, estado: est }, foco);
+      const repintar = (nuevo, foco) => pintar(raiz, nuevo, { ...ops, estado: est, mensaje: "" }, foco);
       const falla = () => { aviso.textContent = T("sitio.viaje.fallo"); };
       const pais = pasaporte ? null : paisNodo(d, urlVer, repintar, falla);
       const mirar = pasaporte ? null : mirarNodo(d, urlVer, repintar, falla);
@@ -552,6 +566,7 @@ const VIAJE = (() => {
       esperarSola(raiz, sola, tarjeta);
     }
     dibujar(foco0);
+    abrirCambioPedido(raiz, d);
   }
 
   /** La pantalla de «llegaste» sobre el mapa; los botones de repetir van a los lados del dibujo (no le suman alto). */
@@ -585,12 +600,13 @@ const VIAJE = (() => {
     const est = ops.estado || (ops.estado = {});
     if (!est.nivel) est.nivel = "mapa";
     let enviando = false;
-    const aviso = h("p", { class: "v-aviso", role: "alert" }, ops.mensaje || "");
+    const aviso = h("p", { class: ops.mensaje ? "v-aviso v-ok" : "v-aviso", role: "alert" }, ops.mensaje || "");
 
     async function guardar(destino, campos, boton, enfocar) {
       if (enviando) return;
       enviando = true;
       aviso.textContent = "";
+      aviso.classList.remove("v-ok");
       raiz.classList.add("ocupado");
       try {
         const nuevo = await pedirViaje(destino, ops.csrf, campos);
@@ -598,7 +614,9 @@ const VIAJE = (() => {
         raiz.classList.remove("ocupado");
         // la tarjeta de la página del grupo se pone al día (no es la línea de Hoy)
         if (ops.alElegir) ops.alElegir();
-        pintarGrupo(raiz, nuevo, { ...ops, mensaje: "" });
+        const empezo = vacio && !previa && nuevo.estado === "en_camino" && nuevo.ruta;
+        const mensaje = empezo ? T("sitio.viaje.g_empezo", { ruta: nuevo.ruta.nombre, total: fmt(nuevo.ruta.km, 0) }) : "";
+        pintarGrupo(raiz, nuevo, { ...ops, mensaje });
         enfocar(nuevo);
       } catch (e) {
         enviando = false;
@@ -618,7 +636,7 @@ const VIAJE = (() => {
     // `previa` (otro país tras llegar) se comporta como «llegaron»
     const elige = vacio && !previa;
     function accion(x, sentido) {
-      const texto = elige ? T("sitio.viaje.g_empezar")
+      const texto = d.cambio ? T("sitio.viaje.cambiar_a_esta") : elige ? T("sitio.viaje.g_empezar")
         : suelto ? textoSinRuta(x) : T(x.hecha ? "sitio.viaje.otra_vez" : "sitio.viaje.elegir_esta");
       return { texto, alTocar: (b) => enviar(x.id, b, sentido) };
     }
@@ -719,10 +737,10 @@ const VIAJE = (() => {
       const subKey = () => (!puede ? (suelto ? "sitio.viaje.g_sin_ruta_miembro" : "sitio.viaje.g_rutas_miembro")
         : llego || previa ? "sitio.viaje.g_siguiente_x" : suelto ? "sitio.viaje.g_sin_ruta_x" : "sitio.viaje.g_rutas_x");
       const tarjeta = tarjetaViaje(d, mira, est, {
-        tramos: vacio ? null : tramos, leyenda: vacio ? null : leyenda, boton: puede && !mirando ? accion : null, aviso,
+        tramos: vacio ? null : tramos, leyenda: vacio ? null : leyenda, boton: puede && (!mirando || d.cambio) ? accion : null, aviso,
         corredores, quien, kmAntes: kmAntesGrupo(quien), paso: "sitio.viaje.g_paso", sola,
         repetir: (t, x, volver) => verEscena(t, x, { quien, grupo: true, ...enEscena(x), volver }),
-        menu: puede ? () => menuAbandonar(true, abandonar) : null,
+        menu: puede && d.es_admin !== false ? () => menuAbandonar(true, abandonar) : null,
         llegada: llego ? llegada : null,
         titulo: T(tituloKey),
         sub: mirando ? d.textos.mirando : T(subKey()),
@@ -736,6 +754,7 @@ const VIAJE = (() => {
       esperarSola(raiz, sola, tarjeta);
     }
     dibujar(foco0);
+    abrirCambioPedido(raiz, d);
   }
 
   // `dib` y `sello`: también el catálogo (/diseno)

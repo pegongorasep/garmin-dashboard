@@ -195,7 +195,7 @@ def test_sin_empezar_la_fila_con_boton_y_sin_menu():
 VIAJE.pintar(raiz, d, {});
 console.log(JSON.stringify([foto(), el("v-accion").textContent]));
 """, estado="sin_empezar", ruta=None)
-    assert r[0]["rutas"] > 1 and r[0]["accion"] and r[0]["zoom"] and not r[0]["mas"] and r[1] == "empezar"
+    assert r[0]["rutas"] > 1 and r[0]["accion"] and r[0]["zoom"] and not r[0]["mas"] and r[1] == "empezar_este"
 
 
 @con_node

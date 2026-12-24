@@ -596,7 +596,7 @@ return { texto: vista.textContent, primarios, nuevo: !!nuevo, nuevoTexto: nuevo 
   cifra: (vista.querySelector(".vr-cifra") || { textContent: "" }).textContent };
 """
 
-NUEVO = ["Empezar mi viaje", "Crear un grupo", "Unirme con una invitación"]
+NUEVO = ["Elegir mi viaje", "Crear un grupo", "Unirme con una invitación"]
 
 
 @pytest.mark.parametrize("caso, titular, empieza, primarios, opciones, hay, no_hay", [
@@ -604,12 +604,12 @@ NUEVO = ["Empezar mi viaje", "Crear un grupo", "Unirme con una invitación"]
     ("c_viaje_personal", "Ana, te faltan 17 km para Dzibilchaltún", "Tu viaje a Progreso", ["Unirme a un grupo"], NUEVO[1:], {"card": ".sn-viaje .viaje-ruta"}, {"boton": ".sn-viaje .boton.grande"}),
     ("d_grupo_con_viaje", "Ana, al grupo le faltan 17 km para Dzibilchaltún", "Viaje a Progreso", [], NUEVO,
      {"card": ".sn-viaje .viaje-ruta", "resumen": ".chc-resumen"}, {}),
-    # without route and without group: «¿A dónde vamos?» and the one primary «Empezar mi viaje»; the join-or-create card has none
-    ("a_sin_nada", "Ana, ¿a dónde vamos?", "Tu viaje", ["Empezar mi viaje"], NUEVO, {"boton": ".sn-viaje .boton.grande", "crear": ".sn-sin-grupo .boton"},
+    # without route and without group: «¿A dónde vamos?» and the one primary «Elegir mi viaje»; the join-or-create card has none
+    ("a_sin_nada", "Ana, ¿a dónde vamos?", "Tu viaje", ["Elegir mi viaje"], NUEVO, {"boton": ".sn-viaje .boton.grande", "crear": ".sn-sin-grupo .boton"},
      {"card": ".sn-viaje .viaje-ruta"}),
     # a group with no route first: its «Elegir ruta» is the only primary
     ("k_pastillas", "Ana, ¿a dónde va el grupo?", "Viaje del grupo", ["Elegir ruta"], NUEVO[1:], {"boton": ".sn-viaje .boton.grande", "resumen": ".chc-resumen"}, {}),
-    # a group with a route and no personal trip: «Empezar mi viaje» is in the dialog, not at the bottom; «Registrar caminata» (no Entreno) is the only filled button
+    # a group with a route and no personal trip: «Elegir mi viaje» is in the dialog, not at the bottom; «Registrar caminata» (no Entreno) is the only filled button
     ("e_sencillo", "Ana, al grupo le faltan 17 km para Dzibilchaltún", "Viaje a Progreso", ["Registrar caminata"], NUEVO, {"card": ".sn-viaje .viaje-ruta"}, {}),
 ])
 def test_viajes_arranca_por_el_titular(web_ctx, caso, titular, empieza, primarios, opciones, hay, no_hay):
@@ -650,7 +650,7 @@ def test_the_big_number_is_the_distance_left_and_a_card_from_old_data_keeps_toda
 
 
 def test_walkers_without_entreno_get_one_primary_anotar_only_when_nothing_else_is(web_ctx):
-    """P5: «Registrar caminata» is primary only when it is the screen's only action; with «Empezar mi viaje» above it turns secondary."""
+    """P5: «Registrar caminata» is primary only when it is the screen's only action; with «Elegir mi viaje» above it turns secondary."""
     m, cl, _, _ = caso_c(web_ctx)
     captured = m.capturar(cl)
     sin_entreno = {**captured, "/data.json": {**captured["/data.json"], "ui": {**captured["/data.json"]["ui"], "entreno": False}}}
@@ -660,7 +660,7 @@ def test_walkers_without_entreno_get_one_primary_anotar_only_when_nothing_else_i
     captured = m.capturar(cl)
     sin_entreno = {**captured, "/data.json": {**captured["/data.json"], "ui": {**captured["/data.json"]["ui"], "entreno": False}}}
     out = pintar(sin_entreno, ["#viaje"], guion=VIAJES_GUION)["guion"]
-    assert out["primarios"] == ["Empezar mi viaje"] and "Registrar caminata" in out["texto"], out["primarios"]
+    assert out["primarios"] == ["Elegir mi viaje"] and "Registrar caminata" in out["texto"], out["primarios"]
 
 
 def test_the_headline_is_in_miles_for_an_account_in_miles(web_ctx):

@@ -93,3 +93,12 @@ def test_new_trip_options(web_ctx):
     assert sin_viaje["nuevo"] == ["empezar", "crear", "unirme"] and sin_viaje["puede_empezar"] is True
     assert en_camino["nuevo"] == ["crear", "unirme"] and en_camino["puede_empezar"] is False
     assert [x["titular"]["pre"] for x in en_camino["viajes"] if x["tipo"] == "personal"] == ["Te faltan"]
+
+
+def test_headline_names_a_stop_that_is_the_place_just_reached_as_passing_again():
+    """Simulation 2: right after arriving at Chichén Itzá the card said «te faltan 15.6 km para Chichén Itzá»."""
+    t = titular("en_camino", {"ruta": "Valladolid", "falta": {"lugar": "Chichén Itzá", "km": 15.6, "repite": True}})
+    assert t["post"] == "para volver a pasar por Chichén Itzá"
+    t = titular("en_camino", {"ruta": "Valladolid", "falta": {"lugar": "Chichén Itzá", "km": 15.6}})
+    assert t["post"] == "para Chichén Itzá"
+    assert validar._falta_vale({"lugar": "Chichén Itzá", "km": 15.6, "repite": True})

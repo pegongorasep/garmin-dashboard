@@ -582,6 +582,18 @@ function traeTexto(trae, grupo) {
   return T(`sitio.viaje.trae${sufijo}_solo_guardados`, { guardados });
 }
 
+/** A real button in the auto-start notice: opens the trip page in change mode (`window.VIAJE_CAMBIAR`, read once by viaje.js). */
+function cambiarBoton(v, grupo) {
+  const destino = grupo ? `#juntos/${v.grupo_id}/viaje` : "#viaje/mio";
+  const alTocar = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    window.VIAJE_CAMBIAR = Date.now();
+    location.hash = destino;
+  };
+  return h("button", { type: "button", class: "vr-cambiar boton sec", onclick: alTocar }, T("sitio.viaje.cambiar_viaje"));
+}
+
 function tarjetaCamino(v) {
   const grupo = typeof v.grupo === "string", llego = v.estado === "llego", regreso = v.sentido === "regreso", num = (n) => fmt(n, n % 1 ? 1 : 0);
   const nombre = v.version || v.ruta;   // walking: «<ruta> · versión caminata»
@@ -615,7 +627,7 @@ function tarjetaCamino(v) {
     v.lugares ? h("span", { class: v.monitos === false ? "vr-dib vr-sin" : "vr-dib", "aria-hidden": "true" }) : null,
     h("span", { class: "vr-pie" }, h("span", { class: "vr-falta" }, falta), h("span", { class: "vr-km" }, km)),
     ...avisos.map((texto) => h("span", { class: "vr-aviso" }, texto)),
-    autoTxt ? h("span", { class: "vr-cambiar" }, T("sitio.viaje.cambiar")) : null,
+    autoTxt && v.cambio ? cambiarBoton(v, grupo) : null,
     renglonPie(v));
   // sin el código (sin red) la tarjeta se queda con sus textos
   if (v.lugares) cargarViajeHoy(hayMascota(v, v.corredores)).then(() => VIAJE_HOY.pintar(el, v, (((ui().primer_inicio || {}).barras) || {}).llave)).catch(() => {});
