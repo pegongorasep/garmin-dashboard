@@ -102,7 +102,7 @@ def _estado_sesion(sesion: dict, corrida, config: dict) -> dict:
             "fecha": corrida["fecha"], "minutos": corrida["minutos"]}
 
 
-def assign_sessions(week: dict, runs: list, config: dict) -> list:
+def assign_sessions(week: dict, runs: list, config: dict, abierta: bool = False) -> list:
     """Asigna las corridas de la semana a sus sesiones (sin mirar nombres).
 
     runs: [{"fecha", "minutos", "luz"}] en orden cronológico. La semana es un orden de sesiones, no días fijos: la corrida
@@ -110,7 +110,7 @@ def assign_sessions(week: dict, runs: list, config: dict) -> list:
     La calidad se reconoce por su Z3+. Las demás corridas, en orden cronológico, llenan las fáciles por minutos: cada una va a la
     fácil pendiente de MÁS minutos que alcanzó (minutos + `tolerancia_facil_min`, 2 por defecto, ≥ los de la sesión; empate → la
     primera del plan); si no alcanzó ninguna, a la primera pendiente. Las sobrantes son "extra" y no se asignan. `luz` "sin_datos" cuenta
-    como verde. Devuelve un dict por sesión, en el orden de la semana.
+    como verde. `abierta`: la semana no ha cerrado (ver abajo la regla provisional de la Larga). Devuelve un dict por sesión, en el orden de la semana.
     """
     sesiones = week["sessions"]
     # Corridas a mano con la sesión elegida (`sesion_elegida`): mandan; la primera por sesión, y un id que no está en la semana se ignora.
@@ -125,11 +125,11 @@ def assign_sessions(week: dict, runs: list, config: dict) -> list:
     calidad = next((s for s in sesiones_libres if s.get("tipo") == "calidad"), None)
     elegida = None
     if larga:
-        # Una corrida del tamaño de una fácil no es la Larga mientras quede una fácil por llenar: la primera corrida suave de la semana
-        # (aún sin cerrar) toma su fácil. Es Larga si alcanza el umbral Y pasa por `larga_sobre_facil` (1.2) × la fácil más larga.
+        # Semana aún abierta (`abierta`): una corrida que no pasa de lo que pide la fácil más larga (+10 %), mientras sobren fáciles por llenar, no se puede distinguir de una
+        # fácil, así que llena su fácil y no es la Larga; al cerrar la semana manda la corrida más larga que alcanza el umbral.
         faciles_min = [s["minutes"] for s in sesiones_libres if s is not larga and s.get("tipo") not in ("calidad", "prueba")]
-        piso = max(faciles_min) * config.get("larga_sobre_facil", 1.2) if faciles_min else 0
-        candidatas = [r for r in runs if r["minutos"] + 0.5 >= config["done_ratio"] * larga["minutes"] and r["minutos"] >= piso]
+        piso = max(faciles_min) * 1.1 if abierta and faciles_min and len(runs) <= len(faciles_min) else 0
+        candidatas = [r for r in runs if r["minutos"] + 0.5 >= config["done_ratio"] * larga["minutes"] and r["minutos"] + 0.001 >= piso]
         elegida = max(candidatas, key=lambda r: r["minutos"], default=None)
     resto = [r for r in runs if r is not elegida]
     # La calidad es la primera corrida (no Larga) con >= 50 % de los minutos objetivo en Z3 o más.

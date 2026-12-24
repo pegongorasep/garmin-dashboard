@@ -1175,8 +1175,8 @@ WEEK_ZQL = {"sessions": [sesion("z2a", "z2", "Z2 #1", 40, 30),
                          sesion("larga", "larga", "Larga", 60, 45)]}
 
 
-def estados_zql(runs):
-    return [(s["id"], s["estado"], s["fecha"]) for s in m_semana.assign_sessions(WEEK_ZQL, runs, CFG)]
+def estados_zql(runs, abierta=True):
+    return [(s["id"], s["estado"], s["fecha"]) for s in m_semana.assign_sessions(WEEK_ZQL, runs, CFG, abierta=abierta)]
 
 
 def test_assign_primera_corrida_suave_toma_la_facil_no_la_larga():
@@ -1186,7 +1186,7 @@ def test_assign_primera_corrida_suave_toma_la_facil_no_la_larga():
 
 def test_assign_semana_de_dani_al_cierre():
     lun, mie, jue = "2026-11-16", "2026-11-18", "2026-11-19"
-    r = estados_zql([corr(lun, 43), corr(mie, 43), corr(jue, 38), corr(SAB, 75)])
+    r = estados_zql([corr(lun, 43), corr(mie, 43), corr(jue, 38), corr(SAB, 75)], abierta=False)
     assert r == [("z2a", "hecha", lun), ("cal", "pendiente", None), ("larga", "hecha", SAB)]
 
 

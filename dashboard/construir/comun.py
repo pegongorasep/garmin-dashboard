@@ -36,7 +36,8 @@ def week_assignment(day: date, data: dict, config: dict, plan: dict, hasta=None)
     semana = semana_en(plan, n, ini)
     if semana is None:
         return None, []
-    return semana, mt_semana.assign_sessions(semana, week_runs(ini, hasta or day, data, config), config)
+    return semana, mt_semana.assign_sessions(semana, week_runs(ini, hasta or day, data, config), config,
+                                                       abierta=(hasta or day) < ini + timedelta(days=6))
 
 
 def rw_json(rw) -> dict:

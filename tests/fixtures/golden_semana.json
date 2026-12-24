@@ -545,6 +545,7 @@
     "repetir_semana": false
    },
    "semana_pasada": {
+    "aviso_carga": "Corriste bastante más de lo planeado (144 %). Si te sientes bien, adelante; si algo duele, baja una sesión.",
     "fin": "2026-11-01",
     "inicio": "2026-10-26",
     "intensidad": {
@@ -564,8 +565,12 @@
     "sesiones_hechas": 3,
     "sesiones_total": 3,
     "stats": {
+     "caminatas": 0,
      "corridas": 4,
+     "cuenta": "4 corridas",
      "km": 15.8,
+     "km_caminatas": 0.0,
+     "km_todo": 15.8,
      "min_camina": 10.0,
      "min_sin_desglose": 85.0,
      "min_trote": 20.0,
@@ -3648,8 +3653,12 @@
     "plan": null,
     "sesiones": [],
     "stats": {
+     "caminatas": 0,
      "corridas": 3,
+     "cuenta": "3 corridas",
      "km": 15.5,
+     "km_caminatas": 0.0,
+     "km_todo": 15.5,
      "min_camina": 0,
      "min_sin_desglose": 115.0,
      "min_trote": 0,
@@ -4039,6 +4048,7 @@
     "kind": "carga",
     "n": 1,
     "plan": {
+     "aviso_carga": "Corriste bastante más de lo planeado (144 %). Si te sientes bien, adelante; si algo duele, baja una sesión.",
      "hechas": 3,
      "incompletas": 0,
      "min_pct": 144,
@@ -4169,8 +4179,12 @@
      }
     ],
     "stats": {
+     "caminatas": 0,
      "corridas": 4,
+     "cuenta": "4 corridas",
      "km": 15.8,
+     "km_caminatas": 0.0,
+     "km_todo": 15.8,
      "min_camina": 10.0,
      "min_sin_desglose": 85.0,
      "min_trote": 20.0,
@@ -4589,8 +4603,12 @@
      }
     ],
     "stats": {
+     "caminatas": 0,
      "corridas": 2,
+     "cuenta": "2 corridas",
      "km": 8.4,
+     "km_caminatas": 0.0,
+     "km_todo": 8.4,
      "min_camina": 10.0,
      "min_sin_desglose": 28.0,
      "min_trote": 20.0,
@@ -7612,6 +7630,7 @@
     "repetir_semana": false
    },
    "semana_pasada": {
+    "aviso_carga": null,
     "fin": "2026-11-08",
     "inicio": "2026-11-02",
     "intensidad": {
@@ -7631,8 +7650,12 @@
     "sesiones_hechas": null,
     "sesiones_total": null,
     "stats": {
+     "caminatas": 0,
      "corridas": 2,
+     "cuenta": "2 corridas",
      "km": 8.4,
+     "km_caminatas": 0.0,
+     "km_todo": 8.4,
      "min_camina": 10.0,
      "min_sin_desglose": 28.0,
      "min_trote": 20.0,
@@ -11612,8 +11635,12 @@
     "plan": null,
     "sesiones": [],
     "stats": {
+     "caminatas": 0,
      "corridas": 3,
+     "cuenta": "3 corridas",
      "km": 15.5,
+     "km_caminatas": 0.0,
+     "km_todo": 15.5,
      "min_camina": 0,
      "min_sin_desglose": 115.0,
      "min_trote": 0,
@@ -12003,6 +12030,7 @@
     "kind": "carga",
     "n": 1,
     "plan": {
+     "aviso_carga": "Corriste bastante más de lo planeado (144 %). Si te sientes bien, adelante; si algo duele, baja una sesión.",
      "hechas": 3,
      "incompletas": 0,
      "min_pct": 144,
@@ -12133,8 +12161,12 @@
      }
     ],
     "stats": {
+     "caminatas": 0,
      "corridas": 4,
+     "cuenta": "4 corridas",
      "km": 15.8,
+     "km_caminatas": 0.0,
+     "km_todo": 15.8,
      "min_camina": 10.0,
      "min_sin_desglose": 85.0,
      "min_trote": 20.0,
@@ -12495,8 +12527,12 @@
     "plan": null,
     "sesiones": [],
     "stats": {
+     "caminatas": 0,
      "corridas": 2,
+     "cuenta": "2 corridas",
      "km": 8.4,
+     "km_caminatas": 0.0,
+     "km_todo": 8.4,
      "min_camina": 10.0,
      "min_sin_desglose": 28.0,
      "min_trote": 20.0,
@@ -12637,8 +12673,12 @@
      }
     ],
     "stats": {
+     "caminatas": 0,
      "corridas": 0,
+     "cuenta": null,
      "km": 0,
+     "km_caminatas": 0.0,
+     "km_todo": 0.0,
      "min_camina": 0,
      "min_sin_desglose": 0,
      "min_trote": 0,
@@ -12778,8 +12818,12 @@
      }
     ],
     "stats": {
+     "caminatas": 0,
      "corridas": 0,
+     "cuenta": null,
      "km": 0,
+     "km_caminatas": 0.0,
+     "km_todo": 0.0,
      "min_camina": 0,
      "min_sin_desglose": 0,
      "min_trote": 0,
@@ -13878,6 +13922,7 @@
     "repetir_semana": false
    },
    "semana_pasada": {
+    "aviso_carga": "Corriste bastante más de lo planeado (144 %). Si te sientes bien, adelante; si algo duele, baja una sesión.",
     "fin": "2026-11-01",
     "inicio": "2026-10-26",
     "intensidad": {
@@ -13897,8 +13942,12 @@
     "sesiones_hechas": 3,
     "sesiones_total": 3,
     "stats": {
+     "caminatas": 0,
      "corridas": 4,
+     "cuenta": "4 corridas",
      "km": 15.8,
+     "km_caminatas": 0.0,
+     "km_todo": 15.8,
      "min_camina": 10.0,
      "min_sin_desglose": 85.0,
      "min_trote": 20.0,
@@ -16848,8 +16897,12 @@
     "plan": null,
     "sesiones": [],
     "stats": {
+     "caminatas": 0,
      "corridas": 3,
+     "cuenta": "3 corridas",
      "km": 15.5,
+     "km_caminatas": 0.0,
+     "km_todo": 15.5,
      "min_camina": 0,
      "min_sin_desglose": 115.0,
      "min_trote": 0,
@@ -17239,6 +17292,7 @@
     "kind": "carga",
     "n": 1,
     "plan": {
+     "aviso_carga": "Corriste bastante más de lo planeado (144 %). Si te sientes bien, adelante; si algo duele, baja una sesión.",
      "hechas": 3,
      "incompletas": 0,
      "min_pct": 144,
@@ -17369,8 +17423,12 @@
      }
     ],
     "stats": {
+     "caminatas": 0,
      "corridas": 4,
+     "cuenta": "4 corridas",
      "km": 15.8,
+     "km_caminatas": 0.0,
+     "km_todo": 15.8,
      "min_camina": 10.0,
      "min_sin_desglose": 85.0,
      "min_trote": 20.0,
@@ -17789,8 +17847,12 @@
      }
     ],
     "stats": {
+     "caminatas": 0,
      "corridas": 2,
+     "cuenta": "2 corridas",
      "km": 8.4,
+     "km_caminatas": 0.0,
+     "km_todo": 8.4,
      "min_camina": 10.0,
      "min_sin_desglose": 28.0,
      "min_trote": 20.0,
@@ -18898,6 +18960,7 @@
     "repetir_semana": false
    },
    "semana_pasada": {
+    "aviso_carga": null,
     "fin": "2026-11-08",
     "inicio": "2026-11-02",
     "intensidad": {
@@ -18917,8 +18980,12 @@
     "sesiones_hechas": 2,
     "sesiones_total": 3,
     "stats": {
+     "caminatas": 0,
      "corridas": 2,
+     "cuenta": "2 corridas",
      "km": 8.4,
+     "km_caminatas": 0.0,
+     "km_todo": 8.4,
      "min_camina": 10.0,
      "min_sin_desglose": 28.0,
      "min_trote": 20.0,
@@ -18931,6 +18998,8 @@
    "tarjeta": {
     "arriba_id": null,
     "aviso": null,
+    "carrera": null,
+    "con_prueba": false,
     "motivo": null,
     "opciones": [],
     "proxima_id": null,
@@ -18938,7 +19007,7 @@
     "recomendada": null,
     "repetir": false,
     "sesion_id": null,
-    "siguiente": "Ve a Ajustes para el siguiente bloque",
+    "siguiente": "Siguiente paso: arma tu próximo plan (otra meta o repetir el bloque) en Plan › Ajustar mi plan",
     "siguiente_url": "/plan/acciones#siguiente",
     "texto": "Plan terminado",
     "tipo": "plan_terminado",
@@ -21711,8 +21780,12 @@
     "plan": null,
     "sesiones": [],
     "stats": {
+     "caminatas": 0,
      "corridas": 3,
+     "cuenta": "3 corridas",
      "km": 15.5,
+     "km_caminatas": 0.0,
+     "km_todo": 15.5,
      "min_camina": 0,
      "min_sin_desglose": 115.0,
      "min_trote": 0,
@@ -22102,6 +22175,7 @@
     "kind": "carga",
     "n": 1,
     "plan": {
+     "aviso_carga": "Corriste bastante más de lo planeado (144 %). Si te sientes bien, adelante; si algo duele, baja una sesión.",
      "hechas": 3,
      "incompletas": 0,
      "min_pct": 144,
@@ -22232,8 +22306,12 @@
      }
     ],
     "stats": {
+     "caminatas": 0,
      "corridas": 4,
+     "cuenta": "4 corridas",
      "km": 15.8,
+     "km_caminatas": 0.0,
+     "km_todo": 15.8,
      "min_camina": 10.0,
      "min_sin_desglose": 85.0,
      "min_trote": 20.0,
@@ -22651,8 +22729,12 @@
      }
     ],
     "stats": {
+     "caminatas": 0,
      "corridas": 2,
+     "cuenta": "2 corridas",
      "km": 8.4,
+     "km_caminatas": 0.0,
+     "km_todo": 8.4,
      "min_camina": 10.0,
      "min_sin_desglose": 28.0,
      "min_trote": 20.0,
@@ -22754,8 +22836,12 @@
     "plan": null,
     "sesiones": [],
     "stats": {
+     "caminatas": 0,
      "corridas": 0,
+     "cuenta": null,
      "km": 0,
+     "km_caminatas": 0.0,
+     "km_todo": 0.0,
      "min_camina": 0,
      "min_sin_desglose": 0,
      "min_trote": 0,
@@ -23886,6 +23972,7 @@
     "repetir_semana": false
    },
    "semana_pasada": {
+    "aviso_carga": "Corriste bastante más de lo planeado (144 %). Si te sientes bien, adelante; si algo duele, baja una sesión.",
     "fin": "2026-11-01",
     "inicio": "2026-10-26",
     "intensidad": {
@@ -23905,8 +23992,12 @@
     "sesiones_hechas": 3,
     "sesiones_total": 3,
     "stats": {
+     "caminatas": 0,
      "corridas": 4,
+     "cuenta": "4 corridas",
      "km": 15.8,
+     "km_caminatas": 0.0,
+     "km_todo": 15.8,
      "min_camina": 10.0,
      "min_sin_desglose": 85.0,
      "min_trote": 20.0,
@@ -26763,8 +26854,12 @@
     "plan": null,
     "sesiones": [],
     "stats": {
+     "caminatas": 0,
      "corridas": 3,
+     "cuenta": "3 corridas",
      "km": 15.5,
+     "km_caminatas": 0.0,
+     "km_todo": 15.5,
      "min_camina": 0,
      "min_sin_desglose": 115.0,
      "min_trote": 0,
@@ -27154,6 +27249,7 @@
     "kind": "carga",
     "n": 1,
     "plan": {
+     "aviso_carga": "Corriste bastante más de lo planeado (144 %). Si te sientes bien, adelante; si algo duele, baja una sesión.",
      "hechas": 3,
      "incompletas": 0,
      "min_pct": 144,
@@ -27284,8 +27380,12 @@
      }
     ],
     "stats": {
+     "caminatas": 0,
      "corridas": 4,
+     "cuenta": "4 corridas",
      "km": 15.8,
+     "km_caminatas": 0.0,
+     "km_todo": 15.8,
      "min_camina": 10.0,
      "min_sin_desglose": 85.0,
      "min_trote": 20.0,
@@ -27704,8 +27804,12 @@
      }
     ],
     "stats": {
+     "caminatas": 0,
      "corridas": 2,
+     "cuenta": "2 corridas",
      "km": 8.4,
+     "km_caminatas": 0.0,
+     "km_todo": 8.4,
      "min_camina": 10.0,
      "min_sin_desglose": 28.0,
      "min_trote": 20.0,
@@ -29946,6 +30050,8 @@
    "tarjeta": {
     "arriba_id": null,
     "aviso": null,
+    "carrera": null,
+    "con_prueba": false,
     "motivo": null,
     "opciones": [],
     "proxima_id": null,
@@ -29953,7 +30059,7 @@
     "recomendada": null,
     "repetir": false,
     "sesion_id": null,
-    "siguiente": "Ve a Ajustes para el siguiente bloque",
+    "siguiente": "Siguiente paso: arma tu próximo plan (otra meta o repetir el bloque) en Plan › Ajustar mi plan",
     "siguiente_url": "/plan/acciones#siguiente",
     "texto": "Plan terminado",
     "tipo": "plan_terminado",
@@ -32415,8 +32521,12 @@
      }
     ],
     "stats": {
+     "caminatas": 0,
      "corridas": 1,
+     "cuenta": "1 corrida",
      "km": 4.5,
+     "km_caminatas": 0.0,
+     "km_todo": 4.5,
      "min_camina": 10.0,
      "min_sin_desglose": 0,
      "min_trote": 20.0,
@@ -32749,8 +32859,12 @@
      }
     ],
     "stats": {
+     "caminatas": 0,
      "corridas": 1,
+     "cuenta": "1 corrida",
      "km": 4.5,
+     "km_caminatas": 0.0,
+     "km_todo": 4.5,
      "min_camina": 10.0,
      "min_sin_desglose": 0,
      "min_trote": 20.0,
@@ -32853,8 +32967,12 @@
     "plan": null,
     "sesiones": [],
     "stats": {
+     "caminatas": 0,
      "corridas": 0,
+     "cuenta": null,
      "km": 0,
+     "km_caminatas": 0.0,
+     "km_todo": 0.0,
      "min_camina": 0,
      "min_sin_desglose": 0,
      "min_trote": 0,
@@ -32956,8 +33074,12 @@
     "plan": null,
     "sesiones": [],
     "stats": {
+     "caminatas": 0,
      "corridas": 0,
+     "cuenta": null,
      "km": 0,
+     "km_caminatas": 0.0,
+     "km_todo": 0.0,
      "min_camina": 0,
      "min_sin_desglose": 0,
      "min_trote": 0,
@@ -34069,6 +34191,7 @@
     "repetir_semana": false
    },
    "semana_pasada": {
+    "aviso_carga": null,
     "fin": "2026-11-01",
     "inicio": "2026-10-26",
     "intensidad": {
@@ -34088,8 +34211,12 @@
     "sesiones_hechas": 1,
     "sesiones_total": 3,
     "stats": {
+     "caminatas": 0,
      "corridas": 1,
+     "cuenta": "1 corrida",
      "km": 4.5,
+     "km_caminatas": 0.0,
+     "km_todo": 4.5,
      "min_camina": 10.0,
      "min_sin_desglose": 0,
      "min_trote": 20.0,
@@ -36590,8 +36717,12 @@
      }
     ],
     "stats": {
+     "caminatas": 0,
      "corridas": 1,
+     "cuenta": "1 corrida",
      "km": 4.5,
+     "km_caminatas": 0.0,
+     "km_todo": 4.5,
      "min_camina": 10.0,
      "min_sin_desglose": 0,
      "min_trote": 20.0,
@@ -36925,8 +37056,12 @@
      }
     ],
     "stats": {
+     "caminatas": 0,
      "corridas": 1,
+     "cuenta": "1 corrida",
      "km": 4.5,
+     "km_caminatas": 0.0,
+     "km_todo": 4.5,
      "min_camina": 10.0,
      "min_sin_desglose": 0,
      "min_trote": 20.0,

@@ -4,7 +4,6 @@ umbrales:
   done_ratio: 0.7                   # una sesión cuenta como hecha con >= 70 % de sus minutos
   tolerancia_facil_min: 2           # minutos de margen para decidir a qué fácil del plan va una corrida
   plan_carga_alta: 1.3              # minutos de la semana sobre este múltiplo del plan: se avisa (con calma) que fue mucho más de lo planeado
-  larga_sobre_facil: 1.2            # una corrida es la Larga solo si pasa de este múltiplo de la fácil más larga (si no, llena una fácil)
   ceiling_tolerance_min: 2          # minutos tolerados sobre el techo de Z2
   rhr_tolerance_bpm: 4              # FC en reposo: cuántos lpm sobre su promedio de 7 días
   sleep_min_hours: 6.5
