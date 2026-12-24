@@ -180,3 +180,39 @@ console.log(JSON.stringify(res));
     r = subprocess.run(["node"], input=prueba, capture_output=True, text=True)
     assert r.returncode == 0, r.stderr[-800:]
     assert json.loads(r.stdout) == ["188", "188", "52", "190", "190"]
+
+
+@con_node
+def test_copiar_liga_js_shares_when_it_can_and_otherwise_copies_with_one_label_at_a_time():
+    """V: «Compartir invitación» opens the share sheet; without it «Copiar invitación» → «Copiada ✓» (never both)."""
+    import subprocess
+    js = (ROOT / "web" / "estaticos" / "copiar_liga.js").read_text(encoding="utf-8")
+
+    def correr(con_compartir: bool):
+        prueba = f"""
+const boton = {{ hidden: true, textContent: "Copiar invitación", dataset: {{ compartir: "Compartir invitación", original: "Copiar invitación",
+  copiada: "Copiada ✓", titulo: "Las Canché" }}, closest: (q) => (q === "[data-caja]" ? caja : boton) }};
+const code = {{ textContent: " https://x.test/grupos/unirse/abc " }};
+const caja = {{ querySelector: (q) => (q === "[data-liga]" ? code : q === "[data-copiar]" ? boton : null) }};
+const oyentes = {{}};
+const compartidos = [], copiados = [];
+globalThis.window = globalThis;
+Object.defineProperty(globalThis, "navigator", {{ configurable: true, value: {{ clipboard: {{ writeText: (t) => {{ copiados.push(t); return Promise.resolve(); }} }} }} }});
+if ({str(con_compartir).lower()}) navigator.share = (d) => {{ compartidos.push(d); return Promise.resolve(); }};
+globalThis.document = {{ addEventListener: (e, f) => {{ oyentes[e] = f; }}, querySelectorAll: () => [caja] }};
+""" + js + """
+const etiquetas = [boton.textContent];
+oyentes.click({ target: { closest: (q) => (q === "[data-copiar]" ? boton : null) } });
+await new Promise((r) => setTimeout(r, 10));
+etiquetas.push(boton.textContent);
+console.log(JSON.stringify({ etiquetas, compartidos, copiados, oculto: boton.hidden }));
+"""
+        r = subprocess.run(["node", "--input-type=module"], input=prueba, capture_output=True, text=True)
+        assert r.returncode == 0, r.stderr[-800:]
+        return json.loads(r.stdout)
+
+    con = correr(True)
+    assert con["etiquetas"] == ["Compartir invitación", "Compartir invitación"] and con["oculto"] is False
+    assert con["compartidos"] == [{"title": "Las Canché", "url": "https://x.test/grupos/unirse/abc"}] and con["copiados"] == []
+    sin = correr(False)
+    assert sin["etiquetas"][-1] == "Copiada ✓" and sin["copiados"][0] == "https://x.test/grupos/unirse/abc" and sin["compartidos"] == []

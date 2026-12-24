@@ -393,3 +393,5 @@ form:has(input[name="objetivo"][value="carrera"]:checked) .pn-carrera { display:
 .inv-fila .boton { flex: none; min-width: 6.5em; }
 /* something is missing from the watch (Ajustes, the «Conecta tu reloj» row) */
 .punto-falta { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); vertical-align: middle; }
+.liga-texto { margin: 0; min-width: 0; }
+.liga-sel { display: block; padding: var(--space-8) var(--space-12); background: var(--surface); border-radius: var(--radius-inner); font-size: 13px; overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }   /* the invitation link, readable and selectable */

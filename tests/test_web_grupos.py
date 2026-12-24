@@ -414,10 +414,12 @@ def test_invitar_es_un_boton_que_copia_la_liga(web_ctx):
     a = sesion(web_ctx, "a@x.com")
     gid = crear(a)
     antes = a.get(f"/grupos/{gid}").text
-    assert 'data-copiar-liga="grupo-liga"' in antes and "Copiar invitación" in antes and "data-liga" not in antes
+    assert 'data-copiar-liga="grupo-liga"' in antes and "Crear invitación" in antes and "data-liga" not in antes
     t = post(a, f"/grupos/{gid}/invitar").text
-    assert re.search(r'<code data-liga hidden>[^<]*/grupos/unirse/[\w-]+</code>', t)   # no se ve: la copia el botón
+    assert re.search(r'<code data-liga class="liga-sel">[^<]*/grupos/unirse/[\w-]+</code>', t)   # V: the link is on the page, selectable (not hidden)
     assert "data-copiar" in t and "/estaticos/copiar_liga.js" in t
+    assert 'data-compartir="Compartir invitación"' in t and 'data-original="Copiar invitación"' in t   # share when the phone can, copy if not
+    assert t.count("Crear invitación") == 0 and "Crear otra invitación" in t
 
 
 def test_semana_monitos_orden_lineas_y_privacidad(web_ctx):
