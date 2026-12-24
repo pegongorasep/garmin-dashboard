@@ -66,3 +66,16 @@ def test_incluye_lo_de_antes_solo_los_primeros_3_dias_de_la_ruta(m):  # noqa: F8
     assert tarjeta().get("mi_incluye", 0) > 0
     m.dia(24)   # 4 days after the route began: gone
     assert "mi_incluye" not in tarjeta()
+
+
+def test_tarjeta_del_grupo_dice_volver_a_pasar_si_la_siguiente_parada_es_donde_acaban_de_llegar(m):  # noqa: F811
+    from web import viajes_orden
+    assert m.elegir("campeche").status_code in (200, 303)   # 250 km, ends in Campeche
+    for quien in ("Ana", "Beto", "Carla"):
+        camina(m, quien, 90)   # 270: arrives, 20 km left over
+    assert m.elegir("vuelta").status_code in (200, 303)   # its first stop is Campeche again
+    tarjeta = m.cl["Ana"].get("/data.json").json()["ui"]["viajes_grupo"][0]
+    assert tarjeta["estado"] == "en_camino" and tarjeta["falta"]["lugar"] == "Campeche"
+    assert tarjeta["falta"].get("repite") is True
+    titular = viajes_orden.titular("en_camino", tarjeta, "es", "km", False)
+    assert titular["post"] == "para volver a pasar por Campeche"
