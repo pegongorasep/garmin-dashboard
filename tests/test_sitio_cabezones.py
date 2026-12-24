@@ -72,3 +72,27 @@ console.log(JSON.stringify({ caben: [[12, 340, 8], [12, 1000, 8], [3, 1000, 8], 
 
 def test_el_codigo_no_pierde_nada():
     assert re.search(r"\.gm-uno\[hidden\]\s*\{\s*display:\s*none", (SITE / "styles.css").read_text(encoding="utf-8"))
+
+
+@con_node
+def test_carita_solo_sin_foto_y_si_se_lee():
+    r = _node("""
+const cuenta = (quien) => {
+  const svg = new Nodo("svg");
+  const m = CORREDOR.monito(svg, quien);
+  const todos = [];
+  const baja = (n) => { todos.push(n); (n.hijos || []).forEach(baja); };
+  baja(m.g);
+  return { ojos: todos.filter((n) => n.attrs.class === "v-ojo").length, bocas: todos.filter((n) => n.attrs.class === "v-sonrisa").length };
+};
+console.log(JSON.stringify({
+  sin: cuenta({}), foto: cuenta({ foto: "x.jpg" }), grande: cuenta({ alto: 75 }), limite: cuenta({ alto: 29 }),
+  chico: cuenta({ alto: 28 }), mini: cuenta({ nivel: "mini" }),
+}));
+""", "corredor.js")
+    assert r["sin"] == {"ojos": 2, "bocas": 1}
+    assert r["foto"] == {"ojos": 0, "bocas": 0}
+    assert r["grande"] == {"ojos": 2, "bocas": 1}
+    assert r["limite"] == {"ojos": 2, "bocas": 1}   # eye radius 0.105 * 15 * 29 / 75 = 0.61 px
+    assert r["chico"] == {"ojos": 0, "bocas": 0}    # 0.59 px: below the threshold
+    assert r["mini"] == {"ojos": 0, "bocas": 0}     # forced mini without a known height cannot be checked

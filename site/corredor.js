@@ -28,14 +28,23 @@ const CORREDOR = (() => {
   // pelotón, cuando son más de 3 (van achocados). `quien.nivel` lo fija a mano; si no, `quien.alto` (px) decide; sin ninguno, normal.
   const MINI_PX = 60;
   const nivelDe = (alto) => (alto > 0 && alto < MINI_PX ? "mini" : "normal");
+  // The face (two eyes and a smile) is drawn only when an eye would be at least `OJO_MIN_PX` screen pixels in radius; below that it is mud.
+  const TINTA_CARA = "var(--viaje-mono-reloj)", OJO_MIN_PX = 0.6, OJO_K = 0.105;
   let recortes = 0;   // cada cara con su recorte: puede haber varios mapas en la página
 
   /** La cabeza: la foto recortada en círculo; sin foto (o si no carga), un color con banda. `color` = el aro de su tramo en el grupo. */
-  function cabeza(padre, r, foto, color, E = 2.4) {
+  function cabeza(padre, r, foto, color, E = 2.4, conCara = false) {
     const fuera = el("g", {}, padre), g = el("g", {}, fuera), tinta = color || "var(--accent)";
     el("circle", { r: r + E, fill: HALO }, g);
     el("circle", { r, fill: tinta }, g);
     el("path", { d: `M${-r * 0.93} ${-r * 0.3}Q0 ${-r * 0.75} ${r * 0.93} ${-r * 0.3}`, fill: "none", stroke: HALO, "stroke-width": r * 0.22 }, g);
+    if (conCara && !foto) {   // the face is symmetric, so `mira` flipping the head leaves it as it was
+      const ojo = { r: r * OJO_K, fill: TINTA_CARA, class: "v-ojo" };
+      el("circle", { ...ojo, cx: -r * 0.3, cy: r * 0.2 }, g);
+      el("circle", { ...ojo, cx: r * 0.3, cy: r * 0.2 }, g);
+      const boca = `M${-r * 0.24} ${r * 0.5}Q0 ${r * 0.98} ${r * 0.24} ${r * 0.5}`;   // control point at 0.98 r: the curve bottoms out at 0.74 r
+      el("path", { d: boca, fill: "none", stroke: TINTA_CARA, "stroke-width": r * 0.09, "stroke-linecap": "round", class: "v-sonrisa" }, g);
+    }
     if (foto) {   // la foto va encima: mientras carga se ve la banda
       const id = "v-cara" + ++recortes;
       el("circle", { r }, el("clipPath", { id }, g));
@@ -144,7 +153,10 @@ const CORREDOR = (() => {
     const delante = lado(true);
     capas.frente = el("g", {}, g);
     const ponReloj = quien.reloj && !mini ? reloj(delante.c, d.k.reloj, capaHalo, E) : null;   // con reloj Garmin: se ve en su muñeca y, quieta, lo mira
-    const cara = cabeza(g, d.M.r, quien.foto, quien.color, E);   // el aro de color y la foto nunca se tapan: lo de la cabeza va encima del aro (y <= -13.4), no sobre la cara
+    // screen px of one drawing unit: known only with `quien.alto`; a forced mini without it cannot be checked, so it gets no face
+    const pxUnidad = quien.alto > 0 ? quien.alto / ALTO : quien.nivel === "mini" ? 0 : 1;
+    const conCara = d.M.r * d.k.cabeza * OJO_K * pxUnidad >= OJO_MIN_PX;
+    const cara = cabeza(g, d.M.r, quien.foto, quien.color, E, conCara);   // el aro de color y la foto nunca se tapan: lo de la cabeza va encima del aro (y <= -13.4), no sobre la cara
     capas.arriba = el("g", {}, g);
     capas.regiones = el("g", { class: "v-regiones" }, g);
     viste.forEach((id) => COSAS[id].partes.forEach((x) => {
