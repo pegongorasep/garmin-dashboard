@@ -89,7 +89,7 @@ def subscribe(carpeta: Path, email: str) -> str:
     from sqlalchemy import select
 
     from web import auth
-    from web.modelos import Dispositivo, Sesion
+    from web.modelos import Dispositivo, Sesion, SuscripcionPush
 
     _, sesiones, _ = comun.abrir_db(carpeta)
     with sesiones() as db:
@@ -102,7 +102,12 @@ def subscribe(carpeta: Path, email: str) -> str:
         token = f"sim-token-{u.id}"
         if db.scalar(select(Dispositivo).where(Dispositivo.token == token)) is None:
             db.add(Dispositivo(usuario_id=u.id, sesion_id=sesion.id, token=token, plataforma="android"))
-            db.commit()
+        # The weekly jobs only look at people who turned notifications on and have a Web Push subscription.
+        endpoint = f"https://sim.example/push/{u.id}"
+        if db.scalar(select(SuscripcionPush).where(SuscripcionPush.endpoint == endpoint)) is None:
+            db.add(SuscripcionPush(usuario_id=u.id, sesion_id=sesion.id, endpoint=endpoint, p256dh="x", auth="y"))
+        u.notificaciones = True
+        db.commit()
         return token
 
 
