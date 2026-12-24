@@ -434,9 +434,9 @@
     const resumen = compacto ? h("button", { type: "button", class: "chc-resumen", "aria-expanded": "false", onclick: onToggle }) : null;
     const nodo = h("div", { class: compacto ? "chat-chico chc-compacto" : "chat-chico" }, cab, resumen, lista, cajaNodo);
     nodo.caja = cajaNodo;
-    nodo.resumir = (texto) => {
+    nodo.resumir = (texto, espera) => {   // `espera`: neutral text while the data has not arrived (instead of «no messages»)
       if (!resumen) return;
-      resumen.textContent = texto || vacio;
+      resumen.textContent = texto || espera || vacio;
       resumen.classList.toggle("chc-resumen-vacio", !texto);
     };
     // al terminar de abrir, sigue pegada al final

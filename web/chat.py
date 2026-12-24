@@ -98,7 +98,7 @@ def auto(db: Session, autor_id: int | None, grupo_ids: list[int] | None, dato: d
 
 
 def _err(request: Request, clave: str, status: int):
-    return JSONResponse({"error": i18n.t(f"chat.err.{clave}", request.state.idioma)}, status_code=status)
+    return JSONResponse({"error": i18n.t(f"chat.err.{clave}", request.state.idioma), "codigo": clave}, status_code=status)
 
 
 _pila = menciones.pila

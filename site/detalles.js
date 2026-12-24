@@ -68,6 +68,9 @@
     var resumen = objetivo && objetivo.closest ? objetivo.closest("summary") : null;
     var detalles = resumen ? resumen.parentElement : null;
     if (!detalles || detalles.tagName !== "DETAILS" || detalles.firstElementChild !== resumen) return;
+    var interactivo = objetivo.closest("a, button, input, select, textarea, label, [role=button]");
+    // a button or link inside the summary does its own thing (it must not toggle)
+    if (interactivo && interactivo !== resumen && resumen.contains(interactivo)) return;
     if (detalles.classList.contains("act-mas") || sinMovimiento() || interpolaPorCss() || !detalles.animate) return;
     evento.preventDefault();
     var previo = estados.get(detalles);

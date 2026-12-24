@@ -37,10 +37,21 @@ function chatCuerpo(campos) {
   for (const [k, v] of Object.entries(campos)) { if (v instanceof Blob) f.append(k, v, "foto.jpg"); else f.append(k, v); }
   return f;
 }
+/** The short code the server sent with its error (`tope`, `foto_dia`...), "" if none. */
+async function chatCodigo(resp) {
+  try {
+    const j = await (typeof resp.clone === "function" ? resp.clone() : resp).json();
+    return String((j && j.codigo) || "");
+  } catch (e) { return ""; }
+}
 async function chatPost(url, campos, extra = {}) {
   const foto = Object.values(campos).some((v) => typeof Blob !== "undefined" && v instanceof Blob);
   const r = await fetchRed(url, { method: "POST", headers: { Accept: "application/json" }, ...extra, body: chatCuerpo({ csrf: chatCsrf(), ...campos }) }, foto ? 60000 : ESPERA_RED_MS);
-  if (!r.ok) throw await falloHttp(r);   // the server's own text (`error`) when it sent one, else offline / timeout / server error
+  if (!r.ok) {
+    const e = await falloHttp(r);   // the server's own text (`error`) when it sent one, else offline / timeout / server error
+    e.codigo = await chatCodigo(r);
+    throw e;
+  }
   try { return await r.json(); } catch (e) { return null; }
 }
 const chatTextoError = (e, clave) => textoError(e, clave);
@@ -138,6 +149,8 @@ function chatSumar(S, nuevos, { propio = false } = {}) {
 // S (the full chat) and the small chat's adapter both carry `pend` (the messages on their way), `vistos`/`firmes` (ids already painted
 // / just confirmed) and `alConfirmar(m)` (what to do with the server's copy). The server's order wins once a message is confirmed.
 let chatPendienteSeq = 0;
+/** Line breaks as one «\n»: a photo caption goes as multipart, where the browser and the server turn them into CRLF. */
+const chatSaltos = (texto) => String(texto || "").replace(/\r\n?/g, "\n");
 const chatMaxId = (S) => S.msgs.reduce((max, m) => Math.max(max, m.id || 0), 0);
 /** A photo preview for a message in flight: the blob itself when the browser can show it, else the small thumbnail. */
 function chatVistaFoto(blob, vista) {
@@ -147,7 +160,7 @@ function chatVistaFoto(blob, vista) {
   return vista || "";
 }
 function chatPendienteCrear(S, texto, blob, vista) {
-  const p = { tmp: `p${++chatPendienteSeq}`, texto, blob, vista: blob ? chatVistaFoto(blob, vista) : "", estado: "enviando",
+  const p = { tmp: `p${++chatPendienteSeq}`, texto, blob, vista: blob ? chatVistaFoto(blob, vista) : "", estado: "cola",
     creado: new Date().toISOString(), base: chatMaxId(S) };
   S.pend.push(p);
   return p;
@@ -169,7 +182,8 @@ function chatPendienteQuitar(S, p) {
 function chatPendienteCoincide(S, mensajes) {
   for (const m of mensajes) {
     if (!m.yo || m.tipo === "auto") continue;
-    const p = S.pend.find((x) => m.id > x.base && !!m.foto === !!x.blob && (m.texto || "") === chatTextoPendiente(S, x.texto));
+    const igual = (x) => chatSaltos(m.texto) === chatSaltos(chatTextoPendiente(S, x.texto));
+    const p = S.pend.find((x) => m.id > x.base && !!m.foto === !!x.blob && igual(x));
     if (!p) continue;
     chatPendienteQuitar(S, p);
     chatConfirmado(S, m.id);
@@ -184,10 +198,21 @@ function chatRepintarPend(S, abajo = false) {
   if (S.repintar) S.repintar();
   else if (chatVivo(S)) chatPintar(S, { abajo });
 }
+/** What the server said when a send failed: the known reasons show next to «No se envió» (`tope` = wait a moment);
+ *  the ones that would fail again with the same message (too long, bad photo, photo limit of the day) have no retry, only «Quitar». */
+const CHAT_MOTIVOS = { tope: true, largo: false, foto_dia: false, foto_formato: false, foto_grande: false };   // code: can be retried
+function chatMotivo(e, p) {
+  const codigo = e && e.status && e.tipo === "mensaje" ? e.codigo : "";
+  if (!(codigo in CHAT_MOTIVOS)) return;
+  p.motivo = e.message;
+  p.sinReintento = !CHAT_MOTIVOS[codigo];
+}
 /** Sends one message in flight (in order, one at a time per chat); on success the server's copy replaces it, on failure it is marked
- *  «No se envió · Reintentar» and keeps its text (and photo). */
+ *  «No se envió · Reintentar» and keeps its text (and photo). A message is `cola` (waiting its turn), `enviando` or `fallo`; it only
+ *  leaves from `cola`, so a second call (a double tap) or a message already confirmed or removed sends nothing. */
 function chatPendienteEnviar(S, p) {
   const enviar = async () => {
+    if (!S.pend.includes(p) || p.estado !== "cola") return;
     p.estado = "enviando";
     chatRepintarPend(S);
     try {
@@ -201,13 +226,23 @@ function chatPendienteEnviar(S, p) {
     } catch (e) {
       if (!S.pend.includes(p)) return;
       p.estado = "fallo";
+      chatMotivo(e, p);
       chatRepintarPend(S);
     }
   };
   S.cola = (S.cola || Promise.resolve()).then(enviar);
   return S.cola;
 }
-/** The bubble of a message in flight: mine, dimmed while sending; marked with a retry button when it failed. */
+/** «Reintentar»: only a failed message goes back to the queue, and it shows «Enviando…» at once. */
+function chatPendienteReintentar(S, p) {
+  if (p.estado !== "fallo" || !S.pend.includes(p)) return;
+  p.estado = "cola";
+  p.motivo = "";
+  p.sinReintento = false;
+  chatRepintarPend(S);
+  chatPendienteEnviar(S, p);
+}
+/** The bubble of a message in flight: mine, dimmed while sending; marked with a retry button (and the reason, if known) when it failed. */
 function chatPendienteNodo(S, p, mostrarAutor) {
   const fallo = p.estado === "fallo";
   const yoTxt = T("sitio.gr.f.yo");
@@ -217,9 +252,18 @@ function chatPendienteNodo(S, p, mostrarAutor) {
   nodo.dataset.pend = p.tmp;
   if (!fallo) nodo.setAttribute("aria-busy", "true");
   if (fallo) {
-    const retry = h("button", { type: "button", class: "cb-reintentar", onclick: () => chatPendienteEnviar(S, p) },
-      T("sitio.chat.no_enviado"));
-    nodo.querySelector(".cb-col").append(retry);
+    const col = nodo.querySelector(".cb-col");
+    if (p.motivo) col.append(h("p", { class: "cb-motivo", role: "alert" }, p.motivo));
+    if (p.sinReintento) {
+      const quitar = h("button", { type: "button", class: "cb-quitar", onclick: () => {
+        chatPendienteQuitar(S, p);
+        chatRepintarPend(S);
+      } }, T("sitio.chat.no_enviado_quitar"));
+      col.append(quitar);
+    } else {
+      col.append(h("button", { type: "button", class: "cb-reintentar", onclick: () => chatPendienteReintentar(S, p) },
+        T("sitio.chat.no_enviado")));
+    }
   }
   return nodo;
 }
@@ -325,8 +369,10 @@ async function chatPreguntar(S) {
   S.vuelo = true;
   S.dentro = true;   // esta pregunta renueva la presencia en el servidor (`visto`)
   try {
-    const r = await grupoGet(`/api/grupos/${encodeURIComponent(S.id)}/chat?despues=${S.ultimo}`);
+    // the poll cursor moves only with poll answers, never with my own confirmed message
+    const r = await grupoGet(`/api/grupos/${encodeURIComponent(S.id)}/chat?despues=${S.cursor}`);
     if (!chatVivo(S)) return;
+    for (const m of r.mensajes || []) S.cursor = Math.max(S.cursor, m.id);
     const cerca = chatCerca(S);
     if (chatSumar(S, r.mensajes || [])) {
       S.novedad = Date.now();
@@ -373,7 +419,8 @@ document.addEventListener("visibilitychange", () => { if (document.visibilitySta
 
 /** El estado del chat de la página montada: se crea al montar y vive mientras la página esté; sus nodos se llenan cuando llega la petición previa. */
 function chatCrear(M) {
-  const S = { id: M.id, M, panel: M.panelChat, msgs: [], ultimo: 0, leido: 0, visto: 0, hayAnteriores: false, silenciado: false, emojis: [],
+  const S = { id: M.id, M, panel: M.panelChat, msgs: [], ultimo: 0, cursor: 0, leido: 0, visto: 0,
+    hayAnteriores: false, silenciado: false, emojis: [],
     novedad: Date.now(), vuelo: false, timer: 0, listo: false, alFondo: true, top: 0, silenciar: null,
     pend: [], vistos: new Set(), firmes: new Set(), pintado: false, cola: null };
   S.alConfirmar = (m) => {
@@ -453,6 +500,7 @@ function chatLleno(S, r) {
   S.panel.replaceChildren(h("section", { class: "chat ancha", id: "grupo-chat", "aria-label": T("sitio.chat.tab_chat") }, h("div", { class: "chat-caja" }, S.lista, S.nuevos), S.caja));
   S.listo = true;
   chatSumar(S, r.mensajes || []);
+  S.cursor = S.ultimo;
   chatPintar(S, { abajo: true });
   // el globito de la pestaña: lo no leído que trae la previa (mensajes de persona ajenos tras lo leído); sin ese dato, lo que dice la lista en caché
   if (typeof r.leido === "number") {

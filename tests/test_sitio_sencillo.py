@@ -35,7 +35,7 @@ def _optimistic_helpers():
 
 
 STUBS_CHAT_EN_CAMINO = """
-const h = () => ({}), chatHora = () => "", chatFecha = () => new Date();
+const h = () => ({}), chatHora = () => "", chatFecha = () => new Date(), vibrarApp = () => {};
 const stubNodo = () => ({ classList: { add() {} }, dataset: {}, setAttribute() {}, querySelector: () => ({ append() {} }) });
 """
 

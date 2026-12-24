@@ -146,7 +146,7 @@ const firmesChico = {};       // {grupoId: Set of ids just confirmed}: they fade
 function sencilloResumenChico(mensajes) {
   const ultimo = (mensajes || []).slice(-1)[0];
   if (!ultimo) return "";
-  const texto = ultimo.borrado ? T("sitio.chat.borrado") : ultimo.texto || "";
+  const texto = ultimo.borrado ? T("sitio.chat.borrado") : ultimo.texto || (ultimo.foto ? T("sitio.chat.foto_resumen") : "");
   if (!texto || ultimo.tipo === "auto") return texto;
   const quien = ultimo.yo ? T("sitio.gr.f.yo") : (ultimo.autor && ultimo.autor.nombre) || "";
   return quien ? `${quien}: ${texto}` : texto;
@@ -227,7 +227,7 @@ function sencilloChatChico(id) {
     if (x && x.chat) chico.poner(todosNodos(lista()), chatChicoNuevos(x.sin_leer || 0)); else chico.poner(todosNodos([]));
     chico.resumir(sencilloResumenChico(lista()));
   };
-  chico.resumir("");
+  chico.resumir("", T("sitio.gr.cargando"));   // until /api/grupos answers: a neutral line of the same height, not «no messages»
   return chico;
 }
 
@@ -325,9 +325,16 @@ function cajaInvitaciones() {
     fila.querySelector(".sn-inv-e").textContent = T(`sitio.inv.${clave}`);
     botones.forEach((b) => { b.disabled = false; });
   };
-  fetchRed("/api/invitaciones", { credentials: "same-origin" }).then((r) => (r.ok ? r.json() : { invitaciones: [] })).then((j) => {
+  const pedir = () => fetchRed("/api/invitaciones", { credentials: "same-origin" });
+  caja.recargar = () => pedir().then((r) => (r.ok ? r.json() : null)).then((j) => {
+    if (!j || !caja.isConnected) return;   // a failed request leaves what is there
     const lista = j.invitaciones || [];
-    if (!lista.length || !caja.isConnected) return;
+    if (!lista.length) {
+      if (!caja.children.length) return;
+      caja.replaceChildren();
+      caja.hidden = true;
+      return;
+    }
     caja.replaceChildren(...lista.map((inv) => {
       const si = DS.boton(T("sitio.inv.unirme"), { chico: true }), no = DS.boton(T("sitio.inv.no"), { variante: "texto", chico: true });
       const fila = DS.tarjeta({ clase: "ancha sn-inv" }, h("h3", {}, inv.grupo),
@@ -339,6 +346,7 @@ function cajaInvitaciones() {
     }));
     caja.hidden = false;
   }).catch(() => {});
+  caja.recargar();
   return caja;
 }
 
@@ -513,7 +521,9 @@ function renderSencillo() {
     if (nueva) nueva.poner(elegida);   // la elegida a la vista
   }
   if (elegida) selectorGuardar(elegida);
-  if (igual) {   // same inputs as what is on screen: keep it and only refresh the group data and the selector's dots
+  if (igual) {   // same inputs as what is on screen: keep it and only refresh the group data, the selector's dots and the invitations
+    const cajaInv = raiz.querySelector(".sn-invs");
+    if (cajaInv && cajaInv.recargar) cajaInv.recargar();
     sencilloLlenar(sencilloRanuras, turno);
     return;
   }
