@@ -92,8 +92,8 @@ def test_passport_walking_stamp_has_its_own_mark_and_counts_once(web_ctx):
     assert [(s["ruta"], s["hecho"], s["version"]) for s in camina] == [("progreso" + SUF, True, "Versión caminata")]
     assert f"{base['km']:g} km" in camina[0]["detalle"]
     assert not any(s.get("caminata") and s["estado"] == "candado" for s in hoja["sellos"])
-    total = len(datos_viaje.cargar("yucatan")["rutas"])
-    assert hoja["cuenta"] == f"1 de {total}"   # the same route walked and run is one route
+    from dashboard import premios as motor
+    assert hoja["cuenta"] == f"1 de {len(motor.destinos('yucatan'))} destinos"   # the same destination walked and run is one
     # walking it again: «×2» works as in the running stamp
     post(cl, "progreso", version="caminar")
     corrida(web_ctx, uid, "b", "2026-11-26", base["km"] + 1)
@@ -177,3 +177,20 @@ def test_choosing_the_route_just_finished_does_not_spend_the_leftover_again(web_
     assert primero["estado"] == "llego" and primero["sobrante"] == 25.0
     segundo = post(cl, "izamal" + SUF).json()   # «Hacer la ida» on the «llegaste» screen, or a double tap
     assert segundo["sobrante"] == 25.0 and "llegada_ahora" not in segundo
+
+
+def test_passport_counts_destinations_whichever_version_and_does_not_list_them_as_pending(web_ctx):
+    """Simulation: Progreso and Izamal won walking; the sheet must say «2 de N destinos», not offer the running Progreso/Izamal as pending,
+    and the total says how many stamps came with the group."""
+    uid, cl = listo(web_ctx)
+    post(cl, "progreso", version="caminar")
+    corrida(web_ctx, uid, "a", "2026-11-25", 10.5)
+    post(cl, "izamal" + SUF)
+    corrida(web_ctx, uid, "b", "2026-11-26", 20.5)
+    d = cl.get("/api/viaje").json()
+    hoja = next(h for h in d["pasaporte"]["hojas"] if h["pais"] == "yucatan")
+    from dashboard import premios as motor
+    assert hoja["cuenta"] == f"2 de {len(motor.destinos('yucatan'))} destinos"
+    pendientes = [s["ruta"] for s in hoja["sellos"] if s["estado"] == "candado"]
+    assert "progreso" not in pendientes and "izamal" not in pendientes and "chichen" in pendientes
+    assert d["pasaporte"]["texto_total"] == "2 sellos"

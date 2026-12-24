@@ -16,6 +16,7 @@ from dashboard import viaje as v
 
 from .atleta import crudo_de
 from . import hora
+from dashboard import premios as motor_premios
 from . import perfil, premios, tubo, vestuario, viaje_estado, viaje_km
 from .deps import actual, formulario, get_db
 from .modelos import AvisoOculto, Grupo, MiembroGrupo, PasoLugar, Premio, Sello, Usuario, Viaje, ViajeTramo
@@ -279,6 +280,7 @@ def pasaporte(db: Session, request: Request, usuario: Usuario, *, hoy: date, ins
     completas = completas or set()
     hojas, todos = [], []
     idioma = request.state.idioma
+    alcanzados = premios.alcanzados_por_zona(db, usuario.id)
     con_oro = set(db.scalars(select(Premio.zona).where(Premio.usuario_id == usuario.id, Premio.clave == "oro")))   # dances B7
     en_grupo = db.execute(select(Grupo.id, Grupo.nombre, Viaje.pais, Viaje.ruta).join(MiembroGrupo, MiembroGrupo.grupo_id == Grupo.id)
                           .join(Viaje, Viaje.grupo_id == Grupo.id)
@@ -306,10 +308,14 @@ def pasaporte(db: Session, request: Request, usuario: Usuario, *, hoy: date, ins
         # la ruta que ya se ganó con un grupo no repite su candado (se veía como «sin ganar» aunque el sello estaba arriba)
         ganadas_grupo = {f.ruta for f in filas if f.pais == pid and f.clave != "p"}
         slots = [x for x in slots if not (x["estado"] == "candado" and not x.get("grupo") and x["ruta"] in ganadas_grupo)]
-        # «X de Y» cuenta rutas, no sellos: una ruta ganada solo con grupo, solo en solitario o de las dos formas cuenta una vez
-        # (the walking version of a route is the same route: it counts once)
-        hechos = len({datos_viaje.ruta_base(x["ruta"]) for x in slots if x["hecho"]})
-        total = len({datos_viaje.ruta_base(x["ruta"]) for x in slots})
+        # a destination won in one version (running or walking) is not offered as pending in the other
+        ganadas_base = {datos_viaje.ruta_base(x["ruta"]) for x in slots if x["hecho"]}
+        slots = [x for x in slots if not (x["estado"] == "candado" and not x.get("grupo") and datos_viaje.ruta_base(x["ruta"]) in ganadas_base)]
+        # «X de Y destinos» cuenta destinos, la misma cuenta del sello de oro (lugares a los que llegó, con la versión que fuera, en solitario,
+        # con grupo o de paso): así el oro y el encabezado nunca se contradicen
+        todos_destinos = motor_premios.destinos(pid)
+        hechos = len(todos_destinos & alcanzados.get(pid, set()))
+        total = len(todos_destinos)
         # las rutas en las que va un grupo suyo: en camino, con el nombre del grupo (y sin repetir el candado de esa ruta)
         camino = []
         for gid, grupo_nombre, de_pais, rid in en_grupo:
@@ -325,10 +331,12 @@ def pasaporte(db: Session, request: Request, usuario: Usuario, *, hoy: date, ins
         if datos_viaje.con_credencial(pid):   # el Camino: su credencial y, si ya llegó, su Compostela (y su Fisterrana)
             cred, desde = _credencial(db, request, usuario, pid, pais, fechas)
             extra = {"credencial": cred, **_compostelas(request, usuario, pais, fechas, desde)}
-        hojas.append({"pais": pid, "nombre": pais["nombre"], "variante": pais["variante"], "cuenta": _t(request, "viaje.pas_cuenta", n=hechos, m=total), "completo": pid in completas, "sellos": slots, "oro": _sello_oro(request, pais, pid in con_oro), **extra})
+        hojas.append({"pais": pid, "nombre": pais["nombre"], "variante": pais["variante"], "cuenta": _t(request, "viaje.pas_cuenta_destinos", n=hechos, m=total), "completo": pid in completas, "sellos": slots, "oro": _sello_oro(request, pais, pid in con_oro), **extra})
         todos += [x for x in slots if x["hecho"]]
     orden = [f"{f.pais}/{f.ruta}/{f.clave}" for f in filas if f.pais in datos_viaje.PAISES]
-    return {"total": len(todos), "texto_total": _t(request, "viaje.pas_total_uno" if len(todos) == 1 else "viaje.pas_total", n=len(todos)),
+    return {"total": len(todos),
+            "texto_total": (_t(request, "viaje.pas_total_grupo", n=len(todos), g=sum(1 for x in todos if x.get("grupo"))) if any(x.get("grupo") for x in todos)
+                            else _t(request, "viaje.pas_total_uno" if len(todos) == 1 else "viaje.pas_total", n=len(todos))),
             "hojas": hojas, "orden": orden}
 
 

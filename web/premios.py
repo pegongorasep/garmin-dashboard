@@ -100,6 +100,11 @@ def _alcanzados_todas(db: Session, uid: int) -> dict[str, set]:
     return out
 
 
+def alcanzados_por_zona(db: Session, uid: int) -> dict[str, set]:
+    """{zone: ids of the places reached} for every zone, in one pass (the destinations the gold stamp and the passport count)."""
+    return _alcanzados_todas(db, uid)
+
+
 def alcanzados(db: Session, uid: int, zona: str) -> set:
     """Ids of the places of the zone the person reached, personal or group."""
     return _alcanzados_todas(db, uid).get(zona, set())

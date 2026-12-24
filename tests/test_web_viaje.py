@@ -400,7 +400,7 @@ def test_pasaporte_vacio_trae_un_hueco_por_ruta_personal_y_lista_blanca(web_ctx)
     assert set(p) == CLAVES_PAS and p["total"] == 0 and p["texto_total"] == "0 sellos" and p["orden"] == []
     hoja = p["hojas"][0]
     assert [h["pais"] for h in p["hojas"]] == ["yucatan", "holanda", "camino_primitivo"]
-    assert set(hoja) == CLAVES_HOJA and hoja["pais"] == "yucatan" and hoja["cuenta"] == "0 de 5"
+    assert set(hoja) == CLAVES_HOJA and hoja["pais"] == "yucatan" and hoja["cuenta"] == "0 de 7 destinos"
     assert [x["ruta"] for x in hoja["sellos"]] == ["progreso", "izamal", "chichen", "campeche", "cancun"]
     assert all(set(x) == CLAVES_SELLO | {"por_ganar"} and not x["hecho"] and x["fecha"] == "" and "termina la ruta" in x["detalle"] for x in hoja["sellos"])
 
@@ -427,7 +427,7 @@ def test_pasaporte_sello_hecho_con_fecha_y_sello_de_grupo_y_ruta_perdida(web_ctx
     viejo = por[("ruta_vieja", True)]
     assert viejo["hecho"] and viejo["dibujo"] == "" and viejo["nombre"] == "ruta_vieja" and viejo["km"] == 0
     assert por[("fantasma", False)]["hecho"]
-    assert p["total"] == 4 and hoja["cuenta"] == f"4 de {len(hoja['sellos'])}" and p["texto_total"] == "4 sellos"
+    assert p["total"] == 4 and hoja["cuenta"] == "2 de 7 destinos" and p["texto_total"] == "4 sellos (2 con tu grupo)"
     assert p["orden"][-1] == "yucatan/bacalar/g9" and len(p["orden"]) == 4
     assert por[("fantasma", False)]["reciente"] is False and por[("bacalar", True)]["reciente"] is True   # hoy es 29 nov: ayer cuenta
 
@@ -511,13 +511,13 @@ def test_cambiar_de_pais_solo_al_llegar_y_lo_que_sobra_pasa(web_ctx):
     with web_ctx.sesiones() as db:
         assert [(s.pais, s.ruta) for s in db.scalars(sa.select(Sello))] == [("yucatan", "progreso")]   # el sello de antes se queda
     pas = d["pasaporte"]
-    assert [h["pais"] for h in pas["hojas"]] == ["yucatan", "holanda", "camino_primitivo"] and pas["hojas"][0]["cuenta"] == "1 de 5" and pas["hojas"][1]["cuenta"] == "0 de 5"
+    assert [h["pais"] for h in pas["hojas"]] == ["yucatan", "holanda", "camino_primitivo"] and pas["hojas"][0]["cuenta"] == "1 de 7 destinos" and pas["hojas"][1]["cuenta"] == "0 de 7 destinos"
     assert elegir(cl, "progreso", pais="yucatan").status_code == 400   # y otra vez en camino: no vuelve a cambiar
     corrida(web_ctx, uid, "b", "2026-11-26", 30)   # 5 + 30 = 35 >= 32: llega a Keukenhof con sello de Holanda
     d = cl.get("/api/viaje").json()
     assert d["estado"] == "llego" and d["pais"]["id"] == "holanda"
     hoja = d["pasaporte"]["hojas"][1]
-    assert hoja["cuenta"] == "1 de 5" and hoja["sellos"][0]["ruta"] == "keukenhof" and hoja["sellos"][0]["hecho"]
+    assert hoja["cuenta"] == "1 de 7 destinos" and hoja["sellos"][0]["ruta"] == "keukenhof" and hoja["sellos"][0]["hecho"]
 
 
 def test_cada_ruta_trae_lo_que_se_ve_al_mirarla(web_ctx):
