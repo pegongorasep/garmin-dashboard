@@ -22,6 +22,7 @@ const DS = (() => {
     return svg;
   };
 
+  // Las 5 barras de avance de los primeros pasos (no son la marca): zonas de color de menor a mayor.
   const BARRAS_LOGO = [
     [6, 38, 16, "var(--z1)"],
     [17, 30, 24, "var(--z2)"],
@@ -29,11 +30,11 @@ const DS = (() => {
     [39, 15, 39, "var(--z4)"],
     [50, 8, 46, "var(--z5)"],
   ];
-  /** Logo de 5 barras con los colores de zona (--z1…--z5). Recibe una clase opcional para el SVG. */
-  const logo = (clase) => sv("svg", { viewBox: "0 0 64 64", "aria-hidden": "true", class: clase || null },
-    BARRAS_LOGO.map(([x, y, alto, fill]) => sv("rect", { x, y, width: 8, height: alto, rx: 4, fill })));
+  /** Logo: el monito saludando (logo.svg; lo genera scripts/iconos_pwa.py). Con `animado`, la versión de la pantalla de carga. */
+  const logo = (clase, animado = false) =>
+    h("img", { src: animado ? "/logo-carga.svg" : "/logo.svg", alt: "", width: 96, height: 96, class: clase || null });
 
-  /** Las 5 barras del logo como primeros pasos. `hechos` van encendidas, de izquierda a derecha, sobre las apagadas; las que van de
+  /** Las 5 barras de avance de los primeros pasos. `hechos` van encendidas, de izquierda a derecha, sobre las apagadas; las que van de
    *  `desde` en adelante son nuevas y suben. `sigue`: la que falta se asoma. `brinca`: brincan todas. `espera`: se arman las
    *  5 sin parar. */
   const barrasPasos = ({ hechos = 0, desde = hechos, sigue = false, brinca = false, espera = false, etiqueta } = {}) =>
@@ -82,9 +83,9 @@ const DS = (() => {
             h("option", { value: idioma.id, lang: idioma.id, selected: idioma.id === actual }, idioma.texto)))) : null,
       h("p", {}, fuente, fuente && enlace ? " · " : null, enlace ? h("a", { href: enlace.href }, enlace.texto) : null)));
 
-  /** Pantalla de carga: el logo se arma. Recibe la frase que va debajo. */
+  /** Pantalla de carga: el monito aparece y saluda. Recibe la frase que va debajo. */
   const cargando = (frase = T("sitio.ds.cargando"), { pagina = false } = {}) =>
-    h("div", { class: pagina ? "cargando pagina" : "cargando", role: "status" }, logo(), h("p", { class: "frase" }, frase));
+    h("div", { class: pagina ? "cargando pagina" : "cargando", role: "status" }, logo(null, true), h("p", { class: "frase" }, frase));
 
   /** Error de carga. Recibe { titulo, texto, detalle, onReintentar }. */
   const errorCarga = ({ titulo = T("sitio.ds.error_t"), texto = "", detalle = "", onReintentar } = {}) =>

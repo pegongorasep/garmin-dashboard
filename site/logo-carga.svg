@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120">
+<style>
+.p-head{transform-box:fill-box;transform-origin:center;animation:ahi-head .4s cubic-bezier(.3,1.4,.5,1) backwards}
+.p-band path{stroke-dasharray:1;animation:ahi-band .3s .35s ease-out backwards}
+.p-face{animation:ahi-face .25s .65s backwards}
+.p-wave{transform-origin:38px 48px;animation:ahi-wave 3.6s 1.1s infinite}
+@keyframes ahi-head{from{opacity:0;transform:scale(.4)}}
+@keyframes ahi-band{from{stroke-dashoffset:1}}
+@keyframes ahi-face{from{opacity:0}}
+@keyframes ahi-wave{0%,30%,100%{transform:rotate(0)}6%{transform:rotate(-24deg)}12%{transform:rotate(14deg)}18%{transform:rotate(-16deg)}24%{transform:rotate(8deg)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+<clipPath id="tile"><rect width="120" height="120" rx="27"/></clipPath>
+<clipPath id="head"><circle cx="66" cy="52" r="30"/></clipPath>
+<g clip-path="url(#tile)"><rect width="120" height="120" fill="#14202e"/>
+<g class="p-wave">
+<path d="M38 48C30 44 24 48 16 44" fill="none" stroke="#ffffff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<g class="p-body">
+<path d="M58 98L40 190" fill="none" stroke="#f7b538" stroke-width="42" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<g class="p-arm">
+<path d="M70 100L90 110L101 93" fill="none" stroke="#14202e" stroke-width="17" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M70 100L90 110L101 93" fill="none" stroke="#ffffff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<g class="p-head">
+<circle cx="66" cy="52" r="33.9" fill="#14202e"/>
+<circle cx="66" cy="52" r="30" fill="#52cfc2"/>
+</g>
+<g class="p-band">
+<path d="M38.1 43Q66 29.5 93.9 43" fill="none" stroke="#ffffff" stroke-width="6.6" stroke-linecap="round" stroke-linejoin="round" pathLength="1" clip-path="url(#head)"/>
+</g>
+<g class="p-face">
+<circle cx="57" cy="58" r="3.15" fill="#14202e"/>
+<circle cx="75" cy="58" r="3.15" fill="#14202e"/>
+<path d="M58.8 67Q66 81.4 73.2 67" fill="none" stroke="#14202e" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"/>
+</g></g></svg>

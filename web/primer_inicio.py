@@ -111,7 +111,7 @@ def _cumplidos(hechos: Hechos) -> dict:
 
 
 def _barras(u: Usuario, hechos: Hechos) -> dict:
-    """Los 5 primeros pasos (las 5 barras del logo). Hecho = cumplido o saltado; la cuenta siempre lo está.
+    """Los 5 primeros pasos (las 5 barras de avance). Hecho = cumplido o saltado; la cuenta siempre lo está.
     vista: "reloj" (grande: falta conectar el reloj desde el teléfono; sin url: el sitio abre la app o dice que la descargue)
     | "historial" (grande: llega el historial) | "compacta" | "completa" (5 de 5: el sitio solo se despide si ese teléfono la vio
     incompleta). `siguiente`: el paso del botón, en el orden de SALTOS.

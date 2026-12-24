@@ -1,214 +1,448 @@
-"""Single source of the app logo (5 bars): PWA icons and native launcher icons.
+"""Single source of the app logo: a little runner waving (tealhead with a white headband and a face, white arm, yellow body).
 
-    python scripts/iconos_pwa.py                 # --variant web: PNGs in site/ (PWA)
-    python scripts/iconos_pwa.py --variant app   # Android adaptive icon + notification icon (+ gold ring)
+    python scripts/iconos_pwa.py                 # --variant web: PNGs, SVGs and favicon in site/ (PWA, header, loading screen)
+    python scripts/iconos_pwa.py --variant app   # Android adaptive icon, monochrome, notification and splash vectors
     python scripts/iconos_pwa.py --variant play  # Google Play graphics in apps/android/play/ (icon 512 + feature 1024x500)
     python scripts/iconos_pwa.py --variant ios   # iOS AppIcon (one opaque 1024x1024 PNG) + launch screen logo and color
 
-The `app` variant draws the logo at exactly the size Chrome gives the installed PWA: Chrome maps the maskable icon's
-80% safe zone onto the adaptive icon's 66/108 safe zone (WebappsIconUtils.MASKABLE_TO_ADAPTIVE_SCALING_FACTOR), so the
-maskable image spans CANVAS_DP * (66/108) / 0.8 = 82.5 dp of the 108 dp canvas. It only adds a thin gold ring
-at the very edge of the visible circle (token `oro` of diseno/tokens.json) in the full-color
-icon. The iOS AppIcon must also come from here (reuse BARRAS, MASK_SCALE and `RING_*`); never hand-draw it.
+The drawing is a list of layers (`scene`) in a 120 x 120 box; the head, headband and face use the proportions of `cabeza()` in
+site/corredor.js (eyes at +-0.3 r and 0.2 r below the centre, radius 0.105 r; smile +-0.24 r at 0.5 r curving to 0.74 r).
+Every output is drawn from those layers: PNG by the small rasterizer below (pure Python, no packages), SVG and Android vector
+drawables as text. Never hand-draw or hand-edit any generated icon.
+
+Two framings: the full tile (the 120 box is the whole icon: web "any", apple-touch, Play, iOS) and the fitted mark (the figure
+fits a circle that is a fraction of the canvas: maskable PWA icon 80 %, Android adaptive icon 66/108, splash, feature graphic).
+Below `SMALL_PX` pixels the face is simplified (bigger eyes, thicker smile) so it still reads at favicon size.
 """
 import json
+import re
 import struct
 import sys
 import zlib
 from pathlib import Path
 
-SITE = Path(__file__).resolve().parent.parent / "site"
-FONDO = (0x11, 0x1a, 0x24)   # --page
-BARRAS = [(6, 38, 16, (0x39, 0x87, 0xe5)), (17, 30, 24, (0x19, 0x9e, 0x70)), (28, 22, 32, (0x90, 0x85, 0xe9)),
-          (39, 15, 39, (0xe5, 0x63, 0x2f)), (50, 8, 46, (0xc0, 0x41, 0x7f))]   # x, y, alto, color (viewBox 64)
-
-
-ANDROID_RES = Path(__file__).resolve().parent.parent / "apps" / "android" / "app" / "src" / "main" / "res"
-MASKABLE_LOGO = .55       # logo viewBox (64) = 55% of icono-maskable-512.png (see MASKABLE below)
-CANVAS_DP = 108
-# Chromium WebappsIconUtils: MASKABLE_SAFE_ZONE_RATIO = 4/5, ADAPTIVE_SAFE_ZONE_RATIO = 66/108; the maskable image is
-# shrunk by their ratio inside the adaptive canvas. Same formula here, so the app logo equals the PWA's by construction.
-MASKABLE_IN_CANVAS = (66 / 108) / (4 / 5)   # = 0.764: fraction of the 108 dp canvas the maskable image occupies
-MASK_SCALE = MASKABLE_LOGO * MASKABLE_IN_CANVAS   # logo viewBox as a fraction of the canvas
-VISIBLE_DP = 72           # adaptive icon: 72 of 108 dp are visible (launcher mask)
-RING_W = 1.8              # dp
-RING_R = VISIBLE_DP / 2 - RING_W / 2   # dp: the ring's outer edge touches the visible circle (radius 36)
-PLAY_DIR = Path(__file__).resolve().parent.parent / "apps" / "android" / "play"
-PLAY_ICON_PX = 512
-IOS_ICONSET = Path(__file__).resolve().parent.parent / "apps" / "ios" / "AhiLaLlevas" / "Assets.xcassets" / "AppIcon.appiconset"
-IOS_ICON_PX = 1024
+ROOT = Path(__file__).resolve().parent.parent
+SITE = ROOT / "site"
+ANDROID_RES = ROOT / "apps" / "android" / "app" / "src" / "main" / "res"
+PLAY_DIR = ROOT / "apps" / "android" / "play"
+IOS_ICONSET = ROOT / "apps" / "ios" / "AhiLaLlevas" / "Assets.xcassets" / "AppIcon.appiconset"
 IOS_ASSETS = IOS_ICONSET.parent
-IOS_SPLASH_SCALE = 3              # launch logo: the Android ic_splash 108 dp canvas drawn at 3 px per point
-IOS_SPLASH_BG = "#111a24"         # same as Android `marca_fondo` (token page, dark): the launch screen is dark in both appearances
-PLAY_FEATURE_SIZE = (1024, 500)   # width, height
-PLAY_FEATURE_LOGO = .6            # logo viewBox as a fraction of the feature graphic's height
-# Play applies its own mask to the 512 icon, so the whole square plays the role of the launcher's visible circle
-# (VISIBLE_DP of CANVAS_DP); the logo and the ring keep their launcher proportions inside it.
-PLAY_ICON_LOGO = MASK_SCALE * CANVAS_DP / VISIBLE_DP
-PLAY_RING_R = 1 - RING_W / VISIBLE_DP     # ring centerline radius, as a fraction of half the icon width
-PLAY_RING_W = RING_W / VISIBLE_DP         # ring width, as a fraction of the icon width
 HEADER = "<!-- GENERATED by scripts/iconos_pwa.py; do not edit. -->"
+VARIANTS = ("web", "app", "play", "ios")
+
+BOX = 120                 # the drawing box
+TILE_RX = 27              # corner radius of the rounded tile, in box units
+SMALL_PX = 48             # below this many pixels the face is simplified
+BG = (0x14, 0x20, 0x2e)
+HEAD = (0x52, 0xcf, 0xc2)
+BODY = (0xf7, 0xb5, 0x38)
+WHITE = (0xff, 0xff, 0xff)
+CANVAS_DP = 108           # Android adaptive icon canvas
+SAFE_DP = 66              # Android adaptive icon safe zone (diameter)
+MASKABLE_SAFE = 0.8       # PWA maskable safe zone (diameter, fraction of the canvas)
+PLAY_ICON_PX = 512
+PLAY_FEATURE_SIZE = (1024, 500)   # width, height
+IOS_ICON_PX = 1024
+IOS_SPLASH_SCALE = 3              # launch logo: the 108 dp canvas drawn at 3 px per point
+IOS_SPLASH_BG = "#111a24"         # same as Android `marca_fondo`: the launch screen is dark in both appearances
+SPLASH_EDGE = (0x11, 0x1a, 0x24)  # halo colour of the splash logo = its background
 
 
-def gold():
-    tokens = json.loads((Path(__file__).resolve().parent.parent / "diseno" / "tokens.json").read_text())
-    for tok in tokens["color"]["tokens"]:
-        if tok.get("name") == "oro":
-            return tok["value"]["oscuro"]
-    raise SystemExit("token oro not found")
+def hexa(c):
+    return "#%02x%02x%02x" % tuple(c)
 
 
-def _paths(color_of):
-    """Rounded bars as Android path data (bottom at y = 54, like the PNG logo)."""
+# ---------- the drawing ----------
+
+def scene(detail="full", edge=BG):
+    """Layers of the logo, bottom to top. kind: path (stroke), disc (fill), ring (stroked circle). `part` groups layers for the
+    loading animation; `clip="head"` clips a layer to the head circle."""
+    small = detail == "small"
+    eye_r = 4.4 if small else 3.15
+    smile_w = 4.4 if small else 2.7
+    cx, cy, r = 66, 52, 30
+    band = "M%g %gQ%g %g %g %g" % (cx - r * .93, cy - r * .3, cx, cy - r * .75, cx + r * .93, cy - r * .3)
+    smile = "M%g %gQ%g %g %g %g" % (cx - r * .24, cy + r * .5, cx, cy + r * .98, cx + r * .24, cy + r * .5)
+    return [
+        dict(part="wave", kind="path", d="M38 48C30 44 24 48 16 44", w=7, color=WHITE),
+        dict(part="body", kind="path", d="M58 98L40 190", w=42, color=BODY),
+        dict(part="arm", kind="path", d="M70 100L90 110L101 93", w=17, color=edge),
+        dict(part="arm", kind="path", d="M70 100L90 110L101 93", w=9, color=WHITE),
+        dict(part="head", kind="disc", c=(cx, cy), r=r + 3.9, color=edge),
+        dict(part="head", kind="disc", c=(cx, cy), r=r, color=HEAD),
+        dict(part="band", kind="path", d=band, w=r * .22, color=WHITE, clip="head"),
+        dict(part="face", kind="disc", c=(cx - r * .3, cy + r * .2), r=eye_r, color=BG),
+        dict(part="face", kind="disc", c=(cx + r * .3, cy + r * .2), r=eye_r, color=BG),
+        dict(part="face", kind="path", d=smile, w=smile_w, color=BG),
+    ]
+
+
+def mono_scene(with_body=True):
+    """One-colour silhouette (themed launcher icon, notification): head as a ring, bolder face, no halos."""
+    cx, cy, r = 66, 52, 30
+    layers = [
+        dict(part="wave", kind="path", d="M38 48C30 44 24 48 16 44", w=8, color=WHITE),
+        dict(part="head", kind="ring", c=(cx, cy), r=r - 2, w=8, color=WHITE),
+        dict(part="band", kind="path", d="M%g %gQ%g %g %g %g" % (cx - r * .93, cy - r * .3, cx, cy - r * .75, cx + r * .93, cy - r * .3),
+             w=7.5, color=WHITE, clip="head"),
+        dict(part="face", kind="disc", c=(cx - r * .3, cy + r * .2), r=4.4, color=WHITE),
+        dict(part="face", kind="disc", c=(cx + r * .3, cy + r * .2), r=4.4, color=WHITE),
+        dict(part="face", kind="path", d="M%g %gQ%g %g %g %g" % (cx - r * .24, cy + r * .5, cx, cy + r * .98, cx + r * .24, cy + r * .5),
+             w=4.4, color=WHITE),
+    ]
+    if with_body:
+        layers.insert(1, dict(part="body", kind="path", d="M58 98L40 190", w=42, color=WHITE))
+        layers.insert(2, dict(part="arm", kind="path", d="M70 100L90 110L101 93", w=9, color=WHITE))
+    return layers
+
+
+def _content_discs(layers):
+    """(x, y, radius) discs that bound what must stay visible: everything but the body, which runs off the icon."""
     out = []
-    for x, y, h, col in BARRAS:
-        top = 54 - h
-        out.append('        <path android:fillColor="%s" android:pathData="M%d,%da4,4 0 0 1 8,0v%da4,4 0 0 1 -8,0z"/>'
-                   % (color_of(col), x, top + 4, h - 8))
-    return "\n".join(out)
-
-
-def android_files(ring=True):
-    """{relative path: text} of the Android launcher and notification icons."""
-    s = CANVAS_DP * MASK_SCALE / 64
-    t = 54 - 32 * s
-    hexa = lambda c: "#%02x%02x%02x" % c   # noqa: E731
-    head = '<?xml version="1.0" encoding="utf-8"?>\n' + HEADER + '\n'
-    vec = ('<vector xmlns:android="http://schemas.android.com/apk/res/android"\n'
-           '    android:width="%ddp" android:height="%ddp"\n    android:viewportWidth="%d" android:viewportHeight="%d">\n')
-    grp = '    <group android:translateX="%.3f" android:translateY="%.3f" android:scaleX="%.5f" android:scaleY="%.5f">\n%s\n    </group>\n'
-    ring_xml = ""
-    if ring:
-        r = RING_R
-        ring_xml = ('    <path android:strokeColor="%s" android:strokeWidth="%s" android:fillColor="#00000000"\n'
-                    '        android:pathData="M%g,54m-%g,0a%g,%g 0 1,0 %g,0a%g,%g 0 1,0 -%g,0"/>\n'
-                    % (gold(), RING_W, 54, r, r, r, 2 * r, r, r, 2 * r))
-    fg = head + vec % (108, 108, 108, 108) + grp % (t, t, s, s, _paths(hexa)) + ring_xml + "</vector>\n"
-    mono = head + vec % (108, 108, 108, 108) + grp % (t, t, s, s, _paths(lambda c: "#000000")) + "</vector>\n"
-    notif = head + vec % (24, 24, 64, 64)
-    notif += '    <group android:translateX="0" android:translateY="1">\n%s\n    </group>\n</vector>\n' % _paths(lambda c: "#FFFFFF")
-    return {"drawable/ic_launcher_foreground.xml": fg, "drawable/ic_launcher_monochrome.xml": mono,
-            "drawable/ic_notif.xml": notif}
-
-
-def dentro(px, py, x, y, w, h, r):
-    cx = min(max(px, x + r), x + w - r)
-    cy = min(max(py, y + r), y + h - r)
-    return (px - cx) ** 2 + (py - cy) ** 2 <= r * r
-
-
-def pintar(tam, escala, ancho=None, anillo=None):
-    """escala: fracción del alto que ocupa el logo (maskable usa menos). ancho: lienzo más ancho que alto (logo centrado).
-    anillo: (radio, grosor, color) como fracción del ancho/2 y del ancho; solo para lienzos cuadrados."""
-    ss = 3
-    ancho = ancho or tam
-    n = tam * ss
-    lado = 64 / escala
-    off = (lado - 64) / 2
-    sobra = (ancho - tam) / 2   # píxeles de margen a cada lado del cuadrado central
-    filas = []
-    for j in range(tam):
-        fila = bytearray()
-        for i in range(ancho):
-            acc = [0, 0, 0]
-            for sj in range(ss):
-                for si in range(ss):
-                    px = ((i - sobra) * ss + si + .5) / n * lado - off
-                    py = (j * ss + sj + .5) / n * lado - off
-                    c = FONDO
-                    if anillo:
-                        r, g, col = anillo
-                        d = ((px - 32) ** 2 + (py - 32) ** 2) ** .5 / (lado / 2)   # distance as a fraction of half the canvas
-                        if abs(d - r) <= g:
-                            c = col
-                    for x, y, h, col in BARRAS:
-                        if dentro(px, py, x, y, 8, h, 4):
-                            c = col
-                    for k in range(3):
-                        acc[k] += c[k]
-            fila += bytes(v // (ss * ss) for v in acc)
-        filas.append(b"\x00" + bytes(fila))
-    return filas
-
-
-def silueta(tam, escala):
-    """Ícono chico de la barra de notificaciones: Android usa solo la transparencia, así que van las barras en blanco sin fondo."""
-    ss = 4
-    lado = 52 / escala   # las barras miden 52 de ancho, centradas en (32, 31)
-    filas = []
-    for j in range(tam):
-        fila = bytearray()
-        for i in range(tam):
-            n = 0
-            for sj in range(ss):
-                for si in range(ss):
-                    px = (i * ss + si + .5) / (tam * ss) * lado + 32 - lado / 2
-                    py = (j * ss + sj + .5) / (tam * ss) * lado + 31 - lado / 2
-                    n += any(dentro(px, py, x, y, 8, h, 4) for x, y, h, _ in BARRAS)
-            fila += bytes((255, 255, 255, n * 255 // (ss * ss)))
-        filas.append(b"\x00" + bytes(fila))
-    return filas
-
-
-def con_alfa(filas):
-    """RGB rows -> fully opaque RGBA rows (Play wants a 32-bit icon)."""
-    out = []
-    for f in filas:
-        px = f[1:]
-        rgba = bytearray()
-        for k in range(0, len(px), 3):
-            rgba += px[k:k + 3] + b"\xff"
-        out.append(b"\x00" + bytes(rgba))
+    for layer in layers:
+        if layer["part"] == "body":
+            continue
+        if layer["kind"] in ("disc", "ring"):
+            out.append((*layer["c"], layer["r"] + (layer.get("w", 0) / 2 if layer["kind"] == "ring" else 0)))
+        else:
+            out += [(x, y, layer["w"] / 2) for x, y in flatten(layer["d"])]
     return out
+
+
+def content_circle(layers):
+    """(cx, cy, R): centre of the content's bounding box and the radius that holds all of it."""
+    discs = _content_discs(layers)
+    x0, x1 = min(x - r for x, y, r in discs), max(x + r for x, y, r in discs)
+    y0, y1 = min(y - r for x, y, r in discs), max(y + r for x, y, r in discs)
+    cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+    return cx, cy, max(((x - cx) ** 2 + (y - cy) ** 2) ** .5 + r for x, y, r in discs)
+
+
+def fit(layers, width, height, diameter):
+    """(scale, ox, oy): the content centred on the canvas, inside a circle of `diameter` x the short side."""
+    cx, cy, radius = content_circle(layers)
+    s = diameter * min(width, height) / (2 * radius)
+    return s, width / 2 - cx * s, height / 2 - cy * s
+
+
+# ---------- paths ----------
+
+def flatten(d, steps=14):
+    """Points of an absolute M/L/Q/C path (only what `scene` uses)."""
+    tokens = re.findall(r"[MLQC]|-?\d+(?:\.\d+)?", d)
+    pts, cmd, i = [], None, 0
+    while i < len(tokens):
+        if tokens[i] in "MLQC":
+            cmd = tokens[i]
+            i += 1
+            continue
+        n = {"M": 2, "L": 2, "Q": 4, "C": 6}[cmd]
+        v = [float(t) for t in tokens[i:i + n]]
+        i += n
+        if cmd in "ML":
+            pts.append((v[0], v[1]))
+            continue
+        p0 = pts[-1]
+        ctrl = [p0] + [(v[k], v[k + 1]) for k in range(0, n, 2)]
+        for step in range(1, steps + 1):
+            t = step / steps
+            pts.append(_bezier(ctrl, t))
+    return pts
+
+
+def _bezier(ctrl, t):
+    while len(ctrl) > 1:
+        ctrl = [((1 - t) * a[0] + t * b[0], (1 - t) * a[1] + t * b[1]) for a, b in zip(ctrl, ctrl[1:])]
+    return ctrl[0]
+
+
+# ---------- raster ----------
+
+def _cover(sd):
+    return 0.0 if sd >= .5 else 1.0 if sd <= -.5 else .5 - sd
+
+
+def render(layers, width, height, s, ox, oy, bg=None, corner=0.0):
+    """Premultiplied float RGBA planes of the scene drawn at scale `s` with offset (ox, oy); `bg` fills the canvas
+    (rounded by `corner` pixels). Anti-aliased with analytic edge coverage."""
+    n = width * height
+    red, green, blue, alpha = [0.0] * n, [0.0] * n, [0.0] * n, [0.0] * n
+
+    def put(idx, color, a):
+        k = 1 - a
+        red[idx] = color[0] * a + red[idx] * k
+        green[idx] = color[1] * a + green[idx] * k
+        blue[idx] = color[2] * a + blue[idx] * k
+        alpha[idx] = a + alpha[idx] * k
+
+    if bg is not None:
+        for j in range(height):
+            for i in range(width):
+                a = 1.0
+                if corner:
+                    qx, qy = abs(i + .5 - width / 2) - (width / 2 - corner), abs(j + .5 - height / 2) - (height / 2 - corner)
+                    sd = (max(qx, 0) ** 2 + max(qy, 0) ** 2) ** .5 + min(max(qx, qy), 0) - corner
+                    a = _cover(sd)
+                if a:
+                    put(j * width + i, bg, a)
+    for layer in layers:
+        _draw(layer, width, height, s, ox, oy, put)
+    return red, green, blue, alpha
+
+
+def _draw(layer, width, height, s, ox, oy, put):
+    color = layer["color"]
+    kind = layer["kind"]
+    clip = None
+    if layer.get("clip") == "head":
+        head = HEAD_LAYER[0]
+        clip = (head["c"][0] * s + ox, head["c"][1] * s + oy, head["r"] * s)
+    if kind == "path":
+        pts = [(x * s + ox, y * s + oy) for x, y in flatten(layer["d"])]
+        half = layer["w"] * s / 2
+        pad = half + 1.5
+        segs = [(a[0], a[1], b[0] - a[0], b[1] - a[1]) for a, b in zip(pts, pts[1:])]
+        segs = [(ax, ay, dx, dy, 1 / (dx * dx + dy * dy) if dx or dy else 0) for ax, ay, dx, dy in segs]
+        xs, ys = [p[0] for p in pts], [p[1] for p in pts]
+        box = (min(xs) - pad, max(xs) + pad, min(ys) - pad, max(ys) + pad)
+
+        def sd_at(px, py):
+            best = 1e18
+            for ax, ay, dx, dy, inv in segs:
+                t = ((px - ax) * dx + (py - ay) * dy) * inv
+                t = 0 if t < 0 else 1 if t > 1 else t
+                ex, ey = px - ax - t * dx, py - ay - t * dy
+                d2 = ex * ex + ey * ey
+                if d2 < best:
+                    best = d2
+            return best ** .5 - half
+    else:
+        cx, cy = layer["c"][0] * s + ox, layer["c"][1] * s + oy
+        rad = layer["r"] * s
+        half = layer.get("w", 0) * s / 2
+        pad = rad + half + 1.5
+        box = (cx - pad, cx + pad, cy - pad, cy + pad)
+        if kind == "disc":
+            def sd_at(px, py):
+                return ((px - cx) ** 2 + (py - cy) ** 2) ** .5 - rad
+        else:
+            def sd_at(px, py):
+                return abs(((px - cx) ** 2 + (py - cy) ** 2) ** .5 - rad) - half
+    i0, i1 = max(0, int(box[0])), min(width, int(box[1]) + 1)
+    j0, j1 = max(0, int(box[2])), min(height, int(box[3]) + 1)
+    for j in range(j0, j1):
+        py = j + .5
+        for i in range(i0, i1):
+            px = i + .5
+            a = _cover(sd_at(px, py))
+            if a and clip:
+                a *= _cover(((px - clip[0]) ** 2 + (py - clip[1]) ** 2) ** .5 - clip[2])
+            if a:
+                put(j * width + i, color, a)
+
+
+HEAD_LAYER = [dict(c=(66, 52), r=30)]   # the circle `clip="head"` refers to (same numbers as in `scene`)
+
+
+def rows(planes, width, height, alpha):
+    """PNG scanlines from the premultiplied planes: RGBA when `alpha`, else RGB (the image must be opaque)."""
+    red, green, blue, a = planes
+    out = []
+    for j in range(height):
+        line = bytearray([0])
+        for i in range(width):
+            k = j * width + i
+            av = a[k]
+            if alpha:
+                inv = 1 / av if av else 0
+                line += bytes((min(255, round(red[k] * inv)), min(255, round(green[k] * inv)), min(255, round(blue[k] * inv)),
+                               min(255, round(av * 255))))
+            else:
+                line += bytes((min(255, round(red[k])), min(255, round(green[k])), min(255, round(blue[k]))))
+        out.append(bytes(line))
+    return out
+
+
+def png(height, filas, tipo_color=2, ancho=None):
+    """tipo_color: 2 = RGB, 6 = RGBA. height = alto; ancho = height si no se da."""
+    def trozo(t, d):
+        return struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d))
+    datos = zlib.compress(b"".join(filas), 9)
+    ihdr = struct.pack(">IIBBBBB", ancho or height, height, 8, tipo_color, 0, 0, 0)
+    return b"\x89PNG\r\n\x1a\n" + trozo(b"IHDR", ihdr) + trozo(b"IDAT", datos) + trozo(b"IEND", b"")
+
+
+def detail_for(px):
+    return "small" if px < SMALL_PX else "full"
+
+
+def tile_png(px, rounded=True, alpha=None):
+    """The full tile at `px` square. `rounded`: transparent corners (web "any" icon); otherwise full bleed (the OS masks it)."""
+    layers = scene(detail_for(px))
+    s = px / BOX
+    alpha = rounded if alpha is None else alpha
+    planes = render(layers, px, px, s, 0, 0, bg=BG, corner=TILE_RX * s if rounded else 0)
+    return png(px, rows(planes, px, px, alpha), 6 if alpha else 2)
+
+
+def fitted_png(px, diameter, alpha=False, width=None):
+    """The fitted mark on a full-bleed background (width x px)."""
+    width = width or px
+    layers = scene(detail_for(px * diameter))
+    s, ox, oy = fit(layers, width, px, diameter)
+    planes = render(layers, width, px, s, ox, oy, bg=BG)
+    return png(px, rows(planes, width, px, alpha), 6 if alpha else 2, ancho=width)
+
+
+def silhouette_png(px):
+    """Small notification icon: white on transparent (Android only uses the alpha channel)."""
+    layers = mono_scene(with_body=False)
+    s, ox, oy = fit(layers, px, px, .9)
+    return png(px, rows(render(layers, px, px, s, ox, oy), px, px, True), 6)
+
+
+# ---------- SVG ----------
+
+def _el(layer, clip_id):
+    color = hexa(layer["color"])
+    clip = ' clip-path="url(#%s)"' % clip_id if layer.get("clip") else ""
+    kind = layer["kind"]
+    if kind == "disc":
+        return '<circle cx="%g" cy="%g" r="%g" fill="%s"/>' % (*layer["c"], layer["r"], color)
+    if kind == "ring":
+        return '<circle cx="%g" cy="%g" r="%g" fill="none" stroke="%s" stroke-width="%g"/>' % (*layer["c"], layer["r"], color, layer["w"])
+    extra = ' pathLength="1"' if layer["part"] == "band" else ""
+    return ('<path d="%s" fill="none" stroke="%s" stroke-width="%g" stroke-linecap="round" stroke-linejoin="round"%s%s/>'
+            % (layer["d"], color, layer["w"], extra, clip))
+
+
+# The loading animation (only in logo-carga.svg): head pops in, the headband is drawn, the face fades in, the arm waves
+# now and then. Final state = the static logo, so reduced motion simply turns the animation off.
+ANIMATION = """<style>
+.p-head{transform-box:fill-box;transform-origin:center;animation:ahi-head .4s cubic-bezier(.3,1.4,.5,1) backwards}
+.p-band path{stroke-dasharray:1;animation:ahi-band .3s .35s ease-out backwards}
+.p-face{animation:ahi-face .25s .65s backwards}
+.p-wave{transform-origin:38px 48px;animation:ahi-wave 3.6s 1.1s infinite}
+@keyframes ahi-head{from{opacity:0;transform:scale(.4)}}
+@keyframes ahi-band{from{stroke-dashoffset:1}}
+@keyframes ahi-face{from{opacity:0}}
+@keyframes ahi-wave{0%,30%,100%{transform:rotate(0)}6%{transform:rotate(-24deg)}12%{transform:rotate(14deg)}18%{transform:rotate(-16deg)}24%{transform:rotate(8deg)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>"""
+
+
+def svg_markup(detail="full", animated=False):
+    """The tile as a standalone SVG (box 120, rounded corners)."""
+    out = ['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d" width="%d" height="%d">' % (BOX, BOX, BOX, BOX)]
+    if animated:
+        out.append(ANIMATION)
+    out.append('<clipPath id="tile"><rect width="%d" height="%d" rx="%d"/></clipPath>' % (BOX, BOX, TILE_RX))
+    out.append('<clipPath id="head"><circle cx="66" cy="52" r="30"/></clipPath>')
+    out.append('<g clip-path="url(#tile)"><rect width="%d" height="%d" fill="%s"/>' % (BOX, BOX, hexa(BG)))
+    group = None
+    for layer in scene(detail):
+        if layer["part"] != group:
+            if group:
+                out.append("</g>")
+            group = layer["part"]
+            out.append('<g class="p-%s">' % group)
+        out.append(_el(layer, "head"))
+    out.append("</g></g></svg>")
+    return "\n".join(out) + "\n"
+
+
+# ---------- Android vector drawables ----------
+
+def _vector_paths(layers, color_of, indent="        "):
+    lines = []
+    for layer in layers:
+        color = color_of(layer["color"])
+        kind = layer["kind"]
+        if kind in ("disc", "ring"):
+            (cx, cy), r = layer["c"], layer["r"]
+            d = "M%g,%gm-%g,0a%g,%g 0 1,0 %g,0a%g,%g 0 1,0 -%g,0" % (cx, cy, r, r, r, 2 * r, r, r, 2 * r)
+            if kind == "disc":
+                node = '<path android:fillColor="%s" android:pathData="%s"/>' % (color, d)
+            else:
+                node = ('<path android:strokeColor="%s" android:strokeWidth="%g" android:fillColor="#00000000" android:pathData="%s"/>'
+                        % (color, layer["w"], d))
+        else:
+            d = layer["d"]
+            node = ('<path android:strokeColor="%s" android:strokeWidth="%g" android:strokeLineCap="round" '
+                    'android:strokeLineJoin="round" android:pathData="%s"/>' % (color, layer["w"], d))
+        if layer.get("clip"):
+            head = HEAD_LAYER[0]
+            (cx, cy), r = head["c"], head["r"]
+            clip = "M%g,%gm-%g,0a%g,%g 0 1,0 %g,0a%g,%g 0 1,0 -%g,0" % (cx, cy, r, r, r, 2 * r, r, r, 2 * r)
+            lines.append('%s<group><clip-path android:pathData="%s"/>%s</group>' % (indent, clip, node))
+        else:
+            lines.append(indent + node)
+    return "\n".join(lines)
+
+
+def _vector(width_dp, viewport, body):
+    return ('<?xml version="1.0" encoding="utf-8"?>\n' + HEADER + '\n'
+            '<vector xmlns:android="http://schemas.android.com/apk/res/android"\n'
+            '    android:width="%ddp" android:height="%ddp"\n    android:viewportWidth="%d" android:viewportHeight="%d">\n%s</vector>\n'
+            % (width_dp, width_dp, viewport, viewport, body))
+
+
+def _group(layers, s, ox, oy, color_of):
+    return ('    <group android:translateX="%.3f" android:translateY="%.3f" android:scaleX="%.5f" android:scaleY="%.5f">\n%s\n    </group>\n'
+            % (ox, oy, s, s, _vector_paths(layers, color_of)))
+
+
+def android_files():
+    """{relative path: text} of the Android launcher, monochrome, notification and splash vectors."""
+    ident = hexa
+    full = scene("full", edge=BG)
+    s, ox, oy = fit(full, CANVAS_DP, CANVAS_DP, SAFE_DP / CANVAS_DP)
+    backdrop = '    <path android:fillColor="%s" android:pathData="M0,0h108v108h-108z"/>\n' % hexa(BG)
+    foreground = _vector(108, 108, backdrop + _group(full, s, ox, oy, ident))
+    mono = mono_scene()
+    ms, mox, moy = fit(mono, CANVAS_DP, CANVAS_DP, SAFE_DP / CANVAS_DP)
+    monochrome = _vector(108, 108, _group(mono, ms, mox, moy, lambda c: "#000000"))
+    notif_layers = mono_scene(with_body=False)
+    ns, nox, noy = fit(notif_layers, 24, 24, .9)
+    notif = _vector(24, 24, _group(notif_layers, ns, nox, noy, lambda c: "#FFFFFF"))
+    splash_layers = scene("full", edge=SPLASH_EDGE)
+    ss, sox, soy = fit(splash_layers, CANVAS_DP, CANVAS_DP, SAFE_DP / CANVAS_DP)
+    splash = _vector(108, 108, _group(splash_layers, ss, sox, soy, ident))
+    return {"drawable/ic_launcher_foreground.xml": foreground, "drawable/ic_launcher_monochrome.xml": monochrome,
+            "drawable/ic_notif.xml": notif, "drawable/ic_splash.xml": splash}
+
+
+# ---------- files per variant ----------
+
+def web_files():
+    """{file name in site/: bytes}: PWA icons, favicon, the notification silhouette and the SVG logos."""
+    files = {"icono-192.png": tile_png(192), "icono-512.png": tile_png(512),
+             "icono-maskable-512.png": fitted_png(512, MASKABLE_SAFE), "apple-touch-icon.png": tile_png(180, rounded=False),
+             "icono-aviso.png": silhouette_png(96), "favicon-32.png": tile_png(32),
+             "logo.svg": svg_markup().encode(), "logo-carga.svg": svg_markup(animated=True).encode(),
+             "favicon.svg": svg_markup("small").encode()}
+    return files
 
 
 def play_files():
     """{file name: PNG bytes} of the Google Play graphics (opaque; Play masks the icon itself)."""
-    ring = (PLAY_RING_R, PLAY_RING_W / 2, tuple(int(gold()[i:i + 2], 16) for i in (1, 3, 5)))
-    icon = png(PLAY_ICON_PX, con_alfa(pintar(PLAY_ICON_PX, PLAY_ICON_LOGO, anillo=ring)), 6)
     w, h = PLAY_FEATURE_SIZE
-    return {"icon-512.png": icon, "feature-1024x500.png": png(h, pintar(h, PLAY_FEATURE_LOGO, ancho=w), 2, ancho=w)}
+    return {"icon-512.png": tile_png(PLAY_ICON_PX, rounded=False, alpha=True),
+            "feature-1024x500.png": fitted_png(h, .8, width=w)}
 
 
 def ios_files():
-    """{file name: bytes} of the iOS AppIcon set: one opaque 1024 RGB PNG (iOS applies the mask) with the Play icon's geometry."""
-    ring = (PLAY_RING_R, PLAY_RING_W / 2, tuple(int(gold()[i:i + 2], 16) for i in (1, 3, 5)))
-    icon = png(IOS_ICON_PX, pintar(IOS_ICON_PX, PLAY_ICON_LOGO, anillo=ring), 2)
+    """{file name: bytes} of the iOS AppIcon set: one opaque 1024 RGB PNG (iOS applies the mask)."""
     contents = {"images": [{"filename": "AppIcon.png", "idiom": "universal", "platform": "ios", "size": "1024x1024"}],
                 "info": {"author": "xcode", "version": 1}}
-    return {"AppIcon.png": icon, "Contents.json": json.dumps(contents, indent=2) + "\n"}
-
-
-def splash_rows(tam):
-    """Transparent RGBA rows of the launch logo: the 5 bars at the same place as Android's ic_splash (group offset 22, 23 of a 108 canvas)."""
-    ss = 4
-    filas = []
-    for j in range(tam):
-        fila = bytearray()
-        for i in range(tam):
-            acc = [0, 0, 0, 0]
-            for sj in range(ss):
-                for si in range(ss):
-                    px = (i * ss + si + .5) / (tam * ss) * 108 - 22
-                    py = (j * ss + sj + .5) / (tam * ss) * 108 - 23
-                    for x, y, h, col in BARRAS:
-                        if dentro(px, py, x, y, 8, h, 4):
-                            acc[0] += col[0]; acc[1] += col[1]; acc[2] += col[2]; acc[3] += 255
-                            break
-            n = ss * ss
-            a = acc[3] // n
-            # premultiplied sums -> straight color of the covered samples
-            cov = acc[3] // 255
-            rgb = [acc[k] // cov if cov else 0 for k in range(3)]
-            fila += bytes((*rgb, a))
-        filas.append(b"\x00" + bytes(fila))
-    return filas
+    return {"AppIcon.png": tile_png(IOS_ICON_PX, rounded=False, alpha=False), "Contents.json": json.dumps(contents, indent=2) + "\n"}
 
 
 def ios_launch_files():
     """{path relative to Assets.xcassets: bytes/text}: LaunchLogo (transparent PNG) and LaunchBackground (same color in both appearances)."""
-    tam = 108 * IOS_SPLASH_SCALE
+    px = CANVAS_DP * IOS_SPLASH_SCALE
     comp = [round(int(IOS_SPLASH_BG[i:i + 2], 16) / 255, 3) for i in (1, 3, 5)]
+
     def color(extra):
         return {"idiom": "universal", **extra, "color": {"color-space": "srgb", "components": {
             "red": str(comp[0]), "green": str(comp[1]), "blue": str(comp[2]), "alpha": "1.000"}}}
@@ -216,45 +450,32 @@ def ios_launch_files():
           "info": {"author": "xcode", "version": 1}}
     logo = {"images": [{"filename": "LaunchLogo.png", "idiom": "universal", "scale": f"{IOS_SPLASH_SCALE}x"}],
             "info": {"author": "xcode", "version": 1}}
-    return {"LaunchLogo.imageset/LaunchLogo.png": png(tam, splash_rows(tam), 6),
+    layers = scene("full", edge=SPLASH_EDGE)
+    s, ox, oy = fit(layers, px, px, SAFE_DP / CANVAS_DP)
+    image = png(px, rows(render(layers, px, px, s, ox, oy), px, px, True), 6)
+    return {"LaunchLogo.imageset/LaunchLogo.png": image,
             "LaunchLogo.imageset/Contents.json": json.dumps(logo, indent=2) + "\n",
             "LaunchBackground.colorset/Contents.json": json.dumps(bg, indent=2) + "\n"}
 
 
-def png(tam, filas, tipo_color=2, ancho=None):
-    """tipo_color: 2 = RGB, 6 = RGBA. tam = alto; ancho = tam si no se da."""
-    def trozo(t, d):
-        return struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d))
-    datos = zlib.compress(b"".join(filas), 9)
-    return b"\x89PNG\r\n\x1a\n" + trozo(b"IHDR", struct.pack(">IIBBBBB", ancho or tam, tam, 8, tipo_color, 0, 0, 0)) + trozo(b"IDAT", datos) + trozo(b"IEND", b"")
+def _write(folder, files):
+    for name, data in files.items():
+        dest = folder / name
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_bytes(data if isinstance(data, bytes) else data.encode())
+        print("escrito", name, file=sys.stderr)
 
 
 if __name__ == "__main__":
-    if "--variant" in sys.argv and sys.argv[sys.argv.index("--variant") + 1] == "app":
-        for rel, text in android_files().items():
-            (ANDROID_RES / rel).write_text(text)
-            print("escrito", rel, file=sys.stderr)
-        raise SystemExit(0)
-    if "--variant" in sys.argv and sys.argv[sys.argv.index("--variant") + 1] == "ios":
-        IOS_ICONSET.mkdir(parents=True, exist_ok=True)
-        for nombre, datos in ios_files().items():
-            (IOS_ICONSET / nombre).write_bytes(datos if isinstance(datos, bytes) else datos.encode())
-            print("escrito", nombre, file=sys.stderr)
-        for rel, datos in ios_launch_files().items():
-            dest = IOS_ASSETS / rel
-            dest.parent.mkdir(parents=True, exist_ok=True)
-            dest.write_bytes(datos if isinstance(datos, bytes) else datos.encode())
-            print("escrito", rel, file=sys.stderr)
-        raise SystemExit(0)
-    if "--variant" in sys.argv and sys.argv[sys.argv.index("--variant") + 1] == "play":
-        PLAY_DIR.mkdir(exist_ok=True)
-        for nombre, datos in play_files().items():
-            (PLAY_DIR / nombre).write_bytes(datos)
-            print("escrito", nombre, file=sys.stderr)
-        raise SystemExit(0)
-    for nombre, tam, esc in [("icono-192.png", 192, .8), ("icono-512.png", 512, .8),
-                             ("icono-maskable-512.png", 512, MASKABLE_LOGO), ("apple-touch-icon.png", 180, .8)]:
-        (SITE / nombre).write_bytes(png(tam, pintar(tam, esc)))
-        print("escrito", nombre, file=sys.stderr)
-    (SITE / "icono-aviso.png").write_bytes(png(96, silueta(96, .92), 6))
-    print("escrito icono-aviso.png", file=sys.stderr)
+    variant = sys.argv[sys.argv.index("--variant") + 1] if "--variant" in sys.argv else "web"
+    if variant not in VARIANTS:
+        raise SystemExit("variant must be one of: " + ", ".join(VARIANTS))
+    if variant == "web":
+        _write(SITE, web_files())
+    elif variant == "app":
+        _write(ANDROID_RES, android_files())
+    elif variant == "play":
+        _write(PLAY_DIR, play_files())
+    else:
+        _write(IOS_ICONSET, ios_files())
+        _write(IOS_ASSETS, ios_launch_files())

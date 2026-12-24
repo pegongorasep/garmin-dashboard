@@ -14,8 +14,7 @@ a:focus-visible, summary:focus-visible, .tabla-scroll:focus-visible, .zbar div:f
 
 /* Logo */
 .marca { display: inline-flex; align-items: center; gap: 8px; }
-.marca svg { width: 30px; height: 30px; flex: none; overflow: visible; }
-.marca rect { transform-box: fill-box; transform-origin: 50% 100%; }   /* brincan desde su base (semana completa) */
+.marca img { width: 30px; height: 30px; flex: none; display: block; }
 .marca .nombre { font: 600 19px/1 var(--font-sans); letter-spacing: -.01em; white-space: nowrap; }
 
 /* Tarjeta */
@@ -145,17 +144,14 @@ button.dia:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px;
 .tabs a[aria-current="page"] { color: var(--ink); }
 .tabs a[aria-current="page"] svg { background: var(--accent-bg); color: var(--accent); }
 
-/* Cargando: el logo se arma */
+/* Cargando: el monito aparece y saluda (logo-carga.svg trae su animación y respeta prefers-reduced-motion) */
 .cargando { display: grid; place-items: center; gap: 12px; min-height: 200px; }
 .cargando.pagina { animation: ahi-pantalla-aparece .3s .3s backwards; position: fixed; align-content: center; inset: 0; min-height: 100dvh; padding-block: env(safe-area-inset-top, 0px) env(safe-area-inset-bottom, 0px); pointer-events: none; }   /* carga de página completa: al centro exacto de la pantalla, sin hacer scroll */
-.cargando svg { width: 96px; height: 96px; overflow: visible; }
-.cargando rect { transform-box: fill-box; transform-origin: 50% 100%; animation: ahi-sube 2.6s cubic-bezier(.3, 1.4, .5, 1) infinite; }
-.cargando rect:nth-child(2) { animation-delay: .1s; } .cargando rect:nth-child(3) { animation-delay: .2s; }
-.cargando rect:nth-child(4) { animation-delay: .3s; } .cargando rect:nth-child(5) { animation-delay: .4s; }
+.cargando img { width: 96px; height: 96px; display: block; }   /* tamaño fijo: nada salta */
 .cargando .frase { font: 600 13.5px/19px var(--font-sans); min-height: 19px; }
-@keyframes ahi-sube { 0% { transform: scaleY(0) } 14% { transform: scaleY(1) } 72% { transform: scaleY(1) } 86%, 100% { transform: scaleY(0) } }
+@keyframes ahi-sube { 0% { transform: scaleY(0) } 14% { transform: scaleY(1) } 72% { transform: scaleY(1) } 86%, 100% { transform: scaleY(0) } }   /* barras de los primeros pasos */
 @keyframes ahi-pantalla-aparece { from { opacity: 0 } }   /* con retraso de .3 s: en una carga rápida el logo no llega a verse */
-@media (prefers-reduced-motion: reduce) { .cargando rect { animation: none; } .cargando.pagina { animation-duration: .001s; } }   /* mismo retraso, sin transición */
+@media (prefers-reduced-motion: reduce) { .cargando.pagina { animation-duration: .001s; } }   /* mismo retraso, sin transición */
 /* Carga inicial del sitio: hasta que la app está pintada solo se ve #carga (los diálogos no se esconden) */
 body.cargando-app > :not(#carga):not(dialog) { visibility: hidden; }
 body.cargando-app > :not(#carga):not(dialog) * { visibility: hidden !important; }
@@ -284,7 +280,7 @@ body.cargando-app > :not(#carga):not(dialog) * { visibility: hidden !important; 
 .encabezado { display: grid; gap: 2px; padding: var(--space-8) 0 var(--space-4); }
 .encabezado-fila { display: flex; align-items: center; gap: var(--space-4); }
 .encabezado .marca { flex: 1; min-width: 0; }
-.encabezado .marca svg { width: 26px; height: 26px; }
+.encabezado .marca img { width: 26px; height: 26px; }
 .encabezado .marca .nombre { font-size: 17px; }
 .encabezado .act { font-size: 12.5px; color: var(--muted); padding-left: 34px; }
 .encabezado .act a { color: var(--accent); }
@@ -509,7 +505,7 @@ body.cargando-app > :not(#carga):not(dialog) * { visibility: hidden !important; 
 @keyframes ahi-late { 50% { opacity: .35; } }
 @keyframes ahi-barra { from { transform: scaleY(0); } }
 
-/* PrimerosPasos: las 5 barras del logo. Grande (falta Garmin o llega el historial) y compacta de altura fija (45 + 44 px) */
+/* PrimerosPasos: las 5 barras de avance. Grande (falta Garmin o llega el historial) y compacta de altura fija (45 + 44 px) */
 .pi-barras { display: block; width: 77px; height: 72px; overflow: visible; }
 .pi-barras g, .pi-barras rect { transform-box: fill-box; transform-origin: 50% 100%; }
 .pi-barras g:nth-child(2) { --r: .1s; } .pi-barras g:nth-child(3) { --r: .2s; } .pi-barras g:nth-child(4) { --r: .3s; } .pi-barras g:nth-child(5) { --r: .4s; }
@@ -576,7 +572,7 @@ body.cargando-app > :not(#carga):not(dialog) * { visibility: hidden !important; 
 
 /* ErrorCarga: la pantalla de carga cuando data.json no llega */
 .error-carga { display: grid; justify-items: center; text-align: center; gap: var(--space-10); padding: var(--space-24) var(--space-12); }
-.error-carga svg.logo-quieto { width: 64px; height: 64px; opacity: .45; }
+.error-carga img.logo-quieto { width: 64px; height: 64px; opacity: .45; }
 .error-carga .ec-t { font: 600 15px/20px var(--font-sans); }
 .error-carga .ec-x { font-size: 13px; line-height: 18px; color: var(--ink-2); max-width: 24em; }
 .error-carga details { font-size: 12px; color: var(--muted); }
