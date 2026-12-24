@@ -126,6 +126,9 @@ const borradoresChico = {};   // {grupoId: texto}: lo que se está escribiendo e
 let focoChico = null;         // el grupo cuya caja tenía el foco
 const expandidoChico = {};    // {grupoId: true}: qué chats chiquitos están expandidos (en memoria, para que un repintado los deje igual)
 const MAX_CHICO = 20;
+const pendientesChico = {};   // {grupoId: [message in flight]}: kept across repaints, so a failed message and its text are never lost
+const vistosChico = {};       // {grupoId: Set of message keys already painted}: only the ones not in it rise when they enter
+const firmesChico = {};       // {grupoId: Set of ids just confirmed}: they fade from the dimmed look once
 /** The one-line summary of the last message of a small chat: «Name: text» (an automatic notice is just its text).
  *  Empty when there is none. */
 function sencilloResumenChico(mensajes) {
@@ -141,27 +144,61 @@ function sencilloChatChico(id) {
   const entrada = () => (grupoCache.lista || []).find((x) => x.id === id);
   const lista = () => (entrada() && entrada().chat && entrada().chat.ultimos) || [];   // /api/grupos ya trae los últimos 20: expandir no pide nada
   const S = { id, get emojis() { return (entrada() && entrada().chat && entrada().chat.emojis) || []; }, get msgs() { return lista(); },
-    get caja() { return chico.caja; }, vivo: () => chico.isConnected, repintar: () => repintarChico() };   // the full chat's reaction code works on this
-  const pinta = (m) => sencilloMensajeChico(m, S);
+    // the full chat's reaction code works on this adapter
+    get caja() { return chico.caja; }, vivo: () => chico.isConnected, repintar: () => repintarVivo(),
+    pend: (pendientesChico[id] ||= []), firmes: (firmesChico[id] ||= new Set()), get vistos() { return vistosChico[id]; },
+    alConfirmar: (m) => confirmarChico(m) };
+  let animar = false;
+  const pinta = (m) => {
+    const nodo = sencilloMensajeChico(m, S);
+    if (S.vistos && !S.vistos.has(m.id) && animar) nodo.classList.add("cb-entra");
+    if (S.vistos) S.vistos.add(m.id);
+    if (S.firmes.delete(m.id)) nodo.classList.add("cb-firme");
+    return nodo;
+  };
+  const pintaEnCamino = (p) => {
+    const nodo = chatPendienteNodo(S, p, true);
+    if (S.vistos && !S.vistos.has(p.tmp) && animar) nodo.classList.add("cb-entra");
+    if (S.vistos) S.vistos.add(p.tmp);
+    return nodo;
+  };
+  const todosNodos = (mensajes) => {
+    const cargado = !!(entrada() && entrada().chat);
+    animar = cargado && !!vistosChico[id];   // the first paint with data does not animate anything
+    if (cargado && !vistosChico[id]) vistosChico[id] = new Set();
+    return [...mensajes.map(pinta), ...S.pend.map(pintaEnCamino)];
+  };
   const repintarChico = () => {
-    chico.poner(lista().map(pinta));
+    chico.poner(todosNodos(lista()));
     chico.resumir(sencilloResumenChico(lista()));
+  };
+  // the page may have been repainted while a message was in flight: the live copy of this chat is painted instead
+  const repintarVivo = () => {
+    if (chico.isConnected) repintarChico();
+    else document.querySelectorAll(`.chat-chico[data-grupo="${id}"]`).forEach((el) => { if (el.llenar) el.llenar(); });
+  };
+  const confirmarChico = (m) => {
+    delete borradoresChico[id];
+    const x = entrada();
+    const yaEsta = x && x.chat && x.chat.ultimos.some((y) => y.id === m.id);
+    if (x && !yaEsta) { x.chat = { ultimos: [...((x.chat && x.chat.ultimos) || []), m].slice(-MAX_CHICO), sin_leer: 0 }; x.sin_leer = 0; }
+    if (!S.vivo()) { repintarVivo(); return; }
+    chico.poner(todosNodos(x ? lista() : [m]), chatChicoNuevos(0));
+    chico.resumir(sencilloResumenChico(x ? lista() : [m]));
+    chatPonerGlobitos();
+    selectorActualizar();
   };
   const chico = DS.chatChico({ mensajes: null, vacio: T("sitio.chico.vacio"), titulo: T("sitio.chico.titulo"), abrir: T("sitio.chico.abrir"), etiqueta: T("sitio.chico.mensajes"), alAbrir,
     verMas: T("sitio.chico.ver_mas"), verMenos: T("sitio.chico.ver_menos"), expandido: !!expandidoChico[id], compacto: true,
-    alExpandir: (si) => { if (si) expandidoChico[id] = true; else delete expandidoChico[id]; if (si) chico.poner(lista().map(pinta)); },
+    alExpandir: (si) => { if (si) expandidoChico[id] = true; else delete expandidoChico[id]; if (si) chico.poner(todosNodos(lista())); },
     caja: { max: 500, etiqueta: T("sitio.chat.escribir"), placeholder: T("sitio.chat.placeholder"), enviarTxt: T("sitio.chat.enviar"),
+      optimista: true,
       foto: { adjuntar: T("sitio.chat.adjuntar"), quitar: T("sitio.chat.quitar_foto"), subiendo: T("sitio.chat.subiendo") },
-      onEnviar: async (texto, foto) => {
-        let m;
-        try { m = await chatPost(`/api/grupos/${encodeURIComponent(id)}/chat`, foto ? { texto, foto } : { texto }); } catch (e) { throw new Error(chatTextoError(e, "sitio.chat.err_envio")); }
+      onEnviar: (texto, foto, vista) => {
         delete borradoresChico[id];
-        const x = entrada();
-        if (x) { x.chat = { ultimos: [...((x.chat && x.chat.ultimos) || []), m].slice(-MAX_CHICO), sin_leer: 0 }; x.sin_leer = 0; }
-        chico.poner(x ? lista().map(pinta) : [pinta(m)], chatChicoNuevos(0));
-        chico.resumir(sencilloResumenChico(x ? lista() : [m]));
-        chatPonerGlobitos();
-        selectorActualizar();
+        const p = chatPendienteCrear(S, texto, foto, vista);
+        repintarChico();
+        return chatPendienteEnviar(S, p);
       } } });
   const campo = chico.caja.querySelector("textarea");
   if (campo) {
@@ -174,7 +211,8 @@ function sencilloChatChico(id) {
   chico.dataset.grupo = String(id);   // chatPonerGlobitos actualiza su «N nuevos»
   chico.llenar = () => {
     const x = entrada();
-    if (x && x.chat) chico.poner(lista().map(pinta), chatChicoNuevos(x.sin_leer || 0)); else chico.poner([]);
+    if (x && x.chat) chatPendienteCoincide(S, lista());   // my message that the server already lists replaces the one in flight
+    if (x && x.chat) chico.poner(todosNodos(lista()), chatChicoNuevos(x.sin_leer || 0)); else chico.poner(todosNodos([]));
     chico.resumir(sencilloResumenChico(lista()));
   };
   chico.resumir("");

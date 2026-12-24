@@ -133,6 +133,7 @@
 "sitio.chat.escribir": "Mensaje para el grupo",
 "sitio.chat.foto_de": "Foto de {nombre}",
 "sitio.chat.menciones": "Mencionar a alguien del grupo",
+"sitio.chat.no_enviado": "No se envió · Reintentar",
 "sitio.chat.nuevos": "Mensajes nuevos ↓",
 "sitio.chat.opciones": "Opciones del mensaje de {nombre}",
 "sitio.chat.placeholder": "Escribe un mensaje",

@@ -432,7 +432,7 @@ async function cargarViajeGrupo(id) {
   };
   const csrf = ($("app") && $("app").dataset.csrf) || "";
   const pintar = async (mensaje) => {
-    raiz.replaceChildren(DS.cargando(T("sitio.viaje.cargando"), { pagina: true }));
+    raiz.replaceChildren(DS.esqueletoPagina("tarjeta", T("sitio.viaje.cargando"), { pagina: true }));
     try {
       await cargarViaje();
       const pedidos = [grupoGet(`/api/grupos/${encodeURIComponent(id)}/viaje`)];
@@ -642,7 +642,7 @@ async function cargarGrupoUno(id, turno) {
   try {
     if (g0) pintarGrupo(g0);
     else {
-      if (!M.huella) M.panelGrupo.replaceChildren(DS.cargando(T("sitio.gr.cargando"), { pagina: true }));
+      if (!M.huella) M.panelGrupo.replaceChildren(DS.esqueletoPagina("grupo", T("sitio.gr.cargando"), { pagina: true }));
       if (grupoCache.vuelo) {
         await grupoCache.vuelo;
         if (turno !== grupoTurno) return;

@@ -130,6 +130,35 @@
     if (alto) node.style.height = alto;
     return node;
   };
+  /** The loading placeholder of a whole screen or box: skeleton pieces in the shape and space of what will come, so nothing jumps when
+   *  the content arrives (it enters with the short fade of `sustituye` / `conFundido`). `forma`: "filas" (a list: avatar + two lines
+   *  each), "tarjeta" (a card with a figure and lines), "grupo" (title, a row of faces, a card and rows), "persona" (face, name,
+   *  a card and rows), "monito" (the big figure and a line), "chat" (bubbles and the writing box). `etiqueta` is the status text for
+   *  screen readers (`role=status`, `aria-busy`). `pagina`: the screen's own width, centered. */
+  const esqueletoPagina = (forma = "filas", etiqueta = "", { pagina = false } = {}) => {
+    const linea = (ancho) => esqueleto({ forma: "linea", ancho: `${ancho}%` });
+    const circulo = (lado) => esqueleto({ forma: "circulo", ancho: lado, alto: lado });
+    const fila = (ancho) => h("div", { class: "esq-fila" }, circulo("2.25em"),
+      h("div", { class: "esq-fila-txt" }, linea(ancho), linea(ancho - 22)));
+    const filas = (anchos) => h("div", { class: "esq-filas" }, ...anchos.map(fila));
+    const figura = (alto) => h("div", { class: "esq-figura" }, esqueleto({ forma: "bloque", alto }));
+    const lineas = (...anchos) => h("div", { class: "esq-lineas" }, ...anchos.map(linea));
+    const burbuja = (yo, ancho) => h("div", { class: `esq-burbuja${yo ? " yo" : ""}` },
+      yo ? null : circulo("2em"), esqueleto({ forma: "bloque", ancho: `${ancho}%`, alto: "2.6em" }));
+    const caras = h("div", { class: "esq-caras" }, ...[0, 1, 2].map(() => circulo("4em")));
+    const filaChat = h("div", { class: "esq-chat" },
+      burbuja(false, 58), burbuja(false, 40), burbuja(true, 46), burbuja(false, 64), burbuja(true, 34));
+    const partes = {
+      filas: () => [lineas(34), filas([70, 62, 76, 58, 68, 64])],
+      tarjeta: () => [figura("14rem"), lineas(56, 38)],
+      grupo: () => [lineas(46), caras, figura("9rem"), filas([66, 58, 72])],
+      persona: () => [h("div", { class: "esq-persona" }, circulo("4.5em"), lineas(52, 30)), figura("8rem"), filas([64, 72, 56])],
+      monito: () => [h("div", { class: "esq-monito" }, circulo("9em"), lineas(40))],
+      chat: () => [filaChat, esqueleto({ forma: "bloque", alto: "2.75rem" })],
+    }[forma] || (() => []);
+    return h("div", { class: `esq-pagina${pagina ? " ancha" : ""}`, role: "status", "aria-busy": "true" },
+      h("span", { class: "solo-lector" }, etiqueta), ...partes());
+  };
   /** Cambia el contenido de `caja`; si lo que había eran esqueletos, lo nuevo aparece con un fundido corto (~150 ms). */
   const sustituye = (caja, ...nodos) => {
     const eraEsq = !!caja.querySelector(".esq");
@@ -425,7 +454,8 @@
   };
 
   Object.assign(DS, {
-    encabezado, menu, pasos, segmento, selectorUnidad, desplegable, botonDespliega, tabs, esqueleto, sustituye, conFundido, carasGrupo,
+    encabezado, menu, pasos, segmento, selectorUnidad, desplegable, botonDespliega, tabs, esqueleto, sustituye, conFundido,
+    esqueletoPagina, carasGrupo,
     selectorGrupos, selectorSemana, menuChico, globoUno, globoLugar, repetirViaje,
   });
 })();

@@ -48,21 +48,45 @@ const chatTextoError = (e, clave) => textoError(e, clave);
 /** ¿La lista va pegada al final? Con el panel escondido no se puede medir: vale lo último que se midió (`alFondo`). */
 const chatCerca = (S) => (!S.lista || S.panel.hidden || !S.lista.clientHeight ? S.alFondo !== false : S.lista.scrollHeight - S.lista.scrollTop - S.lista.clientHeight < 80);
 
+/** The bubble of a message the server has: names, photo, mentions, reactions and the menu all come from the message. */
+function chatBurbuja(S, m, mismo) {
+  const nombre = m.autor ? m.autor.nombre : "";
+  const quien = m.yo ? T("sitio.gr.f.yo") : nombre;
+  return DS.burbujaChat({
+    yo: m.yo, borrado: m.borrado, textoBorrado: T("sitio.chat.borrado"), nombre, foto: m.autor && m.autor.foto,
+    iniciales: chatIniciales(nombre), color: m.autor ? m.autor.id : 0, mostrarAutor: !mismo, texto: m.texto || "",
+    menciones: m.menciones || null, imagen: m.foto || null, altImagen: T("sitio.chat.foto_de", { nombre: quien }),
+    hora: chatHora(chatFecha(m.creado)), reacciones: m.reacciones || [],
+    etiquetaChip: (r) => T("sitio.chat.reaccion_aria", { emoji: r.emoji, n: r.n }), etiquetaMenu: T("sitio.chat.opciones", { nombre: quien }),
+    onChip: m.yo ? null : (emoji) => chatReaccionar(S, m, emoji), onMenu: () => chatMenu(S, m),
+  });
+}
+
 /** Los nodos de la lista: separadores de día, avisos automáticos y burbujas (consecutivos del mismo autor y día: nombre y foto una sola vez). */
 function chatNodos(S) {
   const out = [];
   let prev = null, diaPrev = null;
-  for (const m of S.msgs) {
+  const animar = S.pintado && !S.sinAnimar && !S.panel.hidden;
+  const todos = [...S.msgs, ...S.pend.map((p) => ({ pendiente: p, yo: true, creado: p.creado }))];
+  for (const m of todos) {
     const f = chatFecha(m.creado), dia = chatClaveDia(f);
     if (dia !== diaPrev) { out.push(DS.chatDia(chatDiaTexto(f))); diaPrev = dia; prev = null; }
-    if (m.tipo === "auto") { out.push(DS.chatAuto({ texto: m.texto, href: m.url })); prev = null; continue; }
+    const clave = m.pendiente ? m.pendiente.tmp : m.id;
+    const entra = animar && !S.vistos.has(clave);
+    S.vistos.add(clave);
+    if (m.tipo === "auto") {
+      const aviso = DS.chatAuto({ texto: m.texto, href: m.url });
+      if (entra) aviso.classList.add("cb-entra");
+      out.push(aviso);
+      prev = null;
+      continue;
+    }
     const nombre = m.autor ? m.autor.nombre : "";
     const mismo = !!(prev && !prev.borrado && !m.borrado && (m.yo ? prev.yo : !prev.yo && prev.autor && m.autor && prev.autor.id === m.autor.id));
-    out.push(DS.burbujaChat({ yo: m.yo, borrado: m.borrado, textoBorrado: T("sitio.chat.borrado"), nombre, foto: m.autor && m.autor.foto,
-      iniciales: chatIniciales(nombre), color: m.autor ? m.autor.id : 0,
-      mostrarAutor: !mismo, texto: m.texto || "", menciones: m.menciones || null, imagen: m.foto || null, altImagen: T("sitio.chat.foto_de", { nombre: m.yo ? T("sitio.gr.f.yo") : nombre }), hora: chatHora(f), reacciones: m.reacciones || [],
-      etiquetaChip: (r) => T("sitio.chat.reaccion_aria", { emoji: r.emoji, n: r.n }), etiquetaMenu: T("sitio.chat.opciones", { nombre: m.yo ? T("sitio.gr.f.yo") : nombre }),
-      onChip: m.yo ? null : (emoji) => chatReaccionar(S, m, emoji), onMenu: () => chatMenu(S, m) }));
+    const burbuja = m.pendiente ? chatPendienteNodo(S, m.pendiente, !mismo) : chatBurbuja(S, m, mismo);
+    if (entra) burbuja.classList.add("cb-entra");
+    if (!m.pendiente && S.firmes.delete(m.id)) burbuja.classList.add("cb-firme");
+    out.push(burbuja);
     prev = m;
   }
   return out;
@@ -71,13 +95,15 @@ function chatNodos(S) {
 /** Repinta la lista. `abajo`: baja al final; `delta`: se agregaron anteriores arriba (el scroll no salta); si no, se queda donde estaba. */
 function chatPintar(S, { abajo = false, delta = false } = {}) {
   const oculto = S.panel.hidden, alto = S.lista.scrollHeight, top = S.lista.scrollTop;
-  S.items.replaceChildren(...(S.msgs.length ? chatNodos(S)
+  S.sinAnimar = delta;   // older messages added on top do not rise
+  S.items.replaceChildren(...(S.msgs.length || S.pend.length ? chatNodos(S)
     : [DS.estadoVacio({ arte: ARTE.personas({ libres: true }), titulo: T("sitio.chat.vacio_t"), texto: T("sitio.chat.vacio_x") })]));
   S.anteriores.hidden = !S.hayAnteriores;
   if (oculto) { if (abajo) S.alFondo = true; }   // sin medidas: al mostrar el panel se baja o se vuelve a donde iba (`chatMostrar`)
   else if (abajo) { S.lista.scrollTop = S.lista.scrollHeight; S.alFondo = true; }
   else S.lista.scrollTop = delta ? top + (S.lista.scrollHeight - alto) : top;
   if (abajo || chatCerca(S)) { S.nuevos.hidden = true; S.visto = S.ultimo; }
+  S.pintado = true;
   chatMarcar(S);
 }
 
@@ -96,14 +122,110 @@ function chatMarcar(S) {
   }
 }
 
-/** Suma mensajes (sin repetir) y devuelve cuántos eran nuevos. */
-function chatSumar(S, nuevos) {
+/** Suma mensajes (sin repetir) y devuelve cuántos eran nuevos. Los míos que coinciden con un mensaje en camino lo reemplazan
+ *  (`propio`: la respuesta de mi propio envío, que ya quitó el suyo y no debe llevarse otro igual). */
+function chatSumar(S, nuevos, { propio = false } = {}) {
   const ya = new Set(S.msgs.map((m) => m.id));
   const de = nuevos.filter((m) => !ya.has(m.id));
   if (!de.length) return 0;
+  if (!propio) chatPendienteCoincide(S, de);
   S.msgs = [...S.msgs, ...de].sort((a, b) => a.id - b.id);
   S.ultimo = Math.max(S.ultimo, ...S.msgs.map((m) => m.id));
   return de.length;
+}
+
+// ---- Optimistic sending: the message shows the moment it is sent (dimmed) and becomes firm when the server confirms it ----
+// S (the full chat) and the small chat's adapter both carry `pend` (the messages on their way), `vistos`/`firmes` (ids already painted
+// / just confirmed) and `alConfirmar(m)` (what to do with the server's copy). The server's order wins once a message is confirmed.
+let chatPendienteSeq = 0;
+const chatMaxId = (S) => S.msgs.reduce((max, m) => Math.max(max, m.id || 0), 0);
+/** A photo preview for a message in flight: the blob itself when the browser can show it, else the small thumbnail. */
+function chatVistaFoto(blob, vista) {
+  try {
+    if (blob && typeof URL !== "undefined" && URL.createObjectURL) return URL.createObjectURL(blob);
+  } catch (e) { /* use the thumbnail */ }
+  return vista || "";
+}
+function chatPendienteCrear(S, texto, blob, vista) {
+  const p = { tmp: `p${++chatPendienteSeq}`, texto, blob, vista: blob ? chatVistaFoto(blob, vista) : "", estado: "enviando",
+    creado: new Date().toISOString(), base: chatMaxId(S) };
+  S.pend.push(p);
+  return p;
+}
+/** The text of a message in flight as the server will read it back: «@{id}» mentions become «@Name». */
+function chatTextoPendiente(S, texto) {
+  return texto.replace(/@\{(\d+)\}/g, (todo, id) => {
+    const miembro = (S.miembros || []).find((x) => String(x.id) === id);
+    return miembro ? `@${miembro.nombre}` : todo;
+  });
+}
+function chatPendienteQuitar(S, p) {
+  const i = S.pend.indexOf(p);
+  if (i >= 0) S.pend.splice(i, 1);
+  try { if (p.vista && p.blob && URL.revokeObjectURL) URL.revokeObjectURL(p.vista); } catch (e) { /* nothing to free */ }
+  return i >= 0;
+}
+/** My messages that arrived from the server (poll or refresh) before their own POST answered replace the message in flight. */
+function chatPendienteCoincide(S, mensajes) {
+  for (const m of mensajes) {
+    if (!m.yo || m.tipo === "auto") continue;
+    const p = S.pend.find((x) => m.id > x.base && !!m.foto === !!x.blob && (m.texto || "") === chatTextoPendiente(S, x.texto));
+    if (!p) continue;
+    chatPendienteQuitar(S, p);
+    chatConfirmado(S, m.id);
+  }
+}
+/** A message confirmed in place: no rise (the provisional one already rose) and a short «firm» fade from the dimmed look. */
+function chatConfirmado(S, id) {
+  if (S.vistos) S.vistos.add(id);
+  S.firmes.add(id);
+}
+function chatRepintarPend(S, abajo = false) {
+  if (S.repintar) S.repintar();
+  else if (chatVivo(S)) chatPintar(S, { abajo });
+}
+/** Sends one message in flight (in order, one at a time per chat); on success the server's copy replaces it, on failure it is marked
+ *  «No se envió · Reintentar» and keeps its text (and photo). */
+function chatPendienteEnviar(S, p) {
+  const enviar = async () => {
+    p.estado = "enviando";
+    chatRepintarPend(S);
+    try {
+      const url = `/api/grupos/${encodeURIComponent(S.id)}/chat`;
+      const m = await chatPost(url, p.blob ? { texto: p.texto, foto: p.blob } : { texto: p.texto });
+      if (!m || !m.id) throw new Error("");
+      chatPendienteQuitar(S, p);
+      chatConfirmado(S, m.id);
+      S.alConfirmar(m);
+    } catch (e) {
+      if (!S.pend.includes(p)) return;
+      p.estado = "fallo";
+      chatRepintarPend(S);
+    }
+  };
+  S.cola = (S.cola || Promise.resolve()).then(enviar);
+  return S.cola;
+}
+/** The bubble of a message in flight: mine, dimmed while sending; marked with a retry button when it failed. */
+function chatPendienteNodo(S, p, mostrarAutor) {
+  const fallo = p.estado === "fallo";
+  const yoTxt = T("sitio.gr.f.yo");
+  const nodo = DS.burbujaChat({ yo: true, mostrarAutor, texto: chatTextoPendiente(S, p.texto), hora: chatHora(chatFecha(p.creado)),
+    imagen: p.vista ? { url: p.vista } : null, altImagen: T("sitio.chat.foto_de", { nombre: yoTxt }) });
+  nodo.classList.add(fallo ? "fallo" : "enviando");
+  nodo.dataset.pend = p.tmp;
+  if (!fallo) nodo.setAttribute("aria-busy", "true");
+  if (fallo) {
+    const retry = h("button", { type: "button", class: "cb-reintentar", onclick: () => chatPendienteEnviar(S, p) },
+      T("sitio.chat.no_enviado"));
+    nodo.querySelector(".cb-col").append(retry);
+  }
+  return nodo;
+}
+
+/** The loading placeholder of the Chat panel: a few bubbles (theirs left, mine right) in the space the list will take. */
+function chatEsqueleto() {
+  return DS.esqueletoPagina("chat", T("sitio.gr.cargando"), { pagina: true });
 }
 
 /** S is the full chat's state, or a small chat's adapter ({id, emojis, msgs, caja, vivo(), repintar()}: vista_viajes). */
@@ -251,9 +373,15 @@ document.addEventListener("visibilitychange", () => { if (document.visibilitySta
 /** El estado del chat de la página montada: se crea al montar y vive mientras la página esté; sus nodos se llenan cuando llega la petición previa. */
 function chatCrear(M) {
   const S = { id: M.id, M, panel: M.panelChat, msgs: [], ultimo: 0, leido: 0, visto: 0, hayAnteriores: false, silenciado: false, emojis: [],
-    novedad: Date.now(), vuelo: false, timer: 0, listo: false, alFondo: true, top: 0, silenciar: null };
+    novedad: Date.now(), vuelo: false, timer: 0, listo: false, alFondo: true, top: 0, silenciar: null,
+    pend: [], vistos: new Set(), firmes: new Set(), pintado: false, cola: null };
+  S.alConfirmar = (m) => {
+    chatSumar(S, [m], { propio: true });
+    S.novedad = Date.now();
+    if (chatVivo(S)) chatPintar(S, { abajo: chatCerca(S) });
+  };
   chatS = S;
-  S.panel.replaceChildren(DS.cargando(T("sitio.gr.cargando")));   // el «cargando» vive solo dentro del panel Chat
+  S.panel.replaceChildren(chatEsqueleto());   // the placeholder lives only inside the Chat panel
   return S;
 }
 
@@ -269,7 +397,7 @@ async function chatPrevia(S) {
     S.panel.replaceChildren(DS.errorCarga(fuera
       ? { titulo: T("sitio.viaje.g_fuera_t"), texto: T("sitio.viaje.g_fuera_x"), onReintentar: () => { location.hash = "#juntos"; } }
       : { titulo: T("sitio.gr.err_t"), texto: T("sitio.gr.err"), detalle: e && e.message ? e.message : String(e),
-        onReintentar: () => { S.panel.replaceChildren(DS.cargando(T("sitio.gr.cargando"))); chatPrevia(S); } }));
+        onReintentar: () => { S.panel.replaceChildren(chatEsqueleto()); chatPrevia(S); } }));
   }
 }
 
@@ -283,13 +411,12 @@ function chatLleno(S, r) {
   S.nuevos = h("button", { type: "button", class: "boton chico chat-nuevos", hidden: "", onclick: () => { S.nuevos.hidden = true; chatPintar(S, { abajo: true }); } }, T("sitio.chat.nuevos"));
   S.caja = DS.chatCaja({ miembros: () => S.miembros, etiquetaMenciones: T("sitio.chat.menciones"), max: r.max || 500, etiqueta: T("sitio.chat.escribir"), placeholder: T("sitio.chat.placeholder"), enviarTxt: T("sitio.chat.enviar"),
     foto: { adjuntar: T("sitio.chat.adjuntar"), quitar: T("sitio.chat.quitar_foto"), subiendo: T("sitio.chat.subiendo") },
-    onEnviar: async (texto, foto) => {
-      try {
-        const m = await chatPost(url, foto ? { texto, foto } : { texto });
-        chatSumar(S, [m]);
-        S.novedad = Date.now();
-        if (chatVivo(S)) chatPintar(S, { abajo: true });
-      } catch (e) { throw new Error(chatTextoError(e, "sitio.chat.err_envio")); }
+    optimista: true,
+    onEnviar: (texto, foto, vista) => {
+      const p = chatPendienteCrear(S, texto, foto, vista);
+      S.novedad = Date.now();
+      chatPintar(S, { abajo: true });
+      chatPendienteEnviar(S, p);
     } });
   const silenciar = S.silenciar = DS.boton("", { variante: "texto", chico: true, onclick: async () => {
     silenciar.disabled = true;

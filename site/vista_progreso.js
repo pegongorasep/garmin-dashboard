@@ -71,7 +71,7 @@ async function cargarMonito(zona) {
   const raiz = $("vista-monito");
   // los `const` de otros scripts no cuelgan de globalThis
   const pide = (id, falta) => (falta() && document.getElementById(id) ? pedirGuion(document.getElementById(id)) : null);
-  raiz.replaceChildren(DS.cargando(T("sitio.monito.cargando"), { pagina: true }));
+  raiz.replaceChildren(DS.esqueletoPagina("monito", T("sitio.monito.cargando"), { pagina: true }));
   try {
     // antes del corredor, que lo lee al declararse
     const sinVestuario = () => typeof VESTUARIO === "undefined" && typeof CORREDOR === "undefined";
@@ -147,7 +147,7 @@ async function abrirViaje() {
   const caja = $("prog-viaje");
   if (!caja || subProgreso !== "viaje" || caja.dataset.listo || caja.dataset.cargando) return;
   caja.dataset.cargando = "1";
-  caja.replaceChildren(DS.cargando(T("sitio.viaje.cargando")));
+  caja.replaceChildren(DS.esqueletoPagina("tarjeta", T("sitio.viaje.cargando")));
   try {
     await cargarViaje();
     const resp = await fetch("/api/viaje", { credentials: "same-origin", headers: { Accept: "application/json" } });

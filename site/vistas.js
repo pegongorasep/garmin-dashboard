@@ -618,9 +618,10 @@ async function seguirZonaDelTelefono() {
 
 /** Al terminar una sincronización (franja:lista): vuelve a pedir data.json y repinta sin recargar la página.
  *  `soloViaje` (elegiste ruta en Tu viaje): toma solo `ui.viaje` y repinta Hoy, sin tocar Progreso. */
+const pedirDatosNuevos = () => fetch("data.json", { cache: "no-cache" });
 async function recargarDatos(soloViaje = false) {
   try {
-    const resp = await fetch("data.json", { cache: "no-cache" });
+    const resp = await pedirDatosNuevos();
     if (!resp.ok) return;
     if (soloViaje === true) {
       const nuevo = await resp.json();
@@ -643,6 +644,37 @@ async function recargarDatos(soloViaje = false) {
     repintarVistas();
   } catch (e) { console.error("recargarDatos:", e); }
 }
+/** Refreshes everything the page shows without a reload: data.json, the groups list and each cached group, then repaints through
+ *  `repintarVistas` (scroll and open/closed state stay as that path keeps them). Returns true when data.json arrived and was painted,
+ *  false otherwise; never throws. Calls made while one is running share it (one set of requests). The native apps call it
+ *  to pull-to-refresh (docs/CONTRATO_APP.md). */
+let refrescoEnCurso = null;
+function actualizarPagina() {
+  if (refrescoEnCurso) return refrescoEnCurso;
+  refrescoEnCurso = refrescarTodo()
+    .catch((e) => { console.warn("actualizarPagina:", e); return false; })
+    .finally(() => { refrescoEnCurso = null; });
+  return refrescoEnCurso;
+}
+async function refrescarTodo() {
+  const resp = await pedirDatosNuevos();
+  if (!resp.ok) return false;
+  const nuevos = await resp.json();
+  const hayGrupos = Number((nuevos.ui || {}).grupos || 0) > 0 || nGrupos() > 0;
+  if (hayGrupos) {
+    const lista = await grupoGet("/api/grupos").catch(() => null);
+    if (lista) grupoCache.lista = lista;
+    const ids = Object.keys(grupoCache.grupos);
+    await Promise.all(ids.map((id) => grupoBajar(id).catch(() => null)));
+  }
+  datos = nuevos;
+  pintarEncabezado();
+  repintarVistas();
+  const montada = document.querySelectorAll("#vista-grupo .chat-chico");
+  montada.forEach((el) => { if (el.llenar) el.llenar(); });
+  chatPonerGlobitos();
+  return true;
+}
 // Otras páginas de la web (p. ej. la vista previa de «Quiero un plan») cargan estos scripts solo para pintar piezas (tarjetaPlan):
 // sin #app no arranca nada.
 const ES_SITIO = !!$("app");
@@ -652,6 +684,8 @@ window.addEventListener("franja:lista", () => recargarDatos());
 /** Hook for the Android app (`evaluateJavascript`): a native sync (Health Connect) changed data on the server while this page is open;
  *  re-fetch data.json quietly, like after `franja:lista` (no bar, no reload). Plain Chrome never calls it. */
 window.AhiDatos = { refrescar: () => recargarDatos() };
+/** Pull-to-refresh for the apps: `AhiDatos.actualizar()` -> Promise<boolean> (see `actualizarPagina`). */
+window.AhiDatos.actualizar = () => actualizarPagina();
 window.addEventListener("franja:mes", () => {   // llegó otro mes del historial: «Llevamos N de 12 meses» de Hoy se pone al día
   const barras = (((datos || {}).ui || {}).primer_inicio || {}).barras;
   if (barras && barras.vista === "historial") recargarDatos();

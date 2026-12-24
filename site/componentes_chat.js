@@ -175,10 +175,11 @@
 
   /** Caja para escribir en el chat, siempre abajo: un campo que crece hasta 4 líneas, el contador «n/max» (solo cerca del límite; su
    *  lugar está reservado), el aviso de error y el botón. Recibe { max, etiqueta, placeholder, enviarTxt, onEnviar(texto) -> promesa
-   *  (si falla, el texto se queda) }. Enter envía con ratón y teclado; Mayús+Enter hace un salto de línea; en pantallas táctiles Enter
-   *  hace salto. El nodo trae `error(texto)`, `foco()`, `valor()`. */
+   *  (si falla, el texto se queda) }; con `optimista: true` la caja se vacía al enviar, `onEnviar(texto, blob, vista)` no se espera
+   *  y quien llama muestra el mensaje y se encarga del fallo. Enter envía con ratón y teclado; Mayús+Enter hace un salto de línea;
+   *  en pantallas táctiles Enter hace salto. El nodo trae `error(texto)`, `foco()`, `valor()`. */
   const chatCaja = ({
-    max = 500, etiqueta, placeholder, enviarTxt, onEnviar, foto = null, miembros = null, etiquetaMenciones = "",
+    max = 500, etiqueta, placeholder, enviarTxt, onEnviar, foto = null, miembros = null, etiquetaMenciones = "", optimista = false,
   } = {}) => {
     const campo = h("textarea", { class: "cc-campo", rows: "1", maxlength: String(max), "aria-label": etiqueta, placeholder });
     const cuenta = h("span", { class: "cc-cuenta", "aria-hidden": "true" });
@@ -240,6 +241,22 @@
     const mandar = async () => {
       const texto = campo.value.trim();
       if ((!texto && !adjunto) || enviando) return;
+      if (optimista) {
+        // the message goes out on its own (the caller shows it at once and handles a failure): the box clears and keeps the focus
+        const aMandar = fichasMenciones(texto);
+        const blob = adjunto ? adjunto.blob : null;
+        const vista = adjunto ? adjunto.vista : "";
+        campo.value = "";
+        recordados.clear();
+        cierraMenu();
+        adjunto = null;
+        error.textContent = "";
+        pintarPrevia();
+        ajustar();
+        campo.focus();
+        try { onEnviar(aMandar, blob, vista); } catch (err) { error.textContent = err && err.message ? err.message : ""; }
+        return;
+      }
       enviando = true;
       enviar.disabled = true;
       enviar.classList.add("en-espera");

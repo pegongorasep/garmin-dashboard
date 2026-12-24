@@ -211,7 +211,7 @@ function pintarPersona(p) {
 async function cargarPersona(id) {
   const turno = ++personaTurno; ++grupoTurno;
   const raiz = $("vista-grupo");
-  raiz.replaceChildren(DS.cargando(T("sitio.gr.p.cargando"), { pagina: true }));
+  raiz.replaceChildren(DS.esqueletoPagina("persona", T("sitio.gr.p.cargando"), { pagina: true }));
   try {
     const p = await grupoGet(`/api/juntos/persona/${id}`);
     if (turno === personaTurno) DS.conFundido(raiz, () => pintarPersona(p));

@@ -154,7 +154,7 @@ async function cargarActividades(cuerpo) {
     cuerpo.replaceChildren(actividadesVacias(filtro));
     return;
   }
-  cuerpo.replaceChildren(DS.cargando(T("sitio.ma.cargando")));
+  cuerpo.replaceChildren(DS.esqueletoPagina("filas", T("sitio.ma.cargando")));
   const pinta = (...nodos) => DS.conFundido(cuerpo, () => cuerpo.replaceChildren(...nodos));
   try {
     const pagina = await pedirActividades(filtro, null);

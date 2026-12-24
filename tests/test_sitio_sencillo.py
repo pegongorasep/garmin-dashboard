@@ -28,17 +28,29 @@ def test_textos_de_viajes_en_los_dos_idiomas():
 
 
 @pytest.mark.skipif(not shutil.which("node"), reason="sin node")
+def _optimistic_helpers():
+    """The real in-flight message helpers of vista_chat.js (the small chat sends through them)."""
+    src = (SITE / "vista_chat.js").read_text(encoding="utf-8")
+    return src[src.index("let chatPendienteSeq"):src.index("/** The loading placeholder")]
+
+
+STUBS_CHAT_EN_CAMINO = """
+const h = () => ({}), chatHora = () => "", chatFecha = () => new Date();
+const stubNodo = () => ({ classList: { add() {} }, dataset: {}, setAttribute() {}, querySelector: () => ({ append() {} }) });
+"""
+
+
 def test_chat_chiquito_conserva_lo_escrito_y_el_foco_al_repintar():
     src = (SITE / "vista_viajes.js").read_text(encoding="utf-8")
     i = src.index("const borradoresChico")
     fn = src[i:src.index("\n}\n", src.index("function sencilloChatChico(")) + 3]
     js = """
-const T = (k) => k, grupoCache = { lista: [] }, chatPonerGlobitos = () => {}, chatPost = async () => ({ texto: "x" });
+const T = (k) => k, grupoCache = { lista: [] }, chatPonerGlobitos = () => {}, chatPost = async () => ({ id: 1, texto: "x" });
 const chatChicoNuevos = () => "", chatTextoError = () => "", sencilloMensajeChico = (m) => m, selectorActualizar = () => {};
 const nuevaCaja = () => { const c = new EventTarget(); c.value = ""; return c; };
-const DS = { chatChico: (o) => { const campo = nuevaCaja(), n = { dataset: {}, isConnected: true, poner() {}, resumir() {}, caja: { querySelector: () => campo, foco: () => { n.foco = true; } } };
+const DS = { burbujaChat: () => stubNodo(), chatChico: (o) => { const campo = nuevaCaja(), n = { dataset: {}, isConnected: true, poner() {}, resumir() {}, caja: { querySelector: () => campo, foco: () => { n.foco = true; } } };
   n.opts = o; n.campo = campo; return n; } };
-""" + fn + """
+""" + STUBS_CHAT_EN_CAMINO + _optimistic_helpers() + fn + """
 const a = sencilloChatChico(3);
 a.campo.value = "hola que"; a.campo.dispatchEvent(new Event("input")); a.campo.dispatchEvent(new Event("focusin"));
 a.isConnected = false;   // el repintado quita el nodo viejo
@@ -57,16 +69,16 @@ def test_chat_chiquito_se_expande_en_su_sitio_y_recuerda_el_estado():
     i = src.index("const borradoresChico")
     fn = src[i:src.index("\n}\n", src.index("function sencilloChatChico(")) + 3]
     js = """
-const T = (k) => k, chatPonerGlobitos = () => {}, chatPost = async () => ({ texto: "nuevo" });
-const chatChicoNuevos = () => "", chatTextoError = () => "", sencilloMensajeChico = (m) => m.texto, selectorActualizar = () => {};
+const T = (k) => k, chatPonerGlobitos = () => {}, chatPost = async () => ({ id: 99, texto: "nuevo" });
+const chatChicoNuevos = () => "", chatTextoError = () => "", sencilloMensajeChico = (m) => Object.assign(new String(m.texto), { classList: { add() {} } }), selectorActualizar = () => {};
 const grupoCache = { lista: [{ id: 3, chat: { ultimos: Array.from({ length: 20 }, (_, i) => ({ texto: "m" + (i + 10) })), sin_leer: 0 } }] };
 let pedidos = [];
 const grupoGet = async (url) => { pedidos.push(url); return { mensajes: Array.from({ length: 30 }, (_, i) => ({ texto: "m" + i })) }; };
 const nuevaCaja = () => { const c = new EventTarget(); c.value = ""; return c; };
-const DS = { chatChico: (o) => { const campo = nuevaCaja(), n = { dataset: {}, isConnected: true, vistos: null, ocupadoVeces: 0,
+const DS = { burbujaChat: () => stubNodo(), chatChico: (o) => { const campo = nuevaCaja(), n = { dataset: {}, isConnected: true, vistos: null, ocupadoVeces: 0,
   poner(m) { if (m !== undefined) n.vistos = m; }, resumir() {}, ocupado(si) { if (si) n.ocupadoVeces++; }, caja: { querySelector: () => campo, foco() {} } };
   n.opts = o; n.campo = campo; return n; } };
-""" + fn + """
+""" + STUBS_CHAT_EN_CAMINO + _optimistic_helpers() + fn + """
 (async () => {
   const a = sencilloChatChico(3);
   const antes = [a.opts.expandido, a.vistos];
