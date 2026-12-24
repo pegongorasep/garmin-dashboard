@@ -442,3 +442,16 @@ console.log(JSON.stringify({ sobre_globito, su_liga, mismo_dibujo, afuera }));
     assert r["su_liga"] == [0, 0]   # su «Verla en grande ›» sí navega y no lo cierra a la fuerza
     assert r["mismo_dibujo"] == [1, 1]   # tocar otra parte del dibujo: solo lo cierra
     assert r["afuera"] == [0, 1]   # tocar fuera de la tarjeta: lo cierra sin frenar la liga
+
+
+def test_tanda2_layout_rules_long_route_strip_bottom_bars_and_faces():
+    """L: the trip card's column never grows past the card; O: the page's bottom padding is the measured height of the fixed bars;
+    Q: the tile's faces sit side by side (initials stay readable); N: the «+ Registrar» pill is only drawn with training (one primary action)."""
+    assert re.search(r"\.viaje-ruta\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)", CSS)
+    assert re.search(r"body\.con-selector\s*\{\s*padding-bottom:\s*calc\(var\(--barra-inferior,", CSS)
+    assert re.search(r"\.sg-cara \+ \.sg-cara\s*\{\s*margin-left:\s*var\(--space-4\)", CSS)
+    viajes = (ROOT / "site" / "vista_viajes.js").read_text()
+    assert 'const reg = hayEntreno() ? (ui().primer_inicio || {}).registrar : null' in viajes
+    assert '--barra-inferior' in viajes and "medirBarraInferior();" in viajes
+    nav = (ROOT / "site" / "componentes_nav.js").read_text()
+    assert "quienes.slice(0, 2)" in nav

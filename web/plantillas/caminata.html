@@ -41,6 +41,7 @@
   {% else %}
   <p class="cam-aviso">{{ t("web.caminata.solo_monito") }}</p>
   {% endif %}
+  <p class="pag-s"><a href="/actividad/nueva">{{ t("web.caminata.otra_actividad") }}</a></p>
   <div class="acciones">
     {{ boton(t("web.manual.seguro_si") if pregunta else t("comun.guardar"), tipo="submit") }}
     {{ boton(t("comun.cancelar"), "sec", href="/#viaje") }}

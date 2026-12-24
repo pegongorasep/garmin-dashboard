@@ -297,9 +297,9 @@ function lineaHoyViajes() {
 }
 
 /** The row under the headline: today's line on the left (if any) and the labelled «+ Registrar» (log an activity) on the right, or alone.
- *  Fixed height. */
+ *  Without training (walkers) the big «Anotar caminata» button below is the one action, so the pill is not drawn. Fixed height. */
 function filaMasViajes() {
-  const reg = (ui().primer_inicio || {}).registrar, linea = lineaHoyViajes();
+  const reg = hayEntreno() ? (ui().primer_inicio || {}).registrar : null, linea = lineaHoyViajes();
   if (!reg && !linea) return null;
   if (linea) linea.classList.remove("ancha");
   return h("div", { class: "hoy-fila-mas ancha" }, linea,
@@ -379,6 +379,15 @@ function selectorActualizar() {
   if (caja) caja.llenar(selectorElementos.map(selectorItem));
 }
 const quitarSelector = () => { const c = $("selector-grupos"); if (c) c.replaceChildren(); document.body.classList.remove("con-selector"); };
+/** The page ends above the fixed bottom bars: `--barra-inferior` = what they cover (selector + tabs + safe area), measured, so the last
+ *  element (the chat's «Abrir chat», the footer) always clears them whatever the font size. */
+function medirBarraInferior() {
+  const selector = $("selector-grupos");
+  if (!selector || !selector.offsetHeight) return;
+  const cubierto = Math.ceil(window.innerHeight - selector.getBoundingClientRect().top);
+  document.body.style.setProperty("--barra-inferior", `${cubierto}px`);
+}
+window.addEventListener("resize", medirBarraInferior);
 
 /** Tu viaje en Viajes: tu monito en grande (con lo que llevas en la zona de tu viaje; tocarlo abre Mi monito) y tus km de la semana. Altura fija:
  *  la ranura mide lo mismo antes y después de que llegue el dibujo. Los números de la semana ya vienen en `semanas_hoy` (Python). */
@@ -519,6 +528,7 @@ function renderSencillo() {
     if (nueva) nueva.scrollLeft = despl;
     document.body.classList.toggle("con-selector", !!nueva);
     if (nueva) nueva.poner(elegida);   // la elegida a la vista
+    if (nueva) { medirBarraInferior(); setTimeout(medirBarraInferior, 400); }   // again once fonts and faces have settled
   }
   if (elegida) selectorGuardar(elegida);
   if (igual) {   // same inputs as what is on screen: keep it and only refresh the group data, the selector's dots and the invitations

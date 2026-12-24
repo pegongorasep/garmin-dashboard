@@ -437,7 +437,7 @@ def test_semana_monitos_orden_lineas_y_privacidad(web_ctx):
     r = gr.semana_monitos(miembros, tarjetas, "es", nombres)
     assert [uid for uid, _ in sorted(r.items(), key=lambda x: x[1]["orden"])] == [1, 2, 3, 4, 5, 6]   # km, sesiones, nombre
     assert r[1] == {"km": "14.2 km", "ses": "4 sesiones", "orden": 0} and r[2]["ses"] == "1 sesión" and r[3] == {"km": "", "ses": "1 sesión", "orden": 2}
-    assert r[5]["km"] == "Aún nada esta semana" and r[5]["ses"] == "" and r[6]["km"] == "En pausa"
+    assert r[5]["km"] == "Aún nada" and r[5]["ses"] == "" and r[6]["km"] == "En pausa"
     assert r[4]["km"] == "" and r[4]["ses"] == ""   # no comparte actividades: sin números
 
 

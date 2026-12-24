@@ -217,7 +217,9 @@
         titleNode.textContent = x.titulo || "";
         lineNode.textContent = x.linea || "";
         card.dataset.nuevo = String(!!x.nuevo);
-        caras.replaceChildren(...(x.globo ? [ico("globo")] : carasGrupo({ caras: x.caras, mas: x.mas, textoMas })));
+        const quienes = x.caras || [], visibles = quienes.slice(0, 2);   // two side by side + «+N» (the third face on becomes part of N)
+        const mas = (x.mas || 0) + quienes.length - visibles.length;
+        caras.replaceChildren(...(x.globo ? [ico("globo")] : carasGrupo({ caras: visibles, mas, textoMas })));
       };
       card.llenar(it);
       return card;
