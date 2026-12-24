@@ -104,7 +104,9 @@ def _viaje_grupo_vale(x) -> bool:
     """Una tarjeta de `ui.viajes_grupo`: dos formas exactas, sin fechas."""
     tarjeta = {"estado", "grupo_id", "grupo", "ruta_id", "ruta", "sentido", "km", "total", "lugares", "corredores"}
     formas = {"en_camino": tarjeta | {"pct", "falta"}, "llego": tarjeta}
-    if not isinstance(x, dict) or set(x) - {"paso", "zona", "km_antes", "llegada", "version"} != formas.get(str(x.get("estado")), None):
+    if not isinstance(x, dict) or set(x) - {"paso", "zona", "km_antes", "llegada", "version", "mi_km"} != formas.get(str(x.get("estado")), None):
+        return False
+    if "mi_km" in x and (isinstance(x["mi_km"], bool) or not isinstance(x["mi_km"], (int, float)) or not 0 <= x["mi_km"] <= x["km"] + 0.1):
         return False
     if "paso" in x and (x["estado"] != "en_camino" or not (_paso_vale(x["paso"]) or _premio_vale(x["paso"]))):
         return False
@@ -235,6 +237,16 @@ def problemas(datos: dict) -> list:
     if recent is not None and not (isinstance(recent, list) and len(recent) <= 3 and all(
             isinstance(row, dict) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(row.get("fecha"))) for row in recent)):
         out.append("actividades_recientes no vale")
+    novedades = (datos.get("ui") or {}).get("novedades")   # «while you were away»: prizes and garments, `paso` shapes with fixed texts
+    if novedades is not None and not (isinstance(novedades, list) and len(novedades) <= 60 and all(
+            _premio_vale(x) or (isinstance(x, dict) and _zona_vale(x.get("zona")) and _paso_vale({k: v for k, v in x.items() if k != "zona"}))
+            for x in novedades)):
+        out.append("ui.novedades no vale")
+    pendiente = (datos.get("ui") or {}).get("pendiente")   # the one thing waiting on Hoy: a text and an in-app link
+    if pendiente is not None and not (isinstance(pendiente, dict) and set(pendiente) == {"tipo", "texto", "href"}
+                                       and pendiente["tipo"] in ("mascota", "viaje", "grupo") and isinstance(pendiente["texto"], str)
+                                       and re.fullmatch(r"#(monito/[a-z_]{3,20}|viaje/mio|juntos/\d+/viaje)", str(pendiente["href"]))):
+        out.append("ui.pendiente no vale")
     ui_ = datos.get("ui") or {}   # letra (solo la propia persona): textos fijos, nunca libres
     if "letra" in ui_ and ui_["letra"] not in ("normal", "grande", "muy_grande"):
         out.append("ui.letra no vale")

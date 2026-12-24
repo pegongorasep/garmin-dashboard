@@ -576,7 +576,9 @@ function tarjetaCamino(v) {
   const faltaBase = llego ? T(grupo ? "sitio.viaje.hoy_g_sigue" : "sitio.viaje.hoy_sigue")
     : tit ? "" : v.falta ? T("sitio.viaje.hoy_falta", { n: num(v.falta.km), lugar: v.falta.lugar }) : "";
   const cuentaHoy = v.desde_hoy && !llego ? T("sitio.viaje.cuenta_hoy") : "";   // first card of a new trip
-  const falta = [faltaBase, cuentaHoy].filter(Boolean).join(" · ");
+  const hayParte = grupo && typeof v.mi_km === "number";   // the viewer's share of the group's km
+  const tuParte = hayParte ? T("sitio.viaje.hoy_tu_parte", { km: num(v.mi_km) }) : "";
+  const falta = [faltaBase, cuentaHoy, tuParte].filter(Boolean).join(" · ");
   const km = typeof v.km === "number" ? T("sitio.viaje.hoy_km", { km: num(v.km), total: fmt(v.total, 0) }) : "";
   const abrir = grupo ? "sitio.viaje.g_abrir" : "sitio.viaje.hoy_abrir";
   const grande = tit ? titularNodo(tit, "vr-titular") : null;

@@ -164,3 +164,16 @@ def test_novedades_cosas_lists_garments_crossed_while_away(web_ctx):
         cosas = viaje_estado.cosas_nuevas(db, ana, date(2026, 12, 30), "es")
         assert [c["zona"] for c in cosas] == ["yucatan"] and cosas[0]["cosa"] and cosas[0]["nombre"]
         assert viaje_estado.cosas_nuevas(db, ana, date(2027, 3, 1), "es") == []
+
+
+def test_data_json_carries_novedades_and_pendiente_and_passes_the_whitelist(web_ctx):
+    uid, cl = listo(web_ctx)
+    with web_ctx.sesiones() as db:
+        hoy = web_ctx.app.state.reloj().date()
+        premios.revisar(db, uid, hoy - timedelta(days=40))   # the first-revision mark, long before
+        for clave in ("baile1", "mascota"):
+            db.add(Premio(usuario_id=uid, zona="yucatan", clave=clave, fecha=hoy - timedelta(days=10), avisado=True))
+        db.commit()
+    ui = cl.get("/data.json").json()["ui"]
+    assert [n["cosa"] for n in ui["novedades"]] == ["premio_yucatan_mascota", "premio_yucatan_baile1"]   # 10 days away: still announced
+    assert ui["pendiente"]["tipo"] == "mascota" and ui["pendiente"]["href"] == "#monito/yucatan"

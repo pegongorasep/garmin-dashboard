@@ -14,7 +14,7 @@ from ayudas import csrf_de, liga, post_grupos
 D = date
 DIA = lambda n: datetime(2026, 11, n, 18, 0, tzinfo=timezone.utc)   # noqa: E731
 CLAVES = {"estado", "puede_elegir", "pais", "paises", "mapa", "ruta", "km", "pct", "faltan", "textos", "rutas", "personas", "otros", "previa", "pasaporte", "version", "puede_version"}
-CLAVES_PERSONA = {"nombre", "color", "km", "pct", "yo"}
+CLAVES_PERSONA = {"nombre", "color", "km", "pct", "yo", "foto"}
 
 
 class Mundo:

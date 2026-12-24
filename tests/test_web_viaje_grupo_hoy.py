@@ -39,6 +39,14 @@ def otro_grupo(m, nombre, *quienes):
         return g.id
 
 
+def test_mi_km_is_the_viewers_own_share_and_absent_without_km(m):
+    m.elegir("progreso")
+    m.corre("Ana", 21, 6.0)
+    m.corre("Beto", 22, 4.0)
+    assert hoy(m, "Ana")[0]["mi_km"] == 6.0 and hoy(m, "Beto")[0]["mi_km"] == 4.0
+    assert "mi_km" not in hoy(m, "Carla")[0]   # nothing yet: no «Tu parte»
+
+
 def test_sin_viaje_no_sale_nada(m):
     assert hoy(m) == []
 
@@ -127,7 +135,7 @@ def test_la_llegada_se_detecta_desde_hoy_y_dura_tres_dias(m):
     llegar(m)
     assert m.sellos() == []   # nadie ha abierto el mapa
     [t] = hoy(m, "Beto", dia=23)
-    assert len(m.sellos()) == 3 and set(t) == BASE
+    assert len(m.sellos()) == 3 and set(t) == BASE | {"mi_km"}
     assert (t["estado"], t["km"], t["total"], t["ruta"]) == ("llego", 35, 35, "Progreso")
     c = colores(m)
     assert [q["color"] for q in t["corredores"]] == [c["Beto"], c["Ana"], c["Carla"]]

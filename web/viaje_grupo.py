@@ -433,7 +433,7 @@ def _personas(d: _Datos, tramos: list[ViajeTramo], ruta_km: float, yo: int, tota
     for i, f in enumerate(nombrados):
         n = cuenta[f["nombre"]] = cuenta.get(f["nombre"], 0) + 1
         personas.append({"nombre": f["nombre"] if n == 1 else f"{f['nombre']} ({n})", "color": color[f["usuario_id"]], "km": kms[i],
-                         "pct": pcts[i], "yo": f["usuario_id"] == yo})
+                         "pct": pcts[i], "yo": f["usuario_id"] == yo, "foto": d.fotos.get(f["usuario_id"])})
     salen, pueden = v.peloton([{"color": color[f["usuario_id"]], "foto": d.fotos.get(f["usuario_id"]), "reloj": f["usuario_id"] in d.relojes, "km": f["bruto"],
                                 "yo": f["usuario_id"] == yo, "viste": d.viste.get(f["usuario_id"]), "mascota": d.mascotas.get(f["usuario_id"])} for f in nombrados], EN_ESCENAS, EN_MAPA)
     corredores = [{"color": q["color"], "foto": q["foto"], "reloj": q["reloj"], "mapa": q["mapa"], "yo": q["yo"], **({"viste": q["viste"]} if q["viste"] else {}),
@@ -574,8 +574,9 @@ def _tarjeta_hoy(db: Session, grupo_id: int, yo: int, hoy: date, idioma: str, pe
     _viste_de(db, d, viaje.pais)
     km = None if llego else sum(d.km_vivo(t) for t in tramos)
     antes = None if km is None else _km_antes(d, tramos, km)
+    mi_km = round(sum(d.km_vivo(t) for t in tramos if t.usuario_id == yo), 1)   # «Tu parte»: what the viewer put into this route
     return {"estado": "llego" if llego else "en_camino", **vista_hoy(pais, ruta, sentido, viaje.pais, km, idioma, pendientes), "corredores": _corredores_hoy(d, tramos, yo),
-            **({} if antes is None else {"km_antes": antes})}
+            **({} if antes is None else {"km_antes": antes}), **({"mi_km": mi_km} if mi_km > 0 else {})}
 
 
 def para_hoy(db: Session, usuario, hoy: date, idioma: str = "es", pendientes: list | None = None) -> list[dict]:

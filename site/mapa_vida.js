@@ -320,5 +320,7 @@ const MAPA_VIDA = (() => {
       + `<g class="mv-art">${drawing.art}</g></svg>`;
   }
 
-  return { add, kit, drawings, places, things, thingsSVG, placeReaction, placeBalloon, strip, discover, wire, showPlace, react, preview, close };
+  return {
+    add, kit, drawings, places, things, thingsSVG, placeReaction, placeBalloon, strip, discover, wire, showPlace, react, preview, close,
+  };
 })();

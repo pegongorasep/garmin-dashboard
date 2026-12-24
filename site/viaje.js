@@ -647,12 +647,18 @@ const VIAJE = (() => {
     function leyenda(x) {
       const { personas, otros } = x.vista;
       const filas = personas.map((p) =>
-        ({ clase: "v-c" + p.color, nombre: p.yo ? T("sitio.viaje.g_tu") : p.nombre, km: p.km, pct: p.pct }));
+        ({ clase: "v-c" + p.color, nombre: p.yo ? T("sitio.viaje.g_tu") : p.nombre, km: p.km, pct: p.pct, foto: p.foto, color: p.color }));
       if (otros.km > 0) filas.push({ clase: "v-c0", nombre: T("sitio.viaje.g_otros"), km: otros.km, pct: otros.pct });
-      const item = (f) => h("li", {},
-        h("span", { class: "v-muestra " + f.clase, "aria-hidden": "true" }),
-        h("span", { class: "v-ln" }, f.nombre),
-        h("span", { class: "v-lk" }, T("sitio.viaje.g_km_pct", { km: fmt(f.km, f.km % 1 ? 1 : 0), pct: fmt(f.pct, 0) })));
+      const cara = (f) => {
+        if (f.color === undefined) return h("span", {});
+        return DS.avatar({ iniciales: f.nombre.slice(0, 1).toUpperCase(), color: f.color, foto: f.foto });
+      };
+      const item = (f) => {
+        const kmTexto = fmt(f.km, f.km % 1 ? 1 : 0);
+        const cifras = T("sitio.viaje.g_km_de", { km: kmTexto, total: fmt(x.km, 0), pct: fmt(f.pct, 0) });
+        return h("li", {}, h("span", { class: "v-muestra " + f.clase, "aria-hidden": "true" }), cara(f),
+          h("span", { class: "v-ln" }, f.nombre), h("span", { class: "v-lk" }, cifras));
+      };
       return h("ul", { class: "v-leyenda", "aria-label": T("sitio.viaje.g_leyenda") }, filas.map(item));
     }
 
