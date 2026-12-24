@@ -103,12 +103,15 @@ def upload(request: Request, db=Depends(get_db)):
         return JSONResponse({"error": str(e)}, status_code=422)
     source = v["fuente"]
     counts = {"nuevas": 0, "actualizadas": 0, "iguales": 0}
-    fresh = []
+    fresh, corrected = [], []   # `corrected`: [(id, class, km)] updated or deleted in this batch, so their chat lines follow them
     for a in v["actividades"]:
         result = store.upsert_activity(db, u.id, source, a)
+        if result == "updated" and (row := store.find(db, u.id, source, a["id"])) is not None:
+            corrected.append((row.id, row.tipo, (row.distancia_m or 0) / 1000))
         counts[{"new": "nuevas", "updated": "actualizadas", "same": "iguales"}[result]] += 1
         if result == "new":
             fresh.append(store.find(db, u.id, source, a["id"]))
+    corrected += [(row.id, None, None) for sid in v["borradas"] if (row := store.find(db, u.id, source, sid)) is not None]
     deleted = store.delete_activities(db, u.id, source, v["borradas"])
     store.upsert_resting(db, u.id, source, v["reposo"])
     if v["diagnostico"]:
@@ -117,6 +120,8 @@ def upload(request: Request, db=Depends(get_db)):
     dedupe.hide_duplicates(db, u.id)   # before the notices: a hidden new row must not notify
     news = [{"clave": f"m{f.id}", "fecha": f.fecha, "clase": f.tipo, "km": f.distancia_m / 1000}
             for f in fresh if f is not None and not f.oculta and f.distancia_m and f.tipo in ("correr", "caminar")]
+    for ident, clase, km in corrected:
+        avisos.actividad_corregida(db, u, f"m{ident}", clase, km)
     if news:
         avisos.avisar_actividad(db, request, u, news)
     # Visible new runs/walks of this batch: the app shows its own «your run arrived» notice for each.

@@ -8,7 +8,7 @@ import hashlib
 import logging
 from datetime import date, timedelta, timezone
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 
 from dashboard import i18n
 
@@ -16,7 +16,7 @@ from .atleta import crudo_de
 from .db import deshacer
 from . import grupos, hora, menciones, permisos, premios, push
 from .moderation.hidden import blocked_with
-from .modelos import Cambio, ChatLeido, Comentario, Grupo, MiembroGrupo, NotificacionEnviada, Usuario, ahora
+from .modelos import Cambio, ChatLeido, ChatMensaje, ChatReaccion, Comentario, Grupo, MiembroGrupo, NotificacionEnviada, Usuario, ahora
 
 log = logging.getLogger("web.avisos")
 
@@ -488,6 +488,55 @@ def avisar_actividad(db, request, u: Usuario, acts: list) -> None:
         actividad_grupo(db, st.settings, u, acts, hoy, st.mandar_push)
     except Exception as e:   # noqa: BLE001
         log.warning("avisos: grupo (%s)", type(e).__name__)
+        deshacer(db, "")
+
+
+def _quitar_mensajes(db, mensajes: list) -> None:
+    ids = [m.id for m in mensajes]
+    if ids:
+        db.execute(delete(ChatReaccion).where(ChatReaccion.mensaje_id.in_(ids)))
+        db.execute(delete(ChatMensaje).where(ChatMensaje.id.in_(ids)))
+
+
+def _ciudades_al_corregir(db, usuario: Usuario) -> None:
+    """After a correction: the «Pasaron por X» / «Llegaron a X» lines of each group's trip in course that sit beyond where the group now is
+    (and were written during this lap) are taken off. A later real crossing writes them again."""
+    from . import viaje_grupo as vg
+    for g, _ in _grupos_activos(db, usuario):
+        viaje = vg.viaje_de(db, g.id)
+        if viaje is None or viaje.ruta is None:
+            continue
+        sentido = viaje.sentido or "ida"
+        base = _paradas_de(viaje.pais, viaje.ruta, sentido, "es")
+        d = vg._Datos(db, viaje, g.id)
+        tramos = vg._de_la_ruta(d.tramos, viaje.ruta, sentido)
+        if base is None or not tramos:
+            continue
+        km = sum(d.km_vivo(t) for t in tramos)
+        mas_alla = {p["id"] for p in base["paradas"] if p["km"] > km + 1e-6}
+        prefijo = f"grupo:{g.id}:{viaje.ruta}:{sentido}:"
+        escritos = db.scalars(select(ChatMensaje).where(ChatMensaje.grupo_id == g.id, ChatMensaje.clave.like(prefijo + "%"),
+                                                       ChatMensaje.creado >= min(t.creado for t in tramos)))
+        _quitar_mensajes(db, [m for m in escritos if m.clave[len(prefijo):] in mas_alla])
+
+
+def actividad_corregida(db, usuario: Usuario, clave: str, clase: str | None = None, km: float | None = None) -> None:
+    """Call after a manual activity was edited (`clase`, `km` = its new values) or deleted (`km` None): its automatic chat line («María caminó
+    52.0 km») is rewritten with the new km or taken off (also when it stopped being a run or a walk), and the group's city lines beyond where
+    the group now is go too. Commits; never raises."""
+    try:
+        linea = f"u{usuario.id}:a:{clave}"
+        lineas = list(db.scalars(select(ChatMensaje).where(ChatMensaje.clave == linea)))
+        if km and km > 0 and clase in ("correr", "caminar"):
+            for m in lineas:
+                m.dato = {**(m.dato or {}), "tipo": "corrida" if clase == "correr" else "caminata", "km": round(km, 2)}
+        else:
+            _quitar_mensajes(db, lineas)
+        db.flush()
+        _ciudades_al_corregir(db, usuario)
+        db.commit()
+    except Exception as e:   # noqa: BLE001
+        log.warning("avisos: corrección de actividad (%s)", type(e).__name__)
         deshacer(db, "")
 
 

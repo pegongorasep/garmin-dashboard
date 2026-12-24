@@ -342,8 +342,12 @@ def marcar_nuevos(db: Session, usuario_id: int, hoy: date, pendientes: list) -> 
     days (any route or origin). One query for all the cards of a request; the place id never reaches the output."""
     if not pendientes:
         return
-    cruzados = set(db.execute(sa.select(PasoLugar.pais, PasoLugar.lugar).where(
-        PasoLugar.usuario_id == usuario_id, PasoLugar.fecha >= hoy - timedelta(days=DIAS_NUEVO))).all())
+    # the FIRST time the person ever crossed the place (any route or origin): the garment is hers once, so a later crossing of the same
+    # place in another trip, or again after a correction, is never new
+    primera = db.execute(sa.select(PasoLugar.pais, PasoLugar.lugar, sa.func.min(PasoLugar.fecha)).where(
+        PasoLugar.usuario_id == usuario_id).group_by(PasoLugar.pais, PasoLugar.lugar)).all()
+    desde = hoy - timedelta(days=DIAS_NUEVO)
+    cruzados = {(pais, lugar) for pais, lugar, fecha in primera if fecha >= desde}
     for paso, zona, lugar in pendientes:
         if (zona, lugar) in cruzados:
             paso["nuevo"] = True

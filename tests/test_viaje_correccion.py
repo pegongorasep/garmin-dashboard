@@ -97,3 +97,19 @@ def test_abandoned_walking_trip_lists_walking_routes_with_their_saved_km(web_ctx
     assert fila["id"] == "progreso__caminata" and fila["avance_km"] == 6.0
     assert fila["versiones"]["caminar"]["resumen"] == "6 de 10 km"
     assert fila["versiones"]["correr"]["resumen"] == "0 de 35 km"
+
+
+def test_a_place_crossed_before_is_never_new_again_on_another_route(web_ctx):
+    """Simulation round 3: the garment of a place belongs to the person once; crossing the same place in another trip or route (a new
+    `PasoLugar` row) must not mark it «nuevo» again. Only the first crossing counts, whatever the origin."""
+    from web.modelos import PasoLugar
+    uid, _ = listo(web_ctx)
+    hoy = date(2027, 1, 7)
+    with web_ctx.sesiones() as db:
+        db.add_all([PasoLugar(usuario_id=uid, pais="yucatan", ruta="vuelta__caminata", clave="g1", lugar="campeche", fecha=date(2026, 12, 1)),
+                    PasoLugar(usuario_id=uid, pais="yucatan", ruta="vuelta__caminata", clave="g2", lugar="campeche", fecha=date(2027, 1, 6)),
+                    PasoLugar(usuario_id=uid, pais="yucatan", ruta="izamal", clave="p", lugar="izamal", fecha=date(2027, 1, 6))])
+        db.commit()
+        pasos = [({}, "yucatan", "campeche"), ({}, "yucatan", "izamal")]
+        viaje_estado.marcar_nuevos(db, uid, hoy, pasos)
+        assert [p.get("nuevo") for p, _, _ in pasos] == [None, True]
