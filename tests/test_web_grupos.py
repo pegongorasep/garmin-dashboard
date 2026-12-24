@@ -595,3 +595,17 @@ def test_expired_invitation_says_so_before_signing_up_and_never_traps_the_person
     r = b.get(f"/grupos/unirse/{tk}")
     assert r.status_code == 404 and "oauth_volver=" in r.headers.get("set-cookie", "")       # the dead link is forgotten
     assert 'href="/"' in r.text
+
+
+def test_unirme_dice_quien_invita_y_explica_en_una_sola_frase_lo_que_ve_el_grupo(web_ctx):
+    a, b = sesion(web_ctx, "a@x.com"), sesion(web_ctx, "b@x.com")
+    with web_ctx.sesiones() as db:
+        db.get(Usuario, db.query(Usuario).filter_by(correo="a@x.com").one().id).nombre = "Sofía"
+        db.commit()
+    gid = crear(a)
+    html = b.get(f"/grupos/unirse/{liga(a, gid)}").text
+    assert "Sofía te invita al grupo «Los Fieras»." in html
+    assert "Te invitaron al grupo" not in html
+    assert "el grupo verá tu nombre, tu foto, tus caminatas y corridas y tu plan, si tienes uno" in html
+    assert "tus grupos verán" not in html   # the old pair of sentences that seemed to contradict each other
+    assert html.count("Al unirte") == 1

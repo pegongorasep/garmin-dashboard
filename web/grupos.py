@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 from dashboard.fechas import lunes
 from dashboard.viaje import peloton
 
-from . import auth, oauth, fotos_chat, grupos_resumen, invitaciones_persona, permisos, viaje_km
+from . import auth, invita_contexto, oauth, fotos_chat, grupos_resumen, invitaciones_persona, permisos, viaje_km
 from .deps import actual, formulario, get_db, render, settings as get_settings
 from .moderation.hidden import hidden_for
 from .modelos import ChatLeido, ChatMensaje, ChatReaccion, Grupo, InvitacionGrupo, MiembroGrupo, Comentario, ReaccionActividad, Usuario, ahora
@@ -423,7 +423,8 @@ def unirse_get(token: str, request: Request, usuario=Depends(actual), db: Sessio
             resp = RedirectResponse(f"/grupos/{grupo.id}?entro=1", 303)
             resp.delete_cookie(oauth.COOKIE_VOLVER, path="/")
             return resp
-    resp = render(request, "grupo_unirse.html", atleta=usuario, pref="", estado="ok", grupo=grupo, token=token)
+    quien = invita_contexto.primer_nombre(db.get(Usuario, inv.creada_por)) if inv.creada_por else ""   # same rule as the sign-up landing
+    resp = render(request, "grupo_unirse.html", atleta=usuario, pref="", estado="ok", grupo=grupo, token=token, quien=quien)
     resp.delete_cookie(oauth.COOKIE_VOLVER, path="/")
     return resp
 

@@ -12,12 +12,11 @@
 {% if atleta %}<div class="acciones">{{ boton(t("grupos.liga_invalida_inicio"), href="/") }}</div>
 {% else %}<div class="acciones">{{ boton(t("grupos.entrar"), href="/entrar") }}</div>{% endif %}
 {% else %}
-<p>{{ t("grupos.unirse_texto", nombre=grupo.nombre) }}</p>
-<p class="pag-s">{{ t("grupos.unirse_priv") }} <a href="/ajustes">{{ t("grupos.unirse_priv_liga") }}</a></p>
+<p>{% if quien %}{{ t("grupos.unirse_texto_de", quien=quien, nombre=grupo.nombre) }}{% else %}{{ t("grupos.unirse_texto", nombre=grupo.nombre) }}{% endif %}</p>
+<p class="pag-s">{{ t("grupos.unirse_priv") }} <a href="/ajustes">{{ t("grupos.unirse_priv_liga") }}</a>.</p>
 {% if estado == "lleno" %}{% call aviso("bad", rol="alert") %}{{ t("grupos.err_lleno") }}{% endcall %}
 {% elif estado == "muchos" %}{% call aviso("bad", rol="alert") %}{{ t("grupos.err_muchos", n=5) }}{% endcall %}{% endif %}
 {% if estado == "ok" %}
-<p class="pag-s">{{ t("grupos.unirse_aviso") }}</p>
 <form class="acciones" method="post" action="/grupos/unirse/{{ token }}">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   {{ boton(t("grupos.unirse"), tipo="submit") }}
