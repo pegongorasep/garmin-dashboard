@@ -4,6 +4,9 @@ Un **director** (tú, o el agente que coordina) mueve el calendario día por dí
 (Ahí la Llevas) en un teléfono simulado. Sirve para encontrar pantallas confusas, errores que solo salen entre días (cambio de semana,
 llegadas, premios, sellos, festejos, viajes de grupo, chat, avisos) y ver si los premios llegan muy rápido o muy lento.
 
+**Cómo dirigir una corrida completa** (personas, guion de días, cómo verificar, cómo mandar a arreglar y volver a simular):
+`docs/SIMULACION.md`. Días rápidos: `rapido.py` (lee `personas.json` de la corrida). Reglas para cada persona: `REGLAS_PERSONA.md`.
+
 Todo es local: base SQLite nueva dentro de la carpeta de la corrida, correo y push grabados en archivos, solo `127.0.0.1`. No toca producción,
 `.env`, `secretos/` ni la base real. No modifica `web/`, `site/` ni las apps: el reloj se mueve en caliente solo en los procesos de la simulación.
 
