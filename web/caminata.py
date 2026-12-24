@@ -71,10 +71,10 @@ def validar(campos, hoy: date) -> tuple[dict | None, dict]:
     return (None, errores) if errores else (datos, {})
 
 
-def _pantalla(request, db, usuario, hoy, v, errores=None, status=200, pregunta=None, firma="", imposible=None):
+def _pantalla(request, db, usuario, hoy, v, errores=None, status=200, pregunta=None, firma="", imposible=None, repetida=None):
     grupos = db.scalar(select(MiembroGrupo.id).where(MiembroGrupo.usuario_id == usuario.id, MiembroGrupo.pausado.is_(False)).limit(1))
     return render(request, "caminata.html", status=status, atleta=usuario, pref="", v=v, errores=errores or {},
-                  hoy=hoy.isoformat(), con_grupo=grupos is not None, pregunta=pregunta, firma=firma, imposible=imposible)
+                  hoy=hoy.isoformat(), con_grupo=grupos is not None, pregunta=pregunta, firma=firma, imposible=imposible, repetida=repetida)
 
 
 @router.get("/caminata/nueva")
@@ -103,6 +103,9 @@ def guardar(request: Request, form=Depends(formulario), usuario=Depends(actual),
     pregunta = manual.sospechosa(datos, unidades)
     if pregunta and campos.get("confirmar") != manual.firma_confirmacion(datos):   # «¿Seguro?»: once, tied to these exact values
         return _pantalla(request, db, usuario, hoy, campos, pregunta=pregunta, firma=manual.firma_confirmacion(datos))
+    firma = manual.firma_confirmacion(datos)
+    if manual.repetida(db, usuario.id, datos) and campos.get("confirmar_igual") != firma:   # the same walk again today: ask once, never block
+        return _pantalla(request, db, usuario, hoy, campos, repetida="hoy" if datos["fecha"] == hoy else "dia", firma=firma)
     fila = ActividadManual(usuario_id=usuario.id, **datos)
     db.add(fila)
     db.commit()

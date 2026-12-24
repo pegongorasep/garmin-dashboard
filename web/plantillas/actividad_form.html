@@ -9,6 +9,7 @@
 <p class="pag-s">{{ t("web.manual.ayuda") }}</p>
 {% if errores %}{% call aviso("bad", rol="alert") %}{{ t("web.manual.revisa") }}{% endcall %}{% endif %}
 {% if imposible %}{% call aviso("bad", rol="alert") %}{{ t("web.manual.imposible", km=imposible.km, dist=imposible.unidad, tiempo=imposible.tiempo, ritmo=imposible.ritmo, unidad=imposible.unidad) }}{% endcall %}{% endif %}
+{% if repetida %}{% call aviso("warn", rol="alert") %}{{ t("web.manual.repetida_" ~ repetida) }}{% endcall %}{% endif %}
 {% if pregunta %}{% call aviso("warn", rol="alert") %}{{ t("web.manual.seguro", km=pregunta.km, dist=pregunta.unidad, min=pregunta.min, ritmo=pregunta.ritmo, unidad=pregunta.unidad, como=t("web.manual.como." ~ pregunta.tipo)) }}{% endcall %}{% endif %}
 <style>
 .act-tipos { display: flex; flex-wrap: wrap; gap: var(--space-8); border: 0; padding: 0; margin: 0; }
@@ -26,6 +27,7 @@
       data-km="{{ t('web.manual.unidad_km') }}" data-m="{{ t('web.manual.unidad_m') }}">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   {% if pregunta %}<input type="hidden" name="confirmar" value="{{ firma }}">{% endif %}
+  {% if repetida %}<input type="hidden" name="confirmar_igual" value="{{ firma }}">{% endif %}
   <fieldset class="act-tipos" role="radiogroup" aria-label="{{ t('web.manual.tipo') }}">
     <legend class="campo-t">{{ t("web.manual.tipo") }}</legend>
     {% for k in principales %}
@@ -78,7 +80,7 @@
     </div>
   </details>
   <div class="acciones">
-    {{ boton(t("web.manual.seguro_si") if pregunta else t("comun.guardar"), tipo="submit") }}
+    {{ boton(t("web.manual.repetida_si") if repetida else t("web.manual.seguro_si") if pregunta else t("comun.guardar"), tipo="submit") }}
     {{ boton(t("comun.cancelar"), "sec", href=pref ~ "/#hoy") }}
   </div>
 </form>

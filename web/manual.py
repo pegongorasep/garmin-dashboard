@@ -109,6 +109,15 @@ def sospechosa(datos: dict, unidades="km") -> dict | None:
     return None
 
 
+def repetida(db: Session, usuario_id: int, datos: dict) -> bool:
+    """True when the person already has a visible activity that day with the same type, distance and time (a double tap or a second
+    save of the same walk). Only a soft warning: the form asks «¿Guardar otra?» once and never blocks."""
+    return db.scalar(select(ActividadManual.id).where(
+        ActividadManual.usuario_id == usuario_id, ActividadManual.oculta.is_(False), ActividadManual.fecha == datos["fecha"],
+        ActividadManual.tipo == datos["tipo"], ActividadManual.distancia_m == datos.get("distancia_m"),
+        ActividadManual.duracion_s == datos["duracion_s"]).limit(1)) is not None
+
+
 def firma_confirmacion(datos: dict) -> str:
     """What the «¿Seguro?» confirmation is tied to: the values it asked about. Changing either one asks again."""
     return f"{datos['tipo']}|{datos['distancia_m']}|{datos['duracion_s']}"

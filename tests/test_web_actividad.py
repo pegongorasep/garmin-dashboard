@@ -325,3 +325,16 @@ def test_delete_asks_with_the_site_dialog_not_the_native_confirm(web_ctx):
     t = cl.get(f"/actividad/{aid}").text
     assert 'data-confirmar="' in t and 'data-si="Sí, continuar"' in t and 'data-no="Cancelar"' in t
     assert "showModal" in (raiz / "web" / "estaticos" / "confirmar.js").read_text(encoding="utf-8")
+
+
+def test_same_activity_twice_asks_once_on_the_general_form_and_edits_do_not_ask(web_ctx):
+    import re
+    uid, cl = listo(web_ctx)
+    assert enviar(cl, "/actividad/nueva", datos(tipo="correr", distancia="5", tiempo="30:00")).status_code == 303
+    r = enviar(cl, "/actividad/nueva", datos(tipo="correr", distancia="5", tiempo="30:00"))
+    assert r.status_code == 200 and "Ya anotaste una igual" in r.text and len(filas(web_ctx, uid)) == 1
+    firma = re.search(r'name="confirmar_igual" value="([^"]+)"', r.text).group(1)
+    assert enviar(cl, "/actividad/nueva", datos(tipo="correr", distancia="5", tiempo="30:00", confirmar_igual=firma)).status_code == 303
+    assert len(filas(web_ctx, uid)) == 2
+    primera = filas(web_ctx, uid)[0][0]
+    assert enviar(cl, f"/actividad/{primera}", datos(tipo="correr", distancia="5", tiempo="30:00")).status_code == 303   # editing never asks

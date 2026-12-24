@@ -231,3 +231,16 @@ def test_refused_distance_is_not_repeated_in_the_group_preview(web_ctx):
         db.commit()
     r = enviar(cl, dia="hoy", km="52", h="1", min="2")
     assert r.status_code == 400 and 'data-rechazado="1"' in r.text and 'style="visibility:hidden"' in r.text
+
+
+def test_same_walk_twice_the_same_day_asks_once_and_never_blocks(web_ctx):
+    """A walk identical (day, km, minutes) to one already logged asks «¿Guardar otra?» once; confirming saves it, a different one does not ask."""
+    uid, cl = listo(web_ctx)
+    assert enviar(cl, dia="hoy", km="3.2", h="0", min="40").status_code == 303
+    r = enviar(cl, dia="hoy", km="3.2", h="0", min="40")
+    assert r.status_code == 200 and "Ya anotaste una igual hoy. ¿Guardar otra?" in r.text and "Sí, guardar otra" in r.text
+    assert len(filas(web_ctx, uid)) == 1
+    firma = re.search(r'name="confirmar_igual" value="([^"]+)"', r.text).group(1)
+    assert enviar(cl, dia="hoy", km="3.2", h="0", min="40", confirmar_igual=firma).status_code == 303
+    assert len(filas(web_ctx, uid)) == 2
+    assert enviar(cl, dia="hoy", km="3.3", h="0", min="40").status_code == 303   # not identical: no question

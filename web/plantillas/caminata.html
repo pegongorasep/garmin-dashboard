@@ -7,10 +7,12 @@
 <h1 class="pag-t">{{ t("web.caminata.titulo") }}</h1>
 {% if errores %}{% call aviso("bad", rol="alert") %}{{ t("web.manual.revisa") }}{% endcall %}{% endif %}
 {% if imposible %}{% call aviso("bad", rol="alert") %}{{ t("web.manual.imposible", km=imposible.km, dist=imposible.unidad, tiempo=imposible.tiempo, ritmo=imposible.ritmo, unidad=imposible.unidad) }}{% endcall %}{% endif %}
+{% if repetida %}{% call aviso("warn", rol="alert") %}{{ t("web.manual.repetida_" ~ repetida) }}{% endcall %}{% endif %}
 {% if pregunta %}{% call aviso("warn", rol="alert") %}{{ t("web.manual.seguro", km=pregunta.km, dist=pregunta.unidad, min=pregunta.min, ritmo=pregunta.ritmo, unidad=pregunta.unidad, como=t("web.manual.como." ~ pregunta.tipo)) }}{% endcall %}{% endif %}
 <form class="pila cam-form" method="post" action="/caminata/nueva" data-un-envio>
   <input type="hidden" name="csrf" value="{{ csrf }}">
   {% if pregunta %}<input type="hidden" name="confirmar" value="{{ firma }}">{% endif %}
+  {% if repetida %}<input type="hidden" name="confirmar_igual" value="{{ firma }}">{% endif %}
   <fieldset class="cam-dias" role="radiogroup" aria-label="{{ t('web.caminata.cuando') }}">
     <legend class="campo-t">{{ t("web.caminata.cuando") }}</legend>
     {% for k in ['hoy', 'ayer', 'otro'] %}
@@ -44,7 +46,7 @@
   {% endif %}
   <p class="pag-s"><a href="/actividad/nueva">{{ t("web.caminata.otra_actividad") }}</a></p>
   <div class="acciones">
-    {{ boton(t("web.manual.seguro_si") if pregunta else t("comun.guardar"), tipo="submit") }}
+    {{ boton(t("web.manual.repetida_si") if repetida else t("web.manual.seguro_si") if pregunta else t("comun.guardar"), tipo="submit") }}
     {{ boton(t("comun.cancelar"), "sec", href="/#viaje") }}
   </div>
 </form>
