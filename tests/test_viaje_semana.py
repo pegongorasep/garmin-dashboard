@@ -17,7 +17,7 @@ def unidos(m, cuando: datetime, quienes=None):
         db.commit()
 
 
-def test_lo_caminado_el_martes_cuenta_si_se_elige_la_ruta_el_jueves(web_ctx, viajes_redondos):
+def test_lo_caminado_el_martes_cuenta_si_se_elige_la_ruta_el_jueves(web_ctx):
     m = Mundo(web_ctx, nombres=("Ana",), dia_ini=19)
     unidos(m, datetime(2026, 11, 2, 12))
     m.corre("Ana", 17, 2.0, tipo="walking")
@@ -27,7 +27,7 @@ def test_lo_caminado_el_martes_cuenta_si_se_elige_la_ruta_el_jueves(web_ctx, via
     assert "2" in d["textos"]["arranca"] and "esta semana" in d["textos"]["arranca"]
 
 
-def test_sin_nada_esta_semana_no_sale_el_renglon(web_ctx, viajes_redondos):
+def test_sin_nada_esta_semana_no_sale_el_renglon(web_ctx):
     m = Mundo(web_ctx, nombres=("Ana",), dia_ini=19)
     unidos(m, datetime(2026, 11, 2, 12))
     m.corre("Ana", 13, 9.0)
@@ -35,7 +35,7 @@ def test_sin_nada_esta_semana_no_sale_el_renglon(web_ctx, viajes_redondos):
     assert d["km"] == 0 and "arranca" not in d["textos"]
 
 
-def test_solo_cuenta_desde_que_entro_al_grupo(web_ctx, viajes_redondos):
+def test_solo_cuenta_desde_que_entro_al_grupo(web_ctx):
     m = Mundo(web_ctx, nombres=("Ana", "Beto"), dia_ini=19)
     unidos(m, datetime(2026, 11, 2, 12), ["Ana"])
     unidos(m, datetime(2026, 11, 18, 14), ["Beto"])   # joined Wednesday (8:00 local)
@@ -45,7 +45,7 @@ def test_solo_cuenta_desde_que_entro_al_grupo(web_ctx, viajes_redondos):
     assert m.elegir("progreso").json()["km"] == 8.0
 
 
-def test_un_grupo_de_hace_meses_sin_viaje_solo_recibe_la_semana(web_ctx, viajes_redondos):
+def test_un_grupo_de_hace_meses_sin_viaje_solo_recibe_la_semana(web_ctx):
     m = Mundo(web_ctx, nombres=("Ana", "Beto"), dia_ini=19)
     unidos(m, datetime(2026, 8, 1, 12))
     for dia in (3, 5, 10):
@@ -54,7 +54,7 @@ def test_un_grupo_de_hace_meses_sin_viaje_solo_recibe_la_semana(web_ctx, viajes_
     assert m.elegir("progreso").json()["km"] == 4.0
 
 
-def test_si_cerraron_un_viaje_el_lunes_el_miercoles_no_arrastra_nada(web_ctx, viajes_redondos):
+def test_si_cerraron_un_viaje_el_lunes_el_miercoles_no_arrastra_nada(web_ctx):
     m = Mundo(web_ctx, nombres=("Ana", "Beto"), dia_ini=16)
     unidos(m, datetime(2026, 11, 2, 12))
     m.elegir("progreso")   # 35 km for the two
@@ -66,7 +66,7 @@ def test_si_cerraron_un_viaje_el_lunes_el_miercoles_no_arrastra_nada(web_ctx, vi
     assert d["estado"] == "en_camino" and d["km"] == 0 and "arranca" not in d["textos"]
 
 
-def test_lo_que_sobro_de_hace_semanas_no_entra_solo_lo_de_esta_semana(web_ctx, viajes_redondos):
+def test_lo_que_sobro_de_hace_semanas_no_entra_solo_lo_de_esta_semana(web_ctx):
     m = Mundo(web_ctx, nombres=("Ana",), dia_ini=2)
     unidos(m, datetime(2026, 11, 1, 12))
     m.elegir("progreso")   # 35 km alone
@@ -78,7 +78,7 @@ def test_lo_que_sobro_de_hace_semanas_no_entra_solo_lo_de_esta_semana(web_ctx, v
     assert m.elegir("izamal").json()["km"] == 3.0
 
 
-def test_lo_de_esta_semana_nunca_completa_el_viaje_solo(web_ctx, viajes_redondos):
+def test_lo_de_esta_semana_nunca_completa_el_viaje_solo(web_ctx):
     m = Mundo(web_ctx, nombres=("Ana",), dia_ini=19)
     unidos(m, datetime(2026, 11, 2, 12))
     m.corre("Ana", 17, 40.0)   # more than the whole 35 km trip
