@@ -83,7 +83,7 @@ def test_reloj_fuera_de_la_app_solo_dice_que_la_descargues():
     web = _reloj(False, False)
     assert "sitio.pi.reloj_web_t" in web["texto"] and "sitio.pi.reloj_web" in web["texto"] and web["abierto"] == 0
     assert "sitio.pi.reloj_t " not in web["texto"] + " "   # nothing can be connected on the web: the title says to download the app
-    assert [b[0] for b in web["botones"]][0] == "sitio.pi.reloj_no"
+    assert [b[0] for b in web["botones"]][0] == "sitio.pi.reloj_sin"   # the web asks «¿Tienes un reloj?»; «No tengo reloj» answers no (marks the step done)
     vieja = _reloj(True, False)   # inside the app but without the bridge (older app, iOS for now)
     assert "sitio.pi.reloj_vieja" in vieja["texto"] and vieja["botones"][0][0] == "sitio.pi.reloj_no"
 

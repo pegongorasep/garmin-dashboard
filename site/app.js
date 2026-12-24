@@ -459,7 +459,7 @@ function tarjetaPasos(b) {
     Object.assign(props, { cuenta: T("sitio.pi.cuenta", { n }), titulo: T(enApp ? "sitio.pi.reloj_t" : "sitio.pi.reloj_web_t"),
       texto: T(enApp && puente ? "sitio.pi.reloj_x" : enApp ? "sitio.pi.reloj_vieja" : "sitio.pi.reloj_web"),
       acciones: [enApp && puente ? DS.boton(T("sitio.pi.reloj_b"), { onclick: abrir }) : null, ...tiendas,
-        saltar(T("sitio.pi.reloj_no"))].filter(Boolean) });
+        saltar(T(enApp ? "sitio.pi.reloj_no" : "sitio.pi.reloj_sin"))].filter(Boolean) });   // on the web «No tengo reloj» answers the question
   } else if (vista === "historial") {
     const m = b.meses;   // historial por bloques de un mes: cuántos van (ausente en datos viejos)
     Object.assign(props, { titulo: T("sitio.pi.historial_t"), mientras: T("sitio.pi.mientras"),
