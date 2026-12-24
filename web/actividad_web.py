@@ -91,6 +91,9 @@ def guardar(request, form, usuario, db, atleta_id, actividad_id=None):
             setattr(fila, k, v)
         fila.actualizada = ahora()
     db.commit()
+    if not nueva:
+        avisos.actividad_corregida(db, atleta, f"m{fila.id}", fila.tipo, (fila.distancia_m or 0) / 1000)
+        avisos.revisar_viajes_y_premios(db, atleta, hoy)   # an edit can make a trip arrive
     if nueva and fila.tipo in ("correr", "caminar") and fila.distancia_m:
         avisos.avisar_actividad(db, request, atleta, [{"clave": f"m{fila.id}", "fecha": fila.fecha, "clase": fila.tipo, "km": fila.distancia_m / 1000}])
     return RedirectResponse(f"{prefijo(usuario, atleta)}/#hoy", 303)
@@ -119,8 +122,10 @@ def borrar(request, form, usuario, db, atleta_id, actividad_id):
         return redir
     fila = propia(db, atleta, actividad_id)
     salidas.borrar_ruta(db, fila.id)
+    clave = f"m{fila.id}"
     db.delete(fila)
     db.commit()
+    avisos.actividad_corregida(db, atleta, clave)
     return RedirectResponse(f"{prefijo(usuario, atleta)}/#hoy", 303)
 
 

@@ -592,6 +592,7 @@ class ViajeTramo(Base):
     `descuento_km` (nunca menos de 0). `previo_km` = lo del día `desde` que ya estaba hecho al abrirlo: se quita solo de ese día, antes
     del descuento. `usuario_id` nulo = la cuenta se borró (o, de grupo, nadie compartía al elegir la ruta).
     `sentido`: «ida» (o nulo) | «regreso»; los km de una ruta se guardan aparte en cada sentido.
+    `abierto` acota el descuento: lo gastado antes no puede ser más que lo que existía ese día (`viaje_km.descuento_de`).
     `lugares_km` es la marca de `viaje_lugares`: abierto, hasta qué km de la vuelta ya se anotaron los lugares; -1 = cerrado y ya anotado."""
     __tablename__ = "viaje_tramos"
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -608,6 +609,7 @@ class ViajeTramo(Base):
     creado: Mapped[datetime] = mapped_column(default=ahora)
     previo_km: Mapped[float | None] = mapped_column()
     sentido: Mapped[str | None] = mapped_column(sa.String(10))
+    abierto: Mapped[date | None] = mapped_column(sa.Date)   # the person's local day this tramo was opened (nulo = de antes: `creado`)
 
 
 class Sello(Base):

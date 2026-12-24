@@ -188,11 +188,12 @@ def grabador_push(carpeta: Path, reloj: Reloj):
             try:
                 msg = json.loads(e.cuerpo)
                 if "message" in msg:   # FCM
-                    registro |= {"token": msg["message"]["token"], **msg["message"]["notification"], **msg["message"]["data"]}
+                    registro |= {"canal": "fcm", "token": msg["message"]["token"], **msg["message"]["notification"], **msg["message"]["data"]}
                 else:
-                    registro |= {"cuerpo": msg}
+                    registro |= {"canal": "otro", "cuerpo": msg}
             except (ValueError, TypeError, KeyError):
-                registro |= {"endpoint": getattr(e, "endpoint", "?"), "cifrado": True}
+                # Web Push bodies are encrypted (aes128gcm): record where it went; the plain notice is in the FCM line.
+                registro |= {"canal": "web", "endpoint": getattr(e, "endpoint", "?"), "cifrado": True}
             _anexar(archivo, registro)
         return [201 for _ in envios]
 
