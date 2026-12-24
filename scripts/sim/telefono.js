@@ -40,7 +40,12 @@ const CLIPBOARD_HOOK = `(() => {
     writeText: (text) => { record("navigator.clipboard.writeText", text); return Promise.resolve(); },
     readText: () => Promise.resolve(window.__simLast || ""),
     read: clipboard.read ? clipboard.read.bind(clipboard) : undefined,
-    write: clipboard.write ? clipboard.write.bind(clipboard) : undefined,
+    // ClipboardItem values may be promises of Blobs (the invitation link is copied this way): record the plain text.
+    write: (items) => {
+      const first = items && items[0];
+      const plain = first && first.getType ? first.getType("text/plain") : Promise.reject(new Error("no text"));
+      return Promise.resolve(plain).then((blob) => blob.text()).then((text) => { record("navigator.clipboard.write", text); });
+    },
   } });
   const realExec = document.execCommand.bind(document);
   document.execCommand = (name, ...rest) => {
