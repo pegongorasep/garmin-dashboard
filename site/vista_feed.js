@@ -115,7 +115,7 @@ function graficaPersona(semanas, periodos) {
   const pintar = () => {
     const km = unidad === "km";
     const ven = ventanaSemanas(semanas, ops, sel, todo);
-    caja.replaceChildren(DS.graficaBarras({ alto: 120, clases: ["s1"], etiqueta: T(km ? "sitio.gr.p.graf_km" : "sitio.gr.p.graf", { n: ven.length }),
+    caja.replaceChildren(DS.graficaBarras({ alto: 120, clases: ["s1"], etiqueta: Tn(km ? "sitio.gr.p.graf_km" : "sitio.gr.p.graf", ven.length),
       semanas: ven.map((w) => ({ inicio: w.inicio, actual: w.actual, valores: [(km ? w.km : w.minutos) || 0] })),
       texto: (w) => (km ? T("sitio.gr.p.graf_tip_km", { fecha: fechaCorta(w.inicio), km: fmt(w.valores[0], 1) }) : T("sitio.gr.p.graf_tip", { fecha: fechaCorta(w.inicio), min: fmt(w.valores[0], 0) })) }));
   };
@@ -164,7 +164,7 @@ function pintarPersona(p) {
     partes.push(sec(T("sitio.gr.p.prog_t"),
       pr && pr.semanas.length ? graficaPersona(pr.semanas, pr.periodos) : oculto("sitio.gr.p.sin_datos"),
       p.nivel ? h("p", { class: "pers-dato" }, T("sitio.gr.p.nivel_l", { nivel: T(`sitio.gr.p.nivel.${p.nivel}`) })) : null,
-      pr && pr.racha !== null ? h("p", { class: "pers-dato" }, pr.racha > 0 ? `🔥 ${T("sitio.gr.racha", { n: pr.racha })}` : T("sitio.gr.p.sin_racha")) : null,
+      pr && pr.racha !== null ? h("p", { class: "pers-dato" }, pr.racha > 0 ? `🔥 ${Tn("sitio.gr.racha", pr.racha)}` : T("sitio.gr.p.sin_racha")) : null,
       pr && pr.carreras ? (pr.carreras.length ? h("ul", { class: "pers-lista" }, pr.carreras.map((c) => h("li", {}, `🏁 ${c.distancia_km ? T("sitio.gr.p.carrera", { km: fmt(c.distancia_km, 1), fecha: fechaCorta(c.fecha) }) : T("sitio.gr.p.carrera_sola", { fecha: fechaCorta(c.fecha) })}`)))
         : h("p", { class: "pers-dato" }, T("sitio.gr.p.sin_carreras"))) : null));
     const lg = textoLogros(p.logros);   // solo lo que comparte (Python manda las claves permitidas)

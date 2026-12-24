@@ -485,3 +485,22 @@ def test_un_grupo_que_ya_tenia_8_sigue_igual(web_ctx):
     assert len(a.get(f"/api/grupos/{gid}").json()["monitos"]) == 8   # and all 8 are shown
     with web_ctx.sesiones() as db:
         assert db.query(MiembroGrupo).filter_by(grupo_id=gid).count() == 8   # nobody removed
+
+
+def test_member_count_is_singular_with_one_person_and_plural_with_two(web_ctx):
+    a, b = sesion(web_ctx, "a@x.com"), sesion(web_ctx, "b@x.com")
+    gid = crear(a)
+    assert "1 persona<" in a.get(f"/grupos/{gid}").text and "1 personas" not in a.get(f"/grupos/{gid}").text
+    assert "1 persona" in a.get("/grupos").text and "1 personas" not in a.get("/grupos").text
+    post(b, f"/grupos/unirse/{liga(a, gid)}")
+    assert "2 personas<" in a.get(f"/grupos/{gid}").text
+
+
+def test_plural_keys_exist_in_both_languages_for_group_counts():
+    from dashboard import i18n
+
+    for clave in ("grupos.personas", "grupos.inv_personas", "sitio.inv.personas", "grupos.libre", "grupos.racha", "sitio.gr.racha",
+                  "sitio.gr.p.graf", "sitio.gr.p.graf_km"):
+        for idioma in ("es", "en"):
+            uno, varios = (i18n.t(f"{clave}_{x}", idioma, n=n, min=5) for x, n in (("1", 1), ("n", 3)))
+            assert "{" not in uno + varios and uno != varios

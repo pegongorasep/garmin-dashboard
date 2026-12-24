@@ -12,7 +12,7 @@
   {% for i in invitaciones %}
   <li>{% call tarjeta() %}
     <p class="card-t">{{ i.grupo }}</p>
-    <p class="pag-s">{{ t("grupos.inv_de", nombre=i.de) }} · {{ t("grupos.inv_personas", n=i.miembros) }}</p>
+    <p class="pag-s">{{ t("grupos.inv_de", nombre=i.de) }} · {{ tn("grupos.inv_personas", i.miembros) }}</p>
     <div class="acciones">
       <form method="post" action="/api/invitaciones/{{ i.id }}/aceptar"><input type="hidden" name="csrf" value="{{ csrf }}">{{ boton(t("grupos.inv_unirme"), tipo="submit", chico=True) }}</form>
       <form method="post" action="/api/invitaciones/{{ i.id }}/rechazar"><input type="hidden" name="csrf" value="{{ csrf }}">{{ boton(t("grupos.inv_no"), "texto", tipo="submit", chico=True) }}</form>
@@ -24,7 +24,7 @@
 {% if grupos %}
 <ul class="pila">
   {% for g in grupos %}
-  <li>{{ boton(g.nombre ~ " · " ~ t("grupos.personas", n=cuantos[g.id]), "sec", href="/grupos/" ~ g.id) }}</li>
+  <li>{{ boton(g.nombre ~ " · " ~ tn("grupos.personas", cuantos[g.id]), "sec", href="/grupos/" ~ g.id) }}</li>
   {% endfor %}
 </ul>
 {% else %}

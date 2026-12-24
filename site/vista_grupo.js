@@ -382,7 +382,7 @@ function grupoTarjetaMiembro(g, m) {
     detalle.push(h("p", {}, texto));
   }
   const racha = t.racha || 0;
-  if (racha > 0) detalle.push(h("p", {}, `🔥 ${T("sitio.gr.racha", { n: racha })}`));
+  if (racha > 0) detalle.push(h("p", {}, `🔥 ${Tn("sitio.gr.racha", racha)}`));
   if (t.ultima) detalle.push(h("p", {}, T("sitio.gr.ultima", { fecha: fechaCorta(t.ultima) })));
   const iniciales = m.nombre.split(/\s+/).filter(Boolean).slice(0, 2).map((x) => x[0].toUpperCase()).join("") || "?";
   return DS.tarjetaMiembro({ nombre: m.nombre, foto: m.foto, iniciales, color: m.usuario_id, insignias: ins,

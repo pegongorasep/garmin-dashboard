@@ -4,7 +4,7 @@
 {% block contenido %}
 {% include "_nav.html" %}
 <h1 class="pag-t">{{ grupo.nombre }}</h1>
-<p class="pag-s">{{ t("grupos.personas", n=miembros|length) }}</p>
+<p class="pag-s">{{ tn("grupos.personas", miembros|length) }}</p>
 <ul class="pila" aria-label="{{ t('grupos.miembros') }}">
   {% for m, u in miembros %}
   {% set c = tarjetas[u.id] %}
@@ -30,8 +30,8 @@
     {% if c.estado == "pausa" %}<p class="pag-s">{{ t("grupos.pausado") }}</p>
     {% elif c.estado == "sin_plan" %}<p class="pag-s">{{ t("grupos.sin_plan") }}</p>
     {% elif c.estado == "libre" %}
-    <p class="pag-s">{{ t("grupos.libre", n=c.libre.actividades, min=c.libre.minutos) }}</p>
-    {% if c.libre.racha %}<p class="pag-s">{{ t("grupos.racha", n=c.libre.racha) }}</p>{% endif %}
+    <p class="pag-s">{{ tn("grupos.libre", c.libre.actividades, min=c.libre.minutos) }}</p>
+    {% if c.libre.racha %}<p class="pag-s">{{ tn("grupos.racha", c.libre.racha) }}</p>{% endif %}
     <div class="acciones" aria-label="{{ t('grupos.semana') }}">{% for d in c.dias %}<span class="badge {{ 'ok' if d == 'hecha' else 'nd' }}">{{ '✓' if d == 'hecha' else '·' }}</span>{% endfor %}</div>
     {% else %}
     <p class="pag-s">{% if c.meta %}{{ c.meta }} · {% endif %}{% if c.etapa_n %}{{ t("grupos.etapa", n=c.etapa_n) }}{% endif %}</p>

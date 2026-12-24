@@ -56,7 +56,7 @@ def render(request: Request, nombre: str, status: int = 200, **ctx) -> Response:
     # sin cookie de sesión, o con una que `actual` ya vio que no vale
     sin_sesion = not request.cookies.get(auth.COOKIE_SESION) or getattr(request.state, "sin_sesion", False)
     resp = request.app.state.plantillas.TemplateResponse(
-        request, nombre, {"csrf": auth.campo_csrf(cfg.secret_key, cookie), "t": request.state.t,
+        request, nombre, {"csrf": auth.campo_csrf(cfg.secret_key, cookie), "t": request.state.t, "tn": request.state.tn,
                           "idioma": request.state.idioma, "settings": cfg,
                           "cuenta_prueba": getattr(request.state, "cuenta_prueba", None),
                           "letra": getattr(request.state, "letra", None),

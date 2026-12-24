@@ -338,7 +338,7 @@ function cajaInvitaciones() {
     caja.replaceChildren(...lista.map((inv) => {
       const si = DS.boton(T("sitio.inv.unirme"), { chico: true }), no = DS.boton(T("sitio.inv.no"), { variante: "texto", chico: true });
       const fila = DS.tarjeta({ clase: "ancha sn-inv" }, h("h3", {}, inv.grupo),
-        h("p", {}, `${T("sitio.inv.de", { nombre: inv.de })} · ${T("sitio.inv.personas", { n: inv.miembros })}`),
+        h("p", {}, `${T("sitio.inv.de", { nombre: inv.de })} · ${Tn("sitio.inv.personas", inv.miembros)}`),
         h("p", { class: "sn-inv-e", role: "alert" }), h("div", { class: "botones" }, si, no));
       si.onclick = () => responder(inv, true, fila, [si, no]);
       no.onclick = () => responder(inv, false, fila, [si, no]);

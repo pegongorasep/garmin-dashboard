@@ -60,6 +60,7 @@ async def _idioma_de_la_peticion(request: Request, call_next):
     elegido = elegido or i18n.elegir(request.headers.get("accept-language")) or i18n.DEFECTO
     request.state.idioma = elegido
     request.state.t = lambda clave, **vars: i18n.t(clave, elegido, **vars)
+    request.state.tn = lambda base, n, **vars: i18n.t(f"{base}_{'1' if n == 1 else 'n'}", elegido, n=n, **vars)   # plural: base_1 / base_n
     return await call_next(request)
 
 
