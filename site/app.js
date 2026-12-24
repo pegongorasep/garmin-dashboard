@@ -364,7 +364,12 @@ function tarjetaTuSemana(d) {
   const idx = semanasHoy(d).findIndex((x) => x.inicio === r.inicio);
   const min = Math.round(r.minutos || 0);
   const tiempo = min >= 60 ? T("sitio.h_min", { h: Math.floor(min / 60), m: String(min % 60).padStart(2, "0") }) : T("sitio.min_n", { n: min });
-  const d_ = r.destacado, v = r.viaje;
+  const d_ = r.destacado, v = r.viaje, carrera = r.carrera;
+  const lineaCarrera = !carrera ? null : carrera.marca
+    ? T("sitio.ts.carrera", { marca: carrera.marca, tiempo: carrera.tiempo })
+    : T("sitio.ts.carrera_km", { km: fmt(U.dist(carrera.distancia_km)), tiempo: carrera.tiempo });
+  const titular = r.sesiones_total != null ? T("sitio.ts.sesiones", { a: r.sesiones_hechas, b: r.sesiones_total })
+    : r.corridas ? Tn("sitio.corrida", r.corridas) : Tn("sitio.ts.dias", r.dias_activos || 0);
   const logro = !d_ ? null : d_.tipo === "record" ? T("sitio.ts.record", { marca: d_.marca }) : d_.tipo === "larga" ? T("sitio.ts.larga", { km: fmt(U.dist(d_.km)) }) : T("sitio.ts.completa");
   const verSemana = () => {
     semIdx = idx;
@@ -377,7 +382,8 @@ function tarjetaTuSemana(d) {
     onclick: () => { try { localStorage.setItem(llave, "1"); } catch (e) { /* no storage */ } el.remove(); } }, "✕");
   const el = DS.tarjeta({ clase: "tu-semana ancha" },
     h("div", { class: "card-cab" }, h("h3", { class: "card-t" }, T(r.pasada ? "sitio.ts.titulo_pasada" : "sitio.ts.titulo")), cerrar),
-    h("p", { class: "big" }, r.sesiones_total != null ? T("sitio.ts.sesiones", { a: r.sesiones_hechas, b: r.sesiones_total }) : Tn("sitio.corrida", r.corridas)),
+    lineaCarrera ? h("p", { class: "big" }, lineaCarrera) : null,
+    h("p", { class: lineaCarrera ? "" : "big" }, titular),
     h("p", {}, T("sitio.ts.cifras", { km: fmt(U.dist(r.km)), t: tiempo })),
     logro ? h("p", {}, logro) : null,
     v ? h("p", { class: "nota" }, T("sitio.ts.viaje", { km: fmt(v.km), lugar: v.lugar })) : null,

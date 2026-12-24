@@ -253,7 +253,7 @@ def _build(data: dict, plan: dict, config: dict, ahora: datetime) -> dict:
         if config.get("garmin_conectado", True) else None
     carreras_json = build_carreras(hoy, data, config)
     corridas_l = list(corridas_todas(data, config).values())
-    tu_sem = tu_semana(hoy, data, config, plan, semanas_hoy, corridas_l)
+    tu_sem = tu_semana(hoy, data, config, plan, semanas_hoy, corridas_l, carreras_json)
     salida = {
         "generado": ahora.isoformat(timespec="minutes"),
         "datos_al": datos_al,

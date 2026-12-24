@@ -591,13 +591,20 @@ def hora_local(db, usuario_id: int, ahora_utc):
 def texto_domingo(ts: dict, idioma: str) -> tuple[str, str]:
     """(título, cuerpo) de «Tu semana» a partir de `hoy.tu_semana`; siempre en positivo, une con « · » lo que haya."""
     partes = []
+    c = ts.get("carrera")
+    if c:   # the goal race of the week leads the notice
+        partes.append(i18n.t("notif.domingo_carrera", idioma, marca=c["marca"], tiempo=c["tiempo"]) if c.get("marca")
+                      else i18n.t("notif.domingo_carrera_km", idioma, km=round(c["distancia_km"], 1), tiempo=c["tiempo"]))
     total = ts.get("sesiones_total")
+    libre = not total and not ts.get("corridas")   # walker or no plan: days active and km walked + run
     if total:
         partes.append(i18n.t("sitio.ts.sesiones", idioma, a=ts.get("sesiones_hechas") or 0, b=total))
     elif ts.get("corridas"):
         partes.append(i18n.t("notif.domingo_corrida_uno" if ts["corridas"] == 1 else "notif.domingo_corridas_x", idioma, n=ts["corridas"]))
+    elif ts.get("dias_activos"):
+        partes.append(i18n.t("notif.domingo_dias_1" if ts["dias_activos"] == 1 else "notif.domingo_dias_n", idioma, n=ts["dias_activos"]))
     if ts.get("km"):
-        partes.append(i18n.t("notif.domingo_km_x", idioma, km=round(ts["km"], 1)))
+        partes.append(i18n.t("notif.domingo_km_semana_x" if libre else "notif.domingo_km_x", idioma, km=round(ts["km"], 1)))
     v = ts.get("viaje")
     if v:
         partes.append(i18n.t("sitio.ts.viaje", idioma, km=round(v["km"], 1), lugar=v["lugar"]))

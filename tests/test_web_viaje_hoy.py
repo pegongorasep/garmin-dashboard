@@ -213,3 +213,15 @@ def test_tu_semana_trae_los_km_del_viaje(web_ctx):
     assert d["hoy"]["tu_semana"]["viaje"] == {"km": 8.2, "lugar": d["ui"]["viaje"]["ruta"]}
     web_ctx.app.state.reloj = lambda: datetime(2026, 11, 27, 20, 0, tzinfo=timezone.utc)   # viernes: no hay tarjeta
     assert "tu_semana" not in cl.get("/data.json").json()["hoy"]
+
+
+def test_tu_semana_sin_ruta_activa_no_dice_rumbo_a(web_ctx):
+    """Trip already arrived: the week's km are not «closer to X» (there is no active route)."""
+    from datetime import datetime, timezone
+    uid, cl = listo(web_ctx)
+    empezar(cl)
+    garmin(web_ctx, uid, "a", "2026-11-26", 36)   # crosses the 35 km route
+    web_ctx.app.state.reloj = lambda: datetime(2026, 11, 29, 20, 0, tzinfo=timezone.utc)   # Sunday
+    d = cl.get("/data.json").json()
+    assert d["ui"]["viaje"]["estado"] == "llego"
+    assert d["hoy"]["tu_semana"]["km"] == 36.0 and "viaje" not in d["hoy"]["tu_semana"]

@@ -419,10 +419,10 @@ def _hide_day_light(salida: dict) -> None:
 
 
 def _viaje_en_tu_semana(db: Session, usuario: Usuario, salida: dict, estado_viaje: dict) -> None:
-    """`hoy.tu_semana.viaje` {km, lugar}: los km que avanzó en Tu viaje esa semana y a dónde va (solo en camino o llegado y con km > 0).
+    """`hoy.tu_semana.viaje` {km, lugar}: los km que avanzó en Tu viaje esa semana y a dónde va (solo con la ruta en camino y km > 0: sin ruta activa, ya llegó o la dejó, no hay «rumbo a»).
     `hoy` viene de la caché compartida: se copia antes de tocarlo. Nunca tumba el data.json."""
     ts = (salida.get("hoy") or {}).get("tu_semana")
-    if not ts or estado_viaje.get("estado") not in ("en_camino", "llego"):
+    if not ts or estado_viaje.get("estado") != "en_camino":
         return
     try:
         km = viaje_estado.km_de_semana(db, usuario, date.fromisoformat(ts["inicio"]), date.fromisoformat(ts["fin"]))

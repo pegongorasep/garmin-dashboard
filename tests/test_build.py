@@ -823,6 +823,28 @@ def test_tu_semana_sin_corridas_ni_plan_no_sale():
     assert "tu_semana" not in out["hoy"]
 
 
+def test_tu_semana_de_caminante_sin_plan_cuenta_dias_y_km():
+    """Sin plan y sin corridas: antes no salía nada. Ahora lleva los días activos y los km caminados + corridos."""
+    walk = lambda dia, km: _act(700 + dia, f"2026-11-{dia:02d}", "walking", minutos=40, distance=km * 1000)
+    data = {**fixture(), "activities": [walk(2, 3.0), walk(4, 4.5), walk(7, 5.1)]}
+    cfg = {**CONFIG_FIXTURE, "sin_plan": True}
+    out = build.build(data, build.load(ROOT / "plan" / "plan.example.json"), cfg, datetime(2026, 11, 8, 12, 0, tzinfo=ZoneInfo("America/Merida")))
+    ts = out["hoy"]["tu_semana"]
+    assert ts["dias_activos"] == 3 and ts["km"] == 12.6 and ts["sesiones_total"] is None and ts["corridas"] == 0
+    assert ts["carrera"] is None
+    revisar_privacidad(out)
+
+
+def test_tu_semana_lleva_la_carrera_de_la_semana():
+    """La semana de la meta: `carrera` {marca, distancia_km, tiempo_s} para que el aviso y la tarjeta abran con ella."""
+    data = fixture()
+    carrera = _act(60, "2026-11-06", "running", minutos=58, distance=10000.0, eventType={"typeKey": "race"})
+    data["activities"] = [*data["activities"], carrera]
+    ts, _ = _tu_semana(8, lambda d: d["activities"].append(carrera))
+    assert ts["carrera"] == {"marca": "10K", "distancia_km": 10.0, "tiempo_s": 3480, "tiempo": "58:00"}
+    assert _tu_semana(8)[0]["carrera"] is None
+
+
 def test_tu_semana_destacado_en_orden():
     def corrida(dia, km, extra=None):
         return {"activityId": 9000 + dia, "startTimeLocal": f"2026-11-{dia:02d}T07:00:00", "duration": 1800, "distance": km * 1000,
