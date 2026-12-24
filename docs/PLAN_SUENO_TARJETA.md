@@ -73,3 +73,12 @@ La primera versión le quedó muy grande y sin los números del rango a la vista
    altura fija con la franja del rango y huecos; al final la lista noche por noche del periodo elegido.
 4. **Motor**: `history.days` pasa de 84 a 120 días y se quita `history.weeks` (ya no hay periodo de 1 año). Lo demás del
    contrato no cambia.
+
+## Tercera vuelta (2026-12-23, la vista de 120 días se veía muy apretada)
+
+- Las pastillas son la **ventana** que se ve de un jalón: 7, 30 (por defecto) y 120 días. Cada gráfica se desplaza de lado
+  hacia atrás: 60, 120 y 365 días respectivamente. Empieza en hoy; al cambiar de ventana vuelve a hoy.
+- **Arrastrar mueve, tocar lee**: el globo sale al tocar un día y se queda al levantar el dedo.
+- El eje y no se mueve y su escala es la misma en todo el alcance. Todas las gráficas se desplazan juntas.
+- Puntos por día en 7 y 30; solo línea en 120. La franja verde (el rango de hoy) cubre todo el alcance.
+- Motor: `history.days` pasa a 365 días.

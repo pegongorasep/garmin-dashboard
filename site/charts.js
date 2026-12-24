@@ -35,6 +35,45 @@ function tooltipEn(cont) {
   };
 }
 
+/** Charts that scroll together, so their days line up. The position is the share of the plot hidden to the right of the view. */
+function scrollGroup() {
+  const members = new Map();   // scroll box -> { plot, view: widths, left: the last scroll position known here }
+  let hidden = 0;
+  const place = (box) => {
+    const member = members.get(box);
+    const max = member.plot - member.view;
+    member.left = Math.min(Math.max(max - hidden * member.plot, 0), max);
+    box.scrollLeft = member.left;
+  };
+  return {
+    add(box, plot, view) {
+      members.set(box, { plot, view, left: 0 });
+      place(box);
+    },
+    moved(box) {
+      const member = members.get(box);
+      if (!member || Math.abs(box.scrollLeft - member.left) < 1) return;   // the echo of our own `place`
+      member.left = box.scrollLeft;
+      hidden = (member.plot - member.view - member.left) / member.plot;
+      for (const other of [...members.keys()]) {
+        if (other.isConnected === false) members.delete(other);   // a chart that was repainted away
+        else if (other !== box) place(other);
+      }
+    },
+  };
+}
+
+/** Dragging with a mouse scrolls the box too (a finger and a trackpad already do, natively). */
+function dragToScroll(box) {
+  let start = null;
+  box.addEventListener("pointerdown", (ev) => {
+    start = ev.pointerType === "mouse" ? { x: ev.clientX, left: box.scrollLeft } : null;
+  });
+  box.addEventListener("pointermove", (ev) => {
+    if (start && ev.buttons) box.scrollLeft = start.left - (ev.clientX - start.x);
+  });
+}
+
 /**
  * Gráfica de línea.
  * cfg: { ancho, alto, serie:[{fecha, y}], banda:[{lo,hi}] (misma longitud que serie, opcional),
@@ -43,13 +82,19 @@ function tooltipEn(cont) {
  *        invertir:boolean (arriba = valor menor, p. ej. ritmo), etiquetaFinal:string (valor del último punto, escrito sobre él),
  *        clase:"s1"|"s2" (color de la serie principal), nombre:string (etiqueta directa de la serie principal),
  *        extra:[{y:[...] (misma longitud que serie), clase, nombre}] (más series en el mismo eje, con marcadores),
- *        verticales:[{fecha, etiqueta}] (rayas verticales tenues), fmtX:(ms)=>string (rótulos del eje x) }
+ *        verticales:[{fecha, etiqueta}] (rayas verticales tenues), fmtX:(ms)=>string (rótulos del eje x),
+ *        scroll:{ factor, step, group } (the plot is `factor` times wider than its box and scrolls sideways, starting at the end;
+ *        the y axis stays put, an x label every `step` points, `group` is a `scrollGroup()`; a tap reads a point, a drag scrolls;
+ *        the returned node has `onMount`, to call once it is in the page) }
  * Los y nulos cortan la línea (no se interpola).
  */
 function lineChart(cfg) {
-  const { ancho: W, alto: H = 170, serie } = cfg;
-  const cont = h("div", { class: "graf" });
-  const ml = 38, mr = 10, mt = 10, mb = 22;
+  const { alto: H = 170, serie, scroll } = cfg;
+  const axisW = 38;
+  const viewW = scroll ? cfg.ancho - axisW : cfg.ancho;
+  const W = scroll ? Math.round(viewW * scroll.factor) : cfg.ancho;   // the plot's own width
+  const cont = h("div", { class: scroll ? "graf scrolls" : "graf" });
+  const ml = scroll ? 8 : axisW, mr = 10, mt = 10, mb = 22;
   const t = serie.map((p) => parseFecha(p.fecha).getTime());
   const [t0, t1] = cfg.dominio || [Math.min(...t), Math.max(...t)];
   const x = (ms) => ml + (t1 === t0 ? (W - ml - mr) / 2 : ((ms - t0) / (t1 - t0)) * (W - ml - mr));
@@ -68,15 +113,19 @@ function lineChart(cfg) {
   const fmtY = cfg.fmtY || ((v) => fmt(v, 1));
 
   const svg = sv("svg", { width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": cfg.etiqueta || T("sitio.ch.grafica") });
+  // a scrolling chart draws the y labels in a column of their own, which does not move
+  const axis = scroll ? sv("svg", { class: "graf-axis", width: axisW, height: H, viewBox: `0 0 ${axisW} ${H}`, "aria-hidden": "true" }) : null;
   for (const v of ticks) {
-    svg.append(sv("line", { class: "rej", x1: ml, x2: W - mr, y1: y(v), y2: y(v) }),
-      sv("text", { x: ml - 6, y: y(v) + 4, "text-anchor": "end" }, fmtY(v)));
+    svg.append(sv("line", { class: "rej", x1: scroll ? 0 : ml, x2: W - mr, y1: y(v), y2: y(v) }));
+    (axis || svg).append(sv("text", { x: axisW - 6, y: y(v) + 4, "text-anchor": "end" }, fmtY(v)));
   }
-  svg.append(sv("line", { class: "eje", x1: ml, x2: W - mr, y1: H - mb, y2: H - mb }));
-  const nx = W < 300 ? 3 : 4;
-  for (let i = 0; i < nx; i++) {
-    const ms = t0 + ((t1 - t0) * i) / (nx - 1);
-    svg.append(sv("text", { x: x(ms), y: H - 6, "text-anchor": i === 0 ? "start" : i === nx - 1 ? "end" : "middle" }, (cfg.fmtX || fechaCorta2)(ms)));
+  svg.append(sv("line", { class: "eje", x1: scroll ? 0 : ml, x2: W - mr, y1: H - mb, y2: H - mb }));
+  const xLabel = (ms, anchor) => svg.append(sv("text", { x: x(ms), y: H - 6, "text-anchor": anchor }, (cfg.fmtX || fechaCorta2)(ms)));
+  if (scroll) {
+    for (let i = serie.length - 1; i >= 0; i -= scroll.step) xLabel(t[i], x(t[i]) < 24 ? "start" : x(t[i]) > W - 24 ? "end" : "middle");
+  } else {
+    const nx = W < 300 ? 3 : 4;
+    for (let i = 0; i < nx; i++) xLabel(t0 + ((t1 - t0) * i) / (nx - 1), i === 0 ? "start" : i === nx - 1 ? "end" : "middle");
   }
   // banda: un polígono por tramo continuo
   const tramos = (ok) => {
@@ -144,23 +193,44 @@ function lineChart(cfg) {
   const capa = sv("rect", { class: "capa", x: ml, y: 0, width: W - ml - mr, height: H, tabindex: 0,
     "aria-label": T("sitio.ch.flechas") });
   svg.append(cruz, punto, capa);
-  cont.append(svg);
+  const box = scroll ? h("div", { class: "graf-scroll" }, svg) : null;
+  if (scroll) cont.append(axis, box);
+  else cont.append(svg);
   const tip = tooltipEn(cont);
   const idxs = validos.flat();
+  let actual = idxs[idxs.length - 1];
+  let shown = false;
+  /** The tooltip lives outside the scrolling box (which would clip it), so it is placed by where the point is seen. */
+  const placeTip = () => {
+    const seen = x(t[actual]) - (box ? box.scrollLeft : 0);
+    if (box && (seen < 0 || seen > viewW)) tip.ocultar();
+    else tip.mostrar(cfg.texto(serie[actual], prom[actual]), (box ? axisW : 0) + seen, y(serie[actual].y));
+  };
   const ir = (i) => {
+    actual = i;
+    shown = true;
     cruz.setAttribute("x1", x(t[i])); cruz.setAttribute("x2", x(t[i])); cruz.setAttribute("visibility", "visible");
     punto.setAttribute("cx", x(t[i])); punto.setAttribute("cy", y(serie[i].y)); punto.setAttribute("visibility", "visible");
-    tip.mostrar(cfg.texto(serie[i], prom[i]), x(t[i]), y(serie[i].y));
+    placeTip();
   };
-  const fuera = () => { cruz.setAttribute("visibility", "hidden"); punto.setAttribute("visibility", "hidden"); tip.ocultar(); };
+  const fuera = () => {
+    shown = false;
+    cruz.setAttribute("visibility", "hidden");
+    punto.setAttribute("visibility", "hidden");
+    tip.ocultar();
+  };
   const cercano = (ev) => {
     const r = svg.getBoundingClientRect();
     const px = ev.clientX - r.left;
     return idxs.reduce((m, i) => (Math.abs(x(t[i]) - px) < Math.abs(x(t[m]) - px) ? i : m), idxs[0]);
   };
-  let actual = idxs[idxs.length - 1];
-  capa.addEventListener("pointermove", (ev) => { actual = cercano(ev); ir(actual); });
-  capa.addEventListener("pointerdown", (ev) => { actual = cercano(ev); ir(actual); });
+  // in a scrolling chart a finger that moves is scrolling: only its tap (`click`) reads; a mouse reads by hovering, not while dragging
+  const hover = (ev) => {
+    if (!scroll || (ev.pointerType === "mouse" && !ev.buttons)) ir(cercano(ev));
+  };
+  capa.addEventListener("pointermove", hover);
+  capa.addEventListener("pointerdown", hover);
+  if (scroll) capa.addEventListener("click", (ev) => ir(cercano(ev)));
   // a finger leaves when it lifts: the reading stays until the person taps elsewhere
   capa.addEventListener("pointerleave", (ev) => {
     if (ev.pointerType !== "touch") fuera();
@@ -169,11 +239,25 @@ function lineChart(cfg) {
   capa.addEventListener("focus", () => ir(actual));
   capa.addEventListener("keydown", (ev) => {
     const k = idxs.indexOf(actual);
-    if (ev.key === "ArrowLeft" && k > 0) actual = idxs[k - 1];
-    else if (ev.key === "ArrowRight" && k < idxs.length - 1) actual = idxs[k + 1];
+    let next;
+    if (ev.key === "ArrowLeft" && k > 0) next = idxs[k - 1];
+    else if (ev.key === "ArrowRight" && k < idxs.length - 1) next = idxs[k + 1];
     else return;
-    ev.preventDefault(); ir(actual);
+    ev.preventDefault();
+    if (box) {   // the box follows the point the arrows move to
+      const at = x(t[next]);
+      box.scrollLeft = Math.min(Math.max(box.scrollLeft, at - viewW + mr), at - ml);
+    }
+    ir(next);
   });
+  if (scroll) {
+    dragToScroll(box);
+    box.addEventListener("scroll", () => {
+      scroll.group.moved(box);
+      if (shown) placeTip();
+    });
+    cont.onMount = () => scroll.group.add(box, W, viewW);
+  }
   return cont;
 }
 

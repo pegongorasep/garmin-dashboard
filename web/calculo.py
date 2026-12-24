@@ -152,7 +152,7 @@ def datos_de(db: Session, usuario: Usuario, crudo: dict | None = None) -> dict:
     return d
 
 
-NIGHTS_KEPT = 400   # more than the sleep card shows (120 days) plus the nights its ranges need
+NIGHTS_KEPT = 400   # more than the sleep card shows (365 days) plus the nights its ranges need
 RANGE_DAYS = 28   # the HRV range compares a night with the nights of the 28 days before it
 
 

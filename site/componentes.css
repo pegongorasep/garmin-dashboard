@@ -1164,6 +1164,12 @@ body.con-selector { padding-bottom: calc(76px + 6rem + env(safe-area-inset-botto
 .segmento.sl-pills button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
 .sl-detail-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-12); min-width: 0; }
 .sl-chart { height: 130px; }   /* the tooltip of the pointer may stick out */
+/* a scrolling chart (charts.js, `scroll`): the y labels stay, the plot moves; a finger scrolls sideways and the page both ways */
+.graf.scrolls { display: flex; }
+.graf.scrolls, .graf.scrolls svg, .graf-scroll { touch-action: pan-x pan-y; }
+.graf .graf-axis { flex: none; }
+.graf-scroll { flex: 1; width: 0; min-width: 0; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: none; }
+.graf-scroll::-webkit-scrollbar { display: none; }
 .sl-chart .graf .banda { fill: var(--ok); fill-opacity: .26; }
 .sl-chart .graf .ln { stroke: var(--accent); stroke-width: 1.5; }
 .sl-chart .graf .pt { fill: var(--accent); }

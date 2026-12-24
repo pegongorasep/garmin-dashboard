@@ -427,7 +427,12 @@ location.hash = "#sueno";
 window.dispatchEvent(new Event("hashchange"));
 await asentar(10);
 const detalle = document.getElementById("vista-sueno");
-const leer = () => ({ graficas: detalle.querySelectorAll(".sl-chart").map((x) => x.innerHTML.includes("<svg")),
+const cajas = () => detalle.querySelectorAll(".graf-scroll");
+const leer = () => ({ anchos: cajas().map((c) => Number(c.querySelector("svg").getAttribute("width"))),
+  izquierdas: cajas().map((c) => c.scrollLeft),
+  ejes: detalle.querySelectorAll(".graf-axis").map((e) => e.querySelectorAll("text").length > 1),
+  pildoras: detalle.querySelectorAll(".sl-pills button").map((x) => x.textContent),
+  graficas: detalle.querySelectorAll(".sl-chart").map((x) => x.innerHTML.includes("<svg")),
   datos: detalle.querySelectorAll(".sl-metric").map((x) => x.textContent),
   lista: detalle.querySelectorAll(".sl-list").length,
   periodo: detalle.querySelector('.sl-pills button[aria-pressed="true"]').textContent,
@@ -436,7 +441,28 @@ out.visible = !detalle.hidden && vista.hidden;
 out.regreso = detalle.querySelector(".ma-cab a").getAttribute("href");
 out.treinta = leer();
 basura.push(detalle.innerHTML);
-detalle.querySelectorAll(".sl-pills button")[1].click();
+// dragging one chart moves the others to the same days, and a repaint keeps them there
+const [primera, segunda] = cajas();
+primera.scrollLeft = 100;
+primera.toca("scroll");
+out.juntas = cajas().map((c) => c.scrollLeft);
+repintarVistas();
+out.trasRepintar = cajas().map((c) => c.scrollLeft);
+// a finger that goes down (to scroll) reads nothing; its tap does, and the reading stays
+const tip = () => cajas()[0].parent.querySelector(".tip");
+const capa = () => cajas()[0].querySelector(".capa");
+capa().toca("pointerdown", { pointerType: "touch", clientX: 200 });
+capa().toca("pointermove", { pointerType: "touch", clientX: 220 });
+out.arrastre = tip().hidden;
+// (the shim's rect does not move with the scroll, so clientX is a position on the plot: the last night)
+cajas()[0].scrollLeft = 966;
+capa().toca("click", { clientX: 1278 });
+capa().toca("pointerleave", { pointerType: "touch" });
+out.toque = tip().hidden ? "" : tip().textContent;
+detalle.querySelectorAll(".sl-pills button")[0].click();
+out.siete = leer();
+basura.push(detalle.innerHTML);
+detalle.querySelectorAll(".sl-pills button")[2].click();
 out.cientoveinte = leer();
 basura.push(detalle.innerHTML);
 repintarVistas();
@@ -485,12 +511,19 @@ def test_sleep_card_is_first_in_semana(web_ctx, cuenta, variante):
     assert out["liga"] == "#sueno" and "Ver detalle e historial" in out["textoLiga"]
     metricas = ["Sueño", "Profundo", "REM", "Despierto", "FC en reposo", *(["HRV"] if hrv else [])]
     assert out["visible"] and out["regreso"] == "#hoy"
-    for periodo, dias in (("treinta", 30), ("cientoveinte", 120)):
+    # the plot is reach/window times the 322 px left of the 360 px box by the y axis, and starts at its right end (today)
+    for periodo, dias, ancho in (("siete", 7, 2760), ("treinta", 30, 1288), ("cientoveinte", 120, 979)):
         visto = out[periodo]
+        assert visto["pildoras"] == ["7 días", "30 días", "120 días"]
+        assert visto["anchos"] == [ancho] * len(metricas) and visto["ejes"] == [True] * len(metricas), visto
+        assert visto["izquierdas"] == [ancho - 322] * len(metricas), visto
         assert visto["datos"] == metricas and visto["graficas"] == [True] * len(metricas), visto
         assert visto["periodo"] == f"{dias} días" and visto["lista"] == 0   # no night-by-night list: nobody reads it
+    assert out["juntas"] == out["trasRepintar"] == [100] * len(metricas)
+    assert out["arrastre"] is True and " · " in out["toque"]
     if variante != "faltan_noches":
-        assert out["treinta"]["puntos"] > 20 > out["cientoveinte"]["puntos"]   # dots only on the short period
+        # dots on the 7 and 30 day windows (60 and 120 days of reach), a line only on the 120 day one
+        assert out["siete"]["puntos"] > 40 and out["treinta"]["puntos"] > 80 and out["cientoveinte"]["puntos"] < 60
     assert out["recordado"] == "120 días"
     assert out["basura"] is None, out["basura"]
 

@@ -270,7 +270,11 @@
   /** Contenedor que mide su ancho y vuelve a dibujar la gráfica al cambiarlo. `dibujar(ancho)` devuelve el nodo. */
   const conAncho = (dibujar) => {
     const cont = h("div", { class: "graf-w" });
-    alAncho(cont, (w) => cont.replaceChildren(dibujar(w)));
+    alAncho(cont, (w) => {
+      const node = dibujar(w);
+      cont.replaceChildren(node);
+      if (node.onMount) node.onMount();   // e.g. a scrolling chart, which can only set its position once in the page
+    });
     return cont;
   };
 

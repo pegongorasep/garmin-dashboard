@@ -142,12 +142,12 @@ def test_garmin_resting_value_wins_over_the_phone():
     assert card["history"]["days"]["resting_hr"][-2:] == [64, 55]
 
 
-def test_history_keeps_gaps_for_120_days():
-    data = {"sleep": [sleep_row(0, 8 * 3600, STAGES), sleep_row(2, 6 * 3600), sleep_row(119, 4 * 3600), sleep_row(120, 3600)]}
+def test_history_keeps_gaps_for_a_year():
+    data = {"sleep": [sleep_row(0, 8 * 3600, STAGES), sleep_row(2, 6 * 3600), sleep_row(364, 4 * 3600), sleep_row(365, 3600)]}
     history = sleep_card(data, TODAY)["history"]
     assert set(history) == {"end", "days"} and history["end"] == day(0)
     days = history["days"]
-    assert len(days["sleep"]) == 120 and days["sleep"][-3:] == [360, None, 480] and days["sleep"][0] == 240
+    assert len(days["sleep"]) == 365 and days["sleep"][-3:] == [360, None, 480] and days["sleep"][0] == 240
     assert days["light"][-1] == 240 and days["deep"][-3] is None and "hrv" not in days and "resting_hr" not in days
 
 

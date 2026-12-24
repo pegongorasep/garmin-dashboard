@@ -1043,7 +1043,7 @@
 "sitio.sueno.m.resting_hr": "FC en reposo",
 "sitio.sueno.m.sleep": "Sueño",
 "sitio.sueno.normal": "Tu normal: **{a}** a **{b}**",
-"sitio.sueno.nota": "La franja verde de cada gráfica es tu rango normal. Los días sin reloj quedan como hueco. Recorre una gráfica con el dedo para ver cada día.",
+"sitio.sueno.nota": "La franja verde es tu rango normal. Los días sin reloj quedan como hueco. Arrastra para ver días anteriores y toca un día para ver el dato.",
 "sitio.sueno.parado": "Hace {n} noches que no llega tu sueño",
 "sitio.sueno.periodo": "Periodo",
 "sitio.sueno.permiso": "Activa el permiso de sueño para ver cómo dormiste",

@@ -1043,7 +1043,7 @@
 "sitio.sueno.m.resting_hr": "Resting HR",
 "sitio.sueno.m.sleep": "Sleep",
 "sitio.sueno.normal": "Your normal: **{a}** to **{b}**",
-"sitio.sueno.nota": "The green band in each chart is your normal range. Days without the watch are left as gaps. Slide a finger along a chart to see each day.",
+"sitio.sueno.nota": "The green band is your normal range. Days without the watch are left as gaps. Drag to see earlier days and tap a day to see its value.",
 "sitio.sueno.parado": "Your sleep has not arrived for {n} nights",
 "sitio.sueno.periodo": "Period",
 "sitio.sueno.permiso": "Turn on the sleep permission to see how you slept",

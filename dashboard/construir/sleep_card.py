@@ -12,7 +12,7 @@ SPREAD_FLOORS = {"deep": 10, "rem": 10, "awake": 5, "resting_hr": 2}   # smalles
 ROW_IDS = ("sleep", "deep", "rem", "awake", "resting_hr", "hrv")
 HIGH_IS_WORSE = ("awake", "resting_hr")                                # for the rest, low is the worrying side
 STAGE_FIELDS = {"deep": "deepSleepSeconds", "light": "lightSleepSeconds", "rem": "remSleepSeconds", "awake": "awakeSleepSeconds"}
-HISTORY_DAYS = 120
+HISTORY_DAYS = 365
 
 
 def _by_day(rows: list, value_of) -> dict:

@@ -1,12 +1,13 @@
 // «Sleep and recovery»: the card on Entreno › Semana and its detail screen (#sueno). Python sends `sleep_card`; this file only paints it.
 
-/** What is kept across repaints: the card open or closed, and the period of the detail screen. */
-const SLEEP_VIEW = { open: false, days: 30 };
+/** What is kept across repaints: the card open or closed, the window of the detail screen and where its charts are scrolled to. */
+const SLEEP_VIEW = { open: false, days: 30, scroll: null };
 const SLEEP_SUMMARY = ["sleep", "hrv", "resting_hr"];   // the values of the card, in this order
 const SLEEP_STAGES = ["deep", "light", "rem", "awake"];
 const SLEEP_METRICS = ["sleep", "deep", "rem", "awake", "resting_hr", "hrv"];   // the chart cards of the detail screen, in this order
 const SLEEP_IN_HOURS = ["sleep", "deep", "rem"];        // the chart draws these in hours, so its axis has round numbers
-const SLEEP_PERIODS = [30, 120];                        // days; dots are drawn only on the shortest
+const SLEEP_REACH = { 7: 60, 30: 120, 120: 365 };       // days seen at once -> days the charts scroll back
+const SLEEP_DOTS_UP_TO = 30;                            // longer windows are a line only
 
 const sleepDuration = (minutes) => (minutes < 60 ? T("sitio.min_n", { n: minutes }) : horasMin(minutes / 60));
 
@@ -93,10 +94,10 @@ function buildSleepCard(d) {
 
 // --- the detail screen (#sueno) ---
 
-/** The chart of one metric and period: the person's normal range of that metric behind, and gaps where there is no data. */
-function sleepChart(card, metric, days) {
+/** The chart of one metric and window: the person's normal range of that metric behind, and gaps where there is no data. */
+function sleepChart(card, metric, days, group) {
   const { end } = card.history;
-  const points = card.history.days[metric].slice(-days);
+  const points = card.history.days[metric].slice(-SLEEP_REACH[days]);
   const inHours = SLEEP_IN_HOURS.includes(metric);
   const scaled = (value) => (value == null || !inHours ? value : value / 60);
   const serie = points.map((value, i) => ({ fecha: sleepDaysBefore(end, points.length - 1 - i), y: scaled(value), raw: value }));
@@ -106,22 +107,25 @@ function sleepChart(card, metric, days) {
     serie,
     alto: 130,
     banda: ranged ? serie.map(() => ({ lo: scaled(row.low), hi: scaled(row.high) })) : null,
-    marcadores: days <= SLEEP_PERIODS[0],
+    marcadores: days <= SLEEP_DOTS_UP_TO,
+    scroll: { factor: points.length / days, step: Math.round(days / 3), group },
     etiqueta: T(`sitio.sueno.m.${metric}`),
     fmtY: (v) => (inHours ? T("sitio.sueno.eje_h", { n: fmt(v, 1) }) : fmt(v, 0)),
     texto: (p) => `${fechaLarga(p.fecha)} · ${sleepValue(metric, p.raw)}`,
   };
 }
 
-/** The chart cards of the chosen period. */
+/** The chart cards of the chosen window; their charts scroll together. */
 function sleepPeriodCards(card, days) {
   const byId = Object.fromEntries(card.rows.map((row) => [row.id, row]));
   const metrics = SLEEP_METRICS.filter((id) => card.history.days[id]);
+  SLEEP_VIEW.scroll = SLEEP_VIEW.scroll || scrollGroup();
   const charts = metrics.map((id) => {
     const row = byId[id];
     const head = DS.sleepRow({ name: T(`sitio.sueno.m.${id}`), value: row ? sleepValue(id, row.value) : "",
       state: sleepState(row), normal: sleepNormal(row) });
-    return DS.tarjeta({ clase: "ancha sl" }, head, h("div", { class: "sl-chart" }, DS.graficaLinea(sleepChart(card, id, days))));
+    const chart = DS.graficaLinea(sleepChart(card, id, days, SLEEP_VIEW.scroll));
+    return DS.tarjeta({ clase: "ancha sl" }, head, h("div", { class: "sl-chart" }, chart));
   });
   return charts;
 }
@@ -140,9 +144,10 @@ function renderSleepDetail(d) {
   const body = h("div", { class: "sl-detail-body ancha" });
   const paint = () => body.replaceChildren(...sleepPeriodCards(card, SLEEP_VIEW.days));
   const periods = DS.segmento({ etiqueta: T("sitio.sueno.periodo"), modo: "grupo", clase: "sl-pills ancha", activo: SLEEP_VIEW.days,
-    opciones: SLEEP_PERIODS.map((days) => ({ id: days, texto: T("sitio.sueno.dias", { n: days }) })),
+    opciones: Object.keys(SLEEP_REACH).map((key) => ({ id: Number(key), texto: T("sitio.sueno.dias", { n: key }) })),
     onCambio: (days) => {
       SLEEP_VIEW.days = days;
+      SLEEP_VIEW.scroll = null;   // another window starts at today again
       paint();
     } });
   paint();
