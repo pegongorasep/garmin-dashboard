@@ -541,7 +541,8 @@ def test_cada_ruta_trae_lo_que_se_ve_al_mirarla(web_ctx):
     d = cl.get("/api/viaje").json()
     por = {x["id"]: x["vista"] for x in d["rutas"]}
     assert d["estado"] == "llego" and por["progreso"]["km"] == 35 and por["progreso"]["linea"] == d["textos"]["ritmo"]
-    assert por["chichen"]["km"] == 20 and por["chichen"]["mini"] == d["textos"]["ritmo"]
+    # after the arrival the picker promises what choosing starts with: the 20 km saved there plus the 5 that were left over
+    assert por["chichen"]["km"] == 25 and por["chichen"]["mini"] == "Empezarías con 25 de 120 km."
     p = cl.get("/api/viaje?pais=holanda").json()
     assert p["previa"] and all(x["vista"]["km"] == 0 for x in p["rutas"])
     d = elegir(cl, "keukenhof", pais="holanda").json()

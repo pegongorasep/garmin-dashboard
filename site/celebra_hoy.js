@@ -219,6 +219,11 @@ const CELEBRA_HOY = (() => {
     actualizar(llave, () => ({ viajes_dia: dia }));
     return true;
   };
+  /** The map scene of an arrival was seen: the Hoy card of that same arrival (`id` = `<p|g<id>>-<route>-<direction>-<times>`) is seen too. */
+  const marcarLlegada = (id) => {
+    const llave = llaveDe();
+    if (llave) anotarViajes(llave, { [id]: 1 });
+  };
   /** True if this phone has not celebrated `llegada` (`ui.viaje.llegada`, id per arrival) yet; false without a key or storage (nothing to remember with). */
   const llegadaSinVer = (llegada) => {
     const llave = llegada && llegada.id ? llaveDe() : null, reg = llave ? leer(llave) : undefined;
@@ -351,5 +356,5 @@ const CELEBRA_HOY = (() => {
   function quitarViajes() { turnoViajes++; LUGARES.viajes.pendiente = null; clearTimeout(LUGARES.viajes.espera); LUGARES.viajes.espera = 0; }
 
   return {
-    hayTarjeta, podar, marcas, nuevas, contenido, contenidoCuerpo, contenidoViajes, pasosViajes, llegadasViajes, llegadaSinVer, pintar, pintarCuerpo, pintarViajes, quitarViajes, revisar };
+    hayTarjeta, podar, marcas, nuevas, contenido, contenidoCuerpo, contenidoViajes, pasosViajes, llegadasViajes, llegadaSinVer, marcarLlegada, pintar, pintarCuerpo, pintarViajes, quitarViajes, revisar };
 })();

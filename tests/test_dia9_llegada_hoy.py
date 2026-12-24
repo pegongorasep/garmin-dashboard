@@ -1,0 +1,53 @@
+"""Day 9: right after the walk that makes the group arrive, Hoy (data.json) already says so (no need to open the map first)."""
+from test_web_avisos_grupo import camina, m  # noqa: F401 - the fixture
+
+
+def test_hoy_muestra_la_llegada_del_grupo_al_guardar(m):  # noqa: F811
+    assert m.elegir("cancun").status_code in (200, 303)
+    camina(m, "Ana", 100)
+    camina(m, "Beto", 100)
+    camina(m, "Beto", 100)
+    camina(m, "Carla", 24.5)   # 324.5: arrives
+    for quien in ("Ana", "Beto", "Carla"):
+        ui = m.cl[quien].get("/data.json").json()["ui"]
+        tarjeta = ui["viajes_grupo"][0]
+        assert tarjeta["estado"] == "llego", (quien, tarjeta.get("estado"), tarjeta.get("km"), tarjeta.get("falta"))
+        assert tarjeta.get("llegada"), quien
+
+
+def test_selector_tras_llegar_promete_lo_que_empieza_personal(web_ctx):
+    from datetime import date
+    from test_web_viaje import garmin
+    from ayudas import crear_usuario
+    from web import viaje_estado
+    from web.modelos import Usuario
+    uid = crear_usuario(web_ctx, "p@x.com")
+    hoy = date(2026, 12, 1)
+    with web_ctx.sesiones() as db:
+        u = db.get(Usuario, uid)
+        viaje_estado.empezar(db, u, "yucatan", "progreso", hoy)   # 35 km
+        garmin(db, uid, "a", "2026-12-02", 40)
+        assert viaje_estado.revisar(db, u, date(2026, 12, 3))["sobrante"] == 5.0
+        promesa = viaje_estado.previa_cambio(db, u, "izamal", date(2026, 12, 3))
+        assert promesa == {"km": 5.0, "guardados": 0.0}
+        viaje_estado.elegir(db, u, "izamal", date(2026, 12, 3))
+        assert viaje_estado.km_actual(db, u, viaje_estado.viaje_de(db, u)) == promesa["km"]
+
+
+def test_selector_tras_llegar_promete_lo_que_empieza_grupo(m):  # noqa: F811
+    from web import viaje_grupo as vg
+    assert m.elegir("progreso").status_code in (200, 303)   # 35 km, walking not needed
+    camina(m, "Ana", 30)
+    camina(m, "Beto", 12)   # 42: arrives, 7 km left over
+    hoy = m.cl["Ana"].get("/data.json").json()["generado"][:10]
+    with m.ctx.sesiones() as db:
+        from datetime import date
+        promesa = vg.previa_cambio(db, m.gid, "yucatan", "izamal", date.fromisoformat(hoy))
+    assert promesa is not None and promesa["km"] > 0
+    api = m.ver("Ana").json()
+    izamal = next(r for r in api["rutas"] if r["id"] == "izamal")
+    assert izamal["llevaria"]["km"] == promesa["km"]
+    assert "Empezarían con" in izamal["versiones"]["correr"]["mini"]
+    assert m.elegir("izamal").status_code in (200, 303)
+    despues = m.ver("Ana").json()
+    assert despues["km"] == promesa["km"]

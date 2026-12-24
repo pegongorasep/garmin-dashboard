@@ -1262,7 +1262,7 @@
 "sitio.viaje.g_rutas_miembro": "Tap a route to see it on the map. Whoever manages the group picks it.",
 "sitio.viaje.g_rutas_x": "Tap a route to see it on the map. Each route remembers where you were.",
 "sitio.viaje.g_siguiente_t": "Where to next?",
-"sitio.viaje.g_siguiente_x": "Kilometers count again once you pick the next route.",
+"sitio.viaje.g_siguiente_x": "What you walk while choosing is saved and goes into the route you pick.",
 "sitio.viaje.g_sin_permiso": "You no longer manage this group. We refreshed the screen.",
 "sitio.viaje.g_sin_ruta_admin": "New km count from the moment you pick one.",
 "sitio.viaje.g_sin_ruta_miembro": "The group admin picks the route. What you all run or walk without a route does not count.",

@@ -391,6 +391,10 @@ const VIAJE_PASAPORTE = (() => {
       ? Math.max(1, Math.ceil(x.km - x.vista.km)) : null;
     const onSeen = () => {
       anotarEscena(llaveEscena(o.quien, x.id, tipo, x.sentido, tipo === "llegada" ? o.veces : undefined));
+      // one seen-marker for both places: the arrival card of Hoy (`ui.*.llegada.id`) does not open again after this scene
+      if (tipo === "llegada" && typeof CELEBRA_HOY !== "undefined") {
+        CELEBRA_HOY.marcarLlegada([o.quien, x.id, x.sentido || "ida", o.veces || 1].join("-"));
+      }
       if (o.alVer) o.alVer();
     };
     return typeof ESCENAS !== "undefined" && !!ESCENAS.abrir({

@@ -576,6 +576,7 @@ async function iniciar() {
       const resp = await pedido;
       if (!resp.ok) throw new Error(`data.json: ${resp.status}`);
       datos = await resp.json();
+      datosDesde = Date.now();
       // Idioma: el de data.json (lo manda la web); sin él, el del navegador.
       const idioma = idiomaDe(datos.idioma || navigator.language);
       avisarTemaApp(temaActual());
@@ -627,6 +628,14 @@ async function seguirZonaDelTelefono() {
 
 /** Al terminar una sincronización (franja:lista): vuelve a pedir data.json y repinta sin recargar la página.
  *  `soloViaje` (elegiste ruta en Tu viaje): toma solo `ui.viaje` y repinta Hoy, sin tocar Progreso. */
+/** When `datos` was fetched: somebody else can walk (and make the group arrive) while this page stays open. */
+const DATOS_VIEJOS_MS = 30000;
+/** Coming back to the app, or moving between the trip tabs and Hoy, with data older than 30 s: fetch it again quietly. */
+function refrescarSiViejo() {
+  if (document.hidden || Date.now() - datosDesde < DATOS_VIEJOS_MS) return;
+  datosDesde = Date.now();   // one request at a time
+  actualizarPagina();
+}
 const pedirDatosNuevos = () => fetch("data.json", { cache: "no-cache" });
 async function recargarDatos(soloViaje = false) {
   try {
@@ -651,6 +660,7 @@ async function recargarDatos(soloViaje = false) {
       return;
     }
     datos = await resp.json();
+    datosDesde = Date.now();
     pintarEncabezado();
     repintarVistas();
   } catch (e) { console.error("recargarDatos:", e); }
@@ -689,6 +699,7 @@ async function refrescarTodo() {
   if (lista) grupoCache.lista = lista;
   refrescoCambio = huellaDatos(datos) !== huellaDatos(nuevos) || (!!lista && JSON.stringify(lista) !== listaAntes);
   datos = nuevos;
+  datosDesde = Date.now();
   pintarEncabezado();
   repintarVistas();
   repintarChats();
@@ -730,7 +741,9 @@ window.addEventListener("franja:mes", () => {   // llegó otro mes del historial
 document.addEventListener("visibilitychange", () => {
   if (!document.hidden) DS.animar.unaVez();
   CELEBRA_HOY.revisar();
+  refrescarSiViejo();
 });
+window.addEventListener("hashchange", refrescarSiViejo);
 // desinstalaron la app: el encabezado vuelve a ofrecer autorizar
 window.addEventListener("franja:sin_app", (ev) => { ev.preventDefault(); recargarDatos(); });
 window.addEventListener("franja:estado", (ev) => {

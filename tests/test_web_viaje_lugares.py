@@ -408,8 +408,13 @@ def test_lugares_del_grupo_a_quien_aporto_un_km_tambien_a_quien_salio(m):
     assert destino == {a: N(24), b: N(24), c: N(24), d: N(24)}
     assert sorted(destino) == sorted(s[0] for s in m.sellos())   # los mismos que ganan el sello
     antes = pasos(m.ctx)
-    lista = sentencias(m.ctx, m.ver)
-    assert pasos(m.ctx) == antes and not [s for s in lista if s.startswith(("INSERT", "UPDATE"))]
+
+    def tramos():
+        with m.ctx.sesiones() as db:
+            return db.scalars(sa.select(ViajeTramo.id)).all()
+    tramos_antes = tramos()
+    sentencias(m.ctx, m.ver)   # the picker after the arrival previews each route inside a SAVEPOINT that is rolled back
+    assert pasos(m.ctx) == antes and tramos() == tramos_antes
 
 
 def test_grupo_anterior_a_esta_version_y_borrar_grupo_o_cuenta(m):

@@ -552,7 +552,7 @@ def armar(db: Session, request: Request, usuario: Usuario, pais_id: str | None =
                           ritmo_empezar=_t(request, "viaje.empezar_x"), cambio=cambio)
     regresadas = {r for r, f in sellos.items() if f.regresos >= 1}
     previa_rutas = {r["id"]: p for r in rutas if r["id"] != viaje_real.ruta and (p := viaje_estado.previa_cambio(db, usuario, r["id"], hoy)) is not None} \
-        if cambio and viaje_real is not None and pais_id == viaje_real.pais else {}
+        if (cambio or estado == "llego") and viaje_real is not None and pais_id == viaje_real.pais else {}
     filas = filas_viaje(request, pais=pais, rutas=rutas, ruta=ruta, av=av, sentido=sentido, textos=textos, estado=estado, ritmo=ritmo_texto,
                         guardado=guardado, guardado_r=guardado_r, guardado_otra=guardado_otra, previa_cambio=previa_rutas, hechas=hechas, regresadas=regresadas,
                         recomendada=recomendada, en_curso=en_curso,

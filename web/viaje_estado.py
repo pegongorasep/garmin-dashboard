@@ -94,10 +94,9 @@ def km_de_semana(db: Session, usuario: Usuario, ini: date, fin: date) -> float:
     return round(sum(km for f, km in _acts(db, usuario.id, ult) if ini <= f <= fin), 1)
 
 
-def _abrir(db: Session, viaje: Viaje, usuario_id: int, ruta: str, hoy: date, sentido: str = "ida") -> ViajeTramo:
-    """Tramo nuevo. Tras abandonar, empieza hoy y sin lo ya hecho hasta este momento: lo corrido sin ruta (o en la que se dejó) no cuenta.
-    Si no, y hubo uno antes, sigue su `desde` y su descuento más lo ya gastado: así pasa lo que sobra a la ruta siguiente y no se pierde
-    una corrida que Garmin mandó tarde."""
+def _tramo_nuevo(db: Session, viaje: Viaje, usuario_id: int, ruta: str, hoy: date, sentido: str = "ida") -> ViajeTramo:
+    """The tramo that choosing `ruta` today opens (NOT added to the session): where it starts counting, what it inherits and how the leftovers
+    split into `traido_km` (on the route) and `retenido_km` (kept saved). The one arithmetic of `_abrir` and of the preview `previa_cambio`."""
     ant = _ultimo(db, viaje)
     previo_hoy = None
     if viaje.abandonado:
@@ -106,17 +105,30 @@ def _abrir(db: Session, viaje: Viaje, usuario_id: int, ruta: str, hoy: date, sen
     desde, descuento, previo = v.siguiente_tramo(ant, hoy, previo_hoy, _descuento(db, usuario_id, ant) if ant is not None else None)
     t = ViajeTramo(viaje_id=viaje.id, ruta=ruta, usuario_id=viaje.usuario_id or usuario_id, desde=desde, descuento_km=descuento,
                    previo_km=previo, sentido=sentido, abierto=hoy)
-    viaje.abandonado = False
-    viaje.sentido = sentido
     if ant is not None:
         # leftovers never complete the route they are applied to: the part that does not fit stays saved for the next one
         ruta_datos = datos_viaje.ruta_de(viaje.pais, ruta)
         sobra = v.km_tramo(_acts(db, usuario_id, t), t.desde, t.descuento_km)
         if ruta_datos is not None and sobra > 0:
             t.traido_km, t.retenido_km = v.tope_sobrante(sobra, ruta_datos["km"], _previos(db, viaje, ruta_datos, sentido))
+    return t
+
+
+def _abrir(db: Session, viaje: Viaje, usuario_id: int, ruta: str, hoy: date, sentido: str = "ida") -> ViajeTramo:
+    """Tramo nuevo. Tras abandonar, empieza hoy y sin lo ya hecho hasta este momento: lo corrido sin ruta (o en la que se dejó) no cuenta.
+    Si no, y hubo uno antes, sigue su `desde` y su descuento más lo ya gastado: así pasa lo que sobra a la ruta siguiente y no se pierde
+    una corrida que Garmin mandó tarde."""
+    t = _tramo_nuevo(db, viaje, usuario_id, ruta, hoy, sentido)
+    viaje.abandonado = False
+    viaje.sentido = sentido
     db.add(t)
     db.flush()
     return t
+
+
+def _llego(viaje: Viaje | None) -> bool:
+    """The trip finished its route and nothing was chosen after (not abandoned): the person is on the «llegaste» screen."""
+    return viaje is not None and viaje.ruta is None and not viaje.abandonado
 
 
 def previa_cambio(db: Session, usuario: Usuario, ruta_id: str, hoy: date, sentido: str = "ida") -> dict | None:
@@ -126,6 +138,14 @@ def previa_cambio(db: Session, usuario: Usuario, ruta_id: str, hoy: date, sentid
     viaje = viaje_de(db, usuario)
     abierto = tramo_abierto(db, viaje) if viaje is not None else None
     datos = datos_viaje.ruta_de(viaje.pais, ruta_id) if viaje is not None else None
+    if abierto is None and datos is not None and _llego(viaje):
+        # after an arrival: the leftovers walked since the finish line (plus the ones kept saved) go to the route chosen; the same `_abrir` arithmetic
+        ult = _ultimo(db, viaje)
+        if ult is not None and ult.ruta == ruta_id and sentido_de(ult) == sentido and sobrante(db, usuario) >= datos["km"]:
+            return None   # `elegir` does not repeat the route just finished with that much left over: nothing is promised for it
+        t = _tramo_nuevo(db, viaje, usuario.id, ruta_id, hoy, sentido)
+        usado = round(_previos(db, viaje, datos, sentido) + (t.traido_km or 0.0), 1)
+        return {"km": usado, "guardados": round(t.retenido_km or 0.0, 1)} if usado > 0 else None
     if abierto is None or datos is None or not auto_cambiable(abierto, hoy) or (abierto.ruta == ruta_id and sentido_de(abierto) == sentido):
         return None
     nuevo = ViajeTramo(viaje_id=viaje.id, ruta=ruta_id, usuario_id=viaje.usuario_id or usuario.id, desde=abierto.desde, previo_km=abierto.previo_km,
