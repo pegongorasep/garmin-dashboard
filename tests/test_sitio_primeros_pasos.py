@@ -332,3 +332,14 @@ def test_on_the_web_the_watch_step_offers_the_public_stores():
 def test_inked_stamps_are_tinted_so_they_read_against_the_hollow_slots():
     css = (SITE / "componentes.css").read_text(encoding="utf-8")
     assert ".pi-sellos g.ps > g > circle:first-child { fill: color-mix(in srgb, var(--accent)" in css
+
+
+def test_week_dots_carry_weekday_letters_and_mark_today():
+    r = _node("""
+const estados = ["hecha", "libre", "hecha", "libre", "libre", "futuro", "futuro"], LETRAS = ["L", "M", "M", "J", "V", "S", "D"];
+const con = DS.puntosSemana({ dias: estados, etiqueta: "x", iniciales: LETRAS, hoy: 4 }), sin = DS.puntosSemana({ dias: estados, etiqueta: "x" });
+const letras = todos(con).filter((x) => ((x.attrs || {}).class || "") === "pt-letra").map((x) => x.hijos[0].texto ?? x.hijos[0]);
+const marcados = todos(con).filter((x) => ((x.attrs || {}).class || "").includes("pt-hoy")).length;
+console.log(JSON.stringify({ letras, hoy: marcados, sinLetras: todos(sin).some((x) => ((x.attrs || {}).class || "") === "pt-letra") }));
+""")
+    assert r == {"letras": ["L", "M", "M", "J", "V", "S", "D"], "hoy": 1, "sinLetras": False}

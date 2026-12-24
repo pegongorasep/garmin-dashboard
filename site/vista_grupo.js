@@ -391,6 +391,7 @@ function grupoTarjetaMiembro(g, m) {
     pausa: pausa ? T("sitio.gr.pausa") : null,
     linea: partes.length ? partes.join(" · ") : T(t.semana ? "sitio.gr.sin_actividad" : "sitio.gr.sin_datos"),
     dias: t.dias || [], etiquetaDias: T("sitio.gr.dias_aria", { n: t.dias_n || 0 }),
+    inicialesDias: T("sitio.gr.dias_ini").split(" "), hoyDia: (t.cal || []).findIndex((c) => c.hoy),
     semana, calendario: cal,
     detalle: [...detalle, personaEnlace(m.usuario_id, m.nombre)], alPersona: () => { location.hash = `#juntos/persona/${m.usuario_id}`; },
     abierto: !!grupoAbiertos()[clave], etiquetaAbrir: T("sitio.gr.detalle", { nombre: m.nombre }),

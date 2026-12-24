@@ -710,6 +710,10 @@ html:not(.js) dialog.dialogo-pagina [data-cierra] { display: none; }
 .mi-linea { margin: 0; font: 400 14px/20px var(--font-sans); color: var(--ink); overflow-wrap: anywhere; }
 .mi-linea.muted { color: var(--muted); }
 .puntos-sem { display: flex; gap: var(--space-8); }
+.puntos-sem .pt-col { display: grid; justify-items: center; gap: var(--space-2); }
+.puntos-sem .pt-letra { font: 500 11px/14px var(--font-sans); color: var(--muted); width: 1em; text-align: center; }
+.puntos-sem .pt-col-hoy .pt-letra { color: var(--ink); }
+.puntos-sem .pt-hoy { outline: 2px solid var(--accent); outline-offset: 2px; }
 .puntos-sem .pt { width: .75em; height: .75em; border-radius: var(--radius-pill); box-shadow: inset 0 0 0 1.5px var(--grid); }
 .puntos-sem .pt.hecha { background: var(--accent); box-shadow: none; }
 .puntos-sem .pt.libre { background: var(--grid); box-shadow: none; }

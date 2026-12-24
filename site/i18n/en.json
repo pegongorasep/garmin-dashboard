@@ -341,6 +341,7 @@
 "sitio.gr.corrida": "{km} km · {min} min",
 "sitio.gr.detalle": "Show details for {nombre}",
 "sitio.gr.dias_aria": "Days this week with activity: {n}",
+"sitio.gr.dias_ini": "M T W T F S S",
 "sitio.gr.elegir": "Pick a reaction",
 "sitio.gr.err": "Check your connection and try again.",
 "sitio.gr.err_reaccion": "Couldn't send the reaction. Try again.",

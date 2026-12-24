@@ -23,9 +23,15 @@
     h("div", { class: "barra-fina", role: "img", "aria-label": etiqueta || `${Math.round(pct)} %` },
       h("div", { style: `width:${Math.min(Math.max(pct, 0), 100)}%` }));
 
-  /** Puntos de la semana. Recibe { dias: ["hecha"|"libre"|"futuro"], etiqueta }. */
-  const puntosSemana = ({ dias = [], etiqueta } = {}) =>
-    h("div", { class: "puntos-sem", role: "img", "aria-label": etiqueta }, dias.map((d) => h("span", { class: `pt ${d}` })));
+  /** Puntos de la semana. Recibe { dias: ["hecha"|"libre"|"futuro"], etiqueta, iniciales: [7 letters, Monday first], hoy: index of today }.
+   *  With `iniciales` each dot carries its weekday letter below (a fixed line, so the height never changes) and today is marked. */
+  const puntosSemana = ({ dias = [], etiqueta, iniciales = [], hoy = -1 } = {}) =>
+    h("div", { class: "puntos-sem", role: "img", "aria-label": etiqueta }, dias.map((d, i) => {
+      const punto = h("span", { class: `pt ${d}${i === hoy ? " pt-hoy" : ""}` });
+      if (!iniciales.length) return punto;
+      const letra = h("span", { class: "pt-letra", "aria-hidden": "true" }, iniciales[i] || "");
+      return h("span", { class: `pt-col${i === hoy ? " pt-col-hoy" : ""}` }, punto, letra);
+    }));
 
   /** Mini calendario de la semana (lun-dom) de una tarjeta: 7 celdas de tamaño fijo con la letra del día y, si se hizo algo, el emoji
    *  de su categoría (o un punto lleno si no se conoce) ; la de hoy lleva marco. Sin `celdas` (en pausa o sin datos) reserva el mismo
@@ -89,6 +95,7 @@
    *  alPersona (tocar el avatar o el nombre abre su perfil en vez de desplegar) }. */
   const tarjetaMiembro = ({
     nombre, foto, iniciales, color = 0, pct = null, etiquetaAnillo, insignias = [], linea, pausa, dias = [], etiquetaDias,
+    inicialesDias = [], hoyDia = -1,
     semana = null, calendario = null, reacciones = null, detalle = [], abierto = false, etiquetaAbrir, onAlternar, alPersona,
   } = {}) => {
     const cuerpo = h("div", { class: "mi-detalle", hidden: !abierto }, detalle);
@@ -100,7 +107,8 @@
     abrirPersona(cab, alPersona);
     const summary = pausa
       ? h("p", { class: "mi-linea muted" }, pausa)
-      : [h("p", { class: "mi-linea" }, linea), dias.length && !calendario ? puntosSemana({ dias, etiqueta: etiquetaDias }) : null];
+      : [h("p", { class: "mi-linea" }, linea),
+        dias.length && !calendario ? puntosSemana({ dias, etiqueta: etiquetaDias, iniciales: inicialesDias, hoy: hoyDia }) : null];
     return h("article", { class: "card miembro" }, cab, summary, semana, calendario, reacciones, pausa ? null : cuerpo);
   };
 

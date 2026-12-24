@@ -341,6 +341,7 @@
 "sitio.gr.corrida": "{km} km · {min} min",
 "sitio.gr.detalle": "Ver detalle de {nombre}",
 "sitio.gr.dias_aria": "Días de la semana con actividad: {n}",
+"sitio.gr.dias_ini": "L M M J V S D",
 "sitio.gr.elegir": "Elige una reacción",
 "sitio.gr.err": "Revisa tu conexión y vuelve a intentar.",
 "sitio.gr.err_reaccion": "No se pudo enviar la reacción. Intenta otra vez.",
