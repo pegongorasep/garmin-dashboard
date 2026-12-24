@@ -639,3 +639,17 @@ def test_removed_member_cannot_come_back_with_an_old_link(web_ctx):
     c = sesion(web_ctx, "c@x.com")
     post(c, f"/grupos/unirse/{liga(a, gid)}")
     assert c.get(f"/grupos/{gid}").status_code == 200
+
+
+def test_creating_a_group_needs_a_name_first(web_ctx):
+    """Without a name the members list would show the creator's e-mail to everyone who joins."""
+    from fastapi.testclient import TestClient
+    with web_ctx.sesiones() as db:
+        db.add(Usuario(correo="sinnombre@x.com"))
+        db.commit()
+    cl = entrar(web_ctx, TestClient(web_ctx.app, base_url="https://ahilallevas.test"), "sinnombre@x.com")
+    token = csrf_de(cl.get("/perfil").text)
+    r = cl.post("/grupos/nuevo", data={"csrf": token, "nombre": "Los Fieras"}, follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"] == "/perfil"
+    with web_ctx.sesiones() as db:
+        assert db.query(Grupo).count() == 0

@@ -355,6 +355,8 @@ def nuevo_get(request: Request, usuario=Depends(actual), db: Session = Depends(g
 def nuevo_post(request: Request, form=Depends(formulario), usuario=Depends(actual), db: Session = Depends(get_db)):
     if usuario is None:
         return sin_sesion()
+    if not (usuario.nombre and usuario.apellido):   # same rule as joining: members see each other by name, never by e-mail
+        return RedirectResponse("/perfil", 303)
     nombre = str(form.get("nombre", "")).strip()[:60]
     t = request.state.t
     if not nombre:
