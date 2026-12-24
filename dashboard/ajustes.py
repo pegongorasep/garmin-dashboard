@@ -295,6 +295,7 @@ def normalizar_config(crudo: dict) -> dict:
         "plan_acciones": [{"texto": str(i["texto"]), "url": str(i["url"])} for i in cfg.get("plan_acciones") or []],   # solo la web
         "zonas_url": cfg.get("zonas_url") or None,
         "fc_max_url": cfg.get("fc_max_url") or None,   # solo la web: POST de la sugerencia de FC máxima (`ui.sugerir_fc_max`)   # solo la web: página «Mis zonas» (sin ella, sin botón)
+        "fc_inicio_url": cfg.get("fc_inicio_url") or None,   # solo la web: página de la pregunta del pulso (`avisos.pedir_pulso`)
         "aprende_url": cfg.get("aprende_url") or None,   # solo la web: raíz de Aprende para las ligas «¿Por qué?» (sin ella, sin ligas)
         "plan_url": cfg.get("plan_url") or None,   # solo la web: página del plan, botón «Ajustar mi plan» (sin ella, sin botón)
         "cuerpo_nuevo": cfg.get("cuerpo_nuevo") or None,   # solo la web: liga de «Agregar medición» (sin ella, sin botón)

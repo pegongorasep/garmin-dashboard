@@ -785,8 +785,15 @@ function intensidadCompacta(s) {
   return h("div", { class: "int-sem" }, barra, h("p", { class: "nota" }, T("sitio.int.bajo_meta", { v: fmt(dist.bajo, 0) })));
 }
 
-/** Sin edad ni FC máxima (Python decide, `ui.pedir_nacimiento`): en lugar de la tarjeta de zonas, pide el año de nacimiento. */
+/** Sin edad ni FC máxima (Python decide, `ui.pedir_nacimiento`): en lugar de la tarjeta de zonas, pide el año de nacimiento.
+ *  Con la web (`ui.fc_inicio_url` y `ui.avisos.pedir_pulso`) es una pregunta de una sola vez: «Ahora no» la oculta para siempre. */
 function tarjetaPedirAnio() {
+  const preguntaUrl = ui().fc_inicio_url;
+  if (preguntaUrl && (ui().avisos || {}).pedir_pulso && !ui().coach) {
+    return avisoCerrable("pedir_pulso", { clase: "warn", simbolo: "!", extra: "ancha", titulo: T("sitio.zonas.pedir_t"),
+      texto: T("sitio.zonas.pedir_x"), textoEntendido: T("sitio.zonas.pedir_ahora_no"),
+      accion: { texto: T("sitio.zonas.pedir_boton"), onclick: () => { location.href = preguntaUrl; } } });
+  }
   const url = ui().zonas_url;
   return DS.tarjeta({ titulo: T("sitio.int.titulo") },
     DS.estadoVacio({ icono: null, titulo: T("sitio.zonas.pedir_t"), texto: T("sitio.zonas.pedir_x"),

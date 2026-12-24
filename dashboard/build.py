@@ -302,7 +302,8 @@ def _build(data: dict, plan: dict, config: dict, ahora: datetime) -> dict:
                **({"sugerir_fc_max": {"valor": sug_fc_max}} if (sug_fc_max := m_zonas.sugerir_fc_max(config, data["activities"], data["details"], hoy, reloj, zonas_g)) else {}),
                "avisos": huellas_avisos(
             tarjeta, aviso_fc,
-            fc_max, luz, n, (sem_pasada or {}).get("sugerencia"), (sem_pasada or {}).get("inicio"), sugerir_zonas, retomar)},
+            fc_max, luz, n, (sem_pasada or {}).get("sugerencia"), (sem_pasada or {}).get("inicio"), sugerir_zonas, retomar,
+            m_zonas.pedir_nacimiento(config, reloj, zonas_g, zonas_p))},
         "idioma": i18n.actual(),   # el sitio pinta en el mismo idioma que los textos del motor
         "ayuda": armar_ayuda(config, plan, zonas, m_zonas.fc_referencia(zonas)),
         "tipos": tipos.catalogo_json({tipos.forma_de(x) for w in plan["weeks"] for x in w["sessions"]}),

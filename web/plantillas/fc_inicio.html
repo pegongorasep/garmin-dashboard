@@ -3,14 +3,25 @@
 {% block titulo %}{{ t("fc.titulo_pagina") }}{% endblock %}
 {% block contenido %}
 <h1 class="pag-t">{{ t("fc.titulo") }}</h1>
-<p class="pag-s">{{ t("fc.por_que") }}</p>
 {% if error %}{% call aviso("bad", rol="alert") %}{{ error }}{% endcall %}{% endif %}
 <form class="pila" method="post" action="/fc/inicio">
   <input type="hidden" name="csrf" value="{{ csrf }}">
-  {% include "_fc_campos.html" %}
+  <input type="hidden" name="desde" value="{{ desde }}">
+  {{ campo(t("fc.f.anio"), "anio_nacimiento", "text", v.anio_nacimiento, opcional=t("comun.opcional"), corto=True, error=errores.get("anio_nacimiento"), ayuda=t("fc.inicio.anio_ayuda"), extra={"inputmode": "numeric", "autocomplete": "off", "maxlength": 4}) }}
+  {# Closed by default (open again only when there is something to fix), so it never reads like missing data #}
+  <details class="cuerpo-mas"{% if errores.get("fc_max") or errores.get("fc_reposo") %} open{% endif %}>
+    <summary>{{ t("fc.inicio.sabes") }}</summary>
+    <div class="pila">
+    <p class="ayuda">{{ t("fc.inicio.sabes_ayuda") }}</p>
+    {{ campo(t("fc.f.fc_max"), "fc_max", "text", v.fc_max, opcional=t("comun.opcional"), corto=True, error=errores.get("fc_max"), extra={"inputmode": "numeric", "autocomplete": "off", "maxlength": 3}) }}
+    {% if con_reposo %}
+    {{ campo(t("fc.f.fc_reposo"), "fc_reposo", "text", v.fc_reposo, opcional=t("comun.opcional"), corto=True, error=errores.get("fc_reposo"), extra={"inputmode": "numeric", "autocomplete": "off", "maxlength": 3}) }}
+    {% endif %}
+    </div>
+  </details>
   <div class="acciones">
     {{ boton(t("bv.continuar"), tipo="submit") }}
-    {{ boton(t("fc.saltar"), "sec", tipo="submit", nombre="saltar", valor="1") }}
+    {{ boton(t("fc.ahora_no"), "sec", tipo="submit", nombre="saltar", valor="1") }}
   </div>
 </form>
 {% endblock %}

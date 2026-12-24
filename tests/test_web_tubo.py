@@ -199,7 +199,7 @@ def test_regla_de_oro_por_el_tubo(ctx, carpeta):
     cfg = ajustes.cargar_config(carpeta)
     from zoneinfo import ZoneInfo
     local = ahora_utc.replace(tzinfo=ZoneInfo("UTC")).astimezone(ZoneInfo(cfg["timezone"]))
-    esp = build.build(build.load_data(carpeta), build.load_plan(carpeta), {**cfg, "modo": "web", "menu": calculo.MENU, "plan_acciones": calculo.PLAN_ACCIONES, "editar_urls": calculo.editar_urls(build.load_plan(carpeta)), "idioma": "es", "plan_url": calculo.PLAN_URL, "zonas_url": calculo.ZONAS_URL, "fc_max_url": calculo.FC_MAX_URL, "aprende_url": calculo.APRENDE_URL, "cuerpo_nuevo": "/cuerpo/nuevo",
+    esp = build.build(build.load_data(carpeta), build.load_plan(carpeta), {**cfg, "modo": "web", "menu": calculo.MENU, "plan_acciones": calculo.PLAN_ACCIONES, "editar_urls": calculo.editar_urls(build.load_plan(carpeta)), "idioma": "es", "plan_url": calculo.PLAN_URL, "zonas_url": calculo.ZONAS_URL, "fc_max_url": calculo.FC_MAX_URL, "fc_inicio_url": calculo.FC_INICIO_URL, "aprende_url": calculo.APRENDE_URL, "cuerpo_nuevo": "/cuerpo/nuevo",
                       "acciones_url": "https://github.com/amigo/garmin-prueba/actions/workflows/deploy.yml", "garmin_conectado": True,
                       "garmin_ultima_subida": ultima_subida}, local)
     web["ui"].pop("repo_estado")   # depende de la hora de la última subida; se prueba aparte

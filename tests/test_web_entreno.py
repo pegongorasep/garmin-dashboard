@@ -119,9 +119,8 @@ def test_ajustes_trae_el_renglon_de_letra_a_todos(web_ctx):
     assert r.status_code == 303 and r.headers["location"] == "/ajustes"
 
 
-def test_primer_inicio_va_al_paso_de_fc(web_ctx):
+def test_primer_inicio_no_pasa_por_el_pulso(web_ctx):
     from tests.test_web_perfil import enviar, usuario_sin_nombre
-    _, cl = usuario_sin_nombre(web_ctx, "p6@prueba.test")
-    assert enviar(cl).headers["location"] == "/fc/inicio"
-    _, cl2 = usuario_sin_nombre(web_ctx, "p6@ejemplo.com")
-    assert enviar(cl2).headers["location"] == "/fc/inicio"
+    for correo in ("p6@prueba.test", "p6@ejemplo.com"):
+        _, cl = usuario_sin_nombre(web_ctx, correo)
+        assert enviar(cl).headers["location"] == "/instalar?siguiente=/"

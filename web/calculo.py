@@ -66,6 +66,7 @@ def plan_acciones(idioma: str = "es") -> list[dict]:
 
 
 FC_MAX_URL = "/ajustes/fc-max"   # POST /aceptar y /rechazar: la sugerencia de FC máxima de Hoy (web/fc_perfil.py)
+FC_INICIO_URL = "/fc/inicio?desde=entreno"   # the heart-rate question (web/fc_perfil.py), reached from the one-time card in Entreno
 ZONAS_URL = "/ajustes/zonas"   # «Mis zonas»: a donde llevan los avisos y textos que hablan de zonas
 APRENDE_URL = "/aprende"   # raíz de las ligas «¿Por qué?» (ui.porques); el coach usa la misma, sin prefijo
 PLAN_URL = "/plan/acciones"   # la página del plan (ajustes en el camino, eventos, rehacer): botón «Ajustar mi plan»
@@ -101,6 +102,7 @@ def config_de(db: Session, usuario: Usuario, menu: list | None = None, idioma: s
     crudo["unidades"] = unidades.normalize(usuario.unidades)   # km | mi: lo de la cuenta manda sobre el config
     crudo["zonas_url"] = ZONAS_URL
     crudo["fc_max_url"] = FC_MAX_URL
+    crudo["fc_inicio_url"] = FC_INICIO_URL
     crudo["aprende_url"] = APRENDE_URL
     if aj is not None and not usuario.sin_plan:
         crudo["plan_url"] = PLAN_URL

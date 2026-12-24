@@ -165,8 +165,8 @@ def perfil_post(request: Request, form=Depends(formulario), usuario=Depends(actu
     except IntegrityError:   # somebody took the handle between the check and the save
         db.rollback()
         return pantalla(request, usuario, db, 400, t("perfil.err_usuario_tomado"), valores)
-    if era_primera:   # optional heart-rate step (it can be skipped), then install the app
-        return RedirectResponse("/fc/inicio", 303)
+    if era_primera:   # the heart-rate question is not asked here: it comes later, once, in Entreno (`avisos.pedir_pulso`)
+        return RedirectResponse("/instalar?siguiente=/", 303)
     return RedirectResponse("/perfil?ok=1", 303)
 
 

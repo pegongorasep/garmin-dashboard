@@ -1,6 +1,7 @@
 """Heart-rate profile of a person without Garmin zones: birth year, max HR and resting HR (all optional), stored in the
 `perfil` of their ajustes (`anio_nacimiento`, `fc_max`, `fc_reposo`). Three entry points:
-- `/fc/inicio`: optional step of the first start (after `/perfil`), with «Saltar» that skips the whole step;
+- `/fc/inicio`: the one-time question reached from the card in Entreno (`ui.avisos.pedir_pulso`, hidden for good by «Ahora no» through
+  `/avisos/ocultar`); only the birth year is in sight, max and resting HR sit in a closed «¿Sabes tu pulso máximo?»;
 - `POST /ajustes/zonas/fc` (and `/a/<id>/...`): the same fields in «Mis zonas»;
 - `POST /ajustes/fc-max/aceptar|rechazar`: the one-time hint on Hoy (`ui.sugerir_fc_max`). Accepting stores the value as the typed
   max; declining stores `perfil.fc_max_rechazada` so that exact value is never asked again (a higher one may be).
@@ -104,7 +105,18 @@ def _hay(datos: dict) -> bool:
     return any(v is not None for v in datos.values())
 
 
-# ---- first start ----
+# ---- the question (from Entreno) ----
+
+def _destino(form_or_query) -> str:
+    """Where to go on leaving the question: back to the app when it came from Entreno, else the install step."""
+    return "/" if form_or_query.get("desde") == "entreno" else "/instalar?siguiente=/"
+
+
+def pantalla_inicio(request, usuario, db, desde, v, errores, status=200, error=None):
+    """The question page. The resting HR is not asked when the watch already brought it (Garmin zones)."""
+    return render(request, "fc_inicio.html", status=status, v=v, errores=errores, error=error, rangos=rangos(), desde=desde,
+                  con_reposo=not zonas_web.zonas_de_garmin(db, usuario))
+
 
 @router.get("/fc/inicio")
 def inicio_get(request: Request, usuario=Depends(actual), db=Depends(get_db)):
@@ -112,24 +124,26 @@ def inicio_get(request: Request, usuario=Depends(actual), db=Depends(get_db)):
         return RedirectResponse("/entrar", 303)
     if not completo(db, usuario):
         return RedirectResponse("/perfil", 303)
-    return render(request, "fc_inicio.html", v=valores_de(crudo_de(db, usuario)), errores={}, rangos=rangos())
+    return pantalla_inicio(request, usuario, db, request.query_params.get("desde", ""), valores_de(crudo_de(db, usuario)), {})
 
 
 @router.post("/fc/inicio")
 def inicio_post(request: Request, form=Depends(formulario), usuario=Depends(actual), db=Depends(get_db)):
     if usuario is None:
         return RedirectResponse("/entrar", 303)
+    destino = _destino(form)
+    desde = "entreno" if destino == "/" else ""
     if form.get("saltar"):
-        return RedirectResponse("/instalar?siguiente=/", 303)
+        return RedirectResponse(destino, 303)
     escrito, datos, errores = leer(form, request.state.t)
     if not errores and _hay(datos):
         try:
             guardar_datos(db, usuario, usuario, request, datos, False, "Perfil de frecuencia cardiaca")
         except ConfigError as ex:
-            return render(request, "fc_inicio.html", status=400, v=escrito, errores={}, error=str(ex), rangos=rangos())
+            return pantalla_inicio(request, usuario, db, desde, escrito, {}, 400, str(ex))
     if errores:
-        return render(request, "fc_inicio.html", status=400, v=escrito, errores=errores, rangos=rangos())
-    return RedirectResponse("/instalar?siguiente=/", 303)
+        return pantalla_inicio(request, usuario, db, desde, escrito, errores, 400)
+    return RedirectResponse(destino, 303)
 
 
 # ---- Mis zonas ----

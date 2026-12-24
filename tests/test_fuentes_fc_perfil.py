@@ -6,7 +6,7 @@ from dashboard import build
 from dashboard.ajustes import normalizar_config
 from dashboard.metricas import zonas as mz
 from ayudas import crear_usuario, csrf_de, entrar, listo
-from web.modelos import Ajustes, Usuario
+from web.modelos import Ajustes, AvisoOculto, Usuario
 from test_fuentes_zonas import PLAN, _crudo
 from test_web_perfil import enviar as enviar_perfil, usuario_sin_nombre
 
@@ -36,11 +36,13 @@ def perfil_de(ctx, uid):
 
 # ---- registration step ----
 
-def test_registration_leads_to_the_step_and_saving_goes_on_to_install(web_ctx):
+def test_registration_skips_the_step_and_saving_it_goes_on_to_install(web_ctx):
     uid, cl = usuario_sin_nombre(web_ctx)
-    assert enviar_perfil(cl).headers["location"] == "/fc/inicio"
+    assert enviar_perfil(cl).headers["location"] == "/instalar?siguiente=/"
     html = cl.get("/fc/inicio").text
-    assert "Saltar" in html and "frecuencia cardiaca" in html and 'name="anio_nacimiento"' in html
+    assert "Ahora no" in html and "frecuencia cardiaca" in html and 'name="anio_nacimiento"' in html
+    assert "¿Sabes tu pulso máximo?" in html and "no pasa nada" in html
+    assert "<details" in html and "<details class=\"cuerpo-mas\" open" not in html   # the max/resting block is closed by default
     r = paso(cl, anio_nacimiento="1990", fc_max="188", fc_reposo="55")
     assert r.status_code == 303 and r.headers["location"] == "/instalar?siguiente=/"
     p = perfil_de(web_ctx, uid)
@@ -220,3 +222,47 @@ def test_config_exposes_the_urls_to_the_site(web_ctx):
     uid, cl = listo(web_ctx)
     ui = cl.get("/data.json").json()["ui"]
     assert ui["fc_max_url"] == "/ajustes/fc-max" and "sugerir_fc_max" not in ui
+
+
+# ---- the one-time question in Entreno ----
+
+def _avisos(cl):
+    ui = cl.get("/data.json").json()["ui"]
+    return ui, ui.get("avisos", {})
+
+
+def test_new_account_reaches_today_without_the_step_and_the_question_shows_once(web_ctx):
+    uid, cl = usuario_sin_nombre(web_ctx, "q@x.com")
+    r = enviar_perfil(cl)
+    assert r.headers["location"] == "/instalar?siguiente=/"   # never through /fc/inicio
+    assert cl.get("/").status_code == 200
+    ui, avisos = _avisos(cl)
+    assert ui["pedir_nacimiento"] is True and ui["fc_inicio_url"] == "/fc/inicio?desde=entreno"
+    assert "pedir_pulso" in avisos
+    # «Ahora no» = the generic one-time dismissal, stored in avisos_ocultos (no migration)
+    r = cl.post("/avisos/ocultar", data={"csrf": csrf_de(cl.get("/ajustes/zonas").text), "id": "pedir_pulso", "huella": avisos["pedir_pulso"]})
+    assert r.status_code == 200
+    with web_ctx.sesiones() as db:
+        assert db.get(AvisoOculto, (uid, "pedir_pulso")).huella == avisos["pedir_pulso"]
+    app = cl.get("/").text
+    assert "pedir_pulso" in app and avisos["pedir_pulso"] in app   # the page hands the dismissal to the JS, so it never paints again
+
+
+def test_the_question_is_not_offered_to_someone_with_a_birth_year(web_ctx):
+    uid, cl = listo(web_ctx)
+    cl.post("/ajustes/zonas/fc", data={"csrf": csrf_de(cl.get("/ajustes/zonas").text), "anio_nacimiento": "1990", "fc_max": "", "fc_reposo": ""})
+    ui, avisos = _avisos(cl)
+    assert ui["pedir_nacimiento"] is False and "pedir_pulso" not in avisos
+
+
+def test_the_question_page_returns_to_the_app_from_entreno_and_hides_resting_with_the_watch(web_ctx, monkeypatch):
+    uid, cl = listo(web_ctx)
+    html = cl.get("/fc/inicio?desde=entreno").text
+    assert 'name="desde" value="entreno"' in html and 'name="fc_reposo"' in html
+    r = cl.post("/fc/inicio", data={"csrf": csrf_de(html), "desde": "entreno", "anio_nacimiento": "1990"})
+    assert r.status_code == 303 and r.headers["location"] == "/"
+    r = cl.post("/fc/inicio", data={"csrf": csrf_de(html), "desde": "entreno", "saltar": "1"})
+    assert r.headers["location"] == "/"
+    from web import zonas_web
+    monkeypatch.setattr(zonas_web, "zonas_de_garmin", lambda db, atleta: [1])
+    assert 'name="fc_reposo"' not in cl.get("/fc/inicio").text

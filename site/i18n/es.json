@@ -1297,6 +1297,7 @@
 "sitio.zonas.origen_garmin": "Tus zonas son las de tu reloj (Garmin).",
 "sitio.zonas.origen_manual": "Tus zonas son las que escribiste.",
 "sitio.zonas.origen_reserva": "Tus zonas salen de tu pulso máximo y tu pulso en reposo.",
+"sitio.zonas.pedir_ahora_no": "Ahora no",
 "sitio.zonas.pedir_boton": "Poner mi año",
 "sitio.zonas.pedir_t": "Para tus zonas, dinos tu año de nacimiento",
 "sitio.zonas.pedir_x": "Con tu año de nacimiento estimamos tu pulso máximo y armamos tus zonas. Nadie más lo ve.",

@@ -1297,6 +1297,7 @@
 "sitio.zonas.origen_garmin": "Your zones are the ones from your watch (Garmin).",
 "sitio.zonas.origen_manual": "Your zones are the ones you entered.",
 "sitio.zonas.origen_reserva": "Your zones come from your max and resting heart rate.",
+"sitio.zonas.pedir_ahora_no": "Not now",
 "sitio.zonas.pedir_boton": "Add my year",
 "sitio.zonas.pedir_t": "For your zones, tell us your birth year",
 "sitio.zonas.pedir_x": "With your birth year we estimate your max heart rate and build your zones. No one else sees it.",

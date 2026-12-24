@@ -51,6 +51,7 @@ def build_ui(config: dict, plan: dict, cats: list | None = None) -> dict:
         "repetir_esta": None, "repetir_pasada": None,   # solo en la web (calculo.calcular, fuera de la caché y solo si puede editar): vista previa y POST de «Repetir semanas»; lo que el diálogo ofrece (la semana pasada solo si aplica) y las demás semanas anteriores con sus fechas [{semana, desde, hasta}]
         "zonas_url": config.get("zonas_url") or None,   # solo en la web: página «Mis zonas»; null = sin botón
         "fc_max_url": config.get("fc_max_url") or None,   # solo en la web: POST {url}/aceptar y {url}/rechazar de la sugerencia de FC máxima (`ui.sugerir_fc_max`)
+        "fc_inicio_url": config.get("fc_inicio_url") or None,   # solo en la web: la pregunta del pulso, a donde lleva la tarjeta `avisos.pedir_pulso`
         "plan_url": config.get("plan_url") or None,   # solo en la web: url del plan (botón «Ajustar mi plan»; null = sin botón
         "cuerpo_nuevo": config.get("cuerpo_nuevo") or None,   # solo en la web: url de «Agregar medición»; null = sin botón
         "coach": None,   # solo en la web: {nombre, volver} cuando un coach ve a su atleta (la web lo pone al servir; nunca en la caché)
@@ -86,7 +87,7 @@ def huella(contenido) -> str:
 
 
 def huellas_avisos(tarjeta: dict, aviso_zonas, fc_max: dict, semaforo: dict, semana_n, sugerencia=None, semana_inicio=None, sugerir_zonas=False,
-                   retomar=None) -> dict:
+                   retomar=None, pedir_pulso=False) -> dict:
     """{id: huella} de los avisos que hoy están activos (los que el sitio puede cerrar con «Entendido»). Sin aviso, sin clave."""
     out = {}
     if tarjeta.get("aviso"):
@@ -95,6 +96,8 @@ def huellas_avisos(tarjeta: dict, aviso_zonas, fc_max: dict, semaforo: dict, sem
         out["zonas"] = huella(aviso_zonas)
     if sugerir_zonas:   # «configura tus zonas en Garmin»: texto fijo, así que «Entendido» lo cierra para siempre
         out["zonas_garmin"] = huella("zonas_garmin")
+    if pedir_pulso:   # nobody gave a birth year and no watch zones: ask once; «Ahora no» hides it for good (fixed text, fixed fingerprint)
+        out["pedir_pulso"] = huella("pedir_pulso")
     if fc_max.get("revisar"):
         out["fcmax"] = huella(round(fc_max["estimacion"]))
     if semaforo.get("repetir_semana"):
