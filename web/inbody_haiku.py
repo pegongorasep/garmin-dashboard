@@ -7,7 +7,7 @@ y después `registrar_lectura` + commit. El tope mensual (`LECTURAS_HAIKU_MES`) 
 import base64
 import json
 import re
-from datetime import datetime
+from datetime import datetime, timedelta
 
 import httpx
 import sqlalchemy as sa
@@ -19,6 +19,7 @@ from web import inbody_fecha
 from web.modelos import LecturaInbody, ahora
 
 LECTURAS_HAIKU_MES = 10
+LECTURAS_HAIKU_DIA_GLOBAL = 200   # readings by all accounts together in 24 h
 MODELO = "claude-haiku-5-5"
 URL = "https://api.anthropic.com/v1/messages"
 TIPOS = {"png": "image/png", "jpeg": "image/jpeg", "webp": "image/webp"}
@@ -36,9 +37,17 @@ def lecturas_del_mes(db: Session, usuario_id: int) -> int:
                      .where(LecturaInbody.usuario_id == usuario_id, LecturaInbody.creada >= inicio)) or 0
 
 
-def registrar_lectura(db: Session, usuario_id: int) -> None:
-    db.add(LecturaInbody(usuario_id=usuario_id))
+def lecturas_del_dia(db: Session) -> int:
+    """Readings by everyone in the last 24 h (sign-up is open: the per-person cap alone does not bound the bill)."""
+    return db.scalar(sa.select(sa.func.count()).select_from(LecturaInbody)
+                     .where(LecturaInbody.creada >= ahora() - timedelta(hours=24))) or 0
+
+
+def registrar_lectura(db: Session, usuario_id: int) -> LecturaInbody:
+    lectura = LecturaInbody(usuario_id=usuario_id)
+    db.add(lectura)
     db.flush()
+    return lectura
 
 
 def _campo(clave: str, d: dict, en_acomodo: dict) -> str:

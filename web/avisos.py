@@ -484,7 +484,8 @@ def ciudades(db, settings, usuario: Usuario, acts: list, hoy: date, mandar=None)
             falta = round(siguiente["km"] - despues, 1) if siguiente else 0.0
             if llego:
                 vg.revisar(db, g.id, hoy)
-            clave = f"grupo:{g.id}:{ruta_id}:{sentido}:{ultima['id']}"
+            vuelta = min(t.id for t in tramos)   # the lap in course: a route done again says its cities again
+            clave = f"grupo:{g.id}:{ruta_id}:{sentido}:v{vuelta}:{ultima['id']}"
             en_chat.append((g.id, {"tipo": "llegada" if llego else "ciudad", "url": f"/#juntos/{g.id}/viaje",
                                    **{k: next(p["nombre"] for p in _paradas_de(pais, ruta_id, sentido, i, km_ruta)["paradas"] if p["id"] == ultima["id"])
                                       for k, i in (("lugar", "es"), ("lugar_en", "en"))}}, clave))
@@ -565,7 +566,7 @@ def _ciudades_al_corregir(db, usuario: Usuario) -> None:
             continue
         km = sum(d.km_vivo(t) for t in tramos)
         mas_alla = {p["id"] for p in base["paradas"] if p["km"] > km + 1e-6}
-        prefijo = f"grupo:{g.id}:{viaje.ruta}:{sentido}:"
+        prefijo = f"grupo:{g.id}:{viaje.ruta}:{sentido}:v{min(t.id for t in tramos)}:"
         escritos = db.scalars(select(ChatMensaje).where(ChatMensaje.grupo_id == g.id, ChatMensaje.clave.like(prefijo + "%"),
                                                        ChatMensaje.creado >= min(t.creado for t in tramos)))
         _quitar_mensajes(db, [m for m in escritos if m.clave[len(prefijo):] in mas_alla])

@@ -3,6 +3,8 @@ Same auth, size limit and rate limit as the GPS outing upload; writes of one sen
 import json
 import logging
 import secrets
+import threading
+import time
 from datetime import timezone
 
 from fastapi import APIRouter, Depends, Request
@@ -92,11 +94,42 @@ def _receive(request: Request, db):
     return u, body, None
 
 
+NEW_PER_DAY = 300   # new activities one account may add in 24 h (a first sync brings months of history; nobody needs more)
+
+
+class NewActivityBudget:
+    """New activities added per account in the last 24 h. In memory: there is one instance, and the point is to stop one
+    account from filling the database, not to keep an exact ledger."""
+
+    def __init__(self, window: int = 86400):
+        self.window = window
+        self._lock = threading.Lock()
+        self._added: dict[int, list[tuple[float, int]]] = {}
+
+    def spent(self, user_id: int, now: float | None = None) -> int:
+        now = time.monotonic() if now is None else now
+        with self._lock:
+            recent = [(t, n) for t, n in self._added.get(user_id, ()) if t > now - self.window]
+            if recent:
+                self._added[user_id] = recent
+            else:
+                self._added.pop(user_id, None)
+            return sum(n for _, n in recent)
+
+    def add(self, user_id: int, count: int, now: float | None = None) -> None:
+        if count > 0:
+            with self._lock:
+                self._added.setdefault(user_id, []).append((time.monotonic() if now is None else now, count))
+
+
 @router.post("/api/app/actividades")
 def upload(request: Request, db=Depends(get_db)):
     u, body, failed = _receive(request, db)
     if failed is not None:
         return failed
+    budget = request.app.state.__dict__.setdefault("new_activity_budget", NewActivityBudget())
+    if budget.spent(u.id) >= NEW_PER_DAY:
+        return _error(429)   # the app keeps what it has and tries again later
     try:
         v = standard.upload(body, request.app.state.reloj().astimezone(timezone.utc).replace(tzinfo=None))
     except standard.SourceError as e:
@@ -111,6 +144,7 @@ def upload(request: Request, db=Depends(get_db)):
         counts[{"new": "nuevas", "updated": "actualizadas", "same": "iguales"}[result]] += 1
         if result == "new":
             fresh.append(store.find(db, u.id, source, a["id"]))
+    budget.add(u.id, counts["nuevas"])
     corrected += [(row.id, None, None) for sid in v["borradas"] if (row := store.find(db, u.id, source, sid)) is not None]
     deleted = store.delete_activities(db, u.id, source, v["borradas"])
     store.upsert_resting(db, u.id, source, v["reposo"])

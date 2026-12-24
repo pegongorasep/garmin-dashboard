@@ -135,7 +135,7 @@ def test_ciudad_una_sola_vez_y_llegada(m):
     assert not any("Pasaron" in c for _, c, _, _ in m.textos)
     with m.ctx.sesiones() as db:
         claves = [c for c in db.scalars(sa.select(NotificacionEnviada.clave)) if c.startswith("grupo:")]
-    assert claves and all(c.count(":") == 4 for c in claves)
+    assert claves and all(c.count(":") == 5 for c in claves)
     m.textos.clear()
     camina(m, "Carla", 99)   # 194 -> cruza Valladolid (123)
     assert any("¡Pasaron por Valladolid!" in c for _, c, _, _ in m.textos)
@@ -174,3 +174,13 @@ def test_garmin_solo_actividades_nuevas_de_correr_o_caminar():
                                       act(1, "running", 5000), act(5, "running", 0)], {"4"})
     assert [(a["clase"], a["km"]) for a in r] == [("correr", 5.0), ("caminar", 2.0)]
     assert all(len(a["clave"]) == 17 for a in r)
+
+
+def test_second_lap_of_a_route_says_its_cities_again(m):
+    assert m.elegir("cancun").status_code in (200, 303)
+    camina(m, "Ana", 99), camina(m, "Beto", 99), camina(m, "Carla", 99)   # 297 km: the group arrives at Cancún (240)
+    assert any("Llegaron" in c for _, c, _, _ in m.textos)
+    assert m.elegir("cancun").status_code in (200, 303)                   # the same route once more
+    m.textos.clear()
+    camina(m, "Ana", 98)   # with what was left over from the arrival, the new lap is past Valladolid (123) again
+    assert any("¡Pasaron por Valladolid!" in c for _, c, _, _ in m.textos), [c for _, c, _, _ in m.textos]

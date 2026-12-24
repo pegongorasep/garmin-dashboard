@@ -31,7 +31,6 @@ CORRIDAS_GRUPO = 5      # corridas en la tarjeta de la página del grupo
 CARAS = 3               # caritas en el selector de grupos de Viajes (sin quien mira)
 CABEZAS = 3             # circulitos por grupo en «Tus grupos»
 
-
 def nombre_de(u: Usuario) -> str:
     return ((u.nombre or "") + " " + (u.apellido or "")).strip() or u.correo
 

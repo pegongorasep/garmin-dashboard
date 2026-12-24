@@ -480,12 +480,15 @@ def _leer_hoja(request, db, atleta, archivo) -> tuple[dict, str | None, list]:
         return campos, "cuerpo.subir_sin_ia", []
     if inbody_haiku.lecturas_del_mes(db, atleta.id) >= inbody_haiku.LECTURAS_HAIKU_MES:
         return campos, "cuerpo.subir_tope", []
+    if inbody_haiku.lecturas_del_dia(db) >= inbody_haiku.LECTURAS_HAIKU_DIA_GLOBAL:
+        return campos, "cuerpo.subir_tope_dia", []
+    lectura_id = inbody_haiku.registrar_lectura(db, atleta.id).id   # counted before the call: parallel uploads cannot all slip under the cap
     db.commit()   # suelta la conexión antes de la llamada de red
     leido = inbody_haiku.leer_imagen(s, datos, tipo)
     if leido.pop("_fallo", False):   # no gasta una lectura del tope: la persona va a volver a intentar
+        db.execute(inbody_haiku.LecturaInbody.__table__.delete().where(inbody_haiku.LecturaInbody.id == lectura_id))
+        db.commit()
         return campos, "cuerpo.subir_fallo", []
-    inbody_haiku.registrar_lectura(db, atleta.id)
-    db.commit()
     leido = _con_formato(leido, "foto", leido.pop("desconocidos", None))
     return ({**leido, "origen": "foto"} if leido else campos), None, []
 

@@ -14,7 +14,7 @@ from dashboard import i18n
 
 from . import auth, fusion, viaje_grupo
 from .deps import actual, formulario, get_db, idioma_de_pagina, poner_sesion, render
-from .modelos import CorreoCuenta, PruebaCorreo, Usuario, ahora
+from .modelos import CorreoCuenta, PruebaCorreo, Sesion, Usuario, ahora
 
 router = APIRouter()
 
@@ -252,14 +252,21 @@ def deshacer_hacer(request: Request, token: str, form=Depends(formulario), db=De
     return render(request, "mensaje.html", titulo=request.state.t("fusion.deshacer_titulo"), texto=request.state.t("fusion.deshecha"))
 
 
+def _cerrar_otras_sesiones(db, request: Request, usuario) -> None:
+    """Whoever got in through the method being removed must not stay in: every session of the account but this one ends."""
+    esta = auth.hash_token(request.cookies.get(auth.COOKIE_SESION, ""))
+    db.execute(Sesion.__table__.delete().where(Sesion.usuario_id == usuario.id, Sesion.id != esta))
+
+
 @router.post("/cuenta/formas/quitar")
-def quitar(form=Depends(formulario), usuario=Depends(actual), db=Depends(get_db)):
+def quitar(request: Request, form=Depends(formulario), usuario=Depends(actual), db=Depends(get_db)):
     if usuario is None:
         return RedirectResponse("/entrar", 303)
     fila = _fila_extra(db, usuario, form)
     if fila is None:
         return RedirectResponse("/cuenta/formas?m=no_se_pudo", 303)
     db.delete(fila)
+    _cerrar_otras_sesiones(db, request, usuario)
     db.commit()
     return RedirectResponse("/cuenta/formas?m=quitado", 303)
 
@@ -278,21 +285,23 @@ def hacer_principal(form=Depends(formulario), usuario=Depends(actual), db=Depend
 
 
 @router.post("/cuenta/formas/google/quitar")
-def quitar_google(form=Depends(formulario), usuario=Depends(actual), db=Depends(get_db)):
+def quitar_google(request: Request, form=Depends(formulario), usuario=Depends(actual), db=Depends(get_db)):
     if usuario is None:
         return RedirectResponse("/entrar", 303)
     usuario.google_sub = None   # the main email always remains a way in
+    _cerrar_otras_sesiones(db, request, usuario)
     db.commit()
     return RedirectResponse("/cuenta/formas?m=google_quitada", 303)
 
 
 @router.post("/cuenta/formas/apple/quitar")
-def quitar_apple(form=Depends(formulario), usuario=Depends(actual), db=Depends(get_db)):
+def quitar_apple(request: Request, form=Depends(formulario), usuario=Depends(actual), db=Depends(get_db)):
     if usuario is None:
         return RedirectResponse("/entrar", 303)
     if not puede_quitar_apple(db, usuario):
         return RedirectResponse("/cuenta/formas?m=no_apple", 303)
     usuario.apple_sub = None
+    _cerrar_otras_sesiones(db, request, usuario)
     db.commit()
     return RedirectResponse("/cuenta/formas?m=apple_quitada", 303)
 
