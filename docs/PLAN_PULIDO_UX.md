@@ -52,3 +52,11 @@ Nada se publica. Reglas de siempre: lógica en Python, JS solo pinta, textos por
 
 ## No entra
 Apps nativas, archivos de `stable`, rutas y niveles (plan aparte), tarjeta de sueño (revisión aparte).
+
+## F7 Tarjeta de sueño (revisada en la cuenta de Pedro, 2026-12-24)
+- Arriba, **una frase de veredicto** en lenguaje llano decidida en Python con las tres medidas («Dormiste bien y tu cuerpo está descansado»,
+  «Noche corta: hoy tómalo suave»…); las tres barras quedan como detalle.
+- Si la última noche con datos no es la de anoche, decirlo («Última noche con datos: lunes 21 dic») en vez de mostrarla como si fuera hoy.
+- Nombres llanos con la sigla al lado: «Pulso en reposo», «Variabilidad del pulso (HRV)». La etiqueta alto/bajo dice si es bueno o no
+  (color y palabra: «bien», «normal», «atención»), no solo la dirección; hoy «alto» y «bajo» salen igual de azules.
+- Mismo orden de medidas en la tarjeta y en el detalle. En el detalle, la primera fecha del eje sale cortada («v»).
