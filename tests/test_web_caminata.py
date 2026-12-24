@@ -123,7 +123,7 @@ def test_group_sample_text_follows_the_typed_km(web_ctx):
         db.add(MiembroGrupo(grupo_id=g.id, usuario_id=uid))
         db.commit()
     r = cl.get("/caminata/nueva")
-    assert "Tú caminaste 3.2 km" in r.text and 'data-plantilla="Tu grupo verá: “Tú caminaste {km} km”' in r.text
+    assert 'data-plantilla="Tu grupo verá: “Tú caminaste {km} km”' in r.text and 'style="visibility:hidden"' in r.text   # nothing typed: hidden
     r = enviar(cl, dia="hoy", km="4,5", h="", min="0")   # a wrong time: the page comes back with what was typed
     assert "Tú caminaste 4.5 km" in r.text
 
@@ -134,21 +134,21 @@ def test_caminata_js_sample_follows_typing_and_the_date_picks_otro():
     js = (ROOT / "web" / "estaticos" / "caminata.js").read_text(encoding="utf-8")
     prueba = """
 const mk = () => { const l = {}; return { dataset: {}, classList: { toggle() {} }, addEventListener(e, f) { l[e] = f; }, l }; };
-const km = Object.assign(mk(), { value: "" }), aviso = Object.assign(mk(), { textContent: "" });
+const km = Object.assign(mk(), { value: "" }), aviso = Object.assign(mk(), { textContent: "", style: {} });
 aviso.dataset = { plantilla: "Tú caminaste {km} km", ejemplo: "3.2" };
 const otro = { checked: false }, fecha = mk(), cam = { classList: { toggle() {} }, querySelector: () => fecha };
 globalThis.document = { getElementById: (id) => ({ "cam-fecha": cam, "cam-aviso": aviso })[id], querySelector: (q) => (q.startsWith('input[name="km"]') ? km : q.includes('[value="otro"]') ? otro : null),
   querySelectorAll: () => [] };
 """ + js + """
-const res = [aviso.textContent];
+const res = [aviso.textContent, aviso.style.visibility];
 km.value = "5,2"; km.l.input(); res.push(aviso.textContent);
-km.value = "abc"; km.l.input(); res.push(aviso.textContent);
+km.value = "abc"; km.l.input(); res.push(aviso.textContent, aviso.style.visibility);
 fecha.l.change(); res.push(otro.checked);
 console.log(JSON.stringify(res));
 """
     r = subprocess.run(["node"], input=prueba, capture_output=True, text=True)
     assert r.returncode == 0, r.stderr[-800:]
-    assert json.loads(r.stdout) == ["Tú caminaste 3.2 km", "Tú caminaste 5.2 km", "Tú caminaste 3.2 km", True]
+    assert json.loads(r.stdout) == ["Tú caminaste 3.2 km", "hidden", "Tú caminaste 5.2 km", "Tú caminaste 3.2 km", "hidden", True]
 
 
 @con_node

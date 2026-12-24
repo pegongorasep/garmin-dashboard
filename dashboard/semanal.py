@@ -34,6 +34,8 @@ def resumen_semana(ini: date, hasta: date, data: dict, config: dict, todas: bool
     out["caminatas"] = len(walks)
     out["km_caminatas"] = round(sum((a.get("distance") or 0) for a in walks) / 1000, 1)
     out["km_todo"] = round(out["km"] + out["km_caminatas"], 1)
+    out["min_caminatas"] = round(sum((a.get("duration") or 0) for a in walks) / 60, 1)
+    out["minutos_todo"] = round(out["minutos"] + out["min_caminatas"], 1)   # runs + walks: the same activities `km_todo` counts
     out["cuenta"] = cuenta_semana(out["corridas"], out["caminatas"])
     return out
 

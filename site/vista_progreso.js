@@ -354,12 +354,12 @@ function graficaVolumen(d, ancho) {
 function graficaKm(d, ancho) {
   const semanas = ventanaSemanas((d.progreso || {}).semanas || [], opsDe(d));
   if (!semanas.some((s) => (s.km || 0) > 0)) return DS.estadoVacio({ icono: null, titulo: T("sitio.vol.sin") });
-  return h("div", {}, h("p", { class: "nota" }, T("sitio.km.nota")),
+  return h("div", {}, h("p", { class: "nota" }, Tm("sitio.km.nota")),
     barChart({ ancho, semanas: semanas.map((s) => ({ inicio: s.inicio, actual: s.actual, valores: [U.dist(s.km || 0)], s })),
       clases: ["s1"],
-      etiqueta: T("sitio.km.et"),
-      texto: (b) => T("sitio.km.txt", { f: fechaLarga(b.inicio), k: fmt(U.dist(b.s.km)) }) }),
-    tablaDatos(T("sitio.km.cols").split(","), semanas.slice().reverse().map((s) => [fechaLarga(s.inicio), fmt(U.dist(s.km))]),
+      etiqueta: Tm("sitio.km.et"),
+      texto: (b) => Tm("sitio.km.txt", { f: fechaLarga(b.inicio), k: fmt(U.dist(b.s.km)) }) }),
+    tablaDatos(Tm("sitio.km.cols").split(","), semanas.slice().reverse().map((s) => [fechaLarga(s.inicio), fmt(U.dist(s.km))]),
       T("sitio.vol.tabla")));
 }
 
@@ -368,7 +368,7 @@ function tarjetaCorridasProgreso(d) {
   const hayCaminatas = ((prog.numeros || {}).caminatas || {})[String(periodo)];
   const hayDeriva = (prog.corridas || []).some((r) => r.deriva_pct != null);
   const vistas = [{ etiqueta: T("sitio.cp.volumen"), pintar: (a) => graficaVolumen(d, a) },
-    { etiqueta: T("sitio.cp.km"), pintar: (a) => graficaKm(d, a) },
+    { etiqueta: Tm("sitio.cp.km"), pintar: (a) => graficaKm(d, a) },
     { etiqueta: T("sitio.cp.ritmo"), pintar: (a) => graficaCorridas(d, a, "ritmo") },
     ...(hayDeriva ? [{ etiqueta: T("sitio.cp.deriva"), pintar: (a) => graficaCorridas(d, a, "deriva") }] : []),
     ...(hayCaminatas ? [{ etiqueta: T("sitio.cp.pct"), pintar: (a) => graficaCorridas(d, a, "pct") }] : [])];

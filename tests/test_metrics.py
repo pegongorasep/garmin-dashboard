@@ -1192,3 +1192,13 @@ def test_assign_semana_de_dani_al_cierre():
 
 def test_assign_larga_clara_primero_sigue_siendo_larga():
     assert estados_zql([corr(SAB, 62)])[2][1] == "hecha" and estados_zql([corr(SAB, 62)])[0][1] == "pendiente"
+
+
+def test_assign_easy_run_between_two_easy_sessions_fills_the_earliest_closest():
+    """Simulation 2: after an easy run the header said «session done» but the list kept «Z2 #1 pendiente» (the run had filled #2)."""
+    week = {"sessions": [sesion("z2a", "z2", "Z2 #1", 43, 30), sesion("z2b", "z2", "Z2 #2", 45, 30), sesion("larga", "larga", "Larga", 75, 50)]}
+    r = m_semana.assign_sessions(week, [corr(MIE, 44)], CFG)
+    assert [(s["id"], s["estado"]) for s in r] == [("z2a", "hecha"), ("z2b", "pendiente"), ("larga", "pendiente")]
+    same = {"sessions": [sesion("z2a", "z2", "Z2 #1", 43, 30), sesion("z2b", "z2", "Z2 #2", 43, 30), sesion("larga", "larga", "Larga", 75, 50)]}
+    r = m_semana.assign_sessions(same, [corr(MIE, 43)], CFG)
+    assert [(s["id"], s["estado"]) for s in r][:2] == [("z2a", "hecha"), ("z2b", "pendiente")]

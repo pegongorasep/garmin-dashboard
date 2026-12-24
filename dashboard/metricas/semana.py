@@ -108,7 +108,7 @@ def assign_sessions(week: dict, runs: list, config: dict, abierta: bool = False)
     runs: [{"fecha", "minutos", "luz"}] en orden cronológico. La semana es un orden de sesiones, no días fijos: la corrida
     más larga con minutos + 0.5 ≥ done_ratio × larga (en CUALQUIER día) → Larga (la prueba de la última semana igual).
     La calidad se reconoce por su Z3+. Las demás corridas, en orden cronológico, llenan las fáciles por minutos: cada una va a la
-    fácil pendiente de MÁS minutos que alcanzó (minutos + `tolerancia_facil_min`, 2 por defecto, ≥ los de la sesión; empate → la
+    fácil pendiente más cercana en minutos de las que alcanzó (minutos + `tolerancia_facil_min`, 2 por defecto, ≥ los de la sesión; empate → la
     primera del plan); si no alcanzó ninguna, a la primera pendiente. Las sobrantes son "extra" y no se asignan. `luz` "sin_datos" cuenta
     como verde. `abierta`: la semana no ha cerrado (ver abajo la regla provisional de la Larga). Devuelve un dict por sesión, en el orden de la semana.
     """
@@ -148,7 +148,9 @@ def assign_sessions(week: dict, runs: list, config: dict, abierta: bool = False)
         if not pendientes:
             break
         alcanzadas = [s for s in pendientes if r["minutos"] + tol >= s["minutes"]]
-        destino = max(alcanzadas, key=lambda s: s["minutes"], default=pendientes[0])   # max: el primero gana el empate
+        # the session closest in minutes among those it reached; a tie goes to the earliest of the plan (a 44-min run between a 43 and a
+        # 45 fills the first one, not the longer one: the list used to keep «Z2 #1 pendiente» after an easy run)
+        destino = min(alcanzadas, key=lambda s: (abs(s["minutes"] - r["minutos"]), pendientes.index(s)), default=pendientes[0])
         asignadas[destino["id"]] = r
         pendientes.remove(destino)
     for s in sesiones:

@@ -314,7 +314,8 @@ def chat_actividades(db, u: Usuario, acts: list, hoy: date) -> int:
         n = 0
         for a in acts:
             if a["fecha"] in dias and a["km"] > 0 and a["clase"] in ("correr", "caminar"):
-                dato = {"tipo": "corrida" if a["clase"] == "correr" else "caminata", "km": round(a["km"], 2), "url": f"/#juntos/persona/{u.id}"}
+                dato = {"tipo": "corrida" if a["clase"] == "correr" else "caminata", "km": round(a["km"], 2), "url": f"/#juntos/persona/{u.id}",
+                        **({"ayer": True} if a["fecha"] != hoy else {})}   # a line written today about yesterday's activity says so
                 n += chat.auto(db, u.id, None, dato, f"u{u.id}:a:{a['clave']}")
         return n
     except Exception as e:   # noqa: BLE001
@@ -502,8 +503,10 @@ def revisar_viajes_y_premios(db, u: Usuario, hoy: date) -> None:
     try:
         from . import viaje_estado, viaje_grupo as vg
         viaje_estado.revisar(db, u, hoy)
+        viaje_estado.auto_iniciar(db, u, hoy)
         for gid in db.scalars(select(MiembroGrupo.grupo_id).where(MiembroGrupo.usuario_id == u.id)).all():
             vg.revisar(db, gid, hoy)
+            vg.auto_iniciar(db, gid, hoy)
     except Exception as e:   # noqa: BLE001
         log.warning("avisos: llegadas (%s)", type(e).__name__)
         deshacer(db, "")
@@ -735,6 +738,8 @@ def texto_domingo(ts: dict, idioma: str) -> tuple[str, str]:
     v = ts.get("viaje")
     if v:
         partes.append(i18n.t("sitio.ts.viaje", idioma, km=round(v["km"], 1), lugar=v["lugar"]))
+    if ts.get("viaje_espera"):
+        partes.append(i18n.t("notif.domingo_viaje_espera", idioma))
     d = ts.get("destacado")
     if d:
         partes.append(i18n.t("sitio.ts.record", idioma, marca=d["marca"]) if d["tipo"] == "record"

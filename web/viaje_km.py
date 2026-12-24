@@ -73,13 +73,18 @@ def version_sugerida(db: Session, usuario_id: int, hoy: date) -> str:
     return "caminar" if caminatas and (corridas == 0 or caminatas > corridas) else "correr"
 
 
-def descuento_de(t, actividades: list) -> float:
+def gastado_de(t, actividades: list) -> float:
     """A tramo's carried discount capped by what existed the day it was opened (`dashboard.viaje.descuento_vigente`); `actividades` are
     already without its `previo_km`. The cap day is the later of `abierto` and the creation day (so a clock quirk never trims more); tramos
-    from before `abierto` existed use their creation day plus one (safe in any time zone)."""
+    from before `abierto` existed use their creation day plus one (safe in any time zone). This is what the NEXT tramo inherits."""
     creado = t.creado.date() if t.creado else None
     if t.abierto is not None:
         abierto = max(t.abierto, creado) if creado else t.abierto
     else:
         abierto = creado + timedelta(days=1) if creado else None
     return v.descuento_vigente(actividades, t.desde, t.descuento_km, abierto)
+
+
+def descuento_de(t, actividades: list) -> float:
+    """What is taken off this tramo's km: `gastado_de` plus the leftovers kept saved (`retenido_km`) so they do not count on this route."""
+    return gastado_de(t, actividades) + (getattr(t, "retenido_km", None) or 0.0)

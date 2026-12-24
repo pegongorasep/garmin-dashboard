@@ -326,7 +326,7 @@ def test_on_the_web_the_watch_step_offers_the_public_stores():
     b["tiendas"] = [{"id": "ios", "url": "https://apps.apple.com/app/id1"}]
     b["pasos"][1] = {"id": "reloj", "hecho": False, "url": None, "saltar": "paso_reloj"}
     r = pintar(b)
-    assert ["sitio.pi.tienda_ios", "https://apps.apple.com/app/id1"] in r["botones"]
+    assert ["sitio.pi.reloj_si_ios", "https://apps.apple.com/app/id1"] in r["botones"]
 
 
 def test_inked_stamps_are_tinted_so_they_read_against_the_hollow_slots():

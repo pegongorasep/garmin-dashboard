@@ -484,6 +484,7 @@ def armar(db: Session, request: Request, usuario: Usuario, pais_id: str | None =
     hoy = hora.hoy_de(request.app.state.reloj, crudo_de(db, usuario))
     idioma = request.state.idioma
     viaje_estado.revisar(db, usuario, hoy)
+    viaje_estado.auto_iniciar(db, usuario, hoy)
     viaje_real = viaje_estado.viaje_de(db, usuario)
     pedido = pais_id if pais_id in datos_viaje.PAISES else None
     suelto = viaje_real is not None and viaje_real.ruta is None and bool(viaje_real.abandonado)   # abandonó: se mira como sin ruta

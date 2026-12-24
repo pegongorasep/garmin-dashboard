@@ -76,6 +76,15 @@ def siguiente_tramo(ant, hoy: date, previo_hoy: float | None = None, descuento_a
     return hoy, 0.0, previo_hoy
 
 
+def tope_sobrante(sobrante: float, ruta_km: float, previos: float = 0.0) -> tuple[float, float]:
+    """(usado, retenido) of the leftover km when a route is chosen: a route is never completed by leftovers alone, so at least
+    `max(1 km, 10 % of the route)` must still be walked after choosing. What does not fit is kept (never lost) for the next route."""
+    sobrante = max(0.0, sobrante or 0.0)
+    tope = max(0.0, ruta_km - (previos or 0.0) - max(1.0, 0.1 * ruta_km))
+    usado = min(sobrante, tope)
+    return round(usado, 3), round(sobrante - usado, 3)
+
+
 def previos(km_fijos: list, ruta_km: float) -> float:
     """Km ya hechos en una ruta por tramos cerrados (en orden): al llegar a `ruta_km` (±0.01) la ruta se completó y se vuelve a 0."""
     acumulado = 0.0

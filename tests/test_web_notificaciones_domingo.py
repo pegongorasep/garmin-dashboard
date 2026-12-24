@@ -140,6 +140,8 @@ def test_texto_sin_plan_con_corridas_viaje_y_completa():
     assert avisos.texto_domingo(ts, "es") == ("Tu semana", "2 corridas · 8.5 km · 18.2 km más rumbo a Lugo · ¡Semana completa!")
     assert avisos.texto_domingo({**ts, "corridas": 1, "viaje": None, "destacado": None}, "es")[1] == "1 corrida · 8.5 km"
     assert avisos.texto_domingo({**ts, "corridas": 1, "viaje": None, "destacado": None}, "en") == ("Your week", "1 run · 8.5 km")
+    espera = avisos.texto_domingo({**ts, "corridas": 1, "viaje": None, "destacado": None, "viaje_espera": True}, "es")[1]
+    assert espera == "1 corrida · 8.5 km · Tu viaje espera: elige el siguiente"   # arrived and waiting for a choice
 
 
 def test_texto_con_plan_y_corrida_mas_larga():

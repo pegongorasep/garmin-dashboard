@@ -12,7 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from . import auth, onboarding, permisos, usuario_nombre, usuario_web
+from . import auth, oauth, onboarding, permisos, usuario_nombre, usuario_web
 from .deps import actual, formulario, get_db, render
 from .modelos import Ajustes, Consentimiento, FotoPerfil, ahora
 from .privacidad import VERSION_AVISO
@@ -98,6 +98,8 @@ def pantalla(request, usuario, db, status=200, error=None, valores=None):
     prueba = auth.es_correo_prueba(usuario.correo)
     if valores is None:
         valores = {"nombre": usuario.nombre or "", "apellido": usuario.apellido or "", "usuario": usuario.usuario or ""}
+        if not usuario.nombre and usuario_nombre.es_de_correo(usuario.usuario, usuario.correo):
+            valores["usuario"] = ""   # a handle guessed from the email is not shown as if the person had typed it: empty, with a labelled suggestion
         if prueba and not usuario.nombre:   # llega lleno: así el navegador no mete el nombre de quien la está probando
             valores = {"nombre": usuario.correo.partition("@")[0].capitalize(), "apellido": request.state.t("perfil.apellido_prueba")}
     return render(request, "perfil.html", status=status, atleta=usuario, pref="", error=error, v=valores, prueba=prueba,
@@ -166,6 +168,8 @@ def perfil_post(request: Request, form=Depends(formulario), usuario=Depends(actu
         db.rollback()
         return pantalla(request, usuario, db, 400, t("perfil.err_usuario_tomado"), valores)
     if era_primera:   # the heart-rate question is not asked here: it comes later, once, in Entreno (`avisos.pedir_pulso`)
+        if oauth.LIGA_GRUPO.fullmatch(request.cookies.get(oauth.COOKIE_VOLVER, "")):
+            return RedirectResponse("/", 303)   # arrived through a group invitation: no install prompt now, Inicio hands the invitation back
         return RedirectResponse("/instalar?siguiente=/", 303)
     return RedirectResponse("/perfil?ok=1", 303)
 

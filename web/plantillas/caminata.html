@@ -38,7 +38,7 @@
     {% if errores.tiempo %}<span class="error-t" role="alert"><span class="badge bad">✕</span>{{ t(errores.tiempo) }}</span>{% endif %}
   </fieldset>
   {% if con_grupo %}
-  <p class="cam-aviso" id="cam-aviso" data-plantilla="{{ t('web.caminata.grupo_ve', km='{km}') }}" data-ejemplo="3.2">{{ t("web.caminata.grupo_ve", km=(v.get('km') or '3.2')|string|replace(',', '.')|e) }}</p>
+  <p class="cam-aviso" id="cam-aviso" data-plantilla="{{ t('web.caminata.grupo_ve', km='{km}') }}" data-ejemplo="3.2"{% if not v.get('km') %} style="visibility:hidden"{% endif %}>{{ t("web.caminata.grupo_ve", km=(v.get('km') or '3.2')|string|replace(',', '.')|e) }}</p>
   {% else %}
   <p class="cam-aviso">{{ t("web.caminata.solo_monito") }}</p>
   {% endif %}

@@ -396,6 +396,11 @@ function medirBarraInferior() {
   document.body.style.setProperty("--barra-inferior", `${cubierto}px`);
 }
 window.addEventListener("resize", medirBarraInferior);
+// the strip changes height by itself (faces arrive later, fonts settle, the tab bar appears): measure again every time either bar resizes
+if (typeof ResizeObserver !== "undefined") {
+  const vigilante = new ResizeObserver(medirBarraInferior);
+  ["selector-grupos", "tabs"].forEach((id) => { const barra = $(id); if (barra) vigilante.observe(barra); });
+}
 
 /** Tu viaje en Viajes: tu monito en grande (con lo que llevas en la zona de tu viaje; tocarlo abre Mi monito) y tus km de la semana. Altura fija:
  *  la ranura mide lo mismo antes y después de que llegue el dibujo. Los números de la semana ya vienen en `semanas_hoy` (Python). */
@@ -431,7 +436,7 @@ function tuMonitoNodo(v) {
   const s = ((datos && datos.semanas_hoy) || []).find((x) => x.estado === "actual"), st = (s && s.stats) || {};
   const km = st.km_todo != null ? st.km_todo : st.km;
   const cifras = st.cuenta || st.corridas
-    ? [st.cuenta || Tn("sitio.corrida", st.corridas), km != null ? T("sitio.km_n", { n: fmt(U.dist(km)) }) : null].filter(Boolean).join(" · ")
+    ? [st.cuenta || Tn("sitio.corrida", st.corridas), km != null ? Tm("sitio.km_n", { n: fmt(U.dist(km)) }) : null].filter(Boolean).join(" · ")
     : textoSinActividad();
   // the week, the stamps and «Ver pasaporte ›» are one block with one spacing
   const semana = h("p", { class: "tv-semana" }, h("b", {}, T("sitio.tuviaje.semana")), " · ", cifras);
@@ -556,9 +561,10 @@ function renderSencillo() {
     titulo: T("sitio.sencillo.vacio_t"), texto: T("sitio.sencillo.vacio_x") }));
   raiz.replaceChildren(...[
     ...partes.map((p) => p.arriba),
-    ...arribaViajes(datos, inv),
-    // «Registrar caminata» is primary only if nothing above is (`sencilloUnaPrimaria` demotes it otherwise)
+    // «Registrar caminata» is the main action of a walker: above the first-steps and watch cards, never below the fold
+    // (it is primary only if nothing above is: `sencilloUnaPrimaria` demotes it otherwise)
     hayEntreno() ? null : DS.boton(T("sitio.sencillo.anotar"), { href: "/caminata/nueva", class: "boton grande ancha" }),
+    ...arribaViajes(datos, inv),
     ...(partes.length ? partes.map((p) => p.resto) : [vacio]),
     inv.abajo].filter(Boolean));
   sencilloUnaPrimaria(raiz);

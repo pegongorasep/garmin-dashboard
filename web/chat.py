@@ -29,9 +29,9 @@ POR_PAGINA = 50
 MAX_POR_MINUTO = 20
 MAX_FOTOS_DIA = 30       # fotos por persona en 24 h (cuentan aunque luego las borre)
 VISTO_CADA_S = 15        # cada cuánto el sondeo renueva `chat_leido.visto` (sin push a quien lo tuvo abierto hace < 30 s); `fuera=1` lo pone en nulo y la siguiente pregunta lo escribe de inmediato
-TIPOS_AUTO = ("corrida", "caminata", "ciudad", "llegada", "semana", "plan", "carrera", "record", "premio", "entro", "salio", "admin")
-_SIN_AUTOR = ("ciudad", "llegada")   # avisos del grupo entero: no necesitan nombre
-MEMBRESIA = ("entro", "salio", "admin")   # who joined, left or became admin: about the group, not about activities (no sharing needed)
+TIPOS_AUTO = ("corrida", "caminata", "ciudad", "llegada", "semana", "plan", "carrera", "record", "premio", "entro", "salio", "admin", "ruta", "ruta_auto")
+_SIN_AUTOR = ("ciudad", "llegada", "ruta_auto")   # avisos del grupo entero: no necesitan nombre
+MEMBRESIA = ("entro", "salio", "admin", "ruta")   # «ruta»: who chose the group route. Also who joined, left or became admin: about the group, not about activities (no sharing needed)
 
 
 def linea_de_membresia(db: Session, grupo_id: int, usuario_id: int, tipo: str) -> None:
@@ -40,6 +40,16 @@ def linea_de_membresia(db: Session, grupo_id: int, usuario_id: int, tipo: str) -
     if tipo not in MEMBRESIA:
         raise ValueError(tipo)
     db.add(ChatMensaje(grupo_id=grupo_id, autor_id=usuario_id, tipo="auto", dato={"tipo": tipo}))
+
+
+def linea_de_ruta(db: Session, grupo_id: int, usuario_id: int | None, ruta: dict, rutas_en: dict | None, clave: str) -> None:
+    """Adds ONE system line when the group gets a route: «<name> chose the route: X» (`usuario_id`) or, when nobody chose, «The trip to X
+    started (nobody had chosen)» (`usuario_id` None). `ruta`: {nombre} in Spanish; `rutas_en`: {nombre} in English (or None). Idempotent by `clave`;
+    the caller commits."""
+    if db.scalar(select(ChatMensaje.id).where(ChatMensaje.grupo_id == grupo_id, ChatMensaje.clave == clave)) is not None:
+        return
+    dato = {"tipo": "ruta" if usuario_id is not None else "ruta_auto", "lugar": ruta["nombre"], "lugar_en": (rutas_en or ruta)["nombre"]}
+    db.add(ChatMensaje(grupo_id=grupo_id, autor_id=usuario_id, tipo="auto", dato=dato, clave=clave[:120]))
 
 
 def texto_auto(dato, idioma: str, nombre: str | None = None) -> str | None:
@@ -59,7 +69,7 @@ def texto_auto(dato, idioma: str, nombre: str | None = None) -> str | None:
             vars["km"] = f"{float(dato.get('km')):.1f}"
         except (TypeError, ValueError):
             return None
-    if tipo in _SIN_AUTOR:
+    if tipo in _SIN_AUTOR or tipo == "ruta":
         lugar = str((dato.get("lugar_en") if idioma == "en" else None) or dato.get("lugar") or "")[:80]
         if not lugar:
             return None
@@ -71,6 +81,8 @@ def texto_auto(dato, idioma: str, nombre: str | None = None) -> str | None:
         if clave.startswith("baile"):
             return i18n.t("chat.auto.premio_baile", idioma, nombre=nombre, baile=i18n.t(f"monito.baile.{zona}", idioma, n=clave[-1]))
         return i18n.t(f"chat.auto.premio_{clave}", idioma, nombre=nombre, zona=datos_viaje.cargar(zona, idioma)["corto"])
+    if tipo in ("corrida", "caminata") and dato.get("ayer"):
+        return i18n.t(f"chat.auto.{tipo}_ayer", idioma, **vars)
     return i18n.t(f"chat.auto.{tipo}", idioma, **vars)
 
 

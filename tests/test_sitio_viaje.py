@@ -335,7 +335,8 @@ console.log(JSON.stringify({ antes, abre, durante, queda, otra: [abiertas.length
 
 
 @con_node
-def test_si_ya_vas_en_otra_ruta_la_llegada_sale_igual_y_la_salida_espera():
+def test_si_ya_vas_en_otra_ruta_la_llegada_no_sale_sola_encima_y_la_salida_si():
+    """Simulation 2: an arrival never opens by itself on top of another screen (the route picker); only the departure of the route in progress does."""
     r = _escenario("""
 const q = sello("yucatan/progreso/p", "Progreso", { ruta: "progreso", km: 35, escenas: { llegada: "llegada-progreso" } });
 const e = { ...conEscenas(d, "izamal", salida), pasaporte: pas(q) };
@@ -347,7 +348,7 @@ const sinCadena = abiertas.length;
 VIAJE.pintar(raiz, e, {}); await reloj();
 console.log(JSON.stringify({ primero, sinCadena, luego: resumen().slice(1) }));
 """)
-    assert r["primero"] == [["llegada", "llegada-progreso", False]] and r["sinCadena"] == 1 and r["luego"] == [["salida", "salida-merida", False]]
+    assert r["primero"] == [["salida", "salida-merida", False]] and r["sinCadena"] == 1 and r["luego"] == []
 
 
 @con_node

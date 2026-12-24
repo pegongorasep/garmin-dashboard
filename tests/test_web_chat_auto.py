@@ -38,7 +38,7 @@ def pausa(m, quien, valor=True):
 def test_caminata_de_hoy_y_de_ayer_crean_el_aviso_con_url_del_perfil(m):
     camina(m, "Ana", 3.2)
     camina(m, "Ana", 2, dia="ayer")
-    assert textos(m) == ["Ana caminó 3.2 km", "Ana caminó 2.0 km"]
+    assert textos(m) == ["Ana caminó 3.2 km", "Ana caminó ayer 2.0 km"]   # yesterday's walk says so: the day header says «Hoy»
     f = filas(m)
     assert f[0].dato == {"tipo": "caminata", "km": 3.2, "url": f"/#juntos/persona/{m.ids['Ana']}"} and f[0].autor_id == m.ids["Ana"]
     assert "garmin" not in str(f[0].dato).lower()

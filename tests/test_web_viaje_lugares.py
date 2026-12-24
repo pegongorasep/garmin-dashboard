@@ -266,7 +266,7 @@ def test_hoy_anota_y_sin_nada_nuevo_no_consulta_de_mas(web_ctx):
     # ya terminado y anotado: viaje, tramos, la foto, el reloj y lo que lleva puesto (lo ganado y lo elegido), nada más
     corrida(web_ctx, uid, "b", "2026-11-26", 50)
     cl.get("/data.json")   # llega
-    assert mios(web_ctx, uid) == {"tixkokob": N(25), "izamal": N(26)} and len(para_hoy()) == 7
+    assert mios(web_ctx, uid) == {"tixkokob": N(25), "izamal": N(26)} and len(para_hoy()) == 8   # +1: the sello that dates the arrival (auto-start of the next route)
     lista = sentencias(web_ctx, lambda: cl.get("/api/viaje"))
     assert not [s for s in lista if s.startswith(("INSERT", "UPDATE"))]
 

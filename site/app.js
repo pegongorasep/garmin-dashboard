@@ -243,7 +243,7 @@ function lineaSemana(st, vacio, extra = [], clase = "titular") {
   const partes = hayActividad
     ? [st.cuenta || Tn("sitio.corrida", st.corridas),
       st.corridas && st.minutos != null ? T("sitio.min_n", { n: fmt(st.minutos, 0) }) : null,
-      km != null ? T("sitio.km_n", { n: fmt(U.dist(km)) }) : null,
+      km != null ? Tm("sitio.km_n", { n: fmt(U.dist(km)) }) : null,
       st.pct_trote != null ? T("sitio.trote_pct", { v: fmt(st.pct_trote, 0) }) : null, ...extra].filter(Boolean)
     : [vacio];
   return h("p", { class: clase }, partes.join(" · "));
@@ -383,10 +383,10 @@ function tarjetaTuSemana(d) {
   const d_ = r.destacado, v = r.viaje, carrera = r.carrera;
   const lineaCarrera = !carrera ? null : carrera.marca
     ? T("sitio.ts.carrera", { marca: carrera.marca, tiempo: carrera.tiempo })
-    : T("sitio.ts.carrera_km", { km: fmt(U.dist(carrera.distancia_km)), tiempo: carrera.tiempo });
+    : Tm("sitio.ts.carrera_km", { km: fmt(U.dist(carrera.distancia_km)), tiempo: carrera.tiempo });
   const titular = r.sesiones_total != null ? T("sitio.ts.sesiones", { a: r.sesiones_hechas, b: r.sesiones_total })
     : r.corridas ? Tn("sitio.corrida", r.corridas) : Tn("sitio.ts.dias", r.dias_activos || 0);
-  const logro = !d_ ? null : d_.tipo === "record" ? T("sitio.ts.record", { marca: d_.marca }) : d_.tipo === "larga" ? T("sitio.ts.larga", { km: fmt(U.dist(d_.km)) }) : T("sitio.ts.completa");
+  const logro = !d_ ? null : d_.tipo === "record" ? T("sitio.ts.record", { marca: d_.marca }) : d_.tipo === "larga" ? Tm("sitio.ts.larga", { km: fmt(U.dist(d_.km)) }) : T("sitio.ts.completa");
   const verSemana = () => {
     semIdx = idx;
     if ($("hoy-semana")) pintarSemana(d);
@@ -400,10 +400,11 @@ function tarjetaTuSemana(d) {
     h("div", { class: "card-cab" }, h("h3", { class: "card-t" }, T(r.pasada ? "sitio.ts.titulo_pasada" : "sitio.ts.titulo")), cerrar),
     lineaCarrera ? h("p", { class: "big" }, lineaCarrera) : null,
     h("p", { class: lineaCarrera ? "" : "big" }, titular),
-    h("p", {}, T("sitio.ts.cifras", { km: fmt(U.dist(r.km)), t: tiempo })),
+    h("p", {}, Tm("sitio.ts.cifras", { km: fmt(U.dist(r.km)), t: tiempo })),
     logro ? h("p", {}, logro) : null,
     v ? h("p", { class: "nota" }, T("sitio.ts.viaje", { km: fmt(v.km), lugar: v.lugar })) : null,
-    idx >= 0 ? DS.boton(T("sitio.ts.ver"), { variante: "texto", chico: true, onclick: verSemana }) : null);
+    // without Entreno there is no week to open
+    idx >= 0 && hayEntreno() ? DS.boton(T("sitio.ts.ver"), { variante: "texto", chico: true, onclick: verSemana }) : null);
   return el;
 }
 
@@ -480,7 +481,7 @@ function tarjetaPasos(b) {
     const enApp = !!ui().app, puente = !!(window.AhiApp && window.AhiApp.conectarReloj);
     const abrir = () => { try { window.AhiApp.conectarReloj(); } catch (e) { /* sin puente: nada */ } };
     // on the web nothing can be connected: the step says to download the app, with the stores that are public
-    const tiendas = enApp ? [] : (b.tiendas || []).map((s) => DS.boton(T(`sitio.pi.tienda_${s.id}`), { href: s.url }));
+    const tiendas = enApp ? [] : (b.tiendas || []).map((s) => DS.boton(T(`sitio.pi.reloj_si_${s.id}`), { href: s.url }));
     Object.assign(props, { cuenta: T("sitio.pi.cuenta", { n }), titulo: T(enApp ? "sitio.pi.reloj_t" : "sitio.pi.reloj_web_t"),
       texto: T(enApp && puente ? "sitio.pi.reloj_x" : enApp ? "sitio.pi.reloj_vieja" : "sitio.pi.reloj_web"),
       acciones: [enApp && puente ? DS.boton(T("sitio.pi.reloj_b"), { onclick: abrir }) : null, ...tiendas,
@@ -571,6 +572,16 @@ function titularNodo(t, clase) {
   return h("span", { class: clase, role: "heading", "aria-level": "1" }, ...partes);
 }
 
+/** One line about the leftover km of the route just chosen (`trae`: {km, guardados}); the group says it as the group's. */
+function traeTexto(trae, grupo) {
+  const sufijo = grupo ? "_g" : "";
+  const km = fmt(trae.km, 1);
+  const guardados = fmt(trae.guardados, 1);
+  if (trae.km > 0 && trae.guardados > 0) return T(`sitio.viaje.trae${sufijo}_guardados`, { km, guardados });
+  if (trae.km > 0) return T(`sitio.viaje.trae${sufijo}`, { km });
+  return T(`sitio.viaje.trae${sufijo}_solo_guardados`, { guardados });
+}
+
 function tarjetaCamino(v) {
   const grupo = typeof v.grupo === "string", llego = v.estado === "llego", regreso = v.sentido === "regreso", num = (n) => fmt(n, n % 1 ? 1 : 0);
   const nombre = v.version || v.ruta;   // walking: «<ruta> · versión caminata»
@@ -585,19 +596,26 @@ function tarjetaCamino(v) {
   const faltaBase = llego ? T(grupo ? "sitio.viaje.hoy_g_sigue" : "sitio.viaje.hoy_sigue")
     : tit ? "" : v.falta ? T("sitio.viaje.hoy_falta", { n: num(v.falta.km), lugar: v.falta.lugar }) : "";
   const cuentaHoy = v.desde_hoy && !llego ? T("sitio.viaje.cuenta_hoy") : "";   // first card of a new trip
+  const traeCard = v.trae ? traeTexto(v.trae, grupo) : "";
   const hayParte = grupo && typeof v.mi_km === "number";   // the viewer's share of the group's km
   const tuParte = hayParte ? T("sitio.viaje.hoy_tu_parte", { km: num(v.mi_km) }) : "";
-  const falta = [faltaBase, cuentaHoy, tuParte].filter(Boolean).join(" · ");
+  const autoTxt = v.auto && !llego ? T(grupo ? "sitio.viaje.auto_g" : "sitio.viaje.auto", { ruta: nombre }) : "";   // started by the system
+  const falta = [faltaBase, traeCard ? "" : cuentaHoy, tuParte].filter(Boolean).join(" · ");
+  const incluye = v.mi_incluye ? T("sitio.viaje.parte_incluye", { km: fmt(v.mi_incluye, 1) }) : T("sitio.viaje.parte_desde_entrada");
+  const notaParte = hayParte ? incluye : "";   // says what «Tu parte» counts
+  const avisos = [autoTxt, traeCard, notaParte].filter(Boolean);   // long sentences: they wrap under the footer instead of being cut
   const km = typeof v.km === "number" ? T("sitio.viaje.hoy_km", { km: num(v.km), total: fmt(v.total, 0) }) : "";
   const abrir = grupo ? "sitio.viaje.g_abrir" : "sitio.viaje.hoy_abrir";
   const grande = tit ? titularNodo(tit, "vr-titular") : null;
   const clase = tit ? "card viaje-ruta vr-con-titular ancha" : "card viaje-ruta ancha";
   const el = h("a", { class: clase, href: (grupo ? `#juntos/${v.grupo_id}/viaje` : "#viaje/mio"),
-    "aria-label": [grande ? grande.textContent : titulo, falta, km, T(abrir)].filter(Boolean).join(". ") },
+    "aria-label": [grande ? grande.textContent : titulo, falta, ...avisos, km, T(abrir)].filter(Boolean).join(". ") },
     h("span", { class: "vr-cab" }, h("span", { class: tit ? "vr-t vr-et" : "vr-t" }, titulo)),
     grande,
     v.lugares ? h("span", { class: v.monitos === false ? "vr-dib vr-sin" : "vr-dib", "aria-hidden": "true" }) : null,
     h("span", { class: "vr-pie" }, h("span", { class: "vr-falta" }, falta), h("span", { class: "vr-km" }, km)),
+    ...avisos.map((texto) => h("span", { class: "vr-aviso" }, texto)),
+    autoTxt ? h("span", { class: "vr-cambiar" }, T("sitio.viaje.cambiar")) : null,
     renglonPie(v));
   // sin el código (sin red) la tarjeta se queda con sus textos
   if (v.lugares) cargarViajeHoy(hayMascota(v, v.corredores)).then(() => VIAJE_HOY.pintar(el, v, (((ui().primer_inicio || {}).barras) || {}).llave)).catch(() => {});

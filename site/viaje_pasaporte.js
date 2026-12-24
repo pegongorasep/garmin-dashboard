@@ -396,6 +396,7 @@ const VIAJE_PASAPORTE = (() => {
   }
   /** La que sale sola en esta pintada (nunca más de una). `s`: { tipo, x (la ruta), quien, grupo, lista, resto, enMapa (antes corre en el
    *  mapa hasta la meta), alVer }. `listo`: ya se cerró (o no hizo falta) y el mapa queda como siempre. */
+  const salioSola = new Set();   // scenes that already opened by themselves in this page load: a repaint never opens one again
   const escenaSola = (s) => Object.assign(s, {
     lanzada: false,
     listo: false,
@@ -407,7 +408,9 @@ const VIAJE_PASAPORTE = (() => {
         if (alCerrar) alCerrar();
       };
       const llave = llaveEscena(s.quien, s.x.id, s.tipo, s.x.sentido, s.tipo === "llegada" ? s.veces : undefined);
-      if (!sinVer(llave) || !verEscena(s.tipo, s.x, { ...s, auto: s.tipo === "salida", alCerrar: cerrar })) cerrar();
+      if (salioSola.has(llave) || !sinVer(llave)) { cerrar(); return; }
+      salioSola.add(llave);
+      if (!verEscena(s.tipo, s.x, { ...s, auto: s.tipo === "salida", alCerrar: cerrar })) cerrar();
     },
   });
   const hayEscenas = () => typeof ESCENAS !== "undefined" && !ESCENAS.abierta();
@@ -425,6 +428,9 @@ const VIAJE_PASAPORTE = (() => {
     if (!p) return salidaSola(d, { quien: "p", grupo: false, quienes });
     const q = p.sello;
     const aqui = d.estado === "llego" && !!d.ruta && q.id === `${d.pais.id}/${d.ruta.id}/p` && (d.ruta.sentido || "ida") === p.sentido;
+    // an arrival only plays by itself on its own «llegaste» screen: never on top of the route picker (or of another route's map);
+    // from there it opens only when the person taps the stamp
+    if (!aqui) return salidaSola(d, { quien: "p", grupo: false, quienes });
     const x = aqui ? lado(d.rutas.find((r) => r.id === d.ruta.id), p.sentido, d.mapa.inicio)
       : lado({ ...q, id: q.ruta }, p.sentido, q.inicio);
     return escenaSola({
