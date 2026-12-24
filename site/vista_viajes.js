@@ -130,12 +130,13 @@ function sencilloTarjetaGrupo(x, ranuras) {
 /** Un mensaje del chat chiquito (lo que trae `chat.ultimos` de /api/grupos): aviso automático como tarjetita; de persona, burbuja de una línea con «Nombre: texto». */
 function sencilloMensajeChico(m, S) {
   if (m.tipo === "auto") return DS.chatAuto({ texto: m.texto });
-  const nombre = m.autor ? m.autor.nombre : "", quien = m.yo ? T("sitio.gr.f.yo") : nombre;
+  const nombre = m.autor ? m.autor.nombre : "";
+  const altFoto = m.yo ? T("sitio.chat.foto_mia") : T("sitio.chat.foto_de", { nombre });
   return DS.burbujaChat({ yo: m.yo, borrado: m.borrado, textoBorrado: T("sitio.chat.borrado"), nombre, foto: m.autor && m.autor.foto,
     iniciales: chatIniciales(nombre), color: m.autor ? m.autor.id : 0, autor: m.autor ? m.autor.id : "", texto: m.texto, menciones: m.menciones || null,
-    imagen: m.foto || null, altImagen: T("sitio.chat.foto_de", { nombre: quien }), reacciones: m.reacciones || [],
+    imagen: m.foto || null, altImagen: altFoto, reacciones: m.reacciones || [],
     // the same touches as the full chat: long press or «⋯» opens the menu, a chip adds or removes that reaction
-    etiquetaChip: (r) => T("sitio.chat.reaccion_aria", { emoji: r.emoji, n: r.n }), etiquetaMenu: T("sitio.chat.opciones", { nombre: quien }),
+    etiquetaChip: (r) => T("sitio.chat.reaccion_aria", { emoji: r.emoji, n: r.n }), etiquetaMenu: m.yo ? T("sitio.chat.opciones_mio") : T("sitio.chat.opciones", { nombre }),
     onChip: S && !m.yo ? (emoji) => chatReaccionar(S, m, emoji) : null, onMenu: S ? () => chatMenu(S, m) : null });
 }
 

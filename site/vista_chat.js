@@ -64,13 +64,13 @@ const chatCerca = (S) => (!S.lista || S.panel.hidden || !S.lista.clientHeight ? 
 /** The bubble of a message the server has: names, photo, mentions, reactions and the menu all come from the message. */
 function chatBurbuja(S, m, mismo) {
   const nombre = m.autor ? m.autor.nombre : "";
-  const quien = m.yo ? T("sitio.gr.f.yo") : nombre;
+  const altFoto = m.yo ? T("sitio.chat.foto_mia") : T("sitio.chat.foto_de", { nombre });
   return DS.burbujaChat({
     yo: m.yo, borrado: m.borrado, textoBorrado: T("sitio.chat.borrado"), nombre, foto: m.autor && m.autor.foto,
     iniciales: chatIniciales(nombre), color: m.autor ? m.autor.id : 0, mostrarAutor: !mismo, texto: m.texto || "",
-    menciones: m.menciones || null, imagen: m.foto || null, altImagen: T("sitio.chat.foto_de", { nombre: quien }),
+    menciones: m.menciones || null, imagen: m.foto || null, altImagen: altFoto,
     hora: chatHora(chatFecha(m.creado)), reacciones: m.reacciones || [],
-    etiquetaChip: (r) => T("sitio.chat.reaccion_aria", { emoji: r.emoji, n: r.n }), etiquetaMenu: T("sitio.chat.opciones", { nombre: quien }),
+    etiquetaChip: (r) => T("sitio.chat.reaccion_aria", { emoji: r.emoji, n: r.n }), etiquetaMenu: m.yo ? T("sitio.chat.opciones_mio") : T("sitio.chat.opciones", { nombre }),
     onChip: m.yo ? null : (emoji) => chatReaccionar(S, m, emoji), onMenu: () => chatMenu(S, m),
   });
 }

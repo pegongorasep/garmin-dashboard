@@ -385,6 +385,7 @@ function grupoTarjetaMiembro(g, m) {
   const racha = t.racha || 0;
   if (racha > 0) detalle.push(h("p", {}, `🔥 ${Tn("sitio.gr.racha", racha)}`));
   if (t.ultima) detalle.push(h("p", {}, T("sitio.gr.ultima", { fecha: fechaCorta(t.ultima) })));
+  const enlacePersona = personaEnlace(m.usuario_id, m.nombre, m.yo);
   const iniciales = m.nombre.split(/\s+/).filter(Boolean).slice(0, 2).map((x) => x[0].toUpperCase()).join("") || "?";
   return DS.tarjetaMiembro({ nombre: m.nombre, foto: m.foto, iniciales, color: m.usuario_id, insignias: ins,
     pct: !pausa && t.progreso && t.progreso.total ? t.progreso.pct : null,
@@ -394,7 +395,7 @@ function grupoTarjetaMiembro(g, m) {
     dias: t.dias || [], etiquetaDias: T("sitio.gr.dias_aria", { n: t.dias_n || 0 }),
     inicialesDias: T("sitio.gr.dias_ini").split(" "), hoyDia: (t.cal || []).findIndex((c) => c.hoy),
     semana, calendario: cal,
-    detalle: [...detalle, personaEnlace(m.usuario_id, m.nombre)], alPersona: () => { location.hash = `#juntos/persona/${m.usuario_id}`; },
+    detalle: [...detalle, enlacePersona], alPersona: () => { location.hash = `#juntos/persona/${m.usuario_id}`; },
     abierto: !!grupoAbiertos()[clave], etiquetaAbrir: T("sitio.gr.detalle", { nombre: m.nombre }),
     onAlternar: (on) => grupoGuardarAbierto(clave, on) });
 }

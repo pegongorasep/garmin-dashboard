@@ -64,7 +64,7 @@ function feedFila(it, aviso, conPerfil = true) {
   const fila = h("div", { class: "reacciones" });
   let articulo = null;
   const panel = feedComentarios(it, () => repintar());
-  const botonCom = () => DS.botonComentarios({ n: it.comentarios || 0, etiqueta: T("sitio.gr.f.com_n", { n: it.comentarios || 0, tipo: it.tipo, nombre }),
+  const botonCom = () => DS.botonComentarios({ n: it.comentarios || 0, etiqueta: T(it.mia ? "sitio.gr.f.com_n_mio" : "sitio.gr.f.com_n", { n: it.comentarios || 0, tipo: it.tipo, nombre }),
     onclick: () => { const cab = articulo.querySelector(".act-cab"); if (cab.getAttribute("aria-expanded") !== "true") cab.click(); articulo.querySelector(".coments-caja").focus(); } });
   const repintar = (nuevo) => {
     fila.replaceChildren(...[...feedCache.emojis.filter((e) => it.reacciones[e]).map((e) => {
@@ -89,8 +89,8 @@ function feedFila(it, aviso, conPerfil = true) {
   const resumen = [it.manual && !it.desde_app ? T("sitio.dia.a_mano") : null, it.km != null ? T("sitio.km_n", { n: fmt(it.km, 1) }) : null, it.minutos ? T("sitio.min_n", { n: fmt(it.minutos, 0) }) : null].filter(Boolean).join(" · ");
   articulo = DS.filaActividad({ nombre, foto: it.foto, iniciales, color: it.usuario_id, cuando: feedCuando(it.fecha), emoji: it.emoji, tipo: it.tipo, resumen,
     esfuerzo: textoEsfuerzo(it), sesion: it.sesion ? T("sitio.gr.f.sesion", { sesion: it.sesion.nombre, n: it.sesion.n }) : null,
-    detalle: [...feedDetalle(it), conPerfil ? personaEnlace(it.usuario_id, it.mia ? T("sitio.gr.f.yo") : it.nombre) : null].filter(Boolean),
-    alPersona: conPerfil ? () => { location.hash = `#juntos/persona/${it.usuario_id}`; } : null, reacciones: fila, comentarios: panel, abierto: feedAbiertas.has(it.clave), etiquetaAbrir: T("sitio.gr.f.ver", { tipo: it.tipo, nombre }),
+    detalle: [...feedDetalle(it), conPerfil ? personaEnlace(it.usuario_id, it.nombre, it.mia) : null].filter(Boolean),
+    alPersona: conPerfil ? () => { location.hash = `#juntos/persona/${it.usuario_id}`; } : null, reacciones: fila, comentarios: panel, abierto: feedAbiertas.has(it.clave), etiquetaAbrir: T(it.mia ? "sitio.gr.f.ver_mio" : "sitio.gr.f.ver", { tipo: it.tipo, nombre }),
     onAlternar: (on) => { if (on) { feedAbiertas.add(it.clave); panel.cargar(); } else feedAbiertas.delete(it.clave); } });
   if (feedAbiertas.has(it.clave)) panel.cargar();
   return articulo;
@@ -98,7 +98,8 @@ function feedFila(it, aviso, conPerfil = true) {
 
 // ---- Perfil de una persona dentro de Juntos (#juntos/persona/<id>): todo lo arma /api/juntos/persona/<id>; aquí solo se pinta ----
 let personaVolver = "#juntos";
-const personaEnlace = (id, nombre) => h("a", { class: "pers-ver", href: `#juntos/persona/${id}` }, T("sitio.gr.p.ver", { nombre }));
+const personaEnlace = (id, nombre, mia = false) =>
+  h("a", { class: "pers-ver", href: `#juntos/persona/${id}` }, mia ? T("sitio.gr.corr_ver_mio") : T("sitio.gr.p.ver", { nombre }));
 const personaIniciales = (n) => n.split(/\s+/).filter(Boolean).slice(0, 2).map((x) => x[0].toUpperCase()).join("") || "?";
 const personaLista = (partes) => (partes.length < 2 ? partes.join("") : `${partes.slice(0, -1).join(", ")} ${T("sitio.gr.p.y")} ${partes[partes.length - 1]}`);
 

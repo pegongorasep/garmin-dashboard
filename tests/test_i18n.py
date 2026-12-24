@@ -213,6 +213,7 @@ def test_english_leftovers_are_gone():
     """Simulation: «See You's profile», a Garmin-only line shown to everyone, and Chichén Itzá without its accents in English."""
     from dashboard import i18n
     en, es = i18n.cargar("en"), i18n.cargar("es")
-    assert en["sitio.gr.p.ver_mia"] == "See your profile" and en["sitio.gr.corr_ver_mia"] == "See your profile"
+    assert en["sitio.gr.corr_ver_mio"] == "See your profile" and "sitio.gr.p.ver_mia" not in en and "sitio.gr.corr_ver_mia" not in en
+    assert "'s" not in en["sitio.gr.f.ver_mio"] and "'s" not in en["sitio.gr.f.com_n_mio"] and "'s" not in en["sitio.chat.opciones_mio"]
     assert "Garmin" not in es["sitio.sin_tramos"] and "Garmin" not in en["sitio.sin_tramos"]
     assert not any("Chichen Itza" in v for v in en.values())
