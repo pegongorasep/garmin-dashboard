@@ -560,3 +560,17 @@ def test_leaving_a_group_asks_for_confirmation(web_ctx):
     html = a.get(f"/grupos/{gid}").text
     assert f'action="/grupos/{gid}/salir" data-confirmar="' in html
     assert "/estaticos/confirmar.js" in html
+
+
+def test_member_with_a_paused_plan_reads_plan_en_pausa_not_sin_plan(web_ctx):
+    """Simulation 2: a paused plan (sick or hurt) showed «Sin plan todavía» in the group member list."""
+    from ayudas import listo
+    from web import grupos_resumen
+    uid, cl = listo(web_ctx)
+    cl.post("/plan/enfermedad", data={"csrf": __import__("re").search(r'name="csrf" value="([^"]+)"', cl.get("/plan/acciones").text).group(1),
+                                      "tipo": "lesion", "desde": "2026-11-20"})
+    with web_ctx.sesiones() as db:
+        u = db.get(Usuario, uid)
+        m = MiembroGrupo(grupo_id=0, usuario_id=uid, rol="miembro", pausado=False)
+        c = grupos_resumen.tarjetas(db, [(m, u)])[uid]
+    assert c["estado"] == "plan_pausa"

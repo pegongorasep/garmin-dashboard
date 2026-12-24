@@ -89,6 +89,8 @@ def _tarjeta_cruda(db: Session, usuario: Usuario, miembro: MiembroGrupo, listos:
     if (not actual or not actual.get("plan")) and inicio_plan > hoy:   # confirmed, but it starts next Monday: not «sin plan»
         return {**base, "estado": "empieza", "empieza": inicio_plan}, {}
     if not actual or not actual.get("plan"):
+        if ((data.get("hoy") or {}).get("tarjeta") or {}).get("tipo") == "pausa":   # sick, hurt or away: the plan waits, it is not missing
+            return {**base, "estado": "plan_pausa"}, {}
         return sin_plan, {}
     dias = ["hecha" if d.get("corrida") else "futuro" if d["fecha"] > hoy else "libre" for d in actual["dias"]]
     carreras = [e for e in (data.get("plan") or {}).get("eventos", []) if e["tipo"] == "carrera" and e["desde"] >= hoy]

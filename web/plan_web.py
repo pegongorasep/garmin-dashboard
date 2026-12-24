@@ -62,7 +62,9 @@ def pagina(request, usuario, db, atleta_id, status=200, **extra):
     if crudo is None:
         return RedirectResponse("/bienvenida", 303)
     hoy = hora.hoy_de(request.app.state.reloj, crudo)
-    ctx = {**aw.contexto_ajustes(db, atleta, usuario, crudo), **contexto(db, atleta, crudo, hoy, request.state.idioma), **extra}
+    tipo_pref = request.query_params.get("tipo", "")   # a pain link opens the sick/hurt form with its type already chosen
+    ctx = {**aw.contexto_ajustes(db, atleta, usuario, crudo), **contexto(db, atleta, crudo, hoy, request.state.idioma),
+           "tipo_pref": tipo_pref if tipo_pref in TIPOS_EVENTO else "", **extra}
     return render(request, "plan.html", status=status, ok=request.query_params.get("ok"),
                   admin=es_admin(usuario, request.app.state.settings),   # lo del reloj es de quien mira, no del atleta
                   fecha=lambda iso: fecha_larga(iso, request.state.idioma), **ctx)

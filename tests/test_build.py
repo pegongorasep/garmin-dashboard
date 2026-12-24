@@ -1362,3 +1362,12 @@ def test_week_summary_has_walk_minutes_and_the_profile_uses_them_when_there_are_
     actual = out["semanas_hoy"][out["semana_hoy_idx"]]
     assert actual["stats"]["corridas"] == 0 and actual["stats"]["minutos_todo"] == 80
     assert semana_plan.semana_vs_plan(actual, False)["minutos"] == 80
+
+
+def test_run_logged_in_a_paused_week_is_labelled_en_pausa_not_extra():
+    """Simulation 2: a run during a paused week (sick or hurt) showed as «Extra»."""
+    data = fixture()
+    data["activities"] = [_act(10, "2026-11-03", "running")]
+    cfg = {**CONFIG_FIXTURE, "plan_start": "2026-11-02", "pausas": ["2026-11-02"]}
+    s = _semana(data, date(2026, 11, 8), date(2026, 11, 2), cfg)
+    assert s["dias"][1]["corrida"]["sesion_nombre"] == "En pausa"

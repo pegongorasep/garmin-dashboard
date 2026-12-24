@@ -73,9 +73,17 @@
 <dialog class="dialogo dialogo-pagina" id="enfermo" aria-labelledby="enfermo-t">
   <div class="dl-cab"><h2 class="dl-t" id="enfermo-t">{{ t("plan.enfermo_t") }}</h2></div>
   <div class="dl-cuerpo">
+  {% for e in cfg.eventos if e.tipo in ("enfermedad", "lesion") and not e.hasta %}
+    <div class="pila">
+      <p><strong>{{ t('plan.ev_' ~ e.tipo) }}</strong> · {{ t("plan.desde") }} {{ fecha(e.desde) }} · {{ t("plan.sigue") }}</p>
+      <form method="post" action="{{ pref }}/plan/evento/{{ e.id }}/cerrar"><input type="hidden" name="csrf" value="{{ csrf }}">
+        {{ boton(t("plan.ya_bien"), tipo="submit") }}</form>
+    </div>
+    <hr>
+  {% endfor %}
   <form class="pila" method="post" action="{{ pref }}/plan/enfermedad">
       <input type="hidden" name="csrf" value="{{ csrf }}">
-      {{ seleccion(t("plan.que_paso"), "tipo", [("enfermedad", t("plan.ev_enfermedad")), ("lesion", t("plan.ev_lesion"))]) }}
+      {{ seleccion(t("plan.que_paso"), "tipo", [("", t("plan.elige")), ("enfermedad", t("plan.ev_enfermedad")), ("lesion", t("plan.ev_lesion"))], valor=tipo_pref) }}
       {{ campo(t("plan.desde"), "desde", tipo="date", valor=hoy) }}
       <p class="pag-s">{{ t("plan.enfermo_carrera", fecha=carrera_fecha) if carrera_fecha else t("plan.enfermo_n") }} <a class="liga" href="{{ porque_dolor }}">{{ t("sitio.porque") }}</a></p>
       <div class="acciones">{{ boton(t("plan.pausar"), tipo="submit") }} <button class="boton sec" type="button" data-cierra>{{ t("comun.cancelar") }}</button></div>

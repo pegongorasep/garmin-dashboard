@@ -30,6 +30,7 @@
     </div>
     {% if c.estado == "pausa" %}<p class="pag-s">{{ t("grupos.pausado") }}</p>
     {% elif c.estado == "empieza" %}<p class="pag-s">{{ t("grupos.empieza", fecha=c.empieza) }}</p>
+    {% elif c.estado == "plan_pausa" %}<p class="pag-s">{{ t("grupos.plan_pausa") }}</p>
     {% elif c.estado == "sin_plan" %}<p class="pag-s">{{ t("grupos.sin_plan") }}</p>
     {% elif c.estado == "libre" %}
     <p class="pag-s">{{ tn("grupos.libre", c.libre.actividades, min=c.libre.minutos) }}</p>

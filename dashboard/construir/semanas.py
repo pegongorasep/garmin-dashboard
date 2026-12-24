@@ -197,7 +197,8 @@ def dia_de_semana(d: date, hoy: date, runs: list, sesiones: list, data: dict, co
         a = max(del_dia, key=lambda a: a["duration"])
         e = next((e for e in sesiones if e["fecha"] == d.isoformat() and e["minutos"] == a["duration"] / 60), None)
         carrera = mt_comun.carrera_de(a)
-        nombre = e["name"] if e else tt("motor.carrera") if carrera else tt("motor.extra")   # la carrera objetivo nunca es «Extra»
+        pausada = bool(config.get("plan_start")) and mt_semana.en_pausa(d, config)   # a run during a paused week is not an «extra» session
+        nombre = e["name"] if e else tt("motor.carrera") if carrera else tt("motor.en_pausa") if pausada else tt("motor.extra")   # la carrera objetivo nunca es «Extra»
         corrida = {"minutos": r1(a["duration"] / 60), "sesion_nombre": nombre,
                    "estado": e["estado"] if e else ("hecha" if carrera else "extra"), "carrera": carrera}
         corrida["icono"] = "medalla" if corrida["carrera"] else "correr"

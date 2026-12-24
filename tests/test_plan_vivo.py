@@ -491,3 +491,18 @@ def test_repetir_semanas_no_promete_una_propuesta_que_no_muestra(web_ctx):
     uid, cl = listo(web_ctx)
     html = cl.get("/plan/acciones").text
     assert "Ver la propuesta" not in html and "Ir a mi plan" in html and "Repetir semanas" in html
+
+
+def test_sick_or_hurt_screen_leads_with_ya_estoy_bien_when_a_pause_is_open_and_has_no_default_type(web_ctx):
+    """Simulation 2: people looked for «Ya estoy bien» under «Estoy enfermo o lastimado» and found a form defaulting to Enfermedad."""
+    import re
+    uid, cl = listo(web_ctx)
+    antes = cl.get("/plan/acciones").text
+    dialogo = lambda t: re.search(r'<dialog[^>]*id="enfermo".*?</dialog>', t, re.S).group(0)   # noqa: E731
+    assert ">Ya estoy bien</button>" not in dialogo(antes)
+    assert '<option value="" selected>' in dialogo(antes)   # nothing chosen by default
+    assert '<option value="lesion" selected>' in dialogo(cl.get("/plan/acciones?tipo=lesion").text)   # from a pain link
+    cl.post("/plan/enfermedad", data={"csrf": tok(cl), "tipo": "lesion", "desde": "2026-11-25"})
+    d = dialogo(cl.get("/plan/acciones").text)
+    assert d.index(">Ya estoy bien</button>") < d.index("Pausar mi plan")
+    assert cl.post("/plan/enfermedad", data={"csrf": tok(cl), "tipo": "", "desde": "2026-11-26"}).status_code == 400   # needs a choice
