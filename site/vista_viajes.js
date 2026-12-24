@@ -468,7 +468,7 @@ function sencilloInvalidar() {
 }
 
 /** One primary action per screen: the first filled button in the page is the primary one;
- *  any later one (the next first step, «Anotar caminata»...) is painted as a secondary button. */
+ *  any later one (the next first step, «Registrar caminata»...) is painted as a secondary button. */
 function sencilloUnaPrimaria(raiz) {
   const primarias = [...raiz.querySelectorAll(".boton")].filter((b) => !b.classList.contains("sec") && !b.classList.contains("texto"));
   for (const boton of primarias.slice(1)) {
@@ -536,7 +536,7 @@ function renderSencillo() {
   raiz.replaceChildren(...[
     ...partes.map((p) => p.arriba),
     ...arribaViajes(datos, inv),
-    // «Anotar caminata» is primary only if nothing above is (`sencilloUnaPrimaria` demotes it otherwise)
+    // «Registrar caminata» is primary only if nothing above is (`sencilloUnaPrimaria` demotes it otherwise)
     hayEntreno() ? null : DS.boton(T("sitio.sencillo.anotar"), { href: "/caminata/nueva", class: "boton grande ancha" }),
     ...(partes.length ? partes.map((p) => p.resto) : [vacio]),
     inv.abajo].filter(Boolean));

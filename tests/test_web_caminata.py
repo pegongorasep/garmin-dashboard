@@ -23,7 +23,7 @@ def filas(web_ctx, uid):
 def test_get_con_y_sin_sesion(web_ctx):
     uid, cl = listo(web_ctx)
     r = cl.get("/caminata/nueva")
-    assert r.status_code == 200 and "Anotar caminata" in r.text and 'max="2026-11-25"' in r.text and "data-un-envio" in r.text
+    assert r.status_code == 200 and "Registrar caminata" in r.text and 'max="2026-11-25"' in r.text and "data-un-envio" in r.text
     assert "Tu monito avanza en el mapa" in r.text and "Tu grupo verá" not in r.text
     with web_ctx.sesiones() as db:
         g = Grupo(nombre="G", creado_por=uid)
