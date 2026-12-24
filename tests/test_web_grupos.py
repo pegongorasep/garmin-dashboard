@@ -623,3 +623,19 @@ def test_group_page_member_names_open_their_profile(web_ctx):
     assert "2 de 6 personas" in page
     for uid in ids:
         assert f'href="/#juntos/persona/{uid}"' in page
+
+
+def test_removed_member_cannot_come_back_with_an_old_link(web_ctx):
+    a, b = sesion(web_ctx, "a@x.com"), sesion(web_ctx, "b@x.com")
+    gid = crear(a)
+    post(b, f"/grupos/unirse/{liga(a, gid)}")
+    own_link = liga(b, gid)   # any member can make one
+    with web_ctx.sesiones() as db:
+        ub = db.query(Usuario).filter_by(correo="b@x.com").one().id
+    assert post(a, f"/grupos/{gid}/quitar/{ub}").status_code == 303
+    post(b, f"/grupos/unirse/{own_link}")
+    assert b.get(f"/grupos/{gid}").status_code == 404
+    # The group can still invite: a fresh link works for someone else.
+    c = sesion(web_ctx, "c@x.com")
+    post(c, f"/grupos/unirse/{liga(a, gid)}")
+    assert c.get(f"/grupos/{gid}").status_code == 200

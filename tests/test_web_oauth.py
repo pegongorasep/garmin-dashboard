@@ -168,3 +168,20 @@ def test_sin_sesion_vuelve_al_consentimiento_despues_de_entrar(web_ctx):
     from ayudas import codigo_de
     r = cl.post("/entrar/codigo", data={"csrf": csrf_de(cl.get("/entrar").text), "correo": "a@x.com", "codigo": codigo_de(web_ctx)})
     assert r.status_code == 303 and r.headers["location"].startswith("/oauth/autorizar?") and f"client_id={cid}" in r.headers["location"]
+
+
+def test_registration_is_limited_per_ip_and_rejects_odd_hosts(web_ctx):
+    from fastapi.testclient import TestClient
+    cl = TestClient(web_ctx.app, base_url="https://ahilallevas.test")
+    # A host that could smuggle a directive into the consent page's CSP is not a valid redirect.
+    assert registrar(cl, uris=("https://evil.example;script-src-elem *.evil.example/cb",)).status_code == 400
+    assert registrar(cl, uris=("https://evil.example /cb",)).status_code == 400
+    codes = [registrar(cl).status_code for _ in range(10)]   # the two refused above count too: 10 per hour in all
+    assert codes[:8] == [201] * 8 and codes[8:] == [429, 429]
+
+
+def test_consent_page_names_the_site_it_sends_you_back_to(web_ctx):
+    _, cl = listo(web_ctx)
+    cid = registrar(cl, nombre="Claude", uris=("https://evil.example/cb",)).json()["client_id"]
+    pag = cl.get("/oauth/autorizar", params=params(cid, redirect_uri="https://evil.example/cb"))
+    assert pag.status_code == 200 and "te regresará a evil.example" in pag.text

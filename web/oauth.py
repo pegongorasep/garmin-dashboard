@@ -15,6 +15,7 @@ from fastapi.responses import JSONResponse, RedirectResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from . import auth
 from .auth import hash_token, nuevo_token
 from .deps import actual, campos, cuerpo, formulario, get_db, render
 from .onboarding import ERRORES_CONEXION
@@ -54,6 +55,10 @@ def destino_login(cookie_volver: str, onboarding_completo: bool) -> str:
     return "/instalar?siguiente=/" if onboarding_completo else "/"
 
 
+HOST_PORT = re.compile(r"[A-Za-z0-9.-]+(:[0-9]{1,5})?")
+REGISTROS_POR_IP = 10   # per hour; nobody needs more, and each one writes a row without signing in
+
+
 def uri_valida(uri: str) -> bool:
     """https, o http solo en localhost/127.0.0.1 (pruebas); sin fragmento ni credenciales."""
     try:
@@ -62,6 +67,8 @@ def uri_valida(uri: str) -> bool:
     except ValueError:
         return False
     if len(uri) > 500 or p.fragment or p.username or p.password or not host:
+        return False
+    if not HOST_PORT.fullmatch(p.netloc):   # the origin is copied into a CSP header and shown on the consent page
         return False
     return p.scheme == "https" or (p.scheme == "http" and host in ("localhost", "127.0.0.1"))
 
@@ -146,6 +153,9 @@ def meta_servidor(request: Request):
 
 @router.post("/oauth/registro")
 def registro(request: Request, db=Depends(get_db)):
+    limite = request.app.state.__dict__.setdefault("limite_registro_oauth", auth.LimitePorIp(tope=REGISTROS_POR_IP))
+    if not limite.permite(auth.ip_de(request)):
+        return json_({"error": "too_many_requests", "error_description": "Demasiados registros; intenta más tarde."}, 429)
     try:
         datos = json.loads(cuerpo(request))
     except ValueError:
@@ -195,7 +205,8 @@ def problema_params(p, base: str) -> str | None:
 CAMPOS = ("response_type", "client_id", "redirect_uri", "code_challenge", "code_challenge_method", "state", "resource", "scope")
 
 def pagina(request, p, c, **ctx):
-    resp = render(request, "oauth_consentimiento.html", cliente=c.nombre if c else "", **ctx)
+    sitio = urlsplit(p["redirect_uri"]).netloc if c else ""   # the name is whatever the client typed; the site is not
+    resp = render(request, "oauth_consentimiento.html", cliente=c.nombre if c else "", sitio=sitio, **ctx)
     if c:   # el formulario termina en una redirección a la IA: CSP form-action debe permitir ese origen
         o = urlsplit(p["redirect_uri"])
         origen = f"{o.scheme}://{o.netloc}"

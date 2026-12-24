@@ -134,6 +134,12 @@ def nueva_liga(db: Session, grupo_id: int, por: int) -> str:
     return token
 
 
+def anular_ligas(db: Session, grupo_id: int) -> None:
+    """Voids every pending link of the group. Used when someone is removed: otherwise any link still alive (one they
+    made themselves a minute ago included) lets them straight back in. The members left make a new one."""
+    db.execute(sa.delete(InvitacionGrupo).where(InvitacionGrupo.grupo_id == grupo_id))
+
+
 def liga_vigente(db: Session, token: str) -> InvitacionGrupo | None:
     inv = db.get(InvitacionGrupo, auth.hash_token(token))
     return inv if inv is not None and inv.expira > ahora() else None
@@ -553,6 +559,7 @@ def quitar(gid: int, uid: int, request: Request, form=Depends(formulario), usuar
     if p[0].creado_por == uid:
         return Response(status_code=403)   # the creator can't be removed
     _salir(db, gid, uid)
+    anular_ligas(db, gid)
     db.commit()
     return RedirectResponse(f"/grupos/{gid}", 303)
 

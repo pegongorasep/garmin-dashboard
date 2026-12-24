@@ -123,6 +123,7 @@ def sacar(rid: int, form=Depends(formulario), usuario=Depends(actual), db: Sessi
     if r.reportado_id is None or not re.fullmatch(r"[0-9]{1,9}", ident) or int(ident) not in {g["id"] for g in _grupos_de(db, r)}:
         raise HTTPException(404)
     grupos._salir(db, int(ident), r.reportado_id)
+    grupos.anular_ligas(db, int(ident))
     _cerrar(db, admin.id, "atendido", Reporte.id == r.id)
     db.commit()
     return RedirectResponse("/admin/reportes", 303)

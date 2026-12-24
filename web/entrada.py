@@ -66,6 +66,10 @@ def entrar(request: Request, form=Depends(formulario), db=Depends(get_db)):
 @router.post("/entrar/codigo")
 def entrar_codigo(request: Request, form=Depends(formulario), usuario=Depends(actual), db=Depends(get_db)):
     correo_in = str(form.get("correo", ""))
+    limite = request.app.state.__dict__.setdefault("limite_intentos_codigo_ip", auth.LimitePorIp(tope=auth.CODIGOS_POR_IP))
+    if not limite.permite(auth.ip_de(request)):
+        return render(request, "entrar.html", status=429, mensaje=request.state.t("entrar.mensaje_liga"),
+                      correo=auth.normalizar_correo(correo_in), error=request.state.t("entrar.muchos_intentos"))
     u = demo_mundo.gastar_codigo(db, request, correo_in, str(form.get("codigo", "")))
     if u is None:
         if usuario and _es_su_correo(db, usuario, correo_in):

@@ -20,6 +20,8 @@ DIAS_INVITACION = 14
 MIN_LIGA = 15
 DIAS_SESION = 60
 LIGAS_POR_HORA = 5
+CODIGOS_POR_DIA = 12   # codes one account can be sent in 24 h (each allows 5 guesses)
+CODIGOS_POR_IP = 30    # code checks per IP per hour
 MAX_CORREOS_EXTRA = 5   # extra (verified) emails per account, besides the main one
 MIN_CODIGO = 10
 INTENTOS_CODIGO = 5
@@ -262,6 +264,10 @@ def _crear_codigo(db: Session, secret_key: str, usuario: Usuario) -> str | None:
     pedidos = db.scalar(select(func.count()).select_from(CodigoLogin).where(
         CodigoLogin.usuario_id == usuario.id, CodigoLogin.creada > ahora() - timedelta(hours=1)))
     if pedidos >= LIGAS_POR_HORA:
+        return None
+    del_dia = db.scalar(select(func.count()).select_from(CodigoLogin).where(
+        CodigoLogin.usuario_id == usuario.id, CodigoLogin.creada > ahora() - timedelta(hours=24)))
+    if del_dia >= CODIGOS_POR_DIA:
         return None
     codigo = f"{secrets.randbelow(10**6):06d}"
     db.add(CodigoLogin(usuario_id=usuario.id, codigo_hash=_hash_codigo(secret_key, usuario.id, codigo),
