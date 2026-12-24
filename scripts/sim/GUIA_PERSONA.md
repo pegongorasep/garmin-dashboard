@@ -30,7 +30,13 @@ $T atras <tu>
 $T subir-foto <tu> t7 scripts/sim/foto_prueba.jpg     # en el chat, el id del «archivo»
 $T esperar <tu> 1500
 $T consola <tu>                      # errores de JS, peticiones fallidas (>= 400) y errores de consola desde la última vez
+$T portapapeles <tu>                 # el último texto que la página copió (p. ej. «Copiar invitación») o compartió: {texto, via, en}
+$T pegar <tu> "Para quién" # escribe ese texto en un campo (como `escribir`); sirve para «mandarlo» a otra persona o chat
 ```
+
+**Copiar y mandar:** el teléfono no muestra el portapapeles. Tras tocar un botón de copiar («Copiada ✓»), corre `portapapeles <tu>`: el `texto`
+es el enlace o mensaje copiado, y se lo pasas a la otra persona (o lo pegas en un campo con `pegar`). Si dice que el teléfono se abrió sin
+captura, haz `cerrar <tu>` y vuelve a `abrir <tu> <ruta>` (la sesión se conserva).
 
 Cada comando (menos `consola`) devuelve: `texto` (lo que se ve, en orden; los `[t3 botón "…"]` son cosas que se pueden tocar), `tocables`
 (la lista con su estado: desactivado, cubierto, marcado, abierto), si hay un `dialogo` abierto, el `scroll` y una **captura PNG**

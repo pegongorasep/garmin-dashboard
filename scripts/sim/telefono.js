@@ -1,7 +1,7 @@
 // One simulated phone per persona: a headless Chrome (390x844, scale 2, mobile, touch, es-MX, light) driven over the DevTools protocol.
 // Every command is a short CLI call that prints JSON:  node scripts/sim/telefono.js <command> <persona> [args]
 // The first call for a persona starts a small daemon (and its Chrome); later calls reuse it, so cookies and the page survive.
-// Commands: abrir ver tocar escribir tecla desplazar atras subir-foto esperar consola cerrar cerrar-todos
+// Commands: abrir ver tocar escribir tecla desplazar atras subir-foto esperar consola portapapeles pegar cerrar cerrar-todos
 const fs = require("fs");
 const path = require("path");
 const http = require("http");
@@ -18,12 +18,50 @@ const IDLE_QUIET_MS = 500;
 const IDLE_MAX_MS = 15000;
 const STUCK_REQUEST_MS = 8000;
 const SETTLE_MS = 900;   // number counters (km, percent) count up in JS for about a second
+const CLIPBOARD_BINDING = "__simClip";
+// Installed on every new document: records what the page copies or shares (a headless phone has no visible clipboard).
+const CLIPBOARD_HOOK = `(() => {
+  if (window.__simClipHook) { return; }
+  window.__simClipHook = true;
+  const record = (via, text) => {
+    const payload = JSON.stringify({ via, texto: String(text === undefined ? "" : text) });
+    try { window.${CLIPBOARD_BINDING}(payload); } catch (e) { /* no binding */ }
+  };
+  const selected = () => {
+    const el = document.activeElement;
+    const hasRange = el && typeof el.value === "string" && el.selectionEnd > el.selectionStart;
+    if (hasRange) {
+      return el.value.slice(el.selectionStart, el.selectionEnd);
+    }
+    return String(window.getSelection());
+  };
+  const clipboard = navigator.clipboard || {};
+  Object.defineProperty(navigator, "clipboard", { configurable: true, value: {
+    writeText: (text) => { record("navigator.clipboard.writeText", text); return Promise.resolve(); },
+    readText: () => Promise.resolve(window.__simLast || ""),
+    read: clipboard.read ? clipboard.read.bind(clipboard) : undefined,
+    write: clipboard.write ? clipboard.write.bind(clipboard) : undefined,
+  } });
+  const realExec = document.execCommand.bind(document);
+  document.execCommand = (name, ...rest) => {
+    const action = String(name).toLowerCase();
+    if (action === "copy" || action === "cut") { record("document.execCommand", selected()); }
+    return realExec(name, ...rest);
+  };
+  navigator.share = (data) => {
+    const parts = [data && data.title, data && data.text, data && data.url].filter(Boolean);
+    record("navigator.share", parts.join("\\n"));
+    return Promise.resolve();
+  };
+  navigator.canShare = () => true;
+})()`;
 const NODE_FLAGS = ["--experimental-websocket", "--no-warnings"];
 const HELP = "Uso: node --experimental-websocket scripts/sim/telefono.js <comando> <persona> [argumentos]\n" +
   "  abrir <persona> <url-o-ruta>      ver <persona> [--todo]      tocar <persona> <id|texto>\n" +
   "  escribir <persona> <id|etiqueta> <texto>      tecla <persona> Enter      desplazar <persona> arriba|abajo|<px>\n" +
   "  atras <persona>      subir-foto <persona> <id> <archivo>      esperar <persona> <ms>\n" +
-  "  consola <persona>      cerrar <persona>      cerrar-todos";
+  "  consola <persona>      portapapeles <persona>      pegar <persona> <id|etiqueta>\n" +
+  "  cerrar <persona>      cerrar-todos";
 
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -132,6 +170,15 @@ async function client(argv) {
     return closeOne(run, persona);
   }
   const info = await ensureDaemon(run, persona);
+  if (["portapapeles", "pegar"].includes(command) && !info.gancho) {
+    const note = (reopen) => `Este teléfono se abrió sin captura de portapapeles: ${reopen}.`;
+    const reopen = `cerrar ${persona}, luego abrir ${persona} <ruta> (la sesión y las cookies se conservan)`;
+    const saved = readJson(path.join(phoneDir(run, persona), "portapapeles.json"));
+    if (command === "portapapeles") {
+      return { ok: true, texto: saved ? saved.ultimo.texto : null, nota: note(reopen) };
+    }
+    return { ok: false, error: note(reopen) };
+  }
   return callDaemon(info, command, args);
 }
 
@@ -242,10 +289,32 @@ class Phone {
     await this.cdp.send("Emulation.setLocaleOverride", { locale: "es-MX" });
     await this.cdp.send("Emulation.setTimezoneOverride", { timezoneId: zone });
     await this.cdp.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] });
+    await this.installClipboardHook();
+  }
+
+  async installClipboardHook() {
+    try {
+      await this.cdp.send("Browser.grantPermissions", { permissions: ["clipboardReadWrite", "clipboardSanitizedWrite"] });
+    } catch (error) {
+      // Some Chrome builds refuse this over a page connection; the hook below resolves the promise anyway.
+    }
+    await this.cdp.send("Runtime.addBinding", { name: CLIPBOARD_BINDING });
+    await this.cdp.send("Page.addScriptToEvaluateOnNewDocument", { source: CLIPBOARD_HOOK });
+    await this.cdp.send("Runtime.evaluate", { expression: CLIPBOARD_HOOK });
+  }
+
+  recordClipboard(payload) {
+    const entry = { ...JSON.parse(payload), en: new Date().toISOString() };
+    const file = path.join(this.dir, "portapapeles.json");
+    const history = (readJson(file) || { historial: [] }).historial;
+    history.push(entry);
+    fs.writeFileSync(file, JSON.stringify({ ultimo: entry, historial: history.slice(-20) }, null, 1));
   }
 
   onEvent(method, params) {
-    if (method === "Network.requestWillBeSent") {
+    if (method === "Runtime.bindingCalled" && params.name === CLIPBOARD_BINDING) {
+      this.recordClipboard(params.payload);
+    } else if (method === "Network.requestWillBeSent") {
       this.inflight.set(params.requestId, { at: Date.now(), url: params.request.url, method: params.request.method, type: params.type });
     } else if (method === "Network.responseReceived") {
       this.onResponse(params);
@@ -485,6 +554,25 @@ class Phone {
     return { ...screen, escrito: { id: found.id, nombre: found.nombre, texto: text } };
   }
 
+  async cmdPortapapeles() {
+    const saved = readJson(path.join(this.dir, "portapapeles.json"));
+    if (!saved) {
+      return { ok: true, texto: null, nota: "Nada copiado todavía." };
+    }
+    return { ok: true, texto: saved.ultimo.texto, via: saved.ultimo.via, en: saved.ultimo.en, copiados: saved.historial.length };
+  }
+
+  async cmdPegar([query]) {
+    if (!query) {
+      throw new Error("Uso: pegar <persona> <id|etiqueta>");
+    }
+    const saved = readJson(path.join(this.dir, "portapapeles.json"));
+    if (!saved) {
+      return { ok: false, error: "No hay nada copiado todavía: toca primero un botón de copiar." };
+    }
+    return this.cmdEscribir([query, saved.ultimo.texto]);
+  }
+
   async setValueDirectly(id, text) {
     await this.evaluate(`(() => {
       const el = window.__simTargets[${JSON.stringify(id)}];
@@ -615,13 +703,14 @@ async function daemon(run, persona) {
     });
   });
   server.listen(0, "127.0.0.1", () => {
-    fs.writeFileSync(path.join(phone.dir, "daemon.json"), JSON.stringify({ pid: process.pid, port: server.address().port }));
+    fs.writeFileSync(path.join(phone.dir, "daemon.json"), JSON.stringify({ pid: process.pid, port: server.address().port, gancho: true }));
   });
 }
 
 const COMMANDS = {
   abrir: "cmdAbrir", ver: "cmdVer", tocar: "cmdTocar", escribir: "cmdEscribir", tecla: "cmdTecla", desplazar: "cmdDesplazar",
-  atras: "cmdAtras", "subir-foto": "cmdSubirFoto", esperar: "cmdEsperar", consola: "cmdConsola", cerrar: "cmdCerrar",
+  atras: "cmdAtras", "subir-foto": "cmdSubirFoto", esperar: "cmdEsperar", consola: "cmdConsola",
+  portapapeles: "cmdPortapapeles", pegar: "cmdPegar", cerrar: "cmdCerrar",
 };
 
 async function handle(phone, request) {

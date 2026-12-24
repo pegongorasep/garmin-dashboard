@@ -38,6 +38,11 @@ $T escribir ana "Código" 123456 ; $T tocar ana Entrar ; $T tocar ana "Sí, soy 
 # Tu perfil: Nombre, Apellido, bajar, aceptar el aviso de privacidad, «Continuar»; luego «Ahora no» en «Instala la app».
 ```
 
+Portapapeles: el teléfono no muestra lo copiado, así que cada página lleva un gancho (`navigator.clipboard.writeText`, `execCommand('copy')`,
+`navigator.share`) que lo guarda en `telefonos/<persona>/portapapeles.json`. `portapapeles <persona>` devuelve el último texto y
+`pegar <persona> <id|etiqueta>` lo escribe en un campo. Un teléfono abierto antes de esto no tiene el gancho (`daemon.json` sin `gancho`):
+`cerrar` + `abrir` lo arregla y conserva la sesión (el perfil de Chrome persiste).
+
 (Los pasos del registro los hace la propia persona: así también se prueba el registro. El director solo pasa el código.)
 Opcional, para que a esa persona le lleguen avisos push (se anotan en `push.log`, no salen de la compu):
 `.venv/bin/python scripts/sim/dia.py suscribir ana@sim.example` (después de que haya entrado una vez).
