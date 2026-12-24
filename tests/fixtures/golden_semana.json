@@ -572,9 +572,11 @@
      "km_caminatas": 0.0,
      "km_todo": 15.8,
      "min_camina": 10.0,
+     "min_caminatas": 0.0,
      "min_sin_desglose": 85.0,
      "min_trote": 20.0,
      "minutos": 115.0,
+     "minutos_todo": 115.0,
      "pct_trote": 66.7
     },
     "sugerencia": {
@@ -3660,9 +3662,11 @@
      "km_caminatas": 0.0,
      "km_todo": 15.5,
      "min_camina": 0,
+     "min_caminatas": 0.0,
      "min_sin_desglose": 115.0,
      "min_trote": 0,
      "minutos": 115.0,
+     "minutos_todo": 115.0,
      "pct_trote": null
     }
    },
@@ -4186,9 +4190,11 @@
      "km_caminatas": 0.0,
      "km_todo": 15.8,
      "min_camina": 10.0,
+     "min_caminatas": 0.0,
      "min_sin_desglose": 85.0,
      "min_trote": 20.0,
      "minutos": 115.0,
+     "minutos_todo": 115.0,
      "pct_trote": 66.7
     }
    },
@@ -4610,9 +4616,11 @@
      "km_caminatas": 0.0,
      "km_todo": 8.4,
      "min_camina": 10.0,
+     "min_caminatas": 0.0,
      "min_sin_desglose": 28.0,
      "min_trote": 20.0,
      "minutos": 58.0,
+     "minutos_todo": 58.0,
      "pct_trote": 66.7
     }
    }
@@ -7657,9 +7665,11 @@
      "km_caminatas": 0.0,
      "km_todo": 8.4,
      "min_camina": 10.0,
+     "min_caminatas": 0.0,
      "min_sin_desglose": 28.0,
      "min_trote": 20.0,
      "minutos": 58.0,
+     "minutos_todo": 58.0,
      "pct_trote": 66.7
     },
     "sugerencia": null
@@ -11642,9 +11652,11 @@
      "km_caminatas": 0.0,
      "km_todo": 15.5,
      "min_camina": 0,
+     "min_caminatas": 0.0,
      "min_sin_desglose": 115.0,
      "min_trote": 0,
      "minutos": 115.0,
+     "minutos_todo": 115.0,
      "pct_trote": null
     }
    },
@@ -12168,9 +12180,11 @@
      "km_caminatas": 0.0,
      "km_todo": 15.8,
      "min_camina": 10.0,
+     "min_caminatas": 0.0,
      "min_sin_desglose": 85.0,
      "min_trote": 20.0,
      "minutos": 115.0,
+     "minutos_todo": 115.0,
      "pct_trote": 66.7
     }
    },
@@ -12345,7 +12359,7 @@
        "estado": "extra",
        "icono": "correr",
        "minutos": 30.0,
-       "sesion_nombre": "Extra"
+       "sesion_nombre": "En pausa"
       },
       "corridas_n": 1,
       "dia_semana": "mar",
@@ -12414,7 +12428,7 @@
        "estado": "extra",
        "icono": "correr",
        "minutos": 28.0,
-       "sesion_nombre": "Extra"
+       "sesion_nombre": "En pausa"
       },
       "corridas_n": 1,
       "dia_semana": "mié",
@@ -12534,9 +12548,11 @@
      "km_caminatas": 0.0,
      "km_todo": 8.4,
      "min_camina": 10.0,
+     "min_caminatas": 0.0,
      "min_sin_desglose": 28.0,
      "min_trote": 20.0,
      "minutos": 58.0,
+     "minutos_todo": 58.0,
      "pct_trote": 66.7
     }
    },
@@ -12680,9 +12696,11 @@
      "km_caminatas": 0.0,
      "km_todo": 0.0,
      "min_camina": 0,
+     "min_caminatas": 0.0,
      "min_sin_desglose": 0,
      "min_trote": 0,
      "minutos": 0,
+     "minutos_todo": 0.0,
      "pct_trote": null
     }
    },
@@ -12825,9 +12843,11 @@
      "km_caminatas": 0.0,
      "km_todo": 0.0,
      "min_camina": 0,
+     "min_caminatas": 0.0,
      "min_sin_desglose": 0,
      "min_trote": 0,
      "minutos": 0,
+     "minutos_todo": 0.0,
      "pct_trote": null
     }
    }
@@ -13949,9 +13969,11 @@
      "km_caminatas": 0.0,
      "km_todo": 15.8,
      "min_camina": 10.0,
+     "min_caminatas": 0.0,
      "min_sin_desglose": 85.0,
      "min_trote": 20.0,
      "minutos": 115.0,
+     "minutos_todo": 115.0,
      "pct_trote": 66.7
     },
     "sugerencia": {
@@ -14054,12 +14076,14 @@
    },
    "titular": "Hoy toca: Larga · Z2 · 50 min",
    "tu_semana": {
+    "carrera": null,
     "corridas": 2,
     "desde": "2026-11-08T18:00",
     "destacado": {
      "km": 4.5,
      "tipo": "larga"
     },
+    "dias_activos": 3,
     "fin": "2026-11-08",
     "inicio": "2026-11-02",
     "km": 8.4,
@@ -16904,9 +16928,11 @@
      "km_caminatas": 0.0,
      "km_todo": 15.5,
      "min_camina": 0,
+     "min_caminatas": 0.0,
      "min_sin_desglose": 115.0,
      "min_trote": 0,
      "minutos": 115.0,
+     "minutos_todo": 115.0,
      "pct_trote": null
     }
    },
@@ -17430,9 +17456,11 @@
      "km_caminatas": 0.0,
      "km_todo": 15.8,
      "min_camina": 10.0,
+     "min_caminatas": 0.0,
      "min_sin_desglose": 85.0,
      "min_trote": 20.0,
      "minutos": 115.0,
+     "minutos_todo": 115.0,
      "pct_trote": 66.7
     }
    },
@@ -17854,9 +17882,11 @@
      "km_caminatas": 0.0,
      "km_todo": 8.4,
      "min_camina": 10.0,
+     "min_caminatas": 0.0,
      "min_sin_desglose": 28.0,
      "min_trote": 20.0,
      "minutos": 58.0,
+     "minutos_todo": 58.0,
      "pct_trote": 66.7
     }
    }
@@ -18961,6 +18991,7 @@
    },
    "semana_pasada": {
     "aviso_carga": null,
+    "faltaron": "Faltó: la larga",
     "fin": "2026-11-08",
     "inicio": "2026-11-02",
     "intensidad": {
@@ -18987,9 +19018,11 @@
      "km_caminatas": 0.0,
      "km_todo": 8.4,
      "min_camina": 10.0,
+     "min_caminatas": 0.0,
      "min_sin_desglose": 28.0,
      "min_trote": 20.0,
      "minutos": 58.0,
+     "minutos_todo": 58.0,
      "pct_trote": 66.7
     },
     "sugerencia": null
@@ -19015,12 +19048,15 @@
    },
    "titular": null,
    "tu_semana": {
+    "carrera": null,
     "corridas": 2,
     "desde": "2026-11-09T00:00",
     "destacado": {
      "km": 4.5,
      "tipo": "larga"
     },
+    "dias_activos": 3,
+    "faltaron": "Faltó: la larga",
     "fin": "2026-11-08",
     "inicio": "2026-11-02",
     "km": 8.4,
@@ -21787,9 +21823,11 @@
      "km_caminatas": 0.0,
      "km_todo": 15.5,
      "min_camina": 0,
+     "min_caminatas": 0.0,
      "min_sin_desglose": 115.0,
      "min_trote": 0,
      "minutos": 115.0,
+     "minutos_todo": 115.0,
      "pct_trote": null
     }
    },
@@ -22313,9 +22351,11 @@
      "km_caminatas": 0.0,
      "km_todo": 15.8,
      "min_camina": 10.0,
+     "min_caminatas": 0.0,
      "min_sin_desglose": 85.0,
      "min_trote": 20.0,
      "minutos": 115.0,
+     "minutos_todo": 115.0,
      "pct_trote": 66.7
     }
    },
@@ -22629,6 +22669,7 @@
     "kind": "carga",
     "n": 2,
     "plan": {
+     "faltaron": "Faltó: la larga",
      "hechas": 2,
      "incompletas": 0,
      "min_pct": 58,
@@ -22736,9 +22777,11 @@
      "km_caminatas": 0.0,
      "km_todo": 8.4,
      "min_camina": 10.0,
+     "min_caminatas": 0.0,
      "min_sin_desglose": 28.0,
      "min_trote": 20.0,
      "minutos": 58.0,
+     "minutos_todo": 58.0,
      "pct_trote": 66.7
     }
    },
@@ -22843,9 +22886,11 @@
      "km_caminatas": 0.0,
      "km_todo": 0.0,
      "min_camina": 0,
+     "min_caminatas": 0.0,
      "min_sin_desglose": 0,
      "min_trote": 0,
      "minutos": 0,
+     "minutos_todo": 0.0,
      "pct_trote": null
     }
    }
@@ -23999,9 +24044,11 @@
      "km_caminatas": 0.0,
      "km_todo": 15.8,
      "min_camina": 10.0,
+     "min_caminatas": 0.0,
      "min_sin_desglose": 85.0,
      "min_trote": 20.0,
      "minutos": 115.0,
+     "minutos_todo": 115.0,
      "pct_trote": 66.7
     },
     "sugerencia": {
@@ -26861,9 +26908,11 @@
      "km_caminatas": 0.0,
      "km_todo": 15.5,
      "min_camina": 0,
+     "min_caminatas": 0.0,
      "min_sin_desglose": 115.0,
      "min_trote": 0,
      "minutos": 115.0,
+     "minutos_todo": 115.0,
      "pct_trote": null
     }
    },
@@ -27387,9 +27436,11 @@
      "km_caminatas": 0.0,
      "km_todo": 15.8,
      "min_camina": 10.0,
+     "min_caminatas": 0.0,
      "min_sin_desglose": 85.0,
      "min_trote": 20.0,
      "minutos": 115.0,
+     "minutos_todo": 115.0,
      "pct_trote": 66.7
     }
    },
@@ -27811,9 +27862,11 @@
      "km_caminatas": 0.0,
      "km_todo": 8.4,
      "min_camina": 10.0,
+     "min_caminatas": 0.0,
      "min_sin_desglose": 28.0,
      "min_trote": 20.0,
      "minutos": 58.0,
+     "minutos_todo": 58.0,
      "pct_trote": 66.7
     }
    }
@@ -32451,6 +32504,7 @@
     "kind": "carga",
     "n": 1,
     "plan": {
+     "faltaron": "Faltó: 2 fáciles",
      "hechas": 1,
      "incompletas": 0,
      "min_pct": 38,
@@ -32528,9 +32582,11 @@
      "km_caminatas": 0.0,
      "km_todo": 4.5,
      "min_camina": 10.0,
+     "min_caminatas": 0.0,
      "min_sin_desglose": 0,
      "min_trote": 20.0,
      "minutos": 30.0,
+     "minutos_todo": 30.0,
      "pct_trote": 66.7
     }
    },
@@ -32789,6 +32845,7 @@
     "kind": "carga",
     "n": 2,
     "plan": {
+     "faltaron": "Faltó: 1 fácil y la larga",
      "hechas": 1,
      "incompletas": 0,
      "min_pct": 30,
@@ -32866,9 +32923,11 @@
      "km_caminatas": 0.0,
      "km_todo": 4.5,
      "min_camina": 10.0,
+     "min_caminatas": 0.0,
      "min_sin_desglose": 0,
      "min_trote": 20.0,
      "minutos": 30.0,
+     "minutos_todo": 30.0,
      "pct_trote": 66.7
     }
    },
@@ -32974,9 +33033,11 @@
      "km_caminatas": 0.0,
      "km_todo": 0.0,
      "min_camina": 0,
+     "min_caminatas": 0.0,
      "min_sin_desglose": 0,
      "min_trote": 0,
      "minutos": 0,
+     "minutos_todo": 0.0,
      "pct_trote": null
     }
    },
@@ -33081,9 +33142,11 @@
      "km_caminatas": 0.0,
      "km_todo": 0.0,
      "min_camina": 0,
+     "min_caminatas": 0.0,
      "min_sin_desglose": 0,
      "min_trote": 0,
      "minutos": 0,
+     "minutos_todo": 0.0,
      "pct_trote": null
     }
    }
@@ -34192,6 +34255,7 @@
    },
    "semana_pasada": {
     "aviso_carga": null,
+    "faltaron": "Faltó: 2 fáciles",
     "fin": "2026-11-01",
     "inicio": "2026-10-26",
     "intensidad": {
@@ -34218,9 +34282,11 @@
      "km_caminatas": 0.0,
      "km_todo": 4.5,
      "min_camina": 10.0,
+     "min_caminatas": 0.0,
      "min_sin_desglose": 0,
      "min_trote": 20.0,
      "minutos": 30.0,
+     "minutos_todo": 30.0,
      "pct_trote": 66.7
     },
     "sugerencia": {
@@ -36647,6 +36713,7 @@
     "kind": "carga",
     "n": 1,
     "plan": {
+     "faltaron": "Faltó: 2 fáciles",
      "hechas": 1,
      "incompletas": 0,
      "min_pct": 38,
@@ -36724,9 +36791,11 @@
      "km_caminatas": 0.0,
      "km_todo": 4.5,
      "min_camina": 10.0,
+     "min_caminatas": 0.0,
      "min_sin_desglose": 0,
      "min_trote": 20.0,
      "minutos": 30.0,
+     "minutos_todo": 30.0,
      "pct_trote": 66.7
     }
    },
@@ -37063,9 +37132,11 @@
      "km_caminatas": 0.0,
      "km_todo": 4.5,
      "min_camina": 10.0,
+     "min_caminatas": 0.0,
      "min_sin_desglose": 0,
      "min_trote": 20.0,
      "minutos": 30.0,
+     "minutos_todo": 30.0,
      "pct_trote": 66.7
     }
    }

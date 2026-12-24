@@ -211,7 +211,10 @@ function tarjetaPlanTerminado(d) {
   if (t.tipo !== "plan_terminado") return null;
   const p = t.prueba;
   const c = DS.tarjeta({ titulo: T("sitio.fin.titulo"), clase: "ancha plan-fin" });
-  if (t.carrera) c.append(h("p", { class: "big" }, t.carrera.texto));
+  if (t.carrera) {   // the race line, then congratulation, pace and record (Python wrote them)
+    const detalles = [t.carrera.felicitacion, t.carrera.ritmo, t.carrera.record].filter(Boolean);
+    c.append(h("p", { class: "big" }, t.carrera.texto), ...detalles.map((texto) => h("p", { class: "nota" }, texto)));
+  }
   if (!p && t.con_prueba !== false) c.append(DS.estado("nd", "—", T("sitio.fin.falta"), T("sitio.estado.falta")));
   else if (p) {
     c.append(h("p", { class: "big" }, p.valor == null ? T("sitio.fin.sin_resultado", { p: nombrePrueba(p.tipo) }) : valorPrueba(p.tipo, p.valor)),

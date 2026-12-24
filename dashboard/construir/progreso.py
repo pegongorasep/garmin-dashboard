@@ -58,9 +58,25 @@ def resultado_plan(data: dict, config: dict, plan: dict) -> dict:
     con_prueba = any(s.get("tipo") == "prueba" for s in (semana or {}).get("sessions", []))
     carreras_ = [a for a in data["activities"] if mt_comun.carrera_de(a) and ini <= mt_comun.day_of(a) <= ini + timedelta(days=6)]
     a = max(carreras_, key=lambda x: x["duration"], default=None)
-    carrera = None if a is None else {"fecha": mt_comun.day_of(a).isoformat(), "texto": tt(
-        "motor.fin.carrera", tiempo=_tiempo(a["duration"]), km=f"{(a.get('distance') or 0) / 1000:.1f}".rstrip("0").rstrip(".") or "0")}
+    carrera = None if a is None else _cierre_carrera(a, data, config)
     return {"con_prueba": con_prueba, "carrera": carrera}
+
+
+def _cierre_carrera(a: dict, data: dict, config: dict) -> dict:
+    """The closing of a plan with a race: {fecha, texto «Tu carrera: 1:01:00 · 10 km», felicitacion, ritmo «6:06 por km», record? «Tu 10K más rápido»}.
+    `record` only when another stored run of the same standard distance exists and this race was faster than all of them (none is not a record)."""
+    km = (a.get("distance") or 0) / 1000
+    out = {"fecha": mt_comun.day_of(a).isoformat(), "texto": tt("motor.fin.carrera", tiempo=_tiempo(a["duration"]),
+           km=f"{km:.1f}".rstrip("0").rstrip(".") or "0"), "felicitacion": tt("motor.fin.felicitacion")}
+    if km > 0 and a["duration"] > 0:
+        out["ritmo"] = tt("motor.fin.ritmo", ritmo=mt_corridas._mmss(round(a["duration"] / km)))
+    marca = carreras.marca_de_distancia(km) if km > 0 else None
+    if marca:
+        otras = [b["duration"] for b in data["activities"] if b is not a and mt_comun.classify(b, config) == "run" and b.get("duration")
+                 and (b.get("distance") or 0) > 0 and carreras.marca_de_distancia(b["distance"] / 1000) == marca]
+        if otras and a["duration"] < min(otras):
+            out["record"] = tt("motor.fin.record", marca=tt(f"motor.marca.{marca}"))
+    return out
 
 
 def _tiempo(seg: float) -> str:

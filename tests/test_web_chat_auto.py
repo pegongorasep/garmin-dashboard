@@ -126,7 +126,7 @@ def test_celebraciones(m, monkeypatch):
             assert avisos.chat_celebraciones(db, req, db.get(Usuario, m.ids[quien]), date(2026, 11, 20)) == 3
         assert avisos.chat_celebraciones(db, req, db.get(Usuario, m.ids["Ana"]), date(2026, 11, 20)) == 0
     t = textos(m, "Carla")
-    assert t.count("Ana completó su semana del plan") == 1 and "Beto rompió un récord" in t and "Ana corrió su 10K en 58:00" in t and not any("carrera de 10.0" in x for x in t)
+    assert t.count("Ana completó su semana del plan") == 1 and "Beto rompió un récord" in t and "Ana corrió su carrera: 10 km en 58:00" in t and not any("carrera de 10.0" in x for x in t)
     assert not any("terminó su plan" in x for x in t)
 
 
@@ -145,4 +145,22 @@ def test_un_error_interno_no_tumba(m, monkeypatch):
 def test_carrera_without_a_standard_distance_keeps_the_km_text():
     from web import chat
     assert chat.texto_auto({"tipo": "carrera", "km": 7.3}, "es", "Ana") == "Ana corrió una carrera de 7.3 km"
-    assert chat.texto_auto({"tipo": "carrera", "km": 10.0, "marca": "10k", "tiempo_s": 3480}, "en", "Ana") == "Ana ran their 10K in 58:00"
+    assert chat.texto_auto({"tipo": "carrera", "km": 10.0, "marca": "10k", "tiempo_s": 3480}, "en", "Ana") == "Ana ran their race: 10 km in 58:00"
+    assert chat.texto_auto({"tipo": "carrera", "km": 10.02, "tiempo_s": 3660}, "es", "Daniela") == "Daniela corrió su carrera: 10 km en 1:01:00"
+
+
+def test_race_day_replaces_the_plain_run_line_of_that_run(m, monkeypatch):
+    """Simulation 2: the race day showed «corrió 10 km» AND the race line; only the race line stays."""
+    from datetime import date
+    camina(m, "Ana", 3)
+    with m.ctx.sesiones() as db:
+        ana = m.ids["Ana"]
+        for g in db.scalars(sa.select(ChatMensaje).where(ChatMensaje.autor_id == ana)).all():
+            g.dato = {**g.dato, "tipo": "corrida", "km": 10.0}
+        db.commit()
+    cel = [{"id": "carrera:2026-11-20:0", "tipo": "carrera", "fecha": "2026-11-20", "km": 10.0, "tiempo_s": 3660}]
+    monkeypatch.setattr(calculo, "calcular_base", lambda db, u, ahora=None, idioma=None: {"celebraciones": {"hoy": cel}})
+    with m.ctx.sesiones() as db:
+        avisos.chat_celebraciones(db, SimpleNamespace(app=m.ctx.app), db.get(Usuario, m.ids["Ana"]), date(2026, 11, 20))
+    t = textos(m, "Carla")
+    assert "Ana corrió su carrera: 10 km en 1:01:00" in t and not any("corrió 10" in x and "carrera" not in x for x in t)

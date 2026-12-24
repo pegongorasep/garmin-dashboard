@@ -11,7 +11,6 @@ from datetime import date, timedelta, timezone
 from sqlalchemy import delete, or_, select
 
 from dashboard import i18n
-from dashboard.metricas import carreras as mt_carreras
 
 from .atleta import crudo_de
 from .db import deshacer
@@ -295,15 +294,25 @@ def chat_celebraciones(db, request, u: Usuario, hoy: date) -> int:
             dato = {"tipo": tipo, "url": f"/#juntos/persona/{u.id}"}
             if tipo == "carrera":
                 dato["km"] = c.get("km")
-                marca = mt_carreras.marca_de_distancia(c["km"]) if isinstance(c.get("km"), (int, float)) else None
-                if marca and c.get("tiempo_s"):   # a standard race says its name and time: «Daniela corrió su 10K en 58:00»
-                    dato.update({"marca": marca, "tiempo_s": int(c["tiempo_s"])})
+                if c.get("tiempo_s"):   # the race says its distance and time: «Daniela corrió su carrera: 10 km en 1:01:00»
+                    dato["tiempo_s"] = int(c["tiempo_s"])
+                _quitar_linea_de_corrida(db, u.id, c.get("km"))   # the plain «corrió 10 km» line of the same run would repeat it
             n += chat.auto(db, u.id, None, dato, f"u{u.id}:{c['id']}")
         return n
     except Exception as e:   # noqa: BLE001
         log.warning("avisos: celebraciones del chat (%s)", type(e).__name__)
         deshacer(db, "")
         return 0
+
+
+def _quitar_linea_de_corrida(db, usuario_id: int, km) -> None:
+    """Takes off the person's plain run line («corrió 10 km») that the race line replaces: the latest one with the race's km (±0.15)."""
+    if not isinstance(km, (int, float)):
+        return
+    lineas = db.scalars(select(ChatMensaje).where(ChatMensaje.autor_id == usuario_id, ChatMensaje.clave.like(f"u{usuario_id}:a:%"))
+                        .order_by(ChatMensaje.id.desc()).limit(20)).all()
+    iguales = [m for m in lineas if (m.dato or {}).get("tipo") == "corrida" and abs(float((m.dato or {}).get("km") or 0) - km) <= 0.15]
+    _quitar_mensajes(db, iguales)
 
 
 def chat_actividades(db, u: Usuario, acts: list, hoy: date) -> int:

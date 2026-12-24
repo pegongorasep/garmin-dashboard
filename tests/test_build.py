@@ -1384,3 +1384,21 @@ def test_past_week_names_the_missed_sessions_and_the_summary_carries_it_with_the
     assert r["faltaron"] == s["plan"]["faltaron"]
     nota = next((x["nota"] for x in s["sesiones"] if x.get("nota")), None)
     assert r.get("nota") == nota
+
+
+def test_plan_terminado_con_carrera_felicita_dice_el_ritmo_y_si_fue_su_marca_mas_rapida():
+    """Simulation 2: the closing of a plan said only «Tu carrera: 1:01:00 · 10 km»."""
+    plan, cfg = _plan_corto()
+    plan["weeks"][-1]["sessions"] = [s for s in plan["weeks"][-1]["sessions"] if s.get("tipo") != "prueba"]
+    data = fixture()
+    data["activities"].append({"activityId": 950, "startTimeLocal": "2026-11-21 07:00:00", "duration": 3660.0,
+                               "eventType": {"typeKey": "race"}, "activityType": {"typeKey": "running"}, "distance": 10000.0})
+    t = build.build(data, plan, cfg, AHORA_FIN)["hoy"]["tarjeta"]
+    assert t["carrera"]["ritmo"] == "6:06 por km" and "Felicidades" in t["carrera"]["felicitacion"]
+    assert "record" not in t["carrera"]   # nothing slower or faster of the same distance to compare with
+    data["activities"].append({"activityId": 951, "startTimeLocal": "2026-10-01 07:00:00", "duration": 3900.0,
+                               "activityType": {"typeKey": "running"}, "distance": 10010.0})   # an older, slower 10K
+    t = build.build(data, plan, cfg, AHORA_FIN)["hoy"]["tarjeta"]
+    assert t["carrera"]["record"] == "Tu 10K más rápido"
+    data["activities"][-1]["duration"] = 3500.0   # an older, faster one: not a record
+    assert "record" not in build.build(data, plan, cfg, AHORA_FIN)["hoy"]["tarjeta"]["carrera"]

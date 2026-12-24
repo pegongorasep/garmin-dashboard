@@ -954,7 +954,7 @@ html:not(.js) dialog.dialogo-autorizar:not([open]) { display: none; }
 a.cb-auto:hover { background: var(--ring); color: var(--ink); }
 a.cb-auto:focus-visible, .cb-mas:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .cb { display: flex; align-items: flex-end; gap: var(--space-6); margin-top: var(--space-8); min-width: 0; }
-.cb.sigue { margin-top: var(--space-6); }   /* consecutivo del mismo autor: pegado al anterior */
+.cb.sigue { margin-top: var(--space-2); }   /* consecutivo del mismo autor: pegado al anterior */
 .cb.yo { justify-content: flex-end; }
 .cb-lado { flex: none; width: 28px; }
 .cb-lado .avatar.xs { width: 28px; height: 28px; font-size: 12px; }   /* el lugar de la foto existe aunque no se pinte (los consecutivos del mismo autor) */
