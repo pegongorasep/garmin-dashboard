@@ -707,15 +707,15 @@ def test_grupo_sin_ruta_nada_suma_aunque_entren_salgan_o_pausen(m):
     m.post("Ana", f"/grupos/{m.gid}/quitar/{m.ids['Carla']}")
     m.dia(23)
     m.corre("Beto", 23, 9.0)                       # el día en que escogen, antes de escoger
-    m.corre("Eli", 23, 5.0)
+    m.corre("Eli", 23, 5.0)                        # she joined while there was no route and has no tramo yet: today counts for her (T1)
     r = m.elegir("izamal").json()
-    assert r["estado"] == "en_camino" and r["km"] == 0 and {p["nombre"] for p in r["personas"]} == {"Ana P", "Beto P", "Eli P"}
+    assert r["estado"] == "en_camino" and r["km"] == 5.0 and {p["nombre"] for p in r["personas"]} == {"Ana P", "Beto P", "Eli P"}
     m.corre("Beto", 23, 2.0)                       # el mismo día, ya con ruta
-    assert m.ver().json()["km"] == 2.0
+    assert m.ver().json()["km"] == 7.0
     abandonar(m, "izamal")
     r = m.elegir("progreso").json()                # el mismo día: nada doble y sigue donde iba
     assert r["km"] == 10.0
-    assert {x["id"]: x for x in r["rutas"]}["izamal"]["avance_km"] == 2.0
+    assert {x["id"]: x for x in r["rutas"]}["izamal"]["avance_km"] == 7.0
     m.corre("Eli", 24, 4.0)
     assert m.ver().json()["km"] == 14.0
     with m.ctx.sesiones() as db:

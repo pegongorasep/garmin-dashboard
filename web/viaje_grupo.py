@@ -27,7 +27,7 @@ from . import grupos, hora, perfil, premios, tubo, vestuario, viaje_km, viaje_la
 from .deps import actual, formulario, get_db
 from .moderation.hidden import hidden_for
 from .modelos import Ajustes, Grupo, MiembroGrupo, Sello, Viaje, ViajeTramo
-from .viaje import SEMANAS_META, _lado, _t, filas_viaje, id_de_version, pasaporte, respuesta_viaje, textos_viaje, version_de, version_pedida
+from .viaje import SEMANAS_META, _lado, _num, _t, filas_viaje, id_de_version, pasaporte, respuesta_viaje, textos_viaje, version_de, version_pedida
 from .viaje_estado import (AUTO_AVISO_DIAS, AUTO_DIAS_GRUPO, auto_cambiable, marcar_nuevos, proxima_ruta, rutas_inscritas, sentido_de,
                            trae_de, vista_hoy)
 from .viaje_estado import viaje_de as viaje_personal
@@ -347,10 +347,15 @@ def elegir(db: Session, grupo_id: int, pais: str, ruta_id: str, hoy: date, senti
         db.flush()
         suyos = _hoys(db, activos, hoy, ahora)
         km_ruta = km_del_viaje(pais, ruta_id, len(miembros))   # fixed now: nobody joining or leaving moves it
-        db.add_all(ViajeTramo(viaje_id=viaje.id, ruta=ruta_id, usuario_id=u, desde=suyos[u], descuento_km=0.0, sentido=sentido, km_ruta=km_ruta)
-                   for u in activos)
+        inicios = _inicio_semana(db, miembros, activos, suyos)   # the first trip starts with what each one has done this week
+        nuevos = [ViajeTramo(viaje_id=viaje.id, ruta=ruta_id, usuario_id=u, desde=inicios[u], descuento_km=0.0, sentido=sentido, abierto=suyos[u],
+                             km_ruta=km_ruta) for u in activos]
+        db.add_all(nuevos)
         if not activos:
             db.add(_marca(viaje, ruta_id, hoy, sentido, km_ruta))
+        else:
+            acts = viaje_km.de_personas(db, activos, min(inicios.values()))
+            _topar_sobrantes(acts, [], nuevos, viaje_largo.ruta_en(pais, ruta_id, km_ruta, True) or ruta)
         db.flush()
         return
     d = _Datos(db, viaje, grupo_id)
@@ -373,7 +378,9 @@ def elegir(db: Session, grupo_id: int, pais: str, ruta_id: str, hoy: date, senti
     if not seguir and viaje.ruta is None and not viaje.abandonado:
         seguir = _tras_llegar(db, d, activos)
     suyos = _hoys(db, activos, hoy, ahora)
-    hechos = _km_de_hoy(db, {u: suyos[u] for u in activos if u not in seguir})
+    inicios = _inicio_semana(db, miembros, activos, suyos)
+    con_historia = {t.usuario_id for t in d.tramos}   # somebody with no tramo in this group's trips starts with this week; the rest as before
+    hechos = _km_de_hoy(db, {u: suyos[u] for u in activos if u not in seguir and u in con_historia})
     # the length of this trip: the one of the lap already in progress on this route (what was walked belongs to it) or, with none, km per person x
     # everybody in the group right now; either way fixed from here to the arrival
     cerrados = [t for t in _de_la_ruta(d.tramos, ruta_id, sentido) if t.cerrado]
@@ -383,11 +390,20 @@ def elegir(db: Session, grupo_id: int, pais: str, ruta_id: str, hoy: date, senti
     nuevos: list[ViajeTramo] = []
     for u in activos:
         ant = seguir.get(u)
-        desde, descuento, previo = v.siguiente_tramo(ant, suyos[u], hechos.get(u, 0.0), d.gastado(ant) if ant is not None else None)
+        if ant is None and u not in con_historia:
+            desde, descuento, previo = inicios[u], 0.0, None
+        else:
+            desde, descuento, previo = v.siguiente_tramo(ant, suyos[u], hechos.get(u, 0.0), d.gastado(ant) if ant is not None else None)
+            if ant is not None and ant.terminado:   # what is left after an arrival counts only from this week: older km are not carried in
+                viejo = v.eventos_netos(v.sin_previo(d.acts.get(u, []), desde, previo), desde, descuento)
+                descuento += sum(km for f, km in viejo if f < lunes(suyos[u]))
         nuevos.append(ViajeTramo(viaje_id=viaje.id, ruta=ruta_id, usuario_id=u, desde=desde, descuento_km=descuento, previo_km=previo,
                                  sentido=sentido, abierto=suyos[u], km_ruta=km_ruta))
     ruta_nueva = viaje_largo.ruta_en(pais, ruta_id, km_ruta, True) or ruta
-    _topar_sobrantes(d, nuevos, {u for u in activos if u in seguir}, ruta_nueva, sentido)
+    faltan = [t.usuario_id for t in nuevos if t.usuario_id not in d.acts]
+    if faltan:
+        d.acts.update(viaje_km.de_personas(db, faltan, min(t.desde for t in nuevos)))
+    _topar_sobrantes(d.acts, [t for t in _de_la_ruta(d.tramos, ruta_id, sentido) if t.cerrado], nuevos, ruta_nueva)
     db.add_all(nuevos)
     if not activos:
         db.add(_marca(viaje, ruta_id, hoy, sentido, km_ruta))
@@ -398,19 +414,33 @@ def elegir(db: Session, grupo_id: int, pais: str, ruta_id: str, hoy: date, senti
     revisar(db, grupo_id, hoy, commit=False)
 
 
-def _topar_sobrantes(d: "_Datos", nuevos: list[ViajeTramo], con_previo: set, ruta: dict, sentido: str) -> None:
-    """Caps the leftover km the new tramos carry in, as one group: the route is never completed by leftovers alone (`v.tope_sobrante`
-    with the group's total). Each member keeps its share of what fits (`traido_km`); the rest stays saved for the next route (`retenido_km`)."""
+def _inicio_semana(db: Session, miembros: list, activos: list[int], suyos: dict[int, date]) -> dict[int, date]:
+    """Where a trip that starts now begins counting for each active member who has nothing to inherit: Monday of this week in their own time
+    zone, but not before the day they joined the group (their local day) and never after their today. Docs/PLAN_NIVELES_RUTAS.md, T1."""
+    if not activos:
+        return {}
+    crudos = dict(db.execute(select(Ajustes.usuario_id, Ajustes.config).where(Ajustes.usuario_id.in_(activos))).all())
+    unidos = {u.id: m.unido for m, u in miembros}
+    salida = {}
+    for u in activos:
+        entro = hora.local(unidos[u], hora.zona_de(crudos.get(u))).date()
+        salida[u] = min(suyos[u], max(lunes(suyos[u]), entro))
+    return salida
+
+
+def _topar_sobrantes(acts: dict, cerrados: list[ViajeTramo], nuevos: list[ViajeTramo], ruta: dict) -> None:
+    """Caps the km the new tramos carry in (leftovers or this week's), as one group: the route is never completed by them alone
+    (`v.tope_sobrante` with the group's total). Each member keeps its share of what fits (`traido_km`); the rest stays saved for the next
+    route (`retenido_km`). `acts` = {user: activities}; `cerrados` = the closed tramos already on this route and direction."""
     sobrantes = {}
     for t in nuevos:
-        if t.usuario_id in con_previo:
-            sobra = v.km_tramo(v.sin_previo(d.acts.get(t.usuario_id, []), t.desde, t.previo_km), t.desde, t.descuento_km)
-            if sobra > 0:
-                sobrantes[id(t)] = (t, sobra)
+        sobra = v.km_tramo(v.sin_previo(acts.get(t.usuario_id, []), t.desde, t.previo_km), t.desde, t.descuento_km)
+        if sobra > 0:
+            sobrantes[id(t)] = (t, sobra)
     total = sum(s for _, s in sobrantes.values())
     if total <= 0:
         return
-    previos = sum(t.km_fijo or 0.0 for t in _de_la_ruta(d.tramos, ruta["id"], sentido) if t.cerrado)
+    previos = sum(t.km_fijo or 0.0 for t in cerrados)
     usado, _retenido = v.tope_sobrante(total, ruta["km"], previos)
     for t, sobra in sobrantes.values():
         t.traido_km = round(sobra * usado / total, 3)
@@ -869,6 +899,10 @@ def armar(db: Session, request: Request, usuario, grupo: Grupo, admin: bool, pai
     textos = textos_viaje(request, pais=pais, ruta=ruta, pv=pv, rv=rv, av=av, estado=estado, sentido=sentido, ritmo=ritmo_texto, siguiente=siguiente,
                           previa=previa, mirando=mirando, g=True, ritmo_llego=llego, ritmo_previa=llego,
                           ritmo_empezar=_t(request, "viaje.g_empezar_admin" if admin else "viaje.g_empezar_miembro"), cambio=cambio)
+    if estado == "en_camino":   # «The trip starts with 6.2 km»: only what came in when the lap began, and only its first days
+        trae_semana = sum(t.traido_km or 0.0 for t in tramos_ruta if t.abierto is not None and (hoy - t.abierto).days <= DIAS_INCLUYE)
+        if trae_semana >= 0.05:
+            textos["arranca"] = _t(request, "viaje.g_arranca", km=_num(round(trae_semana, 1)))
 
     def personas_de(r: dict, s: str, base: dict, propia: bool) -> dict:
         if propia:

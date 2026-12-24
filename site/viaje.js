@@ -612,7 +612,9 @@ const VIAJE = (() => {
     const est = ops.estado || (ops.estado = {});
     if (!est.nivel) est.nivel = "mapa";
     let enviando = false;
-    const aviso = h("p", { class: ops.mensaje ? "v-aviso v-ok" : "v-aviso", role: "alert" }, ops.mensaje || "");
+    const arranca = (d.textos && d.textos.arranca) || "";   // «The trip starts with 6.2 km»: decided in Python
+    const avisoTexto = ops.mensaje || arranca;
+    const aviso = h("p", { class: avisoTexto ? "v-aviso v-ok" : "v-aviso", role: "alert" }, avisoTexto);
 
     async function guardar(destino, campos, boton, enfocar) {
       if (enviando) return;
