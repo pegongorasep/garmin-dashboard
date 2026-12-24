@@ -142,6 +142,13 @@ def instalar_reloj(reloj: Reloj) -> None:
     if modelos.datetime is not SimDatetime:
         _ORIGINALES[(modelos, "datetime")] = modelos.datetime
     modelos.datetime = SimDatetime
+    # The engine's «today» (dashboard/build.py) and the web's computed views: without these the plan week, the profile
+    # and «this week» stay on the real date while the stored activities follow the sim clock.
+    for ruta in ("dashboard.build", "web.calculo"):
+        modulo = importlib.import_module(ruta)
+        if getattr(modulo, "datetime", None) is datetime:
+            _ORIGINALES[(modulo, "datetime")] = datetime
+            modulo.datetime = SimDatetime
     for nombre in ("feed", "onboarding", "ajustes_web", "persona", "fc_perfil", "inbody_fecha"):
         try:
             modulo = importlib.import_module(f"web.{nombre}")
