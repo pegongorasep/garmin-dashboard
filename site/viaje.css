@@ -255,6 +255,7 @@
 .v-yo-mas text { fill: var(--on-accent); font: 700 12px var(--font-sans); text-anchor: middle; pointer-events: none; }
 .v-yo-mas.v-pulso circle { animation: v-yo-pulso 1.2s ease-in-out 3; }
 @keyframes v-yo-pulso { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.45); } }
+@media (prefers-reduced-motion: reduce) { .v-yo-mas.v-pulso circle { animation: none; } }
 .v-yo { cursor: pointer; outline: none; }
 .v-yo:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 

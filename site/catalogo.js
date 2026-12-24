@@ -180,7 +180,8 @@ def("Contenedores", "Formulario", "DS.formulario()", "Grupos de campos con su t�
     botones: [DS.boton("Agregar carrera", { tipo: "submit" }), DS.boton("Cancelar", { variante: "sec", href: "#" })] }));
 
 // Controles
-def("Controles", "Botón", "DS.boton()", "Uno solo principal por pantalla. Peligro solo para borrar, y siempre con confirmación.",
+def("Controles", "Botón", "DS.boton()", "Uno solo principal por pantalla. Peligro solo para borrar, y siempre con confirmación. "
+  + "Al tocarlo se hunde y se oscurece apenas (estado presionado); deshabilitado no reacciona.",
   h("div", { class: "botones" }, DS.boton("Guardar"), DS.boton("Cancelar", { variante: "sec" }), DS.boton("Ver historial", { variante: "texto" })),
   h("div", { class: "botones" }, DS.boton("Borrar mi cuenta", { variante: "peligro" }), DS.boton("Guardar", { deshabilitado: true }), DS.boton("Guardando…", { cargando: true })),
   h("div", { class: "botones" }, DS.boton("Editar", { variante: "sec", ico: "editar" }), DS.boton("Deshacer", { variante: "sec", chico: true, ico: "deshacer" }),
@@ -244,6 +245,15 @@ def("Navegación", "Desplegable", "DS.desplegable()", "Abrir más detalle: fila 
   DS.tarjeta({}, h("p", { class: "b-t" }, DS.chip("HOY", "festejo"), "Z2 #2 · 30 min"),
     DS.desplegable({ titulo: "Ver pasos", liga: true }, h("p", { class: "mu" }, "5 min calentar · 20 min Z2 138–150 lpm · 5 min enfriar"))));
 
+def("Controles", "Tiempos y presionado", "--dur-rapido / --dur-normal / --dur-festejo, --ease-suave / --ease-rebote",
+  "Tres tiempos: rápido 120 ms (presionar), normal 220 ms (abrir, cerrar, girar una flecha, cambiar de pantalla) "
+  + "y festejo 500 ms. Dos curvas: salida suave y rebote leve. Todo lo que se toca se hunde (escala 0.97, y 0.985 "
+  + "en tarjetas y renglones) y se oscurece apenas con :active, sin cambiar tamaño, peso ni altura. "
+  + "Con movimiento reducido solo se oscurece.",
+  h("div", { class: "botones" },
+    DS.boton("Mantén presionado"),
+    DS.boton("Y este", { variante: "sec" }),
+    DS.botonIco("ayuda", "Ayuda")));
 def("Controles", "Botón que despliega acciones", "DS.botonDespliega()", "Un solo botón con varias acciones debajo (Plan: «Cambiar algo»). Lleva aria-expanded; Esc cierra y regresa al botón. Desplegar sí cambia la altura.",
   ...[false, true].map((abierto) => DS.botonDespliega({ texto: "Cambiar algo", abierto },
     DS.boton("Voy de viaje", { variante: "sec", href: "#" }), DS.boton("Agregar carrera", { variante: "sec", href: "#" }), DS.boton("Repetir semanas", { variante: "sec" }))));

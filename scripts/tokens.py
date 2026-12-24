@@ -40,7 +40,7 @@ def variables(t: dict, tema: str) -> dict:
 
 
 def generar(t: dict) -> str:
-    fijas = {x["name"]: x["value"] for g in ("spacing", "radius") for x in t[g]["tokens"]}
+    fijas = {x["name"]: x["value"] for g in ("spacing", "radius", "motion") for x in t.get(g, {}).get("tokens", [])}
     fijas.update({f"font-{k}": v for k, v in t["type"]["families"].items()})
     oscuro, claro = variables(t, "oscuro"), variables(t, "claro")
     solo_claro = {k: v for k, v in claro.items() if oscuro.get(k) != v}

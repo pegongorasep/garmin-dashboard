@@ -239,7 +239,7 @@ a.hoy-linea { color: var(--accent); }
 .zonas-fc { display: grid; gap: var(--space-8); }
 
 /* Primer inicio en Hoy: la tarjeta de las barras vive en una ranura que colapsa su altura cuando se despide (nada salta) */
-.pi-ranura { display: grid; grid-template-rows: 1fr; transition: grid-template-rows .3s ease, opacity .3s ease; }
+.pi-ranura { display: grid; grid-template-rows: 1fr; transition: grid-template-rows var(--dur-normal) var(--ease-suave), opacity var(--dur-normal) var(--ease-suave); }
 .pi-ranura.cerrada { grid-template-rows: 0fr; opacity: 0; }
 .pi-colapsa { overflow: hidden; min-height: 0; }
 .pi-registrar > .boton { width: 100%; }
@@ -307,7 +307,7 @@ a.hoy-linea { color: var(--accent); }
 .sn-corridas { display: grid; gap: var(--space-8); }
 .sn-cab { display: flex; align-items: center; gap: var(--space-4); height: 44px; min-width: 0; }   /* altura fija con o sin caritas */
 .sn-cab .sn-n { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.sn-pastilla { --sg-fondo: color-mix(in srgb, var(--ink) 7%, var(--surface)); flex: none; display: inline-flex; align-items: center; gap: var(--space-4); box-sizing: border-box; min-height: 44px; padding: 0 var(--space-10) 0 var(--space-12); border: 0; border-radius: var(--radius-pill); background: var(--sg-fondo); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 12%, transparent); color: var(--ink-2); font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: background 200ms ease; }
+.sn-pastilla { --sg-fondo: color-mix(in srgb, var(--ink) 7%, var(--surface)); flex: none; display: inline-flex; align-items: center; gap: var(--space-4); box-sizing: border-box; min-height: 44px; padding: 0 var(--space-10) 0 var(--space-12); border: 0; border-radius: var(--radius-pill); background: var(--sg-fondo); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 12%, transparent); color: var(--ink-2); font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: background var(--dur-normal) var(--ease-suave), transform var(--dur-rapido) var(--ease-suave), filter var(--dur-rapido) var(--ease-suave); }
 .sn-pastilla:hover, .sn-cab.sn-abierto .sn-pastilla { --sg-fondo: color-mix(in srgb, var(--ink) 13%, var(--surface)); }
 .sn-pastilla:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .sn-caras { display: flex; align-items: center; height: 32px; }
@@ -315,11 +315,11 @@ a.hoy-linea { color: var(--accent); }
 .sn-caras .sg-cara + .sg-cara { margin-left: -8px; }
 .sn-caras .sg-mas { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 32px; height: 32px; margin-left: -8px; border-radius: var(--radius-pill); background: color-mix(in srgb, var(--ink) 16%, var(--surface)); outline: 2px solid var(--sg-fondo); font: 600 12px/1 var(--font-sans); color: var(--ink); }
 .sn-pastilla .ico { flex: none; }
-.sn-ver .ico { transition: transform 260ms ease; }
+.sn-ver .ico { transition: transform var(--dur-normal) var(--ease-suave); }
 .sn-cab.sn-abierto .sn-ver .ico { transform: rotate(180deg); }
-.sn-panel { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 260ms ease; }
+.sn-panel { display: grid; grid-template-rows: 0fr; transition: grid-template-rows var(--dur-normal) var(--ease-suave); }
 .sn-panel.sn-abierto { grid-template-rows: 1fr; }
-.sn-panel-i { min-height: 0; overflow: hidden; visibility: hidden; transition: visibility 0s 260ms; }
+.sn-panel-i { min-height: 0; overflow: hidden; visibility: hidden; transition: visibility 0s var(--dur-normal); }
 .sn-panel.sn-abierto .sn-panel-i { visibility: visible; transition: visibility 0s; }
 .sn-panel .sn-monitos { min-height: 0; }
 .sn-caja { box-sizing: border-box; margin-top: var(--space-8); padding: var(--space-12) var(--space-8); border-radius: var(--radius-card); background: color-mix(in srgb, var(--ink) 5%, var(--surface)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 12%, transparent); }
@@ -433,3 +433,22 @@ body:has(#vista-grupo:not([hidden]) > .grupo-panel.chat:not([hidden])) > #app { 
 .sn-invs { display: grid; gap: var(--space-8); }
 .sn-invs[hidden] { display: none; }
 .sn-inv-e { min-height: 1lh; margin: 0; color: var(--muted); }
+
+/* Pressed state: ONE recipe for everything tappable. It sinks a little and dims a touch (transform + filter only, so size, weight
+   and height never change), over --dur-rapido and back with --ease-suave. Disabled and loading buttons do not react. */
+:where(.boton, .boton-ico, .tabs a, .segmento button, .sel button, .desplegable summary, .act-mas summary, .rr-antes summary,
+  .fila-ses > summary, a.card[href], .chc-btn, .chc-resumen, .card-mas, .sg-tarjeta, .sn-pastilla, .mi-cab, .act-cab, .reac) {
+  -webkit-tap-highlight-color: transparent;
+  transition: transform var(--dur-rapido) var(--ease-suave), filter var(--dur-rapido) var(--ease-suave);
+}
+:is(.boton, .boton-ico, .tabs a, .segmento button, .sel button, .desplegable summary, .act-mas summary, .rr-antes summary,
+  .fila-ses > summary, a.card[href], .chc-btn, .chc-resumen, .card-mas, .sg-tarjeta, .sn-pastilla, .mi-cab, .act-cab, .reac):not(:disabled):not([aria-disabled="true"]):not(.cargando):active {
+  transform: scale(var(--press-scale, 0.97));
+  filter: brightness(0.92);
+}
+:is(.desplegable summary, .fila-ses > summary, a.card[href], .chc-resumen, .mi-cab, .act-cab):active { --press-scale: 0.985; }
+@media (prefers-reduced-motion: reduce) {
+  :is(.boton, .boton-ico, .tabs a, .segmento button, .sel button, .desplegable summary, .act-mas summary, .rr-antes summary,
+  .fila-ses > summary, a.card[href], .chc-btn, .chc-resumen, .card-mas, .sg-tarjeta, .sn-pastilla, .mi-cab, .act-cab, .reac):not(:disabled):not([aria-disabled="true"]):not(.cargando):active { transform: none; }
+  .gm-mas.gm-pulso, .gm-baila svg > g { animation: none; }
+}

@@ -310,7 +310,7 @@ body.cargando-app > :not(#carga):not(dialog) * { visibility: hidden !important; 
 .desplegable { border-top: 1px solid var(--grid); }
 .desplegable summary { display: flex; align-items: center; gap: var(--space-8); min-height: 44px; list-style: none; cursor: pointer; font: 600 13.5px/19px var(--font-sans); color: var(--ink); }
 .desplegable summary::-webkit-details-marker { display: none; }
-.desplegable summary > .ico { margin-left: auto; color: var(--ink-2); transition: transform 150ms; }
+.desplegable summary > .ico { margin-left: auto; color: var(--ink-2); transition: transform var(--dur-normal) var(--ease-suave); }
 .desplegable[open] summary > .ico { transform: rotate(180deg); }
 .desplegable summary small { font-weight: 400; color: var(--muted); }
 .desplegable > :not(summary) { margin-bottom: var(--space-10); }
@@ -327,7 +327,7 @@ body.cargando-app > :not(#carga):not(dialog) * { visibility: hidden !important; 
 
 /* Un botón que despliega acciones (DS.botonDespliega) */
 .despliega { display: grid; gap: var(--space-8); width: 100%; max-width: 420px; }
-.despliega > .boton > .ico { transition: transform 150ms; }
+.despliega > .boton > .ico { transition: transform var(--dur-normal) var(--ease-suave); }
 .despliega > .boton[aria-expanded="true"] > .ico { transform: rotate(180deg); }
 .bd-panel { display: grid; gap: var(--space-8); }
 @media (prefers-reduced-motion: reduce) { .despliega > .boton > .ico { transition: none; } }
@@ -448,7 +448,7 @@ body.cargando-app > :not(#carga):not(dialog) * { visibility: hidden !important; 
 .banner-cambio .bc-acc { display: flex; flex-wrap: wrap; gap: var(--space-4); margin-left: auto; }
 .banner-cambio .boton { min-height: 36px; }
 .banner-cambio .bc-x { width: 36px; height: 36px; font-size: 14px; }
-.banner-cambio.cerrando { overflow: hidden; padding-block: 0; opacity: 0; transition: height .25s ease, padding .25s ease, opacity .2s ease; }
+.banner-cambio.cerrando { overflow: hidden; padding-block: 0; opacity: 0; transition: height var(--dur-normal) var(--ease-suave), padding var(--dur-normal) var(--ease-suave), opacity var(--dur-normal) var(--ease-suave); }
 @media (prefers-reduced-motion: reduce) { .banner-cambio.cerrando { transition: none; } }
 
 /* FilaHistorial */
@@ -696,7 +696,7 @@ html:not(.js) dialog.dialogo-pagina [data-cierra] { display: none; }
 .anillo-mini .f { stroke: var(--grid); }
 .anillo-mini .l { stroke: var(--accent); stroke-linecap: round; transform: rotate(-90deg); transform-origin: 50% 50%; }
 .anillo-mini text { font: 600 22px/1 var(--font-sans); fill: var(--ink); text-anchor: middle; }
-.mi-cab .ico { flex: none; width: 18px; height: 18px; color: var(--muted); transition: transform .18s ease; }
+.mi-cab .ico { flex: none; width: 18px; height: 18px; color: var(--muted); transition: transform var(--dur-normal) var(--ease-suave); }
 .mi-cab[aria-expanded="true"] .ico { transform: rotate(180deg); }
 .mi-linea { margin: 0; font: 400 14px/20px var(--font-sans); color: var(--ink); overflow-wrap: anywhere; }
 .mi-linea.muted { color: var(--muted); }
@@ -742,7 +742,7 @@ html:not(.js) dialog.dialogo-pagina [data-cierra] { display: none; }
 .act-cuando { flex: none; color: var(--muted); font: 400 12.5px/1.4em var(--font-sans); }
 .act-l2 { height: 1.4em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 400 14px/1.4em var(--font-sans); color: var(--ink); }
 .act-l3 { height: 1.3em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 400 12.5px/1.3em var(--font-sans); color: var(--ink-2); }
-.act-cab .ico { flex: none; width: 18px; height: 18px; color: var(--muted); transition: transform .18s ease; }
+.act-cab .ico { flex: none; width: 18px; height: 18px; color: var(--muted); transition: transform var(--dur-normal) var(--ease-suave); }
 .act-cab[aria-expanded="true"] .ico { transform: rotate(180deg); }
 @media (prefers-reduced-motion: reduce) { .act-cab .ico { transition: none; } }
 .act-detalle { display: grid; gap: var(--space-6); padding-top: var(--space-8); border-top: 1px solid var(--grid); }
@@ -985,10 +985,10 @@ a.cb-auto:focus-visible, .cb-mas:focus-visible { outline: 2px solid var(--focus)
 .chc-abrir, .chc-ver { flex: none; }
 .chc-btn:hover { background: var(--accent-bg); color: var(--ink); }
 .chc-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-.chc-ver .ico { transition: transform 220ms ease; }
+.chc-ver .ico { transition: transform var(--dur-normal) var(--ease-suave); }
 .chat-chico.chc-abierto .chc-ver .ico { transform: rotate(180deg); }
 @media (prefers-reduced-motion: reduce) { .chc-ver .ico { transition: none; } }
-.chc-lista { box-sizing: border-box; display: flex; flex-direction: column; justify-content: flex-end; height: calc(10.5em + 2 * var(--space-4)); padding: var(--space-4); border-radius: var(--radius-inner); overflow: hidden; transition: height 220ms ease; }   /* altura fija en cada estado; solo cambia al expandir, con transición */
+.chc-lista { box-sizing: border-box; display: flex; flex-direction: column; justify-content: flex-end; height: calc(10.5em + 2 * var(--space-4)); padding: var(--space-4); border-radius: var(--radius-inner); overflow: hidden; transition: height var(--dur-normal) var(--ease-suave); }   /* altura fija en cada estado; solo cambia al expandir, con transición */
 @media (prefers-reduced-motion: reduce) { .chc-lista { transition: none; } }
 .chc-lista:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .chat-chico:not(.chc-abierto) .chc-lista { -webkit-mask-image: linear-gradient(to bottom, transparent, canvastext 2.5em); mask-image: linear-gradient(to bottom, transparent, canvastext 2.5em); }   /* lo que no cabe se corta arriba con un desvanecido (solo el alfa cuenta) */
