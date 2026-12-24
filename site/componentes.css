@@ -988,6 +988,7 @@ a.cb-auto:focus-visible, .cb-mas:focus-visible { outline: 2px solid var(--focus)
 .cc-adjuntar:focus-visible, .cc-quitar:focus-visible, .cb-foto:focus-visible, .vf-cerrar:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .cc-adjuntar:disabled { opacity: .5; cursor: default; }
 .cc-previa { display: flex; align-items: center; gap: var(--space-8); height: 56px; }   /* altura fija: miniatura y ✕ */
+.cc-previa-aviso { flex: 1; min-width: 0; color: var(--ink-2); font: 400 12px/1.25 var(--font-sans); }
 .cc-previa[hidden], .cc-archivo[hidden] { display: none; }
 .cc-mini { flex: none; box-sizing: border-box; width: 48px; height: 48px; object-fit: cover; border-radius: var(--radius-inner); background: var(--page); }
 .cc-mini-ico { display: inline-flex; align-items: center; justify-content: center; color: var(--ink-2); }
@@ -1067,6 +1068,10 @@ a.cb-auto:focus-visible, .cb-mas:focus-visible { outline: 2px solid var(--focus)
 /* Selector de grupos de Viajes: tarjetitas que deslizan a los lados (scroll-snap). Todas miden lo mismo; la elegida solo cambia borde y fondo, sin cambio de grosor */
 .selector-grupos { display: flex; gap: var(--space-8); padding: var(--space-8) 16px; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; background: var(--page); border-top: 1px solid var(--grid); }
 .selector-grupos::-webkit-scrollbar { display: none; }
+.selector-grupos { --fade-izq: 0px; --fade-der: 0px; -webkit-mask-image: linear-gradient(to right, transparent, canvastext var(--fade-izq), canvastext calc(100% - var(--fade-der)), transparent); mask-image: linear-gradient(to right, transparent, canvastext var(--fade-izq), canvastext calc(100% - var(--fade-der)), transparent); }   /* only the alpha counts */
+.selector-grupos[data-mas-izq="false"] { --fade-izq: 0px; }
+.selector-grupos[data-mas-izq="true"] { --fade-izq: calc(2 * var(--space-24)); }
+.selector-grupos[data-mas-der="true"] { --fade-der: calc(2 * var(--space-24)); }
 .sg-tarjeta { --sg-fondo: var(--surface); position: relative; flex: none; scroll-snap-align: center; box-sizing: border-box; display: grid; grid-template-rows: 1.25rem 1.1rem 1.5rem; align-content: center; justify-items: start; gap: 1px; width: 128px; min-height: 5.5rem; padding: 6px 10px; border: 2px solid transparent; border-radius: var(--radius-inner); background: var(--sg-fondo); color: var(--ink); text-align: left; font: 400 12px/1.1 var(--font-sans); cursor: pointer; }
 .sg-tarjeta[aria-selected="true"] { --sg-fondo: color-mix(in srgb, var(--accent) 12%, var(--surface)); border-color: var(--accent); }
 .sg-nuevo { width: 96px; grid-template-rows: auto auto; justify-items: center; align-content: center; gap: var(--space-4); border: 2px dashed var(--grid); background: transparent; text-align: center; }   /* «+ Nuevo viaje»: same height as the cards, never selected */

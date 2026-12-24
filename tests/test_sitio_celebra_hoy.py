@@ -766,3 +766,16 @@ console.log(JSON.stringify({ una: una.filas[0].texto, titulo: v.titulo, lineas: 
     assert r["una"] == "Hamaca · el 15 de enero"
     assert r["titulo"] == "Ganaste 7 cosas mientras no estabas" and r["lineas"] == ["A · el 3 de enero", "B · el 4 de enero"]
     assert r["filas"] == 1 and r["nuevas"] == ["a", "b"]
+
+
+@con_node
+def test_two_group_arrivals_at_once_never_pair_one_title_with_the_other_groups_stamp():
+    r = _node(LL + """
+const dos = CELEBRA_HOY.contenidoViajes([], {}, [el(ll(1), { grupo: "Familia Canul" }), el({ ...ll(1), id: "g2-progreso-ida-1" }, { grupo: "Las del parque" })]);
+const ocho = CELEBRA_HOY.contenidoViajes(Array.from({ length: 8 }, (_, i) => it({ cosa: `c${i}`, nombre: `Cosa ${i}`, dato: "d", nuevo: true })), {}, []);
+console.log(JSON.stringify({ titulo: dos.titulo, filas: dos.filas.map((f) => f.texto), ocho: [ocho.titulo, ocho.filas.length] }));
+""")
+    assert r["titulo"] == 't_llegadas{"n":2}' and "Familia Canul" in r["filas"][0] and "Las del parque" in r["filas"][1]
+    assert r["ocho"] == ['t_cosas{"n":8}', 8]   # the title count is the number of rows the carousel steps through
+    es, en = i18n.cargar("es"), i18n.cargar("en")
+    assert "{n}" in es["sitio.celebra.t_llegadas"] and "{n}" in en["sitio.celebra.t_llegadas"]

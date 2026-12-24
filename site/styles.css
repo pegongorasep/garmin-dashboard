@@ -42,8 +42,8 @@ body > .pie { margin-top: auto; padding-inline: 0; }   /* pie al fondo si el con
 /* Hoy: saludo grande de dos líneas; la segunda siempre ocupa su lugar (elegir no cambia el alto) */
 .hoy-saludo { display: grid; gap: var(--space-2); }
 .hoy-saludo h1 { margin: 0; font: 700 28px/34px var(--font-sans); }
-.hoy-fila-mas { display: flex; align-items: center; gap: var(--space-8); height: 44px; }   /* altura fija: la línea de hoy a la izquierda, el «+» a la derecha */
-.hoy-fila-mas .hoy-linea { flex: 1; display: flex; align-items: center; height: 44px; white-space: normal; overflow: visible; text-overflow: clip; }   /* two lines at most, never cut with «…»: the row keeps its 44 px */
+.hoy-fila-mas { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4) var(--space-8); min-height: 44px; }   /* the line on the left, the «+» on the right; when both do not fit the button goes below (a 3-line line beside it was cramped at 390 px) */
+.hoy-fila-mas .hoy-linea { flex: 1 1 auto; display: flex; align-items: center; height: auto; min-height: 44px; white-space: normal; overflow: visible; text-overflow: clip; }   /* the whole line, never cut with «…» */
 .hoy-registrar { flex: none; display: inline-flex; align-items: center; gap: var(--space-4); box-sizing: border-box; min-height: 44px; margin-left: auto; padding: 0 var(--space-14); border-radius: var(--radius-pill); background: var(--accent-bg); color: var(--accent); font: 600 14px/1 var(--font-sans); text-decoration: none; }   /* «+ Registrar»: the «+» with its label */
 .hoy-registrar span { font-size: 20px; }
 .hoy-linea { display: block; margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; height: 22px; font: 500 15px/22px var(--font-sans); color: var(--ink-2); text-decoration: none; }

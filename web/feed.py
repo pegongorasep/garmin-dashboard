@@ -17,6 +17,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from dashboard import i18n
+from dashboard.construir import actividades as actividades_json
 
 from . import avisos, calculo, grupos, grupos_resumen, permisos, push
 from .moderation.hidden import hidden_for
@@ -235,6 +236,8 @@ def feed(db: Session, viewer: Usuario, secret: str, *, antes: str | None = None,
         u = por_id[x["usuario_id"]]
         if x["cat"] == "run":   # the owner's data.json carries the type word in the owner's language: say it in the viewer's
             x = {**x, "tipo": i18n.t("motor.entreno.carrera" if x["carrera"] else "motor.entreno.run", idioma)}
+        if x["cat"] in actividades_json.CATEGORIAS_BASE:   # the same for the default names of the other categories (a name the owner chose stays)
+            x = {**x, "tipo": actividades_json.nombre_categoria(x["cat"], x["tipo"], idioma)}
         propia = u.id == viewer.id and x["manual"] and str(x.get("_id") or "").startswith("m")   # only the owner gets the way to edit or delete it
         salida.append({**{k: v for k, v in x.items() if k not in ("orden", "_id")}, **({"editar": f"/actividad/{x['_id'][1:]}"} if propia else {}),
                        "nombre": grupos.nombre_de(u),

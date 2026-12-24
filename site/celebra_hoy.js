@@ -121,7 +121,9 @@ const CELEBRA_HOY = (() => {
     const cosasLista = deResumen || lista.map((x) => ({ id: x.paso.cosa, nombre: nombreDe(x) }));
     const cosas = [...premiosLlegada.map((r) => ({ id: r.id, nombre: r.texto })), ...cosasLista];
     let titulo;
-    if (nuevas.length) {
+    // several arrivals: no single group's name over another group's stamp
+    if (nuevas.length > 1) titulo = T("sitio.celebra.t_llegadas", { n: nuevas.length });
+    else if (nuevas.length) {
       const ll = nuevas[0].llegada, grupo = nuevas[0].grupo || "", otra = ll.veces >= 2;   // a group arrival says whose it is
       if (grupo && otra) titulo = T("sitio.celebra.g_t_otra_vez", { ruta: ll.ruta, n: ll.veces, grupo });
       else if (grupo) titulo = T("sitio.celebra.g_t_llegaste", { ruta: ll.ruta, grupo });

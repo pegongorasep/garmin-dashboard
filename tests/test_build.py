@@ -1452,3 +1452,13 @@ def test_detalle_no_dice_de_que_sensor_es_el_pulso_si_no_hay_pulso():
     con = construir_actividades.detalle_actividad(_act(8, "2026-11-03", "walking", averageHR=120.0), {}, cfg)
     assert sin["fc_prom"] is None and sin["pulso"] is None
     assert con["pulso"] == "banda"
+
+
+def test_travel_pause_text_says_when_the_plan_comes_back_and_with_which_week():
+    cfg = {"plan_start": "2026-11-02", "plan_semanas": 12, "pausas": ["2026-11-09", "2026-11-16"],
+           "eventos": [{"tipo": "viaje", "modo": "pausa", "desde": "2026-11-10", "hasta": "2026-11-20"}]}
+    texto = build.texto_pausa(date(2026, 11, 10), cfg)
+    assert "vuelve el lunes 23 de nov" in texto and "semana 2" in texto
+    assert build.texto_pausa(date(2026, 11, 18), cfg) == texto   # second paused week: same answer
+    abierta = {**cfg, "eventos": [{"tipo": "lesion", "modo": "pausa", "desde": "2026-11-10", "hasta": None}]}
+    assert "vuelve" not in build.texto_pausa(date(2026, 11, 10), abierta)

@@ -101,7 +101,8 @@ def test_first_steps_are_stamps_with_the_same_reserved_heights():
 def test_viajes_leftovers_never_cut_the_text():
     styles = (SITE / "styles.css").read_text(encoding="utf-8")
     linea = next(x for x in styles.splitlines() if x.startswith(".hoy-fila-mas .hoy-linea"))
-    assert "white-space: normal" in linea and "height: 44px" in linea and "ellipsis" not in linea   # two lines in the same 44 px row
+    assert "white-space: normal" in linea and "min-height: 44px" in linea and "ellipsis" not in linea   # the whole line; the button wraps below if both do not fit
+    assert "flex-wrap: wrap" in next(x for x in styles.splitlines() if x.startswith(".hoy-fila-mas {"))
     nuevo = next(x for x in (SITE / "componentes.css").read_text(encoding="utf-8").splitlines() if x.startswith(".sg-nuevo .sg-t"))
     assert "white-space: normal" in nuevo and "overflow: visible" in nuevo                            # «Nuevo viaje» whole, on two lines
     assert ".tv-pas.tv-pas-vacio { grid-template-rows: 22px 22px; gap: 0; }" in styles

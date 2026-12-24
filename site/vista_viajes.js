@@ -217,7 +217,12 @@ function sencilloChatChico(id) {
     alExpandir: (si) => { if (si) expandidoChico[id] = true; else delete expandidoChico[id]; if (si) chico.poner(todosNodos(lista())); },
     caja: { max: 500, etiqueta: T("sitio.chat.escribir"), placeholder: T("sitio.chat.placeholder"), enviarTxt: T("sitio.chat.enviar"),
       optimista: true,
-      foto: { adjuntar: T("sitio.chat.adjuntar"), quitar: T("sitio.chat.quitar_foto"), subiendo: T("sitio.chat.subiendo") },
+      foto: {
+        adjuntar: T("sitio.chat.adjuntar"),
+        quitar: T("sitio.chat.quitar_foto"),
+        subiendo: T("sitio.chat.subiendo"),
+        aviso: T("sitio.chat.foto_aviso"),
+      },
       onEnviar: (texto, foto, vista) => {
         delete borradoresChico[id];
         const p = chatPendienteCrear(S, texto, foto, vista);

@@ -4,7 +4,7 @@
 {% block clase %}ancha{% endblock %}
 {% block contenido %}
 {% set seccion = "inbody" %}{% include "_nav.html" %}
-<h1 class="pag-t">{{ t("cdatos.titulo", fecha=fecha) }}</h1>
+<h1 class="pag-t">{{ t("cdatos.titulo", fecha=fdate(fecha)) }}</h1>
 <p class="pag-s">{{ t("cdatos.resumen", bascula=bascula_nombre, n=datos.n, m=datos.m, origen=t("cform.origen_" ~ datos.origen)) }}</p>
 {% call tarjeta() %}
 <div class="tabla-scroll"><table class="zonas-tabla cuerpo-tabla">

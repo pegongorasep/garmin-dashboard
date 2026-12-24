@@ -171,7 +171,7 @@ def test_tarjeta_con_plan_solo_campos_permitidos(web_ctx, monkeypatch):
     assert c["meta"] == "10K" and c["etapa_n"] == 5 and c["ultima"] == "2026-11-24"
     assert c["dias"][1] == "hecha" and c["dias"][2] == "libre" and c["dias"][4] == "futuro"
     pag = a.get(f"/grupos/{gid}").text
-    assert "10K" in pag and "Semana 5" in pag and "Adherencia 67%" in pag and "2026-11-24" in pag
+    assert "10K" in pag and "Semana 5" in pag and "Adherencia 67%" in pag and "24 nov 2026" in pag
     assert not re.search(r"\b150\b", pag)   # la FC no sale (\b: un token CSRF al azar puede llevar "150" dentro)
 
 
@@ -495,10 +495,10 @@ def test_un_grupo_que_ya_tenia_8_sigue_igual(web_ctx):
 def test_member_count_is_singular_with_one_person_and_plural_with_two(web_ctx):
     a, b = sesion(web_ctx, "a@x.com"), sesion(web_ctx, "b@x.com")
     gid = crear(a)
-    assert "1 persona<" in a.get(f"/grupos/{gid}").text and "1 personas" not in a.get(f"/grupos/{gid}").text
+    assert "1 de 6 personas<" in a.get(f"/grupos/{gid}").text   # the page always says how many fit
     assert "1 persona" in a.get("/grupos").text and "1 personas" not in a.get("/grupos").text
     post(b, f"/grupos/unirse/{liga(a, gid)}")
-    assert "2 personas<" in a.get(f"/grupos/{gid}").text
+    assert "2 de 6 personas<" in a.get(f"/grupos/{gid}").text
 
 
 def test_plural_keys_exist_in_both_languages_for_group_counts():
@@ -541,7 +541,7 @@ def test_card_with_plan_starting_next_monday_is_not_sin_plan(web_ctx):
         db.get(Ajustes, uid).config = cfg
         db.get(Plan, uid).plan = planes_v6.generar(normalizar_config(cfg))
         db.commit()
-    assert "Su plan empieza el 2026-11-30" in cl.get(f"/grupos/{gid}").text and "Sin plan todavía" not in cl.get(f"/grupos/{gid}").text
+    assert "Su plan empieza el 30 nov 2026" in cl.get(f"/grupos/{gid}").text and "Sin plan todavía" not in cl.get(f"/grupos/{gid}").text
 
 
 def test_joining_a_group_writes_one_system_line_in_its_chat(web_ctx):
@@ -611,3 +611,15 @@ def test_unirme_dice_quien_invita_y_explica_en_una_sola_frase_lo_que_ve_el_grupo
     assert "el grupo verá tu nombre, tu foto, tus caminatas y corridas y tu plan, si tienes uno" in html
     assert "tus grupos verán" not in html   # the old pair of sentences that seemed to contradict each other
     assert html.count("Al unirte") == 1
+
+
+def test_group_page_member_names_open_their_profile(web_ctx):
+    a, b = sesion(web_ctx, "a@x.com"), sesion(web_ctx, "b@x.com")
+    gid = crear(a)
+    post(b, f"/grupos/unirse/{liga(a, gid)}")
+    page = a.get(f"/grupos/{gid}").text
+    with web_ctx.sesiones() as db:
+        ids = [m.usuario_id for m in db.query(MiembroGrupo).filter_by(grupo_id=gid)]
+    assert "2 de 6 personas" in page
+    for uid in ids:
+        assert f'href="/#juntos/persona/{uid}"' in page

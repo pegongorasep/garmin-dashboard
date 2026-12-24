@@ -1,9 +1,24 @@
 """Corridas y actividades: detalle, curva de FC, actividades del día, historial y carreras."""
 from dashboard import plan_i18n
 from dashboard.metricas import carga, carreras as mt_carreras, comun as mt_comun, corridas as mt_corridas, semana as mt_semana, zonas as mt_zonas
+from dashboard import i18n
 from dashboard.i18n import tt
 from datetime import date, timedelta
 from dashboard.construir.comun import light_on, monday, r1, r2, rw_json, week_assignment
+
+
+CATEGORIAS_BASE = ("fuerza", "hiit", "cardio", "movilidad", "caminar", "otra")
+
+
+def nombre_categoria(cat: str, nombre: str, idioma: str | None = None) -> str:
+    """The name of an activity category in `idioma` (the build language without it). Only the names the catalog gives by default («Fuerza»,
+    «Strength»...) are translated; a name the person chose in their config is kept as it is."""
+    if cat not in CATEGORIAS_BASE:
+        return nombre
+    clave = f"motor.cat.{cat}"
+    if nombre not in {i18n.t(clave, lengua) for lengua in ("es", "en")}:
+        return nombre
+    return i18n.t(clave, idioma) if idioma else tt(clave)
 
 
 def last_run(data: dict, config: dict, plan: dict):
@@ -152,7 +167,7 @@ def actividades_del_dia(d: date, acts: list, config: dict, sesiones=None, detail
     """Todo lo que se hizo un día, una fila por actividad: tipo (texto del catálogo), minutos, km, FC prom. y, en
     corridas, la sesión del plan que cumplió. `acts` ya viene con las encadenadas unidas (`mt_corridas.unir_encadenadas`). Nunca nombres, IDs ni GPS."""
     nombres = {"run": (tt("motor.entreno.run"), "correr"), "carrera": (tt("motor.entreno.carrera"), "medalla"),
-               **{c["id"]: (c["nombre"], c.get("icono", "punto")) for c in config["categorias"]}}
+               **{c["id"]: (nombre_categoria(c["id"], c["nombre"]), c.get("icono", "punto")) for c in config["categorias"]}}
     out = []
     for a in sorted((x for x in acts if mt_comun.day_of(x) == d and mt_comun.classify(x, config)), key=lambda x: x["startTimeLocal"]):
         c = mt_comun.classify(a, config)

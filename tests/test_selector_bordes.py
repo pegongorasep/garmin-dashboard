@@ -1,0 +1,36 @@
+"""Hoy/Viajes bottom strip: when cards are hidden off one edge the strip says so (data-mas-izq / data-mas-der), and the CSS fades that edge."""
+import json
+import re
+import subprocess
+
+from test_sitio_arte import DOM, SITE, con_node
+
+
+def _node(js):
+    fuente = "".join((SITE / f).read_text(encoding="utf-8") for f in ("base.js", "iconos.js", "componentes.js", "componentes_nav.js"))
+    r = subprocess.run(["node"], input=DOM + fuente + js, capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr[-1500:]
+    return json.loads(r.stdout)
+
+
+@con_node
+def test_the_strip_flags_the_edges_that_hide_cards():
+    r = _node("""
+Nodo.prototype.replaceChildren = function (...x) { this.hijos = x; };
+const items = ["a", "b", "c", "d"].map((id) => ({ id, titulo: id, linea: "", caras: [], mas: 0 }));
+const caja = DS.selectorGrupos({ items, actual: "a", etiqueta: "x", nuevo: { texto: "Nuevo", alElegir() {} } });
+Object.assign(caja, { clientWidth: 300, scrollWidth: 500, scrollLeft: 0 });
+const ver = () => { caja.actualizarBordes(); return [caja.dataset.masIzq, caja.dataset.masDer]; };
+const salida = [ver()];
+caja.scrollLeft = 100; salida.push(ver());
+caja.scrollLeft = 200; salida.push(ver());
+caja.scrollWidth = 300; caja.scrollLeft = 0; salida.push(ver());   // everything fits: no fade
+console.log(JSON.stringify(salida));
+""")
+    assert r == [["false", "true"], ["true", "true"], ["true", "false"], ["false", "false"]]
+
+
+def test_the_css_fades_only_the_flagged_edges():
+    css = (SITE / "componentes.css").read_text()
+    assert re.search(r'\.selector-grupos\[data-mas-izq="true"\]', css) and re.search(r'\.selector-grupos\[data-mas-der="true"\]', css)
+    assert "mask-image" in css[css.index(".selector-grupos {"):css.index(".sg-tarjeta {")]

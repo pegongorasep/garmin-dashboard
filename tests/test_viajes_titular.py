@@ -43,7 +43,7 @@ def test_regreso_changes_only_the_label():
 
 def test_walking_version_name_is_used():
     t = titular("en_camino", {**CAMINO, "version": "Progreso · versión caminata"})
-    assert t["etiqueta"] == "Tu viaje a Progreso · versión caminata"
+    assert t["etiqueta"] == "Tu viaje a Progreso · caminata"
 
 
 def test_arrived_keeps_the_brand_voice_as_the_label():
@@ -102,3 +102,10 @@ def test_headline_names_a_stop_that_is_the_place_just_reached_as_passing_again()
     t = titular("en_camino", {"ruta": "Valladolid", "falta": {"lugar": "Chichén Itzá", "km": 15.6}})
     assert t["post"] == "para Chichén Itzá"
     assert validar._falta_vale({"lugar": "Chichén Itzá", "km": 15.6, "repite": True})
+
+
+def test_small_label_says_the_walking_version_short():
+    """The label above the headline is one line: «Viaje a Vuelta a la península · versión caminata» got cut with «…» on a phone."""
+    larga = {**CAMINO, "ruta": "Vuelta a la península", "version": "Vuelta a la península · versión caminata"}
+    assert titular("en_camino", larga, propio=False)["etiqueta"] == "Viaje a Vuelta a la península · caminata"
+    assert titular("en_camino", larga, "en")["etiqueta"] == "Your trip to Vuelta a la península · walking"

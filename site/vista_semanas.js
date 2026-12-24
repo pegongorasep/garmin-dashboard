@@ -44,8 +44,9 @@ function tituloSemana(d, s) {
 function comparacion(s) {
   const a = s.anterior, st = s.stats;
   if (!a || s.estado === "futura") return null;
+  // nothing to compare: «sin corridas» about ANOTHER week reads as a contradiction next to this week's list
+  if (!a.minutos && !a.km) return null;
   const previa = T(s.estado === "actual" ? "sitio.cmp.pasada" : "sitio.cmp.anterior");
-  if (!a.minutos && !a.km) return T("sitio.cmp.sin", { p: previa });
   const total = T("sitio.cmp.total", { p: previa, m: fmt(a.minutos, 0), k: fmt(U.dist(a.km)) });
   // Solo se compara cuando esta semana ya la superó; a media semana una flecha ▼ asusta sin razón.
   if ((st.minutos || 0) < a.minutos) return total;

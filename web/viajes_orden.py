@@ -135,7 +135,10 @@ def titular(estado: str, tarjeta: dict | None, idioma: str = "es", unidad: str =
     g = "" if propio else "g_"
     if estado == "en_camino" and ruta:
         regreso = t.get("sentido") == "regreso"
-        et = i18n.t(f"viaje.titular.{g}{'regreso' if regreso else 'camino'}", idioma, ruta=ruta)
+        nombre = ruta
+        if t.get("version") and t.get("ruta"):   # the small label is ONE line: «Vuelta a la península · versión caminata» got cut, so it says «· caminata»
+            nombre = i18n.t("viaje.titular.caminata_corta", idioma, ruta=t["ruta"])
+        et = i18n.t(f"viaje.titular.{g}{'regreso' if regreso else 'camino'}", idioma, ruta=nombre)
         falta = t.get("falta") or {}
         if falta.get("km") is not None and falta.get("lugar"):
             cifra, valor = _numero(falta["km"], unidad)

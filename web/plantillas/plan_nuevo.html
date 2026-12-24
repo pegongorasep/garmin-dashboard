@@ -63,7 +63,7 @@
   {{ campo(t("pn.inicio"), "inicio", tipo="date", valor=v.inicio, requerido=True, ayuda=t("pn.inicio_a"), error=errores.get("inicio")) }}
   {{ campo(t("pn.edad"), "edad", tipo="number", valor=v.edad, corto=True, ayuda=t("pn.edad_a"), requerido=("zona" in campos), error=errores.get("edad"), extra={"min": "10", "max": "99"}) }}
   {% if "zona" in campos %}
-    {% set zonas_op = [] %}{% for z in zonas %}{% set _ = zonas_op.append((z, z)) %}{% endfor %}
+    {% set zonas_op = [] %}{% for z in zonas %}{% set _ = zonas_op.append((z, z.split("/")[-1].replace("_", " "))) %}{% endfor %}
     {{ seleccion(t("pn.zona"), "zona", zonas_op, v.zona) }}
   {% endif %}
   <div class="acciones">{{ boton(t("pn.ver_previa"), tipo="submit") }}</div>
@@ -73,7 +73,7 @@
 {% set total = prev.semanas|length %}
 <div id="pn-prev" class="pn-prev" data-url="{{ pref }}/plan/nuevo/vista.json">
 <h2 class="pag-h">{{ t("pn.prev_t") }}</h2>
-<p class="pag-s">{{ t("pn.prev_a", n=total, inicio=v.inicio) }}</p>
+<p class="pag-s">{{ t("pn.prev_a", n=total, inicio=fdate(v.inicio)) }}</p>
 {% for a in avisos_nivel %}{% call aviso("warn") %}{{ a }}{% endcall %}{% endfor %}
 {% for a in prev.avisos %}{% call aviso("warn") %}{{ a }}{% endcall %}{% endfor %}
 {% set vol = prev.volumen %}

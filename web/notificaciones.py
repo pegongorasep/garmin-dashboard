@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from dashboard import i18n
 
-from . import auth, avisos, push, tubo
+from . import auth, avisos, primer_inicio, push, tubo
 from .deps import actual, formulario, get_db, render, settings
 from .modelos import Coach, NotificacionApagada, TokenOAuth, ahora
 
@@ -27,8 +27,10 @@ def _apagados(db: Session, uid: int) -> set[str]:
 
 def visibles(db: Session, u) -> tuple:
     """The types shown on the page: all except the ones that cannot reach this account: «corrida» (a Garmin copy or a watch uploading) and
-    «coach» (someone coaching them or an AI connected). What is hidden keeps whatever it had."""
+    «coach» (someone coaching them or an AI connected) and «semana» (the weekly reminder needs a plan). What is hidden keeps whatever it had."""
     ocultos = set()
+    if not primer_inicio.tiene_plan(db, u):
+        ocultos.add("semana")
     if not (u.repo or u.repo_id or u.id in tubo.con_reloj(db, [u.id])):
         ocultos.add("corrida")
     con_coach = db.scalar(select(Coach.id).where(Coach.atleta_id == u.id).limit(1)) is not None

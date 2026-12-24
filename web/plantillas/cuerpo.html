@@ -14,7 +14,7 @@
 {% if not meds %}<p class="pag-s">{{ t("cuerpo.ninguna") }}</p>{% endif %}
 {% for x in meds %}
   {% call tarjeta() %}
-    <p><strong>{{ x.fecha }}</strong>{% if x.peso_kg is defined %} · {{ x.peso_kg }} kg{% endif %}{% if x.pgc is defined %} · {{ t("cuerpo.grasa", v=x.pgc) }}{% endif %}{% if x.mme_kg is defined %} · {{ t("cuerpo.musculo", v=x.mme_kg) }}{% endif %}</p>
+    <p><strong>{{ fdate(x.fecha) }}</strong>{% if x.peso_kg is defined %} · {{ x.peso_kg }} kg{% endif %}{% if x.pgc is defined %} · {{ t("cuerpo.grasa", v=x.pgc) }}{% endif %}{% if x.mme_kg is defined %} · {{ t("cuerpo.musculo", v=x.mme_kg) }}{% endif %}</p>
     {% if not completas(x) %}<p class="pag-s">{{ t("cuerpo.falta") }}</p>{% endif %}
     <div class="acciones">
       {{ boton(t("comun.editar"), "sec", chico=True, href=pref ~ "/cuerpo/" ~ x.fecha ~ "/editar") }}

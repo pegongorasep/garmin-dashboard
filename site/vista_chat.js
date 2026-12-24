@@ -483,7 +483,12 @@ function chatLleno(S, r) {
   S.lista = h("div", { class: "chat-lista cb-lista", role: "log", "aria-live": "polite", "aria-label": T("sitio.chat.tab_chat"), tabindex: "0" }, S.anteriores, S.items);
   S.nuevos = h("button", { type: "button", class: "boton chico chat-nuevos", hidden: "", onclick: () => { S.nuevos.hidden = true; chatPintar(S, { abajo: true }); } }, T("sitio.chat.nuevos"));
   S.caja = DS.chatCaja({ miembros: () => S.miembros, etiquetaMenciones: T("sitio.chat.menciones"), max: r.max || 500, etiqueta: T("sitio.chat.escribir"), placeholder: T("sitio.chat.placeholder"), enviarTxt: T("sitio.chat.enviar"),
-    foto: { adjuntar: T("sitio.chat.adjuntar"), quitar: T("sitio.chat.quitar_foto"), subiendo: T("sitio.chat.subiendo") },
+    foto: {
+      adjuntar: T("sitio.chat.adjuntar"),
+      quitar: T("sitio.chat.quitar_foto"),
+      subiendo: T("sitio.chat.subiendo"),
+      aviso: T("sitio.chat.foto_aviso"),
+    },
     optimista: true,
     onEnviar: (texto, foto, vista) => {
       const p = chatPendienteCrear(S, texto, foto, vista);

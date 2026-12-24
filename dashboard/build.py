@@ -145,6 +145,18 @@ class Prepared(NamedTuple):
     zonas_origen: str
 
 
+def _vuelta_del_plan(hoy: date, config: dict):
+    """(lunes, número de semana) en que el plan sigue tras la pausa de `hoy`, o None si no sigue (la pausa llega al final del plan)."""
+    inicio = date.fromisoformat(config["plan_start"])
+    secuencia = m_semana.secuencia_de(config)
+    siguiente = (hoy - inicio).days // 7 + 1
+    while siguiente < len(secuencia):
+        if secuencia[siguiente] is not None:
+            return inicio + timedelta(weeks=siguiente), secuencia[siguiente]
+        siguiente += 1
+    return None
+
+
 def texto_pausa(hoy: date, config: dict) -> str:
     """El texto de la tarjeta en pausa: qué pasa, cómo se sigue (o cuándo vuelve solo) y qué pasa con la carrera."""
     info = m_semana.pausa_info(hoy, config)
@@ -154,6 +166,11 @@ def texto_pausa(hoy: date, config: dict) -> str:
     elif info["estado"] == "cerrada":
         vuelve = date.fromisoformat(info["vuelve"])
         partes.append(tt("motor.build.pausa_cerrada", dia=vuelve.day, mes=i18n.csv("motor.meses_cortos")[vuelve.month - 1]))
+    elif info["estado"] == "viaje":   # the end of a trip pause is known: say when the plan is back and with which week
+        vuelta = _vuelta_del_plan(hoy, config)
+        if vuelta is not None:
+            dia, semana = vuelta
+            partes.append(tt("motor.build.pausa_vuelve", dia=dia.day, mes=i18n.csv("motor.meses_cortos")[dia.month - 1], n=semana))
     if info["carrera"]:
         partes.append(tt("motor.build.pausa_carrera", fecha=info["carrera"]))
     return ". ".join(p.rstrip(".") for p in partes) + "."

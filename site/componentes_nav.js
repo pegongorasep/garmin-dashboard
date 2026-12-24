@@ -238,7 +238,14 @@
         card.tabIndex = on ? 0 : -1;
         if (on && card.scrollIntoView) card.scrollIntoView({ inline: "center", block: "nearest" });
       }
+      caja.actualizarBordes();
     };
+    caja.actualizarBordes = () => {   // which edge hides cards: the CSS fades that edge so the person knows there is more
+      const margen = 4;
+      caja.dataset.masIzq = String(caja.scrollLeft > margen);
+      caja.dataset.masDer = String(caja.scrollLeft + caja.clientWidth < caja.scrollWidth - margen);
+    };
+    caja.addEventListener("scroll", caja.actualizarBordes, { passive: true });
     caja.append(...tarjetas);
     if (nuevo) {
       caja.append(h("button", { type: "button", class: "sg-tarjeta sg-nuevo", onclick: nuevo.alElegir },

@@ -215,7 +215,8 @@
         const remove = h("button", {
           type: "button", class: "cc-quitar", "aria-label": foto.quitar, disabled: enviando, onclick: quitarAdjunto,
         }, ico("cerrar"));
-        content = [thumbnail, remove];
+        const aviso = foto.aviso ? [h("span", { class: "cc-previa-aviso" }, foto.aviso)] : [];   // who sees the photo and how long it stays
+        content = [thumbnail, ...aviso, remove];
       }
       previa.replaceChildren(...content);
     };

@@ -11,12 +11,12 @@ def test_landing_names_inviter_and_group_through_the_steps(web_ctx):
     cl = web_ctx.cliente()
     assert cl.get(f"/grupos/unirse/{token}").status_code == 303
     page = cl.get("/entrar").text
-    assert "te invita a caminar en «Los Ancona»" in page and "Ana te invita" in page
+    assert "te invita al grupo «Los Ancona»" in page and "Ana te invita" in page
     assert "Prueba" not in page.split("te invita")[0][-40:]   # first name only, never the surname
     url = con_correo(web_ctx, cl, "invitado@x.com")
-    assert "te invita a caminar en «Los Ancona»" in cl.get(url).text
+    assert "te invita al grupo «Los Ancona»" in cl.get(url).text
     responder(cl, url, "crear")
-    assert "te invita a caminar en «Los Ancona»" in cl.get("/perfil").text
+    assert "te invita al grupo «Los Ancona»" in cl.get("/perfil").text
 
 
 def test_no_invitation_no_line(web_ctx):

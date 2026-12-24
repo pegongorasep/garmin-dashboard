@@ -46,7 +46,7 @@
     <div class="acciones"><form method="post" action="{{ pref }}/plan/meta/{{ x.id }}/quitar"><input type="hidden" name="csrf" value="{{ csrf }}">
       {{ boton(t("comun.quitar"), "sec", chico=True, tipo="submit") }}</form></div>
   {% endfor %}
-  <p class="pag-s">{{ t("plan.reanuda_carrera", fecha=carrera_fecha) if carrera_fecha else t("plan.reanuda") }}</p>
+  <p class="pag-s">{{ t("plan.reanuda_carrera", fecha=fdate(carrera_fecha)) if carrera_fecha else t("plan.reanuda") }}</p>
   <div class="botones-grandes">
     <button class="boton sec grande" type="button" data-abre="viaje"><span class="ico" data-ico="avion"></span>{{ t("plan.viaje_t") }}</button>
     <button class="boton sec grande" type="button" data-abre="enfermo"><span class="ico" data-ico="termometro"></span>{{ t("plan.enfermo_t") }}</button>
@@ -85,7 +85,7 @@
       <input type="hidden" name="csrf" value="{{ csrf }}">
       {{ seleccion(t("plan.que_paso"), "tipo", [("", t("plan.elige")), ("enfermedad", t("plan.ev_enfermedad")), ("lesion", t("plan.ev_lesion"))], valor=tipo_pref) }}
       {{ campo(t("plan.desde"), "desde", tipo="date", valor=hoy) }}
-      <p class="pag-s">{{ t("plan.enfermo_carrera", fecha=carrera_fecha) if carrera_fecha else t("plan.enfermo_n") }} <a class="liga" href="{{ porque_dolor }}">{{ t("sitio.porque") }}</a></p>
+      <p class="pag-s">{{ t("plan.enfermo_carrera", fecha=fdate(carrera_fecha)) if carrera_fecha else t("plan.enfermo_n") }} <a class="liga" href="{{ porque_dolor }}">{{ t("sitio.porque") }}</a></p>
       <div class="acciones">{{ boton(t("plan.pausar"), tipo="submit") }} <button class="boton sec" type="button" data-cierra>{{ t("comun.cancelar") }}</button></div>
     </form>
   </div>

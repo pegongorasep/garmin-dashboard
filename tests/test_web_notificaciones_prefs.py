@@ -82,7 +82,7 @@ def test_guardar_no_apaga_lo_que_no_se_veia(web_ctx):
     cl.post("/notificaciones/tipos", data={"csrf": csrf(cl), "social": "1"})
     with web_ctx.sesiones() as db:
         apagadas = {n.tipo for n in db.query(NotificacionApagada)}
-    assert "corrida" not in apagadas and "coach" not in apagadas and "semana" in apagadas   # hidden: untouched; shown and unchecked: off
+    assert "corrida" not in apagadas and "coach" not in apagadas and "domingo" in apagadas   # hidden: untouched; shown and unchecked: off
 
 
 # --- 8c: pause 7 days ---
@@ -131,3 +131,13 @@ def test_en_pausa_no_sale_ningun_push_ni_se_revisa(web_ctx):
         usuario.notificaciones_pausa_hasta = ahora() - timedelta(minutes=1)   # it ended: back to normal
         db.commit()
         assert avisos._con_push(db, "semana") == [u] and push.puede_recibir(db, usuario, "social")
+
+
+def test_sessions_reminder_only_for_people_with_a_plan(web_ctx):
+    from web.modelos import Ajustes
+    cl = sesion_grupos(web_ctx, "a@x.com")
+    assert 'name="semana"' not in cl.get("/notificaciones").text   # no plan: nothing to remind
+    with web_ctx.sesiones() as db:
+        db.add(Ajustes(usuario_id=uid(web_ctx), config={}))
+        db.commit()
+    assert 'name="semana"' in cl.get("/notificaciones").text

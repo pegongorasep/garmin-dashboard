@@ -14,7 +14,7 @@
     <li>{{ t("fusion.km", km=r.km) }} · {{ t("fusion.actividades", n=r.actividades) }}</li>
     <li>{{ t("fusion.plan_si") if r.tiene_plan else t("fusion.plan_no") }}</li>
     <li>{{ t("fusion.grupos", n=r.grupos|length) }}{% if r.grupos %}: {{ r.grupos|join(", ") }}{% endif %}</li>
-    <li>{{ t("fusion.creada", fecha=r.creado.strftime("%Y-%m-%d")) }}</li>
+    <li>{{ t("fusion.creada", fecha=fdate(r.creado.strftime("%Y-%m-%d"))) }}</li>
   </ul>
   {% if ambos %}<label><input type="radio" name="queda" value="{{ r.id }}" {% if r.id == queda_id %}checked{% endif %}> {{ t("fusion.queda_esta") }}</label>{% endif %}
   {% endcall %}

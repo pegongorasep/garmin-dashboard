@@ -261,7 +261,7 @@ function resumenSemanaPasada(d) {
   const tiene = r.sesiones_total != null;
   const pct = tiene && r.pct != null ? r.pct : 0;
   const minutos = (r.stats || {}).minutos || 0;
-  const bajo = (r.intensidad || {}).bajo;
+  const bajo = (r.intensidad || {}).sin_fc ? null : (r.intensidad || {}).bajo;   // no heart-rate data that week: no zone percentage
   const resumen = lineaSemana(r.stats, textoSinActividad(), bajo != null ? [T("sitio.sp.bajas", { v: fmt(bajo, 0) })] : [], "sp-resumen");
   const verSemana = () => { semIdx = idxPasada; pintarSemana(d); const x = $("hoy-semana"); if (x && x.firstElementChild) x.firstElementChild.scrollIntoView({ behavior: "smooth", block: "start" }); };
   // La línea 2 vive en el summary: tocar «Entendido» no debe abrir ni cerrar el detalle.

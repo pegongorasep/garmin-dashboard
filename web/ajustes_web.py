@@ -19,7 +19,7 @@ from . import app_nativa, cambios, grupos, hora, primer_inicio, tube_farewell, u
 from . import cuerpo_forma as cf
 from . import cuerpo_importar as ci
 from . import formatos
-from .deps import actual, formulario, get_db, render
+from .deps import actual, fecha_texto, formulario, get_db, render
 from .moderation import blocks as moderation_blocks
 from .modelos import Cambio, Subida, Usuario, ahora
 from .errores import ErrorT, texto
@@ -325,12 +325,7 @@ ENTEROS = ("grasa_visceral", "puntuacion", "altura_cm", "tmb_kcal")
 
 def fecha_legible(request, iso: str) -> str:
     """«20 nov 2026» / «Nov 20, 2026» (como la fecha de un sello de Tu viaje); lo que no es una fecha, tal cual."""
-    try:
-        d = date.fromisoformat(str(iso))
-    except ValueError:
-        return str(iso)
-    meses = i18n.t("motor.meses_cortos", request.state.idioma).split(",")
-    return request.state.t("viaje.fecha", d=d.day, m=meses[d.month - 1], a=d.year)
+    return fecha_texto(request, iso)
 
 
 def _por_fecha(meds, fecha):

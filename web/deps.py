@@ -4,6 +4,7 @@ Cada app tiene su propio `app.state` (settings, sesiones, plantillas), así que 
 Todos los módulos con rutas usan estas funciones con `router = APIRouter()`.
 """
 import secrets
+from datetime import date
 
 import anyio
 from fastapi import Depends, HTTPException, Request
@@ -48,6 +49,18 @@ def pagina_suspendida(request: Request) -> Response:
     return render(request, "mensaje.html", status=403, titulo=request.state.t("mod.suspendida_t"), texto=request.state.t("mod.suspendida_x"), sin_volver=True)
 
 
+def fecha_texto(request: Request, iso) -> str:
+    """«20 nov 2026» / «Nov 20, 2026» for the language of the page (the same text as a stamp date of Tu viaje); anything that is not an
+    ISO date comes back as it is. Pages use it as `fdate(...)` so a date is never shown raw as 2027-01-03."""
+    try:
+        d = date.fromisoformat(str(iso))
+    except ValueError:
+        return str(iso)
+    from dashboard import i18n   # inside: deps stays light for the modules that import it first
+    meses = i18n.t("motor.meses_cortos", request.state.idioma).split(",")
+    return request.state.t("viaje.fecha", d=d.day, m=meses[d.month - 1], a=d.year)
+
+
 def render(request: Request, nombre: str, status: int = 200, **ctx) -> Response:
     cfg = request.app.state.settings
     cookie = request.cookies.get(auth.COOKIE_CSRF)
@@ -62,7 +75,7 @@ def render(request: Request, nombre: str, status: int = 200, **ctx) -> Response:
             invita = invita_contexto.de_cookie(db, request.cookies.get("oauth_volver", ""))
     resp = request.app.state.plantillas.TemplateResponse(
         request, nombre, {"invita": invita, "csrf": auth.campo_csrf(cfg.secret_key, cookie), "t": request.state.t, "tn": request.state.tn,
-                          "idioma": request.state.idioma, "settings": cfg,
+                          "idioma": request.state.idioma, "settings": cfg, "fdate": lambda iso: fecha_texto(request, iso),
                           "cuenta_prueba": getattr(request.state, "cuenta_prueba", None),
                           "letra": getattr(request.state, "letra", None),
                           "sin_sesion": sin_sesion, **ctx}, status_code=status)

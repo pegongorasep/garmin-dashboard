@@ -282,3 +282,17 @@ def test_feed_gives_the_edit_link_only_on_the_viewers_own_hand_logged_activity(w
     monkeypatch.setattr(feed.calculo, "calcular_base", falso_calcular({ua: [(1, hecha)], ub: [(1, {**hecha, "id": "m42"})]}))
     items = {x["usuario_id"]: x for x in ids_feed(a)["items"]}
     assert items[ua]["editar"] == "/actividad/41" and "editar" not in items[ub] and "_id" not in items[ub] and "_id" not in items[ua]
+
+
+def test_feed_names_walk_and_strength_in_the_viewers_language(web_ctx, monkeypatch):
+    a, b, c, gid = tres(web_ctx)
+    ua, ub = uid_de(web_ctx, "a@x.com"), uid_de(web_ctx, "b@x.com")
+    with web_ctx.sesiones() as db:
+        db.get(Usuario, ub).idioma = "en"
+        db.commit()
+    web_ctx.app.state.memoria_idioma.olvidar_persona(ub)
+    fuerza, caminar = act("fuerza"), {**act("caminar"), "nombre": "Caminar", "icono": "caminar"}
+    propia = {**act("otra"), "nombre": "Mi gimnasio"}   # a name the owner chose is never translated
+    monkeypatch.setattr(feed.calculo, "calcular_base", falso_calcular({ua: [(1, fuerza), (2, caminar), (3, propia)]}))
+    assert {x["tipo"] for x in ids_feed(b)["items"]} == {"Strength", "Walk", "Mi gimnasio"}
+    assert {x["tipo"] for x in ids_feed(a)["items"]} == {"Fuerza", "Caminar", "Mi gimnasio"}
