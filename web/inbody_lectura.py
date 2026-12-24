@@ -295,9 +295,13 @@ def _clave_de(texto: str) -> tuple[str, int] | None:
     return mejor
 
 
+_ETIQUETA_FECHA = re.compile(r"\b(fecha|date)\b", re.I)   # «Fecha», «Date», «Test Date», «Fecha de la prueba»
+
+
 def _fecha_hora(lineas):
     fecha = hora = None
     for celdas in lineas:
+        etiquetada = any(_ETIQUETA_FECHA.search(str(c)) for c in celdas if not isinstance(c, date))
         for c in celdas:
             if isinstance(c, date) and not isinstance(c, str):
                 fecha = fecha or inbody_fecha.iso_valida((c.date() if hasattr(c, "date") else c).isoformat())
@@ -305,7 +309,7 @@ def _fecha_hora(lineas):
                     hora = hora or f"{c.hour:02d}:{c.minute:02d}"
                 continue
             t = str(c)
-            fecha = fecha or inbody_fecha.fecha_en_texto(t)
+            fecha = fecha or inbody_fecha.fecha_en_texto(t, etiquetada=etiquetada)
             h = re.search(r"\b([01]?\d|2[0-3]):([0-5]\d)\b", t)
             if h and fecha:
                 hora = hora or f"{int(h[1]):02d}:{h[2]}"

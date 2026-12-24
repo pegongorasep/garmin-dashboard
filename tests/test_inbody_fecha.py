@@ -14,9 +14,47 @@ from web.modelos import Cambio, InBody
 HOY = date(2026, 12, 23)
 
 
-@pytest.mark.parametrize("texto", ["24.05.25", "24/05/25", "24-05-25", "Fecha 24.05.25 13:45", "2024.05.25", "25.05.2024"])
+@pytest.mark.parametrize("texto", ["24.05.25", "Fecha 24.05.25 13:45", "2024.05.25", "25.05.2024", "2024-05-25"])
 def test_two_digit_year_is_year_first(texto):
     assert fe.fecha_en_texto(texto, HOY) == "2024-05-25"
+
+
+@pytest.mark.parametrize("texto", ["18.5-24.9", "24.1-29.4", "13.4-16.4", "22.9", "86.2kg", "IMC 22.9 18.5-24.9 kg/m2"])
+def test_ranges_and_decimals_are_not_dates(texto):
+    assert fe.fecha_en_texto(texto, HOY) is None
+    assert fe.fecha_en_texto(texto, HOY, etiquetada=True) is None
+
+
+def test_pdf_text_range_before_real_date_does_not_win():
+    campos = il.extraer_campos("IMC 22.9 18.5-24.9\nFecha 2024.06.30 08:15\n")
+    assert (campos["fecha"], campos["hora"]) == ("2024-06-30", "08:15")
+
+
+def test_two_digit_triples_whole_cell_conventions():
+    assert fe.fecha_en_texto("05/03/24", HOY) == "2024-03-05"            # only day first is a valid date
+    assert fe.fecha_en_texto("24/12/25", HOY) == "2025-12-24"            # both valid, «/» → day first
+    assert fe.fecha_en_texto("24/05/25", HOY) == "2025-05-24"            # both valid, «/» → day first
+    assert fe.fecha_en_texto("24.05.25", HOY) == "2024-05-25"            # both valid, «.» → year first
+    assert fe.fecha_en_texto("31.12.24", HOY) == "2024-12-31"            # only day first is valid
+    assert fe.fecha_en_texto("24.12.25 08:30", HOY) == "2024-12-25"
+    assert fe.fecha_en_texto("05.03.09", HOY) is None                    # 2009: before 2010 either way
+    assert fe.fecha_en_texto("2009.12.31", HOY) is None
+    assert fe.fecha_en_texto("27.12.31", HOY) is None                    # future either way
+    assert fe.fecha_en_texto("24.12.25", date(2025, 6, 1)) == "2024-12-25"   # 2025-12-24 is future then
+
+
+def test_two_digit_date_in_free_text_needs_label_or_time():
+    assert fe.fecha_en_texto("peso 24.05.25 kg", HOY) is None
+    assert fe.fecha_en_texto("peso 24.05.25 kg", HOY, etiquetada=True) == "2024-05-25"
+    assert fe.fecha_en_texto("prueba 24.05.25 08:30", HOY) == "2024-05-25"
+    assert il._fecha_hora([["Test Date", "ref 24.05.25 x"]]) == ("2024-05-25", None)
+    assert il._fecha_hora([["ref 24.05.25 x"]]) == (None, None)
+
+
+def test_csv_day_first_two_digit_dates():
+    enc = "Date,Weight(kg),Skeletal Muscle Mass(kg),Percent Body Fat(%)\n"
+    meds = il.mediciones_csv((enc + "05/03/24,80,35,20\n").encode())
+    assert [m["fecha"] for m in meds] == ["2024-03-05"]
 
 
 def test_two_digit_year_never_falls_back_to_day_first():
