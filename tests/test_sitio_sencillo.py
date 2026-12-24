@@ -158,3 +158,13 @@ def test_help_page_starts_with_trips_and_walks_then_training_under_its_own_headi
         for n in range(1, 6):
             assert catalog[f"sitio.ay.v{n}_t"] and catalog[f"sitio.ay.v{n}_x"]
         assert catalog["sitio.ay.via_t"] and catalog["sitio.ay.entreno_t"]
+
+
+def test_runner_rows_show_the_average_pace_and_the_week_before_the_plan_says_what_it_is_for():
+    """AB: the run row says its pace (min/km or min/mi by units) without opening the day; «Antes del plan» has a one-line note;
+    the first card of a new trip says «Cuenta desde hoy»."""
+    semanas = (SITE / "vista_semanas.js").read_text()
+    assert "conRitmo ? `${mmss(U.pace(detalle.ritmo_s))} ${U.paceLabel()}` : null" in semanas
+    assert 's.antes_plan ? h("p", { class: "nota" }, T("sitio.sel.antes_x")) : null' in semanas
+    app = (SITE / "app.js").read_text()
+    assert 'v.desde_hoy && !llego ? T("sitio.viaje.cuenta_hoy") : ""' in app

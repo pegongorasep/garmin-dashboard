@@ -367,7 +367,19 @@ def unir(request: Request, db: Session, usuario: Usuario, grupo: Grupo) -> str |
         db.flush()
         _viaje().entra(db, grupo.id, usuario.id, _viaje().hoy_de(request, db, usuario), request.app.state.reloj)
         db.commit()
+    _avisar_entrada(request, db, usuario, grupo)
     return None
+
+
+def _avisar_entrada(request: Request, db: Session, usuario: Usuario, grupo: Grupo) -> None:
+    """The chat's own notice line («<name> entró al grupo», the same `chat.auto` the walks use) and the group push the others already
+    receive for activity. Both are best effort: joining never fails because of them."""
+    try:
+        from . import avisos, chat   # late: both import this module
+        chat.auto(db, usuario.id, [grupo.id], {"tipo": "entro"}, f"entro:{grupo.id}:{usuario.id}")
+        avisos.entrada_grupo(db, request.app.state.settings, usuario, grupo, request.app.state.mandar_push)
+    except Exception as e:   # noqa: BLE001
+        log.warning("grupos: aviso de entrada (%s)", type(e).__name__)
 
 
 @router.get("/grupos/unirse/{token}")

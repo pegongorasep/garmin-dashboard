@@ -390,6 +390,26 @@ def actividad_grupo(db, settings, usuario: Usuario, acts: list, hoy: date, manda
         return 0
 
 
+def entrada_grupo(db, settings, nuevo: Usuario, grupo: Grupo, mandar=None) -> int:
+    """Someone joined: the other members of the group who are not paused (and nobody blocked either way) get the `grupo` push, with
+    `tag` per group (a newer one replaces it on the phone). Nothing if the newcomer does not share activities. Never raises."""
+    try:
+        if not settings.cookie_segura or nuevo.borrado is not None or not nuevo.compartir_actividades:
+            return 0
+        bloqueados = blocked_with(db, nuevo.id)
+        avisos = []
+        for m, u in grupos.miembros_de(db, grupo.id):
+            if m.pausado or u.id == nuevo.id or u.id in bloqueados:
+                continue
+            texto = lambda idioma, gn=grupo.nombre: (gn, i18n.t("notif.grupo_entro_x", idioma, nombre=_de_pila(nuevo, idioma)))   # noqa: E731
+            avisos.append(push.Aviso(u, "grupo", texto, _url_grupo(u, grupo.id), f"grupo-{grupo.id}-entro", f"entro:{grupo.id}:{nuevo.id}"))
+        return push.notificar_varios(db, settings, avisos, mandar) if avisos else 0
+    except Exception as e:   # noqa: BLE001
+        log.warning("avisos: entrada al grupo (%s)", type(e).__name__)
+        deshacer(db, "")
+        return 0
+
+
 def _paradas_de(pais: str, ruta_id: str, sentido: str, idioma: str) -> dict | None:
     """La ruta del viaje de grupo vista en su sentido (en el regreso, al revés), con los nombres en `idioma`."""
     from dashboard import viaje as v

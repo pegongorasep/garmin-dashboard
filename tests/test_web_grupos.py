@@ -520,3 +520,14 @@ def test_card_with_plan_starting_next_monday_is_not_sin_plan(web_ctx):
         db.get(Plan, uid).plan = planes_v6.generar(normalizar_config(cfg))
         db.commit()
     assert "Su plan empieza el 2026-11-30" in cl.get(f"/grupos/{gid}").text and "Sin plan todavía" not in cl.get(f"/grupos/{gid}").text
+
+
+def test_joining_a_group_writes_one_system_line_in_its_chat(web_ctx):
+    """AA: «<name> entró al grupo» through the existing chat notices (`chat.auto`); joining twice or reloading writes no second one."""
+    a, b = sesion(web_ctx, "a@x.com"), sesion(web_ctx, "b@x.com")
+    gid = crear(a)
+    tk = liga(a, gid)
+    assert post(b, f"/grupos/unirse/{tk}").headers["location"] == f"/grupos/{gid}"
+    post(b, f"/grupos/unirse/{tk}")   # already a member: nothing more
+    lineas = [m["texto"] for m in a.get(f"/api/grupos/{gid}/chat").json()["mensajes"] if m["tipo"] == "auto"]
+    assert len(lineas) == 1 and lineas[0].endswith("entró al grupo") and len(lineas[0]) > len("entró al grupo")
