@@ -246,6 +246,7 @@ def cambiar_salida(salida_id: str, request: Request, db=Depends(get_db)):
         return _error(404)
     fila.tipo, fila.actualizada = tipo, ahora()
     db.commit()
+    avisos.actividad_corregida(db, u, f"m{fila.id}", fila.tipo, (fila.distancia_m or 0) / 1000)
     return salidas.respuesta(db, fila)
 
 
@@ -258,8 +259,10 @@ def borrar_salida(salida_id: str, request: Request, db=Depends(get_db)):
     if fila is None:
         return _error(404)
     salidas.borrar_ruta(db, fila.id)
+    clave = f"m{fila.id}"
     db.delete(fila)
     db.commit()
+    avisos.actividad_corregida(db, u, clave)
     return {"ok": True}
 
 

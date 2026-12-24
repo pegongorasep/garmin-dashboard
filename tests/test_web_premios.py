@@ -49,9 +49,9 @@ def grupo(db, miembros, pais, ruta, desde, unidos=None):
     return g, v
 
 
-def llega(db, uid, ruta, clave="p", pais="yucatan", idas=1):
-    """A stamp: the person finished `ruta` (personal «p» or group «g<id>»)."""
-    db.add(Sello(usuario_id=uid, pais=pais, ruta=ruta, clave=clave, fecha=HOY, idas=idas))
+def llega(db, uid, ruta, clave="p", pais="yucatan", idas=1, fecha=HOY):
+    """A stamp: the person finished `ruta` (personal «p» or group «g<id>») on `fecha`."""
+    db.add(Sello(usuario_id=uid, pais=pais, ruta=ruta, clave=clave, fecha=fecha, idas=idas))
     db.commit()
 
 

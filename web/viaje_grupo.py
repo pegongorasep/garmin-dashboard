@@ -89,7 +89,11 @@ class _Datos:
 
     def km_vivo(self, t: ViajeTramo) -> float:
         """Km de un tramo: el fijo, o lo hecho desde su fecha menos su descuento."""
-        return v.km_tramo(self.suyas(t), t.desde, t.descuento_km, t.km_fijo)
+        return v.km_tramo(self.suyas(t), t.desde, self.descuento(t), t.km_fijo)
+
+    def descuento(self, t: ViajeTramo) -> float:
+        """The discount of a tramo that can still be spent (see `viaje_km.descuento_de`)."""
+        return viaje_km.descuento_de(t, self.suyas(t))
 
     def suyas(self, t: ViajeTramo) -> list:
         """Las actividades que pueden contar en un tramo (sin lo que ya estaba hecho el día en que se abrió)."""
@@ -126,7 +130,7 @@ def _cruce(viaje: Viaje, d: _Datos) -> dict | None:
     eventos = []
     for t in propios:
         if not t.cerrado:
-            eventos += [(f, t.usuario_id or 0, t.id, km) for f, km in v.eventos_netos(d.suyas(t), t.desde, t.descuento_km)]
+            eventos += [(f, t.usuario_id or 0, t.id, km) for f, km in v.eventos_netos(d.suyas(t), t.desde, d.descuento(t))]
     cr = v.llegada_grupo(fijos, eventos, ruta["km"])
     return {**cr, "ruta": ruta} if cr is not None else None
 
@@ -254,7 +258,7 @@ def cierra(db: Session, grupo_id: int, usuario_id: int) -> None:
                                                         ViajeTramo.cerrado.is_(False))))
     for t in abiertos:
         acts = v.sin_previo(viaje_km.de_persona(db, usuario_id, t.desde), t.desde, t.previo_km)
-        t.km_fijo = round(v.km_tramo(acts, t.desde, t.descuento_km), 3)
+        t.km_fijo = round(v.km_tramo(acts, t.desde, viaje_km.descuento_de(t, acts)), 3)
         t.cerrado = True
     db.flush()
 
@@ -321,9 +325,10 @@ def elegir(db: Session, grupo_id: int, pais: str, ruta_id: str, hoy: date, senti
     suyos = _hoys(db, activos, hoy, ahora)
     hechos = _km_de_hoy(db, {u: suyos[u] for u in activos if u not in seguir})
     for u in activos:
-        desde, descuento, previo = v.siguiente_tramo(seguir.get(u), suyos[u], hechos.get(u, 0.0))
+        ant = seguir.get(u)
+        desde, descuento, previo = v.siguiente_tramo(ant, suyos[u], hechos.get(u, 0.0), d.descuento(ant) if ant is not None else None)
         db.add(ViajeTramo(viaje_id=viaje.id, ruta=ruta_id, usuario_id=u, desde=desde, descuento_km=descuento, previo_km=previo,
-                          sentido=sentido))
+                          sentido=sentido, abierto=suyos[u]))
     if not activos:
         db.add(_marca(viaje, ruta_id, hoy, sentido))
     viaje.ruta = ruta_id
@@ -511,7 +516,7 @@ def _km_antes(d: _Datos, tramos: list[ViajeTramo], km: float) -> float | None:
     for t in tramos:
         if t.cerrado or t.km_fijo is not None:
             continue
-        for f, k in v.eventos_netos(d.suyas(t), t.desde, t.descuento_km):
+        for f, k in v.eventos_netos(d.suyas(t), t.desde, d.descuento(t)):
             por_dia[f] = por_dia.get(f, 0.0) + k
     if not por_dia:
         return None

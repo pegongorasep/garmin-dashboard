@@ -80,9 +80,11 @@ def _anotar(db: Session, tramos: list[ViajeTramo], clave: str, km: float) -> Non
         if ruta is None:
             continue
         for vuelta in v.vueltas([t for t in tramos if t.ruta == ruta_id], ruta["km"]):
-            aportes = [(f, t.usuario_id, k) for t in vuelta for f, k in v.eventos_de_tramo(
-                v.sin_previo(acts.get(t.usuario_id, []), t.desde, t.previo_km), t.desde, t.descuento_km,
-                (t.km_fijo or 0.0) if t.cerrado else None)]
+            aportes = []
+            for t in vuelta:
+                mias = v.sin_previo(acts.get(t.usuario_id, []), t.desde, t.previo_km)
+                aportes += [(f, t.usuario_id, k) for f, k in v.eventos_de_tramo(
+                    mias, t.desde, viaje_km.descuento_de(t, mias), (t.km_fijo or 0.0) if t.cerrado else None)]
             presentes = [(t.usuario_id, t.desde) for t in vuelta if not t.cerrado and t.usuario_id is not None]   # in the group now, even with 0 km
             for lugar, fecha, quienes in v.pasos_por_lugar(ruta["paradas"], aportes, presentes):
                 for u in quienes:
