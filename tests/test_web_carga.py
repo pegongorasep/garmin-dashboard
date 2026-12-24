@@ -107,7 +107,7 @@ def test_index_trae_la_pantalla_de_carga(web_ctx):
     _, cl = listo(web_ctx, "d@x.com")
     html = cl.get("/").text
     assert '<body class="cargando-app">' in html
-    assert '<div id="carga" aria-live="polite"><div class="cargando pagina" role="status"><img src="/logo-carga.svg" width="96" height="96"' in html
+    assert '<div id="carga" aria-live="polite"><div class="cargando pagina" role="status"><img src="/logo-carga-suelto.svg" width="96" height="96"' in html
     assert 'fill="var(--z' not in html and '<p class="frase"></p>' in html
 
 

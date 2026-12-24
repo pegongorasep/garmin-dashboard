@@ -51,7 +51,7 @@ def test_en_camino_forma_exacta_y_sin_fechas(m):
     assert set(t) == BASE | {"pct", "falta", "km_antes"}
     c = colores(m)
     assert t == {"estado": "en_camino", "grupo_id": m.gid, "grupo": "Los Fieras", "ruta_id": "progreso", "ruta": "Progreso",
-                 "sentido": "ida", "zona": "yucatan", "km": 10.0, "km_antes": 6.0, "total": 35, "pct": 28.6, "falta": {"lugar": "Dzibilchaltún", "km": 7.0},
+                 "sentido": "ida", "zona": "yucatan", "km": 10.0, "km_antes": 6.0, "total": 35, "pct": 28.6, "falta": {"lugar": "Dzibilchaltún", "km": 7.0, "dibujo": "templo"},
                  "lugares": t["lugares"],
                  "corredores": [{"foto": None, "reloj": False, "color": c[n], "turno": k} for n, k in (("Carla", 0), ("Ana", 1), ("Beto", 2))]}
     assert [(x["nombre"], x["km"], x["dibujo"]) for x in t["lugares"]] == [("Mérida", 0, "merida"), ("Dzibilchaltún", 17, "templo"), ("Progreso", 35, "faro")]
@@ -77,7 +77,7 @@ def test_casi_en_la_meta_no_se_redondea_a_llegado(m):
     m.elegir("progreso")
     m.corre("Ana", 21, 34.97)
     [t] = hoy(m)
-    assert (t["estado"], t["km"], t["falta"]) == ("en_camino", 34.9, {"lugar": "Progreso", "km": 0.1})
+    assert (t["estado"], t["km"], t["falta"]) == ("en_camino", 34.9, {"lugar": "Progreso", "km": 0.1, "dibujo": "faro"})
 
 
 def test_hoy_manda_a_todos_con_turno_la_propia_al_frente_aunque_no_tenga_km(web_ctx):
@@ -150,7 +150,7 @@ def test_regreso_a_donde_se_regresa_y_lugares_al_reves(m):
     [t] = hoy(m)
     assert (t["estado"], t["sentido"], t["ruta_id"], t["ruta"], t["km"]) == ("en_camino", "regreso", "progreso", "Mérida", 5.0)
     assert [(x["nombre"], x["km"]) for x in t["lugares"]] == [("Progreso", 0), ("Dzibilchaltún", 18), ("Mérida", 35)]
-    assert t["falta"] == {"lugar": "Dzibilchaltún", "km": 13.0}
+    assert t["falta"] == {"lugar": "Dzibilchaltún", "km": 13.0, "dibujo": "templo"}
 
 
 def test_la_segunda_llegada_tambien_sale_aunque_el_sello_sea_viejo(m):

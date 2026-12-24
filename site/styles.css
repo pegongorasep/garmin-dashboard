@@ -43,7 +43,7 @@ body > .pie { margin-top: auto; padding-inline: 0; }   /* pie al fondo si el con
 .hoy-saludo { display: grid; gap: var(--space-2); }
 .hoy-saludo h1 { margin: 0; font: 700 28px/34px var(--font-sans); }
 .hoy-fila-mas { display: flex; align-items: center; gap: var(--space-8); height: 44px; }   /* altura fija: la línea de hoy a la izquierda, el «+» a la derecha */
-.hoy-fila-mas .hoy-linea { flex: 1; }
+.hoy-fila-mas .hoy-linea { flex: 1; display: flex; align-items: center; height: 44px; white-space: normal; overflow: visible; text-overflow: clip; }   /* two lines at most, never cut with «…»: the row keeps its 44 px */
 .hoy-registrar { flex: none; display: inline-flex; align-items: center; gap: var(--space-4); box-sizing: border-box; min-height: 44px; margin-left: auto; padding: 0 var(--space-14); border-radius: var(--radius-pill); background: var(--accent-bg); color: var(--accent); font: 600 14px/1 var(--font-sans); text-decoration: none; }   /* «+ Registrar»: the «+» with its label */
 .hoy-registrar span { font-size: 20px; }
 .hoy-linea { display: block; margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; height: 22px; font: 500 15px/22px var(--font-sans); color: var(--ink-2); text-decoration: none; }
@@ -285,7 +285,7 @@ a.hoy-linea { color: var(--accent); }
 .sn-viaje { display: grid; gap: var(--space-8); align-content: start; }
 .sn-viaje > * { margin: 0; min-width: 0; }
 /* Tu viaje en Viajes: tu monito grande, la semana y la tira del pasaporte; todo de altura fija (se llena al llegar) */
-.tv-mono { display: block; height: 190px; border-radius: var(--radius-card); background: var(--viaje-tierra); overflow: hidden; }
+.tv-mono { display: block; height: 190px; border-radius: var(--radius-card); background: linear-gradient(var(--viaje-cielo) 88%, var(--viaje-tierra) 88%); overflow: hidden; }
 .tv-mono { position: relative; }
 .tv-mono-esq { display: grid; place-items: center; align-content: center; gap: var(--space-8); height: 100%; }
 .tv-sellos .esq { height: 80px; border-radius: var(--radius-inner); }
@@ -294,13 +294,16 @@ a.hoy-linea { color: var(--accent); }
 .sn-monitos-esq { display: flex; justify-content: center; gap: var(--space-12); align-items: center; height: 10em; }
 .tv-mono svg { display: block; width: 100%; height: 100%; }
 .tv-bloque { display: grid; gap: var(--space-8); }   /* the week, the stamps and «Ver pasaporte ›»: one block, one spacing */
-.tv-semana { height: 1.5lh; margin: 0; text-align: start; color: var(--ink-2); font-size: 14px; font-variant-numeric: tabular-nums; }
-.tv-pas { display: grid; grid-template-rows: 80px 1.5lh; gap: var(--space-4); }
+.tv-semana { height: 22px; margin: 0; text-align: start; color: var(--ink-2); font: 400 14px/22px var(--font-sans); font-variant-numeric: tabular-nums; }
+.tv-pas { display: grid; grid-template-rows: 80px 22px; gap: var(--space-4); }
+.tv-pas.tv-pas-vacio { grid-template-rows: 22px 22px; gap: 0; }   /* no stamps yet: two tight lines, the real content, not an empty 80 px slot */
+.tv-pas-vacio .tv-sellos { height: 22px; display: block; }
 .tv-sellos { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-4); height: 80px; overflow: hidden; }
 .tv-sello { display: block; height: 80px; min-width: 0; }
 .tv-sello svg { display: block; width: 100%; height: 100%; }
-.tv-vacio { grid-column: 1 / -1; align-self: center; margin: 0; text-align: start; color: var(--muted); font-size: 14px; }
-.tv-ver { justify-self: end; font-size: 14px; color: var(--accent); text-decoration: none; }
+.tv-vacio { grid-column: 1 / -1; align-self: center; margin: 0; text-align: start; color: var(--muted); font: 400 14px/22px var(--font-sans); }
+.tv-ver { justify-self: end; font: 400 14px/22px var(--font-sans); color: var(--accent); text-decoration: none; }
+.tv-pas-vacio .tv-ver { justify-self: start; }
 .sn-n { font: 600 19px/24px var(--font-sans); min-height: 24px; overflow-wrap: anywhere; }
 .sn-monitos { min-height: 10em; }
 .sn-corridas { display: grid; gap: var(--space-8); }
@@ -367,7 +370,8 @@ body:has(#vista-grupo:not([hidden]) > .grupo-panel.chat:not([hidden])) > #app { 
 .mm-chips button { flex: 1; min-width: 0; height: 36px; font: inherit; font-size: 13px; border-radius: var(--radius-pill); border: 1px solid var(--grid); background: var(--surface); color: var(--ink-2); cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mm-chips button[aria-selected="true"] { background: var(--accent-bg); color: var(--accent); border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
 .mm-esc { height: min(34vh, 280px); }
-.mm-escena { display: block; width: 100%; height: 100%; background: var(--viaje-tierra); border-radius: var(--radius-card); cursor: pointer; }
+.mm-esc { border-radius: var(--radius-card); overflow: hidden; }
+.mm-escena { display: block; width: 100%; height: 100%; background: linear-gradient(var(--viaje-cielo) 90%, var(--viaje-tierra) 90%); cursor: pointer; }
 .mm-cuenta { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: var(--space-10); align-items: center; height: 64px; }
 .mm-chico { width: 42px; height: 60px; background: var(--viaje-tierra); border-radius: var(--radius-inner); }
 .mm-num { display: grid; grid-template-rows: 1.4em 1.2em; min-width: 0; }

@@ -944,7 +944,7 @@ def test_api_del_regreso(web_ctx):
     assert validar.problemas(hoy) == []
     t = hoy["ui"]["viaje"]
     assert (t["sentido"], t["ruta"], t["ruta_id"], t["km"], t["falta"]) == (
-        "regreso", "Mérida", "progreso", 21.0, {"lugar": "Mérida", "km": 14.0})
+        "regreso", "Mérida", "progreso", 21.0, {"lugar": "Mérida", "km": 14.0, "dibujo": "merida"})
     assert [(x["nombre"], x["km"]) for x in t["lugares"]] == [("Progreso", 0), ("Dzibilchaltún", 18), ("Mérida", 35)]
 
     corre("c", "2026-11-28", 14)

@@ -37,6 +37,7 @@ ESTATICOS_SITE = {"base.js": "text/javascript", "app.js": "text/javascript", "no
                   "icono-192.png": "image/png", "icono-512.png": "image/png", "icono-maskable-512.png": "image/png",
                   "icono-aviso.png": "image/png", "favicon-32.png": "image/png", "favicon.svg": "image/svg+xml",
                   "logo.svg": "image/svg+xml", "logo-carga.svg": "image/svg+xml",
+                  "logo-suelto.svg": "image/svg+xml", "logo-carga-suelto.svg": "image/svg+xml",
                   "apple-touch-icon.png": "image/png", "dibujo-github.svg": "image/svg+xml",
                   "google5818f826513bb1cf.html": "text/html"}   # Google Search Console ownership (Play developer website); keep it
 FUENTES = {"Lexend-latin.woff2"}

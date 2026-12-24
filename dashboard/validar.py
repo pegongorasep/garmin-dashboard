@@ -31,6 +31,12 @@ PROHIBIDAS = {"activityId", "activityName", "ownerDisplayName", "ownerFullName",
 PREFIJOS_LIGAS = ("https://github.com/", "https://connect.garmin.com/app/settings/")
 
 
+def _falta_vale(falta) -> bool:
+    """El siguiente lugar de la ruta: su nombre, los km que faltan y (opcional) el id de su dibujo; nunca el id del lugar."""
+    return (isinstance(falta, dict) and {"lugar", "km"} <= set(falta) <= {"lugar", "km", "dibujo"}
+            and re.fullmatch(r"[a-z_]{0,20}", str(falta.get("dibujo", ""))) is not None)
+
+
 def _lugares_valen(lugares) -> bool:
     """Los lugares de una tarjeta de Tu viaje en Hoy."""
     return isinstance(lugares, list) and all(isinstance(x, dict) and {"nombre", "km", "dibujo"} <= set(x) <= {"nombre", "km", "dibujo", "dato", "nota"}
@@ -108,7 +114,7 @@ def _viaje_grupo_vale(x) -> bool:
     if "km_antes" in x and (x["estado"] != "en_camino" or isinstance(x["km_antes"], bool) or not isinstance(x["km_antes"], (int, float)) or not 0 <= x["km_antes"] <= x["km"]):
         return False
     return (type(x["grupo_id"]) is int and _version_vale(x) and ("zona" not in x or _zona_vale(x["zona"])) and x["sentido"] in ("ida", "regreso") and _lugares_valen(x["lugares"])
-            and ("falta" not in x or (isinstance(x["falta"], dict) and set(x["falta"]) == {"lugar", "km"}))
+            and ("falta" not in x or (isinstance(x["falta"], dict) and _falta_vale(x["falta"])))
             and isinstance(corredores, list) and len(corredores) <= 12
             and all(isinstance(c, dict) and set(c) - {"reloj", "viste", "mascota"} in ({"foto", "color"}, {"foto", "color", "turno"}) and type(c.get("reloj", False)) is bool and _foto_vale(c["foto"])
                     and ("viste" not in c or _viste_vale(c["viste"])) and ("mascota" not in c or _mascota_vale(c["mascota"]))
@@ -204,7 +210,7 @@ def problemas(datos: dict) -> list:
         elif "lugares" in viaje and not (
                 _lugares_valen(viaje["lugares"]) and _foto_vale(viaje["foto"])
                 and viaje["sentido"] in ("ida", "regreso") and _version_vale(viaje)
-                and ("falta" not in viaje or set(viaje["falta"]) == {"lugar", "km"})
+                and ("falta" not in viaje or _falta_vale(viaje["falta"]))
                 and ("zona" not in viaje or _zona_vale(viaje["zona"])) and ("mascota" not in viaje or _mascota_vale(viaje["mascota"]))
                 and ("km_antes" not in viaje or (viaje["estado"] == "en_camino" and _km_antes_vale(viaje["km_antes"], viaje["km"])))
                 and ("llegada" not in viaje or _llegada_vale(viaje["llegada"], viaje["estado"]))

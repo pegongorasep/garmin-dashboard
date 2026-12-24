@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="4 10 114 114" width="114" height="114">
+<clipPath id="head"><circle cx="66" cy="52" r="30"/></clipPath>
+<g class="p-wave">
+<path d="M38 48C30 44 24 48 16 44" fill="none" stroke="#14202e" stroke-width="12.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M38 48C30 44 24 48 16 44" fill="none" stroke="#ffffff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<g class="p-body">
+<path d="M32 119V112C32 95 46 86 66 86C86 86 100 95 100 112V119Z" fill="#f7b538" stroke="#14202e" stroke-width="5.2" stroke-linejoin="round" paint-order="stroke"/>
+</g>
+<g class="p-arm">
+<path d="M70 100L90 110L101 93" fill="none" stroke="#14202e" stroke-width="17" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M70 100L90 110L101 93" fill="none" stroke="#ffffff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<g class="p-head">
+<circle cx="66" cy="52" r="33.9" fill="#14202e"/>
+<circle cx="66" cy="52" r="30" fill="#52cfc2"/>
+</g>
+<g class="p-band">
+<path d="M38.1 43Q66 29.5 93.9 43" fill="none" stroke="#ffffff" stroke-width="6.6" stroke-linecap="round" stroke-linejoin="round" pathLength="1" clip-path="url(#head)"/>
+</g>
+<g class="p-face">
+<circle cx="57" cy="58" r="3.15" fill="#14202e"/>
+<circle cx="75" cy="58" r="3.15" fill="#14202e"/>
+<path d="M58.8 67Q66 81.4 73.2 67" fill="none" stroke="#14202e" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"/>
+</g></svg>

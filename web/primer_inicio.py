@@ -111,12 +111,12 @@ def _cumplidos(hechos: Hechos) -> dict:
 
 
 def _barras(u: Usuario, hechos: Hechos) -> dict:
-    """Los 5 primeros pasos (las 5 barras de avance). Hecho = cumplido o saltado; la cuenta siempre lo está.
+    """Los 5 primeros pasos (los 5 sellos del pasaporte; la clave del dato se sigue llamando `barras`). Hecho = cumplido o saltado; la cuenta siempre lo está.
     vista: "reloj" (grande: falta conectar el reloj desde el teléfono; sin url: el sitio abre la app o dice que la descargue)
     | "historial" (grande: llega el historial) | "compacta" | "completa" (5 de 5: el sitio solo se despide si ese teléfono la vio
     incompleta). `siguiente`: el paso del botón, en el orden de SALTOS.
     `lista`: los demás pendientes que enlistan las vistas grandes. El plan espera mientras falte el historial.
-    `llave`: con qué recuerda el teléfono cuántas barras vio de esta cuenta."""
+    `llave`: con qué recuerda el teléfono cuántos sellos vio de esta cuenta."""
     saltados = hechos.saltados
     cumplidos, espera = _cumplidos(hechos), esperando_historial(u)
     urls = {"reloj": None, "plan": "/plan/nuevo", "grupo": "/grupos", "inbody": "/cuerpo"}

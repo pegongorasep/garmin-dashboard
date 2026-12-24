@@ -145,12 +145,11 @@ button.dia:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px;
 .tabs a[aria-current="page"] { color: var(--ink); }
 .tabs a[aria-current="page"] svg { background: var(--accent-bg); color: var(--accent); }
 
-/* Cargando: el monito aparece y saluda (logo-carga.svg trae su animación y respeta prefers-reduced-motion) */
+/* Cargando: el monito aparece y saluda (logo-carga-suelto.svg trae su animación y respeta prefers-reduced-motion) */
 .cargando { display: grid; place-items: center; gap: 12px; min-height: 200px; }
 .cargando.pagina { animation: ahi-pantalla-aparece .3s .3s backwards; position: fixed; align-content: center; inset: 0; min-height: 100dvh; padding-block: env(safe-area-inset-top, 0px) env(safe-area-inset-bottom, 0px); pointer-events: none; }   /* carga de página completa: al centro exacto de la pantalla, sin hacer scroll */
 .cargando img { width: 96px; height: 96px; display: block; }   /* tamaño fijo: nada salta */
 .cargando .frase { font: 600 13.5px/19px var(--font-sans); min-height: 19px; }
-@keyframes ahi-sube { 0% { transform: scaleY(0) } 14% { transform: scaleY(1) } 72% { transform: scaleY(1) } 86%, 100% { transform: scaleY(0) } }   /* barras de los primeros pasos */
 @keyframes ahi-pantalla-aparece { from { opacity: 0 } }   /* con retraso de .3 s: en una carga rápida el logo no llega a verse */
 @media (prefers-reduced-motion: reduce) { .cargando.pagina { animation-duration: .001s; } }   /* mismo retraso, sin transición */
 /* Carga inicial del sitio: hasta que la app está pintada solo se ve #carga (los diálogos no se esconden) */
@@ -491,6 +490,7 @@ body.cargando-app > :not(#carga):not(dialog) * { visibility: hidden !important; 
   .anim .a-flota { animation: ahi-flota 3.2s ease-in-out 1.6s; }
   .anim .a-late { animation: ahi-late 1.8s ease-in-out 1.1s; }
   .anim .a-sube { animation: ahi-barra .7s cubic-bezier(.3, 1.4, .5, 1) backwards; }
+  .anim .a-sella { animation: ahi-sella var(--dur-festejo) var(--ease-rebote) backwards; }
   .anim .a-d1 { animation-delay: .1s; } .anim .a-d2 { animation-delay: .2s; }
   .anim .a-d3 { animation-delay: .3s; } .anim .a-d4 { animation-delay: .4s; } .anim .a-d5 { animation-delay: .55s; }
   .anim .a-d6 { animation-delay: .75s; } .anim .a-d7 { animation-delay: .95s; } .anim .a-d8 { animation-delay: 1.15s; }
@@ -510,14 +510,15 @@ body.cargando-app > :not(#carga):not(dialog) * { visibility: hidden !important; 
 @keyframes ahi-late { 50% { opacity: .35; } }
 @keyframes ahi-barra { from { transform: scaleY(0); } }
 
-/* PrimerosPasos: las 5 barras de avance. Grande (falta Garmin o llega el historial) y compacta de altura fija (45 + 44 px) */
-.pi-barras { display: block; width: 77px; height: 72px; overflow: visible; }
-.pi-barras g, .pi-barras rect { transform-box: fill-box; transform-origin: 50% 100%; }
-.pi-barras g:nth-child(2) { --r: .1s; } .pi-barras g:nth-child(3) { --r: .2s; } .pi-barras g:nth-child(4) { --r: .3s; } .pi-barras g:nth-child(5) { --r: .4s; }
-.pi-barras .a-asoma { opacity: 0; }
+/* PrimerosPasos: los 5 sellos del pasaporte. Grande (falta Garmin o llega el historial) y compacta de altura fija (45 + 44 px) */
+.pi-sellos { display: block; width: 190px; height: 72px; overflow: visible; }
+.pi-sellos .ps { transform-box: fill-box; transform-origin: 50% 50%; }
+.pi-sellos .ps-hueco { opacity: .6; }   /* the empty slot: a dotted outline */
+.pi-sellos .ps-sigue { stroke-linecap: round; }   /* the next one: dotted in the accent colour */
+.pi-sellos > g:nth-child(2) { --r: .1s; } .pi-sellos > g:nth-child(3) { --r: .2s; } .pi-sellos > g:nth-child(4) { --r: .3s; } .pi-sellos > g:nth-child(5) { --r: .4s; }
 .pi-tarjeta p, .pi-t { margin: 0; overflow-wrap: anywhere; }
 .pi-grande { justify-items: center; text-align: center; gap: var(--space-12); padding-block: var(--space-16); }
-.pi-espera .pi-barras { width: 150px; height: 141px; }
+.pi-espera .pi-sellos { width: min(280px, 100%); height: 141px; }
 .pi-cuenta, .pi-mientras { font-size: 12px; line-height: 16px; color: var(--muted); }
 .pi-t { font: 600 18px/24px var(--font-sans); }
 .pi-x { font-size: 14px; line-height: 20px; color: var(--ink-2); max-width: 20em; }
@@ -527,21 +528,23 @@ body.cargando-app > :not(#carga):not(dialog) * { visibility: hidden !important; 
 .pi-grande > .pi-msg { margin-block: calc(-1 * var(--space-8)); }
 .pi-compacta { grid-template-rows: 45px 44px; }
 .pi-compacta.pi-sin-acciones { grid-template-rows: 45px; }   /* no actions: no blank second row */
-.pi-compacta .pi-barras { width: 48px; height: 45px; }
+.pi-compacta .pi-sellos { width: 98px; height: 45px; flex: none; }
 .pi-fila { display: flex; align-items: center; gap: var(--space-12); min-width: 0; }
 .pi-linea { flex: 1; min-width: 0; max-height: 40px; overflow: hidden; font: 600 14px/20px var(--font-sans); }
 .pi-acciones { display: flex; align-items: center; gap: var(--space-12); min-width: 0; white-space: nowrap; }
 .pi-lista { display: grid; justify-self: stretch; text-align: left; }
 .pi-paso { display: flex; align-items: center; justify-content: space-between; min-height: 44px; color: var(--ink); font-size: 14px; text-decoration: none; border-top: 1px solid var(--grid); }
 .pi-paso:first-child { border-top: 0; }
-/* Entrada (vacío) y barra nueva o 5 de 5 (logro), una vez con `anim`; la espera del historial se repite */
+/* Entrada (vacío) y sello nuevo o 5 de 5 (logro), una vez con `anim`; la espera del historial se repite */
 @media (prefers-reduced-motion: no-preference) {
   .anim .a-asoma { animation: ahi-asoma 1.6s ease-in-out 1s 2; }
   .anim .a-brinca { animation: ahi-brinca .6s ease-out 1.1s; }
-  .pi-barras .a-arma { animation: ahi-sube 2.6s cubic-bezier(.3, 1.4, .5, 1) var(--r, 0s) infinite backwards; }
+  .pi-sellos .ps-arma { animation: ahi-sella-espera 2.6s var(--ease-rebote) var(--r, 0s) infinite backwards; }
 }
 @keyframes ahi-asoma { 50% { opacity: .55; } }
-@keyframes ahi-brinca { 50% { transform: scaleY(1.35); } }
+@keyframes ahi-brinca { 50% { transform: scale(1.22); } }
+@keyframes ahi-sella { from { transform: scale(1.7); opacity: 0; } }   /* the stamp comes down on its slot */
+@keyframes ahi-sella-espera { 0% { transform: scale(1.7); opacity: 0 } 14% { transform: scale(1); opacity: 1 } 72% { transform: scale(1); opacity: 1 } 86%, 100% { opacity: 0 } }
 
 /* Formulario: grupos de campos */
 .formulario { display: grid; gap: var(--space-16); }
@@ -1048,7 +1051,7 @@ a.cb-auto:focus-visible, .cb-mas:focus-visible { outline: 2px solid var(--focus)
 .sg-tarjeta { --sg-fondo: var(--surface); position: relative; flex: none; scroll-snap-align: center; box-sizing: border-box; display: grid; grid-template-rows: 1.25rem 1.1rem 1.5rem; align-content: center; justify-items: start; gap: 1px; width: 128px; min-height: 5.5rem; padding: 6px 10px; border: 2px solid transparent; border-radius: var(--radius-inner); background: var(--sg-fondo); color: var(--ink); text-align: left; font: 400 12px/1.1 var(--font-sans); cursor: pointer; }
 .sg-tarjeta[aria-selected="true"] { --sg-fondo: color-mix(in srgb, var(--accent) 12%, var(--surface)); border-color: var(--accent); }
 .sg-nuevo { width: 96px; grid-template-rows: auto auto; justify-items: center; align-content: center; gap: var(--space-4); border: 2px dashed var(--grid); background: transparent; text-align: center; }   /* «+ Nuevo viaje»: same height as the cards, never selected */
-.sg-nuevo .sg-t { color: var(--ink-2); font: 600 12.5px/1.25rem var(--font-sans); }
+.sg-nuevo .sg-t { color: var(--ink-2); font: 600 12.5px/1.1rem var(--font-sans); white-space: normal; overflow: visible; text-overflow: clip; text-wrap: balance; }   /* the whole label, on two lines if needed */
 .sg-mas-ico { color: var(--accent); font: 500 26px/1 var(--font-sans); }
 .sg-tarjeta:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .sg-t, .sg-l { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

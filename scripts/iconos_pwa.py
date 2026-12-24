@@ -1,6 +1,6 @@
 """Single source of the app logo: a little runner waving (tealhead with a white headband and a face, white arm, yellow body).
 
-    python scripts/iconos_pwa.py                 # --variant web: PNGs, SVGs and favicon in site/ (PWA, header, loading screen)
+    python scripts/iconos_pwa.py                 # --variant web: PNGs, SVGs and favicon in site/ (PWA) and the loose mark (header, loader)
     python scripts/iconos_pwa.py --variant app   # Android adaptive icon, monochrome, notification and splash vectors
     python scripts/iconos_pwa.py --variant play  # Google Play graphics in apps/android/play/ (icon 512 + feature 1024x500)
     python scripts/iconos_pwa.py --variant ios   # iOS AppIcon (one opaque 1024x1024 PNG) + launch screen logo and color
@@ -309,6 +309,9 @@ def _el(layer, clip_id):
     kind = layer["kind"]
     if kind == "disc":
         return '<circle cx="%g" cy="%g" r="%g" fill="%s"/>' % (*layer["c"], layer["r"], color)
+    if kind == "shape":   # filled path with its outline drawn underneath the fill (outside only)
+        return ('<path d="%s" fill="%s" stroke="%s" stroke-width="%g" stroke-linejoin="round" paint-order="stroke"/>'
+                % (layer["d"], color, hexa(layer["edge"]), layer["w"]))
     if kind == "ring":
         return '<circle cx="%g" cy="%g" r="%g" fill="none" stroke="%s" stroke-width="%g"/>' % (*layer["c"], layer["r"], color, layer["w"])
     extra = ' pathLength="1"' if layer["part"] == "band" else ""
@@ -348,6 +351,49 @@ def svg_markup(detail="full", animated=False):
             out.append('<g class="p-%s">' % group)
         out.append(_el(layer, "head"))
     out.append("</g></g></svg>")
+    return "\n".join(out) + "\n"
+
+
+# ---------- the loose mark (inside the app: no tile) ----------
+
+LOOSE_VIEW = (4, 10, 114, 114)    # x, y, width, height of the loose bust, in box units
+LOOSE_OUTLINE = 2.6               # navy outline around the white wave and the body, so they read on a light page
+# Body of the bust: shoulders with a flat base, outlined in navy. The navy outline of the whole mark (not the page colour) is
+# what keeps the white arm, wave and headband readable on the light page, and it disappears on the dark one.
+LOOSE_BODY = "M32 119V112C32 95 46 86 66 86C86 86 100 95 100 112V119Z"
+
+
+def loose_scene():
+    """Layers of the loose mark: the tile's figure with a short rounded body and a navy outline under the white wave and
+    the body. Same `part` names as `scene`, so the loading animation works on it."""
+    layers = []
+    for layer in scene("full", edge=BG):
+        if layer["part"] == "wave":
+            layers.append(dict(layer, w=layer["w"] + 2 * LOOSE_OUTLINE, color=BG))
+        if layer["part"] == "body":
+            layers.append(dict(part="body", kind="shape", d=LOOSE_BODY, color=BODY, edge=BG, w=2 * LOOSE_OUTLINE))
+            continue
+        layers.append(layer)
+    return layers
+
+
+def loose_markup(animated=False):
+    """The loose mark as a standalone SVG: the same figure as the tile without the navy square. One file serves both themes
+    (an <img> only follows prefers-color-scheme, and the theme can be forced by hand), so nothing here depends on the page."""
+    x, y, w, h = LOOSE_VIEW
+    out = ['<svg xmlns="http://www.w3.org/2000/svg" viewBox="%d %d %d %d" width="%d" height="%d">' % (x, y, w, h, w, h)]
+    if animated:
+        out.append(ANIMATION)
+    out.append('<clipPath id="head"><circle cx="66" cy="52" r="30"/></clipPath>')
+    group = None
+    for layer in loose_scene():
+        if layer["part"] != group:
+            if group:
+                out.append("</g>")
+            group = layer["part"]
+            out.append('<g class="p-%s">' % group)
+        out.append(_el(layer, "head"))
+    out.append("</g></svg>")
     return "\n".join(out) + "\n"
 
 
@@ -420,7 +466,8 @@ def web_files():
              "icono-maskable-512.png": fitted_png(512, MASKABLE_SAFE), "apple-touch-icon.png": tile_png(180, rounded=False),
              "icono-aviso.png": silhouette_png(96), "favicon-32.png": tile_png(32),
              "logo.svg": svg_markup().encode(), "logo-carga.svg": svg_markup(animated=True).encode(),
-             "favicon.svg": svg_markup("small").encode()}
+             "favicon.svg": svg_markup("small").encode(),
+             "logo-suelto.svg": loose_markup().encode(), "logo-carga-suelto.svg": loose_markup(animated=True).encode()}
     return files
 
 

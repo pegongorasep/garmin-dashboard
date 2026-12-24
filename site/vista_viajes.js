@@ -373,7 +373,10 @@ function tuMonitoNodo(v) {
   cargarViajeHoy(!!v.mascota).then(() => {
     if (typeof CORREDOR === "undefined" || !ranura.isConnected) return;
     const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-    svg.setAttribute("viewBox", "-50 -90 100 96"); svg.setAttribute("aria-hidden", "true");
+    svg.setAttribute("viewBox", "-90 -90 180 102"); svg.setAttribute("aria-hidden", "true");
+    // the horizon: sky, hills, ground and, small on the right, the drawing of the next place of the trip
+    // (Python gives its id; none = neutral)
+    CORREDOR.horizonte(svg, v.estado === "en_camino" && v.falta ? v.falta.dibujo : "");
     // Your pet (`v.mascota`, chosen in Mi monito) stands beside the figure, same spots as in Mi monito (the bike is on the right)
     const lugar = typeof MASCOTAS !== "undefined" && v.mascota && MASCOTAS.LISTA[v.mascota] ? ({ bici: { fig: -18, pet: 22 }, iguana: { fig: 16, pet: -14 } }[v.mascota] || { fig: 14, pet: -24 }) : null;
     const pet = lugar ? MASCOTAS.dibujar(svg, v.mascota, { x: lugar.pet, y: 0 }) : null;
@@ -405,8 +408,12 @@ window.addEventListener("viaje:cambio", () => { tuPasCache = null; ++viajeCambio
 /** La tira del pasaporte: tus últimos sellos (el más reciente primero; los dorados salen como en el pasaporte) y «Ver pasaporte ›». Altura fija; llena al llegar. */
 function tuPasaporteNodo() {
   const sellos = h("div", { class: "tv-sellos", "aria-live": "polite" }, ...[0, 1, 2, 3].map(() => DS.esqueleto({ forma: "bloque" })));
-  const vacio = () => DS.sustituye(sellos, h("p", { class: "tv-vacio" }, T("sitio.tuviaje.pas_vacio")));
   const ver = h("a", { class: "tv-ver", href: "#viaje/mio/pasaporte" }, T("sitio.tuviaje.ver_pas"));
+  const pas = h("div", { class: "tv-pas" }, sellos, ver);
+  const vacio = () => {   // no stamps yet: the block shrinks to its two real lines (no empty slot for stamps)
+    pas.classList.add("tv-pas-vacio");
+    DS.sustituye(sellos, h("p", { class: "tv-vacio" }, T("sitio.tuviaje.pas_vacio")));
+  };
   const pide = () => (tuPasCache ? Promise.resolve(tuPasCache) : fetch("/api/viaje", { credentials: "same-origin", headers: { Accept: "application/json" } })
     .then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.json(); }).then((j) => { tuPasCache = j; return j; }));
   cargarViaje().then(pide).then((j) => {
@@ -421,7 +428,7 @@ function tuPasaporteNodo() {
       return a;
     }));
   }).catch(() => { if (sellos.isConnected) vacio(); });
-  return h("div", { class: "tv-pas" }, sellos, ver);
+  return pas;
 }
 
 const datosIds = new WeakMap();   // each `datos` object gets a number: a reload (new object) always repaints Viajes

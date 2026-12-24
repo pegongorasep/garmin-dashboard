@@ -72,6 +72,7 @@ const MONITO = (() => {
     function figura(entra) {
       detener();
       escena.replaceChildren(); chico.replaceChildren();
+      CORREDOR.horizonte(escena);   // the neutral horizon behind the figure
       escena.setAttribute("aria-label", `${d.lleva}. ${lugar ? T("sitio.monito.mascota_tuya", { nombre: nombreMascota(mascotaId) }) + ". " : ""}${T("sitio.monito.baila")}`);
       pet = lugar ? MASCOTAS.dibujar(escena, mascotaId, { x: lugar.pet, y: 0 }) : null;   // detrás de la figura
       if (pet) pet.paso(0, "quieto");

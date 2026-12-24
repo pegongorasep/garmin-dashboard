@@ -414,7 +414,7 @@ function guardarBarrasVistas(llave, n) {
   try { localStorage.setItem(`pasos-${llave}`, String(n)); } catch (e) { /* sin almacenamiento: no se recuerda */ }
 }
 
-/** Las 5 barras de los primeros pasos (ui.primer_inicio.barras: Python decide vista, hechos, siguiente, lista y ligas). Lo único del
+/** Los 5 sellos de los primeros pasos (ui.primer_inicio.barras: Python decide vista, hechos, siguiente, lista y ligas). Lo único del
  *  sitio es recordar cuántas se vieron: las nuevas se encienden una vez, y con 5 de 5 brincan y la tarjeta se va, solo si aquí se
  *  había visto incompleta (con «reducir movimiento» ya no sale). «Saltar» y «No tengo Garmin» vuelven a pedir data.json. */
 function tarjetaPasos(b) {
@@ -434,7 +434,7 @@ function tarjetaPasos(b) {
     } });
     return boton;
   };
-  const props = { vista, barras: { hechos: n, desde: antes ?? 0, sigue: vista !== "historial", etiqueta: T(vista === "historial" ? "sitio.pi.barras_espera" : "sitio.pi.barras", { n }) },
+  const props = { vista, barras: { hechos: n, desde: antes ?? 0, sigue: vista !== "historial", etiqueta: T(vista === "historial" ? "sitio.pi.sellos_espera" : "sitio.pi.sellos", { n }) },
     lista: b.lista.map((id) => ({ texto: T(`sitio.pi.paso_${id}`), href: b.pasos.find((p) => p.id === id).url })) };
   if (vista === "garmin") {
     const msg = h("p", { class: "pi-msg", role: "status" }, "\u00a0");   // ranura reservada: el resultado de «Enviarme la guía» no empuja nada

@@ -1,6 +1,6 @@
 [
   {"name": "01_TuViaje", "path": "/#viaje/mio", "anchors": {"es-MX": "Qué ver de tu viaje", "en-US": "What to see of your trip"}},
-  {"name": "02_Viajes", "path": "/#viaje/tu", "anchors": {"es-MX": "Mi viaje", "en-US": "My trip"}},
+  {"name": "02_Viajes", "path": "/#viaje/tu", "anchors": {"es-MX": "Esta semana", "en-US": "This week"}},
   {"name": "03_Grupo", "path": "/#juntos/1/chat", "anchors": {"es-MX": "Silenciar chat", "en-US": "Mute chat"}},
   {"name": "04_Hoy", "path": "/#hoy", "anchors": {"es-MX": "Registrar actividad", "en-US": "Log an activity"}},
   {"name": "05_Plan", "path": "/#plan", "anchors": {"es-MX": "Toca una semana", "en-US": "Tap a week"}}

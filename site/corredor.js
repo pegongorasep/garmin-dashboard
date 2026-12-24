@@ -3,6 +3,8 @@
 // El dibujo es el de las muestras aprobadas (docs/muestras/viaje2_pagina.html, vestuario_*.html y mi_monito.html).
 const CORREDOR = (() => {
   const HALO = "var(--viaje-mono-halo)", ROPA = "var(--viaje-mono-ropa)", ATRAS = "var(--viaje-mono-ropa2)", TENIS = "var(--viaje-mono-tenis)";
+  // Someone's own monito with nothing chosen is dressed like the logo: turquoise head, mango shirt (a group colour or a photo ring still wins)
+  const CABEZA = "var(--viaje-mono-cabeza)", CAMISETA = "var(--viaje-mono-camiseta)";
   const RELOJ = "var(--viaje-mono-reloj)", RELOJ_CARA = "var(--viaje-mono-reloj-cara)";
   const M = { cadera: -18, hombro: -29, inclina: 3, muslo: 9, brazo: 8, gana: 11, r: 15, cy: -47, cuello: 1.5, g: { torso: 12, muslo: 7, pierna: 5.5, tenis: 6.5, brazo: 5 } };
   // Lo que ocupa uno (con escala 1): a cada lado de los pies, hacia arriba y hacia abajo. En pelotón: entre uno y otro, y la insignia «+N».
@@ -34,7 +36,7 @@ const CORREDOR = (() => {
 
   /** La cabeza: la foto recortada en círculo; sin foto (o si no carga), un color con banda. `color` = el aro de su tramo en el grupo. */
   function cabeza(padre, r, foto, color, E = 2.4, conCara = false) {
-    const fuera = el("g", {}, padre), g = el("g", {}, fuera), tinta = color || "var(--accent)";
+    const fuera = el("g", {}, padre), g = el("g", {}, fuera), tinta = color || (foto ? "var(--accent)" : CABEZA);
     el("circle", { r: r + E, fill: HALO }, g);
     el("circle", { r, fill: tinta }, g);
     el("path", { d: `M${-r * 0.93} ${-r * 0.3}Q0 ${-r * 0.75} ${r * 0.93} ${-r * 0.3}`, fill: "none", stroke: HALO, "stroke-width": r * 0.22 }, g);
@@ -55,6 +57,21 @@ const CORREDOR = (() => {
     }
     // la cara no se voltea cuando el corredor mira a la izquierda
     return { pon: (x, y) => fuera.setAttribute("transform", `translate(${x} ${y})`), mira: (lado) => g.setAttribute("transform", `scale(${lado} 1)`) };
+  }
+
+  /** The stage behind a big monito (Viajes, Mi monito): soft sky, two low hills, the ground and its line, and, when `dibujo` is the id of one of
+   *  DIBUJOS, that landmark (the next place of the trip) small on the right of the horizon. The feet stand at y = 0; the shapes are far wider than
+   *  the viewBox so the stage fills a box of any shape. Colours: tokens only. Call it before drawing the figure. */
+  function horizonte(padre, dibujo = "") {
+    const g = el("g", { class: "v-horizonte", "aria-hidden": "true" }, padre);
+    el("rect", { x: -2000, y: -600, width: 4000, height: 600, fill: "var(--viaje-cielo)" }, g);
+    el("ellipse", { cx: -78, cy: 0, rx: 46, ry: 9, fill: "var(--viaje-colina)" }, g);
+    el("ellipse", { cx: 64, cy: 0, rx: 54, ry: 7, fill: "var(--viaje-colina)" }, g);
+    el("rect", { x: -2000, y: -1, width: 4000, height: 600, fill: "var(--viaje-tierra)" }, g);
+    el("path", { d: "M-2000 -1H2000", stroke: "var(--viaje-colina)", "stroke-width": 1.2, fill: "none" }, g);
+    const arte = typeof DIBUJOS === "undefined" ? "" : DIBUJOS.dib(dibujo);
+    if (arte) el("g", { class: "v-horizonte-lugar", transform: "translate(66 -2) scale(.75)" }, g).innerHTML = arte;
+    return g;
   }
 
   const mas = (p, a, l) => [p[0] + Math.sin(a) * l, p[1] + Math.cos(a) * l];
@@ -148,7 +165,7 @@ const CORREDOR = (() => {
     const capas = { halo: capaHalo, atras: el("g", {}, g), brazo: null, medio: null, frente: null, arriba: null, regiones: null }, partes = [];
     const atras = lado(false);
     capas.brazo = el("g", {}, g);   // sobre el brazo de atrás (pulsera), bajo el torso
-    const torso = trazo(g, "var(--accent)", gr.torso), cuello = d.cuello ? trazo(g, ROPA, gr.cuello) : null;
+    const torso = trazo(g, CAMISETA, gr.torso), cuello = d.cuello ? trazo(g, ROPA, gr.cuello) : null;
     capas.medio = el("g", {}, g);
     const delante = lado(true);
     capas.frente = el("g", {}, g);
@@ -297,5 +314,5 @@ const CORREDOR = (() => {
     return fuera;
   }
 
-  return { monito, figura, peloton, caja, sepDe, pieza, revisa, regionesEncimadas, ranuraDe, nivelDe, ORDEN, MINI_PX, datos: { COSAS, CUERPOS, REGIONES, huesos, marcos, tf, dibujo } };
+  return { monito, figura, peloton, caja, horizonte, sepDe, pieza, revisa, regionesEncimadas, ranuraDe, nivelDe, ORDEN, MINI_PX, datos: { COSAS, CUERPOS, REGIONES, huesos, marcos, tf, dibujo } };
 })();

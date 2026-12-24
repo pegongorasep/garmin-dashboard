@@ -89,7 +89,10 @@ function abrirPedido(nodos, pedido) {
 }
 
 // Marca
-def("Marca", "Marca", "DS.marca()", "El monito saludando (logo.svg, de scripts/iconos_pwa.py) y el nombre.", DS.marca());
+def("Marca", "Marca", "DS.marca()",
+  "El monito suelto, sin el cuadro azul (logo-suelto.svg, de scripts/iconos_pwa.py; contorno azul para leerse en claro "
+    + "y en oscuro) y el nombre.",
+  DS.marca());
 def("Marca", "Cargando", "DS.cargando()", "El monito aparece (cabeza, diadema, carita) y saluda mientras llegan los datos. Con { pagina: true } queda al centro de la pantalla (carga inicial).", DS.cargando("Armando tu semana…"));
 def("Marca", "Error de carga", "DS.errorCarga()", "Cuando data.json no llega.",
   DS.errorCarga({ texto: "Revisa tu conexión y vuelve a intentar. Si sigue igual, puede que tu repo no haya subido datos hoy.", detalle: "data.json: 404" }));
@@ -144,17 +147,33 @@ const otrosPasos = [{ texto: "Unirme a un grupo", href: "#" }, { texto: "Agregar
 def("Contenedores", "Cuenta regresiva", "DS.cuentaRegresiva()", "La próxima carrera en Hoy. Con más de 7 días, un renglón de altura fija (ícono, nombre, «Faltan N días», fecha); con 7 o menos, una tarjeta con el número grande. Toda la pieza lleva al Plan.",
   DS.cuentaRegresiva({ modo: "renglon", titulo: "Faltan 31 días", nombre: "10K de Mérida", fecha: "Dom 10 ene" }),
   DS.cuentaRegresiva({ modo: "tarjeta", titulo: "Faltan 5 días", nombre: "10K de Mérida", fecha: "Dom 10 ene", linea: "Te quedan 2 sesiones antes de la carrera" }));
-def("Contenedores", "Primeros pasos", "DS.primerosPasos() · DS.barrasPasos() · DS.listaPasos()", "Las 5 barras de avance en Hoy (la única invitación, al final; arriba mientras no haya ni una actividad): una encendida por paso hecho. Grande mientras falte Garmin o llegue el historial; después, compacta de altura fija. La barra nueva sube una vez y con 5 de 5 brincan. Con «reducir movimiento», todo quieto.",
+def("Contenedores", "Primeros pasos", "DS.primerosPasos() · DS.sellosPasos() · DS.listaPasos()", "Los 5 sellos del pasaporte en Hoy (la única invitación, al final; arriba mientras no haya ni una actividad): uno entintado por paso hecho, los demás con su hueco punteado y el que sigue se asoma. Grande mientras falte Garmin o llegue el historial; después, compacta de altura fija. El sello nuevo se estampa una vez y con 5 de 5 brincan. Con «reducir movimiento», todo quieto.",
   pasosConRepetir({ vista: "garmin", barras: { hechos: 1, desde: 0, sigue: true, etiqueta: "1 de 5 primeros pasos" }, cuenta: "1 de 5 · ya tienes cuenta", titulo: "Conecta tu Garmin",
     texto: "Tus corridas y tu sueño llegan solos. Necesitas una computadora.",
     acciones: [DS.boton("Conectar", { href: "#" }), DS.boton("Enviarme la guía por correo", { variante: "sec" }), DS.boton("No tengo Garmin", { variante: "texto" })],
     nota: h("p", { class: "pi-msg" }, "\u00a0"), lista: [{ texto: "Armar mi plan", href: "#" }, ...otrosPasos] }),
-  DS.primerosPasos({ vista: "historial", barras: { etiqueta: "Las barras se arman mientras llega tu historial" }, titulo: "Estamos trayendo tu último año",
+  DS.primerosPasos({ vista: "historial", barras: { etiqueta: "Los sellos se estampan al llegar tu historial" }, titulo: "Estamos trayendo tu último año",
     texto: "Puedes cerrar la app. Esto sigue solo.", mientras: "Mientras tanto:", lista: otrosPasos }),
   pasosConRepetir({ vista: "compacta", barras: { hechos: 2, desde: 1, sigue: true, etiqueta: "2 de 5 primeros pasos" }, titulo: "2 de 5 · Sigue: tu plan",
     acciones: [DS.boton("Armar mi plan", { href: "#" }), DS.boton("Saltar", { variante: "texto" })] }),
   pasosConRepetir({ vista: "completa", barras: { hechos: 5, desde: 4, etiqueta: "5 de 5 primeros pasos" }, titulo: "5 de 5" }),
   DS.tarjeta({ titulo: "Primeros pasos (vista de coach)" }, DS.listaPasos([{ texto: "Armar mi plan", href: "#" }, { texto: "Agregar mi InBody", href: "#" }])));
+if (typeof CORREDOR !== "undefined") {
+  const escenaHorizonte = (dibujo) => {
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("viewBox", "-90 -90 180 102");
+    svg.setAttribute("aria-hidden", "true");
+    CORREDOR.horizonte(svg, dibujo);
+    const monito = CORREDOR.figura(svg, {});
+    monito.coloca(0, 0, 1, 1);
+    monito.pose("quieto");
+    return h("div", { class: "tv-mono", style: "height: 190px" }, svg);
+  };
+  const queHorizonte = "El escenario del monito grande (Viajes y Mi monito): cielo suave, colinas, suelo y, a la derecha y chico, "
+    + "el dibujo del siguiente lugar del viaje (Python da su id en `falta.dibujo`). Sin viaje, el horizonte neutro. Altura fija.";
+  def("Tu viaje", "Horizonte del monito", "CORREDOR.horizonte()", queHorizonte,
+    h("div", { class: "cat-horizontes" }, escenaHorizonte("faro"), escenaHorizonte("")));
+}
 def("Contenedores", "Íconos de evento del Plan", "DS.ico()", "Esquina de cada cuadrito de semana: carrera, viaje, enfermedad y prueba.",
   DS.tarjeta({}, h("div", { class: "leyenda" }, ["medalla", "avion", "termometro", "cronometro"].map((n) => h("span", {}, DS.ico(n), n)))));
 def("Contenedores", "Fila de ayuda con muestra", "DS.filaMuestra()", "Muestra visual a la izquierda y texto a la derecha; se usa en el «?» de las 12 semanas.",

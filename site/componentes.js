@@ -22,28 +22,37 @@ const DS = (() => {
     return svg;
   };
 
-  // Las 5 barras de avance de los primeros pasos (no son la marca): zonas de color de menor a mayor.
-  const BARRAS_LOGO = [
-    [6, 38, 16, "var(--z1)"],
-    [17, 30, 24, "var(--z2)"],
-    [28, 22, 32, "var(--z3)"],
-    [39, 15, 39, "var(--z4)"],
-    [50, 8, 46, "var(--z5)"],
-  ];
-  /** Logo: el monito saludando (logo.svg; lo genera scripts/iconos_pwa.py). Con `animado`, la versión de la pantalla de carga. */
+  /** Logo: el monito suelto, sin cuadro (logo-suelto.svg, de scripts/iconos_pwa.py; se lee en claro y en oscuro).
+   *  Con `animado`, la de la pantalla de carga. */
   const logo = (clase, animado = false) =>
-    h("img", { src: animado ? "/logo-carga.svg" : "/logo.svg", alt: "", width: 96, height: 96, class: clase || null });
+    h("img", { src: animado ? "/logo-carga-suelto.svg" : "/logo-suelto.svg", alt: "", width: 96, height: 96, class: clase || null });
 
-  /** Las 5 barras de avance de los primeros pasos. `hechos` van encendidas, de izquierda a derecha, sobre las apagadas; las que van de
-   *  `desde` en adelante son nuevas y suben. `sigue`: la que falta se asoma. `brinca`: brincan todas. `espera`: se arman las
-   *  5 sin parar. */
-  const barrasPasos = ({ hechos = 0, desde = hechos, sigue = false, brinca = false, espera = false, etiqueta } = {}) =>
-    sv("svg", { class: "pi-barras", viewBox: "0 0 64 60", role: "img", "aria-label": etiqueta },
-      BARRAS_LOGO.map(([x, y, alto, color], i) => {
-        const barra = (clase, fill = color) => sv("rect", { class: clase, x, y, width: 8, height: alto, rx: 4, fill });
-        if (espera) return sv("g", {}, barra("a-arma"));
-        return sv("g", { class: brinca ? "a-brinca" : null }, barra(null, "var(--grid)"),
-          i < hechos ? barra(i >= desde ? `a-sube a-d${i + 1}` : null) : sigue && i === hechos ? barra("a-asoma") : null);
+  // The five first steps are five passport stamps in a row (viewBox 100 x 38, one stamp per 20 units, each a little tilted).
+  const STAMP_TILTS = [-8, 5, -4, 7, -6];
+  const STAMP_RADIUS = 8.5;
+  const STAMP_CHECK = "M-3 .4L-1 2.8L3.3 -2.4";
+  const stampRing = (r, width, extra = {}) => sv("circle", { r, fill: "none", "stroke-width": width, ...extra });
+  /** One inked stamp: double ring and a check, in the accent colour, tilted. `classes` carries the stamping animation. */
+  const inkedStamp = (tilt, classes) =>
+    sv("g", { class: classes }, sv("g", { transform: `rotate(${tilt})`, stroke: "var(--accent)", "stroke-linecap": "round" },
+      stampRing(STAMP_RADIUS, 1.7), stampRing(STAMP_RADIUS - 2.1, 0.6),
+      sv("path", { d: STAMP_CHECK, fill: "none", "stroke-width": 1.9, "stroke-linejoin": "round" })));
+  /** The empty slot of a stamp: a dotted outline. */
+  const emptyStamp = () => stampRing(STAMP_RADIUS, 1, { class: "ps-hueco", stroke: "var(--muted)", "stroke-dasharray": "2 2.6" });
+
+  /** The five stamps of the first steps. The first `hechos` are inked (from left to right) over the dotted slots; the ones from
+   *  `desde` on are new and get stamped. `sigue`: the next slot is outlined in the accent colour and peeks. `brinca`: all hop.
+   *  `espera`: the five are stamped over and over while the history arrives. */
+  const sellosPasos = ({ hechos = 0, desde = hechos, sigue = false, brinca = false, espera = false, etiqueta } = {}) =>
+    sv("svg", { class: "pi-sellos", viewBox: "0 0 100 38", role: "img", "aria-label": etiqueta },
+      STAMP_TILTS.map((tilt, i) => {
+        const slot = (...hijos) => sv("g", { transform: `translate(${10 + 20 * i} 19)` }, ...hijos);
+        if (espera) return slot(emptyStamp(), inkedStamp(tilt, "ps ps-arma"));
+        const inked = i < hechos ? inkedStamp(tilt, i >= desde ? `ps a-sella a-d${i + 1}` : "ps") : null;
+        const next = !inked && sigue && i === hechos
+          ? stampRing(STAMP_RADIUS, 1.3, { class: "ps-sigue a-asoma", stroke: "var(--accent)", "stroke-dasharray": "2 2.6" })
+          : null;
+        return slot(sv("g", { class: brinca ? "ps a-brinca" : "ps" }, emptyStamp(), inked, next));
       }));
 
   const fragmento = (...hijos) => {
@@ -120,12 +129,13 @@ const DS = (() => {
   const listaPasos = (items = []) => h("div", { class: "pi-lista" },
     items.map((p) => h("a", { class: "pi-paso", href: p.href }, p.texto, h("span", { "aria-hidden": "true" }, "\u203a"))));
 
-  /** Primeros pasos con barras. Recibe { vista: "garmin" | "reloj" | "historial" (grandes y centradas) | "compacta" | "completa"
-   *  (altura fija: barras chicas, una línea y la fila del botón), barras (lo de barrasPasos), cuenta (línea chica bajo las barras),
+  /** Primeros pasos con sellos. Recibe { vista: "garmin" | "reloj" | "historial" (grandes y centradas) | "compacta" | "completa"
+   *  (altura fija: sellos chicos, una línea y la fila del botón), barras (lo de sellosPasos: los sellos),
+   *  cuenta (línea chica bajo los sellos),
    *  titulo (en las chicas, la línea), texto, acciones: [nodos], nota (nodo con su ranura), mientras (rótulo de la lista),
    *  lista: [{ texto, href }] }. Se anima cuando el nodo o uno de arriba tiene `anim`. */
   const primerosPasos = ({ vista = "compacta", barras = {}, cuenta, titulo, texto, acciones = [], nota, mientras, lista = [] } = {}) => {
-    const dibujo = barrasPasos({ ...barras, espera: vista === "historial", brinca: vista === "completa" });
+    const dibujo = sellosPasos({ ...barras, espera: vista === "historial", brinca: vista === "completa" });
     // the actions row exists only when there are actions: without them (the «n of 5» line) the card is only as tall as its content
     if (!["garmin", "reloj", "historial"].includes(vista)) {
       const clase = acciones.length ? "pi-tarjeta pi-compacta" : "pi-tarjeta pi-compacta pi-sin-acciones";
@@ -399,7 +409,7 @@ const DS = (() => {
   Object.assign(dsShared, { uid, fragmento, conBrillo });
 
   return {
-    barrasPasos, listaPasos, primerosPasos, cuentaRegresiva, ico, logo, marca, avatar, tarjeta, pie, cargando, errorCarga,
+    sellosPasos, listaPasos, primerosPasos, cuentaRegresiva, ico, logo, marca, avatar, tarjeta, pie, cargando, errorCarga,
     estadoVacio, aviso, dialogoVersion, avisoCoach, confirmacion, bannerCambio, filaHistorial, boton, flotante, botonIco,
     dialogo, filaMuestra, burbuja, campo, opciones, chip, copiar, formulario, filaCampos, insignia, estado,
   };

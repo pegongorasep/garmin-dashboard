@@ -192,7 +192,7 @@ def assets() -> dict:
     """The files the site asks for by absolute path, as data URIs (the page never asks the network for any)."""
     mimes = {".svg": "image/svg+xml", ".png": "image/png"}
     out = {}
-    for name in ("logo.svg", "logo-carga.svg", "favicon.svg", "favicon-32.png", "icono-512.png", "icono-192.png", "icono-maskable-512.png",
+    for name in ("logo.svg", "logo-carga.svg", "logo-suelto.svg", "logo-carga-suelto.svg", "favicon.svg", "favicon-32.png", "icono-512.png", "icono-192.png", "icono-maskable-512.png",
                  "apple-touch-icon.png"):
         raw = (SITE / name).read_bytes()
         out["/" + name] = f"data:{mimes[Path(name).suffix]};base64," + base64.b64encode(raw).decode()
@@ -307,17 +307,18 @@ MOUNT = r"""
   // ── 1. logo ──
   section("demo-logo", (host) => {
     const img = (src, size, extra) => h("img", { src, width: size, height: size, alt: "", class: extra || null });
-    const animated = h("img", { src: "/logo-carga.svg", width: 96, height: 96, alt: "", class: "demo-carga" });
+    const animated = h("img", { src: "/logo-carga-suelto.svg", width: 96, height: 96, alt: "", class: "demo-carga" });
     let round = 0;
     const replay = () => {
       round += 1;
-      const text = decodeURIComponent(escape(atob(data.assets["/logo-carga.svg"].split(",")[1])));
+      const text = decodeURIComponent(escape(atob(data.assets["/logo-carga-suelto.svg"].split(",")[1])));
       animated.setAttribute("src", `data:image/svg+xml;base64,${btoa(unescape(encodeURIComponent(`${text}<!-- ${round} -->`)))}`);
     };
     host.append(
       labelled("Grande", h("div", { class: "demo-logo-grande" }, img("/icono-512.png", 512))),
       h("div", { class: "demo-fila" },
-        labelled("Mediano", img("/logo.svg", 60)),
+        labelled("Suelto (en la app)", img("/logo-suelto.svg", 60)),
+        labelled("Con cuadro (solo íconos)", img("/logo.svg", 60)),
         labelled("Chico", img("/favicon.svg", 32)),
         labelled("Pestaña", img("/favicon-32.png", 32)),
         labelled("Ícono de la app", h("span", { class: "demo-mascara" }, img("/icono-maskable-512.png", 64)))),

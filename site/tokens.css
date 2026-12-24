@@ -88,6 +88,8 @@
   --bad-texto: #ff8a80;
   --viaje-mar: #153a4d;
   --viaje-mar2: #25566c;
+  --viaje-cielo: #1c3a4f;
+  --viaje-colina: #234639;
   --viaje-tierra: #2c5348;
   --viaje-orilla: #6f6a45;
   --viaje-mata: #3f7358;
@@ -119,6 +121,8 @@
   --viaje-g11: #b4e64c;
   --viaje-g12: #6fe3f5;
   --viaje-mono-halo: #ffffff;
+  --viaje-mono-cabeza: #52cfc2;
+  --viaje-mono-camiseta: #f7b538;
   --viaje-mono-ropa: #2b3358;
   --viaje-mono-ropa2: #1b2140;
   --viaje-mono-tenis: #e0503c;
@@ -332,6 +336,8 @@
     --bad-texto: #b42318;
     --viaje-mar: #b9e0ea;
     --viaje-mar2: #8ecadb;
+    --viaje-cielo: #c9e6ef;
+    --viaje-colina: #b9d792;
     --viaje-tierra: #d3e8b4;
     --viaje-orilla: #f6e7b6;
     --viaje-mata: #8dbb72;
@@ -420,6 +426,8 @@
   --bad-texto: #b42318;
   --viaje-mar: #b9e0ea;
   --viaje-mar2: #8ecadb;
+  --viaje-cielo: #c9e6ef;
+  --viaje-colina: #b9d792;
   --viaje-tierra: #d3e8b4;
   --viaje-orilla: #f6e7b6;
   --viaje-mata: #8dbb72;

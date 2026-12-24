@@ -286,12 +286,13 @@ def lugares_de(salida: dict, ruta: dict, zona: str | None = None, km: float = 0.
 
 
 def camino_de(ruta: dict, km: float) -> dict:
-    """Lo que la tarjeta de Hoy dice de una ruta en curso ya vista en su sentido, con `km` avanzados: {km, pct, falta: {lugar, km}}."""
+    """Lo que la tarjeta de Hoy dice de una ruta en curso ya vista en su sentido, con `km` avanzados: {km, pct, falta: {lugar, km, dibujo}}
+    (`dibujo` = el id del dibujo del siguiente lugar, el de `site/viaje_dibujos.js`; vacío si no tiene)."""
     # en camino nunca se redondea hasta la meta (35 de 35 sin haber llegado)
     visto = min(round(km, 1), round(ruta["km"] - 0.1, 1))
     sigue = next(x for x in ruta["paradas"] if x["km"] > visto)
     return {"km": visto, "pct": round(min(km, ruta["km"]) / ruta["km"] * 100, 1),
-            "falta": {"lugar": sigue["nombre"], "km": round(sigue["km"] - visto, 1)}}
+            "falta": {"lugar": sigue["nombre"], "km": round(sigue["km"] - visto, 1), "dibujo": sigue.get("dibujo") or ""}}
 
 
 def _viste(db: Session, usuario: Usuario, zona: str) -> dict:

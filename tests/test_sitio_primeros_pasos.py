@@ -1,4 +1,4 @@
-"""Lo que pinta Hoy con ui.primer_inicio (node, DOM mínimo): vistas, barras, saltar, el 5 de 5 y la única invitación."""
+"""Lo que pinta Hoy con ui.primer_inicio (node, DOM mínimo): vistas, barras, saltar, el 5 de 5 y la única invitación (los cinco sellos del pasaporte)."""
 import json
 import shutil
 
@@ -32,7 +32,7 @@ Nodo.prototype.remove = function () { this.quitado = true; };
 const texto = (n) => n.texto !== undefined ? n.texto : (n.hijos || []).map(texto).join(" ");
 const clases = (n) => todos(n).map((x) => (x.attrs || {}).class || "").filter(Boolean);
 const botones = (n) => todos(n).filter((x) => ["a", "button"].includes(x.tag));
-const barra = (n) => { const gs = todos(n).filter((x) => x.tag === "g"); return gs.map((g) => g.hijos.map((r) => r.attrs.class || r.attrs.fill)); };
+const sellos = (n) => { const svg = todos(n).find((x) => x.tag === "svg" && x.attrs.class === "pi-sellos"); return svg.hijos.map((slot) => todos(slot).map((x) => (x.attrs || {}).class || "").filter(Boolean)); };
 """ % (json.dumps(guardado or {}), json.dumps(sin_almacen), json.dumps(sin_almacen), json.dumps(quieto), json.dumps(ok))
     return _node(stubs + fuente + 'tarjetaNotificaciones = () => h("div", { class: "notif" }, "notif");\n' + js)
 
@@ -43,7 +43,7 @@ PI = { registrar: "/actividad/nueva", barras: %s };
 const pasos = tarjetaPrimerosPasos(), out = [pasos, botonRegistrar()].filter(Boolean), c = pasos;
 let visto = null;
 if (c) { c.alVerse(); visto = { ...guardado }; }
-console.log(JSON.stringify({ n: out.length, una: c && c.attrs["data-una-vez"], texto: c && texto(c), clases: c && clases(c), barras: c && barra(c),
+console.log(JSON.stringify({ n: out.length, una: c && c.attrs["data-una-vez"], texto: c && texto(c), clases: c && clases(c), sellos: c && sellos(c),
   botones: c && botones(c).map((x) => [texto(x), x.attrs.href || null]), visto, guardado, esperas: timers.map((t) => t[1]), ultimo: texto(out[out.length - 1]) }));
 """ % json.dumps(b), **kw)
 
@@ -54,9 +54,9 @@ def test_grande_sin_garmin():
     assert "card pi-tarjeta pi-grande" in r["clases"] and "pi-msg" in r["clases"]
     assert r["botones"][:3] == [["sitio.pi.conectar", "/garmin"], ["sitio.pi.liga", None], ["sitio.pi.sin_garmin", None]]
     assert [b[1] for b in r["botones"][3:]] == ["/plan", "/grupo", "/inbody"]
-    assert r["barras"][0] == ["var(--grid)", "a-sube a-d1"]           # primera vez: la encendida sube
-    assert r["barras"][1] == ["var(--grid)", "a-asoma"]               # la que sigue se asoma
-    assert r["barras"][2:] == [["var(--grid)"]] * 3
+    assert r["sellos"][0] == ["ps", "ps-hueco", "ps a-sella a-d1"]    # primera vez: el sello entintado se estampa
+    assert r["sellos"][1] == ["ps", "ps-hueco", "ps-sigue a-asoma"]   # el que sigue se asoma
+    assert r["sellos"][2:] == [["ps", "ps-hueco"]] * 3                # el resto, solo su hueco punteado
     assert r["visto"] == {"pasos-7": "1"}
 
 
@@ -90,7 +90,7 @@ def test_reloj_fuera_de_la_app_solo_dice_que_la_descargues():
 
 def test_historial_se_arma_sin_boton_ni_saltar():
     r = pintar(barras("historial", ["cuenta", "garmin"], None, ["grupo", "inbody"]))
-    assert "card pi-tarjeta pi-grande pi-espera" in r["clases"] and r["clases"].count("a-arma") == 5
+    assert "card pi-tarjeta pi-grande pi-espera" in r["clases"] and r["clases"].count("ps ps-arma") == 5
     assert [b[1] for b in r["botones"]] == ["/grupo", "/inbody"] and "sitio.pi.mientras" in r["texto"]
     assert r["visto"] == {"pasos-7": "0"}   # las barras no dicen cuántas van: al llegar el historial se encienden
     assert pintar(barras("historial", ["cuenta", "garmin"]), guardado={"pasos-7": "1"})["visto"] == {"pasos-7": "1"}
@@ -101,15 +101,16 @@ def test_compacta_enciende_solo_la_barra_nueva():
     r = pintar(b, guardado={"pasos-7": "2"})
     assert "card pi-tarjeta pi-compacta" in r["clases"] and "sitio.pi.compacta" in r["texto"]
     assert r["botones"] == [["sitio.pi.paso_plan", "/plan"], ["sitio.pi.saltar", None]]
-    assert r["barras"] == [["var(--grid)", "var(--z1)"], ["var(--grid)", "var(--z2)"], ["var(--grid)", "a-sube a-d3"], ["var(--grid)", "a-asoma"], ["var(--grid)"]]
+    assert r["sellos"] == [["ps", "ps-hueco", "ps"], ["ps", "ps-hueco", "ps"], ["ps", "ps-hueco", "ps a-sella a-d3"],
+                           ["ps", "ps-hueco", "ps-sigue a-asoma"], ["ps", "ps-hueco"]]
     assert r["visto"] == {"pasos-7": "3"}
-    assert not any("a-sube" in c for c in pintar(b, guardado={"pasos-7": "3"})["clases"])
+    assert not any("a-sella" in c for c in pintar(b, guardado={"pasos-7": "3"})["clases"])
 
 
 def test_cinco_de_cinco_solo_si_aqui_se_vio_incompleta():
     b = barras("completa", IDS)
     r = pintar(b, guardado={"pasos-7": "4"})
-    assert r["n"] == 2 and r["clases"].count("a-brinca") == 5 and "sitio.pi.n_de" in r["texto"]
+    assert r["n"] == 2 and r["clases"].count("ps a-brinca") == 5 and "sitio.pi.n_de" in r["texto"]
     assert r["botones"] == [] and r["visto"] == {"pasos-7": "5"} and r["esperas"] == [2200]
     for guardado in ({}, {"pasos-7": "5"}, {"pasos-8": "2"}):   # nunca la vio, ya la despidió, u otra cuenta
         r = pintar(b, guardado=guardado)
@@ -143,7 +144,7 @@ PI = { registrar: null, pasos: [] }; const solo = pintado().length;
 PI = undefined;
 console.log(JSON.stringify({ clases: coach.flatMap(clases), texto: coach.map(texto), solo, sin: pintado().length }));
 """)
-    assert not any(c.startswith("pi-tarjeta") or "pi-barras" in c for c in r["clases"]) and "pi-paso" in r["clases"]
+    assert not any(c.startswith("pi-tarjeta") or "pi-sellos" in c for c in r["clases"]) and "pi-paso" in r["clases"]
     assert "sitio.pi.pasos_t" in r["texto"][0] and r["solo"] == 0 and r["sin"] == 0
 
 

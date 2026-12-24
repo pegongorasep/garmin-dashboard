@@ -64,13 +64,13 @@ def test_empezar_quita_la_invitacion_y_en_camino_y_llegaste(web_ctx):
     fija = {"ruta_id": "progreso", "ruta": "Progreso", "sentido": "ida", "total": 35, "lugares": lugares, "foto": None, "reloj": False, "zona": "yucatan"}
     v0 = viaje(cl)
     mias = v0.pop("lugares")
-    assert v0 == {"estado": "en_camino", **{k: x for k, x in fija.items() if k != "lugares"}, "km": 0.0, "pct": 0.0, "falta": {"lugar": "Dzibilchaltún", "km": 17.0}}
+    assert v0 == {"estado": "en_camino", **{k: x for k, x in fija.items() if k != "lugares"}, "km": 0.0, "pct": 0.0, "falta": {"lugar": "Dzibilchaltún", "km": 17.0, "dibujo": "templo"}}
     assert [(x["nombre"], x["km"], x["dibujo"]) for x in mias] == [(x["nombre"], x["km"], x["dibujo"]) for x in lugares]
     assert set(mias[0]) == {"nombre", "km", "dibujo"} and mias[1]["nota"] == "Llegas en 17 km" and mias[2]["nota"] == "Llegas en 35 km" and "dato" in mias[1]
     garmin(web_ctx, uid, "b", "2026-11-26", 10)
     v = viaje(cl)
     assert v["estado"] == "en_camino" and v["km"] == 10.0 and v["pct"] == 28.6 and not re.search(r"\d{4}-\d{2}", str(v))
-    assert v["falta"] == {"lugar": "Dzibilchaltún", "km": 7.0}
+    assert v["falta"] == {"lugar": "Dzibilchaltún", "km": 7.0, "dibujo": "templo"}
     garmin(web_ctx, uid, "c", "2026-11-27", 30)
     llego = {"estado": "llego", **{k: x for k, x in fija.items() if k != "lugares"}, "km": 35, "viste": ["jade", "lentes_sol"]}   # Dzibilchaltún y Progreso dan cosa (la salida no)
     final = viaje(cl)
@@ -107,7 +107,7 @@ def test_casi_en_la_meta_no_se_redondea_a_llegado_y_la_foto_es_la_propia(web_ctx
         db.commit()
     garmin(web_ctx, uid, "b", "2026-11-26", 34.97)
     v = viaje(cl)
-    assert (v["estado"], v["km"], v["falta"]) == ("en_camino", 34.9, {"lugar": "Progreso", "km": 0.1})
+    assert (v["estado"], v["km"], v["falta"]) == ("en_camino", 34.9, {"lugar": "Progreso", "km": 0.1, "dibujo": "faro"})
     assert v["foto"] == f"/perfil/foto/{uid}"
 
 

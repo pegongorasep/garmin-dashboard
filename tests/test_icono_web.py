@@ -52,3 +52,49 @@ def test_logo_svgs_have_no_bars_and_the_loading_one_respects_reduced_motion(file
     assert "<style>" not in files["logo.svg"].decode()
     loading = files["logo-carga.svg"].decode()
     assert "prefers-reduced-motion" in loading and "ahi-wave" in loading and "ahi-band" in loading
+
+
+# ---------- the loose mark (inside the app) and the tile (icons only) ----------
+
+TILE_SHA256 = {   # the tile outputs as they were before the loose mark existed: icons must not change
+    "logo.svg": "2240d94f9d7b53ab0acbf568f089f513564b83befd42c2aa48002b2236211300",
+    "logo-carga.svg": "d3194d52f9d5b5032f8d452a52eb319562ead14b1f785565ef8d1bc1264001b6",
+    "favicon.svg": "27fcffd94404511721f6d6f62cfecf0c34c39856677caa0e3b8a62a3cd443055",
+    "icono-192.png": "969f4d0308547c9e60f5c37b91d97f4efb74d4e1a6d685962d56bf76f8fa77ae",
+    "icono-512.png": "31f49d8176030b274062b7e0cc0263c8dc7496275a228a16c2c9e199ee9261b9",
+    "icono-maskable-512.png": "f3824bfae9ea668200b33cfd16ed982096365c83a540b358741808973985e2d9",
+    "apple-touch-icon.png": "e73dcd095a12d29bcb752087ad64ae7c4d0f3dde9f0ce9ec9ede73b0188d1d0d",
+    "icono-aviso.png": "3858a2bff112219b6a3560465b0ab22d513a2cf4dd5a7b094e11d02e6a227483",
+    "favicon-32.png": "cd8d3c10cb0988800ab68aeef35ceee1f787e33c81e62cff17962831f9fb64b5",
+}
+
+
+def test_tile_outputs_are_byte_identical_to_before(files):
+    import hashlib
+    for name, digest in TILE_SHA256.items():
+        assert hashlib.sha256(files[name]).hexdigest() == digest, f"{name} changed: the tile is for icons only and must not change"
+
+
+def test_loose_mark_has_no_tile_and_reads_on_both_pages(files):
+    for name in ("logo-suelto.svg", "logo-carga-suelto.svg"):
+        text = files[name].decode()
+        assert "<svg" in text and "<rect" not in text and "tile" not in text and "var(" not in text   # no navy square, no page dependence
+        assert iconos_pwa.hexa(iconos_pwa.HEAD) in text and iconos_pwa.hexa(iconos_pwa.BODY) in text   # turquoise head, mango top
+        assert text.count(iconos_pwa.hexa(iconos_pwa.BG)) >= 4   # the navy outline around the white wave, arm and body
+    loading = files["logo-carga-suelto.svg"].decode()
+    assert "prefers-reduced-motion" in loading and "ahi-wave" in loading and "ahi-band" in loading and "ahi-head" in loading
+    assert "<style>" not in files["logo-suelto.svg"].decode()
+
+
+def test_the_app_uses_the_loose_mark_and_icons_keep_the_tile():
+    site = iconos_pwa.SITE
+    components = (site / "componentes.js").read_text(encoding="utf-8")
+    assert '"/logo-carga-suelto.svg" : "/logo-suelto.svg"' in components and "/logo.svg" not in components
+    assert 'src="/logo-carga-suelto.svg"' in (site / "index.html").read_text(encoding="utf-8")
+    landing = (iconos_pwa.ROOT / "web" / "plantillas" / "landing.html").read_text(encoding="utf-8")
+    assert landing.count('src="/logo-suelto.svg"') == 2 and 'src="/logo.svg"' not in landing
+    css = (iconos_pwa.ROOT / "web" / "estaticos" / "landing.css").read_text(encoding="utf-8")
+    assert not any("border-radius" in line for line in css.splitlines() if ".ld-logo" in line or ".ld-marca img" in line)
+    assert '"/logo-suelto.svg"' in (site / "sw.js").read_text(encoding="utf-8")
+    base = (iconos_pwa.ROOT / "web" / "plantillas" / "base.html").read_text(encoding="utf-8")
+    assert "/favicon.svg" in base   # the tab icon is still the tile
