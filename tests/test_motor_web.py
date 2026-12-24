@@ -71,7 +71,7 @@ def _salida():
 def test_textos_de_plan_terminado_y_sin_ajustar():
     web = _salida()
     assert web["hoy"]["tarjeta"]["texto"] == "Plan terminado" and web["hoy"]["tarjeta"]["siguiente_url"] == "/plan/acciones#siguiente"
-    assert web["hoy"]["tarjeta"]["siguiente"] == "Ve a Ajustes para el siguiente bloque"
+    assert web["hoy"]["tarjeta"]["siguiente"] == "Siguiente paso: arma tu próximo plan (otra meta o repetir el bloque) en Plan › Ajustar mi plan"
     assert "/ajustar" not in json.dumps(web, ensure_ascii=False)
     assert "config.yaml" not in json.dumps(web, ensure_ascii=False)
     assert web["ui"]["acciones_url"] is None and web["ui"]["menu"] == []
