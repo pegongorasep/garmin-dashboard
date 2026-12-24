@@ -87,7 +87,10 @@ function sencilloTarjetaGrupo(x, ranuras) {
   const puede = x.puede_elegir !== undefined ? x.puede_elegir : x.admin;
   const siguiente = (href) => DS.boton(T("sitio.viaje.elegir_siguiente"), { href, class: "boton grande ancha" });
   // arrived: «choose the next trip» is the main action, only for who may choose (Python says `puede_elegir`)
-  if (hoy && hoy.estado === "llego" && puede) {
+  if (x.pausado) {   // paused: the tab stays (it must not read as being removed); the group page has «Reanudar»
+    cuerpo = h("div", { class: "sn-sin-ruta ancha" }, h("p", {}, T("sitio.viaje.g_pausa")),
+      DS.boton(T("sitio.viaje.g_pausa_ir"), { href: `#juntos/${id}`, class: "boton grande ancha" }));
+  } else if (hoy && hoy.estado === "llego" && puede) {
     cuerpo = h("div", { class: "sn-sin-ruta ancha" }, tarjetaCamino({ ...hoy, corto: true, monitos: false, titular }),
       siguiente(`#juntos/${id}/viaje`));
   } else if (hoy) cuerpo = tarjetaCamino({ ...hoy, corto: true, monitos: false, titular });

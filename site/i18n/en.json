@@ -1264,6 +1264,8 @@
 "sitio.viaje.g_leyenda": "What each person added",
 "sitio.viaje.g_otros": "Others",
 "sitio.viaje.g_paso": "You passed {lugar}",
+"sitio.viaje.g_pausa": "You paused what you share in this group. Nobody sees your activities until you resume.",
+"sitio.viaje.g_pausa_ir": "See the group and resume",
 "sitio.viaje.g_rutas_miembro": "Tap a route to see it on the map. Whoever manages the group picks it.",
 "sitio.viaje.g_rutas_x": "Tap a route to see it on the map. Each route remembers where you were.",
 "sitio.viaje.g_siguiente_t": "Where to next?",

@@ -1264,6 +1264,8 @@
 "sitio.viaje.g_leyenda": "Lo que aportó cada quien",
 "sitio.viaje.g_otros": "Otros",
 "sitio.viaje.g_paso": "Pasaron por {lugar}",
+"sitio.viaje.g_pausa": "Pausaste lo que compartes en este grupo. Nadie ve tus actividades hasta que lo reanudes.",
+"sitio.viaje.g_pausa_ir": "Ver el grupo y reanudar",
 "sitio.viaje.g_rutas_miembro": "Toca una ruta para verla en el mapa. Quien administra el grupo la escoge.",
 "sitio.viaje.g_rutas_x": "Toca una ruta para verla en el mapa. Cada ruta guarda dónde iban.",
 "sitio.viaje.g_siguiente_t": "¿A dónde van ahora?",

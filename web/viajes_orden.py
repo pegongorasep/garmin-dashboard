@@ -59,11 +59,11 @@ def armar(db: Session, usuario, hoy: date, viaje: dict | None, de_grupo: list[di
     estados = {t["grupo_id"]: t["estado"] for t in de_grupo or []}
     por_grupo = {t["grupo_id"]: t for t in de_grupo or []}
     try:
-        filas = db.execute(select(MiembroGrupo.grupo_id, MiembroGrupo.rol, Grupo.nombre, Viaje.desde)
+        filas = db.execute(select(MiembroGrupo.grupo_id, MiembroGrupo.rol, Grupo.nombre, Viaje.desde, MiembroGrupo.pausado)   # paused groups stay: the tab says «en pausa»
                            .join(Grupo, Grupo.id == MiembroGrupo.grupo_id)
                            .outerjoin(Viaje, Viaje.grupo_id == Grupo.id)
-                           .where(MiembroGrupo.usuario_id == yo, MiembroGrupo.pausado.is_(False))).all()
-        en_camino = {gid: desde for gid, _, _, desde in filas if estados.get(gid) == "en_camino" and desde is not None}
+                           .where(MiembroGrupo.usuario_id == yo)).all()
+        en_camino = {gid: desde for gid, _, _, desde, _ in filas if estados.get(gid) == "en_camino" and desde is not None}
         miembros: dict[int, list[int]] = {gid: [] for gid in en_camino}
         if en_camino:
             for gid, uid in db.execute(select(MiembroGrupo.grupo_id, MiembroGrupo.usuario_id).where(
@@ -89,7 +89,11 @@ def armar(db: Session, usuario, hoy: date, viaje: dict | None, de_grupo: list[di
         return max((f for u in uids for f, _ in km.get(u, []) if f >= desde), default=NUNCA)
 
     items = []   # (-actividad 7 días, -fecha, nombre, entrada)
-    for gid, rol, nombre, desde in filas:
+    for gid, rol, nombre, desde, pausado in filas:
+        if pausado:   # only the name and «en pausa»: nothing of the group's trip (the others see nothing of the person either)
+            items.append((0, 0, nombre.casefold(), {"tipo": "grupo", "grupo_id": gid, "estado": "sin_ruta", "admin": rol == "admin", "puede_elegir": False,
+                                                    "pausado": True, "linea": i18n.t("viaje.tarjetita.pausa", idioma)}))
+            continue
         estado = estados.get(gid, "sin_ruta")
         ult = reciente(miembros.get(gid, []), desde) if estado == "en_camino" else NUNCA
         if gid in mensajes:

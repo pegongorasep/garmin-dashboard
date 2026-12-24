@@ -61,6 +61,9 @@ def test_varios_grupos_en_su_orden(web_ctx):
         db.query(MiembroGrupo).filter_by(grupo_id=g5, usuario_id=m.ids["Ana"]).one().pausado = True
         db.commit()
     r = sencillo(m)
+    pausa = [v for v in r["viajes"] if v.get("grupo_id") == g5]   # paused: the tab stays, marked «en pausa» (it must not read as being kicked out)
+    assert pausa == [{"tipo": "grupo", "grupo_id": g5, "estado": "sin_ruta", "admin": True, "puede_elegir": False, "pausado": True}]
+    r = {**r, "viajes": [v for v in r["viajes"] if v.get("grupo_id") != g5]}
     assert r == {"viajes": [
         {"tipo": "grupo", "grupo_id": g2, "estado": "en_camino", "admin": True, "puede_elegir": True},
         # choosing a route writes a system chat line (today): Alfa, Llegaron and Los Fieras tie on recency and go by name
@@ -69,7 +72,7 @@ def test_varios_grupos_en_su_orden(web_ctx):
         {"tipo": "grupo", "grupo_id": g4, "estado": "sin_ruta", "admin": False, "puede_elegir": True},   # el estado ya no manda: sin actividad, por nombre (Beta, Zeta)
         {"tipo": "grupo", "grupo_id": g3, "estado": "sin_ruta", "admin": True, "puede_elegir": True},
         {"tipo": "personal", "estado": "sin_ruta"}], "puede_empezar": True}
-    assert g5 not in [v.get("grupo_id") for v in r["viajes"]]   # en pausa: no sale
+    assert not any("sencillo" in x for x in validar.problemas({"ui": {"sencillo": {"viajes": pausa, "puede_empezar": True}}}))
     assert validar.problemas({"ui": {"sencillo": r}}) == [] or "ui.sencillo" not in " ".join(validar.problemas({"ui": {"sencillo": r}}))
 
 
@@ -175,6 +178,7 @@ def test_validar_acepta_y_rechaza():
                  {**bueno, "viajes": [{"tipo": "grupo", "grupo_id": "3", "estado": "sin_ruta", "admin": False}]},
                  {**bueno, "viajes": [{"tipo": "grupo", "grupo_id": 3, "estado": "invitar", "admin": False}]},
                  {**bueno, "viajes": [{"tipo": "personal", "estado": "invitar"}]},
+                 {**bueno, "viajes": [{"tipo": "grupo", "grupo_id": 3, "estado": "sin_ruta", "admin": False, "pausado": False}]},
                  {**bueno, "viajes": [{"tipo": "otro", "estado": "llego"}]}):
         assert not ok(malo), malo
 
