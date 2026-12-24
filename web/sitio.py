@@ -89,7 +89,7 @@ def pie_sitio(idioma: str, csrf: str = "", ruta: str = "/") -> str:
     v = version.version_app()
     version_html = f' · <span class="pie-version"><button type="button" data-version-app>{v}</button></span>' if v else ""
     return (f'<footer class="pie"><p>{i18n.t("pie.consejo", idioma)}</p>'
-            f'<div class="pie-fila">{form}<p>{i18n.t("pie.datos", idioma)} · <a href="/privacidad">{i18n.t("pie.privacidad", idioma)}</a> · <a href="/reglas">{i18n.t("pie.reglas", idioma)}</a>{version_html}</p></div></footer>'
+            f'<div class="pie-fila">{form}<p><a href="/privacidad">{i18n.t("pie.privacidad", idioma)}</a> · <a href="/reglas">{i18n.t("pie.reglas", idioma)}</a>{version_html}</p></div></footer>'
             f'<script src="{version.con_version("/actualizar.js")}" data-texto="{i18n.t("sitio.version_nueva", idioma)}" data-accion="{i18n.t("sitio.version_actualizar", idioma)}" '
             f'data-cuerpo="{i18n.t("sitio.version_cuerpo", idioma)}" data-luego="{i18n.t("sitio.version_luego", idioma)}" '
             f'data-actualizando="{i18n.t("sitio.version_actualizando", idioma)}" data-cuerpo-v="{i18n.t("sitio.version_cuerpo_v", idioma)}" '

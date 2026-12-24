@@ -71,7 +71,7 @@ const DS = (() => {
     idiomas = null,
     actual = "",
     aviso = T("sitio.ds.pie_aviso"),
-    fuente = T("sitio.ds.pie_fuente"),
+    fuente = null,
     enlace = { texto: T("sitio.ds.pie_privacidad"), href: "/privacidad" },
   } = {}) =>
     h("footer", { class: "pie" }, h("p", {}, aviso), h("div", { class: "pie-fila" },
@@ -80,7 +80,7 @@ const DS = (() => {
         h("select", { id: "pie-idioma-sel", name: "idioma" },
           ...idiomas.map((idioma) =>
             h("option", { value: idioma.id, lang: idioma.id, selected: idioma.id === actual }, idioma.texto)))) : null,
-      h("p", {}, fuente, enlace ? " · " : null, enlace ? h("a", { href: enlace.href }, enlace.texto) : null)));
+      h("p", {}, fuente, fuente && enlace ? " · " : null, enlace ? h("a", { href: enlace.href }, enlace.texto) : null)));
 
   /** Pantalla de carga: el logo se arma. Recibe la frase que va debajo. */
   const cargando = (frase = T("sitio.ds.cargando"), { pagina = false } = {}) =>

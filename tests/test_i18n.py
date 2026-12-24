@@ -140,7 +140,7 @@ def test_data_json_en_ingles_sin_espanol_conocido():
     en = build.build(fixture(), plan, {**CONFIG_FIXTURE, "idioma": "en"}, AHORA)
     es = build.build(fixture(), plan, {**CONFIG_FIXTURE, "idioma": "es"}, AHORA)
     assert en["idioma"] == "en" and es["idioma"] == "es"
-    textos = _textos({k: v for k, v in en.items() if k != "idioma"}, [])
+    textos = [t.replace("ahí la llevas", "") for t in _textos({k: v for k, v in en.items() if k != "idioma"}, [])]   # the brand keeps its accent
     import re
     palabras = re.compile(r"\b(" + "|".join(map(re.escape, ESPANOL)) + r")\b")
     mal = [t for t in textos if palabras.search(t) or any(c in t for c in "áéíóúñ¿¡")]
