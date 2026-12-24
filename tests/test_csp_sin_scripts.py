@@ -28,3 +28,11 @@ def test_csp_sin_unsafe_inline_en_scripts():
     from web import app
     script = [d for d in app.CSP.split(";") if d.strip().startswith("script-src")][0]
     assert "unsafe-inline" not in script
+
+
+def test_csp_allows_blob_images_only():
+    """The chat's photo preview before sending is a blob: URL; only images may use it (not scripts, frames or connections)."""
+    from web import app
+    directives = {d.split()[0]: d.split()[1:] for d in (x.strip() for x in app.CSP.split(";")) if d}
+    assert "blob:" in directives["img-src"]
+    assert all("blob:" not in v for k, v in directives.items() if k != "img-src")

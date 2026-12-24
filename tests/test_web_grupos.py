@@ -36,7 +36,7 @@ def test_unirse_requiere_sesion_y_liga_valida(web_ctx):
     gid = crear(a)
     tk = liga(a, gid)
     anon = web_ctx.cliente()
-    assert anon.get(f"/grupos/unirse/{tk}").status_code == 401
+    assert anon.get(f"/grupos/unirse/{tk}").headers["location"] == "/entrar"
     assert anon.get("/grupos").headers["location"] == "/entrar"
     b = sesion(web_ctx, "b@x.com")
     assert b.get("/grupos/unirse/malo").status_code == 404

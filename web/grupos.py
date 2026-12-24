@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 from dashboard.fechas import lunes
 from dashboard.viaje import peloton
 
-from . import auth, fotos_chat, grupos_resumen, invitaciones_persona, permisos, viaje_km
+from . import auth, oauth, fotos_chat, grupos_resumen, invitaciones_persona, permisos, viaje_km
 from .deps import actual, formulario, get_db, render, settings as get_settings
 from .moderation.hidden import hidden_for
 from .modelos import ChatLeido, ChatMensaje, ChatReaccion, Grupo, InvitacionGrupo, MiembroGrupo, Comentario, ReaccionActividad, Usuario, ahora
@@ -367,18 +367,26 @@ def unir(request: Request, db: Session, usuario: Usuario, grupo: Grupo) -> str |
 
 @router.get("/grupos/unirse/{token}")
 def unirse_get(token: str, request: Request, usuario=Depends(actual), db: Session = Depends(get_db)):
-    if usuario is None:
-        return render(request, "grupo_unirse.html", status=401, atleta=None, pref="", estado="sin_sesion", grupo=None, token=token)
+    if usuario is None:   # remember the link: it survives sign-up and the first-start steps (web/oauth.py `LIGA_GRUPO`)
+        resp = RedirectResponse("/entrar", 303)
+        ruta = f"/grupos/unirse/{token}"
+        if oauth.LIGA_GRUPO.fullmatch(ruta):
+            resp.set_cookie(oauth.COOKIE_VOLVER, ruta, max_age=1800, httponly=True, secure=request.app.state.settings.cookie_segura,
+                            samesite="lax", path="/")
+        return resp
     inv = liga_vigente(db, token)
     if inv is None:
         return render(request, "grupo_unirse.html", status=404, atleta=usuario, pref="", estado="invalida", grupo=None, token=token)
     grupo = db.get(Grupo, inv.grupo_id)
     if permisos.es_miembro(db, usuario, grupo.id):
-        return RedirectResponse(f"/grupos/{grupo.id}", 303)
+        resp = RedirectResponse(f"/grupos/{grupo.id}", 303)
+        resp.delete_cookie(oauth.COOKIE_VOLVER, path="/")
+        return resp
     if _cerrado_a(db, usuario, grupo):
         return render(request, "grupo_unirse.html", status=404, atleta=usuario, pref="", estado="invalida", grupo=None, token=token)
-    estado = "ok"
-    return render(request, "grupo_unirse.html", atleta=usuario, pref="", estado=estado, grupo=grupo, token=token)
+    resp = render(request, "grupo_unirse.html", atleta=usuario, pref="", estado="ok", grupo=grupo, token=token)
+    resp.delete_cookie(oauth.COOKIE_VOLVER, path="/")
+    return resp
 
 
 @router.post("/grupos/unirse/{token}")
