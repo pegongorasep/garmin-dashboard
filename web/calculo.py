@@ -355,6 +355,13 @@ def _ui_viaje(db: Session, usuario: Usuario, salida: dict, base: dict, cfg: dict
     salida["ui"]["novedades"] = _novedades(db, usuario.id, hoy_viaje, cfg["idioma"], filas_premios)
     from . import viajes_orden   # el orden y estado de la pantalla única (reusa lo de arriba)
     salida["ui"]["sin_grupo"] = not n_grupos   # no group: Tu viaje shows the «create or join» card
+    if not n_grupos:   # and, if they just left or were removed, it says so (docs/PLAN_NIVELES_RUTAS.md T4)
+        try:
+            from . import grupos   # here: `grupos` imports `grupos_resumen`, which imports this module
+            if (salidas := grupos.salidas_de(db, usuario.id, cfg["idioma"])):
+                salida["ui"]["salida_grupo"] = {"texto": salidas[0]}
+        except Exception:   # noqa: BLE001 - the card works without it
+            db.rollback()
     salida["ui"]["sencillo"] = viajes_orden.armar(db, usuario, hoy_viaje, estado_viaje, salida["ui"].get("viajes_grupo") or [], cfg["idioma"],
                                               unidades.normalize(cfg.get("unidades")))
     if (pendiente := pendientes_hoy.de(db, usuario, hoy_viaje, cfg["idioma"], estado_viaje, salida["ui"]["sencillo"], unidades.normalize(cfg.get("unidades")), filas_premios)):

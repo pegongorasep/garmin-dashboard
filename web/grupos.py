@@ -13,13 +13,14 @@ from fastapi.responses import JSONResponse, RedirectResponse, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from dashboard import i18n
 from dashboard.fechas import lunes
 from dashboard.viaje import peloton
 
 from . import auth, invita_contexto, oauth, fotos_chat, grupos_resumen, invitaciones_persona, permisos, viaje_km
 from .deps import actual, formulario, get_db, render, settings as get_settings
 from .moderation.hidden import hidden_for
-from .modelos import ChatLeido, ChatMensaje, ChatReaccion, Grupo, InvitacionGrupo, MiembroGrupo, Comentario, ReaccionActividad, Usuario, ahora
+from .modelos import ChatLeido, ChatMensaje, ChatReaccion, Grupo, InvitacionGrupo, MiembroGrupo, Comentario, ReaccionActividad, SalidaGrupo, Usuario, ahora
 
 log = logging.getLogger(__name__)
 DOMINIO_DEMO = "demo.test"   # the invented people of the store reviewers' world (web/demo_mundo.py)
@@ -84,11 +85,24 @@ def _borrar_grupo(db: Session, grupo_id: int) -> None:
     db.execute(sa.delete(Grupo).where(Grupo.id == grupo_id))
 
 
-def _salir(db: Session, grupo_id: int, usuario_id: int, linea: bool = False) -> None:
+DIAS_SALIDA = 3   # how long «Saliste de X» / «Ya no estás en X» stays where the person comes back to
+
+
+def salidas_de(db: Session, usuario_id: int, idioma: str) -> list[str]:
+    """The notices of the last `DIAS_SALIDA` days, newest first, as texts («Saliste de Familia», «Ya no estás en Familia»). Nothing else of the group."""
+    filas = db.scalars(select(SalidaGrupo).where(SalidaGrupo.usuario_id == usuario_id, SalidaGrupo.creado >= ahora() - timedelta(days=DIAS_SALIDA))
+                       .order_by(SalidaGrupo.id.desc())).all()
+    return [i18n.t("grupos.salida_" + f.motivo, idioma, grupo=f.grupo_nombre) for f in filas if f.motivo in ("salio", "quitado")]
+
+
+def _salir(db: Session, grupo_id: int, usuario_id: int, linea: bool = False, motivo: str | None = None) -> None:
     """Quita a la persona; si era la única se borra el grupo; si era la admin, la más antigua pasa a admin (y el chat lo dice).
     Antes fija sus km del viaje del grupo (si lo hay): se quedan en gris y sin su nombre. Con `linea` el chat dice que salió."""
     _congelar_recibos(db, [usuario_id])
     _viaje().cierra(db, grupo_id, usuario_id)
+    if motivo is not None:   # told when they come back, with the name copied: the group may be gone by then
+        nombre = db.scalar(select(Grupo.nombre).where(Grupo.id == grupo_id))
+        db.add(SalidaGrupo(usuario_id=usuario_id, grupo_nombre=(nombre or "")[:60], motivo=motivo))
     db.execute(sa.delete(ChatLeido).where(ChatLeido.grupo_id == grupo_id, ChatLeido.usuario_id == usuario_id))   # sus mensajes se quedan
     db.execute(sa.delete(MiembroGrupo).where(MiembroGrupo.grupo_id == grupo_id, MiembroGrupo.usuario_id == usuario_id))
     invitaciones_persona.cancelar(db, grupo_id=grupo_id, de_id=usuario_id)   # what this person sent from here dies with their place
@@ -277,7 +291,7 @@ def lista(request: Request, usuario=Depends(actual), db: Session = Depends(get_d
     cuantos = {g.id: len(miembros_de(db, g.id)) for g in gs}
     pendientes = invitaciones_persona.pendientes_de(db, usuario)
     db.commit()   # keeps the «vencida» marks
-    return render(request, "grupos.html", atleta=usuario, pref="", grupos=gs, cuantos=cuantos, invitaciones=pendientes, error=request.state.t(_ERRORES_INV[request.query_params["invitacion"]]) if request.query_params.get("invitacion") in _ERRORES_INV else None)
+    return render(request, "grupos.html", atleta=usuario, pref="", grupos=gs, cuantos=cuantos, invitaciones=pendientes, salidas=salidas_de(db, usuario.id, request.state.idioma), error=request.state.t(_ERRORES_INV[request.query_params["invitacion"]]) if request.query_params.get("invitacion") in _ERRORES_INV else None)
 
 
 @router.get("/api/grupos")
@@ -534,7 +548,7 @@ def salir(gid: int, request: Request, form=Depends(formulario), usuario=Depends(
         return sin_sesion()
     if propio(request, usuario, db, gid) is None:
         return Response(status_code=404)
-    _salir(db, gid, usuario.id, linea=True)
+    _salir(db, gid, usuario.id, linea=True, motivo="salio")
     db.commit()
     return RedirectResponse("/grupos", 303)
 
@@ -552,7 +566,7 @@ def quitar(gid: int, uid: int, request: Request, form=Depends(formulario), usuar
         return Response(status_code=404)
     if p[0].creado_por == uid:
         return Response(status_code=403)   # the creator can't be removed
-    _salir(db, gid, uid)
+    _salir(db, gid, uid, motivo="quitado")
     db.commit()
     return RedirectResponse(f"/grupos/{gid}", 303)
 

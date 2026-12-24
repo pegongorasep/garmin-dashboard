@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 from dashboard import i18n, unidades as unidades_mod
 
 from . import viaje_km
-from .modelos import ActividadManual, ChatMensaje, DatoGarmin, Grupo, MiembroGrupo, Viaje
+from .modelos import ActividadManual, ChatMensaje, DatoGarmin, Grupo, MiembroGrupo, Usuario, Viaje
 
 log = logging.getLogger("ahi.sencillo")
 NUNCA = date.min
@@ -49,6 +49,23 @@ def _conteos_semana(db: Session, grupo_ids: list[int], hoy: date) -> dict[int, i
         ChatMensaje.grupo_id.in_(grupo_ids), ChatMensaje.tipo == "persona", ChatMensaje.borrado.is_(False),
         ChatMensaje.creado >= datetime.combine(desde, datetime.min.time())).group_by(ChatMensaje.grupo_id))}
     return actividad_grupos(miembros, actividades, mensajes)
+
+
+def _nombres_de_admin(db: Session, grupo_ids: list[int]) -> dict[int, str]:
+    """{group id: first name of its oldest admin} for the groups a non-admin looks at without a route (`titular` names who has not picked)."""
+    if not grupo_ids:
+        return {}
+    try:
+        filas = db.execute(select(MiembroGrupo.grupo_id, Usuario.nombre, Usuario.correo).join(Usuario, Usuario.id == MiembroGrupo.usuario_id)
+                           .where(MiembroGrupo.grupo_id.in_(grupo_ids), MiembroGrupo.rol == "admin", Usuario.borrado.is_(None))
+                           .order_by(MiembroGrupo.unido, MiembroGrupo.id)).all()
+    except Exception:   # noqa: BLE001 - the screen does not depend on this
+        db.rollback()
+        return {}
+    salida: dict[int, str] = {}
+    for gid, nombre, correo in filas:
+        salida.setdefault(gid, (nombre or correo.split("@")[0]).split()[0])
+    return salida
 
 
 def armar(db: Session, usuario, hoy: date, viaje: dict | None, de_grupo: list[dict], idioma: str = "es", unidades: str = "km") -> dict:
@@ -88,6 +105,7 @@ def armar(db: Session, usuario, hoy: date, viaje: dict | None, de_grupo: list[di
     def reciente(uids, desde):
         return max((f for u in uids for f, _ in km.get(u, []) if f >= desde), default=NUNCA)
 
+    admins = _nombres_de_admin(db, [f[0] for f in filas if f[1] != "admin" and estados.get(f[0], "sin_ruta") != "en_camino"])
     items = []   # (-actividad 7 días, -fecha, nombre, entrada)
     for gid, rol, nombre, desde, pausado in filas:
         if pausado:   # only the name and «en pausa»: nothing of the group's trip (the others see nothing of the person either)
@@ -102,7 +120,8 @@ def armar(db: Session, usuario, hoy: date, viaje: dict | None, de_grupo: list[di
         items.append((-activos.get(gid, 0), -ult.toordinal(), nombre.casefold(), {"tipo": "grupo", "grupo_id": gid, "estado": estado, "admin": rol == "admin",
                                                                               "puede_elegir": puede,
                                                                               "linea": linea_grupo(estado, por_grupo.get(gid), idioma),
-                                                                              "titular": titular(estado, por_grupo.get(gid), idioma, unidades, False, puede)}))
+                                                                              "titular": titular(estado, por_grupo.get(gid), idioma, unidades, False, puede,
+                                                                                                 None if rol == "admin" else admins.get(gid))}))
     # Tu viaje is always there (Pedro, 2026-12-20): with no trip in progress it is «sin_ruta» (start one), with or without groups
     ult = max((f for f, _ in km.get(yo, [])), default=NUNCA) if personal == "en_camino" else NUNCA
     estado_personal = personal or "sin_ruta"
@@ -126,10 +145,12 @@ def _numero(km: float, unidad: str) -> tuple[str, float]:
     return f"{valor:g}", valor
 
 
-def titular(estado: str, tarjeta: dict | None, idioma: str = "es", unidad: str = "km", propio: bool = True, admin: bool = False) -> dict:
+def titular(estado: str, tarjeta: dict | None, idioma: str = "es", unidad: str = "km", propio: bool = True, admin: bool = False,
+            admin_nombre: str | None = None) -> dict:
     """The headline of one trip on Viajes (`ui.sencillo.viajes[].titular`), in parts so the site only paints: {etiqueta (the small label above),
     pre («Te faltan»), pre_n (the same in lower case, to follow the name: «Ana, te faltan»), [cifra («17») and unidad («km»), post («para Dzibilchaltún»)]}.
-    Without `cifra` the headline is only `pre`. Pure; `tarjeta` = `ui.viaje` (own) or one of `ui.viajes_grupo`; `unidad` = km | mi."""
+    Without `cifra` the headline is only `pre`. Pure; `tarjeta` = `ui.viaje` (own) or one of `ui.viajes_grupo`; `unidad` = km | mi. A group with no route says, to a member who is not its
+    admin (`admin_nombre` = the admin who has not picked; the caller gives it only to them), «Paty todavía no elige ruta»: the question «where is the group headed?» is not theirs."""
     t = tarjeta or {}
     ruta = t.get("version") or t.get("ruta") or ""
     g = "" if propio else "g_"
@@ -153,7 +174,9 @@ def titular(estado: str, tarjeta: dict | None, idioma: str = "es", unidad: str =
         clave, et = "sin_ruta", "viaje.titular.tu_viaje"
     else:
         clave, et = ("g_sin_ruta_admin" if admin else "g_sin_ruta"), "viaje.titular.del_grupo"
-    pre = i18n.t(f"viaje.titular.{clave}", idioma)
+        if admin_nombre:
+            clave = "g_sin_ruta_de"
+    pre = i18n.t(f"viaje.titular.{clave}", idioma, nombre=admin_nombre or "")
     return {"etiqueta": i18n.t(et, idioma), "pre": pre, "pre_n": _minuscula(pre)}
 
 

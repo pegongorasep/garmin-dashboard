@@ -142,6 +142,17 @@ class AvisoOculto(Base):
     creado: Mapped[datetime] = mapped_column(default=ahora)
 
 
+class SalidaGrupo(Base):
+    """Left or was removed from a group: what the person is told when they come back («Saliste de Familia» / «Ya no estás en Familia»).
+    `motivo`: salio | quitado. The name is copied (the group may be gone); it is shown for a few days and dies with the account."""
+    __tablename__ = "salidas_grupo"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    usuario_id: Mapped[int] = mapped_column(sa.ForeignKey("usuarios.id"), index=True)
+    grupo_nombre: Mapped[str] = mapped_column(sa.String(60))
+    motivo: Mapped[str] = mapped_column(sa.String(10))
+    creado: Mapped[datetime] = mapped_column(default=ahora)
+
+
 class Logro(Base):
     """Un logro que la persona ya tiene: `semana` (clave = lunes AAAA-MM-DD) o `plan` (clave = inicio del plan). Una fila por usuario+tipo+clave.
     Las carreras no se guardan: se cuentan en vivo de `data.json`. Ver `logros.py`."""

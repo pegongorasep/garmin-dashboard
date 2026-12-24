@@ -13,7 +13,7 @@ from . import auth, grupos, menciones, push, salidas, viaje_estado
 from .deps import actual, formulario, get_db, render
 from .sources import store as sources_store
 from .modelos import (InvitacionPersona, Grupo, ActivityHeartRate, Bloqueo, RestingHeartRate, Noche, SourceDiagnostic, RutaSalida, ChatMensaje, ChatReaccion, ActividadManual, FotoPerfil, Logro, Ajustes, CacheData, Cambio, ClienteOAuth, CodigoOAuth, Coach, Consentimiento, DatoGarmin, InBody,
-                      CodigoLogin, CorreoCuenta, PruebaCorreo, Invitacion, LigaLogin, Plan, Sesion, CuentaBorrada, Subida, TokenOAuth, Usuario, Fusion, AvisoOculto, Sincronizacion,
+                      CodigoLogin, CorreoCuenta, PruebaCorreo, Invitacion, LigaLogin, Plan, Sesion, CuentaBorrada, Subida, TokenOAuth, Usuario, Fusion, AvisoOculto, SalidaGrupo, Sincronizacion,
                       NotificacionApagada, NotificacionEnviada, SuscripcionPush, Dispositivo, ConexionFuente, Lectura, LecturaInbody, FormatoVisto, PasoLugar, Premio, PremioKm, Reporte, Sello, UsoDiario, VestuarioPuesto, Viaje, ViajeTramo)
 
 PALABRA = "BORRAR"
@@ -176,7 +176,7 @@ def borrar_cuenta(db: Session, u: Usuario, registrar: bool = True) -> None:
     db.execute(sa.delete(Reporte).where(sa.or_(Reporte.reportante_id == uid, Reporte.reportado_id == uid)))   # made by the person, or about them
     salidas.borrar_rutas_de(db, uid)
     for modelo in (CorreoCuenta, PruebaCorreo, CacheData, LigaLogin, CodigoLogin, Sesion, Consentimiento, DatoGarmin, FotoPerfil, Subida, Ajustes, Plan, InBody, ActividadManual,
-                   AvisoOculto, Sincronizacion, Logro, SuscripcionPush, Dispositivo, ConexionFuente, NotificacionApagada, NotificacionEnviada, Lectura, LecturaInbody, FormatoVisto, VestuarioPuesto, Premio, PremioKm, UsoDiario, RestingHeartRate, Noche, SourceDiagnostic):
+                   AvisoOculto, SalidaGrupo, Sincronizacion, Logro, SuscripcionPush, Dispositivo, ConexionFuente, NotificacionApagada, NotificacionEnviada, Lectura, LecturaInbody, FormatoVisto, VestuarioPuesto, Premio, PremioKm, UsoDiario, RestingHeartRate, Noche, SourceDiagnostic):
         db.execute(sa.delete(modelo).where(modelo.usuario_id == uid))
     db.delete(u)
     if registrar:   # `cuentas_borradas` cuenta personas que se fueron; las que nunca entraron (limpieza) no cuentan

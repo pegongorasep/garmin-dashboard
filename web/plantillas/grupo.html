@@ -23,7 +23,7 @@
       </form>
       {% endif %}
       {% if a.quitar %}
-      <form method="post" action="/grupos/{{ grupo.id }}/quitar/{{ u.id }}">
+      <form method="post" action="/grupos/{{ grupo.id }}/quitar/{{ u.id }}" data-confirmar="{{ t('grupos.quitar_seguro', nombre=((u.nombre or '') ~ ' ' ~ (u.apellido or ''))|trim or u.correo, grupo=grupo.nombre) }}">
         <input type="hidden" name="csrf" value="{{ csrf }}">
         {{ boton(t("grupos.quitar"), "texto", chico=True, tipo="submit") }}
       </form>

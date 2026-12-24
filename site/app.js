@@ -623,7 +623,8 @@ function tarjetaCamino(v) {
   const tuParte = hayParte ? T(v.mi_tope ? "sitio.viaje.hoy_tu_parte_tope" : "sitio.viaje.hoy_tu_parte", { km: num(v.mi_km) }) : "";
   const autoTxt = v.auto && !llego ? T(grupo ? "sitio.viaje.auto_g" : "sitio.viaje.auto", { ruta: nombre }) : "";   // started by the system
   const falta = [faltaBase, traeCard ? "" : cuentaHoy, tuParte].filter(Boolean).join(" · ");
-  const incluye = v.mi_incluye ? T("sitio.viaje.parte_incluye", { km: fmt(v.mi_incluye, 1) }) : T("sitio.viaje.parte_desde_entrada");
+  const desdeEntrada = v.mi_tarde ? T("sitio.viaje.parte_desde_entrada") : "";   // only who joined after the trip began
+  const incluye = v.mi_incluye ? T("sitio.viaje.parte_incluye", { km: fmt(v.mi_incluye, 1) }) : desdeEntrada;
   const notaParte = hayParte ? incluye : "";   // says what «Tu parte» counts
   const versionTxt = v.version && !v.corto ? T("sitio.viaje.version_caminata") : "";
   const avisos = [autoTxt, traeCard, notaParte, versionTxt].filter(Boolean);   // long sentences wrap under the footer

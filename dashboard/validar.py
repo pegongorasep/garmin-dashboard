@@ -125,7 +125,7 @@ def _viaje_grupo_vale(x) -> bool:
     """Una tarjeta de `ui.viajes_grupo`: dos formas exactas, sin fechas."""
     tarjeta = {"estado", "grupo_id", "grupo", "ruta_id", "ruta", "sentido", "km", "total", "lugares", "corredores"}
     formas = {"en_camino": tarjeta | {"pct", "falta"}, "llego": tarjeta}
-    if not isinstance(x, dict) or set(x) - {"paso", "zona", "km_antes", "llegada", "version", "mi_km", "mi_incluye", "mi_tope", "trae", "auto", "cambio"} != formas.get(str(x.get("estado")), None):
+    if not isinstance(x, dict) or set(x) - {"paso", "zona", "km_antes", "llegada", "version", "mi_km", "mi_incluye", "mi_tarde", "mi_tope", "trae", "auto", "cambio"} != formas.get(str(x.get("estado")), None):
         return False
     if "mi_km" in x and (isinstance(x["mi_km"], bool) or not isinstance(x["mi_km"], (int, float)) or not 0 <= x["mi_km"] <= x["km"] + 0.1):
         return False
@@ -133,7 +133,7 @@ def _viaje_grupo_vale(x) -> bool:
         return False
     if "mi_incluye" in x and (isinstance(x["mi_incluye"], bool) or not isinstance(x["mi_incluye"], (int, float)) or not 0 < x["mi_incluye"] <= x["km"] + 0.1):
         return False
-    if ("trae" in x and not (x["estado"] == "en_camino" and _trae_vale(x["trae"]))) or ("auto" in x and x["auto"] is not True) or ("cambio" in x and x["cambio"] is not True):
+    if ("trae" in x and not (x["estado"] == "en_camino" and _trae_vale(x["trae"]))) or ("auto" in x and x["auto"] is not True) or ("cambio" in x and x["cambio"] is not True) or ("mi_tarde" in x and x["mi_tarde"] is not True):
         return False
     if "llegada" in x and not _llegada_vale(x["llegada"], x["estado"]):
         return False

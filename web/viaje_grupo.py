@@ -88,12 +88,15 @@ def _largo(pais: str, t: ViajeTramo) -> float:
     return viaje_largo.largo_de(pais, t, True)
 
 
-def _rutas_vigentes(pais: str, tramos: list[ViajeTramo], rutas: list, idioma: str = "es") -> list:
+def _rutas_vigentes(pais: str, tramos: list[ViajeTramo], rutas: list, idioma: str = "es", terminada: dict | None = None) -> list:
     """The routes of the picker as this group's trips measure them: one with a lap in progress (open or with saved km) keeps the length that
     lap started with, whatever the group is today. The rest measure what a trip started now would. `terminada`: the route of the trip that
     just arrived with the length it had: its row says that too, however the group changed since (C5-53)."""
     salida = []
     for r in rutas:
+        if terminada is not None and r["id"] == terminada["id"]:
+            salida.append({**terminada, "nivel": r.get("nivel")})
+            continue
         propios = [t for t in tramos if t.ruta == r["id"] and sentido_de(t) == "ida" and not t.terminado]
         abiertos = [t for t in propios if not t.cerrado]
         if abiertos:
@@ -804,6 +807,10 @@ def _tarjeta_hoy(db: Session, grupo_id: int, yo: int, hoy: date, idioma: str, pe
     # «Tu parte» includes km done while the group had no route: said only during the first days of the route (after that it is just part of the km)
     incluye = round(sum(t.traido_km or 0.0 for t in tramos if t.usuario_id == yo and t.abierto is not None
                         and (hoy - t.abierto).days <= DIAS_INCLUYE), 1)
+    # «Cuenta desde que entraste al grupo» only for who joined after the trip began (its first tramos are created together)
+    suyos_t = [t.creado for t in tramos if t.usuario_id == yo and t.creado is not None]
+    inicio_t = min((t.creado for t in tramos if t.creado is not None), default=None)
+    tarde = bool(suyos_t and inicio_t and min(suyos_t) > inicio_t + timedelta(minutes=1))
     trae = None if llego else trae_de(tramos, hoy, dias=1)   # members live in different time zones: a day of margin
     tarjeta = vista_hoy(pais, ruta, sentido, viaje.pais, km, idioma, pendientes)
     if not llego and tarjeta.get("falta"):   # the next stop is the place the group just reached: «pass again», not «10 km to go»
@@ -813,7 +820,7 @@ def _tarjeta_hoy(db: Session, grupo_id: int, yo: int, hoy: date, idioma: str, pe
         if previa is not None and previa["nombre"] == tarjeta["falta"]["lugar"] and hechos >= previa["km"] - 0.05:
             tarjeta["falta"]["repite"] = True
     return {"estado": "llego" if llego else "en_camino", **tarjeta, "corredores": _corredores_hoy(d, tramos, yo),
-            **({} if antes is None else {"km_antes": antes}), **({"mi_km": mi_km} if mi_km > 0 else {}), **({"mi_incluye": incluye} if mi_km > 0 and incluye > 0 else {}), **({"mi_tope": True} if mi_tope else {}),
+            **({} if antes is None else {"km_antes": antes}), **({"mi_km": mi_km} if mi_km > 0 else {}), **({"mi_incluye": incluye} if mi_km > 0 and incluye > 0 else {}), **({"mi_tarde": True} if mi_km > 0 and tarde else {}), **({"mi_tope": True} if mi_tope else {}),
             **({"trae": trae} if trae else {}), **({"auto": True} if auto else {}),
             **({"cambio": True} if any(auto_cambiable(t, hoy) for t in tramos) else {})}
 
@@ -895,8 +902,8 @@ def armar(db: Session, request: Request, usuario, grupo: Grupo, admin: bool, pai
         else viaje_real.pais if viaje_real is not None else datos_viaje.PAISES[0]
     pais = datos_viaje.cargar(pais_id, idioma)
     ruta_ref = viaje_real.ruta if mirando else (viaje.ruta or (d.tramos[-1].ruta if d.tramos else None)) if viaje is not None else None
-    # no route yet: the group starts in the version its creator would (walking for someone without a watch or who only walks)
-    version = version_de(ruta_ref) if ruta_ref or not grupo.creado_por else viaje_km.version_sugerida(db, grupo.creado_por, hoy)
+    # no route yet: the selector opens in the version the person who looks (and may choose) would use (walking for someone without a watch or who only walks)
+    version = version_de(ruta_ref) if ruta_ref else viaje_km.version_sugerida(db, usuario.id, hoy)
     rutas = _rutas_del_pais(pais_id, idioma, version == "caminar", max(1, len(d.miembros)))   # what each would measure if started now
     activas = [d.acts.get(u.id, []) for m, u in d.miembros if not m.pausado]
     ritmo_texto = v.ritmo_para_texto(activas, hoy)   # the duration texts need a few active days behind them
@@ -922,7 +929,7 @@ def armar(db: Session, request: Request, usuario, grupo: Grupo, admin: bool, pai
                    else _vuelta_terminada(pais_id, d.tramos, ruta, sentido))
     if tramos_ruta:
         ruta = viaje_largo.de_tramo(pais_id, tramos_ruta[-1], True, idioma) or ruta   # with the length this trip started with
-    rutas = _rutas_vigentes(pais_id, d.tramos, rutas, idioma)
+    rutas = _rutas_vigentes(pais_id, d.tramos, rutas, idioma, ruta if estado == "llego" and tramos_ruta else None)
     gemelas_ = _rutas_vigentes(pais_id, d.tramos, _rutas_del_pais(pais_id, idioma, version != "caminar", max(1, len(d.miembros))), idioma)
     km = (min((avance_r if sentido == "regreso" else avance).get(en_curso, 0.0), ruta["km"]) if en_curso and ruta
           else ruta["km"] if ruta else 0.0)
