@@ -108,6 +108,8 @@ const MONITO = (() => {
       frase.textContent = x.estado === "candado" ? [x.gana, x.falta].filter(Boolean).join(". ") : x.dato;
       if (x.estado === "puesta") brilla(x.id);
       acc.replaceChildren();
+      lista.querySelectorAll(".mm-aqui").forEach((n) => n.remove());   // the action lives on the tapped row, never far from it
+      lista.querySelectorAll(".mm-par.con-accion").forEach((n) => n.classList.remove("con-accion"));
       if (x.estado === "candado" || x.mejora_de) return;   // por ganar: sin botón; una mejora siempre sigue a su base
       const aviso = h("span", { class: "mm-aviso", role: "alert" });
       const boton = DS.boton(T(x.estado === "puesta" ? "sitio.monito.quitar" : "sitio.monito.poner"), { chico: true, variante: x.estado === "puesta" ? "sec" : undefined, onclick: async () => {
@@ -119,7 +121,10 @@ const MONITO = (() => {
           pinta(raiz, nuevo, op, x.id);
         } catch (e) { boton.disabled = false; boton.classList.remove("en-espera"); aviso.textContent = textoError(e, "sitio.monito.error_poner"); }
       } });
-      acc.append(aviso, boton);
+      acc.append(aviso);
+      boton.classList.add("mm-aqui");
+      fila.parentNode.classList.add("con-accion");
+      fila.parentNode.append(boton);
     }
     escena.addEventListener("click", baila);
 
@@ -206,14 +211,14 @@ const MONITO = (() => {
 
     lista.append(...d.cosas.map((x) => {
       const ganada = x.estado !== "candado";
-      const l3 = x.falta || x.mejora_de || (x.estado === "guardada" ? T("sitio.monito.guardada_x") : "");
+      const l3 = x.falta || x.mejora_de || x.sustituye || (x.estado === "guardada" ? T("sitio.monito.guardada_x") : "");
       const fila = h("button", { type: "button", class: "mm-fila" + (ganada ? "" : " cand"), "data-id": x.id, "aria-pressed": "false", onclick: () => toca(x, fila) },
         h("span", { class: "mm-ico", "aria-hidden": "true" }),
         h("span", { class: "mm-txt" }, h("b", {}, x.nombre), h("span", { class: "mm-sub" }, ganada ? [x.lugar, x.fecha].filter(Boolean).join(" · ") : x.gana), h("span", { class: "mm-sub l3" }, l3)),
         ganada ? h("span", { class: "mm-estado " + x.estado }, T(`sitio.monito.${x.estado}`)) : h("span", { class: "mm-candado", role: "img", "aria-label": T("sitio.monito.candado") }));
       fila.querySelector(".mm-ico").innerHTML = CORREDOR.pieza(x.id);   // dibujo propio (no viene de la API)
       if (!ganada) fila.querySelector(".mm-candado").innerHTML = CANDADO;
-      return fila;
+      return h("div", { class: "mm-par" }, fila);
     }));
 
     raiz.replaceChildren(

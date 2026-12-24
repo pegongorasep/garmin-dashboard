@@ -115,3 +115,14 @@ def test_descarga_y_borrado_de_cuenta(web_ctx):
     assert filas(web_ctx) == []
     with web_ctx.sesiones() as db:
         assert db.scalar(sa.select(sa.func.count()).select_from(PasoLugar)) is not None
+
+
+def test_a_stored_garment_says_what_it_replaces_only_when_its_slot_is_taken(web_ctx):
+    """S: «Sustituye a: <garment>» on a stored garment whose slot already has another one on; nothing when the slot is empty."""
+    uid, cl = listo(web_ctx)
+    pasos(web_ctx, uid, "yucatan", ["hopelchen", "tulum"])   # jipi and sombrero_playa (head): the newer hat is on
+    cosas = {x["id"]: x for x in api(cl).json()["cosas"]}
+    assert cosas["jipi"]["sustituye"] == "Sustituye a: " + cosas["sombrero_playa"]["nombre"]
+    assert "sustituye" not in cosas["sombrero_playa"]   # the one that is on replaces nothing
+    d = poner(cl, "yucatan", "cabeza", "").json()   # take everything off: nothing to replace
+    assert all("sustituye" not in x for x in d["cosas"])
