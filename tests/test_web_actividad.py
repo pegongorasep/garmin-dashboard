@@ -256,41 +256,62 @@ def test_s2_json_permisos(web_ctx):
 
 
 def test_editing_the_typo_walk_updates_that_row_and_never_adds_one(web_ctx):
-    """Simulation round 3: she had logged 5.2 km and then, by typo, 52 km the same day; fixing the 52 leaves the two honest 5.2 km walks
-    (hers: both were typed by her). The edit itself must update the row in place, with the same id."""
+    """Simulation round 3: she had logged 5.2 km and then, by typo, 52 km in 62 min; the typo is refused (hard stop), so only the honest
+    walk exists; a possible-but-unusual edit of the honest row updates it in place, with the same id."""
     uid, cl = listo(web_ctx)
     enviar(cl, "/actividad/nueva", datos(tipo="caminar", distancia="5.2", tiempo="1:02:00"))
-    r = enviar(cl, "/actividad/nueva", datos(tipo="caminar", distancia="52", tiempo="1:02:00"))   # asks «¿Seguro?»: she confirms the typo
-    firma = re.search(r'name="confirmar" value="([^"]+)"', r.text).group(1)
-    enviar(cl, "/actividad/nueva", datos(tipo="caminar", distancia="52", tiempo="1:02:00", confirmar=firma))
+    r = enviar(cl, "/actividad/nueva", datos(tipo="caminar", distancia="52", tiempo="1:02:00"))
+    assert r.status_code == 400 and "52 km en 1 h 02 min serían 1:12 por km" in r.text and 'name="confirmar"' not in r.text
     antes = filas(web_ctx, uid)
-    assert [f[2] for f in antes] == [5200, 52000]
-    r = enviar(cl, f"/actividad/{antes[1][0]}", datos(tipo="caminar", distancia="5.2", tiempo="1:02:00"))
+    assert [f[2] for f in antes] == [5200]
+    r = enviar(cl, f"/actividad/{antes[0][0]}", datos(tipo="caminar", distancia="52", tiempo="1:02:00"))   # same rule on edit
+    assert r.status_code == 400 and "serían 1:12 por km" in r.text and filas(web_ctx, uid) == antes
+    r = enviar(cl, f"/actividad/{antes[0][0]}", datos(tipo="caminar", distancia="5.3", tiempo="1:02:00"))
     assert r.status_code == 303
-    despues = filas(web_ctx, uid)
-    assert [(f[0], f[2]) for f in despues] == [(antes[0][0], 5200), (antes[1][0], 5200)]
+    assert [(f[0], f[2]) for f in filas(web_ctx, uid)] == [(antes[0][0], 5300)]
 
 
-def test_implausible_pace_asks_once_for_new_and_edited(web_ctx):
-    """J: 20 km running in 30 min (1:30 per km) asks «¿Seguro?» for a new activity and for an edit; the confirmation is tied to the values."""
-    import re
+def test_impossible_values_are_a_hard_stop_and_unusual_ones_ask_with_the_pace(web_ctx):
+    """J: two levels. Impossible (walk < 3:30/km, run < 2:30/km, > 300 km) is refused with the pace named and the values kept, with no
+    confirm step; unusual-but-possible (walk 3:30–4:00/km) asks «¿Seguro?» naming the pace; normal paces pass."""
     uid, cl = listo(web_ctx)
-    r = enviar(cl, "/actividad/nueva", datos(distancia="20", tiempo="30:00"))
-    assert r.status_code == 200 and "¿Seguro? Son 20 km en 30 min." in r.text and filas(web_ctx, uid) == []
+    r = enviar(cl, "/actividad/nueva", datos(tipo="correr", distancia="10", tiempo="20:00"))
+    assert r.status_code == 400 and "10 km en 20 min serían 2:00 por km" in r.text and 'value="10"' in r.text and 'name="confirmar"' not in r.text
+    r = enviar(cl, "/actividad/nueva", datos(tipo="caminar", distancia="350", tiempo="24:00:00"))
+    assert r.status_code == 400 and "350 km" in r.text
+    assert filas(web_ctx, uid) == []
+    r = enviar(cl, "/actividad/nueva", datos(tipo="caminar", distancia="10", tiempo="37:30"))   # 3:45/km: unusual
+    assert r.status_code == 200 and "Eso sería 3:45 por km caminando. ¿Seguro?" in r.text and filas(web_ctx, uid) == []
+    assert enviar(cl, "/actividad/nueva", datos(tipo="correr", distancia="10", tiempo="40:00")).status_code == 303
+    assert enviar(cl, "/actividad/nueva", datos(tipo="caminar", distancia="5.2", tiempo="1:02:00")).status_code == 303
+    assert enviar(cl, "/actividad/nueva", datos(tipo="caminar", distancia="1", tiempo="30:00")).status_code == 303   # slow is never blocked
+
+
+def test_impossible_pace_is_said_per_mile_for_imperial_accounts():
+    from web import manual
+    datos_ = {"tipo": "caminar", "distancia_m": 52000, "duracion_s": 3720}
+    assert manual.imposible(datos_, "km")["ritmo"] == "1:12"
+    r = manual.imposible(datos_, "mi")
+    assert r["unidad"] == "mi" and r["km"] == "32.3" and r["ritmo"] == "1:55"
+
+
+def test_unusual_pace_asks_once_for_new_and_edited(web_ctx):
+    """J: a walk at 3:45/km asks «¿Seguro?» naming the pace, for a new activity and for an edit; the confirmation is tied to the values."""
+    uid, cl = listo(web_ctx)
+    r = enviar(cl, "/actividad/nueva", datos(tipo="caminar", distancia="10", tiempo="37:30"))
+    assert r.status_code == 200 and "Eso sería 3:45 por km caminando. ¿Seguro?" in r.text and filas(web_ctx, uid) == []
     firma = re.search(r'name="confirmar" value="([^"]+)"', r.text).group(1)
-    assert enviar(cl, "/actividad/nueva", datos(distancia="20", tiempo="30:00", confirmar=firma)).status_code == 303
-    assert len(filas(web_ctx, uid)) == 1
+    assert enviar(cl, "/actividad/nueva", datos(tipo="caminar", distancia="10", tiempo="37:30", confirmar=firma)).status_code == 303
     aid = filas(web_ctx, uid)[0][0]
-    r = enviar(cl, f"/actividad/{aid}", datos(distancia="25", tiempo="30:00", confirmar=firma))   # other values: asks again
-    assert r.status_code == 200 and "¿Seguro? Son 25 km" in r.text and filas(web_ctx, uid)[0][2] == 20000
-    assert enviar(cl, f"/actividad/{aid}", datos(distancia="5", tiempo="30:00")).status_code == 303   # a normal pace is not asked
+    r = enviar(cl, f"/actividad/{aid}", datos(tipo="caminar", distancia="11", tiempo="41:00", confirmar=firma))   # other values: asks again
+    assert r.status_code == 200 and "¿Seguro?" in r.text and filas(web_ctx, uid)[0][2] == 10000
+    assert enviar(cl, f"/actividad/{aid}", datos(tipo="caminar", distancia="5", tiempo="1:00:00")).status_code == 303
     assert len(filas(web_ctx, uid)) == 1
 
 
 def test_delete_asks_with_the_site_dialog_not_the_native_confirm(web_ctx):
     """K: no native confirm()/alert() anywhere in the site or the server pages; the delete form loads the dialog script with its texts."""
     from pathlib import Path
-    import re
     raiz = Path(__file__).resolve().parent.parent
     for carpeta, patron in (("site", "*.js"), ("web/estaticos", "*.js")):
         for ruta in (raiz / carpeta).glob(patron):

@@ -6,6 +6,8 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import RedirectResponse
 from sqlalchemy import select
 
+from dashboard import unidades as unidades_mod
+
 from .atleta import crudo_de
 from . import avisos, hora, manual
 from .deps import actual, formulario, get_db, render
@@ -69,10 +71,10 @@ def validar(campos, hoy: date) -> tuple[dict | None, dict]:
     return (None, errores) if errores else (datos, {})
 
 
-def _pantalla(request, db, usuario, hoy, v, errores=None, status=200, pregunta=None, firma=""):
+def _pantalla(request, db, usuario, hoy, v, errores=None, status=200, pregunta=None, firma="", imposible=None):
     grupos = db.scalar(select(MiembroGrupo.id).where(MiembroGrupo.usuario_id == usuario.id, MiembroGrupo.pausado.is_(False)).limit(1))
     return render(request, "caminata.html", status=status, atleta=usuario, pref="", v=v, errores=errores or {},
-                  hoy=hoy.isoformat(), con_grupo=grupos is not None, pregunta=pregunta, firma=firma)
+                  hoy=hoy.isoformat(), con_grupo=grupos is not None, pregunta=pregunta, firma=firma, imposible=imposible)
 
 
 @router.get("/caminata/nueva")
@@ -94,7 +96,11 @@ def guardar(request: Request, form=Depends(formulario), usuario=Depends(actual),
     datos, errores = validar(campos, hoy)
     if errores:
         return _pantalla(request, db, usuario, hoy, campos, errores, status=400)
-    pregunta = manual.sospechosa(datos)
+    unidades = unidades_mod.normalize(usuario.unidades)
+    alto = manual.imposible(datos, unidades)   # hard stop: cannot be confirmed
+    if alto:
+        return _pantalla(request, db, usuario, hoy, campos, status=400, imposible=alto)
+    pregunta = manual.sospechosa(datos, unidades)
     if pregunta and campos.get("confirmar") != manual.firma_confirmacion(datos):   # «¿Seguro?»: once, tied to these exact values
         return _pantalla(request, db, usuario, hoy, campos, pregunta=pregunta, firma=manual.firma_confirmacion(datos))
     fila = ActividadManual(usuario_id=usuario.id, **datos)
