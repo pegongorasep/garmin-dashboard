@@ -145,10 +145,9 @@ function filaSesion(s, est, extra = {}) {
 const nombreSesion = (estado, id) => ((estado || []).find((e) => e.id === id) || {}).name;
 
 /** Saludo de Hoy. El nombre NUNCA viene en data.json: la web lo pone en `<main data-nombre>` (solo en tu propia página). La 2.ª línea la arma Python (`hoy.titular`); su ranura siempre existe. */
-function saludoHoy(d, enViaje = false) {
+function saludoHoy(d) {
   const nombre = ($("app") && $("app").dataset.nombre) || "";
   const titulo = h("h1", {}, nombre ? T("sitio.hoy.hola", { nombre }) : T("sitio.hoy.hola_sin"));
-  if (enViaje) return h("header", { class: "hoy-saludo hoy-saludo-fila ancha" }, titulo);   // arriba de Viajes: solo el saludo, en su renglón (el «+» va abajo, con la línea de hoy)
   return h("header", { class: "hoy-saludo ancha" }, titulo,
     h("p", { class: "hoy-estado" }, (d.hoy && d.hoy.titular) || "\u00a0"));
 }
@@ -531,20 +530,39 @@ function renglonPie() {
   return h("span", { class: "vr-mapa" }, T("sitio.viaje.hoy_mapa"));
 }
 
+/** The name of the person: never in data.json, the web puts it in `<main data-nombre>` (only on their own page). */
+const nombrePersona = () => ($("app") && $("app").dataset.nombre) || "";
+
+/** The headline of a trip (`titular`, every phrase built by Python): «Ana, te faltan <big>17 km</big> para Dzibilchaltún».
+ *  The name goes in front only when there is one; the number (if any) is the big part. */
+function titularNodo(t, clase) {
+  const nombre = nombrePersona();
+  const partes = [nombre ? `${nombre}, ${t.pre_n || t.pre}` : t.pre];
+  if (t.cifra !== undefined) partes.push(" ", h("b", { class: "vr-cifra" }, `${t.cifra} ${t.unidad}`), ` ${t.post}`);
+  return h("span", { class: clase, role: "heading", "aria-level": "1" }, ...partes);
+}
+
 function tarjetaCamino(v) {
   const grupo = typeof v.grupo === "string", llego = v.estado === "llego", regreso = v.sentido === "regreso", num = (n) => fmt(n, n % 1 ? 1 : 0);
   const nombre = v.version || v.ruta;   // walking: «<ruta> · versión caminata»
-  const titulo = v.corto
+  const tit = v.titular || null;   // Python's headline (old cached data has none: the card keeps today's texts)
+  const titulo = tit ? tit.etiqueta : v.corto
     ? T(llego ? "sitio.viaje.hoy_g_llegaron" : regreso ? "sitio.viaje.hoy_regreso_t" : "sitio.viaje.hoy_gc_t", { ruta: nombre })
     : grupo
     ? T(llego ? "sitio.viaje.hoy_g_llego_t" : regreso ? "sitio.viaje.hoy_g_regreso_t" : "sitio.viaje.hoy_g_t", { grupo: v.grupo, ruta: nombre })
     : T(llego ? "sitio.viaje.hoy_llego_t" : regreso ? "sitio.viaje.hoy_regreso_t" : "sitio.viaje.hoy_t", { ruta: nombre });
-  const falta = llego ? T(grupo ? "sitio.viaje.hoy_g_sigue" : "sitio.viaje.hoy_sigue") : v.falta ? T("sitio.viaje.hoy_falta", { n: num(v.falta.km), lugar: v.falta.lugar }) : "";
+  // with the headline the distance left is already said big above:
+  // the footer keeps only the progress (and «Elige tu siguiente ruta» on arrival)
+  const falta = llego ? T(grupo ? "sitio.viaje.hoy_g_sigue" : "sitio.viaje.hoy_sigue")
+    : tit ? "" : v.falta ? T("sitio.viaje.hoy_falta", { n: num(v.falta.km), lugar: v.falta.lugar }) : "";
   const km = typeof v.km === "number" ? T("sitio.viaje.hoy_km", { km: num(v.km), total: fmt(v.total, 0) }) : "";
   const abrir = grupo ? "sitio.viaje.g_abrir" : "sitio.viaje.hoy_abrir";
-  const el = h("a", { class: "card viaje-ruta ancha", href: (grupo ? `#juntos/${v.grupo_id}/viaje` : "#viaje/mio"),
-    "aria-label": [titulo, falta, km, T(abrir)].filter(Boolean).join(". ") },
-    h("span", { class: "vr-cab" }, h("span", { class: "vr-t" }, titulo)),
+  const grande = tit ? titularNodo(tit, "vr-titular") : null;
+  const clase = tit ? "card viaje-ruta vr-con-titular ancha" : "card viaje-ruta ancha";
+  const el = h("a", { class: clase, href: (grupo ? `#juntos/${v.grupo_id}/viaje` : "#viaje/mio"),
+    "aria-label": [grande ? grande.textContent : titulo, falta, km, T(abrir)].filter(Boolean).join(". ") },
+    h("span", { class: "vr-cab" }, h("span", { class: tit ? "vr-t vr-et" : "vr-t" }, titulo)),
+    grande,
     v.lugares ? h("span", { class: v.monitos === false ? "vr-dib vr-sin" : "vr-dib", "aria-hidden": "true" }) : null,
     h("span", { class: "vr-pie" }, h("span", { class: "vr-falta" }, falta), h("span", { class: "vr-km" }, km)),
     renglonPie(v));
@@ -556,9 +574,9 @@ function tarjetaCamino(v) {
 const viajeEnCurso = (v) => !!v && (v.estado === "en_camino" || v.estado === "llego");
 
 /** La tarjeta de tu viaje; null sin viaje en curso o recién llegado, y en el sitio del coach. */
-function tarjetaViajeHoy() {
+function tarjetaViajeHoy(titular = null) {
   const v = ui().viaje;
-  return viajeEnCurso(v) && !deCoach() ? tarjetaCamino(v) : null;
+  return viajeEnCurso(v) && !deCoach() ? tarjetaCamino(titular ? { ...v, titular } : v) : null;
 }
 
 /** La cuenta para `NOTIF`: la web la pone en <main> solo en tu propia página; el coach viendo a su atleta nunca suscribe ni invita. */

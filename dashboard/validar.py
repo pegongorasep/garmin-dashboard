@@ -116,18 +116,32 @@ def _viaje_grupo_vale(x) -> bool:
                     and ("turno" not in c or (type(c["turno"]) is int and 0 <= c["turno"] < 12)) for c in corredores))
 
 
+def _titular_vale(t) -> bool:
+    """`ui.sencillo.viajes[].titular`: {etiqueta, pre, pre_n} and, with a distance, {cifra, unidad (km|mi), post}: fixed texts and a number; no person's name."""
+    if not isinstance(t, dict) or set(t) not in ({"etiqueta", "pre", "pre_n"}, {"etiqueta", "pre", "pre_n", "cifra", "unidad", "post"}):
+        return False
+    return (all(type(v) is str and len(v) <= 160 for v in t.values()) and ("unidad" not in t or t["unidad"] in ("km", "mi"))
+            and ("cifra" not in t or re.fullmatch(r"\d{1,6}(\.\d)?", t["cifra"]) is not None))
+
+
 def _sencillo_vale(x) -> bool:
-    """`ui.sencillo`: {viajes: [grupo {tipo, grupo_id, estado, admin, linea?} | personal {tipo, estado}], puede_empezar}; nada de nombres."""
-    if not isinstance(x, dict) or set(x) != {"viajes", "puede_empezar"} or type(x["puede_empezar"]) is not bool or not isinstance(x["viajes"], list):
+    """`ui.sencillo`: {viajes: [grupo {tipo, grupo_id, estado, admin, linea?, titular?} | personal {tipo, estado, linea?, titular?}], puede_empezar, nuevo?};
+    nada de nombres. `nuevo`: lo que ofrece «+ Nuevo viaje» (empezar, crear, unirme)."""
+    if not isinstance(x, dict) or set(x) - {"nuevo"} != {"viajes", "puede_empezar"} or type(x["puede_empezar"]) is not bool or not isinstance(x["viajes"], list):
+        return False
+    if "nuevo" in x and not (isinstance(x["nuevo"], list) and len(x["nuevo"]) <= 3 and all(k in ("empezar", "crear", "unirme") for k in x["nuevo"])):
         return False
 
     def vale(v):
         if not isinstance(v, dict):
             return False
+        if "titular" in v and not _titular_vale(v["titular"]):
+            return False
         if v.get("tipo") == "grupo":
-            return (set(v) - {"linea"} == {"tipo", "grupo_id", "estado", "admin"} and (type(v.get("linea", "")) is str and len(v.get("linea", "")) <= 120) and type(v["grupo_id"]) is int and type(v["admin"]) is bool
+            return (set(v) - {"linea", "titular"} == {"tipo", "grupo_id", "estado", "admin"} and (type(v.get("linea", "")) is str and len(v.get("linea", "")) <= 120) and type(v["grupo_id"]) is int and type(v["admin"]) is bool
                     and v["estado"] in ("en_camino", "llego", "sin_ruta"))
-        return v.get("tipo") == "personal" and set(v) - {"linea"} == {"tipo", "estado"} and type(v.get("linea", "")) is str and len(v.get("linea", "")) <= 120 and v["estado"] in ("en_camino", "llego", "sin_ruta")
+        return (v.get("tipo") == "personal" and set(v) - {"linea", "titular"} == {"tipo", "estado"} and type(v.get("linea", "")) is str and len(v.get("linea", "")) <= 120
+                and v["estado"] in ("en_camino", "llego", "sin_ruta"))
     return len(x["viajes"]) <= 200 and all(vale(v) for v in x["viajes"])
 
 

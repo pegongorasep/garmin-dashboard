@@ -194,10 +194,12 @@
 
   /** Selector de grupos de Viajes: una fila que desliza a los lados de tarjetitas (una por grupo y «Tu viaje» al final); se elige una
    *  a la vez. Recibe { items:[{id, titulo, linea, caras:[{foto, color, iniciales}], mas, globo, nuevo}], actual (id), etiqueta,
-   *  textoMas(n), onCambio(id) }. Tres renglones de una línea (nombre, destino y %, caritas con «+N») con altura reservada: la elegida
+   *  textoMas(n), onCambio(id), nuevo: {texto, alElegir} }. `nuevo` pone al final la ficha «+ Nuevo viaje» (no es una de las elegibles;
+   *  mide lo mismo que las tarjetitas).
+   *  Tres renglones de una línea (nombre, destino y %, caritas con «+N») con altura reservada: la elegida
    *  solo cambia borde y fondo, nunca tamaño ni grosor. `globo` pone el ícono de globo en vez de caritas. `caja.llenar(items)` cambia
    *  lo de cada tarjetita sin repintar; `caja.poner(id)` cambia la elegida. */
-  const selectorGrupos = ({ items = [], actual, etiqueta, textoMas = (n) => `+${n}`, onCambio } = {}) => {
+  const selectorGrupos = ({ items = [], actual, etiqueta, textoMas = (n) => `+${n}`, onCambio, nuevo } = {}) => {
     const caja = h("div", { class: "selector-grupos", role: "tablist", "aria-label": etiqueta });
     const tarjetas = items.map((it) => {
       const caras = h("span", { class: "sg-caras", "aria-hidden": "true" });
@@ -236,6 +238,10 @@
       }
     };
     caja.append(...tarjetas);
+    if (nuevo) {
+      caja.append(h("button", { type: "button", class: "sg-tarjeta sg-nuevo", onclick: nuevo.alElegir },
+        h("span", { class: "sg-mas-ico", "aria-hidden": "true" }, "+"), h("span", { class: "sg-t" }, nuevo.texto)));
+    }
     caja.poner(actual);
     return caja;
   };

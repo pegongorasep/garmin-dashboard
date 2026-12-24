@@ -126,8 +126,12 @@ const DS = (() => {
    *  lista: [{ texto, href }] }. Se anima cuando el nodo o uno de arriba tiene `anim`. */
   const primerosPasos = ({ vista = "compacta", barras = {}, cuenta, titulo, texto, acciones = [], nota, mientras, lista = [] } = {}) => {
     const dibujo = barrasPasos({ ...barras, espera: vista === "historial", brinca: vista === "completa" });
-    if (!["garmin", "reloj", "historial"].includes(vista)) return tarjeta({ clase: "pi-tarjeta pi-compacta" },
-      h("div", { class: "pi-fila" }, dibujo, h("p", { class: "pi-linea" }, titulo)), h("div", { class: "pi-acciones" }, acciones));
+    // the actions row exists only when there are actions: without them (the «n of 5» line) the card is only as tall as its content
+    if (!["garmin", "reloj", "historial"].includes(vista)) {
+      const clase = acciones.length ? "pi-tarjeta pi-compacta" : "pi-tarjeta pi-compacta pi-sin-acciones";
+      const fila = h("div", { class: "pi-fila" }, dibujo, h("p", { class: "pi-linea" }, titulo));
+      return tarjeta({ clase }, fila, acciones.length ? h("div", { class: "pi-acciones" }, acciones) : null);
+    }
     return tarjeta({ clase: `pi-tarjeta pi-grande${vista === "historial" ? " pi-espera" : ""}` }, dibujo,
       cuenta ? h("p", { class: "pi-cuenta" }, cuenta) : null,
       h("h3", { class: "pi-t a-aparece a-d2" }, titulo), h("p", { class: "pi-x a-aparece a-d3" }, texto),

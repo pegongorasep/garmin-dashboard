@@ -206,7 +206,7 @@ def caso_i(web_ctx):
     m = Mundo(web_ctx)
     _, cl = m.persona("Entrena", con_datos=True)
     m.viaje(cl)
-    return m, cl, ["#viaje", "#hoy", "#plan", "#progreso", "#progreso/cuerpo", "#juntos", "#progreso/viaje", "#viaje/mio", "#viaje/mio/pasaporte"], {"#viaje": {"saludo": ".hoy-fila-mas .card-mas", "linea": ".hoy-linea"}, "#viaje/mio": {"mapa": ".v-mapa", "nivel": "#v-nivel-pas"}}
+    return m, cl, ["#viaje", "#hoy", "#plan", "#progreso", "#progreso/cuerpo", "#juntos", "#progreso/viaje", "#viaje/mio", "#viaje/mio/pasaporte"], {"#viaje": {"saludo": ".hoy-fila-mas .hoy-registrar", "linea": ".hoy-linea"}, "#viaje/mio": {"mapa": ".v-mapa", "nivel": "#v-nivel-pas"}}
 
 
 def caso_j(web_ctx):
@@ -329,7 +329,7 @@ def test_cada_pantalla_se_pinta_con_datos_reales(web_ctx, caso):
     no = {"#hoy": {"viaje": ".viaje-ruta", "semana": ".tu-semana"}} if caso == "i_barra_viajes" else None
     if caso == "d_grupo_con_viaje":   # V4: dentro del grupo ya no hay Grupo | Chat; el chat completo tampoco lo lleva
         no = {f"#juntos/{m.gid}/chat": {"segmento": ".segmento.dos"}}
-    cuenta = {r: {"pastillas": ".selector-grupos .sg-tarjeta", "grupos": ".sn-viaje .chat-chico", "g2": f'.selector-grupos .sg-tarjeta[data-id="{m.g2}"][aria-selected="true"]', "g1": f'.selector-grupos .sg-tarjeta[data-id="{m.g1}"][aria-selected="true"]', "desp": ".sn-viaje .sn-panel", "abiertos": ".sn-viaje .sn-panel.sn-abierto", "ver_grupo": 'a[href^="#juntos/"]:not([href*="/chat"]):not([href*="/viaje"]):not([href*="/corridas"]):not([href*="persona"])', "miembros": ".sn-viaje .sn-panel .gm-uno", "ver": ".sn-viaje .chat-chico .chc-ver[aria-expanded=false]", "caras": ".sn-viaje .viaje-ruta .v-corredor"} for r in rutas} if caso == "k_pastillas" else None
+    cuenta = {r: {"pastillas": ".selector-grupos .sg-tarjeta:not(.sg-nuevo)", "grupos": ".sn-viaje .chat-chico", "g2": f'.selector-grupos .sg-tarjeta[data-id="{m.g2}"][aria-selected="true"]', "g1": f'.selector-grupos .sg-tarjeta[data-id="{m.g1}"][aria-selected="true"]', "desp": ".sn-viaje .sn-panel", "abiertos": ".sn-viaje .sn-panel.sn-abierto", "ver_grupo": 'a[href^="#juntos/"]:not([href*="/chat"]):not([href*="/viaje"]):not([href*="/corridas"]):not([href*="persona"])', "miembros": ".sn-viaje .sn-panel .gm-uno", "ver": ".sn-viaje .chat-chico .chc-ver[aria-expanded=false]", "caras": ".sn-viaje .viaje-ruta .v-corredor"} for r in rutas} if caso == "k_pastillas" else None
     res = pintar(m.capturar(cl), rutas, espera, no, cuenta)
     exigir(res, rutas)
     if caso == "d_grupo_con_viaje":
@@ -575,28 +575,98 @@ return { texto: vista.textContent, lineas: vista.querySelectorAll(".rec-linea").
     assert "Tu recuperación está bien" not in out["texto"] and "Sin datos de anoche" not in out["texto"]
 
 
-@pytest.mark.parametrize("caso, empieza, antes_del_saludo, hay, no_hay", [
-    # with route: the progress card first, then the greeting; the little chat arrives collapsed (one line)
-    ("c_viaje_personal", "Mi viajeTu viaje", "Faltan 17 km para Dzibilchaltún", {"card": ".sn-viaje .viaje-ruta"}, {"boton": ".sn-viaje .boton.grande"}),
-    ("d_grupo_con_viaje", "Los Fieras", "Faltan 17 km para Dzibilchaltún", {"card": ".sn-viaje .viaje-ruta", "resumen": ".chc-resumen"}, {}),
-    # without route and without group: «Empezar mi viaje» opens the screen, before the greeting and the join-or-create card
-    ("a_sin_nada", "Mi viajeEmpezar mi viaje", "Empezar mi viaje", {"boton": ".sn-viaje .boton.grande", "crear": ".sn-sin-grupo .boton"}, {"card": ".sn-viaje .viaje-ruta"}),
-    # several trips (a group with no route first): the primary button «Elegir ruta» is on top
-    ("k_pastillas", "Los Fieras", "Elegir ruta", {"boton": ".sn-viaje .boton.grande", "resumen": ".chc-resumen"}, {}),
-    # a group with a route and no personal trip: «Empezar mi viaje» as a secondary button at the bottom
-    ("e_sencillo", "Los Fieras", "Faltan 17 km para Dzibilchaltún", {"card": ".sn-viaje .viaje-ruta", "empezar": ".sn-ligas .boton.sec"}, {}),
+VIAJES_GUION = """
+const vista = document.getElementById("vista-viaje");
+const headline = () => (vista.querySelector(".vr-titular, .sn-titular") || { textContent: "" }).textContent;
+const sinNombre = headline();
+document.getElementById("app").dataset.nombre = "Ana";   // the name comes from <main data-nombre>, never from data.json
+renderSencillo();
+await asentar(20);
+const primarios = [...vista.querySelectorAll(".boton")].filter((b) => !/\\b(sec|texto)\\b/.test(b.className)).map((b) => b.textContent);
+const nuevo = document.querySelector("#selector-grupos .sg-nuevo");
+let opciones = null;
+if (nuevo) {
+  nuevo.click();
+  const dialogo = [...document.querySelectorAll("dialog")].pop();
+  opciones = dialogo ? [...dialogo.querySelectorAll(".boton")].map((b) => b.textContent) : null;
+}
+return { texto: vista.textContent, primarios, nuevo: !!nuevo, nuevoTexto: nuevo ? nuevo.textContent : null, opciones,
+  sueltas: vista.querySelectorAll(".sn-ligas").length, saludo: vista.querySelectorAll(".hoy-saludo").length,
+  titular: headline(), sinNombre,
+  cifra: (vista.querySelector(".vr-cifra") || { textContent: "" }).textContent };
+"""
+
+NUEVO = ["Empezar mi viaje", "Crear un grupo", "Unirme con una invitación"]
+
+
+@pytest.mark.parametrize("caso, titular, empieza, primarios, opciones, hay, no_hay", [
+    # with route: the headline (the distance left, big) first; the progress card is the screen's action (the only filled button is the next first step)
+    ("c_viaje_personal", "Ana, te faltan 17 km para Dzibilchaltún", "Tu viaje a Progreso", ["Unirme a un grupo"], NUEVO[1:], {"card": ".sn-viaje .viaje-ruta"}, {"boton": ".sn-viaje .boton.grande"}),
+    ("d_grupo_con_viaje", "Ana, al grupo le faltan 17 km para Dzibilchaltún", "Viaje a Progreso", [], NUEVO,
+     {"card": ".sn-viaje .viaje-ruta", "resumen": ".chc-resumen"}, {}),
+    # without route and without group: «¿A dónde vamos?» and the one primary «Empezar mi viaje»; the join-or-create card has none
+    ("a_sin_nada", "Ana, ¿a dónde vamos?", "Tu viaje", ["Empezar mi viaje"], NUEVO, {"boton": ".sn-viaje .boton.grande", "crear": ".sn-sin-grupo .boton"},
+     {"card": ".sn-viaje .viaje-ruta"}),
+    # a group with no route first: its «Elegir ruta» is the only primary
+    ("k_pastillas", "Ana, ¿a dónde va el grupo?", "Viaje del grupo", ["Elegir ruta"], NUEVO[1:], {"boton": ".sn-viaje .boton.grande", "resumen": ".chc-resumen"}, {}),
+    # a group with a route and no personal trip: «Empezar mi viaje» is in the dialog, not at the bottom; «Anotar caminata» (no Entreno) is the only filled button
+    ("e_sencillo", "Ana, al grupo le faltan 17 km para Dzibilchaltún", "Viaje a Progreso", ["Anotar caminata"], NUEVO, {"card": ".sn-viaje .viaje-ruta"}, {}),
 ])
-def test_viajes_arranca_por_el_avance_o_por_empezar(web_ctx, caso, empieza, antes_del_saludo, hay, no_hay):
-    """R5: the four states of Viajes (with route, without route, without group, several trips) start with the progress or with
-    the primary action, never with the greeting; the actions are buttons."""
+def test_viajes_arranca_por_el_titular(web_ctx, caso, titular, empieza, primarios, opciones, hay, no_hay):
+    """P5: every state of Viajes starts with its headline (the distance left, the invitation to start...), never with a greeting; there is
+    at most one primary action; no loose pills at the bottom; «+ Nuevo viaje» (end of the selector) opens the options that apply."""
     m, cl, _, _ = CASOS[caso](web_ctx)
-    res = pintar(m.capturar(cl), ["#viaje"], {"#viaje": hay}, {"#viaje": no_hay})
+    res = pintar(m.capturar(cl), ["#viaje"], {"#viaje": hay}, {"#viaje": no_hay}, guion=VIAJES_GUION)
     exigir(res, ["#viaje"])
-    p = res["pantallas"][0]
-    assert p["muestra"][0].startswith(empieza), p["muestra"]
-    texto = p["muestra"][0]
-    assert antes_del_saludo in texto and (texto.find("Hola, ahí la llevas") < 0 or texto.index(antes_del_saludo) < texto.index("Hola, ahí la llevas")), texto
-    assert not any(p["hayNo"].values())
+    out = res["guion"]
+    texto = out["texto"]
+    assert out["titular"] == titular, out["titular"]
+    resto = titular.removeprefix("Ana, ")
+    inicial = next(i for i, c in enumerate(resto) if c.isalpha())
+    assert out["sinNombre"] == resto[:inicial] + resto[inicial].upper() + resto[inicial + 1:], out["sinNombre"]   # no name: the phrase starts in upper case
+    assert texto.startswith(empieza) or texto.startswith(titular), texto[:120]
+    assert "Hola" not in texto[:60] and "ahí la llevas" not in texto[:60]   # the greeting is gone: the headline is the first line
+    assert out["saludo"] == 0 and out["sueltas"] == 0
+    assert out["primarios"] == primarios, out["primarios"]
+    assert out["nuevo"] and out["nuevoTexto"].endswith("Nuevo viaje")
+    assert out["opciones"] == opciones, out["opciones"]
+    assert not any(res["pantallas"][0]["hayNo"].values())
+
+
+def test_the_big_number_is_the_distance_left_and_a_card_from_old_data_keeps_todays_texts(web_ctx):
+    """P5: the number is its own big element; data cached before this change (no `titular`) still paints the old card texts."""
+    m, cl, _, _ = caso_c(web_ctx)
+    captured = m.capturar(cl)
+    res = pintar(captured, ["#viaje"], guion=VIAJES_GUION)
+    assert res["errores"] == [] and res["guion"]["cifra"] == "17 km", res["guion"]
+    for item in captured["/data.json"]["ui"]["sencillo"]["viajes"]:
+        item.pop("titular", None)
+    captured["/data.json"]["ui"]["sencillo"].pop("nuevo", None)
+    res = pintar(captured, ["#viaje"], guion=VIAJES_GUION)
+    assert res["errores"] == [], res["errores"]
+    out = res["guion"]
+    assert "Tu viaje a Progreso" in out["texto"] and "Faltan 17 km para Dzibilchaltún" in out["texto"] and out["cifra"] == ""
+    assert out["opciones"] == NUEVO[1:]   # the same rule as Python's, computed from `puede_empezar`
+
+
+def test_walkers_without_entreno_get_one_primary_anotar_only_when_nothing_else_is(web_ctx):
+    """P5: «Anotar caminata» is primary only when it is the screen's only action; with «Empezar mi viaje» above it turns secondary."""
+    m, cl, _, _ = caso_c(web_ctx)
+    captured = m.capturar(cl)
+    sin_entreno = {**captured, "/data.json": {**captured["/data.json"], "ui": {**captured["/data.json"]["ui"], "entreno": False}}}
+    out = pintar(sin_entreno, ["#viaje"], guion=VIAJES_GUION)["guion"]
+    assert out["primarios"] == ["Anotar caminata"], out["primarios"]
+    m, cl, _, _ = caso_a(web_ctx)
+    captured = m.capturar(cl)
+    sin_entreno = {**captured, "/data.json": {**captured["/data.json"], "ui": {**captured["/data.json"]["ui"], "entreno": False}}}
+    out = pintar(sin_entreno, ["#viaje"], guion=VIAJES_GUION)["guion"]
+    assert out["primarios"] == ["Empezar mi viaje"] and "Anotar caminata" in out["texto"], out["primarios"]
+
+
+def test_the_headline_is_in_miles_for_an_account_in_miles(web_ctx):
+    m, cl, _, _ = caso_m(web_ctx)
+    out = pintar(m.capturar(cl), ["#viaje"], guion=VIAJES_GUION)["guion"]
+    assert re.search(r"te faltan [\d.]+ mi para ", out["titular"]), out["titular"]
 
 
 GO = """

@@ -13,7 +13,7 @@ import sqlalchemy as sa
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from dashboard import i18n
+from dashboard import i18n, unidades as unidades_mod
 
 from . import viaje_km
 from .modelos import ActividadManual, ChatMensaje, DatoGarmin, Grupo, MiembroGrupo, Viaje
@@ -51,8 +51,9 @@ def _conteos_semana(db: Session, grupo_ids: list[int], hoy: date) -> dict[int, i
     return actividad_grupos(miembros, actividades, mensajes)
 
 
-def armar(db: Session, usuario, hoy: date, viaje: dict | None, de_grupo: list[dict], idioma: str = "es") -> dict:
-    """`viaje` = `ui.viaje` y `de_grupo` = `ui.viajes_grupo` ya calculados (se reutilizan, no se recalculan). Nunca tumba el data.json."""
+def armar(db: Session, usuario, hoy: date, viaje: dict | None, de_grupo: list[dict], idioma: str = "es", unidades: str = "km") -> dict:
+    """`viaje` = `ui.viaje` y `de_grupo` = `ui.viajes_grupo` ya calculados (se reutilizan, no se recalculan). Nunca tumba el data.json.
+    Cada viaje lleva su `titular` (ver `titular`) y la salida `nuevo`: las opciones del «+ Nuevo viaje» (empezar, crear, unirme)."""
     yo = usuario.id
     personal = viaje["estado"] if isinstance(viaje, dict) and viaje.get("estado") in ("en_camino", "llego") else None
     estados = {t["grupo_id"]: t["estado"] for t in de_grupo or []}
@@ -94,13 +95,57 @@ def armar(db: Session, usuario, hoy: date, viaje: dict | None, de_grupo: list[di
         if gid in mensajes:
             ult = max(ult, mensajes[gid].date())
         items.append((-activos.get(gid, 0), -ult.toordinal(), nombre.casefold(), {"tipo": "grupo", "grupo_id": gid, "estado": estado, "admin": rol == "admin",
-                                                                              "linea": linea_grupo(estado, por_grupo.get(gid), idioma)}))
+                                                                              "linea": linea_grupo(estado, por_grupo.get(gid), idioma),
+                                                                              "titular": titular(estado, por_grupo.get(gid), idioma, unidades, False, rol == "admin")}))
     # Tu viaje is always there (Pedro, 2026-12-20): with no trip in progress it is «sin_ruta» (start one), with or without groups
     ult = max((f for f, _ in km.get(yo, [])), default=NUNCA) if personal == "en_camino" else NUNCA
     estado_personal = personal or "sin_ruta"
-    items.append((1, -ult.toordinal(), "", {"tipo": "personal", "estado": estado_personal, "linea": linea_grupo(estado_personal, viaje, idioma, True)}))
+    items.append((1, -ult.toordinal(), "", {"tipo": "personal", "estado": estado_personal, "linea": linea_grupo(estado_personal, viaje, idioma, True),
+                                                       "titular": titular(estado_personal, viaje, idioma, unidades, True)}))
     items.sort(key=lambda i: i[:3])
-    return {"viajes": [i[3] for i in items], "puede_empezar": personal != "en_camino"}
+    puede_empezar = personal != "en_camino"
+    return {"viajes": [i[3] for i in items], "puede_empezar": puede_empezar,
+            "nuevo": (["empezar"] if puede_empezar else []) + ["crear", "unirme"]}
+
+
+def _minuscula(texto: str) -> str:
+    """The same phrase starting in lower case (it follows «Ana, »); skips an opening «¿» or «¡»."""
+    i = next((k for k, c in enumerate(texto) if c.isalpha()), None)
+    return texto if i is None else texto[:i] + texto[i].lower() + texto[i + 1:]
+
+
+def _numero(km: float, unidad: str) -> tuple[str, float]:
+    """The distance to paint (`17`, `0.5`) in the person's unit and its value (to pick singular or plural)."""
+    valor = unidades_mod.distance(km, unidad, 1)
+    return f"{valor:g}", valor
+
+
+def titular(estado: str, tarjeta: dict | None, idioma: str = "es", unidad: str = "km", propio: bool = True, admin: bool = False) -> dict:
+    """The headline of one trip on Viajes (`ui.sencillo.viajes[].titular`), in parts so the site only paints: {etiqueta (the small label above),
+    pre («Te faltan»), pre_n (the same in lower case, to follow the name: «Ana, te faltan»), [cifra («17») and unidad («km»), post («para Dzibilchaltún»)]}.
+    Without `cifra` the headline is only `pre`. Pure; `tarjeta` = `ui.viaje` (own) or one of `ui.viajes_grupo`; `unidad` = km | mi."""
+    t = tarjeta or {}
+    ruta = t.get("version") or t.get("ruta") or ""
+    g = "" if propio else "g_"
+    if estado == "en_camino" and ruta:
+        regreso = t.get("sentido") == "regreso"
+        et = i18n.t(f"viaje.titular.{g}{'regreso' if regreso else 'camino'}", idioma, ruta=ruta)
+        falta = t.get("falta") or {}
+        if falta.get("km") is not None and falta.get("lugar"):
+            cifra, valor = _numero(falta["km"], unidad)
+            pre = i18n.t(f"viaje.titular.{g}falta_{'1' if valor == 1 else 'n'}", idioma)
+            return {"etiqueta": et, "pre": pre, "pre_n": _minuscula(pre), "cifra": cifra, "unidad": unidades_mod.label(unidad),
+                    "post": i18n.t("viaje.titular.post", idioma, lugar=falta["lugar"])}
+        return {"etiqueta": et, "pre": et, "pre_n": _minuscula(et)}
+    if estado == "llego" and ruta:
+        pre = i18n.t(f"viaje.titular.{g}llego", idioma, ruta=ruta)
+        return {"etiqueta": i18n.t("viaje.titular.marca", idioma), "pre": pre, "pre_n": _minuscula(pre)}
+    if propio:
+        clave, et = "sin_ruta", "viaje.titular.tu_viaje"
+    else:
+        clave, et = ("g_sin_ruta_admin" if admin else "g_sin_ruta"), "viaje.titular.del_grupo"
+    pre = i18n.t(f"viaje.titular.{clave}", idioma)
+    return {"etiqueta": i18n.t(et, idioma), "pre": pre, "pre_n": _minuscula(pre)}
 
 
 def linea_grupo(estado: str, tarjeta: dict | None, idioma: str = "es", propio: bool = False) -> str:

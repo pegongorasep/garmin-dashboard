@@ -42,12 +42,10 @@ body > .pie { margin-top: auto; padding-inline: 0; }   /* pie al fondo si el con
 /* Hoy: saludo grande de dos líneas; la segunda siempre ocupa su lugar (elegir no cambia el alto) */
 .hoy-saludo { display: grid; gap: var(--space-2); }
 .hoy-saludo h1 { margin: 0; font: 700 28px/34px var(--font-sans); }
-.hoy-saludo-fila { display: block; }
-.hoy-saludo-fila h1 { min-width: 0; overflow-wrap: anywhere; }   /* en Viajes el saludo ocupa su renglón completo y puede pasar a dos líneas */
-.hoy-saludo-fila .card-mas { margin: 0; }
 .hoy-fila-mas { display: flex; align-items: center; gap: var(--space-8); height: 44px; }   /* altura fija: la línea de hoy a la izquierda, el «+» a la derecha */
 .hoy-fila-mas .hoy-linea { flex: 1; }
-.hoy-fila-mas .card-mas { margin: 0 0 0 auto; }
+.hoy-registrar { flex: none; display: inline-flex; align-items: center; gap: var(--space-4); box-sizing: border-box; min-height: 44px; margin-left: auto; padding: 0 var(--space-14); border-radius: var(--radius-pill); background: var(--accent-bg); color: var(--accent); font: 600 14px/1 var(--font-sans); text-decoration: none; }   /* «+ Registrar»: the «+» with its label */
+.hoy-registrar span { font-size: 20px; }
 .hoy-linea { display: block; margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; height: 22px; font: 500 15px/22px var(--font-sans); color: var(--ink-2); text-decoration: none; }
 a.hoy-linea { color: var(--accent); }
 .hoy-estado { margin: 0; min-height: 22px; font: 500 15px/22px var(--font-sans); color: var(--ink-2); }
@@ -295,12 +293,13 @@ a.hoy-linea { color: var(--accent); }
 .sn-caras .esq + .esq { margin-left: -8px; }
 .sn-monitos-esq { display: flex; justify-content: center; gap: var(--space-12); align-items: center; height: 10em; }
 .tv-mono svg { display: block; width: 100%; height: 100%; }
-.tv-semana { height: 1.5lh; margin: 0; text-align: center; color: var(--ink-2); font-size: 14px; font-variant-numeric: tabular-nums; }
+.tv-bloque { display: grid; gap: var(--space-8); }   /* the week, the stamps and «Ver pasaporte ›»: one block, one spacing */
+.tv-semana { height: 1.5lh; margin: 0; text-align: start; color: var(--ink-2); font-size: 14px; font-variant-numeric: tabular-nums; }
 .tv-pas { display: grid; grid-template-rows: 80px 1.5lh; gap: var(--space-4); }
 .tv-sellos { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-4); height: 80px; overflow: hidden; }
 .tv-sello { display: block; height: 80px; min-width: 0; }
 .tv-sello svg { display: block; width: 100%; height: 100%; }
-.tv-vacio { grid-column: 1 / -1; align-self: center; margin: 0; text-align: center; color: var(--muted); font-size: 14px; }
+.tv-vacio { grid-column: 1 / -1; align-self: center; margin: 0; text-align: start; color: var(--muted); font-size: 14px; }
 .tv-ver { justify-self: end; font-size: 14px; color: var(--accent); text-decoration: none; }
 .sn-n { font: 600 19px/24px var(--font-sans); min-height: 24px; overflow-wrap: anywhere; }
 .sn-monitos { min-height: 10em; }
@@ -334,7 +333,8 @@ a.hoy-linea { color: var(--accent); }
 .sn-sin-ruta { display: grid; gap: var(--space-8); }   /* group with no route: the text and the primary button */
 .sn-sin-ruta > * { margin: 0; }
 .grupo-pie .boton { width: 100%; }
-.sn-ligas { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-8); padding-block: var(--space-12); }
+.sn-nuevo-opciones { display: grid; gap: var(--space-8); }   /* the options of «+ Nuevo viaje» */
+.sn-titular { display: block; margin: 0; }
 .sn-error { min-height: 1.5em; color: var(--bad); font: 600 14px/20px var(--font-sans); }
 
 /* Chat del grupo: la lista tiene alto fijo (llegue o no un mensaje, la pantalla no crece) y la caja de texto queda justo debajo */
@@ -437,18 +437,18 @@ body:has(#vista-grupo:not([hidden]) > .grupo-panel.chat:not([hidden])) > #app { 
 /* Pressed state: ONE recipe for everything tappable. It sinks a little and dims a touch (transform + filter only, so size, weight
    and height never change), over --dur-rapido and back with --ease-suave. Disabled and loading buttons do not react. */
 :where(.boton, .boton-ico, .tabs a, .segmento button, .sel button, .desplegable summary, .act-mas summary, .rr-antes summary,
-  .fila-ses > summary, a.card[href], .chc-btn, .chc-resumen, .card-mas, .sg-tarjeta, .sn-pastilla, .mi-cab, .act-cab, .reac) {
+  .fila-ses > summary, a.card[href], .chc-btn, .chc-resumen, .card-mas, .hoy-registrar, .sg-tarjeta, .sn-pastilla, .mi-cab, .act-cab, .reac) {
   -webkit-tap-highlight-color: transparent;
   transition: transform var(--dur-rapido) var(--ease-suave), filter var(--dur-rapido) var(--ease-suave);
 }
 :is(.boton, .boton-ico, .tabs a, .segmento button, .sel button, .desplegable summary, .act-mas summary, .rr-antes summary,
-  .fila-ses > summary, a.card[href], .chc-btn, .chc-resumen, .card-mas, .sg-tarjeta, .sn-pastilla, .mi-cab, .act-cab, .reac):not(:disabled):not([aria-disabled="true"]):not(.cargando):active {
+  .fila-ses > summary, a.card[href], .chc-btn, .chc-resumen, .card-mas, .hoy-registrar, .sg-tarjeta, .sn-pastilla, .mi-cab, .act-cab, .reac):not(:disabled):not([aria-disabled="true"]):not(.cargando):active {
   transform: scale(var(--press-scale, 0.97));
   filter: brightness(0.92);
 }
 :is(.desplegable summary, .fila-ses > summary, a.card[href], .chc-resumen, .mi-cab, .act-cab):active { --press-scale: 0.985; }
 @media (prefers-reduced-motion: reduce) {
   :is(.boton, .boton-ico, .tabs a, .segmento button, .sel button, .desplegable summary, .act-mas summary, .rr-antes summary,
-  .fila-ses > summary, a.card[href], .chc-btn, .chc-resumen, .card-mas, .sg-tarjeta, .sn-pastilla, .mi-cab, .act-cab, .reac):not(:disabled):not([aria-disabled="true"]):not(.cargando):active { transform: none; }
+  .fila-ses > summary, a.card[href], .chc-btn, .chc-resumen, .card-mas, .hoy-registrar, .sg-tarjeta, .sn-pastilla, .mi-cab, .act-cab, .reac):not(:disabled):not([aria-disabled="true"]):not(.cargando):active { transform: none; }
   .gm-mas.gm-pulso, .gm-baila svg > g { animation: none; }
 }

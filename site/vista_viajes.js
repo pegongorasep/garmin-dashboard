@@ -48,19 +48,27 @@ function sencilloUnirme() {
 function tarjetaSinGrupo() {
   const crear = ((ui().vacios || {}).grupos || {}).crear || "/grupos/nuevo";
   return DS.tarjeta({ clase: "ancha sn-sin-grupo" }, h("h3", {}, T("sitio.sencillo.sg_t")), h("p", {}, T("sitio.sencillo.sg_x")),
-    h("div", { class: "botones" }, DS.boton(T("sitio.sencillo.sg_crear"), { href: crear }), DS.boton(T("sitio.sencillo.sg_unirme"), { variante: "sec", onclick: sencilloUnirme })));
+    h("div", { class: "botones" }, DS.boton(T("sitio.sencillo.sg_crear"), { variante: "sec", href: crear }),
+      DS.boton(T("sitio.sencillo.sg_unirme"), { variante: "sec", onclick: sencilloUnirme })));
 }
 
-/** The secondary actions at the bottom, as buttons: create a group, join with a link and, if needed, start the own trip
- *  (not when the top of the screen already offers it: `empezarArriba`). */
-function sencilloLigas(s, empezarArriba) {
+/** «+ Nuevo viaje»: one dialog with what applies (`ui.sencillo.nuevo`, Python decides; old data falls back to the same rule):
+ *  start my own trip (only when none is in progress), create a group, join with an invitation. */
+function sencilloNuevoViaje(s) {
   const crear = ((ui().vacios || {}).grupos || {}).crear || "/grupos/nuevo";
-  const empezar = s.puede_empezar && !empezarArriba;
-  return h("div", { class: "sn-ligas ancha" },
-    // with no group the card above already offers both
-    ...(ui().sin_grupo ? [] : [DS.boton(T("sitio.sencillo.crear"), { variante: "sec", href: crear }),
-      DS.boton(T("sitio.sencillo.unirme"), { variante: "sec", onclick: sencilloUnirme })]),
-    empezar ? DS.boton(T("sitio.sencillo.empezar"), { variante: "sec", href: "#viaje/mio" }) : null);
+  const quiere = s.nuevo || [...(s.puede_empezar ? ["empezar"] : []), "crear", "unirme"];
+  const unirme = () => {
+    d.close();
+    sencilloUnirme();
+  };
+  const opciones = {
+    empezar: () => DS.boton(T("sitio.sencillo.empezar"), { href: "#viaje/mio", class: "boton sec ancha", onclick: () => d.close() }),
+    crear: () => DS.boton(T("sitio.sencillo.crear_grupo"), { href: crear, class: "boton sec ancha" }),
+    unirme: () => DS.boton(T("sitio.sencillo.unirme"), { class: "boton sec ancha", onclick: unirme }),
+  };
+  const botones = quiere.filter((k) => opciones[k]).map((k) => opciones[k]());
+  const d = grupoDialogo(T("sitio.sencillo.nuevo"), [h("div", { class: "sn-nuevo-opciones" }, ...botones)]);
+  return d;
 }
 
 const abiertoGrupo = {};   // {grupoId: true}: qué grupos de Viajes tienen abierto el panel de monitos (en memoria, como `expandidoChico`)
@@ -74,11 +82,14 @@ function sencilloTarjetaGrupo(x, ranuras) {
   monitos.append(h("div", { class: "sn-monitos-esq" }, ...[0, 1, 2].map(() => DS.esqueleto({ forma: "circulo", ancho: "4.5em" }))));   // espera suave mientras llega el detalle del grupo
   const chico = sencilloChatChico(id);   // el chat vive en la tarjeta (V3)
   let cuerpo;
-  if (hoy) cuerpo = tarjetaCamino({ ...hoy, corto: true, monitos: false });
-  else if (x.admin) cuerpo = h("div", { class: "sn-sin-ruta ancha" }, h("p", {}, T("sitio.viaje.g_sin_ruta_admin")),
+  const titular = x.titular || null;   // Python's headline; old cached data has none and keeps today's texts
+  if (hoy) cuerpo = tarjetaCamino({ ...hoy, corto: true, monitos: false, titular });
+  else if (x.admin) cuerpo = h("div", { class: "sn-sin-ruta ancha" }, titular ? titularNodo(titular, "sn-titular") : null,
+    h("p", {}, T("sitio.viaje.g_sin_ruta_admin")),
     // primary action on top when there is no route
     DS.boton(T("sitio.viaje.g_elegir"), { href: `#juntos/${id}/viaje`, class: "boton grande ancha" }));
-  else cuerpo = h("div", { class: "card viaje-hoy ancha" }, DS.ico("globo"), h("span", { class: "vh-n vh-llego" }, T("sitio.viaje.g_sin_ruta_otros")));
+  else cuerpo = h("div", { class: "sn-sin-ruta ancha" }, titular ? titularNodo(titular, "sn-titular") : null,
+    h("div", { class: "card viaje-hoy ancha" }, DS.ico("globo"), h("span", { class: "vh-n vh-llego" }, T("sitio.viaje.g_sin_ruta_otros"))));
   // todo el grupo en su tarjeta (docs/historial/PLAN_VIAJES.md): nombre con caritas y chevron, panel de monitos cerrado y «Últimas corridas»; entran cuando llega el detalle del grupo
   const caras = h("span", { class: "sn-caras", "aria-hidden": "true" }, ...[0, 1, 2].map(() => DS.esqueleto({ forma: "circulo" })));
   const btn = h("button", { type: "button", class: "sn-pastilla sn-ver", "aria-expanded": "false", "aria-label": T("sitio.gr.ver_grupo") }, caras, DS.ico("flecha-abajo"));   // caritas y chevron: un solo botón
@@ -103,9 +114,10 @@ function sencilloTarjetaGrupo(x, ranuras) {
     DS.sustituye(caras, ...DS.carasGrupo({ caras: c.caras, mas: c.mas, textoMas: (n) => T("sitio.selector.mas", { n }) }));
   };
   ranuras.push({ id, nombre, monitos, hoy: !!hoy, chico, llenarCaras, abierto: () => !!abiertoGrupo[id], nav: { corr, dCorr, pie } });
-  // the progress goes first on the screen (`arriba`); the chat, the runs and the footer follow the greeting (`resto`)
+  // the progress goes first on the screen (`arriba`); the chat, the runs and the footer follow (`resto`)
   const seccion = (...hijos) => h("section", { class: "sn-viaje ancha" }, ...hijos);
-  return { arriba: seccion(cab, panel, cuerpo), resto: seccion(chico, dCorr, pie) };
+  // the headline (inside the card, or above the «choose route» button) comes first; the group name and its panel follow
+  return { arriba: seccion(cuerpo, cab, panel), resto: seccion(chico, dCorr, pie) };
 }
 
 /** Un mensaje del chat chiquito (lo que trae `chat.ultimos` de /api/grupos): aviso automático como tarjetita; de persona, burbuja de una línea con «Nombre: texto». */
@@ -276,13 +288,15 @@ function lineaHoyViajes() {
   return l.estado === "toca" ? h("a", { class: "hoy-linea ancha", href: "#hoy" }, l.texto) : h("p", { class: "hoy-linea ancha" }, l.texto);
 }
 
-/** El renglón de abajo del saludo de Viajes: la línea de hoy a la izquierda (si hay) y el «+» (registrar actividad, 44px) a la derecha. Altura fija. */
+/** The row under the headline: today's line on the left (if any) and the labelled «+ Registrar» (log an activity) on the right, or alone.
+ *  Fixed height. */
 function filaMasViajes() {
   const reg = (ui().primer_inicio || {}).registrar, linea = lineaHoyViajes();
   if (!reg && !linea) return null;
   if (linea) linea.classList.remove("ancha");
   return h("div", { class: "hoy-fila-mas ancha" }, linea,
-    reg ? h("a", { class: "card-mas", href: reg, "aria-label": T("sitio.pi.registrar_a"), title: T("sitio.pi.registrar_a") }, "+") : null);
+    reg ? h("a", { class: "hoy-registrar", href: reg, "aria-label": T("sitio.pi.registrar_a"), title: T("sitio.pi.registrar_a") },
+      h("span", { "aria-hidden": "true" }, "+"), T("sitio.sencillo.registrar")) : null);
 }
 
 /** Invitations to a group sent by search (GET /api/invitaciones; Python decides which are pending and valid): one card each on top of Viajes with
@@ -320,9 +334,10 @@ function cajaInvitaciones() {
   return caja;
 }
 
-/** Lo de arriba de Viajes con la barra nueva, en este orden: saludo, el renglón de la línea de hoy con el «+», aviso de la key,
- *  invitaciones de arriba, Tu semana y el resultado de la carrera (docs/historial/PLAN_VIAJES.md V2). */
-const arribaViajes = (d, inv) => [saludoHoy(d, true), cajaInvitaciones(), filaMasViajes(), avisoKeyRechazada(), avisoReloj(), inv.arriba,
+/** What goes under the headline of Viajes, in this order: invitations to a group, the row with today's line and «+ Registrar»,
+ *  the key notice, the watch notice, the first steps on top, Tu semana and the race result (docs/historial/PLAN_VIAJES.md V2).
+ *  The greeting is the headline itself. */
+const arribaViajes = (d, inv) => [cajaInvitaciones(), filaMasViajes(), avisoKeyRechazada(), avisoReloj(), inv.arriba,
   tarjetaTuSemana(d), tarjetaResultadoCarrera(d)];
 
 /** El selector de grupos de Viajes (barra nueva): una tarjetita por elemento de `ui.sencillo`, en el orden de Python. Id = el del grupo o «tu». */
@@ -379,7 +394,9 @@ function tuMonitoNodo(v) {
   }).catch(() => {});
   const s = ((datos && datos.semanas_hoy) || []).find((x) => x.estado === "actual"), st = (s && s.stats) || {};
   const cifras = st.corridas ? [Tn("sitio.corrida", st.corridas), st.km != null ? T("sitio.km_n", { n: fmt(U.dist(st.km)) }) : null].filter(Boolean).join(" · ") : T("sitio.sin_corridas");
-  return [ranura, h("p", { class: "tv-semana" }, h("b", {}, T("sitio.tuviaje.semana")), " · ", cifras)];
+  // the week, the stamps and «Ver pasaporte ›» are one block with one spacing
+  const semana = h("p", { class: "tv-semana" }, h("b", {}, T("sitio.tuviaje.semana")), " · ", cifras);
+  return [ranura, h("div", { class: "tv-bloque" }, semana, tuPasaporteNodo())];
 }
 
 let tuPasCache = null;   // la respuesta de /api/viaje mientras no cambie tu viaje
@@ -424,6 +441,16 @@ function sencilloInvalidar() {
   if (raiz) delete raiz.dataset.huella;
 }
 
+/** One primary action per screen: the first filled button in the page is the primary one;
+ *  any later one (the next first step, «Anotar caminata»...) is painted as a secondary button. */
+function sencilloUnaPrimaria(raiz) {
+  const primarias = [...raiz.querySelectorAll(".boton")].filter((b) => !b.classList.contains("sec") && !b.classList.contains("texto"));
+  for (const boton of primarias.slice(1)) {
+    boton.classList.remove("grande");
+    boton.classList.add("sec");
+  }
+}
+
 /** #viaje: Viajes (solo la tarjeta del grupo elegido). It only rebuilds when `sencilloHuella` changed: coming back to the same screen keeps
  *  its cards (no skeleton flash, the open/closed small chat and group panel stay) and just refreshes the group data in silence. */
 function renderSencillo() {
@@ -439,12 +466,14 @@ function renderSencillo() {
   const turno = igual ? sencilloTurno : ++sencilloTurno;
   const tuViaje = () => {
     // Tu viaje is always there: monito, the trip card (or «Start my trip» when none is in progress), the passport strip and, with no group, the join-or-create card
-    const t = tarjetaViajeHoy();
-    const mapa = t || DS.boton(T("sitio.sencillo.empezar"), { href: "#viaje/mio", class: "boton grande ancha" }), mono = tuMonitoNodo(ui().viaje || {});
-    // the progress (or «Start my trip» with no route) goes first on the screen;
-    // the big monito, the passport and the group card follow the greeting
-    return { empezar: !t, arriba: h("section", { class: "sn-viaje ancha" }, h("h2", { class: "sn-n" }, T("sitio.sencillo.mi_viaje")), mapa),
-      resto: h("section", { class: "sn-viaje ancha" }, ...mono, tuPasaporteNodo(), ui().sin_grupo ? tarjetaSinGrupo() : null) };
+    const titular = (s.viajes.find((x) => x.tipo !== "grupo") || {}).titular || null;   // Python's headline; old cached data has none
+    const t = tarjetaViajeHoy(titular);
+    const empezar = DS.boton(T("sitio.sencillo.empezar"), { href: "#viaje/mio", class: "boton grande ancha" });
+    const mapa = t || (titular ? h("div", { class: "sn-sin-ruta ancha" }, titularNodo(titular, "sn-titular"), empezar) : empezar);
+    // the headline with the distance left (or «¿A dónde vamos?» and «Start my trip» with no route) goes first on the screen;
+    // the big monito, the weekly block and the group card follow
+    return { arriba: h("section", { class: "sn-viaje ancha" }, mapa),
+      resto: h("section", { class: "sn-viaje ancha" }, ...tuMonitoNodo(ui().viaje || {}), ui().sin_grupo ? tarjetaSinGrupo() : null) };
   };
   const tu = !igual && hayTu ? tuViaje() : null;
   const elegidos = igual ? [] : elementos.filter((e) => e.id === elegida);
@@ -453,8 +482,10 @@ function renderSencillo() {
   const caja = $("selector-grupos");
   selectorElementos = elementos;
   if (caja) {
-    caja.replaceChildren(...(elementos.length > 1 ? [DS.selectorGrupos({ etiqueta: T("sitio.selector.etiqueta"), actual: elegida, textoMas: (n) => T("sitio.selector.mas", { n }),
+    caja.replaceChildren(...(elementos.length ? [DS.selectorGrupos({ etiqueta: T("sitio.selector.etiqueta"), actual: elegida,
+      textoMas: (n) => T("sitio.selector.mas", { n }),
       items: elementos.map(selectorItem),
+      nuevo: { texto: T("sitio.sencillo.nuevo"), alElegir: () => sencilloNuevoViaje(s) },
       onCambio: (id) => {   // sin ensuciar el historial: «atrás» no recorre tarjetitas
         selectorGuardar(id); focoChico = null;
         history.replaceState(null, "", id === "tu" ? "#viaje/tu" : `#viaje/g/${id}`);
@@ -477,9 +508,11 @@ function renderSencillo() {
   raiz.replaceChildren(...[
     ...partes.map((p) => p.arriba),
     ...arribaViajes(datos, inv),
+    // «Anotar caminata» is primary only if nothing above is (`sencilloUnaPrimaria` demotes it otherwise)
     hayEntreno() ? null : DS.boton(T("sitio.sencillo.anotar"), { href: "/caminata/nueva", class: "boton grande ancha" }),
     ...(partes.length ? partes.map((p) => p.resto) : [vacio]),
-    sencilloLigas(s, partes.some((p) => p.empezar)), inv.abajo].filter(Boolean));
+    inv.abajo].filter(Boolean));
+  sencilloUnaPrimaria(raiz);
   raiz.dataset.huella = huella;
   sencilloRanuras = ranuras;
   CELEBRA_HOY.pintarViajes();   // «¡Ganaste!» arriba de todo (una vez por teléfono y cosa)

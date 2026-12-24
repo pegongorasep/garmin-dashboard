@@ -32,7 +32,8 @@ def sencillo(m, quien="Ana", dia=24, viaje=None):
         u = db.get(Usuario, m.ids[quien])
         de_grupo = viaje_grupo.para_hoy(db, u, date(2026, 11, dia), "es")
         r = viajes_orden.armar(db, u, date(2026, 11, dia), viaje, de_grupo)
-        return {**r, "viajes": [{k: v for k, v in x.items() if k != "linea"} for x in r["viajes"]]}   # la línea de cada tarjetita la prueba test_viaje_linea
+        # the line of each card is in test_viaje_linea; the headline and `nuevo` are in test_viajes_titular
+        return {k: v for k, v in {**r, "viajes": [{k: v for k, v in x.items() if k not in ("linea", "titular")} for x in r["viajes"]]}.items() if k != "nuevo"}
 
 
 def mundo(web_ctx):
@@ -129,7 +130,10 @@ def test_pocas_consultas_no_por_grupo(web_ctx):
 def test_data_json_trae_sencillo_solo_a_la_propia_persona(web_ctx):
     uid, cl = listo(web_ctx, "a@x.com")
     datos = cl.get("/data.json").json()
-    assert datos["ui"]["sencillo"] == {"viajes": [{"tipo": "personal", "estado": "sin_ruta", "linea": "Empieza tu viaje"}], "puede_empezar": True} and validar.problemas(datos) == []
+    assert datos["ui"]["sencillo"] == {
+        "viajes": [{"tipo": "personal", "estado": "sin_ruta", "linea": "Empieza tu viaje",
+                    "titular": {"etiqueta": "Tu viaje", "pre": "¿A dónde vamos?", "pre_n": "¿a dónde vamos?"}}],
+        "puede_empezar": True, "nuevo": ["empezar", "crear", "unirme"]} and validar.problemas(datos) == []
     with web_ctx.sesiones() as db:
         g = Grupo(nombre="Los Fieras")
         db.add(g)
@@ -137,8 +141,11 @@ def test_data_json_trae_sencillo_solo_a_la_propia_persona(web_ctx):
         db.add(MiembroGrupo(grupo_id=g.id, usuario_id=uid, rol="miembro"))
         db.commit()
         gid = g.id
-    assert cl.get("/data.json").json()["ui"]["sencillo"]["viajes"] == [{"tipo": "grupo", "grupo_id": gid, "estado": "sin_ruta", "admin": False, "linea": "Sin ruta aún"},
-                                                                          {"tipo": "personal", "estado": "sin_ruta", "linea": "Empieza tu viaje"}]
+    viajes = cl.get("/data.json").json()["ui"]["sencillo"]["viajes"]
+    assert [{k: v for k, v in x.items() if k != "titular"} for x in viajes] == [
+        {"tipo": "grupo", "grupo_id": gid, "estado": "sin_ruta", "admin": False, "linea": "Sin ruta aún"},
+        {"tipo": "personal", "estado": "sin_ruta", "linea": "Empieza tu viaje"}]
+    assert [x["titular"]["pre"] for x in viajes] == ["El grupo aún no tiene ruta", "¿A dónde vamos?"]
     uid_c, coach = listo(web_ctx, "c@x.com", con_plan=False)
     with web_ctx.sesiones() as db:
         db.add(Coach(atleta_id=uid, coach_id=uid_c))
