@@ -384,7 +384,7 @@ def auto_iniciar(db: Session, grupo_id: int, hoy: date) -> bool:
     caminar = version_de(d.tramos[-1].ruta) == "caminar"
     anterior = (ruta_de(viaje.pais, d.tramos[-1].ruta), ruta_de(viaje.pais, d.tramos[-1].ruta, "en"))
     hechas = _terminadas(d.tramos, "ida") | _terminadas(d.tramos, "regreso")
-    ritmo = sum(v.ritmo_semanal(d.acts.get(u.id, []), hoy) for m, u in d.miembros if not m.pausado)
+    ritmo = v.ritmo_de_grupo([v.ritmo_semanal(d.acts.get(u.id, []), hoy) for m, u in d.miembros if not m.pausado])   # same scale as the recommendation
     ultimos = {t.usuario_id: t for t in d.tramos if t.usuario_id is not None}   # each member's last tramo: what they walked since is carried in
     traido = sum(v.km_tramo(v.sin_previo(d.acts.get(u, []), t.desde, t.previo_km), t.desde, d.gastado(t)) for u, t in ultimos.items())
     pais, ruta = proxima_ruta(viaje.pais, lambda p: _rutas_del_pais(p, "es", caminar), hechas, ritmo, traido)
@@ -738,7 +738,6 @@ def armar(db: Session, request: Request, usuario, grupo: Grupo, admin: bool, pai
     version = version_de(ruta_ref) if ruta_ref or not grupo.creado_por else viaje_km.version_sugerida(db, grupo.creado_por, hoy)
     rutas = _rutas_del_pais(pais_id, idioma, version == "caminar")
     activas = [d.acts.get(u.id, []) for m, u in d.miembros if not m.pausado]
-    ritmo = sum(v.ritmo_semanal(acts, hoy) for acts in activas)
     ritmo_texto = v.ritmo_para_texto(activas, hoy)   # the duration texts need a few active days behind them
     en_curso = viaje.ruta if viaje is not None else None
     avance, avance_r = ({r["id"]: sum(d.km_vivo(t) for t in _de_la_ruta(d.tramos, r["id"], s)) for r in rutas} for s in v.SENTIDOS)

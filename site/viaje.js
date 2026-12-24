@@ -383,11 +383,12 @@ const VIAJE = (() => {
     const cuerpo = h("div", { class: "v-cuerpo" },
       o.titulo && !solo ? h("h2", {}, o.titulo) : null,
       datos,
-      accion ? h("div", { class: "v-acciones" }, selector, accion, dos) : null,
       o.aviso,
       solo ? null : h("p", { class: "v-mini" }, o.sub),
       solo && o.menu ? o.menu() : null);
-    const nodo = h("section", { class: "v-card" }, mapa, tira, variante, fila, cuerpo);
+    // the action row is the card's last child (not inside the body): it sticks above the bottom bars for the whole card
+    const acciones = accion ? h("div", { class: "v-acciones" }, selector, accion, dos) : null;
+    const nodo = h("section", { class: "v-card" }, mapa, tira, variante, fila, cuerpo, acciones);
     return { nodo, montar, cierraSola };
   }
   /** El país (Yucatán | Holanda): solo con el viaje sin ruta (sin empezar, abandonada o recién terminada) y si hay más de uno. Mide

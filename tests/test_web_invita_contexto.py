@@ -1,5 +1,5 @@
 """Sign-up through a group invitation keeps saying who invites and to which group; the name step proposes a handle."""
-from tests.ayudas import crear, csrf_de, liga, sesion_grupos
+from tests.ayudas import crear, liga, sesion_grupos
 from tests.test_web_cuenta_nueva import con_correo, responder
 from web import usuario_nombre
 from web.modelos import Usuario

@@ -459,11 +459,14 @@ function tarjetaPasos(b) {
   const csrf = $("app").dataset.csrf || "", paso = b.pasos.find((p) => p.id === b.siguiente);
   const post = (url, extra = {}) => fetchRed(url, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({ csrf, ...extra }) });
+  let ranura = null;   // the card itself: «No tengo reloj» / «Saltar» take it off the screen at once, before the data comes back
   const saltar = (texto) => {
     if (!csrf) return null;
     const boton = DS.boton(texto, { variante: "texto", onclick: async () => {
+      if (ranura) ranura.classList.add("cerrada");
       const res = await accion(boton, () => post(b.ocultar, { id: paso.saltar, huella: "0" }));
       if (res.ok) await recargarDatos();
+      else if (ranura) ranura.classList.remove("cerrada");   // it could not be saved: the card stays
     } });
     return boton;
   };
@@ -500,7 +503,7 @@ function tarjetaPasos(b) {
     Object.assign(props, { titulo: T("sitio.pi.compacta", { n, paso: T(`sitio.pi.sigue_${paso.id}`) }),
       acciones: [DS.boton(T(`sitio.pi.paso_${paso.id}`), { href: paso.url }), saltar(T("sitio.pi.saltar"))].filter(Boolean) });
   } else props.titulo = T("sitio.pi.n_de", { n });
-  const ranura = h("div", { class: "pi-ranura ancha", "data-una-vez": `pasos-${llave}-${vista}-${n}` }, h("div", { class: "pi-colapsa" }, DS.primerosPasos(props)));
+  ranura = h("div", { class: "pi-ranura ancha", "data-una-vez": `pasos-${llave}-${vista}-${n}` }, h("div", { class: "pi-colapsa" }, DS.primerosPasos(props)));
   ranura.setAttribute("data-en-pantalla", "");   // abajo en Hoy: se anima (y se despide) cuando de veras se ve
   ranura.alVerse = () => {   // mientras llega el historial las barras no muestran cuántas van: no se dan por vistas
     guardarBarrasVistas(llave, vista === "historial" ? Math.min(antes ?? 0, n) : n);
