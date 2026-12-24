@@ -487,7 +487,7 @@ def test_pagina_y_liga_desde_ajustes(web_ctx):
     assert 'id="notif-encendidas"' in r.text and 'action="/notificaciones/cuenta"' in r.text and 'data-estado="sin_elegir"' in r.text
     assert "Activar en este dispositivo" not in r.text and "Desactivar aquí" not in r.text and "Actívalas en este dispositivo" in r.text
     assert f'data-notif-clave="{push.clave_publica(web_ctx.settings)}"' in cl.get("/").text
-    assert 'href="/notificaciones"' in cl.get("/ajustes").text
+    assert 'href="/notificaciones"' in cl.get("/ajustes/inicio").text
     assert web_ctx.cliente().get("/notificaciones").status_code == 303
     assert "Content-Security-Policy" in r.headers and "script-src 'self'" in r.headers["Content-Security-Policy"]
     assert cl.get("/estaticos/notificaciones.js").status_code == 200

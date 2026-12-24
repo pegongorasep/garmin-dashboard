@@ -184,4 +184,4 @@ def test_coach_con_y_sin_acceso(web_ctx):
 
 def test_entrada_en_la_barra_de_ajustes(web_ctx):
     _, cl = listo(web_ctx)
-    assert 'href="/ajustes/zonas"' in cl.get("/ajustes").text
+    assert 'href="/ajustes/zonas"' in cl.get("/ajustes/inicio").text

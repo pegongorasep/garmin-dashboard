@@ -2,8 +2,13 @@
     de Ajustes con la actual resaltada. Cuando un coach ve a su atleta (`pref`) solo salen las que existen bajo /a/<id>. #}
 {% from "componentes.html" import boton %}
 <nav class="nav-pag" aria-label="{{ t('nav.secciones') }}">
+  {% if seccion and not pref %}
+  <div>{{ boton(t("nav.ajustes_volver"), "texto", chico=True, href="/ajustes/inicio") }}</div>
+  {% else %}
   <div>{{ boton(t("nav.dashboard"), "texto", chico=True, href="/") }}</div>
-  {% if seccion %}
+  {% endif %}
+  {# a coach looking at an athlete keeps the few sections that exist under /a/<id>; everyone else gets one list (`/ajustes/inicio`) #}
+  {% if seccion and pref %}
   <ul class="nav-secciones">
     {% for id, ruta, clave, del_atleta in [
         ("general", "/ajustes", "nav.general", True), ("zonas", "/ajustes/zonas", "nav.zonas", True), ("plan", "/plan/acciones", "nav.plan", True), ("inbody", "/cuerpo", "nav.cuerpo", True),

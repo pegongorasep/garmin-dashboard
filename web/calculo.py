@@ -26,6 +26,7 @@ log = logging.getLogger("web.calculo")
 MINUTOS_CACHE = 30
 
 
+AJUSTES_URL = "/ajustes/inicio"   # the single Ajustes screen (profile, notifications, training, advanced)
 ANOTAR_URL = "/actividad/nueva"   # «Anotar a mano»: the only always-there way in; the big buttons are gone (the right way is a watch or the phone)
 INSTALAR_URL = "/instalar?ver=1"   # desde el ☰: la página sale aunque haya dicho «Ahora no»; el JS esconde la liga si ya está instalada o en compu
 
@@ -33,7 +34,7 @@ INSTALAR_URL = "/instalar?ver=1"   # desde el ☰: la página sale aunque haya d
 def menu_de(idioma: str = "es", modo: str = "completo") -> list[dict]:
     """Lo que pinta el JS junto al ?; el plan vive en la pestaña Plan."""
     if modo in ("viajes", "viajes_plan"):   # V6 de docs/historial/PLAN_VIAJES.md: «viajes_plan» = el mismo menú más «Hacer un plan para correr» (sin plan)
-        claves = [("perfil", "/perfil"), ("ajustes", "/ajustes"), ("notificaciones", "/notificaciones"), ("monito", "/#monito")]
+        claves = [("ajustes", AJUSTES_URL), ("notificaciones", "/notificaciones"), ("monito", "/#monito")]
         if modo == "viajes_plan":
             claves.append(("plan_nuevo", "/plan/nuevo"))
         claves += [("anotar", ANOTAR_URL), ("aprende", "/aprende"), ("instalar", INSTALAR_URL), ("salir", "/salir")]

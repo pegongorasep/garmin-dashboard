@@ -399,3 +399,11 @@ form:has(input[name="objetivo"][value="carrera"]:checked) .pn-carrera { display:
 .liga-sel { display: block; padding: var(--space-8) var(--space-12); background: var(--surface); border-radius: var(--radius-inner); font-size: 13px; overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }   /* the invitation link, readable and selectable */
 .aviso-detalle summary { cursor: pointer; }
 .invita-linea { color: var(--ink); font: 600 18px/1.35 var(--font-sans); }   /* who invites: the first thing on the sign-up pages */
+
+/* Ajustes: one list of rows per group (web/plantillas/ajustes_hub.html) */
+.aj-grupo { margin: var(--space-24) 0 var(--space-8); font: 600 14px/18px var(--font-sans); color: var(--muted); }
+.aj-filas { list-style: none; margin: 0; padding: 0; overflow: hidden; }
+.aj-filas li + li { border-top: 1px solid var(--grid); }
+.aj-fila { display: flex; align-items: center; justify-content: space-between; gap: var(--space-8); min-height: 52px; padding: 0 var(--space-16); color: var(--ink); text-decoration: none; font: 400 15px/20px var(--font-sans); }
+.aj-fila:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.aj-ir { color: var(--muted); }

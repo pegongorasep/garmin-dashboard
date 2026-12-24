@@ -77,7 +77,7 @@ def _urls(ui):
 
 def test_menu_viajes_con_y_sin_plan(web_ctx):
     _, valor = _sesion(web_ctx, "jefe6@ejemplo.com", es_admin=True)
-    esperado = ["/perfil", "/ajustes", "/notificaciones", "/#monito", "/actividad/nueva", "/aprende", "/instalar?ver=1", "/salir"]
+    esperado = ["/ajustes/inicio", "/notificaciones", "/#monito", "/actividad/nueva", "/aprende", "/instalar?ver=1", "/salir"]
     with web_ctx.sesiones() as db:
         u = db.query(Usuario).filter_by(correo="jefe6@ejemplo.com").one()
         con_plan = primer_inicio.tiene_plan(db, u)

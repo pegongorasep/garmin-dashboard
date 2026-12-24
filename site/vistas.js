@@ -176,6 +176,7 @@ const selBotonMenu = () => `#encabezado [aria-label="${T("sitio.ds.menu")}"]`;
 const ICONO_MENU = {
   "/instalar?ver=1": "descarga",
   "/ajustes": "editar",
+  "/ajustes/inicio": "editar",
   "/aprende": "ayuda",
   "/salir": "salida",
   "/admin": "personas",
