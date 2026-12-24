@@ -129,10 +129,10 @@ console.log(JSON.stringify([aplicaCosa(p, lug, 5, 12, true, false), aplicaCosa(p
 
 
 def test_arrived_card_offers_choose_next_trip_as_the_main_action_and_the_no_route_group_says_when_km_count():
-    """W: after arriving, «Elegir siguiente viaje» sits under the card (personal always; a group only for who may choose: `admin`).
+    """W: after arriving, «Elegir siguiente viaje» sits under the card (personal always; a group only for who may choose: `puede_elegir`).
     X: a group with no route says new km count from the choice."""
     js = (SITE / "vista_viajes.js").read_text()
-    assert 'hoy && hoy.estado === "llego" && x.admin' in js and 'siguiente(`#juntos/${id}/viaje`)' in js
+    assert 'hoy && hoy.estado === "llego" && puede' in js and 'siguiente(`#juntos/${id}/viaje`)' in js
     assert 'const llegado = (ui().viaje || {}).estado === "llego"' in js and "t && llegado" in js
     es = (SITE.parent / "i18n" / "es.yaml").read_text()
     assert 'sitio.viaje.elegir_siguiente: "Elegir siguiente viaje"' in es

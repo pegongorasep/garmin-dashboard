@@ -131,7 +131,7 @@ def _titular_vale(t) -> bool:
 
 
 def _sencillo_vale(x) -> bool:
-    """`ui.sencillo`: {viajes: [grupo {tipo, grupo_id, estado, admin, linea?, titular?} | personal {tipo, estado, linea?, titular?}], puede_empezar, nuevo?};
+    """`ui.sencillo`: {viajes: [grupo {tipo, grupo_id, estado, admin, puede_elegir?, linea?, titular?} | personal {tipo, estado, linea?, titular?}], puede_empezar, nuevo?};
     nada de nombres. `nuevo`: lo que ofrece «+ Nuevo viaje» (empezar, crear, unirme)."""
     if not isinstance(x, dict) or set(x) - {"nuevo"} != {"viajes", "puede_empezar"} or type(x["puede_empezar"]) is not bool or not isinstance(x["viajes"], list):
         return False
@@ -144,7 +144,7 @@ def _sencillo_vale(x) -> bool:
         if "titular" in v and not _titular_vale(v["titular"]):
             return False
         if v.get("tipo") == "grupo":
-            return (set(v) - {"linea", "titular"} == {"tipo", "grupo_id", "estado", "admin"} and (type(v.get("linea", "")) is str and len(v.get("linea", "")) <= 120) and type(v["grupo_id"]) is int and type(v["admin"]) is bool
+            return (set(v) - {"linea", "titular", "puede_elegir"} == {"tipo", "grupo_id", "estado", "admin"} and type(v.get("puede_elegir", True)) is bool and (type(v.get("linea", "")) is str and len(v.get("linea", "")) <= 120) and type(v["grupo_id"]) is int and type(v["admin"]) is bool
                     and v["estado"] in ("en_camino", "llego", "sin_ruta"))
         return (v.get("tipo") == "personal" and set(v) - {"linea", "titular"} == {"tipo", "estado"} and type(v.get("linea", "")) is str and len(v.get("linea", "")) <= 120
                 and v["estado"] in ("en_camino", "llego", "sin_ruta"))

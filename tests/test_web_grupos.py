@@ -1,7 +1,6 @@
 """G2: grupos (crear, unirse, salir, quitar, pausar) y foto para quienes comparten grupo."""
 import re
 
-import pytest
 from datetime import datetime
 
 from web import perfil

@@ -83,7 +83,8 @@ function sencilloTarjetaGrupo(x, ranuras) {
   const chico = sencilloChatChico(id);   // el chat vive en la tarjeta (V3)
   let cuerpo;
   const titular = x.titular || null;   // Python's headline; old cached data has none and keeps today's texts
-  const puede = x.puede_elegir !== undefined ? x.puede_elegir : x.admin;   // Python: the admin, or anyone while the group has no active route
+  // Python: the admin, or anyone while the group has no active route (old cached data only has `admin`)
+  const puede = x.puede_elegir !== undefined ? x.puede_elegir : x.admin;
   const siguiente = (href) => DS.boton(T("sitio.viaje.elegir_siguiente"), { href, class: "boton grande ancha" });
   // arrived: «choose the next trip» is the main action, only for who may choose (Python says `puede_elegir`)
   if (hoy && hoy.estado === "llego" && puede) {

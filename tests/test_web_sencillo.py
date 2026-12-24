@@ -62,11 +62,11 @@ def test_varios_grupos_en_su_orden(web_ctx):
         db.commit()
     r = sencillo(m)
     assert r == {"viajes": [
-        {"tipo": "grupo", "grupo_id": g2, "estado": "en_camino", "admin": True},
-        {"tipo": "grupo", "grupo_id": m.gid, "estado": "en_camino", "admin": True},
-        {"tipo": "grupo", "grupo_id": g4, "estado": "sin_ruta", "admin": False},   # el estado ya no manda: sin actividad, por nombre (Beta, Llegaron, Zeta)
-        {"tipo": "grupo", "grupo_id": g6, "estado": "llego", "admin": True},
-        {"tipo": "grupo", "grupo_id": g3, "estado": "sin_ruta", "admin": True},
+        {"tipo": "grupo", "grupo_id": g2, "estado": "en_camino", "admin": True, "puede_elegir": True},
+        {"tipo": "grupo", "grupo_id": m.gid, "estado": "en_camino", "admin": True, "puede_elegir": True},
+        {"tipo": "grupo", "grupo_id": g4, "estado": "sin_ruta", "admin": False, "puede_elegir": True},   # el estado ya no manda: sin actividad, por nombre (Beta, Llegaron, Zeta)
+        {"tipo": "grupo", "grupo_id": g6, "estado": "llego", "admin": True, "puede_elegir": True},
+        {"tipo": "grupo", "grupo_id": g3, "estado": "sin_ruta", "admin": True, "puede_elegir": True},
         {"tipo": "personal", "estado": "sin_ruta"}], "puede_empezar": True}
     assert g5 not in [v.get("grupo_id") for v in r["viajes"]]   # en pausa: no sale
     assert validar.problemas({"ui": {"sencillo": r}}) == [] or "ui.sencillo" not in " ".join(validar.problemas({"ui": {"sencillo": r}}))
@@ -77,8 +77,8 @@ def test_grupo_sin_ruta_tras_abandonar(web_ctx):
     m.elegir("progreso")
     cl = m.cl["Ana"]
     assert cl.post(f"/api/grupos/{m.gid}/viaje/abandonar", data={"csrf": csrf_de(cl.get("/grupos/nuevo").text), "ruta": "progreso"}).status_code == 200
-    assert sencillo(m)["viajes"][:1] == [{"tipo": "grupo", "grupo_id": m.gid, "estado": "sin_ruta", "admin": True}]
-    assert sencillo(m, "Beto")["viajes"][:1] == [{"tipo": "grupo", "grupo_id": m.gid, "estado": "sin_ruta", "admin": False}]
+    assert sencillo(m)["viajes"][:1] == [{"tipo": "grupo", "grupo_id": m.gid, "estado": "sin_ruta", "admin": True, "puede_elegir": True}]
+    assert sencillo(m, "Beto")["viajes"][:1] == [{"tipo": "grupo", "grupo_id": m.gid, "estado": "sin_ruta", "admin": False, "puede_elegir": True}]
 
 
 def test_viaje_personal_ordena_y_decide_puede_empezar(web_ctx):
@@ -88,8 +88,8 @@ def test_viaje_personal_ordena_y_decide_puede_empezar(web_ctx):
     m.corre("Dora", 23, 3.0)
     en = sencillo(m, viaje={"estado": "en_camino"})
     assert en["puede_empezar"] is False
-    assert en["viajes"] == [{"tipo": "grupo", "grupo_id": g2, "estado": "en_camino", "admin": True},   # Tu viaje va siempre al final (V3)
-                            {"tipo": "grupo", "grupo_id": m.gid, "estado": "sin_ruta", "admin": True}, {"tipo": "personal", "estado": "en_camino"}]
+    assert en["viajes"] == [{"tipo": "grupo", "grupo_id": g2, "estado": "en_camino", "admin": True, "puede_elegir": True},   # Tu viaje va siempre al final (V3)
+                            {"tipo": "grupo", "grupo_id": m.gid, "estado": "sin_ruta", "admin": True, "puede_elegir": True}, {"tipo": "personal", "estado": "en_camino"}]
     m.corre("Ana", 24, 2.0)
     assert sencillo(m, viaje={"estado": "en_camino"})["viajes"][-1] == {"tipo": "personal", "estado": "en_camino"}
     llego = sencillo(m, viaje={"estado": "llego"})
@@ -143,9 +143,9 @@ def test_data_json_trae_sencillo_solo_a_la_propia_persona(web_ctx):
         gid = g.id
     viajes = cl.get("/data.json").json()["ui"]["sencillo"]["viajes"]
     assert [{k: v for k, v in x.items() if k != "titular"} for x in viajes] == [
-        {"tipo": "grupo", "grupo_id": gid, "estado": "sin_ruta", "admin": False, "linea": "Sin ruta aún"},
+        {"tipo": "grupo", "grupo_id": gid, "estado": "sin_ruta", "admin": False, "puede_elegir": True, "linea": "Sin ruta aún"},
         {"tipo": "personal", "estado": "sin_ruta", "linea": "Empieza tu viaje"}]
-    assert [x["titular"]["pre"] for x in viajes] == ["El grupo aún no tiene ruta", "¿A dónde vamos?"]
+    assert [x["titular"]["pre"] for x in viajes] == ["¿A dónde va el grupo?", "¿A dónde vamos?"]   # a member may choose while there is no route
     uid_c, coach = listo(web_ctx, "c@x.com", con_plan=False)
     with web_ctx.sesiones() as db:
         db.add(Coach(atleta_id=uid, coach_id=uid_c))
@@ -166,7 +166,7 @@ def test_letra_en_el_html(web_ctx):
 def test_validar_acepta_y_rechaza():
     def ok(x):
         return not any("sencillo" in p for p in validar.problemas({"ui": {"sencillo": x}}))
-    bueno = {"viajes": [{"tipo": "grupo", "grupo_id": 3, "estado": "sin_ruta", "admin": False}, {"tipo": "personal", "estado": "llego"}],
+    bueno = {"viajes": [{"tipo": "grupo", "grupo_id": 3, "estado": "sin_ruta", "admin": False, "puede_elegir": True}, {"tipo": "personal", "estado": "llego"}],
              "puede_empezar": True}
     assert ok(bueno) and ok({"viajes": [], "puede_empezar": False})
     for malo in ([], {"viajes": []}, {**bueno, "extra": 1}, {**bueno, "puede_empezar": 1},

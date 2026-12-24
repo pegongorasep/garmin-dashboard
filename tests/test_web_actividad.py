@@ -1,4 +1,5 @@
 """E5: formulario de actividad a mano (rutas, permisos, CSRF, validación, caché, coach)."""
+import re
 import json
 from datetime import date, datetime, timezone
 
@@ -259,7 +260,9 @@ def test_editing_the_typo_walk_updates_that_row_and_never_adds_one(web_ctx):
     (hers: both were typed by her). The edit itself must update the row in place, with the same id."""
     uid, cl = listo(web_ctx)
     enviar(cl, "/actividad/nueva", datos(tipo="caminar", distancia="5.2", tiempo="1:02:00"))
-    enviar(cl, "/actividad/nueva", datos(tipo="caminar", distancia="52", tiempo="1:02:00"))
+    r = enviar(cl, "/actividad/nueva", datos(tipo="caminar", distancia="52", tiempo="1:02:00"))   # asks «¿Seguro?»: she confirms the typo
+    firma = re.search(r'name="confirmar" value="([^"]+)"', r.text).group(1)
+    enviar(cl, "/actividad/nueva", datos(tipo="caminar", distancia="52", tiempo="1:02:00", confirmar=firma))
     antes = filas(web_ctx, uid)
     assert [f[2] for f in antes] == [5200, 52000]
     r = enviar(cl, f"/actividad/{antes[1][0]}", datos(tipo="caminar", distancia="5.2", tiempo="1:02:00"))
