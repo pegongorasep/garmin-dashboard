@@ -1,0 +1,84 @@
+"""Simulation round 3: a trip whose arrival came from an activity that was later corrected must not swallow the next trip's km."""
+from datetime import date, datetime
+
+import sqlalchemy as sa
+
+from web import viaje_estado
+from web.modelos import ActividadManual, Usuario, ViajeTramo
+from ayudas import listo
+
+AHORA = datetime(2027, 1, 1, 12, 0)
+
+
+def caminata(db, uid, dia, km, creada=AHORA):
+    a = ActividadManual(usuario_id=uid, fecha=dia, tipo="caminar", distancia_m=round(km * 1000), duracion_s=3600, creada=creada,
+                        actualizada=creada)
+    db.add(a)
+    db.commit()
+    return a.id
+
+
+def km_del_viaje(db, usuario, hoy):
+    viaje = viaje_estado.viaje_de(db, usuario)
+    viaje_estado.revisar(db, usuario, hoy)
+    return round(viaje_estado.km_actual(db, usuario, viaje), 1)
+
+
+def test_corrected_phantom_arrival_does_not_eat_the_next_trip(web_ctx):
+    uid, _ = listo(web_ctx)
+    with web_ctx.sesiones() as db:
+        usuario = db.get(Usuario, uid)
+        viaje_estado.empezar(db, usuario, "yucatan", "chichen__caminata", date(2027, 1, 1))   # 30 km on foot
+        mala = caminata(db, uid, date(2027, 1, 1), 52.0)   # typo: 5.2 km typed as 52
+        assert viaje_estado.revisar(db, usuario, date(2027, 1, 1))["ruta"] == "chichen__caminata"
+        db.get(ActividadManual, mala).distancia_m = 5200   # she corrects it
+        db.commit()
+        viaje_estado.elegir(db, usuario, "izamal__caminata", date(2027, 1, 2))   # 20 km on foot
+        caminata(db, uid, date(2027, 1, 4), 4.0)
+        caminata(db, uid, date(2027, 1, 5), 3.6)
+        assert km_del_viaje(db, usuario, date(2027, 1, 5)) == 7.6
+
+
+def test_abandon_and_come_back_keeps_what_was_walked(web_ctx):
+    """Same state, but she abandons and picks the route again: it resumes at what the route had saved."""
+    uid, _ = listo(web_ctx)
+    with web_ctx.sesiones() as db:
+        usuario = db.get(Usuario, uid)
+        viaje_estado.empezar(db, usuario, "yucatan", "chichen__caminata", date(2027, 1, 1))
+        mala = caminata(db, uid, date(2027, 1, 1), 52.0)
+        viaje_estado.revisar(db, usuario, date(2027, 1, 1))
+        db.get(ActividadManual, mala).distancia_m = 5200
+        db.commit()
+        viaje_estado.elegir(db, usuario, "izamal__caminata", date(2027, 1, 2))
+        caminata(db, uid, date(2027, 1, 4), 4.0)
+        viaje_estado.abandonar(db, usuario, "izamal__caminata", date(2027, 1, 5))
+        viaje_estado.elegir(db, usuario, "izamal__caminata", date(2027, 1, 6))
+        assert km_del_viaje(db, usuario, date(2027, 1, 6)) == 4.0
+
+
+def test_account_already_stuck_recovers_what_the_abandoned_route_lost(web_ctx):
+    """State written by the old code: the corrected arrival left a discount of 30 and the abandoned Izamal tramo saved 0 km."""
+    from web.modelos import Viaje
+    uid, _ = listo(web_ctx)
+    with web_ctx.sesiones() as db:
+        usuario = db.get(Usuario, uid)
+        viaje = Viaje(usuario_id=uid, pais="yucatan", ruta=None, desde=date(2027, 1, 1), abandonado=True)
+        db.add(viaje)
+        db.flush()
+        creado = datetime(2027, 1, 2, 13, 0)
+        db.add_all([
+            ViajeTramo(viaje_id=viaje.id, ruta="chichen__caminata", usuario_id=uid, desde=date(2027, 1, 1), descuento_km=0.0, km_fijo=30.0,
+                       cerrado=True, creado=datetime(2027, 1, 1, 13, 0)),
+            ViajeTramo(viaje_id=viaje.id, ruta="izamal__caminata", usuario_id=uid, desde=date(2027, 1, 1), descuento_km=30.0, km_fijo=0.0,
+                       cerrado=True, creado=creado),
+            ViajeTramo(viaje_id=viaje.id, ruta="progreso__caminata", usuario_id=uid, desde=date(2027, 1, 7), descuento_km=0.0, previo_km=0.0,
+                       creado=datetime(2027, 1, 7, 13, 0))])
+        db.commit()
+        caminata(db, uid, date(2027, 1, 1), 5.2)    # the corrected walk
+        caminata(db, uid, date(2027, 1, 4), 4.0)
+        caminata(db, uid, date(2027, 1, 5), 3.6)
+        viaje.ruta, viaje.abandonado = "progreso__caminata", False
+        db.commit()
+        viaje_estado.revisar(db, usuario, date(2027, 1, 7))
+        saved = viaje_estado.km_por_ruta(db, usuario, viaje, [{"id": "izamal__caminata", "km": 20.0}])
+        assert round(saved["izamal__caminata"], 1) == 7.6

@@ -58,9 +58,10 @@ def _aportes(db: Session, uid: int) -> list[tuple[int, str, int | None, float]]:
         if zona is None:
             continue
         mias = v.sin_previo(acts.get(de(t, grupo), []), t.desde, t.previo_km)
-        total = v.km_tramo(mias, t.desde, t.descuento_km, t.km_fijo)
+        descuento = viaje_km.descuento_de(t, mias)
+        total = v.km_tramo(mias, t.desde, descuento, t.km_fijo)
         if grupo and t.desde < unido:
-            antes = sum(k for f, k in v.eventos_netos(mias, t.desde, t.descuento_km) if f < unido)
+            antes = sum(k for f, k in v.eventos_netos(mias, t.desde, descuento) if f < unido)
             total = max(0.0, total - antes)
         out.append((t.id, zona, gid, total))
     return out

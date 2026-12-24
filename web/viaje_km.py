@@ -1,9 +1,11 @@
 """Tu viaje: los km de una persona, por SQL, desde una fecha. Solo correr y caminar (de Garmin o a mano); nunca los pasos del día.
 Devuelve únicamente (fecha, km): nunca ids, nombres de actividades ni GPS. No calcula el `data.json` de nadie."""
-from datetime import date
+from datetime import date, timedelta
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+
+from dashboard import viaje as v
 
 from .modelos import ActividadManual, DatoGarmin
 
@@ -57,3 +59,15 @@ def de_persona(db: Session, usuario_id: int, desde: date) -> list[tuple[date, fl
     para no contar dos veces una corrida que se anotó a mano y luego llegó de Garmin, una a mano se descarta si hay una de Garmin
     el mismo día, de la misma clase (correr/caminar) y con distancia parecida (±5 %)."""
     return de_personas(db, [usuario_id], desde)[usuario_id]
+
+
+def descuento_de(t, actividades: list) -> float:
+    """A tramo's carried discount capped by what existed the day it was opened (`dashboard.viaje.descuento_vigente`); `actividades` are
+    already without its `previo_km`. The cap day is the later of `abierto` and the creation day (so a clock quirk never trims more); tramos
+    from before `abierto` existed use their creation day plus one (safe in any time zone)."""
+    creado = t.creado.date() if t.creado else None
+    if t.abierto is not None:
+        abierto = max(t.abierto, creado) if creado else t.abierto
+    else:
+        abierto = creado + timedelta(days=1) if creado else None
+    return v.descuento_vigente(actividades, t.desde, t.descuento_km, abierto)

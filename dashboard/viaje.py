@@ -47,6 +47,16 @@ def km_tramo(actividades: list, desde: date, descuento_km: float = 0.0, km_fijo:
     return max(0.0, sum(km for f, km in actividades if f >= desde) - (descuento_km or 0.0))
 
 
+def descuento_vigente(actividades: list, desde: date, descuento_km: float, abierto: date | None) -> float:
+    """The part of a tramo's carried discount that could really have been spent: never more than what was done between `desde` and the day it
+    was opened (`abierto`, inclusive). If an activity that had crossed a finish line is later corrected or deleted, the stored discount sits
+    above what exists and would eat the new km until it is reached; this trims it. Without `abierto` (unknown): as stored."""
+    descuento = descuento_km or 0.0
+    if not descuento or abierto is None:
+        return descuento
+    return min(descuento, sum(km for f, km in actividades if desde <= f <= abierto))
+
+
 def sin_previo(actividades: list, desde: date, previo_km: float | None = None) -> list:
     """Las actividades sin lo del día `desde` que ya estaba hecho al abrir el tramo (`previo_km`): se quita solo de ese día, así borrar
     después una de esas corridas no se come lo que venga."""
@@ -56,11 +66,13 @@ def sin_previo(actividades: list, desde: date, previo_km: float | None = None) -
     return del_dia + [a for a in actividades if a[0] != desde]
 
 
-def siguiente_tramo(ant, hoy: date, previo_hoy: float | None = None) -> tuple[date, float, float | None]:
+def siguiente_tramo(ant, hoy: date, previo_hoy: float | None = None, descuento_ant: float | None = None) -> tuple[date, float, float | None]:
     """(desde, descuento_km, previo_km) de un tramo nuevo. Con tramo anterior `ant` (ya con su `km_fijo`) sigue su `desde` y su descuento
-    más lo ya gastado, y su `previo_km`; sin él empieza `hoy`, sin descuento y con `previo_hoy` (lo ya hecho hoy)."""
+    (`descuento_ant`, el vigente; si no, el guardado) más lo ya gastado, y su `previo_km`; sin él empieza `hoy`, sin descuento y con
+    `previo_hoy` (lo ya hecho hoy)."""
     if ant is not None:
-        return ant.desde, (ant.descuento_km or 0.0) + (ant.km_fijo or 0.0), ant.previo_km
+        descuento = ant.descuento_km if descuento_ant is None else descuento_ant
+        return ant.desde, (descuento or 0.0) + (ant.km_fijo or 0.0), ant.previo_km
     return hoy, 0.0, previo_hoy
 
 
