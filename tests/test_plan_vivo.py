@@ -40,6 +40,10 @@ def fecha_semana(n, dia=2):
     return (LUNES(n) + timedelta(days=dia)).isoformat()
 
 
+def fecha_dia(n, dia=2):
+    return LUNES(n) + timedelta(days=dia)
+
+
 # --- identidad: sin metas ni eventos nada cambia ---
 
 def test_sin_metas_ni_eventos_el_plan_es_el_mismo_objeto():
@@ -62,7 +66,7 @@ def test_data_json_sin_eventos_no_trae_claves_nuevas():
 # --- pausas (viaje sin correr, enfermedad) ---
 
 def test_viaje_sin_correr_pausa_la_semana_y_el_plan_se_reanuda_donde_iba():
-    c = plan_vivo.agregar_evento(CONFIG, "viaje", fecha_semana(3, 1), fecha_semana(3, 5), correr=False)
+    c = plan_vivo.agregar_evento(CONFIG, "viaje", fecha_semana(3, 0), fecha_semana(3, 6), correr=False)
     cfg = cfg_de(c)
     assert cfg["pausas"] == [LUNES(3).isoformat()]
     assert [m_semana.semana_del_plan(LUNES(n), cfg) for n in (1, 2, 3, 4, 5)] == [1, 2, None, 3, 4]
@@ -85,19 +89,44 @@ def test_la_tarjeta_de_hoy_dice_que_el_plan_esta_en_pausa():
     assert len(d["semanas_hoy"]) == 13   # el calendario incluye la semana de pausa
 
 
-def test_enfermedad_abierta_pausa_hasta_hoy_y_ya_estoy_bien_la_cierra():
+def test_enfermedad_abierta_pausa_la_semana_de_hoy_y_ya_estoy_bien_la_cierra():
     c = plan_vivo.agregar_evento(CONFIG, "enfermedad", fecha_semana(2, 3), None)
-    assert cfg_de(c, HOY_D)["pausas"] == [LUNES(2).isoformat(), LUNES(3).isoformat()]   # abierta: llega hasta hoy
+    # abierta desde el jueves de la semana 2: esa semana queda parcial (sigue en el plan); la de hoy espera mientras siga abierta
+    assert cfg_de(c, HOY_D)["pausas"] == [LUNES(3).isoformat()]
     assert cfg_de(c, date(2026, 11, 17))["pausas"] == [LUNES(2).isoformat()]
     (e,) = normalizar_config(c)["eventos"]
-    c2 = plan_vivo.cerrar_evento(c, e["id"], fecha_semana(3, 0))
-    assert cfg_de(c2, date(2026, 12, 30))["pausas"] == [LUNES(2).isoformat(), LUNES(3).isoformat()]   # ya no crece
+    c2 = plan_vivo.cerrar_evento(c, e["id"], fecha_semana(4, 1))
+    assert cfg_de(c2, date(2026, 12, 30))["pausas"] == [LUNES(3).isoformat()]   # ya no crece; la 4 (parcial) sigue
     cfg = cfg_de(c2)
-    assert [m_semana.semana_del_plan(LUNES(n), cfg) for n in (1, 2, 3, 4, 5)] == [1, None, None, 2, 3]
+    assert [m_semana.semana_del_plan(LUNES(n), cfg) for n in (1, 2, 3, 4, 5)] == [1, 2, None, 3, 4]
     c3 = plan_vivo.quitar_evento(c2, e["id"])
     assert cfg_de(c3)["pausas"] == [] and plan_vivo.quitar_evento is not None
     with pytest.raises(ConfigError):
         plan_vivo.quitar_evento(c3, e["id"])
+
+
+def test_deshacer_la_pausa_el_mismo_dia_no_quita_ninguna_semana():
+    for carrera in (None, LUNES(8).isoformat()):
+        base = _con_carrera(carrera) if carrera else CONFIG
+        c = plan_vivo.agregar_evento(base, "lesion", fecha_semana(1, 0), None)
+        (e,) = normalizar_config(c)["eventos"]
+        assert cfg_de(c, fecha_dia(1, 0))["pausas"] == [LUNES(1).isoformat()]   # abierta: la semana espera
+        c2 = plan_vivo.cerrar_evento(c, e["id"], fecha_semana(1, 0))
+        cfg = cfg_de(c2, fecha_dia(1, 0))
+        assert cfg["pausas"] == [] and len(m_semana.secuencia_de(cfg)) == len(m_semana.secuencia_de(cfg_de(base, fecha_dia(1, 0))))
+        assert m_semana.semana_del_plan(LUNES(1), cfg) == 1 and not m_semana.en_pausa(LUNES(1), cfg)
+
+
+def test_pausa_de_media_semana_a_media_semana_solo_quita_la_semana_entera():
+    c = plan_vivo.agregar_evento(CONFIG, "lesion", fecha_semana(3, 2), fecha_semana(5, 1))   # miércoles sem. 3 a martes sem. 5
+    cfg = cfg_de(c)
+    assert cfg["pausas"] == [LUNES(4).isoformat()]
+    assert [m_semana.semana_del_plan(LUNES(n), cfg) for n in range(1, 8)] == [1, 2, 3, None, 4, 5, 6]
+
+
+def test_pausa_de_semanas_enteras_las_quita_todas():
+    c = plan_vivo.agregar_evento(CONFIG, "lesion", fecha_semana(3, 0), fecha_semana(4, 6))
+    assert cfg_de(c)["pausas"] == [LUNES(3).isoformat(), LUNES(4).isoformat()]
 
 
 def test_pausas_y_repetidas_juntas():
@@ -476,8 +505,7 @@ def test_tarjeta_pausa_dice_como_seguir_y_que_pasa_con_la_carrera():
     assert "Ya estoy bien" in t and LUNES(8).isoformat() in t
     (e,) = normalizar_config(abierta)["eventos"]
     cerrada = plan_vivo.cerrar_evento(abierta, e["id"], HOY_D.isoformat())
-    t2 = texto_pausa(HOY_D, cfg_de(cerrada))
-    assert "vuelve el lunes 30 de" in t2 and "Ya estoy bien" not in t2
+    assert cfg_de(cerrada)["pausas"] == []   # cerrada el mismo día de la semana: no se quita nada
 
 
 def test_lista_de_semanas_marca_la_pausada_con_carrera():

@@ -62,8 +62,23 @@ def semanas_de(e: dict, hoy: date) -> list[date]:
     return [ini + timedelta(weeks=i) for i in range((fin - ini).days // 7 + 1)]
 
 
+def semanas_pausadas(e: dict, hoy: date) -> list[date]:
+    """Lunes de las semanas que la pausa `e` quita del plan: solo las que quedan ENTERAS dentro de ella (lunes a domingo). Una pausa que
+    empieza o termina a media semana deja esa semana en el plan (las sesiones ya hechas siguen hechas y lo que faltó, faltó). Mientras
+    una lesión o enfermedad sigue abierta, la semana de hoy también cuenta como en pausa (el plan espera); si se cierra esa misma
+    semana, deja de contar."""
+    desde, fin = date.fromisoformat(e["desde"]), _fin_evento(e, hoy)
+    abierta = not e["hasta"]
+    semanas = []
+    for lun in semanas_de(e, hoy):
+        entera = desde <= lun and lun + timedelta(days=6) <= fin
+        if entera or (abierta and lun == lunes(fin)):
+            semanas.append(lun)
+    return semanas
+
+
 def pausas_de(cfg: dict, hoy: date) -> list[str]:
-    return sorted({d.isoformat() for e in cfg["eventos"] if pausa_el_plan(e) for d in semanas_de(e, hoy)})
+    return sorted({d.isoformat() for e in cfg["eventos"] if pausa_el_plan(e) for d in semanas_pausadas(e, hoy)})
 
 
 def con_pausas(cfg: dict, hoy: date) -> dict:
