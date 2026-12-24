@@ -1089,7 +1089,7 @@ a.cb-auto:focus-visible, .cb-mas:focus-visible { outline: 2px solid var(--focus)
 .selector-grupos .tab-punto { top: 4px; left: auto; right: 4px; }
 /* The two fixed bottom bars (the group strip over the tab bar) live in ONE fixed container: its measured height (vista_viajes.js, ResizeObserver on
    the container itself) is the space the page keeps at its end. `--barra-inferior` here is only the safe fallback until it is measured (both bars). */
-#barras-fijas { position: fixed; inset: auto 0 0 0; z-index: 10; display: flex; flex-direction: column-reverse; }
+#barras-fijas { position: fixed; inset: auto 0 0 0; z-index: 10; display: flex; flex-direction: column-reverse; background: var(--page); }   /* opaque: the strip fades its edges with a mask */
 #selector-grupos:empty { display: none; }
 #tabs:empty + #selector-grupos { padding-bottom: env(safe-area-inset-bottom, 0px); }   /* the strip alone is the bottom bar: it clears the safe area */
 body:has(#barras-fijas) { --barra-inferior: calc(190px + env(safe-area-inset-bottom, 0px)); padding-bottom: calc(var(--barra-inferior) + var(--space-16)); }

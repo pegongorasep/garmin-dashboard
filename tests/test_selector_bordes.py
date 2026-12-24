@@ -34,3 +34,11 @@ def test_the_css_fades_only_the_flagged_edges():
     css = (SITE / "componentes.css").read_text()
     assert re.search(r'\.selector-grupos\[data-mas-izq="true"\]', css) and re.search(r'\.selector-grupos\[data-mas-der="true"\]', css)
     assert "mask-image" in css[css.index(".selector-grupos {"):css.index(".sg-tarjeta {")]
+
+
+def test_the_faded_edge_never_shows_the_page_behind_the_fixed_bars():
+    """The mask makes the strip's own background transparent at the faded edge: the fixed container behind it must be opaque,
+    or the feed (avatars, text) shows through the bottom bar."""
+    css = (SITE / "componentes.css").read_text()
+    rule = re.search(r"#barras-fijas \{([^}]*)\}", css).group(1)
+    assert "background: var(--page)" in rule
