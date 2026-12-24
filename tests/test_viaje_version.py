@@ -147,3 +147,33 @@ def test_other_version_line_says_what_is_true_after_abandoning(web_ctx):
     assert "sigues desde el km 5" in fila["vista"]["mini"] and fila["versiones"]["correr"]["mini"] == fila["vista"]["mini"]
     cam = fila["versiones"]["caminar"]
     assert "sigues desde" not in cam["mini"] and cam["mini"] == "Si la escoges, la empiezas desde cero." and cam["resumen"].startswith("0 de ")
+
+
+def _con_sobrante(web_ctx):
+    """Progreso (35 km) done with 80 km run on 2026-11-26: 45 km are left over. Returns (uid, client)."""
+    uid, cl = listo(web_ctx)
+    empezar(cl, "progreso")
+    garmin(web_ctx, uid, "a", "2026-11-26", 80)
+    assert cl.get("/api/viaje").json()["estado"] == "llego"
+    return uid, cl
+
+
+def test_leftover_km_complete_the_route_chosen_today_and_the_stamp_is_dated_today(web_ctx):
+    import datetime as dt
+    from sqlalchemy import select
+    from web.modelos import Sello
+    uid, cl = _con_sobrante(web_ctx)
+    web_ctx.app.state.reloj = lambda: dt.datetime(2026, 12, 10, 12, 0, tzinfo=dt.timezone.utc)
+    r = post(cl, "izamal" + SUF)
+    assert r.status_code == 200 and r.json()["estado"] == "llego" and r.json()["llegada_ahora"] is True
+    with web_ctx.sesiones() as db:
+        sello = db.scalar(select(Sello).where(Sello.usuario_id == uid, Sello.ruta == "izamal" + SUF))
+        assert sello.ultima == dt.date(2026, 12, 10) and sello.fecha == dt.date(2026, 12, 10)   # not the day of the 80 km run
+
+
+def test_choosing_the_route_just_finished_does_not_spend_the_leftover_again(web_ctx):
+    uid, cl = _con_sobrante(web_ctx)
+    primero = post(cl, "izamal" + SUF).json()
+    assert primero["estado"] == "llego" and primero["sobrante"] == 25.0
+    segundo = post(cl, "izamal" + SUF).json()   # «Hacer la ida» on the «llegaste» screen, or a double tap
+    assert segundo["sobrante"] == 25.0 and "llegada_ahora" not in segundo

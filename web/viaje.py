@@ -565,6 +565,7 @@ def elegir(request: Request, form=Depends(formulario), usuario=Depends(actual), 
             viaje.pais != pais and not viaje_estado.puede_regreso(db, usuario.id, pais, datos_viaje.ruta_de(pais, ruta))))):
         return JSONResponse({"error": "sentido"}, status_code=400, headers=_SIN_CACHE)
     hoy: date = hora.hoy_de(request.app.state.reloj, crudo_de(db, usuario))
+    llegada = None
     try:
         if viaje is not None and viaje.pais != pais:
             viaje_estado.cambiar_pais(db, usuario, pais, hoy)   # solo si ya llegó (sin ruta en curso); si no, ValueError -> 400
@@ -576,10 +577,11 @@ def elegir(request: Request, form=Depends(formulario), usuario=Depends(actual), 
                 db.rollback()
                 viaje_estado.elegir(db, usuario, ruta, hoy)
         else:
-            viaje_estado.elegir(db, usuario, ruta, hoy, sentido)
+            llegada = viaje_estado.elegir(db, usuario, ruta, hoy, sentido)
     except ValueError:
         return JSONResponse({"error": "ruta"}, status_code=400, headers=_SIN_CACHE)
-    return JSONResponse(armar(db, request, usuario), headers=_SIN_CACHE)
+    # `llegada_ahora`: the route was completed by the km that were left over, at the moment of choosing it (so the screen can celebrate it)
+    return JSONResponse({**armar(db, request, usuario), **({"llegada_ahora": True} if llegada else {})}, headers=_SIN_CACHE)
 
 
 @router.post("/api/viaje/abandonar")

@@ -162,9 +162,11 @@ def ultima_ruta(db: Session, viaje: Viaje) -> tuple[str | None, str]:
     return (t.ruta, sentido_de(t)) if t is not None else (None, "ida")
 
 
-def elegir(db: Session, usuario: Usuario, ruta: str, hoy: date, sentido: str = "ida") -> None:
+def elegir(db: Session, usuario: Usuario, ruta: str, hoy: date, sentido: str = "ida") -> dict | None:
     """Cambia de ruta o de sentido (o elige la siguiente tras llegar o tras abandonar). El avance de la anterior se guarda en su tramo.
-    ValueError si la ruta no existe o se pide un regreso que aún no está abierto."""
+    ValueError si la ruta no existe o se pide un regreso que aún no está abierto. Devuelve la llegada si con los km que sobraban la ruta se
+    completó al elegirla (`revisar`, con el sello fechado hoy), si no None. Elegir otra vez la ruta que se acaba de terminar, si lo que sobró
+    ya alcanza para otra vuelta (doble toque, o «Hacer la ida» sobre la pantalla de «llegaste»), no la repite: no gasta en silencio esos km."""
     viaje = viaje_de(db, usuario)
     datos = datos_viaje.ruta_de(viaje.pais, ruta) if viaje is not None else None
     if datos is None or sentido not in v.SENTIDOS:
@@ -175,12 +177,17 @@ def elegir(db: Session, usuario: Usuario, ruta: str, hoy: date, sentido: str = "
     abierto = tramo_abierto(db, viaje)
     if abierto is not None:
         if abierto.ruta == ruta and sentido_de(abierto) == sentido:
-            return
+            return None
         _cerrar(db, usuario, viaje, abierto)
+    else:
+        ult = _ultimo(db, viaje)
+        if (ult is not None and ult.cerrado and viaje.ruta is None and not viaje.abandonado and ult.ruta == ruta
+                and sentido_de(ult) == sentido and sobrante(db, usuario) >= datos["km"]):
+            return None   # la acaba de terminar y lo que sobró alcanza para otra vuelta: repetirla solo gastaría esos km sin correr nada
     viaje.ruta = ruta
     _abrir(db, viaje, usuario.id, ruta, hoy, sentido)
     db.commit()
-    revisar(db, usuario, hoy)
+    return revisar(db, usuario, hoy, fecha_minima=hoy)
 
 
 def abandonar(db: Session, usuario: Usuario, ruta: str, hoy: date) -> None:
@@ -221,10 +228,11 @@ def _sello(db: Session, usuario_id: int, pais: str, ruta: str, fecha: date, sent
     viaje_lugares.sumar_sello(db, usuario_id, pais, ruta, "p", fecha, sentido)
 
 
-def revisar(db: Session, usuario: Usuario, hoy: date) -> dict | None:
+def revisar(db: Session, usuario: Usuario, hoy: date, fecha_minima: date | None = None) -> dict | None:
     """Si con sus actividades ya cruzó la meta: cierra el tramo con los km de la ruta, pone el sello (con la fecha de la actividad
     que cruzó) y deja el viaje sin ruta hasta que elija otra. Devuelve la llegada ({ruta, fecha, sobrante}) o None. Idempotente.
-    También anota por qué lugares ha pasado (`viaje_lugares`)."""
+    También anota por qué lugares ha pasado (`viaje_lugares`). `fecha_minima`: la llegada no puede fecharse antes (al elegir una ruta con km
+    que sobraban, llega al elegirla: el sello es de ese día, no del día de la actividad que ya estaba hecha)."""
     viaje = viaje_de(db, usuario)
     if viaje is None:
         return None
@@ -236,6 +244,8 @@ def revisar(db: Session, usuario: Usuario, hoy: date) -> dict | None:
         previos = v.previos([x.km_fijo for x in tramos if x.cerrado and x.ruta == ruta["id"] and sentido_de(x) == sentido_de(t)], ruta["km"])
         acts = _acts(db, usuario.id, t)
         ll = v.llegada(acts, ruta["km"] - previos, t.desde, t.descuento_km)
+        if ll is not None and fecha_minima is not None and ll["fecha"] < fecha_minima:
+            ll = {**ll, "fecha": fecha_minima}
         if ll is None:
             km = previos + v.km_tramo(acts, t.desde, t.descuento_km, t.km_fijo)
         else:
