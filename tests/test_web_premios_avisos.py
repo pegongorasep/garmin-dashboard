@@ -84,8 +84,8 @@ def test_globito_is_new_for_two_days_never_for_the_backfill(web_ctx):
         llega(db, ana, "progreso")
         premios.revisar(db, ana, HOY)   # silent backfill: no globito
         assert premios.globito(db, ana, HOY, "es") is None
-        llega(db, ana, "izamal")
         later = date(2026, 12, 3)
+        llega(db, ana, "izamal", fecha=later)   # a prize is dated the day it was earned
         premios.revisar(db, ana, later)
         g = premios.globito(db, ana, later, "es")
         assert g["zona"] == "yucatan" and g["cosa"].startswith("premio_yucatan_") and g["titulo"]

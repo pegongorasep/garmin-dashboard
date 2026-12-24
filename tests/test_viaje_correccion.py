@@ -113,3 +113,23 @@ def test_a_place_crossed_before_is_never_new_again_on_another_route(web_ctx):
         pasos = [({}, "yucatan", "campeche"), ({}, "yucatan", "izamal")]
         viaje_estado.marcar_nuevos(db, uid, hoy, pasos)
         assert [p.get("nuevo") for p, _, _ in pasos] == [None, True]
+
+
+def test_prize_is_stored_when_the_activity_is_saved_and_dated_the_day_it_was_earned(web_ctx):
+    """Simulation round 3: arriving through a saved walk gives dance 1 at once (nobody opens anything), dated the day of the arrival."""
+    from datetime import timezone
+    from test_web_viaje import token
+    from web.modelos import Premio
+    uid, cl = listo(web_ctx)   # the clock of `listo`: 2026-11-25
+    with web_ctx.sesiones() as db:   # not the person's first revision (that one is a silent backfill)
+        db.add(Premio(usuario_id=uid, zona="_", clave="inicio", fecha=date(2026, 11, 20), avisado=True))
+        db.commit()
+    assert cl.post("/api/viaje/elegir", data={"csrf": token(cl), "pais": "yucatan", "ruta": "progreso", "version": "caminar"}).status_code == 200
+    web_ctx.app.state.reloj = lambda: datetime(2026, 11, 26, 18, 0, tzinfo=timezone.utc)
+    r = cl.get("/caminata/nueva")
+    from ayudas import csrf_de
+    r = cl.post("/caminata/nueva", data={"csrf": csrf_de(r.text), "dia": "ayer", "km": "10", "h": "1", "min": "40"})   # 10 km: the walking Progreso
+    assert r.status_code == 303
+    with web_ctx.sesiones() as db:
+        premios = {(p.zona, p.clave): p.fecha for p in db.scalars(sa.select(Premio).where(Premio.usuario_id == uid))}
+    assert premios[("yucatan", "baile1")] == date(2026, 11, 25)

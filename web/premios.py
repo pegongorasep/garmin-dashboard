@@ -101,6 +101,36 @@ def _alcanzados_todas(db: Session, uid: int) -> dict[str, set]:
     return out
 
 
+def fechas_de_premios(db: Session, uid: int) -> dict[tuple[str, str], date]:
+    """{(zone, prize key): the day the person earned it}: the day her Nth point was reached (N = what the prize asks, `puntos_para`) and, for
+    the gold stamp, the day the last destination was reached. A point is dated by the first time she reached it (`PasoLugar` or a stamp's date,
+    any origin). Prizes she does not qualify for are absent. Two queries."""
+    lugares: dict[str, dict[str, date]] = {}
+    rutas: dict[str, dict[str, date]] = {}
+    for pais, lugar, fecha in db.execute(sa.select(PasoLugar.pais, PasoLugar.lugar, sa.func.min(PasoLugar.fecha)).where(
+            PasoLugar.usuario_id == uid).group_by(PasoLugar.pais, PasoLugar.lugar)):
+        lugares.setdefault(pais, {})[lugar] = fecha
+    for pais, ruta, clave, fecha in db.execute(sa.select(Sello.pais, Sello.ruta, Sello.clave, Sello.fecha).where(Sello.usuario_id == uid, Sello.idas >= 1)):
+        base = datos_viaje.ruta_base(ruta)
+        rutas.setdefault(pais, {})[base] = min(fecha, rutas.get(pais, {}).get(base, fecha))
+        _, r = datos_viaje.buscar_ruta(ruta, grupo=clave != "p")
+        if r is not None:
+            destino = r["paradas"][-1]["id"]
+            lugares.setdefault(pais, {})[destino] = min(fecha, lugares.get(pais, {}).get(destino, fecha))
+    out: dict[tuple[str, str], date] = {}
+    for zona in datos_viaje.PAISES:
+        d = datos_viaje.cargar(zona)
+        fechas = sorted(rutas.get(zona, {}).values()) if d["tipo"] == "region" else sorted(
+            f for lugar, f in lugares.get(zona, {}).items() if lugar in set(d["puntos"]))
+        for clave, necesita in motor.puntos_para(zona).items():
+            if len(fechas) >= necesita:
+                out[(zona, clave)] = fechas[necesita - 1]
+        destinos = motor.destinos(zona)
+        if destinos <= set(lugares.get(zona, {})):
+            out[(zona, "oro")] = max(lugares[zona][x] for x in destinos)
+    return out
+
+
 def alcanzados(db: Session, uid: int, zona: str) -> set:
     """Ids of the places of the zone the person reached, personal or group."""
     return _alcanzados_todas(db, uid).get(zona, set())
@@ -182,9 +212,11 @@ def revisar(db: Session, uid: int, hoy: date) -> list[Premio]:
     ya = set(db.execute(sa.select(Premio.zona, Premio.clave).where(Premio.usuario_id == uid)).all())
     primera = (MARCA_ZONA, MARCA_CLAVE) not in ya
     nuevos = []
+    ganadas = fechas_de_premios(db, uid)   # a prize is dated the day it was earned, not the day somebody noticed (the silent backfill keeps `hoy`)
     for zona, claves in calificados(db, uid).items():
         for clave in claves:
-            if (zona, clave) not in ya and (p := _insertar(db, uid, zona, clave, hoy, avisado=primera)) is not None:
+            fecha = hoy if primera else min(ganadas.get((zona, clave), hoy), hoy)
+            if (zona, clave) not in ya and (p := _insertar(db, uid, zona, clave, fecha, avisado=primera)) is not None:
                 nuevos.append(p)
     if primera:
         _insertar(db, uid, MARCA_ZONA, MARCA_CLAVE, hoy, avisado=True)

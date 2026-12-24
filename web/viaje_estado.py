@@ -343,11 +343,13 @@ def marcar_nuevos(db: Session, usuario_id: int, hoy: date, pendientes: list) -> 
     if not pendientes:
         return
     # the FIRST time the person ever crossed the place (any route or origin): the garment is hers once, so a later crossing of the same
-    # place in another trip, or again after a correction, is never new
-    primera = db.execute(sa.select(PasoLugar.pais, PasoLugar.lugar, sa.func.min(PasoLugar.fecha)).where(
-        PasoLugar.usuario_id == usuario_id).group_by(PasoLugar.pais, PasoLugar.lugar)).all()
+    # place in another trip, or again after a correction, is never new. One query: crossed in the window and never before it.
     desde = hoy - timedelta(days=DIAS_NUEVO)
-    cruzados = {(pais, lugar) for pais, lugar, fecha in primera if fecha >= desde}
+    antes = sa.orm.aliased(PasoLugar)
+    cruzados = set(db.execute(sa.select(PasoLugar.pais, PasoLugar.lugar).where(
+        PasoLugar.usuario_id == usuario_id, PasoLugar.fecha >= desde,
+        ~sa.exists().where(antes.usuario_id == PasoLugar.usuario_id, antes.pais == PasoLugar.pais, antes.lugar == PasoLugar.lugar,
+                           antes.fecha < desde))).all())
     for paso, zona, lugar in pendientes:
         if (zona, lugar) in cruzados:
             paso["nuevo"] = True

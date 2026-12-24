@@ -93,6 +93,7 @@ def guardar(request, form, usuario, db, atleta_id, actividad_id=None):
     db.commit()
     if not nueva:
         avisos.actividad_corregida(db, atleta, f"m{fila.id}", fila.tipo, (fila.distancia_m or 0) / 1000)
+        avisos.revisar_viajes_y_premios(db, atleta, hoy)   # an edit can make a trip arrive
     if nueva and fila.tipo in ("correr", "caminar") and fila.distancia_m:
         avisos.avisar_actividad(db, request, atleta, [{"clave": f"m{fila.id}", "fecha": fila.fecha, "clase": fila.tipo, "km": fila.distancia_m / 1000}])
     return RedirectResponse(f"{prefijo(usuario, atleta)}/#hoy", 303)

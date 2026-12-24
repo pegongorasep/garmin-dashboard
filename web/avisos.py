@@ -472,6 +472,20 @@ def ciudades(db, settings, usuario: Usuario, acts: list, hoy: date, mandar=None)
         return 0
 
 
+def revisar_viajes_y_premios(db, u: Usuario, hoy: date) -> None:
+    """Arrivals first (the personal trip and each group trip of `u`, which only happen when somebody looks) and then the stored prizes, so a
+    prize is stored when the activity that earned it is saved, dated the day it was earned. Never raises."""
+    try:
+        from . import viaje_estado, viaje_grupo as vg
+        viaje_estado.revisar(db, u, hoy)
+        for gid in db.scalars(select(MiembroGrupo.grupo_id).where(MiembroGrupo.usuario_id == u.id)).all():
+            vg.revisar(db, gid, hoy)
+    except Exception as e:   # noqa: BLE001
+        log.warning("avisos: llegadas (%s)", type(e).__name__)
+        deshacer(db, "")
+    premios.revisar_tras_actividad(db, u.id, hoy)   # dances B2: stored prizes (never raises)
+
+
 def avisar_actividad(db, request, u: Usuario, acts: list) -> None:
     """Lo que llaman los guardados (caminata, actividad a mano, subida de Garmin) tras su commit: avisos de actividad y de ciudad al grupo.
     `acts`: [{clave, fecha, clase «correr»|«caminar», km}]. Nunca lanza ni frena el guardado."""
@@ -481,11 +495,10 @@ def avisar_actividad(db, request, u: Usuario, acts: list) -> None:
             return
         hoy = hora.hoy_de(st.reloj, crudo_de(db, u) or {})
         chat_actividades(db, u, acts, hoy)
-        premios.revisar_tras_actividad(db, u.id, hoy)   # dances B2: stored prizes (never raises)
-        if not st.settings.cookie_segura:
-            return
-        ciudades(db, st.settings, u, acts, hoy, st.mandar_push)
-        actividad_grupo(db, st.settings, u, acts, hoy, st.mandar_push)
+        if st.settings.cookie_segura:
+            ciudades(db, st.settings, u, acts, hoy, st.mandar_push)   # before the arrivals are stored: «¡Llegaron a X!» needs the trip still going
+            actividad_grupo(db, st.settings, u, acts, hoy, st.mandar_push)
+        revisar_viajes_y_premios(db, u, hoy)
     except Exception as e:   # noqa: BLE001
         log.warning("avisos: grupo (%s)", type(e).__name__)
         deshacer(db, "")
