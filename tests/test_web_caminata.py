@@ -149,3 +149,34 @@ console.log(JSON.stringify(res));
     r = subprocess.run(["node"], input=prueba, capture_output=True, text=True)
     assert r.returncode == 0, r.stderr[-800:]
     assert json.loads(r.stdout) == ["Tú caminaste 3.2 km", "Tú caminaste 5.2 km", "Tú caminaste 3.2 km", True]
+
+
+@con_node
+def test_zonas_js_max_and_resting_hr_are_one_value_across_both_forms():
+    """U: the max / resting HR typed in the top form shows in the method panels below (and the other way round)."""
+    import subprocess
+    js = (ROOT / "web" / "estaticos" / "zonas.js").read_text(encoding="utf-8")
+    prueba = """
+const campo = (name, form, value = "") => { const l = {}; return { name, form, value, addEventListener(e, f) { l[e] = f; }, l }; };
+const top = { fc_max: campo("fc_max", "top"), fc_reposo: campo("fc_reposo", "top") };
+const below = { fc_max: campo("fc_max", "z"), fc_max_m: campo("fc_max_m", "z"), fc_reposo: campo("fc_reposo", "z") };
+const todos = [...Object.values(top), ...Object.values(below)];
+const oyentes = {};
+const zonas = { dataset: { previa: "/p", vacia: "" }, addEventListener(e, f) { oyentes[e] = f; },
+  querySelector: () => null, querySelectorAll: () => [] };
+const arriba = { addEventListener(e, f) { oyentes["top" + e] = f; }, querySelectorAll: () => Object.values(top) };
+globalThis.window = globalThis;
+globalThis.fetch = () => new Promise(() => {});
+globalThis.document = { getElementById: (id) => ({ "zonas-form": zonas, "fc-form": arriba, "zonas-nota": { textContent: "" } })[id],
+  querySelectorAll: (q) => (/fc_max|fc_reposo/.test(q) ? todos.filter((c) => q.includes(c.name)) : []) };
+""" + js + """
+top.fc_max.value = "188"; oyentes.topinput({ target: top.fc_max });
+top.fc_reposo.value = "52"; oyentes.topinput({ target: top.fc_reposo });
+const res = [below.fc_max.value, below.fc_max_m.value, below.fc_reposo.value];
+below.fc_max.value = "190"; oyentes.input({ target: below.fc_max });
+res.push(top.fc_max.value, below.fc_max_m.value);
+console.log(JSON.stringify(res));
+"""
+    r = subprocess.run(["node"], input=prueba, capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr[-800:]
+    assert json.loads(r.stdout) == ["188", "188", "52", "190", "190"]
