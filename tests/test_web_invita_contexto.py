@@ -42,5 +42,5 @@ def test_privacy_leads_with_two_plain_sentences_and_keeps_the_consent(web_ctx):
     url = con_correo(web_ctx, cl, "nuevo@x.com")
     responder(cl, url, "crear")
     page = cl.get("/perfil").text
-    assert page.index("No lo vendemos ni lo compartimos") < page.index("Leer el detalle") < page.index("datos personales sensibles")
+    assert page.index("solo lo ve quien tú decidas") < page.index("Leer el detalle") < page.index("datos personales sensibles")
     assert 'name="acepto"' in page and "acepto expresamente" in page
