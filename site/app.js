@@ -202,8 +202,9 @@ function tarjetaPlanTerminado(d) {
   if (t.tipo !== "plan_terminado") return null;
   const p = t.prueba;
   const c = DS.tarjeta({ titulo: T("sitio.fin.titulo"), clase: "ancha plan-fin" });
-  if (!p) c.append(DS.estado("nd", "—", T("sitio.fin.falta"), T("sitio.estado.falta")));
-  else {
+  if (t.carrera) c.append(h("p", { class: "big" }, t.carrera.texto));
+  if (!p && t.con_prueba !== false) c.append(DS.estado("nd", "—", T("sitio.fin.falta"), T("sitio.estado.falta")));
+  else if (p) {
     c.append(h("p", { class: "big" }, p.valor == null ? T("sitio.fin.sin_resultado", { p: nombrePrueba(p.tipo) }) : valorPrueba(p.tipo, p.valor)),
       h("p", { class: "nota" }, T("sitio.fin.prueba", { p: nombrePrueba(p.tipo), fecha: fechaCorta(p.fecha), km: p.km ? ` · ${fmt(U.dist(p.km), 2)} ${U.label()}` : "" })));
     if (p.base && p.dif != null) {

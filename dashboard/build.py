@@ -111,6 +111,7 @@ from dashboard.construir.actividades import (  # noqa: F401
 from dashboard.construir.progreso import (  # noqa: F401
     base_prueba,
     prueba_resultado,
+    resultado_plan,
     _tiempo,
     texto_prueba,
     build_mejora,
@@ -230,7 +231,7 @@ def _build(data: dict, plan: dict, config: dict, ahora: datetime) -> dict:
         tarjeta = {**tarjeta, "texto": texto_inicio_plan(inicio_plan)}
     elif plan_terminado(hoy, config, plan):   # pasó la última semana: resultado de la prueba y a pedir el siguiente bloque
         tarjeta = {**tarjeta, "tipo": "plan_terminado", "texto": tt("motor.build.plan_terminado"), "version": None, "sesion_id": None,
-                   "prueba": prueba_resultado(data, config, plan),
+                   "prueba": prueba_resultado(data, config, plan), **resultado_plan(data, config, plan),
                    "siguiente": tt("motor.build.siguiente_bloque"), "siguiente_url": "/plan/acciones#siguiente"}
     elif m_semana.en_pausa(hoy, config):   # semana de viaje sin correr o de enfermedad: el plan espera
         tarjeta = {**tarjeta, "tipo": "pausa", "texto": texto_pausa(hoy, config), "version": None, "sesion_id": None}

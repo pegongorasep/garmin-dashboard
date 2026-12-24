@@ -485,3 +485,9 @@ def test_lista_de_semanas_marca_la_pausada_con_carrera():
     c = plan_vivo.agregar_evento(_con_carrera(LUNES(8).isoformat()), "lesion", fecha_semana(2, 0), fecha_semana(3, 6))
     assert _semanas_gastadas_por_pausa(cfg_de(c)) == {2, 3}
     assert _semanas_gastadas_por_pausa(cfg_de(plan_vivo.agregar_evento(CONFIG, "lesion", fecha_semana(2, 0), fecha_semana(3, 6)))) == set()
+
+
+def test_repetir_semanas_no_promete_una_propuesta_que_no_muestra(web_ctx):
+    uid, cl = listo(web_ctx)
+    html = cl.get("/plan/acciones").text
+    assert "Ver la propuesta" not in html and "Ir a mi plan" in html and "Repetir semanas" in html

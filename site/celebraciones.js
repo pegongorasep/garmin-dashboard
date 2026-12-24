@@ -237,7 +237,6 @@ const CELEBRA = (() => {
     const svg = lienzo("0 0 340 188", 174);
     for (const [x, y, n] of [[68, 142, "2"], [136, 126, "1"], [206, 154, "3"]]) {
       el("rect", { x, y, width: 66, height: 174 - y, rx: 5, fill: n === "1" ? "var(--accent)" : "var(--grid)" }, svg);
-      texto(svg, n, { x: x + 33, y: (y + 174) / 2 + 6, "font-size": 16, fill: n === "1" ? "var(--on-accent)" : "var(--muted)" });
     }
     const fiesta = confeti(svg, 170, 174), corre = monito(svg), copa = el("g", {}, svg);
     el("path", { d: "M-14-16H14V-6Q14 6 0 8Q-14 6-14-6Z", fill: "var(--festejo)" }, copa);

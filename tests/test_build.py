@@ -1317,3 +1317,14 @@ def test_semana_muy_sobre_el_plan_avisa_con_calma():
     assert s["plan"]["min_pct"] == 175 and "bastante más de lo planeado (175 %)" in s["plan"]["aviso_carga"]
     data["activities"] = data["activities"][:2]
     assert "aviso_carga" not in build.build_semana(ini, date(2026, 11, 3), data, CONFIG_FIXTURE, plan)["plan"]   # 100 / 80 = 125 %
+
+
+def test_plan_terminado_con_carrera_da_el_resultado_y_no_pide_prueba():
+    plan, cfg = _plan_corto()
+    plan["weeks"][-1]["sessions"] = [s for s in plan["weeks"][-1]["sessions"] if s.get("tipo") != "prueba"]
+    data = fixture()
+    data["activities"].append({"activityId": 950, "startTimeLocal": "2026-11-21 07:00:00", "duration": 3190.0,
+                               "eventType": {"typeKey": "race"}, "activityType": {"typeKey": "running"}, "distance": 10050.0})
+    t = build.build(data, plan, cfg, AHORA_FIN)["hoy"]["tarjeta"]
+    assert t["con_prueba"] is False and t["carrera"]["texto"] == "Tu carrera: 53:10 · 10.1 km"
+    assert "Plan › Ajustar mi plan" in t["siguiente"]

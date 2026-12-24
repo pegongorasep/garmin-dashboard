@@ -50,6 +50,19 @@ def prueba_resultado(data: dict, config: dict, plan: dict):
     return out
 
 
+def resultado_plan(data: dict, config: dict, plan: dict) -> dict:
+    """Lo que se le dice a quien terminó su plan: `con_prueba` (la última semana trae sesión de prueba: si falta, se avisa) y `carrera`
+    {fecha, texto} = su carrera de la última semana (la más larga), None si no hubo. El texto sale de aquí; el sitio solo lo pinta."""
+    ini = ultima_semana(config, plan)
+    semana = next((w for w in plan.get("weeks", []) if w["n"] == max((x["n"] for x in plan["weeks"]), default=0)), None)
+    con_prueba = any(s.get("tipo") == "prueba" for s in (semana or {}).get("sessions", []))
+    carreras_ = [a for a in data["activities"] if mt_comun.carrera_de(a) and ini <= mt_comun.day_of(a) <= ini + timedelta(days=6)]
+    a = max(carreras_, key=lambda x: x["duration"], default=None)
+    carrera = None if a is None else {"fecha": mt_comun.day_of(a).isoformat(), "texto": tt(
+        "motor.fin.carrera", tiempo=_tiempo(a["duration"]), km=f"{(a.get('distance') or 0) / 1000:.1f}".rstrip("0").rstrip(".") or "0")}
+    return {"con_prueba": con_prueba, "carrera": carrera}
+
+
 def _tiempo(seg: float) -> str:
     """mm:ss, o h:mm:ss si pasa de una hora."""
     t = round(seg)
