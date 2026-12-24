@@ -551,3 +551,12 @@ def test_joining_a_group_writes_one_system_line_in_its_chat(web_ctx):
     post(b, f"/grupos/unirse/{tk}")   # already a member: nothing more
     lineas = [m["texto"] for m in a.get(f"/api/grupos/{gid}/chat").json()["mensajes"] if m["tipo"] == "auto"]
     assert len(lineas) == 1 and lineas[0].endswith("entró al grupo") and len(lineas[0]) > len("entró al grupo")
+
+
+def test_leaving_a_group_asks_for_confirmation(web_ctx):
+    """The leave form carries the site's confirmation dialog: one stray tap must not take the person out of the group."""
+    from tests import ayudas
+    a, _b, _c, gid = ayudas.tres(web_ctx)
+    html = a.get(f"/grupos/{gid}").text
+    assert f'action="/grupos/{gid}/salir" data-confirmar="' in html
+    assert "/estaticos/confirmar.js" in html
