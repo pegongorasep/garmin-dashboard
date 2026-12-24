@@ -1,37 +1,37 @@
-titulo: "El semáforo"
-resumen: "Cada mañana la app mira cómo amaneciste y te propone la sesión normal, la suave o descansar."
+titulo: "La sugerencia de cada mañana"
+resumen: "Con el sueño de anoche de tu teléfono, la app puede sugerirte la sesión normal, la suave o descansar."
 minutos: 3
 publicado: 2026-11-29
 dibujo: semaforo
 reemplaza: [recuperacion]
 puntos:
-  - "Mira tres señales de anoche: HRV, pulso en reposo y sueño."
-  - "Verde propone la normal; amarillo, la suave; rojo, descansar."
-  - "Propone y tú decides. No sabe si algo te duele."
+  - "Mira lo que haya de anoche: sueño, pulso en reposo y HRV."
+  - "Nada fuera: la normal. Una señal fuera: la suave. Dos o más: descansar."
+  - "Sin el sueño de anoche en tu teléfono no sugiere nada."
 secciones:
   - titulo: "Las tres señales"
     parrafos:
-      - "Salen de lo que midió tu reloj. Una señal está «fuera» cuando pasa esto:"
+      - "Solo cuenta lo que llega de la app de tu teléfono. Una señal está «fuera» cuando pasa esto:"
     lista:
-      - "HRV (cuánto cambia el tiempo entre un latido y otro): anoche quedó por debajo del rango normal que calcula tu reloj."
+      - "HRV (cuánto cambia el tiempo entre un latido y otro): anoche quedó por debajo de tu rango normal."
       - "Pulso en reposo: hoy está más de 4 latidos arriba del promedio de tus 7 días anteriores. Solo cuentan los días con sueño registrado."
       - "Sueño: dormiste menos de 6 horas y media."
-  - titulo: "Los colores"
+  - titulo: "Lo que sugiere"
     lista:
-      - "Verde: ninguna señal está fuera."
-      - "Amarillo: una está fuera."
-      - "Rojo: dos o más están fuera, o tu reloj marca tu HRV como baja."
-      - "Sin datos: no llegó ninguna de las tres. Se propone la normal y decides según cómo te sientes."
+      - "Ninguna señal fuera: la sesión normal."
+      - "Una fuera: la versión suave."
+      - "Dos o más fuera, o tu HRV muy abajo de tu rango: descansar."
+      - "Sin el sueño de anoche: nada. Tu sesión sale como viene en tu plan."
   - titulo: "Cómo usarlo"
     parrafos:
-      - "Es una segunda opinión, no una orden. Hacer menos un día cansado no echa a perder tus semanas. Si te sientes mal en un día verde, baja o descansa."
+      - "Es una segunda opinión, no una orden. Hacer menos un día cansado no echa a perder tus semanas. Si te sientes mal aunque nada salga fuera, baja o descansa."
   - titulo: "Lo que no mira"
     parrafos:
-      - "No sabe de dolor, de enfermedad ni de estrés. Lo que entrenaste ayer puede aparecer como dato, pero no cambia el color."
-      - "Una señal que falta no cuenta como fuera, así que un verde con huecos dice poco. Además, son números de un reloj, no un diagnóstico. Un día raro puede pasar; fíjate en lo que se repite."
-en_tu_plan: "En Hoy, toca «Recuperación» para ver las señales. Cuando te toca sesión puedes elegir entre las versiones que salen ahí, y tu plan no cambia. En un día amarillo o rojo, la sesión cuenta como hecha con el 70 % de los minutos de la suave. Con dos rojos seguidos sale un aviso para repetir una semana: tú decides."
+      - "No sabe de dolor, de enfermedad ni de estrés. Lo que entrenaste ayer puede salir en el motivo, pero no cambia la sugerencia."
+      - "Una señal que falta no cuenta como fuera, así que con huecos dice poco. Además, son números de un reloj, no un diagnóstico. Un día raro puede pasar; fíjate en lo que se repite."
+en_tu_plan: "Tus números de anoche están en la tarjeta «Sueño y recuperación». Cuando la app sugiere algo, lo ves en la sesión de hoy con el motivo; puedes elegir otra versión y tu plan no cambia. En un día que sugirió suave o descanso, la sesión cuenta como hecha con el 70 % de los minutos de la suave. Con dos días seguidos de descanso sale un aviso para repetir una semana: tú decides."
 mito:
-  dice: "si estás en verde, hay que darlo todo."
-  es: "verde solo dice que ninguna señal salió fuera. Haz tu sesión como viene y, si algo duele, para."
+  dice: "si la app no sugiere bajar, hay que darlo todo."
+  es: "solo dice que ninguna señal salió fuera, o que no hubo datos. Haz tu sesión como viene y, si algo duele, para."
 fuentes:
-  - "Las reglas del semáforo que usa Ahí la Llevas"
+  - "Las reglas de la sugerencia que usa Ahí la Llevas"

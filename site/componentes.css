@@ -317,18 +317,11 @@ body.cargando-app > :not(#carga):not(dialog) * { visibility: hidden !important; 
 .desplegable summary small { font-weight: 400; color: var(--muted); }
 .desplegable > :not(summary) { margin-bottom: var(--space-10); }
 .desplegable.liga-d { border-top: 0; }
-.desplegable.rec-linea { border-top: 0; }
 /* cab-d: el encabezado (varias líneas) va en el summary y la raya queda debajo de él, entre encabezado y cuerpo */
 .desplegable.cab-d { border-top: 0; }
 .desplegable.cab-d summary { align-items: flex-start; padding-block: var(--space-4); }
 .desplegable.cab-d summary .ico { margin-top: var(--space-10); }
 .desplegable.cab-d > :not(summary) { border-top: 1px solid var(--grid); padding-top: var(--space-8); }
-.desplegable.rec-linea summary { min-height: 32px; gap: var(--space-6); font-weight: 400; font-size: 13px; color: var(--muted); }
-.desplegable.rec-linea summary .ico { margin-left: 0; color: var(--muted); }
-.punto-luz { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
-.punto-luz.ok { background: var(--ok); }
-.punto-luz.warn { background: var(--warn); }
-.punto-luz.bad { background: var(--bad); }
 .solo-lector { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .desplegable.liga-d summary { min-height: 36px; color: var(--accent); font-size: 13px; }
 .desplegable.liga-d summary .ico { margin-left: 0; color: var(--accent); }
@@ -414,11 +407,6 @@ body.cargando-app > :not(#carga):not(dialog) * { visibility: hidden !important; 
 .kv > :last-child { font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
 
 /* Señales de recuperación */
-.senales { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-10); }
-.senales li { display: flex; gap: var(--space-10); align-items: flex-start; }
-.senales li .badge { margin-top: 1px; }
-.senales .sn-n { font: 600 13.5px/19px var(--font-sans); }
-.senales .sn-t { font-size: 12.5px; line-height: 17px; color: var(--ink-2); }
 .badge.nd { background: var(--grid); color: var(--ink-2); }
 
 /* Hoja InBody */

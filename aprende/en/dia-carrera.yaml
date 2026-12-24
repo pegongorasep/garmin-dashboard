@@ -22,7 +22,7 @@ secciones:
   - titulo: "After the finish line"
     parrafos:
       - "Keep walking for a while, have a drink, eat and put on dry clothes. In the following days, rest or move gently before thinking about the next one. Enjoy what you achieved."
-en_tu_plan: "If you added the race, Today counts down the days; the day before it suggests resting or moving gently, and on the day it wishes you a good one. The app recognizes it if your watch saves it as a race, or from your run on that date; if you entered the distance, it has to be similar (a 10% margin). The traffic light looks at the same things as always: a nervous night can turn it yellow or red."
+en_tu_plan: "If you added the race, Today counts down the days; the day before it suggests resting or moving gently, and on the day it wishes you a good one. The app recognizes it if your watch saves it as a race, or from your run on that date; if you entered the distance, it has to be similar (a 10% margin). The morning suggestion looks at the same things as always: a nervous night can make it propose the easy session or rest."
 mito:
   dice: "if you didn't sleep the night before, you've already ruined it."
   es: "a restless night from nerves is common and doesn't erase your weeks of training."

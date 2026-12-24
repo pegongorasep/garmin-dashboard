@@ -338,9 +338,9 @@ def test_today_card_sin_datos():
     pend = [ses("z2a", "z2"), ses("larga", "larga")]
     mie = date(2026, 11, 18)
     t = m_semana.today_card(mie, {"color": "sin_datos", "fuera": 0, "repetir_semana": False}, pend, [], CFG)
-    assert t["version"] == "normal" and t["aviso"] == "Sin datos de anoche: decide por cómo te sientes"
+    assert t["version"] == "normal" and t["aviso"] is None
     rojo = {"color": "sin_datos", "fuera": 0, "repetir_semana": True}
-    assert m_semana.today_card(mie, rojo, pend, [], CFG)["aviso"].startswith("Repetir una semana · Sin datos")
+    assert m_semana.today_card(mie, rojo, pend, [], CFG)["aviso"] == "Repetir una semana"
 
 
 TRAMOS_12NOV = [{"tipo": "RWD_WALK", "seg": 657.949, "m": 892.64, "fc": 129.0, "n": 9},

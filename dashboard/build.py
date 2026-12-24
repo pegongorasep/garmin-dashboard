@@ -193,7 +193,7 @@ def _build(data: dict, plan: dict, config: dict, ahora: datetime) -> dict:
     # El aviso «configura tus zonas en Garmin» sale con zonas calculadas o con las de fábrica de Garmin.
     sugerir_zonas = (zonas_origen == "calculadas" or m_zonas.zonas_de_fabrica(data["hr_zones"])) and config.get("garmin_conectado", True)
 
-    sigs = m_recuperacion.signals(hoy, data, config)
+    sigs = m_recuperacion.light_signals(hoy, data, config)
     prev = light_on(ayer, data, config)["color"]
     luz = m_recuperacion.traffic_light(sigs, prev)
 
@@ -224,7 +224,8 @@ def _build(data: dict, plan: dict, config: dict, ahora: datetime) -> dict:
     ayer_dato = m_recuperacion.ayer_duro(hoy, data["activities"], data["details"], config)
     tarjeta["repetir"] = bool(luz.get("repetir_semana"))
     tarjeta["motivo"] = m_recuperacion.motivo(sigs, config, ayer_dato) if tarjeta["version"] in ("suave", "descanso") else None
-    tarjeta["opciones"] = m_semana.opciones_hoy(tarjeta["version"], tarjeta.get("sesion"))
+    sin_luz = luz["color"] == "sin_datos"   # no sleep from the phone last night: nothing to choose or recommend
+    tarjeta["opciones"] = [] if sin_luz else m_semana.opciones_hoy(tarjeta["version"], tarjeta.get("sesion"))
     tarjeta["recomendada"] = tarjeta["version"] if tarjeta["opciones"] else None
     tarjeta["arriba_id"] = m_semana.sesion_arriba(tarjeta, estado)
     manana_id = tarjeta.get("proxima_id") or ((m_semana._elegir_pendiente(hoy + timedelta(days=1), estado)[0] or {}).get("id")
@@ -260,7 +261,7 @@ def _build(data: dict, plan: dict, config: dict, ahora: datetime) -> dict:
         "rhr_promedio_7d": r1(rhr),
         "aviso_zonas": aviso_fc,
         "sleep_card": sleep_card(data, hoy),
-        "hoy": {"semaforo": luz, "señales": signals_list(sigs), "ayer": ayer_dato, "tarjeta": tarjeta,
+        "hoy": {"semaforo": luz, "señales": [] if sin_luz else signals_list(sigs), "ayer": ayer_dato, "tarjeta": tarjeta,
                 "titular": titular_hoy(tarjeta, (semana_plan or {}).get("sessions"), manana_id),
                 "semana_pasada": sem_pasada, "retomar": retomar,
                 **({"tu_semana": tu_sem} if tu_sem else {}),

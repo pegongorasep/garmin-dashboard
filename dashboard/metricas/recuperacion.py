@@ -87,6 +87,29 @@ def signals(day: date, data: dict, config: dict) -> dict:
     }
 
 
+def phone_night(data: dict, day: date) -> dict | None:
+    """The night of `day` as the phone saw it, in the shape `signals` reads; None without a phone sleep row for that date.
+
+    `phone_sleep` and `phone_hrv` are every phone night, also on dates where a watch row from the tube takes their place in
+    `sleep` / `hrv`. Last night's values come only from the phone; the resting heart rate history can come from any source."""
+    night = _por_fecha(data.get("phone_sleep") or [], day)
+    if night is None:
+        return None
+    iso = day.isoformat()
+    resting = data.get("resting_phone") or []
+    history = {r["calendarDate"]: r for r in resting}
+    history.update({r["calendarDate"]: r for r in data.get("daily_summaries") or [] if (r.get("heartRate") or {}).get("restingValue") is not None})
+    history.pop(iso, None)
+    today = _por_fecha(resting, day)
+    return {"sleep": [night], "hrv": [r for r in data.get("phone_hrv") or [] if r.get("calendarDate") == iso],
+            "daily_summaries": [*history.values(), *([today] if today else [])]}
+
+
+def light_signals(day: date, data: dict, config: dict) -> dict:
+    """The signals the day light is decided with: all `sin_dato` when the phone brought no sleep for that night."""
+    return signals(day, phone_night(data, day) or {}, config)
+
+
 def traffic_light(sigs: dict, prev_light) -> dict:
     """Semáforo del día. `sin_dato` no cuenta como fuera. prev_light: color de ayer o None.
 

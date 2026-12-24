@@ -25,11 +25,10 @@ def atletas_de(db, usuario):
                        .where(Coach.coach_id == usuario.id, Usuario.borrado.is_(None)).order_by(Coach.creado)).all()
     out = []
     for _, a in filas:
-        fila = {"id": a.id, "nombre": a.apodo or a.correo, "datos_al": None, "semana": None, "semaforo": None}
+        fila = {"id": a.id, "nombre": a.apodo or a.correo, "datos_al": None, "semana": None}
         try:
             d = calculo.calcular(db, a)
-            fila.update(datos_al=(d.get("datos_al") or "")[:10] or None, semana=(d.get("plan") or {}).get("semana_actual"),
-                        semaforo=(d.get("hoy") or {}).get("semaforo"))
+            fila.update(datos_al=(d.get("datos_al") or "")[:10] or None, semana=(d.get("plan") or {}).get("semana_actual"))
         except Exception as e:   # sin ajustes todavía o datos inválidos: se lista igual, sin cifras
             log.warning("coach: cifras de un atleta (%s)", type(e).__name__)
         out.append(fila)

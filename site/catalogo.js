@@ -202,8 +202,6 @@ def("Controles", "Chip", "DS.chip()", "Mayúsculas cortas: HOY, NUEVO, EN TU PLA
 def("Controles", "Copiar", "DS.copiar()", "Texto que se copia con un toque, antes y después.",
   DS.copiar({ etiqueta: "Tu código para vincular el repo", texto: "AHI-7K2Q-94MD" }),
   DS.copiar({ texto: "https://ahilallevas.com/invitacion/9f3c2a1e8b7d4c6f", copiado: true }));
-def("Controles", "Punto de recuperación", "DS.punto()", "Punto de 8 px del semáforo, con su texto solo para lectores de pantalla.",
-  DS.punto("ok", "recuperación verde"), DS.punto("warn", "recuperación amarilla"), DS.punto("bad", "recuperación roja"), DS.punto("nd", "recuperación sin datos"));
 def("Controles", "Estado", "DS.estado() · DS.insignia()", "Insignia redonda con símbolo y texto: el color nunca va solo.",
   DS.estado("ok", "✓", "Hecha"), DS.estado("warn", "!", "Incompleta"), DS.estado("bad", "✕", "No se pudo guardar"), DS.estado("nd", "—", "Pendiente"));
 
@@ -250,12 +248,6 @@ def("Controles", "Botón que despliega acciones", "DS.botonDespliega()", "Un sol
     DS.boton("Voy de viaje", { variante: "sec", href: "#" }), DS.boton("Agregar carrera", { variante: "sec", href: "#" }), DS.boton("Repetir semanas", { variante: "sec" }))));
 
 // Datos
-def("Datos", "Señales", "DS.senales()", "Las señales de recuperación con su estado.",
-  DS.tarjeta({}, DS.senales({ estado: { clase: "ok", simbolo: "✓", titulo: "Recuperación: verde", texto: "ver señales" }, senales: [
-    { clase: "ok", simbolo: "✓", nombre: "HRV", texto: "52 ms, dentro de tu rango base (45–60)." },
-    { clase: "warn", simbolo: "!", nombre: "FC en reposo", texto: "58 lpm, 4 arriba de tu promedio de 7 días." },
-    { clase: "ok", simbolo: "✓", nombre: "Sueño", texto: "7 h 20 min, arriba de tu mínimo de 6 h 30." },
-    { clase: "nd", simbolo: "—", nombre: "Body Battery", texto: "Sin dato de hoy." }], nota: "Ayer: CrossFit, esfuerzo 3.4" })));
 def("Datos", "Sueño y recuperación", "DS.sleepCard()", "Un renglón con la última noche; al abrirlo, etapas, tus rangos y el detalle.",
   DS.sleepCard({ title: "Sueño y recuperación", view: { open: false }, when: "Anoche",
     values: [{ id: "sleep", value: "7 h 58", tone: "good", state: "alto" },

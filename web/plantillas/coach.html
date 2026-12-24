@@ -29,7 +29,7 @@
 {% for a in atletas %}
   {% call tarjeta() %}
     <p><strong>{{ a.nombre }}</strong></p>
-    <p class="pag-s">{{ t("coach.fila", datos=(a.datos_al or t("comun.sin_datos")), semana=(a.semana or "-"), semaforo=(a.semaforo or "-")) }}</p>
+    <p class="pag-s">{{ t("coach.fila", datos=(a.datos_al or t("comun.sin_datos")), semana=(a.semana or "-")) }}</p>
     <div class="acciones">{{ boton(t("comun.ver"), "sec", chico=True, href="/a/" ~ a.id ~ "/") }}
       {{ boton(t("nav.ajustes"), "sec", chico=True, href="/a/" ~ a.id ~ "/ajustes") }}</div>
   {% endcall %}

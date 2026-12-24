@@ -157,7 +157,9 @@ RANGE_DAYS = 28   # the HRV range compares a night with the nights of the 28 day
 
 
 def _add_nights(db: Session, user_id: int, d: dict) -> None:
-    """Sleep and HRV from the phone, in the shape of Garmin's; a date that already has Garmin data keeps Garmin's."""
+    """Sleep and HRV from the phone, in the shape of Garmin's; a date that already has Garmin data keeps Garmin's.
+
+    `phone_sleep` / `phone_hrv` keep every phone night apart: the day light is decided only with them."""
     rows = db.execute(select(Noche.fecha, Noche.dormido_s, Noche.vfc_ms, Noche.vfc_tipo, Noche.profundo_s, Noche.ligero_s,
                              Noche.rem_s, Noche.despierto_s).where(Noche.usuario_id == user_id)
                       .order_by(Noche.fecha.desc()).limit(NIGHTS_KEPT)).all()[::-1]
@@ -178,6 +180,7 @@ def _add_nights(db: Session, user_id: int, d: dict) -> None:
         if baseline:
             entry["baseline"] = baseline
         hrv.append(entry)
+    d["phone_sleep"], d["phone_hrv"] = sleep, hrv
     for key, field, extra in (("sleep", "sleepTimeSeconds", sleep), ("hrv", "lastNightAvg", hrv)):
         if extra:
             taken = {x.get("calendarDate") for x in d[key] if x.get(field) is not None}
@@ -396,8 +399,20 @@ def calcular(db: Session, usuario: Usuario, *, ahora_utc: datetime | None = None
             salida["ui"]["tube_farewell"] = farewell
     if pref:
         salida["sleep_card"] = None   # sleep is the athlete's own card: a coach does not get it
+        _hide_day_light(salida)
     _validar(salida, uid)
     return con_prefijo(salida, pref) if pref else salida
+
+
+def _hide_day_light(salida: dict) -> None:
+    """A coach does not get the colour of the athlete's day light: it comes from their sleep."""
+    if salida.get("hoy"):
+        salida["hoy"] = {**salida["hoy"], "semaforo": {"color": "sin_datos", "fuera": 0, "repetir_semana": False}, "señales": []}
+    weeks = [*(salida.get("semanas_hoy") or []), *(salida.get("semanas_libres") or []), salida.get("semana_libre") or {}, salida.get("semana") or {}]
+    for week in weeks:
+        for day in week.get("dias") or []:
+            if "luz" in day:
+                day["luz"] = None
 
 
 def _viaje_en_tu_semana(db: Session, usuario: Usuario, salida: dict, estado_viaje: dict) -> None:

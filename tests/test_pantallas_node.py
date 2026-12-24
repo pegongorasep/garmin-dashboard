@@ -17,7 +17,7 @@ import pytest
 from ayudas import csrf_de, post_grupos
 from dashboard.construir.sleep_card import sleep_card
 from web import auth, datos_prueba
-from web.modelos import Consentimiento, DatoGarmin, Grupo, MiembroGrupo, Premio, Usuario
+from web.modelos import Consentimiento, DatoGarmin, Grupo, MiembroGrupo, Noche, Premio, RestingHeartRate, Usuario
 from web.privacidad import VERSION_AVISO
 
 SITE = Path(__file__).resolve().parent.parent / "site"
@@ -549,3 +549,27 @@ return { texto: detalle.textContent, regreso: detalle.querySelector(".ma-cab a")
 
 if __name__ == "__main__":   # depurar un caso a mano: python tests/test_pantallas_node.py b_con_plan
     sys.exit(pytest.main([__file__, "-q", "-k", sys.argv[1]]))
+
+
+@pytest.mark.parametrize("bad_night", [True, False])
+def test_today_has_no_recovery_line_and_the_session_says_why(web_ctx, bad_night):
+    m = Mundo(web_ctx)
+    uid, cl = m.persona("Desvelo", con_datos=True)
+    if bad_night:   # a short night and a high resting heart rate from the phone: rest
+        with web_ctx.sesiones() as db:
+            db.add_all([Noche(usuario_id=uid, fecha=HOY.date(), fuente="apple", dormido_s=14400),
+                        RestingHeartRate(usuario_id=uid, fecha=HOY.date(), bpm=80, fuente="apple")])
+            db.commit()
+    capturado = m.capturar(cl)
+    today = capturado["/data.json"]["hoy"]
+    assert today["semaforo"]["color"] == ("rojo" if bad_night else "sin_datos")
+    guion = """
+const vista = document.getElementById("vista-hoy");
+return { texto: vista.textContent, lineas: vista.querySelectorAll(".rec-linea").length + vista.querySelectorAll(".punto-luz").length };
+"""
+    res = pintar(capturado, ["#hoy"], guion=guion)
+    assert res["errores"] == [], "\n".join(res["errores"])[:3000]
+    out = res["guion"]
+    assert out["lineas"] == 0 and "Recuperación" not in out["texto"]
+    assert ("Dormiste poco" in out["texto"]) == bad_night
+    assert "Tu recuperación está bien" not in out["texto"] and "Sin datos de anoche" not in out["texto"]

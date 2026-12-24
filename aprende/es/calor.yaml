@@ -27,7 +27,7 @@ secciones:
   - titulo: "Por qué vas más lento"
     parrafos:
       - "El pulso suele subir aunque vayas igual, porque el cuerpo además trabaja para enfriarse. En maratones, los tiempos empeoran conforme aprieta el calor, más en quienes corren más lento."
-en_tu_plan: "La app no sabe qué temperatura hace ni cambia tu plan por eso. En el día de tu sesión puedes elegir la versión suave en Hoy. La sesión cuenta como hecha con el 70 % de sus minutos; si el semáforo salió amarillo o rojo, se compara con la suave. En un día verde, hacer solo la suave puede dejarla incompleta. No repongas lo que el calor te quitó."
+en_tu_plan: "La app no sabe qué temperatura hace ni cambia tu plan por eso. En el día de tu sesión puedes elegir la versión suave en Hoy. La sesión cuenta como hecha con el 70 % de sus minutos; si la app sugirió la suave o descanso, se compara con la suave. Sin esa sugerencia, hacer solo la suave puede dejarla incompleta. No repongas lo que el calor te quitó."
 mito:
   dice: "si estás sudando, no es golpe de calor."
   es: "sí puede serlo: la piel puede estar seca o empapada. Ante la confusión, no esperes."

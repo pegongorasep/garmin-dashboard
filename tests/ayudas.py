@@ -279,6 +279,11 @@ CONFIG_FIXTURE = {**CONFIG_BUILD, "plan_start": "2026-10-26"}
 AHORA = datetime(2026, 11, 4, 12, 0, tzinfo=ZoneInfo("America/Merida"))  # miércoles, semana 2
 
 
+def as_phone_nights(data: dict) -> dict:
+    """The same nights as if they had arrived from the phone: only those decide the day light."""
+    return {**data, "phone_sleep": data["sleep"], "phone_hrv": data["hrv"], "resting_phone": data["daily_summaries"]}
+
+
 def fixture():
     def act(i, dia, tipo, **kw):
         return {"activityId": i, "activityUUID": f"uuid-{i}", "activityName": "Corrida de Calle Secreta",

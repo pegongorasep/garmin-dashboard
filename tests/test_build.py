@@ -4,7 +4,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import pytest
-from ayudas import AHORA, CONFIG_BUILD as CONFIG, CONFIG_FIXTURE, fixture
+from ayudas import as_phone_nights, AHORA, CONFIG_BUILD as CONFIG, CONFIG_FIXTURE, fixture
 
 ROOT = Path(__file__).parent.parent
 from dashboard import build
@@ -79,7 +79,8 @@ def test_week_runs_y_week_assignment():
     data, plan = fixture(), build.load(ROOT / "plan" / "plan.example.json")
     ini = date(2026, 10, 26)
     runs = build.week_runs(ini, date(2026, 11, 1), data, CONFIG_FIXTURE)
-    assert [(r["fecha"], r["minutos"], r["luz"]) for r in runs] == [("2026-10-28", 30, "verde")]
+    assert [(r["fecha"], r["minutos"], r["luz"]) for r in runs] == [("2026-10-28", 30, "sin_datos")]   # no phone night
+    assert build.week_runs(ini, date(2026, 11, 1), as_phone_nights(data), CONFIG_FIXTURE)[0]["luz"] == "verde"
     assert build.week_runs(ini, date(2026, 10, 27), data, CONFIG_FIXTURE) == []
     semana, est = build.week_assignment(date(2026, 11, 4), data, CONFIG_FIXTURE, plan)
     assert semana["n"] == 2 and est[0]["fecha"] == "2026-11-03"
@@ -194,7 +195,7 @@ def test_hoy_motivo_y_semana_nueva(salida):
     data, plan = fixture(), build.load(ROOT / "plan" / "plan.example.json")
     data["sleep"] = [{**r, "sleepTimeSeconds": 18000} if r["calendarDate"] == "2026-11-04" else r
                      for r in data["sleep"]]
-    out = build.build(data, plan, CONFIG_FIXTURE, AHORA)
+    out = build.build(as_phone_nights(data), plan, CONFIG_FIXTURE, AHORA)
     t = out["hoy"]["tarjeta"]
     assert t["version"] == "suave" and t["motivo"] == "Dormiste poco"
     s = salida["semana"]
@@ -729,7 +730,7 @@ def test_calentar_y_enfriar_van_aparte_salvo_que_el_plan_los_traiga():
 # --- v4.3 F2: esfuerzo, ayer, sin RPE en el semáforo ---
 
 def test_esfuerzo_y_ayer_en_el_json(salida):
-    assert [s["id"] for s in salida["hoy"]["señales"]] == ["hrv", "rhr", "sueno"]
+    assert salida["hoy"]["señales"] == []   # no phone night
     u = salida["ultima_corrida"]
     assert u["esfuerzo"] is not None and u["rpe"] == 4.0
     assert salida["hoy"]["ayer"] is None or set(salida["hoy"]["ayer"]) == {"categoria", "esfuerzo", "rpe"}
@@ -744,7 +745,8 @@ def test_ayer_del_dia_y_motivo_con_dia_duro():
     data["activities"][0].update(hrTimeInZone_1=0, hrTimeInZone_2=0, hrTimeInZone_3=0, hrTimeInZone_4=1500, hrTimeInZone_5=300)
     data["hrv"] = [{**r, "lastNightAvg": 29} if r["calendarDate"] == "2026-11-03" else r for r in data["hrv"]]
     plan = build.load(ROOT / "plan" / "plan.example.json")
-    out = build.build(data, plan, CONFIG_FIXTURE, ahora)
+    out = build.build(as_phone_nights(data), plan, CONFIG_FIXTURE, ahora)
+    assert [s["id"] for s in out["hoy"]["señales"]] == ["hrv", "rhr", "sueno"]
     assert out["hoy"]["ayer"]["categoria"] == "CrossFit" and out["hoy"]["ayer"]["esfuerzo"] >= 8
     assert out["hoy"]["ayer"]["rpe"] == 6.0
     t = out["hoy"]["tarjeta"]
@@ -888,7 +890,7 @@ def test_texto_prueba():
 
 
 def test_ayuda_en_el_json_y_en_la_lista_blanca(salida):
-    assert [b["titulo"] for b in salida["ayuda"]][:2] == ["El semáforo de cada mañana", "Tus sesiones"]
+    assert [b["titulo"] for b in salida["ayuda"]][:2] == ["La recomendación de cada mañana", "Tus sesiones"]
     assert all(set(b) == {"titulo", "parrafos", "lista"} for b in salida["ayuda"])
     assert validar.problemas(salida) == []
 
@@ -923,7 +925,9 @@ def test_plan_url_null_por_defecto_y_solo_con_la_clave():
 def test_tarjeta_hoy_trae_opciones_y_recomendada(monkeypatch):
     monkeypatch.delenv("GITHUB_REPOSITORY", raising=False)
     plan = build.load(ROOT / "plan" / "plan.example.json")
-    t = build.build(fixture(), plan, CONFIG_CORREDOR, AHORA)["hoy"]["tarjeta"]
+    silent = build.build(fixture(), plan, CONFIG_CORREDOR, AHORA)["hoy"]["tarjeta"]
+    assert silent["opciones"] == [] and silent["recomendada"] is None and silent["motivo"] is None   # no phone night
+    t = build.build(as_phone_nights(fixture()), plan, CONFIG_CORREDOR, AHORA)["hoy"]["tarjeta"]
     if t["tipo"] == "sesion":
         assert t["recomendada"] == t["version"] and t["recomendada"] in t["opciones"]
         assert t["opciones"][-1] == "normal" and "suave" in t["opciones"]

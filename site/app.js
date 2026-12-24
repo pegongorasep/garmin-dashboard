@@ -24,21 +24,12 @@ function haceCuanto(iso) {
 
 // --- estado con ícono + texto ---
 
-const SEMAFORO_BASE = { verde: ["ok", "✓"], amarillo: ["warn", "!"], rojo: ["bad", "✕"], sin_datos: ["nd", "—"] };
-const estadoSemaforo = (id) => {
-  const b = SEMAFORO_BASE[id];
-  return b && { clase: b[0], icono: b[1], titulo: T(`sitio.semaforo.${id}`), texto: T(`sitio.semaforo.${id}_t`) };
-};
-
 const badge = (clase, simbolo, etiqueta) => DS.insignia(clase, simbolo, etiqueta);
-
-const estadoSenal = (estado) => (estado === "ok" ? { clase: "ok", simbolo: "✓" } : estado === "fuera" ? { clase: "warn", simbolo: "!" } : { clase: "nd", simbolo: "—" });
 
 // --- vista Hoy ---
 
 const ui = () => (datos && datos.ui) || { categorias: [], textos: {} };
 const categoria = (id) => ui().categorias.find((c) => c.id === id) || { id, nombre: id, letra: id.slice(0, 2).toUpperCase(), clase: "azul" };
-const nombreSenal = (id) => (["hrv", "rhr", "sueno"].includes(id) ? T(`sitio.senal.${id}`) : id);
 
 /** «¿Por qué?»: liga discreta a la lectura de Aprende de esa parte; Python elige cuál (`ui.porques`, solo en la web). Sin URL, nada. */
 const ligaPorque = (url) => (url ? h("p", { class: "porque" }, h("a", { class: "liga", href: url }, T("sitio.porque"))) : null);
@@ -153,25 +144,13 @@ function filaSesion(s, est, extra = {}) {
 
 const nombreSesion = (estado, id) => ((estado || []).find((e) => e.id === id) || {}).name;
 
-/** Línea 3 de Hoy: «● Recuperación ⌄». El punto lleva el color del semáforo (verde, amarillo, rojo o gris sin datos); al abrirla salen
- *  el estado, las señales y lo de ayer. Es el único amarillo que no se cierra con «Entendido»: es un dato, no un aviso. */
-function recuperacionHoy(d) {
-  const sem = d.hoy.semaforo, color = SEMAFORO_BASE[sem.color] ? sem.color : "sin_datos", est = estadoSemaforo(color);
-  const ayer = d.hoy.ayer ? T("sitio.ayer", { cat: d.hoy.ayer.categoria, esf: d.hoy.ayer.esfuerzo != null ? T("sitio.ayer_esfuerzo", { v: fmt(d.hoy.ayer.esfuerzo, 1) }) : "" }) : null;
-  return DS.desplegable({ titulo: [DS.punto(est.clase, T(`sitio.rec.sr_${color}`)), T("sitio.rec.titulo")], clase: "rec-linea" },
-    h("p", { class: "b-t" }, T("sitio.recuperacion", { estado: color === "sin_datos" ? T("sitio.sin_datos_min") : est.titulo.toLowerCase() })),
-    DS.senales({ senales: (d.hoy["señales"] || []).map((x) => ({ ...estadoSenal(x.estado), nombre: nombreSenal(x.id), texto: x.texto })), nota: ayer }),
-    ligaPorque((ui().porques || {}).semaforo));
-}
-
 /** Saludo de Hoy. El nombre NUNCA viene en data.json: la web lo pone en `<main data-nombre>` (solo en tu propia página). La 2.ª línea la arma Python (`hoy.titular`); su ranura siempre existe. */
 function saludoHoy(d, enViaje = false) {
   const nombre = ($("app") && $("app").dataset.nombre) || "";
   const titulo = h("h1", {}, nombre ? T("sitio.hoy.hola", { nombre }) : T("sitio.hoy.hola_sin"));
   if (enViaje) return h("header", { class: "hoy-saludo hoy-saludo-fila ancha" }, titulo);   // arriba de Viajes: solo el saludo, en su renglón (el «+» va abajo, con la línea de hoy)
   return h("header", { class: "hoy-saludo ancha" }, titulo,
-    h("p", { class: "hoy-estado" }, (d.hoy && d.hoy.titular) || "\u00a0"),
-    d.hoy && d.hoy.semaforo ? recuperacionHoy(d) : null);
+    h("p", { class: "hoy-estado" }, (d.hoy && d.hoy.titular) || "\u00a0"));
 }
 
 /** Aviso que se puede dar por «Entendido» (solo en tu propia cuenta de la web). Python da `ui.avisos[id]` = huella de lo que dice;

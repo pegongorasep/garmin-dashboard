@@ -648,7 +648,7 @@ def test_sin_traduccion_o_rota_cae_al_espanol(web_ctx, tmp_path, monkeypatch):
 @pytest.mark.parametrize("slug,clave", [
     ("primera-vez", "plan.repetir_t"), ("trote-caminata", "pn.nivel.empezando"), ("dolor", "plan.enfermo_t"), ("dolor", "plan.ya_bien"),
     ("dolor", "plan.repetir_t"), ("zonas", "nav.zonas"), ("zonas-garmin", "sitio.sync.boton"), ("zonas-garmin", "sitio.aviso.entendido"),
-    ("zonas-calcular", "nav.zonas"), ("zona-2", "pn.nivel.corredor"), ("semaforo", "sitio.rec.titulo"), ("vo2max", "pn.o_velocidad"),
+    ("zonas-calcular", "nav.zonas"), ("zona-2", "pn.nivel.corredor"), ("semaforo", "sitio.sueno.t"), ("vo2max", "pn.o_velocidad"),
     ("fuerza", "web.manual.t.gimnasio"), ("fuerza", "motor.tipo.strength_training"), ("carrera", "plan.carrera_paso_t")])
 def test_en_ingles_los_nombres_son_los_de_la_app(slug, clave):
     nombre = i18n.t(clave, "en").split(":")[0]

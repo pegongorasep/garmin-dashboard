@@ -55,7 +55,7 @@ def test_umbrales_de_la_config(tmp_path):
 def test_sin_plan_no_truena(tmp_path):
     cfg = config_de(tmp_path)
     b = ayuda.armar_ayuda(cfg, {}, ZONAS, 144)
-    assert [x["titulo"] for x in b][0] == "El semáforo de cada mañana" and "Tus sesiones" not in texto(b)
+    assert [x["titulo"] for x in b][0] == "La recomendación de cada mañana" and "Tus sesiones" not in texto(b)
 
 
 def test_pedro_ayuda_en_el_json():

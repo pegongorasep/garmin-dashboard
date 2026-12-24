@@ -10,7 +10,7 @@ def r1(x):
 
 
 def light_on(day: date, data: dict, config: dict, prev=None) -> dict:
-    return recuperacion.traffic_light(recuperacion.signals(day, data, config), prev)
+    return recuperacion.traffic_light(recuperacion.light_signals(day, data, config), prev)
 
 
 def week_runs(week_start: date, hasta: date, data: dict, config: dict) -> list:

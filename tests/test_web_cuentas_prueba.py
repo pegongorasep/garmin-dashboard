@@ -192,7 +192,7 @@ def test_llenar_todo_deja_una_semana_a_medias(web_ctx, historial, dia):
     assert not d["ui"]["sin_plan"] and semana["n"] == 4 and d["composicion"]["mediciones"]
     barras = d["ui"]["primer_inicio"]["barras"]
     assert barras["llave"] == u.id and barras["vista"] == "compacta"   # con llave hay celebración; compacta: la semana se ve
-    assert d["hoy"]["semaforo"]["color"] != "sin_datos"
+    assert d["hoy"]["semaforo"]["color"] == "sin_datos"   # invented watch nights are not phone nights
     pasadas = [s for s in d["semanas_hoy"] if s.get("n") in (1, 2, 3)]
     assert [s["plan"]["hechas"] for s in pasadas] == [s["plan"]["total"] for s in pasadas]
     assert semana["plan"]["hechas"] < semana["plan"]["total"]

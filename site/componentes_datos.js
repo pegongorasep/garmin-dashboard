@@ -136,20 +136,6 @@
 
   // ---------- datos ----------
 
-  /** Señales de recuperación. Recibe { estado:{clase,simbolo,titulo,texto}, senales:[{clase,simbolo,nombre,texto}], nota }. */
-  const senales = ({ estado: est, senales: lista = [], nota } = {}) => {
-    let header = null;
-    if (est) {
-      const detail = est.texto ? h("span", { class: "mu" }, `· ${est.texto}`) : null;
-      header = h("p", { class: "estado" }, insignia(est.clase, est.simbolo), h("span", {}, h("b", {}, est.titulo), " ", detail));
-    }
-    return fragmento(
-      header,
-      h("ul", { class: "senales" }, lista.map((s) => h("li", {}, insignia(s.clase, s.simbolo),
-        h("div", {}, h("div", { class: "sn-n" }, s.nombre), h("div", { class: "sn-t" }, s.texto))))),
-      nota ? h("p", { class: "nota" }, nota) : null);
-  };
-
   /** Tabla con scroll lateral. Recibe { etiqueta, columnas:[{texto, num}], filas:[{celdas:[texto | {t, clase}], destacada}] }. */
   const tabla = ({ etiqueta, columnas = [], filas = [] } = {}) =>
     h("div", { class: "tabla-scroll", tabindex: "0", role: "region", "aria-label": etiqueta },
@@ -436,7 +422,7 @@
 
   Object.assign(DS, {
     sleepCard, sleepRow,
-    filaActividadPropia, anilloPlan, diaCal, calendario, curvaFc, tile, tiles, barraZonas, senales, tabla, ranking, ibGrupo,
+    filaActividadPropia, anilloPlan, diaCal, calendario, curvaFc, tile, tiles, barraZonas, tabla, ranking, ibGrupo,
     ibPuntuacion, hojaInBody,
     filaSesion, barraTroteCaminata, leyenda, graficaLinea, graficaBarras, silueta, animar,
   });

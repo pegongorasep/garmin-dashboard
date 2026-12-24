@@ -55,7 +55,6 @@ COMPONENTES = {
     "PanelComentarios": ("coments", "panelComentarios"),
     "BotonComentarios": ("reac-com", "botonComentarios"),
     "Ranking": ("marca-t", "ranking"),
-    "Senales": ("senales", "senales"),
     "Silueta": ("slt", "silueta"),
     "Tabla": ("tabla", "tabla"),
     # Piezas de Hoy que no tenían preview propio (se agregaron en D3a)

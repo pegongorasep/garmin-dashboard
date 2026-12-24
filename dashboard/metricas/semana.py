@@ -211,8 +211,7 @@ def today_card(day: date, light: dict, status: list, activities: list, config: d
         return {"tipo": "completa", "texto": tt("motor.hoy.completa"), **base}
     sin_datos = light["color"] == "sin_datos"
     version = "normal" if sin_datos else {"verde": "normal", "amarillo": "suave", "rojo": "descanso"}[light["color"]]
-    aviso = _unir_avisos(aviso, aviso_larga, aviso_intenso_ayer(day, sesion, activities, config),
-                         tt("motor.aviso.sin_datos") if sin_datos else None)
+    aviso = _unir_avisos(aviso, aviso_larga, aviso_intenso_ayer(day, sesion, activities, config))
     return {"tipo": "sesion", "texto": tt("motor.hoy.siguiente", version=tt(f"motor.version.{version}")),
             "version": version, "sesion_id": sesion["id"], "aviso": aviso, "proxima_id": None}
 

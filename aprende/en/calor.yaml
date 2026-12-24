@@ -23,7 +23,7 @@ secciones:
   - titulo: "Why you go slower"
     parrafos:
       - "Your heart rate tends to rise even if your pace is the same, because your body is also working to cool down. In marathons, times get worse as the heat builds, more so for slower runners."
-en_tu_plan: "The app doesn't know the temperature or change your plan because of it. On the day of your session you can choose the easy version in Today. The session counts as done with 70% of its minutes; if the light came out yellow or red, it's compared with the easy one. On a green day, doing only the easy one may leave it incomplete. Don't make up what the heat took from you."
+en_tu_plan: "The app doesn't know the temperature or change your plan because of it. On the day of your session you can choose the easy version in Today. The session counts as done with 70% of its minutes; if the app suggested the easy one or rest, it's compared with the easy one. Without that suggestion, doing only the easy one may leave it incomplete. Don't make up what the heat took from you."
 mito:
   dice: "if you're sweating, it isn't heat stroke."
   es: "it can be: the skin may be dry or soaked. If there is confusion, don't wait."
