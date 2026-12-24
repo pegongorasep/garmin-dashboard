@@ -129,11 +129,11 @@ def upload(request: Request, db=Depends(get_db)):
     if request.headers.get(HEADER) and v["actividades"]:   # only once workouts really arrive from the phone: nobody is left without runs
         tube_farewell.release(request, db, u)
     return {**counts, "borradas": deleted, "reposo": len(v["reposo"]), "avisar": notice,
-            **_orders()}
+            **_orders(u)}
 
 
-def _orders() -> dict:
-    fuentes = config.fuentes()
+def _orders(u) -> dict:
+    fuentes = config.fuentes(config.account_counters(u))
     return {"releer": fuentes["releer"], "fuentes": fuentes}
 
 
@@ -150,4 +150,4 @@ def upload_sleep(request: Request, db=Depends(get_db)):
     rows = noches.nights(v["sueno"], v["vfc"], v["zona"], v["desde"])
     saved = store.upsert_nights(db, u.id, v["fuente"], rows, v["vfc_tipo"], bool(v["sueno"]), bool(v["vfc"]))
     db.commit()
-    return {"noches": saved}
+    return {"noches": saved, **_orders(u)}

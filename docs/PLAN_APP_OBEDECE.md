@@ -58,3 +58,11 @@ not an option. Elevation gain and indoor/outdoor come inside the iOS workout its
 2. Android: config store + clamps, kill switch, diagnostic on demand, `tipo_origen`, `pausas` list. Tests first.
 3. iOS: the same plus `extras` from metadata. Tests first, twins of the Android tests (tests/test_ios_paridad.py).
 4. Docs: `docs/CONTRATO_APP.md`.
+
+## Per-account orders (2026-12-24)
+
+Ask ONE account's app to re-read N days and/or send a diagnostic, without bothering anyone else:
+`gcloud run jobs execute ahi-cli --args=pedir-fuentes,<email|name|username>,--releer,--dias,7,--diagnostico[,--si]` (without `--si` it only prints).
+Three columns on `usuarios` (`fuentes_releer_n`, `fuentes_dias`, `fuentes_diag_n`, migration 0082); counter 0 = the global id exactly as before.
+With a counter > 0 the account's id is `global_id * 100_000 + counter` (a later global raise still reaches it); `dias` is clamped to 1..`max_dias_releer`.
+Used by every upload answer (activities, sleep). `GET /api/app/version` is anonymous and cached, so it stays global. No app update needed.

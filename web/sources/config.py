@@ -20,7 +20,25 @@ _CONFIG = {
 }
 
 
-def fuentes() -> dict:
-    """A fresh copy of the `fuentes` object (callers may not change the shared values)."""
-    return {"activa": _CONFIG["activa"], "releer": {"id": RESCAN_ID, "dias": RESCAN_DAYS}, "diagnostico": {"id": DIAGNOSTIC_ID},
-            **copy.deepcopy({k: v for k, v in _CONFIG.items() if k != "activa"})}
+ORDER_STRIDE = 100_000   # per-account id = global id * STRIDE + the account's counter
+
+
+def effective_id(global_id: int, counter: int) -> int:
+    """The id an account sees: the global one with no order; with an order it exceeds anything the app stored and a later global raise still beats it."""
+    return global_id * ORDER_STRIDE + counter if counter > 0 else global_id
+
+
+def fuentes(counters: tuple[int, int | None, int] | None = None) -> dict:
+    """A fresh copy of the `fuentes` object (callers may not change the shared values). `counters` = one account's
+    (re-read orders, days of the last one, diagnostic orders) from `account_counters`; None or zeros = the global config."""
+    rescan_n, days, diag_n = counters or (0, None, 0)
+    out = {"activa": _CONFIG["activa"], "releer": {"id": effective_id(RESCAN_ID, rescan_n), "dias": RESCAN_DAYS},
+           "diagnostico": {"id": effective_id(DIAGNOSTIC_ID, diag_n)},
+           **copy.deepcopy({k: v for k, v in _CONFIG.items() if k != "activa"})}
+    if rescan_n > 0 and days is not None:
+        out["releer"]["dias"] = max(1, min(int(days), _CONFIG["max_dias_releer"]))
+    return out
+
+
+def account_counters(user) -> tuple[int, int | None, int]:
+    return (user.fuentes_releer_n or 0, user.fuentes_dias, user.fuentes_diag_n or 0)

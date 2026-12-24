@@ -56,6 +56,12 @@ def main(argv=None, settings=None, motor=None) -> int:
     p = sub.add_parser("sueno-reciente", help="prints one account's recent nights (hours, stages, HRV, source); changes nothing")
     p.add_argument("correo")
     p.add_argument("--dias", type=int, default=7)
+    p = sub.add_parser("pedir-fuentes", help="asks ONE account's phone app to re-read N days and/or send a diagnostic; without --si only prints")
+    p.add_argument("correo", help="e-mail, name or username")
+    p.add_argument("--dias", type=int, default=7)
+    p.add_argument("--releer", action="store_true")
+    p.add_argument("--diagnostico", action="store_true")
+    p.add_argument("--si", action="store_true", help="without this it only prints what it would do")
     p = sub.add_parser("inbody-reciente", help="prints one account's stored InBody measurements (marks day/year swapped twins); changes nothing")
     p.add_argument("--correo", required=True)
     p.add_argument("--n", type=int, default=30)
@@ -95,6 +101,11 @@ def main(argv=None, settings=None, motor=None) -> int:
                 return 1
             for line in sources_store.diagnostic_lines(db, u.id):
                 print(line)
+        elif args.cmd == "pedir-fuentes":
+            u = _find_account(db, args.correo)
+            if u is None:
+                return 1
+            return _order_sources(db, u, args)
         elif args.cmd == "actividades-recientes":
             u = _find_account(db, args.correo)
             if u is None:
@@ -206,6 +217,25 @@ def _find_account(db, query: str):
     if u is None:
         print(f"No hay cuenta con {query}", file=sys.stderr)
     return u
+
+
+def _order_sources(db, u, args) -> int:
+    """Raises one account's re-read and/or diagnostic counters (web/sources/config.py); prints ids, never the e-mail."""
+    from .sources import config
+    if not (args.releer or args.diagnostico):
+        print("Nada que pedir: usa --releer y/o --diagnostico", file=sys.stderr)
+        return 1
+    releer_n, days, diag_n = config.account_counters(u)
+    if args.releer:
+        releer_n, days = releer_n + 1, args.dias
+    if args.diagnostico:
+        diag_n += 1
+    f = config.fuentes((releer_n, days, diag_n))
+    print(f"Cuenta #{u.id} @{u.usuario}: releer {f['releer']} diagnostico {f['diagnostico']}" + ("" if args.si else " (ensayo: usa --si)"))
+    if args.si:
+        u.fuentes_releer_n, u.fuentes_dias, u.fuentes_diag_n = releer_n, days, diag_n
+        db.commit()
+    return 0
 
 
 def _recent_nights(db, user_id: int, days: int) -> list[str]:

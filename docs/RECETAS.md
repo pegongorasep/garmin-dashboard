@@ -111,3 +111,8 @@ caliente solo en los procesos de la simulación). `servidor.py iniciar --nuevo|p
 (el director); `actividad.py` (un reloj/teléfono que sube por `POST /api/app/actividades`); `telefono.js` (un Chrome móvil por persona por CDP: `abrir`,
 `ver`, `tocar`, `escribir`, `tecla`, `desplazar`, `atras`, `subir-foto`, `esperar`, `consola`, `cerrar`); `GUIA_PERSONA.md` es lo que se le da a cada agente.
 Nunca toca producción ni el teléfono/emulador; puerto 8031 (no 8000/8001). Pruebas: `tests/test_sim_arnes.py` (sin Chrome).
+
+## Pedir a una sola cuenta que relea o mande diagnóstico
+
+`gcloud run jobs execute ahi-cli --args=pedir-fuentes,<correo|nombre|usuario>,--releer,--dias,7,--diagnostico` (ensayo; agrega `--si` para aplicarlo).
+Sube contadores de esa cuenta (`usuarios.fuentes_*`); su app lo obedece en la siguiente subida, sin actualizar la app. Para todas las cuentas: `RESCAN_ID` / `DIAGNOSTIC_ID` en `web/sources/config.py`. Luego mira con `diagnostico-fuentes` y `sueno-reciente`.
