@@ -1442,3 +1442,13 @@ def test_progreso_semanas_trae_minutos_y_km_con_caminatas():
     out = build.build(data, build.load(ROOT / "plan" / "plan.example.json"), cfg, datetime(2026, 11, 4, 12, 0, tzinfo=ZoneInfo("America/Merida")))
     s = next(x for x in out["progreso"]["semanas"] if x["actual"])
     assert s["minutos"] == 0 and s["km"] == 0 and s["min_todo"] == 47 and s["km_todo"] == 3.1
+
+
+def test_detalle_no_dice_de_que_sensor_es_el_pulso_si_no_hay_pulso():
+    """«Pulso: banda» only when the activity has heart rate (a manual walk or a person with no watch has none)."""
+    from dashboard.construir import actividades as construir_actividades
+    cfg = {**CONFIG_FIXTURE, "sensor": "banda"}
+    sin = construir_actividades.detalle_actividad(_act(7, "2026-11-03", "walking"), {}, cfg)
+    con = construir_actividades.detalle_actividad(_act(8, "2026-11-03", "walking", averageHR=120.0), {}, cfg)
+    assert sin["fc_prom"] is None and sin["pulso"] is None
+    assert con["pulso"] == "banda"

@@ -138,7 +138,7 @@ def detalle_actividad(a: dict, details: dict, config: dict) -> dict:
             "te_etiqueta": tt(f"motor.te.{etiqueta}") if etiqueta in TE_ETIQUETAS else None,
             "cadencia": round(a["averageRunningCadenceInStepsPerMinute"]) if corrida and a.get("averageRunningCadenceInStepsPerMinute") else None,
             "ritmos_km": [round(x) for x in ritmos] if ritmos else None,
-            "pulso": mt_zonas.pulso_de(a, details, config),
+            "pulso": mt_zonas.pulso_de(a, details, config) if a.get("averageHR") else None,   # no heart rate, no sensor to name
             "curva_fc": None if a.get("_partes") else curva_fc(det.get("serie"))}
 
 
