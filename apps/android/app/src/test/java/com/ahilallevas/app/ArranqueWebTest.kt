@@ -29,5 +29,13 @@ class ArranqueWebTest {
         assertFalse(ArranqueWeb.pintada(null))
     }
 
-    @Test fun limitIsAboutFourSeconds() = assertEquals(4000L, ArranqueWeb.LIMITE_MS)
+    @Test fun limitIsTwoAndAHalfSeconds() = assertEquals(2500L, ArranqueWeb.LIMITE_MS)
+
+    @Test fun capCountsFromTheActivityStartOnAClock() {
+        assertFalse(ArranqueWeb.agotado(10_000L, 12_499L))
+        assertTrue(ArranqueWeb.agotado(10_000L, 12_500L))
+        assertTrue(ArranqueWeb.agotado(10_000L, 30_000L))   // a main thread that was busy for 20 s still ends the wait at once
+    }
+
+    @Test fun probeIgnoresTheBlankPage() = assertTrue(ArranqueWeb.SONDA.contains("https?:"))
 }

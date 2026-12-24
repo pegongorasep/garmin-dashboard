@@ -12,6 +12,9 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Environment
+import android.os.Process
+import android.os.SystemClock
+import android.util.Log
 import android.provider.MediaStore
 import android.webkit.CookieManager
 import android.webkit.URLUtil
@@ -75,7 +78,9 @@ class MainActivity : ComponentActivity() {
     private val principal = android.os.Handler(android.os.Looper.getMainLooper())
     /** The web shell painted its first screen (the system splash waits for it, up to [ArranqueWeb.LIMITE_MS]). */
     private var webPintada by mutableStateOf(false)
-    private var arranqueAgotado by mutableStateOf(false)
+    /** `SystemClock.uptimeMillis()` when the activity started: the splash cap counts from here (see [ArranqueWeb.agotado]). */
+    private var arranqueInicioMs = 0L
+    private var arranqueRegistrado = false
     private var sondeo = 0
     /** Waiting for `AhiDatos.actualizar()`: gets the result (true = refreshed). Null when no pull is running. */
     private var refrescoPendiente: ((Boolean) -> Unit)? = null
@@ -103,10 +108,13 @@ class MainActivity : ComponentActivity() {
 
     @SuppressLint("SetJavaScriptEnabled", "JavascriptInterface")
     override fun onCreate(savedInstanceState: Bundle?) {
+        arranqueInicioMs = SystemClock.uptimeMillis()
         installSplashScreen().setKeepOnScreenCondition {
-            ArranqueWeb.mantener(pantalla.value != null, pantalla.value == Pantalla.WEB, webPintada, arranqueAgotado)
+            val agotado = arranqueAgotado()
+            val sigue = ArranqueWeb.mantener(pantalla.value != null, pantalla.value == Pantalla.WEB, webPintada, agotado)
+            if (!sigue) registrarArranque(agotado)
+            sigue
         }
-        principal.postDelayed({ arranqueAgotado = true }, ArranqueWeb.LIMITE_MS)
         super.onCreate(savedInstanceState)
         // Android 15+ dibuja bajo las barras: fondo de la marca detrás y barras con íconos claros.
         TemaApp.cargar(this)
@@ -289,6 +297,7 @@ class MainActivity : ComponentActivity() {
         w.webViewClient = object : WebViewClient() {
             override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
                 alCambiarUrl(url, base)
+                sondearPintado(view)   // from the first byte, not from onPageFinished (which waits for every image and font)
             }
 
             override fun onPageFinished(view: WebView, url: String?) {
@@ -339,13 +348,24 @@ class MainActivity : ComponentActivity() {
         return w
     }
 
-    /** After the page finished loading, asks it every [ArranqueWeb.SONDEO_MS] whether it painted; the splash waits for that. */
+    private fun arranqueAgotado() = ArranqueWeb.agotado(arranqueInicioMs, SystemClock.uptimeMillis())
+
+    /** One line in logcat (`AhiArranque`) when the splash goes away: why, and the times since process start and since the activity started. */
+    private fun registrarArranque(porLimite: Boolean) {
+        if (arranqueRegistrado) return
+        arranqueRegistrado = true
+        val ahora = SystemClock.uptimeMillis()
+        Log.i("AhiArranque", "splash released by ${if (porLimite) "cap" else "paint/screen"}: " +
+            "${ahora - arranqueInicioMs} ms since onCreate, ${ahora - Process.getStartUptimeMillis()} ms since process start")
+    }
+
+    /** From the moment the page starts loading, asks it every [ArranqueWeb.SONDEO_MS] whether it painted; the splash waits for that. */
     private fun sondearPintado(view: WebView) {
-        if (webPintada || arranqueAgotado) return
+        if (webPintada || arranqueAgotado()) return
         val mio = ++sondeo
         val paso = object : Runnable {
             override fun run() {
-                if (mio != sondeo || webPintada || arranqueAgotado || webView !== view) return
+                if (mio != sondeo || webPintada || arranqueAgotado() || webView !== view) return
                 view.evaluateJavascript(ArranqueWeb.SONDA) { r ->
                     if (ArranqueWeb.pintada(r)) webPintada = true else principal.postDelayed(this, ArranqueWeb.SONDEO_MS)
                 }
