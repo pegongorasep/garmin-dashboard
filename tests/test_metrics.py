@@ -1202,3 +1202,12 @@ def test_assign_easy_run_between_two_easy_sessions_fills_the_earliest_closest():
     same = {"sessions": [sesion("z2a", "z2", "Z2 #1", 43, 30), sesion("z2b", "z2", "Z2 #2", 43, 30), sesion("larga", "larga", "Larga", 75, 50)]}
     r = m_semana.assign_sessions(same, [corr(MIE, 43)], CFG)
     assert [(s["id"], s["estado"]) for s in r][:2] == [("z2a", "hecha"), ("z2b", "pendiente")]
+
+
+def test_assign_easy_run_fills_the_first_pending_easy_session_it_reached():
+    """Simulation 3: the screen said «today: Z2 #1 · 29 min»; a 31-min run filled #2 (31 min, closer) and #1 stayed «pendiente»."""
+    week = {"sessions": [sesion("z2a", "z2", "Z2 #1", 29, 20), sesion("z2b", "z2", "Z2 #2", 31, 20), sesion("larga", "larga", "Larga", 60, 40)]}
+    r = m_semana.assign_sessions(week, [corr(MIE, 31)], CFG, abierta=True)
+    assert [(s["id"], s["estado"]) for s in r] == [("z2a", "hecha"), ("z2b", "pendiente"), ("larga", "pendiente")]
+    r = m_semana.assign_sessions(week, [corr(MIE, 31)], CFG)
+    assert [(s["id"], s["estado"]) for s in r][:2] == [("z2a", "hecha"), ("z2b", "pendiente")]

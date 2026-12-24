@@ -108,8 +108,8 @@ def assign_sessions(week: dict, runs: list, config: dict, abierta: bool = False)
     runs: [{"fecha", "minutos", "luz"}] en orden cronológico. La semana es un orden de sesiones, no días fijos: la corrida
     más larga con minutos + 0.5 ≥ done_ratio × larga (en CUALQUIER día) → Larga (la prueba de la última semana igual).
     La calidad se reconoce por su Z3+. Las demás corridas, en orden cronológico, llenan las fáciles por minutos: cada una va a la
-    fácil pendiente más cercana en minutos de las que alcanzó (minutos + `tolerancia_facil_min`, 2 por defecto, ≥ los de la sesión; empate → la
-    primera del plan); si no alcanzó ninguna, a la primera pendiente. Las sobrantes son "extra" y no se asignan. `luz` "sin_datos" cuenta
+    fácil pendiente más cercana en minutos de las que alcanzó (minutos + `tolerancia_facil_min`, 2 por defecto, ≥ los de la sesión; entre
+    fáciles que piden casi lo mismo, ±10 %, la primera del plan); si no alcanzó ninguna, a la primera pendiente. Las sobrantes son "extra" y no se asignan. `luz` "sin_datos" cuenta
     como verde. `abierta`: la semana no ha cerrado (ver abajo la regla provisional de la Larga). Devuelve un dict por sesión, en el orden de la semana.
     """
     sesiones = week["sessions"]
@@ -148,9 +148,11 @@ def assign_sessions(week: dict, runs: list, config: dict, abierta: bool = False)
         if not pendientes:
             break
         alcanzadas = [s for s in pendientes if r["minutos"] + tol >= s["minutes"]]
-        # the session closest in minutes among those it reached; a tie goes to the earliest of the plan (a 44-min run between a 43 and a
-        # 45 fills the first one, not the longer one: the list used to keep «Z2 #1 pendiente» after an easy run)
+        # the session closest in minutes among those it reached; a tie goes to the earliest of the plan. Easy sessions that ask about the
+        # same (within 10 %) are the same session to the runner: the earliest of them wins, because the screen said «today: Z2 #1» and the
+        # list used to keep «Z2 #1 pendiente» after that run (a 31-min run with a 29 and a 31 fills #1; a 27 with a 20 and a 25 fills the 25).
         destino = min(alcanzadas, key=lambda s: (abs(s["minutes"] - r["minutos"]), pendientes.index(s)), default=pendientes[0])
+        destino = next((s for s in alcanzadas if abs(s["minutes"] - destino["minutes"]) <= 0.1 * destino["minutes"]), destino)
         asignadas[destino["id"]] = r
         pendientes.remove(destino)
     for s in sesiones:
