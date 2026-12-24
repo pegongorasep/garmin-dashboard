@@ -817,6 +817,7 @@
 "sitio.pi.reloj_si_android": "I have one: connect (Google Play)",
 "sitio.pi.reloj_si_ios": "I have one: connect (App Store)",
 "sitio.pi.reloj_sin": "I don't have a watch",
+"sitio.pi.reloj_sin_listo": "Done. Log your walks with the green button.",
 "sitio.pi.reloj_t": "Connect your watch",
 "sitio.pi.reloj_vieja": "To connect your watch, update the app. Meanwhile, you can log your activities by hand.",
 "sitio.pi.reloj_web": "If you do: download the app, sign in with your email and tap «Connect my watch»; it connects there. If not, log your walks and runs by hand.",

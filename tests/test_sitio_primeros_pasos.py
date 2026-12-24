@@ -26,6 +26,7 @@ globalThis.localStorage = { getItem: (k) => { if (%s) throw new Error("no"); ret
 globalThis.window = { matchMedia: true }; globalThis.matchMedia = () => ({ matches: %s });
 globalThis.fetch = async (url, o) => { posts.push([url, Object.fromEntries(o.body)]); return { ok: %s, url }; };
 globalThis.setTimeout = (f, ms) => timers.push([f, ms]);
+const avisos = []; avisarAccion = (texto, malo) => avisos.push([texto, !!malo]);
 const $ = () => ({ dataset: { csrf: "c" } }); const ui = () => ({ primer_inicio: PI, app: globalThis.EN_APP }); const recargarDatos = async () => { recargas++; };
 Nodo.prototype.addEventListener = function (e, f) { (this.al = this.al || {})[e] = f; };
 Nodo.prototype.remove = function () { this.quitado = true; };
@@ -356,3 +357,15 @@ console.log(JSON.stringify([resumenHecha({ km: 5, minutos: 31 }), resumenHecha({
 }
 """ % fuente)
     assert r == ["sitio.hecha_sub|5 km|31", "sitio.hecha_sub_min||19", None]
+
+
+@pytest.mark.parametrize("ok,avisos", [(True, [["sitio.pi.reloj_sin_listo", False]]), (False, [["sitio.red.fallo", True]])])
+def test_no_tengo_reloj_confirma_con_un_aviso_que_quedo_guardado(ok, avisos):
+    b = barras("reloj", ["cuenta"], "reloj", ["plan", "grupo", "inbody"])
+    b["pasos"][1] = {"id": "reloj", "hecho": False, "url": None, "saltar": "paso_reloj"}
+    r = correr("""
+PI = { registrar: "/actividad/nueva", barras: %s }; globalThis.EN_APP = false;
+const c = tarjetaPrimerosPasos(), boton = botones(c).find((x) => texto(x) === "sitio.pi.reloj_sin");
+(async () => { await boton.al.click(); console.log(JSON.stringify({ avisos, posts })); })();
+""" % json.dumps(b), ok=ok)
+    assert r["avisos"] == avisos and len(r["posts"]) == 1

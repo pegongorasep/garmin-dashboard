@@ -2493,6 +2493,7 @@ sitio.pi.reloj_vieja: "To connect your watch, update the app. Meanwhile, you can
 sitio.pi.reloj_b: "Connect my watch"
 sitio.pi.reloj_no: "Not now"
 sitio.pi.reloj_sin: "I don't have a watch"
+sitio.pi.reloj_sin_listo: "Done. Log your walks with the green button."
 sitio.pi.registrar: "+ Log an activity"
 sitio.app.empezar: "Start"
 sitio.pi.registrar_a: "Log an activity"

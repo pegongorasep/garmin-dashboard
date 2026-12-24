@@ -461,11 +461,12 @@ function tarjetaPasos(b) {
   const post = (url, extra = {}) => fetchRed(url, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({ csrf, ...extra }) });
   let ranura = null;   // the card itself: «No tengo reloj» / «Saltar» take it off the screen at once, before the data comes back
-  const saltar = (texto) => {
+  const saltar = (texto, confirmacion = null) => {
     if (!csrf) return null;
     const boton = DS.boton(texto, { variante: "texto", onclick: async () => {
       if (ranura) ranura.classList.add("cerrada");
       const res = await accion(boton, () => post(b.ocultar, { id: paso.saltar, huella: "0" }));
+      if (res.ok && confirmacion) avisarAccion(T(confirmacion));   // the card leaves: say why, so it does not look like a loss
       if (res.ok) await recargarDatos();
       else if (ranura) ranura.classList.remove("cerrada");   // it could not be saved: the card stays
     } });
@@ -495,7 +496,7 @@ function tarjetaPasos(b) {
     Object.assign(props, { cuenta: T("sitio.pi.cuenta", { n }), titulo: T(enApp ? "sitio.pi.reloj_t" : "sitio.pi.reloj_web_t"),
       texto: T(enApp && puente ? "sitio.pi.reloj_x" : enApp ? "sitio.pi.reloj_vieja" : "sitio.pi.reloj_web"),
       acciones: [enApp && puente ? DS.boton(T("sitio.pi.reloj_b"), { onclick: abrir }) : null, ...tiendas,
-        saltar(T(enApp ? "sitio.pi.reloj_no" : "sitio.pi.reloj_sin"))].filter(Boolean) });   // on the web «No tengo reloj» answers the question
+        saltar(T(enApp ? "sitio.pi.reloj_no" : "sitio.pi.reloj_sin"), enApp ? null : "sitio.pi.reloj_sin_listo")].filter(Boolean) });   // on the web «No tengo reloj» answers the question
   } else if (vista === "historial") {
     const m = b.meses;   // historial por bloques de un mes: cuántos van (ausente en datos viejos)
     Object.assign(props, { titulo: T("sitio.pi.historial_t"), mientras: T("sitio.pi.mientras"),

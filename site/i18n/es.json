@@ -817,6 +817,7 @@
 "sitio.pi.reloj_si_android": "Sí tengo: conectar (Google Play)",
 "sitio.pi.reloj_si_ios": "Sí tengo: conectar (App Store)",
 "sitio.pi.reloj_sin": "No tengo reloj",
+"sitio.pi.reloj_sin_listo": "Listo. Anota tus caminatas con el botón verde.",
 "sitio.pi.reloj_t": "Conecta tu reloj",
 "sitio.pi.reloj_vieja": "Para conectar tu reloj, actualiza la app. Mientras tanto, puedes anotar tus actividades a mano.",
 "sitio.pi.reloj_web": "Si tienes: descarga la app, entra con tu correo y toca «Conectar mi reloj»; ahí se conecta. Si no, anota tus caminatas y corridas a mano.",

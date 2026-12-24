@@ -2493,6 +2493,7 @@ sitio.pi.reloj_vieja: "Para conectar tu reloj, actualiza la app. Mientras tanto,
 sitio.pi.reloj_b: "Conectar mi reloj"
 sitio.pi.reloj_no: "Ahora no"
 sitio.pi.reloj_sin: "No tengo reloj"
+sitio.pi.reloj_sin_listo: "Listo. Anota tus caminatas con el botón verde."
 sitio.pi.registrar: "+ Registrar actividad"
 sitio.app.empezar: "Empezar"
 sitio.pi.registrar_a: "Registrar actividad"
