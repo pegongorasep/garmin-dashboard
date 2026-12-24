@@ -213,8 +213,15 @@ def test_duration_pace_needs_a_few_active_days():
     two_people_same_day = [[(date(2026, 12, 9), 3.4)], [(date(2026, 12, 9), 2.0)]]
     assert v.ritmo_para_texto(two_people_same_day, hoy) == 0.0
     three_days = [(date(2026, 12, d), 3.0) for d in (3, 6, 9)]
-    assert v.ritmo_para_texto([three_days], hoy) == v.ritmo_semanal(three_days, hoy) == 9.0 / 4
-    assert v.ritmo_para_texto([[(date(2026, 12, 3), 3.0)], [(date(2026, 12, 6), 3.0), (date(2026, 12, 9), 3.0)]], hoy) == 9.0 / 4
+    # A newcomer's km are spread over the days since the first active day (at least a week), not over four weeks:
+    # 20 km in the first week must not read as «unos 3 meses» for 65 km.
+    assert v.ritmo_semanal(three_days, hoy) == 9.0 / 4
+    assert v.ritmo_para_texto([three_days], hoy) == 9.0 / (8 / 7)
+    assert v.ritmo_para_texto([[(date(2026, 12, 3), 3.0)], [(date(2026, 12, 6), 3.0), (date(2026, 12, 9), 3.0)]], hoy) == 9.0 / (8 / 7)
+    first_week = [(date(2026, 12, d), 4.0) for d in (7, 8, 9, 10)]
+    assert v.ritmo_para_texto([first_week], hoy) == 16.0   # four days in: counted as one full week, never less
+    old_hand = [(date(2026, 11, d), 5.0) for d in (13, 20, 27)] + [(date(2026, 12, 4), 5.0)]
+    assert v.ritmo_para_texto([old_hand], hoy) == v.ritmo_semanal(old_hand, hoy) == 5.0   # a full window: unchanged
 
 
 def test_group_recommendation_scales_with_members():
