@@ -1703,3 +1703,25 @@ console.log(JSON.stringify({ sola, grupo, mano }));
 """)
     assert r["sola"][0].endswith("esc_empezo") and r["sola"][1] == "esc_salida_t" and r["sola"][2] == "esc_empezo"
     assert r["grupo"].endswith("esc_empezo_g") and r["mano"].endswith("esc_salida")
+
+
+@con_node
+def test_las_rutas_con_nivel_lo_dicen_y_una_cerrada_sale_apagada_sin_boton_y_sin_cambiar_la_estructura():
+    r = _pantalla("""
+T = (k, v) => k.replace("sitio.viaje.", "") + (v ? JSON.stringify(v) : "");
+d.rutas[2].locked = true;
+d.rutas.forEach((x, i) => { x.nivel = i + 1; });
+VIAJE.pintar(raiz, d, { csrf: "c" });
+const chips = () => raiz.querySelectorAll(".v-ruta");
+const antes = foto();
+const cerrada = chips()[2];
+const clases = chips().map((c) => c.attrs.class);
+const textos = chips().slice(0, 3).map((c) => c.querySelector("small").textContent);
+cerrada.toca("click");
+const tapada = el("v-accion").disabled;
+chips()[0].toca("click");
+console.log(JSON.stringify({ antes, despues: foto(), clases, textos, tapada, libre: !!el("v-accion").disabled }));
+""", estado="sin_empezar", ruta=None)
+    assert r["antes"] == r["despues"]   # looking at a closed level never changes the structure
+    assert r["clases"][2] == "v-ruta bloqueada" and r["clases"][0] == "v-ruta"
+    assert r["textos"][1] == 'nivel_km{"n":2,"km":40}' and r["tapada"] is True and r["libre"] is False

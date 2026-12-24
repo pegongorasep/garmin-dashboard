@@ -177,9 +177,11 @@ const VIAJE = (() => {
     const deVersion = (x) => (!solo && x.versiones && x.version !== ver() ? x.versiones[ver()] || null : null);
     const kmDe = (x) => (deVersion(x) || x).km;
     const nombreDe = (x) => (x.sentido === "regreso" ? x.vista.titulo : x.nombre);   // en el regreso manda el texto de Python
-    const chicos = solo ? [] : d.rutas.map((x) => h("small", {}, T("sitio.viaje.km_ruta", { km: kmDe(x) })));
+    // «Nivel 3 · 50 km» in the zones with a ladder, «313 km» in the others
+    const kmTexto = (x) => (x.nivel ? T("sitio.viaje.nivel_km", { n: x.nivel, km: kmDe(x) }) : T("sitio.viaje.km_ruta", { km: kmDe(x) }));
+    const chicos = solo ? [] : d.rutas.map((x) => h("small", {}, kmTexto(x)));
     const botones = solo ? [] : d.rutas.map((x, j) => h("button", {
-      type: "button", class: "v-ruta", id: "v-fila-" + x.id, "aria-pressed": "false",
+      type: "button", class: x.locked ? "v-ruta bloqueada" : "v-ruta", id: "v-fila-" + x.id, "aria-pressed": "false",
       onclick: () => { mira.id = x.id; mira.todo = false; o.aviso.textContent = ""; mostrar(); },
     }, svgDib(x.dibujo), h("span", { class: "v-rn" }, x.nombre), chicos[j], h("span", { class: "v-slot" }, insignia(x))));
     const fila = solo ? null : h("div", { class: "v-fila-rutas", role: "group", "aria-label": T("sitio.viaje.rutas_t") }, botones);
@@ -206,7 +208,7 @@ const VIAJE = (() => {
         nodes.sec.textContent = alt ? alt.linea : own.linea;
         nodes.mini.textContent = alt ? alt.mini : own.mini;
       });
-      chicos.forEach((c, j) => { c.textContent = T("sitio.viaje.km_ruta", { km: kmDe(d.rutas[j]) }); });
+      chicos.forEach((c, j) => { c.textContent = kmTexto(d.rutas[j]); });
     }
     const selector = o.boton && !solo && d.puede_version ? DS.segmento({
       id: "v-version", etiqueta: T("sitio.viaje.version_etq"), activo: ver(), clase: "ancha", modo: "grupo",
@@ -355,6 +357,7 @@ const VIAJE = (() => {
       if (accion) {
         accion.textContent = o.boton(x).texto;
         accion.hidden = !!x.puede_regreso;
+        accion.disabled = !!x.locked;   // a closed level can be looked at (its line says why), never chosen
         dos.forEach((b, k) => {
           b.hidden = !x.puede_regreso;
           b.textContent = T("sitio.viaje.hacer_" + ["ida", "regreso"][k], { ruta: x.nombre });

@@ -1322,6 +1322,7 @@
 "sitio.viaje.menu": "Route options",
 "sitio.viaje.mirando_t": "Other routes",
 "sitio.viaje.nivel_etq": "What to see of your trip",
+"sitio.viaje.nivel_km": "Level {n} · {km} km",
 "sitio.viaje.nivel_mapa": "Map",
 "sitio.viaje.nivel_pas": "Passport",
 "sitio.viaje.otra_vez": "Do it again",

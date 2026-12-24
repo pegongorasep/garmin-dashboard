@@ -146,7 +146,7 @@ def test_sin_empezar_lista_blanca_y_puede_elegir(m):
     assert [r["km"] for r in a["rutas"]] == [35, 70] + [3 * k for k in (50, 60, 80, 100, 120)]   # km per person x the 3 members (the first two: round test trips)
     assert a["textos"]["ritmo"] == b["textos"]["ritmo"]
     assert a["mapa"]["vida_total"] > len(a["mapa"]["vida"]) > 0
-    assert set(a["rutas"][0]) == {"id", "nombre", "km", "dato", "dibujo", "paradas", "base", "caminata", "avance_km", "pct", "hecha", "recomendada",
+    assert set(a["rutas"][0]) == {"id", "nombre", "km", "nivel", "locked", "dato", "dibujo", "paradas", "base", "caminata", "avance_km", "pct", "hecha", "recomendada",
                                    "en_curso", "detalle", "vista", "escenas", "escenas_regreso", "regreso_km", "regreso_pct", "sentido", "puede_regreso",
                                    "sentidos", "version", "versiones"}
     assert set(a["rutas"][0]["vista"]) == {"km", "pct", "resumen", "linea", "mini", "mapa_alt", "personas", "otros", "peloton",

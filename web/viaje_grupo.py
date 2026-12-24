@@ -850,6 +850,7 @@ def armar(db: Session, request: Request, usuario, grupo: Grupo, admin: bool, pai
     if tramos_ruta:
         ruta = viaje_largo.de_tramo(pais_id, tramos_ruta[-1], True, idioma) or ruta   # with the length this trip started with
     rutas = _rutas_vigentes(pais_id, d.tramos, rutas, idioma)
+    gemelas_ = _rutas_vigentes(pais_id, d.tramos, _rutas_del_pais(pais_id, idioma, version != "caminar", max(1, len(d.miembros))), idioma)
     km = (min((avance_r if sentido == "regreso" else avance).get(en_curso, 0.0), ruta["km"]) if en_curso and ruta
           else ruta["km"] if ruta else 0.0)
     pv, rv = _lado(pais, ruta, sentido) if ruta else (pais, None)   # como se lee en el sentido en que van
@@ -878,7 +879,7 @@ def armar(db: Session, request: Request, usuario, grupo: Grupo, admin: bool, pai
     filas = filas_viaje(request, pais=pais, rutas=rutas, ruta=ruta, av=av, sentido=sentido, textos=textos, estado=estado, ritmo=ritmo_texto,
                         guardado=avance, guardado_r=avance_r, previa_cambio=previa_rutas, hechas=hechas, regresadas=regresadas, recomendada=recomendada, en_curso=en_curso,
                         abre_de=lambda r: puede_regreso(pais_id, r, idas_hechas), escenas_en=empezadas, de_regreso=de_regreso, g=True,
-                        extra=personas_de)
+                        extra=personas_de, otras={r["id"]: r for r in gemelas_})
     return {**respuesta_viaje(pais_id=pais_id, pais=pais, idioma=idioma, estado=estado, previa=previa, ruta=ruta, rv=rv, av=av, sentido=sentido,
                               textos=textos, filas=filas, hoy=hoy, version=version,
                               ya_llego=db.scalar(select(Sello.id).where(Sello.usuario_id == usuario.id).limit(1)) is not None

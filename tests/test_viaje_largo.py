@@ -156,3 +156,46 @@ def test_la_ruta_que_se_deja_a_medias_conserva_su_largo_al_volver(web_ctx):
     assert {(r, km) for _, r, km in tramos(m)[-3:]} == {("cancun", 160.0)}   # all three, the newcomer too
     d = m.ver().json()
     assert d["ruta"]["km"] == 160 and d["km"] == 40
+
+
+# --- F2: what the picker says --------------------------------------------------------------------------------------------------
+
+def fila(m, ruta_id, quien="Ana"):
+    return next(r for r in m.ver(quien).json()["rutas"] if r["id"] == ruta_id)
+
+
+@pytest.mark.parametrize("nombres,total,personas", [(("Ana", "Beto"), 160, 2), (("Ana", "Beto", "Carla", "Dora"), 320, 4)])
+def test_la_fila_del_grupo_dice_la_cuenta_antes_de_confirmar(web_ctx, nombres, total, personas):
+    m = Mundo(web_ctx, nombres=nombres)
+    r = fila(m, "cancun")
+    assert r["km"] == total and r["nivel"] == 5 and r["locked"] is False
+    assert r["detalle"].startswith(f"{total} km: 80 km por cada una de las {personas} personas")
+    assert r["vista"]["linea"] == r["detalle"]
+    caminando = r["versiones"]["caminar"]["linea"]   # the other version says its own count (the table: 20 km each)
+    assert caminando.startswith(f"{20 * personas} km: 20 km por cada una de las {personas} personas") and r["versiones"]["caminar"]["km"] == 20 * personas
+
+
+def test_un_grupo_de_uno_no_dice_cuenta(web_ctx):
+    m = Mundo(web_ctx, nombres=("Ana",))
+    r = fila(m, "cancun")
+    assert r["km"] == 80 and r["detalle"].startswith("80 km") and "por cada una" not in r["detalle"]
+
+
+def test_la_ruta_en_curso_no_cambia_al_entrar_alguien_pero_las_demas_filas_ya_cuentan_a_la_persona_nueva(web_ctx):
+    m = Mundo(web_ctx, nombres=("Ana", "Beto"))
+    m.elegir("cancun")
+    with m.ctx.sesiones() as db:
+        m.nuevo(db, "Carla")
+        viaje_grupo.entra(db, m.gid, m.ids["Carla"], D(2026, 11, 22))
+        db.commit()
+    assert fila(m, "cancun")["km"] == 160 and fila(m, "cancun")["detalle"].startswith("160 km: 80 km por cada una de las 2 personas")
+    assert fila(m, "izamal")["km"] == 120   # the next trip would count the three
+    assert m.ver().json()["ruta"]["km"] == 160
+
+
+def test_el_viaje_personal_trae_el_nivel_de_cada_ruta(web_ctx):
+    uid, cl = listo(web_ctx)
+    filas = cl.get("/api/viaje").json()["rutas"]
+    assert [(r["id"], r["nivel"], r["km"], r["locked"]) for r in filas] == [
+        ("progreso", 1, 30, False), ("izamal", 2, 40, False), ("chichen", 3, 50, False), ("campeche", 4, 60, False),
+        ("cancun", 5, 80, False), ("bacalar", 6, 100, False), ("vuelta", 7, 200, False)]

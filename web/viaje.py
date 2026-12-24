@@ -58,7 +58,7 @@ def _parada(p: dict) -> dict:
 
 
 def _ruta(r: dict) -> dict:
-    return {"id": r["id"], "nombre": r["nombre"], "km": r["km"], "dato": r["dato"], "dibujo": r["paradas"][-1]["dibujo"],
+    return {"id": r["id"], "nombre": r["nombre"], "km": r["km"], "nivel": r.get("nivel"), "dato": r["dato"], "dibujo": r["paradas"][-1]["dibujo"],
             "paradas": [_parada(p) for p in r["paradas"]], "base": datos_viaje.ruta_base(r["id"]), "caminata": datos_viaje.es_caminata(r["id"])}
 
 
@@ -395,16 +395,22 @@ def textos_viaje(request: Request, *, pais: dict, ruta: dict | None, pv: dict, r
 
 def filas_viaje(request: Request, *, pais: dict, rutas: list, ruta: dict | None, av: dict | None, sentido: str, textos: dict, estado: str,
                 ritmo: float, guardado: dict, guardado_r: dict, guardado_otra: dict | None = None, previa_cambio: dict | None = None, hechas: set, regresadas: set, recomendada: str | None, en_curso: str | None,
-                abre_de, escenas_en: set, de_regreso: set, g: bool, extra=None) -> list[dict]:
+                abre_de, escenas_en: set, de_regreso: set, g: bool, extra=None, cerradas: dict | None = None, otras: dict | None = None) -> list[dict]:
     """Una fila por ruta del país, igual en el personal y en el de grupo (`g`: textos `viaje.g_*`). `abre_de(r)` dice si ya se puede
     el regreso; `escenas_en` son las rutas con salida a la vista (inscritas o empezadas) y `de_regreso` las del regreso. `extra(r, s, base,
-    propia)` (solo el grupo) devuelve lo que se agrega a cada vista: las personas de esa ruta y sentido."""
+    propia)` (solo el grupo) devuelve lo que se agrega a cada vista: las personas de esa ruta y sentido. `cerradas` = {id de ruta: el texto de por
+    qué sigue cerrada} (los niveles aún sin abrir): esa fila sale con `locked` y su texto en lugar del renglón de abajo; nunca cambia de alto.
+    `otras` = {id: ruta} de la otra versión ya medida como la mide este viaje (en grupo, por las personas); sin ella, las del catálogo."""
     c = "viaje.g_" if g else "viaje."
     filas = []
-    todas = gemelas(pais)
+    todas = gemelas(pais) | (otras or {})
 
-    def linea_de(km: float) -> str:   # «320 km · unas 6 semanas»
-        dur = _duracion(request, km, ritmo)
+    def linea_de(x: dict) -> str:   # «320 km · unas 6 semanas»; a group trip first says the count: «320 km: 80 km por cada una de las 4 personas»
+        km, dur = x["km"], _duracion(request, x["km"], ritmo)
+        personas = round(km / x["km_pp"]) if g and x.get("km_pp") else 1
+        if personas > 1:
+            cuenta = {"km": _num(km), "pp": _num(x["km_pp"]), "n": personas}
+            return _t(request, c + "fila_personas", dur=dur, **cuenta) if dur else _t(request, c + "fila_personas_sin_ritmo", **cuenta)
         return _t(request, c + "fila", km=_num(km), dur=dur) if dur else _t(request, "viaje.fila_sin_ritmo", km=_num(km))
 
     for r in rutas:
@@ -418,7 +424,7 @@ def filas_viaje(request: Request, *, pais: dict, rutas: list, ruta: dict | None,
             frase = f"{base_txt} {_t(request, c + 'empezaria_guardados', **cifras)}" if llevaria["guardados"] >= 0.1 else base_txt
             llevaria = {**llevaria, "total": r["km"], "casi": casi, "texto": _t(request, c + "casi") if casi else base_txt,
                         "detalle": f"{frase}. {_t(request, c + 'casi')}" if casi else f"{frase}."}
-        detalle = linea_de(r["km"])
+        detalle = linea_de(r)
         otra = todas.get(id_de_version(r["id"], "correr" if r.get("caminata") else "caminar"))
         abre = abre_de(r)
         es_la_ruta = ruta is not None and r["id"] == ruta["id"]
@@ -456,15 +462,19 @@ def filas_viaje(request: Request, *, pais: dict, rutas: list, ruta: dict | None,
                 mini = _t(request, c + ("ruta_guardada" if km_x > 0 else "ruta_hecha" if x["id"] in hechas else "ruta_nueva"), km=_num(round(km_x, 1)))
             else:
                 mini = textos["ritmo"]
-            versiones[version_de(x["id"])] = {"km": x["km"], "linea": linea_de(x["km"]), "etiqueta": etiqueta_version(request, x), "mini": mini,
+            versiones[version_de(x["id"])] = {"km": x["km"], "linea": linea_de(x), "etiqueta": etiqueta_version(request, x), "mini": mini,
                                               "resumen": _t(request, "viaje.resumen", km=_num(min(km_x, x["km"])), total=_num(x["km"])),
                                               "pct": round(min(100.0, km_x / x["km"] * 100), 1)}
-        filas.append({**_ruta(r), "version": version_de(r["id"]), "versiones": versiones, "avance_km": round(min(gk, r["km"]), 1), "pct": round(min(100.0, gk / r["km"] * 100), 1),
+        sentidos = {s: vista_en(s) for s in v.SENTIDOS} if abre else None
+        motivo = (cerradas or {}).get(r["id"])
+        for lo_que_se_ve in (vista, *(sentidos or {}).values(), *versiones.values()) if motivo else ():
+            lo_que_se_ve["mini"] = motivo   # the same line, the same height: the reason replaces what it would say
+        filas.append({**_ruta(r), "version": version_de(r["id"]), "versiones": versiones, "locked": bool(motivo), "avance_km": round(min(gk, r["km"]), 1), "pct": round(min(100.0, gk / r["km"] * 100), 1),
                       "regreso_km": round(min(gr, r["km"]), 1), "regreso_pct": round(min(100.0, gr / r["km"] * 100), 1),
                       **({"llevaria": llevaria} if llevaria is not None else {}),
                       "hecha": r["id"] in hechas, "recomendada": r["id"] == recomendada and r["id"] not in hechas,
                       "en_curso": r["id"] == en_curso, "detalle": detalle, "sentido": suyo, "puede_regreso": abre,
-                      "vista": vista, "sentidos": {s: vista_en(s) for s in v.SENTIDOS} if abre else None,
+                      "vista": vista, "sentidos": sentidos,
                       "escenas": _escenas(pais, r, r["id"] in escenas_en, r["id"] in hechas),
                       "escenas_regreso": _escenas(pais, r, r["id"] in de_regreso, regresado, "regreso")})
     return filas
