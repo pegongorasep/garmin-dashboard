@@ -539,13 +539,17 @@ def aviso_semana(u: Usuario, lunes: str, n: int) -> push.Aviso:
 
 
 def _con_push(db, tipo: str) -> list:
-    """Ids de quienes pueden recibir ese tipo: notificaciones encendidas, suscripción vigente y el tipo sin apagar (consulta barata)."""
-    from .modelos import NotificacionApagada, Sesion, SuscripcionPush
-    return sorted(set(db.scalars(
-        select(Usuario.id).join(SuscripcionPush, SuscripcionPush.usuario_id == Usuario.id)
-        .join(Sesion, Sesion.id == SuscripcionPush.sesion_id)
-        .where(Usuario.borrado.is_(None), Usuario.notificaciones.is_(True), Sesion.usuario_id == Usuario.id, Sesion.expira > ahora())
-        .where(~select(NotificacionApagada.usuario_id).where(NotificacionApagada.usuario_id == Usuario.id, NotificacionApagada.tipo == tipo).exists()))))
+    """Ids de quienes pueden recibir ese tipo: notificaciones encendidas, algún canal vigente (navegador o token de la app nativa,
+    ligados a una sesión viva) y el tipo sin apagar (consulta barata)."""
+    from .modelos import Dispositivo, NotificacionApagada, Sesion, SuscripcionPush
+    ids = set()
+    for canal in (SuscripcionPush, Dispositivo):
+        ids.update(db.scalars(
+            select(Usuario.id).join(canal, canal.usuario_id == Usuario.id)
+            .join(Sesion, Sesion.id == canal.sesion_id)
+            .where(Usuario.borrado.is_(None), Usuario.notificaciones.is_(True), Sesion.usuario_id == Usuario.id, Sesion.expira > ahora())
+            .where(~select(NotificacionApagada.usuario_id).where(NotificacionApagada.usuario_id == Usuario.id, NotificacionApagada.tipo == tipo).exists())))
+    return sorted(ids)
 
 
 def semana(db, settings, ahora_utc=None, ensayo: bool = False, mandar=None) -> dict:
