@@ -327,3 +327,8 @@ def test_on_the_web_the_watch_step_offers_the_public_stores():
     b["pasos"][1] = {"id": "reloj", "hecho": False, "url": None, "saltar": "paso_reloj"}
     r = pintar(b)
     assert ["sitio.pi.tienda_ios", "https://apps.apple.com/app/id1"] in r["botones"]
+
+
+def test_inked_stamps_are_tinted_so_they_read_against_the_hollow_slots():
+    css = (SITE / "componentes.css").read_text(encoding="utf-8")
+    assert ".pi-sellos g.ps > g > circle:first-child { fill: color-mix(in srgb, var(--accent)" in css

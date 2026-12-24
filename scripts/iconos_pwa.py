@@ -44,8 +44,9 @@ PLAY_ICON_PX = 512
 PLAY_FEATURE_SIZE = (1024, 500)   # width, height
 IOS_ICON_PX = 1024
 IOS_SPLASH_SCALE = 3              # launch logo: the 108 dp canvas drawn at 3 px per point
-IOS_SPLASH_BG = "#111a24"         # same as Android `marca_fondo`: the launch screen is dark in both appearances
-SPLASH_EDGE = (0x11, 0x1a, 0x24)  # halo colour of the splash logo = its background
+LAUNCH_BG_LIGHT = "#f5f0e6"       # Arena page colour (diseno/tokens.json): the launch screen follows the system appearance
+LAUNCH_BG_DARK = "#111a24"        # dark page colour (same as Android `marca_fondo`)
+BRAND_MARK_PT = 96                # in-app brand mark (sign-in), points; drawn at 3 px per point
 
 
 def hexa(c):
@@ -100,7 +101,7 @@ def _content_discs(layers):
     """(x, y, radius) discs that bound what must stay visible: everything but the body, which runs off the icon."""
     out = []
     for layer in layers:
-        if layer["part"] == "body":
+        if layer["part"] == "body" and layer["kind"] != "shape":
             continue
         if layer["kind"] in ("disc", "ring"):
             out.append((*layer["c"], layer["r"] + (layer.get("w", 0) / 2 if layer["kind"] == "ring" else 0)))
@@ -128,19 +129,24 @@ def fit(layers, width, height, diameter):
 # ---------- paths ----------
 
 def flatten(d, steps=14):
-    """Points of an absolute M/L/Q/C path (only what `scene` uses)."""
-    tokens = re.findall(r"[MLQC]|-?\d+(?:\.\d+)?", d)
+    """Points of an absolute M/L/H/V/Q/C/Z path (only what the scenes use); Z closes the outline."""
+    tokens = re.findall(r"[MLHVQCZ]|-?\d+(?:\.\d+)?", d)
     pts, cmd, i = [], None, 0
     while i < len(tokens):
-        if tokens[i] in "MLQC":
+        if tokens[i] in "MLHVQCZ":
             cmd = tokens[i]
             i += 1
+            if cmd == "Z":
+                pts.append(pts[0])
             continue
-        n = {"M": 2, "L": 2, "Q": 4, "C": 6}[cmd]
+        n = {"M": 2, "L": 2, "H": 1, "V": 1, "Q": 4, "C": 6}[cmd]
         v = [float(t) for t in tokens[i:i + n]]
         i += n
         if cmd in "ML":
             pts.append((v[0], v[1]))
+            continue
+        if cmd in "HV":
+            pts.append((v[0], pts[-1][1]) if cmd == "H" else (pts[-1][0], v[0]))
             continue
         p0 = pts[-1]
         ctrl = [p0] + [(v[k], v[k + 1]) for k in range(0, n, 2)]
@@ -197,6 +203,22 @@ def _draw(layer, width, height, s, ox, oy, put):
     if layer.get("clip") == "head":
         head = HEAD_LAYER[0]
         clip = (head["c"][0] * s + ox, head["c"][1] * s + oy, head["r"] * s)
+    if kind == "shape":   # the outline first (outside only, like paint-order="stroke"), then the fill
+        poly = [(x * s + ox, y * s + oy) for x, y in flatten(layer["d"])]
+        grow = layer["w"] * s / 2
+        edges = list(zip(poly, poly[1:]))
+        xs, ys = [p[0] for p in poly], [p[1] for p in poly]
+        i0, i1 = max(0, int(min(xs) - grow - 2)), min(width, int(max(xs) + grow + 3))
+        j0, j1 = max(0, int(min(ys) - grow - 2)), min(height, int(max(ys) + grow + 3))
+        for j in range(j0, j1):
+            for i in range(i0, i1):
+                sd = _poly_sd(i + .5, j + .5, edges)
+                a_edge, a_fill = _cover(sd - grow), _cover(sd)
+                if a_edge:
+                    put(j * width + i, layer["edge"], a_edge)
+                if a_fill:
+                    put(j * width + i, color, a_fill)
+        return
     if kind == "path":
         pts = [(x * s + ox, y * s + oy) for x, y in flatten(layer["d"])]
         half = layer["w"] * s / 2
@@ -239,6 +261,20 @@ def _draw(layer, width, height, s, ox, oy, put):
                 a *= _cover(((px - clip[0]) ** 2 + (py - clip[1]) ** 2) ** .5 - clip[2])
             if a:
                 put(j * width + i, color, a)
+
+
+def _poly_sd(px, py, edges):
+    """Signed distance from (px, py) to a closed polygon given as edges: negative inside."""
+    best, inside = 1e18, False
+    for (ax, ay), (bx, by) in edges:
+        dx, dy = bx - ax, by - ay
+        den = dx * dx + dy * dy
+        t = 0 if not den else max(0, min(1, ((px - ax) * dx + (py - ay) * dy) / den))
+        ex, ey = px - ax - t * dx, py - ay - t * dy
+        best = min(best, ex * ex + ey * ey)
+        if (ay > py) != (by > py) and px < ax + (py - ay) * dx / dy:
+            inside = not inside
+    return -(best ** .5) if inside else best ** .5
 
 
 HEAD_LAYER = [dict(c=(66, 52), r=30)]   # the circle `clip="head"` refers to (same numbers as in `scene`)
@@ -321,6 +357,11 @@ def _el(layer, clip_id):
 
 # The loading animation (only in logo-carga.svg): head pops in, the headband is drawn, the face fades in, the arm waves
 # now and then. Final state = the static logo, so reduced motion simply turns the animation off.
+def animation(origin="38px 48px"):
+    """Loading animation. `origin`: pivot of the waving hand; an SVG transform-origin is measured from the viewBox corner."""
+    return ANIMATION.replace("38px 48px", origin)
+
+
 ANIMATION = """<style>
 .p-head{transform-box:fill-box;transform-origin:center;animation:ahi-head .4s cubic-bezier(.3,1.4,.5,1) backwards}
 .p-band path{stroke-dasharray:1;animation:ahi-band .3s .35s ease-out backwards}
@@ -356,7 +397,7 @@ def svg_markup(detail="full", animated=False):
 
 # ---------- the loose mark (inside the app: no tile) ----------
 
-LOOSE_VIEW = (4, 10, 114, 114)    # x, y, width, height of the loose bust, in box units
+LOOSE_VIEW = (0, 10, 120, 120)    # x, y, width, height of the loose bust, in box units; >= 9 units of air around the waving hand
 LOOSE_OUTLINE = 2.6               # navy outline around the white wave and the body, so they read on a light page
 # Body of the bust: shoulders with a flat base, outlined in navy. The navy outline of the whole mark (not the page colour) is
 # what keeps the white arm, wave and headband readable on the light page, and it disappears on the dark one.
@@ -383,7 +424,7 @@ def loose_markup(animated=False):
     x, y, w, h = LOOSE_VIEW
     out = ['<svg xmlns="http://www.w3.org/2000/svg" viewBox="%d %d %d %d" width="%d" height="%d">' % (x, y, w, h, w, h)]
     if animated:
-        out.append(ANIMATION)
+        out.append(animation("%gpx %gpx" % (38 - x, 48 - y)))
     out.append('<clipPath id="head"><circle cx="66" cy="52" r="30"/></clipPath>')
     group = None
     for layer in loose_scene():
@@ -412,6 +453,11 @@ def _vector_paths(layers, color_of, indent="        "):
             else:
                 node = ('<path android:strokeColor="%s" android:strokeWidth="%g" android:fillColor="#00000000" android:pathData="%s"/>'
                         % (color, layer["w"], d))
+        elif kind == "shape":   # Android has no paint-order: the outline as a fat stroke, then the fill on top
+            edge = color_of(layer["edge"])
+            lines.append(indent + '<path android:fillColor="%s" android:strokeColor="%s" android:strokeWidth="%g" '
+                         'android:strokeLineJoin="round" android:pathData="%s"/>' % (edge, edge, layer["w"], layer["d"]))
+            node = '<path android:fillColor="%s" android:pathData="%s"/>' % (color, layer["d"])
         else:
             d = layer["d"]
             node = ('<path android:strokeColor="%s" android:strokeWidth="%g" android:strokeLineCap="round" '
@@ -451,10 +497,12 @@ def android_files():
     notif_layers = mono_scene(with_body=False)
     ns, nox, noy = fit(notif_layers, 24, 24, .9)
     notif = _vector(24, 24, _group(notif_layers, ns, nox, noy, lambda c: "#FFFFFF"))
-    splash_layers = scene("full", edge=SPLASH_EDGE)
+    splash_layers = loose_scene()   # the loose mark: its navy outline reads on the light and the dark page alike
     ss, sox, soy = fit(splash_layers, CANVAS_DP, CANVAS_DP, SAFE_DP / CANVAS_DP)
     splash = _vector(108, 108, _group(splash_layers, ss, sox, soy, ident))
-    return {"drawable/ic_launcher_foreground.xml": foreground, "drawable/ic_launcher_monochrome.xml": monochrome,
+    ms2, mox2, moy2 = fit(splash_layers, CANVAS_DP, CANVAS_DP, .96)
+    marca = _vector(108, 108, _group(splash_layers, ms2, mox2, moy2, ident))
+    return {"drawable/ic_marca.xml": marca, "drawable/ic_launcher_foreground.xml": foreground, "drawable/ic_launcher_monochrome.xml": monochrome,
             "drawable/ic_notif.xml": notif, "drawable/ic_splash.xml": splash}
 
 
@@ -486,23 +534,31 @@ def ios_files():
 
 
 def ios_launch_files():
-    """{path relative to Assets.xcassets: bytes/text}: LaunchLogo (transparent PNG) and LaunchBackground (same color in both appearances)."""
+    """{path relative to Assets.xcassets: bytes/text}: LaunchLogo and BrandMark (transparent PNGs of the loose mark, which reads on both
+    pages) and LaunchBackground (Arena page in light, dark page in dark)."""
     px = CANVAS_DP * IOS_SPLASH_SCALE
-    comp = [round(int(IOS_SPLASH_BG[i:i + 2], 16) / 255, 3) for i in (1, 3, 5)]
 
-    def color(extra):
+    def comp(hexcolor):
+        return [round(int(hexcolor[i:i + 2], 16) / 255, 3) for i in (1, 3, 5)]
+
+    def color(hexcolor, extra):
+        c = comp(hexcolor)
         return {"idiom": "universal", **extra, "color": {"color-space": "srgb", "components": {
-            "red": str(comp[0]), "green": str(comp[1]), "blue": str(comp[2]), "alpha": "1.000"}}}
-    bg = {"colors": [color({}), color({"appearances": [{"appearance": "luminosity", "value": "dark"}]})],
+            "red": str(c[0]), "green": str(c[1]), "blue": str(c[2]), "alpha": "1.000"}}}
+    bg = {"colors": [color(LAUNCH_BG_LIGHT, {}), color(LAUNCH_BG_DARK, {"appearances": [{"appearance": "luminosity", "value": "dark"}]})],
           "info": {"author": "xcode", "version": 1}}
-    logo = {"images": [{"filename": "LaunchLogo.png", "idiom": "universal", "scale": f"{IOS_SPLASH_SCALE}x"}],
-            "info": {"author": "xcode", "version": 1}}
-    layers = scene("full", edge=SPLASH_EDGE)
-    s, ox, oy = fit(layers, px, px, SAFE_DP / CANVAS_DP)
-    image = png(px, rows(render(layers, px, px, s, ox, oy), px, px, True), 6)
-    return {"LaunchLogo.imageset/LaunchLogo.png": image,
-            "LaunchLogo.imageset/Contents.json": json.dumps(logo, indent=2) + "\n",
-            "LaunchBackground.colorset/Contents.json": json.dumps(bg, indent=2) + "\n"}
+
+    def imageset(name, size, share):
+        layers = loose_scene()
+        s, ox, oy = fit(layers, size, size, share)
+        data = png(size, rows(render(layers, size, size, s, ox, oy), size, size, True), 6)
+        meta = {"images": [{"filename": name + ".png", "idiom": "universal", "scale": f"{IOS_SPLASH_SCALE}x"}],
+                "info": {"author": "xcode", "version": 1}}
+        return {name + ".imageset/" + name + ".png": data, name + ".imageset/Contents.json": json.dumps(meta, indent=2) + "\n"}
+    out = imageset("LaunchLogo", px, SAFE_DP / CANVAS_DP)
+    out.update(imageset("BrandMark", BRAND_MARK_PT * IOS_SPLASH_SCALE, .96))
+    out["LaunchBackground.colorset/Contents.json"] = json.dumps(bg, indent=2) + "\n"
+    return out
 
 
 def _write(folder, files):

@@ -98,3 +98,19 @@ def test_the_app_uses_the_loose_mark_and_icons_keep_the_tile():
     assert '"/logo-suelto.svg"' in (site / "sw.js").read_text(encoding="utf-8")
     base = (iconos_pwa.ROOT / "web" / "plantillas" / "base.html").read_text(encoding="utf-8")
     assert "/favicon.svg" in base   # the tab icon is still the tile
+
+
+def test_loose_mark_is_not_clipped_by_its_viewbox_even_when_the_hand_waves():
+    import math
+    x0, y0, w, h = iconos_pwa.LOOSE_VIEW
+    pivot = (38 - x0, 48 - y0)   # the animation's transform-origin, measured from the viewBox corner
+    assert 'transform-origin:%gpx %gpx' % pivot in iconos_pwa.loose_markup(animated=True)
+    wave = [la for la in iconos_pwa.loose_scene() if la["part"] == "wave"][0]
+    reach = wave["w"] / 2
+    tip = (16 - 38, 44 - 48)   # the hand's tip relative to the real pivot
+    for deg in range(-24, 15):
+        a = math.radians(deg)
+        x = 38 + tip[0] * math.cos(a) - tip[1] * math.sin(a)
+        y = 48 + tip[0] * math.sin(a) + tip[1] * math.cos(a)
+        assert x - reach >= x0 + 4 and y - reach >= y0 + 4, deg
+    assert 52 - 34 >= y0 and 119 + 3 <= y0 + h and 110 <= x0 + w - 4   # head top, body base, arm

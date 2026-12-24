@@ -513,6 +513,7 @@ body.cargando-app > :not(#carga):not(dialog) * { visibility: hidden !important; 
 /* PrimerosPasos: los 5 sellos del pasaporte. Grande (falta Garmin o llega el historial) y compacta de altura fija (45 + 44 px) */
 .pi-sellos { display: block; width: 190px; height: 72px; overflow: visible; }
 .pi-sellos .ps { transform-box: fill-box; transform-origin: 50% 50%; }
+.pi-sellos g.ps > g > circle:first-child { fill: color-mix(in srgb, var(--accent) 18%, transparent); }   /* inked: tinted inside, so it reads against the hollow slots at 45 px */
 .pi-sellos .ps-hueco { opacity: .6; }   /* the empty slot: a dotted outline */
 .pi-sellos .ps-sigue { stroke-linecap: round; }   /* the next one: dotted in the accent colour */
 .pi-sellos > g:nth-child(2) { --r: .1s; } .pi-sellos > g:nth-child(3) { --r: .2s; } .pi-sellos > g:nth-child(4) { --r: .3s; } .pi-sellos > g:nth-child(5) { --r: .4s; }

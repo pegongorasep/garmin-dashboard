@@ -1,9 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="4 10 114 114" width="114" height="114">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 10 120 120" width="120" height="120">
 <style>
 .p-head{transform-box:fill-box;transform-origin:center;animation:ahi-head .4s cubic-bezier(.3,1.4,.5,1) backwards}
 .p-band path{stroke-dasharray:1;animation:ahi-band .3s .35s ease-out backwards}
 .p-face{animation:ahi-face .25s .65s backwards}
-.p-wave{transform-origin:38px 48px;animation:ahi-wave 3.6s 1.1s infinite}
+.p-wave{transform-origin:38px 38px;animation:ahi-wave 3.6s 1.1s infinite}
 @keyframes ahi-head{from{opacity:0;transform:scale(.4)}}
 @keyframes ahi-band{from{stroke-dashoffset:1}}
 @keyframes ahi-face{from{opacity:0}}
