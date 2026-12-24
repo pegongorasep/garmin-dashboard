@@ -435,5 +435,5 @@ def test_titulo_de_fabrica_se_ve_traducido_y_se_guarda_como_de_fabrica(web_ctx):
     assert cfg["perfil"].get("titulo", "Mi entreno") == "Mi entreno"
     html = cl.get("/ajustes").text
     assert 'value="Mi entreno"' not in html and 'value="ahí la llevas"' in html   # the same title the page shows, in either language
-    r = guardar(cl, titulo="ahí la llevas")   # saving the shown default keeps the factory title (no change, nothing stored)
+    guardar(cl, titulo="ahí la llevas")   # saving the shown default keeps the factory title (no change, nothing stored)
     assert crudo(web_ctx, uid)["perfil"].get("titulo", "Mi entreno") == "Mi entreno"
