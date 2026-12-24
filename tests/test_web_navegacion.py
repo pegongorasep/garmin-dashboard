@@ -50,3 +50,13 @@ def test_el_coach_ve_solo_las_secciones_de_su_atleta(web_ctx):
     cl = entrar(web_ctx, web_ctx.cliente(), "coach@x.com")
     ligas, activa, _ = barra(cl.get(f"/a/{uid}/historial").text)
     assert ligas == [f"/a/{uid}/{s}" for s in ("ajustes", "ajustes/zonas", "plan/acciones", "cuerpo", "historial")] and activa == [f"/a/{uid}/historial"]
+
+
+def test_paginas_sin_sesion_tienen_el_cambio_de_idioma_arriba(web_ctx):
+    cl = web_ctx.cliente()
+    html = cl.get("/entrar").text
+    arriba = html.split("<main")[0]
+    assert 'class="idioma-arriba"' in arriba and 'name="idioma" value="en"' in arriba   # in Spanish the button offers English
+    cl.headers["accept-language"] = "en-GB,en;q=0.8"
+    html = cl.get("/entrar").text   # no cookie: the browser's language decides, and the button offers the other one
+    assert '<html lang="en"' in html and 'name="idioma" value="es"' in html.split("<main")[0]

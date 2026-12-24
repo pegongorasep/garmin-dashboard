@@ -23,6 +23,7 @@
 {% if pref and atleta %}<div class="barra-coach" role="status"><span>{{ t("sitio.coach.barra", nombre=atleta.apodo or atleta.correo) }}</span><a href="/coach">{{ t("sitio.coach.volver") }}</a></div>{% endif %}
 {% if cuenta_prueba %}<div class="barra-coach" role="status"><span>{{ t("prueba.barra", correo=cuenta_prueba) }}</span><a href="/salir">{{ t("prueba.salir") }}</a></div>{% endif %}
 {% from "componentes.html" import pie %}
+{% if sin_sesion %}<form class="idioma-arriba" method="post" action="/idioma"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="siguiente" value="{{ request.url.path }}"><input type="hidden" name="idioma" value="{{ 'en' if idioma == 'es' else 'es' }}"><button type="submit" class="boton texto chico" lang="{{ 'en' if idioma == 'es' else 'es' }}">{{ t("idioma.en" if idioma == "es" else "idioma.es") }}</button></form>{% endif %}
 <main class="caja {% block clase %}{% endblock %}">
 {% block contenido %}{% endblock %}
 </main>
