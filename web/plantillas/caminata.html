@@ -6,8 +6,10 @@
 {% set dia = v.get('dia') if v.get('dia') in ['hoy', 'ayer', 'otro'] else 'hoy' %}
 <h1 class="pag-t">{{ t("web.caminata.titulo") }}</h1>
 {% if errores %}{% call aviso("bad", rol="alert") %}{{ t("web.manual.revisa") }}{% endcall %}{% endif %}
+{% if pregunta %}{% call aviso("warn", rol="alert") %}{{ t("web.manual.seguro", km=pregunta.km, min=pregunta.min) }}{% endcall %}{% endif %}
 <form class="pila cam-form" method="post" action="/caminata/nueva" data-un-envio>
   <input type="hidden" name="csrf" value="{{ csrf }}">
+  {% if pregunta %}<input type="hidden" name="confirmar" value="{{ firma }}">{% endif %}
   <fieldset class="cam-dias" role="radiogroup" aria-label="{{ t('web.caminata.cuando') }}">
     <legend class="campo-t">{{ t("web.caminata.cuando") }}</legend>
     {% for k in ['hoy', 'ayer', 'otro'] %}
@@ -34,9 +36,14 @@
     </div>
     {% if errores.tiempo %}<span class="error-t" role="alert"><span class="badge bad">✕</span>{{ t(errores.tiempo) }}</span>{% endif %}
   </fieldset>
-  <p class="cam-aviso">{{ t("web.caminata.grupo_ve") if con_grupo else t("web.caminata.solo_monito") }}</p>
+  {% if con_grupo %}
+  <p class="cam-aviso" id="cam-aviso" data-plantilla="{{ t('web.caminata.grupo_ve', km='{km}') }}" data-ejemplo="3.2">{{ t("web.caminata.grupo_ve", km=(v.get('km') or '3.2')|string|replace(',', '.')|e) }}</p>
+  {% else %}
+  <p class="cam-aviso">{{ t("web.caminata.solo_monito") }}</p>
+  {% endif %}
+  <p class="pag-s"><a href="/actividad/nueva">{{ t("web.caminata.otra_actividad") }}</a></p>
   <div class="acciones">
-    {{ boton(t("comun.guardar"), tipo="submit") }}
+    {{ boton(t("web.manual.seguro_si") if pregunta else t("comun.guardar"), tipo="submit") }}
     {{ boton(t("comun.cancelar"), "sec", href="/#viaje") }}
   </div>
 </form>

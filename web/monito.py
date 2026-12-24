@@ -119,6 +119,9 @@ def armar(db, request: Request, usuario, zona: str | None) -> dict:
             x["gana"] = _t(request, "monito.gana", lugar=lugar)
             if falta and falta["lugar"] == lugar and not any("falta" in y for y in cosas):   # solo el siguiente lugar de la ruta en curso
                 x["falta"] = _t(request, "monito.falta", km=_num(falta["km"]))
+        en_ranura = [o for o in viste if o != cosa and cat["cosas"][o]["ranura"] == c["ranura"]]
+        if x["estado"] == "guardada" and en_ranura and c["sobre"] is None:   # putting it on takes the other one off: say which
+            x["sustituye"] = _t(request, "monito.sustituye", cosa=nombre[en_ranura[0]])
         if c["sobre"] is not None:
             x["mejora_de"] = _t(request, "monito.mejora_de", cosa=nombre[c["sobre"]].lower())
         cosas.append(x)

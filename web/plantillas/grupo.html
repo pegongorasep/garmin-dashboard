@@ -28,6 +28,7 @@
       {% endif %}
     </div>
     {% if c.estado == "pausa" %}<p class="pag-s">{{ t("grupos.pausado") }}</p>
+    {% elif c.estado == "empieza" %}<p class="pag-s">{{ t("grupos.empieza", fecha=c.empieza) }}</p>
     {% elif c.estado == "sin_plan" %}<p class="pag-s">{{ t("grupos.sin_plan") }}</p>
     {% elif c.estado == "libre" %}
     <p class="pag-s">{{ tn("grupos.libre", c.libre.actividades, min=c.libre.minutos) }}</p>
@@ -73,12 +74,14 @@
 </div>
 <p class="pag-s">{{ t("grupos.inv_o_liga") }}</p>
 <div id="grupo-liga" class="pila" data-caja>
-<form class="acciones" method="post" action="/grupos/{{ grupo.id }}/invitar#grupo-liga" data-copiar-liga="grupo-liga">
+{# One button at a time: «Crear invitación» (nothing yet) or «Crear otra» (there is one); the link is always readable and selectable below. #}
+<form class="acciones" method="post" action="/grupos/{{ grupo.id }}/invitar#grupo-liga" data-copiar-liga="grupo-liga" data-compartir>
   <input type="hidden" name="csrf" value="{{ csrf }}">
-  {{ boton(t("grupos.crear_liga"), "sec", tipo="submit") }}
+  {{ boton(t("grupos.otra_liga") if liga else t("grupos.crear_liga"), "texto" if liga else "sec", tipo="submit") }}
 </form>
-{%- if liga %}{% call aviso("ok") %}{{ t("grupos.liga_lista", dias=7) }}<code data-liga hidden>{{ liga }}</code>
-  <div class="acciones"><button type="button" class="boton sec chico" data-copiar data-copiada="{{ t('admin.prueba_copiada') }}" hidden>{{ t("admin.prueba_copiar") }}</button></div>{% endcall %}{% endif %}
+{%- if liga %}{% call aviso("ok") %}{{ t("grupos.liga_lista", dias=7) }}{% endcall %}
+<p class="liga-texto"><code data-liga class="liga-sel">{{ liga }}</code></p>
+<div class="acciones"><button type="button" class="boton chico" data-copiar data-compartir="{{ t('grupos.compartir_inv') }}" data-original="{{ t('grupos.copiar_inv') }}" data-copiada="{{ t('admin.prueba_copiada') }}" data-titulo="{{ grupo.nombre }}">{{ t("grupos.copiar_inv") }}</button></div>{% endif %}
 </div>
 {% endif %}
 <h2 class="pag-h">{{ t("grupos.salir") }}</h2>

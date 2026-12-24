@@ -69,10 +69,10 @@ def validar(campos, hoy: date) -> tuple[dict | None, dict]:
     return (None, errores) if errores else (datos, {})
 
 
-def _pantalla(request, db, usuario, hoy, v, errores=None, status=200):
+def _pantalla(request, db, usuario, hoy, v, errores=None, status=200, pregunta=None, firma=""):
     grupos = db.scalar(select(MiembroGrupo.id).where(MiembroGrupo.usuario_id == usuario.id, MiembroGrupo.pausado.is_(False)).limit(1))
     return render(request, "caminata.html", status=status, atleta=usuario, pref="", v=v, errores=errores or {},
-                  hoy=hoy.isoformat(), con_grupo=grupos is not None)
+                  hoy=hoy.isoformat(), con_grupo=grupos is not None, pregunta=pregunta, firma=firma)
 
 
 @router.get("/caminata/nueva")
@@ -94,6 +94,9 @@ def guardar(request: Request, form=Depends(formulario), usuario=Depends(actual),
     datos, errores = validar(campos, hoy)
     if errores:
         return _pantalla(request, db, usuario, hoy, campos, errores, status=400)
+    pregunta = manual.sospechosa(datos)
+    if pregunta and campos.get("confirmar") != manual.firma_confirmacion(datos):   # «¿Seguro?»: once, tied to these exact values
+        return _pantalla(request, db, usuario, hoy, campos, pregunta=pregunta, firma=manual.firma_confirmacion(datos))
     fila = ActividadManual(usuario_id=usuario.id, **datos)
     db.add(fila)
     db.commit()

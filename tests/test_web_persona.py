@@ -164,7 +164,7 @@ def _tarjeta(web_ctx, monkeypatch, *, act_on=True, plan_on=True, sesiones=None):
     data = {"generado": (ini + timedelta(days=2)).isoformat(), "semana_hoy_idx": 0, "plan": {"eventos": []},
             "semanas_hoy": [{"estado": "actual", "inicio": ini.isoformat(), "n": 3, "stats": {"minutos": 30.0, "km": 4},
                              "plan": {"total": 3, "hechas": 1, "plan_min": 95}, "sesiones": ses, "dias": dias}]}
-    monkeypatch.setattr(grupos_resumen.calculo, "calcular_base", lambda db, u: data)
+    monkeypatch.setattr(grupos_resumen.calculo, "calcular_base", lambda db, u, *a: data)
     with web_ctx.sesiones() as db:
         u = db.get(Usuario, ua)
         u.compartir_actividades, u.compartir_plan = act_on, plan_on

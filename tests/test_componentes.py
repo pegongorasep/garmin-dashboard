@@ -442,3 +442,34 @@ console.log(JSON.stringify({ sobre_globito, su_liga, mismo_dibujo, afuera }));
     assert r["su_liga"] == [0, 0]   # su «Verla en grande ›» sí navega y no lo cierra a la fuerza
     assert r["mismo_dibujo"] == [1, 1]   # tocar otra parte del dibujo: solo lo cierra
     assert r["afuera"] == [0, 1]   # tocar fuera de la tarjeta: lo cierra sin frenar la liga
+
+
+def test_tanda2_layout_rules_long_route_strip_bottom_bars_and_faces():
+    """L: the trip card's column never grows past the card; O: the page's bottom padding is the measured height of the fixed bars;
+    Q: the tile's faces sit side by side (initials stay readable); N: the «+ Registrar» pill is only drawn with training (one primary action)."""
+    assert re.search(r"\.viaje-ruta\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)", CSS)
+    assert re.search(r"body\.con-selector\s*\{[^}]*padding-bottom:\s*calc\(var\(--barra-inferior\)", CSS)
+    assert re.search(r"\.sg-cara \+ \.sg-cara\s*\{\s*margin-left:\s*var\(--space-4\)", CSS)
+    viajes = (ROOT / "site" / "vista_viajes.js").read_text()
+    assert 'const reg = hayEntreno() ? (ui().primer_inicio || {}).registrar : null' in viajes
+    assert '--barra-inferior' in viajes and "medirBarraInferior();" in viajes
+    nav = (ROOT / "site" / "componentes_nav.js").read_text()
+    assert "quienes.slice(0, 2)" in nav
+
+
+def test_route_picker_is_a_wrapping_grid_not_a_sideways_strip():
+    """R: every route is in view at once (two columns), nothing scrolls sideways, so a tap on a route always selects it."""
+    viaje = (ROOT / "site" / "viaje.css").read_text()
+    row = re.search(r"\.v-fila-rutas\s*\{([^}]*)\}", viaje).group(1)
+    assert "display: grid" in row and "repeat(2, minmax(0, 1fr))" in row and "overflow-x" not in row
+    assert "flex: 0 0 8.75rem" not in viaje
+
+
+def test_own_labels_are_not_third_person_and_the_own_message_sheet_is_named_by_what_it_does():
+    """T: «Ver tu perfil» (not «Ver el perfil de Tú»); the sheet of one's own message is «Tu mensaje» with «Borrar mi mensaje»."""
+    grupo = (ROOT / "site" / "vista_grupo.js").read_text()
+    chat = (ROOT / "site" / "vista_chat.js").read_text()
+    assert 'it.mia ? T("sitio.gr.corr_ver_mio") : T("sitio.gr.corr_ver"' in grupo
+    assert 'T(m.yo ? "sitio.chat.borrar_mio" : "sitio.chat.borrar")' in chat and 'T(m.yo ? "sitio.chat.menu_mio" : "sitio.chat.reaccionar")' in chat
+    es = (ROOT / "i18n" / "es.yaml").read_text()
+    assert 'sitio.gr.corr_ver_mio: "Ver tu perfil"' in es and 'sitio.chat.borrar_mio: "Borrar mi mensaje"' in es

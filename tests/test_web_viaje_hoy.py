@@ -64,7 +64,7 @@ def test_empezar_quita_la_invitacion_y_en_camino_y_llegaste(web_ctx):
     fija = {"ruta_id": "progreso", "ruta": "Progreso", "sentido": "ida", "total": 35, "lugares": lugares, "foto": None, "reloj": False, "zona": "yucatan"}
     v0 = viaje(cl)
     mias = v0.pop("lugares")
-    assert v0 == {"estado": "en_camino", **{k: x for k, x in fija.items() if k != "lugares"}, "km": 0.0, "pct": 0.0, "falta": {"lugar": "Dzibilchaltún", "km": 17.0, "dibujo": "templo"}}
+    assert v0 == {"estado": "en_camino", **{k: x for k, x in fija.items() if k != "lugares"}, "km": 0.0, "pct": 0.0, "falta": {"lugar": "Dzibilchaltún", "km": 17.0, "dibujo": "templo"}, "desde_hoy": True}
     assert [(x["nombre"], x["km"], x["dibujo"]) for x in mias] == [(x["nombre"], x["km"], x["dibujo"]) for x in lugares]
     assert set(mias[0]) == {"nombre", "km", "dibujo"} and mias[1]["nota"] == "Llegas en 17 km" and mias[2]["nota"] == "Llegas en 35 km" and "dato" in mias[1]
     garmin(web_ctx, uid, "b", "2026-11-26", 10)
@@ -225,3 +225,14 @@ def test_tu_semana_sin_ruta_activa_no_dice_rumbo_a(web_ctx):
     d = cl.get("/data.json").json()
     assert d["ui"]["viaje"]["estado"] == "llego"
     assert d["hoy"]["tu_semana"]["km"] == 36.0 and "viaje" not in d["hoy"]["tu_semana"]
+
+
+def test_first_card_of_a_new_trip_says_it_counts_from_today(web_ctx):
+    """AB: a new personal trip starts at 0 and ignores earlier km; the first card says so (`desde_hoy`), and only until km are added."""
+    uid, cl = listo(web_ctx)
+    garmin(web_ctx, uid, "antes", "2026-11-20", 6.2)   # earlier run: not counted
+    empezar(cl)
+    v = viaje(cl)
+    assert v["km"] == 0.0 and v["desde_hoy"] is True
+    garmin(web_ctx, uid, "b", "2026-11-26", 3)
+    assert "desde_hoy" not in viaje(cl)

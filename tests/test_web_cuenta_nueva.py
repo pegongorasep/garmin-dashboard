@@ -394,3 +394,23 @@ def test_app_google_nuevo_responde_estado_nuevo(web_ctx):
                       "email_verified": True, "nonce": n}, LLAVE, algorithm="RS256", headers={"kid": "k1"})
     r = cl.post("/api/app/google", content=json.dumps({"id_token": tok, "nonce": n, "nuevo_ok": True}), headers=UA)
     assert r.json()["estado"] == "nuevo" and n_usuarios(web_ctx, "g@x.com") == 0
+
+
+def test_group_invitation_survives_sign_up_and_first_start(web_ctx):
+    """B: a signed-out visitor opens a group link, signs up, finishes the profile and lands on that group's join screen."""
+    from tests.ayudas import crear, liga, sesion_grupos
+    a = sesion_grupos(web_ctx, "dueno@x.com")
+    token = liga(a, crear(a))
+    cl = web_ctx.cliente()
+    r = cl.get(f"/grupos/unirse/{token}")
+    assert r.status_code == 303 and r.headers["location"] == "/entrar"   # no 401 in the console for a visitor
+    url = con_correo(web_ctx, cl, "invitado@x.com")
+    r = responder(cl, url, "crear")
+    assert r.status_code == 303 and r.headers["location"] == "/"   # first-start steps still come first
+    r = cl.get("/")
+    assert r.status_code == 303 and r.headers["location"] == "/perfil"
+    r = cl.post("/perfil", data={"csrf": csrf_de(cl.get("/perfil").text), "nombre": "Beto", "apellido": "Paz", "acepto": "on"})
+    assert r.status_code == 303 and r.headers["location"] == "/instalar?siguiente=/"
+    r = cl.get("/")
+    assert r.status_code == 303 and r.headers["location"] == f"/grupos/unirse/{token}", r.headers.get("location")
+    assert "Los Fieras" in cl.get(f"/grupos/unirse/{token}").text

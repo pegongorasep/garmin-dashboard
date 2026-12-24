@@ -203,7 +203,7 @@
 </table></div>
 {% else %}<p>{{ t("admin.formatos_vacio") }}</p>{% endif %}
 {% endcall %}
-<script src="{{ '/estaticos/confirmar.js'|est }}"></script>
+<script src="{{ '/estaticos/confirmar.js'|est }}" data-si="{{ t('comun.confirmar_si') }}" data-no="{{ t('comun.cancelar') }}" data-titulo="{{ t('comun.confirmar_titulo') }}"></script>
 <script src="{{ '/estaticos/copiar_liga.js'|est }}"></script>
 <script src="{{ '/estaticos/admin_sync.js'|est }}"></script>
 {% endblock %}

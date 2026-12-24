@@ -407,7 +407,7 @@ def para_hoy(db: Session, usuario: Usuario, hoy: date, saltados: set, con_activi
     """Lo que Hoy sabe de Tu viaje (`ui.viaje`), barato: 1 consulta sin viaje; con viaje en camino, 7 (viaje, tramos, los km de Garmin y
     a mano, la foto, el reloj y lo que lleva puesto; ya terminado, 5) mientras no haya un lugar nuevo que anotar.
     En el regreso, `ruta` es el lugar al que se regresa y `lugares` van del destino al inicio.
-    Lista blanca exacta y sin fechas: invitar {estado, ocultar} | en_camino {estado, pct, falta: {lugar, km}, y lo de `_tarjeta`, paso? {cosa, nombre, dato}, zona, viste?, km_antes? (los km antes de lo último que se sumó)} |
+    Lista blanca exacta y sin fechas: invitar {estado, ocultar} | en_camino {estado, pct, falta: {lugar, km}, y lo de `_tarjeta`, paso? {cosa, nombre, dato}, zona, viste?, desde_hoy? (True en la primera tarjeta de un viaje nuevo: sin km, empezó hoy), km_antes? (los km antes de lo último que se sumó)} |
     llego {estado, y lo de `_tarjeta` con km = total, zona, viste?}.
     Tras abandonar la ruta (viaje sin ruta) no hay nada que mostrar: None.
     `invitar` solo con actividades y si no dijo «Ahora no» (`saltados` = sus `avisos_ocultos` ya leídos). Si algo truena, None y se
@@ -448,7 +448,8 @@ def para_hoy(db: Session, usuario: Usuario, hoy: date, saltados: set, con_activi
             marcar_nuevos(db, usuario.id, hoy, pendientes)
         if (premio := premios.globito(db, usuario.id, hoy, idioma)) is not None:   # dances B7: a new prize takes the place of the «new thing» globito
             tarjeta["paso"] = premio
-        return {"estado": "en_camino", **tarjeta, **({} if antes is None else {"km_antes": antes})}
+        desde_hoy = ult.desde == hoy and km_tramo <= 0.0   # the first card of a new trip: nothing earlier counts
+        return {"estado": "en_camino", **tarjeta, **({} if antes is None else {"km_antes": antes}), **({"desde_hoy": True} if desde_hoy else {})}
     except Exception:   # noqa: BLE001 - Hoy no depende del viaje
         log.exception("ui.viaje de usuario %s", usuario.id)
         db.rollback()

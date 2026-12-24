@@ -1655,3 +1655,29 @@ const scroll = (y) => { window.scrollY = y; [...ventana.scroll].forEach((f) => f
 console.log(JSON.stringify([scroll(1), scroll(0), scroll(40)]));
 """)
     assert r == [0, 0, 1]
+
+
+@con_node
+def test_hoy_no_bubble_while_a_celebration_card_is_up_and_the_thing_counts_as_seen():
+    r = _tarjeta_hoy(SIN_MONITOS + """
+globalThis.CELEBRA_HOY = { hayTarjeta: () => true };
+guardado["viaje-hoy-7-g4-progreso"] = "23";
+const el = tarjetaSin();
+VIAJE_HOY.pintar(el, sinMonitos(23), 7); ve(1); avanza(20000);
+console.log(JSON.stringify({ globos: globos(el).length, cosa: guardado["viaje-cosa-7-gorro"] }));
+""")
+    assert r == {"globos": 0, "cosa": "1"}   # no second notice, and it does not come back after the card is closed
+
+
+@con_node
+def test_hoy_once_arrived_no_faltan_of_an_intermediate_place():
+    """I: an arrived card never says «Faltan N km para <lugar>», even if the place list has a stop past the total (stale or rescaled data)."""
+    r = _tarjeta_hoy("""
+guardado["viaje-hoy-7-progreso"] = "20";
+const el = tarjeta(), dice = () => el.partes[".vr-falta"].textContent;
+const v = { ...viaje(35), estado: "llego", lugares: [...viaje(35).lugares, { nombre: "Hoctún", km: 36.7, dibujo: "pueblo" }] };
+VIAJE_HOY.pintar(el, v, 7);
+ve(1); avanza(12000, dice);
+console.log(JSON.stringify({ vistos: [...vistos], fin: dice() }));
+""")
+    assert not any("Hoctún" in x for x in r["vistos"]) and "Hoctún" not in r["fin"]

@@ -187,9 +187,10 @@ const VIAJE = (() => {
       const barra = barraNodo(x.vista.pct, nombreDe(x));
       const etq = h("p", { class: "v-version" }, x.vista.version || "");
       const sec = h("p", { class: "v-sec" }, x.vista.linea);
-      refs.push({ num, barra, etq, sec });
+      const mini = h("p", { class: "v-mini" }, x.vista.mini);
+      refs.push({ num, barra, etq, sec, mini });
       return h("div", { class: "v-panel", "data-ruta": x.id },
-        num, barra, o.leyenda ? o.leyenda(x) : null, etq, sec, h("p", { class: "v-mini" }, x.vista.mini));
+        num, barra, o.leyenda ? o.leyenda(x) : null, etq, sec, mini);
     });
     // the selector swaps the km and the lines Python wrote for the other version
     function ponerVersion() {
@@ -201,6 +202,7 @@ const VIAJE = (() => {
         nodes.barra.firstChild.style.width = (alt ? alt.pct : own.pct) + "%";
         nodes.etq.textContent = alt ? alt.etiqueta : own.version || "";
         nodes.sec.textContent = alt ? alt.linea : own.linea;
+        nodes.mini.textContent = alt ? alt.mini : own.mini;
       });
       chicos.forEach((c, j) => { c.textContent = T("sitio.viaje.km_ruta", { km: kmDe(d.rutas[j]) }); });
     }

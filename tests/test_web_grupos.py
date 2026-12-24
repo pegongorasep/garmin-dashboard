@@ -1,5 +1,7 @@
 """G2: grupos (crear, unirse, salir, quitar, pausar) y foto para quienes comparten grupo."""
 import re
+
+import pytest
 from datetime import datetime
 
 from web import perfil
@@ -36,7 +38,7 @@ def test_unirse_requiere_sesion_y_liga_valida(web_ctx):
     gid = crear(a)
     tk = liga(a, gid)
     anon = web_ctx.cliente()
-    assert anon.get(f"/grupos/unirse/{tk}").status_code == 401
+    assert anon.get(f"/grupos/unirse/{tk}").headers["location"] == "/entrar"
     assert anon.get("/grupos").headers["location"] == "/entrar"
     b = sesion(web_ctx, "b@x.com")
     assert b.get("/grupos/unirse/malo").status_code == 404
@@ -159,7 +161,7 @@ def test_tarjeta_con_plan_solo_campos_permitidos(web_ctx, monkeypatch):
             "plan": {"eventos": [{"tipo": "carrera", "desde": "2027-01-10", "nombre": "10K"}]},
             "semanas_hoy": [{"estado": "actual", "n": 5, "plan": {"total": 3, "hechas": 2},
                              "dias": [{"fecha": f"2026-11-{23 + i}", "corrida": {"minutos": 30} if i in (1, 3) else None} for i in range(7)]}]}
-    monkeypatch.setattr(grupos_resumen.calculo, "calcular_base", lambda db, u: data)
+    monkeypatch.setattr(grupos_resumen.calculo, "calcular_base", lambda db, u, *a: data)
     with web_ctx.sesiones() as db:
         from web.modelos import Ajustes, Plan
         u = db.query(Usuario).filter_by(correo="a@x.com").one()
@@ -180,7 +182,7 @@ def test_tarjeta_sin_plan_usa_semana_libre(web_ctx, monkeypatch):
     gid = crear(a)
     sl = {"actividades": 3, "minutos": 95.4, "racha_semanas": 4, "km": 9, "nombre": "Ruta secreta",
           "dias": [{"actividades": [{"nombre": "Correr", "minutos": 30}] if i in (0, 2, 3) else [], "futuro": i > 3} for i in range(7)]}
-    monkeypatch.setattr(grupos_resumen.calculo, "calcular_base", lambda db, u: {"semana_libre": sl})
+    monkeypatch.setattr(grupos_resumen.calculo, "calcular_base", lambda db, u, *a: {"semana_libre": sl})
     with web_ctx.sesiones() as db:
         u = db.query(Usuario).filter_by(correo="a@x.com").one()
         u.sin_plan = True
@@ -243,7 +245,7 @@ def test_tarjeta_nuevos_campos_racha_record_carrera(web_ctx, monkeypatch):
             "racha": {"semanas": 2, "modo": "plan"},
             "progreso": {"corridas": [{"fecha": "2026-11-05", "km": 5.0}, {"fecha": "2026-11-24", "km": 7.0}]},
             "semanas_hoy": [sem("pasada", 1, 1), sem("pasada", 2, 3), sem("pasada", 3, 2), sem("actual", 4, 3, inicio="2026-11-23")]}
-    monkeypatch.setattr(grupos_resumen.calculo, "calcular_base", lambda db, u: data)
+    monkeypatch.setattr(grupos_resumen.calculo, "calcular_base", lambda db, u, *a: data)
     with web_ctx.sesiones() as db:
         from web.modelos import Ajustes, Plan
         u = db.query(Usuario).filter_by(correo="a@x.com").one()
@@ -414,10 +416,12 @@ def test_invitar_es_un_boton_que_copia_la_liga(web_ctx):
     a = sesion(web_ctx, "a@x.com")
     gid = crear(a)
     antes = a.get(f"/grupos/{gid}").text
-    assert 'data-copiar-liga="grupo-liga"' in antes and "Copiar invitación" in antes and "data-liga" not in antes
+    assert 'data-copiar-liga="grupo-liga"' in antes and "Crear invitación" in antes and "data-liga" not in antes
     t = post(a, f"/grupos/{gid}/invitar").text
-    assert re.search(r'<code data-liga hidden>[^<]*/grupos/unirse/[\w-]+</code>', t)   # no se ve: la copia el botón
+    assert re.search(r'<code data-liga class="liga-sel">[^<]*/grupos/unirse/[\w-]+</code>', t)   # V: the link is on the page, selectable (not hidden)
     assert "data-copiar" in t and "/estaticos/copiar_liga.js" in t
+    assert 'data-compartir="Compartir invitación"' in t and 'data-original="Copiar invitación"' in t   # share when the phone can, copy if not
+    assert t.count("Crear invitación") == 0 and "Crear otra invitación" in t
 
 
 def test_semana_monitos_orden_lineas_y_privacidad(web_ctx):
@@ -437,7 +441,7 @@ def test_semana_monitos_orden_lineas_y_privacidad(web_ctx):
     r = gr.semana_monitos(miembros, tarjetas, "es", nombres)
     assert [uid for uid, _ in sorted(r.items(), key=lambda x: x[1]["orden"])] == [1, 2, 3, 4, 5, 6]   # km, sesiones, nombre
     assert r[1] == {"km": "14.2 km", "ses": "4 sesiones", "orden": 0} and r[2]["ses"] == "1 sesión" and r[3] == {"km": "", "ses": "1 sesión", "orden": 2}
-    assert r[5]["km"] == "Aún nada esta semana" and r[5]["ses"] == "" and r[6]["km"] == "En pausa"
+    assert r[5]["km"] == "Aún nada" and r[5]["ses"] == "" and r[6]["km"] == "En pausa"
     assert r[4]["km"] == "" and r[4]["ses"] == ""   # no comparte actividades: sin números
 
 
@@ -504,3 +508,47 @@ def test_plural_keys_exist_in_both_languages_for_group_counts():
         for idioma in ("es", "en"):
             uno, varios = (i18n.t(f"{clave}_{x}", idioma, n=n, min=5) for x, n in (("1", 1), ("n", 3)))
             assert "{" not in uno + varios and uno != varios
+
+
+def test_free_week_card_counts_logged_walks(web_ctx):
+    """C: the group page reads the app clock (the simulation and the tests move it), so the walks of «this week» are counted."""
+    from ayudas import listo
+    uid, cl = listo(web_ctx, con_plan=False)
+    gid = crear(cl)
+    for dia, km, minutos in (("hoy", "3.2", "40"), ("ayer", "2", "30")):
+        assert cl.post("/caminata/nueva", data={"csrf": csrf_de(cl.get("/caminata/nueva").text), "dia": dia, "km": km, "h": "",
+                                                "min": minutos}).status_code in (200, 303)
+    with web_ctx.sesiones() as db:
+        db.get(Usuario, uid).sin_plan = True
+        db.commit()
+    assert "2 actividades · 70 min esta semana" in cl.get(f"/grupos/{gid}").text
+
+
+def test_card_with_plan_starting_next_monday_is_not_sin_plan(web_ctx):
+    from dashboard.ajustes import normalizar_config
+    """D: a confirmed plan that starts next Monday says so, not «Sin plan todavía»."""
+    from ayudas import listo
+    uid, cl = listo(web_ctx)
+    gid = crear(cl)
+    with web_ctx.sesiones() as db:
+        import copy
+        import planes_v6
+        from ayudas import CONFIG
+        from web.modelos import Ajustes, Plan
+        cfg = copy.deepcopy(CONFIG)
+        cfg["corrida"]["inicio"] = "2026-11-30"
+        db.get(Ajustes, uid).config = cfg
+        db.get(Plan, uid).plan = planes_v6.generar(normalizar_config(cfg))
+        db.commit()
+    assert "Su plan empieza el 2026-11-30" in cl.get(f"/grupos/{gid}").text and "Sin plan todavía" not in cl.get(f"/grupos/{gid}").text
+
+
+def test_joining_a_group_writes_one_system_line_in_its_chat(web_ctx):
+    """AA: exactly one «<name> entró al grupo» line (`chat.linea_de_membresia`); joining twice or reloading writes no second one."""
+    a, b = sesion(web_ctx, "a@x.com"), sesion(web_ctx, "b@x.com")
+    gid = crear(a)
+    tk = liga(a, gid)
+    assert post(b, f"/grupos/unirse/{tk}").headers["location"] == f"/grupos/{gid}"
+    post(b, f"/grupos/unirse/{tk}")   # already a member: nothing more
+    lineas = [m["texto"] for m in a.get(f"/api/grupos/{gid}/chat").json()["mensajes"] if m["tipo"] == "auto"]
+    assert len(lineas) == 1 and lineas[0].endswith("entró al grupo") and len(lineas[0]) > len("entró al grupo")

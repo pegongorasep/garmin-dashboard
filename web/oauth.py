@@ -26,12 +26,13 @@ DIAS_REFRESH = 30
 MAX_URIS = 10
 COOKIE_VOLVER = "oauth_volver"
 ENTRADA = "/oauth/autorizar"
+LIGA_GRUPO = re.compile(r"/grupos/unirse/[\w-]{8,120}")   # a group invitation a signed-out visitor opened: kept through sign-up
 LIGA_DISENO = re.compile(r"/diseno\?abre=[a-z-]{1,80}")   # la liga que se comparte del sistema de diseño
 
 
 def volver_seguro(valor: str) -> str:
     """Adónde se regresa al entrar: solo la pantalla de consentimiento o la liga del sistema de diseño; si no, al inicio (sin redirección abierta)."""
-    if LIGA_DISENO.fullmatch(valor):
+    if LIGA_DISENO.fullmatch(valor) or LIGA_GRUPO.fullmatch(valor):
         return valor
     if valor.startswith(ENTRADA + "?") and "\\" not in valor and "\r" not in valor and "\n" not in valor:
         return valor

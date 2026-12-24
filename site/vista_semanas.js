@@ -32,6 +32,7 @@ function selectorSemana(d) {
   const hoyIdx = d.semana_hoy_idx ?? 0;
   return h("div", { class: "selector ancha" },
     DS.selectorSemana({ texto: etiquetaSelector(d, s), sinAnterior: semIdx <= 0, sinSiguiente: semIdx >= sems.length - 1, onAnterior: mover(-1), onSiguiente: mover(1) }),
+    s.antes_plan ? h("p", { class: "nota" }, T("sitio.sel.antes_x")) : null,   // what the week before the plan is for, in one line
     semIdx !== hoyIdx ? DS.boton(T("sitio.sel.volver"), { variante: "texto", chico: true, onclick: () => { semIdx = hoyIdx; pintarSemana(d); } }) : null);
 }
 
@@ -155,7 +156,11 @@ function detalleActividad(dt, a) {
 
 /** Una actividad del día: tipo, minutos, km y FC prom.; en corridas, la sesión del plan y si se hizo. Al tocarla se abre su detalle. */
 function filaActividad(a) {
+  const detalle = a.detalle || {};
+  // the average pace, without opening the day
+  const conRitmo = a.cat === "run" && detalle.ritmo_s != null && detalle.ritmo_unidad === "km";
   const datos = [T("sitio.min_n", { n: fmt(a.minutos, 0) }), a.km != null ? T("sitio.km_n", { n: fmt(U.dist(a.km)) }) : null,
+    conRitmo ? `${mmss(U.pace(detalle.ritmo_s))} ${U.paceLabel()}` : null,
     a.fc_prom != null ? `${fmt(a.fc_prom, 0)} ${T("sitio.lpm")}` : null,
     a.manual && a.rpe != null ? T("sitio.dia.esfuerzo_n", { v: fmt(a.rpe, 0) }) : null].filter(Boolean).join(" · ");
   const ses = a.sesion ? `${a.sesion.nombre} · ${["hecha", "incompleta", "extra", "no_hecha", "pendiente"].includes(a.sesion.estado) ? T(`sitio.dia.${a.sesion.estado}`) : a.sesion.estado}` : null;

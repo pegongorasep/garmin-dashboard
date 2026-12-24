@@ -5,7 +5,7 @@ Aquí NO se muestran datos de entrenamiento: G3 agrega las tarjetas de avance, q
 """
 import logging
 import threading
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 
 import sqlalchemy as sa
 from fastapi import APIRouter, Depends, Request
@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 from dashboard.fechas import lunes
 from dashboard.viaje import peloton
 
-from . import auth, fotos_chat, grupos_resumen, invitaciones_persona, permisos, viaje_km
+from . import auth, oauth, fotos_chat, grupos_resumen, invitaciones_persona, permisos, viaje_km
 from .deps import actual, formulario, get_db, render, settings as get_settings
 from .moderation.hidden import hidden_for
 from .modelos import ChatLeido, ChatMensaje, ChatReaccion, Grupo, InvitacionGrupo, MiembroGrupo, Comentario, ReaccionActividad, Usuario, ahora
@@ -199,10 +199,15 @@ def caras_de(db: Session, yo: int, miembros: dict[int, list[tuple[MiembroGrupo, 
 router = APIRouter()
 
 
+def _ahora_utc(request) -> datetime:
+    """The app clock as naive UTC (what `calculo` takes): the same moment `/data.json` of each member is computed at."""
+    return request.app.state.reloj().astimezone(timezone.utc).replace(tzinfo=None)
+
+
 def pagina(request, usuario, db, grupo, settings, status=200, liga=None, error=None):
     miembros = miembros_de(db, grupo.id)
     yo = next((m for m, u in miembros if u.id == usuario.id), None)
-    res = grupos_resumen.resumen(db, miembros)
+    res = grupos_resumen.resumen(db, miembros, _ahora_utc(request))
     fotos = con_foto(db, [u.id for _, u in miembros])
     return render(request, "grupo.html", status=status, atleta=usuario, pref="", grupo=grupo, miembros=miembros,
                   yo=yo, fotos=fotos, por_id={u.id: u for _, u in miembros}, tarjetas=res["tarjetas"], total=res["total"], insignias=res["insignias"], novedades=res["novedades"], liga=(f"{settings.base_url.rstrip('/')}/grupos/unirse/{liga}" if liga else None),
@@ -291,7 +296,7 @@ def api_grupo(gid: int, request: Request, usuario=Depends(actual), db: Session =
     miembros = miembros_de(db, gid)
     db.info["memo_base"] = {}   # las tarjetas y las corridas leen el data.json base de cada miembro: una sola consulta de caché por persona
     try:
-        res = grupos_resumen.resumen(db, miembros)
+        res = grupos_resumen.resumen(db, miembros, _ahora_utc(request))
         from . import feed   # import tardío: feed usa este módulo
         f = feed.feed(db, usuario, settings.secret_key, por_pagina=CORRIDAS_GRUPO, solo="run_walk", grupo=gid)
     finally:
@@ -368,23 +373,42 @@ def unir(request: Request, db: Session, usuario: Usuario, grupo: Grupo) -> str |
         chat.linea_de_membresia(db, grupo.id, usuario.id, "entro")
         _viaje().entra(db, grupo.id, usuario.id, _viaje().hoy_de(request, db, usuario), request.app.state.reloj)
         db.commit()
+    _avisar_entrada(request, db, usuario, grupo)
     return None
+
+
+def _avisar_entrada(request: Request, db: Session, usuario: Usuario, grupo: Grupo) -> None:
+    """The group push the others receive when someone joins (the chat line is `chat.linea_de_membresia`, written in `unir`).
+    Best effort: joining never fails because of it."""
+    try:
+        from . import avisos   # late: avisos imports this module
+        avisos.entrada_grupo(db, request.app.state.settings, usuario, grupo, request.app.state.mandar_push)
+    except Exception as e:   # noqa: BLE001
+        log.warning("grupos: aviso de entrada (%s)", type(e).__name__)
 
 
 @router.get("/grupos/unirse/{token}")
 def unirse_get(token: str, request: Request, usuario=Depends(actual), db: Session = Depends(get_db)):
-    if usuario is None:
-        return render(request, "grupo_unirse.html", status=401, atleta=None, pref="", estado="sin_sesion", grupo=None, token=token)
+    if usuario is None:   # remember the link: it survives sign-up and the first-start steps (web/oauth.py `LIGA_GRUPO`)
+        resp = RedirectResponse("/entrar", 303)
+        ruta = f"/grupos/unirse/{token}"
+        if oauth.LIGA_GRUPO.fullmatch(ruta):
+            resp.set_cookie(oauth.COOKIE_VOLVER, ruta, max_age=1800, httponly=True, secure=request.app.state.settings.cookie_segura,
+                            samesite="lax", path="/")
+        return resp
     inv = liga_vigente(db, token)
     if inv is None:
         return render(request, "grupo_unirse.html", status=404, atleta=usuario, pref="", estado="invalida", grupo=None, token=token)
     grupo = db.get(Grupo, inv.grupo_id)
     if permisos.es_miembro(db, usuario, grupo.id):
-        return RedirectResponse(f"/grupos/{grupo.id}", 303)
+        resp = RedirectResponse(f"/grupos/{grupo.id}", 303)
+        resp.delete_cookie(oauth.COOKIE_VOLVER, path="/")
+        return resp
     if _cerrado_a(db, usuario, grupo):
         return render(request, "grupo_unirse.html", status=404, atleta=usuario, pref="", estado="invalida", grupo=None, token=token)
-    estado = "ok"
-    return render(request, "grupo_unirse.html", atleta=usuario, pref="", estado=estado, grupo=grupo, token=token)
+    resp = render(request, "grupo_unirse.html", atleta=usuario, pref="", estado="ok", grupo=grupo, token=token)
+    resp.delete_cookie(oauth.COOKIE_VOLVER, path="/")
+    return resp
 
 
 @router.post("/grupos/unirse/{token}")

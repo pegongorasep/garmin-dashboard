@@ -36,6 +36,17 @@
   };
 
   const luego = () => { clearTimeout(espera); espera = setTimeout(pedir, 250); };
-  form.addEventListener("input", luego);
+
+  // Max and resting HR live in two forms (the top «pulso» form and the method panels below): one value, kept equal while typing.
+  const copias = { fc_max: ["fc_max", "fc_max_m"], fc_reposo: ["fc_reposo"] };
+  const sincronizar = (origen) => {
+    const nombre = origen.name === "fc_max_m" ? "fc_max" : origen.name;
+    (copias[nombre] || []).forEach((destino) => {
+      document.querySelectorAll(`input[name="${destino}"]`).forEach((i) => { if (i !== origen) i.value = origen.value; });
+    });
+  };
+  const arriba = document.getElementById("fc-form");
+  if (arriba) arriba.addEventListener("input", (e) => { sincronizar(e.target); luego(); });
+  form.addEventListener("input", (e) => { sincronizar(e.target); luego(); });
   form.addEventListener("change", luego);
 })();

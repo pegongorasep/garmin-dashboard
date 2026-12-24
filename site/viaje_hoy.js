@@ -134,7 +134,8 @@ const VIAJE_HOY = (() => {
       // never in a counting «faltan» or «x de y km» that would contradict the headline
       const estatico = !!v.titular;
       titulo.textContent = quieto || estatico ? finales[0] : tituloDe(v, llego);
-      const sigue = v.lugares.find((s) => s.km > k);
+      const arrived = llego || v.estado === "llego";
+      const sigue = arrived ? null : v.lugares.find((s) => s.km > k);   // once arrived there is no «faltan» of any place
       falta.textContent = estatico ? finales[1]
         : letrero || (quieto ? finales[1] : sigue ? T("sitio.viaje.hoy_falta", { n: num(sigue.km - k), lugar: sigue.nombre }) : "");
       kms.textContent = quieto || estatico ? finales[2] : T("sitio.viaje.hoy_km", { km: num(k), total: fmt(v.total, 0) });
@@ -214,6 +215,11 @@ const VIAJE_HOY = (() => {
     function globito(repetir, alCerrar) {
       if (!hayPaso || !el.isConnected) return false;
       if (!repetir && !fija && (!llavePaso || leer(llavePaso) !== null)) return false;   // visto (o el teléfono no deja recordarlo)
+      const tarjetaArriba = typeof CELEBRA_HOY !== "undefined" && CELEBRA_HOY.hayTarjeta();
+      if (!repetir && !fija && tarjetaArriba) {   // the celebration card says the same: no second notice
+        guardar(llavePaso, 1);
+        return false;
+      }
       const caja = el.querySelector(".vr-dib"), xk = dg.x(v.km), W = dg.ancho();
       if (!caja || xk === null || !W) return false;
       caja.querySelectorAll(".vr-globo").forEach((x) => x.remove());

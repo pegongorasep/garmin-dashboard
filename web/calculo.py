@@ -440,7 +440,7 @@ def calcular_base(db: Session, usuario: Usuario, ahora_utc: datetime | None = No
     Si quien llama puso `db.info["memo_base"] = {}` (una petición que lee lo mismo de cada persona dos veces, como la página del grupo),
     la segunda lectura sale de ahí sin consultar la caché otra vez."""
     memo = db.info.get("memo_base")
-    clave = (usuario.id, ahora_utc, idioma)
+    clave = (usuario.id, idioma)   # one request, one clock: callers that pass the app clock and callers that pass None share the read
     if memo is not None and clave in memo:
         return memo[clave]
     base = _calcular_cacheado(db, usuario, ahora_utc, idioma)

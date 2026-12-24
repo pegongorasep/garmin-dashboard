@@ -52,8 +52,17 @@ function renderAyuda(d) {
     (b.lista || []).length
       ? h("ul", { class: "reglas" }, b.lista.map((i) => h("li", {}, i.t ? h("strong", {}, `${i.t}: `) : null, i.x)))
       : null);
+  // first the trips and walks (for everyone), then the training blocks Python built, each under its own heading
+  const viajes = [
+    tarjeta({ titulo: T("sitio.ay.v1_t"), parrafos: [T("sitio.ay.v1_x")] }),
+    tarjeta({ titulo: T("sitio.ay.v2_t"), parrafos: [T("sitio.ay.v2_x")] }),
+    tarjeta({ titulo: T("sitio.ay.v3_t"), parrafos: [T("sitio.ay.v3_x")] }),
+    tarjeta({ titulo: T("sitio.ay.v4_t"), parrafos: [T("sitio.ay.v4_x")] }),
+    tarjeta({ titulo: T("sitio.ay.v5_t"), parrafos: [T("sitio.ay.v5_x")] }),
+  ];
+  const entreno = bloques.length ? [h("h3", { class: "titular ancha" }, T("sitio.ay.entreno_t")), ...bloques.map(tarjeta)] : [];
   $("vista-ayuda").replaceChildren(volver, h("h2", { class: "titular ancha" }, T("sitio.ay.titulo")),
-    ...(bloques.length ? bloques.map(tarjeta) : [DS.estadoVacio({ icono: null, titulo: T("sitio.ay.sin") })]));
+    h("h3", { class: "titular ancha" }, T("sitio.ay.via_t")), ...viajes, ...entreno);
 }
 
 function tarjetaCarga(det) {

@@ -94,9 +94,11 @@ def armar(db: Session, usuario, hoy: date, viaje: dict | None, de_grupo: list[di
         ult = reciente(miembros.get(gid, []), desde) if estado == "en_camino" else NUNCA
         if gid in mensajes:
             ult = max(ult, mensajes[gid].date())
+        puede = rol == "admin" or estado != "en_camino"   # same rule as `viaje_grupo.puede_elegir`: any member while the group has no active route
         items.append((-activos.get(gid, 0), -ult.toordinal(), nombre.casefold(), {"tipo": "grupo", "grupo_id": gid, "estado": estado, "admin": rol == "admin",
+                                                                              "puede_elegir": puede,
                                                                               "linea": linea_grupo(estado, por_grupo.get(gid), idioma),
-                                                                              "titular": titular(estado, por_grupo.get(gid), idioma, unidades, False, rol == "admin")}))
+                                                                              "titular": titular(estado, por_grupo.get(gid), idioma, unidades, False, puede)}))
     # Tu viaje is always there (Pedro, 2026-12-20): with no trip in progress it is «sin_ruta» (start one), with or without groups
     ult = max((f for f, _ in km.get(yo, [])), default=NUNCA) if personal == "en_camino" else NUNCA
     estado_personal = personal or "sin_ruta"

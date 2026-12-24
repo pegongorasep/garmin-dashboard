@@ -3,16 +3,27 @@
 (function () {
   const liga = (de) => de.querySelector("[data-liga]").textContent.trim();
 
+  // «Compartir invitación» (the phone's share sheet) when the browser has it and the button asks for it; if not, «Copiar» → «Copiada ✓».
+  // The button shows ONE of those at a time.
+  const puedeCompartir = (b) => !!(b && b.dataset.compartir && typeof navigator.share === "function");
+
   function pintarBoton(caja, copiada) {
     const b = caja && caja.querySelector("[data-copiar]");
     if (!b) return;
     b.hidden = false;
     if (copiada) b.textContent = b.dataset.copiada;
+    else if (puedeCompartir(b)) b.textContent = b.dataset.compartir;
+    else if (b.dataset.original) b.textContent = b.dataset.original;
   }
   document.addEventListener("click", (e) => {
     const b = e.target.closest("[data-copiar]");
     const caja = b && b.closest("[data-caja]");
-    if (!caja || !navigator.clipboard) return;
+    if (!caja) return;
+    if (puedeCompartir(b)) {
+      navigator.share({ title: b.dataset.titulo || "", url: liga(caja) }).catch(() => {});   // closing the sheet is not an error
+      return;
+    }
+    if (!navigator.clipboard) return;
     navigator.clipboard.writeText(liga(caja)).then(() => pintarBoton(caja, true), () => {});
   });
 
@@ -21,6 +32,7 @@
   document.addEventListener("submit", (e) => {
     const f = e.target;
     if (!f.matches("form[data-copiar-liga]") || !window.ClipboardItem || !(navigator.clipboard && navigator.clipboard.write)) return;
+    if (f.hasAttribute("data-compartir") && typeof navigator.share === "function") return;   // the person shares with the button; nothing is copied behind their back
     const id = f.dataset.copiarLiga || "prueba-liga";
     if (!document.getElementById(id)) return;
     e.preventDefault();
@@ -47,6 +59,7 @@
   document.querySelectorAll("[data-caja]").forEach((caja) => {
     if (!caja.querySelector("[data-liga]")) return;
     pintarBoton(caja, false);
-    if (navigator.clipboard) navigator.clipboard.writeText(liga(caja)).then(() => pintarBoton(caja, true), () => {});
+    const b = caja.querySelector("[data-copiar]");
+    if (navigator.clipboard && !puedeCompartir(b)) navigator.clipboard.writeText(liga(caja)).then(() => pintarBoton(caja, true), () => {});
   });
 })();

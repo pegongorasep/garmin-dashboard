@@ -93,3 +93,12 @@ def test_menu_chico_es_un_componente_del_sistema_y_esta_en_diseno():
     regla = [r for r in css.splitlines() if r.startswith(".mchico {")][0]
     assert "position: fixed" in regla and "var(--surface)" in regla
     assert "DS.menuChico(" in (SITE / "catalogo.js").read_text(encoding="utf-8")
+
+
+def test_the_action_sits_on_the_tapped_row_and_the_row_keeps_its_height():
+    """S: «Ponértela» / «Quitártela» is drawn on the tapped row (it takes the status chip's place); «Sustituye a: X» is the row's third line."""
+    js = (SITE / "vista_monito.js").read_text()
+    css = (SITE / "styles.css").read_text()
+    assert 'fila.parentNode.append(boton)' in js and "x.mejora_de || x.sustituye" in js
+    assert re.search(r"\.mm-aqui\s*\{[^}]*position:\s*absolute", css)
+    assert re.search(r"\.mm-par\.con-accion \.mm-estado\s*\{\s*visibility:\s*hidden", css)

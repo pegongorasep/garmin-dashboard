@@ -286,9 +286,12 @@ def _terminar(request: Request, db, u: Usuario, p: RegistroPendiente, formas: bo
     elif formas:
         resp = RedirectResponse("/cuenta/formas", 303)
     else:
-        resp = RedirectResponse(oauth.destino_login(request.cookies.get(oauth.COOKIE_VOLVER, ""), onboarding.completo(db, u)), 303)
+        volver = request.cookies.get(oauth.COOKIE_VOLVER, "")
+        # a new account does the first-start steps first; the group invitation waits in the cookie until Inicio hands it back
+        resp = RedirectResponse("/" if oauth.LIGA_GRUPO.fullmatch(volver) else oauth.destino_login(volver, onboarding.completo(db, u)), 303)
     resp.delete_cookie(COOKIE, path="/")
-    resp.delete_cookie(oauth.COOKIE_VOLVER, path="/")
+    if not oauth.LIGA_GRUPO.fullmatch(request.cookies.get(oauth.COOKIE_VOLVER, "")):
+        resp.delete_cookie(oauth.COOKIE_VOLVER, path="/")
     return resp
 
 

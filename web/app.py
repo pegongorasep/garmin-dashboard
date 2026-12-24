@@ -24,7 +24,7 @@ from .config import WEB, Settings, desde_entorno
 from .db import crear_motor, crear_sesiones
 
 CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
-       "img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'")
+       "img-src 'self' data: blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'")
 
 
 def _idioma_de_cuenta(app, cookie: str) -> str | None:

@@ -266,3 +266,38 @@ def test_editing_the_typo_walk_updates_that_row_and_never_adds_one(web_ctx):
     assert r.status_code == 303
     despues = filas(web_ctx, uid)
     assert [(f[0], f[2]) for f in despues] == [(antes[0][0], 5200), (antes[1][0], 5200)]
+
+
+def test_implausible_pace_asks_once_for_new_and_edited(web_ctx):
+    """J: 20 km running in 30 min (1:30 per km) asks «¿Seguro?» for a new activity and for an edit; the confirmation is tied to the values."""
+    import re
+    uid, cl = listo(web_ctx)
+    r = enviar(cl, "/actividad/nueva", datos(distancia="20", tiempo="30:00"))
+    assert r.status_code == 200 and "¿Seguro? Son 20 km en 30 min." in r.text and filas(web_ctx, uid) == []
+    firma = re.search(r'name="confirmar" value="([^"]+)"', r.text).group(1)
+    assert enviar(cl, "/actividad/nueva", datos(distancia="20", tiempo="30:00", confirmar=firma)).status_code == 303
+    assert len(filas(web_ctx, uid)) == 1
+    aid = filas(web_ctx, uid)[0][0]
+    r = enviar(cl, f"/actividad/{aid}", datos(distancia="25", tiempo="30:00", confirmar=firma))   # other values: asks again
+    assert r.status_code == 200 and "¿Seguro? Son 25 km" in r.text and filas(web_ctx, uid)[0][2] == 20000
+    assert enviar(cl, f"/actividad/{aid}", datos(distancia="5", tiempo="30:00")).status_code == 303   # a normal pace is not asked
+    assert len(filas(web_ctx, uid)) == 1
+
+
+def test_delete_asks_with_the_site_dialog_not_the_native_confirm(web_ctx):
+    """K: no native confirm()/alert() anywhere in the site or the server pages; the delete form loads the dialog script with its texts."""
+    from pathlib import Path
+    import re
+    raiz = Path(__file__).resolve().parent.parent
+    for carpeta, patron in (("site", "*.js"), ("web/estaticos", "*.js")):
+        for ruta in (raiz / carpeta).glob(patron):
+            codigo = ruta.read_text(encoding="utf-8")
+            assert not re.search(r"(?<![\w.])(confirm|alert)\(", codigo), ruta.name
+    for ruta in (raiz / "web" / "plantillas").glob("*.html"):
+        assert not re.search(r"(?<![\w.])(confirm|alert)\(", ruta.read_text(encoding="utf-8")), ruta.name
+    uid, cl = listo(web_ctx)
+    enviar(cl, "/actividad/nueva", datos())
+    aid = filas(web_ctx, uid)[0][0]
+    t = cl.get(f"/actividad/{aid}").text
+    assert 'data-confirmar="' in t and 'data-si="Sí, continuar"' in t and 'data-no="Cancelar"' in t
+    assert "showModal" in (raiz / "web" / "estaticos" / "confirmar.js").read_text(encoding="utf-8")

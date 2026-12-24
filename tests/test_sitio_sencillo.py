@@ -126,3 +126,45 @@ console.log(JSON.stringify([aplicaCosa(p, lug, 5, 12, true, false), aplicaCosa(p
     r = subprocess.run(["node", "-"], input=js, capture_output=True, text=True)
     assert r.returncode == 0, r.stderr[-1500:]
     assert json.loads(r.stdout) == [True, False, True, False, True, True, False, False]
+
+
+def test_arrived_card_offers_choose_next_trip_as_the_main_action_and_the_no_route_group_says_when_km_count():
+    """W: after arriving, «Elegir siguiente viaje» sits under the card (personal always; a group only for who may choose: `admin`).
+    X: a group with no route says new km count from the choice."""
+    js = (SITE / "vista_viajes.js").read_text()
+    assert 'hoy && hoy.estado === "llego" && x.admin' in js and 'siguiente(`#juntos/${id}/viaje`)' in js
+    assert 'const llegado = (ui().viaje || {}).estado === "llego"' in js and "t && llegado" in js
+    es = (SITE.parent / "i18n" / "es.yaml").read_text()
+    assert 'sitio.viaje.elegir_siguiente: "Elegir siguiente viaje"' in es
+    assert "Los km nuevos cuentan desde que eliges una" in es
+
+
+def test_passport_and_map_counters_say_what_they_count():
+    """Y: «Ver los N sellos por ganar», «Encontraste N de M cosas escondidas en el mapa» (the bare numbers had no meaning)."""
+    es = (SITE.parent / "i18n" / "es.yaml").read_text()
+    en = (SITE.parent / "i18n" / "en.yaml").read_text()
+    assert 'sitio.viaje.pas_ver_todos: "Ver los {n} sellos por ganar ›"' in es and "stamps still to win" in en
+    assert "cosas escondidas en el mapa" in es and "things hidden on the map" in en
+
+
+def test_help_page_starts_with_trips_and_walks_then_training_under_its_own_heading():
+    """Z: «Viajes y caminatas» first (5 plain cards, es/en), the training blocks below under «Entrenamiento»."""
+    js = (SITE / "vistas.js").read_text()
+    final = js[js.index('$("vista-ayuda").replaceChildren'):]
+    assert final.index('T("sitio.ay.via_t")') < final.index("...viajes") < final.index("...entreno")
+    assert 'h("h3", { class: "titular ancha" }, T("sitio.ay.entreno_t"))' in js
+    for lang in ("es", "en"):
+        catalog = json.loads((SITE / "i18n" / f"{lang}.json").read_text())
+        for n in range(1, 6):
+            assert catalog[f"sitio.ay.v{n}_t"] and catalog[f"sitio.ay.v{n}_x"]
+        assert catalog["sitio.ay.via_t"] and catalog["sitio.ay.entreno_t"]
+
+
+def test_runner_rows_show_the_average_pace_and_the_week_before_the_plan_says_what_it_is_for():
+    """AB: the run row says its pace (min/km or min/mi by units) without opening the day; «Antes del plan» has a one-line note;
+    the first card of a new trip says «Cuenta desde hoy»."""
+    semanas = (SITE / "vista_semanas.js").read_text()
+    assert "conRitmo ? `${mmss(U.pace(detalle.ritmo_s))} ${U.paceLabel()}` : null" in semanas
+    assert 's.antes_plan ? h("p", { class: "nota" }, T("sitio.sel.antes_x")) : null' in semanas
+    app = (SITE / "app.js").read_text()
+    assert 'v.desde_hoy && !llego ? T("sitio.viaje.cuenta_hoy") : ""' in app
