@@ -90,9 +90,8 @@ def main(argv=None, settings=None, motor=None) -> int:
             print(f"Mundo de demostración listo: {len(ids)} cuentas")
         elif args.cmd == "diagnostico-fuentes":
             from .sources import store as sources_store
-            u = auth.buscar_por_correo(db, args.correo)
+            u = _find_account(db, args.correo)
             if u is None:
-                print(f"No hay cuenta con {args.correo}", file=sys.stderr)
                 return 1
             for line in sources_store.diagnostic_lines(db, u.id):
                 print(line)

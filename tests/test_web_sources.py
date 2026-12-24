@@ -106,6 +106,10 @@ def test_diagnostics_cap_and_cli(web_ctx, capsys):
         assert len(ds) == 20 and ds[0].datos["n"] == 5 and "bad" not in ds[0].datos and len(ds[0].datos["txt"]) == 100
     assert cli.main(["diagnostico-fuentes", "a@x.com"], settings=web_ctx.settings, motor=web_ctx.motor) == 0
     assert len(capsys.readouterr().out.strip().splitlines()) == 20
+    with web_ctx.sesiones() as db:   # the username works too, like the other read-only commands
+        username = db.get(Usuario, uid).usuario
+    assert cli.main(["diagnostico-fuentes", username], settings=web_ctx.settings, motor=web_ctx.motor) == 0
+    assert len(capsys.readouterr().out.strip().splitlines()) == 20
 
 
 def test_recent_activities_cli(web_ctx, capsys):
