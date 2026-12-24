@@ -348,7 +348,7 @@ def test_semana_pasada_sesion_sin_hacer_es_no_hecha():
     assert s["estado"] == "pasada"
     assert [e["estado"] for e in s["sesiones"]] == ["hecha", "no_hecha", "no_hecha"]
     assert s["sesiones"][1]["corrida"] is None
-    assert s["plan"] == {"total": 3, "hechas": 1, "incompletas": 0, "pct": 33, "plan_min": 100, "min_pct": 30}
+    assert s["plan"] == {"total": 3, "hechas": 1, "incompletas": 0, "pct": 33, "plan_min": 100, "min_pct": 30, "faltaron": "Faltó: 1 fácil y la larga"}
 
 
 def test_semana_futura_todo_pendiente_y_sin_planeados():
@@ -1371,3 +1371,16 @@ def test_run_logged_in_a_paused_week_is_labelled_en_pausa_not_extra():
     cfg = {**CONFIG_FIXTURE, "plan_start": "2026-11-02", "pausas": ["2026-11-02"]}
     s = _semana(data, date(2026, 11, 8), date(2026, 11, 2), cfg)
     assert s["dias"][1]["corrida"]["sesion_nombre"] == "En pausa"
+
+
+def test_past_week_names_the_missed_sessions_and_the_summary_carries_it_with_the_quality_note():
+    """Simulation 2: «2 de 3 sesiones» never said which one was missed; the quality note did not reach last week's summary."""
+    data = {**fixture(), "activities": [_act(10, "2026-10-27", "running"), _act(11, "2026-10-28", "running")]}
+    hoy = date(2026, 11, 2)   # the Monday after the week of the 26th
+    s = _semana(data, hoy, date(2026, 10, 26))
+    assert s["estado"] == "pasada" and s["plan"]["faltaron"].startswith("Faltó: ") and "faltan" not in s["plan"]
+    plan = build.load(ROOT / "plan" / "plan.example.json")
+    r = construir_semanas.resumen_semana_pasada(hoy, data, CONFIG_FIXTURE, plan, [s])
+    assert r["faltaron"] == s["plan"]["faltaron"]
+    nota = next((x["nota"] for x in s["sesiones"] if x.get("nota")), None)
+    assert r.get("nota") == nota

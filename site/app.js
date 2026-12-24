@@ -268,8 +268,10 @@ function resumenSemanaPasada(d) {
     titulo: h("span", { class: "sp-cab" },
       h("span", { class: "sp-linea" }, tiene ? T("sitio.sp.t_sesiones", { a: r.sesiones_hechas, b: r.sesiones_total }) : T("sitio.sp.t_min", { n: fmt(minutos, 0) })),
       tiene ? h("span", { class: `sem-barra${pct >= 100 ? " completa" : ""}`, role: "img", "aria-label": T("sitio.sp.t_sesiones", { a: r.sesiones_hechas, b: r.sesiones_total }) }, h("i", { style: `width:${pct}%` })) : null,
+      r.faltaron ? h("span", { class: "sp-falto" }, r.faltaron) : null,   // which sessions were missed (Python wrote it)
       linea2) },
   h("div", { class: "sp-cuerpo" },
+    r.nota ? h("p", { class: "nota" }, r.nota) : null,
     sug && sug.tipo !== "sigue" && sug.titulo ? h("p", { class: "nota" }, sug.texto) : null,
     resumen,
     idxPasada >= 0 ? DS.boton(T("sitio.sp.ver"), { variante: "texto", chico: true, onclick: verSemana }) : null)));
@@ -400,6 +402,7 @@ function tarjetaTuSemana(d) {
     h("div", { class: "card-cab" }, h("h3", { class: "card-t" }, T(r.pasada ? "sitio.ts.titulo_pasada" : "sitio.ts.titulo")), cerrar),
     lineaCarrera ? h("p", { class: "big" }, lineaCarrera) : null,
     h("p", { class: lineaCarrera ? "" : "big" }, titular),
+    r.faltaron ? h("p", { class: "nota" }, r.faltaron) : null,
     h("p", {}, Tm("sitio.ts.cifras", { km: fmt(U.dist(r.km)), t: tiempo })),
     logro ? h("p", {}, logro) : null,
     v ? h("p", { class: "nota" }, T("sitio.ts.viaje", { km: fmt(v.km), lugar: v.lugar })) : null,

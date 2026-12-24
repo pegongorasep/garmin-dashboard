@@ -189,10 +189,10 @@ def aviso_intenso_ayer(day: date, sesion: dict, activities: list, config: dict):
     return tt("motor.aviso.pierna", resto=resto)
 
 
-def faltan(status: list) -> list:
+def faltan(status: list, estados: tuple = ("pendiente",)) -> list:
     """Lo que falta de la semana, estructurado y en orden del plan: [{k: facil, n}, {k: calidad}, {k: larga}]. Única fuente:
     `faltan_texto` (Hoy y Plan) y la web (perfil, tarjetas del grupo) lo leen."""
-    pend = [s for s in status if s["estado"] == "pendiente"]
+    pend = [s for s in status if s["estado"] in estados]
     facil = sum(1 for s in pend if s["tipo"] not in ("larga", "calidad", "prueba"))
     out = [{"k": "facil", "n": facil}] if facil else []
     if any(s["tipo"] == "calidad" for s in pend):
@@ -210,6 +210,16 @@ def faltan_texto(status: list) -> str:
         return ""
     lista = partes[0] if len(partes) == 1 else ", ".join(partes[:-1]) + " " + tt("motor.faltan.y") + " " + partes[-1]
     return tt("motor.faltan.frase", lista=lista)
+
+
+def faltaron_texto(status: list) -> str:
+    """«Faltó: la de calidad» for a week that is over: the sessions not done, named (the same order as `faltan_texto`). "" if none was missed."""
+    partes = [(tt("motor.faltan.facil_uno") if f["n"] == 1 else tt("motor.faltan.facil_n", n=f["n"])) if f["k"] == "facil"
+              else tt("motor.faltaron.calidad") if f["k"] == "calidad" else tt("motor.faltan.larga") for f in faltan(status, ("pendiente", "no_hecha"))]
+    if not partes:
+        return ""
+    lista = partes[0] if len(partes) == 1 else ", ".join(partes[:-1]) + " " + tt("motor.faltan.y") + " " + partes[-1]
+    return tt("motor.faltaron.frase", lista=lista)
 
 
 def today_card(day: date, light: dict, status: list, activities: list, config: dict) -> dict:

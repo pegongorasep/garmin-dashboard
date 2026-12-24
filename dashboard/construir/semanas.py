@@ -310,7 +310,8 @@ def build_semana(ini: date, hoy: date, data: dict, config: dict, plan: dict) -> 
                      "plan_min": semanal.minutos_plan(semana),
                      "min_pct": semanal.pct(stats_s["minutos"], semanal.minutos_plan(semana)),
                      **_aviso_sobre_plan(stats_s["minutos"], semanal.minutos_plan(semana), config),
-                     **({"faltan": mt_semana.faltan_texto(sesiones)} if not pasada and ini <= hoy and mt_semana.faltan_texto(sesiones) else {})} if semana else None,
+                     **({"faltan": mt_semana.faltan_texto(sesiones)} if not pasada and ini <= hoy and mt_semana.faltan_texto(sesiones) else {}),
+                     **({"faltaron": mt_semana.faltaron_texto(sesiones)} if pasada and mt_semana.faltaron_texto(sesiones) else {})} if semana else None,
             "anterior": {k: previas[k] for k in ("minutos", "km", "min_trote")},
             "dias": dias, "sesiones": sesiones, "extras": extras,
             "intensidad": intensidad_semana(data["activities"], ini, data["details"], config)}
@@ -331,6 +332,8 @@ def resumen_semana_pasada(hoy: date, data: dict, config: dict, plan: dict, seman
             "sesiones_hechas": plan_s["hechas"] if plan_s else None, "sesiones_total": plan_s["total"] if plan_s else None,
             "pct": min(100, plan_s["pct"]) if plan_s and plan_s["pct"] is not None else None,
             "aviso_carga": (plan_s or {}).get("aviso_carga"),
+            **({"faltaron": plan_s["faltaron"]} if plan_s and plan_s.get("faltaron") else {}),
+            **({"nota": nota} if (nota := next((x["nota"] for x in s["sesiones"] if x.get("nota")), None)) else {}),
             "stats": s["stats"], "intensidad": s["intensidad"],
             "sugerencia": mt_semana.sugerencia_semana(plan_s["hechas"] if plan_s else 0, plan_s["total"] if plan_s else None,
                                               rojos, carga, previa, config)}
@@ -367,6 +370,7 @@ def tu_semana(hoy: date, data: dict, config: dict, plan: dict, semanas_hoy: list
     return {"inicio": ini.isoformat(), "fin": fin.isoformat(), "desde": desde.isoformat(timespec="minutes"),
             "pasada": hoy.weekday() == 0,   # Monday: the week that just ended («Tu semana pasada»)
             "sesiones_hechas": p["hechas"] if total else None, "sesiones_total": total,
+            **({"faltaron": p["faltaron"]} if total and p.get("faltaron") else {}),
             "km": st["km_todo"], "minutos": st.get("minutos_todo", st["minutos"]), "corridas": st["corridas"], "dias_activos": dias_activos,
             "carrera": _carrera_semana(ini, fin, carreras), "destacado": destacado}
 
