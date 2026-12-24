@@ -8,7 +8,7 @@ import hashlib
 import logging
 from datetime import date, timedelta, timezone
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, or_, select
 
 from dashboard import i18n
 
@@ -461,7 +461,7 @@ def ciudades(db, settings, usuario: Usuario, acts: list, hoy: date, mandar=None)
                     if llego:
                         return gn, i18n.t("notif.grupo_llegaron_x", idioma, lugar=nombres[uid])
                     return gn, i18n.t("notif.grupo_pasaron_x", idioma, lugar=nombres[uid], km=f"{falta:g}", siguiente=nombres[sid])
-                avisos.append(push.Aviso(u, "grupo", texto, _url_grupo(u, g.id), f"grupo-{g.id}-lugar", clave))
+                avisos.append(push.Aviso(u, "grupo_hitos", texto, _url_grupo(u, g.id), f"grupo-{g.id}-lugar", clave))
         from . import chat   # aquí adentro: chat -> avisos
         for gid, dato, clave in en_chat:   # sin autor: lo ve todo el grupo (también quien tiene la pausa; ella solo calla lo suyo)
             chat.auto(db, None, [gid], dato, clave)
@@ -643,6 +643,7 @@ def _con_push(db, tipo: str) -> list:
             select(Usuario.id).join(canal, canal.usuario_id == Usuario.id)
             .join(Sesion, Sesion.id == canal.sesion_id)
             .where(Usuario.borrado.is_(None), Usuario.notificaciones.is_(True), Sesion.usuario_id == Usuario.id, Sesion.expira > ahora())
+            .where(or_(Usuario.notificaciones_pausa_hasta.is_(None), Usuario.notificaciones_pausa_hasta <= ahora()))   # not paused
             .where(~select(NotificacionApagada.usuario_id).where(NotificacionApagada.usuario_id == Usuario.id, NotificacionApagada.tipo == tipo).exists())))
     return sorted(ids)
 

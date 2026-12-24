@@ -7,6 +7,7 @@
 <h1 class="pag-t">{{ t("notif.titulo") }}</h1>
 <p class="pag-s">{{ t("notif.intro") }}</p>
 {% if ok in ("tipos", "cuenta") %}{% call aviso("ok") %}{{ t("notif.ok_tipos") }}{% endcall %}{% endif %}
+{% if ok in ("pausa", "reanudar") %}{% call aviso("ok") %}{{ t("notif.ok_" ~ ok) }}{% endcall %}{% endif %}
 {% if ok == "prueba" %}{% call aviso("ok") %}{{ t("notif.ok_prueba") }}{% endcall %}{% endif %}
 {% if error == "prueba" %}{% call aviso("bad", rol="alert") %}{{ t("notif.err_prueba") }}{% endcall %}{% endif %}
 {% if error == "apagadas" %}{% call aviso("warn") %}{{ t("notif.err_apagadas") }}{% endcall %}{% endif %}
@@ -26,6 +27,19 @@
   <p class="notif-estado" id="notif-estado" aria-live="polite"></p>
   <div class="acciones notif-acciones"><button type="button" class="boton" id="notif-aqui" hidden>{{ t("notif.aqui_boton") }}</button></div>
 </div>
+{% endcall %}
+
+{% call tarjeta(t("notif.pausa_t")) %}
+<form class="pila" method="post" action="/notificaciones/pausa">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  {% if pausa %}
+    <p>{{ pausa }}</p>
+    <div class="acciones">{{ boton(t("notif.reanudar"), tipo="submit", nombre="accion", valor="reanudar") }}</div>
+  {% else %}
+    <p class="pag-s">{{ t("notif.pausa_n") }}</p>
+    <div class="acciones">{{ boton(t("notif.pausar"), "sec", tipo="submit", nombre="accion", valor="pausar") }}</div>
+  {% endif %}
+</form>
 {% endcall %}
 
 {% call tarjeta(t("notif.de_que")) %}

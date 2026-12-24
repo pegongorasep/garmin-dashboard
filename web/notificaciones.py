@@ -3,6 +3,7 @@
 Solo la cuenta propia (no hay versión `/a/<id>` para el coach). El interruptor es de la cuenta (`usuarios.notificaciones`); no se
 puede silenciar un solo dispositivo. La suscripción queda ligada a la sesión con la que se hizo."""
 import time
+from datetime import timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse, RedirectResponse
@@ -11,9 +12,9 @@ from sqlalchemy.orm import Session
 
 from dashboard import i18n
 
-from . import auth, push
+from . import auth, avisos, push, tubo
 from .deps import actual, formulario, get_db, render, settings
-from .modelos import NotificacionApagada
+from .modelos import Coach, NotificacionApagada, TokenOAuth, ahora
 
 router = APIRouter()
 
@@ -24,27 +25,61 @@ def _apagados(db: Session, uid: int) -> set[str]:
     return set(db.scalars(select(NotificacionApagada.tipo).where(NotificacionApagada.usuario_id == uid)))
 
 
+def visibles(db: Session, u) -> tuple:
+    """The types shown on the page: all except the ones that cannot reach this account: «corrida» (a Garmin copy or a watch uploading) and
+    «coach» (someone coaching them or an AI connected). What is hidden keeps whatever it had."""
+    ocultos = set()
+    if not (u.repo or u.repo_id or u.id in tubo.con_reloj(db, [u.id])):
+        ocultos.add("corrida")
+    con_coach = db.scalar(select(Coach.id).where(Coach.atleta_id == u.id).limit(1)) is not None
+    if not con_coach and db.scalar(select(TokenOAuth.id).where(TokenOAuth.usuario_id == u.id).limit(1)) is None:
+        ocultos.add("coach")
+    return tuple(t for t in push.TIPOS if t not in ocultos)
+
+
+def texto_pausa(db: Session, u, idioma: str) -> str | None:
+    """«En pausa hasta el lunes 22» (the person's local day), or None when the notices are not paused."""
+    if not push.en_pausa(u):
+        return None
+    local = avisos.hora_local(db, u.id, u.notificaciones_pausa_hasta)
+    dia = i18n.t("motor.dias_largos", idioma).split(",")[local.weekday()]
+    return i18n.t("notif.pausa_hasta", idioma, dia=dia, n=local.day)
+
+
 @router.get("/notificaciones")
 def ver(request: Request, usuario=Depends(actual), db: Session = Depends(get_db), cfg=Depends(settings)):
     if usuario is None:
         return RedirectResponse("/entrar", 303)
     apagados = _apagados(db, usuario.id)
-    return render(request, "notificaciones.html", atleta=usuario, pref="", clave_publica=push.clave_publica(cfg), tipos=push.TIPOS,
+    return render(request, "notificaciones.html", atleta=usuario, pref="", clave_publica=push.clave_publica(cfg), tipos=visibles(db, usuario),
                   prendidos={t: t not in apagados for t in push.TIPOS}, estado=push.estado(usuario),
+                  pausa=texto_pausa(db, usuario, push.idioma_de(usuario)),
                   ok=request.query_params.get("ok"), error=request.query_params.get("error"))
 
 
 @router.post("/notificaciones/tipos")
 def tipos(request: Request, form=Depends(formulario), usuario=Depends(actual), db: Session = Depends(get_db)):
-    """Los interruptores: lo marcado queda prendido, lo demás se apaga (sin fila = prendido)."""
+    """Los interruptores: de los que se ven, lo marcado queda prendido y lo demás se apaga (sin fila = prendido); los ocultos no se tocan."""
     if usuario is None:
         return RedirectResponse("/entrar", 303)
-    db.execute(delete(NotificacionApagada).where(NotificacionApagada.usuario_id == usuario.id))
-    for t in push.TIPOS:
+    vistos = visibles(db, usuario)
+    db.execute(delete(NotificacionApagada).where(NotificacionApagada.usuario_id == usuario.id, NotificacionApagada.tipo.in_(vistos)))
+    for t in vistos:
         if form.get(t) != "1":
             db.add(NotificacionApagada(usuario_id=usuario.id, tipo=t))
     db.commit()
     return RedirectResponse("/notificaciones?ok=tipos", 303)
+
+
+@router.post("/notificaciones/pausa")
+def pausa(request: Request, form=Depends(formulario), usuario=Depends(actual), db: Session = Depends(get_db)):
+    """«Pausar avisos 7 días» (`accion=pausar`) o «Reanudar» (`accion=reanudar`): mientras dura, ningún push sale (`push.en_pausa`)."""
+    if usuario is None:
+        return RedirectResponse("/entrar", 303)
+    pausar = form.get("accion") == "pausar"
+    usuario.notificaciones_pausa_hasta = ahora() + timedelta(days=push.PAUSA_DIAS) if pausar else None
+    db.commit()
+    return RedirectResponse("/notificaciones?ok=" + ("pausa" if pausar else "reanudar"), 303)
 
 
 @router.post("/notificaciones/cuenta")
