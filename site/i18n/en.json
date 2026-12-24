@@ -1347,7 +1347,7 @@
 "sitio.viaje.sin_ruta_t": "Pick your route",
 "sitio.viaje.sin_ruta_x": "Tap a route to see it on the map. Each route saves where you were; what you run or walk without a route does not count.",
 "sitio.viaje.trae": "You bring {km} km from the previous trip",
-"sitio.viaje.trae_g": "The group brings {km} km from the previous trip",
+"sitio.viaje.trae_g": "The group started with {km} km: what you had already done this week",
 "sitio.viaje.ver_compostela": "See my Compostela",
 "sitio.viaje.ver_fisterrana": "See my Fisterrana",
 "sitio.viaje.ver_otras_grupo": "See the group's other routes",

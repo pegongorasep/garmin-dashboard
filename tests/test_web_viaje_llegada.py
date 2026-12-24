@@ -24,7 +24,8 @@ def test_primera_llegada(web_ctx):
     assert v["estado"] == "llego"
     assert set(ll) == {"id", "ruta", "ruta_id", "sentido", "veces", "sello", "href_pasaporte", "premios"}
     assert (ll["id"], ll["ruta"], ll["ruta_id"], ll["sentido"], ll["veces"]) == ("p-progreso-ida-1", "Progreso", "progreso", "ida", 1)
-    assert ll["href_pasaporte"] == "#viaje/mio/pasaporte" and ll["premios"] == []
+    assert ll["href_pasaporte"] == "#viaje/mio/pasaporte"
+    assert [q["clave"] for q in ll["premios"]] == ["abre_progreso"]   # the first arrival opens level 3 (levels 1 and 2 were open)
     assert ll["sello"]["hecho"] and ll["sello"]["ruta"] == "progreso" and ll["sello"]["fecha"] == "" and ll["sello"]["detalle"] == ""
 
 
@@ -60,7 +61,8 @@ def test_premios_del_dia_de_la_llegada(web_ctx):
                     Premio(usuario_id=uid, zona="yucatan", clave="baile2", fecha=date(2026, 11, 20), avisado=True)])   # an old one stays out
         db.commit()
     ll = llegar(web_ctx, uid, cl)["llegada"]
-    assert [(q["clave"], q["href"]) for q in ll["premios"]] == [("baile1", "#monito/yucatan")] and ll["premios"][0]["titulo"]
+    assert [(q["clave"], q["href"]) for q in ll["premios"]] == [("baile1", "#monito/yucatan"), ("abre_progreso", "#viaje/mio")]   # the prize, then what opened
+    assert ll["premios"][0]["titulo"]
 
 
 def test_de_grupo_y_quien_entro_a_medias(web_ctx):

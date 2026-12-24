@@ -395,7 +395,8 @@ def textos_viaje(request: Request, *, pais: dict, ruta: dict | None, pv: dict, r
 
 def filas_viaje(request: Request, *, pais: dict, rutas: list, ruta: dict | None, av: dict | None, sentido: str, textos: dict, estado: str,
                 ritmo: float, guardado: dict, guardado_r: dict, guardado_otra: dict | None = None, previa_cambio: dict | None = None, hechas: set, regresadas: set, recomendada: str | None, en_curso: str | None,
-                abre_de, escenas_en: set, de_regreso: set, g: bool, extra=None, cerradas: dict | None = None, otras: dict | None = None) -> list[dict]:
+                abre_de, escenas_en: set, de_regreso: set, g: bool, extra=None, cerradas: dict | None = None, otras: dict | None = None,
+                cerradas_cortas: dict | None = None) -> list[dict]:
     """Una fila por ruta del país, igual en el personal y en el de grupo (`g`: textos `viaje.g_*`). `abre_de(r)` dice si ya se puede
     el regreso; `escenas_en` son las rutas con salida a la vista (inscritas o empezadas) y `de_regreso` las del regreso. `extra(r, s, base,
     propia)` (solo el grupo) devuelve lo que se agrega a cada vista: las personas de esa ruta y sentido. `cerradas` = {id de ruta: el texto de por
@@ -415,14 +416,18 @@ def filas_viaje(request: Request, *, pais: dict, rutas: list, ruta: dict | None,
 
     for r in rutas:
         gk, gr = guardado.get(r["id"], 0.0), guardado_r.get(r["id"], 0.0)
-        llevaria = (previa_cambio or {}).get(r["id"])   # change mode: what choosing this route would start with (one function: the choice itself)
+        motivo = (cerradas or {}).get(r["id"])
+        # change mode: what choosing this route would start with (one function: the choice itself). Never promised for a closed route (it shows the
+        # lock and why) nor for one already finished (it says so)
+        llevaria = None if motivo or r["id"] in hechas else (previa_cambio or {}).get(r["id"])
         if llevaria is not None:
             gk = llevaria["km"]
             casi = llevaria["km"] > r["km"] / 2   # it would start past half: say so, so people choose knowing (never blocked)
             cifras = {"km": _num(llevaria["km"]), "total": _num(r["km"]), "guardados": _num(llevaria["guardados"])}
             base_txt = _t(request, c + "empezaria", **cifras)
             frase = f"{base_txt} {_t(request, c + 'empezaria_guardados', **cifras)}" if llevaria["guardados"] >= 0.1 else base_txt
-            llevaria = {**llevaria, "total": r["km"], "casi": casi, "texto": _t(request, c + "casi") if casi else base_txt,
+            corto = _t(request, c + "casi_corto") if casi else _t(request, c + "llevaria_corto", km=_num(llevaria["km"]))   # short: fits the card
+            llevaria = {**llevaria, "total": r["km"], "casi": casi, "texto": corto,
                         "detalle": f"{frase}. {_t(request, c + 'casi')}" if casi else f"{frase}."}
         detalle = linea_de(r)
         otra = todas.get(id_de_version(r["id"], "correr" if r.get("caminata") else "caminar"))
@@ -466,10 +471,9 @@ def filas_viaje(request: Request, *, pais: dict, rutas: list, ruta: dict | None,
                                               "resumen": _t(request, "viaje.resumen", km=_num(min(km_x, x["km"])), total=_num(x["km"])),
                                               "pct": round(min(100.0, km_x / x["km"] * 100), 1)}
         sentidos = {s: vista_en(s) for s in v.SENTIDOS} if abre else None
-        motivo = (cerradas or {}).get(r["id"])
         for lo_que_se_ve in (vista, *(sentidos or {}).values(), *versiones.values()) if motivo else ():
             lo_que_se_ve["mini"] = motivo   # the same line, the same height: the reason replaces what it would say
-        filas.append({**_ruta(r), "version": version_de(r["id"]), "versiones": versiones, "locked": bool(motivo), "avance_km": round(min(gk, r["km"]), 1), "pct": round(min(100.0, gk / r["km"] * 100), 1),
+        filas.append({**_ruta(r), "version": version_de(r["id"]), "versiones": versiones, "locked": bool(motivo), **({"motivo": (cerradas_cortas or {}).get(r["id"]) or motivo} if motivo else {}), "avance_km": round(min(gk, r["km"]), 1), "pct": round(min(100.0, gk / r["km"] * 100), 1),
                       "regreso_km": round(min(gr, r["km"]), 1), "regreso_pct": round(min(100.0, gr / r["km"] * 100), 1),
                       **({"llevaria": llevaria} if llevaria is not None else {}),
                       "hecha": r["id"] in hechas, "recomendada": r["id"] == recomendada and r["id"] not in hechas,
@@ -540,6 +544,7 @@ def armar(db: Session, request: Request, usuario: Usuario, pais_id: str | None =
     guardado_otra = viaje_estado.km_por_ruta(db, usuario, viaje_real, gemelas_) if viaje_real is not None else {}
     abiertos = viaje_niveles.abiertos(db, uid=usuario.id)
     cerradas = viaje_niveles.motivos(lambda clave, **vars: _t(request, clave, **vars), rutas, abiertos, False)
+    cortas = viaje_niveles.motivos(lambda clave, **vars: _t(request, clave, **vars), rutas, abiertos, False, corto=True)
     para_empezar = viaje_niveles.solo_abiertas(rutas, abiertos)   # the recommendation is always a route that can be started
     pendientes = [r for r in para_empezar if r["id"] not in hechas] or para_empezar
     recomendada = v.recomendada(pendientes, ritmo, SEMANAS_META)
@@ -572,7 +577,7 @@ def armar(db: Session, request: Request, usuario: Usuario, pais_id: str | None =
                         guardado=guardado, guardado_r=guardado_r, guardado_otra=guardado_otra, previa_cambio=previa_rutas, hechas=hechas, regresadas=regresadas,
                         recomendada=recomendada, en_curso=en_curso,
                         abre_de=lambda r: r["id"] in sellos and sellos[r["id"]].idas >= 1 and v.tiene_regreso(pais["inicio"]["id"], r),
-                        escenas_en=inscritas, de_regreso=de_regreso, g=False, cerradas=cerradas)
+                        escenas_en=inscritas, de_regreso=de_regreso, g=False, cerradas=cerradas, cerradas_cortas=cortas)
     viste, completas = vestuario.de_zonas_completo(db, usuario.id, datos_viaje.PAISES)   # lo que lleva en cada zona: una sola consulta, también para el pasaporte
     respuesta = {**respuesta_viaje(pais_id=pais_id, pais=pais, idioma=idioma, estado=estado, previa=previa, ruta=ruta, rv=rv, av=av, sentido=sentido,
                                    textos=textos, filas=filas, hoy=hoy, version=version,

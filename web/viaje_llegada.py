@@ -8,8 +8,9 @@ import sqlalchemy as sa
 from sqlalchemy.orm import Session
 
 import viaje as datos_viaje
+from dashboard import i18n
 
-from . import premios
+from . import premios, viaje_niveles
 from .modelos import Premio, Sello
 
 DIAS_NUEVA = 28   # «while you were away»: the phone remembers which arrivals it already celebrated
@@ -28,6 +29,22 @@ def _premios(db: Session, uid: int, zona: str, dia: date, idioma: str) -> list[d
     orden = {c: i for i, c in enumerate(premios.CLAVES_TODAS)}
     ganados = sorted((p for p in filas if p.zona == zona and p.clave in orden and p.fecha != marca), key=lambda p: orden[p.clave])
     return [{"clave": p.clave, "titulo": premios.textos(zona, p.clave, p.eleccion is not None, idioma)[0], "href": f"#monito/{zona}"} for p in ganados]
+
+
+def _desbloqueo(db: Session, uid: int, clave: str, ruta_id: str, pais: str, idioma: str) -> list[dict]:
+    """The row «You unlocked: X and Y» when this arrival opened levels (the routes of that zone at those levels), as one more prize row so the
+    phone paints it with the arrival: `[{clave, titulo, href}]` or nothing."""
+    grupo = clave != "p"
+    niveles_ = viaje_niveles.recien_abiertos(db, ruta_id, uid=uid, grupo_id=int(clave[1:]) if grupo else None)
+    if not niveles_:
+        return []
+    zona = datos_viaje.cargar(pais, idioma)
+    nombres = [r["nombre"] for r in sorted(zona["grupo" if grupo else "rutas"], key=lambda r: r.get("nivel") or 0) if r.get("nivel") in niveles_]
+    if not nombres:
+        return []
+    lista = ", ".join(nombres[:-1]) + (f" {i18n.t('viaje.y', idioma)} " if len(nombres) > 1 else "") + nombres[-1]
+    return [{"clave": f"abre_{ruta_id}", "titulo": i18n.t("viaje.g_desbloqueo" if grupo else "viaje.desbloqueo", idioma, rutas=lista),
+             "href": f"#juntos/{clave[1:]}/viaje" if grupo else "#viaje/mio"}]
 
 
 def de(db: Session, usuario_id: int, clave: str, hoy: date, idioma: str = "es") -> dict | None:
@@ -49,4 +66,5 @@ def de(db: Session, usuario_id: int, clave: str, hoy: date, idioma: str = "es") 
     yo = SimpleNamespace(state=SimpleNamespace(idioma=idioma))   # `viaje._sello` only reads the language of the request
     sello = {**web_viaje._sello(yo, pais, ruta, fila.ruta, fila, hoy, grupo=grupo, con_regreso=True), "fecha": "", "detalle": ""}   # no dates in the data.json
     return {"id": id_de(clave, fila.ruta, sentido, veces), "ruta": ruta["nombre"], "ruta_id": fila.ruta, "sentido": sentido, "veces": veces, "sello": sello,
-            "href_pasaporte": HREF_PASAPORTE, "premios": _premios(db, usuario_id, fila.pais, fila.ultima or fila.fecha, idioma)}
+            "href_pasaporte": HREF_PASAPORTE, "premios": [*_premios(db, usuario_id, fila.pais, fila.ultima or fila.fecha, idioma),
+                                                                                                    *_desbloqueo(db, usuario_id, clave, fila.ruta, fila.pais, idioma)]}

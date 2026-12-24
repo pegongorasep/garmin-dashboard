@@ -106,8 +106,8 @@ def _llegada_vale(x, estado: str) -> bool:
             and re.fullmatch(r"[a-z0-9_]+", str(x["ruta_id"])) is not None and x["sentido"] in ("ida", "regreso") and type(x["veces"]) is int and x["veces"] >= 1
             and isinstance(sello, dict) and sello.get("fecha") == "" and sello.get("detalle") == ""
             and re.fullmatch(r"#viaje/mio/pasaporte", str(x["href_pasaporte"])) is not None and isinstance(x["premios"], list) and len(x["premios"]) <= 6
-            and all(isinstance(q, dict) and set(q) == {"clave", "titulo", "href"} and re.fullmatch(r"(baile[123]|mascota|oro)", str(q["clave"])) is not None
-                    and isinstance(q["titulo"], str) and re.fullmatch(r"#monito/[a-z_]{3,20}", str(q["href"])) is not None for q in x["premios"]))
+            and all(isinstance(q, dict) and set(q) == {"clave", "titulo", "href"} and re.fullmatch(r"(baile[123]|mascota|oro|abre_[a-z0-9_]+)", str(q["clave"])) is not None
+                    and isinstance(q["titulo"], str) and re.fullmatch(r"#(monito/[a-z_]{3,20}|viaje/mio|juntos/\d+/viaje)", str(q["href"])) is not None for q in x["premios"]))
 
 
 def _version_vale(x: dict) -> bool:

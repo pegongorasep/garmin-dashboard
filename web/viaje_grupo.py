@@ -90,7 +90,8 @@ def _largo(pais: str, t: ViajeTramo) -> float:
 
 def _rutas_vigentes(pais: str, tramos: list[ViajeTramo], rutas: list, idioma: str = "es") -> list:
     """The routes of the picker as this group's trips measure them: one with a lap in progress (open or with saved km) keeps the length that
-    lap started with, whatever the group is today. The rest measure what a trip started now would."""
+    lap started with, whatever the group is today. The rest measure what a trip started now would. `terminada`: the route of the trip that
+    just arrived with the length it had: its row says that too, however the group changed since (C5-53)."""
     salida = []
     for r in rutas:
         propios = [t for t in tramos if t.ruta == r["id"] and sentido_de(t) == "ida" and not t.terminado]
@@ -908,6 +909,7 @@ def armar(db: Session, request: Request, usuario, grupo: Grupo, admin: bool, pai
     empezadas = {t.ruta for t in d.tramos} | ({viaje_real.ruta} if viaje_real is not None and viaje_real.ruta else set())
     abiertos = viaje_niveles.abiertos(db, grupo_id=grupo.id)
     cerradas = viaje_niveles.motivos(lambda clave, **vars: _t(request, clave, **vars), rutas, abiertos, True)
+    cortas = viaje_niveles.motivos(lambda clave, **vars: _t(request, clave, **vars), rutas, abiertos, True, corto=True)
     para_empezar = viaje_niveles.solo_abiertas(rutas, abiertos)   # the recommendation is always a route that can be started
     pendientes = [r for r in para_empezar if r["id"] not in hechas] or para_empezar
     recomendada = v.recomendada(pendientes, v.ritmo_de_grupo([v.ritmo_semanal(acts, hoy) for acts in activas]), SEMANAS_META)
@@ -962,7 +964,7 @@ def armar(db: Session, request: Request, usuario, grupo: Grupo, admin: bool, pai
     filas = filas_viaje(request, pais=pais, rutas=rutas, ruta=ruta, av=av, sentido=sentido, textos=textos, estado=estado, ritmo=ritmo_texto,
                         guardado=avance, guardado_r=avance_r, previa_cambio=previa_rutas, hechas=hechas, regresadas=regresadas, recomendada=recomendada, en_curso=en_curso,
                         abre_de=lambda r: puede_regreso(pais_id, r, idas_hechas), escenas_en=empezadas, de_regreso=de_regreso, g=True,
-                        extra=personas_de, otras={r["id"]: r for r in gemelas_}, cerradas=cerradas)
+                        extra=personas_de, otras={r["id"]: r for r in gemelas_}, cerradas=cerradas, cerradas_cortas=cortas)
     return {**respuesta_viaje(pais_id=pais_id, pais=pais, idioma=idioma, estado=estado, previa=previa, ruta=ruta, rv=rv, av=av, sentido=sentido,
                               textos=textos, filas=filas, hoy=hoy, version=version,
                               ya_llego=db.scalar(select(Sello.id).where(Sello.usuario_id == usuario.id).limit(1)) is not None

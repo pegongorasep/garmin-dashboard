@@ -95,7 +95,16 @@ const VIAJE = (() => {
         () => { if (!confirmed) button.focus(); });
     });
   }
+  const LOCK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" focusable="false">'
+    + '<rect x="5" y="11" width="14" height="9" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
+  /** A route whose level is not open: the lock and why (short text from Python), inside the card itself. */
+  function insigniaCerrada(motivo) {
+    const candado = h("span", { class: "v-cand", "aria-hidden": "true" });
+    candado.innerHTML = LOCK_SVG;
+    return h("em", { class: "v-ins cerrada" }, candado, motivo);
+  }
   function insignia(x) {
+    if (x.locked) return insigniaCerrada(x.motivo || "");
     // un regreso a medias (abandonado): sus km siguen guardados
     if (x.puede_regreso && x.regreso_km >= 1 && x.regreso_km < x.km)
       return h("em", { class: "v-ins suave" }, T("sitio.viaje.guardado_regreso", { km: Math.floor(x.regreso_km) }));

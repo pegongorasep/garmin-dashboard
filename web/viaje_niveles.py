@@ -14,17 +14,39 @@ def _niveles(rutas) -> set[int]:
     return {n for r in rutas if (n := datos_viaje.nivel_de(r)) is not None}
 
 
-def terminados_personal(db: Session, uid: int) -> set[int]:
-    """The levels a person finished: their own stamps (`clave` «p»; an arrival, or passing the destination of the route), before the levels too."""
-    return _niveles(db.scalars(sa.select(Sello.ruta).where(Sello.usuario_id == uid, Sello.clave == "p", Sello.idas >= 1)))
+def rutas_personal(db: Session, uid: int) -> set[str]:
+    """The routes a person finished: their own stamps (`clave` «p»; an arrival, or passing the destination of the route), before the levels too."""
+    return set(db.scalars(sa.select(Sello.ruta).where(Sello.usuario_id == uid, Sello.clave == "p", Sello.idas >= 1)))
 
 
-def terminados_grupo(db: Session, grupo_id: int) -> set[int]:
-    """The levels a group finished: the laps it closed as arrived and the stamps with its own mark (`g<id>`). Never what its members did alone."""
+def rutas_grupo(db: Session, grupo_id: int) -> set[str]:
+    """The routes a group finished: the laps it closed as arrived and the stamps with its own mark (`g<id>`). Never what its members did alone."""
     laps = db.scalars(sa.select(ViajeTramo.ruta).join(Viaje, Viaje.id == ViajeTramo.viaje_id)
                       .where(Viaje.grupo_id == grupo_id, ViajeTramo.terminado.is_(True)).distinct())
     sellos = db.scalars(sa.select(Sello.ruta).where(Sello.clave == f"g{grupo_id}", Sello.idas >= 1).distinct())
-    return _niveles([*laps, *sellos])
+    return {*laps, *sellos}
+
+
+def terminados_personal(db: Session, uid: int) -> set[int]:
+    """The levels a person finished (see `rutas_personal`)."""
+    return _niveles(rutas_personal(db, uid))
+
+
+def terminados_grupo(db: Session, grupo_id: int) -> set[int]:
+    """The levels a group finished (see `rutas_grupo`)."""
+    return _niveles(rutas_grupo(db, grupo_id))
+
+
+def recien_abiertos(db: Session, ruta_id: str, uid: int | None = None, grupo_id: int | None = None) -> list[int]:
+    """The levels that finishing `ruta_id` opened for the person (`uid`) or group (`grupo_id`): open now and not open without it (nothing when
+    another route of that level, in any version, was already finished). Sorted."""
+    nivel = datos_viaje.nivel_de(ruta_id)
+    if nivel is None:
+        return []
+    hechas = rutas_grupo(db, grupo_id) if grupo_id is not None else rutas_personal(db, uid)
+    otras = {r for r in hechas if datos_viaje.nivel_de(r) is not None and datos_viaje.ruta_base(r) != datos_viaje.ruta_base(ruta_id)}
+    grupo = grupo_id is not None
+    return sorted(niveles.abiertos(_niveles(hechas), grupo) - niveles.abiertos(_niveles(otras), grupo))
 
 
 def abiertos(db: Session, uid: int | None = None, grupo_id: int | None = None) -> set[int]:
@@ -34,9 +56,9 @@ def abiertos(db: Session, uid: int | None = None, grupo_id: int | None = None) -
     return niveles.abiertos(terminados_personal(db, uid))
 
 
-def motivos(request_t, rutas: list, abiertos_: set[int], grupo: bool) -> dict:
+def motivos(request_t, rutas: list, abiertos_: set[int], grupo: bool, corto: bool = False) -> dict:
     """{route id: why it is still closed} for the closed routes of a list (the ones with a level that is not open). `request_t(key, **vars)`
-    writes a text in the person's language. Personal levels 6 and 7 add «or do it as a group»."""
+    writes a text in the person's language. Personal levels 6 and 7 add «or do it as a group». `corto`: the short wording that fits a card."""
     out = {}
     for r in rutas:
         nivel = r.get("nivel")
@@ -44,7 +66,7 @@ def motivos(request_t, rutas: list, abiertos_: set[int], grupo: bool) -> dict:
             continue
         n = niveles.para_abrir(nivel, abiertos_)
         clave = "viaje.g_cerrada" if grupo else "viaje.cerrada_o_grupo" if nivel >= niveles.GRUPO_DESDE else "viaje.cerrada"
-        out[r["id"]] = request_t(clave, n=n)
+        out[r["id"]] = request_t(clave + "_corta" if corto else clave, n=n)
     return out
 
 
