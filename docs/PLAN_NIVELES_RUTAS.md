@@ -65,3 +65,38 @@ ritmo normal o alto; a ritmo bajo, hasta 8 meses solo en la larga personal.
 - **F4 Prueba de números**: la simulación numérica (grupos de 1–6, mezclas de ritmos) como prueba fija.
 - Después: simulación de uso corta (7–10 días) con varios grupos, gente en dos o tres grupos, entradas y salidas a medio
   viaje, alguien que nunca registra, desbloqueo, y registro por la app.
+
+## Tanda 2 (2026-12-24, tras la corrida 5 de simulación; Pedro aprobó las reglas R1 y R2)
+
+Un commit local por fase. Bitácora de la corrida: hallazgos `C5-n`.
+
+### T1 Regla R1: el viaje de grupo arranca con lo de la semana
+- Al empezar un viaje de grupo cuenta lo que cada integrante lleva **esa semana** (lunes 00:00 local → ahora), solo desde que entró al grupo y solo
+  lo que **no contó ya en otro viaje de ese grupo**. Nunca más de una semana (un grupo que tarda meses en elegir ruta solo recibe la semana).
+- Al arrancar, si hay algo: «El viaje arranca con 6.2 km: lo que ya llevan esta semana». Sin nada, no sale el renglón.
+- Quitar el texto «Los km cuentan desde el día en que eliges una; lo de días anteriores no» donde contradiga la regla.
+- El viaje personal no cambia.
+
+### T2 Regla R2: el viaje crece hasta la primera parada
+- Mientras el grupo no haya llegado a la **primera parada** del viaje, cada persona que entra lo hace crecer (km por persona × integrantes); se
+  guarda en `km_ruta` de sus tramos. Llegada la primera parada, fijo. **Nunca se achica** (salidas y bajas no lo cambian).
+- Avisos: al empezar («50 km. Si entra alguien antes de llegar a Hoctún, el viaje crece»); en el chat cuando alguien entra a tiempo («Entró Lalo:
+  el viaje ahora mide 100 km, 50 por persona»); en el chat cuando entra tarde («Entró Nora. Este viaje ya no cambia; ella cuenta para el siguiente»).
+
+### T3 Candado, motivo y festejo de desbloqueo
+- Ruta cerrada: candado visible en la tarjeta y el motivo en la tarjeta misma (no debajo de la lista ni solo al tocar). Personal y grupo.
+- Al terminar una ruta que abre niveles: festejo «Desbloqueaste…» con las rutas que se abrieron (personal y grupo), una vez.
+
+### T4 Claridad en grupos (hallazgos de la corrida 5)
+- Quitar a alguien: pide confirmación; a la persona quitada se le dice al entrar («Ya no estás en Familia») con salida clara; al que se sale, igual
+  («Saliste de Familia») en vez de la pantalla vacía de grupos (C5-40, C5-52, C5-56).
+- Renglón «Otros · 2 km» explicado («de quienes ya no están en el grupo») (C5-46).
+- Un viaje terminado muestra siempre su largo guardado, aunque cambien los integrantes (C5-53: se vio 40 y 50 a la vez; verificar primero).
+- El selector Corriendo/Caminando abre según la persona que elige (C5-2); con «Corriendo» elegido, mapa y lista dicen lo mismo (C5-25).
+- El mensaje de arranque de un viaje versión caminata no dice «cada km que corras» (C5-29).
+- «Cuenta desde que entraste al grupo» no se le muestra a quien está desde el inicio del viaje (C5-26).
+- Quien no es administrador y el grupo no tiene ruta: «Paty todavía no elige ruta», no «¿a dónde va el grupo?» con botón grande (C5-13/17). Decidir
+  y probar quién puede elegir la ruta del grupo (hoy cualquiera: C5-51); dejarlo como está si es intencional, pero el chat dice quién eligió.
+- Festejo resumen: el número de «Ganaste N cosas» coincide con lo que se muestra; cada sello dice de qué viaje es (C5-47, C5-50).
+- Premios de grupo a quien no aportó ningún km en ese viaje: no se festejan (C5-57).
+- La tira de tarjetas de abajo no reordena al tocar y deja ver que hay más (C5-8, C5-27, C5-44).
