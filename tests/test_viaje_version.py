@@ -366,3 +366,23 @@ def test_round_trip_route_labels_its_last_stop_as_the_return():
     en = next(r for r in datos_viaje.cargar("yucatan", "en")["grupo"] if r["id"] == "vuelta")
     assert en["paradas"][-1]["nombre"] == "Mérida (back)"
     assert datos_viaje.cargar("yucatan")["inicio"]["nombre"] == "Mérida"   # the start keeps its name
+
+
+def test_personal_change_mode_rows_say_what_each_route_would_start_with(web_ctx):
+    """Simulation 3, day 8: the picker said one number, the new route another. Each row promises what choosing it gives."""
+    uid, cl = _arribo_caminando(web_ctx)
+    garmin(web_ctx, uid, "c", "2026-11-27", 40.0, "walking")   # a lot of leftover km before the system starts the next route
+    _dia(web_ctx, "2026-11-30")
+    d = cl.get("/api/viaje").json()
+    auto = d["ruta"]["id"]
+    assert d["cambio"] is True
+    otras = [r for r in d["rutas"] if r["id"] != auto]
+    assert otras and all("llevaria" in r for r in otras)
+    for r in otras:
+        assert r["avance_km"] == r["llevaria"]["km"] and r["llevaria"]["total"] == r["km"]
+        assert r["llevaria"]["casi"] == (r["llevaria"]["km"] > r["km"] / 2)
+    elegida = min(otras, key=lambda r: r["km"])
+    promesa = elegida["llevaria"]
+    post(cl, elegida["id"])
+    km, guardados, _ = _km_en_ruta(web_ctx, uid)
+    assert abs(km - promesa["km"]) < 0.06 and abs(guardados - promesa["guardados"]) < 0.06

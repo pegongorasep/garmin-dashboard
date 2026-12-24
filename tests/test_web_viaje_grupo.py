@@ -984,3 +984,62 @@ def test_group_change_window_closes_after_a_week(m):
     m.ctx.app.state.reloj = lambda: datetime(2026, 12, 6, 18, 0, tzinfo=timezone.utc)   # 9 days after the auto start
     r = m.ver("Beto").json()
     assert "cambio" not in r and r["puede_elegir"] is False
+
+
+# --- change mode: every number comes from the same place (simulation 3, day 8) ----------------------------------------------------------
+
+def _auto_con_sobrantes(m):
+    """Arrives with a big leftover (90 km after the finish), the system starts the next route on the 27th and the window to change it is open."""
+    llegar(m)
+    m.corre("Ana", 25, 90.0)
+    m.dia(27)
+    r = m.ver().json()
+    assert r["estado"] == "en_camino" and r["cambio"] is True
+    return r
+
+
+def test_change_mode_rows_say_what_each_route_would_start_with_and_that_is_what_it_does(m):
+    r = _auto_con_sobrantes(m)
+    auto = r["ruta"]["id"]
+    otras = [x for x in r["rutas"] if x["id"] != auto]
+    assert otras and all("llevaria" in x for x in otras)
+    for x in otras:   # what the row promises is what choosing it gives: the km, the part kept saved and the km of the preview itself
+        assert x["avance_km"] == x["llevaria"]["km"] and x["vista"]["km"] == x["llevaria"]["km"]
+        assert x["llevaria"]["total"] == x["km"] and x["llevaria"]["casi"] == (x["llevaria"]["km"] > x["km"] / 2)
+    chica = min(otras, key=lambda x: x["km"])
+    promesa = chica["llevaria"]
+    n = m.elegir(chica["id"]).json()
+    assert abs(n["km"] - promesa["km"]) < 0.1
+    with m.ctx.sesiones() as db:
+        guardado = sum(t.retenido_km or 0 for t in db.scalars(sa.select(ViajeTramo).where(ViajeTramo.ruta == chica["id"])))
+    assert abs(guardado - promesa["guardados"]) < 0.1
+    assert abs(sum(p["km"] for p in n["personas"]) + n["otros"]["km"] - n["km"]) < 0.11   # the shares add up to the group's km
+
+
+def test_the_preview_changes_nothing(m):
+    r = _auto_con_sobrantes(m)
+    with m.ctx.sesiones() as db:
+        antes = [(t.id, t.ruta, t.cerrado, t.traido_km, t.retenido_km, t.km_fijo) for t in db.scalars(sa.select(ViajeTramo).order_by(ViajeTramo.id))]
+    m.ver()
+    m.ver("Beto")
+    with m.ctx.sesiones() as db:
+        despues = [(t.id, t.ruta, t.cerrado, t.traido_km, t.retenido_km, t.km_fijo) for t in db.scalars(sa.select(ViajeTramo).order_by(ViajeTramo.id))]
+    assert antes == despues and m.ver().json()["ruta"]["id"] == r["ruta"]["id"]
+
+
+def test_change_mode_rows_also_come_when_the_picker_is_opened_with_the_country(m):
+    auto = _auto_con_sobrantes(m)["ruta"]["id"]
+    r = m.cl["Ana"].get(f"/api/grupos/{m.gid}/viaje?pais=yucatan").json()
+    assert r["textos"]["mirando"] and all("llevaria" in x for x in r["rutas"] if x["id"] != auto)
+
+
+def test_change_mode_texts_say_the_start_the_saved_remainder_and_almost_finished(m):
+    r = _auto_con_sobrantes(m)
+    por = {x["id"]: x["llevaria"] for x in r["rutas"] if "llevaria" in x}
+    chica = min((x for x in r["rutas"] if "llevaria" in x), key=lambda x: x["km"])
+    ll = por[chica["id"]]
+    assert ll["casi"] is True and ll["texto"] == "Casi terminada con lo que trae el grupo."
+    assert ll["detalle"].startswith("Empezarían con ") and "km quedan guardados para el siguiente." in ll["detalle"]
+    assert ll["detalle"].endswith("Casi terminada con lo que trae el grupo.") and chica["vista"]["mini"] == ll["detalle"]
+    grande = max((x for x in r["rutas"] if "llevaria" in x), key=lambda x: x["km"])["llevaria"]
+    assert grande["casi"] is False and grande["texto"].startswith("Empezarían con ") and "Casi" not in grande["detalle"]

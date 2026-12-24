@@ -99,6 +99,8 @@ const VIAJE = (() => {
     // un regreso a medias (abandonado): sus km siguen guardados
     if (x.puede_regreso && x.regreso_km >= 1 && x.regreso_km < x.km)
       return h("em", { class: "v-ins suave" }, T("sitio.viaje.guardado_regreso", { km: Math.floor(x.regreso_km) }));
+    // change mode: Python wrote what the route would start with (and «casi terminada» past half)
+    if (x.llevaria) return h("em", { class: x.llevaria.casi ? "v-ins" : "v-ins suave" }, x.llevaria.texto);
     if (x.hecha) return h("em", { class: "v-ins ok" }, T("sitio.viaje.hecha"));
     if (x.avance_km > 0) return h("em", { class: "v-ins suave" }, T("sitio.viaje.guardado", { km: Math.floor(x.avance_km) }));
     if (x.recomendada) return h("em", { class: "v-ins" }, T("sitio.viaje.recomendada"));

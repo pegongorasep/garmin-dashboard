@@ -368,6 +368,23 @@ def _topar_sobrantes(d: "_Datos", nuevos: list[ViajeTramo], con_previo: set, rut
         t.retenido_km = round(sobra - t.traido_km, 3)
 
 
+def previa_cambio(db: Session, grupo_id: int, pais: str, ruta_id: str, hoy: date) -> dict | None:
+    """What the group would have if it changed to `ruta_id` today: {km: what it starts with on that route, guardados: the part kept saved
+    for the next one}. It runs the real `elegir` inside a SAVEPOINT and rolls it back, so the preview and the choice can never disagree.
+    None if the route cannot be chosen."""
+    savepoint = db.begin_nested()
+    try:
+        elegir(db, grupo_id, pais, ruta_id, hoy)
+        viaje = viaje_de(db, grupo_id)
+        d = _Datos(db, viaje, grupo_id, hoy)
+        nuevos = [t for t in _de_la_ruta(d.tramos, ruta_id, sentido_de(viaje)) if not t.cerrado]
+        return {"km": round(sum(d.km_vivo(t) for t in nuevos), 1), "guardados": round(sum(t.retenido_km or 0.0 for t in nuevos), 1)}
+    except ValueError:
+        return None
+    finally:
+        savepoint.rollback()
+
+
 def auto_iniciar(db: Session, grupo_id: int, hoy: date) -> bool:
     """Behaviour: after an ARRIVAL (never for a group that never chose, nor after abandoning on purpose), if `AUTO_DIAS_GRUPO` full days pass
     without a route, starts the recommended next one (same version as the one just finished, with the capped leftovers of `elegir`), marks
@@ -776,8 +793,10 @@ def armar(db: Session, request: Request, usuario, grupo: Grupo, admin: bool, pai
             quienes, resto = [], {"km": 0.0, "pct": 0.0}
         return {"personas": quienes, "otros": resto, "peloton": corren}
 
+    previa_rutas = {r["id"]: p for r in rutas if r["id"] != viaje_real.ruta and (p := previa_cambio(db, grupo.id, pais_id, r["id"], hoy)) is not None} \
+        if cambio and viaje_real is not None and pais_id == viaje_real.pais else {}
     filas = filas_viaje(request, pais=pais, rutas=rutas, ruta=ruta, av=av, sentido=sentido, textos=textos, estado=estado, ritmo=ritmo_texto,
-                        guardado=avance, guardado_r=avance_r, hechas=hechas, regresadas=regresadas, recomendada=recomendada, en_curso=en_curso,
+                        guardado=avance, guardado_r=avance_r, previa_cambio=previa_rutas, hechas=hechas, regresadas=regresadas, recomendada=recomendada, en_curso=en_curso,
                         abre_de=lambda r: puede_regreso(pais_id, r, idas_hechas), escenas_en=empezadas, de_regreso=de_regreso, g=True,
                         extra=personas_de)
     return {**respuesta_viaje(pais_id=pais_id, pais=pais, idioma=idioma, estado=estado, previa=previa, ruta=ruta, rv=rv, av=av, sentido=sentido,
