@@ -203,3 +203,8 @@ def mejores_marcas(historial: list, hoy=None) -> list:
         a = max(largas, key=lambda x: (x["distance"], x["startTimeLocal"]))
         out.append(marca("larga", tt("motor.marca.larga"), a, a["duration"], a["distance"]))
     return out
+
+
+def marca_de_distancia(km: float) -> str | None:
+    """The key of the standard distance (5k, 10k, 21k, 42k) a race of `km` matches within 10 %, or None. Same rule as «Tu semana»."""
+    return next((clave for clave, _, m in MARCAS[2:] if abs(km - m / 1000) <= 0.1 * m / 1000), None)

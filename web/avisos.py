@@ -11,6 +11,7 @@ from datetime import date, timedelta, timezone
 from sqlalchemy import delete, or_, select
 
 from dashboard import i18n
+from dashboard.metricas import carreras as mt_carreras
 
 from .atleta import crudo_de
 from .db import deshacer
@@ -294,6 +295,9 @@ def chat_celebraciones(db, request, u: Usuario, hoy: date) -> int:
             dato = {"tipo": tipo, "url": f"/#juntos/persona/{u.id}"}
             if tipo == "carrera":
                 dato["km"] = c.get("km")
+                marca = mt_carreras.marca_de_distancia(c["km"]) if isinstance(c.get("km"), (int, float)) else None
+                if marca and c.get("tiempo_s"):   # a standard race says its name and time: «Daniela corrió su 10K en 58:00»
+                    dato.update({"marca": marca, "tiempo_s": int(c["tiempo_s"])})
             n += chat.auto(db, u.id, None, dato, f"u{u.id}:{c['id']}")
         return n
     except Exception as e:   # noqa: BLE001

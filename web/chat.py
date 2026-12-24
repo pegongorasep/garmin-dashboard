@@ -50,6 +50,10 @@ def texto_auto(dato, idioma: str, nombre: str | None = None) -> str | None:
     if tipo not in _SIN_AUTOR and not nombre:
         return None
     vars = {"nombre": nombre or ""}
+    marca, seg = dato.get("marca"), dato.get("tiempo_s")
+    if tipo == "carrera" and marca in ("5k", "10k", "21k", "42k") and isinstance(seg, int) and seg > 0:
+        tiempo = f"{seg // 3600}:{seg % 3600 // 60:02d}:{seg % 60:02d}" if seg >= 3600 else f"{seg // 60}:{seg % 60:02d}"
+        return i18n.t("chat.auto.carrera_marca", idioma, nombre=nombre, marca=i18n.t(f"motor.marca.{marca}", idioma), tiempo=tiempo)
     if tipo in ("corrida", "caminata", "carrera"):
         try:
             vars["km"] = f"{float(dato.get('km')):.1f}"

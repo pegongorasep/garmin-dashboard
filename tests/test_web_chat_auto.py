@@ -116,7 +116,7 @@ def test_ciudad_y_llegada_solo_en_su_grupo(m):
 def test_celebraciones(m, monkeypatch):
     hoy, ayer, viejo = "2026-11-20", "2026-11-19", "2026-11-10"
     cel = [{"id": "semana:2026-11-16", "tipo": "semana", "fecha": hoy}, {"id": "record:5000:" + ayer, "tipo": "record", "fecha": ayer, "nombre": "5 km"},
-           {"id": "carrera:" + hoy + ":0", "tipo": "carrera", "fecha": hoy, "km": 10.0}, {"id": "plan:2026-09-01", "tipo": "plan", "fecha": viejo},
+           {"id": "carrera:" + hoy + ":0", "tipo": "carrera", "fecha": hoy, "km": 10.0, "tiempo_s": 3480}, {"id": "plan:2026-09-01", "tipo": "plan", "fecha": viejo},
            {"id": "sesion:x", "tipo": "sesion", "fecha": hoy}]
     monkeypatch.setattr(calculo, "calcular_base", lambda db, u, ahora=None, idioma=None: {"celebraciones": {"hoy": cel}})
     req = SimpleNamespace(app=m.ctx.app)
@@ -126,7 +126,7 @@ def test_celebraciones(m, monkeypatch):
             assert avisos.chat_celebraciones(db, req, db.get(Usuario, m.ids[quien]), date(2026, 11, 20)) == 3
         assert avisos.chat_celebraciones(db, req, db.get(Usuario, m.ids["Ana"]), date(2026, 11, 20)) == 0
     t = textos(m, "Carla")
-    assert t.count("Ana completó su semana del plan") == 1 and "Beto rompió un récord" in t and "Ana corrió una carrera de 10.0 km" in t
+    assert t.count("Ana completó su semana del plan") == 1 and "Beto rompió un récord" in t and "Ana corrió su 10K en 58:00" in t and not any("carrera de 10.0" in x for x in t)
     assert not any("terminó su plan" in x for x in t)
 
 
@@ -140,3 +140,9 @@ def test_un_error_interno_no_tumba(m, monkeypatch):
     monkeypatch.setattr(calculo, "calcular_base", truena)
     with m.ctx.sesiones() as db:
         assert avisos.chat_celebraciones(db, SimpleNamespace(app=m.ctx.app), db.get(Usuario, m.ids["Ana"]), __import__("datetime").date(2026, 11, 20)) == 0
+
+
+def test_carrera_without_a_standard_distance_keeps_the_km_text():
+    from web import chat
+    assert chat.texto_auto({"tipo": "carrera", "km": 7.3}, "es", "Ana") == "Ana corrió una carrera de 7.3 km"
+    assert chat.texto_auto({"tipo": "carrera", "km": 10.0, "marca": "10k", "tiempo_s": 3480}, "en", "Ana") == "Ana ran their 10K in 58:00"
