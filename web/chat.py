@@ -200,7 +200,7 @@ def _armar(db: Session, request: Request, usuario: Usuario, gid: int, admin: boo
     reacc = {mid: [{"emoji": e, "n": c[e], "mia": e in propias.get(mid, set())} for e in EMOJIS if e in c] for mid, c in cuenta.items()}
     noms = menciones.nombres(db, gid, set().union(*(menciones.ids_de(m.texto) for m in filas if m.tipo == "persona" and not m.borrado)) - ocultos.people)
     salida = []
-    for m in filas:
+    for m in sorted(filas, key=lambda x: (x.creado, x.id)):   # strictly by time: a line written late but dated earlier goes where it happened
         if (m.tipo == "auto" and m.autor_id in pausados) or ocultos.message(m):
             continue
         j = _json(request, usuario, admin, m, autores, fotos, reacc, noms)

@@ -597,7 +597,8 @@ function cambiarBoton(v, grupo) {
     window.VIAJE_CAMBIAR = Date.now();
     location.hash = destino;
   };
-  return h("button", { type: "button", class: "vr-cambiar boton sec", onclick: alTocar }, T("sitio.viaje.cambiar_viaje"));
+  const texto = T(grupo ? "sitio.viaje.cambiar_grupo" : "sitio.viaje.cambiar_mio");
+  return h("button", { type: "button", class: "vr-cambiar boton sec", onclick: alTocar }, texto);
 }
 
 function tarjetaCamino(v) {
@@ -633,8 +634,8 @@ function tarjetaCamino(v) {
     grande,
     v.lugares ? h("span", { class: v.monitos === false ? "vr-dib vr-sin" : "vr-dib", "aria-hidden": "true" }) : null,
     h("span", { class: "vr-pie" }, h("span", { class: "vr-falta" }, falta), h("span", { class: "vr-km" }, km)),
-    ...avisos.map((texto) => h("span", { class: "vr-aviso" }, texto)),
-    autoTxt && v.cambio ? cambiarBoton(v, grupo) : null,
+    ...avisos.flatMap((texto) => [h("span", { class: "vr-aviso" }, texto), texto === autoTxt && v.cambio ? cambiarBoton(v, grupo) : null])
+      .filter(Boolean),   // the change button sits right under the notice that mentions it
     renglonPie(v));
   // sin el código (sin red) la tarjeta se queda con sus textos
   if (v.lugares) cargarViajeHoy(hayMascota(v, v.corredores)).then(() => VIAJE_HOY.pintar(el, v, (((ui().primer_inicio || {}).barras) || {}).llave)).catch(() => {});
