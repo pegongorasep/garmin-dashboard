@@ -570,6 +570,7 @@ err.rep_anidada: "This session has repetitions inside repetitions and can't be e
 err.sin_pasos: "The session needs at least one step"
 err.no_sesion: "That session no longer exists."
 err.no_edita: "This session (quality or test) can't be edited by hand."
+err.f_formulario: "The form arrived incomplete. Please try again."
 err.f_min_int: "Row {i}: minutes must be a whole number"
 err.f_min_rango: "Row {i}: minutes must be between 1 and 240"
 err.f_zona: "Row {i}: the zone must be Z1 to Z5"

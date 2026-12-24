@@ -534,3 +534,18 @@ def test_sick_or_hurt_screen_leads_with_ya_estoy_bien_when_a_pause_is_open_and_h
     d = dialogo(cl.get("/plan/acciones").text)
     assert d.index(">Ya estoy bien</button>") < d.index("Pausar mi plan")
     assert cl.post("/plan/enfermedad", data={"csrf": tok(cl), "tipo": "", "desde": "2026-11-26"}).status_code == 400   # needs a choice
+
+
+def test_session_editor_ignores_rows_past_the_cap_and_bad_numbers(web_ctx):
+    """`filas` comes from the form: it must not drive an unbounded loop, and a bad number is a 400, never a 500."""
+    uid, cl = listo(web_ctx)
+    base = {"filas": "4", "tipo_1": "trote", "min_1": "20", "zona_1": "Z2", "grupo_1": "0"}
+    # A row far past the cap is not read (the loop stops at MAX_FILAS).
+    r = cl.post("/plan/sesion/4/larga", data={**base, "csrf": tok(cl), "filas": "100000", "min_100000": "30",
+                                               "tipo_100000": "trote", "zona_100000": "Z2"})
+    assert r.status_code == 303
+    s = next(x for x in plan_de(web_ctx, uid)["weeks"][3]["sessions"] if x["id"] == "larga")
+    assert s["minutes"] == 20
+    # Non-numeric counters: the editor comes back with an error.
+    assert cl.post("/plan/sesion/4/larga", data={**base, "csrf": tok(cl), "filas": "abc"}).status_code == 400
+    assert cl.post("/plan/sesion/4/larga", data={**base, "csrf": tok(cl), "grupo_1": "x"}).status_code == 400

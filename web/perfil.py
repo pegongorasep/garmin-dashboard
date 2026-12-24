@@ -23,6 +23,7 @@ FORMATOS = {"JPEG", "PNG", "WEBP"}
 MAX_PIXELES = 50_000_000
 COLORES = 6   # clases av-0..av-5 (tokens del sistema de diseño)
 Image.MAX_IMAGE_PIXELS = MAX_PIXELES
+MAX_PIXELES_DECODIFICADOS = 25_000_000   # what we accept to hold in memory (75 MB as RGB)
 
 
 class FotoInvalida(ValueError):
@@ -67,6 +68,10 @@ def procesar_foto(datos: bytes) -> bytes:
         with Image.open(io.BytesIO(datos)) as im:
             if im.format not in FORMATOS:
                 raise FotoInvalida("perfil.err_formato")
+            im.draft("RGB", (LADO * 2, LADO * 2))   # a JPEG decodes already reduced; other formats ignore it
+            # Pillow only warns between 1x and 2x MAX_IMAGE_PIXELS, and a few KB can declare that canvas.
+            if im.width * im.height > MAX_PIXELES_DECODIFICADOS:
+                raise FotoInvalida("perfil.err_grande")
             im = ImageOps.exif_transpose(im)
             im = ImageOps.fit(im.convert("RGB"), (LADO, LADO), Image.Resampling.LANCZOS)
     except FotoInvalida:

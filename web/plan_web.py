@@ -254,6 +254,9 @@ def sesion_de(plan, n, sid):
         raise HTTPException(404)
     return w, s
 
+MAX_FILAS = 40   # rows the session editor reads from one form
+
+
 def editor(request, usuario, db, atleta_id, n, sid, status=200, filas=None, veces=None, error=None):
     atleta, redir = resolver(db, usuario, atleta_id)
     if redir:
@@ -283,11 +286,17 @@ def sesion_post(request: Request, n: int, sid: str, atleta_id: int | None = None
     plan = plan_guardado(db, atleta)
     w, s = sesion_de(plan, n, sid)
     filas, veces = [], {}
-    for i in range(1, int(form.get("filas", 0) or 0) + 1):
-        if not str(form.get(f"min_{i}", "")).strip():
-            continue   # fila vacía
-        filas.append({"tipo": form.get(f"tipo_{i}") or "trote", "min": form.get(f"min_{i}"), "zona": form.get(f"zona_{i}", "Z2"),
-                      "grupo": int(form.get(f"grupo_{i}") or 0), "nota": form.get(f"nota_{i}", ""), "opcional": form.get(f"opc_{i}") == "1"})
+    try:
+        declared_rows = int(form.get("filas", 0) or 0)
+        # The count comes from the form: never loop past the cap, whatever it says.
+        for i in range(1, min(declared_rows, MAX_FILAS) + 1):
+            if not str(form.get(f"min_{i}", "")).strip():
+                continue   # fila vacía
+            filas.append({"tipo": form.get(f"tipo_{i}") or "trote", "min": form.get(f"min_{i}"),
+                          "zona": form.get(f"zona_{i}", "Z2"), "grupo": int(form.get(f"grupo_{i}") or 0),
+                          "nota": form.get(f"nota_{i}", ""), "opcional": form.get(f"opc_{i}") == "1"})
+    except ValueError:
+        return editor(request, usuario, db, atleta_id, n, sid, status=400, error=texto(ErrorT("err.f_formulario"), request.state.t))
     for g in range(1, plan_vivo.MAX_GRUPOS + 1):
         try:
             veces[g] = int(form.get(f"veces_{g}") or 0)

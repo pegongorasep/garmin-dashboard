@@ -570,6 +570,7 @@ err.rep_anidada: "Esta sesión tiene repeticiones dentro de repeticiones y no se
 err.sin_pasos: "La sesión necesita al menos un paso"
 err.no_sesion: "Esa sesión ya no existe."
 err.no_edita: "Esta sesión (calidad o prueba) no se edita a mano."
+err.f_formulario: "El formulario llegó incompleto. Vuelve a intentarlo."
 err.f_min_int: "Fila {i}: los minutos deben ser un número entero"
 err.f_min_rango: "Fila {i}: los minutos deben estar entre 1 y 240"
 err.f_zona: "Fila {i}: la zona debe ser de Z1 a Z5"

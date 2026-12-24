@@ -200,3 +200,19 @@ def test_formularios_con_mensajes_de_validacion_en_el_idioma_de_la_pagina(web_ct
     assert cl.get("/estaticos/validacion.js").status_code == 200
     assert "Obligatorio" in t.split('name="apellido"')[1].split("</label>")[0]   # the surname says it is required
     assert "/estaticos/validacion.js" in web_ctx.cliente().get("/entrar").text
+
+
+def test_profile_photo_with_too_many_pixels_is_refused_before_decoding():
+    """A tiny file can declare a huge canvas: Pillow only warns between 1x and 2x MAX_IMAGE_PIXELS, so we check ourselves."""
+    import io
+
+    import pytest
+    from PIL import Image
+
+    from web import perfil
+    grande = io.BytesIO()
+    Image.new("1", (6000, 5000)).save(grande, "PNG")   # 30 M pixels, a few KB
+    assert len(grande.getvalue()) < perfil.MAX_BYTES
+    with pytest.raises(perfil.FotoInvalida) as error:
+        perfil.procesar_foto(grande.getvalue())
+    assert error.value.args[0] == "perfil.err_grande"
