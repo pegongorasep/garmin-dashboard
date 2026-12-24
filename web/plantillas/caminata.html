@@ -26,14 +26,14 @@
   </div>
   <label class="campo{% if errores.km %} error{% endif %}">
     <span class="campo-t">{{ t("web.caminata.km") }}</span>
-    <input class="cam-grande" type="text" name="km" value="{{ v.get('km', '') }}" inputmode="decimal" autocomplete="off" placeholder="3.2">
+    <input class="cam-grande" type="text" name="km" value="{{ v.get('km', '') }}" inputmode="decimal" autocomplete="off" placeholder="{{ t('web.caminata.ej', valor='3.2') }}">
     {% if errores.km %}<span class="error-t" role="alert"><span class="badge bad">✕</span>{{ t(errores.km) }}</span>{% endif %}
   </label>
   <fieldset class="cam-tiempo">
     <legend class="campo-t">{{ t("web.caminata.tiempo") }}</legend>
     <div class="cam-hm">
-      <label><input class="cam-grande" type="text" name="h" value="{{ v.get('h', '') }}" inputmode="numeric" autocomplete="off" placeholder="0" aria-label="{{ t('web.caminata.horas') }}"><span>{{ t("web.caminata.h") }}</span></label>
-      <label><input class="cam-grande" type="text" name="min" value="{{ v.get('min', '') }}" inputmode="numeric" autocomplete="off" placeholder="45" aria-label="{{ t('web.caminata.minutos') }}"><span>{{ t("web.caminata.min") }}</span></label>
+      <label><input class="cam-grande" type="text" name="h" value="{{ v.get('h', '') }}" inputmode="numeric" autocomplete="off" placeholder="{{ t('web.caminata.ej', valor='0') }}" aria-label="{{ t('web.caminata.horas') }}"><span>{{ t("web.caminata.h") }}</span></label>
+      <label><input class="cam-grande" type="text" name="min" value="{{ v.get('min', '') }}" inputmode="numeric" autocomplete="off" placeholder="{{ t('web.caminata.ej', valor='45') }}" aria-label="{{ t('web.caminata.minutos') }}"><span>{{ t("web.caminata.min") }}</span></label>
     </div>
     {% if errores.tiempo %}<span class="error-t" role="alert"><span class="badge bad">✕</span>{{ t(errores.tiempo) }}</span>{% endif %}
   </fieldset>

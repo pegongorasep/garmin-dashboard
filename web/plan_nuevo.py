@@ -35,7 +35,7 @@ AJUSTE_PASO, AJUSTE_MAX = 5, 30   # el volumen de inicio se mueve de 5 en 5 % ha
 AJUSTE_AVISO_1, AJUSTE_AVISO_2 = 15, 25
 log = logging.getLogger("web.plan_nuevo")
 AVISOS_CON_TEXTO = ("dias_limitados", "carrera_no_recomendada", "carrera_poco_tiempo", "carrera_cerca", "pausa")
-PORQUES_CON_TEXTO = ("inicio", "sube", "descarga", "calidad_si", "calidad_no", "escalera", "carrera")
+PORQUES_CON_TEXTO = ("inicio", "inicio_poco", "sube", "descarga", "calidad_si", "calidad_no", "escalera", "carrera")
 # Calidad: motor_v6.verificar permite a lo más una sesión con Z3+ por semana, así que solo se ofrece 1 y no se pregunta.
 
 

@@ -364,7 +364,8 @@ form:has(input[name="objetivo"][value="carrera"]:checked) .pn-carrera { display:
 .cam-tiempo { border: 0; padding: 0; margin: 0; }
 .cam-hm { display: flex; gap: var(--space-12); }
 .cam-hm label { display: flex; align-items: center; gap: var(--space-8); flex: 1; }
-.cam-hm input { width: 100%; min-width: 0; }
+.cam-hm input { width: 100%; min-width: 0; box-sizing: border-box; min-height: 44px; padding: 10px 12px; font: 400 16px/1.3 var(--font-sans); color: var(--ink); background: var(--page); border: 1px solid var(--axis); border-radius: var(--radius-control); }   /* the same box as the km field */
+.cam-hm input::placeholder { color: var(--muted); }
 .cam-aviso { margin: 0; padding: var(--space-12); border: 1px solid var(--axis); border-radius: var(--radius-control); font: 400 16px/22px var(--font-sans); }
 
 /* /admin/uso: cifras, barras de ancho fijo en % y chips (altura fija por fila) */

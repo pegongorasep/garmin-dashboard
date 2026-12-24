@@ -98,3 +98,13 @@ def test_personas_del_simulador_tienen_nivel():
     assert niveles["novata_sin_datos"] == "empezando" and niveles["novata_trota_camina"] == "empezando"
     assert niveles["corredor_velocidad"] == "corredor" and niveles["pedro_like"] == "base"
     assert sim.simular(sim.persona_por_id("pedro_like"))["nivel"]["nivel"] == "base"
+
+
+def test_brand_new_account_averages_over_the_weeks_that_exist():
+    r = nv.nivel_desde_datos([corrida(3, 36)], HOY)
+    assert r["evidencia"]["minutos_sem_prom"] == 36.0   # one week of history: not 36 / 4 = 9
+    assert r["evidencia"]["poco_historial"] is True
+    r = nv.nivel_desde_datos([corrida(3, 36), corrida(10, 24)], HOY)   # two weeks exist: the average of those two
+    assert r["evidencia"]["minutos_sem_prom"] == 30.0 and r["evidencia"]["poco_historial"] is True   # under 2 weeks old
+    viejo = nv.nivel_desde_datos(semanas(8, [15, 15], continuo=2), HOY)
+    assert viejo["evidencia"]["poco_historial"] is False and viejo["evidencia"]["minutos_sem_prom"] == 30.0

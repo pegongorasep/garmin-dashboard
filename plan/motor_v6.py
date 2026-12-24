@@ -503,8 +503,10 @@ def porques_de(e: dict, inicio: int, ciclo: int, calidad: bool, carrera: dict | 
     """Las líneas de «por qué así» de la vista previa: [{clave, texto (es), params}]."""
     pct = 100 * (UMBRALES["progresion_mas_pct"] if e["permitir_mas"] else UMBRALES["progresion_pct"])
     prom = e["evidencia"].get("minutos_sem_prom")
-    out = [{"clave": "inicio", "params": {"min": inicio, "promedio": prom},
-            "texto": f"Empiezas con {inicio} min porque tu promedio reciente es {prom:g} min." if prom else f"Empiezas con {inicio} min: un arranque suave."},
+    clave = "inicio_poco" if prom and e["evidencia"].get("poco_historial") else "inicio"   # a few days of history: say so
+    out = [{"clave": clave, "params": {"min": inicio, "promedio": prom},
+            "texto": f"Empiezas con {inicio} min con lo poco que llevamos de ti: tu promedio reciente es {prom:g} min." if prom and clave == "inicio_poco"
+            else f"Empiezas con {inicio} min porque tu promedio reciente es {prom:g} min." if prom else f"Empiezas con {inicio} min: un arranque suave."},
            {"clave": "sube", "params": {"pct": pct}, "texto": f"Sube como máximo {pct:g} % por semana."},
            {"clave": "descarga", "params": {"ciclo": ciclo}, "texto": f"Cada {ciclo} semanas hay una de descarga para que el cuerpo asimile."},
            {"clave": "calidad_si" if calidad else "calidad_no", "params": {}, "texto":

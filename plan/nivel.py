@@ -128,6 +128,10 @@ def nivel_desde_datos(actividades: list, hoy, config: dict | None = None, detall
         n, m = por_semana.get(s, (0, 0.0))
         por_semana[s] = (n + 1, m + (a.get("duration") or 0) / 60)
     minutos_4 = [por_semana.get(s, (0, 0.0))[1] for s in range(1, u["semanas_volumen"] + 1)]
+    dias_historial = max(((hoy - _fecha(a)).days for a in todas), default=None)   # how far back the account's activity goes
+    poco_historial = dias_historial is not None and dias_historial < 14
+    # a brand-new account averages over the weeks that exist (one 36' run is 36' a week, not 9')
+    semanas_prom = max(1, min(u["semanas_volumen"], dias_historial // 7 + 1)) if poco_historial else u["semanas_volumen"]
     consistentes = 0
     for s in range(1, u["semanas_activas"] + 1):
         n, m = por_semana.get(s, (0, 0.0))
@@ -147,7 +151,8 @@ def nivel_desde_datos(actividades: list, hoy, config: dict | None = None, detall
     ev = {
         "corridas_sem_4": round(len(en_semanas(corridas, 4)) / 4, 2),
         "corridas_sem_8": round(len(en_semanas(corridas, 8)) / 8, 2),
-        "minutos_sem_prom": round(sum(minutos_4) / len(minutos_4), 1),
+        "minutos_sem_prom": round(sum(minutos_4[:semanas_prom]) / semanas_prom, 1),
+        "poco_historial": poco_historial,
         "minutos_sem_mediana": round(statistics.median(minutos_4), 1),
         "trote_continuo_min": round(max((trote_continuo_min(a, detalles) for a in recientes_c), default=0.0), 1),
         "semanas_activas": len({_semana(a, hoy) for a in en_semanas(corridas, u["semanas_activas"])}),
