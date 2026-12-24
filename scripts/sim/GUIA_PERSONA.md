@@ -31,8 +31,15 @@ $T subir-foto <tu> t7 scripts/sim/foto_prueba.jpg     # en el chat, el id del «
 $T esperar <tu> 1500
 $T consola <tu>                      # errores de JS, peticiones fallidas (>= 400) y errores de consola desde la última vez
 $T portapapeles <tu>                 # el último texto que la página copió (p. ej. «Copiar invitación») o compartió: {texto, via, en}
+$T dialogo <tu> cancelar            # cómo contestar el PRÓXIMO «¿Seguro?» del navegador: aceptar (lo normal) o cancelar
 $T pegar <tu> "Para quién" # escribe ese texto en un campo (como `escribir`); sirve para «mandarlo» a otra persona o chat
 ```
+
+**Avisos del navegador («¿Seguro que quieres borrar…?»):** el teléfono los contesta solo y no se queda trabado. Por defecto un «¿Seguro?»
+(confirm) se **acepta**, como si tocaras «Aceptar»; un aviso simple (alert) se cierra. Lo que preguntó la app sale en `dialogos` del resultado del
+comando que lo provocó: `[{tipo, mensaje, respuesta}]` (si no hubo ninguno, la clave no aparece). Si tú dirías que no, haz antes `dialogo <tu> cancelar`
+y toca el botón: esa vez se cancela (y la actividad sigue ahí); la siguiente vuelve a aceptarse. Un teléfono abierto antes de esto no lo hace:
+`cerrar <tu>` y `abrir <tu> <ruta>` (la sesión se conserva).
 
 **Copiar y mandar:** el teléfono no muestra el portapapeles. Tras tocar un botón de copiar («Copiada ✓»), corre `portapapeles <tu>`: el `texto`
 es el enlace o mensaje copiado, y se lo pasas a la otra persona (o lo pegas en un campo con `pegar`). Si dice que el teléfono se abrió sin

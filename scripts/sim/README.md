@@ -43,6 +43,11 @@ Portapapeles: el teléfono no muestra lo copiado, así que cada página lleva un
 `pegar <persona> <id|etiqueta>` lo escribe en un campo. Un teléfono abierto antes de esto no tiene el gancho (`daemon.json` sin `gancho`):
 `cerrar` + `abrir` lo arregla y conserva la sesión (el perfil de Chrome persiste).
 
+Avisos nativos (`confirm`/`alert`/`prompt`, p. ej. «Borrar» una actividad): el demonio atiende `Page.javascriptDialogOpening` al instante, así
+ningún comando se queda colgado. `confirm` y `beforeunload` se aceptan, `alert` se descarta y `prompt` se acepta con su texto por defecto.
+Cada resultado trae `dialogos: [{tipo, mensaje, respuesta}]` si hubo alguno durante ese comando. `dialogo <persona> aceptar|cancelar` decide
+cómo se contesta el siguiente `confirm` (después vuelve a aceptar). Demonios abiertos antes: `cerrar` + `abrir` (la sesión se conserva).
+
 (Los pasos del registro los hace la propia persona: así también se prueba el registro. El director solo pasa el código.)
 Opcional, para que a esa persona le lleguen avisos push (se anotan en `push.log`, no salen de la compu):
 `.venv/bin/python scripts/sim/dia.py suscribir ana@sim.example` (después de que haya entrado una vez).

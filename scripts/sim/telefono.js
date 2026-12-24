@@ -1,7 +1,7 @@
 // One simulated phone per persona: a headless Chrome (390x844, scale 2, mobile, touch, es-MX, light) driven over the DevTools protocol.
 // Every command is a short CLI call that prints JSON:  node scripts/sim/telefono.js <command> <persona> [args]
 // The first call for a persona starts a small daemon (and its Chrome); later calls reuse it, so cookies and the page survive.
-// Commands: abrir ver tocar escribir tecla desplazar atras subir-foto esperar consola portapapeles pegar cerrar cerrar-todos
+// Commands: abrir ver tocar escribir tecla desplazar atras subir-foto esperar consola portapapeles pegar dialogo cerrar cerrar-todos
 const fs = require("fs");
 const path = require("path");
 const http = require("http");
@@ -66,6 +66,7 @@ const HELP = "Uso: node --experimental-websocket scripts/sim/telefono.js <comand
   "  escribir <persona> <id|etiqueta> <texto>      tecla <persona> Enter      desplazar <persona> arriba|abajo|<px>\n" +
   "  atras <persona>      subir-foto <persona> <id> <archivo>      esperar <persona> <ms>\n" +
   "  consola <persona>      portapapeles <persona>      pegar <persona> <id|etiqueta>\n" +
+  "  dialogo <persona> aceptar|cancelar   (cómo contestar el PRÓXIMO «¿Seguro?» del navegador; por defecto se acepta)\n" +
   "  cerrar <persona>      cerrar-todos";
 
 function sleep(ms) {
@@ -245,6 +246,8 @@ class Phone {
     this.shots = path.join(run, "capturas", persona.replace(/[^a-zA-Z0-9_-]/g, "_"));
     this.inflight = new Map();
     this.findings = [];
+    this.dialogs = [];
+    this.nextConfirmAnswer = true;
     this.clockScriptId = null;
     this.clockOffset = null;
     this.port = Number(fs.readFileSync(path.join(run, "puerto"), "utf8"));
@@ -319,6 +322,8 @@ class Phone {
   onEvent(method, params) {
     if (method === "Runtime.bindingCalled" && params.name === CLIPBOARD_BINDING) {
       this.recordClipboard(params.payload);
+    } else if (method === "Page.javascriptDialogOpening") {
+      this.answerDialog(params);
     } else if (method === "Network.requestWillBeSent") {
       this.inflight.set(params.requestId, { at: Date.now(), url: params.request.url, method: params.request.method, type: params.type });
     } else if (method === "Network.responseReceived") {
@@ -339,6 +344,31 @@ class Phone {
         this.findings.push({ tipo: "log", texto: params.entry.text.slice(0, 400), url: params.entry.url });
       }
     }
+  }
+
+  // A native confirm/alert/prompt blocks the page until answered: answer at once, like a person tapping a button.
+  answerDialog(params) {
+    const kind = params.type;
+    let accept = kind !== "alert";
+    if (kind === "confirm") {
+      accept = this.nextConfirmAnswer;
+      this.nextConfirmAnswer = true;
+    }
+    const answer = kind === "alert" ? "descartado" : (accept ? "aceptado" : "cancelado");
+    this.dialogs.push({ tipo: kind, mensaje: String(params.message || "").slice(0, 400), respuesta: answer });
+    const reply = { accept };
+    if (kind === "prompt") {
+      reply.promptText = params.defaultPrompt || "";
+    }
+    this.cdp.send("Page.handleJavaScriptDialog", reply).catch(() => {});
+  }
+
+  cmdDialogo([choice]) {
+    if (!["aceptar", "cancelar"].includes(choice)) {
+      return { ok: false, error: "Uso: dialogo <persona> aceptar|cancelar" };
+    }
+    this.nextConfirmAnswer = choice === "aceptar";
+    return { ok: true, nota: `El próximo «¿Seguro?» del navegador se va a ${choice}; después se acepta otra vez.` };
   }
 
   onResponse(params) {
@@ -715,7 +745,7 @@ async function daemon(run, persona) {
 const COMMANDS = {
   abrir: "cmdAbrir", ver: "cmdVer", tocar: "cmdTocar", escribir: "cmdEscribir", tecla: "cmdTecla", desplazar: "cmdDesplazar",
   atras: "cmdAtras", "subir-foto": "cmdSubirFoto", esperar: "cmdEsperar", consola: "cmdConsola",
-  portapapeles: "cmdPortapapeles", pegar: "cmdPegar", cerrar: "cmdCerrar",
+  portapapeles: "cmdPortapapeles", pegar: "cmdPegar", dialogo: "cmdDialogo", cerrar: "cmdCerrar",
 };
 
 async function handle(phone, request) {
@@ -727,11 +757,17 @@ async function handle(phone, request) {
     const error = `Tiempo agotado (${COMMAND_TIMEOUT_MS / 1000} s) en «${request.command}».`;
     setTimeout(() => resolve({ ok: false, error }), COMMAND_TIMEOUT_MS);
   });
+  phone.dialogs = [];
+  let result;
   try {
-    return await Promise.race([phone[method](request.args), guard]);
+    result = await Promise.race([phone[method](request.args), guard]);
   } catch (error) {
-    return { ok: false, error: String(error.message || error) };
+    result = { ok: false, error: String(error.message || error) };
   }
+  if (phone.dialogs.length && result && typeof result === "object") {
+    result.dialogos = phone.dialogs.splice(0);
+  }
+  return result;
 }
 
 async function main() {
