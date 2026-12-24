@@ -29,8 +29,17 @@ POR_PAGINA = 50
 MAX_POR_MINUTO = 20
 MAX_FOTOS_DIA = 30       # fotos por persona en 24 h (cuentan aunque luego las borre)
 VISTO_CADA_S = 15        # cada cuánto el sondeo renueva `chat_leido.visto` (sin push a quien lo tuvo abierto hace < 30 s); `fuera=1` lo pone en nulo y la siguiente pregunta lo escribe de inmediato
-TIPOS_AUTO = ("corrida", "caminata", "ciudad", "llegada", "semana", "plan", "carrera", "record", "premio")
+TIPOS_AUTO = ("corrida", "caminata", "ciudad", "llegada", "semana", "plan", "carrera", "record", "premio", "entro", "salio", "admin")
 _SIN_AUTOR = ("ciudad", "llegada")   # avisos del grupo entero: no necesitan nombre
+MEMBRESIA = ("entro", "salio", "admin")   # who joined, left or became admin: about the group, not about activities (no sharing needed)
+
+
+def linea_de_membresia(db: Session, grupo_id: int, usuario_id: int, tipo: str) -> None:
+    """Adds the chat line «<name> joined / left the group / now manages the group». The caller commits. `usuario_id` is the person it is about
+    (the row keeps only the id: the name is read when the chat is opened, and the line goes away with the account)."""
+    if tipo not in MEMBRESIA:
+        raise ValueError(tipo)
+    db.add(ChatMensaje(grupo_id=grupo_id, autor_id=usuario_id, tipo="auto", dato={"tipo": tipo}))
 
 
 def texto_auto(dato, idioma: str, nombre: str | None = None) -> str | None:
@@ -127,7 +136,7 @@ def _json(request: Request, usuario: Usuario, admin: bool, m: ChatMensaje, autor
         if m.borrado:
             return None
         autor = autores.get(m.autor_id)
-        if m.autor_id is not None and (autor is None or not autor.compartir_actividades):
+        if m.autor_id is not None and (autor is None or not (autor.compartir_actividades or (m.dato or {}).get("tipo") in MEMBRESIA)):
             return None
         texto = texto_auto(m.dato, idioma, _pila(autor) if autor else None)
         if texto is None:

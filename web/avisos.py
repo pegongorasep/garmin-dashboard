@@ -8,7 +8,7 @@ import hashlib
 import logging
 from datetime import date, timedelta, timezone
 
-from sqlalchemy import select
+from sqlalchemy import delete, or_, select
 
 from dashboard import i18n
 
@@ -16,7 +16,7 @@ from .atleta import crudo_de
 from .db import deshacer
 from . import grupos, hora, menciones, permisos, premios, push
 from .moderation.hidden import blocked_with
-from .modelos import Cambio, ChatLeido, Comentario, Grupo, MiembroGrupo, NotificacionEnviada, Usuario, ahora
+from .modelos import Cambio, ChatLeido, ChatMensaje, ChatReaccion, Comentario, Grupo, MiembroGrupo, NotificacionEnviada, Usuario, ahora
 
 log = logging.getLogger("web.avisos")
 
@@ -461,7 +461,7 @@ def ciudades(db, settings, usuario: Usuario, acts: list, hoy: date, mandar=None)
                     if llego:
                         return gn, i18n.t("notif.grupo_llegaron_x", idioma, lugar=nombres[uid])
                     return gn, i18n.t("notif.grupo_pasaron_x", idioma, lugar=nombres[uid], km=f"{falta:g}", siguiente=nombres[sid])
-                avisos.append(push.Aviso(u, "grupo", texto, _url_grupo(u, g.id), f"grupo-{g.id}-lugar", clave))
+                avisos.append(push.Aviso(u, "grupo_hitos", texto, _url_grupo(u, g.id), f"grupo-{g.id}-lugar", clave))
         from . import chat   # aquí adentro: chat -> avisos
         for gid, dato, clave in en_chat:   # sin autor: lo ve todo el grupo (también quien tiene la pausa; ella solo calla lo suyo)
             chat.auto(db, None, [gid], dato, clave)
@@ -470,6 +470,20 @@ def ciudades(db, settings, usuario: Usuario, acts: list, hoy: date, mandar=None)
         log.warning("avisos: ciudades del grupo (%s)", type(e).__name__)
         deshacer(db, "")
         return 0
+
+
+def revisar_viajes_y_premios(db, u: Usuario, hoy: date) -> None:
+    """Arrivals first (the personal trip and each group trip of `u`, which only happen when somebody looks) and then the stored prizes, so a
+    prize is stored when the activity that earned it is saved, dated the day it was earned. Never raises."""
+    try:
+        from . import viaje_estado, viaje_grupo as vg
+        viaje_estado.revisar(db, u, hoy)
+        for gid in db.scalars(select(MiembroGrupo.grupo_id).where(MiembroGrupo.usuario_id == u.id)).all():
+            vg.revisar(db, gid, hoy)
+    except Exception as e:   # noqa: BLE001
+        log.warning("avisos: llegadas (%s)", type(e).__name__)
+        deshacer(db, "")
+    premios.revisar_tras_actividad(db, u.id, hoy)   # dances B2: stored prizes (never raises)
 
 
 def avisar_actividad(db, request, u: Usuario, acts: list) -> None:
@@ -481,13 +495,61 @@ def avisar_actividad(db, request, u: Usuario, acts: list) -> None:
             return
         hoy = hora.hoy_de(st.reloj, crudo_de(db, u) or {})
         chat_actividades(db, u, acts, hoy)
-        premios.revisar_tras_actividad(db, u.id, hoy)   # dances B2: stored prizes (never raises)
-        if not st.settings.cookie_segura:
-            return
-        ciudades(db, st.settings, u, acts, hoy, st.mandar_push)
-        actividad_grupo(db, st.settings, u, acts, hoy, st.mandar_push)
+        if st.settings.cookie_segura:
+            ciudades(db, st.settings, u, acts, hoy, st.mandar_push)   # before the arrivals are stored: «¡Llegaron a X!» needs the trip still going
+            actividad_grupo(db, st.settings, u, acts, hoy, st.mandar_push)
+        revisar_viajes_y_premios(db, u, hoy)
     except Exception as e:   # noqa: BLE001
         log.warning("avisos: grupo (%s)", type(e).__name__)
+        deshacer(db, "")
+
+
+def _quitar_mensajes(db, mensajes: list) -> None:
+    ids = [m.id for m in mensajes]
+    if ids:
+        db.execute(delete(ChatReaccion).where(ChatReaccion.mensaje_id.in_(ids)))
+        db.execute(delete(ChatMensaje).where(ChatMensaje.id.in_(ids)))
+
+
+def _ciudades_al_corregir(db, usuario: Usuario) -> None:
+    """After a correction: the «Pasaron por X» / «Llegaron a X» lines of each group's trip in course that sit beyond where the group now is
+    (and were written during this lap) are taken off. A later real crossing writes them again."""
+    from . import viaje_grupo as vg
+    for g, _ in _grupos_activos(db, usuario):
+        viaje = vg.viaje_de(db, g.id)
+        if viaje is None or viaje.ruta is None:
+            continue
+        sentido = viaje.sentido or "ida"
+        base = _paradas_de(viaje.pais, viaje.ruta, sentido, "es")
+        d = vg._Datos(db, viaje, g.id)
+        tramos = vg._de_la_ruta(d.tramos, viaje.ruta, sentido)
+        if base is None or not tramos:
+            continue
+        km = sum(d.km_vivo(t) for t in tramos)
+        mas_alla = {p["id"] for p in base["paradas"] if p["km"] > km + 1e-6}
+        prefijo = f"grupo:{g.id}:{viaje.ruta}:{sentido}:"
+        escritos = db.scalars(select(ChatMensaje).where(ChatMensaje.grupo_id == g.id, ChatMensaje.clave.like(prefijo + "%"),
+                                                       ChatMensaje.creado >= min(t.creado for t in tramos)))
+        _quitar_mensajes(db, [m for m in escritos if m.clave[len(prefijo):] in mas_alla])
+
+
+def actividad_corregida(db, usuario: Usuario, clave: str, clase: str | None = None, km: float | None = None) -> None:
+    """Call after a manual activity was edited (`clase`, `km` = its new values) or deleted (`km` None): its automatic chat line («María caminó
+    52.0 km») is rewritten with the new km or taken off (also when it stopped being a run or a walk), and the group's city lines beyond where
+    the group now is go too. Commits; never raises."""
+    try:
+        linea = f"u{usuario.id}:a:{clave}"
+        lineas = list(db.scalars(select(ChatMensaje).where(ChatMensaje.clave == linea)))
+        if km and km > 0 and clase in ("correr", "caminar"):
+            for m in lineas:
+                m.dato = {**(m.dato or {}), "tipo": "corrida" if clase == "correr" else "caminata", "km": round(km, 2)}
+        else:
+            _quitar_mensajes(db, lineas)
+        db.flush()
+        _ciudades_al_corregir(db, usuario)
+        db.commit()
+    except Exception as e:   # noqa: BLE001
+        log.warning("avisos: corrección de actividad (%s)", type(e).__name__)
         deshacer(db, "")
 
 
@@ -538,21 +600,59 @@ def aviso_semana(u: Usuario, lunes: str, n: int) -> push.Aviso:
     return push.Aviso(u, "semana", texto, URL_HOY, "semana", clave=f"semana:{lunes}")
 
 
+ALCANCE_MIN_KM = 5.0     # a next stop at most this far counts as «within reach» for people without a plan
+DIAS_PROMEDIO = 28       # window for the average distance of an active day
+
+
+def sin_plan(data: dict) -> bool:
+    return bool((data.get("ui") or {}).get("sin_plan")) or ((data.get("hoy") or {}).get("tarjeta") or {}).get("tipo") in ("sin_plan", "plan_terminado")
+
+
+def alcance_km(actividades: list) -> float:
+    """How far a next stop may be to deserve a nudge: twice the average distance of an active day (`actividades` = [(fecha, km)]), at least 5 km."""
+    por_dia: dict = {}
+    for f, km in actividades:
+        por_dia[f] = por_dia.get(f, 0.0) + km
+    return max(ALCANCE_MIN_KM, 2 * sum(por_dia.values()) / len(por_dia)) if por_dia else ALCANCE_MIN_KM
+
+
+def parada_cercana(data: dict, actividades: list):
+    """(lunes ISO, km, lugar) de la siguiente parada del viaje personal si está a su alcance; None si no hay viaje en camino o está lejos.
+    Solo para quien no tiene plan: una sola invitación amable, nunca un reproche por no haber salido."""
+    viaje = (data.get("ui") or {}).get("viaje") or {}
+    falta = viaje.get("falta")
+    semanas, idx = data.get("semanas_hoy") or [], data.get("semana_hoy_idx") or 0
+    if viaje.get("estado") != "en_camino" or not falta or not 0 <= idx < len(semanas) or falta["km"] > alcance_km(actividades):
+        return None
+    return semanas[idx]["inicio"], falta["km"], falta["lugar"]
+
+
+def aviso_cerca(u: Usuario, lunes: str, km: float, lugar: str) -> push.Aviso:
+    def texto(idioma):
+        return i18n.t("notif.prueba_t", idioma), i18n.t("notif.semana_cerca_x", idioma, km=round(km, 1), lugar=lugar)
+    return push.Aviso(u, "semana", texto, URL_HOY, "semana", clave=f"semana:{lunes}")
+
+
 def _con_push(db, tipo: str) -> list:
-    """Ids de quienes pueden recibir ese tipo: notificaciones encendidas, suscripción vigente y el tipo sin apagar (consulta barata)."""
-    from .modelos import NotificacionApagada, Sesion, SuscripcionPush
-    return sorted(set(db.scalars(
-        select(Usuario.id).join(SuscripcionPush, SuscripcionPush.usuario_id == Usuario.id)
-        .join(Sesion, Sesion.id == SuscripcionPush.sesion_id)
-        .where(Usuario.borrado.is_(None), Usuario.notificaciones.is_(True), Sesion.usuario_id == Usuario.id, Sesion.expira > ahora())
-        .where(~select(NotificacionApagada.usuario_id).where(NotificacionApagada.usuario_id == Usuario.id, NotificacionApagada.tipo == tipo).exists()))))
+    """Ids de quienes pueden recibir ese tipo: notificaciones encendidas, algún canal vigente (navegador o token de la app nativa,
+    ligados a una sesión viva) y el tipo sin apagar (consulta barata)."""
+    from .modelos import Dispositivo, NotificacionApagada, Sesion, SuscripcionPush
+    ids = set()
+    for canal in (SuscripcionPush, Dispositivo):
+        ids.update(db.scalars(
+            select(Usuario.id).join(canal, canal.usuario_id == Usuario.id)
+            .join(Sesion, Sesion.id == canal.sesion_id)
+            .where(Usuario.borrado.is_(None), Usuario.notificaciones.is_(True), Sesion.usuario_id == Usuario.id, Sesion.expira > ahora())
+            .where(or_(Usuario.notificaciones_pausa_hasta.is_(None), Usuario.notificaciones_pausa_hasta <= ahora()))   # not paused
+            .where(~select(NotificacionApagada.usuario_id).where(NotificacionApagada.usuario_id == Usuario.id, NotificacionApagada.tipo == tipo).exists())))
+    return sorted(ids)
 
 
 def semana(db, settings, ahora_utc=None, ensayo: bool = False, mandar=None) -> dict:
     """Aviso semanal «Te faltan N sesiones». Devuelve SOLO cuentas: revisadas, con_pendientes, avisadas, errores.
     Primero filtra por notificaciones encendidas y suscripción vigente (consulta barata) y solo calcula a esas personas. Con `ensayo` no manda ni guarda nada.
     Idempotente: la clave `semana:<lunes>` impide repetir. Una persona que falla (log solo con el tipo de error) no detiene a las demás."""
-    from . import calculo
+    from . import calculo, viaje_km
     cuentas = {"revisadas": 0, "con_pendientes": 0, "avisadas": 0, "errores": 0}
     ahora_utc = ahora_utc or ahora()
     ids = _con_push(db, "semana")
@@ -560,11 +660,18 @@ def semana(db, settings, ahora_utc=None, ensayo: bool = False, mandar=None) -> d
         cuentas["revisadas"] += 1
         try:
             u = db.get(Usuario, uid)
-            p = pendientes_semana(calculo.calcular(db, u, ahora_utc=ahora_utc))
-            if p is None:
+            data = calculo.calcular(db, u, ahora_utc=ahora_utc)
+            p = pendientes_semana(data)
+            aviso = aviso_semana(u, *p) if p is not None else None
+            if aviso is None and sin_plan(data):   # no plan: at most one nudge, and only when the next stop is within reach
+                data = calculo.calcular(db, u, ahora_utc=ahora_utc, viaje=True)
+                hoy = hora_local(db, uid, ahora_utc).date()
+                cerca = parada_cercana(data, viaje_km.de_persona(db, uid, hoy - timedelta(days=DIAS_PROMEDIO)))
+                aviso = aviso_cerca(u, *cerca) if cerca else None
+            if aviso is None:
                 continue
             cuentas["con_pendientes"] += 1
-            if not ensayo and push.notificar_varios(db, settings, [aviso_semana(u, *p)], mandar):
+            if not ensayo and push.notificar_varios(db, settings, [aviso], mandar):
                 cuentas["avisadas"] += 1
         except Exception as e:   # noqa: BLE001
             cuentas["errores"] += 1
@@ -587,13 +694,20 @@ def hora_local(db, usuario_id: int, ahora_utc):
 def texto_domingo(ts: dict, idioma: str) -> tuple[str, str]:
     """(título, cuerpo) de «Tu semana» a partir de `hoy.tu_semana`; siempre en positivo, une con « · » lo que haya."""
     partes = []
+    c = ts.get("carrera")
+    if c:   # the goal race of the week leads the notice
+        partes.append(i18n.t("notif.domingo_carrera", idioma, marca=c["marca"], tiempo=c["tiempo"]) if c.get("marca")
+                      else i18n.t("notif.domingo_carrera_km", idioma, km=round(c["distancia_km"], 1), tiempo=c["tiempo"]))
     total = ts.get("sesiones_total")
+    libre = not total and not ts.get("corridas")   # walker or no plan: days active and km walked + run
     if total:
         partes.append(i18n.t("sitio.ts.sesiones", idioma, a=ts.get("sesiones_hechas") or 0, b=total))
     elif ts.get("corridas"):
         partes.append(i18n.t("notif.domingo_corrida_uno" if ts["corridas"] == 1 else "notif.domingo_corridas_x", idioma, n=ts["corridas"]))
+    elif ts.get("dias_activos"):
+        partes.append(i18n.t("notif.domingo_dias_1" if ts["dias_activos"] == 1 else "notif.domingo_dias_n", idioma, n=ts["dias_activos"]))
     if ts.get("km"):
-        partes.append(i18n.t("notif.domingo_km_x", idioma, km=round(ts["km"], 1)))
+        partes.append(i18n.t("notif.domingo_km_semana_x" if libre else "notif.domingo_km_x", idioma, km=round(ts["km"], 1)))
     v = ts.get("viaje")
     if v:
         partes.append(i18n.t("sitio.ts.viaje", idioma, km=round(v["km"], 1), lugar=v["lugar"]))

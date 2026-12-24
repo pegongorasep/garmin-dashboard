@@ -134,3 +134,29 @@ def test_the_phone_scripts_are_valid_javascript():
     for name in ("telefono.js", "telefono_pagina.js"):
         r = subprocess.run(["node", "--check", str(ROOT / "scripts" / "sim" / name)], capture_output=True, text=True, timeout=30)
         assert r.returncode == 0, r.stderr
+
+
+def test_web_push_is_recorded_and_the_fake_subscription_survives(sim):
+    from web import push
+    from web.modelos import SuscripcionPush
+
+    app, carpeta = sim
+    client = TestClient(app, base_url="https://testserver")
+    client.post("/api/app/codigo", json={"correo": "ana@sim.example"})
+    code = comun.ultimo_correo(carpeta, "ana@sim.example")["codigo"]
+    client.post("/api/app/entrar", json={"correo": "ana@sim.example", "codigo": code})
+    dia.subscribe(carpeta, "ana@sim.example")
+    dia.subscribe(carpeta, "ana@sim.example")   # idempotent
+    settings, sesiones, reloj = comun.abrir_db(carpeta)
+    with sesiones() as db:
+        assert db.scalars(select(SuscripcionPush)).all().__len__() == 1
+        u = auth.buscar_por_correo(db, "ana@sim.example")
+        sent = push.notificar(db, settings, u, "chat", lambda idioma: ("Hola", "mundo"), "/", "t", mandar=comun.grabador_push(carpeta, reloj))
+        assert sent == 2   # FCM + Web Push, both accepted
+        assert len(db.scalars(select(SuscripcionPush)).all()) == 1   # not purged as a dead/foreign endpoint
+        db.delete(db.scalars(select(SuscripcionPush)).one())
+        db.commit()
+    dia.subscribe(carpeta, "ana@sim.example")   # re-creates the missing row
+    with sesiones() as db:
+        assert len(db.scalars(select(SuscripcionPush)).all()) == 1
+    assert sorted(x["canal"] for x in comun.leer_log(carpeta / "push.log")) == ["fcm", "web"]

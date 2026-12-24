@@ -109,11 +109,16 @@ def uid_de(ctx, correo):
         return db.query(Usuario).filter_by(correo=correo).one().id
 
 
-def tres(web_ctx):
-    """a y b en un grupo; c sin grupo."""
+def tres(web_ctx, con_lineas=False):
+    """a y b en un grupo; c sin grupo. Sin `con_lineas`, el chat queda vacío (se quita la línea «entró al grupo» de b)."""
     a, b, c = (sesion_grupos(web_ctx, f"{x}@x.com") for x in "abc")
     gid = crear(a)
     post_grupos(b, f"/grupos/unirse/{liga(a, gid)}")
+    if not con_lineas:
+        from web.modelos import ChatMensaje
+        with web_ctx.sesiones() as db:
+            db.query(ChatMensaje).delete()
+            db.commit()
     return a, b, c, gid
 
 

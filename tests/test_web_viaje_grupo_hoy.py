@@ -148,9 +148,9 @@ def test_regreso_a_donde_se_regresa_y_lugares_al_reves(m):
     assert m.elegir("progreso", sentido="regreso").status_code == 200
     m.corre("Ana", 25, 5.0)
     [t] = hoy(m)
-    assert (t["estado"], t["sentido"], t["ruta_id"], t["ruta"], t["km"]) == ("en_camino", "regreso", "progreso", "Mérida", 5.0)
+    assert (t["estado"], t["sentido"], t["ruta_id"], t["ruta"], t["km"]) == ("en_camino", "regreso", "progreso", "Mérida", 8.0)   # 5 + Carla's 3 km beyond the finish
     assert [(x["nombre"], x["km"]) for x in t["lugares"]] == [("Progreso", 0), ("Dzibilchaltún", 18), ("Mérida", 35)]
-    assert t["falta"] == {"lugar": "Dzibilchaltún", "km": 13.0, "dibujo": "templo"}
+    assert t["falta"] == {"lugar": "Dzibilchaltún", "km": 10.0, "dibujo": "templo"}
 
 
 def test_la_segunda_llegada_tambien_sale_aunque_el_sello_sea_viejo(m):

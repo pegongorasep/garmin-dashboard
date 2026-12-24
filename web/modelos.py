@@ -43,6 +43,7 @@ class Usuario(Base):
     key_rechazada_desde: Mapped[datetime | None] = mapped_column()   # Conexión C11: Garmin rechazó la key desde este momento (None = bien); una subida buena lo limpia
     borrado: Mapped[datetime | None] = mapped_column()
     notificaciones: Mapped[bool | None] = mapped_column()   # R5: el interruptor de la cuenta. None = nunca elegido | True = encendidas | False = apagadas
+    notificaciones_pausa_hasta: Mapped[datetime | None] = mapped_column()   # while in the future no push is sent (UTC, naive); None = not paused
     verificado: Mapped[datetime | None] = mapped_column()   # primera vez que entró de verdad (código, liga o Google); None = nunca (se limpia a las 24 h, web/cuentas_limpieza.py)
     ve_diseno: Mapped[bool | None] = mapped_column()   # el admin le dio permiso de ver /diseno (None = no; el admin lo ve siempre)
     suspendido: Mapped[datetime | None] = mapped_column()   # moderation: the admin suspended the account (sessions and tokens stop working); None = active
@@ -592,6 +593,7 @@ class ViajeTramo(Base):
     `descuento_km` (nunca menos de 0). `previo_km` = lo del día `desde` que ya estaba hecho al abrirlo: se quita solo de ese día, antes
     del descuento. `usuario_id` nulo = la cuenta se borró (o, de grupo, nadie compartía al elegir la ruta).
     `sentido`: «ida» (o nulo) | «regreso»; los km de una ruta se guardan aparte en cada sentido.
+    `abierto` acota el descuento: lo gastado antes no puede ser más que lo que existía ese día (`viaje_km.descuento_de`).
     `lugares_km` es la marca de `viaje_lugares`: abierto, hasta qué km de la vuelta ya se anotaron los lugares; -1 = cerrado y ya anotado."""
     __tablename__ = "viaje_tramos"
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -608,6 +610,7 @@ class ViajeTramo(Base):
     creado: Mapped[datetime] = mapped_column(default=ahora)
     previo_km: Mapped[float | None] = mapped_column()
     sentido: Mapped[str | None] = mapped_column(sa.String(10))
+    abierto: Mapped[date | None] = mapped_column(sa.Date)   # the person's local day this tramo was opened (nulo = de antes: `creado`)
 
 
 class Sello(Base):

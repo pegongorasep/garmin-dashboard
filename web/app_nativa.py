@@ -65,8 +65,22 @@ def _error(status: int = 400) -> JSONResponse:
 
 
 def _permite(request: Request) -> bool:
+    """The IP limit of the endpoints without a session (sign-in, nonce): 60 per hour per IP."""
     limite = request.app.state.__dict__.setdefault("limite_app_ip", auth.LimitePorIp(tope=60))
     return limite.permite(auth.ip_de(request))
+
+
+TOPE_CUENTA = 60      # uploads per hour per signed-in account
+TOPE_IP_FIRMADA = 600   # generous backstop per IP for signed-in uploads (many people can share one IP)
+
+
+def permite_cuenta(request: Request, u: Usuario) -> bool:
+    """The limit of the signed-in uploads (`/api/app/actividades`, `/sueno`, `/salida`): per account, so people behind one IP (a family, a gym)
+    do not lock each other out, plus a wide per-IP backstop against many accounts from one place."""
+    estado = request.app.state.__dict__
+    cuenta = estado.setdefault("limite_app_cuenta", auth.LimitePorIp(tope=TOPE_CUENTA))
+    ip = estado.setdefault("limite_app_ip_firmada", auth.LimitePorIp(tope=TOPE_IP_FIRMADA))
+    return cuenta.permite(f"u{u.id}") and ip.permite(auth.ip_de(request))
 
 
 def _nuevo_url(request: Request, token: str) -> dict:
@@ -201,7 +215,7 @@ def guardar_salida(request: Request, db=Depends(get_db)):
     u = _dueno(request, db)
     if u is None:
         return _sin_sesion()
-    if not _permite(request):
+    if not permite_cuenta(request, u):
         return _error(429)
     if int(request.headers.get("content-length") or 0) > salidas.MAX_BYTES:
         return _error(413)
@@ -246,6 +260,7 @@ def cambiar_salida(salida_id: str, request: Request, db=Depends(get_db)):
         return _error(404)
     fila.tipo, fila.actualizada = tipo, ahora()
     db.commit()
+    avisos.actividad_corregida(db, u, f"m{fila.id}", fila.tipo, (fila.distancia_m or 0) / 1000)
     return salidas.respuesta(db, fila)
 
 
@@ -258,8 +273,10 @@ def borrar_salida(salida_id: str, request: Request, db=Depends(get_db)):
     if fila is None:
         return _error(404)
     salidas.borrar_ruta(db, fila.id)
+    clave = f"m{fila.id}"
     db.delete(fila)
     db.commit()
+    avisos.actividad_corregida(db, u, clave)
     return {"ok": True}
 
 

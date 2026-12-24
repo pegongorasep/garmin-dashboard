@@ -186,11 +186,18 @@ def borrar_cuenta(db: Session, u: Usuario, registrar: bool = True) -> None:
 router = APIRouter()
 
 
+def _lo_que_tiene(db: Session, u: Usuario) -> dict:
+    """Which optional lines the delete text shows: the GitHub copy only for who has one, the coach / AI line only for who has a link."""
+    con_coach = db.scalar(select(Coach.id).where(sa.or_(Coach.atleta_id == u.id, Coach.coach_id == u.id)).limit(1)) is not None
+    con_ia = db.scalar(select(TokenOAuth.id).where(TokenOAuth.usuario_id == u.id).limit(1)) is not None
+    return {"con_github": bool(u.repo or u.repo_id), "con_coach": con_coach or con_ia}
+
+
 @router.get("/privacidad/mis-datos")
-def mis_datos(request: Request, usuario=Depends(actual)):
+def mis_datos(request: Request, usuario=Depends(actual), db: Session = Depends(get_db)):
     if usuario is None:
         return RedirectResponse("/entrar", 303)
-    return render(request, "mis_datos.html", atleta=usuario, pref="", palabra=PALABRA)
+    return render(request, "mis_datos.html", atleta=usuario, pref="", palabra=PALABRA, **_lo_que_tiene(db, usuario))
 
 
 @router.get("/privacidad/mis-datos/descargar")
@@ -208,7 +215,7 @@ def borrar(request: Request, form=Depends(formulario), usuario=Depends(actual), 
     if usuario.fusionada_en is not None:   # a merged account cannot sign in; never offered
         return RedirectResponse("/entrar", 303)
     if str(form.get("confirmar", "")).strip() != PALABRA:
-        return render(request, "mis_datos.html", status=400, atleta=usuario, pref="", palabra=PALABRA,
+        return render(request, "mis_datos.html", status=400, atleta=usuario, pref="", palabra=PALABRA, **_lo_que_tiene(db, usuario),
                       error=request.state.t("err.palabra", palabra=PALABRA))
     uid = usuario.id
     borrar_cuenta(db, usuario)

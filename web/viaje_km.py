@@ -5,6 +5,8 @@ from datetime import date, timedelta
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from dashboard import viaje as v
+
 from .modelos import ActividadManual, DatoGarmin
 
 # typeKey de Garmin que suman: correr (los `run_types` del motor) y caminar. Los de a mano: correr, caminar y senderismo.
@@ -69,3 +71,15 @@ def version_sugerida(db: Session, usuario_id: int, hoy: date) -> str:
     caminatas = sum(1 for _, clase, _ in actividades if clase == "caminar")
     corridas = len(actividades) - caminatas
     return "caminar" if caminatas and (corridas == 0 or caminatas > corridas) else "correr"
+
+
+def descuento_de(t, actividades: list) -> float:
+    """A tramo's carried discount capped by what existed the day it was opened (`dashboard.viaje.descuento_vigente`); `actividades` are
+    already without its `previo_km`. The cap day is the later of `abierto` and the creation day (so a clock quirk never trims more); tramos
+    from before `abierto` existed use their creation day plus one (safe in any time zone)."""
+    creado = t.creado.date() if t.creado else None
+    if t.abierto is not None:
+        abierto = max(t.abierto, creado) if creado else t.abierto
+    else:
+        abierto = creado + timedelta(days=1) if creado else None
+    return v.descuento_vigente(actividades, t.desde, t.descuento_km, abierto)

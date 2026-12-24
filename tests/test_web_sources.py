@@ -326,10 +326,10 @@ def test_sleep_rejections(web_ctx):
         (sleep_body(vfc_tipo=None), "vfc_tipo"),
     ]
     for body_, code in cases:
-        web_ctx.app.state.__dict__.pop("limite_app_ip", None)
+        web_ctx.app.state.__dict__.pop("limite_app_cuenta", None)
         r = send_sleep(cl, body_)
         assert (r.status_code, r.json()) == (422, {"error": code}), (code, str(body_)[:200])
-    web_ctx.app.state.__dict__.pop("limite_app_ip", None)
+    web_ctx.app.state.__dict__.pop("limite_app_cuenta", None)
     assert send_sleep(cl, "{nope").status_code == 400
     assert send_sleep(cl, "[" * 100_000 + "]" * 100_000).status_code in (400, 422)
     assert send_sleep(cl, sleep_body(sueno=[["ligero", t, t, "a"]], vfc=[])).json() == {"noches": 0}   # empty samples are skipped

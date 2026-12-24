@@ -36,7 +36,7 @@ from .modelos import NotificacionApagada, NotificacionEnviada, Dispositivo, Sesi
 
 log = logging.getLogger("web.push")
 
-TIPOS = ("social", "coach", "corrida", "semana", "domingo", "grupo", "chat", "mencion", "invitacion_grupo")
+TIPOS = ("social", "coach", "corrida", "semana", "domingo", "grupo", "grupo_hitos", "chat", "mencion", "invitacion_grupo")
 MAX_POR_PERSONA = 10
 DIAS_CLAVES = 60             # `notificaciones_enviadas` se poda al insertar
 TOPE_S = 3.0                 # tiempo total de un envío (todos los dispositivos en paralelo)
@@ -332,9 +332,21 @@ def _falla(db, e) -> None:
         log.warning("push: no se pudo avisar (%s)", type(e).__name__)
 
 
+PAUSA_DIAS = 7
+
+
+def en_pausa(usuario) -> bool:
+    """¿Los avisos de la persona están pausados ahora? (`usuarios.notificaciones_pausa_hasta` en el futuro)."""
+    hasta = usuario.notificaciones_pausa_hasta
+    return hasta is not None and hasta > ahora()
+
+
 def _quiere(db, usuario, tipo: str) -> bool:
-    """¿La persona recibe ese tipo? Cuenta viva, interruptor de la cuenta encendido y el tipo sin apagar."""
+    """¿La persona recibe ese tipo? Cuenta viva, interruptor de la cuenta encendido, sin pausa vigente («Pausar avisos 7 días»; la prueba
+    que ella misma pide sí sale) y el tipo sin apagar."""
     if usuario.borrado is not None or usuario.notificaciones is not True:
+        return False
+    if tipo != "prueba" and en_pausa(usuario):
         return False
     return tipo == "prueba" or db.get(NotificacionApagada, (usuario.id, tipo)) is None
 

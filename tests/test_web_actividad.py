@@ -252,3 +252,17 @@ def test_s2_json_permisos(web_ctx):
         db.add(Coach(atleta_id=uid, coach_id=uid2))
         db.commit()
     assert cl2.get(f"/a/{uid}/actividad/sesiones?fecha=2026-11-24&minutos=30").status_code == 200
+
+
+def test_editing_the_typo_walk_updates_that_row_and_never_adds_one(web_ctx):
+    """Simulation round 3: she had logged 5.2 km and then, by typo, 52 km the same day; fixing the 52 leaves the two honest 5.2 km walks
+    (hers: both were typed by her). The edit itself must update the row in place, with the same id."""
+    uid, cl = listo(web_ctx)
+    enviar(cl, "/actividad/nueva", datos(tipo="caminar", distancia="5.2", tiempo="1:02:00"))
+    enviar(cl, "/actividad/nueva", datos(tipo="caminar", distancia="52", tiempo="1:02:00"))
+    antes = filas(web_ctx, uid)
+    assert [f[2] for f in antes] == [5200, 52000]
+    r = enviar(cl, f"/actividad/{antes[1][0]}", datos(tipo="caminar", distancia="5.2", tiempo="1:02:00"))
+    assert r.status_code == 303
+    despues = filas(web_ctx, uid)
+    assert [(f[0], f[2]) for f in despues] == [(antes[0][0], 5200), (antes[1][0], 5200)]

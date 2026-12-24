@@ -493,14 +493,20 @@ def armar(db: Session, request: Request, usuario: Usuario, pais_id: str | None =
     pais_id = pedido if pedido and viaje is None else viaje_real.pais if viaje_real is not None else datos_viaje.PAISES[0]
     pais = datos_viaje.cargar(pais_id, idioma)
     ultima, sentido = viaje_estado.ultima_ruta(db, viaje) if viaje is not None else (None, "ida")
-    # the rows are the trip's version; with no trip in course (new, abandoned, or looking at another country) the one the person's history suggests
-    version = version_de(viaje_real.ruta if mirando else (viaje.ruta or ultima)) if (mirando or viaje is not None) else viaje_km.version_sugerida(db, usuario.id, hoy)
+    # the rows are the trip's version; after abandoning, the version of the route that was left (its saved km live there); with no trip
+    # (new, or looking at another country) the one the person's history suggests
+    recuerdo = viaje_estado.ultima_ruta(db, viaje_real)[0] if suelto else None
+    if mirando or viaje is not None:
+        version = version_de(viaje_real.ruta if mirando else (viaje.ruta or ultima))
+    else:
+        version = version_de(recuerdo) if recuerdo else viaje_km.version_sugerida(db, usuario.id, hoy)
     rutas = pais["rutas_caminata" if version == "caminar" else "rutas"]
     actividades = viaje_km.de_persona(db, usuario.id, hoy - timedelta(days=27))
     ritmo, ritmo_texto = v.ritmo_semanal(actividades, hoy), v.ritmo_para_texto([actividades], hoy)
     sellos = {f.ruta: f for f in db.scalars(select(Sello).where(Sello.usuario_id == usuario.id, Sello.pais == pais_id, Sello.clave == "p"))}
     hechas = set(sellos)
-    guardado = viaje_estado.km_por_ruta(db, usuario, viaje_real, rutas) if viaje_real is not None else {}   # también al mirar otro país
+    # saved km of both versions of every route (the picker shows the other version's own progress too), also when looking at another country
+    guardado = viaje_estado.km_por_ruta(db, usuario, viaje_real, pais["rutas"] + pais["rutas_caminata"]) if viaje_real is not None else {}
     inscritas = viaje_estado.rutas_inscritas(db, viaje_real)
     de_regreso = viaje_estado.rutas_inscritas(db, viaje_real, "regreso")
     empezadas = [r for r in rutas if r["id"] in de_regreso]

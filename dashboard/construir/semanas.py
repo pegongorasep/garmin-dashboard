@@ -335,11 +335,13 @@ def resumen_semana_pasada(hoy: date, data: dict, config: dict, plan: dict, seman
                                               rojos, carga, previa, config)}
 
 
-def tu_semana(hoy: date, data: dict, config: dict, plan: dict, semanas_hoy: list, corridas: list):
+def tu_semana(hoy: date, data: dict, config: dict, plan: dict, semanas_hoy: list, corridas: list, carreras: list = ()):
     """«Tu semana» de Hoy (siempre en positivo): el domingo resume la semana en curso (se muestra desde las 18:00 de la persona) y el lunes
     la que acaba de terminar (todo el día); otros días None, y sin corridas ni plan en esa semana también. `desde` = fecha y hora local
     (sin zona) desde la que se pinta. `destacado` (uno solo, en este orden): récord de la semana (`corridas` = las de `corridas_todas`),
-    la corrida más larga (con 2 o más) o semana completa del plan. Solo números y nombres de marca: nada de ids ni nombres de actividades."""
+    la corrida más larga (con 2 o más) o semana completa del plan. Solo números y nombres de marca: nada de ids ni nombres de actividades.
+    También sale para quien camina o entrena sin plan ni corridas (`dias_activos`; `km` = caminatas + corridas). `carrera` {marca, distancia_km,
+    tiempo_s, tiempo «58:00»}: la carrera que se corrió esa semana (de `carreras`, la salida de `build_carreras`), para abrir el aviso con ella; None si no hubo."""
     if hoy.weekday() == 6:
         ini, desde = monday(hoy), datetime.combine(hoy, time(18))
     elif hoy.weekday() == 0:
@@ -348,8 +350,9 @@ def tu_semana(hoy: date, data: dict, config: dict, plan: dict, semanas_hoy: list
         return None
     fin = ini + timedelta(days=6)
     s = next((x for x in semanas_hoy if x["inicio"] == ini.isoformat()), None) or build_semana(ini, hoy, data, config, plan)
-    st, p = s["stats"], s["plan"]
-    if not st["corridas"] and not p:
+    st, p = s["stats"], None if config.get("sin_plan") else s["plan"]
+    dias_activos = len({mt_comun.day_of(a) for a in data["activities"] if mt_comun.classify(a, config) and ini <= mt_comun.day_of(a) <= fin})
+    if not st["corridas"] and not p and not dias_activos:
         return None
     total = p["total"] if p and p["total"] else None
     corridas_s = [a for a in data["activities"] if mt_comun.classify(a, config) == "run" and ini <= mt_comun.day_of(a) <= fin]
@@ -363,7 +366,20 @@ def tu_semana(hoy: date, data: dict, config: dict, plan: dict, semanas_hoy: list
     return {"inicio": ini.isoformat(), "fin": fin.isoformat(), "desde": desde.isoformat(timespec="minutes"),
             "pasada": hoy.weekday() == 0,   # Monday: the week that just ended («Tu semana pasada»)
             "sesiones_hechas": p["hechas"] if total else None, "sesiones_total": total,
-            "km": st["km"], "minutos": st["minutos"], "corridas": st["corridas"], "destacado": destacado}
+            "km": st["km_todo"], "minutos": st["minutos"], "corridas": st["corridas"], "dias_activos": dias_activos,
+            "carrera": _carrera_semana(ini, fin, carreras), "destacado": destacado}
+
+
+def _carrera_semana(ini: date, fin: date, carreras: list):
+    """La carrera más reciente de `carreras` hecha entre ini y fin: {marca (5K, 10K, … o None), distancia_km, tiempo_s}; None sin carrera."""
+    c = next((x for x in carreras if ini.isoformat() <= x["fecha"] <= fin.isoformat()), None)   # `build_carreras` va de la más nueva a la más vieja
+    if c is None or not c.get("tiempo_s"):
+        return None
+    km = c["distancia_km"]
+    marca = next((tt(f"motor.marca.{clave}") for clave, _, m in mt_carreras.MARCAS[2:] if abs(km - m / 1000) <= 0.1 * m / 1000), None)
+    seg = c["tiempo_s"]
+    tiempo = f"{seg // 3600}:{seg % 3600 // 60:02d}:{seg % 60:02d}" if seg >= 3600 else f"{seg // 60}:{seg % 60:02d}"
+    return {"marca": marca, "distancia_km": km, "tiempo_s": seg, "tiempo": tiempo}
 
 
 def _record_semana(ini: date, fin: date, corridas: list):

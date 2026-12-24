@@ -163,3 +163,19 @@ def test_el_domingo_la_tarjeta_reemplaza_a_semana_pasada():
     """`slotSemanaPasada` (site/app.js): con «Tu semana» a la vista sale sola; antes de las 18:00 sigue la de semana pasada."""
     js = open("site/app.js").read()
     assert "return ts ? [ts] : [resumenSemanaPasada(d)];" in js
+
+
+def test_texto_de_caminante_sin_plan_cuenta_dias_km_y_viaje():
+    ts = {"sesiones_total": None, "sesiones_hechas": None, "corridas": 0, "dias_activos": 4, "km": 12.6, "carrera": None,
+          "destacado": None, "viaje": {"km": 12.6, "lugar": "Izamal"}}
+    assert avisos.texto_domingo(ts, "es") == ("Tu semana", "4 días · 12.6 km esta semana · 12.6 km más rumbo a Izamal")
+    assert avisos.texto_domingo({**ts, "dias_activos": 1, "viaje": None}, "es")[1] == "1 día · 12.6 km esta semana"
+    assert avisos.texto_domingo({**ts, "viaje": None}, "en")[1] == "4 days · 12.6 km this week"
+
+
+def test_texto_abre_con_la_carrera_de_la_semana():
+    ts = {"sesiones_total": 2, "sesiones_hechas": 2, "corridas": 3, "km": 41.3, "destacado": {"tipo": "larga", "km": 10.7},
+          "carrera": {"marca": "10K", "distancia_km": 10.0, "tiempo_s": 3480, "tiempo": "58:00"}}
+    assert avisos.texto_domingo(ts, "es")[1] == "Corriste tu 10K en 58:00 · 2 de 2 sesiones · 41.3 km · Tu corrida más larga: 10.7 km"
+    sin_marca = {**ts, "carrera": {"marca": None, "distancia_km": 12.34, "tiempo_s": 4000, "tiempo": "1:06:40"}}
+    assert avisos.texto_domingo(sin_marca, "es")[1].startswith("Corriste una carrera de 12.3 km en 1:06:40 · ")
