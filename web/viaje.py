@@ -386,7 +386,7 @@ def textos_viaje(request: Request, *, pais: dict, ruta: dict | None, pv: dict, r
 
 
 def filas_viaje(request: Request, *, pais: dict, rutas: list, ruta: dict | None, av: dict | None, sentido: str, textos: dict, estado: str,
-                ritmo: float, guardado: dict, guardado_r: dict, hechas: set, regresadas: set, recomendada: str | None, en_curso: str | None,
+                ritmo: float, guardado: dict, guardado_r: dict, guardado_otra: dict | None = None, hechas: set, regresadas: set, recomendada: str | None, en_curso: str | None,
                 abre_de, escenas_en: set, de_regreso: set, g: bool, extra=None) -> list[dict]:
     """Una fila por ruta del país, igual en el personal y en el de grupo (`g`: textos `viaje.g_*`). `abre_de(r)` dice si ya se puede
     el regreso; `escenas_en` son las rutas con salida a la vista (inscritas o empezadas) y `de_regreso` las del regreso. `extra(r, s, base,
@@ -403,11 +403,6 @@ def filas_viaje(request: Request, *, pais: dict, rutas: list, ruta: dict | None,
         gk, gr = guardado.get(r["id"], 0.0), guardado_r.get(r["id"], 0.0)
         detalle = linea_de(r["km"])
         otra = todas.get(id_de_version(r["id"], "correr" if r.get("caminata") else "caminar"))
-        # both versions of the route, so the screen shows the right km when the person picks one (the own one carries its saved progress)
-        versiones = {version_de(x["id"]): {"km": x["km"], "linea": linea_de(x["km"]), "etiqueta": etiqueta_version(request, x),
-                                           "resumen": _t(request, "viaje.resumen", km=_num(min(gk, x["km"]) if x is r else 0.0), total=_num(x["km"])),
-                                           "pct": round(min(100.0, gk / x["km"] * 100), 1) if x is r else 0.0}
-                     for x in (r, otra) if x is not None}
         abre = abre_de(r)
         es_la_ruta = ruta is not None and r["id"] == ruta["id"]
         regresado = r["id"] in regresadas
@@ -427,11 +422,29 @@ def filas_viaje(request: Request, *, pais: dict, rutas: list, ruta: dict | None,
             return _en_mapa(request, pais, r, base, s)
 
         suyo = sentido if es_la_ruta else "ida"
+        vista = vista_en(suyo)
+        # both versions of the route, so the screen shows the right km and line when the person picks one: each version keeps its own saved km
+        # (`guardado` for this one, `guardado_otra` for its twin), and `mini` never promises km that the picked version will not carry
+        versiones = {}
+        for x in (r, otra):
+            if x is None:
+                continue
+            propia_v = x is r
+            km_x = gk if propia_v else (guardado_otra or {}).get(x["id"], 0.0)
+            if propia_v:
+                mini = vista["mini"]
+            elif estado in ("en_camino", "sin_ruta"):
+                mini = _t(request, c + ("ruta_guardada" if km_x > 0 else "ruta_hecha" if x["id"] in hechas else "ruta_nueva"), km=_num(round(km_x, 1)))
+            else:
+                mini = textos["ritmo"]
+            versiones[version_de(x["id"])] = {"km": x["km"], "linea": linea_de(x["km"]), "etiqueta": etiqueta_version(request, x), "mini": mini,
+                                              "resumen": _t(request, "viaje.resumen", km=_num(min(km_x, x["km"])), total=_num(x["km"])),
+                                              "pct": round(min(100.0, km_x / x["km"] * 100), 1)}
         filas.append({**_ruta(r), "version": version_de(r["id"]), "versiones": versiones, "avance_km": round(min(gk, r["km"]), 1), "pct": round(min(100.0, gk / r["km"] * 100), 1),
                       "regreso_km": round(min(gr, r["km"]), 1), "regreso_pct": round(min(100.0, gr / r["km"] * 100), 1),
                       "hecha": r["id"] in hechas, "recomendada": r["id"] == recomendada and r["id"] not in hechas,
                       "en_curso": r["id"] == en_curso, "detalle": detalle, "sentido": suyo, "puede_regreso": abre,
-                      "vista": vista_en(suyo), "sentidos": {s: vista_en(s) for s in v.SENTIDOS} if abre else None,
+                      "vista": vista, "sentidos": {s: vista_en(s) for s in v.SENTIDOS} if abre else None,
                       "escenas": _escenas(pais, r, r["id"] in escenas_en, r["id"] in hechas),
                       "escenas_regreso": _escenas(pais, r, r["id"] in de_regreso, regresado, "regreso")})
     return filas
@@ -483,6 +496,8 @@ def armar(db: Session, request: Request, usuario: Usuario, pais_id: str | None =
     de_regreso = viaje_estado.rutas_inscritas(db, viaje_real, "regreso")
     empezadas = [r for r in rutas if r["id"] in de_regreso]
     guardado_r = viaje_estado.km_por_ruta(db, usuario, viaje_real, empezadas, "regreso") if empezadas else {}
+    gemelas_ = pais["rutas"] if version == "caminar" else pais["rutas_caminata"]   # the other version of each route keeps its own saved km
+    guardado_otra = viaje_estado.km_por_ruta(db, usuario, viaje_real, gemelas_) if viaje_real is not None else {}
     pendientes = [r for r in rutas if r["id"] not in hechas] or rutas
     recomendada = v.recomendada(pendientes, ritmo, SEMANAS_META)
 
@@ -505,7 +520,8 @@ def armar(db: Session, request: Request, usuario: Usuario, pais_id: str | None =
                           ritmo_empezar=_t(request, "viaje.empezar_x"))
     regresadas = {r for r, f in sellos.items() if f.regresos >= 1}
     filas = filas_viaje(request, pais=pais, rutas=rutas, ruta=ruta, av=av, sentido=sentido, textos=textos, estado=estado, ritmo=ritmo_texto,
-                        guardado=guardado, guardado_r=guardado_r, hechas=hechas, regresadas=regresadas, recomendada=recomendada, en_curso=en_curso,
+                        guardado=guardado, guardado_r=guardado_r, guardado_otra=guardado_otra, hechas=hechas, regresadas=regresadas,
+                        recomendada=recomendada, en_curso=en_curso,
                         abre_de=lambda r: r["id"] in sellos and sellos[r["id"]].idas >= 1 and v.tiene_regreso(pais["inicio"]["id"], r),
                         escenas_en=inscritas, de_regreso=de_regreso, g=False)
     viste, completas = vestuario.de_zonas_completo(db, usuario.id, datos_viaje.PAISES)   # lo que lleva en cada zona: una sola consulta, también para el pasaporte

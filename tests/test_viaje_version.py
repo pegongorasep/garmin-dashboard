@@ -134,3 +134,16 @@ def test_group_version_at_the_start_and_not_switched(web_ctx):
     cl.post(f"/api/grupos/{gid}/viaje/abandonar", data={"csrf": token(cl), "ruta": "progreso"})
     d = cl.get(f"/api/grupos/{gid}/viaje").json()
     assert d["version"] == "correr"
+
+
+def test_other_version_line_says_what_is_true_after_abandoning(web_ctx):
+    """Simulation: 56 km saved on the running version; the walking version of the same destination keeps its own km (0), so its line must not
+    promise «sigues desde el km 56»."""
+    uid, cl = listo(web_ctx)
+    empezar(cl, "progreso")
+    garmin(web_ctx, uid, "a", "2026-11-25", 5)
+    assert cl.post("/api/viaje/abandonar", data={"csrf": token(cl), "ruta": "progreso"}).status_code == 200
+    fila = next(x for x in cl.get("/api/viaje").json()["rutas"] if x["id"] == "progreso")
+    assert "sigues desde el km 5" in fila["vista"]["mini"] and fila["versiones"]["correr"]["mini"] == fila["vista"]["mini"]
+    cam = fila["versiones"]["caminar"]
+    assert "sigues desde" not in cam["mini"] and cam["mini"] == "Si la escoges, la empiezas desde cero." and cam["resumen"].startswith("0 de ")
