@@ -55,6 +55,18 @@ platform :ios do
     end
   end
 
+  desc "Read-only: print the TestFlight state (internal and external testers) of the latest builds"
+  lane :beta_estado do
+    asc_key
+    require "spaceship"
+    app = Spaceship::ConnectAPI::App.find("com.ahilallevas.app")
+    builds = Spaceship::ConnectAPI::Build.all(app_id: app.id, includes: "buildBetaDetail,preReleaseVersion", sort: "-uploadedDate", limit: 4)
+    builds.each do |b|
+      detail = b.build_beta_detail
+      UI.success("TestFlight #{b.app_version} (#{b.version}): internal=#{detail&.internal_build_state} external=#{detail&.external_build_state}")
+    end
+  end
+
   desc "Read-only: print the latest TestFlight build number (proves the API key works)"
   lane :check do
     key = asc_key
