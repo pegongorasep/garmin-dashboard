@@ -306,7 +306,9 @@ def _ui_recordatorio(cfg: dict, ahora_naive: datetime, pref: str) -> dict:
 
 
 def _con_llegada(db: Session, uid: int, clave: str, hoy: date, idioma: str, tarjeta: dict) -> None:
-    """Adds `llegada` (the new arrival of the person in `clave`, docs/PLAN_LLEGADA.md) to a Tu viaje card when there is one. Never breaks the data.json."""
+    """Adds `llegada` (the new arrival of the person in `clave`, docs/PLAN_LLEGADA.md) to a Tu viaje card when there is one (a group card needs `mi_km`: 0 km contributed, nothing to celebrate). Never breaks the data.json."""
+    if clave != "p" and not tarjeta.get("mi_km"):
+        return   # a group arrival is celebrated only by who put km into that trip (the stamp stays in the passport)
     try:
         if (llegada := viaje_llegada.de(db, uid, clave, hoy, idioma)) is not None:
             tarjeta["llegada"] = llegada

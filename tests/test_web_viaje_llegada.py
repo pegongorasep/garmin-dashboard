@@ -94,3 +94,13 @@ def test_sello_de_paso_no_es_llegada(web_ctx):
         db.add(Sello(usuario_id=uid, pais="yucatan", ruta="progreso", clave="p", fecha=date(2026, 11, 24), de_paso=True))
         db.commit()
         assert viaje_llegada.de(db, uid, "p", date(2026, 11, 25)) is None
+
+
+def test_a_group_arrival_is_not_celebrated_by_who_put_no_km(monkeypatch):
+    from web import calculo
+    monkeypatch.setattr(viaje_llegada, "de", lambda *a, **k: {"id": "x"})
+    sin, con, propia = {"estado": "llego"}, {"estado": "llego", "mi_km": 3.0}, {"estado": "llego"}
+    calculo._con_llegada(None, 1, "g7", date(2026, 11, 27), "es", sin)
+    calculo._con_llegada(None, 1, "g7", date(2026, 11, 27), "es", con)
+    calculo._con_llegada(None, 1, "p", date(2026, 11, 27), "es", propia)   # the personal trip has no «mi_km»
+    assert "llegada" not in sin and con["llegada"] == {"id": "x"} and propia["llegada"] == {"id": "x"}

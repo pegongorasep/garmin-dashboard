@@ -13,7 +13,8 @@ def test_hoy_muestra_la_llegada_del_grupo_al_guardar(m):  # noqa: F811
         ui = m.cl[quien].get("/data.json").json()["ui"]
         tarjeta = ui["viajes_grupo"][0]
         assert tarjeta["estado"] == "llego", (quien, tarjeta.get("estado"), tarjeta.get("km"), tarjeta.get("falta"))
-        assert tarjeta.get("llegada"), quien
+        # the route is 240 km: Carla's walk came after the arrival, so she put 0 km in and does not celebrate it
+        assert bool(tarjeta.get("llegada")) == (quien != "Carla"), quien
 
 
 def test_selector_tras_llegar_promete_lo_que_empieza_personal(web_ctx):
