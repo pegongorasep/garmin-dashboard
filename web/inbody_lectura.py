@@ -6,6 +6,7 @@ una fila de títulos) se leen completas con el catálogo de `dashboard/basculas/
 columnas que el catálogo no conoce salen aparte, solo por nombre (`desconocidos_csv`/`desconocidos_excel`).
 """
 import io
+import itertools
 import re
 import unicodedata
 import zipfile
@@ -35,6 +36,11 @@ COLUMNAS_MODELO = ("model", "modelo", "inbody model", "device model", "equipment
 MAX_DESCONOCIDOS = 60
 
 
+MAX_XLSX_INFLADO = 30 * 1024 * 1024   # bytes of a spreadsheet once unzipped
+MAX_FILAS_HOJA = 5000                 # rows read from a spreadsheet
+MAX_PAGINAS_PDF = 20
+
+
 def detectar_tipo(datos: bytes) -> str | None:
     """'xlsx' | 'pdf' | 'png' | 'jpeg' | 'webp' por la firma de bytes; None si no es ninguno."""
     if datos[:5] == b"%PDF-":
@@ -48,6 +54,8 @@ def detectar_tipo(datos: bytes) -> str | None:
     if datos[:4] == b"PK\x03\x04":
         try:
             with zipfile.ZipFile(io.BytesIO(datos)) as z:
+                if sum(member.file_size for member in z.infolist()) > MAX_XLSX_INFLADO:
+                    return None   # a few KB that inflate to gigabytes: never handed to the reader
                 if "xl/workbook.xml" in z.namelist():
                     return "xlsx"
         except zipfile.BadZipFile:
@@ -75,6 +83,8 @@ def leer_excel(datos: bytes) -> list[list]:
                 celdas = [c for c in fila if c is not None and str(c).strip() != ""]
                 if celdas:
                     filas.append(celdas)
+                if len(filas) >= MAX_FILAS_HOJA:
+                    return filas
         return filas
     except Exception:
         return []
@@ -84,7 +94,7 @@ def leer_pdf(datos: bytes) -> str:
     """Texto de todas las páginas (vacío si no tiene texto o no se puede leer)."""
     try:
         from pypdf import PdfReader
-        return "\n".join((p.extract_text() or "") for p in PdfReader(io.BytesIO(datos)).pages)
+        return "\n".join((p.extract_text() or "") for p in PdfReader(io.BytesIO(datos)).pages[:MAX_PAGINAS_PDF])
     except Exception:
         return ""
 
@@ -184,7 +194,8 @@ def _filas_excel_tabla(datos: bytes) -> list[list]:
     try:
         from openpyxl import load_workbook
         libro = load_workbook(io.BytesIO(datos), read_only=True, data_only=True)
-        return [list(f) for f in next(iter(libro.worksheets)).iter_rows(values_only=True)]
+        filas = next(iter(libro.worksheets)).iter_rows(values_only=True)
+        return [list(f) for f in itertools.islice(filas, MAX_FILAS_HOJA)]
     except Exception:
         return []
 

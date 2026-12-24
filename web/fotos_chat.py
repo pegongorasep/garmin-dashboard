@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 log = logging.getLogger(__name__)
 
 MAX_BYTES = 10 * 1024 * 1024
-MAX_PIXELES = 60_000_000
+MAX_PIXELES = 50_000_000   # as decoded (a JPEG decodes already reduced); a 48 MP phone photo fits
 LADO = 1600
 CALIDAD = 80
 FORMATOS = ("JPEG", "MPO", "PNG", "WEBP", "HEIF")
@@ -40,19 +40,27 @@ def recodificar(datos: bytes) -> tuple[bytes, int, int]:
         with Image.open(io.BytesIO(datos)) as im:
             if im.format not in FORMATOS:
                 raise FotoInvalida("foto_formato")
+            im.draft("RGB", (LADO, LADO))   # a JPEG is decoded at the smallest scale that still covers LADO; others ignore it
             if im.width * im.height > MAX_PIXELES:
                 raise FotoInvalida("foto_grande")
             im.verify()
         with Image.open(io.BytesIO(datos)) as im:
+            im.draft("RGB", (LADO, LADO))
+            # Memory: only the decoded image is ever held at full size. Reduce first, then turn and flatten the small one.
+            if im.mode == "P":   # a palette cannot be resampled
+                im = im.convert("RGBA" if "transparency" in im.info else "RGB")
+            exif_orientation = im.getexif().get(0x0112)
+            im.thumbnail((LADO, LADO), Image.Resampling.LANCZOS)
+            if exif_orientation:
+                im.getexif()[0x0112] = exif_orientation
             im = ImageOps.exif_transpose(im)
-            if im.mode in ("RGBA", "LA", "PA") or (im.mode == "P" and "transparency" in im.info):
+            if im.mode in ("RGBA", "LA", "PA"):
                 rgba = im.convert("RGBA")
                 fondo = Image.new("RGB", rgba.size, (255, 255, 255))
                 fondo.paste(rgba, mask=rgba.getchannel("A"))
                 im = fondo
             else:
                 im = im.convert("RGB")
-            im.thumbnail((LADO, LADO), Image.Resampling.LANCZOS)
     except FotoInvalida:
         raise
     except (UnidentifiedImageError, Image.DecompressionBombError, Image.DecompressionBombWarning, OSError, ValueError, SyntaxError):
