@@ -83,7 +83,12 @@ function sencilloTarjetaGrupo(x, ranuras) {
   const chico = sencilloChatChico(id);   // el chat vive en la tarjeta (V3)
   let cuerpo;
   const titular = x.titular || null;   // Python's headline; old cached data has none and keeps today's texts
-  if (hoy) cuerpo = tarjetaCamino({ ...hoy, corto: true, monitos: false, titular });
+  const siguiente = (href) => DS.boton(T("sitio.viaje.elegir_siguiente"), { href, class: "boton grande ancha" });
+  // arrived: «choose the next trip» is the main action, only for who may choose (group routes: the admin; Python says `admin`)
+  if (hoy && hoy.estado === "llego" && x.admin) {
+    cuerpo = h("div", { class: "sn-sin-ruta ancha" }, tarjetaCamino({ ...hoy, corto: true, monitos: false, titular }),
+      siguiente(`#juntos/${id}/viaje`));
+  } else if (hoy) cuerpo = tarjetaCamino({ ...hoy, corto: true, monitos: false, titular });
   else if (x.admin) cuerpo = h("div", { class: "sn-sin-ruta ancha" }, titular ? titularNodo(titular, "sn-titular") : null,
     h("p", {}, T("sitio.viaje.g_sin_ruta_admin")),
     // primary action on top when there is no route
@@ -501,7 +506,10 @@ function renderSencillo() {
     const titular = (s.viajes.find((x) => x.tipo !== "grupo") || {}).titular || null;   // Python's headline; old cached data has none
     const t = tarjetaViajeHoy(titular);
     const empezar = DS.boton(T("sitio.sencillo.empezar"), { href: "#viaje/mio", class: "boton grande ancha" });
-    const mapa = t || (titular ? h("div", { class: "sn-sin-ruta ancha" }, titularNodo(titular, "sn-titular"), empezar) : empezar);
+    const llegado = (ui().viaje || {}).estado === "llego";   // arrived: «choose the next trip» is the main action under the card
+    const siguiente = DS.boton(T("sitio.viaje.elegir_siguiente"), { href: "#viaje/mio", class: "boton grande ancha" });
+    const mapa = t && llegado ? h("div", { class: "sn-sin-ruta ancha" }, t, siguiente)
+      : t || (titular ? h("div", { class: "sn-sin-ruta ancha" }, titularNodo(titular, "sn-titular"), empezar) : empezar);
     // the headline with the distance left (or «¿A dónde vamos?» and «Start my trip» with no route) goes first on the screen;
     // the big monito, the weekly block and the group card follow
     return { arriba: h("section", { class: "sn-viaje ancha" }, mapa),
