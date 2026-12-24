@@ -51,3 +51,18 @@ def test_selector_tras_llegar_promete_lo_que_empieza_grupo(m):  # noqa: F811
     assert m.elegir("izamal").status_code in (200, 303)
     despues = m.ver("Ana").json()
     assert despues["km"] == promesa["km"]
+
+
+def test_incluye_lo_de_antes_solo_los_primeros_3_dias_de_la_ruta(m):  # noqa: F811
+    assert m.elegir("progreso").status_code in (200, 303)   # 35 km
+    camina(m, "Ana", 30)
+    camina(m, "Beto", 12)   # arrives with 7 km left over
+    assert m.elegir("izamal").status_code in (200, 303)   # the leftovers go into the new route
+
+    def tarjeta():
+        return m.cl["Beto"].get("/data.json").json()["ui"]["viajes_grupo"][0]
+    assert tarjeta().get("mi_incluye", 0) > 0
+    m.dia(23)   # 3 days later: still shown
+    assert tarjeta().get("mi_incluye", 0) > 0
+    m.dia(24)   # 4 days after the route began: gone
+    assert "mi_incluye" not in tarjeta()

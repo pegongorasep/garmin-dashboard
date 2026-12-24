@@ -440,7 +440,9 @@ const VIAJE = (() => {
       } catch (e) { falla(); }
     };
     // auto-started route: looking IS the change; the label says whose trip it is (the group's tab or «Tu viaje»)
-    const verOtras = d.cambio ? (grupo ? "sitio.viaje.cambiar_grupo" : "sitio.viaje.cambiar_mio") : "sitio.viaje.ver_otras";
+    const verOtras = d.cambio
+      ? (grupo ? "sitio.viaje.cambiar_grupo" : "sitio.viaje.cambiar_mio")
+      : (grupo ? "sitio.viaje.ver_otras_grupo" : "sitio.viaje.ver_otras_mio");
     const label = T(mirando ? "sitio.viaje.volver_ruta" : verOtras);
     const b = DS.boton(label, { id: "v-mirar", variante: "sec", onclick: onTap });
     return h("div", { class: "v-mirar" }, b);

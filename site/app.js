@@ -582,14 +582,11 @@ function titularNodo(t, clase) {
   return h("span", { class: clase, role: "heading", "aria-level": "1" }, ...partes);
 }
 
-/** One line about the leftover km of the route just chosen (`trae`: {km, guardados}); the group says it as the group's. */
+/** One line about the km the route just chosen brought from the previous one (`trae`: {km, guardados}); the group says it as the group's.
+ *  What is kept saved for the NEXT route is not said on the card of a route in progress (only in the picker and after the arrival). */
 function traeTexto(trae, grupo) {
-  const sufijo = grupo ? "_g" : "";
-  const km = fmt(trae.km, 1);
-  const guardados = fmt(trae.guardados, 1);
-  if (trae.km > 0 && trae.guardados > 0) return T(`sitio.viaje.trae${sufijo}_guardados`, { km, guardados });
-  if (trae.km > 0) return T(`sitio.viaje.trae${sufijo}`, { km });
-  return T(`sitio.viaje.trae${sufijo}_solo_guardados`, { guardados });
+  if (!(trae.km > 0)) return "";
+  return T(grupo ? "sitio.viaje.trae_g" : "sitio.viaje.trae", { km: fmt(trae.km, 1) });
 }
 
 /** A real button in the auto-start notice: opens the trip page in change mode (`window.VIAJE_CAMBIAR`, read once by viaje.js). */

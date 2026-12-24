@@ -37,6 +37,7 @@ router = APIRouter()
 _SIN_CACHE = {"Cache-Control": "no-store"}
 COLORES = 12   # display cap: groups made when the limit was 12 keep all their people (`grupos.MAX_MIEMBROS` = 6 only stops new entries)
 EN_ESCENAS, EN_MAPA = 6, 3   # cuántos corredores salen como máximo en las escenas y en el mapa (el resto, «+N»)
+DIAS_INCLUYE = 3   # «Incluye N km que hiciste antes de que hubiera ruta» only the first days of the route
 DIAS_LLEGO = 3   # en Hoy, «¡Llegaron!» se quita solo pasados estos días desde la última llegada
 
 
@@ -679,7 +680,9 @@ def _tarjeta_hoy(db: Session, grupo_id: int, yo: int, hoy: date, idioma: str, pe
     antes = None if km is None else _km_antes(d, tramos, km)
     mi_km = round(sum(d.km_vivo(t) for t in tramos if t.usuario_id == yo), 1)   # «Tu parte»: what the viewer put into this route
     auto = not llego and any(t.auto_inicio and t.abierto is not None and (hoy - t.abierto).days <= AUTO_AVISO_DIAS for t in tramos)
-    incluye = round(sum(t.traido_km or 0.0 for t in tramos if t.usuario_id == yo), 1)   # «Tu parte» includes km done while the group had no route
+    # «Tu parte» includes km done while the group had no route: said only during the first days of the route (after that it is just part of the km)
+    incluye = round(sum(t.traido_km or 0.0 for t in tramos if t.usuario_id == yo and t.abierto is not None
+                        and (hoy - t.abierto).days <= DIAS_INCLUYE), 1)
     trae = None if llego else trae_de(tramos, hoy, dias=1)   # members live in different time zones: a day of margin
     return {"estado": "llego" if llego else "en_camino", **vista_hoy(pais, ruta, sentido, viaje.pais, km, idioma, pendientes), "corredores": _corredores_hoy(d, tramos, yo),
             **({} if antes is None else {"km_antes": antes}), **({"mi_km": mi_km} if mi_km > 0 else {}), **({"mi_incluye": incluye} if mi_km > 0 and incluye > 0 else {}),
