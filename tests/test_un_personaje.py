@@ -2,10 +2,8 @@
 import json
 import re
 
-import pytest
-
 from scripts import iconos_pwa
-from test_sitio_arte import DOM, SITE, con_node
+from test_sitio_arte import SITE, con_node
 from test_sitio_cabezones import _node
 
 ROOT = SITE.parent
