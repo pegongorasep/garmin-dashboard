@@ -102,3 +102,12 @@ Planes
 1. `gcloud storage cp gs://<bucket>/respaldos/<fecha>.sql.gz .` y `gunzip`.
 2. Con una base vacía de Neon: `psql "$DATABASE_URL" < respaldo.sql` (la cadena se pega en la terminal desde Secret Manager, nunca en el chat).
 3. `alembic -c web/alembic.ini stamp head` si la tabla `alembic_version` no vino en el respaldo.
+
+## Simulación de uso (varias personas, varios días)
+
+`scripts/sim/` (guía completa: `scripts/sim/README.md`): arranca la web real en `127.0.0.1:8031` con una SQLite nueva en una carpeta de corrida, correo y push
+grabados en archivos (`correo.log`, `push.log`) y un reloj en `reloj.json` (`app.state.reloj`, más `web.modelos.ahora` y `date.today()` parchados en
+caliente solo en los procesos de la simulación). `servidor.py iniciar --nuevo|parar`; `dia.py ahora|fijar|avanzar|cerrar-dia|correo|suscribir|estado|premios`
+(el director); `actividad.py` (un reloj/teléfono que sube por `POST /api/app/actividades`); `telefono.js` (un Chrome móvil por persona por CDP: `abrir`,
+`ver`, `tocar`, `escribir`, `tecla`, `desplazar`, `atras`, `subir-foto`, `esperar`, `consola`, `cerrar`); `GUIA_PERSONA.md` es lo que se le da a cada agente.
+Nunca toca producción ni el teléfono/emulador; puerto 8031 (no 8000/8001). Pruebas: `tests/test_sim_arnes.py` (sin Chrome).
