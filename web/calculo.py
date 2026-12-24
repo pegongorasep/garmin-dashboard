@@ -26,6 +26,7 @@ log = logging.getLogger("web.calculo")
 MINUTOS_CACHE = 30
 
 
+ANOTAR_URL = "/actividad/nueva"   # «Anotar a mano»: the only always-there way in; the big buttons are gone (the right way is a watch or the phone)
 INSTALAR_URL = "/instalar?ver=1"   # desde el ☰: la página sale aunque haya dicho «Ahora no»; el JS esconde la liga si ya está instalada o en compu
 
 
@@ -35,7 +36,7 @@ def menu_de(idioma: str = "es", modo: str = "completo") -> list[dict]:
         claves = [("perfil", "/perfil"), ("ajustes", "/ajustes"), ("notificaciones", "/notificaciones"), ("monito", "/#monito")]
         if modo == "viajes_plan":
             claves.append(("plan_nuevo", "/plan/nuevo"))
-        claves += [("aprende", "/aprende"), ("instalar", INSTALAR_URL), ("salir", "/salir")]
+        claves += [("anotar", ANOTAR_URL), ("aprende", "/aprende"), ("instalar", INSTALAR_URL), ("salir", "/salir")]
     else:
         claves = (("ajustes", "/ajustes"), ("aprende", "/aprende"), ("instalar", INSTALAR_URL), ("salir", "/salir"))
     return [{"texto": i18n.t(f"web.menu.{k}", idioma), "url": u} for k, u in claves]

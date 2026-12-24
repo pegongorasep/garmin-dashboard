@@ -343,8 +343,8 @@ function pintarSemana(d) {
   const sems = semanasHoy(d), s = sems[semIdx];
   const caja = $("hoy-semana");
   if (!s) { caja.replaceChildren(); return; }
-  const accion = accionRegistrar(), corridas = tarjetaTusCorridas(d, s, accion);   // el «+» va en la lista; sin lista, en la semana
-  caja.replaceChildren(...[selectorSemana(d), tarjetaEstaSemana(d, s, corridas ? null : accion), corridas].filter(Boolean));
+  const corridas = tarjetaTusCorridas(d, s);
+  caja.replaceChildren(...[selectorSemana(d), tarjetaEstaSemana(d, s), corridas].filter(Boolean));
   DS.animar.unaVez();   // el selector repinta sin cambiar de vista
 }
 
@@ -514,19 +514,13 @@ function tarjetaPasos(b) {
   return ranura;
 }
 
-/** «+» de «Registrar actividad» para el encabezado de una tarjeta, solo con Garmin (`ui.primer_inicio.discreto`) y si se puede registrar; si no, null.
- *  Con Garmin el botón grande (`botonRegistrar`) se va, salvo que Hoy no tenga ninguna tarjeta donde ponerlo. */
-function accionRegistrar() {
+/** Under the cards of Hoy, only for someone with NO connected source (`ui.primer_inicio.con_fuente`, decided in Python):
+ *  a small link to log by hand. Everyone else finds «Anotar a mano» in the menu; the right way to use the app is a watch
+ *  or the phone. Old data without the key: nothing. */
+function botonRegistrar() {
   const pi = ui().primer_inicio || {};
-  return pi.discreto === true && pi.registrar ? { href: pi.registrar, etiqueta: T("sitio.pi.registrar_a") } : null;
-}
-
-/** «+ Registrar actividad» grande, bajo la sesión (lo decide Python, ui.primer_inicio): sin Garmin, o con Garmin si Hoy no tiene
- *  ninguna tarjeta donde poner el «+» (`hayTarjeta` = false). Sin la clave o sin permiso, null. */
-function botonRegistrar(hayTarjeta = true) {
-  const pi = ui().primer_inicio || {};
-  return pi.registrar && !(pi.discreto === true && hayTarjeta)
-    ? h("div", { class: "pi-registrar ancha" }, DS.boton(T("sitio.pi.registrar"), { variante: "sec", href: pi.registrar })) : null;
+  return pi.registrar && pi.con_fuente === false
+    ? h("p", { class: "pi-registrar-liga ancha" }, h("a", { href: pi.registrar }, T("sitio.pi.registrar_liga"))) : null;
 }
 
 /** Los primeros pasos: en tu cuenta, las barras (`barras`); al coach, la lista «Primeros pasos» (`pasos`). null si no hay nada
@@ -785,7 +779,6 @@ function renderHoySinPlan(d) {
     hijos: x.actividades.length === 1 ? [h("span", { class: "cf" }, DS.ico(x.actividades[0].icono || "punto"), h("span", {}, fmt(x.actividades[0].minutos, 0)))]
       : marcasVarias(x.actividades.map((a) => h("span", { class: "cf" }, DS.ico(a.icono || "punto")))), seleccionado: sel, alTocar: tocar }));
   const nada = !!(ui().primer_inicio || {}).sin_actividad;   // sin ni una actividad: fuera las tarjetas vacías
-  const accion = accionRegistrar(), enSemana = !nada;   // el «+» va en la tarjeta de la semana; si no sale, botón grande
   const racha = sl.racha_semanas || 0, invita = conViajes() ? {} : invitaciones();   // con Viajes las invitaciones viven allá; el coach y el build local las ven en Hoy
   $("vista-hoy").replaceChildren(...[
     saludoHoy(d),
@@ -796,7 +789,7 @@ function renderHoySinPlan(d) {
     buildSleepCard(d),
     invita.arriba,
     nada ? null : selector,
-    nada ? null : DS.tarjeta({ titulo: T("sitio.sl.titulo"), clase: "ancha", accion },
+    nada ? null : DS.tarjeta({ titulo: T("sitio.sl.titulo"), clase: "ancha" },
       sl.actividades ? DS.tiles({ etiqueta: T("sitio.sl.titulo") },
         DS.tile({ k: T("sitio.sl.minutos"), valor: fmt(sl.minutos, 0), unidad: T("sitio.sl.min"), deltas: dif(sl.minutos, sl.promedio_minutos, T("sitio.sl.min")) }),
         DS.tile({ k: T("sitio.sl.km"), valor: fmt(U.dist(sl.km), 1), unidad: U.label(), deltas: dif(sl.km, U.dist(sl.promedio_km), U.label()) }),
@@ -804,7 +797,7 @@ function renderHoySinPlan(d) {
         : DS.estadoVacio({ icono: null, titulo: T("sitio.sl.vacia"), texto: T("sitio.sl.vacia_x") }),
       h("div", { class: "cal-caja" }, ...dias)),
     tarjetaActividades(d),
-    botonRegistrar(enSemana),
+    botonRegistrar(),
     recordatorioCorrida(),
     sl.intensidad ? zonaBar(sl.intensidad) : null,
     cuentaRegresiva(d),
@@ -836,7 +829,7 @@ function renderHoy(d) {
     buildSleepCard(d),
     invita.arriba,
     tarjetaPlanTerminado(d) || tarjetaSigue(d),
-    botonRegistrar(sems.length > 0),
+    botonRegistrar(),
     recordatorioCorrida(),
     h("div", { id: "hoy-semana" }),
     tarjetaActividades(d),

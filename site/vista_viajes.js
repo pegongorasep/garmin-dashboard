@@ -313,15 +313,21 @@ function lineaHoyViajes() {
   return l.estado === "toca" ? h("a", { class: "hoy-linea ancha", href: "#hoy" }, l.texto) : h("p", { class: "hoy-linea ancha" }, l.texto);
 }
 
-/** The row under the headline: today's line on the left (if any) and the labelled «+ Registrar» (log an activity) on the right, or alone.
- *  Without training (walkers) the big «Anotar caminata» button below is the one action, so the pill is not drawn. Fixed height. */
+/** Someone with NO connected source (`ui.primer_inicio.con_fuente`, decided in Python) gets a small link to log by hand under the cards;
+ *  everyone else has «Anotar a mano» in the menu. */
+function sinFuenteLiga() {
+  const pi = ui().primer_inicio || {};
+  return pi.con_fuente === false && pi.registrar
+    ? h("p", { class: "pi-registrar-liga ancha" }, h("a", { href: pi.registrar }, T("sitio.pi.registrar_liga"))) : null;
+}
+
+/** The row under the headline: today's line (if any). Logging by hand is no longer a button here:
+ *  it lives in the menu («Anotar a mano»). */
 function filaMasViajes() {
-  const reg = hayEntreno() ? (ui().primer_inicio || {}).registrar : null, linea = lineaHoyViajes();
-  if (!reg && !linea) return null;
-  if (linea) linea.classList.remove("ancha");
-  return h("div", { class: "hoy-fila-mas ancha" }, linea,
-    reg ? h("a", { class: "hoy-registrar", href: reg, "aria-label": T("sitio.pi.registrar_a"), title: T("sitio.pi.registrar_a") },
-      h("span", { "aria-hidden": "true" }, "+"), T("sitio.sencillo.registrar")) : null);
+  const linea = lineaHoyViajes();
+  if (!linea) return null;
+  linea.classList.remove("ancha");
+  return h("div", { class: "hoy-fila-mas ancha" }, linea);
 }
 
 /** Invitations to a group sent by search (GET /api/invitaciones; Python decides which are pending and valid): one card each on top of Viajes with
@@ -569,11 +575,9 @@ function renderSencillo() {
     titulo: T("sitio.sencillo.vacio_t"), texto: T("sitio.sencillo.vacio_x") }));
   raiz.replaceChildren(...[
     ...partes.map((p) => p.arriba),
-    // «Registrar caminata» is the main action of a walker: above the first-steps and watch cards, never below the fold
-    // (it is primary only if nothing above is: `sencilloUnaPrimaria` demotes it otherwise)
-    hayEntreno() ? null : DS.boton(T("sitio.sencillo.anotar"), { href: "/caminata/nueva", class: "boton grande ancha" }),
     ...arribaViajes(datos, inv),
     ...(partes.length ? partes.map((p) => p.resto) : [vacio]),
+    sinFuenteLiga(),
     inv.abajo].filter(Boolean));
   sencilloUnaPrimaria(raiz);
   raiz.dataset.huella = huella;

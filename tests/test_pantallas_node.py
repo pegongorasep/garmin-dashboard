@@ -206,7 +206,7 @@ def caso_i(web_ctx):
     m = Mundo(web_ctx)
     _, cl = m.persona("Entrena", con_datos=True)
     m.viaje(cl)
-    return m, cl, ["#viaje", "#hoy", "#plan", "#progreso", "#progreso/cuerpo", "#juntos", "#progreso/viaje", "#viaje/mio", "#viaje/mio/pasaporte"], {"#viaje": {"saludo": ".hoy-fila-mas .hoy-registrar", "linea": ".hoy-linea"}, "#viaje/mio": {"mapa": ".v-mapa", "nivel": "#v-nivel-pas"}}
+    return m, cl, ["#viaje", "#hoy", "#plan", "#progreso", "#progreso/cuerpo", "#juntos", "#progreso/viaje", "#viaje/mio", "#viaje/mio/pasaporte"], {"#viaje": {"saludo": ".hoy-fila-mas .hoy-linea", "linea": ".hoy-linea"}, "#viaje/mio": {"mapa": ".v-mapa", "nivel": "#v-nivel-pas"}}
 
 
 def caso_j(web_ctx):
@@ -609,8 +609,8 @@ NUEVO = ["Elegir mi viaje", "Crear un grupo", "Unirme con una invitación"]
      {"card": ".sn-viaje .viaje-ruta"}),
     # a group with no route first: its «Elegir ruta» is the only primary
     ("k_pastillas", "Ana, ¿a dónde va el grupo?", "Viaje del grupo", ["Elegir ruta"], NUEVO[1:], {"boton": ".sn-viaje .boton.grande", "resumen": ".chc-resumen"}, {}),
-    # a group with a route and no personal trip: «Elegir mi viaje» is in the dialog, not at the bottom; «Registrar caminata» (no Entreno) is the only filled button
-    ("e_sencillo", "Ana, al grupo le faltan 30 km para Dzibilchaltún", "Viaje a Progreso", ["Registrar caminata"], NUEVO, {"card": ".sn-viaje .viaje-ruta"}, {}),
+    # a group with a route and no personal trip: «Elegir mi viaje» is in the dialog, not at the bottom; no «Registrar caminata» button any more (logging by hand lives in the menu)
+    ("e_sencillo", "Ana, al grupo le faltan 30 km para Dzibilchaltún", "Viaje a Progreso", [], NUEVO, {"card": ".sn-viaje .viaje-ruta"}, {}),
 ])
 def test_viajes_arranca_por_el_titular(web_ctx, caso, titular, empieza, primarios, opciones, hay, no_hay):
     """P5: every state of Viajes starts with its headline (the distance left, the invitation to start...), never with a greeting; there is
@@ -649,18 +649,18 @@ def test_the_big_number_is_the_distance_left_and_a_card_from_old_data_keeps_toda
     assert out["opciones"] == NUEVO[1:]   # the same rule as Python's, computed from `puede_empezar`
 
 
-def test_walkers_without_entreno_get_one_primary_anotar_only_when_nothing_else_is(web_ctx):
-    """P5: «Registrar caminata» is primary only when it is the screen's only action; with «Elegir mi viaje» above it turns secondary."""
+def test_walkers_without_entreno_have_no_registrar_button(web_ctx):
+    """The big «Registrar caminata» button is gone (menu entry «Anotar a mano»; a small link only with no connected source)."""
     m, cl, _, _ = caso_c(web_ctx)
     captured = m.capturar(cl)
     sin_entreno = {**captured, "/data.json": {**captured["/data.json"], "ui": {**captured["/data.json"]["ui"], "entreno": False}}}
     out = pintar(sin_entreno, ["#viaje"], guion=VIAJES_GUION)["guion"]
-    assert out["primarios"] == ["Registrar caminata"], out["primarios"]
+    assert "Registrar caminata" not in out["primarios"] and "Registrar caminata" not in out["texto"], out["primarios"]
     m, cl, _, _ = caso_a(web_ctx)
     captured = m.capturar(cl)
     sin_entreno = {**captured, "/data.json": {**captured["/data.json"], "ui": {**captured["/data.json"]["ui"], "entreno": False}}}
     out = pintar(sin_entreno, ["#viaje"], guion=VIAJES_GUION)["guion"]
-    assert out["primarios"] == ["Elegir mi viaje"] and "Registrar caminata" in out["texto"], out["primarios"]
+    assert out["primarios"] == ["Elegir mi viaje"] and "Registrar caminata" not in out["texto"], out["primarios"]
 
 
 def test_the_headline_is_in_miles_for_an_account_in_miles(web_ctx):

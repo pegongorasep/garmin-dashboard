@@ -44,8 +44,6 @@ body > .pie { margin-top: auto; padding-inline: 0; }   /* pie al fondo si el con
 .hoy-saludo h1 { margin: 0; font: 700 28px/34px var(--font-sans); }
 .hoy-fila-mas { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4) var(--space-8); min-height: 44px; }   /* the line on the left, the «+» on the right; when both do not fit the button goes below (a 3-line line beside it was cramped at 390 px) */
 .hoy-fila-mas .hoy-linea { flex: 1 1 auto; display: flex; align-items: center; height: auto; min-height: 44px; white-space: normal; overflow: visible; text-overflow: clip; }   /* the whole line, never cut with «…» */
-.hoy-registrar { flex: none; display: inline-flex; align-items: center; gap: var(--space-4); box-sizing: border-box; min-height: 44px; margin-left: auto; padding: 0 var(--space-14); border-radius: var(--radius-pill); background: var(--accent-bg); color: var(--accent); font: 600 14px/1 var(--font-sans); text-decoration: none; }   /* «+ Registrar»: the «+» with its label */
-.hoy-registrar span { font-size: 20px; }
 .hoy-linea { display: block; margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; height: 22px; font: 500 15px/22px var(--font-sans); color: var(--ink-2); text-decoration: none; }
 a.hoy-linea { color: var(--accent); }
 .hoy-estado { margin: 0; min-height: 22px; font: 500 15px/22px var(--font-sans); color: var(--ink-2); }
@@ -241,7 +239,8 @@ a.hoy-linea { color: var(--accent); }
 .pi-ranura { display: grid; grid-template-rows: 1fr; transition: grid-template-rows var(--dur-normal) var(--ease-suave), opacity var(--dur-normal) var(--ease-suave); }
 .pi-ranura.cerrada { grid-template-rows: 0fr; opacity: 0; }
 .pi-colapsa { overflow: hidden; min-height: 0; }
-.pi-registrar > .boton { width: 100%; }
+.pi-registrar-liga { margin: 0; text-align: center; font: 400 12.5px/17px var(--font-sans); }
+.pi-registrar-liga a { display: inline-block; padding: var(--space-12); color: var(--muted); text-decoration: underline; }
 @media (prefers-reduced-motion: reduce) { .pi-ranura { transition: none; } }
 
 /* Tu viaje: el contenedor reserva la altura mientras se pide el mapa (el resto lo pone viaje.css, que solo se carga al abrirlo). */
@@ -450,18 +449,18 @@ body:has(#vista-grupo:not([hidden]) > .grupo-panel.chat:not([hidden])) > #app { 
 /* Pressed state: ONE recipe for everything tappable. It sinks a little and dims a touch (transform + filter only, so size, weight
    and height never change), over --dur-rapido and back with --ease-suave. Disabled and loading buttons do not react. */
 :where(.boton, .boton-ico, .tabs a, .segmento button, .sel button, .desplegable summary, .act-mas summary, .rr-antes summary,
-  .fila-ses > summary, a.card[href], .chc-btn, .chc-resumen, .card-mas, .hoy-registrar, .sg-tarjeta, .sn-pastilla, .mi-cab, .act-cab, .reac) {
+  .fila-ses > summary, a.card[href], .chc-btn, .chc-resumen, .card-mas, .sg-tarjeta, .sn-pastilla, .mi-cab, .act-cab, .reac) {
   -webkit-tap-highlight-color: transparent;
   transition: transform var(--dur-rapido) var(--ease-suave), filter var(--dur-rapido) var(--ease-suave);
 }
 :is(.boton, .boton-ico, .tabs a, .segmento button, .sel button, .desplegable summary, .act-mas summary, .rr-antes summary,
-  .fila-ses > summary, a.card[href], .chc-btn, .chc-resumen, .card-mas, .hoy-registrar, .sg-tarjeta, .sn-pastilla, .mi-cab, .act-cab, .reac):not(:disabled):not([aria-disabled="true"]):not(.cargando):active {
+  .fila-ses > summary, a.card[href], .chc-btn, .chc-resumen, .card-mas, .sg-tarjeta, .sn-pastilla, .mi-cab, .act-cab, .reac):not(:disabled):not([aria-disabled="true"]):not(.cargando):active {
   transform: scale(var(--press-scale, 0.97));
   filter: brightness(0.92);
 }
 :is(.desplegable summary, .fila-ses > summary, a.card[href], .chc-resumen, .mi-cab, .act-cab):active { --press-scale: 0.985; }
 @media (prefers-reduced-motion: reduce) {
   :is(.boton, .boton-ico, .tabs a, .segmento button, .sel button, .desplegable summary, .act-mas summary, .rr-antes summary,
-  .fila-ses > summary, a.card[href], .chc-btn, .chc-resumen, .card-mas, .hoy-registrar, .sg-tarjeta, .sn-pastilla, .mi-cab, .act-cab, .reac):not(:disabled):not([aria-disabled="true"]):not(.cargando):active { transform: none; }
+  .fila-ses > summary, a.card[href], .chc-btn, .chc-resumen, .card-mas, .sg-tarjeta, .sn-pastilla, .mi-cab, .act-cab, .reac):not(:disabled):not([aria-disabled="true"]):not(.cargando):active { transform: none; }
   .gm-mas.gm-pulso, .gm-baila svg > g { animation: none; }
 }
