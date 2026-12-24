@@ -1642,3 +1642,15 @@ const scroll = (y) => { window.scrollY = y; [...ventana.scroll].forEach((f) => f
 console.log(JSON.stringify([scroll(1), scroll(0), scroll(40)]));
 """)
     assert r == [0, 0, 1]
+
+
+@con_node
+def test_hoy_no_bubble_while_a_celebration_card_is_up_and_the_thing_counts_as_seen():
+    r = _tarjeta_hoy(SIN_MONITOS + """
+globalThis.CELEBRA_HOY = { hayTarjeta: () => true };
+guardado["viaje-hoy-7-g4-progreso"] = "23";
+const el = tarjetaSin();
+VIAJE_HOY.pintar(el, sinMonitos(23), 7); ve(1); avanza(20000);
+console.log(JSON.stringify({ globos: globos(el).length, cosa: guardado["viaje-cosa-7-gorro"] }));
+""")
+    assert r == {"globos": 0, "cosa": "1"}   # no second notice, and it does not come back after the card is closed

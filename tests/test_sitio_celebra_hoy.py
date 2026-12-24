@@ -631,3 +631,48 @@ console.log(JSON.stringify(res));
 """)
     assert r[0] == 1 and r[1] == 't_llegaste{"ruta":"Progreso"}' and not r[2] and r[3] == 1 and r[4] == {"p-progreso-ida-1": 1} and r[5] == 0
     assert r[6] == 1 and r[7] == 't_otra_vez{"ruta":"Progreso","n":2}'
+
+
+@con_node
+def test_group_arrival_title_names_the_group_in_both_languages_keys():
+    r = _node(LL + """
+const c = (...llegadas) => CELEBRA_HOY.contenidoViajes([], {}, llegadas).titulo;
+console.log(JSON.stringify([c(el(ll(1), { grupo: "Las Canché" })), c(el(ll(3), { grupo: "Las Canché" })), c(el(ll(1)))]));
+""")
+    assert r == ['g_t_llegaste{"ruta":"Progreso","grupo":"Las Canché"}', 'g_t_otra_vez{"ruta":"Progreso","n":3,"grupo":"Las Canché"}',
+                 't_llegaste{"ruta":"Progreso"}']
+    es, en = i18n.cargar("es"), i18n.cargar("en")
+    for k in ("g_t_llegaste", "g_t_otra_vez", "n_de", "siguiente"):
+        assert f"sitio.celebra.{k}" in es and f"sitio.celebra.{k}" in en
+    assert "{grupo}" in es["sitio.celebra.g_t_llegaste"] and "{grupo}" in en["sitio.celebra.g_t_llegaste"]
+
+
+@con_node
+def test_several_things_won_show_one_at_a_time_with_a_counter():
+    r = _node(LL + """
+const res = [];
+uiViajes = { viaje: { zona: "yucatan", llegada: ll(1), paso: paso("a") }, viajes_grupo: [{ grupo: "Los del parque", zona: "yucatan", llegada: ll(1, { id: "p-progreso-ida-9" }), corredores: [] }] };
+repintarViajes(); avanza(1100); const t = tarjetasV()[0];
+const filas = () => todos(t).filter((n) => clase(n).includes("cel-fila"));
+const visibles = () => filas().filter((n) => !n.hidden).length;
+const cuenta = () => todos(t).find((n) => clase(n).includes("cel-cuenta")).textContent;
+res.push(filas().length, visibles(), cuenta(), tarjetasV().length);
+boton(t, "cel-sig").on.click(); res.push(visibles(), cuenta());
+boton(t, "cel-sig").on.click(); boton(t, "cel-sig").on.click(); res.push(visibles(), cuenta());   // wraps around
+console.log(JSON.stringify(res));
+""")
+    assert r == [3, 1, 'n_de{"i":1,"n":3}', 1, 1, 'n_de{"i":2,"n":3}', 1, 'n_de{"i":1,"n":3}']
+
+
+@con_node
+def test_a_celebration_card_on_screen_hides_the_trip_bubble():
+    r = _node("""
+const res = [];
+res.push(CELEBRA_HOY.hayTarjeta());
+uiViajes = { viaje: { zona: "yucatan", paso: paso("a") } };
+repintarViajes(); res.push(CELEBRA_HOY.hayTarjeta());                    // pending, about to open
+avanza(1100); res.push(CELEBRA_HOY.hayTarjeta());                        // open
+boton(tarjetasV()[0], "boton-ico").on.click(); avanza(3000); res.push(CELEBRA_HOY.hayTarjeta());   // closed
+console.log(JSON.stringify(res));
+""")
+    assert r == [False, True, True, False]

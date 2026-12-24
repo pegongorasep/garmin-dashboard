@@ -107,8 +107,10 @@ const CELEBRA_HOY = (() => {
     const cosas = [...premiosLlegada.map((r) => ({ id: r.id, nombre: r.texto })), ...lista.map((x) => ({ id: x.paso.cosa, nombre: nombreDe(x) }))];
     let titulo;
     if (nuevas.length) {
-      const ll = nuevas[0].llegada;
-      titulo = ll.veces >= 2 ? T("sitio.celebra.t_otra_vez", { ruta: ll.ruta, n: ll.veces }) : T("sitio.celebra.t_llegaste", { ruta: ll.ruta });
+      const ll = nuevas[0].llegada, grupo = nuevas[0].grupo || "", otra = ll.veces >= 2;   // a group arrival says whose it is
+      if (grupo && otra) titulo = T("sitio.celebra.g_t_otra_vez", { ruta: ll.ruta, n: ll.veces, grupo });
+      else if (grupo) titulo = T("sitio.celebra.g_t_llegaste", { ruta: ll.ruta, grupo });
+      else titulo = otra ? T("sitio.celebra.t_otra_vez", { ruta: ll.ruta, n: ll.veces }) : T("sitio.celebra.t_llegaste", { ruta: ll.ruta });
     } else titulo = lista.length === 1 ? T("sitio.celebra.t_cosa", { nombre: nombreDe(primera) }) : T("sitio.celebra.t_cosas", { n: lista.length });
     return {
       escena: "cosa", titulo, lineas, filas,
@@ -208,9 +210,14 @@ const CELEBRA_HOY = (() => {
   for (const l of Object.values(LUGARES)) Object.assign(l, { actual: null, pendiente: null, espera: 0 });
   let limpias = false;
 
+  /** True while a celebration card is on screen (or about to open) where the person is looking: it says what a bubble would. */
+  const hayTarjeta = () => Object.values(LUGARES).some((l) => l.visible() && (!!l.pendiente
+    || (!!l.actual && l.actual.mostrada && !l.actual.cerrada && !!l.actual.nodo && l.actual.nodo.isConnected)));
+
   function disparar(l) {
     l.espera = 0;
     if (!l.pendiente || !l.visible()) return;
+    document.querySelectorAll(".vr-globo").forEach((globo) => globo.remove());   // one notice at a time: the card says the same
     const { contenido: c, anota, opciones: o = {} } = l.pendiente;
     l.pendiente = null;
     const nueva = { ids: Object.keys(c.marcas), mostrada: true, cerrada: false, nodo: null };
@@ -299,5 +306,6 @@ const CELEBRA_HOY = (() => {
   /** Al salir de Viajes por otra pantalla que repinta #vista-viaje (el mapa de tu viaje): nada pendiente. */
   function quitarViajes() { turnoViajes++; LUGARES.viajes.pendiente = null; clearTimeout(LUGARES.viajes.espera); LUGARES.viajes.espera = 0; }
 
-  return { podar, marcas, nuevas, contenido, contenidoCuerpo, contenidoViajes, pasosViajes, llegadasViajes, llegadaSinVer, pintar, pintarCuerpo, pintarViajes, quitarViajes, revisar };
+  return {
+    hayTarjeta, podar, marcas, nuevas, contenido, contenidoCuerpo, contenidoViajes, pasosViajes, llegadasViajes, llegadaSinVer, pintar, pintarCuerpo, pintarViajes, quitarViajes, revisar };
 })();

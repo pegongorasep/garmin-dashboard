@@ -865,6 +865,12 @@ html:not(.js) dialog.dialogo-autorizar:not([open]) { display: none; }
 .cel-ico { flex: none; width: 1.6em; height: 1.6em; }
 .cel-ico svg { display: block; width: 100%; height: 100%; }
 .cel-ico.sello { width: 2.6em; height: 2.6em; }
+.cel-fila[hidden] { display: none; }
+.cel-fila { min-height: 2.6em; }   /* two lines: moving between rows does not change the height */
+.cel-pagina { display: flex; align-items: center; justify-content: center; gap: var(--space-8); }
+.cel-pagina.falta { opacity: 0; }
+.cel-cuenta { font-size: 13px; color: var(--muted); }
+.cel-sig { color: var(--accent); }
 .cel-ver { flex: none; color: var(--accent); }   /* the «Ver» button of a row: always visible with its row */
 .cel-otra { color: var(--accent); }
 .cel-liga { color: var(--accent); }

@@ -371,7 +371,23 @@ const CELEBRA = (() => {
     const nodosFilas = filas.map(fila), nodosLineas = lineas.map((l) => h("p", {}, l));
     nodosFilas.forEach((n, i) => reveladas.push([n, llegan ? llegan[Math.min(i, llegan.length - 1)] : 0]));
     nodosLineas.forEach((n) => reveladas.push([n, llegan ? llegan[llegan.length - 1] : 0]));
-    const detalle = h("div", { class: "cel-lineas" }, nodosFilas, nodosLineas);
+    // several things won at once: one row at a time with «1 de 3» and «Siguiente ›» (the card never grows to hold them all)
+    const pagina = h("div", { class: "cel-pagina" });
+    if (nodosFilas.length > 1) {
+      const cuenta = h("span", { class: "cel-cuenta" });
+      const mostrar = (i) => {
+        nodosFilas.forEach((n, k) => { n.hidden = k !== i; });
+        cuenta.textContent = T("sitio.celebra.n_de", { i: i + 1, n: nodosFilas.length });
+        pagina.dataset.actual = String(i);
+      };
+      const siguiente = () => mostrar((Number(pagina.dataset.actual) + 1) % nodosFilas.length);
+      const sig = h("button", { type: "button", class: "boton texto chico cel-sig", onclick: siguiente }, T("sitio.celebra.siguiente"));
+      sig.setAttribute("aria-label", T("sitio.celebra.siguiente_aria"));
+      pagina.append(cuenta, sig);
+      mostrar(0);
+      reveladas.push([pagina, llegan ? llegan[llegan.length - 1] : 0]);
+    }
+    const detalle = h("div", { class: "cel-lineas" }, nodosFilas, nodosFilas.length > 1 ? pagina : null, nodosLineas);
     const enlace = liga ? h("a", { class: "boton texto chico cel-liga", href: liga.href }, liga.texto) : null;   // always visible, outside the reveal
     const cuerpo = h("article", { class: `card cel-tarjeta${e.grande ? " grande" : ""}` },
       DS.botonIco("cerrar", T("sitio.celebra.cerrar"), { onclick: () => cerrar() }),

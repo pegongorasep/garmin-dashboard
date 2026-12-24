@@ -210,6 +210,11 @@ const VIAJE_HOY = (() => {
     function globito(repetir, alCerrar) {
       if (!hayPaso || !el.isConnected) return false;
       if (!repetir && !fija && (!llavePaso || leer(llavePaso) !== null)) return false;   // visto (o el teléfono no deja recordarlo)
+      const tarjetaArriba = typeof CELEBRA_HOY !== "undefined" && CELEBRA_HOY.hayTarjeta();
+      if (!repetir && !fija && tarjetaArriba) {   // the celebration card says the same: no second notice
+        guardar(llavePaso, 1);
+        return false;
+      }
       const caja = el.querySelector(".vr-dib"), xk = dg.x(v.km), W = dg.ancho();
       if (!caja || xk === null || !W) return false;
       caja.querySelectorAll(".vr-globo").forEach((x) => x.remove());
