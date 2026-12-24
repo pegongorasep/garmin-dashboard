@@ -131,7 +131,8 @@ const VIAJE_HOY = (() => {
       ultimo = [k, ms, corre, fiesta, letrero];
       const llego = k >= v.total, quieto = !corre && !fiesta && k === v.km;
       titulo.textContent = quieto ? finales[0] : tituloDe(v, llego);
-      const sigue = v.lugares.find((s) => s.km > k);
+      const arrived = llego || v.estado === "llego";
+      const sigue = arrived ? null : v.lugares.find((s) => s.km > k);   // once arrived there is no «faltan» of any place
       falta.textContent = letrero || (quieto ? finales[1] : sigue ? T("sitio.viaje.hoy_falta", { n: num(sigue.km - k), lugar: sigue.nombre }) : "");
       kms.textContent = quieto ? finales[2] : T("sitio.viaje.hoy_km", { km: num(k), total: fmt(v.total, 0) });
       if (!corredor) return;
