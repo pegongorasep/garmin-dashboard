@@ -690,7 +690,10 @@ class Phone {
         const el = (window.__simTargets || {})[${JSON.stringify(id)}];
         if (!el) { return null; }
         if (el.tagName === "INPUT" && el.type === "file") { return el; }
-        return el.control || el.querySelector("input[type=file]") || document.querySelector("input[type=file]");
+        // The page can hold several composers (the group page keeps a hidden one): take the input beside this button first.
+        const beside = el.parentElement && el.parentElement.querySelector("input[type=file]");
+        const visible = [...document.querySelectorAll("input[type=file]")].find((i) => i.parentElement.offsetParent !== null);
+        return el.control || el.querySelector("input[type=file]") || beside || visible || document.querySelector("input[type=file]");
       })()`,
     });
     if (!target.result.objectId) {
