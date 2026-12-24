@@ -211,7 +211,7 @@ def pagina(request, usuario, db, grupo, settings, status=200, liga=None, error=N
     fotos = con_foto(db, [u.id for _, u in miembros])
     return render(request, "grupo.html", status=status, atleta=usuario, pref="", grupo=grupo, miembros=miembros,
                   yo=yo, fotos=fotos, por_id={u.id: u for _, u in miembros}, tarjetas=res["tarjetas"], total=res["total"], insignias=res["insignias"], novedades=res["novedades"], liga=(f"{settings.base_url.rstrip('/')}/grupos/unirse/{liga}" if liga else None),
-                  error=error, lleno=len(miembros) >= MAX_MIEMBROS,
+                  error=error, lleno=len(miembros) >= MAX_MIEMBROS, entro=request.query_params.get("entro") == "1",
                   soy_admin=admin_de(grupo, yo), acciones=acciones_de(grupo, yo, miembros))
 
 def propio(request, usuario, db, gid):
@@ -406,6 +406,13 @@ def unirse_get(token: str, request: Request, usuario=Depends(actual), db: Sessio
         return resp
     if _cerrado_a(db, usuario, grupo):
         return render(request, "grupo_unirse.html", status=404, atleta=usuario, pref="", estado="invalida", grupo=None, token=token)
+    # a person who just signed up through THIS invitation (the cookie of the link, handed back by Inicio with `auto=1`) joins without a second
+    # tap; people already signed in keep the «Unirme» page. The page of the group then says what is shared and how to stop it.
+    if request.query_params.get("auto") == "1" and request.cookies.get(oauth.COOKIE_VOLVER) == f"/grupos/unirse/{token}":
+        if unir(request, db, usuario, grupo) is None:
+            resp = RedirectResponse(f"/grupos/{grupo.id}?entro=1", 303)
+            resp.delete_cookie(oauth.COOKIE_VOLVER, path="/")
+            return resp
     resp = render(request, "grupo_unirse.html", atleta=usuario, pref="", estado="ok", grupo=grupo, token=token)
     resp.delete_cookie(oauth.COOKIE_VOLVER, path="/")
     return resp

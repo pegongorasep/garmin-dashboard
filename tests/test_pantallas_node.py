@@ -628,7 +628,7 @@ def test_viajes_arranca_por_el_titular(web_ctx, caso, titular, empieza, primario
     assert "Hola" not in texto[:60] and "ahí la llevas" not in texto[:60]   # the greeting is gone: the headline is the first line
     assert out["saludo"] == 0 and out["sueltas"] == 0
     assert out["primarios"] == primarios, out["primarios"]
-    assert out["nuevo"] and out["nuevoTexto"].endswith("Nuevo viaje")
+    assert out["nuevo"] and out["nuevoTexto"].endswith("Nuevo viaje o grupo")
     assert out["opciones"] == opciones, out["opciones"]
     assert not any(res["pantallas"][0]["hayNo"].values())
 

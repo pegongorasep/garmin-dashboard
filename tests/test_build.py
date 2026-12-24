@@ -1351,3 +1351,14 @@ def test_plan_terminado_con_carrera_da_el_resultado_y_no_pide_prueba():
     t = build.build(data, plan, cfg, AHORA_FIN)["hoy"]["tarjeta"]
     assert t["con_prueba"] is False and t["carrera"]["texto"] == "Tu carrera: 53:10 · 10.1 km"
     assert "Plan › Ajustar mi plan" in t["siguiente"]
+
+
+def test_week_summary_has_walk_minutes_and_the_profile_uses_them_when_there_are_no_runs():
+    """Simulation 2: a member's profile said «0 min» for someone with two walks (the plan path summed runs only)."""
+    from web import semana_plan
+    walk = lambda dia, km: _act(800 + dia, f"2026-11-{dia:02d}", "walking", minutos=40, distance=km * 1000)
+    out = build.build({**fixture(), "activities": [walk(3, 3.0), walk(5, 2.0)]}, build.load(ROOT / "plan" / "plan.example.json"), CONFIG_FIXTURE,
+                      datetime(2026, 11, 8, 12, 0, tzinfo=ZoneInfo("America/Merida")))
+    actual = out["semanas_hoy"][out["semana_hoy_idx"]]
+    assert actual["stats"]["corridas"] == 0 and actual["stats"]["minutos_todo"] == 80
+    assert semana_plan.semana_vs_plan(actual, False)["minutos"] == 80

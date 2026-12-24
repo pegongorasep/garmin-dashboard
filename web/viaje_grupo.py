@@ -649,9 +649,11 @@ def _tarjeta_hoy(db: Session, grupo_id: int, yo: int, hoy: date, idioma: str, pe
     antes = None if km is None else _km_antes(d, tramos, km)
     mi_km = round(sum(d.km_vivo(t) for t in tramos if t.usuario_id == yo), 1)   # «Tu parte»: what the viewer put into this route
     auto = not llego and any(t.auto_inicio and t.abierto is not None and (hoy - t.abierto).days <= AUTO_AVISO_DIAS for t in tramos)
+    incluye = round(sum(t.traido_km or 0.0 for t in tramos if t.usuario_id == yo), 1)   # «Tu parte» includes km done while the group had no route
     trae = None if llego else trae_de(tramos, hoy, dias=1)   # members live in different time zones: a day of margin
     return {"estado": "llego" if llego else "en_camino", **vista_hoy(pais, ruta, sentido, viaje.pais, km, idioma, pendientes), "corredores": _corredores_hoy(d, tramos, yo),
-            **({} if antes is None else {"km_antes": antes}), **({"mi_km": mi_km} if mi_km > 0 else {}), **({"trae": trae} if trae else {}), **({"auto": True} if auto else {})}
+            **({} if antes is None else {"km_antes": antes}), **({"mi_km": mi_km} if mi_km > 0 else {}), **({"mi_incluye": incluye} if mi_km > 0 and incluye > 0 else {}),
+            **({"trae": trae} if trae else {}), **({"auto": True} if auto else {})}
 
 
 def para_hoy(db: Session, usuario, hoy: date, idioma: str = "es", pendientes: list | None = None) -> list[dict]:

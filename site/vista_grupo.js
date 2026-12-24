@@ -86,7 +86,7 @@ function listaCorridasGrupo(g) {
     const partes = [
       nombre,
       camina ? T("sitio.gr.corr_caminata") : null,
-      it.km != null ? T("sitio.km_n", { n: fmt(it.km, 1) }) : null,
+      it.km != null ? Tm("sitio.km_n", { n: fmt(U.dist(it.km), 1) }) : null,
       ritmo ? `${mmss(ritmo)} /km` : null, // unidades: ok (U6: social)
       fechaCorta(it.fecha),
     ].filter(Boolean);

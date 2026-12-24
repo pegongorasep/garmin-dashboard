@@ -225,6 +225,9 @@ const U = (() => {
   };
 })();
 
+/** Like T, for texts that carry a converted distance: with miles it reads the `<key>_mi` text (the label says «mi», not «km»). */
+const Tm = (clave, vars) => T(U.mi() ? `${clave}_mi` : clave, vars);
+
 function parseFecha(iso) {
   // "YYYY-MM-DD" como fecha local, sin saltos por zona horaria
   const [y, m, d] = iso.slice(0, 10).split("-").map(Number);

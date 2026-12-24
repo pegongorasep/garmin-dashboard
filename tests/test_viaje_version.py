@@ -298,3 +298,16 @@ def test_changing_an_auto_started_route_within_a_week_moves_all_its_km(web_ctx):
     assert abs(km - esperado) < 0.01   # nothing stayed behind on the auto route
     volver = next(r for r in cl.get("/api/viaje").json()["rutas"] if r["id"] == auto)
     assert not volver.get("avance_km")   # the auto route keeps no km: they all moved
+
+
+def test_places_crossed_with_carried_km_are_dated_the_day_the_route_was_chosen(web_ctx):
+    """Simulation 2: garments earned through carried km showed dates earlier than the day the route was chosen."""
+    from sqlalchemy import select
+    from web.modelos import PasoLugar
+    uid, cl = _con_sobrante(web_ctx)   # 45 km walked on 2026-11-26
+    _dia(web_ctx, "2026-12-03")
+    post(cl, "izamal" + SUF)
+    cl.get("/api/viaje")
+    with web_ctx.sesiones() as db:
+        fechas = [f for (f,) in db.execute(select(PasoLugar.fecha).where(PasoLugar.usuario_id == uid, PasoLugar.ruta == "izamal" + SUF))]
+    assert fechas and all(str(f) >= "2026-12-03" for f in fechas)

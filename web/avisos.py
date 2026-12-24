@@ -314,7 +314,8 @@ def chat_actividades(db, u: Usuario, acts: list, hoy: date) -> int:
         n = 0
         for a in acts:
             if a["fecha"] in dias and a["km"] > 0 and a["clase"] in ("correr", "caminar"):
-                dato = {"tipo": "corrida" if a["clase"] == "correr" else "caminata", "km": round(a["km"], 2), "url": f"/#juntos/persona/{u.id}"}
+                dato = {"tipo": "corrida" if a["clase"] == "correr" else "caminata", "km": round(a["km"], 2), "url": f"/#juntos/persona/{u.id}",
+                        **({"ayer": True} if a["fecha"] != hoy else {})}   # a line written today about yesterday's activity says so
                 n += chat.auto(db, u.id, None, dato, f"u{u.id}:a:{a['clave']}")
         return n
     except Exception as e:   # noqa: BLE001

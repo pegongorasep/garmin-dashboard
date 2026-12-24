@@ -81,6 +81,8 @@ def texto_auto(dato, idioma: str, nombre: str | None = None) -> str | None:
         if clave.startswith("baile"):
             return i18n.t("chat.auto.premio_baile", idioma, nombre=nombre, baile=i18n.t(f"monito.baile.{zona}", idioma, n=clave[-1]))
         return i18n.t(f"chat.auto.premio_{clave}", idioma, nombre=nombre, zona=datos_viaje.cargar(zona, idioma)["corto"])
+    if tipo in ("corrida", "caminata") and dato.get("ayer"):
+        return i18n.t(f"chat.auto.{tipo}_ayer", idioma, **vars)
     return i18n.t(f"chat.auto.{tipo}", idioma, **vars)
 
 

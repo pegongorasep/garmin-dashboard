@@ -50,7 +50,7 @@ function comparacion(s) {
   // Solo se compara cuando esta semana ya la superó; a media semana una flecha ▼ asusta sin razón.
   if ((st.minutos || 0) < a.minutos) return total;
   const dm = Math.round(st.minutos - a.minutos), dk = Math.round((U.dist(st.km || 0) - U.dist(a.km)) * 10) / 10;
-  return T("sitio.cmp.supero", { t: total, a: flecha(dm, T("sitio.min_n", { n: Math.abs(dm) })), b: flecha(dk, T("sitio.km_n", { n: fmt(Math.abs(dk)) })) });
+  return T("sitio.cmp.supero", { t: total, a: flecha(dm, T("sitio.min_n", { n: Math.abs(dm) })), b: flecha(dk, Tm("sitio.km_n", { n: fmt(Math.abs(dk)) })) });
 }
 
 const flecha = (delta, texto) => `${delta > 0 ? "▲" : delta < 0 ? "▼" : "="} ${texto}`;
@@ -159,7 +159,7 @@ function filaActividad(a) {
   const detalle = a.detalle || {};
   // the average pace, without opening the day
   const conRitmo = a.cat === "run" && detalle.ritmo_s != null && detalle.ritmo_unidad === "km";
-  const datos = [T("sitio.min_n", { n: fmt(a.minutos, 0) }), a.km != null ? T("sitio.km_n", { n: fmt(U.dist(a.km)) }) : null,
+  const datos = [T("sitio.min_n", { n: fmt(a.minutos, 0) }), a.km != null ? Tm("sitio.km_n", { n: fmt(U.dist(a.km)) }) : null,
     conRitmo ? `${mmss(U.pace(detalle.ritmo_s))} ${U.paceLabel()}` : null,
     a.fc_prom != null ? `${fmt(a.fc_prom, 0)} ${T("sitio.lpm")}` : null,
     a.manual && a.rpe != null ? T("sitio.dia.esfuerzo_n", { v: fmt(a.rpe, 0) }) : null].filter(Boolean).join(" · ");
@@ -259,7 +259,7 @@ function lineaDeriva(c) {
 /** Fila de una corrida hecha o extra: estado + título, y al abrirla datos, techo y detalle de trote/caminata. */
 function filaCorrida(estado, titulo, c, extra = {}) {
   c = c || {};
-  const datos = [c.minutos != null ? `${fmt(c.minutos, 0)}'` : null, c.km != null ? T("sitio.km_n", { n: fmt(U.dist(c.km)) }) : null,
+  const datos = [c.minutos != null ? `${fmt(c.minutos, 0)}'` : null, c.km != null ? Tm("sitio.km_n", { n: fmt(U.dist(c.km)) }) : null,
     c.pct_trote != null ? T("sitio.trote_pct", { v: fmt(c.pct_trote, 0) }) : null,
     c.ritmo_trote_s ? `${mmss(U.pace(c.ritmo_trote_s))} ${U.paceLabel()}${c.caminadora ? ` (${T("sitio.caminadora")})` : ""}` : null, textoEsfuerzo(c) || null].filter(Boolean);
   return DS.filaSesion({ nombre: titulo, estado, ...extra, cuerpo: [

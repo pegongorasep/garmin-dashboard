@@ -410,7 +410,20 @@ def test_group_invitation_survives_sign_up_and_first_start(web_ctx):
     r = cl.get("/")
     assert r.status_code == 303 and r.headers["location"] == "/perfil"
     r = cl.post("/perfil", data={"csrf": csrf_de(cl.get("/perfil").text), "nombre": "Beto", "apellido": "Paz", "acepto": "on"})
-    assert r.status_code == 303 and r.headers["location"] == "/instalar?siguiente=/"
+    assert r.status_code == 303 and r.headers["location"] == "/"   # simulation 2: no install prompt in the invitation flow
     r = cl.get("/")
-    assert r.status_code == 303 and r.headers["location"] == f"/grupos/unirse/{token}", r.headers.get("location")
-    assert "Los Fieras" in cl.get(f"/grupos/unirse/{token}").text
+    assert r.status_code == 303 and r.headers["location"] == f"/grupos/unirse/{token}?auto=1", r.headers.get("location")
+    r = cl.get(f"/grupos/unirse/{token}?auto=1")   # just signed up through this link: joins without a second tap
+    assert r.status_code == 303 and r.headers["location"].endswith("?entro=1")
+    page = cl.get(r.headers["location"])
+    assert "Los Fieras" in page.text and "Entraste al grupo" in page.text
+
+
+def test_auto_join_only_for_the_cookie_of_that_invitation(web_ctx):
+    """A signed-in person who opens a link (or adds `auto=1` by hand) still sees the «Unirme» page: no cookie of that link, no auto-join."""
+    from tests.ayudas import crear, liga, sesion_grupos
+    a = sesion_grupos(web_ctx, "dueno2@x.com")
+    token = liga(a, crear(a))
+    b = sesion_grupos(web_ctx, "otra@x.com")
+    r = b.get(f"/grupos/unirse/{token}?auto=1")
+    assert r.status_code == 200 and "Los Fieras" in r.text

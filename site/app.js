@@ -243,7 +243,7 @@ function lineaSemana(st, vacio, extra = [], clase = "titular") {
   const partes = hayActividad
     ? [st.cuenta || Tn("sitio.corrida", st.corridas),
       st.corridas && st.minutos != null ? T("sitio.min_n", { n: fmt(st.minutos, 0) }) : null,
-      km != null ? T("sitio.km_n", { n: fmt(U.dist(km)) }) : null,
+      km != null ? Tm("sitio.km_n", { n: fmt(U.dist(km)) }) : null,
       st.pct_trote != null ? T("sitio.trote_pct", { v: fmt(st.pct_trote, 0) }) : null, ...extra].filter(Boolean)
     : [vacio];
   return h("p", { class: clase }, partes.join(" · "));
@@ -383,10 +383,10 @@ function tarjetaTuSemana(d) {
   const d_ = r.destacado, v = r.viaje, carrera = r.carrera;
   const lineaCarrera = !carrera ? null : carrera.marca
     ? T("sitio.ts.carrera", { marca: carrera.marca, tiempo: carrera.tiempo })
-    : T("sitio.ts.carrera_km", { km: fmt(U.dist(carrera.distancia_km)), tiempo: carrera.tiempo });
+    : Tm("sitio.ts.carrera_km", { km: fmt(U.dist(carrera.distancia_km)), tiempo: carrera.tiempo });
   const titular = r.sesiones_total != null ? T("sitio.ts.sesiones", { a: r.sesiones_hechas, b: r.sesiones_total })
     : r.corridas ? Tn("sitio.corrida", r.corridas) : Tn("sitio.ts.dias", r.dias_activos || 0);
-  const logro = !d_ ? null : d_.tipo === "record" ? T("sitio.ts.record", { marca: d_.marca }) : d_.tipo === "larga" ? T("sitio.ts.larga", { km: fmt(U.dist(d_.km)) }) : T("sitio.ts.completa");
+  const logro = !d_ ? null : d_.tipo === "record" ? T("sitio.ts.record", { marca: d_.marca }) : d_.tipo === "larga" ? Tm("sitio.ts.larga", { km: fmt(U.dist(d_.km)) }) : T("sitio.ts.completa");
   const verSemana = () => {
     semIdx = idx;
     if ($("hoy-semana")) pintarSemana(d);
@@ -400,7 +400,7 @@ function tarjetaTuSemana(d) {
     h("div", { class: "card-cab" }, h("h3", { class: "card-t" }, T(r.pasada ? "sitio.ts.titulo_pasada" : "sitio.ts.titulo")), cerrar),
     lineaCarrera ? h("p", { class: "big" }, lineaCarrera) : null,
     h("p", { class: lineaCarrera ? "" : "big" }, titular),
-    h("p", {}, T("sitio.ts.cifras", { km: fmt(U.dist(r.km)), t: tiempo })),
+    h("p", {}, Tm("sitio.ts.cifras", { km: fmt(U.dist(r.km)), t: tiempo })),
     logro ? h("p", {}, logro) : null,
     v ? h("p", { class: "nota" }, T("sitio.ts.viaje", { km: fmt(v.km), lugar: v.lugar })) : null,
     // without Entreno there is no week to open
@@ -481,7 +481,7 @@ function tarjetaPasos(b) {
     const enApp = !!ui().app, puente = !!(window.AhiApp && window.AhiApp.conectarReloj);
     const abrir = () => { try { window.AhiApp.conectarReloj(); } catch (e) { /* sin puente: nada */ } };
     // on the web nothing can be connected: the step says to download the app, with the stores that are public
-    const tiendas = enApp ? [] : (b.tiendas || []).map((s) => DS.boton(T(`sitio.pi.tienda_${s.id}`), { href: s.url }));
+    const tiendas = enApp ? [] : (b.tiendas || []).map((s) => DS.boton(T(`sitio.pi.reloj_si_${s.id}`), { href: s.url }));
     Object.assign(props, { cuenta: T("sitio.pi.cuenta", { n }), titulo: T(enApp ? "sitio.pi.reloj_t" : "sitio.pi.reloj_web_t"),
       texto: T(enApp && puente ? "sitio.pi.reloj_x" : enApp ? "sitio.pi.reloj_vieja" : "sitio.pi.reloj_web"),
       acciones: [enApp && puente ? DS.boton(T("sitio.pi.reloj_b"), { onclick: abrir }) : null, ...tiendas,
@@ -601,7 +601,9 @@ function tarjetaCamino(v) {
   const tuParte = hayParte ? T("sitio.viaje.hoy_tu_parte", { km: num(v.mi_km) }) : "";
   const autoTxt = v.auto && !llego ? T(grupo ? "sitio.viaje.auto_g" : "sitio.viaje.auto", { ruta: nombre }) : "";   // started by the system
   const falta = [faltaBase, traeCard ? "" : cuentaHoy, tuParte].filter(Boolean).join(" · ");
-  const avisos = [autoTxt, traeCard].filter(Boolean);   // long sentences: they wrap under the footer instead of being cut
+  const incluye = v.mi_incluye ? T("sitio.viaje.parte_incluye", { km: fmt(v.mi_incluye, 1) }) : T("sitio.viaje.parte_desde_entrada");
+  const notaParte = hayParte ? incluye : "";   // says what «Tu parte» counts
+  const avisos = [autoTxt, traeCard, notaParte].filter(Boolean);   // long sentences: they wrap under the footer instead of being cut
   const km = typeof v.km === "number" ? T("sitio.viaje.hoy_km", { km: num(v.km), total: fmt(v.total, 0) }) : "";
   const abrir = grupo ? "sitio.viaje.g_abrir" : "sitio.viaje.hoy_abrir";
   const grande = tit ? titularNodo(tit, "vr-titular") : null;
