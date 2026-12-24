@@ -36,7 +36,7 @@ def test_chat_chiquito_conserva_lo_escrito_y_el_foco_al_repintar():
 const T = (k) => k, grupoCache = { lista: [] }, chatPonerGlobitos = () => {}, chatPost = async () => ({ texto: "x" });
 const chatChicoNuevos = () => "", chatTextoError = () => "", sencilloMensajeChico = (m) => m, selectorActualizar = () => {};
 const nuevaCaja = () => { const c = new EventTarget(); c.value = ""; return c; };
-const DS = { chatChico: (o) => { const campo = nuevaCaja(), n = { dataset: {}, isConnected: true, poner() {}, caja: { querySelector: () => campo, foco: () => { n.foco = true; } } };
+const DS = { chatChico: (o) => { const campo = nuevaCaja(), n = { dataset: {}, isConnected: true, poner() {}, resumir() {}, caja: { querySelector: () => campo, foco: () => { n.foco = true; } } };
   n.opts = o; n.campo = campo; return n; } };
 """ + fn + """
 const a = sencilloChatChico(3);
@@ -64,7 +64,7 @@ let pedidos = [];
 const grupoGet = async (url) => { pedidos.push(url); return { mensajes: Array.from({ length: 30 }, (_, i) => ({ texto: "m" + i })) }; };
 const nuevaCaja = () => { const c = new EventTarget(); c.value = ""; return c; };
 const DS = { chatChico: (o) => { const campo = nuevaCaja(), n = { dataset: {}, isConnected: true, vistos: null, ocupadoVeces: 0,
-  poner(m) { if (m !== undefined) n.vistos = m; }, ocupado(si) { if (si) n.ocupadoVeces++; }, caja: { querySelector: () => campo, foco() {} } };
+  poner(m) { if (m !== undefined) n.vistos = m; }, resumir() {}, ocupado(si) { if (si) n.ocupadoVeces++; }, caja: { querySelector: () => campo, foco() {} } };
   n.opts = o; n.campo = campo; return n; } };
 """ + fn + """
 (async () => {

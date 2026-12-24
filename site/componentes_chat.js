@@ -399,7 +399,7 @@
    *  `undefined` no lo toca), `expandir(abierto)`, `expandido`, `ocupado(si)` (aria-busy), `caja`. */
   const chatChico = ({
     mensajes = null, vacio = "", titulo = "", abrir = "", etiqueta = "", alAbrir, caja = {}, verMas = "", verMenos = "",
-    expandido = false, alExpandir,
+    expandido = false, alExpandir, compacto = false,
   } = {}) => {
     let abierto = false;
     let todos = null;
@@ -413,8 +413,15 @@
     const btnVer = h("button", { type: "button", class: "chc-btn chc-ver", "aria-label": verMas, "aria-expanded": "false",
       onclick: onToggle }, ico("flecha-abajo"));
     const cab = h("div", { class: "chc-cab" }, h("span", { class: "chc-titulo" }, titulo), nuevos, btnAbrir, btnVer);
-    const nodo = h("div", { class: "chat-chico" }, cab, lista, cajaNodo);
+    // compacto: closed, only the last message on one line (a button that expands); the list and the box appear when expanded
+    const resumen = compacto ? h("button", { type: "button", class: "chc-resumen", "aria-expanded": "false", onclick: onToggle }) : null;
+    const nodo = h("div", { class: compacto ? "chat-chico chc-compacto" : "chat-chico" }, cab, resumen, lista, cajaNodo);
     nodo.caja = cajaNodo;
+    nodo.resumir = (texto) => {
+      if (!resumen) return;
+      resumen.textContent = texto || vacio;
+      resumen.classList.toggle("chc-resumen-vacio", !texto);
+    };
     // al terminar de abrir, sigue pegada al final
     lista.addEventListener("transitionend", () => { if (abierto) lista.scrollTop = lista.scrollHeight; });
     const skeletonRow = (i) => h("div", { class: "chc-fila chc-esq" },
@@ -465,6 +472,7 @@
       nodo.classList.toggle("chc-abierto", si);
       btnVer.setAttribute("aria-expanded", String(si));
       btnVer.setAttribute("aria-label", si ? verMenos : verMas);
+      if (resumen) resumen.setAttribute("aria-expanded", String(si));
       pinta();
       if (alExpandir && !sinAviso) alExpandir(si);
     };

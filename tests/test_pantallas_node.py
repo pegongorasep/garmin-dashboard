@@ -573,3 +573,27 @@ return { texto: vista.textContent, lineas: vista.querySelectorAll(".rec-linea").
     assert out["lineas"] == 0 and "Recuperación" not in out["texto"]
     assert ("Dormiste poco" in out["texto"]) == bad_night
     assert "Tu recuperación está bien" not in out["texto"] and "Sin datos de anoche" not in out["texto"]
+
+
+@pytest.mark.parametrize("caso, empieza, antes_del_saludo, hay, no_hay", [
+    # with route: the progress card first, then the greeting; the little chat arrives collapsed (one line)
+    ("c_viaje_personal", "Mi viajeTu viaje", "Faltan 17 km para Dzibilchaltún", {"card": ".sn-viaje .viaje-ruta"}, {"boton": ".sn-viaje .boton.grande"}),
+    ("d_grupo_con_viaje", "Los Fieras", "Faltan 17 km para Dzibilchaltún", {"card": ".sn-viaje .viaje-ruta", "resumen": ".chc-resumen"}, {}),
+    # without route and without group: «Empezar mi viaje» opens the screen, before the greeting and the join-or-create card
+    ("a_sin_nada", "Mi viajeEmpezar mi viaje", "Empezar mi viaje", {"boton": ".sn-viaje .boton.grande", "crear": ".sn-sin-grupo .boton"}, {"card": ".sn-viaje .viaje-ruta"}),
+    # several trips (a group with no route first): the primary button «Elegir ruta» is on top
+    ("k_pastillas", "Los Fieras", "Elegir ruta", {"boton": ".sn-viaje .boton.grande", "resumen": ".chc-resumen"}, {}),
+    # a group with a route and no personal trip: «Empezar mi viaje» as a secondary button at the bottom
+    ("e_sencillo", "Los Fieras", "Faltan 17 km para Dzibilchaltún", {"card": ".sn-viaje .viaje-ruta", "empezar": ".sn-ligas .boton.sec"}, {}),
+])
+def test_viajes_arranca_por_el_avance_o_por_empezar(web_ctx, caso, empieza, antes_del_saludo, hay, no_hay):
+    """R5: the four states of Viajes (with route, without route, without group, several trips) start with the progress or with
+    the primary action, never with the greeting; the actions are buttons."""
+    m, cl, _, _ = CASOS[caso](web_ctx)
+    res = pintar(m.capturar(cl), ["#viaje"], {"#viaje": hay}, {"#viaje": no_hay})
+    exigir(res, ["#viaje"])
+    p = res["pantallas"][0]
+    assert p["muestra"][0].startswith(empieza), p["muestra"]
+    texto = p["muestra"][0]
+    assert antes_del_saludo in texto and (texto.find("Hola, ahí la llevas") < 0 or texto.index(antes_del_saludo) < texto.index("Hola, ahí la llevas")), texto
+    assert not any(p["hayNo"].values())
