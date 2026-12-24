@@ -132,6 +132,8 @@ const MONITO = (() => {
     function bailar(nivel) {
       if (!fig || typeof BAILES === "undefined") return;
       detener();
+      const aVista = { block: "nearest", behavior: quieto ? "auto" : "smooth" };   // the stage may be off screen
+      if (typeof escena.scrollIntoView === "function") escena.scrollIntoView(aVista);
       const fin = () => { cancelaBaile = null; cancelAnimationFrame(mascLoop); if (pet) pet.paso(performance.now(), "quieto"); };
       cancelaBaile = BAILES.animar(fig, escena, d.zona, nivel, { quieto, base: { x: X0, y: 0, k: 1 }, alTerminar: fin });
       if (pet && !quieto) {   // la mascota festeja mientras dura el baile
@@ -139,8 +141,14 @@ const MONITO = (() => {
         mascLoop = requestAnimationFrame(tic);
       }
     }
+    // «Ver bailar»: replays the chosen dance on demand (hidden, not removed, while none is chosen: the line keeps its height)
+    const verBailar = h("button", { type: "button", class: "boton texto chico mm-ver-bailar", onclick: () => {
+      const elegido = (d.bailes || []).find((b) => b.estado === "elegido");
+      if (elegido) { acc.replaceChildren(); bailar(elegido.nivel); }
+    } }, `▶ ${T("sitio.monito.ver_bailar")}`);
     const baileRow = h("div", { class: "mm-baile", role: "group", "aria-label": T("sitio.monito.baile") });
     function pintaBaile() {
+      verBailar.style.visibility = (d.bailes || []).some((b) => b.estado === "elegido") ? "visible" : "hidden";
       baileRow.replaceChildren(...(d.bailes || []).map((b) => {
         const cand = b.estado === "candado";
         const boton = h("button", { type: "button", class: "mm-baile-b" + (cand ? " cand" : ""), "data-nivel": String(b.nivel), "aria-pressed": b.estado === "elegido" ? "true" : "false", onclick: () => tocaBaile(b) },
@@ -206,8 +214,11 @@ const MONITO = (() => {
       return h("div", { class: "mm-elige" }, h("b", { class: "mm-elige-t" }, T("sitio.monito.mascota_titulo")), msg,
         h("div", { class: "mm-ops" }, ops.map((x) => x.caja)), pregunta, h("div", { class: "mm-elige-acc" }, no, si));
     }
-    const premios = h("div", { class: "mm-premios" }, d.mascota && !mascotaId ? tarjetaElige() : null,
-      h("p", { class: "mm-baile-t" }, T("sitio.monito.baile")), baileRow);
+    // why the chooser is open: one plain line above it (the person may arrive here from a notice, with no context)
+    const textoPorque = T("sitio.monito.mascota_porque", { zona: d.titulo });
+    const porque = d.mascota && !mascotaId ? h("p", { class: "mm-elige-porque" }, textoPorque) : null;
+    const premios = h("div", { class: "mm-premios" }, porque, d.mascota && !mascotaId ? tarjetaElige() : null,
+      h("div", { class: "mm-baile-cab" }, h("p", { class: "mm-baile-t" }, T("sitio.monito.baile")), verBailar), baileRow);
 
     lista.append(...d.cosas.map((x) => {
       const ganada = x.estado !== "candado";
