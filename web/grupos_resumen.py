@@ -1,7 +1,7 @@
 """Tarjetas de avance de los miembros de un grupo: solo campos de lista blanca, calculados del data.json de cada quien
 (la base del que usa Hoy: `calculo.calcular_base`, así «hecha» y «no hecha» salen de la misma lógica)."""
 import logging
-from datetime import date
+from datetime import date, datetime
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -15,7 +15,7 @@ from .modelos import Ajustes, MiembroGrupo, Plan, Usuario
 log = logging.getLogger("web.grupos_resumen")
 
 CAMPOS = {"usuario_id", "estado", "meta", "etapa_n", "adherencia", "dias", "ultima", "libre",
-          "semana", "plan", "progreso", "racha", "carrera", "sem_plan", "cal", "dias_hechos", "dias_n"}   # lo único que sale de una tarjeta
+          "semana", "plan", "progreso", "racha", "carrera", "sem_plan", "cal", "dias_hechos", "dias_n", "empieza"}   # lo único que sale de una tarjeta
 MAX_NOVEDADES = 3
 # Emoji de cada categoría de «otras sesiones» (la pestaña solo pinta). Lo que no esté aquí usa «otra».
 EMOJI_CATEGORIA = {"crossfit": "🔥", "hiit": "🔥", "fuerza": "🏋️", "gym": "🏋️", "pesas": "🏋️", "bici": "🚴", "cardio": "🚴",
@@ -38,18 +38,20 @@ def _con_ajustes_y_plan(db: Session, ids: list[int]) -> tuple[set[int], set[int]
             set(db.scalars(select(Plan.usuario_id).where(Plan.usuario_id.in_(ids))).all()))
 
 
-def _tarjeta_cruda(db: Session, usuario: Usuario, miembro: MiembroGrupo, listos: tuple[set, set] | None = None) -> tuple[dict, dict]:
+def _tarjeta_cruda(db: Session, usuario: Usuario, miembro: MiembroGrupo, listos: tuple[set, set] | None = None,
+                   ahora_utc: datetime | None = None) -> tuple[dict, dict]:
     """(tarjeta, hitos): los hitos (corrida más larga, récord, semana completa) alimentan insignias y novedades y no salen.
-    `listos`: (con ajustes, con plan) de todo el grupo, ya leídos; sin él se consulta solo a esta persona."""
+    `listos`: (con ajustes, con plan) de todo el grupo, ya leídos; sin él se consulta solo a esta persona.
+    `ahora_utc`: el reloj de la app (la simulación y las pruebas lo mueven); sin él, la hora real."""
     base = {"usuario_id": usuario.id, "estado": "ok", "meta": None, "etapa_n": None, "adherencia": None, "dias": [], "ultima": None,
             "libre": None, "semana": None, "plan": None, "progreso": None, "racha": None, "carrera": None,
-            "sem_plan": None, "cal": None, "dias_hechos": 0, "dias_n": 0}
+            "sem_plan": None, "cal": None, "dias_hechos": 0, "dias_n": 0, "empieza": None}
     if miembro.pausado:
         return {**base, "estado": "pausa"}, {}
     sin_plan = {**base, "estado": "sin_plan"}
     if usuario.sin_plan:   # modo sin plan: su tarjeta sale de `semana_libre` (solo conteos, nada de nombres)
         try:
-            sl = calculo.calcular_base(db, usuario).get("semana_libre")
+            sl = calculo.calcular_base(db, usuario, ahora_utc).get("semana_libre")
         except Exception:
             log.warning("tarjeta libre de usuario %s sin datos", usuario.id, exc_info=True)
             return sin_plan, {}
@@ -75,16 +77,19 @@ def _tarjeta_cruda(db: Session, usuario: Usuario, miembro: MiembroGrupo, listos:
     if usuario.id not in con_aj or usuario.id not in con_plan:
         return sin_plan, {}
     try:
-        data = calculo.calcular_base(db, usuario)
+        data = calculo.calcular_base(db, usuario, ahora_utc)
     except Exception:   # SinConfig, DataInvalido o lo que sea: la tarjeta no tumba la página del grupo
         log.warning("tarjeta de usuario %s sin datos", usuario.id, exc_info=True)
         return sin_plan, {}
     semanas = data.get("semanas_hoy") or []
     idx = data.get("semana_hoy_idx") or 0
     actual = semanas[idx] if semanas else None
+    hoy = (data.get("generado") or "")[:10]
+    inicio_plan = ((data.get("plan") or {}).get("inicio") or "")[:10]
+    if (not actual or not actual.get("plan")) and inicio_plan > hoy:   # confirmed, but it starts next Monday: not «sin plan»
+        return {**base, "estado": "empieza", "empieza": inicio_plan}, {}
     if not actual or not actual.get("plan"):
         return sin_plan, {}
-    hoy = (data.get("generado") or "")[:10]
     dias = ["hecha" if d.get("corrida") else "futuro" if d["fecha"] > hoy else "libre" for d in actual["dias"]]
     carreras = [e for e in (data.get("plan") or {}).get("eventos", []) if e["tipo"] == "carrera" and e["desde"] >= hoy]
     carrera = None
@@ -145,8 +150,9 @@ def aplicar_privacidad(usuario: Usuario, t: dict, hitos: dict) -> tuple[dict, di
     return t, hitos
 
 
-def _tarjeta(db: Session, usuario: Usuario, miembro: MiembroGrupo, listos: tuple[set, set] | None = None) -> tuple[dict, dict]:
-    return aplicar_privacidad(usuario, *_tarjeta_cruda(db, usuario, miembro, listos))
+def _tarjeta(db: Session, usuario: Usuario, miembro: MiembroGrupo, listos: tuple[set, set] | None = None,
+             ahora_utc: datetime | None = None) -> tuple[dict, dict]:
+    return aplicar_privacidad(usuario, *_tarjeta_cruda(db, usuario, miembro, listos, ahora_utc))
 
 
 def tarjeta_de(db: Session, usuario: Usuario, miembro: MiembroGrupo) -> dict:
@@ -207,18 +213,18 @@ def novedades(tarjetas: list, hitos: dict) -> list:
     return [n for _, _, n in out[:MAX_NOVEDADES]]
 
 
-def resumen(db: Session, miembros: list[tuple[MiembroGrupo, Usuario]]) -> dict:
+def resumen(db: Session, miembros: list[tuple[MiembroGrupo, Usuario]], ahora_utc: datetime | None = None) -> dict:
     """{tarjetas {uid: tarjeta}, total, insignias, novedades} del grupo."""
     listos = _con_ajustes_y_plan(db, [u.id for _, u in miembros])
-    pares = {u.id: _tarjeta(db, u, m, listos) for m, u in miembros}
+    pares = {u.id: _tarjeta(db, u, m, listos, ahora_utc) for m, u in miembros}
     tarjetas_l = [t for t, _ in pares.values()]
     hitos = {uid: h for uid, (_, h) in pares.items()}
     return {"tarjetas": {uid: t for uid, (t, _) in pares.items()}, "total": total_grupo(tarjetas_l),
             "insignias": insignias(tarjetas_l, hitos), "novedades": novedades(tarjetas_l, hitos)}
 
 
-def tarjetas(db: Session, miembros: list[tuple[MiembroGrupo, Usuario]]) -> dict[int, dict]:
-    return resumen(db, miembros)["tarjetas"]
+def tarjetas(db: Session, miembros: list[tuple[MiembroGrupo, Usuario]], ahora_utc: datetime | None = None) -> dict[int, dict]:
+    return resumen(db, miembros, ahora_utc)["tarjetas"]
 
 
 CATEGORIAS_NOMBRE = ("crossfit", "hiit", "fuerza", "gym", "pesas", "bici", "cardio", "nado", "natacion", "caminata", "walking", "caminar", "movilidad", "yoga", "otra")

@@ -5,7 +5,7 @@ Aquí NO se muestran datos de entrenamiento: G3 agrega las tarjetas de avance, q
 """
 import logging
 import threading
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 
 import sqlalchemy as sa
 from fastapi import APIRouter, Depends, Request
@@ -195,10 +195,15 @@ def caras_de(db: Session, yo: int, miembros: dict[int, list[tuple[MiembroGrupo, 
 router = APIRouter()
 
 
+def _ahora_utc(request) -> datetime:
+    """The app clock as naive UTC (what `calculo` takes): the same moment `/data.json` of each member is computed at."""
+    return request.app.state.reloj().astimezone(timezone.utc).replace(tzinfo=None)
+
+
 def pagina(request, usuario, db, grupo, settings, status=200, liga=None, error=None):
     miembros = miembros_de(db, grupo.id)
     yo = next((m for m, u in miembros if u.id == usuario.id), None)
-    res = grupos_resumen.resumen(db, miembros)
+    res = grupos_resumen.resumen(db, miembros, _ahora_utc(request))
     fotos = con_foto(db, [u.id for _, u in miembros])
     return render(request, "grupo.html", status=status, atleta=usuario, pref="", grupo=grupo, miembros=miembros,
                   yo=yo, fotos=fotos, por_id={u.id: u for _, u in miembros}, tarjetas=res["tarjetas"], total=res["total"], insignias=res["insignias"], novedades=res["novedades"], liga=(f"{settings.base_url.rstrip('/')}/grupos/unirse/{liga}" if liga else None),
@@ -287,7 +292,7 @@ def api_grupo(gid: int, request: Request, usuario=Depends(actual), db: Session =
     miembros = miembros_de(db, gid)
     db.info["memo_base"] = {}   # las tarjetas y las corridas leen el data.json base de cada miembro: una sola consulta de caché por persona
     try:
-        res = grupos_resumen.resumen(db, miembros)
+        res = grupos_resumen.resumen(db, miembros, _ahora_utc(request))
         from . import feed   # import tardío: feed usa este módulo
         f = feed.feed(db, usuario, settings.secret_key, por_pagina=CORRIDAS_GRUPO, solo="run_walk", grupo=gid)
     finally:

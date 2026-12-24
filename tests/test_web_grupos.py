@@ -159,7 +159,7 @@ def test_tarjeta_con_plan_solo_campos_permitidos(web_ctx, monkeypatch):
             "plan": {"eventos": [{"tipo": "carrera", "desde": "2027-01-10", "nombre": "10K"}]},
             "semanas_hoy": [{"estado": "actual", "n": 5, "plan": {"total": 3, "hechas": 2},
                              "dias": [{"fecha": f"2026-11-{23 + i}", "corrida": {"minutos": 30} if i in (1, 3) else None} for i in range(7)]}]}
-    monkeypatch.setattr(grupos_resumen.calculo, "calcular_base", lambda db, u: data)
+    monkeypatch.setattr(grupos_resumen.calculo, "calcular_base", lambda db, u, *a: data)
     with web_ctx.sesiones() as db:
         from web.modelos import Ajustes, Plan
         u = db.query(Usuario).filter_by(correo="a@x.com").one()
@@ -180,7 +180,7 @@ def test_tarjeta_sin_plan_usa_semana_libre(web_ctx, monkeypatch):
     gid = crear(a)
     sl = {"actividades": 3, "minutos": 95.4, "racha_semanas": 4, "km": 9, "nombre": "Ruta secreta",
           "dias": [{"actividades": [{"nombre": "Correr", "minutos": 30}] if i in (0, 2, 3) else [], "futuro": i > 3} for i in range(7)]}
-    monkeypatch.setattr(grupos_resumen.calculo, "calcular_base", lambda db, u: {"semana_libre": sl})
+    monkeypatch.setattr(grupos_resumen.calculo, "calcular_base", lambda db, u, *a: {"semana_libre": sl})
     with web_ctx.sesiones() as db:
         u = db.query(Usuario).filter_by(correo="a@x.com").one()
         u.sin_plan = True
@@ -243,7 +243,7 @@ def test_tarjeta_nuevos_campos_racha_record_carrera(web_ctx, monkeypatch):
             "racha": {"semanas": 2, "modo": "plan"},
             "progreso": {"corridas": [{"fecha": "2026-11-05", "km": 5.0}, {"fecha": "2026-11-24", "km": 7.0}]},
             "semanas_hoy": [sem("pasada", 1, 1), sem("pasada", 2, 3), sem("pasada", 3, 2), sem("actual", 4, 3, inicio="2026-11-23")]}
-    monkeypatch.setattr(grupos_resumen.calculo, "calcular_base", lambda db, u: data)
+    monkeypatch.setattr(grupos_resumen.calculo, "calcular_base", lambda db, u, *a: data)
     with web_ctx.sesiones() as db:
         from web.modelos import Ajustes, Plan
         u = db.query(Usuario).filter_by(correo="a@x.com").one()
@@ -485,3 +485,36 @@ def test_un_grupo_que_ya_tenia_8_sigue_igual(web_ctx):
     assert len(a.get(f"/api/grupos/{gid}").json()["monitos"]) == 8   # and all 8 are shown
     with web_ctx.sesiones() as db:
         assert db.query(MiembroGrupo).filter_by(grupo_id=gid).count() == 8   # nobody removed
+
+
+def test_free_week_card_counts_logged_walks(web_ctx):
+    """C: the group page reads the app clock (the simulation and the tests move it), so the walks of «this week» are counted."""
+    from ayudas import listo
+    uid, cl = listo(web_ctx, con_plan=False)
+    gid = crear(cl)
+    for dia, km, minutos in (("hoy", "3.2", "40"), ("ayer", "2", "30")):
+        assert cl.post("/caminata/nueva", data={"csrf": csrf_de(cl.get("/caminata/nueva").text), "dia": dia, "km": km, "h": "",
+                                                "min": minutos}).status_code in (200, 303)
+    with web_ctx.sesiones() as db:
+        db.get(Usuario, uid).sin_plan = True
+        db.commit()
+    assert "2 actividades · 70 min esta semana" in cl.get(f"/grupos/{gid}").text
+
+
+def test_card_with_plan_starting_next_monday_is_not_sin_plan(web_ctx):
+    from dashboard.ajustes import normalizar_config
+    """D: a confirmed plan that starts next Monday says so, not «Sin plan todavía»."""
+    from ayudas import listo
+    uid, cl = listo(web_ctx)
+    gid = crear(cl)
+    with web_ctx.sesiones() as db:
+        import copy
+        import planes_v6
+        from ayudas import CONFIG
+        from web.modelos import Ajustes, Plan
+        cfg = copy.deepcopy(CONFIG)
+        cfg["corrida"]["inicio"] = "2026-11-30"
+        db.get(Ajustes, uid).config = cfg
+        db.get(Plan, uid).plan = planes_v6.generar(normalizar_config(cfg))
+        db.commit()
+    assert "Su plan empieza el 2026-11-30" in cl.get(f"/grupos/{gid}").text and "Sin plan todavía" not in cl.get(f"/grupos/{gid}").text
