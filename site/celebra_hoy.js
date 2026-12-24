@@ -92,7 +92,7 @@ const CELEBRA_HOY = (() => {
     const filasLlegada = [], premiosLlegada = [];
     for (const x of nuevas) {
       const ll = x.llegada;
-      filasLlegada.push({ id: `sello:${ll.id}`, texto: [T("sitio.celebra.l_sello", { ruta: ll.ruta }), x.grupo].filter(Boolean).join(" · "), sello: ll.sello, href: ll.href_pasaporte, ver: T("sitio.celebra.ver_pasaporte") });
+      filasLlegada.push({ id: `sello:${ll.id}`, texto: [T("sitio.celebra.l_sello", { ruta: ll.ruta }), x.grupo || T("sitio.celebra.tu_viaje")].join(" · "), sello: ll.sello, href: ll.href_pasaporte, ver: T("sitio.celebra.ver_pasaporte") });
       for (const q of ll.premios || []) {
         const id = `premio_${String(q.href).replace("#monito/", "")}_${q.clave}`;
         if (hay.has(id) || premiosLlegada.some((r) => r.id === id)) continue;   // the same prize as a «new thing» row: one row only
@@ -130,7 +130,7 @@ const CELEBRA_HOY = (() => {
       else titulo = otra ? T("sitio.celebra.t_otra_vez", { ruta: ll.ruta, n: ll.veces }) : T("sitio.celebra.t_llegaste", { ruta: ll.ruta });
     } else if (resumen) titulo = resumen.nombre;
     else if (lista.length === 1) titulo = T("sitio.celebra.t_cosa", { nombre: nombreDe(primera) });
-    else titulo = T("sitio.celebra.t_cosas", { n: lista.length });
+    else titulo = T("sitio.celebra.t_cosas", { n: filas.length });   // the number is the rows listed below
     return {
       escena: "cosa", titulo, lineas, filas,
       marcas: Object.fromEntries([...nuevas.map((x) => x.llegada.id), ...cosas.map((c) => c.id)].map((id) => [id, 1])),

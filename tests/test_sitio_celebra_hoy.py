@@ -421,7 +421,7 @@ console.log(JSON.stringify([
                    "datos": {"nuevas": ["a"], "nombres": ["Hamaca a"], "viste": ["a"], "foto": None, "reloj": False}}
     assert [f["texto"] for f in grupo["filas"]] == ["Hamaca a · Valladolid · Los del domingo"] and grupo["lineas"] == ["Dato a"]
     assert varias["titulo"] == 't_cosas{"n":4}' and varias["marcas"] == {"a": 1, "b": 1, "c": 1, "d": 1} and varias["datos"]["nuevas"] == ["a", "b", "c", "d"]
-    assert varias["lineas"] == []   # the dato only with one thing
+    assert varias["lineas"] == [] and len(varias["filas"]) == 4   # the dato only with one thing; the title's N is the rows listed
     assert [f["texto"] for f in varias["filas"]] == ["Hamaca a · Valladolid", "Hamaca b · Valladolid · G", "Hamaca c · Tizimín", "Hamaca d · Valladolid"]   # one row per thing (a repeated one once)
     assert varias["datos"]["nombres"] == ["Hamaca a", "Hamaca b", "Hamaca c", "Hamaca d"]
     assert filtrada["titulo"] == 't_cosa{"nombre":"Hamaca b"}' and filtrada["marcas"] == {"b": 1}
@@ -635,7 +635,7 @@ console.log(JSON.stringify({ prim, otra: otra.titulo, vista, repetida: repetida.
     p = r["prim"]
     assert p["titulo"] == 't_llegaste{"ruta":"Progreso"}' and p["escena"] == "cosa" and p["lineas"] == []
     assert [(f["id"], f["href"], f["ver"]) for f in p["filas"]] == [("sello:p-progreso-ida-1", "#viaje/mio/pasaporte", "ver_pasaporte"), ("premio_yucatan_baile1", "#monito/yucatan", "ver")]
-    assert p["filas"][0]["sello"]["id"] == "yucatan/progreso/p" and p["filas"][0]["texto"] == 'l_sello{"ruta":"Progreso"}'
+    assert p["filas"][0]["sello"]["id"] == "yucatan/progreso/p" and p["filas"][0]["texto"] == 'l_sello{"ruta":"Progreso"} · tu_viaje'
     assert sorted(p["marcas"]) == ["p-progreso-ida-1", "premio_yucatan_baile1"] and p["datos"]["nuevas"] == ["premio_yucatan_baile1"]
     assert r["otra"] == 't_otra_vez{"ruta":"Progreso","n":3}' and r["vista"] is None and r["repetida"] == 't_otra_vez{"ruta":"Progreso","n":2}'   # a repeat is a new id: celebrates again
     assert r["igual"] == ["sello:p-progreso-ida-1", "premio_yucatan_baile1"] and r["igualMarcas"] == ["p-progreso-ida-1", "premio_yucatan_baile1"]
