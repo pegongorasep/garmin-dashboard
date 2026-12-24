@@ -57,6 +57,7 @@ def test_page_shows_actions_only_to_admins(web_ctx):
 def test_group_route_requires_admin(web_ctx):
     a, b, c, gid, ids = _setup(web_ctx)
     ruta = {"pais": "mx", "ruta": "x"}
+    assert post(a, f"/api/grupos/{gid}/viaje/elegir", pais="yucatan", ruta="progreso").status_code == 200   # a route is running: admin only
     assert post(b, f"/api/grupos/{gid}/viaje/elegir", **ruta).status_code == 403
     post(a, f"/grupos/{gid}/admin/{ids['b']}", admin="1")
     assert post(b, f"/api/grupos/{gid}/viaje/elegir", **ruta).status_code != 403   # admin passes the check (route itself may be 400)

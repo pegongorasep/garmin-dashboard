@@ -1,5 +1,5 @@
 """The «Mis datos» delete text says what a person cares about, and mentions GitHub / coach lines only when they apply."""
-from ayudas import post_grupos as post, sesion_grupos
+from ayudas import sesion_grupos
 from web.modelos import Coach, Usuario
 
 
