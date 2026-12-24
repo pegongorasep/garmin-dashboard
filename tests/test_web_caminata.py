@@ -86,8 +86,9 @@ def test_impossible_walk_is_refused_naming_the_pace_and_unusual_asks_once(web_ct
     """J: 52 km in 62 min (1:12 per km) is a hard stop with the pace named, values kept, no confirm; 10 km in 37:30 (3:45/km) asks once."""
     uid, cl = listo(web_ctx)
     r = enviar(cl, dia="hoy", km="52", h="1", min="2")
-    assert r.status_code == 400 and "52 km en 1 h 02 min serían 1:12 por km. Revisa los kilómetros o el tiempo." in r.text
+    assert r.status_code == 400 and "52 km en 1 h 02 min es demasiado rápido para ser real. Revisa los kilómetros o el tiempo." in r.text
     assert 'name="confirmar"' not in r.text and 'value="52"' in r.text and filas(web_ctx, uid) == []
+    assert "serían" not in r.text   # plain words, no pace per km
     r = enviar(cl, dia="hoy", km="10", h="0", min="38")   # 3:48/km: unusual
     assert r.status_code == 200 and "Eso sería 3:48 por km caminando. ¿Seguro?" in r.text and "Sí, guardar así" in r.text
     assert filas(web_ctx, uid) == []
@@ -107,7 +108,7 @@ def test_editing_a_walk_corrects_it_in_place_without_a_duplicate(web_ctx):
     r = cl.get(f"/actividad/{fila_id}")
     assert r.status_code == 200
     r = cl.post(f"/actividad/{fila_id}", data={"csrf": csrf_de(r.text), "tipo": "caminar", "fecha": "2026-11-25", "distancia": "52", "tiempo": "1:02:00"})
-    assert r.status_code == 400 and "serían 1:12 por km" in r.text
+    assert r.status_code == 400 and "es demasiado rápido para ser real" in r.text
     r = cl.post(f"/actividad/{fila_id}", data={"csrf": csrf_de(r.text), "tipo": "caminar", "fecha": "2026-11-25", "distancia": "5.2", "tiempo": "1:02:00"})
     assert r.status_code == 303
     assert filas(web_ctx, uid) == [("caminar", HOY, 5200, 3720)]
@@ -217,3 +218,16 @@ console.log(JSON.stringify({ etiquetas, compartidos, copiados, oculto: boton.hid
     assert con["copiados"] == []   # a short message with the link inside (some apps drop a separate `url`)
     sin = correr(False)
     assert sin["etiquetas"][-1] == "Copiada ✓" and sin["copiados"][0] == "https://x.test/grupos/unirse/abc" and sin["compartidos"] == []
+
+
+def test_refused_distance_is_not_repeated_in_the_group_preview(web_ctx):
+    """The «Tu grupo verá: Tú caminaste 52 km» line stays hidden after the form refused 52 km (the JS keeps it hidden until the number changes)."""
+    uid, cl = listo(web_ctx)
+    with web_ctx.sesiones() as db:
+        g = Grupo(nombre="Las Canché", creado_por=uid)
+        db.add(g)
+        db.commit()
+        db.add(MiembroGrupo(grupo_id=g.id, usuario_id=uid))
+        db.commit()
+    r = enviar(cl, dia="hoy", km="52", h="1", min="2")
+    assert r.status_code == 400 and 'data-rechazado="1"' in r.text and 'style="visibility:hidden"' in r.text

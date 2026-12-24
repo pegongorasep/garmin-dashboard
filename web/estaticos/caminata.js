@@ -5,6 +5,7 @@
   var f = document.getElementById("cam-fecha");
   var km = document.querySelector('input[name="km"]');
   var aviso = document.getElementById("cam-aviso");
+  var rechazado = aviso && aviso.dataset.rechazado ? km.value : null;   // the server refused this distance: the line does not repeat it
   function poner() {
     var r = document.querySelector('input[name="dia"]:checked');
     if (f) { f.classList.toggle("oculta", !r || r.value !== "otro"); }
@@ -12,7 +13,7 @@
   function ejemplo() {
     if (!aviso || !km) { return; }
     var escrito = km.value.trim().replace(",", ".");
-    var valido = /^\d+(\.\d+)?$/.test(escrito) && Number(escrito) > 0;
+    var valido = /^\d+(\.\d+)?$/.test(escrito) && Number(escrito) > 0 && km.value !== rechazado;
     aviso.textContent = aviso.dataset.plantilla.replace("{km}", valido ? escrito : aviso.dataset.ejemplo);
     aviso.style.visibility = valido ? "visible" : "hidden";   // nothing typed: no made-up distance (the slot keeps its height)
   }
