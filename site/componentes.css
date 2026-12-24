@@ -1184,6 +1184,11 @@ body:has(#barras-fijas) { --barra-inferior: calc(190px + env(safe-area-inset-bot
   border: 1px solid var(--grid); border-radius: var(--radius-control); color: var(--accent); font: 600 var(--text-m)/18px var(--font-sans); text-decoration: none; }
 .sl-label { margin: 0; font: 600 var(--text-xs)/16px var(--font-sans); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
 .sl-item { display: grid; gap: var(--space-2); }
+.sl-verdict { margin: 0 0 var(--space-6); min-height: 2.6em; font: 600 var(--text-m)/1.3 var(--font-sans); color: var(--ink); }
+.sl-ultima { margin: 0 0 var(--space-6); font: 400 var(--text-xs)/16px var(--font-sans); color: var(--muted); }
+.sl-info { display: inline-grid; place-items: center; width: 1.5em; height: 1.5em; margin-left: var(--space-4); border-radius: var(--radius-pill);
+  box-shadow: inset 0 0 0 1px var(--muted); color: var(--muted); font: 400 var(--text-xs)/1 var(--font-sans); cursor: help; vertical-align: middle; }
+.sl-info:focus > .burbuja { display: block; }   /* a tap focuses it: the phone has no hover */
 .sl-row { display: grid; grid-template-columns: 1fr auto auto; align-items: baseline; gap: var(--space-8); }
 .sl-metric { font: 600 var(--text-s)/18px var(--font-sans); color: var(--ink-2); }
 .sl-value { font: 600 var(--text-m)/18px var(--font-sans); font-variant-numeric: tabular-nums; }

@@ -1,10 +1,9 @@
 """What a stamp says besides its drawing: ink by level, running or walking, the zone emblem and the faces of a group stamp."""
-from datetime import date
 
 import pytest
 
 from web import sello_marca
-from web.modelos import Grupo, MiembroGrupo, Sello
+from web.modelos import Grupo, MiembroGrupo
 from ayudas import crear_usuario
 
 

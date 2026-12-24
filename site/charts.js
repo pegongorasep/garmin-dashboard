@@ -120,7 +120,12 @@ function lineChart(cfg) {
     (axis || svg).append(sv("text", { x: axisW - 6, y: y(v) + 4, "text-anchor": "end" }, fmtY(v)));
   }
   svg.append(sv("line", { class: "eje", x1: scroll ? 0 : ml, x2: W - mr, y1: H - mb, y2: H - mb }));
-  const xLabel = (ms, anchor) => svg.append(sv("text", { x: x(ms), y: H - 6, "text-anchor": anchor }, (cfg.fmtX || fechaCorta2)(ms)));
+  const edgeLabels = [];   // the x labels of a scrolling plot: the ones cut by the edge of the box are hidden, never shown as a stub
+  const xLabel = (ms, anchor) => {
+    const label = sv("text", { x: x(ms), y: H - 6, "text-anchor": anchor }, (cfg.fmtX || fechaCorta2)(ms));
+    edgeLabels.push(label);
+    svg.append(label);
+  };
   if (scroll) {
     for (let i = serie.length - 1; i >= 0; i -= scroll.step) xLabel(t[i], x(t[i]) < 24 ? "start" : x(t[i]) > W - 24 ? "end" : "middle");
   } else {
@@ -253,11 +258,23 @@ function lineChart(cfg) {
   });
   if (scroll) {
     dragToScroll(box);
+    const hideCutLabels = () => {
+      const view = box.getBoundingClientRect();
+      for (const label of edgeLabels) {
+        const at = label.getBoundingClientRect();
+        const cut = at.width > 0 && (at.left < view.left - 0.5 || at.right > view.right + 0.5);
+        label.style.visibility = cut ? "hidden" : "";
+      }
+    };
     box.addEventListener("scroll", () => {
       scroll.group.moved(box);
+      hideCutLabels();
       if (shown) placeTip();
     });
-    cont.onMount = () => scroll.group.add(box, W, viewW);
+    cont.onMount = () => {
+      scroll.group.add(box, W, viewW);
+      hideCutLabels();
+    };
   }
   return cont;
 }

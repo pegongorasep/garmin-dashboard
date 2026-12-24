@@ -177,3 +177,30 @@ def test_data_json_follows_the_phone_nights_and_hides_them_from_a_coach(web_ctx)
     assert [n for n in card["history"]["days"]["sleep"] if n is not None] == [420, 440]
     with web_ctx.sesiones() as db:
         assert calculo.calcular(db, db.get(Usuario, uid), pref=f"/a/{uid}", editable=False)["sleep_card"] is None
+
+
+def _row(metric, state, warn):
+    return {"id": metric, "state": state, "warn": warn}
+
+
+@pytest.mark.parametrize("rows,expected", [
+    ([_row("sleep", "normal", False), _row("resting_hr", "normal", False), _row("hrv", "normal", False)], "good"),
+    ([_row("sleep", "high", False), _row("resting_hr", "low", False), _row("hrv", "high", False)], "good"),       # beyond normal on the good side
+    ([_row("sleep", "low", True), _row("resting_hr", "normal", False), _row("hrv", "normal", False)], "short"),
+    ([_row("sleep", "normal", False), _row("resting_hr", "high", True), _row("hrv", "normal", False)], "tired"),
+    ([_row("sleep", "normal", False), _row("resting_hr", "normal", False), _row("hrv", "low", True)], "tired"),
+    ([_row("sleep", "low", True), _row("hrv", "low", True)], "strained"),
+    ([_row("sleep", "normal", False), _row("resting_hr", "high", True), _row("hrv", "low", True)], "strained"),
+    ([_row("sleep", None, False), _row("hrv", None, False)], None),                       # no range yet: no verdict
+    ([_row("deep", "low", True)], None),                                                  # stages do not count
+])
+def test_verdict_reads_the_three_measures(rows, expected):
+    from dashboard.construir.sleep_card import verdict
+    assert verdict(rows) == expected
+
+
+def test_the_card_carries_the_verdict():
+    data = {"sleep": nights(7) + [sleep_row(0, 4 * 3600)], "daily_summaries": [resting(i, 55) for i in range(8)],
+            "hrv": [{"calendarDate": day(0), "lastNightAvg": 48.2, "baseline": {"balancedLow": 41, "balancedUpper": 55}}]}
+    assert sleep_card(data, TODAY)["verdict"] == "short"
+    assert sleep_card({"sleep": nights(7) + [sleep_row(0, 7 * 3600)], "daily_summaries": [resting(i, 55) for i in range(8)]}, TODAY)["verdict"] == "good"

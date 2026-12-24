@@ -378,9 +378,10 @@
   };
 
   /** One metric: name, value, state chip, its bar (when there is a range) and the «your normal» line. */
-  const sleepRow = ({ id, name, value, state, bar, normal }) => h("div", { class: "sl-item" },
+  const sleepInfoMark = ({ text, label }) => DS.burbuja(h("span", { class: "sl-info", "aria-label": label }, "?"), text);
+  const sleepRow = ({ id, name, value, state, bar, normal, info }) => h("div", { class: "sl-item" },
     h("div", { class: "sl-row" },
-      h("span", { class: "sl-metric" }, name),
+      h("span", { class: "sl-metric" }, name, info ? sleepInfoMark(info) : null),
       h("span", { class: "sl-value" }, value),
       h("span", { class: `sl-chip ${state ? state.tone : ""}` }, state ? state.text : "—")),
     bar ? sleepZoneBar(id, bar) : null,
@@ -396,7 +397,7 @@
    * values: [{ id, label, value, tone, state }], stages: [{ id, minutes, name, value }] | null, rows: [row],
    * detail: { text, href } }, with row = { id, name, value, state: { tone, text } | null, bar: { pos, tone, label } | null, normal }.
    */
-  const sleepCard = ({ title, missing, view, when, values, stages, rows, detail } = {}) => {
+  const sleepCard = ({ title, missing, view, when, verdict, older, values, stages, rows, detail } = {}) => {
     if (missing) return DS.tarjeta({ titulo: title, clase: "ancha sl" }, h("p", { class: "nota" }, missing.text), missing.button);
     const body = h("div", { class: "sl-body", hidden: !view.open },
       stages ? sleepStages(stages) : null,
@@ -420,7 +421,9 @@
       line.setAttribute("aria-expanded", String(view.open));
       body.hidden = !view.open;
     });
-    return DS.tarjeta({ clase: "ancha sl sl-main" }, line, body);
+    const reading = verdict ? h("p", { class: "sl-verdict" }, verdict) : null;
+    const notice = older ? h("p", { class: "sl-ultima" }, older) : null;
+    return DS.tarjeta({ clase: "ancha sl sl-main" }, reading, notice, line, body);
   };
 
   Object.assign(DS, {

@@ -2,7 +2,7 @@
 
 /** What is kept across repaints: the card open or closed, the window of the detail screen and where its charts are scrolled to. */
 const SLEEP_VIEW = { open: false, days: 30, scroll: null };
-const SLEEP_SUMMARY = ["sleep", "hrv", "resting_hr"];   // the values of the card, in this order
+const SLEEP_SUMMARY = ["sleep", "resting_hr", "hrv"];   // the values of the card, in this order
 const SLEEP_STAGES = ["deep", "light", "rem", "awake"];
 const SLEEP_METRICS = ["sleep", "deep", "rem", "awake", "resting_hr", "hrv"];   // the chart cards of the detail screen, in this order
 const SLEEP_IN_HOURS = ["sleep", "deep", "rem"];        // the chart draws these in hours, so its axis has round numbers
@@ -33,7 +33,8 @@ function sleepDaysBefore(iso, days) {
 function sleepState(row) {
   if (!row || !row.state) return null;
   const tone = row.warn ? "warn" : row.good ? "good" : "ok";
-  return { tone, text: T(`sitio.sueno.estado_${row.state}`) };
+  const word = row.warn ? "atencion" : row.good ? "bien" : "normal";   // good or not, not only «alto»/«bajo»
+  return { tone, text: T(`sitio.sueno.estado_${word}`) };
 }
 
 /** «Your normal: X to Y», or how many nights are still missing; null when there is nothing to say. */
@@ -46,13 +47,19 @@ function sleepNormal(row) {
   return missing ? T(missing === 1 ? "sitio.sueno.falta_1" : "sitio.sueno.faltan", { n: missing }) : null;
 }
 
+/** The «?» text of the short names (HRV, resting heart rate); null for the rest. */
+function sleepInfo(id, name) {
+  if (id !== "hrv" && id !== "resting_hr") return null;
+  return { text: T(`sitio.sueno.info.${id}`), label: T("sitio.sueno.info_de", { nombre: name }) };
+}
+
 /** A row of the expanded card: name, value, chip, the three-zone bar and the normal range. */
 function sleepRowProps(row) {
   const name = T(`sitio.sueno.m.${row.id}`);
   const value = sleepValue(row.id, row.value);
   const state = sleepState(row);
   const bar = state && row.pos != null ? { pos: row.pos, tone: state.tone, label: `${name}: ${value}, ${state.text}` } : null;
-  return { id: row.id, name, value, state, bar, normal: sleepNormal(row) };
+  return { id: row.id, name, value, state, bar, normal: sleepNormal(row), info: sleepInfo(row.id, name) };
 }
 
 /** A value of the one-line card: short text and the state dot. */
@@ -85,6 +92,8 @@ function buildSleepCard(d) {
     title,
     view: SLEEP_VIEW,
     when: card.back ? fechaLarga(card.date) : T("sitio.sueno.anoche"),
+    verdict: card.verdict ? T(`sitio.sueno.v.${card.verdict}`) : null,
+    older: card.back ? T("sitio.sueno.ultima", { fecha: fechaLarga(card.date) }) : null,
     values: shown.map(sleepLineValue),
     stages,
     rows: shown.map(sleepRowProps),
@@ -123,7 +132,7 @@ function sleepPeriodCards(card, days) {
   const charts = metrics.map((id) => {
     const row = byId[id];
     const head = DS.sleepRow({ name: T(`sitio.sueno.m.${id}`), value: row ? sleepValue(id, row.value) : "",
-      state: sleepState(row), normal: sleepNormal(row) });
+      state: sleepState(row), normal: sleepNormal(row), info: sleepInfo(id, T(`sitio.sueno.m.${id}`)) });
     const chart = DS.graficaLinea(sleepChart(card, id, days, SLEEP_VIEW.scroll));
     return DS.tarjeta({ clase: "ancha sl" }, head, h("div", { class: "sl-chart" }, chart));
   });
