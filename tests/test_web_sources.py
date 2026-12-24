@@ -401,3 +401,27 @@ def test_sleep_export_and_account_delete(web_ctx):
         assert json.loads(z.read("sueno_y_hrv.json"))[0]["dormido_s"] == 7 * 3600
         cuenta.borrar_cuenta(db, u)
         assert db.scalar(select(Noche)) is None
+
+
+# --- impossible pace through the app path: stored but hidden (it counts for nothing), same threshold as the manual form ---
+
+def test_impossible_pace_is_stored_hidden_and_not_notified(web_ctx, monkeypatch):
+    from web import avisos
+    sent = []
+    monkeypatch.setattr(avisos, "avisar_actividad", lambda db, request, u, acts: sent.append(acts))
+    uid, cl = listo(web_ctx)
+    fast = act("fast", tipo="caminar", distancia_m=4000, duracion_s=240, inicio="2026-11-25T07:00:00-06:00", fin="2026-11-25T07:04:00-06:00")
+    r = send(cl, body(fast))
+    assert r.status_code == 200 and r.json()["nuevas"] == 1 and r.json()["avisar"] == []   # accepted: old builds keep working
+    assert [(x.source_id, x.oculta) for x in rows(web_ctx)] == [("fast", True)]
+    assert sent == []
+    with web_ctx.sesiones() as db:
+        from web import manual
+        assert manual.de_persona(db, uid) == []
+    # a legit fast run and a short sprint stay visible; fixing the numbers un-hides the same row
+    ok = act("ok", distancia_m=5000, duracion_s=1200, inicio="2026-11-26T07:00:00-06:00", fin="2026-11-26T07:20:00-06:00")
+    sprint = act("sprint", distancia_m=200, duracion_s=30, inicio="2026-11-24T07:00:00-06:00", fin="2026-11-24T07:00:30-06:00")
+    assert send(cl, body(ok, sprint)).status_code == 200
+    assert {x.source_id: x.oculta for x in rows(web_ctx)} == {"fast": True, "ok": False, "sprint": False}
+    assert send(cl, body({**fast, "distancia_m": 400})).json()["actualizadas"] == 1
+    assert {x.source_id: x.oculta for x in rows(web_ctx)}["fast"] is False

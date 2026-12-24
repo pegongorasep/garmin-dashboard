@@ -1,7 +1,8 @@
 """One duplicate rule for every automatic source (phone GPS ▶ button, Health Connect, Apple Health) and the Garmin tube.
 Two activities are the same one when they overlap more than half of the shorter. Garmin always wins; among phone rows the one with
 heart rate wins, then hc/apple beat the ▶ button, then the earliest id. Rows of the same origin count too (two apps writing the same
-run to Apple Health / Health Connect, e.g. the Workout app and adidas Running); hand-typed rows are never touched. Losers get `oculta`; nothing is ever deleted."""
+run to Apple Health / Health Connect, e.g. the Workout app and adidas Running); hand-typed rows are never touched. Losers get `oculta`; nothing is ever deleted.
+A run/walk with an impossible pace (the manual form's hard stop) is hidden the same way: accepted, never counted."""
 from datetime import datetime, timedelta
 
 from sqlalchemy import select
@@ -9,11 +10,20 @@ from sqlalchemy.orm import Session
 
 from dashboard.metricas import salida as mt_salida
 
-from .. import hora
+from .. import hora, manual
 from ..modelos import ActividadManual, DatoGarmin, RutaSalida, ahora
 
 OVERLAP = 0.5   # more than half of the shorter activity inside the other = the same activity
 PHONE_ORIGINS = ("app", "hc", "apple")
+MIN_KM_PACE_CHECK = 1.0   # a short sprint can be legitimately fast: the pace rule only looks at 1 km or more
+
+
+def impossible_pace(row: ActividadManual) -> bool:
+    """True when a phone-source run/walk cannot be real (the manual form's hard stop: same threshold). It stays stored but hidden."""
+    if not row.distancia_m or row.distancia_m < MIN_KM_PACE_CHECK * 1000:
+        return False
+    datos = {"tipo": row.tipo, "distancia_m": row.distancia_m, "duracion_s": row.duracion_s}
+    return manual.imposible(datos) is not None
 
 
 def _same(a_start: datetime, a_end: datetime, b_start: datetime, b_end: datetime) -> bool:
@@ -56,8 +66,8 @@ def hide_duplicates(db: Session, user_id: int) -> None:
         zone = r.zona or (outing_zone.get(r.id) or {}).get("zona") or "UTC"
         local_start = hora.local(r.inicio, zone).replace(tzinfo=None)
         local_end = hora.local(r.fin, zone).replace(tzinfo=None)
-        duplicate = any(_same(local_start, local_end, a, b) for a, b in garmin) or any(
-            o.id != r.id and _same(r.inicio, r.fin, o.inicio, o.fin) and _priority(o) < _priority(r) for o in rows)
+        duplicate = impossible_pace(r) or any(_same(local_start, local_end, a, b) for a, b in garmin) or any(
+            o.id != r.id and not impossible_pace(o) and _same(r.inicio, r.fin, o.inicio, o.fin) and _priority(o) < _priority(r) for o in rows)
         if duplicate != r.oculta:
             r.oculta, r.actualizada, changed = duplicate, ahora(), True   # `actualizada` changes the data.json fingerprint
     if changed:
