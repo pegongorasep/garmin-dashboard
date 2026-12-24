@@ -790,7 +790,7 @@ function intensidadCompacta(s) {
 function tarjetaPedirAnio() {
   const preguntaUrl = ui().fc_inicio_url;
   if (preguntaUrl && (ui().avisos || {}).pedir_pulso && !ui().coach) {
-    return avisoCerrable("pedir_pulso", { clase: "warn", simbolo: "!", extra: "ancha", titulo: T("sitio.zonas.pedir_t"),
+    return avisoCerrable("pedir_pulso", { clase: "suave", extra: "ancha", titulo: T("sitio.zonas.pedir_t"),
       texto: T("sitio.zonas.pedir_x"), textoEntendido: T("sitio.zonas.pedir_ahora_no"),
       accion: { texto: T("sitio.zonas.pedir_boton"), onclick: () => { location.href = preguntaUrl; } } });
   }

@@ -1,5 +1,6 @@
 """Sources F3b: optional heart-rate step at first start, the same fields in «Mis zonas», and the one-time max-HR hint."""
 import copy
+from pathlib import Path
 from datetime import date, datetime
 
 from dashboard import build
@@ -246,6 +247,9 @@ def test_new_account_reaches_today_without_the_step_and_the_question_shows_once(
         assert db.get(AvisoOculto, (uid, "pedir_pulso")).huella == avisos["pedir_pulso"]
     app = cl.get("/").text
     assert "pedir_pulso" in app and avisos["pedir_pulso"] in app   # the page hands the dismissal to the JS, so it never paints again
+    # the one-time question is calm: neutral variant, never the warning colour or the «!» badge
+    pedir = next(l for l in (Path(__file__).resolve().parent.parent / "site" / "app.js").read_text().splitlines() if 'avisoCerrable("pedir_pulso"' in l)
+    assert '"suave"' in pedir and "warn" not in pedir and '"!"' not in pedir
 
 
 def test_the_question_is_not_offered_to_someone_with_a_birth_year(web_ctx):

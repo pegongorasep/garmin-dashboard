@@ -167,7 +167,8 @@ const DS = (() => {
     return caja;
   };
 
-  /** Aviso con fondo. Recibe { clase: "warn"|"ok"|"bad", simbolo (insignia al inicio: el color no va solo), titulo, texto,
+  /** Aviso con fondo. Recibe { clase: "warn"|"ok"|"bad"|"suave" (neutral),
+   *  simbolo (insignia al inicio: el color no va solo), titulo, texto,
    *  onEntendido (agrega el botón «Entendido»), textoEntendido (otro texto para ese botón), accion {texto, onclick} (botón al lado) }. */
   const aviso = ({ clase = "warn", simbolo, titulo, texto, extra, onEntendido, accion, textoEntendido } = {}) => {
     const titleNode = titulo ? h("div", { class: "b-t" }, titulo) : null;

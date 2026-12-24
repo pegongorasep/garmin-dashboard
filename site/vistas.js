@@ -294,7 +294,7 @@ function accionSync(u) {
 function pintarEncabezado() {
   const u = ui();
   const items = u.menu || [];
-  if (u.titulo) document.title = `Garmin · ${u.titulo}`;
+  if (u.titulo) document.title = u.titulo;
   const act = h("span", { id: "actualizado", "aria-live": "polite" });
   const jalar = accionSync(u);
   const enc = DS.encabezado({

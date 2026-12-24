@@ -412,7 +412,7 @@ function pintarGrupo(g) {
   // las novedades ya salen en el chat como avisos
   const chico = sencilloChatChico(g.grupo.id);
   const pie = () => h("div", { class: "ancha grupo-pie" },
-    DS.boton(T("sitio.gr.ajustes_invitar"), { variante: "texto", chico: true, href: g.admin_url }));
+    DS.boton(T("sitio.gr.ajustes_invitar"), { variante: "sec", href: g.admin_url }));
   M.panelGrupo.replaceChildren(...[tarjetaMonitosGrupo(g), chico, tarjetaViajeGrupo(g),
     h("h3", { class: "grupo-sec ancha" }, T("sitio.gr.esta_semana")), total, ...g.miembros.map(tarjeta), tarjetaCorridasGrupo(g),
     g.admin_url ? pie() : null].filter(Boolean));
