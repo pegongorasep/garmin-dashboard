@@ -358,6 +358,8 @@ const CELEBRA = (() => {
     const quieto = sinMov();
     let cuadro = 0, espera = 0, terminada = false, cerrada = false;
     const anuncio = h("p", { class: "sr", role: "status" });
+    const masNodo = h("span", { class: "cel-mas" });
+    masNodo.hidden = true;
     const t = h("h2", { class: "cel-t" }, titulo);
     const reveladas = [];   // rows and lines that wait for their thing to appear (scenes with `sale`)
     const fila = (x) => {   // `x.sello`: the stamp of an arrival drawn as the passport does (VIAJE); `x.href`/`x.ver`: its «Ver» button
@@ -396,10 +398,12 @@ const CELEBRA = (() => {
     const enlace = liga ? h("a", { class: "boton texto chico cel-liga", href: liga.href }, liga.texto) : null;   // always visible, outside the reveal
     const cuerpo = h("article", { class: `card cel-tarjeta${e.grande ? " grande" : ""}` },
       DS.botonIco("cerrar", T("sitio.celebra.cerrar"), { onclick: () => cerrar() }),
-      t, h("div", { class: "cel-escena" }, e.svg), detalle, enlace,
+      masNodo, t, h("div", { class: "cel-escena" }, e.svg), detalle, enlace,
       quieto ? null : h("button", { type: "button", class: "boton texto chico cel-otra", "aria-label": T("sitio.celebra.repetir_aria"), onclick: () => jugar() }, `↻ ${T("sitio.celebra.repetir")}`),
       anuncio);
     const nodo = h("div", { class: "cel-hueco" }, h("div", {}, cuerpo));
+    /** «2 más»: how many other celebrations wait for the next page load (hidden at 0). */
+    const mas = (n) => { masNodo.hidden = !n; masNodo.textContent = n ? T("sitio.celebra.mas", { n }) : ""; };
 
     const parar = () => { cancelAnimationFrame(cuadro); clearTimeout(espera); };
     /** With `sale` each row shows when its thing appears (it only depends on `ms`); without it the whole detail waits for `cruzo`. */
@@ -463,7 +467,7 @@ const CELEBRA = (() => {
       }, 250);
     }
     final();
-    return { nodo, jugar, abrir };
+    return { nodo, jugar, abrir, mas };
   };
 
   return { escena, tarjeta, reloj };

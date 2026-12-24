@@ -103,6 +103,7 @@
 "sitio.celebra.l_prime_antes": "Tu prime anterior era {antes} %",
 "sitio.celebra.l_sello": "Sello de {ruta}",
 "sitio.celebra.l_tiempo": "✓ {tiempo}",
+"sitio.celebra.mas": "{n} más",
 "sitio.celebra.menos": "−{s} s",
 "sitio.celebra.meta": "META",
 "sitio.celebra.n_de": "{i} de {n}",

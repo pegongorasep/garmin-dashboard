@@ -384,7 +384,7 @@ console.log(JSON.stringify(res));
 
 
 @con_node
-def test_cuerpo_escondido_espera_y_la_tarjeta_de_hoy_y_la_de_cuerpo_son_independientes():
+def test_cuerpo_escondido_espera_y_solo_una_tarjeta_por_carga_la_de_cuerpo_espera_tras_la_de_hoy():
     r = _node("""
 localStorage.setItem("celebrado-7", JSON.stringify({ hoy: {}, cuerpo: "2026-11-01" }));
 cuerpoNodo.hidden = true;                                         // Corridas a la vista
@@ -394,7 +394,7 @@ const solo_hoy = [tarjetas().length, tarjetasC().length];
 cuerpoNodo.hidden = false; CELEBRA_HOY.revisar(); avanza(1100);
 console.log(JSON.stringify([solo_hoy, tarjetas().length, tarjetasC().length]));
 """)
-    assert r == [[1, 0], 1, 1]
+    assert r == [[1, 0], 1, 0]   # one card per page load: Cuerpo's waits behind Hoy's (the card says «1 más»)
 
 
 # --- «¡Ganaste!» en Viajes ---
@@ -456,7 +456,7 @@ const res = [];
 uiViajes = { viaje: { zona: "yucatan", paso: paso("a") }, viajes_grupo: [{ grupo: "G", zona: "yucatan", paso: paso("b"), corredores: [] }] };
 repintarViajes(); res.push(tarjetasV().length); avanza(1100);
 const t = tarjetasV(); res.push(t.length, viajeNodo.hijos.indexOf(t[0]), textos(t[0]).slice(0, 2));
-avanza(7000); res.push({ a: 1, b: 1 });                          // finishing marks nothing (F6)
+avanza(7000); res.push(guardado().viajes);                          // finishing it marks it as seen
 repintarViajes(); res.push(tarjetasV()[0] === t[0], viajeNodo.hijos.indexOf(tarjetasV()[0]));   // se repinta Viajes: la tarjeta vuelve arriba, la misma
 boton(t[0], "boton-ico").on.click(); repintarViajes(); avanza(3000); res.push(tarjetasV().length);   // cerrada: no vuelve
 // otra cosa nueva después: sale solo ella
@@ -507,17 +507,53 @@ const jugando = (nodo) => todos(nodo).some((n) => clase(n).includes("falta"));
 
 
 @con_node
-def test_viajes_terminar_la_animacion_no_la_da_por_vista_solo_la_x_y_vuelve_hasta_cerrarla():
+def test_viajes_terminar_la_animacion_la_da_por_vista_y_no_vuelve_en_la_siguiente_carga_pero_sigue_hasta_cerrarla():
+    """Simulation 3: «¡Ganaste 2 cosas!» came back after saving a walk because only the ✕ marked it. Seen = it played to the end (or it
+    opened already played today); the card stays on this page until the ✕, but a new page load does not bring it again."""
     r = _node(FECHA_FALSA + """
-const res = [];
+const res = [], fuente = %s;
 uiViajes = { viaje: { zona: "yucatan", paso: paso("a") } };
 repintarViajes(); avanza(1100); const t = tarjetasV()[0];
-avanza(12000); res.push((guardado() || {}).viajes);           // finished: still not seen
-repintarViajes(); avanza(1100); res.push(tarjetasV().length);  // painted again: it is there
-boton(t, "boton-ico").on.click(); res.push(guardado().viajes);  // ✕ marks it
+res.push((guardado() || {}).viajes || null);                  // still playing: not seen yet
+avanza(12000); res.push(guardado().viajes);                    // finished: seen
+repintarViajes(); avanza(1100); res.push(tarjetasV()[0] === t);   // painted again on this page: still there until the ✕
+const otraCarga = (0, eval)(fuente + ";CELEBRA_HOY");
+viajeNodo.hijos = []; viajeNodo.append(new Nodo("section")); otraCarga.pintarViajes(); avanza(3000); res.push(tarjetasV().length);   // new load: not again
 console.log(JSON.stringify(res));
+""" % json.dumps((SITE / "celebra_hoy.js").read_text(encoding="utf-8")))
+    assert r == [None, {"a": 1}, True, 0], r
+
+
+@con_node
+def test_viajes_ya_jugada_hoy_se_da_por_vista_al_abrir():
+    r = _node(FECHA_FALSA + """
+fechaFalsa = "2026-12-21T09:00:00";
+localStorage.setItem("celebrado-7", JSON.stringify({ hoy: {}, viajes_dia: "2026-12-21" }));
+uiViajes = { viaje: { zona: "yucatan", paso: paso("a") } };
+repintarViajes(); avanza(1100);
+console.log(JSON.stringify([tarjetasV().length, guardado().viajes]));
 """)
-    assert r[0] is None and r[1] == 1 and r[2] == {"a": 1}, r
+    assert r == [1, {"a": 1}]
+
+
+@con_node
+def test_una_sola_tarjeta_por_carga_las_demas_esperan_tras_un_contador():
+    """Simulation 3: four celebrations in one morning, each covering the screen. One opens per page load; the others wait and the card says how many."""
+    r = _node("""
+const res = [], fuente = %s;
+primera();
+uiViajes = { viaje: { zona: "yucatan", paso: paso("a") } };
+repintar(datos(ses("sesion:2026-11-25:0"))); repintarViajes(); avanza(1100);
+res.push(tarjetas().length, tarjetasV().length);                                  // Hoy opened first; Viajes waits
+res.push(todos(tarjetas()[0]).filter((n) => clase(n).includes("cel-mas") && !n.hidden).map((n) => n.textContent));   // «mas{"n":1}»
+boton(tarjetas()[0], "boton-ico").on.click(); avanza(3000); CELEBRA_HOY.revisar(); avanza(3000);
+res.push(tarjetasV().length);                                                      // closing it does not open another one in this load
+const otraCarga = (0, eval)(fuente + ";CELEBRA_HOY");
+viajeNodo.hijos = []; viajeNodo.append(new Nodo("section")); otraCarga.pintarViajes(); avanza(1100);
+res.push(tarjetasV().length);                                                      // the next load shows it
+console.log(JSON.stringify(res));
+""" % json.dumps((SITE / "celebra_hoy.js").read_text(encoding="utf-8")))
+    assert r == [1, 0, ['mas{"n":1}'], 0, 1], r
 
 
 def _dia(registro, hoy):
@@ -623,14 +659,14 @@ const res = [];
 uiViajes = { viaje: { zona: "yucatan", llegada: ll(1) } };
 repintarViajes(); avanza(1100); const t = tarjetasV()[0];
 res.push(tarjetasV().length, textos(t)[0]);
-avanza(9000); res.push(guardado() && guardado().viajes);                   // finishing marks nothing
+avanza(9000); res.push(guardado() && guardado().viajes);                   // finishing marks it as seen
 repintarViajes(); avanza(1100); res.push(tarjetasV().length);               // still there until the ✕
 boton(t, "boton-ico").on.click(); res.push(guardado().viajes);
 repintarViajes(); avanza(3000); res.push(tarjetasV().length);               // seen: gone
 uiViajes.viaje.llegada = ll(2); repintarViajes(); avanza(1100); res.push(tarjetasV().length, textos(tarjetasV()[0])[0]);   // repeating: again
 console.log(JSON.stringify(res));
 """)
-    assert r[0] == 1 and r[1] == 't_llegaste{"ruta":"Progreso"}' and not r[2] and r[3] == 1 and r[4] == {"p-progreso-ida-1": 1} and r[5] == 0
+    assert r[0] == 1 and r[1] == 't_llegaste{"ruta":"Progreso"}' and r[2] == {"p-progreso-ida-1": 1} and r[3] == 1 and r[4] == {"p-progreso-ida-1": 1} and r[5] == 0
     assert r[6] == 1 and r[7] == 't_otra_vez{"ruta":"Progreso","n":2}'
 
 
