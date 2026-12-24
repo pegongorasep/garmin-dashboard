@@ -152,6 +152,15 @@ function saludoHoy(d) {
     h("p", { class: "hoy-estado" }, (d.hoy && d.hoy.titular) || "\u00a0"));
 }
 
+/** The one thing waiting for the person (`ui.pendiente`, decided in Python: a pet to choose, a trip to pick, a group without route).
+ *  A fixed-height link line (two lines at most); nothing when there is nothing. */
+function lineaPendiente() {
+  const p = ui().pendiente;
+  if (!p || !p.texto || !p.href) return null;
+  const texto = h("span", { class: "pendiente-t" }, p.texto);
+  return h("a", { class: "pendiente ancha", href: p.href }, texto, h("span", { "aria-hidden": "true" }, "›"));
+}
+
 /** Aviso que se puede dar por «Entendido» (solo en tu propia cuenta de la web). Python da `ui.avisos[id]` = huella de lo que dice;
  *  si ya lo diste por visto con esa huella no se pinta, y si cambió, vuelve. Sin huella o sin sesión propia, sale normal. */
 function avisoCerrable(id, props) {
@@ -728,6 +737,7 @@ function renderHoySinPlan(d) {
   const racha = sl.racha_semanas || 0, invita = conViajes() ? {} : invitaciones();   // con Viajes las invitaciones viven allá; el coach y el build local las ven en Hoy
   $("vista-hoy").replaceChildren(...[
     saludoHoy(d),
+    lineaPendiente(),
     avisoKeyRechazada(),
     avisoCopiaGithub(),
     avisoReloj(),
@@ -762,6 +772,7 @@ function renderHoy(d) {
   const invita = conViajes() ? {} : invitaciones();   // con Viajes las invitaciones viven allá; el coach y el build local las ven en Hoy
   $("vista-hoy").replaceChildren(...[
     saludoHoy(d),
+    lineaPendiente(),
     avisoKeyRechazada(),
     avisoCopiaGithub(),
     avisoReloj(),

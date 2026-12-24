@@ -301,20 +301,28 @@ def textos(zona: str, clave: str, elegida: bool, idioma: str) -> tuple[str, str]
 DIAS_AUSENTE = 28   # `recientes`: how far back «while you were away» looks (the phone remembers what it already celebrated)
 
 
-def recientes(db: Session, uid: int, hoy: date, idioma: str, dias: int = DIAS_AUSENTE) -> list[dict]:
+def recientes(db: Session, uid: int, hoy: date, idioma: str, dias: int = DIAS_AUSENTE, filas: list | None = None) -> list[dict]:
     """Every prize won in the last `dias` days (never the silent backfill), most important first (gold, pet, dances high to low), each in the shape
-    of `globito`: [{cosa «premio_<zona>_<clave>», titulo, dato, zona}]. «While you were away»: the phone celebrates the ones it has not seen."""
+    of `globito`: [{cosa «premio_<zona>_<clave>», titulo, dato, zona}]. «While you were away»: the phone celebrates the ones it has not seen.
+    `filas`: all the person's `Premio` rows when the caller already read them (one query for the whole data.json)."""
     from datetime import timedelta
-    filas = db.scalars(sa.select(Premio).where(Premio.usuario_id == uid, Premio.fecha >= hoy - timedelta(days=dias))).all()
+    if filas is None:
+        filas = todos(db, uid)
+    filas = [p for p in filas if p.fecha >= hoy - timedelta(days=dias) or (p.zona, p.clave) == (MARCA_ZONA, MARCA_CLAVE)]
     marca = next((p.fecha for p in filas if (p.zona, p.clave) == (MARCA_ZONA, MARCA_CLAVE)), None)
     orden = {c: i for i, c in enumerate(CLAVES_TODAS)}
-    ganados = [p for p in filas if p.zona in datos_viaje.PAISES and p.clave in orden and p.fecha != marca]
+    ganados = [p for p in filas if p.zona in datos_viaje.PAISES and p.clave in orden and p.fecha != marca and p.fecha >= hoy - timedelta(days=dias)]
     ganados.sort(key=lambda q: (q.fecha, orden[q.clave]), reverse=True)
     salida = []
     for p in ganados:
         titulo, dato = textos(p.zona, p.clave, p.eleccion is not None, idioma)
         salida.append({"cosa": f"premio_{p.zona}_{p.clave}", "titulo": titulo, "dato": dato, "zona": p.zona})
     return salida
+
+
+def todos(db: Session, uid: int) -> list:
+    """Every `Premio` row of the person (a handful: five per zone at most)."""
+    return list(db.scalars(sa.select(Premio).where(Premio.usuario_id == uid)).all())
 
 
 def globito(db: Session, uid: int, hoy: date, idioma: str) -> dict | None:

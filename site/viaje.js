@@ -213,7 +213,8 @@ const VIAJE = (() => {
     }) : null;
     const accion = o.boton && !solo ? DS.boton("", { id: "v-accion", onclick: () => o.boton(elegida()).alTocar(accion) }) : null;
     const dos = accion && d.rutas.some((x) => x.puede_regreso) ? ["ida", "regreso"].map((s) => {
-      const b = DS.boton(T("sitio.viaje.hacer_" + s), { id: "v-hacer-" + s, onclick: () => o.boton(elegida(), s).alTocar(b) });
+      const texto = T("sitio.viaje.hacer_" + s, { ruta: elegida().nombre });
+      const b = DS.boton(texto, { id: "v-hacer-" + s, onclick: () => o.boton(elegida(), s).alTocar(b) });
       return b;
     }) : [];
 
@@ -352,7 +353,10 @@ const VIAJE = (() => {
       if (accion) {
         accion.textContent = o.boton(x).texto;
         accion.hidden = !!x.puede_regreso;
-        dos.forEach((b) => { b.hidden = !x.puede_regreso; });
+        dos.forEach((b, k) => {
+          b.hidden = !x.puede_regreso;
+          b.textContent = T("sitio.viaje.hacer_" + ["ida", "regreso"][k], { ruta: x.nombre });
+        });
       }
       ponerVersion();
       if (fila) aLaVista(fila, botones[i]);

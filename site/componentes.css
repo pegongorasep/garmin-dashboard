@@ -46,6 +46,10 @@ a:focus-visible, summary:focus-visible, .tabla-scroll:focus-visible, .zbar div:f
 .aviso-fondo.ok { background: var(--ok-bg); }
 .aviso-fondo.bad { background: var(--bad-bg); }
 .b-t { font: 600 13.5px/19px var(--font-sans); }
+/* «Pendiente» (ui.pendiente): the one thing waiting on Hoy; fixed height, two lines at most */
+.pendiente { display: flex; align-items: center; justify-content: space-between; gap: var(--space-8); box-sizing: border-box; height: 3.4em; padding: 0 var(--space-12); border-radius: var(--radius-inner); background: var(--ok-bg); color: var(--ink); text-decoration: none; font: 600 14px/1.25 var(--font-sans); }
+.pendiente-t { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.pendiente:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
 /* Selector de semana */
 .sel { display: flex; align-items: center; gap: var(--space-8); }

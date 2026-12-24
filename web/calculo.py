@@ -18,6 +18,7 @@ from dashboard import validar
 from dashboard.ajustes import normalizar_config
 from dashboard.fechas import ZONA_DEFAULT
 
+from . import pendientes as pendientes_hoy
 from . import cambios, datos, hora, logros, manual, plan_vivo, premios, primer_inicio, tube_farewell, tubo, viaje_estado, viaje_grupo, viaje_llegada
 from .modelos import ActividadManual, ActivityHeartRate, Ajustes, CacheData, ConexionFuente, DatoGarmin, InBody, MiembroGrupo, Noche, Plan, RestingHeartRate, Subida, Usuario, ahora
 
@@ -312,11 +313,11 @@ def _con_llegada(db: Session, uid: int, clave: str, hoy: date, idioma: str, tarj
         db.rollback()
 
 
-def _novedades(db: Session, uid: int, hoy: date, idioma: str) -> list[dict]:
+def _novedades(db: Session, uid: int, hoy: date, idioma: str, filas_premios: list) -> list[dict]:
     """`ui.novedades`: everything won in the last weeks (prizes first, then garments) as `paso`-like items {cosa, titulo|nombre, dato, zona}: the phone
     celebrates the ones it has not seen yet, so a person away for weeks hears about all of it. Never breaks the data.json."""
     try:
-        return [*premios.recientes(db, uid, hoy, idioma), *viaje_estado.cosas_nuevas(db, uid, hoy, idioma)]
+        return [*premios.recientes(db, uid, hoy, idioma, filas=filas_premios), *viaje_estado.cosas_nuevas(db, uid, hoy, idioma)]
     except Exception:   # noqa: BLE001 - the card works without it
         log.exception("ui.novedades de usuario %s", uid)
         db.rollback()
@@ -346,11 +347,18 @@ def _ui_viaje(db: Session, usuario: Usuario, salida: dict, base: dict, cfg: dict
         viaje_estado.marcar_nuevos(db, usuario.id, hoy_viaje, pendientes)
     except Exception:   # noqa: BLE001 - the globito works without `nuevo`
         db.rollback()
-    salida["ui"]["novedades"] = _novedades(db, usuario.id, hoy_viaje, cfg["idioma"])
+    try:
+        filas_premios = premios.todos(db, usuario.id)   # one read for `novedades` and `pendiente`
+    except Exception:   # noqa: BLE001
+        db.rollback()
+        filas_premios = []
+    salida["ui"]["novedades"] = _novedades(db, usuario.id, hoy_viaje, cfg["idioma"], filas_premios)
     from . import viajes_orden   # el orden y estado de la pantalla única (reusa lo de arriba)
     salida["ui"]["sin_grupo"] = not n_grupos   # no group: Tu viaje shows the «create or join» card
     salida["ui"]["sencillo"] = viajes_orden.armar(db, usuario, hoy_viaje, estado_viaje, salida["ui"].get("viajes_grupo") or [], cfg["idioma"],
                                               unidades.normalize(cfg.get("unidades")))
+    if (pendiente := pendientes_hoy.de(db, usuario, hoy_viaje, cfg["idioma"], estado_viaje, salida["ui"]["sencillo"], unidades.normalize(cfg.get("unidades")), filas_premios)):
+        salida["ui"]["pendiente"] = pendiente   # the one thing waiting on Hoy (web/pendientes.py)
     if hechos.plan:   # la línea de hoy de Viajes (V2); pura, nunca tumba el data.json
         try:
             linea = viajes_orden.linea_hoy(base, estado_viaje, salida["ui"].get("viajes_grupo") or [], cfg["idioma"])

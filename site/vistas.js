@@ -637,6 +637,7 @@ async function recargarDatos(soloViaje = false) {
       if (nuevo.ui && nuevo.ui.viaje) datos.ui.viaje = nuevo.ui.viaje;
       else delete datos.ui.viaje;
       datos.ui.novedades = (nuevo.ui && nuevo.ui.novedades) || [];
+      datos.ui.pendiente = nuevo.ui ? nuevo.ui.pendiente : undefined;
       if (conViajes()) {   // Viajes: lo mismo, y si estás viendo Hoy también se repinta
         for (const k of ["sencillo", "viajes_grupo"]) {
           if (nuevo.ui && nuevo.ui[k]) datos.ui[k] = nuevo.ui[k];
