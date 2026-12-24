@@ -98,7 +98,7 @@ def actividades_de(db: Session, dueno: Usuario, secret: str, con_plan: bool, dat
                     "clave": clave_actividad(secret, dueno.id, dia["fecha"], a["cat"], a["minutos"], vistas[k]),
                     "usuario_id": dueno.id, "fecha": dia["fecha"], "orden": idx, "cat": a["cat"], "tipo": a["nombre"],
                     "icono": a["icono"], "emoji": _emoji(a["cat"], a.get("carrera", False)), "carrera": bool(a.get("carrera")),
-                    "minutos": a["minutos"], "km": a.get("km"), "fc_prom": a.get("fc_prom"), "manual": bool(a.get("manual")), "desde_app": bool(a.get("desde_app")),
+                    "minutos": a["minutos"], "km": a.get("km"), "fc_prom": a.get("fc_prom"), "manual": bool(a.get("manual")), "desde_app": bool(a.get("desde_app")), "_id": a.get("id"),
                     "esfuerzo": a.get("esfuerzo"), "rpe": a.get("rpe"), "trote": a.get("trote"),
                     "partes": [p["minutos"] for p in a.get("partes") or []],
                     "sesion": {"nombre": ses["nombre"], "n": semana.get("n")} if ses and semana.get("n") else None,
@@ -235,7 +235,9 @@ def feed(db: Session, viewer: Usuario, secret: str, *, antes: str | None = None,
         u = por_id[x["usuario_id"]]
         if x["cat"] == "run":   # the owner's data.json carries the type word in the owner's language: say it in the viewer's
             x = {**x, "tipo": i18n.t("motor.entreno.carrera" if x["carrera"] else "motor.entreno.run", idioma)}
-        salida.append({**{k: v for k, v in x.items() if k != "orden"}, "nombre": grupos.nombre_de(u),
+        propia = u.id == viewer.id and x["manual"] and str(x.get("_id") or "").startswith("m")   # only the owner gets the way to edit or delete it
+        salida.append({**{k: v for k, v in x.items() if k not in ("orden", "_id")}, **({"editar": f"/actividad/{x['_id'][1:]}"} if propia else {}),
+                       "nombre": grupos.nombre_de(u),
                        "foto": f"/perfil/foto/{u.id}" if u.id in con_foto else None,
                        "mia": u.id == viewer.id, "reacciones": reac.get(x["clave"], {}),
                        "comentarios": ncom.get(x["clave"], 0)})

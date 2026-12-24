@@ -221,7 +221,7 @@
 "sitio.dia.de": "{k} de {m} min ({s}, {e})",
 "sitio.dia.de_pausa": "{k} de {m} min · Corriste en pausa: no cuenta para el plan, sí para tu viaje",
 "sitio.dia.descanso": "Día de descanso",
-"sitio.dia.editar": "Editar",
+"sitio.dia.editar": "Editar o borrar",
 "sitio.dia.esfuerzo": ", esfuerzo {v}",
 "sitio.dia.esfuerzo_n": "esfuerzo {v}",
 "sitio.dia.extra": "sin sesión",

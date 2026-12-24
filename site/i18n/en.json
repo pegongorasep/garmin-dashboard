@@ -221,7 +221,7 @@
 "sitio.dia.de": "{k} of {m} min ({s}, {e})",
 "sitio.dia.de_pausa": "{k} of {m} min · You ran while paused: it does not count for the plan, but it does for your trip",
 "sitio.dia.descanso": "Rest day",
-"sitio.dia.editar": "Edit",
+"sitio.dia.editar": "Edit or delete",
 "sitio.dia.esfuerzo": ", effort {v}",
 "sitio.dia.esfuerzo_n": "effort {v}",
 "sitio.dia.extra": "no session",

@@ -273,3 +273,12 @@ def test_feed_nombra_corrida_en_el_idioma_de_quien_mira(web_ctx, monkeypatch):
     nombres = {x["usuario_id"]: x["tipo"] for x in ids_feed(b)["items"]}
     assert nombres[ua] == "Run"
     assert {x["tipo"] for x in ids_feed(a)["items"]} == {"Corrida"}
+
+
+def test_feed_gives_the_edit_link_only_on_the_viewers_own_hand_logged_activity(web_ctx, monkeypatch):
+    a, b, c, gid = tres(web_ctx)
+    ua, ub = uid_de(web_ctx, "a@x.com"), uid_de(web_ctx, "b@x.com")
+    hecha = {**act(), "manual": True, "id": "m41"}
+    monkeypatch.setattr(feed.calculo, "calcular_base", falso_calcular({ua: [(1, hecha)], ub: [(1, {**hecha, "id": "m42"})]}))
+    items = {x["usuario_id"]: x for x in ids_feed(a)["items"]}
+    assert items[ua]["editar"] == "/actividad/41" and "editar" not in items[ub] and "_id" not in items[ub] and "_id" not in items[ua]

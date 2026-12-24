@@ -6,7 +6,7 @@
 {% set editando = fila is not none %}
 {% set unidad = unidades.get(v.get('tipo') or 'correr', 'km') %}
 <h1 class="pag-t">{{ t("web.manual.editar") if editando else t("web.manual.nueva") }}</h1>
-<p class="pag-s">{{ t("web.manual.ayuda") }}</p>
+<p class="pag-s">{{ t("web.manual.ayuda_editar") if editando else t("web.manual.ayuda") }}</p>
 {% if errores %}{% call aviso("bad", rol="alert") %}{{ t("web.manual.revisa") }}{% endcall %}{% endif %}
 {% if imposible %}{% call aviso("bad", rol="alert") %}{{ t("web.manual.imposible", km=imposible.km, dist=imposible.unidad, tiempo=imposible.tiempo, ritmo=imposible.ritmo, unidad=imposible.unidad) }}{% endcall %}{% endif %}
 {% if repetida %}{% call aviso("warn", rol="alert") %}{{ t("web.manual.repetida_" ~ repetida) }}{% endcall %}{% endif %}
