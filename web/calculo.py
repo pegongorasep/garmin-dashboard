@@ -314,10 +314,10 @@ def _con_llegada(db: Session, uid: int, clave: str, hoy: date, idioma: str, tarj
 
 
 def _novedades(db: Session, uid: int, hoy: date, idioma: str, filas_premios: list) -> list[dict]:
-    """`ui.novedades`: everything won in the last weeks (prizes first, then garments) as `paso`-like items {cosa, titulo|nombre, dato, zona}: the phone
-    celebrates the ones it has not seen yet, so a person away for weeks hears about all of it. Never breaks the data.json."""
+    """`ui.novedades`: what was won today or yesterday (prizes first, then garments) as `paso`-like items {cosa, titulo|nombre, dato, zona}, at most
+    ONE (the most important): the phone celebrates it if it has not seen it; nothing older is ever replayed, not even on a new phone. Never breaks the data.json."""
     try:
-        return viaje_estado.resumir_novedades([*premios.recientes(db, uid, hoy, idioma, filas=filas_premios), *viaje_estado.cosas_nuevas(db, uid, hoy, idioma)], idioma)
+        return viaje_estado.la_mas_nueva([*premios.recientes(db, uid, hoy, idioma, filas=filas_premios), *viaje_estado.cosas_nuevas(db, uid, hoy, idioma)])
     except Exception:   # noqa: BLE001 - the card works without it
         log.exception("ui.novedades de usuario %s", uid)
         db.rollback()

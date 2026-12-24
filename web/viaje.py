@@ -17,7 +17,7 @@ from dashboard import viaje as v
 from .atleta import crudo_de
 from . import hora
 from dashboard import premios as motor_premios
-from . import perfil, premios, tubo, vestuario, viaje_estado, viaje_km, viaje_largo, viaje_niveles
+from . import perfil, premios, tubo, vestuario, viaje_estado, viaje_km, viaje_largo, viaje_llegada, viaje_niveles
 from .deps import actual, formulario, get_db
 from .modelos import AvisoOculto, Grupo, MiembroGrupo, PasoLugar, Premio, Sello, Usuario, Viaje, ViajeTramo
 
@@ -195,7 +195,9 @@ def _sello(request: Request, pais: dict, ruta: dict | None, ruta_id: str, fila: 
             "dibujo": ruta["paradas"][-1]["dibujo"] if ruta else "", "km": km, "hecho": hecho, "fecha": fecha,
             "grupo": bool(grupo and hecho), "grupo_nombre": grupo_nombre, "detalle": detalle, **veces,
             **({"caminata": True, "version": _t(request, "viaje.sello_caminata")} if datos_viaje.es_caminata(ruta_id) else {}),
-            "reciente": bool(hecho and (hoy - fila.fecha).days <= 1 and not fila.de_paso), "de_paso": bool(hecho and fila.de_paso),
+            "reciente": bool(hecho and not fila.de_paso and viaje_llegada.es_reciente(fila.ultima or fila.fecha, hoy)),
+            "reciente_regreso": bool(hecho and not fila.de_paso and fila.ultimo_sentido == "regreso"
+                                     and viaje_llegada.es_reciente(fila.ultima or fila.fecha, hoy)), "de_paso": bool(hecho and fila.de_paso),
             **({"monito": monito} if (monito := _monito(request, pais, ruta, (viste or {}).get(pais['pais'], []))) and (hecho or inscrita) else {})}
 
 

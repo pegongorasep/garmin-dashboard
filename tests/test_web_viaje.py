@@ -391,7 +391,7 @@ def test_recomendada_sigue_el_ritmo(web_ctx):
 CLAVES_PAS = {"total", "texto_total", "hojas", "orden"}
 CLAVES_HOJA = {"pais", "nombre", "variante", "cuenta", "completo", "sellos", "oro"}
 CLAVES_SELLO = {"id", "ruta", "nombre", "dibujo", "km", "hecho", "fecha", "grupo", "grupo_nombre", "detalle", "reciente", "estado", "escenas", "escenas_regreso",
-                "idas", "regresos", "dorado", "numero", "cuentas", "inicio", "de_paso"}
+                "idas", "regresos", "dorado", "numero", "cuentas", "inicio", "de_paso", "reciente_regreso"}
 
 
 def test_pasaporte_vacio_trae_un_hueco_por_ruta_personal_y_lista_blanca(web_ctx):
@@ -410,8 +410,8 @@ def test_pasaporte_sello_hecho_con_fecha_y_sello_de_grupo_y_ruta_perdida(web_ctx
     elegir(cl, "progreso")
     corrida(web_ctx, uid, "a", "2026-11-25", 40)
     with web_ctx.sesiones() as db:   # un sello de grupo inventado, otro de una ruta que ya no existe y uno personal viejo
-        db.add_all([Sello(usuario_id=uid, pais="yucatan", ruta="bacalar", clave="g9", grupo_nombre="Los del domingo", fecha=date(2026, 11, 28)),
-                    Sello(usuario_id=uid, pais="yucatan", ruta="ruta_vieja", clave="g9", grupo_nombre="Los del domingo", fecha=date(2026, 11, 27)),
+        db.add_all([Sello(usuario_id=uid, pais="yucatan", ruta="bacalar", clave="g9", grupo_nombre="Los del domingo", fecha=date(2026, 11, 25)),
+                    Sello(usuario_id=uid, pais="yucatan", ruta="ruta_vieja", clave="g9", grupo_nombre="Los del domingo", fecha=date(2026, 11, 22)),
                     Sello(usuario_id=uid, pais="yucatan", ruta="fantasma", clave="p", fecha=date(2026, 11, 20))])
         db.commit()
     p = cl.get("/api/viaje").json()["pasaporte"]
@@ -428,8 +428,8 @@ def test_pasaporte_sello_hecho_con_fecha_y_sello_de_grupo_y_ruta_perdida(web_ctx
     assert viejo["hecho"] and viejo["dibujo"] == "" and viejo["nombre"] == "ruta_vieja" and viejo["km"] == 0
     assert por[("fantasma", False)]["hecho"]
     assert p["total"] == 4 and hoja["cuenta"] == "2 de 7 destinos" and p["texto_total"] == "4 sellos (2 con tu grupo)"
-    assert p["orden"][-1] == "yucatan/bacalar/g9" and len(p["orden"]) == 4
-    assert por[("fantasma", False)]["reciente"] is False and por[("bacalar", True)]["reciente"] is True   # hoy es 29 nov: ayer cuenta
+    assert "yucatan/bacalar/g9" in p["orden"][-2:] and len(p["orden"]) == 4   # same day as progreso
+    assert por[("fantasma", False)]["reciente"] is False and por[("bacalar", True)]["reciente"] is True   # hoy es 25 nov: hoy cuenta, hace 5 días no
 
 
 def test_pasaporte_en_ingles_y_otra_persona_no_ve_mis_sellos(web_ctx):

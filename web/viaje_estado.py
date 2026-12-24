@@ -504,7 +504,7 @@ def _viste(db: Session, usuario: Usuario, zona: str) -> dict:
     return {**({"viste": viste} if viste else {}), **({"mascota": pet} if pet else {})}
 
 
-DIAS_NUEVO = 7   # `paso.nuevo`: the viewer crossed that place within this many days
+DIAS_NUEVO = 1   # `paso.nuevo`: the viewer crossed that place within this many days
 
 
 def marcar_nuevos(db: Session, usuario_id: int, hoy: date, pendientes: list) -> None:
@@ -525,6 +525,11 @@ def marcar_nuevos(db: Session, usuario_id: int, hoy: date, pendientes: list) -> 
             paso["nuevo"] = True
 
 
+def la_mas_nueva(items: list[dict]) -> list[dict]:
+    """The one thing that is celebrated by itself: the first of `items` (already ordered by importance), as a list of at most one. Pure."""
+    return items[:1]
+
+
 def resumir_novedades(items: list[dict], idioma: str, maximo: int = 5) -> list[dict]:
     """More than `maximo` things won while away become ONE summary item (so the carousel stays short): {cosa «resumen_nuevas», nombre «Ganaste 7
     cosas mientras no estabas», dato, zona, lista: [«<name> · el 15 de enero»], cosas: [the ids]}. Pure; up to `maximo` items pass untouched."""
@@ -538,7 +543,7 @@ def resumir_novedades(items: list[dict], idioma: str, maximo: int = 5) -> list[d
              "lista": lista, "cosas": [i["cosa"] for i in items]}]
 
 
-def cosas_nuevas(db: Session, usuario_id: int, hoy: date, idioma: str, dias: int = 28) -> list[dict]:
+def cosas_nuevas(db: Session, usuario_id: int, hoy: date, idioma: str, dias: int = 1) -> list[dict]:
     """Every garment the person won by crossing a place for the FIRST time in the last `dias` days, newest first, for the «while you were away»
     celebration: [{cosa, nombre, dato, zona}]. One query; place ids and dates never reach the output."""
     desde = hoy - timedelta(days=dias)

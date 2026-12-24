@@ -285,10 +285,10 @@ const VIAJE_PASAPORTE = (() => {
   }
 
   // ── escenas: cuáles salen solas (una vez por teléfono) y repetirlas ──
-  /** ids de los sellos que este teléfono no ha visto. `visto`: arreglo guardado, o null (primera vez en este teléfono: solo cuentan los
-   *  de hoy o ayer, así un teléfono nuevo no celebra los sellos viejos). `slots`: {id: sello}. */
+  /** ids de los sellos que este teléfono no ha visto Y que Python marca como de hoy o ayer (`reciente`): lo más viejo nunca sale solo,
+   *  tampoco en un teléfono nuevo (queda en el pasaporte). `visto`: arreglo guardado o null. `slots`: {id: sello}. */
   const nuevos = (orden, slots, visto) =>
-    orden.filter((id) => slots[id] && (visto === null ? slots[id].reciente : !visto.includes(id)));
+    orden.filter((id) => slots[id] && slots[id].reciente && (visto === null || !visto.includes(id)));
   const llaveCuenta = () => {
     const boot = (typeof ui === "function" ? ui() : {}).primer_inicio || {};
     const llave = (boot.barras || {}).llave;
@@ -357,7 +357,7 @@ const VIAJE_PASAPORTE = (() => {
     const regresos = idas.filter((id) => (slots[id].sello.escenas_regreso || {}).llegada).map((id) => {
       const q = slots[id].sello;
       const rid = idVisto(q.id, "regreso", q.regresos);
-      slots[rid] = { sello: q, sentido: "regreso", veces: q.regresos, escenas: q.escenas_regreso, reciente: false };
+      slots[rid] = { sello: q, sentido: "regreso", veces: q.regresos, escenas: q.escenas_regreso, reciente: !!q.reciente_regreso };
       return rid;
     });
     const orden = [...idas, ...regresos];
@@ -459,7 +459,11 @@ const VIAJE_PASAPORTE = (() => {
       const q = sellos[idSello(x)];
       return q ? (x.sentido === "regreso" ? q.regresos : q.idas) : 1;
     };
-    const nueva = (x) => !!(x.escenas || {}).llegada && !vistos.includes(idVisto(idSello(x), x.sentido, vecesDe(x)))
+    const reciente = (x) => {
+      const sello = sellos[idSello(x)] || {};
+      return !!(x.sentido === "regreso" ? sello.reciente_regreso : sello.reciente);
+    };
+    const nueva = (x) => !!(x.escenas || {}).llegada && reciente(x) && !vistos.includes(idVisto(idSello(x), x.sentido, vecesDe(x)))
       && sinVer(llaveEscena(quien, x.id, "llegada", x.sentido, vecesDe(x)));
     const todas = d.rutas.flatMap((r) => ["ida", "regreso"].map((s) => lado(r, s, d.mapa.inicio)));
     const actual = (x) => !!d.ruta && x.id === d.ruta.id && x.sentido === (d.ruta.sentido || "ida");
