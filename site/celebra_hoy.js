@@ -219,7 +219,8 @@ const CELEBRA_HOY = (() => {
     actualizar(llave, () => ({ viajes_dia: dia }));
     return true;
   };
-  /** The map scene of an arrival was seen: the Hoy card of that same arrival (`id` = `<p|g<id>>-<route>-<direction>-<times>`) is seen too. */
+  /** The map scene of an arrival was seen: the Hoy card of that same arrival is seen too
+   *  (`id` = `<p|g<id>>-<route>-<direction>-<times>`, the same as `ui.*.llegada.id`). */
   const marcarLlegada = (id) => {
     const llave = llaveDe();
     if (llave) anotarViajes(llave, { [id]: 1 });

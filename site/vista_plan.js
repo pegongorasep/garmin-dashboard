@@ -303,7 +303,7 @@ function textoBurbuja(x, k) {
   if (k === "prueba") return dt.n ? T("sitio.plan.bur_prueba_n", { n: dt.n }) : T("sitio.plan.bur_prueba");
   return f ? T(`sitio.plan.bur_${k}`, { f }) : T(`sitio.plan.et_${k}`);
 }
-const ICONO_MARCA = { carrera: "medalla", viaje: "avion", enfermedad: "termometro", prueba: "cronometro" };
+const ICONO_MARCA = { carrera: "medalla", viaje: "avion", enfermedad: "termometro", lesion: "termometro", prueba: "cronometro" };
 
 /** Viajes, enfermedades y carreras con fecha (plan.eventos, solo en la web); nada si no hay. */
 function listaEventos(eventos) {

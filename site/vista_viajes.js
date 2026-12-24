@@ -397,7 +397,8 @@ function medirBarraInferior() {
   document.body.style.setProperty("--barra-inferior", `${Math.ceil(barras.getBoundingClientRect().height)}px`);
 }
 window.addEventListener("resize", medirBarraInferior);
-// the bars change height by themselves (faces arrive later, fonts settle, the tab bar appears): measure again every time the container resizes
+// the bars change height by themselves (faces arrive later, fonts settle, the tab bar appears):
+// measure again every time the container resizes
 if (typeof ResizeObserver !== "undefined" && $("barras-fijas")) new ResizeObserver(medirBarraInferior).observe($("barras-fijas"));
 medirBarraInferior();
 

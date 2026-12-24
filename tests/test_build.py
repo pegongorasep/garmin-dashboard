@@ -1036,6 +1036,15 @@ def test_marcas_semana_dos_eventos_en_orden():
     assert build.marca_semana(w, date(2026, 11, 2), cfg) == "viaje"
 
 
+def test_una_pausa_por_lesion_marca_lesion_y_no_enfermedad():
+    w = {"sessions": [{"tipo": "z2"}]}
+    lun = date(2026, 11, 2)
+    cfg = {"metas": [], "eventos": [{"tipo": "lesion", "desde": "2026-11-05", "hasta": "2026-11-06"}]}
+    assert build.marca_semana(w, lun, cfg) == "lesion"
+    from dashboard.construir import semanas
+    assert semanas.detalle_marcas(w, lun, cfg, ["lesion"]) == {"lesion": {"d": "2026-11-05", "h": "2026-11-06"}}
+
+
 def test_marca_semana_por_fechas_y_prioridad():
     w = {"sessions": [{"tipo": "z2"}]}
     lun = date(2026, 11, 2)
@@ -1065,6 +1074,13 @@ def test_titular_hoy_por_estado():
     assert t({"tipo": "hecha_hoy"}, ses, "a") == "Ya la hiciste hoy ✔ · mañana: Z2 #1 · 20 min"
     assert t({"tipo": "otra", "categoria": "Pierna"}, ses, "l") == "Hoy: Pierna ✓ · mañana: Larga · Z2 · 30 min"
     assert t({"tipo": "completa"}, ses) == "Semana completa: hiciste las 3"
+    # the long run belongs to the weekend: on Sun–Thu it is not «mañana» (tomorrow is Mon–Fri); easy sessions keep «mañana:»
+    from datetime import date
+    ses_l = [z2, {**larga, "tipo": "larga"}]
+    martes, viernes = date(2027, 1, 5), date(2027, 1, 8)
+    assert t({"tipo": "hecha_hoy"}, ses_l, "l", martes) == "Ya la hiciste hoy ✔ · Sigue: la Larga, el fin de semana"
+    assert t({"tipo": "hecha_hoy"}, ses_l, "l", viernes) == "Ya la hiciste hoy ✔ · mañana: Larga · Z2 · 30 min"   # tomorrow is Saturday
+    assert t({"tipo": "hecha_hoy"}, ses_l, "a", martes) == "Ya la hiciste hoy ✔ · mañana: Z2 #1 · 20 min"
     for tipo in ("sin_plan", "primera_sync", "pausa"):
         assert t({"tipo": tipo, "texto": "Texto X"}, ses) == "Texto X"
     assert t({"tipo": "plan_terminado", "texto": "Plan terminado"}, ses) is None
@@ -1402,3 +1418,18 @@ def test_plan_terminado_con_carrera_felicita_dice_el_ritmo_y_si_fue_su_marca_mas
     assert t["carrera"]["record"] == "Tu 10K más rápido"
     data["activities"][-1]["duration"] = 3500.0   # an older, faster one: not a record
     assert "record" not in build.build(data, plan, cfg, AHORA_FIN)["hoy"]["tarjeta"]["carrera"]
+
+
+def test_corrida_en_pausa_no_es_extra_y_el_dia_lo_explica(monkeypatch):
+    from dashboard.construir import semanas
+    d = date(2026, 11, 3)
+    monkeypatch.setattr(semanas.mt_semana, "en_pausa", lambda dia, cfg: True)
+    monkeypatch.setattr(semanas, "otras_del_dia", lambda *a, **k: [])
+    monkeypatch.setattr(semanas, "light_on", lambda *a, **k: {"color": "verde"})
+    monkeypatch.setattr(semanas, "actividades_del_dia", lambda *a, **k: [])
+    monkeypatch.setattr(semanas.mt_comun, "day_of", lambda a: d)
+    monkeypatch.setattr(semanas.mt_comun, "carrera_de", lambda a: None)
+    x = semanas.dia_de_semana(d, d, [{"duration": 2400}], [], {"details": {}}, {"plan_start": "2026-11-02"})
+    assert x["corrida"]["estado"] == "pausa"
+    texto = (Path(__file__).resolve().parent.parent / "i18n" / "es.yaml").read_text()
+    assert "sitio.dia.de_pausa: \"{k} de {m} min · Corriste en pausa: no cuenta para el plan, sí para tu viaje\"" in texto

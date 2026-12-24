@@ -4,7 +4,7 @@ from dashboard import i18n, plan_i18n, unidades
 from dashboard.metricas import comun
 from dashboard.ajustes import CLASES
 from dashboard.i18n import tt
-from datetime import date
+from datetime import date, timedelta
 from dashboard.construir.sesiones import etiqueta_sesion
 
 
@@ -109,13 +109,16 @@ def huellas_avisos(tarjeta: dict, aviso_zonas, fc_max: dict, semaforo: dict, sem
     return out
 
 
-def titular_hoy(tarjeta: dict, sesiones: list, manana_id: str | None = None) -> str | None:
+def titular_hoy(tarjeta: dict, sesiones: list, manana_id: str | None = None, hoy: date | None = None) -> str | None:
     """Línea 2 de Hoy: la sesión completa (nombre, zona, minutos) y, si ya está planeada, la de mañana.
     `sesiones` = sesiones del plan de esta semana. None = el sitio la deja vacía (plan terminado)."""
     tipo = tarjeta.get("tipo")
     por_id = {s["id"]: s for s in sesiones or []}
     sig = por_id.get(manana_id)
-    manana = lambda base: f"{base} · " + tt("motor.titular.manana", sesion=etiqueta_sesion(sig)) if sig else base   # noqa: E731
+    # the long run belongs to the weekend: when the next one is it and tomorrow is Mon–Fri, say so instead of «mañana: Larga»
+    larga_en_semana = bool(sig) and sig.get("tipo") == "larga" and hoy is not None and (hoy + timedelta(days=1)).weekday() < 5
+    siguiente = tt("motor.titular.sigue_larga") if larga_en_semana else tt("motor.titular.manana", sesion=etiqueta_sesion(sig)) if sig else ""
+    manana = lambda base: f"{base} · {siguiente}" if sig else base   # noqa: E731
     if tipo == "sesion":
         if tarjeta.get("version") == "descanso":
             return manana(tt("motor.titular.descanso"))

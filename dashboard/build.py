@@ -276,7 +276,7 @@ def _build(data: dict, plan: dict, config: dict, ahora: datetime) -> dict:
         "aviso_zonas": aviso_fc,
         "sleep_card": sleep_card(data, hoy),
         "hoy": {"semaforo": luz, "señales": [] if sin_luz else signals_list(sigs), "ayer": ayer_dato, "tarjeta": tarjeta,
-                "titular": titular_hoy(tarjeta, (semana_plan or {}).get("sessions"), manana_id),
+                "titular": titular_hoy(tarjeta, (semana_plan or {}).get("sessions"), manana_id, hoy),
                 "semana_pasada": sem_pasada, "retomar": retomar,
                 **({"tu_semana": tu_sem} if tu_sem else {}),
                 **({"resultado_carrera": rc} if (rc := resultado_carrera(carreras_json)) else {})},

@@ -83,3 +83,38 @@ setTimeout(() => {{
     assert out["tapados"] == [] and out["tapados2"] == [], out
     assert out["alto2"] > out["alto"] and abs(out["medido2"] - out["alto2"]) <= 1, out   # measuring again follows the growth
     assert out["acciones_sobre_barras"], out
+
+
+@pytest.mark.skipif(not Path(CHROME).exists() and not shutil.which(CHROME), reason="sin Chrome")
+def test_el_dialogo_de_confirmacion_se_ve_centrado_y_sobre_las_barras(tmp_path):
+    """«Ya estoy bien» asks first in a modal dialog: it must be centred in the viewport and nothing (the fixed bars) may sit over its buttons."""
+    pagina = tmp_path / "dialogo.html"
+    pagina.write_text(f"""<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="file://{SITE}/tokens.css"><link rel="stylesheet" href="file://{SITE}/styles.css">
+<link rel="stylesheet" href="file://{SITE}/componentes.css"><link rel="stylesheet" href="file://{SITE}/viaje.css">
+<body><main>{"<p>Hoy</p>" * 60}</main>
+<div id="barras-fijas"><div id="tabs"><nav class="tabs"><a href="#a">Viajes</a><a href="#b">Entreno</a></nav></div>
+<div id="selector-grupos"><div class="selector-grupos"><div class="sg-tarjeta">Los Ancona</div></div></div></div>
+<dialog class="dialogo" id="d"><div class="dl-cab"><h3 class="dl-t">Plan en pausa desde el lunes 4</h3></div>
+<div class="dl-cuerpo"><p>Texto largo de confirmación. {"Texto. " * 30}</p><div class="botones"><button class="boton" id="si">Ya estoy bien</button>
+<button class="boton sec" id="no">Cancelar</button></div></div></dialog><pre id="salida"></pre>
+<script>
+window.scrollTo(0, 400);
+const d = document.getElementById("d");
+d.style.transition = "none";   // the rise animation (24px) draws no frames in headless virtual time: measure the resting place
+d.style.transform = "none";
+d.showModal();
+setTimeout(() => {{
+  const r = d.getBoundingClientRect();
+  const enMedio = (el) => {{ const b = el.getBoundingClientRect(); return document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2); }};
+  const salida = {{ arriba: r.top, abajo: innerHeight - r.bottom, izq: r.left, der: innerWidth - r.right,
+    si_libre: d.contains(enMedio(document.getElementById("si"))), no_libre: d.contains(enMedio(document.getElementById("no"))) }};
+  document.getElementById("salida").textContent = JSON.stringify(salida);
+}}, 200);
+</script>""")
+    r = subprocess.run([CHROME, "--headless=new", "--disable-gpu", "--no-sandbox", "--allow-file-access-from-files",
+                        "--virtual-time-budget=2000", "--window-size=390,844", "--dump-dom", f"file://{pagina}"],
+                       capture_output=True, text=True, timeout=60)
+    out = json.loads(r.stdout.split('<pre id="salida">')[1].split("</pre>")[0].replace("&quot;", '"'))
+    assert out["si_libre"] and out["no_libre"], out
+    assert abs(out["arriba"] - out["abajo"]) <= 2 and abs(out["izq"] - out["der"]) <= 2, out

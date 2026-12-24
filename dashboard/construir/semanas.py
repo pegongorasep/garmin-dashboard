@@ -10,7 +10,7 @@ from dashboard.construir.sesiones import convert_week
 from dashboard.construir.ui import texto_inicio_plan
 
 
-MARCAS_SEMANA = ("carrera", "viaje", "enfermedad", "prueba")   # por prioridad: la primera que aplica es el ícono de la esquina
+MARCAS_SEMANA = ("carrera", "viaje", "enfermedad", "lesion", "prueba")   # por prioridad: la primera que aplica es el ícono de la esquina
 
 
 def marca_semana(w: dict, ini: date | None, config: dict):
@@ -19,7 +19,7 @@ def marca_semana(w: dict, ini: date | None, config: dict):
 
 
 def marcas_semana(w: dict, ini: date | None, config: dict) -> list:
-    """Evento de una semana del plan para el ícono del cuadrito (carrera, viaje, enfermedad, prueba) o None. Sale de
+    """Evento de una semana del plan para el ícono del cuadrito (carrera, viaje, enfermedad, lesión, prueba) o None. Sale de
     las fechas de `config` (metas, eventos) contra la semana `ini` (lunes), de `w["evento"]` (plan vivo) y de una sesión de prueba."""
     hay = {"carrera" if w.get("evento") == "carrera" else "", "viaje" if w.get("evento") in ("viaje", "viaje_igual") else "",
            "prueba" if any(s.get("tipo") == "prueba" for s in w["sessions"]) else ""}
@@ -27,7 +27,7 @@ def marcas_semana(w: dict, ini: date | None, config: dict) -> list:
         fin = ini + timedelta(days=6)
         cae = lambda desde, hasta: date.fromisoformat(str(desde)) <= fin and date.fromisoformat(str(hasta or desde)) >= ini
         hay |= {"carrera" for x in config.get("metas") or [] if cae(x["fecha"], x["fecha"])}
-        hay |= {e["tipo"] if e["tipo"] != "lesion" else "enfermedad" for e in config.get("eventos") or []
+        hay |= {e["tipo"] for e in config.get("eventos") or []
                 if e["tipo"] in ("viaje", "enfermedad", "lesion") and cae(e["desde"], e["hasta"])}
     return [x for x in MARCAS_SEMANA if x in hay]
 
@@ -44,9 +44,8 @@ def detalle_marcas(w: dict, ini: date | None, config: dict, marcas: list) -> dic
             if tipo == "carrera":
                 f = next((str(x["fecha"]) for x in config.get("metas") or [] if cae(x["fecha"], x["fecha"])), None)
                 d, h = (f, f) if f else (d, h)
-            elif tipo in ("viaje", "enfermedad"):
-                ev = next((e for e in config.get("eventos") or [] if (e["tipo"] if e["tipo"] != "lesion" else "enfermedad") == tipo
-                           and cae(e["desde"], e["hasta"])), None)
+            elif tipo in ("viaje", "enfermedad", "lesion"):
+                ev = next((e for e in config.get("eventos") or [] if e["tipo"] == tipo and cae(e["desde"], e["hasta"])), None)
                 d, h = (str(ev["desde"]), str(ev["hasta"] or ev["desde"])) if ev else (d, h)
         item = {"d": d, "h": h} if d else {}
         if tipo == "prueba":
@@ -200,7 +199,7 @@ def dia_de_semana(d: date, hoy: date, runs: list, sesiones: list, data: dict, co
         pausada = bool(config.get("plan_start")) and mt_semana.en_pausa(d, config)   # a run during a paused week is not an «extra» session
         nombre = e["name"] if e else tt("motor.carrera") if carrera else tt("motor.en_pausa") if pausada else tt("motor.extra")   # la carrera objetivo nunca es «Extra»
         corrida = {"minutos": r1(a["duration"] / 60), "sesion_nombre": nombre,
-                   "estado": e["estado"] if e else ("hecha" if carrera else "extra"), "carrera": carrera}
+                   "estado": e["estado"] if e else ("hecha" if carrera else "pausa" if pausada else "extra"), "carrera": carrera}
         corrida["icono"] = "medalla" if corrida["carrera"] else "correr"
     otras = otras_del_dia(d, data, config)
     return {"fecha": d.isoformat(), "dia_semana": i18n.csv("motor.dias_cortos")[d.weekday()],

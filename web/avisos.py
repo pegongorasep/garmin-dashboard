@@ -610,7 +610,7 @@ def actividades_de_garmin(actividades: list, previas: set) -> list:
 
 # --- N4: te faltan sesiones (una vez por semana, lo dispara `python -m web.cli notificar-semana`) ---
 
-MARCAS_SIN_AVISO = ("enfermedad", "viaje")   # `lesion` ya llega como «enfermedad» (`construir/semanas.marcas_semana`)
+MARCAS_SIN_AVISO = ("enfermedad", "lesion", "viaje")   # the week marks of `construir/semanas.marcas_semana` that pause the plan or take the person away
 TARJETAS_SIN_AVISO = ("sin_plan", "plan_terminado", "pausa")
 
 

@@ -86,7 +86,9 @@ function tarjetaEstaSemana(d, s, accion) {
 
 const diaTexto = (x) => {
   const partes = [];
-  if (x.corrida) partes.push(T("sitio.dia.de", { k: T(x.corrida.carrera ? "sitio.dia.carrera" : "sitio.dia.corrida"), m: fmt(x.corrida.minutos, 0), s: x.corrida.sesion_nombre, e: ["hecha", "incompleta", "extra"].includes(x.corrida.estado) ? T(`sitio.dia.${x.corrida.estado}`) : x.corrida.estado }));
+  if (x.corrida && x.corrida.estado === "pausa") {
+    partes.push(T("sitio.dia.de_pausa", { k: T("sitio.dia.corrida"), m: fmt(x.corrida.minutos, 0) }));
+  } else if (x.corrida) partes.push(T("sitio.dia.de", { k: T(x.corrida.carrera ? "sitio.dia.carrera" : "sitio.dia.corrida"), m: fmt(x.corrida.minutos, 0), s: x.corrida.sesion_nombre, e: ["hecha", "incompleta", "extra"].includes(x.corrida.estado) ? T(`sitio.dia.${x.corrida.estado}`) : x.corrida.estado }));
   if (x.corridas_n > 1) partes.push(T("sitio.dia.corridas", { n: x.corridas_n }));
   for (const cf of x.otras || []) {
     partes.push(`${categoria(cf.cat).nombre}${cf.minutos ? ` ${T("sitio.min_n", { n: fmt(cf.minutos, 0) })}` : ""}${cf.esfuerzo != null ? T("sitio.dia.esfuerzo", { v: fmt(cf.esfuerzo, 1) }) : ""}${cf.rpe != null ? T("sitio.dia.rpe", { v: fmt(cf.rpe, 0) }) : ""}`);

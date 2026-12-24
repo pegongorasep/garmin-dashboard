@@ -599,7 +599,7 @@
     "tipo": "hecha_hoy",
     "version": null
    },
-   "titular": "Ya la hiciste hoy ✔ · mañana: Larga · Z2 · 50 min"
+   "titular": "Ya la hiciste hoy ✔ · Sigue: la Larga, el fin de semana"
   },
   "idioma": "es",
   "mejores_marcas": [
@@ -12356,7 +12356,7 @@
       ],
       "corrida": {
        "carrera": false,
-       "estado": "extra",
+       "estado": "pausa",
        "icono": "correr",
        "minutos": 30.0,
        "sesion_nombre": "En pausa"
@@ -12425,7 +12425,7 @@
       ],
       "corrida": {
        "carrera": false,
-       "estado": "extra",
+       "estado": "pausa",
        "icono": "correr",
        "minutos": 28.0,
        "sesion_nombre": "En pausa"
@@ -24071,7 +24071,7 @@
     "tipo": "hecha_hoy",
     "version": null
    },
-   "titular": "Ya la hiciste hoy ✔ · mañana: Larga · Z2 · 50 min"
+   "titular": "Ya la hiciste hoy ✔ · Sigue: la Larga, el fin de semana"
   },
   "idioma": "es",
   "mejores_marcas": [
