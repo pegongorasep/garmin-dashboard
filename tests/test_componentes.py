@@ -463,3 +463,13 @@ def test_route_picker_is_a_wrapping_grid_not_a_sideways_strip():
     row = re.search(r"\.v-fila-rutas\s*\{([^}]*)\}", viaje).group(1)
     assert "display: grid" in row and "repeat(2, minmax(0, 1fr))" in row and "overflow-x" not in row
     assert "flex: 0 0 8.75rem" not in viaje
+
+
+def test_own_labels_are_not_third_person_and_the_own_message_sheet_is_named_by_what_it_does():
+    """T: «Ver tu perfil» (not «Ver el perfil de Tú»); the sheet of one's own message is «Tu mensaje» with «Borrar mi mensaje»."""
+    grupo = (ROOT / "site" / "vista_grupo.js").read_text()
+    chat = (ROOT / "site" / "vista_chat.js").read_text()
+    assert 'it.mia ? T("sitio.gr.corr_ver_mio") : T("sitio.gr.corr_ver"' in grupo
+    assert 'T(m.yo ? "sitio.chat.borrar_mio" : "sitio.chat.borrar")' in chat and 'T(m.yo ? "sitio.chat.menu_mio" : "sitio.chat.reaccionar")' in chat
+    es = (ROOT / "i18n" / "es.yaml").read_text()
+    assert 'sitio.gr.corr_ver_mio: "Ver tu perfil"' in es and 'sitio.chat.borrar_mio: "Borrar mi mensaje"' in es

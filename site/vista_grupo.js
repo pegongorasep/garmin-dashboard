@@ -93,7 +93,8 @@ function listaCorridasGrupo(g) {
     const iniciales = it.nombre.split(/\s+/).filter(Boolean).slice(0, 2).map((x) => x[0].toUpperCase()).join("") || "?";
     const av = DS.avatar({ iniciales, color: it.usuario_id, foto: it.foto });
     av.classList.add("sm");
-    const liga = { class: "corr-fila", href: `#juntos/persona/${it.usuario_id}`, "aria-label": T("sitio.gr.corr_ver", { nombre }) };
+    const etiqueta = it.mia ? T("sitio.gr.corr_ver_mio") : T("sitio.gr.corr_ver", { nombre });
+    const liga = { class: "corr-fila", href: `#juntos/persona/${it.usuario_id}`, "aria-label": etiqueta };
     return h("li", {}, h("a", liga, av, h("span", { class: "corr-txt" }, partes.join(" · "))));
   });
   return [h("ul", { class: "corr-lista" }, filas),

@@ -373,11 +373,12 @@ function modBloquear(id, nombre, alTerminar) {
 /** El menú de un mensaje: los emojis y, si se puede, «Borrar» (que pide confirmar). Es un diálogo del sistema de diseño: no se corta en el borde de la lista. */
 function chatMenu(S, m) {
   const cuerpo = m.yo ? [] : [DS.selectorReaccion({ emojis: S.emojis, onElegir: (e) => { d.close(); chatReaccionar(S, m, e); } })];
-  if (m.puede_borrar) cuerpo.push(DS.boton(T("sitio.chat.borrar"), { variante: "sec", onclick: () => { d.close(); chatConfirmarBorrar(S, m); } }));
+  const textoBorrar = T(m.yo ? "sitio.chat.borrar_mio" : "sitio.chat.borrar");
+  if (m.puede_borrar) cuerpo.push(DS.boton(textoBorrar, { variante: "sec", onclick: () => { d.close(); chatConfirmarBorrar(S, m); } }));
   if (!m.yo) cuerpo.push(DS.boton(T("sitio.mod.reportar"), { variante: "texto", onclick: () => { d.close(); modReportar(m.foto ? "chat_foto" : "chat_mensaje", m.id, () => chatQuitar(S, m)); } }));
   if (!m.yo && m.autor && m.autor.id) cuerpo.push(DS.boton(T("sitio.mod.bloquear"), { variante: "texto", onclick: () => { d.close(); modBloquear(m.autor.id, m.autor.nombre, () => chatQuitarDe(S, m.autor.id)); } }));
   if (!cuerpo.length) return;
-  const d = grupoDialogo(T("sitio.chat.reaccionar"), h("div", { class: "cb-menu" }, cuerpo));
+  const d = grupoDialogo(T(m.yo ? "sitio.chat.menu_mio" : "sitio.chat.reaccionar"), h("div", { class: "cb-menu" }, cuerpo));
 }
 function chatConfirmarBorrar(S, m) {
   const d = grupoDialogo(T("sitio.chat.borrar_t"), [h("p", {}, T("sitio.chat.borrar_x")),
