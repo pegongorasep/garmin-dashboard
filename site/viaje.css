@@ -25,10 +25,9 @@
 .v-chips button:focus-visible, .v-ruta:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 /* El botón de elegir o, con el regreso abierto, «Hacer la ida» y «Hacer el regreso»: siempre un renglón del mismo alto. */
 .v-acciones { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-8); }
-.v-acciones > .boton { min-width: 0; padding-inline: var(--space-4); white-space: nowrap; }
+.v-acciones > .boton { min-width: 0; padding-inline: var(--space-4); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .v-acciones > #v-accion { grid-column: 1 / -1; }
 /* the route picker: «Empezar» and the Corriendo/Caminando choice stay above the bottom bars while the list scrolls */
-body:not(.con-selector) { --barra-inferior: calc(62px + env(safe-area-inset-bottom, 0px)); }   /* the tab bar alone (componentes.css sets it with the group strip) */
 .v-card > .v-acciones { position: sticky; bottom: var(--barra-inferior); z-index: 2; background: var(--surface); padding: var(--space-8) var(--space-16); border-top: 1px solid var(--grid); }
 .v-acciones > [hidden] { display: none; }
 .v-lbl { font: 600 12px var(--font-sans); fill: var(--ink); paint-order: stroke; stroke: var(--viaje-tierra); stroke-width: 4px; stroke-linejoin: round; text-anchor: middle; }

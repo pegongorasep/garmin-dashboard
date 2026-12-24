@@ -51,7 +51,7 @@ a.hoy-linea { color: var(--accent); }
 .hoy-estado { margin: 0; min-height: 22px; font: 500 15px/22px var(--font-sans); color: var(--ink-2); }
 
 /* Barra de pestañas fija abajo (el aspecto es del sistema) */
-.tabs { position: fixed; inset: auto 0 0 0; z-index: 10; padding-bottom: env(safe-area-inset-bottom, 0px); }
+.tabs { padding-bottom: env(safe-area-inset-bottom, 0px); }   /* the bar sits inside #barras-fijas (the one fixed container) */
 
 /* Hoy: selector de semana, resumen y sesiones */
 .selector { display: grid; justify-items: center; gap: var(--space-2); }

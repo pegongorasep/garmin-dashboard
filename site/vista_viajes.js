@@ -388,20 +388,18 @@ function selectorActualizar() {
   if (caja) caja.llenar(selectorElementos.map(selectorItem));
 }
 const quitarSelector = () => { const c = $("selector-grupos"); if (c) c.replaceChildren(); document.body.classList.remove("con-selector"); };
-/** The page ends above the fixed bottom bars: `--barra-inferior` = what they cover (selector + tabs + safe area), measured, so the last
- *  element (the chat's «Abrir chat», the footer) always clears them whatever the font size. */
+/** The page ends above the fixed bottom bars: `--barra-inferior` = the real height of the fixed container that holds both of them (the
+ *  group strip + the tab bar + the safe area), so the last element (the chat's «Abrir chat», the footer) always clears them whatever the
+ *  font size. Until it is measured, componentes.css keeps a fallback big enough for both. */
 function medirBarraInferior() {
-  const selector = $("selector-grupos");
-  if (!selector || !selector.offsetHeight) return;
-  const cubierto = Math.ceil(window.innerHeight - selector.getBoundingClientRect().top);
-  document.body.style.setProperty("--barra-inferior", `${cubierto}px`);
+  const barras = $("barras-fijas");
+  if (!barras) return;
+  document.body.style.setProperty("--barra-inferior", `${Math.ceil(barras.getBoundingClientRect().height)}px`);
 }
 window.addEventListener("resize", medirBarraInferior);
-// the strip changes height by itself (faces arrive later, fonts settle, the tab bar appears): measure again every time either bar resizes
-if (typeof ResizeObserver !== "undefined") {
-  const vigilante = new ResizeObserver(medirBarraInferior);
-  ["selector-grupos", "tabs"].forEach((id) => { const barra = $(id); if (barra) vigilante.observe(barra); });
-}
+// the bars change height by themselves (faces arrive later, fonts settle, the tab bar appears): measure again every time the container resizes
+if (typeof ResizeObserver !== "undefined" && $("barras-fijas")) new ResizeObserver(medirBarraInferior).observe($("barras-fijas"));
+medirBarraInferior();
 
 /** Tu viaje en Viajes: tu monito en grande (con lo que llevas en la zona de tu viaje; tocarlo abre Mi monito) y tus km de la semana. Altura fija:
  *  la ranura mide lo mismo antes y después de que llegue el dibujo. Los números de la semana ya vienen en `semanas_hoy` (Python). */
