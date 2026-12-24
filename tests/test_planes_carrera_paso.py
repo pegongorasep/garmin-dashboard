@@ -64,7 +64,7 @@ def test_dentro_de_un_plan_con_carrera_objetivo_tambien():
 
 def test_semana_en_pausa_o_fuera_del_plan_solo_es_evento():
     plan = plan_base()
-    pausa = plan_vivo.agregar_evento(con_carrera(), "enfermedad", LUN(6).isoformat(), (LUN(6) + timedelta(days=3)).isoformat())
+    pausa = plan_vivo.agregar_evento(con_carrera(), "enfermedad", LUN(6).isoformat(), (LUN(6) + timedelta(days=6)).isoformat())
     assert all(s["name"].startswith("Carrera: ") is False for w in plan_vivo.plan_efectivo(plan, cfg_de(pausa))["weeks"] for s in w["sessions"])
     fuera = plan_vivo.agregar_carrera(CONFIG, "2027-09-12", 10, "Lejos")
     assert plan_vivo.plan_efectivo(plan, cfg_de(fuera)) == plan

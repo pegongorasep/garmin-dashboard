@@ -393,3 +393,34 @@ def test_no_watch_answer_preselects_walking_for_the_person_and_for_their_group(w
     assert dg["estado"] == "sin_empezar" and dg["version"] == "caminar" and all(x["id"].endswith(SUF) for x in dg["rutas"])
     garmin(web_ctx, uid, "r0", "2026-11-16", 5.0)   # a run is a run: the answer alone does not override what they do
     assert cl.get("/api/viaje").json()["version"] == "correr"
+
+
+def test_personal_change_mode_rows_say_what_each_route_would_start_with(web_ctx):
+    """Simulation 3, day 8: the picker said one number, the new route another. Each row promises what choosing it gives."""
+    uid, cl = _arribo_caminando(web_ctx)
+    garmin(web_ctx, uid, "c", "2026-11-27", 40.0, "walking")   # a lot of leftover km before the system starts the next route
+    _dia(web_ctx, "2026-11-30")
+    d = cl.get("/api/viaje").json()
+    auto = d["ruta"]["id"]
+    assert d["cambio"] is True
+    otras = [r for r in d["rutas"] if r["id"] != auto]
+    assert otras and all("llevaria" in r for r in otras)
+    for r in otras:
+        assert r["avance_km"] == r["llevaria"]["km"] and r["llevaria"]["total"] == r["km"]
+        assert r["llevaria"]["casi"] == (r["llevaria"]["km"] > r["km"] / 2)
+    elegida = min(otras, key=lambda r: r["km"])
+    promesa = elegida["llevaria"]
+    post(cl, elegida["id"])
+    km, guardados, _ = _km_en_ruta(web_ctx, uid)
+    assert abs(km - promesa["km"]) < 0.06 and abs(guardados - promesa["guardados"]) < 0.06
+
+
+def test_other_countries_wait_for_the_first_arrival(web_ctx):
+    """Simulation 3: Holanda and the Camino were offered to someone who had not finished a first route. They show after the first arrival."""
+    uid, cl = listo(web_ctx)
+    assert [p["id"] for p in cl.get("/api/viaje").json()["paises"]] == ["yucatan"]
+    post(cl, "progreso" + SUF)
+    assert [p["id"] for p in cl.get("/api/viaje").json()["paises"]] == ["yucatan"]   # on the way is not arrived
+    garmin(web_ctx, uid, "a", "2026-11-26", datos_viaje.ruta_de("yucatan", "progreso" + SUF)["km"] + 1, "walking")
+    assert cl.get("/api/viaje").json()["estado"] == "llego"
+    assert [p["id"] for p in cl.get("/api/viaje").json()["paises"]] == ["yucatan", "holanda", "camino_primitivo"]

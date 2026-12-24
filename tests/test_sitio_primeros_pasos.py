@@ -254,6 +254,7 @@ def _hoy(js, *, tarjeta=None, estado="actual", sesiones=None, extras=()):
 const raiz = new Nodo("section"); raiz.replaceChildren = (...x) => { raiz.hijos = x; };
 const $ = () => raiz; const ui = () => ({}); const semanasHoy = (d) => d.semanas_hoy; const PINTAR = {}; let semIdx = null; const semInicial = 0;
 const pieza = (n) => () => n;
+const bannerPausa = pieza(null);
 const conViajes = () => false; const tarjetaActividades = pieza(null), buildSleepCard = pieza(null), saludoHoy = pieza("saludo"), lineaPendiente = pieza(null), avisoKeyRechazada = pieza("key"), avisoCopiaGithub = pieza(null), avisoReloj = pieza(null), avisoSugerirFcMax = pieza(null), avisoRetomar = pieza("retomar"), botonRegistrar = pieza("registrar"), recordatorioCorrida = pieza(null), tarjetaViajeHoy = pieza(null), tarjetasViajeGrupo = () => [],
   cuentaRegresiva = pieza("cuenta"), resumenSemanaPasada = pieza("pasada"), tarjetaTuSemana = pieza(null), tarjetaResultadoCarrera = pieza("carrera"), pintarSemana = pieza(null),
   invitaciones = () => ({ arriba: null, abajo: "invita" }), CELEBRA_HOY = { pintar: pieza(null) };
@@ -343,3 +344,15 @@ const marcados = todos(con).filter((x) => ((x.attrs || {}).class || "").includes
 console.log(JSON.stringify({ letras, hoy: marcados, sinLetras: todos(sin).some((x) => ((x.attrs || {}).class || "") === "pt-letra") }));
 """)
     assert r == {"letras": ["L", "M", "M", "J", "V", "S", "D"], "hoy": 1, "sinLetras": False}
+
+
+def test_a_done_session_row_says_which_activity_filled_it():
+    src = (SITE / "vista_semanas.js").read_text(encoding="utf-8")
+    fuente = src[src.index("function resumenHecha("):src.index("const filaHecha")]
+    r = _node("""{
+const T = (k, v) => `${k}|${v.dist}|${v.min}`, Tm = (k, v) => `${v.n} km`, fmt = (n) => String(n), U = { dist: (x) => x };
+%s
+console.log(JSON.stringify([resumenHecha({ km: 5, minutos: 31 }), resumenHecha({ minutos: 19 }), resumenHecha(null)]));
+}
+""" % fuente)
+    assert r == ["sitio.hecha_sub|5 km|31", "sitio.hecha_sub_min||19", None]

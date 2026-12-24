@@ -195,7 +195,9 @@ const ESCENAS = (() => {
     if (actual) return false;
     const quieto = sinMovimiento(), antes = o.volver || document.activeElement;
     const tipoDe = (parte) => (parte === "salida" ? "salida" : "llegada");
-    const textoDe = (q) => T(`sitio.viaje.esc_${q.tipo}${q.grupo ? "_g" : ""}`, { ruta: q.nombre, km: q.km });
+    // the departure that opens by itself (`auto`) is the trip starting: its title says so; a repeat by hand keeps «¡Arrancas!»
+    const textoDe = (q) => (datos.auto && q.tipo === "salida" ? T(`sitio.viaje.esc_empezo${q.grupo ? "_g" : ""}`, { ruta: q.nombre })
+      : T(`sitio.viaje.esc_${q.tipo}${q.grupo ? "_g" : ""}`, { ruta: q.nombre, km: q.km }));
     const tituloDe = (q) => T(`sitio.viaje.esc_${q.tipo}_t`, { ruta: q.nombre });
     let datos = o, e = null, ahora = null, texto = "";   // las dos escenas de la ruta; la armada, sus datos y su letrero
     const dicho = h("span", {});
@@ -232,7 +234,8 @@ const ESCENAS = (() => {
     function mostrarFin(si) {
       tarjetaFin.hidden = !si;
       if (!si) return;
-      finT.textContent = T("sitio.viaje.esc_ya_t"); finX.textContent = T("sitio.viaje.esc_ya_x", { lugar: lugar() });
+      finT.textContent = datos.auto && datos.salida ? textoDe(datos.salida) : T("sitio.viaje.esc_ya_t");
+      finX.textContent = T("sitio.viaje.esc_ya_x", { lugar: lugar() });
       if (datos.auto && !cierre) {
         if (!quieto) barra.classList.add("corre");
         cierre = setTimeout(() => { cierre = 0; cerrar(); }, AUTO_MS);

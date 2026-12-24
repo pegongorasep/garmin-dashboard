@@ -28,7 +28,7 @@ def crudo_con(saltos=(), pausas=()):
     c = copy.deepcopy(CONFIG)
     c["corrida"] = {**(c.get("corrida") or {}), "saltos": list(saltos)}
     for p in pausas:
-        c = plan_vivo.agregar_evento(c, "enfermedad", LUN(p).isoformat(), (LUN(p) + timedelta(days=4)).isoformat())
+        c = plan_vivo.agregar_evento(c, "enfermedad", LUN(p).isoformat(), (LUN(p) + timedelta(days=6)).isoformat())
     return c
 
 

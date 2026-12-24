@@ -1682,3 +1682,24 @@ ve(1); avanza(12000, dice);
 console.log(JSON.stringify({ vistos: [...vistos], fin: dice() }));
 """)
     assert not any("Hoctún" in x for x in r["vistos"]) and "Hoctún" not in r["fin"]
+
+
+@con_node
+def test_the_scene_that_opens_when_the_trip_starts_says_the_trip_started():
+    """Simulation 3: after «Empezar este viaje» the big scene opened and nothing said the trip had started. Only the self-opened start
+    (`auto`) says it in its title and in its closing card; a repeat by hand keeps «¡Arrancas!»."""
+    r = _reproductor("""
+const fin = () => dialogo().querySelector("h4").textContent;
+ESCENAS.abrir(ruta({ llegada: null, hasta: "salida", destino: "Izamal", auto: true }));
+avanza(4500); const sola = [letrero(), titulo()];
+avanza(9000); sola.push(fin());
+dialogo().toca("close");
+ESCENAS.abrir(ruta({ llegada: null, hasta: "salida", destino: "Izamal", grupo: true, auto: true, salida: o({ grupo: true }) }));
+avanza(4500); const grupo = letrero();
+dialogo().toca("close");
+ESCENAS.abrir(ruta({ llegada: null, hasta: "salida", destino: "Izamal" }));
+avanza(4500); const mano = letrero();
+console.log(JSON.stringify({ sola, grupo, mano }));
+""")
+    assert r["sola"][0].endswith("esc_empezo") and r["sola"][1] == "esc_salida_t" and r["sola"][2] == "esc_empezo"
+    assert r["grupo"].endswith("esc_empezo_g") and r["mano"].endswith("esc_salida")

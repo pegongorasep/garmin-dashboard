@@ -193,3 +193,18 @@ def test_get_previa_no_cuenta_como_presencia(web_ctx):
     leer(b, gid)
     with web_ctx.sesiones() as db:
         assert db.query(ChatLeido).filter_by(grupo_id=gid, usuario_id=ub).one().visto is not None
+
+
+def test_messages_come_ordered_by_time_even_when_a_line_was_written_later(web_ctx):
+    """Simulation 3: «Sofía eligió la ruta» (written after the walks, but dated before them) showed last in «Hoy». Strictly by time."""
+    a, b, c, gid = tres(web_ctx)
+    ua = uid_de(web_ctx, "a@x.com")
+    base = ahora().replace(microsecond=0)
+    with web_ctx.sesiones() as db:
+        db.add(ChatMensaje(grupo_id=gid, autor_id=ua, tipo="auto", dato={"tipo": "corrida", "km": 5}, clave="t1", creado=base - timedelta(hours=1)))
+        db.add(ChatMensaje(grupo_id=gid, autor_id=ua, tipo="auto", dato={"tipo": "caminata", "km": 3}, clave="t2", creado=base - timedelta(minutes=30)))
+        db.add(ChatMensaje(grupo_id=gid, autor_id=None, tipo="auto", dato={"tipo": "ciudad", "lugar": "Mérida"}, clave="t3",
+                           creado=base - timedelta(hours=2)))
+        db.commit()
+    textos = [m["texto"] for m in leer(a, gid)["mensajes"]]
+    assert "Mérida" in textos[0] and "5.0" in textos[1] and "3.0" in textos[2]

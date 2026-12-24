@@ -87,7 +87,7 @@ def test_viaje_y_carrera_juntos_en_una_vuelta():
 
 def test_con_pausa_antes_las_fechas_siguen_siendo_las_reales():
     crudo = crudo_con_salto([{"lunes": LUN(6).isoformat(), "semana": 5, "quita": []}])
-    crudo = plan_vivo.agregar_evento(crudo, "enfermedad", LUN(1).isoformat(), (LUN(1) + timedelta(days=4)).isoformat())
+    crudo = plan_vivo.agregar_evento(crudo, "enfermedad", LUN(1).isoformat(), (LUN(1) + timedelta(days=6)).isoformat())
     cfg = cfg_de(crudo, LUN(9))
     assert cfg["pausas"] == [LUN(1).isoformat()]
     crudo = con_viaje(crudo, 5)   # con la pausa, el calendario 5 es la semana 4 del plan y el 6 y el 7 son la 5

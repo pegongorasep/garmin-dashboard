@@ -119,6 +119,23 @@ def _abrir(db: Session, viaje: Viaje, usuario_id: int, ruta: str, hoy: date, sen
     return t
 
 
+def previa_cambio(db: Session, usuario: Usuario, ruta_id: str, hoy: date, sentido: str = "ida") -> dict | None:
+    """Change mode (a route the system started, still swappable): what the person would have on `ruta_id` if they chose it today, {km: what
+    it starts with, guardados: the part kept saved}. Read-only, and the same arithmetic as `elegir` + `_abrir` (the auto tramo closes with 0 km
+    and the next one inherits everything walked since its `desde`). None when it does not apply."""
+    viaje = viaje_de(db, usuario)
+    abierto = tramo_abierto(db, viaje) if viaje is not None else None
+    datos = datos_viaje.ruta_de(viaje.pais, ruta_id) if viaje is not None else None
+    if abierto is None or datos is None or not auto_cambiable(abierto, hoy) or (abierto.ruta == ruta_id and sentido_de(abierto) == sentido):
+        return None
+    nuevo = ViajeTramo(viaje_id=viaje.id, ruta=ruta_id, usuario_id=viaje.usuario_id or usuario.id, desde=abierto.desde, previo_km=abierto.previo_km,
+                       descuento_km=_descuento(db, usuario.id, abierto), sentido=sentido, abierto=hoy)   # never added to the session
+    sobra = v.km_tramo(_acts(db, usuario.id, nuevo), nuevo.desde, nuevo.descuento_km)
+    previos = _previos(db, viaje, datos, sentido)
+    usado, guardados = v.tope_sobrante(sobra, datos["km"], previos)
+    return {"km": round(previos + usado, 1), "guardados": round(guardados, 1)}
+
+
 def empezar(db: Session, usuario: Usuario, pais: str, ruta: str, hoy: date) -> Viaje:
     """Empieza el viaje (cuentan las actividades de `hoy` en adelante). ValueError si ya empezó o la ruta no existe."""
     if viaje_de(db, usuario) is not None:

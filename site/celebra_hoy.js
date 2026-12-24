@@ -240,6 +240,10 @@ const CELEBRA_HOY = (() => {
   };
   for (const l of Object.values(LUGARES)) Object.assign(l, { actual: null, pendiente: null, espera: 0 });
   let limpias = false;
+  let abierta = null;   // the place whose card opened first in this page load: only one card opens by itself per load, the others wait
+  /** How many cards wait behind the open one (the card says «N más»); they come on the next page load. */
+  const esperando = () => Object.values(LUGARES).filter((l) => l.pendiente && l !== abierta).length;
+  const contarMas = () => { if (abierta && abierta.actual && abierta.actual.mas) abierta.actual.mas(esperando()); };
 
   /** True while a celebration card is on screen (or about to open) where the person is looking: it says what a bubble would. */
   const hayTarjeta = () => Object.values(LUGARES).some((l) => l.visible() && (!!l.pendiente
@@ -248,13 +252,16 @@ const CELEBRA_HOY = (() => {
   function disparar(l) {
     l.espera = 0;
     if (!l.pendiente || !l.visible()) return;
+    if (abierta && abierta !== l) { contarMas(); return; }
     document.querySelectorAll(".vr-globo").forEach((globo) => globo.remove());   // one notice at a time: the card says the same
     const { contenido: c, anota, opciones: o = {} } = l.pendiente;
     l.pendiente = null;
     const nueva = { ids: Object.keys(c.marcas), mostrada: true, cerrada: false, nodo: null };
     const t = CELEBRA.tarjeta({ titulo: c.titulo, lineas: c.lineas, filas: c.filas, escena: CELEBRA.escena(c.escena, c.datos), liga: c.liga,
-      onFin: o.soloCerrar ? null : anota, onCerrar: () => { nueva.cerrada = true; anota(); } });
+      onFin: anota, onCerrar: () => { nueva.cerrada = true; anota(); } });
     nueva.nodo = t.nodo;
+    nueva.mas = t.mas;
+    abierta = l;
     const vieja = l.actual;
     l.actual = nueva;
     if (vieja && vieja.nodo && vieja.nodo.isConnected && !vieja.cerrada) vieja.nodo.replaceWith(t.nodo);
@@ -262,12 +269,15 @@ const CELEBRA_HOY = (() => {
     const jugar = !o.juega || o.juega();
     if (jugar) vibrarApp("festejo");
     t.abrir({ jugar });
+    if (!jugar) anota();   // it opens already played today: it was seen
+    contarMas();
   }
 
   /** Arma o cancela la espera de cada lugar según se vea. Se llama al pintar, al cambiar de vista y al volver a la app. */
   function revisar() {
     for (const l of Object.values(LUGARES)) {
       if (!l.pendiente) continue;
+      if (abierta && abierta !== l) { contarMas(); continue; }
       if (l.visible()) { if (!l.espera) l.espera = setTimeout(() => disparar(l), ESPERA_MS); }
       else { clearTimeout(l.espera); l.espera = 0; }
     }
@@ -320,7 +330,7 @@ const CELEBRA_HOY = (() => {
   }
 
   let turnoViajes = 0;
-  /** Al pintar Viajes (#viaje): la tarjeta «¡Ganaste!» arriba, cada vez que se abre Viajes hasta que la persona toca ✕ (solo ✕ la da por vista); la animación juega la primera vez de cada día. Espera a que carguen corredor.js y vestuario.js. */
+  /** Al pintar Viajes (#viaje): la tarjeta «¡Ganaste!» arriba: se da por vista al terminar su animación (o al abrir ya jugada hoy) y sigue en esta página hasta la ✕, pero no vuelve en la siguiente carga; la animación juega la primera vez de cada día. Espera a que carguen corredor.js y vestuario.js. */
   function pintarViajes() {
     const l = LUGARES.viajes, turno = ++turnoViajes;
     const llave = llaveDe(), reg = llave ? leer(llave) : undefined;
@@ -330,7 +340,7 @@ const CELEBRA_HOY = (() => {
     const caducadas = Object.fromEntries(primeras.filter(([, primera]) => primera < dia).map(([id]) => [id, 1]));
     const c = contenidoViajes(pasosViajes(u), { ...((reg || {}).viajes || {}), ...caducadas }, llegadas);
     if (c && reg !== undefined) anotarPrimera(llave, c.marcas, dia);
-    const listo = () => preparar(l, c, () => anotarViajes(llave, c.marcas), { soloCerrar: true, juega: () => juegaHoyViajes(llave) });
+    const listo = () => preparar(l, c, () => anotarViajes(llave, c.marcas), { juega: () => juegaHoyViajes(llave) });
     if (!c || typeof CORREDOR !== "undefined" || typeof cargarViajeHoy !== "function") { listo(); return; }
     l.pendiente = null;
     // the stamp is drawn by viaje.js (VIAJE): with an arrival, wait for it too (if it does not load, the row simply has no drawing)

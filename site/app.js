@@ -600,13 +600,14 @@ function cambiarBoton(v, grupo) {
     window.VIAJE_CAMBIAR = Date.now();
     location.hash = destino;
   };
-  return h("button", { type: "button", class: "vr-cambiar boton sec", onclick: alTocar }, T("sitio.viaje.cambiar_viaje"));
+  const texto = T(grupo ? "sitio.viaje.cambiar_grupo" : "sitio.viaje.cambiar_mio");
+  return h("button", { type: "button", class: "vr-cambiar boton sec", onclick: alTocar }, texto);
 }
 
 function tarjetaCamino(v) {
   const grupo = typeof v.grupo === "string", llego = v.estado === "llego", regreso = v.sentido === "regreso", num = (n) => fmt(n, n % 1 ? 1 : 0);
-  // walking: «<ruta> · versión caminata»; the small group card drops the line (it did not fit)
-  const nombre = v.corto ? v.ruta : v.version || v.ruta;
+  // walking: the title keeps only the route name (the long «· versión caminata» got cut); the version goes on a small line below
+  const nombre = v.ruta;
   const tit = v.titular || null;   // Python's headline (old cached data has none: the card keeps today's texts)
   const titulo = tit ? tit.etiqueta : v.corto
     ? T(llego ? "sitio.viaje.hoy_g_llegaron" : regreso ? "sitio.viaje.hoy_regreso_t" : "sitio.viaje.hoy_gc_t", { ruta: nombre })
@@ -625,7 +626,8 @@ function tarjetaCamino(v) {
   const falta = [faltaBase, traeCard ? "" : cuentaHoy, tuParte].filter(Boolean).join(" · ");
   const incluye = v.mi_incluye ? T("sitio.viaje.parte_incluye", { km: fmt(v.mi_incluye, 1) }) : T("sitio.viaje.parte_desde_entrada");
   const notaParte = hayParte ? incluye : "";   // says what «Tu parte» counts
-  const avisos = [autoTxt, traeCard, notaParte].filter(Boolean);   // long sentences: they wrap under the footer instead of being cut
+  const versionTxt = v.version && !v.corto ? T("sitio.viaje.version_caminata") : "";
+  const avisos = [autoTxt, traeCard, notaParte, versionTxt].filter(Boolean);   // long sentences wrap under the footer
   const km = typeof v.km === "number" ? T("sitio.viaje.hoy_km", { km: num(v.km), total: fmt(v.total, 0) }) : "";
   const abrir = grupo ? "sitio.viaje.g_abrir" : "sitio.viaje.hoy_abrir";
   const grande = tit ? titularNodo(tit, "vr-titular") : null;
@@ -636,8 +638,8 @@ function tarjetaCamino(v) {
     grande,
     v.lugares ? h("span", { class: v.monitos === false ? "vr-dib vr-sin" : "vr-dib", "aria-hidden": "true" }) : null,
     h("span", { class: "vr-pie" }, h("span", { class: "vr-falta" }, falta), h("span", { class: "vr-km" }, km)),
-    ...avisos.map((texto) => h("span", { class: "vr-aviso" }, texto)),
-    autoTxt && v.cambio ? cambiarBoton(v, grupo) : null,
+    ...avisos.flatMap((texto) => [h("span", { class: "vr-aviso" }, texto), texto === autoTxt && v.cambio ? cambiarBoton(v, grupo) : null])
+      .filter(Boolean),   // the change button sits right under the notice that mentions it
     renglonPie(v));
   // sin el código (sin red) la tarjeta se queda con sus textos
   if (v.lugares) cargarViajeHoy(hayMascota(v, v.corredores)).then(() => VIAJE_HOY.pintar(el, v, (((ui().primer_inicio || {}).barras) || {}).llave)).catch(() => {});
@@ -822,6 +824,7 @@ function renderHoy(d) {
   if (semIdx === null) semIdx = Math.min(Math.max((d.semana_hoy_idx ?? 0) + semInicial, 0), Math.max(sems.length - 1, 0));
   const invita = conViajes() ? {} : invitaciones();   // con Viajes las invitaciones viven allá; el coach y el build local las ven en Hoy
   $("vista-hoy").replaceChildren(...[
+    bannerPausa(),
     saludoHoy(d),
     lineaPendiente(),
     avisoKeyRechazada(),

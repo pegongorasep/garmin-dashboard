@@ -450,7 +450,7 @@ def test_pasaporte_en_ingles_y_otra_persona_no_ve_mis_sellos(web_ctx):
 def test_empezar_en_holanda_y_ver_rutas_con_pais_en_la_lista_blanca(web_ctx):
     uid, cl = listo(web_ctx)
     d = cl.get("/api/viaje").json()
-    assert d["pais"]["id"] == "yucatan" and [p["id"] for p in d["paises"]] == ["yucatan", "holanda", "camino_primitivo"] and d["previa"] is False
+    assert d["pais"]["id"] == "yucatan" and [p["id"] for p in d["paises"]] == ["yucatan"] and d["previa"] is False   # until the first arrival
     h = cl.get("/api/viaje?pais=holanda").json()   # solo para mirar: no empieza nada
     assert h["pais"] == {"id": "holanda", "nombre": "Países Bajos", "corto": "Holanda", "variante": ""} and h["estado"] == "sin_empezar" and h["previa"] is False
     assert [r["id"] for r in h["rutas"]] == ["keukenhof", "kinderdijk", "amsterdam", "giethoorn", "maastricht"] and h["mapa"]["inicio"]["nombre"] == "La Haya"

@@ -157,12 +157,14 @@ function chatMarcar(S) {
 
 /** Suma mensajes (sin repetir) y devuelve cuántos eran nuevos. Los míos que coinciden con un mensaje en camino lo reemplazan
  *  (`propio`: la respuesta de mi propio envío, que ya quitó el suyo y no debe llevarse otro igual). */
+/** Strictly by time (ties by id): a line written late but dated earlier sits where it happened. */
+const chatPorHora = (a, b) => (a.creado < b.creado ? -1 : a.creado > b.creado ? 1 : a.id - b.id);
 function chatSumar(S, nuevos, { propio = false } = {}) {
   const ya = new Set(S.msgs.map((m) => m.id));
   const de = nuevos.filter((m) => !ya.has(m.id));
   if (!de.length) return 0;
   if (!propio) chatPendienteCoincide(S, de);
-  S.msgs = [...S.msgs, ...de].sort((a, b) => a.id - b.id);
+  S.msgs = [...S.msgs, ...de].sort(chatPorHora);
   S.ultimo = Math.max(S.ultimo, ...S.msgs.map((m) => m.id));
   return de.length;
 }

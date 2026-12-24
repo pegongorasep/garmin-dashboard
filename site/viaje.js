@@ -99,6 +99,8 @@ const VIAJE = (() => {
     // un regreso a medias (abandonado): sus km siguen guardados
     if (x.puede_regreso && x.regreso_km >= 1 && x.regreso_km < x.km)
       return h("em", { class: "v-ins suave" }, T("sitio.viaje.guardado_regreso", { km: Math.floor(x.regreso_km) }));
+    // change mode: Python wrote what the route would start with (and «casi terminada» past half)
+    if (x.llevaria) return h("em", { class: x.llevaria.casi ? "v-ins" : "v-ins suave" }, x.llevaria.texto);
     if (x.hecha) return h("em", { class: "v-ins ok" }, T("sitio.viaje.hecha"));
     if (x.avance_km > 0) return h("em", { class: "v-ins suave" }, T("sitio.viaje.guardado", { km: Math.floor(x.avance_km) }));
     if (x.recomendada) return h("em", { class: "v-ins" }, T("sitio.viaje.recomendada"));
@@ -415,7 +417,7 @@ const VIAJE = (() => {
     caja.querySelectorAll("button").forEach((b) => { b.id = "v-pais-" + b.dataset.id; });
     return caja;
   }
-  /** From the Hoy notice's «Cambiar de viaje» (`window.VIAJE_CAMBIAR` = tap time, valid 15 s): opens the picker at once. */
+  /** From the Hoy notice's «Cambiar mi viaje» (`window.VIAJE_CAMBIAR` = tap time, valid 15 s): opens the picker at once. */
   function abrirCambioPedido(raiz, d) {
     const pedido = window.VIAJE_CAMBIAR;
     window.VIAJE_CAMBIAR = 0;
@@ -426,7 +428,7 @@ const VIAJE = (() => {
   }
   /** «Ver otras rutas» (viaje en camino) y «Volver a mi ruta» (ya mirando): un solo renglón de botón en el mismo lugar, así abrir y
    *  cerrar no cambian la altura. Pide `GET <urlVer>[?pais=<id>]`; Python manda `textos.mirando` solo al mirar. Nada se guarda. */
-  function mirarNodo(d, urlVer, repintar, falla) {
+  function mirarNodo(d, urlVer, repintar, falla, grupo = false) {
     const mirando = !!(d.textos && d.textos.mirando);
     if (!mirando && d.estado !== "en_camino") return null;
     const onTap = async () => {
@@ -437,7 +439,8 @@ const VIAJE = (() => {
         repintar(await resp.json(), "v-mirar");
       } catch (e) { falla(); }
     };
-    const verOtras = d.cambio ? "sitio.viaje.cambiar_viaje" : "sitio.viaje.ver_otras";   // auto-started route: looking IS the change
+    // auto-started route: looking IS the change; the label says whose trip it is (the group's tab or «Tu viaje»)
+    const verOtras = d.cambio ? (grupo ? "sitio.viaje.cambiar_grupo" : "sitio.viaje.cambiar_mio") : "sitio.viaje.ver_otras";
     const label = T(mirando ? "sitio.viaje.volver_ruta" : verOtras);
     const b = DS.boton(label, { id: "v-mirar", variante: "sec", onclick: onTap });
     return h("div", { class: "v-mirar" }, b);
@@ -558,7 +561,10 @@ const VIAJE = (() => {
         quien: quienes().lista[0],
         repetir: (t, q, x, volver) => verEscena(t, x, { quien: q.id.split("/")[2], grupo: !!q.grupo, ...quienes(), volver }),
       }) : null;
-      raiz.replaceChildren(h("div", { class: "v-raiz" }, nivel, libreta || [pais, tarjeta.nodo, mirar]));
+      // changing an auto-started trip: the button goes above the card, where nobody has to scroll past the bars to find it
+      const arriba = d.cambio && mirar && !(d.textos && d.textos.mirando);
+      const cuerpo = () => [pais, arriba ? mirar : null, tarjeta.nodo, arriba ? null : mirar];   // not built for the passport (no card)
+      raiz.replaceChildren(h("div", { class: "v-raiz" }, nivel, libreta || cuerpo()));
       if (tarjeta) tarjeta.montar();
       if (foco) {
         const target = raiz.querySelector("#" + foco);
@@ -749,7 +755,9 @@ const VIAJE = (() => {
       const repintar = (nuevo, f) => pintarGrupo(raiz, nuevo, { ...ops, mensaje: "" }, f);
       const falla = () => { aviso.textContent = T("sitio.viaje.fallo"); };
       const pais = paisNodo(d, urlVer, repintar, falla);
-      raiz.replaceChildren(h("div", { class: "v-raiz" }, nivel, pais, tarjeta.nodo, mirarNodo(d, urlVer, repintar, falla)));
+      const mirar = mirarNodo(d, urlVer, repintar, falla, true);
+      const arriba = d.cambio && mirar && !(d.textos && d.textos.mirando);   // see the personal page
+      raiz.replaceChildren(h("div", { class: "v-raiz" }, nivel, pais, arriba ? mirar : null, tarjeta.nodo, arriba ? null : mirar));
       tarjeta.montar();
       focusId(foco);
       esperarSola(raiz, sola, tarjeta);

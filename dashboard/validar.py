@@ -224,6 +224,10 @@ def problemas(datos: dict) -> list:
         elif not re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(recordatorio["fecha"])) or not re.fullmatch(
                 rf"(/a/\d+)?/actividad/nueva\?tipo=correr&fecha={re.escape(str(recordatorio['fecha']))}", str(recordatorio["url"])):
             out.append("recordatorio_corrida no vale")
+    pausa = (datos.get("ui") or {}).get("pausa")   # banner of an open pause: four texts and the own close route
+    if pausa is not None and not (isinstance(pausa, dict) and set(pausa) == {"titulo", "boton", "confirma", "url"}
+                                  and (pausa["url"] is None or re.fullmatch(r"(/a/\d+)?/plan/evento/[\w-]+/cerrar", str(pausa["url"])))):
+        out.append("ui.pausa no vale")
     farewell = (datos.get("ui") or {}).get("tube_farewell")   # reminder to delete the GitHub copy: fixed shape, own route only
     if farewell is not None and not (isinstance(farewell, dict) and set(farewell) == {"texto", "guia", "luego"}
                                      and isinstance(farewell["guia"], dict) and farewell["guia"].get("url") == "/copia-github"):
