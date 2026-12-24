@@ -1,6 +1,7 @@
 """Arranque de la web: `crear_app()` solo configura (settings, `app.state`, middlewares, errores y el orden de los routers).
 Las rutas viven en cada módulo (`router = APIRouter()`, dependencias en `deps.py`); las pruebas le pasan su propia base y su propio correo."""
 import asyncio
+import re
 from datetime import datetime, timezone
 
 import jwt
@@ -75,6 +76,77 @@ def _de_quien(peticion: Request) -> str | None:
         except jwt.PyJWTError:
             pass
     return peticion.cookies.get(auth.COOKIE_SESION) or peticion.cookies.get(auth.COOKIE_CSRF)
+
+
+BODY_CAP_DEFAULT = 512 * 1024   # forms and small JSON
+_MB = 1024 * 1024
+# (pattern, cap): each route's own limit plus room for the multipart wrapping. The route still checks its exact limit.
+BODY_CAPS = (
+    (re.compile(r"^/api/grupos/\d+/chat$"), 11 * _MB),            # chat photo, 10 MB
+    (re.compile(r"^/perfil$"), 6 * _MB),                           # profile photo, 5 MB
+    (re.compile(r"^(/a/\d+)?/cuerpo/subir$"), 9 * _MB),            # InBody sheet, 8 MB
+    (re.compile(r"^/api/app/(actividades|sueno)$"), 9 * _MB),      # native uploads, 8 MB
+    (re.compile(r"^/api/app/salida$"), 3 * _MB),                   # one outing with its route, 2 MB
+    (re.compile(r"^/api/tubo/"), 11 * _MB),                        # tube upload, 10 MB compressed
+)
+
+
+def body_cap(path: str) -> int:
+    """The most bytes a request to this path may carry."""
+    return next((cap for pattern, cap in BODY_CAPS if pattern.search(path)), BODY_CAP_DEFAULT)
+
+
+class _BodyTooLarge(Exception):
+    pass
+
+
+class _BodyCap:
+    """Refuses a body over the route's cap: by its declared length before reading anything, and by counting when it streams
+    without one. There is a single small instance, so a few huge anonymous bodies held in memory would take it down."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http" or scope["method"] in ("GET", "HEAD", "OPTIONS"):
+            return await self.app(scope, receive, send)
+        cap = body_cap(scope["path"])
+        declared = dict(scope["headers"]).get(b"content-length", b"")
+        if declared.isdigit() and int(declared) > cap:
+            return await self._refuse(send)
+        received = 0
+        started = False
+        over = False
+
+        async def counted_receive():
+            nonlocal received, over
+            message = await receive()
+            if message["type"] == "http.request":
+                received += len(message.get("body", b""))
+                if received > cap:
+                    over = True
+                    raise _BodyTooLarge()
+            return message
+
+        async def watched_send(message):
+            nonlocal started
+            started = started or message["type"] == "http.response.start"
+            await send(message)
+
+        try:
+            await self.app(scope, counted_receive, watched_send)
+        except Exception:   # ours may arrive wrapped in a group by the middlewares inside
+            if not over:
+                raise
+            if not started:
+                await self._refuse(send)
+
+    @staticmethod
+    async def _refuse(send):
+        await send({"type": "http.response.start", "status": 413,
+                    "headers": [(b"content-type", b"text/plain; charset=utf-8"), (b"cache-control", b"no-store"),
+                                (b"connection", b"close")]})
+        await send({"type": "http.response.body", "body": b"Request body too large"})
 
 
 class _UnoALaVez:
@@ -181,7 +253,8 @@ def crear_app(settings: Settings | None = None, motor=None, enviar=None, reloj=N
     app.add_middleware(_UnoALaVez)   # el primero que se agrega queda pegado a las rutas
     app.middleware("http")(_idioma_de_la_peticion)
     app.middleware("http")(_cabeceras)
-    app.add_middleware(_GzipPorRuta)   # el último que se agrega queda por fuera de todos
+    app.add_middleware(_GzipPorRuta)
+    app.add_middleware(_BodyCap)   # el último que se agrega queda por fuera de todos: nada lee un cuerpo antes
 
     # El orden importa: /plan/nuevo antes de /plan/{...}; el sitio (`/{archivo}`) siempre al final.
     for modulo in (entrada, tubo, onboarding, ajustes_web, cuerpo_vistas, fc_perfil, zonas_web, actividad_web, caminata, plan_nuevo, plan_web, coach, oauth, perfil, grupos, feed, chat,
