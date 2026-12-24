@@ -21,7 +21,7 @@ def gradle_env
 end
 
 def version_name
-  "0.1.#{ENV['VERSION_PATCH'] || 0}"
+  "1.1.#{ENV['VERSION_PATCH'] || 0}"
 end
 
 def gradle_build(task, code, name)

@@ -38,9 +38,9 @@ val releaseSigning: Properties? = run {
         ?.let { s -> Properties().also { p -> s.inputStream().use { p.load(it) } } }
 }
 
-// Every Play upload needs a higher versionCode: ./gradlew bundleRelease -PversionCode=2 -PversionName=0.2.0
+// Every Play upload needs a higher versionCode: ./gradlew bundleRelease -PversionCode=2 -PversionName=1.1.1
 val appVersionCode = (project.findProperty("versionCode") as String?)?.toInt() ?: 1
-val appVersionName = (project.findProperty("versionName") as String?) ?: "0.1.0"
+val appVersionName = (project.findProperty("versionName") as String?) ?: "1.1.0"
 
 android {
     namespace = "com.ahilallevas.app"

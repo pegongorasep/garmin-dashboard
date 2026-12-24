@@ -106,7 +106,7 @@ platform :ios do
       api_key: asc_key,
       distribute_only: true,
       app_platform: "ios",
-      app_version: "1.0",
+      app_version: "1.1.0",
       build_number: options[:build].to_s,
       distribute_external: true,
       groups: ["Amigos"],
