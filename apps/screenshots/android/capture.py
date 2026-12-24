@@ -102,6 +102,11 @@ def sign_in(log: Path):
     tap(buttons[0])  # "Enter"
     # First login asks about notifications: decline (the secondary button).
     tap(wait_node(lambda n: n.get("text") in ("Not now", "Ahora no")))
+    # Then, once ever, the app asks «¿Tienes un reloj inteligente?» (only where Health Connect exists): answer «No tengo».
+    try:
+        tap(wait_node(lambda n: n.get("text") in ("No tengo", "I don't have one"), timeout=12))
+    except RuntimeError:
+        pass
     wait_web()
     time.sleep(5)  # let the WebView persist its session cookie
 
@@ -159,6 +164,9 @@ def main():
     log, out = Path(sys.argv[1]), Path(sys.argv[2])
     screens = json.loads((ROOT / "apps/screenshots/ios/screens.json").read_text())
     shell("wm", "size", SIZE)
+    # The store screenshots show the light «Arena» theme: force light for the run and restore the emulator's mode after.
+    night = shell("cmd", "uimode", "night").strip().rsplit(" ", 1)[-1]
+    shell("cmd", "uimode", "night", "no")
     try:
         demo_mode(True)
         shell("pm", "clear", PACKAGE)  # start signed out so the run is repeatable
@@ -188,6 +196,7 @@ def main():
                 print(f"{locale}/{screen['name']}")
     finally:
         demo_mode(False)
+        shell("cmd", "uimode", "night", night if night in ("yes", "no", "auto") else "auto")
         shell("wm", "size", "reset")
         shell("cmd", "locale", "set-app-locales", PACKAGE, "--locales", "en-US")
 

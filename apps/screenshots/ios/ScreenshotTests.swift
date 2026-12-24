@@ -59,6 +59,9 @@ final class ScreenshotTests: XCTestCase {
         codeField.tap()
         codeField.typeText(code)
         app.buttons["entry.enter"].tap()
+        // First sign-in asks «¿Tienes un reloj inteligente?»: answer «No tengo» so the app goes straight to the web.
+        let noWatch = app.buttons["connect.no"]
+        if noWatch.waitForExistence(timeout: 10) { noWatch.tap() }
         XCTAssertTrue(app.webViews.firstMatch.waitForExistence(timeout: 20))
     }
 

@@ -127,9 +127,22 @@ platform :ios do
       ["-destination 'id=#{sim.udid}'"]
     end
     require File.expand_path("../../screenshots/ios/capture", __dir__)
-    StoreScreenshots.capture do |stage, log|
-      sh("cd .. && xcodegen generate")
-      snapshot(output_directory: stage, launch_arguments: ["-AHI_CAPTURE_LOG #{log}"])
+    # The store screenshots show the light «Arena» theme (the app follows the system): force light, restore after.
+    sim = FastlaneCore::DeviceManager.simulators("iOS").select { |d| d.name == "iPhone 17 Pro Max" }
+                                     .max_by { |d| Gem::Version.new(d.os_version) }
+    UI.user_error!("No simulator named iPhone 17 Pro Max") unless sim
+    was_booted = `xcrun simctl list devices booted`.include?(sim.udid)
+    sh("xcrun simctl boot #{sim.udid}") unless was_booted
+    before = `xcrun simctl ui #{sim.udid} appearance`.strip
+    sh("xcrun simctl ui #{sim.udid} appearance #{ENV.fetch("AHI_APPEARANCE", "light")}")
+    begin
+      StoreScreenshots.capture do |stage, log|
+        sh("cd .. && xcodegen generate")
+        snapshot(output_directory: stage, launch_arguments: ["-AHI_CAPTURE_LOG #{log}"])
+      end
+    ensure
+      sh("xcrun simctl ui #{sim.udid} appearance #{before}") if %w[light dark].include?(before)
+      sh("xcrun simctl shutdown #{sim.udid}") unless was_booted
     end
     UI.success("Screenshots: #{StoreScreenshots::OUTPUT}/screenshots.html")
   end
