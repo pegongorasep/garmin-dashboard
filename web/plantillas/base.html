@@ -9,7 +9,8 @@
 <title>{% block titulo %}{{ t("base.titulo") }}{% endblock %}</title>
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<meta name="theme-color" content="#111a24">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#f5f0e6">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#111a24">
 <link rel="stylesheet" href="{{ '/tokens.css'|est }}">
 <link rel="stylesheet" href="{{ '/componentes.css'|est }}">
 {% block estilos %}{% endblock %}

@@ -107,6 +107,7 @@ function cambiarTema(ev) {
     document.documentElement.setAttribute("data-theme", nuevo);
     document.querySelector('meta[name="color-scheme"]').setAttribute("content", nuevo);
     try { localStorage.setItem("tema", nuevo); } catch (e) { /* sin almacenamiento: vale solo esta visita */ }
+    ponerColorBarra();
     avisarTemaApp(nuevo);   // the native app follows the theme
     pintarEncabezado();
   };

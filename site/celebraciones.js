@@ -69,7 +69,7 @@ const CELEBRA = (() => {
   };
 
   const azar = (i) => { const s = Math.sin(i * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
-  const COLORES = ["var(--accent)", "var(--oro)", "var(--liston)", "var(--serie-1)", "var(--morado)"];
+  const COLORES = ["var(--accent)", "var(--festejo)", "var(--liston)", "var(--serie-1)", "var(--morado)"];
   /** Confeti: 24 papelitos salen de (x, piso - 60) y el resto de las esquinas; caen y se quedan en el piso. */
   const confeti = (svg, x, piso) => {
     const papeles = Array.from({ length: 70 }, (_, i) => {
@@ -87,7 +87,7 @@ const CELEBRA = (() => {
     });
   };
   const chispas = (svg, x, y) => {
-    const rayos = Array.from({ length: 9 }, (_, i) => el("path", { stroke: i % 2 ? "var(--oro)" : "var(--accent)", "stroke-width": 3, "stroke-linecap": "round", opacity: 0 }, svg));
+    const rayos = Array.from({ length: 9 }, (_, i) => el("path", { stroke: i % 2 ? "var(--festejo)" : "var(--accent)", "stroke-width": 3, "stroke-linecap": "round", opacity: 0 }, svg));
     return (ms) => rayos.forEach((r, i) => {
       const k = entre(ms / 600), a = Math.PI * (.05 + i * .1125), d = 24 + 22 * k, l = 9 * (1 - k);
       poner(r, { d: `M${x - d * Math.cos(a)} ${y - d * Math.sin(a)}l${-l * Math.cos(a)} ${-l * Math.sin(a)}`, opacity: k > 0 && k < 1 ? 1 : 0 });
@@ -179,7 +179,7 @@ const CELEBRA = (() => {
       el("rect", { x, y: -h / 2, width: w, height: h, rx: 3, fill: c }, barra);
     }
     const fiesta = confeti(svg, 170, 138);
-    const estrella = el("path", { d: "M0-22L6.5-7 22-6 10 5 13.500 20 0 12-13.500 20-10 5-22-6-6.500-7Z", fill: "var(--oro)" }, svg);
+    const estrella = el("path", { d: "M0-22L6.5-7 22-6 10 5 13.500 20 0 12-13.500 20-10 5-22-6-6.500-7Z", fill: "var(--festejo)" }, svg);
     const pinta = (ms) => {
       const sube = suave(tramo(ms, 500, 1100)), tiembla = ms > 1000 && ms < 1900 ? Math.sin(ms / 22) * 2.2 * (1 - sube * .6) : 0;
       const y = 112 - 108 * sube + tiembla;
@@ -197,7 +197,7 @@ const CELEBRA = (() => {
     const svg = lienzo("0 0 340 142", 128);
     el("rect", { x: 163, y: 0, width: 14, height: 7, rx: 2, fill: "var(--accent)" }, svg);
     el("circle", { cx: 170, cy: 42, r: 34, fill: "none", stroke: "var(--accent)", "stroke-width": 5 }, svg);
-    const punto = el("circle", { r: 4.5, fill: "var(--oro)" }, svg), hora = texto(svg, "", { x: 170, y: 49, "font-size": 19 });
+    const punto = el("circle", { r: 4.5, fill: "var(--festejo)" }, svg), hora = texto(svg, "", { x: 170, y: 49, "font-size": 19 });
     const anterior = texto(svg, reloj(antes), { x: 268, y: 48, "font-size": 17, fill: "var(--muted)", "text-decoration": "line-through" });
     const menos = el("g", {}, svg);
     el("rect", { x: -32, y: -15, width: 64, height: 30, rx: 15, fill: "var(--accent)" }, menos);
@@ -219,7 +219,7 @@ const CELEBRA = (() => {
   const escenaCarrera = () => {
     const svg = lienzo("0 0 340 138", 124), corre = monito(svg), medalla = el("g", {}, svg);
     el("path", { d: "M170 75L176 90L182 76", fill: "none", stroke: "var(--liston)", "stroke-width": 4, "stroke-linejoin": "round" }, medalla);
-    el("circle", { cx: 176, cy: 96, r: 9, fill: "var(--oro)" }, medalla);
+    el("circle", { cx: 176, cy: 96, r: 9, fill: "var(--festejo)" }, medalla);
     el("circle", { cx: 176, cy: 96, r: 4.5, fill: "none", stroke: "var(--surface)", "stroke-width": 1.5 }, medalla);
     const destello = chispas(svg, 176, 66), fiesta = confeti(svg, 170, 124);
     const pinta = (ms) => {
@@ -240,8 +240,8 @@ const CELEBRA = (() => {
       texto(svg, n, { x: x + 33, y: (y + 174) / 2 + 6, "font-size": 16, fill: n === "1" ? "var(--on-accent)" : "var(--muted)" });
     }
     const fiesta = confeti(svg, 170, 174), corre = monito(svg), copa = el("g", {}, svg);
-    el("path", { d: "M-14-16H14V-6Q14 6 0 8Q-14 6-14-6Z", fill: "var(--oro)" }, copa);
-    el("path", { d: "M-14-12h-7q0 12 10 12M14-12h7q0 12-10 12M0 8v8M-9 18h18", fill: "none", stroke: "var(--oro)", "stroke-width": 3.5, "stroke-linecap": "round" }, copa);
+    el("path", { d: "M-14-16H14V-6Q14 6 0 8Q-14 6-14-6Z", fill: "var(--festejo)" }, copa);
+    el("path", { d: "M-14-12h-7q0 12 10 12M14-12h7q0 12-10 12M0 8v8M-9 18h18", fill: "none", stroke: "var(--festejo)", "stroke-width": 3.5, "stroke-linecap": "round" }, copa);
     const pinta = (ms) => {
       const t = tramo(ms, 200, 900), j = tramo(ms, 1100, 650), y = brinco(ms - 2600, 500, 12);
       const x = j ? 40 + 130 * j : -24 + 64 * t, suelo = 174 - 48 * j - 55 * Math.sin(Math.PI * j);

@@ -34,6 +34,9 @@
   --accent: #52cfc2;
   --on-accent: #111a24;
   --accent-bg: rgba(82, 207, 194, 0.18);
+  --festejo: #f7b538;
+  --on-festejo: #111a24;
+  --festejo-bg: #3a2f14;
   --seleccion: rgba(180, 200, 230, 0.20);
   --pasar: rgba(180, 200, 230, 0.10);
   --focus: #52cfc2;
@@ -272,18 +275,20 @@
 @media (prefers-color-scheme: light) {
   :root:not([data-theme="dark"]) {
     color-scheme: light;
-    --page: #eef3f7;
-    --surface: #ffffff;
-    --ink: #1d2a3a;
-    --ink-2: #44546a;
-    --muted: #5e6e80;
-    --grid: #d8e1ea;
-    --ring: rgba(29, 42, 58, 0.07);
+    --page: #f5f0e6;
+    --surface: #fffdf9;
+    --ink: #23262b;
+    --ink-2: #54504a;
+    --muted: #6b655c;
+    --grid: #e4dccd;
+    --ring: rgba(60, 45, 20, 0.10);
     --accent: #177e75;
     --on-accent: #ffffff;
     --accent-bg: rgba(23, 126, 117, 0.12);
-    --seleccion: rgba(29, 42, 58, 0.12);
-    --pasar: rgba(29, 42, 58, 0.06);
+    --on-festejo: #23262b;
+    --festejo-bg: #fdf0cf;
+    --seleccion: rgba(60, 45, 20, 0.12);
+    --pasar: rgba(60, 45, 20, 0.06);
     --focus: #177e75;
     --z1: #2a78d6;
     --z2: #1baf7a;
@@ -302,8 +307,8 @@
     --morado: #7a3fc4;
     --oro: #d9780f;
     --liston: #c42f34;
-    --axis: #b4c1ce;
-    --sin-dato: #e6ecf2;
+    --axis: #cfc6b3;
+    --sin-dato: #f2eee6;
     --cat-1: #2a78d6;
     --cat-2: #1baf7a;
     --cat-3: #6250d6;
@@ -358,18 +363,20 @@
 }
 :root[data-theme="light"] {
   color-scheme: light;
-  --page: #eef3f7;
-  --surface: #ffffff;
-  --ink: #1d2a3a;
-  --ink-2: #44546a;
-  --muted: #5e6e80;
-  --grid: #d8e1ea;
-  --ring: rgba(29, 42, 58, 0.07);
+  --page: #f5f0e6;
+  --surface: #fffdf9;
+  --ink: #23262b;
+  --ink-2: #54504a;
+  --muted: #6b655c;
+  --grid: #e4dccd;
+  --ring: rgba(60, 45, 20, 0.10);
   --accent: #177e75;
   --on-accent: #ffffff;
   --accent-bg: rgba(23, 126, 117, 0.12);
-  --seleccion: rgba(29, 42, 58, 0.12);
-  --pasar: rgba(29, 42, 58, 0.06);
+  --on-festejo: #23262b;
+  --festejo-bg: #fdf0cf;
+  --seleccion: rgba(60, 45, 20, 0.12);
+  --pasar: rgba(60, 45, 20, 0.06);
   --focus: #177e75;
   --z1: #2a78d6;
   --z2: #1baf7a;
@@ -388,8 +395,8 @@
   --morado: #7a3fc4;
   --oro: #d9780f;
   --liston: #c42f34;
-  --axis: #b4c1ce;
-  --sin-dato: #e6ecf2;
+  --axis: #cfc6b3;
+  --sin-dato: #f2eee6;
   --cat-1: #2a78d6;
   --cat-2: #1baf7a;
   --cat-3: #6250d6;

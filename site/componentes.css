@@ -269,6 +269,7 @@ body.cargando-app > :not(#carga):not(dialog) * { visibility: hidden !important; 
 .opcion:has(input:disabled) { color: var(--muted); cursor: not-allowed; }
 
 /* Chip: mayúsculas cortas */
+.chip.festejo { background: var(--festejo); color: var(--on-festejo); }   /* only to celebrate or mark today; never on buttons */
 .chip.suave { background: var(--accent-bg); color: var(--ink); }
 .chip.neutro { background: var(--grid); color: var(--ink-2); }
 .chip.borde { background: transparent; color: var(--ink-2); box-shadow: inset 0 0 0 1px var(--axis); }

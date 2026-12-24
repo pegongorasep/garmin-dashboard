@@ -7,6 +7,7 @@ function ponerTema(t) {
   document.documentElement.setAttribute("data-theme", t);
   document.querySelector('meta[name="color-scheme"]').setAttribute("content", t);
   try { localStorage.setItem("tema", t); } catch (e) { /* sin almacenamiento: vale solo esta visita */ }
+  ponerColorBarra();
   pintarTop();
 }
 function pintarTop() {
@@ -196,9 +197,9 @@ def("Controles", "Casilla y opción", "DS.opciones()", "Casillas, opciones de ra
     { texto: "Natación", nota: "Ya elegiste 4.", deshabilitado: true }] }),
   DS.opciones({ titulo: "Sensor de pulso", tipo: "radio", nombre: "sensor", items: [{ texto: "Banda de pecho", marcado: true }, { texto: "Muñeca" }] }));
 def("Controles", "Chip", "DS.chip()", "Mayúsculas cortas: HOY, NUEVO, EN TU PLAN y neutras.",
-  h("p", {}, DS.chip("HOY"), " ", DS.chip("EN TU PLAN", "suave"), " ", DS.chip("NUEVO", "suave")),
+  h("p", {}, DS.chip("HOY", "festejo"), " ", DS.chip("EN TU PLAN", "suave"), " ", DS.chip("NUEVO", "suave")),
   h("p", {}, DS.chip("CARRERA", "neutro"), " ", DS.chip("OPCIONAL", "neutro"), " ", DS.chip("SUAVE", "borde")),
-  h("p", { class: "b-t" }, DS.chip("HOY"), "Z2 #2 · 30 min"));
+  h("p", { class: "b-t" }, DS.chip("HOY", "festejo"), "Z2 #2 · 30 min"));
 def("Controles", "Copiar", "DS.copiar()", "Texto que se copia con un toque, antes y después.",
   DS.copiar({ etiqueta: "Tu código para vincular el repo", texto: "AHI-7K2Q-94MD" }),
   DS.copiar({ texto: "https://ahilallevas.com/invitacion/9f3c2a1e8b7d4c6f", copiado: true }));
@@ -240,7 +241,7 @@ def("Navegación", "Desplegable", "DS.desplegable()", "Abrir más detalle: fila 
   DS.tarjeta({ titulo: "Semanas del plan" },
     DS.desplegable({ titulo: "Semana 7", sub: "24 nov – 30 nov", abierto: true }, h("p", { class: "mu" }, "Z2 #1 · 30 min · Z2 #2 · 30 min · Larga · 45 min")),
     DS.desplegable({ titulo: "Semana 8", sub: "1 dic – 7 dic" }, h("p", { class: "mu" }, "…"))),
-  DS.tarjeta({}, h("p", { class: "b-t" }, DS.chip("HOY"), "Z2 #2 · 30 min"),
+  DS.tarjeta({}, h("p", { class: "b-t" }, DS.chip("HOY", "festejo"), "Z2 #2 · 30 min"),
     DS.desplegable({ titulo: "Ver pasos", liga: true }, h("p", { class: "mu" }, "5 min calentar · 20 min Z2 138–150 lpm · 5 min enfriar"))));
 
 def("Controles", "Botón que despliega acciones", "DS.botonDespliega()", "Un solo botón con varias acciones debajo (Plan: «Cambiar algo»). Lleva aria-expanded; Esc cierra y regresa al botón. Desplegar sí cambia la altura.",

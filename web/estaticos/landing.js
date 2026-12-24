@@ -28,6 +28,7 @@
         document.documentElement.setAttribute("data-theme", t);
         document.querySelector('meta[name="color-scheme"]').setAttribute("content", t);
         try { localStorage.setItem("tema", t); } catch (e) { /* no storage: only this visit */ }
+        ponerColorBarra();
         pinta();
       } }));
     };

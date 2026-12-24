@@ -40,3 +40,51 @@ def test_pie_idioma_es_selector():
     h = pie_sitio("en", "tok", "/x")
     assert '<select id="pie-idioma-sel" name="idioma">' in h and '<option value="en" lang="en" selected>' in h
     assert "<noscript>" in h and 'name="siguiente" value="/x"' in h and "aria-current" not in h
+
+
+def _luminance(hex_color: str) -> float:
+    channels = [int(hex_color[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+    lin = [c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4 for c in channels]
+    return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2]
+
+
+def _contrast(a: str, b: str) -> float:
+    hi, lo = sorted((_luminance(a), _luminance(b)), reverse=True)
+    return (hi + 0.05) / (lo + 0.05)
+
+
+def test_tema_claro_arena_y_festejo():
+    t = json.loads((ROOT / "diseno/tokens.json").read_text())
+    light, dark = tokens.variables(t, "claro"), tokens.variables(t, "oscuro")
+    assert (light["page"], light["surface"], light["ink"]) == ("#f5f0e6", "#fffdf9", "#23262b")
+    assert dark["page"] == "#111a24" and dark["surface"] == "#1a2532"          # the dark theme does not change
+    assert _contrast(light["muted"], light["page"]) >= 4.5 and _contrast(light["muted"], light["surface"]) >= 4.5
+    assert light["ring"] == "rgba(60, 45, 20, 0.10)"
+    assert (light["festejo"], dark["festejo"]) == ("#f7b538", "#f7b538")
+    assert (light["on-festejo"], dark["on-festejo"]) == ("#23262b", "#111a24")
+    assert (light["festejo-bg"], dark["festejo-bg"]) == ("#fdf0cf", "#3a2f14")
+    for theme in (light, dark):
+        assert _contrast(theme["on-festejo"], theme["festejo"]) >= 4.5
+
+
+def test_tema_js_sigue_al_sistema_sin_nada_guardado():
+    import json as _json
+    import subprocess
+    assert (ROOT / "site/tema.js").read_text() == (ROOT / "web/estaticos/tema.js").read_text()
+    script = r"""
+const fs = require("fs");
+function run(saved, search, systemLight) {
+  const attrs = {}; const meta = { v: "dark light", setAttribute(k, v) { this.v = v; }, };
+  global.location = { search };
+  global.localStorage = { getItem: () => saved };
+  global.window = { matchMedia: () => ({ matches: systemLight }) };
+  global.document = { documentElement: { setAttribute(k, v) { attrs[k] = v; } },
+    querySelector: () => meta, querySelectorAll: () => [], addEventListener() {} };
+  new Function(fs.readFileSync(process.argv[1], "utf8"))();
+  return attrs["data-theme"];
+}
+console.log(JSON.stringify([run(null, "", true), run(null, "", false), run("dark", "", true), run("light", "", false),
+  run("dark", "?tema=claro", false), run(null, "?tema=oscuro", true)]));
+"""
+    out = subprocess.run(["node", "-e", script, str(ROOT / "site/tema.js")], capture_output=True, text=True, check=True).stdout
+    assert _json.loads(out) == ["light", "dark", "dark", "light", "light", "dark"]

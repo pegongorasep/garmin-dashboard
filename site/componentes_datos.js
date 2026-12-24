@@ -229,7 +229,7 @@
     const hasSubtitle = sub || minutos != null;
     return h("details", { class: `fila-ses${hoy ? " hoy" : ""}`, open: !!abierta, id },
       h("summary", {},
-        h("span", { class: "fs-n" }, hoy ? chip(T("sitio.ds.hoy")) : null, nombre, hasSubtitle ? " " : null,
+        h("span", { class: "fs-n" }, hoy ? chip(T("sitio.ds.hoy"), "festejo") : null, nombre, hasSubtitle ? " " : null,
           hasSubtitle ? h("small", {}, `· ${sub || T("sitio.min_n", { n: minutos })}`) : null),
         est ? h("span", { class: "estado" }, insignia(est.clase, est.simbolo), est.texto) : null,
         sil ? h("span", { class: "fs-sil" }, titulo ? h("span", { class: "titulo-sil" }, titulo) : null, sil) : null),
