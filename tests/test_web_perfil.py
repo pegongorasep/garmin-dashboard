@@ -181,3 +181,12 @@ def test_la_foto_guardada_es_ligera(web_ctx):
     assert enviar(cl, foto=buf.getvalue()).status_code == 303
     with web_ctx.sesiones() as db:
         assert len(db.get(FotoPerfil, uid).contenido) < 40_000
+
+
+def test_el_detalle_de_privacidad_empieza_diciendo_que_sin_reloj_no_se_guarda_eso(web_ctx):
+    """Day 9: someone without a watch read «HRV», «datos sensibles» and «una IA» and almost left. The legal text stays; one plain sentence goes first."""
+    uid, cl = usuario_sin_nombre(web_ctx)
+    html = cl.get("/perfil").text
+    frase = "no guardamos HRV, sueño ni composición corporal medidos por ellos"
+    assert frase in html
+    assert html.index(frase) < html.index("Guardamos tus actividades y lo que anotes")
