@@ -194,3 +194,19 @@ def test_passport_counts_destinations_whichever_version_and_does_not_list_them_a
     pendientes = [s["ruta"] for s in hoja["sellos"] if s["estado"] == "candado"]
     assert "progreso" not in pendientes and "izamal" not in pendientes and "chichen" in pendientes
     assert d["pasaporte"]["texto_total"] == "2 sellos"
+
+
+def test_default_version_follows_what_the_person_does(web_ctx):
+    """Simulation: three walkers ended on the running version by accident. The preselected version comes from the last 8 weeks."""
+    uid, cl = listo(web_ctx)
+    d = cl.get("/api/viaje").json()
+    assert d["version"] == "correr" and d["puede_version"] is True   # no activity at all: running, as before
+    for i, dia in enumerate(("2026-11-10", "2026-11-12", "2026-11-14")):
+        garmin(web_ctx, uid, f"w{i}", dia, 3.0, tipo="walking")
+    garmin(web_ctx, uid, "r0", "2026-11-16", 5.0)
+    d = cl.get("/api/viaje").json()
+    assert d["version"] == "caminar" and all(x["id"].endswith(SUF) for x in d["rutas"])   # 3 walks of 4 activities
+    for i, dia in enumerate(("2026-11-17", "2026-11-18", "2026-11-19")):
+        garmin(web_ctx, uid, f"r{i + 1}", dia, 5.0)
+    assert cl.get("/api/viaje").json()["version"] == "correr"   # 4 runs against 3 walks
+    assert cl.get("/api/viaje?pais=holanda").json()["version"] == "correr"

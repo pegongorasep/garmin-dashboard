@@ -1,6 +1,6 @@
 """Tu viaje: los km de una persona, por SQL, desde una fecha. Solo correr y caminar (de Garmin o a mano); nunca los pasos del día.
 Devuelve únicamente (fecha, km): nunca ids, nombres de actividades ni GPS. No calcula el `data.json` de nadie."""
-from datetime import date
+from datetime import date, timedelta
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -57,3 +57,15 @@ def de_persona(db: Session, usuario_id: int, desde: date) -> list[tuple[date, fl
     para no contar dos veces una corrida que se anotó a mano y luego llegó de Garmin, una a mano se descarta si hay una de Garmin
     el mismo día, de la misma clase (correr/caminar) y con distancia parecida (±5 %)."""
     return de_personas(db, [usuario_id], desde)[usuario_id]
+
+
+SEMANAS_VERSION = 8   # how far back `version_sugerida` looks
+
+
+def version_sugerida(db: Session, usuario_id: int, hoy: date) -> str:
+    """The version a new trip is preselected in: «caminar» if, in the last 8 weeks, most of the person's runs and walks are walks or they have
+    walks and no runs; «correr» otherwise (also with no activity at all). Only counts, never anything about the activities."""
+    actividades = con_clase(db, [usuario_id], hoy - timedelta(weeks=SEMANAS_VERSION))[usuario_id]
+    caminatas = sum(1 for _, clase, _ in actividades if clase == "caminar")
+    corridas = len(actividades) - caminatas
+    return "caminar" if caminatas and (corridas == 0 or caminatas > corridas) else "correr"

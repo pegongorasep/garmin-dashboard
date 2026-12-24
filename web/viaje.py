@@ -493,7 +493,8 @@ def armar(db: Session, request: Request, usuario: Usuario, pais_id: str | None =
     pais_id = pedido if pedido and viaje is None else viaje_real.pais if viaje_real is not None else datos_viaje.PAISES[0]
     pais = datos_viaje.cargar(pais_id, idioma)
     ultima, sentido = viaje_estado.ultima_ruta(db, viaje) if viaje is not None else (None, "ida")
-    version = version_de(viaje_real.ruta if mirando else (viaje.ruta or ultima) if viaje is not None else None)   # the rows are the trip's version
+    # the rows are the trip's version; with no trip in course (new, abandoned, or looking at another country) the one the person's history suggests
+    version = version_de(viaje_real.ruta if mirando else (viaje.ruta or ultima)) if (mirando or viaje is not None) else viaje_km.version_sugerida(db, usuario.id, hoy)
     rutas = pais["rutas_caminata" if version == "caminar" else "rutas"]
     actividades = viaje_km.de_persona(db, usuario.id, hoy - timedelta(days=27))
     ritmo, ritmo_texto = v.ritmo_semanal(actividades, hoy), v.ritmo_para_texto([actividades], hoy)
