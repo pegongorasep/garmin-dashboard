@@ -800,7 +800,9 @@ def armar(db: Session, request: Request, usuario, grupo: Grupo, admin: bool, pai
                         abre_de=lambda r: puede_regreso(pais_id, r, idas_hechas), escenas_en=empezadas, de_regreso=de_regreso, g=True,
                         extra=personas_de)
     return {**respuesta_viaje(pais_id=pais_id, pais=pais, idioma=idioma, estado=estado, previa=previa, ruta=ruta, rv=rv, av=av, sentido=sentido,
-                              textos=textos, filas=filas, hoy=hoy, version=version),
+                              textos=textos, filas=filas, hoy=hoy, version=version,
+                              ya_llego=db.scalar(select(Sello.id).where(Sello.usuario_id == usuario.id).limit(1)) is not None
+                              or bool(_idas_selladas(db, grupo.id))),
             **({"cambio": True} if cambio else {}), "es_admin": es_admin, "puede_elegir": admin, "personas": personas, "otros": otros, "pasaporte": _pasaporte_de(db, request, usuario, hoy)}
 
 

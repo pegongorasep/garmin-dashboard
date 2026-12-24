@@ -102,3 +102,11 @@ def test_the_action_sits_on_the_tapped_row_and_the_row_keeps_its_height():
     assert 'fila.parentNode.append(boton)' in js and "x.mejora_de || x.sustituye" in js
     assert re.search(r"\.mm-aqui\s*\{[^}]*position:\s*absolute", css)
     assert re.search(r"\.mm-par\.con-accion \.mm-estado\s*\{\s*visibility:\s*hidden", css)
+
+
+def test_walking_card_title_keeps_only_the_route_name_and_the_version_goes_on_a_small_line():
+    """Simulation 3: the title «<ruta> · versión camina…» was cut on the Hoy card; the version is now a small line under the card."""
+    app = (SITE / "app.js").read_text(encoding="utf-8")
+    trozo = app[app.index("function tarjetaCamino(v"):app.index("const clase = tit ?")]
+    assert "const nombre = v.ruta;" in trozo and "v.version ||" not in trozo
+    assert 'T("sitio.viaje.version_caminata")' in trozo and "versionTxt" in trozo.split("const avisos")[1]

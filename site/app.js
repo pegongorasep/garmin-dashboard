@@ -603,8 +603,8 @@ function cambiarBoton(v, grupo) {
 
 function tarjetaCamino(v) {
   const grupo = typeof v.grupo === "string", llego = v.estado === "llego", regreso = v.sentido === "regreso", num = (n) => fmt(n, n % 1 ? 1 : 0);
-  // walking: «<ruta> · versión caminata»; the small group card drops the line (it did not fit)
-  const nombre = v.corto ? v.ruta : v.version || v.ruta;
+  // walking: the title keeps only the route name (the long «· versión caminata» got cut); the version goes on a small line below
+  const nombre = v.ruta;
   const tit = v.titular || null;   // Python's headline (old cached data has none: the card keeps today's texts)
   const titulo = tit ? tit.etiqueta : v.corto
     ? T(llego ? "sitio.viaje.hoy_g_llegaron" : regreso ? "sitio.viaje.hoy_regreso_t" : "sitio.viaje.hoy_gc_t", { ruta: nombre })
@@ -623,7 +623,8 @@ function tarjetaCamino(v) {
   const falta = [faltaBase, traeCard ? "" : cuentaHoy, tuParte].filter(Boolean).join(" · ");
   const incluye = v.mi_incluye ? T("sitio.viaje.parte_incluye", { km: fmt(v.mi_incluye, 1) }) : T("sitio.viaje.parte_desde_entrada");
   const notaParte = hayParte ? incluye : "";   // says what «Tu parte» counts
-  const avisos = [autoTxt, traeCard, notaParte].filter(Boolean);   // long sentences: they wrap under the footer instead of being cut
+  const versionTxt = v.version && !v.corto ? T("sitio.viaje.version_caminata") : "";
+  const avisos = [autoTxt, traeCard, notaParte, versionTxt].filter(Boolean);   // long sentences wrap under the footer
   const km = typeof v.km === "number" ? T("sitio.viaje.hoy_km", { km: num(v.km), total: fmt(v.total, 0) }) : "";
   const abrir = grupo ? "sitio.viaje.g_abrir" : "sitio.viaje.hoy_abrir";
   const grande = tit ? titularNodo(tit, "vr-titular") : null;

@@ -386,3 +386,14 @@ def test_personal_change_mode_rows_say_what_each_route_would_start_with(web_ctx)
     post(cl, elegida["id"])
     km, guardados, _ = _km_en_ruta(web_ctx, uid)
     assert abs(km - promesa["km"]) < 0.06 and abs(guardados - promesa["guardados"]) < 0.06
+
+
+def test_other_countries_wait_for_the_first_arrival(web_ctx):
+    """Simulation 3: Holanda and the Camino were offered to someone who had not finished a first route. They show after the first arrival."""
+    uid, cl = listo(web_ctx)
+    assert [p["id"] for p in cl.get("/api/viaje").json()["paises"]] == ["yucatan"]
+    post(cl, "progreso" + SUF)
+    assert [p["id"] for p in cl.get("/api/viaje").json()["paises"]] == ["yucatan"]   # on the way is not arrived
+    garmin(web_ctx, uid, "a", "2026-11-26", datos_viaje.ruta_de("yucatan", "progreso" + SUF)["km"] + 1, "walking")
+    assert cl.get("/api/viaje").json()["estado"] == "llego"
+    assert [p["id"] for p in cl.get("/api/viaje").json()["paises"]] == ["yucatan", "holanda", "camino_primitivo"]
