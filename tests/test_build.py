@@ -1305,3 +1305,15 @@ def test_calidad_no_hecha_explica_por_que_y_la_carrera_no_es_extra():
     assert cal["estado"] == "no_hecha" and cal["nota"] == "Tus corridas fueron suaves; la de calidad pide tramos rápidos"
     dia = next(d for d in s["dias"] if d["fecha"] == "2026-11-01")
     assert dia["corrida"]["sesion_nombre"] != "Extra" and dia["corrida"]["carrera"] is True
+
+
+def test_semana_muy_sobre_el_plan_avisa_con_calma():
+    plan = build.load(ROOT / "plan" / "plan.example.json")   # semana 1: 80 min
+    ini = date(2026, 10, 26)
+    data = fixture()
+    data["activities"] = [_act(911, "2026-10-26", "running", 60), _act(912, "2026-10-28", "running", 40),
+                          _act(913, "2026-10-30", "running", 40)]
+    s = build.build_semana(ini, date(2026, 11, 3), data, CONFIG_FIXTURE, plan)
+    assert s["plan"]["min_pct"] == 175 and "bastante más de lo planeado (175 %)" in s["plan"]["aviso_carga"]
+    data["activities"] = data["activities"][:2]
+    assert "aviso_carga" not in build.build_semana(ini, date(2026, 11, 3), data, CONFIG_FIXTURE, plan)["plan"]   # 100 / 80 = 125 %

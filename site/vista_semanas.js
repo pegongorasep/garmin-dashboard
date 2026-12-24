@@ -72,6 +72,7 @@ function tarjetaEstaSemana(d, s, accion) {
   const p = s.plan;
   if (p) {
     if (p.faltan) c.append(h("p", { class: "nota" }, p.faltan));
+    if (p.aviso_carga) c.append(h("p", { class: "nota" }, p.aviso_carga));
     if (s.estado === "futura") c.append(h("p", { class: "nota" }, T("sitio.plan.futura", { t: p.total, m: fmt(p.plan_min, 0) })));
     else c.append(anilloSemanaPlan(s));
   }

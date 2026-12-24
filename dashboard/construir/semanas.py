@@ -264,6 +264,14 @@ def build_semanas_libres(hoy: date, data: dict, config: dict) -> list:
             for k in range(atras, 0, -1)] + [actual]
 
 
+def _aviso_sobre_plan(minutos, plan_min, config: dict) -> dict:
+    """{aviso_carga} cuando los minutos pasan del plan por `plan_carga_alta` (130 % por defecto): tono tranquilo, sin alarma."""
+    pct = semanal.pct(minutos, plan_min)
+    if pct is None or pct < config.get("plan_carga_alta", 1.3) * 100:
+        return {}
+    return {"aviso_carga": tt("motor.aviso.sobre_plan", pct=round(pct))}
+
+
 def build_semana(ini: date, hoy: date, data: dict, config: dict, plan: dict) -> dict:
     """Una semana calendario (lun–dom) de la vista Hoy: stats de todas las corridas, calendario, sesiones y extras."""
     fin = ini + timedelta(days=6)
@@ -300,6 +308,7 @@ def build_semana(ini: date, hoy: date, data: dict, config: dict, plan: dict) -> 
             "plan": {"total": c["total"], "hechas": c["hechas"], "incompletas": c["incompletas"], "pct": semanal.pct(c["hechas"], c["total"]),
                      "plan_min": semanal.minutos_plan(semana),
                      "min_pct": semanal.pct(stats_s["minutos"], semanal.minutos_plan(semana)),
+                     **_aviso_sobre_plan(stats_s["minutos"], semanal.minutos_plan(semana), config),
                      **({"faltan": mt_semana.faltan_texto(sesiones)} if not pasada and ini <= hoy and mt_semana.faltan_texto(sesiones) else {})} if semana else None,
             "anterior": {k: previas[k] for k in ("minutos", "km", "min_trote")},
             "dias": dias, "sesiones": sesiones, "extras": extras,
@@ -320,6 +329,7 @@ def resumen_semana_pasada(hoy: date, data: dict, config: dict, plan: dict, seman
     return {"inicio": s["inicio"], "fin": s["fin"], "n": s["n"],
             "sesiones_hechas": plan_s["hechas"] if plan_s else None, "sesiones_total": plan_s["total"] if plan_s else None,
             "pct": min(100, plan_s["pct"]) if plan_s and plan_s["pct"] is not None else None,
+            "aviso_carga": (plan_s or {}).get("aviso_carga"),
             "stats": s["stats"], "intensidad": s["intensidad"],
             "sugerencia": mt_semana.sugerencia_semana(plan_s["hechas"] if plan_s else 0, plan_s["total"] if plan_s else None,
                                               rojos, carga, previa, config)}
