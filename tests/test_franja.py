@@ -300,3 +300,32 @@ setTimeout(() => {{
     assert out["e_on"] and not out["e_barra"] and out["e_boton"], out
     assert out["e_5s"] and not out["e_11s"], out
     assert out["h_20s"] and not out["h_barra"] and not out["viejo"], out
+
+
+def test_pages_without_a_session_tell_franja_not_to_poll(ctx, gh):
+    html = ctx.cliente().get("/").text + ctx.cliente().get("/entrar").text
+    assert 'data-sin-sesion="1"' in html and "/franja.js" in html
+    cl, _ = sesion(ctx)
+    assert "data-sin-sesion" not in cl.get("/perfil").text
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="node missing")
+def test_franja_never_calls_api_sync_without_a_session():
+    def run(extra, dataset):
+        js = f"""
+let llamadas = 0, status = 200;
+globalThis.window = globalThis; globalThis.location = {{ pathname: "/" }};
+globalThis.document = {{ currentScript: {{ dataset: {json.dumps(dataset)} }}, body: {{}}, hidden: false, addEventListener() {{}},
+  querySelector: () => null, getElementById: () => null, createElement: () => ({{ style: {{}}, classList: {{ add() {{}}, remove() {{}} }}, append() {{}},
+  setAttribute() {{}} }}) }};
+globalThis.matchMedia = () => ({{ matches: true }});
+globalThis.fetch = async () => {{ llamadas++; return {{ ok: status === 200, status, json: async () => ({{ sinc: null }}) }}; }};
+{(SITE / "franja.js").read_text(encoding="utf-8")}
+{extra}
+setTimeout(() => console.log(JSON.stringify({{ llamadas }})), 50);
+"""
+        r = subprocess.run(["node", "-"], input=js, capture_output=True, text=True, timeout=20)
+        assert r.returncode == 0, r.stderr[-800:]
+        return json.loads(r.stdout)["llamadas"]
+    assert run("", {"sinSesion": "1"}) == 0   # signed out: no request at all
+    assert run("", {}) == 1                   # signed in: the one status check on load

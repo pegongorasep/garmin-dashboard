@@ -201,6 +201,6 @@
 
   const pagina = crear();
   window.Franja = { empezar: pagina.empezar, viva: pagina.viva, reponer: pagina.reponer, _pintar: pagina._pintar, crear };
-  const iniciar = () => pagina.sondear();
+  const iniciar = () => { if (!(script && script.dataset.sinSesion)) pagina.sondear(); };   // no session: /api/sync would only answer 401
   if (document.body) iniciar(); else document.addEventListener("DOMContentLoaded", iniciar);
 })();
