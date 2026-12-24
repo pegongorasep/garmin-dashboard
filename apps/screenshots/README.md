@@ -39,3 +39,11 @@ TEST_RUNNER_AHI_LOG=/ruta/server.log xcodebuild test -project AhiLaLlevas.xcodep
 
 La página se lee con la sonda de Debug `-AHI_PROBE_JS` (`AppConfig.probeScript`): un elemento accesible `probe:<resultado>` dentro de la
 página; una recarga lo borra y un refresco en sitio lo conserva. Con `TEST_RUNNER_AHI_SHOTS=<carpeta>` guarda cada captura.
+
+## Simulador de iOS y emojis
+
+El simulador de iOS 26.3 no trae la fuente de emojis: reacciones del chat, «⋯» y demás salen como cuadros `[?]` hasta en Safari
+(es del simulador, no del sitio; en un teléfono real y en el simulador de iOS 18.1 se ven bien). Para capturas con emojis, usa
+`ios/capture_simctl.sh` con un iPhone 16 Pro Max (iOS 18.1, misma pantalla de 1320x2868): ahí el árbol de accesibilidad de la web no
+sale, así que las anclas de `fastlane capturas` no se pueden comprobar y el script toma las capturas con `simctl` tras una espera fija.
+En iOS 26.3 el `--time` de `simctl status_bar` solo acepta `9:41` (no una fecha ISO con zona).
