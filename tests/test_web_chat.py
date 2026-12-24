@@ -208,3 +208,18 @@ def test_messages_come_ordered_by_time_even_when_a_line_was_written_later(web_ct
         db.commit()
     textos = [m["texto"] for m in leer(a, gid)["mensajes"]]
     assert "Mérida" in textos[0] and "5.0" in textos[1] and "3.0" in textos[2]
+
+
+def test_juntar_actividades_one_line_per_day_and_kind():
+    from datetime import date
+    from web import chat
+    hoy = date(2026, 12, 24)
+    it = lambda i, t, n, km, d: {"id": i, "tipo": t, "nombre": n, "km": km, "dia": d, "texto": f"{n} {t} {km}"}   # noqa: E731
+    items = [it(1, "caminata", "Maru", 3.8, hoy), it(2, "caminata", "Gaby", 4.0, hoy), it(3, "caminata", "Toño", 2.0, hoy),
+             it(4, "corrida", "Ivan", 5.0, hoy), it(5, "caminata", "Maru", 1.0, date(2026, 12, 23))]
+    r = chat.juntar_actividades(items, "es", hoy)
+    assert r[1] is None and r[2] is None and set(r) == {1, 2, 3}   # a lone run and a lone walk of another day stay as they are
+    assert r[3]["texto"] == "Hoy caminaron Maru, Gaby y Toño · 9.8 km" and len(r[3]["detalle"]) == 3
+    antes = chat.juntar_actividades([it(1, "corrida", "A", 1.0, date(2026, 12, 20)), it(2, "corrida", "A", 2.0, date(2026, 12, 20))], "es", hoy)
+    assert antes[2]["texto"] == "El 20 de diciembre corrieron A · 3.0 km"
+    assert chat.juntar_actividades([], "es", hoy) == {}

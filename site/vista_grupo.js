@@ -73,6 +73,25 @@ function esqueletoCorridas() {
       DS.esqueleto({ forma: "linea", ancho: `${w}%` })))));
 }
 
+/** The reaction button at the end of a row of the list in Hoy: one tap opens the emoji chooser (no need to go through «Ver todas»).
+ *  Shows what the person already reacted with (the emoji); the server decides what is allowed. */
+function botonReaccionFila(it, emojis) {
+  const mia = Object.keys(it.reacciones || {}).filter((e) => it.reacciones[e].mia);
+  const nombre = it.nombre.split(/\s+/)[0];
+  const boton = h("button", { type: "button", class: "corr-reac", "aria-label": T("sitio.gr.f.reaccionar", { nombre }) },
+    mia.length ? mia.join("") : "＋");
+  boton.addEventListener("click", () => {
+    const elegir = async (emoji) => {
+      dialogo.close();
+      const res = await accion(null, async () => { it.reacciones = await feedReaccionar(it, emoji); return true; },
+        { clave: `reaccion-${it.clave}` });
+      if (res.ok) boton.textContent = Object.keys(it.reacciones).filter((e) => it.reacciones[e].mia).join("") || "＋";
+    };
+    const dialogo = grupoDialogo(T("sitio.gr.elegir"), [DS.selectorReaccion({ emojis, onElegir: elegir })]);
+  });
+  return boton;
+}
+
 /** Las filas de «Últimas corridas y caminatas del grupo» (hasta 5, compactas: `g.corridas`,
  *  de quienes comparten sin pausa) y «Ver todas ›»,
  *  sin tarjeta alrededor (la tarjeta de Viajes las mete en un desplegable). Sin corridas, null. */
@@ -95,7 +114,8 @@ function listaCorridasGrupo(g) {
     av.classList.add("sm");
     const etiqueta = it.mia ? T("sitio.gr.corr_ver_mio") : T("sitio.gr.corr_ver", { nombre });
     const liga = { class: "corr-fila", href: `#juntos/persona/${it.usuario_id}`, "aria-label": etiqueta };
-    return h("li", {}, h("a", liga, av, h("span", { class: "corr-txt" }, partes.join(" · "))));
+    return h("li", { class: "corr-item" }, h("a", liga, av, h("span", { class: "corr-txt" }, partes.join(" · "))),
+      it.mia || !it.clave ? null : botonReaccionFila(it, c.emojis || []));
   });
   return [h("ul", { class: "corr-lista" }, filas),
     h("a", { class: "corr-todas", href: `#juntos/${g.grupo.id}/corridas` }, `${T("sitio.gr.corr_todas")} ›`)];

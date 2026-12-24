@@ -147,8 +147,10 @@ def titular(estado: str, tarjeta: dict | None, idioma: str = "es", unidad: str =
                     "post": i18n.t("viaje.titular.post_otra_vez" if falta.get("repite") else "viaje.titular.post", idioma, lugar=falta["lugar"])}
         return {"etiqueta": et, "pre": et, "pre_n": _minuscula(et)}
     if estado == "llego" and ruta:
-        pre = i18n.t(f"viaje.titular.{g}llego", idioma, ruta=ruta)
-        return {"etiqueta": i18n.t("viaje.titular.marca", idioma), "pre": pre, "pre_n": _minuscula(pre)}
+        # the walking version goes on its own small line, never in the arrival title; a group's card is labelled with the group's name
+        pre = i18n.t(f"viaje.titular.{g}llego", idioma, ruta=t.get("ruta") or ruta)
+        marca = t.get("grupo") if not propio and isinstance(t.get("grupo"), str) and t.get("grupo") else i18n.t("viaje.titular.marca", idioma)
+        return {"etiqueta": marca, "pre": pre, "pre_n": _minuscula(pre)}
     if propio:
         clave, et = "sin_ruta", "viaje.titular.tu_viaje"
     else:

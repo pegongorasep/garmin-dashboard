@@ -27,6 +27,8 @@
 .v-acciones { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-8); }
 .v-acciones > .boton { min-width: 0; padding-inline: var(--space-4); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .v-acciones > #v-accion { grid-column: 1 / -1; }
+/* «Hacer la ida a X» / «Hacer el regreso de X»: two lines at most, never cut off; the row keeps one fixed height */
+.v-acciones > .boton:not(#v-accion) { white-space: normal; line-height: 1.2; min-height: 56px; padding-block: var(--space-8); text-overflow: clip; }
 /* the route picker: «Empezar» and the Corriendo/Caminando choice stay above the bottom bars while the list scrolls */
 :root { --barra-inferior: 0px; }   /* no fixed bars: nothing to clear; `body:has(#barras-fijas)` in componentes.css sets the real value */
 .v-card > .v-acciones { position: sticky; bottom: var(--barra-inferior); z-index: 2; background: var(--surface); padding: var(--space-8) var(--space-16); border-top: 1px solid var(--grid); }
@@ -130,6 +132,7 @@
 .v-cuerpo:has(> .v-pie):has(> .v-paneles[role="group"]) :is(.v-sec, .v-mini, .v-aviso) { padding-right: 44px; }
 
 /* Tu viaje de grupo (V5b): la leyenda va en el mismo orden que los trozos del mapa; renglones de altura fija y nombres con puntos suspensivos. */
+.v-nota-parte { margin: var(--space-8) 0 0; color: var(--muted); font: 400 12px/17px var(--font-sans); }
 .v-leyenda { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
 .v-leyenda li { display: grid; grid-template-columns: 14px 28px minmax(0, 1fr) auto; align-items: center; gap: var(--space-8); min-height: 28px; font: 400 13px/1.3 var(--font-sans); }
 .v-muestra { display: block; width: 14px; height: 14px; border-radius: var(--radius-pill); box-shadow: 0 0 0 2px var(--surface), 0 0 0 3px var(--grid); }

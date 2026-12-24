@@ -133,7 +133,7 @@ function sencilloTarjetaGrupo(x, ranuras) {
 
 /** Un mensaje del chat chiquito (lo que trae `chat.ultimos` de /api/grupos): aviso automático como tarjetita; de persona, burbuja de una línea con «Nombre: texto». */
 function sencilloMensajeChico(m, S) {
-  if (m.tipo === "auto") return DS.chatAuto({ texto: m.texto });
+  if (m.tipo === "auto") return DS.chatAuto({ texto: m.texto, detalle: m.detalle });
   const nombre = m.autor ? m.autor.nombre : "";
   const altFoto = m.yo ? T("sitio.chat.foto_mia") : T("sitio.chat.foto_de", { nombre });
   return DS.burbujaChat({ yo: m.yo, borrado: m.borrado, textoBorrado: T("sitio.chat.borrado"), nombre, foto: m.autor && m.autor.foto,
