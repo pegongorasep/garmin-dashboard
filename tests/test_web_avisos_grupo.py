@@ -36,7 +36,7 @@ def suscribir(ctx, uid, sid):
 def camina(m, quien, km, dia="hoy"):
     cl = m.cl[quien]
     r = cl.get("/caminata/nueva")
-    r = cl.post("/caminata/nueva", data={"csrf": csrf_de(r.text), "dia": dia, "km": str(km), "h": "0", "min": "40"})
+    r = cl.post("/caminata/nueva", data={"csrf": csrf_de(r.text), "dia": dia, "km": str(km), "h": str(int(km * 12) // 60), "min": str(int(km * 12) % 60 or 40)})   # a believable pace: no «¿Seguro?»
     assert r.status_code == 303
 
 

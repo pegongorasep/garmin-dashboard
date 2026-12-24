@@ -106,3 +106,13 @@ def _phone_only_light_everywhere(monkeypatch):
 
     from dashboard.metricas import recuperacion
     monkeypatch.setattr(recuperacion, "PHONE_ONLY_SINCE", _date.min)
+
+
+@pytest.fixture(autouse=True)
+def _no_join_notice_unless_asked(request, monkeypatch):
+    """Joining a group writes a «<name> entró al grupo» chat line and sends a group push. Most tests count chat lines or pushes and join
+    people only to set the scene, so they run without it; the tests that mark `con_aviso_entrada` (tests/test_web_grupos.py) get the real thing."""
+    if request.node.get_closest_marker("con_aviso_entrada"):
+        return
+    from web import grupos
+    monkeypatch.setattr(grupos, "_avisar_entrada", lambda *a, **k: None)

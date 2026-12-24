@@ -1,5 +1,7 @@
 """G2: grupos (crear, unirse, salir, quitar, pausar) y foto para quienes comparten grupo."""
 import re
+
+import pytest
 from datetime import datetime
 
 from web import perfil
@@ -522,6 +524,7 @@ def test_card_with_plan_starting_next_monday_is_not_sin_plan(web_ctx):
     assert "Su plan empieza el 2026-11-30" in cl.get(f"/grupos/{gid}").text and "Sin plan todavía" not in cl.get(f"/grupos/{gid}").text
 
 
+@pytest.mark.con_aviso_entrada
 def test_joining_a_group_writes_one_system_line_in_its_chat(web_ctx):
     """AA: «<name> entró al grupo» through the existing chat notices (`chat.auto`); joining twice or reloading writes no second one."""
     a, b = sesion(web_ctx, "a@x.com"), sesion(web_ctx, "b@x.com")

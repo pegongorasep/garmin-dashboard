@@ -1075,7 +1075,7 @@ a.cb-auto:focus-visible, .cb-mas:focus-visible { outline: 2px solid var(--focus)
 #selector-grupos { position: fixed; inset: auto 0 calc(62px + env(safe-area-inset-bottom, 0px)) 0; z-index: 9; }
 #selector-grupos:empty { display: none; }
 #tabs:empty + #selector-grupos { bottom: env(safe-area-inset-bottom, 0px); }
-body.con-selector { padding-bottom: calc(var(--barra-inferior, 172px) + var(--space-16)); }   /* the bars' measured height (vista_viajes.js) + air */
+body.con-selector { --barra-inferior: 172px; padding-bottom: calc(var(--barra-inferior) + var(--space-16)); }   /* the bars' measured height (vista_viajes.js) + air */
 .aviso-pasajero { position: fixed; z-index: 70; left: var(--space-16); right: var(--space-16); bottom: calc(5rem + env(safe-area-inset-bottom, 0px)); pointer-events: none; }   /* aviso de una vez: flota sobre la página, no empuja nada */
 
 /* Esqueleto (DS.esqueleto): forma gris con un brillo suave que pasa (1.4 s); quieto con movimiento reducido. Vive en el espacio ya reservado. */
