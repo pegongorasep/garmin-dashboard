@@ -413,7 +413,9 @@ def calcular(db: Session, usuario: Usuario, *, ahora_utc: datetime | None = None
     salida["ui"]["logros"] = logros.resumen(db, uid, base, conteo=conteo)   # fuera de la caché: los contadores no quedan viejos
     salida["ui"].update(_ui_saltos(cfg, salida["ui"], ahora_naive, editable))
     hoy_local = hora.hoy_de(ahora_naive, cfg)
-    salida["ui"]["pausa"] = _ui_pausa(plan_vivo.con_pausas(cfg, hoy_local), hoy_local, pref, editable, cfg["idioma"])
+    pausa = _ui_pausa(plan_vivo.con_pausas(cfg, hoy_local), hoy_local, pref, editable, cfg["idioma"])
+    if pausa is not None:   # absent (not None) without an open pause: the data.json of a person with no pause stays as before
+        salida["ui"]["pausa"] = pausa
     # También fuera de la caché: se van al marcarlos vistos. El coach no los ve: son del atleta y siguen pendientes.
     avisos = [] if pref else cambios.avisos_de(db, uid, base.get("idioma") or "es")
     if avisos:

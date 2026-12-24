@@ -1,5 +1,5 @@
 """The banner of an open pause (`ui.pausa`): Python writes the texts, the site only paints them and posts «Ya estoy bien»."""
-from datetime import date, timedelta
+from datetime import timedelta
 
 import pytest
 
